@@ -1,0 +1,342 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Pantalla de Ruta — segunda pantalla nativa completa de la migración
+  (orden §6 de la propuesta: Login → Ruta, por ser el cambio visual más
+  grande — mapa a pantalla completa + hoja arrastrable).
+
+  Estructura (patrón "persistent bottom sheet", distinto al modal de
+  Login): CoordinatorLayout raíz, MapView de MapLibre como hijo directo
+  a pantalla completa, y un contenedor con
+  app:layout_behavior="...BottomSheetBehavior" como segundo hijo — la
+  hoja se ancla al CoordinatorLayout mismo, no a un Dialog aparte.
+  Confirmado en la documentación oficial de BottomSheetBehavior: "Add
+  any View as a direct child of CoordinatorLayout... Apply the behavior
+  by adding app:layout_behavior".
+
+  Tres posiciones de la hoja (§ propuesta):
+    - asomada  (STATE_COLLAPSED, peekHeight fijo)  → hero de la siguiente parada
+    - media    (STATE_HALF_EXPANDED, fitToContents=false) → siguientes paradas
+    - completa (STATE_EXPANDED) → lista entera + "Sin ubicación guardada"
+
+  Se usa fitToContents=false (behavior_fitToContents) precisamente para
+  habilitar el estado intermedio STATE_HALF_EXPANDED — con
+  fitToContents=true (el valor por defecto) solo existen 2 estados
+  reales, colapsado y expandido, sin la posición "media" que el diseño
+  pide.
+
+  Todo el color/tipografía viene de Theme.ConvAU — igual criterio que
+  lg_login.xml: nada de color a mano en este archivo.
+-->
+<androidx.coordinatorlayout.widget.CoordinatorLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/rtRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/cau_background">
+
+    <!-- Mapa a pantalla completa, de fondo. MapLibreMap se obtiene vía
+         mapView.getMapAsync {} en RutaSheet.kt, y el estilo se fija con
+         setStyle("https://tiles.openfreemap.org/styles/liberty") — sin
+         llave, sin registro, confirmado como uso normal del servicio
+         público. -->
+    <org.maplibre.android.maps.MapView
+        android:id="@+id/rtMapa"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Barra superior transparente, flotando sobre el mapa. Contiene
+         el nombre de la zona y el botón para terminar la ruta —
+         reemplaza el botón "✕ Cerrar ruta" que hoy vive en Hoy. -->
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/rtToolbar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/cau_surface"
+        android:elevation="4dp"
+        app:titleTextColor="@color/cau_on_surface"
+        app:title="Ruta de hoy"
+        app:navigationIcon="@drawable/rt_ic_atras"
+        app:menu="@menu/rt_menu_ruta" />
+
+    <!-- Franja de "sin conexión" — mismo patrón que lg_login.xml, en
+         línea fija, no un Toast que desaparece solo. Se posiciona justo
+         debajo de la barra superior. -->
+    <TextView
+        android:id="@+id/rtSinConexion"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/cau_atencion"
+        android:textColor="@color/cau_on_atencion"
+        android:textAppearance="@style/TextAppearance.ConvAU.LabelLarge"
+        android:gravity="center"
+        android:padding="8dp"
+        android:text="Sin conexión · los cobros se guardan y se suben solos"
+        android:visibility="gone"
+        app:layout_anchor="@id/rtToolbar"
+        app:layout_anchorGravity="bottom" />
+
+    <!-- ═══ HOJA ARRASTRABLE — persistente, ancla a este CoordinatorLayout ═══ -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/rtHoja"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/rt_bg_hoja"
+        android:elevation="8dp"
+        app:layout_behavior="com.google.android.material.bottomsheet.BottomSheetBehavior"
+        app:behavior_peekHeight="180dp"
+        app:behavior_hideable="false"
+        app:behavior_fitToContents="false"
+        app:behavior_halfExpandedRatio="0.5">
+
+        <!-- Tirador visual — misma convención que el piloto (ns_bg_tirador),
+             indica que la hoja se puede arrastrar. -->
+        <View
+            android:id="@+id/rtTirador"
+            android:layout_width="40dp"
+            android:layout_height="4dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/ns_bg_tirador"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent" />
+
+        <!-- ═══ ESTADO ASOMADO — visible incluso colapsada (dentro de peekHeight) ═══
+             La "siguiente parada": nombre, monto, distancia, y el botón
+             Cobrar de un solo toque (retención larga = editar monto). -->
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/rtHeroParada"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="20dp"
+            android:paddingTop="20dp"
+            android:paddingBottom="12dp"
+            app:layout_constraintTop_toBottomOf="@id/rtTirador">
+
+            <TextView
+                android:id="@+id/rtHeroEyebrow"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+                android:textColor="@color/cau_info"
+                android:letterSpacing="0.08"
+                android:text="SIGUIENTE PARADA"
+                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toStartOf="@id/rtHeroDist" />
+
+            <TextView
+                android:id="@+id/rtHeroDist"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
+                android:textColor="@color/cau_on_surface_muted"
+                tools:text="1.2 km"
+                app:layout_constraintTop_toTopOf="@id/rtHeroEyebrow"
+                app:layout_constraintBottom_toBottomOf="@id/rtHeroEyebrow"
+                app:layout_constraintEnd_toEndOf="parent" />
+
+            <TextView
+                android:id="@+id/rtHeroNombre"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
+                android:textColor="@color/cau_on_surface"
+                android:maxLines="1"
+                android:ellipsize="end"
+                tools:text="María Fernanda López"
+                app:layout_constraintTop_toBottomOf="@id/rtHeroEyebrow"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent" />
+
+            <TextView
+                android:id="@+id/rtHeroDomicilio"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textAppearance="@style/TextAppearance.ConvAU.BodyMedium"
+                android:textColor="@color/cau_on_surface_muted"
+                android:maxLines="1"
+                android:ellipsize="end"
+                tools:text="Calle Reforma 123, Col. Centro"
+                app:layout_constraintTop_toBottomOf="@id/rtHeroNombre"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent" />
+
+            <TextView
+                android:id="@+id/rtHeroMonto"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:textAppearance="@style/TextAppearance.ConvAU.HeadlineMedium"
+                android:textColor="@color/cau_exito"
+                tools:text="$350"
+                app:layout_constraintTop_toBottomOf="@id/rtHeroDomicilio"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintBottom_toBottomOf="@id/rtHeroBtnIr" />
+
+            <!-- Outlined: secundaria. Un solo toque abre navegación externa
+                 (Google Maps), igual que window.irACliente() en el HTML. -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/rtHeroBtnIr"
+                style="@style/Widget.ConvAU.Button.Outlined"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:layout_marginEnd="8dp"
+                android:text="Ir"
+                app:icon="@drawable/rt_ic_ir"
+                app:layout_constraintTop_toBottomOf="@id/rtHeroMonto"
+                app:layout_constraintEnd_toStartOf="@id/rtHeroBtnCobrar" />
+
+            <!-- Filled tonal: acción principal que se repite (Cobrar).
+                 Toque normal = cobro de un solo paso con el monto sugerido.
+                 Retención larga = abre el diálogo para editar el monto —
+                 ver RutaSheet.kt, setOnLongClickListener. -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/rtHeroBtnCobrar"
+                style="@style/Widget.ConvAU.Button.Tonal"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Cobrar"
+                app:icon="@drawable/rt_ic_cobrar"
+                app:layout_constraintTop_toBottomOf="@id/rtHeroMonto"
+                app:layout_constraintStart_toEndOf="@id/rtHeroBtnIr"
+                app:layout_constraintEnd_toEndOf="parent" />
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+        <!-- ═══ ESTADO MEDIO/COMPLETO — resumen + lista, solo visible al
+             arrastrar más allá del peek height. RecyclerView propio,
+             nunca el mismo que Hoy (Regla de agrupación §4: dos objetos,
+             dos listas — esta es "las paradas restantes de ruta", no
+             "la cartera completa"). ═══ -->
+        <View
+            android:id="@+id/rtDivisor"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/cau_outline"
+            app:layout_constraintTop_toBottomOf="@id/rtHeroParada" />
+
+        <!-- Barra de resumen: cobrados / pendientes / recaudado — mismo
+             dato que ruta-resumen-bar del HTML, solo que ya no compite
+             por espacio con el mapa (aquí va dentro de la hoja). -->
+        <LinearLayout
+            android:id="@+id/rtResumenBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingHorizontal="20dp"
+            android:paddingVertical="14dp"
+            app:layout_constraintTop_toBottomOf="@id/rtDivisor">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center">
+                <TextView
+                    android:id="@+id/rtResumenCobrados"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
+                    android:textColor="@color/cau_exito"
+                    tools:text="6" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+                    android:textColor="@color/cau_on_surface_muted"
+                    android:text="Cobrados" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center">
+                <TextView
+                    android:id="@+id/rtResumenPendientes"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
+                    android:textColor="@color/cau_on_surface"
+                    tools:text="4" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+                    android:textColor="@color/cau_on_surface_muted"
+                    android:text="Pendientes" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center">
+                <TextView
+                    android:id="@+id/rtResumenRecaudado"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
+                    android:textColor="@color/cau_info"
+                    tools:text="$2,100" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+                    android:textColor="@color/cau_on_surface_muted"
+                    android:text="Recaudado" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Lista de paradas restantes (excluye la que ya se muestra en
+             el hero de arriba) + sección "Sin ubicación guardada" — la
+             RutaListaAdapter.kt decide cuándo insertar el encabezado de
+             cada sección, mismo patrón que _renderRutaLista() en JS
+             pero sin reescribir su lógica de orden ni de membresía. -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rtLista"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="200dp"
+            android:paddingHorizontal="12dp"
+            android:paddingBottom="24dp"
+            android:clipToPadding="false"
+            app:layout_constraintTop_toBottomOf="@id/rtResumenBar" />
+
+        <!-- Estado vacío — mismo mensaje que el HTML ("¡Todos los cobros
+             del día completados!"), oculto por defecto. -->
+        <LinearLayout
+            android:id="@+id/rtVacio"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:paddingVertical="40dp"
+            android:visibility="gone"
+            app:layout_constraintTop_toBottomOf="@id/rtResumenBar">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="40sp"
+                android:text="🎉" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:textAppearance="@style/TextAppearance.ConvAU.BodyLarge"
+                android:textColor="@color/cau_on_surface_muted"
+                android:text="¡Todos los cobros del día completados!" />
+        </LinearLayout>
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

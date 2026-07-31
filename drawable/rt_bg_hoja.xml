@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fondo de la hoja arrastrable de Ruta. Esquinas superiores
+     redondeadas, mismo radio que el resto del sistema de diseño
+     (22dp, igual que lg_bg_boleto y ns_bg_sheet del piloto). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/cau_surface" />
+    <corners
+        android:topLeftRadius="22dp"
+        android:topRightRadius="22dp"
+        android:bottomLeftRadius="0dp"
+        android:bottomRightRadius="0dp" />
+</shape>
