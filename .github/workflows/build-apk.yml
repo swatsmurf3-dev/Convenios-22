@@ -1,0 +1,871 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# Compila el APK de Conv·AU en los servidores de GitHub.
+# Se dispara solo cada vez que subes un archivo, y también a mano desde la
+# pestaña Actions con el botón "Run workflow".
+#
+# El resultado queda en Releases como un .apk suelto, para que desde el
+# celular sea: abrir el enlace → tocar → instalar. Sin descomprimir nada.
+# ═══════════════════════════════════════════════════════════════════════════
+name: Compilar APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Bajar el código
+        uses: actions/checkout@v4
+
+      - name: Preparar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # Capacitor 6 compila con Java 17. Con 21 falla el plugin de Android.
+      - name: Preparar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Instalar dependencias
+        run: npm install
+
+      # Este proyecto no usa bundler (Webpack/Vite): los archivos de www/ se
+      # sirven tal cual. Los plugins nativos de Capacitor (cámara, ubicación)
+      # traen su propia build lista para usarse sin bundler en dist/plugin.js;
+      # solo hay que copiarla a www/vendor/ para que quede dentro de la app.
+      - name: Copiar plugins nativos (cámara, ubicación) a www/
+        run: |
+          mkdir -p www/vendor
+          cp node_modules/@capacitor/camera/dist/plugin.js www/vendor/capacitor-camera.js
+          cp node_modules/@capacitor/geolocation/dist/plugin.js www/vendor/capacitor-geolocation.js
+          cp node_modules/@capacitor/app/dist/plugin.js www/vendor/capacitor-app.js
+          cp node_modules/@capacitor/share/dist/plugin.js www/vendor/capacitor-share.js
+          cp node_modules/@capacitor/filesystem/dist/plugin.js www/vendor/capacitor-filesystem.js
+          cp node_modules/@capacitor/haptics/dist/plugin.js www/vendor/capacitor-haptics.js
+          cp node_modules/@capacitor/local-notifications/dist/plugin.js www/vendor/capacitor-local-notifications.js
+          ls -lh www/vendor/
+
+      # La carpeta android/ no se guarda en el repositorio: se genera aquí
+      # en cada compilación. Así no tienes que subirla desde el celular.
+      - name: Crear el proyecto Android
+        run: npx cap add android
+
+      # Idea #21 del MD: el splash que se ve MIENTRAS Android abre la app
+      # (antes de que cargue tu HTML) es un recurso nativo aparte del logo
+      # de arranque en pantalla que ya tenías — por defecto trae el logo
+      # genérico de Capacitor. Aquí se reemplaza por el de la marca en
+      # cada densidad/orientación que generó la plantilla.
+      - name: Poner el splash nativo de la marca
+        run: |
+          find android/app/src/main/res -name "splash.png" -exec cp resources/splash.png {} \;
+
+      # Ícono adaptable con capa monocroma (Material You, Android 13+).
+      # Sobreescribe los íconos que genera la plantilla de Capacitor:
+      #  · mipmap-anydpi-v26/*.xml -> declaran background+foreground+monochrome
+      #  · mipmap-*/ic_launcher_{foreground,background,monochrome}.png -> capas
+      #  · mipmap-*/ic_launcher{,_round}.png -> ícono compuesto para Android 7 y anteriores
+      - name: Poner el ícono adaptable de la marca
+        run: |
+          cp -r resources/android-icons/. android/app/src/main/res/
+          echo '--- XML del ícono resultante ---'
+          cat android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+
+      # Atajos del ícono (mantener presionado en la pantalla de inicio).
+      # El parche del manifest se descarta solo si el resultado no fuera XML
+      # válido, así que en el peor caso el APK sale sin atajos, pero sale.
+      - name: Poner los atajos del ícono
+        run: |
+          cp -r resources/android-shortcuts/. android/app/src/main/res/
+          python3 << 'PYEOF'
+          import re, sys
+          import xml.etree.ElementTree as ET
+
+          MANIFEST = 'android/app/src/main/AndroidManifest.xml'
+          BLOQUE = '''
+                  <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+                  <intent-filter>
+                      <action android:name="android.intent.action.VIEW" />
+                      <category android:name="android.intent.category.DEFAULT" />
+                      <category android:name="android.intent.category.BROWSABLE" />
+                      <data android:scheme="convau" />
+                  </intent-filter>
+          '''
+          try:
+              s = open(MANIFEST, encoding='utf-8').read()
+          except Exception as e:
+              print('Atajos: omitido, no se pudo leer el manifest ->', e); sys.exit(0)
+          if 'android.app.shortcuts' in s:
+              print('Atajos: ya estaban declarados'); sys.exit(0)
+          inicio = None
+          for m in re.finditer(r'<activity\b', s):
+              fin = s.find('>', m.start())
+              if fin != -1 and '.MainActivity' in s[m.start():fin]:
+                  inicio = m.start(); break
+          if inicio is None:
+              print('Atajos: no se encontró MainActivity, se omite (no rompe la build)'); sys.exit(0)
+          cierre = s.find('</activity>', inicio)
+          if cierre == -1:
+              print('Atajos: MainActivity sin cierre </activity>, se omite'); sys.exit(0)
+          nuevo = s[:cierre] + BLOQUE + '    ' + s[cierre:]
+          try:
+              ET.fromstring(nuevo)
+          except Exception as e:
+              print('Atajos: el parche habría roto el XML, se descarta ->', e); sys.exit(0)
+          open(MANIFEST, 'w', encoding='utf-8').write(nuevo)
+          print('Atajos: declarados en MainActivity')
+          PYEOF
+
+      # Permisos que la fusión automática de Gradle (manifest merge) no está
+      # trayendo desde los AAR de los plugins — confirmado en campo con el
+      # error real del plugin: "Missing the following permissions in
+      # AndroidManifest.xml". En vez de seguir dependiendo de esa fusión
+      # automática (que por algún motivo no las está agregando en este
+      # proyecto), se declaran aquí directamente en el manifest de la app.
+      # Es el mismo permiso que cualquier app de Android pediría para
+      # cámara/ubicación/notificaciones — no cambia nada más.
+      - name: Declarar permisos de cámara, ubicación y notificaciones
+        run: |
+          python3 << 'PYEOF'
+          import re
+          import xml.etree.ElementTree as ET
+
+          MANIFEST = 'android/app/src/main/AndroidManifest.xml'
+          PERMISOS = [
+              'android.permission.CAMERA',
+              'android.permission.ACCESS_FINE_LOCATION',
+              'android.permission.ACCESS_COARSE_LOCATION',
+              'android.permission.POST_NOTIFICATIONS',
+              # Respaldo: aunque el JS ya pide solo 'camera' (no galería), se
+              # declaran también por si el lado nativo del plugin los revisa
+              # de todos modos al calcular el estado general de permisos.
+              'android.permission.READ_MEDIA_IMAGES',
+              'android.permission.READ_EXTERNAL_STORAGE',
+          ]
+          try:
+              s = open(MANIFEST, encoding='utf-8').read()
+          except Exception as e:
+              print('Permisos: omitido, no se pudo leer el manifest ->', e)
+          else:
+              faltantes = [p for p in PERMISOS if p not in s]
+              if not faltantes:
+                  print('Permisos: ya estaban todos declarados')
+              else:
+                  bloque = '\n'.join(f'    <uses-permission android:name="{p}" />' for p in faltantes)
+                  m = re.search(r'<manifest\b[^>]*>', s)
+                  if not m:
+                      print('Permisos: no se encontró la etiqueta <manifest>, se omite')
+                  else:
+                      pos = m.end()
+                      nuevo = s[:pos] + '\n' + bloque + s[pos:]
+                      try:
+                          ET.fromstring(nuevo)
+                      except Exception as e:
+                          print('Permisos: el parche habría roto el XML, se descarta ->', e)
+                      else:
+                          open(MANIFEST, 'w', encoding='utf-8').write(nuevo)
+                          print('Permisos agregados:', ', '.join(faltantes))
+          PYEOF
+
+      # Ideas #24 y #28 del MD: orientación vertical fija (que no se voltee
+      # si alguien gira el teléfono sin querer) y la barra de navegación de
+      # Android coloreada para que combine con el tema oscuro. Son ajustes
+      # sobre archivos nativos que genera "cap add android" y que nunca vi
+      # generados de verdad (aquí no hay red para correrlo), así que el
+      # script es a prueba de fallos: si el patrón esperado no aparece
+      # donde se supone, lo reporta y sigue sin tronar la compilación.
+      - name: Orientación fija y color de barra de navegación
+        run: |
+          python3 << 'PYEOF'
+          import re
+
+          # La etiqueta <activity> de Capacitor no siempre trae android:name
+          # como primer atributo (config Changes suele ir antes), así que se
+          # busca la etiqueta completa y se revisa su contenido en vez de
+          # asumir un orden fijo de atributos.
+          try:
+              p = 'android/app/src/main/AndroidManifest.xml'
+              s = open(p, encoding='utf-8').read()
+              if 'android:screenOrientation' in s:
+                  print('Orientación vertical fija: ya estaba definida')
+              else:
+                  aplicado = []
+                  def _sub(m):
+                      tag = m.group(0)
+                      if 'android:name=".MainActivity"' in tag and not aplicado:
+                          aplicado.append(True)
+                          return tag.replace('<activity', '<activity android:screenOrientation="portrait"', 1)
+                      return tag
+                  s2 = re.sub(r'<activity\b[^>]*>', _sub, s)
+                  if aplicado:
+                      open(p, 'w', encoding='utf-8').write(s2)
+                      print('Orientación vertical fija: aplicada')
+                  else:
+                      print('Orientación vertical fija: no se encontró .MainActivity, se omite (no rompe la build)')
+          except Exception as e:
+              print('Orientación vertical fija: omitida por error ->', e)
+
+          def parchar(path, buscar_ya, patron, reemplazo, etiqueta):
+              try:
+                  s = open(path, encoding='utf-8').read()
+              except Exception as e:
+                  print(f'{etiqueta}: omitido, no se pudo leer {path} -> {e}')
+                  return
+              if buscar_ya in s:
+                  print(f'{etiqueta}: ya estaba definido')
+                  return
+              s2 = re.sub(patron, reemplazo, s, count=1)
+              if s2 != s:
+                  open(path, 'w', encoding='utf-8').write(s2)
+                  print(f'{etiqueta}: aplicado')
+              else:
+                  print(f'{etiqueta}: no se encontró el patrón esperado, se omite (no rompe la build)')
+
+          parchar(
+              'android/app/src/main/res/values/styles.xml',
+              'navigationBarColor',
+              r'(<style name="AppTheme"[^>]*>)',
+              r'\1\n        <item name="android:navigationBarColor">#0c0e0d</item>\n        <item name="android:windowLightNavigationBar">false</item>',
+              'Color de barra de navegación'
+          )
+          PYEOF
+
+      # Firma fija (idea #1 del MD): sin esto, cada corrida en un runner
+      # nuevo de GitHub generaba una firma de depuración distinta, y Android
+      # rechaza instalar un APK con firma distinta al que ya tienes puesto
+      # ("pide desinstalar primero"). Con este keystore fijo, siempre firma
+      # igual y cada versión se instala encima de la anterior sin borrar nada.
+      - name: Fijar la firma de depuración
+        run: |
+          mkdir -p ~/.android
+          cp keystore/debug.keystore ~/.android/debug.keystore
+
+      - name: Copiar la app al proyecto
+        run: npx cap sync android
+
+      # ── PILOTO DE MIGRACIÓN A NATIVO — hoja del cliente en Kotlin ──────
+      # Primera pieza nativa real del proyecto. Vive en native-plugins/ (no
+      # en android/, que se regenera de cero en cada build) y se copia aquí
+      # dentro. No toca Firebase ni Gemini: solo muestra datos que JS ya
+      # tiene cargados y avisa qué botón se tocó — toda la lógica de
+      # negocio la resuelve JS exactamente como antes.
+      - name: Copiar el plugin nativo piloto (hoja del cliente)
+        run: |
+          mkdir -p android/app/src/main/java/mx/controla/convau
+          cp native-plugins/nativesheet/java/mx/controla/convau/*.kt \
+             android/app/src/main/java/mx/controla/convau/
+          mkdir -p android/app/src/main/res/layout android/app/src/main/res/drawable
+          cp native-plugins/nativesheet/res/layout/*.xml android/app/src/main/res/layout/
+          cp native-plugins/nativesheet/res/drawable/*.xml android/app/src/main/res/drawable/
+          echo "Archivos Kotlin copiados:"
+          ls android/app/src/main/java/mx/controla/convau/
+
+      # NOTA: este comentario documenta el estado histórico. El paso de
+      # Login que sigue más abajo (después del tema) ya SÍ se agrega —
+      # ver "Copiar Login nativo (rediseñado)" — porque se identificó y
+      # corrigió la causa raíz real del crash anterior: el primer intento
+      # inyectaba un Fragment a mano en el árbol de vistas de Capacitor
+      # (root.addView + fragmentTransaction.replace sobre
+      # android.R.id.content). El rediseño usa BottomSheetDialogFragment
+      # + @CapacitorPlugin, el mismo patrón que ClienteSheet/
+      # EditarClienteSheet/NuevoClienteSheet ya llevan en producción sin
+      # un solo crash — ver LoginSheet.kt para el detalle completo.
+      #
+      # CrashReporter.kt es autocontenido a propósito: no referencia
+      # ningún R.layout, R.drawable ni R.style — construye su pantalla
+      # por código y usa un tema del sistema Android. Es la pieza con
+      # menos superficie de fallo posible.
+      - name: Copiar el capturador de crashes
+        run: |
+          cp native-plugins/login/java/mx/controla/convau/CrashReporter.kt \
+             android/app/src/main/java/mx/controla/convau/
+          echo "Capturador de crashes copiado:"
+          ls android/app/src/main/java/mx/controla/convau/CrashReporter.kt
+
+      # ── PASO AISLADO A PROPÓSITO — segunda pieza ──────────────────────
+      # El build anterior que incluía tema + fuentes + Login juntos se
+      # cerraba solo al abrir. Ya se confirmó en campo, uno por uno:
+      #   1) base sin tema/fuentes/Login -> funcionó
+      #   2) + solo colores y estilos, sin tipografía -> funcionó
+      # Ahora se agregan las FUENTES + la tipografía completa (que ya
+      # puede referenciarlas). Login sigue fuera. Si este build fallara,
+      # la causa está en fuentes/tipografía y no en Login.
+      - name: Descargar las fuentes de marca para pantallas nativas
+        run: |
+          mkdir -p native-plugins/tema/font
+          set +e
+
+          bajar_con_resguardo() {
+            destino="$1"; shift
+            for url in "$@"; do
+              if curl -fsSL -o "$destino" "$url" 2>/dev/null && [ -s "$destino" ]; then
+                echo "OK: $destino <- $url"
+                return 0
+              fi
+            done
+            return 1
+          }
+
+          bajar_con_resguardo native-plugins/tema/font/barlow_condensed_semibold.ttf \
+            "https://github.com/google/fonts/raw/main/ofl/barlowcondensed/BarlowCondensed-SemiBold.ttf" \
+            "https://github.com/google/fonts/raw/main/ofl/oswald/Oswald%5Bwght%5D.ttf" \
+            || echo "::warning::Barlow Condensed y su alterna fallaron — se usará una fuente del sistema del runner."
+
+          bajar_con_resguardo native-plugins/tema/font/inter_regular.ttf \
+            "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf" \
+            "https://github.com/google/fonts/raw/main/apache/roboto/Roboto%5Bwdth,wght%5D.ttf" \
+            || echo "::warning::Inter y su alterna fallaron — se usará una fuente del sistema del runner."
+          cp native-plugins/tema/font/inter_regular.ttf native-plugins/tema/font/inter_semibold.ttf 2>/dev/null
+
+          bajar_con_resguardo native-plugins/tema/font/dm_mono_regular.ttf \
+            "https://github.com/google/fonts/raw/main/ofl/dmmono/DMMono-Regular.ttf" \
+            "https://github.com/google/fonts/raw/main/apache/robotomono/RobotoMono%5Bwght%5D.ttf" \
+            || echo "::warning::DM Mono y su alterna fallaron — se usará una fuente del sistema del runner."
+
+          # NIVEL 3 — red de seguridad final. Si a estas alturas alguna de
+          # las rutas sigue sin archivo, se copia una fuente del propio
+          # runner (ubuntu-latest trae DejaVu y Liberation). Se ve
+          # distinto a la marca, pero garantiza que aapt2 tenga algo real
+          # que compilar — probado: con la red simulada como caída, esta
+          # red de seguridad sí produce los 4 archivos.
+          asegurar_con_sistema() {
+            destino="$1"; shift
+            if [ -s "$destino" ]; then return 0; fi
+            for candidato in "$@"; do
+              if [ -f "$candidato" ]; then
+                cp "$candidato" "$destino"
+                echo "::warning::$destino sustituido por fuente del sistema ($candidato)."
+                return 0
+              fi
+            done
+            echo "::error::No se encontró NINGÚN .ttf para $destino, ni de red ni del sistema."
+            return 1
+          }
+
+          asegurar_con_sistema native-plugins/tema/font/barlow_condensed_semibold.ttf \
+            /usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf \
+            /usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf
+
+          asegurar_con_sistema native-plugins/tema/font/inter_regular.ttf \
+            /usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf \
+            /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+
+          asegurar_con_sistema native-plugins/tema/font/inter_semibold.ttf \
+            /usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf \
+            /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
+
+          asegurar_con_sistema native-plugins/tema/font/dm_mono_regular.ttf \
+            /usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf \
+            /usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf
+
+          set -e
+          echo "--- Fuentes finales (siempre deben ser 4 archivos) ---"
+          ls -lh native-plugins/tema/font/
+
+      - name: Copiar el sistema de diseño (colores + tipografía completa)
+        run: |
+          mkdir -p android/app/src/main/res/values android/app/src/main/res/font
+          cp native-plugins/tema/values/*.xml android/app/src/main/res/values/
+          cp native-plugins/tema/font/*.ttf android/app/src/main/res/font/
+
+          for f in barlow_condensed_semibold inter_regular inter_semibold dm_mono_regular; do
+            if [ ! -s "android/app/src/main/res/font/$f.ttf" ]; then
+              echo "::error::Falta android/app/src/main/res/font/$f.ttf — el paso de descarga debió garantizar esto."
+              exit 1
+            fi
+          done
+
+          echo "Fuentes copiadas:"
+          ls android/app/src/main/res/font/
+          echo "Archivos de tema copiados (tipografía completa esta vez):"
+          ls android/app/src/main/res/values/*_convau.xml
+
+      # ── LOGIN NATIVO — REDISEÑADO ──────────────────────────────────────
+      # Solo se copian 2 .kt: LoginSheet.kt (el BottomSheetDialogFragment)
+      # y LoginSheetPlugin.kt (el @CapacitorPlugin que lo invoca desde
+      # JS). NativeScreenGate.kt y el LoginFragment.kt anteriores NO se
+      # copian — pertenecían al diseño que crasheaba y ya no se usan; se
+      # quedan sin tocar en el repositorio como referencia histórica.
+      #
+      # A diferencia del intento anterior, aquí NO se toca MainActivity
+      # más que con una línea de registerPlugin() — el mismo patrón
+      # mínimo que NativeSheetPlugin.kt ya usa. Ninguna manipulación de
+      # android.R.id.content, ningún FrameLayout inyectado a mano.
+      - name: Copiar Login nativo (rediseñado — BottomSheetDialogFragment + plugin)
+        run: |
+          cp native-plugins/login/java/mx/controla/convau/LoginSheet.kt \
+             native-plugins/login/java/mx/controla/convau/LoginSheetPlugin.kt \
+             android/app/src/main/java/mx/controla/convau/
+          mkdir -p android/app/src/main/res/layout android/app/src/main/res/drawable
+          cp native-plugins/login/res/layout/lg_login.xml android/app/src/main/res/layout/
+          cp native-plugins/login/res/drawable/lg_bg_boleto.xml \
+             native-plugins/login/res/drawable/lg_bg_talon.xml \
+             native-plugins/login/res/drawable/lg_perforacion_punto.xml \
+             android/app/src/main/res/drawable/
+          echo "Archivos de Login copiados:"
+          ls android/app/src/main/java/mx/controla/convau/LoginSheet*.kt
+          ls android/app/src/main/res/layout/lg_login.xml
+          ls android/app/src/main/res/drawable/lg_*.xml
+
+      # Cuarta pieza nativa de la migración: la pantalla de Ruta.
+      # Diferencia respecto a Login: 3 archivos Kotlin (RutaSheet,
+      # RutaSheetPlugin, RutaListaAdapter — el Adapter del RecyclerView
+      # de la lista de paradas), 4 layouts (la pantalla + 3 filas del
+      # RecyclerView), 5 drawables, y 1 menú (res/menu, que ni Login ni
+      # el piloto necesitaron — se crea con mkdir -p por si el proyecto
+      # generado todavía no tiene esa carpeta).
+      - name: Copiar Ruta nativa (mapa MapLibre + hoja arrastrable + plugin)
+        run: |
+          cp native-plugins/ruta/java/mx/controla/convau/RutaSheet.kt \
+             native-plugins/ruta/java/mx/controla/convau/RutaSheetPlugin.kt \
+             native-plugins/ruta/java/mx/controla/convau/RutaListaAdapter.kt \
+             android/app/src/main/java/mx/controla/convau/
+          mkdir -p android/app/src/main/res/layout android/app/src/main/res/drawable android/app/src/main/res/menu
+          cp native-plugins/ruta/res/layout/rt_ruta.xml \
+             native-plugins/ruta/res/layout/rt_fila_parada.xml \
+             native-plugins/ruta/res/layout/rt_fila_encabezado.xml \
+             native-plugins/ruta/res/layout/rt_fila_sin_ubicacion.xml \
+             android/app/src/main/res/layout/
+          cp native-plugins/ruta/res/drawable/rt_bg_hoja.xml \
+             native-plugins/ruta/res/drawable/rt_bg_fila.xml \
+             native-plugins/ruta/res/drawable/rt_ic_atras.xml \
+             native-plugins/ruta/res/drawable/rt_ic_ir.xml \
+             native-plugins/ruta/res/drawable/rt_ic_cobrar.xml \
+             android/app/src/main/res/drawable/
+          cp native-plugins/ruta/res/menu/rt_menu_ruta.xml android/app/src/main/res/menu/
+          echo "Archivos Kotlin de Ruta copiados:"
+          ls android/app/src/main/java/mx/controla/convau/Ruta*.kt
+          echo "Layouts de Ruta copiados:"
+          ls android/app/src/main/res/layout/rt_*.xml
+          echo "Drawables de Ruta copiados:"
+          ls android/app/src/main/res/drawable/rt_*.xml
+          echo "Menú de Ruta copiado:"
+          ls android/app/src/main/res/menu/rt_*.xml
+
+      # Quinta pieza nativa de la migración: Cartera, fusión de
+      # Dashboard + Clientes. 4 archivos Kotlin (CarteraSheet, el
+      # plugin, y los 2 Adapters — lista con acordeón/tarjeta rica, y
+      # mosaico de zonas), 4 layouts, 5 drawables. Sin carpeta menu
+      # propia — Cartera no tiene menú de barra superior como Ruta.
+      - name: Copiar Cartera nativa (fusión Dashboard+Clientes, 2 modos, 1 plugin)
+        run: |
+          cp native-plugins/cartera/java/mx/controla/convau/CarteraSheet.kt \
+             native-plugins/cartera/java/mx/controla/convau/CarteraSheetPlugin.kt \
+             native-plugins/cartera/java/mx/controla/convau/CarteraListaAdapter.kt \
+             native-plugins/cartera/java/mx/controla/convau/CarteraMosaicoAdapter.kt \
+             android/app/src/main/java/mx/controla/convau/
+          mkdir -p android/app/src/main/res/layout android/app/src/main/res/drawable
+          cp native-plugins/cartera/res/layout/cr_cartera.xml \
+             native-plugins/cartera/res/layout/cr_fila_cliente.xml \
+             native-plugins/cartera/res/layout/cr_fila_zona_acordeon.xml \
+             native-plugins/cartera/res/layout/cr_tile_zona.xml \
+             android/app/src/main/res/layout/
+          cp native-plugins/cartera/res/drawable/cr_bg_conteo_zona.xml \
+             native-plugins/cartera/res/drawable/cr_dot_zona.xml \
+             native-plugins/cartera/res/drawable/cr_ic_buscar.xml \
+             native-plugins/cartera/res/drawable/cr_ic_chevron.xml \
+             native-plugins/cartera/res/drawable/cr_ic_whatsapp.xml \
+             android/app/src/main/res/drawable/
+          echo "Archivos Kotlin de Cartera copiados:"
+          ls android/app/src/main/java/mx/controla/convau/Cartera*.kt
+          echo "Layouts de Cartera copiados:"
+          ls android/app/src/main/res/layout/cr_*.xml
+          echo "Drawables de Cartera copiados:"
+          ls android/app/src/main/res/drawable/cr_*.xml
+
+      # Conecta Kotlin al proyecto (que hasta ahora era 100% Java/JS) y
+      # registra el plugin en MainActivity. Es la parte de más riesgo de
+      # toda la build: no hay forma de probar Gradle/Kotlin sin compilar
+      # de verdad, así que si algo talla, el error de aquí es el que hay
+      # que mandar completo para ajustarlo.
+      - name: Conectar Kotlin al proyecto (Gradle + MainActivity)
+        run: |
+          python3 << 'PYEOF'
+          import re
+
+          KOTLIN_VERSION = '1.9.22'
+          MATERIAL_VERSION = '1.11.0'
+          FRAGMENT_VERSION = '1.6.2'
+          CORE_VERSION = '1.12.0'
+          # Mapa de la pantalla Ruta. A diferencia de ConstraintLayout
+          # (que llega gratis como dependencia transitiva de Material
+          # Components — verificado contra el .pom oficial, no una
+          # suposición), MapLibre no es transitiva de nada que el
+          # proyecto ya tenga, así que se declara explícita. Se eligió
+          # sobre osmdroid (que era la recomendación original) porque
+          # osmdroid fue archivado por su autor en noviembre de 2024 y
+          # ya no recibe actualizaciones — MapLibre sigue mantenido
+          # activamente y con el mismo modelo sin llave/facturación,
+          # sirviendo tiles de OpenFreeMap (sin registro, sin límite de
+          # vistas, confirmado por múltiples fuentes independientes).
+          MAPLIBRE_VERSION = '11.8.0'
+
+          # 1) android/build.gradle: classpath del plugin de Kotlin
+          p = 'android/build.gradle'
+          try:
+              s = open(p, encoding='utf-8').read()
+          except Exception as e:
+              print(f'Kotlin classpath: omitido, no se pudo leer {p} ->', e)
+          else:
+              if 'kotlin-gradle-plugin' in s:
+                  print('Kotlin classpath: ya estaba declarado')
+              else:
+                  m = re.search(r"classpath\s+['\"]com\.android\.tools\.build:gradle:[^'\"]+['\"]", s)
+                  if not m:
+                      print('Kotlin classpath: no se encontró el classpath de AGP, se omite')
+                  else:
+                      linea = f"\n        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:{KOTLIN_VERSION}'"
+                      open(p, 'w', encoding='utf-8').write(s[:m.end()] + linea + s[m.end():])
+                      print('Kotlin classpath: agregado')
+
+          # 2) android/app/build.gradle: plugin + dependencias
+          p = 'android/app/build.gradle'
+          try:
+              s = open(p, encoding='utf-8').read()
+          except Exception as e:
+              print(f'Kotlin plugin: omitido, no se pudo leer {p} ->', e)
+          else:
+              cambiado = False
+              if "apply plugin: 'kotlin-android'" in s:
+                  print('Kotlin plugin: ya estaba aplicado')
+              else:
+                  m = re.search(r"apply plugin:\s*['\"]com\.android\.application['\"]", s)
+                  if m:
+                      s = s[:m.end()] + "\napply plugin: 'kotlin-android'" + s[m.end():]
+                      cambiado = True
+                      print('Kotlin plugin: aplicado')
+                  else:
+                      print('Kotlin plugin: no se encontró "apply plugin: com.android.application", se omite')
+
+              nuevas_deps = []
+              if 'org.jetbrains.kotlin:kotlin-stdlib' not in s:
+                  nuevas_deps.append(f'    implementation "org.jetbrains.kotlin:kotlin-stdlib:{KOTLIN_VERSION}"')
+              if 'com.google.android.material:material' not in s:
+                  nuevas_deps.append(f'    implementation "com.google.android.material:material:{MATERIAL_VERSION}"')
+              if 'androidx.fragment:fragment' not in s:
+                  nuevas_deps.append(f'    implementation "androidx.fragment:fragment-ktx:{FRAGMENT_VERSION}"')
+              if 'androidx.core:core-ktx' not in s and 'androidx.core:core:' not in s:
+                  nuevas_deps.append(f'    implementation "androidx.core:core-ktx:{CORE_VERSION}"')
+              if 'org.maplibre.gl:android-sdk' not in s:
+                  nuevas_deps.append(f'    implementation "org.maplibre.gl:android-sdk:{MAPLIBRE_VERSION}"')
+
+              if nuevas_deps:
+                  m = re.search(r'dependencies\s*\{', s)
+                  if m:
+                      bloque = '\n' + '\n'.join(nuevas_deps)
+                      s = s[:m.end()] + bloque + s[m.end():]
+                      cambiado = True
+                      print('Dependencias agregadas:', ', '.join(d.split('"')[1] for d in nuevas_deps))
+                  else:
+                      print('Dependencias: no se encontró el bloque dependencies{}, se omite')
+              else:
+                  print('Dependencias: ya estaban todas presentes')
+
+              if cambiado:
+                  open(p, 'w', encoding='utf-8').write(s)
+
+          # 3) MainActivity.java: registrar el plugin
+          p = 'android/app/src/main/java/mx/controla/convau/MainActivity.java'
+          try:
+              s = open(p, encoding='utf-8').read()
+          except Exception as e:
+              print(f'MainActivity: omitido, no se pudo leer {p} ->', e)
+          else:
+              if 'NativeSheetPlugin' in s:
+                  print('MainActivity: el plugin ya estaba registrado')
+              else:
+                  m = re.search(r'public class MainActivity extends BridgeActivity\s*\{', s)
+                  if not m:
+                      print('MainActivity: no se encontró la declaración de la clase, se omite')
+                  elif re.search(r'protected\s+void\s+onCreate', s):
+                      print('MainActivity: ya tiene onCreate propio — se omite, hay que agregar registerPlugin a mano')
+                  else:
+                      bloque = (
+                          "\n    @Override\n"
+                          "    public void onCreate(android.os.Bundle savedInstanceState) {\n"
+                          "        // Capturador de crashes: escribe el error a un archivo\n"
+                          "        // antes de que Android mate el proceso. Es la única forma\n"
+                          "        // de diagnosticar en campo sin ADB ni computadora.\n"
+                          "        // Ver CrashReporter.kt.\n"
+                          "        try { mx.controla.convau.CrashReporter.INSTANCE.install(this); } catch (Throwable t) {}\n"
+                          "\n"
+                          "        registerPlugin(NativeSheetPlugin.class);\n"
+                          "        registerPlugin(LoginSheetPlugin.class);\n"
+                          "        registerPlugin(RutaSheetPlugin.class);\n"
+                          "        registerPlugin(CarteraSheetPlugin.class);\n"
+                          "        super.onCreate(savedInstanceState);\n"
+                          "\n"
+                          "        // Si el arranque anterior murió, mostrar el reporte antes\n"
+                          "        // de seguir. Envuelto en try/catch: el diagnóstico jamás\n"
+                          "        // debe ser la causa de que la app no abra.\n"
+                          "        try {\n"
+                          "            if (mx.controla.convau.CrashReporter.INSTANCE.hayCrashPendiente(this)) {\n"
+                          "                startActivity(new android.content.Intent(this, mx.controla.convau.CrashReportActivity.class));\n"
+                          "                finish();\n"
+                          "            }\n"
+                          "        } catch (Throwable t) {}\n"
+                          "    }\n"
+                      )
+                      nuevo = s[:m.end()] + bloque + s[m.end():]
+                      open(p, 'w', encoding='utf-8').write(nuevo)
+                      print('MainActivity: registerPlugin(NativeSheetPlugin.class) + registerPlugin(LoginSheetPlugin.class) + registerPlugin(RutaSheetPlugin.class) + registerPlugin(CarteraSheetPlugin.class) agregados')
+
+          # 4) Estilos propios del formulario "Nuevo cliente" — se agregan
+          # como <style> hermanos de AppTheme, no se toca AppTheme. Mismo
+          # patrón ya probado que el de MainActivity: \n escapados en vez
+          # de comillas triples (con triples se rompió antes la indentación
+          # que YAML exige en este bloque).
+          p = 'android/app/src/main/res/values/styles.xml'
+          try:
+              s = open(p, encoding='utf-8').read()
+          except Exception as e:
+              print(f'Estilos de Nuevo Cliente: omitido, no se pudo leer {p} ->', e)
+          else:
+              if 'NsEtiquetaSeccion' in s:
+                  print('Estilos de Nuevo Cliente: ya estaban declarados')
+              else:
+                  bloque_estilos = (
+                      '    <style name="NsEtiquetaSeccion">\n'
+                      '        <item name="android:layout_width">match_parent</item>\n'
+                      '        <item name="android:layout_height">wrap_content</item>\n'
+                      '        <item name="android:textColor">#FF7845</item>\n'
+                      '        <item name="android:textSize">12sp</item>\n'
+                      '        <item name="android:textStyle">bold</item>\n'
+                      '        <item name="android:textAllCaps">true</item>\n'
+                      '        <item name="android:letterSpacing">0.05</item>\n'
+                      '        <item name="android:layout_marginBottom">12dp</item>\n'
+                      '    </style>\n'
+                      '    <style name="NsEtiquetaCampo">\n'
+                      '        <item name="android:layout_width">wrap_content</item>\n'
+                      '        <item name="android:layout_height">wrap_content</item>\n'
+                      '        <item name="android:textColor">#8A93A0</item>\n'
+                      '        <item name="android:textSize">11sp</item>\n'
+                      '        <item name="android:layout_marginBottom">4dp</item>\n'
+                      '    </style>\n'
+                      '    <style name="NsCampoTexto">\n'
+                      '        <item name="android:layout_width">match_parent</item>\n'
+                      '        <item name="android:layout_height">46dp</item>\n'
+                      '        <item name="android:background">@drawable/ns_bg_input</item>\n'
+                      '        <item name="android:paddingStart">12dp</item>\n'
+                      '        <item name="android:paddingEnd">12dp</item>\n'
+                      '        <item name="android:textColor">#F5F3EF</item>\n'
+                      '        <item name="android:textColorHint">#5A6068</item>\n'
+                      '        <item name="android:textSize">14sp</item>\n'
+                      '        <item name="android:layout_marginBottom">14dp</item>\n'
+                      '    </style>\n'
+                  )
+                  idx = s.rfind('</resources>')
+                  if idx == -1:
+                      print('Estilos de Nuevo Cliente: no se encontró </resources>, se omite')
+                  else:
+                      nuevo2 = s[:idx] + bloque_estilos + s[idx:]
+                      open(p, 'w', encoding='utf-8').write(nuevo2)
+                      print('Estilos de Nuevo Cliente: agregados')
+          PYEOF
+
+      # CrashReportActivity necesita declararse en el manifest como
+      # cualquier Activity de Android. Si el patrón esperado no aparece,
+      # el paso se omite sin romper la compilación — mismo criterio que
+      # los demás parches de este archivo.
+      - name: Declarar CrashReportActivity en el manifest
+        run: |
+          python3 << 'PYEOF'
+          import xml.etree.ElementTree as ET
+
+          MANIFEST = 'android/app/src/main/AndroidManifest.xml'
+          try:
+              s = open(MANIFEST, encoding='utf-8').read()
+          except Exception as e:
+              print('CrashReportActivity: omitido, no se pudo leer el manifest ->', e)
+          else:
+              if 'CrashReportActivity' in s:
+                  print('CrashReportActivity: ya estaba declarada')
+              else:
+                  bloque = (
+                      '        <activity\n'
+                      '            android:name="mx.controla.convau.CrashReportActivity"\n'
+                      '            android:exported="false"\n'
+                      '            android:theme="@android:style/Theme.Material.Light" />\n'
+                  )
+                  idx = s.rfind('</application>')
+                  if idx == -1:
+                      print('CrashReportActivity: no se encontró </application>, se omite')
+                  else:
+                      nuevo = s[:idx] + bloque + s[idx:]
+                      try:
+                          ET.fromstring(nuevo)
+                      except Exception as e:
+                          print('CrashReportActivity: el parche habría roto el XML, se descarta ->', e)
+                      else:
+                          open(MANIFEST, 'w', encoding='utf-8').write(nuevo)
+                          print('CrashReportActivity: declarada')
+          PYEOF
+
+      # RutaSheet, a diferencia de CrashReportActivity, NO fija
+      # android:theme aquí — su tema (Theme.ConvAU) ya se resuelve en
+      # código con setTheme() ANTES de super.onCreate() (verificado
+      # contra 2 fuentes coincidentes: solo funciona en ese orden
+      # exacto, y solo antes de que la Activity comience a procesar
+      # vistas). Declarar un tema aquí sería redundante o podría
+      # competir con esa resolución en código.
+      #
+      # Tampoco se declara android:configChanges: la documentación
+      # oficial de Android Developers advierte explícitamente que
+      # deshabilitar la recreación de Activity "complica el uso de
+      # recursos alternativos" y "no se recomienda para la mayoría de
+      # las aplicaciones" — se usa solo como último recurso, y no hay
+      # evidencia verificada (probada en campo) de que RutaSheet lo
+      # necesite. onSaveInstanceState() ya está correctamente reenviado
+      # al MapView, que es la vía por defecto recomendada para
+      # sobrevivir una recreación por rotación.
+      - name: Declarar RutaSheet en el manifest
+        run: |
+          python3 << 'PYEOF'
+          import xml.etree.ElementTree as ET
+
+          MANIFEST = 'android/app/src/main/AndroidManifest.xml'
+          try:
+              s = open(MANIFEST, encoding='utf-8').read()
+          except Exception as e:
+              print('RutaSheet: omitido, no se pudo leer el manifest ->', e)
+          else:
+              if 'mx.controla.convau.RutaSheet"' in s:
+                  print('RutaSheet: ya estaba declarada')
+              else:
+                  bloque = (
+                      '        <activity\n'
+                      '            android:name="mx.controla.convau.RutaSheet"\n'
+                      '            android:exported="false" />\n'
+                  )
+                  idx = s.rfind('</application>')
+                  if idx == -1:
+                      print('RutaSheet: no se encontró </application>, se omite')
+                  else:
+                      nuevo = s[:idx] + bloque + s[idx:]
+                      try:
+                          ET.fromstring(nuevo)
+                      except Exception as e:
+                          print('RutaSheet: el parche habría roto el XML, se descarta ->', e)
+                      else:
+                          open(MANIFEST, 'w', encoding='utf-8').write(nuevo)
+                          print('RutaSheet: declarada')
+          PYEOF
+
+      # Mismo criterio que RutaSheet: sin android:theme (se resuelve
+      # en código con setTheme() antes de super.onCreate(), ya
+      # verificado y corregido en las 2 pantallas anteriores) y sin
+      # android:configChanges (la documentación oficial de Android
+      # Developers lo desaconseja salvo último recurso, sin evidencia
+      # real de que Cartera lo necesite — no tiene MapView, es una
+      # Activity mucho más simple que Ruta).
+      - name: Declarar CarteraSheet en el manifest
+        run: |
+          python3 << 'PYEOF'
+          import xml.etree.ElementTree as ET
+
+          MANIFEST = 'android/app/src/main/AndroidManifest.xml'
+          try:
+              s = open(MANIFEST, encoding='utf-8').read()
+          except Exception as e:
+              print('CarteraSheet: omitido, no se pudo leer el manifest ->', e)
+          else:
+              if 'mx.controla.convau.CarteraSheet"' in s:
+                  print('CarteraSheet: ya estaba declarada')
+              else:
+                  bloque = (
+                      '        <activity\n'
+                      '            android:name="mx.controla.convau.CarteraSheet"\n'
+                      '            android:exported="false" />\n'
+                  )
+                  idx = s.rfind('</application>')
+                  if idx == -1:
+                      print('CarteraSheet: no se encontró </application>, se omite')
+                  else:
+                      nuevo = s[:idx] + bloque + s[idx:]
+                      try:
+                          ET.fromstring(nuevo)
+                      except Exception as e:
+                          print('CarteraSheet: el parche habría roto el XML, se descarta ->', e)
+                      else:
+                          open(MANIFEST, 'w', encoding='utf-8').write(nuevo)
+                          print('CarteraSheet: declarada')
+          PYEOF
+
+      - name: Compilar
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Renombrar el archivo
+        run: |
+          mkdir -p salida
+          cp android/app/build/outputs/apk/debug/app-debug.apk \
+             salida/ConvAU-v${{ github.run_number }}.apk
+          ls -lh salida/
+
+      # Ideas #6 y #9 del MD: antes de publicar nada, se comprueba que el
+      # .apk no haya quedado corrupto o a medias. Un APK es en realidad un
+      # ZIP, así que "es un ZIP válido y de un tamaño creíble" ya descarta
+      # el caso típico de build truncada. Si esto falla, el workflow se
+      # detiene aquí y NO llega a publicarse nada roto.
+      - name: Verificar integridad del APK
+        run: |
+          set -e
+          ARCHIVO="salida/ConvAU-v${{ github.run_number }}.apk"
+          TAM=$(stat -c%s "$ARCHIVO")
+          echo "Tamaño: $TAM bytes"
+          if [ "$TAM" -lt 1000000 ]; then
+            echo "::error::El APK pesa menos de 1 MB — probablemente quedó incompleto. Se detiene antes de publicar."
+            exit 1
+          fi
+          python3 -c "
+          import zipfile, sys
+          try:
+              z = zipfile.ZipFile('$ARCHIVO')
+              malo = z.testzip()
+              if malo:
+                  print(f'::error::Archivo corrupto dentro del APK: {malo}')
+                  sys.exit(1)
+              print('APK verificado: ZIP válido, sin archivos corruptos.')
+          except zipfile.BadZipFile:
+              print('::error::El APK no es un ZIP válido (build corrupta).')
+              sys.exit(1)
+          "
+          sha256sum "$ARCHIVO" | tee salida/ConvAU-v${{ github.run_number }}.apk.sha256.txt
+
+      # Copia de respaldo, por si la publicación falla.
+      - name: Guardar como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: ConvAU-apk
+          path: salida/*
+          retention-days: 30
+
+      - name: Publicar para descargar desde el celular
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Conv·AU v${{ github.run_number }}
+          files: salida/*
+          body: |
+            APK de prueba, compilado automáticamente.
+
+            **Para instalar:** toca el archivo `.apk` de abajo. Si Android
+            pregunta, permite instalar apps de origen desconocido desde el
+            navegador. Se instala encima de la versión anterior sin borrar nada.
+
+            El archivo `.sha256.txt` es la huella del APK, por si alguna vez
+            hace falta comprobar que no se corrompió al descargarlo.
+
+            **¿Necesitas una versión anterior?** Todas quedan aquí mismo, en
+            la lista de Releases del repositorio — no se borran solas.
