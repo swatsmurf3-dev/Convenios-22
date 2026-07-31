@@ -198,11 +198,32 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         // seguridad (btnEl?.innerHTML detrás de checks `if(btnEl)`). ═══
         val campoDomicilio = view.findViewById<EditText>(R.id.campoDomicilio)
         val btnObtenerUbicacion = view.findViewById<Button>(R.id.btnObtenerUbicacion)
+        val btnVerEnMapa = view.findViewById<Button>(R.id.btnVerEnMapa)
         val estadoUbicacion = view.findViewById<TextView>(R.id.estadoUbicacion)
         btnObtenerUbicacion.setOnClickListener {
             estadoUbicacion.text = "📡 Ubicando…"
             webView?.evaluateJavascript("window.obtenerUbicacionActualDirecta('f-domicilio', null);", null)
-            sondearUbicacion(campoDomicilio, estadoUbicacion)
+            sondearUbicacion(campoDomicilio, estadoUbicacion, btnVerEnMapa)
+        }
+        // Acción de sistema pura, sin pasar por JS/WebView — las
+        // coordenadas ya viven aquí en Kotlin (domLatCapturada/
+        // domLngCapturada), así que se abre Google Maps directo en el
+        // punto exacto, sin depender de que el texto del domicilio
+        // coincida (que a veces solo trae el nombre de la calle más
+        // cercana, no el número exacto — la razón real por la que
+        // Angel pidió poder verlo en el mapa). Formato confirmado
+        // contra la documentación oficial de Google Maps URLs:
+        // search/?api=1&query=lat,lng pone un pin en el punto exacto
+        // sin pedir ruta, a diferencia de dir/?api=1&destination=
+        // (navegación) que ya usa RutaSheet.kt para otro caso.
+        btnVerEnMapa.setOnClickListener {
+            if (domLatCapturada.isBlank() || domLngCapturada.isBlank()) return@setOnClickListener
+            try {
+                val uri = android.net.Uri.parse("https://www.google.com/maps/search/?api=1&query=$domLatCapturada,$domLngCapturada")
+                startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
+            } catch (_: Exception) {
+                Snackbar.make(view, "No se pudo abrir el mapa.", Snackbar.LENGTH_SHORT).show()
+            }
         }
 
         // ═══ FOTOS — reutiliza window.__tomarFotoNativa() tal cual (cámara
@@ -546,7 +567,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
      * LoginSheet.kt ya resolvió para esperar un resultado asíncrono sin
      * depender de que evaluateJavascript resuelva Promesas.
      */
-    private fun sondearUbicacion(campoDomicilio: EditText, estado: TextView, intentos: Int = 0) {
+    private fun sondearUbicacion(campoDomicilio: EditText, estado: TextView, btnVerEnMapa: Button, intentos: Int = 0) {
         if (!isAdded) return
         val js = """
             (function(){
@@ -567,14 +588,15 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                     domLngCapturada = json.optString("lng", "")
                     campoDomicilio.setText(json.optString("domicilio", ""))
                     estado.text = "✅ Ubicación obtenida."
+                    btnVerEnMapa.isEnabled = true
                 } else if (intentos >= 30) {
                     estado.text = "No se pudo obtener la ubicación. Revisa el GPS e inténtalo de nuevo."
                 } else {
-                    manejador.postDelayed({ sondearUbicacion(campoDomicilio, estado, intentos + 1) }, 400)
+                    manejador.postDelayed({ sondearUbicacion(campoDomicilio, estado, btnVerEnMapa, intentos + 1) }, 400)
                 }
             } catch (_: Exception) {
                 if (intentos >= 30) estado.text = "No se pudo obtener la ubicación."
-                else manejador.postDelayed({ sondearUbicacion(campoDomicilio, estado, intentos + 1) }, 400)
+                else manejador.postDelayed({ sondearUbicacion(campoDomicilio, estado, btnVerEnMapa, intentos + 1) }, 400)
             }
         })
     }

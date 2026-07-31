@@ -211,18 +211,44 @@
             android:hint="Calle, número, colonia, ciudad…"
             android:inputType="textPostalAddress"
             android:layout_marginBottom="8dp" />
-        <Button
-            android:id="@+id/btnObtenerUbicacion"
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="46dp"
-            android:layout_marginBottom="4dp"
-            android:background="@drawable/ns_bg_btn_exito"
-            android:stateListAnimator="@null"
-            android:textAllCaps="false"
-            android:textColor="#0C0E0D"
-            android:textSize="13sp"
-            android:textStyle="bold"
-            android:text="📡 Obtener ubicación actual" />
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="4dp">
+            <Button
+                android:id="@+id/btnObtenerUbicacion"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_weight="1"
+                android:background="@drawable/ns_bg_btn_exito"
+                android:stateListAnimator="@null"
+                android:textAllCaps="false"
+                android:textColor="#0C0E0D"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:text="📡 Obtener ubicación actual" />
+            <!-- Deshabilitado hasta que haya una ubicación capturada —
+                 no hay nada que ver en el mapa antes de eso. Mismo
+                 criterio que verEnMapa() ya usa en el HTML: solo abre
+                 Google Maps por fuera, con el punto exacto, sin pedir
+                 ruta (search/?api=1&query=lat,lng, confirmado contra
+                 la documentación oficial de Google). -->
+            <Button
+                android:id="@+id/btnVerEnMapa"
+                android:layout_width="wrap_content"
+                android:layout_height="46dp"
+                android:layout_marginStart="8dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="14dp"
+                android:background="@drawable/ns_bg_btn_secundario"
+                android:stateListAnimator="@null"
+                android:textAllCaps="false"
+                android:textColor="#F5F3EF"
+                android:textSize="13sp"
+                android:enabled="false"
+                android:text="🗺️" />
+        </LinearLayout>
         <TextView
             android:id="@+id/estadoUbicacion"
             android:layout_width="match_parent"
