@@ -1455,6 +1455,135 @@ const ALTA_CAMPOS = [
   {k:'notas',        id:'f-notas',     l:'Notas'}
 ];
 
+/**
+ * Núcleo reutilizable de la lectura por Gemini: llama al modelo, parsea
+ * y normaliza el resultado. Reutilizado por escanearAltaCliente()
+ * (flujo <input> de siempre, sin cambios de comportamiento) y por
+ * analizarEscaneoNativo() (flujo desde la hoja nativa de Nuevo Cliente)
+ * — NUNCA se duplica el prompt ni la normalización, solo cambia de
+ * dónde viene la imagen. Devuelve {lim, avisoCuadre} o lanza un Error
+ * con mensaje amigable, igual que antes.
+ */
+async function _analizarImagenAlta(b64, mimeType){
+  const MODELOS=['gemini-3.1-flash-lite-preview','gemini-2.5-flash'];
+  let data=null, lastErr=null;
+  for(const modelo of MODELOS){
+    try{
+      const esGemini3=modelo.startsWith('gemini-3');
+      const genCfg = esGemini3
+        ? {maxOutputTokens:900,temperature:0.1,thinkingConfig:{thinkingLevel:'MINIMAL'}}
+        : {maxOutputTokens:900,temperature:0.1,thinkingConfig:{thinkingBudget:0}};
+      const res=await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
+        {method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY_WA},
+         body:JSON.stringify({
+           contents:[{parts:[{inline_data:{mime_type:mimeType||'image/jpeg', data:b64}}, {text:ALTA_SCAN_PROMPT}]}],
+           generationConfig:genCfg
+         })}
+      );
+      const json=await res.json();
+      if(json.error){ lastErr=json.error; continue; }
+      data=json; break;
+    }catch(e){ lastErr={message:String(e)}; continue; }
+  }
+  if(!data) throw new Error((lastErr&&lastErr.message)||'No se pudo leer la imagen (revisa tu conexión).');
+  if(data.error) throw new Error(data.error.message||'Error de la API.');
+
+  let texto=(data.candidates?.[0]?.content?.parts||[]).filter(pt=>!pt.thought&&pt.text).map(pt=>pt.text).join('').trim();
+  texto=texto.replace(/^```(?:json)?\s*|\s*```$/g,'').trim();
+  let ex=null;
+  try{ ex=JSON.parse(texto); }catch(e){
+    const m=texto.match(/\{[\s\S]*\}/);
+    if(m){ try{ ex=JSON.parse(m[0]); }catch(e2){} }
+  }
+  if(!ex) throw new Error('La respuesta no vino en JSON válido. Toma la foto más de frente y vuelve a intentar.');
+
+  // Normalización: los importes y conteos deben quedar como números limpios.
+  // OJO CON EL DINERO: quitar TODO lo que no sea dígito convierte "$5,000.00" en 500000 —
+  // un error de 10x que se propagaría en silencio a saldo, cuota y mensajes con monto.
+  // Convención mexicana: la coma separa miles y el punto los decimales.
+  const num = v => {
+    if(v==null) return null;
+    let t=String(v).replace(/[^\d.,]/g,'');
+    if(!t) return null;
+    // Un separador seguido de EXACTAMENTE 3 dígitos es de miles, no decimal: en pesos nunca
+    // hay 3 decimales, así que "12.500" son doce mil quinientos, no doce con cinco.
+    const soloUno = (t.match(/[.,]/g)||[]).length===1;
+    if(soloUno && /[.,]\d{3}$/.test(t)){
+      t=t.replace(/[.,]/g,'');
+    } else {
+      const ultimoPunto=t.lastIndexOf('.'), ultimaComa=t.lastIndexOf(',');
+      if(ultimoPunto>-1 && ultimoPunto>ultimaComa){      // 5,000.00 -> punto decimal
+        t=t.replace(/,/g,'');
+      } else if(ultimaComa>-1 && /,\d{1,2}$/.test(t)){   // 5000,50 -> coma decimal
+        t=t.replace(/\./g,'').replace(',','.');
+      } else {                                          // 5,000,000 -> separadores de miles
+        t=t.replace(/[.,]/g,'');
+      }
+    }
+    const n=Math.round(parseFloat(t));
+    return (isFinite(n) && n>=0) ? String(n) : null;
+  };
+  const lim = {
+    numCliente:   ex.numCliente!=null ? String(ex.numCliente).trim().slice(0,40) : null,
+    nombre:       ex.nombre!=null ? String(ex.nombre).trim().slice(0,80) : null,
+    telefono:     ex.telefono!=null ? String(ex.telefono).replace(/\D/g,'').slice(-10) : null,
+    domicilio:    ex.domicilio!=null ? String(ex.domicilio).trim().slice(0,200) : null,
+    tipo:         (ex.tipo==='convenio'||ex.tipo==='ruta') ? ex.tipo : null,
+    diaPago:      null,
+    deudaTotal:   num(ex.deudaTotal),
+    pagoInicial:  num(ex.pagoInicial),
+    numeroPagos:  num(ex.numeroPagos),
+    cuotaSemanal: num(ex.cuotaSemanal)
+  };
+  if(lim.telefono && lim.telefono.length<10) lim.telefono=null;
+
+  // Cifras propias del SRCyC. NO se mapean a los campos del convenio: "Pago Requerido",
+  // "Pago Sugerido" y "Pago para Liquidar" son conceptos distintos de la cuota semanal, y
+  // meterlos ahí desalinearía saldo, avance y los montos de los mensajes. Van a Notas,
+  // etiquetados, para que Angel los tenga a la vista sin contaminar la aritmética.
+  const mny = v => { const n=num(v); return n ? '$'+Number(n).toLocaleString('es-MX') : null; };
+  const notas=[];
+  // Fecha de inicio del convenio: solo si viene en AAAA-MM-DD, que es lo que espera <input type=date>.
+  lim.fechaInicio = (ex.fechaInicio && /^\d{4}-\d{2}-\d{2}$/.test(String(ex.fechaInicio).trim()))
+    ? String(ex.fechaInicio).trim() : null;
+
+  if(ex.srcPlanPago)           notas.push('Segmento/plan: '+String(ex.srcPlanPago).trim().slice(0,40));
+  if(mny(ex.srcSaldoActual))   notas.push('Saldo actual (lo que resta hoy): '+mny(ex.srcSaldoActual));
+  if(ex.srcProximoRecibo)      notas.push('Próximo recibo: '+String(ex.srcProximoRecibo).trim().slice(0,40));
+  if(num(ex.srcRecibosAtrasados)!=null) notas.push('Recibos atrasados: '+num(ex.srcRecibosAtrasados));
+  if(mny(ex.srcSaldoTotal))    notas.push('Saldo total: '+mny(ex.srcSaldoTotal));
+  if(mny(ex.srcPagoRequerido)) notas.push('Pago requerido: '+mny(ex.srcPagoRequerido));
+  if(mny(ex.srcPagoSugerido))  notas.push('Pago sugerido: '+mny(ex.srcPagoSugerido));
+  if(mny(ex.srcPagoLiquidar))  notas.push('Pago para liquidar: '+mny(ex.srcPagoLiquidar));
+  if(mny(ex.srcImporteAtraso)) notas.push('Importe en atraso: '+mny(ex.srcImporteAtraso));
+  if(mny(ex.srcMoratorio))     notas.push('Moratorio: '+mny(ex.srcMoratorio));
+  if(num(ex.srcPeriodoAtraso)!=null) notas.push('Periodos de atraso: '+num(ex.srcPeriodoAtraso));
+  lim.notas = notas.length ? ('Leído del Sistema Regional el '+new Date().toLocaleDateString('es-MX')+':\n· '+notas.join('\n· ')) : null;
+  const DIAS=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+  if(ex.diaPago){
+    const d=String(ex.diaPago).toLowerCase();
+    const hit=DIAS.find(x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')===d.normalize('NFD').replace(/[\u0300-\u036f]/g,''));
+    if(hit) lim.diaPago=hit;
+  }
+
+  // Verificación de coherencia. En el Estado de Cuenta Operativo, Plazo × Pago Normal debe dar
+  // el Saldo Original. Si no cuadra, algún dígito se leyó mal — y un error aquí desalinea todo
+  // el convenio. No se corrige solo: se le avisa a Angel para que lo revise contra la pantalla.
+  let avisoCuadre='';
+  const _np=Number(lim.numeroPagos), _cu=Number(lim.cuotaSemanal), _dt=Number(lim.deudaTotal);
+  if(_np>0 && _cu>0 && _dt>0){
+    const esperado=_np*_cu;
+    const desvio=Math.abs(esperado-_dt)/_dt;
+    if(desvio>0.02) avisoCuadre=`⚠️ No cuadra: ${_np} pagos × $${_cu.toLocaleString('es-MX')} = $${esperado.toLocaleString('es-MX')}, pero la deuda leída es $${_dt.toLocaleString('es-MX')}. Revisa esos tres números contra la pantalla antes de aplicar.`;
+  }
+
+  const leidos=ALTA_CAMPOS.filter(c=>lim[c.k]!=null);
+  if(!leidos.length) throw new Error('No se leyó ningún dato. Acerca más la cámara o mejora la luz.');
+
+  return {lim, avisoCuadre};
+}
+
 window.escanearAltaCliente = async function(inputEl){
   const file = inputEl && inputEl.files && inputEl.files[0];
   if(inputEl) inputEl.value='';
@@ -1476,127 +1605,13 @@ window.escanearAltaCliente = async function(inputEl){
       r.readAsDataURL(file);
     });
 
-    const MODELOS=['gemini-3.1-flash-lite-preview','gemini-2.5-flash'];
-    let data=null, lastErr=null;
-    for(const modelo of MODELOS){
-      try{
-        const esGemini3=modelo.startsWith('gemini-3');
-        const genCfg = esGemini3
-          ? {maxOutputTokens:900,temperature:0.1,thinkingConfig:{thinkingLevel:'MINIMAL'}}
-          : {maxOutputTokens:900,temperature:0.1,thinkingConfig:{thinkingBudget:0}};
-        const res=await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
-          {method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY_WA},
-           body:JSON.stringify({
-             contents:[{parts:[{inline_data:{mime_type:file.type||'image/jpeg', data:b64}}, {text:ALTA_SCAN_PROMPT}]}],
-             generationConfig:genCfg
-           })}
-        );
-        const json=await res.json();
-        if(json.error){ lastErr=json.error; continue; }
-        data=json; break;
-      }catch(e){ lastErr={message:String(e)}; continue; }
-    }
-    if(!data) throw new Error((lastErr&&lastErr.message)||'No se pudo leer la imagen (revisa tu conexión).');
-    if(data.error) throw new Error(data.error.message||'Error de la API.');
-
-    let texto=(data.candidates?.[0]?.content?.parts||[]).filter(pt=>!pt.thought&&pt.text).map(pt=>pt.text).join('').trim();
-    texto=texto.replace(/^```(?:json)?\s*|\s*```$/g,'').trim();
-    let ex=null;
-    try{ ex=JSON.parse(texto); }catch(e){
-      const m=texto.match(/\{[\s\S]*\}/);
-      if(m){ try{ ex=JSON.parse(m[0]); }catch(e2){} }
-    }
-    if(!ex) throw new Error('La respuesta no vino en JSON válido. Toma la foto más de frente y vuelve a intentar.');
-
-    // Normalización: los importes y conteos deben quedar como números limpios.
-    // OJO CON EL DINERO: quitar TODO lo que no sea dígito convierte "$5,000.00" en 500000 —
-    // un error de 10x que se propagaría en silencio a saldo, cuota y mensajes con monto.
-    // Convención mexicana: la coma separa miles y el punto los decimales.
-    const num = v => {
-      if(v==null) return null;
-      let t=String(v).replace(/[^\d.,]/g,'');
-      if(!t) return null;
-      // Un separador seguido de EXACTAMENTE 3 dígitos es de miles, no decimal: en pesos nunca
-      // hay 3 decimales, así que "12.500" son doce mil quinientos, no doce con cinco.
-      const soloUno = (t.match(/[.,]/g)||[]).length===1;
-      if(soloUno && /[.,]\d{3}$/.test(t)){
-        t=t.replace(/[.,]/g,'');
-      } else {
-        const ultimoPunto=t.lastIndexOf('.'), ultimaComa=t.lastIndexOf(',');
-        if(ultimoPunto>-1 && ultimoPunto>ultimaComa){      // 5,000.00 -> punto decimal
-          t=t.replace(/,/g,'');
-        } else if(ultimaComa>-1 && /,\d{1,2}$/.test(t)){   // 5000,50 -> coma decimal
-          t=t.replace(/\./g,'').replace(',','.');
-        } else {                                          // 5,000,000 -> separadores de miles
-          t=t.replace(/[.,]/g,'');
-        }
-      }
-      const n=Math.round(parseFloat(t));
-      return (isFinite(n) && n>=0) ? String(n) : null;
-    };
-    const lim = {
-      numCliente:   ex.numCliente!=null ? String(ex.numCliente).trim().slice(0,40) : null,
-      nombre:       ex.nombre!=null ? String(ex.nombre).trim().slice(0,80) : null,
-      telefono:     ex.telefono!=null ? String(ex.telefono).replace(/\D/g,'').slice(-10) : null,
-      domicilio:    ex.domicilio!=null ? String(ex.domicilio).trim().slice(0,200) : null,
-      tipo:         (ex.tipo==='convenio'||ex.tipo==='ruta') ? ex.tipo : null,
-      diaPago:      null,
-      deudaTotal:   num(ex.deudaTotal),
-      pagoInicial:  num(ex.pagoInicial),
-      numeroPagos:  num(ex.numeroPagos),
-      cuotaSemanal: num(ex.cuotaSemanal)
-    };
-    if(lim.telefono && lim.telefono.length<10) lim.telefono=null;
-
-    // Cifras propias del SRCyC. NO se mapean a los campos del convenio: "Pago Requerido",
-    // "Pago Sugerido" y "Pago para Liquidar" son conceptos distintos de la cuota semanal, y
-    // meterlos ahí desalinearía saldo, avance y los montos de los mensajes. Van a Notas,
-    // etiquetados, para que Angel los tenga a la vista sin contaminar la aritmética.
-    const mny = v => { const n=num(v); return n ? '$'+Number(n).toLocaleString('es-MX') : null; };
-    const notas=[];
-    // Fecha de inicio del convenio: solo si viene en AAAA-MM-DD, que es lo que espera <input type=date>.
-    lim.fechaInicio = (ex.fechaInicio && /^\d{4}-\d{2}-\d{2}$/.test(String(ex.fechaInicio).trim()))
-      ? String(ex.fechaInicio).trim() : null;
-
-    if(ex.srcPlanPago)           notas.push('Segmento/plan: '+String(ex.srcPlanPago).trim().slice(0,40));
-    if(mny(ex.srcSaldoActual))   notas.push('Saldo actual (lo que resta hoy): '+mny(ex.srcSaldoActual));
-    if(ex.srcProximoRecibo)      notas.push('Próximo recibo: '+String(ex.srcProximoRecibo).trim().slice(0,40));
-    if(num(ex.srcRecibosAtrasados)!=null) notas.push('Recibos atrasados: '+num(ex.srcRecibosAtrasados));
-    if(mny(ex.srcSaldoTotal))    notas.push('Saldo total: '+mny(ex.srcSaldoTotal));
-    if(mny(ex.srcPagoRequerido)) notas.push('Pago requerido: '+mny(ex.srcPagoRequerido));
-    if(mny(ex.srcPagoSugerido))  notas.push('Pago sugerido: '+mny(ex.srcPagoSugerido));
-    if(mny(ex.srcPagoLiquidar))  notas.push('Pago para liquidar: '+mny(ex.srcPagoLiquidar));
-    if(mny(ex.srcImporteAtraso)) notas.push('Importe en atraso: '+mny(ex.srcImporteAtraso));
-    if(mny(ex.srcMoratorio))     notas.push('Moratorio: '+mny(ex.srcMoratorio));
-    if(num(ex.srcPeriodoAtraso)!=null) notas.push('Periodos de atraso: '+num(ex.srcPeriodoAtraso));
-    lim.notas = notas.length ? ('Leído del Sistema Regional el '+new Date().toLocaleDateString('es-MX')+':\n· '+notas.join('\n· ')) : null;
-    const DIAS=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
-    if(ex.diaPago){
-      const d=String(ex.diaPago).toLowerCase();
-      const hit=DIAS.find(x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')===d.normalize('NFD').replace(/[\u0300-\u036f]/g,''));
-      if(hit) lim.diaPago=hit;
-    }
-
-    // Verificación de coherencia. En el Estado de Cuenta Operativo, Plazo × Pago Normal debe dar
-    // el Saldo Original. Si no cuadra, algún dígito se leyó mal — y un error aquí desalinea todo
-    // el convenio. No se corrige solo: se le avisa a Angel para que lo revise contra la pantalla.
-    let avisoCuadre='';
-    const _np=Number(lim.numeroPagos), _cu=Number(lim.cuotaSemanal), _dt=Number(lim.deudaTotal);
-    if(_np>0 && _cu>0 && _dt>0){
-      const esperado=_np*_cu;
-      const desvio=Math.abs(esperado-_dt)/_dt;
-      if(desvio>0.02) avisoCuadre=`⚠️ No cuadra: ${_np} pagos × $${_cu.toLocaleString('es-MX')} = $${esperado.toLocaleString('es-MX')}, pero la deuda leída es $${_dt.toLocaleString('es-MX')}. Revisa esos tres números contra la pantalla antes de aplicar.`;
-    }
-
-    const leidos=ALTA_CAMPOS.filter(c=>lim[c.k]!=null);
-    if(!leidos.length) throw new Error('No se leyó ningún dato. Acerca más la cámara o mejora la luz.');
-
+    const {lim, avisoCuadre} = await _analizarImagenAlta(b64, file.type||'image/jpeg');
     _altaScanPendiente=lim;
 
     if(estadoEl){ estadoEl.style.color='var(--muted)'; estadoEl.textContent='Revisa antes de aplicar 👇'; }
     if(confirmEl){
       const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      const leidos=ALTA_CAMPOS.filter(c=>lim[c.k]!=null);
       const filas=ALTA_CAMPOS.map(c=>{
         const v=lim[c.k];
         const el=document.getElementById(c.id);
@@ -1620,6 +1635,36 @@ window.escanearAltaCliente = async function(inputEl){
     if(estadoEl){ estadoEl.style.color='var(--red)'; estadoEl.textContent='❌ '+(e.message||'Error al leer la imagen.'); }
   }finally{
     if(btn){ btn.disabled=false; btn.style.opacity='1'; }
+  }
+};
+
+/**
+ * Variante para la hoja nativa de Nuevo Cliente: recibe un dataURL
+ * completo (con el prefijo "data:image/...;base64,xxxx", el mismo
+ * formato que ya entrega window.__tomarFotoNativa()), reutiliza
+ * EXACTAMENTE el mismo análisis (_analizarImagenAlta) sin duplicar el
+ * prompt ni la normalización, y expone el resultado en variables
+ * globales que Kotlin sondea — mismo patrón ya usado para fotos/
+ * ubicación (window.__nuevoCliente*). La REVISIÓN antes de aplicar
+ * (mismo principio de seguridad: nunca se escribe un dato leído sin
+ * que el gestor lo confirme) se construye del lado nativo con este
+ * resultado, no aquí — esta función solo analiza.
+ */
+window.analizarEscaneoNativo = async function(dataUrl){
+  window.__nuevoClienteScanRes = null;
+  window.__nuevoClienteScanErr = null;
+  try{
+    const b64 = String(dataUrl).split(',')[1] || '';
+    const mimeType = (String(dataUrl).match(/^data:([^;]+);/) || [])[1] || 'image/jpeg';
+    const {lim, avisoCuadre} = await _analizarImagenAlta(b64, mimeType);
+    // Se guarda como OBJETO directo, no pre-convertido a JSON.stringify:
+    // así el único stringify que ocurre es el del propio sondeo de
+    // Kotlin (que envuelve TODO en un solo JSON.stringify), evitando un
+    // doble escapado que solo complicaría el parseo sin ningún
+    // beneficio real.
+    window.__nuevoClienteScanRes = {lim, avisoCuadre};
+  }catch(e){
+    window.__nuevoClienteScanErr = String((e && e.message) || e || 'error');
   }
 };
 

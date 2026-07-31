@@ -152,6 +152,11 @@ class NativeSheetPlugin : Plugin() {
 
         val hoja = NuevoClienteSheet()
         hoja.zonasJson = call.getString("zonasJson") ?: "[]"
+        // Sin esto, TODA la lógica de GPS/fotos/escaneo de NuevoClienteSheet
+        // quedaría inútil en silencio: evaluateJavascript sobre un webView
+        // null no truena, simplemente no hace nada. Mismo patrón exacto que
+        // LoginSheetPlugin ya usa para pasar el WebView de la app.
+        hoja.webView = bridge?.getWebView()
 
         hoja.onContinuar = { datos ->
             val data = JSObject()

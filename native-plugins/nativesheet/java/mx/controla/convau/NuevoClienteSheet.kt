@@ -1,8 +1,11 @@
 package mx.controla.convau
 
 import android.content.DialogInterface
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
 import android.transition.AutoTransition
@@ -10,9 +13,12 @@ import android.transition.TransitionManager
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.ValueCallback
+import android.webkit.WebView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.Spinner
 import android.widget.TextView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
@@ -21,32 +27,54 @@ import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.datepicker.MaterialDatePicker
 import com.google.android.material.snackbar.Snackbar
 import org.json.JSONArray
+import org.json.JSONObject
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
 
 /**
- * Formulario nativo de "Nuevo cliente" — segunda pieza del piloto de
- * migración. Cubre SOLO lo que se escribe a mano (datos, condiciones,
- * zona, notas); ubicación/fotos/escaneo siguen viviendo en el formulario
- * HTML de siempre, porque ya funcionan bien con GPS/mapa/cámara nativos y
- * reconstruirlos aquí sería duplicar riesgo sin necesidad.
+ * Formulario nativo COMPLETO de "Nuevo cliente" — ya no se divide en 2
+ * pantallas. Cubre datos/condiciones/zona/notas (lo que se escribe a
+ * mano) Y AHORA TAMBIÉN ubicación, fotos y escaneo, todo en una sola
+ * hoja continua — decisión explícita de Angel: la migración a nativo
+ * es precisamente para que no haya un salto a una pantalla con estilo
+ * distinto a medio camino.
  *
- * Al tocar "Continuar", esta hoja NO guarda nada — solo entrega los datos
- * recolectados a JS (evento "continuarNuevoCliente"), que los escribe en
- * los campos ocultos del formulario HTML existente y muestra esa vista
- * para que el gestor termine ubicación/fotos y guarde con guardarCliente()
- * exactamente como siempre. guardarCliente(), limpiarForm() y
- * actualizarCamposPago() no se tocan ni se duplican.
+ * Ubicación/fotos/escaneo NO reimplementan la cámara, el GPS, ni el
+ * análisis de Gemini: llaman a las mismas funciones JS ya probadas
+ * (window.obtenerUbicacionActualDirecta, window.__tomarFotoNativa,
+ * el mismo análisis que usa escanearAltaCliente) vía
+ * webView.evaluateJavascript(), con el mismo patrón de sondeo ya
+ * usado y confirmado en LoginSheet.kt — nunca se duplica lógica que
+ * ya funciona, solo se le da una cara nativa.
+ *
+ * Al tocar "Guardar cliente", esta hoja escribe TODO lo recolectado
+ * (datos + ubicación + fotos) en los campos ocultos del formulario
+ * HTML de siempre y llama a guardarCliente() — la misma función
+ * protegida de siempre, sin tocarla ni duplicarle lógica.
  */
 class NuevoClienteSheet : BottomSheetDialogFragment() {
 
     var onContinuar: ((datos: Map<String, String>) -> Unit)? = null
     var onCancelar: (() -> Unit)? = null
     var zonasJson: String = "[]"
+    /** Mismo WebView que la app principal — se reutiliza para llamar
+     *  a las funciones JS ya probadas, mismo patrón que LoginSheet.kt. */
+    var webView: WebView? = null
 
     private var tipoActual = "convenio"
     private var fechaSeleccionada = ""
+    private val manejador = Handler(Looper.getMainLooper())
+
+    // Ubicación capturada — se escribe en los campos ocultos al Guardar.
+    private var domLatCapturada: String = ""
+    private var domLngCapturada: String = ""
+
+    // Fotos capturadas — dataURL completo (con el prefijo "data:image/...;base64,"),
+    // igual que ya las maneja fotos-cliente.js. Se guardan aquí para
+    // mostrarlas nativamente y para escribirlas al Guardar.
+    private var fotoPersonaDataUrl: String? = null
+    private var fotoDomicilioDataUrl: String? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -162,7 +190,268 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
 
         actualizarTipoUI()
 
-        view.findViewById<Button>(R.id.btnContinuar).setOnClickListener {
+        // ═══ UBICACIÓN — reutiliza window.obtenerUbicacionActualDirecta()
+        // tal cual, escribiendo directo en los campos ocultos f-domicilio/
+        // f-domicilio-lat/f-domicilio-lng que YA existen en el DOM (el
+        // formulario HTML sigue ahí, oculto, detrás de esta hoja) — se le
+        // pasa null como botón porque esa función ya maneja ese caso con
+        // seguridad (btnEl?.innerHTML detrás de checks `if(btnEl)`). ═══
+        val campoDomicilio = view.findViewById<EditText>(R.id.campoDomicilio)
+        val btnObtenerUbicacion = view.findViewById<Button>(R.id.btnObtenerUbicacion)
+        val estadoUbicacion = view.findViewById<TextView>(R.id.estadoUbicacion)
+        btnObtenerUbicacion.setOnClickListener {
+            estadoUbicacion.text = "📡 Ubicando…"
+            webView?.evaluateJavascript("window.obtenerUbicacionActualDirecta('f-domicilio', null);", null)
+            sondearUbicacion(campoDomicilio, estadoUbicacion)
+        }
+
+        // ═══ FOTOS — reutiliza window.__tomarFotoNativa() tal cual (cámara
+        // Capacitor real, mismo permiso ya probado en la ficha de
+        // cliente). Se envuelve en una IIFE que guarda el resultado en una
+        // variable global JS, porque evaluateJavascript no espera
+        // Promesas de forma confiable — se sondea esa variable, mismo
+        // patrón que ya usa LoginSheet.kt para esperar resultados
+        // asíncronos. ═══
+        val fotoPersonaPreview = view.findViewById<ImageView>(R.id.fotoPersonaPreview)
+        val fotoPersonaPlaceholder = view.findViewById<TextView>(R.id.fotoPersonaPlaceholder)
+        val quitarFotoPersona = view.findViewById<TextView>(R.id.quitarFotoPersona)
+        val btnFotoPersona = view.findViewById<Button>(R.id.btnFotoPersona)
+        val fotoDomicilioPreview = view.findViewById<ImageView>(R.id.fotoDomicilioPreview)
+        val fotoDomicilioPlaceholder = view.findViewById<TextView>(R.id.fotoDomicilioPlaceholder)
+        val quitarFotoDomicilio = view.findViewById<TextView>(R.id.quitarFotoDomicilio)
+        val btnFotoDomicilio = view.findViewById<Button>(R.id.btnFotoDomicilio)
+        val estadoFotos = view.findViewById<TextView>(R.id.estadoFotos)
+
+        fun pintarFoto(dataUrl: String?, preview: ImageView, placeholder: TextView, quitar: TextView, boton: Button) {
+            if (dataUrl.isNullOrBlank()) {
+                preview.visibility = View.GONE
+                placeholder.visibility = View.VISIBLE
+                quitar.visibility = View.GONE
+                boton.text = "Cámara"
+                return
+            }
+            try {
+                val base64 = dataUrl.substringAfter(",", dataUrl)
+                val bytes = android.util.Base64.decode(base64, android.util.Base64.DEFAULT)
+                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                if (bitmap != null) {
+                    preview.setImageBitmap(bitmap)
+                    preview.visibility = View.VISIBLE
+                    placeholder.visibility = View.GONE
+                    quitar.visibility = View.VISIBLE
+                    boton.text = "Cambiar"
+                }
+            } catch (_: Exception) { /* dataUrl corrupto — se queda con el placeholder */ }
+        }
+
+        btnFotoPersona.setOnClickListener {
+            estadoFotos.text = "Abriendo cámara…"
+            dispararFotoNativa { dataUrl, error ->
+                if (dataUrl != null) {
+                    fotoPersonaDataUrl = dataUrl
+                    pintarFoto(dataUrl, fotoPersonaPreview, fotoPersonaPlaceholder, quitarFotoPersona, btnFotoPersona)
+                    estadoFotos.text = "Foto de persona lista."
+                } else {
+                    estadoFotos.text = mensajeErrorFoto(error)
+                }
+            }
+        }
+        btnFotoDomicilio.setOnClickListener {
+            estadoFotos.text = "Abriendo cámara…"
+            dispararFotoNativa { dataUrl, error ->
+                if (dataUrl != null) {
+                    fotoDomicilioDataUrl = dataUrl
+                    pintarFoto(dataUrl, fotoDomicilioPreview, fotoDomicilioPlaceholder, quitarFotoDomicilio, btnFotoDomicilio)
+                    estadoFotos.text = "Foto de domicilio lista."
+                } else {
+                    estadoFotos.text = mensajeErrorFoto(error)
+                }
+            }
+        }
+        quitarFotoPersona.setOnClickListener {
+            fotoPersonaDataUrl = null
+            pintarFoto(null, fotoPersonaPreview, fotoPersonaPlaceholder, quitarFotoPersona, btnFotoPersona)
+        }
+        quitarFotoDomicilio.setOnClickListener {
+            fotoDomicilioDataUrl = null
+            pintarFoto(null, fotoDomicilioPreview, fotoDomicilioPlaceholder, quitarFotoDomicilio, btnFotoDomicilio)
+        }
+
+        // ═══ ESCANEO — reutiliza dispararFotoNativa() (misma cámara de
+        // arriba) y window.analizarEscaneoNativo() (el MISMO análisis de
+        // Gemini que ya usa escanearAltaCliente() en HTML, extraído a
+        // _analizarImagenAlta() para no duplicar el prompt ni la
+        // normalización). La tarjeta de revisión es nativa, pero el
+        // principio de seguridad es idéntico al de siempre: nunca se
+        // aplica un dato leído sin que el gestor lo confirme, y nunca se
+        // pisa un campo que Angel ya llenó a mano. ═══
+        val btnEscanear = view.findViewById<Button>(R.id.btnEscanear)
+        val estadoEscaneo = view.findViewById<TextView>(R.id.estadoEscaneo)
+        val contenedorRevision = view.findViewById<ViewGroup>(R.id.contenedorRevisionEscaneo)
+
+        // Mapa campo->(etiqueta, lector de "¿ya tiene valor?", aplicador).
+        // Mismo criterio que ALTA_CAMPOS en ia-mensajes.js, pero apuntando
+        // a las vistas nativas de este formulario en vez de a los <input>
+        // ocultos del HTML.
+        // CampoEscaneo se declara a nivel de archivo, al final — mismo
+        // criterio que GrupoZona/ParadaRuta en otras pantallas: modelos
+        // simples viven fuera de la clase, no anidados en una función.
+        val camposEscaneo = listOf(
+            CampoEscaneo("numCliente", "N° de cliente", { campoNum.text.toString().trim().isNotBlank() }, { campoNum.setText(it) }),
+            CampoEscaneo("nombre", "Nombre", { campoNombre.text.toString().trim().isNotBlank() }, { campoNombre.setText(it) }),
+            CampoEscaneo("telefono", "Teléfono", { campoTelefono.text.toString().trim().isNotBlank() }, { campoTelefono.setText(it) }),
+            CampoEscaneo("domicilio", "Domicilio", { campoDomicilio.text.toString().trim().isNotBlank() }, { campoDomicilio.setText(it) }),
+            CampoEscaneo("tipo", "Tipo", { false }, { v ->
+                if (v == "convenio" || v == "ruta") { tipoActual = v; actualizarTipoUI(); actualizarResumen() }
+            }),
+            CampoEscaneo("diaPago", "Día de pago", { false }, { v ->
+                val dias = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
+                val idx = dias.indexOf(v)
+                if (idx >= 0) spinnerDia.setSelection(idx)
+            }),
+            CampoEscaneo("deudaTotal", "Deuda total", { campoDeuda.text.toString().trim().isNotBlank() }, { campoDeuda.setText(it); actualizarResumen() }),
+            CampoEscaneo("pagoInicial", "Pago inicial", { campoInicial.text.toString().trim().isNotBlank() && campoInicial.text.toString().trim() != "0" }, { campoInicial.setText(it); actualizarResumen() }),
+            CampoEscaneo("numeroPagos", "N° de pagos", { campoNpagos.text.toString().trim().isNotBlank() }, { campoNpagos.setText(it); actualizarResumen() }),
+            CampoEscaneo("cuotaSemanal", "Cuota semanal", { campoCuota.text.toString().trim().isNotBlank() }, { campoCuota.setText(it); actualizarResumen() }),
+            CampoEscaneo("fechaInicio", "Fecha inicio", { fechaSeleccionada.isNotBlank() }, { v ->
+                try {
+                    val partes = v.split("-").map { it.toInt() }
+                    fechaSeleccionada = v
+                    campoFecha.text = String.format(Locale.US, "%02d/%02d/%04d", partes[2], partes[1], partes[0])
+                    campoFecha.setTextColor(Color.parseColor("#F5F3EF"))
+                    actualizarResumen()
+                } catch (_: Exception) { /* fecha mal formada, se ignora */ }
+            }),
+            CampoEscaneo("notas", "Notas", { campoNotas.text.toString().trim().isNotBlank() }, { campoNotas.setText(it) })
+        )
+
+        // Sondea el resultado de analizarEscaneoNativo() y construye la
+        // tarjeta de revisión nativa — función LOCAL porque referencia
+        // CampoEscaneo, un tipo local a este mismo onViewCreated.
+        fun sondearEscaneo(estado: TextView, contenedor: ViewGroup, campos: List<CampoEscaneo>, intentos: Int = 0) {
+            if (!isAdded) return
+            val js = """
+                (function(){
+                    return JSON.stringify({resultado: window.__nuevoClienteScanRes, error: window.__nuevoClienteScanErr});
+                })();
+            """.trimIndent()
+            webView?.evaluateJavascript(js, ValueCallback { resultadoCrudo ->
+                if (!isAdded) return@ValueCallback
+                try {
+                    val limpio = resultadoCrudo?.trim('"')?.replace("\\\"", "\"") ?: "{}"
+                    val json = JSONObject(limpio)
+                    val resultado = json.optJSONObject("resultado")
+                    val err = json.optString("error", "")
+                    when {
+                        resultado != null -> {
+                            val lim = resultado.optJSONObject("lim")
+                            val avisoCuadre = resultado.optString("avisoCuadre", "")
+                            if (lim == null) {
+                                estado.text = "No se leyó ningún dato. Acerca más la cámara o mejora la luz."
+                                return@ValueCallback
+                            }
+                            estado.text = "Revisa antes de aplicar 👇"
+                            contenedor.removeAllViews()
+                            val leidos = campos.count { !lim.isNull(it.clave) }
+                            if (avisoCuadre.isNotBlank()) {
+                                val avisoView = TextView(requireContext()).apply {
+                                    text = avisoCuadre
+                                    setTextColor(Color.parseColor("#FF7845"))
+                                    textSize = 11f
+                                    setPadding(10, 8, 10, 8)
+                                    setBackgroundColor(Color.parseColor("#332A1F"))
+                                }
+                                contenedor.addView(avisoView)
+                            }
+                            val resumenView = TextView(requireContext()).apply {
+                                text = "Se leyeron $leidos de ${campos.size} datos. Verifícalos antes de aplicar."
+                                setTextColor(Color.parseColor("#8A93A0"))
+                                textSize = 11f
+                                setPadding(4, 6, 4, 8)
+                            }
+                            contenedor.addView(resumenView)
+                            for (c in campos) {
+                                if (lim.isNull(c.clave)) continue
+                                val valor = lim.optString(c.clave, "")
+                                val ocupado = c.yaLleno()
+                                val fila = TextView(requireContext()).apply {
+                                    text = if (ocupado) "${c.etiqueta}: $valor (ya tiene valor, no se toca)" else "${c.etiqueta}: $valor"
+                                    setTextColor(if (ocupado) Color.parseColor("#8A93A0") else Color.parseColor("#F5F3EF"))
+                                    textSize = 12f
+                                    setPadding(4, 3, 4, 3)
+                                }
+                                contenedor.addView(fila)
+                            }
+
+                            val filaBotones = android.widget.LinearLayout(requireContext()).apply {
+                                orientation = android.widget.LinearLayout.HORIZONTAL
+                            }
+                            val btnAplicar = Button(requireContext()).apply {
+                                text = "✅ Aplicar"
+                                setBackgroundResource(R.drawable.ns_bg_btn_primario)
+                                setTextColor(Color.parseColor("#0C0E0D"))
+                                isAllCaps = false
+                                layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                                setOnClickListener {
+                                    // Mismo principio que aplicarAltaScan(): SOLO campos
+                                    // vacíos, lo que Angel ya escribió manda siempre.
+                                    var aplicados = 0
+                                    for (c in campos) {
+                                        if (lim.isNull(c.clave)) continue
+                                        if (c.yaLleno()) continue
+                                        c.aplicar(lim.optString(c.clave, ""))
+                                        aplicados++
+                                    }
+                                    contenedor.removeAllViews()
+                                    estado.text = if (aplicados > 0) "✅ Se llenaron $aplicados campos." else "Sin cambios: todos esos campos ya tenían valor."
+                                }
+                            }
+                            val btnDescartar = Button(requireContext()).apply {
+                                text = "✖ Descartar"
+                                setBackgroundResource(R.drawable.ns_bg_btn_secundario)
+                                setTextColor(Color.parseColor("#F5F3EF"))
+                                isAllCaps = false
+                                layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = 8 }
+                                setOnClickListener {
+                                    contenedor.removeAllViews()
+                                    estado.text = ""
+                                }
+                            }
+                            filaBotones.addView(btnAplicar)
+                            filaBotones.addView(btnDescartar)
+                            contenedor.addView(filaBotones)
+                        }
+                        err.isNotBlank() -> estado.text = "❌ $err"
+                        // Tope generoso (20s): es una llamada de red a Gemini,
+                        // puede tardar más que la cámara.
+                        intentos >= 50 -> estado.text = "❌ Tardó demasiado. Intenta de nuevo."
+                        else -> manejador.postDelayed({ sondearEscaneo(estado, contenedor, campos, intentos + 1) }, 400)
+                    }
+                } catch (_: Exception) {
+                    if (intentos >= 50) estado.text = "❌ Error al leer la imagen."
+                    else manejador.postDelayed({ sondearEscaneo(estado, contenedor, campos, intentos + 1) }, 400)
+                }
+            })
+        }
+
+        btnEscanear.setOnClickListener {
+            estadoEscaneo.text = "Abriendo cámara…"
+            contenedorRevision.removeAllViews()
+            dispararFotoNativa { dataUrlFoto, error ->
+                if (dataUrlFoto == null) {
+                    estadoEscaneo.text = mensajeErrorFoto(error)
+                    return@dispararFotoNativa
+                }
+                estadoEscaneo.text = "🔄 Leyendo la imagen…"
+                webView?.evaluateJavascript(
+                    "window.analizarEscaneoNativo(${JSONObject.quote(dataUrlFoto)});", null
+                )
+                sondearEscaneo(estadoEscaneo, contenedorRevision, camposEscaneo)
+            }
+        }
+
+        val btnGuardar = view.findViewById<Button>(R.id.btnContinuar)
+        btnGuardar.setOnClickListener {
             val num = campoNum.text.toString().trim()
             val nombre = campoNombre.text.toString().trim()
             val tel = campoTelefono.text.toString().trim()
@@ -180,22 +469,23 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                 }
             }
             val zonaSeleccionada = if (spinnerZona.selectedItemPosition > 0) spinnerZona.selectedItem.toString() else ""
-            val datos = mapOf(
-                "num" to num,
-                "nombre" to nombre,
-                "telefono" to tel,
-                "tipo" to tipoActual,
-                "deuda" to campoDeuda.text.toString(),
-                "inicial" to campoInicial.text.toString(),
-                "npagos" to campoNpagos.text.toString(),
-                "cuota" to campoCuota.text.toString(),
-                "fecha" to fechaSeleccionada,
-                "diaPago" to (spinnerDia.selectedItem?.toString() ?: "Lunes"),
-                "zona" to zonaSeleccionada,
-                "notas" to campoNotas.text.toString()
-            )
-            onContinuar?.invoke(datos)
-            dismiss()
+            btnGuardar.isEnabled = false
+            guardarClienteCompleto(
+                num = num, nombre = nombre, tel = tel, tipo = tipoActual,
+                deuda = campoDeuda.text.toString(), inicial = campoInicial.text.toString(),
+                npagos = campoNpagos.text.toString(), cuota = campoCuota.text.toString(),
+                fecha = fechaSeleccionada, diaPago = spinnerDia.selectedItem?.toString() ?: "Lunes",
+                zona = zonaSeleccionada, notas = campoNotas.text.toString(),
+                domicilio = campoDomicilio.text.toString(), domLat = domLatCapturada, domLng = domLngCapturada
+            ) { exito, mensaje ->
+                if (!isAdded) return@guardarClienteCompleto
+                btnGuardar.isEnabled = true
+                if (exito) {
+                    dismiss()
+                } else {
+                    Snackbar.make(view, mensaje ?: "No se pudo guardar. Intenta de nuevo.", Snackbar.LENGTH_LONG).show()
+                }
+            }
         }
         view.findViewById<View>(R.id.btnCancelarNuevo).setOnClickListener {
             dismiss()
@@ -248,4 +538,256 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         }
         picker.show(parentFragmentManager, "selectorFechaNuevo")
     }
+
+    /**
+     * Sondea los campos ocultos f-domicilio-lat/f-domicilio-lng/f-domicilio
+     * hasta que window.obtenerUbicacionActualDirecta() (ya disparada)
+     * termine de escribir en ellos — misma necesidad de sondeo que
+     * LoginSheet.kt ya resolvió para esperar un resultado asíncrono sin
+     * depender de que evaluateJavascript resuelva Promesas.
+     */
+    private fun sondearUbicacion(campoDomicilio: EditText, estado: TextView, intentos: Int = 0) {
+        if (!isAdded) return
+        val js = """
+            (function(){
+                var lat = document.getElementById('f-domicilio-lat').value;
+                var lng = document.getElementById('f-domicilio-lng').value;
+                var dom = document.getElementById('f-domicilio').value;
+                return JSON.stringify({lat: lat, lng: lng, domicilio: dom});
+            })();
+        """.trimIndent()
+        webView?.evaluateJavascript(js, ValueCallback { resultado ->
+            if (!isAdded) return@ValueCallback
+            try {
+                val limpio = resultado?.trim('"')?.replace("\\\"", "\"") ?: "{}"
+                val json = JSONObject(limpio)
+                val lat = json.optString("lat", "")
+                if (lat.isNotBlank()) {
+                    domLatCapturada = lat
+                    domLngCapturada = json.optString("lng", "")
+                    campoDomicilio.setText(json.optString("domicilio", ""))
+                    estado.text = "✅ Ubicación obtenida."
+                } else if (intentos >= 30) {
+                    estado.text = "No se pudo obtener la ubicación. Revisa el GPS e inténtalo de nuevo."
+                } else {
+                    manejador.postDelayed({ sondearUbicacion(campoDomicilio, estado, intentos + 1) }, 400)
+                }
+            } catch (_: Exception) {
+                if (intentos >= 30) estado.text = "No se pudo obtener la ubicación."
+                else manejador.postDelayed({ sondearUbicacion(campoDomicilio, estado, intentos + 1) }, 400)
+            }
+        })
+    }
+
+    /**
+     * Dispara window.__tomarFotoNativa() (cámara Capacitor real, ya
+     * probada en la ficha de cliente) envuelta en una IIFE que guarda el
+     * resultado en una variable global JS (window.__nuevoClienteFotoRes/
+     * window.__nuevoClienteFotoErr) — evaluateJavascript no resuelve
+     * Promesas de forma confiable entre versiones de WebView, así que se
+     * sondea esa variable en vez de depender de eso, mismo patrón que
+     * LoginSheet.kt ya usa para esperar resultados asíncronos.
+     */
+    private fun dispararFotoNativa(callback: (dataUrl: String?, error: String?) -> Unit) {
+        val disparo = """
+            (function(){
+                window.__nuevoClienteFotoRes = null;
+                window.__nuevoClienteFotoErr = null;
+                window.__tomarFotoNativa().then(function(dataUrl){
+                    window.__nuevoClienteFotoRes = dataUrl;
+                }).catch(function(e){
+                    window.__nuevoClienteFotoErr = String((e && e.message) || e || 'error');
+                });
+            })();
+        """.trimIndent()
+        webView?.evaluateJavascript(disparo, null)
+        sondearFotoNativa(callback)
+    }
+
+    private fun sondearFotoNativa(callback: (dataUrl: String?, error: String?) -> Unit, intentos: Int = 0) {
+        if (!isAdded) return
+        val js = """
+            (function(){
+                return JSON.stringify({resultado: window.__nuevoClienteFotoRes, error: window.__nuevoClienteFotoErr});
+            })();
+        """.trimIndent()
+        webView?.evaluateJavascript(js, ValueCallback { resultado ->
+            if (!isAdded) return@ValueCallback
+            try {
+                val limpio = resultado?.trim('"')?.replace("\\\"", "\"") ?: "{}"
+                val json = JSONObject(limpio)
+                val res = json.optString("resultado", "null")
+                val err = json.optString("error", "null")
+                when {
+                    res != "null" && res.isNotBlank() -> callback(res, null)
+                    err != "null" && err.isNotBlank() -> callback(null, err)
+                    // La cámara puede tardar en abrir + que el gestor tome
+                    // la foto — tope generoso (30s) porque esto depende de
+                    // que una persona real actúe, no solo de la red.
+                    intentos >= 75 -> callback(null, "tardó demasiado")
+                    else -> manejador.postDelayed({ sondearFotoNativa(callback, intentos + 1) }, 400)
+                }
+            } catch (_: Exception) {
+                if (intentos >= 75) callback(null, "error")
+                else manejador.postDelayed({ sondearFotoNativa(callback, intentos + 1) }, 400)
+            }
+        })
+    }
+
+    /** Mismos mensajes amigables que fotos-cliente.js ya usa para los
+     *  mismos casos — consistencia con lo que el gestor ya conoce. */
+    private fun mensajeErrorFoto(error: String?): String {
+        val e = error ?: ""
+        return when {
+            e == "sin_permiso_camara" -> "Falta el permiso de cámara. Ve a Ajustes → Permisos."
+            Regex("cancel", RegexOption.IGNORE_CASE).containsMatchIn(e) -> ""
+            e == "tardó demasiado" -> "Tardó demasiado. Intenta de nuevo."
+            else -> "No se pudo tomar la foto."
+        }
+    }
+
+    /**
+     * Encadena todo el guardado real: foto de persona (si existe) ->
+     * foto de domicilio (si existe) -> escribir los campos ocultos ->
+     * llamar guardarCliente() -> sondear el resultado real. Nunca se
+     * reimplementa guardarCliente() ni su lógica de duplicados — se
+     * reutiliza tal cual, incluida la ruta nativa de duplicados que ya
+     * existía antes de esta sesión (NS.mostrarDuplicados).
+     */
+    private fun guardarClienteCompleto(
+        num: String, nombre: String, tel: String, tipo: String,
+        deuda: String, inicial: String, npagos: String, cuota: String,
+        fecha: String, diaPago: String, zona: String, notas: String,
+        domicilio: String, domLat: String, domLng: String,
+        callback: (exito: Boolean, mensaje: String?) -> Unit
+    ) {
+        guardarFotoSiExiste("persona", fotoPersonaDataUrl) { okPersona, errPersona ->
+            if (!okPersona) { callback(false, errPersona); return@guardarFotoSiExiste }
+            guardarFotoSiExiste("domicilio", fotoDomicilioDataUrl) { okDomicilio, errDomicilio ->
+                if (!okDomicilio) { callback(false, errDomicilio); return@guardarFotoSiExiste }
+                escribirCamposYGuardar(
+                    num, nombre, tel, tipo, deuda, inicial, npagos, cuota,
+                    fecha, diaPago, zona, notas, domicilio, domLat, domLng, callback
+                )
+            }
+        }
+    }
+
+    /** Si no hay foto capturada de ese tipo, no hace nada (éxito
+     *  inmediato) — solo actúa cuando SÍ hay algo que guardar. */
+    private fun guardarFotoSiExiste(tipo: String, dataUrl: String?, callback: (Boolean, String?) -> Unit) {
+        if (dataUrl == null) { callback(true, null); return }
+        val js = "window.fotosSetDesdeNativo('f', ${JSONObject.quote(tipo)}, ${JSONObject.quote(dataUrl)});"
+        webView?.evaluateJavascript(js, null)
+        sondearGuardarFoto(callback)
+    }
+
+    private fun sondearGuardarFoto(callback: (Boolean, String?) -> Unit, intentos: Int = 0) {
+        if (!isAdded) { callback(false, null); return }
+        val js = """
+            (function(){
+                return JSON.stringify({resultado: window.__nuevoClienteFotoGuardarRes, error: window.__nuevoClienteFotoGuardarErr});
+            })();
+        """.trimIndent()
+        webView?.evaluateJavascript(js, ValueCallback { resultadoCrudo ->
+            if (!isAdded) { callback(false, null); return@ValueCallback }
+            try {
+                val limpio = resultadoCrudo?.trim('"')?.replace("\\\"", "\"") ?: "{}"
+                val json = JSONObject(limpio)
+                val res = json.optString("resultado", "null")
+                val err = json.optString("error", "null")
+                when {
+                    res == "ok" -> callback(true, null)
+                    err != "null" && err.isNotBlank() -> callback(false, err)
+                    intentos >= 25 -> callback(false, "No se pudo procesar la foto (tardó demasiado).")
+                    else -> manejador.postDelayed({ sondearGuardarFoto(callback, intentos + 1) }, 300)
+                }
+            } catch (_: Exception) {
+                if (intentos >= 25) callback(false, "No se pudo procesar la foto.")
+                else manejador.postDelayed({ sondearGuardarFoto(callback, intentos + 1) }, 300)
+            }
+        })
+    }
+
+    /** Escribe TODOS los campos ocultos del formulario HTML de siempre
+     *  y llama a window.guardarCliente() — la misma función protegida
+     *  de siempre, sin tocarla ni duplicarle lógica. */
+    private fun escribirCamposYGuardar(
+        num: String, nombre: String, tel: String, tipo: String,
+        deuda: String, inicial: String, npagos: String, cuota: String,
+        fecha: String, diaPago: String, zona: String, notas: String,
+        domicilio: String, domLat: String, domLng: String,
+        callback: (Boolean, String?) -> Unit
+    ) {
+        fun q(s: String) = JSONObject.quote(s)
+        val js = """
+            (function(){
+                document.getElementById('f-num').value = ${q(num)};
+                document.getElementById('f-nombre').value = ${q(nombre)};
+                document.getElementById('f-tel').value = ${q(tel)};
+                document.getElementById('f-tipo').value = ${q(tipo)};
+                document.getElementById('f-deuda').value = ${q(deuda)};
+                document.getElementById('f-inicial').value = ${q(inicial)};
+                document.getElementById('f-npagos').value = ${q(npagos)};
+                document.getElementById('f-cuota').value = ${q(cuota)};
+                document.getElementById('f-fecha').value = ${q(fecha)};
+                document.getElementById('f-dia').value = ${q(diaPago)};
+                document.getElementById('f-zona').value = ${q(zona)};
+                document.getElementById('f-notas').value = ${q(notas)};
+                document.getElementById('f-domicilio').value = ${q(domicilio)};
+                document.getElementById('f-domicilio-lat').value = ${q(domLat)};
+                document.getElementById('f-domicilio-lng').value = ${q(domLng)};
+                document.getElementById('form-msg').textContent = '';
+                window.guardarCliente();
+            })();
+        """.trimIndent()
+        webView?.evaluateJavascript(js, null)
+        sondearGuardarCliente(callback)
+    }
+
+    private fun sondearGuardarCliente(callback: (Boolean, String?) -> Unit, intentos: Int = 0) {
+        if (!isAdded) { callback(false, null); return }
+        val js = """
+            (function(){
+                var msg = document.getElementById('form-msg');
+                return JSON.stringify({texto: msg ? msg.textContent : ''});
+            })();
+        """.trimIndent()
+        webView?.evaluateJavascript(js, ValueCallback { resultadoCrudo ->
+            if (!isAdded) { callback(false, null); return@ValueCallback }
+            try {
+                val limpio = resultadoCrudo?.trim('"')?.replace("\\\"", "\"") ?: "{}"
+                val json = JSONObject(limpio)
+                val texto = json.optString("texto", "")
+                when {
+                    texto.startsWith("✅") -> callback(true, null)
+                    texto.startsWith("⚠️") || texto.startsWith("❌") -> callback(false, texto)
+                    // Tope generoso (~45s): puede haber aparecido el
+                    // diálogo NATIVO de duplicados que ya existía antes
+                    // de esta sesión (NS.mostrarDuplicados) — Angel
+                    // necesita tiempo real para revisarlo y decidir, no
+                    // es un error solo porque tarde.
+                    intentos >= 110 -> callback(false, "No se confirmó el guardado. Si apareció un aviso de posible duplicado, revísalo e inténtalo de nuevo.")
+                    else -> manejador.postDelayed({ sondearGuardarCliente(callback, intentos + 1) }, 400)
+                }
+            } catch (_: Exception) {
+                if (intentos >= 110) callback(false, "No se pudo confirmar el guardado.")
+                else manejador.postDelayed({ sondearGuardarCliente(callback, intentos + 1) }, 400)
+            }
+        })
+    }
 }
+
+/**
+ * Un campo que el escaneo puede llenar — mismo criterio que ALTA_CAMPOS
+ * en ia-mensajes.js, pero apuntando a vistas/estado nativos en vez de a
+ * los <input> ocultos del HTML. A nivel de archivo (no local a
+ * onViewCreated) por consistencia con el resto del proyecto: GrupoZona,
+ * ParadaRuta y ClienteCartera también viven fuera de su clase.
+ */
+data class CampoEscaneo(
+    val clave: String,
+    val etiqueta: String,
+    val yaLleno: () -> Boolean,
+    val aplicar: (String) -> Unit
+)

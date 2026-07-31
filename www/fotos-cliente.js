@@ -247,6 +247,36 @@ async function _fotoNativaFlow(p, tipo) {
   }
 }
 
+/**
+ * Puente para la hoja nativa de Nuevo Cliente: recibe una foto YA
+ * capturada por window.__tomarFotoNativa() del lado Kotlin (que ya
+ * maneja su propia UI de estado, por eso este puente no toca _msg),
+ * y aplica EXACTAMENTE la misma compresión y límite de tamaño que
+ * _fotoNativaFlow() ya usa (_reducir, MAX_LADO, CALIDAD, LIMITE_KB),
+ * fijando el resultado en _st[p][tipo] — el mismo estado que
+ * guardarCliente() ya consulta vía window.fotosGuardarPara(). Se
+ * expone así porque _st es privado al módulo (const de nivel de
+ * módulo, no en window): Kotlin no puede escribirlo directo. El
+ * resultado se expone en variables globales que Kotlin sondea, mismo
+ * patrón ya usado para el resto de los puentes nativos.
+ */
+window.fotosSetDesdeNativo = async function(p, tipo, dataUrl){
+  window.__nuevoClienteFotoGuardarRes = null;
+  window.__nuevoClienteFotoGuardarErr = null;
+  try {
+    const reducido = await _reducir(dataUrl, MAX_LADO[tipo], CALIDAD);
+    const kb = _pesoKB(reducido);
+    if (kb > LIMITE_KB) {
+      window.__nuevoClienteFotoGuardarErr = `La imagen de ${ETIQUETA[tipo]} quedó en ${kb} KB, demasiado pesada.`;
+      return;
+    }
+    if (_st[p]) _st[p][tipo] = reducido;
+    window.__nuevoClienteFotoGuardarRes = 'ok';
+  } catch(e) {
+    window.__nuevoClienteFotoGuardarErr = String((e && e.message) || e || 'error');
+  }
+};
+
 window.fotoCapturar = async function (input, p, tipo) {
   const file = input.files && input.files[0];
   input.value = '';
