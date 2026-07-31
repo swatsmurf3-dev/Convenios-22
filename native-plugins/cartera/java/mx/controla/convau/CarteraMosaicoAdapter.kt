@@ -72,24 +72,43 @@ class CarteraMosaicoAdapter(
             // desde abajo hacia arriba, replicando .cli2-tile-bar del
             // HTML (position:absolute, bottom:0).
             //
-            // RIESGO REAL de RecyclerView, corregido: itemView.post()
-            // difiere la ejecución hasta después del siguiente layout
-            // pass. Si esta misma vista física se recicla para mostrar
-            // OTRO grupo antes de que el post se dispare, el closure
-            // seguiría teniendo capturado el grupo ORIGINAL (el de
-            // este bind()), no el que ahora se ve en pantalla — se
-            // aplicaría la altura calculada de la zona equivocada. Se
-            // guarda zonaKey del grupo que disparó este post y se
-            // verifica contra la etiqueta actual del itemView (fijada
-            // al final de este mismo bind()) antes de tocar nada; si
-            // ya no coincide, el ViewHolder fue reciclado para otro
-            // dato y este cálculo ya no aplica, se descarta en
-            // silencio sin corromper nada.
+            // BUG REAL CONFIRMADO EN CAMPO Y CORREGIDO: la versión
+            // anterior usaba un solo itemView.post{}, apostando a que
+            // itemView.height ya estuviera resuelto en el siguiente
+            // frame. En un GridLayoutManager renderizando muchas tiles
+            // a la vez (primera carga de Cartera, decenas de zonas),
+            // esto no está garantizado — si el post{} se ejecutaba con
+            // height aún en 0, el bloque completo se saltaba en
+            // silencio y la barra se quedaba en su comportamiento por
+            // defecto de XML: 0dp con 2 constraints verticales
+            // significa "llenar TODO el espacio disponible", no "cero
+            // altura" — exactamente lo que se veía: todas las tiles
+            // cubiertas al 100% por igual, sin importar el pct real de
+            // cada zona.
+            //
+            // Corrección: ViewTreeObserver.OnGlobalLayoutListener que
+            // NO se remueve hasta confirmar height > 0 de verdad —
+            // reintenta en cada pase de layout del árbol completo en
+            // vez de apostar a uno solo. Confirmado como el patrón
+            // correcto contra una cita directa de un ingeniero de
+            // Android (Chris Banes): ni siquiera este listener
+            // garantiza la condición en su primera invocación, así que
+            // remover tras el primer disparo sin verificar sería el
+            // mismo error con otro nombre.
             val zonaKeyDeEstaLlamada = grupo.zonaKey
-            itemView.post {
-                if (itemView.tag != zonaKeyDeEstaLlamada) return@post
-                val alturaTotal = itemView.height
-                if (alturaTotal > 0) {
+            val vto = itemView.viewTreeObserver
+            val listener = object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
+                override fun onGlobalLayout() {
+                    // El ViewHolder pudo reciclarse para otro grupo
+                    // entre pases de layout — misma verificación de
+                    // identidad ya usada, ahora dentro del listener en
+                    // vez de una sola vez.
+                    if (itemView.tag != zonaKeyDeEstaLlamada) {
+                        if (vto.isAlive) vto.removeOnGlobalLayoutListener(this)
+                        return
+                    }
+                    val alturaTotal = itemView.height
+                    if (alturaTotal <= 0) return // seguir escuchando, no remover todavía
                     val pct = grupo.pct.coerceIn(0.0, 100.0)
                     val nuevaAltura = (alturaTotal * (pct / 100.0)).toInt()
                     val params = barraSalud.layoutParams as? ConstraintLayout.LayoutParams
@@ -97,8 +116,10 @@ class CarteraMosaicoAdapter(
                         params.height = nuevaAltura
                         barraSalud.layoutParams = params
                     }
+                    if (vto.isAlive) vto.removeOnGlobalLayoutListener(this)
                 }
             }
+            vto.addOnGlobalLayoutListener(listener)
             itemView.tag = zonaKeyDeEstaLlamada
 
             itemView.setOnClickListener { onAbrirZona(grupo) }

@@ -2676,7 +2676,12 @@ onAuthStateChanged(auth, user=>{
       if(window.renderPersonalizadas) window.renderPersonalizadas();
     });
   } else {
-    // No autenticado — mostrar login
+    // No autenticado — mostrar login. Este es el ÚNICO punto
+    // determinista para decidir si abrir la hoja nativa: Firebase
+    // GARANTIZA que onAuthStateChanged se dispare con el estado real
+    // ya resuelto, sin importar cuánto tarde la restauración de una
+    // sesión persistida (que es asíncrona, toma cientos de ms reales
+    // — ver el comentario largo en _abrirLoginNativoAlArrancar()).
     if(unsubDB){ unsubDB(); unsubDB=null; }
     if(unsubZONAS){ unsubZONAS(); unsubZONAS=null; }
     if(unsubPLANTILLAS){ unsubPLANTILLAS(); unsubPLANTILLAS=null; }
@@ -2688,6 +2693,7 @@ onAuthStateChanged(auth, user=>{
     document.getElementById('login-error').textContent='';
     document.getElementById('login-email').value='';
     document.getElementById('login-pass').value='';
+    _abrirLoginNativoAlArrancar();
   }
 });
 
@@ -2766,33 +2772,40 @@ window.abrirLoginNativoOWeb = function(){
 // disparaba abrirLoginNativoOWeb(), así que la app mostraba primero el
 // #login-screen del HTML (fondo negro liso, sin el boleto completo) y
 // solo después de tocar Entrar aparecía la hoja nativa real. Con esto,
-// si la bandera nativa está activa, la hoja se abre sola apenas carga
-// la página — el HTML de abajo sigue existiendo (login-error, los
-// campos ocultos que la hoja usa para escribir y disparar doLogin())
-// pero nunca llega a mostrarse solo. Mismo patrón defensivo de
-// siempre: si el plugin no existe o la bandera está apagada, no pasa
-// nada aquí y el #login-screen de siempre queda visible, exactamente
-// como antes de este cambio.
+// si la bandera nativa está activa, la hoja se abre sola apenas
+// Firebase confirma que no hay sesión — el HTML de abajo sigue
+// existiendo (login-error, los campos ocultos que la hoja usa para
+// escribir y disparar doLogin()) pero nunca llega a mostrarse solo.
+// Mismo patrón defensivo de siempre: si el plugin no existe o la
+// bandera está apagada, no pasa nada aquí y el #login-screen de
+// siempre queda visible, exactamente como antes de este cambio.
 //
-// REINTENTO, no un solo chequeo: DOMContentLoaded (parseo del
-// documento) y la inyección de window.Capacitor.Plugins (puente
-// nativo de Capacitor) son 2 procesos independientes sin garantía de
-// orden entre sí. Sin esto, si el plugin tarda un instante más en
-// aparecer que en terminar de parsear el HTML, la app se quedaría
-// mostrando el HTML viejo para siempre en esa carga — nadie más
-// vuelve a intentarlo. Mismo espíritu que el sondeo ya usado y
-// confirmado en LoginSheet.kt, con una escala más corta porque esto
-// solo espera a que el puente termine de inyectar el objeto, no una
-// operación de red.
-document.addEventListener('DOMContentLoaded', ()=>{
+// CORREGIDO — bug real confirmado en campo: la versión anterior
+// decidía con "if(auth.currentUser) return" dentro de un
+// DOMContentLoaded separado. auth.currentUser es NO DETERMINISTA en
+// ese instante: Firebase restaura una sesión persistida de forma
+// ASÍNCRONA (confirmado contra la documentación oficial de Firebase y
+// múltiples reportes coincidentes de la comunidad), un proceso que
+// toma cientos de milisegundos reales — currentUser puede seguir
+// siendo null en ese momento AUNQUE sí haya una sesión guardada a
+// punto de restaurarse. Dependiendo del dispositivo y de si Firebase
+// alcanzaba a resolver antes o después de que este script corriera,
+// el resultado era inconsistente: unas veces abría la hoja, otras se
+// quedaba con el HTML visible sin abrir nada — exactamente el bug
+// reportado. La corrección: esta función ya NO se llama sola al
+// cargar la página, se llama ÚNICAMENTE desde la rama "else" de
+// onAuthStateChanged (ver arriba) — el único punto que Firebase
+// garantiza que se dispare con el estado de sesión YA resuelto, sin
+// importar cuánto tarde.
+//
+// REINTENTO, no un solo chequeo: aun con el punto de entrada ya
+// determinista, la inyección de window.Capacitor.Plugins (puente
+// nativo de Capacitor) sigue siendo un proceso aparte sin garantía de
+// que ya esté listo en este instante — se mantiene el mismo reintento
+// breve que antes, mismo espíritu que el sondeo ya usado y confirmado
+// en LoginSheet.kt.
+function _abrirLoginNativoAlArrancar(){
   if(!_loginEsNativo()) return;
-  // Si ya hay sesión activa (Firebase Auth la persiste entre reinicios
-  // por defecto — el caso normal cada vez que Angel abre la app en su
-  // día a día), no se abre ningún login: onAuthStateChanged ya se
-  // encarga de mostrar app-root directamente. Abrir la hoja aquí sin
-  // esta verificación habría pedido correo/contraseña de nuevo en
-  // cada apertura normal, no solo tras cerrar sesión.
-  if(auth.currentUser) return;
   let intentos = 0;
   const intentar = ()=>{
     const LS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LoginSheetPlugin;
@@ -2805,7 +2818,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
     // sigue sin existir.
   };
   intentar();
-});
+}
 
 window.doLogin=async function(){
   const email=document.getElementById('login-email').value.trim();
