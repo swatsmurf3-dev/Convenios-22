@@ -1424,6 +1424,7 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
   <div id="view-clientes" class="view">
     <div class="card">
       <div class="card-title"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17.5" cy="8.5" r="2.6"/><path d="M15.5 14.2c2.9.3 5 2.4 5 5.8"/></svg></span> Todos los clientes</div>
+      <button type="button" style="background:none;border:none;padding:2px 0 10px;font-size:11px;color:var(--muted);opacity:.5;cursor:pointer" onclick="window._toggleCarteraNativa()">🧪 Cartera nativa: <span id="cartera-nativa-estado">apagada</span></button>
       <!-- Mobile: navegación por zona (mosaico) → lista de clientes de la zona -->
       <div id="cli2-zonas-view" class="cli2-only">
         <button type="button" class="cli2-hoy-toggle" id="cli2-hoy-toggle" onclick="window.cli2ToggleHoy()">
@@ -2735,15 +2736,24 @@ function _loginEsNativo(){
   }catch(e){ return true; }
 }
 
+let _listenerLoginExitosoListo = false;
+
 window.abrirLoginNativoOWeb = function(){
   const LS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LoginSheetPlugin;
   if(LS && _loginEsNativo()){
-    LS.addListener('loginExitoso', ()=>{
-      // El propio window.doLogin() ya oculta #login-screen al confirmar
-      // sesión (ver más abajo) — la hoja nativa solo necesita cerrarse
-      // a sí misma, lo cual ya hace sola (dismiss() dentro de
-      // LoginSheet.kt tras onExito). No hay nada más que hacer aquí.
-    });
+    // Se registra una sola vez, no en cada llamada -- riesgo
+    // preexistente (se acumulaban listeners si el botón "Entrar" se
+    // tocaba más de una vez sin loguearse) que se vuelve más visible
+    // ahora que esta función también se dispara sola al arrancar.
+    if(!_listenerLoginExitosoListo){
+      _listenerLoginExitosoListo = true;
+      LS.addListener('loginExitoso', ()=>{
+        // El propio window.doLogin() ya oculta #login-screen al confirmar
+        // sesión (ver más abajo) — la hoja nativa solo necesita cerrarse
+        // a sí misma, lo cual ya hace sola (dismiss() dentro de
+        // LoginSheet.kt tras onExito). No hay nada más que hacer aquí.
+      });
+    }
     LS.mostrarLogin();
     return;
   }
@@ -2751,6 +2761,51 @@ window.abrirLoginNativoOWeb = function(){
   // como siempre.
   window.doLogin();
 };
+
+// ── ABRIR LOGIN NATIVO SOLO AL ARRANCAR — antes solo el botón "Entrar"
+// disparaba abrirLoginNativoOWeb(), así que la app mostraba primero el
+// #login-screen del HTML (fondo negro liso, sin el boleto completo) y
+// solo después de tocar Entrar aparecía la hoja nativa real. Con esto,
+// si la bandera nativa está activa, la hoja se abre sola apenas carga
+// la página — el HTML de abajo sigue existiendo (login-error, los
+// campos ocultos que la hoja usa para escribir y disparar doLogin())
+// pero nunca llega a mostrarse solo. Mismo patrón defensivo de
+// siempre: si el plugin no existe o la bandera está apagada, no pasa
+// nada aquí y el #login-screen de siempre queda visible, exactamente
+// como antes de este cambio.
+//
+// REINTENTO, no un solo chequeo: DOMContentLoaded (parseo del
+// documento) y la inyección de window.Capacitor.Plugins (puente
+// nativo de Capacitor) son 2 procesos independientes sin garantía de
+// orden entre sí. Sin esto, si el plugin tarda un instante más en
+// aparecer que en terminar de parsear el HTML, la app se quedaría
+// mostrando el HTML viejo para siempre en esa carga — nadie más
+// vuelve a intentarlo. Mismo espíritu que el sondeo ya usado y
+// confirmado en LoginSheet.kt, con una escala más corta porque esto
+// solo espera a que el puente termine de inyectar el objeto, no una
+// operación de red.
+document.addEventListener('DOMContentLoaded', ()=>{
+  if(!_loginEsNativo()) return;
+  // Si ya hay sesión activa (Firebase Auth la persiste entre reinicios
+  // por defecto — el caso normal cada vez que Angel abre la app en su
+  // día a día), no se abre ningún login: onAuthStateChanged ya se
+  // encarga de mostrar app-root directamente. Abrir la hoja aquí sin
+  // esta verificación habría pedido correo/contraseña de nuevo en
+  // cada apertura normal, no solo tras cerrar sesión.
+  if(auth.currentUser) return;
+  let intentos = 0;
+  const intentar = ()=>{
+    const LS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LoginSheetPlugin;
+    if(LS){ window.abrirLoginNativoOWeb(); return; }
+    intentos++;
+    if(intentos < 20) setTimeout(intentar, 150);
+    // Tope alcanzado (~3s): se deja el #login-screen de siempre
+    // visible, el gestor puede tocar "Entrar" ahí como respaldo —
+    // abrirLoginNativoOWeb() ya cae a window.doLogin() si el plugin
+    // sigue sin existir.
+  };
+  intentar();
+});
 
 window.doLogin=async function(){
   const email=document.getElementById('login-email').value.trim();
@@ -5524,6 +5579,12 @@ function _actualizarRutaNativaSiCorresponde(snaps){
  *  _agruparZona() nunca la produce). */
 function _clienteCarteraAJson(c, esEcoZona){
   const e = estadoCliente(c);
+  // Miniatura ya en memoria (window.fotoMini, ver fotos-cliente.js) —
+  // ~5KB en base64, sincronizada por Firebase en un nodo aparte y
+  // liviano (fotosMini), nunca se pide por red en este momento. Se
+  // envía el dataURL completo (con el prefijo "data:image/jpeg;
+  // base64,"); Kotlin extrae solo la parte base64 antes de decodificar.
+  const mini = window.fotoMini ? window.fotoMini(c._k) : null;
   return {
     clienteId: c._k,
     nombre: c.nombre||'',
@@ -5540,7 +5601,7 @@ function _clienteCarteraAJson(c, esEcoZona){
     esNoContactable: esNoContactable(c),
     esEcoZona: !!esEcoZona,
     sinGps: !(c.domLat&&c.domLng),
-    tieneFoto: !!c.fotoPersona
+    fotoMiniDataUrl: mini||''
   };
 }
 
@@ -5601,7 +5662,69 @@ function _carteraEsNativa(){
   }catch(e){ return false; }
 }
 
+// ── INTERRUPTOR DE PRUEBA TEMPORAL — SOLO para esta entrega ──
+// Mismo patrón que 🧪 Ruta nativa (ya quitado del HTML tras
+// confirmarse en campo). Se quita cuando Ajustes tenga su propia fila
+// "Pantallas nativas" con el control real de las 7 banderas juntas.
+window._toggleCarteraNativa = function(){
+  const activo = _carteraEsNativa();
+  const nuevo = !activo;
+  try{
+    const raw = localStorage.getItem('convau_nativo');
+    const obj = raw ? JSON.parse(raw) : {login:true,hoy:false,ruta:true,cartera:false,agenda:false,mensaje:false,ajustes:false};
+    obj.cartera = nuevo;
+    localStorage.setItem('convau_nativo', JSON.stringify(obj));
+  }catch(e){}
+  const span = document.getElementById('cartera-nativa-estado');
+  if(span) span.textContent = nuevo ? 'ENCENDIDA' : 'apagada';
+};
+(function(){
+  const span = document.getElementById('cartera-nativa-estado');
+  if(span) span.textContent = _carteraEsNativa() ? 'ENCENDIDA' : 'apagada';
+})();
+
 let _carteraListenersNativosListos = false;
+
+// Estado de los 3 filtros de Cartera nativa — mismo criterio que
+// dashFiltroEstado/dashFiltroTipo/dashFiltroZona ya usa renderDash(),
+// aplican en AMBOS modos (urgencia y zona), independientes del estado
+// de filtros del propio HTML de Dashboard (que sigue existiendo por
+// separado, sin compartir estos 3 valores — solo la búsqueda se
+// comparte, ver dashBusqueda arriba).
+let _carteraFiltroEstado = '';
+let _carteraFiltroTipo = '';
+let _carteraFiltroZona = '';
+
+/** Mismo criterio de filtrado que renderDash() ya aplica — replicado
+ *  aquí en vez de reutilizar esa función porque renderDash() también
+ *  pinta el DOM del HTML, que no aplica en este contexto. */
+function _listaFiltradaCartera(){
+  const q = dashBusqueda.toLowerCase();
+  return getList().filter(c=>
+    (!q || c.nombre.toLowerCase().includes(q) || c.numCliente.toLowerCase().includes(q)) &&
+    (!_carteraFiltroZona || c.zona===_carteraFiltroZona) &&
+    (!_carteraFiltroEstado || estadoCliente(c)===_carteraFiltroEstado) &&
+    (!_carteraFiltroTipo || c.tipo===_carteraFiltroTipo)
+  );
+}
+
+/** Misma lógica exacta que _cli2PorZona() (agrupamiento + doble
+ *  pertenencia "eco" de No contactables) pero sobre una lista YA
+ *  filtrada, en vez de llamar a getList() internamente. No se
+ *  modifica _cli2PorZona() en sí: esa función la sigue usando
+ *  cli2Render() para el HTML normal de Clientes, que no debe verse
+ *  afectado por los filtros de Cartera nativa. */
+function _cli2PorZonaFiltrada(listaFiltrada){
+  const lista = listaFiltrada.filter(c=>c.zona);
+  const grupos={};
+  lista.forEach(c=>{ (grupos[c.zona]=grupos[c.zona]||[]).push(c); });
+  lista.forEach(c=>{
+    if(esNoContactable(c) && c.zonaOriginal && c.zonaOriginal!==c.zona){
+      (grupos[c.zonaOriginal]=grupos[c.zonaOriginal]||[]).push({...c, _ecoZona:true});
+    }
+  });
+  return grupos;
+}
 
 function _abrirCarteraNativaSiCorresponde(modoInicial){
   const CS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CarteraSheetPlugin;
@@ -5622,26 +5745,38 @@ function _abrirCarteraNativaSiCorresponde(modoInicial){
       if(typeof datos.busqueda === 'string'){
         dashBusqueda = datos.busqueda;
       }
+      if(typeof datos.estado === 'string') _carteraFiltroEstado = datos.estado;
+      if(typeof datos.tipo === 'string') _carteraFiltroTipo = datos.tipo;
+      if(typeof datos.zona === 'string') _carteraFiltroZona = datos.zona;
+
+      const listaFiltrada = _listaFiltradaCartera();
       CS.actualizarCartera({
         kpisJson: JSON.stringify(_kpisCarteraAJson()),
-        gruposUrgenciaJson: JSON.stringify(_agruparZona(getList()).map(_grupoUrgenciaAJson)),
+        gruposUrgenciaJson: JSON.stringify(_agruparZona(listaFiltrada).map(_grupoUrgenciaAJson)),
         gruposZonaJson: JSON.stringify(
-          Object.entries(_cli2PorZona()).map(([zona,clientes])=>_grupoZonaAJson(zona,clientes))
+          Object.entries(_cli2PorZonaFiltrada(listaFiltrada)).map(([zona,clientes])=>_grupoZonaAJson(zona,clientes))
         ),
+        // SIEMPRE la lista completa de zonas (sin filtrar), no la
+        // filtrada — para el selector de zona, no para el contenido
+        // mostrado. De lo contrario, filtrar por estado/tipo ocultaría
+        // zonas del propio selector, y el gestor no podría cambiar a
+        // otra zona sin antes quitar el filtro activo.
         zonasDisponiblesJson: JSON.stringify(Object.keys(_cli2PorZona()))
       });
     });
   }
 
-  const gruposUrgencia = _agruparZona(getList()).map(_grupoUrgenciaAJson);
-  const zonasMap = _cli2PorZona();
-  const gruposZona = Object.entries(zonasMap).map(([zona,clientes])=>_grupoZonaAJson(zona,clientes));
+  const listaFiltradaInicial = _listaFiltradaCartera();
+  const gruposUrgencia = _agruparZona(listaFiltradaInicial).map(_grupoUrgenciaAJson);
+  const gruposZona = Object.entries(_cli2PorZonaFiltrada(listaFiltradaInicial)).map(([zona,clientes])=>_grupoZonaAJson(zona,clientes));
 
   CS.mostrarCartera({
     kpisJson: JSON.stringify(_kpisCarteraAJson()),
     gruposUrgenciaJson: JSON.stringify(gruposUrgencia),
     gruposZonaJson: JSON.stringify(gruposZona),
-    zonasDisponiblesJson: JSON.stringify(Object.keys(zonasMap)),
+    // Misma razón que en actualizarCartera(): SIEMPRE la lista
+    // completa de zonas para el selector, sin filtrar.
+    zonasDisponiblesJson: JSON.stringify(Object.keys(_cli2PorZona())),
     modoInicial: modoInicial||'urgencia'
   });
 }

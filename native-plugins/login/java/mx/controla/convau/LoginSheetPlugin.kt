@@ -49,6 +49,19 @@ class LoginSheetPlugin : Plugin() {
             return
         }
 
+        // Mismo crash real confirmado en campo que ya se corrigió en
+        // NativeSheetPlugin.kt (mostrarCliente/mostrarNuevoCliente/
+        // mostrarEditarCliente) — ver el comentario completo ahí.
+        // El try/catch de abajo ya atrapaba la excepción antes de que
+        // crasheara la app, pero verificar aquí evita construir toda
+        // la hoja para luego descartarla, y da un mensaje más
+        // específico que el genérico "Error al mostrar login nativo:
+        // Can not perform this action after onSaveInstanceState".
+        if (act.supportFragmentManager.isStateSaved) {
+            call.reject("No se pudo abrir el login: la app estaba guardando su estado en ese instante. Intenta de nuevo.")
+            return
+        }
+
         val hoja = LoginSheet.nuevaInstancia(wv)
 
         hoja.onExito = {

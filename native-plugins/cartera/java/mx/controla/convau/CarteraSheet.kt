@@ -1,5 +1,6 @@
 package mx.controla.convau
 
+import android.app.AlertDialog
 import android.os.Bundle
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
@@ -11,6 +12,8 @@ import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipDrawable
+import com.google.android.material.chip.ChipGroup
 import com.google.android.material.textfield.TextInputEditText
 import org.json.JSONArray
 import org.json.JSONObject
@@ -97,6 +100,22 @@ class CarteraSheet : AppCompatActivity() {
     private var gruposUrgenciaActuales: List<GrupoZona> = emptyList()
     private var gruposZonaActuales: List<GrupoZona> = emptyList()
 
+    /** Filtros — mismo criterio que dashFiltroEstado/dashFiltroTipo/
+     *  dashFiltroZona en JS: null = sin filtrar, aplican en AMBOS
+     *  modos (urgencia y zona), y se notifican a JS vía el evento
+     *  "cambioFiltro" ya existente en el contrato del plugin — JS
+     *  vuelve a filtrar con la misma lógica de renderDash()/cli2*() y
+     *  responde con actualizarCartera(), Kotlin nunca filtra por su
+     *  cuenta. */
+    private var filtroEstado: String? = null
+    private var filtroTipo: String? = null
+    private var filtroZona: String? = null
+    private var zonasDisponibles: List<String> = emptyList()
+
+    private lateinit var chipsEstado: ChipGroup
+    private lateinit var chipsTipo: ChipGroup
+    private lateinit var btnFiltroZona: MaterialButton
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Mismo orden crítico ya verificado y corregido en Login y
         // Ruta: setTheme() debe ir ANTES de super.onCreate(), o no
@@ -111,6 +130,7 @@ class CarteraSheet : AppCompatActivity() {
 
         configurarModoToggle()
         configurarBusqueda()
+        configurarFiltros()
         configurarListaUrgencia()
         configurarMosaicoZonas()
         configurarListaZona()
@@ -182,6 +202,108 @@ class CarteraSheet : AppCompatActivity() {
         })
     }
 
+    /**
+     * Construye los chips de Estado y Tipo dinámicamente dentro de
+     * crFiltrosChips (contenedor ya en el layout, antes vacío), más
+     * el botón de Zona que abre un diálogo — mismo criterio de diseño
+     * ya justificado: Estado y Tipo son listas cortas y fijas (3 y 2
+     * valores), caben como chips horizontales; Zona es una lista
+     * variable que puede crecer mucho, no tiene sentido como chips
+     * horizontales, se resuelve con un AlertDialog de selección única
+     * — mismo patrón ya usado y probado en RutaSheet.kt
+     * (confirmarTerminarRuta, mostrarDialogoMonto), sin introducir un
+     * componente nuevo.
+     *
+     * Cada cambio de filtro notifica el mismo evento "cambioFiltro"
+     * ya existente en el contrato del plugin — JS vuelve a filtrar
+     * con la misma lógica de renderDash()/cli2*() y responde con
+     * actualizarCartera(); Kotlin nunca filtra por su cuenta.
+     */
+    private fun configurarFiltros() {
+        val contenedor = findViewById<android.widget.LinearLayout>(R.id.crFiltrosChips)
+
+        chipsEstado = ChipGroup(this).apply {
+            isSingleSelection = true
+            isSingleLine = true
+        }
+        listOf(null to "Todos", "vencido" to "Vencidos", "activo" to "Activos", "liquidado" to "Liquidados")
+            .forEach { (valor, etiqueta) ->
+                val chip = Chip(this@CarteraSheet).apply {
+                    setChipDrawable(ChipDrawable.createFromAttributes(context, null, 0, com.google.android.material.R.style.Widget_MaterialComponents_Chip_Choice))
+                    text = etiqueta
+                    isCheckable = true
+                    isChecked = valor == null
+                    tag = valor
+                }
+                chipsEstado.addView(chip)
+            }
+        chipsEstado.setOnCheckedStateChangeListener { group, checkedIds ->
+            val chip = checkedIds.firstOrNull()?.let { group.findViewById<Chip>(it) }
+            filtroEstado = chip?.tag as? String
+            notificarCambioFiltro()
+        }
+        contenedor.addView(chipsEstado)
+
+        chipsTipo = ChipGroup(this).apply {
+            isSingleSelection = true
+            isSingleLine = true
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = 8 }
+        }
+        listOf(null to "Convenio y Ruta", "convenio" to "Convenio", "ruta" to "Ruta")
+            .forEach { (valor, etiqueta) ->
+                val chip = Chip(this@CarteraSheet).apply {
+                    setChipDrawable(ChipDrawable.createFromAttributes(context, null, 0, com.google.android.material.R.style.Widget_MaterialComponents_Chip_Choice))
+                    text = etiqueta
+                    isCheckable = true
+                    isChecked = valor == null
+                    tag = valor
+                }
+                chipsTipo.addView(chip)
+            }
+        chipsTipo.setOnCheckedStateChangeListener { group, checkedIds ->
+            val chip = checkedIds.firstOrNull()?.let { group.findViewById<Chip>(it) }
+            filtroTipo = chip?.tag as? String
+            notificarCambioFiltro()
+        }
+        contenedor.addView(chipsTipo)
+
+        btnFiltroZona = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "Zona"
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = 8 }
+            setOnClickListener { mostrarDialogoZona() }
+        }
+        contenedor.addView(btnFiltroZona)
+    }
+
+    private fun mostrarDialogoZona(){
+        val opciones = listOf("Todas las zonas") + zonasDisponibles
+        val seleccionActual = zonasDisponibles.indexOf(filtroZona).let { if (it == -1) 0 else it + 1 }
+        AlertDialog.Builder(this)
+            .setTitle("Filtrar por zona")
+            .setSingleChoiceItems(opciones.toTypedArray(), seleccionActual) { dialog, indice ->
+                filtroZona = if (indice == 0) null else opciones[indice]
+                btnFiltroZona.text = if (indice == 0) "Zona" else opciones[indice]
+                notificarCambioFiltro()
+                dialog.dismiss()
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun notificarCambioFiltro(){
+        val datos = JSObject()
+        datos.put("estado", filtroEstado ?: "")
+        datos.put("tipo", filtroTipo ?: "")
+        datos.put("zona", filtroZona ?: "")
+        CarteraSheetPlugin.notificar("cambioFiltro", datos)
+    }
+
     private fun configurarListaUrgencia() {
         listaUrgencia = findViewById(R.id.crListaUrgencia)
         listaUrgencia.layoutManager = LinearLayoutManager(this)
@@ -234,6 +356,17 @@ class CarteraSheet : AppCompatActivity() {
         aplicarKpis(kpisJson)
         gruposUrgenciaActuales = parsearGrupos(gruposUrgenciaJson)
         gruposZonaActuales = parsearGrupos(gruposZonaJson)
+        zonasDisponibles = parsearZonasDisponibles(zonasDisponiblesJson)
+
+        // Si la zona que tenía filtrada ya no existe en la lista nueva
+        // (por ejemplo, se eliminó desde Ajustes mientras Cartera
+        // estaba abierta), se limpia el filtro en vez de dejarlo
+        // apuntando a algo que ya no está — evita que el botón se
+        // quede mostrando una zona fantasma sin poder quitarla.
+        if (filtroZona != null && filtroZona !in zonasDisponibles) {
+            filtroZona = null
+            btnFiltroZona.text = "Zona"
+        }
 
         adaptadorUrgencia.actualizar(gruposUrgenciaActuales, zonasAbiertas)
         adaptadorMosaico.actualizar(gruposZonaActuales)
@@ -251,6 +384,15 @@ class CarteraSheet : AppCompatActivity() {
         }
 
         actualizarVisibilidadPorModo()
+    }
+
+    private fun parsearZonasDisponibles(json: String): List<String> {
+        return try {
+            val arr = JSONArray(json)
+            (0 until arr.length()).map { arr.getString(it) }
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
     private fun aplicarKpis(kpisJson: String) {
@@ -304,7 +446,7 @@ class CarteraSheet : AppCompatActivity() {
             esNoContactable = o.optBoolean("esNoContactable", false),
             esEcoZona = o.optBoolean("esEcoZona", false),
             sinGps = o.optBoolean("sinGps", false),
-            tieneFoto = o.optBoolean("tieneFoto", false)
+            fotoMiniDataUrl = o.optString("fotoMiniDataUrl", "")
         )
     }
 
@@ -405,7 +547,7 @@ data class ClienteCartera(
     val esNoContactable: Boolean,
     val esEcoZona: Boolean,
     val sinGps: Boolean,
-    val tieneFoto: Boolean
+    val fotoMiniDataUrl: String
 )
 
 /**

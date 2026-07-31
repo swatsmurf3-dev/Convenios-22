@@ -43,6 +43,30 @@ class NativeSheetPlugin : Plugin() {
             return
         }
 
+        // CORRECCIÓN de un crash real confirmado en campo (OPPO
+        // CPH2791, Android 16): IllegalStateException "Can not
+        // perform this action after onSaveInstanceState". Ocurre
+        // cuando Android ya guardó el estado de la Activity (por
+        // ejemplo, el sistema puso la app en segundo plano) en el
+        // instante entre que el gestor tocó el cliente y que esta
+        // llamada async del plugin se resolvió — mostrar un
+        // BottomSheetDialogFragment en ese momento no es seguro.
+        //
+        // La solución NO es commitAllowingStateLoss(): confirmado en
+        // múltiples fuentes (incluida documentación de Android
+        // Developers citada en varios hilos de la comunidad) como
+        // mala práctica — oculta el problema en vez de resolverlo,
+        // arriesgando pérdida silenciosa de estado. En su lugar, se
+        // verifica isStateSaved() ANTES de intentar mostrar nada: si
+        // la Activity no está en condiciones seguras, se rechaza la
+        // llamada con un mensaje claro y no se muestra la hoja — el
+        // gestor puede volver a tocar el cliente, sin que la app se
+        // caiga.
+        if (act.supportFragmentManager.isStateSaved) {
+            call.reject("No se pudo abrir la ficha: la app estaba guardando su estado en ese instante. Intenta de nuevo.")
+            return
+        }
+
         val datos = bundleOf(
             "clienteId" to (call.getString("clienteId") ?: ""),
             "nombre" to (call.getString("nombre") ?: ""),
@@ -119,6 +143,13 @@ class NativeSheetPlugin : Plugin() {
             return
         }
 
+        // Misma corrección que mostrarCliente() — ver el comentario
+        // completo ahí sobre el crash real confirmado en campo.
+        if (act.supportFragmentManager.isStateSaved) {
+            call.reject("No se pudo abrir el formulario: la app estaba guardando su estado en ese instante. Intenta de nuevo.")
+            return
+        }
+
         val hoja = NuevoClienteSheet()
         hoja.zonasJson = call.getString("zonasJson") ?: "[]"
 
@@ -152,6 +183,13 @@ class NativeSheetPlugin : Plugin() {
         val act = activity
         if (act !is FragmentActivity) {
             call.reject("No se pudo abrir el editor nativo: actividad no compatible.")
+            return
+        }
+
+        // Misma corrección que mostrarCliente() — ver el comentario
+        // completo ahí sobre el crash real confirmado en campo.
+        if (act.supportFragmentManager.isStateSaved) {
+            call.reject("No se pudo abrir el editor: la app estaba guardando su estado en ese instante. Intenta de nuevo.")
             return
         }
 

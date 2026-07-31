@@ -143,6 +143,7 @@ class CarteraListaAdapter(
         private val anilloTexto = v.findViewById<TextView>(R.id.crTarjetaAnilloTexto)
         private val btnMenu = v.findViewById<MaterialButton>(R.id.crTarjetaBtnMenu)
         private val iniciales = v.findViewById<TextView>(R.id.crTarjetaIniciales)
+        private val foto = v.findViewById<android.widget.ImageView>(R.id.crTarjetaFoto)
 
         fun bind(c: ClienteCartera) {
             nombre.text = c.nombre
@@ -186,11 +187,56 @@ class CarteraListaAdapter(
                 anillo.setIndicatorColor(ContextCompat.getColor(itemView.context, colorAnillo))
             }
 
-            iniciales.text = inicialesDe(c.nombre)
-            iniciales.backgroundTintList = android.content.res.ColorStateList.valueOf(colorDeZona(c.zona))
+            aplicarFotoOIniciales(c)
 
             btnMenu.setOnClickListener { onMenu(c) }
             itemView.setOnClickListener { onVerFicha(c) }
+        }
+
+        /**
+         * Miniatura ya en memoria del lado JS (window.fotoMini, ver
+         * fotos-cliente.js) — llega como dataURL completo
+         * ("data:image/jpeg;base64,xxxx"). Se extrae solo la parte
+         * base64 antes de decodificar, porque BitmapFactory espera
+         * bytes puros, no el prefijo del dataURL. Sin librería externa
+         * (Glide/Coil no están declaradas en el proyecto): esto es
+         * decodificación directa vía BitmapFactory, la vía estándar de
+         * Android para este caso — no hay carga perezosa por red que
+         * justifique una librería de imágenes, la miniatura ya viene
+         * completa en el JSON de cada cliente.
+         */
+        private fun aplicarFotoOIniciales(c: ClienteCartera) {
+            val dataUrl = c.fotoMiniDataUrl
+            if (dataUrl.isBlank()) {
+                foto.visibility = View.GONE
+                iniciales.visibility = View.VISIBLE
+                iniciales.text = inicialesDe(c.nombre)
+                iniciales.backgroundTintList = android.content.res.ColorStateList.valueOf(colorDeZona(c.zona))
+                return
+            }
+            try {
+                val base64 = dataUrl.substringAfter(",", dataUrl)
+                val bytes = android.util.Base64.decode(base64, android.util.Base64.DEFAULT)
+                val bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                if (bitmap != null) {
+                    foto.setImageBitmap(bitmap)
+                    foto.visibility = View.VISIBLE
+                    iniciales.visibility = View.GONE
+                } else {
+                    // Decodificación fallida silenciosamente (dataUrl
+                    // corrupto o formato inesperado) — se cae a
+                    // iniciales en vez de dejar la tarjeta sin avatar.
+                    foto.visibility = View.GONE
+                    iniciales.visibility = View.VISIBLE
+                    iniciales.text = inicialesDe(c.nombre)
+                    iniciales.backgroundTintList = android.content.res.ColorStateList.valueOf(colorDeZona(c.zona))
+                }
+            } catch (_: Exception) {
+                foto.visibility = View.GONE
+                iniciales.visibility = View.VISIBLE
+                iniciales.text = inicialesDe(c.nombre)
+                iniciales.backgroundTintList = android.content.res.ColorStateList.valueOf(colorDeZona(c.zona))
+            }
         }
 
         /** Mismo criterio visual que badge(e) ya calcula en JS: color
