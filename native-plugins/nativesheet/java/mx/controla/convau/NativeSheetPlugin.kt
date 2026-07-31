@@ -1,0 +1,275 @@
+package mx.controla.convau
+
+import android.app.AlertDialog
+import android.graphics.Color
+import android.graphics.Typeface
+import android.view.LayoutInflater
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.os.bundleOf
+import androidx.fragment.app.FragmentActivity
+import com.getcapacitor.JSObject
+import com.getcapacitor.Plugin
+import com.getcapacitor.PluginCall
+import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.CapacitorPlugin
+import org.json.JSONArray
+
+/**
+ * Primer piloto de migración a nativo (Kotlin) — ficha del cliente.
+ *
+ * A propósito NO toca Firebase, Gemini, ni ninguna lógica de negocio: solo
+ * recibe los datos que el JS ya tiene cargados, los muestra en una hoja
+ * inferior (bottom sheet) nativa de verdad (arrastre real, elevación real),
+ * y avisa a JS qué botón se tocó. Todo lo demás (llamar, WhatsApp, guardar
+ * en Firebase, generar mensajes) lo sigue haciendo el JS de siempre — este
+ * plugin es solo una capa de presentación.
+ *
+ * mostrarCliente(...) — abre la hoja con los datos del cliente.
+ * Evento "accionCliente" — se dispara cuando el usuario toca un botón
+ *   dentro de la hoja: { accion: "llamar"|"whatsapp"|"compartir"|"editar",
+ *   clienteId: "..." }
+ * Evento "cerradoCliente" — se dispara cuando la hoja se cierra, para que
+ *   JS pueda limpiar su propio estado (equivalente a closeModal()).
+ */
+@CapacitorPlugin(name = "NativeSheet")
+class NativeSheetPlugin : Plugin() {
+
+    @PluginMethod
+    fun mostrarCliente(call: PluginCall) {
+        val act = activity
+        if (act !is FragmentActivity) {
+            call.reject("No se pudo abrir la hoja nativa: actividad no compatible.")
+            return
+        }
+
+        val datos = bundleOf(
+            "clienteId" to (call.getString("clienteId") ?: ""),
+            "nombre" to (call.getString("nombre") ?: ""),
+            "telefono" to (call.getString("telefono") ?: ""),
+            "domicilio" to (call.getString("domicilio") ?: ""),
+            "estado" to (call.getString("estado") ?: ""),
+            "estadoTexto" to (call.getString("estadoTexto") ?: ""),
+            "cuota" to (call.getString("cuota") ?: ""),
+            "diaPago" to (call.getString("diaPago") ?: ""),
+            "saldoTexto" to (call.getString("saldoTexto") ?: ""),
+            "mostrarWhatsapp" to (call.getBoolean("mostrarWhatsapp") ?: true),
+            "mostrarSaldo" to (call.getBoolean("mostrarSaldo") ?: true),
+            "mostrarProgreso" to (call.getBoolean("mostrarProgreso") ?: true),
+            "pagosHechos" to (call.getInt("pagosHechos") ?: 0),
+            "pagosTotal" to (call.getInt("pagosTotal") ?: 0),
+            "pagosPct" to (call.getInt("pagosPct") ?: 0),
+            "esNoContactable" to (call.getBoolean("esNoContactable") ?: false),
+            "zonaOriginal" to (call.getString("zonaOriginal") ?: ""),
+            "puedeCobrar" to (call.getBoolean("puedeCobrar") ?: false),
+            "historialJson" to (call.getString("historialJson") ?: "[]"),
+        )
+
+        val hoja = ClienteSheet.nuevaInstancia(datos)
+
+        // Las fotos NO van en el Bundle de argumentos a propósito: pueden
+        // pesar varios cientos de KB en base64, y los argumentos de un
+        // Fragment pueden viajar por Binder (con un límite real de ~1MB
+        // por transacción) si el sistema llega a recrear la actividad. Se
+        // pasan como propiedad directa del objeto, igual que los callbacks
+        // de abajo — el mismo trato que ya se le da a onAccion/onCerrar.
+        hoja.fotoPersonaBase64 = call.getString("fotoPersona") ?: ""
+        hoja.fotoDomicilioBase64 = call.getString("fotoDomicilio") ?: ""
+
+        hoja.onAccion = { accion, clienteId, extra ->
+            val data = JSObject()
+            data.put("accion", accion)
+            data.put("clienteId", clienteId)
+            for ((llave, valor) in extra) data.put(llave, valor)
+            notifyListeners("accionCliente", data)
+        }
+        hoja.onCerrar = {
+            notifyListeners("cerradoCliente", JSObject())
+        }
+
+        hoja.show(act.supportFragmentManager, "clienteSheet")
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun cerrarCliente(call: PluginCall) {
+        val act = activity
+        if (act is FragmentActivity) {
+            val existente = act.supportFragmentManager.findFragmentByTag("clienteSheet") as? ClienteSheet
+            existente?.dismiss()
+        }
+        call.resolve()
+    }
+
+    /**
+     * Segunda pieza del piloto: formulario de "Nuevo cliente" (solo la
+     * parte de datos/condiciones/zona/notas — ver el comentario en
+     * NuevoClienteSheet.kt sobre por qué ubicación/fotos/escaneo se quedan
+     * en el HTML de siempre).
+     *
+     * Evento "continuarNuevoCliente" — { num, nombre, telefono, tipo,
+     *   deuda, inicial, npagos, cuota, fecha, diaPago, zona, notas }
+     * Evento "cancelarNuevoCliente" — la hoja se cerró sin continuar.
+     */
+    @PluginMethod
+    fun mostrarNuevoCliente(call: PluginCall) {
+        val act = activity
+        if (act !is FragmentActivity) {
+            call.reject("No se pudo abrir el formulario nativo: actividad no compatible.")
+            return
+        }
+
+        val hoja = NuevoClienteSheet()
+        hoja.zonasJson = call.getString("zonasJson") ?: "[]"
+
+        hoja.onContinuar = { datos ->
+            val data = JSObject()
+            for ((llave, valor) in datos) data.put(llave, valor)
+            notifyListeners("continuarNuevoCliente", data)
+        }
+        hoja.onCancelar = {
+            notifyListeners("cancelarNuevoCliente", JSObject())
+        }
+
+        hoja.show(act.supportFragmentManager, "nuevoClienteSheet")
+        call.resolve()
+    }
+
+    /**
+     * Tercera pieza del piloto: formulario de "Editar cliente" (datos,
+     * condiciones, zona, domicilio como texto y notas — ver el comentario
+     * en EditarClienteSheet.kt sobre por qué mapa/GPS y fotos se resuelven
+     * destapando el formulario HTML ya precargado en vez de duplicarlos).
+     *
+     * Evento "guardarEdicionCliente" — { clienteId, nombre, telefono, tipo,
+     *   deuda, inicial, npagos, cuota, fecha, diaPago, zona, domicilio, notas }
+     * Evento "masOpcionesEdicion" — { clienteId } — el gestor quiere tocar
+     *   ubicación en mapa o fotos.
+     * Evento "cancelarEdicionCliente" — la hoja se cerró sin guardar.
+     */
+    @PluginMethod
+    fun mostrarEditarCliente(call: PluginCall) {
+        val act = activity
+        if (act !is FragmentActivity) {
+            call.reject("No se pudo abrir el editor nativo: actividad no compatible.")
+            return
+        }
+
+        val datos = bundleOf(
+            "clienteId" to (call.getString("clienteId") ?: ""),
+            "nombre" to (call.getString("nombre") ?: ""),
+            "telefono" to (call.getString("telefono") ?: ""),
+            "tipo" to (call.getString("tipo") ?: "convenio"),
+            "deuda" to (call.getString("deuda") ?: ""),
+            "inicial" to (call.getString("inicial") ?: "0"),
+            "npagos" to (call.getString("npagos") ?: ""),
+            "cuota" to (call.getString("cuota") ?: ""),
+            "fecha" to (call.getString("fecha") ?: ""),
+            "diaPago" to (call.getString("diaPago") ?: "Lunes"),
+            "zona" to (call.getString("zona") ?: ""),
+            "domicilio" to (call.getString("domicilio") ?: ""),
+            "notas" to (call.getString("notas") ?: ""),
+            "zonasJson" to (call.getString("zonasJson") ?: "[]"),
+        )
+
+        val hoja = EditarClienteSheet.nuevaInstancia(datos)
+
+        hoja.onGuardar = { campos ->
+            val data = JSObject()
+            for ((llave, valor) in campos) data.put(llave, valor)
+            notifyListeners("guardarEdicionCliente", data)
+        }
+        hoja.onMasOpciones = { clienteId ->
+            val data = JSObject()
+            data.put("clienteId", clienteId)
+            notifyListeners("masOpcionesEdicion", data)
+        }
+        hoja.onCancelar = {
+            notifyListeners("cancelarEdicionCliente", JSObject())
+        }
+
+        hoja.show(act.supportFragmentManager, "editarClienteSheet")
+        call.resolve()
+    }
+
+    /**
+     * Cuarta pieza del piloto: confirmación de "posible duplicado" al
+     * guardar un cliente nuevo — antes vivía en el modal HTML #dup-body.
+     * Es un diálogo de sistema (AlertDialog), no una hoja inferior: es una
+     * decisión puntual de sí/no, no un formulario, así que no necesita su
+     * propio Fragment ni layout de hoja completa.
+     *
+     * Evento "confirmarDuplicado" — el gestor eligió "Registrar de todas
+     *   formas". Si cancela, el diálogo simplemente se cierra: no hace
+     *   falta avisarle a JS (igual que el modal HTML de siempre).
+     */
+    @PluginMethod
+    fun mostrarDuplicados(call: PluginCall) {
+        val act = activity
+        if (act !is FragmentActivity) {
+            call.reject("No se pudo mostrar el aviso de duplicados: actividad no compatible.")
+            return
+        }
+
+        val dups = try { JSONArray(call.getString("dupsJson") ?: "[]") } catch (e: Exception) { JSONArray() }
+
+        val vista = LayoutInflater.from(act).inflate(R.layout.dialogo_duplicados, null)
+        val tvDescripcion = vista.findViewById<TextView>(R.id.dupDescripcion)
+        val lista = vista.findViewById<LinearLayout>(R.id.dupLista)
+
+        val n = dups.length()
+        tvDescripcion.text = if (n > 1) "Ya existen $n clientes parecidos:" else "Ya existe $n cliente parecido:"
+
+        val density = act.resources.displayMetrics.density
+        for (i in 0 until n) {
+            val o = dups.optJSONObject(i) ?: continue
+            lista.addView(filaDuplicado(
+                act,
+                o.optString("nombre", ""),
+                o.optString("telefono", ""),
+                o.optString("zona", ""),
+                o.optString("numCliente", ""),
+                density
+            ))
+        }
+
+        AlertDialog.Builder(act)
+            .setView(vista)
+            .setPositiveButton("Registrar de todas formas") { _, _ ->
+                notifyListeners("confirmarDuplicado", JSObject())
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+        call.resolve()
+    }
+
+    /** Una tarjeta por cliente parecido — mismo fondo ns_bg_info que ya usan las hojas. */
+    private fun filaDuplicado(act: FragmentActivity, nombre: String, telefono: String, zona: String, numCliente: String, density: Float): LinearLayout {
+        val cont = LinearLayout(act)
+        cont.orientation = LinearLayout.VERTICAL
+        cont.setBackgroundResource(R.drawable.ns_bg_info)
+        val pad = (12 * density).toInt()
+        cont.setPadding(pad, pad, pad, pad)
+        val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        lp.bottomMargin = (8 * density).toInt()
+        cont.layoutParams = lp
+
+        val tvNombre = TextView(act)
+        tvNombre.text = nombre
+        tvNombre.setTextColor(Color.parseColor("#F5F3EF"))
+        tvNombre.setTypeface(null, Typeface.BOLD)
+        tvNombre.textSize = 14f
+
+        val tvSub = TextView(act)
+        tvSub.text = "📞 ${telefono.ifBlank { "—" }} · ${zona.ifBlank { "Sin zona" }} · #$numCliente"
+        tvSub.setTextColor(Color.parseColor("#8A93A0"))
+        tvSub.textSize = 12f
+        val lpSub = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        lpSub.topMargin = (2 * density).toInt()
+        tvSub.layoutParams = lpSub
+
+        cont.addView(tvNombre)
+        cont.addView(tvSub)
+        return cont
+    }
+}

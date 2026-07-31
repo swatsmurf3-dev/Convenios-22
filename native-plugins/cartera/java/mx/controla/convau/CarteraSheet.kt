@@ -1,0 +1,422 @@
+package mx.controla.convau
+
+import android.os.Bundle
+import android.view.View
+import androidx.appcompat.app.AppCompatActivity
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.getcapacitor.JSObject
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.chip.Chip
+import com.google.android.material.textfield.TextInputEditText
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Pantalla de Cartera — cuarta pantalla nativa completa de la
+ * migración, fusión de Dashboard + Clientes. A diferencia de Login
+ * (BottomSheetDialogFragment) y Ruta (Activity por el MapView),
+ * Cartera es Activity por una razón distinta: reemplaza directamente
+ * el botón "Clientes" del menú inferior — es una pantalla de
+ * navegación principal donde el gestor pasa tiempo real, no una
+ * acción puntual que aparece y desaparece.
+ *
+ * CONTRATO DE DATOS (Regla del proyecto: JS calcula, Kotlin presenta)
+ * — ver el comentario largo en CarteraSheetPlugin.kt para el detalle
+ * completo. Esta Activity SOLO recibe JSON ya armado, dos veces:
+ *   1) Al abrirse, vía los extras del Intent (mostrarCartera()).
+ *   2) Mientras está abierta, vía actualizarSiEstaAbierta() — llamado
+ *      por CarteraSheetPlugin.actualizarCartera(), cada vez que JS
+ *      recalcula tras un cambio de Firebase o de filtro.
+ *
+ * Los dos modos ("Por urgencia" / "Por zona") viven en la misma
+ * pantalla, alternados por visibility — mismo patrón que
+ * #cli2-zonas-view/#cli2-clientes-view ya usa en el HTML, sin
+ * necesitar Fragments anidados ni Navigation Component para algo tan
+ * simple como 2-3 contenedores que se muestran/ocultan.
+ */
+class CarteraSheet : AppCompatActivity() {
+
+    companion object {
+        const val EXTRA_KPIS_JSON = "kpisJson"
+        const val EXTRA_GRUPOS_URGENCIA_JSON = "gruposUrgenciaJson"
+        const val EXTRA_GRUPOS_ZONA_JSON = "gruposZonaJson"
+        const val EXTRA_ZONAS_DISPONIBLES_JSON = "zonasDisponiblesJson"
+        const val EXTRA_MODO_INICIAL = "modoInicial"
+
+        /**
+         * Misma limitación de plataforma que RutaSheet.instanciaAbierta
+         * — ver ese archivo para el detalle completo (LocalBroadcastManager
+         * deprecado, sin mecanismo oficial mejor de Capacitor para este
+         * caso). Se limpia en onDestroy().
+         */
+        private var instanciaAbierta: CarteraSheet? = null
+
+        fun actualizarSiEstaAbierta(
+            kpisJson: String,
+            gruposUrgenciaJson: String,
+            gruposZonaJson: String,
+            zonasDisponiblesJson: String
+        ) {
+            instanciaAbierta?.runOnUiThread {
+                instanciaAbierta?.aplicarActualizacion(
+                    kpisJson, gruposUrgenciaJson, gruposZonaJson, zonasDisponiblesJson
+                )
+            }
+        }
+
+        fun cerrarSiEstaAbierta() {
+            instanciaAbierta?.runOnUiThread {
+                instanciaAbierta?.finish()
+            }
+        }
+    }
+
+    private lateinit var toolbar: MaterialToolbar
+    private lateinit var modoToggle: MaterialButtonToggleGroup
+    private lateinit var listaUrgencia: RecyclerView
+    private lateinit var adaptadorUrgencia: CarteraListaAdapter
+    private lateinit var mosaicoZonas: RecyclerView
+    private lateinit var adaptadorMosaico: CarteraMosaicoAdapter
+    private lateinit var listaZona: RecyclerView
+    private lateinit var adaptadorZona: CarteraListaAdapter
+
+    /** Zonas colapsadas en el modo urgencia — mismo criterio que
+     *  _zonaAccAbierta['dash'] en JS: Set en memoria, sin persistencia,
+     *  se pierde al cerrar la pantalla. */
+    private val zonasAbiertas = mutableSetOf<String>()
+
+    private var modoActual = "urgencia"
+    private var zonaActivaEnModoZona: String? = null
+
+    /** Estado actual, actualizado por aplicarActualizacion() — la
+     *  única fuente de verdad para el render de los 3 listados. */
+    private var gruposUrgenciaActuales: List<GrupoZona> = emptyList()
+    private var gruposZonaActuales: List<GrupoZona> = emptyList()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // Mismo orden crítico ya verificado y corregido en Login y
+        // Ruta: setTheme() debe ir ANTES de super.onCreate(), o no
+        // tiene efecto — la Activity ya habría resuelto su tema por
+        // defecto (el de Capacitor) dentro de super.onCreate().
+        setTheme(R.style.Theme_ConvAU)
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.cr_cartera)
+
+        toolbar = findViewById(R.id.crToolbar)
+        toolbar.setNavigationOnClickListener { finish() }
+
+        configurarModoToggle()
+        configurarBusqueda()
+        configurarListaUrgencia()
+        configurarMosaicoZonas()
+        configurarListaZona()
+
+        // Las entradas "dashboard" y "clientes" del menú convergen en
+        // esta misma pantalla — JS decide con qué modo abrir según
+        // cuál de las dos se tocó (ver showView() en el HTML). Se
+        // aplica ANTES de aplicarActualizacion(), que ya usa
+        // modoActual para decidir la visibilidad inicial.
+        //
+        // RIESGO CONOCIDO, sin confirmar si sigue vigente: un issue
+        // real del repositorio de material-components-android
+        // (#2263) reporta selección múltiple incorrecta al combinar
+        // app:selectionRequired+app:singleSelection en XML con
+        // .check(id) en tiempo de ejecución — confirmado roto en
+        // 1.4.0-rc01, normal en 1.3.0. El proyecto usa 1.11.0 (muy
+        // posterior), razonable esperar que ya esté corregido, pero
+        // sin confirmación explícita sin compilar de verdad. Impacto
+        // acotado: solo afecta si el gestor entra por "dashboard" (la
+        // entrada menos usada en móvil, solo alcanzable desde
+        // Ajustes hoy) — si se ve mal en campo, revisar aquí primero.
+        val modoInicial = intent.getStringExtra(EXTRA_MODO_INICIAL)
+        if (modoInicial == "zona") {
+            modoToggle.check(R.id.crBtnModoZona)
+            modoActual = "zona"
+        }
+
+        val kpisJson = intent.getStringExtra(EXTRA_KPIS_JSON) ?: "{}"
+        val gruposUrgenciaJson = intent.getStringExtra(EXTRA_GRUPOS_URGENCIA_JSON) ?: "[]"
+        val gruposZonaJson = intent.getStringExtra(EXTRA_GRUPOS_ZONA_JSON) ?: "[]"
+        val zonasDisponiblesJson = intent.getStringExtra(EXTRA_ZONAS_DISPONIBLES_JSON) ?: "[]"
+        aplicarActualizacion(kpisJson, gruposUrgenciaJson, gruposZonaJson, zonasDisponiblesJson)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        instanciaAbierta = this
+    }
+
+    override fun onStop() {
+        if (instanciaAbierta === this) instanciaAbierta = null
+        super.onStop()
+    }
+
+    // ═══ CONFIGURACIÓN INICIAL DE VISTAS ═══
+
+    private fun configurarModoToggle() {
+        modoToggle = findViewById(R.id.crModoToggle)
+        modoToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            modoActual = if (checkedId == R.id.crBtnModoZona) "zona" else "urgencia"
+            actualizarVisibilidadPorModo()
+        }
+        // CORREGIDO en el XML: se agregó app:checkedButton a nivel del
+        // MaterialButtonToggleGroup (no solo android:checked en el
+        // hijo, que no es equivalente) — solución documentada
+        // oficialmente para un bug real y confirmado del propio
+        // repositorio de material-components-android (issue #1365):
+        // sin app:checkedButton, el PRIMER toque de un botón puede no
+        // disparar addOnButtonCheckedListener.
+    }
+
+    private fun configurarBusqueda() {
+        val campo = findViewById<TextInputEditText>(R.id.crBusqueda)
+        campo.addTextChangedListener(SimpleTextWatcher { texto ->
+            val datos = JSObject()
+            datos.put("busqueda", texto)
+            CarteraSheetPlugin.notificar("cambioFiltro", datos)
+        })
+    }
+
+    private fun configurarListaUrgencia() {
+        listaUrgencia = findViewById(R.id.crListaUrgencia)
+        listaUrgencia.layoutManager = LinearLayoutManager(this)
+        adaptadorUrgencia = CarteraListaAdapter(
+            onVerFicha = { notificarVerFicha(it) },
+            onLlamar = { notificarLlamar(it) },
+            onWhatsapp = { notificarWhatsapp(it) },
+            onMenu = { notificarMenu(it) },
+            onToggleZona = { zonaKey ->
+                if (zonasAbiertas.contains(zonaKey)) zonasAbiertas.remove(zonaKey)
+                else zonasAbiertas.add(zonaKey)
+                adaptadorUrgencia.actualizarZonasAbiertas(zonasAbiertas)
+            }
+        )
+        listaUrgencia.adapter = adaptadorUrgencia
+    }
+
+    private fun configurarMosaicoZonas() {
+        mosaicoZonas = findViewById(R.id.crMosaicoZonas)
+        mosaicoZonas.layoutManager = GridLayoutManager(this, 2)
+        adaptadorMosaico = CarteraMosaicoAdapter(onAbrirZona = { grupo -> abrirZona(grupo) })
+        mosaicoZonas.adapter = adaptadorMosaico
+
+        findViewById<android.widget.ImageButton>(R.id.crBtnVolverZonas).setOnClickListener {
+            volverAMosaico()
+        }
+    }
+
+    private fun configurarListaZona() {
+        listaZona = findViewById(R.id.crListaZona)
+        listaZona.layoutManager = LinearLayoutManager(this)
+        adaptadorZona = CarteraListaAdapter(
+            onVerFicha = { notificarVerFicha(it) },
+            onLlamar = { notificarLlamar(it) },
+            onWhatsapp = { notificarWhatsapp(it) },
+            onMenu = { notificarMenu(it) },
+            onToggleZona = null // el modo zona no tiene acordeones — ya está dentro de una sola zona
+        )
+        listaZona.adapter = adaptadorZona
+    }
+
+    // ═══ PUNTO ÚNICO DE ENTRADA — llamado al abrir y en cada actualización ═══
+
+    private fun aplicarActualizacion(
+        kpisJson: String,
+        gruposUrgenciaJson: String,
+        gruposZonaJson: String,
+        zonasDisponiblesJson: String
+    ) {
+        aplicarKpis(kpisJson)
+        gruposUrgenciaActuales = parsearGrupos(gruposUrgenciaJson)
+        gruposZonaActuales = parsearGrupos(gruposZonaJson)
+
+        adaptadorUrgencia.actualizar(gruposUrgenciaActuales, zonasAbiertas)
+        adaptadorMosaico.actualizar(gruposZonaActuales)
+
+        // Si el gestor estaba dentro de una zona, se refresca esa misma
+        // zona con los datos nuevos (por ejemplo, tras registrar un
+        // cobro) — sin regresarlo al mosaico sin necesidad.
+        zonaActivaEnModoZona?.let { zonaKey ->
+            val grupo = gruposZonaActuales.firstOrNull { it.zonaKey == zonaKey }
+            if (grupo != null) {
+                adaptadorZona.actualizar(listOf(grupo), emptySet())
+                findViewById<android.widget.TextView>(R.id.crZonaConteo).text =
+                    "${grupo.clientes.size} de ${grupo.total}"
+            }
+        }
+
+        actualizarVisibilidadPorModo()
+    }
+
+    private fun aplicarKpis(kpisJson: String) {
+        val o = try { JSONObject(kpisJson) } catch (_: Exception) { JSONObject() }
+        findViewById<android.widget.TextView>(R.id.crKpiVencidos).text = o.optInt("vencidos", 0).toString()
+        findViewById<android.widget.TextView>(R.id.crKpiPorCobrar).text = formatearMonto(o.optDouble("porCobrar", 0.0))
+        findViewById<android.widget.TextView>(R.id.crKpiTotal).text = o.optInt("total", 0).toString()
+        findViewById<android.widget.TextView>(R.id.crKpiActivos).text = o.optInt("activos", 0).toString()
+        findViewById<android.widget.TextView>(R.id.crKpiLiquidados).text = o.optInt("liquidados", 0).toString()
+        findViewById<android.widget.TextView>(R.id.crKpiRutas).text = o.optInt("rutas", 0).toString()
+    }
+
+    private fun parsearGrupos(json: String): List<GrupoZona> {
+        return try {
+            val arr = JSONArray(json)
+            (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                val clientesArr = o.optJSONArray("clientes") ?: JSONArray()
+                val clientes = (0 until clientesArr.length()).map { j ->
+                    parsearCliente(clientesArr.getJSONObject(j))
+                }
+                GrupoZona(
+                    zonaKey = o.optString("zonaKey", o.optString("zona", "")),
+                    zonaTitulo = o.optString("zonaTitulo", o.optString("zona", "")),
+                    hasVencidos = o.optBoolean("hasVencidos", o.optInt("vencidos", 0) > 0),
+                    total = if (o.has("total")) o.optInt("total") else clientes.size,
+                    pct = o.optDouble("pct", 0.0),
+                    nivel = o.optString("nivel", "ok"),
+                    clientes = clientes
+                )
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun parsearCliente(o: JSONObject): ClienteCartera {
+        return ClienteCartera(
+            clienteId = o.optString("clienteId"),
+            nombre = o.optString("nombre"),
+            domicilio = o.optString("domicilio"),
+            telefono = o.optString("telefono"),
+            numCliente = o.optString("numCliente"),
+            zona = o.optString("zona"),
+            tipo = o.optString("tipo"),
+            diaPago = o.optString("diaPago"),
+            estado = o.optString("estado"),
+            deudaTotal = o.optDouble("deudaTotal", 0.0),
+            pagosRealizados = o.optInt("pagosRealizados", 0),
+            numeroPagos = o.optInt("numeroPagos", 1),
+            esNoContactable = o.optBoolean("esNoContactable", false),
+            esEcoZona = o.optBoolean("esEcoZona", false),
+            sinGps = o.optBoolean("sinGps", false),
+            tieneFoto = o.optBoolean("tieneFoto", false)
+        )
+    }
+
+    // ═══ NAVEGACIÓN DE MODO Y ZONA ═══
+
+    private fun actualizarVisibilidadPorModo() {
+        val esUrgencia = modoActual == "urgencia"
+        listaUrgencia.visibility = if (esUrgencia) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.crModoZonaContenedor).visibility = if (esUrgencia) View.GONE else View.VISIBLE
+
+        val vacio = findViewById<View>(R.id.crVacio)
+        val hayContenido = if (esUrgencia) {
+            gruposUrgenciaActuales.any { it.clientes.isNotEmpty() }
+        } else if (zonaActivaEnModoZona != null) {
+            true // el mosaico decide su propio vacío; una zona abierta siempre tiene algo o ya se habría regresado
+        } else {
+            gruposZonaActuales.isNotEmpty()
+        }
+        vacio.visibility = if (hayContenido) View.GONE else View.VISIBLE
+        listaUrgencia.visibility = if (esUrgencia && hayContenido) View.VISIBLE else View.GONE
+    }
+
+    private fun abrirZona(grupo: GrupoZona) {
+        zonaActivaEnModoZona = grupo.zonaKey
+        findViewById<View>(R.id.crMosaicoZonas).visibility = View.GONE
+        findViewById<View>(R.id.crZonaDetalle).visibility = View.VISIBLE
+        findViewById<android.widget.TextView>(R.id.crZonaNombre).text = grupo.zonaTitulo
+        findViewById<android.widget.TextView>(R.id.crZonaConteo).text = "${grupo.clientes.size} de ${grupo.total}"
+        adaptadorZona.actualizar(listOf(grupo), emptySet())
+    }
+
+    private fun volverAMosaico() {
+        zonaActivaEnModoZona = null
+        findViewById<View>(R.id.crZonaDetalle).visibility = View.GONE
+        findViewById<View>(R.id.crMosaicoZonas).visibility = View.VISIBLE
+    }
+
+    // ═══ ACCIONES — Kotlin resuelve llamar/WhatsApp directo (sistema
+    //     puro, ver CarteraSheetPlugin.kt); todo lo demás delega a JS ═══
+
+    private fun notificarVerFicha(cliente: ClienteCartera) {
+        val datos = JSObject()
+        datos.put("clienteId", cliente.clienteId)
+        CarteraSheetPlugin.notificar("verFichaCliente", datos)
+    }
+
+    private fun notificarLlamar(cliente: ClienteCartera) {
+        if (cliente.telefono.isBlank()) return
+        val intent = android.content.Intent(
+            android.content.Intent.ACTION_DIAL,
+            android.net.Uri.parse("tel:${cliente.telefono}")
+        )
+        startActivity(intent)
+    }
+
+    private fun notificarWhatsapp(cliente: ClienteCartera) {
+        if (cliente.telefono.isBlank()) return
+        val soloDigitos = cliente.telefono.filter { it.isDigit() }
+        val intent = android.content.Intent(
+            android.content.Intent.ACTION_VIEW,
+            android.net.Uri.parse("https://wa.me/52$soloDigitos")
+        )
+        startActivity(intent)
+    }
+
+    private fun notificarMenu(cliente: ClienteCartera) {
+        val datos = JSObject()
+        datos.put("clienteId", cliente.clienteId)
+        CarteraSheetPlugin.notificar("menuCliente", datos)
+    }
+}
+
+/** Modelo de un grupo (de zona, tanto en modo urgencia como modo zona) — sin lógica, solo lo que JS ya calculó. */
+data class GrupoZona(
+    val zonaKey: String,
+    val zonaTitulo: String,
+    val hasVencidos: Boolean,
+    val total: Int,
+    val pct: Double,
+    val nivel: String,
+    val clientes: List<ClienteCartera>
+)
+
+/** Modelo de un cliente dentro de Cartera — sin lógica, solo los campos que JS ya calculó. */
+data class ClienteCartera(
+    val clienteId: String,
+    val nombre: String,
+    val domicilio: String,
+    val telefono: String,
+    val numCliente: String,
+    val zona: String,
+    val tipo: String,
+    val diaPago: String,
+    val estado: String,
+    val deudaTotal: Double,
+    val pagosRealizados: Int,
+    val numeroPagos: Int,
+    val esNoContactable: Boolean,
+    val esEcoZona: Boolean,
+    val sinGps: Boolean,
+    val tieneFoto: Boolean
+)
+
+/**
+ * TextWatcher mínimo — Kotlin exige implementar los 3 métodos de la
+ * interfaz aunque solo se use uno; esta clase evita repetir los 2
+ * vacíos cada vez que se necesita un solo callback de texto.
+ */
+class SimpleTextWatcher(private val onChanged: (String) -> Unit) : android.text.TextWatcher {
+    override fun afterTextChanged(s: android.text.Editable?) {}
+    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+        onChanged(s?.toString() ?: "")
+    }
+}

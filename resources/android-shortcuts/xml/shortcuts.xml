@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Atajos de Android: se ven al mantener presionado el ícono de Conv·AU
+  en la pantalla de inicio.
+
+  Cada uno abre la app con una dirección propia (convau://…). El código de
+  index.html la lee al arrancar y navega a la vista correspondiente. Si por
+  lo que sea la dirección no llega, la app simplemente abre en Hoy como
+  siempre: ningún atajo puede dejarla en un estado roto.
+-->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <shortcut
+        android:shortcutId="hoy"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/atajo_hoy_corto"
+        android:shortcutLongLabel="@string/atajo_hoy_largo">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="mx.controla.convau"
+            android:targetClass="mx.controla.convau.MainActivity"
+            android:data="convau://hoy" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="nuevo"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/atajo_nuevo_corto"
+        android:shortcutLongLabel="@string/atajo_nuevo_largo">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="mx.controla.convau"
+            android:targetClass="mx.controla.convau.MainActivity"
+            android:data="convau://nuevo" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="clientes"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/atajo_clientes_corto"
+        android:shortcutLongLabel="@string/atajo_clientes_largo">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="mx.controla.convau"
+            android:targetClass="mx.controla.convau.MainActivity"
+            android:data="convau://clientes" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+
+</shortcuts>

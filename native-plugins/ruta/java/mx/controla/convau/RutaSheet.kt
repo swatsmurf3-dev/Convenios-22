@@ -232,10 +232,10 @@ class RutaSheet : AppCompatActivity(), OnMapReadyCallback {
             setOnClickListener {
                 paradaSiguiente()?.let { confirmarOEditarCobro(it) }
             }
-            setOnLongClickListener {
-                paradaSiguiente()?.let {
-                    it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                    mostrarDialogoMonto(it)
+            setOnLongClickListener { vista ->
+                paradaSiguiente()?.let { parada ->
+                    vista.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    mostrarDialogoMonto(parada)
                 }
                 true
             }

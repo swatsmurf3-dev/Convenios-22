@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textos de los atajos del ícono. En archivo aparte para no tocar el
+     strings.xml que genera Capacitor (que trae app_name y demás). -->
+<resources>
+    <string name="atajo_hoy_corto">Hoy</string>
+    <string name="atajo_hoy_largo">Cobros de hoy</string>
+    <string name="atajo_nuevo_corto">Nuevo</string>
+    <string name="atajo_nuevo_largo">Nuevo cliente</string>
+    <string name="atajo_clientes_corto">Clientes</string>
+    <string name="atajo_clientes_largo">Todos los clientes</string>
+</resources>

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Escala tipográfica de marca — Conv·AU. Sistema de diseño §5.
+
+  Barlow Condensed  -> displaySmall, headlineMedium, headlineSmall
+                       (nombre del cliente, montos grandes, títulos de pantalla)
+  Inter semibold     -> titleMedium, titleSmall (títulos de tarjeta/sección)
+  Inter regular      -> bodyLarge, bodyMedium, labelLarge (texto, botones, campos)
+  DM Mono            -> labelMedium, labelSmall (cifras, fechas, # cliente, versión)
+
+  Los .ttf van en native-plugins/login/res/font/ (únicos archivos de fuente
+  del proyecto; cualquier pantalla nueva los referencia desde ahí, no trae
+  copias propias).
+-->
+<resources>
+
+    <style name="TextAppearance.ConvAU.DisplaySmall" parent="TextAppearance.MaterialComponents.Headline4">
+        <item name="fontFamily">@font/barlow_condensed_semibold</item>
+        <item name="android:fontFamily">@font/barlow_condensed_semibold</item>
+        <item name="android:textSize">36sp</item>
+        <item name="android:letterSpacing">0.01</item>
+    </style>
+
+    <style name="TextAppearance.ConvAU.HeadlineMedium" parent="TextAppearance.MaterialComponents.Headline5">
+        <item name="fontFamily">@font/barlow_condensed_semibold</item>
+        <item name="android:fontFamily">@font/barlow_condensed_semibold</item>
+        <item name="android:textSize">28sp</item>
+    </style>
+
+    <style name="TextAppearance.ConvAU.HeadlineSmall" parent="TextAppearance.MaterialComponents.Headline6">
+        <item name="fontFamily">@font/barlow_condensed_semibold</item>
+        <item name="android:fontFamily">@font/barlow_condensed_semibold</item>
+        <item name="android:textSize">22sp</item>
+    </style>
+
+    <style name="TextAppearance.ConvAU.TitleMedium" parent="TextAppearance.MaterialComponents.Subtitle1">
+        <item name="fontFamily">@font/inter_semibold</item>
+        <item name="android:fontFamily">@font/inter_semibold</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <style name="TextAppearance.ConvAU.TitleSmall" parent="TextAppearance.MaterialComponents.Subtitle2">
+        <item name="fontFamily">@font/inter_semibold</item>
+        <item name="android:fontFamily">@font/inter_semibold</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <style name="TextAppearance.ConvAU.BodyLarge" parent="TextAppearance.MaterialComponents.Body1">
+        <item name="fontFamily">@font/inter_regular</item>
+        <item name="android:fontFamily">@font/inter_regular</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <style name="TextAppearance.ConvAU.BodyMedium" parent="TextAppearance.MaterialComponents.Body2">
+        <item name="fontFamily">@font/inter_regular</item>
+        <item name="android:fontFamily">@font/inter_regular</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <style name="TextAppearance.ConvAU.LabelLarge" parent="TextAppearance.MaterialComponents.Button">
+        <item name="fontFamily">@font/inter_semibold</item>
+        <item name="android:fontFamily">@font/inter_semibold</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:letterSpacing">0.02</item>
+    </style>
+
+    <!-- Cifras, fechas, # de cliente, versión, datos técnicos -->
+    <style name="TextAppearance.ConvAU.LabelMedium" parent="TextAppearance.MaterialComponents.Caption">
+        <item name="fontFamily">@font/dm_mono_regular</item>
+        <item name="android:fontFamily">@font/dm_mono_regular</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <style name="TextAppearance.ConvAU.LabelSmall" parent="TextAppearance.MaterialComponents.Overline">
+        <item name="fontFamily">@font/dm_mono_regular</item>
+        <item name="android:fontFamily">@font/dm_mono_regular</item>
+        <item name="android:textSize">10sp</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+
+</resources>

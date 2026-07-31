@@ -1,0 +1,380 @@
+package mx.controla.convau
+
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.ValueCallback
+import android.webkit.WebView
+import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
+import org.json.JSONObject
+
+/**
+ * Pantalla de Login — "Boleto Nocturno". REESCRITA tras un crash de
+ * arranque en el primer intento.
+ *
+ * CAUSA REAL DEL CRASH (primer intento): LoginFragment era un Fragment
+ * normal, inyectado a mano en MainActivity con
+ * `root.addView(contenedor)` + `fragmentTransaction.replace(idGenerado)`
+ * sobre android.R.id.content — manipulación directa del árbol de vistas
+ * que Capacitor ya construyó, disparada por Kotlin desde
+ * onPageLoaded() sin que JS lo pidiera. Compilaba limpio (no era un
+ * error de sintaxis) pero rompía en tiempo de ejecución.
+ *
+ * CORRECCIÓN: se sigue el MISMO patrón que ya llevan 4 pantallas en
+ * producción sin un solo crash — ClienteSheet, EditarClienteSheet,
+ * NuevoClienteSheet, y el diálogo de duplicados, todos en
+ * NativeSheetPlugin.kt:
+ *   1) Un DialogFragment (no un Fragment inyectado a mano).
+ *   2) Mostrado con `.show(fragmentManager, tag)` — Android maneja el
+ *      árbol de vistas internamente, sin tocar android.R.id.content.
+ *   3) Invocado como @PluginMethod de un @CapacitorPlugin, llamado
+ *      desde JS — el mismo ciclo de vida que Capacitor ya espera,
+ *      nunca una decisión unilateral de Kotlin.
+ *
+ * PATRÓN — igual que antes, sigue sin reimplementar autenticación:
+ * escribe en los campos ocultos #login-email / #login-pass del HTML de
+ * siempre y llama a window.doLogin(), que ya existe, ya maneja los
+ * códigos de error de Firebase y ya está probado en producción.
+ *
+ * Contrato de eventos (mismo patrón que NativeSheetPlugin.kt):
+ *   JS -> Kotlin  : Capacitor.Plugins.LoginSheetPlugin.mostrarLogin()
+ *                   abre esta hoja. JS decide CUÁNDO mostrarla — Kotlin
+ *                   nunca se auto-invoca.
+ *   Kotlin -> JS  : evaluateJavascript(...) para escribir campos y
+ *                   disparar doLogin() / recuperarContrasena() /
+ *                   cambiarDeGestor(), funciones window.* existentes.
+ *   Kotlin -> JS (evento) : notifyListeners("loginExitoso", ...) cuando
+ *                   el sondeo confirma sesión iniciada — ver
+ *                   LoginSheetPlugin.kt.
+ *
+ * Bandera de reversión (§7): JS solo llama a mostrarLogin() si
+ * convau_nativo.login == true en localStorage. Si el interruptor de
+ * Ajustes lo apaga, JS nunca invoca el plugin y el HTML de login de
+ * siempre sigue siendo lo único que se ve — el control de la bandera
+ * vive del lado de JS, no de Kotlin, a propósito: es JS quien decide
+ * si pedir la hoja nativa o no.
+ */
+class LoginSheet : BottomSheetDialogFragment() {
+
+    var onExito: (() -> Unit)? = null
+    var onCancelar: (() -> Unit)? = null
+
+    /** El propio WebView de Capacitor, recibido desde el plugin — ver companion. */
+    private var webView: WebView? = null
+
+    private var sondeoActivo = false
+    private val manejador = android.os.Handler(android.os.Looper.getMainLooper())
+
+    companion object {
+        /**
+         * A diferencia de ClienteSheet.nuevaInstancia(), que recibe datos
+         * por Bundle, esta recibe el WebView directamente como propiedad
+         * — igual trato que las fotos en ClienteSheet: un WebView no es
+         * serializable en un Bundle, así que viaja como referencia directa
+         * al objeto, asignada antes de mostrar la hoja.
+         */
+        fun nuevaInstancia(webView: WebView): LoginSheet {
+            val hoja = LoginSheet()
+            hoja.webView = webView
+            return hoja
+        }
+    }
+
+    /**
+     * CAUSA REAL DEL SEGUNDO CRASH (confirmada por CrashReporter, con
+     * stack trace completo): TextInputLayout de Material Components
+     * exige que el tema bajo el que se infla sea Theme.MaterialComponents
+     * o descendiente ("IllegalArgumentException: The style on this
+     * component requires your app theme to be Theme.MaterialComponents").
+     * MainActivity usa AppTheme (Theme.AppCompat.DayNight.NoActionBar,
+     * el que Capacitor genera por defecto) — NO es descendiente de
+     * MaterialComponents, y BottomSheetDialogFragment por defecto hereda
+     * el tema de la Activity que lo aloja, no uno propio.
+     *
+     * CORRECCIÓN: se sigue el patrón oficial de DialogFragment para
+     * forzar un tema propio en ESTE diálogo específico — override
+     * getTheme(), documentado en el propio repositorio de
+     * material-components-android (issue #99) como la solución
+     * correcta. Theme.ConvAU (definido en theme_convau.xml, ya
+     * confirmado como recurso válido en un build anterior) hereda de
+     * Theme.MaterialComponents.DayNight.NoActionBar, así que satisface
+     * el requisito sin tocar MainActivity ni el WebView de Capacitor.
+     */
+    override fun getTheme(): Int = R.style.Theme_ConvAU
+
+    /**
+     * CAUSA REAL DE LA "PANTALLA NEGRA" (segunda corrección — la primera,
+     * minimumHeight + WindowMetrics, no resolvió el problema, lo que
+     * confirma que la causa nunca fue la altura del sheet).
+     *
+     * getTheme() cambia el tema del Dialog contenedor, pero NO cambia el
+     * Context que LayoutInflater usa dentro de onCreateView() — ese
+     * Context sigue siendo el original de MainActivity (con AppTheme,
+     * NO descendiente de MaterialComponents). Confirmado en 3 fuentes
+     * independientes reportando exactamente este bug de
+     * BottomSheetDialogFragment (issues #99 y #2283 de
+     * material-components-android, y un artículo de Lightrun que cita
+     * ambos): "el inflater proporcionado por onCreateView usa el
+     * contexto de la aplicación, que no tiene el tema de la app
+     * aplicado".
+     *
+     * Esto explica el síntoma exacto reportado: TextInputLayout ya no
+     * crashea (se construye leyendo el tema completo del Dialog), pero
+     * los estilos @style/Widget.ConvAU.* del layout (botones, colores)
+     * pueden no resolver contra Theme.ConvAU durante el inflado en sí —
+     * de ahí que todo se vea del color de fondo oscuro sin contraste
+     * visible, sin que nada llegue a crashear.
+     *
+     * CORRECCIÓN documentada y verificada en las mismas 3 fuentes:
+     * envolver el contexto del inflater con ContextThemeWrapper ANTES
+     * de inflar, con inflater.cloneInContext(...).
+     */
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val contextoConTema = android.view.ContextThemeWrapper(requireContext(), R.style.Theme_ConvAU)
+        val inflaterConTema = inflater.cloneInContext(contextoConTema)
+        return inflaterConTema.inflate(R.layout.lg_login, container, false)
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
+        /**
+         * CAUSA REAL DE LA "PANTALLA NEGRA" — confirmada en campo con
+         * instrumentación de diagnóstico (Toast midiendo tamaño real en
+         * dos puntos de la jerarquía): BottomSheetBehavior sobrescribe
+         * onMeasureChild() para su hijo directo (design_bottom_sheet) —
+         * no es un ViewGroup normal que simplemente propaga MATCH_PARENT
+         * hacia abajo, sino un Behavior de CoordinatorLayout con su
+         * propia lógica de medición, pensada para medir el CONTENIDO
+         * real del sheet (necesario para calcular peek height, arrastre,
+         * etc.), no para resolver "dame toda la altura disponible" como
+         * pedía lgRoot con layout_height=match_parent en el primer
+         * intento. El diagnóstico confirmó el contenedor externo
+         * (design_bottom_sheet) medía 2102px reales, mientras lgRoot
+         * seguía en 0px a pesar de tener match_parent — la altura nunca
+         * se propagaba porque BottomSheetBehavior no la resuelve como un
+         * ViewGroup estándar.
+         *
+         * CORRECCIÓN en lg_login.xml: lgRoot cambia de match_parent a
+         * wrap_content, y el NestedScrollView interno de 0dp a
+         * wrap_content — dejando que TODO el árbol se mida por su
+         * contenido real de arriba hacia abajo, sin que ningún nivel
+         * dependa de que un ancestro ya tenga una altura resuelta de
+         * antemano. Confirmado visualmente en campo: 1080x1773px reales,
+         * boleto completo visible con tema y colores correctos.
+         *
+         * El minimumHeight + STATE_EXPANDED de abajo siguen siendo
+         * necesarios para que el sheet en sí (no solo el contenido) se
+         * expanda a pantalla completa en vez de quedarse en su peek
+         * height por defecto.
+         */
+        dialog?.setOnShowListener { dialogInterface ->
+            val sheetDialog = dialogInterface as? com.google.android.material.bottomsheet.BottomSheetDialog
+            val bottomSheet = sheetDialog?.findViewById<View>(
+                com.google.android.material.R.id.design_bottom_sheet
+            )
+            bottomSheet?.let {
+                // Altura real de pantalla para forzar minimumHeight.
+                // WindowMetrics es la vía recomendada por la documentación
+                // oficial desde API 30 (Resources.getDisplayMetrics()
+                // advierte que "el valor puede ser incorrecto si el
+                // contexto no es un UiContext"); se usa aquí con
+                // respaldo a displayMetrics en versiones anteriores, sin
+                // depender de una sola vía en un dispositivo tan reciente
+                // como el que reportó el crash (Android 16 / API 36).
+                val alturaPantalla = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                    requireActivity().windowManager.currentWindowMetrics.bounds.height()
+                } else {
+                    @Suppress("DEPRECATION")
+                    resources.displayMetrics.heightPixels
+                }
+                it.minimumHeight = alturaPantalla
+                com.google.android.material.bottomsheet.BottomSheetBehavior.from(it).apply {
+                    state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+                    skipCollapsed = true
+                }
+            }
+        }
+
+        // A diferencia del intento anterior, aquí NO se busca el WebView
+        // por (activity as? MainActivity)?.getBridge()?.getWebView() —
+        // ya llega como propiedad puesta por LoginSheetPlugin, que es
+        // quien lo obtuvo dentro del propio ciclo de vida de Plugin
+        // (bridge.webView, dentro de un @PluginMethod), el mismo lugar
+        // desde donde el resto de plugins de este proyecto ya lo hacen.
+
+        val correoWrap = view.findViewById<TextInputLayout>(R.id.lgCorreoWrap)
+        val passWrap = view.findViewById<TextInputLayout>(R.id.lgPassWrap)
+        val correo = view.findViewById<TextInputEditText>(R.id.lgCorreo)
+        val pass = view.findViewById<TextInputEditText>(R.id.lgPass)
+        val btnEntrar = view.findViewById<MaterialButton>(R.id.lgBtnEntrar)
+        val progreso = view.findViewById<View>(R.id.lgProgreso)
+        val error = view.findViewById<android.widget.TextView>(R.id.lgError)
+        val btnRecuperar = view.findViewById<MaterialButton>(R.id.lgBtnRecuperar)
+        val btnCambiarGestor = view.findViewById<MaterialButton>(R.id.lgBtnCambiarGestor)
+        val talonNum = view.findViewById<android.widget.TextView>(R.id.lgTalonNum)
+        val gestorLbl = view.findViewById<android.widget.TextView>(R.id.lgGestor)
+        val sinConexion = view.findViewById<View>(R.id.lgSinConexion)
+        val perforacion = view.findViewById<android.widget.LinearLayout>(R.id.lgPerforacion)
+
+        // La línea perforada es un LinearLayout con weightSum="20" en el
+        // XML (ver lg_login.xml) porque un layout estático no puede
+        // repetir un drawable N veces por sí solo.
+        repeat(20) {
+            val punto = View(requireContext()).apply {
+                setBackgroundResource(R.drawable.lg_perforacion_punto)
+                layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+            }
+            perforacion.addView(punto)
+        }
+
+        talonNum.text = "#" + (100..999).random().toString()
+
+        leerGestorActivoDeJs { nombre ->
+            if (nombre.isNotBlank()) gestorLbl.text = nombre
+        }
+
+        fun ponerCargando(cargando: Boolean) {
+            btnEntrar.isEnabled = !cargando
+            btnEntrar.text = if (cargando) "Entrando…" else "Entrar"
+            progreso.visibility = if (cargando) View.VISIBLE else View.GONE
+        }
+
+        fun mostrarError(msg: String?) {
+            if (msg.isNullOrBlank()) {
+                error.visibility = View.GONE
+            } else {
+                error.text = msg
+                error.visibility = View.VISIBLE
+            }
+        }
+
+        btnEntrar.setOnClickListener {
+            val emailVal = correo.text?.toString()?.trim().orEmpty()
+            val passVal = pass.text?.toString().orEmpty()
+
+            if (emailVal.isEmpty() || passVal.isEmpty()) {
+                mostrarError("Completa correo y contraseña.")
+                return@setOnClickListener
+            }
+
+            mostrarError(null)
+            ponerCargando(true)
+
+            // No se reimplementa Firebase Auth aquí. Se escribe en los
+            // campos de siempre y se llama a la función que ya existe.
+            // Se limpia #login-error ANTES de llamar a doLogin(): sin
+            // esto, un error de un intento previo se leería como si
+            // fuera de este intento, porque doLogin() solo escribe en
+            // login-error cuando falla, nunca lo vacía en éxito.
+            val js = """
+                (function(){
+                    document.getElementById('login-error').textContent = '';
+                    document.getElementById('login-email').value = ${JSONObject.quote(emailVal)};
+                    document.getElementById('login-pass').value = ${JSONObject.quote(passVal)};
+                    window.doLogin();
+                })();
+            """.trimIndent()
+            webView?.evaluateJavascript(js, null)
+
+            iniciarSondeoDeResultado(
+                onExito = {
+                    ponerCargando(false)
+                    onExito?.invoke()
+                    dismiss()
+                },
+                onError = { msg ->
+                    ponerCargando(false)
+                    mostrarError(msg)
+                },
+                onSinConexion = {
+                    sinConexion.visibility = View.VISIBLE
+                }
+            )
+        }
+
+        btnRecuperar.setOnClickListener {
+            val emailVal = correo.text?.toString()?.trim().orEmpty()
+            val js = """
+                (function(){
+                    document.getElementById('login-email').value = ${JSONObject.quote(emailVal)};
+                    window.recuperarContrasena();
+                })();
+            """.trimIndent()
+            webView?.evaluateJavascript(js, null)
+        }
+
+        btnCambiarGestor.setOnClickListener {
+            webView?.evaluateJavascript("window.cambiarDeGestor();", null)
+        }
+
+        correoWrap.setOnClickListener { }
+        passWrap.setOnClickListener { }
+    }
+
+    private fun iniciarSondeoDeResultado(
+        onExito: () -> Unit,
+        onError: (String) -> Unit,
+        onSinConexion: () -> Unit
+    ) {
+        sondeoActivo = true
+        var intentos = 0
+        val runnable = object : Runnable {
+            override fun run() {
+                if (!sondeoActivo || !isAdded) return
+                intentos++
+                val js = """
+                    (function(){
+                        var login = document.getElementById('login-screen');
+                        var err = document.getElementById('login-error');
+                        var oculto = login && login.classList.contains('hidden');
+                        return JSON.stringify({oculto: !!oculto, error: err ? err.textContent : ''});
+                    })();
+                """.trimIndent()
+                webView?.evaluateJavascript(js, ValueCallback { resultado ->
+                    if (!isAdded) return@ValueCallback
+                    try {
+                        val limpio = resultado?.trim('"')?.replace("\\\"", "\"") ?: "{}"
+                        val json = JSONObject(limpio)
+                        val oculto = json.optBoolean("oculto", false)
+                        val err = json.optString("error", "")
+                        when {
+                            oculto -> { sondeoActivo = false; onExito() }
+                            err.isNotBlank() -> { sondeoActivo = false; onError(err) }
+                            intentos >= 37 -> { sondeoActivo = false; onError("Tardó demasiado. Intenta de nuevo.") }
+                            else -> manejador.postDelayed(this, 400)
+                        }
+                    } catch (_: Exception) {
+                        if (intentos >= 37) { sondeoActivo = false; onSinConexion() }
+                        else manejador.postDelayed(this, 400)
+                    }
+                })
+            }
+        }
+        manejador.postDelayed(runnable, 400)
+    }
+
+    private fun leerGestorActivoDeJs(cb: (String) -> Unit) {
+        webView?.evaluateJavascript(
+            "(function(){ try { return localStorage.getItem('gestorActivo')||''; } catch(e){ return ''; } })();"
+        ) { r -> cb(r?.trim('"').orEmpty()) }
+    }
+
+    override fun onCancel(dialog: android.content.DialogInterface) {
+        super.onCancel(dialog)
+        onCancelar?.invoke()
+    }
+
+    override fun onDestroyView() {
+        sondeoActivo = false
+        super.onDestroyView()
+    }
+}

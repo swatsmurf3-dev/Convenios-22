@@ -1,0 +1,398 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Pantalla de Cartera — cuarta pantalla nativa completa de la migración,
+  fusión de Dashboard + Clientes según lo aprobado: una sola pantalla
+  con interruptor "Por urgencia / Por zona", KPIs y filtros compartidos
+  entre ambos modos, y una sola tarjeta de cliente (la rica, con
+  llamar/WhatsApp/anillo de progreso — la que ya usaba Clientes, no la
+  fila delgada de Dashboard).
+
+  A diferencia de Login (BottomSheetDialogFragment, modal transitorio)
+  y de Ruta (Activity por el MapView), Cartera es Activity por una
+  razón distinta: reemplaza directamente el botón "Clientes" del menú
+  inferior — es una pantalla de navegación principal donde el gestor
+  pasa tiempo real, no una acción puntual que aparece encima y
+  desaparece.
+
+  Estructura: ConstraintLayout raíz (no CoordinatorLayout — no hay
+  mapa, no hay hoja arrastrable). Barra superior fija arriba, luego un
+  bloque de KPIs + interruptor + filtros que SIEMPRE se ve sin importar
+  el modo activo, y debajo el contenido que sí cambia:
+    - crModoUrgencia: RecyclerView con acordeones por zona, ordenado
+      por urgencia dentro de cada uno (mismo criterio que
+      _agruparZona() + ORDEN_URG en el HTML).
+    - crModoZona: dos sub-vistas alternables por visibility, mismo
+      patrón que #cli2-zonas-view / #cli2-clientes-view en el HTML —
+      mosaico de zonas primero, lista de una zona al tocarla.
+
+  Todo el color/tipografía viene de Theme.ConvAU, mismo criterio que
+  las pantallas anteriores: nada de color a mano en este archivo.
+-->
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/crRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/cau_background">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/crToolbar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/cau_surface"
+        android:elevation="4dp"
+        app:titleTextColor="@color/cau_on_surface"
+        app:title="Cartera"
+        app:navigationIcon="@drawable/rt_ic_atras"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- Franja de sin conexión — mismo patrón que las 2 pantallas
+         anteriores: línea fija, no un Toast que desaparece solo. -->
+    <TextView
+        android:id="@+id/crSinConexion"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:background="@color/cau_atencion"
+        android:textColor="@color/cau_on_atencion"
+        android:textAppearance="@style/TextAppearance.ConvAU.LabelLarge"
+        android:gravity="center"
+        android:padding="8dp"
+        android:text="Sin conexión · reintentando…"
+        android:visibility="gone"
+        app:layout_constraintTop_toBottomOf="@id/crToolbar"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <!-- ═══ BLOQUE COMPARTIDO — siempre visible, sin importar el modo ═══ -->
+    <LinearLayout
+        android:id="@+id/crBloqueCompartido"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="14dp"
+        app:layout_constraintTop_toBottomOf="@id/crToolbar">
+
+        <!-- KPIs — mismos 6 que renderDash(): 2 destacados arriba
+             (Vencidos, Por cobrar) + 4 secundarios en fila. -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/crKpiVencidosCard"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="8dp"
+                app:cardBackgroundColor="@color/cau_surface"
+                app:cardCornerRadius="14dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:foreground="?attr/selectableItemBackground">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
+                        android:textColor="@color/cau_on_surface_muted"
+                        android:text="Vencidos" />
+                    <TextView
+                        android:id="@+id/crKpiVencidos"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="@style/TextAppearance.ConvAU.HeadlineMedium"
+                        android:textColor="@color/cau_peligro"
+                        tools:text="7" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                app:cardBackgroundColor="@color/cau_surface"
+                app:cardCornerRadius="14dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
+                        android:textColor="@color/cau_on_surface_muted"
+                        android:text="Por cobrar" />
+                    <TextView
+                        android:id="@+id/crKpiPorCobrar"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="@style/TextAppearance.ConvAU.HeadlineMedium"
+                        android:textColor="@color/cau_info"
+                        tools:text="$12,450" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+
+        <!-- 4 KPIs secundarios, fila compacta -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="8dp">
+
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+                <TextView android:id="@+id/crKpiTotal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium" android:textColor="@color/cau_on_surface" tools:text="42" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall" android:textColor="@color/cau_on_surface_muted" android:text="Total" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+                <TextView android:id="@+id/crKpiActivos" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium" android:textColor="@color/cau_info" tools:text="28" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall" android:textColor="@color/cau_on_surface_muted" android:text="Activos" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+                <TextView android:id="@+id/crKpiLiquidados" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium" android:textColor="@color/cau_exito" tools:text="6" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall" android:textColor="@color/cau_on_surface_muted" android:text="Liquidados" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+                <TextView android:id="@+id/crKpiRutas" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium" android:textColor="@color/cau_info" tools:text="1" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall" android:textColor="@color/cau_on_surface_muted" android:text="Rutas" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Interruptor de modo — mismo lenguaje que el toggle
+             lista/mapa que Ruta usaba antes de volverse nativa.
+
+             app:checkedButton (a nivel del grupo, no solo
+             android:checked en el hijo) es necesario por un bug real
+             y confirmado del propio repositorio de Material Components
+             (issue #1365): sin esto, el PRIMER toque de un botón puede
+             no disparar addOnButtonCheckedListener — ver el comentario
+             completo en CarteraSheet.kt/configurarModoToggle(). -->
+        <com.google.android.material.button.MaterialButtonToggleGroup
+            android:id="@+id/crModoToggle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            app:checkedButton="@id/crBtnModoUrgencia"
+            app:singleSelection="true"
+            app:selectionRequired="true">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/crBtnModoUrgencia"
+                style="@style/Widget.ConvAU.Button.Outlined"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Por urgencia"
+                android:checked="true" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/crBtnModoZona"
+                style="@style/Widget.ConvAU.Button.Outlined"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Por zona" />
+        </com.google.android.material.button.MaterialButtonToggleGroup>
+
+        <!-- Búsqueda + filtros — comparten estado entre los 2 modos,
+             ver CarteraSheet.kt.
+
+             RIESGO VISUAL CONOCIDO, confirmado en 2 issues distintos
+             del repositorio oficial de material-components-android:
+             con hintEnabled="false", el campo sigue reservando el
+             espacio vertical donde normalmente iría la etiqueta
+             flotante, aunque no se muestre — puede verse un poco de
+             espacio extra arriba del texto. No es un error de
+             compilación; si se ve mal en campo, la corrección
+             documentada es fijar minHeight en el TextInputEditText o
+             pasar a hintEnabled="true" con el hint como label normal
+             en vez de placeholder. -->
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/Widget.ConvAU.TextInputLayout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            app:startIconDrawable="@drawable/cr_ic_buscar"
+            app:hintEnabled="false">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/crBusqueda"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Buscar nombre o número…"
+                android:inputType="text"
+                android:maxLines="1" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:scrollbars="none">
+            <LinearLayout
+                android:id="@+id/crFiltrosChips"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <TextView
+            android:id="@+id/crConteoFiltrado"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
+            android:textColor="@color/cau_on_surface_muted"
+            android:visibility="gone"
+            tools:text="Mostrando 12 de 42 clientes · Zona: Norte" />
+
+    </LinearLayout>
+
+    <!-- ═══ MODO POR URGENCIA — RecyclerView con acordeones por zona ═══ -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/crListaUrgencia"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:paddingHorizontal="12dp"
+        android:paddingBottom="16dp"
+        android:clipToPadding="false"
+        app:layout_constraintTop_toBottomOf="@id/crBloqueCompartido"
+        app:layout_constraintBottom_toBottomOf="parent" />
+
+    <!-- ═══ MODO POR ZONA — 2 sub-vistas alternables, mismo patrón que
+         #cli2-zonas-view / #cli2-clientes-view en el HTML ═══ -->
+    <FrameLayout
+        android:id="@+id/crModoZonaContenedor"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:visibility="gone"
+        app:layout_constraintTop_toBottomOf="@id/crBloqueCompartido"
+        app:layout_constraintBottom_toBottomOf="parent">
+
+        <!-- Nivel 1: mosaico de zonas -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/crMosaicoZonas"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:paddingHorizontal="12dp"
+            android:paddingBottom="16dp"
+            android:clipToPadding="false" />
+
+        <!-- Nivel 2: dentro de una zona — barra propia + chips propios + lista.
+             Oculto por defecto; se muestra al tocar una zona del mosaico. -->
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/crZonaDetalle"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/crZonaDetalleHead"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="10dp"
+                app:layout_constraintTop_toTopOf="parent">
+
+                <ImageButton
+                    android:id="@+id/crBtnVolverZonas"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:src="@drawable/rt_ic_atras"
+                    app:tint="@color/cau_on_surface"
+                    android:contentDescription="Volver a zonas" />
+
+                <View
+                    android:id="@+id/crZonaDot"
+                    android:layout_width="10dp"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/cr_dot_zona" />
+
+                <TextView
+                    android:id="@+id/crZonaNombre"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="8dp"
+                    android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium"
+                    android:textColor="@color/cau_on_surface"
+                    tools:text="Zona Norte" />
+
+                <TextView
+                    android:id="@+id/crZonaConteo"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
+                    android:textColor="@color/cau_on_surface_muted"
+                    tools:text="8 de 10" />
+            </LinearLayout>
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:scrollbars="none"
+                app:layout_constraintTop_toBottomOf="@id/crZonaDetalleHead">
+                <LinearLayout
+                    android:id="@+id/crZonaSubFiltros"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="16dp"
+                    android:paddingBottom="8dp" />
+            </HorizontalScrollView>
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/crListaZona"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:paddingHorizontal="12dp"
+                android:paddingBottom="16dp"
+                android:clipToPadding="false"
+                app:layout_constraintTop_toBottomOf="@id/crZonaSubFiltros"
+                app:layout_constraintBottom_toBottomOf="parent" />
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+    </FrameLayout>
+
+    <!-- Estado vacío, compartido entre los 3 listados (urgencia, mosaico,
+         zona) — se muestra/oculta según cuál tenga foco, ver Kotlin. -->
+    <LinearLayout
+        android:id="@+id/crVacio"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:visibility="gone"
+        app:layout_constraintTop_toBottomOf="@id/crBloqueCompartido"
+        app:layout_constraintBottom_toBottomOf="parent">
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textSize="40sp"
+            android:text="🔎" />
+        <TextView
+            android:id="@+id/crVacioTexto"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textAppearance="@style/TextAppearance.ConvAU.BodyLarge"
+            android:textColor="@color/cau_on_surface_muted"
+            tools:text="Ningún cliente cumple los filtros activos." />
+    </LinearLayout>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

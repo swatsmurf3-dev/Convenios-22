@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="@drawable/ns_bg_sheet"
+        android:elevation="8dp"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="28dp">
+
+        <View
+            android:layout_width="38dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/ns_bg_tirador" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Nuevo cliente"
+            android:textColor="#F5F3EF"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:fontFamily="sans-serif-condensed-medium"
+            android:layout_marginBottom="4dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Datos, condiciones, zona y notas. Ubicación, fotos y escaneo se completan en el siguiente paso."
+            android:textColor="#8A93A0"
+            android:textSize="12sp"
+            android:layout_marginBottom="18dp" />
+
+        <!-- ── Sección 1: datos del cliente ── -->
+        <TextView style="@style/NsEtiquetaSeccion" android:text="1 · Datos del cliente" />
+
+        <TextView style="@style/NsEtiquetaCampo" android:text="Número de cliente" />
+        <EditText
+            android:id="@+id/campoNum"
+            style="@style/NsCampoTexto"
+            android:hint="Ej. C-001"
+            android:inputType="text" />
+
+        <TextView style="@style/NsEtiquetaCampo" android:text="Nombre completo" />
+        <EditText
+            android:id="@+id/campoNombre"
+            style="@style/NsCampoTexto"
+            android:hint="Nombre"
+            android:inputType="textPersonName|textCapWords" />
+
+        <TextView style="@style/NsEtiquetaCampo" android:text="Teléfono" />
+        <EditText
+            android:id="@+id/campoTelefono"
+            style="@style/NsCampoTexto"
+            android:hint="10 dígitos"
+            android:inputType="phone"
+            android:layout_marginBottom="22dp" />
+
+        <!-- ── Sección 2: condiciones del convenio ── -->
+        <TextView style="@style/NsEtiquetaSeccion" android:text="2 · Condiciones del convenio" />
+
+        <TextView style="@style/NsEtiquetaCampo" android:text="Tipo" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="14dp">
+
+            <TextView
+                android:id="@+id/btnTipoConvenio"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:gravity="center"
+                android:text="Convenio"
+                android:textAllCaps="false"
+                android:textSize="14sp"
+                android:clickable="true"
+                android:focusable="true" />
+
+            <TextView
+                android:id="@+id/btnTipoRuta"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:gravity="center"
+                android:text="Ruta"
+                android:textAllCaps="false"
+                android:textSize="14sp"
+                android:clickable="true"
+                android:focusable="true" />
+        </LinearLayout>
+
+        <TextView style="@style/NsEtiquetaCampo" android:text="Día de pago" />
+        <Spinner
+            android:id="@+id/spinnerDia"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:background="@drawable/ns_bg_input"
+            android:layout_marginBottom="14dp"
+            android:popupBackground="#161A18" />
+
+        <!-- Condicionales de convenio — se ocultan por completo en Ruta -->
+        <LinearLayout
+            android:id="@+id/grupoCondicionesConvenio"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView style="@style/NsEtiquetaCampo" android:text="Deuda total ($)" />
+            <EditText
+                android:id="@+id/campoDeuda"
+                style="@style/NsCampoTexto"
+                android:hint="5000"
+                android:inputType="numberDecimal" />
+
+            <TextView style="@style/NsEtiquetaCampo" android:text="Pago inicial ($)" />
+            <EditText
+                android:id="@+id/campoInicial"
+                style="@style/NsCampoTexto"
+                android:hint="1000"
+                android:text="0"
+                android:inputType="numberDecimal" />
+
+            <TextView style="@style/NsEtiquetaCampo" android:text="Número de pagos semanales" />
+            <EditText
+                android:id="@+id/campoNpagos"
+                style="@style/NsCampoTexto"
+                android:hint="10"
+                android:inputType="number" />
+
+            <TextView style="@style/NsEtiquetaCampo" android:text="Cuota semanal ($)" />
+            <EditText
+                android:id="@+id/campoCuota"
+                style="@style/NsCampoTexto"
+                android:hint="400"
+                android:inputType="numberDecimal" />
+
+            <TextView style="@style/NsEtiquetaCampo" android:text="Fecha inicio convenio" />
+            <TextView
+                android:id="@+id/campoFecha"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:background="@drawable/ns_bg_input"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:gravity="center_vertical"
+                android:text="Toca para elegir…"
+                android:textColor="#8A93A0"
+                android:textSize="14sp"
+                android:clickable="true"
+                android:focusable="true"
+                android:layout_marginBottom="10dp" />
+
+            <TextView
+                android:id="@+id/tvResumen"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/ns_bg_info"
+                android:padding="12dp"
+                android:textColor="#F5F3EF"
+                android:textSize="12.5sp"
+                android:visibility="gone"
+                android:layout_marginBottom="8dp"
+                tools:visibility="visible"
+                tools:text="10 pagos de $400 ($4,000 en cuotas) + $1,000 inicial = $5,000 total" />
+        </LinearLayout>
+
+        <View android:layout_width="match_parent" android:layout_height="8dp" />
+
+        <!-- ── Sección 4: zona y notas ── -->
+        <TextView style="@style/NsEtiquetaSeccion" android:text="3 · Zona y notas" />
+
+        <TextView style="@style/NsEtiquetaCampo" android:text="Zona" />
+        <Spinner
+            android:id="@+id/spinnerZona"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:background="@drawable/ns_bg_input"
+            android:layout_marginBottom="14dp"
+            android:popupBackground="#161A18" />
+
+        <TextView style="@style/NsEtiquetaCampo" android:text="Notas (opcional)" />
+        <EditText
+            android:id="@+id/campoNotas"
+            style="@style/NsCampoTexto"
+            android:hint="Referencias, observaciones…"
+            android:inputType="text"
+            android:layout_marginBottom="22dp" />
+
+        <Button
+            android:id="@+id/btnContinuar"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:background="@drawable/ns_bg_btn_primario"
+            android:stateListAnimator="@null"
+            android:textAllCaps="false"
+            android:textColor="#0C0E0D"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:text="Continuar → Ubicación y fotos" />
+
+        <TextView
+            android:id="@+id/btnCancelarNuevo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center"
+            android:padding="10dp"
+            android:text="Cancelar"
+            android:textAllCaps="true"
+            android:textColor="#8A93A0"
+            android:textSize="12sp"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="?attr/selectableItemBackground" />
+
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

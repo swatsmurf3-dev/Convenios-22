@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Tema base ConvAU + overlay de Modo Sol.
+
+  Modo Sol NO es una paleta distinta: es un ThemeOverlay que sube contraste
+  y peso tipográfico sobre la MISMA paleta de marca. Un solo lugar que
+  mantener en vez de dos temas paralelos que se puedan desincronizar.
+
+  Se aplica en tiempo de ejecución: cada Activity/Fragment que respete
+  Modo Sol hace
+      ThemeOverlay.ConvAU.Sol si convau_prefs.modoSol == true
+  antes de inflar su layout. El toggle vive en el header/toolbar de cada
+  pantalla (botón único "Nocturno / Sol" — ver §2.4 de la propuesta).
+-->
+<resources>
+
+    <style name="Theme.ConvAU" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/cau_primary</item>
+        <item name="colorPrimaryVariant">@color/cau_primary_variant</item>
+        <item name="colorOnPrimary">@color/cau_on_primary</item>
+
+        <item name="android:colorBackground">@color/cau_background</item>
+        <item name="colorSurface">@color/cau_surface</item>
+        <item name="colorOnSurface">@color/cau_on_surface</item>
+        <item name="colorOnBackground">@color/cau_on_background</item>
+
+        <item name="colorSecondary">@color/cau_info</item>
+        <item name="colorError">@color/cau_peligro</item>
+
+        <item name="android:navigationBarColor">@color/cau_background</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:statusBarColor">@color/cau_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+
+        <item name="textAppearanceHeadline4">@style/TextAppearance.ConvAU.DisplaySmall</item>
+        <item name="textAppearanceHeadline5">@style/TextAppearance.ConvAU.HeadlineMedium</item>
+        <item name="textAppearanceHeadline6">@style/TextAppearance.ConvAU.HeadlineSmall</item>
+        <item name="textAppearanceSubtitle1">@style/TextAppearance.ConvAU.TitleMedium</item>
+        <item name="textAppearanceSubtitle2">@style/TextAppearance.ConvAU.TitleSmall</item>
+        <item name="textAppearanceBody1">@style/TextAppearance.ConvAU.BodyLarge</item>
+        <item name="textAppearanceBody2">@style/TextAppearance.ConvAU.BodyMedium</item>
+        <item name="textAppearanceButton">@style/TextAppearance.ConvAU.LabelLarge</item>
+        <item name="textAppearanceCaption">@style/TextAppearance.ConvAU.LabelMedium</item>
+        <item name="textAppearanceOverline">@style/TextAppearance.ConvAU.LabelSmall</item>
+    </style>
+
+    <!-- Aplicar con: ContextThemeWrapper(base, R.style.ThemeOverlay_ConvAU_Sol) -->
+    <style name="ThemeOverlay.ConvAU.Sol" parent="">
+        <item name="colorPrimary">@color/cau_sol_primary</item>
+        <item name="android:colorBackground">@color/cau_sol_background</item>
+        <item name="colorSurface">@color/cau_sol_surface</item>
+        <item name="colorOnSurface">@color/cau_sol_on_surface</item>
+        <item name="colorOnBackground">@color/cau_sol_on_surface</item>
+    </style>
+
+    <!-- Jerarquía de botones §5 — la misma acción nunca cambia de tipo entre pantallas -->
+
+    <!-- Filled: la acción que avanza el trabajo. Una sola por pantalla. -->
+    <style name="Widget.ConvAU.Button.Filled" parent="Widget.MaterialComponents.Button">
+        <item name="backgroundTint">@color/cau_primary</item>
+        <item name="android:textColor">@color/cau_on_primary</item>
+        <item name="cornerRadius">10dp</item>
+    </style>
+
+    <!-- Filled tonal: acción principal que se repite dentro de una lista (Cobrar, Visitado). -->
+    <style name="Widget.ConvAU.Button.Tonal" parent="Widget.MaterialComponents.Button.UnelevatedButton">
+        <item name="backgroundTint">@color/cau_exito</item>
+        <item name="android:textColor">@color/cau_on_exito</item>
+        <item name="cornerRadius">10dp</item>
+    </style>
+
+    <!-- Outlined: secundaria (Elegir en mapa, Llamar, Regenerar). -->
+    <style name="Widget.ConvAU.Button.Outlined" parent="Widget.MaterialComponents.Button.OutlinedButton">
+        <item name="strokeColor">@color/cau_outline_variant</item>
+        <item name="android:textColor">@color/cau_on_surface</item>
+        <item name="cornerRadius">10dp</item>
+    </style>
+
+    <!-- Texto: terciaria, sin consecuencia (Limpiar, Cancelar, Volver). -->
+    <style name="Widget.ConvAU.Button.Texto" parent="Widget.MaterialComponents.Button.TextButton">
+        <item name="android:textColor">@color/cau_on_surface_muted</item>
+    </style>
+
+    <!-- Destructiva: SIEMPRE con diálogo de confirmación antes de ejecutar. -->
+    <style name="Widget.ConvAU.Button.Destructivo" parent="Widget.MaterialComponents.Button.TextButton">
+        <item name="android:textColor">@color/cau_peligro</item>
+    </style>
+
+    <style name="Widget.ConvAU.TextInputLayout" parent="Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+        <item name="boxStrokeColor">@color/cau_outline_variant</item>
+        <item name="hintTextColor">@color/cau_on_surface_muted</item>
+        <item name="boxCornerRadiusTopStart">10dp</item>
+        <item name="boxCornerRadiusTopEnd">10dp</item>
+        <item name="boxCornerRadiusBottomStart">10dp</item>
+        <item name="boxCornerRadiusBottomEnd">10dp</item>
+    </style>
+
+</resources>

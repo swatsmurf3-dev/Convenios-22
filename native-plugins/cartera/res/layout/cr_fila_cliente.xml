@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Tarjeta rica de cliente — replica exactamente _cli2RowHtml() del
+  HTML (la misma que ya usaba la vista Clientes), usada en AMBOS modos
+  de Cartera según lo aprobado: una sola tarjeta, no dos densidades
+  distintas. Componentes: talón/avatar a la izquierda, cuerpo con
+  nombre+badge, dirección (con aviso si falta GPS), teléfono con botón
+  Llamar, línea de metadatos (#cliente · tipo · día de pago), y al pie
+  deuda restante + acciones (WhatsApp, anillo de progreso de pagos,
+  menú de más acciones).
+
+  A diferencia de rt_fila_parada.xml (Ruta, más compacta — pensada
+  para verse muchas en una lista de ruta activa), esta tarjeta es más
+  alta y con más acciones — coherente con la decisión aprobada de
+  priorizar poder actuar sobre el cliente por encima de ver más
+  clientes de un vistazo.
+-->
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/rt_bg_fila"
+    android:layout_marginBottom="10dp"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="14dp"
+    android:clickable="true"
+    android:focusable="true"
+    android:foreground="?attr/selectableItemBackground">
+
+    <!-- Talón/avatar — foto si existe, o iniciales con color de zona,
+         igual que _avatarStubHtml() ya calcula en JS. -->
+    <FrameLayout
+        android:id="@+id/crTarjetaAvatarWrap"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <ImageView
+            android:id="@+id/crTarjetaFoto"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="centerCrop"
+            android:visibility="gone"
+            android:contentDescription="Foto del cliente" />
+
+        <TextView
+            android:id="@+id/crTarjetaIniciales"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/cr_dot_zona"
+            android:gravity="center"
+            android:textAppearance="@style/TextAppearance.ConvAU.TitleSmall"
+            android:textColor="@android:color/white"
+            tools:text="JC" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/crTarjetaNombre"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:textAppearance="@style/TextAppearance.ConvAU.TitleSmall"
+        android:textColor="@color/cau_on_surface"
+        android:maxLines="1"
+        android:ellipsize="end"
+        tools:text="Juan Carlos Pérez"
+        app:layout_constraintTop_toTopOf="@id/crTarjetaAvatarWrap"
+        app:layout_constraintStart_toEndOf="@id/crTarjetaAvatarWrap"
+        app:layout_constraintEnd_toStartOf="@id/crTarjetaBadge" />
+
+    <TextView
+        android:id="@+id/crTarjetaBadge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="@drawable/cr_bg_conteo_zona"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="2dp"
+        android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+        android:textColor="@android:color/white"
+        tools:text="Vencido"
+        app:layout_constraintTop_toTopOf="@id/crTarjetaNombre"
+        app:layout_constraintBottom_toBottomOf="@id/crTarjetaNombre"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <TextView
+        android:id="@+id/crTarjetaDomicilio"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="4dp"
+        android:textAppearance="@style/TextAppearance.ConvAU.BodyMedium"
+        android:textColor="@color/cau_on_surface_muted"
+        android:maxLines="2"
+        android:ellipsize="end"
+        tools:text="Calle Reforma 123, Col. Centro"
+        app:layout_constraintTop_toBottomOf="@id/crTarjetaNombre"
+        app:layout_constraintStart_toEndOf="@id/crTarjetaAvatarWrap"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <TextView
+        android:id="@+id/crTarjetaTelefono"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="4dp"
+        android:textAppearance="@style/TextAppearance.ConvAU.BodyMedium"
+        android:textColor="@color/cau_info"
+        tools:text="8181234567"
+        app:layout_constraintTop_toBottomOf="@id/crTarjetaDomicilio"
+        app:layout_constraintStart_toEndOf="@id/crTarjetaAvatarWrap"
+        app:layout_constraintEnd_toStartOf="@id/crTarjetaBtnLlamar" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/crTarjetaBtnLlamar"
+        style="@style/Widget.ConvAU.Button.Texto"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minHeight="0dp"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="2dp"
+        android:text="Llamar"
+        android:textSize="12sp"
+        app:layout_constraintTop_toTopOf="@id/crTarjetaTelefono"
+        app:layout_constraintBottom_toBottomOf="@id/crTarjetaTelefono"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <TextView
+        android:id="@+id/crTarjetaMeta"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="4dp"
+        android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
+        android:textColor="@color/cau_on_surface_muted"
+        tools:text="#0234 · Convenio · Jueves"
+        app:layout_constraintTop_toBottomOf="@id/crTarjetaTelefono"
+        app:layout_constraintStart_toEndOf="@id/crTarjetaAvatarWrap"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <View
+        android:id="@+id/crTarjetaDivisor"
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:layout_marginTop="12dp"
+        android:background="@color/cau_outline"
+        app:layout_constraintTop_toBottomOf="@id/crTarjetaMeta"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <TextView
+        android:id="@+id/crTarjetaDeudaEtiqueta"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+        android:textColor="@color/cau_on_surface_muted"
+        android:text="Deuda restante"
+        app:layout_constraintTop_toBottomOf="@id/crTarjetaDivisor"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <TextView
+        android:id="@+id/crTarjetaDeuda"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium"
+        android:textColor="@color/cau_on_surface"
+        tools:text="$2,450"
+        app:layout_constraintTop_toBottomOf="@id/crTarjetaDeudaEtiqueta"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <LinearLayout
+        android:id="@+id/crTarjetaAcciones"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        app:layout_constraintTop_toTopOf="@id/crTarjetaDeudaEtiqueta"
+        app:layout_constraintBottom_toBottomOf="@id/crTarjetaDeuda"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <ImageButton
+            android:id="@+id/crTarjetaBtnWhatsapp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/cr_ic_whatsapp"
+            android:contentDescription="Enviar WhatsApp" />
+
+        <!-- Anillo de progreso de pagos — CircularProgressIndicator de
+             Material Components (componente ya probado, no un Canvas
+             dibujado a mano), con el % como TextView centrado encima
+             en un FrameLayout de dos capas — patrón documentado
+             oficialmente para este caso exacto, porque el componente
+             no trae texto centrado integrado. Color y progreso reales
+             se fijan en CarteraListaAdapter.kt, mismo criterio visual
+             que _progressRingHtml() ya calcula en JS (pcolor(pct)). -->
+        <FrameLayout
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginStart="4dp">
+
+            <com.google.android.material.progressindicator.CircularProgressIndicator
+                android:id="@+id/crTarjetaAnillo"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:indeterminate="false"
+                app:indicatorSize="32dp"
+                app:trackThickness="3dp"
+                app:trackColor="@color/cau_outline"
+                tools:progress="65" />
+
+            <TextView
+                android:id="@+id/crTarjetaAnilloTexto"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:textSize="9sp"
+                android:textColor="@color/cau_on_surface_muted"
+                tools:text="65%" />
+        </FrameLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/crTarjetaBtnMenu"
+            style="@style/Widget.ConvAU.Button.Texto"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:insetLeft="0dp"
+            android:insetRight="0dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:text="⋮"
+            android:textSize="18sp" />
+
+    </LinearLayout>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

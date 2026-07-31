@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Encabezado de zona colapsable, modo "Por urgencia" de Cartera. Mismo
+  lenguaje visual que .zona-acc-head del HTML: título en mayúsculas
+  (Barlow Condensed vía TextAppearance.ConvAU.TitleMedium), contador
+  tipo píldora (rojo si la zona tiene vencidos, azul si no), chevron
+  que rota al abrir/cerrar — ver CarteraListaAdapter.kt para la
+  animación de rotación y el toggle de visibilidad de las filas.
+-->
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/rt_bg_fila"
+    android:layout_marginBottom="8dp"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="14dp"
+    android:minHeight="54dp"
+    android:clickable="true"
+    android:focusable="true"
+    android:foreground="?attr/selectableItemBackground">
+
+    <TextView
+        android:id="@+id/filaZonaTitulo"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium"
+        android:textColor="@color/cau_on_surface"
+        android:textAllCaps="true"
+        android:maxLines="1"
+        android:ellipsize="end"
+        tools:text="Zona Norte"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/filaZonaConteo" />
+
+    <TextView
+        android:id="@+id/filaZonaConteo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="8dp"
+        android:background="@drawable/cr_bg_conteo_zona"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="3dp"
+        android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
+        android:textColor="@android:color/white"
+        tools:text="12"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/filaZonaChevron" />
+
+    <ImageView
+        android:id="@+id/filaZonaChevron"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:src="@drawable/cr_ic_chevron"
+        android:rotation="90"
+        app:tint="@color/cau_on_surface_muted"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        android:contentDescription="Expandir zona" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>

@@ -1,0 +1,82 @@
+package mx.controla.convau
+
+import androidx.fragment.app.FragmentActivity
+import com.getcapacitor.JSObject
+import com.getcapacitor.Plugin
+import com.getcapacitor.PluginCall
+import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.CapacitorPlugin
+
+/**
+ * Plugin de Login nativo — segunda pieza de la migración, reescrita tras
+ * el crash del primer intento (ver el comentario largo en LoginSheet.kt
+ * para la causa raíz completa).
+ *
+ * Sigue el MISMO patrón que NativeSheetPlugin.kt, el piloto que ya lleva
+ * 4 pantallas en producción sin un solo crash:
+ *   - @CapacitorPlugin + Plugin() — Kotlin nunca decide por sí solo
+ *     mostrar nada; siempre es JS quien llama al método.
+ *   - `activity` (heredado de Plugin) ya es la FragmentActivity correcta
+ *     que Capacitor gestiona — no hace falta buscarla por
+ *     (activity as? MainActivity), que fue parte del riesgo del primer
+ *     intento.
+ *   - `.show(fragmentManager, tag)` — Android maneja el árbol de vistas
+ *     internamente.
+ *
+ * mostrarLogin() — abre la hoja de login. JS decide CUÁNDO llamarla
+ *   (típicamente: si convau_nativo.login === true en localStorage,
+ *   en vez de mostrar el #login-screen HTML de siempre).
+ * Evento "loginExitoso" — la hoja confirmó sesión iniciada (mismo
+ *   window.doLogin() de siempre). JS puede entonces mostrar #app-root.
+ * Evento "loginCancelado" — el gestor cerró la hoja sin iniciar sesión
+ *   (deslizó hacia abajo, tocó fuera, o back). JS decide qué hacer —
+ *   normalmente, seguir mostrando el HTML de login de siempre.
+ */
+@CapacitorPlugin(name = "LoginSheetPlugin")
+class LoginSheetPlugin : Plugin() {
+
+    @PluginMethod
+    fun mostrarLogin(call: PluginCall) {
+        val act = activity
+        if (act !is FragmentActivity) {
+            call.reject("No se pudo abrir el login nativo: actividad no compatible.")
+            return
+        }
+
+        val wv = bridge?.getWebView()
+        if (wv == null) {
+            call.reject("No se pudo abrir el login nativo: WebView no disponible todavía.")
+            return
+        }
+
+        val hoja = LoginSheet.nuevaInstancia(wv)
+
+        hoja.onExito = {
+            notifyListeners("loginExitoso", JSObject())
+        }
+        hoja.onCancelar = {
+            notifyListeners("loginCancelado", JSObject())
+        }
+
+        try {
+            hoja.show(act.supportFragmentManager, "loginSheet")
+            call.resolve()
+        } catch (e: Throwable) {
+            // Si mostrar la hoja falla por cualquier motivo, se rechaza
+            // la llamada con el mensaje real en vez de dejar que la
+            // excepción se pierda — JS puede entonces decidir mostrar
+            // el HTML de login de siempre como respaldo.
+            call.reject("Error al mostrar login nativo: ${e.message}")
+        }
+    }
+
+    @PluginMethod
+    fun cerrarLogin(call: PluginCall) {
+        val act = activity
+        if (act is FragmentActivity) {
+            val existente = act.supportFragmentManager.findFragmentByTag("loginSheet") as? LoginSheet
+            existente?.dismiss()
+        }
+        call.resolve()
+    }
+}

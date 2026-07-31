@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fondo tipo píldora del contador de zona. Color base neutro; se
+     sobreescribe en tiempo de ejecución con setBackgroundTintList()
+     según si la zona tiene vencidos (cau_peligro) o no (cau_info) —
+     mismo patrón que cr_dot_zona.xml, color real decidido en Kotlin,
+     no fijo aquí. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/cau_info" />
+    <corners android:radius="99dp" />
+</shape>

@@ -1,0 +1,418 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   native.css — Capa de app nativa para Conv·AU
+   Se carga DESPUÉS del CSS del index, así que solo suma; no reemplaza nada.
+
+   Dentro de Capacitor la app ya no vive en una pestaña de Chrome: vive detrás
+   del notch y encima de la barra de gestos. Sin esto, el encabezado queda
+   tapado por la cámara y el nav inferior por la barra del sistema.
+
+   La identidad no cambia. Es la misma de siempre: el boleto de parada, el
+   naranja, la Barlow condensada. Lo que se hace aquí es llevarla a las zonas
+   que en el navegador no existían.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Zonas seguras ──────────────────────────────────────────────────────
+   Se aplican solo cuando corre dentro del contenedor (body.is-nativo), para
+   que la versión web de Netlify siga viéndose exactamente igual que hoy. */
+
+body.is-nativo{
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  box-sizing: border-box;
+}
+
+/* Barras fijas: se empujan con la muesca en vez de quedar debajo de ella. */
+body.is-nativo .topbar,
+body.is-nativo header,
+body.is-nativo .app-header{
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+}
+body.is-nativo .bottom-nav,
+body.is-nativo .tabbar,
+body.is-nativo .nav-bottom{
+  padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ── 2. Comportamiento de app, no de página web ───────────────────────────── */
+
+body.is-nativo{
+  overscroll-behavior-y: none;        /* sin el rebote elástico del navegador */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;        /* sin el menú de "copiar imagen" */
+}
+
+/* El texto se selecciona solo donde sirve: campos y áreas de mensaje.
+   En el resto, mantener pulsado ya no abre el menú de selección. */
+body.is-nativo *{
+  -webkit-user-select: none;
+  user-select: none;
+}
+body.is-nativo input,
+body.is-nativo textarea,
+body.is-nativo [contenteditable],
+body.is-nativo .ticket-name,
+body.is-nativo .tk-val,
+body.is-nativo .selectable{
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Zona de toque mínima cómoda para el pulgar en campo. */
+body.is-nativo .btn{ min-height: 44px; }
+body.is-nativo .btn-icon,
+body.is-nativo .cli-row-menu-btn{ min-height: 40px; min-width: 40px; }
+
+/* ── 3. Pantalla de arranque ───────────────────────────────────────────────
+   Cubre el parpadeo blanco entre que abre el contenedor y que carga Firebase.
+   El motivo es el mismo talón perforado de las tarjetas: dos bloques separados
+   por una línea de puntos, que es lo que da identidad a toda la app. */
+
+#arranque{
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #0c0e0d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity .45s ease, visibility .45s;
+}
+#arranque.se-va{ opacity: 0; visibility: hidden; }
+
+.arr-boleto{
+  display: flex;
+  align-items: stretch;
+  background: #161a18;
+  border: 1px solid #262b29;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 18px 50px rgba(0,0,0,.55);
+  animation: arrEntra .6s cubic-bezier(.2,.7,.3,1) both;
+}
+@keyframes arrEntra{
+  from{ opacity:0; transform: translateY(14px) scale(.97); }
+  to  { opacity:1; transform: none; }
+}
+
+/* El talón: la franja naranja con el número, igual que en las paradas. */
+.arr-talon{
+  width: 62px;
+  background: #ff7845;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'DM Mono', monospace;
+  font-weight: 600;
+  font-size: 21px;
+  letter-spacing: .04em;
+}
+
+/* La perforación: la línea punteada con los dos medios círculos, tal cual
+   la tarjeta del ticket. Es el elemento que hace reconocible a la app. */
+.arr-perf{
+  width: 0;
+  border-left: 1.5px dashed #262b29;
+  position: relative;
+  flex-shrink: 0;
+}
+.arr-perf::before,
+.arr-perf::after{
+  content: '';
+  position: absolute;
+  left: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #0c0e0d;
+}
+.arr-perf::before{ top: -7px; }
+.arr-perf::after { bottom: -7px; }
+
+.arr-cuerpo{ padding: 22px 30px 22px 24px; }
+
+.arr-marca{
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 800;
+  font-size: 38px;
+  line-height: .95;
+  letter-spacing: .01em;
+  color: #f1f2ee;
+  text-transform: uppercase;
+}
+.arr-marca em{ font-style: normal; color: #ff7845; }
+
+.arr-pie{
+  margin-top: 7px;
+  font-family: 'DM Mono', monospace;
+  font-size: 10.5px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: #8a93a0;
+}
+
+/* Barra de carga fina, del ancho del boleto. Marca que algo está pasando
+   sin fingir un porcentaje que no existe. */
+.arr-barra{
+  margin-top: 15px;
+  height: 2px;
+  background: #262b29;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.arr-barra i{
+  display: block;
+  height: 100%;
+  width: 38%;
+  background: #ff7845;
+  border-radius: 2px;
+  animation: arrCarga 1.1s ease-in-out infinite;
+}
+@keyframes arrCarga{
+  0%  { transform: translateX(-110%); }
+  100%{ transform: translateX(320%); }
+}
+
+/* ── 4. Accesibilidad ────────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce){
+  .arr-boleto{ animation: none; }
+  .arr-barra i{ animation: none; width: 100%; }
+  #arranque{ transition: none; }
+}
+
+/* Foco visible con teclado físico o lector de pantalla. */
+body.is-nativo :focus-visible{
+  outline: 2px solid #ff7845;
+  outline-offset: 2px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   REDISEÑO PARA TELÉFONO — capa de acabado
+   Se carga al final, así que ajusta valores sin reescribir el CSS original.
+
+   Idea rectora: la app es un talonario de boletos. Cada cliente que hay que
+   ver es un boleto; el resto de la interfaz es el mostrador de donde se
+   arrancan. Todo lo que no sea el boleto se mantiene callado para que el
+   boleto sea lo único que grita.
+
+   Condiciones reales de uso: una mano, a pleno sol, caminando entre casas.
+   De ahí salen las decisiones: contraste alto, cifras en monoespaciada
+   grande, nada importante en las esquinas de arriba, y respuesta táctil
+   inmediata en todo lo que se toca.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Fichas de color ───────────────────────────────────────────────────────
+   La superficie baja un tono para que el boleto blanco se despegue. El
+   naranja queda reservado para una sola cosa: lo que exige acción hoy. */
+:root{
+  --bg:#e8ebe7;
+  --card:#ffffff;
+  --ink:#111410;
+  --ink2:#39413a;
+  --muted:#5a6157;
+  --line:#d2d7d0;
+  --acc:#ff7845;
+  --acc-press:#e04a12;
+  --radius:11px;
+  --shadow:0 1px 1px rgba(17,20,16,.05), 0 3px 8px rgba(17,20,16,.06);
+  --shadow-alto:0 2px 4px rgba(17,20,16,.07), 0 12px 28px rgba(17,20,16,.12);
+  --paso:cubic-bezier(.2,.7,.3,1);
+}
+[data-theme="dark"]{
+  --bg:#0d0f0e;
+  --card:#181b1a;
+  --ink:#eef0ed;
+  --ink2:#b9bfb8;
+  --muted:#8b9289;
+  --line:#282c27;
+  --acc:#ff7845;
+  --acc-press:#ff7845;
+  --shadow:0 1px 3px rgba(0,0,0,.4);
+  --shadow-alto:0 4px 10px rgba(0,0,0,.5), 0 18px 40px rgba(0,0,0,.4);
+}
+
+/* ── Tipografía ────────────────────────────────────────────────────────────
+   Barlow Condensed sube a ser la voz de los encabezados: es condensada, y en
+   una pantalla angosta eso significa títulos completos sin cortar. DM Mono
+   se queda con todo lo que sea cifra: montos, números de cliente, fechas.
+   Inter solo para frases. */
+body{ font-size:15px; letter-spacing:-.003em; }
+
+.card-title,
+.hoy-section-label,
+.dfs-title,
+.cli2-zona-nombre{
+  font-family:'Barlow Condensed',sans-serif;
+  font-weight:700;
+  letter-spacing:.015em;
+  text-transform:uppercase;
+}
+.card-title{ font-size:17px; }
+.hoy-section-label{ font-size:14.5px; color:var(--muted); }
+
+.ticket-amount,
+.dash-row-amount,
+.cli2-row-debt,
+.hk-val{
+  font-family:'DM Mono',monospace;
+  font-feature-settings:'tnum' 1;   /* cifras de ancho fijo: no bailan al cambiar */
+}
+.hk-val{ font-size:22px; font-weight:600; letter-spacing:-.02em; }
+
+/* ── Superficies ───────────────────────────────────────────────────────────*/
+.card{ padding:14px; margin-bottom:14px; border:1px solid var(--line); }
+
+/* El boleto: es el objeto principal, se le da el peso. */
+.ticket{
+  box-shadow:var(--shadow);
+  transition:transform .12s var(--paso), box-shadow .12s var(--paso);
+}
+.ticket:active{ transform:scale(.985); box-shadow:none; }
+
+/* La franja del talón deja de ser gris neutro y toma el color del estado:
+   naranja cuando la parada es la que sigue, apagado cuando ya se cobró. */
+.ticket-num{ font-size:14px; letter-spacing:.06em; }
+.ticket.is-overdue{ border-left-width:4px; }
+.ticket.is-overdue .ticket-num{ background:var(--red-bg); color:var(--red); }
+
+/* ── Botones ───────────────────────────────────────────────────────────────*/
+.btn{
+  border-radius:9px;
+  font-weight:650;
+  letter-spacing:.005em;
+  transition:transform .1s var(--paso), background .12s, opacity .12s;
+}
+.btn:active{ transform:scale(.96); }
+.btn-primary{ background:var(--acc); }
+.btn-primary:active{ background:var(--acc-press); }
+
+/* ── Chips y badges: relleno sólido, sin bordes tímidos ────────────────────*/
+.chip,.badge{
+  border-radius:6px;
+  font-weight:700;
+  letter-spacing:.03em;
+  text-transform:uppercase;
+  font-size:10px;
+}
+
+/* ── Barra inferior ────────────────────────────────────────────────────────
+   Es el mostrador: se queda oscura y quieta. Lo único que cambia es una
+   marca naranja sobre la pestaña activa. */
+#mobile-nav{ box-shadow:0 -1px 0 rgba(255,255,255,.06), 0 -8px 24px rgba(0,0,0,.18); }
+#mobile-nav button{ position:relative; transition:color .15s; }
+#mobile-nav button.active::before{
+  content:'';
+  position:absolute;
+  top:0; left:50%;
+  width:22px; height:3px;
+  transform:translateX(-50%);
+  background:var(--acc);
+  border-radius:0 0 3px 3px;
+}
+
+/* ── Movimiento ────────────────────────────────────────────────────────────
+   Una sola idea: lo que entra, sube. Nada rebota, nada gira. */
+.view.active{ animation:vistaEntra .26s var(--paso) both; }
+@keyframes vistaEntra{
+  from{ opacity:0; transform:translateY(8px); }
+  to  { opacity:1; transform:none; }
+}
+
+.dfs-panel,
+.cli-row-menu-sheet{ animation:hojaSube .3s var(--paso) both; }
+@keyframes hojaSube{
+  from{ transform:translateY(100%); }
+  to  { transform:none; }
+}
+
+.dash-row{
+  transition:transform .12s var(--paso), background .12s;
+  border-radius:10px;
+}
+.dash-row:active{ transform:scale(.985); background:var(--bg); }
+
+/* ── Estados vacíos: una invitación, no un lamento ─────────────────────────*/
+.empty p,.hoy-empty p{ color:var(--muted); line-height:1.5; }
+.he-icon,.ei{ opacity:.85; }
+
+/* ── Accesibilidad ─────────────────────────────────────────────────────────*/
+@media (prefers-reduced-motion: reduce){
+  .view.active,.dfs-panel,.cli-row-menu-sheet{ animation:none; }
+  .ticket,.btn,.dash-row{ transition:none; }
+  .ticket:active,.btn:active,.dash-row:active{ transform:none; }
+}
+
+/* ── Selector de gestor ────────────────────────────────────────────────────
+   Se muestra una sola vez, antes de que exista sesión. Cada gestor es un
+   boleto: mismo objeto que las paradas, mismo talón, misma perforación.
+   Es la primera pantalla que ve alguien, y establece de qué va la app. */
+#sel-gestor{
+  position:fixed; inset:0; z-index:10000;
+  background:#0c0e0d;
+  display:flex; align-items:center; justify-content:center;
+  padding:24px calc(20px + env(safe-area-inset-left,0px));
+}
+#sel-gestor.hidden{ display:none; }
+
+.sg-caja{ width:100%; max-width:400px; }
+.sg-titulo{
+  font-family:'Barlow Condensed',sans-serif;
+  font-weight:800; font-size:34px; line-height:1;
+  text-transform:uppercase; color:#f1f2ee; letter-spacing:.01em;
+}
+.sg-sub{
+  margin:8px 0 22px;
+  font-size:13px; line-height:1.45; color:#8a93a0;
+}
+
+.sel-gestor-boleto{
+  display:flex; align-items:stretch; width:100%;
+  background:#161a18; border:1px solid #262b29; border-radius:10px;
+  overflow:hidden; margin-bottom:11px; padding:0; text-align:left;
+  cursor:pointer; -webkit-tap-highlight-color:transparent;
+  transition:transform .12s var(--paso), border-color .12s;
+  animation:sgEntra .4s var(--paso) both;
+}
+.sel-gestor-boleto:nth-child(2){ animation-delay:.06s; }
+.sel-gestor-boleto:nth-child(3){ animation-delay:.12s; }
+@keyframes sgEntra{ from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:none} }
+
+.sel-gestor-boleto:active{ transform:scale(.98); border-color:#ff7845; }
+.sel-gestor-boleto.sin-config{ opacity:.4; }
+
+.sgb-talon{
+  width:56px; flex-shrink:0;
+  background:#ff7845; color:#fff;
+  display:flex; align-items:center; justify-content:center;
+  font-family:'DM Mono',monospace; font-weight:600; font-size:17px;
+}
+.sin-config .sgb-talon{ background:#262b29; color:#8a93a0; }
+
+.sgb-perf{
+  width:0; flex-shrink:0;
+  border-left:1.5px dashed #262b29; position:relative;
+}
+.sgb-perf::before,.sgb-perf::after{
+  content:''; position:absolute; left:-6px;
+  width:12px; height:12px; border-radius:50%; background:#0c0e0d;
+}
+.sgb-perf::before{ top:-6px; } .sgb-perf::after{ bottom:-6px; }
+
+.sgb-cuerpo{ padding:15px 18px; display:flex; flex-direction:column; gap:3px; }
+.sgb-nombre{
+  font-family:'Barlow Condensed',sans-serif;
+  font-weight:700; font-size:21px; line-height:1.1;
+  text-transform:uppercase; color:#f1f2ee;
+}
+.sgb-pie{
+  font-family:'DM Mono',monospace; font-size:10px;
+  letter-spacing:.1em; text-transform:uppercase; color:#8a93a0;
+}
+
+@media (prefers-reduced-motion: reduce){
+  .sel-gestor-boleto{ animation:none; transition:none; }
+  .sel-gestor-boleto:active{ transform:none; }
+}

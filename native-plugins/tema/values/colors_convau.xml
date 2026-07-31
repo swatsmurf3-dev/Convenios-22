@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Paleta fija de marca "Boleto Nocturno" — Conv·AU.
+
+  ÚNICA fuente de color para toda pantalla nativa. Ninguna pantalla nueva
+  vuelve a decidir un color por su cuenta: importa de aquí. Sistema de
+  diseño §5 de propuesta-migracion-convau.md.
+
+  Deliberadamente SIN Material You / dynamic color: el boleto pierde su
+  identidad si el color lo pone el fondo de pantalla del usuario, y el
+  verde de "cobrado" tiene que ser el mismo verde en cualquier teléfono.
+
+  Regla dura de toda la app: el color nunca va solo. Siempre acompañado
+  de número, etiqueta o ícono (ver estados semánticos abajo).
+-->
+<resources>
+
+    <!-- ═══ Roles Material 3 — paleta de marca ═══ -->
+    <color name="cau_primary">#FF7845</color>
+    <color name="cau_primary_variant">#C43C09</color>
+    <color name="cau_on_primary">#0C0E0D</color>
+
+    <color name="cau_background">#0C0E0D</color>
+    <color name="cau_on_background">#F5F3EF</color>
+
+    <color name="cau_surface">#161A18</color>
+    <color name="cau_surface_variant">#1E2321</color>
+    <color name="cau_on_surface">#F5F3EF</color>
+    <color name="cau_on_surface_muted">#8A93A0</color>
+
+    <color name="cau_outline">#2A302D</color>
+    <color name="cau_outline_variant">#3A413D</color>
+
+    <!-- ═══ Estados semánticos — Material no trae "éxito" ═══ -->
+    <!-- Cobrado, liquidado, pago al día -->
+    <color name="cau_exito">#3DDC84</color>
+    <color name="cau_on_exito">#0C0E0D</color>
+    <!-- Pendiente, sin GPS -->
+    <color name="cau_atencion">#FFB020</color>
+    <color name="cau_on_atencion">#0C0E0D</color>
+    <!-- Recaudado, informativo -->
+    <color name="cau_info">#4A9EFF</color>
+    <color name="cau_on_info">#0C0E0D</color>
+    <!-- Vencido, eliminar, destructivo -->
+    <color name="cau_peligro">#FF4D4D</color>
+    <color name="cau_on_peligro">#F5F3EF</color>
+
+    <!-- ═══ Modo Sol — mismo tema, más contraste. Ver ThemeOverlay.ConvAU.Sol ═══ -->
+    <color name="cau_sol_background">#000000</color>
+    <color name="cau_sol_surface">#0A0A0A</color>
+    <color name="cau_sol_on_surface">#FFFFFF</color>
+    <color name="cau_sol_primary">#FF8A5C</color>
+
+</resources>
