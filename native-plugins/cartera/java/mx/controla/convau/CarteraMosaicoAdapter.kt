@@ -52,6 +52,13 @@ class CarteraMosaicoAdapter(
         private val barraSalud = v.findViewById<View>(R.id.crTileBarraSalud)
         private val badgeAdvertencia = v.findViewById<TextView>(R.id.crTileBadgeAdvertencia)
 
+        /** Referencia al listener de la LLAMADA ANTERIOR de bind() sobre
+         *  esta misma vista reciclada — ver el comentario largo en
+         *  bind() sobre el bug real que esto corrige: acumulación de
+         *  listeners vivos que nunca se removían al inicio de un
+         *  nuevo bind(), solo al dispararse ellos mismos con éxito. */
+        private var listenerActivo: android.view.ViewTreeObserver.OnGlobalLayoutListener? = null
+
         fun bind(grupo: GrupoZona, onAbrirZona: (GrupoZona) -> Unit) {
             nombre.text = grupo.zonaTitulo
             val vencidosTexto = if (grupo.hasVencidos) " · venc." else ""
@@ -95,14 +102,37 @@ class CarteraMosaicoAdapter(
             // garantiza la condición en su primera invocación, así que
             // remover tras el primer disparo sin verificar sería el
             // mismo error con otro nombre.
-            val zonaKeyDeEstaLlamada = grupo.zonaKey
+            //
+            // SEGUNDO BUG REAL, CONFIRMADO EN CAMPO Y CORREGIDO: el
+            // listener anterior de esta MISMA vista reciclada nunca se
+            // removía AL INICIO de un nuevo bind() — solo se removía
+            // a sí mismo cuando llegaba a dispararse con éxito. Si
+            // bind() se llamaba varias veces sobre la misma vista
+            // antes de que el primer listener alcanzara a dispararse
+            // (renderizado masivo del mosaico con decenas de tiles a
+            // la vez, o una actualización de Firebase llegando antes
+            // de que el layout anterior terminara de asentarse), se
+            // acumulaban VARIOS listeners vivos sobre la misma vista.
+            // Al asentarse el layout, todos disparaban en cascada,
+            // cada uno midiendo itemView.height (que podía haber
+            // cambiado por el efecto de los anteriores) y aplicando su
+            // propio cálculo — el resultado observado en campo era
+            // consistente con este crecimiento acumulado: todas las
+            // barras terminaban llenas al 100%, sin importar el pct
+            // real de cada zona (confirmado comparando contra la
+            // pantalla normal de Clientes, donde las mismas zonas
+            // apenas muestran barra — zonas sanas, pct real bajo).
             val vto = itemView.viewTreeObserver
+            listenerActivo?.let { if (vto.isAlive) vto.removeOnGlobalLayoutListener(it) }
+            val zonaKeyDeEstaLlamada = grupo.zonaKey
             val listener = object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
                 override fun onGlobalLayout() {
                     // El ViewHolder pudo reciclarse para otro grupo
                     // entre pases de layout — misma verificación de
                     // identidad ya usada, ahora dentro del listener en
-                    // vez de una sola vez.
+                    // vez de una sola vez. Con la remoción explícita
+                    // de arriba, esto ya es una segunda capa de
+                    // seguridad, no la única defensa.
                     if (itemView.tag != zonaKeyDeEstaLlamada) {
                         if (vto.isAlive) vto.removeOnGlobalLayoutListener(this)
                         return
@@ -119,6 +149,7 @@ class CarteraMosaicoAdapter(
                     if (vto.isAlive) vto.removeOnGlobalLayoutListener(this)
                 }
             }
+            listenerActivo = listener
             vto.addOnGlobalLayoutListener(listener)
             itemView.tag = zonaKeyDeEstaLlamada
 
