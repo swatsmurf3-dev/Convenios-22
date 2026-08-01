@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Naranja de marca cuando la pestaña está activa, gris apagado
+     cuando no. Un solo acento en toda la app. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="@color/cau_primary" android:state_checked="true" />
+    <item android:color="@color/cau_on_surface_muted" />
+</selector>

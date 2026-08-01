@@ -68,6 +68,10 @@ class HoySheet : AppCompatActivity() {
             }
         }
 
+        /** ¿Ya hay una pantalla Hoy viva? Lo consulta el plugin para
+         *  repintar en vez de abrir otra encima. */
+        fun yaEstaAbierta(): Boolean = instanciaAbierta?.estaViva() == true
+
         fun cerrarSiEstaAbierta() {
             instanciaAbierta?.runOnUiThread { instanciaAbierta?.finish() }
         }
@@ -117,6 +121,10 @@ class HoySheet : AppCompatActivity() {
 
         val toolbar = findViewById<MaterialToolbar>(R.id.hyToolbar)
         toolbar.setNavigationOnClickListener { finish() }
+
+        // El menú nativo. Antes vivía en el HTML y cualquier pantalla
+        // nativa lo tapaba — ver el comentario largo en ShellNav.kt.
+        ShellNav.instalar(this, ShellNav.TAB_HOY, true)
 
         // Línea perforada del boleto del día — 20 puntos, mismo
         // mecanismo que ya usa LoginSheet.kt (un layout estático no
@@ -224,7 +232,16 @@ class HoySheet : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        if (instanciaAbierta === this) instanciaAbierta = null
+        if (instanciaAbierta === this) {
+            instanciaAbierta = null
+            // Avisa a JS que esta pantalla ya no está: sin esto, JS
+            // seguiría creyendo que sigue abierta y volver a tocar
+            // "Hoy" no la reabriría.
+            HoySheetPlugin.emitirEvento("hoyCerrada", JSObject())
+        }
         super.onDestroy()
     }
+
+    /** Para que el plugin no apile una Activity encima de otra. */
+    fun estaViva(): Boolean = !isFinishing && !isDestroyed
 }

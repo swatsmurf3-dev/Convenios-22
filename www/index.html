@@ -2609,6 +2609,7 @@ onAuthStateChanged(auth, user=>{
     // respondido con error. Ahora la única fuente de verdad es esta
     // bandera, escrita por el propio onAuthStateChanged de Firebase.
     window.__convauSesion = true;
+    _activarMenuNativo('hoy');
     // Usuario autenticado — mostrar app
     document.getElementById('login-screen').classList.add('hidden');
     document.getElementById('app-root').classList.remove('hidden');
@@ -2625,7 +2626,11 @@ onAuthStateChanged(auth, user=>{
       syncBadge('sync', `Mostrando datos guardados (${antig}) mientras hay señal…`);
       document.getElementById('loading-screen').classList.add('fade-out');
       setTimeout(()=>{ document.getElementById('loading-screen').style.display='none'; }, 350);
-      renderHoy();
+      // Con Hoy nativa NO se pinta el HTML para taparlo después: se
+      // abre la nativa directo, ya con los datos del caché. Mismo
+      // criterio que Login y Cartera.
+      if(_hoyEsNativa()) _abrirHoyNativaAlArrancar();
+      else renderHoy();
     }
 
     // Iniciar listener de datos
@@ -2654,6 +2659,7 @@ onAuthStateChanged(auth, user=>{
         }
       }
       if(window._actualizarHoyNativa) window._actualizarHoyNativa();
+      _abrirHoyNativaAlArrancar();
       // Si Cartera nativa está activa, no se re-pinta el HTML viejo en
       // cada actualización — pero SÍ se le reenvían los datos nuevos a
       // la pantalla nativa, que es lo que el gestor está viendo.
@@ -2697,6 +2703,7 @@ onAuthStateChanged(auth, user=>{
     // sesión persistida (que es asíncrona, toma cientos de ms reales
     // — ver el comentario largo en _abrirLoginNativoAlArrancar()).
     window.__convauSesion = false;
+    _ocultarMenuNativo();
     if(unsubDB){ unsubDB(); unsubDB=null; }
     if(unsubZONAS){ unsubZONAS(); unsubZONAS=null; }
     if(unsubPLANTILLAS){ unsubPLANTILLAS(); unsubPLANTILLAS=null; }
@@ -2817,20 +2824,47 @@ window.abrirLoginNativoOWeb = function(){
 // que ya esté listo en este instante — se mantiene el mismo reintento
 // breve que antes, mismo espíritu que el sondeo ya usado y confirmado
 // en LoginSheet.kt.
+// CORREGIDO — bug real en campo: "el login sigue abriendo el HTML
+// primero". El respaldo de 3 segundos revelaba el HTML y ahí se
+// quedaba PARA SIEMPRE, aunque el plugin nativo apareciera un instante
+// después. Y como el botón "Entrar" del HTML también llama a
+// abrirLoginNativoOWeb(), al tocarlo la hoja nativa sí salía — de ahí
+// el síntoma exacto: HTML primero, nativo después.
+//
+// No puedo medir desde aquí en qué milisegundo exacto Capacitor
+// termina de inyectar window.Capacitor.Plugins en tu dispositivo, así
+// que en vez de adivinar el número correcto, el reintento ya no se
+// rinde: sigue vigilando hasta 30 s y, en cuanto el plugin aparece,
+// vuelve a ocultar el HTML y abre la hoja nativa. El respaldo de 3 s
+// se conserva solo para que no te quedes mirando una pantalla en
+// negro mientras tanto.
+let _loginNativoYaPedido = false;
+
 function _abrirLoginNativoAlArrancar(){
+  _loginNativoYaPedido = false;
   let intentos = 0;
+  const TOPE_RESPALDO = 20;   // ~3 s: se revela el HTML para no dejar negro
+  const TOPE_TOTAL    = 200;  // ~30 s: hasta cuándo se sigue vigilando
+
   const intentar = ()=>{
+    // Si ya hay sesión, esto dejó de importar.
+    if(window.__convauSesion === true) return;
+
     const LS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LoginSheetPlugin;
-    if(LS){ window.abrirLoginNativoOWeb(); return; }
+    if(LS && !_loginNativoYaPedido){
+      _loginNativoYaPedido = true;
+      // El plugin pudo aparecer DESPUÉS de que el respaldo revelara el
+      // HTML: se vuelve a ocultar antes de abrir la hoja.
+      document.getElementById('login-screen').classList.add('hidden');
+      window.abrirLoginNativoOWeb();
+      return;
+    }
+
     intentos++;
-    if(intentos < 20){ setTimeout(intentar, 150); return; }
-    // Tope alcanzado (~3s): el plugin nunca apareció. Con el HTML
-    // OCULTO por defecto (ver la rama else de onAuthStateChanged —
-    // ya no se muestra incondicionalmente antes de intentar la hoja
-    // nativa), si no se revela aquí como respaldo, el gestor se
-    // quedaría sin NINGUNA pantalla de login visible. Se revela
-    // explícitamente en vez de asumirlo.
-    document.getElementById('login-screen').classList.remove('hidden');
+    if(intentos === TOPE_RESPALDO){
+      document.getElementById('login-screen').classList.remove('hidden');
+    }
+    if(intentos < TOPE_TOTAL) setTimeout(intentar, 150);
   };
   intentar();
 }
@@ -2935,6 +2969,7 @@ window.showView=function(v){
     if(el) el.classList.toggle('active',n===v);
   });
   document.getElementById('view-'+v).classList.add('active');
+  _marcarPestanaNativa(v);
   if(window._cerrarMenuCliente) window._cerrarMenuCliente();
   if(v==='hoy'){
     // Mismo criterio ya confirmado en Login y Cartera: si la pantalla
@@ -5528,6 +5563,68 @@ async function _construirRuta(pendientes, zonaLabel){
 }
 
 
+
+// ══════════════════════════════════════════════════════════════════
+// MENÚ NATIVO — el menú deja de vivir en el HTML
+// ══════════════════════════════════════════════════════════════════
+// Bug real reportado en campo: al abrir cualquier pantalla nativa el
+// menú desaparecía y había que dar atrás para recuperarlo. No era un
+// olvido: cada pantalla nativa es una Activity que se abre ENCIMA del
+// WebView, y #mobile-nav vive DENTRO del WebView. Todo lo nativo lo
+// tapaba por definición, y no había arreglo posible sin sacar el menú
+// del HTML.
+//
+// Ahora el menú es un BottomNavigationView de Android incluido en cada
+// pantalla nativa Y en el contenedor del WebView. Cuando el menú
+// nativo está disponible, #mobile-nav se oculta para no tener dos.
+//
+// Kotlin NO navega por su cuenta: emite "navegar" y aquí se resuelve
+// con el showView() de siempre, que ya sabe qué pantallas existen y
+// cuáles son nativas. Una sola copia de ese mapa, no dos.
+
+function _menuEsNativo(){
+  return !!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ShellPlugin);
+}
+
+// Pestaña del menú -> vista de siempre. "cartera" entra por dashboard
+// porque esa es la fusión ya acordada (Dashboard + Clientes).
+const _TAB_A_VISTA = {hoy:'hoy', cartera:'dashboard', agenda:'calendario', ajustes:'ajustes'};
+const _VISTA_A_TAB = {hoy:'hoy', dashboard:'cartera', clientes:'cartera', calendario:'agenda', ajustes:'ajustes', nuevo:'nuevo'};
+
+window.navegarA = function(tab){
+  if(tab==='nuevo'){ window.abrirNuevoCliente(); return; }
+  const vista = _TAB_A_VISTA[tab];
+  if(vista) window.showView(vista);
+};
+
+let _menuNativoListo = false;
+
+function _activarMenuNativo(tab){
+  const SP = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ShellPlugin;
+  if(!SP) return;
+  const nav = document.getElementById('mobile-nav');
+  if(nav) nav.classList.add('hidden');
+  if(!_menuNativoListo){
+    _menuNativoListo = true;
+    SP.addListener('navegar', d=>{ window.navegarA(d && d.tab); });
+  }
+  SP.activarMenuNativo({tab: tab||'hoy'});
+}
+
+function _ocultarMenuNativo(){
+  const SP = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ShellPlugin;
+  if(SP) SP.ocultarMenuNativo();
+}
+
+/** El menú marca la pestaña correcta aunque la navegación la haya
+ *  iniciado el HTML (por ejemplo "ver los vencidos" desde Hoy). */
+function _marcarPestanaNativa(vista){
+  const SP = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ShellPlugin;
+  if(!SP) return;
+  const tab = _VISTA_A_TAB[vista];
+  if(tab) SP.marcarPestana({tab});
+}
+
 // ══════════════════════════════════════════════════════════════════
 // HOY NATIVA — puente JS. Pieza #1 del orden de migración.
 // ══════════════════════════════════════════════════════════════════
@@ -5694,6 +5791,15 @@ function _hoyContratoNativo(){
 }
 
 let _hoyListenersNativosListos=false;
+// CORREGIDO — bug real en campo: al entrar a la app se veía la pantalla
+// Hoy del HTML y había que tocar "Hoy" otra vez para que saliera la
+// nativa. Causa: _abrirHoyNativaSiCorresponde() solo se llamaba desde
+// showView('hoy'), y showView NUNCA corre al arrancar — la vista Hoy ya
+// viene marcada como activa en el HTML estático y renderHoy() se
+// dispara solo desde el listener de Firebase. Nadie pedía la nativa
+// hasta que tocabas la pestaña. Ahora también se pide en cuanto llegan
+// los primeros datos de Firebase (ver el listener onValue).
+let _hoyNativaPedida=false;
 
 function _abrirHoyNativaSiCorresponde(){
   const HS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.HoySheetPlugin;
@@ -5711,9 +5817,29 @@ function _abrirHoyNativaSiCorresponde(){
       hoyBusqueda=(d&&d.texto||'').trim().toLowerCase();
       window._actualizarHoyNativa();
     });
+    // La pantalla nativa se cerró con el botón atrás. Se repinta el
+    // HTML de Hoy para que lo que quede debajo no esté vacío ni viejo,
+    // y se libera la bandera para poder volver a abrirla.
+    HS.addListener('hoyCerrada', ()=>{
+      _hoyNativaPedida=false;
+      hoyBusqueda='';
+      renderHoy();
+    });
   }
 
+  _hoyNativaPedida=true;
+  // Si la Activity ya está abierta, mostrarHoy() del lado Kotlin
+  // repinta en vez de apilar otra encima — ver HoySheetPlugin.kt.
   HS.mostrarHoy(_hoyContratoNativo());
+}
+
+/** Se llama al llegar los primeros datos de Firebase, no solo al tocar la pestaña. */
+function _abrirHoyNativaAlArrancar(){
+  if(_hoyNativaPedida) return;
+  if(!_hoyEsNativa()) return;
+  const activa = document.querySelector('.view.active');
+  if(!activa || activa.id !== 'view-hoy') return;
+  _abrirHoyNativaSiCorresponde();
 }
 
 window._actualizarHoyNativa=function(){

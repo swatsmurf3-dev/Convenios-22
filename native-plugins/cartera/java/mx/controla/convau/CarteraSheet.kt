@@ -125,6 +125,9 @@ class CarteraSheet : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.cr_cartera)
 
+        // El menú nativo, el mismo de todas las pantallas — ver ShellNav.kt.
+        ShellNav.instalar(this, ShellNav.TAB_CARTERA, true)
+
         toolbar = findViewById(R.id.crToolbar)
         toolbar.setNavigationOnClickListener { finish() }
 

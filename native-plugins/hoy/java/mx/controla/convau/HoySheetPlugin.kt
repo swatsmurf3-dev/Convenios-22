@@ -115,6 +115,21 @@ class HoySheetPlugin : Plugin() {
             return
         }
 
+        // Si la pantalla ya está abierta, se REPINTA en vez de apilar
+        // otra Activity encima. Sin esto, cada vez que se tocara "Hoy"
+        // se acumularía una pantalla más en la pila y el botón atrás
+        // tendría que recorrerlas todas.
+        if (HoySheet.yaEstaAbierta()) {
+            HoySheet.actualizarSiEstaAbierta(
+                cabeceraJson,
+                call.getString("seccionesJson") ?: "[]",
+                call.getString("vacioJson") ?: "",
+                call.getString("textoMas") ?: ""
+            )
+            call.resolve()
+            return
+        }
+
         val intent = Intent(act, HoySheet::class.java).apply {
             putExtra(HoySheet.EXTRA_CABECERA_JSON, cabeceraJson)
             putExtra(HoySheet.EXTRA_SECCIONES_JSON, call.getString("seccionesJson") ?: "[]")

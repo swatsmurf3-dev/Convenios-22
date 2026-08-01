@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  EL MENÚ NATIVO — una sola definición, incluida con <include> en
+  TODAS las pantallas de nivel superior.
+
+  Este archivo existe por un problema real reportado en campo: al
+  abrir una pantalla nativa el menú desaparecía y había que dar atrás
+  para recuperarlo. La causa era estructural, no un olvido: cada
+  pantalla nativa es una Activity que se abre ENCIMA del WebView, y el
+  menú de siempre vivía DENTRO del WebView (el #mobile-nav del HTML).
+  Cualquier cosa nativa lo tapaba por definición.
+
+  La corrección es que el menú deje de ser HTML. Al incluirse en cada
+  pantalla nativa Y en el contenedor del WebView, el menú ya nunca
+  desaparece: siempre es el mismo componente de Android, pintado por
+  la pantalla que estés viendo.
+-->
+<com.google.android.material.bottomnavigation.BottomNavigationView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/shellNav"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/cau_surface"
+    app:elevation="12dp"
+    app:menu="@menu/sh_nav"
+    app:labelVisibilityMode="labeled"
+    app:itemIconTint="@drawable/sh_nav_color"
+    app:itemTextColor="@drawable/sh_nav_color" />

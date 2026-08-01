@@ -264,7 +264,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:paddingHorizontal="12dp"
-        android:paddingBottom="16dp"
+        android:paddingBottom="86dp"
         android:clipToPadding="false"
         app:layout_constraintTop_toBottomOf="@id/crBloqueCompartido"
         app:layout_constraintBottom_toBottomOf="parent" />
@@ -285,7 +285,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:paddingHorizontal="12dp"
-            android:paddingBottom="16dp"
+            android:paddingBottom="86dp"
             android:clipToPadding="false" />
 
         <!-- Nivel 2: dentro de una zona — barra propia + chips propios + lista.
@@ -360,12 +360,21 @@
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:paddingHorizontal="12dp"
-                android:paddingBottom="16dp"
+                android:paddingBottom="86dp"
                 android:clipToPadding="false"
                 app:layout_constraintTop_toBottomOf="@id/crZonaSubFiltros"
                 app:layout_constraintBottom_toBottomOf="parent" />
 
-        </androidx.constraintlayout.widget.ConstraintLayout>
+            <!-- El menú nativo. Mismo archivo en todas las pantallas. -->
+    <include
+        layout="@layout/sh_nav"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>
 
     </FrameLayout>
 
@@ -394,5 +403,14 @@
             android:textColor="@color/cau_on_surface_muted"
             tools:text="Ningún cliente cumple los filtros activos." />
     </LinearLayout>
+
+    <!-- El menú nativo. Mismo archivo en todas las pantallas. -->
+    <include
+        layout="@layout/sh_nav"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>
