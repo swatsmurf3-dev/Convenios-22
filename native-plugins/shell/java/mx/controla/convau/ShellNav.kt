@@ -80,13 +80,41 @@ object ShellNav {
     fun instalar(activity: Activity, tabPropia: String, cerrarAlNavegar: Boolean) {
         val nav = activity.findViewById<View>(R.id.shellNav) as? BottomNavigationView ?: return
 
+        // CORREGIDO — rebote real en campo ("selecciono cartera, luego
+        // nuevo y se regresa a cartera"). instalar() se llama muchas
+        // veces sobre el MISMO menú (cada showView() del HTML lo
+        // reinstala para marcar la pestaña correcta). En la segunda
+        // llamada en adelante, el listener de la llamada ANTERIOR seguía
+        // enganchado cuando se movía la selección — y mover la selección
+        // por código dispara el listener igual que un dedo. Ese listener
+        // viejo veía "destino distinto al mío", emitía navegar, JS
+        // navegaba, showView reinstalaba, se volvía a mover la selección,
+        // y otra vez. El menú se navegaba solo.
+        //
+        // Se apaga ANTES de tocar la selección y se vuelve a enganchar
+        // después. Así mover la pestaña por código nunca se confunde con
+        // un toque del gestor.
+        nav.setOnItemSelectedListener(null)
+        nav.setOnItemReselectedListener(null)
+
         tabActual = tabPropia
-        // setOnItemSelectedListener DESPUÉS de marcar la pestaña, o
-        // marcarla dispara el listener y navega sola nada más abrir.
-        nav.selectedItemId = idDeTab(tabPropia)
+        val idPropio = idDeTab(tabPropia)
+        if (nav.selectedItemId != idPropio) nav.selectedItemId = idPropio
 
         nav.setOnItemSelectedListener { item ->
             val destino = tabDeId(item.itemId)
+
+            // "Nuevo" es una ACCIÓN, no un destino: abre el formulario y
+            // la pestaña marcada debe quedarse donde estaba. Devolver
+            // false le dice al menú que no la marque — si se marcara,
+            // al cerrar el formulario el menú diría "Nuevo" mientras la
+            // pantalla muestra otra cosa.
+            if (destino == TAB_NUEVO) {
+                ShellPlugin.emitirNavegar(destino)
+                if (cerrarAlNavegar) activity.finish()
+                return@setOnItemSelectedListener false
+            }
+
             if (destino == tabPropia) return@setOnItemSelectedListener true
 
             tabActual = destino

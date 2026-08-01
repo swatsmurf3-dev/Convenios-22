@@ -2437,6 +2437,10 @@ const PLREF = ref(db,'plantillasMensajes');
 let DB = {};   // fbKey -> cliente
 window.DB = DB; // puente: los módulos IA (archivos .js aparte, fuera de este <script type="module">) leen window.DB
 let ZONAS = []; // array of zone strings
+// Apertura automática de Hoy al arrancar: una sola vez por sesión.
+// Se declara aquí arriba porque onAuthStateChanged la repone al cerrar
+// sesión, y ese código vive antes que el bloque de Hoy.
+let _hoyArranqueHecho = false;
 let PLANTILLAS = {}; // plantillas de WhatsApp personalizadas (por tipo)
 let unsubDB = null; // listener reference
 let unsubZONAS = null;
@@ -2703,6 +2707,10 @@ onAuthStateChanged(auth, user=>{
     // sesión persistida (que es asíncrona, toma cientos de ms reales
     // — ver el comentario largo en _abrirLoginNativoAlArrancar()).
     window.__convauSesion = false;
+    // Se repone solo aquí: al cerrar sesión empieza una sesión nueva y
+    // Hoy debe volver a abrirse sola al entrar. En cualquier otro punto
+    // reponerla causaba que Hoy se reabriera encima de otra pantalla.
+    _hoyArranqueHecho = false;
     _ocultarMenuNativo();
     if(unsubDB){ unsubDB(); unsubDB=null; }
     if(unsubZONAS){ unsubZONAS(); unsubZONAS=null; }
@@ -5610,7 +5618,10 @@ function _menuEsNativo(){
 // Pestaña del menú -> vista de siempre. "cartera" entra por dashboard
 // porque esa es la fusión ya acordada (Dashboard + Clientes).
 const _TAB_A_VISTA = {hoy:'hoy', cartera:'dashboard', agenda:'calendario', ajustes:'ajustes'};
-const _VISTA_A_TAB = {hoy:'hoy', dashboard:'cartera', clientes:'cartera', calendario:'agenda', ajustes:'ajustes', nuevo:'nuevo'};
+// 'nuevo' NO aparece aquí a propósito: es una acción, no un destino. Si
+// showView('nuevo') marcara esa pestaña, al cerrar el formulario el menú
+// seguiría diciendo "Nuevo" con otra pantalla enfrente.
+const _VISTA_A_TAB = {hoy:'hoy', dashboard:'cartera', clientes:'cartera', calendario:'agenda', ajustes:'ajustes'};
 
 window.navegarA = function(tab){
   if(tab==='nuevo'){ window.abrirNuevoCliente(); return; }
@@ -5846,6 +5857,9 @@ function _abrirHoyNativaSiCorresponde(){
       hoyBusqueda='';
       renderHoy();
     });
+    // OJO: aquí NO se toca _hoyArranqueHecho. Ver el comentario de
+    // _abrirHoyNativaAlArrancar() — reponerlo aquí es justo lo que
+    // provocaba que Hoy se reabriera sola encima de otra pantalla.
   }
 
   _hoyNativaPedida=true;
@@ -5855,11 +5869,30 @@ function _abrirHoyNativaSiCorresponde(){
 }
 
 /** Se llama al llegar los primeros datos de Firebase, no solo al tocar la pestaña. */
+// CORREGIDO — segunda causa del rebote en campo, y la que de verdad te
+// regresaba a Hoy. Esta función se llama en CADA snapshot de Firebase, y
+// se protegía con _hoyNativaPedida... que el listener 'hoyCerrada' pone
+// en false al cerrarse la pantalla.
+//
+// Secuencia exacta: estás en Hoy y tocas "Nuevo". HoySheet se cierra
+// (así navega el menú) -> 'hoyCerrada' repone la bandera en false. Pero
+// showView() nunca corrió, porque Nuevo es una hoja, no una vista: la
+// vista activa del HTML SIGUE siendo view-hoy. Entonces el siguiente
+// snapshot de Firebase —que llega solo, sin que hagas nada— cumplía las
+// tres condiciones y volvía a abrir Hoy ENCIMA del formulario de nuevo
+// cliente. Se veía como si el menú te rebotara.
+//
+// La corrección separa las dos cosas que la misma bandera estaba
+// haciendo: _hoyNativaPedida sirve para saber si la pantalla está
+// abierta (y hay que repintarla), mientras que _hoyArranqueHecho es la
+// apertura automática del arranque y ocurre UNA sola vez por sesión.
+// Después de eso, Hoy solo se abre si la pides tú.
 function _abrirHoyNativaAlArrancar(){
-  if(_hoyNativaPedida) return;
+  if(_hoyArranqueHecho) return;
   if(!_hoyEsNativa()) return;
   const activa = document.querySelector('.view.active');
   if(!activa || activa.id !== 'view-hoy') return;
+  _hoyArranqueHecho=true;
   _abrirHoyNativaSiCorresponde();
 }
 

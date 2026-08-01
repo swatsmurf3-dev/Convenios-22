@@ -1,4 +1,4 @@
-const CACHE = 'convau-v76-fix-calendario';
+const CACHE = 'convau-v79-directos-evidencia';
 // OJO: cache.addAll() es ATÓMICO. Si UN solo recurso devuelve 404, rechaza toda la promesa,
 // el service worker NO se instala y, sin service worker, Chrome no ofrece "Instalar aplicación"
 // sino solo "Agregar a pantalla de inicio" (un acceso directo).

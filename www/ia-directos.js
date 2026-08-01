@@ -825,19 +825,38 @@ renderDirConsecuenciasCheck();
 // A diferencia de ANGULOS_IA (que referencia cuota/día de pago del cliente en DB), estos son
 // genéricos porque Mensajes Directos no tiene esos datos. Todos apuntan a sonar como aliado
 // que ayuda a encontrar la salida, nunca como quien viene a exigir o presionar.
+// ── ÁNGULOS — en qué se apoya el mensaje ──
+// Reescritos sobre evidencia publicada de cobranza, no sobre folclore de
+// ventas. Fuentes principales: Dewies et al. (2022), ensayo de campo en
+// Rotterdam con 3,330 deudores, y Holzmeister et al. (2022), 76,000
+// clientes de una agencia de cobranza europea.
+//
+// Lo que esa evidencia respalda y aquí se usa:
+//  · Bajo estrechez económica, quien debe rara vez puede pagar completo:
+//    el objetivo útil del mensaje es que CONTACTE, no que pague hoy.
+//  · Quien debe se ve a sí mismo como de un bando distinto al del
+//    acreedor, y eso encarece mentalmente responder. Disolver ese "ellos
+//    y nosotros" es de las adaptaciones con más efecto.
+//  · Reducir el esfuerzo de responder (a quién, cuándo, con qué a la
+//    mano) mueve más que agregar razones para pagar.
+//
+// Lo que la misma evidencia DESACONSEJA y por eso no vas a encontrar
+// aquí: comparaciones con otros clientes ("la mayoría ya se puso al
+// corriente"). En el ensayo de 76,000 personas, los nudges de norma
+// social y de disuasión no solo no funcionaron: rindieron PEOR que la
+// carta original de la agencia.
 const ANGULOS_DIR = [
-  'Apóyate sobre todo en sonar como aliado que busca la salida más fácil para ella, no como quien viene a exigir.',
-  'Apóyate sobre todo en una pregunta abierta y concreta (qué tanto puede cubrir, o cuándo le acomoda) en vez de una exigencia cerrada.',
+  'Apóyate sobre todo en bajar el costo de contestar: que responder sea lo más fácil del día, no un trámite que hay que preparar.',
+  'Apóyate sobre todo en borrar la distancia de "usted allá, yo acá": háblale como quien ya está de su lado del problema. DEMUÉSTRALO con la forma de tratarlo, jamás con la palabra "juntos" ni frases de equipo.',
   'Apóyate sobre todo en reconocer que puede haber una razón detrás del atraso, sin asumir cuál, antes de pedir la acción.',
   'Apóyate sobre todo en ofrecer un paso pequeño y concreto hoy (una respuesta, un abono parcial) en vez de pedir la solución completa de una vez.',
-  'Apóyate sobre todo en dejarle claro que hay más de un camino para resolverlo, y que ella elige cuál le acomoda.',
-  'Apóyate sobre todo en devolverle el control sobre el abono de hoy: que sea ella quien decida cuánto puede cubrir en este momento, no que tú le impongas una cifra — nunca sobre el plazo o plan, eso no se decide en el mensaje.',
+  'Apóyate sobre todo en dejarle claro que hay más de un camino para resolverlo, y que él elige cuál le acomoda.',
+  'Apóyate sobre todo en devolverle el control sobre el abono de hoy: que sea él quien decida cuánto puede cubrir en este momento, no que tú le impongas una cifra — nunca sobre el plazo o plan, eso no se decide en el mensaje.',
   'Apóyate sobre todo en un primer "sí" fácil (confirmar que recibió el mensaje o que el horario le acomoda) antes de pedir el compromiso de pago.',
-  'Apóyate sobre todo en cerrar con calidez, dejando la puerta abierta a que responda, en vez de un cierre que se sienta a punto final.',
   'Apóyate sobre todo en reflejar con sus propias palabras lo que ya sabes de su situación, sin sumar nada nuevo, para que sienta que de verdad se le escucha.',
-  'Apóyate sobre todo en presentar resolverlo hoy como un alivio y una comodidad para ella, nunca como una urgencia impuesta por ti.',
-  'Apóyate sobre todo en ofrecerte activamente a ayudarle a encontrar la opción que más le acomode, en vez de solo pedir que pague.',
-  'Apóyate sobre todo en la cercanía humana genuina: trátala como persona antes que como cuenta, sin que se sienta a un trámite.'
+  'Apóyate sobre todo en que hablar contigo no le cuesta nada ni lo compromete a nada: quitarle el miedo a contestar es lo que abre la conversación.',
+  'Apóyate sobre todo en presentar resolverlo hoy como un alivio y una comodidad para él, nunca como una urgencia impuesta por ti.',
+  'Apóyate sobre todo en la cercanía humana genuina: trátalo como persona antes que como cuenta, sin que se sienta a un trámite.'
 ];
 function obtenerAnguloDir(){
   return ANGULOS_DIR[Math.floor(Math.random()*ANGULOS_DIR.length)];
@@ -897,9 +916,22 @@ const OBJECIONES_DIR = [
   '"Ya pagué / no debo eso" → No lo contradigas; agradécele el dato, pídele con amabilidad que te comparta su comprobante o los detalles para revisarlo, y deja la puerta abierta a aclararlo juntos.',
   '"No puedo pagar todo junto" → Es una oportunidad, no un rechazo: ofrécele dividir o abonar por partes según lo que le acomode, presentándolo como la salida que le quita el peso de juntar el total de golpe.'
 ];
-function obtenerObjecionesDir(){
-  // Se rotan 3 de las 5 para variar el énfasis sin saturar el prompt.
-  const barajado = [...OBJECIONES_DIR].sort(()=>Math.random()-0.5).slice(0,3);
+// CORREGIDO — misma clase de contradicción que ya se había arreglado en
+// obtenerBeneficiosDir(), pero aquí seguía viva: tres de los cinco
+// manejadores ("abone lo que sí pueda hoy", "pídele un paso concreto
+// ahora", "ofrécele dividir o abonar por partes") empujan a pagar HOY, y
+// se inyectaban sin mirar el objetivo. Con objetivo 'conteste' o
+// 'agendar', el prompt decía a la vez "NO exijas cantidades ni pago
+// inmediato" y "reorienta a que abone lo que pueda". El modelo queda
+// eligiendo entre dos órdenes opuestas, y lo que sale es tibio.
+const _RX_OBJ_EMPUJA_PAGO = /abon|dividir|por partes|paso concreto ahora/i;
+function obtenerObjecionesDir(objetivo){
+  const pool = (objetivo && objetivo!=='pago')
+    ? OBJECIONES_DIR.filter(o=>!_RX_OBJ_EMPUJA_PAGO.test(o))
+    : OBJECIONES_DIR;
+  const base = pool.length ? pool : OBJECIONES_DIR;
+  // Se rotan hasta 3 para variar el énfasis sin saturar el prompt.
+  const barajado = [...base].sort(()=>Math.random()-0.5).slice(0,3);
   return '[SI EL CLIENTE PONE UNA EXCUSA — CÓMO MANEJARLA] Solo si en el detalle o el contexto aparece una de estas objeciones, aplícala; si no, ignóralas. Nunca suenes a que rebates: reconoce primero, luego reorienta.\n- '+barajado.join('\n- ');
 }
 const BENEFICIOS_DIR = [
@@ -918,12 +950,20 @@ function obtenerBeneficiosDir(permitirConsecuencias){
   const barajado = [...(_pool.length?_pool:BENEFICIOS_DIR)].sort(()=>Math.random()-0.5).slice(0,3);
   return '[BENEFICIOS REALES QUE MUEVEN AL PAGO — úsalos para dar RAZONES de peso, sin exagerar ni inventar] Elige el que encaje con el caso y teje UNO SOLO, si es que cabe en el presupuesto (nunca los enumeres):\n- '+barajado.join('\n- ');
 }
+// ── CIERRES — la única cosa que se le pide ──
+// Ordenados de menor a mayor esfuerzo para quien contesta. Preguntar
+// "¿cuánto puede abonar?" obliga a hacer cuentas, comprometerse y
+// admitir hasta dónde alcanza: es la petición más cara del repertorio y
+// la razón más común de que nadie conteste. Sigue disponible, pero deja
+// de ser el default.
 const CIERRES_DIR = [
-  'Cierra pidiendo un compromiso concreto para HOY (un abono, una respuesta con cantidad, una hora para llamar), no una promesa vaga a futuro.',
-  'Ofrece dos caminos claros entre los que elegir (ej. "¿lo abona hoy o prefiere que le marque para verlo?"), nunca todo-o-nada, para que le sea fácil decir que sí a alguno.',
+  'Cierra con una pregunta de una sola palabra de respuesta (¿sí o no?, ¿hoy o mañana?, ¿mañana o tarde?). Que contestar cueste un toque.',
+  'Ofrece dos caminos claros entre los que elegir (ej. "¿lo vemos hoy o le marco mañana?"), nunca todo-o-nada, para que le sea fácil decir que sí a alguno.',
   'Busca un primer "sí" fácil: que confirme que recibió el mensaje o que un horario le acomoda, para abrir la puerta al compromiso de pago.',
+  'Cierra pidiendo permiso para hacer TÚ algo por él (revisar su cuenta, consultar una opción, pasar a verlo). Es lo más fácil de conceder que existe.',
+  'Deja clarísimo el siguiente paso y lo fácil que es darlo (a qué hora andas por ahí, qué necesita tener a la mano), para que no tenga que pensarlo.',
   'Da un motivo suave para actuar hoy y no después (que no se le acumule, que aproveche que estás disponible ahora para ayudarle), sin sonar a amenaza ni a urgencia impuesta.',
-  'Deja clarísimo el siguiente paso y lo fácil que es darlo (a dónde manda el abono, a qué hora lo esperas), para que no tenga que pensarlo demasiado.'
+  'Cierra pidiendo un compromiso concreto para HOY (un abono, una respuesta con cantidad, una hora para llamar), no una promesa vaga a futuro.'
 ];
 function obtenerCierreDir(){
   return CIERRES_DIR[Math.floor(Math.random()*CIERRES_DIR.length)];
@@ -939,25 +979,39 @@ function obtenerCierreDir(){
 // (estoy en domicilio, nadie atendió) encaminan hacia resolver la cuenta y ofrecen una salida.
 // Ninguno enuncia la intención; todos la demuestran. El ejemplo negativo va en el system prompt.
 const FEWSHOT_DIR = [
+  // ── CORTO · pregunta de entrada · cierre BINARIO DE HORARIO ──
+  // Ni una cifra, ni pregunta de cantidad: solo pide elegir entre dos ratos.
   {
     in: 'Genera el mensaje. (motivo: seguimiento sin respuesta; tono cercano; extensión: corto 2-3 líneas; alternativa: abono parcial; cliente: Sr. Martínez; gestor: Ángel)',
-    out: 'Don Martín, ¿cómo ha estado? Le escribe Ángel, de Controla Mx, que lleva su cuenta con Banco Azteca. Ando por su zona y quería ver cómo va su semana y si hoy podemos avanzar con su cuenta; no necesita juntar el total, con lo que traiga a la mano ya empieza a bajar el saldo y deja de acumular cargos. ¿Qué cantidad siente que podría abonar hoy, o le marco al rato para verlo?\nControla Mx | Gestor asignado'
+    out: '¿Alcanzó a ver mi mensaje de ayer, Sr. Martínez? Soy Ángel, de Controla Mx; llevo su cuenta de Banco Azteca. Nada más quiero apartarle un rato hoy para verlo con calma. ¿Le queda mejor en la mañana o ya por la tarde?\nControla Mx | Gestor asignado'
   },
+  // ── DETALLADO · reconocimiento primero · cierre de "SÍ FÁCIL" ──
+  // Lo único que pide hoy es que conteste. Y compromete ESFUERZO ("puedo
+  // gestionarle", "yo lo muevo"), nunca resultado: el gestor no autoriza planes.
   {
-    in: 'Genera el mensaje. (motivo: recordatorio de pago pendiente; tono empático; extensión: detallado 8-12 líneas; alternativa: abono parcial; cliente: Doña Rosa; gestor: Ángel)',
-    out: 'Doña Rosa, muy buen día. Fíjese que le he estado dando seguimiento a su crédito con Banco Azteca; soy Ángel, de Controla Mx, el gestor que lleva su cuenta.\n\nQuería contactarla de forma directa, porque su cuenta trae un pendiente y prefiero que lo veamos con calma antes de que se le siga sumando. Sé que en la semana el gasto se junta y a veces no alcanza para cubrir todo de una vez, y eso lo entiendo.\n\nPor eso le propongo algo sencillo: no tiene que juntar el total de golpe. Con un abono de lo que hoy alcance, ya empezamos a bajar el saldo y frena los intereses que se le acumulan encima; entre antes lo movamos, menos termina pagando. Además, mantener su cuenta al día le cuida su historial para cuando vuelva a necesitar un crédito.\n\n¿Qué cantidad siente que podría cubrir hoy? Dígame y de ahí partimos; si le late, ahorita mismo le paso los datos para que lo haga desde donde esté.\n\nQuedo pendiente de su mensaje.\nControla Mx | Gestor asignado'
+    in: 'Genera el mensaje. (motivo: recordatorio de pago pendiente; tono empático; extensión: detallado 8-12 líneas; alternativa: plan de pago; cliente: Doña Rosa; gestor: Ángel)',
+    out: 'Doña Rosa, buenas tardes. Fíjese que su cuenta lleva un rato sin movimiento y quise escribirle yo directo. Soy Ángel, de Controla Mx, el gestor asignado a su crédito con Banco Azteca.\n\nNo vengo a pedirle que junte todo de golpe. Si lo que se le complicó fue cubrirlo de una sola vez, puedo gestionarle que lo pendiente se reparta en partes que sí le acomoden. Los detalles los vemos usted y yo, y yo lo muevo por dentro; no le prometo de antemano cómo queda, pero sí que lo intento.\n\nMantener la cuenta al día también le cuida el historial para cuando vuelva a necesitar un crédito, y eso a la larga le sirve más de lo que parece.\n\nLo único que le pido hoy es que me conteste este mensaje, aunque sea con un "ya lo vi". Con eso ya sé que está y le puedo dar seguimiento.\nControla Mx | Gestor asignado'
   },
+  // ── NORMAL · situar el momento · cierre BINARIO DE CANAL ──
+  // Consecuencia real y permitida (intereses moratorios), sin amenaza inventada.
   {
-    in: 'Genera el mensaje. (motivo: estoy en su domicilio y no lo encontré; tono cercano; extensión: normal 4-6 líneas; alternativa: abono parcial; cliente: Sr. López; gestor: Ángel; el cliente antes dijo que "la próxima semana paga")',
-    out: 'Pasé a su domicilio hace un rato y no tuve suerte de encontrarlo, Sr. López. Le escribe Ángel, de Controla Mx, encargado de su cuenta con Banco Azteca. Fui ahorita pero no lo alcancé. Sé que me había comentado que la próxima semana, y por eso justo quería verlo hoy: si dejamos que avance, se le suman más intereses, y con un abono de lo que traiga ahora ya lo vamos frenando. ¿Qué cantidad le acomoda cubrir hoy, o prefiere que le marque en un rato para acordarlo?\nControla Mx | Gestor asignado'
+    in: 'Genera el mensaje. (motivo: estoy en su domicilio y no lo encontré; tono firme; extensión: normal 4-6 líneas; alternativa: abono parcial; cliente: Sr. López; gestor: Ángel; el cliente antes dijo que "la próxima semana paga")',
+    out: 'Pasé a su domicilio hace un rato y no lo encontré, Sr. López. Le escribe Ángel, de Controla Mx, encargado de su cuenta con Banco Azteca. Sé que me había dicho que la próxima semana; el detalle es que mientras tanto el atraso le sigue sumando intereses moratorios, y eso sí se le nota en el bolsillo. Con lo que traiga a la mano ya lo vamos frenando. Ando por su zona hasta las seis: ¿le caigo de vuelta o prefiere escribirme por aquí?\nControla Mx | Gestor asignado'
   },
+  // ── BREVE · identificación seca en línea aparte · cierre de TRES PALABRAS ──
+  // Esqueleto deliberadamente distinto a todos los demás: presentación
+  // aislada arriba y una sola pregunta corta abajo. Pide permiso, no dinero.
   {
-    in: 'Genera el mensaje. (motivo: recordatorio de pago pendiente; tono firme; extensión: normal 4-6 líneas; alternativa: liquidación; cliente: Sr. Ramírez; gestor: Ángel)',
-    out: '¿Qué tal, Sr. Ramírez? Le mando este mensaje para ver si hoy damos el primer paso con su cuenta. Soy Ángel, de Controla Mx, quien la lleva. Su crédito sigue con un pendiente y quiero ayudarle a cerrarlo de la mejor forma para usted. Si le interesa, puedo revisar si aplica algún beneficio por liquidar el total y dejar su cuenta saldada de una vez; cerrarla le libera el historial y le quita el tema de encima. Si prefiere ir por partes, también lo vemos. ¿Cómo le acomoda más, hoy mismo lo revisamos?\nControla Mx | Gestor asignado'
+    in: 'Genera el mensaje. (motivo: recordatorio de pago pendiente; tono formal; extensión: normal 4-6 líneas; alternativa: liquidación; cliente: Sr. Ramírez; gestor: Ángel)',
+    out: 'Ángel, de Controla Mx, gestor de su cuenta con Banco Azteca. Buen día, Sr. Ramírez.\n\nLe escribo porque su crédito sigue abierto y quiero ver si le conviene cerrarlo de una vez. Si me da luz verde, hoy mismo consulto si su cuenta califica para algún beneficio por liquidar. No le puedo prometer que salga, pero sí que lo reviso y le digo qué encontré.\n\n¿Se lo checo?\nControla Mx | Gestor asignado'
   },
+  // ── NORMAL · el asunto en dos palabras · ÚNICO que pide cantidad ──
+  // A propósito uno solo de los cinco. Antes los CINCO cerraban pidiendo una
+  // cifra, y por imitación salía siempre esa pregunta — la de mayor esfuerzo
+  // para quien contesta. Aquí queda disponible sin volver a ser el patrón.
   {
-    in: 'Genera el mensaje. (motivo: nadie atendió en el domicilio; tono formal; extensión: normal 4-6 líneas; alternativa: plan de pago; cliente: Sra. Gómez; gestor: Ángel)',
-    out: 'Doña Gómez, buen día. Acudí a su domicilio el día de hoy y no me fue posible localizarla. Le escribe Ángel, de Controla Mx, el gestor asignado a su cuenta con Banco Azteca. Me gustaría apoyarla a ponerse al corriente sin que le pese: podemos repartir lo pendiente en partes que se acomoden a usted, y así resolverlo con calma mientras mantiene su cuenta al día. ¿Le parece si lo dejamos acordado hoy? Dígame a qué hora le marco o escríbame usted.\nControla Mx | Gestor asignado'
+    in: 'Genera el mensaje. (motivo: nadie atendió en el domicilio; tono cercano; extensión: normal 4-6 líneas; alternativa: abono parcial; cliente: Sra. Gómez; gestor: Ángel)',
+    out: 'Su cuenta, Sra. Gómez: todavía estamos a tiempo de arreglarla por la vía fácil. Acudí hoy a su domicilio y no me fue posible localizarla; soy Ángel, de Controla Mx, el gestor asignado a su crédito con Banco Azteca. No necesita cubrir el total para empezar: con lo que hoy alcance ya deja de crecer. ¿Cuánto siente que podría abonar hoy?\nControla Mx | Gestor asignado'
   }
 ];
 function construirTurnosFewShotDir(userTurnReal){
@@ -1107,6 +1161,31 @@ Lo que más frena a una persona para contestar un mensaje de cobranza es no tene
 LÍMITES — no se cruzan: el abono NO liquida, NO regulariza por sí solo, NO detiene la gestión y NO cancela consecuencias; prohibido decirlo o insinuarlo. Solo comprometes tu ESFUERZO, jamás un resultado.`;
 }
 
+
+// ── LO QUE LE FACILITA CONTESTAR (bloque nuevo, exclusivo de v2) ──
+// Hueco real del prompt anterior: pedía la acción pero nunca decía a la
+// persona CÓMO darla. En el ensayo de Rotterdam (Dewies et al., 2022,
+// N=3,330), tres de las adaptaciones con más efecto fueron justamente
+// esas: dar el contacto directo del responsable en vez de un conmutador,
+// decir cuándo se le puede encontrar y qué necesita tener a la mano, y
+// poner la fecha concreta además de la relativa, para que nadie tenga
+// que pararse a calcularla. Los autores atribuyen buena parte del efecto
+// a haber bajado el trabajo administrativo que la carta le cargaba a
+// quien debe — no a haber sumado razones para pagar.
+//
+// La prohibición de comparaciones también es empírica: en el ensayo de
+// Holzmeister et al. (2022) con 76,000 clientes de una agencia de
+// cobranza, los mensajes de norma social y de disuasión no solo no
+// funcionaron, sino que rindieron peor que la carta original.
+function facilitarRespuestaDirV2(objetivo){
+  return `[LO QUE LE FACILITA CONTESTAR — es lo que decide si responde o no]
+- El siguiente paso tiene que caber en una frase y quedar claro sin releer. Si al terminar de leerlo tiene que preguntarse "¿y ahora qué hago?", el mensaje falló.
+- Escribe SIEMPRE el día concreto, no solo el relativo: "el jueves" en vez de "en dos días", "hoy en la tarde" en vez de "más al rato". Que no tenga que calcular nada, ni recordar calcularlo después. Saca el día real de [HOY].
+- Deja claro que te escribe A TI directo, no a un conmutador ni a un área. Que no tenga que explicarle su situación a un desconocido antes de que lo pasen con quien sí le puede resolver: esa sola barrera es de las que más frenan a la gente.
+- Si pides algo que requiera tener algo a la mano (un comprobante, un número), dilo con esas palabras y una sola vez.${objetivo==='pago' ? '\n- Si mencionas que puedes pasar, di en qué rato andas por su rumbo. Un ofrecimiento con hora se acepta; uno abierto se pospone.' : ''}
+- PROHIBIDO comparar con otras personas ("la mayoría de nuestros clientes ya se puso al corriente", "es el único que falta"). Está medido que ese tipo de comparación rinde PEOR que no decir nada, además de sonar a que se habla de él con terceros.`;
+}
+
 const CONTRAEJEMPLO_DIR_V2 = `[CONTRAEJEMPLO — ASÍ NO]
 "Buenas tardes, Sr. Ramírez. Soy Ángel de Controla Mx, gestor de su cuenta con Banco Azteca. Le informo que su cuenta presenta un atraso pendiente de regularizar. Puede realizar su pago en la aplicación o en tienda. Quedo atento a su respuesta. Controla Mx | Gestor asignado"
 Cumple todas las reglas y aun así no sirve: informa pero no convence, no hay una sola señal de que atrás haya una persona, no reconoce nada, no baja la barrera, no le da control y no le pregunta nada. Es un aviso, y un aviso se ignora. Tu mensaje tiene que hacer lo contrario en cada uno de esos puntos. (Este contraejemplo ilustra el REGISTRO frío que debes evitar, no el objetivo: el objetivo lo manda la línea CIERRE de [TU JUGADA].)`;
@@ -1173,6 +1252,8 @@ LO ÚLTIMO EN ENTRAR, SIEMPRE: las consecuencias permitidas, si es que las hay. 
 
 ${bloqueBeneficios ? bloqueBeneficios+'\n\n' : ''}${bloqueObjeciones ? bloqueObjeciones+'\n\n' : ''}${empatiaDirV2(objetivo)}
 ${abonoParcialDirV2(objetivo) ? '\n'+abonoParcialDirV2(objetivo)+'\n' : ''}
+${facilitarRespuestaDirV2(objetivo)}
+
 [FORMATO]
 - Conversación entre dos personas: sin viñetas, sin listas, sin negritas, sin títulos.
 - Escribe en párrafos cortos, como se escribe de verdad en WhatsApp. Una línea en blanco entre ideas si ayuda a que se lea ligero.
@@ -1189,7 +1270,7 @@ ${CONTRAEJEMPLO_DIR_V2}
 4. Usted en todo; ni una cifra fuera de [DATOS DEL PAX]; ningún tercero; nada de la lista prohibida.
 5. El cierre pide exactamente lo que dice CIERRE, ni más ni menos${objetivo!=='pago' ? ' — y como aquí el objetivo NO es cobrar, no pediste cantidades ni hiciste del pago el centro' : ''}.
 6. ${objetivo==='pago' ? '¿Ofreciste que TÚ puedas pasar a verlo? Es obligatorio y no puede faltar: si el mensaje solo manda a la app o a la ventanilla, está incompleto — reescríbelo. Y que sea ofrecimiento de esfuerzo, sin amarrar día y hora como promesa cerrada.' : 'Si el pago apareció, las vías son que tú pases, la app de Banco Azteca o tienda/sucursal.'} Ni una palabra de pagos automáticos, domiciliación, transferencias, links o referencias.
-7. Calidez sí, blandura no: en ningún lado insinúas que puede dejarlo pasar o que no hay prisa.${objetivo==='pago' ? '\n8. ¿Queda claro que NO necesita el total? Dicho UNA vez y con peso, sin fijar mínimos y sin insinuar que abonar liquida, regulariza o detiene la gestión.' : ''}
+7. Calidez sí, blandura no: en ningún lado insinúas que puede dejarlo pasar o que no hay prisa.\n7b. ¿El siguiente paso se entiende sin releer, y si nombraste un momento lo pusiste con día concreto y no solo relativo? ¿Ni una comparación con otros clientes?${objetivo==='pago' ? '\n8. ¿Queda claro que NO necesita el total? Dicho UNA vez y con peso, sin fijar mínimos y sin insinuar que abonar liquida, regulariza o detiene la gestión.' : ''}
 
 [ENTREGA] Solo el texto final que leerá la persona: sin comillas, sin notas, sin markdown. Empieza directo con la apertura.`;
 }
@@ -1247,7 +1328,7 @@ window.generarMensajeDirecto = async function(){
   //   Relación adapta el mensaje cuando el destinatario es aval/obligado solidario ═
   const anguloDir = obtenerAnguloDir();
   // Munición persuasiva: manejo de objeciones, beneficios reales y técnica de cierre (todo legal).
-  const bloqueObjeciones = obtenerObjecionesDir();
+  const bloqueObjeciones = obtenerObjecionesDir(_iaPanelV2?V2D.resultado:'pago');
   const bloqueBeneficios = obtenerBeneficiosDir(!!bloqueConsecuencias);
   let bloqueCierre = obtenerCierreDir();
   const estiloAperturaD = estiloAleatorioIA(APERTURAS_ESTILO_IA);
@@ -1332,6 +1413,7 @@ ${bloqueBeneficios}
 ${bloqueObjeciones}
 
 [CÓMO CERRAR] ${bloqueCierre}
+- Esta forma de cerrar MANDA sobre la de los ejemplos. Si el cierre que te toca no pide una cantidad, NO la pidas: preguntar "¿cuánto puede abonar?" es la respuesta más difícil de dar que existe, y por eso muchos prefieren no contestar nada.
 
 ${bloqueConsecuencias ? bloqueConsecuencias+'\n\n' : ''}${bloqueArgumentos}
 
