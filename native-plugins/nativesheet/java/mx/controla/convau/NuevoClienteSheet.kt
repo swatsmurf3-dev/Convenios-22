@@ -362,7 +362,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                     val limpio = resultadoCrudo?.trim('"')?.replace("\\\"", "\"") ?: "{}"
                     val json = JSONObject(limpio)
                     val resultado = json.optJSONObject("resultado")
-                    val err = json.optString("error", "")
+                    val err = json.optString("error", "null")
                     when {
                         resultado != null -> {
                             val lim = resultado.optJSONObject("lim")
@@ -442,7 +442,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                             filaBotones.addView(btnDescartar)
                             contenedor.addView(filaBotones)
                         }
-                        err.isNotBlank() -> estado.text = "❌ $err"
+                        err != "null" && err.isNotBlank() -> estado.text = "❌ $err"
                         // Tope generoso (20s): es una llamada de red a Gemini,
                         // puede tardar más que la cámara.
                         intentos >= 50 -> estado.text = "❌ Tardó demasiado. Intenta de nuevo."
