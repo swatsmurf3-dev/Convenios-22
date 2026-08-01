@@ -823,7 +823,7 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
   .cli2-hoy-toggle{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);font-size:12.5px;font-weight:700;color:var(--ink2);font-family:'Inter',sans-serif;cursor:pointer;margin-bottom:12px;-webkit-tap-highlight-color:transparent;transition:all .15s}
   .cli2-hoy-toggle.is-on{background:var(--blue);border-color:var(--blue);color:#fff}
   .cli2-masonry{column-count:2;column-gap:10px}
-  .cli2-tile{break-inside:avoid;-webkit-column-break-inside:avoid;margin-bottom:10px;border-radius:14px;padding:13px 11px;cursor:pointer;border:1.5px solid var(--line);background:var(--card);display:flex;flex-direction:column;justify-content:space-between;min-height:62px;-webkit-tap-highlight-color:transparent;position:relative;overflow:hidden;transition:transform .12s;touch-action:pan-y}
+  .cli2-tile{break-inside:avoid;-webkit-column-break-inside:avoid;margin-bottom:10px;border-radius:14px;padding:13px 11px;cursor:pointer;border:1.5px solid var(--line);background:var(--card);display:flex;flex-direction:column;justify-content:space-between;min-height:62px;-webkit-tap-highlight-color:transparent;position:relative;clip-path:inset(0 round 14px);transition:transform .12s;touch-action:pan-y}
   .cli2-tile:active{transform:scale(.96)}
   .cli2-tile-name{font-family:'Barlow Condensed',sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:.01em;line-height:1.05;word-break:break-word;font-size:clamp(13px,3.6vw,17px);color:var(--ink)}
   .cli2-tile-count{font-family:'DM Mono',monospace;font-size:11px;font-weight:500;opacity:.85;margin-top:6px}
@@ -1022,7 +1022,7 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
 .rz-all-name{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:18px;text-transform:uppercase;letter-spacing:.02em}
 .rz-all-count{font-family:'DM Mono',monospace;font-size:12px;opacity:.9}
 .rz-masonry{column-count:2;column-gap:10px}
-.rz-tile{break-inside:avoid;-webkit-column-break-inside:avoid;margin-bottom:10px;border-radius:13px;padding:13px 12px;cursor:pointer;border:1.5px solid var(--line);background:var(--card);display:flex;flex-direction:column;gap:6px;min-height:64px;-webkit-tap-highlight-color:transparent;position:relative;overflow:hidden;transition:transform .12s;touch-action:pan-y}
+.rz-tile{break-inside:avoid;-webkit-column-break-inside:avoid;margin-bottom:10px;border-radius:13px;padding:13px 12px;cursor:pointer;border:1.5px solid var(--line);background:var(--card);display:flex;flex-direction:column;gap:6px;min-height:64px;-webkit-tap-highlight-color:transparent;position:relative;clip-path:inset(0 round 13px);transition:transform .12s;touch-action:pan-y}
 .rz-tile:active{transform:scale(.96)}
 .rz-tile-name{font-family:'Barlow Condensed',sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:.01em;line-height:1.05;word-break:break-word;font-size:clamp(14px,4vw,18px);color:var(--ink);display:flex;align-items:center;gap:5px}
 .rz-tile-count{font-family:'DM Mono',monospace;font-size:11px;font-weight:500;color:var(--ink2)}
@@ -1083,7 +1083,7 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
 
 /* ── BOLETO DE PARADA — .ticket ── */
 .ticket-list{display:flex;flex-direction:column;gap:9px}
-.ticket{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);display:flex;align-items:stretch;position:relative;overflow:hidden;cursor:pointer;transition:transform .1s;touch-action:pan-y}
+.ticket{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);display:flex;align-items:stretch;position:relative;clip-path:inset(0 round var(--radius));cursor:pointer;transition:transform .1s;touch-action:pan-y}
 .ticket:active{transform:scale(.99)}
 .ticket.is-overdue{border-left:3.5px solid var(--red)}
 .ticket.is-muted{opacity:.5}
@@ -2644,8 +2644,12 @@ onAuthStateChanged(auth, user=>{
           renderHoy();
         }
       }
-      if(av==='dashboard') renderDash();
-      if(av==='clientes')  window.renderClientes();
+      // Si Cartera nativa está activa, no se re-pinta el HTML viejo en
+      // cada actualización — pero SÍ se le reenvían los datos nuevos a
+      // la pantalla nativa, que es lo que el gestor está viendo.
+      if(av==='dashboard' && !_carteraEsNativa()) renderDash();
+      if(av==='clientes'  && !_carteraEsNativa()) window.renderClientes();
+      if(window._actualizarCarteraNativa) window._actualizarCarteraNativa();
       if(av==='calendario') renderCalendar();
       if(window._mk && !document.getElementById('modal-overlay').classList.contains('hidden'))
         window.openModal(window._mk);
@@ -2689,7 +2693,34 @@ onAuthStateChanged(auth, user=>{
     window.DB = DB; // puente hacia los módulos IA
     document.getElementById('loading-screen').style.display='none';
     document.getElementById('app-root').classList.add('hidden');
-    document.getElementById('login-screen').classList.remove('hidden');
+    // CORREGIDO — bug real identificado en campo: antes esta línea SIEMPRE
+    // mostraba el HTML de login sin condición, y solo DESPUÉS se intentaba
+    // tapar con la hoja nativa — dejando una ventana real (hasta 3s si el
+    // plugin tardaba en aparecer, o indefinida si nunca aparecía) donde el
+    // HTML quedaba expuesto y visible por debajo. Ahora, si la bandera
+    // nativa está activa, el HTML NO se muestra en absoluto — se queda
+    // oculto, y _abrirLoginNativoAlArrancar() es la única pantalla que
+    // aparece. Si el plugin nunca llega a existir tras los reintentos, esa
+    // misma función revela el HTML como respaldo (ver el bloque de abajo),
+    // para no dejar al gestor sin ninguna pantalla de login.
+    // CORREGIDO — segundo bug real, más profundo del que se pensó la
+    // vez anterior: #login-screen NUNCA tiene la clase 'hidden' en el
+    // HTML estático (empieza VISIBLE por defecto, antes de que
+    // cualquier JS corra). Mi corrección anterior solo REMOVÍA
+    // 'hidden' si nativo estaba apagado, pero cuando nativo SÍ estaba
+    // activo, no tocaba la clase en absoluto — dejándolo en su estado
+    // por defecto, que es VISIBLE. Como #loading-screen (que sí lo
+    // tapaba, con mayor z-index) se oculta con display:none justo
+    // arriba de este bloque, el login-screen expuesto quedaba
+    // revelado de inmediato — exactamente lo que se seguía viendo en
+    // campo. La corrección real es un if/else explícito: agregar
+    // 'hidden' activamente si nativo está encendido, quitarlo si no —
+    // nunca dejar la clase sin tocar.
+    if(_loginEsNativo()){
+      document.getElementById('login-screen').classList.add('hidden');
+    } else {
+      document.getElementById('login-screen').classList.remove('hidden');
+    }
     document.getElementById('login-error').textContent='';
     document.getElementById('login-email').value='';
     document.getElementById('login-pass').value='';
@@ -2811,11 +2842,14 @@ function _abrirLoginNativoAlArrancar(){
     const LS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LoginSheetPlugin;
     if(LS){ window.abrirLoginNativoOWeb(); return; }
     intentos++;
-    if(intentos < 20) setTimeout(intentar, 150);
-    // Tope alcanzado (~3s): se deja el #login-screen de siempre
-    // visible, el gestor puede tocar "Entrar" ahí como respaldo —
-    // abrirLoginNativoOWeb() ya cae a window.doLogin() si el plugin
-    // sigue sin existir.
+    if(intentos < 20){ setTimeout(intentar, 150); return; }
+    // Tope alcanzado (~3s): el plugin nunca apareció. Con el HTML
+    // OCULTO por defecto (ver la rama else de onAuthStateChanged —
+    // ya no se muestra incondicionalmente antes de intentar la hoja
+    // nativa), si no se revela aquí como respaldo, el gestor se
+    // quedaría sin NINGUNA pantalla de login visible. Se revela
+    // explícitamente en vez de asumirlo.
+    document.getElementById('login-screen').classList.remove('hidden');
   };
   intentar();
 }
@@ -2922,8 +2956,22 @@ window.showView=function(v){
   document.getElementById('view-'+v).classList.add('active');
   if(window._cerrarMenuCliente) window._cerrarMenuCliente();
   if(v==='hoy')       renderHoy();
-  if(v==='dashboard') { refreshZonaSelects(); renderDash(); _abrirCarteraNativaSiCorresponde('urgencia'); }
-  if(v==='clientes')  { refreshZonaSelects(); window.renderClientes(); _abrirCarteraNativaSiCorresponde('zona'); }
+  // Mismo criterio ya aplicado y confirmado en el Login: si la pantalla
+  // nativa está activa, NO se pinta primero el HTML viejo para taparlo
+  // después — se abre la nativa directo. Pintar primero dejaba una
+  // ventana real donde Angel alcanzaba a ver la pantalla vieja antes de
+  // que la nativa apareciera encima. refreshZonaSelects() sí se llama
+  // siempre: solo prepara datos en memoria, no pinta nada visible.
+  if(v==='dashboard') {
+    refreshZonaSelects();
+    if(!_carteraEsNativa()) renderDash();
+    _abrirCarteraNativaSiCorresponde('urgencia');
+  }
+  if(v==='clientes')  {
+    refreshZonaSelects();
+    if(!_carteraEsNativa()) window.renderClientes();
+    _abrirCarteraNativaSiCorresponde('zona');
+  }
   if(v==='calendario') renderCalendar();
   if(v==='ajustes') { window.renderZonas(); window.renderPlantillas(); window.renderFirmaAjustes(); if(window.renderDiagnosticoHistorialIA) window.renderDiagnosticoHistorialIA(); }
 };
@@ -5739,6 +5787,34 @@ function _cli2PorZonaFiltrada(listaFiltrada){
   return grupos;
 }
 
+/**
+ * Reenvía a Cartera nativa los datos ya recalculados con los filtros
+ * actuales. Se llama desde 2 lugares: al cambiar un filtro desde la
+ * propia pantalla nativa, y desde el listener de Firebase cuando
+ * llegan datos nuevos (por ejemplo, un cobro registrado desde Ruta o
+ * desde la ficha de un cliente) — sin esto último, Cartera se quedaba
+ * mostrando datos viejos mientras estuviera abierta.
+ * Si la pantalla no está activa o el plugin no existe, no hace nada.
+ */
+window._actualizarCarteraNativa = function(){
+  const CS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CarteraSheetPlugin;
+  if(!CS || !_carteraEsNativa()) return;
+  const listaFiltrada = _listaFiltradaCartera();
+  CS.actualizarCartera({
+    kpisJson: JSON.stringify(_kpisCarteraAJson()),
+    gruposUrgenciaJson: JSON.stringify(_agruparZona(listaFiltrada).map(_grupoUrgenciaAJson)),
+    gruposZonaJson: JSON.stringify(
+      Object.entries(_cli2PorZonaFiltrada(listaFiltrada)).map(([zona,clientes])=>_grupoZonaAJson(zona,clientes))
+    ),
+    // SIEMPRE la lista completa de zonas (sin filtrar), no la filtrada
+    // — para el selector de zona, no para el contenido mostrado. De lo
+    // contrario, filtrar por estado/tipo ocultaría zonas del propio
+    // selector, y el gestor no podría cambiar a otra zona sin antes
+    // quitar el filtro activo.
+    zonasDisponiblesJson: JSON.stringify(Object.keys(_cli2PorZona()))
+  });
+};
+
 function _abrirCarteraNativaSiCorresponde(modoInicial){
   const CS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CarteraSheetPlugin;
   if(!CS || !_carteraEsNativa()) return;
@@ -5761,21 +5837,7 @@ function _abrirCarteraNativaSiCorresponde(modoInicial){
       if(typeof datos.estado === 'string') _carteraFiltroEstado = datos.estado;
       if(typeof datos.tipo === 'string') _carteraFiltroTipo = datos.tipo;
       if(typeof datos.zona === 'string') _carteraFiltroZona = datos.zona;
-
-      const listaFiltrada = _listaFiltradaCartera();
-      CS.actualizarCartera({
-        kpisJson: JSON.stringify(_kpisCarteraAJson()),
-        gruposUrgenciaJson: JSON.stringify(_agruparZona(listaFiltrada).map(_grupoUrgenciaAJson)),
-        gruposZonaJson: JSON.stringify(
-          Object.entries(_cli2PorZonaFiltrada(listaFiltrada)).map(([zona,clientes])=>_grupoZonaAJson(zona,clientes))
-        ),
-        // SIEMPRE la lista completa de zonas (sin filtrar), no la
-        // filtrada — para el selector de zona, no para el contenido
-        // mostrado. De lo contrario, filtrar por estado/tipo ocultaría
-        // zonas del propio selector, y el gestor no podría cambiar a
-        // otra zona sin antes quitar el filtro activo.
-        zonasDisponiblesJson: JSON.stringify(Object.keys(_cli2PorZona()))
-      });
+      window._actualizarCarteraNativa();
     });
   }
 
