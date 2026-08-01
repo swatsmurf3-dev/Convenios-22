@@ -331,12 +331,25 @@ class LoginSheet : BottomSheetDialogFragment() {
             override fun run() {
                 if (!sondeoActivo || !isAdded) return
                 intentos++
+                // FALSO POSITIVO CORREGIDO — bug real: antes esto
+                // preguntaba si #login-screen tenía la clase 'hidden'
+                // para dar por buena la sesión. Ese criterio era válido
+                // cuando el HTML de login se mostraba mientras la hoja
+                // nativa estaba encima, pero dejó de serlo en cuanto el
+                // HTML pasó a estar SIEMPRE oculto con el login nativo
+                // activo: el primer sondeo, 400 ms después de tocar
+                // Entrar, leía 'hidden' y cerraba la hoja al instante —
+                // antes de que Firebase respondiera, y también cuando
+                // respondía con credenciales incorrectas (dejando la
+                // app en negro, sin hoja y sin login HTML).
+                //
+                // Ahora la señal es window.__convauSesion, que solo
+                // escribe el propio onAuthStateChanged de Firebase (ver
+                // index.html): true = sesión confirmada de verdad.
                 val js = """
                     (function(){
-                        var login = document.getElementById('login-screen');
                         var err = document.getElementById('login-error');
-                        var oculto = login && login.classList.contains('hidden');
-                        return JSON.stringify({oculto: !!oculto, error: err ? err.textContent : ''});
+                        return JSON.stringify({oculto: window.__convauSesion === true, error: err ? err.textContent : ''});
                     })();
                 """.trimIndent()
                 webView?.evaluateJavascript(js, ValueCallback { resultado ->

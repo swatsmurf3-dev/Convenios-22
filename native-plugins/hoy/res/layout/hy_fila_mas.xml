@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Ver los N vencidos restantes en Cartera". Sustituye al <a href>
+     del HTML: en nativo es un botón de texto de verdad. -->
+<com.google.android.material.button.MaterialButton
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/hyBtnMas"
+    style="@style/Widget.ConvAU.Button.Texto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="4dp"
+    android:text="Ver los demás en Cartera" />

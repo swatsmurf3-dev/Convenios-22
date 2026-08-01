@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Un punto de la línea perforada. Se repite N veces desde Kotlin
+     dentro de un LinearLayout, igual que ya hace LoginSheet.kt. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/cau_outline_variant" />
+    <corners android:radius="99dp" />
+</shape>

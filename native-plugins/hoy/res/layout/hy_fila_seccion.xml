@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Encabezado de sección: "Por cobrar hoy", "Ya cobrados",
+     "Rutas de hoy", "Vencidos sin cobrar". La píldora de conteo se
+     tiñe desde Kotlin según el tipo de sección. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingTop="18dp"
+    android:paddingBottom="8dp">
+
+    <TextView
+        android:id="@+id/hySeccionTitulo"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:textAppearance="@style/TextAppearance.ConvAU.TitleSmall"
+        android:textColor="@color/cau_on_surface_muted"
+        android:textAllCaps="true"
+        android:text="Sección" />
+
+    <TextView
+        android:id="@+id/hySeccionConteo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="@drawable/hy_bg_pildora"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="3dp"
+        android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
+        android:textColor="@color/cau_on_primary"
+        android:text="0" />
+</LinearLayout>

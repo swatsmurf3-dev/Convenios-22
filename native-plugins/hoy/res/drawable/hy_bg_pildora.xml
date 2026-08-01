@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Píldora de conteo (secciones y zonas). Se tiñe desde Kotlin. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/cau_surface_variant" />
+    <corners android:radius="99dp" />
+</shape>

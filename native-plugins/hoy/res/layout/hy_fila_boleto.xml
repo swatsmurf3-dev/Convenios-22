@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  LA TARJETA BOLETO — único componente a medida de toda la app, a
+  propósito: es la identidad de marca y ningún componente de Material
+  la imita. Todo lo demás usa lo que Android ya trae.
+
+  Orden de prioridad visual, el mismo en TODAS las pantallas:
+    nombre → estado → monto → domicilio → teléfono → meta
+  Máximo 3 datos por renglón. Relleno interno 16dp, separación entre
+  tarjetas 8dp, mínimo tocable 48dp.
+
+  El talón de la izquierda lleva el número de parada y se tiñe según
+  el estado (pendiente / cobrado / ruta / vencido) desde Kotlin — el
+  color nunca va solo: el chip de estado lo acompaña con texto, porque
+  esto se lee bajo el sol.
+
+  "Cobrar" es filled TONAL, no filled: se repite hasta 20 veces por
+  pantalla y en filled destruiría la jerarquía contra "Iniciar ruta".
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:background="@drawable/hy_bg_fila"
+    android:layout_marginBottom="8dp"
+    android:padding="8dp"
+    android:clickable="true"
+    android:focusable="true"
+    android:foreground="?attr/selectableItemBackground">
+
+    <!-- ── TALÓN ────────────────────────────────────────────── -->
+    <LinearLayout
+        android:id="@+id/hyTalon"
+        android:layout_width="42dp"
+        android:layout_height="match_parent"
+        android:minHeight="72dp"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:background="@drawable/hy_bg_talon">
+
+        <TextView
+            android:id="@+id/hyTalonNumero"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
+            android:textColor="@color/cau_on_surface"
+            android:text="1" />
+
+        <TextView
+            android:id="@+id/hyTalonIniciales"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+            android:textColor="@color/cau_on_surface_muted"
+            android:text="" />
+    </LinearLayout>
+
+    <!-- ── CUERPO ───────────────────────────────────────────── -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:paddingStart="12dp"
+        android:paddingEnd="4dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
+
+        <!-- 1) nombre + 2) estado -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/hyNombre"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium"
+                android:textColor="@color/cau_on_surface"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:text="Nombre" />
+
+            <TextView
+                android:id="@+id/hyEstado"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/hy_bg_pildora"
+                android:paddingHorizontal="9dp"
+                android:paddingVertical="2dp"
+                android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+                android:textColor="@color/cau_on_primary"
+                android:textAllCaps="true"
+                android:text="" />
+        </LinearLayout>
+
+        <!-- 3) monto -->
+        <TextView
+            android:id="@+id/hyMonto"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
+            android:textAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
+            android:textColor="@color/cau_primary"
+            android:text="" />
+
+        <!-- 4) domicilio -->
+        <TextView
+            android:id="@+id/hyDomicilio"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textAppearance="@style/TextAppearance.ConvAU.BodyMedium"
+            android:textColor="@color/cau_on_surface_muted"
+            android:maxLines="2"
+            android:ellipsize="end"
+            android:text="" />
+
+        <!-- 6) meta: #cliente · tipo · extra -->
+        <TextView
+            android:id="@+id/hyMeta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+            android:textColor="@color/cau_on_surface_muted"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text="" />
+
+        <!-- Acciones: 5) teléfono + acción principal -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/hyBtnLlamar"
+                style="@style/Widget.ConvAU.Button.Outlined"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="48dp"
+                android:layout_marginEnd="8dp"
+                app:icon="@drawable/hy_ic_llamar"
+                app:iconGravity="textStart"
+                android:text="Llamar" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/hyBtnAccion"
+                style="@style/Widget.ConvAU.Button.Tonal"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="48dp"
+                app:icon="@drawable/hy_ic_cobrar"
+                app:iconGravity="textStart"
+                android:text="Cobrar" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

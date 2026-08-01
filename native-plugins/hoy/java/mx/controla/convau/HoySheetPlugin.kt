@@ -1,0 +1,160 @@
+package mx.controla.convau
+
+import android.content.Intent
+import androidx.fragment.app.FragmentActivity
+import com.getcapacitor.JSObject
+import com.getcapacitor.Plugin
+import com.getcapacitor.PluginCall
+import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.CapacitorPlugin
+
+/**
+ * Plugin de la pantalla Hoy — pieza #1 del orden de migración por
+ * impacto visual. Mismo patrón arquitectónico que RutaSheetPlugin y
+ * CarteraSheetPlugin: Activity vía Intent, no BottomSheetDialogFragment.
+ *
+ * ─────────────────────────────────────────────────────────────────
+ * CONTRATO DE DATOS — JS calcula TODO, Kotlin solo presenta
+ * ─────────────────────────────────────────────────────────────────
+ *
+ * mostrarHoy(), parámetros:
+ *
+ *   cabeceraJson: string (JSON)
+ *     { diaNombre: "Viernes",
+ *       fechaCompleta: "1 de agosto de 2026",
+ *       cobrados: 4, pendientes: 11,
+ *       recaudadoTxt: "$3,200",     // ya formateado por fmt() en JS
+ *       pct: 27,                    // 0-100, ya redondeado
+ *       aviso: "" }                 // vacío = no se muestra la tarjeta
+ *
+ *   seccionesJson: string (JSON) — array en el ORDEN en que se pintan:
+ *     [ { tipo: "pendiente"|"cobrado"|"ruta"|"vencido",
+ *         titulo: "Por cobrar hoy",
+ *         conteo: "11",             // texto ya armado ("7 de 11" al buscar)
+ *         zonas: [ { zonaKey, zona, clientes: [BoletoJson] } ] } ]
+ *
+ *   BoletoJson:
+ *     { clienteId, numero, iniciales, nombre,
+ *       estado: "pendiente"|"cobrado"|"ruta"|"vencido",
+ *       estadoTexto: "Vencido",     // chip con TEXTO: el color nunca va solo
+ *       montoTxt: "$450",           // ya formateado. VACÍO en clientes
+ *                                   // de tipo ruta — no tienen cuota y
+ *                                   // cualquier cálculo daría NaN
+ *       domicilio, telefono,
+ *       meta: "#4821 · Convenio · 3 cuotas atrás",
+ *       puedeCobrar: true }         // JS decide; Kotlin no reevalúa
+ *
+ *   vacioJson: string (JSON) o "" — si viene, se pinta SOLO el estado
+ *     vacío y se ignoran las secciones:
+ *     { icono: "😴", titulo: "...", detalle: "..." }
+ *
+ *   textoMas: string o "" — botón al pie ("Ver los 8 vencidos
+ *     restantes en Cartera"). Vacío = no se muestra.
+ *
+ * actualizarHoy() — mismo contrato completo, reenviado cada vez que JS
+ *   recalcula tras un cambio de Firebase o de búsqueda. Kotlin nunca
+ *   recalcula, solo repinta.
+ *
+ * marcarSinConexion({sinConexion:boolean}) — franja fija bajo la barra.
+ *   Franja y no toast a propósito: trabajas sin señal seguido y tienes
+ *   que poder ver en cualquier momento que el cobro no se perdió.
+ *
+ * cerrarHoy() — cierra la pantalla desde fuera; evita una Activity
+ *   huérfana si algo la cierra del lado HTML (cerrar sesión, por
+ *   ejemplo). Mismo caso que cerrarRuta() y cerrarCartera().
+ *
+ * Eventos Kotlin -> JS:
+ *   "cobrarCliente"   {clienteId} — mismo camino que window.cobroRapido()
+ *   "verFichaCliente" {clienteId} — abre la ficha (ClienteSheet)
+ *   "iniciarRuta"     {}          — window.iniciarRutaNativa()
+ *   "buscarHoy"       {texto}     — JS re-filtra con su propia lógica y
+ *                                   responde con actualizarHoy()
+ *   "verVencidos"     {}          — abre Cartera filtrada por vencidos
+ *
+ * Llamar NO pasa por JS: es un Intent de marcado puro, sin lógica de
+ * negocio en medio — mismo criterio ya aplicado en Cartera.
+ */
+@CapacitorPlugin(name = "HoySheetPlugin")
+class HoySheetPlugin : Plugin() {
+
+    companion object {
+        /**
+         * Misma limitación de plataforma que RutaSheetPlugin — ver el
+         * comentario largo ahí: no hay forma de tener la instancia del
+         * plugin dentro de una Activity separada, y LocalBroadcastManager
+         * está deprecado sin reemplazo oficial para este caso.
+         */
+        private var instanciaActiva: HoySheetPlugin? = null
+
+        fun emitirEvento(evento: String, datos: JSObject) {
+            instanciaActiva?.notifyListeners(evento, datos)
+        }
+    }
+
+    override fun load() {
+        super.load()
+        instanciaActiva = this
+    }
+
+    override fun handleOnDestroy() {
+        if (instanciaActiva === this) instanciaActiva = null
+        super.handleOnDestroy()
+    }
+
+    @PluginMethod
+    fun mostrarHoy(call: PluginCall) {
+        val act = activity
+        if (act !is FragmentActivity) {
+            call.reject("No se pudo abrir Hoy: actividad no compatible.")
+            return
+        }
+
+        val cabeceraJson = call.getString("cabeceraJson")
+        if (cabeceraJson.isNullOrBlank()) {
+            call.reject("No se pudo abrir Hoy: falta la cabecera ya calculada.")
+            return
+        }
+
+        val intent = Intent(act, HoySheet::class.java).apply {
+            putExtra(HoySheet.EXTRA_CABECERA_JSON, cabeceraJson)
+            putExtra(HoySheet.EXTRA_SECCIONES_JSON, call.getString("seccionesJson") ?: "[]")
+            putExtra(HoySheet.EXTRA_VACIO_JSON, call.getString("vacioJson") ?: "")
+            putExtra(HoySheet.EXTRA_MAS, call.getString("textoMas") ?: "")
+        }
+
+        try {
+            act.startActivity(intent)
+            call.resolve()
+        } catch (e: Throwable) {
+            call.reject("Error al abrir Hoy: ${e.message}")
+        }
+    }
+
+    @PluginMethod
+    fun actualizarHoy(call: PluginCall) {
+        val cabeceraJson = call.getString("cabeceraJson")
+        if (cabeceraJson.isNullOrBlank()) {
+            call.reject("Falta la cabecera actualizada.")
+            return
+        }
+        HoySheet.actualizarSiEstaAbierta(
+            cabeceraJson,
+            call.getString("seccionesJson") ?: "[]",
+            call.getString("vacioJson") ?: "",
+            call.getString("textoMas") ?: ""
+        )
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun marcarSinConexion(call: PluginCall) {
+        HoySheet.marcarSinConexion(call.getBoolean("sinConexion", false) ?: false)
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun cerrarHoy(call: PluginCall) {
+        HoySheet.cerrarSiEstaAbierta()
+        call.resolve()
+    }
+}

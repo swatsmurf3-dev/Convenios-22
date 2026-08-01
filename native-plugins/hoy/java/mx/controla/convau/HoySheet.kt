@@ -1,0 +1,230 @@
+package mx.controla.convau
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.View
+import androidx.appcompat.app.AppCompatActivity
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.getcapacitor.JSObject
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.google.android.material.textfield.TextInputEditText
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * HOY — pantalla #1 de la migración nativa, la que abres todos los días.
+ *
+ * Activity, no BottomSheetDialogFragment: es destino de navegación
+ * principal, igual criterio que Ruta y Cartera. Login es sheet porque
+ * es una acción puntual; esto es donde vives.
+ *
+ * CONTRATO DE DATOS (Regla del proyecto: JS calcula, Kotlin presenta).
+ * Ver HoySheetPlugin.kt para el detalle campo por campo. Esta Activity
+ * no sabe qué es un convenio ni una ruta, no calcula cuotas, no lee
+ * Firebase y no decide quién está vencido: recibe JSON ya resuelto dos
+ * veces —al abrir (extras del Intent) y mientras está abierta
+ * (actualizarSiEstaAbierta, cada vez que Firebase cambia)— y avisa qué
+ * se tocó.
+ *
+ * Esto importa especialmente aquí: los clientes de tipo ruta NO tienen
+ * numeroPagos ni cuotaSemanal, y cualquier cálculo hecho sobre ellos
+ * produce NaN. Manteniendo el cálculo del lado de JS, esa regla se
+ * respeta en un solo lugar en vez de volver a implementarse en Kotlin.
+ */
+class HoySheet : AppCompatActivity() {
+
+    companion object {
+        const val EXTRA_CABECERA_JSON = "cabeceraJson"
+        const val EXTRA_SECCIONES_JSON = "seccionesJson"
+        const val EXTRA_VACIO_JSON = "vacioJson"
+        const val EXTRA_MAS = "textoMas"
+
+        /**
+         * Misma limitación de plataforma que RutaSheet y CarteraSheet
+         * — ver esos archivos. Se limpia en onDestroy().
+         */
+        private var instanciaAbierta: HoySheet? = null
+
+        fun actualizarSiEstaAbierta(
+            cabeceraJson: String,
+            seccionesJson: String,
+            vacioJson: String,
+            textoMas: String
+        ) {
+            val inst = instanciaAbierta ?: return
+            inst.runOnUiThread {
+                try {
+                    inst.pintar(cabeceraJson, seccionesJson, vacioJson, textoMas)
+                } catch (_: Throwable) {
+                    // Un JSON mal formado nunca debe tumbar la pantalla
+                    // que el gestor tiene abierta a media calle.
+                }
+            }
+        }
+
+        fun cerrarSiEstaAbierta() {
+            instanciaAbierta?.runOnUiThread { instanciaAbierta?.finish() }
+        }
+
+        fun marcarSinConexion(sinConexion: Boolean) {
+            val inst = instanciaAbierta ?: return
+            inst.runOnUiThread {
+                inst.sinConexion.visibility = if (sinConexion) View.VISIBLE else View.GONE
+            }
+        }
+    }
+
+    private lateinit var lista: RecyclerView
+    private lateinit var adaptador: HoyAdapter
+    private lateinit var sinConexion: View
+
+    private lateinit var diaNombre: android.widget.TextView
+    private lateinit var fechaCompleta: android.widget.TextView
+    private lateinit var kpiCobrados: android.widget.TextView
+    private lateinit var kpiPendientes: android.widget.TextView
+    private lateinit var kpiRecaudado: android.widget.TextView
+    private lateinit var progreso: LinearProgressIndicator
+    private lateinit var aviso: View
+    private lateinit var avisoTexto: android.widget.TextView
+
+    /** Evita reenviar a JS la misma búsqueda mientras se teclea. */
+    private var ultimaBusqueda = ""
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // setTheme() ANTES de super.onCreate(), o la Activity se infla
+        // con el tema por defecto de Capacitor — mismo orden que ya
+        // usan RutaSheet y CarteraSheet.
+        setTheme(R.style.Theme_ConvAU)
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.hy_hoy)
+        instanciaAbierta = this
+
+        diaNombre = findViewById(R.id.hyDiaNombre)
+        fechaCompleta = findViewById(R.id.hyFechaCompleta)
+        kpiCobrados = findViewById(R.id.hyKpiCobrados)
+        kpiPendientes = findViewById(R.id.hyKpiPendientes)
+        kpiRecaudado = findViewById(R.id.hyKpiRecaudado)
+        progreso = findViewById(R.id.hyProgreso)
+        aviso = findViewById(R.id.hyAviso)
+        avisoTexto = findViewById(R.id.hyAvisoTexto)
+        sinConexion = findViewById(R.id.hySinConexion)
+
+        val toolbar = findViewById<MaterialToolbar>(R.id.hyToolbar)
+        toolbar.setNavigationOnClickListener { finish() }
+
+        // Línea perforada del boleto del día — 20 puntos, mismo
+        // mecanismo que ya usa LoginSheet.kt (un layout estático no
+        // puede repetir un drawable N veces por sí solo).
+        val perforacion = findViewById<android.widget.LinearLayout>(R.id.hyPerforacion)
+        repeat(20) {
+            val punto = View(this).apply {
+                setBackgroundResource(R.drawable.hy_perforacion_punto)
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    0, android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1f
+                )
+            }
+            perforacion.addView(punto)
+        }
+
+        adaptador = HoyAdapter(
+            onCobrar = { id -> emitir("cobrarCliente", id) },
+            onFicha = { id -> emitir("verFichaCliente", id) },
+            onLlamar = { tel -> llamar(tel) },
+            onVerMas = { emitirSimple("verVencidos") }
+        )
+        lista = findViewById(R.id.hyLista)
+        lista.layoutManager = LinearLayoutManager(this)
+        lista.adapter = adaptador
+
+        findViewById<MaterialButton>(R.id.hyBtnIniciarRuta).setOnClickListener {
+            emitirSimple("iniciarRuta")
+        }
+
+        findViewById<TextInputEditText>(R.id.hyBuscar).addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                val txt = s?.toString()?.trim().orEmpty()
+                if (txt == ultimaBusqueda) return
+                ultimaBusqueda = txt
+                val datos = JSObject()
+                datos.put("texto", txt)
+                HoySheetPlugin.emitirEvento("buscarHoy", datos)
+            }
+        })
+
+        pintar(
+            intent.getStringExtra(EXTRA_CABECERA_JSON) ?: "{}",
+            intent.getStringExtra(EXTRA_SECCIONES_JSON) ?: "[]",
+            intent.getStringExtra(EXTRA_VACIO_JSON) ?: "",
+            intent.getStringExtra(EXTRA_MAS) ?: ""
+        )
+    }
+
+    private fun pintar(
+        cabeceraJson: String,
+        seccionesJson: String,
+        vacioJson: String,
+        textoMas: String
+    ) {
+        val cab = try { JSONObject(cabeceraJson) } catch (_: Throwable) { JSONObject() }
+
+        diaNombre.text = cab.optString("diaNombre", "—")
+        fechaCompleta.text = cab.optString("fechaCompleta", "")
+        kpiCobrados.text = cab.optInt("cobrados", 0).toString()
+        kpiPendientes.text = cab.optInt("pendientes", 0).toString()
+        kpiRecaudado.text = cab.optString("recaudadoTxt", "$0")
+        progreso.setProgressCompat(cab.optInt("pct", 0), true)
+
+        val txtAviso = cab.optString("aviso", "")
+        if (txtAviso.isBlank()) {
+            aviso.visibility = View.GONE
+        } else {
+            aviso.visibility = View.VISIBLE
+            avisoTexto.text = txtAviso
+        }
+
+        val secciones = try { JSONArray(seccionesJson) } catch (_: Throwable) { JSONArray() }
+        val vacio = if (vacioJson.isBlank()) null else try {
+            JSONObject(vacioJson)
+        } catch (_: Throwable) { null }
+
+        adaptador.aplicar(secciones, vacio, textoMas)
+    }
+
+    /**
+     * Llamar es una acción de sistema operativo pura (abrir un Intent
+     * con un esquema), sin ninguna lógica de negocio en medio — igual
+     * que en el HTML es un <a href="tel:">. Kotlin la resuelve directo,
+     * mismo criterio ya aplicado en Cartera.
+     */
+    private fun llamar(telefono: String) {
+        if (telefono.isBlank()) return
+        try {
+            startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$telefono")))
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun emitir(evento: String, clienteId: String) {
+        if (clienteId.isBlank()) return
+        val datos = JSObject()
+        datos.put("clienteId", clienteId)
+        HoySheetPlugin.emitirEvento(evento, datos)
+    }
+
+    private fun emitirSimple(evento: String) {
+        HoySheetPlugin.emitirEvento(evento, JSObject())
+    }
+
+    override fun onDestroy() {
+        if (instanciaAbierta === this) instanciaAbierta = null
+        super.onDestroy()
+    }
+}

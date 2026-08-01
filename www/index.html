@@ -1424,7 +1424,6 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
   <div id="view-clientes" class="view">
     <div class="card">
       <div class="card-title"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17.5" cy="8.5" r="2.6"/><path d="M15.5 14.2c2.9.3 5 2.4 5 5.8"/></svg></span> Todos los clientes</div>
-      <button type="button" style="background:none;border:none;padding:2px 0 10px;font-size:11px;color:var(--muted);opacity:.5;cursor:pointer" onclick="window._toggleCarteraNativa()">🧪 Cartera nativa: <span id="cartera-nativa-estado">apagada</span></button>
       <!-- Mobile: navegación por zona (mosaico) → lista de clientes de la zona -->
       <div id="cli2-zonas-view" class="cli2-only">
         <button type="button" class="cli2-hoy-toggle" id="cli2-hoy-toggle" onclick="window.cli2ToggleHoy()">
@@ -2600,6 +2599,16 @@ function _leerCacheCartera(){
 // ── AUTH STATE ──────────────────────────
 onAuthStateChanged(auth, user=>{
   if(user){
+    // Señal DETERMINISTA de sesión para el sondeo de LoginSheet.kt.
+    // Antes la hoja nativa detectaba "ya entró" preguntando si
+    // #login-screen tenía la clase 'hidden' — un criterio que dejó de
+    // ser válido en cuanto el HTML de login pasó a estar SIEMPRE oculto
+    // mientras el login nativo está activo: el primer sondeo (400 ms
+    // después de tocar Entrar) leía 'hidden' y daba por buena la sesión
+    // aunque Firebase todavía no hubiera respondido — o hubiera
+    // respondido con error. Ahora la única fuente de verdad es esta
+    // bandera, escrita por el propio onAuthStateChanged de Firebase.
+    window.__convauSesion = true;
     // Usuario autenticado — mostrar app
     document.getElementById('login-screen').classList.add('hidden');
     document.getElementById('app-root').classList.remove('hidden');
@@ -2640,10 +2649,11 @@ onAuthStateChanged(auth, user=>{
         if(_rutaActiva){
           if(_rutaVista==='mapa') _renderRutaMapa(_rutaOrden,_rutaUltimoSnap||{});
           else _renderRutaLista(_rutaOrden,_rutaSinUbic,_rutaUltimoSnap||{});
-        } else {
+        } else if(!_hoyEsNativa()){
           renderHoy();
         }
       }
+      if(window._actualizarHoyNativa) window._actualizarHoyNativa();
       // Si Cartera nativa está activa, no se re-pinta el HTML viejo en
       // cada actualización — pero SÍ se le reenvían los datos nuevos a
       // la pantalla nativa, que es lo que el gestor está viendo.
@@ -2686,6 +2696,7 @@ onAuthStateChanged(auth, user=>{
     // ya resuelto, sin importar cuánto tarde la restauración de una
     // sesión persistida (que es asíncrona, toma cientos de ms reales
     // — ver el comentario largo en _abrirLoginNativoAlArrancar()).
+    window.__convauSesion = false;
     if(unsubDB){ unsubDB(); unsubDB=null; }
     if(unsubZONAS){ unsubZONAS(); unsubZONAS=null; }
     if(unsubPLANTILLAS){ unsubPLANTILLAS(); unsubPLANTILLAS=null; }
@@ -2693,34 +2704,10 @@ onAuthStateChanged(auth, user=>{
     window.DB = DB; // puente hacia los módulos IA
     document.getElementById('loading-screen').style.display='none';
     document.getElementById('app-root').classList.add('hidden');
-    // CORREGIDO — bug real identificado en campo: antes esta línea SIEMPRE
-    // mostraba el HTML de login sin condición, y solo DESPUÉS se intentaba
-    // tapar con la hoja nativa — dejando una ventana real (hasta 3s si el
-    // plugin tardaba en aparecer, o indefinida si nunca aparecía) donde el
-    // HTML quedaba expuesto y visible por debajo. Ahora, si la bandera
-    // nativa está activa, el HTML NO se muestra en absoluto — se queda
-    // oculto, y _abrirLoginNativoAlArrancar() es la única pantalla que
-    // aparece. Si el plugin nunca llega a existir tras los reintentos, esa
-    // misma función revela el HTML como respaldo (ver el bloque de abajo),
-    // para no dejar al gestor sin ninguna pantalla de login.
-    // CORREGIDO — segundo bug real, más profundo del que se pensó la
-    // vez anterior: #login-screen NUNCA tiene la clase 'hidden' en el
-    // HTML estático (empieza VISIBLE por defecto, antes de que
-    // cualquier JS corra). Mi corrección anterior solo REMOVÍA
-    // 'hidden' si nativo estaba apagado, pero cuando nativo SÍ estaba
-    // activo, no tocaba la clase en absoluto — dejándolo en su estado
-    // por defecto, que es VISIBLE. Como #loading-screen (que sí lo
-    // tapaba, con mayor z-index) se oculta con display:none justo
-    // arriba de este bloque, el login-screen expuesto quedaba
-    // revelado de inmediato — exactamente lo que se seguía viendo en
-    // campo. La corrección real es un if/else explícito: agregar
-    // 'hidden' activamente si nativo está encendido, quitarlo si no —
-    // nunca dejar la clase sin tocar.
-    if(_loginEsNativo()){
-      document.getElementById('login-screen').classList.add('hidden');
-    } else {
-      document.getElementById('login-screen').classList.remove('hidden');
-    }
+    // El login HTML arranca OCULTO siempre. Solo se revela si el
+    // plugin nativo no aparece (navegador, no APK) — eso lo decide
+    // _abrirLoginNativoAlArrancar(), no una preferencia guardada.
+    document.getElementById('login-screen').classList.add('hidden');
     document.getElementById('login-error').textContent='';
     document.getElementById('login-email').value='';
     document.getElementById('login-pass').value='';
@@ -2729,55 +2716,28 @@ onAuthStateChanged(auth, user=>{
 });
 
 // ── LOGIN / LOGOUT ───────────────────────
-// ── LOGIN NATIVO — enganche opcional, sin tocar doLogin() ──
-// Mismo patrón defensivo que ya usa mostrarAlertaDuplicado() con
-// NativeSheet: si el plugin existe Y la bandera convau_nativo.login
-// está activa, se abre la hoja nativa (LoginSheetPlugin). Si cualquiera
-// de las dos condiciones falla, se cae al comportamiento de siempre —
-// doLogin() nunca se modifica ni se duplica.
+// ── LOGIN NATIVO — es EL login, no una opción ──
+// Ya no hay bandera en localStorage, ni interruptor, ni migración que
+// destrabar: dentro del APK el login es la hoja nativa y punto. Esa
+// bandera (convau_nativo.login) fue justamente la causa de que el
+// login HTML siguiera saliendo siempre — se quedó guardada en false en
+// el dispositivo, sin forma de revertirla, y _loginEsNativo() la leía
+// en cada arranque.
 //
-// Bandera de reversión (§7 de la propuesta): convau_nativo en
-// localStorage. Si no existe la clave todavía (primera vez que corre
-// esta build), login se trata como true — la hoja nativa ya está
-// confirmada en campo (boleto completo, tema correcto, 1080x1773px
-// reales) y es el comportamiento por defecto para instalaciones nuevas.
+// Lo único que decide ahora es si el plugin nativo existe. Dentro del
+// APK siempre existe (se registra en MainActivity antes de
+// super.onCreate). Si no existe es porque la app se abrió en un
+// navegador normal — ahí el login HTML sigue siendo lo correcto, no
+// como preferencia sino porque no hay Android debajo.
 //
-// MIGRACIÓN DE UNA SOLA VEZ, no un patrón general para ignorar
-// preferencias guardadas: durante el diagnóstico del crash de Login,
-// un botón temporal de prueba (🧪 Login nativo, ya quitado del HTML)
-// escribió convau_nativo.login=false en el localStorage de quien haya
-// probado esa build — en ese momento login SÍ debía estar apagado por
-// seguridad. Ahora que ya se confirmó en campo, ese valor viejo se
-// corrige aquí una sola vez, marcado con su propia clave para no
-// repetirlo ni pisar una futura decisión real del gestor de apagar
-// login desde Ajustes.
-(function _migrarLoginAActivadoUnaVez(){
-  try{
-    if(localStorage.getItem('convau_login_migrado_v1')) return;
-    const raw = localStorage.getItem('convau_nativo');
-    if(raw){
-      const obj = JSON.parse(raw);
-      obj.login = true;
-      localStorage.setItem('convau_nativo', JSON.stringify(obj));
-    }
-    localStorage.setItem('convau_login_migrado_v1', '1');
-  }catch(e){}
-})();
-
-function _loginEsNativo(){
-  try{
-    const raw = localStorage.getItem('convau_nativo');
-    if(!raw) return true;
-    const obj = JSON.parse(raw);
-    return obj.login !== false;
-  }catch(e){ return true; }
-}
+// doLogin() no se toca ni se duplica: la hoja nativa escribe en los
+// campos de siempre y llama a esa misma función.
 
 let _listenerLoginExitosoListo = false;
 
 window.abrirLoginNativoOWeb = function(){
   const LS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LoginSheetPlugin;
-  if(LS && _loginEsNativo()){
+  if(LS){
     // Se registra una sola vez, no en cada llamada -- riesgo
     // preexistente (se acumulaban listeners si el botón "Entrar" se
     // tocaba más de una vez sin loguearse) que se vuelve más visible
@@ -2790,8 +2750,30 @@ window.abrirLoginNativoOWeb = function(){
         // a sí misma, lo cual ya hace sola (dismiss() dentro de
         // LoginSheet.kt tras onExito). No hay nada más que hacer aquí.
       });
+      // FALTABA: sin esto, deslizar la hoja hacia abajo o tocar fuera la
+      // cerraba y dejaba la app en NEGRO — #app-root oculto (no hay
+      // sesión) y #login-screen también oculto (lo oculta la rama else
+      // de onAuthStateChanged cuando el login nativo está activo). El
+      // gestor se quedaba sin ninguna pantalla y sin forma de entrar.
+      // Ahora, al cerrar la hoja sin sesión, se revela el login HTML de
+      // siempre como respaldo real.
+      LS.addListener('loginCancelado', ()=>{
+        if(window.__convauSesion === true) return;
+        document.getElementById('login-screen').classList.remove('hidden');
+      });
     }
-    LS.mostrarLogin();
+    // mostrarLogin() puede RECHAZAR (WebView no listo, isStateSaved,
+    // etc. — ver LoginSheetPlugin.kt). Antes ese rechazo quedaba como
+    // promesa no atrapada y la app se quedaba en negro. Ahora se cae al
+    // login HTML, que es exactamente lo que un respaldo debe hacer.
+    try{
+      const p = LS.mostrarLogin();
+      if(p && typeof p.catch === 'function'){
+        p.catch(()=>{ document.getElementById('login-screen').classList.remove('hidden'); });
+      }
+    }catch(e){
+      document.getElementById('login-screen').classList.remove('hidden');
+    }
     return;
   }
   // Sin plugin nativo o bandera apagada: el botón se comporta exactamente
@@ -2836,7 +2818,6 @@ window.abrirLoginNativoOWeb = function(){
 // breve que antes, mismo espíritu que el sondeo ya usado y confirmado
 // en LoginSheet.kt.
 function _abrirLoginNativoAlArrancar(){
-  if(!_loginEsNativo()) return;
   let intentos = 0;
   const intentar = ()=>{
     const LS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LoginSheetPlugin;
@@ -2955,7 +2936,12 @@ window.showView=function(v){
   });
   document.getElementById('view-'+v).classList.add('active');
   if(window._cerrarMenuCliente) window._cerrarMenuCliente();
-  if(v==='hoy')       renderHoy();
+  if(v==='hoy'){
+    // Mismo criterio ya confirmado en Login y Cartera: si la pantalla
+    // nativa existe NO se pinta primero el HTML para taparlo después.
+    if(!_hoyEsNativa()) renderHoy();
+    _abrirHoyNativaSiCorresponde();
+  }
   // Mismo criterio ya aplicado y confirmado en el Login: si la pantalla
   // nativa está activa, NO se pinta primero el HTML viejo para taparlo
   // después — se abre la nativa directo. Pintar primero dejaba una
@@ -5541,6 +5527,201 @@ async function _construirRuta(pendientes, zonaLabel){
   _abrirRutaNativaSiCorresponde(fechaKey, zonaLabel, loc);
 }
 
+
+// ══════════════════════════════════════════════════════════════════
+// HOY NATIVA — puente JS. Pieza #1 del orden de migración.
+// ══════════════════════════════════════════════════════════════════
+// Mismo criterio que Cartera y Ruta: JS calcula TODO y Kotlin solo
+// presenta. renderHoy() NO se toca (función protegida): estas
+// funciones recalculan por su cuenta a partir de getList(), igual que
+// _kpisCarteraAJson() ya hace respecto a renderDash().
+//
+// Regla crítica que se respeta aquí y por eso el cálculo vive de este
+// lado: los clientes de tipo ruta no tienen numeroPagos ni
+// cuotaSemanal. A ellos se les manda montoTxt VACÍO — nunca una cifra
+// calculada, que daría NaN.
+
+function _hoyEsNativa(){
+  return !!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.HoySheetPlugin);
+}
+
+const _HOY_DIAS_MAP={'Domingo':0,'Lunes':1,'Martes':2,'Miércoles':3,'Jueves':4,'Viernes':5,'Sábado':6};
+
+function _hoyIniciales(nombre){
+  const p=(nombre||'').trim().split(/\s+/).filter(Boolean);
+  if(!p.length) return '';
+  return ((p[0][0]||'')+(p[1]?p[1][0]:'')).toUpperCase();
+}
+
+/** Un cliente ya resuelto para la tarjeta boleto. Kotlin no reevalúa nada de esto. */
+function _hoyBoletoAJson(c, opts){
+  const o=opts||{};
+  const esRuta = estadoCliente(c)==='ruta';
+  const meta=[
+    c.numCliente?('#'+c.numCliente):'',
+    c.tipo==='ruta'?'Ruta':'Convenio',
+    o.metaExtra||''
+  ].filter(Boolean).join(' · ');
+  return {
+    clienteId: c._k,
+    numero: o.numero!=null ? String(o.numero) : '·',
+    iniciales: _hoyIniciales(c.nombre),
+    nombre: c.nombre||'Sin nombre',
+    estado: o.estado||'pendiente',
+    estadoTexto: o.estadoTexto||'',
+    // Ruta: SIN monto. Convenio: el monto ya formateado.
+    montoTxt: (esRuta || o.sinMonto) ? '' : fmt(o.monto!=null?o.monto:c.cuotaSemanal),
+    domicilio: c.domicilio||'',
+    telefono: c.telefono||'',
+    meta,
+    puedeCobrar: !!o.puedeCobrar
+  };
+}
+
+function _hoyZonasAJson(arr, hacerBoleto){
+  let i=0;
+  return _agruparZona(arr).map(({key,zona,clientes})=>({
+    zonaKey: key,
+    zona,
+    clientes: clientes.map(c=>{ i++; return hacerBoleto(c,i); })
+  }));
+}
+
+/** Contrato completo de Hoy. Mismos filtros y mismo orden que renderHoy(). */
+function _hoyContratoNativo(){
+  const ahora=new Date();
+  const dowHoy=ahora.getDay();
+  const fechaHoyStr=ahora.toLocaleDateString('es-MX');
+  const lista=getList();
+
+  const clientesHoy=lista.filter(c=>{
+    if(estadoCliente(c)==='liquidado') return false;
+    return _HOY_DIAS_MAP[c.diaPago]===dowHoy;
+  });
+
+  const cobradoHoy=c=>getHist(c).some(h=>h.fecha===fechaHoyStr);
+
+  const pendientes=clientesHoy.filter(c=>!cobradoHoy(c)&&estadoCliente(c)!=='ruta');
+  const cobrados=clientesHoy.filter(c=>cobradoHoy(c)&&estadoCliente(c)!=='ruta');
+  const rutas=clientesHoy.filter(c=>estadoCliente(c)==='ruta');
+  const vencidos=lista.filter(c=>estadoCliente(c)==='vencido' && _HOY_DIAS_MAP[c.diaPago]!==dowHoy);
+
+  const match=c=>{
+    if(!hoyBusqueda) return true;
+    return (c.nombre||'').toLowerCase().includes(hoyBusqueda) ||
+           (c.numCliente||'').toLowerCase().includes(hoyBusqueda);
+  };
+  const pendShow=pendientes.filter(match), cobShow=cobrados.filter(match),
+        rutShow=rutas.filter(match), venShow=vencidos.filter(match);
+
+  const recaudado=cobrados.reduce((s,c)=>
+    s+getHist(c).filter(h=>h.fecha===fechaHoyStr).reduce((a,h)=>a+(h.monto||0),0),0);
+
+  const meta=pendientes.length+cobrados.length;
+  const pct=meta>0?Math.round(cobrados.length/meta*100):0;
+
+  // Aviso de retraso: mismo criterio de siempre, contra la ventana de
+  // contacto permitida (8:00–21:00) y nunca antes de las 11.
+  let aviso='';
+  const hora=ahora.getHours()+ahora.getMinutes()/60;
+  const esperado=Math.max(0,Math.min(100,Math.round((hora-8)/(21-8)*100)));
+  if(hora>=11 && meta>0 && esperado-pct>=25){
+    aviso=`Vas con retraso: llevas ${pct}% de hoy y ya deberías ir cerca del ${esperado}%.`;
+  }
+
+  const cabecera={
+    diaNombre: DIAS_ES[dowHoy],
+    fechaCompleta: `${ahora.getDate()} de ${MESES_ES[ahora.getMonth()]} de ${ahora.getFullYear()}`,
+    cobrados: cobrados.length,
+    pendientes: pendientes.length,
+    recaudadoTxt: fmt(recaudado),
+    pct, aviso
+  };
+
+  // Estado vacío: icono + un renglón + la acción que lo llena.
+  let vacio=null;
+  if(clientesHoy.length===0 && vencidos.length===0 && rutas.length===0){
+    vacio={icono:'😴', titulo:'Nada programado para hoy',
+           detalle:`No hay cobros para ${DIAS_ES[dowHoy]}.`};
+  } else if(hoyBusqueda && !pendShow.length && !cobShow.length && !rutShow.length && !venShow.length){
+    vacio={icono:'🔍', titulo:'Sin coincidencias',
+           detalle:`Ningún cliente de hoy coincide con "${hoyBusqueda}".`};
+  }
+
+  const conteo=(show,total)=> hoyBusqueda ? `${show} de ${total}` : String(show);
+  const secciones=[];
+
+  if(pendShow.length) secciones.push({
+    tipo:'pendiente', titulo:'Por cobrar hoy', conteo:conteo(pendShow.length,pendientes.length),
+    zonas:_hoyZonasAJson(pendShow,(c,i)=>_hoyBoletoAJson(c,{numero:i,estado:'pendiente',puedeCobrar:true}))
+  });
+
+  if(cobShow.length) secciones.push({
+    tipo:'cobrado', titulo:'Ya cobrados', conteo:conteo(cobShow.length,cobrados.length),
+    zonas:_hoyZonasAJson(cobShow,(c)=>{
+      const h=getHist(c).find(x=>x.fecha===fechaHoyStr);
+      return _hoyBoletoAJson(c,{estado:'cobrado',estadoTexto:'Cobrado',
+        monto:h?h.monto:c.cuotaSemanal,puedeCobrar:false});
+    })
+  });
+
+  if(rutShow.length) secciones.push({
+    tipo:'ruta', titulo:'Rutas de hoy', conteo:conteo(rutShow.length,rutas.length),
+    zonas:_hoyZonasAJson(rutShow,(c,i)=>_hoyBoletoAJson(c,{numero:i,estado:'ruta',
+      estadoTexto:'Ruta',sinMonto:true,puedeCobrar:false}))
+  });
+
+  let textoMas='';
+  if(venShow.length){
+    const primeros=venShow.slice(0,5);
+    secciones.push({
+      tipo:'vencido', titulo:'Vencidos sin cobrar', conteo:conteo(venShow.length,vencidos.length),
+      zonas:_hoyZonasAJson(primeros,(c,i)=>{
+        const atras=Math.max(0,pagoIdx(c)-(c.pagosRealizados||0));
+        return _hoyBoletoAJson(c,{numero:i,estado:'vencido',estadoTexto:'Vencido',
+          metaExtra:`${atras} cuota${atras>1?'s':''} atrás`,puedeCobrar:false});
+      })
+    });
+    if(venShow.length>5) textoMas=`Ver los ${venShow.length-5} vencidos restantes en Cartera`;
+  }
+
+  return {
+    cabeceraJson: JSON.stringify(cabecera),
+    seccionesJson: JSON.stringify(secciones),
+    vacioJson: vacio?JSON.stringify(vacio):'',
+    textoMas
+  };
+}
+
+let _hoyListenersNativosListos=false;
+
+function _abrirHoyNativaSiCorresponde(){
+  const HS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.HoySheetPlugin;
+  if(!HS) return;
+
+  if(!_hoyListenersNativosListos){
+    _hoyListenersNativosListos=true;
+    // Kotlin nunca escribe a Firebase: delega al mismo camino que el
+    // HTML ya usaba.
+    HS.addListener('cobrarCliente', d=>{ window.cobroRapido(d.clienteId); });
+    HS.addListener('verFichaCliente', d=>{ window.openModal(d.clienteId); });
+    HS.addListener('iniciarRuta', ()=>{ window.iniciarRutaNativa(); });
+    HS.addListener('verVencidos', ()=>{ window.showView('dashboard'); window.filtrarVencidosDash(); });
+    HS.addListener('buscarHoy', d=>{
+      hoyBusqueda=(d&&d.texto||'').trim().toLowerCase();
+      window._actualizarHoyNativa();
+    });
+  }
+
+  HS.mostrarHoy(_hoyContratoNativo());
+}
+
+window._actualizarHoyNativa=function(){
+  const HS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.HoySheetPlugin;
+  if(!HS) return;
+  HS.actualizarHoy(_hoyContratoNativo());
+};
+
 // ── Contrato de datos hacia RutaSheetPlugin — ver el comentario largo
 // en RutaSheetPlugin.kt para el detalle completo de cada campo. ──
 function _paradaAJson(cliente, dist, snap){
@@ -5566,13 +5747,12 @@ function _paradaAJson(cliente, dist, snap){
 // y "Cobrados" subió a 1 tras tocar el botón nativo). Default pasa a
 // true, mismo criterio que ya se aplicó a login tras su propia
 // confirmación en campo.
+// Sin bandera ni interruptor: si el plugin nativo está ahí (siempre lo
+// está dentro del APK), Ruta es nativa. Fuera del APK no hay plugin y
+// el HTML sigue siendo el camino, no por preferencia sino porque no hay
+// Android debajo.
 function _rutaEsNativa(){
-  try{
-    const raw = localStorage.getItem('convau_nativo');
-    if(!raw) return true;
-    const obj = JSON.parse(raw);
-    return obj.ruta !== false;
-  }catch(e){ return true; }
+  return !!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.RutaSheetPlugin);
 }
 
 let _rutaListenersNativosListos = false;
@@ -5714,35 +5894,11 @@ function _kpisCarteraAJson(){
   };
 }
 
+// Mismo criterio que Ruta y Login: lo decide la presencia del plugin,
+// no una preferencia guardada.
 function _carteraEsNativa(){
-  try{
-    const raw = localStorage.getItem('convau_nativo');
-    if(!raw) return false;
-    const obj = JSON.parse(raw);
-    return !!obj.cartera;
-  }catch(e){ return false; }
+  return !!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CarteraSheetPlugin);
 }
-
-// ── INTERRUPTOR DE PRUEBA TEMPORAL — SOLO para esta entrega ──
-// Mismo patrón que 🧪 Ruta nativa (ya quitado del HTML tras
-// confirmarse en campo). Se quita cuando Ajustes tenga su propia fila
-// "Pantallas nativas" con el control real de las 7 banderas juntas.
-window._toggleCarteraNativa = function(){
-  const activo = _carteraEsNativa();
-  const nuevo = !activo;
-  try{
-    const raw = localStorage.getItem('convau_nativo');
-    const obj = raw ? JSON.parse(raw) : {login:true,hoy:false,ruta:true,cartera:false,agenda:false,mensaje:false,ajustes:false};
-    obj.cartera = nuevo;
-    localStorage.setItem('convau_nativo', JSON.stringify(obj));
-  }catch(e){}
-  const span = document.getElementById('cartera-nativa-estado');
-  if(span) span.textContent = nuevo ? 'ENCENDIDA' : 'apagada';
-};
-(function(){
-  const span = document.getElementById('cartera-nativa-estado');
-  if(span) span.textContent = _carteraEsNativa() ? 'ENCENDIDA' : 'apagada';
-})();
 
 let _carteraListenersNativosListos = false;
 

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Estado vacío: icono + un renglón + la acción que lo llena.
+     Nunca un spinner de pantalla completa. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:gravity="center_horizontal"
+    android:paddingTop="52dp"
+    android:paddingBottom="32dp">
+
+    <TextView
+        android:id="@+id/hyVacioIcono"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textSize="40sp"
+        android:text="—" />
+
+    <TextView
+        android:id="@+id/hyVacioTitulo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center"
+        android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium"
+        android:textColor="@color/cau_on_surface"
+        android:text="" />
+
+    <TextView
+        android:id="@+id/hyVacioDetalle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center"
+        android:textAppearance="@style/TextAppearance.ConvAU.BodyMedium"
+        android:textColor="@color/cau_on_surface_muted"
+        android:text="" />
+</LinearLayout>
