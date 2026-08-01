@@ -184,13 +184,29 @@
         <TextView style="@style/NsEtiquetaSeccion" android:text="3 · Zona y notas" />
 
         <TextView style="@style/NsEtiquetaCampo" android:text="Zona" />
-        <Spinner
-            android:id="@+id/spinnerZona"
-            android:layout_width="match_parent"
-            android:layout_height="46dp"
-            android:background="@drawable/ns_bg_input"
-            android:layout_marginBottom="14dp"
-            android:popupBackground="#161A18" />
+        <!-- CORREGIDO — problema real en campo: "no me deja elegir zona".
+             Era un Spinner alimentado SOLO con las zonas que ya existen
+             en Firebase. Si esa lista venía vacía (todavía sin cargar, o
+             sencillamente sin zonas dadas de alta), el desplegable no
+             tenía nada que elegir y el formulario quedaba en un callejón
+             sin salida: no había forma de escribir una zona nueva.
+
+             Un AutoCompleteTextView resuelve las dos cosas con un solo
+             campo: sugiere las zonas existentes al tocarlo (igual que el
+             desplegable de antes) y además deja escribir una que no
+             existe todavía. Así dar de alta un cliente nunca depende de
+             que alguien haya creado la zona primero. -->
+        <AutoCompleteTextView
+            android:id="@+id/campoZona"
+            style="@style/NsCampoTexto"
+            android:hint="Escribe o elige una zona…"
+            android:inputType="textCapWords"
+            android:imeOptions="actionNext"
+            android:maxLines="1"
+            android:completionThreshold="0"
+            android:dropDownHeight="260dp"
+            android:popupBackground="#161A18"
+            android:layout_marginBottom="14dp" />
 
         <TextView style="@style/NsEtiquetaCampo" android:text="Notas (opcional)" />
         <EditText
@@ -246,7 +262,6 @@
                 android:textAllCaps="false"
                 android:textColor="#F5F3EF"
                 android:textSize="13sp"
-                android:enabled="false"
                 android:text="🗺️" />
         </LinearLayout>
         <TextView

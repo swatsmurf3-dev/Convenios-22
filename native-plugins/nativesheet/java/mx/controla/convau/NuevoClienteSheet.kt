@@ -16,6 +16,7 @@ import android.view.ViewGroup
 import android.webkit.ValueCallback
 import android.webkit.WebView
 import android.widget.ArrayAdapter
+import android.widget.AutoCompleteTextView
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
@@ -100,7 +101,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         val campoFecha = view.findViewById<TextView>(R.id.campoFecha)
         val tvResumen = view.findViewById<TextView>(R.id.tvResumen)
         val spinnerDia = view.findViewById<Spinner>(R.id.spinnerDia)
-        val spinnerZona = view.findViewById<Spinner>(R.id.spinnerZona)
+        val campoZona = view.findViewById<AutoCompleteTextView>(R.id.campoZona)
         val campoNotas = view.findViewById<EditText>(R.id.campoNotas)
 
         val dias = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
@@ -108,12 +109,28 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
 
         // La zona viaja como JSON (misma idea que el historial de pagos en
         // ClienteSheet): son datos de texto simples, sin riesgo de tamaño.
-        val zonasList = mutableListOf("— Selecciona zona —")
+        //
+        // CORREGIDO — problema real en campo: "no me deja elegir zona". El
+        // desplegable anterior solo ofrecía zonas ya existentes en
+        // Firebase; si esa lista llegaba vacía no había nada que elegir NI
+        // forma de escribir una nueva, y el alta quedaba trabada. Ahora las
+        // zonas existentes son SUGERENCIAS sobre un campo escribible: se
+        // eligen con un toque si ya existen, y si no, se escriben.
+        val zonasList = mutableListOf<String>()
         try {
             val arr = JSONArray(zonasJson)
             for (i in 0 until arr.length()) zonasList.add(arr.getString(i))
-        } catch (e: Exception) { /* sin zonas, se queda solo con el placeholder */ }
-        spinnerZona.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, zonasList)
+        } catch (e: Exception) { /* sin zonas: el campo sigue siendo escribible */ }
+        campoZona.setAdapter(
+            ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, zonasList)
+        )
+        // Al tocarlo muestra todas las zonas de una vez, sin obligar a
+        // escribir una letra primero — que es lo que un desplegable hacía
+        // y no debe perderse.
+        campoZona.setOnClickListener { if (zonasList.isNotEmpty()) campoZona.showDropDown() }
+        campoZona.setOnFocusChangeListener { _, tieneFoco ->
+            if (tieneFoco && zonasList.isNotEmpty()) campoZona.showDropDown()
+        }
 
         fun actualizarTipoUI() {
             val esConvenio = tipoActual == "convenio"
@@ -216,10 +233,31 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         // search/?api=1&query=lat,lng pone un pin en el punto exacto
         // sin pedir ruta, a diferencia de dir/?api=1&destination=
         // (navegación) que ya usa RutaSheet.kt para otro caso.
+        // CORREGIDO — problema real en campo: "al presionar abrir mapa no
+        // hace nada". Literal: sin coordenadas todavía capturadas, el
+        // listener hacía `return` en silencio. Ni abría nada ni decía por
+        // qué, así que parecía un botón muerto.
+        //
+        // Ahora siempre pasa algo: con coordenadas abre el punto exacto;
+        // sin ellas pero con domicilio escrito, busca ese texto en el
+        // mapa (imperfecto, pero es justo lo que uno quiere al revisar
+        // una dirección que acaba de teclear); y si no hay ni una cosa ni
+        // la otra, lo dice en vez de quedarse callado.
         btnVerEnMapa.setOnClickListener {
-            if (domLatCapturada.isBlank() || domLngCapturada.isBlank()) return@setOnClickListener
+            val hayCoords = domLatCapturada.isNotBlank() && domLngCapturada.isNotBlank()
+            val textoDom = campoDomicilio.text.toString().trim()
+            if (!hayCoords && textoDom.isBlank()) {
+                Snackbar.make(
+                    view,
+                    "Primero toca \"Obtener ubicación\" o escribe el domicilio.",
+                    Snackbar.LENGTH_LONG
+                ).show()
+                return@setOnClickListener
+            }
             try {
-                val uri = android.net.Uri.parse("https://www.google.com/maps/search/?api=1&query=$domLatCapturada,$domLngCapturada")
+                val consulta = if (hayCoords) "$domLatCapturada,$domLngCapturada"
+                               else android.net.Uri.encode(textoDom)
+                val uri = android.net.Uri.parse("https://www.google.com/maps/search/?api=1&query=$consulta")
                 startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
             } catch (_: Exception) {
                 Snackbar.make(view, "No se pudo abrir el mapa.", Snackbar.LENGTH_SHORT).show()
@@ -489,7 +527,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                     return@setOnClickListener
                 }
             }
-            val zonaSeleccionada = if (spinnerZona.selectedItemPosition > 0) spinnerZona.selectedItem.toString() else ""
+            val zonaSeleccionada = campoZona.text.toString().trim()
             btnGuardar.isEnabled = false
             guardarClienteCompleto(
                 num = num, nombre = nombre, tel = tel, tipo = tipoActual,
@@ -541,7 +579,14 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
      */
     private fun mostrarSelectorFecha(fechaInicialIso: String, onSeleccion: (iso: String, visible: String) -> Unit) {
         val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
-        val builder = MaterialDatePicker.Builder.datePicker().setTitleText("Fecha inicio del convenio")
+        // .setTheme() NO es cosmético: sin él, MaterialDatePicker toma el
+        // tema de la Activity que lo aloja (MainActivity, con el AppTheme
+        // de Capacitor heredado de Theme.AppCompat) y LANZA excepción en
+        // vez de degradar. Crash real capturado en campo — ver el
+        // comentario de ThemeOverlay.ConvAU.Calendario en theme_convau.xml.
+        val builder = MaterialDatePicker.Builder.datePicker()
+            .setTheme(R.style.ThemeOverlay_ConvAU_Calendario)
+            .setTitleText("Fecha inicio del convenio")
         if (fechaInicialIso.isNotBlank()) {
             try {
                 val partes = fechaInicialIso.split("-").map { it.toInt() }

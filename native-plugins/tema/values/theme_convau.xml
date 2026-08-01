@@ -95,4 +95,31 @@
         <item name="boxCornerRadiusBottomEnd">10dp</item>
     </style>
 
+    <!-- ══ CALENDARIO ══════════════════════════════════════════════
+         Existe por un crash real capturado en campo (OPPO, Android 16):
+
+           IllegalArgumentException: MaterialDatePicker requires a value
+           for the materialCalendarTheme attribute to be set in your app
+           theme...
+
+         Causa: el selector de fecha se muestra con parentFragmentManager,
+         que es el de MainActivity — y MainActivity NO usa Theme.ConvAU,
+         usa el AppTheme que genera Capacitor, heredado de
+         Theme.AppCompat. MaterialDatePicker exige un tema
+         MaterialComponents y lanza excepción en vez de degradar.
+
+         Con este overlay pasado por Builder.setTheme(), el calendario
+         deja de depender del tema de la Activity que lo aloja. Es la
+         corrección puntual; el parche de styles.xml en el CI cubre
+         además cualquier otro componente de Material que se muestre
+         desde MainActivity. -->
+    <style name="ThemeOverlay.ConvAU.Calendario" parent="ThemeOverlay.MaterialComponents.MaterialCalendar">
+        <item name="colorPrimary">@color/cau_primary</item>
+        <item name="colorOnPrimary">@color/cau_on_primary</item>
+        <item name="colorSurface">@color/cau_surface</item>
+        <item name="colorOnSurface">@color/cau_on_surface</item>
+        <item name="colorSecondary">@color/cau_primary</item>
+        <item name="android:colorBackground">@color/cau_surface</item>
+    </style>
+
 </resources>

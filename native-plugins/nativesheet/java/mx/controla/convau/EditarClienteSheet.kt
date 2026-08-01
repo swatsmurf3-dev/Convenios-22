@@ -271,7 +271,14 @@ class EditarClienteSheet : BottomSheetDialogFragment() {
     /** Mismo MaterialDatePicker que NuevoClienteSheet — ver el comentario ahí. */
     private fun mostrarSelectorFecha(fechaInicialIso: String, onSeleccion: (iso: String, visible: String) -> Unit) {
         val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
-        val builder = MaterialDatePicker.Builder.datePicker().setTitleText("Fecha inicio del convenio")
+        // .setTheme() NO es cosmético: sin él, MaterialDatePicker toma el
+        // tema de la Activity que lo aloja (MainActivity, con el AppTheme
+        // de Capacitor heredado de Theme.AppCompat) y LANZA excepción en
+        // vez de degradar. Crash real capturado en campo — ver el
+        // comentario de ThemeOverlay.ConvAU.Calendario en theme_convau.xml.
+        val builder = MaterialDatePicker.Builder.datePicker()
+            .setTheme(R.style.ThemeOverlay_ConvAU_Calendario)
+            .setTitleText("Fecha inicio del convenio")
         if (fechaInicialIso.isNotBlank()) {
             try {
                 val partes = fechaInicialIso.split("-").map { it.toInt() }

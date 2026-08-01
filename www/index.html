@@ -2993,6 +2993,7 @@ window.showView=function(v){
     if(!_carteraEsNativa()) window.renderClientes();
     _abrirCarteraNativaSiCorresponde('zona');
   }
+  if(v==='nuevo') refreshZonaSelects();
   if(v==='calendario') renderCalendar();
   if(v==='ajustes') { window.renderZonas(); window.renderPlantillas(); window.renderFirmaAjustes(); if(window.renderDiagnosticoHistorialIA) window.renderDiagnosticoHistorialIA(); }
 };
@@ -4608,7 +4609,27 @@ function _prepararListenersNuevoCliente(NS){
     set('f-cuota', datos.cuota);
     set('f-fecha', datos.fecha);
     set('f-dia', datos.diaPago);
-    set('f-zona', datos.zona);
+    // La zona puede ser NUEVA: el campo de la hoja nativa ya deja
+    // escribir una que no existe todavía (antes era un desplegable
+    // cerrado y por eso el alta se trababa). Aquí se asegura que el
+    // <select> del HTML tenga esa opción; si no, asignarle el valor no
+    // haría nada y la zona se perdería al guardar.
+    refreshZonaSelects();
+    const zonaNueva = (datos.zona||'').trim();
+    if(zonaNueva){
+      const selZona = document.getElementById('f-zona');
+      if(selZona && !Array.from(selZona.options).some(o=>o.value===zonaNueva)){
+        const o = document.createElement('option');
+        o.value = zonaNueva; o.textContent = zonaNueva;
+        selZona.appendChild(o);
+      }
+      // Y se da de alta en el catálogo, con la misma función de siempre
+      // que ya usa Ajustes — no se duplica la escritura a Firebase.
+      if(!ZONAS.includes(zonaNueva)){
+        try{ push(ZREF, zonaNueva); }catch(_){}
+      }
+    }
+    set('f-zona', zonaNueva);
     set('f-notas', datos.notas);
     // Mismas funciones de siempre, sin tocarlas: sincronizan visibilidad
     // de campos condicionales y el resumen en vivo con lo que se acaba
