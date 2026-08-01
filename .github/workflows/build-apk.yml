@@ -230,6 +230,38 @@ jobs:
               else:
                   print(f'{etiqueta}: no se encontró el patrón esperado, se omite (no rompe la build)')
 
+          # ── CORRECCIÓN DE FONDO DE UN CRASH REAL ──────────────────
+          # Capturado en campo (OPPO, Android 16):
+          #   IllegalArgumentException: MaterialDatePicker requires a
+          #   value for the materialCalendarTheme attribute...
+          #
+          # Capacitor genera AppTheme heredando de Theme.AppCompat. Las
+          # hojas nativas usan Theme.ConvAU, pero los diálogos se
+          # muestran con el FragmentManager de MainActivity — y esa
+          # Activity sí usa el AppTheme de Capacitor. Cualquier
+          # componente de Material que exija tema MaterialComponents
+          # revienta ahí, no degrada.
+          #
+          # Se cambia el ANCESTRO de AppTheme a MaterialComponents.
+          # Theme.MaterialComponents.* desciende de Theme.AppCompat.*,
+          # así que no se pierde nada: solo se agregan los atributos que
+          # Material espera encontrar. Esto cubre además el menú
+          # inferior y cualquier diálogo nativo que venga después.
+          _ruta_estilos = 'android/app/src/main/res/values/styles.xml'
+          try:
+              _s = open(_ruta_estilos, encoding='utf-8').read()
+              _n = _s.replace('Theme.AppCompat.DayNight.NoActionBar',
+                              'Theme.MaterialComponents.DayNight.NoActionBar')
+              if _n != _s:
+                  open(_ruta_estilos, 'w', encoding='utf-8').write(_n)
+                  print('AppTheme heredando de MaterialComponents: aplicado en',
+                        _s.count('Theme.AppCompat.DayNight.NoActionBar'), 'estilo(s)')
+              else:
+                  print('AppTheme heredando de MaterialComponents: ya estaba o el patrón cambió')
+              print(open(_ruta_estilos, encoding='utf-8').read())
+          except Exception as _e:
+              print('AppTheme heredando de MaterialComponents: omitido ->', _e)
+
           parchar(
               'android/app/src/main/res/values/styles.xml',
               'navigationBarColor',
