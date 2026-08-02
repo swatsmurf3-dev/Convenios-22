@@ -1065,6 +1065,81 @@ jobs:
                           print('HoySheet: declarada')
           PYEOF
 
+      # Mismo criterio que Hoy y Cartera: sin android:theme (se resuelve
+      # en código con setTheme() antes de super.onCreate()) y sin
+      # android:configChanges. Agenda no tiene MapView ni nada que
+      # justifique tomar el control de los cambios de configuración.
+      - name: Declarar AgendaSheet en el manifest
+        run: |
+          python3 << 'PYEOF'
+          import xml.etree.ElementTree as ET
+
+          MANIFEST = 'android/app/src/main/AndroidManifest.xml'
+          try:
+              s = open(MANIFEST, encoding='utf-8').read()
+          except Exception as e:
+              print('AgendaSheet: omitido, no se pudo leer el manifest ->', e)
+          else:
+              if 'mx.controla.convau.AgendaSheet"' in s:
+                  print('AgendaSheet: ya estaba declarada')
+              else:
+                  bloque = (
+                      '        <activity\n'
+                      '            android:name="mx.controla.convau.AgendaSheet"\n'
+                      '            android:exported="false" />\n'
+                  )
+                  idx = s.rfind('</application>')
+                  if idx == -1:
+                      print('AgendaSheet: no se encontró </application>, se omite')
+                  else:
+                      nuevo = s[:idx] + bloque + s[idx:]
+                      try:
+                          ET.fromstring(nuevo)
+                      except Exception as e:
+                          print('AgendaSheet: el parche habría roto el XML, se descarta ->', e)
+                      else:
+                          open(MANIFEST, 'w', encoding='utf-8').write(nuevo)
+                          print('AgendaSheet: declarada')
+          PYEOF
+
+      # Mensaje lleva android:windowSoftInputMode="adjustResize": es la
+      # única pantalla nativa donde se escribe mucho (lo que contestó el
+      # cliente, el mensaje ya generado). Sin esto el teclado tapa el
+      # campo que se está editando en vez de empujar la vista.
+      - name: Declarar MensajeSheet en el manifest
+        run: |
+          python3 << 'PYEOF'
+          import xml.etree.ElementTree as ET
+
+          MANIFEST = 'android/app/src/main/AndroidManifest.xml'
+          try:
+              s = open(MANIFEST, encoding='utf-8').read()
+          except Exception as e:
+              print('MensajeSheet: omitido, no se pudo leer el manifest ->', e)
+          else:
+              if 'mx.controla.convau.MensajeSheet"' in s:
+                  print('MensajeSheet: ya estaba declarada')
+              else:
+                  bloque = (
+                      '        <activity\n'
+                      '            android:name="mx.controla.convau.MensajeSheet"\n'
+                      '            android:windowSoftInputMode="adjustResize"\n'
+                      '            android:exported="false" />\n'
+                  )
+                  idx = s.rfind('</application>')
+                  if idx == -1:
+                      print('MensajeSheet: no se encontró </application>, se omite')
+                  else:
+                      nuevo = s[:idx] + bloque + s[idx:]
+                      try:
+                          ET.fromstring(nuevo)
+                      except Exception as e:
+                          print('MensajeSheet: el parche habría roto el XML, se descarta ->', e)
+                      else:
+                          open(MANIFEST, 'w', encoding='utf-8').write(nuevo)
+                          print('MensajeSheet: declarada')
+          PYEOF
+
       - name: Compilar
         run: |
           chmod +x android/gradlew
