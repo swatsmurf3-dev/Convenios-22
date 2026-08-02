@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Una celda de la rejilla del mes.
+
+  CONTEO, NUNCA NOMBRES. El diseño original metía nombres de clientes
+  en celdas de este tamaño y se desbordaban; por eso el mes quedó como
+  vista secundaria de planeación y el detalle vive en la agenda del día.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:gravity="center_horizontal"
+    android:paddingVertical="6dp"
+    android:clickable="true"
+    android:focusable="true">
+
+    <TextView
+        android:id="@+id/agCeldaNum"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textAppearance="@style/TextAppearance.ConvAU.BodyMedium"
+        android:textColor="@color/cau_on_surface"
+        android:text="—" />
+
+    <TextView
+        android:id="@+id/agCeldaBadge"
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:layout_marginTop="3dp"
+        android:gravity="center"
+        android:background="@drawable/ag_bg_badge"
+        android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+        android:textColor="@color/cau_on_primary"
+        android:text="0" />
+</LinearLayout>

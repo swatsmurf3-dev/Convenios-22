@@ -1,0 +1,141 @@
+package mx.controla.convau
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.fragment.app.FragmentActivity
+import com.getcapacitor.JSObject
+import com.getcapacitor.Plugin
+import com.getcapacitor.PluginCall
+import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.CapacitorPlugin
+
+/**
+ * Plugin de la pantalla MENSAJE — pieza #5 del orden de migración.
+ *
+ * ─────────────────────────────────────────────────────────────────
+ * CONTRATO DE DATOS — JS decide qué motor corre, Kotlin solo presenta
+ * ─────────────────────────────────────────────────────────────────
+ *
+ * Esta es la pantalla donde la regla del proyecto más protege: el
+ * texto que sale de aquí llega a un deudor real a nombre de Banco
+ * Azteca. Kotlin no sabe qué es una etapa, un tono ni una alternativa;
+ * no arma prompts, no llama a Gemini y no valida nada de negocio.
+ * Manda la combinación elegida y los valores tal cual, y el adaptador
+ * de JS decide qué motor corre y con qué datos.
+ *
+ * mostrarMensaje(), parámetros (todos cadenas JSON):
+ *
+ *   destinosJson: [ {v:"cliente", l:"Este cliente"}, … ]   ¿A quién?
+ *   propositosJson: [ {v:"cobrar", l:"Cobrar"}, … ]        ¿Para qué?
+ *   seleccionJson: { destino:"cliente", proposito:"cobrar" }
+ *
+ *   contextoJson: { titulo:"María López",
+ *                   detalle:"#4821 · Convenio · Vencido" }
+ *
+ *   camposJson: el ESQUEMA de controles que aplican a la combinación
+ *     activa. Kotlin lo pinta genéricamente — ver MensajeCampos.kt:
+ *     [ { tipo:"chips"|"switch"|"numero"|"texto",
+ *         clave:"tono", etiqueta:"Tono", ayuda:"",
+ *         principal:false,      // true = va en la pantalla, no en la hoja
+ *         valor:"cercano",
+ *         opciones:[{v,l}] } ]  // solo para chips
+ *
+ *   texto: el mensaje generado, o "" si todavía no hay.
+ *
+ *   accionesJson: { enviar:true, guardar:true } — qué botones aplican
+ *     a esta combinación. Copiar siempre está.
+ *
+ *   estadoJson: { generando:false,
+ *                 aviso:"Falta pegar lo que contestó el cliente.",
+ *                 debug:"build … · guardrail: 0 avisos" }
+ *
+ *     `aviso` es donde aparecen las validaciones. Existe porque los
+ *     motores avisan con alert() del navegador, y con una Activity
+ *     nativa encima ese alert nace en el WebView de abajo y no se ve
+ *     nunca. El adaptador valida antes de llamar al motor.
+ *
+ * actualizarMensaje() — mismo contrato completo. Es como llega el
+ *   texto generado, porque generar es asíncrono: la pantalla queda en
+ *   "Generando…" hasta que JS responde.
+ *
+ * cerrarMensaje() — la cierra desde fuera.
+ *
+ * Eventos Kotlin -> JS:
+ *   "msgCombo"   {destino, proposito, valoresJson} — cambió un selector;
+ *                 JS arma el esquema nuevo y responde con actualizar
+ *   "msgGenerar" {destino, proposito, valoresJson}
+ *   "msgEnviar"  {texto, destino, proposito} — texto YA editado a mano
+ *   "msgGuardar" {texto, destino, proposito}
+ *   "msgCerrada" {}
+ */
+@CapacitorPlugin(name = "MensajeSheetPlugin")
+class MensajeSheetPlugin : Plugin() {
+
+    companion object {
+        private var instanciaActiva: MensajeSheetPlugin? = null
+
+        fun emitirEvento(evento: String, datos: JSObject) {
+            instanciaActiva?.notifyListeners(evento, datos)
+        }
+    }
+
+    override fun load() {
+        super.load()
+        instanciaActiva = this
+    }
+
+    override fun handleOnDestroy() {
+        if (instanciaActiva === this) instanciaActiva = null
+        super.handleOnDestroy()
+    }
+
+    /** Empaqueta los parámetros de la llamada en un Bundle único. */
+    private fun aBundle(call: PluginCall): Bundle = Bundle().apply {
+        putString(MensajeSheet.EXTRA_DESTINOS, call.getString("destinosJson") ?: "[]")
+        putString(MensajeSheet.EXTRA_PROPOSITOS, call.getString("propositosJson") ?: "[]")
+        putString(MensajeSheet.EXTRA_SELECCION, call.getString("seleccionJson") ?: "{}")
+        putString(MensajeSheet.EXTRA_CONTEXTO, call.getString("contextoJson") ?: "{}")
+        putString(MensajeSheet.EXTRA_CAMPOS, call.getString("camposJson") ?: "[]")
+        putString(MensajeSheet.EXTRA_TEXTO, call.getString("texto") ?: "")
+        putString(MensajeSheet.EXTRA_ACCIONES, call.getString("accionesJson") ?: "{}")
+        putString(MensajeSheet.EXTRA_ESTADO, call.getString("estadoJson") ?: "{}")
+    }
+
+    @PluginMethod
+    fun mostrarMensaje(call: PluginCall) {
+        val act = activity
+        if (act !is FragmentActivity) {
+            call.reject("No se pudo abrir Mensaje: actividad no compatible.")
+            return
+        }
+
+        val datos = aBundle(call)
+
+        // Ya abierta: se repinta en vez de apilar otra Activity — mismo
+        // caso ya corregido en Hoy, Cartera y Agenda.
+        if (MensajeSheet.yaEstaAbierta()) {
+            MensajeSheet.actualizarSiEstaAbierta(datos)
+            call.resolve()
+            return
+        }
+
+        try {
+            act.startActivity(Intent(act, MensajeSheet::class.java).putExtras(datos))
+            call.resolve()
+        } catch (e: Throwable) {
+            call.reject("Error al abrir Mensaje: ${e.message}")
+        }
+    }
+
+    @PluginMethod
+    fun actualizarMensaje(call: PluginCall) {
+        MensajeSheet.actualizarSiEstaAbierta(aBundle(call))
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun cerrarMensaje(call: PluginCall) {
+        MensajeSheet.cerrarSiEstaAbierta()
+        call.resolve()
+    }
+}

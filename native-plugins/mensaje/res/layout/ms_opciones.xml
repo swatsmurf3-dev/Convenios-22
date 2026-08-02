@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Hoja de OPCIONES DE GENERACIÓN.
+
+  Los controles NO están aquí: los pinta MensajeCampos.kt según el
+  esquema que manda JS para la combinación activa. Este archivo es solo
+  el contenedor y los dos botones.
+
+  La raíz es un NestedScrollView a propósito, no un LinearLayout con un
+  scroll adentro: BottomSheetBehavior sabe coordinarse con el scroll
+  anidado de la raíz, y así una combinación con muchos controles se
+  recorre bien en vez de dejar los botones fuera de pantalla.
+-->
+<androidx.core.widget.NestedScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/ms_bg_sheet"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="18dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="18dp">
+
+        <View
+            android:layout_width="38dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/ms_tirador" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium"
+            android:textColor="@color/cau_on_surface"
+            android:text="Opciones de generación" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+            android:textColor="@color/cau_on_surface_muted"
+            android:text="Solo cambian cómo se redacta. Las cifras autorizadas siguen saliendo de PAX." />
+
+        <LinearLayout
+            android:id="@+id/msOpcionesCampos"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/msOpcionesAplicar"
+            style="@style/Widget.ConvAU.Button.Filled"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="Aplicar" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/msOpcionesCerrar"
+            style="@style/Widget.ConvAU.Button.Texto"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Cancelar" />
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

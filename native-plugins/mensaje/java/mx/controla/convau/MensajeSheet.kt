@@ -1,0 +1,313 @@
+package mx.controla.convau
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Bundle
+import android.view.View
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import com.getcapacitor.JSObject
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.snackbar.Snackbar
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * MENSAJE — pantalla #5 de la migración nativa, y la fusión más grande
+ * del rediseño.
+ *
+ * QUÉ REEMPLAZA: los cuatro lugares donde hoy se redacta un mensaje —
+ * el modal de WhatsApp (que solo, adentro, tiene 8 caminos), el Centro
+ * de envío, Mensajes Directos y el Asistente de respuesta. Los cuatro
+ * hacen lo mismo (producir un texto para mandar por WhatsApp) y cada
+ * uno reimplementó los mismos controles: 6 versiones del selector de
+ * extensión y 4 del de tono, repartidas en 18 funciones de chips.
+ *
+ * CÓMO QUEDA: dos selectores arriba —¿A quién? y ¿Para qué?— y un solo
+ * generador abajo. Las combinaciones cubren los caminos actuales.
+ *
+ * LO QUE NO CAMBIA, Y ES DELIBERADO: los motores de prompt siguen
+ * siendo motores separados por debajo, con sus pools, sus few-shots,
+ * sus ramas y su ia-guardrail.js. Cada uno de esos prompts carga
+ * riesgo legal real porque el texto sale a un deudor real a nombre de
+ * Banco Azteca. Se unifica la interfaz, NO los prompts. Kotlin ni
+ * siquiera sabe qué motores existen: manda la combinación elegida y
+ * los valores, y JS decide qué motor corre.
+ *
+ * VALIDACIÓN, Y POR QUÉ VIVE DE ESTE LADO: los generadores avisan de
+ * un dato faltante con alert() del navegador. Con una Activity nativa
+ * encima, ese alert nace en el WebView que quedó debajo y el gestor no
+ * lo ve nunca — se quedaría mirando una pantalla que no responde. Por
+ * eso el adaptador de JS revisa las precondiciones ANTES de llamar al
+ * motor y devuelve el aviso como estado, que sí se pinta aquí.
+ *
+ * SIN MENÚ INFERIOR, a propósito: es una pantalla de tarea. Estás
+ * redactando algo concreto y salir de ahí a media captura sería un
+ * error, no una comodidad. Mismo criterio que Ruta y Nuevo cliente.
+ */
+class MensajeSheet : AppCompatActivity() {
+
+    companion object {
+        const val EXTRA_DESTINOS = "destinosJson"
+        const val EXTRA_PROPOSITOS = "propositosJson"
+        const val EXTRA_SELECCION = "seleccionJson"
+        const val EXTRA_CONTEXTO = "contextoJson"
+        const val EXTRA_CAMPOS = "camposJson"
+        const val EXTRA_TEXTO = "texto"
+        const val EXTRA_ACCIONES = "accionesJson"
+        const val EXTRA_ESTADO = "estadoJson"
+
+        private var instanciaAbierta: MensajeSheet? = null
+
+        fun actualizarSiEstaAbierta(datos: Bundle) {
+            val inst = instanciaAbierta ?: return
+            inst.runOnUiThread {
+                try {
+                    inst.pintar(datos)
+                } catch (_: Throwable) {
+                    // Un JSON mal formado nunca debe tumbar la pantalla
+                    // con el mensaje a medio redactar.
+                }
+            }
+        }
+
+        fun yaEstaAbierta(): Boolean = instanciaAbierta?.estaViva() == true
+
+        fun cerrarSiEstaAbierta() {
+            instanciaAbierta?.runOnUiThread { instanciaAbierta?.finish() }
+        }
+    }
+
+    private lateinit var filaDestinos: LinearLayout
+    private lateinit var filaPropositos: LinearLayout
+    private lateinit var contextoTitulo: TextView
+    private lateinit var contextoDetalle: TextView
+    private lateinit var camposPrincipales: LinearLayout
+    private lateinit var btnOpciones: MaterialButton
+    private lateinit var btnGenerar: MaterialButton
+    private lateinit var estado: TextView
+    private lateinit var tarjetaResultado: View
+    private lateinit var preview: EditText
+    private lateinit var btnEnviar: MaterialButton
+    private lateinit var btnGuardar: MaterialButton
+    private lateinit var btnCopiar: MaterialButton
+    private lateinit var debug: TextView
+
+    private var destinos = JSONArray()
+    private var propositos = JSONArray()
+    private var destinoSel = ""
+    private var propositoSel = ""
+    private var campos = JSONArray()
+    private var vivosPrincipales: List<MensajeCampos.CampoVivo> = emptyList()
+
+    /** true mientras JS está hablando con el modelo. */
+    private var generando = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // setTheme() ANTES de super.onCreate() — mismo orden ya
+        // verificado en las cinco pantallas anteriores.
+        setTheme(R.style.Theme_ConvAU)
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.ms_mensaje)
+        instanciaAbierta = this
+
+        filaDestinos = findViewById(R.id.msDestinos)
+        filaPropositos = findViewById(R.id.msPropositos)
+        contextoTitulo = findViewById(R.id.msContextoTitulo)
+        contextoDetalle = findViewById(R.id.msContextoDetalle)
+        camposPrincipales = findViewById(R.id.msCamposPrincipales)
+        btnOpciones = findViewById(R.id.msBtnOpciones)
+        btnGenerar = findViewById(R.id.msBtnGenerar)
+        estado = findViewById(R.id.msEstado)
+        tarjetaResultado = findViewById(R.id.msResultadoCard)
+        preview = findViewById(R.id.msPreview)
+        btnEnviar = findViewById(R.id.msBtnEnviar)
+        btnGuardar = findViewById(R.id.msBtnGuardar)
+        btnCopiar = findViewById(R.id.msBtnCopiar)
+        debug = findViewById(R.id.msDebug)
+
+        findViewById<MaterialToolbar>(R.id.msToolbar).setNavigationOnClickListener { finish() }
+
+        btnOpciones.setOnClickListener { abrirOpciones() }
+        btnGenerar.setOnClickListener { generar() }
+        btnEnviar.setOnClickListener { emitirTexto("msgEnviar") }
+        btnGuardar.setOnClickListener { emitirTexto("msgGuardar") }
+        btnCopiar.setOnClickListener { copiar() }
+
+        pintar(intent.extras ?: Bundle())
+    }
+
+    private fun pintar(datos: Bundle) {
+        destinos = leerArray(datos.getString(EXTRA_DESTINOS))
+        propositos = leerArray(datos.getString(EXTRA_PROPOSITOS))
+        campos = leerArray(datos.getString(EXTRA_CAMPOS))
+
+        val sel = leerObjeto(datos.getString(EXTRA_SELECCION))
+        destinoSel = sel.optString("destino", "")
+        propositoSel = sel.optString("proposito", "")
+
+        MensajeCampos.pintarSelector(this, filaDestinos, destinos, destinoSel) { v ->
+            emitirCombo(v, propositoSel)
+        }
+        MensajeCampos.pintarSelector(this, filaPropositos, propositos, propositoSel) { v ->
+            emitirCombo(destinoSel, v)
+        }
+
+        val ctx = leerObjeto(datos.getString(EXTRA_CONTEXTO))
+        contextoTitulo.text = ctx.optString("titulo", "—")
+        val detalle = ctx.optString("detalle", "")
+        contextoDetalle.visibility = if (detalle.isBlank()) View.GONE else View.VISIBLE
+        contextoDetalle.text = detalle
+
+        vivosPrincipales = MensajeCampos.pintar(this, camposPrincipales, campos, principales = true)
+
+        val cuantasOpciones = contarNoPrincipales()
+        btnOpciones.visibility = if (cuantasOpciones == 0) View.GONE else View.VISIBLE
+        btnOpciones.text = "Opciones de generación · $cuantasOpciones"
+
+        val est = leerObjeto(datos.getString(EXTRA_ESTADO))
+        generando = est.optBoolean("generando", false)
+        val aviso = est.optString("aviso", "")
+        estado.visibility = if (aviso.isBlank()) View.GONE else View.VISIBLE
+        estado.text = aviso
+        btnGenerar.isEnabled = !generando
+        btnGenerar.text = if (generando) "Generando…" else "Generar mensaje"
+
+        val linea = est.optString("debug", "")
+        debug.visibility = if (linea.isBlank()) View.GONE else View.VISIBLE
+        debug.text = linea
+
+        val texto = datos.getString(EXTRA_TEXTO) ?: ""
+        // No se pisa lo que el gestor está escribiendo: solo se
+        // sobrescribe cuando el texto que llega es realmente otro.
+        if (texto.isNotBlank() && texto != preview.text?.toString()) preview.setText(texto)
+        tarjetaResultado.visibility = if (texto.isBlank()) View.GONE else View.VISIBLE
+
+        val acc = leerObjeto(datos.getString(EXTRA_ACCIONES))
+        btnEnviar.visibility = if (acc.optBoolean("enviar", false)) View.VISIBLE else View.GONE
+        btnGuardar.visibility = if (acc.optBoolean("guardar", false)) View.VISIBLE else View.GONE
+        // Copiar siempre está: aunque el envío no aplique, el texto
+        // tiene que poder salir de aquí.
+        btnCopiar.visibility = View.VISIBLE
+    }
+
+    private fun contarNoPrincipales(): Int {
+        var n = 0
+        for (i in 0 until campos.length()) {
+            if (campos.optJSONObject(i)?.optBoolean("principal", false) == false) n++
+        }
+        return n
+    }
+
+    private fun abrirOpciones() {
+        val hoja = MensajeOpcionesSheet.nueva(campos.toString())
+        hoja.alAplicar = { valores -> guardarValoresOpciones(valores) }
+        hoja.show(supportFragmentManager, "opcionesMensaje")
+    }
+
+    /**
+     * Los valores elegidos en la hoja se escriben de vuelta en el
+     * esquema. Así, al reabrirla, los chips salen donde el gestor los
+     * dejó, y al generar se manda todo junto.
+     */
+    private fun guardarValoresOpciones(valores: JSONObject) {
+        for (i in 0 until campos.length()) {
+            val campo = campos.optJSONObject(i) ?: continue
+            if (campo.optBoolean("principal", false)) continue
+            val clave = campo.optString("clave", "")
+            if (clave.isBlank() || !valores.has(clave)) continue
+            try {
+                campo.put("valor", valores.get(clave))
+            } catch (_: Throwable) {
+            }
+        }
+        btnOpciones.text = "Opciones de generación · ${contarNoPrincipales()}"
+    }
+
+    private fun generar() {
+        if (generando) return
+        val valores = MensajeCampos.valores(vivosPrincipales)
+        // Se suman los de la hoja de opciones, que viven en el esquema.
+        for (i in 0 until campos.length()) {
+            val campo = campos.optJSONObject(i) ?: continue
+            if (campo.optBoolean("principal", false)) continue
+            val clave = campo.optString("clave", "")
+            if (clave.isBlank()) continue
+            try {
+                valores.put(clave, campo.opt("valor") ?: "")
+            } catch (_: Throwable) {
+            }
+        }
+
+        generando = true
+        btnGenerar.isEnabled = false
+        btnGenerar.text = "Generando…"
+        estado.visibility = View.GONE
+
+        val datos = JSObject()
+        datos.put("destino", destinoSel)
+        datos.put("proposito", propositoSel)
+        datos.put("valoresJson", valores.toString())
+        MensajeSheetPlugin.emitirEvento("msgGenerar", datos)
+    }
+
+    private fun emitirCombo(destino: String, proposito: String) {
+        val datos = JSObject()
+        datos.put("destino", destino)
+        datos.put("proposito", proposito)
+        // Se manda también lo escrito en los campos de la pantalla: al
+        // cambiar de propósito, lo que el cliente contestó sigue siendo
+        // lo mismo y volver a teclearlo sería absurdo.
+        datos.put("valoresJson", MensajeCampos.valores(vivosPrincipales).toString())
+        MensajeSheetPlugin.emitirEvento("msgCombo", datos)
+    }
+
+    private fun emitirTexto(evento: String) {
+        val texto = preview.text?.toString()?.trim().orEmpty()
+        if (texto.isBlank()) {
+            Snackbar.make(preview, "No hay mensaje todavía.", Snackbar.LENGTH_SHORT).show()
+            return
+        }
+        val datos = JSObject()
+        datos.put("texto", texto)
+        datos.put("destino", destinoSel)
+        datos.put("proposito", propositoSel)
+        MensajeSheetPlugin.emitirEvento(evento, datos)
+    }
+
+    /**
+     * Copiar es una acción de sistema operativo pura, sin lógica de
+     * negocio en medio — mismo criterio ya aplicado con Llamar en Hoy
+     * y Cartera.
+     */
+    private fun copiar() {
+        val texto = preview.text?.toString()?.trim().orEmpty()
+        if (texto.isBlank()) return
+        try {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("Mensaje Conv·AU", texto))
+            Snackbar.make(preview, "Mensaje copiado", Snackbar.LENGTH_SHORT).show()
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun leerArray(s: String?): JSONArray =
+        try { JSONArray(s ?: "[]") } catch (_: Throwable) { JSONArray() }
+
+    private fun leerObjeto(s: String?): JSONObject =
+        try { JSONObject(s ?: "{}") } catch (_: Throwable) { JSONObject() }
+
+    override fun onDestroy() {
+        if (instanciaAbierta === this) {
+            instanciaAbierta = null
+            MensajeSheetPlugin.emitirEvento("msgCerrada", JSObject())
+        }
+        super.onDestroy()
+    }
+
+    fun estaViva(): Boolean = !isFinishing && !isDestroyed
+}

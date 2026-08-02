@@ -2670,7 +2670,10 @@ onAuthStateChanged(auth, user=>{
       if(av==='dashboard' && !_carteraEsNativa()) renderDash();
       if(av==='clientes'  && !_carteraEsNativa()) window.renderClientes();
       if(window._actualizarCarteraNativa) window._actualizarCarteraNativa();
-      if(av==='calendario') renderCalendar();
+      if(av==='calendario' && !_agendaEsNativa()) renderCalendar();
+      // Si Agenda nativa está abierta, se le reenvían los datos nuevos
+      // en vez de re-pintar el HTML que nadie está viendo.
+      if(window._actualizarAgendaNativa) window._actualizarAgendaNativa();
       if(window._mk && !document.getElementById('modal-overlay').classList.contains('hidden'))
         window.openModal(window._mk);
     }, err=>{
@@ -3002,7 +3005,13 @@ window.showView=function(v){
     _abrirCarteraNativaSiCorresponde('zona');
   }
   if(v==='nuevo') refreshZonaSelects();
-  if(v==='calendario') renderCalendar();
+  // Mismo criterio ya confirmado en Login, Cartera y Hoy: si la
+  // pantalla nativa existe NO se pinta primero el HTML para taparlo un
+  // instante después.
+  if(v==='calendario'){
+    if(!_agendaEsNativa()) renderCalendar();
+    _abrirAgendaNativaSiCorresponde();
+  }
   if(v==='ajustes') { window.renderZonas(); window.renderPlantillas(); window.renderFirmaAjustes(); if(window.renderDiagnosticoHistorialIA) window.renderDiagnosticoHistorialIA(); }
 };
 
@@ -4103,6 +4112,13 @@ window.guardarFirmaTel = function(){
 
 // ── PANELES DE AJUSTES (pantalla completa, tipo Ajustes de iOS) ──
 window.abrirPanelAjustes=function(nombre){
+  // Mensajes Directos y el Asistente de respuesta son otros dos de los
+  // cuatro lugares fusionados. Los demás paneles siguen igual hasta
+  // que le toque a Ajustes (pieza #6).
+  if(_msgEsNativa()){
+    if(nombre==='directos'  && _msgAbrirNativa('libre','cobrar'))    return;
+    if(nombre==='respuesta' && _msgAbrirNativa('libre','responder')) return;
+  }
   const el=document.getElementById('ajustes-panel-'+nombre);
   if(el) el.classList.remove('hidden');
   if(nombre==='sms' && window.renderSmsPanel) window.renderSmsPanel();
@@ -5133,6 +5149,11 @@ window.openWaModal=function(k){
   const c=DB[k]; if(!c) return;
   _wk=k;
   window._wk = _wk; // puente hacia los módulos IA
+  // El modal de WhatsApp es uno de los cuatro lugares que la pantalla
+  // Mensaje viene a fusionar: si está, ese es el destino. El resto de
+  // esta función sigue intacta para la versión web, donde no hay
+  // plugin nativo debajo.
+  if(_msgEsNativa() && _msgAbrirNativa('cliente','cobrar')) return;
   document.getElementById('wa-modal-sub').textContent=`Para: ${c.nombre} · ${c.telefono}`;
 
   const cuota=fmt(c.cuotaSemanal);
@@ -5901,6 +5922,644 @@ window._actualizarHoyNativa=function(){
   if(!HS) return;
   HS.actualizarHoy(_hoyContratoNativo());
 };
+
+// ══════════════════════════════════════════════════════════════════
+// AGENDA NATIVA — puente JS. Pieza #4 del orden de migración.
+// ══════════════════════════════════════════════════════════════════
+// Aquí la regla "JS calcula, Kotlin presenta" pesa más que en ninguna
+// otra pantalla: un calendario es puro cálculo de fechas. El estado
+// (calSelectedDate, calStripStart, calMonth, calYear) sigue viviendo
+// SOLO de este lado, donde ya vivía. La pantalla nativa no guarda una
+// segunda copia — avisa qué se tocó y repinta lo que le llega. Dos
+// calendarios en dos lenguajes se desincronizan siempre.
+//
+// Los boletos se arman con _hoyBoletoAJson()/_hoyZonasAJson(), las
+// mismas funciones que usa Hoy: un cliente debe verse idéntico en las
+// dos pantallas, y la regla de los clientes de tipo ruta (sin monto
+// calculado, porque daría NaN) queda respetada en un solo lugar.
+
+function _agendaEsNativa(){
+  return !!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AgendaSheetPlugin);
+}
+
+/** Carga por día de la semana — mismo criterio que _renderCalStrip(). */
+function _agendaCargaPorDow(){
+  const porDow={};
+  for(let i=0;i<7;i++) porDow[i]={count:0,vencido:false};
+  getList().forEach(c=>{
+    if(estadoCliente(c)==='liquidado') return;
+    const dow=DIAS[c.diaPago];
+    if(dow===undefined) return;
+    porDow[dow].count++;
+    if(estadoCliente(c)==='vencido') porDow[dow].vencido=true;
+  });
+  return porDow;
+}
+
+/** Contrato completo de Agenda — ver AgendaSheetPlugin.kt. */
+function _agendaContratoNativo(){
+  const hoy=_calNormalizar(new Date());
+  const porDow=_agendaCargaPorDow();
+
+  // ── Franja de 14 días ──
+  const franja=[];
+  for(let i=0;i<14;i++){
+    const d=new Date(calStripStart.getFullYear(),calStripStart.getMonth(),calStripStart.getDate()+i);
+    const info=porDow[d.getDay()];
+    franja.push({
+      fechaKey:_calKey(d),
+      dow:DIAS_ES[d.getDay()].slice(0,3),
+      num:String(d.getDate()),
+      conteo:info.count,
+      vencido:info.vencido,
+      esHoy:d.getTime()===hoy.getTime(),
+      esSeleccionado:d.getTime()===calSelectedDate.getTime()
+    });
+  }
+
+  // ── Agenda del día seleccionado ──
+  // Se llama diaSel y no d a propósito: arriba, dentro del bucle de la
+  // franja, ya hay un d de bloque. Dos variables con el mismo nombre en
+  // ámbitos anidados compilan, pero se leen mal a los seis meses.
+  const diaSel=calSelectedDate;
+  const esHoy=diaSel.getTime()===hoy.getTime();
+  const dow=diaSel.getDay();
+  const fechaStr=diaSel.toLocaleDateString('es-MX');
+  const clientesDia=getList().filter(c=>estadoCliente(c)!=='liquidado' && DIAS[c.diaPago]===dow);
+
+  // Vencidos primero dentro de cada zona — mismo orden que la vista de
+  // siempre. _agruparZona() conserva el orden de entrada.
+  const ORDEN_URG={vencido:0,activo:1};
+  const ordenados=[...clientesDia].sort((a,b)=>
+    (ORDEN_URG[estadoCliente(a)]??2)-(ORDEN_URG[estadoCliente(b)]??2));
+
+  // Un día pasado o futuro NO se cobra desde aquí: solo se consulta.
+  // Cobrar de un toque queda para Hoy y para la Ruta, que es donde el
+  // cobro ocurre de verdad.
+  const hacerBoleto=(c,i)=>{
+    const e=estadoCliente(c);
+    const pago=getHist(c).find(h=>h.fecha===fechaStr);
+    if(pago) return _hoyBoletoAJson(c,{estado:'cobrado',estadoTexto:'Cobrado',
+      monto:pago.monto,puedeCobrar:false});
+    if(esHoy && e==='vencido') return _hoyBoletoAJson(c,{numero:i,estado:'vencido',
+      estadoTexto:'Vencido',puedeCobrar:false});
+    if(esHoy) return _hoyBoletoAJson(c,{numero:i,estado:'pendiente',puedeCobrar:true});
+    return _hoyBoletoAJson(c,{numero:i,estado:e==='vencido'?'vencido':'pendiente',
+      estadoTexto:e==='vencido'?'Vencido':'',puedeCobrar:false});
+  };
+
+  const mNomDia=MESES_ES[diaSel.getMonth()];
+  const secciones=[];
+  let vacio=null;
+  if(clientesDia.length){
+    secciones.push({
+      tipo: esHoy?'pendiente':'ruta',
+      titulo: `${esHoy?'Hoy':DIAS_ES[dow]} · ${diaSel.getDate()} de ${mNomDia}`,
+      conteo: String(clientesDia.length),
+      zonas: _hoyZonasAJson(ordenados,hacerBoleto)
+    });
+  } else {
+    vacio={icono:'📭', titulo:'Sin cobros programados',
+           detalle:`No hay clientes con día de pago en ${DIAS_ES[dow].toLowerCase()}.`};
+  }
+
+  // ── Rejilla del mes: 6 semanas, conteo y nunca nombres ──
+  const mes=[];
+  const primerDia=new Date(calYear,calMonth,1).getDay();
+  const diasEnMes=new Date(calYear,calMonth+1,0).getDate();
+  const diasPrevMes=new Date(calYear,calMonth,0).getDate();
+  for(let i=primerDia-1;i>=0;i--)
+    mes.push({fechaKey:'',num:String(diasPrevMes-i),otroMes:true,esHoy:false,conteo:0,vencido:false});
+  for(let dd=1;dd<=diasEnMes;dd++){
+    const fecha=new Date(calYear,calMonth,dd);
+    const info=porDow[fecha.getDay()];
+    mes.push({fechaKey:_calKey(fecha), num:String(dd), otroMes:false,
+      esHoy:fecha.getTime()===hoy.getTime(),
+      conteo:info?info.count:0, vencido:info?info.vencido:false});
+  }
+  const restantes=(7-(primerDia+diasEnMes)%7)%7;
+  for(let dd=1;dd<=restantes;dd++)
+    mes.push({fechaKey:'',num:String(dd),otroMes:true,esHoy:false,conteo:0,vencido:false});
+
+  const capitalizar=t=>t.charAt(0).toUpperCase()+t.slice(1);
+  const cabecera={
+    tituloFranja:`${capitalizar(MESES_ES[calStripStart.getMonth()])} ${calStripStart.getFullYear()}`,
+    mesTitulo:`${capitalizar(MESES_ES[calMonth])} ${calYear}`
+  };
+
+  return {
+    cabeceraJson:JSON.stringify(cabecera),
+    franjaJson:JSON.stringify(franja),
+    seccionesJson:JSON.stringify(secciones),
+    vacioJson:vacio?JSON.stringify(vacio):'',
+    mesJson:JSON.stringify(mes)
+  };
+}
+
+let _agendaListenersNativosListos=false;
+let _agendaNativaAbierta=false;
+
+function _abrirAgendaNativaSiCorresponde(){
+  const AS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AgendaSheetPlugin;
+  if(!AS) return;
+
+  if(!_agendaListenersNativosListos){
+    _agendaListenersNativosListos=true;
+
+    AS.addListener('agendaDia', d=>{
+      if(!d||!d.fechaKey) return;
+      calSelectedDate=_calFromKey(d.fechaKey);
+      window._actualizarAgendaNativa();
+    });
+
+    // Desde la rejilla del mes: además de seleccionar el día, se mueve
+    // la franja hasta él. Si no, al plegar el mes la franja seguiría
+    // mostrando otra semana y el día elegido no se vería por ningún lado.
+    AS.addListener('agendaSaltarDia', d=>{
+      if(!d||!d.fechaKey) return;
+      calSelectedDate=_calFromKey(d.fechaKey);
+      calStripStart=_calFromKey(d.fechaKey);
+      window._actualizarAgendaNativa();
+    });
+
+    AS.addListener('agendaSemana', d=>{
+      const dias=(d&&d.dias)||0;
+      calStripStart=new Date(calStripStart.getFullYear(),calStripStart.getMonth(),calStripStart.getDate()+dias);
+      window._actualizarAgendaNativa();
+    });
+
+    AS.addListener('agendaHoy', ()=>{
+      calSelectedDate=_calNormalizar(new Date());
+      calStripStart=_calNormalizar(new Date());
+      calYear=calSelectedDate.getFullYear();
+      calMonth=calSelectedDate.getMonth();
+      window._actualizarAgendaNativa();
+    });
+
+    AS.addListener('agendaMes', d=>{
+      const delta=(d&&d.delta)||0;
+      calMonth+=delta;
+      if(calMonth>11){calMonth=0;calYear++;}
+      if(calMonth<0){calMonth=11;calYear--;}
+      window._actualizarAgendaNativa();
+    });
+
+    // Kotlin nunca escribe a Firebase: delega al mismo camino que el
+    // HTML ya usaba.
+    AS.addListener('cobrarCliente', d=>{ window.cobroRapido(d.clienteId); });
+    AS.addListener('verFichaCliente', d=>{ window.openModal(d.clienteId); });
+
+    AS.addListener('agendaCerrada', ()=>{
+      _agendaNativaAbierta=false;
+      // Se repinta el HTML que queda debajo para que no quede viejo.
+      renderCalendar();
+    });
+  }
+
+  _agendaNativaAbierta=true;
+  // Si ya está abierta, mostrarAgenda() repinta en vez de apilar otra
+  // Activity encima — ver AgendaSheetPlugin.kt.
+  AS.mostrarAgenda(_agendaContratoNativo());
+}
+
+window._actualizarAgendaNativa=function(){
+  const AS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AgendaSheetPlugin;
+  if(!AS || !_agendaNativaAbierta) return;
+  AS.actualizarAgenda(_agendaContratoNativo());
+};
+
+// ══════════════════════════════════════════════════════════════════
+// MENSAJE NATIVA — puente JS. Pieza #5 del orden de migración.
+// ══════════════════════════════════════════════════════════════════
+// Reemplaza los cuatro lugares donde hoy se redacta un mensaje: el
+// modal de WhatsApp, Mensajes Directos, el Asistente de respuesta y
+// (en la parte B) el Centro de envío.
+//
+// LO QUE NO SE TOCA, Y ES EL PUNTO ENTERO: los motores de prompt.
+// Cada uno de esos prompts produce texto que llega a un deudor real a
+// nombre de Banco Azteca, así que ninguno se reescribe, se copia ni se
+// "adapta" aquí. Este puente hace exactamente lo mismo que haría un
+// dedo sobre la interfaz vieja: escribe en los campos de siempre,
+// llama a los mismos window.setXxx(), aprieta el mismo generador y
+// lee el mismo textarea de resultado. Si mañana cambia un prompt,
+// cambia en un solo lugar y esta pantalla se entera sola.
+//
+// Y POR ESO EL ESQUEMA SE LEE DEL DOM: los chips de tono, extensión,
+// etapa y alternativa ya los pintó su módulo a partir de los pools
+// protegidos (TONOS_IA, EXTENSIONES_IA, SOLUCIONES_IA, ETAPAS_IA).
+// Leerlos de ahí significa que agregar una opción nueva al pool
+// aparece sola en la pantalla nativa. Copiar los pools a otro archivo
+// habría creado la séptima versión del selector de extensión, que es
+// justo lo que esta pantalla viene a eliminar.
+
+function _msgEsNativa(){
+  return !!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.MensajeSheetPlugin);
+}
+
+// ── Lectores del DOM de los paneles viejos ──
+function _msgVal(id){ const e=document.getElementById(id); return e ? (e.value||'') : ''; }
+function _msgSet(id,v){ const e=document.getElementById(id); if(e) e.value = (v==null?'':String(v)); }
+function _msgCheckDom(idCont){
+  const e=document.querySelector('#'+idCont+' input[type=checkbox]');
+  return e ? !!e.checked : false;
+}
+/** Extrae opciones y selección de un contenedor de chips ya renderizado. */
+function _msgChipsDom(idCont){
+  const cont=document.getElementById(idCont);
+  if(!cont) return null;
+  const botones=[...cont.querySelectorAll('button')];
+  const opciones=[], sel=[];
+  botones.forEach(b=>{
+    const m=(b.getAttribute('onclick')||'').match(/\(\s*'([^']*)'\s*\)/);
+    if(!m) return;
+    opciones.push({v:m[1], l:(b.textContent||'').trim()});
+    if(b.classList.contains('active')) sel.push(m[1]);
+  });
+  if(!opciones.length) return null;
+  return {opciones, valor: sel[0] || opciones[0].v};
+}
+function _msgCampoChips(clave, etiqueta, idCont, ayuda){
+  const d=_msgChipsDom(idCont);
+  if(!d) return null;
+  return {tipo:'chips', clave, etiqueta, ayuda:ayuda||'', principal:false,
+          opciones:d.opciones, valor:d.valor};
+}
+function _msgCampoNum(clave, etiqueta, idDom, ayuda){
+  return {tipo:'numero', clave, etiqueta, ayuda:ayuda||'', principal:false, valor:_msgVal(idDom)};
+}
+function _msgCampoTexto(clave, etiqueta, idDom, opts){
+  const o=opts||{};
+  return {tipo:'texto', clave, etiqueta, ayuda:o.ayuda||'', pista:o.pista||'',
+          principal:!!o.principal, lineas:o.lineas||3, valor:_msgVal(idDom)};
+}
+function _msgCampoSwitch(clave, etiqueta, idCont, ayuda){
+  return {tipo:'switch', clave, etiqueta, ayuda:ayuda||'', principal:false, valor:_msgCheckDom(idCont)};
+}
+
+// ── Estado de la pantalla ──
+let _msgDestino='cliente', _msgProposito='cobrar';
+let _msgTexto='', _msgAviso='', _msgDebug='', _msgGenerando=false;
+let _msgAbierta=false, _msgListenersListos=false;
+
+const _MSG_DESTINOS=[{v:'cliente',l:'Este cliente'},{v:'libre',l:'Un número libre'}];
+const _MSG_PROPOSITOS={
+  cliente:[{v:'cobrar',l:'Cobrar'},{v:'negociar',l:'Negociar'},{v:'responder',l:'Responder'}],
+  libre:[{v:'cobrar',l:'Cobrar'},{v:'negociar',l:'Negociar'},{v:'responder',l:'Responder'}]
+};
+
+function _msgCombo(){ return _msgDestino+':'+_msgProposito; }
+
+/** Esquema de controles de la combinación activa. */
+function _msgCampos(){
+  const campos=[];
+  const add=c=>{ if(c) campos.push(c); };
+
+  if(_msgDestino==='libre'){
+    add(_msgCampoTexto('nombre','Nombre de la persona','dir-nombre',
+        {principal:true, lineas:1, pista:'Como se le va a saludar'}));
+    add(_msgCampoTexto('telefono','Teléfono (10 dígitos)','dir-telefono',
+        {principal:true, lineas:1, pista:'55 1234 5678'}));
+  }
+
+  switch(_msgCombo()){
+    case 'cliente:cobrar':
+      add(_msgCampoChips('etapa','Etapa del mensaje','ia-tono-chips'));
+      add(_msgCampoChips('tono','Tono','ia-estilo-chips'));
+      add(_msgCampoChips('extension','Extensión','ia-extension-chips'));
+      add(_msgCampoChips('solucion','Alternativa a ofrecer','ia-solucion-chips'));
+      add(_msgCampoChips('motor','Motor de prompt','ia-pv-chips'));
+      add(_msgCampoSwitch('monto','Incluir cifras en el mensaje','ia-monto-check',
+          'Sin monto autorizado abajo, el mensaje sale sin ninguna cifra.'));
+      add(_msgCampoNum('montoManual','Monto de atraso autorizado','ia-monto-manual',
+          'Solo lo que leíste en PAX. Nunca se calcula.'));
+      add(_msgCampoNum('atraso','Semanas de atraso','ia-atraso-manual',
+          'Solo si viene en PAX. No aplica en seguimiento.'));
+      add(_msgCampoNum('lineas','Líneas exactas','ia-lineas-custom',
+          'Vacío = usar la extensión de arriba.'));
+      add(_msgCampoTexto('telContacto','Teléfonos a incluir en el mensaje','ia-telefono',
+          {lineas:1, pista:'Opcional'}));
+      break;
+
+    case 'cliente:negociar':
+      add(_msgCampoTexto('entrada','Lo que contestó el cliente','ia-neg-input',
+          {principal:true, lineas:4,
+           pista:'Pega aquí su mensaje: sin eso no hay qué negociar'}));
+      add(_msgCampoChips('extensionNeg','Extensión','ia-neg-extension-chips'));
+      add(_msgCampoSwitch('montoNeg','Incluir cifras en el mensaje','ia-neg-monto-check'));
+      add(_msgCampoNum('montoManual','Saldo autorizado','ia-monto-manual',
+          'Solo lo que leíste en PAX.'));
+      break;
+
+    case 'cliente:responder':
+    case 'libre:responder':
+      add(_msgCampoTexto('entradaResp','Mensaje del cliente a responder','resp-input',
+          {principal:true, lineas:4, pista:'Pega su reclamo o argumento tal cual'}));
+      add(_msgCampoChips('tonoResp','Tono','resp-tono-chips'));
+      add(_msgCampoChips('extensionResp','Extensión','resp-extension-chips'));
+      add(_msgCampoNum('lineasResp','Líneas exactas','resp-lineas-custom',
+          'Vacío = usar la extensión de arriba.'));
+      break;
+
+    case 'libre:cobrar':
+      add(_msgCampoTexto('detalle','Detalle del caso','dir-detalle',
+          {lineas:3, pista:'Lo que quieras que el mensaje tome en cuenta'}));
+      add(_msgCampoChips('motivo','Motivo del contacto','dir-motivo-chips'));
+      add(_msgCampoChips('tonoDir','Tono','dir-tono-chips'));
+      add(_msgCampoChips('solucionDir','Alternativa a ofrecer','dir-solucion-chips'));
+      add(_msgCampoChips('extensionDir','Extensión','dir-extension-chips'));
+      add(_msgCampoSwitch('consecuencias','Incluir consecuencias','dir-consecuencias-check'));
+      add(_msgCampoNum('montoDir','Monto','dir-monto','Lo que leíste en PAX.'));
+      add(_msgCampoNum('diasDir','Días de atraso','dir-dias'));
+      add(_msgCampoNum('lineasDir','Líneas exactas','dir-lineas-custom'));
+      break;
+
+    case 'libre:negociar':
+      add(_msgCampoTexto('entradaDirNeg','Lo que contestó la persona','dir-neg-input',
+          {principal:true, lineas:4, pista:'Pega su mensaje o escanea la conversación'}));
+      add(_msgCampoChips('extensionDirNeg','Extensión','dir-neg-extension-chips'));
+      add(_msgCampoSwitch('montoDirNeg','Incluir el monto capturado','dir-neg-monto-check'));
+      add(_msgCampoNum('montoDir','Monto','dir-monto','Lo que leíste en PAX.'));
+      break;
+  }
+  return campos;
+}
+
+/**
+ * Escribe los valores de la pantalla en los controles de siempre.
+ * El ORDEN importa y no es cosmético:
+ *  · setEtapaIA() repone el checkbox de monto al default de la etapa,
+ *    así que el switch se aplica DESPUÉS.
+ *  · setExtensionIA() limpia el campo de líneas exactas, así que las
+ *    líneas se escriben DESPUÉS.
+ * Invertirlo hacía que el gestor mandara un mensaje con una cifra que
+ * había apagado, o con una extensión que no eligió.
+ */
+function _msgAplicar(v){
+  v=v||{};
+  const num=x=>(x==null?'':String(x).replace(/\D/g,''));
+
+  if(_msgDestino==='libre'){
+    _msgSet('dir-nombre', v.nombre||'');
+    _msgSet('dir-telefono', v.telefono||'');
+  }
+
+  switch(_msgCombo()){
+    case 'cliente:cobrar':
+      if(v.etapa) window.setEtapaIA(v.etapa);
+      if(v.tono) window.setTonoIA(v.tono);
+      if(v.solucion) window.setSolucionIA(v.solucion);
+      if(v.motor) window.setPromptVersionIA(v.motor);
+      if(v.extension) window.setExtensionIA(v.extension);
+      window.setIncluirMontoIA(!!v.monto);
+      _msgSet('ia-monto-manual', num(v.montoManual));
+      _msgSet('ia-atraso-manual', num(v.atraso));
+      _msgSet('ia-lineas-custom', num(v.lineas));
+      _msgSet('ia-telefono', v.telContacto||'');
+      break;
+
+    case 'cliente:negociar':
+      _msgSet('ia-neg-input', v.entrada||'');
+      if(v.extensionNeg) window.setExtensionNegIA(v.extensionNeg);
+      window.setIncluirMontoNegIA(!!v.montoNeg);
+      _msgSet('ia-monto-manual', num(v.montoManual));
+      break;
+
+    case 'cliente:responder':
+    case 'libre:responder':
+      _msgSet('resp-input', v.entradaResp||'');
+      if(v.tonoResp) window.setRespTonoIA(v.tonoResp);
+      if(v.extensionResp) window.setRespExtensionIA(v.extensionResp);
+      _msgSet('resp-lineas-custom', num(v.lineasResp));
+      break;
+
+    case 'libre:cobrar':
+      _msgSet('dir-detalle', v.detalle||'');
+      if(v.motivo) window.setDirMotivo(v.motivo);
+      if(v.tonoDir) window.setDirTono(v.tonoDir);
+      if(v.solucionDir) window.setDirSolucion(v.solucionDir);
+      if(v.extensionDir) window.setDirExtension(v.extensionDir);
+      window.setDirIncluirConsecuencias(!!v.consecuencias);
+      _msgSet('dir-monto', num(v.montoDir));
+      _msgSet('dir-dias', num(v.diasDir));
+      _msgSet('dir-lineas-custom', num(v.lineasDir));
+      break;
+
+    case 'libre:negociar':
+      _msgSet('dir-neg-input', v.entradaDirNeg||'');
+      if(v.extensionDirNeg) window.setDirNegExtension(v.extensionDirNeg);
+      window.setDirNegIncluirMonto(!!v.montoDirNeg);
+      _msgSet('dir-monto', num(v.montoDir));
+      break;
+  }
+}
+
+/**
+ * Precondiciones. Existen de este lado porque los motores avisan de un
+ * dato faltante con alert(): con la pantalla nativa encima, ese alert
+ * nace en el WebView de abajo y el gestor no lo ve nunca — se quedaría
+ * mirando una pantalla que no responde. Aquí el aviso sí se pinta.
+ */
+function _msgValidar(v){
+  v=v||{};
+  const tel10=(v.telefono||'').replace(/\D/g,'').slice(-10);
+  if(_msgDestino==='cliente' && !window.DB[window._wk])
+    return 'No hay cliente seleccionado. Abre este mensaje desde la ficha del cliente.';
+  // En "Responder" el nombre y el teléfono NO son requisito para
+  // generar: el asistente legal solo necesita el mensaje del cliente.
+  // El teléfono se exige al enviar, que es cuando de verdad hace falta.
+  if(_msgDestino==='libre' && _msgProposito!=='responder'){
+    if(!(v.nombre||'').trim()) return 'Escribe el nombre de la persona.';
+    if(tel10.length<10) return 'Escribe un teléfono válido de 10 dígitos.';
+  }
+  if(_msgCombo()==='cliente:negociar' && !(v.entrada||'').trim())
+    return 'Pega lo que contestó el cliente: sin eso no hay nada que negociar.';
+  if(_msgProposito==='responder' && !(v.entradaResp||'').trim())
+    return 'Pega el mensaje del cliente que vas a responder.';
+  if(_msgCombo()==='libre:negociar' && !(v.entradaDirNeg||'').trim())
+    return 'Pega lo que contestó la persona, o escanea la conversación desde la versión web.';
+  return '';
+}
+
+/** De dónde sale el texto y qué botones aplican, por combinación. */
+const _MSG_SALIDA={
+  'cliente:cobrar':   {generar:'generarMensajeIA',            preview:'ia-preview',      debug:'ia-debug-linea',     enviar:'enviarMensajeIA',            guardar:'guardarMensajeIA'},
+  'cliente:negociar': {generar:'generarMensajeNegociacionIA', preview:'ia-neg-preview',  debug:'ia-neg-debug-linea', enviar:'enviarMensajeNegociacionIA', guardar:'guardarMensajeNegociacionIA'},
+  'cliente:responder':{generar:'generarRespuestaLegal',       preview:'resp-preview',    debug:'',                   enviar:'',                           guardar:''},
+  'libre:responder':  {generar:'generarRespuestaLegal',       preview:'resp-preview',    debug:'',                   enviar:'',                           guardar:''},
+  'libre:cobrar':     {generar:'generarMensajeDirecto',       preview:'dir-preview',     debug:'dir-debug-linea',    enviar:'enviarMensajeDirecto',       guardar:''},
+  'libre:negociar':   {generar:'generarNegociacionDirecto',   preview:'dir-neg-preview', debug:'dir-neg-debug-linea',enviar:'enviarNegociacionDirecto',   guardar:''}
+};
+
+/**
+ * El Asistente de respuesta nunca tuvo botón de enviar: solo copiaba.
+ * Aquí sí abre WhatsApp, con el teléfono del contexto activo. No toca
+ * el motor ni la memoria de conversación — es el mismo wa.me que el
+ * gestor abriría a mano tras copiar el texto.
+ */
+function _msgEnviarRespuesta(texto){
+  let tel='';
+  if(_msgDestino==='cliente'){
+    const c=window.DB[window._wk];
+    tel=(c&&c.telefono)||'';
+  } else {
+    tel=_msgVal('dir-telefono');
+  }
+  tel=tel.replace(/\D/g,'').slice(-10);
+  if(tel.length<10){ _msgAviso='No hay un teléfono de 10 dígitos para enviar.'; window._msgActualizar(); return; }
+  window.open(`https://wa.me/52${tel}?text=${encodeURIComponent(texto)}`,'_blank');
+}
+
+/** Contexto: a quién le va a llegar esto, en una línea. */
+function _msgContexto(){
+  if(_msgDestino==='libre')
+    return {titulo:'Contacto fuera de la cartera',
+            detalle:'No se guarda como cliente. La conversación sí queda en la memoria del número.'};
+  const c=window.DB[window._wk];
+  if(!c) return {titulo:'Sin cliente seleccionado', detalle:'Ábrelo desde la ficha de un cliente.'};
+  const partes=[
+    c.numCliente?('#'+c.numCliente):'',
+    c.tipo==='ruta'?'Ruta':'Convenio',
+    c.telefono||''
+  ].filter(Boolean);
+  return {titulo:c.nombre||'Sin nombre', detalle:partes.join(' · ')};
+}
+
+function _msgContrato(){
+  const salida=_MSG_SALIDA[_msgCombo()]||{};
+  return {
+    destinosJson:JSON.stringify(_MSG_DESTINOS),
+    propositosJson:JSON.stringify(_MSG_PROPOSITOS[_msgDestino]||[]),
+    seleccionJson:JSON.stringify({destino:_msgDestino, proposito:_msgProposito}),
+    contextoJson:JSON.stringify(_msgContexto()),
+    camposJson:JSON.stringify(_msgCampos()),
+    texto:_msgTexto,
+    accionesJson:JSON.stringify({
+      enviar: !!salida.enviar || _msgProposito==='responder',
+      guardar: !!salida.guardar
+    }),
+    estadoJson:JSON.stringify({generando:_msgGenerando, aviso:_msgAviso, debug:_msgDebug})
+  };
+}
+
+window._msgActualizar=function(){
+  const MS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.MensajeSheetPlugin;
+  if(!MS || !_msgAbierta) return;
+  MS.actualizarMensaje(_msgContrato());
+};
+
+/**
+ * Corre el motor que toca. El panel v1/v2 global se fija en v1
+ * mientras dura la generación y se repone tal como estaba: el panel v2
+ * tiene otra ficha (Situación / Objetivo / Presión) que esta pantalla
+ * todavía no presenta, y dejarlo encendido haría que el motor leyera
+ * campos que el gestor no vio. La versión web queda igual que antes.
+ */
+async function _msgGenerar(valores){
+  const salida=_MSG_SALIDA[_msgCombo()];
+  if(!salida || typeof window[salida.generar]!=='function'){
+    _msgGenerando=false;
+    _msgAviso='Esa combinación todavía no tiene generador.';
+    window._msgActualizar();
+    return;
+  }
+
+  _msgAplicar(valores);
+  const problema=_msgValidar(valores);
+  if(problema){
+    _msgGenerando=false;
+    _msgAviso=problema;
+    window._msgActualizar();
+    return;
+  }
+
+  _msgGenerando=true; _msgAviso=''; window._msgActualizar();
+
+  let panelPrevio=false;
+  try{ panelPrevio = localStorage.getItem('iaPanelV2')==='1'; }catch(e){}
+  try{
+    if(panelPrevio && window.setPanelIAv2) window.setPanelIAv2(false);
+    await window[salida.generar]();
+    const nuevo=_msgVal(salida.preview);
+    if(nuevo) _msgTexto=nuevo;
+    else _msgAviso='El generador no devolvió texto. Revisa la señal y vuelve a intentar.';
+    const dbg=salida.debug?document.getElementById(salida.debug):null;
+    _msgDebug=dbg?(dbg.textContent||''):'';
+  }catch(e){
+    console.error('[ConvAU mensaje]', e);
+    _msgAviso='No se pudo generar: '+(e&&e.message?e.message:'error desconocido');
+  }finally{
+    if(panelPrevio && window.setPanelIAv2) window.setPanelIAv2(true);
+    _msgGenerando=false;
+    window._msgActualizar();
+  }
+}
+
+function _msgAbrirNativa(destino, proposito){
+  const MS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.MensajeSheetPlugin;
+  if(!MS) return false;
+
+  if(destino) _msgDestino=destino;
+  if(proposito) _msgProposito=proposito;
+  _msgTexto=''; _msgAviso=''; _msgDebug=''; _msgGenerando=false;
+
+  if(!_msgListenersListos){
+    _msgListenersListos=true;
+
+    MS.addListener('msgCombo', d=>{
+      // Lo capturado en la pantalla se conserva al cambiar de
+      // propósito: lo que contestó el cliente sigue siendo lo mismo.
+      let v={};
+      try{ v=JSON.parse((d&&d.valoresJson)||'{}'); }catch(e){}
+      _msgAplicar(v);
+      _msgDestino=(d&&d.destino)||_msgDestino;
+      _msgProposito=(d&&d.proposito)||_msgProposito;
+      // Si el propósito no existe para el destino nuevo, se cae al primero.
+      const validos=(_MSG_PROPOSITOS[_msgDestino]||[]).map(p=>p.v);
+      if(validos.indexOf(_msgProposito)===-1) _msgProposito=validos[0]||'cobrar';
+      _msgTexto=''; _msgAviso=''; _msgDebug='';
+      window._msgActualizar();
+    });
+
+    MS.addListener('msgGenerar', d=>{
+      let v={};
+      try{ v=JSON.parse((d&&d.valoresJson)||'{}'); }catch(e){}
+      _msgGenerar(v);
+    });
+
+    MS.addListener('msgEnviar', d=>{
+      const texto=(d&&d.texto)||'';
+      if(!texto) return;
+      const salida=_MSG_SALIDA[_msgCombo()]||{};
+      // El texto pudo editarse a mano en la pantalla: se devuelve al
+      // textarea de siempre ANTES de enviar, porque las funciones de
+      // envío leen de ahí (y de paso guardan el turno correcto en la
+      // memoria de conversación).
+      if(salida.preview) _msgSet(salida.preview, texto);
+      _msgTexto=texto;
+      if(salida.enviar && typeof window[salida.enviar]==='function') window[salida.enviar]();
+      else _msgEnviarRespuesta(texto);
+    });
+
+    MS.addListener('msgGuardar', d=>{
+      const texto=(d&&d.texto)||'';
+      const salida=_MSG_SALIDA[_msgCombo()]||{};
+      if(!texto || !salida.guardar || typeof window[salida.guardar]!=='function') return;
+      if(salida.preview) _msgSet(salida.preview, texto);
+      _msgTexto=texto;
+      window[salida.guardar]();
+    });
+
+    MS.addListener('msgCerrada', ()=>{ _msgAbierta=false; });
+  }
+
+  _msgAbierta=true;
+  MS.mostrarMensaje(_msgContrato());
+  return true;
+}
+
+/** Punto de entrada para un número que no está en la cartera. */
+window.abrirMensajeLibre=function(){ return _msgAbrirNativa('libre','cobrar'); };
+
 
 // ── Contrato de datos hacia RutaSheetPlugin — ver el comentario largo
 // en RutaSheetPlugin.kt para el detalle completo de cada campo. ──

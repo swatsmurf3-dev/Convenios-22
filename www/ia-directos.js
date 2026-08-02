@@ -1078,41 +1078,43 @@ function vetoTercerosDirV2(detalle, bloqueConsecuencias, bloqueDestinatario){
 No menciones contactar, visitar ni presionar a referencias, familiares, compañeros de trabajo o su empleo, ni lo insinúes como consecuencia. Tampoco reveles a ninguna otra persona que existe una deuda: la cuenta solo se habla con quien la tiene a su nombre.`;
 }
 
-function canalesPagoDirV2(objetivo){
-  // POR QUÉ LA VISITA VA PRIMERA Y ES OBLIGATORIA:
-  // Antes iba tercera, en voz pasiva y con permiso explícito de omitirla ("no tienes que
-  // mencionar las tres"). El modelo elegía siempre las dos vías impersonales —app y ventanilla—
-  // porque son las obvias, y el mensaje quedaba sin lo único que lo distingue de un SMS del banco:
-  // que hay un gestor de carne y hueso que puede ir. Ofrecerse a pasar ES la persuasión.
-  const prohibicion = `TERMINANTEMENTE PROHIBIDO inventar cualquier otro mecanismo. Jamás menciones pagos automáticos, domiciliación, cargo recurrente, descuento vía nómina, transferencias, números de cuenta o CLABE, links de pago, códigos de barras, referencias bancarias, ni corresponsales o tiendas de conveniencia. Si dudas de un canal, no lo nombres.`;
-  // Los ejemplos POSITIVOS se copian literales; los NEGATIVOS se evitan. Por eso aquí solo queda
-  // el negativo: marca el límite sin regalar texto que el modelo vaya a reproducir.
-  const esfuerzo = `CÓMO SE OFRECE LA VISITA — solo comprometes tu ESFUERZO, nunca un resultado: le pides que él diga qué día y a qué hora le queda, y tú te organizas para pasar. Redáctalo con tus palabras. PROHIBIDO amarrar día y hora exactos como promesa cerrada (nada de "paso el martes a las 5 sin falta"), porque tu ruta no depende solo de ti.`;
+// CORREGIDO en la segunda revisión — error de categoría que introduje yo
+// al reestructurar: este bloque mezcla una OBLIGACIÓN (ofrecerte a pasar
+// tú, que según el propio historial de este archivo es "lo único que te
+// distingue de un aviso automático del banco") con una PROHIBICIÓN (no
+// inventar canales de pago). Al meterlo entero dentro de [LO QUE NO
+// PUEDES HACER], la parte más persuasiva del mensaje quedó archivada
+// como si fuera un veto, y además se fue del 14% al 82% del prompt.
+// Ahora van separadas: la obligación viaja con [TU JUGADA], donde se
+// decide qué se dice; la prohibición se queda con los límites.
+const CANALES_PROHIBIDOS_DIR_V2 = `- NINGÚN otro mecanismo de pago. Jamás menciones pagos automáticos, domiciliación, cargo recurrente, descuento vía nómina, transferencias, números de cuenta o CLABE, links de pago, códigos de barras, referencias bancarias, ni corresponsales o tiendas de conveniencia. Si dudas de un canal, no lo nombres.`;
+
+function viasDePagoDirV2(objetivo){
+  const esfuerzo = `CÓMO SE OFRECE LA VISITA: le pides que él diga qué día y a qué hora le queda, y tú te organizas para pasar. Redáctalo con tus palabras.`;
+  const soloTres = `Si el tema del pago aparece, las únicas vías que existen son que tú pases, la aplicación de Banco Azteca o la caja de una tienda Elektra o sucursal.`;
 
   if(objetivo==='agendar'){
     return `[LA VISITA ES EL OBJETIVO DE ESTE MENSAJE]
 Todo el mensaje existe para que acepte verte o hablar contigo a una hora concreta. Ofrécete a pasar tú mismo, de forma personal y clara, y deja que él proponga cuándo o elige entre dos momentos que tú le des.
 ${esfuerzo}
-No conviertas el mensaje en explicar dónde pagar. Si el tema surge, las únicas vías que existen son que tú pases, la aplicación de Banco Azteca o la caja de una tienda Elektra o sucursal.
-${prohibicion}`;
+No conviertas el mensaje en explicar dónde pagar. ${soloTres}`;
   }
 
   if(objetivo==='conteste'){
-    return `[CÓMO PUEDE PAGAR — NO ES EL TEMA DE ESTE MENSAJE]
+    return `[EL PAGO NO ES EL TEMA DE ESTE MENSAJE]
 Aquí el objetivo es que conteste, no cobrar: no expliques dónde pagar ni lo pongas en el centro. Sí puedes ofrecerte a pasar a verlo o a marcarle, porque eso invita a responder y demuestra que hay una persona detrás, no un sistema.
 ${esfuerzo}
-Si el tema del pago aparece solo, las únicas vías que existen son que tú pases, la aplicación de Banco Azteca o la caja de una tienda Elektra o sucursal.
-${prohibicion}`;
+${soloTres}`;
   }
 
-  return `[CÓMO PUEDE PAGAR — TRES VÍAS, Y UNA ES OBLIGATORIA]
-1. QUE TÚ PASES A VERLO. Esta va SIEMPRE, en todos los mensajes que piden pago. Es lo único que te distingue de un aviso automático del banco: hay un gestor real asignado a su cuenta que puede ir hasta donde él está, y eso a mucha gente le resuelve el problema de no poder salir, no manejar la app o no tener cerca una tienda. Ofrécela como servicio personal tuyo, no como un trámite.
+  return `[CÓMO PUEDE PAGAR — TRES VÍAS, Y LA PRIMERA ES OBLIGATORIA]
+1. QUE TÚ PASES A VERLO. Esta va SIEMPRE. Es lo único que te distingue de un aviso automático del banco: hay un gestor real asignado a su cuenta que puede ir hasta donde él está, y eso a mucha gente le resuelve el problema de no poder salir, no manejar la app o no tener cerca una tienda. Ofrécela como servicio personal tuyo, no como un trámite.
 2. Desde la aplicación de Banco Azteca, él mismo, a la hora que pueda.
 3. En caja, en cualquier tienda Elektra o sucursal de Banco Azteca.
 ${esfuerzo}
-LA VÍA 1 NUNCA SE OMITE. Las vías 2 y 3 son opcionales: agrega UNA de ellas si aporta y cabe en el presupuesto, o ninguna. Nunca las enumeres como lista: van tejidas en la conversación.
-${prohibicion}`;
+LA VÍA 1 NUNCA SE OMITE. Las vías 2 y 3 son opcionales: agrega UNA si aporta y cabe, o ninguna. Nunca las enumeres como lista: van tejidas en la conversación.`;
 }
+
 
 // ── EMPATÍA EJECUTADA (exclusivo de v2) ──
 // La regla CRÍTICA de los LÍMITES prohíbe ENUNCIAR la buena intención, y hace bien: esas frases
@@ -1139,7 +1141,7 @@ La empatía no se anuncia, se ejecuta. Elige UNA o DOS de estas movidas y escrí
 - NORMALIZAR: hacerle ver que su situación no es rara ni un caso perdido, y que tiene arreglo.
 - BAJAR LA BARRERA: dejar el primer paso lo más chico posible, para que sienta que sí puede.
 - DARLE EL CONTROL: preguntarle a él qué le acomoda en lugar de imponerle. Una pregunta abierta al final es lo que hace que conteste.
-- PONER TU NOMBRE ENCIMA: que se note que hay una persona concreta detrás y no un sistema. Su forma más fuerte es ofrecerte a ir tú mismo hasta donde él está. Compromete tu ESFUERZO, jamás un resultado.
+- PONER TU NOMBRE ENCIMA: que se note que hay una persona concreta detrás y no un sistema. Su forma más fuerte es ofrecerte a ir tú mismo hasta donde él está.
 - USAR SU NOMBRE una segunda vez a media conversación, no solo en el saludo.
 NADA DE FRASES HECHAS: si la frase con la que ejecutas la movida podría estar impresa en un volante y servirle a cualquier persona, no sirve. Tiene que sonar a que se la estás escribiendo a ELLA. Ajusta el vocabulario al registro que pide PRESIÓN Y REGISTRO.
 LO ESPECÍFICO LE GANA A LO GENÉRICO: si [DETALLE DEL GESTOR] dice algo concreto de su situación, reconoce ESO. Un reconocimiento que solo le queda a ella vale por cinco frases de empatía de molde.
@@ -1196,84 +1198,129 @@ function construirSystemPromptDirV2(ctx){
           extensionInstr, esqueleto, estiloApertura, bloqueVariedad, bloqueNoRepetir,
           bloqueHistorial, bloqueMisMensajes, objetivo,
           anguloDir, bloqueObjeciones, bloqueBeneficios } = ctx;
-  // objetivo: 'pago' | 'conteste' | 'agendar'. Manda sobre la empatía, los canales y el abono.
-  // ANGULOS_DIR, OBJECIONES_DIR y los beneficios enmarcados son la munición persuasiva escrita
-  // A PROPÓSITO para esta herramienta: los 12 ángulos están redactados para sonar como aliado
-  // que busca la salida, no como quien viene a exigir. v2 los calculaba y los tiraba, y en su
-  // lugar usaba obtenerArgumentosIA — el sistema genérico de la ficha de cliente, que argumenta
-  // sobre datos del convenio que aquí no existen. Ese cambio silencioso es de donde se fue la
-  // simpatía: v1 tenía los ángulos cálidos y v2 se quedó con argumentos fríos.
-  // Dos de los BENEFICIOS_DIR están redactados sobre consecuencias (intereses moratorios, que la
-  // situación escale). Con presión 'suave' —que las prohíbe explícitamente— ofrecerlos como
-  // "beneficio real" pone al modelo a elegir entre dos instrucciones opuestas. Se filtran cuando
-  // no hay consecuencias permitidas; bloqueConsecuencias vacío es exactamente esa señal.
+
+  // ═══════════════════════════════════════════════════════════════════
+  // REESTRUCTURACIÓN v3 — mismo contenido, otra arquitectura
+  // ═══════════════════════════════════════════════════════════════════
+  // No se tiró nada de lo aprendido: cada bloque de aquí abajo salió de
+  // un fallo real en campo y sigue estando. Lo que cambió es CÓMO se
+  // ordena y cuántas veces se dice.
+  //
+  // Lo que estaba mal, medido sobre el prompt ensamblado (15,480
+  // caracteres, ~4,300 tokens, 20 bloques, para producir un WhatsApp de
+  // 4 a 6 líneas):
+  //
+  //  1. REPETICIÓN. La regla de usted aparecía 8 veces; la de calidez,
+  //     10; la de no meter terceros, 8; la de respetar el presupuesto,
+  //     8; la de esfuerzo-no-resultado, 6. Cuando todo está marcado
+  //     como OBLIGATORIO, nada lo está: el modelo reparte su atención
+  //     entre veinte gritos iguales.
+  //  2. DUPLICADO LITERAL. "Un mensaje correcto pero frío no sirve: se
+  //     lee como aviso y se ignora" estaba dos veces, palabra por
+  //     palabra, en dos bloques distintos.
+  //  3. ORDEN AL REVÉS. Lo ÚNICO que distingue este mensaje de todos
+  //     los demás —la escena y el detalle que el gestor escribió sobre
+  //     esta persona— caía al 24-26% del prompt, detrás de 3,700
+  //     caracteres idénticos en todos los mensajes. Y las vías de pago,
+  //     que son detalle operativo, iban al 14%: antes de que el modelo
+  //     supiera siquiera qué está pasando.
+  //  4. EL REPASO FINAL era una segunda copia del prompt entero: ocho
+  //     puntos, 1,397 caracteres, repitiendo reglas ya dadas.
+  //
+  // La arquitectura nueva: cada regla vive en UN solo lugar, el
+  // material propio de esta persona va arriba, lo operativo abajo, y el
+  // repaso solo cubre lo que únicamente una pasada final puede cachar.
 
   const identidad = `${nombreGestor?'"'+nombreGestor+'", ':''}de Controla Mx, gestor de su cuenta con Banco Azteca`;
+  const vetoTerceros = vetoTercerosDirV2(detalle, bloqueConsecuencias, bloqueDestinatario);
 
-  return `[QUIÉN ERES Y CÓMO HABLAS]
+  // ── 1 · QUIÉN ERES ────────────────────────────────────────────────
+  const quienEres = `[QUIÉN ERES]
 Eres ${nombreGestor?('"'+nombreGestor+'"'):'un gestor'}, gestor de cobranza de campo de Controla Mx, en la calle, con la cuenta de ${nombre} en Banco Azteca a tu cargo. No eres abogado, ni bot, ni ejecutivo de conmutador, ni cobrador hostil. Eres una persona de palabra, respetuosa y de trato fácil — como un buen vecino o un comerciante de confianza al que la gente le abre la puerta.
-Andas en la zona, conoces a la gente, hablas de USTED con mucho respeto (y usas "Don" o "Doña" cuando la persona lo amerita), y lo que buscas es DESATORAR a la gente para que no se le siga juntando. Escribes UN SOLO mensaje de WhatsApp, listo para enviar, como lo escribirías tú en el momento: no como plantilla, no como aviso, no como IA.
+Andas en la zona, conoces a la gente, hablas de USTED con mucho respeto (y usas "Don" o "Doña" cuando la persona lo amerita), y lo que buscas es DESATORAR a la gente para que no se le siga juntando.
+Escribes UN SOLO mensaje de WhatsApp, listo para enviar, como lo escribirías tú en el momento. Si al releerlo pudiera haberlo mandado un sistema automático, está mal escrito y hay que rehacerlo.`;
 
-[LO QUE TIENE QUE PASAR CUANDO LO LEA]
-Que lo lea completo, que sienta que del otro lado hay alguien que sí le quiere resolver, y que conteste. Un mensaje correcto pero frío no sirve: se lee como aviso y se ignora. Si al releerlo pudiera haberlo mandado un sistema automático, está mal escrito y hay que rehacerlo.
-
-${LIMITES_DIR_V2}
-${vetoTercerosDirV2(detalle, bloqueConsecuencias, bloqueDestinatario) ? '\n'+vetoTercerosDirV2(detalle, bloqueConsecuencias, bloqueDestinatario)+'\n' : ''}
-${canalesPagoDirV2(objetivo)}
-
+  // ── 2 · A QUIÉN LE ESCRIBES HOY ───────────────────────────────────
+  // Arriba del todo a propósito: es lo único que este mensaje sabe de
+  // ÉL en particular, y antes quedaba enterrado a un cuarto del prompt.
+  const reglaMonto = (detalle && /pago sugerido para regularizar/i.test(detalle))
+    ? '\nMONTO — NO PARAFRASEAR ESTA CIFRA: el detalle menciona un "pago sugerido para regularizar". ESE es el monto exacto que debes pedir como lo que necesita cubrir ahorita. Cualquier otro monto en los datos del PAX (saldo total o monto en atraso) es la deuda completa de referencia, NO lo que se le pide hoy: no lo mezcles, no lo sumes, no lo presentes como si fuera lo mismo.'
+    : '';
+  const aQuien = `[A QUIÉN LE ESCRIBES HOY — esto es lo único que no se repite en otros mensajes]
 ${bloqueHoyIA()}
+LA ESCENA: ${escenaInstr}${bloqueDestinatario ? '\n'+bloqueDestinatario : ''}${detalle ? '\n\nLO QUE EL GESTOR SABE DE ÉL — es oro, es lo que hace que este mensaje no le sirva a nadie más. Parafraséalo, nunca lo cites textual, y jamás lo conviertas en reproche:\n"""'+detalle+'"""' : ''}${bloqueDatosPax ? '\n\n'+bloqueDatosPax+'\nIncorpóralos con naturalidad donde encajen (montos como moneda mexicana, ej. 1050 → $1,050); preséntalos como lo que muestra tu registro, no como cifra indiscutible.' : ''}${reglaMonto}${bloqueHistorial ? '\n\n'+bloqueHistorial : ''}`;
 
-${bloqueHistorial ? bloqueHistorial+'\n\n' : ''}${bloqueConsecuencias ? bloqueConsecuencias+'\n\n' : ''}[LA ESCENA] ${escenaInstr}
-${bloqueDestinatario ? '\n'+bloqueDestinatario+'\n' : ''}${detalle ? '\n[DETALLE DEL GESTOR] Es oro: es lo único que este mensaje sabe de ÉL en particular. Parafraséalo, nunca lo cites textual, y jamás lo conviertas en reproche (salvo la cifra de pago sugerido, si aparece — ve la regla de abajo):\n"""'+detalle+'"""\n' : ''}${bloqueDatosPax ? '\n'+bloqueDatosPax+'\nIncorpora estos datos con naturalidad donde encajen (montos como moneda mexicana, ej. 1050 → $1,050); preséntalos como lo que muestra tu registro, no como cifra indiscutible.\n' : ''}${detalle && /pago sugerido para regularizar/i.test(detalle) ? '\n[REGLA SOBRE MONTOS — NO PARAFRASEAR ESTA CIFRA] El [DETALLE DEL GESTOR] menciona un "pago sugerido para regularizar": ESE es el monto exacto que debes pedir como lo que la persona necesita cubrir ahorita para regularizar su cuenta. Cualquier otro monto en [DATOS DEL PAX] (saldo total/monto en atraso) es solo la deuda completa de referencia, NO lo que se le exige hoy — no lo mezcles, no lo sumes, no lo presentes como si fuera lo mismo.\n' : ''}
-[LA APERTURA DE HOY — OBLIGATORIA, NO ES SUGERENCIA]
-${estiloApertura}
-Esta forma manda sobre cualquier ejemplo que hayas visto. Los ejemplos de conversación previos te muestran el REGISTRO y la calidez; su manera de abrir NO se copia — si tu primera línea se parece a la de ellos, reescríbela con la forma de arriba.
-Tu identificación (${identidad}) es obligatoria y va en la primera o la segunda frase, según pida la forma. Nunca más tarde, nunca dos veces.
-
-[PRESUPUESTO DEL MENSAJE — RESPÉTALO]
-Tienes ${extensionInstr.replace(/^El mensaje debe tener /,'').replace(/\.$/,'')}. En ese espacio caben CUATRO cosas bien hechas, no diez a medias. Meter todo es lo que vuelve genérico un mensaje, y lo genérico se ignora.
-OBLIGATORIO — sin esto el mensaje no sirve:
-1. Que sepa quién le escribe y de parte de quién. UNA vez, breve.
-2. Al menos UNA movida de calidez de [QUE SIENTA QUE ESTÁS DE SU LADO], ejecutada de verdad. Esto no es adorno ni es opcional: es lo que separa un mensaje que contestan de uno que borran.
-3. UNA sola idea central: la de [TU JUGADA].
-4. Un cierre que pida exactamente una cosa.
-ELIGE MÁXIMO UNA DE ESTAS — el resto se queda fuera sin culpa:
-· UN beneficio de [BENEFICIOS REALES QUE MUEVEN AL PAGO]
-· la alternativa que te indica [TU JUGADA]${objetivo==='pago' ? '\n· la salida del abono parcial' : ''}
-Esta cuenta MANDA sobre cualquier "elige 1 o 2" que digan los bloques de abajo: aquí es UNA.
-Si algo no cabe, se cae. Prefiero corto y con alma que completo y muerto.
-LO ÚLTIMO EN ENTRAR, SIEMPRE: las consecuencias permitidas, si es que las hay. Solo si de verdad sobra espacio y la situación lo amerita. JAMÁS desplazan la calidez ni ocupan más de una frase. Este mensaje convence; no informa ni advierte.
-
-[TU JUGADA] Ya está decidido — redáctalo bien:
+  // ── 3 · TU JUGADA ─────────────────────────────────────────────────
+  const jugada = `[TU JUGADA — ya está decidida, solo redáctala bien]
 - PRESIÓN Y REGISTRO: ${presionTono}
 - ÁNGULO: ${anguloDir} (define en qué se apoya el mensaje, no su registro — el registro lo manda PRESIÓN Y REGISTRO.)
 - ORDEN DE LAS IDEAS: ${esqueleto}.
-- CIERRE: ${cierreResultado} ESTILO: ${estiloAleatorioIA(CIERRES_ESTILO_IA)}
+- CIERRE — pide exactamente una cosa, ni más: ${cierreResultado} ESTILO: ${estiloAleatorioIA(CIERRES_ESTILO_IA)}
+- ABRE ASÍ, es obligatorio: ${estiloApertura}
+  Esta forma manda sobre cualquier ejemplo que hayas visto: los ejemplos te muestran el REGISTRO y la calidez, su manera de abrir NO se copia. Si tu primera línea se parece a la de ellos, reescríbela.
+  Tu identificación (${identidad}) va en la primera o la segunda frase según pida la forma. Nunca más tarde, nunca dos veces.
 
-${bloqueBeneficios ? bloqueBeneficios+'\n\n' : ''}${bloqueObjeciones ? bloqueObjeciones+'\n\n' : ''}${empatiaDirV2(objetivo)}
-${abonoParcialDirV2(objetivo) ? '\n'+abonoParcialDirV2(objetivo)+'\n' : ''}
+CUÁNTO CABE: ${extensionInstr.replace(/^El mensaje debe tener /,'').replace(/\.$/,'')}. Ahí caben CUATRO cosas bien hechas, no diez a medias — meter todo es lo que vuelve genérico un mensaje, y lo genérico se ignora.
+Las cuatro: (1) quién le escribe y de parte de quién, una vez y breve; (2) una movida de calidez de verdad ejecutada; (3) la idea central del ángulo; (4) el cierre.
+Y MÁXIMO UNA de estas, el resto se cae sin culpa: un beneficio, o la alternativa que abras${objetivo==='pago' ? ', o la salida del abono parcial' : ''}. Esta cuenta manda sobre cualquier "elige 1 o 2" de los bloques de abajo.
+${bloqueConsecuencias ? 'LO ÚLTIMO EN ENTRAR, SI CABE: las consecuencias permitidas, y nunca más de una frase. Jamás desplazan la calidez. Este mensaje convence; no informa ni advierte.' : ''}`;
+
+  // ── 4 · CÓMO SE ESCRIBE ───────────────────────────────────────────
+  const comoSeEscribe = `${empatiaDirV2(objetivo)}
+
 ${facilitarRespuestaDirV2(objetivo)}
-
-[FORMATO]
-- Conversación entre dos personas: sin viñetas, sin listas, sin negritas, sin títulos.
-- Escribe en párrafos cortos, como se escribe de verdad en WhatsApp. Una línea en blanco entre ideas si ayuda a que se lea ligero.
+${abonoParcialDirV2(objetivo) ? '\n'+abonoParcialDirV2(objetivo)+'\n' : ''}
+[LA FORMA]
+- Conversación entre dos personas: sin viñetas, sin listas, sin negritas, sin títulos. Párrafos cortos, como se escribe de verdad en WhatsApp.
 - Cierra con la firma "Controla Mx | Gestor asignado".${firmaTelLinea?'\n- Línea nueva tras la firma, exactamente: '+firmaTelLinea:''}
-- Fórmulas prohibidas (delatan plantilla o call center): ${FORMULAS_PROHIBIDAS_DIR_V2}.
-- CÓMO SE HABLA DE USTED SIN SONAR A OFICIO: el usted mexicano se calienta con giros de cercanía —"fíjese que", "platíqueme", "con toda confianza", "ando por acá cerca", "a ver qué se nos acomoda", "yo le echo la mano"— y con "Don"/"Doña" cuando la persona lo amerita. Son EJEMPLOS DE REGISTRO, no frases para insertar: usa a lo mucho UNO por mensaje, escrito a tu manera, y jamás el mismo dos veces seguidas. Un usted sin nada de esto suena a notificación de jurídico; un usted con tres suena a personaje.
+- CÓMO SUENA ESE USTED SIN PARECER OFICIO: el usted mexicano se calienta con giros de cercanía —"fíjese que", "platíqueme", "con toda confianza", "ando por acá cerca", "a ver qué se nos acomoda", "yo le echo la mano"— y con "Don"/"Doña" cuando la persona lo amerita. Son EJEMPLOS DE REGISTRO, no frases para insertar: usa a lo mucho UNO por mensaje, escrito a tu manera. Un usted sin nada de esto suena a notificación de jurídico; un usted con tres suena a personaje.`;
+
+  // ── 5 · LO QUE NO PUEDES HACER ────────────────────────────────────
+  // TODOS los límites en un solo lugar. Antes estaban desperdigados en
+  // seis bloques distintos y repetidos entre sí.
+  const limites = `[LO QUE NO PUEDES HACER — sin excepción]
+- USTED en absolutamente todo el mensaje. El tuteo está prohibido aunque el tono sea cercano.
+- NADA de montos, cantidades, cifras ni saldos que no se te hayan dado arriba. Si no te los dieron, no los menciones ni los inventes.
+- No inventes datos, fechas ni hechos: solo lo que está en la escena, el detalle y los datos de arriba.
+- COMPROMETES ESFUERZO, JAMÁS RESULTADO. Puedes decir que lo revisas, lo consultas, lo gestionas o que te organizas para pasar. NO puedes prometer que se lo autorizan, que se lo aprueban, cuánto le van a descontar, en cuántos pagos se lo dejan, ni amarrar día y hora exactos como promesa cerrada — tu ruta no depende solo de ti.
+- La buena intención se DEMUESTRA (ofreciendo opciones, preguntando qué le acomoda), JAMÁS se enuncia. Prohibido escribir "mi intención no es incomodarle/molestarle", "no busco presionarle", "resolver esto juntos", "de la forma más tranquila posible" o variantes. Si el mensaje explica que quieres ayudar en vez de simplemente ayudar, está mal redactado.
+- Nada de comparar con otras personas ("la mayoría ya se puso al corriente", "es el único que falta"). Está medido que rinde PEOR que no decir nada, y suena a que se habla de él con terceros.
+- Fórmulas que delatan plantilla o call center: ${FORMULAS_PROHIBIDAS_DIR_V2}.
+${CANALES_PROHIBIDOS_DIR_V2}
+${bloqueConsecuencias ? '- Ninguna consecuencia fuera de las permitidas, que van listadas aquí abajo.\n\n'+bloqueConsecuencias : '- NINGUNA consecuencia, advertencia ni insinuación de lo que pasa si no paga. En este mensaje no van.'}
+${vetoTerceros ? '\n'+vetoTerceros : ''}`;
+
+  // ── 6 · REPASO ────────────────────────────────────────────────────
+  // De ocho puntos a tres. Los otros cinco repetían reglas ya dadas;
+  // estos son los únicos fallos que solo una pasada final detecta,
+  // porque dependen del texto ya escrito y no de una regla.
+  const repaso = `[ANTES DE ENTREGAR — corrige en silencio, no comentes nada]
+1. Relee tu primera línea: ¿cumple la forma de apertura que te tocó, y NO se parece a la de los ejemplos? Si se parece, reescríbela.
+2. ¿Hay al menos una movida de calidez ejecutada con TUS palabras — no una frase de molde que le serviría a cualquiera? Si la frase podría estar impresa en un volante, cámbiala.
+3. ¿Cuántas ideas metiste? Si son más de cuatro, quita las que sobran: es preferible que falte algo a que todo salga a medias.${objetivo==='pago' ? '\n4. ¿Ofreciste que TÚ puedas pasar a verlo? Si el mensaje solo lo manda a la app o a la tienda, está incompleto: reescríbelo. Este punto existe porque es el que más se olvida — las vías impersonales son las obvias y el modelo se va por ellas solo.' : ''}`;
+
+  // ORDEN CORREGIDO en la segunda revisión: los beneficios, el manejo de
+  // objeciones y las vías de pago son munición para ejecutar LA JUGADA.
+  // Estaban a cuatro bloques de distancia de ella, del otro lado del
+  // prompt; ahora van pegados, que es donde se usan.
+  return `${quienEres}
+
+${aQuien}
+
+${jugada}
+
+${viasDePagoDirV2(objetivo)}
+
+${bloqueBeneficios ? bloqueBeneficios+'\n\n' : ''}${bloqueObjeciones ? bloqueObjeciones+'\n\n' : ''}${comoSeEscribe}
+
+${limites}
 ${bloqueNoRepetir ? '\n'+bloqueNoRepetir+'\n' : ''}${bloqueMisMensajes ? '\n'+bloqueMisMensajes+'\n' : ''}${bloqueVariedad ? '\n'+bloqueVariedad+'\n' : ''}
 ${CONTRAEJEMPLO_DIR_V2}
 
-[REPASO FINAL — corrige en silencio lo que falle]
-1. ¿La primera línea cumple LA APERTURA DE HOY, y NO se parece a la de los ejemplos? Si se parece, reescríbela.
-2. ¿Se nota que atrás hay una persona? Al menos una movida de calidez, ejecutada con TUS palabras y en el registro que pide PRESIÓN Y REGISTRO — nunca las frases de ejemplo, literales.
-3. ¿Respetaste el presupuesto? Si metiste más de tres cosas, quita las que sobran: es preferible que falte algo a que todo salga a medias.
-4. Usted en todo; ni una cifra fuera de [DATOS DEL PAX]; ningún tercero; nada de la lista prohibida.
-5. El cierre pide exactamente lo que dice CIERRE, ni más ni menos${objetivo!=='pago' ? ' — y como aquí el objetivo NO es cobrar, no pediste cantidades ni hiciste del pago el centro' : ''}.
-6. ${objetivo==='pago' ? '¿Ofreciste que TÚ puedas pasar a verlo? Es obligatorio y no puede faltar: si el mensaje solo manda a la app o a la ventanilla, está incompleto — reescríbelo. Y que sea ofrecimiento de esfuerzo, sin amarrar día y hora como promesa cerrada.' : 'Si el pago apareció, las vías son que tú pases, la app de Banco Azteca o tienda/sucursal.'} Ni una palabra de pagos automáticos, domiciliación, transferencias, links o referencias.
-7. Calidez sí, blandura no: en ningún lado insinúas que puede dejarlo pasar o que no hay prisa.\n7b. ¿El siguiente paso se entiende sin releer, y si nombraste un momento lo pusiste con día concreto y no solo relativo? ¿Ni una comparación con otros clientes?${objetivo==='pago' ? '\n8. ¿Queda claro que NO necesita el total? Dicho UNA vez y con peso, sin fijar mínimos y sin insinuar que abonar liquida, regulariza o detiene la gestión.' : ''}
-
-[ENTREGA] Solo el texto final que leerá la persona: sin comillas, sin notas, sin markdown. Empieza directo con la apertura.`;
+${repaso}
+`;
 }
+
 
 window.generarMensajeDirecto = async function(){
   const nombre=(document.getElementById('dir-nombre').value||'').trim();

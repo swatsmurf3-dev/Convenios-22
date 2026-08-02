@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  MENSAJE — pantalla #5. Fusión de los cuatro lugares donde hoy se
+  redacta un mensaje.
+
+  Orden de arriba a abajo, que es el orden en que se piensa:
+    1. ¿A quién?      — a quién le va a llegar
+    2. ¿Para qué?     — qué se busca con el mensaje
+    3. Contexto       — quién es, en una línea
+    4. Lo indispensable (lo que contestó el cliente, el teléfono…)
+    5. Opciones de generación → hoja aparte, porque son ajustes finos
+    6. Generar
+    7. Resultado editable + acciones
+
+  SIN MENÚ INFERIOR a propósito: pantalla de tarea. Ver el comentario
+  de la clase en MensajeSheet.kt y la lista en ShellNav.kt.
+
+  Los controles del paso 4 y 5 NO están en este archivo: los pinta
+  MensajeCampos.kt a partir del esquema que manda JS. Escribirlos aquí
+  sería repetir el error del HTML, donde el selector de extensión
+  terminó existiendo seis veces.
+-->
+<androidx.coordinatorlayout.widget.CoordinatorLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/msRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/cau_background"
+    android:fitsSystemWindows="true">
+
+    <com.google.android.material.appbar.AppBarLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/cau_background"
+        android:fitsSystemWindows="true"
+        app:elevation="0dp">
+
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/msToolbar"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/actionBarSize"
+            app:navigationIcon="@drawable/rt_ic_atras"
+            app:title="Mensaje"
+            app:titleTextColor="@color/cau_on_surface"
+            android:background="@android:color/transparent" />
+    </com.google.android.material.appbar.AppBarLayout>
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:paddingHorizontal="16dp"
+        android:paddingBottom="28dp"
+        android:scrollbars="none"
+        app:layout_behavior="@string/appbar_scrolling_view_behavior">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- ── 1. ¿A QUIÉN? ───────────────────────────────────── -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
+                android:textColor="@color/cau_on_surface_muted"
+                android:text="¿A quién?" />
+
+            <LinearLayout
+                android:id="@+id/msDestinos"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal"
+                android:baselineAligned="false" />
+
+            <!-- ── 2. ¿PARA QUÉ? ──────────────────────────────────── -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
+                android:textColor="@color/cau_on_surface_muted"
+                android:text="¿Para qué?" />
+
+            <LinearLayout
+                android:id="@+id/msPropositos"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal"
+                android:baselineAligned="false" />
+
+            <!-- ── 3. CONTEXTO ────────────────────────────────────── -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="vertical"
+                android:background="@drawable/ms_bg_card"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="12dp">
+
+                <TextView
+                    android:id="@+id/msContextoTitulo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium"
+                    android:textColor="@color/cau_on_surface"
+                    android:text="—" />
+
+                <TextView
+                    android:id="@+id/msContextoDetalle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+                    android:textColor="@color/cau_on_surface_muted"
+                    android:text="" />
+            </LinearLayout>
+
+            <!-- ── 4. CAMPOS INDISPENSABLES (los pinta Kotlin) ────── -->
+            <LinearLayout
+                android:id="@+id/msCamposPrincipales"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <!-- ── 5. OPCIONES DE GENERACIÓN ──────────────────────── -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/msBtnOpciones"
+                style="@style/Widget.ConvAU.Button.Outlined"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="Opciones de generación" />
+
+            <!-- ── 6. GENERAR ─────────────────────────────────────── -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/msBtnGenerar"
+                style="@style/Widget.ConvAU.Button.Filled"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Generar mensaje" />
+
+            <!-- Aviso de validación. Tarjeta en línea, no Snackbar: si
+                 falta un dato, el aviso tiene que quedarse visible
+                 mientras lo capturas, no irse a los 4 segundos. -->
+            <TextView
+                android:id="@+id/msEstado"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/ms_bg_aviso"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="10dp"
+                android:textAppearance="@style/TextAppearance.ConvAU.BodyMedium"
+                android:textColor="@color/cau_on_surface"
+                android:visibility="gone"
+                android:text="" />
+
+            <!-- ── 7. RESULTADO ───────────────────────────────────── -->
+            <LinearLayout
+                android:id="@+id/msResultadoCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="vertical"
+                android:background="@drawable/ms_bg_card"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="12dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
+                    android:textColor="@color/cau_on_surface_muted"
+                    android:text="Mensaje · puedes editarlo antes de enviar" />
+
+                <EditText
+                    android:id="@+id/msPreview"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/ms_bg_input"
+                    android:padding="12dp"
+                    android:gravity="top|start"
+                    android:inputType="textMultiLine|textCapSentences"
+                    android:minLines="7"
+                    android:maxLines="20"
+                    android:textAppearance="@style/TextAppearance.ConvAU.BodyMedium"
+                    android:textColor="@color/cau_on_surface"
+                    android:importantForAutofill="no"
+                    android:hint="" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal"
+                    android:baselineAligned="false">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/msBtnEnviar"
+                        style="@style/Widget.ConvAU.Button.Filled"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Enviar" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/msBtnCopiar"
+                        style="@style/Widget.ConvAU.Button.Outlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="8dp"
+                        android:text="Copiar" />
+                </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/msBtnGuardar"
+                    style="@style/Widget.ConvAU.Button.Texto"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:visibility="gone"
+                    android:text="Guardar como plantilla" />
+            </LinearLayout>
+
+            <!-- Línea de diagnóstico: build, motor y avisos del
+                 guardrail. Se lee en campo para saber exactamente qué
+                 se le mandó al modelo. -->
+            <TextView
+                android:id="@+id/msDebug"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+                android:textColor="@color/cau_on_surface_muted"
+                android:visibility="gone"
+                android:text="" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

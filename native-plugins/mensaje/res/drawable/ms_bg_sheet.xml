@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fondo de la hoja de opciones: esquinas redondeadas solo arriba. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/cau_surface" />
+    <corners android:topLeftRadius="22dp" android:topRightRadius="22dp" />
+</shape>
