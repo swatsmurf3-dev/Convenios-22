@@ -709,7 +709,28 @@ jobs:
           python3 << 'PYEOF'
           import re, sys
 
-          KOTLIN_VERSION = '1.9.22'
+          # 2.1.20 y no 1.9.22 — CONFIRMADO por un fallo real de
+          # compilación, no una precaución preventiva: firebase-auth
+          # 24.0.1 (la versión que trae el BoM de más abajo) viene
+          # compilada con metadata de Kotlin 2.1.0, y un compilador
+          # 1.9.x no puede leerla ("Module was compiled with an
+          # incompatible version of Kotlin. The binary version of its
+          # metadata is 2.1.0, expected version is 1.9.0" — el error
+          # real de compileDebugKotlin del intento anterior).
+          #
+          # 2.1.20 y no la más nueva disponible: es un parche sobre
+          # 2.1.0 (no la versión mínima exacta, con margen), con más de
+          # un año de uso real para cuando se escribió esto — y no la
+          # línea 2.4.x, que ya quitó el compilador K1 por completo y
+          # lleva mucho menos tiempo probada en el ecosistema Android.
+          # Confirmado contra la documentación oficial de Kotlin: la
+          # línea 2.1.x es totalmente compatible con Gradle hasta 8.6
+          # — este proyecto fija Gradle 8.2.1, dentro de ese rango.
+          #
+          # Se sube en un solo lugar: KOTLIN_VERSION alimenta tanto el
+          # classpath del plugin como la dependencia de kotlin-stdlib
+          # más abajo, así que las dos quedan sincronizadas solas.
+          KOTLIN_VERSION = '2.1.20'
           MATERIAL_VERSION = '1.11.0'
           FRAGMENT_VERSION = '1.6.2'
           CORE_VERSION = '1.12.0'
