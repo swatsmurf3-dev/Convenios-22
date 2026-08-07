@@ -904,6 +904,62 @@ jobs:
                       print('Estilos de Nuevo Cliente: agregados')
           PYEOF
 
+      # ── FIREBASE NATIVO — primer tramo de la migración fuera del
+      # WebView (ver el comentario largo en FirebaseNativeBridge.kt).
+      # Paso AISLADO y propio a propósito: el paso "Conectar Kotlin al
+      # proyecto" de arriba ya es la parte de más riesgo de la build
+      # y lleva meses probado sin fallar — no se le agrega nada nuevo
+      # adentro. Un paso nuevo que solo añade líneas a
+      # dependencies{} es el cambio más chico posible para esto.
+      #
+      # SIN el plugin de Gradle "com.google.gms.google-services" y
+      # SIN google-services.json a propósito: ese mecanismo asume UN
+      # proyecto de Firebase por app y generaría el archivo de recursos
+      # a partir de un .json que Angel no podría generar ni subir sin
+      # computadora. En su lugar, FirebaseOptions.Builder() arma la
+      # configuración de cada gestor a mano, en Kotlin, con los MISMOS
+      # valores que ya viajan en GESTORES dentro de www/index.html —
+      # el mecanismo real ya usado ahí, solo del lado nativo.
+      #
+      # Sin variante "-ktx": Google dejó de publicar los módulos KTX en
+      # julio de 2025 y los sacó del BoM (confirmado contra la
+      # documentación oficial) — sus funciones ya viven en los módulos
+      # normales desde 2023. Pedir firebase-database-ktx aquí fallaría
+      # la resolución de dependencias con este BoM.
+      - name: Agregar el SDK nativo de Firebase (Gradle)
+        run: |
+          python3 << 'PYEOF'
+          import re, sys
+
+          FIREBASE_BOM_VERSION = '34.9.0'
+
+          p = 'android/app/build.gradle'
+          try:
+              s = open(p, encoding='utf-8').read()
+          except Exception as e:
+              print(f'Firebase SDK: omitido, no se pudo leer {p} ->', e)
+          else:
+              nuevas_deps = []
+              if 'com.google.firebase:firebase-bom' not in s:
+                  nuevas_deps.append(f"    implementation platform('com.google.firebase:firebase-bom:{FIREBASE_BOM_VERSION}')")
+              if 'com.google.firebase:firebase-database' not in s:
+                  nuevas_deps.append("    implementation 'com.google.firebase:firebase-database'")
+              if 'com.google.firebase:firebase-auth' not in s:
+                  nuevas_deps.append("    implementation 'com.google.firebase:firebase-auth'")
+
+              if not nuevas_deps:
+                  print('Firebase SDK: ya estaba declarado')
+              else:
+                  m = re.search(r'dependencies\s*\{', s)
+                  if not m:
+                      print('Firebase SDK: no se encontró el bloque dependencies{}, se omite')
+                  else:
+                      bloque = '\n' + '\n'.join(nuevas_deps)
+                      nuevo = s[:m.end()] + bloque + s[m.end():]
+                      open(p, 'w', encoding='utf-8').write(nuevo)
+                      print('Firebase SDK agregado:', ', '.join(d.strip() for d in nuevas_deps))
+          PYEOF
+
       # CrashReportActivity necesita declararse en el manifest como
       # cualquier Activity de Android. Si el patrón esperado no aparece,
       # el paso se omite sin romper la compilación — mismo criterio que
