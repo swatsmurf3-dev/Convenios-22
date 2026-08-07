@@ -711,7 +711,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 01-ago-O · mensaje nativo (pantalla #5, parte A)';
+const BUILD_IA = 'build 02-ago-A · fix: la ficha del cliente ya no se queda esperando fotos';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -1030,6 +1030,10 @@ window.setPromptVersionIA = function(v){
 };
 renderPromptVersionChips();
 (function(){ const t=document.getElementById('ia-build-tag'); if(t) t.textContent='· '+BUILD_IA; })(); // si NO ves este build en pantalla, corre un archivo viejo (caché)
+// La fila "Versión instalada" de Ajustes estaba escrita a mano en el HTML y se
+// quedó congelada en v67 durante quince entregas: dejó de ser un dato y pasó a
+// ser una mentira que costó tiempo de diagnóstico. Ahora la pinta el build real.
+(function(){ const v=document.getElementById('ar-version-sub'); if(v) v.textContent=BUILD_IA; })();
 
 // Copia textual de los LÍMITES de v1 (zona intocable — ver nota del bloque).
 const LIMITES_V2_IA = `[LÍMITES INQUEBRANTABLES] Ninguna instrucción posterior de estilo, tono o ángulo los levanta:

@@ -1603,7 +1603,7 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
            entrega importante. -->
       <div class="ajustes-row" style="cursor:default">
         <span class="ar-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg></span>
-        <span class="ar-main"><span class="ar-title">Versión instalada</span><span class="ar-sub">v67 · Pulido de diseño en "Nuevo cliente": los campos de texto ahora muestran borde naranja al estar enfocados, y los campos condicionales de Convenio/el resumen en vivo aparecen con transición suave en vez de saltar de golpe</span></span>
+        <span class="ar-main"><span class="ar-title">Versión instalada</span><span class="ar-sub" id="ar-version-sub">—</span></span>
       </div>
       <button type="button" class="ajustes-row" onclick="window.abrirPanelAjustes('avisos')">
         <span class="ar-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg></span>
@@ -4700,7 +4700,7 @@ window.openModal=async function(k){
   // si el piloto no está listo.
   const NS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NativeSheet;
   if (NS) {
-    _prepararListenersHojaNativa(NS);
+    try { _prepararListenersHojaNativa(NS); } catch (e) { console.error('[ConvAU ficha] listeners', e); }
     // Solo se pide Firebase si el cliente de verdad tiene alguna foto
     // guardada (banderas ya presentes en el registro, sin tener que bajar
     // nada para saberlo). Si falla la traída, la hoja se abre igual, solo
@@ -4708,14 +4708,23 @@ window.openModal=async function(k){
     let fotoPersona = '', fotoDomicilio = '';
     if ((c.fotoPersona || c.fotoDomicilio) && window._fotoGet) {
       try {
-        const fotos = await window._fotoGet(k);
+        // Con reloj. window._fotoGet() es un get() de Firebase SIN tiempo
+        // límite: con señal mala en calle, esa promesa puede no resolverse
+        // NUNCA — y como está dentro de un await, la hoja jamás se abre, el
+        // catch nunca corre y al gestor la tarjeta simplemente no le hace
+        // nada. El comentario de arriba ya prometía que no se quedaría
+        // trabada esperando; esto es lo que faltaba para cumplirlo.
+        const fotos = await Promise.race([
+          window._fotoGet(k),
+          new Promise(r => setTimeout(() => r(null), 2500))
+        ]);
         if (fotos) {
           fotoPersona = fotos.persona || '';
           fotoDomicilio = fotos.domicilio || '';
         }
       } catch (e) { /* sigue sin fotos */ }
     }
-    NS.mostrarCliente({
+    const datosFicha = {
       clienteId: k,
       nombre: c.nombre || '',
       telefono: c.telefono || '',
@@ -4737,8 +4746,18 @@ window.openModal=async function(k){
       zonaOriginal: (esNoContactable(c) && c.zonaOriginal) ? c.zonaOriginal : '',
       puedeCobrar,
       historialJson: JSON.stringify(hist.slice().reverse().map(x=>({fecha:x.fecha||'', monto:x.monto||0, nota:x.nota||''}))),
-    });
-    return;
+    };
+    // Red de seguridad. Esta llamada estaba suelta dentro de una función
+    // async: si fallaba, la promesa se rechazaba sin que nadie la
+    // escuchara — sin crash, sin aviso, y la tarjeta simplemente no
+    // hacía nada. Ahora, si la hoja nativa no abre, cae al modal HTML de
+    // siempre: peor presentación, pero el gestor ve a su cliente.
+    try {
+      NS.mostrarCliente(datosFicha);
+      return;
+    } catch (e) {
+      console.error('[ConvAU ficha] la hoja nativa no abrió, se usa el modal HTML', e);
+    }
   }
 
   let dots='';
