@@ -684,14 +684,21 @@ window.renderDiagnosticoHistorialIA = function(){
     ? `${d.conversaciones} conversación(es) · ${d.turnos} mensajes · ${d.contactos} contacto(s) · ≈${d.kb} KB de ~5,000 disponibles · se borran solos a los ${HISTORIAL_IA_MAX_DIAS} días`
     : `Sin conversaciones guardadas · se borran solas a los ${HISTORIAL_IA_MAX_DIAS} días`;
 };
-window.vaciarHistorialesIA = function(){
-  if(!confirm('¿Borrar TODAS las conversaciones guardadas en este dispositivo?\n\nSolo se borra el contexto que usa la IA. Los mensajes ya enviados por WhatsApp y los datos de tus clientes no se tocan.')) return;
+// El borrado, SIN preguntar. Lo llama la pantalla de Ajustes nativa,
+// donde la pregunta ya la hizo un diálogo de Android: confirm() del
+// navegador nace dentro del WebView, que ahí queda DEBAJO de la
+// Activity, y dejaría la pantalla esperando una respuesta invisible.
+window._iaVaciarHistoriales = function(){
   try{
     for(const k of Object.keys(localStorage)) if(k.startsWith('iaHistorial:')||k.startsWith(CONTACTO_IA_PREFIJO)) localStorage.removeItem(k);
   }catch(e){}
   window.renderDiagnosticoHistorialIA();
   if(window.renderHistorialDirInfo) window.renderHistorialDirInfo();
   try{ renderHistorialNegInfo(); }catch(e){}
+};
+window.vaciarHistorialesIA = function(){
+  if(!confirm('¿Borrar TODAS las conversaciones guardadas en este dispositivo?\n\nSolo se borra el contexto que usa la IA. Los mensajes ya enviados por WhatsApp y los datos de tus clientes no se tocan.')) return;
+  window._iaVaciarHistoriales();
 };
 limpiarHistorialesViejosIA(); // se ejecuta una vez al cargar la app
 
@@ -711,7 +718,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 02-ago-A · fix: la ficha del cliente ya no se queda esperando fotos';
+const BUILD_IA = 'build 07-ago-A · v85 · Ajustes nativa (pieza #6, última pantalla)';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

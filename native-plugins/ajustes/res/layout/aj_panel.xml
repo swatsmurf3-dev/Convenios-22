@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  PANEL DE AJUSTES — una sola pantalla genérica para los seis paneles.
+
+  POR QUÉ UNA SOLA Y NO SEIS: en el HTML cada panel es un bloque
+  distinto con su propio marcado, sus propios estilos en línea y su
+  propio botón de volver. Seis copias del mismo patrón que se
+  desincronizan en cuanto se toca una. Aquí Kotlin no sabe qué es una
+  zona ni qué es una plantilla: JS manda un ESQUEMA de campos y esto lo
+  pinta — ver AjustesCampos.kt. Igual que MensajeCampos.kt en la #5.
+
+  SIN MENÚ INFERIOR, a propósito: un panel es una tarea (guardar una
+  firma, cambiar una contraseña). Salirse a media captura desde el menú
+  sería perder lo escrito, no una comodidad.
+
+  windowSoftInputMode="adjustResize" se declara en el manifest desde el
+  workflow: aquí se escribe en campos que quedan a media pantalla.
+-->
+<androidx.coordinatorlayout.widget.CoordinatorLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/ajPanelRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/cau_background"
+    android:fitsSystemWindows="true">
+
+    <com.google.android.material.appbar.AppBarLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/cau_background"
+        android:fitsSystemWindows="true"
+        app:elevation="0dp"
+        app:liftOnScroll="false">
+
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/ajPanelToolbar"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/actionBarSize"
+            android:background="@android:color/transparent"
+            app:navigationIcon="@drawable/aj_ic_atras"
+            app:navigationIconTint="@color/cau_on_surface"
+            app:title="—"
+            app:titleTextColor="@color/cau_on_surface" />
+    </com.google.android.material.appbar.AppBarLayout>
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/ajPanelScroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:paddingHorizontal="16dp"
+        android:paddingBottom="28dp"
+        android:scrollbars="none"
+        app:layout_behavior="@string/appbar_scrolling_view_behavior">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- Franja de resultado. Vive ARRIBA y no al pie del
+                 formulario: al guardar, el teclado suele seguir abierto
+                 y un mensaje al fondo quedaría tapado justo cuando más
+                 importa leerlo. -->
+            <TextView
+                android:id="@+id/ajPanelMensaje"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/aj_bg_mensaje"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="11dp"
+                android:textAppearance="@style/TextAppearance.ConvAU.BodyMedium"
+                android:textColor="@color/cau_on_surface"
+                android:visibility="gone"
+                android:text="" />
+
+            <LinearLayout
+                android:id="@+id/ajPanelCampos"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

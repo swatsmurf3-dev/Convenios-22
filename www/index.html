@@ -2692,6 +2692,10 @@ onAuthStateChanged(auth, user=>{
       refreshZonaSelects();
       const av2=document.querySelector('.view.active')?.id?.replace('view-','');
       if(av2==='ajustes') renderZonas();
+      // La pantalla nativa muestra el conteo de zonas en su fila y la
+      // lista completa en su panel: se entera por aquí, no por sondeo.
+      if(window._ajRefrescar) window._ajRefrescar();
+      if(window._ajRefrescarPanelZonas) window._ajRefrescarPanelZonas();
     });
     // Iniciar listener de plantillas de mensajes
     if(unsubPLANTILLAS) unsubPLANTILLAS();
@@ -3012,7 +3016,15 @@ window.showView=function(v){
     if(!_agendaEsNativa()) renderCalendar();
     _abrirAgendaNativaSiCorresponde();
   }
-  if(v==='ajustes') { window.renderZonas(); window.renderPlantillas(); window.renderFirmaAjustes(); if(window.renderDiagnosticoHistorialIA) window.renderDiagnosticoHistorialIA(); }
+  // Mismo criterio ya confirmado en Login, Cartera, Hoy y Agenda: si la
+  // pantalla nativa existe NO se pinta primero el HTML para taparlo un
+  // instante después. renderDiagnosticoHistorialIA() sí se llama en los
+  // dos casos: la fila de memoria de la pantalla nativa lee su resultado.
+  if(v==='ajustes') {
+    if(!_ajEsNativa()){ window.renderZonas(); window.renderPlantillas(); window.renderFirmaAjustes(); }
+    if(window.renderDiagnosticoHistorialIA) window.renderDiagnosticoHistorialIA();
+    _abrirAjustesNativaSiCorresponde();
+  }
 };
 
 // ── ICONOS ────────────────────────────────
@@ -6578,6 +6590,678 @@ function _msgAbrirNativa(destino, proposito){
 
 /** Punto de entrada para un número que no está en la cartera. */
 window.abrirMensajeLibre=function(){ return _msgAbrirNativa('libre','cobrar'); };
+
+// ══════════════════════════════════════════════════════════════════
+// AJUSTES NATIVA — puente JS. Pieza #6, la última de la migración.
+// ══════════════════════════════════════════════════════════════════
+// Reemplaza la vista #view-ajustes (trece filas sueltas) y sus diez
+// paneles de pantalla completa.
+//
+// LA REGLA DEL PROYECTO, APLICADA AL PIE: Kotlin no guarda ninguna
+// preferencia, no toca localStorage y no habla con Firebase. Todo lo
+// que hace una fila lo hace la MISMA función de siempre; este puente
+// solo arma la lista, manda el esquema de cada panel y devuelve el
+// resultado. Si mañana cambia lo que guarda una plantilla, cambia en
+// un solo lugar y la pantalla nativa se entera sola.
+//
+// TRES PANELES YA NO EXISTEN AQUÍ:
+//   · Mensajes Directos      -> pantalla Mensaje, destino "libre"
+//   · Asistente de respuesta -> pantalla Mensaje, propósito "responder"
+// Los dos viven ahí desde la pieza #5. La fila lleva a donde ya está
+// la herramienta en vez de mantener una segunda copia.
+//   · Centro de envío        -> sigue siendo HTML (falta su parte B).
+// Esa fila CIERRA la Activity nativa para descubrir el WebView que
+// quedó debajo, y al cerrar el panel se vuelve a abrir la nativa. Sin
+// eso, el panel se pintaría bajo la Activity y no se vería nunca.
+//
+// LOS confirm() SE VOLVIERON DIÁLOGOS NATIVOS, y no por estética: la
+// Activity está ENCIMA del WebView, así que un confirm() del navegador
+// nace debajo, invisible, con la pantalla esperando una respuesta que
+// el gestor no puede dar. Es el mismo problema que ya obligó a mover
+// la validación de la pantalla Mensaje al lado de JS. El texto de cada
+// pregunta viaja en el esquema; Kotlin solo lo muestra.
+
+function _ajPlug(){
+  return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AjustesSheetPlugin;
+}
+function _ajEsNativa(){ return !!_ajPlug(); }
+
+let _ajAbierta=false, _ajListenersListos=false;
+let _ajPanelActivo='', _ajMensaje={texto:'',tono:''};
+let _ajHrDia='', _ajHrLista=[], _ajHrParadas=[];
+let _ajVolverTrasPanelHtml=false;
+
+// ── SUBTÍTULOS VIVOS ──────────────────────────────────────────────
+// Cada uno lee de donde ya vive el dato. Ninguno guarda una copia.
+
+function _ajSubGestor(){
+  const g = window.GESTOR_ACTIVO;
+  return g ? ('Cartera de ' + g.nombre) : '—';
+}
+
+function _ajSubZonas(){
+  if(!ZONAS.length) return 'Sin zonas configuradas';
+  return ZONAS.length + ' zona' + (ZONAS.length!==1?'s':'') + ' activa' + (ZONAS.length!==1?'s':'');
+}
+
+function _ajSubVersion(){
+  const el = document.getElementById('ar-version-sub');
+  const t = el ? (el.textContent||'').trim() : '';
+  return (t && t!=='—') ? t : 'Versión de desarrollo';
+}
+
+function _ajSubMemoria(){
+  // Se pide el recálculo primero: la fila informativa del HTML es la
+  // única que sabe contar los historiales, y sigue siendo la fuente.
+  if(window.renderDiagnosticoHistorialIA) window.renderDiagnosticoHistorialIA();
+  const el = document.getElementById('ajustes-historial-diag');
+  return el ? (el.textContent||'').trim() : '';
+}
+
+/** Estado de permisos, con el mismo criterio que _pintarPermisosAjustes(). */
+function _ajPermisosResumen(){
+  const st = window.__PERMISOS_ESTADO || {};
+  const ok = st.camara==='concedido' && st.ubicacion==='concedido';
+  const mal = st.camara==='negado' || st.ubicacion==='negado'
+           || st.camara==='plugin-no-cargo' || st.ubicacion==='plugin-no-cargo';
+  return ok ? 'Cámara y ubicación listas'
+       : mal ? 'Revisa esto — toca para ver'
+             : 'Toca para revisar o pedirlos';
+}
+
+function _ajPermisosDetalle(){
+  const st = window.__PERMISOS_ESTADO || {};
+  const txt = {'listo':'no pedido aún','concedido':'concedido','negado':'negado',
+    'plugin-no-cargo':'no cargó el plugin','no-nativo':'— (solo aplica en el APK)','error':'error'};
+  return 'Cámara: ' + (txt[st.camara]||st.camara||'—') +
+       '\nUbicación: ' + (txt[st.ubicacion]||st.ubicacion||'—');
+}
+
+function _ajPermisosDiag(){
+  const d = window.__DIAG;
+  if(!d) return '';
+  if(!d.capacitorExiste) return 'window.Capacitor no existe — el puente nativo nunca se inyectó.';
+  if(d.scriptsFallidos && d.scriptsFallidos.length)
+    return 'No cargaron estos archivos (404): ' + d.scriptsFallidos.join(', ');
+  if(!d.pluginsRegistrados.length)
+    return 'Plataforma: ' + d.plataforma + ' · nativo: ' + (d.esNativo?'sí':'no') + ' · Ningún plugin quedó registrado.';
+  return 'Plataforma: ' + d.plataforma + '\nPlugins activos: ' + d.pluginsRegistrados.join(', ');
+}
+
+// ── LA LISTA ──────────────────────────────────────────────────────
+// Arreglo plano, ya en el orden final. Cuatro secciones con nombre en
+// vez de trece filas seguidas: con grupos se llega por descarte, sin
+// ellos hay que acordarse del renglón.
+
+function _ajElementos(){
+  const el=[];
+  const sec = t => el.push({tipo:'seccion', titulo:t});
+  const fila = o => el.push(Object.assign({tipo:'fila', navega:true, tocable:true}, o));
+
+  sec('Cartera');
+  fila({clave:'reportes', icono:'reportes', titulo:'Reportes y tabla completa',
+        sub:'Todos los cobros, filtros y KPIs generales'});
+  fila({clave:'rutas', icono:'rutas', titulo:'Historial de rutas',
+        sub:'Cómo hiciste tu ruta en días anteriores'});
+  fila({clave:'zonas', icono:'zonas', titulo:'Gestionar zonas', sub:_ajSubZonas()});
+
+  sec('Mensajes');
+  fila({clave:'directos', icono:'directo', titulo:'Mensaje a un número libre',
+        sub:'Para alguien que no está en tu cartera'});
+  fila({clave:'responder', icono:'responder', titulo:'Asistente de respuesta',
+        sub:'Responde al cliente con respaldo legal'});
+  fila({clave:'envio', icono:'envio', titulo:'Centro de envío de WhatsApp',
+        sub:'Genera y envía los pendientes de hoy, uno por uno'});
+  fila({clave:'plantillas', icono:'plantillas', titulo:'Plantillas de WhatsApp',
+        sub:'Bienvenida, recordatorio, vencido, gracias'});
+  fila({clave:'firma', icono:'firma', titulo:'Firma y contacto',
+        sub:'Nombre y teléfonos que agrega la IA'});
+
+  sec('Este teléfono');
+  fila({clave:'avisos', icono:'avisos', titulo:'Avisos',
+        sub:'Elige qué recordatorios quieres recibir'});
+  fila({clave:'permisos', icono:'permisos', titulo:'Permisos de cámara y ubicación',
+        sub:_ajPermisosResumen()});
+  fila({clave:'memoria', icono:'memoria', titulo:'Memoria de conversaciones',
+        sub:_ajSubMemoria(), navega:false, tocable:false,
+        boton:{texto:'Vaciar', clave:'memoriaVaciar',
+               confirmar:'¿Borrar TODAS las conversaciones guardadas en este teléfono?\n\nSolo se borra el contexto que usa la IA. Los mensajes ya enviados por WhatsApp y los datos de tus clientes no se tocan.'}});
+
+  sec('Tu cuenta');
+  fila({clave:'cuenta', icono:'cuenta', titulo:'Mi cuenta',
+        sub:'Cambia tu propia contraseña'});
+  fila({clave:'gestor', icono:'gestor', titulo:'Cambiar de gestor', sub:_ajSubGestor(),
+        confirmar:'¿Cambiar de gestor?\n\nSe cierra la sesión actual y se limpia el historial de conversaciones y el avance de envío de esta cartera. Los clientes no se tocan.'});
+  fila({clave:'version', icono:'version', titulo:'Versión instalada',
+        sub:_ajSubVersion(), navega:false, tocable:false});
+
+  return el;
+}
+
+function _ajContrato(){ return {elementosJson: JSON.stringify(_ajElementos())}; }
+
+/** Repinta la lista si está abierta. La usan los listeners de Firebase. */
+window._ajRefrescar = function(){
+  const AJ=_ajPlug();
+  if(!AJ || !_ajAbierta) return;
+  AJ.actualizarAjustes(_ajContrato());
+};
+
+/**
+ * Repinta el panel de zonas cuando Firebase avisa que cambiaron.
+ * Existe aparte de _ajRefrescar() porque el panel es otra Activity y
+ * porque solo tiene sentido si el panel abierto es justo ese: repintar
+ * el de contraseñas al llegar una zona nueva borraría lo tecleado.
+ */
+window._ajRefrescarPanelZonas = function(){
+  if(_ajPanelActivo!=='zonas') return;
+  _ajActualizarPanel(null);
+};
+
+// ── ESQUEMAS DE PANEL ─────────────────────────────────────────────
+// Un panel = un título + una lista de campos. Kotlin los pinta
+// genéricamente; ver AjustesCampos.kt.
+//
+// Todos reciben `v`: los valores que venían en pantalla al momento de
+// la acción. Sin eso, restaurar una plantilla borraría lo escrito en
+// las otras tres, porque el panel se repinta completo.
+
+const _AJ_TITULOS = {
+  zonas:'Gestionar zonas', plantillas:'Plantillas de WhatsApp',
+  firma:'Firma y contacto', avisos:'Avisos', permisos:'Permisos',
+  cuenta:'Mi cuenta', rutas:'Historial de rutas'
+};
+
+const _AJ_VARIABLES = [
+  {v:'nombre', l:'Nombre'}, {v:'cuota', l:'Cuota'}, {v:'diaPago', l:'Día de pago'},
+  {v:'saldoPend', l:'Saldo pendiente'}, {v:'pagosHechos', l:'Pagos hechos'},
+  {v:'numeroPagos', l:'Total de pagos'}, {v:'gestor', l:'Gestor'}
+];
+
+const _AJ_PLANTILLAS = [
+  ['bienvenida',   'Bienvenida / Convenio nuevo'],
+  ['recordatorio', 'Recordatorio de pago'],
+  ['vencido',      'Pago vencido / Cobranza'],
+  ['gracias',      'Pago recibido — Gracias']
+];
+
+function _ajCamposZonas(v){
+  return [
+    {tipo:'nota', texto:'Define las zonas disponibles al registrar o editar clientes. Borrar una zona no borra clientes: los que ya la tenían la conservan.'},
+    {tipo:'texto', clave:'nuevaZona', etiqueta:'Nueva zona', valor:(v&&v.nuevaZona)||'',
+     pista:'Ej: Zona Norte, Colonia Centro…'},
+    {tipo:'boton', clave:'zonaAgregar', texto:'Agregar zona', estilo:'primario'},
+    {tipo:'chips', clave:'zonas', etiqueta:'Zonas activas', borrable:true,
+     claveBorrar:'zonaBorrar',
+     confirmar:'¿Eliminar la zona "{v}"? Los clientes asignados a ella conservarán su zona guardada.',
+     vacio:'Aún no hay zonas. Escribe un nombre arriba y toca Agregar.',
+     opciones: ZONAS.map(z=>({v:z, l:z}))}
+  ];
+}
+
+function _ajCamposPlantillas(v){
+  const tpls = getPlantillasActivas();
+  const campos = [{tipo:'nota', texto:'Personaliza el texto de cada mensaje automático. Coloca el cursor donde quieras y toca un botón para insertar ese dato del cliente.'}];
+  _AJ_PLANTILLAS.forEach(([clave, etiqueta])=>{
+    campos.push({tipo:'texto', clave, etiqueta, lineas:5,
+      valor: (v && v[clave]!=null) ? v[clave] : tpls[clave],
+      variables:_AJ_VARIABLES,
+      accion:{clave:'plantillaRestaurar', texto:'Restaurar',
+              confirmar:'¿Restaurar este mensaje a su versión original? Se pierde tu texto personalizado (hasta que guardes de nuevo).'}});
+  });
+  campos.push({tipo:'boton', clave:'plantillasGuardar', texto:'Guardar cambios', estilo:'primario'});
+  return campos;
+}
+
+function _ajCamposFirma(v){
+  const leer = (clave, ls) => (v && v[clave]!=null) ? v[clave] : (localStorage.getItem(ls)||'');
+  return [
+    {tipo:'nota', texto:'El nombre del gestor se usa para presentarte al inicio de los mensajes generados con IA. Los teléfonos se agregan en una línea debajo de la firma "Controla Mx | Gestor asignado". Todo se guarda solo en este teléfono.'},
+    {tipo:'texto', clave:'nombreGestor', etiqueta:'Nombre del gestor',
+     valor:leer('nombreGestor','nombreGestor'), pista:'Ej: Ángel Ubaldo'},
+    {tipo:'texto', clave:'telControlaMx', etiqueta:'Teléfono Controla Mx', teclado:'tel',
+     valor:leer('telControlaMx','telControlaMx'), pista:'Ej: 8342118881'},
+    {tipo:'texto', clave:'telGestor', etiqueta:'Teléfono del gestor', teclado:'tel',
+     valor:leer('telGestor','telGestor'), pista:'Ej: 8343003381'},
+    {tipo:'boton', clave:'firmaGuardar', texto:'Guardar', estilo:'primario'}
+  ];
+}
+
+function _ajCamposAvisos(){
+  const disponible = !!window.cambiarAviso;
+  const campos = [
+    {tipo:'nota', texto:'Los avisos salen de tu propio teléfono, no de un servidor: se recalculan cada vez que abres la app. Vienen apagados; enciende solo los que te sirvan. La primera vez que enciendas uno, Android te va a pedir permiso.'},
+    {tipo:'switch', clave:'aviso:manana', etiqueta:'Resumen de mañana', activo:disponible,
+     valor: disponible && window.avisoActivo('manana'),
+     ayuda:'A las 8:00 a.m., cuántos cobros tienes programados y cuántos vencidos llevas en cartera.'},
+    {tipo:'switch', clave:'aviso:noche', etiqueta:'Pendientes sin visitar', activo:disponible,
+     valor: disponible && window.avisoActivo('noche'),
+     ayuda:'A las 8:00 p.m., si aún quedan clientes de hoy sin marcar como visitados. Nunca fuera del horario permitido de contacto.'}
+  ];
+  if(!disponible) campos.push({tipo:'nota', texto:'Los avisos solo funcionan dentro de la app instalada (APK), no en el navegador.'});
+  return campos;
+}
+
+function _ajCamposPermisos(){
+  const campos = [
+    {tipo:'nota', texto:'Cámara: para la foto de persona y de domicilio del cliente. Ubicación: para marcar el pin y armar la ruta del día.'},
+    {tipo:'mono', texto:_ajPermisosDetalle()}
+  ];
+  const diag=_ajPermisosDiag();
+  if(diag) campos.push({tipo:'mono', texto:diag});
+  campos.push({tipo:'boton', clave:'permisosPedir', texto:'Solicitar permisos', estilo:'primario'});
+  campos.push({tipo:'boton', clave:'permisosCopiar', texto:'Compartir diagnóstico completo', estilo:'secundario'});
+  return campos;
+}
+
+function _ajCamposCuenta(v){
+  const correo = (auth.currentUser && auth.currentUser.email) || '—';
+  const leer = c => (v && v[c]!=null) ? v[c] : '';
+  return [
+    {tipo:'nota', texto:'Cambia tu propia contraseña sin pedírsela a nadie. Se te pide la actual por seguridad: si alguien toma tu teléfono desbloqueado, no puede cambiarla sin conocerla.'},
+    {tipo:'dato', etiqueta:'Sesión iniciada como', valor:correo},
+    {tipo:'texto', clave:'pwdActual', etiqueta:'Contraseña actual', teclado:'clave',
+     valor:leer('pwdActual'), pista:'La que usas hoy'},
+    {tipo:'texto', clave:'pwdNueva', etiqueta:'Contraseña nueva', teclado:'clave',
+     valor:leer('pwdNueva'), pista:'Mínimo 6 caracteres'},
+    {tipo:'texto', clave:'pwdRepetir', etiqueta:'Repite la contraseña nueva', teclado:'clave',
+     valor:leer('pwdRepetir'), pista:'Otra vez, para confirmar'},
+    {tipo:'boton', clave:'pwdCambiar', texto:'Cambiar contraseña', estilo:'primario'}
+  ];
+}
+
+/**
+ * Historial de rutas. Dos niveles en un solo panel: la lista de días y
+ * el detalle de uno. No hacen falta dos pantallas — es otro esquema,
+ * no otra Activity, que es justo la ventaja de tener el panel dirigido
+ * por esquema.
+ */
+function _ajCamposRutas(){
+  if(_ajHrDia){
+    return [
+      {tipo:'filas', clave:'paradas', etiqueta:'Paradas de ese día',
+       vacio:'Ese día no quedó ninguna parada guardada.',
+       filas:_ajHrParadas}
+    ];
+  }
+  return [
+    {tipo:'nota', texto:'Cada ruta que armas queda guardada. Aquí puedes revisar los últimos 60 días: a quién visitaste, a quién te saltaste y a quién no alcanzaste.'},
+    {tipo:'filas', clave:'dias', claveFila:'hrDia',
+     vacio:'Todavía no hay ninguna ruta guardada.',
+     filas:_ajHrLista}
+  ];
+}
+
+function _ajCampos(panel, v){
+  switch(panel){
+    case 'zonas':      return _ajCamposZonas(v);
+    case 'plantillas': return _ajCamposPlantillas(v);
+    case 'firma':      return _ajCamposFirma(v);
+    case 'avisos':     return _ajCamposAvisos();
+    case 'permisos':   return _ajCamposPermisos();
+    case 'cuenta':     return _ajCamposCuenta(v);
+    case 'rutas':      return _ajCamposRutas();
+    default:           return [];
+  }
+}
+
+function _ajTituloPanel(panel){
+  if(panel==='rutas' && _ajHrDia) return _ajFechaLegible(_ajHrDia);
+  return _AJ_TITULOS[panel] || 'Ajustes';
+}
+
+function _ajContratoPanel(panel, v){
+  return {
+    panel: panel,
+    titulo: _ajTituloPanel(panel),
+    camposJson: JSON.stringify(_ajCampos(panel, v)),
+    mensajeJson: JSON.stringify(_ajMensaje),
+    // "1" solo cuando de verdad hay un nivel arriba dentro del mismo
+    // panel. Con "" la flecha y el botón de atrás cierran sin
+    // consultarnos, que es lo que evita que un puente dormido deje al
+    // gestor encerrado. Hoy el único caso con nivel es el detalle de
+    // un día del historial de rutas.
+    subirNivel: (panel==='rutas' && _ajHrDia) ? '1' : ''
+  };
+}
+
+function _ajAbrirPanel(panel){
+  const AJ=_ajPlug(); if(!AJ) return;
+  _ajPanelActivo=panel;
+  _ajMensaje={texto:'',tono:''};
+  if(panel==='rutas'){ _ajHrDia=''; _ajHrLista=[]; _ajHrParadas=[]; }
+  AJ.mostrarPanel(_ajContratoPanel(panel, null));
+  if(panel==='rutas') _ajCargarRutas();
+}
+
+function _ajActualizarPanel(v){
+  const AJ=_ajPlug(); if(!AJ || !_ajPanelActivo) return;
+  AJ.actualizarPanel(_ajContratoPanel(_ajPanelActivo, v));
+}
+
+function _ajDecir(texto, tono){ _ajMensaje={texto:texto||'', tono:tono||''}; }
+
+function _ajFechaLegible(fk){
+  return fk.slice(6,8) + '/' + fk.slice(4,6) + '/' + fk.slice(0,4);
+}
+
+// ── HISTORIAL DE RUTAS ────────────────────────────────────────────
+// Lectura de una sola vez, no un listener en vivo: son días pasados,
+// no cambian solos. Mismo criterio que ya tenía window.hrAbrir().
+
+async function _ajCargarRutas(){
+  _ajDecir('Cargando…','');
+  _ajActualizarPanel(null);
+  try{
+    const snap = await get(ref(db,'rutas'));
+    const datos = snap.exists() ? snap.val() : {};
+    // fechaKey es YYYYMMDD: ordena bien como texto. Más recientes primero.
+    const dias = Object.keys(datos).sort().reverse().slice(0,60);
+    _ajHrLista = dias.map(fk=>{
+      const paradas = Object.values((datos[fk]&&datos[fk].paradas)||{});
+      const visitadas = paradas.filter(p=>p.visitado).length;
+      return {clave:fk, tocable:true, titulo:_ajFechaLegible(fk),
+              sub: visitadas + ' de ' + paradas.length + ' visitadas'};
+    });
+    _ajDecir('','');
+  }catch(e){
+    console.error('[ConvAU ajustes rutas]', e);
+    _ajHrLista=[];
+    _ajDecir('No se pudo cargar el historial. Revisa tu conexión.','error');
+  }
+  _ajActualizarPanel(null);
+}
+
+async function _ajCargarRutaDia(fechaKey){
+  _ajHrDia=fechaKey; _ajHrParadas=[];
+  _ajDecir('Cargando…','');
+  _ajActualizarPanel(null);
+  try{
+    const rutaData = await window._gemRutaGet(fechaKey);
+    const paradas = Object.entries((rutaData && rutaData.paradas) || {})
+      .map(([k,p])=>Object.assign({k}, p))
+      .sort((a,b)=>(a.orden||0)-(b.orden||0));
+    _ajHrParadas = paradas.map((p,i)=>{
+      const c = DB[p.k];
+      const partes=[];
+      if(c && c.domicilio) partes.push(c.domicilio);
+      if(c && c.notas) partes.push(c.notas);
+      return {
+        clave:p.k, orden:String(i+1),
+        titulo: c ? c.nombre : '(cliente ya no está en la cartera)',
+        sub: p.excluido ? 'Saltada ese día' : p.visitado ? 'Visitada' : 'No visitada',
+        extra: partes.join(' · ')
+      };
+    });
+    _ajDecir('','');
+  }catch(e){
+    console.error('[ConvAU ajustes ruta día]', e);
+    _ajDecir('No se pudo cargar ese día.','error');
+  }
+  _ajActualizarPanel(null);
+}
+
+// ── ACCIONES DE PANEL ─────────────────────────────────────────────
+// Cada una llama a lo que ya existía. Las que en el HTML preguntaban
+// con confirm() ya no preguntan aquí: la pregunta la hizo el diálogo
+// nativo antes de que este evento llegara.
+
+async function _ajZonaAgregar(v){
+  const nombre = ((v&&v.nuevaZona)||'').trim();
+  if(!nombre){ _ajDecir('Escribe un nombre de zona.','aviso'); _ajActualizarPanel(v); return; }
+  if(ZONAS.map(z=>z.toLowerCase()).indexOf(nombre.toLowerCase())!==-1){
+    _ajDecir('Esa zona ya existe.','aviso'); _ajActualizarPanel(v); return;
+  }
+  try{
+    await push(ZREF, nombre);
+    _ajDecir('Zona "'+nombre+'" agregada.','ok');
+    _ajActualizarPanel({nuevaZona:''});
+  }catch(e){
+    console.error('[ConvAU zona]', e);
+    _ajDecir('No se pudo guardar. Revisa tu conexión.','error');
+    _ajActualizarPanel(v);
+  }
+}
+
+async function _ajZonaBorrar(nombre, v){
+  try{
+    const snap = await get(ZREF);
+    const data = snap.val()||{};
+    const par = Object.entries(data).find(([k,val])=>val===nombre);
+    if(par) await remove(ref(db,'zonas/'+par[0]));
+    _ajDecir('Zona "'+nombre+'" eliminada.','ok');
+  }catch(e){
+    console.error('[ConvAU zona]', e);
+    _ajDecir('No se pudo eliminar. Revisa tu conexión.','error');
+  }
+  _ajActualizarPanel(v);
+}
+
+async function _ajPlantillasGuardar(v){
+  const nuevas={};
+  for(const par of _AJ_PLANTILLAS){
+    const clave=par[0];
+    const txt=(v&&v[clave]!=null)?String(v[clave]):'';
+    if(!txt.trim()){
+      _ajDecir('Ningún mensaje puede quedar vacío: revisa "'+par[1]+'".','aviso');
+      _ajActualizarPanel(v); return;
+    }
+    nuevas[clave]=txt;
+  }
+  try{
+    await update(PLREF, nuevas);
+    _ajDecir('Mensajes guardados.','ok');
+  }catch(e){
+    console.error('[ConvAU plantillas]', e);
+    _ajDecir('No se pudo guardar. Revisa tu conexión.','error');
+  }
+  _ajActualizarPanel(v);
+}
+
+function _ajFirmaGuardar(v){
+  localStorage.setItem('nombreGestor', ((v&&v.nombreGestor)||'').trim());
+  localStorage.setItem('telControlaMx', ((v&&v.telControlaMx)||'').trim());
+  localStorage.setItem('telGestor', ((v&&v.telGestor)||'').trim());
+  // Se refleja también en los campos del HTML: siguen siendo la
+  // fuente que lee renderFirmaAjustes() si algún día se abre la
+  // versión web.
+  if(window.renderFirmaAjustes) window.renderFirmaAjustes();
+  _ajDecir('Guardado.','ok');
+  _ajActualizarPanel(v);
+}
+
+async function _ajAvisoCambiar(clave, encender, v){
+  const nombre = clave.split(':')[1] || '';
+  if(!window.cambiarAviso){ _ajDecir('Los avisos solo funcionan dentro del APK.','aviso'); _ajActualizarPanel(v); return; }
+  const ok = await window.cambiarAviso(nombre, encender);
+  // Si Android negó el permiso, el interruptor tiene que regresar a
+  // apagado: un interruptor encendido que no avisa nada miente.
+  _ajDecir(ok ? (encender?'Aviso encendido.':'Aviso apagado.')
+              : 'Android no dio permiso para las notificaciones.', ok?'ok':'aviso');
+  _ajActualizarPanel(v);
+}
+
+async function _ajPasswordCambiar(v){
+  const actual=((v&&v.pwdActual)||''), nueva=((v&&v.pwdNueva)||''), repetir=((v&&v.pwdRepetir)||'');
+  const fallar=(txt)=>{ _ajDecir(txt,'aviso'); _ajActualizarPanel(v); };
+  if(!auth.currentUser) return fallar('Primero inicia sesión.');
+  if(!actual||!nueva||!repetir) return fallar('Llena los tres campos.');
+  if(nueva!==repetir) return fallar('La contraseña nueva y su repetición no coinciden.');
+  if(nueva.length<6) return fallar('La contraseña nueva debe tener al menos 6 caracteres.');
+  if(nueva===actual) return fallar('La contraseña nueva es igual a la actual.');
+
+  _ajDecir('Cambiando…',''); _ajActualizarPanel(v);
+  try{
+    const u=auth.currentUser;
+    await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, actual));
+    await updatePassword(u, nueva);
+    _ajDecir('Contraseña cambiada. Úsala la próxima vez que entres.','ok');
+    if(window.vibrarExito) window.vibrarExito();
+    _ajActualizarPanel({pwdActual:'', pwdNueva:'', pwdRepetir:''});
+  }catch(e){
+    const msgs={
+      'auth/invalid-credential':'La contraseña actual no es correcta.',
+      'auth/wrong-password':'La contraseña actual no es correcta.',
+      'auth/weak-password':'La contraseña nueva es demasiado débil.',
+      'auth/too-many-requests':'Demasiados intentos. Espera unos minutos.'
+    };
+    _ajDecir(msgs[e.code]||'No se pudo cambiar la contraseña.','error');
+    if(window.vibrarError) window.vibrarError();
+    _ajActualizarPanel(v);
+  }
+}
+
+async function _ajPermisosPedir(){
+  _ajDecir('Pidiendo permisos…',''); _ajActualizarPanel(null);
+  try{
+    if(window.__pedirPermisoCamara) await window.__pedirPermisoCamara();
+    if(window.__pedirPermisoUbicacion) await window.__pedirPermisoUbicacion();
+  }catch(e){ console.error('[ConvAU permisos]', e); }
+  _pintarPermisosAjustes();
+  const st = window.__PERMISOS_ESTADO || {};
+  if(st.camara==='negado' || st.ubicacion==='negado')
+    _ajDecir('Android negó algún permiso. Ve a Ajustes del sistema → Apps → Conv·AU → Permisos y actívalo ahí a mano.','error');
+  else if(st.camara==='plugin-no-cargo' || st.ubicacion==='plugin-no-cargo')
+    _ajDecir('El plugin nativo no quedó registrado. Comparte el diagnóstico para revisarlo.','error');
+  else if(st.camara==='concedido' && st.ubicacion==='concedido')
+    _ajDecir('Cámara y ubicación listas.','ok');
+  else _ajDecir('','');
+  _ajActualizarPanel(null);
+  window._ajRefrescar();
+}
+
+// ── APERTURA Y LISTENERS ──────────────────────────────────────────
+
+function _abrirAjustesNativaSiCorresponde(){
+  const AJ=_ajPlug();
+  if(!AJ) return;
+
+  if(!_ajListenersListos){
+    _ajListenersListos=true;
+
+    AJ.addListener('ajFila', d=>{ _ajFilaTocada((d&&d.clave)||''); });
+
+    AJ.addListener('ajAccion', d=>{
+      let v={};
+      try{ v=JSON.parse((d&&d.valoresJson)||'{}'); }catch(e){}
+      _ajAccion((d&&d.clave)||'', (d&&d.valor)||'', v);
+    });
+
+    // "Volver" en el historial de rutas significa subir un nivel, no
+    // cerrar. Quien sabe en qué nivel va es este lado, no Kotlin.
+    AJ.addListener('ajVolver', ()=>{
+      if(_ajPanelActivo==='rutas' && _ajHrDia){
+        _ajHrDia=''; _ajHrParadas=[]; _ajDecir('','');
+        _ajActualizarPanel(null);
+        return;
+      }
+      AJ.cerrarPanel();
+    });
+
+    AJ.addListener('ajPanelCerrado', ()=>{
+      _ajPanelActivo=''; _ajHrDia=''; _ajMensaje={texto:'',tono:''};
+      // Al volver del panel, la lista puede haber cambiado (zonas,
+      // permisos, firma): se repinta para que el subtítulo no mienta.
+      window._ajRefrescar();
+    });
+
+    AJ.addListener('ajCerrada', ()=>{ _ajAbierta=false; });
+  }
+
+  _ajAbierta=true;
+  AJ.mostrarAjustes(_ajContrato());
+}
+
+function _ajFilaTocada(clave){
+  const AJ=_ajPlug(); if(!AJ) return;
+
+  switch(clave){
+    // ── Filas que llevan a otra pantalla nativa ──
+    case 'reportes':
+      AJ.cerrarAjustes();
+      window.showView('dashboard');
+      return;
+
+    // Mensaje se abre ENCIMA de Ajustes a propósito: al terminar, el
+    // botón de atrás regresa aquí en vez de dejar al gestor en el
+    // WebView sin saber de dónde salió.
+    case 'directos':  _msgAbrirNativa('libre','cobrar');    return;
+    case 'responder': _msgAbrirNativa('libre','responder'); return;
+
+    // ── Fila que todavía vive en el HTML ──
+    // El Centro de envío es la parte B de la pieza #5 y sigue siendo
+    // un panel del WebView. Hay que quitar la Activity de encima para
+    // que se vea, y volver a ponerla cuando el panel se cierre.
+    case 'envio':
+      _ajVolverTrasPanelHtml=true;
+      AJ.cerrarAjustes();
+      setTimeout(()=>{ window.abrirPanelAjustes('sms'); }, 120);
+      return;
+
+    // ── Cambio de gestor: ya se confirmó en el diálogo nativo ──
+    case 'gestor':
+      localStorage.removeItem('gestorActivo');
+      // Se cierra la Activity ANTES de recargar: si no, el WebView se
+      // reinicia debajo de una pantalla nativa que ya no corresponde a
+      // nada y el gestor ve Ajustes de una sesión que ya no existe.
+      Promise.resolve(AJ.cerrarAjustes()).then(()=>location.reload())
+        .catch(()=>location.reload());
+      return;
+
+    // ── Paneles nativos ──
+    case 'rutas': case 'zonas': case 'plantillas':
+    case 'firma': case 'avisos': case 'permisos': case 'cuenta':
+      _ajAbrirPanel(clave);
+      return;
+
+    // ── Acción suelta de la lista ──
+    case 'memoriaVaciar':
+      if(window._iaVaciarHistoriales) window._iaVaciarHistoriales();
+      window._ajRefrescar();
+      return;
+  }
+}
+
+function _ajAccion(clave, valor, v){
+  switch(clave){
+    case 'zonaAgregar':        _ajZonaAgregar(v); return;
+    case 'zonaBorrar':         _ajZonaBorrar(valor, v); return;
+    case 'plantillasGuardar':  _ajPlantillasGuardar(v); return;
+    case 'plantillaRestaurar': {
+      // `valor` trae la clave del campo cuyo botón se tocó. Se repinta
+      // con TODO lo capturado y solo ese campo restaurado: si se
+      // repintara desde cero, los otros tres perderían lo escrito.
+      const nuevos=Object.assign({}, v);
+      if(DEFAULT_PLANTILLAS[valor]!=null) nuevos[valor]=DEFAULT_PLANTILLAS[valor];
+      _ajDecir('Texto original restaurado. Toca Guardar para conservarlo.','aviso');
+      _ajActualizarPanel(nuevos);
+      return;
+    }
+    case 'firmaGuardar':   _ajFirmaGuardar(v); return;
+    case 'pwdCambiar':     _ajPasswordCambiar(v); return;
+    case 'permisosPedir':  _ajPermisosPedir(); return;
+    case 'permisosCopiar':
+      if(window.copiarDiagnosticoPermisos) window.copiarDiagnosticoPermisos();
+      return;
+    case 'hrDia':          _ajCargarRutaDia(valor); return;
+    case 'aviso:manana':
+    case 'aviso:noche':    _ajAvisoCambiar(clave, valor==='true', v); return;
+  }
+}
+
+/**
+ * Regreso a la pantalla nativa después de un panel que todavía es
+ * HTML. Se envuelve la función de siempre en vez de modificarla: la
+ * original sigue intacta y sirviendo a la versión web.
+ */
+const _ajCerrarPanelHtmlOriginal = window.cerrarPanelAjustes;
+window.cerrarPanelAjustes = function(nombre){
+  if(typeof _ajCerrarPanelHtmlOriginal==='function') _ajCerrarPanelHtmlOriginal(nombre);
+  if(_ajVolverTrasPanelHtml){
+    _ajVolverTrasPanelHtml=false;
+    _abrirAjustesNativaSiCorresponde();
+  }
+};
 
 
 // ── Contrato de datos hacia RutaSheetPlugin — ver el comentario largo

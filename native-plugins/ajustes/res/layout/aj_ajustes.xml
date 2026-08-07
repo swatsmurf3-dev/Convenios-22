@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  AJUSTES — pantalla #6, la última de la migración nativa.
+
+  Estructura, deliberadamente simple: barra fija arriba, lista de filas
+  agrupadas en secciones, menú nativo abajo. Nada de AppBar colapsable
+  ni encabezado de boleto: esta pantalla no se "lee", se recorre para
+  llegar a otra cosa. Un encabezado grande aquí solo alejaría la
+  primera fila del pulgar.
+
+  LO QUE SÍ CAMBIA respecto al HTML: las trece filas sueltas quedan
+  agrupadas en cuatro secciones con nombre. Antes había que recordar en
+  qué renglón vivía cada cosa; ahora se busca por el grupo al que
+  pertenece.
+
+  CON MENÚ INFERIOR, a diferencia de Ruta / Nuevo cliente / Mensaje:
+  Ajustes es una pestaña de nivel superior, no una pantalla de tarea.
+-->
+<androidx.coordinatorlayout.widget.CoordinatorLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/ajRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/cau_background"
+    android:fitsSystemWindows="true">
+
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/ajAppBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/cau_background"
+        android:fitsSystemWindows="true"
+        app:elevation="0dp"
+        app:liftOnScroll="false">
+
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/ajToolbar"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/actionBarSize"
+            android:background="@android:color/transparent"
+            app:title="Ajustes"
+            app:titleTextColor="@color/cau_on_surface" />
+    </com.google.android.material.appbar.AppBarLayout>
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/ajLista"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:paddingHorizontal="16dp"
+        android:paddingBottom="86dp"
+        android:scrollbars="none"
+        app:layout_behavior="@string/appbar_scrolling_view_behavior" />
+
+    <!-- El menú nativo. Mismo archivo en todas las pantallas. -->
+    <include
+        layout="@layout/sh_nav"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom" />
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Fila de ajuste. Cuatro zonas fijas: icono, texto, valor a la derecha
+  (opcional) y remate (chevron o botón).
+
+  El remate NUNCA se pinta dos veces: Kotlin muestra el botón O el
+  chevron, nunca los dos. Una fila con botón es una acción que ocurre
+  ahí mismo; una con chevron lleva a otra pantalla.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/ajFilaRaiz"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="8dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:background="@drawable/aj_bg_fila"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="13dp">
+
+    <FrameLayout
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:background="@drawable/aj_bg_icono">
+
+        <ImageView
+            android:id="@+id/ajFilaIcono"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_gravity="center"
+            android:src="@drawable/aj_ic_version"
+            android:contentDescription="@null" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="12dp"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/ajFilaTitulo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textAppearance="@style/TextAppearance.ConvAU.TitleSmall"
+            android:textColor="@color/cau_on_surface"
+            android:text="—" />
+
+        <TextView
+            android:id="@+id/ajFilaSub"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
+            android:textColor="@color/cau_on_surface_muted"
+            android:visibility="gone"
+            android:text="" />
+    </LinearLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/ajFilaBoton"
+        style="@style/Widget.ConvAU.Button.Outlined"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:paddingHorizontal="12dp"
+        android:visibility="gone"
+        android:text="—" />
+
+    <ImageView
+        android:id="@+id/ajFilaChevron"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:layout_marginStart="6dp"
+        android:src="@drawable/aj_ic_chevron"
+        android:contentDescription="@null" />
+</LinearLayout>
