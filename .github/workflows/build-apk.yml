@@ -1140,6 +1140,80 @@ jobs:
                           print('MensajeSheet: declarada')
           PYEOF
 
+      # Ajustes es la pieza #6 y trae DOS Activities: la lista y el panel
+      # genérico. Mismo criterio que las anteriores: sin android:theme
+      # (se resuelve con setTheme() antes de super.onCreate) y sin
+      # android:configChanges.
+      - name: Declarar AjustesSheet en el manifest
+        run: |
+          python3 << 'PYEOF'
+          import xml.etree.ElementTree as ET
+
+          MANIFEST = 'android/app/src/main/AndroidManifest.xml'
+          try:
+              s = open(MANIFEST, encoding='utf-8').read()
+          except Exception as e:
+              print('AjustesSheet: omitido, no se pudo leer el manifest ->', e)
+          else:
+              if 'mx.controla.convau.AjustesSheet"' in s:
+                  print('AjustesSheet: ya estaba declarada')
+              else:
+                  bloque = (
+                      '        <activity\n'
+                      '            android:name="mx.controla.convau.AjustesSheet"\n'
+                      '            android:exported="false" />\n'
+                  )
+                  idx = s.rfind('</application>')
+                  if idx == -1:
+                      print('AjustesSheet: no se encontró </application>, se omite')
+                  else:
+                      nuevo = s[:idx] + bloque + s[idx:]
+                      try:
+                          ET.fromstring(nuevo)
+                      except Exception as e:
+                          print('AjustesSheet: el parche habría roto el XML, se descarta ->', e)
+                      else:
+                          open(MANIFEST, 'w', encoding='utf-8').write(nuevo)
+                          print('AjustesSheet: declarada')
+          PYEOF
+
+      # El panel lleva windowSoftInputMode="adjustResize" por la misma
+      # razón que Mensaje: aquí se escriben plantillas de cinco líneas y
+      # contraseñas, y sin esto el teclado tapa justo el campo activo.
+      - name: Declarar AjustesPanelSheet en el manifest
+        run: |
+          python3 << 'PYEOF'
+          import xml.etree.ElementTree as ET
+
+          MANIFEST = 'android/app/src/main/AndroidManifest.xml'
+          try:
+              s = open(MANIFEST, encoding='utf-8').read()
+          except Exception as e:
+              print('AjustesPanelSheet: omitido, no se pudo leer el manifest ->', e)
+          else:
+              if 'mx.controla.convau.AjustesPanelSheet"' in s:
+                  print('AjustesPanelSheet: ya estaba declarada')
+              else:
+                  bloque = (
+                      '        <activity\n'
+                      '            android:name="mx.controla.convau.AjustesPanelSheet"\n'
+                      '            android:windowSoftInputMode="adjustResize"\n'
+                      '            android:exported="false" />\n'
+                  )
+                  idx = s.rfind('</application>')
+                  if idx == -1:
+                      print('AjustesPanelSheet: no se encontró </application>, se omite')
+                  else:
+                      nuevo = s[:idx] + bloque + s[idx:]
+                      try:
+                          ET.fromstring(nuevo)
+                      except Exception as e:
+                          print('AjustesPanelSheet: el parche habría roto el XML, se descarta ->', e)
+                      else:
+                          open(MANIFEST, 'w', encoding='utf-8').write(nuevo)
+                          print('AjustesPanelSheet: declarada')
+          PYEOF
+
       - name: Compilar
         run: |
           chmod +x android/gradlew
