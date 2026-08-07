@@ -1,4 +1,4 @@
-const CACHE = 'convau-v85-ajustes-nativa';
+const CACHE = 'convau-v86-firebase-nativo';
 // OJO: cache.addAll() es ATÓMICO. Si UN solo recurso devuelve 404, rechaza toda la promesa,
 // el service worker NO se instala y, sin service worker, Chrome no ofrece "Instalar aplicación"
 // sino solo "Agregar a pantalla de inicio" (un acceso directo).

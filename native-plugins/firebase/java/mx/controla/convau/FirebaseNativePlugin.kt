@@ -1,0 +1,87 @@
+package mx.controla.convau
+
+import com.getcapacitor.JSObject
+import com.getcapacitor.Plugin
+import com.getcapacitor.PluginCall
+import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.CapacitorPlugin
+
+/**
+ * Plugin de la migración de Firebase al SDK nativo — primer tramo.
+ *
+ * Ver el comentario largo en FirebaseNativeBridge.kt para el alcance
+ * completo. En resumen: activa una segunda conexión nativa a Firebase,
+ * EN PARALELO a la que ya usa el WebView, y hace una lectura de
+ * solo-conteo sobre `clientes/` para probar que el tubo completo llega
+ * de punta a punta. No escribe nada. No reemplaza ningún listener de
+ * JS. No decide nada de negocio — JS sigue siendo la única fuente que
+ * alimenta la pantalla.
+ *
+ * activarGestor({ gestorId })
+ *   Se llama UNA vez al arrancar, en cuanto JS sabe qué gestor está
+ *   activo (mismo momento en que hoy se llama initializeApp() del lado
+ *   del SDK Web). Si Firebase Auth ya tenía una sesión nativa
+ *   guardada de una vez anterior, la retoma sola. Nunca rechaza la
+ *   promesa por un fallo de Firebase: un problema aquí es un dato de
+ *   diagnóstico, no algo que deba interrumpir el arranque de la app.
+ *
+ * iniciarSesion({ gestorId, email, password })
+ *   Se llama al lograr un login exitoso — ver el enganche en
+ *   LoginSheet.kt, justo donde ya se capturan esas dos cadenas para
+ *   escribirlas en el HTML. Autentica el lado nativo con las MISMAS
+ *   credenciales. Nunca rechaza la promesa: el resultado se lee
+ *   después con diagnostico(), nunca bloqueando el login real de JS.
+ *
+ * diagnostico()
+ *   Devuelve el estado actual: { gestor, conectado, autenticado,
+ *   errorAuth, conteoClientes, ultimaLecturaClientes }. Lo consume el
+ *   panel Permisos de Ajustes, junto al diagnóstico de cámara y
+ *   ubicación que ya existe — mismo botón "Compartir diagnóstico",
+ *   para poder revisarlo sin computadora ni ADB.
+ */
+@CapacitorPlugin(name = "FirebaseNativePlugin")
+class FirebaseNativePlugin : Plugin() {
+
+    @PluginMethod
+    fun activarGestor(call: PluginCall) {
+        val gestorId = call.getString("gestorId") ?: ""
+        if (gestorId.isBlank()) {
+            call.resolve()
+            return
+        }
+        try {
+            FirebaseNativeBridge.activarGestor(context.applicationContext, gestorId)
+        } catch (_: Throwable) {
+            // Solo diagnóstico — nunca interrumpe el arranque de la app.
+        }
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun iniciarSesion(call: PluginCall) {
+        val gestorId = call.getString("gestorId") ?: ""
+        val email = call.getString("email") ?: ""
+        val password = call.getString("password") ?: ""
+        try {
+            if (gestorId.isNotBlank()) {
+                FirebaseNativeBridge.iniciarSesionSilenciosa(
+                    context.applicationContext, gestorId, email, password
+                )
+            }
+        } catch (_: Throwable) {
+            // Diagnóstico únicamente — el login real lo resuelve JS.
+        }
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun diagnostico(call: PluginCall) {
+        try {
+            call.resolve(FirebaseNativeBridge.diagnostico())
+        } catch (t: Throwable) {
+            val o = JSObject()
+            o.put("error", t.message ?: "no se pudo leer el diagnóstico")
+            call.resolve(o)
+        }
+    }
+}

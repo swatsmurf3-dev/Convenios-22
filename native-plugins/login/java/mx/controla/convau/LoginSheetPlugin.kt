@@ -26,6 +26,10 @@ import com.getcapacitor.annotation.CapacitorPlugin
  * mostrarLogin() — abre la hoja de login. JS decide CUÁNDO llamarla
  *   (típicamente: si convau_nativo.login === true en localStorage,
  *   en vez de mostrar el #login-screen HTML de siempre).
+ *   Parámetro opcional `gestorId`: qué gestor va a iniciar sesión.
+ *   Sin él, la hoja funciona exactamente igual — solo se pierde la
+ *   sesión nativa de Firebase en paralelo (ver FirebaseNativeBridge.kt),
+ *   que es puramente de diagnóstico y nunca decide si se entra o no.
  * Evento "loginExitoso" — la hoja confirmó sesión iniciada (mismo
  *   window.doLogin() de siempre). JS puede entonces mostrar #app-root.
  * Evento "loginCancelado" — el gestor cerró la hoja sin iniciar sesión
@@ -62,7 +66,7 @@ class LoginSheetPlugin : Plugin() {
             return
         }
 
-        val hoja = LoginSheet.nuevaInstancia(wv)
+        val hoja = LoginSheet.nuevaInstancia(wv, call.getString("gestorId") ?: "")
 
         hoja.onExito = {
             notifyListeners("loginExitoso", JSObject())

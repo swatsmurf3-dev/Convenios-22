@@ -66,6 +66,12 @@ class LoginSheet : BottomSheetDialogFragment() {
     /** El propio WebView de Capacitor, recibido desde el plugin — ver companion. */
     private var webView: WebView? = null
 
+    // Qué gestor tiene la sesión que se está por abrir. Solo sirve
+    // para la sesión nativa de Firebase en paralelo (ver el gancho
+    // en btnEntrar más abajo) — el login real que el gestor ve nunca
+    // depende de este valor.
+    private var gestorId: String = ""
+
     private var sondeoActivo = false
     private val manejador = android.os.Handler(android.os.Looper.getMainLooper())
 
@@ -77,9 +83,10 @@ class LoginSheet : BottomSheetDialogFragment() {
          * serializable en un Bundle, así que viaja como referencia directa
          * al objeto, asignada antes de mostrar la hoja.
          */
-        fun nuevaInstancia(webView: WebView): LoginSheet {
+        fun nuevaInstancia(webView: WebView, gestorId: String): LoginSheet {
             val hoja = LoginSheet()
             hoja.webView = webView
+            hoja.gestorId = gestorId
             return hoja
         }
     }
@@ -268,6 +275,21 @@ class LoginSheet : BottomSheetDialogFragment() {
 
             mostrarError(null)
             ponerCargando(true)
+
+            // Sesión nativa de Firebase, EN PARALELO — primer tramo de la
+            // migración al SDK nativo (ver FirebaseNativeBridge.kt). Con
+            // las MISMAS credenciales que se están por mandar a JS, pero
+            // sin tocar ni un control de esta pantalla: ni ponerCargando,
+            // ni mostrarError, ni el sondeo de abajo dependen de esto.
+            // Se llama al objeto Kotlin directo, no al plugin — el plugin
+            // (FirebaseNativePlugin) es solo la cara hacia JS; entre dos
+            // piezas nativas no hace falta pasar por Capacitor.
+            try {
+                FirebaseNativeBridge.iniciarSesionSilenciosa(
+                    requireContext().applicationContext, gestorId, emailVal, passVal
+                )
+            } catch (_: Throwable) {
+            }
 
             // No se reimplementa Firebase Auth aquí. Se escribe en los
             // campos de siempre y se llama a la función que ya existe.

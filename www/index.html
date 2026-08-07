@@ -2341,6 +2341,19 @@ if(!_gsel){
 
 const app = initializeApp(_gsel.config);
 window.GESTOR_ACTIVO = _gsel;
+
+// ── Firebase nativo, EN PARALELO — primer tramo de la migración al SDK
+// nativo. Se activa aquí y no solo en el login: Firebase Auth persiste
+// su sesión sola en el dispositivo (igual que ya hace este mismo SDK
+// Web), así que en cada apertura posterior de la app hay que RETOMAR
+// esa sesión, no solo crearla la primera vez. No se espera esta
+// llamada ni se hace nada con su resultado: es diagnóstico puro, y
+// nunca debe demorar ni una milésima el arranque real de la app. ──
+try{
+  const FN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.FirebaseNativePlugin;
+  if(FN) FN.activarGestor({gestorId:_gsel.id});
+}catch(e){}
+
 // ── IDENTIDAD POR GESTOR ────────────────────────────────────────────
 // Todo lo que antes decía "Angel Ubaldo" fijo ahora refleja al gestor
 // activo: título de la app, login, encabezado, carga y asistente.
@@ -2400,6 +2413,14 @@ function _pintarPermisosAjustes(){
 window.copiarDiagnosticoPermisos = async function(){
   const d = window.__DIAG || {};
   const est = window.__PERMISOS_ESTADO || {};
+  // _ajFirebaseDetalle() vive más abajo en este mismo módulo (puente de
+  // Ajustes nativa) — funciones declaradas con `function` se ven en
+  // todo el módulo sin importar el orden, así que no hace falta
+  // exponerla en window. Si el panel de Permisos nunca se abrió en esta
+  // sesión, _ajFirebaseDiag sigue en null y esta línea lo dice tal cual
+  // en vez de fingir un dato que no se ha leído.
+  let firebaseTxt = 'Firebase nativo: (abre Ajustes → Permisos primero para leerlo)';
+  try{ if(typeof _ajFirebaseDetalle==='function') firebaseTxt = _ajFirebaseDetalle(); }catch(e){}
   const texto = `Conv·AU — diagnóstico de permisos
 Capacitor existe: ${d.capacitorExiste}
 Plataforma: ${d.plataforma}
@@ -2407,7 +2428,8 @@ Es nativo: ${d.esNativo}
 Scripts vendor fallidos (404): ${(d.scriptsFallidos||[]).join(', ')||'ninguno'}
 Plugins registrados: ${(d.pluginsRegistrados||[]).join(', ')||'ninguno'}
 Estado cámara: ${est.camara}${est.camaraErrorDetalle?' — '+est.camaraErrorDetalle:''}${est.camaraValorReal?' — valor real: '+est.camaraValorReal:''}
-Estado ubicación: ${est.ubicacion}${est.ubicacionErrorDetalle?' — '+est.ubicacionErrorDetalle:''}`;
+Estado ubicación: ${est.ubicacion}${est.ubicacionErrorDetalle?' — '+est.ubicacionErrorDetalle:''}
+${firebaseTxt}`;
   if(window.compartirTexto){ window.compartirTexto(texto, 'Diagnóstico Conv·AU'); return; }
   try{
     await navigator.clipboard.writeText(texto);
@@ -2789,7 +2811,7 @@ window.abrirLoginNativoOWeb = function(){
     // promesa no atrapada y la app se quedaba en negro. Ahora se cae al
     // login HTML, que es exactamente lo que un respaldo debe hacer.
     try{
-      const p = LS.mostrarLogin();
+      const p = LS.mostrarLogin({gestorId: (window.GESTOR_ACTIVO && window.GESTOR_ACTIVO.id) || ''});
       if(p && typeof p.catch === 'function'){
         p.catch(()=>{ document.getElementById('login-screen').classList.remove('hidden'); });
       }
@@ -6677,6 +6699,41 @@ function _ajPermisosDetalle(){
        '\nUbicación: ' + (txt[st.ubicacion]||st.ubicacion||'—');
 }
 
+// ── Firebase nativo — primer tramo de la migración al SDK nativo. ──
+// Mismo mecanismo que cámara y ubicación: una lectura async, guardada
+// aparte, que se muestra en este mismo panel y viaja dentro del mismo
+// botón "Compartir diagnóstico completo" que Angel ya conoce. No hay
+// forma de leerlo sin abrir el panel — a propósito: es diagnóstico
+// para revisar cuando algo se quiera confirmar, no algo que deba
+// calcularse en cada arranque de la app.
+let _ajFirebaseDiag = null;
+
+async function _ajCargarFirebaseDiag(){
+  const FN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.FirebaseNativePlugin;
+  if(!FN){ _ajFirebaseDiag = {faltaPlugin:true}; _ajActualizarPanel(null); return; }
+  try{
+    _ajFirebaseDiag = await FN.diagnostico();
+  }catch(e){
+    _ajFirebaseDiag = {error:(e&&e.message)||'no se pudo leer'};
+  }
+  _ajActualizarPanel(null);
+}
+
+function _ajFirebaseDetalle(){
+  const d=_ajFirebaseDiag;
+  if(!d) return 'Firebase nativo: cargando…';
+  if(d.faltaPlugin) return 'Firebase nativo: no disponible en este build.';
+  if(d.error) return 'Firebase nativo: error al leer el diagnóstico — '+d.error;
+  const gestor = d.gestor || '—';
+  const conteoJs = (window.getList ? window.getList().length : Object.keys(DB||{}).length);
+  const conteoNativo = (d.conteoClientes!=null && d.conteoClientes>=0) ? d.conteoClientes : null;
+  const coincide = conteoNativo!=null ? (conteoNativo===conteoJs ? ' ✓ coincide con JS' : ' ⚠️ NO coincide con JS ('+conteoJs+')') : '';
+  return 'Firebase nativo (' + gestor + ')' +
+    '\nConexión: ' + (d.conectado?'conectado':'sin conexión') +
+    '\nSesión nativa: ' + (d.autenticado?'iniciada':'no iniciada' + (d.errorAuth?' — '+d.errorAuth:'')) +
+    '\nClientes leídos: ' + (conteoNativo!=null?conteoNativo:'—') + coincide;
+}
+
 function _ajPermisosDiag(){
   const d = window.__DIAG;
   if(!d) return '';
@@ -6849,6 +6906,8 @@ function _ajCamposPermisos(){
   ];
   const diag=_ajPermisosDiag();
   if(diag) campos.push({tipo:'mono', texto:diag});
+  campos.push({tipo:'nota', texto:'Firebase nativo — primer tramo de la migración fuera del WebView. Aquí solo se compara: si "Clientes leídos" no coincide con el número real de tu cartera, compárte el diagnóstico.'});
+  campos.push({tipo:'mono', texto:_ajFirebaseDetalle()});
   campos.push({tipo:'boton', clave:'permisosPedir', texto:'Solicitar permisos', estilo:'primario'});
   campos.push({tipo:'boton', clave:'permisosCopiar', texto:'Compartir diagnóstico completo', estilo:'secundario'});
   return campos;
@@ -6932,6 +6991,7 @@ function _ajAbrirPanel(panel){
   if(panel==='rutas'){ _ajHrDia=''; _ajHrLista=[]; _ajHrParadas=[]; }
   AJ.mostrarPanel(_ajContratoPanel(panel, null));
   if(panel==='rutas') _ajCargarRutas();
+  if(panel==='permisos') _ajCargarFirebaseDiag();
 }
 
 function _ajActualizarPanel(v){
