@@ -756,7 +756,7 @@ jobs:
           # AppCompat 1.1.0 — muy por debajo de MATERIAL_VERSION arriba —
           # así que ninguna Activity del proyecto necesita cambiar de clase
           # base para poder usarla.
-          ACTIVITY_VERSION = '1.10.0'
+          ACTIVITY_VERSION = '1.8.0'
           # Mapa de la pantalla Ruta. A diferencia de ConstraintLayout
           # (que llega gratis como dependencia transitiva de Material
           # Components — verificado contra el .pom oficial, no una
