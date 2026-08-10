@@ -5288,6 +5288,10 @@ window.push = push;
 // usa, sin duplicar la referencia por su cuenta.
 window.CREF = CREF;
 window.nombreSimilar = nombreSimilar;
+// remove — puente para "Deshacer última importación": borra por clave real
+// de Firebase (el mismo mecanismo que eliminarCliente() ya usa), nunca por
+// coincidencia de campos.
+window.remove = remove;
 // Solo se expone la referencia (no se modifica la función): el panel de
 // Avisos la vuelve a llamar para reprogramar los recordatorios con el
 // estado nuevo de los interruptores.
@@ -6987,7 +6991,21 @@ function _ajCamposRutas(){
  * para que jamás sea posible escribir a Firebase por descuido con el
  * interruptor en el estado en que se quedó la última vez.
  */
-let _ajImpGrupo = ''; // '', 'nuevos', 'yaExisten', 'revisar'
+let _ajImpGrupo = ''; // '', 'nuevos', 'yaExisten', 'revisar', 'pruebaGuardada', 'recibo'
+
+/** El recibo guarda new Date().toISOString() (fecha completa), a diferencia
+ *  de las claves YYYYMMDD del historial de rutas — formato distinto,
+ *  función distinta, no reutiliza _ajFechaLegible(). */
+function _ajImpFechaLegibleRecibo(iso){
+  if(!iso) return '';
+  const d = new Date(iso);
+  if(isNaN(d.getTime())) return iso;
+  const dd = String(d.getDate()).padStart(2,'0');
+  const mm = String(d.getMonth()+1).padStart(2,'0');
+  const hh = String(d.getHours()).padStart(2,'0');
+  const mi = String(d.getMinutes()).padStart(2,'0');
+  return `${dd}/${mm} ${hh}:${mi}`;
+}
 
 function _ajImpFilaDeCliente(c, extra){
   const partes = [c.diaPago||'sin día'];
@@ -7004,17 +7022,19 @@ function _ajCamposImportar(v){
   const st = window._impEstadoPanel ? window._impEstadoPanel() : {archivoNombre:'', modoPrueba:true, resultado:null, pruebaConteo:0};
 
   // ── Nivel 2: detalle de un grupo ──
-  if(_ajImpGrupo && (st.resultado || _ajImpGrupo==='pruebaGuardada')){
+  if(_ajImpGrupo && (st.resultado || _ajImpGrupo==='pruebaGuardada' || _ajImpGrupo==='recibo')){
     const grupos = {
       nuevos:    {titulo:'Nuevos por importar',      lista:(st.resultado&&st.resultado.nuevos)||[],    vacio:'No hay clientes nuevos.'},
       yaExisten: {titulo:'Ya existen en tu cartera',  lista:(st.resultado&&st.resultado.yaExisten)||[], vacio:'Ninguno coincide con tu cartera actual.'},
       revisar:   {titulo:'Nombre parecido — revisar', lista:(st.resultado&&st.resultado.revisar)||[],   vacio:'Ninguno quedó ambiguo.'},
       pruebaGuardada: {titulo:'Guardados en modo prueba', lista:st.pruebaLista||[], vacio:'Aún no hay nada guardado en modo prueba.'},
+      recibo: {titulo:'Última importación aplicada', lista:st.reciboClientes||[], vacio:'No hay ninguna importación reciente.'},
     };
     const g = grupos[_ajImpGrupo];
     const filas = (g.lista||[]).map(c=>{
       if(_ajImpGrupo==='yaExisten') return _ajImpFilaDeCliente(c, 'ya registrado como "'+c.existenteNombre+'"');
       if(_ajImpGrupo==='revisar')   return _ajImpFilaDeCliente(c, 'parecido a "'+c.parecidoA+'" (#'+c.parecidoNum+')');
+      if(_ajImpGrupo==='recibo')    return {clave:c.clave, tocable:false, titulo:c.nombre, sub:'#'+c.numCliente};
       return _ajImpFilaDeCliente(c);
     });
     return [
@@ -7058,9 +7078,19 @@ function _ajCamposImportar(v){
     campos.push({tipo:'nota', texto:'Ya tienes clientes en modo prueba. Puedes exportarlos para revisar, borrarlos, o aplicarlos a tu cartera real cuando confíes en el resultado.'});
     campos.push({tipo:'boton', clave:'impExportar', texto:'Exportar prueba a Excel', estilo:'secundario'});
     campos.push({tipo:'boton', clave:'impAplicarReal', texto:'Aplicar '+st.pruebaConteo+' a mi cartera real', estilo:'primario',
-      confirmar:'¿Aplicar los '+st.pruebaConteo+' cliente(s) de prueba a tu cartera real? Esto SÍ escribe a Firebase y no se puede deshacer.'});
+      confirmar:'¿Aplicar los '+st.pruebaConteo+' cliente(s) de prueba a tu cartera real? Esto SÍ escribe a Firebase.'});
     campos.push({tipo:'boton', clave:'impBorrarPrueba', texto:'Borrar prueba', estilo:'secundario',
       confirmar:'¿Borrar los '+st.pruebaConteo+' cliente(s) de prueba? Solo se borra lo local — tu cartera real no se toca.'});
+  }
+
+  // Deshacer última importación — SOLO existe si hay un recibo de una
+  // aplicación reciente. Desaparece solo en cuanto se deshace o se aplica
+  // una tanda nueva (el recibo se reemplaza, nunca se acumula).
+  if(st.reciboConteo>0){
+    campos.push({tipo:'nota', texto:'Última importación aplicada el '+_ajImpFechaLegibleRecibo(st.reciboFecha)+'. Si algo salió mal, puedes deshacer SOLO esos '+st.reciboConteo+' clientes — el resto de tu cartera no se toca.'});
+    campos.push({tipo:'boton', clave:'impVerRecibo', texto:'Ver los '+st.reciboConteo+' de la última importación', estilo:'secundario'});
+    campos.push({tipo:'boton', clave:'impDeshacerUltima', texto:'Deshacer última importación ('+st.reciboConteo+')', estilo:'peligro',
+      confirmar:'¿Eliminar los '+st.reciboConteo+' cliente(s) de tu última importación aplicada? Esto SÍ escribe a Firebase y no se puede deshacer. Solo se tocan esos '+st.reciboConteo+' — el resto de tu cartera queda intacta.'});
   }
 
   return campos;
@@ -7080,7 +7110,7 @@ function _ajCampos(panel, v){
   }
 }
 
-const _AJ_IMP_TITULOS_GRUPO = {nuevos:'Nuevos por importar', yaExisten:'Ya existen en tu cartera', revisar:'Nombre parecido — revisar', pruebaGuardada:'Guardados en modo prueba'};
+const _AJ_IMP_TITULOS_GRUPO = {nuevos:'Nuevos por importar', yaExisten:'Ya existen en tu cartera', revisar:'Nombre parecido — revisar', pruebaGuardada:'Guardados en modo prueba', recibo:'Última importación aplicada'};
 
 function _ajTituloPanel(panel){
   if(panel==='rutas' && _ajHrDia) return _ajFechaLegible(_ajHrDia);
@@ -7469,6 +7499,17 @@ function _ajImpBorrarPrueba(){
   window._ajRefrescar();
 }
 
+async function _ajImpDeshacerUltima(){
+  _ajDecir('Deshaciendo última importación…',''); _ajActualizarPanel(null);
+  const r = await window._impDeshacerUltimaImportacion();
+  _ajDecir(r.mensaje, r.ok?'ok':'error');
+  // Si quedó en el nivel de detalle del recibo y ya no queda nada que ver
+  // (se deshizo completo), regresa sola al panel principal.
+  if(r.ok && _ajImpGrupo==='recibo') _ajImpGrupo='';
+  _ajActualizarPanel(null);
+  window._ajRefrescar();
+}
+
 function _ajImpModoPruebaCambiar(encender){
   window._impSetModoPrueba(encender);
   _ajDecir(encender ? 'Modo prueba encendido: nada toca tu cartera real.' : '⚠️ Modo prueba apagado: "Importar" va a escribir directo a Firebase.', encender?'ok':'aviso');
@@ -7505,10 +7546,12 @@ function _ajAccion(clave, valor, v){
     case 'impVerYaExisten':  _ajImpVerGrupo('yaExisten'); return;
     case 'impVerRevisar':    _ajImpVerGrupo('revisar'); return;
     case 'impVerPrueba':     _ajImpVerGrupo('pruebaGuardada'); return;
+    case 'impVerRecibo':     _ajImpVerGrupo('recibo'); return;
     case 'impImportar':      _ajImpImportar(); return;
     case 'impExportar':      _ajImpExportar(); return;
     case 'impAplicarReal':   _ajImpAplicarReal(); return;
     case 'impBorrarPrueba':  _ajImpBorrarPrueba(); return;
+    case 'impDeshacerUltima': _ajImpDeshacerUltima(); return;
   }
 }
 

@@ -32,6 +32,12 @@
 
 // ── Estado del módulo ──────────────────────────────────────────
 const IMP_LS_KEY = 'convau_import_prueba_v1';
+// Recibo de la ÚLTIMA tanda aplicada a Firebase — SOLO claves reales de
+// Firebase de exactamente esa aplicación, nada de campos que pudieran
+// coincidir con otro cliente. Clave separada de IMP_LS_KEY a propósito:
+// borrar la prueba nunca debe afectar el recibo, ni viceversa — son dos
+// cosas distintas (lo que está listo para aplicar vs. lo que ya se aplicó).
+const IMP_RECIBO_LS_KEY = 'convau_import_recibo_v1';
 
 // DÍA DE PAGO: normaliza texto de día de la semana, o si el Excel trae una
 // fecha (8 de 459 filas del listado real lo hacían — dato mal exportado
@@ -162,6 +168,24 @@ function _impGuardarPrueba(lista){
 
 function _impBorrarPrueba(){
   try{ localStorage.removeItem(IMP_LS_KEY); }catch(e){}
+}
+
+// ── Recibo de la última tanda aplicada a Firebase ─────────────────
+
+function _impLeerRecibo(){
+  try{
+    const raw = localStorage.getItem(IMP_RECIBO_LS_KEY);
+    return raw ? JSON.parse(raw) : null;
+  }catch(e){ return null; }
+}
+
+function _impGuardarRecibo(recibo){
+  try{ localStorage.setItem(IMP_RECIBO_LS_KEY, JSON.stringify(recibo)); }
+  catch(e){ console.error('[ConvAU import] no se pudo guardar el recibo', e); }
+}
+
+function _impBorrarRecibo(){
+  try{ localStorage.removeItem(IMP_RECIBO_LS_KEY); }catch(e){}
 }
 
 /** Arma el objeto cliente completo, mismos campos que push(CREF,{…}) espera
@@ -305,26 +329,84 @@ window._impAplicarPruebaAFirebase = async function(){
   const lista = _impLeerPrueba();
   if(!lista.length) return {ok:false, mensaje:'No hay nada en modo prueba para aplicar.'};
 
-  let ok=0, fallidos=0;
+  // Cada entrada del recibo lleva la clave REAL que Firebase asignó (push().key),
+  // no el numCliente ni ningún otro campo — es lo único que garantiza que
+  // "Deshacer" borre exactamente esto y nada que pudiera coincidir por casualidad.
+  const aplicados = [];
+  let fallidos = 0;
   for(const c of lista){
-    try{ await window.push(window.CREF, c); ok++; }
-    catch(e){ console.error('[ConvAU import] fallo al aplicar', c.numCliente, e); fallidos++; }
+    try{
+      const nuevoRef = await window.push(window.CREF, c);
+      aplicados.push({clave: nuevoRef.key, numCliente: c.numCliente, nombre: c.nombre});
+    }catch(e){
+      console.error('[ConvAU import] fallo al aplicar', c.numCliente, e);
+      fallidos++;
+    }
   }
+
+  // El recibo se guarda SIEMPRE que algo se haya aplicado, incluso si la
+  // tanda quedó parcial: esos clientes ya son reales en Firebase, y sin el
+  // recibo no habría forma de deshacer justo esos si hiciera falta.
+  if(aplicados.length){
+    _impGuardarRecibo({
+      fecha: new Date().toISOString(),
+      clientes: aplicados,
+    });
+  }
+
   if(fallidos===0){
     _impBorrarPrueba();
-    return {ok:true, mensaje:`${ok} cliente(s) aplicados a tu cartera real. La prueba se limpió sola.`};
+    return {ok:true, mensaje:`${aplicados.length} cliente(s) aplicados a tu cartera real. La prueba se limpió sola.`};
   }
-  return {ok:false, mensaje:`${ok} aplicados, ${fallidos} fallaron. La prueba se conserva — vuelve a intentar cuando tengas conexión.`};
+  return {ok:false, mensaje:`${aplicados.length} aplicados, ${fallidos} fallaron. La prueba se conserva — vuelve a intentar cuando tengas conexión.`};
+};
+
+/** Deshace SOLO la última tanda aplicada a Firebase — nunca clientes
+ *  anteriores ni agregados a mano después. Borra por clave real de
+ *  Firebase (window.remove, mismo mecanismo que eliminarCliente() ya usa),
+ *  nunca por coincidencia de numCliente/nombre/notas — dos clientes
+ *  distintos podrían compartir esos campos, la clave de Firebase no. */
+window._impDeshacerUltimaImportacion = async function(){
+  const recibo = _impLeerRecibo();
+  if(!recibo || !recibo.clientes || !recibo.clientes.length){
+    return {ok:false, mensaje:'No hay ninguna importación reciente que deshacer.'};
+  }
+
+  let ok=0, fallidos=0;
+  const pendientes = [];
+  for(const c of recibo.clientes){
+    try{
+      await window.remove(window.ref(window.db, `clientes/${c.clave}`));
+      ok++;
+    }catch(e){
+      console.error('[ConvAU import] fallo al deshacer', c.numCliente, e);
+      fallidos++;
+      pendientes.push(c);
+    }
+  }
+
+  if(fallidos===0){
+    _impBorrarRecibo();
+    return {ok:true, mensaje:`${ok} cliente(s) eliminados de tu cartera real. Se deshizo la importación completa.`};
+  }
+  // Recibo parcial: solo queda lo que de verdad sigue pendiente de borrar,
+  // para que un segundo intento no vuelva a pedir borrar lo que ya se borró.
+  _impGuardarRecibo({fecha: recibo.fecha, clientes: pendientes});
+  return {ok:false, mensaje:`${ok} eliminados, ${fallidos} fallaron. Vuelve a intentar cuando tengas conexión — solo falta borrar esos ${fallidos}.`};
 };
 
 /** Lee el estado completo para pintar el panel — usado por _ajCamposImportar() en index.html. */
 window._impEstadoPanel = function(){
   const prueba = _impLeerPrueba();
+  const recibo = _impLeerRecibo();
   return {
     archivoNombre: _impArchivoNombre,
     modoPrueba: _impModoPrueba,
     resultado: _impResultado,
     pruebaConteo: prueba.length,
     pruebaLista: prueba,
+    reciboConteo: recibo ? recibo.clientes.length : 0,
+    reciboFecha: recibo ? recibo.fecha : '',
+    reciboClientes: recibo ? recibo.clientes : [],
   };
 };

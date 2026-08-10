@@ -287,6 +287,7 @@
             android:layout_height="52dp"
             android:layout_marginTop="18dp"
             android:background="@drawable/ns_bg_btn_exito"
+            android:backgroundTint="@android:color/transparent"
             android:stateListAnimator="@null"
             android:textAllCaps="false"
             android:textColor="#0C0E0D"
@@ -306,6 +307,7 @@
             <Button
                 android:id="@+id/btnLlamar"
                 style="@style/Widget.AppCompat.Button"
+                android:backgroundTint="@android:color/transparent"
                 android:layout_width="0dp"
                 android:layout_height="50dp"
                 android:layout_weight="1"
@@ -321,6 +323,7 @@
             <Button
                 android:id="@+id/btnWhatsapp"
                 style="@style/Widget.AppCompat.Button"
+                android:backgroundTint="@android:color/transparent"
                 android:layout_width="0dp"
                 android:layout_height="50dp"
                 android:layout_weight="1"
@@ -344,6 +347,7 @@
             <Button
                 android:id="@+id/btnCompartir"
                 style="@style/Widget.AppCompat.Button"
+                android:backgroundTint="@android:color/transparent"
                 android:layout_width="0dp"
                 android:layout_height="50dp"
                 android:layout_weight="1"
@@ -358,6 +362,7 @@
             <Button
                 android:id="@+id/btnEditar"
                 style="@style/Widget.AppCompat.Button"
+                android:backgroundTint="@android:color/transparent"
                 android:layout_width="0dp"
                 android:layout_height="50dp"
                 android:layout_weight="1"

@@ -235,6 +235,7 @@
             <Button
                 android:id="@+id/btnObtenerUbicacion"
                 style="@style/Widget.AppCompat.Button"
+                android:backgroundTint="@android:color/transparent"
                 android:layout_width="0dp"
                 android:layout_height="46dp"
                 android:layout_weight="1"
@@ -254,6 +255,7 @@
             <Button
                 android:id="@+id/btnVerEnMapa"
                 style="@style/Widget.AppCompat.Button"
+                android:backgroundTint="@android:color/transparent"
                 android:layout_width="wrap_content"
                 android:layout_height="46dp"
                 android:layout_marginStart="8dp"
@@ -318,6 +320,7 @@
                 <Button
                     android:id="@+id/btnFotoPersona"
                     style="@style/Widget.AppCompat.Button"
+                    android:backgroundTint="@android:color/transparent"
                     android:layout_width="match_parent"
                     android:layout_height="38dp"
                     android:layout_marginTop="4dp"
@@ -370,6 +373,7 @@
                 <Button
                     android:id="@+id/btnFotoDomicilio"
                     style="@style/Widget.AppCompat.Button"
+                    android:backgroundTint="@android:color/transparent"
                     android:layout_width="match_parent"
                     android:layout_height="38dp"
                     android:layout_marginTop="4dp"
@@ -407,6 +411,7 @@
         <Button
             android:id="@+id/btnEscanear"
             style="@style/Widget.AppCompat.Button"
+            android:backgroundTint="@android:color/transparent"
             android:layout_width="match_parent"
             android:layout_height="46dp"
             android:layout_marginBottom="4dp"
@@ -438,6 +443,7 @@
         <Button
             android:id="@+id/btnContinuar"
             style="@style/Widget.AppCompat.Button"
+            android:backgroundTint="@android:color/transparent"
             android:layout_width="match_parent"
             android:layout_height="52dp"
             android:background="@drawable/ns_bg_btn_primario"

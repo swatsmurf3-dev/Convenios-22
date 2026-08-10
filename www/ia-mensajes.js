@@ -732,7 +732,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 10-ago-D · v97 · nuevo: botón "Ver los N guardados" en modo prueba — antes solo mostraba el conteo, sin forma de confirmar cuáles clientes quedaron guardados sin exportar';
+const BUILD_IA = 'build 10-ago-F · v99 · nuevo: "Deshacer última importación" — borra SOLO los clientes de la última tanda aplicada a Firebase (por clave real, no por coincidencia de campos), el resto de la cartera nunca se toca';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
