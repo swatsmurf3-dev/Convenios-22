@@ -747,6 +747,16 @@ jobs:
           MATERIAL_VERSION = '1.11.0'
           FRAGMENT_VERSION = '1.6.2'
           CORE_VERSION = '1.12.0'
+          # registerForActivityResult/ActivityResultContracts (selector de
+          # archivo nativo del panel Importar clientes) exige AndroidX
+          # Activity 1.2.0+; se fija una estable reciente real (verificada
+          # contra developer.android.com/jetpack/androidx/releases/activity,
+          # lanzamiento del 15-ene-2025), no una versión inventada.
+          # AppCompatActivity ya extiende ComponentActivity desde
+          # AppCompat 1.1.0 — muy por debajo de MATERIAL_VERSION arriba —
+          # así que ninguna Activity del proyecto necesita cambiar de clase
+          # base para poder usarla.
+          ACTIVITY_VERSION = '1.8.0'
           # Mapa de la pantalla Ruta. A diferencia de ConstraintLayout
           # (que llega gratis como dependencia transitiva de Material
           # Components — verificado contra el .pom oficial, no una
@@ -804,6 +814,8 @@ jobs:
                   nuevas_deps.append(f'    implementation "com.google.android.material:material:{MATERIAL_VERSION}"')
               if 'androidx.fragment:fragment' not in s:
                   nuevas_deps.append(f'    implementation "androidx.fragment:fragment-ktx:{FRAGMENT_VERSION}"')
+              if 'androidx.activity:activity' not in s:
+                  nuevas_deps.append(f'    implementation "androidx.activity:activity-ktx:{ACTIVITY_VERSION}"')
               if 'androidx.core:core-ktx' not in s and 'androidx.core:core:' not in s:
                   nuevas_deps.append(f'    implementation "androidx.core:core-ktx:{CORE_VERSION}"')
               if 'org.maplibre.gl:android-sdk' not in s:
