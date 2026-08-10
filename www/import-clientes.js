@@ -206,19 +206,21 @@ window._impSetModoPrueba = function(v){
   _impModoPrueba = !!v;
 };
 
-window._impArchivoElegido = async function(inputEl){
-  const file = (inputEl && inputEl.files && inputEl.files[0]) || null;
-  if(inputEl) inputEl.value='';
-  if(!file) return {ok:false, mensaje:'No se eligió ningún archivo.'};
+/**
+ * Recibe el resultado del selector nativo de archivo (ver
+ * AjustesPanelSheet.kt → leerArchivoYEmitir → evento "impArchivoLeido").
+ * Ya NO depende de <input type="file"> ni de FileReader: el Ajustes que
+ * abre este panel cierra MainActivity (ShellNav cerrarAlNavegar=true), así
+ * que el WebView donde viviría un <input> no existe mientras el panel está
+ * abierto — Kotlin lee los bytes con ContentResolver y los manda ya en
+ * base64, mismo formato que XLSX.read() ya esperaba antes.
+ */
+window._impArchivoRecibido = function(base64, nombre, error){
+  if(error){ return {ok:false, mensaje:error}; }
+  if(!base64){ return {ok:false, mensaje:'No se eligió ningún archivo.'}; }
 
   try{
-    const b64 = await new Promise((res, rej)=>{
-      const r = new FileReader();
-      r.onload = () => res(String(r.result).split(',')[1] || '');
-      r.onerror = () => rej(new Error('No se pudo leer el archivo.'));
-      r.readAsDataURL(file);
-    });
-    const wb = XLSX.read(b64, {type:'base64'});
+    const wb = XLSX.read(base64, {type:'base64'});
     const {clientes, columnasFaltantes} = _impLeerWorkbook(wb);
     if(columnasFaltantes.length){
       return {ok:false, mensaje:`El Excel no trae la(s) columna(s): ${columnasFaltantes.join(', ')}. Verifica que sea el listado correcto.`};
@@ -226,7 +228,7 @@ window._impArchivoElegido = async function(inputEl){
     if(!clientes.length){
       return {ok:false, mensaje:'No se encontró ningún cliente con datos en ese archivo.'};
     }
-    _impArchivoNombre = file.name;
+    _impArchivoNombre = nombre || 'archivo.xlsx';
     _impResultado = _impClasificar(clientes);
     return {ok:true, mensaje:`Leído: ${clientes.length} cliente(s) en el archivo.`};
   }catch(e){

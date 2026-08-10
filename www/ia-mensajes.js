@@ -732,7 +732,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 10-ago-B · v95 · nuevo: Importar clientes por Excel (panel Ajustes), con Modo prueba aislado de Firebase — nunca toca tu cartera real hasta que confirmes';
+const BUILD_IA = 'build 10-ago-C · v96 · fix: "Elegir archivo Excel" no abría nada — el <input> vivía en el WebView, que Ajustes cierra al abrirse; ahora el selector es 100% nativo (ACTION_OPEN_DOCUMENT)';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

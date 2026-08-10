@@ -7321,6 +7321,13 @@ function _abrirAjustesNativaSiCorresponde(){
       _ajAccion((d&&d.clave)||'', (d&&d.valor)||'', v);
     });
 
+    // Resultado del selector nativo de archivo (ver leerArchivoYEmitir en
+    // AjustesPanelSheet.kt). Aparte de ajAccion porque no lo dispara un
+    // botón del esquema — lo dispara Android tras cerrar el selector.
+    AJ.addListener('impArchivoLeido', d=>{
+      _ajImpArchivoLeido((d&&d.base64)||'', (d&&d.nombre)||'', (d&&d.error)||'');
+    });
+
     // "Volver" en el historial de rutas y en el detalle de un grupo de
     // Importar significa subir un nivel, no cerrar. Quien sabe en qué
     // nivel va es este lado, no Kotlin.
@@ -7406,18 +7413,18 @@ function _ajFilaTocada(clave){
 // ── IMPORTAR CLIENTES (Excel) — puente entre el panel nativo y
 // import-clientes.js. Cada función aquí solo traduce: llama al módulo,
 // traduce el {ok,mensaje} de vuelta a _ajDecir()+_ajActualizarPanel(), y
-// para las de "ver grupo" cambia de nivel dentro del mismo panel. ──
+// para las de "ver grupo" cambia de nivel dentro del mismo panel.
+//
+// "Elegir archivo Excel" NO pasa por _ajAccion: AjustesPanelSheet.kt
+// intercepta esa clave y abre el selector nativo directo (ver
+// confirmarYEmitir en AjustesPanelSheet.kt) — el resultado llega aparte,
+// por el evento "impArchivoLeido" que se conecta más abajo junto a
+// ajFila/ajAccion/ajVolver. ──
 
-window._ajImpArchivoOnChange = async function(inputEl){
-  _ajDecir('Leyendo archivo…',''); _ajActualizarPanel(null);
-  const r = await window._impArchivoElegido(inputEl);
+function _ajImpArchivoLeido(base64, nombre, error){
+  const r = window._impArchivoRecibido(base64, nombre, error);
   _ajDecir(r.mensaje, r.ok?'ok':'error');
   _ajActualizarPanel(null);
-};
-
-function _ajImpElegirArchivo(){
-  const el = document.getElementById('imp-excel-input');
-  if(el) el.click();
 }
 
 function _ajImpVerGrupo(grupo){
@@ -7488,7 +7495,6 @@ function _ajAccion(clave, valor, v){
     case 'aviso:noche':    _ajAvisoCambiar(clave, valor==='true', v); return;
 
     case 'impModoPrueba':    _ajImpModoPruebaCambiar(valor==='true'); return;
-    case 'impElegirArchivo': _ajImpElegirArchivo(); return;
     case 'impVerNuevos':     _ajImpVerGrupo('nuevos'); return;
     case 'impVerYaExisten':  _ajImpVerGrupo('yaExisten'); return;
     case 'impVerRevisar':    _ajImpVerGrupo('revisar'); return;
@@ -8231,13 +8237,6 @@ actualizarCamposPago('f');
     <span class="mn-label">Ajustes</span>
   </button>
 </nav>
-
-<!-- Elegir Excel para el panel nativo "Importar clientes" (Ajustes). Oculto
-     a propósito: el panel que lo dispara es Kotlin, no HTML — este input
-     solo necesita existir en el DOM para que su .click() abra el selector
-     de Android. Mismo patrón que los input file de Mensajes Directos. -->
-<input type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-       id="imp-excel-input" style="display:none" onchange="window._ajImpArchivoOnChange(this)">
 
 </div><!-- /app-root -->
 </body>
