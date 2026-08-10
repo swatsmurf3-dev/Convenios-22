@@ -39,6 +39,10 @@ import org.json.JSONObject
  */
 class HoySheet : AppCompatActivity() {
 
+    // En el cuerpo de la Activity, no en el companion: si no, sería
+    // HoySheet.Companion.Datos y el plugin la usa como HoySheet.Datos.
+    data class Datos(val cabeceraJson: String, val seccionesJson: String, val vacioJson: String, val textoMas: String)
+
     companion object {
         /**
          * BUZÓN DE DATOS — no van por putExtra a propósito. El Binder de
@@ -51,7 +55,6 @@ class HoySheet : AppCompatActivity() {
          * ni cruza el Binder: no tiene ese límite.
          */
         @JvmStatic var datosPendientes: Datos? = null
-        data class Datos(val cabeceraJson: String, val seccionesJson: String, val vacioJson: String, val textoMas: String)
 
         /**
          * Misma limitación de plataforma que RutaSheet y CarteraSheet

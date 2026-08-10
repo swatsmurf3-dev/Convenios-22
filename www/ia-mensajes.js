@@ -732,7 +732,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 10-ago-G · v100 · fix del crash de Cartera con carteras grandes (los clientes ya no viajan por Intent: limite de ~1MB del Binder mataba la app), sin duplicados al reintentar una importacion, y el recibo de importacion ahora vive en Firebase para poder deshacer desde cualquier telefono';
+const BUILD_IA = 'build 10-ago-H · v101 · fix del crash de Cartera con carteras grandes (los clientes ya no viajan por Intent), sin duplicados al reintentar una importacion, y el recibo de importacion vive en Firebase para deshacer desde cualquier telefono';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

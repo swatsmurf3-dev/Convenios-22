@@ -43,6 +43,17 @@ import org.json.JSONObject
  */
 class CarteraSheet : AppCompatActivity() {
 
+    /** Los cuatro JSON que antes iban como extras del Intent. Va en el
+     *  cuerpo de la Activity, NO dentro del companion object: ahí solo se
+     *  alcanzaría como CarteraSheet.Companion.Datos y los plugins la usan
+     *  como CarteraSheet.Datos. */
+    data class Datos(
+        val kpisJson: String,
+        val gruposUrgenciaJson: String,
+        val gruposZonaJson: String,
+        val zonasDisponiblesJson: String
+    )
+
     companion object {
         // Solo modoInicial sigue viajando por Intent: es un string corto y
         // no crece con el tamaño de la cartera.
@@ -72,13 +83,6 @@ class CarteraSheet : AppCompatActivity() {
          */
         @JvmStatic var datosPendientes: Datos? = null
 
-        /** Los cuatro JSON que antes iban como extras del Intent. */
-        data class Datos(
-            val kpisJson: String,
-            val gruposUrgenciaJson: String,
-            val gruposZonaJson: String,
-            val zonasDisponiblesJson: String
-        )
 
         /**
          * Misma limitación de plataforma que RutaSheet.instanciaAbierta

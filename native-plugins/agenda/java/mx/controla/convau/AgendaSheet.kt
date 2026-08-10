@@ -51,6 +51,10 @@ import org.json.JSONObject
  */
 class AgendaSheet : AppCompatActivity() {
 
+    // En el cuerpo de la Activity, no en el companion: si no, sería
+    // AgendaSheet.Companion.Datos y el plugin la usa como AgendaSheet.Datos.
+    data class Datos(val cabeceraJson: String, val franjaJson: String, val seccionesJson: String, val vacioJson: String, val mesJson: String)
+
     companion object {
         /**
          * BUZÓN DE DATOS — no van por putExtra a propósito. El Binder de
@@ -63,7 +67,6 @@ class AgendaSheet : AppCompatActivity() {
          * ni cruza el Binder: no tiene ese límite.
          */
         @JvmStatic var datosPendientes: Datos? = null
-        data class Datos(val cabeceraJson: String, val franjaJson: String, val seccionesJson: String, val vacioJson: String, val mesJson: String)
 
         private var instanciaAbierta: AgendaSheet? = null
 

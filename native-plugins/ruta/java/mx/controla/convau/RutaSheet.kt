@@ -54,6 +54,10 @@ import org.maplibre.android.maps.OnMapReadyCallback
  */
 class RutaSheet : AppCompatActivity(), OnMapReadyCallback {
 
+    // En el cuerpo de la Activity, no en el companion: si no, sería
+    // RutaSheet.Companion.Datos y el plugin la usa como RutaSheet.Datos.
+    data class Datos(val paradasJson: String, val sinUbicacionJson: String)
+
     companion object {
         /**
          * BUZÓN DE DATOS — no van por putExtra a propósito. El Binder de
@@ -66,7 +70,6 @@ class RutaSheet : AppCompatActivity(), OnMapReadyCallback {
          * ni cruza el Binder: no tiene ese límite.
          */
         @JvmStatic var datosPendientes: Datos? = null
-        data class Datos(val paradasJson: String, val sinUbicacionJson: String)
         const val EXTRA_FECHA_KEY = "fechaKey"
         const val EXTRA_ZONA_LABEL = "zonaLabel"
         const val EXTRA_LAT_COBRADOR = "latCobrador"
