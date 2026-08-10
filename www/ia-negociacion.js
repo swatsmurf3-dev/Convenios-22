@@ -10,7 +10,7 @@
 import { _iaPanelV2 } from './ia-shared.js';
 import { validarSalidaIA } from './ia-guardrail.js';
 import {
-  BUILD_IA, GEMINI_KEY_WA, PERSREF, APERTURAS_ESTILO_NEG, CIERRES_ESTILO_NEG,
+  BUILD_IA, GEMINI_PROXY_URL, PERSREF, APERTURAS_ESTILO_NEG, CIERRES_ESTILO_NEG,
   calcularSaldoConvenioIA, variedadRegistrarIA, estiloAleatorioIA, bloqueVariedadIA,
   leerNumeroManualIA, guardarPrevMsgIA, agregarTurnoHistorialIA, obtenerBloqueHistorialIA,
   claveHistorialIA,
@@ -666,9 +666,9 @@ ${CONTRAEJEMPLO_NEG_IA}
           ? {maxOutputTokens:3000,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingLevel:'MINIMAL'}}
           : {maxOutputTokens:1200,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingBudget:0}};
         const res=await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
-          {method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY_WA},
-           body:JSON.stringify({systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{parts:[{text:userPrompt}]}], generationConfig:genCfg})}
+          GEMINI_PROXY_URL,
+          {method:'POST', headers:{'Content-Type':'application/json'},
+           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{parts:[{text:userPrompt}]}], generationConfig:genCfg})}
         );
         const json=await res.json();
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }

@@ -8,7 +8,7 @@
 // ES module.
 // ═══════════════════════════════════════════════════════════════
 
-import { TONOS_IA, EXTENSIONES_IA, GEMINI_KEY_WA } from './ia-mensajes.js';
+import { TONOS_IA, EXTENSIONES_IA, GEMINI_PROXY_URL } from './ia-mensajes.js';
 import { validarSalidaIA } from './ia-guardrail.js';
 
 // ── ASISTENTE DE RESPUESTA LEGAL (Ajustes) — herramienta de apoyo, no ligada a un cliente del listado ──
@@ -123,9 +123,9 @@ ${firmaTelLinea ? '- Justo después de esa firma, agrega una línea nueva con ex
           ? {maxOutputTokens:3000,temperature:0.7,thinkingConfig:{thinkingLevel:'MEDIUM'}}
           : {maxOutputTokens:2000,temperature:0.7,thinkingConfig:{thinkingBudget:0}};
         const res=await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
-          {method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY_WA},
-           body:JSON.stringify({contents:[{parts:[{text:prompt}]}], generationConfig:genCfg})}
+          GEMINI_PROXY_URL,
+          {method:'POST', headers:{'Content-Type':'application/json'},
+           body:JSON.stringify({modelo, contents:[{parts:[{text:prompt}]}], generationConfig:genCfg})}
         );
         const json=await res.json();
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }

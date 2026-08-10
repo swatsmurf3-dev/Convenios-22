@@ -1,5 +1,6 @@
 package mx.controla.convau
 
+import android.app.Activity
 import android.app.AlertDialog
 import android.graphics.Color
 import android.graphics.Typeface
@@ -31,13 +32,33 @@ import org.json.JSONArray
  *   clienteId: "..." }
  * Evento "cerradoCliente" — se dispara cuando la hoja se cierra, para que
  *   JS pueda limpiar su propio estado (equivalente a closeModal()).
+ *
+ * CONFIRMADO como causa real de un bug reportado en campo, con capturas
+ * y confirmación explícita ("no pasa nada al presionar alguna ficha,
+ * solo el ícono de WhatsApp funciona"): cada método de aquí abajo usaba
+ * `activity` (la propiedad que Capacitor le da a todo plugin) para
+ * decidir dónde adjuntar su hoja — y esa propiedad SIEMPRE apunta a
+ * MainActivity, sin importar qué pantalla nativa (Hoy, Cartera, Agenda,
+ * Ajustes) esté encima en ese momento. Adjuntar una hoja a una Activity
+ * oculta no truena: Android la "muestra" sin ningún error, con su
+ * ventana simplemente detrás de la que sí se ve. WhatsApp sí funcionaba
+ * porque abre un Intent externo, ajeno a cuál Activity lo disparó — ver
+ * el comentario completo en ShellNav.kt, que es donde vive la
+ * corrección real (rastrear cuál Activity está de verdad visible).
+ * Aquí solo se usa: `actividadDestino()` en vez de `activity` a secas.
  */
 @CapacitorPlugin(name = "NativeSheet")
 class NativeSheetPlugin : Plugin() {
 
+    /**
+     * La Activity donde debe abrirse cualquier hoja nueva. Ver el
+     * comentario largo de la clase y el de ShellNav.kt para el porqué.
+     */
+    private fun actividadDestino(): Activity? = ShellNav.activityVisible() ?: activity
+
     @PluginMethod
     fun mostrarCliente(call: PluginCall) {
-        val act = activity
+        val act = actividadDestino()
         if (act !is FragmentActivity) {
             call.reject("No se pudo abrir la hoja nativa: actividad no compatible.")
             return
@@ -117,7 +138,7 @@ class NativeSheetPlugin : Plugin() {
 
     @PluginMethod
     fun cerrarCliente(call: PluginCall) {
-        val act = activity
+        val act = actividadDestino()
         if (act is FragmentActivity) {
             val existente = act.supportFragmentManager.findFragmentByTag("clienteSheet") as? ClienteSheet
             existente?.dismiss()
@@ -137,16 +158,54 @@ class NativeSheetPlugin : Plugin() {
      */
     @PluginMethod
     fun mostrarNuevoCliente(call: PluginCall) {
-        val act = activity
+        val act = actividadDestino()
         if (act !is FragmentActivity) {
             call.reject("No se pudo abrir el formulario nativo: actividad no compatible.")
             return
         }
+        mostrarNuevoClienteIntento(act, call, 0)
+    }
 
-        // Misma corrección que mostrarCliente() — ver el comentario
-        // completo ahí sobre el crash real confirmado en campo.
+    // CONFIRMADO como causa real de un bug reportado en campo, con
+    // capturas de pantalla: tocar "Nuevo" desde Cartera o Ajustes a
+    // veces no abría nada — dejaba ver lo que hubiera debajo en el
+    // WebView (en un caso real, un dashboard viejo atorado en
+    // "Cargando"). Causa: ShellNav.kt cierra la Activity actual
+    // (activity.finish()) en el MISMO toque que le pide a JS abrir
+    // esta hoja. Ese cierre dispara una transición de Android real —
+    // la que revela el WebView de vuelta — y el supportFragmentManager
+    // del contenedor puede quedar en isStateSaved=true un instante
+    // mientras esa transición termina. Si mostrarNuevoCliente() llegaba
+    // justo en ese instante (lo normal: JS recibe el evento y llama de
+    // inmediato), el guard de abajo rechazaba la apertura — y
+    // window.abrirNuevoCliente() nunca revisaba ese rechazo, así que no
+    // pasaba nada visible. Tocar "Nuevo" una segunda vez funcionaba
+    // porque para entonces la transición ya había terminado.
+    //
+    // El guard en sí SIGUE SIENDO CORRECTO — mismo crash real que ya se
+    // documentó en mostrarCliente() si se ignora isStateSaved por
+    // completo. La corrección no es quitarlo, es no rendirse en el
+    // primer intento: isStateSaved es TRANSITORIO por su propia
+    // naturaleza (se resuelve solo en cuanto la transición termina),
+    // así que un reintento breve es la solución correcta y no una
+    // apuesta — a diferencia de adivinar un retraso fijo ANTES de
+    // intentar, que fallaría igual en un dispositivo más lento y sería
+    // trabajo de más en uno rápido.
+    //
+    // TOPE DE 5 INTENTOS (~1 s en total): sin tope, un isStateSaved que
+    // por cualquier otro motivo nunca se resuelve dejaría esto
+    // reintentando en silencio para siempre. Con tope, se rinde y
+    // rechaza con un mensaje real — igual que antes de esta
+    // corrección — en vez de encadenarse indefinidamente.
+    private fun mostrarNuevoClienteIntento(act: FragmentActivity, call: PluginCall, intentos: Int) {
         if (act.supportFragmentManager.isStateSaved) {
-            call.reject("No se pudo abrir el formulario: la app estaba guardando su estado en ese instante. Intenta de nuevo.")
+            if (intentos >= 5) {
+                call.reject("No se pudo abrir el formulario: la app estaba guardando su estado en ese instante. Intenta de nuevo.")
+                return
+            }
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                mostrarNuevoClienteIntento(act, call, intentos + 1)
+            }, 200)
             return
         }
 
@@ -185,7 +244,7 @@ class NativeSheetPlugin : Plugin() {
      */
     @PluginMethod
     fun mostrarEditarCliente(call: PluginCall) {
-        val act = activity
+        val act = actividadDestino()
         if (act !is FragmentActivity) {
             call.reject("No se pudo abrir el editor nativo: actividad no compatible.")
             return
@@ -248,7 +307,7 @@ class NativeSheetPlugin : Plugin() {
      */
     @PluginMethod
     fun mostrarDuplicados(call: PluginCall) {
-        val act = activity
+        val act = actividadDestino()
         if (act !is FragmentActivity) {
             call.reject("No se pudo mostrar el aviso de duplicados: actividad no compatible.")
             return

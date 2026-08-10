@@ -30,6 +30,9 @@ import com.getcapacitor.annotation.CapacitorPlugin
  *   Sin él, la hoja funciona exactamente igual — solo se pierde la
  *   sesión nativa de Firebase en paralelo (ver FirebaseNativeBridge.kt),
  *   que es puramente de diagnóstico y nunca decide si se entra o no.
+ *   IDEMPOTENTE: si ya hay una hoja realmente visible, no crea una
+ *   segunda — resuelve sin hacer nada. JS puede llamarla más de una
+ *   vez sin preguntar primero si ya está abierta.
  * Evento "loginExitoso" — la hoja confirmó sesión iniciada (mismo
  *   window.doLogin() de siempre). JS puede entonces mostrar #app-root.
  * Evento "loginCancelado" — el gestor cerró la hoja sin iniciar sesión
@@ -44,6 +47,31 @@ class LoginSheetPlugin : Plugin() {
         val act = activity
         if (act !is FragmentActivity) {
             call.reject("No se pudo abrir el login nativo: actividad no compatible.")
+            return
+        }
+
+        // CONFIRMADO como causa real de un bug reportado en campo: el
+        // gestor entra a escribir su correo y contraseña, y a media
+        // captura la hoja "se resetea" — pide todo de nuevo. Causa
+        // real: Firebase Auth puede disparar onAuthStateChanged en su
+        // rama "sin sesión" MÁS DE UNA VEZ durante el arranque
+        // (restaurar una sesión persistida es asíncrono, y el propio
+        // SDK a veces notifica un estado transitorio antes del
+        // definitivo — documentado, no un caso raro). Cada disparo
+        // volvía a llamar a mostrarLogin() desde JS sin saber que la
+        // hoja ya estaba abierta. .show() con el mismo tag no
+        // reemplaza la hoja existente — AGREGA una segunda
+        // BottomSheetDialogFragment en blanco encima de la primera,
+        // y lo que el gestor ya había escrito se veía "perdido" (en
+        // realidad seguía ahí, solo tapado por la hoja nueva).
+        //
+        // .isShowing y no solo "existe con ese tag": una hoja puede
+        // seguir registrada un instante mientras termina de cerrarse
+        // — sin este chequeo, una hoja a medio cerrar bloquearía
+        // para siempre la posibilidad de abrir una nueva.
+        val existente = act.supportFragmentManager.findFragmentByTag("loginSheet") as? LoginSheet
+        if (existente != null && existente.isAdded && existente.dialog?.isShowing == true) {
+            call.resolve()
             return
         }
 

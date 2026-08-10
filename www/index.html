@@ -4708,7 +4708,16 @@ window.abrirNuevoCliente = function(){
   const NS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NativeSheet;
   if(NS){
     _prepararListenersNuevoCliente(NS);
-    NS.mostrarNuevoCliente({ zonasJson: JSON.stringify(Array.isArray(ZONAS)?ZONAS:[]) });
+    // Red de seguridad, no la corrección principal — esa vive en
+    // NativeSheetPlugin.kt (mostrarNuevoCliente ya reintenta solo si
+    // isStateSaved). Esto es lo que evita que, en el caso ya remoto de
+    // que los 5 reintentos de Kotlin se agoten, el gestor se quede
+    // viendo lo que hubiera debajo del WebView sin ningún aviso — como
+    // pasaba antes de encontrar la causa real de este bug.
+    const p = NS.mostrarNuevoCliente({ zonasJson: JSON.stringify(Array.isArray(ZONAS)?ZONAS:[]) });
+    if(p && typeof p.catch === 'function'){
+      p.catch(()=>{ showView('nuevo'); });
+    }
     return;
   }
   showView('nuevo');
@@ -4781,13 +4790,15 @@ window.openModal=async function(k){
       puedeCobrar,
       historialJson: JSON.stringify(hist.slice().reverse().map(x=>({fecha:x.fecha||'', monto:x.monto||0, nota:x.nota||''}))),
     };
-    // Red de seguridad. Esta llamada estaba suelta dentro de una función
-    // async: si fallaba, la promesa se rechazaba sin que nadie la
-    // escuchara — sin crash, sin aviso, y la tarjeta simplemente no
-    // hacía nada. Ahora, si la hoja nativa no abre, cae al modal HTML de
-    // siempre: peor presentación, pero el gestor ve a su cliente.
+    // Red de seguridad. ESTE try/catch NO servía para nada: NS.mostrarCliente()
+    // devuelve una Promise (todo método de un plugin de Capacitor la
+    // devuelve), y un try/catch sin await NUNCA atrapa un rechazo
+    // asíncrono — solo atraparía un throw síncrono al momento de llamar,
+    // algo que casi nunca pasa aquí. El await es lo que faltaba para que
+    // esta protección hiciera lo que su propio comentario decía: si la
+    // hoja nativa no abre, caer al modal HTML de siempre.
     try {
-      NS.mostrarCliente(datosFicha);
+      await NS.mostrarCliente(datosFicha);
       return;
     } catch (e) {
       console.error('[ConvAU ficha] la hoja nativa no abrió, se usa el modal HTML', e);

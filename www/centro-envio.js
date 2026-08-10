@@ -10,7 +10,7 @@
 
 import { validarSalidaIA } from './ia-guardrail.js';
 import {
-  TONOS_IA, ETAPAS_IA, EXTENSIONES_IA, GEMINI_KEY_WA,
+  TONOS_IA, ETAPAS_IA, EXTENSIONES_IA, GEMINI_PROXY_URL,
   construirBloqueDatosIA, obtenerArgumentosIA, obtenerEjemploFewShotIA,
   obtenerConsecuenciasIA, obtenerSemillaVariabilidadIA, calcularSaldoConvenioIA
 } from './ia-mensajes.js';
@@ -308,9 +308,9 @@ ${firmaTelLinea ? '- Línea nueva justo después de la firma, con exactamente: '
         ? {maxOutputTokens:3000,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingLevel:'MINIMAL'}}
         : {maxOutputTokens:1200,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingBudget:0}};
       const res=await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
-        {method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY_WA},
-         body:JSON.stringify({systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{parts:[{text:userPrompt}]}], generationConfig:genCfg})}
+        GEMINI_PROXY_URL,
+        {method:'POST', headers:{'Content-Type':'application/json'},
+         body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{parts:[{text:userPrompt}]}], generationConfig:genCfg})}
       );
       const json=await res.json();
       if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }

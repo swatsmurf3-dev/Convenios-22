@@ -11,7 +11,7 @@
 import { _iaPanelV2, registerPanelUIExtension } from './ia-shared.js';
 import { validarSalidaIA } from './ia-guardrail.js';
 import {
-  BUILD_IA, TONOS_IA, SOLUCIONES_IA, EXTENSIONES_IA, ANGULOS_IA, GEMINI_KEY_WA,
+  BUILD_IA, TONOS_IA, SOLUCIONES_IA, EXTENSIONES_IA, ANGULOS_IA, GEMINI_PROXY_URL,
   APERTURAS_ESTILO_IA, CIERRES_ESTILO_IA, PRESIONES_V2,
   APERTURAS_ESTILO_NEG, CIERRES_ESTILO_NEG,
   obtenerArgumentosIA, obtenerConsecuenciasIA, obtenerBloqueNoRepetirIA,
@@ -74,9 +74,10 @@ window.escanearPaxDir = async function(inputEl){
     for(const modelo of MODELOS){
       try{
         const res=await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
-          {method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY_WA},
+          GEMINI_PROXY_URL,
+          {method:'POST', headers:{'Content-Type':'application/json'},
            body:JSON.stringify({
+             modelo,
              contents:[{parts:[
                {inline_data:{mime_type:file.type||'image/jpeg', data:base64}},
                {text:PAX_SCAN_PROMPT}
@@ -238,9 +239,10 @@ window.escanearSistemaDir = async function(inputEl){
     for(const modelo of MODELOS){
       try{
         const res=await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
-          {method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY_WA},
+          GEMINI_PROXY_URL,
+          {method:'POST', headers:{'Content-Type':'application/json'},
            body:JSON.stringify({
+             modelo,
              contents:[{parts:[
                {inline_data:{mime_type:file.type||'image/jpeg', data:base64}},
                {text:SISTEMA_SCAN_PROMPT}
@@ -435,9 +437,10 @@ window.importarChatDir = async function(inputEl){
           ? {maxOutputTokens:2500,temperature:0.1,thinkingConfig:{thinkingLevel:'MINIMAL'}}
           : {maxOutputTokens:2500,temperature:0.1,thinkingConfig:{thinkingBudget:0}};
         const res=await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
-          {method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY_WA},
+          GEMINI_PROXY_URL,
+          {method:'POST', headers:{'Content-Type':'application/json'},
            body:JSON.stringify({
+             modelo,
              contents:[{parts:[...imagenes, {text:WA_SCAN_PROMPT}]}],
              generationConfig:genCfg
            })}
@@ -1505,9 +1508,9 @@ ${bloqueVariedadD ? bloqueVariedadD+'\n\n' : ''}[VERIFICACIÓN ANTES DE ENTREGAR
           ? {maxOutputTokens:2000,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingLevel:'MINIMAL'}}
           : {maxOutputTokens:1200,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingBudget:0}};
         const res=await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
-          {method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY_WA},
-           body:JSON.stringify({systemInstruction:{parts:[{text:systemPrompt}]}, contents:turnosFewShot, generationConfig:genCfg})}
+          GEMINI_PROXY_URL,
+          {method:'POST', headers:{'Content-Type':'application/json'},
+           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:turnosFewShot, generationConfig:genCfg})}
         );
         const json=await res.json();
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }
@@ -1717,9 +1720,9 @@ window.generarNegociacionDirecto = async function(){
           ? {maxOutputTokens:3000,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingLevel:'MINIMAL'}}
           : {maxOutputTokens:1200,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingBudget:0}};
         const res=await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
-          {method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY_WA},
-           body:JSON.stringify({systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{role:'user',parts:[{text:userPrompt}]}], generationConfig:genCfg})}
+          GEMINI_PROXY_URL,
+          {method:'POST', headers:{'Content-Type':'application/json'},
+           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{role:'user',parts:[{text:userPrompt}]}], generationConfig:genCfg})}
         );
         const json=await res.json();
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }

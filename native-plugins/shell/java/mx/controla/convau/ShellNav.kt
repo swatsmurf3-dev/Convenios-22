@@ -35,6 +35,33 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
  * Ficha, Editar y Mensaje. Son pantallas de tarea — estás haciendo una
  * cosa concreta y salir de ahí a media captura sería un error, no una
  * comodidad.
+ *
+ * SEGUNDO TRABAJO, AÑADIDO TRAS UN BUG REAL EN CAMPO ("Ver ficha no
+ * responde, solo WhatsApp funciona"): recordar cuál es la Activity que
+ * de verdad se ve en pantalla ahora mismo.
+ *
+ * POR QUÉ HACE FALTA: `Plugin.activity`, la propiedad que Capacitor le
+ * da a cualquier plugin, SIEMPRE apunta a la Activity que aloja el
+ * puente de Capacitor — en este proyecto, MainActivity, sin importar
+ * qué Activity nativa (Hoy, Cartera, Agenda, Ajustes) esté encima en
+ * ese momento. NativeSheetPlugin.kt usaba esa propiedad a ciegas para
+ * decidir DÓNDE adjuntar la hoja de un cliente — y adjuntar un
+ * BottomSheetDialogFragment a una Activity oculta no truena: Android
+ * lo "muestra" sin error, pero su ventana queda detrás de la que sí se
+ * ve. Nada visible pasa, sin ningún aviso — exactamente "no pasa nada
+ * al presionar la ficha". El botón de WhatsApp sí funcionaba porque
+ * abre un Intent externo, ajeno a cuál Activity lo haya disparado.
+ *
+ * CÓMO SE RESUELVE: instalar() YA se llama, en el momento correcto,
+ * desde CADA pantalla que de verdad pasa a estar visible — Hoy,
+ * Cartera, Agenda, Ajustes, y MainActivity mismo a través de
+ * ShellPlugin.activarMenuNativo(). Aprovechar ese mismo punto para
+ * recordar la Activity es más simple y más confiable que inventar un
+ * mecanismo de seguimiento aparte.
+ *
+ * WeakReference a propósito: si algo saliera mal y nunca se
+ * actualizara la referencia, no debe impedir que esa Activity se
+ * libere de memoria cuando Android quiera recolectarla.
  */
 object ShellNav {
 
@@ -49,6 +76,20 @@ object ShellNav {
     private var tabActual = TAB_HOY
 
     fun tabActual(): String = tabActual
+
+    private var refActividadVisible: java.lang.ref.WeakReference<Activity>? = null
+
+    /**
+     * La Activity que de verdad está en pantalla ahora mismo, o null si
+     * ninguna pantalla ha llamado a instalar() todavía (arranque en
+     * frío) o si la última registrada ya se cerró. NativeSheetPlugin.kt
+     * la usa con "?: activity" — si esto da null, cae de vuelta al
+     * comportamiento de siempre.
+     */
+    fun activityVisible(): Activity? {
+        val act = refActividadVisible?.get() ?: return null
+        return if (act.isFinishing || act.isDestroyed) null else act
+    }
 
     private fun idDeTab(tab: String): Int = when (tab) {
         TAB_CARTERA -> R.id.shTabCartera
@@ -79,6 +120,8 @@ object ShellNav {
      */
     fun instalar(activity: Activity, tabPropia: String, cerrarAlNavegar: Boolean) {
         val nav = activity.findViewById<View>(R.id.shellNav) as? BottomNavigationView ?: return
+
+        refActividadVisible = java.lang.ref.WeakReference(activity)
 
         // CORREGIDO — rebote real en campo ("selecciono cartera, luego
         // nuevo y se regresa a cartera"). instalar() se llama muchas

@@ -11,7 +11,21 @@ import { renderPanelChips, aplicarPanelUI, _iaPanelV2 } from './ia-shared.js';
 import { resetPanelNegociacionIA } from './ia-negociacion.js';
 import { validarSalidaIA } from './ia-guardrail.js';
 
-const GEMINI_KEY_WA = 'AQ.Ab8RN6JncIRjUbaPGQDU9BFbnc6oOHRlnBd7FwA7XpWjpxxoqg';
+// La key real de Gemini YA NO vive aquí — antes viajaba en texto plano dentro
+// de este archivo, extraíble por cualquiera que abriera el código fuente o
+// descompilara el APK. Ahora vive SOLO como variable de entorno en Netlify
+// (Site settings → Environment variables → GEMINI_API_KEY), y este es el
+// único punto que cualquier módulo IA debe tocar para llamar a Gemini: en vez
+// de golpear generativelanguage.googleapis.com directo con la key en el
+// header, todos los generadores golpean esta URL propia, que reenvía la
+// petición con la key ya puesta del lado del servidor. Ver
+// netlify/functions/gemini-proxy.js para el código de ese reenvío — es un
+// tubo, no decide nada de negocio.
+//
+// ⚠️ Si cambias de sitio Netlify, este es el ÚNICO valor que hay que
+// actualizar en todo el proyecto — mismo patrón de "una sola fuente de
+// verdad" que ya tenía GEMINI_KEY_WA.
+const GEMINI_PROXY_URL = 'https://jade-toffee-d2238c.netlify.app/.netlify/functions/gemini-proxy';
 // Etapa de seguimiento: define cuánta certeza tiene el cobrador sobre si el cliente ya pagó,
 // lo cual determina si el mensaje puede afirmar el impago o debe sonar a pregunta/recordatorio.
 const ETAPAS_IA = [
@@ -718,7 +732,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 07-ago-D · v88 · fix real: minSdk forzado directo en build.gradle (v87 no bastó)';
+const BUILD_IA = 'build 08-ago-C · v93 · key de Gemini fuera del APK: los 5 módulos IA ahora llaman al proxy de Netlify, no directo a Google';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -977,9 +991,9 @@ window.generarMensajeIAv2 = async function(){
           ? {maxOutputTokens:3000,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingLevel:'MINIMAL'}}
           : {maxOutputTokens:1200,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingBudget:0}};
         const res=await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
-          {method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY_WA},
-           body:JSON.stringify({systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{parts:[{text:userPrompt}]}], generationConfig:genCfg})}
+          GEMINI_PROXY_URL,
+          {method:'POST', headers:{'Content-Type':'application/json'},
+           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{parts:[{text:userPrompt}]}], generationConfig:genCfg})}
         );
         const json=await res.json();
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }
@@ -1268,9 +1282,9 @@ ${firmaTelLinea ? '- Línea nueva justo después de la firma, con exactamente: '
           ? {maxOutputTokens:3000,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingLevel:'MINIMAL'}}
           : {maxOutputTokens:1200,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingBudget:0}};
         const res=await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
-          {method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY_WA},
-           body:JSON.stringify({systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{parts:[{text:userPrompt}]}], generationConfig:genCfg})}
+          GEMINI_PROXY_URL,
+          {method:'POST', headers:{'Content-Type':'application/json'},
+           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{parts:[{text:userPrompt}]}], generationConfig:genCfg})}
         );
         const json=await res.json();
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }
@@ -1375,7 +1389,7 @@ export {
   ETAPAS_IA, ETAPAS_IA_LABEL, TONOS_IA, TONOS_IA_LABEL, TONOS_IA_LABEL_LEGACY,
   EXTENSIONES_IA, SOLUCIONES_IA, ANGULOS_IA,
   APERTURAS_ESTILO_IA, CIERRES_ESTILO_IA, APERTURAS_ESTILO_NEG, CIERRES_ESTILO_NEG,
-  PRESIONES_V2, GEMINI_KEY_WA, PERSREF,
+  PRESIONES_V2, GEMINI_PROXY_URL, PERSREF,
   construirBloqueDatosIA, obtenerArgumentosIA, obtenerEjemploFewShotIA,
   obtenerConsecuenciasIA, obtenerSemillaVariabilidadIA, calcularSaldoConvenioIA,
   variedadRegistrarIA, estiloAleatorioIA, bloqueVariedadIA, leerNumeroManualIA,
@@ -1485,9 +1499,10 @@ async function _analizarImagenAlta(b64, mimeType){
         ? {maxOutputTokens:900,temperature:0.1,thinkingConfig:{thinkingLevel:'MINIMAL'}}
         : {maxOutputTokens:900,temperature:0.1,thinkingConfig:{thinkingBudget:0}};
       const res=await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
-        {method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY_WA},
+        GEMINI_PROXY_URL,
+        {method:'POST', headers:{'Content-Type':'application/json'},
          body:JSON.stringify({
+           modelo,
            contents:[{parts:[{inline_data:{mime_type:mimeType||'image/jpeg', data:b64}}, {text:ALTA_SCAN_PROMPT}]}],
            generationConfig:genCfg
          })}

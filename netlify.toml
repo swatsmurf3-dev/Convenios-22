@@ -1,0 +1,5 @@
+# Le dice a Netlify dónde buscar funciones (netlify/functions/gemini-proxy.js).
+# No toca "publish" a propósito: eso ya lo tienes configurado en el panel de
+# Netlify (contenido de www/), y no hay razón para tocarlo aquí también.
+[build]
+  functions = "netlify/functions"
