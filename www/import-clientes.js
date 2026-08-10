@@ -38,6 +38,10 @@ const IMP_LS_KEY = 'convau_import_prueba_v1';
 // borrar la prueba nunca debe afectar el recibo, ni viceversa — son dos
 // cosas distintas (lo que está listo para aplicar vs. lo que ya se aplicó).
 const IMP_RECIBO_LS_KEY = 'convau_import_recibo_v1';
+// Marca que la prueba actual es el RESTO de un intento que falló a medias.
+// Sirve para que el recibo ACUMULE en el reintento en vez de sobrescribirse:
+// si no, los aplicados del primer intento se quedarían sin forma de deshacer.
+const IMP_RESTO_LS_KEY = 'convau_import_resto_v1';
 
 // DÍA DE PAGO: normaliza texto de día de la semana, o si el Excel trae una
 // fecha (8 de 459 filas del listado real lo hacían — dato mal exportado
@@ -172,20 +176,40 @@ function _impBorrarPrueba(){
 
 // ── Recibo de la última tanda aplicada a Firebase ─────────────────
 
-function _impLeerRecibo(){
-  try{
-    const raw = localStorage.getItem(IMP_RECIBO_LS_KEY);
-    return raw ? JSON.parse(raw) : null;
-  }catch(e){ return null; }
-}
+// El recibo vive en Firebase (nodo 'importRecibo'), NO en localStorage: así
+// queda atado a la CUENTA del gestor y no al teléfono. Con localStorage no se
+// podía deshacer desde un dispositivo lo aplicado desde otro — pasó de verdad
+// el 10-ago-2026 con la cartera de García.
+//
+// _impReciboCache guarda la última copia leída para que _impEstadoPanel()
+// siga siendo síncrona (el panel la llama para pintar y no puede esperar).
+// Se refresca con _impCargarRecibo() al abrir el panel.
+let _impReciboCache = null;
 
-function _impGuardarRecibo(recibo){
-  try{ localStorage.setItem(IMP_RECIBO_LS_KEY, JSON.stringify(recibo)); }
+function _impRefRecibo(){ return window.ref(window.db, 'importRecibo'); }
+
+function _impLeerRecibo(){ return _impReciboCache; }
+
+window._impCargarRecibo = async function(){
+  try{
+    const snap = await window.get(_impRefRecibo());
+    _impReciboCache = snap && snap.exists() ? snap.val() : null;
+  }catch(e){
+    console.error('[ConvAU import] no se pudo leer el recibo', e);
+    _impReciboCache = null;
+  }
+  return _impReciboCache;
+};
+
+async function _impGuardarRecibo(recibo){
+  _impReciboCache = recibo;
+  try{ await window.update(window.ref(window.db), {importRecibo: recibo}); }
   catch(e){ console.error('[ConvAU import] no se pudo guardar el recibo', e); }
 }
 
-function _impBorrarRecibo(){
-  try{ localStorage.removeItem(IMP_RECIBO_LS_KEY); }catch(e){}
+async function _impBorrarRecibo(){
+  _impReciboCache = null;
+  try{ await window.remove(_impRefRecibo()); }catch(e){}
 }
 
 /** Arma el objeto cliente completo, mismos campos que push(CREF,{…}) espera
@@ -333,32 +357,45 @@ window._impAplicarPruebaAFirebase = async function(){
   // no el numCliente ni ningún otro campo — es lo único que garantiza que
   // "Deshacer" borre exactamente esto y nada que pudiera coincidir por casualidad.
   const aplicados = [];
-  let fallidos = 0;
+  const fallaron = [];
   for(const c of lista){
     try{
       const nuevoRef = await window.push(window.CREF, c);
       aplicados.push({clave: nuevoRef.key, numCliente: c.numCliente, nombre: c.nombre});
     }catch(e){
       console.error('[ConvAU import] fallo al aplicar', c.numCliente, e);
-      fallidos++;
+      fallaron.push(c);
     }
   }
+  const fallidos = fallaron.length;
 
   // El recibo se guarda SIEMPRE que algo se haya aplicado, incluso si la
   // tanda quedó parcial: esos clientes ya son reales en Firebase, y sin el
   // recibo no habría forma de deshacer justo esos si hiciera falta.
   if(aplicados.length){
-    _impGuardarRecibo({
+    let esReintento = false;
+    try{ esReintento = localStorage.getItem(IMP_RESTO_LS_KEY)==='1'; }catch(e){}
+    const previo = esReintento ? _impLeerRecibo() : null;
+    await _impGuardarRecibo({
       fecha: new Date().toISOString(),
-      clientes: aplicados,
+      // Reintento del mismo lote: se suma a lo ya aplicado, para que
+      // "Deshacer" alcance las dos mitades y no solo la última.
+      clientes: (previo && previo.clientes ? previo.clientes : []).concat(aplicados),
     });
   }
 
   if(fallidos===0){
     _impBorrarPrueba();
+    try{ localStorage.removeItem(IMP_RESTO_LS_KEY); }catch(e){}
     return {ok:true, mensaje:`${aplicados.length} cliente(s) aplicados a tu cartera real. La prueba se limpió sola.`};
   }
-  return {ok:false, mensaje:`${aplicados.length} aplicados, ${fallidos} fallaron. La prueba se conserva — vuelve a intentar cuando tengas conexión.`};
+  // BUG REAL (10-ago-2026): antes la prueba se conservaba ENTERA al fallar a
+  // medias, así que al reintentar se volvían a escribir los que ya habían
+  // pasado — en la cartera de García eso dejó 60 clientes duplicados 2 y 3
+  // veces. Ahora solo quedan los que de verdad faltan.
+  _impGuardarPrueba(fallaron);
+  try{ localStorage.setItem(IMP_RESTO_LS_KEY,'1'); }catch(e){}
+  return {ok:false, mensaje:`${aplicados.length} aplicados, ${fallidos} fallaron. Solo quedan esos ${fallidos} en la prueba — vuelve a intentar y no se duplicará nada.`};
 };
 
 /** Deshace SOLO la última tanda aplicada a Firebase — nunca clientes
@@ -386,12 +423,12 @@ window._impDeshacerUltimaImportacion = async function(){
   }
 
   if(fallidos===0){
-    _impBorrarRecibo();
+    await _impBorrarRecibo();
     return {ok:true, mensaje:`${ok} cliente(s) eliminados de tu cartera real. Se deshizo la importación completa.`};
   }
   // Recibo parcial: solo queda lo que de verdad sigue pendiente de borrar,
   // para que un segundo intento no vuelva a pedir borrar lo que ya se borró.
-  _impGuardarRecibo({fecha: recibo.fecha, clientes: pendientes});
+  await _impGuardarRecibo({fecha: recibo.fecha, clientes: pendientes});
   return {ok:false, mensaje:`${ok} eliminados, ${fallidos} fallaron. Vuelve a intentar cuando tengas conexión — solo falta borrar esos ${fallidos}.`};
 };
 

@@ -55,8 +55,18 @@ import org.maplibre.android.maps.OnMapReadyCallback
 class RutaSheet : AppCompatActivity(), OnMapReadyCallback {
 
     companion object {
-        const val EXTRA_PARADAS_JSON = "paradasJson"
-        const val EXTRA_SIN_UBICACION_JSON = "sinUbicacionJson"
+        /**
+         * BUZÓN DE DATOS — no van por putExtra a propósito. El Binder de
+         * Android tiene ~1MB por proceso; un JSON que crece con el tamaño
+         * de la cartera puede pasarse y entonces Android mata la app sin
+         * error visible. Pasó de verdad en Cartera (10-ago-2026, 781
+         * clientes) — ver CarteraSheet.datosPendientes. Aquí los payloads
+         * son más chicos, pero crecen igual con la cartera, así que usan el
+         * mismo mecanismo por prevención. Un campo estático no se serializa
+         * ni cruza el Binder: no tiene ese límite.
+         */
+        @JvmStatic var datosPendientes: Datos? = null
+        data class Datos(val paradasJson: String, val sinUbicacionJson: String)
         const val EXTRA_FECHA_KEY = "fechaKey"
         const val EXTRA_ZONA_LABEL = "zonaLabel"
         const val EXTRA_LAT_COBRADOR = "latCobrador"
@@ -159,8 +169,10 @@ class RutaSheet : AppCompatActivity(), OnMapReadyCallback {
 
         configurarHeroParada()
 
-        val paradasJson = intent.getStringExtra(EXTRA_PARADAS_JSON) ?: "[]"
-        val sinUbicacionJson = intent.getStringExtra(EXTRA_SIN_UBICACION_JSON) ?: "[]"
+        // Del buzón estático, no del Intent (ver datosPendientes arriba).
+        val _d = datosPendientes; datosPendientes = null
+        val paradasJson = _d?.paradasJson ?: "[]"
+        val sinUbicacionJson = _d?.sinUbicacionJson ?: "[]"
         aplicarActualizacion(paradasJson, sinUbicacionJson)
     }
 

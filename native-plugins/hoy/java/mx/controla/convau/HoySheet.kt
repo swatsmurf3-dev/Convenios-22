@@ -40,10 +40,18 @@ import org.json.JSONObject
 class HoySheet : AppCompatActivity() {
 
     companion object {
-        const val EXTRA_CABECERA_JSON = "cabeceraJson"
-        const val EXTRA_SECCIONES_JSON = "seccionesJson"
-        const val EXTRA_VACIO_JSON = "vacioJson"
-        const val EXTRA_MAS = "textoMas"
+        /**
+         * BUZÓN DE DATOS — no van por putExtra a propósito. El Binder de
+         * Android tiene ~1MB por proceso; un JSON que crece con el tamaño
+         * de la cartera puede pasarse y entonces Android mata la app sin
+         * error visible. Pasó de verdad en Cartera (10-ago-2026, 781
+         * clientes) — ver CarteraSheet.datosPendientes. Aquí los payloads
+         * son más chicos, pero crecen igual con la cartera, así que usan el
+         * mismo mecanismo por prevención. Un campo estático no se serializa
+         * ni cruza el Binder: no tiene ese límite.
+         */
+        @JvmStatic var datosPendientes: Datos? = null
+        data class Datos(val cabeceraJson: String, val seccionesJson: String, val vacioJson: String, val textoMas: String)
 
         /**
          * Misma limitación de plataforma que RutaSheet y CarteraSheet
@@ -168,10 +176,11 @@ class HoySheet : AppCompatActivity() {
         })
 
         pintar(
-            intent.getStringExtra(EXTRA_CABECERA_JSON) ?: "{}",
-            intent.getStringExtra(EXTRA_SECCIONES_JSON) ?: "[]",
-            intent.getStringExtra(EXTRA_VACIO_JSON) ?: "",
-            intent.getStringExtra(EXTRA_MAS) ?: ""
+            // Del buzón estático, no del Intent (ver datosPendientes arriba).
+            datosPendientes?.cabeceraJson ?: "{}",
+            datosPendientes?.seccionesJson ?: "[]",
+            datosPendientes?.vacioJson ?: "",
+            (datosPendientes?.textoMas ?: "").also { datosPendientes = null }
         )
     }
 

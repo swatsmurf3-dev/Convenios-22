@@ -124,12 +124,15 @@ class AgendaSheetPlugin : Plugin() {
             return
         }
 
+        // Payload grande fuera del Intent (límite del Binder, ver AgendaSheet.datosPendientes).
+        AgendaSheet.datosPendientes = AgendaSheet.Datos(
+            cabeceraJson = cabeceraJson,
+            franjaJson = call.getString("franjaJson") ?: "[]",
+            seccionesJson = call.getString("seccionesJson") ?: "[]",
+            vacioJson = call.getString("vacioJson") ?: "",
+            mesJson = call.getString("mesJson") ?: "[]"
+        )
         val intent = Intent(act, AgendaSheet::class.java).apply {
-            putExtra(AgendaSheet.EXTRA_CABECERA_JSON, cabeceraJson)
-            putExtra(AgendaSheet.EXTRA_FRANJA_JSON, call.getString("franjaJson") ?: "[]")
-            putExtra(AgendaSheet.EXTRA_SECCIONES_JSON, call.getString("seccionesJson") ?: "[]")
-            putExtra(AgendaSheet.EXTRA_VACIO_JSON, call.getString("vacioJson") ?: "")
-            putExtra(AgendaSheet.EXTRA_MES_JSON, call.getString("mesJson") ?: "[]")
         }
 
         try {

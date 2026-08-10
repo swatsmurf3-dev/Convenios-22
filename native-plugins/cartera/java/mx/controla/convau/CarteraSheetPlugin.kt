@@ -89,11 +89,16 @@ class CarteraSheetPlugin : Plugin() {
             return
         }
 
+        // Los JSON grandes NO van en el Intent: con carteras grandes se pasa
+        // el límite de ~1MB del Binder y Android mata la app (ver
+        // CarteraSheet.datosPendientes para el caso real que lo provocó).
+        CarteraSheet.datosPendientes = CarteraSheet.Datos(
+            kpisJson = kpisJson,
+            gruposUrgenciaJson = call.getString("gruposUrgenciaJson") ?: "[]",
+            gruposZonaJson = call.getString("gruposZonaJson") ?: "[]",
+            zonasDisponiblesJson = call.getString("zonasDisponiblesJson") ?: "[]"
+        )
         val intent = Intent(act, CarteraSheet::class.java).apply {
-            putExtra(CarteraSheet.EXTRA_KPIS_JSON, kpisJson)
-            putExtra(CarteraSheet.EXTRA_GRUPOS_URGENCIA_JSON, call.getString("gruposUrgenciaJson") ?: "[]")
-            putExtra(CarteraSheet.EXTRA_GRUPOS_ZONA_JSON, call.getString("gruposZonaJson") ?: "[]")
-            putExtra(CarteraSheet.EXTRA_ZONAS_DISPONIBLES_JSON, call.getString("zonasDisponiblesJson") ?: "[]")
             putExtra(CarteraSheet.EXTRA_MODO_INICIAL, call.getString("modoInicial") ?: "urgencia")
         }
 
@@ -101,6 +106,7 @@ class CarteraSheetPlugin : Plugin() {
             act.startActivity(intent)
             call.resolve()
         } catch (e: Throwable) {
+            CarteraSheet.datosPendientes = null
             call.reject("Error al abrir Cartera: ${e.message}")
         }
     }

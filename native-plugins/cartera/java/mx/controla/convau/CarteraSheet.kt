@@ -44,11 +44,41 @@ import org.json.JSONObject
 class CarteraSheet : AppCompatActivity() {
 
     companion object {
-        const val EXTRA_KPIS_JSON = "kpisJson"
-        const val EXTRA_GRUPOS_URGENCIA_JSON = "gruposUrgenciaJson"
-        const val EXTRA_GRUPOS_ZONA_JSON = "gruposZonaJson"
-        const val EXTRA_ZONAS_DISPONIBLES_JSON = "zonasDisponiblesJson"
+        // Solo modoInicial sigue viajando por Intent: es un string corto y
+        // no crece con el tamaño de la cartera.
         const val EXTRA_MODO_INICIAL = "modoInicial"
+
+        /**
+         * BUZÓN DE DATOS — no van por putExtra a propósito.
+         *
+         * Antes los cuatro JSON viajaban dentro del Intent. Con carteras
+         * grandes eso REVIENTA: el Binder de Android tiene un buffer de
+         * ~1MB por proceso, y la lista de clientes viaja DUPLICADA (una vez
+         * agrupada por urgencia y otra por zona), más ~5KB de base64 por
+         * cada miniatura de foto. Al pasarse, Android no lanza un error
+         * visible: mata la app entera.
+         *
+         * Caso real (10-ago-2026, cartera de García): 467 clientes
+         * importados encima de 314 existentes → la app se cerraba al abrir
+         * Cartera, en sus dos teléfonos, durante 4 horas, hasta que se
+         * quitaron esos clientes de la base. En otro teléfono la MISMA
+         * cuenta no crasheaba, porque el buffer es compartido por proceso y
+         * depende de qué más esté en vuelo — no es un umbral fijo.
+         *
+         * Un campo estático no tiene ese límite: no se serializa ni cruza
+         * el Binder, la Activity lo lee directo de memoria. Mismo patrón
+         * que instanciaAbierta más abajo y que ya se usa para las fotos
+         * (Fragment properties, nunca Bundle).
+         */
+        @JvmStatic var datosPendientes: Datos? = null
+
+        /** Los cuatro JSON que antes iban como extras del Intent. */
+        data class Datos(
+            val kpisJson: String,
+            val gruposUrgenciaJson: String,
+            val gruposZonaJson: String,
+            val zonasDisponiblesJson: String
+        )
 
         /**
          * Misma limitación de plataforma que RutaSheet.instanciaAbierta
@@ -161,11 +191,19 @@ class CarteraSheet : AppCompatActivity() {
             modoActual = "zona"
         }
 
-        val kpisJson = intent.getStringExtra(EXTRA_KPIS_JSON) ?: "{}"
-        val gruposUrgenciaJson = intent.getStringExtra(EXTRA_GRUPOS_URGENCIA_JSON) ?: "[]"
-        val gruposZonaJson = intent.getStringExtra(EXTRA_GRUPOS_ZONA_JSON) ?: "[]"
-        val zonasDisponiblesJson = intent.getStringExtra(EXTRA_ZONAS_DISPONIBLES_JSON) ?: "[]"
-        aplicarActualizacion(kpisJson, gruposUrgenciaJson, gruposZonaJson, zonasDisponiblesJson)
+        // Los datos ya no vienen del Intent (ver datosPendientes arriba: con
+        // carteras grandes el Intent revienta el límite del Binder y Android
+        // mata la app). Se toman del buzón estático y se limpia enseguida,
+        // para no dejar la lista completa de clientes retenida en memoria
+        // más tiempo del necesario.
+        val datos = datosPendientes
+        datosPendientes = null
+        aplicarActualizacion(
+            datos?.kpisJson ?: "{}",
+            datos?.gruposUrgenciaJson ?: "[]",
+            datos?.gruposZonaJson ?: "[]",
+            datos?.zonasDisponiblesJson ?: "[]"
+        )
     }
 
     override fun onStart() {

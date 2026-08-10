@@ -732,7 +732,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 10-ago-F · v99 · nuevo: "Deshacer última importación" — borra SOLO los clientes de la última tanda aplicada a Firebase (por clave real, no por coincidencia de campos), el resto de la cartera nunca se toca';
+const BUILD_IA = 'build 10-ago-G · v100 · fix del crash de Cartera con carteras grandes (los clientes ya no viajan por Intent: limite de ~1MB del Binder mataba la app), sin duplicados al reintentar una importacion, y el recibo de importacion ahora vive en Firebase para poder deshacer desde cualquier telefono';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

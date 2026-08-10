@@ -130,11 +130,14 @@ class HoySheetPlugin : Plugin() {
             return
         }
 
+        // Payload grande fuera del Intent (límite del Binder, ver HoySheet.datosPendientes).
+        HoySheet.datosPendientes = HoySheet.Datos(
+            cabeceraJson = cabeceraJson,
+            seccionesJson = call.getString("seccionesJson") ?: "[]",
+            vacioJson = call.getString("vacioJson") ?: "",
+            textoMas = call.getString("textoMas") ?: ""
+        )
         val intent = Intent(act, HoySheet::class.java).apply {
-            putExtra(HoySheet.EXTRA_CABECERA_JSON, cabeceraJson)
-            putExtra(HoySheet.EXTRA_SECCIONES_JSON, call.getString("seccionesJson") ?: "[]")
-            putExtra(HoySheet.EXTRA_VACIO_JSON, call.getString("vacioJson") ?: "")
-            putExtra(HoySheet.EXTRA_MAS, call.getString("textoMas") ?: "")
         }
 
         try {

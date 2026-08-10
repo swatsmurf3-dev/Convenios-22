@@ -73,9 +73,12 @@ class RutaSheetPlugin : Plugin() {
             return
         }
 
+        // Payload grande fuera del Intent (límite del Binder, ver RutaSheet.datosPendientes).
+        RutaSheet.datosPendientes = RutaSheet.Datos(
+            paradasJson = paradasJson,
+            sinUbicacionJson = call.getString("sinUbicacionJson") ?: "[]"
+        )
         val intent = Intent(act, RutaSheet::class.java).apply {
-            putExtra(RutaSheet.EXTRA_PARADAS_JSON, paradasJson)
-            putExtra(RutaSheet.EXTRA_SIN_UBICACION_JSON, call.getString("sinUbicacionJson") ?: "[]")
             putExtra(RutaSheet.EXTRA_FECHA_KEY, call.getString("fechaKey") ?: "")
             putExtra(RutaSheet.EXTRA_ZONA_LABEL, call.getString("zonaLabel") ?: "")
             putExtra(RutaSheet.EXTRA_LAT_COBRADOR, call.getDouble("latCobrador") ?: 0.0)

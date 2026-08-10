@@ -5292,6 +5292,13 @@ window.nombreSimilar = nombreSimilar;
 // de Firebase (el mismo mecanismo que eliminarCliente() ya usa), nunca por
 // coincidencia de campos.
 window.remove = remove;
+// get/update — puente para el recibo de importación, que vive en Firebase
+// (nodo importRecibo) y no en localStorage: así "Deshacer última
+// importación" funciona desde CUALQUIER teléfono con esa cuenta. Con el
+// recibo en localStorage no se podía deshacer desde otro dispositivo lo que
+// se había aplicado desde uno distinto (pasó de verdad el 10-ago-2026).
+window.get = get;
+window.update = update;
 // Solo se expone la referencia (no se modifica la función): el panel de
 // Avisos la vuelve a llamar para reprogramar los recordatorios con el
 // estado nuevo de los interruptores.
@@ -7138,7 +7145,17 @@ function _ajAbrirPanel(panel){
   _ajPanelActivo=panel;
   _ajMensaje={texto:'',tono:''};
   if(panel==='rutas'){ _ajHrDia=''; _ajHrLista=[]; _ajHrParadas=[]; }
-  if(panel==='importar'){ _ajImpGrupo=''; if(window._impSetModoPrueba) window._impSetModoPrueba(true); }
+  if(panel==='importar'){
+    _ajImpGrupo='';
+    if(window._impSetModoPrueba) window._impSetModoPrueba(true);
+    // El recibo vive en Firebase, así que llega asíncrono: se pide aquí y el
+    // panel se repinta solo cuando llega, igual que hace Historial de rutas.
+    if(window._impCargarRecibo){
+      window._impCargarRecibo().then(()=>{
+        if(_ajPanelActivo==='importar') _ajActualizarPanel(null);
+      });
+    }
+  }
   AJ.mostrarPanel(_ajContratoPanel(panel, null));
   if(panel==='rutas') _ajCargarRutas();
   if(panel==='permisos') _ajCargarFirebaseDiag();
