@@ -6991,7 +6991,11 @@ let _ajImpGrupo = ''; // '', 'nuevos', 'yaExisten', 'revisar'
 
 function _ajImpFilaDeCliente(c, extra){
   const partes = [c.diaPago||'sin día'];
+  // traiaPlan viene del resultado de clasificación recién leído; notas viene
+  // de un cliente YA ARMADO (guardado en prueba o real) — formas distintas
+  // del mismo dato, según de dónde se esté pintando esta fila.
   if(c.traiaPlan) partes.push('traía plan');
+  else if(c.notas) partes.push(c.notas);
   if(extra) partes.push(extra);
   return {clave:c.numCliente, tocable:false, titulo:c.nombre, sub:partes.join(' · ')};
 }
@@ -7000,11 +7004,12 @@ function _ajCamposImportar(v){
   const st = window._impEstadoPanel ? window._impEstadoPanel() : {archivoNombre:'', modoPrueba:true, resultado:null, pruebaConteo:0};
 
   // ── Nivel 2: detalle de un grupo ──
-  if(_ajImpGrupo && st.resultado){
+  if(_ajImpGrupo && (st.resultado || _ajImpGrupo==='pruebaGuardada')){
     const grupos = {
-      nuevos:    {titulo:'Nuevos por importar',      lista:st.resultado.nuevos,    vacio:'No hay clientes nuevos.'},
-      yaExisten: {titulo:'Ya existen en tu cartera',  lista:st.resultado.yaExisten, vacio:'Ninguno coincide con tu cartera actual.'},
-      revisar:   {titulo:'Nombre parecido — revisar', lista:st.resultado.revisar,   vacio:'Ninguno quedó ambiguo.'},
+      nuevos:    {titulo:'Nuevos por importar',      lista:(st.resultado&&st.resultado.nuevos)||[],    vacio:'No hay clientes nuevos.'},
+      yaExisten: {titulo:'Ya existen en tu cartera',  lista:(st.resultado&&st.resultado.yaExisten)||[], vacio:'Ninguno coincide con tu cartera actual.'},
+      revisar:   {titulo:'Nombre parecido — revisar', lista:(st.resultado&&st.resultado.revisar)||[],   vacio:'Ninguno quedó ambiguo.'},
+      pruebaGuardada: {titulo:'Guardados en modo prueba', lista:st.pruebaLista||[], vacio:'Aún no hay nada guardado en modo prueba.'},
     };
     const g = grupos[_ajImpGrupo];
     const filas = (g.lista||[]).map(c=>{
@@ -7027,6 +7032,7 @@ function _ajCamposImportar(v){
 
   if(st.pruebaConteo>0){
     campos.push({tipo:'dato', etiqueta:'Guardado en modo prueba', valor: st.pruebaConteo+' cliente(s)'});
+    campos.push({tipo:'boton', clave:'impVerPrueba', texto:'Ver los '+st.pruebaConteo+' guardados', estilo:'secundario'});
   }
 
   campos.push({tipo:'boton', clave:'impElegirArchivo', texto: st.archivoNombre ? ('Archivo: '+st.archivoNombre) : 'Elegir archivo Excel', estilo:'secundario'});
@@ -7074,7 +7080,7 @@ function _ajCampos(panel, v){
   }
 }
 
-const _AJ_IMP_TITULOS_GRUPO = {nuevos:'Nuevos por importar', yaExisten:'Ya existen en tu cartera', revisar:'Nombre parecido — revisar'};
+const _AJ_IMP_TITULOS_GRUPO = {nuevos:'Nuevos por importar', yaExisten:'Ya existen en tu cartera', revisar:'Nombre parecido — revisar', pruebaGuardada:'Guardados en modo prueba'};
 
 function _ajTituloPanel(panel){
   if(panel==='rutas' && _ajHrDia) return _ajFechaLegible(_ajHrDia);
@@ -7498,6 +7504,7 @@ function _ajAccion(clave, valor, v){
     case 'impVerNuevos':     _ajImpVerGrupo('nuevos'); return;
     case 'impVerYaExisten':  _ajImpVerGrupo('yaExisten'); return;
     case 'impVerRevisar':    _ajImpVerGrupo('revisar'); return;
+    case 'impVerPrueba':     _ajImpVerGrupo('pruebaGuardada'); return;
     case 'impImportar':      _ajImpImportar(); return;
     case 'impExportar':      _ajImpExportar(); return;
     case 'impAplicarReal':   _ajImpAplicarReal(); return;

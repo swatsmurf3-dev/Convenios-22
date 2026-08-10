@@ -325,5 +325,6 @@ window._impEstadoPanel = function(){
     modoPrueba: _impModoPrueba,
     resultado: _impResultado,
     pruebaConteo: prueba.length,
+    pruebaLista: prueba,
   };
 };
