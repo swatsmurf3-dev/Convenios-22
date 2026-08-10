@@ -282,6 +282,7 @@
              clientes de ruta o ya liquidados, igual que en la ficha HTML. -->
         <Button
             android:id="@+id/btnRegistrarCobro"
+            style="@style/Widget.AppCompat.Button"
             android:layout_width="match_parent"
             android:layout_height="52dp"
             android:layout_marginTop="18dp"
@@ -304,6 +305,7 @@
 
             <Button
                 android:id="@+id/btnLlamar"
+                style="@style/Widget.AppCompat.Button"
                 android:layout_width="0dp"
                 android:layout_height="50dp"
                 android:layout_weight="1"
@@ -318,6 +320,7 @@
 
             <Button
                 android:id="@+id/btnWhatsapp"
+                style="@style/Widget.AppCompat.Button"
                 android:layout_width="0dp"
                 android:layout_height="50dp"
                 android:layout_weight="1"
@@ -340,6 +343,7 @@
 
             <Button
                 android:id="@+id/btnCompartir"
+                style="@style/Widget.AppCompat.Button"
                 android:layout_width="0dp"
                 android:layout_height="50dp"
                 android:layout_weight="1"
@@ -353,6 +357,7 @@
 
             <Button
                 android:id="@+id/btnEditar"
+                style="@style/Widget.AppCompat.Button"
                 android:layout_width="0dp"
                 android:layout_height="50dp"
                 android:layout_weight="1"

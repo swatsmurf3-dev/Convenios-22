@@ -5283,6 +5283,11 @@ window.refreshZonaSelects = refreshZonaSelects;
 window.db = db;
 window.ref = ref;
 window.push = push;
+// CREF (ref(db,'clientes')) — puente para import-clientes.js, que necesita
+// escribir clientes nuevos con el mismo push(CREF,{…}) que guardarCliente()
+// usa, sin duplicar la referencia por su cuenta.
+window.CREF = CREF;
+window.nombreSimilar = nombreSimilar;
 // Solo se expone la referencia (no se modifica la función): el panel de
 // Avisos la vuelve a llamar para reprogramar los recordatorios con el
 // estado nuevo de los interruptores.
@@ -6677,6 +6682,13 @@ function _ajSubZonas(){
   return ZONAS.length + ' zona' + (ZONAS.length!==1?'s':'') + ' activa' + (ZONAS.length!==1?'s':'');
 }
 
+function _ajSubImportar(){
+  const st = window._impEstadoPanel ? window._impEstadoPanel() : null;
+  if(!st) return 'Cargar un listado de Excel';
+  if(st.pruebaConteo>0) return st.pruebaConteo + ' cliente(s) en modo prueba';
+  return 'Cargar un listado de Excel';
+}
+
 function _ajSubVersion(){
   const el = document.getElementById('ar-version-sub');
   const t = el ? (el.textContent||'').trim() : '';
@@ -6769,6 +6781,8 @@ function _ajElementos(){
   sec('Cartera');
   fila({clave:'reportes', icono:'reportes', titulo:'Reportes y tabla completa',
         sub:'Todos los cobros, filtros y KPIs generales'});
+  fila({clave:'importar', icono:'importar', titulo:'Importar clientes (Excel)',
+        sub:_ajSubImportar()});
   fila({clave:'rutas', icono:'rutas', titulo:'Historial de rutas',
         sub:'Cómo hiciste tu ruta en días anteriores'});
   fila({clave:'zonas', icono:'zonas', titulo:'Gestionar zonas', sub:_ajSubZonas()});
@@ -6837,7 +6851,7 @@ window._ajRefrescarPanelZonas = function(){
 const _AJ_TITULOS = {
   zonas:'Gestionar zonas', plantillas:'Plantillas de WhatsApp',
   firma:'Firma y contacto', avisos:'Avisos', permisos:'Permisos',
-  cuenta:'Mi cuenta', rutas:'Historial de rutas'
+  cuenta:'Mi cuenta', rutas:'Historial de rutas', importar:'Importar clientes (Excel)'
 };
 
 const _AJ_VARIABLES = [
@@ -6962,6 +6976,90 @@ function _ajCamposRutas(){
   ];
 }
 
+/**
+ * Importar clientes vía Excel. Dos niveles como el historial de rutas:
+ * el panel principal (elegir archivo, modo prueba, resultado resumido) y,
+ * si se toca uno de los tres grupos, el detalle de esos clientes uno por
+ * uno — _ajImpGrupo guarda cuál está abierto.
+ *
+ * MODO PRUEBA POR DEFAULT: el interruptor nace encendido cada vez que se
+ * abre el panel (no se recuerda apagado entre sesiones) — a propósito,
+ * para que jamás sea posible escribir a Firebase por descuido con el
+ * interruptor en el estado en que se quedó la última vez.
+ */
+let _ajImpGrupo = ''; // '', 'nuevos', 'yaExisten', 'revisar'
+
+function _ajImpFilaDeCliente(c, extra){
+  const partes = [c.diaPago||'sin día'];
+  if(c.traiaPlan) partes.push('traía plan');
+  if(extra) partes.push(extra);
+  return {clave:c.numCliente, tocable:false, titulo:c.nombre, sub:partes.join(' · ')};
+}
+
+function _ajCamposImportar(v){
+  const st = window._impEstadoPanel ? window._impEstadoPanel() : {archivoNombre:'', modoPrueba:true, resultado:null, pruebaConteo:0};
+
+  // ── Nivel 2: detalle de un grupo ──
+  if(_ajImpGrupo && st.resultado){
+    const grupos = {
+      nuevos:    {titulo:'Nuevos por importar',      lista:st.resultado.nuevos,    vacio:'No hay clientes nuevos.'},
+      yaExisten: {titulo:'Ya existen en tu cartera',  lista:st.resultado.yaExisten, vacio:'Ninguno coincide con tu cartera actual.'},
+      revisar:   {titulo:'Nombre parecido — revisar', lista:st.resultado.revisar,   vacio:'Ninguno quedó ambiguo.'},
+    };
+    const g = grupos[_ajImpGrupo];
+    const filas = (g.lista||[]).map(c=>{
+      if(_ajImpGrupo==='yaExisten') return _ajImpFilaDeCliente(c, 'ya registrado como "'+c.existenteNombre+'"');
+      if(_ajImpGrupo==='revisar')   return _ajImpFilaDeCliente(c, 'parecido a "'+c.parecidoA+'" (#'+c.parecidoNum+')');
+      return _ajImpFilaDeCliente(c);
+    });
+    return [
+      {tipo:'filas', clave:'impDetalle', etiqueta:g.titulo, vacio:g.vacio, filas}
+    ];
+  }
+
+  // ── Nivel 1: panel principal ──
+  const campos = [
+    {tipo:'nota', texto:'Lee el listado semanal (Cliente Único, Nombre, Día de pago, Planes) y arma clientes de ruta listos para tu cartera. Los que traían "Activo" quedan igual como ruta, pero con su saldo anotado en Notas para que decidas si los pasas a convenio.'},
+    {tipo:'switch', clave:'impModoPrueba', etiqueta:'Modo prueba', activo:true,
+     valor: st.modoPrueba,
+     ayuda:'Encendido: nada toca tu cartera real, todo queda en este teléfono para revisar. Apagado: "Importar" escribe directo a Firebase.'},
+  ];
+
+  if(st.pruebaConteo>0){
+    campos.push({tipo:'dato', etiqueta:'Guardado en modo prueba', valor: st.pruebaConteo+' cliente(s)'});
+  }
+
+  campos.push({tipo:'boton', clave:'impElegirArchivo', texto: st.archivoNombre ? ('Archivo: '+st.archivoNombre) : 'Elegir archivo Excel', estilo:'secundario'});
+
+  if(st.resultado){
+    const r = st.resultado;
+    campos.push({tipo:'dato', etiqueta:'Nuevos por importar', valor:String(r.nuevos.length)});
+    campos.push({tipo:'boton', clave:'impVerNuevos', texto:'Ver '+r.nuevos.length+' nuevo(s)', estilo:'secundario'});
+    campos.push({tipo:'dato', etiqueta:'Ya existen en tu cartera', valor:String(r.yaExisten.length)});
+    campos.push({tipo:'boton', clave:'impVerYaExisten', texto:'Ver '+r.yaExisten.length+' que ya exist(en)', estilo:'secundario'});
+    campos.push({tipo:'dato', etiqueta:'Nombre parecido — revisar', valor:String(r.revisar.length)});
+    campos.push({tipo:'boton', clave:'impVerRevisar', texto:'Ver '+r.revisar.length+' para revisar', estilo:'secundario'});
+
+    if(r.nuevos.length){
+      campos.push({tipo:'boton', clave:'impImportar',
+        texto: st.modoPrueba ? ('Guardar '+r.nuevos.length+' en modo prueba') : ('Importar '+r.nuevos.length+' a mi cartera real'),
+        estilo:'primario',
+        confirmar: st.modoPrueba ? '' : ('¿Agregar '+r.nuevos.length+' cliente(s) directo a tu cartera real? Esto SÍ escribe a Firebase.')});
+    }
+  }
+
+  if(st.pruebaConteo>0){
+    campos.push({tipo:'nota', texto:'Ya tienes clientes en modo prueba. Puedes exportarlos para revisar, borrarlos, o aplicarlos a tu cartera real cuando confíes en el resultado.'});
+    campos.push({tipo:'boton', clave:'impExportar', texto:'Exportar prueba a Excel', estilo:'secundario'});
+    campos.push({tipo:'boton', clave:'impAplicarReal', texto:'Aplicar '+st.pruebaConteo+' a mi cartera real', estilo:'primario',
+      confirmar:'¿Aplicar los '+st.pruebaConteo+' cliente(s) de prueba a tu cartera real? Esto SÍ escribe a Firebase y no se puede deshacer.'});
+    campos.push({tipo:'boton', clave:'impBorrarPrueba', texto:'Borrar prueba', estilo:'secundario',
+      confirmar:'¿Borrar los '+st.pruebaConteo+' cliente(s) de prueba? Solo se borra lo local — tu cartera real no se toca.'});
+  }
+
+  return campos;
+}
+
 function _ajCampos(panel, v){
   switch(panel){
     case 'zonas':      return _ajCamposZonas(v);
@@ -6971,12 +7069,16 @@ function _ajCampos(panel, v){
     case 'permisos':   return _ajCamposPermisos();
     case 'cuenta':     return _ajCamposCuenta(v);
     case 'rutas':      return _ajCamposRutas();
+    case 'importar':   return _ajCamposImportar(v);
     default:           return [];
   }
 }
 
+const _AJ_IMP_TITULOS_GRUPO = {nuevos:'Nuevos por importar', yaExisten:'Ya existen en tu cartera', revisar:'Nombre parecido — revisar'};
+
 function _ajTituloPanel(panel){
   if(panel==='rutas' && _ajHrDia) return _ajFechaLegible(_ajHrDia);
+  if(panel==='importar' && _ajImpGrupo) return _AJ_IMP_TITULOS_GRUPO[_ajImpGrupo] || 'Detalle';
   return _AJ_TITULOS[panel] || 'Ajustes';
 }
 
@@ -6989,9 +7091,9 @@ function _ajContratoPanel(panel, v){
     // "1" solo cuando de verdad hay un nivel arriba dentro del mismo
     // panel. Con "" la flecha y el botón de atrás cierran sin
     // consultarnos, que es lo que evita que un puente dormido deje al
-    // gestor encerrado. Hoy el único caso con nivel es el detalle de
-    // un día del historial de rutas.
-    subirNivel: (panel==='rutas' && _ajHrDia) ? '1' : ''
+    // gestor encerrado. Dos casos con nivel: el detalle de un día del
+    // historial de rutas, y el detalle de un grupo en Importar.
+    subirNivel: ((panel==='rutas' && _ajHrDia) || (panel==='importar' && _ajImpGrupo)) ? '1' : ''
   };
 }
 
@@ -7000,6 +7102,7 @@ function _ajAbrirPanel(panel){
   _ajPanelActivo=panel;
   _ajMensaje={texto:'',tono:''};
   if(panel==='rutas'){ _ajHrDia=''; _ajHrLista=[]; _ajHrParadas=[]; }
+  if(panel==='importar'){ _ajImpGrupo=''; if(window._impSetModoPrueba) window._impSetModoPrueba(true); }
   AJ.mostrarPanel(_ajContratoPanel(panel, null));
   if(panel==='rutas') _ajCargarRutas();
   if(panel==='permisos') _ajCargarFirebaseDiag();
@@ -7218,11 +7321,17 @@ function _abrirAjustesNativaSiCorresponde(){
       _ajAccion((d&&d.clave)||'', (d&&d.valor)||'', v);
     });
 
-    // "Volver" en el historial de rutas significa subir un nivel, no
-    // cerrar. Quien sabe en qué nivel va es este lado, no Kotlin.
+    // "Volver" en el historial de rutas y en el detalle de un grupo de
+    // Importar significa subir un nivel, no cerrar. Quien sabe en qué
+    // nivel va es este lado, no Kotlin.
     AJ.addListener('ajVolver', ()=>{
       if(_ajPanelActivo==='rutas' && _ajHrDia){
         _ajHrDia=''; _ajHrParadas=[]; _ajDecir('','');
+        _ajActualizarPanel(null);
+        return;
+      }
+      if(_ajPanelActivo==='importar' && _ajImpGrupo){
+        _ajImpGrupo=''; _ajDecir('','');
         _ajActualizarPanel(null);
         return;
       }
@@ -7230,9 +7339,9 @@ function _abrirAjustesNativaSiCorresponde(){
     });
 
     AJ.addListener('ajPanelCerrado', ()=>{
-      _ajPanelActivo=''; _ajHrDia=''; _ajMensaje={texto:'',tono:''};
+      _ajPanelActivo=''; _ajHrDia=''; _ajImpGrupo=''; _ajMensaje={texto:'',tono:''};
       // Al volver del panel, la lista puede haber cambiado (zonas,
-      // permisos, firma): se repinta para que el subtítulo no mienta.
+      // permisos, firma, importar): se repinta para que el subtítulo no mienta.
       window._ajRefrescar();
     });
 
@@ -7282,6 +7391,7 @@ function _ajFilaTocada(clave){
     // ── Paneles nativos ──
     case 'rutas': case 'zonas': case 'plantillas':
     case 'firma': case 'avisos': case 'permisos': case 'cuenta':
+    case 'importar':
       _ajAbrirPanel(clave);
       return;
 
@@ -7291,6 +7401,65 @@ function _ajFilaTocada(clave){
       window._ajRefrescar();
       return;
   }
+}
+
+// ── IMPORTAR CLIENTES (Excel) — puente entre el panel nativo y
+// import-clientes.js. Cada función aquí solo traduce: llama al módulo,
+// traduce el {ok,mensaje} de vuelta a _ajDecir()+_ajActualizarPanel(), y
+// para las de "ver grupo" cambia de nivel dentro del mismo panel. ──
+
+window._ajImpArchivoOnChange = async function(inputEl){
+  _ajDecir('Leyendo archivo…',''); _ajActualizarPanel(null);
+  const r = await window._impArchivoElegido(inputEl);
+  _ajDecir(r.mensaje, r.ok?'ok':'error');
+  _ajActualizarPanel(null);
+};
+
+function _ajImpElegirArchivo(){
+  const el = document.getElementById('imp-excel-input');
+  if(el) el.click();
+}
+
+function _ajImpVerGrupo(grupo){
+  _ajImpGrupo = grupo;
+  _ajDecir('','');
+  _ajActualizarPanel(null);
+}
+
+async function _ajImpImportar(){
+  _ajDecir('Guardando…',''); _ajActualizarPanel(null);
+  const r = await window._impImportarNuevos();
+  _ajDecir(r.mensaje, r.ok?'ok':'error');
+  _ajActualizarPanel(null);
+  window._ajRefrescar();
+}
+
+async function _ajImpExportar(){
+  _ajDecir('Exportando…',''); _ajActualizarPanel(null);
+  const r = await window._impExportarPrueba();
+  _ajDecir(r.mensaje, r.ok?'ok':'error');
+  _ajActualizarPanel(null);
+}
+
+async function _ajImpAplicarReal(){
+  _ajDecir('Aplicando a tu cartera real…',''); _ajActualizarPanel(null);
+  const r = await window._impAplicarPruebaAFirebase();
+  _ajDecir(r.mensaje, r.ok?'ok':'error');
+  _ajActualizarPanel(null);
+  window._ajRefrescar();
+}
+
+function _ajImpBorrarPrueba(){
+  const r = window._impBorrarPruebaAccion();
+  _ajDecir(r.mensaje, 'ok');
+  _ajActualizarPanel(null);
+  window._ajRefrescar();
+}
+
+function _ajImpModoPruebaCambiar(encender){
+  window._impSetModoPrueba(encender);
+  _ajDecir(encender ? 'Modo prueba encendido: nada toca tu cartera real.' : '⚠️ Modo prueba apagado: "Importar" va a escribir directo a Firebase.', encender?'ok':'aviso');
+  _ajActualizarPanel(null);
 }
 
 function _ajAccion(clave, valor, v){
@@ -7317,6 +7486,16 @@ function _ajAccion(clave, valor, v){
     case 'hrDia':          _ajCargarRutaDia(valor); return;
     case 'aviso:manana':
     case 'aviso:noche':    _ajAvisoCambiar(clave, valor==='true', v); return;
+
+    case 'impModoPrueba':    _ajImpModoPruebaCambiar(valor==='true'); return;
+    case 'impElegirArchivo': _ajImpElegirArchivo(); return;
+    case 'impVerNuevos':     _ajImpVerGrupo('nuevos'); return;
+    case 'impVerYaExisten':  _ajImpVerGrupo('yaExisten'); return;
+    case 'impVerRevisar':    _ajImpVerGrupo('revisar'); return;
+    case 'impImportar':      _ajImpImportar(); return;
+    case 'impExportar':      _ajImpExportar(); return;
+    case 'impAplicarReal':   _ajImpAplicarReal(); return;
+    case 'impBorrarPrueba':  _ajImpBorrarPrueba(); return;
   }
 }
 
@@ -7942,6 +8121,7 @@ actualizarCamposPago('f');
 <script type="module" src="ia-directos.js"></script>
 <script type="module" src="centro-envio.js"></script>
 <script type="module" src="fotos-cliente.js"></script>
+<script type="module" src="import-clientes.js"></script>
 <!-- MODAL EDITAR -->
 <div class="overlay hidden" id="edit-overlay" onclick="closeEditModal(event)">
   <div class="modal" style="max-width:600px">
@@ -8051,6 +8231,13 @@ actualizarCamposPago('f');
     <span class="mn-label">Ajustes</span>
   </button>
 </nav>
+
+<!-- Elegir Excel para el panel nativo "Importar clientes" (Ajustes). Oculto
+     a propósito: el panel que lo dispara es Kotlin, no HTML — este input
+     solo necesita existir en el DOM para que su .click() abra el selector
+     de Android. Mismo patrón que los input file de Mensajes Directos. -->
+<input type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+       id="imp-excel-input" style="display:none" onchange="window._ajImpArchivoOnChange(this)">
 
 </div><!-- /app-root -->
 </body>

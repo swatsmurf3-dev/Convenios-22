@@ -210,6 +210,7 @@
 
         <Button
             android:id="@+id/btnGuardarEdicion"
+            style="@style/Widget.AppCompat.Button"
             android:layout_width="match_parent"
             android:layout_height="52dp"
             android:background="@drawable/ns_bg_btn_exito"
