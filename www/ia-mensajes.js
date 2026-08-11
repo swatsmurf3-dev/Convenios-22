@@ -26,6 +26,10 @@ import { validarSalidaIA } from './ia-guardrail.js';
 // actualizar en todo el proyecto — mismo patrón de "una sola fuente de
 // verdad" que ya tenía GEMINI_KEY_WA.
 const GEMINI_PROXY_URL = 'https://jade-toffee-d2238c.netlify.app/.netlify/functions/gemini-proxy';
+// Arma el prompt Y llama a Gemini del lado del servidor. Ver
+// netlify/functions/armar-prompt.mjs. Si esta URL no responde, el
+// teléfono arma el prompt él mismo y usa GEMINI_PROXY_URL de arriba.
+const ARMAR_PROMPT_URL = 'https://jade-toffee-d2238c.netlify.app/.netlify/functions/armar-prompt';
 // Etapa de seguimiento: define cuánta certeza tiene el cobrador sobre si el cliente ya pagó,
 // lo cual determina si el mensaje puede afirmar el impago o debe sonar a pregunta/recordatorio.
 // ── NÚCLEO PURO ──────────────────────────────────────────────────
@@ -512,7 +516,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 11-ago-N · v119 · la funcion de Netlify ya arma el prompt de cobranza importando el MISMO nucleo que el telefono; todavia no se usa desde la app';
+const BUILD_IA = 'build 11-ago-O · v120 · la app ya usa el servidor para armar el prompt y llamar a Gemini en un solo viaje; si no responde en 12s arma el mensaje el telefono';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -899,9 +903,53 @@ window.generarMensajeIA = async function(){
 
   btn.disabled=true; const txtOriginal=btn.textContent; btn.textContent='⏳ Generando…';
   try{
+    // ── SERVIDOR PRIMERO, TELÉFONO COMO RESPALDO ──────────────────
+    // La función de Netlify arma el prompt con el MISMO ia-nucleo.js
+    // que acaba de correr aquí arriba, y llama a Gemini en el mismo
+    // viaje. Que se arme allá es lo que permite corregir una redacción
+    // legal con un despliegue, en vez de con un APK que los tres
+    // gestores tienen que instalar.
+    //
+    // UN SOLO VIAJE DE RED, igual que antes: pedir el prompt y luego
+    // llamar a Gemini por separado habría duplicado las oportunidades
+    // de que algo se corte en la calle.
+    //
+    // Si el servidor no contesta —sin señal, caído, lento— se sigue con
+    // el camino de siempre, que ya está armado aquí arriba y nunca ha
+    // dejado de funcionar. Nadie se queda sin mensaje por un problema
+    // de infraestructura.
+    let data=null, lastErr=null, viaServidor=false;
+    try{
+      const ctrl = new AbortController();
+      const reloj = setTimeout(()=>ctrl.abort(), 12000);   // 12 s y se arma aquí
+      const resS = await fetch(ARMAR_PROMPT_URL, {
+        method:'POST', headers:{'Content-Type':'application/json'}, signal:ctrl.signal,
+        body: JSON.stringify({
+          cliente: c,
+          opciones: {
+            etapa:_iaEtapa, objetivo:_iaObjetivo, tono:_iaTono,
+            solucion:_iaSolucion, extension:_iaExtension,
+            lineas: (lineasCustom>0?lineasCustom:0),
+            incluirMonto: incluirMontoEfectivo,
+            montoManual, atraso: semanasEfectivas,
+            perfil: perfilPago, contexto: _iaContexto,
+            telefono, nombreGestor, firmaTel: firmaTelLinea,
+            horaLimite: horaLimiteLinea
+          },
+          memoria: { noRepetir: bloqueNoRepetir, variedad: bloqueVariedadF }
+        })
+      });
+      clearTimeout(reloj);
+      const js = await resS.json();
+      if(js && js.gemini && !js.gemini.error){ data = js.gemini; viaServidor = true; }
+      else if(js && js.gemini && js.gemini.error) lastErr = js.gemini.error;
+      else if(js && js.error) lastErr = js.error;
+    }catch(e){
+      lastErr = {message:'servidor: '+String((e && e.message) || e)};
+    }
+
     const MODELOS=['gemini-3.1-flash-lite-preview','gemini-2.5-flash'];
-    let data=null, lastErr=null;
-    for(const modelo of MODELOS){
+    for(const modelo of (data ? [] : MODELOS)){
       try{
         const esGemini3 = modelo.startsWith('gemini-3');
         // thinking apagado en ambos modelos: la tarea es redacción directa (no
@@ -941,7 +989,7 @@ window.generarMensajeIA = async function(){
     variedadRegistrarIA('ficha', texto); // memoria GLOBAL de aperturas/cierres (entre clientes)
     const gr=validarSalidaIA(texto,{contexto:'mensajes', permitirCifras:incluirMontoEfectivo, lineasEsperadas:(lineasCustom&&lineasCustom>0)?lineasCustom:0});
     const dbgEl=document.getElementById('ia-debug-linea');
-    if(dbgEl) dbgEl.textContent = `${BUILD_IA} · ${_iaEtapa}/${_iaObjetivo}/${_iaTono} · checkbox monto: ${_iaIncluirMonto?'✓':'✗'} · manual leído: ${montoManual>0?'$'+montoManual:'—'} · semanas: ${semanasEfectivas>0?semanasEfectivas:'—'} · enviado al modelo: ${incluirMontoEfectivo?'monto $'+saldoNum:'SIN monto'} · ${gr.resumen}`;
+    if(dbgEl) dbgEl.textContent = `${BUILD_IA} · ${viaServidor?'servidor':'teléfono'} · ${_iaEtapa}/${_iaObjetivo}/${_iaTono} · checkbox monto: ${_iaIncluirMonto?'✓':'✗'} · manual leído: ${montoManual>0?'$'+montoManual:'—'} · semanas: ${semanasEfectivas>0?semanasEfectivas:'—'} · enviado al modelo: ${incluirMontoEfectivo?'monto $'+saldoNum:'SIN monto'} · ${gr.resumen}`;
     document.getElementById('ia-preview').value=texto;
     document.getElementById('ia-resultado').style.display='block';
     document.getElementById('ia-guardar-msg').textContent='';
