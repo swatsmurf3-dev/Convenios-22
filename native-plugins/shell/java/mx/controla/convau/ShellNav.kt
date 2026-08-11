@@ -67,7 +67,7 @@ object ShellNav {
 
     const val TAB_HOY = "hoy"
     const val TAB_CARTERA = "cartera"
-    const val TAB_NUEVO = "nuevo"
+    const val TAB_MENSAJES = "mensajes"
     const val TAB_AGENDA = "agenda"
     const val TAB_AJUSTES = "ajustes"
 
@@ -93,7 +93,7 @@ object ShellNav {
 
     private fun idDeTab(tab: String): Int = when (tab) {
         TAB_CARTERA -> R.id.shTabCartera
-        TAB_NUEVO -> R.id.shTabNuevo
+        TAB_MENSAJES -> R.id.shTabMensajes
         TAB_AGENDA -> R.id.shTabAgenda
         TAB_AJUSTES -> R.id.shTabAjustes
         else -> R.id.shTabHoy
@@ -101,7 +101,7 @@ object ShellNav {
 
     private fun tabDeId(id: Int): String = when (id) {
         R.id.shTabCartera -> TAB_CARTERA
-        R.id.shTabNuevo -> TAB_NUEVO
+        R.id.shTabMensajes -> TAB_MENSAJES
         R.id.shTabAgenda -> TAB_AGENDA
         R.id.shTabAjustes -> TAB_AJUSTES
         else -> TAB_HOY
@@ -147,16 +147,13 @@ object ShellNav {
         nav.setOnItemSelectedListener { item ->
             val destino = tabDeId(item.itemId)
 
-            // "Nuevo" es una ACCIÓN, no un destino: abre el formulario y
-            // la pestaña marcada debe quedarse donde estaba. Devolver
-            // false le dice al menú que no la marque — si se marcara,
-            // al cerrar el formulario el menú diría "Nuevo" mientras la
-            // pantalla muestra otra cosa.
-            if (destino == TAB_NUEVO) {
-                ShellPlugin.emitirNavegar(destino)
-                if (cerrarAlNavegar) activity.finish()
-                return@setOnItemSelectedListener false
-            }
+            // Ya no hay ninguna pestaña que necesite trato especial.
+            // La excepción anterior existía porque "Nuevo" era una
+            // acción metida en una barra de destinos, y había que
+            // devolver false para que el menú no la marcara. Nuevo
+            // cliente pasó a ser el botón flotante de Hoy y Cartera,
+            // así que los cinco elementos de la barra son ahora lo
+            // mismo: lugares.
 
             if (destino == tabPropia) return@setOnItemSelectedListener true
 

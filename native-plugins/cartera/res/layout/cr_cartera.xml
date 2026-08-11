@@ -39,6 +39,7 @@
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/crToolbar"
+                app:menu="@menu/cr_menu_cartera"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@color/cau_surface"
@@ -308,8 +309,9 @@
 
                 <ImageButton
                     android:id="@+id/crBtnVolverZonas"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
+                        android:padding="6dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:src="@drawable/rt_ic_atras"
                     app:tint="@color/cau_on_surface"
@@ -394,6 +396,24 @@
             android:textColor="@color/cau_on_surface_muted"
             tools:text="Ningún cliente cumple los filtros activos." />
     </LinearLayout>
+
+    <!-- NUEVO CLIENTE — botón flotante, no pestaña.
+         Dar de alta un cliente es una ACCIÓN, y la barra inferior es
+         para destinos. Además queda mejor a la mano: la esquina baja
+         derecha es zona de pulgar, el centro de la barra no.
+         Se ancla sobre el menú para no taparlo. -->
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/crFabNuevo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="88dp"
+        android:contentDescription="Nuevo cliente"
+        android:src="@drawable/sh_ic_nuevo"
+        app:backgroundTint="@color/cau_primary"
+        app:tint="@color/cau_on_primary"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent" />
 
     <!-- El menú nativo. Mismo archivo en todas las pantallas. -->
     <include

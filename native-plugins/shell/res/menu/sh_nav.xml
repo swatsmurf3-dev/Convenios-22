@@ -1,13 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Los 5 destinos acordados. BottomNavigationView admite 5 como
-     máximo, que es exactamente lo que hay: no sobra ni falta ninguno.
-     Ruta, Mensaje, Ficha y Editar NO son pestañas: se abren desde
-     aquí y son pantallas de tarea, donde ocultar el menú sí es lo
-     correcto. -->
+<!-- CINCO DESTINOS. La regla que los define: una pestaña es un LUGAR
+     al que vuelves, no algo que HACES. Ruta, Ficha, Editar y el
+     formulario de Nuevo cliente son tareas — se abren desde aquí,
+     ocupan la pantalla y se cierran.
+
+     "Nuevo" ERA una pestaña y no debía serlo. Se notaba en el código:
+     había que devolver false para que el menú no la marcara, porque
+     al cerrar el formulario el menú se quedaba diciendo "Nuevo"
+     mientras la pantalla mostraba otra cosa. Esa pelea con el
+     componente era la señal. Ahora Nuevo cliente es un botón flotante
+     en Hoy y en Cartera, que además queda más a la mano del pulgar
+     que el centro de la barra.
+
+     Su lugar lo toma "Mensajes", que sí es un destino y que hasta hoy
+     vivía escondido dentro de Ajustes: Centro de envío, mensaje a un
+     número libre, asistente de respuesta, plantillas y firma. Mandar
+     los mensajes del día es trabajo diario, no configuración. -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@+id/shTabHoy"     android:icon="@drawable/sh_ic_hoy"     android:title="Hoy" />
     <item android:id="@+id/shTabCartera" android:icon="@drawable/sh_ic_cartera" android:title="Cartera" />
-    <item android:id="@+id/shTabNuevo"   android:icon="@drawable/sh_ic_nuevo"   android:title="Nuevo" />
+    <item android:id="@+id/shTabMensajes" android:icon="@drawable/sh_ic_mensajes" android:title="Mensajes" />
     <item android:id="@+id/shTabAgenda"  android:icon="@drawable/sh_ic_agenda"  android:title="Agenda" />
     <item android:id="@+id/shTabAjustes" android:icon="@drawable/sh_ic_ajustes" android:title="Ajustes" />
 </menu>

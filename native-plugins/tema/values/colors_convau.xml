@@ -43,7 +43,12 @@
     <color name="cau_on_info">#0C0E0D</color>
     <!-- Vencido, eliminar, destructivo -->
     <color name="cau_peligro">#FF4D4D</color>
-    <color name="cau_on_peligro">#F5F3EF</color>
+    <!-- Tinta OSCURA sobre rojo, no clara. Con #F5F3EF el contraste era
+         2.95:1 y no pasaba el mínimo de 4.5:1 para texto normal — era la
+         única combinación de la paleta que fallaba. Con la tinta oscura
+         sube a 5.92:1. Mismo criterio que on_exito y on_atencion, que ya
+         eran oscuras sobre su color. -->
+    <color name="cau_on_peligro">#0C0E0D</color>
 
     <!-- ═══ Modo Sol — mismo tema, más contraste. Ver ThemeOverlay.ConvAU.Sol ═══ -->
     <color name="cau_sol_background">#000000</color>

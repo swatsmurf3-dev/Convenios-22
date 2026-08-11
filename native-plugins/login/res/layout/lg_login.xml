@@ -118,14 +118,16 @@
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintEnd_toEndOf="parent">
 
-                    <!-- Marca: "Conv·AU" con el punto medio en color primario -->
+                    <!-- Marca. El punto medio y el número del gestor los agrega
+                         LoginSheet.kt: el logotipo es "Vuelta · 02", distinto
+                         para cada gestor. -->
                     <TextView
                         android:id="@+id/lgMarca"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:textAppearance="@style/TextAppearance.ConvAU.HeadlineMedium"
                         android:textColor="@color/cau_on_surface"
-                        android:text="Conv·AU" />
+                        android:text="Vuelta" />
 
                     <TextView
                         android:id="@+id/lgGestor"

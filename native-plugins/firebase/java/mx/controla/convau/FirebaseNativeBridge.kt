@@ -21,19 +21,25 @@ import com.google.firebase.database.ValueEventListener
  * cachee los datos con mala señal. Es el trabajo de fondo que hace
  * posible apagar el WebView el día que ya no haga falta para nada más.
  *
- * ALCANCE DE ESTA ENTREGA, A PROPÓSITO ACOTADO: esta pieza SOLO
- * autentica y hace UNA lectura de solo-conteo sobre `clientes/`, para
- * probar el tubo completo (config -> app -> auth -> lectura protegida
- * por las reglas) de punta a punta sin arriesgar nada que ya funciona.
- * NO escribe en Firebase — todo `push`/`update`/`remove` sigue siendo
- * 100% JS. NO reemplaza el listener de JS sobre `clientes/`, que sigue
- * siendo la única fuente real que alimenta `DB`, `renderHoy`,
- * `renderClientes` y todo lo demás. NO toca `_gemRutaSet`,
- * `_gemRutaParadaUpdate` ni `_gemRutaListen`, las tres funciones
- * protegidas que ya envuelven Firebase del lado de rutas. Cortar
- * cualquiera de esos caminos hacia el lado nativo es la parte de
- * verdad riesgosa de esta migración, y queda para cuando este primer
- * tramo esté confirmado en campo — no antes.
+ * ALCANCE DE ESTE SEGUNDO TRAMO, TAMBIÉN ACOTADO A PROPÓSITO: se
+ * enciende la persistencia en disco (lo único que el SDK Web no puede
+ * hacer y la razón de fondo de toda la migración) y se reconstruye
+ * `clientes/` COMPLETO — pero en modo SOMBRA: el resultado no se le
+ * entrega a nadie, se reduce a huellas y solo sirve para compararlo
+ * contra lo que JS ya tiene. NO escribe en Firebase — todo
+ * `push`/`update`/`remove` sigue siendo 100% JS. NO reemplaza el
+ * listener de JS sobre `clientes/`, que sigue siendo la única fuente
+ * real que alimenta `DB`, `renderHoy`, `renderClientes` y todo lo
+ * demás. NO toca `_gemRutaSet`, `_gemRutaParadaUpdate` ni
+ * `_gemRutaListen`.
+ *
+ * POR QUÉ COMPARAR ANTES DE CAMBIAR LA FUENTE: `DB` alimenta todas las
+ * pantallas y el cálculo de saldos. Si la reconstrucción nativa
+ * difiriera del `snap.val()` del SDK Web aunque fuera en cómo queda un
+ * número, no fallaría una pantalla: fallarían todas a la vez y sin
+ * señal de qué pasó. El tramo que corte el listener de JS hacia el
+ * lado nativo es el de verdad riesgoso, y solo tiene sentido darlo
+ * cuando el espejo lleve tiempo saliendo idéntico en campo.
  *
  * CÓMO SE VERIFICA SIN COMPUTADORA: el resultado de este puente se lee
  * en Ajustes -> Permisos, en el mismo bloque de diagnóstico que ya
@@ -105,10 +111,49 @@ object FirebaseNativeBridge {
     @Volatile private var ultimaLecturaClientes: Long = 0L
     @Volatile private var listenerClientesInstalado: String = ""
 
+    // ── Segundo tramo: espejo de `clientes/` y persistencia ──
+    @Volatile private var persistencia: String = "sin activar"
+    @Volatile private var huellaGlobal: String = ""
+    // Huella por cliente. Se guarda para poder señalar CUÁL difiere
+    // cuando la huella global no coincide: sin esto, un "no coincide"
+    // no se puede investigar sin computadora, que es justo lo que este
+    // proyecto no tiene.
+    private val huellas = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val basesPreparadas = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
+    /**
+     * PERSISTENCIA EN DISCO — la razón de fondo de toda esta migración.
+     *
+     * El SDK Web que usa el WebView NO puede hacer esto: no existe
+     * persistencia en disco para Realtime Database en navegador. Por eso
+     * la app carga hoy un caché a mano en localStorage
+     * (_guardarCacheCartera/_leerCacheCartera) para no dejar la pantalla
+     * vacía con mala señal. El SDK nativo sí la trae, mantenida por el
+     * sistema operativo, y sobrevive a que Android mate el proceso.
+     *
+     * setPersistenceEnabled() REVIENTA si se llama después de haber
+     * usado esa instancia de FirebaseDatabase, así que va aquí, pegado a
+     * la creación de la app y antes de cualquier getReference(), y una
+     * sola vez por gestor. El conjunto de nombres ya preparados existe
+     * porque appPara() se llama varias veces (arranque y login) y la
+     * segunda vez la base ya está en uso.
+     */
+    private fun prepararBase(appLocal: FirebaseApp, gestorId: String) {
+        if (!basesPreparadas.add(gestorId)) return
+        try {
+            FirebaseDatabase.getInstance(appLocal).setPersistenceEnabled(true)
+            persistencia = "activa"
+        } catch (t: Throwable) {
+            // Ya estaba en uso, o ya estaba activada por otra vía. No es
+            // motivo para tumbar nada: la app funciona igual sin caché.
+            persistencia = "no se pudo activar: " + (t.message ?: "?")
+        }
+    }
+
     private fun appPara(context: Context, gestorId: String): FirebaseApp? {
         val cfg = CONFIGS[gestorId] ?: return null
         val nombre = "nativo-$gestorId"
-        return try {
+        val appLocal = try {
             FirebaseApp.getInstance(nombre)
         } catch (_: IllegalStateException) {
             try {
@@ -126,6 +171,8 @@ object FirebaseNativeBridge {
                 null
             }
         }
+        if (appLocal != null) prepararBase(appLocal, gestorId)
+        return appLocal
     }
 
     private fun observarConectividad(database: FirebaseDatabase) {
@@ -145,22 +192,128 @@ object FirebaseNativeBridge {
     }
 
     /**
-     * Lectura de solo-conteo sobre `clientes/`, EN PARALELO a la que ya
-     * hace JS. A propósito no arma el JSON completo del cliente:
-     * probar el tubo (llega o no llega, con cuántos registros) no
-     * necesita reconstruir cada campo, y cada campo de más es una
-     * oportunidad de diferencia sutil frente a lo que JS ya muestra.
-     * Esa reconstrucción completa es trabajo del SIGUIENTE tramo,
-     * cuando este ya esté confirmado en campo.
+     * ESPEJO DE `clientes/` EN MODO SOMBRA — segundo tramo.
+     *
+     * El primer tramo solo contaba registros. Este los reconstruye
+     * COMPLETOS, campo por campo, pero NO se los entrega a nadie: el
+     * resultado se reduce a una huella por cliente y una huella global,
+     * y lo único que sale de aquí son esas huellas. La pantalla la sigue
+     * alimentando el listener de JS sobre `clientes/`, sin un solo
+     * cambio.
+     *
+     * POR QUÉ ASÍ Y NO CAMBIANDO YA LA FUENTE: `DB` alimenta renderHoy,
+     * renderClientes, Cartera, Ruta, Agenda, el motor de mensajes y el
+     * cálculo de saldos. Si la reconstrucción nativa difiere del
+     * `snap.val()` del SDK Web aunque sea en cómo queda un número, no
+     * falla una pantalla: fallan todas a la vez y sin señal de qué pasó.
+     * Comparar primero cuesta una entrega y convierte ese riesgo en un
+     * dato que se lee en Ajustes -> Permisos.
+     *
+     * REGLAS DE NORMALIZACIÓN — tienen que ser IDÉNTICAS a las de
+     * _fbHuellaCliente() en index.html, o la comparación acusaría
+     * diferencias que no existen:
+     *   · campo ausente o nulo -> se omite por completo
+     *   · booleano             -> "true" / "false"
+     *   · número entero        -> dígitos, sin punto decimal
+     *   · número con decimales -> seis decimales, punto como separador
+     *   · texto                -> tal cual
+     *   · objeto o lista       -> "obj:" + cuántos hijos tiene
+     * Lo último es a propósito: el historial de pagos de un cliente
+     * puede traer decenas de entradas y no aporta nada arrastrarlas
+     * completas — lo que importa es detectar si el lado nativo ve el
+     * mismo número de entradas, no repetir su contenido.
      */
+    private fun normalizar(valor: Any?): String? {
+        return when (valor) {
+            null -> null
+            is Boolean -> valor.toString()
+            is Long -> valor.toString()
+            is Int -> valor.toString()
+            is Double -> {
+                if (valor.isNaN() || valor.isInfinite()) "0"
+                // El tope de 9e15 no es decorativo: pasado ese punto JS
+                // ya no puede representar el entero exacto, así que las
+                // dos huellas dejarían de coincidir por un redondeo del
+                // que ninguno de los dos lados tiene la culpa.
+                else if (valor == Math.floor(valor) && Math.abs(valor) < 9.0E15) {
+                    valor.toLong().toString()
+                } else {
+                    // SEIS decimales y no dos: domLat/domLng son
+                    // coordenadas, y con dos decimales (~1.1 km) la
+                    // huella daría por iguales dos ubicaciones que no
+                    // lo son. Con seis, la comparación distingue metros.
+                    String.format(java.util.Locale.US, "%.6f", valor)
+                }
+            }
+            is Map<*, *> -> "obj:" + valor.size
+            is List<*> -> "obj:" + valor.size
+            else -> valor.toString()
+        }
+    }
+
+    private fun huellaDe(clienteSnap: DataSnapshot): String {
+        val campos = sortedMapOf<String, String>()
+        for (campo in clienteSnap.children) {
+            val nombre = campo.key ?: continue
+            val texto = normalizar(campo.value) ?: continue
+            campos[nombre] = texto
+        }
+        val sb = StringBuilder()
+        for ((nombre, texto) in campos) {
+            if (sb.isNotEmpty()) sb.append(';')
+            sb.append(nombre).append('=').append(texto)
+        }
+        return sb.toString()
+    }
+
+    /**
+     * FNV-1a de 32 bits. Se eligió por ser corto de escribir dos veces
+     * (aquí y en JS) sin margen de que las dos versiones se separen —
+     * cualquier hash de librería habría sido imposible de reproducir
+     * igual del lado del WebView. No es criptográfico y no necesita
+     * serlo: solo tiene que cambiar cuando cambien los datos.
+     */
+    private fun fnv1a(texto: String): String {
+        // .toInt() y no un literal negativo escrito a mano: el patrón de
+        // bits queda idéntico a 0x811c9dc5 sin que nadie tenga que
+        // convertirlo mentalmente a complemento a dos y equivocarse.
+        var h = 0x811c9dc5.toInt()
+        for (i in texto.indices) {
+            h = h xor texto[i].code
+            h *= 16777619
+        }
+        return java.lang.Long.toHexString(h.toLong() and 0xFFFFFFFFL).padStart(8, '0')
+    }
+
     private fun observarClientes(gestorId: String, appLocal: FirebaseApp) {
         if (listenerClientesInstalado == gestorId) return
         try {
-            FirebaseDatabase.getInstance(appLocal).getReference("clientes")
-                .addValueEventListener(object : ValueEventListener {
+            val ref = FirebaseDatabase.getInstance(appLocal).getReference("clientes")
+            // keepSynced mantiene el nodo en el caché de disco aunque no
+            // haya ningún listener activo. Es lo que hace que la cartera
+            // esté disponible al abrir la app sin señal, en vez de tener
+            // que esperar a que responda la red.
+            try { ref.keepSynced(true) } catch (_: Throwable) {}
+            ref.addValueEventListener(object : ValueEventListener {
                     override fun onDataChange(snapshot: DataSnapshot) {
                         conteoClientes = snapshot.childrenCount.toInt()
                         ultimaLecturaClientes = System.currentTimeMillis()
+                        try {
+                            val nuevas = sortedMapOf<String, String>()
+                            for (cliente in snapshot.children) {
+                                val clave = cliente.key ?: continue
+                                nuevas[clave] = huellaDe(cliente)
+                            }
+                            val sb = StringBuilder()
+                            for ((clave, huella) in nuevas) {
+                                sb.append(clave).append('{').append(huella).append('}')
+                            }
+                            huellas.clear()
+                            huellas.putAll(nuevas)
+                            huellaGlobal = fnv1a(sb.toString())
+                        } catch (t: Throwable) {
+                            errorAuth = "no se pudo armar el espejo: " + (t.message ?: "?")
+                        }
                     }
                     override fun onCancelled(error: DatabaseError) {
                         errorAuth = "lectura de clientes: " + error.message
@@ -236,6 +389,43 @@ object FirebaseNativeBridge {
         o.put("errorAuth", errorAuth)
         o.put("conteoClientes", conteoClientes)
         o.put("ultimaLecturaClientes", ultimaLecturaClientes)
+        o.put("persistencia", persistencia)
+        o.put("huella", huellaGlobal)
+        return o
+    }
+
+    /**
+     * Las claves que ve el lado nativo, para que JS pueda comparar
+     * conjuntos y decir cuáles sobran o faltan de cada lado.
+     *
+     * Sale como lista y no como el espejo completo a propósito: son
+     * unos pocos kilobytes aunque la cartera tenga cientos de clientes,
+     * mientras que mandar las huellas enteras sería arrastrar el
+     * contenido de toda la cartera por el puente en cada consulta.
+     */
+    fun claves(): JSObject {
+        val arr = org.json.JSONArray()
+        for (clave in huellas.keys.sorted()) arr.put(clave)
+        val o = JSObject()
+        o.put("claves", arr)
+        return o
+    }
+
+    /**
+     * Huella de un puñado de clientes concretos. Es el paso de detalle:
+     * cuando la huella global no coincide pero los conjuntos de claves
+     * sí, JS pide por tandas hasta dar con el cliente que difiere y
+     * enseña las dos huellas lado a lado. Sin esto, un "no coincide"
+     * quedaría en un callejón sin salida — y aquí no hay computadora
+     * con la que salir de él.
+     */
+    fun huellasDe(claves: List<String>): JSObject {
+        val datos = JSObject()
+        for (clave in claves) {
+            datos.put(clave, huellas[clave] ?: "")
+        }
+        val o = JSObject()
+        o.put("huellas", datos)
         return o
     }
 }

@@ -46,6 +46,22 @@ class AjustesSheet : AppCompatActivity() {
     companion object {
         const val EXTRA_ELEMENTOS = "elementosJson"
 
+        /**
+         * ESTA ACTIVITY SIRVE A DOS DESTINOS, no solo a Ajustes.
+         *
+         * "Mensajes" es exactamente la misma forma: un título, secciones
+         * con nombre y filas que llevan a algún lado. Escribir una
+         * segunda Activity idéntica para cambiarle el rótulo habría sido
+         * duplicar el adaptador, el layout y el manejo de eventos para
+         * no ganar nada — el mismo argumento por el que los seis
+         * paneles comparten AjustesPanelSheet.
+         *
+         * Lo único que cambia entre uno y otro es el título y qué
+         * pestaña queda marcada abajo, así que eso es lo que viaja.
+         */
+        const val EXTRA_TITULO = "titulo"
+        const val EXTRA_TAB = "tab"
+
         private var instanciaAbierta: AjustesSheet? = null
 
         fun actualizarSiEstaAbierta(datos: Bundle) {
@@ -91,12 +107,21 @@ class AjustesSheet : AppCompatActivity() {
         lista.layoutManager = LinearLayoutManager(this)
         lista.adapter = adaptador
 
-        ShellNav.instalar(this, ShellNav.TAB_AJUSTES, cerrarAlNavegar = true)
-
         pintar(intent.extras ?: Bundle())
     }
 
     private fun pintar(datos: Bundle) {
+        // Título y pestaña se aplican EN CADA pintada, no solo al crear
+        // la Activity: pasar de Ajustes a Mensajes reutiliza la misma
+        // instancia (ver yaEstaAbierta en el plugin), así que si esto
+        // viviera en onCreate el rótulo se quedaría en el destino
+        // anterior mientras la lista ya mostraría el nuevo.
+        val tab = datos.getString(EXTRA_TAB).takeUnless { it.isNullOrBlank() }
+            ?: ShellNav.TAB_AJUSTES
+        findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.ajToolbar)
+            .title = datos.getString(EXTRA_TITULO).takeUnless { it.isNullOrBlank() } ?: "Ajustes"
+        ShellNav.instalar(this, tab, cerrarAlNavegar = true)
+
         val elementos = try {
             JSONArray(datos.getString(EXTRA_ELEMENTOS) ?: "[]")
         } catch (_: Throwable) {

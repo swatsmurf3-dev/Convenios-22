@@ -294,6 +294,23 @@
         android:scrollbars="none"
         app:layout_behavior="@string/appbar_scrolling_view_behavior" />
 
+    <!-- NUEVO CLIENTE — botón flotante, no pestaña.
+         Dar de alta un cliente es una ACCIÓN, y la barra inferior es
+         para destinos. Además queda mejor a la mano: la esquina baja
+         derecha es zona de pulgar, el centro de la barra no.
+         Se ancla sobre el menú para no taparlo. -->
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/hyFabNuevo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="88dp"
+        android:contentDescription="Nuevo cliente"
+        android:src="@drawable/sh_ic_nuevo"
+        app:backgroundTint="@color/cau_primary"
+        app:tint="@color/cau_on_primary" />
+
     <!-- El menú nativo. Mismo archivo en todas las pantallas. -->
     <include
         layout="@layout/sh_nav"

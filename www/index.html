@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no"/>
-<title>Conv·AU — Cobranza</title>
+<title>Vuelta — Cobranza</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0c0e0d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Conv·AU">
+<meta name="apple-mobile-web-app-title" content="Vuelta">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
@@ -213,7 +213,7 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
       const vistaActiva = document.querySelector('.view.active');
       if (vistaActiva && vistaActiva.id !== 'view-hoy') { window.showView && window.showView('hoy'); return; }
       // 5) Ya en Hoy sin nada abierto: confirmar salida
-      if (confirm('¿Salir de Conv·AU?')) App.exitApp();
+      if (confirm('¿Salir de Vuelta?')) App.exitApp();
     });
   } else {
     console.warn('[permisos] App no está en Capacitor.Plugins; el botón atrás usará el comportamiento por defecto de Android.');
@@ -234,9 +234,15 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
       if (!VISTAS_ATAJO.includes(vista)) return;
       let intentos = 0;
       (function esperarApp() {
-        const login = document.getElementById('login-screen');
-        const listo = window.showView && document.getElementById('view-' + vista)
-                      && login && login.classList.contains('hidden');
+        // CORREGIDO junto con el parpadeo del login: antes la señal de
+        // "la app ya está lista" era que #login-screen tuviera la clase
+        // 'hidden'. Desde que ese elemento NACE oculto (ver su comentario
+        // más abajo), esa comprobación daba verdadero desde el primer
+        // instante y el atajo saltaba a la vista sin que hubiera sesión.
+        // La señal correcta es la misma bandera determinista que ya
+        // escribe onAuthStateChanged.
+        const listo = window.__convauSesion === true
+                      && window.showView && document.getElementById('view-' + vista);
         if (listo) { window.showView(vista); return; }
         if (intentos++ < 60) setTimeout(esperarApp, 250);   // hasta 15 s
       })();
@@ -252,7 +258,7 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
   const Share = P.Share;
   if (Share) {
     window.compartirTexto = async function (texto, titulo) {
-      try { await Share.share({ text: texto, title: titulo || 'Conv·AU', dialogTitle: 'Compartir' }); }
+      try { await Share.share({ text: texto, title: titulo || MARCA, dialogTitle: 'Compartir' }); }
       catch (e) { /* el usuario cerró el share sin elegir nada; no es un error */ }
     };
   } else {
@@ -327,7 +333,7 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
         if (pendientesManana > 0) partes.push(`${pendientesManana} cobro${pendientesManana === 1 ? '' : 's'} programado${pendientesManana === 1 ? '' : 's'}`);
         if (vencidosTotal > 0) partes.push(`${vencidosTotal} vencido${vencidosTotal === 1 ? '' : 's'} en cartera`);
         const body = partes.length ? `Mañana: ${partes.join(' · ')}.` : 'Mañana no tienes cobros programados.';
-        await LocalNotifications.schedule({ notifications: [{ id: 9001, title: 'Conv·AU', body, schedule: { at: proxima } }] });
+        await LocalNotifications.schedule({ notifications: [{ id: 9001, title: MARCA, body, schedule: { at: proxima } }] });
       } catch (e) { console.warn('[notificaciones] no se pudo programar el resumen:', e); }
     };
 
@@ -345,7 +351,7 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
         hoyA20.setHours(20, 0, 0, 0);
         if (hoyA20 <= ahora) return;                   // ya pasaron las 8pm
         const body = `Aún tienes ${pendientesHoy} cliente${pendientesHoy === 1 ? '' : 's'} de hoy sin marcar como visitado.`;
-        await LocalNotifications.schedule({ notifications: [{ id: 9002, title: 'Conv·AU', body, schedule: { at: hoyA20 } }] });
+        await LocalNotifications.schedule({ notifications: [{ id: 9002, title: MARCA, body, schedule: { at: hoyA20 } }] });
       } catch (e) { console.warn('[notificaciones] no se pudo programar el recordatorio:', e); }
     };
 
@@ -355,7 +361,7 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
       if (encender) {
         const ok = (await window.__permisoNotifConcedido()) || (await window.__pedirPermisoNotificaciones());
         if (!ok) {
-          alert('Android no concedió el permiso de notificaciones. Puedes activarlo a mano en Ajustes del sistema → Apps → Conv·AU → Notificaciones.');
+          alert('Android no concedió el permiso de notificaciones. Puedes activarlo a mano en Ajustes del sistema → Apps → Vuelta → Notificaciones.');
           return false;
         }
       }
@@ -1228,12 +1234,12 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
     <div id="sel-gestor-lista"></div>
   </div>
 </div>
-<div id="arranque" role="status" aria-label="Abriendo Conv·AU">
+<div id="arranque" role="status" aria-label="Abriendo Vuelta">
   <div class="arr-boleto">
     <div class="arr-talon" id="arr-talon">··</div>
     <div class="arr-perf"></div>
     <div class="arr-cuerpo">
-      <div class="arr-marca">CONV<em>·</em>AU</div>
+      <div class="arr-marca" id="arr-marca"></div>
       <div class="arr-pie">Controla Mx · Cobranza</div>
       <div class="arr-barra"><i></i></div>
     </div>
@@ -1256,19 +1262,44 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
     arr.classList.add('se-va');
     setTimeout(function(){ arr.remove(); }, 500);
   }
+  // CORREGIDO — "el login HTML se asoma antes que la hoja nativa".
+  // La portada se retiraba por TIEMPO (load + 350 ms), no por estado.
+  // Firebase todavía no había resuelto si hay sesión, así que al
+  // retirarse dejaba a la vista el #login-screen del HTML que estaba
+  // debajo — el boleto viejo — y solo cientos de milisegundos después
+  // llegaba onAuthStateChanged a ocultarlo y abrir la hoja nativa. Ese
+  // hueco ERA el parpadeo.
+  //
+  // Ahora la portada se queda hasta que hay algo real que enseñar:
+  // la app con sesión, la hoja nativa ya pedida, o el login HTML de
+  // respaldo. Quien la retira es window._arranqueQuitar(), llamada
+  // desde esos tres puntos. El tope duro se conserva como red de
+  // seguridad y sube a 12 s porque ahora sí puede tocarle esperar a
+  // Firebase con mala señal; si salta, revela el login HTML para no
+  // dejar la pantalla en negro.
+  window._arranqueQuitar = quitar;
   if(!nativo){ quitar(); return; }              // en web no estorba
-  window.addEventListener('load', function(){ setTimeout(quitar, 350); });
-  setTimeout(quitar, 6000);                     // tope duro: nunca se queda pegada
+  setTimeout(function(){
+    if(quitado) return;
+    if(window.__convauSesion !== true && window._revelarLoginHTML) window._revelarLoginHTML();
+    quitar();
+  }, 12000);
 })();
 </script>
 
 <!-- LOGIN SCREEN -->
-<div id="login-screen">
+<!-- Nace OCULTO a propósito. Antes nacía visible y se veía durante todo
+     el hueco entre que el HTML se pinta y que Firebase resuelve si hay
+     sesión — el parpadeo del boleto viejo antes de la hoja nativa. Quien
+     lo revela es window._revelarLoginHTML(), y solo en los casos en que
+     de verdad toca: navegador sin Capacitor, la hoja nativa no aparece,
+     o el gestor la deslizó para cerrarla. -->
+<div id="login-screen" class="hidden">
   <div class="login-boleto">
     <div class="lb-talon" id="login-talon"><span id="login-talon-num">—</span><span class="lbt-etq">Abordar</span></div>
     <div class="lb-perf"></div>
     <div class="lb-cuerpo">
-      <div class="lb-marca">Conv<em>·</em>AU</div>
+      <div class="lb-marca" id="lb-marca"></div>
       <div class="lb-gestor" id="login-gestor">Acceso privado</div>
       <div class="form-group" style="margin-bottom:12px">
         <label>Correo</label>
@@ -1291,7 +1322,7 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
 
 <div id="loading-screen">
   <div class="spinner"></div>
-  <div class="loading-logo">Conv<em>·</em>AU</div>
+  <div class="loading-logo" id="loading-logo"></div>
   <div class="loading-sub" id="loading-gestor">Cargando cartera…</div>
   <div class="loading-sub" id="loading-msg">Conectando con Firebase…</div>
 </div>
@@ -1302,7 +1333,7 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
   <div class="hdr-brand">
     <span class="hdr-talon" id="hdr-talon">··</span>
     <span class="hdr-tit">
-      <span class="hdr-logo">Conv<em>·</em>AU</span>
+      <span class="hdr-logo" id="hdr-logo"></span>
       <span class="hdr-gestor" id="hdr-gestor">Cartera</span>
     </span>
   </div>
@@ -2237,6 +2268,22 @@ const firebaseConfig = {
 // nada: las reglas exigen auth != null, así que sin la contraseña de ese
 // proyecto no se lee ni un dato.
 // ═══════════════════════════════════════════════════════════════════════
+// ── LA MARCA, EN UN SOLO LUGAR ───────────────────────────────────
+// Antes el nombre estaba escrito a mano en catorce sitios: título de la
+// pestaña, notificaciones, textos de ayuda, cuatro logotipos y el nombre
+// del APK. Cambiarlo obligaba a encontrarlos todos y siempre quedaba
+// alguno viejo. Ahora se cambia aquí y en el nombre del APK del
+// workflow; nada más.
+//
+// POR QUÉ DEJÓ DE SER "Conv·AU": esas eran las iniciales de Angel
+// Ubaldo, y tenía sentido cuando la app era de una sola persona. Con
+// tres gestores, el nombre de uno de ellos en la pantalla de los otros
+// dos es sencillamente incorrecto — y peor si la app se renta a más.
+// La identidad personal ya no vive en el nombre: vive en el TALÓN, el
+// número del boleto, que es distinto para cada gestor y que este
+// sistema ya calculaba sin usarlo para esto.
+const MARCA = 'Vuelta';
+
 const GESTORES = [
   {
     id:'angel', nombre:'Angel Ubaldo', inicial:'AU', num:'01',
@@ -2357,7 +2404,7 @@ try{
 // ── IDENTIDAD POR GESTOR ────────────────────────────────────────────
 // Todo lo que antes decía "Angel Ubaldo" fijo ahora refleja al gestor
 // activo: título de la app, login, encabezado, carga y asistente.
-document.title = 'Conv·AU — ' + _gsel.nombre;
+document.title = MARCA + ' — ' + _gsel.nombre;
 // Si este gestor aún no configuró su firma, se siembra con su nombre
 // para que la IA nunca firme con el nombre de otro gestor.
 if(!(localStorage.getItem('nombreGestor')||'').trim()){
@@ -2365,6 +2412,17 @@ if(!(localStorage.getItem('nombreGestor')||'').trim()){
 }
 function _pintarIdentidadGestor(){
   const set = (id,txt) => { const el=document.getElementById(id); if(el) el.textContent=txt; };
+  // El logotipo lleva el número del gestor: VUELTA · 02. El punto va en
+  // color de marca, como antes, pero ahora separa el producto de la
+  // persona en vez de separar dos iniciales.
+  const marca = (id) => {
+    const el=document.getElementById(id); if(!el) return;
+    el.textContent='';
+    el.appendChild(document.createTextNode(MARCA));
+    const em=document.createElement('em'); em.textContent=' · '; el.appendChild(em);
+    el.appendChild(document.createTextNode(_gsel.num||''));
+  };
+  marca('arr-marca'); marca('lb-marca'); marca('loading-logo'); marca('hdr-logo');
   set('ar-gestor-sub', 'Cartera de ' + _gsel.nombre);
   set('arr-talon', _gsel.num);
   set('login-talon-num', _gsel.num);
@@ -2421,7 +2479,7 @@ window.copiarDiagnosticoPermisos = async function(){
   // en vez de fingir un dato que no se ha leído.
   let firebaseTxt = 'Firebase nativo: (abre Ajustes → Permisos primero para leerlo)';
   try{ if(typeof _ajFirebaseDetalle==='function') firebaseTxt = _ajFirebaseDetalle(); }catch(e){}
-  const texto = `Conv·AU — diagnóstico de permisos
+  const texto = `${MARCA} — diagnóstico de permisos
 Capacitor existe: ${d.capacitorExiste}
 Plataforma: ${d.plataforma}
 Es nativo: ${d.esNativo}
@@ -2430,7 +2488,7 @@ Plugins registrados: ${(d.pluginsRegistrados||[]).join(', ')||'ninguno'}
 Estado cámara: ${est.camara}${est.camaraErrorDetalle?' — '+est.camaraErrorDetalle:''}${est.camaraValorReal?' — valor real: '+est.camaraValorReal:''}
 Estado ubicación: ${est.ubicacion}${est.ubicacionErrorDetalle?' — '+est.ubicacionErrorDetalle:''}
 ${firebaseTxt}`;
-  if(window.compartirTexto){ window.compartirTexto(texto, 'Diagnóstico Conv·AU'); return; }
+  if(window.compartirTexto){ window.compartirTexto(texto, `Diagnóstico ${MARCA}`); return; }
   try{
     await navigator.clipboard.writeText(texto);
     alert('Diagnóstico copiado. Pégalo donde le escribas a Claude.');
@@ -2443,7 +2501,7 @@ window.revisarPermisos = async function(){
   if(window.__pedirPermisoUbicacion) await window.__pedirPermisoUbicacion();
   _pintarPermisosAjustes();
   if((window.__PERMISOS_ESTADO||{}).camara==='negado' || (window.__PERMISOS_ESTADO||{}).ubicacion==='negado'){
-    alert('Android negó algún permiso. Ve a Ajustes del sistema → Apps → Conv·AU → Permisos, y actívalo ahí a mano.');
+    alert('Android negó algún permiso. Ve a Ajustes del sistema → Apps → Vuelta → Permisos, y actívalo ahí a mano.');
   } else if((window.__PERMISOS_ESTADO||{}).camara==='plugin-no-cargo' || (window.__PERMISOS_ESTADO||{}).ubicacion==='plugin-no-cargo'){
     alert('El plugin nativo no quedó registrado. Toca "Copiar diagnóstico" y mándalo para revisarlo.');
   }
@@ -2639,6 +2697,10 @@ onAuthStateChanged(auth, user=>{
     // Usuario autenticado — mostrar app
     document.getElementById('login-screen').classList.add('hidden');
     document.getElementById('app-root').classList.remove('hidden');
+    // Ya hay algo real debajo: la portada de arranque puede irse. Antes
+    // se retiraba sola por tiempo y por eso alcanzaba a verse el login
+    // HTML en el hueco (ver el comentario de _arranqueQuitar).
+    if(window._arranqueQuitar) window._arranqueQuitar();
 
     // Si hay caché y aún no ha llegado la primera respuesta de Firebase,
     // se pinta de una vez con esos datos guardados (probablemente de la
@@ -2779,6 +2841,18 @@ onAuthStateChanged(auth, user=>{
 
 let _listenerLoginExitosoListo = false;
 
+// ── ÚNICO punto que revela el login HTML ─────────────────────────
+// Existe para que revelar el respaldo y retirar la portada de arranque
+// nunca puedan quedar descoordinados: si el HTML se revelara con la
+// portada todavía encima, el gestor vería el boleto de arranque
+// congelado sin poder escribir; si la portada se fuera sin revelar
+// nada, vería la pantalla en negro. Los dos casos ya pasaron.
+window._revelarLoginHTML = function(){
+  const el = document.getElementById('login-screen');
+  if(el) el.classList.remove('hidden');
+  if(window._arranqueQuitar) window._arranqueQuitar();
+};
+
 window.abrirLoginNativoOWeb = function(){
   const LS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LoginSheetPlugin;
   if(LS){
@@ -2803,7 +2877,7 @@ window.abrirLoginNativoOWeb = function(){
       // siempre como respaldo real.
       LS.addListener('loginCancelado', ()=>{
         if(window.__convauSesion === true) return;
-        document.getElementById('login-screen').classList.remove('hidden');
+        window._revelarLoginHTML();
       });
     }
     // mostrarLogin() puede RECHAZAR (WebView no listo, isStateSaved,
@@ -2813,10 +2887,10 @@ window.abrirLoginNativoOWeb = function(){
     try{
       const p = LS.mostrarLogin({gestorId: (window.GESTOR_ACTIVO && window.GESTOR_ACTIVO.id) || ''});
       if(p && typeof p.catch === 'function'){
-        p.catch(()=>{ document.getElementById('login-screen').classList.remove('hidden'); });
+        p.catch(()=>{ window._revelarLoginHTML(); });
       }
     }catch(e){
-      document.getElementById('login-screen').classList.remove('hidden');
+      window._revelarLoginHTML();
     }
     return;
   }
@@ -2883,6 +2957,15 @@ function _abrirLoginNativoAlArrancar(){
   const TOPE_RESPALDO = 20;   // ~3 s: se revela el HTML para no dejar negro
   const TOPE_TOTAL    = 200;  // ~30 s: hasta cuándo se sigue vigilando
 
+  // Fuera del APK no hay ningún plugin que esperar: esperar 3 s aquí
+  // solo servía para dejar la pantalla en negro en el navegador, ahora
+  // que #login-screen nace oculto. La marca is-nativo la pone el mismo
+  // script de arranque que ya distingue APK de navegador.
+  if(!document.body.classList.contains('is-nativo')){
+    window._revelarLoginHTML();
+    return;
+  }
+
   const intentar = ()=>{
     // Si ya hay sesión, esto dejó de importar.
     if(window.__convauSesion === true) return;
@@ -2894,12 +2977,17 @@ function _abrirLoginNativoAlArrancar(){
       // HTML: se vuelve a ocultar antes de abrir la hoja.
       document.getElementById('login-screen').classList.add('hidden');
       window.abrirLoginNativoOWeb();
+      // La portada se retira DESPUÉS de pedir la hoja, no antes: así el
+      // gestor pasa del boleto de arranque a la hoja nativa sin ver el
+      // login HTML de por medio. El retardo cubre el tiempo que Android
+      // tarda en dibujar la hoja encima del WebView.
+      setTimeout(()=>{ if(window._arranqueQuitar) window._arranqueQuitar(); }, 450);
       return;
     }
 
     intentos++;
     if(intentos === TOPE_RESPALDO){
-      document.getElementById('login-screen').classList.remove('hidden');
+      window._revelarLoginHTML();
     }
     if(intentos < TOPE_TOTAL) setTimeout(intentar, 150);
   };
@@ -5718,14 +5806,17 @@ function _menuEsNativo(){
 
 // Pestaña del menú -> vista de siempre. "cartera" entra por dashboard
 // porque esa es la fusión ya acordada (Dashboard + Clientes).
+// "mensajes" no tiene vista HTML propia: es un destino nuevo que solo
+// existe en nativo, y su lista la arma _msgHubElementos() más abajo.
 const _TAB_A_VISTA = {hoy:'hoy', cartera:'dashboard', agenda:'calendario', ajustes:'ajustes'};
-// 'nuevo' NO aparece aquí a propósito: es una acción, no un destino. Si
-// showView('nuevo') marcara esa pestaña, al cerrar el formulario el menú
-// seguiría diciendo "Nuevo" con otra pantalla enfrente.
 const _VISTA_A_TAB = {hoy:'hoy', dashboard:'cartera', clientes:'cartera', calendario:'agenda', ajustes:'ajustes'};
 
 window.navegarA = function(tab){
+  // Nuevo cliente dejó de ser pestaña y pasó a botón flotante, pero
+  // sigue entrando por aquí: los atajos de Android (convau://nuevo) y
+  // el menú HTML del navegador lo siguen llamando así.
   if(tab==='nuevo'){ window.abrirNuevoCliente(); return; }
+  if(tab==='mensajes'){ window.abrirHubMensajes(); return; }
   const vista = _TAB_A_VISTA[tab];
   if(vista) window.showView(vista);
 };
@@ -5945,6 +6036,8 @@ function _abrirHoyNativaSiCorresponde(){
     HS.addListener('cobrarCliente', d=>{ window.cobroRapido(d.clienteId); });
     HS.addListener('verFichaCliente', d=>{ window.openModal(d.clienteId); });
     HS.addListener('iniciarRuta', ()=>{ window.iniciarRutaNativa(); });
+    // El botón flotante que reemplazó a la pestaña "Nuevo".
+    HS.addListener('nuevoCliente', ()=>{ window.abrirNuevoCliente(); });
     HS.addListener('verVencidos', ()=>{ window.showView('dashboard'); window.filtrarVencidosDash(); });
     HS.addListener('buscarHoy', d=>{
       hoyBusqueda=(d&&d.texto||'').trim().toLowerCase();
@@ -6146,6 +6239,11 @@ function _abrirAgendaNativaSiCorresponde(){
   if(!_agendaListenersNativosListos){
     _agendaListenersNativosListos=true;
 
+    // Menú de la barra superior de Agenda.
+    AS.addListener('accionAgenda', d=>{
+      if(((d&&d.clave)||'')!=='rutas') return;
+      _ajAbrirPanel('rutas');
+    });
     AS.addListener('agendaDia', d=>{
       if(!d||!d.fechaKey) return;
       calSelectedDate=_calFromKey(d.fechaKey);
@@ -6658,10 +6756,11 @@ window.abrirMensajeLibre=function(){ return _msgAbrirNativa('libre','cobrar'); }
 //   · Asistente de respuesta -> pantalla Mensaje, propósito "responder"
 // Los dos viven ahí desde la pieza #5. La fila lleva a donde ya está
 // la herramienta en vez de mantener una segunda copia.
-//   · Centro de envío        -> sigue siendo HTML (falta su parte B).
-// Esa fila CIERRA la Activity nativa para descubrir el WebView que
-// quedó debajo, y al cerrar el panel se vuelve a abrir la nativa. Sin
-// eso, el panel se pintaría bajo la Activity y no se vería nunca.
+// El Centro de envío TAMBIÉN dejó de ser HTML: es un panel de esquema
+// como los demás, solo que sus campos los arma centro-envio.js en vez
+// de este bloque, porque dependen de la cartera del día y del avance de
+// envío y no de una preferencia guardada. Con eso ya no queda ninguna
+// fila que obligue a cerrar la Activity para descubrir el WebView.
 //
 // LOS confirm() SE VOLVIERON DIÁLOGOS NATIVOS, y no por estética: la
 // Activity está ENCIMA del WebView, así que un confirm() del navegador
@@ -6678,7 +6777,6 @@ function _ajEsNativa(){ return !!_ajPlug(); }
 let _ajAbierta=false, _ajListenersListos=false;
 let _ajPanelActivo='', _ajMensaje={texto:'',tono:''};
 let _ajHrDia='', _ajHrLista=[], _ajHrParadas=[];
-let _ajVolverTrasPanelHtml=false;
 
 // ── SUBTÍTULOS VIVOS ──────────────────────────────────────────────
 // Cada uno lee de donde ya vive el dato. Ninguno guarda una copia.
@@ -6686,6 +6784,27 @@ let _ajVolverTrasPanelHtml=false;
 function _ajSubGestor(){
   const g = window.GESTOR_ACTIVO;
   return g ? ('Cartera de ' + g.nombre) : '—';
+}
+
+// El subtítulo dice si hay avance de hoy sin terminar. Un panel que
+// guarda progreso y no lo anuncia desde fuera obliga a entrar a
+// revisar, que es justo lo que una lista de ajustes debe evitar.
+function _ajSubEnvio(){
+  try{
+    const raw = localStorage.getItem('smsProgreso_' + new Date().toLocaleDateString('es-MX'));
+    if(raw){
+      const d = JSON.parse(raw);
+      const orden = Array.isArray(d.orden) ? d.orden : [];
+      const enviados = Array.isArray(d.enviados) ? d.enviados : [];
+      if(orden.length){
+        const hechos = orden.filter(k=>enviados.indexOf(k)>=0).length;
+        return hechos >= orden.length
+          ? `Listo: ${orden.length} enviados hoy`
+          : `Avance de hoy: ${hechos} de ${orden.length} enviados`;
+      }
+    }
+  }catch(e){}
+  return 'Genera y envía los pendientes de hoy, uno por uno';
 }
 
 function _ajSubZonas(){
@@ -6741,16 +6860,156 @@ function _ajPermisosDetalle(){
 // para revisar cuando algo se quiera confirmar, no algo que deba
 // calcularse en cada arranque de la app.
 let _ajFirebaseDiag = null;
+let _ajFbComparacion = null;
+
+// ── Huella de un cliente, IDÉNTICA a la de FirebaseNativeBridge.kt ──
+// Las dos implementaciones tienen que producir exactamente la misma
+// cadena o la comparación acusaría diferencias inventadas. Si alguna
+// vez se toca una, se toca la otra en el mismo cambio:
+//   · campo ausente o nulo -> se omite
+//   · booleano             -> "true" / "false"
+//   · número entero        -> dígitos, sin punto
+//   · número con decimales -> seis decimales, punto como separador
+//   · texto                -> tal cual
+//   · objeto o lista       -> "obj:" + cuántos hijos
+function _fbNormalizar(v){
+  if(v===null || v===undefined) return null;
+  if(typeof v === 'boolean') return v ? 'true' : 'false';
+  if(typeof v === 'number'){
+    if(!isFinite(v)) return '0';
+    // Mismo tope de 9e15 que del lado de Kotlin, por el mismo motivo:
+    // más allá de ahí JS ya no representa el entero exacto.
+    if(Number.isInteger(v) && Math.abs(v) < 9e15) return String(v);
+    // Seis decimales: con dos, domLat/domLng quedarían redondeadas a
+    // más de un kilómetro y la huella no vería la diferencia.
+    return v.toFixed(6);
+  }
+  if(typeof v === 'object') return 'obj:' + (Array.isArray(v) ? v.length : Object.keys(v).length);
+  return String(v);
+}
+
+function _fbHuellaCliente(c){
+  if(!c || typeof c !== 'object') return '';
+  const partes = [];
+  for(const nombre of Object.keys(c).sort()){
+    const texto = _fbNormalizar(c[nombre]);
+    if(texto === null) continue;
+    partes.push(nombre + '=' + texto);
+  }
+  return partes.join(';');
+}
+
+// FNV-1a de 32 bits. Math.imul es lo que hace que la multiplicación
+// desborde igual que un Int de Kotlin; sin él, JS pasaría a coma
+// flotante y las dos huellas nunca coincidirían.
+function _fbFnv1a(texto){
+  let h = 0x811c9dc5;
+  for(let i=0;i<texto.length;i++){
+    h = (h ^ texto.charCodeAt(i)) >>> 0;
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h.toString(16).padStart(8,'0');
+}
+
+function _fbEspejoJs(){
+  const claves = Object.keys(DB||{}).sort();
+  const huellas = {};
+  let junto = '';
+  for(const k of claves){
+    const h = _fbHuellaCliente(DB[k]);
+    huellas[k] = h;
+    junto += k + '{' + h + '}';
+  }
+  return {claves, huellas, huella:_fbFnv1a(junto)};
+}
 
 async function _ajCargarFirebaseDiag(){
   const FN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.FirebaseNativePlugin;
   if(!FN){ _ajFirebaseDiag = {faltaPlugin:true}; _ajActualizarPanel(null); return; }
+  _ajFbComparacion = null;
   try{
     _ajFirebaseDiag = await FN.diagnostico();
   }catch(e){
     _ajFirebaseDiag = {error:(e&&e.message)||'no se pudo leer'};
+    _ajActualizarPanel(null);
+    return;
   }
-  _ajActualizarPanel(null);
+  _ajActualizarPanel(null);   // se pinta lo básico sin esperar el resto
+
+  // ── Comparación en modo sombra ──
+  // Solo se hace trabajo extra cuando las huellas NO coinciden: si
+  // coinciden, el espejo nativo es idéntico al de JS y no hay nada que
+  // investigar. Esa es toda la gracia de comparar por huella en vez de
+  // traerse la cartera completa por el puente cada vez.
+  try{
+    const js = _fbEspejoJs();
+    const huellaNativa = _ajFirebaseDiag.huella || '';
+    if(!huellaNativa){ return; }
+    if(huellaNativa === js.huella){
+      _ajFbComparacion = {igual:true, total:js.claves.length};
+      _ajActualizarPanel(null);
+      return;
+    }
+
+    // Difieren: primero por conjunto de claves, que es la causa más
+    // probable (reglas, un gestor distinto, o una lectura a medias).
+    const r = await FN.claves();
+    const nativas = Array.isArray(r && r.claves) ? r.claves : [];
+    const setNat = new Set(nativas), setJs = new Set(js.claves);
+    const faltanEnNativo = js.claves.filter(k=>!setNat.has(k));
+    const sobranEnNativo = nativas.filter(k=>!setJs.has(k));
+
+    if(faltanEnNativo.length || sobranEnNativo.length){
+      _ajFbComparacion = {igual:false, motivo:'claves',
+        total:js.claves.length, totalNativo:nativas.length,
+        faltan:faltanEnNativo.slice(0,5), sobran:sobranEnNativo.slice(0,5),
+        nFaltan:faltanEnNativo.length, nSobran:sobranEnNativo.length};
+      _ajActualizarPanel(null);
+      return;
+    }
+
+    // Mismas claves, distinto contenido: se busca por tandas cuál
+    // difiere. Se corta en el primero — con uno basta para ver la regla
+    // que no cuadra, y seguir buscando solo alarga la espera.
+    const TANDA = 60;
+    let hallado = null;
+    for(let i=0; i<js.claves.length && !hallado; i+=TANDA){
+      const tanda = js.claves.slice(i, i+TANDA);
+      const resp = await FN.huellas({clavesJson:JSON.stringify(tanda)});
+      const hs = (resp && resp.huellas) || {};
+      for(const k of tanda){
+        if((hs[k]||'') !== js.huellas[k]){
+          hallado = {clave:k, nativa:hs[k]||'(vacía)', js:js.huellas[k]};
+          break;
+        }
+      }
+    }
+    _ajFbComparacion = {igual:false, motivo:'contenido',
+      total:js.claves.length, ejemplo:hallado};
+    _ajActualizarPanel(null);
+  }catch(e){
+    _ajFbComparacion = {igual:false, motivo:'error', detalle:(e&&e.message)||'falló la comparación'};
+    _ajActualizarPanel(null);
+  }
+}
+
+function _ajFbComparacionTexto(){
+  const c=_ajFbComparacion;
+  if(!c) return '\nEspejo: comparando…';
+  if(c.igual) return '\nEspejo: ✓ idéntico al de JS en los ' + c.total + ' clientes';
+  if(c.motivo==='claves'){
+    let t = '\nEspejo: ⚠️ distinto — JS ve ' + c.total + ' clientes y el nativo ' + c.totalNativo;
+    if(c.nFaltan) t += '\n  Le faltan al nativo (' + c.nFaltan + '): ' + c.faltan.join(', ');
+    if(c.nSobran) t += '\n  Le sobran al nativo (' + c.nSobran + '): ' + c.sobran.join(', ');
+    return t;
+  }
+  if(c.motivo==='contenido'){
+    if(!c.ejemplo) return '\nEspejo: ⚠️ la huella global difiere pero ningún cliente por separado difiere (revisar el orden de las claves).';
+    return '\nEspejo: ⚠️ mismas claves, distinto contenido. Primer cliente que difiere: ' + c.ejemplo.clave +
+           '\n  nativo: ' + c.ejemplo.nativa +
+           '\n  JS:     ' + c.ejemplo.js;
+  }
+  return '\nEspejo: no se pudo comparar — ' + (c.detalle||'');
 }
 
 function _ajFirebaseDetalle(){
@@ -6765,7 +7024,9 @@ function _ajFirebaseDetalle(){
   return 'Firebase nativo (' + gestor + ')' +
     '\nConexión: ' + (d.conectado?'conectado':'sin conexión') +
     '\nSesión nativa: ' + (d.autenticado?'iniciada':'no iniciada' + (d.errorAuth?' — '+d.errorAuth:'')) +
-    '\nClientes leídos: ' + (conteoNativo!=null?conteoNativo:'—') + coincide;
+    '\nCaché en disco: ' + (d.persistencia || '—') +
+    '\nClientes leídos: ' + (conteoNativo!=null?conteoNativo:'—') + coincide +
+    _ajFbComparacionTexto();
 }
 
 function _ajPermisosDiag(){
@@ -6789,26 +7050,22 @@ function _ajElementos(){
   const sec = t => el.push({tipo:'seccion', titulo:t});
   const fila = o => el.push(Object.assign({tipo:'fila', navega:true, tocable:true}, o));
 
+  // Importar, Reportes e Historial de rutas se fueron al menú de la
+  // barra superior de su propia pantalla: los dos primeros a Cartera,
+  // el tercero a Agenda. Estaban aquí porque ninguna pantalla tenía
+  // menú superior y no había otro lugar donde ponerlos, no porque
+  // fueran configuración. Dejar una copia aquí habría sido peor que no
+  // moverlas: dos caminos al mismo sitio enseñan que la app no tiene un
+  // lugar para cada cosa.
+
   sec('Cartera');
-  fila({clave:'reportes', icono:'reportes', titulo:'Reportes y tabla completa',
-        sub:'Todos los cobros, filtros y KPIs generales'});
-  fila({clave:'importar', icono:'importar', titulo:'Importar clientes (Excel)',
-        sub:_ajSubImportar()});
-  fila({clave:'rutas', icono:'rutas', titulo:'Historial de rutas',
-        sub:'Cómo hiciste tu ruta en días anteriores'});
   fila({clave:'zonas', icono:'zonas', titulo:'Gestionar zonas', sub:_ajSubZonas()});
 
-  sec('Mensajes');
-  fila({clave:'directos', icono:'directo', titulo:'Mensaje a un número libre',
-        sub:'Para alguien que no está en tu cartera'});
-  fila({clave:'responder', icono:'responder', titulo:'Asistente de respuesta',
-        sub:'Responde al cliente con respaldo legal'});
-  fila({clave:'envio', icono:'envio', titulo:'Centro de envío de WhatsApp',
-        sub:'Genera y envía los pendientes de hoy, uno por uno'});
-  fila({clave:'plantillas', icono:'plantillas', titulo:'Plantillas de WhatsApp',
-        sub:'Bienvenida, recordatorio, vencido, gracias'});
-  fila({clave:'firma', icono:'firma', titulo:'Firma y contacto',
-        sub:'Nombre y teléfonos que agrega la IA'});
+  // Las cinco filas de mensajes se fueron a su propio destino, la
+  // pestaña Mensajes. Estaban aquí por falta de lugar, no por ser
+  // configuración: mandar los mensajes del día es la tarea más
+  // frecuente de la jornada y estaba enterrada dos niveles adentro de
+  // Ajustes. Ver _msgHubElementos().
 
   sec('Este teléfono');
   fila({clave:'avisos', icono:'avisos', titulo:'Avisos',
@@ -6831,13 +7088,65 @@ function _ajElementos(){
   return el;
 }
 
-function _ajContrato(){ return {elementosJson: JSON.stringify(_ajElementos())}; }
+function _ajContrato(){
+  return {elementosJson: JSON.stringify(_ajElementos()), titulo:'Ajustes', tab:'ajustes'};
+}
+
+// ══════════════════════════════════════════════════════════════════
+// HUB DE MENSAJES — destino propio, ya no un rincón de Ajustes
+// ══════════════════════════════════════════════════════════════════
+// Misma Activity de lista que Ajustes, con otro título y otra pestaña
+// marcada (ver EXTRA_TITULO/EXTRA_TAB en AjustesSheet.kt). Las filas
+// llevan a las mismas herramientas de siempre: no se movió ni una línea
+// de lógica, solo la puerta por la que se entra.
+//
+// El orden no es alfabético ni el que traían en Ajustes: va de lo más
+// frecuente a lo menos. El Centro de envío se usa a diario; la firma se
+// toca una vez y no se vuelve a mirar.
+function _msgHubElementos(){
+  const el=[];
+  const sec = t => el.push({tipo:'seccion', titulo:t});
+  const fila = f => el.push(Object.assign({tipo:'fila', navega:true, tocable:true}, f));
+
+  sec('La jornada');
+  fila({clave:'envio', icono:'envio', titulo:'Centro de envío de WhatsApp',
+        sub:_ajSubEnvio()});
+
+  sec('Uno a uno');
+  fila({clave:'directos', icono:'directo', titulo:'Mensaje a un número libre',
+        sub:'Para alguien que no está en tu cartera'});
+  fila({clave:'responder', icono:'responder', titulo:'Asistente de respuesta',
+        sub:'Responde al cliente con respaldo legal'});
+
+  sec('Cómo se escriben');
+  fila({clave:'plantillas', icono:'plantillas', titulo:'Plantillas de WhatsApp',
+        sub:'Bienvenida, recordatorio, vencido, gracias'});
+  fila({clave:'firma', icono:'firma', titulo:'Firma y contacto',
+        sub:'Nombre y teléfonos que agrega la IA'});
+
+  return el;
+}
+
+function _msgHubContrato(){
+  return {elementosJson: JSON.stringify(_msgHubElementos()), titulo:'Mensajes', tab:'mensajes'};
+}
+
+// Qué lista está en pantalla. La misma Activity sirve a las dos, así que
+// hay que saberlo para repintar la correcta cuando Firebase avise.
+let _ajDestino = 'ajustes';
+
+window.abrirHubMensajes = function(){
+  const AJ=_ajPlug();
+  if(!AJ){ window.showView('ajustes'); return; }
+  _ajDestino = 'mensajes';
+  _abrirListaNativa(_msgHubContrato());
+};
 
 /** Repinta la lista si está abierta. La usan los listeners de Firebase. */
 window._ajRefrescar = function(){
   const AJ=_ajPlug();
   if(!AJ || !_ajAbierta) return;
-  AJ.actualizarAjustes(_ajContrato());
+  AJ.actualizarAjustes(_ajDestino==='mensajes' ? _msgHubContrato() : _ajContrato());
 };
 
 /**
@@ -6862,7 +7171,8 @@ window._ajRefrescarPanelZonas = function(){
 const _AJ_TITULOS = {
   zonas:'Gestionar zonas', plantillas:'Plantillas de WhatsApp',
   firma:'Firma y contacto', avisos:'Avisos', permisos:'Permisos',
-  cuenta:'Mi cuenta', rutas:'Historial de rutas', importar:'Importar clientes (Excel)'
+  cuenta:'Mi cuenta', rutas:'Historial de rutas', importar:'Importar clientes (Excel)',
+  envio:'Centro de envío'
 };
 
 const _AJ_VARIABLES = [
@@ -7113,6 +7423,10 @@ function _ajCampos(panel, v){
     case 'cuenta':     return _ajCamposCuenta(v);
     case 'rutas':      return _ajCamposRutas();
     case 'importar':   return _ajCamposImportar(v);
+    // El Centro de envío arma su propio esquema en centro-envio.js: es
+    // el único panel cuyos campos dependen de la cartera del día y del
+    // avance de envío, no de una preferencia guardada.
+    case 'envio':      return window._smsCamposNativos ? window._smsCamposNativos() : [];
     default:           return [];
   }
 }
@@ -7156,6 +7470,7 @@ function _ajAbrirPanel(panel){
       });
     }
   }
+  if(panel==='envio' && window._smsPrepararNativo) window._smsPrepararNativo();
   AJ.mostrarPanel(_ajContratoPanel(panel, null));
   if(panel==='rutas') _ajCargarRutas();
   if(panel==='permisos') _ajCargarFirebaseDiag();
@@ -7167,6 +7482,30 @@ function _ajActualizarPanel(v){
 }
 
 function _ajDecir(texto, tono){ _ajMensaje={texto:texto||'', tono:tono||''}; }
+
+// ── Puentes para centro-envio.js ─────────────────────────────────
+// Ese módulo es el único panel que se pinta desde fuera de este bloque,
+// así que necesita las dos formas de actualizar: la completa y la barata.
+
+// Repintado completo: cambia el mensaje y vuelve a mandar el esquema.
+window._ajRepintarPanel = function(texto, tono){
+  _ajDecir(texto, tono);
+  _ajActualizarPanel(null);
+};
+
+// Solo la franja de resultado, sin volver a pintar un campo. Es lo que
+// permite avisar "generando 7 de 24" sin destruir y recrear veinticuatro
+// cajas de texto por cada mensaje generado — ver EXTRA_SOLO_MENSAJE en
+// AjustesPanelSheet.kt.
+window._ajAvisoRapido = function(texto, tono){
+  const AJ=_ajPlug(); if(!AJ || !_ajPanelActivo) return;
+  _ajDecir(texto, tono);
+  AJ.actualizarPanel({
+    panel:_ajPanelActivo,
+    mensajeJson:JSON.stringify(_ajMensaje),
+    soloMensaje:'1'
+  });
+};
 
 function _ajFechaLegible(fk){
   return fk.slice(6,8) + '/' + fk.slice(4,6) + '/' + fk.slice(0,4);
@@ -7347,7 +7686,7 @@ async function _ajPermisosPedir(){
   _pintarPermisosAjustes();
   const st = window.__PERMISOS_ESTADO || {};
   if(st.camara==='negado' || st.ubicacion==='negado')
-    _ajDecir('Android negó algún permiso. Ve a Ajustes del sistema → Apps → Conv·AU → Permisos y actívalo ahí a mano.','error');
+    _ajDecir('Android negó algún permiso. Ve a Ajustes del sistema → Apps → Vuelta → Permisos y actívalo ahí a mano.','error');
   else if(st.camara==='plugin-no-cargo' || st.ubicacion==='plugin-no-cargo')
     _ajDecir('El plugin nativo no quedó registrado. Comparte el diagnóstico para revisarlo.','error');
   else if(st.camara==='concedido' && st.ubicacion==='concedido')
@@ -7360,6 +7699,15 @@ async function _ajPermisosPedir(){
 // ── APERTURA Y LISTENERS ──────────────────────────────────────────
 
 function _abrirAjustesNativaSiCorresponde(){
+  _ajDestino = 'ajustes';
+  _abrirListaNativa(_ajContrato());
+}
+
+// Abre la Activity de lista con el contrato que se le dé. Los dos
+// destinos (Ajustes y Mensajes) comparten Activity, adaptador y
+// listeners: lo único que cambia es qué filas se mandan, el título y
+// qué pestaña queda marcada abajo.
+function _abrirListaNativa(contrato){
   const AJ=_ajPlug();
   if(!AJ) return;
 
@@ -7409,7 +7757,7 @@ function _abrirAjustesNativaSiCorresponde(){
   }
 
   _ajAbierta=true;
-  AJ.mostrarAjustes(_ajContrato());
+  AJ.mostrarAjustes(contrato);
 }
 
 function _ajFilaTocada(clave){
@@ -7422,20 +7770,20 @@ function _ajFilaTocada(clave){
       window.showView('dashboard');
       return;
 
-    // Mensaje se abre ENCIMA de Ajustes a propósito: al terminar, el
-    // botón de atrás regresa aquí en vez de dejar al gestor en el
-    // WebView sin saber de dónde salió.
+    // Mensaje se abre ENCIMA de la lista a propósito: al terminar, el
+    // botón de atrás regresa a donde el gestor venía — hoy el hub de
+    // Mensajes — en vez de dejarlo en el WebView sin saber de dónde
+    // salió.
     case 'directos':  _msgAbrirNativa('libre','cobrar');    return;
     case 'responder': _msgAbrirNativa('libre','responder'); return;
 
-    // ── Fila que todavía vive en el HTML ──
-    // El Centro de envío es la parte B de la pieza #5 y sigue siendo
-    // un panel del WebView. Hay que quitar la Activity de encima para
-    // que se vea, y volver a ponerla cuando el panel se cierre.
+    // ── Centro de envío: ya es nativo ──
+    // Antes esta fila cerraba la Activity para descubrir el WebView y
+    // abrir el panel HTML debajo. Desde que el Centro de envío es un
+    // panel de esquema como los demás, no hay nada que descubrir: se
+    // abre igual que Plantillas o Firma.
     case 'envio':
-      _ajVolverTrasPanelHtml=true;
-      AJ.cerrarAjustes();
-      setTimeout(()=>{ window.abrirPanelAjustes('sms'); }, 120);
+      _ajAbrirPanel('envio');
       return;
 
     // ── Cambio de gestor: ya se confirmó en el diálogo nativo ──
@@ -7507,6 +7855,21 @@ async function _ajImpAplicarReal(){
   _ajDecir(r.mensaje, r.ok?'ok':'error');
   _ajActualizarPanel(null);
   window._ajRefrescar();
+  // El momento de deshacer una importación es JUSTO al terminarla, que
+  // es cuando uno se da cuenta de que se equivocó de archivo. Hasta
+  // ahora eso vivía únicamente como una fila permanente del panel, y
+  // había que ir a buscarla. La fila SE QUEDA — es la red de seguridad
+  // para más tarde, y ya salvó una importación de García desde otro
+  // teléfono — pero ahora además hay un aviso con la acción a la mano.
+  if(r.ok) _ajAvisar('Importación aplicada.', 'Deshacer', 'impDeshacerUltima');
+}
+
+// Franja de aviso de Android, con una sola acción. Ver avisar() en
+// AjustesSheetPlugin.kt.
+function _ajAvisar(texto, accion, claveAccion){
+  const AJ=_ajPlug(); if(!AJ || !AJ.avisar) return;
+  AJ.avisar({texto:texto||'', accion:accion||'', claveAccion:claveAccion||'',
+             panel:_ajPanelActivo||'', largo:!!accion});
 }
 
 function _ajImpBorrarPrueba(){
@@ -7514,6 +7877,7 @@ function _ajImpBorrarPrueba(){
   _ajDecir(r.mensaje, 'ok');
   _ajActualizarPanel(null);
   window._ajRefrescar();
+  _ajAvisar('Prueba borrada. Tu cartera real no se tocó.', '', '');
 }
 
 async function _ajImpDeshacerUltima(){
@@ -7534,6 +7898,13 @@ function _ajImpModoPruebaCambiar(encender){
 }
 
 function _ajAccion(clave, valor, v){
+  // Las acciones del Centro de envío las resuelve su propio módulo: es
+  // el dueño del estado de envío (selección, mensajes, avance) y no
+  // tiene sentido duplicar aquí ese enrutamiento.
+  if(clave.indexOf('sms')===0 && window._smsAccionNativa){
+    window._smsAccionNativa(clave, valor, v);
+    return;
+  }
   switch(clave){
     case 'zonaAgregar':        _ajZonaAgregar(v); return;
     case 'zonaBorrar':         _ajZonaBorrar(valor, v); return;
@@ -7573,18 +7944,14 @@ function _ajAccion(clave, valor, v){
 }
 
 /**
- * Regreso a la pantalla nativa después de un panel que todavía es
- * HTML. Se envuelve la función de siempre en vez de modificarla: la
- * original sigue intacta y sirviendo a la versión web.
+ * QUEDÓ SIN USO al volverse nativo el Centro de envío, que era el
+ * último panel que obligaba a cerrar la Activity para descubrir el
+ * WebView de abajo. Se retiró la envoltura de cerrarPanelAjustes():
+ * dejarla puesta significaba mantener un desvío que ya no se dispara
+ * nunca y que el siguiente que leyera este archivo tendría que
+ * descartar a mano. La función original de la versión web sigue
+ * intacta, que es lo único que este bloque protegía.
  */
-const _ajCerrarPanelHtmlOriginal = window.cerrarPanelAjustes;
-window.cerrarPanelAjustes = function(nombre){
-  if(typeof _ajCerrarPanelHtmlOriginal==='function') _ajCerrarPanelHtmlOriginal(nombre);
-  if(_ajVolverTrasPanelHtml){
-    _ajVolverTrasPanelHtml=false;
-    _abrirAjustesNativaSiCorresponde();
-  }
-};
 
 
 // ── Contrato de datos hacia RutaSheetPlugin — ver el comentario largo
@@ -7842,6 +8209,14 @@ function _abrirCarteraNativaSiCorresponde(modoInicial){
 
   if(!_carteraListenersNativosListos){
     _carteraListenersNativosListos = true;
+    // El botón flotante que reemplazó a la pestaña "Nuevo".
+    CS.addListener('nuevoCliente', ()=>{ window.abrirNuevoCliente(); });
+    // Menú de la barra superior de Cartera.
+    CS.addListener('accionCartera', d=>{
+      const clave=(d&&d.clave)||'';
+      if(clave==='reportes'){ CS.cerrarCartera(); window.showView('dashboard'); return; }
+      if(clave==='importar'){ _ajAbrirPanel('importar'); return; }
+    });
     CS.addListener('verFichaCliente', (datos)=>{
       window.openModal(datos.clienteId);
     });

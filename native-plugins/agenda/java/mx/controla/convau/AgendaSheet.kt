@@ -130,6 +130,18 @@ class AgendaSheet : AppCompatActivity() {
 
         // El menú nativo. Antes vivía en el HTML y cualquier pantalla
         // nativa lo tapaba — ver el comentario largo en ShellNav.kt.
+        findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.agToolbar)
+            .setOnMenuItemClickListener { item ->
+                if (item.itemId == R.id.agAccHistorial) {
+                    AgendaSheetPlugin.emitirEvento("accionAgenda", JSObject().apply {
+                        put("clave", "rutas")
+                    })
+                    true
+                } else {
+                    false
+                }
+            }
+
         ShellNav.instalar(this, ShellNav.TAB_AGENDA, true)
 
         franjaAdapter = AgendaFranjaAdapter { fechaKey -> emitirFecha("agendaDia", fechaKey) }

@@ -83,6 +83,21 @@ class LoginSheet : BottomSheetDialogFragment() {
          * serializable en un Bundle, así que viaja como referencia directa
          * al objeto, asignada antes de mostrar la hoja.
          */
+        // Mismos valores que GESTORES en www/index.html. Viven aquí
+        // duplicados por el mismo motivo que la config de Firebase en
+        // FirebaseNativeBridge: no hay forma de leer JS antes de que el
+        // WebView exista, y el boleto se pinta antes que eso.
+        private val NUMERO_GESTOR = mapOf(
+            "angel" to "01",
+            "garcia" to "02",
+            "romero" to "03"
+        )
+        private val NOMBRE_GESTOR = mapOf(
+            "angel" to "Angel Ubaldo",
+            "garcia" to "García",
+            "romero" to "Romero"
+        )
+
         fun nuevaInstancia(webView: WebView, gestorId: String): LoginSheet {
             val hoja = LoginSheet()
             hoja.webView = webView
@@ -228,6 +243,7 @@ class LoginSheet : BottomSheetDialogFragment() {
         val btnRecuperar = view.findViewById<MaterialButton>(R.id.lgBtnRecuperar)
         val btnCambiarGestor = view.findViewById<MaterialButton>(R.id.lgBtnCambiarGestor)
         val talonNum = view.findViewById<android.widget.TextView>(R.id.lgTalonNum)
+        val marca = view.findViewById<android.widget.TextView>(R.id.lgMarca)
         val gestorLbl = view.findViewById<android.widget.TextView>(R.id.lgGestor)
         val sinConexion = view.findViewById<View>(R.id.lgSinConexion)
         val perforacion = view.findViewById<android.widget.LinearLayout>(R.id.lgPerforacion)
@@ -243,10 +259,24 @@ class LoginSheet : BottomSheetDialogFragment() {
             perforacion.addView(punto)
         }
 
-        talonNum.text = "#" + (100..999).random().toString()
-
-        leerGestorActivoDeJs { nombre ->
-            if (nombre.isNotBlank()) gestorLbl.text = nombre
+        // EL TALÓN LLEVA EL NÚMERO DEL GESTOR, no un número inventado.
+        //
+        // Antes decía "#" + un aleatorio entre 100 y 999: un adorno con
+        // forma de dato. Cambiaba en cada apertura, así que no podía
+        // significar nada, y ocupaba justo el lugar donde el boleto
+        // promete llevar información — el talón.
+        //
+        // Ahora lleva el número que ya tenía cada gestor en GESTORES
+        // (01 Angel, 02 García, 03 Romero) y que hasta hoy solo se usaba
+        // del lado del HTML. Es el mismo número que aparece en el
+        // logotipo: la app se llama igual para los tres, y lo que
+        // distingue la de cada quien es su talón.
+        leerGestorActivoDeJs { id ->
+            val num = NUMERO_GESTOR[id] ?: ""
+            val nombre = NOMBRE_GESTOR[id] ?: ""
+            talonNum.text = if (num.isNotBlank()) num else "—"
+            marca.text = if (num.isNotBlank()) "Vuelta · $num" else "Vuelta"
+            gestorLbl.text = if (nombre.isNotBlank()) "Cartera de $nombre" else "Acceso privado"
         }
 
         fun ponerCargando(cargando: Boolean) {

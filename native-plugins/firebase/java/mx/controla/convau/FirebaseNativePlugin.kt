@@ -84,4 +84,44 @@ class FirebaseNativePlugin : Plugin() {
             call.resolve(o)
         }
     }
+
+    /**
+     * claves() — la lista de claves de cliente que ve el lado nativo.
+     * La usa JS para comparar conjuntos contra su propio `DB` y decir
+     * cuáles faltan o sobran de cada lado.
+     */
+    @PluginMethod
+    fun claves(call: PluginCall) {
+        try {
+            call.resolve(FirebaseNativeBridge.claves())
+        } catch (t: Throwable) {
+            val o = JSObject()
+            o.put("error", t.message ?: "no se pudieron leer las claves")
+            call.resolve(o)
+        }
+    }
+
+    /**
+     * huellas({ clavesJson }) — el paso de detalle de la comparación.
+     * Recibe una tanda de claves y devuelve la huella nativa de cada
+     * una. JS pide por tandas para no arrastrar la cartera completa por
+     * el puente cuando casi siempre coincide todo.
+     */
+    @PluginMethod
+    fun huellas(call: PluginCall) {
+        try {
+            val crudo = call.getString("clavesJson") ?: "[]"
+            val arr = org.json.JSONArray(crudo)
+            val lista = mutableListOf<String>()
+            for (i in 0 until arr.length()) {
+                val clave = arr.optString(i, "")
+                if (clave.isNotBlank()) lista.add(clave)
+            }
+            call.resolve(FirebaseNativeBridge.huellasDe(lista))
+        } catch (t: Throwable) {
+            val o = JSObject()
+            o.put("error", t.message ?: "no se pudieron leer las huellas")
+            call.resolve(o)
+        }
+    }
 }

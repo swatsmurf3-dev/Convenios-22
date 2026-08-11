@@ -108,6 +108,8 @@ class AjustesSheetPlugin : Plugin() {
 
     private fun bundleLista(call: PluginCall): Bundle = Bundle().apply {
         putString(AjustesSheet.EXTRA_ELEMENTOS, call.getString("elementosJson") ?: "[]")
+        putString(AjustesSheet.EXTRA_TITULO, call.getString("titulo") ?: "Ajustes")
+        putString(AjustesSheet.EXTRA_TAB, call.getString("tab") ?: "ajustes")
     }
 
     private fun bundlePanel(call: PluginCall): Bundle = Bundle().apply {
@@ -116,6 +118,7 @@ class AjustesSheetPlugin : Plugin() {
         putString(AjustesPanelSheet.EXTRA_CAMPOS, call.getString("camposJson") ?: "[]")
         putString(AjustesPanelSheet.EXTRA_MENSAJE, call.getString("mensajeJson") ?: "{}")
         putString(AjustesPanelSheet.EXTRA_SUBIR, call.getString("subirNivel") ?: "")
+        putString(AjustesPanelSheet.EXTRA_SOLO_MENSAJE, call.getString("soloMensaje") ?: "")
     }
 
     @PluginMethod
@@ -190,5 +193,105 @@ class AjustesSheetPlugin : Plugin() {
     fun cerrarPanel(call: PluginCall) {
         AjustesPanelSheet.cerrarSiEstaAbierta()
         call.resolve()
+    }
+
+    /**
+     * AVISO EN FRANJA CON ACCIÓN — el Snackbar de Android.
+     *
+     * POR QUÉ HACÍA FALTA: la app confirmaba las cosas de dos maneras,
+     * y ninguna era la de Android. Con una franja de texto fija dentro
+     * del panel, que se queda ahí hasta que algo la reemplace; o con un
+     * AlertDialog, que exige tocar "Aceptar" para seguir. Para "ya
+     * quedó, ¿lo deshago?" el idioma de Android es el Snackbar: aparece
+     * abajo, trae UNA acción, y se va solo sin que nadie lo cierre.
+     *
+     * La acción no la decide Kotlin: JS manda la clave y la recibe de
+     * vuelta por el mismo evento ajAccion que ya usan todos los botones
+     * de los paneles, así que no hay un camino nuevo que mantener.
+     *
+     * Sale sobre la Activity que de verdad está arriba, no sobre
+     * MainActivity — misma corrección que ya obligó a existir
+     * ShellNav.activityVisible().
+     */
+    @PluginMethod
+    fun avisar(call: PluginCall) {
+        val texto = call.getString("texto") ?: ""
+        if (texto.isBlank()) { call.resolve(); return }
+        val act = ShellNav.activityVisible() ?: activity
+        if (act == null) { call.resolve(); return }
+        val accion = call.getString("accion") ?: ""
+        val claveAccion = call.getString("claveAccion") ?: ""
+        val panel = call.getString("panel") ?: ""
+        val largo = call.getBoolean("largo", false) == true
+        act.runOnUiThread {
+            try {
+                val raiz = act.findViewById<android.view.View>(android.R.id.content)
+                val barra = com.google.android.material.snackbar.Snackbar.make(
+                    raiz,
+                    texto,
+                    if (largo) com.google.android.material.snackbar.Snackbar.LENGTH_LONG
+                    else com.google.android.material.snackbar.Snackbar.LENGTH_SHORT
+                )
+                if (accion.isNotBlank() && claveAccion.isNotBlank()) {
+                    barra.setAction(accion) {
+                        val datos = JSObject()
+                        datos.put("panel", panel)
+                        datos.put("clave", claveAccion)
+                        datos.put("valor", "")
+                        datos.put("valoresJson", "{}")
+                        emitirEvento("ajAccion", datos)
+                    }
+                    barra.setActionTextColor(
+                        androidx.core.content.ContextCompat.getColor(act, R.color.cau_primary)
+                    )
+                }
+                barra.show()
+            } catch (_: Throwable) {
+                // Un aviso que no se puede pintar no debe tumbar la acción
+                // que ya se completó: el trabajo real ya se hizo del lado
+                // de JS antes de llamar aquí.
+            }
+        }
+        call.resolve()
+    }
+
+    /**
+     * ABRIR WHATSAPP CON EL MENSAJE YA ESCRITO — para el Centro de envío.
+     *
+     * En el HTML esto era window.open(wa.me/...). Desde el panel nativo
+     * eso no sirve: el WebView está DEBAJO de esta Activity, y una
+     * ventana que abre una página que nadie está viendo es exactamente
+     * el tipo de fallo silencioso que ya costó dos correcciones en esta
+     * pantalla (el confirm() invisible, el <input type="file"> fuera de
+     * alcance). Aquí el Intent sale de la Activity que de verdad está
+     * arriba, igual que en llamarCliente()/abrirWhatsapp() de Cartera.
+     *
+     * Kotlin NO decide a quién le toca ni qué dice el mensaje: JS ya
+     * resolvió las dos cosas y manda el número formateado y el texto
+     * final. Esto solo abre la app.
+     */
+    @PluginMethod
+    fun abrirWhatsapp(call: PluginCall) {
+        val telefono = call.getString("telefono")
+        if (telefono.isNullOrBlank()) {
+            call.reject("Falta el número de teléfono.")
+            return
+        }
+        val act = ShellNav.activityVisible() ?: activity
+        if (act == null) {
+            call.reject("No se pudo abrir WhatsApp: no hay pantalla activa.")
+            return
+        }
+        try {
+            val texto = android.net.Uri.encode(call.getString("texto") ?: "")
+            val intent = Intent(
+                Intent.ACTION_VIEW,
+                android.net.Uri.parse("https://wa.me/$telefono?text=$texto")
+            )
+            act.startActivity(intent)
+            call.resolve()
+        } catch (e: Throwable) {
+            call.reject("No se pudo abrir WhatsApp: ${e.message}")
+        }
     }
 }

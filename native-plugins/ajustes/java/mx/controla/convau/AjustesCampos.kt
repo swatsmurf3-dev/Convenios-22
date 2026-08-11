@@ -5,6 +5,7 @@ import android.content.res.ColorStateList
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
@@ -42,6 +43,17 @@ import org.json.JSONObject
  *   chips   — lista de elementos, con aspa para borrar si aplica
  *   boton   — acción del panel
  *   filas   — lista tocable (historial de rutas)
+ *
+ * Tres más, agregados para el Centro de envío (la última pantalla que
+ * seguía siendo HTML). No son exclusivos suyos: cualquier panel futuro
+ * puede usarlos, que es justo el motivo de ponerlos aquí en vez de
+ * escribir una Activity aparte para una sola pantalla.
+ *   opciones — chips de una sola elección; avisa a JS al elegir cuando
+ *              el resto del panel depende de esa elección
+ *   casillas — selección múltiple; el conteo se actualiza solo, sin ir
+ *              y volver a JS en cada toque
+ *   mensajes — una tarjeta por destinatario, con su texto editable, su
+ *              estado y su casilla de "ya enviado"
  */
 object AjustesCampos {
 
@@ -78,6 +90,9 @@ object AjustesCampos {
                 "chips" -> chips(ctx, contenedor, campo, alAccionar)
                 "boton" -> boton(ctx, contenedor, campo, alAccionar)
                 "filas" -> filas(ctx, contenedor, campo, alAccionar)
+                "opciones" -> vivos.add(opciones(ctx, contenedor, campo, alAccionar))
+                "casillas" -> vivos.add(casillas(ctx, contenedor, campo))
+                "mensajes" -> vivos.addAll(mensajes(ctx, contenedor, campo, alAccionar))
             }
         }
         return vivos
@@ -593,6 +608,414 @@ object AjustesCampos {
             p.bottomMargin = dp(ctx, 8f)
             cont.addView(caja, p)
         }
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // Tipos del Centro de envío
+    // ─────────────────────────────────────────────────────────────
+
+    /**
+     * OPCIONES — chips de una sola elección, en fila desplazable.
+     *
+     * Distinto de "chips", que es una lista de cosas guardadas con aspa
+     * para borrarlas (las zonas). Esto es elegir uno entre varios: la
+     * etapa, el tono, la zona por la que filtrar.
+     *
+     * "accion" es opcional y marca la diferencia entre las dos formas de
+     * usarlo. Sin accion, la elección solo se guarda y viaja con el
+     * siguiente evento — es lo correcto para tono y extensión, que no
+     * cambian nada más de la pantalla. Con accion, se le avisa a JS al
+     * momento, porque el resto del panel depende de eso: cambiar de zona
+     * cambia la lista de clientes, y cambiar de origen (IA o plantilla)
+     * cambia qué controles tienen sentido debajo.
+     */
+    private fun opciones(
+        ctx: Context,
+        cont: LinearLayout,
+        campo: JSONObject,
+        alAccionar: (String, String, String) -> Unit
+    ): CampoVivo {
+        etiqueta(ctx, cont, campo.optString("etiqueta", ""), campo.optString("ayuda", ""))
+
+        val clave = campo.optString("clave", "")
+        val accion = campo.optString("accion", "")
+        val lista = campo.optJSONArray("opciones") ?: JSONArray()
+        var elegido = campo.optString("valor", "")
+
+        val fila = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        val scroll = HorizontalScrollView(ctx).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(
+                fila,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
+
+        val chips = mutableListOf<Pair<String, TextView>>()
+
+        fun repintar() {
+            for ((valor, chip) in chips) {
+                val activo = valor == elegido
+                chip.setBackgroundResource(
+                    if (activo) R.drawable.ms_chip_activo else R.drawable.ms_chip_normal
+                )
+                chip.setTextColor(
+                    ContextCompat.getColor(
+                        ctx,
+                        if (activo) R.color.cau_on_primary else R.color.cau_on_surface
+                    )
+                )
+            }
+        }
+
+        for (i in 0 until lista.length()) {
+            val op = lista.optJSONObject(i) ?: continue
+            val valor = op.optString("v", "")
+            val chip = TextView(ctx).apply {
+                text = op.optString("l", valor)
+                TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_LabelMedium)
+                gravity = Gravity.CENTER
+                setPadding(dp(ctx, 14f), dp(ctx, 9f), dp(ctx, 14f), dp(ctx, 9f))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    if (valor != elegido) {
+                        elegido = valor
+                        repintar()
+                        if (accion.isNotBlank()) alAccionar(accion, valor, "")
+                    }
+                }
+            }
+            val p = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            p.marginEnd = dp(ctx, 6f)
+            fila.addView(chip, p)
+            chips.add(valor to chip)
+        }
+        repintar()
+
+        val lpScroll = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        lpScroll.topMargin = dp(ctx, 6f)
+        cont.addView(scroll, lpScroll)
+
+        return CampoVivo(clave) { elegido }
+    }
+
+    /**
+     * CASILLAS — selección múltiple con conteo vivo.
+     *
+     * Marcar y desmarcar NO le avisa a JS. Es a propósito: en una lista
+     * de treinta pendientes, avisar en cada toque significaría repintar
+     * el panel entero treinta veces y perder el punto de la lista donde
+     * iba el gestor. Lo marcado viaja solo cuando de verdad hace falta —
+     * dentro de valoresJson del siguiente evento, que es lo que ya hace
+     * todo panel de esta pantalla.
+     *
+     * Por lo mismo el conteo y el botón de "marcar todos" se resuelven
+     * aquí y no en JS: son presentación, no decisión.
+     */
+    private fun casillas(
+        ctx: Context,
+        cont: LinearLayout,
+        campo: JSONObject
+    ): CampoVivo {
+        val clave = campo.optString("clave", "")
+        val items = campo.optJSONArray("items") ?: JSONArray()
+        val etiquetaTexto = campo.optString("etiqueta", "")
+        val cajas = mutableListOf<Pair<String, CheckBox>>()
+
+        val cabecera = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val titulo = TextView(ctx).apply {
+            TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_LabelSmall)
+            setTextColor(ContextCompat.getColor(ctx, R.color.cau_on_surface_muted))
+            isAllCaps = true
+            letterSpacing = 0.08f
+        }
+        val btnTodos = MaterialButton(ctx).apply {
+            TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_LabelLarge)
+            setTextColor(ContextCompat.getColor(ctx, R.color.cau_primary))
+            backgroundTintList = ColorStateList.valueOf(
+                ContextCompat.getColor(ctx, android.R.color.transparent)
+            )
+            isAllCaps = false
+            minWidth = 0
+            minHeight = 0
+            insetTop = 0
+            insetBottom = 0
+            setPadding(dp(ctx, 8f), dp(ctx, 4f), dp(ctx, 8f), dp(ctx, 4f))
+        }
+
+        fun marcadas(): Int = cajas.count { it.second.isChecked }
+
+        fun refrescar() {
+            val n = marcadas()
+            val rotulo = if (etiquetaTexto.isBlank()) {
+                "$n seleccionados"
+            } else {
+                "$etiquetaTexto · $n de ${cajas.size}"
+            }
+            titulo.text = rotulo
+            btnTodos.text = if (n == cajas.size && cajas.isNotEmpty()) "Ninguno" else "Todos"
+        }
+
+        btnTodos.setOnClickListener {
+            val marcarTodos = marcadas() < cajas.size
+            for ((_, caja) in cajas) caja.isChecked = marcarTodos
+            refrescar()
+        }
+
+        cabecera.addView(
+            titulo,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        cabecera.addView(
+            btnTodos,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+        cont.addView(cabecera, lp(ctx, 18f))
+
+        val vacio = campo.optString("vacio", "")
+        if (items.length() == 0 && vacio.isNotBlank()) {
+            cont.addView(TextView(ctx).apply {
+                text = vacio
+                TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_BodyMedium)
+                setTextColor(ContextCompat.getColor(ctx, R.color.cau_on_surface_muted))
+                gravity = Gravity.CENTER
+                setPadding(dp(ctx, 12f), dp(ctx, 18f), dp(ctx, 12f), dp(ctx, 18f))
+            }, lp(ctx, 8f))
+        }
+
+        for (i in 0 until items.length()) {
+            val it0 = items.optJSONObject(i) ?: continue
+            val valor = it0.optString("v", "")
+            if (valor.isBlank()) continue
+
+            val filaItem = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setBackgroundResource(R.drawable.aj_bg_card)
+                setPadding(dp(ctx, 10f), dp(ctx, 8f), dp(ctx, 12f), dp(ctx, 8f))
+            }
+            val caja = CheckBox(ctx).apply {
+                isChecked = it0.optBoolean("marcado", false)
+                buttonTintList = ColorStateList.valueOf(
+                    ContextCompat.getColor(ctx, R.color.cau_primary)
+                )
+                setOnCheckedChangeListener { _, _ -> refrescar() }
+            }
+            val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            col.addView(TextView(ctx).apply {
+                text = it0.optString("l", valor)
+                TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_TitleSmall)
+                setTextColor(ContextCompat.getColor(ctx, R.color.cau_on_surface))
+                maxLines = 1
+            })
+            val sub = it0.optString("sub", "")
+            if (sub.isNotBlank()) {
+                col.addView(TextView(ctx).apply {
+                    text = sub
+                    TextViewCompat.setTextAppearance(
+                        this, R.style.TextAppearance_ConvAU_LabelMedium
+                    )
+                    setTextColor(ContextCompat.getColor(ctx, R.color.cau_on_surface_muted))
+                    maxLines = 1
+                })
+            }
+
+            filaItem.addView(
+                caja,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+            val pCol = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            pCol.marginStart = dp(ctx, 6f)
+            filaItem.addView(col, pCol)
+
+            // Tocar el renglón entero marca, no solo el cuadrito: en
+            // campo se toca con el pulgar y a un cuadro de 18dp no le
+            // atinas caminando.
+            filaItem.isClickable = true
+            filaItem.setOnClickListener { caja.isChecked = !caja.isChecked }
+
+            val p = lp(ctx, 6f)
+            cont.addView(filaItem, p)
+            cajas.add(valor to caja)
+        }
+        refrescar()
+
+        return CampoVivo(clave) {
+            val arr = JSONArray()
+            for ((valor, caja) in cajas) if (caja.isChecked) arr.put(valor)
+            arr
+        }
+    }
+
+    /**
+     * MENSAJES — una tarjeta por destinatario: nombre, estado, el texto
+     * ya generado (editable) y la casilla de "ya lo mandé".
+     *
+     * Devuelve DOS campos vivos y no uno: los textos van en un objeto
+     * clave->texto y los ya enviados en un arreglo aparte, bajo
+     * clave + "Enviados". Así JS recibe las dos cosas que necesita sin
+     * tener que desarmar una estructura mezclada, y — lo que de verdad
+     * importa — cada evento se lleva lo que el gestor acaba de escribir:
+     * el panel se repinta completo en cada acción, y sin esto una
+     * corrección hecha a mano se perdería al tocar "Enviar".
+     */
+    private fun mensajes(
+        ctx: Context,
+        cont: LinearLayout,
+        campo: JSONObject,
+        alAccionar: (String, String, String) -> Unit
+    ): List<CampoVivo> {
+        val clave = campo.optString("clave", "")
+        val accionMarcar = campo.optString("accionMarcar", "")
+        val items = campo.optJSONArray("items") ?: JSONArray()
+
+        etiqueta(ctx, cont, campo.optString("etiqueta", ""), campo.optString("ayuda", ""))
+
+        val textos = mutableListOf<Pair<String, EditText>>()
+        val enviados = mutableListOf<Pair<String, CheckBox>>()
+
+        for (i in 0 until items.length()) {
+            val it0 = items.optJSONObject(i) ?: continue
+            val valor = it0.optString("v", "")
+            if (valor.isBlank()) continue
+
+            val estado = it0.optString("estado", "pendiente")
+            val yaEnviado = estado == "enviado"
+
+            val tarjeta = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundResource(R.drawable.aj_bg_card)
+                setPadding(dp(ctx, 12f), dp(ctx, 10f), dp(ctx, 12f), dp(ctx, 12f))
+                alpha = if (yaEnviado) 0.6f else 1f
+            }
+
+            val cabecera = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val marca = CheckBox(ctx).apply {
+                isChecked = yaEnviado
+                buttonTintList = ColorStateList.valueOf(
+                    ContextCompat.getColor(ctx, R.color.cau_exito)
+                )
+                setOnClickListener {
+                    if (accionMarcar.isNotBlank()) alAccionar(accionMarcar, valor, "")
+                }
+            }
+            val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            col.addView(TextView(ctx).apply {
+                text = it0.optString("l", valor)
+                TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_TitleSmall)
+                setTextColor(ContextCompat.getColor(ctx, R.color.cau_on_surface))
+                maxLines = 1
+            })
+            val sub = it0.optString("sub", "")
+            if (sub.isNotBlank()) {
+                col.addView(TextView(ctx).apply {
+                    text = sub
+                    TextViewCompat.setTextAppearance(
+                        this, R.style.TextAppearance_ConvAU_LabelMedium
+                    )
+                    setTextColor(ContextCompat.getColor(ctx, R.color.cau_on_surface_muted))
+                    maxLines = 1
+                })
+            }
+            val insignia = TextView(ctx).apply {
+                text = it0.optString("insignia", "")
+                TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_LabelSmall)
+                setTextColor(
+                    ContextCompat.getColor(
+                        ctx,
+                        when (estado) {
+                            "enviado" -> R.color.cau_exito
+                            "error" -> R.color.cau_peligro
+                            "actual" -> R.color.cau_primary
+                            else -> R.color.cau_on_surface_muted
+                        }
+                    )
+                )
+                gravity = Gravity.END
+            }
+
+            cabecera.addView(
+                marca,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+            val pCol = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            pCol.marginStart = dp(ctx, 4f)
+            cabecera.addView(col, pCol)
+            cabecera.addView(
+                insignia,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+            tarjeta.addView(
+                cabecera,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+
+            val entrada = EditText(ctx).apply {
+                setText(it0.optString("texto", ""))
+                hint = "Sin mensaje generado — puedes escribirlo aquí"
+                setBackgroundResource(R.drawable.aj_bg_input)
+                setPadding(dp(ctx, 10f), dp(ctx, 9f), dp(ctx, 10f), dp(ctx, 9f))
+                TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_BodyMedium)
+                setTextColor(ContextCompat.getColor(ctx, R.color.cau_on_surface))
+                setHintTextColor(ContextCompat.getColor(ctx, R.color.cau_on_surface_muted))
+                inputType = InputType.TYPE_CLASS_TEXT or
+                    InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                    InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                minLines = 3
+                maxLines = 12
+                gravity = Gravity.TOP or Gravity.START
+            }
+            tarjeta.addView(entrada, lp(ctx, 8f))
+
+            val p = lp(ctx, 8f)
+            cont.addView(tarjeta, p)
+
+            textos.add(valor to entrada)
+            enviados.add(valor to marca)
+        }
+
+        val vivoTextos = CampoVivo(clave) {
+            val o = JSONObject()
+            for ((valor, entrada) in textos) o.put(valor, entrada.text.toString())
+            o
+        }
+        val vivoEnviados = CampoVivo(clave + "Enviados") {
+            val arr = JSONArray()
+            for ((valor, marca) in enviados) if (marca.isChecked) arr.put(valor)
+            arr
+        }
+        return listOf(vivoTextos, vivoEnviados)
     }
 
     /** Aplica el tono del mensaje de resultado a su franja. */

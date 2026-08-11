@@ -542,3 +542,333 @@ window.smsExportarCSV = async function(){
     resumen.textContent = '❌ No se pudo exportar el archivo.';
   }
 };
+
+// ═══════════════════════════════════════════════════════════════
+// CENTRO DE ENVÍO NATIVO — última pantalla que seguía siendo HTML
+// ═══════════════════════════════════════════════════════════════
+//
+// POR QUÉ ES UN PANEL Y NO UNA ACTIVITY PROPIA: la pantalla de Ajustes
+// ya tiene una Activity genérica dirigida por esquema (AjustesPanelSheet
+// + AjustesCampos.kt) con seis paneles funcionando en campo. Escribir
+// una Activity aparte para esta sola pantalla significaba manifest
+// nuevo, plugin nuevo, layouts nuevos y otro paso en el workflow — todo
+// Kotlin que no se puede verificar antes de compilar. Aquí solo hicieron
+// falta tres tipos de campo nuevos (opciones, casillas, mensajes) que
+// además quedan disponibles para cualquier panel futuro.
+//
+// NADA DE LA LÓGICA CAMBIA. _smsPendientesHoy(), _smsGenerarUnoIA(),
+// _smsAplicarPlantilla(), el orden de envío y la persistencia del avance
+// son exactamente los mismos que usa la versión HTML — este bloque solo
+// los viste de esquema y traduce los toques de vuelta. Es la misma regla
+// de siempre: JS calcula, Kotlin presenta.
+//
+// La versión HTML de arriba NO se borra: fuera del APK (navegador) sigue
+// siendo la única que hay, y la regla del proyecto es no quitar el HTML
+// de una pantalla hasta que su versión nativa aguante una semana de campo.
+
+const _SMS_ORIGEN_ETIQUETA = {pendiente:'Hoy', ruta:'Ruta', vencido:'Vencido'};
+
+// La plantilla en modo nativo no puede leerse de un <textarea>: vive
+// aquí y viaja en valoresJson como cualquier otro campo del esquema.
+let _smsPlantillaNat = '';
+
+function _smsPlug(){
+  return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AjustesSheetPlugin;
+}
+
+/** Los que se ven ahora mismo, ya con el filtro de zona aplicado. */
+function _smsVisibles(){
+  const todos = _smsPendientesHoy();
+  return _smsFiltroZona ? todos.filter(c=>(c.zona||'')===_smsFiltroZona) : todos;
+}
+
+/** Orden de envío canónico: el mismo del listado de hoy, no el de selección. */
+function _smsOrdenListado(){ return _smsPendientesHoy().map(c=>c._k); }
+
+/** Los que aparecen en la vista previa: generados y también los que
+ *  fallaron, para que el gestor pueda escribirlos a mano en vez de
+ *  perderlos. */
+function _smsClavesPrevia(){
+  return _smsOrdenListado().filter(k=>_smsSeleccion.has(k) && (_smsMensajes[k] || _smsEstado[k]));
+}
+
+// ── Lo capturado en pantalla, de vuelta al estado ────────────────
+// Cada evento de la Activity trae valoresJson con TODO lo que hay en
+// pantalla en ese momento. Ingerirlo antes de actuar es lo que permite
+// que el panel se repinte completo sin perder una corrección que el
+// gestor acabara de escribir a mano en una tarjeta.
+function _smsIngerir(v){
+  if(!v || typeof v!=='object') return;
+
+  // El orden importa: las casillas que llegan corresponden a la lista
+  // que estaba pintada con el filtro ANTERIOR. Si se aplicara primero
+  // la zona nueva, se borrarían las selecciones de la zona anterior.
+  if(Array.isArray(v.clientes)){
+    for(const c of _smsVisibles()) _smsSeleccion.delete(c._k);
+    for(const k of v.clientes) _smsSeleccion.add(k);
+  }
+  if(typeof v.zona === 'string')      _smsFiltroZona = v.zona;
+  if(typeof v.fuente === 'string' && v.fuente)       _smsFuente = v.fuente;
+  if(typeof v.etapa === 'string' && v.etapa)         _smsEtapa = v.etapa;
+  if(typeof v.tono === 'string' && v.tono)           _smsTono = v.tono;
+  if(typeof v.extension === 'string' && v.extension) _smsExtension = v.extension;
+  if(typeof v.plantilla === 'string') _smsPlantillaNat = v.plantilla;
+
+  if(v.previa && typeof v.previa === 'object' && !Array.isArray(v.previa)){
+    for(const k of Object.keys(v.previa)) _smsMensajes[k] = String(v.previa[k] || '');
+  }
+  if(Array.isArray(v.previaEnviados)) _smsEnviados = new Set(v.previaEnviados);
+
+  _smsGuardarProgreso();
+}
+
+// ── Etiqueta del botón de envío ──────────────────────────────────
+// Misma lógica que _smsActualizarBotonEnvio() del HTML, sin tocar DOM:
+// si ya se abrió WhatsApp de alguien y sigue sin marcarse, el próximo
+// toque lo marca y avanza.
+function _smsBotonEnvio(){
+  const total = _smsOrden.length;
+  if(!total) return null;
+  const hechos = _smsOrden.filter(k=>_smsEnviados.has(k)).length;
+  if(_smsAbiertoK && !_smsEnviados.has(_smsAbiertoK)){
+    const sig = _smsProximo(_smsAbiertoK);
+    return sig
+      ? {texto:`Siguiente: ${(window.DB[sig]||{}).nombre||''}`, activo:true, hechos, total}
+      : {texto:`Marcar enviado a ${(window.DB[_smsAbiertoK]||{}).nombre||''}`, activo:true, hechos, total};
+  }
+  const prox = _smsProximo(null);
+  if(prox) return {texto:`Enviar a ${(window.DB[prox]||{}).nombre||''}`, activo:true, hechos, total};
+  return {texto:'Todos enviados', activo:false, hechos, total};
+}
+
+// ── El esquema ───────────────────────────────────────────────────
+window._smsCamposNativos = function(){
+  const todos = _smsPendientesHoy();
+  const lista = _smsVisibles();
+  const zonas = [...new Set(todos.map(c=>c.zona||'').filter(Boolean))].sort();
+  const campos = [];
+
+  campos.push({tipo:'nota', texto:'Genera los mensajes de los pendientes de hoy y mándalos uno por uno. El avance se guarda solo y se reinicia mañana.'});
+
+  // El filtro de zona solo estorba cuando no hay de dónde escoger.
+  if(zonas.length > 1){
+    campos.push({tipo:'opciones', clave:'zona', etiqueta:'Zona', accion:'smsZona',
+      valor:_smsFiltroZona,
+      opciones:[{v:'', l:'Todas'}].concat(zonas.map(z=>({v:z, l:z})))});
+  }
+
+  campos.push({tipo:'casillas', clave:'clientes', etiqueta:'Pendientes de hoy',
+    vacio: _smsFiltroZona
+      ? 'Ningún pendiente de hoy en esa zona.'
+      : 'No hay clientes pendientes de cobro hoy.',
+    items: lista.map(c=>{
+      const restantes = (c.numeroPagos||0) - (c.pagosRealizados||0);
+      const saldo = window.fmt(Math.max(0, restantes*(c.cuotaSemanal||0)));
+      const partes = [_SMS_ORIGEN_ETIQUETA[c._smsOrigen] || ''];
+      if(c.zona) partes.push(c.zona);
+      partes.push(window.fmt(c.cuotaSemanal) + '/sem');
+      partes.push('Saldo ' + saldo);
+      return {v:c._k, l:c.nombre||'(sin nombre)', sub:partes.filter(Boolean).join(' · '),
+              marcado:_smsSeleccion.has(c._k)};
+    })});
+
+  if(lista.length){
+    campos.push({tipo:'opciones', clave:'fuente', etiqueta:'Cómo se escribe', accion:'smsFuente',
+      valor:_smsFuente,
+      opciones:[{v:'ia', l:'Generar con IA'}, {v:'plantilla', l:'Usar plantilla'}]});
+
+    if(_smsFuente === 'ia'){
+      campos.push({tipo:'opciones', clave:'etapa', etiqueta:'Etapa', valor:_smsEtapa,
+        opciones:ETAPAS_IA.map(t=>({v:t.v, l:t.l}))});
+      campos.push({tipo:'opciones', clave:'tono', etiqueta:'Tono', valor:_smsTono,
+        opciones:TONOS_IA.map(t=>({v:t.v, l:t.l}))});
+      campos.push({tipo:'opciones', clave:'extension', etiqueta:'Extensión', valor:_smsExtension,
+        opciones:EXTENSIONES_IA.map(e=>({v:e.v, l:e.l}))});
+    } else {
+      campos.push({tipo:'texto', clave:'plantilla', etiqueta:'Plantilla', lineas:4,
+        valor:_smsPlantillaNat,
+        pista:'Hola {nombre}, tienes un pago pendiente de {cuota}…',
+        variables:(window.VAR_CHIPS||[]).map(c=>({v:c.v, l:c.l}))});
+    }
+
+    campos.push({tipo:'boton', clave:'smsGenerar',
+      texto:'Generar mensajes de los seleccionados', estilo:'primario'});
+  }
+
+  // ── Vista previa ──
+  const claves = _smsClavesPrevia();
+  if(claves.length){
+    const b = _smsBotonEnvio();
+    campos.push({tipo:'mensajes', clave:'previa',
+      etiqueta:'Mensajes listos',
+      ayuda: b ? `Enviados ${b.hechos} de ${b.total}. Puedes corregir cualquier texto antes de mandarlo.`
+                : 'Puedes corregir cualquier texto antes de mandarlo.',
+      accionMarcar:'smsMarcar',
+      items: claves.map(k=>{
+        const c = window.DB[k] || {};
+        const enviado = _smsEnviados.has(k);
+        const error = _smsEstado[k] === 'error';
+        const actual = _smsAbiertoK === k && !enviado;
+        return {
+          v:k,
+          l:c.nombre || '(sin nombre)',
+          sub:c.telefono || 'sin teléfono',
+          texto:_smsMensajes[k] || '',
+          estado: enviado ? 'enviado' : error ? 'error' : actual ? 'actual' : 'pendiente',
+          insignia: enviado ? 'Enviado'
+                  : error ? 'Falló — escríbelo tú'
+                  : actual ? 'WhatsApp abierto'
+                  : 'Pendiente'
+        };
+      })});
+
+    if(b){
+      campos.push({tipo:'boton', clave:'smsEnviar', texto:b.texto,
+        estilo: b.activo ? 'primario' : 'secundario'});
+      campos.push({tipo:'boton', clave:'smsReiniciar', texto:'Reiniciar avance de hoy',
+        estilo:'secundario',
+        confirmar:'¿Reiniciar el avance de envío de hoy?\n\nLos mensajes generados se conservan; solo se desmarcan los que ya enviaste.'});
+    }
+  }
+
+  return campos;
+};
+
+/** Estado inicial al abrir el panel: mismo arranque que renderSmsPanel,
+ *  sin la parte que pinta el HTML. */
+window._smsPrepararNativo = function(){
+  const hayProgreso = _smsCargarProgreso();
+  if(!hayProgreso){
+    _smsSeleccion = new Set();
+    _smsMensajes = {};
+    _smsEstado = {};
+    _smsEnviados = new Set();
+    _smsOrden = [];
+    _smsAbiertoK = null;
+  }
+  _smsFiltroZona = '';   // igual que en HTML: abre siempre en "todas"
+};
+
+// ── Acciones ─────────────────────────────────────────────────────
+window._smsAccionNativa = function(clave, valor, v){
+  _smsIngerir(v);
+
+  switch(clave){
+    // Cambiar zona u origen redibuja: de eso dependen la lista y qué
+    // controles tienen sentido debajo.
+    case 'smsZona':
+    case 'smsFuente':
+      window._ajRepintarPanel('', '');
+      return;
+
+    case 'smsGenerar':   _smsGenerarNativo(); return;
+    case 'smsEnviar':    _smsEnviarNativo();  return;
+
+    case 'smsMarcar':
+      // OJO: aquí NO se invierte nada. La casilla ya cambió sola en
+      // pantalla al tocarla, y su estado nuevo viajó dentro de
+      // previaEnviados, que _smsIngerir acaba de aplicar. Invertirlo
+      // otra vez dejaría la marca justo al revés de lo que se ve.
+      if(_smsAbiertoK === valor && _smsEnviados.has(valor)) _smsAbiertoK = null;
+      _smsGuardarProgreso();
+      window._ajRepintarPanel('', '');
+      return;
+
+    case 'smsReiniciar':
+      _smsEnviados = new Set();
+      _smsAbiertoK = null;
+      _smsGuardarProgreso();
+      window._ajRepintarPanel('Avance reiniciado. Los mensajes generados siguen ahí.', 'aviso');
+      return;
+  }
+};
+
+async function _smsGenerarNativo(){
+  const seleccionados = _smsOrdenListado().filter(k=>_smsSeleccion.has(k));
+  if(!seleccionados.length){
+    window._ajRepintarPanel('Selecciona al menos un cliente.', 'error');
+    return;
+  }
+  const plantilla = (_smsPlantillaNat || '').trim();
+  if(_smsFuente === 'plantilla' && !plantilla){
+    window._ajRepintarPanel('Escribe una plantilla primero.', 'error');
+    return;
+  }
+
+  let ok = 0, fallidos = 0;
+  for(const k of seleccionados){
+    const c = window.DB[k];
+    if(!c) continue;
+    // Avance sin repintar: si se repintara el panel entero en cada
+    // vuelta, se destruirían y recrearían todas las cajas de texto y el
+    // gestor perdería el lugar de la lista. Ver EXTRA_SOLO_MENSAJE.
+    window._ajAvisoRapido(`Generando ${ok + fallidos + 1} de ${seleccionados.length}…`, 'aviso');
+    try{
+      _smsMensajes[k] = (_smsFuente === 'ia')
+        ? await _smsGenerarUnoIA(c)
+        : _smsAplicarPlantilla(plantilla, c);
+      _smsEstado[k] = 'pendiente';
+      ok++;
+    }catch(e){
+      console.error('[ConvAU envío] no se pudo generar para', c.nombre, e);
+      _smsMensajes[k] = '';
+      _smsEstado[k] = 'error';
+      fallidos++;
+    }
+  }
+
+  // Orden de envío = el del listado de hoy, solo los que sí tienen
+  // mensaje. Se conserva quién ya iba enviado por si se regenera a
+  // media jornada.
+  _smsOrden = _smsOrdenListado().filter(k=>_smsSeleccion.has(k) && _smsMensajes[k]);
+  _smsAbiertoK = null;
+  _smsGuardarProgreso();
+
+  window._ajRepintarPanel(
+    fallidos
+      ? `${ok} mensajes listos. ${fallidos} fallaron: escríbelos a mano en su tarjeta.`
+      : `${ok} mensajes listos. Revísalos y toca Enviar.`,
+    fallidos ? 'aviso' : 'ok'
+  );
+}
+
+function _smsEnviarNativo(){
+  // Primer efecto del toque: cerrar al anterior que ya se había abierto.
+  if(_smsAbiertoK && !_smsEnviados.has(_smsAbiertoK)){
+    _smsEnviados.add(_smsAbiertoK);
+    _smsAbiertoK = null;
+  }
+  const k = _smsProximo(null);
+  if(!k){
+    _smsGuardarProgreso();
+    window._ajRepintarPanel('Terminaste todos los envíos de hoy.', 'ok');
+    return;
+  }
+  const c = window.DB[k] || {};
+  const tel = String(c.telefono || '').replace(/\D/g, '');
+  if(!tel){
+    // Sin teléfono no hay a dónde abrir: se marca para no trabar la
+    // fila y se avisa, igual que en la versión HTML.
+    _smsEnviados.add(k);
+    _smsGuardarProgreso();
+    window._ajRepintarPanel(`${c.nombre || 'Ese cliente'} no tiene teléfono: se saltó.`, 'error');
+    return;
+  }
+
+  _smsAbiertoK = k;
+  _smsGuardarProgreso();
+  window._ajRepintarPanel(
+    `Se abrió WhatsApp de ${c.nombre || ''}. Al volver, toca el botón para marcarlo y seguir.`, ''
+  );
+
+  // window.open() no sirve aquí: el WebView está DEBAJO de la Activity
+  // del panel, así que abriría una página que nadie ve. El Intent sale
+  // del lado nativo, desde la pantalla que de verdad está arriba.
+  const AJ = _smsPlug();
+  if(AJ && AJ.abrirWhatsapp){
+    AJ.abrirWhatsapp({telefono:'52' + tel, texto:_smsMensajes[k] || ''})
+      .catch(e=>{ console.error('[ConvAU envío] no se pudo abrir WhatsApp', e); });
+  } else {
+    window.open(`https://wa.me/52${tel}?text=${encodeURIComponent(_smsMensajes[k] || '')}`, '_blank');
+  }
+}

@@ -46,6 +46,21 @@ class AjustesPanelSheet : AppCompatActivity() {
         const val EXTRA_MENSAJE = "mensajeJson"
         const val EXTRA_SUBIR = "subirNivel"
 
+        /**
+         * "1" = esta actualización solo trae la franja de resultado; los
+         * campos NO se vuelven a pintar.
+         *
+         * Existe por el Centro de envío: generar los mensajes de una
+         * cartera del día es un ciclo de veinte o treinta llamadas a la
+         * IA, y avisar del avance ("generando 7 de 24") repintando el
+         * panel entero en cada vuelta significaría destruir y recrear
+         * veinticuatro cajas de texto por mensaje generado, perdiendo el
+         * lugar de la lista y el foco del teclado si el gestor estaba
+         * corrigiendo algo. Con esto, el avance cuesta una línea de
+         * texto.
+         */
+        const val EXTRA_SOLO_MENSAJE = "soloMensaje"
+
         private var instanciaAbierta: AjustesPanelSheet? = null
 
         fun actualizarSiEstaAbierta(datos: Bundle) {
@@ -134,6 +149,18 @@ class AjustesPanelSheet : AppCompatActivity() {
     }
 
     private fun pintar(datos: Bundle) {
+        val m = try {
+            JSONObject(datos.getString(EXTRA_MENSAJE) ?: "{}")
+        } catch (_: Throwable) {
+            JSONObject()
+        }
+
+        // Avance sin repintar: ver EXTRA_SOLO_MENSAJE.
+        if ((datos.getString(EXTRA_SOLO_MENSAJE) ?: "") == "1") {
+            AjustesCampos.pintarMensaje(this, mensaje, m)
+            return
+        }
+
         panel = datos.getString(EXTRA_PANEL) ?: ""
         subirNivel = (datos.getString(EXTRA_SUBIR) ?: "") == "1"
         toolbar.title = datos.getString(EXTRA_TITULO) ?: ""
@@ -144,16 +171,25 @@ class AjustesPanelSheet : AppCompatActivity() {
             JSONArray()
         }
 
+        // Repintar es destruir y recrear todas las vistas, así que el
+        // scroll vuelve solo hasta arriba. En los paneles cortos daba
+        // igual; en el Centro de envío, marcar como enviado al cliente
+        // número veinte te mandaba de vuelta al principio de la lista en
+        // cada toque. Se restaura después del siguiente pase de medida,
+        // que es cuando el contenido ya tiene alto real y el scroll
+        // puede moverse a donde estaba.
+        val scroll = findViewById<androidx.core.widget.NestedScrollView>(R.id.ajPanelScroll)
+        val posicion = scroll?.scrollY ?: 0
+
         vivos = AjustesCampos.pintar(this, contenedor, campos) { clave, valor, confirmar ->
             confirmarYEmitir(clave, valor, confirmar)
         }
 
-        val m = try {
-            JSONObject(datos.getString(EXTRA_MENSAJE) ?: "{}")
-        } catch (_: Throwable) {
-            JSONObject()
-        }
         AjustesCampos.pintarMensaje(this, mensaje, m)
+
+        if (scroll != null && posicion > 0) {
+            scroll.post { scroll.scrollTo(0, posicion) }
+        }
     }
 
     private fun confirmarYEmitir(clave: String, valor: String, confirmar: String) {

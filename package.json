@@ -2,7 +2,7 @@
   "name": "convau",
   "version": "1.0.0",
   "private": true,
-  "description": "Conv·AU — gestion de cobranza en campo. Contenedor Android.",
+  "description": "Vuelta — gestion de cobranza en campo. Contenedor Android.",
   "devDependencies": {
     "@capacitor/cli": "^6.2.0"
   },

@@ -135,6 +135,14 @@ class HoySheet : AppCompatActivity() {
 
         // El menú nativo. Antes vivía en el HTML y cualquier pantalla
         // nativa lo tapaba — ver el comentario largo en ShellNav.kt.
+        // Nuevo cliente: Kotlin no sabe ni tiene que saber qué es dar de
+        // alta un cliente. Avisa que se tocó el botón y JS abre el
+        // formulario de siempre — el mismo camino que usaba la pestaña
+        // que este botón reemplazó.
+        findViewById<com.google.android.material.floatingactionbutton.FloatingActionButton>(
+            R.id.hyFabNuevo
+        ).setOnClickListener { emitirSimple("nuevoCliente") }
+
         ShellNav.instalar(this, ShellNav.TAB_HOY, true)
 
         // Línea perforada del boleto del día — 20 puntos, mismo

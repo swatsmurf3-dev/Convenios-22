@@ -160,6 +160,36 @@ class CarteraSheet : AppCompatActivity() {
         setContentView(R.layout.cr_cartera)
 
         // El menú nativo, el mismo de todas las pantallas — ver ShellNav.kt.
+        // Nuevo cliente: Kotlin no sabe ni tiene que saber qué es dar de
+        // alta un cliente. Avisa que se tocó el botón y JS abre el
+        // formulario de siempre — el mismo camino que usaba la pestaña
+        // que este botón reemplazó.
+        findViewById<com.google.android.material.floatingactionbutton.FloatingActionButton>(
+            R.id.crFabNuevo
+        ).setOnClickListener {
+            CarteraSheetPlugin.notificar("nuevoCliente", JSObject())
+        }
+
+        // Acciones del desbordamiento. Kotlin no sabe qué es importar ni
+        // qué es un reporte: manda la clave y JS abre lo que ya existía
+        // cuando estas dos filas vivían dentro de Ajustes.
+        findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.crToolbar)
+            .setOnMenuItemClickListener { item ->
+                val clave = when (item.itemId) {
+                    R.id.crAccImportar -> "importar"
+                    R.id.crAccReportes -> "reportes"
+                    else -> ""
+                }
+                if (clave.isBlank()) {
+                    false
+                } else {
+                    val datos = JSObject()
+                    datos.put("clave", clave)
+                    CarteraSheetPlugin.notificar("accionCartera", datos)
+                    true
+                }
+            }
+
         ShellNav.instalar(this, ShellNav.TAB_CARTERA, true)
 
         toolbar = findViewById(R.id.crToolbar)

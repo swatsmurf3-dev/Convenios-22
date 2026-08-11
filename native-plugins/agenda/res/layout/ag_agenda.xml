@@ -65,8 +65,9 @@
 
                     <ImageButton
                         android:id="@+id/agBtnSemanaAtras"
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
+                        android:padding="5dp"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:src="@drawable/ag_ic_izq"
                         app:tint="@color/cau_on_surface_muted"
@@ -84,8 +85,9 @@
 
                     <ImageButton
                         android:id="@+id/agBtnSemanaAdelante"
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
+                        android:padding="5dp"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:src="@drawable/ag_ic_der"
                         app:tint="@color/cau_on_surface_muted"
@@ -144,8 +146,9 @@
 
                         <ImageButton
                             android:id="@+id/agBtnMesAtras"
-                            android:layout_width="36dp"
-                            android:layout_height="36dp"
+                        android:padding="6dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:background="?attr/selectableItemBackgroundBorderless"
                             android:src="@drawable/ag_ic_izq"
                             app:tint="@color/cau_on_surface_muted"
@@ -163,8 +166,9 @@
 
                         <ImageButton
                             android:id="@+id/agBtnMesAdelante"
-                            android:layout_width="36dp"
-                            android:layout_height="36dp"
+                        android:padding="6dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:background="?attr/selectableItemBackgroundBorderless"
                             android:src="@drawable/ag_ic_der"
                             app:tint="@color/cau_on_surface_muted"
@@ -208,6 +212,7 @@
 
             <com.google.android.material.appbar.MaterialToolbar
                 android:id="@+id/agToolbar"
+                app:menu="@menu/ag_menu_agenda"
                 android:layout_width="match_parent"
                 android:layout_height="?attr/actionBarSize"
                 app:layout_collapseMode="pin"

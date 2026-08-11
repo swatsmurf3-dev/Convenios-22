@@ -183,8 +183,9 @@
 
         <ImageButton
             android:id="@+id/crTarjetaBtnWhatsapp"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
+                        android:padding="6dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/cr_ic_whatsapp"
             android:contentDescription="Enviar WhatsApp" />
@@ -225,8 +226,8 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/crTarjetaBtnMenu"
             style="@style/Widget.ConvAU.Button.Texto"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:minWidth="0dp"
             android:minHeight="0dp"
             android:insetLeft="0dp"

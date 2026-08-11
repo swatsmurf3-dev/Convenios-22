@@ -1,6 +1,6 @@
 {
-  "name": "Conv·AU — Cobranza",
-  "short_name": "Conv·AU",
+  "name": "Vuelta — Cobranza",
+  "short_name": "Vuelta",
   "description": "Sistema de cobros y convenios de pago",
   "start_url": "./index.html",
   "scope": "./",
