@@ -1,6 +1,6 @@
 {
   "appId": "mx.controla.convau",
-  "appName": "Vuelta",
+  "appName": "Convenios",
   "webDir": "www",
   "android": {
     "allowMixedContent": false

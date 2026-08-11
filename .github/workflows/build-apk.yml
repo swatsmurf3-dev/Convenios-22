@@ -1,5 +1,5 @@
 # ═══════════════════════════════════════════════════════════════════════════
-# Compila el APK de Vuelta en los servidores de GitHub.
+# Compila el APK de Convenios en los servidores de GitHub.
 # Se dispara solo cada vez que subes un archivo, y también a mano desde la
 # pestaña Actions con el botón "Run workflow".
 #
@@ -1409,7 +1409,7 @@ jobs:
         run: |
           mkdir -p salida
           cp android/app/build/outputs/apk/debug/app-debug.apk \
-             salida/Vuelta-v${{ github.run_number }}.apk
+             salida/Convenios-v${{ github.run_number }}.apk
           ls -lh salida/
 
       # Ideas #6 y #9 del MD: antes de publicar nada, se comprueba que el
@@ -1420,7 +1420,7 @@ jobs:
       - name: Verificar integridad del APK
         run: |
           set -e
-          ARCHIVO="salida/Vuelta-v${{ github.run_number }}.apk"
+          ARCHIVO="salida/Convenios-v${{ github.run_number }}.apk"
           TAM=$(stat -c%s "$ARCHIVO")
           echo "Tamaño: $TAM bytes"
           if [ "$TAM" -lt 1000000 ]; then
@@ -1440,7 +1440,7 @@ jobs:
               print('::error::El APK no es un ZIP válido (build corrupta).')
               sys.exit(1)
           "
-          sha256sum "$ARCHIVO" | tee salida/Vuelta-v${{ github.run_number }}.apk.sha256.txt
+          sha256sum "$ARCHIVO" | tee salida/Convenios-v${{ github.run_number }}.apk.sha256.txt
 
       # Copia de respaldo, por si la publicación falla.
       - name: Guardar como artefacto
@@ -1454,7 +1454,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
-          name: Vuelta v${{ github.run_number }}
+          name: Convenios v${{ github.run_number }}
           files: salida/*
           body: |
             APK de prueba, compilado automáticamente.

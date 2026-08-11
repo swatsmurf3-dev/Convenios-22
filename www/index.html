@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no"/>
-<title>Vuelta — Cobranza</title>
+<title>Convenios — Cobranza</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0c0e0d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Vuelta">
+<meta name="apple-mobile-web-app-title" content="Convenios">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
@@ -213,7 +213,7 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
       const vistaActiva = document.querySelector('.view.active');
       if (vistaActiva && vistaActiva.id !== 'view-hoy') { window.showView && window.showView('hoy'); return; }
       // 5) Ya en Hoy sin nada abierto: confirmar salida
-      if (confirm('¿Salir de Vuelta?')) App.exitApp();
+      if (confirm('¿Salir de Convenios?')) App.exitApp();
     });
   } else {
     console.warn('[permisos] App no está en Capacitor.Plugins; el botón atrás usará el comportamiento por defecto de Android.');
@@ -361,7 +361,7 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
       if (encender) {
         const ok = (await window.__permisoNotifConcedido()) || (await window.__pedirPermisoNotificaciones());
         if (!ok) {
-          alert('Android no concedió el permiso de notificaciones. Puedes activarlo a mano en Ajustes del sistema → Apps → Vuelta → Notificaciones.');
+          alert('Android no concedió el permiso de notificaciones. Puedes activarlo a mano en Ajustes del sistema → Apps → Convenios → Notificaciones.');
           return false;
         }
       }
@@ -1234,7 +1234,7 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
     <div id="sel-gestor-lista"></div>
   </div>
 </div>
-<div id="arranque" role="status" aria-label="Abriendo Vuelta">
+<div id="arranque" role="status" aria-label="Abriendo Convenios">
   <div class="arr-boleto">
     <div class="arr-talon" id="arr-talon">··</div>
     <div class="arr-perf"></div>
@@ -2283,7 +2283,7 @@ const firebaseConfig = {
 // La identidad personal ya no vive en el nombre: vive en el TALÓN, el
 // número del boleto, que es distinto para cada gestor y que este
 // sistema ya calculaba sin usarlo para esto.
-const MARCA = 'Vuelta';
+const MARCA = 'Convenios';
 
 const GESTORES = [
   {
@@ -2539,7 +2539,7 @@ window.revisarPermisos = async function(){
   if(window.__pedirPermisoUbicacion) await window.__pedirPermisoUbicacion();
   _pintarPermisosAjustes();
   if((window.__PERMISOS_ESTADO||{}).camara==='negado' || (window.__PERMISOS_ESTADO||{}).ubicacion==='negado'){
-    alert('Android negó algún permiso. Ve a Ajustes del sistema → Apps → Vuelta → Permisos, y actívalo ahí a mano.');
+    alert('Android negó algún permiso. Ve a Ajustes del sistema → Apps → Convenios → Permisos, y actívalo ahí a mano.');
   } else if((window.__PERMISOS_ESTADO||{}).camara==='plugin-no-cargo' || (window.__PERMISOS_ESTADO||{}).ubicacion==='plugin-no-cargo'){
     alert('El plugin nativo no quedó registrado. Toca "Copiar diagnóstico" y mándalo para revisarlo.');
   }
@@ -7799,11 +7799,18 @@ function _ajImpFechaLegibleRecibo(iso){
 
 function _ajImpFilaDeCliente(c, extra){
   const partes = [c.diaPago||'sin día'];
+  // El teléfono se lee de dos formas según de dónde venga la fila: del
+  // resultado recién leído (arreglo telefonos) o de un cliente ya armado
+  // (campo telefono, con el relleno falso cuando no traía).
+  const tel = (c.telefonos && c.telefonos[0])
+    || (c.telefono && c.telefono!=='0000000000' ? c.telefono : '');
+  if(tel) partes.push(tel);
+  if(c.domicilio) partes.push(c.domicilio);
   // traiaPlan viene del resultado de clasificación recién leído; notas viene
   // de un cliente YA ARMADO (guardado en prueba o real) — formas distintas
   // del mismo dato, según de dónde se esté pintando esta fila.
   if(c.traiaPlan) partes.push('traía plan');
-  else if(c.notas) partes.push(c.notas);
+  else if(c.notas) partes.push(String(c.notas).replace(/\n/g,' · '));
   if(extra) partes.push(extra);
   return {clave:c.numCliente, tocable:false, titulo:c.nombre, sub:partes.join(' · ')};
 }
@@ -7847,8 +7854,25 @@ function _ajCamposImportar(v){
 
   campos.push({tipo:'boton', clave:'impElegirArchivo', texto: st.archivoNombre ? ('Archivo: '+st.archivoNombre) : 'Elegir archivo Excel', estilo:'secundario'});
 
+  // QUÉ COLUMNA SE LEYÓ COMO QUÉ. La detección de encabezados tolera
+  // cambios de nombre, y eso solo es seguro si se puede ver: aquí queda
+  // a la vista antes de importar nada.
+  if(st.mapeo && st.mapeo.length){
+    campos.push({tipo:'nota', texto:'Columnas detectadas — ' +
+      st.mapeo.map(m => m.etiqueta + ' ← "' + m.columna + '"' + (m.exacta ? '' : ' (por parecido)')).join('; ')});
+  }
+  if(st.ambiguas && st.ambiguas.length){
+    campos.push({tipo:'nota', texto:'No se pudo decidir sola: ' +
+      st.ambiguas.map(a => a.etiqueta + ' podría ser "' + a.columnas.join('" o "') + '"').join('; ') +
+      '. Esos datos NO se importan; renombra la columna en el Excel y vuelve a cargarlo.'});
+  }
+
   if(st.resultado){
     const r = st.resultado;
+    if(st.contacto && st.contacto.total){
+      campos.push({tipo:'dato', etiqueta:'Traen teléfono', valor: st.contacto.conTel + ' de ' + st.contacto.total});
+      campos.push({tipo:'dato', etiqueta:'Traen domicilio', valor: st.contacto.conDom + ' de ' + st.contacto.total});
+    }
     campos.push({tipo:'dato', etiqueta:'Nuevos por importar', valor:String(r.nuevos.length)});
     campos.push({tipo:'boton', clave:'impVerNuevos', texto:'Ver '+r.nuevos.length+' nuevo(s)', estilo:'secundario'});
     campos.push({tipo:'dato', etiqueta:'Ya existen en tu cartera', valor:String(r.yaExisten.length)});
@@ -8159,7 +8183,7 @@ async function _ajPermisosPedir(){
   _pintarPermisosAjustes();
   const st = window.__PERMISOS_ESTADO || {};
   if(st.camara==='negado' || st.ubicacion==='negado')
-    _ajDecir('Android negó algún permiso. Ve a Ajustes del sistema → Apps → Vuelta → Permisos y actívalo ahí a mano.','error');
+    _ajDecir('Android negó algún permiso. Ve a Ajustes del sistema → Apps → Convenios → Permisos y actívalo ahí a mano.','error');
   else if(st.camara==='plugin-no-cargo' || st.ubicacion==='plugin-no-cargo')
     _ajDecir('El plugin nativo no quedó registrado. Comparte el diagnóstico para revisarlo.','error');
   else if(st.camara==='concedido' && st.ubicacion==='concedido')

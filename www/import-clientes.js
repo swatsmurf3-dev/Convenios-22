@@ -46,13 +46,131 @@ const IMP_RESTO_LS_KEY = 'convau_import_resto_v1';
 // DÍA DE PAGO: normaliza texto de día de la semana, o si el Excel trae una
 // fecha (8 de 459 filas del listado real lo hacían — dato mal exportado
 // desde el sistema origen), calcula qué día de la semana le corresponde.
+// ── DETECCIÓN TOLERANTE DE COLUMNAS ──────────────────────────────
+// El listado de la semana 34 llegó con "Plan de Pago" donde el anterior
+// decía "Planes". Con indexOf() exacto eso devolvía -1 y los 108
+// clientes con plan entraban como si no lo tuvieran, en silencio. Un
+// encabezado que cambia de una semana a otra no puede costar datos.
+//
+// _impNorm quita acentos, mayúsculas y todo lo que no sea letra o
+// número, así que "Día Pago", "DIA_PAGO" y "día de pago" son el mismo
+// texto para efectos de comparar.
+function _impNorm(txt){
+  return String(txt==null ? '' : txt)
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+// Los alias van del más específico al más general A PROPÓSITO: "nombre
+// cliente" tiene que ganarle a "nombre" para que, si el Excel trae las
+// dos, cada una acabe donde va.
+const _IMP_COLUMNAS = [
+  {campo:'cliente',   etiqueta:'Cliente Único',  obligatoria:true,
+   alias:['cliente unico','numero de cliente','numero cliente','num cliente','no cliente','clave cliente','id cliente','cliente']},
+  {campo:'nombre',    etiqueta:'Nombre',         obligatoria:true,
+   alias:['nombre cliente','nombre del cliente','nombre completo','cliente nombre','acreditado','nombre']},
+  {campo:'plan',      etiqueta:'Plan de pago',   obligatoria:false,
+   alias:['plan de pago','estatus del plan','estatus plan','tipo de plan','planes','plan']},
+  {campo:'dia',       etiqueta:'Día de pago',    obligatoria:false,
+   alias:['dia de pago','dia de cobro','dia pago','dia cobro','dia']},
+  {campo:'saldo',     etiqueta:'Saldo',          obligatoria:false,
+   alias:['saldo total','saldo insoluto','saldo actual','saldo','adeudo']},
+  {campo:'telefono',  etiqueta:'Teléfono',       obligatoria:false,
+   alias:['telefono celular','numero telefonico','telefonos','telefono','celulares','celular','tels','tel','cel']},
+  {campo:'domicilio', etiqueta:'Domicilio',      obligatoria:false,
+   alias:['domicilio completo','domicilio cliente','direccion cliente','domicilio','direccion','calle y numero']},
+];
+
+/**
+ * Amarra cada campo a una columna del Excel en dos pases.
+ *
+ * PASE 1, coincidencia exacta: el encabezado normalizado ES uno de los
+ * alias. Es el caso normal y no tiene riesgo.
+ *
+ * PASE 2, el encabezado CONTIENE un alias como palabra completa
+ * ("Telefono Celular Cliente" → telefono). Aquí sí hay riesgo de agarrar
+ * la columna equivocada, así que solo se acepta cuando hay UN único
+ * candidato: si dos columnas compiten por el mismo campo, no se adivina
+ * — se reporta como ambigua y el gestor decide viendo el nombre real.
+ *
+ * Una columna ya amarrada no se vuelve a ofrecer (usadas), para que el
+ * alias suelto 'nombre' no se lleve la columna que ya es 'cliente'.
+ */
+function _impMapearColumnas(encabezados){
+  const norm = encabezados.map(_impNorm);
+  const usadas = new Set();
+  const idx = {};
+  const mapeo = [];
+  const ambiguas = [];
+
+  const anotar = (col, i, exacta) => {
+    idx[col.campo] = i;
+    usadas.add(i);
+    mapeo.push({campo:col.campo, etiqueta:col.etiqueta,
+                columna:String(encabezados[i]||'').trim(), exacta});
+  };
+
+  for(const col of _IMP_COLUMNAS){
+    for(const a of col.alias){
+      const i = norm.findIndex((n, j) => n === a && !usadas.has(j));
+      if(i !== -1){ anotar(col, i, true); break; }
+    }
+  }
+
+  for(const col of _IMP_COLUMNAS){
+    if(idx[col.campo] !== undefined) continue;
+    const candidatos = [];
+    norm.forEach((n, j) => {
+      if(usadas.has(j) || !n) return;
+      // Palabra completa, no subcadena: así 'tel' no se cuela dentro de
+      // 'telefono' ni 'dia' dentro de 'diario'.
+      const pega = col.alias.some(a =>
+        n === a || n.startsWith(a + ' ') || n.endsWith(' ' + a) || n.includes(' ' + a + ' '));
+      if(pega) candidatos.push(j);
+    });
+    if(candidatos.length === 1) anotar(col, candidatos[0], false);
+    else if(candidatos.length > 1){
+      ambiguas.push({etiqueta:col.etiqueta,
+                     columnas:candidatos.map(j => String(encabezados[j]||'').trim())});
+    }
+  }
+
+  const faltantes = _IMP_COLUMNAS
+    .filter(c => c.obligatoria && idx[c.campo] === undefined)
+    .map(c => c.etiqueta);
+
+  return {idx, mapeo, ambiguas, faltantes};
+}
+
 const IMP_DIAS_SEMANA = ['DOMINGO','LUNES','MARTES','MIERCOLES','JUEVES','VIERNES','SABADO'];
 
 function _impDiaDesdeTexto(valor){
-  const v = String(valor||'').trim().toUpperCase();
+  if(valor==null || valor==='') return '';
+
+  // CASO 1: la celda es una fecha de verdad. En el listado de la semana
+  // 34 son 21 filas. Con cellDates llegan como Date; sin él, SheetJS las
+  // entrega como número de serie de Excel — y ese número, pasado por
+  // String(), se guardaba tal cual como "día de pago" ("46000").
+  if(valor instanceof Date && !isNaN(valor.getTime())){
+    return IMP_DIAS_SEMANA[valor.getDay()];
+  }
+  if(typeof valor === 'number' && isFinite(valor) && valor > 0){
+    // Serie de Excel: el día 1 es el 1-ene-1900, y el ancla es el
+    // 30-dic-1899 porque Excel cuenta un 29-feb-1900 que no existió.
+    const fecha = new Date(Date.UTC(1899, 11, 30) + Math.round(valor) * 86400000);
+    if(!isNaN(fecha.getTime())) return IMP_DIAS_SEMANA[fecha.getUTCDay()];
+  }
+
+  const v = String(valor).trim().toUpperCase();
   if(!v) return '';
   if(IMP_DIAS_SEMANA.includes(v)) return v;
-  // Formato DD/MM/AAAA, el único que apareció en el listado real.
+  // Sin acento y sin variantes: MIÉRCOLES y SÁBADO se escriben de las dos
+  // formas según quién exportó el archivo.
+  const sinAcento = v.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  if(IMP_DIAS_SEMANA.includes(sinAcento)) return sinAcento;
+  // Formato DD/MM/AAAA, como venía el listado anterior.
   const m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   if(m){
     const [_, dd, mm, aaaa] = m;
@@ -60,6 +178,68 @@ function _impDiaDesdeTexto(valor){
     if(!isNaN(fecha.getTime())) return IMP_DIAS_SEMANA[fecha.getDay()];
   }
   return v; // Valor desconocido: se conserva tal cual, no se descarta la fila por esto.
+}
+
+// ── TELÉFONOS ────────────────────────────────────────────────────
+// En el listado real vienen de uno a seis por fila, separados por
+// guion, guion con espacios o salto de línea, y cuatro celdas están
+// guardadas como número en vez de texto. Los 151 números del archivo
+// salen de 10 dígitos exactos, pero la normalización cubre las lada
+// pegadas por si otro export las trae.
+function _impTelefonos(valor){
+  if(valor==null || valor==='') return {validos:[], dudosos:[]};
+
+  // Se corta por separador real. El espacio simple NO separa: dentro de
+  // un mismo número vienen como "83 4160 2440".
+  const partes = String(valor).split(/[-\/,;|\n\r]+|\s{2,}| y /i);
+
+  const validos = [];
+  const dudosos = [];
+  for(const parte of partes){
+    let d = parte.replace(/\D/g, '');
+    if(!d) continue;
+    // Lada de país pegada, en las formas que se ven en la práctica.
+    if(d.length===13 && d.startsWith('521')) d = d.slice(3);
+    else if(d.length===13 && (d.startsWith('044') || d.startsWith('045'))) d = d.slice(3);
+    else if(d.length===12 && d.startsWith('52')) d = d.slice(2);
+    else if(d.length===11 && d.startsWith('1')) d = d.slice(1);
+
+    if(d.length===10){ if(!validos.includes(d)) validos.push(d); }
+    // Lo que no llega a 10 dígitos NO se tira: se guarda tal cual en
+    // notas. Un teléfono incompleto sigue siendo un dato del que se
+    // puede tirar; borrarlo en silencio no.
+    else if(!dudosos.includes(parte.trim())) dudosos.push(parte.trim());
+  }
+  return {validos, dudosos};
+}
+
+// ── DOMICILIO ────────────────────────────────────────────────────
+// El patrón del sistema origen es fijo: "CALLE Número: N Colonia: COL
+// C.P: 87000". 82 de los 85 domicilios del listado lo siguen; los otros
+// 3 son texto suelto ("florida") y se conservan tal cual, sin intentar
+// interpretarlos.
+function _impDomicilio(valor){
+  const crudo = String(valor==null ? '' : valor).replace(/\s+/g, ' ').trim();
+  if(!crudo) return {texto:'', colonia:'', cp:''};
+
+  const m = crudo.match(/^(.*?)\s*n[uú]mero\s*:\s*(.*?)\s*colonia\s*:\s*(.*?)\s*c\.?\s*p\.?\s*:?\s*(\d{4,5})\s*$/i);
+  if(m){
+    const calle = m[1].trim();
+    const numero = m[2].trim();
+    const colonia = m[3].trim();
+    const cp = m[4].trim();
+    // "SN" es sin número: se escribe así, que es como se dice en campo.
+    const numeroTexto = (/^s\/?n$/i.test(numero) || !numero) ? 'S/N' : numero;
+    const partes = [];
+    if(calle) partes.push(calle + ' ' + numeroTexto);
+    if(colonia) partes.push('Col. ' + colonia);
+    if(cp) partes.push('C.P. ' + cp);
+    return {texto: partes.join(', '), colonia, cp};
+  }
+
+  // Sin el patrón completo: se intenta al menos rescatar el CP.
+  const mcp = crudo.match(/c\.?\s*p\.?\s*:?\s*(\d{5})/i);
+  return {texto: crudo, colonia:'', cp: mcp ? mcp[1] : ''};
 }
 
 // PLANES: "Activo" o "Con Plan Acti" (typo real del sistema origen, ambos
@@ -83,50 +263,49 @@ function _impFormatoMoneda(n){
  */
 function _impLeerWorkbook(wb){
   const hoja = wb.Sheets[wb.SheetNames[0]];
-  // header:1 → array de arrays. Así se controla el mapeo de columnas por
-  // nombre de encabezado real, sin asumir que la letra de columna (A, B,
-  // C…) no vaya a cambiar en un export futuro.
+  // header:1 → arreglo de arreglos. El mapeo de columnas se hace por
+  // nombre de encabezado (ver _impMapearColumnas), nunca por letra de
+  // columna: el orden cambia entre exports.
   const filas = XLSX.utils.sheet_to_json(hoja, {header:1, defval:null});
-  if(!filas.length) return {clientes:[], columnasFaltantes:['(archivo vacío)']};
+  if(!filas.length) return {clientes:[], mapa:{mapeo:[], ambiguas:[], faltantes:['(archivo vacío)']}};
 
-  const encabezados = filas[0].map(h=>String(h||'').trim());
-  const idx = {
-    cliente: encabezados.indexOf('Cliente Único'),
-    nombre:  encabezados.indexOf('Nombre Cliente'),
-    planes:  encabezados.indexOf('Planes'),
-    dia:     encabezados.indexOf('Día Pago'),
-    saldo:   encabezados.indexOf('Saldo'),
-  };
-  const columnasFaltantes = [];
-  if(idx.cliente===-1) columnasFaltantes.push('Cliente Único');
-  if(idx.nombre===-1)  columnasFaltantes.push('Nombre Cliente');
-  if(columnasFaltantes.length) return {clientes:[], columnasFaltantes};
+  const encabezados = (filas[0]||[]).map(h => String(h==null?'':h).trim());
+  const mapa = _impMapearColumnas(encabezados);
+  if(mapa.faltantes.length) return {clientes:[], mapa};
+
+  const idx = mapa.idx;
+  const celda = (fila, campo) => (idx[campo]!==undefined ? fila[idx[campo]] : null);
 
   const clientes = [];
   for(let r=1; r<filas.length; r++){
     const fila = filas[r] || [];
-    const numCliente = String(fila[idx.cliente]||'').trim();
+    const numCliente = String(celda(fila,'cliente')||'').trim();
     // Filtro real medido en el listado de prueba: 297 de 756 filas venían
     // así, espaciadoras del export original. Se saltan en silencio — no son
     // un error, son huecos esperados.
     if(!numCliente) continue;
 
-    const nombre = String(fila[idx.nombre]||'').trim();
+    const nombre = String(celda(fila,'nombre')||'').trim();
     if(!nombre) continue; // Fila con número pero sin nombre: no hay nada útil que importar.
 
-    const planesRaw = idx.planes!==-1 ? fila[idx.planes] : null;
-    const diaRaw = idx.dia!==-1 ? fila[idx.dia] : null;
-    const saldoRaw = idx.saldo!==-1 ? fila[idx.saldo] : null;
+    const saldoRaw = celda(fila,'saldo');
+    const tel = _impTelefonos(celda(fila,'telefono'));
+    const dom = _impDomicilio(celda(fila,'domicilio'));
 
     clientes.push({
       numCliente,
       nombre,
-      diaPago: _impDiaDesdeTexto(diaRaw),
-      traiaPlan: _impTraiaPlan(planesRaw),
+      diaPago: _impDiaDesdeTexto(celda(fila,'dia')),
+      traiaPlan: _impTraiaPlan(celda(fila,'plan')),
       saldoOriginal: (saldoRaw!=null && saldoRaw!=='') ? Number(saldoRaw) : null,
+      telefonos: tel.validos,
+      telefonosDudosos: tel.dudosos,
+      domicilio: dom.texto,
+      colonia: dom.colonia,
+      cp: dom.cp,
     });
   }
-  return {clientes, columnasFaltantes:[]};
+  return {clientes, mapa};
 }
 
 /**
@@ -218,13 +397,27 @@ async function _impBorrarRecibo(){
  *  falso: guardarCliente() exige teléfono siempre, y este listado no lo
  *  trae — el gestor lo corrige después desde la ficha, como confirmó. */
 function _impArmarCliente(cli){
-  const notas = cli.traiaPlan
-    ? `Importado con Plan Activo — Saldo registrado: ${_impFormatoMoneda(cli.saldoOriginal)}`.trim()
-    : '';
+  const lineas = [];
+  if(cli.traiaPlan){
+    lineas.push(`Importado con Plan Activo — Saldo registrado: ${_impFormatoMoneda(cli.saldoOriginal)}`.trim());
+  }
+  // El cliente tiene UN campo de teléfono. El primero del Excel es el
+  // que queda marcable desde la ficha; los demás no se pierden, se
+  // anotan — en el listado real hay filas con hasta seis números y
+  // cualquiera de ellos puede ser el que conteste.
+  const otros = (cli.telefonos||[]).slice(1);
+  if(otros.length) lineas.push('Otros teléfonos: ' + otros.join(' · '));
+  if((cli.telefonosDudosos||[]).length){
+    lineas.push('Teléfono incompleto en el listado: ' + cli.telefonosDudosos.join(' · '));
+  }
+
   return {
     numCliente: cli.numCliente,
     nombre: cli.nombre,
-    telefono: '0000000000',
+    // Sin teléfono en el listado se mantiene el relleno falso: es lo que
+    // hace VISIBLE en la ficha que falta capturarlo. Un cliente sin
+    // número no puede verse igual que uno con número bueno.
+    telefono: (cli.telefonos && cli.telefonos[0]) ? cli.telefonos[0] : '0000000000',
     deudaTotal: 0,
     pagoInicial: 0,
     numeroPagos: 1,
@@ -232,8 +425,12 @@ function _impArmarCliente(cli){
     diaPago: cli.diaPago || '',
     fechaInicio: new Date().toISOString().split('T')[0],
     zona: '',
-    notas,
-    domicilio: '',
+    notas: lineas.join('\n'),
+    domicilio: cli.domicilio || '',
+    // Un domicilio escrito NO es una coordenada. Se queda en null a
+    // propósito: la ubicación buena nace del GPS parado en la puerta, y
+    // mandar la ruta a un punto en el que nadie ha estado es peor que
+    // no tener punto.
     domLat: null,
     domLng: null,
     tipo: 'ruta',
@@ -246,6 +443,8 @@ function _impArmarCliente(cli){
 // ── Estado vivo del panel (lo que _ajCamposImportar() en index.html lee) ──
 let _impArchivoNombre = '';
 let _impResultado = null;      // {nuevos, yaExisten, revisar}
+let _impMapa = null;           // {mapeo, ambiguas, faltantes} del último archivo leído
+let _impContacto = {conTel:0, conDom:0, total:0};
 let _impModoPrueba = true;     // Encendido por default: nunca tocar Firebase sin decisión explícita.
 
 window._impModoPruebaActivo = () => _impModoPrueba;
@@ -268,16 +467,25 @@ window._impArchivoRecibido = function(base64, nombre, error){
   if(!base64){ return {ok:false, mensaje:'No se eligió ningún archivo.'}; }
 
   try{
-    const wb = XLSX.read(base64, {type:'base64'});
-    const {clientes, columnasFaltantes} = _impLeerWorkbook(wb);
-    if(columnasFaltantes.length){
-      return {ok:false, mensaje:`El Excel no trae la(s) columna(s): ${columnasFaltantes.join(', ')}. Verifica que sea el listado correcto.`};
+    // cellDates: las celdas de fecha llegan como Date en vez de número de
+    // serie. Sin esto, un "Día Pago" con fecha real se guardaba como
+    // "46000" — 21 filas del listado de la semana 34.
+    const wb = XLSX.read(base64, {type:'base64', cellDates:true});
+    const {clientes, mapa} = _impLeerWorkbook(wb);
+    _impMapa = mapa;
+    if(mapa.faltantes.length){
+      return {ok:false, mensaje:`El Excel no trae la(s) columna(s): ${mapa.faltantes.join(', ')}. Verifica que sea el listado correcto.`};
     }
     if(!clientes.length){
       return {ok:false, mensaje:'No se encontró ningún cliente con datos en ese archivo.'};
     }
     _impArchivoNombre = nombre || 'archivo.xlsx';
     _impResultado = _impClasificar(clientes);
+    _impContacto = {
+      total: clientes.length,
+      conTel: clientes.filter(c => (c.telefonos||[]).length).length,
+      conDom: clientes.filter(c => c.domicilio).length,
+    };
     return {ok:true, mensaje:`Leído: ${clientes.length} cliente(s) en el archivo.`};
   }catch(e){
     console.error('[ConvAU import] error leyendo Excel', e);
@@ -316,11 +524,17 @@ window._impExportarPrueba = async function(){
   const lista = _impLeerPrueba();
   if(!lista.length) return {ok:false, mensaje:'No hay nada en modo prueba para exportar.'};
 
-  const filas = [['Cliente Único','Nombre Cliente','Día Pago','Notas']];
-  lista.forEach(c=> filas.push([c.numCliente, c.nombre, c.diaPago, c.notas||'']));
+  const filas = [['Cliente Único','Nombre Cliente','Día Pago','Teléfono','Domicilio','Notas']];
+  lista.forEach(c=> filas.push([
+    c.numCliente, c.nombre, c.diaPago,
+    // El relleno falso no se exporta como si fuera un teléfono: en la
+    // hoja de comparación tiene que verse el hueco.
+    (c.telefono && c.telefono!=='0000000000') ? c.telefono : '',
+    c.domicilio||'', c.notas||''
+  ]));
 
   const ws = XLSX.utils.aoa_to_sheet(filas);
-  ws['!cols'] = [{wch:20},{wch:32},{wch:14},{wch:50}];
+  ws['!cols'] = [{wch:20},{wch:32},{wch:12},{wch:14},{wch:46},{wch:40}];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Prueba import');
 
@@ -440,6 +654,9 @@ window._impEstadoPanel = function(){
     archivoNombre: _impArchivoNombre,
     modoPrueba: _impModoPrueba,
     resultado: _impResultado,
+    mapeo: _impMapa ? _impMapa.mapeo : [],
+    ambiguas: _impMapa ? _impMapa.ambiguas : [],
+    contacto: _impContacto,
     pruebaConteo: prueba.length,
     pruebaLista: prueba,
     reciboConteo: recibo ? recibo.clientes.length : 0,
