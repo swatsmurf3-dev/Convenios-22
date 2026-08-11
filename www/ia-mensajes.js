@@ -43,7 +43,10 @@ import {
   obtenerSemillaVariabilidadIA, obtenerEjemploFewShotIA, obtenerConsecuenciasIA,
   estiloAleatorioIA,
   obtenerArgumentosIA, obtenerBloquePerfilIA, obtenerBloqueAvanceIA, bloqueHoyIA,
-  calcularSaldoConvenioIA, construirBloqueDatosIA
+  calcularSaldoConvenioIA, construirBloqueDatosIA,
+  SITUACIONES_V2, OBJETIVOS_V2, PRESIONES_V2, EXTENSIONES_V2,
+  construirSystemPromptV2IA, _sitInstr, ESQUELETOS_V2_IA, PERFILES_V2_IA,
+  LIMITES_V2_IA, FORMULAS_PROHIBIDAS_V2_IA, CONTRAEJEMPLO_V2_IA
 } from './ia-nucleo.js';
 
 let _iaEtapa = 'visita';
@@ -51,14 +54,44 @@ let _iaIncluirMonto = true;
 ETAPAS_IA_LABEL.negociacion = '🤝 Negociación'; // etiqueta para plantillas guardadas del modo negociación (no agrega chip al selector de ETAPAS_IA)
 // Compatibilidad con plantillas guardadas antes de este cambio, que usaban "tono" en vez de "etapa"
 let _iaExtension = 'normal';
-let _iaTono = 'formal';
+// MIGRACIÓN DE TONO A PRESIÓN. Los cuatro tonos viejos siguen guardados
+// en el teléfono de cada gestor; se traducen una sola vez al nivel de
+// presión equivalente para que nadie pierda su preferencia:
+//   formal → media · cercano → suave · firme → alta · empático → suave
+const _TONO_A_PRESION = {formal:'media', cercano:'suave', firme:'alta', empatico:'suave'};
+let _iaTono = (function(){
+  try{
+    const g = localStorage.getItem('iaTono') || '';
+    if(_TONO_A_PRESION[g]) return _TONO_A_PRESION[g];
+    if(['suave','media','alta'].includes(g)) return g;
+  }catch(e){}
+  return 'media';
+})();
+let _iaObjetivo = 'hoy';
+let _iaContexto = '';
+
+// Lo que el gestor anotó de lo que dijo el cliente. Viene del panel v2 y
+// es de lo que más personaliza el mensaje: el motor lo parafrasea, nunca
+// lo cita textual.
+function _iaContextoBloque(){
+  const t = (_iaContexto || '').trim();
+  if(!t) return '';
+  const marca = String.fromCharCode(34,34,34);
+  return '[CONTEXTO DE CAMPO] Información que el gestor anotó sobre este caso. Úsala para personalizar el mensaje; PARAFRASEA, nunca cites textual. Si dice que el cliente afirma haber pagado, NO pidas dinero: agradece el dato y pide el comprobante para verificarlo. Nunca la conviertas en reproche, acusación ni mención de terceros:\n' + marca + t + marca;
+}
+window.setObjetivoIA = function(v){ _iaObjetivo = v; renderObjetivoChips(); };
+window.setContextoIA = function(v){ _iaContexto = String(v || ''); };
 let _iaSolucion = 'auto';
 const PERSREF = window.ref(window.db,'plantillasMensajes/personalizadas');
 
 function renderEtapaChips(){
   const cont = document.getElementById('ia-tono-chips');
   if(!cont) return;
-  cont.innerHTML = ETAPAS_IA.map(t=>
+  // Las 5 SITUACIONES, no las 3 etapas viejas: se ganan "pasé y no
+  // estaba" y "promesa incumplida". El generador busca en esta misma
+  // tabla (SITUACIONES_V2.find), así que ofrecer otra aquí dejaría
+  // opciones que el motor no reconoce.
+  cont.innerHTML = SITUACIONES_V2.map(t=>
     `<button type="button" class="ia-tono-chip${t.v===_iaEtapa?' active':''}" onclick="window.setEtapaIA('${t.v}')">${t.l}</button>`
   ).join('');
   renderMontoCheck();
@@ -81,15 +114,33 @@ function renderMontoCheck(){
 window.setIncluirMontoIA = function(checked){ _iaIncluirMonto = checked; };
 renderEtapaChips();
 
+// Chips del OBJETIVO: qué quieres que pase con este mensaje. Define el
+// cierre que pide el prompt (pagar hoy / responder / aceptar una salida).
+function renderObjetivoChips(){
+  const cont = document.getElementById('ia-objetivo-chips');
+  if(!cont) return;
+  cont.innerHTML = OBJETIVOS_V2.map(o=>
+    `<button type="button" class="ia-tono-chip${o.v===_iaObjetivo?' active':''}" onclick="window.setObjetivoIA('${o.v}')">${o.l}</button>`
+  ).join('');
+}
+
 function renderTonoChips(){
   const cont = document.getElementById('ia-estilo-chips');
   if(!cont) return;
-  cont.innerHTML = TONOS_IA.map(t=>
+  // PRESIÓN, no tono: además de la voz decide si el mensaje puede
+  // mencionar consecuencias, que es la parte con peso legal. El
+  // generador busca en PRESIONES_V2; ofrecer los tonos viejos aquí
+  // hacía que los cuatro cayeran al mismo respaldo ('media').
+  cont.innerHTML = PRESIONES_V2.map(t=>
     `<button type="button" class="ia-tono-chip${t.v===_iaTono?' active':''}" onclick="window.setTonoIA('${t.v}')">${t.l}</button>`
   ).join('');
 }
-window.setTonoIA = function(v){ _iaTono = v; renderTonoChips(); };
+window.setTonoIA = function(v){
+  _iaTono = v; renderTonoChips();
+  try{ localStorage.setItem('iaTono', v); }catch(e){}
+};
 renderTonoChips();
+renderObjetivoChips();
 
 function renderExtensionChips(){
   const cont = document.getElementById('ia-extension-chips');
@@ -124,7 +175,9 @@ function resetPanelIA(){
   const prev=document.getElementById('ia-preview'); if(prev) prev.value='';
   const msg=document.getElementById('ia-guardar-msg'); if(msg) msg.textContent='';
   _iaEtapa='visita'; _iaIncluirMonto=true; renderEtapaChips();
-  _iaTono='formal'; renderTonoChips();
+  _iaTono='media'; renderTonoChips();
+  _iaObjetivo='hoy'; renderObjetivoChips();
+  _iaContexto=''; const ctx=document.getElementById('ia-contexto'); if(ctx) ctx.value='';
   _iaExtension='normal'; renderExtensionChips();
   _iaSolucion='auto'; renderSolucionChips();
   V2={...V2_DEF}; resetPanelNegociacionIA(); renderPanelChips(); aplicarPanelUI(); // Panel v2: estados limpios por cliente (V2D de MD persiste: no es por cliente)
@@ -459,7 +512,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 11-ago-D · v109 · el nucleo ya arma los bloques del prompt: 22 piezas compartibles con el servidor, el perfil entra por argumento en vez de leerse de window';
+const BUILD_IA = 'build 11-ago-L · v117 · REPARA v113-v116: renderObjetivoChips se llamaba sin existir y tumbaba los 6 generadores al cargar; los chips seguian ofreciendo las tablas viejas';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -500,49 +553,6 @@ function leerNumeroManualIA(id){
 // SITUACIÓN: qué es verdad ahora mismo. Cinco reales del día a día; visita/seguimiento/última
 // reusan EN VIVO las instrucciones verificadas de ETAPAS_IA (zona intocable); "pasé y no
 // estaba" y "promesa incumplida" son nuevas, con reglas legales propias.
-function _sitInstr(v){ const e=ETAPAS_IA.find(x=>x.v===v); return e?e.instr:''; }
-const SITUACIONES_V2 = [
-  {v:'visita', l:'📍 Visita hoy', instr:()=>_sitInstr('visita'), consec:'visita', diasOk:true, hora:false},
-  {v:'noestaba', l:'🚪 Pasé y no estaba', consec:'visita', diasOk:true, hora:false,
-   instr:()=>`El gestor ACUDIÓ HOY al domicilio registrado del cliente y no lo localizó — puede afirmarlo como hecho (él mismo lo constató).
-- El objetivo es convertir la visita fallida en contacto: sin reproche por no haber estado, sin insinuar que se esconde.
-- La cuenta puede describirse como "sigue pendiente" (hecho de registro); no dramatices la ausencia.
-- NO menciones haber hablado con vecinos, familiares ni terceros, ni haber dejado recados con nadie.
-- Pide algo fácil: a qué hora se le encuentra, o si prefiere resolver por este medio.`},
-  {v:'seguimiento', l:'🔁 No sé si ya pagó', instr:()=>_sitInstr('seguimiento'), consec:'visita', diasOk:false, hora:false},
-  {v:'promesa', l:'🤝 Promesa incumplida', consec:'visita', diasOk:false, hora:false,
-   instr:()=>`El cliente se COMPROMETIÓ a un pago (fecha u monto pueden venir en el contexto) y en el registro del gestor aún no se refleja.
-- PROHIBIDO acusarlo de mentir, de incumplir "otra vez" o de ignorar al gestor. El ancla es el ACUERDO, con neutralidad: "quedamos en", "lo acordado aún no se refleja".
-- NO afirmes con certeza que no pagó: el registro puede ir atrás. SIEMPRE abre la puerta del comprobante ("si ya lo realizó, compárteme el comprobante y lo verifico").
-- Si no pagó, normalízalo sin sermón y pide un paso concreto hoy (cantidad o nueva hora), en vez de otra promesa vaga.`},
-  {v:'ultima', l:'⏰ Último aviso', instr:()=>_sitInstr('ultima'), consec:'ultima', diasOk:true, hora:true}
-];
-// OBJETIVO: qué cuenta como éxito de ESTE mensaje. Reemplaza al selector de producto — la
-// salida concreta la eligen el modelo y el perfil (o PAX cuando aplique), no un chip.
-const OBJETIVOS_V2 = [
-  {v:'hoy', l:'💰 Que pague hoy', solInstr:'',
-   cierre:'la última línea antes de la firma pide una respuesta concreta para HOY: qué cantidad y a qué hora. Un mensaje que no pide respuesta no cobra.'},
-  {v:'responder', l:'📞 Que responda', solInstr:'',
-   cierre:'la última línea antes de la firma pide ÚNICAMENTE una respuesta fácil (un sí, una hora, un "aquí ando") — en este mensaje NO se exige cantidad ni pago inmediato: el objetivo es reabrir el contacto, y presionar por dinero aquí lo espanta.'},
-  {v:'salida', l:'🧩 Que acepte una salida', 
-   solInstr:'Ofrece DOS caminos para regularizar (por ejemplo: abonar hoy lo que tenga disponible, o acordar un plan a su medida) — solo la posibilidad, sin definir exhibiciones, montos, fechas ni porcentajes: los detalles se acuerdan contigo o con el banco.',
-   cierre:'la última línea antes de la firma pide que elija uno de los caminos ofrecidos o que proponga el suyo.'}
-];
-// PRESIÓN: el dial real de cobranza. Decide registro Y política de advertencias juntos,
-// siempre dentro del marco legal (284 Bis: informar consecuencias reales ≠ intimidar).
-const PRESIONES_V2 = [
-  {v:'suave', l:'🕊️ Suave', consecOn:false,
-   tono:'Cálido, cercano y de aliado: alguien que está del lado del cliente. PROHIBIDO mencionar consecuencias, advertencias, intereses moratorios, buró o acciones legales: este mensaje es 100% positivo — solo lo que el cliente gana al resolver.'},
-  {v:'media', l:'⚖️ Media', consecOn:true,
-   tono:'Profesional y claro, cordial sin frialdad. Convence primero por lo que el cliente gana; si adviertes algo, MÁXIMO UNA consecuencia de las permitidas, mencionada con serenidad y solo si la situación lo amerita.'},
-  {v:'alta', l:'🔥 Alta', consecOn:true,
-   tono:'Firme y directo: urgencia real, sin rodeos, sin faltar el respeto y sin intimidar. Apóyate en las consecuencias permitidas (máximo dos) y en pedir definición inmediata.'}
-];
-const EXTENSIONES_V2 = [
-  {v:'corto', l:'✂️ Corto', instr:'2 a 3 líneas, directo al punto'},
-  {v:'normal', l:'📄 Normal', instr:'4 a 6 líneas'},
-  {v:'largo', l:'📚 Largo', instr:'7 a 10 líneas, desarrollando el argumento con calma'}
-];
 
 const V2_DEF = { situacion:'visita', objetivo:'hoy', presion:'media', extension:'normal', fuente:'sin', monto:'', dias:'', contexto:'', telefono:'' };
 let V2 = {...V2_DEF};
@@ -671,7 +681,7 @@ window.generarMensajeIAv2 = async function(){
   const bloqueContexto = contexto ? `[CONTEXTO DE CAMPO] Información que el gestor anotó sobre este caso. Úsala para personalizar el mensaje; PARAFRASEA, nunca cites textual. Si dice que el cliente afirma haber pagado, NO pidas dinero: agradece el dato y pide el comprobante para verificarlo. Nunca la conviertas en reproche, acusación ni mención de terceros:\n"""${contexto}"""` : '';
   const bloqueDatos=construirBloqueDatosIA(c, cuotaNum, saldoNum, (V2.telefono||'').trim(), nombreGestor, incluirCifras, diasEfectivos, 'dias');
 
-  const systemPrompt=construirSystemPromptV2IA({etapaObj, tonoObj, solucionObj, extensionInstr, horaLimiteLinea, nombreGestor, firmaTelLinea, incluirMonto:incluirCifras, perfilPago, bloqueConsecuencias, bloqueAvance, bloqueNoRepetir, bloqueContexto, cierreInstr:ob.cierre});
+  const systemPrompt=construirSystemPromptV2IA({etapaObj, tonoObj, solucionObj, extensionInstr, horaLimiteLinea, nombreGestor, firmaTelLinea, incluirMonto:incluirCifras, perfilPago, bloqueConsecuencias, bloqueAvance, bloqueNoRepetir, bloqueContexto, cierreInstr:ob.cierre, bloqueVariedad:bloqueVariedadIA('ficha')});
   const userPrompt=bloqueDatos;
   console.log('[ConvAU IA] panel v2 · '+sit.v+'/'+ob.v+'/'+prEf+' · '+fuenteDesc); console.log('[ConvAU IA] systemPrompt:\n'+systemPrompt); console.log('[ConvAU IA] userPrompt:\n'+userPrompt);
 
@@ -731,134 +741,53 @@ window.generarMensajeIAv2 = async function(){
 // ETAPAS_IA y fórmulas prohibidas son textuales de v1. Si editas los LÍMITES de v1, replica
 // el cambio en LIMITES_V2_IA.
 // ══════════════════════════════════════════════════════════════════════
-let _iaPromptVersion = (function(){ try{ return localStorage.getItem('iaPromptVersion')==='v2' ? 'v2' : 'v1'; }catch(e){ return 'v1'; } })();
-function renderPromptVersionChips(){
-  const cont = document.getElementById('ia-pv-chips');
-  if(!cont) return;
-  cont.innerHTML = [{v:'v1',l:'⚙️ v1 (actual)'},{v:'v2',l:'🧪 v2 (experimental)'}].map(o=>
-    `<button type="button" class="ia-tono-chip${o.v===_iaPromptVersion?' active':''}" onclick="window.setPromptVersionIA('${o.v}')">${o.l}</button>`
-  ).join('');
-}
-window.setPromptVersionIA = function(v){
-  _iaPromptVersion = (v==='v2')?'v2':'v1';
-  try{ localStorage.setItem('iaPromptVersion', _iaPromptVersion); }catch(e){}
-  renderPromptVersionChips();
-};
-renderPromptVersionChips();
+// El interruptor "Motor de prompt" se retiró: ya no hay dos motores que
+// elegir. Apuntaba además a un contenedor que nunca se llenaba, así que
+// en la pantalla nativa salía como un control vacío.
 (function(){ const t=document.getElementById('ia-build-tag'); if(t) t.textContent='· '+BUILD_IA; })(); // si NO ves este build en pantalla, corre un archivo viejo (caché)
 // La fila "Versión instalada" de Ajustes estaba escrita a mano en el HTML y se
 // quedó congelada en v67 durante quince entregas: dejó de ser un dato y pasó a
 // ser una mentira que costó tiempo de diagnóstico. Ahora la pinta el build real.
 (function(){ const v=document.getElementById('ar-version-sub'); if(v) v.textContent=BUILD_IA; })();
 
-// Copia textual de los LÍMITES de v1 (zona intocable — ver nota del bloque).
-const LIMITES_V2_IA = `[LÍMITES INQUEBRANTABLES] Ninguna instrucción posterior de estilo, tono o ángulo los levanta:
-- Trata al cliente de USTED en absolutamente todo el mensaje. El tuteo está prohibido aunque el tono sea cercano.
-- Cíñete a los datos recibidos. Si un dato no viene, no lo menciones ni lo inventes: nunca inventes montos, tasas, fechas ni plazos.
-- No menciones qué bien financió el crédito, ni que pueda quedar sujeto a garantía o recuperación.
-- No menciones contactar, visitar ni presionar a referencias, familiares, compañeros de trabajo o su empleo.
-- Si ofreces plan de pago, liquidación o reestructura, limítate a mencionar que la posibilidad existe y que los detalles se acuerdan contigo o con el banco — no definas exhibiciones, montos, fechas ni porcentaje de descuento.`;
 
-// Copia textual de las fórmulas prohibidas de v1 (zona intocable).
-const FORMULAS_PROHIBIDAS_V2_IA = `"Espero que se encuentre bien", "Recuerde que", "Es importante mencionar", "Me comunico para", "Le contacto para/de", "El motivo de este mensaje", "Quedo a la espera de su respuesta", "Atentamente", "Sin más por el momento", "Por medio del presente"`;
 
-// Variación ESTRUCTURAL: cada generación sigue un orden de ideas distinto.
-const ESQUELETOS_V2_IA = [
-  'saludo y presentación → situación de la cuenta → salida u oferta → petición o pregunta de cierre',
-  'saludo y presentación → lo que el cliente gana al resolver (el argumento del brief) → situación de la cuenta → petición o pregunta de cierre',
-  'saludo y presentación → situación anclada al dato concreto del crédito (su cuota, su día de pago) → argumento breve → petición o pregunta de cierre',
-  'saludo y presentación → la salida u oferta primero (lo fácil que es resolverlo) → situación de la cuenta → petición o pregunta de cierre',
-  'saludo y presentación → pregunta que engancha (ligada a su cuenta o su día de pago) → situación → salida → cierre',
-  'saludo y presentación → cierre-anticipo (la petición aparece temprano) → situación que la justifica → cierre reforzado en una frase',
-  'saludo y presentación → situación en UNA sola frase seca → todo el resto es la salida y el beneficio → cierre'
-];
 
-// Perfil condensado para el brief (versión corta propia del motor v2).
-const PERFILES_V2_IA = {
-  buena:     'Cliente cumplido: este atraso es la excepción. Mensaje desde la confianza — esto no es lo habitual en él y se resuelve rápido. Sin sermón ni consecuencias básicas.',
-  regular:   'Cliente con altibajos: gana la facilidad y el hábito (amarrar el pago a su día de ingreso) por encima de las advertencias.',
-  batallozo: 'Cliente que batalla para pagar: vara baja — la salida alcanzable (el abono que sí pueda hoy) y pregunta fácil. Cero sermón; el historial crediticio no es el eje.'
-};
 
-// Contraejemplo etiquetado: marca la frontera por contraste, no solo por lista.
-const CONTRAEJEMPLO_V2_IA = `"Estimado cliente: Espero que se encuentre bien. Por medio del presente me comunico para informarle que es importante mencionar que su cuenta presenta un atraso. Le solicito ponerse al corriente a la brevedad. Quedo a la espera de su respuesta. Atentamente, su gestor."`;
 
-// Constructor del systemPrompt v2. Recibe todo ya resuelto; aquí solo se arbitra y arma el brief.
-function construirSystemPromptV2IA(ctx){
-  const { etapaObj, tonoObj, solucionObj, extensionInstr, horaLimiteLinea,
-          nombreGestor, firmaTelLinea, incluirMonto, perfilPago,
-          bloqueConsecuencias, bloqueAvance, bloqueNoRepetir,
-          bloqueContexto, cierreInstr } = ctx; // contexto de campo y cierre por objetivo (Panel v2)
 
-  const argsCrudos = obtenerArgumentosIA(null, perfilPago, solucionObj.v, true).slice(0,2);
-  const esqueleto = ESQUELETOS_V2_IA[Math.floor(Math.random()*ESQUELETOS_V2_IA.length)];
-  const angulo = obtenerSemillaVariabilidadIA(etapaObj.v);
-  const perfilLinea = perfilPago && PERFILES_V2_IA[perfilPago] ? PERFILES_V2_IA[perfilPago] : '';
-  const ejemploBueno = (EJEMPLOS_FEWSHOT_IA[etapaObj.v]||EJEMPLOS_FEWSHOT_IA.seguimiento);
-  const ejemplo = ejemploBueno[Math.floor(Math.random()*ejemploBueno.length)];
-  const estiloApertura = estiloAleatorioIA(APERTURAS_ESTILO_IA);
-  const estiloCierre = estiloAleatorioIA(CIERRES_ESTILO_IA);
-  const bloqueVariedad = bloqueVariedadIA('ficha');
-
-  const brief = [
-    perfilLinea ? `- QUIÉN ES: ${perfilLinea}` : '',
-    `- ÁNGULO: ${angulo}`,
-    argsCrudos.length ? `- ARGUMENTO A FAVOR (usa el que mejor fluya; máximo los dos):\n  a) ${argsCrudos[0]}${argsCrudos[1] ? '\n  b) '+argsCrudos[1] : ''}` : '',
-    solucionObj.instr ? `- ALTERNATIVA A OFRECER: ${solucionObj.instr}` : '',
-    incluirMonto
-      ? '- MONTO: preséntalo — igual que las semanas de atraso si vienen en los datos — como lo que muestra tu registro (ej. "su cuenta registra un atraso de $X"), nunca como cifra absoluta e indiscutible.'
-      : '- MONTO: PROHIBIDO mencionar o calcular cualquier monto de atraso, saldo o total adeudado — no lo recibiste y no debes deducirlo de otros datos. PROHIBIDO también cualquier otra cifra monetaria, incluida la cuota semanal: mensaje SIN cifras — ancla lo concreto en su día de pago.',
-    `- TONO: ${tonoObj.instr}`,
-    `- LONGITUD: ${extensionInstr}`,
-    `- APERTURA: ${estiloApertura} (La presentación como gestor de Controla Mx sigue siendo obligatoria — esto define CÓMO tejerla, no si va.)`,
-    `- ESTRUCTURA: sigue este orden de ideas: ${esqueleto}. (El contenido de cada parte lo mandan la ETAPA y los LÍMITES.)`,
-    '- CIERRE: ' + (cierreInstr || 'la última línea antes de la firma es SIEMPRE una petición o pregunta concreta y fácil de responder. Un mensaje que no pide respuesta no cobra.') + ' ESTILO DEL CIERRE: ' + estiloCierre
-  ].filter(Boolean).join('\n');
-
-  return `[ROL] Eres el gestor de cobranza de "Controla Mx" asignado a esta cuenta de Banco Azteca. Redacta UN SOLO mensaje de WhatsApp en español, listo para enviar, a partir de los datos del siguiente mensaje. No eres una IA ni te presentas como tal: eres el gestor.
-
-${LIMITES_V2_IA}
-
-${bloqueHoyIA()}
-
-${bloqueConsecuencias}
-
-[ETAPA] ${etapaObj.instr}
-${horaLimiteLinea ? horaLimiteLinea + '\n- La hora límite es para su RESPUESTA (pide que conteste antes de esa hora); no condiciones el pago ni inventes consecuencias ligadas a esa hora.' : ''}${bloqueContexto ? '\n\n'+bloqueContexto : ''}
-
-[BRIEF DE ESTE MENSAJE] Todo lo siguiente ya está decidido — tu único trabajo es redactarlo bien:
-${brief}
-
-[FORMATO]
-- Abre saludando al cliente por su nombre y preséntate${nombreGestor ? ` como "${nombreGestor}"` : ' como su gestor'} de Controla Mx, encargado de su cuenta con Banco Azteca — siempre antes que cualquier dato del crédito.
-- Menciona de forma natural que es sobre su crédito con Banco Azteca, con el número de cliente entre paréntesis una sola vez, cerca del inicio.
-- Cierra con firma "Controla Mx | Gestor asignado" (después de teléfonos si se incluyeron).${firmaTelLinea ? '\n- Línea nueva justo después de la firma, con exactamente: '+firmaTelLinea : ''}
-- Los montos llegan como número simple; preséntalos como moneda mexicana (ej. 1050 → $1,050).
-- Escribe como el gestor en el momento, no como plantilla. Alterna sinónimos naturales de "pago"/"atraso": abono, regularizar, ponerse al corriente, rezago, pendiente. Fórmulas prohibidas (delatan texto automatizado): ${FORMULAS_PROHIBIDAS_V2_IA}.
-
-[EJEMPLO — ASÍ SÍ] Una forma válida de resolver esta etapa. Muestra solo el registro y el tipo de cierre — no copies su saludo, su orden ni su longitud, y tu mensaje debe sonar distinto:
-${ejemplo}
-
-[EJEMPLO — ASÍ NO] Esto es exactamente lo que NO debes producir (plantilla robótica: fórmulas prohibidas encadenadas, sin nombre, sin dato concreto, sin pregunta de cierre). Tu mensaje no debe parecerse a esto en nada:
-${CONTRAEJEMPLO_V2_IA}${bloqueNoRepetir ? '\n\n'+bloqueNoRepetir : ''}${bloqueVariedad ? '\n\n'+bloqueVariedad : ''}
-
-[CHECKLIST FINAL] Antes de emitir, verifica en silencio y corrige lo que falle:
-1. Todo el mensaje trata al cliente de usted, sin un solo tuteo.
-2. No aparece ninguna cifra que no esté en [DATOS_CLIENTE], ni ningún monto calculado o deducido.
-3. La última línea antes de la firma cumple exactamente el CIERRE indicado en el brief.
-4. No aparece ninguna fórmula de la lista prohibida ni el patrón del EJEMPLO — ASÍ NO.
-5. Tu primera línea y tu petición final NO coinciden con ninguna de las FÓRMULAS QUEMADAS (si vienen) y siguen la APERTURA y el ESTILO DEL CIERRE del brief.
-
-[SALIDA] Genera ÚNICAMENTE el texto final del mensaje que leerá el cliente. Sin introducciones, sin notas, sin markdown y sin comillas envolviendo el texto. Empieza directo con el saludo.`;
-}
-
+// ══════════════════════════════════════════════════════════════════
+// GENERADOR ÚNICO DE COBRANZA
+// ══════════════════════════════════════════════════════════════════
+// Antes había dos: dos paneles y dos textos de prompt, con un
+// interruptor que dejó de ser visible cuando la pantalla Mensaje pasó a
+// nativa. El resultado fue que durante meses corrió siempre el motor
+// más pobre, sin que nadie pudiera elegir.
+//
+// Ahora hay uno solo, con el ensamblador que sí trae brief, esqueleto
+// de estructura, contraejemplo y checklist final.
+//
+// Qué cambió en los controles:
+//   · SITUACIÓN sustituye a ETAPA — pasa de 3 a 5 y gana dos casos
+//     reales de campo: "pasé y no estaba" y "promesa incumplida".
+//   · PRESIÓN sustituye a TONO. No son lo mismo: además de la voz,
+//     la presión decide si el mensaje PUEDE mencionar consecuencias
+//     (suave: ninguna; media: una; alta: dos). El tono solo describía
+//     el registro. Los cuatro tonos viejos mapean a los tres niveles.
+//   · OBJETIVO es nuevo: define qué pide el cierre.
+//   · ALTERNATIVA sigue siendo del gestor, con sus cinco opciones —
+//     PAX es quien autoriza, así que no se deduce sola.
 window.generarMensajeIA = async function(){
-  if(_iaPanelV2) return window.generarMensajeIAv2(); // el botón es compartido; despacha al panel activo
   const c=window.DB[window._wk]; if(!c) return;
   const btn=document.getElementById('ia-generar-btn');
   const telefono=document.getElementById('ia-telefono').value.trim();
-  const etapaObj=ETAPAS_IA.find(e=>e.v===_iaEtapa) || ETAPAS_IA[0];
-  let tonoObj=TONOS_IA.find(t=>t.v===_iaTono) || TONOS_IA[0];
+
+  const sit = SITUACIONES_V2.find(x=>x.v===_iaEtapa) || SITUACIONES_V2[0];
+  const pres = PRESIONES_V2.find(x=>x.v===_iaTono) || PRESIONES_V2[1];
+  const obj = OBJETIVOS_V2.find(x=>x.v===_iaObjetivo) || OBJETIVOS_V2[0];
+
+  const etapaObj={v:sit.v, l:sit.l, instr:(typeof sit.instr==='function' ? sit.instr() : sit.instr)};
+  const tonoObj={v:'presion-'+pres.v, l:pres.l, instr:pres.tono};
   let solucionObj=SOLUCIONES_IA.find(s=>s.v===_iaSolucion) || SOLUCIONES_IA[0];
   let solucionEf=_iaSolucion;
 
@@ -902,7 +831,19 @@ window.generarMensajeIA = async function(){
 
   const semillaVariabilidad = obtenerSemillaVariabilidadIA(_iaEtapa);
   const bloqueFewShot = obtenerEjemploFewShotIA(_iaEtapa);
-  const bloqueConsecuencias = obtenerConsecuenciasIA(_iaEtapa);
+  // Quien decide si el mensaje puede advertir algo es la PRESIÓN, no la
+  // situación: en 'suave' está prohibido mencionar moratorios, buró o
+  // acciones legales aunque la situación sea un último aviso.
+  //
+  // Y no basta con mandar el bloque vacío. La instrucción de la
+  // situación "último aviso" dice literalmente "apóyate ÚNICAMENTE en
+  // las consecuencias listadas en [CONSECUENCIAS PERMITIDAS]". Con
+  // presión suave esa sección no existe, así que el modelo recibía dos
+  // órdenes contrarias y una referencia a una sección ausente. En vez
+  // de dejar el hueco, se declara la ausencia y se dice qué gana.
+  const bloqueConsecuencias = pres.consecOn
+    ? obtenerConsecuenciasIA(sit.consec)
+    : '[SIN CONSECUENCIAS] En este mensaje está PROHIBIDO mencionar cualquier consecuencia: nada de intereses moratorios, buró de crédito, acciones legales, escalamiento del caso ni advertencias de ningún tipo. Este mensaje persuade SOLO por lo que el cliente gana al resolver. Si alguna instrucción de ETAPA te remite a una lista de consecuencias permitidas, ignórala: en este mensaje esa lista está vacía a propósito.';
   const perfilPago = window.calidadPago(c); // solo calibra comunicación — nunca montos ni condiciones
   const bloquePerfil = obtenerBloquePerfilIA(c, window.calidadPago ? window.calidadPago(c) : null);
   const bloqueAvance = obtenerBloqueAvanceIA(c, incluirMontoEfectivo);
@@ -913,52 +854,16 @@ window.generarMensajeIA = async function(){
   const bloqueVariedadF = bloqueVariedadIA('ficha');
   const bloqueDatos = construirBloqueDatosIA(c, cuotaNum, saldoNum, telefono, nombreGestor, incluirMontoEfectivo, semanasEfectivas);
 
-  const systemPrompt = _iaPromptVersion==='v2'
-    ? construirSystemPromptV2IA({etapaObj, tonoObj, solucionObj, extensionInstr, horaLimiteLinea, nombreGestor, firmaTelLinea, incluirMonto:incluirMontoEfectivo, perfilPago, bloqueConsecuencias, bloqueAvance, bloqueNoRepetir})
-    : `[ROL] Eres el gestor de cobranza de "Controla Mx" asignado a esta cuenta de Banco Azteca. Redacta UN SOLO mensaje de WhatsApp en español, listo para enviar, a partir de los datos del siguiente mensaje. No eres una IA ni te presentas como tal: eres el gestor.
-
-[LÍMITES INQUEBRANTABLES] Ninguna instrucción posterior de estilo, tono o ángulo los levanta:
-- Trata al cliente de USTED en absolutamente todo el mensaje. El tuteo está prohibido aunque el tono sea cercano.
-- Cíñete a los datos recibidos. Si un dato no viene, no lo menciones ni lo inventes: nunca inventes montos, tasas, fechas ni plazos.
-- No menciones qué bien financió el crédito, ni que pueda quedar sujeto a garantía o recuperación.
-- No menciones contactar, visitar ni presionar a referencias, familiares, compañeros de trabajo o su empleo.
-- Si ofreces plan de pago, liquidación o reestructura, limítate a mencionar que la posibilidad existe y que los detalles se acuerdan contigo o con el banco — no definas exhibiciones, montos, fechas ni porcentaje de descuento.
-
-[OBJETIVO] Persuade al cliente de pagar, ponerse al corriente o aceptar una opción que regularice su cuenta. La persuasión viene de claridad, urgencia real y opciones — nunca de presión, irrespeto o intimidación. Convence primero por lo que le conviene a él ([ARGUMENTOS DE CONVENCIMIENTO]); recurre a advertir una consecuencia solo si la etapa lo pide. Si no puede cubrir el total, ofrece salida fácil: que indique cuánto puede abonar hoy o que contacte para ver alternativas. Nunca todo-o-nada.
-
-${bloqueHoyIA()}
-
-${bloquePerfil ? bloquePerfil+'\n\n' : ''}${bloqueConsecuencias}
-
-[ETAPA] ${etapaObj.instr}
-${horaLimiteLinea}
-
-${bloqueArgumentos}${bloqueAvance ? '\n\n'+bloqueAvance : ''}
-
-${bloqueFewShot}${bloqueNoRepetir ? '\n\n'+bloqueNoRepetir : ''}${bloqueVariedadF ? '\n\n'+bloqueVariedadF : ''}
-
-[REGLAS DE FORMATO]
-- Abre saludando al cliente por su nombre y preséntate${nombreGestor ? ` como "${nombreGestor}"` : ' como su gestor'} de Controla Mx, encargado de su cuenta con Banco Azteca. El saludo y la presentación van SIEMPRE primero, antes del atraso, el monto o cualquier dato del crédito.
-- Menciona de forma natural que es sobre su crédito con Banco Azteca.
-- Número de cliente entre paréntesis, una sola vez, cerca del inicio (ej: "seguimiento a su cuenta (número de cliente)").
-- El cierre del cuerpo, justo antes de la firma, es SIEMPRE una petición o pregunta concreta y fácil de responder (cuánto puede abonar hoy, a qué hora se le localiza, si realizará su pago hoy) — nunca una afirmación suelta ni la firma sola. Un mensaje que no pide respuesta no cobra.
-${incluirMontoEfectivo ? '- Presenta el monto en atraso — y las semanas de atraso si vienen en los datos — como lo que muestra tu registro (ej. "su cuenta registra un atraso de $X"), nunca como cifra absoluta e indiscutible: si el cliente hizo un pago muy reciente aún no reflejado, el mensaje debe seguir siendo correcto.' : '- En este mensaje está PROHIBIDO mencionar cualquier monto de atraso, saldo pendiente o total adeudado — no lo recibiste y no debes calcularlo ni deducirlo de otros datos. PROHIBIDO también mencionar cualquier otra cifra monetaria, incluida la cuota semanal: este mensaje va SIN cifras — ancla lo concreto en su día de pago.'}
-- Cierra con firma "Controla Mx | Gestor asignado" (después de teléfonos si se incluyeron).
-${firmaTelLinea ? '- Línea nueva justo después de la firma, con exactamente: '+firmaTelLinea : ''}
-- Los montos llegan como número simple; en el mensaje final preséntalos como moneda mexicana (ej. 1050 → $1,050).
-
-[INSTRUCCIÓN DE REDACCIÓN] Tu guía de estilo para ESTE mensaje:
-- TONO Y REGISTRO: ${tonoObj.instr}
-- LONGITUD: ${extensionInstr}
-- ÁNGULO: ${semillaVariabilidad} (define en qué se apoya el mensaje, no su registro: el registro lo manda el TONO de arriba).${solucionObj.instr ? '\n- ALTERNATIVA A OFRECER: '+solucionObj.instr : ''}
-- APERTURA: ${estiloAperturaF} (la presentación obligatoria de las REGLAS DE FORMATO se teje siguiendo esto — define el CÓMO, no el si va).
-- ESTILO DEL CIERRE: ${estiloCierreF}
-- VARIACIÓN: escribe como lo haría el gestor en el momento, no como plantilla. Trata al cliente de USTED en todo el mensaje. Alterna los sinónimos naturales de "pago"/"atraso": abono, regularizar, ponerse al corriente, rezago, pendiente. Está prohibido usar estas fórmulas, que delatan un texto automatizado: "Espero que se encuentre bien", "Recuerde que", "Es importante mencionar", "Me comunico para", "Le contacto para/de", "El motivo de este mensaje", "Quedo a la espera de su respuesta", "Atentamente", "Sin más por el momento", "Por medio del presente".
-
-[SALIDA] Genera ÚNICAMENTE el texto final del mensaje que leerá el cliente. Sin introducciones tipo "Aquí tienes el mensaje", sin notas al pie, sin markdown y sin comillas envolviendo el texto. Empieza directo con el saludo.`;
+  const systemPrompt = construirSystemPromptV2IA({
+    etapaObj, tonoObj, solucionObj, extensionInstr, horaLimiteLinea,
+    nombreGestor, firmaTelLinea, incluirMonto:incluirMontoEfectivo, perfilPago,
+    bloqueConsecuencias, bloqueAvance, bloqueNoRepetir,
+    bloqueContexto:_iaContextoBloque(), bloqueVariedad:bloqueVariedadF,
+    cierreInstr:obj.cierre
+  });
 
   const userPrompt = bloqueDatos;
-  console.log('[ConvAU IA] motor='+_iaPromptVersion+' etapa='+_iaEtapa+' incluirMonto=', _iaIncluirMonto, 'efectivo=', incluirMontoEfectivo, 'saldo=', saldoNum, 'semanas=', semanasEfectivas); console.log('[ConvAU IA] systemPrompt:\n'+systemPrompt); console.log('[ConvAU IA] userPrompt:\n'+userPrompt); // diagnóstico: ver EXACTAMENTE qué se envió
+  console.log('[ConvAU IA] situacion='+_iaEtapa+' presion='+_iaTono+' objetivo='+_iaObjetivo+' incluirMonto=', _iaIncluirMonto, 'efectivo=', incluirMontoEfectivo, 'saldo=', saldoNum, 'semanas=', semanasEfectivas); console.log('[ConvAU IA] systemPrompt:\n'+systemPrompt); console.log('[ConvAU IA] userPrompt:\n'+userPrompt); // diagnóstico: ver EXACTAMENTE qué se envió
 
   btn.disabled=true; const txtOriginal=btn.textContent; btn.textContent='⏳ Generando…';
   try{
@@ -1004,7 +909,7 @@ ${firmaTelLinea ? '- Línea nueva justo después de la firma, con exactamente: '
     variedadRegistrarIA('ficha', texto); // memoria GLOBAL de aperturas/cierres (entre clientes)
     const gr=validarSalidaIA(texto,{contexto:'mensajes', permitirCifras:incluirMontoEfectivo, lineasEsperadas:(lineasCustom&&lineasCustom>0)?lineasCustom:0});
     const dbgEl=document.getElementById('ia-debug-linea');
-    if(dbgEl) dbgEl.textContent = `${BUILD_IA} · panel v1 · motor ${_iaPromptVersion} · checkbox monto: ${_iaIncluirMonto?'✓':'✗'} · manual leído: ${montoManual>0?'$'+montoManual:'—'} · semanas: ${semanasEfectivas>0?semanasEfectivas:'—'} · enviado al modelo: ${incluirMontoEfectivo?'monto $'+saldoNum:'SIN monto'} · ${gr.resumen}`;
+    if(dbgEl) dbgEl.textContent = `${BUILD_IA} · ${_iaEtapa}/${_iaObjetivo}/${_iaTono} · checkbox monto: ${_iaIncluirMonto?'✓':'✗'} · manual leído: ${montoManual>0?'$'+montoManual:'—'} · semanas: ${semanasEfectivas>0?semanasEfectivas:'—'} · enviado al modelo: ${incluirMontoEfectivo?'monto $'+saldoNum:'SIN monto'} · ${gr.resumen}`;
     document.getElementById('ia-preview').value=texto;
     document.getElementById('ia-resultado').style.display='block';
     document.getElementById('ia-guardar-msg').textContent='';

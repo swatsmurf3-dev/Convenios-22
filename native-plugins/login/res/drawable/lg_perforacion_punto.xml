@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Un punto de la línea perforada entre el talón y el cuerpo del boleto.
-  Se repite horizontalmente en un LinearLayout con weight en el layout
+  Se repite VERTICALMENTE en un LinearLayout con weight en el layout
   (ver lg_login.xml), imitando el troquel real de un boleto de autobús.
 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">

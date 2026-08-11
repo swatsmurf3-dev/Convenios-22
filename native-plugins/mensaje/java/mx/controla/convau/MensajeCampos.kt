@@ -81,9 +81,113 @@ object MensajeCampos {
                 "switch" -> vivos.add(pintarSwitch(ctx, contenedor, campo, clave))
                 "numero" -> vivos.add(pintarEntrada(ctx, contenedor, campo, clave, true))
                 "texto" -> vivos.add(pintarEntrada(ctx, contenedor, campo, clave, false))
+                "grupo" -> vivos.addAll(pintarGrupo(ctx, contenedor, campo, principales))
             }
         }
         return vivos
+    }
+
+    /**
+     * GRUPO PLEGABLE — un encabezado tocable que esconde otros campos.
+     *
+     * POR QUÉ HACE FALTA: la pantalla de cobranza llegó a once controles
+     * seguidos. Todos importan, pero no todos importan cada vez: la
+     * situación, el objetivo y la presión se tocan siempre; el monto
+     * autorizado o las líneas exactas, casi nunca. Once controles
+     * planos obligan a leerlos todos para encontrar los tres de
+     * siempre.
+     *
+     * El grupo no oculta funciones: las ordena por frecuencia de uso.
+     * Un grupo con algo capturado adentro se abre solo, para que nadie
+     * mande un mensaje sin darse cuenta de que dejó un monto puesto.
+     *
+     * Los campos de adentro son campos normales: el mismo pintor, los
+     * mismos CampoVivo, y JS los recibe en el mismo valoresJson plano.
+     * Kotlin no sabe que estaban agrupados y JS tampoco necesita saberlo.
+     */
+    private fun pintarGrupo(
+        ctx: Context,
+        contenedor: LinearLayout,
+        campo: JSONObject,
+        principales: Boolean
+    ): List<CampoVivo> {
+        val hijos = campo.optJSONArray("campos") ?: JSONArray()
+        if (hijos.length() == 0) return emptyList()
+
+        val caja = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+
+        // Se abre solo si algo de adentro trae un dato CAPTURADO: un
+        // grupo cerrado que esconde un monto puesto es justo el error
+        // que no se puede permitir aquí.
+        //
+        // Solo cuentan 'numero' y 'texto'. Los chips y los interruptores
+        // SIEMPRE traen valor — una situación, una extensión, un
+        // encendido por defecto — así que incluirlos abriría los dos
+        // grupos siempre y el plegado no serviría de nada.
+        var traeValor = false
+        for (i in 0 until hijos.length()) {
+            val h = hijos.optJSONObject(i) ?: continue
+            val tipo = h.optString("tipo", "")
+            if (tipo != "numero" && tipo != "texto") continue
+            val v = h.opt("valor")
+            if (v != null && v.toString().isNotBlank()) traeValor = true
+        }
+
+        val flecha = TextView(ctx).apply {
+            text = if (traeValor) "▾" else "▸"
+            TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_LabelMedium)
+            setTextColor(ContextCompat.getColor(ctx, R.color.cau_on_surface_muted))
+        }
+        val titulo = TextView(ctx).apply {
+            text = campo.optString("etiqueta", "")
+            TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_LabelSmall)
+            setTextColor(ContextCompat.getColor(ctx, R.color.cau_on_surface_muted))
+            isAllCaps = true
+            letterSpacing = 0.08f
+        }
+        val cabecera = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            isFocusable = true
+            minimumHeight = dp(ctx, 48f)
+            setOnClickListener {
+                val abierto = caja.visibility == View.VISIBLE
+                caja.visibility = if (abierto) View.GONE else View.VISIBLE
+                flecha.text = if (abierto) "▸" else "▾"
+            }
+        }
+        cabecera.addView(
+            flecha,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginEnd = dp(ctx, 8f) }
+        )
+        cabecera.addView(
+            titulo,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        )
+
+        val lpCab = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        lpCab.topMargin = dp(ctx, 18f)
+        contenedor.addView(cabecera, lpCab)
+        contenedor.addView(
+            caja,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+        if (traeValor) caja.visibility = View.VISIBLE
+
+        return pintar(ctx, caja, hijos, principales)
     }
 
     /** Lee todos los campos vivos en un solo objeto listo para JS. */

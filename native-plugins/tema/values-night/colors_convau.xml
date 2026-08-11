@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  MODO SOL — la misma app con el contraste al máximo, para leerla a
+  mediodía en la calle.
+
+  ═══ POR QUÉ ESTÁ EN values-night Y NO AL REVÉS ═══
+
+  Primero se intentó con ThemeOverlay.ConvAU.Sol, y NO PODÍA FUNCIONAR:
+  los layouts referencian @color/cau_* directo (239 veces, más 92 desde
+  Kotlin) y solo hay una referencia por ?attr/. Un overlay cambia lo que
+  resuelve el tema, no lo que resuelve un @color fijo. Por eso el modo
+  quedó definido y nunca conectado — quien lo probó vio que no pasaba
+  nada.
+
+  Esto sí funciona porque Android resuelve @color/cau_* contra la
+  carpeta de recursos activa, así que los 331 puntos cambian solos sin
+  tocar un layout.
+
+  LA INVERSIÓN ES DELIBERADA. "Noche" aquí significa Modo Sol, que suena
+  al revés. La razón es el modo de falla: la paleta Boleto Nocturno se
+  queda en values/, la de siempre, la que ya está probada. Si algún día
+  esta carpeta no llegara al APK —un paso de CI que cambie, una
+  compilación a medias— la app se ve exactamente como hoy y el Modo Sol
+  simplemente no hace nada. Al revés, un fallo dejaría a los tres
+  gestores con una paleta que nadie ha visto en campo.
+
+  Los NOMBRES son idénticos a los de values/colors_convau.xml. Si se
+  agrega un color allá, se agrega aquí: un nombre que exista solo en una
+  carpeta revienta la compilación en la otra configuración.
+-->
+<resources>
+
+    <!-- Negro puro y blanco puro: 21:1, el máximo contraste posible.
+         Con el sol de frente lo que se pierde primero es la distinción
+         entre grises vecinos, no el brillo. -->
+    <color name="cau_primary">#FF8A5C</color>
+    <color name="cau_primary_variant">#E0500F</color>
+    <color name="cau_on_primary">#000000</color>
+
+    <color name="cau_background">#000000</color>
+    <color name="cau_on_background">#FFFFFF</color>
+
+    <color name="cau_surface">#0A0A0A</color>
+    <color name="cau_surface_variant">#161616</color>
+    <color name="cau_on_surface">#FFFFFF</color>
+    <!-- El texto secundario sube de #8A93A0 a #C8CDD4: a plena luz el
+         gris medio desaparece contra el fondo. -->
+    <color name="cau_on_surface_muted">#C8CDD4</color>
+
+    <!-- Los bordes suben de 1.3:1 a algo perceptible: en Boleto Nocturno
+         se distinguen en interiores, al sol no se ven. -->
+    <color name="cau_outline">#4A4A4A</color>
+    <color name="cau_outline_variant">#6A6A6A</color>
+
+    <!-- Estados semánticos: mismo significado, más luminosidad, y
+         separados entre sí para que no se confundan cuando el sol
+         aplana la percepción del color. -->
+    <color name="cau_exito">#4DFF9B</color>
+    <color name="cau_on_exito">#000000</color>
+    <color name="cau_atencion">#FFC94D</color>
+    <color name="cau_on_atencion">#000000</color>
+    <color name="cau_info">#6FB4FF</color>
+    <color name="cau_on_info">#000000</color>
+    <color name="cau_peligro">#FF6B6B</color>
+    <!-- Tinta oscura sobre rojo, igual que en la paleta normal: con la
+         clara no pasaba el mínimo de contraste. -->
+    <color name="cau_on_peligro">#000000</color>
+
+    <!-- Se conservan por compatibilidad con ThemeOverlay.ConvAU.Sol, que
+         ya no es el mecanismo pero sigue declarado en el tema. -->
+    <color name="cau_sol_background">#000000</color>
+    <color name="cau_sol_surface">#0A0A0A</color>
+    <color name="cau_sol_on_surface">#FFFFFF</color>
+    <color name="cau_sol_primary">#FF8A5C</color>
+
+</resources>

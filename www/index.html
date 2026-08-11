@@ -2186,7 +2186,8 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
       <input id="ia-lineas-custom" type="number" min="1" max="30" placeholder="o número exacto de líneas (opcional)" style="width:100%;margin-bottom:10px;padding:9px 14px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-family:'Inter',sans-serif;outline:none;box-sizing:border-box">
       <input id="ia-telefono" type="text" placeholder="Teléfono(s) de contacto a incluir (opcional)" style="width:100%;margin-top:8px;padding:10px 14px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-family:'Inter',sans-serif;outline:none;box-sizing:border-box">
       <label style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;display:block;margin:10px 0 6px">Motor del prompt</label>
-      <div id="ia-pv-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px"></div>
+      <div id="ia-objetivo-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px"></div>
+      <textarea id="ia-contexto" rows="2" placeholder="Qué te dijo el cliente (opcional)" oninput="window.setContextoIA(this.value)" style="display:none"></textarea>
       <div id="ia-pv-hint" style="font-size:11px;color:var(--muted);margin-bottom:4px">v2 experimental: mismo contenido legal, prompt reestructurado. Compara resultados y quédate con el mejor. <span id="ia-build-tag" style="font-family:'DM Mono',monospace"></span></div>
       </div><!-- /ia1-panel -->
       <div id="ia2-panel" style="display:none"></div>
@@ -2916,6 +2917,9 @@ window.abrirLoginNativoOWeb = function(){
       // siempre como respaldo real.
       LS.addListener('loginCancelado', ()=>{
         if(window.__convauSesion === true) return;
+        // Aquí el HTML sí corresponde: el gestor cerró la hoja a
+        // propósito y necesita alguna forma de entrar.
+        _loginHojaAbierta = false;
         window._revelarLoginHTML('la hoja nativa se cerró sin sesión');
       });
     }
@@ -2934,14 +2938,19 @@ window.abrirLoginNativoOWeb = function(){
     try{
       const p = LS.mostrarLogin({gestorId: (window.GESTOR_ACTIVO && window.GESTOR_ACTIVO.id) || ''});
       if(p && typeof p.then === 'function'){
-        p.then(()=>{ _trazaLogin('hoja nativa abierta'); })
+        p.then(()=>{
+           _loginHojaAbierta = true;       // el vigilante se detiene aquí
+           _trazaLogin('hoja nativa abierta');
+         })
          .catch(e=>{
            _trazaLogin('mostrarLogin rechazó: ' + ((e&&e.message)||e||'?'));
+           _loginHojaAbierta = false;
            _loginNativoYaPedido = false;   // que el vigilante lo reintente
          });
       }
     }catch(e){
       _trazaLogin('mostrarLogin lanzó: ' + ((e&&e.message)||'?'));
+      _loginHojaAbierta = false;
       _loginNativoYaPedido = false;
     }
     return;
@@ -3002,9 +3011,19 @@ window.abrirLoginNativoOWeb = function(){
 // se conserva solo para que no te quedes mirando una pantalla en
 // negro mientras tanto.
 let _loginNativoYaPedido = false;
+// PEDIDA no es lo mismo que ABIERTA, y confundirlas fue el bug.
+// En v106 hice que el vigilante siguiera corriendo tras pedir la hoja,
+// para poder reintentar si mostrarLogin() rechazaba. Pero al seguir
+// corriendo también cuando la hoja SÍ había abierto, el contador
+// llegaba al tope y disparaba el respaldo: a los ~15 segundos de estar
+// en el login, el HTML aparecía por debajo de una hoja nativa que
+// estaba perfectamente abierta. Se notaba solo si el gestor tardaba en
+// escribir — por eso parecía intermitente.
+let _loginHojaAbierta = false;
 
 function _abrirLoginNativoAlArrancar(){
   _loginNativoYaPedido = false;
+  _loginHojaAbierta = false;
   let intentos = 0;
   // ANTES ERAN 3 s Y ERA DEMASIADO PRONTO. Dentro del APK la hoja
   // nativa ES el login, no una opción: si tarda en abrir, lo correcto
@@ -3027,6 +3046,10 @@ function _abrirLoginNativoAlArrancar(){
   const intentar = ()=>{
     // Si ya hay sesión, esto dejó de importar.
     if(window.__convauSesion === true) return;
+    // Y si la hoja nativa ya está confirmada abierta, el vigilante no
+    // tiene nada más que vigilar: seguir contando solo servía para
+    // acabar revelando el HTML detrás de ella.
+    if(_loginHojaAbierta) return;
 
     const LS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LoginSheetPlugin;
     if(LS && !_loginNativoYaPedido){
@@ -5151,18 +5174,45 @@ window.toggleTheme=function(){
 // ── MODO SOL ────────────────────────────
 // Contraste máximo bajo demanda (no automático por hora): el cobrador lo activa
 // cuando el sol le lava la pantalla y lo apaga cuando ya no lo necesita.
+// El Modo Sol ahora tiene DOS mitades: la del WebView (clase modo-sol
+// en el CSS, que sigue igual) y la nativa, que es la que de verdad
+// importa porque todas las pantallas son nativas. Ver modoSol() en
+// ShellPlugin.kt.
+window._aplicarModoSolNativo = function(on){
+  const SP = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ShellPlugin;
+  if(SP && SP.modoSol) SP.modoSol({activo: !!on}).catch(()=>{});
+};
+
 window.toggleModoSol=function(){
   const on=document.body.classList.toggle('modo-sol');
-  document.getElementById('sol-btn').style.color=on?'var(--blue)':'#aab0c4';
+  const b=document.getElementById('sol-btn'); if(b) b.style.color=on?'var(--blue)':'#aab0c4';
   localStorage.setItem('modoSol',on?'1':'0');
+  window._aplicarModoSolNativo(on);
+};
+window.setModoSol = function(on){
+  try{ localStorage.setItem('modoSol', on?'1':'0'); }catch(e){}
+  document.body.classList.toggle('modo-sol', !!on);
+  window._aplicarModoSolNativo(on);
 };
 (function(){
-  if(localStorage.getItem('modoSol')==='1'){
+  const on = localStorage.getItem('modoSol')==='1';
+  if(on){
     document.body.classList.add('modo-sol');
     document.addEventListener('DOMContentLoaded',()=>{
       const b=document.getElementById('sol-btn'); if(b) b.style.color='var(--blue)';
     });
   }
+  // SIEMPRE se avisa al lado nativo, encendido o apagado: Android
+  // recuerda el modo entre aperturas por su cuenta, así que si solo se
+  // avisara al encender, apagarlo desde Ajustes no tendría efecto tras
+  // reiniciar la app. El plugin puede tardar en aparecer, así que se
+  // reintenta un poco.
+  let n=0;
+  (function avisar(){
+    const SP = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ShellPlugin;
+    if(SP && SP.modoSol){ SP.modoSol({activo:on}).catch(()=>{}); return; }
+    if(n++ < 40) setTimeout(avisar, 150);
+  })();
 })();
 
 // ── CALENDARIO ──────────────────────────
@@ -6496,6 +6546,17 @@ function _msgCampoTexto(clave, etiqueta, idDom, opts){
   return {tipo:'texto', clave, etiqueta, ayuda:o.ayuda||'', pista:o.pista||'',
           principal:!!o.principal, lineas:o.lineas||3, valor:_msgVal(idDom)};
 }
+// Grupo plegable. Los hijos son campos normales y viajan de vuelta en
+// el mismo valoresJson plano — Kotlin los pinta dentro de una caja que
+// se abre y cierra, nada más. Ver pintarGrupo() en MensajeCampos.kt.
+// Los nulos se filtran: _msgCampoChips devuelve null si su contenedor
+// del HTML no existe, y un grupo con hijos nulos reventaría al pintar.
+function _msgGrupo(clave, etiqueta, hijos){
+  const campos=(hijos||[]).filter(Boolean);
+  if(!campos.length) return null;
+  return {tipo:'grupo', clave, etiqueta, principal:false, campos};
+}
+
 function _msgCampoSwitch(clave, etiqueta, idCont, ayuda){
   return {tipo:'switch', clave, etiqueta, ayuda:ayuda||'', principal:false, valor:_msgCheckDom(idCont)};
 }
@@ -6527,21 +6588,34 @@ function _msgCampos(){
 
   switch(_msgCombo()){
     case 'cliente:cobrar':
-      add(_msgCampoChips('etapa','Etapa del mensaje','ia-tono-chips'));
-      add(_msgCampoChips('tono','Tono','ia-estilo-chips'));
-      add(_msgCampoChips('extension','Extensión','ia-extension-chips'));
-      add(_msgCampoChips('solucion','Alternativa a ofrecer','ia-solucion-chips'));
-      add(_msgCampoChips('motor','Motor de prompt','ia-pv-chips'));
-      add(_msgCampoSwitch('monto','Incluir cifras en el mensaje','ia-monto-check',
-          'Sin monto autorizado abajo, el mensaje sale sin ninguna cifra.'));
-      add(_msgCampoNum('montoManual','Monto de atraso autorizado','ia-monto-manual',
-          'Solo lo que leíste en PAX. Nunca se calcula.'));
-      add(_msgCampoNum('atraso','Semanas de atraso','ia-atraso-manual',
-          'Solo si viene en PAX. No aplica en seguimiento.'));
-      add(_msgCampoNum('lineas','Líneas exactas','ia-lineas-custom',
-          'Vacío = usar la extensión de arriba.'));
-      add(_msgCampoTexto('telContacto','Teléfonos a incluir en el mensaje','ia-telefono',
-          {lineas:1, pista:'Opcional'}));
+      // TRES CONTROLES SIEMPRE VISIBLES, el resto en dos grupos.
+      // Estos tres se tocan en cada mensaje; los demás casi nunca. Once
+      // controles seguidos obligaban a leerlos todos para llegar a los
+      // tres de siempre. Nada se escondió: se ordenó por frecuencia, y
+      // un grupo con algo capturado adentro se abre solo.
+      add(_msgCampoChips('etapa','Situación','ia-tono-chips'));
+      add(_msgCampoChips('objetivo','Qué quieres lograr','ia-objetivo-chips'));
+      add(_msgCampoChips('tono','Presión','ia-estilo-chips'));
+
+      add(_msgGrupo('grupoCifras','Cifras del mensaje', [
+        _msgCampoSwitch('monto','Incluir cifras en el mensaje','ia-monto-check',
+            'Sin monto autorizado abajo, el mensaje sale sin ninguna cifra.'),
+        _msgCampoNum('montoManual','Monto de atraso autorizado','ia-monto-manual',
+            'Solo lo que leíste en PAX. Nunca se calcula.'),
+        _msgCampoNum('atraso','Semanas de atraso','ia-atraso-manual',
+            'Solo si viene en PAX. No aplica en seguimiento.')
+      ]));
+
+      add(_msgGrupo('grupoAfinar','Afinar el mensaje', [
+        _msgCampoChips('solucion','Alternativa a ofrecer','ia-solucion-chips'),
+        _msgCampoChips('extension','Extensión','ia-extension-chips'),
+        _msgCampoNum('lineas','Líneas exactas','ia-lineas-custom',
+            'Vacío = usar la extensión de arriba.'),
+        _msgCampoTexto('contexto','Qué te dijo el cliente','ia-contexto',
+            {lineas:2, pista:'Opcional. Se parafrasea, nunca se cita textual.'}),
+        _msgCampoTexto('telContacto','Teléfonos a incluir en el mensaje','ia-telefono',
+            {lineas:1, pista:'Opcional'})
+      ]));
       break;
 
     case 'cliente:negociar':
@@ -6610,9 +6684,11 @@ function _msgAplicar(v){
   switch(_msgCombo()){
     case 'cliente:cobrar':
       if(v.etapa) window.setEtapaIA(v.etapa);
+      if(v.objetivo) window.setObjetivoIA(v.objetivo);
       if(v.tono) window.setTonoIA(v.tono);
       if(v.solucion) window.setSolucionIA(v.solucion);
-      if(v.motor) window.setPromptVersionIA(v.motor);
+      if(v.contexto != null && window.setContextoIA) window.setContextoIA(v.contexto);
+      _msgSet('ia-contexto', v.contexto || '');
       if(v.extension) window.setExtensionIA(v.extension);
       window.setIncluirMontoIA(!!v.monto);
       _msgSet('ia-monto-manual', num(v.montoManual));
@@ -6933,6 +7009,12 @@ function _ajSubEnvio(){
   return 'Genera y envía los pendientes de hoy, uno por uno';
 }
 
+function _ajSubSol(){
+  return localStorage.getItem('modoSol')==='1'
+    ? 'Encendido: contraste al máximo para leer a plena luz.'
+    : 'Sube el contraste al máximo para leer la pantalla al sol.';
+}
+
 function _ajSubZonas(){
   if(!ZONAS.length) return 'Sin zonas configuradas';
   return ZONAS.length + ' zona' + (ZONAS.length!==1?'s':'') + ' activa' + (ZONAS.length!==1?'s':'');
@@ -7211,6 +7293,9 @@ function _ajElementos(){
         sub:'Elige qué recordatorios quieres recibir'});
   fila({clave:'permisos', icono:'permisos', titulo:'Permisos de cámara y ubicación',
         sub:_ajPermisosResumen()});
+  fila({clave:'sol', icono:'avisos', titulo:'Modo Sol',
+        sub:_ajSubSol(), navega:false, tocable:false,
+        boton:{texto:(localStorage.getItem('modoSol')==='1'?'Apagar':'Encender'), clave:'solCambiar'}});
   fila({clave:'memoria', icono:'memoria', titulo:'Memoria de conversaciones',
         sub:_ajSubMemoria(), navega:false, tocable:false,
         boton:{texto:'Vaciar', clave:'memoriaVaciar',
@@ -7943,6 +8028,13 @@ function _ajFilaTocada(clave){
       return;
 
     // ── Acción suelta de la lista ──
+    case 'solCambiar': {
+      const on = localStorage.getItem('modoSol')!=='1';
+      window.setModoSol(on);
+      window._ajRefrescar();
+      return;
+    }
+
     case 'memoriaVaciar':
       if(window._iaVaciarHistoriales) window._iaVaciarHistoriales();
       window._ajRefrescar();

@@ -208,6 +208,41 @@ class ShellPlugin : Plugin() {
         }
     }
 
+    /**
+     * MODO SOL — la misma app con el contraste al máximo.
+     *
+     * No usa ThemeOverlay.ConvAU.Sol: eso no podía funcionar porque los
+     * layouts referencian @color/cau_* directo y un overlay solo cambia
+     * lo que resuelve ?attr/. Usa el mecanismo de DayNight, que Android
+     * ya trae y que Theme.ConvAU ya hereda: al cambiar el modo, los 331
+     * puntos donde se usa un color de marca se resuelven contra la otra
+     * carpeta de recursos, sin tocar un solo layout.
+     *
+     * OJO CON LA INVERSIÓN: "noche" es el Modo Sol. Ver el comentario
+     * largo en values-night/colors_convau.xml — está así para que un
+     * fallo deje la app como siempre en vez de con una paleta que nadie
+     * ha visto en campo.
+     *
+     * setDefaultNightMode recrea las Activities vivas, así que quien lo
+     * llame debe asumir que la pantalla se repinta. Desde Ajustes eso es
+     * justo lo que se quiere: el gestor toca el interruptor y ve el
+     * cambio de inmediato.
+     */
+    @PluginMethod
+    fun modoSol(call: PluginCall) {
+        val activo = call.getBoolean("activo", false) == true
+        try {
+            androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(
+                if (activo) androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
+                else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
+            )
+        } catch (_: Throwable) {
+            // Un modo de color que no se puede aplicar no debe tumbar
+            // nada: la app se queda con la paleta que ya tenía.
+        }
+        call.resolve()
+    }
+
     @PluginMethod
     fun marcarPestana(call: PluginCall) {
         val act = activity

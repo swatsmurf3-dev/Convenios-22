@@ -251,10 +251,17 @@ class LoginSheet : BottomSheetDialogFragment() {
         // La línea perforada es un LinearLayout con weightSum="20" en el
         // XML (ver lg_login.xml) porque un layout estático no puede
         // repetir un drawable N veces por sí solo.
+        //
+        // AHORA ES VERTICAL: el talón dejó de ser una banda arriba y pasó
+        // a ser la franja del costado, como en un boleto real. Por eso el
+        // peso va en el ALTO y el ancho es el del contenedor, al revés de
+        // como estaba.
         repeat(20) {
             val punto = View(requireContext()).apply {
                 setBackgroundResource(R.drawable.lg_perforacion_punto)
-                layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+                )
             }
             perforacion.addView(punto)
         }
@@ -275,7 +282,24 @@ class LoginSheet : BottomSheetDialogFragment() {
             val num = NUMERO_GESTOR[id] ?: ""
             val nombre = NOMBRE_GESTOR[id] ?: ""
             talonNum.text = if (num.isNotBlank()) num else "—"
-            marca.text = if (num.isNotBlank()) "Vuelta · $num" else "Vuelta"
+            // El punto medio va en color de marca, igual que en la versión
+            // HTML (.lb-marca em{color:#ff7845}). Con texto plano se perdía
+            // ese detalle y el logotipo quedaba de un solo color.
+            marca.text = if (num.isBlank()) "Vuelta" else {
+                val completo = "Vuelta · $num"
+                android.text.SpannableString(completo).apply {
+                    val i = completo.indexOf('·')
+                    setSpan(
+                        android.text.style.ForegroundColorSpan(
+                            androidx.core.content.ContextCompat.getColor(
+                                requireContext(), R.color.cau_primary
+                            )
+                        ),
+                        i, i + 1,
+                        android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                    )
+                }
+            }
             gestorLbl.text = if (nombre.isNotBlank()) "Cartera de $nombre" else "Acceso privado"
         }
 

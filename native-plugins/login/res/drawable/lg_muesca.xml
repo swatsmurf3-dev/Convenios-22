@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  MUESCA DEL TROQUEL — el semicírculo recortado arriba y abajo de la
+  línea perforada. Es lo que hace que el talón se lea como algo que se
+  arranca y no como dos rectángulos pegados. Va del color del fondo, no
+  del boleto: simula un agujero, no una decoración.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="@color/cau_background" />
+</shape>

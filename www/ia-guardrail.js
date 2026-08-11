@@ -92,6 +92,14 @@ const TUTEO_VERBOS = [
   'pasame', 'cuéntame', 'cuentame', 'platícame', 'platicame', 'escríbeme',
   'escribeme', 'márcame', 'marcame', 'checa', 'mira', 'oye', 'escucha',
   'ven', 'haz', 'toma', 'dile', 'espérame', 'esperame', 'llámame', 'llamame',
+  // AGREGADOS tras encontrar "compárteme" dentro de un ejemplo few-shot:
+  // el guardrail lo dejó pasar porque no estaba en la lista, y un ejemplo
+  // es lo que el modelo copia con más fuerza. Todos son imperativos de tú
+  // cuya forma de usted cambia la vocal (comparte→comparta, indica→indique).
+  'compárteme', 'comparteme', 'indícame', 'indicame', 'coméntame', 'comentame',
+  'muéstrame', 'muestrame', 'envíame', 'enviame', 'mándamelo', 'mandamelo',
+  'regálame', 'regalame', 'confírmame', 'confirmame', 'recuérdame', 'recuerdame',
+  'apúrate', 'apurate', 'fíjate', 'fijate', 'acércate', 'acercate',
 ];
 
 // Canales de pago que el gestor NO puede ofrecer ni insinuar.

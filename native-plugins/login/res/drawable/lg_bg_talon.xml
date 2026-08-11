@@ -1,10 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Franja superior del boleto (talón), color de marca. -->
+<!--
+  TALÓN — la franja del boleto, ahora VERTICAL y pegada al costado
+  izquierdo, como en un boleto real y como ya lo hacía la versión HTML.
+  Antes era una banda horizontal arriba, y eso leía como encabezado de
+  aplicación, no como el talón que se desprende.
+
+  Solo se redondean las esquinas de la izquierda: las de la derecha
+  tocan la línea de troquel y deben quedar rectas.
+-->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="@color/cau_primary" />
     <corners
         android:topLeftRadius="22dp"
-        android:topRightRadius="22dp"
-        android:bottomLeftRadius="0dp"
+        android:bottomLeftRadius="22dp"
+        android:topRightRadius="0dp"
         android:bottomRightRadius="0dp" />
 </shape>
