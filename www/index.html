@@ -2744,14 +2744,32 @@ function _cacheCarteraLlave(){
   return 'cacheCartera:' + ((typeof _gsel!=='undefined' && _gsel && _gsel.id) ? _gsel.id : 'sin-gestor');
 }
 
+// GUARDAR LA COPIA CUESTA, ASÍ QUE NO SE HACE EN CADA CAMBIO.
+//
+// Convertir 400 clientes a texto y escribirlos en el almacenamiento local
+// son unas décimas de segundo con el hilo bloqueado. Da igual una vez;
+// no da igual cuando llegan cambios seguidos — una importación, o varios
+// cobros registrados de corrido. La copia solo tiene que estar al día
+// para el PRÓXIMO arranque, así que esperar dos segundos a que amaine no
+// le quita nada y le devuelve la fluidez a la pantalla.
+let _cacheCarteraPendiente = null, _cacheCarteraTimer = null;
+
 function _guardarCacheCartera(datos){
-  try{
-    localStorage.setItem(_cacheCarteraLlave(), JSON.stringify({
-      datos, ts: Date.now(),
-      gestor: (typeof _gsel!=='undefined' && _gsel && _gsel.id) ? _gsel.id : ''
-    }));
-  }
-  catch(e){ /* localStorage lleno o no disponible: no es crítico, se sigue sin caché */ }
+  _cacheCarteraPendiente = datos;
+  if(_cacheCarteraTimer) return;
+  _cacheCarteraTimer = setTimeout(()=>{
+    _cacheCarteraTimer = null;
+    const d = _cacheCarteraPendiente;
+    _cacheCarteraPendiente = null;
+    if(!d) return;
+    try{
+      localStorage.setItem(_cacheCarteraLlave(), JSON.stringify({
+        datos: d, ts: Date.now(),
+        gestor: (typeof _gsel!=='undefined' && _gsel && _gsel.id) ? _gsel.id : ''
+      }));
+    }
+    catch(e){ /* localStorage lleno o no disponible: no es crítico, se sigue sin caché */ }
+  }, 2000);
 }
 
 function _leerCacheCartera(){

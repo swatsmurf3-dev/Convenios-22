@@ -605,6 +605,62 @@ window._impArchivoRecibido = async function(base64, nombre, error){
 /** Escribe los "nuevos" en el destino que corresponda según el interruptor.
  *  Modo prueba → localStorage. Modo real → Firebase, uno por uno, mismo
  *  push(CREF,{…}) que guardarCliente() usa. */
+/**
+ * ESCRIBIR EN LOTES, NO DE UNO EN UNO.
+ *
+ * EL PROBLEMA (medido el 11-ago-2026): guardar 347 clientes hacía 347
+ * llamadas a push(). Cada una es un viaje a Firebase, y cada respuesta
+ * dispara el escucha onValue de index.html, que hace SIEMPRE lo mismo:
+ * descarga la cartera entera, la convierte a texto, la escribe en el
+ * almacenamiento local y repinta todas las pantallas. O sea que el
+ * trabajo no crecía con el número de clientes, sino con su cuadrado.
+ * Con 347 clientes son 347 descargas completas de una cartera que va
+ * creciendo — el teléfono se arrastra, y en uno más modesto se muere.
+ * Es exactamente lo que le pasó a García con 400 clientes.
+ *
+ * LA CORRECCIÓN: Firebase permite escribir muchos hijos de una sola vez
+ * con update(), usando claves generadas en el propio teléfono —
+ * push(ref) sin valor devuelve una clave sin escribir nada. En tandas de
+ * 100, esos 347 clientes pasan de 347 viajes a 4, y de 347 repintados
+ * completos a 4.
+ *
+ * Además cada tanda es atómica: entra completa o no entra. Se acabó el
+ * caso de quedarse a medias dentro de una misma tanda, que es lo que
+ * dejó 60 clientes duplicados en la cartera de García.
+ */
+const IMP_TAMANO_LOTE = 100;
+
+async function _impGuardarLote(clientes, verbo){
+  const aplicados = [];
+  const fallaron = [];
+
+  for(let i=0; i<clientes.length; i+=IMP_TAMANO_LOTE){
+    const tanda = clientes.slice(i, i+IMP_TAMANO_LOTE);
+    _impAvance(`${verbo} ${Math.min(i+tanda.length, clientes.length)} de ${clientes.length}…`);
+    await _impRespirar();
+
+    // La clave se genera aquí, sin tocar la red: push(ref) sin valor solo
+    // reserva el identificador. Así se sabe de antemano qué clave le toca
+    // a cada cliente, que es justo lo que necesita el recibo para poder
+    // deshacer exactamente esto y nada más.
+    const cambios = {};
+    const conClave = [];
+    try{
+      for(const c of tanda){
+        const clave = window.push(window.CREF).key;
+        cambios[clave] = c;
+        conClave.push({clave, numCliente: c.numCliente, nombre: c.nombre});
+      }
+      await window.update(window.CREF, cambios);
+      for(const x of conClave) aplicados.push(x);
+    }catch(e){
+      console.error('[ConvAU import] falló una tanda completa', e);
+      for(const c of tanda) fallaron.push(c);
+    }
+  }
+  return {aplicados, fallaron};
+}
+
 window._impImportarNuevos = async function(){
   if(!_impResultado || !_impResultado.nuevos.length){
     return {ok:false, mensaje:'No hay clientes nuevos para importar.'};
@@ -620,17 +676,10 @@ window._impImportarNuevos = async function(){
     return {ok:true, mensaje:`${agregar.length} cliente(s) guardados en modo prueba (local, sin tocar Firebase).`};
   }
 
-  let ok=0, fallidos=0;
-  for(const c of armados){
-    // Escribir 227 clientes uno por uno tarda; sin avance visible se ve
-    // exactamente igual que si estuviera trabado.
-    if(((ok+fallidos) % 10)===0) _impAvance(`Guardando ${ok+fallidos+1} de ${armados.length}…`);
-    try{ await window.push(window.CREF, c); ok++; }
-    catch(e){ console.error('[ConvAU import] fallo al guardar', c.numCliente, e); fallidos++; }
-  }
-  return {ok: fallidos===0, mensaje: fallidos
-    ? `${ok} guardado(s), ${fallidos} fallaron. Revisa tu conexión e intenta de nuevo con los que faltan.`
-    : `${ok} cliente(s) agregados a tu cartera real.`};
+  const {aplicados, fallaron} = await _impGuardarLote(armados, 'Guardando');
+  return {ok: fallaron.length===0, mensaje: fallaron.length
+    ? `${aplicados.length} guardado(s), ${fallaron.length} fallaron. Revisa tu conexión e intenta de nuevo con los que faltan.`
+    : `${aplicados.length} cliente(s) agregados a tu cartera real.`};
 };
 
 window._impExportarPrueba = async function(){
@@ -680,23 +729,13 @@ window._impAplicarPruebaAFirebase = async function(){
   const lista = _impLeerPrueba();
   if(!lista.length) return {ok:false, mensaje:'No hay nada en modo prueba para aplicar.'};
 
-  // Cada entrada del recibo lleva la clave REAL que Firebase asignó (push().key),
-  // no el numCliente ni ningún otro campo — es lo único que garantiza que
-  // "Deshacer" borre exactamente esto y nada que pudiera coincidir por casualidad.
-  const aplicados = [];
-  const fallaron = [];
-  for(const c of lista){
-    if(((aplicados.length+fallaron.length) % 10)===0){
-      _impAvance(`Aplicando ${aplicados.length+fallaron.length+1} de ${lista.length}…`);
-    }
-    try{
-      const nuevoRef = await window.push(window.CREF, c);
-      aplicados.push({clave: nuevoRef.key, numCliente: c.numCliente, nombre: c.nombre});
-    }catch(e){
-      console.error('[ConvAU import] fallo al aplicar', c.numCliente, e);
-      fallaron.push(c);
-    }
-  }
+  // Cada entrada del recibo lleva la clave REAL de Firebase, no el
+  // numCliente ni ningún otro campo — es lo único que garantiza que
+  // "Deshacer" borre exactamente esto y nada que pudiera coincidir por
+  // casualidad. Con la escritura en lotes esa clave se conoce antes de
+  // escribir (ver _impGuardarLote), así que el recibo es exacto incluso
+  // si una tanda falla.
+  const {aplicados, fallaron} = await _impGuardarLote(lista, 'Aplicando');
   const fallidos = fallaron.length;
 
   // El recibo se guarda SIEMPRE que algo se haya aplicado, incluso si la
@@ -722,7 +761,8 @@ window._impAplicarPruebaAFirebase = async function(){
   // BUG REAL (10-ago-2026): antes la prueba se conservaba ENTERA al fallar a
   // medias, así que al reintentar se volvían a escribir los que ya habían
   // pasado — en la cartera de García eso dejó 60 clientes duplicados 2 y 3
-  // veces. Ahora solo quedan los que de verdad faltan.
+  // veces. Ahora solo quedan los que de verdad faltan. Con la escritura por
+  // tandas atómicas, además, ya no puede fallar a la mitad de una tanda.
   _impGuardarPrueba(fallaron);
   try{ localStorage.setItem(IMP_RESTO_LS_KEY,'1'); }catch(e){}
   return {ok:false, mensaje:`${aplicados.length} aplicados, ${fallidos} fallaron. Solo quedan esos ${fallidos} en la prueba — vuelve a intentar y no se duplicará nada.`};
@@ -739,17 +779,25 @@ window._impDeshacerUltimaImportacion = async function(){
     return {ok:false, mensaje:'No hay ninguna importación reciente que deshacer.'};
   }
 
+  // Borrar también va por tandas, y por el mismo motivo: 347 llamadas a
+  // remove() son 347 repintados completos de la cartera. En Firebase,
+  // poner null en un update() es borrar.
   let ok=0, fallidos=0;
   const pendientes = [];
-  for(const c of recibo.clientes){
-    if(((ok+fallidos) % 10)===0) _impAvance(`Eliminando ${ok+fallidos+1} de ${recibo.clientes.length}…`);
+  const todos = recibo.clientes;
+  for(let i=0; i<todos.length; i+=IMP_TAMANO_LOTE){
+    const tanda = todos.slice(i, i+IMP_TAMANO_LOTE);
+    _impAvance(`Eliminando ${Math.min(i+tanda.length, todos.length)} de ${todos.length}…`);
+    await _impRespirar();
+    const cambios = {};
+    for(const c of tanda) cambios[c.clave] = null;
     try{
-      await window.remove(window.ref(window.db, `clientes/${c.clave}`));
-      ok++;
+      await window.update(window.CREF, cambios);
+      ok += tanda.length;
     }catch(e){
-      console.error('[ConvAU import] fallo al deshacer', c.numCliente, e);
-      fallidos++;
-      pendientes.push(c);
+      console.error('[ConvAU import] falló una tanda al deshacer', e);
+      fallidos += tanda.length;
+      for(const c of tanda) pendientes.push(c);
     }
   }
 
