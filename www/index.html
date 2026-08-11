@@ -6817,6 +6817,13 @@ function _msgCampos(){
       const op = (k)=> oc ? oc.opciones[k] : null;
       const va = (k)=> oc ? oc.valores[k] : '';
 
+      // Primero: plantilla o IA. Es la decisión que cambia todo lo demás
+      // — con plantilla, los controles de abajo no se usan.
+      add({tipo:'chips', clave:'plantilla', etiqueta:'Qué mandar',
+           principal:true, opciones:_msgOpcionesPlantilla(),
+           valor: MSG_PLANTILLA_IA,
+           ayuda:'Con una plantilla, "Generar" solo sustituye los datos del cliente. Se editan en Ajustes → Plantillas de WhatsApp.'});
+
       add(_msgCampoChipsTabla('etapa','Situación', op('etapa'), va('etapa')));
       add(_msgCampoChipsTabla('objetivo','Qué quieres lograr', op('objetivo'), va('objetivo')));
       add(_msgCampoChipsTabla('tono','Presión', op('tono'), va('tono')));
@@ -7058,8 +7065,101 @@ window._msgActualizar=function(){
  * todavía no presenta, y dejarlo encendido haría que el motor leyera
  * campos que el gestor no vio. La versión web queda igual que antes.
  */
+/**
+ * LAS PLANTILLAS VUELVEN A LA FICHA DEL CLIENTE.
+ *
+ * REGRESIÓN (detectada el 11-ago-2026): las cuatro plantillas —
+ * bienvenida, recordatorio, vencido, gracias— y las guardadas a mano
+ * vivían en el modal de WhatsApp del HTML. Cuando la pantalla Mensaje
+ * se volvió nativa, openWaModal() empezó a desviarse a ella y ese modal
+ * dejó de abrirse: las plantillas se quedaron editables en Ajustes pero
+ * sin ningún lugar donde usarse.
+ *
+ * No hacía falta una pantalla nueva. Una plantilla y un mensaje de IA
+ * terminan igual: un texto que se revisa, se corrige y se manda. Así que
+ * la elección se hace donde ya se decide todo lo demás, y el botón
+ * "Generar" de siempre sirve para las dos cosas — con plantilla no
+ * llama a la IA, solo sustituye los datos del cliente.
+ *
+ * Solo aparece en cliente:cobrar, que es el único caso con un cliente
+ * detrás y por tanto el único donde una plantilla tiene datos que
+ * sustituir.
+ */
+const MSG_PLANTILLA_IA = '__ia__';
+
+function _msgOpcionesPlantilla(){
+  const ops = [{v:MSG_PLANTILLA_IA, l:'Escribir con IA'}];
+  const nombres = {bienvenida:'Bienvenida', recordatorio:'Recordatorio',
+                   vencido:'Vencido', gracias:'Gracias'};
+  for(const k of Object.keys(nombres)) ops.push({v:k, l:nombres[k]});
+
+  const pers = (PLANTILLAS.personalizadas && typeof PLANTILLAS.personalizadas==='object')
+    ? PLANTILLAS.personalizadas : {};
+  Object.entries(pers)
+    .sort((a,b)=>(b[1].fecha||0)-(a[1].fecha||0))
+    .forEach(([id,pl])=>{
+      // La etiqueta es el propio texto recortado: son mensajes guardados
+      // sin nombre, y un "Guardada 3" no diría cuál es.
+      const t=(pl.texto||'').replace(/\s+/g,' ').trim();
+      ops.push({v:'pers:'+id, l:'✏️ '+(t.length>28 ? t.slice(0,28)+'…' : t)});
+    });
+  return ops;
+}
+
+/** Texto final de una plantilla, con los datos del cliente sustituidos. */
+function _msgTextoPlantilla(clave){
+  const c = window.DB[window._wk];
+  if(!c) return '';
+
+  if(clave.indexOf('pers:')===0){
+    const pers=(PLANTILLAS.personalizadas && typeof PLANTILLAS.personalizadas==='object')
+      ? PLANTILLAS.personalizadas : {};
+    const pl = pers[clave.slice(5)];
+    // Las guardadas ya se escribieron para alguien: se mandan tal cual,
+    // igual que hacía sendWaPersonalizada(). No se les sustituye nada.
+    return pl ? (pl.texto||'') : '';
+  }
+
+  const tpls = getPlantillasActivas();
+  if(!tpls[clave]) return '';
+
+  const pagosHechos = c.pagosRealizados||0;
+  const pendientes = (c.numeroPagos||0) - pagosHechos;
+  const vars = {
+    nombre: c.nombre,
+    cuota: fmt(c.cuotaSemanal),
+    diaPago: c.diaPago,
+    saldoPend: fmt(Math.max(0, pendientes*(c.cuotaSemanal||0))),
+    pagosHechos: String(pagosHechos),
+    numeroPagos: String(c.numeroPagos||0),
+    gestor: (localStorage.getItem('nombreGestor')||'').trim()
+            || (window.GESTOR_ACTIVO ? window.GESTOR_ACTIVO.nombre : 'Su gestor')
+  };
+  return aplicarPlantilla(tpls[clave], vars);
+}
+
 async function _msgGenerar(valores){
   const salida=_MSG_SALIDA[_msgCombo()];
+
+  // Plantilla elegida: no hay nada que generar, solo que sustituir. Se
+  // deja el texto donde lo dejaría la IA, así enviar y guardar siguen
+  // funcionando sin saber de dónde salió.
+  const elegida = (valores && valores.plantilla) || MSG_PLANTILLA_IA;
+  if(_msgCombo()==='cliente:cobrar' && elegida !== MSG_PLANTILLA_IA){
+    _msgAplicar(valores);
+    const texto = _msgTextoPlantilla(elegida);
+    _msgGenerando=false;
+    if(!texto){
+      _msgAviso='Esa plantilla quedó vacía. Revísala en Ajustes → Plantillas de WhatsApp.';
+    }else{
+      _msgTexto=texto;
+      _msgAviso='';
+      if(salida && salida.preview) _msgSet(salida.preview, texto);
+    }
+    window._msgActualizar();
+    return;
+  }
+
   if(!salida || typeof window[salida.generar]!=='function'){
     _msgGenerando=false;
     _msgAviso='Esa combinación todavía no tiene generador.';

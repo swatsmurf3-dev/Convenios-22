@@ -538,7 +538,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 11-ago-AM · v140 · importar escribe en tandas: 347 clientes pasan de 347 viajes a Firebase a 4, y la copia local deja de reescribirse en cada cambio';
+const BUILD_IA = 'build 11-ago-AS · v141 · auditoria completa de los generadores: techos de presion arreglados, ejemplos ajustados a la longitud pedida y fin de la contradiccion de formulas en la notificacion';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -593,18 +593,72 @@ function _v2Lbl(t){ return `<label style="font-size:12px;font-weight:700;color:v
 function _v2Inp(id,ph,val,extra){ return `<input id="${id}" type="text" ${extra||''} placeholder="${ph}" value="${String(val||'').replace(/"/g,'&quot;')}" oninput="window.v2SetInput('${id}',this)" style="width:100%;padding:9px 12px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-family:'Inter',sans-serif;outline:none;box-sizing:border-box">`; }
 
 function _v2SitObj(){ return SITUACIONES_V2.find(x=>x.v===V2.situacion)||SITUACIONES_V2[0]; }
+// ── LÍMITES QUE DECLARA CADA SITUACIÓN ────────────────────────────
+// Antes esto era una condición cableada aquí para un solo caso. Ahora la
+// situación dice cuál es su mínimo (presionMin, extensionMin) y qué
+// objetivos no le aplican, y estas tres funciones lo hacen valer. Añadir
+// una situación nueva ya no obliga a tocar el generador.
+//
+// El ajuste siempre SUBE, nunca baja: elegir algo por debajo del mínimo
+// se corrige al mínimo, y el brief lo dice para que el gestor lo vea.
+// Los valores REALES de PRESIONES_V2 son suave/media/alta. Decía 'firme'
+// —el nombre que usa la lista vieja TONOS_IA— y por eso los TECHOS no
+// hacían nada: 'alta' no aparecía en este arreglo, así que _v2Encajar la
+// devolvía intacta. El piso sí funcionaba (suave sí estaba), lo que hizo
+// el fallo aún más difícil de ver: la mitad del mecanismo servía.
+const _ORDEN_PRESION = ['suave','media','alta'];
+const _ORDEN_EXTENSION = ['corto','normal','largo'];
+
+/**
+ * Encaja un valor entre el mínimo y el máximo que declare la situación.
+ * Hay techo además de piso porque los dos casos existen de verdad:
+ *   · Piso — Último aviso y Notificación formal NECESITAN advertir; con
+ *     presión suave saldría un documento solemne que no puede decir nada.
+ *   · Techo — Seguimiento y "pasé y no estaba" NO SABEN si el cliente ya
+ *     pagó. Un mensaje duro contra alguien que ya pagó no es solo
+ *     incómodo: lo pierdes como contacto y bloquea el número.
+ */
+function _v2Encajar(valor, minimo, maximo, orden){
+  let i = orden.indexOf(valor);
+  if(i===-1) return valor;
+  const j = minimo ? orden.indexOf(minimo) : -1;
+  const k = maximo ? orden.indexOf(maximo) : -1;
+  if(j!==-1 && i<j) i=j;
+  if(k!==-1 && i>k) i=k;
+  return orden[i];
+}
+
 function _v2PresionEf(){
-  // Último aviso exige urgencia con consecuencias por diseño legal: suave se eleva a media (visible en el brief).
-  return (V2.situacion==='ultima' && V2.presion==='suave') ? 'media' : V2.presion;
+  const sit=_v2SitObj();
+  return _v2Encajar(V2.presion, sit.presionMin, sit.presionMax, _ORDEN_PRESION);
+}
+
+function _v2ExtensionEf(){
+  const sit=_v2SitObj();
+  return _v2Encajar(V2.extension, sit.extensionMin, sit.extensionMax, _ORDEN_EXTENSION);
+}
+
+/** Objetivos que sí aplican a la situación elegida. */
+function _v2ObjetivosDisponibles(){
+  const off = _v2SitObj().objetivosOff || [];
+  const ok = OBJETIVOS_V2.filter(o=>off.indexOf(o.v)===-1);
+  return ok.length ? ok : OBJETIVOS_V2;
+}
+
+function _v2ObjetivoEf(){
+  const ok = _v2ObjetivosDisponibles();
+  return ok.some(o=>o.v===V2.objetivo) ? V2.objetivo : ok[0].v;
 }
 function v2BriefTexto(){
   const c=window.DB[window._wk]||{};
   const esRuta=c.tipo==='ruta';
   const sit=_v2SitObj();
-  const ob=OBJETIVOS_V2.find(x=>x.v===V2.objetivo)||OBJETIVOS_V2[0];
+  const objEf=_v2ObjetivoEf();
+  const ob=OBJETIVOS_V2.find(x=>x.v===objEf)||OBJETIVOS_V2[0];
   const prEf=_v2PresionEf();
   const pr=(PRESIONES_V2.find(x=>x.v===prEf)||{}).l||prEf;
-  const ex=(EXTENSIONES_V2.find(x=>x.v===V2.extension)||{}).l||V2.extension;
+  const exEf=_v2ExtensionEf();
+  const ex=(EXTENSIONES_V2.find(x=>x.v===exEf)||{}).l||exEf;
   let cif;
   if(V2.fuente==='sin') cif='SIN cifras';
   else if(V2.fuente==='app'){
@@ -615,8 +669,21 @@ function v2BriefTexto(){
     cif='PAX '+(m?('$'+m):'sin monto')+(d?(' +'+d+' días'):'');
     if(d && !sit.diasOk) cif+=' (días se omiten en esta situación)';
   }
+  // Cada corrección se dice en el brief: un chip que se ve elegido pero no
+  // se aplica es peor que no tenerlo.
   const notas=[];
-  if(prEf!==V2.presion) notas.push('presión↑media: Último aviso exige urgencia');
+  if(prEf!==V2.presion){
+    const subio=_ORDEN_PRESION.indexOf(prEf) > _ORDEN_PRESION.indexOf(V2.presion);
+    notas.push('presión'+(subio?'↑':'↓')+prEf+': '+(subio
+      ? sit.l+' exige advertir'
+      : sit.l+' no confirma el impago'));
+  }
+  if(exEf!==V2.extension){
+    const subio=_ORDEN_EXTENSION.indexOf(exEf) > _ORDEN_EXTENSION.indexOf(V2.extension);
+    notas.push('extensión'+(subio?'↑':'↓')+exEf+(subio?': el formato no cabe en menos':''));
+  }
+  if(objEf!==V2.objetivo) notas.push('objetivo→'+ob.l+': el elegido no aplica aquí');
+  if(sit.perfilOff) notas.push('sin ajuste por historial de pago');
   if(V2.contexto.trim()) notas.push('con contexto de campo');
   return `${sit.l} · ${ob.l} · ${pr} · ${ex} · ${cif}${notas.length?' · '+notas.join(' · '):''}`;
 }
@@ -636,7 +703,7 @@ function renderPanelV2(){
   ];
   cont.innerHTML =
     _v2Lbl('¿Qué está pasando?')+`<div style="display:flex;flex-wrap:wrap;gap:6px">${_v2ChipRow(SITUACIONES_V2.map(x=>({v:x.v,l:x.l})),'situacion',V2.situacion)}</div>`+
-    _v2Lbl('¿Qué buscas con este mensaje?')+`<div style="display:flex;flex-wrap:wrap;gap:6px">${_v2ChipRow(OBJETIVOS_V2.map(x=>({v:x.v,l:x.l})),'objetivo',V2.objetivo)}</div>`+
+    _v2Lbl('¿Qué buscas con este mensaje?')+`<div style="display:flex;flex-wrap:wrap;gap:6px">${_v2ChipRow(_v2ObjetivosDisponibles().map(x=>({v:x.v,l:x.l})),'objetivo',_v2ObjetivoEf())}</div>`+
     _v2Lbl('Presión')+`<div style="display:flex;flex-wrap:wrap;gap:6px">${_v2ChipRow(PRESIONES_V2.map(x=>({v:x.v,l:x.l})),'presion',V2.presion)}</div>`+
     _v2Lbl('Extensión')+`<div style="display:flex;flex-wrap:wrap;gap:6px">${_v2ChipRow(EXTENSIONES_V2.map(x=>({v:x.v,l:x.l})),'extension',V2.extension)}</div>`+
     _v2Lbl('Cifras — ¿de dónde salen?')+`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">${_v2ChipRow(fuentes,'fuente',V2.fuente)}</div>`+
@@ -661,15 +728,21 @@ window.generarMensajeIAv2 = async function(){
   const c=window.DB[window._wk]; if(!c) return;
   const btn=document.getElementById('ia-generar-btn');
   const sit=_v2SitObj();
-  const ob=OBJETIVOS_V2.find(x=>x.v===V2.objetivo)||OBJETIVOS_V2[0];
+  const ob=OBJETIVOS_V2.find(x=>x.v===_v2ObjetivoEf())||OBJETIVOS_V2[0];
   const prEf=_v2PresionEf();
   const pres=PRESIONES_V2.find(x=>x.v===prEf)||PRESIONES_V2[1];
 
-  const etapaObj={v:sit.v, l:sit.l, instr:sit.instr()};
+  // formulasPermitidas viaja con la etapa: el constructor la usa para
+  // quitar de la lista de prohibidas las que esta situación sí necesita.
+  const etapaObj={v:sit.v, l:sit.l, instr:sit.instr(), formulasPermitidas:sit.formulasPermitidas||[]};
   const tonoObj={v:'presion-'+prEf, l:pres.l, instr:pres.tono};
   const solucionObj={v:'obj-'+ob.v, l:ob.l, instr:ob.solInstr};
-  const extObj=EXTENSIONES_V2.find(x=>x.v===V2.extension)||EXTENSIONES_V2[1];
+  const extObj=EXTENSIONES_V2.find(x=>x.v===_v2ExtensionEf())||EXTENSIONES_V2[1];
   const extensionInstr=`El mensaje debe tener ${extObj.instr}.`;
+  // Viaja al constructor para que elija ejemplo y esqueleto de la longitud
+  // correcta. Sin esto, pedir 7 a 10 líneas y enseñar un ejemplo de 4
+  // producía siempre un mensaje de 4.
+  const esLargo = extObj.v==='largo';
 
   // Fuente de cifras (Sin / App / PAX) — explícita y reflejada en el diagnóstico
   const esRuta=c.tipo==='ruta';
@@ -702,7 +775,10 @@ window.generarMensajeIAv2 = async function(){
     horaLimiteLinea=`- Hora límite a usar HOY (dato real, horario de atención L-D 8:00am-6:30pm): ${h12}:${String(m).padStart(2,'0')}pm.`;
   }
 
-  const perfilPago=window.calidadPago(c);
+  // El perfil ablanda el registro ("nada de sermones", "ve directo a la
+  // salida más alcanzable"): en un documento formal eso lo desarma. Las
+  // situaciones que lo apagan lo declaran con perfilOff.
+  const perfilPago = sit.perfilOff ? '' : window.calidadPago(c);
   const bloqueConsecuencias = pres.consecOn ? obtenerConsecuenciasIA(sit.consec) : '';
   const bloqueAvance=obtenerBloqueAvanceIA(c, incluirCifras);
   const bloqueNoRepetir=obtenerBloqueNoRepetirIA(window._wk, sit.v);
@@ -715,7 +791,7 @@ window.generarMensajeIAv2 = async function(){
   // sorteo para el servidor y otro distinto para el respaldo del
   // teléfono — dos prompts diferentes para el mismo mensaje.
   const bloqueVariedadV2=bloqueVariedadIA('ficha');
-  const systemPrompt=construirSystemPromptV2IA({etapaObj, tonoObj, solucionObj, extensionInstr, horaLimiteLinea, nombreGestor, firmaTelLinea, incluirMonto:incluirCifras, perfilPago, bloqueConsecuencias, bloqueAvance, bloqueNoRepetir, bloqueContexto, cierreInstr:ob.cierre, bloqueVariedad:bloqueVariedadV2});
+  const systemPrompt=construirSystemPromptV2IA({etapaObj, tonoObj, solucionObj, extensionInstr, horaLimiteLinea, nombreGestor, firmaTelLinea, incluirMonto:incluirCifras, perfilPago, bloqueConsecuencias, bloqueAvance, bloqueNoRepetir, bloqueContexto, cierreInstr:ob.cierre, bloqueVariedad:bloqueVariedadV2, esLargo});
   const userPrompt=bloqueDatos;
   console.log('[ConvAU IA] panel v2 · '+sit.v+'/'+ob.v+'/'+prEf+' · '+fuenteDesc); console.log('[ConvAU IA] systemPrompt:\n'+systemPrompt); console.log('[ConvAU IA] userPrompt:\n'+userPrompt);
 

@@ -261,7 +261,10 @@ async function _smsGenerarUnoIA(c){
 
   const bloqueConsecuencias = obtenerConsecuenciasIA(_smsEtapa);
   const bloqueArgumentos = obtenerArgumentosIA();
-  const bloqueFewShot = obtenerEjemploFewShotIA(_smsEtapa);
+  // Mismo criterio que la ficha: con extensión larga, ejemplo largo. El
+  // Centro de envío usaba siempre el corto y por eso "detallado" no se
+  // notaba tampoco aquí.
+  const bloqueFewShot = obtenerEjemploFewShotIA(_smsEtapa, _smsExtension==='detallado');
   const bloqueDatos = construirBloqueDatosIA(c, cuotaNum, saldoNum, '', nombreGestor, incluirMonto);
   const angulo = obtenerSemillaVariabilidadIA(_smsEtapa);
 
