@@ -1,5 +1,5 @@
 # ═══════════════════════════════════════════════════════════════════════════
-# Compila el APK de Conv·AU en los servidores de GitHub.
+# Compila el APK de Vuelta en los servidores de GitHub.
 # Se dispara solo cada vez que subes un archivo, y también a mano desde la
 # pestaña Actions con el botón "Run workflow".
 #
@@ -749,13 +749,21 @@ jobs:
           CORE_VERSION = '1.12.0'
           # registerForActivityResult/ActivityResultContracts (selector de
           # archivo nativo del panel Importar clientes) exige AndroidX
-          # Activity 1.2.0+; se fija una estable reciente real (verificada
-          # contra developer.android.com/jetpack/androidx/releases/activity,
-          # lanzamiento del 15-ene-2025), no una versión inventada.
-          # AppCompatActivity ya extiende ComponentActivity desde
-          # AppCompat 1.1.0 — muy por debajo de MATERIAL_VERSION arriba —
-          # así que ninguna Activity del proyecto necesita cambiar de clase
-          # base para poder usarla.
+          # Activity 1.2.0+.
+          #
+          # ERROR REAL EN CI (build 10-ago-C, v96): se fijó 1.10.0 sin
+          # verificar su requisito de compileSdk, y ese build SÍ lo exige:
+          # "Dependency 'androidx.activity:activity-ktx:1.10.0' requires...
+          # to compile against version 35... :app is currently compiled
+          # against android-34." El proyecto no fija compileSdk explícito
+          # en este workflow — lo hereda del scaffold de Capacitor 6, que
+          # generó android-34 — así que la dependencia tenía que bajar, no
+          # el proyecto subir (cambiar compileSdk es un cambio más amplio,
+          # con más superficie de romper otra cosa).
+          #
+          # 1.8.0 es la versión confirmada (log de error real de otro
+          # proyecto, mismo mensaje de Gradle) que exige API 34 — no 35 —
+          # así que cumple con margen, no al límite exacto.
           ACTIVITY_VERSION = '1.8.0'
           # Mapa de la pantalla Ruta. A diferencia de ConstraintLayout
           # (que llega gratis como dependencia transitiva de Material
@@ -1392,7 +1400,7 @@ jobs:
         run: |
           mkdir -p salida
           cp android/app/build/outputs/apk/debug/app-debug.apk \
-             salida/ConvAU-v${{ github.run_number }}.apk
+             salida/Vuelta-v${{ github.run_number }}.apk
           ls -lh salida/
 
       # Ideas #6 y #9 del MD: antes de publicar nada, se comprueba que el
@@ -1403,7 +1411,7 @@ jobs:
       - name: Verificar integridad del APK
         run: |
           set -e
-          ARCHIVO="salida/ConvAU-v${{ github.run_number }}.apk"
+          ARCHIVO="salida/Vuelta-v${{ github.run_number }}.apk"
           TAM=$(stat -c%s "$ARCHIVO")
           echo "Tamaño: $TAM bytes"
           if [ "$TAM" -lt 1000000 ]; then
@@ -1423,7 +1431,7 @@ jobs:
               print('::error::El APK no es un ZIP válido (build corrupta).')
               sys.exit(1)
           "
-          sha256sum "$ARCHIVO" | tee salida/ConvAU-v${{ github.run_number }}.apk.sha256.txt
+          sha256sum "$ARCHIVO" | tee salida/Vuelta-v${{ github.run_number }}.apk.sha256.txt
 
       # Copia de respaldo, por si la publicación falla.
       - name: Guardar como artefacto
@@ -1437,7 +1445,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
-          name: Conv·AU v${{ github.run_number }}
+          name: Vuelta v${{ github.run_number }}
           files: salida/*
           body: |
             APK de prueba, compilado automáticamente.
