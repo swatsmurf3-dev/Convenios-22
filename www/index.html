@@ -8260,32 +8260,52 @@ function _abrirAjustesNativaSiCorresponde(){
 // destinos (Ajustes y Mensajes) comparten Activity, adaptador y
 // listeners: lo único que cambia es qué filas se mandan, el título y
 // qué pestaña queda marcada abajo.
-function _abrirListaNativa(contrato){
+/**
+ * REGISTRAR LOS ESCUCHAS ES LO PRIMERO, NO UN EFECTO SECUNDARIO DE ABRIR
+ * UNA PANTALLA.
+ *
+ * FALLO REAL (11-ago-2026, panel Importar): este bloque vivía dentro de
+ * _abrirListaNativa(), o sea que los escuchas solo existían si en ESTA
+ * sesión de JavaScript se había abierto la LISTA de Ajustes.
+ *
+ * El panel es una Activity aparte y sobrevive a que el WebView se
+ * recargue. Cuando eso pasaba —JS arranca de cero, con
+ * _ajListenersListos en falso y sin haber abierto la lista— el panel
+ * seguía en pantalla, se veía perfectamente, y no había nadie del otro
+ * lado: cada botón y cada archivo elegido se emitían al vacío. Desde
+ * fuera se ve como "no pasa absolutamente nada", sin error.
+ *
+ * Y explica el remedio que el gestor encontró solo: salir y volver a
+ * entrar a Ajustes vuelve a pasar por aquí y los registra de nuevo.
+ *
+ * Ahora se registran al arrancar, sin depender de que se abra ninguna
+ * pantalla. La bandera se conserva para no duplicarlos.
+ */
+function _ajRegistrarListeners(){
+  if(_ajListenersListos) return true;
   const AJ=_ajPlug();
-  if(!AJ) return;
+  if(!AJ) return false;
+  _ajListenersListos=true;
 
-  if(!_ajListenersListos){
-    _ajListenersListos=true;
+  AJ.addListener('ajFila', d=>{ _ajFilaTocada((d&&d.clave)||''); });
 
-    AJ.addListener('ajFila', d=>{ _ajFilaTocada((d&&d.clave)||''); });
-
-    AJ.addListener('ajAccion', d=>{
+  AJ.addListener('ajAccion', d=>{
       let v={};
       try{ v=JSON.parse((d&&d.valoresJson)||'{}'); }catch(e){}
       _ajAccion((d&&d.clave)||'', (d&&d.valor)||'', v);
     });
 
-    // Resultado del selector nativo de archivo (ver leerArchivoYEmitir en
-    // AjustesPanelSheet.kt). Aparte de ajAccion porque no lo dispara un
-    // botón del esquema — lo dispara Android tras cerrar el selector.
-    AJ.addListener('impArchivoLeido', d=>{
+  // Resultado del selector nativo de archivo (ver leerArchivoYEmitir en
+  // AjustesPanelSheet.kt). Aparte de ajAccion porque no lo dispara un
+  // botón del esquema — lo dispara Android tras cerrar el selector.
+  AJ.addListener('impArchivoLeido', d=>{
       _ajImpArchivoLeido((d&&d.base64)||'', (d&&d.nombre)||'', (d&&d.error)||'');
     });
 
-    // "Volver" en el historial de rutas y en el detalle de un grupo de
-    // Importar significa subir un nivel, no cerrar. Quien sabe en qué
-    // nivel va es este lado, no Kotlin.
-    AJ.addListener('ajVolver', ()=>{
+  // "Volver" en el historial de rutas y en el detalle de un grupo de
+  // Importar significa subir un nivel, no cerrar. Quien sabe en qué
+  // nivel va es este lado, no Kotlin.
+  AJ.addListener('ajVolver', ()=>{
       if(_ajPanelActivo==='rutas' && _ajHrDia){
         _ajHrDia=''; _ajHrParadas=[]; _ajDecir('','');
         _ajActualizarPanel(null);
@@ -8299,16 +8319,32 @@ function _abrirListaNativa(contrato){
       AJ.cerrarPanel();
     });
 
-    AJ.addListener('ajPanelCerrado', ()=>{
+  AJ.addListener('ajPanelCerrado', ()=>{
       _ajPanelActivo=''; _ajHrDia=''; _ajImpGrupo=''; _ajMensaje={texto:'',tono:''};
       // Al volver del panel, la lista puede haber cambiado (zonas,
       // permisos, firma, importar): se repinta para que el subtítulo no mienta.
       window._ajRefrescar();
     });
 
-    AJ.addListener('ajCerrada', ()=>{ _ajAbierta=false; });
-  }
+  AJ.addListener('ajCerrada', ()=>{ _ajAbierta=false; });
+  return true;
+}
 
+// Al arrancar. Si el puente todavía no existe se reintenta un rato: los
+// plugins de Capacitor aparecen en cuanto carga el WebView, pero este
+// archivo puede evaluarse antes.
+(function _ajListenersAlArrancar(intentos){
+  if(_ajRegistrarListeners()) return;
+  if(intentos<=0) return;
+  setTimeout(()=>_ajListenersAlArrancar(intentos-1), 300);
+})(20);
+
+function _abrirListaNativa(contrato){
+  const AJ=_ajPlug();
+  if(!AJ) return;
+  // Sigue llamándose aquí por si el arranque no alcanzó a registrarlos;
+  // la bandera evita duplicarlos.
+  _ajRegistrarListeners();
   _ajAbierta=true;
   AJ.mostrarAjustes(contrato);
 }

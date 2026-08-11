@@ -538,7 +538,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 11-ago-AK · v138 · el panel ya dice cuando un aviso no llega a la app en vez de quedarse callado; avance visible al importar; login con nombre del gestor';
+const BUILD_IA = 'build 11-ago-AL · v139 · los escuchas de Ajustes se registran al arrancar y ya no dependen de abrir la lista: el panel deja de quedarse mudo';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
