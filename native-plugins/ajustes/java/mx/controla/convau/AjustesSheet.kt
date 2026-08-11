@@ -91,6 +91,12 @@ class AjustesSheet : AppCompatActivity() {
         setTheme(R.style.Theme_ConvAU)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.aj_ajustes)
+        // Bordes del sistema — ver Bordes.kt.
+        Bordes.aplicar(
+            this,
+            abajo = listOf(findViewById<android.view.View>(R.id.shellNav)),
+            conTeclado = listOf(findViewById<android.view.View>(R.id.ajLista))
+        )
         instanciaAbierta = this
 
         // La barra NO lleva flecha de volver: Ajustes es una pestaña de

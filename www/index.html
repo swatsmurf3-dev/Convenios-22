@@ -2496,6 +2496,7 @@ Scripts vendor fallidos (404): ${(d.scriptsFallidos||[]).join(', ')||'ninguno'}
 Plugins registrados: ${(d.pluginsRegistrados||[]).join(', ')||'ninguno'}
 Estado cámara: ${est.camara}${est.camaraErrorDetalle?' — '+est.camaraErrorDetalle:''}${est.camaraValorReal?' — valor real: '+est.camaraValorReal:''}
 Estado ubicación: ${est.ubicacion}${est.ubicacionErrorDetalle?' — '+est.ubicacionErrorDetalle:''}
+${_sinUbicacionTexto()}
 ${firebaseTxt}\n\n${loginTxt}`;
   if(window.compartirTexto){ window.compartirTexto(texto, `Diagnóstico ${MARCA}`); return; }
   try{
@@ -2505,6 +2506,34 @@ ${firebaseTxt}\n\n${loginTxt}`;
     alert(texto);
   }
 };
+
+/**
+ * Clientes guardados SIN coordenadas.
+ *
+ * POR QUÉ ESTÁ AQUÍ. Un cliente sin ubicación se guarda igual, se ve
+ * igual en la lista, con su nombre, su monto y su día de pago — y NO
+ * APARECE EN NINGUNA RUTA. Ese fallo no se nota el día que pasa: se
+ * descubre semanas después, cuando alguien pregunta por qué a ese
+ * cliente nunca lo visitan.
+ *
+ * Pasa sobre todo con el GPS apagado por ahorro de batería, que es
+ * justo cuando el gestor está en campo dando de alta a alguien.
+ *
+ * Se pone en el diagnóstico y no en una alerta porque los que ya están
+ * mal no se arreglan con un aviso al guardar: hay que ir por ellos.
+ */
+function _sinUbicacionTexto(){
+  try{
+    const sin = getList().filter(c =>
+      estadoCliente(c)!=='liquidado' &&
+      !(Number(c.domLat) && Number(c.domLng))
+    );
+    if(!sin.length) return 'Clientes sin ubicación: ninguno ✓';
+    const nombres = sin.slice(0,15).map(c=>`  · ${c.nombre||'(sin nombre)'} — ${c.numCliente||'sin número'}`).join('\n');
+    return 'Clientes sin ubicación: ' + sin.length + ' (no salen en ninguna ruta)\n' + nombres +
+           (sin.length>15 ? `\n  · … y ${sin.length-15} más` : '');
+  }catch(e){ return 'Clientes sin ubicación: no se pudo calcular'; }
+}
 window.revisarPermisos = async function(){
   if(window.__pedirPermisoCamara) await window.__pedirPermisoCamara();
   if(window.__pedirPermisoUbicacion) await window.__pedirPermisoUbicacion();
@@ -7276,6 +7305,7 @@ async function _ajCargarFirebaseDiag(){
     if(!huellaNativa){ return; }
     if(huellaNativa === js.huella){
       _ajFbComparacion = {igual:true, total:js.claves.length};
+      _fbBitacoraAnotar(true);
       _ajActualizarPanel(null);
       return;
     }
@@ -7293,6 +7323,7 @@ async function _ajCargarFirebaseDiag(){
         total:js.claves.length, totalNativo:nativas.length,
         faltan:faltanEnNativo.slice(0,5), sobran:sobranEnNativo.slice(0,5),
         nFaltan:faltanEnNativo.length, nSobran:sobranEnNativo.length};
+      _fbBitacoraAnotar(false, 'claves distintas: JS '+js.claves.length+' vs nativo '+nativas.length);
       _ajActualizarPanel(null);
       return;
     }
@@ -7315,6 +7346,7 @@ async function _ajCargarFirebaseDiag(){
     }
     _ajFbComparacion = {igual:false, motivo:'contenido',
       total:js.claves.length, ejemplo:hallado};
+    _fbBitacoraAnotar(false, 'contenido distinto en '+(hallado?hallado.clave:'(sin ejemplo)'));
     _ajActualizarPanel(null);
   }catch(e){
     _ajFbComparacion = {igual:false, motivo:'error', detalle:(e&&e.message)||'falló la comparación'};
@@ -7322,21 +7354,115 @@ async function _ajCargarFirebaseDiag(){
   }
 }
 
+
+// ══════════════════════════════════════════════════════════════════
+// LA BITÁCORA DEL ESPEJO — lo que falta para poder cortar el listener
+// ══════════════════════════════════════════════════════════════════
+//
+// EL PROBLEMA QUE RESUELVE. La cabecera de FirebaseNativeBridge.kt dice
+// que el tramo que corte el listener de JS hacia el lado nativo "solo
+// tiene sentido darlo cuando el espejo lleve tiempo saliendo idéntico
+// EN CAMPO". Pero hasta ahora el diagnóstico solo sabía decir cómo
+// salió la comparación de ESTE momento. Un ✓ verde de hoy no distingue
+// entre "lleva semanas coincidiendo" y "es la primera vez que se mira".
+//
+// Y ese tramo es el de verdad riesgoso: `DB` alimenta todas las
+// pantallas y el cálculo de saldos. Si la reconstrucción nativa
+// difiriera aunque fuera en cómo queda un número, no fallaría una
+// pantalla — fallarían todas a la vez y sin señal de qué pasó.
+//
+// Así que esto lleva la cuenta: cuántas veces se ha comparado, desde
+// cuándo, y cuántas veces salió distinto. Convierte "una palomita" en
+// evidencia, que es lo único que justifica dar ese paso.
+//
+// VIVE EN localStorage Y NO EN FIREBASE a propósito. Es evidencia DE
+// ESTE dispositivo: el punto es saber si el espejo aguanta el uso real
+// de un teléfono concreto, con su señal y su caché. Juntar los tres
+// gestores en un solo contador escondería justo lo que interesa ver.
+const _FB_BITACORA_KEY = 'convau_espejo_bitacora_v1';
+
+function _fbBitacoraLeer(){
+  try{
+    const gestor = (typeof gestorActivo!=='undefined' && gestorActivo) ? String(gestorActivo) : 'sin-gestor';
+    const todo = JSON.parse(localStorage.getItem(_FB_BITACORA_KEY) || '{}');
+    return {gestor, todo, b: todo[gestor] || null};
+  }catch(e){ return {gestor:'sin-gestor', todo:{}, b:null}; }
+}
+
+/**
+ * Anota el resultado de una comparación. Se llama una sola vez por
+ * comparación, con `igual` ya resuelto.
+ *
+ * Guarda el DÍA y no la hora exacta: lo que importa es cuántos días
+ * distintos lleva aguantando, no cuántas veces se abrió el panel en un
+ * mismo rato — abrir Ajustes diez veces seguidas no es más evidencia
+ * que abrirlo una.
+ */
+function _fbBitacoraAnotar(igual, detalle){
+  try{
+    const {gestor, todo, b} = _fbBitacoraLeer();
+    const hoy = new Date().toISOString().slice(0,10);
+    const reg = b || {desde: hoy, dias: [], comparaciones: 0, distintas: 0, ultimaDistinta: null};
+    reg.comparaciones++;
+    if(reg.dias.indexOf(hoy) === -1) reg.dias.push(hoy);
+    if(reg.dias.length > 60) reg.dias = reg.dias.slice(-60);
+    if(!igual){
+      reg.distintas++;
+      reg.ultimaDistinta = {fecha: hoy, detalle: String(detalle||'').slice(0,160)};
+    }
+    reg.ultima = hoy;
+    todo[gestor] = reg;
+    localStorage.setItem(_FB_BITACORA_KEY, JSON.stringify(todo));
+  }catch(e){ /* la bitácora nunca debe estorbar el diagnóstico */ }
+}
+
+/**
+ * El veredicto, en una línea.
+ *
+ * EL CRITERIO ESTÁ ESCRITO AQUÍ y no en la cabeza de nadie: al menos 7
+ * días distintos con comparaciones y CERO diferencias. Siete porque el
+ * ciclo de cobranza es semanal — hay clientes que solo se tocan los
+ * martes, y un espejo que solo se probó de lunes a miércoles no ha
+ * visto la cartera completa moverse.
+ *
+ * Una sola diferencia reinicia la cuenta a propósito. No es rigor de
+ * más: si el espejo falló una vez, lo que hay que entender es POR QUÉ,
+ * y hasta que se entienda no sirve seguir sumando días buenos encima.
+ */
+function _fbBitacoraTexto(){
+  const {b} = _fbBitacoraLeer();
+  if(!b || !b.comparaciones) return '\n  Bitácora: primera comparación de este teléfono.';
+  const dias = b.dias.length;
+  let t = '\n  Bitácora: ' + b.comparaciones + ' comparacion' + (b.comparaciones===1?'':'es') +
+          ' en ' + dias + ' día' + (dias===1?'':'s') + ' distinto' + (dias===1?'':'s') +
+          ' (desde ' + b.desde + ')';
+  if(b.distintas){
+    t += '\n  ⚠️ Salió distinto ' + b.distintas + ' vez/veces. La última el ' + b.ultimaDistinta.fecha +
+         ': ' + b.ultimaDistinta.detalle +
+         '\n  → NO cortar el listener de JS. Primero hay que entender esa diferencia.';
+  } else if(dias >= 7){
+    t += '\n  ✓ ' + dias + ' días sin una sola diferencia. Ya hay evidencia para pasar el listener a nativo.';
+  } else {
+    t += '\n  Faltan ' + (7-dias) + ' día(s) distinto(s) sin diferencias para poder cortar el listener de JS.';
+  }
+  return t;
+}
+
 function _ajFbComparacionTexto(){
   const c=_ajFbComparacion;
   if(!c) return '\nEspejo: comparando…';
-  if(c.igual) return '\nEspejo: ✓ idéntico al de JS en los ' + c.total + ' clientes';
+  if(c.igual) return '\nEspejo: ✓ idéntico al de JS en los ' + c.total + ' clientes' + _fbBitacoraTexto();
   if(c.motivo==='claves'){
     let t = '\nEspejo: ⚠️ distinto — JS ve ' + c.total + ' clientes y el nativo ' + c.totalNativo;
     if(c.nFaltan) t += '\n  Le faltan al nativo (' + c.nFaltan + '): ' + c.faltan.join(', ');
     if(c.nSobran) t += '\n  Le sobran al nativo (' + c.nSobran + '): ' + c.sobran.join(', ');
-    return t;
+    return t + _fbBitacoraTexto();
   }
   if(c.motivo==='contenido'){
     if(!c.ejemplo) return '\nEspejo: ⚠️ la huella global difiere pero ningún cliente por separado difiere (revisar el orden de las claves).';
     return '\nEspejo: ⚠️ mismas claves, distinto contenido. Primer cliente que difiere: ' + c.ejemplo.clave +
            '\n  nativo: ' + c.ejemplo.nativa +
-           '\n  JS:     ' + c.ejemplo.js;
+           '\n  JS:     ' + c.ejemplo.js + _fbBitacoraTexto();
   }
   return '\nEspejo: no se pudo comparar — ' + (c.detalle||'');
 }

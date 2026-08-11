@@ -538,7 +538,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 11-ago-X · v129 · Agenda se fusiona en Hoy: la franja de 14 dias vive dentro de la pantalla que abres a diario y la barra baja a cuatro destinos; el mes se abre desde el menu de arriba';
+const BUILD_IA = 'build 11-ago-AA · v132 · bordes del sistema aplicados a mano en las 7 pantallas nativas: la app ya no depende de que Android le encoja la ventana';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

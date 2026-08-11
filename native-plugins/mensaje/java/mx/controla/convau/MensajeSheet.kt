@@ -113,6 +113,15 @@ class MensajeSheet : AppCompatActivity() {
         setTheme(R.style.Theme_ConvAU)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.ms_mensaje)
+        // Bordes del sistema — ver Bordes.kt. Esta pantalla es la que
+        // más depende del teclado (es pura captura), y con borde a
+        // borde adjustResize deja de encoger la ventana en Android 11+.
+        // El relleno del scroll y el acercar-al-foco de Bordes.kt son
+        // lo que lo sustituye.
+        Bordes.aplicar(
+            this,
+            conTeclado = listOf(findViewById<View>(R.id.msScroll))
+        )
         instanciaAbierta = this
 
         filaDestinos = findViewById(R.id.msDestinos)

@@ -528,23 +528,67 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                 }
             }
             val zonaSeleccionada = campoZona.text.toString().trim()
-            btnGuardar.isEnabled = false
-            guardarClienteCompleto(
-                num = num, nombre = nombre, tel = tel, tipo = tipoActual,
-                deuda = campoDeuda.text.toString(), inicial = campoInicial.text.toString(),
-                npagos = campoNpagos.text.toString(), cuota = campoCuota.text.toString(),
-                fecha = fechaSeleccionada, diaPago = spinnerDia.selectedItem?.toString() ?: "Lunes",
-                zona = zonaSeleccionada, notas = campoNotas.text.toString(),
-                domicilio = campoDomicilio.text.toString(), domLat = domLatCapturada, domLng = domLngCapturada
-            ) { exito, mensaje ->
-                if (!isAdded) return@guardarClienteCompleto
-                btnGuardar.isEnabled = true
-                if (exito) {
-                    dismiss()
-                } else {
-                    Snackbar.make(view, mensaje ?: "No se pudo guardar. Intenta de nuevo.", Snackbar.LENGTH_LONG).show()
+
+            // El guardado, definido una sola vez: lo invocan tanto el
+            // camino normal como el "Guardar así" del aviso de abajo.
+            // Duplicar la llamada era la otra opción y es justo donde
+            // se cuela una diferencia entre las dos ramas.
+            val hacerGuardado = {
+                btnGuardar.isEnabled = false
+                guardarClienteCompleto(
+                    num = num, nombre = nombre, tel = tel, tipo = tipoActual,
+                    deuda = campoDeuda.text.toString(), inicial = campoInicial.text.toString(),
+                    npagos = campoNpagos.text.toString(), cuota = campoCuota.text.toString(),
+                    fecha = fechaSeleccionada, diaPago = spinnerDia.selectedItem?.toString() ?: "Lunes",
+                    zona = zonaSeleccionada, notas = campoNotas.text.toString(),
+                    domicilio = campoDomicilio.text.toString(),
+                    domLat = domLatCapturada, domLng = domLngCapturada
+                ) { exito, mensaje ->
+                    if (isAdded) {
+                        btnGuardar.isEnabled = true
+                        if (exito) {
+                            dismiss()
+                        } else {
+                            Snackbar.make(view, mensaje ?: "No se pudo guardar. Intenta de nuevo.", Snackbar.LENGTH_LONG).show()
+                        }
+                    }
                 }
             }
+
+            // ── SIN UBICACIÓN: SE AVISA, NO SE BLOQUEA ──────────────
+            // Un cliente sin coordenadas se guarda igual y se ve igual
+            // en la lista — pero NO APARECE EN NINGUNA RUTA. Ese fallo
+            // no se nota el día que pasa; se descubre semanas después,
+            // cuando alguien pregunta por qué a ese cliente nunca lo
+            // visitan. Pasa sobre todo con el GPS apagado por ahorro de
+            // batería, que es justo cuando estás en campo dando de alta
+            // a alguien.
+            //
+            // NO SE BLOQUEA EL GUARDADO a propósito: a veces de verdad
+            // no hay señal, y el gestor está parado frente al cliente
+            // con el formulario lleno. Perderlo sería peor que un
+            // cliente sin coordenadas. Se le dice la consecuencia con
+            // todas sus letras y él decide.
+            if (domLatCapturada.isBlank() || domLngCapturada.isBlank()) {
+                // android.app.AlertDialog y no el de appcompat: es el que
+                // ya usan NativeSheetPlugin.kt y ClienteSheet.kt en este
+                // mismo proyecto, y por lo tanto el que está probado
+                // contra Theme.ConvAU. Meter otro sería estrenar un
+                // camino sin necesidad.
+                android.app.AlertDialog.Builder(requireContext())
+                    .setTitle("Sin ubicación")
+                    .setMessage(
+                        "Este cliente se va a guardar SIN ubicación, así que " +
+                        "no va a aparecer en ninguna ruta hasta que se la pongas.\n\n" +
+                        "Si el GPS está apagado, enciéndelo y toca Obtener ubicación."
+                    )
+                    .setPositiveButton("Guardar así") { _, _ -> hacerGuardado() }
+                    .setNegativeButton("Regresar", null)
+                    .show()
+                return@setOnClickListener
+            }
+
+            hacerGuardado()
         }
         view.findViewById<View>(R.id.btnCancelarNuevo).setOnClickListener {
             dismiss()

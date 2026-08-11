@@ -112,6 +112,13 @@ class AjustesPanelSheet : AppCompatActivity() {
         setTheme(R.style.Theme_ConvAU)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.aj_panel)
+        // Bordes del sistema — ver Bordes.kt. Sin menú inferior: el
+        // panel es pantalla de tarea. Con teclado porque casi todos los
+        // paneles tienen campos.
+        Bordes.aplicar(
+            this,
+            conTeclado = listOf(findViewById<android.view.View>(R.id.ajPanelScroll))
+        )
         instanciaAbierta = this
 
         toolbar = findViewById(R.id.ajPanelToolbar)
