@@ -280,6 +280,13 @@ class AjustesPanelSheet : AppCompatActivity() {
      * un <input> de HTML o de aquí, es el mismo tipo de dato en ambos casos.
      */
     private fun leerArchivoYEmitir(uri: Uri) {
+        // El primer aviso lo pinta KOTLIN, no JS, y a propósito: es el
+        // único que no depende del puente. Entre que el selector se cierra
+        // y JS termina de clasificar pasan varios segundos, y hasta ahora
+        // la pantalla se quedaba exactamente igual que antes de elegir el
+        // archivo — sin forma de distinguir "está trabajando" de "no pasó
+        // nada". Si el puente fallara, al menos esto se ve.
+        avisoLocal("Leyendo el archivo…")
         try {
             val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
             if (bytes == null) {
@@ -307,6 +314,17 @@ class AjustesPanelSheet : AppCompatActivity() {
             } ?: "archivo.xlsx"
         } catch (_: Throwable) {
             "archivo.xlsx"
+        }
+    }
+
+    /** Escribe en la franja del panel sin pasar por JS. */
+    private fun avisoLocal(texto: String) {
+        try {
+            val aviso = JSONObject()
+            aviso.put("texto", texto)
+            aviso.put("tono", "")
+            AjustesCampos.pintarMensaje(this, mensaje, aviso)
+        } catch (_: Throwable) {
         }
     }
 

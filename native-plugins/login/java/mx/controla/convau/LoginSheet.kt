@@ -87,6 +87,9 @@ class LoginSheet : BottomSheetDialogFragment() {
         // duplicados por el mismo motivo que la config de Firebase en
         // FirebaseNativeBridge: no hay forma de leer JS antes de que el
         // WebView exista, y el boleto se pinta antes que eso.
+        /** Solo se usa si no se pudo leer qué gestor está activo. */
+        private const val MARCA_APP = "Convenios"
+
         private val NUMERO_GESTOR = mapOf(
             "angel" to "01",
             "garcia" to "02",
@@ -94,6 +97,13 @@ class LoginSheet : BottomSheetDialogFragment() {
         )
         private val NOMBRE_GESTOR = mapOf(
             "angel" to "Angel Ubaldo",
+            "garcia" to "García",
+            "romero" to "Romero"
+        )
+
+        /** Lo que va en el logotipo del login: "Cobranza Ubaldo". */
+        private val APELLIDO_GESTOR = mapOf(
+            "angel" to "Ubaldo",
             "garcia" to "García",
             "romero" to "Romero"
         )
@@ -281,21 +291,35 @@ class LoginSheet : BottomSheetDialogFragment() {
         leerGestorActivoDeJs { id ->
             val num = NUMERO_GESTOR[id] ?: ""
             val nombre = NOMBRE_GESTOR[id] ?: ""
+            val apellido = APELLIDO_GESTOR[id] ?: ""
             talonNum.text = if (num.isNotBlank()) num else "—"
-            // El punto medio va en color de marca, igual que en la versión
-            // HTML (.lb-marca em{color:#ff7845}). Con texto plano se perdía
-            // ese detalle y el logotipo quedaba de un solo color.
-            marca.text = if (num.isBlank()) "Vuelta" else {
-                val completo = "Vuelta · $num"
+
+            // EL LOGOTIPO DEL LOGIN DICE DE QUIÉN ES LA COBRANZA.
+            //
+            // Antes decía "Vuelta · 02": el nombre del producto y un
+            // número. Pero esta es la única pantalla que se ve ANTES de
+            // tener sesión — la única donde todavía cabe la duda de a qué
+            // cuenta se está entrando. Con cuatro gestores compartiendo un
+            // mismo APK, equivocarse de cartera es un error caro, y el
+            // número del talón por sí solo no lo evita: hay que leerlo y
+            // saber cuál te tocó. Un apellido no hay que traducirlo.
+            //
+            // Dentro de la app el logotipo sigue siendo el del producto.
+            // Aquí manda la persona.
+            //
+            // El apellido va en color de marca — es el mismo acento que
+            // antes llevaba el punto medio, solo que ahora sobre lo que de
+            // verdad distingue una pantalla de otra.
+            marca.text = if (apellido.isBlank()) MARCA_APP else {
+                val completo = "Cobranza $apellido"
                 android.text.SpannableString(completo).apply {
-                    val i = completo.indexOf('·')
                     setSpan(
                         android.text.style.ForegroundColorSpan(
                             androidx.core.content.ContextCompat.getColor(
                                 requireContext(), R.color.cau_primary
                             )
                         ),
-                        i, i + 1,
+                        completo.length - apellido.length, completo.length,
                         android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
                     )
                 }

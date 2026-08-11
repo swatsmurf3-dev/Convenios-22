@@ -2287,11 +2287,11 @@ const MARCA = 'Convenios';
 
 const GESTORES = [
   {
-    id:'angel', nombre:'Angel Ubaldo', inicial:'AU', num:'01',
+    id:'angel', nombre:'Angel Ubaldo', apellido:'Ubaldo', inicial:'AU', num:'01',
     config: firebaseConfig
   },
   {
-    id:'garcia', nombre:'García', inicial:'G', num:'02',
+    id:'garcia', nombre:'García', apellido:'García', inicial:'G', num:'02',
     config: {
       apiKey:"AIzaSyBQ6QVma5mkPG8dPs40-DSdZbpl1_irIKI",
       authDomain:"cobrador-5be5f.firebaseapp.com",
@@ -2304,7 +2304,7 @@ const GESTORES = [
     }
   },
   {
-    id:'romero', nombre:'Romero', inicial:'R', num:'03',
+    id:'romero', nombre:'Romero', apellido:'Romero', inicial:'R', num:'03',
     config: {
       apiKey:"AIzaSyC_hswlJboeitnCbv8i4c7HPlg3u1FZarI",
       authDomain:"cobrador-2-90e02.firebaseapp.com",
@@ -2429,7 +2429,27 @@ function _pintarIdentidadGestor(){
     const em=document.createElement('em'); em.textContent=' · '; el.appendChild(em);
     el.appendChild(document.createTextNode(_gsel.num||''));
   };
-  marca('arr-marca'); marca('lb-marca'); marca('loading-logo'); marca('hdr-logo');
+
+  // EL LOGIN DICE DE QUIÉN ES LA COBRANZA, no el nombre del producto.
+  //
+  // Es la única pantalla que se ve ANTES de tener sesión, o sea la única
+  // donde todavía puede haber duda de a qué cuenta se está entrando —
+  // y con cuatro gestores compartiendo un mismo APK esa duda es real y
+  // cara: entrar a la cartera equivocada. Dentro de la app el logotipo
+  // sigue siendo el del producto; aquí manda la persona.
+  //
+  // El apellido va en color de marca, que es donde antes iba el punto
+  // medio: el acento no se pierde, solo cambia de sitio.
+  const marcaLogin = (id) => {
+    const el=document.getElementById(id); if(!el) return;
+    const ape = _gsel.apellido || _gsel.nombre || '';
+    el.textContent='';
+    el.appendChild(document.createTextNode('Cobranza '));
+    const em=document.createElement('em'); em.textContent=ape; el.appendChild(em);
+  };
+
+  marca('arr-marca'); marca('loading-logo'); marca('hdr-logo');
+  marcaLogin('lb-marca');
   set('ar-gestor-sub', 'Cartera de ' + _gsel.nombre);
   set('arr-talon', _gsel.num);
   set('login-talon-num', _gsel.num);
@@ -8360,8 +8380,11 @@ function _ajFilaTocada(clave){
 // por el evento "impArchivoLeido" que se conecta más abajo junto a
 // ajFila/ajAccion/ajVolver. ──
 
-function _ajImpArchivoLeido(base64, nombre, error){
-  const r = window._impArchivoRecibido(base64, nombre, error);
+async function _ajImpArchivoLeido(base64, nombre, error){
+  // _impArchivoRecibido ahora es asíncrona: va soltando el hilo entre
+  // etapas para poder ir avisando del avance. Sin el await, el panel se
+  // repintaría con el mensaje de una promesa a medio cumplir.
+  const r = await window._impArchivoRecibido(base64, nombre, error);
   _ajDecir(r.mensaje, r.ok?'ok':'error');
   _ajActualizarPanel(null);
 }

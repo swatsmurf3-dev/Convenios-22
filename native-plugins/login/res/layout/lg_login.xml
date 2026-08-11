@@ -157,9 +157,11 @@
                     app:layout_constraintStart_toEndOf="@id/lgPerforacion"
                     app:layout_constraintEnd_toEndOf="parent">
 
-                    <!-- Marca. El punto medio y el número del gestor los agrega
-                         LoginSheet.kt: el logotipo es "Vuelta · 02", distinto
-                         para cada gestor. -->
+                    <!-- El logotipo del login lo escribe LoginSheet.kt con el
+                         nombre del gestor: "Cobranza Ubaldo", "Cobranza
+                         García". El texto de aquí solo es lo que se ve en el
+                         editor de diseño; en el teléfono siempre lo pisa
+                         Kotlin. -->
                     <TextView
                         android:id="@+id/lgMarca"
                         android:layout_width="wrap_content"
@@ -168,7 +170,7 @@
                         android:textColor="@color/cau_on_surface"
                         android:textAllCaps="true"
                         android:includeFontPadding="false"
-                        android:text="Vuelta" />
+                        android:text="Cobranza" />
 
                     <TextView
                         android:id="@+id/lgGestor"

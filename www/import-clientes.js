@@ -336,9 +336,12 @@ function _impLeerWorkbook(wb){
  */
 const IMP_MIN_PARECIDO = 8;
 
-function _impPareceElMismo(a, b){
-  const x = String(a||'').toLowerCase().trim().replace(/\s+/g,' ');
-  const y = String(b||'').toLowerCase().trim().replace(/\s+/g,' ');
+function _impNormNombre(v){
+  return String(v||'').toLowerCase().trim().replace(/\s+/g,' ');
+}
+
+/** Compara dos nombres YA normalizados. Ver _impPareceElMismo. */
+function _impParecidoNorm(x, y){
   if(!x || !y) return false;
   if(x === y) return true;
 
@@ -356,20 +359,74 @@ function _impPareceElMismo(a, b){
   return antesOk && despuesOk;
 }
 
-function _impClasificar(clientesExcel){
+function _impPareceElMismo(a, b){
+  return _impParecidoNorm(_impNormNombre(a), _impNormNombre(b));
+}
+
+/**
+ * Avisa el avance sin repintar la pantalla entera — ver _ajAvisoRapido en
+ * index.html. Si el puente no está, no pasa nada: es informativo.
+ */
+function _impAvance(texto){
+  try{ if(window._ajAvisoRapido) window._ajAvisoRapido(texto, ''); }catch(e){}
+}
+
+/** Devuelve el control al navegador para que alcance a pintar. */
+function _impRespirar(){
+  return new Promise(r => setTimeout(r, 0));
+}
+
+/**
+ * Clasifica contra la cartera real (window.getList()) SIEMPRE — incluso en
+ * modo prueba — porque "ya existe" se refiere a la cartera de verdad, no a
+ * lo que ya haya en la clave de prueba. Cruzar contra la propia prueba
+ * pasada es responsabilidad de _impImportarNuevos(), no de esta función.
+ *
+ * POR QUÉ ES ASÍNCRONA Y POR TANDAS. Antes era un solo bucle sobre las 567
+ * filas, y por cada fila recorría la cartera entera normalizando nombres
+ * otra vez: cientos de miles de comparaciones con el hilo bloqueado. En el
+ * teléfono eso son varios segundos en los que la pantalla NO puede
+ * repintarse — o sea, varios segundos de "se quedó ahí" sin saber si está
+ * cargando o si se trabó.
+ *
+ * Ahora los nombres de la cartera se normalizan UNA vez, y cada 50 filas se
+ * suelta el hilo para que el aviso de avance alcance a verse.
+ */
+async function _impClasificar(clientesExcel){
   const cartera = window.getList ? window.getList() : [];
   const porNumero = new Map(cartera.map(c=>[String(c.numCliente||'').trim(), c]));
 
+  // Normalizado una sola vez, no una vez por cada comparación.
+  const nombresCartera = cartera.map(c=>({
+    cliente: c,
+    norm: _impNormNombre(c.nombre||'')
+  })).filter(x=>x.norm);
+
   const nuevos=[], yaExisten=[], revisar=[];
-  for(const cli of clientesExcel){
+  const total = clientesExcel.length;
+
+  for(let i=0; i<total; i++){
+    const cli = clientesExcel[i];
+
+    if((i % 50)===0){
+      _impAvance(`Revisando ${i} de ${total}…`);
+      await _impRespirar();
+    }
+
     const existente = porNumero.get(cli.numCliente);
     if(existente){
       yaExisten.push(Object.assign({}, cli, {existenteNombre: existente.nombre}));
       continue;
     }
-    const parecido = cartera.find(c => _impPareceElMismo(c.nombre||'', cli.nombre||''));
+    const normCli = _impNormNombre(cli.nombre||'');
+    const parecido = normCli
+      ? nombresCartera.find(x => _impParecidoNorm(x.norm, normCli))
+      : null;
     if(parecido){
-      revisar.push(Object.assign({}, cli, {parecidoA: parecido.nombre, parecidoNum: parecido.numCliente}));
+      revisar.push(Object.assign({}, cli, {
+        parecidoA: parecido.cliente.nombre,
+        parecidoNum: parecido.cliente.numCliente
+      }));
       continue;
     }
     nuevos.push(cli);
@@ -504,15 +561,25 @@ window._impSetModoPrueba = function(v){
  * abierto — Kotlin lee los bytes con ContentResolver y los manda ya en
  * base64, mismo formato que XLSX.read() ya esperaba antes.
  */
-window._impArchivoRecibido = function(base64, nombre, error){
+window._impArchivoRecibido = async function(base64, nombre, error){
   if(error){ return {ok:false, mensaje:error}; }
   if(!base64){ return {ok:false, mensaje:'No se eligió ningún archivo.'}; }
+
+  // Cada etapa se anuncia ANTES de empezarla, y se suelta el hilo para
+  // que alcance a pintarse. Sin esto, elegir el archivo dejaba la
+  // pantalla muda varios segundos: no había forma de saber si estaba
+  // trabajando o si se había trabado.
+  _impAvance('Abriendo el archivo…');
+  await _impRespirar();
 
   try{
     // cellDates: las celdas de fecha llegan como Date en vez de número de
     // serie. Sin esto, un "Día Pago" con fecha real se guardaba como
     // "46000" — 21 filas del listado de la semana 34.
     const wb = XLSX.read(base64, {type:'base64', cellDates:true});
+
+    _impAvance('Leyendo las filas…');
+    await _impRespirar();
     const {clientes, mapa} = _impLeerWorkbook(wb);
     _impMapa = mapa;
     if(mapa.faltantes.length){
@@ -522,7 +589,7 @@ window._impArchivoRecibido = function(base64, nombre, error){
       return {ok:false, mensaje:'No se encontró ningún cliente con datos en ese archivo.'};
     }
     _impArchivoNombre = nombre || 'archivo.xlsx';
-    _impResultado = _impClasificar(clientes);
+    _impResultado = await _impClasificar(clientes);
     _impContacto = {
       total: clientes.length,
       conTel: clientes.filter(c => (c.telefonos||[]).length).length,
@@ -545,6 +612,7 @@ window._impImportarNuevos = async function(){
   const armados = _impResultado.nuevos.map(_impArmarCliente);
 
   if(_impModoPrueba){
+    _impAvance('Guardando en modo prueba…');
     const actual = _impLeerPrueba();
     const yaEnPrueba = new Set(actual.map(c=>c.numCliente));
     const agregar = armados.filter(c=>!yaEnPrueba.has(c.numCliente));
@@ -554,6 +622,9 @@ window._impImportarNuevos = async function(){
 
   let ok=0, fallidos=0;
   for(const c of armados){
+    // Escribir 227 clientes uno por uno tarda; sin avance visible se ve
+    // exactamente igual que si estuviera trabado.
+    if(((ok+fallidos) % 10)===0) _impAvance(`Guardando ${ok+fallidos+1} de ${armados.length}…`);
     try{ await window.push(window.CREF, c); ok++; }
     catch(e){ console.error('[ConvAU import] fallo al guardar', c.numCliente, e); fallidos++; }
   }
@@ -615,6 +686,9 @@ window._impAplicarPruebaAFirebase = async function(){
   const aplicados = [];
   const fallaron = [];
   for(const c of lista){
+    if(((aplicados.length+fallaron.length) % 10)===0){
+      _impAvance(`Aplicando ${aplicados.length+fallaron.length+1} de ${lista.length}…`);
+    }
     try{
       const nuevoRef = await window.push(window.CREF, c);
       aplicados.push({clave: nuevoRef.key, numCliente: c.numCliente, nombre: c.nombre});
@@ -668,6 +742,7 @@ window._impDeshacerUltimaImportacion = async function(){
   let ok=0, fallidos=0;
   const pendientes = [];
   for(const c of recibo.clientes){
+    if(((ok+fallidos) % 10)===0) _impAvance(`Eliminando ${ok+fallidos+1} de ${recibo.clientes.length}…`);
     try{
       await window.remove(window.ref(window.db, `clientes/${c.clave}`));
       ok++;
