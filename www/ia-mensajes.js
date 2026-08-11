@@ -25,11 +25,30 @@ import { validarSalidaIA } from './ia-guardrail.js';
 // ⚠️ Si cambias de sitio Netlify, este es el ÚNICO valor que hay que
 // actualizar en todo el proyecto — mismo patrón de "una sola fuente de
 // verdad" que ya tenía GEMINI_KEY_WA.
-const GEMINI_PROXY_URL = 'https://jade-toffee-d2238c.netlify.app/.netlify/functions/gemini-proxy';
-// Arma el prompt Y llama a Gemini del lado del servidor. Ver
-// netlify/functions/armar-prompt.mjs. Si esta URL no responde, el
-// teléfono arma el prompt él mismo y usa GEMINI_PROXY_URL de arriba.
-const ARMAR_PROMPT_URL = 'https://jade-toffee-d2238c.netlify.app/.netlify/functions/armar-prompt';
+// ══════════════════════════════════════════════════════════════════
+// EL SITIO DE NETLIFY, EN UN SOLO LUGAR
+// ══════════════════════════════════════════════════════════════════
+// Esta es LA ÚNICA línea que hay que tocar si algún día el proyecto se
+// muda a otra cuenta o a otro sitio de Netlify. Las URLs de las
+// funciones se arman a partir de aquí; antes cada una repetía el
+// dominio completo, y una mudanza significaba acordarse de todas.
+//
+// Si cambias esto, recuerda dos cosas que no viven en el código:
+//   1. El sitio nuevo necesita GEMINI_API_KEY en sus variables de
+//      entorno, o las dos funciones responden error.
+//   2. NO borres el sitio viejo. Los gestores que aún no hayan
+//      instalado el APK nuevo lo siguen llamando; un sitio pausado por
+//      créditos revive el día 1 del mes, uno borrado no vuelve nunca.
+const SITIO_FUNCIONES = 'https://jade-toffee-d2238c.netlify.app/.netlify/functions';
+
+// Reenvía a Gemini con la key puesta del lado del servidor. Lo usan
+// todos los generadores, y es el camino de respaldo del de cobranza.
+const GEMINI_PROXY_URL = `${SITIO_FUNCIONES}/gemini-proxy`;
+
+// Arma el prompt Y llama a Gemini en el mismo viaje. Ver
+// netlify/functions/armar-prompt.mjs. Si no responde, el teléfono arma
+// el prompt él mismo y usa GEMINI_PROXY_URL.
+const ARMAR_PROMPT_URL = `${SITIO_FUNCIONES}/armar-prompt`;
 // Etapa de seguimiento: define cuánta certeza tiene el cobrador sobre si el cliente ya pagó,
 // lo cual determina si el mensaje puede afirmar el impago o debe sonar a pregunta/recordatorio.
 // ── NÚCLEO PURO ──────────────────────────────────────────────────
@@ -516,7 +535,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 11-ago-O · v120 · la app ya usa el servidor para armar el prompt y llamar a Gemini en un solo viaje; si no responde en 12s arma el mensaje el telefono';
+const BUILD_IA = 'build 11-ago-P · v121 · el sitio de Netlify queda en UNA constante para poder mudarlo de una linea, y la funcion hace un solo intento a Gemini por invocacion (tope de 10s)';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

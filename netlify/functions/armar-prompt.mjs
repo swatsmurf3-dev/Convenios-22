@@ -138,52 +138,46 @@ export function armarCobranza(entrada) {
 }
 
 /**
- * Llama a Gemini con la misma cascada de modelos que usaba el teléfono:
- * primero el rápido, y si contesta 429 (cuota) o 503 (saturado) se pasa
- * al siguiente. Cualquier otro error se devuelve tal cual, para que el
- * lado JS decida — ya sabe leer json.error.
+ * Llama a Gemini con UN SOLO modelo por invocación.
  *
- * POR QUÉ LA LLAMADA VIVE AQUÍ Y NO EN EL TELÉFONO: si la app pidiera
- * el prompt y luego llamara a Gemini por su cuenta, serían DOS viajes
- * de red por mensaje en vez de uno. En una oficina da igual; en la
- * calle con mala señal es el doble de probabilidad de que algo se
- * corte. El beneficio de armar en el servidor es de mantenimiento, y no
- * se puede pagar empeorando el trabajo de campo.
+ * POR QUÉ UNO Y NO LA CASCADA: las funciones de Netlify se cortan a los
+ * 10 segundos. Dos llamadas a Gemini en la misma invocación —el rápido
+ * devuelve 429 por cuota y se reintenta con el otro— pueden sumar más
+ * de eso, y entonces la función muere sin devolver nada. Con un solo
+ * intento, la invocación se mantiene bien por debajo del tope.
+ *
+ * La cascada no se perdió: si este modelo falla, se devuelve el error y
+ * el teléfono reintenta con el siguiente por su cuenta, que es como
+ * funcionaba antes de que esto existiera. Los reintentos son baratos
+ * allá y caros aquí.
+ *
+ * El modelo se puede fijar desde la petición para poder probar otro sin
+ * desplegar; si no viene, se usa el rápido.
  */
-async function llamarGemini(systemPrompt, userPrompt, apiKey) {
-  const MODELOS = ['gemini-3.1-flash-lite-preview', 'gemini-2.5-flash'];
-  let ultimoError = null;
+async function llamarGemini(systemPrompt, userPrompt, apiKey, modeloPedido) {
+  const modelo = modeloPedido || 'gemini-3.1-flash-lite-preview';
+  try {
+    const esGemini3 = modelo.startsWith('gemini-3');
+    const genCfg = esGemini3
+      ? { maxOutputTokens: 3000, temperature: 0.85, topP: 0.9, topK: 40, thinkingConfig: { thinkingLevel: 'MINIMAL' } }
+      : { maxOutputTokens: 1200, temperature: 0.85, topP: 0.9, topK: 40, thinkingConfig: { thinkingBudget: 0 } };
 
-  for (const modelo of MODELOS) {
-    try {
-      const esGemini3 = modelo.startsWith('gemini-3');
-      const genCfg = esGemini3
-        ? { maxOutputTokens: 3000, temperature: 0.85, topP: 0.9, topK: 40, thinkingConfig: { thinkingLevel: 'MINIMAL' } }
-        : { maxOutputTokens: 1200, temperature: 0.85, topP: 0.9, topK: 40, thinkingConfig: { thinkingBudget: 0 } };
-
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${apiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemPrompt }] },
-            contents: [{ parts: [{ text: userPrompt }] }],
-            generationConfig: genCfg,
-          }),
-        }
-      );
-      const json = await res.json();
-      if (json.error && (json.error.code === 429 || json.error.code === 503)) {
-        ultimoError = json.error;
-        continue;
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ parts: [{ text: userPrompt }] }],
+          generationConfig: genCfg,
+        }),
       }
-      return { json, modelo };
-    } catch (e) {
-      ultimoError = { message: String(e) };
-    }
+    );
+    return { json: await res.json(), modelo };
+  } catch (e) {
+    return { json: { error: { message: String(e) } }, modelo };
   }
-  return { json: { error: ultimoError || { message: 'Todos los modelos fallaron.' } }, modelo: null };
 }
 
 export const handler = async (event) => {
@@ -225,7 +219,7 @@ export const handler = async (event) => {
     });
   }
 
-  const { json, modelo } = await llamarGemini(prompts.systemPrompt, prompts.userPrompt, apiKey);
+  const { json, modelo } = await llamarGemini(prompts.systemPrompt, prompts.userPrompt, apiKey, entrada.modelo);
 
   // Los prompts viajan de vuelta SIEMPRE, con o sin error: la línea de
   // diagnóstico de la app los muestra, y sin ellos se perdería la única
