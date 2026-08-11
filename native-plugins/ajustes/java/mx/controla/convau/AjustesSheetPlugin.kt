@@ -91,10 +91,37 @@ class AjustesSheetPlugin : Plugin() {
     companion object {
         private var instanciaActiva: AjustesSheetPlugin? = null
 
-        fun emitirEvento(evento: String, datos: JSObject) {
-            instanciaActiva?.notifyListeners(evento, datos)
+        /**
+         * DIAGNÓSTICO (11-ago-2026). Emitir era una sola línea que, si
+         * fallaba, no dejaba rastro: `instanciaActiva?.notify…` con el
+         * puente caído simplemente no hace nada, en silencio. En campo eso
+         * se ve como una pantalla que se queda pensando para siempre — sin
+         * error, sin aviso, sin forma de saber por dónde se perdió.
+         *
+         * Ahora devuelve QUÉ pasó, para que quien llama pueda decirlo en
+         * pantalla. Son tres estados bien distintos y cada uno se arregla
+         * en un lugar diferente:
+         *   · SIN_PUENTE  — no hay instancia del plugin: el WebView que la
+         *                   hospeda se destruyó.
+         *   · SIN_OYENTE  — hay puente, pero JS nunca registró ese evento.
+         *   · ENVIADO     — salió; si igual no pasa nada, el problema está
+         *                   del lado de JS.
+         */
+        const val SIN_PUENTE = "SIN_PUENTE"
+        const val SIN_OYENTE = "SIN_OYENTE"
+        const val ENVIADO = "ENVIADO"
+
+        fun emitirEvento(evento: String, datos: JSObject): String {
+            val inst = instanciaActiva ?: return SIN_PUENTE
+            if (!inst.tieneOyentes(evento)) return SIN_OYENTE
+            inst.notifyListeners(evento, datos)
+            return ENVIADO
         }
     }
+
+    /** hasListeners() es protegido en Plugin; esto solo lo deja usable
+     *  desde el companion de arriba. */
+    fun tieneOyentes(evento: String): Boolean = hasListeners(evento)
 
     override fun load() {
         super.load()

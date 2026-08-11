@@ -334,7 +334,25 @@ class AjustesPanelSheet : AppCompatActivity() {
         datos.put("base64", base64 ?: "")
         datos.put("nombre", nombre)
         datos.put("error", error)
-        AjustesSheetPlugin.emitirEvento("impArchivoLeido", datos)
+
+        val kb = (base64?.length ?: 0) / 1024
+        when (AjustesSheetPlugin.emitirEvento("impArchivoLeido", datos)) {
+            AjustesSheetPlugin.SIN_PUENTE ->
+                avisoLocal("El archivo se leyó ($kb KB) pero la app no está disponible para procesarlo. Cierra el panel y vuelve a abrirlo.")
+            AjustesSheetPlugin.SIN_OYENTE ->
+                avisoLocal("El archivo se leyó ($kb KB) pero la app no está escuchando. Cierra el panel y vuelve a abrirlo.")
+            else -> {
+                // Salió. Si en 4 segundos JS no ha repintado nada, el
+                // problema está del otro lado y hay que decirlo — quedarse
+                // en "Leyendo el archivo…" para siempre no informa de nada.
+                val antes = ultimoPintado
+                mensaje.postDelayed({
+                    if (!isFinishing && !isDestroyed && ultimoPintado == antes) {
+                        avisoLocal("El archivo se leyó ($kb KB) y se avisó a la app, pero no contestó. Cierra el panel y vuelve a intentar.")
+                    }
+                }, 4000L)
+            }
+        }
     }
 
     /**
@@ -349,7 +367,13 @@ class AjustesPanelSheet : AppCompatActivity() {
         datos.put("clave", clave)
         datos.put("valor", valor)
         datos.put("valoresJson", AjustesCampos.valores(vivos).toString())
-        AjustesSheetPlugin.emitirEvento(evento, datos)
+        val estado = AjustesSheetPlugin.emitirEvento(evento, datos)
+        // Un botón que no hace NADA es el peor de los errores posibles:
+        // no se distingue de un botón que sí funcionó pero no cambió nada
+        // visible. Si el aviso no salió, se dice.
+        if (estado != AjustesSheetPlugin.ENVIADO) {
+            avisoLocal("La app no recibió la acción ($estado). Cierra el panel y vuelve a abrirlo.")
+        }
     }
 
     override fun onDestroy() {
@@ -357,7 +381,7 @@ class AjustesPanelSheet : AppCompatActivity() {
             instanciaAbierta = null
             val datos = JSObject()
             datos.put("panel", panel)
-            AjustesSheetPlugin.emitirEvento("ajPanelCerrado", datos)
+            AjustesSheetPlugin.emitirEvento("ajPanelCerrado", datos)  // sin vigilar: la pantalla ya se va
         }
         super.onDestroy()
     }
