@@ -6546,6 +6546,15 @@ function _msgCampoTexto(clave, etiqueta, idDom, opts){
   return {tipo:'texto', clave, etiqueta, ayuda:o.ayuda||'', pista:o.pista||'',
           principal:!!o.principal, lineas:o.lineas||3, valor:_msgVal(idDom)};
 }
+// Chips a partir de la TABLA, no del DOM. _msgCampoChips sigue existiendo
+// para los generadores que todavía no se migraron (negociación, directos,
+// respuesta); este es el camino nuevo, sin rodeo por el HTML.
+function _msgCampoChipsTabla(clave, etiqueta, opciones, valor, ayuda){
+  if(!opciones || !opciones.length) return null;
+  return {tipo:'chips', clave, etiqueta, ayuda:ayuda||'', principal:false,
+          opciones, valor: valor || opciones[0].v};
+}
+
 // Grupo plegable. Los hijos son campos normales y viajan de vuelta en
 // el mismo valoresJson plano — Kotlin los pinta dentro de una caja que
 // se abre y cierra, nada más. Ver pintarGrupo() en MensajeCampos.kt.
@@ -6555,6 +6564,11 @@ function _msgGrupo(clave, etiqueta, hijos){
   const campos=(hijos||[]).filter(Boolean);
   if(!campos.length) return null;
   return {tipo:'grupo', clave, etiqueta, principal:false, campos};
+}
+
+// Interruptor a partir del valor, sin buscar el checkbox en el DOM.
+function _msgCampoSwitchValor(clave, etiqueta, valor, ayuda){
+  return {tipo:'switch', clave, etiqueta, ayuda:ayuda||'', principal:false, valor:!!valor};
 }
 
 function _msgCampoSwitch(clave, etiqueta, idCont, ayuda){
@@ -6593,12 +6607,18 @@ function _msgCampos(){
       // controles seguidos obligaban a leerlos todos para llegar a los
       // tres de siempre. Nada se escondió: se ordenó por frecuencia, y
       // un grupo con algo capturado adentro se abre solo.
-      add(_msgCampoChips('etapa','Situación','ia-tono-chips'));
-      add(_msgCampoChips('objetivo','Qué quieres lograr','ia-objetivo-chips'));
-      add(_msgCampoChips('tono','Presión','ia-estilo-chips'));
+      // Las opciones vienen de las tablas del motor, no de div ocultos.
+      // Ver _iaOpcionesCobrar() en ia-mensajes.js.
+      const oc = window._iaOpcionesCobrar ? window._iaOpcionesCobrar() : null;
+      const op = (k)=> oc ? oc.opciones[k] : null;
+      const va = (k)=> oc ? oc.valores[k] : '';
+
+      add(_msgCampoChipsTabla('etapa','Situación', op('etapa'), va('etapa')));
+      add(_msgCampoChipsTabla('objetivo','Qué quieres lograr', op('objetivo'), va('objetivo')));
+      add(_msgCampoChipsTabla('tono','Presión', op('tono'), va('tono')));
 
       add(_msgGrupo('grupoCifras','Cifras del mensaje', [
-        _msgCampoSwitch('monto','Incluir cifras en el mensaje','ia-monto-check',
+        _msgCampoSwitchValor('monto','Incluir cifras en el mensaje', !!va('monto'),
             'Sin monto autorizado abajo, el mensaje sale sin ninguna cifra.'),
         _msgCampoNum('montoManual','Monto de atraso autorizado','ia-monto-manual',
             'Solo lo que leíste en PAX. Nunca se calcula.'),
@@ -6607,8 +6627,8 @@ function _msgCampos(){
       ]));
 
       add(_msgGrupo('grupoAfinar','Afinar el mensaje', [
-        _msgCampoChips('solucion','Alternativa a ofrecer','ia-solucion-chips'),
-        _msgCampoChips('extension','Extensión','ia-extension-chips'),
+        _msgCampoChipsTabla('solucion','Alternativa a ofrecer', op('solucion'), va('solucion')),
+        _msgCampoChipsTabla('extension','Extensión', op('extension'), va('extension')),
         _msgCampoNum('lineas','Líneas exactas','ia-lineas-custom',
             'Vacío = usar la extensión de arriba.'),
         _msgCampoTexto('contexto','Qué te dijo el cliente','ia-contexto',

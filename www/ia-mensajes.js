@@ -512,7 +512,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 11-ago-L · v117 · REPARA v113-v116: renderObjetivoChips se llamaba sin existir y tumbaba los 6 generadores al cargar; los chips seguian ofreciendo las tablas viejas';
+const BUILD_IA = 'build 11-ago-N · v119 · la funcion de Netlify ya arma el prompt de cobranza importando el MISMO nucleo que el telefono; todavia no se usa desde la app';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -777,6 +777,38 @@ window.generarMensajeIAv2 = async function(){
 //   · OBJETIVO es nuevo: define qué pide el cierre.
 //   · ALTERNATIVA sigue siendo del gestor, con sus cinco opciones —
 //     PAX es quien autoriza, así que no se deduce sola.
+// ══════════════════════════════════════════════════════════════════
+// PUENTE DE OPCIONES PARA LA PANTALLA NATIVA
+// ══════════════════════════════════════════════════════════════════
+// Hasta ahora la Activity de Mensaje leía sus chips del DOM: una
+// función pintaba <button onclick="window.setEtapaIA('visita')"> en un
+// div oculto, y _msgChipsDom volvía a sacar el valor de ahí con una
+// expresión regular sobre el atributo onclick.
+//
+// Eso es frágil por donde se le mire: el dato viaja tabla -> HTML ->
+// regex -> esquema, y cualquier cambio en cómo se pinta el botón rompe
+// la lectura en silencio. Peor aún, ata la pantalla nativa a que el
+// WebView exista y tenga esos div escondidos, que es justo lo contrario
+// de a dónde va el proyecto.
+//
+// Esto entrega la tabla directo. Mismo contenido, sin el rodeo.
+window._iaOpcionesCobrar = function(){
+  const par = t => t.map(o => ({v:o.v, l:o.l}));
+  return {
+    opciones: {
+      etapa:     par(SITUACIONES_V2),
+      objetivo:  par(OBJETIVOS_V2),
+      tono:      par(PRESIONES_V2),
+      solucion:  par(SOLUCIONES_IA),
+      extension: par(EXTENSIONES_IA)
+    },
+    valores: {
+      etapa:_iaEtapa, objetivo:_iaObjetivo, tono:_iaTono,
+      solucion:_iaSolucion, extension:_iaExtension, monto:_iaIncluirMonto
+    }
+  };
+};
+
 window.generarMensajeIA = async function(){
   const c=window.DB[window._wk]; if(!c) return;
   const btn=document.getElementById('ia-generar-btn');
