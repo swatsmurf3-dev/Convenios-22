@@ -68,7 +68,21 @@ class AjustesPanelSheet : AppCompatActivity() {
             inst.runOnUiThread {
                 try {
                     inst.pintar(datos)
-                } catch (_: Throwable) {
+                    // Marca de que SÍ llegó un repintado. La usa volver()
+                    // para saber si el puente contestó o no.
+                    inst.ultimoPintado = System.currentTimeMillis()
+                } catch (e: Throwable) {
+                    // ANTES: catch vacío. Un fallo aquí dejaba la pantalla
+                    // igual que estaba y el gestor veía "no pasa nada", sin
+                    // una sola pista de qué ocurrió. Un error que no se ve
+                    // es un error que no se puede reportar.
+                    try {
+                        val aviso = JSONObject()
+                        aviso.put("texto", "No se pudo actualizar la pantalla: " + (e.message ?: e.javaClass.simpleName))
+                        aviso.put("tono", "error")
+                        AjustesCampos.pintarMensaje(inst, inst.mensaje, aviso)
+                    } catch (_: Throwable) {
+                    }
                 }
             }
         }
@@ -82,7 +96,7 @@ class AjustesPanelSheet : AppCompatActivity() {
 
     private lateinit var toolbar: MaterialToolbar
     private lateinit var contenedor: LinearLayout
-    private lateinit var mensaje: TextView
+    internal lateinit var mensaje: TextView
 
     private var panel = ""
     private var subirNivel = false
@@ -144,8 +158,42 @@ class AjustesPanelSheet : AppCompatActivity() {
         volver()
     }
 
+    /** Momento del último repintado recibido desde JS. Ver volver(). */
+    internal var ultimoPintado: Long = 0L
+
+    /**
+     * VOLVER, CON SALIDA GARANTIZADA.
+     *
+     * EL PROBLEMA REAL (11-ago-2026, panel Importar): en un panel de dos
+     * niveles, volver no cerraba nada — mandaba "ajVolver" a JS y se
+     * quedaba esperando a que JS contestara repintando el nivel de
+     * arriba. Si esa respuesta no llegaba, el gestor quedaba encerrado en
+     * el detalle sin ninguna forma de salir: ni la flecha ni el botón
+     * físico hacían nada. Hubo que matar la app desde recientes.
+     *
+     * El propio archivo ya razonaba esto para los paneles de UN nivel
+     * ("si el puente no estuviera escuchando, dejaría al gestor
+     * encerrado") y por eso ahí volver cierra directo. El caso de dos
+     * niveles se quedó sin esa red.
+     *
+     * AHORA: se sigue preguntando a JS, porque subir un nivel es lo
+     * correcto cuando contesta. Pero se apunta la hora y se revisa medio
+     * segundo después: si en ese rato NO llegó ningún repintado, se
+     * cierra el panel entero. Se pierde el nivel intermedio, que es un
+     * precio ridículo comparado con quedarse atrapado.
+     */
     private fun volver() {
-        if (subirNivel) emitir("ajVolver", "", "") else finish()
+        if (!subirNivel) {
+            finish()
+            return
+        }
+        val antes = ultimoPintado
+        emitir("ajVolver", "", "")
+        mensaje.postDelayed({
+            if (!isFinishing && !isDestroyed && ultimoPintado == antes) {
+                finish()
+            }
+        }, 600L)
     }
 
     private fun pintar(datos: Bundle) {

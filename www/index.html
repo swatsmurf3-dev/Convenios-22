@@ -2705,15 +2705,51 @@ function syncBadge(type,msg){
 // inmediato si abres sin conexión — en vez de quedarte en la pantalla de
 // carga esperando algo que quizás no llegue. En cuanto haya señal real,
 // el listener de Firebase de abajo pisa esto con datos frescos, como siempre.
+// LA COPIA ES DE UN GESTOR, NO DEL TELÉFONO.
+//
+// FALLO REAL (11-ago-2026): la llave era la cadena fija 'cacheCartera'.
+// Angel entró desde su teléfono a la cuenta de García para deshacer una
+// importación; al hacerlo, la cartera de García quedó guardada bajo esa
+// misma llave. De vuelta en su propia cuenta, la copia de García se
+// cargaba en DB mientras Firebase contestaba — y el panel de importar,
+// que clasifica contra getList(), reportó 229 clientes "ya existen en tu
+// cartera" que en realidad eran de García. Cada gestor tiene su propio
+// proyecto de Firebase, así que dos carteras distintas compartiendo una
+// llave es cruce de datos, no un detalle de rendimiento.
+//
+// La llave lleva ahora el id del gestor. Además se comprueba al leer:
+// una copia que diga ser de otro gestor se ignora y se borra, para que
+// las que quedaron guardadas antes de este arreglo no sigan estorbando.
+function _cacheCarteraLlave(){
+  return 'cacheCartera:' + ((typeof _gsel!=='undefined' && _gsel && _gsel.id) ? _gsel.id : 'sin-gestor');
+}
+
 function _guardarCacheCartera(datos){
-  try{ localStorage.setItem('cacheCartera', JSON.stringify({ datos, ts: Date.now() })); }
+  try{
+    localStorage.setItem(_cacheCarteraLlave(), JSON.stringify({
+      datos, ts: Date.now(),
+      gestor: (typeof _gsel!=='undefined' && _gsel && _gsel.id) ? _gsel.id : ''
+    }));
+  }
   catch(e){ /* localStorage lleno o no disponible: no es crítico, se sigue sin caché */ }
 }
+
 function _leerCacheCartera(){
   try{
-    const raw = localStorage.getItem('cacheCartera');
+    // La llave vieja ya no se usa. Se borra en cuanto se detecte: es la
+    // que puede traer la cartera de otro gestor.
+    if(localStorage.getItem('cacheCartera')) localStorage.removeItem('cacheCartera');
+  }catch(e){}
+  try{
+    const raw = localStorage.getItem(_cacheCarteraLlave());
     if(!raw) return null;
-    const { datos, ts } = JSON.parse(raw);
+    const { datos, ts, gestor } = JSON.parse(raw);
+    const actual = (typeof _gsel!=='undefined' && _gsel && _gsel.id) ? _gsel.id : '';
+    // Cinturón y tirantes: si la copia dice ser de otro gestor, fuera.
+    if(gestor && actual && gestor !== actual){
+      try{ localStorage.removeItem(_cacheCarteraLlave()); }catch(e){}
+      return null;
+    }
     return { datos, ts };
   }catch(e){ return null; }
 }

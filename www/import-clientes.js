@@ -314,6 +314,48 @@ function _impLeerWorkbook(wb){
  * lo que ya haya en la clave de prueba. Cruzar contra la propia prueba
  * pasada es responsabilidad de _impImportarNuevos(), no de esta función.
  */
+/**
+ * ¿Son plausiblemente la misma persona?
+ *
+ * POR QUÉ NO SE USA nombreSimilar() TAL CUAL. Esa función da por
+ * parecidos dos nombres cuando uno CONTIENE al otro, y eso se rompe con
+ * nombres cortos: un cliente registrado como "As" (dos letras, caso real
+ * en la cartera) hace juego con Castillo, Balderas, Castañón y con todo
+ * lo que lleve "as" dentro. En el listado de la semana 34 eso mandó 111
+ * clientes buenos a "revisar" apuntando todos al mismo "As".
+ *
+ * Aquí se exige que la parte contenida tenga al menos 8 caracteres —
+ * suficiente para un apellido completo, imposible para una sílaba
+ * suelta — y que además caiga en frontera de palabra, para que "Castillo"
+ * no se dé por parecido a "Castillos del Norte" por accidente de letras.
+ *
+ * nombreSimilar() NO se toca: la usa guardarCliente() para avisar de
+ * duplicados al capturar a mano y es una función protegida del proyecto.
+ * Vale la pena revisar ese lado aparte, porque el mismo falso positivo
+ * ocurre ahí — solo que de uno en uno y no de 111 en 111.
+ */
+const IMP_MIN_PARECIDO = 8;
+
+function _impPareceElMismo(a, b){
+  const x = String(a||'').toLowerCase().trim().replace(/\s+/g,' ');
+  const y = String(b||'').toLowerCase().trim().replace(/\s+/g,' ');
+  if(!x || !y) return false;
+  if(x === y) return true;
+
+  const corto = x.length <= y.length ? x : y;
+  const largo = x.length <= y.length ? y : x;
+  if(corto.length < IMP_MIN_PARECIDO) return false;
+
+  // Frontera de palabra a los dos lados: o coincide desde el principio,
+  // o va precedido de un espacio; y termina en espacio o al final.
+  const i = largo.indexOf(corto);
+  if(i === -1) return false;
+  const antesOk = (i === 0) || largo[i-1] === ' ';
+  const fin = i + corto.length;
+  const despuesOk = (fin === largo.length) || largo[fin] === ' ';
+  return antesOk && despuesOk;
+}
+
 function _impClasificar(clientesExcel){
   const cartera = window.getList ? window.getList() : [];
   const porNumero = new Map(cartera.map(c=>[String(c.numCliente||'').trim(), c]));
@@ -325,7 +367,7 @@ function _impClasificar(clientesExcel){
       yaExisten.push(Object.assign({}, cli, {existenteNombre: existente.nombre}));
       continue;
     }
-    const parecido = cartera.find(c => window.nombreSimilar && window.nombreSimilar(c.nombre||'', cli.nombre||''));
+    const parecido = cartera.find(c => _impPareceElMismo(c.nombre||'', cli.nombre||''));
     if(parecido){
       revisar.push(Object.assign({}, cli, {parecidoA: parecido.nombre, parecidoNum: parecido.numCliente}));
       continue;

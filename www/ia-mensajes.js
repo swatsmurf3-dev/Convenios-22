@@ -538,7 +538,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 11-ago-AF · v136 · compileSdk 35 y botones de las fichas visibles otra vez (el tinte transparente de v94 borraba el fondo)';
+const BUILD_IA = 'build 11-ago-AH · v137 · la copia local de la cartera ya no se mezcla entre gestores, salida garantizada del detalle de un panel y fin de los falsos parecidos por nombres cortos';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
