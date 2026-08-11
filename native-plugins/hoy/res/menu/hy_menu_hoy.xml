@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ACCIONES DE HOY.
+
+  "Ver el mes" llegó aquí con la fusión de Agenda. La franja de 14 días
+  quedó dentro de la pantalla porque es navegación —te mueves entre
+  días constantemente—, pero la rejilla del mes completo es otra cosa:
+  se abre para ubicar una fecha lejana, se usa un momento y se cierra.
+  Eso es una tarea, y las tareas van en este menú, no en la barra
+  inferior.
+
+  "Historial de rutas" viaja con ella: mirar días anteriores es del
+  mismo tipo de trabajo.
+-->
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/hyAccMes"
+        android:title="Ver el mes"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/hyAccHistorial"
+        android:title="Historial de rutas"
+        app:showAsAction="never" />
+</menu>

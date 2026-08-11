@@ -1,0 +1,190 @@
+// ═══════════════════════════════════════════════════════════════
+// ia-campos.js — lo que el gestor teclea deja de vivir SOLO en el DOM
+// ═══════════════════════════════════════════════════════════════
+//
+// EL PROBLEMA QUE RESUELVE
+// Hasta ahora, cada generador leía sus datos con
+// `document.getElementById('ia-monto-manual').value` en el momento de
+// generar. El input ERA el almacén. Eso tiene tres formas de fallar, y
+// las tres se han visto o son inevitables:
+//
+//   1. Android devuelve cadena VACÍA en silencio. En un input numérico,
+//      teclear "1,500" o "$800" hace que `.value` regrese "" — no un
+//      valor raro que se pueda detectar, sino nada. El mensaje sale sin
+//      monto y nadie se entera hasta que el cliente lo lee.
+//
+//   2. Un re-render borra lo tecleado. Cualquier panel que se vuelva a
+//      pintar (cambiar un chip, por ejemplo) reemplaza el HTML del
+//      input y con él lo que el gestor había escrito.
+//
+//   3. No hay dónde mirar. Si un mensaje salió con la cifra equivocada,
+//      no queda rastro de qué había en el campo en ese momento.
+//
+// CÓMO LO RESUELVE
+// Un almacén en memoria que se escribe en CADA tecla, por delegación:
+// un solo escucha en `document` en vez de uno por input. Eso es lo que
+// hace que sobreviva a los re-renders — no hay nada que volver a
+// enganchar cuando el input se vuelve a crear.
+//
+// LA REGLA DE LECTURA, Y POR QUÉ ES ASÍ
+// Gana lo que el gestor VE. Si el input existe y tiene texto, ese texto
+// manda; el almacén solo entra cuando el input no existe o vino vacío.
+// Al revés sería peligroso: un almacén que le ganara a la pantalla
+// podría meter en el mensaje una cifra que el gestor ya borró.
+//
+// POR QUÉ HAY ÁMBITOS
+// El monto manual está atado a UN cliente. Guardarlo sin más
+// significaría que al abrir el siguiente cliente el campo sigue
+// cargado con la cifra del anterior — y ahí no hay error visible: el
+// mensaje sale completo, coherente y con el monto de otra persona. Por
+// eso los campos `ia-` se guardan bajo la llave del cliente abierto, y
+// cambiar de cliente cambia de cajón. Los campos `dir-` y `resp-` no
+// dependen de un cliente de la base: van en un ámbito fijo.
+//
+// NO se persiste en localStorage a propósito. Un monto tecleado ayer
+// no debe reaparecer mañana en el crédito de otra persona.
+// ═══════════════════════════════════════════════════════════════
+
+// clave: `${ámbito}::${id}` → texto tal cual se tecleó
+const _almacen = new Map();
+
+// Los ids que este módulo vigila. Estar en la lista es lo que hace que
+// un campo se guarde; lo que no está aquí se ignora por completo.
+const CAMPOS = [
+  // ficha del cliente (ámbito = cliente abierto)
+  'ia-monto-manual', 'ia-atraso-manual', 'ia-lineas-custom', 'ia-telefono',
+  'ia-neg-input',
+  // mensajes directos (ámbito fijo)
+  'dir-nombre', 'dir-telefono', 'dir-monto', 'dir-dias', 'dir-detalle',
+  'dir-lineas-custom', 'dir-neg-input',
+  // asistente de respuesta legal (ámbito fijo)
+  'resp-input', 'resp-lineas-custom',
+];
+const _vigilados = new Set(CAMPOS);
+
+// Qué ámbito le toca a cada campo. Los `ia-` siguen al cliente abierto;
+// el resto vive en un cajón fijo.
+function _ambito(id) {
+  if (id.indexOf('ia-') === 0) {
+    const wk = (typeof window !== 'undefined' && window._wk) ? String(window._wk) : '';
+    return 'cliente:' + (wk || 'sin-cliente');
+  }
+  return 'suelto';
+}
+
+const _llave = (id) => _ambito(id) + '::' + id;
+
+// ── El cambio de cliente, que es donde estaba el peligro de verdad ───
+// Guardar por cliente no basta: el INPUT sigue mostrando la cifra del
+// cliente anterior, y la regla de lectura dice que gana lo que se ve.
+// O sea que sin esto, abrir el siguiente cliente y generar habría usado
+// el monto del anterior — y ese error no se nota: el mensaje sale
+// completo, coherente y con el dinero de otra persona.
+//
+// Al detectar que el cliente abierto cambió, se vacían en pantalla los
+// campos `ia-`. El almacén NO se toca: cada cliente conserva lo suyo,
+// así que volver al anterior lo recupera tal cual.
+let _ultimoCliente = null;
+function _sincronizarAmbito() {
+  const actual = _ambito('ia-');
+  if (_ultimoCliente === null) { _ultimoCliente = actual; return; }
+  if (_ultimoCliente === actual) return;
+  _ultimoCliente = actual;
+  if (typeof document === 'undefined') return;
+  for (const id of CAMPOS) {
+    if (id.indexOf('ia-') !== 0) continue;
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  }
+}
+
+/**
+ * Un solo escucha para todos los campos, en la fase de captura.
+ *
+ * Por delegación y no input por input: los paneles se vuelven a pintar
+ * constantemente, y enganchar cada input obligaría a acordarse de
+ * volver a hacerlo después de cada render. Con esto no hay nada que
+ * recordar — el escucha vive en `document`, que nunca se re-pinta.
+ */
+export function instalarCampos() {
+  if (typeof document === 'undefined') return;
+  if (document._camposInstalados) return;   // idempotente: se puede llamar de más
+  document._camposInstalados = true;
+  const guardar = (ev) => {
+    const el = ev && ev.target;
+    if (!el || !el.id || !_vigilados.has(el.id)) return;
+    _almacen.set(_llave(el.id), String(el.value == null ? '' : el.value));
+  };
+  document.addEventListener('input', guardar, true);
+  document.addEventListener('change', guardar, true);
+}
+
+/**
+ * El texto de un campo. Gana lo que se ve en pantalla; el almacén es
+ * el respaldo para cuando el input no existe o devolvió vacío.
+ */
+export function campoTexto(id) {
+  _sincronizarAmbito();
+  const el = (typeof document !== 'undefined') ? document.getElementById(id) : null;
+  const enPantalla = el ? String(el.value == null ? '' : el.value) : '';
+  if (enPantalla.trim() !== '') return enPantalla;
+  const guardado = _almacen.get(_llave(id));
+  return guardado == null ? '' : guardado;
+}
+
+/**
+ * El número de un campo. Quita todo lo que no sea dígito, así que
+ * "1,500", "$800" y "800 pesos" dan lo mismo. Devuelve 0 cuando no hay
+ * un número positivo — nunca NaN, que se colaba a los prompts.
+ */
+export function campoNum(id) {
+  const n = parseInt(campoTexto(id).replace(/[^\d]/g, ''), 10);
+  return (isFinite(n) && n > 0) ? n : 0;
+}
+
+/**
+ * Vuelve a poner en pantalla lo que el gestor había tecleado.
+ *
+ * Se llama después de re-pintar un panel: el input recién creado está
+ * vacío y el almacén sí tiene el dato. Solo rellena los que están
+ * vacíos, para no pisar nada que ya se haya escrito.
+ */
+export function camposRestaurar() {
+  _sincronizarAmbito();
+  if (typeof document === 'undefined') return;
+  for (const id of CAMPOS) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    if (String(el.value == null ? '' : el.value).trim() !== '') continue;
+    const guardado = _almacen.get(_llave(id));
+    if (guardado != null && guardado !== '') el.value = guardado;
+  }
+}
+
+/**
+ * Borra campos por prefijo, en el ámbito que les toca, y también los
+ * vacía en pantalla. Lo usan las funciones de limpiar formulario: sin
+ * esto, limpiar el formulario dejaría el dato vivo en el almacén y
+ * volvería a aparecer al siguiente render.
+ */
+export function camposLimpiar(prefijo) {
+  for (const id of CAMPOS) {
+    if (prefijo && id.indexOf(prefijo) !== 0) continue;
+    _almacen.delete(_llave(id));
+    if (typeof document !== 'undefined') {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    }
+  }
+}
+
+/**
+ * Lo que hay guardado ahora mismo, para diagnóstico. Cuando un mensaje
+ * salga con una cifra rara, esto es lo que dice qué había en el campo
+ * en ese momento — que es justo lo que antes no quedaba en ningún lado.
+ */
+export function camposVolcado() {
+  const o = {};
+  for (const [k, v] of _almacen) if (v !== '') o[k] = v;
+  return o;
+}

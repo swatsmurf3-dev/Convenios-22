@@ -1520,10 +1520,10 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
             <option>Jueves</option><option>Viernes</option><option>Sábado</option><option>Domingo</option>
           </select>
         </div>
-        <div class="form-group" id="grp-f-deuda"><label>Deuda total ($)</label><input type="number" id="f-deuda" placeholder="5000" min="0" oninput="window.actualizarResumenNuevo()"></div>
-        <div class="form-group" id="grp-f-inicial"><label>Pago inicial ($)</label><input type="number" id="f-inicial" placeholder="1000" min="0" value="0" oninput="window.actualizarResumenNuevo()"></div>
-        <div class="form-group" id="grp-f-npagos"><label>Número de pagos semanales</label><input type="number" id="f-npagos" placeholder="10" min="1" oninput="window.actualizarResumenNuevo()"></div>
-        <div class="form-group" id="grp-f-cuota"><label>Cuota semanal ($)</label><input type="number" id="f-cuota" placeholder="400" min="0" oninput="window.actualizarResumenNuevo()"></div>
+        <div class="form-group" id="grp-f-deuda"><label>Deuda total ($)</label><input type="text" inputmode="numeric" id="f-deuda" placeholder="5000" min="0" oninput="window.soloDigitos(this);window.actualizarResumenNuevo()"></div>
+        <div class="form-group" id="grp-f-inicial"><label>Pago inicial ($)</label><input type="text" inputmode="numeric" id="f-inicial" placeholder="1000" min="0" value="0" oninput="window.soloDigitos(this);window.actualizarResumenNuevo()"></div>
+        <div class="form-group" id="grp-f-npagos"><label>Número de pagos semanales</label><input type="text" inputmode="numeric" id="f-npagos" placeholder="10" min="1" oninput="window.soloDigitos(this);window.actualizarResumenNuevo()"></div>
+        <div class="form-group" id="grp-f-cuota"><label>Cuota semanal ($)</label><input type="text" inputmode="numeric" id="f-cuota" placeholder="400" min="0" oninput="window.soloDigitos(this);window.actualizarResumenNuevo()"></div>
         <div class="form-group"><label>Fecha inicio convenio</label><input type="date" id="f-fecha" onchange="window.actualizarResumenNuevo()"></div>
       </div>
       <div class="nuevo-resumen hidden" id="nuevo-resumen"></div>
@@ -1894,7 +1894,7 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
 
         <label style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:8px">Extensión</label>
         <div id="resp-extension-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>
-        <input id="resp-lineas-custom" type="number" min="1" max="30" placeholder="o número exacto de líneas (opcional)" style="width:100%;margin-bottom:18px;padding:9px 14px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-family:'Inter',sans-serif;outline:none;box-sizing:border-box">
+        <input id="resp-lineas-custom" type="text" inputmode="numeric" maxlength="2" placeholder="o número exacto de líneas (opcional)" style="width:100%;margin-bottom:18px;padding:9px 14px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-family:'Inter',sans-serif;outline:none;box-sizing:border-box">
 
         <button class="btn btn-primary" id="resp-generar-btn" onclick="window.generarRespuestaLegal()" style="width:100%">Generar respuesta</button>
 
@@ -2081,7 +2081,7 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
 
         <label style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:8px">Extensión</label>
         <div id="dir-extension-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>
-        <input id="dir-lineas-custom" type="number" min="1" max="30" placeholder="o número exacto de líneas (opcional)" style="width:100%;margin-bottom:18px;padding:9px 14px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-family:'Inter',sans-serif;outline:none;box-sizing:border-box">
+        <input id="dir-lineas-custom" type="text" inputmode="numeric" maxlength="2" placeholder="o número exacto de líneas (opcional)" style="width:100%;margin-bottom:18px;padding:9px 14px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-family:'Inter',sans-serif;outline:none;box-sizing:border-box">
 
         <div id="dir2-panel" style="display:none"></div>
         <button class="btn btn-primary" id="dir-generar-btn" onclick="window.generarMensajeDirecto()" style="width:100%">Generar mensaje</button>
@@ -2183,7 +2183,7 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
       <div id="ia-extension-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px"></div>
       <label style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:8px">Alternativa a ofrecer</label>
       <div id="ia-solucion-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px"></div>
-      <input id="ia-lineas-custom" type="number" min="1" max="30" placeholder="o número exacto de líneas (opcional)" style="width:100%;margin-bottom:10px;padding:9px 14px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-family:'Inter',sans-serif;outline:none;box-sizing:border-box">
+      <input id="ia-lineas-custom" type="text" inputmode="numeric" maxlength="2" placeholder="o número exacto de líneas (opcional)" style="width:100%;margin-bottom:10px;padding:9px 14px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-family:'Inter',sans-serif;outline:none;box-sizing:border-box">
       <input id="ia-telefono" type="text" placeholder="Teléfono(s) de contacto a incluir (opcional)" style="width:100%;margin-top:8px;padding:10px 14px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-family:'Inter',sans-serif;outline:none;box-sizing:border-box">
       <label style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;display:block;margin:10px 0 6px">Motor del prompt</label>
       <div id="ia-objetivo-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px"></div>
@@ -4729,6 +4729,39 @@ window.closeDupModal = function(e){
 };
 
 // ── GUARDAR CLIENTE ─────────────────────
+
+// ── El campo de dinero se limpia solo mientras se teclea ────────────
+// EL PROBLEMA: con type="number", en Android teclear "5,000" o "$800"
+// hace que `.value` devuelva cadena VACÍA. No un valor raro que se
+// pueda detectar: nada. Y como los lectores hacen `parseFloat(v)||0`,
+// el cliente se guardaba en Firebase con deuda CERO, sin error visible.
+//
+// LA SOLUCIÓN, sin tocar guardarCliente ni ninguna función protegida:
+// los campos pasan a type="text" (que sí devuelve lo tecleado) y este
+// normalizador les quita todo lo que no sea dígito EN CADA TECLA. El
+// campo siempre contiene un número limpio, así que `parseFloat` sigue
+// funcionando exactamente igual que antes.
+//
+// Se conserva la posición del cursor: sin eso, escribir en medio de una
+// cifra ya tecleada brinca el cursor al final en cada letra.
+window.soloDigitos = function(el){
+  if(!el) return;
+  const antes = el.value;
+  // Se conserva UN punto decimal: la cuota puede ser 400.50 y borrarlo
+  // la convertiría en 40050. En México el punto es decimal y la coma es
+  // separador de miles, así que la coma sí se quita.
+  let limpio = String(antes).replace(/[^\d.]/g, '');
+  const primerPunto = limpio.indexOf('.');
+  if (primerPunto !== -1) {
+    limpio = limpio.slice(0, primerPunto + 1) + limpio.slice(primerPunto + 1).replace(/\./g, '');
+  }
+  if (limpio === antes) return;
+  const pos = el.selectionStart;
+  const quitadosAntesDelCursor = (String(antes).slice(0, pos).match(/[^\d.]/g) || []).length;
+  el.value = limpio;
+  try { el.setSelectionRange(pos - quitadosAntesDelCursor, pos - quitadosAntesDelCursor); } catch(e){}
+};
+
 window.guardarCliente=async function(forzar=false){
   const g=id=>document.getElementById(id).value.trim();
   const num=g('f-num'),nombre=g('f-nombre'),tel=g('f-tel'),tipo=g('f-tipo');
@@ -5058,7 +5091,7 @@ window.openModal=async function(k){
         <div style="display:grid;grid-template-columns:1fr 2fr;gap:10px" id="pago-grid">
           <div style="display:flex;flex-direction:column;gap:4px">
             <span style="font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px">Monto ($)</span>
-            <input type="number" id="pago-monto" value="${c.cuotaSemanal}" min="0" step="1">
+            <input type="text" inputmode="numeric" id="pago-monto" value="${c.cuotaSemanal}" min="0" step="1" oninput="window.soloDigitos(this)">
           </div>
           <div style="display:flex;flex-direction:column;gap:4px">
             <span style="font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px">Nota (opcional)</span>
@@ -6086,9 +6119,25 @@ function _hoyZonasAJson(arr, hacerBoleto){
 
 /** Contrato completo de Hoy. Mismos filtros y mismo orden que renderHoy(). */
 function _hoyContratoNativo(){
+  // AGENDA SE FUSIONÓ EN HOY. Antes esta función miraba siempre el día
+  // de hoy; ahora mira el día SELECCIONADO en la franja de 14 días.
+  //
+  // Por qué se fusionaron: Agenda no era otro lugar, era el MISMO —la
+  // lista de un día— con otro día marcado. Dos pestañas para eso
+  // obligaban a salir de Hoy para ver el martes y volver para ver hoy.
+  //
+  // CUANDO EL DÍA SELECCIONADO ES HOY, ESTA FUNCIÓN SE COMPORTA
+  // EXACTAMENTE IGUAL QUE ANTES. Eso es a propósito: la pantalla que se
+  // abre todos los días no cambia de conducta por esta fusión. Solo al
+  // moverte a otro día empieza a hacer algo distinto.
   const ahora=new Date();
-  const dowHoy=ahora.getDay();
-  const fechaHoyStr=ahora.toLocaleDateString('es-MX');
+  const hoyNorm=_calNormalizar(ahora);
+  const sel=(typeof calSelectedDate!=='undefined' && calSelectedDate) ? calSelectedDate : hoyNorm;
+  const esDiaDeHoy=_calNormalizar(sel).getTime()===hoyNorm.getTime();
+  // El día que se mira, y su fecha en el formato del historial. En un
+  // día que no es hoy, "cobrado" significa cobrado ESE día.
+  const dowHoy=sel.getDay();
+  const fechaHoyStr=(esDiaDeHoy?ahora:sel).toLocaleDateString('es-MX');
   const lista=getList();
 
   const clientesHoy=lista.filter(c=>{
@@ -6182,12 +6231,43 @@ function _hoyContratoNativo(){
     if(venShow.length>5) textoMas=`Ver los ${venShow.length-5} vencidos restantes en Cartera`;
   }
 
+  // La franja de 14 días se arma con la MISMA función que ya la armaba
+  // para Agenda. No se copia el cálculo: si algún día cambia la regla
+  // de qué día trae carga, cambia en un solo lugar.
+  const franja=_franja14Dias();
+
   return {
     cabeceraJson: JSON.stringify(cabecera),
     seccionesJson: JSON.stringify(secciones),
     vacioJson: vacio?JSON.stringify(vacio):'',
-    textoMas
+    textoMas,
+    franjaJson: JSON.stringify(franja)
   };
+}
+
+/**
+ * Los 14 días de la franja, con su carga y el marcado de hoy y del
+ * seleccionado. Se extrajo de _agendaContratoNativo() para que Hoy y
+ * Agenda no tengan dos versiones del mismo cálculo.
+ */
+function _franja14Dias(){
+  const hoy=_calNormalizar(new Date());
+  const porDow=_agendaCargaPorDow();
+  const dias=[];
+  for(let i=0;i<14;i++){
+    const d=new Date(calStripStart.getFullYear(),calStripStart.getMonth(),calStripStart.getDate()+i);
+    const info=porDow[d.getDay()];
+    dias.push({
+      fechaKey:_calKey(d),
+      dow:DIAS_ES[d.getDay()].slice(0,3),
+      num:String(d.getDate()),
+      conteo:info.count,
+      vencido:info.vencido,
+      esHoy:d.getTime()===hoy.getTime(),
+      esSeleccionado:d.getTime()===calSelectedDate.getTime()
+    });
+  }
+  return dias;
 }
 
 let _hoyListenersNativosListos=false;
@@ -6222,6 +6302,36 @@ function _abrirHoyNativaSiCorresponde(){
     // La pantalla nativa se cerró con el botón atrás. Se repinta el
     // HTML de Hoy para que lo que quede debajo no esté vacío ni viejo,
     // y se libera la bandera para poder volver a abrirla.
+    // ── La franja de 14 días (llegó con la fusión de Agenda) ──
+    // Kotlin solo avisa qué se tocó; el calendario vive aquí.
+    HS.addListener('hoyDia', d=>{
+      if(!d||!d.fechaKey) return;
+      calSelectedDate=_calFromKey(d.fechaKey);
+      window._actualizarHoyNativa();
+    });
+
+    HS.addListener('hoySemana', d=>{
+      const dias=(d&&d.dias)||0;
+      calStripStart=new Date(calStripStart.getFullYear(),calStripStart.getMonth(),calStripStart.getDate()+dias);
+      window._actualizarHoyNativa();
+    });
+
+    // "Hoy" regresa el día Y la franja. Mover solo el día dejaría la
+    // franja en otra semana y el día elegido fuera de pantalla.
+    HS.addListener('hoyVolverHoy', ()=>{
+      calSelectedDate=_calNormalizar(new Date());
+      calStripStart=_calNormalizar(new Date());
+      calYear=calSelectedDate.getFullYear();
+      calMonth=calSelectedDate.getMonth();
+      window._actualizarHoyNativa();
+    });
+
+    // Ver el mes abre la pantalla de Agenda como TAREA, no como
+    // destino: se mira una fecha lejana y se cierra. Por eso ya no
+    // tiene pestaña propia.
+    HS.addListener('hoyVerMes', ()=>{ _abrirAgendaNativaSiCorresponde(); });
+    HS.addListener('hoyHistorialRutas', ()=>{ _ajAbrirPanel('rutas'); });
+
     HS.addListener('hoyCerrada', ()=>{
       _hoyNativaPedida=false;
       hoyBusqueda='';
@@ -6310,21 +6420,8 @@ function _agendaContratoNativo(){
   const hoy=_calNormalizar(new Date());
   const porDow=_agendaCargaPorDow();
 
-  // ── Franja de 14 días ──
-  const franja=[];
-  for(let i=0;i<14;i++){
-    const d=new Date(calStripStart.getFullYear(),calStripStart.getMonth(),calStripStart.getDate()+i);
-    const info=porDow[d.getDay()];
-    franja.push({
-      fechaKey:_calKey(d),
-      dow:DIAS_ES[d.getDay()].slice(0,3),
-      num:String(d.getDate()),
-      conteo:info.count,
-      vencido:info.vencido,
-      esHoy:d.getTime()===hoy.getTime(),
-      esSeleccionado:d.getTime()===calSelectedDate.getTime()
-    });
-  }
+  // Franja de 14 días: la MISMA que usa Hoy desde la fusión.
+  const franja=_franja14Dias();
 
   // ── Agenda del día seleccionado ──
   // Se llama diaSel y no d a propósito: arriba, dentro del bucle de la
@@ -6467,6 +6564,10 @@ function _abrirAgendaNativaSiCorresponde(){
       _agendaNativaAbierta=false;
       // Se repinta el HTML que queda debajo para que no quede viejo.
       renderCalendar();
+      // Y Hoy, que queda debajo: si en el mes se eligió otro día, la
+      // franja y la lista de Hoy tienen que reflejarlo al volver. Sin
+      // esto, elegir el 20 en el mes no se notaría en ningún lado.
+      if(window._actualizarHoyNativa) window._actualizarHoyNativa();
     });
   }
 
@@ -8830,10 +8931,10 @@ actualizarCamposPago('f');
     <div class="form-grid" id="edit-form-grid">
       <div class="form-group"><label>Nombre completo</label><input type="text" id="e-nombre"></div>
       <div class="form-group"><label>Teléfono</label><input type="tel" id="e-tel"></div>
-      <div class="form-group" id="grp-e-deuda"><label>Deuda total ($)</label><input type="number" id="e-deuda" min="0"></div>
-      <div class="form-group" id="grp-e-inicial"><label>Pago inicial ($)</label><input type="number" id="e-inicial" min="0"></div>
-      <div class="form-group" id="grp-e-npagos"><label>Número de pagos</label><input type="number" id="e-npagos" min="1"></div>
-      <div class="form-group" id="grp-e-cuota"><label>Cuota semanal ($)</label><input type="number" id="e-cuota" min="0"></div>
+      <div class="form-group" id="grp-e-deuda"><label>Deuda total ($)</label><input type="text" inputmode="numeric" id="e-deuda" min="0" oninput="window.soloDigitos(this)"></div>
+      <div class="form-group" id="grp-e-inicial"><label>Pago inicial ($)</label><input type="text" inputmode="numeric" id="e-inicial" min="0" oninput="window.soloDigitos(this)"></div>
+      <div class="form-group" id="grp-e-npagos"><label>Número de pagos</label><input type="text" inputmode="numeric" id="e-npagos" min="1" oninput="window.soloDigitos(this)"></div>
+      <div class="form-group" id="grp-e-cuota"><label>Cuota semanal ($)</label><input type="text" inputmode="numeric" id="e-cuota" min="0" oninput="window.soloDigitos(this)"></div>
       <div class="form-group"><label>Día de pago</label>
         <select id="e-dia">
           <option>Lunes</option><option>Martes</option><option>Miércoles</option>

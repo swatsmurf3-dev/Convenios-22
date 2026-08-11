@@ -7,9 +7,11 @@
 // puntos de puente en index.html. El resto de dependencias sí son import/export ESM reales.
 // ═══════════════════════════════════════════════════════════════
 
-import { renderPanelChips, aplicarPanelUI, _iaPanelV2 } from './ia-shared.js';
+import { renderPanelChips, aplicarPanelUI, _iaPanelV2 , segundaVueltaIA } from './ia-shared.js';
 import { resetPanelNegociacionIA } from './ia-negociacion.js';
-import { validarSalidaIA } from './ia-guardrail.js';
+import { validarSalidaIA, revisarYCorregirIA } from './ia-guardrail.js';
+import { instalarCampos, campoTexto, campoNum, camposRestaurar, camposLimpiar } from './ia-campos.js';
+instalarCampos();   // un solo escucha para todos los campos, sobrevive a los re-render
 
 // La key real de Gemini YA NO vive aquí — antes viajaba en texto plano dentro
 // de este archivo, extraíble por cualquiera que abriera el código fuente o
@@ -48,7 +50,7 @@ const GEMINI_PROXY_URL = `${SITIO_FUNCIONES}/gemini-proxy`;
 // Arma el prompt Y llama a Gemini en el mismo viaje. Ver
 // netlify/functions/armar-prompt.mjs. Si no responde, el teléfono arma
 // el prompt él mismo y usa GEMINI_PROXY_URL.
-const ARMAR_PROMPT_URL = `${SITIO_FUNCIONES}/armar-prompt`;
+export const ARMAR_PROMPT_URL = `${SITIO_FUNCIONES}/armar-prompt`;
 // Etapa de seguimiento: define cuánta certeza tiene el cobrador sobre si el cliente ya pagó,
 // lo cual determina si el mensaje puede afirmar el impago o debe sonar a pregunta/recordatorio.
 // ── NÚCLEO PURO ──────────────────────────────────────────────────
@@ -69,7 +71,8 @@ import {
   calcularSaldoConvenioIA, construirBloqueDatosIA,
   SITUACIONES_V2, OBJETIVOS_V2, PRESIONES_V2, EXTENSIONES_V2,
   construirSystemPromptV2IA, _sitInstr, ESQUELETOS_V2_IA, PERFILES_V2_IA,
-  LIMITES_V2_IA, FORMULAS_PROHIBIDAS_V2_IA, CONTRAEJEMPLO_V2_IA
+  LIMITES_V2_IA, FORMULAS_PROHIBIDAS_V2_IA, CONTRAEJEMPLO_V2_IA,
+  construirSystemPromptSmsIA,
 } from './ia-nucleo.js';
 
 let _iaEtapa = 'visita';
@@ -535,7 +538,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 11-ago-P · v121 · el sitio de Netlify queda en UNA constante para poder mudarlo de una linea, y la funcion hace un solo intento a Gemini por invocacion (tope de 10s)';
+const BUILD_IA = 'build 11-ago-X · v129 · Agenda se fusiona en Hoy: la franja de 14 dias vive dentro de la pantalla que abres a diario y la barra baja a cuatro destinos; el mes se abre desde el menu de arriba';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -561,10 +564,12 @@ const BUILD_IA = 'build 11-ago-P · v121 · el sitio de Netlify queda en UNA con
 // "1.500" se leen como 1500. Con type=number, Android devolvía value='' ante una coma y el
 // manual se ignoraba en silencio.
 function leerNumeroManualIA(id){
-  const el=document.getElementById(id);
-  if(!el) return 0;
-  const n=parseInt(String(el.value||'').replace(/[^\d]/g,''),10);
-  return (isFinite(n)&&n>0)?n:0;
+  // Delega en ia-campos.js. Antes leía el input directo, y ahí es donde
+  // Android devuelve cadena vacía en silencio si se tecleó "1,500":
+  // el mensaje salía sin monto sin que nadie se enterara. El almacén
+  // guarda lo tecleado en cada tecla, así que aunque el input regrese
+  // vacío el dato sigue estando.
+  return campoNum(id);
 }
 
 
@@ -640,6 +645,7 @@ function renderPanelV2(){
     _v2Lbl('Teléfonos a incluir (opcional)')+_v2Inp('ia2-telefono','Teléfono(s) de contacto',V2.telefono,'')+
     `<div id="ia2-brief" style="margin-top:12px;padding:8px 10px;border-radius:8px;background:var(--bg);border:1px dashed var(--line);font-size:11px;color:var(--muted);font-family:'DM Mono',monospace"></div>`;
   v2ActualizarBrief();
+  camposRestaurar();   // el input recién pintado está vacío; el almacén sí tiene lo tecleado
   }catch(e){ console.error('[ConvAU renderPanelV2]', e); }
 }
 window.v2Set = function(campo, valor){ V2[campo]=valor; renderPanelV2(); }; // regla de oro: JAMÁS toca otro campo
@@ -704,15 +710,63 @@ window.generarMensajeIAv2 = async function(){
   const bloqueContexto = contexto ? `[CONTEXTO DE CAMPO] Información que el gestor anotó sobre este caso. Úsala para personalizar el mensaje; PARAFRASEA, nunca cites textual. Si dice que el cliente afirma haber pagado, NO pidas dinero: agradece el dato y pide el comprobante para verificarlo. Nunca la conviertas en reproche, acusación ni mención de terceros:\n"""${contexto}"""` : '';
   const bloqueDatos=construirBloqueDatosIA(c, cuotaNum, saldoNum, (V2.telefono||'').trim(), nombreGestor, incluirCifras, diasEfectivos, 'dias');
 
-  const systemPrompt=construirSystemPromptV2IA({etapaObj, tonoObj, solucionObj, extensionInstr, horaLimiteLinea, nombreGestor, firmaTelLinea, incluirMonto:incluirCifras, perfilPago, bloqueConsecuencias, bloqueAvance, bloqueNoRepetir, bloqueContexto, cierreInstr:ob.cierre, bloqueVariedad:bloqueVariedadIA('ficha')});
+  // La variedad se sortea UNA vez y se guarda: antes se llamaba dentro
+  // de la construcción, y con el camino de servidor eso significaría un
+  // sorteo para el servidor y otro distinto para el respaldo del
+  // teléfono — dos prompts diferentes para el mismo mensaje.
+  const bloqueVariedadV2=bloqueVariedadIA('ficha');
+  const systemPrompt=construirSystemPromptV2IA({etapaObj, tonoObj, solucionObj, extensionInstr, horaLimiteLinea, nombreGestor, firmaTelLinea, incluirMonto:incluirCifras, perfilPago, bloqueConsecuencias, bloqueAvance, bloqueNoRepetir, bloqueContexto, cierreInstr:ob.cierre, bloqueVariedad:bloqueVariedadV2});
   const userPrompt=bloqueDatos;
   console.log('[ConvAU IA] panel v2 · '+sit.v+'/'+ob.v+'/'+prEf+' · '+fuenteDesc); console.log('[ConvAU IA] systemPrompt:\n'+systemPrompt); console.log('[ConvAU IA] userPrompt:\n'+userPrompt);
 
   btn.disabled=true; const txtOriginal=btn.textContent; btn.textContent='⏳ Generando…';
   try{
+    // ── SERVIDOR PRIMERO, TELÉFONO COMO RESPALDO ──────────────────
+    // Mismo camino que ya usa el mensaje desde la ficha: la función de
+    // Netlify arma el prompt con el MISMO ia-nucleo.js que acaba de
+    // correr aquí arriba y llama a Gemini en el mismo viaje.
+    //
+    // Va con `variante:'v2'` porque este panel no es igual al de la
+    // ficha en dos cosas que cambian el mensaje: la solución sale del
+    // objetivo (no del catálogo de soluciones) y el atraso viaja en
+    // DÍAS, no en semanas, porque el gestor lo lee del PAX. Se manda
+    // dicho en vez de dejar que el servidor lo adivine.
+    //
+    // Si el servidor no contesta —sin señal, caído, lento— se sigue por
+    // el camino de siempre, que ya está armado aquí arriba. Nadie se
+    // queda sin mensaje por un problema de infraestructura.
+    let data=null, lastErr=null, viaServidor=false;
+    try{
+      const ctrl=new AbortController();
+      const reloj=setTimeout(()=>ctrl.abort(), 12000);   // 12 s y se arma aquí
+      const resS=await fetch(ARMAR_PROMPT_URL, {
+        method:'POST', headers:{'Content-Type':'application/json'}, signal:ctrl.signal,
+        body: JSON.stringify({
+          cliente: c,
+          opciones: {
+            variante:'v2',
+            etapa:sit.v, objetivo:V2.objetivo, tono:prEf,
+            extension:V2.extension, lineas:0,
+            incluirMonto:incluirCifras,
+            montoManual:saldoNum, atraso:diasNum,
+            perfil:perfilPago, contexto:(V2.contexto||'').trim(),
+            telefono:(V2.telefono||'').trim(), nombreGestor,
+            firmaTel:firmaTelLinea, horaLimite:horaLimiteLinea
+          },
+          memoria: { noRepetir:bloqueNoRepetir, variedad:bloqueVariedadV2 }
+        })
+      });
+      clearTimeout(reloj);
+      const js=await resS.json();
+      if(js && js.gemini && !js.gemini.error){ data=js.gemini; viaServidor=true; }
+      else if(js && js.gemini && js.gemini.error) lastErr=js.gemini.error;
+      else if(js && js.error) lastErr=js.error;
+    }catch(e){
+      lastErr={message:'servidor: '+String((e && e.message) || e)};
+    }
+
     const MODELOS=['gemini-3.1-flash-lite-preview','gemini-2.5-flash'];
-    let data=null, lastErr=null;
-    for(const modelo of MODELOS){
+    for(const modelo of (data ? [] : MODELOS)){
       try{
         const esGemini3=modelo.startsWith('gemini-3');
         const genCfg=esGemini3
@@ -744,9 +798,18 @@ window.generarMensajeIAv2 = async function(){
     // MODO REPORTE: no bloquea ni regenera, solo anota el resultado en la línea
     // de debug. Si tras unos días de campo no marca falsos positivos, aquí se
     // puede agregar el regenerado automático cuando gr.ok sea false.
-    const gr=validarSalidaIA(texto,{contexto:'mensajes', permitirCifras:incluirCifras});
+    // El guardrail ya no solo avisa: si hay fallo crítico se pide el
+    // mensaje UNA vez más, diciéndole al modelo qué rompió. Si la
+    // segunda tampoco pasa, se entrega igual y marcada — el gestor
+    // está en la calle y sin mensaje es peor que con observación.
+    const _rev = await revisarYCorregirIA(texto, {contexto:'mensajes', permitirCifras:incluirCifras}, (bloqueCorreccion) =>
+      segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:systemPrompt, contents:[{parts:[{text:userPrompt}]}],
+                       genCfg:{maxOutputTokens:3000,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingLevel:'MINIMAL'}},
+                       bloqueCorreccion}));
+    texto = _rev.texto;
+    const gr = _rev.gr;
     const dbgEl=document.getElementById('ia-debug-linea');
-    if(dbgEl) dbgEl.textContent=`${BUILD_IA} · panel v2 · ${sit.l} · ${ob.l} · ${pres.l} · ${fuenteDesc}${diasEfectivos?(' · '+diasEfectivos+' días'):''} · ${gr.resumen}`;
+    if(dbgEl) dbgEl.textContent=`${BUILD_IA} · ${viaServidor?'servidor':'teléfono'}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª vuelta sin éxito'):''} · panel v2 · ${sit.l} · ${ob.l} · ${pres.l} · ${fuenteDesc}${diasEfectivos?(' · '+diasEfectivos+' días'):''} · ${gr.resumen}`;
     document.getElementById('ia-preview').value=texto;
     document.getElementById('ia-resultado').style.display='block';
     document.getElementById('ia-guardar-msg').textContent='';
@@ -835,7 +898,7 @@ window._iaOpcionesCobrar = function(){
 window.generarMensajeIA = async function(){
   const c=window.DB[window._wk]; if(!c) return;
   const btn=document.getElementById('ia-generar-btn');
-  const telefono=document.getElementById('ia-telefono').value.trim();
+  const telefono=campoTexto('ia-telefono').trim();
 
   const sit = SITUACIONES_V2.find(x=>x.v===_iaEtapa) || SITUACIONES_V2[0];
   const pres = PRESIONES_V2.find(x=>x.v===_iaTono) || PRESIONES_V2[1];
@@ -846,7 +909,7 @@ window.generarMensajeIA = async function(){
   let solucionObj=SOLUCIONES_IA.find(s=>s.v===_iaSolucion) || SOLUCIONES_IA[0];
   let solucionEf=_iaSolucion;
 
-  const lineasCustom=parseInt(document.getElementById('ia-lineas-custom').value,10);
+  const lineasCustom=campoNum('ia-lineas-custom');
   let extensionInstr;
   if(lineasCustom && lineasCustom>0){
     extensionInstr=`El mensaje debe tener exactamente ${lineasCustom} línea${lineasCustom===1?'':'s'} (ni más ni menos).`;
@@ -1006,9 +1069,18 @@ window.generarMensajeIA = async function(){
     }
     guardarPrevMsgIA(window._wk, _iaEtapa, texto); // memoria anti-repetición por cliente+etapa
     variedadRegistrarIA('ficha', texto); // memoria GLOBAL de aperturas/cierres (entre clientes)
-    const gr=validarSalidaIA(texto,{contexto:'mensajes', permitirCifras:incluirMontoEfectivo, lineasEsperadas:(lineasCustom&&lineasCustom>0)?lineasCustom:0});
+    // El guardrail ya no solo avisa: si hay fallo crítico se pide el
+    // mensaje UNA vez más, diciéndole al modelo qué rompió. Si la
+    // segunda tampoco pasa, se entrega igual y marcada — el gestor
+    // está en la calle y sin mensaje es peor que con observación.
+    const _rev = await revisarYCorregirIA(texto, {contexto:'mensajes', permitirCifras:incluirMontoEfectivo, lineasEsperadas:(lineasCustom&&lineasCustom>0)?lineasCustom:0}, (bloqueCorreccion) =>
+      segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:systemPrompt, contents:[{parts:[{text:userPrompt}]}],
+                       genCfg:{maxOutputTokens:3000,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingLevel:'MINIMAL'}},
+                       bloqueCorreccion}));
+    texto = _rev.texto;
+    const gr = _rev.gr;
     const dbgEl=document.getElementById('ia-debug-linea');
-    if(dbgEl) dbgEl.textContent = `${BUILD_IA} · ${viaServidor?'servidor':'teléfono'} · ${_iaEtapa}/${_iaObjetivo}/${_iaTono} · checkbox monto: ${_iaIncluirMonto?'✓':'✗'} · manual leído: ${montoManual>0?'$'+montoManual:'—'} · semanas: ${semanasEfectivas>0?semanasEfectivas:'—'} · enviado al modelo: ${incluirMontoEfectivo?'monto $'+saldoNum:'SIN monto'} · ${gr.resumen}`;
+    if(dbgEl) dbgEl.textContent = `${BUILD_IA} · ${viaServidor?'servidor':'teléfono'}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª vuelta sin éxito'):''} · ${_iaEtapa}/${_iaObjetivo}/${_iaTono} · checkbox monto: ${_iaIncluirMonto?'✓':'✗'} · manual leído: ${montoManual>0?'$'+montoManual:'—'} · semanas: ${semanasEfectivas>0?semanasEfectivas:'—'} · enviado al modelo: ${incluirMontoEfectivo?'monto $'+saldoNum:'SIN monto'} · ${gr.resumen}`;
     document.getElementById('ia-preview').value=texto;
     document.getElementById('ia-resultado').style.display='block';
     document.getElementById('ia-guardar-msg').textContent='';
@@ -1090,6 +1162,7 @@ export {
   APERTURAS_ESTILO_IA, CIERRES_ESTILO_IA, APERTURAS_ESTILO_NEG, CIERRES_ESTILO_NEG,
   PRESIONES_V2, GEMINI_PROXY_URL, PERSREF,
   construirBloqueDatosIA, obtenerArgumentosIA, obtenerEjemploFewShotIA,
+  construirSystemPromptSmsIA,
   obtenerConsecuenciasIA, obtenerSemillaVariabilidadIA, calcularSaldoConvenioIA,
   variedadRegistrarIA, estiloAleatorioIA, bloqueVariedadIA, leerNumeroManualIA,
   bloqueHoyIA,

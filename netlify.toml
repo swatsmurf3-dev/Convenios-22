@@ -3,3 +3,15 @@
 # Netlify (contenido de www/), y no hay razón para tocarlo aquí también.
 [build]
   functions = "netlify/functions"
+
+# El empaquetador (esbuild) sigue los import y mete los archivos que la
+# función usa. Esto se lo dice de forma explícita como red de seguridad:
+# armar-prompt.mjs importa CUATRO módulos de www/, y si alguno no viajara,
+# la función respondería error y los seis generadores caerían al respaldo
+# del teléfono EN SILENCIO — todo seguiría funcionando, pero corregir una
+# redacción legal volvería a necesitar un APK sin que nadie se entere.
+#
+# La forma de saber que sí llegaron: la línea de diagnóstico bajo el
+# mensaje generado debe decir "servidor".
+[functions]
+  included_files = ["www/ia-nucleo.js", "www/ia-nucleo-neg.js", "www/ia-nucleo-dir.js", "www/ia-nucleo-legal.js", "www/ia-nucleo-escaneo.js"]

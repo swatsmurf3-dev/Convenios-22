@@ -68,6 +68,15 @@ object ShellNav {
     const val TAB_HOY = "hoy"
     const val TAB_CARTERA = "cartera"
     const val TAB_MENSAJES = "mensajes"
+    /**
+     * Agenda dejó de ser pestaña (la franja de 14 días vive dentro de
+     * Hoy). La constante SE QUEDA porque la pantalla del mes sigue
+     * existiendo y sigue llamando a instalar() — solo que ahora marca
+     * la pestaña de Hoy, que es de donde se abre. Borrarla obligaría a
+     * tocar AgendaSheet.kt sin necesidad, y la regla del proyecto es no
+     * quitar lo que aún funciona hasta que lo nuevo lleve tiempo en
+     * campo.
+     */
     const val TAB_AGENDA = "agenda"
     const val TAB_AJUSTES = "ajustes"
 
@@ -94,7 +103,6 @@ object ShellNav {
     private fun idDeTab(tab: String): Int = when (tab) {
         TAB_CARTERA -> R.id.shTabCartera
         TAB_MENSAJES -> R.id.shTabMensajes
-        TAB_AGENDA -> R.id.shTabAgenda
         TAB_AJUSTES -> R.id.shTabAjustes
         else -> R.id.shTabHoy
     }
@@ -102,7 +110,6 @@ object ShellNav {
     private fun tabDeId(id: Int): String = when (id) {
         R.id.shTabCartera -> TAB_CARTERA
         R.id.shTabMensajes -> TAB_MENSAJES
-        R.id.shTabAgenda -> TAB_AGENDA
         R.id.shTabAjustes -> TAB_AJUSTES
         else -> TAB_HOY
     }

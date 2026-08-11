@@ -41,9 +41,45 @@
 
 import {
   SITUACIONES_V2, OBJETIVOS_V2, PRESIONES_V2, SOLUCIONES_IA, EXTENSIONES_IA,
+  EXTENSIONES_V2,
   construirSystemPromptV2IA, construirBloqueDatosIA, calcularSaldoConvenioIA,
+  APERTURAS_ESTILO_NEG, CIERRES_ESTILO_NEG, estiloAleatorioIA, bloqueHoyIA,
+  ETAPAS_IA, TONOS_IA, obtenerEjemploFewShotIA, obtenerArgumentosIA,
+  obtenerSemillaVariabilidadIA, construirSystemPromptSmsIA,
   obtenerConsecuenciasIA, obtenerBloqueAvanceIA, obtenerBloquePerfilIA,
 } from '../../www/ia-nucleo.js';
+
+// El motor de negociación, en su propio archivo puro. Mismo trato que
+// ia-nucleo.js: no es una copia, es el MISMO módulo que corre en el
+// teléfono. Ver la cabecera de ia-nucleo-neg.js para por qué se separó.
+import {
+  RESPUESTAS_NEG2, EXTENSIONES_NEGOCIACION_IA,
+  construirSystemPromptNegV2, construirBloqueDatosNegociacionIA,
+  construirBloqueExcusaNegociacionIA, construirBloqueRamaResueltaNeg,
+  construirBloqueMargenNeg, construirBloqueAlternativasNegociacionIA,
+  obtenerEjemploFewShotNegociacionIA, obtenerBloquePerfilNegociacionIA,
+  obtenerBloqueAvanceNegociacionIA, ESQUELETOS_NEG_IA,
+} from '../../www/ia-nucleo-neg.js';
+
+// Y el de Mensajes Directos, tercero de la familia. Mismo trato.
+import {
+  ESCENAS_DIR2, RESULTADOS_DIR2, MOTIVOS_DIR, ESQUELETOS_DIR, BLOQUE_AVAL_DIR,
+  construirSystemPromptDirV2, construirTurnosFewShotDir, construirBloqueDatosNegDir,
+  obtenerAnguloDir, obtenerAlternativaDir, obtenerObjecionesDir, obtenerBeneficiosDir,
+  APERTURAS_DIR_V2,
+} from '../../www/ia-nucleo-dir.js';
+
+// Y el asistente de respuesta legal. Es el que más gana con vivir en el
+// servidor: el contexto del contrato y de la normativa se corrige con
+// un despliegue en vez de con un APK.
+import { construirPromptLegal } from '../../www/ia-nucleo-legal.js';
+
+// Y los prompts de lectura por foto. Este es el único que NO llama a
+// Gemini: devuelve solo el texto del prompt y el teléfono hace la
+// llamada con la imagen. La foto no viaja hasta acá a propósito —
+// mandarla por una función que se corta a los 10 segundos habría
+// cambiado un problema por otro peor.
+import { PROMPTS_ESCANEO } from '../../www/ia-nucleo-escaneo.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -70,15 +106,37 @@ export function armarCobranza(entrada) {
   const o = entrada.opciones || {};
   const mem = entrada.memoria || {};
 
+  // LAS DOS PANTALLAS QUE ESCRIBEN AL CLIENTE COMPARTEN ESTE CAMINO.
+  //
+  //   'ficha' — el mensaje desde la ficha del cliente. La solución sale
+  //             del catálogo SOLUCIONES_IA que el gestor elige aparte,
+  //             el atraso viene en SEMANAS (dato de la app).
+  //   'v2'    — el panel de envío. Ahí no hay catálogo de soluciones: la
+  //             instrucción sale del OBJETIVO, y el atraso viene en DÍAS
+  //             porque el gestor lo lee de la pantalla del PAX.
+  //
+  // Se distinguen con un campo explícito y no adivinando por los datos
+  // que llegan: confundir días con semanas multiplica por siete el
+  // atraso que el modelo le describe al cliente, y eso sale en un
+  // mensaje real.
+  const variante = o.variante === 'v2' ? 'v2' : 'ficha';
+
   const sit = SITUACIONES_V2.find(x => x.v === o.etapa) || SITUACIONES_V2[0];
   const pres = PRESIONES_V2.find(x => x.v === o.tono) || PRESIONES_V2[1];
   const obj = OBJETIVOS_V2.find(x => x.v === o.objetivo) || OBJETIVOS_V2[0];
   const sol = SOLUCIONES_IA.find(x => x.v === o.solucion) || SOLUCIONES_IA[0];
 
+  // La solución: catálogo propio en 'ficha', derivada del objetivo en 'v2'.
+  const solucionObj = variante === 'v2'
+    ? { v: 'obj-' + obj.v, l: obj.l, instr: obj.solInstr }
+    : sol;
+
   // Longitud: las líneas exactas ganan sobre la extensión, igual que en
-  // el teléfono.
+  // el teléfono. Cada variante tiene su propio catálogo de extensiones.
   const lineas = Number(o.lineas) > 0 ? Math.round(Number(o.lineas)) : 0;
-  const ext = EXTENSIONES_IA.find(x => x.v === o.extension);
+  const catExt = variante === 'v2' ? EXTENSIONES_V2 : EXTENSIONES_IA;
+  const extPorDefecto = variante === 'v2' ? EXTENSIONES_V2[1] : null;
+  const ext = catExt.find(x => x.v === o.extension) || extPorDefecto;
   const extensionInstr = lineas
     ? `El mensaje debe tener exactamente ${lineas} línea${lineas === 1 ? '' : 's'} (ni más ni menos).`
     : `El mensaje debe tener ${ext ? ext.instr : '4 a 6 líneas'}.`;
@@ -89,9 +147,21 @@ export function armarCobranza(entrada) {
   const montoManual = Number(o.montoManual) > 0 ? Math.round(Number(o.montoManual)) : 0;
   const saldoNum = montoManual > 0 ? montoManual : calcularSaldoConvenioIA(cliente);
   const incluirMonto = !!o.incluirMonto;
-  // Las semanas de atraso nunca aplican en 'seguimiento': esa situación
-  // no afirma el impago, así que dar semanas se contradiría con ella.
-  const semanas = (o.etapa !== 'seguimiento' && Number(o.atraso) > 0)
+  // El atraso no aplica donde la situación no afirma el impago. Las dos
+  // pantallas trazan esa línea en distinto lugar y AQUÍ SE RESPETA CADA
+  // UNA en vez de unificarlas:
+  //
+  //   'ficha' excluye solo 'seguimiento'.
+  //   'v2'    excluye lo que su propia situación marca con diasOk:false
+  //           — que además de 'seguimiento' incluye 'promesa'.
+  //
+  // Unificarlas bajo diasOk se veía más limpio y era un cambio de
+  // conducta encubierto: los mensajes de promesa incumplida desde la
+  // ficha habrían dejado de decir las semanas de atraso, sin que nadie
+  // lo pidiera y sin aparecer en ninguna pantalla.
+  const unidadAtraso = variante === 'v2' ? 'dias' : 'semanas';
+  const aplicaAtraso = variante === 'v2' ? sit.diasOk !== false : o.etapa !== 'seguimiento';
+  const atraso = (aplicaAtraso && Number(o.atraso) > 0)
     ? Math.round(Number(o.atraso)) : 0;
 
   // La presión gobierna si el mensaje puede advertir algo. Cuando no
@@ -111,7 +181,7 @@ export function armarCobranza(entrada) {
   const systemPrompt = construirSystemPromptV2IA({
     etapaObj: { v: sit.v, l: sit.l, instr: typeof sit.instr === 'function' ? sit.instr() : sit.instr },
     tonoObj: { v: 'presion-' + pres.v, l: pres.l, instr: pres.tono },
-    solucionObj: sol,
+    solucionObj,
     extensionInstr,
     horaLimiteLinea: String(o.horaLimite || ''),
     nombreGestor: String(o.nombreGestor || ''),
@@ -131,9 +201,254 @@ export function armarCobranza(entrada) {
 
   const userPrompt = construirBloqueDatosIA(
     cliente, cuotaNum, saldoNum, String(o.telefono || ''),
-    String(o.nombreGestor || ''), incluirMonto, semanas
+    String(o.nombreGestor || ''), incluirMonto, atraso, unidadAtraso
   );
 
+  return { systemPrompt, userPrompt };
+}
+
+
+/**
+ * Arma los dos prompts del PANEL DE NEGOCIACIÓN (v2).
+ *
+ * Es otro mensaje, no una variante del de cobranza: postura de aliado,
+ * cero consecuencias, y un triaje A/B/C que decide qué está prohibido
+ * decir. Por eso tiene su propia función y su propio módulo.
+ *
+ * Lo que NO se decide aquí, igual que en cobranza: el perfil de pago y
+ * las dos memorias (anti-repetición y variedad) se calculan en el
+ * teléfono, que es el único que tiene el historial, y viajan ya
+ * resueltos. Si no vienen, el bloque simplemente no aparece.
+ */
+export function armarNegociacion(entrada) {
+  const cliente = entrada.cliente || {};
+  const o = entrada.opciones || {};
+  const mem = entrada.memoria || {};
+
+  const chip = RESPUESTAS_NEG2.find(x => x.v === o.respuesta) || RESPUESTAS_NEG2[0];
+  const extO = EXTENSIONES_NEGOCIACION_IA.find(e => e.v === o.extension) || EXTENSIONES_NEGOCIACION_IA[1];
+  const extensionInstr = `El mensaje debe tener ${extO.instr}.`;
+
+  const cuotaNum = Math.round(cliente.cuotaSemanal || 0);
+  // El saldo llega ya resuelto por fuente (app / PAX / sin): esa
+  // decisión mira el tipo de cliente y lo que el gestor tecleó, y vive
+  // en el teléfono. Aquí no se recalcula para no contradecirla.
+  const saldoNum = Number(o.montoManual) > 0 ? Math.round(Number(o.montoManual)) : 0;
+  const incluirMonto = !!o.incluirMonto && saldoNum > 0;
+
+  const detalle = String(o.detalle || '').trim();
+  const bloqueSituacion = chip.rama
+    ? construirBloqueRamaResueltaNeg(chip, detalle)
+    : (detalle ? construirBloqueExcusaNegociacionIA(detalle) : '');
+
+  // Caso A (afirma que ya pagó): no se ofrece nada. Pedirle un pago
+  // sería exigirle que pague dos veces.
+  const bloqueSalida = chip.rama === 'A'
+    ? ''
+    : construirBloqueMargenNeg(o.margen, o.ofertaPax);
+
+  const systemPrompt = construirSystemPromptNegV2({
+    bloqueSituacion,
+    bloqueSalida,
+    perfilPago: o.perfil == null ? null : o.perfil,
+    bloqueAvance: obtenerBloqueAvanceNegociacionIA(cliente, incluirMonto),
+    bloqueNoRepetir: String(mem.noRepetir || ''),
+    bloqueVariedad: String(mem.variedad || ''),
+    esqueleto: ESQUELETOS_NEG_IA[Math.floor(Math.random() * ESQUELETOS_NEG_IA.length)],
+    estiloApertura: estiloAleatorioIA(APERTURAS_ESTILO_NEG),
+    estiloCierre: estiloAleatorioIA(CIERRES_ESTILO_NEG),
+    extensionInstr,
+    incluirMonto,
+    rama: chip.rama,
+    bloqueFewShot: obtenerEjemploFewShotNegociacionIA(chip.rama === 'A' ? 'A' : (chip.rama ? 'BC' : undefined)),
+  });
+
+  const userPrompt = construirBloqueDatosNegociacionIA(cliente, cuotaNum, saldoNum, incluirMonto);
+
+  return { systemPrompt, userPrompt };
+}
+
+
+/**
+ * Arma el prompt de MENSAJES DIRECTOS (panel v2).
+ *
+ * Es el único de los cuatro que no devuelve `userPrompt`: manda
+ * `contents`, una conversación de varios turnos con los ejemplos
+ * few-shot. Por eso el handler distingue las dos formas — recortarlo a
+ * un solo turno le quitaría al modelo justamente lo que le enseña el
+ * registro.
+ *
+ * Las dos memorias (historial de la conversación y mensajes ya
+ * enviados) viven en el teléfono, atadas al número, y viajan resueltas.
+ */
+export function armarDirecto(entrada) {
+  const o = entrada.opciones || {};
+  const mem = entrada.memoria || {};
+  const nombre = String(o.nombre || '').trim();
+  const nombreGestor = String(o.nombreGestor || '').trim();
+
+  const esc = ESCENAS_DIR2.find(x => x.v === o.escena) || ESCENAS_DIR2[0];
+  const res = RESULTADOS_DIR2.find(x => x.v === o.resultado) || RESULTADOS_DIR2[0];
+  const pres = PRESIONES_V2.find(x => x.v === o.presion) || PRESIONES_V2[1];
+  const motivoObj = { v: 'escena-' + esc.v, l: esc.l, instr: esc.instr };
+  const tonoObj = { v: 'presion-' + pres.v, l: pres.l, instr: pres.tono };
+
+  // El resultado gobierna si hay oferta de dinero. 'conteste' y
+  // 'agendar' no la tienen: pedir cantidad ahí espanta a la persona, y
+  // esa decisión ya estaba tomada en el teléfono.
+  let solucionObj, alternativaInstr;
+  if (o.resultado === 'pago') {
+    solucionObj = SOLUCIONES_IA.find(x => x.v === 'abono') || SOLUCIONES_IA[0];
+    alternativaInstr = obtenerAlternativaDir('abono') || solucionObj.instr;
+  } else {
+    solucionObj = SOLUCIONES_IA[0];
+    alternativaInstr = '';
+  }
+
+  const ext = EXTENSIONES_IA.find(e => e.v === o.extension);
+  const extensionInstr = `El mensaje debe tener ${ext ? ext.instr : '4 a 6 líneas'}.`;
+
+  const monto = Number(o.monto) > 0 ? Math.round(Number(o.monto)) : 0;
+  const dias = Number(o.dias) > 0 ? Math.round(Number(o.dias)) : 0;
+  const datosPax = [];
+  if (monto) datosPax.push('monto_en_atraso: ' + monto);
+  if (dias) datosPax.push('dias_de_atraso: ' + dias);
+
+  const bloqueConsecuencias = pres.consecOn ? obtenerConsecuenciasIA('seguimiento') : '';
+
+  const systemPrompt = construirSystemPromptDirV2({
+    nombre, nombreGestor,
+    firmaTelLinea: String(o.firmaTel || ''),
+    escenaInstr: motivoObj.instr,
+    bloqueDestinatario: o.relacion === 'aval' ? BLOQUE_AVAL_DIR : '',
+    detalle: String(o.detalle || '').trim(),
+    bloqueDatosPax: datosPax.length ? ('[DATOS DEL PAX]\n' + datosPax.join('\n')) : '',
+    cierreResultado: res.cierre,
+    presionTono: tonoObj.instr,
+    bloqueConsecuencias,
+    extensionInstr,
+    esqueleto: ESQUELETOS_DIR[Math.floor(Math.random() * ESQUELETOS_DIR.length)],
+    estiloApertura: estiloAleatorioIA(APERTURAS_DIR_V2),
+    bloqueVariedad: String(mem.variedad || ''),
+    bloqueNoRepetir: String(mem.noRepetir || ''),
+    bloqueHistorial: String(mem.historial || ''),
+    bloqueMisMensajes: String(mem.misMensajes || ''),
+    objetivo: o.resultado,
+    anguloDir: obtenerAnguloDir(),
+    bloqueObjeciones: obtenerObjecionesDir(o.resultado),
+    bloqueBeneficios: obtenerBeneficiosDir(!!bloqueConsecuencias),
+  });
+
+  // El turno del usuario, en el mismo formato que los ejemplos, para
+  // que el modelo continúe el patrón.
+  const extLabel = (EXTENSIONES_IA.find(e => e.v === o.extension) || {}).l || 'normal';
+  const altLabel = (SOLUCIONES_IA.find(s2 => s2.v === (o.resultado === 'pago' ? 'abono' : 'auto')) || {}).l || 'automático';
+  const resumenCaso = `Genera el mensaje. (motivo: ${motivoObj.l.replace(/^[^\s]+\s/, '')}; tono ${tonoObj.v}; extensión: ${extLabel}; alternativa: ${String(altLabel).replace(/^[^\s]+\s/, '')}; cliente: ${nombre}${nombreGestor ? '; gestor: ' + nombreGestor : ''})`;
+
+  return { systemPrompt, contents: construirTurnosFewShotDir(resumenCaso), alternativaInstr };
+}
+
+/**
+ * Arma el prompt de NEGOCIACIÓN DIRECTA — la respuesta a lo que
+ * contestó un contacto que no está en la base.
+ *
+ * Reusa el system prompt de negociación completo, con dos diferencias
+ * que vienen del hecho de no haber cliente registrado: sin perfil de
+ * pago (no hay historial que calibrar), sin bloque de avance (no hay
+ * pagos que argumentar), y el triaje A/B/C lo resuelve el modelo porque
+ * no hay chips que lo fijen.
+ */
+export function armarNegociacionDirecta(entrada) {
+  const o = entrada.opciones || {};
+  const mem = entrada.memoria || {};
+  const nombre = String(o.nombre || '').trim();
+  const dijo = String(o.dijo || '').trim();
+
+  const extO = EXTENSIONES_NEGOCIACION_IA.find(e => e.v === o.extension) || EXTENSIONES_NEGOCIACION_IA[0];
+  const monto = Number(o.monto) > 0 ? Number(o.monto) : 0;
+  const incluirMonto = !!o.incluirMonto && monto > 0;
+
+  const systemPrompt = construirSystemPromptNegV2({
+    bloqueSituacion: construirBloqueExcusaNegociacionIA(dijo),
+    bloqueSalida: construirBloqueAlternativasNegociacionIA(),
+    perfilPago: '',
+    bloqueAvance: '',
+    bloqueNoRepetir: String(mem.noRepetir || ''),
+    bloqueVariedad: String(mem.variedad || ''),
+    esqueleto: ESQUELETOS_NEG_IA[Math.floor(Math.random() * ESQUELETOS_NEG_IA.length)],
+    estiloApertura: estiloAleatorioIA(APERTURAS_ESTILO_NEG),
+    estiloCierre: estiloAleatorioIA(CIERRES_ESTILO_NEG),
+    extensionInstr: `El mensaje debe tener ${extO.instr}.`,
+    incluirMonto,
+    rama: null,
+    bloqueFewShot: obtenerEjemploFewShotNegociacionIA(),
+    bloqueHistorial: String(mem.historial || ''),
+    bloqueHoy: bloqueHoyIA(),
+  });
+
+  return { systemPrompt, userPrompt: construirBloqueDatosNegDir(nombre, monto, incluirMonto) };
+}
+
+
+/**
+ * Arma el prompt de RESPUESTA LEGAL.
+ *
+ * Único de los cuatro que no separa system de usuario: es un solo
+ * bloque de texto, tal como lo armaba el teléfono. Por eso devuelve
+ * `prompt`, y el handler lo acomoda como un turno de usuario sin
+ * systemInstruction — cambiarle la forma aquí cambiaría el resultado.
+ */
+export function armarLegal(entrada) {
+  const o = entrada.opciones || {};
+  const prompt = construirPromptLegal({
+    mensajeCliente: String(o.mensajeCliente || '').trim(),
+    tonoInstr: String(o.tonoInstr || ''),
+    extensionInstr: String(o.extensionInstr || ''),
+    firmaTelLinea: String(o.firmaTelLinea || ''),
+  });
+  return { prompt, userPrompt: prompt, systemPrompt: '' };
+}
+
+
+/**
+ * Arma el prompt del CENTRO DE ENVÍO — los mensajes en tanda.
+ *
+ * Sexto y último. Es el que manda a varios clientes de un jalón, así
+ * que dejarlo fuera habría significado que una corrección legal
+ * aplicada a los otros cinco no llega justo al que más mensajes manda.
+ *
+ * El saldo se calcula aquí porque viene del convenio del propio cliente
+ * y la función tiene el objeto completo; el resto del panel viaja en
+ * `opciones`.
+ */
+export function armarSms(entrada) {
+  const cliente = entrada.cliente || {};
+  const o = entrada.opciones || {};
+
+  const etapaObj = ETAPAS_IA.find(e => e.v === o.etapa) || ETAPAS_IA[0];
+  const tonoObj = TONOS_IA.find(t => t.v === o.tono) || TONOS_IA[0];
+  const ext = EXTENSIONES_IA.find(e => e.v === o.extension) || EXTENSIONES_IA[0];
+
+  const cuotaNum = Math.round(cliente.cuotaSemanal || 0);
+  const saldoNum = calcularSaldoConvenioIA(cliente);
+  // La etapa manda sobre las cifras: 'seguimiento' y 'ultima' no
+  // afirman el impago, así que tampoco reciben el monto.
+  const incluirMonto = etapaObj.montoDefault;
+
+  const systemPrompt = construirSystemPromptSmsIA({
+    etapaObj, tonoObj,
+    extensionInstr: `El mensaje debe tener ${ext.instr}.`,
+    angulo: obtenerSemillaVariabilidadIA(o.etapa),
+    nombreGestor: String(o.nombreGestor || ''),
+    firmaTelLinea: String(o.firmaTel || ''),
+    bloqueConsecuencias: obtenerConsecuenciasIA(o.etapa),
+    bloqueArgumentos: obtenerArgumentosIA(),
+    bloqueFewShot: obtenerEjemploFewShotIA(o.etapa),
+  });
+
+  const userPrompt = construirBloqueDatosIA(
+    cliente, cuotaNum, saldoNum, '', String(o.nombreGestor || ''), incluirMonto
+  );
   return { systemPrompt, userPrompt };
 }
 
@@ -154,7 +469,7 @@ export function armarCobranza(entrada) {
  * El modelo se puede fijar desde la petición para poder probar otro sin
  * desplegar; si no viene, se usa el rápido.
  */
-async function llamarGemini(systemPrompt, userPrompt, apiKey, modeloPedido) {
+async function llamarGemini(systemPrompt, contenidos, apiKey, modeloPedido) {
   const modelo = modeloPedido || 'gemini-3.1-flash-lite-preview';
   try {
     const esGemini3 = modelo.startsWith('gemini-3');
@@ -168,8 +483,10 @@ async function llamarGemini(systemPrompt, userPrompt, apiKey, modeloPedido) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ parts: [{ text: userPrompt }] }],
+          // Respuesta legal manda todo en un solo bloque, sin
+          // systemInstruction. Ponerle uno vacío cambiaría el resultado.
+          ...(systemPrompt ? { systemInstruction: { parts: [{ text: systemPrompt }] } } : {}),
+          contents: contenidos,
           generationConfig: genCfg,
         }),
       }
@@ -197,14 +514,37 @@ export const handler = async (event) => {
     return responder(400, { error: { message: 'Falta el cliente.' } });
   }
 
+  // Qué mensaje se está armando. 'cobranza' es el de siempre y sigue
+  // siendo el valor por omisión: un APK viejo que no manda `tipo` tiene
+  // que seguir funcionando igual después de desplegar esto.
+  const ARMADORES = {
+    cobranza: armarCobranza,
+    negociacion: armarNegociacion,
+    directo: armarDirecto,
+    negociacionDirecta: armarNegociacionDirecta,
+    legal: armarLegal,
+    sms: armarSms,
+  };
+  const armador = ARMADORES[entrada.tipo] || armarCobranza;
+
   let prompts;
   try {
-    prompts = armarCobranza(entrada);
+    prompts = armador(entrada);
   } catch (e) {
     // Un fallo aquí NO debe dejar al gestor sin mensaje: el teléfono
     // conserva su propio camino y puede armarlo él mismo. Por eso se
     // devuelve el motivo en claro, para que el lado JS decida.
     return responder(500, { error: { message: 'No se pudo armar el prompt: ' + (e && e.message ? e.message : 'error desconocido') } });
+  }
+
+  // Lectura por foto: se devuelve el texto y ya. No hay llamada a
+  // Gemini desde aquí porque la imagen se quedó en el teléfono.
+  if (entrada.tipo === 'escaneo') {
+    const texto = PROMPTS_ESCANEO[entrada.cual];
+    if (!texto) {
+      return responder(400, { error: { message: 'Prompt de escaneo desconocido: ' + entrada.cual } });
+    }
+    return responder(200, { prompt: texto, cual: entrada.cual });
   }
 
   // solo_prompt: para diagnóstico y para comparar contra lo que arma el
@@ -219,7 +559,10 @@ export const handler = async (event) => {
     });
   }
 
-  const { json, modelo } = await llamarGemini(prompts.systemPrompt, prompts.userPrompt, apiKey, entrada.modelo);
+  // Mensajes Directos manda una conversación de varios turnos; los otros
+  // tres, un solo bloque de datos. Se respeta la forma que traiga cada uno.
+  const contenidos = prompts.contents || [{ parts: [{ text: prompts.userPrompt }] }];
+  const { json, modelo } = await llamarGemini(prompts.systemPrompt, contenidos, apiKey, entrada.modelo);
 
   // Los prompts viajan de vuelta SIEMPRE, con o sin error: la línea de
   // diagnóstico de la app los muestra, y sin ellos se perdería la única

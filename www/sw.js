@@ -1,4 +1,4 @@
-const CACHE = 'convau-v121-url-unica';
+const CACHE = 'convau-v129-hoy-agenda';
 // OJO: cache.addAll() es ATÓMICO. Si UN solo recurso devuelve 404, rechaza toda la promesa,
 // el service worker NO se instala y, sin service worker, Chrome no ofrece "Instalar aplicación"
 // sino solo "Agregar a pantalla de inicio" (un acceso directo).
@@ -14,11 +14,16 @@ const ASSETS = [
   './ia-shared.js',
   './ia-mensajes.js',
   './ia-nucleo.js',
+  './ia-nucleo-neg.js',
+  './ia-nucleo-dir.js',
+  './ia-nucleo-legal.js',
   './ia-negociacion.js',
   './ia-legal.js',
   './ia-directos.js',
   './centro-envio.js',
   './ia-guardrail.js',
+  './ia-campos.js',
+  './ia-nucleo-escaneo.js',
   './native.css',
   './fotos-cliente.js',
   './import-clientes.js',

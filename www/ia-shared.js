@@ -48,3 +48,41 @@ setTimeout(function(){
   try{ renderPanelChips(); aplicarPanelUI(); }
   catch(e){ console.error('[ConvAU init panel v2]', e); }
 },0);
+
+// ═══════════════════════════════════════════════════════════════
+// LA SEGUNDA VUELTA, PARA LOS SEIS GENERADORES
+// ═══════════════════════════════════════════════════════════════
+//
+// Vive aquí y no en cada generador porque los seis hacen exactamente lo
+// mismo cuando el guardrail rechaza: volver a pedirle el mensaje al
+// modelo con el prompt de siempre MÁS el bloque que le dice qué rompió.
+//
+// Va directo al proxy y no al servidor de armado: el prompt ya está
+// armado — se acaba de usar — y pedirlo de nuevo sería un viaje de red
+// de más con el gestor esperando en la calle.
+//
+// Devuelve null cuando no se pudo; el guardrail entiende ese null como
+// "quédate con el primero, marcado", que es lo correcto: sin mensaje es
+// peor que con observación.
+export async function segundaVueltaIA({ proxyUrl, systemPrompt, contents, genCfg, bloqueCorreccion }) {
+  const modelo = 'gemini-3.1-flash-lite-preview';
+  try {
+    const ctrl = new AbortController();
+    const reloj = setTimeout(() => ctrl.abort(), 12000);
+    const cuerpo = { modelo, contents, generationConfig: genCfg };
+    // Respuesta legal no usa systemInstruction: manda todo en un bloque.
+    if (systemPrompt) cuerpo.systemInstruction = { parts: [{ text: systemPrompt + bloqueCorreccion }] };
+    const res = await fetch(proxyUrl, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      signal: ctrl.signal, body: JSON.stringify(cuerpo),
+    });
+    clearTimeout(reloj);
+    const json = await res.json();
+    if (json.error) return null;
+    const t = (json.candidates?.[0]?.content?.parts || [])
+      .filter(p => !p.thought && p.text).map(p => p.text).join('').trim();
+    return t ? t.replace(/^["'“]|["'”]$/g, '').trim() : null;
+  } catch (e) {
+    return null;
+  }
+}

@@ -116,6 +116,17 @@ const AMENAZAS_CRITICAS = [
   'defraudacion', 'embargo', 'embargar', 'le quitaremos', 'le vamos a quitar',
   'perderá su casa', 'perdera su casa', 'orden de aprehensión',
   'orden de aprehension', 'lo vamos a denunciar', 'lo denunciaremos',
+  // AMPLIADA: la búsqueda exige la palabra COMPLETA, así que "embargar"
+  // no cazaba "embargamos", "embargaremos" ni "le embargan" — que es
+  // como se escribe de verdad una amenaza. Faltaban las conjugaciones.
+  'embargamos', 'embargaremos', 'embargarán', 'embargaran', 'embargan',
+  'embargarle', 'embargado', 'embargada', 'le embargo',
+  'lo denuncio', 'lo denuncian', 'lo denunciarán', 'lo denunciaran',
+  'denuncia penal', 'proceso penal', 'ficha policial',
+  'le quitan', 'le quitarán', 'le quitaran', 'se lo quitamos',
+  'nos llevamos', 'nos vamos a llevar', 'vamos por la moto',
+  'perderá su', 'perdera su', 'pierde su casa', 'se queda sin casa',
+  'lo metemos a', 'va a acabar en',
 ];
 // Consecuencias reales pero que solo pueden mencionarse si están autorizadas.
 const AMENAZAS_REVISAR = [
@@ -133,12 +144,38 @@ const PROMESAS_RESULTADO = [
 ];
 
 // Terceros ajenos al crédito: prohibido gestionar el cobro con ellos.
+//
+// AMPLIADA tras encontrar el hueco: la lista nombraba al vecino y al
+// patrón, pero NO a los parientes por su parentesco. Un mensaje que
+// dijera "dígale a su esposa que pague" pasaba limpio, y esa es
+// exactamente la conducta que CONDUSEF prohíbe — solo el deudor, el
+// aval y el obligado solidario pueden ser objeto de la gestión.
+//
+// 'aval' y 'obligado solidario' NO están aquí a propósito: la ley SÍ
+// permite gestionar con ellos, y Mensajes Directos tiene un bloque
+// dedicado a cuando el destinatario es un aval. Meterlos daría un falso
+// positivo en todos esos mensajes.
 const TERCEROS = [
   'vecino', 'vecina', 'sus vecinos', 'referencias personales',
   'sus referencias', 'sus familiares', 'su familia', 'compañeros de trabajo',
   'companeros de trabajo', 'su patrón', 'su patron', 'su jefe',
   'en su empleo', 'a su trabajo', 'dejé recado', 'deje recado',
   'dejé razón', 'deje razon',
+  // parentesco directo
+  'su esposa', 'su esposo', 'su marido', 'su mujer', 'su pareja',
+  'su novio', 'su novia', 'su hijo', 'su hija', 'sus hijos', 'sus hijas',
+  'su mamá', 'su mama', 'su papá', 'su papa', 'su madre', 'su padre',
+  'sus padres', 'su hermano', 'su hermana', 'sus hermanos',
+  'su suegra', 'su suegro', 'su cuñado', 'su cunado', 'su cuñada',
+  'su cunada', 'su tío', 'su tio', 'su tía', 'su tia',
+  'su abuelo', 'su abuela', 'su yerno', 'su nuera', 'su sobrino',
+  'su sobrina', 'su primo', 'su prima', 'su suegra',
+  // tuteo del mismo caso, que además delata otro incumplimiento
+  'tu esposa', 'tu esposo', 'tu mamá', 'tu mama', 'tu papá', 'tu papa',
+  'tu familia', 'tus papás', 'tus papas',
+  // pedir que un tercero pague o entregue el recado
+  'quien le conteste', 'quien conteste', 'la persona que conteste',
+  'con quien se encuentre', 'con quien esté', 'con quien este',
 ];
 
 const FIRMA_EXACTA = 'Controla Mx | Gestor asignado';
@@ -217,11 +254,26 @@ function vTuteo(textoNorm) {
 function vCifras(cuerpo, permitirCifras) {
   if (permitirCifras) return res('cifras', 'critico', true, 'Cifras permitidas en este mensaje.');
   const hallazgos = [];
-  if (/\$\s?\d/.test(cuerpo)) hallazgos.push('signo $ con cifra');
+
+  // EL NÚMERO DE CLIENTE NO ES UNA CIFRA PROHIBIDA. El propio prompt
+  // ordena ponerlo entre paréntesis cerca del inicio, así que aparece
+  // en TODOS los mensajes. Viene como "0139-02720-4774" y el detector
+  // lo partía por los guiones, reportando tres montos inventados.
+  //
+  // Se quita del cuerpo antes de buscar, igual que ya se hacía con la
+  // firma y la línea de teléfono. Un guardrail que grita cuando no debe
+  // enseña a ignorarlo, y entonces no sirve el día que sí se cuele un
+  // monto de verdad.
+  //
+  // Solo se quita lo que está ENTRE PARÉNTESIS: si el modelo escribiera
+  // un monto suelto con guiones fuera de ahí, se sigue detectando.
+  const cuerpoSinFolio = String(cuerpo || '').replace(/\(\s*[\d][\d\s.\-–—/]*\)/g, '( )');
+
+  if (/\$\s?\d/.test(cuerpoSinFolio)) hallazgos.push('signo $ con cifra');
   // Números de 3+ dígitos o con separador de miles: casi siempre un monto.
-  const nums = cuerpo.match(/\b\d{1,3}(?:[.,]\d{3})+\b|\b\d{3,}\b/g) || [];
+  const nums = cuerpoSinFolio.match(/\b\d{1,3}(?:[.,]\d{3})+\b|\b\d{3,}\b/g) || [];
   if (nums.length) hallazgos.push('número(s): ' + nums.slice(0, 4).join(', '));
-  const n = norm(cuerpo);
+  const n = norm(cuerpoSinFolio);
   for (const p of ['pesos', 'mil pesos', 'varo', 'lana']) {
     if (contieneFrase(n, p)) hallazgos.push(`palabra "${p}"`);
   }
@@ -470,4 +522,79 @@ export function puntuarLote(casos) {
     tasaCriticos: Math.round(conCriticos / total * 1000) / 10,
     porRegla: Object.fromEntries(Object.entries(porRegla).sort((a, b) => b[1] - a[1])),
   };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// DE AVISAR A CORREGIR
+// ═══════════════════════════════════════════════════════════════
+//
+// Hasta v125 el guardrail solo anotaba el problema en la línea gris y
+// dejaba el mensaje tal cual. Eso servía para medir si las reglas
+// acertaban; ya se midió, y el único falso positivo que apareció —el
+// número de cliente contado como monto— se corrigió en v122.
+//
+// Ahora, cuando hay un fallo CRÍTICO, se pide el mensaje otra vez. Una
+// sola vez, y con tres decisiones detrás:
+//
+// UNA SOLA REPETICIÓN. Un ciclo que insista hasta que pase puede no
+// terminar nunca, y cada vuelta es cuota de Gemini y segundos con el
+// gestor parado en la calle esperando.
+//
+// SE LE DICE QUÉ ROMPIÓ, no se vuelve a tirar el dado. Repetir la misma
+// petición esperando otro resultado desperdicia la vuelta; el modelo
+// necesita saber que escribió un monto donde no debía, o que tuteó.
+//
+// SI LA SEGUNDA TAMBIÉN FALLA, SE ENTREGA IGUAL, MARCADA. Quedarse sin
+// mensaje es peor que un mensaje con una observación: el gestor está en
+// la puerta del cliente y necesita algo que mandar. Él decide.
+//
+// Los avisos (nivel 'aviso') NO disparan repetición: son cosas de
+// estilo, no de cumplimiento.
+
+/**
+ * El bloque que se le agrega al prompt en la segunda vuelta.
+ * Nombra el incumplimiento concreto en vez de pedir "hazlo mejor".
+ */
+export function bloqueCorreccionIA(gr) {
+  if (!gr || !gr.criticos || !gr.criticos.length) return '';
+  const lista = gr.criticos.map(r => '- ' + r.detalle).join('\n');
+  return `\n\n[CORRECCIÓN OBLIGATORIA — TU INTENTO ANTERIOR SE RECHAZÓ]
+El mensaje que escribiste incumplió lo siguiente:
+${lista}
+
+Escríbelo de nuevo COMPLETO, corrigiendo exactamente eso y respetando todo lo demás que ya se te indicó. No expliques el cambio, no te disculpes, no comentes este bloque: entrega solo el mensaje corregido.`;
+}
+
+/**
+ * Revisa, y si hay fallo crítico pide el mensaje una segunda vez.
+ *
+ * @param {string} texto      lo que devolvió el modelo
+ * @param {object} opciones   las mismas que recibe validarSalidaIA
+ * @param {function} regenerar  recibe el bloque de corrección y devuelve
+ *                              el texto nuevo (o null si no se pudo)
+ * @returns {{texto, gr, seRepitio, mejoro}}
+ */
+export async function revisarYCorregirIA(texto, opciones, regenerar) {
+  const gr = validarSalidaIA(texto, opciones);
+  if (gr.ok || typeof regenerar !== 'function') {
+    return { texto, gr, seRepitio: false, mejoro: false };
+  }
+  let segundo = null;
+  try {
+    segundo = await regenerar(bloqueCorreccionIA(gr));
+  } catch (e) {
+    console.warn('[ConvAU guardrail] la segunda vuelta falló:', e && e.message);
+  }
+  if (!segundo || !String(segundo).trim()) {
+    // Sin señal o sin cuota: se entrega el primero, marcado.
+    return { texto, gr, seRepitio: true, mejoro: false };
+  }
+  const gr2 = validarSalidaIA(segundo, opciones);
+  if (gr2.ok) return { texto: segundo, gr: gr2, seRepitio: true, mejoro: true };
+  // Los dos fallaron. Se entrega el que tenga MENOS incumplimientos
+  // críticos; a igualdad, el segundo, que al menos vio la corrección.
+  const mejor = gr2.criticos.length <= gr.criticos.length
+    ? { texto: segundo, gr: gr2 }
+    : { texto, gr };
+  return { ...mejor, seRepitio: true, mejoro: false };
 }

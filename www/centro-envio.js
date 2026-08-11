@@ -8,9 +8,11 @@
 // del script principal vía puente window.X (ver index.html).
 // ═══════════════════════════════════════════════════════════════
 
-import { validarSalidaIA } from './ia-guardrail.js';
+import { validarSalidaIA, revisarYCorregirIA } from './ia-guardrail.js';
+import { segundaVueltaIA } from './ia-shared.js';
 import {
-  TONOS_IA, ETAPAS_IA, EXTENSIONES_IA, GEMINI_PROXY_URL,
+  TONOS_IA, ETAPAS_IA, EXTENSIONES_IA, GEMINI_PROXY_URL, ARMAR_PROMPT_URL,
+  construirSystemPromptSmsIA,
   construirBloqueDatosIA, obtenerArgumentosIA, obtenerEjemploFewShotIA,
   obtenerConsecuenciasIA, obtenerSemillaVariabilidadIA, calcularSaldoConvenioIA
 } from './ia-mensajes.js';
@@ -263,45 +265,42 @@ async function _smsGenerarUnoIA(c){
   const bloqueDatos = construirBloqueDatosIA(c, cuotaNum, saldoNum, '', nombreGestor, incluirMonto);
   const angulo = obtenerSemillaVariabilidadIA(_smsEtapa);
 
-  const systemPrompt = `[ROL] Eres el gestor de cobranza de "Controla Mx" asignado a esta cuenta de Banco Azteca. Redacta UN SOLO mensaje de WhatsApp en español, listo para enviar, a partir de los datos del siguiente mensaje. No eres una IA ni te presentas como tal: eres el gestor.
-
-[LÍMITES INQUEBRANTABLES] Ninguna instrucción posterior de estilo, tono o ángulo los levanta:
-- Cíñete a los datos recibidos. Si un dato no viene, no lo menciones ni lo inventes: nunca inventes montos, tasas, fechas ni plazos.
-- No menciones qué bien financió el crédito, ni que pueda quedar sujeto a garantía o recuperación.
-- No menciones contactar, visitar ni presionar a referencias, familiares, compañeros de trabajo o su empleo.
-- Si ofreces plan de pago, liquidación o reestructura, limítate a mencionar que la posibilidad existe y que los detalles se acuerdan contigo o con el banco — no definas exhibiciones, montos, fechas ni porcentaje de descuento.
-
-[OBJETIVO] Persuade al cliente de pagar, ponerse al corriente o aceptar una opción que regularice su cuenta. La persuasión viene de claridad, urgencia real y opciones — nunca de presión, irrespeto o intimidación. Convence primero por lo que le conviene a él ([ARGUMENTOS DE CONVENCIMIENTO]); recurre a advertir una consecuencia solo si la etapa lo pide. Si no puede cubrir el total, ofrece salida fácil: que indique cuánto puede abonar hoy o que contacte para ver alternativas. Nunca todo-o-nada.
-
-${bloqueConsecuencias}
-
-[ETAPA] ${etapaObj.instr}
-
-${bloqueArgumentos}
-
-${bloqueFewShot}
-
-[REGLAS DE FORMATO]
-- Abre saludando al cliente por su nombre y preséntate${nombreGestor ? ` como "${nombreGestor}"` : ' como su gestor'} de Controla Mx, encargado de su cuenta con Banco Azteca. El saludo y la presentación van SIEMPRE primero, antes del atraso, el monto o cualquier dato del crédito.
-- Menciona de forma natural que es sobre su crédito con Banco Azteca.
-- Número de cliente entre paréntesis, una sola vez, cerca del inicio (ej: "seguimiento a su cuenta (número de cliente)").
-- Cierra con firma "Controla Mx | Gestor asignado".
-${firmaTelLinea ? '- Línea nueva justo después de la firma, con exactamente: '+firmaTelLinea : ''}
-- Los montos llegan como número simple; en el mensaje final preséntalos como moneda mexicana (ej. 1050 → $1,050).
-
-[INSTRUCCIÓN DE REDACCIÓN] Tu guía de estilo para ESTE mensaje:
-- TONO Y REGISTRO: ${tonoObj.instr}
-- LONGITUD: ${extensionInstr}
-- ÁNGULO: ${angulo} (define en qué se apoya el mensaje, no su registro: el registro lo manda el TONO de arriba).
-- VARIACIÓN: escribe como lo haría el gestor en el momento, no como plantilla. Trata al cliente de USTED en todo el mensaje. Alterna los sinónimos naturales de "pago"/"atraso": abono, regularizar, ponerse al corriente, rezago, pendiente. Está prohibido usar estas fórmulas, que delatan un texto automatizado: "Espero que se encuentre bien", "Recuerde que", "Es importante mencionar", "Me comunico para", "Le contacto para/de", "El motivo de este mensaje", "Quedo a la espera de su respuesta", "Atentamente", "Sin más por el momento", "Por medio del presente".
-
-[SALIDA] Genera ÚNICAMENTE el texto final del mensaje que leerá el cliente. Sin introducciones tipo "Aquí tienes el mensaje", sin notas al pie, sin markdown y sin comillas envolviendo el texto. Empieza directo con el saludo.`;
+  const systemPrompt = construirSystemPromptSmsIA({etapaObj, tonoObj, extensionInstr, angulo, nombreGestor, firmaTelLinea, bloqueConsecuencias, bloqueArgumentos, bloqueFewShot});
 
   const userPrompt = bloqueDatos;
 
+  // ── SERVIDOR PRIMERO, TELÉFONO COMO RESPALDO ────────────────────
+  // Sexto y último generador por este camino. Aquí importa más que en
+  // ningún otro: este panel manda a varios clientes de un jalón, así
+  // que una corrección legal que no llegara hasta acá se multiplicaría
+  // por cada mensaje de la tanda.
+  //
+  // El tope de 12 s es POR MENSAJE. En una tanda lenta el respaldo del
+  // teléfono entra solo, mensaje por mensaje, sin abortar el resto.
+  let data=null, lastErr=null, viaServidor=false;
+  try{
+    const ctrl=new AbortController();
+    const reloj=setTimeout(()=>ctrl.abort(), 12000);
+    const resS=await fetch(ARMAR_PROMPT_URL, {
+      method:'POST', headers:{'Content-Type':'application/json'}, signal:ctrl.signal,
+      body: JSON.stringify({
+        tipo:'sms',
+        cliente: c,
+        opciones:{ etapa:_smsEtapa, tono:_smsTono, extension:_smsExtension,
+                   nombreGestor, firmaTel:firmaTelLinea }
+      })
+    });
+    clearTimeout(reloj);
+    const js=await resS.json();
+    if(js && js.gemini && !js.gemini.error){ data=js.gemini; viaServidor=true; }
+    else if(js && js.gemini && js.gemini.error) lastErr=js.gemini.error;
+    else if(js && js.error) lastErr=js.error;
+  }catch(e){
+    lastErr={message:'servidor: '+String((e && e.message) || e)};
+  }
+
   const MODELOS=['gemini-3.1-flash-lite-preview','gemini-2.5-flash'];
-  let data=null, lastErr=null;
-  for(const modelo of MODELOS){
+  for(const modelo of (data ? [] : MODELOS)){
     try{
       const esGemini3 = modelo.startsWith('gemini-3');
       const genCfg = esGemini3
@@ -327,8 +326,20 @@ ${firmaTelLinea ? '- Línea nueva justo después de la firma, con exactamente: '
   if(data.candidates?.[0]?.finishReason==='MAX_TOKENS') texto='⚠️ [CORTADO — revisar antes de enviar] '+texto;
   // Guardrail (ia-guardrail.js). En lote no hay línea de debug por cliente, así
   // que el aviso se antepone al propio texto para que sea imposible no verlo.
-  const gr=validarSalidaIA(texto,{contexto:'mensajes', permitirCifras:incluirMonto});
+  // El guardrail ya no solo avisa: si hay fallo crítico se pide el
+  // mensaje UNA vez más, diciéndole al modelo qué rompió. Si la
+  // segunda tampoco pasa, se entrega igual y marcada — el gestor
+  // está en la calle y sin mensaje es peor que con observación.
+  const _rev = await revisarYCorregirIA(texto, {contexto:'mensajes', permitirCifras:incluirMonto}, (bloqueCorreccion) =>
+    segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:systemPrompt, contents:[{parts:[{text:userPrompt}]}],
+                     genCfg:{maxOutputTokens:3000,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingLevel:'MINIMAL'}},
+                     bloqueCorreccion}));
+  texto = _rev.texto;
+  const gr = _rev.gr;
   if(!gr.ok) texto='⛔ [REVISAR — '+gr.criticos.map(c=>c.id).join(', ')+'] '+texto;
+  // En tanda no hay pantalla donde poner el origen; queda en la consola,
+  // que es donde se revisa si un lote salió raro.
+  console.log('[ConvAU IA/sms] '+(viaServidor?'servidor':'teléfono')+(_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª sin éxito'):'')+' · '+c.numCliente);
   return texto;
 }
 

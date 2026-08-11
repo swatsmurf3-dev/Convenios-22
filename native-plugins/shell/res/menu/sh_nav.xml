@@ -15,11 +15,25 @@
      Su lugar lo toma "Mensajes", que sí es un destino y que hasta hoy
      vivía escondido dentro de Ajustes: Centro de envío, mensaje a un
      número libre, asistente de respuesta, plantillas y firma. Mandar
-     los mensajes del día es trabajo diario, no configuración. -->
+     los mensajes del día es trabajo diario, no configuración.
+
+     "Agenda" TAMBIÉN SALIÓ, por la misma regla y por una razón más
+     fuerte: no era otro lugar. Era el MISMO lugar —la lista de un
+     día— con otro día seleccionado. Tenerla aparte obligaba a salir
+     de Hoy para ver el martes y volver para ver hoy. Ahora la franja
+     de 14 días vive dentro de Hoy, con el día de hoy marcado al
+     abrir: quien solo quiere su día no nota el cambio.
+
+     La rejilla del MES sigue existiendo como pantalla, y se abre
+     desde el menú de la barra superior de Hoy. Mirar el mes completo
+     es una tarea puntual, no un lugar donde se vive.
+
+     Quedan CUATRO destinos. Cuatro pestañas también se tocan mejor:
+     cada una gana ancho, y en la barra inferior el ancho es lo que
+     evita el toque equivocado caminando. -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@+id/shTabHoy"     android:icon="@drawable/sh_ic_hoy"     android:title="Hoy" />
     <item android:id="@+id/shTabCartera" android:icon="@drawable/sh_ic_cartera" android:title="Cartera" />
     <item android:id="@+id/shTabMensajes" android:icon="@drawable/sh_ic_mensajes" android:title="Mensajes" />
-    <item android:id="@+id/shTabAgenda"  android:icon="@drawable/sh_ic_agenda"  android:title="Agenda" />
     <item android:id="@+id/shTabAjustes" android:icon="@drawable/sh_ic_ajustes" android:title="Ajustes" />
 </menu>

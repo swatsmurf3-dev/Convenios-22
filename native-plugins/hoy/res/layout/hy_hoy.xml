@@ -242,6 +242,80 @@
                         android:imeOptions="actionSearch"
                         android:maxLines="1" />
                 </com.google.android.material.textfield.TextInputLayout>
+
+                <!-- ── FRANJA DE 14 DÍAS ─────────────────────────────
+                     Viene de Agenda, que dejó de ser pestaña. La razón
+                     es la regla que ya rige esta barra: una pestaña es
+                     un LUGAR al que vuelves, no algo que HACES. Y
+                     "Agenda" no era otro lugar — era el MISMO lugar
+                     (la lista de un día) con otro día seleccionado.
+                     Tener dos pestañas para eso obligaba a salir de
+                     Hoy para ver el martes y volver para ver hoy.
+
+                     Hoy queda con el día de hoy seleccionado al abrir,
+                     así que quien solo quiere su día no nota el cambio.
+                     La rejilla del MES sí sigue siendo pantalla aparte,
+                     y por lo mismo: mirar el mes completo es una tarea
+                     puntual, no un lugar donde se vive. Se abre desde
+                     el menú de esta barra. -->
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/hyFranja"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:clipToPadding="false"
+                    android:orientation="horizontal"
+                    android:scrollbars="none" />
+
+                <!-- Mover la franja de semana en semana. "Hoy" vuelve
+                     al día de hoy desde donde sea que te hayas ido. -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layout_marginTop="4dp">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/hySemanaAnterior"
+                        style="@style/Widget.ConvAU.Button.Texto"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:minWidth="48dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="‹ Semana" />
+
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/hyBtnHoy"
+                        style="@style/Widget.ConvAU.Button.Texto"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:minWidth="48dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="Hoy" />
+
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/hySemanaSiguiente"
+                        style="@style/Widget.ConvAU.Button.Texto"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:minWidth="48dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="Semana ›" />
+                </LinearLayout>
             </LinearLayout>
 
             <com.google.android.material.appbar.MaterialToolbar
@@ -251,6 +325,7 @@
                 app:layout_collapseMode="pin"
                 app:title="Hoy"
                 app:titleTextColor="@color/cau_on_surface"
+                app:menu="@menu/hy_menu_hoy"
                 android:background="@android:color/transparent" />
         </com.google.android.material.appbar.CollapsingToolbarLayout>
 

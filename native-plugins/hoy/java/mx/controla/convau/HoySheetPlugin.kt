@@ -124,7 +124,8 @@ class HoySheetPlugin : Plugin() {
                 cabeceraJson,
                 call.getString("seccionesJson") ?: "[]",
                 call.getString("vacioJson") ?: "",
-                call.getString("textoMas") ?: ""
+                call.getString("textoMas") ?: "",
+                call.getString("franjaJson") ?: "[]"
             )
             call.resolve()
             return
@@ -135,7 +136,10 @@ class HoySheetPlugin : Plugin() {
             cabeceraJson = cabeceraJson,
             seccionesJson = call.getString("seccionesJson") ?: "[]",
             vacioJson = call.getString("vacioJson") ?: "",
-            textoMas = call.getString("textoMas") ?: ""
+            textoMas = call.getString("textoMas") ?: "",
+            // "[]" y no null: una franja ausente debe pintar vacío, no
+            // reventar. Un APK que aún no mande el campo sigue abriendo.
+            franjaJson = call.getString("franjaJson") ?: "[]"
         )
         val intent = Intent(act, HoySheet::class.java).apply {
         }
@@ -159,7 +163,8 @@ class HoySheetPlugin : Plugin() {
             cabeceraJson,
             call.getString("seccionesJson") ?: "[]",
             call.getString("vacioJson") ?: "",
-            call.getString("textoMas") ?: ""
+            call.getString("textoMas") ?: "",
+            call.getString("franjaJson") ?: "[]"
         )
         call.resolve()
     }

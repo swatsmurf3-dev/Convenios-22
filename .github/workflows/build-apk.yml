@@ -664,22 +664,31 @@ jobs:
       # migración por impacto visual (la que se abre todos los días).
       # 3 archivos Kotlin (HoySheet, el plugin, y HoyAdapter con los 5
       # tipos de fila), 5 layouts (pantalla + sección + zona + boleto +
-      # vacío + "ver más") y 14 drawables. Sin carpeta menu propia.
-      - name: Copiar Hoy nativa (encabezado colapsable + tarjeta boleto + plugin)
+      # vacío + "ver más") y 14 drawables.
+      #
+      # AHORA SÍ tiene carpeta menu: con la fusión de Agenda, la barra
+      # superior de Hoy ganó "Ver el mes" e "Historial de rutas". Sin
+      # esta copia, Gradle falla con "resource menu/hy_menu_hoy not
+      # found" — el mismo modo de fallo que ya costó builds cuando los
+      # layouts llegaban pero sus recursos no.
+      - name: Copiar Hoy nativa (encabezado colapsable + tarjeta boleto + franja 14 días + plugin)
         run: |
           cp native-plugins/hoy/java/mx/controla/convau/HoySheet.kt \
              native-plugins/hoy/java/mx/controla/convau/HoySheetPlugin.kt \
              native-plugins/hoy/java/mx/controla/convau/HoyAdapter.kt \
              android/app/src/main/java/mx/controla/convau/
-          mkdir -p android/app/src/main/res/layout android/app/src/main/res/drawable
+          mkdir -p android/app/src/main/res/layout android/app/src/main/res/drawable android/app/src/main/res/menu
           cp native-plugins/hoy/res/layout/*.xml android/app/src/main/res/layout/
           cp native-plugins/hoy/res/drawable/*.xml android/app/src/main/res/drawable/
+          cp native-plugins/hoy/res/menu/*.xml android/app/src/main/res/menu/
           echo "Archivos Kotlin de Hoy copiados:"
           ls android/app/src/main/java/mx/controla/convau/Hoy*.kt
           echo "Layouts de Hoy copiados:"
           ls android/app/src/main/res/layout/hy_*.xml
           echo "Drawables de Hoy copiados:"
           ls android/app/src/main/res/drawable/hy_*.xml
+          echo "Menú de Hoy copiado:"
+          ls android/app/src/main/res/menu/hy_*.xml
 
       # Quinta pieza nativa de la migración: Cartera, fusión de
       # Dashboard + Clientes. 4 archivos Kotlin (CarteraSheet, el
