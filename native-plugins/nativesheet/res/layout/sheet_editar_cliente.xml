@@ -208,10 +208,9 @@
             android:inputType="text"
             android:layout_marginBottom="22dp" />
 
-        <Button
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnGuardarEdicion"
             style="@style/Widget.AppCompat.Button"
-            android:backgroundTint="@android:color/transparent"
             android:layout_width="match_parent"
             android:layout_height="52dp"
             android:background="@drawable/ns_bg_btn_exito"

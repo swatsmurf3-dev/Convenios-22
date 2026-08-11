@@ -135,15 +135,6 @@ class HoySheet : AppCompatActivity() {
         setTheme(R.style.Theme_ConvAU)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.hy_hoy)
-        // Bordes del sistema — ver Bordes.kt. Arriba no va nada: el
-        // AppBarLayout de hy_hoy lleva fitsSystemWindows y ya baja el
-        // boleto del día lo que mide la barra de estado.
-        Bordes.aplicar(
-            this,
-            abajo = listOf(findViewById<View>(R.id.shellNav)),
-            conTeclado = listOf(findViewById<View>(R.id.hyLista)),
-            margenAbajo = listOf(findViewById<View>(R.id.hyFabNuevo))
-        )
         instanciaAbierta = this
 
         diaNombre = findViewById(R.id.hyDiaNombre)

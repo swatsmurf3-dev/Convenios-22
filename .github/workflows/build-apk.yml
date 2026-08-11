@@ -773,7 +773,9 @@ jobs:
           # 1.8.0 es la versión confirmada (log de error real de otro
           # proyecto, mismo mensaje de Gradle) que exige API 34 — no 35 —
           # así que cumple con margen, no al límite exacto.
-          ACTIVITY_VERSION = '1.8.0'
+          # Ya se puede: el paso "Subir compileSdk a 35" cumple el
+          # requisito que hizo fallar la build 10-ago-C.
+          ACTIVITY_VERSION = '1.10.0'
           # Mapa de la pantalla Ruta. A diferencia de ConstraintLayout
           # (que llega gratis como dependencia transitiva de Material
           # Components — verificado contra el .pom oficial, no una
@@ -1031,6 +1033,73 @@ jobs:
                   print(f'minSdkVersion (variables.gradle): también subido, por si algo más lo lee')
               else:
                   print('minSdkVersion (variables.gradle): sin cambios (no coincidió el patrón o ya bastaba)')
+          PYEOF
+
+      # ── compileSdk 35 — SIN tocar targetSdk ─────────────────────────
+      # DISTINCIÓN QUE IMPORTA, porque confundirlas cuesta una build:
+      #   · compileSdk = contra qué versión de la API se COMPILA. Solo
+      #     habilita clases y atributos nuevos. No cambia en nada cómo
+      #     se comporta la app instalada.
+      #   · targetSdk = con qué comportamientos del sistema corre la app
+      #     ya instalada. Subirlo a 35 ACTIVA el borde a borde forzado,
+      #     que es exactamente lo que subió el menú a media pantalla en
+      #     v132 y hubo que revertir en v135. Se queda en 34.
+      #
+      # Lo único que se gana aquí es poder usar dependencias que exigen
+      # compilar contra 35 (activity-ktx 1.10.0), sin cambiar ni un
+      # comportamiento en el teléfono.
+      #
+      # Doble mecanismo, igual que minSdkVersion: el bloque añadido a
+      # app/build.gradle es el que manda, y variables.gradle se sube
+      # además por si algo más lo lee. Se hace en un paso propio y no
+      # dentro del de dependencias porque, si android-35 no estuviera en
+      # el runner, quiero ver EXACTAMENTE aquí el fallo.
+      - name: Subir compileSdk a 35 (targetSdk se queda en 34)
+        run: |
+          python3 << 'PYEOF'
+          import re
+          COMPILE = 35
+          TARGET_FIJO = 34
+          MARCA = '// [ConvAU] compileSdk forzado — ver build-apk.yml'
+
+          p = 'android/app/build.gradle'
+          try:
+              s = open(p, encoding='utf-8').read()
+          except Exception as e:
+              print(f'compileSdk: omitido, no se pudo leer {p} ->', e)
+          else:
+              if MARCA in s:
+                  print('compileSdk: el bloque forzado ya estaba agregado')
+              else:
+                  bloque = (
+                      f'\n{MARCA}\n'
+                      'android {\n'
+                      f'    compileSdk {COMPILE}\n'
+                      '    defaultConfig {\n'
+                      f'        targetSdkVersion {TARGET_FIJO}\n'
+                      '    }\n'
+                      '}\n'
+                  )
+                  open(p, 'a', encoding='utf-8').write(bloque)
+                  print(f'compileSdk: forzado a {COMPILE}, targetSdk clavado en {TARGET_FIJO}')
+
+          p2 = 'android/variables.gradle'
+          try:
+              s2 = open(p2, encoding='utf-8').read()
+          except Exception as e:
+              print('compileSdk (variables.gradle): omitido ->', e)
+          else:
+              m = re.search(r'compileSdkVersion\s*=\s*(\d+)', s2)
+              if m and int(m.group(1)) < COMPILE:
+                  s2 = s2[:m.start()] + f'compileSdkVersion = {COMPILE}' + s2[m.end():]
+                  open(p2, 'w', encoding='utf-8').write(s2)
+                  print('compileSdk (variables.gradle): también subido')
+              else:
+                  print('compileSdk (variables.gradle): sin cambios')
+
+              m2 = re.search(r'targetSdkVersion\s*=\s*(\d+)', s2)
+              if m2:
+                  print(f'targetSdkVersion en variables.gradle: {m2.group(1)} (se deja como está)')
           PYEOF
 
       # ── FIREBASE NATIVO — primer tramo de la migración fuera del

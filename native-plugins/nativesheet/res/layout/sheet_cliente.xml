@@ -280,14 +280,13 @@
 
         <!-- Registrar cobro — la acción principal en campo. Oculto en
              clientes de ruta o ya liquidados, igual que en la ficha HTML. -->
-        <Button
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnRegistrarCobro"
             style="@style/Widget.AppCompat.Button"
             android:layout_width="match_parent"
             android:layout_height="52dp"
             android:layout_marginTop="18dp"
             android:background="@drawable/ns_bg_btn_exito"
-            android:backgroundTint="@android:color/transparent"
             android:stateListAnimator="@null"
             android:textAllCaps="false"
             android:textColor="#0C0E0D"
@@ -304,10 +303,9 @@
             android:orientation="horizontal"
             android:layout_marginTop="10dp">
 
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnLlamar"
                 style="@style/Widget.AppCompat.Button"
-                android:backgroundTint="@android:color/transparent"
                 android:layout_width="0dp"
                 android:layout_height="50dp"
                 android:layout_weight="1"
@@ -320,10 +318,9 @@
                 android:textStyle="bold"
                 android:text="Llamar" />
 
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnWhatsapp"
                 style="@style/Widget.AppCompat.Button"
-                android:backgroundTint="@android:color/transparent"
                 android:layout_width="0dp"
                 android:layout_height="50dp"
                 android:layout_weight="1"
@@ -344,10 +341,9 @@
             android:orientation="horizontal"
             android:layout_marginTop="10dp">
 
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnCompartir"
                 style="@style/Widget.AppCompat.Button"
-                android:backgroundTint="@android:color/transparent"
                 android:layout_width="0dp"
                 android:layout_height="50dp"
                 android:layout_weight="1"
@@ -359,10 +355,9 @@
                 android:textSize="14sp"
                 android:text="Compartir" />
 
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnEditar"
                 style="@style/Widget.AppCompat.Button"
-                android:backgroundTint="@android:color/transparent"
                 android:layout_width="0dp"
                 android:layout_height="50dp"
                 android:layout_weight="1"

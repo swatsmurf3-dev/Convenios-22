@@ -158,22 +158,6 @@ class CarteraSheet : AppCompatActivity() {
         setTheme(R.style.Theme_ConvAU)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.cr_cartera)
-        // Bordes del sistema — ver Bordes.kt. Aquí SÍ va la barra de
-        // arriba: cr_cartera no tiene AppBarLayout, la MaterialToolbar
-        // cuelga suelta del ConstraintLayout y nadie la baja sola.
-        // Las tres listas se declaran porque las tres pueden estar
-        // arriba según el modo (urgencia / mosaico / dentro de zona).
-        Bordes.aplicar(
-            this,
-            arriba = listOf(findViewById<View>(R.id.crToolbar)),
-            abajo = listOf(findViewById<View>(R.id.shellNav)),
-            conTeclado = listOf(
-                findViewById<View>(R.id.crListaUrgencia),
-                findViewById<View>(R.id.crMosaicoZonas),
-                findViewById<View>(R.id.crListaZona)
-            ),
-            margenAbajo = listOf(findViewById<View>(R.id.crFabNuevo))
-        )
 
         // El menú nativo, el mismo de todas las pantallas — ver ShellNav.kt.
         // Nuevo cliente: Kotlin no sabe ni tiene que saber qué es dar de

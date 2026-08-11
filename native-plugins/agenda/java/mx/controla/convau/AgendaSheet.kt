@@ -118,13 +118,6 @@ class AgendaSheet : AppCompatActivity() {
         setTheme(R.style.Theme_ConvAU)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.ag_agenda)
-        // Bordes del sistema — ver Bordes.kt. Misma estructura que Hoy:
-        // el AppBarLayout resuelve arriba, aquí van solo las de abajo.
-        Bordes.aplicar(
-            this,
-            abajo = listOf(findViewById<View>(R.id.shellNav)),
-            conTeclado = listOf(findViewById<View>(R.id.agLista))
-        )
         instanciaAbierta = this
 
         tituloFranja = findViewById(R.id.agTituloFranja)

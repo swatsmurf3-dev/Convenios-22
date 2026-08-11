@@ -232,10 +232,9 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:layout_marginBottom="4dp">
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnObtenerUbicacion"
                 style="@style/Widget.AppCompat.Button"
-                android:backgroundTint="@android:color/transparent"
                 android:layout_width="0dp"
                 android:layout_height="46dp"
                 android:layout_weight="1"
@@ -252,10 +251,9 @@
                  Google Maps por fuera, con el punto exacto, sin pedir
                  ruta (search/?api=1&query=lat,lng, confirmado contra
                  la documentación oficial de Google). -->
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnVerEnMapa"
                 style="@style/Widget.AppCompat.Button"
-                android:backgroundTint="@android:color/transparent"
                 android:layout_width="wrap_content"
                 android:layout_height="46dp"
                 android:layout_marginStart="8dp"
@@ -317,10 +315,9 @@
                         android:textSize="28sp" />
                 </FrameLayout>
                 <TextView style="@style/NsEtiquetaCampo" android:text="Persona" android:layout_marginTop="6dp" android:gravity="center" android:layout_width="match_parent" />
-                <Button
+                <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/btnFotoPersona"
                     style="@style/Widget.AppCompat.Button"
-                    android:backgroundTint="@android:color/transparent"
                     android:layout_width="match_parent"
                     android:layout_height="38dp"
                     android:layout_marginTop="4dp"
@@ -370,10 +367,9 @@
                         android:textSize="28sp" />
                 </FrameLayout>
                 <TextView style="@style/NsEtiquetaCampo" android:text="Domicilio" android:layout_marginTop="6dp" android:gravity="center" android:layout_width="match_parent" />
-                <Button
+                <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/btnFotoDomicilio"
                     style="@style/Widget.AppCompat.Button"
-                    android:backgroundTint="@android:color/transparent"
                     android:layout_width="match_parent"
                     android:layout_height="38dp"
                     android:layout_marginTop="4dp"
@@ -408,10 +404,9 @@
              foto tomada por cámara nativa y la revisión de resultado
              pintada aquí mismo, en vez del área HTML de siempre. ═══ -->
         <TextView style="@style/NsEtiquetaSeccion" android:text="Escaneo (opcional)" />
-        <Button
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnEscanear"
             style="@style/Widget.AppCompat.Button"
-            android:backgroundTint="@android:color/transparent"
             android:layout_width="match_parent"
             android:layout_height="46dp"
             android:layout_marginBottom="4dp"
@@ -440,10 +435,9 @@
             android:orientation="vertical"
             android:layout_marginBottom="22dp" />
 
-        <Button
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnContinuar"
             style="@style/Widget.AppCompat.Button"
-            android:backgroundTint="@android:color/transparent"
             android:layout_width="match_parent"
             android:layout_height="52dp"
             android:background="@drawable/ns_bg_btn_primario"

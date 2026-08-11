@@ -136,16 +136,6 @@ class RutaSheet : AppCompatActivity(), OnMapReadyCallback {
         setTheme(R.style.Theme_ConvAU)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.rt_ruta)
-        // Bordes del sistema — ver Bordes.kt. El mapa se queda de borde
-        // a borde a propósito (se ve mejor debajo de las barras); lo que
-        // se corrige es la barra superior, que aquí cuelga suelta del
-        // CoordinatorLayout, y el fondo de la hoja arrastrable, para que
-        // la última parada no quede debajo de la barra de gestos.
-        Bordes.aplicar(
-            this,
-            arriba = listOf(findViewById<View>(R.id.rtToolbar)),
-            abajo = listOf(findViewById<View>(R.id.rtHoja))
-        )
 
         fechaKey = intent.getStringExtra(EXTRA_FECHA_KEY) ?: ""
         zonaLabel = intent.getStringExtra(EXTRA_ZONA_LABEL) ?: ""
