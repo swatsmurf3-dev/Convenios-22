@@ -177,7 +177,6 @@ class CarteraSheet : AppCompatActivity() {
             .setOnMenuItemClickListener { item ->
                 val clave = when (item.itemId) {
                     R.id.crAccImportar -> "importar"
-                    R.id.crAccReportes -> "reportes"
                     else -> ""
                 }
                 if (clave.isBlank()) {

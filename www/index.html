@@ -1281,7 +1281,7 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
   if(!nativo){ quitar(); return; }              // en web no estorba
   setTimeout(function(){
     if(quitado) return;
-    if(window.__convauSesion !== true && window._revelarLoginHTML) window._revelarLoginHTML();
+    if(window.__convauSesion !== true && window._revelarLoginHTML) window._revelarLoginHTML('tope duro de 12 s de la portada');
     quitar();
   }, 12000);
 })();
@@ -2351,8 +2351,14 @@ window.elegirGestor = function(id){
   location.reload();
 };
 
-window.cambiarDeGestor = function(){
-  if(!confirm('¿Cambiar de gestor?\n\nSe cierra la sesión actual y se limpia el historial de conversaciones y el avance de envío de esta cartera. Los clientes no se tocan.')) return;
+// BUG REAL: el botón "Cambiar de gestor" del boleto NATIVO de login
+// llama a esta función (ver LoginSheet.kt), y el confirm() del
+// navegador nace debajo de la hoja — tocarlo no hacía nada visible.
+window.cambiarDeGestor = async function(){
+  const ok = await window._confirmar(
+    'Se cierra la sesión actual y se limpia el historial de conversaciones y el avance de envío de esta cartera. Los clientes no se tocan.',
+    '¿Cambiar de gestor?');
+  if(!ok) return;
   localStorage.removeItem('gestorActivo');
   location.reload();
 };
@@ -2479,6 +2485,8 @@ window.copiarDiagnosticoPermisos = async function(){
   // en vez de fingir un dato que no se ha leído.
   let firebaseTxt = 'Firebase nativo: (abre Ajustes → Permisos primero para leerlo)';
   try{ if(typeof _ajFirebaseDetalle==='function') firebaseTxt = _ajFirebaseDetalle(); }catch(e){}
+  let loginTxt='';
+  try{ if(typeof _ajLoginTrazaTexto==='function') loginTxt = _ajLoginTrazaTexto(); }catch(e){}
   const texto = `${MARCA} — diagnóstico de permisos
 Capacitor existe: ${d.capacitorExiste}
 Plataforma: ${d.plataforma}
@@ -2487,7 +2495,7 @@ Scripts vendor fallidos (404): ${(d.scriptsFallidos||[]).join(', ')||'ninguno'}
 Plugins registrados: ${(d.pluginsRegistrados||[]).join(', ')||'ninguno'}
 Estado cámara: ${est.camara}${est.camaraErrorDetalle?' — '+est.camaraErrorDetalle:''}${est.camaraValorReal?' — valor real: '+est.camaraValorReal:''}
 Estado ubicación: ${est.ubicacion}${est.ubicacionErrorDetalle?' — '+est.ubicacionErrorDetalle:''}
-${firebaseTxt}`;
+${firebaseTxt}\n\n${loginTxt}`;
   if(window.compartirTexto){ window.compartirTexto(texto, `Diagnóstico ${MARCA}`); return; }
   try{
     await navigator.clipboard.writeText(texto);
@@ -2839,6 +2847,36 @@ onAuthStateChanged(auth, user=>{
 // doLogin() no se toca ni se duplica: la hoja nativa escribe en los
 // campos de siempre y llama a esa misma función.
 
+// ══════════════════════════════════════════════════════════════════
+// TRAZA DEL ARRANQUE DEL LOGIN
+// ══════════════════════════════════════════════════════════════════
+// El HTML de login siguió apareciendo después de ocultarlo, y desde el
+// código no se puede saber por cuál de las seis salidas se coló: puede
+// ser que el plugin no estuviera listo, que mostrarLogin() rechazara,
+// que la hoja se cancelara, o que ni siquiera se detectara el APK.
+// Adivinar cuál cuesta un ciclo entero de compilación por intento.
+//
+// Esto anota cada paso con el milisegundo en que ocurrió y lo guarda
+// en el teléfono. Se lee en Ajustes -> Permisos y viaja en el mismo
+// botón de compartir diagnóstico. Es diagnóstico, no lógica: nada de
+// lo que sigue depende de la traza.
+const _LOGIN_TRAZA_KEY = 'convau_login_traza';
+const _loginT0 = Date.now();
+let _loginTraza = [];
+
+function _trazaLogin(evento){
+  try{
+    _loginTraza.push({ms: Date.now()-_loginT0, e: String(evento)});
+    if(_loginTraza.length>40) _loginTraza.shift();
+    localStorage.setItem(_LOGIN_TRAZA_KEY, JSON.stringify({
+      cuando: new Date().toISOString(), build: (window.BUILD_IA||''), pasos: _loginTraza
+    }));
+  }catch(e){}
+}
+window._trazaLoginLeer = function(){
+  try{ return JSON.parse(localStorage.getItem(_LOGIN_TRAZA_KEY)||'null'); }catch(e){ return null; }
+};
+
 let _listenerLoginExitosoListo = false;
 
 // ── ÚNICO punto que revela el login HTML ─────────────────────────
@@ -2847,7 +2885,8 @@ let _listenerLoginExitosoListo = false;
 // portada todavía encima, el gestor vería el boleto de arranque
 // congelado sin poder escribir; si la portada se fuera sin revelar
 // nada, vería la pantalla en negro. Los dos casos ya pasaron.
-window._revelarLoginHTML = function(){
+window._revelarLoginHTML = function(motivo){
+  _trazaLogin('SE REVELA EL HTML — ' + (motivo||'sin motivo'));
   const el = document.getElementById('login-screen');
   if(el) el.classList.remove('hidden');
   if(window._arranqueQuitar) window._arranqueQuitar();
@@ -2877,20 +2916,33 @@ window.abrirLoginNativoOWeb = function(){
       // siempre como respaldo real.
       LS.addListener('loginCancelado', ()=>{
         if(window.__convauSesion === true) return;
-        window._revelarLoginHTML();
+        window._revelarLoginHTML('la hoja nativa se cerró sin sesión');
       });
     }
     // mostrarLogin() puede RECHAZAR (WebView no listo, isStateSaved,
     // etc. — ver LoginSheetPlugin.kt). Antes ese rechazo quedaba como
     // promesa no atrapada y la app se quedaba en negro. Ahora se cae al
     // login HTML, que es exactamente lo que un respaldo debe hacer.
+    // UN RECHAZO YA NO REVELA EL HTML DE INMEDIATO.
+    // Los dos motivos por los que mostrarLogin() puede rechazar al
+    // arrancar son transitorios: la app guardando estado en ese
+    // instante (isStateSaved) o el WebView todavía sin estar listo.
+    // Caerse al HTML en el primer intento convertía un tropiezo de
+    // milisegundos en el síntoma permanente de "sale el login viejo".
+    // Ahora se vuelve a intentar y el HTML queda como último recurso,
+    // no como primera reacción.
     try{
       const p = LS.mostrarLogin({gestorId: (window.GESTOR_ACTIVO && window.GESTOR_ACTIVO.id) || ''});
-      if(p && typeof p.catch === 'function'){
-        p.catch(()=>{ window._revelarLoginHTML(); });
+      if(p && typeof p.then === 'function'){
+        p.then(()=>{ _trazaLogin('hoja nativa abierta'); })
+         .catch(e=>{
+           _trazaLogin('mostrarLogin rechazó: ' + ((e&&e.message)||e||'?'));
+           _loginNativoYaPedido = false;   // que el vigilante lo reintente
+         });
       }
     }catch(e){
-      window._revelarLoginHTML();
+      _trazaLogin('mostrarLogin lanzó: ' + ((e&&e.message)||'?'));
+      _loginNativoYaPedido = false;
     }
     return;
   }
@@ -2954,15 +3006,21 @@ let _loginNativoYaPedido = false;
 function _abrirLoginNativoAlArrancar(){
   _loginNativoYaPedido = false;
   let intentos = 0;
-  const TOPE_RESPALDO = 20;   // ~3 s: se revela el HTML para no dejar negro
-  const TOPE_TOTAL    = 200;  // ~30 s: hasta cuándo se sigue vigilando
+  // ANTES ERAN 3 s Y ERA DEMASIADO PRONTO. Dentro del APK la hoja
+  // nativa ES el login, no una opción: si tarda en abrir, lo correcto
+  // es seguir esperando bajo la portada de arranque, no enseñar el
+  // login viejo. El HTML pasa a ser lo último que se intenta, a los
+  // 15 s, cuando ya es más honesto enseñar algo con lo que se pueda
+  // entrar que dejar al gestor mirando una portada para siempre.
+  const TOPE_RESPALDO = 100;  // ~15 s
+  const TOPE_TOTAL    = 200;  // ~30 s de vigilancia
 
-  // Fuera del APK no hay ningún plugin que esperar: esperar 3 s aquí
-  // solo servía para dejar la pantalla en negro en el navegador, ahora
-  // que #login-screen nace oculto. La marca is-nativo la pone el mismo
-  // script de arranque que ya distingue APK de navegador.
-  if(!document.body.classList.contains('is-nativo')){
-    window._revelarLoginHTML();
+  const esApk = document.body.classList.contains('is-nativo');
+  _trazaLogin('sin sesión; is-nativo=' + esApk);
+
+  // Fuera del APK no hay ningún plugin que esperar.
+  if(!esApk){
+    window._revelarLoginHTML('no se detectó APK (is-nativo ausente)');
     return;
   }
 
@@ -2973,6 +3031,7 @@ function _abrirLoginNativoAlArrancar(){
     const LS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LoginSheetPlugin;
     if(LS && !_loginNativoYaPedido){
       _loginNativoYaPedido = true;
+      _trazaLogin('plugin listo tras ' + intentos + ' intentos; se pide la hoja');
       // El plugin pudo aparecer DESPUÉS de que el respaldo revelara el
       // HTML: se vuelve a ocultar antes de abrir la hoja.
       document.getElementById('login-screen').classList.add('hidden');
@@ -2982,12 +3041,15 @@ function _abrirLoginNativoAlArrancar(){
       // login HTML de por medio. El retardo cubre el tiempo que Android
       // tarda en dibujar la hoja encima del WebView.
       setTimeout(()=>{ if(window._arranqueQuitar) window._arranqueQuitar(); }, 450);
+      // El vigilante NO se detiene: si la hoja rechazó, _loginNativoYaPedido
+      // vuelve a false y la próxima vuelta reintenta.
+      if(intentos < TOPE_TOTAL){ intentos++; setTimeout(intentar, 400); }
       return;
     }
 
     intentos++;
     if(intentos === TOPE_RESPALDO){
-      window._revelarLoginHTML();
+      window._revelarLoginHTML('la hoja nativa no abrió en 15 s');
     }
     if(intentos < TOPE_TOTAL) setTimeout(intentar, 150);
   };
@@ -3011,7 +3073,7 @@ window.doLogin=async function(){
 };
 
 window.doLogout=async function(){
-  if(!confirm('¿Cerrar sesión?')) return;
+  if(!(await window._confirmar('¿Cerrar sesión?'))) return;
   await signOut(auth);
 };
 
@@ -3501,7 +3563,7 @@ function renderHoy(){
 window.cobroRapido=async function(k){
   const c=DB[k]; if(!c) return;
   const p=c.pagosRealizados||0;
-  if(p>=c.numeroPagos){alert('¡Ya liquidó todos sus pagos! 🎉');return;}
+  if(p>=c.numeroPagos){ window._aviso('Ya liquidó todos sus pagos.'); return; }
   const btn=document.getElementById('hbtn-'+k);
   if(btn){ btn.disabled=true; btn.textContent='…'; }
   const hist=getHist(c);
@@ -3664,7 +3726,7 @@ window.filtrarVencidosDash=function(){
 window.verEnMapa=function(inputIdOrTexto){
   const el=document.getElementById(inputIdOrTexto);
   const texto=(el?el.value:inputIdOrTexto||'').trim();
-  if(!texto){alert('Escribe primero el domicilio.');return;}
+  if(!texto){ window._aviso('Escribe primero el domicilio.'); return; }
   window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(texto)}`,'_blank');
 };
 
@@ -5049,7 +5111,7 @@ window.togglePago=async function(k,num){
 window.registrarPago=async function(k, montoParam, notaParam){
   const c=DB[k]; if(!c) return;
   const p=c.pagosRealizados||0;
-  if(p>=c.numeroPagos){alert('¡Ya liquidó todos sus pagos! 🎉');return;}
+  if(p>=c.numeroPagos){ window._aviso('Ya liquidó todos sus pagos.'); return; }
   const montoInput=document.getElementById('pago-monto');
   // Si viene un monto explícito (de la hoja nativa), se usa ese; si no,
   // se sigue leyendo del campo del modal HTML de siempre.
@@ -5611,7 +5673,9 @@ window.iniciarRutaNativa = async function(){
   const pendientesHoy=clientesHoy.filter(c=>!cobradoHoy(c));
 
   if(!pendientesHoy.length){
-    alert('No hay cobros pendientes para hoy.');
+    // alert() del navegador NO se ve desde una pantalla nativa: nace
+    // debajo de la Activity. Mismo motivo que el selector de zona.
+    window._aviso('No hay cobros pendientes para hoy.');
     return;
   }
 
@@ -5638,6 +5702,35 @@ function _mostrarSelectorZonaRuta(pendientesHoy){
   });
 
   window.__rutaZonaGrupos={grupos, pendientesHoy};
+
+  // DENTRO DEL APK la pregunta se hace en nativo. El overlay de abajo
+  // es un elemento del WebView, y Hoy es una Activity ENCIMA del
+  // WebView: el selector nacía invisible y "Iniciar ruta" parecía no
+  // hacer nada. Ver elegirOpcion() en ShellPlugin.kt.
+  const SPz = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ShellPlugin;
+  if(SPz && SPz.elegirOpcion){
+    const opciones = [{v:'__todas__', l:'Todas las zonas',
+                       sub:`${pendientesHoy.length} parada${pendientesHoy.length!==1?'s':''}`}];
+    keys.forEach(k=>{
+      const arr=grupos[k];
+      const sinGps=arr.filter(c=>c.domLat==null||c.domLng==null).length;
+      opciones.push({
+        v:k,
+        l:(k==='__sin_zona__'?'Sin zona':k),
+        sub:`${arr.length} parada${arr.length!==1?'s':''}` + (sinGps?` · ${sinGps} sin GPS`:'')
+      });
+    });
+    SPz.elegirOpcion({titulo:'¿Por qué zona empiezas?', opcionesJson:JSON.stringify(opciones)})
+      .then(r=>{
+        const v=(r&&r.valor)||'';
+        if(!v) return;                       // canceló: no se arma ruta
+        window._elegirZonaRuta(encodeURIComponent(v));
+      })
+      .catch(()=>{ /* si el diálogo falla, queda el overlay HTML de abajo */
+        document.getElementById('ruta-zona-overlay').classList.remove('hidden');
+      });
+    return;
+  }
 
   const sub=document.getElementById('ruta-zona-sub');
   if(sub) sub.textContent=`${pendientesHoy.length} cobro${pendientesHoy.length!==1?'s':''} pendiente${pendientesHoy.length!==1?'s':''} repartido${pendientesHoy.length!==1?'s':''} en ${keys.length} zonas.`;
@@ -5709,7 +5802,7 @@ async function _construirRuta(pendientes, zonaLabel){
         detalle = 'El permiso de ubicación no quedó concedido, o el GPS del teléfono está apagado. Revisa Ajustes → Permisos.';
       }
     }
-    alert('No se pudo obtener tu ubicación.\n\n'+detalle);
+    window._aviso('No se pudo obtener tu ubicación. ' + detalle);
     return;
   }
   _rutaLoc=loc;
@@ -5822,6 +5915,39 @@ window.navegarA = function(tab){
 };
 
 let _menuNativoListo = false;
+
+// ── AVISO QUE SÍ SE VE DESDE UNA PANTALLA NATIVA ─────────────────
+// alert() del navegador nace DENTRO del WebView, y las pantallas
+// nativas están encima: desde Hoy, Cartera o Agenda un alert() es
+// invisible y deja la app esperando un "Aceptar" que nadie puede dar.
+// Es el mismo fallo que ya obligó a mover los confirm() de Ajustes a
+// diálogos nativos. Aquí se usa la franja de aviso de Android; si no
+// hay puente nativo (navegador), se cae al alert() de siempre, que
+// ahí sí funciona.
+window._aviso = function(texto){
+  const AJ = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AjustesSheetPlugin;
+  if(AJ && AJ.avisar){
+    AJ.avisar({texto:String(texto||''), accion:'', claveAccion:'', panel:'', largo:false})
+      .catch(()=>{ alert(texto); });
+    return;
+  }
+  alert(texto);
+};
+
+// Pregunta de sí o no que SÍ se ve desde una pantalla nativa. Mismo
+// motivo que _aviso(): confirm() nace dentro del WebView. Devuelve una
+// promesa de booleano para poder usarse con await como el confirm() de
+// siempre. Ver confirmar() en ShellPlugin.kt.
+window._confirmar = async function(mensaje, titulo){
+  const SP = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ShellPlugin;
+  if(SP && SP.confirmar){
+    try{
+      const r = await SP.confirmar({mensaje:String(mensaje||''), titulo:titulo||''});
+      return !!(r && r.ok);
+    }catch(e){ return confirm(mensaje); }
+  }
+  return confirm(mensaje);
+};
 
 function _activarMenuNativo(tab){
   const SP = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ShellPlugin;
@@ -7029,6 +7155,19 @@ function _ajFirebaseDetalle(){
     _ajFbComparacionTexto();
 }
 
+// Traza del arranque del login — ver _trazaLogin(). Se pinta aquí
+// porque este panel ya es el sitio de diagnóstico de la app y ya trae
+// el botón de compartir, que es como llega hasta mí sin computadora.
+function _ajLoginTrazaTexto(){
+  const t = window._trazaLoginLeer && window._trazaLoginLeer();
+  if(!t || !t.pasos || !t.pasos.length) return 'Arranque del login: sin registro todavía.';
+  const reveló = t.pasos.filter(p=>p.e.indexOf('SE REVELA')===0);
+  const encabezado = reveló.length
+    ? 'Arranque del login: SÍ se mostró el HTML — ' + reveló[0].e.replace('SE REVELA EL HTML — ','')
+    : 'Arranque del login: el HTML nunca se mostró.';
+  return encabezado + '\n' + t.pasos.map(p=>'  ' + String(p.ms).padStart(5,' ') + ' ms · ' + p.e).join('\n');
+}
+
 function _ajPermisosDiag(){
   const d = window.__DIAG;
   if(!d) return '';
@@ -7254,6 +7393,8 @@ function _ajCamposPermisos(){
   if(diag) campos.push({tipo:'mono', texto:diag});
   campos.push({tipo:'nota', texto:'Firebase nativo — primer tramo de la migración fuera del WebView. Aquí solo se compara: si "Clientes leídos" no coincide con el número real de tu cartera, compárte el diagnóstico.'});
   campos.push({tipo:'mono', texto:_ajFirebaseDetalle()});
+  campos.push({tipo:'nota', texto:'Arranque del login — deja registrado por dónde pasó la app al abrir. Si te vuelve a salir el login viejo antes que el boleto nativo, comparte el diagnóstico justo después.'});
+  campos.push({tipo:'mono', texto:_ajLoginTrazaTexto()});
   campos.push({tipo:'boton', clave:'permisosPedir', texto:'Solicitar permisos', estilo:'primario'});
   campos.push({tipo:'boton', clave:'permisosCopiar', texto:'Compartir diagnóstico completo', estilo:'secundario'});
   return campos;
@@ -7764,11 +7905,9 @@ function _ajFilaTocada(clave){
   const AJ=_ajPlug(); if(!AJ) return;
 
   switch(clave){
-    // ── Filas que llevan a otra pantalla nativa ──
-    case 'reportes':
-      AJ.cerrarAjustes();
-      window.showView('dashboard');
-      return;
+    // "reportes" ya no existe como fila ni como acción: era la puerta
+    // que llevaba de Ajustes al tablero, y el tablero es la pestaña
+    // Cartera desde que fusionó Dashboard y Clientes.
 
     // Mensaje se abre ENCIMA de la lista a propósito: al terminar, el
     // botón de atrás regresa a donde el gestor venía — hoy el hub de
@@ -8214,7 +8353,6 @@ function _abrirCarteraNativaSiCorresponde(modoInicial){
     // Menú de la barra superior de Cartera.
     CS.addListener('accionCartera', d=>{
       const clave=(d&&d.clave)||'';
-      if(clave==='reportes'){ CS.cerrarCartera(); window.showView('dashboard'); return; }
       if(clave==='importar'){ _ajAbrirPanel('importar'); return; }
     });
     CS.addListener('verFichaCliente', (datos)=>{
@@ -8515,7 +8653,7 @@ window.alternarVistaRuta=function(vista){
 window._cobroRapidoRuta=async function(k){
   const c=DB[k]; if(!c) return;
   const p=c.pagosRealizados||0;
-  if(p>=c.numeroPagos){alert('¡Ya liquidó todos sus pagos! 🎉');return;}
+  if(p>=c.numeroPagos){ window._aviso('Ya liquidó todos sus pagos.'); return; }
   const monto=c.cuotaSemanal;
   const hist=getHist(c);
   hist.push({fecha:new Date().toLocaleDateString('es-MX'),monto,nota:'Cobrado en ruta'});

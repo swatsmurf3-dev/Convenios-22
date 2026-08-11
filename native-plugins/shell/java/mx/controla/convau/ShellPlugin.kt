@@ -88,6 +88,126 @@ class ShellPlugin : Plugin() {
         call.resolve()
     }
 
+    /**
+     * ELEGIR DE UNA LISTA, EN NATIVO.
+     *
+     * BUG REAL QUE LO OBLIGA A EXISTIR: "Iniciar ruta" en la pantalla
+     * Hoy, cuando los pendientes del día se reparten en dos o más
+     * zonas, abría un selector de zona que es un overlay del HTML. Pero
+     * Hoy es una Activity ENCIMA del WebView, así que ese selector
+     * nacía debajo, invisible — el gestor tocaba "Iniciar ruta" y la
+     * app se quedaba sin hacer nada aparente, esperando una respuesta
+     * que él no podía dar.
+     *
+     * Es exactamente el mismo fallo que ya obligó a mover los confirm()
+     * de Ajustes a diálogos nativos y a cambiar el <input type="file">
+     * por ACTION_OPEN_DOCUMENT. La diferencia es que este estaba en la
+     * acción más usada del día.
+     *
+     * Va en el shell y no en el plugin de Hoy a propósito: cualquier
+     * pantalla nativa puede necesitar preguntar "¿cuál de estos?", y
+     * tener un solo mecanismo evita que la próxima vuelva a caer en un
+     * overlay invisible.
+     *
+     * Kotlin no decide nada: recibe las opciones ya armadas por JS y
+     * devuelve la que se tocó, o cadena vacía si se canceló.
+     */
+    @PluginMethod
+    fun elegirOpcion(call: PluginCall) {
+        val act = ShellNav.activityVisible() ?: activity
+        if (act == null) {
+            call.reject("No hay pantalla activa donde preguntar.")
+            return
+        }
+        val titulo = call.getString("titulo") ?: ""
+        val opciones = try {
+            org.json.JSONArray(call.getString("opcionesJson") ?: "[]")
+        } catch (_: Throwable) {
+            org.json.JSONArray()
+        }
+        if (opciones.length() == 0) {
+            call.reject("No hay opciones que mostrar.")
+            return
+        }
+
+        val valores = ArrayList<String>()
+        val rotulos = ArrayList<String>()
+        for (i in 0 until opciones.length()) {
+            val o = opciones.optJSONObject(i) ?: continue
+            valores.add(o.optString("v", ""))
+            // El renglón puede llevar una segunda línea (cuántas paradas,
+            // cuántas sin GPS): se junta con salto porque un diálogo de
+            // lista de Android pinta el texto tal cual.
+            val sub = o.optString("sub", "")
+            rotulos.add(if (sub.isBlank()) o.optString("l", "") else o.optString("l", "") + "\n" + sub)
+        }
+
+        act.runOnUiThread {
+            try {
+                android.app.AlertDialog.Builder(act)
+                    .setTitle(titulo)
+                    .setItems(rotulos.toTypedArray()) { _, cual ->
+                        val r = JSObject()
+                        r.put("valor", valores.getOrElse(cual) { "" })
+                        call.resolve(r)
+                    }
+                    .setOnCancelListener {
+                        val r = JSObject()
+                        r.put("valor", "")
+                        call.resolve(r)
+                    }
+                    .show()
+            } catch (e: Throwable) {
+                call.reject("No se pudo mostrar la lista: ${e.message}")
+            }
+        }
+    }
+
+    /**
+     * PREGUNTA DE SÍ O NO, EN NATIVO.
+     *
+     * Hermano de elegirOpcion() y por el mismo motivo. El caso que lo
+     * destapó: el botón "Cambiar de gestor" del boleto de login llama a
+     * window.cambiarDeGestor(), que pregunta con confirm(). Ese confirm
+     * nace dentro del WebView, debajo de la hoja de login — así que
+     * tocar ese botón hoy no hace absolutamente nada visible.
+     *
+     * Devuelve {ok:true|false}. Cancelar es "false", no un rechazo: una
+     * pregunta contestada que no es la respuesta esperada no es un
+     * error, y tratarla como tal obligaría a envolver cada llamada.
+     */
+    @PluginMethod
+    fun confirmar(call: PluginCall) {
+        val act = ShellNav.activityVisible() ?: activity
+        if (act == null) {
+            call.reject("No hay pantalla activa donde preguntar.")
+            return
+        }
+        val mensaje = call.getString("mensaje") ?: ""
+        val titulo = call.getString("titulo") ?: ""
+        val aceptar = call.getString("aceptar") ?: "Continuar"
+        val cancelar = call.getString("cancelar") ?: "Cancelar"
+        act.runOnUiThread {
+            try {
+                val b = android.app.AlertDialog.Builder(act)
+                if (titulo.isNotBlank()) b.setTitle(titulo)
+                b.setMessage(mensaje)
+                    .setPositiveButton(aceptar) { _, _ ->
+                        call.resolve(JSObject().apply { put("ok", true) })
+                    }
+                    .setNegativeButton(cancelar) { _, _ ->
+                        call.resolve(JSObject().apply { put("ok", false) })
+                    }
+                    .setOnCancelListener {
+                        call.resolve(JSObject().apply { put("ok", false) })
+                    }
+                    .show()
+            } catch (e: Throwable) {
+                call.reject("No se pudo preguntar: ${e.message}")
+            }
+        }
+    }
+
     @PluginMethod
     fun marcarPestana(call: PluginCall) {
         val act = activity

@@ -1,4 +1,4 @@
-const CACHE = 'convau-v105-barras-avisos-y-tacto';
+const CACHE = 'convau-v109-nucleo-bloques';
 // OJO: cache.addAll() es ATÓMICO. Si UN solo recurso devuelve 404, rechaza toda la promesa,
 // el service worker NO se instala y, sin service worker, Chrome no ofrece "Instalar aplicación"
 // sino solo "Agregar a pantalla de inicio" (un acceso directo).
@@ -13,6 +13,7 @@ const ASSETS = [
   './icon-512.png',
   './ia-shared.js',
   './ia-mensajes.js',
+  './ia-nucleo.js',
   './ia-negociacion.js',
   './ia-legal.js',
   './ia-directos.js',
@@ -20,6 +21,7 @@ const ASSETS = [
   './ia-guardrail.js',
   './native.css',
   './fotos-cliente.js',
+  './import-clientes.js',
   'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap'
 ];
 

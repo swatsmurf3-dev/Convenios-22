@@ -8,19 +8,20 @@
   configuracion. Ese fue el mecanismo exacto por el que Ajustes se
   volvio un cajon de sastre.
 
-  Importar y Reportes son operaciones SOBRE la cartera, asi que su
-  lugar es la barra de la cartera. Van en el desbordamiento y no como
-  iconos sueltos porque no son de uso diario: se buscan cuando se
-  necesitan, no estorban el resto del tiempo.
+  Importar es una operacion SOBRE la cartera, asi que su lugar es la
+  barra de la cartera. Va en el desbordamiento y no como icono suelto
+  porque no es de uso diario.
+
+  "Reportes y tabla completa" estuvo aqui un momento y se quito: esa
+  fila existia en Ajustes para poder LLEGAR al tablero, y el tablero
+  es esta misma pantalla desde que Cartera fusiono Dashboard y
+  Clientes. Puesta aqui cerraba Cartera para volver a abrir Cartera —
+  una puerta al cuarto en el que ya estas.
 -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
         android:id="@+id/crAccImportar"
         android:title="Importar clientes (Excel)"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/crAccReportes"
-        android:title="Reportes y tabla completa"
         app:showAsAction="never" />
 </menu>

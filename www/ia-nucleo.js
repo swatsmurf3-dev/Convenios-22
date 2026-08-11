@@ -1,0 +1,396 @@
+// ═══════════════════════════════════════════════════════════════
+// ia-nucleo.js — NÚCLEO PURO del motor de mensajes
+// ═══════════════════════════════════════════════════════════════
+//
+// QUÉ ES: las tablas de contenido y los constructores que NO dependen
+// del navegador. Ni DOM, ni localStorage, ni window, ni Firebase. Solo
+// entra un dato y sale texto.
+//
+// POR QUÉ EXISTE: este mismo archivo lo va a importar la función de
+// Netlify que arme los prompts del lado del servidor. La alternativa
+// era escribir una segunda versión allá, y dos copias de las reglas
+// legales de cobranza se desincronizan — no es una posibilidad, es
+// cuestión de tiempo. Compartir el archivo hace que esa divergencia
+// sea imposible por construcción: es el mismo código corriendo en dos
+// lugares, no dos códigos que se parecen.
+//
+// LO QUE HAY AQUÍ NO SE MODIFICÓ AL MOVERLO. Cada bloque está copiado
+// carácter por carácter desde ia-mensajes.js, incluidos sus
+// comentarios. Tres de estas tablas — SOLUCIONES_IA, TONOS_IA y
+// EXTENSIONES_IA — están en la lista de protegidas del proyecto; el
+// movimiento se hizo con autorización explícita y sin tocar su
+// contenido.
+//
+// REGLA PARA QUIEN EDITE ESTO: nada que use window, document,
+// localStorage o fetch entra aquí. Si una función necesita algo del
+// teléfono, ese dato se le pasa como argumento — porque del lado del
+// servidor ese teléfono no existe.
+// ═══════════════════════════════════════════════════════════════
+
+
+export const ETAPAS_IA = [
+  {
+    v:'visita',
+    l:'📍 Visita hoy',
+    montoDefault:true,
+    instr:`Hoy el gestor visitó o tiene programada visita a este cliente en su ruta, por lo que SABE CON CERTEZA que el cliente sigue en atraso (no ha pagado).
+- Tono firme y afirmativo: puede afirmar directamente que continúa el atraso.
+- Debe indicar que, de no resolverse hoy, se realizará (o ya se realizó) visita a su domicilio.
+- NO menciones contactar o visitar referencias, familiares, compañeros de trabajo o su empleo — el contrato no autoriza ni respalda gestionar el cobro con terceros ajenos al crédito.
+- Pide una respuesta inmediata para resolver el día de hoy.
+- NO uses condicionales tipo "si no ha pagado" — aquí se afirma directamente el atraso.`
+  },
+  {
+    v:'seguimiento',
+    l:'🔁 Seguimiento',
+    montoDefault:false,
+    instr:`Ya pasó al menos un día desde el último contacto y el gestor NO SABE si el cliente ya pagó o sigue en atraso (no hubo visita física que lo confirme hoy).
+- Todo el mensaje debe ir en forma de pregunta o condicional, nunca afirmando que no ha pagado.
+- Usa frases tipo "necesito confirmar si ya realizó su pago" o "indíqueme si puedo localizarle hoy para tomar el pago" (nunca "voy a pasar", siempre "puedo pasar" o equivalente en condicional).
+- Objetivo: sonar a que se le está dando seguimiento u ofreciendo apoyo, NUNCA a una acusación o reclamo — si el cliente ya pagó y recibe un mensaje agresivo se puede molestar y bloquear el contacto.`
+  },
+  {
+    v:'ultima',
+    l:'⏰ Última advertencia',
+    montoDefault:false,
+    instr:`Han pasado varios días sin respuesta del cliente y sin confirmación de pago. Es el último mensaje antes de que el caso avance a la siguiente etapa de gestión.
+- Sigue sin afirmar directamente que no ha pagado (el gestor tampoco lo sabe con certeza) — en vez de eso, constata un hecho verificable como "la cuenta continúa sin regularización".
+- Aumenta la urgencia apoyándote ÚNICAMENTE en las consecuencias listadas en [CONSECUENCIAS PERMITIDAS] (nunca inventes montos, cifras ni plazos que no se te dieron).
+- NO uses frases de urgencia sin sustento verificable como "es el último momento del día" o "última oportunidad" — en vez de eso, ancla la urgencia al avance real del caso a la siguiente etapa de gestión.
+- Pide una indicación inmediata de si realizará el pago hoy.`
+  }
+];
+
+export const TONOS_IA_LABEL_LEGACY = {formal:'📄 Formal', cercano:'😊 Cercano', firme:'⚠️ Firme', empatico:'🤝 Empático'};
+
+export const EXTENSIONES_IA = [
+  {v:'corto',     l:'✂️ Corto',     instr:'2 a 3 líneas, solo lo esencial'},
+  {v:'normal',    l:'📄 Normal',    instr:'4 a 6 líneas'},
+  {v:'detallado', l:'📚 Detallado', instr:'8 a 12 líneas, con espacio para explicar el contexto y las opciones de pago'}
+];
+
+export const TONOS_IA = [
+  {v:'formal',   l:'📄 Formal',   instr:'Formal y profesional: lenguaje correcto, distancia respetuosa, sin coloquialismos.'},
+  {v:'cercano',  l:'😊 Cercano',  instr:'Cercano y amable: trato cálido y cordial, como un gestor que busca mantener buena relación con el cliente.'},
+  {v:'firme',    l:'⚠️ Firme',    instr:'Firme y directo: sin rodeos, transmite seriedad y urgencia, pero sin faltar el respeto.'},
+  {v:'empatico', l:'🤝 Empático', instr:'Empático: reconoce que puede haber dificultades del cliente, ofrece entendimiento antes de pedir la acción.'}
+];
+
+export const SOLUCIONES_IA = [
+  {v:'auto',        l:'🤖 Automático',    instr:''},
+  {v:'abono',       l:'💵 Abono parcial', instr:'Ofrece que el cliente abone la cantidad que tenga disponible hoy, sin exigir el total, para generar un pago y no perder el avance. No condiciones el abono a un monto mínimo.'},
+  {v:'plan',        l:'📅 Plan de pago',  instr:'Ofrece SOLO la posibilidad de dividir el atraso en un plan de pago — no menciones número de exhibiciones, montos ni fechas. Indica que los detalles se acuerdan directamente contigo o con el banco.'},
+  {v:'liquidacion', l:'✅ Liquidación',    instr:'Ofrece la posibilidad de liquidar el total del adeudo y menciona que puedes consultar si aplica algún descuento por cierre de cuenta — nunca confirmes un porcentaje ni monto de descuento, solo que lo puedes revisar.'},
+  {v:'reestructura',l:'🔄 Reestructura',  instr:'Menciona que existe la opción de escalar el caso para revisar un ajuste en las condiciones del crédito — no sugieras ni prometas cuáles serían esas nuevas condiciones, solo que puedes gestionar la revisión.'}
+];
+
+export const ANGULOS_IA = [
+  // Universales: no dan por hecho el atraso ni el registro.
+  {etapas:['visita','seguimiento','ultima'], txt:'Apóyate sobre todo en el dato concreto de su crédito (su cuota, su día de pago).'},
+  {etapas:['visita','seguimiento','ultima'], txt:'Apóyate sobre todo en el beneficio de quedar al corriente y dejar el pendiente atrás.'},
+  {etapas:['visita','seguimiento','ultima'], txt:'Apóyate sobre todo en facilitarle el paso: que responderte le tome un segundo.'},
+  // Visita y última: aquí sí hay un pendiente constatado, se puede empujar a resolver hoy.
+  {etapas:['visita','ultima'], txt:'Apóyate sobre todo en lo fácil que es resolverlo hoy mismo.'},
+  {etapas:['visita','ultima'], txt:'Apóyate sobre todo en pedir una respuesta concreta: cuánto y cuándo.'},
+  {etapas:['visita','ultima'], txt:'Apóyate sobre todo en que el tiempo corre y conviene no dejarlo pasar más.'},
+  {etapas:['visita','ultima'], txt:'Apóyate sobre todo en la claridad: que quede clarísimo qué sigue después de este mensaje.'},
+  // Solo seguimiento: registro de apoyo y sin dar el impago por hecho.
+  {etapas:['seguimiento'], txt:'Apóyate sobre todo en que estás disponible para acompañarlo en la solución.'},
+  {etapas:['seguimiento'], txt:'Apóyate sobre todo en ofrecerle alternativas por si le quedó pendiente.'},
+  {etapas:['seguimiento'], txt:'Apóyate sobre todo en confirmar cómo va, sin dar nada por hecho.'}
+];
+
+export function obtenerSemillaVariabilidadIA(etapaValor){
+  const permitidos = ANGULOS_IA.filter(a=>a.etapas.includes(etapaValor));
+  const pool = permitidos.length ? permitidos : ANGULOS_IA.filter(a=>a.etapas.length===3);
+  return pool[Math.floor(Math.random()*pool.length)].txt;
+}
+
+export const EJEMPLOS_FEWSHOT_IA = {
+  visita: [
+    `"Hola [Nombre], soy [Gestor] de Controla Mx, llevo su cuenta con Banco Azteca ([número de cliente]). Hoy paso a su domicilio por el atraso de su crédito. Si prefiere adelantarlo, dígame qué cantidad alcanza a cubrir hoy. Controla Mx | Gestor asignado"`,
+    `"Buen día [Nombre]. Le escribe [Gestor], gestor asignado a su crédito Banco Azteca ([número de cliente]). Su pago continúa pendiente y hoy tengo su domicilio en ruta. ¿Lo vemos en la visita o prefiere abonar algo antes? Controla Mx | Gestor asignado"`,
+    `"[Nombre], buen día. Soy [Gestor] y traigo su cuenta de Banco Azteca en Controla Mx ([número de cliente]). Su crédito sigue con atraso y hoy toca visita a su domicilio. Indíqueme con qué cantidad puede responder hoy y lo dejamos resuelto. Controla Mx | Gestor asignado"`
+  ],
+  seguimiento: [
+    `"Hola [Nombre], soy [Gestor] de Controla Mx, gestor de su cuenta con Banco Azteca ([número de cliente]). Necesito confirmar si ya realizó su pago de esta semana. Si aún no, dígame y vemos qué alternativa le acomoda. Controla Mx | Gestor asignado"`,
+    `"[Nombre], buen día. Le escribe [Gestor] de Controla Mx por su crédito Banco Azteca ([número de cliente]). ¿Logró cubrir su pago o le quedó pendiente? Si le puedo pasar hoy a recogerlo, indíqueme a qué hora. Controla Mx | Gestor asignado"`,
+    `"Buen día [Nombre]. Soy [Gestor], llevo su cuenta de Banco Azteca en Controla Mx ([número de cliente]). Le escribo para saber cómo va con su pago; si necesita apoyo para regularizarlo, con gusto lo revisamos. Quedo pendiente. Controla Mx | Gestor asignado"`
+  ],
+  noestaba: [
+    `"Sr./Sra. [Nombre], buen día. Soy [Gestor] de Controla Mx, gestor de su cuenta con Banco Azteca ([número de cliente]). Pasé hoy a su domicilio y no lo alcancé. Para no dejarlo pendiente, dígame a qué hora lo encuentro o si prefiere adelantar algo desde donde está. Controla Mx | Gestor asignado"`,
+    `"Buen día [Nombre]. Le escribe [Gestor], de Controla Mx, por su crédito Banco Azteca ([número de cliente]). Acudí a su domicilio hace un momento y no me fue posible localizarlo. ¿Me indica cuándo puedo regresar hoy, o lo resolvemos por aquí de una vez? Controla Mx | Gestor asignado"`,
+    `"[Nombre], soy [Gestor] de Controla Mx ([número de cliente], Banco Azteca). Estuve en su domicilio y no lo encontré; su cuenta sigue pendiente y prefiero verlo con usted directamente. Dígame a qué hora le caigo bien o qué cantidad alcanza a mover hoy. Controla Mx | Gestor asignado"`
+  ],
+  promesa: [
+    `"Hola [Nombre], soy [Gestor] de Controla Mx, de su cuenta con Banco Azteca ([número de cliente]). Habíamos quedado en su pago y en mi registro aún no se refleja. Si ya lo realizó, compárteme el comprobante y lo verifico de inmediato; si se le complicó, dígame qué cantidad alcanza a cubrir hoy. Controla Mx | Gestor asignado"`,
+    `"[Nombre], buen día. Le escribe [Gestor], de Controla Mx ([número de cliente], Banco Azteca). El pago que acordamos no me aparece registrado todavía. ¿Ya lo hizo? Mándeme la foto del ticket y lo checo. Si aún no, dígame hoy mismo cómo lo resolvemos. Controla Mx | Gestor asignado"`,
+    `"Buen día [Nombre]. Soy [Gestor] de Controla Mx, gestor de su crédito Banco Azteca ([número de cliente]). Seguimos con el acuerdo pendiente de reflejarse. Si hubo comprobante, páseme la fecha y el folio; si no se pudo, no pasa nada: indíqueme qué cantidad sí puede hoy y seguimos. Controla Mx | Gestor asignado"`
+  ],
+  ultima: [
+    `"Hola [Nombre], soy [Gestor] de Controla Mx ([número de cliente], Banco Azteca). Su cuenta continúa sin regularizarse y los intereses moratorios siguen acumulándose. Necesito su respuesta hoy, antes de que el caso avance a la siguiente etapa de gestión. Controla Mx | Gestor asignado"`,
+    `"[Nombre], le escribe [Gestor], gestor asignado a su crédito con Banco Azteca ([número de cliente]). No he tenido respuesta suya y su cuenta sigue sin regularización. Antes de que esto pase a la siguiente etapa, dígame hoy mismo si realizará su pago. Controla Mx | Gestor asignado"`,
+    `"Buen día [Nombre]. Soy [Gestor] de Controla Mx, sobre su cuenta Banco Azteca ([número de cliente]). Su crédito permanece sin regularizar; de seguir así, el Banco puede declarar el vencimiento anticipado y exigir el saldo completo. Indíqueme hoy si va a realizar el pago. Controla Mx | Gestor asignado"`
+  ]
+};
+
+export function obtenerEjemploFewShotIA(etapaValor){
+  const variantes = EJEMPLOS_FEWSHOT_IA[etapaValor] || EJEMPLOS_FEWSHOT_IA.seguimiento;
+  const ejemplo = variantes[Math.floor(Math.random()*variantes.length)];
+  return `[PATRÓN DE REFERENCIA] Una de varias formas válidas de resolver esta etapa. Tómalo solo como muestra del registro y del tipo de cierre — no copies su saludo, su orden de ideas ni su longitud (la longitud la manda la INSTRUCCIÓN DE REDACCIÓN). Tu mensaje debe sonar distinto a este:\n${ejemplo}`;
+}
+
+// ── Consecuencias que el mensaje puede mencionar. Lista cerrada: definir lo permitido en positivo
+// evita el "rebote irónico" de enumerar lo prohibido. Solo hechos con respaldo verificado —
+// 'vencimiento anticipado' está corroborado en el manual del gestor; cualquier otra consecuencia
+// del contrato queda fuera hasta verificarse contra el documento firmado.
+export function obtenerConsecuenciasIA(etapaValor){
+  const base = [
+    'los intereses moratorios que se acumulan sobre el saldo vencido (sin calcular ni dar cifra alguna)',
+    'el reporte a buró de crédito mediante Sociedades de Información Crediticia',
+    'la posibilidad de acciones legales'
+  ];
+  if(etapaValor==='ultima') base.push('la facultad del Banco de declarar el vencimiento anticipado del crédito y exigir el saldo insoluto');
+  return `[CONSECUENCIAS PERMITIDAS] Si el mensaje necesita advertir algo, usa ÚNICAMENTE una o varias de estas:\n${base.map(x=>'- '+x).join('\n')}\nCualquier otra consecuencia queda fuera del mensaje.`;
+}
+
+export const PERFILES_PAGO_IA = {
+  buena:     'Cliente con buen historial de pago: este atraso es la excepción, no su costumbre. Háblale desde ese respeto — transmite que esto no es lo habitual en él y que se resuelve rápido para que su cuenta vuelva a estar como siempre. Nada de sermones ni de explicarle consecuencias básicas como si fuera moroso crónico.',
+  regular:   'Cliente que sí paga pero con altibajos: se atrasa y se empareja. Su problema suele ser de orden más que de voluntad — apóyate en facilitarle el hábito (apartar el pago el día que le cae su ingreso, adelantarlo para quitarse el pendiente) más que en advertencias.',
+  batallozo: 'Cliente al que le cuesta trabajo pagar: exigirle el total o sermonearlo solo lo aleja. Ve directo a la salida más alcanzable — el abono que sí pueda hacer hoy, mínima fricción, pregunta fácil de responder. Evita usar el historial crediticio como argumento central.'
+};
+
+export const APERTURAS_ESTILO_IA = [
+  'Arranca con el día de la semana REAL —el que dice [HOY], no el de este ejemplo— y su nombre ("Buen [día de HOY], [Nombre].") y preséntate al hilo, sin ceremonia.',
+  'Arranca con su nombre a secas y una frase directa del asunto; tu presentación va integrada en esa misma frase, no en una aparte.',
+  'Arranca con una pregunta corta ligada a su cuenta o a su día de pago, y preséntate inmediatamente después.',
+  'Arranca presentándote primero, seco y breve ("[Gestor], de Controla Mx."), y saluda con su nombre justo después.',
+  'Arranca usando su día de pago como gancho, solo si viene en los datos Y la cercanía te cuadra contra [HOY] ("Mañana es su día de pago, [Nombre]…" únicamente si de verdad es mañana), y preséntate enseguida.',
+  'Arranca con un saludo distinto a "hola"/"buen día" ("¿Qué tal, [Nombre]?", "Muy buena tarde,") y preséntate al hilo.',
+  'Arranca situando el momento según [HOY] ("Ya para cerrar la semana, [Nombre]…" solo si hoy es jueves o viernes; "Arrancando la semana," solo si es lunes o martes) y preséntate enseguida.',
+  'Arranca con el asunto en frase mínima ("Su cuenta, [Nombre]:") y de inmediato saluda y preséntate.'
+];
+
+export const CIERRES_ESTILO_IA = [
+  'formula el cierre como DOS opciones concretas a elegir (estilo "¿me adelanta el abono ahora o lo vemos en la visita?").',
+  'formula el cierre como pregunta abierta calibrada ("¿con cuánto arrancamos hoy?").',
+  'formula el cierre pidiendo una hora exacta.',
+  'formula el cierre como un mini-sí fácil ("¿le parece?", "¿lo resolvemos hoy?") justo después de plantear el paso.',
+  'formula el cierre anclado a su día de pago (solo si viene en los datos).',
+  'formula el cierre en una sola frase corta y directa, sin suavizantes.'
+];
+
+export const APERTURAS_ESTILO_NEG = [
+  'Entra directo por lo que el cliente dijo, con su nombre en medio de la frase, no al inicio.',
+  'Entra por la salida más fácil primero, y reconoce lo que dijo en la segunda frase.',
+  'Entra con un acuse corto ("Lo entiendo, [Nombre].") y pasa de inmediato a la propuesta.',
+  'Entra con una pregunta que retome, parafraseadas, sus palabras.',
+  'Entra sin su nombre en la primera frase; úsalo más adelante, donde dé cercanía.'
+];
+
+export const CIERRES_ESTILO_NEG = [
+  'formula el cierre como dos caminos a elegir, en tono de invitación.',
+  'formula el cierre como pregunta abierta y suave ("¿qué cantidad siente que sí le sale hoy?").',
+  'formula el cierre proponiendo tú el siguiente paso mínimo y pidiendo solo su "va".',
+  'formula el cierre corto, de una frase, cálido y sin presión.'
+];
+
+export function estiloAleatorioIA(pool){ return pool[Math.floor(Math.random()*pool.length)]; }
+
+
+// Derivadas de las tablas de arriba. Viven aquí y no en ia-mensajes.js
+// porque dependen únicamente del contenido, no del entorno.
+export const ETAPAS_IA_LABEL = Object.fromEntries(ETAPAS_IA.map(e=>[e.v, e.l]));
+export const TONOS_IA_LABEL  = Object.fromEntries(TONOS_IA.map(t=>[t.v, t.l]));
+
+
+// ═══════════════════════════════════════════════════════════════
+// CONSTRUCTORES DE BLOQUE — segunda tanda
+// ═══════════════════════════════════════════════════════════════
+// Arman los bloques con los que se compone el prompt. Todos reciben
+// el cliente ya cargado y devuelven texto; ninguno lee del teléfono.
+// obtenerBloquePerfilIA recibe el perfil como argumento justamente
+// por eso: antes lo sacaba de window.calidadPago, y del lado del
+// servidor ese window no existe.
+
+// ── Argumentos de convencimiento (el lado positivo). Tomados de "5 Puntos Básicos del Crédito"
+// del manual del gestor, que el propio manual define como argumentos educativos para usar durante
+// la conversación de cobranza. Van SEPARADOS de [CONSECUENCIAS PERMITIDAS] a propósito:
+//   · consecuencias = lista cerrada de lo que se puede ADVERTIR (materia legal, art. 284 Bis).
+//     No crece sin verificación contra el contrato.
+//   · argumentos    = por qué al cliente le CONVIENE pagar. Sin riesgo legal, y es aquí donde
+//     se puede ampliar y variar para persuadir más.
+// No se incluye la mitad negativa del 5º punto del manual ("el bien NO es tuyo / puede estar
+// sujeto a recuperación"): eso es advertencia de ejecución de la prenda, y para decirla haría
+// falta (a) saber qué bien financió el crédito — la app no guarda ese dato — y (b) que el cliente
+// haya sacado el tema primero. Sí se incluye la mitad positiva, que es como el manual titula el
+// punto ("El bien es tuyo hasta que finalices tu último pago") y que funciona sin nombrar el
+// producto. La guarda del cierre impide que el modelo la voltee a amenaza.
+export function obtenerArgumentosIA(cuantos, perfil, solucionV, soloLista){
+  // perfil ('buena'|'regular'|'batallozo'|null) y solucionV (valor de SOLUCIONES_IA) convierten
+  // la ruleta en criterio: en vez de listar los 5 grupos siempre, se listan solo los que embonan
+  // con esta persona y con la oferta elegida. Dos filtros:
+  //   · solución: si la alternativa es liquidación o plan de pago, el grupo 1 (abono parcial)
+  //     se excluye — "abone lo que tenga hoy" contradice "liquide el total" / "dividamos el
+  //     atraso en plan" y produce mensajes incoherentes.
+  //   · perfil: cada perfil tiene un orden de preferencia y se toman máximo 3 grupos.
+  //     Batallozo excluye el historial crediticio como eje (suena a sermón para quien batalla).
+  // Sin perfil ni solución (llamada legacy) el comportamiento es el original: los 5 grupos.
+  // Los 5 argumentos rotan entre 4 facetas cada uno. Facetas ≠ sinónimos: cada variante ataca
+  // el mismo hecho por un lado distinto (mecánica del costo, acceso a crédito, hábito, calma,
+  // propiedad). Regla que TODAS deben cumplir, sin excepción: apuntar HACIA ADELANTE, a lo que
+  // el cliente gana al pagar. Ninguna puede apuntar hacia atrás ("si no paga, pierde/le pesa"):
+  // eso las convierte en advertencia, y las advertencias son materia de [CONSECUENCIAS
+  // PERMITIDAS], que es lista cerrada por razones legales. Tampoco pueden nombrar el bien
+  // financiado (la app no guarda ese dato) ni dar tasas, cifras o cláusulas.
+  const pick = a => a[Math.floor(Math.random()*a.length)];
+  const FACETAS = [
+    [ // 1 · abono parcial y mecánica del moratorio
+      'abonar hoy aunque sea una parte baja el saldo sobre el que corren los moratorios — dejarlo crecer sale más caro que irlo bajando de a poco',
+      'no necesita juntar el total para empezar: cualquier abono de hoy ya reduce el saldo sobre el que se calcula el moratorio',
+      'un abono parcial trabaja a su favor — entre antes baje el saldo, menos moratorio se le va generando encima',
+      'ir bajando el saldo de a poco le sale más barato que esperar a juntar todo, porque el moratorio corre sobre lo que queda pendiente'
+    ],
+    [ // 2 · historial crediticio
+      'ponerse al corriente cuida su historial crediticio, que es lo que define su acceso a crédito futuro aquí y en cualquier otra institución',
+      'un historial de pago sano es lo que le abre la puerta al siguiente crédito cuando lo necesite',
+      'regularizarse ahora es lo que mantiene su historial en buen estado para lo que venga después',
+      'quedar al corriente hoy le sostiene el historial para cuando vuelva a necesitar financiamiento'
+    ],
+    [ // 3 · táctica de calendario según su ingreso
+      'si cobra por semana o quincena, apartar el pago apenas recibe su sueldo evita que el dinero se le vaya en otras cosas',
+      'adelantar el pago apenas le cae el sueldo le quita el pendiente de encima antes de que el dinero se reparta',
+      'apartar la cuota el mismo día que cobra vuelve el pago algo automático y deja de ser un pendiente cada semana',
+      'si su ingreso entra en día fijo, amarrar el pago a ese día es la forma más simple de mantenerse al corriente'
+    ],
+    [ // 4 · tranquilidad / control
+      'quedar al corriente le quita el pendiente de encima y le deja la cuenta tranquila',
+      'regularizar la cuenta le cierra el tema y lo deja enfocarse en otras cosas',
+      'ponerse al día le devuelve el control de su crédito',
+      'con la cuenta al corriente, su crédito vuelve a ser solo su cuota y nada más'
+    ],
+    [ // 5 · cierre del crédito y propiedad plena (5º punto del manual, solo su mitad positiva)
+      'al cubrir el último pago, lo que financió queda completamente suyo y el crédito cerrado',
+      'cada abono lo acerca al último pago, que es el que cierra el crédito y lo deja como dueño pleno de lo que financió',
+      'lo que lleva pagado es avance real: terminar de cubrirlo es lo que cierra el crédito y le da la propiedad completa',
+      'el último pago cierra el crédito de forma definitiva y lo deja con lo que financió enteramente suyo y sin deuda pendiente'
+    ]
+  ];
+  // Índices: 0 abono/moratorio · 1 historial · 2 calendario · 3 tranquilidad · 4 propiedad
+  let idx = [0,1,2,3,4];
+  if(solucionV==='liquidacion' || solucionV==='plan') idx = idx.filter(i=>i!==0);
+  const PREFERENCIA_PERFIL = { buena:[1,3,4,2], regular:[2,0,1,3], batallozo:[0,2,3,4] };
+  if(perfil && PREFERENCIA_PERFIL[perfil]){
+    idx = PREFERENCIA_PERFIL[perfil].filter(i=>idx.includes(i)).slice(0,3);
+    if(!idx.length) idx=[3]; // red de seguridad: la tranquilidad aplica a cualquier perfil
+  }
+  const args = idx.map(i=>pick(FACETAS[i]));
+  if(soloLista) return args; // v2 arma su propio bloque; así no se duplica el pool verificado
+  const usa = cuantos || 'uno, a lo más dos';
+  return `[ARGUMENTOS DE CONVENCIMIENTO] Por qué le conviene a él pagar. Apóyate en ${usa} — el que embone con el ÁNGULO indicado más abajo. No los enumeres ni los uses todos:\n${args.map(x=>'- '+x).join('\n')}\nUsa estos argumentos SIEMPRE en positivo, como lo que el cliente gana al pagar. No los reformules como advertencia de lo que puede perder, ni menciones qué bien financió el crédito (ese dato no lo tienes) ni que pueda quedar sujeto a garantía o recuperación.`;
+}
+
+// ── Perfil de pago → estrategia de comunicación. Usa window.calidadPago(c) (ya calculado por la app)
+// SOLO para calibrar cómo hablarle al cliente: qué argumento pega y qué sobra. NUNCA genera ni
+// sugiere montos, descuentos ni condiciones — eso sigue siendo territorio de PAX y de la
+// [ALTERNATIVA A OFRECER] manual. Si hay alternativa explícita, esa manda sobre el perfil.
+// El perfil ENTRA como argumento en vez de leerse de window.calidadPago:
+// esta función se comparte con el servidor, donde no hay window. Quien
+// llama sigue siendo quien lo calcula, con la misma función de siempre.
+export function obtenerBloquePerfilIA(c, perfil){
+  // null es una respuesta legítima (un cliente tipo ruta no tiene perfil).
+  // undefined significa que quien llama olvidó pasarlo, y eso borraría
+  // un bloque del prompt sin que nadie lo note: se avisa en consola en
+  // vez de degradar el mensaje en silencio.
+  if(perfil === undefined) console.warn('[IA] obtenerBloquePerfilIA sin perfil: el bloque se omite.');
+  const q = perfil ?? null;
+  const instr = q && PERFILES_PAGO_IA[q];
+  if(!instr) return '';
+  return `[PERFIL DEL CLIENTE] Cómo calibrar la persuasión con esta persona. No cambia el TONO elegido, no levanta ningún límite, y si más abajo hay una ALTERNATIVA A OFRECER explícita, esa define qué opción ofrecer — el perfil solo calibra cómo decirlo:\n${instr}`;
+}
+
+// ── Avance real del crédito: el argumento más fuerte que existe cuando el cliente ya recorrió
+// la mayor parte (apela al esfuerzo ya invertido, es verificable y legalmente limpio). Solo se
+// activa con ≥50% de avance — "lleva 3 de 40" desanima en vez de motivar. Como pagosRealizados
+// puede ir atrás de la realidad (pagos hechos aún no capturados), el registro es un PISO:
+// "al menos N" es siempre verdadero; una cifra exacta de lo que falta podría no serlo.
+export function obtenerBloqueAvanceIA(c, incluirMonto){
+  const total = c.numeroPagos||0;
+  const hechos = c.pagosRealizados||0;
+  if(c.tipo==='ruta' || total<=0 || hechos<=0 || hechos/total < 0.5) return '';
+  // Con el monto EXCLUIDO no se le dan números al modelo: dos rondas de prohibición no bastaron
+  // para evitar que dedujera el monto multiplicando pagos × cuota. Sin pagos ni total no hay
+  // nada que multiplicar — el avance se expresa solo como proporción cualitativa.
+  if(!incluirMonto){
+    const prop = hechos/total;
+    const nivel = prop>=0.9 ? 'está a nada de terminar su crédito — la parte difícil ya la hizo'
+               : prop>=0.75 ? 'ya cubrió la mayor parte de su crédito'
+               : 'ya recorrió más de la mitad de su crédito';
+    return `[AVANCE REAL] Este cliente ${nivel}. Si embona con el ÁNGULO, úsalo como argumento: lo que ya pagó es avance real y sería una pena frenarse ahora. Exprésalo SOLO así, como proporción cualitativa — no menciones números de pagos, ni cuántos le faltan, ni ningún monto.`;
+  }
+  return `[AVANCE REAL] Este cliente ya cubrió al menos ${hechos} de los ${total} pagos de su crédito. Si embona con el ÁNGULO, es tu mejor argumento: lo que ya pagó es avance real y está más cerca de terminar que de empezar — sería una pena frenarse ahora. OJO: el registro puede ir un paso atrás de la realidad, así que menciónalo siempre como piso ("ya lleva al menos ${hechos} pagos cubiertos", "ya recorrió la mayor parte de su crédito") y nunca afirmes una cifra exacta de lo que le falta, ni lo conviertas en dinero: PROHIBIDO multiplicar pagos por la cuota para deducir un monto de atraso o saldo.`;
+}
+
+// ═══ MOTOR DE VARIEDAD ═══
+// El problema real de la monotonía: la variación por dados actúa sobre el contenido (ángulos,
+// argumentos), pero la APERTURA y el CIERRE — lo primero y lo último que se lee — convergen a
+// 2-3 fórmulas porque el formato fija presentación+firma y el few-shot solo muestra 3 saludos.
+// Y la anti-repetición era POR CLIENTE, pero el gestor lee sus mensajes ENTRE clientes.
+// Tres piezas: (1) estilos de apertura/cierre que dictan CÓMO tejer lo obligatorio, rotando;
+// (2) memoria GLOBAL de fórmulas quemadas (últimas 6 aperturas y cierres reales, de cualquier
+// cliente) que se le muestran al modelo como prohibidas; (3) namespaces por herramienta.
+// ── ANCLAJE TEMPORAL ──
+// El modelo NO tiene reloj ni calendario: no sabe qué día es hoy. Sin este bloque, el estilo de
+// apertura que pide nombrar el día ("Buen jueves…") era lo ÚNICO que el modelo veía sobre días
+// de la semana, así que copiaba el ejemplo literal y mandaba "buen jueves" cualquier día.
+// Mismo problema latente con "mañana es su día de pago" y con el saludo por hora.
+// Se recalcula en cada generación (no es constante de módulo): la app se deja abierta días.
+export function bloqueHoyIA(){
+  const d=new Date();
+  const DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+  const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  const h=d.getHours();
+  const saludo = h<12 ? 'buenos días' : (h<19 ? 'buenas tardes' : 'buenas noches');
+  const momento = h<12 ? 'mañana' : (h<19 ? 'tarde' : 'noche');
+  const hhmm = `${h}:${String(d.getMinutes()).padStart(2,'0')}`;
+  return `[HOY — DATO REAL, ES LA ÚNICA FUENTE VÁLIDA DE FECHA Y HORA]
+Hoy es ${DIAS[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}. Son las ${hhmm}, es de ${momento}.
+- Si nombras el día de la semana, tiene que ser "${DIAS[d.getDay()]}". PROHIBIDO nombrar cualquier otro.
+- Si saludas por momento del día, es "${saludo}". PROHIBIDO otro.
+- Los días que aparezcan en ejemplos, estilos de apertura o instrucciones son SOLO formato: nunca son el día de hoy.
+- No digas "mañana", "ayer", "esta semana" ni "el fin de semana" salvo que puedas calcularlo contra esta fecha real.`;
+}
+
+// ── Saldo calculado SOLO para convenios con datos completos. Para ruta (sin numeroPagos ni
+// cuota de convenio) devuelve 0: la fórmula (numeroPagos − pagos) × cuota daba NaN con ruta,
+// viajaba como "monto_en_atraso: NaN" y el modelo lo "arreglaba" inventando cifras ($1, etc.).
+export function calcularSaldoConvenioIA(c){
+  if(!c || c.tipo==='ruta') return 0;
+  const total=c.numeroPagos, cuota=c.cuotaSemanal;
+  if(!(total>0) || !(cuota>0)) return 0;
+  const s=Math.round(Math.max(0,(total-(c.pagosRealizados||0))*cuota));
+  return isFinite(s)?s:0;
+}
+
+// ── Sanitización: arma [DATOS_CLIENTE] solo con lo que realmente existe, sin líneas negativas
+// ("NO menciones X") que el modelo puede terminar interpretando como pie para inventar X.
+// BLINDAJE ruta/NaN: ninguna línea numérica se emite con 0, NaN o valor inválido — una línea
+// "cuota_semanal: 0" o "monto_en_atraso: NaN" invita al modelo a inventar. semanasAtraso es
+// el atraso manual capturado por el gestor (opcional).
+export function construirBloqueDatosIA(c, cuotaNum, saldoNum, telefono, nombreGestor, incluirMonto, semanasAtraso, unidadAtraso){
+  const l = [
+    `cliente: "${c.nombre}"`,
+    `numero_cliente: "${c.numCliente}"`
+  ];
+  // La cuota también queda detrás del checkbox: para el usuario, checkbox apagado = CERO
+  // cifras en el mensaje (el modelo etiquetaba bien la cuota, pero una cifra es una cifra).
+  if(incluirMonto && cuotaNum>0 && isFinite(cuotaNum)) l.push(`cuota_semanal: ${cuotaNum}`);
+  if(c.diaPago) l.push(`dia_pago: "${c.diaPago}"`);
+  if(incluirMonto && saldoNum>0 && isFinite(saldoNum)) l.push(`monto_en_atraso: ${saldoNum}`);
+  // unidadAtraso ('dias'|'semanas', default semanas) — el nombre del campo debe nombrar la unidad
+  // real: confundir días con semanas infla el atraso percibido ~7x en lo que el modelo escribe.
+  if(semanasAtraso>0 && isFinite(semanasAtraso)) l.push(`${unidadAtraso==='dias'?'dias_de_atraso':'semanas_de_atraso'}: ${semanasAtraso}`);
+  if(telefono) l.push(`telefonos_contacto: "${telefono}"`);
+  if(nombreGestor) l.push(`nombre_gestor: "${nombreGestor}"`);
+  return `[DATOS_CLIENTE]\n${l.join('\n')}`;
+}
