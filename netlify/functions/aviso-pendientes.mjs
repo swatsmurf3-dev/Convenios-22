@@ -21,7 +21,7 @@
 // otro gestor. Los dos comparten repartirAvisos() y no se estorban:
 // avisadoWa hace que el segundo en llegar no repita nada.
 //
-// Cada cuarto de hora se pregunta: ¿hay algún compromiso CON FECHA DE
+// Cada hora en punto se pregunta: ¿hay algún compromiso CON FECHA DE
 // HOY que aún no se haya avisado? Si lo hay, manda UN mensaje con todos
 // ellos y los marca. Si no, no manda nada y se calla.
 //
@@ -38,8 +38,8 @@
 // Si el aviso repitiera lo de días pasados, a la tercera mañana
 // dejarías de leerlo entero — los del día incluidos.
 //
-// HAY UNA VENTANA CIEGA de un cuarto de hora al final del día: lo que
-// crees entre el último pase (23:45) y la medianoche ya no se manda,
+// HAY UNA VENTANA CIEGA de hasta una hora al final del día: lo que
+// crees entre el último pase (23:00) y la medianoche ya no se manda,
 // porque a las 00:00 deja de ser "de hoy". En la práctica no estorba —
 // un compromiso creado a las 23:50 para ese mismo día ya no da tiempo
 // a nada— pero conviene saberlo en vez de descubrirlo.
@@ -47,7 +47,7 @@
 // ─────────────────────────────────────────────────────────────────
 // EL SILENCIO ES UN RESULTADO VÁLIDO
 // ─────────────────────────────────────────────────────────────────
-// La mayoría de los 96 pases del día no manda nada. Es lo correcto: un
+// La mayoría de los 24 pases del día no manda nada. Es lo correcto: un
 // aviso que llega cuando no hay novedad enseña a ignorar los avisos, y
 // el día que sí importe ya no se lee. Solo se escribe cuando hay algo
 // nuevo que decir.
@@ -55,9 +55,15 @@
 // ─────────────────────────────────────────────────────────────────
 // EL HORARIO SE CAMBIA EN netlify.toml
 // ─────────────────────────────────────────────────────────────────
-//   schedule = "*/15 * * * *"     cada cuarto de hora, todo el día
+//   schedule = "0 * * * *"       cada hora en punto, todo el día
 //
-// Corre en UTC, pero aquí da igual: al ser cada cuarto de hora no hay una
+// Estuvo en */15 y se bajó a una hora al quedarse sin créditos el sitio
+// anterior: 96 pases diarios, cada uno con su login a Firebase, es
+// mucho gasto para algo que el timbre ya cubre cuando la app está en la
+// mano. Al reloj solo le toca lo que el timbre no alcanza —cruzar la
+// medianoche y lo guardado sin señal— y para eso una hora sobra.
+//
+// Corre en UTC, pero aquí da igual: al ser cada hora no hay una
 // hora concreta que acertar. Lo que sí es de México es el CÁLCULO del
 // día, que usa hoyMexico() — sin eso, entre las 18:00 y la medianoche
 // el servidor ya estaría en el día siguiente y mandaría el plan de

@@ -53,7 +53,7 @@ import {
 } from './ia-nucleo.js';
 import { puntuarLote, cifrasAutorizadasIA, validarSalidaIA } from './ia-guardrail.js';
 
-const PROXY = 'https://jade-toffee-d2238c.netlify.app/.netlify/functions/gemini-proxy';
+const PROXY = 'https://magenta-chaja-f4a2b0.netlify.app/.netlify/functions/gemini-proxy';
 const MODELO = 'gemini-3.1-flash-lite-preview';
 
 // ── ARGUMENTOS ─────────────────────────────────────────────────────────────

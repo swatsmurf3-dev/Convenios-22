@@ -17,7 +17,7 @@
   included_files = ["www/ia-nucleo.js", "www/ia-nucleo-neg.js", "www/ia-nucleo-dir.js", "www/ia-nucleo-legal.js", "www/ia-nucleo-escaneo.js", "netlify/lib/callmebot.mjs", "netlify/lib/firebase-lectura.mjs", "netlify/lib/texto-aviso.mjs", "netlify/lib/repartir.mjs"]
 
 # ── AVISO AUTOMÁTICO POR WHATSAPP ───────────────────────────────────
-# Cada cuarto de hora, todo el día. En la mayoría de los pases no manda
+# Cada hora en punto, todo el día. En la mayoría de los pases no manda
 # nada: solo escribe cuando hay un compromiso CON FECHA DE HOY que aún
 # no se haya avisado (ver avisadoWa en netlify/lib/firebase-lectura.mjs).
 #
@@ -30,4 +30,4 @@
 # las horas del cron son UTC, así que "6-23" son las 00:00 a 17:00 de
 # México. La tabla está en la cabecera de aviso-pendientes.mjs.
 [functions."aviso-pendientes"]
-  schedule = "*/15 * * * *"
+  schedule = "0 * * * *"

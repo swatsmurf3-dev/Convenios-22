@@ -21,7 +21,7 @@
 // ─────────────────────────────────────────────────────────────────
 // CÓMO USARLO
 // ─────────────────────────────────────────────────────────────────
-//   https://jade-toffee-d2238c.netlify.app/.netlify/functions/aviso-prueba?token=EL_TOKEN
+//   https://magenta-chaja-f4a2b0.netlify.app/.netlify/functions/aviso-prueba?token=EL_TOKEN
 //
 // Guárdalo como marcador en el teléfono.
 //
