@@ -114,6 +114,29 @@ object FirebaseNativeBridge {
     // ── Segundo tramo: espejo de `clientes/` y persistencia ──
     @Volatile private var persistencia: String = "sin activar"
     @Volatile private var huellaGlobal: String = ""
+
+    // ── SEGUNDO ESPEJO: LOS CÁLCULOS, NO SOLO LOS DATOS ─────────────
+    //
+    // El espejo de huellas responde "¿el lado nativo lee los mismos
+    // bytes?". Es necesario y no es suficiente: lo que rompería la app
+    // al cortar el listener no es que un byte difiera, es que un saldo
+    // salga distinto o que un cliente pase de vencido a activo.
+    //
+    // Este segundo espejo corre Cartera.kt —el núcleo portado desde el
+    // JS— sobre los datos nativos, y publica un resumen que JS puede
+    // comparar contra el suyo: cuántos vencidos, cuántos activos,
+    // cuántos liquidados, la suma de saldos y la de atrasos.
+    //
+    // POR QUÉ AGREGADOS Y NO CLIENTE POR CLIENTE: un resumen de seis
+    // números viaja barato y basta para detectar cualquier divergencia
+    // real — si un solo cliente cambia de estado, el conteo cambia; si
+    // un saldo se calcula mal, la suma cambia. Mandar 400 fichas por el
+    // puente para comparar sería caro y no diría más.
+    //
+    // SIGUE SIN ENTREGARSE A NADIE. Estos números no alimentan ninguna
+    // pantalla: solo se leen desde Ajustes → Permisos para decidir si
+    // el corte es seguro.
+    @Volatile private var resumenCalculo: JSObject? = null
     // Huella por cliente. Se guarda para poder señalar CUÁL difiere
     // cuando la huella global no coincide: sin esto, un "no coincide"
     // no se puede investigar sin computadora, que es justo lo que este
@@ -285,6 +308,83 @@ object FirebaseNativeBridge {
         return java.lang.Long.toHexString(h.toLong() and 0xFFFFFFFFL).padStart(8, '0')
     }
 
+    /**
+     * Corre Cartera.kt sobre lo que ve el lado nativo.
+     *
+     * LA HORA SE FIJA UNA VEZ para todo el lote. Si cada cliente leyera
+     * el reloj por su cuenta, un lote que tarde en procesarse podría
+     * cruzar la medianoche a la mitad y dar dos resultados distintos en
+     * la misma pasada — y esa diferencia se leería como una divergencia
+     * del port cuando en realidad sería del reloj.
+     */
+    private fun calcularResumen(snapshot: DataSnapshot): JSObject {
+        val ahora = System.currentTimeMillis()
+        var vencidos = 0; var activos = 0; var liquidados = 0; var rutas = 0
+        var sumaSaldo = 0L; var sumaAtraso = 0L; var sinFecha = 0
+        for (nodo in snapshot.children) {
+            val c = aCliente(nodo)
+            when (Cartera.estado(c, ahora)) {
+                "vencido" -> vencidos++
+                "activo" -> activos++
+                "liquidado" -> liquidados++
+                else -> rutas++
+            }
+            sumaSaldo += Cartera.saldo(c).toLong()
+            val at = Cartera.atraso(c, ahora)
+            if (at == null) sinFecha++ else sumaAtraso += at.toLong()
+        }
+        return JSObject().apply {
+            put("vencidos", vencidos)
+            put("activos", activos)
+            put("liquidados", liquidados)
+            put("rutas", rutas)
+            put("sumaSaldo", sumaSaldo)
+            put("sumaAtraso", sumaAtraso)
+            // Los que el JS reporta con NaN. Se cuentan aparte porque
+            // son el hueco conocido del código actual, no una anomalía
+            // del espejo: verlos separados evita confundir las dos cosas.
+            put("sinFechaInicio", sinFecha)
+        }
+    }
+
+    /**
+     * Un nodo de Firebase a Cartera.Cliente.
+     *
+     * Lee los campos con el mismo criterio permisivo que JS: lo que
+     * falta vale 0 o null, nunca revienta. Un tipo inesperado en un
+     * cliente no puede tumbar el resumen de los otros 400.
+     */
+    private fun aCliente(nodo: DataSnapshot): Cartera.Cliente {
+        fun txt(k: String): String? = nodo.child(k).value?.toString()
+        fun num(k: String): Int {
+            val v = nodo.child(k).value ?: return 0
+            return when (v) {
+                is Long -> v.toInt()
+                is Double -> v.toInt()
+                is Int -> v
+                else -> v.toString().toDoubleOrNull()?.toInt() ?: 0
+            }
+        }
+        val hist = ArrayList<String>()
+        try {
+            for (h in nodo.child("historialPagos").children) {
+                val f = h.child("fecha").value?.toString() ?: h.value?.toString()
+                if (f != null) hist.add(f)
+            }
+        } catch (_: Throwable) {}
+        return Cartera.Cliente(
+            tipo = txt("tipo"),
+            numeroPagos = num("numeroPagos"),
+            pagosRealizados = num("pagosRealizados"),
+            cuotaSemanal = num("cuotaSemanal"),
+            fechaInicio = txt("fechaInicio"),
+            diaPago = txt("diaPago"),
+            liquidadoManual = nodo.child("liquidadoManual").value == true,
+            calidadPagoManual = txt("calidadPagoManual"),
+            historialPagos = hist,
+        )
+    }
+
     private fun observarClientes(gestorId: String, appLocal: FirebaseApp) {
         if (listenerClientesInstalado == gestorId) return
         try {
@@ -311,6 +411,7 @@ object FirebaseNativeBridge {
                             huellas.clear()
                             huellas.putAll(nuevas)
                             huellaGlobal = fnv1a(sb.toString())
+                            resumenCalculo = calcularResumen(snapshot)
                         } catch (t: Throwable) {
                             errorAuth = "no se pudo armar el espejo: " + (t.message ?: "?")
                         }
@@ -391,6 +492,10 @@ object FirebaseNativeBridge {
         o.put("ultimaLecturaClientes", ultimaLecturaClientes)
         o.put("persistencia", persistencia)
         o.put("huella", huellaGlobal)
+        // El segundo espejo. null mientras no se haya leído nada: es
+        // distinto de "salió cero", y confundirlos haría creer que la
+        // cartera está vacía cuando en realidad no ha cargado.
+        o.put("calculo", resumenCalculo)
         return o
     }
 

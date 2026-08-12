@@ -7450,6 +7450,8 @@ function _ajPermisosDetalle(){
 // calcularse en cada arranque de la app.
 let _ajFirebaseDiag = null;
 let _ajFbComparacion = null;
+// Resultado del segundo espejo (cálculos). null = todavía sin leer.
+let _ajFbCalculo = null;
 
 // ── Huella de un cliente, IDÉNTICA a la de FirebaseNativeBridge.kt ──
 // Las dos implementaciones tienen que producir exactamente la misma
@@ -7512,10 +7514,55 @@ function _fbEspejoJs(){
   return {claves, huellas, huella:_fbFnv1a(junto)};
 }
 
+// ── SEGUNDO ESPEJO: LOS CÁLCULOS ────────────────────────────────────
+// El espejo de huellas responde "¿el lado nativo lee los mismos bytes?".
+// Este responde la pregunta que de verdad decide el corte: "¿saca las
+// mismas cuentas?". Porque lo que rompería la app no es un byte
+// distinto, es un saldo mal calculado o un cliente que pasa de vencido
+// a activo sin que nadie lo note.
+//
+// Usa estadoCliente(), calcularSaldo y pagoIdx TAL COMO ESTÁN, sin
+// copiarlos: si se reimplementaran aquí, el espejo compararía dos
+// copias nuevas en vez de comparar el código real contra el port.
+function _fbResumenCalculoJs(){
+  const DB_ = window.DB || {};
+  let vencidos=0, activos=0, liquidados=0, rutas=0;
+  let sumaSaldo=0, sumaAtraso=0, sinFecha=0;
+  for(const k of Object.keys(DB_)){
+    const c = DB_[k]; if(!c) continue;
+    const e = estadoCliente(c);
+    if(e==='vencido') vencidos++;
+    else if(e==='activo') activos++;
+    else if(e==='liquidado') liquidados++;
+    else rutas++;
+    const t=c.numeroPagos, q=c.cuotaSemanal;
+    const saldo = (c.tipo==='ruta' || !(t>0) || !(q>0)) ? 0
+      : Math.round(Math.max(0,(t-(c.pagosRealizados||0))*q));
+    sumaSaldo += isFinite(saldo)?saldo:0;
+    const at = pagoIdx(c) - (c.pagosRealizados||0);
+    // NaN = sin fechaInicio. Se cuenta aparte, igual que en Kotlin.
+    if(!isFinite(at)) sinFecha++; else sumaAtraso += Math.max(0, at);
+  }
+  return {vencidos, activos, liquidados, rutas, sumaSaldo, sumaAtraso, sinFechaInicio:sinFecha};
+}
+
+/** Compara los dos resúmenes y devuelve los campos que difieren. */
+function _fbCompararCalculo(nativo){
+  if(!nativo) return null;
+  const js = _fbResumenCalculoJs();
+  const difs = [];
+  for(const campo of ['vencidos','activos','liquidados','rutas','sumaSaldo','sumaAtraso','sinFechaInicio']){
+    const a = Number(js[campo]||0), b = Number(nativo[campo]||0);
+    if(a !== b) difs.push({campo, js:a, nativo:b});
+  }
+  return {js, nativo, difs, igual:difs.length===0};
+}
+
 async function _ajCargarFirebaseDiag(){
   const FN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.FirebaseNativePlugin;
   if(!FN){ _ajFirebaseDiag = {faltaPlugin:true}; _ajActualizarPanel(null); return; }
   _ajFbComparacion = null;
+  _ajFbCalculo = null;
   try{
     _ajFirebaseDiag = await FN.diagnostico();
   }catch(e){
@@ -7534,6 +7581,12 @@ async function _ajCargarFirebaseDiag(){
     const js = _fbEspejoJs();
     const huellaNativa = _ajFirebaseDiag.huella || '';
     if(!huellaNativa){ return; }
+    // El de cálculos se hace SIEMPRE, coincidan las huellas o no: son
+    // dos preguntas distintas y pueden fallar por separado. De hecho el
+    // caso interesante es huellas iguales y cálculos distintos — eso
+    // significaría que el port tiene un fallo, no los datos.
+    _ajFbCalculo = _fbCompararCalculo(_ajFirebaseDiag.calculo);
+
     if(huellaNativa === js.huella){
       _ajFbComparacion = {igual:true, total:js.claves.length};
       _fbBitacoraAnotar(true);
@@ -7698,6 +7751,27 @@ function _ajFbComparacionTexto(){
   return '\nEspejo: no se pudo comparar — ' + (c.detalle||'');
 }
 
+/**
+ * El texto del segundo espejo: los cálculos.
+ *
+ * Se enseña SIEMPRE, coincida o no, y con los números a la vista. Un
+ * "✓ coinciden" sin cifras no dice nada el día que haya que decidir el
+ * corte; con ellas se ve de un vistazo si la cartera que se comparó era
+ * la de verdad o una a medio cargar.
+ */
+function _ajFbCalculoTexto(){
+  const c=_ajFbCalculo;
+  if(!c) return '\nCálculos: comparando…';
+  const j=c.js;
+  const resumen = '\n  ' + j.vencidos + ' vencidos · ' + j.activos + ' activos · ' +
+                  j.liquidados + ' liquidados · ' + j.rutas + ' rutas' +
+                  '\n  saldo total ' + fmt(j.sumaSaldo) + ' · ' + j.sumaAtraso + ' semanas de atraso' +
+                  (j.sinFechaInicio ? '\n  ⚠️ ' + j.sinFechaInicio + ' sin fecha de inicio (salen como activos aunque deban)' : '');
+  if(c.igual) return '\nCálculos: ✓ Kotlin saca lo mismo que JS' + resumen;
+  return '\nCálculos: ⚠️ DIFIEREN — no cortar todavía' + resumen +
+         '\n  ' + c.difs.map(d=>d.campo+': JS '+d.js+' vs nativo '+d.nativo).join('\n  ');
+}
+
 function _ajFirebaseDetalle(){
   const d=_ajFirebaseDiag;
   if(!d) return 'Firebase nativo: cargando…';
@@ -7712,7 +7786,8 @@ function _ajFirebaseDetalle(){
     '\nSesión nativa: ' + (d.autenticado?'iniciada':'no iniciada' + (d.errorAuth?' — '+d.errorAuth:'')) +
     '\nCaché en disco: ' + (d.persistencia || '—') +
     '\nClientes leídos: ' + (conteoNativo!=null?conteoNativo:'—') + coincide +
-    _ajFbComparacionTexto();
+    _ajFbComparacionTexto() +
+    _ajFbCalculoTexto();
 }
 
 // Traza del arranque del login — ver _trazaLogin(). Se pinta aquí

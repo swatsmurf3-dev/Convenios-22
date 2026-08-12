@@ -559,7 +559,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 12-ago-XXI · v171 · arreglo del port: pagoIdx tenía un return que el JS no tiene; 15 casos y espejo con 3,000 clientes al azar';
+const BUILD_IA = 'build 12-ago-XXII · v172 · segundo espejo: Kotlin calcula sobre los datos nativos y se compara con JS en Ajustes → Permisos';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
