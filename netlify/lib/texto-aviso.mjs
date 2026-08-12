@@ -77,6 +77,12 @@ function _largoUrl(texto) {
 function _limpio(t) {
   return String(t == null ? '' : t)
     .replace(/[*_~`]/g, '')
+    // $ o \ seguidos de un dígito los interpreta el servidor de
+    // CallMeBot como referencias a grupos de captura y los borra. Una
+    // nota que diga "le debe $500" llegaría como "le debe 00". Se
+    // separan con un espacio, que ya no forma esa referencia y deja el
+    // texto legible.
+    .replace(/([$\\])(\d)/g, '$1 $2')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -88,8 +94,26 @@ function _nota(t, max = 120) {
   return s.length > max ? s.slice(0, max - 1).trimEnd() + '…' : s;
 }
 
+/**
+ * El monto SIN el signo de pesos, y lleva su motivo.
+ *
+ * CallMeBot pasa el texto por lo que casi seguro es un preg_replace de
+ * PHP, donde "$2" significa "grupo de captura 2". Al no existir ese
+ * grupo lo sustituye por nada, así que "$2,500" llegó al teléfono como
+ * ",500" — y "$500" habría llegado como "00", que es peor porque
+ * parece una cifra válida.
+ *
+ * Se escribe "2,500 pesos" en vez de intentar escapar el signo: no
+ * tenemos forma de comprobar desde aquí qué escapado entiende su
+ * servidor, y una cifra de dinero mal escrita en un aviso de cobranza
+ * no es un detalle cosmético. Certeza por encima de tipografía.
+ *
+ * Ojo: esto vale SOLO para el aviso de WhatsApp. En la app y en la
+ * notificación del teléfono el signo se sigue usando normal, porque
+ * ahí no hay ningún PHP de por medio.
+ */
 const money = (n) =>
-  (n == null || !isFinite(Number(n))) ? '' : '$' + Number(n).toLocaleString('es-MX');
+  (n == null || !isFinite(Number(n))) ? '' : Number(n).toLocaleString('es-MX') + ' pesos';
 
 /** Teléfono legible: 8341600611 → 834 160 0611. En la calle se marca a
  *  mano tanto como se toca, y agrupado se lee sin contar dígitos. */

@@ -548,7 +548,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 12-ago-IX · v159 · sitio nuevo de Netlify (magenta-chaja) y reloj de avisos cada hora; timbre inmediato al guardar';
+const BUILD_IA = 'build 12-ago-X · v160 · arreglo del monto en el aviso de WhatsApp: el signo de pesos pegado a un dígito lo borraba el servidor de CallMeBot';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
