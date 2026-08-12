@@ -109,7 +109,12 @@ object Cartera {
      */
     fun pagoIdx(c: Cliente, ahoraMs: Long): Int? {
         val ini = fechaAMs(c.fechaInicio) ?: return null
-        if (c.numeroPagos <= 0) return null
+        // SIN atajo para numeroPagos == 0, y esto lo cazó la prueba.
+        // Había un `if (numeroPagos <= 0) return null` que el JS no
+        // tiene: allá `Math.min(32, 0)` da 0, no NaN. Un cliente de
+        // ruta salía null aquí y 0 allá. Era una "mejora" metida
+        // durante el port — justo lo que la cabecera de este archivo
+        // dice que no se haga.
         val transcurridas = floor((ahoraMs - ini).toDouble() / MS_POR_SEMANA).toInt() + 1
         return minOf(transcurridas, c.numeroPagos)
     }

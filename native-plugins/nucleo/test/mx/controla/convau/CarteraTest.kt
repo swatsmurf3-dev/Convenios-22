@@ -29,11 +29,20 @@ import java.util.Calendar
  * responden no es "¿hace lo que creemos que debería?" sino la única que
  * importa durante un port: "¿hace EXACTAMENTE lo mismo que hoy?".
  *
- * Incluye a propósito casos incómodos —cliente sin fecha de inicio,
- * cuota en cero, año de dos dígitos en el historial— porque son los que
- * revelan las diferencias. El de "sin fechaInicio" ya destapó una: el
- * JS produce NaN y lo reporta como 'activo' y 'regular' aunque el
- * cliente deba. Se reproduce igual, y está anotado en Cartera.kt.
+ * Incluye a propósito casos incómodos porque son los que revelan las
+ * diferencias, y dos ya cazaron algo:
+ *
+ *   · "sin fechaInicio" — el JS produce NaN y reporta al cliente como
+ *     'activo' y 'regular' aunque deba. Es un hueco real del código de
+ *     hoy; se reproduce igual y está anotado en Cartera.kt.
+ *   · "ruta" — la PRIMERA versión de este port devolvía null y el JS
+ *     devuelve 0, porque el Kotlin tenía un `return` de más que nadie
+ *     había pedido. La prueba tumbó el build antes de que ese APK
+ *     existiera. Es exactamente para lo que está.
+ *
+ * Además de estos casos, la lógica se compara contra el JS con 3,000
+ * clientes generados al azar mediante herramientas/espejo-cartera.mjs,
+ * que sí se puede ejecutar sin compilar nada.
  *
  * LA HORA ESTÁ CONGELADA al 12-ago-2026 a mediodía. Sin eso, la prueba
  * daría resultados distintos cada día que se ejecute y no serviría de
@@ -69,7 +78,7 @@ class CarteraTest {
             atraso = 1, calidad = "regular", tocaHoy = true,
         ),
         Caso(
-            nombre = "vencido 2 semanas",
+            nombre = "vencido 3 semanas",
             cliente = Cartera.Cliente(
                 tipo = "convenio", numeroPagos = 52, pagosRealizados = 29,
                 cuotaSemanal = 420, fechaInicio = "2026-01-05", diaPago = "Lunes",
@@ -166,6 +175,61 @@ class CarteraTest {
             ),
             pagoIdx = 32, estado = "vencido", saldo = 8400,
             atraso = 1, calidad = "regular", tocaHoy = false,
+        ),
+        Caso(
+            nombre = "numeroPagos cero",
+            cliente = Cartera.Cliente(
+                tipo = "convenio", numeroPagos = 0, pagosRealizados = 0,
+                cuotaSemanal = 400, fechaInicio = "2026-01-05", diaPago = "Lunes",
+                liquidadoManual = false, calidadPagoManual = null,
+                historialPagos = emptyList(),
+            ),
+            pagoIdx = 0, estado = "liquidado", saldo = 0,
+            atraso = 0, calidad = "buena", tocaHoy = false,
+        ),
+        Caso(
+            nombre = "sin tipo",
+            cliente = Cartera.Cliente(
+                tipo = null, numeroPagos = 52, pagosRealizados = 20,
+                cuotaSemanal = 400, fechaInicio = "2026-01-05", diaPago = "Miércoles",
+                liquidadoManual = false, calidadPagoManual = null,
+                historialPagos = emptyList(),
+            ),
+            pagoIdx = 32, estado = "vencido", saldo = 12800,
+            atraso = 12, calidad = "batallozo", tocaHoy = true,
+        ),
+        Caso(
+            nombre = "pagos de mas",
+            cliente = Cartera.Cliente(
+                tipo = "convenio", numeroPagos = 10, pagosRealizados = 14,
+                cuotaSemanal = 400, fechaInicio = "2026-01-05", diaPago = "Jueves",
+                liquidadoManual = false, calidadPagoManual = null,
+                historialPagos = emptyList(),
+            ),
+            pagoIdx = 10, estado = "liquidado", saldo = 0,
+            atraso = 0, calidad = "buena", tocaHoy = false,
+        ),
+        Caso(
+            nombre = "inicio en el futuro",
+            cliente = Cartera.Cliente(
+                tipo = "convenio", numeroPagos = 52, pagosRealizados = 0,
+                cuotaSemanal = 400, fechaInicio = "2026-12-01", diaPago = "Viernes",
+                liquidadoManual = false, calidadPagoManual = null,
+                historialPagos = emptyList(),
+            ),
+            pagoIdx = -15, estado = "activo", saldo = 20800,
+            atraso = 0, calidad = "buena", tocaHoy = false,
+        ),
+        Caso(
+            nombre = "dia de pago vacio",
+            cliente = Cartera.Cliente(
+                tipo = "convenio", numeroPagos = 52, pagosRealizados = 20,
+                cuotaSemanal = 400, fechaInicio = "2026-01-05", diaPago = "",
+                liquidadoManual = false, calidadPagoManual = null,
+                historialPagos = emptyList(),
+            ),
+            pagoIdx = 32, estado = "vencido", saldo = 12800,
+            atraso = 12, calidad = "batallozo", tocaHoy = false,
         ),
     )
 
