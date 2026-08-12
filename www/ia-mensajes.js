@@ -53,6 +53,17 @@ instalarCampos();   // un solo escucha para todos los campos, sobrevive a los re
 // se queda vieja el día que cambie.
 export const SITIO_FUNCIONES = 'https://magenta-chaja-f4a2b0.netlify.app/.netlify/functions';
 
+// Se expone en window en vez de que compromisos.js lo importe.
+//
+// Importarlo ataría ese módulo a TODA la cadena de este archivo, que en
+// su nivel superior ya exige window.ref y window.db. Hoy funciona por el
+// orden de las etiquetas <script>, pero un import lo convertiría en una
+// dependencia dura: reordenar los scripts reventaría la carga. Por una
+// sola cadena de texto no vale la pena.
+//
+// Sigue habiendo UNA definición, que era lo que se buscaba.
+window.SITIO_FUNCIONES = SITIO_FUNCIONES;
+
 // Reenvía a Gemini con la key puesta del lado del servidor. Lo usan
 // todos los generadores, y es el camino de respaldo del de cobranza.
 const GEMINI_PROXY_URL = `${SITIO_FUNCIONES}/gemini-proxy`;
@@ -548,7 +559,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 12-ago-X · v160 · arreglo del monto en el aviso de WhatsApp: el signo de pesos pegado a un dígito lo borraba el servidor de CallMeBot';
+const BUILD_IA = 'build 12-ago-XIV · v164 · el aviso va encabezado con el nombre del gestor; dos secciones separadas y un solo armador de mensaje';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

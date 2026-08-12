@@ -154,6 +154,41 @@ class CampanaPlugin : Plugin() {
         }
     }
 
+    /**
+     * JS pide abrir los pendientes de UN cliente, con la lista ya
+     * calculada y formateada dentro de datosJson.
+     *
+     * El payload viaja por aquí y NO en el Intent: es el mismo límite
+     * del Binder que obligó a los companion object en Hoy y Cartera.
+     * Aquí la lista es corta, pero la regla se respeta igual para no
+     * dejar una excepción que alguien copie después.
+     *
+     * Si abrir() truena, se rechaza y JS cae al modal HTML de siempre.
+     */
+    @PluginMethod
+    fun abrirPendientesCliente(call: PluginCall) {
+        val json = call.getString("datosJson") ?: ""
+        val act = activity
+        if (act == null) { call.reject("sin actividad"); return }
+        act.runOnUiThread {
+            try {
+                PendientesClienteSheet.abrir(act, json)
+                call.resolve()
+            } catch (e: Throwable) {
+                call.reject("no se pudo abrir la pantalla de pendientes")
+            }
+        }
+    }
+
+    /** Contenido nuevo para la pantalla de pendientes del cliente, si
+     *  está abierta. Se llama tras cada cambio del nodo. */
+    @PluginMethod
+    fun actualizarPendientesCliente(call: PluginCall) {
+        val json = call.getString("datosJson") ?: ""
+        if (json.isNotBlank()) PendientesClienteSheet.recibirDatos(json)
+        call.resolve()
+    }
+
     @PluginMethod
     fun avisar(call: PluginCall) {
         val texto = call.getString("texto") ?: ""

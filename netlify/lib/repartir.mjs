@@ -33,8 +33,11 @@
 // existe cuatro veces al día.
 
 import { destinosConfigurados, enviarUno, hoyMexico } from './callmebot.mjs';
-import { pendientesDeHoyDe, marcarAvisados } from './firebase-lectura.mjs';
-import { armarTexto } from './texto-aviso.mjs';
+import {
+  pendientesDeHoyDe, marcarAvisados,
+  conveniosDeHoyDe, marcarClientesAvisados,
+} from './firebase-lectura.mjs';
+import { componer } from './texto-aviso.mjs';
 
 /**
  * Manda a cada gestor configurado lo que le falte por avisar hoy.
@@ -62,20 +65,46 @@ export async function repartirAvisos(origen) {
     }
 
     const nuevos = delDia.filter(c => String(c.avisadoWa || '') !== hoy);
-    if (!nuevos.length) {
+
+    // Los convenios que pagan hoy y todavía no se han avisado. Van en
+    // el MISMO mensaje que los compromisos, no en uno aparte: dos
+    // WhatsApps seguidos con la mitad de la información cada uno se
+    // leen peor que uno con las dos secciones.
+    const convenios = await conveniosDeHoyDe(d.nombre, hoy);
+
+    if (!nuevos.length && (!convenios || !convenios.length)) {
       resultados.push({ gestor: d.nombre, ok: true, sinNovedad: true, delDia: delDia.length });
       continue;
     }
 
-    const r = await enviarUno(d, armarTexto(nuevos, hoy));
+    // El mensaje lo arma componer(), el mismo que usa el aviso de
+    // prueba. Devuelve QUÉ convenios entraron: los que no caben no se
+    // marcan, así vuelven a salir en el siguiente pase en vez de
+    // desaparecer sin que nadie los haya visto.
+    const msg = componer({ pendientes: nuevos, convenios, hoy, gestor: d.nombre });
+    const bloque = { incluidos: msg.conveniosIncluidos };
+
+    const r = await enviarUno(d, msg.texto);
 
     // Se marca SOLO si el envío salió bien. Si falló, quedan sin marcar
     // y el siguiente pase reintenta: es preferible arriesgar un aviso
     // repetido a perder uno.
     let marcados = false;
-    if (r.ok) marcados = await marcarAvisados(d.nombre, nuevos.map(c => c.key), hoy);
+    if (r.ok) {
+      if (nuevos.length) marcados = await marcarAvisados(d.nombre, nuevos.map(c => c.key), hoy);
+      if (bloque.incluidos.length) {
+        await marcarClientesAvisados(d.nombre, bloque.incluidos.map(c => c.key), hoy);
+      }
+    }
 
-    resultados.push({ ...r, avisados: nuevos.length, delDia: delDia.length, marcados });
+    resultados.push({
+      ...r,
+      avisados: nuevos.length,
+      delDia: delDia.length,
+      convenios: convenios === null ? 'no se pudo leer' : convenios.length,
+      conveniosEnviados: bloque.incluidos.length,
+      marcados,
+    });
   }
 
   // El log es lo único que queda de una función programada: nadie ve su

@@ -221,3 +221,123 @@ export async function marcarAvisados(gestor, keys, hoy) {
     return false;
   }
 }
+
+// ═══════════════════════════════════════════════════════════════════
+// CONVENIOS QUE PAGAN HOY
+// ═══════════════════════════════════════════════════════════════════
+// Los clientes de tipo 'convenio' cuyo día de pago cae hoy. No es lo
+// mismo que un compromiso: un compromiso es algo que el cliente
+// prometió una vez; esto es el ciclo semanal de siempre.
+//
+// Los de tipo 'ruta' quedan fuera a propósito: a esos los visita el
+// gestor y ya aparecen en la pantalla Hoy. Los de convenio pagan en
+// tienda, así que lo que hace falta no es ir a verlos sino acordarse de
+// comprobar si entró el pago.
+//
+// LA MARCA DE "YA AVISADO" VA EN EL CLIENTE, no en un nodo nuevo.
+// Las reglas de Firebase solo permiten /clientes y /compromisos; un
+// nodo /avisosDia sería rechazado y habría que volver a entrar a las
+// tres consolas a publicar reglas. Un campo más dentro del cliente
+// entra en lo ya permitido, se borra solo si el cliente se borra, y
+// además da deduplicación POR CLIENTE: uno dado de alta a media mañana
+// entra en el aviso siguiente en vez de esperar a la semana que viene.
+
+const DIAS = { 'Domingo': 0, 'Lunes': 1, 'Martes': 2, 'Miércoles': 3, 'Jueves': 4, 'Viernes': 5, 'Sábado': 6 };
+
+/**
+ * Copia EXACTA de estadoCliente() y pagoIdx() de index.html.
+ *
+ * Está duplicado y es una deuda consciente, igual que la regla de "qué
+ * cuenta como de hoy": el original vive dentro de un <script> de
+ * index.html y no se puede importar desde el servidor sin arrastrar
+ * medio WebView. Son ocho líneas. Si cambian allá, hay que cambiarlas
+ * aquí — y este comentario es el recordatorio.
+ */
+function _pagoIdx(c, hoyMs) {
+  const ini = new Date(c.fechaInicio);
+  if (isNaN(ini.getTime()) || !c.numeroPagos) return 0;
+  return Math.min(Math.floor((hoyMs - ini.getTime()) / (7 * 864e5)) + 1, c.numeroPagos);
+}
+
+function _estado(c, hoyMs) {
+  if (c.tipo === 'ruta') return c.liquidadoManual ? 'liquidado' : 'ruta';
+  if ((c.pagosRealizados || 0) >= (c.numeroPagos || 0)) return 'liquidado';
+  if (_pagoIdx(c, hoyMs) > (c.pagosRealizados || 0)) return 'vencido';
+  return 'activo';
+}
+
+/**
+ * @param {string} hoy 'YYYY-MM-DD' en hora de México.
+ * @returns {Promise<Array|null>} null si no se pudo leer.
+ */
+export async function conveniosDeHoyDe(gestor, hoy) {
+  if (!PROYECTOS[gestor]) return null;
+  try {
+    const idToken = await _entrar(gestor);
+    if (!idToken) return null;
+
+    const clientes = await _leer(gestor, 'clientes', idToken);
+    if (clientes === null) return null;
+
+    // El día de la semana se saca al MEDIODÍA UTC del día en cuestión:
+    // así ningún desfase de zona horaria puede moverlo al día vecino.
+    const dow = new Date(hoy + 'T12:00:00Z').getUTCDay();
+    // Y la medianoche de México (UTC−6 todo el año) para pagoIdx, que
+    // cuenta semanas desde fechaInicio. Con la hora del servidor, un
+    // cliente podría verse una semana más atrasado de lo que está.
+    const hoyMs = new Date(hoy + 'T00:00:00-06:00').getTime();
+
+    return Object.keys(clientes || {})
+      .map(k => ({ key: k, ...clientes[k] }))
+      .filter(c =>
+        c && c.tipo === 'convenio' &&
+        DIAS[c.diaPago] === dow &&
+        _estado(c, hoyMs) !== 'liquidado' &&
+        String(c.avisadoWa || '') !== hoy
+      )
+      .map(c => {
+        const est = _estado(c, hoyMs);
+        return {
+          key: c.key,
+          nombre: c.nombre || 'Cliente',
+          numCliente: c.numCliente || '',
+          telefono: c.telefono || '',
+          zona: c.zona || '',
+          domicilio: c.domicilio || '',
+          cuota: c.cuotaSemanal || null,
+          estado: est,
+          atraso: est === 'vencido'
+            ? Math.max(0, _pagoIdx(c, hoyMs) - (c.pagosRealizados || 0)) : 0,
+        };
+      })
+      // Los vencidos primero: son donde tu atención cambia el resultado.
+      // Dentro de cada grupo, el más atrasado arriba.
+      .sort((a, b) => (b.atraso - a.atraso) || a.nombre.localeCompare(b.nombre));
+  } catch (e) {
+    console.warn(`[firebase] error leyendo convenios de ${gestor}:`, (e && e.message) || e);
+    return null;
+  }
+}
+
+/** Anota que estos clientes ya se avisaron hoy. Mismo criterio que
+ *  marcarAvisados: solo después de un envío correcto. */
+export async function marcarClientesAvisados(gestor, keys, hoy) {
+  const p = PROYECTOS[gestor];
+  if (!p || !keys || !keys.length) return false;
+  try {
+    const idToken = await _entrar(gestor);
+    if (!idToken) return false;
+    const cambios = {};
+    for (const k of keys) cambios[`${k}/avisadoWa`] = hoy;
+    const r = await _pedir(`${p.db}/clientes.json?auth=${encodeURIComponent(idToken)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(cambios),
+    });
+    if (!r.ok) console.warn(`[firebase] no se pudo marcar clientes de ${gestor} (${r.status})`);
+    return r.ok;
+  } catch (e) {
+    console.warn(`[firebase] error marcando clientes de ${gestor}:`, (e && e.message) || e);
+    return false;
+  }
+}

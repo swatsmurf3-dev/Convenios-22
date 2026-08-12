@@ -41,8 +41,8 @@
 // debe dejar el endpoint abierto al mundo.
 
 import { destinosConfigurados, enviarUno, hoyMexico } from '../lib/callmebot.mjs';
-import { pendientesDeHoyDe } from '../lib/firebase-lectura.mjs';
-import { armarTexto } from '../lib/texto-aviso.mjs';
+import { pendientesDeHoyDe, conveniosDeHoyDe } from '../lib/firebase-lectura.mjs';
+import { componer } from '../lib/texto-aviso.mjs';
 
 export const handler = async (event) => {
   const json = (status, cuerpo) => ({
@@ -80,13 +80,17 @@ export const handler = async (event) => {
   const resultados = [];
   for (const d of destinos) {
     const pendientes = await pendientesDeHoyDe(d.nombre, hoy);
+    const convenios = await conveniosDeHoyDe(d.nombre, hoy);
     // La prueba manda TODOS los de hoy, avisados o no: sirve para ver
     // el mensaje completo cuando quieras, no para simular el cron.
-    const texto = armarTexto(pendientes, hoy, ' (prueba)');
+    const msg = componer({ pendientes, convenios, hoy, gestor: d.nombre, prefijo: ' (prueba)' });
+    const texto = msg.texto;
     const r = await enviarUno(d, texto);
     resultados.push({
       ...r,
       leidos: pendientes === null ? 'no se pudo leer Firebase' : pendientes.length,
+      conveniosHoy: convenios === null ? 'no se pudo leer' : convenios.length,
+      conveniosEnMensaje: msg.conveniosIncluidos.length,
       // Cuántos mandaría el aviso automático AHORA MISMO. Si sale 0 es
       // que ya se avisaron todos hoy, no que algo esté roto.
       pendientesDeAvisar: pendientes === null ? null

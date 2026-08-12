@@ -27,8 +27,6 @@
 // que ya está anotado en la cabecera de ia-guardrail.js.
 // ═══════════════════════════════════════════════════════════════════════
 
-import { SITIO_FUNCIONES } from './ia-mensajes.js';
-
 export const BUILD_COMPROMISOS = 'compromisos v1 · crear, listar, cerrar, borrar';
 
 // Estados posibles. 'vencido' es para notas que se les pasó el día;
@@ -399,6 +397,107 @@ export function pintarCompromisos(clienteKey) {
   window.cmpSetTipo(window._cmpTipo, true);
 }
 
+
+// ═══════════════════════════════════════════════════════════════════════
+// PANTALLA NATIVA DE PENDIENTES DEL CLIENTE (Compose)
+// ═══════════════════════════════════════════════════════════════════════
+// Sustituye al modal HTML de pintarCompromisos(). Ese se conserva
+// intacto como respaldo: si Compose no levanta, el plugin rechaza la
+// llamada y se abre el de siempre. Es la misma red de seguridad que
+// tiene cada pantalla nativa del proyecto.
+//
+// `JS calcula, Kotlin presenta`: aquí se decide qué es un vencido, cómo
+// se lee una fecha y cómo se escribe un monto. Kotlin solo pinta.
+
+/** Un compromiso convertido a lo que pinta la pantalla nativa. Mismo
+ *  criterio que _itemPanel: todo ya calculado y ya formateado. */
+function _itemFicha(cmp) {
+  const tipoObj = TIPOS.find(t => t.v === cmp.tipo) || TIPOS[0];
+  const abierto = cmp.estado === 'pendiente';
+  const vencido = estaVencido(cmp);
+  let estadoTxt = '';
+  if (abierto) estadoTxt = vencido ? 'Se pasó' : '';
+  else if (cmp.estado === 'cumplido') estadoTxt = 'Cumplió';
+  else if (cmp.estado === 'incumplido') estadoTxt = 'No cumplió';
+  else estadoTxt = 'Venció';
+  return {
+    key: cmp.key,
+    tipo: cmp.tipo,
+    tipoTxt: tipoObj.l,
+    cuandoTxt: fechaLegible(cmp.fecha, cmp.hora),
+    montoTxt: cmp.monto ? money(cmp.monto) : '',
+    nota: cmp.nota || '',
+    estadoTxt,
+    abierto,
+    vencido,
+    estadoCierre: cmp.tipo === 'pago' ? 'incumplido' : 'vencido',
+  };
+}
+
+/** El payload completo de la pantalla, para un cliente. */
+function _datosFicha(clienteKey) {
+  const c = (window.DB || {})[clienteKey] || {};
+  return JSON.stringify({
+    clienteKey,
+    nombre: c.nombre || 'Cliente',
+    abiertos: abiertosDe(clienteKey).map(_itemFicha),
+    cerrados: historialDe(clienteKey).filter(x => x.estado !== 'pendiente').slice(0, 10).map(_itemFicha),
+  });
+}
+
+function _plugCampana() {
+  const P = window.Capacitor && window.Capacitor.Plugins;
+  return (P && P.Campana) || null;
+}
+
+/** Aviso nativo. El modal HTML usa alert(), pero con la pantalla nativa
+ *  encima el WebView queda debajo y un alert() sería invisible: el fallo
+ *  parecería que "no pasó nada". */
+function _avisoFicha(texto) {
+  const P = _plugCampana();
+  if (P && P.avisar) P.avisar({ texto }).catch(() => {});
+  else alert(texto);
+}
+
+/** Una acción tocada en la pantalla nativa. */
+async function _fichaAccion(d) {
+  const a = d && d.accion;
+  if (a === 'guardar') {
+    const key = await crearCompromiso({
+      clienteKey: d.clienteKey, tipo: d.tipo, fecha: d.fecha,
+      hora: d.hora, monto: d.monto, nota: d.nota,
+    });
+    if (!key) { _avisoFicha('No se pudo guardar. Revisa tu conexión.'); return; }
+    if (window.vibrarExito) window.vibrarExito();
+    // El timbre del aviso por WhatsApp, igual que al guardar desde el
+    // modal HTML: los dos caminos tienen que comportarse igual.
+    _tocarTimbre(d.fecha);
+  } else if (a === 'cerrar') {
+    if (!ESTADOS.includes(d.estado) || d.estado === 'pendiente') return;
+    const ok = await cerrarCompromiso(d.key, d.estado);
+    if (!ok) { _avisoFicha('No se pudo actualizar. Revisa tu conexión.'); return; }
+    if (window.vibrarExito) window.vibrarExito();
+  } else if (a === 'reabrir') {
+    const ok = await reabrirCompromiso(d.key);
+    if (!ok) { _avisoFicha('No se pudo reabrir. Revisa tu conexión.'); return; }
+    if (window.vibrarExito) window.vibrarExito();
+  } else if (a === 'borrar') {
+    const ok = await borrarCompromiso(d.key);
+    if (!ok) { _avisoFicha('No se pudo borrar.'); return; }
+    _avisoFicha('Pendiente borrado.');
+  }
+  _refrescarFicha();
+}
+
+/** Vuelve a mandar el contenido a la pantalla nativa, si está abierta. */
+function _refrescarFicha() {
+  if (!window._cmpCliente) return;
+  const P = _plugCampana();
+  if (P && P.actualizarPendientesCliente) {
+    P.actualizarPendientesCliente({ datosJson: _datosFicha(window._cmpCliente) }).catch(() => {});
+  }
+}
+
 // ── Puentes al mundo global (el HTML llama por onclick) ───────────────
 
 window.cmpSetTipo = function (tipo, soloPintar) {
@@ -420,10 +519,26 @@ window.abrirCompromisosCliente = function (clienteKey) {
   if (!clienteKey || !(window.DB || {})[clienteKey]) return;
   window._cmpCliente = clienteKey;
   window._cmpTipo = 'pago';
+
+  // Primero la pantalla nativa. Si el plugin no existe (versión web) o
+  // rechaza (Compose no levantó), cae al modal HTML de siempre — que se
+  // conserva completo justamente para esto.
+  const P = _plugCampana();
+  if (P && P.abrirPendientesCliente) {
+    P.abrirPendientesCliente({ datosJson: _datosFicha(clienteKey) })
+      .catch(() => _abrirCompromisosHtml(clienteKey));
+    return;
+  }
+  _abrirCompromisosHtml(clienteKey);
+};
+
+function _abrirCompromisosHtml(clienteKey) {
   const ov = document.getElementById('modal-overlay');
   if (ov) ov.classList.remove('hidden');
   pintarCompromisos(clienteKey);
-};
+  const NS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NativeSheet;
+  if (NS && NS.traerAlFrente) NS.traerAlFrente().catch(() => {});
+}
 
 window.guardarCompromisoUI = async function (clienteKey) {
   const g = (id) => { const e = document.getElementById(id); return e ? e.value : ''; };
@@ -884,7 +999,10 @@ async function _tocarTimbre(fecha) {
     // Sin await sobre el resultado ni reintento: si falla, el reloj lo
     // recoge en su siguiente pase. Guardar el compromiso NUNCA debe
     // depender de que el aviso salga.
-    await fetch(`${SITIO_FUNCIONES}/aviso-ahora`, { method: 'POST' });
+    // Del window, no de un import — ver la nota en ia-mensajes.js.
+    const base = window.SITIO_FUNCIONES;
+    if (!base) return;
+    await fetch(`${base}/aviso-ahora`, { method: 'POST' });
   } catch (e) {
     console.warn('[avisos] el aviso inmediato no salió; el cron lo recogerá:', e);
   }
@@ -896,6 +1014,7 @@ async function _tocarTimbre(fecha) {
 // nodo, vengan de este teléfono o de otro.
 window.__compromisosCambiaron = function () {
   refrescarCampana();
+  _refrescarFicha();
   // Los avisos se recalculan aquí y no en cada crear/cerrar/borrar por
   // separado: este es el único punto por el que pasan TODOS los cambios
   // del nodo, vengan de este teléfono o de otro. Un compromiso cerrado
@@ -930,6 +1049,12 @@ window.__compromisosCambiaron = function () {
     P.addListener('campanaTocada', () => abrirPanelCampana());
     // Las acciones del panel nativo en Compose (paso 4).
     P.addListener('panelAccion', d => { _panelAccion(d).catch(e => console.warn('[campana] panelAccion:', e)); });
+    // Las acciones de la pantalla de pendientes del cliente.
+    P.addListener('fichaAccion', d => { _fichaAccion(d).catch(e => console.warn('[campana] fichaAccion:', e)); });
+    // Compose no levantó: el modal HTML toma el relevo.
+    P.addListener('fichaPendientesFallo', () => {
+      if (window._cmpCliente) _abrirCompromisosHtml(window._cmpCliente);
+    });
     // Al enganchar se empuja el conteo vigente: si el espejo ya se llenó
     // antes de que el plugin estuviera listo, la campana nacería en cero.
     refrescarCampana();

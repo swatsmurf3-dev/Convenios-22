@@ -1768,6 +1768,39 @@ jobs:
                           print('PanelPendientesSheet: declarada')
           PYEOF
 
+      - name: Declarar PendientesClienteSheet en el manifest
+        run: |
+          python3 << 'PYEOF'
+          import xml.etree.ElementTree as ET
+
+          MANIFEST = 'android/app/src/main/AndroidManifest.xml'
+          try:
+              s = open(MANIFEST, encoding='utf-8').read()
+          except Exception as e:
+              print('PendientesClienteSheet: omitido, no se pudo leer el manifest ->', e)
+          else:
+              if 'mx.controla.convau.PendientesClienteSheet"' in s:
+                  print('PendientesClienteSheet: ya estaba declarada')
+              else:
+                  bloque = (
+                      '        <activity\n'
+                      '            android:name="mx.controla.convau.PendientesClienteSheet"\n'
+                      '            android:exported="false" />\n'
+                  )
+                  idx = s.rfind('</application>')
+                  if idx == -1:
+                      print('PendientesClienteSheet: no se encontro </application>, se omite')
+                  else:
+                      nuevo = s[:idx] + bloque + s[idx:]
+                      try:
+                          ET.fromstring(nuevo)
+                      except Exception as e:
+                          print('PendientesClienteSheet: el parche habria roto el XML, se descarta ->', e)
+                      else:
+                          open(MANIFEST, 'w', encoding='utf-8').write(nuevo)
+                          print('PendientesClienteSheet: declarada')
+          PYEOF
+
       - name: Compilar
         run: |
           chmod +x android/gradlew
