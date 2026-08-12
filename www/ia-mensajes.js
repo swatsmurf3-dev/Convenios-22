@@ -559,7 +559,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 12-ago-XXIII · v173 · arreglo: el panel de Permisos no abría por una variable no declarada, y el interruptor de compromisos estaba en el panel equivocado';
+const BUILD_IA = 'build 12-ago-XXIV · v174 · el espejo se valida por operaciones reales (importar, cobrar, editar, sin red) en vez de por días de espera';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
