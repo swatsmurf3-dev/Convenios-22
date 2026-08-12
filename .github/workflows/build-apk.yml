@@ -1728,6 +1728,46 @@ jobs:
                           print('AjustesPanelSheet: declarada')
           PYEOF
 
+      # Panel de pendientes (paso 4 de compromisos) — LA PANTALLA PILOTO
+      # DE JETPACK COMPOSE. Mismo criterio que las anteriores: sin
+      # android:theme (se resuelve en código con setTheme() antes de
+      # super.onCreate()) y sin android:configChanges. No lleva
+      # windowSoftInputMode porque no tiene un solo campo de captura.
+      # Si este paso se omitiera, la campana no queda muda: CampanaPlugin
+      # captura el ActivityNotFound y cae al modal HTML del WebView.
+      - name: Declarar PanelPendientesSheet en el manifest
+        run: |
+          python3 << 'PYEOF'
+          import xml.etree.ElementTree as ET
+
+          MANIFEST = 'android/app/src/main/AndroidManifest.xml'
+          try:
+              s = open(MANIFEST, encoding='utf-8').read()
+          except Exception as e:
+              print('PanelPendientesSheet: omitido, no se pudo leer el manifest ->', e)
+          else:
+              if 'mx.controla.convau.PanelPendientesSheet"' in s:
+                  print('PanelPendientesSheet: ya estaba declarada')
+              else:
+                  bloque = (
+                      '        <activity\n'
+                      '            android:name="mx.controla.convau.PanelPendientesSheet"\n'
+                      '            android:exported="false" />\n'
+                  )
+                  idx = s.rfind('</application>')
+                  if idx == -1:
+                      print('PanelPendientesSheet: no se encontró </application>, se omite')
+                  else:
+                      nuevo = s[:idx] + bloque + s[idx:]
+                      try:
+                          ET.fromstring(nuevo)
+                      except Exception as e:
+                          print('PanelPendientesSheet: el parche habría roto el XML, se descarta ->', e)
+                      else:
+                          open(MANIFEST, 'w', encoding='utf-8').write(nuevo)
+                          print('PanelPendientesSheet: declarada')
+          PYEOF
+
       - name: Compilar
         run: |
           chmod +x android/gradlew

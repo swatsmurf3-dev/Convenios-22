@@ -82,8 +82,16 @@ object CampanaNav {
         pantallas.add(java.lang.ref.WeakReference(activity))
     }
 
-    /** Qué hacer al tocarla. Lo pone CampanaPlugin al registrarse. */
-    var onTocada: (() -> Unit)? = null
+    /**
+     * Qué hacer al tocarla. Lo pone CampanaPlugin al registrarse.
+     *
+     * Recibe la Activity donde ocurrió el toque porque el panel de
+     * pendientes (paso 4) se abre ENCIMA de la pantalla actual con un
+     * startActivity — y para eso hace falta saber cuál es. Antes era
+     * () -> Unit y solo avisaba a JS; ahora quien decide qué abrir
+     * necesita el contexto real del toque.
+     */
+    var onTocada: ((Activity) -> Unit)? = null
 
     private fun dp(v: View, valor: Float): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, valor, v.resources.displayMetrics).toInt()
@@ -110,7 +118,7 @@ object CampanaNav {
         val contenedor = FrameLayout(activity).apply {
             tag = TAG_VISTA
             isClickable = true
-            setOnClickListener { onTocada?.invoke() }
+            setOnClickListener { onTocada?.invoke(activity) }
         }
 
         val boton = ImageView(activity).apply {

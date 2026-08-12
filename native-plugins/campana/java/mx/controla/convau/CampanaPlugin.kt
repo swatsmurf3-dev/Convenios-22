@@ -1,5 +1,8 @@
 package mx.controla.convau
 
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -8,22 +11,59 @@ import com.getcapacitor.annotation.CapacitorPlugin
 
 /**
  * ═══════════════════════════════════════════════════════════════════
- * CampanaPlugin — el puente entre el conteo que calcula JS y la campana
- * que dibuja Kotlin
+ * CampanaPlugin — el puente entre los pendientes que calcula JS y lo
+ * que dibuja Kotlin: la campana (paso 3) y el panel del día (paso 4)
  * ═══════════════════════════════════════════════════════════════════
  *
  * CONTRATO, EN DOS DIRECCIONES
  *
- *   JS  →  Kotlin   setPendientes({ n })
+ *   JS  →  Kotlin   setPendientes({ n, panelJson })
  *                   Cada vez que cambia el espejo de /compromisos, JS
- *                   manda cuántos pendientes hay para hoy. Kotlin no
- *                   cuenta nada: no sabe qué es "pendiente de hoy" ni
- *                   debe saberlo. `JS calcula, Kotlin presenta`.
+ *                   manda cuántos pendientes hay para hoy (n, para el
+ *                   globo de la campana) y el contenido completo del
+ *                   panel, ya calculado y ya formateado (panelJson).
+ *                   Kotlin no cuenta nada ni formatea nada:
+ *                   `JS calcula, Kotlin presenta`.
  *
- *   Kotlin  →  JS   evento "campanaTocada"
- *                   El gestor tocó la campana. JS decide qué abrir.
+ *                   panelJson: string (JSON)
+ *                     { n: 3,
+ *                       abiertos:  [ ItemJson… ],   // en el orden a pintar
+ *                       resueltos: [ ItemJson… ] }  // los cerrados HOY
  *
- * POR QUÉ EL CONTEO VIAJA Y NO SE CALCULA AQUÍ
+ *                   ItemJson:
+ *                     { key, clienteKey, tipo: "pago"|"nota",
+ *                       nombre, tipoTxt, cuandoTxt,   // "Hoy · 10:00"
+ *                       montoTxt,                     // "$500" o ""
+ *                       nota, telefono,               // tel vacío = sin botón Llamar
+ *                       diaPagoTxt,                   // "Su día de pago: Viernes" o ""
+ *                       vencido: bool,                // pinta el borde rojo
+ *                       abierto: bool,
+ *                       estadoTxt,                    // "Se pasó"|"Cumplió"|"No cumplió"|"Venció"|""
+ *                       estadoCierre }                // qué estado manda "No cumplió":
+ *                                                     // 'incumplido' (pago) o 'vencido' (nota).
+ *                                                     // Lo decide JS; Kotlin solo lo devuelve.
+ *
+ *   Kotlin  →  JS   evento "panelAccion" { accion, key, clienteKey, estado }
+ *                     accion: 'cerrar' | 'reabrir' | 'escribir' | 'ficha'
+ *                   El gestor tocó un botón del panel. JS hace el
+ *                   trabajo real (Firebase, abrir generador, abrir
+ *                   ficha) y responde con setPendientes actualizado.
+ *
+ *                   evento "campanaTocada" {} — SOLO como respaldo: se
+ *                   emite si el panel nativo no pudo abrirse, y JS
+ *                   abre entonces el modal HTML de siempre. Toda
+ *                   pantalla nativa del proyecto conserva su
+ *                   equivalente HTML como red de seguridad; este es el
+ *                   del panel.
+ *
+ *   JS  →  Kotlin   avisar({ texto })
+ *                   Un Toast nativo. Existe porque cuando el panel
+ *                   está abierto el WebView queda DEBAJO: un alert()
+ *                   de JS se dibujaría invisible y el fallo parecería
+ *                   que "no pasó nada" — el mismo motivo por el que
+ *                   AjustesPanelSheet usa diálogos nativos.
+ *
+ * POR QUÉ EL CONTEO Y EL CONTENIDO VIAJAN Y NO SE CALCULAN AQUÍ
  * "Pendiente de hoy" incluye reglas que van a cambiar: los que se
  * pasaron de fecha cuentan, los cerrados no, y en el paso 5 entrará el
  * cierre automático de las 23:59. Si esa lógica viviera en Kotlin habría
@@ -31,26 +71,80 @@ import com.getcapacitor.annotation.CapacitorPlugin
  * escritas y probadas en compromisos.js.
  *
  * QUÉ PASA SI JS NUNCA LLAMA
- * La campana se queda en cero y por lo tanto oculta. Es el modo correcto
- * de fallar: sin datos no se inventa una alerta.
+ * La campana se queda en cero y por lo tanto oculta, y el panel sin
+ * datos pinta "Nada pendiente hoy". Es el modo correcto de fallar: sin
+ * datos no se inventa una alerta.
  */
 @CapacitorPlugin(name = "Campana")
 class CampanaPlugin : Plugin() {
 
+    companion object {
+        /**
+         * Misma limitación de plataforma que HoySheetPlugin y
+         * RutaSheetPlugin — ver el comentario largo ahí: no hay forma
+         * de tener la instancia del plugin dentro de una Activity
+         * separada, así que el panel emite sus eventos a través de
+         * este puente estático.
+         */
+        private var instanciaActiva: CampanaPlugin? = null
+
+        fun emitirEvento(evento: String, datos: JSObject) {
+            instanciaActiva?.notifyListeners(evento, datos)
+        }
+    }
+
     override fun load() {
         super.load()
-        // Se engancha una sola vez, al cargar el plugin. CampanaNav no
-        // conoce a Capacitor y no debe: solo sabe que al tocarla hay que
-        // avisar a alguien.
-        CampanaNav.onTocada = {
-            notifyListeners("campanaTocada", JSObject())
+        instanciaActiva = this
+        // Al tocar la campana se abre el panel nativo en Compose sobre
+        // la pantalla actual. Si eso truena —la Activity no quedó
+        // declarada en el manifest, o el runtime de Compose no cargó—
+        // se avisa a JS y el modal HTML de siempre toma el relevo. El
+        // gestor nunca se queda con una campana que no responde.
+        CampanaNav.onTocada = { act ->
+            try {
+                PanelPendientesSheet.abrir(act)
+            } catch (e: Throwable) {
+                notifyListeners("campanaTocada", JSObject())
+            }
         }
+    }
+
+    override fun handleOnDestroy() {
+        if (instanciaActiva === this) instanciaActiva = null
+        super.handleOnDestroy()
     }
 
     @PluginMethod
     fun setPendientes(call: PluginCall) {
         val n = call.getInt("n") ?: 0
         CampanaNav.actualizar(n)
+        // panelJson es opcional a propósito: un JS viejo que solo mande
+        // n sigue moviendo la campana, y un APK viejo que reciba
+        // panelJson simplemente lo ignora. Las dos mitades pueden
+        // desfasarse una versión sin romperse.
+        val panelJson = call.getString("panelJson")
+        if (!panelJson.isNullOrBlank()) {
+            PanelPendientesSheet.recibirDatos(panelJson)
+        }
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun avisar(call: PluginCall) {
+        val texto = call.getString("texto") ?: ""
+        if (texto.isNotBlank()) {
+            // Handler del hilo principal y no runOnUiThread de la
+            // Activity del bridge: cuando el panel está abierto esa
+            // Activity puede estar detenida, y el contexto de
+            // aplicación basta para un Toast.
+            Handler(Looper.getMainLooper()).post {
+                try {
+                    Toast.makeText(context, texto, Toast.LENGTH_LONG).show()
+                } catch (e: Throwable) {
+                }
+            }
+        }
         call.resolve()
     }
 }

@@ -235,6 +235,27 @@ export function pendientesDeHoy() {
     .sort((a, b) => _orden(a).localeCompare(_orden(b)));
 }
 
+/** Los que se resolvieron HOY, para la sección gris al final del panel.
+ *  "Hoy" se decide con la fecha LOCAL del cierre, no cortando el ISO:
+ *  cerradoEn es toISOString() (UTC), y en México (UTC−6) un cierre de
+ *  las 7 de la tarde ya trae fecha de mañana en UTC — el mismo hoyo de
+ *  zona horaria que la cabecera de este archivo prohíbe para `fecha`. */
+export function resueltosDeHoy() {
+  const t = todos();
+  const hoy = hoyStr();
+  return Object.keys(t)
+    .filter(k => {
+      const c = t[k];
+      if (!c || c.estado === 'pendiente' || !c.cerradoEn) return false;
+      const d = new Date(c.cerradoEn);
+      if (isNaN(d.getTime())) return false;
+      const local = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      return local === hoy;
+    })
+    .map(k => ({ key: k, ...t[k] }))
+    .sort((a, b) => String(b.cerradoEn || '').localeCompare(String(a.cerradoEn || '')));
+}
+
 /** Compromisos de pago que quedaron incumplidos. El paso 6 lo usará para
  *  el prompt; hoy solo alimenta la ficha. */
 export function incumplidosDe(clienteKey) {
@@ -454,22 +475,106 @@ window.borrarCompromisoUI = async function (key) {
 // el cierre automático de la noche. Si esa lógica viviera en Kotlin,
 // cambiarla costaría un APK.
 
-/** Empuja el conteo a la campana nativa. Si no hay plugin (versión web),
- *  no hace nada y tampoco estorba. */
+/** Un pendiente convertido al ItemJson que pinta el panel nativo en
+ *  Compose (paso 4). TODO ya calculado y ya formateado aquí: Kotlin no
+ *  formatea dinero, no arma fechas legibles, no decide colores de
+ *  estado — `JS calcula, Kotlin presenta`. El contrato completo está
+ *  en la cabecera de CampanaPlugin.kt. */
+function _itemPanel(cmp) {
+  const c = (window.DB || {})[cmp.clienteKey] || {};
+  const tipoObj = TIPOS.find(t => t.v === cmp.tipo) || TIPOS[0];
+  const abierto = cmp.estado === 'pendiente';
+  const vencido = estaVencido(cmp);
+  let estadoTxt = '';
+  if (abierto) estadoTxt = vencido ? 'Se pasó' : '';
+  else if (cmp.estado === 'cumplido') estadoTxt = 'Cumplió';
+  else if (cmp.estado === 'incumplido') estadoTxt = 'No cumplió';
+  else estadoTxt = 'Venció';
+  return {
+    key: cmp.key,
+    clienteKey: cmp.clienteKey,
+    tipo: cmp.tipo,
+    nombre: c.nombre || 'Cliente',
+    tipoTxt: tipoObj.l,
+    cuandoTxt: fechaLegible(cmp.fecha, cmp.hora),
+    montoTxt: cmp.monto ? money(cmp.monto) : '',
+    nota: cmp.nota || '',
+    telefono: String(c.telefono || ''),
+    diaPagoTxt: c.diaPago ? ('Su día de pago: ' + c.diaPago) : '',
+    vencido,
+    abierto,
+    estadoTxt,
+    // Qué estado manda "No cumplió". Se decide AQUÍ y Kotlin solo lo
+    // devuelve: la regla de que la nota no reprocha nada ('vencido' en
+    // vez de 'incumplido') es de negocio, no de presentación.
+    estadoCierre: cmp.tipo === 'pago' ? 'incumplido' : 'vencido',
+  };
+}
+
+/** Empuja el conteo a la campana nativa y el contenido completo al
+ *  panel en Compose. Si no hay plugin (versión web), no hace nada y
+ *  tampoco estorba. Un APK anterior al paso 4 ignora panelJson sin
+ *  quejarse; un APK nuevo con un JS viejo pinta el panel vacío y el
+ *  respaldo HTML sigue ahí — las dos mitades pueden desfasarse una
+ *  versión sin romperse. */
 export function refrescarCampana() {
-  const n = pendientesDeHoy().length;
+  const abiertos = pendientesDeHoy();
+  const n = abiertos.length;
   window._CMP_PENDIENTES_HOY = n;
   const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Campana;
   if (P && P.setPendientes) {
-    P.setPendientes({ n }).catch(e => console.warn('[campana] setPendientes:', e));
+    let panelJson = '';
+    try {
+      panelJson = JSON.stringify({
+        n,
+        abiertos: abiertos.map(_itemPanel),
+        resueltos: resueltosDeHoy().map(_itemPanel),
+      });
+    } catch (e) { console.warn('[campana] no se pudo armar el panel:', e); }
+    P.setPendientes({ n, panelJson }).catch(e => console.warn('[campana] setPendientes:', e));
   }
   return n;
 }
 
-/** Abre la lista del día. Por ahora es el modal del WebView; en el paso 4
- *  se sustituye por la pantalla nativa en Compose. No es trabajo tirado:
- *  toda pantalla nativa del proyecto conserva su equivalente HTML como
- *  respaldo, y esta será la suya. */
+/** Aviso nativo (Toast). Existe porque cuando el panel en Compose está
+ *  abierto, el WebView queda debajo: un alert() aquí sería invisible y
+ *  el fallo parecería que "no pasó nada". */
+function _avisoNativo(texto) {
+  const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Campana;
+  if (P && P.avisar) P.avisar({ texto }).catch(() => {});
+  else alert(texto);
+}
+
+/** Una acción tocada en el panel nativo. Kotlin ya hizo el movimiento
+ *  optimista en su lista; aquí ocurre el trabajo real. Si Firebase
+ *  falla, refrescarCampana() reenvía el payload sin el cambio — el
+ *  renglón regresa solo a su lugar — y el Toast explica por qué. */
+async function _panelAccion(d) {
+  const accion = d && d.accion;
+  if (accion === 'cerrar') {
+    if (!ESTADOS.includes(d.estado) || d.estado === 'pendiente') return;
+    const ok = await cerrarCompromiso(d.key, d.estado);
+    if (!ok) { _avisoNativo('No se pudo guardar el cambio. Revisa tu conexión.'); refrescarCampana(); return; }
+    if (window.vibrarExito) window.vibrarExito();
+  } else if (accion === 'reabrir') {
+    const ok = await reabrirCompromiso(d.key);
+    if (!ok) { _avisoNativo('No se pudo reabrir. Revisa tu conexión.'); refrescarCampana(); return; }
+    if (window.vibrarExito) window.vibrarExito();
+  } else if (accion === 'escribir') {
+    // El mismo camino que el botón Mensaje de la ficha: fija el
+    // cliente activo y abre la pantalla Mensaje con todo cargado.
+    if (window.openWaModal) window.openWaModal(d.clienteKey);
+  } else if (accion === 'ficha') {
+    // El mismo camino que verFichaCliente en Hoy y Cartera.
+    if (window.openModal) window.openModal(d.clienteKey);
+  }
+}
+
+/** Abre la lista del día EN EL WEBVIEW. Desde el paso 4 el camino
+ *  normal es el panel nativo en Compose (PanelPendientesSheet), que
+ *  Kotlin abre solo al tocar la campana; esto queda como el respaldo
+ *  que toda pantalla nativa del proyecto conserva: si el panel nativo
+ *  no puede abrirse, el plugin emite "campanaTocada" y se llega aquí. */
 export function abrirPanelCampana() {
   const ov = document.getElementById('modal-overlay');
   if (ov) ov.classList.remove('hidden');
@@ -575,7 +680,11 @@ window.__compromisosCambiaron = function () {
   intento = intento || 0;
   const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Campana;
   if (P && P.addListener) {
+    // campanaTocada llega SOLO si el panel nativo no pudo abrirse: es
+    // la señal de caer al respaldo HTML.
     P.addListener('campanaTocada', () => abrirPanelCampana());
+    // Las acciones del panel nativo en Compose (paso 4).
+    P.addListener('panelAccion', d => { _panelAccion(d).catch(e => console.warn('[campana] panelAccion:', e)); });
     // Al enganchar se empuja el conteo vigente: si el espejo ya se llenó
     // antes de que el plugin estuviera listo, la campana nacería en cero.
     refrescarCampana();

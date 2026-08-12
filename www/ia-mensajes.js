@@ -538,7 +538,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 12-ago-H · v150 · firma fija de verdad: Gradle ignoraba el keystore y firmaba distinto en cada build; esta es la ultima desinstalacion';
+const BUILD_IA = 'build 12-ago-II · v152 · panel de pendientes en Jetpack Compose (pantalla piloto), reescrito desde cero: lista, detalle y cinco acciones; el modal HTML queda de respaldo';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
