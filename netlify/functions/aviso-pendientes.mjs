@@ -14,6 +14,13 @@
 // ─────────────────────────────────────────────────────────────────
 // CÓMO SE COMPORTA
 // ─────────────────────────────────────────────────────────────────
+// NO ES EL ÚNICO DISPARADOR. La app llama a aviso-ahora al guardar un
+// compromiso de hoy, y eso hace que llegue en segundos. Este reloj
+// existe para lo que el timbre no alcanza: un compromiso creado el
+// lunes para el miércoles, uno guardado sin señal, o el teléfono de
+// otro gestor. Los dos comparten repartirAvisos() y no se estorban:
+// avisadoWa hace que el segundo en llegar no repita nada.
+//
 // Cada cuarto de hora se pregunta: ¿hay algún compromiso CON FECHA DE
 // HOY que aún no se haya avisado? Si lo hay, manda UN mensaje con todos
 // ellos y los marca. Si no, no manda nada y se calla.
@@ -60,56 +67,17 @@
 //   "*/30 6-23 * * *"  →  solo de 00:00 a 17:00 en México. Ojo con la
 // conversión: esas horas son UTC.
 
-import { destinosConfigurados, enviarUno, hoyMexico } from '../lib/callmebot.mjs';
-import { pendientesDeHoyDe, marcarAvisados } from '../lib/firebase-lectura.mjs';
-import { armarTexto } from '../lib/texto-aviso.mjs';
+import { repartirAvisos } from '../lib/repartir.mjs';
 
 export const handler = async () => {
-  const hoy = hoyMexico();
-  const destinos = destinosConfigurados();
-  const resultados = [];
-
-  // Uno por uno y NO el mismo texto para todos: cada gestor tiene su
-  // propio proyecto de Firebase y su propia cartera. Mandarle a García
-  // los pendientes de Angel sería filtrarle clientes ajenos.
-  for (const d of destinos) {
-    const todos = await pendientesDeHoyDe(d.nombre, hoy);
-
-    if (todos === null) {
-      // No se pudo leer. No se manda nada y NO se marca: el siguiente
-      // pase lo reintenta. Avisar "no pude leer" cada media hora sería
-      // convertir un fallo pasajero en una tanda de mensajes.
-      resultados.push({ gestor: d.nombre, ok: false, detalle: 'no se pudo leer Firebase' });
-      continue;
-    }
-
-    const nuevos = todos.filter(c => String(c.avisadoWa || '') !== hoy);
-    if (!nuevos.length) {
-      resultados.push({ gestor: d.nombre, ok: true, sinNovedad: true, total: todos.length });
-      continue;
-    }
-
-    const r = await enviarUno(d, armarTexto(nuevos, hoy));
-
-    // Se marca SOLO si el envío salió bien. Si falló, quedan sin marcar
-    // y el siguiente pase lo reintenta: es preferible arriesgar un
-    // aviso repetido a perder uno.
-    let marcados = false;
-    if (r.ok) marcados = await marcarAvisados(d.nombre, nuevos.map(c => c.key), hoy);
-
-    resultados.push({ ...r, avisados: nuevos.length, deTotal: todos.length, marcados });
-  }
-
-  // El log es lo único que queda de una función programada: nadie ve su
-  // respuesta. El día que un aviso no llegue, esto dice por qué.
-  console.log('[aviso-pendientes]', JSON.stringify({
-    hoyMexico: hoy,
-    utc: new Date().toISOString(),
-    resultados,
-  }));
+  // Todo el trabajo está en repartirAvisos, compartido con aviso-ahora
+  // (el timbre que toca la app al guardar). Dos copias de la regla de a
+  // quién avisar se desincronizarían el día que cambie.
+  await repartirAvisos('reloj');
 
   // 200 siempre. Un fallo de CallMeBot o de Firebase no es un fallo de
   // esta función, y devolver error haría que Netlify la marque como
-  // caída sin que haya nada que arreglar de este lado.
+  // caída sin que haya nada que arreglar de este lado. El detalle real
+  // queda en el log que escribe repartirAvisos.
   return { statusCode: 200 };
 };

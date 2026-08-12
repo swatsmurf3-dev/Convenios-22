@@ -41,7 +41,10 @@ instalarCampos();   // un solo escucha para todos los campos, sobrevive a los re
 //   2. NO borres el sitio viejo. Los gestores que aún no hayan
 //      instalado el APK nuevo lo siguen llamando; un sitio pausado por
 //      créditos revive el día 1 del mes, uno borrado no vuelve nunca.
-const SITIO_FUNCIONES = 'https://jade-toffee-d2238c.netlify.app/.netlify/functions';
+// Se exporta para que compromisos.js dispare el aviso inmediato sin
+// repetir el dominio: dos copias del sitio en dos archivos es una que
+// se queda vieja el día que cambie.
+export const SITIO_FUNCIONES = 'https://jade-toffee-d2238c.netlify.app/.netlify/functions';
 
 // Reenvía a Gemini con la key puesta del lado del servidor. Lo usan
 // todos los generadores, y es el camino de respaldo del de cobranza.
@@ -538,7 +541,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 12-ago-VII · v157 · aviso automático cada 15 min, solo compromisos del día actual, con memoria para no repetir';
+const BUILD_IA = 'build 12-ago-VIII · v158 · aviso inmediato al guardar (timbre) + reloj cada 15 min de respaldo; solo compromisos del día, sin repetir';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

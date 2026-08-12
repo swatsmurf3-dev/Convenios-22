@@ -14,7 +14,7 @@
 # La forma de saber que sí llegaron: la línea de diagnóstico bajo el
 # mensaje generado debe decir "servidor".
 [functions]
-  included_files = ["www/ia-nucleo.js", "www/ia-nucleo-neg.js", "www/ia-nucleo-dir.js", "www/ia-nucleo-legal.js", "www/ia-nucleo-escaneo.js", "netlify/lib/callmebot.mjs", "netlify/lib/firebase-lectura.mjs", "netlify/lib/texto-aviso.mjs"]
+  included_files = ["www/ia-nucleo.js", "www/ia-nucleo-neg.js", "www/ia-nucleo-dir.js", "www/ia-nucleo-legal.js", "www/ia-nucleo-escaneo.js", "netlify/lib/callmebot.mjs", "netlify/lib/firebase-lectura.mjs", "netlify/lib/texto-aviso.mjs", "netlify/lib/repartir.mjs"]
 
 # ── AVISO AUTOMÁTICO POR WHATSAPP ───────────────────────────────────
 # Cada cuarto de hora, todo el día. En la mayoría de los pases no manda
