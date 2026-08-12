@@ -538,7 +538,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 12-ago-E · v147 · campana flotante + panel del dia, y los pendientes cerrados ahora se pueden reabrir y borrar';
+const BUILD_IA = 'build 12-ago-F · v148 · campana, deshacer en cerrados, y el CI ahora imprime la huella de firma del APK';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

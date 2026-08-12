@@ -1665,6 +1665,29 @@ jobs:
           ARCHIVO="salida/Convenios-v${{ github.run_number }}.apk"
           TAM=$(stat -c%s "$ARCHIVO")
           echo "Tamaño: $TAM bytes"
+
+          # ── HUELLA DE LA FIRMA ────────────────────────────────────
+          # Existe por un problema real y recurrente: Android rechaza
+          # instalar el APK nuevo encima del viejo ("conflicto con un
+          # paquete"), lo que obliga a desinstalar en cada entrega — a
+          # los tres gestores. Ese error significa firma distinta.
+          #
+          # El repo fija keystore/debug.keystore justamente para que la
+          # firma NO cambie entre builds, pero eso nunca se comprobó.
+          # Aquí se imprime la huella real del APK: si coincide con la
+          # del keystore en todas las compilaciones, el problema es
+          # otro; si cambia de una a otra, Gradle está ignorando el
+          # keystore y ahí está la causa.
+          #
+          # Se imprime también la del keystore, para poder comparar las
+          # dos en el mismo log sin ir a buscar nada.
+          echo "--- Firma del keystore del repo ---"
+          keytool -list -v -keystore keystore/debug.keystore -storepass android 2>/dev/null \
+            | grep -i "SHA256:" | head -1 || echo "  (no se pudo leer el keystore)"
+          echo "--- Firma con la que salió el APK ---"
+          keytool -printcert -jarfile "$ARCHIVO" 2>/dev/null \
+            | grep -i "SHA256:" | head -1 || echo "  (no se pudo leer la firma del APK)"
+          echo "-----------------------------------"
           if [ "$TAM" -lt 1000000 ]; then
             echo "::error::El APK pesa menos de 1 MB — probablemente quedó incompleto. Se detiene antes de publicar."
             exit 1
