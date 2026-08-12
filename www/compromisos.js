@@ -403,10 +403,134 @@ window.borrarCompromisoUI = async function (key) {
   if (window._cmpCliente) pintarCompromisos(window._cmpCliente);
 };
 
+// ═══════════════════════════════════════════════════════════════════════
+// LA CAMPANA — el conteo que ve el gestor desde cualquier pantalla
+// ═══════════════════════════════════════════════════════════════════════
+// El número lo calcula JS y lo dibuja Kotlin. La regla de qué cuenta como
+// "pendiente de hoy" vive aquí y no en el plugin a propósito: incluye los
+// que se pasaron de fecha, excluye los cerrados, y en el paso 5 entrará
+// el cierre automático de la noche. Si esa lógica viviera en Kotlin,
+// cambiarla costaría un APK.
+
+/** Empuja el conteo a la campana nativa. Si no hay plugin (versión web),
+ *  no hace nada y tampoco estorba. */
+export function refrescarCampana() {
+  const n = pendientesDeHoy().length;
+  window._CMP_PENDIENTES_HOY = n;
+  const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Campana;
+  if (P && P.setPendientes) {
+    P.setPendientes({ n }).catch(e => console.warn('[campana] setPendientes:', e));
+  }
+  return n;
+}
+
+/** Abre la lista del día. Por ahora es el modal del WebView; en el paso 4
+ *  se sustituye por la pantalla nativa en Compose. No es trabajo tirado:
+ *  toda pantalla nativa del proyecto conserva su equivalente HTML como
+ *  respaldo, y esta será la suya. */
+export function abrirPanelCampana() {
+  const ov = document.getElementById('modal-overlay');
+  if (ov) ov.classList.remove('hidden');
+  window._cmpCliente = null;
+  pintarPanelDia();
+  const NS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NativeSheet;
+  if (NS && NS.traerAlFrente) NS.traerAlFrente().catch(() => {});
+}
+
+function pintarPanelDia() {
+  const cont = document.getElementById('modal-body');
+  if (!cont) return;
+  const lista = pendientesDeHoy();
+  const DB = window.DB || {};
+
+  const filas = lista.map(cmp => {
+    const c = DB[cmp.clienteKey] || {};
+    const tipoObj = TIPOS.find(t => t.v === cmp.tipo) || TIPOS[0];
+    const tarde = estaVencido(cmp);
+    return `
+      <div style="padding:11px 12px;border:1px solid ${tarde ? 'var(--red)' : 'var(--line)'};
+                  border-radius:10px;margin-bottom:8px">
+        <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">
+          <strong style="font-size:13.5px">${esc(c.nombre || 'Cliente')}</strong>
+          ${cmp.monto ? `<span style="font-family:'DM Mono',monospace;font-size:13px">${money(cmp.monto)}</span>` : ''}
+          <span style="margin-left:auto;font-size:11px;color:${tipoObj.color}">${esc(tipoObj.l)}</span>
+        </div>
+        <div style="font-size:12px;color:${tarde ? 'var(--red)' : 'var(--ink2)'};margin-top:3px">
+          ${esc(fechaLegible(cmp.fecha, cmp.hora))}${c.diaPago ? ` · paga en ${esc(c.diaPago)}` : ''}
+        </div>
+        ${cmp.nota ? `<div style="font-size:12px;color:var(--muted);margin-top:5px">${esc(cmp.nota)}</div>` : ''}
+        <div style="display:flex;gap:6px;margin-top:9px;flex-wrap:wrap">
+          <button class="btn btn-success" style="font-size:11.5px;padding:6px 11px"
+                  onclick="window.cerrarDesdePanel('${cmp.key}','cumplido')">Cumplió</button>
+          <button class="btn btn-ghost" style="font-size:11.5px;padding:6px 11px"
+                  onclick="window.cerrarDesdePanel('${cmp.key}','${cmp.tipo === 'pago' ? 'incumplido' : 'vencido'}')">No cumplió</button>
+          ${c.telefono ? `<a class="btn btn-call" style="font-size:11.5px;padding:6px 11px" href="tel:${esc(c.telefono)}">Llamar</a>` : ''}
+          <button class="btn btn-ghost" style="font-size:11.5px;padding:6px 11px;margin-left:auto"
+                  onclick="window.verFichaDesdePanel('${cmp.clienteKey}')">Ver ficha</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  cont.innerHTML = `
+    <div class="modal-drag-handle"></div>
+    <div class="modal-header">
+      <div style="min-width:0">
+        <div class="modal-title">Pendientes de hoy</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px">${lista.length} sin resolver</div>
+      </div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-scroll">
+      ${filas || '<div style="font-size:13px;color:var(--muted);padding:18px 0;text-align:center">Nada pendiente hoy.</div>'}
+    </div>`;
+}
+
+window.cerrarDesdePanel = async function (key, estado) {
+  const ok = await cerrarCompromiso(key, estado);
+  if (!ok) { alert('No se pudo actualizar.'); return; }
+  if (window.vibrarExito) window.vibrarExito();
+  pintarPanelDia();
+};
+
+window.verFichaDesdePanel = function (clienteKey) {
+  if (window.closeModal) window.closeModal();
+  if (window.openModal) window.openModal(clienteKey);
+};
+
 // Repintado automático cuando Firebase avisa de un cambio — por ejemplo
-// si el pendiente se cerró desde otro lado.
+// si el pendiente se cerró desde otro lado. Aquí también se refresca la
+// campana: es el único punto por el que pasan TODOS los cambios del
+// nodo, vengan de este teléfono o de otro.
 window.__compromisosCambiaron = function () {
+  refrescarCampana();
   const ov = document.getElementById('modal-overlay');
   const abierto = ov && !ov.classList.contains('hidden');
-  if (abierto && window._cmpCliente) pintarCompromisos(window._cmpCliente);
+  if (!abierto) return;
+  if (window._cmpCliente) pintarCompromisos(window._cmpCliente);
+  else pintarPanelDia();
 };
+
+// El plugin avisa cuando el gestor toca la campana.
+//
+// CON REINTENTO, y no un enganche único al cargar el módulo. Los módulos
+// ES se evalúan muy temprano y Capacitor puede no haber inyectado
+// todavía window.Capacitor.Plugins. Un enganche que falle ahí queda
+// muerto para siempre y la campana no responde al tacto — exactamente el
+// mismo fallo que tuvo el listener de Firebase en v143, donde arrancaba
+// antes de la sesión y nadie se enteraba.
+//
+// Se intenta cada 400 ms hasta 15 veces (6 segundos). Si al cabo de eso
+// no apareció, es que no hay plugin: versión web, y no hay campana que
+// enganchar.
+(function engancharCampana(intento) {
+  intento = intento || 0;
+  const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Campana;
+  if (P && P.addListener) {
+    P.addListener('campanaTocada', () => abrirPanelCampana());
+    // Al enganchar se empuja el conteo vigente: si el espejo ya se llenó
+    // antes de que el plugin estuviera listo, la campana nacería en cero.
+    refrescarCampana();
+    return;
+  }
+  if (intento < 15) setTimeout(() => engancharCampana(intento + 1), 400);
+})();

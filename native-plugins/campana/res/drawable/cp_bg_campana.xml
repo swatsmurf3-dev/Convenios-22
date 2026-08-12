@@ -1,0 +1,8 @@
+<!-- Fondo circular de la campana. Sólido y no translúcido a propósito:
+     flota encima de listas con texto, y un fondo semitransparente hacía
+     ilegibles las dos cosas a la vez. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="@color/cau_surface_variant" />
+    <stroke android:width="1dp" android:color="@color/cau_outline" />
+</shape>

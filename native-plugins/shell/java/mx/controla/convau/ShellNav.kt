@@ -130,6 +130,16 @@ object ShellNav {
 
         refActividadVisible = java.lang.ref.WeakReference(activity)
 
+        // La campana de pendientes se cuelga aquí y no en cada pantalla:
+        // esta función ya la llaman las seis Activities del shell, así
+        // que es UNA edición en vez de seis — y ninguna pantalla nueva
+        // se puede olvidar de ella. Si tiene menú, tiene campana.
+        //
+        // instalar() de CampanaNav es idempotente, lo cual importa
+        // porque esta función se llama muchas veces sobre la misma
+        // Activity (cada showView del HTML reinstala el menú).
+        CampanaNav.instalar(activity)
+
         // CORREGIDO — rebote real en campo ("selecciono cartera, luego
         // nuevo y se regresa a cartera"). instalar() se llama muchas
         // veces sobre el MISMO menú (cada showView() del HTML lo
