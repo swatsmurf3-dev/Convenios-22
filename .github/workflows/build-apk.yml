@@ -1158,6 +1158,179 @@ jobs:
                       print('Firebase SDK agregado:', ', '.join(d.strip() for d in nuevas_deps))
           PYEOF
 
+      # ── COMPOSE + WORKMANAGER ────────────────────────────────────────
+      # Andamiaje para el centro de notificaciones. Paso AISLADO, con el
+      # mismo criterio escrito arriba para Firebase: el paso "Conectar
+      # Kotlin al proyecto" es la parte de más riesgo de la build y lleva
+      # meses sin fallar, así que no se le agrega nada adentro.
+      #
+      # ESTE PASO NO DIBUJA NADA. Solo habilita Compose y WorkManager
+      # para que exista la posibilidad de usarlos. Si el APK compila e
+      # instala igual que antes, el andamiaje sirve. Si falla, se borra
+      # este paso completo y el proyecto vuelve exactamente a como
+      # estaba: no toca una sola línea de lo que ya funcionaba.
+      #
+      # LA VERSIÓN DEL PLUGIN DE COMPOSE ES LA VERSIÓN DE KOTLIN. Desde
+      # Kotlin 2.0 el compilador de Compose viaja dentro de Kotlin y
+      # comparte su número, así que ya no hay tabla de compatibilidad que
+      # empatar a mano — eso era obligatorio antes de 2.0 y era una
+      # fuente clásica de fallos. 2.1.20 aquí y 2.1.20 en el paso de
+      # Kotlin, o no compila.
+      - name: Habilitar Compose y WorkManager
+        run: |
+          python3 << 'PYEOF'
+          import re
+
+          # Tiene que ser EL MISMO valor que KOTLIN_VERSION del paso
+          # "Conectar Kotlin al proyecto". Si algún día se sube allá, se
+          # sube aquí en la misma entrega.
+          KOTLIN_VERSION = '2.1.20'
+
+          # BOM 2024.12.01 = Compose 1.7.6, que exige compileSdk 34. El
+          # proyecto compila contra 35, así que cumple CON MARGEN y no al
+          # límite exacto — mismo criterio que se aplicó a activity-ktx
+          # después de que 1.10.0 tumbara la build 10-ago-C por pedir 35
+          # sobre un proyecto que iba en 34.
+          #
+          # La línea 1.9.x de Compose queda fuera porque exige compileSdk
+          # 36, no por ser nueva.
+          COMPOSE_BOM = '2024.12.01'
+
+          # Empatado a propósito con ACTIVITY_VERSION del paso de Kotlin:
+          # activity-compose y activity-ktx son el mismo artefacto
+          # partido en dos, y desempatarlos mete dos versiones de
+          # androidx.activity en el mismo classpath.
+          ACTIVITY_COMPOSE = '1.10.0'
+
+          # WorkManager 2.9.1 exige compileSdk 34; la línea 2.10.x pide
+          # 35. Mismo criterio de margen.
+          WORK_VERSION = '2.9.1'
+
+          MARCA = '// [ConvAU] Compose habilitado — ver build-apk.yml'
+
+          # 1) android/build.gradle: classpath del plugin del compilador
+          classpath_ok = False
+          p = 'android/build.gradle'
+          try:
+              s = open(p, encoding='utf-8').read()
+          except Exception as e:
+              print(f'Compose classpath: omitido, no se pudo leer {p} ->', e)
+          else:
+              if 'compose-compiler-gradle-plugin' in s:
+                  classpath_ok = True
+                  print('Compose classpath: ya estaba declarado')
+              else:
+                  # Se ancla al classpath de Kotlin que ya puso el paso
+                  # anterior. Si no está, algo pasó allá y este paso se
+                  # omite en vez de dejar el proyecto a medias.
+                  m = re.search(r"classpath\s+['\"]org\.jetbrains\.kotlin:kotlin-gradle-plugin:[^'\"]+['\"]", s)
+                  if not m:
+                      print('Compose classpath: no se encontró el classpath de Kotlin, se omite')
+                  else:
+                      linea = f"\n        classpath 'org.jetbrains.kotlin:compose-compiler-gradle-plugin:{KOTLIN_VERSION}'"
+                      open(p, 'w', encoding='utf-8').write(s[:m.end()] + linea + s[m.end():])
+                      classpath_ok = True
+                      print(f'Compose classpath: agregado ({KOTLIN_VERSION})')
+
+          # 2) android/app/build.gradle: plugin, buildFeatures y deps
+          p = 'android/app/build.gradle'
+          try:
+              s = open(p, encoding='utf-8').read()
+          except Exception as e:
+              print(f'Compose: omitido, no se pudo leer {p} ->', e)
+          else:
+              cambiado = False
+              plugin_ok = False
+
+              # 2a) aplicar el plugin, justo después de kotlin-android
+              if 'org.jetbrains.kotlin.plugin.compose' in s:
+                  plugin_ok = True
+                  print('Compose plugin: ya estaba aplicado')
+              else:
+                  m = re.search(r"apply plugin:\s*['\"]kotlin-android['\"]", s)
+                  if not m:
+                      print('Compose plugin: no se encontró kotlin-android, se omite')
+                  else:
+                      s = s[:m.end()] + "\napply plugin: 'org.jetbrains.kotlin.plugin.compose'" + s[m.end():]
+                      cambiado = True
+                      plugin_ok = True
+                      print('Compose plugin: aplicado')
+
+              # 2b) buildFeatures y dependencias, en bloques APARTE
+              # Gradle fusiona varios android{} y varios dependencies{}
+              # del mismo archivo. Añadirlos al final en vez de editar
+              # los que ya existen es el cambio más chico posible: no se
+              # toca ni un carácter de lo que el scaffold generó. Es el
+              # mismo truco que usa el paso "Subir compileSdk a 35".
+              #
+              # TODO O NADA. Si el classpath o el plugin no quedaron, NO
+              # se escribe nada de esto: 'buildFeatures { compose true }'
+              # con las dependencias pero sin el plugin del compilador no
+              # falla suave — revienta la compilación con un error de
+              # Compose que no dice que el problema fue un paso anterior.
+              # Omitir por completo deja el proyecto exactamente como
+              # estaba, que es el modo correcto de fallar aquí.
+              if not (classpath_ok and plugin_ok):
+                  print('Compose: NO se habilita (falta classpath o plugin). El proyecto queda como estaba.')
+              elif MARCA in s:
+                  print('Compose buildFeatures: ya estaba agregado')
+              else:
+                  bloque = (
+                      f'\n{MARCA}\n'
+                      'android {\n'
+                      '    buildFeatures {\n'
+                      '        compose true\n'
+                      '    }\n'
+                      '}\n'
+                      '\n'
+                      'dependencies {\n'
+                      f"    implementation platform('androidx.compose:compose-bom:{COMPOSE_BOM}')\n"
+                      "    implementation 'androidx.compose.ui:ui'\n"
+                      "    implementation 'androidx.compose.ui:ui-graphics'\n"
+                      "    implementation 'androidx.compose.material3:material3'\n"
+                      f"    implementation 'androidx.activity:activity-compose:{ACTIVITY_COMPOSE}'\n"
+                      f"    implementation 'androidx.work:work-runtime-ktx:{WORK_VERSION}'\n"
+                      '}\n'
+                  )
+                  s = s + bloque
+                  cambiado = True
+                  print(f'Compose: buildFeatures y dependencias agregadas (BOM {COMPOSE_BOM}, WorkManager {WORK_VERSION})')
+
+              if cambiado:
+                  open(p, 'w', encoding='utf-8').write(s)
+          PYEOF
+
+      # WorkManager trae su propio receptor de arranque para reprogramar
+      # el trabajo pendiente después de un reinicio, y declara este
+      # permiso en el manifest de su propia librería. En teoría se
+      # fusiona solo. Se declara igual, explícito, porque en este
+      # proyecto ya se comprobó que confiar en la fusión automática de
+      # permisos sale caro — y este es de los normales, no peligrosos,
+      # así que no le pide nada al gestor al instalar.
+      - name: Declarar RECEIVE_BOOT_COMPLETED para WorkManager
+        run: |
+          python3 << 'PYEOF'
+          import re
+
+          MANIFEST = 'android/app/src/main/AndroidManifest.xml'
+          PERMISO = 'android.permission.RECEIVE_BOOT_COMPLETED'
+          try:
+              s = open(MANIFEST, encoding='utf-8').read()
+          except Exception as e:
+              print('RECEIVE_BOOT_COMPLETED: omitido, no se pudo leer el manifest ->', e)
+          else:
+              if PERMISO in s:
+                  print('RECEIVE_BOOT_COMPLETED: ya estaba declarado')
+              else:
+                  m = re.search(r'<manifest\b[^>]*>', s)
+                  if not m:
+                      print('RECEIVE_BOOT_COMPLETED: no se encontró la etiqueta <manifest>, se omite')
+                  else:
+                      linea = f'\n    <uses-permission android:name="{PERMISO}" />'
+                      open(MANIFEST, 'w', encoding='utf-8').write(s[:m.end()] + linea + s[m.end():])
+                      print('RECEIVE_BOOT_COMPLETED: declarado')
+          PYEOF
+
       # CrashReportActivity necesita declararse en el manifest como
       # cualquier Activity de Android. Si el patrón esperado no aparece,
       # el paso se omite sin romper la compilación — mismo criterio que
