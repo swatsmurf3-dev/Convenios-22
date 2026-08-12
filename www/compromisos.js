@@ -492,22 +492,29 @@ function pintarPanelDia() {
     return `
       <div style="padding:11px 12px;border:1px solid ${tarde ? 'var(--red)' : 'var(--line)'};
                   border-radius:10px;margin-bottom:8px">
-        <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">
-          <strong style="font-size:13.5px">${esc(c.nombre || 'Cliente')}</strong>
+        <!-- El nombre va SOLO en su renglón. Con el tipo y el monto en la
+             misma línea, un nombre largo (los hay de cuatro palabras)
+             empujaba la etiqueta a un renglón propio alineado a la
+             derecha, y se leía como si fuera otra cosa. -->
+        <div style="font-size:13.5px;font-weight:700;line-height:1.25">${esc(c.nombre || 'Cliente')}</div>
+        <div style="display:flex;align-items:baseline;gap:8px;margin-top:2px">
+          <span style="font-size:11px;color:${tipoObj.color}">${esc(tipoObj.l)}</span>
           ${cmp.monto ? `<span style="font-family:'DM Mono',monospace;font-size:13px">${money(cmp.monto)}</span>` : ''}
-          <span style="margin-left:auto;font-size:11px;color:${tipoObj.color}">${esc(tipoObj.l)}</span>
         </div>
         <div style="font-size:12px;color:${tarde ? 'var(--red)' : 'var(--ink2)'};margin-top:3px">
           ${esc(fechaLegible(cmp.fecha, cmp.hora))}${c.diaPago ? ` · paga en ${esc(c.diaPago)}` : ''}
         </div>
         ${cmp.nota ? `<div style="font-size:12px;color:var(--muted);margin-top:5px">${esc(cmp.nota)}</div>` : ''}
+        <!-- Sin margin-left:auto en el último: empujaba "Ver ficha" al
+             extremo y, cuando los cuatro no cabían, lo dejaba huérfano en
+             un renglón para él solo. Ahora fluyen todos igual. -->
         <div style="display:flex;gap:6px;margin-top:9px;flex-wrap:wrap">
           <button class="btn btn-success" style="font-size:11.5px;padding:6px 11px"
                   onclick="window.cerrarDesdePanel('${cmp.key}','cumplido')">Cumplió</button>
           <button class="btn btn-ghost" style="font-size:11.5px;padding:6px 11px"
                   onclick="window.cerrarDesdePanel('${cmp.key}','${cmp.tipo === 'pago' ? 'incumplido' : 'vencido'}')">No cumplió</button>
           ${c.telefono ? `<a class="btn btn-call" style="font-size:11.5px;padding:6px 11px" href="tel:${esc(c.telefono)}">Llamar</a>` : ''}
-          <button class="btn btn-ghost" style="font-size:11.5px;padding:6px 11px;margin-left:auto"
+          <button class="btn btn-ghost" style="font-size:11.5px;padding:6px 11px"
                   onclick="window.verFichaDesdePanel('${cmp.clienteKey}')">Ver ficha</button>
         </div>
       </div>`;

@@ -55,6 +55,33 @@ object CampanaNav {
     /** Conteo vigente. Lo escribe JS vía CampanaPlugin.setPendientes(). */
     private var pendientes = 0
 
+    /**
+     * Todas las pantallas que tienen campana colgada.
+     *
+     * FALLO REAL EN CAMPO (v147): al marcar un pendiente como cumplido
+     * desde el panel, el número del globo NO bajaba. Solo cambiaba al
+     * navegar a otra pantalla.
+     *
+     * La causa: cada Activity tiene SU PROPIA copia de la campana en su
+     * árbol de vistas, y actualizar() repintaba una sola — la que
+     * ShellNav.activityVisible() creía al frente. Pero el panel se abre
+     * trayendo el WebView adelante, así que se repintaba la campana de
+     * Hoy, que estaba debajo. Al cambiar de pantalla, instalar() volvía
+     * a correr y ahí sí se refrescaba: de ahí el síntoma.
+     *
+     * Con referencias débiles para no impedir que Android libere una
+     * Activity destruida — una lista de referencias fuertes a Activities
+     * es una fuga de memoria de manual.
+     */
+    private val pantallas = mutableListOf<java.lang.ref.WeakReference<Activity>>()
+
+    private fun registrar(activity: Activity) {
+        // De paso se limpian las muertas y la propia, para no acumular
+        // duplicados: instalar() se llama muchas veces sobre la misma.
+        pantallas.removeAll { val a = it.get(); a == null || a === activity }
+        pantallas.add(java.lang.ref.WeakReference(activity))
+    }
+
     /** Qué hacer al tocarla. Lo pone CampanaPlugin al registrarse. */
     var onTocada: (() -> Unit)? = null
 
@@ -76,6 +103,7 @@ object CampanaNav {
      */
     fun instalar(activity: Activity) {
         val raiz = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
+        registrar(activity)
         val yaEsta = raiz.findViewWithTag<View>(TAG_VISTA)
         if (yaEsta != null) { pintar(yaEsta); return }
 
@@ -132,14 +160,27 @@ object CampanaNav {
         pintar(contenedor)
     }
 
-    /** Escribe el conteo nuevo y refresca la campana que esté a la vista. */
+    /**
+     * Escribe el conteo nuevo y refresca TODAS las campanas colgadas, no
+     * solo la de la pantalla que parece estar al frente.
+     *
+     * Repintar solo una las desincroniza: el gestor resuelve un
+     * pendiente en una pantalla y al volver a otra sigue viendo el
+     * número viejo, que es peor que no tener contador — un aviso que
+     * miente deja de mirarse.
+     */
     fun actualizar(n: Int) {
         pendientes = if (n < 0) 0 else n
-        val act = ShellNav.activityVisible() ?: return
-        act.runOnUiThread {
-            val raiz = act.findViewById<ViewGroup>(android.R.id.content) ?: return@runOnUiThread
-            val vista = raiz.findViewWithTag<View>(TAG_VISTA)
-            if (vista != null) pintar(vista) else instalar(act)
+        val it = pantallas.iterator()
+        while (it.hasNext()) {
+            val act = it.next().get()
+            if (act == null || act.isFinishing || act.isDestroyed) { it.remove(); continue }
+            act.runOnUiThread {
+                val raiz = act.findViewById<ViewGroup>(android.R.id.content)
+                    ?: return@runOnUiThread
+                val vista = raiz.findViewWithTag<View>(TAG_VISTA)
+                if (vista != null) pintar(vista) else instalar(act)
+            }
         }
     }
 

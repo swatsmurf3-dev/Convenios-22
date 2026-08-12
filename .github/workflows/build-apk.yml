@@ -276,10 +276,45 @@ jobs:
       # rechaza instalar un APK con firma distinta al que ya tienes puesto
       # ("pide desinstalar primero"). Con este keystore fijo, siempre firma
       # igual y cada versión se instala encima de la anterior sin borrar nada.
+      # ── FIRMA FIJA — ESTO ES LO QUE PERMITE ACTUALIZAR SIN DESINSTALAR
+      #
+      # EL PROBLEMA, MEDIDO Y NO SUPUESTO: cada compilación salía con una
+      # firma DISTINTA, así que Android rechazaba instalar el APK nuevo
+      # encima del viejo ("No se instaló la app debido a un conflicto con
+      # un paquete") y los tres gestores tenían que desinstalar en cada
+      # entrega. Se comprobó con el paso "Verificar integridad del APK",
+      # que ahora imprime las dos huellas:
+      #     keystore del repo : DB:69:2A:E7:76:F3:E4:30:...
+      #     APK compilado     : 49:96:66:14:96:BD:17:96:...
+      #
+      # POR QUÉ NO BASTABA COPIARLO A ~/.android/: ese era el mecanismo
+      # anterior y NO funcionó. AGP no encontró ahí el archivo — o lo
+      # buscó en otra ruta — y generó su propia llave al vuelo, nueva en
+      # cada build. Copiar a la ubicación por defecto depende de dónde
+      # crea AGP que está esa ubicación, y eso cambia con la versión, el
+      # runner y las variables de entorno. Declararla explícita no
+      # depende de nada de eso.
+      #
+      # Se copia el keystore DENTRO de android/app y se referencia por
+      # nombre simple, en vez de calcular una ruta relativa hacia la raíz
+      # del repo: file("debug.keystore") en app/build.gradle resuelve
+      # contra el directorio del módulo y no hay forma de equivocarse.
+      #
+      # El bloque va APARTE, como el de compileSdk y el de Compose:
+      # Gradle fusiona varios android{} del mismo archivo, así que no se
+      # toca ni un carácter de lo que generó el scaffold.
+      #
+      # OJO AL INSTALAR LA PRIMERA VEZ: esta build cambia la firma a la
+      # del repo, así que hace falta UNA desinstalación más. A partir de
+      # ahí las actualizaciones entran encima. Aplica a los tres gestores.
       - name: Fijar la firma de depuración
         run: |
+          set -e
+          # Se conserva la copia a ~/.android por si algo del ecosistema
+          # la usa; ya no es de lo que depende la firma.
           mkdir -p ~/.android
           cp keystore/debug.keystore ~/.android/debug.keystore
+          echo "Keystore copiado a ~/.android/ (respaldo)"
 
       - name: Copiar la app al proyecto
         run: npx cap sync android
@@ -1100,6 +1135,58 @@ jobs:
               m2 = re.search(r'targetSdkVersion\s*=\s*(\d+)', s2)
               if m2:
                   print(f'targetSdkVersion en variables.gradle: {m2.group(1)} (se deja como está)')
+          PYEOF
+
+      - name: Declarar la firma explícita en Gradle
+        run: |
+          python3 << 'PYEOF'
+          import os, re, shutil
+
+          MARCA = '// [ConvAU] firma fija — ver build-apk.yml'
+          ORIGEN = 'keystore/debug.keystore'
+          DESTINO = 'android/app/debug.keystore'
+          GRADLE = 'android/app/build.gradle'
+
+          if not os.path.exists(ORIGEN):
+              print('::error::No está keystore/debug.keystore. Sin él la firma cambia en cada build y no se puede actualizar sin desinstalar.')
+              raise SystemExit(1)
+
+          try:
+              shutil.copyfile(ORIGEN, DESTINO)
+              print('Keystore copiado a android/app/debug.keystore')
+          except Exception as e:
+              print('::error::No se pudo copiar el keystore ->', e)
+              raise SystemExit(1)
+
+          try:
+              s = open(GRADLE, encoding='utf-8').read()
+          except Exception as e:
+              print('::error::No se pudo leer', GRADLE, '->', e)
+              raise SystemExit(1)
+
+          if MARCA in s:
+              print('Firma explícita: ya estaba declarada')
+          else:
+              bloque = (
+                  f'\n{MARCA}\n'
+                  'android {\n'
+                  '    signingConfigs {\n'
+                  '        debug {\n'
+                  '            storeFile file("debug.keystore")\n'
+                  '            storePassword "android"\n'
+                  '            keyAlias "androiddebugkey"\n'
+                  '            keyPassword "android"\n'
+                  '        }\n'
+                  '    }\n'
+                  '    buildTypes {\n'
+                  '        debug {\n'
+                  '            signingConfig signingConfigs.debug\n'
+                  '        }\n'
+                  '    }\n'
+                  '}\n'
+              )
+              open(GRADLE, 'a', encoding='utf-8').write(bloque)
+              print('Firma explícita declarada en', GRADLE)
           PYEOF
 
       # ── FIREBASE NATIVO — primer tramo de la migración fuera del

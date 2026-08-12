@@ -538,7 +538,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 12-ago-F · v148 · campana, deshacer en cerrados, y el CI ahora imprime la huella de firma del APK';
+const BUILD_IA = 'build 12-ago-H · v150 · firma fija de verdad: Gradle ignoraba el keystore y firmaba distinto en cada build; esta es la ultima desinstalacion';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
