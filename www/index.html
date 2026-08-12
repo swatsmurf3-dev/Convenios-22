@@ -8016,7 +8016,10 @@ function _ajCamposAvisos(){
      ayuda:'A las 8:00 a.m., cuántos cobros tienes programados y cuántos vencidos llevas en cartera.'},
     {tipo:'switch', clave:'aviso:noche', etiqueta:'Pendientes sin visitar', activo:disponible,
      valor: disponible && window.avisoActivo('noche'),
-     ayuda:'A las 8:00 p.m., si aún quedan clientes de hoy sin marcar como visitados. Nunca fuera del horario permitido de contacto.'}
+     ayuda:'A las 8:00 p.m., si aún quedan clientes de hoy sin marcar como visitados. Nunca fuera del horario permitido de contacto.'},
+    {tipo:'switch', clave:'aviso:compromisos', etiqueta:'Compromisos y notas', activo:disponible,
+     valor: disponible && window.avisoActivo('compromisos'),
+     ayuda:'El d\u00eda y la hora que un cliente qued\u00f3 en pagar, o la fecha de una nota tuya. Sin hora, a las 8:00 a.m.'}
   ];
   if(!disponible) campos.push({tipo:'nota', texto:'Los avisos solo funcionan dentro de la app instalada (APK), no en el navegador.'});
   return campos;
@@ -8025,9 +8028,6 @@ function _ajCamposAvisos(){
 function _ajCamposPermisos(){
   const campos = [
     {tipo:'nota', texto:'Cámara: para la foto de persona y de domicilio del cliente. Ubicación: para marcar el pin y armar la ruta del día.'},
-    {tipo:'switch', clave:'aviso:compromisos', etiqueta:'Compromisos y notas', activo:disponible,
-     valor: disponible && window.avisoActivo('compromisos'),
-     ayuda:'Avisa el d\u00eda que un cliente qued\u00f3 en pagar, o la fecha de una nota tuya.'},
     {tipo:'mono', texto:_ajPermisosDetalle()}
   ];
   const diag=_ajPermisosDiag();
