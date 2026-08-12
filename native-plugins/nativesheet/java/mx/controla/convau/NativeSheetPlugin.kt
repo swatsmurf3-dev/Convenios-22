@@ -2,6 +2,7 @@ package mx.controla.convau
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.view.LayoutInflater
@@ -134,6 +135,46 @@ class NativeSheetPlugin : Plugin() {
 
         hoja.show(act.supportFragmentManager, "clienteSheet")
         call.resolve()
+    }
+
+    /**
+     * TRAER EL WEBVIEW AL FRENTE.
+     *
+     * POR QUÉ EXISTE — fallo real en campo (v143): el botón "Pendientes"
+     * de la ficha emitía su acción, el JS abría su modal, y el gestor
+     * solo veía cerrarse la ficha. El modal SÍ se pintaba; lo que pasa es
+     * que vive en el WebView de MainActivity, y encima de MainActivity
+     * está la Activity nativa desde la que se abrió la ficha (Hoy o
+     * Cartera). El modal quedaba tapado, no ausente.
+     *
+     * Todas las demás acciones de la ficha se salvaban de esto sin que se
+     * notara: o abren otra pantalla nativa (editar, WhatsApp), o disparan
+     * un intent del sistema (llamar, mapa), o no tienen interfaz
+     * (marcar no contactable). "Pendientes" es la primera que necesita
+     * que el WebView se vea.
+     *
+     * FLAG_ACTIVITY_REORDER_TO_FRONT y no un startActivity normal: mueve
+     * la instancia que YA existe al frente sin recrearla — el WebView no
+     * se recarga y el modal recién pintado sigue ahí. Y no destruye la
+     * Activity nativa de abajo, así que el botón atrás devuelve al gestor
+     * exactamente a donde estaba, que es lo que espera después de anotar
+     * un pendiente y seguir cobrando.
+     */
+    @PluginMethod
+    fun traerAlFrente(call: PluginCall) {
+        val act = activity
+        if (act == null) {
+            call.reject("No hay Activity para traer al frente.")
+            return
+        }
+        try {
+            val intent = Intent(act, act.javaClass)
+            intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            act.startActivity(intent)
+            call.resolve()
+        } catch (e: Throwable) {
+            call.reject("No se pudo traer el WebView al frente: ${e.message}")
+        }
     }
 
     @PluginMethod
