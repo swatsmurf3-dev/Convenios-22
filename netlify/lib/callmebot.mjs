@@ -1,0 +1,159 @@
+// netlify/lib/callmebot.mjs
+//
+// ─────────────────────────────────────────────────────────────────
+// QUÉ ES ESTO
+// ─────────────────────────────────────────────────────────────────
+// El único lugar del proyecto que habla con CallMeBot. Manda un aviso
+// de WhatsApp a los gestores configurados, desde el servidor, sin que
+// nadie tenga que abrir la app.
+//
+// Vive en netlify/lib/ y no dentro de una función porque lo usan DOS:
+// aviso-prueba (a mano, para comprobar la cadena) y aviso-diario (el
+// cron). Una sola copia del envío significa que arreglar un problema
+// de entrega se arregla una vez.
+//
+// ─────────────────────────────────────────────────────────────────
+// POR QUÉ EL AVISO NO LLEVA NOMBRES NI MONTOS — regla dura
+// ─────────────────────────────────────────────────────────────────
+// El texto viaja como PARÁMETRO DE URL por el servidor de un tercero
+// (un proyecto personal, sin contrato, cuyos términos le permiten
+// almacenar y transmitir el contenido). Los query strings quedan en
+// logs de servidor por defecto.
+//
+// Poner ahí "María Pérez debe $3,850" sería sacar datos personales
+// financieros de clientes de Banco Azteca por infraestructura ajena.
+// Eso no se hace, y no por miedo abstracto: es exactamente la clase de
+// dato que la LFPDPPP protege y que el gestor tiene obligación de
+// cuidar.
+//
+// El aviso dice CUÁNTO, nunca QUIÉN ni CUÁNTO DINERO:
+//     "Convenios · 3 pendientes hoy, 1 se pasó de fecha"
+//
+// Y además resulta ser mejor aviso: te manda a abrir la app, que es
+// donde está la verdad, en vez de darte una cifra suelta que ya puede
+// estar vieja.
+//
+// Si algún día alguien quiere "mejorarlo" metiendo el nombre del
+// cliente, este comentario es el motivo por el que no.
+//
+// ─────────────────────────────────────────────────────────────────
+// CONFIGURACIÓN — variables de entorno de Netlify
+// ─────────────────────────────────────────────────────────────────
+// Site settings → Environment variables. Un par por gestor:
+//
+//   CMB_ANGEL_PHONE    5218341600611     (tal como lo devolvió el bot)
+//   CMB_ANGEL_KEY      (la apikey que mandó el bot por WhatsApp)
+//   CMB_GARCIA_PHONE   …
+//   CMB_GARCIA_KEY     …
+//   CMB_ROMERO_PHONE   …
+//   CMB_ROMERO_KEY     …
+//
+// Los que no estén configurados se saltan sin error: puedes empezar
+// solo con el tuyo y añadir a García y Romero después SIN tocar código
+// ni volver a desplegar la función.
+//
+// EL TELÉFONO VA TAL CUAL LO DIO EL BOT, con el 1 después del 52
+// (5218341600611). No "corregirlo" a formato normal: la apikey está
+// atada a esa cadena exacta y con otra el envío falla.
+//
+// LA APIKEY NUNCA VA EN www/ NI EN EL APK. Todo lo que vive en www/
+// viaja dentro del APK, y un APK es un .zip que cualquiera abre — es
+// el mismo problema que la key de Gemini todavía arrastra. Aquí se
+// empieza bien desde el primer día.
+
+/** Los tres gestores, en orden. Añadir uno es añadir un renglón aquí
+ *  y sus dos variables de entorno. */
+const GESTORES = ['ANGEL', 'GARCIA', 'ROMERO'];
+
+/** CallMeBot es un proyecto casero: puede tardar o no responder. Sin
+ *  tope, la función se quedaría colgada hasta que Netlify la corte, y
+ *  un gestor lento bloquearía a los demás. */
+const TIMEOUT_MS = 12000;
+
+/**
+ * Lee del entorno los destinos configurados.
+ * @returns {{nombre:string, phone:string, apikey:string}[]}
+ */
+export function destinosConfigurados(env = process.env) {
+  const salida = [];
+  for (const g of GESTORES) {
+    const phone = String(env[`CMB_${g}_PHONE`] || '').replace(/[^\d]/g, '');
+    const apikey = String(env[`CMB_${g}_KEY`] || '').trim();
+    if (phone && apikey) salida.push({ nombre: g, phone, apikey });
+  }
+  return salida;
+}
+
+/**
+ * Manda UN aviso a UN destino.
+ *
+ * No lanza excepción nunca: devuelve el resultado. Si un gestor falla,
+ * los otros dos tienen que recibir su aviso igual — un fallo de red no
+ * puede dejar a todo el equipo sin avisar.
+ */
+export async function enviarUno(destino, texto) {
+  const url = 'https://api.callmebot.com/whatsapp.php'
+    + `?phone=${encodeURIComponent(destino.phone)}`
+    + `&text=${encodeURIComponent(texto)}`
+    + `&apikey=${encodeURIComponent(destino.apikey)}`;
+
+  const control = new AbortController();
+  const reloj = setTimeout(() => control.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { method: 'GET', signal: control.signal });
+    // CallMeBot contesta HTML, no JSON. No se parsea: solo interesa si
+    // aceptó, y un trozo del cuerpo para que el log sirva de algo
+    // cuando falle.
+    const cuerpo = (await res.text()).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    return { gestor: destino.nombre, ok: res.ok, status: res.status, detalle: cuerpo.slice(0, 160) };
+  } catch (e) {
+    const abortado = e && e.name === 'AbortError';
+    return {
+      gestor: destino.nombre,
+      ok: false,
+      status: 0,
+      detalle: abortado ? `sin respuesta en ${TIMEOUT_MS / 1000}s` : String((e && e.message) || e),
+    };
+  }
+}
+
+/**
+ * Manda el MISMO aviso a todos los destinos configurados.
+ *
+ * En serie y no en paralelo, a propósito: son tres llamadas al día a un
+ * servicio gratuito de una sola persona. Llegar de tres en tres no gana
+ * nada medible y es justo la forma de que te tomen por abuso.
+ */
+export async function avisarATodos(texto) {
+  const destinos = destinosConfigurados();
+  if (!destinos.length) {
+    return { enviados: 0, total: 0, resultados: [], aviso: 'No hay ningún CMB_*_PHONE/CMB_*_KEY configurado en Netlify.' };
+  }
+  const resultados = [];
+  for (const d of destinos) {
+    resultados.push(await enviarUno(d, texto));
+  }
+  return {
+    enviados: resultados.filter(r => r.ok).length,
+    total: resultados.length,
+    resultados,
+  };
+}
+
+/**
+ * La fecha de HOY en México, en texto, calculada explícitamente en
+ * America/Mexico_City.
+ *
+ * El cron de Netlify corre en UTC. Un `new Date()` a las 13:30 UTC ya
+ * es el día correcto, pero a las 02:00 UTC (20:00 del día anterior en
+ * México) NO lo es — y ese hoyo de zona horaria es exactamente el que
+ * compromisos.js prohíbe en su cabecera para el campo `fecha`. Aquí se
+ * aplica la misma disciplina en vez de confiar en la hora del cron.
+ */
+export function hoyMexico(ahora = new Date()) {
+  const f = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Mexico_City',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+  });
+  return f.format(ahora); // 'YYYY-MM-DD'
+}
