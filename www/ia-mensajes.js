@@ -559,7 +559,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 12-ago-XIX · v169 · paso 6: bloque del acuerdo previo en el prompt, validador de reproche en el guardrail y el monto en las cifras autorizadas';
+const BUILD_IA = 'build 12-ago-XX · v170 · migración fase 2: núcleo de cálculo en Kotlin y pruebas unitarias en el CI (nada lo llama todavía)';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

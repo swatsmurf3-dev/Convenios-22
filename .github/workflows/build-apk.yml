@@ -1801,6 +1801,56 @@ jobs:
                           print('PendientesClienteSheet: declarada')
           PYEOF
 
+      # ── LA RED QUE FALTABA ──────────────────────────────────────────
+      # Kotlin es el único tipo de archivo del proyecto que no se puede
+      # verificar antes de entregarlo: del JS se ejecuta todo, del
+      # Kotlin solo se cruzan llaves y referencias R. Mientras la lógica
+      # viviera en JS eso era tolerable — lo que va en Kotlin es dibujo.
+      # Con la migración, los cálculos que deciden saldos y vencidos se
+      # mudan aquí, y ahí deja de serlo.
+      #
+      # Estas pruebas corren en la JVM, sin emulador y sin coste. Van
+      # ANTES de compilar a propósito: si un cálculo se rompe, el build
+      # falla y el APK malo no llega a existir.
+      - name: Preparar y ejecutar las pruebas de Kotlin
+        run: |
+          set -e
+          mkdir -p android/app/src/test/java/mx/controla/convau
+          # Se copian igual que el resto de piezas nativas: cualquier
+          # carpeta native-plugins/*/test/ entra sin lista que mantener.
+          for d in native-plugins/*/; do
+            if [ -d "$d/test" ]; then
+              find "$d/test" -name '*.kt' -exec cp {} android/app/src/test/java/mx/controla/convau/ \;
+            fi
+          done
+          echo "--- pruebas encontradas ---"
+          ls android/app/src/test/java/mx/controla/convau/ 2>/dev/null || echo "(ninguna)"
+
+          python3 << 'PYEOF'
+          # JUnit solo para las pruebas: no viaja dentro del APK.
+          p = 'android/app/build.gradle'
+          s = open(p, encoding='utf-8').read()
+          if 'testImplementation' in s:
+              print('JUnit: ya estaba')
+          else:
+              import re
+              m = list(re.finditer(r'dependencies\s*\{', s))
+              if not m:
+                  print('JUnit: no se encontro el bloque dependencies, se omite')
+              else:
+                  i = m[-1].end()
+                  s = s[:i] + "\n    testImplementation 'junit:junit:4.13.2'\n" + s[i:]
+                  open(p, 'w', encoding='utf-8').write(s)
+                  print('JUnit: agregado')
+          PYEOF
+
+          cd android
+          if ls app/src/test/java/mx/controla/convau/*.kt >/dev/null 2>&1; then
+            ./gradlew testDebugUnitTest --no-daemon
+          else
+            echo "Sin pruebas que ejecutar."
+          fi
+
       - name: Compilar
         run: |
           chmod +x android/gradlew
