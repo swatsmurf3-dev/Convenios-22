@@ -651,12 +651,210 @@ window.verFichaDesdePanel = function (clienteKey) {
   if (window.openModal) window.openModal(clienteKey);
 };
 
+// ═══════════════════════════════════════════════════════════════════════
+// AVISOS — la notificación que llega el día que toca (paso 5)
+// ═══════════════════════════════════════════════════════════════════════
+//
+// POR QUÉ NO WORKMANAGER, CONTRA LO QUE DECÍA LA ESPECIFICACIÓN
+// El plan original eligió WorkManager con este argumento: que el plugin
+// de Capacitor pierde las notificaciones al reiniciar el teléfono, así
+// que apagarlo el martes borraría el aviso del jueves.
+//
+// Ese argumento era falso. Capacitor incluye desde hace años un
+// LocalNotificationRestoreReceiver que escucha BOOT_COMPLETED y restaura
+// lo programado; el proyecto usa la versión 6, muy posterior. Construir
+// un pipeline propio en Kotlin habría sido reinventar algo ya resuelto,
+// y en el ÚNICO tipo de archivo que no se puede verificar antes de
+// entregar. Esto vive en JS, donde sí se prueba.
+//
+// SOBRE EL RELOJ
+// allowWhileIdle:true para que el aviso salga aunque Android esté en
+// Doze. NO se declara SCHEDULE_EXACT_ALARM: desde Android 12 el usuario
+// puede revocarlo desde ajustes del sistema y, al hacerlo, Android
+// BORRA todas las notificaciones exactas programadas. Para "verifica si
+// entró el pago" no hace falta precisión al minuto, y no vale quedar a
+// un toque ajeno de perder todos los avisos. Puede llegar a las 8:05 en
+// vez de las 8:00; da igual.
+//
+// AQUÍ SÍ VAN NOMBRES Y MONTOS, al revés que en el aviso de WhatsApp.
+// La diferencia no es de criterio sino de por dónde viaja el dato: esta
+// notificación se construye y se muestra DENTRO de tu teléfono, sin
+// pasar por el servidor de nadie. El aviso de CallMeBot viaja como
+// parámetro de URL por infraestructura ajena, y por eso ese no los
+// lleva. Mismo cuidado, distinto punto de aplicación.
+
+/** El interruptor vive en Ajustes → Avisos, apagado por defecto, igual
+ *  que los otros dos. Nada se programa sin que el gestor lo encienda. */
+const AVISO_CLAVE = 'compromisos';
+
+/** Agrupa los avisos bajo un mismo bloque en la bandeja de Android. */
+const AVISO_GRUPO = 'convau-pendientes';
+
+/** ID numérico estable a partir de la push key de Firebase.
+ *
+ *  Tiene que ser el MISMO número cada vez que se calcula, porque es lo
+ *  único con lo que se puede cancelar un aviso ya programado. Y arranca
+ *  en 10000 para no chocar nunca con los avisos 9001 y 9002 que ya
+ *  existen: cancelarlos por accidente apagaría el resumen de mañana sin
+ *  que nadie se enterara. */
+function _idAviso(key) {
+  const s = String(key || '');
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return 10000 + Math.abs(h % 2000000000);
+}
+
+function _plugNotif() {
+  const P = window.Capacitor && window.Capacitor.Plugins;
+  return (P && P.LocalNotifications) || null;
+}
+
+/** El instante exacto del aviso. Sin hora, a las 8:00, simplemente
+ *  porque es cuando empieza el día de trabajo.
+ *
+ *  NO hay aquí ninguna restricción de horario, y conviene decirlo
+ *  porque una versión anterior de este comentario invocaba la ventana
+ *  8:00–21:00 de CONDUSEF. Esa regla es para CONTACTAR AL DEUDOR. Un
+ *  aviso que el gestor se manda a sí mismo no es gestión de cobranza:
+ *  puede ponerse a la hora que quiera, incluidas las 6 de la mañana o
+ *  las 11 de la noche.
+ *
+ *  Se arma con el
+ *  constructor de fecha local y no parseando la cadena ISO: 'new
+ *  Date("2026-08-12")' se interpreta como UTC y en México cae el día
+ *  anterior, el mismo hoyo que prohíbe la cabecera de este archivo. */
+function _cuandoAvisar(cmp) {
+  const [a, m, d] = String(cmp.fecha || '').split('-').map(Number);
+  if (!a || !m || !d) return null;
+  const [hh, mm] = String(cmp.hora || '08:00').split(':').map(Number);
+  return new Date(a, m - 1, d, isFinite(hh) ? hh : 8, isFinite(mm) ? mm : 0, 0, 0);
+}
+
+/** El texto de la notificación. Formateado aquí, como todo lo demás. */
+function _textoAviso(cmp) {
+  const c = (window.DB || {})[cmp.clienteKey] || {};
+  const nombre = c.nombre || 'Cliente';
+  if (cmp.tipo === 'pago') {
+    const m = cmp.monto ? ' · ' + money(cmp.monto) : '';
+    return { title: nombre, body: `Se comprometió a pagar hoy${m}. Verifica si entró.` };
+  }
+  return { title: nombre, body: cmp.nota || 'Tienes una nota para hoy.' };
+}
+
+/**
+ * Reprograma TODOS los avisos desde cero.
+ *
+ * Se llama en cada cambio del nodo /compromisos, así que se ejecuta
+ * seguido. Es a propósito: al no llevar estado propio, no puede
+ * desincronizarse. Lo que hay programado en Android se compara contra lo
+ * que dice Firebase y se corrige la diferencia — se cancela lo que
+ * sobra, se agrega lo que falta, y lo que ya está se deja en paz.
+ *
+ * Esa comparación es también lo que cura el reinicio del teléfono y
+ * cualquier aviso perdido: la primera vez que abras la app después,
+ * todo vuelve a quedar en su sitio sin que nadie tenga que notarlo.
+ */
+export async function reprogramarAvisos() {
+  const LN = _plugNotif();
+  if (!LN || !LN.getPending) return;
+
+  try {
+    const pendientes = await LN.getPending();
+    const yaEnAndroid = (pendientes && pendientes.notifications) || [];
+    // Solo se tocan los ID propios: 9001 y 9002 son de otro dueño.
+    const mios = yaEnAndroid.filter(n => Number(n.id) >= 10000);
+
+    const encendido = window.avisoActivo && window.avisoActivo(AVISO_CLAVE);
+    const permiso = encendido && window.__permisoNotifConcedido
+      ? await window.__permisoNotifConcedido() : false;
+
+    // Apagado o sin permiso: se limpia todo lo propio y se sale. Que el
+    // interruptor esté en "no" tiene que significar silencio de verdad,
+    // incluso para lo que ya estaba programado de antes.
+    if (!encendido || !permiso) {
+      if (mios.length) await LN.cancel({ notifications: mios.map(n => ({ id: n.id })) });
+      return;
+    }
+
+    const ahora = Date.now();
+    const debenExistir = new Map();
+    for (const cmp of pendientesDeHoy().concat(_futuros())) {
+      const at = _cuandoAvisar(cmp);
+      // Lo que ya pasó no se programa: Android lo dispararía de
+      // inmediato y el gestor recibiría un aviso de ayer al abrir.
+      if (!at || at.getTime() <= ahora) continue;
+      const t = _textoAviso(cmp);
+      debenExistir.set(_idAviso(cmp.key), {
+        id: _idAviso(cmp.key),
+        title: t.title,
+        body: t.body,
+        group: AVISO_GRUPO,
+        extra: { cmpKey: cmp.key },
+        schedule: { at, allowWhileIdle: true },
+      });
+    }
+
+    const sobran = mios.filter(n => !debenExistir.has(Number(n.id)));
+    if (sobran.length) await LN.cancel({ notifications: sobran.map(n => ({ id: n.id })) });
+
+    const yaHay = new Set(mios.map(n => Number(n.id)));
+    const faltan = [...debenExistir.values()].filter(n => !yaHay.has(n.id));
+    if (faltan.length) await LN.schedule({ notifications: faltan });
+  } catch (e) {
+    // Un fallo aquí no puede tumbar nada: la app cobra igual sin avisos.
+    console.warn('[avisos] no se pudieron reprogramar:', e);
+  }
+}
+
+/** Los pendientes de días FUTUROS. pendientesDeHoy() trae los de hoy y
+ *  los que se pasaron; para programar hace falta también lo que viene. */
+function _futuros() {
+  const t = todos();
+  const hoy = hoyStr();
+  return Object.keys(t)
+    .filter(k => t[k] && t[k].estado === 'pendiente' && String(t[k].fecha || '') > hoy)
+    .map(k => ({ key: k, ...t[k] }));
+}
+
+// Lo llama el interruptor de Ajustes al encender o apagar.
+window.reprogramarAvisosCompromisos = function () {
+  reprogramarAvisos().catch(() => {});
+};
+
+/** Tocar la notificación abre el panel EN EL DETALLE de ese pendiente —
+ *  el mismo destino que tocarlo desde la lista. Si el panel nativo no
+ *  puede abrirse, se cae al modal HTML de siempre. */
+(function engancharToqueAviso(intento) {
+  intento = intento || 0;
+  const LN = _plugNotif();
+  if (LN && LN.addListener) {
+    LN.addListener('localNotificationActionPerformed', (ev) => {
+      const key = ev && ev.notification && ev.notification.extra && ev.notification.extra.cmpKey;
+      if (!key) return;
+      const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Campana;
+      if (P && P.abrirPanel) P.abrirPanel({ key }).catch(() => abrirPanelCampana());
+      else abrirPanelCampana();
+    });
+    return;
+  }
+  // Mismo reintento que la campana y por el mismo motivo: los módulos ES
+  // se evalúan antes de que Capacitor haya inyectado sus plugins, y un
+  // enganche que falle ahí queda muerto para siempre.
+  if (intento < 15) setTimeout(() => engancharToqueAviso(intento + 1), 400);
+})();
+
 // Repintado automático cuando Firebase avisa de un cambio — por ejemplo
 // si el pendiente se cerró desde otro lado. Aquí también se refresca la
 // campana: es el único punto por el que pasan TODOS los cambios del
 // nodo, vengan de este teléfono o de otro.
 window.__compromisosCambiaron = function () {
   refrescarCampana();
+  // Los avisos se recalculan aquí y no en cada crear/cerrar/borrar por
+  // separado: este es el único punto por el que pasan TODOS los cambios
+  // del nodo, vengan de este teléfono o de otro. Un compromiso cerrado
+  // desde la ficha de García tiene que cancelar su aviso igual que uno
+  // cerrado desde el panel.
+  reprogramarAvisos().catch(() => {});
   const ov = document.getElementById('modal-overlay');
   const abierto = ov && !ov.classList.contains('hidden');
   if (!abierto) return;

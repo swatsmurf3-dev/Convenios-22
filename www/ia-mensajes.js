@@ -538,7 +538,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 12-ago-II · v152 · panel de pendientes en Jetpack Compose (pantalla piloto) + aviso por WhatsApp desde Netlify (CallMeBot)';
+const BUILD_IA = 'build 12-ago-VII · v157 · aviso automático cada 15 min, solo compromisos del día actual, con memoria para no repetir';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

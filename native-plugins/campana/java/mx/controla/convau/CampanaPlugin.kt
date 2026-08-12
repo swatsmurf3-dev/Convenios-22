@@ -130,6 +130,30 @@ class CampanaPlugin : Plugin() {
         call.resolve()
     }
 
+    /**
+     * JS pide abrir el panel, opcionalmente directo en el detalle de un
+     * pendiente. Lo llama el toque de una notificación: el destino debe
+     * ser el mismo que tocar ese renglón en la lista.
+     *
+     * Si abrir() truena, se rechaza la llamada y JS cae al modal HTML —
+     * el mismo respaldo que ya tiene la campana. El gestor nunca toca
+     * una notificación y se queda sin nada.
+     */
+    @PluginMethod
+    fun abrirPanel(call: PluginCall) {
+        val key = call.getString("key") ?: ""
+        val act = activity
+        if (act == null) { call.reject("sin actividad"); return }
+        act.runOnUiThread {
+            try {
+                PanelPendientesSheet.abrir(act, key)
+                call.resolve()
+            } catch (e: Throwable) {
+                call.reject("no se pudo abrir el panel")
+            }
+        }
+    }
+
     @PluginMethod
     fun avisar(call: PluginCall) {
         val texto = call.getString("texto") ?: ""

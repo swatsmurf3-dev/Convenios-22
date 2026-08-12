@@ -367,6 +367,10 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
       }
       localStorage.setItem('aviso:' + clave, encender ? '1' : '0');
       if (window.renderHoy) window.renderHoy();   // reprograma con el estado nuevo
+      // Los avisos de compromisos los programa compromisos.js, que no
+      // pasa por renderHoy. Sin esta línea, apagar el interruptor
+      // dejaría vivos los avisos ya programados.
+      if (window.reprogramarAvisosCompromisos) window.reprogramarAvisosCompromisos();
       return true;
     };
   } else {
@@ -1953,6 +1957,10 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
             <div class="aviso-sub">A las 8:00 p.m., si aún quedan clientes de hoy sin marcar como visitados. Nunca fuera del horario permitido de contacto.</div>
           </div>
           <label class="sw"><input type="checkbox" id="sw-aviso-noche" onchange="window.toggleAviso('noche',this)"><span class="sw-track"></span></label>
+        </div>
+        <div class="aviso-row">
+          <span class="ar-main"><span class="ar-title">Compromisos y notas</span><span class="ar-sub">El d&iacute;a que un cliente qued&oacute; en pagar, o la fecha de una nota tuya</span></span>
+          <label class="sw"><input type="checkbox" id="sw-aviso-compromisos" onchange="window.toggleAviso('compromisos',this)"><span class="sw-track"></span></label>
         </div>
 
         <div id="avisos-msg" style="margin-top:14px;font-size:12.5px;font-weight:600;color:var(--muted)"></div>
@@ -4459,7 +4467,7 @@ window.abrirPanelAjustes=function(nombre){
 // ── AVISOS (notificaciones locales) ──────────────────────────────
 window.pintarPanelAvisos=function(){
   const disponible = !!window.cambiarAviso;
-  [['manana','sw-aviso-manana'],['noche','sw-aviso-noche']].forEach(([clave,id])=>{
+  [['manana','sw-aviso-manana'],['noche','sw-aviso-noche'],['compromisos','sw-aviso-compromisos']].forEach(([clave,id])=>{
     const sw=document.getElementById(id);
     if(!sw) return;
     sw.checked = disponible && window.avisoActivo(clave);
@@ -7941,6 +7949,9 @@ function _ajCamposAvisos(){
 function _ajCamposPermisos(){
   const campos = [
     {tipo:'nota', texto:'Cámara: para la foto de persona y de domicilio del cliente. Ubicación: para marcar el pin y armar la ruta del día.'},
+    {tipo:'switch', clave:'aviso:compromisos', etiqueta:'Compromisos y notas', activo:disponible,
+     valor: disponible && window.avisoActivo('compromisos'),
+     ayuda:'Avisa el d\u00eda que un cliente qued\u00f3 en pagar, o la fecha de una nota tuya.'},
     {tipo:'mono', texto:_ajPermisosDetalle()}
   ];
   const diag=_ajPermisosDiag();
@@ -8690,7 +8701,8 @@ function _ajAccion(clave, valor, v){
       return;
     case 'hrDia':          _ajCargarRutaDia(valor); return;
     case 'aviso:manana':
-    case 'aviso:noche':    _ajAvisoCambiar(clave, valor==='true', v); return;
+    case 'aviso:noche':
+    case 'aviso:compromisos': _ajAvisoCambiar(clave, valor==='true', v); return;
 
     case 'impModoPrueba':    _ajImpModoPruebaCambiar(valor==='true'); return;
     case 'impVerNuevos':     _ajImpVerGrupo('nuevos'); return;

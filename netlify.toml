@@ -14,19 +14,20 @@
 # La forma de saber que sí llegaron: la línea de diagnóstico bajo el
 # mensaje generado debe decir "servidor".
 [functions]
-  included_files = ["www/ia-nucleo.js", "www/ia-nucleo-neg.js", "www/ia-nucleo-dir.js", "www/ia-nucleo-legal.js", "www/ia-nucleo-escaneo.js", "netlify/lib/callmebot.mjs"]
+  included_files = ["www/ia-nucleo.js", "www/ia-nucleo-neg.js", "www/ia-nucleo-dir.js", "www/ia-nucleo-legal.js", "www/ia-nucleo-escaneo.js", "netlify/lib/callmebot.mjs", "netlify/lib/firebase-lectura.mjs", "netlify/lib/texto-aviso.mjs"]
 
-# ── AVISO DIARIO POR WHATSAPP ────────────────────────────────────────
-# 13:30 UTC = 7:30 en México centro (UTC−6 todo el año desde que se
-# eliminó el horario de verano). El cron de Netlify SIEMPRE corre en
-# UTC: poner "30 7 * * *" haría que el aviso llegara a la 1:30 de la
-# tarde, que es el error clásico de esta función.
+# ── AVISO AUTOMÁTICO POR WHATSAPP ───────────────────────────────────
+# Cada cuarto de hora, todo el día. En la mayoría de los pases no manda
+# nada: solo escribe cuando hay un compromiso CON FECHA DE HOY que aún
+# no se haya avisado (ver avisadoWa en netlify/lib/firebase-lectura.mjs).
 #
-# Para cambiar la hora, la tabla está en la cabecera de
-# netlify/functions/aviso-diario.mjs. No se puede poner en una variable
-# de entorno: Netlify no lo permite.
+# Por eso NO hace falta acertar una hora concreta, que era el error
+# clásico de la versión anterior: el cron corre en UTC y México es
+# UTC−6. Lo que sí se calcula en hora de México es el DÍA, dentro de la
+# función.
 #
-# Para comprobar que quedó bien sin esperar a mañana: panel de Netlify
-# → Functions → aviso-diario muestra la próxima ejecución programada.
-[functions."aviso-diario"]
-  schedule = "30 13 * * *"
+# Si el aviso de madrugada llega a molestar, se acota la ventana —pero
+# las horas del cron son UTC, así que "6-23" son las 00:00 a 17:00 de
+# México. La tabla está en la cabecera de aviso-pendientes.mjs.
+[functions."aviso-pendientes"]
+  schedule = "*/15 * * * *"

@@ -13,28 +13,22 @@
 // de entrega se arregla una vez.
 //
 // ─────────────────────────────────────────────────────────────────
-// POR QUÉ EL AVISO NO LLEVA NOMBRES NI MONTOS — regla dura
+// QUÉ VIAJA POR AQUÍ, Y CON QUÉ CRITERIO
 // ─────────────────────────────────────────────────────────────────
-// El texto viaja como PARÁMETRO DE URL por el servidor de un tercero
-// (un proyecto personal, sin contrato, cuyos términos le permiten
-// almacenar y transmitir el contenido). Los query strings quedan en
-// logs de servidor por defecto.
+// El aviso lleva nombre del cliente, número de cliente, teléfono y lo
+// que prometió. El texto lo arma texto-aviso.mjs; ahí está escrito el
+// porqué. En resumen: un aviso sin esos datos no sirve para trabajar,
+// y los mismos datos ya viajan a Firebase, a Gemini y a Meta.
 //
-// Poner ahí "María Pérez debe $3,850" sería sacar datos personales
-// financieros de clientes de Banco Azteca por infraestructura ajena.
-// Eso no se hace, y no por miedo abstracto: es exactamente la clase de
-// dato que la LFPDPPP protege y que el gestor tiene obligación de
-// cuidar.
+// Lo que sí conviene no perder de vista: CallMeBot es un proyecto de
+// una sola persona, sin contrato ni acuerdo de tratamiento de datos, y
+// el texto va como PARÁMETRO DE URL —los query strings quedan en logs
+// de servidor por omisión—. Es un tercero distinto de Firebase o Gemini,
+// que sí tienen contrato detrás.
 //
-// El aviso dice CUÁNTO, nunca QUIÉN ni CUÁNTO DINERO:
-//     "Convenios · 3 pendientes hoy, 1 se pasó de fecha"
-//
-// Y además resulta ser mejor aviso: te manda a abrir la app, que es
-// donde está la verdad, en vez de darte una cifra suelta que ya puede
-// estar vieja.
-//
-// Si algún día alguien quiere "mejorarlo" metiendo el nombre del
-// cliente, este comentario es el motivo por el que no.
+// Si eso deja de ser aceptable, el arreglo no es recortar el aviso: es
+// cambiar este archivo por Telegram (el texto va en el cuerpo de un
+// POST, no en la URL) o por FCM. Nada más del sistema cambia.
 //
 // ─────────────────────────────────────────────────────────────────
 // CONFIGURACIÓN — variables de entorno de Netlify

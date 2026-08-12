@@ -139,8 +139,30 @@ class PanelPendientesSheet : AppCompatActivity() {
             inst.runOnUiThread { inst.estadoJson.value = json }
         }
 
-        fun abrir(desde: Activity) {
-            if (yaEstaAbierta()) return
+        /**
+         * El pendiente que hay que mostrar EN DETALLE al abrir, en vez
+         * de la lista. Lo pide JS cuando el gestor toca una
+         * notificación: el destino tiene que ser el mismo que tocar ese
+         * renglón en la lista, no la lista entera.
+         *
+         * Se limpia en cuanto se consume (ver PantallaPanel) para que
+         * un cierre y reapertura posterior no vuelva a saltar solo al
+         * detalle de un pendiente viejo.
+         */
+        internal val pedidoDetalle = mutableStateOf("")
+
+        @Volatile private var keyPendienteDeAbrir: String = ""
+
+        fun abrir(desde: Activity, key: String = "") {
+            if (yaEstaAbierta()) {
+                // Ya abierto: no se lanza otra Activity, solo se mueve
+                // la selección a donde pidió JS.
+                if (key.isNotBlank()) {
+                    instanciaAbierta?.runOnUiThread { pedidoDetalle.value = key }
+                }
+                return
+            }
+            keyPendienteDeAbrir = key
             desde.startActivity(Intent(desde, PanelPendientesSheet::class.java))
         }
 
@@ -165,6 +187,11 @@ class PanelPendientesSheet : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         instanciaAbierta = this
         estadoJson.value = datosJson
+        // Se traslada aquí y se vacía la variable de arranque: si
+        // Android destruye y recrea la pantalla, no debe volver a
+        // saltar sola al detalle.
+        pedidoDetalle.value = keyPendienteDeAbrir
+        keyPendienteDeAbrir = ""
         try {
             setContent { PantallaPanel() }
         } catch (e: Throwable) {
@@ -336,6 +363,18 @@ class PanelPendientesSheet : AppCompatActivity() {
         // volviera a aparecer, la pantalla saltaría sola al detalle.
         LaunchedEffect(seleccion, seleccionKey) {
             if (seleccionKey != null && seleccion == null) seleccionKey = null
+        }
+
+        // Una notificación tocada pide un detalle concreto. Se aplica
+        // y se vacía en el acto: dejarlo puesto haría que cualquier
+        // recomposición posterior volviera a forzar esa selección y el
+        // gestor no podría regresar a la lista.
+        val pedido by pedidoDetalle
+        LaunchedEffect(pedido) {
+            if (pedido.isNotBlank()) {
+                seleccionKey = pedido
+                pedidoDetalle.value = ""
+            }
         }
 
         // Atrás regresa del detalle a la lista; solo desde la lista

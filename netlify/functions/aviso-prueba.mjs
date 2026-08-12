@@ -40,7 +40,9 @@
 // nada. Fallar cerrado y no abierto: un despiste de configuración no
 // debe dejar el endpoint abierto al mundo.
 
-import { avisarATodos, destinosConfigurados, hoyMexico } from '../lib/callmebot.mjs';
+import { destinosConfigurados, enviarUno, hoyMexico } from '../lib/callmebot.mjs';
+import { pendientesDeHoyDe } from '../lib/firebase-lectura.mjs';
+import { armarTexto } from '../lib/texto-aviso.mjs';
 
 export const handler = async (event) => {
   const json = (status, cuerpo) => ({
@@ -70,19 +72,39 @@ export const handler = async (event) => {
     });
   }
 
-  // Texto de prueba deliberadamente reconocible: si algún día llega uno
-  // de estos sin que nadie lo haya pedido, se sabe de inmediato que
-  // alguien tiene el token.
-  const texto = `Convenios · prueba de aviso (${hoyMexico()}). `
-    + 'Si lees esto, la cadena Netlify → CallMeBot → WhatsApp funciona.';
+  // Manda EXACTAMENTE el mismo contenido que el aviso de la mañana,
+  // solo marcado como prueba. Un ensayo con texto falso no probaría lo
+  // que de verdad puede fallar: la lectura de Firebase, el cruce con la
+  // ficha del cliente y el largo del mensaje en un día cargado.
+  const hoy = hoyMexico();
+  const resultados = [];
+  for (const d of destinos) {
+    const pendientes = await pendientesDeHoyDe(d.nombre, hoy);
+    // La prueba manda TODOS los de hoy, avisados o no: sirve para ver
+    // el mensaje completo cuando quieras, no para simular el cron.
+    const texto = armarTexto(pendientes, hoy, ' (prueba)');
+    const r = await enviarUno(d, texto);
+    resultados.push({
+      ...r,
+      leidos: pendientes === null ? 'no se pudo leer Firebase' : pendientes.length,
+      // Cuántos mandaría el aviso automático AHORA MISMO. Si sale 0 es
+      // que ya se avisaron todos hoy, no que algo esté roto.
+      pendientesDeAvisar: pendientes === null ? null
+        : pendientes.filter(c => String(c.avisadoWa || '') !== hoy).length,
+      largoTexto: texto.length,
+    });
+  }
 
-  const r = await avisarATodos(texto);
+  // La prueba NO marca nada como avisado. Si marcara, probar el mensaje
+  // suprimiría el aviso automático de ese día — y descubrirías el
+  // efecto justo el día que dependieras de él.
 
-  return json(r.enviados === r.total ? 200 : 502, {
-    ok: r.enviados === r.total,
-    enviados: r.enviados,
-    total: r.total,
-    destinos: destinos.map(d => d.nombre),
-    resultados: r.resultados,
+  const enviados = resultados.filter(r => r.ok).length;
+  return json(enviados === resultados.length ? 200 : 502, {
+    ok: enviados === resultados.length,
+    enviados,
+    total: resultados.length,
+    hoy,
+    resultados,
   });
 };
