@@ -708,11 +708,46 @@ export const EXTENSIONES_V2 = [
 ];
 
 // Constructor del systemPrompt v2. Recibe todo ya resuelto; aquí solo se arbitra y arma el brief.
+// ── EL ACUERDO PREVIO QUE NO SE CUMPLIÓ ──────────────────────────────
+//
+// Cuando el cliente quedó en pagar una fecha y no se registró el pago,
+// el mensaje PUEDE retomarlo. Fingir que la conversación nunca ocurrió
+// hace ver desorganizado al gestor, y un cobrador de verdad retoma lo
+// que se acordó.
+//
+// EL RIESGO ES DE ESTADÍSTICA, NO DE CRITERIO. En los textos de
+// cobranza con los que se entrenó el modelo, mencionar un acuerdo
+// incumplido va casi siempre seguido de un reproche. Si el prompt solo
+// dijera "menciona el acuerdo previo", el modelo completaría el patrón
+// por su cuenta. Por eso el bloque no menciona el acuerdo: describe qué
+// hacer CON él.
+//
+// SE DESCRIBE EL MOVIMIENTO, NO SE DAN FRASES. Es la lección de los
+// bloques de empatía: un ejemplo redactado se copia palabra por palabra
+// en todos los mensajes y se vuelve una fórmula reconocible. Lo único
+// que se cita literal es lo prohibido, que no hay riesgo de que copie.
+//
+// Y va con red: aunque el prompt falle, vReproche() del guardrail
+// bloquea el mensaje antes de que salga.
+//
+// @param {Object} cmp  el compromiso incumplido más reciente:
+//                      { fechaTxt, montoTxt }  — ya formateados.
+// @returns {string} vacío si no hay nada que retomar.
+export function construirBloqueAcuerdoIA(cmp) {
+  if (!cmp || !cmp.fechaTxt) return '';
+  const monto = cmp.montoTxt ? ` ${cmp.montoTxt}` : '';
+  return `[ACUERDO PREVIO] Este cliente quedó en pagar${monto} el ${cmp.fechaTxt} y no se registró el pago.
+- Retómalo UNA vez, como un hecho que quedó pendiente de confirmar, y pasa de inmediato a preguntar qué fecha le funciona ahora. El propósito es conseguir fecha nueva, no dejar constancia de lo ocurrido.
+- Da por hecho que hubo un motivo y que puede explicarlo. No pidas explicaciones como condición para nada.
+- PROHIBIDO atribuirle falta: nada de "no cumplió", "faltó a su compromiso", "me quedó mal", "ya van varias veces" ni equivalentes. Tampoco insinuarlo con ironía o con un recordatorio de que "ya habíamos hablado de esto".
+- Una sola mención en todo el mensaje. Si vuelve a aparecer más adelante, deja de ser un dato y se vuelve un reclamo.`;
+}
+
 export function construirSystemPromptV2IA(ctx){
   const { etapaObj, tonoObj, solucionObj, extensionInstr, horaLimiteLinea,
           nombreGestor, firmaTelLinea, incluirMonto, perfilPago,
           bloqueConsecuencias, bloqueAvance, bloqueNoRepetir, bloqueVariedad = '',
-          bloqueContexto, cierreInstr, esLargo = false } = ctx; // contexto de campo, cierre por objetivo y longitud (Panel v2)
+          bloqueContexto, bloqueAcuerdo = '', cierreInstr, esLargo = false } = ctx; // contexto de campo, cierre por objetivo y longitud (Panel v2)
 
   // Con extensión larga se abren TRES palancas a la vez, porque una sola
   // no alcanzaba: un argumento más, un esqueleto con más partes, y un
@@ -786,7 +821,7 @@ ${bloqueHoyIA()}
 ${bloqueConsecuencias}
 
 [ETAPA] ${etapaObj.instr}
-${horaLimiteLinea ? horaLimiteLinea + '\n- La hora límite es para su RESPUESTA (pide que conteste antes de esa hora); no condiciones el pago ni inventes consecuencias ligadas a esa hora.' : ''}${bloqueContexto ? '\n\n'+bloqueContexto : ''}
+${horaLimiteLinea ? horaLimiteLinea + '\n- La hora límite es para su RESPUESTA (pide que conteste antes de esa hora); no condiciones el pago ni inventes consecuencias ligadas a esa hora.' : ''}${bloqueContexto ? '\n\n'+bloqueContexto : ''}${bloqueAcuerdo ? '\n\n'+bloqueAcuerdo : ''}
 
 [BRIEF DE ESTE MENSAJE] Todo lo siguiente ya está decidido — tu único trabajo es redactarlo bien:
 ${brief}
@@ -815,6 +850,7 @@ ${CONTRAEJEMPLO_V2_IA}${bloqueNoRepetir ? '\n\n'+bloqueNoRepetir : ''}${bloqueVa
 
   auditarInterpolacionIA('construirSystemPromptV2IA', _prompt, {
     bloqueConsecuencias, bloqueAvance, bloqueNoRepetir, bloqueVariedad, bloqueContexto,
+    bloqueAcuerdo,
   });
   return _prompt;
 }

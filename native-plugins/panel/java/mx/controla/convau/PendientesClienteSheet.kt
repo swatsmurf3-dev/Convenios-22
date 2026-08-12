@@ -302,6 +302,32 @@ class PendientesClienteSheet : AppCompatActivity() {
 
     // ── Salida hacia JS ─────────────────────────────────────────────
 
+    /**
+     * Diálogo de confirmación antes de borrar.
+     *
+     * AlertDialog de AppCompat y no uno de Material: esta Activity se
+     * infla con Theme.ConvAU, que hereda de MaterialComponents, así que
+     * el de AppCompat toma los colores del tema sin pedir nada más. El
+     * de Material exigiría atributos propios y ya hubo un crash en campo
+     * por exactamente eso con el selector de fecha.
+     */
+    private fun confirmarBorrado(item: Item) {
+        try {
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("¿Borrar este pendiente?")
+                .setMessage("No se puede deshacer.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Borrar") { _, _ ->
+                    emitir("borrar", mapOf("key" to item.key))
+                }
+                .show()
+        } catch (e: Throwable) {
+            // Si el diálogo no puede mostrarse, NO se borra. Fallar
+            // cerrado: perder un pendiente por un fallo de interfaz es
+            // peor que no poder borrarlo.
+        }
+    }
+
     private fun emitir(accion: String, extras: Map<String, String>) {
         CampanaPlugin.emitirEvento("fichaAccion", JSObject().apply {
             put("accion", accion)
@@ -796,9 +822,15 @@ class PendientesClienteSheet : AppCompatActivity() {
             // Borrar existe también en los cerrados: una prueba hecha
             // sobre un cliente real dejaba un incumplimiento falso pegado
             // para siempre, y de ahí a los mensajes que genera la IA.
-            // La confirmación la pide JS, que sí puede mostrar diálogo.
+            //
+            // LA CONFIRMACIÓN SE PIDE AQUÍ, en Kotlin, y no en JS. El
+            // modal HTML usaba confirm() del navegador, pero con esta
+            // pantalla encima el WebView queda debajo: ese diálogo sería
+            // invisible y el pendiente se borraría de un solo toque sin
+            // que nadie preguntara nada. Es el mismo motivo por el que
+            // los avisos de error van por Toast nativo.
             Boton("Borrar", Color.Transparent, peligro, Color.Transparent, fFuerte) {
-                emitir("borrar", mapOf("key" to item.key))
+                confirmarBorrado(item)
             }
         }
     }

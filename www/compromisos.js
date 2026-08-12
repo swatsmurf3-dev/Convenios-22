@@ -498,6 +498,47 @@ function _refrescarFicha() {
   }
 }
 
+/**
+ * El acuerdo incumplido más reciente de un cliente, listo para el prompt.
+ *
+ * Lo consume ia-mensajes.js. Va por window y no por import por el mismo
+ * motivo que SITIO_FUNCIONES: ia-mensajes.js exige window.ref y
+ * window.db en su nivel superior, y atar este módulo a esa cadena por
+ * una consulta sería frágil.
+ *
+ * SOLO 'incumplido', nunca 'vencido'. La diferencia importa: incumplido
+ * es un compromiso de PAGO que el gestor marcó a mano como no cumplido.
+ * 'vencido' es una nota a la que se le pasó la fecha, y una nota no es
+ * una promesa del cliente — reprocharle eso sería inventarle una falta.
+ *
+ * SOLO LOS ÚLTIMOS 30 DÍAS. Sacar un acuerdo de hace cuatro meses no
+ * reconecta con nada: suena a expediente, que es justo el registro que
+ * el bloque intenta evitar.
+ */
+window.acuerdoIncumplidoIA = function (clienteKey) {
+  if (!clienteKey) return null;
+  const lista = incumplidosDe(clienteKey);
+  if (!lista.length) return null;
+
+  const cmp = lista[0];   // incumplidosDe ya ordena del más reciente
+  const [a, m, d] = String(cmp.fecha || '').split('-').map(Number);
+  if (!a || !m || !d) return null;
+  const cuando = new Date(a, m - 1, d);
+  const dias = Math.floor((Date.now() - cuando.getTime()) / 864e5);
+  if (dias < 0 || dias > 30) return null;
+
+  const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+                 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  return {
+    fechaTxt: `${DIAS[cuando.getDay()]} ${d} de ${MESES[m - 1]}`,
+    montoTxt: cmp.monto ? money(cmp.monto) : '',
+    // El número pelado, para que entre a las cifras autorizadas del
+    // guardrail. Sin esto marcaría el monto del acuerdo como inventado.
+    monto: cmp.monto || null,
+  };
+};
+
 // ── Puentes al mundo global (el HTML llama por onclick) ───────────────
 
 window.cmpSetTipo = function (tipo, soloPintar) {

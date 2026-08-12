@@ -290,6 +290,15 @@ export async function conveniosDeHoyDe(gestor, hoy) {
     return Object.keys(clientes || {})
       .map(k => ({ key: k, ...clientes[k] }))
       .filter(c =>
+        // ESTRICTO, por decisión de Angel: solo los que tienen el tipo
+        // guardado como 'convenio'. Un cliente sin el campo NO entra,
+        // aunque la app lo pinte como convenio (estadoCliente() solo
+        // pregunta si es ruta, y la ficha hace `c.tipo || 'convenio'`).
+        //
+        // La consecuencia, para que no sorprenda: si algún día ves en
+        // Hoy un cliente que el aviso no mencionó, lo primero que hay
+        // que mirar es si tiene el tipo puesto. El diagnóstico del
+        // aviso de prueba lo dice — cuenta cuántos salen "(sin tipo)".
         c && c.tipo === 'convenio' &&
         DIAS[c.diaPago] === dow &&
         _estado(c, hoyMs) !== 'liquidado' &&
@@ -339,5 +348,65 @@ export async function marcarClientesAvisados(gestor, keys, hoy) {
   } catch (e) {
     console.warn(`[firebase] error marcando clientes de ${gestor}:`, (e && e.message) || e);
     return false;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// DIAGNÓSTICO
+// ═══════════════════════════════════════════════════════════════════
+// Cuando el aviso sale vacío hay cuatro motivos posibles y desde fuera
+// se ven idénticos: no hay clientes, ninguno es de convenio, ninguno
+// paga hoy, o el día está escrito de una forma que el mapa no reconoce
+// —un acento distinto, una mayúscula, un espacio de más—.
+//
+// Averiguarlo a ciegas cuesta un despliegue por intento, y cada
+// despliegue son 15 créditos. Esto lo responde de una vez.
+
+export async function diagnosticoConvenios(gestor, hoy) {
+  if (!PROYECTOS[gestor]) return null;
+  try {
+    const idToken = await _entrar(gestor);
+    if (!idToken) return { error: 'no se pudo entrar a Firebase' };
+    const clientes = await _leer(gestor, 'clientes', idToken);
+    if (clientes === null) return { error: 'no se pudo leer /clientes' };
+
+    const dow = new Date(hoy + 'T12:00:00Z').getUTCDay();
+    const hoyMs = new Date(hoy + 'T00:00:00-06:00').getTime();
+    const todos = Object.values(clientes || {});
+
+    // Los días tal como están escritos de verdad, con su conteo. Si
+    // aquí aparece "miercoles" sin acento o "Miércoles " con espacio,
+    // ese es el fallo y se ve al instante.
+    const dias = {};
+    for (const c of todos) {
+      const d = c && c.diaPago != null ? String(c.diaPago) : '(sin día)';
+      dias[d] = (dias[d] || 0) + 1;
+    }
+    const tipos = {};
+    for (const c of todos) {
+      const t = c && c.tipo ? String(c.tipo) : '(sin tipo)';
+      tipos[t] = (tipos[t] || 0) + 1;
+    }
+
+    const soloConvenio = todos.filter(c => c && c.tipo === 'convenio');
+    const deHoy = soloConvenio.filter(c => DIAS[c.diaPago] === dow);
+    const vivos = deHoy.filter(c => _estado(c, hoyMs) !== 'liquidado');
+
+    return {
+      diaBuscado: Object.keys(DIAS).find(k => DIAS[k] === dow),
+      totalClientes: todos.length,
+      tipos,
+      diasDePago: dias,
+      sonConvenio: soloConvenio.length,
+      // Los que la app pintaría como convenio pero el filtro estricto
+      // deja fuera. Si esto no es 0, ahí está la diferencia entre lo
+      // que ves en Hoy y lo que llega por WhatsApp.
+      sinTipoQueLaAppContaria: todos.filter(c => c && !c.tipo && DIAS[c.diaPago] === dow).length,
+      paganHoy: deHoy.length,
+      paganHoySinLiquidar: vivos.length,
+      yaAvisadosHoy: vivos.filter(c => String(c.avisadoWa || '') === hoy).length,
+    };
+  } catch (e) {
+    return { error: String((e && e.message) || e) };
   }
 }

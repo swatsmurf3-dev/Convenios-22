@@ -42,7 +42,7 @@
 import {
   SITUACIONES_V2, OBJETIVOS_V2, PRESIONES_V2, SOLUCIONES_IA, EXTENSIONES_IA,
   EXTENSIONES_V2,
-  construirSystemPromptV2IA, construirBloqueDatosIA, calcularSaldoConvenioIA,
+  construirSystemPromptV2IA, construirBloqueAcuerdoIA, construirBloqueDatosIA, calcularSaldoConvenioIA,
   APERTURAS_ESTILO_NEG, CIERRES_ESTILO_NEG, estiloAleatorioIA, bloqueHoyIA,
   ETAPAS_IA, TONOS_IA, obtenerEjemploFewShotIA, obtenerArgumentosIA,
   obtenerSemillaVariabilidadIA, construirSystemPromptSmsIA,
@@ -178,6 +178,20 @@ export function armarCobranza(entrada) {
     ? '[CONTEXTO DE CAMPO] Información que el gestor anotó sobre este caso. Úsala para personalizar el mensaje; PARAFRASEA, nunca cites textual. Si dice que el cliente afirma haber pagado, NO pidas dinero: agradece el dato y pide el comprobante para verificarlo. Nunca la conviertas en reproche, acusación ni mención de terceros:\n' + marca + contexto + marca
     : '';
 
+  // ── EL ACUERDO PREVIO ────────────────────────────────────────────
+  // Viaja YA RESUELTO desde el teléfono, igual que el perfil de pago:
+  // el servidor no lee /compromisos, y decidir aquí qué acuerdo cuenta
+  // sería una segunda copia de esa regla esperando a desincronizarse.
+  //
+  // Y tiene que estar: el teléfono y el servidor arman EL MISMO prompt.
+  // Si aquí faltara, el mismo cliente recibiría un mensaje distinto
+  // según por dónde se generó, sin que nadie lo notara — el camino del
+  // servidor es el normal y el del teléfono solo el respaldo.
+  const ac = o.acuerdo;
+  const bloqueAcuerdo = (incluirMonto && ac && ac.fechaTxt)
+    ? construirBloqueAcuerdoIA({ fechaTxt: String(ac.fechaTxt), montoTxt: String(ac.montoTxt || '') })
+    : '';
+
   const systemPrompt = construirSystemPromptV2IA({
     etapaObj: { v: sit.v, l: sit.l, instr: typeof sit.instr === 'function' ? sit.instr() : sit.instr },
     tonoObj: { v: 'presion-' + pres.v, l: pres.l, instr: pres.tono },
@@ -195,6 +209,7 @@ export function armarCobranza(entrada) {
     bloqueAvance: obtenerBloqueAvanceIA(cliente, incluirMonto),
     bloqueNoRepetir: String(mem.noRepetir || ''),
     bloqueContexto,
+    bloqueAcuerdo,
     bloqueVariedad: String(mem.variedad || ''),
     cierreInstr: obj.cierre,
   });

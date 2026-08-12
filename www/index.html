@@ -4968,17 +4968,18 @@ function _prepararListenersHojaNativa(NS){
     else if(ev.accion==='reactivar') window.reactivarContacto && window.reactivarContacto(k);
     else if(ev.accion==='registrarCobro') window.registrarPago && window.registrarPago(k, ev.monto!=null?parseFloat(ev.monto):null, ev.nota!=null?String(ev.nota):null);
     else if(ev.accion==='compromiso'){
-      // El modal se pinta PRIMERO y el WebView se sube DESPUÉS: así,
-      // cuando aparece, el contenido ya está y no se ve un parpadeo de
-      // la pantalla que había debajo.
+      // AQUÍ YA NO SE LLAMA A traerAlFrente.
       //
-      // Sin traerAlFrente el modal se pintaba igual pero quedaba tapado
-      // por la Activity nativa (Hoy o Cartera) desde la que se abrió la
-      // ficha — se veía como si el botón solo cerrara la ficha. Ver el
-      // comentario largo de traerAlFrente en NativeSheetPlugin.kt.
+      // Se llamaba cuando Pendientes era un modal HTML: había que subir
+      // el WebView o el modal quedaba tapado por la Activity nativa
+      // desde la que se abrió la ficha. Ahora Pendientes es una Activity
+      // en Compose, y subir el WebView compite con ella: la pantalla se
+      // quedaba trabada y al cerrar aparecía el HTML en vez de la
+      // pantalla nativa de la que se venía.
+      //
+      // El respaldo HTML sigue subiendo el WebView, pero lo hace dentro
+      // de _abrirCompromisosHtml() — solo cuando de verdad se usa.
       window.abrirCompromisosCliente && window.abrirCompromisosCliente(k);
-      const _NS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NativeSheet;
-      if(_NS && _NS.traerAlFrente) _NS.traerAlFrente().catch(e=>console.warn('[compromisos] traerAlFrente:', e));
     }
     else if(ev.accion==='verMapa') window.verEnMapa && window.verEnMapa(c.domLat!=null&&c.domLng!=null ? `${c.domLat},${c.domLng}` : (c.domicilio||''));
   });

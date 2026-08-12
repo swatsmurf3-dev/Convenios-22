@@ -134,6 +134,50 @@ const AMENAZAS_REVISAR = [
   'abogado', 'jurídico', 'juridico',
 ];
 
+// ── REPROCHE SOBRE UN ACUERDO PREVIO ─────────────────────────────────
+//
+// El paso 6 permite que el mensaje MENCIONE un compromiso que el cliente
+// no cumplió. Eso es correcto y hasta necesario: fingir que la
+// conversación nunca ocurrió hace ver desorganizado al gestor, y un
+// cobrador de verdad retoma lo que se acordó.
+//
+// El problema no es de criterio, es de estadística. En los textos de
+// cobranza que el modelo vio durante su entrenamiento, mencionar un
+// acuerdo incumplido va casi siempre seguido de un reproche. Si al
+// prompt solo se le dice "menciona el acuerdo previo", el modelo
+// completa el patrón por su cuenta. Un prompt puede pedir el matiz;
+// no puede garantizarlo. Por eso hay validador.
+//
+// LA FRONTERA, y conviene tenerla escrita porque no es obvia:
+//   · Permitido — retomar el hecho y pedir fecha nueva. "Habíamos
+//     quedado el jueves y no pude confirmarlo. ¿Qué día le funciona?"
+//   · Prohibido — atribuir falta, incumplimiento o falla de palabra.
+//     "Usted no cumplió", "faltó a su compromiso", "me quedó mal".
+//
+// La diferencia práctica: lo primero pide información y abre una
+// puerta; lo segundo establece culpa y la cierra. Y hay una razón
+// legal encima de la comercial: el CPF art. 284 Bis castiga la cobranza
+// extrajudicial ilegítima, y su excepción cubre informar consecuencias
+// reales — no cubre el reproche moral.
+//
+// NO se listan aquí palabras sueltas como "incumplió" o "acuerdo":
+// aparecen en frases legítimas ("si no se cumple el acuerdo, el saldo
+// sigue generando intereses") y darían falsos positivos. Se listan
+// construcciones que solo tienen una lectura.
+const REPROCHE_ACUERDO = [
+  'no cumplió', 'no cumplio', 'no ha cumplido', 'usted no cumple',
+  'incumplió su', 'incumplio su', 'incumplió el', 'incumplio el',
+  'faltó a su', 'falto a su', 'faltó a lo', 'falto a lo',
+  'no respetó', 'no respeto lo', 'no respetó lo',
+  'me quedó mal', 'me quedo mal', 'nos quedó mal', 'nos quedo mal',
+  'no cumpliste', 'quedó de pagar y no', 'quedo de pagar y no',
+  'volvió a fallar', 'volvio a fallar', 'otra vez no', 'como siempre',
+  'no es la primera vez', 'ya van varias', 'van varias veces',
+  'su palabra', 'falta de seriedad', 'poco serio', 'no es serio',
+  'se comprometió y no', 'se comprometio y no',
+  'defraudó', 'defraudo mi confianza', 'decepcion', 'decepción',
+];
+
 // El gestor compromete ESFUERZO, nunca RESULTADOS.
 const PROMESAS_RESULTADO = [
   'le garantizo', 'se lo garantizo', 'le aseguro', 'se lo aseguro',
@@ -378,6 +422,23 @@ function vAmenazas(textoNorm) {
     : res('amenazas', 'critico', true);
 }
 
+/**
+ * Reproche sobre un acuerdo previo.
+ *
+ * CRÍTICO y no aviso: un mensaje que le echa en cara al cliente un
+ * acuerdo incumplido no es un desliz de estilo. Cierra la conversación
+ * que se quería abrir, y si el compromiso se marcó mal —cosa que pasa,
+ * y por eso existe el botón Reabrir— acusa a alguien que sí pagó.
+ */
+function vReproche(textoNorm) {
+  const hits = buscarLista(textoNorm, REPROCHE_ACUERDO);
+  return hits.length
+    ? res('reproche', 'critico', false,
+        'Reprocha el acuerdo previo en vez de retomarlo: ' + hits.join(', ')
+        + '. Mencionar el acuerdo sirve para pedir fecha nueva, no para atribuir culpa.')
+    : res('reproche', 'critico', true);
+}
+
 function vPromesas(textoNorm) {
   const hits = buscarLista(textoNorm, PROMESAS_RESULTADO);
   return hits.length
@@ -490,6 +551,7 @@ export function validarSalidaIA(texto, opciones) {
     resultados.push(vCanales(n));
     resultados.push(vAmenazas(n));
     resultados.push(vPromesas(n));
+    resultados.push(vReproche(n));
     resultados.push(vFirma(texto, contexto));
     resultados.push(vFormato(cuerpo));
     resultados.push(vTruncado(cuerpo));

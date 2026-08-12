@@ -91,7 +91,7 @@ import {
   obtenerArgumentosIA, obtenerBloquePerfilIA, obtenerBloqueAvanceIA, bloqueHoyIA,
   calcularSaldoConvenioIA, construirBloqueDatosIA,
   SITUACIONES_V2, OBJETIVOS_V2, PRESIONES_V2, EXTENSIONES_V2,
-  construirSystemPromptV2IA, _sitInstr, ESQUELETOS_V2_IA, PERFILES_V2_IA,
+  construirSystemPromptV2IA, construirBloqueAcuerdoIA, _sitInstr, ESQUELETOS_V2_IA, PERFILES_V2_IA,
   LIMITES_V2_IA, FORMULAS_PROHIBIDAS_V2_IA, CONTRAEJEMPLO_V2_IA,
   construirSystemPromptSmsIA,
 } from './ia-nucleo.js';
@@ -559,7 +559,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 12-ago-XIV · v164 · el aviso va encabezado con el nombre del gestor; dos secciones separadas y un solo armador de mensaje';
+const BUILD_IA = 'build 12-ago-XIX · v169 · paso 6: bloque del acuerdo previo en el prompt, validador de reproche en el guardrail y el monto en las cifras autorizadas';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -812,7 +812,21 @@ window.generarMensajeIAv2 = async function(){
   // sorteo para el servidor y otro distinto para el respaldo del
   // teléfono — dos prompts diferentes para el mismo mensaje.
   const bloqueVariedadV2=bloqueVariedadIA('ficha');
-  const systemPrompt=construirSystemPromptV2IA({etapaObj, tonoObj, solucionObj, extensionInstr, horaLimiteLinea, nombreGestor, firmaTelLinea, incluirMonto:incluirCifras, perfilPago, bloqueConsecuencias, bloqueAvance, bloqueNoRepetir, bloqueContexto, cierreInstr:ob.cierre, bloqueVariedad:bloqueVariedadV2, esLargo});
+
+  // ── EL ACUERDO PREVIO QUE NO SE CUMPLIÓ ──────────────────────────
+  // Se lee de /compromisos a través del puente que expone
+  // compromisos.js. Solo entra si el gestor marcó "No cumplió" a mano:
+  // nada lo marca solo, justamente para que la IA nunca le reproche a
+  // alguien un acuerdo que sí cumplió.
+  //
+  // Y SOLO SI SE VAN A INCLUIR CIFRAS. Si el mensaje va sin montos, el
+  // del acuerdo tampoco debe aparecer — sería la única cifra del texto
+  // y el guardrail la bloquearía con razón.
+  const _acuerdo = (incluirCifras && window.acuerdoIncumplidoIA)
+    ? window.acuerdoIncumplidoIA(window._wk) : null;
+  const bloqueAcuerdo = construirBloqueAcuerdoIA(_acuerdo);
+
+  const systemPrompt=construirSystemPromptV2IA({etapaObj, tonoObj, solucionObj, extensionInstr, horaLimiteLinea, nombreGestor, firmaTelLinea, incluirMonto:incluirCifras, perfilPago, bloqueConsecuencias, bloqueAvance, bloqueNoRepetir, bloqueContexto, bloqueAcuerdo, cierreInstr:ob.cierre, bloqueVariedad:bloqueVariedadV2, esLargo});
   const userPrompt=bloqueDatos;
   console.log('[ConvAU IA] panel v2 · '+sit.v+'/'+ob.v+'/'+prEf+' · '+fuenteDesc); console.log('[ConvAU IA] systemPrompt:\n'+systemPrompt); console.log('[ConvAU IA] userPrompt:\n'+userPrompt);
 
@@ -847,6 +861,11 @@ window.generarMensajeIAv2 = async function(){
             incluirMonto:incluirCifras,
             montoManual:saldoNum, atraso:diasNum,
             perfil:perfilPago, contexto:(V2.contexto||'').trim(),
+            // El acuerdo previo va YA RESUELTO, igual que el perfil: el
+            // servidor no lee /compromisos. Si no viajara, el prompt del
+            // servidor y el del teléfono serían distintos y el mensaje
+            // cambiaría según por dónde se generó.
+            acuerdo:_acuerdo,
             telefono:(V2.telefono||'').trim(), nombreGestor,
             firmaTel:firmaTelLinea, horaLimite:horaLimiteLinea
           },
@@ -900,7 +919,10 @@ window.generarMensajeIAv2 = async function(){
     // segunda tampoco pasa, se entrega igual y marcada — el gestor
     // está en la calle y sin mensaje es peor que con observación.
     const _rev = await revisarYCorregirIA(texto, {contexto:'mensajes', permitirCifras:incluirCifras,
-                                       cifrasEsperadas:cifrasAutorizadasIA(saldoNum, cuotaNum, diasEfectivos, c && c.numCliente)}, (bloqueCorreccion) =>
+                                       // El monto del acuerdo entra a las cifras autorizadas: si no,
+                                       // el validador de v142 lo marcaría como inventado y bloquearía
+                                       // un mensaje correcto.
+                                       cifrasEsperadas:cifrasAutorizadasIA(saldoNum, cuotaNum, diasEfectivos, c && c.numCliente, _acuerdo && _acuerdo.monto)}, (bloqueCorreccion) =>
       segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:systemPrompt, contents:[{parts:[{text:userPrompt}]}],
                        genCfg:{maxOutputTokens:3000,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingLevel:'MINIMAL'}},
                        bloqueCorreccion}));

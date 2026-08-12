@@ -1,5 +1,6 @@
 package mx.controla.convau
 
+import android.app.Activity
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
@@ -110,6 +111,23 @@ class CampanaPlugin : Plugin() {
         }
     }
 
+    /**
+     * La Activity desde la que hay que lanzar una pantalla nueva.
+     *
+     * `activity` a secas es la del puente de Capacitor —MainActivity,
+     * la del WebView— y casi nunca es la que el gestor está viendo:
+     * encima suele haber Hoy, Cartera o Ficha. Lanzar desde ahí mete la
+     * pantalla nueva en un sitio equivocado de la pila, y al cerrarla
+     * aparece el WebView en lugar de la pantalla nativa de la que se
+     * venía.
+     *
+     * Es el MISMO fallo que ya corrigió NativeSheetPlugin en v92 con
+     * actividadDestino(), y por eso se resuelve igual. Que haya vuelto a
+     * aparecer aquí es señal de que conviene copiar el patrón sin
+     * pensarlo cada vez que una pantalla nativa abra otra.
+     */
+    private fun actividadDestino(): Activity? = ShellNav.activityVisible() ?: activity
+
     override fun handleOnDestroy() {
         if (instanciaActiva === this) instanciaActiva = null
         super.handleOnDestroy()
@@ -142,7 +160,7 @@ class CampanaPlugin : Plugin() {
     @PluginMethod
     fun abrirPanel(call: PluginCall) {
         val key = call.getString("key") ?: ""
-        val act = activity
+        val act = actividadDestino()
         if (act == null) { call.reject("sin actividad"); return }
         act.runOnUiThread {
             try {
@@ -168,7 +186,7 @@ class CampanaPlugin : Plugin() {
     @PluginMethod
     fun abrirPendientesCliente(call: PluginCall) {
         val json = call.getString("datosJson") ?: ""
-        val act = activity
+        val act = actividadDestino()
         if (act == null) { call.reject("sin actividad"); return }
         act.runOnUiThread {
             try {

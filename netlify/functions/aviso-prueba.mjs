@@ -41,7 +41,7 @@
 // debe dejar el endpoint abierto al mundo.
 
 import { destinosConfigurados, enviarUno, hoyMexico } from '../lib/callmebot.mjs';
-import { pendientesDeHoyDe, conveniosDeHoyDe } from '../lib/firebase-lectura.mjs';
+import { pendientesDeHoyDe, conveniosDeHoyDe, diagnosticoConvenios } from '../lib/firebase-lectura.mjs';
 import { componer } from '../lib/texto-aviso.mjs';
 
 export const handler = async (event) => {
@@ -91,6 +91,10 @@ export const handler = async (event) => {
       leidos: pendientes === null ? 'no se pudo leer Firebase' : pendientes.length,
       conveniosHoy: convenios === null ? 'no se pudo leer' : convenios.length,
       conveniosEnMensaje: msg.conveniosIncluidos.length,
+      // Solo cuando sale vacío: si hay convenios, el detalle sobra y
+      // alarga la respuesta sin aportar nada.
+      diagnostico: (convenios && convenios.length) ? undefined
+        : await diagnosticoConvenios(d.nombre, hoy),
       // Cuántos mandaría el aviso automático AHORA MISMO. Si sale 0 es
       // que ya se avisaron todos hoy, no que algo esté roto.
       pendientesDeAvisar: pendientes === null ? null
