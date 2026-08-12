@@ -144,8 +144,38 @@ export async function cerrarCompromiso(key, estado) {
   }
 }
 
-/** Borrar existe porque editar es borrar y recrear. Sin esto, una fecha
- *  mal tecleada es permanente hasta que el aviso llegue a destiempo. */
+/**
+ * Devuelve un pendiente cerrado al estado abierto.
+ *
+ * POR QUÉ EXISTE — "Cumplió" y "No cumplió" están uno junto al otro y el
+ * gestor los toca con una mano, en la calle. Equivocarse es cuestión de
+ * un dedo. Y aquí equivocarse no es cosmético: un 'incumplido' falso
+ * entra al prompt del paso 6 y hace que el mensaje le eche en cara al
+ * cliente un acuerdo que sí cumplió.
+ *
+ * Se limpia cerradoEn para que el registro no quede diciendo que se
+ * cerró y a la vez que está abierto.
+ */
+export async function reabrirCompromiso(key) {
+  if (!window.ref || !window.db || !window.update) return false;
+  try {
+    await window.update(window.ref(window.db, 'compromisos/' + key), {
+      estado: 'pendiente', cerradoEn: null,
+    });
+    return true;
+  } catch (e) {
+    console.warn('[compromisos] no se pudo reabrir:', e);
+    return false;
+  }
+}
+
+/** Borrar existe por dos razones. La primera: editar es borrar y
+ *  recrear, y sin esto una fecha mal tecleada sería permanente hasta que
+ *  el aviso llegara a destiempo. La segunda apareció probando en campo:
+ *  un pendiente CERRADO tampoco se podía borrar, así que una prueba
+ *  hecha sobre un cliente real le dejaba un incumplimiento falso pegado
+ *  para siempre — y de ahí a los mensajes que genera la IA. Por eso
+ *  Borrar está en las dos, en las abiertas y en las cerradas. */
 export async function borrarCompromiso(key) {
   if (!window.ref || !window.db || !window.remove) return false;
   try {
@@ -245,15 +275,18 @@ function _fila(cmp) {
       </div>
       <div style="font-size:12.5px;color:var(--ink2);margin-top:3px">${esc(fechaLegible(cmp.fecha, cmp.hora))}</div>
       ${cmp.nota ? `<div style="font-size:12px;color:var(--muted);margin-top:5px">${esc(cmp.nota)}</div>` : ''}
-      ${abierto ? `
       <div style="display:flex;gap:6px;margin-top:9px;flex-wrap:wrap">
+      ${abierto ? `
         <button class="btn btn-success" style="font-size:11.5px;padding:6px 11px"
                 onclick="window.cerrarCompromisoUI('${cmp.key}','cumplido')">Cumplió</button>
         <button class="btn btn-ghost" style="font-size:11.5px;padding:6px 11px"
-                onclick="window.cerrarCompromisoUI('${cmp.key}','${cmp.tipo === 'pago' ? 'incumplido' : 'vencido'}')">No cumplió</button>
+                onclick="window.cerrarCompromisoUI('${cmp.key}','${cmp.tipo === 'pago' ? 'incumplido' : 'vencido'}')">No cumplió</button>`
+      : `
+        <button class="btn btn-ghost" style="font-size:11.5px;padding:6px 11px"
+                onclick="window.reabrirCompromisoUI('${cmp.key}')">Reabrir</button>`}
         <button class="btn btn-ghost" style="font-size:11.5px;padding:6px 11px;margin-left:auto;color:var(--red)"
                 onclick="window.borrarCompromisoUI('${cmp.key}')">Borrar</button>
-      </div>` : ''}
+      </div>
     </div>`;
 }
 
@@ -396,11 +429,20 @@ window.cerrarCompromisoUI = async function (key, estado) {
   if (window._cmpCliente) pintarCompromisos(window._cmpCliente);
 };
 
+window.reabrirCompromisoUI = async function (key) {
+  const ok = await reabrirCompromiso(key);
+  if (!ok) { alert('No se pudo reabrir.'); return; }
+  if (window.vibrarExito) window.vibrarExito();
+  if (window._cmpCliente) pintarCompromisos(window._cmpCliente);
+  else pintarPanelDia();
+};
+
 window.borrarCompromisoUI = async function (key) {
   if (!confirm('¿Borrar este pendiente? No se puede deshacer.')) return;
   const ok = await borrarCompromiso(key);
   if (!ok) { alert('No se pudo borrar.'); return; }
   if (window._cmpCliente) pintarCompromisos(window._cmpCliente);
+  else pintarPanelDia();
 };
 
 // ═══════════════════════════════════════════════════════════════════════

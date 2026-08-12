@@ -538,7 +538,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 12-ago-D · v146 · paso 3: campana flotante con contador en todas las pantallas y panel del dia';
+const BUILD_IA = 'build 12-ago-E · v147 · campana flotante + panel del dia, y los pendientes cerrados ahora se pueden reabrir y borrar';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
