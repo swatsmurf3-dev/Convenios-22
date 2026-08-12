@@ -1,0 +1,59 @@
+REGLAS DE FIREBASE — nodo /compromisos
+Convenios · Controla Mx · paso 2
+
+═══════════════════════════════════════════════════════════════════════
+HAY QUE HACERLO EN LOS TRES PROYECTOS: Angel, García y Romero.
+Es fácil actualizar dos y olvidar el tercero — y el que se olvide va a
+ver la pantalla de Pendientes vacía sin ningún mensaje de error.
+═══════════════════════════════════════════════════════════════════════
+
+DÓNDE
+  Firebase Console → el proyecto → Realtime Database → pestaña "Reglas"
+
+QUÉ AGREGAR
+  Dentro del objeto "rules", al mismo nivel que "clientes", agrega este
+  bloque. No reemplaces el archivo completo: solo añade estas líneas.
+
+    "compromisos": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".indexOn": ["fecha", "clienteKey"]
+    }
+
+CÓMO QUEDA (ejemplo, con lo que ya tienes alrededor)
+
+    {
+      "rules": {
+        "clientes": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "compromisos": {
+          ".read": "auth != null",
+          ".write": "auth != null",
+          ".indexOn": ["fecha", "clienteKey"]
+        }
+      }
+    }
+
+Después de pegar, toca "Publicar". Es inmediato, no hay que compilar
+nada ni reinstalar la app.
+
+═══════════════════════════════════════════════════════════════════════
+POR QUÉ EL ÍNDICE
+La app de hoy trae todos los compromisos de una vez, porque a volumen de
+un gestor son decenas de registros y así la ficha muestra el historial
+completo sin una segunda lectura.
+
+El índice se declara igual, ahora y no después, por dos razones:
+  · En el paso 5 la notificación va a consultar por fecha. Sin índice,
+    Firebase responde igual pero filtrando del lado del cliente y deja
+    una advertencia en el log — funciona hasta que deja de funcionar.
+  · Publicar reglas es gratis y toma un minuto. Volver a entrar a tres
+    consolas dentro de un mes, cuando ya se olvidó por qué, no.
+
+QUÉ PASA SI NO SE HACE
+La app no truena. El listener falla con error de permisos, queda anotado
+en la consola, y la pantalla de Pendientes se ve vacía. Todo lo demás
+—cobrar, cartera, mensajes— sigue igual.
+═══════════════════════════════════════════════════════════════════════

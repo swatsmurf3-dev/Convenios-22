@@ -296,6 +296,24 @@
             tools:visibility="visible"
             android:text="Registrar cobro" />
 
+        <!-- Pendientes — compromisos de pago y notas con fecha. Ancho
+             completo y encima de las filas de acciones porque es lo que
+             se captura en la puerta, justo después de hablar con el
+             cliente. No se oculta en clientes de ruta: una nota de
+             "vuelve el sábado" aplica igual. -->
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnCompromiso"
+            style="@style/Widget.AppCompat.Button"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/ns_bg_btn_secundario"
+            android:stateListAnimator="@null"
+            android:textAllCaps="false"
+            android:textColor="#F5F3EF"
+            android:textSize="14sp"
+            android:text="Pendientes" />
+
         <!-- Fila 1 de acciones -->
         <LinearLayout
             android:layout_width="match_parent"

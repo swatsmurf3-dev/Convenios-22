@@ -1,0 +1,412 @@
+// ═══════════════════════════════════════════════════════════════════════
+// compromisos.js — lo que un cliente prometió y lo que hay que recordar
+// Conv·AU / Convenios · Controla Mx
+//
+// QUÉ ES
+// Dos cosas con fecha que hoy viven en la cabeza del gestor:
+//   · COMPROMISO DE PAGO — "el jueves le pago", con monto y hora.
+//   · NOTA CON FECHA      — "está después de las 6", "el sábado está su
+//                            esposa", "me trae el comprobante el lunes".
+//
+// LO QUE ESTE ARCHIVO NO HACE TODAVÍA
+// No avisa. Este es el paso 2 de seis: crea, lista, cierra y borra. La
+// notificación y la campanita llegan en los pasos 3, 4 y 5. Se entrega
+// así a propósito — cada paso deja algo que se puede probar en campo
+// antes de construir encima.
+//
+// POR QUÉ EN FIREBASE Y NO EN localStorage
+// Misma razón que el recibo de importación, que ya costó una corrección:
+// lo que vive en el teléfono no sobrevive a una reinstalación ni se ve
+// desde ningún otro lado. Un compromiso perdido es una promesa que el
+// cliente sí recuerda y el gestor no.
+//
+// LA MARCA DE INCUMPLIMIENTO NO SE DUPLICA
+// El estado vive aquí y la ficha lo lee. No se escribe un segundo
+// registro en el nodo del cliente: eso serían dos copias de la misma
+// verdad esperando a desincronizarse, que es exactamente el problema
+// que ya está anotado en la cabecera de ia-guardrail.js.
+// ═══════════════════════════════════════════════════════════════════════
+
+export const BUILD_COMPROMISOS = 'compromisos v1 · crear, listar, cerrar, borrar';
+
+// Estados posibles. 'vencido' es para notas que se les pasó el día;
+// 'incumplido' es exclusivo de compromisos de pago, y es el único que
+// más adelante entra al prompt.
+export const ESTADOS = ['pendiente', 'cumplido', 'incumplido', 'vencido'];
+
+export const TIPOS = [
+  { v: 'pago', l: 'Compromiso de pago', color: 'var(--brand)',
+    ayuda: 'El cliente prometió pagar. Lleva monto.' },
+  { v: 'nota', l: 'Nota con fecha', color: 'var(--muted)',
+    ayuda: 'Recordatorio tuyo: volver, buscar a alguien, un pendiente.' },
+];
+
+// ── Fechas ───────────────────────────────────────────────────────────
+// Todo en hora local del teléfono y en texto 'YYYY-MM-DD'. Nada de
+// toISOString(): esa convierte a UTC y en México (UTC−6) manda al día
+// anterior todo lo que se capture antes de las 6 de la mañana.
+export function hoyStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function fechaLegible(fecha, hora) {
+  if (!fecha) return '';
+  const [a, m, d] = fecha.split('-').map(Number);
+  const dt = new Date(a, m - 1, d);
+  const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const hoy = hoyStr();
+  let cuando;
+  if (fecha === hoy) cuando = 'Hoy';
+  else {
+    const manana = new Date(); manana.setDate(manana.getDate() + 1);
+    const mStr = `${manana.getFullYear()}-${String(manana.getMonth() + 1).padStart(2, '0')}-${String(manana.getDate()).padStart(2, '0')}`;
+    cuando = (fecha === mStr) ? 'Mañana' : `${DIAS[dt.getDay()]} ${d} ${MESES[m - 1]}`;
+  }
+  return hora ? `${cuando} · ${hora}` : cuando;
+}
+
+/** Un pendiente cuya fecha ya pasó. Se calcula, no se guarda: guardarlo
+ *  obligaría a reescribir el registro cada medianoche. */
+export function estaVencido(cmp) {
+  return cmp && cmp.estado === 'pendiente' && String(cmp.fecha || '') < hoyStr();
+}
+
+// ── Escritura ────────────────────────────────────────────────────────
+// Se usan los wrappers que index.html ya expone (window.ref/push/update/
+// remove) en vez de importar el SDK aquí. Esos wrappers son la única
+// puerta a Firebase del proyecto y ya están probados; abrir una segunda
+// sería duplicar la conexión y el manejo de sesión.
+
+function _refCompromisos() {
+  if (!window.ref || !window.db) return null;
+  return window.ref(window.db, 'compromisos');
+}
+
+/**
+ * Guarda un pendiente nuevo.
+ * @returns {Promise<string|null>} la clave de Firebase, o null si falló.
+ */
+export async function crearCompromiso(datos) {
+  const R = _refCompromisos();
+  if (!R || !window.push) { console.warn('[compromisos] Firebase no está listo'); return null; }
+
+  const clienteKey = String(datos.clienteKey || '').trim();
+  const tipo = (datos.tipo === 'nota') ? 'nota' : 'pago';
+  const fecha = String(datos.fecha || '').trim();
+  if (!clienteKey || !fecha) { console.warn('[compromisos] faltan cliente o fecha'); return null; }
+
+  // El monto se normaliza aquí y no en el formulario: en Android un
+  // input type=number con formato ("1,050") devuelve cadena vacía, así
+  // que el campo es de texto y la limpieza tiene que pasar sí o sí por
+  // este punto. Es el mismo cuidado que ya se toma en los generadores.
+  let monto = null;
+  if (tipo === 'pago') {
+    const n = parseFloat(String(datos.monto == null ? '' : datos.monto).replace(/[^\d.]/g, ''));
+    if (isFinite(n) && n > 0) monto = Math.round(n);
+  }
+
+  const registro = {
+    clienteKey,
+    tipo,
+    fecha,
+    hora: String(datos.hora || '').trim() || null,
+    monto,
+    nota: String(datos.nota || '').trim(),
+    estado: 'pendiente',
+    creadoEn: new Date().toISOString(),
+    cerradoEn: null,
+  };
+
+  try {
+    const nuevo = await window.push(R, registro);
+    return nuevo && nuevo.key ? nuevo.key : null;
+  } catch (e) {
+    console.warn('[compromisos] no se pudo guardar:', e);
+    return null;
+  }
+}
+
+/** Cierra un pendiente. Para tipo 'pago' el incumplimiento es
+ *  'incumplido'; para 'nota' es 'vencido' — la nota no reprocha nada. */
+export async function cerrarCompromiso(key, estado) {
+  if (!window.ref || !window.db || !window.update) return false;
+  if (!ESTADOS.includes(estado)) return false;
+  try {
+    await window.update(window.ref(window.db, 'compromisos/' + key), {
+      estado, cerradoEn: new Date().toISOString(),
+    });
+    return true;
+  } catch (e) {
+    console.warn('[compromisos] no se pudo cerrar:', e);
+    return false;
+  }
+}
+
+/** Borrar existe porque editar es borrar y recrear. Sin esto, una fecha
+ *  mal tecleada es permanente hasta que el aviso llegue a destiempo. */
+export async function borrarCompromiso(key) {
+  if (!window.ref || !window.db || !window.remove) return false;
+  try {
+    await window.remove(window.ref(window.db, 'compromisos/' + key));
+    return true;
+  } catch (e) {
+    console.warn('[compromisos] no se pudo borrar:', e);
+    return false;
+  }
+}
+
+// ── Lectura ──────────────────────────────────────────────────────────
+// El espejo en memoria lo mantiene el listener que instala index.html
+// (window._compromisosListen). Aquí solo se consulta, igual que los
+// módulos IA consultan window.DB sin abrir su propia conexión.
+
+export function todos() {
+  return window._COMPROMISOS || {};
+}
+
+/** Los abiertos de un cliente, del más próximo al más lejano. */
+// Clave de orden: fecha + hora, y los SIN hora al final de su día.
+// Con hora vacía la comparación de texto los mandaba antes que los de
+// las 09:00, que es al revés de lo útil: un "está después de las 6" es
+// una restricción de reloj y manda; un pendiente sin hora vale para
+// cualquier momento del día, así que estorba menos abajo.
+function _orden(x) {
+  return String(x.fecha || '') + (x.hora ? String(x.hora) : '99:99');
+}
+
+export function abiertosDe(clienteKey) {
+  const t = todos();
+  return Object.keys(t)
+    .filter(k => t[k] && t[k].clienteKey === clienteKey && t[k].estado === 'pendiente')
+    .map(k => ({ key: k, ...t[k] }))
+    .sort((a, b) => _orden(a).localeCompare(_orden(b)));
+}
+
+/** Todo lo de un cliente, abierto o cerrado, del más reciente al más
+ *  viejo. Lo usa la ficha para mostrar el historial. */
+export function historialDe(clienteKey) {
+  const t = todos();
+  return Object.keys(t)
+    .filter(k => t[k] && t[k].clienteKey === clienteKey)
+    .map(k => ({ key: k, ...t[k] }))
+    .sort((a, b) => String(b.creadoEn || '').localeCompare(String(a.creadoEn || '')));
+}
+
+/** Los que caen hoy y siguen abiertos, más los que ya se pasaron. Es lo
+ *  que la campanita va a contar en el paso 3. */
+export function pendientesDeHoy() {
+  const t = todos();
+  const hoy = hoyStr();
+  return Object.keys(t)
+    .filter(k => t[k] && t[k].estado === 'pendiente' && String(t[k].fecha || '') <= hoy)
+    .map(k => ({ key: k, ...t[k] }))
+    .sort((a, b) => _orden(a).localeCompare(_orden(b)));
+}
+
+/** Compromisos de pago que quedaron incumplidos. El paso 6 lo usará para
+ *  el prompt; hoy solo alimenta la ficha. */
+export function incumplidosDe(clienteKey) {
+  const t = todos();
+  return Object.keys(t)
+    .filter(k => t[k] && t[k].clienteKey === clienteKey && t[k].tipo === 'pago' && t[k].estado === 'incumplido')
+    .map(k => ({ key: k, ...t[k] }))
+    .sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// FORMULARIO Y LISTA — el modal que abre la ficha del cliente
+// ═══════════════════════════════════════════════════════════════════════
+
+const esc = (s) => String(s == null ? '' : s)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+const money = (n) => (n == null || !isFinite(n)) ? '' : '$' + Number(n).toLocaleString('es-MX');
+
+function _fila(cmp) {
+  const vencido = estaVencido(cmp);
+  const abierto = cmp.estado === 'pendiente';
+  const tipoObj = TIPOS.find(t => t.v === cmp.tipo) || TIPOS[0];
+
+  const etiqueta = abierto
+    ? (vencido ? '<span style="color:var(--red);font-weight:600">Se pasó</span>' : '')
+    : (cmp.estado === 'cumplido'
+        ? '<span style="color:var(--green);font-weight:600">Cumplió</span>'
+        : '<span style="color:var(--red);font-weight:600">No cumplió</span>');
+
+  return `
+    <div style="padding:11px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;
+                ${abierto ? '' : 'opacity:.55'}">
+      <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">
+        <strong style="font-size:13px;color:${tipoObj.color}">${esc(tipoObj.l)}</strong>
+        ${cmp.monto ? `<span style="font-family:'DM Mono',monospace;font-size:13px">${money(cmp.monto)}</span>` : ''}
+        <span style="margin-left:auto;font-size:11.5px">${etiqueta}</span>
+      </div>
+      <div style="font-size:12.5px;color:var(--ink2);margin-top:3px">${esc(fechaLegible(cmp.fecha, cmp.hora))}</div>
+      ${cmp.nota ? `<div style="font-size:12px;color:var(--muted);margin-top:5px">${esc(cmp.nota)}</div>` : ''}
+      ${abierto ? `
+      <div style="display:flex;gap:6px;margin-top:9px;flex-wrap:wrap">
+        <button class="btn btn-success" style="font-size:11.5px;padding:6px 11px"
+                onclick="window.cerrarCompromisoUI('${cmp.key}','cumplido')">Cumplió</button>
+        <button class="btn btn-ghost" style="font-size:11.5px;padding:6px 11px"
+                onclick="window.cerrarCompromisoUI('${cmp.key}','${cmp.tipo === 'pago' ? 'incumplido' : 'vencido'}')">No cumplió</button>
+        <button class="btn btn-ghost" style="font-size:11.5px;padding:6px 11px;margin-left:auto;color:var(--red)"
+                onclick="window.borrarCompromisoUI('${cmp.key}')">Borrar</button>
+      </div>` : ''}
+    </div>`;
+}
+
+/** Pinta el modal completo. Se vuelve a llamar sola tras cada cambio,
+ *  para no mantener dos estados de la misma lista. */
+export function pintarCompromisos(clienteKey) {
+  const cont = document.getElementById('modal-body');
+  if (!cont) return;
+  const c = (window.DB || {})[clienteKey];
+  if (!c) return;
+
+  const abiertos = abiertosDe(clienteKey);
+  const historial = historialDe(clienteKey).filter(x => x.estado !== 'pendiente').slice(0, 6);
+
+  cont.innerHTML = `
+    <div class="modal-drag-handle"></div>
+    <div class="modal-header">
+      <div style="min-width:0">
+        <div class="modal-title">Pendientes</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px">${esc(c.nombre)}</div>
+      </div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-scroll">
+
+      <div style="display:flex;gap:6px;margin-bottom:14px">
+        ${TIPOS.map((t, i) => `
+          <button type="button" class="btn btn-ghost cmp-tipo-chip" data-tipo="${t.v}"
+                  style="flex:1;font-size:12px;padding:8px 6px${i === 0 ? ';border-color:var(--brand);color:var(--brand)' : ''}"
+                  onclick="window.cmpSetTipo('${t.v}')">${esc(t.l)}</button>`).join('')}
+      </div>
+
+      <div id="cmp-ayuda" style="font-size:11.5px;color:var(--muted);margin:-8px 0 12px">${esc(TIPOS[0].ayuda)}</div>
+
+      <div style="display:flex;gap:8px;margin-bottom:10px">
+        <div style="flex:1">
+          <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px">Fecha</label>
+          <input type="date" id="cmp-fecha" value="${hoyStr()}"
+                 style="width:100%;padding:9px 10px;border:2px solid var(--line);border-radius:8px;
+                        background:var(--card);color:var(--ink);font-size:13px;box-sizing:border-box">
+        </div>
+        <div style="flex:1">
+          <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px">Hora (opcional)</label>
+          <input type="time" id="cmp-hora"
+                 style="width:100%;padding:9px 10px;border:2px solid var(--line);border-radius:8px;
+                        background:var(--card);color:var(--ink);font-size:13px;box-sizing:border-box">
+        </div>
+      </div>
+
+      <div id="cmp-monto-caja" style="margin-bottom:10px">
+        <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px">Monto que prometió</label>
+        <input type="text" inputmode="decimal" id="cmp-monto" placeholder="Ej. 500"
+               style="width:100%;padding:9px 10px;border:2px solid var(--line);border-radius:8px;
+                      background:var(--card);color:var(--ink);font-size:13px;box-sizing:border-box">
+      </div>
+
+      <div style="margin-bottom:14px">
+        <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px">Nota (opcional)</label>
+        <textarea id="cmp-nota" rows="2" placeholder="Lo que haga falta recordar…"
+                  style="width:100%;padding:9px 10px;border:2px solid var(--line);border-radius:8px;
+                         background:var(--card);color:var(--ink);font-size:13px;resize:vertical;box-sizing:border-box"></textarea>
+      </div>
+
+      <button class="btn btn-primary" style="width:100%;justify-content:center" id="cmp-guardar"
+              onclick="window.guardarCompromisoUI('${clienteKey}')">Guardar pendiente</button>
+
+      <div style="margin-top:20px">
+        <div style="font-size:12px;color:var(--muted);font-weight:600;margin-bottom:8px">
+          Abiertos ${abiertos.length ? `(${abiertos.length})` : ''}
+        </div>
+        ${abiertos.length
+          ? abiertos.map(_fila).join('')
+          : '<div style="font-size:12.5px;color:var(--muted);padding:8px 0">Ninguno.</div>'}
+      </div>
+
+      ${historial.length ? `
+      <div style="margin-top:16px">
+        <div style="font-size:12px;color:var(--muted);font-weight:600;margin-bottom:8px">Cerrados</div>
+        ${historial.map(_fila).join('')}
+      </div>` : ''}
+
+    </div>`;
+
+  // El tipo se guarda fuera del DOM. Leerlo de una clase CSS sería
+  // repetir el error del almacén-en-el-DOM que ya se corrigió una vez.
+  window._cmpTipo = window._cmpTipo || 'pago';
+  window.cmpSetTipo(window._cmpTipo, true);
+}
+
+// ── Puentes al mundo global (el HTML llama por onclick) ───────────────
+
+window.cmpSetTipo = function (tipo, soloPintar) {
+  window._cmpTipo = (tipo === 'nota') ? 'nota' : 'pago';
+  const t = TIPOS.find(x => x.v === window._cmpTipo) || TIPOS[0];
+  document.querySelectorAll('.cmp-tipo-chip').forEach(b => {
+    const activo = b.dataset.tipo === window._cmpTipo;
+    b.style.borderColor = activo ? 'var(--brand)' : 'var(--line)';
+    b.style.color = activo ? 'var(--brand)' : '';
+  });
+  const caja = document.getElementById('cmp-monto-caja');
+  if (caja) caja.style.display = (window._cmpTipo === 'pago') ? '' : 'none';
+  const ayuda = document.getElementById('cmp-ayuda');
+  if (ayuda) ayuda.textContent = t.ayuda;
+  if (!soloPintar) { /* nada más: el redibujado completo solo ocurre al guardar */ }
+};
+
+window.abrirCompromisosCliente = function (clienteKey) {
+  if (!clienteKey || !(window.DB || {})[clienteKey]) return;
+  window._cmpCliente = clienteKey;
+  window._cmpTipo = 'pago';
+  const ov = document.getElementById('modal-overlay');
+  if (ov) ov.classList.remove('hidden');
+  pintarCompromisos(clienteKey);
+};
+
+window.guardarCompromisoUI = async function (clienteKey) {
+  const g = (id) => { const e = document.getElementById(id); return e ? e.value : ''; };
+  const btn = document.getElementById('cmp-guardar');
+  const fecha = g('cmp-fecha');
+  if (!fecha) { alert('Falta la fecha.'); return; }
+
+  if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
+  const key = await crearCompromiso({
+    clienteKey, tipo: window._cmpTipo || 'pago',
+    fecha, hora: g('cmp-hora'), monto: g('cmp-monto'), nota: g('cmp-nota'),
+  });
+  if (btn) { btn.disabled = false; btn.textContent = 'Guardar pendiente'; }
+
+  if (!key) { alert('No se pudo guardar. Revisa tu conexión.'); return; }
+  if (window.vibrarExito) window.vibrarExito();
+  // El listener de Firebase repinta solo; esto es para que se vea al
+  // instante aunque la red tarde en devolver el eco.
+  pintarCompromisos(clienteKey);
+};
+
+window.cerrarCompromisoUI = async function (key, estado) {
+  const ok = await cerrarCompromiso(key, estado);
+  if (!ok) { alert('No se pudo actualizar.'); return; }
+  if (window.vibrarExito) window.vibrarExito();
+  if (window._cmpCliente) pintarCompromisos(window._cmpCliente);
+};
+
+window.borrarCompromisoUI = async function (key) {
+  if (!confirm('¿Borrar este pendiente? No se puede deshacer.')) return;
+  const ok = await borrarCompromiso(key);
+  if (!ok) { alert('No se pudo borrar.'); return; }
+  if (window._cmpCliente) pintarCompromisos(window._cmpCliente);
+};
+
+// Repintado automático cuando Firebase avisa de un cambio — por ejemplo
+// si el pendiente se cerró desde otro lado.
+window.__compromisosCambiaron = function () {
+  const ov = document.getElementById('modal-overlay');
+  const abierto = ov && !ov.classList.contains('hidden');
+  if (abierto && window._cmpCliente) pintarCompromisos(window._cmpCliente);
+};

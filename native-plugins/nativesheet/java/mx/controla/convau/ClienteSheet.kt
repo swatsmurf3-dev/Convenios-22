@@ -264,6 +264,13 @@ class ClienteSheet : BottomSheetDialogFragment() {
             onAccion?.invoke("editar", clienteId, emptyMap())
             dismiss()
         }
+        // Pendientes: el formulario vive en el WebView (compromisos.js),
+        // igual que "editar" abre openEditModal. Se cierra la hoja antes
+        // para que el modal quede encima y no debajo de esta Activity.
+        view.findViewById<Button>(R.id.btnCompromiso).setOnClickListener {
+            onAccion?.invoke("compromiso", clienteId, emptyMap())
+            dismiss()
+        }
         view.findViewById<View>(R.id.btnCerrar).setOnClickListener {
             dismiss()
         }

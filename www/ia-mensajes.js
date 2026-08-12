@@ -538,7 +538,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 11-ago-AT · v142 · cifras verificadas contra las autorizadas, texto del cliente aislado del prompt, montos formateados en codigo y harness de evaluacion';
+const BUILD_IA = 'build 12-ago-A · v143 · paso 2 de notificaciones: nodo compromisos, formulario en la ficha, lista y borrado';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

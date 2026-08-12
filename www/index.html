@@ -4948,6 +4948,7 @@ function _prepararListenersHojaNativa(NS){
     else if(ev.accion==='noContactable') window.marcarNoContactable && window.marcarNoContactable(k);
     else if(ev.accion==='reactivar') window.reactivarContacto && window.reactivarContacto(k);
     else if(ev.accion==='registrarCobro') window.registrarPago && window.registrarPago(k, ev.monto!=null?parseFloat(ev.monto):null, ev.nota!=null?String(ev.nota):null);
+    else if(ev.accion==='compromiso') window.abrirCompromisosCliente && window.abrirCompromisosCliente(k);
     else if(ev.accion==='verMapa') window.verEnMapa && window.verEnMapa(c.domLat!=null&&c.domLng!=null ? `${c.domLat},${c.domLng}` : (c.domicilio||''));
   });
   NS.addListener('cerradoCliente', ()=>{ window._mk = null; });
@@ -5639,6 +5640,32 @@ window.update = update;
 // Avisos la vuelve a llamar para reprogramar los recordatorios con el
 // estado nuevo de los interruptores.
 window.renderHoy = renderHoy;
+
+// ── COMPROMISOS ─────────────────────────────────────────────────────
+// Espejo en memoria del nodo /compromisos, con el mismo patrón que DB
+// para los clientes: un solo onValue, y compromisos.js consulta el
+// espejo sin abrir su propia conexión.
+//
+// La consulta NO se acota por fecha en el cliente aunque las reglas
+// declaren el índice. A volumen de un gestor son decenas de registros,
+// y traerlos todos permite que la ficha muestre el historial completo
+// sin una segunda lectura. Si algún día crece, aquí es donde se cambia.
+window._COMPROMISOS = {};
+let unsubCOMPROMISOS = null;
+function _arrancarCompromisos(){
+  if(unsubCOMPROMISOS) return;
+  unsubCOMPROMISOS = onValue(ref(db,'compromisos'), snap=>{
+    window._COMPROMISOS = snap.val() || {};
+    // Repinta si el modal está abierto — por ejemplo si el pendiente se
+    // cerró desde otro teléfono con la misma cuenta.
+    if(window.__compromisosCambiaron) window.__compromisosCambiaron();
+  }, err=>{
+    // Un fallo de permisos aquí NO debe tumbar nada: la app cobra igual
+    // sin compromisos. Se avisa por consola y se sigue.
+    console.warn('[compromisos] no se pudo escuchar el nodo:', err && err.message);
+  });
+}
+_arrancarCompromisos();
 
 function renderPersonalizadas(){
   const cont=document.getElementById('wa-personalizadas-list');
@@ -9284,6 +9311,7 @@ actualizarCamposPago('f');
 <script type="module" src="centro-envio.js"></script>
 <script type="module" src="fotos-cliente.js"></script>
 <script type="module" src="import-clientes.js"></script>
+<script type="module" src="compromisos.js"></script>
 <!-- MODAL EDITAR -->
 <div class="overlay hidden" id="edit-overlay" onclick="closeEditModal(event)">
   <div class="modal" style="max-width:600px">
