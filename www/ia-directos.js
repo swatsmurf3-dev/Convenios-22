@@ -9,7 +9,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import { _iaPanelV2, registerPanelUIExtension , segundaVueltaIA } from './ia-shared.js';
-import { validarSalidaIA, revisarYCorregirIA } from './ia-guardrail.js';
+import { validarSalidaIA, revisarYCorregirIA, cifrasAutorizadasIA } from './ia-guardrail.js';
 import { campoTexto, campoNum, camposRestaurar, camposLimpiar } from './ia-campos.js';
 // Los prompts de lectura por foto viven en ia-nucleo-escaneo.js: son
 // puros y el servidor los sirve, para poder corregirlos con un
@@ -1031,7 +1031,8 @@ ${bloqueVariedadD ? bloqueVariedadD+'\n\n' : ''}[VERIFICACIÓN ANTES DE ENTREGAR
     // mensaje UNA vez más, diciéndole al modelo qué rompió. Si la
     // segunda tampoco pasa, se entrega igual y marcada — el gestor
     // está en la calle y sin mensaje es peor que con observación.
-    const _rev = await revisarYCorregirIA(texto, {contexto:'directos', permitirCifras:(montoManual>0)}, (bloqueCorreccion) =>
+    const _rev = await revisarYCorregirIA(texto, {contexto:'directos', permitirCifras:(montoManual>0),
+                                       cifrasEsperadas:cifrasAutorizadasIA(montoManual)}, (bloqueCorreccion) =>
       segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:systemPrompt, contents:turnosFewShot,
                        genCfg:{maxOutputTokens:3000,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingLevel:'MINIMAL'}},
                        bloqueCorreccion}));

@@ -251,8 +251,71 @@ function vTuteo(textoNorm) {
     : res('tuteo', 'critico', true);
 }
 
-function vCifras(cuerpo, permitirCifras) {
-  if (permitirCifras) return res('cifras', 'critico', true, 'Cifras permitidas en este mensaje.');
+// Normaliza un número escrito de cualquier forma a dígitos puros, para poder
+// comparar "$1,050", "1050" y "1.050" como el mismo valor.
+function soloDigitos(s) {
+  return String(s == null ? '' : s).replace(/[^\d]/g, '');
+}
+
+/**
+ * Arma la lista de cifras autorizadas a partir de lo que se le dio al modelo.
+ * Acepta números y textos mezclados, y descarta lo vacío.
+ *
+ * El número de cliente ("0139-02720-4774") se agrega entero Y por segmentos:
+ * el modelo lo escribe con guiones, y al leer el mensaje cada tramo cuenta
+ * como un número distinto. Sin los segmentos, el folio del propio cliente
+ * saldría marcado como monto inventado en todos los mensajes.
+ */
+export function cifrasAutorizadasIA(...valores) {
+  const out = [];
+  for (const v of valores.flat()) {
+    if (v == null || v === '' || v === 0) continue;
+    const s = String(v);
+    const entero = s.replace(/[^\d]/g, '');
+    if (entero) out.push(entero);
+    for (const parte of s.split(/[^\d]+/)) if (parte) out.push(parte);
+  }
+  return [...new Set(out)];
+}
+
+function vCifras(cuerpo, permitirCifras, cifrasEsperadas) {
+  // ── CON MONTO ACTIVADO TAMBIÉN SE VERIFICA ─────────────────────────
+  // Hasta v141 esta función devolvía "pasa" en cuanto el checkbox de monto
+  // estaba encendido — justo en el único caso donde una cifra equivocada
+  // llega al cliente. El prompt lo prohíbe en cuatro lugares, pero una
+  // prohibición en el prompt no es un control: es una preferencia.
+  //
+  // Ahora, si quien llama dice QUÉ cifras autorizó, se comprueba que toda
+  // cifra del mensaje sea una de ellas. Si no las dice, se conserva el
+  // comportamiento anterior para no romper a nadie — pero se marca como
+  // aviso, para que se note que ese mensaje salió sin verificar.
+  if (permitirCifras) {
+    const permitidas = (cifrasEsperadas || [])
+      .map(soloDigitos).filter(Boolean);
+    if (!permitidas.length) {
+      return res('cifras', 'aviso', false,
+        'Mensaje CON cifras y sin lista de cifras autorizadas: no se pudo verificar el monto.');
+    }
+    const cuerpoSinFolio = String(cuerpo || '').replace(/\(\s*[\d][\d\s.\-–—/]*\)/g, '( )');
+    // Un "número" es una corrida de dígitos con sus separadores de miles y
+    // decimales pegados: así "$1,050" se lee como un solo valor, no como
+    // dos números sueltos.
+    const escritos = cuerpoSinFolio.match(/\d[\d.,]*/g) || [];
+    const intrusos = [];
+    for (const bruto of escritos) {
+      const d = soloDigitos(bruto);
+      if (!d) continue;
+      // Se ignoran números de 1 y 2 dígitos: son días, semanas, horas y
+      // pagos ("ya lleva 12 pagos"), no montos. Un monto de verdad tiene 3+.
+      if (d.length < 3) continue;
+      if (!permitidas.includes(d)) intrusos.push(bruto);
+    }
+    return intrusos.length
+      ? res('cifras', 'critico', false,
+          'Cifra que NO se le dio al modelo: ' + intrusos.slice(0, 4).join(', ') +
+          ' (autorizadas: ' + permitidas.join(', ') + ')')
+      : res('cifras', 'critico', true, 'Cifras verificadas contra las autorizadas.');
+  }
   const hallazgos = [];
 
   // EL NÚMERO DE CLIENTE NO ES UNA CIFRA PROHIBIDA. El propio prompt
@@ -402,6 +465,9 @@ function vRepeticion(cuerpo, previos) {
  * @param {object} opciones
  *   contexto        'mensajes' | 'directos' | 'negociacion' | 'legal'
  *   permitirCifras  true si el mensaje SÍ debe llevar montos (checkbox de monto)
+ *   cifrasEsperadas array con TODAS las cifras que se le dieron al modelo
+ *                   (saldo, cuota, número de cliente…). Cualquier número de 3+
+ *                   dígitos del mensaje que no esté aquí es un monto inventado.
  *   lineasEsperadas número, si se pidió una extensión exacta
  *   previos         array de mensajes anteriores a esta persona (anti-repetición)
  * @returns {{ok:boolean, criticos:Array, avisos:Array, resultados:Array, resumen:string}}
@@ -418,7 +484,7 @@ export function validarSalidaIA(texto, opciones) {
 
   if (base.pasa) {
     resultados.push(vTuteo(n));
-    resultados.push(vCifras(cuerpo, !!o.permitirCifras));
+    resultados.push(vCifras(cuerpo, !!o.permitirCifras, o.cifrasEsperadas));
     resultados.push(vFormulas(n, contexto));
     resultados.push(vTerceros(n));
     resultados.push(vCanales(n));

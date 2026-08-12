@@ -8,7 +8,7 @@
 // del script principal vía puente window.X (ver index.html).
 // ═══════════════════════════════════════════════════════════════
 
-import { validarSalidaIA, revisarYCorregirIA } from './ia-guardrail.js';
+import { validarSalidaIA, revisarYCorregirIA, cifrasAutorizadasIA } from './ia-guardrail.js';
 import { segundaVueltaIA } from './ia-shared.js';
 import {
   TONOS_IA, ETAPAS_IA, EXTENSIONES_IA, GEMINI_PROXY_URL, ARMAR_PROMPT_URL,
@@ -333,7 +333,8 @@ async function _smsGenerarUnoIA(c){
   // mensaje UNA vez más, diciéndole al modelo qué rompió. Si la
   // segunda tampoco pasa, se entrega igual y marcada — el gestor
   // está en la calle y sin mensaje es peor que con observación.
-  const _rev = await revisarYCorregirIA(texto, {contexto:'mensajes', permitirCifras:incluirMonto}, (bloqueCorreccion) =>
+  const _rev = await revisarYCorregirIA(texto, {contexto:'mensajes', permitirCifras:incluirMonto,
+                                     cifrasEsperadas:cifrasAutorizadasIA(saldoNum, cuotaNum, c && c.numCliente)}, (bloqueCorreccion) =>
     segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:systemPrompt, contents:[{parts:[{text:userPrompt}]}],
                      genCfg:{maxOutputTokens:3000,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingLevel:'MINIMAL'}},
                      bloqueCorreccion}));

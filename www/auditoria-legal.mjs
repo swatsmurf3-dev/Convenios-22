@@ -35,8 +35,13 @@
 //     Crediticia
 // ═══════════════════════════════════════════════════════════════
 
+// Rutas RELATIVAS a este archivo. Antes apuntaban a un directorio absoluto
+// de una máquina que no es la tuya (y a la versión v122), así que esta
+// auditoría no corría en ningún lado: fallaba en el import, antes de
+// revisar un solo hecho. Con esto corre con `node www/auditoria-legal.mjs`
+// desde la raíz del proyecto, y también desde el propio directorio www.
 const [N,G,D,L] = await Promise.all(['ia-nucleo.js','ia-nucleo-neg.js','ia-nucleo-dir.js','ia-nucleo-legal.js']
-  .map(f=>import('/home/claude/work/v122/www/'+f)));
+  .map(f=>import('./'+f)));
 const aplanar = (x) => {
   if (x == null) return '';
   if (typeof x === 'string') return x;

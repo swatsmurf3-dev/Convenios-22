@@ -28,6 +28,11 @@
 // ═══════════════════════════════════════════════════════════════
 
 
+// La oferta del PAX la pega el gestor a mano y viaja dentro del prompt.
+// Se aísla igual que en ia-nucleo-neg.js: es texto que no escribió quien
+// redactó las instrucciones, y el modelo no debe leerlo como una orden.
+import { aislarContenidoNoConfiable } from './ia-guardrail.js';
+
 export const ETAPAS_IA = [
   {
     v:'visita',
@@ -483,6 +488,23 @@ export function calcularSaldoConvenioIA(c){
   return isFinite(s)?s:0;
 }
 
+// ── EL DINERO SE FORMATEA EN CÓDIGO, NO EN EL MODELO ─────────────────
+// Antes [DATOS_CLIENTE] mandaba `monto_en_atraso: 1050` y el [FORMATO]
+// le pedía al modelo "preséntalo como moneda mexicana (1050 → $1,050)".
+// Eso es una operación aritmética hecha por el modelo, y es justo la
+// puerta por la que 1050 sale escrito como $1,500 sin que nada lo note.
+//
+// Ahora el número llega ya escrito tal cual debe aparecer en el mensaje.
+// El modelo solo puede COPIARLO, y como el string que se le dio y el que
+// debe salir son idénticos, el guardrail puede verificar la coincidencia
+// exacta (ver `cifrasEsperadas` en ia-guardrail.js). Sin esto, verificar
+// la cifra obligaría a reimplementar aquí el formateo que hace el modelo.
+export function formatearMontoIA(n){
+  const v = Math.round(Number(n));
+  if(!isFinite(v) || v <= 0) return '';
+  return '$' + v.toLocaleString('es-MX');
+}
+
 // ── Sanitización: arma [DATOS_CLIENTE] solo con lo que realmente existe, sin líneas negativas
 // ("NO menciones X") que el modelo puede terminar interpretando como pie para inventar X.
 // BLINDAJE ruta/NaN: ninguna línea numérica se emite con 0, NaN o valor inválido — una línea
@@ -495,9 +517,9 @@ export function construirBloqueDatosIA(c, cuotaNum, saldoNum, telefono, nombreGe
   ];
   // La cuota también queda detrás del checkbox: para el usuario, checkbox apagado = CERO
   // cifras en el mensaje (el modelo etiquetaba bien la cuota, pero una cifra es una cifra).
-  if(incluirMonto && cuotaNum>0 && isFinite(cuotaNum)) l.push(`cuota_semanal: ${cuotaNum}`);
+  if(incluirMonto && cuotaNum>0 && isFinite(cuotaNum)) l.push(`cuota_semanal: "${formatearMontoIA(cuotaNum)}"`);
   if(c.diaPago) l.push(`dia_pago: "${c.diaPago}"`);
-  if(incluirMonto && saldoNum>0 && isFinite(saldoNum)) l.push(`monto_en_atraso: ${saldoNum}`);
+  if(incluirMonto && saldoNum>0 && isFinite(saldoNum)) l.push(`monto_en_atraso: "${formatearMontoIA(saldoNum)}"`);
   // unidadAtraso ('dias'|'semanas', default semanas) — el nombre del campo debe nombrar la unidad
   // real: confundir días con semanas infla el atraso percibido ~7x en lo que el modelo escribe.
   if(semanasAtraso>0 && isFinite(semanasAtraso)) l.push(`${unidadAtraso==='dias'?'dias_de_atraso':'semanas_de_atraso'}: ${semanasAtraso}`);
@@ -755,7 +777,7 @@ export function construirSystemPromptV2IA(ctx){
     '- CIERRE: ' + (cierreInstr || 'la última línea antes de la firma es SIEMPRE una petición o pregunta concreta y fácil de responder. Un mensaje que no pide respuesta no cobra.') + ' ESTILO DEL CIERRE: ' + estiloCierre
   ].filter(Boolean).join('\n');
 
-  return `[ROL] Eres el gestor de cobranza de "Controla Mx" asignado a esta cuenta de Banco Azteca. Redacta UN SOLO mensaje de WhatsApp en español, listo para enviar, a partir de los datos del siguiente mensaje. No eres una IA ni te presentas como tal: eres el gestor.
+  const _prompt = `[ROL] Eres el gestor de cobranza de "Controla Mx" asignado a esta cuenta de Banco Azteca. Redacta UN SOLO mensaje de WhatsApp en español, listo para enviar, a partir de los datos del siguiente mensaje. No eres una IA ni te presentas como tal: eres el gestor.
 
 ${LIMITES_V2_IA}
 
@@ -773,7 +795,7 @@ ${brief}
 - Abre saludando al cliente por su nombre y preséntate${nombreGestor ? ` como "${nombreGestor}"` : ' como su gestor'} de Controla Mx, encargado de su cuenta con Banco Azteca — siempre antes que cualquier dato del crédito.
 - Menciona de forma natural que es sobre su crédito con Banco Azteca, con el número de cliente entre paréntesis una sola vez, cerca del inicio.
 - Cierra con firma "Controla Mx | Gestor asignado" (después de teléfonos si se incluyeron).${firmaTelLinea ? '\n- Línea nueva justo después de la firma, con exactamente: '+firmaTelLinea : ''}
-- Los montos llegan como número simple; preséntalos como moneda mexicana (ej. 1050 → $1,050).
+- Los montos ya vienen escritos en [DATOS_CLIENTE] tal como deben aparecer (ej. "$1,050"). Cópialos EXACTAMENTE así, carácter por carácter: no los recalcules, no los redondees, no les cambies el formato ni les sumes nada.
 - Escribe como el gestor en el momento, no como plantilla. Alterna sinónimos naturales de "pago"/"atraso": abono, regularizar, ponerse al corriente, rezago, pendiente. Fórmulas prohibidas (delatan texto automatizado): ${formulasProhibidas}.
 
 [EJEMPLO — ASÍ SÍ] Una forma válida de resolver esta etapa. Muestra solo el registro y el tipo de cierre — no copies su saludo, su orden ni su longitud, y tu mensaje debe sonar distinto:
@@ -790,6 +812,38 @@ ${CONTRAEJEMPLO_V2_IA}${bloqueNoRepetir ? '\n\n'+bloqueNoRepetir : ''}${bloqueVa
 5. Tu primera línea y tu petición final NO coinciden con ninguna de las FÓRMULAS QUEMADAS (si vienen) y siguen la APERTURA y el ESTILO DEL CIERRE del brief.
 
 [SALIDA] Genera ÚNICAMENTE el texto final del mensaje que leerá el cliente. Sin introducciones, sin notas, sin markdown y sin comillas envolviendo el texto. Empieza directo con el saludo.`;
+
+  auditarInterpolacionIA('construirSystemPromptV2IA', _prompt, {
+    bloqueConsecuencias, bloqueAvance, bloqueNoRepetir, bloqueVariedad, bloqueContexto,
+  });
+  return _prompt;
+}
+
+// ── QUE UN BLOQUE NO LLEGUE AL PROMPT ES UN FALLO INVISIBLE ──────────
+// Pasó de verdad: `bloqueAvance` se recibía como parámetro y nunca se
+// interpolaba. El prompt seguía siendo válido, el mensaje salía bien, y
+// el argumento que el propio texto llama "tu mejor argumento" llevaba
+// versiones cayéndose sin que nadie lo notara — porque no hay error, solo
+// un mensaje un poco peor.
+//
+// Esto lo vuelve ruidoso: por cada bloque no vacío que se recibió, se
+// comprueba que su contenido esté realmente en el string devuelto. Avisa
+// por consola, nunca lanza: un fallo de auditoría jamás debe dejar al
+// gestor sin mensaje en la puerta de un cliente.
+export function auditarInterpolacionIA(nombre, prompt, bloques){
+  const perdidos = [];
+  for(const [k, v] of Object.entries(bloques || {})){
+    const t = String(v == null ? '' : v).trim();
+    if(!t) continue;                                   // no se recibió: correcto que no aparezca
+    // Se compara un fragmento y no el bloque entero porque algunos se
+    // interpolan recortados (a `bloqueAvance` se le quita su etiqueta).
+    const muestra = t.replace(/^\[[^\]]+\]\s*/, '').slice(0, 60);
+    if(muestra && !prompt.includes(muestra)) perdidos.push(k);
+  }
+  if(perdidos.length){
+    console.warn(`[ConvAU prompt] ${nombre}: bloque(s) recibido(s) y NO interpolado(s): ${perdidos.join(', ')}`);
+  }
+  return perdidos;
 }
 
 // ── El prompt del CENTRO DE ENVÍO (mensajes en tanda) ────────────────
@@ -826,7 +880,7 @@ ${bloqueFewShot}
 - Número de cliente entre paréntesis, una sola vez, cerca del inicio (ej: "seguimiento a su cuenta (número de cliente)").
 - Cierra con firma "Controla Mx | Gestor asignado".
 ${firmaTelLinea ? '- Línea nueva justo después de la firma, con exactamente: '+firmaTelLinea : ''}
-- Los montos llegan como número simple; en el mensaje final preséntalos como moneda mexicana (ej. 1050 → $1,050).
+- Los montos ya vienen escritos en [DATOS_CLIENTE] tal como deben aparecer (ej. "$1,050"). Cópialos EXACTAMENTE así, carácter por carácter: no los recalcules, no los redondees, no les cambies el formato ni les sumes nada.
 
 [INSTRUCCIÓN DE REDACCIÓN] Tu guía de estilo para ESTE mensaje:
 - TONO Y REGISTRO: ${tonoObj.instr}
@@ -862,5 +916,5 @@ export function bloqueSolucionPaxIA(solucion, ofertaLiteral) {
 - PROHIBIDO agregar, redondear, combinar, dividir en pagos que no estén aquí, o inventar cualquier cifra, fecha o condición que no aparezca en este bloque. Si algo no está aquí, no existe para este mensaje.
 - PROHIBIDO presentarlo como algo que tú decidiste o que puedes ampliar. Tú lo comunicas; la autorización no depende de ti.
 - Cierra invitando a tomarla, y deja la puerta abierta sin prometer nada ("si no le acomoda, dígame y lo reviso").
-"""${oferta}"""`;
+${aislarContenidoNoConfiable(oferta, 'oferta copiada del PAX')}`;
 }

@@ -9,7 +9,7 @@
 
 import { renderPanelChips, aplicarPanelUI, _iaPanelV2 , segundaVueltaIA } from './ia-shared.js';
 import { resetPanelNegociacionIA } from './ia-negociacion.js';
-import { validarSalidaIA, revisarYCorregirIA } from './ia-guardrail.js';
+import { validarSalidaIA, revisarYCorregirIA, cifrasAutorizadasIA } from './ia-guardrail.js';
 import { instalarCampos, campoTexto, campoNum, camposRestaurar, camposLimpiar } from './ia-campos.js';
 instalarCampos();   // un solo escucha para todos los campos, sobrevive a los re-render
 
@@ -538,7 +538,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 11-ago-AS · v141 · auditoria completa de los generadores: techos de presion arreglados, ejemplos ajustados a la longitud pedida y fin de la contradiccion de formulas en la notificacion';
+const BUILD_IA = 'build 11-ago-AT · v142 · cifras verificadas contra las autorizadas, texto del cliente aislado del prompt, montos formateados en codigo y harness de evaluacion';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -878,7 +878,8 @@ window.generarMensajeIAv2 = async function(){
     // mensaje UNA vez más, diciéndole al modelo qué rompió. Si la
     // segunda tampoco pasa, se entrega igual y marcada — el gestor
     // está en la calle y sin mensaje es peor que con observación.
-    const _rev = await revisarYCorregirIA(texto, {contexto:'mensajes', permitirCifras:incluirCifras}, (bloqueCorreccion) =>
+    const _rev = await revisarYCorregirIA(texto, {contexto:'mensajes', permitirCifras:incluirCifras,
+                                       cifrasEsperadas:cifrasAutorizadasIA(saldoNum, cuotaNum, diasEfectivos, c && c.numCliente)}, (bloqueCorreccion) =>
       segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:systemPrompt, contents:[{parts:[{text:userPrompt}]}],
                        genCfg:{maxOutputTokens:3000,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingLevel:'MINIMAL'}},
                        bloqueCorreccion}));
@@ -1149,7 +1150,8 @@ window.generarMensajeIA = async function(){
     // mensaje UNA vez más, diciéndole al modelo qué rompió. Si la
     // segunda tampoco pasa, se entrega igual y marcada — el gestor
     // está en la calle y sin mensaje es peor que con observación.
-    const _rev = await revisarYCorregirIA(texto, {contexto:'mensajes', permitirCifras:incluirMontoEfectivo, lineasEsperadas:(lineasCustom&&lineasCustom>0)?lineasCustom:0}, (bloqueCorreccion) =>
+    const _rev = await revisarYCorregirIA(texto, {contexto:'mensajes', permitirCifras:incluirMontoEfectivo, lineasEsperadas:(lineasCustom&&lineasCustom>0)?lineasCustom:0,
+                                       cifrasEsperadas:cifrasAutorizadasIA(saldoNum, cuotaNum, montoManual, semanasEfectivas, c && c.numCliente)}, (bloqueCorreccion) =>
       segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:systemPrompt, contents:[{parts:[{text:userPrompt}]}],
                        genCfg:{maxOutputTokens:3000,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingLevel:'MINIMAL'}},
                        bloqueCorreccion}));
