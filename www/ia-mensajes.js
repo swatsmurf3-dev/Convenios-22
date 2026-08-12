@@ -538,7 +538,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 12-ago-B · v144 · el modal de Pendientes quedaba tapado por la pantalla nativa: se trae el WebView al frente';
+const BUILD_IA = 'build 12-ago-C · v145 · el listener de compromisos arrancaba antes del login y Firebase lo rechazaba: ahora va dentro de la sesion';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

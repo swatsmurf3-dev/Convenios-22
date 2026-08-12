@@ -2581,6 +2581,9 @@ let ZONAS = []; // array of zone strings
 let _hoyArranqueHecho = false;
 let PLANTILLAS = {}; // plantillas de WhatsApp personalizadas (por tipo)
 let unsubDB = null; // listener reference
+// Se declara aquí y no junto a _arrancarCompromisos porque el bloque de
+// sesión (onAuthStateChanged) la usa, y ese vive antes en el archivo.
+let unsubCOMPROMISOS = null;
 let unsubZONAS = null;
 let unsubPLANTILLAS = null;
 
@@ -2834,6 +2837,13 @@ onAuthStateChanged(auth, user=>{
     }
 
     // Iniciar listener de datos
+    // Compromisos junto a clientes y por la MISMA razón de orden: las
+    // reglas de Firebase exigen sesión, así que un onValue lanzado antes
+    // de que onAuthStateChanged confirme al usuario se rechaza por
+    // permisos y queda muerto para siempre — el nodo nunca se vuelve a
+    // escuchar y la lista sale vacía sin ningún error visible. Pasó de
+    // verdad en v143.
+    _arrancarCompromisos();
     if(unsubDB) unsubDB();
     unsubDB = onValue(CREF, snap=>{
       DB = snap.val()||{};
@@ -2918,7 +2928,8 @@ onAuthStateChanged(auth, user=>{
     if(unsubDB){ unsubDB(); unsubDB=null; }
     if(unsubZONAS){ unsubZONAS(); unsubZONAS=null; }
     if(unsubPLANTILLAS){ unsubPLANTILLAS(); unsubPLANTILLAS=null; }
-    DB={}; ZONAS=[]; PLANTILLAS={};
+    if(unsubCOMPROMISOS){ unsubCOMPROMISOS(); unsubCOMPROMISOS=null; }
+    DB={}; ZONAS=[]; PLANTILLAS={}; window._COMPROMISOS={};
     window.DB = DB; // puente hacia los módulos IA
     document.getElementById('loading-screen').style.display='none';
     document.getElementById('app-root').classList.add('hidden');
@@ -5663,7 +5674,6 @@ window.renderHoy = renderHoy;
 // y traerlos todos permite que la ficha muestre el historial completo
 // sin una segunda lectura. Si algún día crece, aquí es donde se cambia.
 window._COMPROMISOS = {};
-let unsubCOMPROMISOS = null;
 function _arrancarCompromisos(){
   if(unsubCOMPROMISOS) return;
   unsubCOMPROMISOS = onValue(ref(db,'compromisos'), snap=>{
@@ -5677,7 +5687,6 @@ function _arrancarCompromisos(){
     console.warn('[compromisos] no se pudo escuchar el nodo:', err && err.message);
   });
 }
-_arrancarCompromisos();
 
 function renderPersonalizadas(){
   const cont=document.getElementById('wa-personalizadas-list');
