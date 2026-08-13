@@ -6257,9 +6257,18 @@ function _hoyIniciales(nombre){
 function _hoyBoletoAJson(c, opts){
   const o=opts||{};
   const esRuta = estadoCliente(c)==='ruta';
+  // META — lo que va en el segundo renglón junto al domicilio.
+  //
+  // Ya NO lleva la palabra "Convenio"/"Ruta": el renglón nuevo abre
+  // con una marca `C`, `R` o `C!` que dice exactamente eso, y repetirlo
+  // costaba entre 5 y 8 caracteres. Con números de cliente reales
+  // —#01-01-09305-1774743, veinte dígitos— esos caracteres eran la
+  // diferencia entre leer el domicilio y ver "Alamos…".
+  //
+  // El tipo se queda en `estado`, que es de donde el renglón saca la
+  // marca. No se perdió el dato: se dejó de escribir dos veces.
   const meta=[
     c.numCliente?('#'+c.numCliente):'',
-    c.tipo==='ruta'?'Ruta':'Convenio',
     o.metaExtra||''
   ].filter(Boolean).join(' · ');
   return {
@@ -6295,10 +6304,17 @@ function _hoyZonasAJson(arr, hacerBoleto){
     // es donde se cuela un peso de diferencia que nadie encuentra.
     // Es la misma regla de siempre — JS calcula, Kotlin presenta.
     //
-    // "Pendiente" es quien todavía se puede cobrar. Un cliente de
-    // ruta no trae monto, así que suma 0 pero sí cuenta como
-    // pendiente: sigue habiendo que ir a verlo.
-    const pendientes = boletos.filter(b=>b.puedeCobrar);
+    // PENDIENTE = TODAVÍA HAY QUE IR A VERLO.
+    //
+    // Antes esto filtraba por `puedeCobrar`, y estaba mal: de las
+    // cuatro secciones solo "Por cobrar hoy" lo trae en true. Las de
+    // ruta y las de vencidos lo traen en false porque desde Hoy no se
+    // les registra un cobro — pero al cliente hay que ir a verlo
+    // igual. El resultado era una zona llena de vencidos marcada con
+    // palomita verde de "listo" a las diez de la mañana.
+    //
+    // Lo único que de verdad ya no requiere visita es lo COBRADO hoy.
+    const pendientes = boletos.filter(b=>b.estado!=='cobrado');
     const suma = pendientes.reduce((s,b)=>s + (b.montoNum||0), 0);
     return {
       zonaKey: key,
@@ -6362,12 +6378,24 @@ function _hoyContratoNativo(){
 
   // Aviso de retraso: mismo criterio de siempre, contra la ventana de
   // contacto permitida (8:00–21:00) y nunca antes de las 11.
+  // AVISO DE RETRASO — RETIRADO.
+  //
+  // La captura del 12-ago lo mostraba a las 10:11 diciendo "llevas 0%
+  // y ya deberías ir cerca del 100%". Con esta fórmula, a las 10:11
+  // el esperado es 17%, y además la condición exige hora>=11: a esa
+  // hora el aviso ni siquiera debía existir. O sea que se quedó
+  // pegado de una sesión anterior —el contrato se rearma cuando
+  // cambian los datos, no cuando pasa el tiempo— y estuvo toda la
+  // mañana regañando con un número inventado.
+  //
+  // Se podría arreglar recalculándolo por reloj. No se hace: medir la
+  // jornada contra una recta de 8:00 a 21:00 supone que se cobra
+  // parejo durante trece horas, y una jornada de campo no es así. Un
+  // aviso que se equivoca sobre algo que el gestor sabe mejor que la
+  // app solo enseña a ignorar los avisos.
+  //
+  // El marcador del encabezado ya dice cuánto llevas, sin opinar.
   let aviso='';
-  const hora=ahora.getHours()+ahora.getMinutes()/60;
-  const esperado=Math.max(0,Math.min(100,Math.round((hora-8)/(21-8)*100)));
-  if(hora>=11 && meta>0 && esperado-pct>=25){
-    aviso=`Vas con retraso: llevas ${pct}% de hoy y ya deberías ir cerca del ${esperado}%.`;
-  }
 
   const cabecera={
     diaNombre: DIAS_ES[dowHoy],

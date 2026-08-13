@@ -142,25 +142,37 @@
         android:gravity="center_vertical"
         android:baselineAligned="false">
 
-        <TextView
-            android:id="@+id/hyCliNumero"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
-            android:textColor="@color/cau_primary"
-            android:maxLines="1"
-            tools:text="#0234 · Convenio" />
+        <!-- EL DOMICILIO VA PRIMERO Y SE LLEVA EL ANCHO.
+             Es lo que se lee caminando. Los números de cliente reales
+             son largos —#01-01-09305-1774743— y puestos delante se
+             comían la línea entera: el domicilio quedaba en "Alamos…".
 
+             Ahora el domicilio manda y el número se recorta por el
+             PRINCIPIO (ellipsize=start), que deja a la vista la cola
+             —…09305-1774743—, que es la parte que distingue a un
+             cliente de otro. Los primeros bloques se repiten en toda
+             la cartera. -->
         <TextView
             android:id="@+id/hyCliDomicilio"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginStart="7dp"
             android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
             android:textColor="@color/cau_on_surface_muted"
             android:maxLines="1"
             android:ellipsize="end"
             tools:text="Madero 12, Col. Centro" />
+
+        <TextView
+            android:id="@+id/hyCliNumero"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:maxWidth="150dp"
+            android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+            android:textColor="@color/cau_primary"
+            android:maxLines="1"
+            android:ellipsize="start"
+            tools:text="#01-01-09305-1774743" />
     </LinearLayout>
 </LinearLayout>

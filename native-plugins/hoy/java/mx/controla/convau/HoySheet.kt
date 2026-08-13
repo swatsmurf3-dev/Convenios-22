@@ -233,9 +233,12 @@ class HoySheet : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.hySemanaSiguiente).setOnClickListener { emitirSemana(7) }
         findViewById<MaterialButton>(R.id.hyBtnHoy).setOnClickListener { emitirSimple("hoyVolverHoy") }
 
-        findViewById<MaterialButton>(R.id.hyBtnIniciarRuta).setOnClickListener {
-            emitirSimple("iniciarRuta")
-        }
+        // INICIAR RUTA SE FUE. Con 53 de 57 clientes sin coordenadas, la
+        // ruta solo podía ordenar cuatro casas: la función no estaba
+        // aburrida, estaba muerta. El botón, su vista de mapa, el
+        // selector de zona y la sección "Sin ubicación guardada" se
+        // retiran juntos. El GPS sobrevive con otro oficio — rellenar el
+        // domicilio escrito desde la puerta del cliente.
 
         findViewById<TextInputEditText>(R.id.hyBuscar).addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
