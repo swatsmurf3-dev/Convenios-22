@@ -47,6 +47,25 @@ class HoyAdapter(
         private const val TIPO_BOLETO = 2
         private const val TIPO_VACIO = 3
         private const val TIPO_MAS = 4
+        private const val TIPO_TILE = 5
+        private const val TIPO_BARRA = 6
+        private const val TIPO_CLIENTE = 7
+
+        /** Columnas del tablero de zonas. Ver spanDe() y HoySheet.kt. */
+        const val COLUMNAS = 3
+
+        /**
+         * INTERRUPTOR DE EMERGENCIA. En true, Hoy abre con el tablero
+         * de zonas y renglones densos. En false vuelve exactamente al
+         * acordeón con tarjetas boleto de la v176, porque ese camino
+         * NO se borró: sigue completo más abajo.
+         *
+         * Existe porque Kotlin es el único archivo del proyecto que no
+         * se puede verificar antes de entregarlo. Si el tablero sale
+         * mal en la calle, esto es una línea y una compilación, no un
+         * revert de cinco archivos.
+         */
+        private const val MODO_TABLERO = true
     }
 
     // ── Modelo aplanado ───────────────────────────────────────────
@@ -56,6 +75,21 @@ class HoyAdapter(
         data class Boleto(val datos: JSONObject) : Fila()
         data class Vacio(val icono: String, val titulo: String, val detalle: String) : Fila()
         data class Mas(val texto: String) : Fila()
+
+        /** Mosaico de zona — primer nivel del tablero. */
+        data class Tile(
+            val clave: String,
+            val nombre: String,
+            val pendientes: Int,
+            val total: Int,
+            val montoTxt: String
+        ) : Fila()
+
+        /** Barra de regreso — encabezado del segundo nivel. */
+        data class Barra(val zona: String, val resumen: String) : Fila()
+
+        /** Renglón denso de cliente — segundo nivel. */
+        data class Cliente(val datos: JSONObject) : Fila()
     }
 
     private var secciones: JSONArray = JSONArray()
@@ -71,11 +105,47 @@ class HoyAdapter(
      */
     private val zonasCerradas = mutableSetOf<String>()
 
+    /**
+     * Zona abierta en el tablero, o null si se está viendo el tablero.
+     *
+     * Vive AQUÍ y no en JS a propósito. Es estado de presentación —en
+     * qué nivel está parado el gestor—, igual que zonasCerradas, que ya
+     * vivía aquí desde siempre. Meterlo en JS obligaría a un viaje de
+     * ida y vuelta por el puente cada vez que se toca un mosaico, y el
+     * puente es justo lo que la migración viene a quitar.
+     *
+     * Se guarda la CLAVE de zona, no su posición: si Firebase reordena
+     * las zonas mientras el gestor está dentro de una, sigue dentro de
+     * la misma y no aparece de golpe en otra.
+     */
+    private var zonaAbierta: String? = null
+
     fun aplicar(seccionesJson: JSONArray, vacioJson: JSONObject?, mas: String) {
         secciones = seccionesJson
         vacio = vacioJson
         textoMas = mas
         reconstruir()
+    }
+
+    /** ¿Está el gestor dentro de una zona? Lo usa HoySheet para el botón atrás. */
+    fun hayZonaAbierta(): Boolean = zonaAbierta != null
+
+    /** Volver al tablero. Devuelve false si ya se estaba en el tablero. */
+    fun cerrarZona(): Boolean {
+        if (zonaAbierta == null) return false
+        zonaAbierta = null
+        reconstruir()
+        return true
+    }
+
+    /**
+     * Cuántas columnas ocupa la fila de esta posición. El tablero va en
+     * rejilla de 3; todo lo demás ocupa el ancho completo. Lo consulta
+     * el SpanSizeLookup de HoySheet.
+     */
+    fun spanDe(position: Int): Int {
+        if (position < 0 || position >= filas.size) return COLUMNAS
+        return if (filas[position] is Fila.Tile) 1 else COLUMNAS
     }
 
     private fun reconstruir() {
@@ -94,6 +164,106 @@ class HoyAdapter(
             return
         }
 
+        if (MODO_TABLERO) {
+            val abierta = zonaAbierta
+            if (abierta == null) construirTablero() else construirZona(abierta)
+            if (textoMas.isNotBlank()) filas.add(Fila.Mas(textoMas))
+            notifyDataSetChanged()
+            return
+        }
+
+        construirAcordeon()
+        if (textoMas.isNotBlank()) filas.add(Fila.Mas(textoMas))
+        notifyDataSetChanged()
+    }
+
+    /**
+     * NIVEL 1 — un mosaico por zona.
+     *
+     * Las zonas se recorren en el orden en que las mandó JS y se
+     * FUSIONAN entre secciones: una misma zona con pendientes y con
+     * vencidos es un solo mosaico, no dos. En el tablero la pregunta es
+     * "¿a dónde voy?", y a una colonia se va una vez.
+     */
+    private fun construirTablero() {
+        val vistas = LinkedHashMap<String, Fila.Tile>()
+
+        for (i in 0 until secciones.length()) {
+            val sec = secciones.optJSONObject(i) ?: continue
+            val zonas = sec.optJSONArray("zonas") ?: JSONArray()
+            for (z in 0 until zonas.length()) {
+                val zona = zonas.optJSONObject(z) ?: continue
+                val clave = zona.optString("zonaKey", "")
+                val nombre = zona.optString("zona", "Sin zona")
+                val pend = zona.optInt("pendientes", 0)
+                val tot = zona.optInt(
+                    "totalClientes",
+                    (zona.optJSONArray("clientes") ?: JSONArray()).length()
+                )
+                val monto = zona.optString("montoPendienteTxt", "")
+
+                val previo = vistas[clave]
+                vistas[clave] = if (previo == null) {
+                    Fila.Tile(clave, nombre, pend, tot, monto)
+                } else {
+                    // Misma zona en otra sección: se suman los conteos.
+                    // El monto NO se suma aquí —sería aritmética sobre
+                    // texto ya formateado— así que se conserva el
+                    // primero que traiga algo.
+                    Fila.Tile(
+                        clave,
+                        previo.nombre,
+                        previo.pendientes + pend,
+                        previo.total + tot,
+                        if (previo.montoTxt.isNotBlank()) previo.montoTxt else monto
+                    )
+                }
+            }
+        }
+        filas.addAll(vistas.values)
+    }
+
+    /** NIVEL 2 — barra de regreso y los clientes de una sola zona. */
+    private fun construirZona(clave: String) {
+        var nombre = ""
+        var pend = 0
+        var tot = 0
+        var monto = ""
+        val clientes = mutableListOf<JSONObject>()
+
+        for (i in 0 until secciones.length()) {
+            val sec = secciones.optJSONObject(i) ?: continue
+            val zonas = sec.optJSONArray("zonas") ?: JSONArray()
+            for (z in 0 until zonas.length()) {
+                val zona = zonas.optJSONObject(z) ?: continue
+                if (zona.optString("zonaKey", "") != clave) continue
+                if (nombre.isEmpty()) nombre = zona.optString("zona", "Sin zona")
+                pend += zona.optInt("pendientes", 0)
+                val arr = zona.optJSONArray("clientes") ?: JSONArray()
+                tot += zona.optInt("totalClientes", arr.length())
+                if (monto.isBlank()) monto = zona.optString("montoPendienteTxt", "")
+                for (c in 0 until arr.length()) {
+                    arr.optJSONObject(c)?.let { clientes.add(it) }
+                }
+            }
+        }
+
+        // La zona se vació mientras se estaba dentro (por ejemplo, se
+        // cobró el último). Se sale al tablero en vez de dejar una
+        // pantalla en blanco sin salida.
+        if (clientes.isEmpty()) {
+            zonaAbierta = null
+            construirTablero()
+            return
+        }
+
+        val resumen = if (monto.isBlank()) "$pend de $tot" else "$pend de $tot · $monto"
+        filas.add(Fila.Barra(nombre, resumen))
+        clientes.forEach { filas.add(Fila.Cliente(it)) }
+    }
+
+    /** Camino anterior, intacto. Solo corre con MODO_TABLERO en false. */
+    private fun construirAcordeon() {
         for (i in 0 until secciones.length()) {
             val sec = secciones.optJSONObject(i) ?: continue
             val zonas = sec.optJSONArray("zonas") ?: JSONArray()
@@ -123,9 +293,6 @@ class HoyAdapter(
                 }
             }
         }
-
-        if (textoMas.isNotBlank()) filas.add(Fila.Mas(textoMas))
-        notifyDataSetChanged()
     }
 
     override fun getItemCount(): Int = filas.size
@@ -136,6 +303,9 @@ class HoyAdapter(
         is Fila.Boleto -> TIPO_BOLETO
         is Fila.Vacio -> TIPO_VACIO
         is Fila.Mas -> TIPO_MAS
+        is Fila.Tile -> TIPO_TILE
+        is Fila.Barra -> TIPO_BARRA
+        is Fila.Cliente -> TIPO_CLIENTE
     }
 
     // ── ViewHolders ───────────────────────────────────────────────
@@ -175,6 +345,32 @@ class HoyAdapter(
         val boton: MaterialButton = v as MaterialButton
     }
 
+    class VhTile(v: View) : RecyclerView.ViewHolder(v) {
+        val raiz: LinearLayout = v as LinearLayout
+        val nombre: TextView = v.findViewById(R.id.hyTileNombre)
+        val pendientes: TextView = v.findViewById(R.id.hyTilePendientes)
+        val monto: TextView = v.findViewById(R.id.hyTileMonto)
+        val barra: View = v.findViewById(R.id.hyTileBarra)
+    }
+
+    class VhBarra(v: View) : RecyclerView.ViewHolder(v) {
+        val raiz: LinearLayout = v as LinearLayout
+        val zona: TextView = v.findViewById(R.id.hyBarraZona)
+        val resumen: TextView = v.findViewById(R.id.hyBarraResumen)
+    }
+
+    class VhCliente(v: View) : RecyclerView.ViewHolder(v) {
+        val raiz: LinearLayout = v as LinearLayout
+        val tipo: TextView = v.findViewById(R.id.hyCliTipo)
+        val nombre: TextView = v.findViewById(R.id.hyCliNombre)
+        val monto: TextView = v.findViewById(R.id.hyCliMonto)
+        val detalle: LinearLayout = v.findViewById(R.id.hyCliDetalle)
+        val numero: TextView = v.findViewById(R.id.hyCliNumero)
+        val domicilio: TextView = v.findViewById(R.id.hyCliDomicilio)
+        val llamar: MaterialButton = v.findViewById(R.id.hyCliLlamar)
+        val cobrar: MaterialButton = v.findViewById(R.id.hyCliCobrar)
+    }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inf = LayoutInflater.from(parent.context)
         return when (viewType) {
@@ -182,6 +378,9 @@ class HoyAdapter(
             TIPO_ZONA -> VhZona(inf.inflate(R.layout.hy_fila_zona, parent, false))
             TIPO_VACIO -> VhVacio(inf.inflate(R.layout.hy_fila_vacio, parent, false))
             TIPO_MAS -> VhMas(inf.inflate(R.layout.hy_fila_mas, parent, false))
+            TIPO_TILE -> VhTile(inf.inflate(R.layout.hy_fila_zona_tile, parent, false))
+            TIPO_BARRA -> VhBarra(inf.inflate(R.layout.hy_barra_zona, parent, false))
+            TIPO_CLIENTE -> VhCliente(inf.inflate(R.layout.hy_fila_cliente, parent, false))
             else -> VhBoleto(inf.inflate(R.layout.hy_fila_boleto, parent, false))
         }
     }
@@ -284,6 +483,95 @@ class HoyAdapter(
                 val h = holder as VhMas
                 h.boton.text = fila.texto
                 h.boton.setOnClickListener { onVerMas() }
+            }
+
+            is Fila.Tile -> {
+                val h = holder as VhTile
+                h.nombre.text = fila.nombre
+                val listo = fila.pendientes == 0
+
+                // Zona terminada: palomita y color de éxito. NO se
+                // oculta — verla apagada confirma que se trabajó; que
+                // desapareciera dejaría la duda de si la app la perdió.
+                h.pendientes.text = if (listo) "✓" else fila.pendientes.toString()
+                h.pendientes.setTextColor(
+                    ContextCompat.getColor(ctx, if (listo) R.color.cau_exito else R.color.cau_primary)
+                )
+                h.monto.text = if (listo) "listo" else fila.montoTxt
+                h.raiz.alpha = if (listo) 0.45f else 1f
+
+                // Barra de avance por peso: 0 pendientes = ancho
+                // completo. Se usa el peso y no un ancho en dp porque
+                // el mosaico mide distinto según el ancho del teléfono.
+                val hechos = (fila.total - fila.pendientes).coerceAtLeast(0)
+                val frac = if (fila.total > 0) hechos.toFloat() / fila.total else 0f
+                val lp = h.barra.layoutParams as? LinearLayout.LayoutParams
+                if (lp != null) {
+                    lp.width = 0
+                    lp.weight = if (frac <= 0f) 0.0001f else frac
+                    h.barra.layoutParams = lp
+                }
+
+                h.raiz.setOnClickListener {
+                    zonaAbierta = fila.clave
+                    reconstruir()
+                }
+            }
+
+            is Fila.Barra -> {
+                val h = holder as VhBarra
+                h.zona.text = fila.zona
+                h.resumen.text = fila.resumen
+                h.raiz.setOnClickListener { cerrarZona() }
+            }
+
+            is Fila.Cliente -> {
+                val d = fila.datos
+                val h = holder as VhCliente
+                val estado = d.optString("estado", "pendiente")
+                val id = d.optString("clienteId", "")
+
+                // Marca de tipo: letra SIEMPRE, color solo de apoyo.
+                // Quien no distinga naranja de rojo sigue leyendo C, R
+                // o C!, que es lo que de verdad informa.
+                h.tipo.text = when (estado) {
+                    "ruta" -> "R"
+                    "vencido" -> "C!"
+                    "cobrado" -> "✓"
+                    else -> "C"
+                }
+                h.tipo.setTextColor(ContextCompat.getColor(ctx, colorDeTipo(estado)))
+
+                h.nombre.text = d.optString("nombre", "")
+
+                val montoTxt = d.optString("montoTxt", "")
+                h.monto.text = montoTxt
+                h.monto.visibility = if (montoTxt.isBlank()) View.GONE else View.VISIBLE
+
+                // Segundo renglón: número de cliente y domicilio. Si no
+                // hay ninguno de los dos se oculta ENTERO y la fila baja
+                // de ~46dp a ~29dp, sin dejar un hueco vacío.
+                val meta = d.optString("meta", "")
+                val dom = d.optString("domicilio", "")
+                h.numero.text = meta
+                h.numero.visibility = if (meta.isBlank()) View.GONE else View.VISIBLE
+                h.domicilio.text = dom
+                h.domicilio.visibility = if (dom.isBlank()) View.GONE else View.VISIBLE
+                h.detalle.visibility =
+                    if (meta.isBlank() && dom.isBlank()) View.GONE else View.VISIBLE
+
+                val tel = d.optString("telefono", "")
+                h.llamar.visibility = if (tel.isBlank()) View.GONE else View.VISIBLE
+                // onLlamar espera el TELÉFONO, no el id del cliente:
+                // HoySheet arma con él un Intent de marcado directo.
+                h.llamar.setOnClickListener { onLlamar(tel) }
+
+                h.cobrar.visibility =
+                    if (d.optBoolean("puedeCobrar", false)) View.VISIBLE else View.GONE
+                h.cobrar.setOnClickListener { onCobrar(id) }
+
+                h.raiz.alpha = if (estado == "cobrado") 0.4f else 1f
+                h.raiz.setOnClickListener { onFicha(id) }
             }
         }
     }

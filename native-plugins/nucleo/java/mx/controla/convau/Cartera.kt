@@ -81,6 +81,20 @@ object Cartera {
         val calidadPagoManual: String? = null,
         /** Fechas de los pagos, en 'D/M/AAAA' como las guarda la app. */
         val historialPagos: List<String> = emptyList(),
+
+        // ── Añadidos para Ruta.kt ──────────────────────────────────
+        // Los cuatro llevan valor por defecto, así que ninguna
+        // construcción existente cambia y los cálculos de arriba no se
+        // enteran de que están aquí. Son los campos que necesita el
+        // armado de la ruta y no cabían en otro sitio sin partir al
+        // cliente en dos tipos que habría que mantener en paralelo.
+
+        /** Clave del cliente en Firebase — el `_k` del JS. */
+        val clave: String = "",
+        /** Vacía o nula significa "Sin zona", que es una zona más. */
+        val zona: String? = null,
+        val domLat: Double? = null,
+        val domLng: Double? = null,
     )
 
     /**

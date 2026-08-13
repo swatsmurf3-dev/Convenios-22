@@ -4,10 +4,43 @@
   propósito: es la identidad de marca y ningún componente de Material
   la imita. Todo lo demás usa lo que Android ya trae.
 
+  ══════════════════════════════════════════════════════════════════
+  REESTRUCTURA DE DENSIDAD — v176
+  ══════════════════════════════════════════════════════════════════
+  La versión anterior medía ~178dp por cliente: en un teléfono cabían
+  tres y medio. Con 19 cobros en un día eso son seis pantallas de
+  desplazamiento para ver a quién le toca.
+
+  Esta mide ~125dp SIN quitar un solo dato. No se borró información:
+  se dejó de gastar un renglón entero en cada cosa.
+
+    · El MONTO subió al renglón del nombre, a la derecha. Antes vivía
+      solo en su propio renglón de 29dp. Al alinearse a la derecha
+      forma una COLUMNA de dinero por toda la lista — se lee de un
+      vistazo hacia abajo, que es como se lee una lista de cobros.
+      Es más legible que antes, no menos.
+
+    · Las ACCIONES comparten renglón con la meta. Antes la meta ocupaba
+      17dp y los botones otros 56dp debajo: 73dp para dos botones y una
+      línea de texto chico. Ahora es un solo renglón de 48dp — que sigue
+      siendo el mínimo tocable, porque esto se usa de pie y con una mano.
+
+    · LLAMAR pasa a icono. El texto era redundante junto al auricular.
+
+    · El DOMICILIO baja a un renglón. Con el monto fuera y el talón más
+      angosto tiene todo el ancho de la tarjeta para él solo, así que
+      trunca menos que antes aun teniendo la mitad de renglones.
+
+  Se conservan los DIEZ ids que enlaza HoyAdapter.kt —hyTalon,
+  hyTalonNumero, hyTalonIniciales, hyNombre, hyEstado, hyMonto,
+  hyDomicilio, hyMeta, hyBtnLlamar, hyBtnAccion— así que este cambio
+  es XML puro: NO se toca una línea de Kotlin. Es a propósito. El
+  Kotlin es el único archivo que no se puede verificar sin compilar, y
+  una reestructura visual no tiene por qué arriesgar eso.
+
   Orden de prioridad visual, el mismo en TODAS las pantallas:
     nombre → estado → monto → domicilio → teléfono → meta
-  Máximo 3 datos por renglón. Relleno interno 16dp, separación entre
-  tarjetas 8dp, mínimo tocable 48dp.
+  Máximo 3 datos por renglón. Mínimo tocable 48dp.
 
   El talón de la izquierda lleva el número de parada y se tiñe según
   el estado (pendiente / cobrado / ruta / vencido) desde Kotlin — el
@@ -15,26 +48,31 @@
   esto se lee bajo el sol.
 
   "Cobrar" es filled TONAL, no filled: se repite hasta 20 veces por
-  pantalla y en filled destruiría la jerarquía contra "Iniciar ruta".
+  pantalla y en filled destruiría la jerarquía.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="horizontal"
     android:background="@drawable/hy_bg_fila"
-    android:layout_marginBottom="8dp"
-    android:padding="8dp"
+    android:layout_marginBottom="6dp"
+    android:padding="6dp"
     android:clickable="true"
     android:focusable="true"
     android:foreground="?attr/selectableItemBackground">
 
-    <!-- ── TALÓN ────────────────────────────────────────────── -->
+    <!-- ── TALÓN ─────────────────────────────────────────────────
+         38dp en vez de 42dp: cuatro píxeles que se le devuelven al
+         domicilio, que es quien de verdad los necesita para no
+         truncar. minHeight baja a 64dp porque el cuerpo ya no llega
+         a 72dp y estiraba la tarjeta sin motivo.                   -->
     <LinearLayout
         android:id="@+id/hyTalon"
-        android:layout_width="42dp"
+        android:layout_width="38dp"
         android:layout_height="match_parent"
-        android:minHeight="72dp"
+        android:minHeight="64dp"
         android:orientation="vertical"
         android:gravity="center"
         android:background="@drawable/hy_bg_talon">
@@ -45,7 +83,7 @@
             android:layout_height="wrap_content"
             android:textAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
             android:textColor="@color/cau_on_surface"
-            android:text="1" />
+            tools:text="1" />
 
         <TextView
             android:id="@+id/hyTalonIniciales"
@@ -53,26 +91,30 @@
             android:layout_height="wrap_content"
             android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
             android:textColor="@color/cau_on_surface_muted"
-            android:text="" />
+            tools:text="AR" />
     </LinearLayout>
 
-    <!-- ── CUERPO ───────────────────────────────────────────── -->
+    <!-- ── CUERPO ────────────────────────────────────────────────── -->
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:orientation="vertical"
-        android:paddingStart="12dp"
-        android:paddingEnd="4dp"
-        android:paddingTop="4dp"
-        android:paddingBottom="4dp">
+        android:paddingStart="10dp"
+        android:paddingEnd="2dp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp">
 
-        <!-- 1) nombre + 2) estado -->
+        <!-- RENGLÓN 1 · nombre + estado + monto ─────────────────────
+             Los tres datos de máxima prioridad, en el mismo sitio en
+             cada tarjeta. El nombre lleva el peso y trunca; el monto
+             nunca trunca porque es el dato que no se puede adivinar. -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:gravity="center_vertical">
+            android:gravity="center_vertical"
+            android:baselineAligned="false">
 
             <TextView
                 android:id="@+id/hyNombre"
@@ -83,85 +125,108 @@
                 android:textColor="@color/cau_on_surface"
                 android:maxLines="1"
                 android:ellipsize="end"
-                android:text="Nombre" />
+                tools:text="Ana Ramírez Gutiérrez" />
 
             <TextView
                 android:id="@+id/hyEstado"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="6dp"
                 android:background="@drawable/hy_bg_pildora"
-                android:paddingHorizontal="9dp"
+                android:paddingHorizontal="8dp"
                 android:paddingVertical="2dp"
                 android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
                 android:textColor="@color/cau_on_primary"
                 android:textAllCaps="true"
-                android:text="" />
+                tools:text="Vencido" />
+
+            <TextView
+                android:id="@+id/hyMonto"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:textAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
+                android:textColor="@color/cau_primary"
+                android:maxLines="1"
+                tools:text="$420" />
         </LinearLayout>
 
-        <!-- 3) monto -->
-        <TextView
-            android:id="@+id/hyMonto"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="1dp"
-            android:textAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
-            android:textColor="@color/cau_primary"
-            android:text="" />
-
-        <!-- 4) domicilio -->
+        <!-- RENGLÓN 2 · domicilio ──────────────────────────────────
+             Un renglón, ancho completo. Es lo que se lee caminando.  -->
         <TextView
             android:id="@+id/hyDomicilio"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="1dp"
             android:textAppearance="@style/TextAppearance.ConvAU.BodyMedium"
-            android:textColor="@color/cau_on_surface_muted"
-            android:maxLines="2"
-            android:ellipsize="end"
-            android:text="" />
-
-        <!-- 6) meta: #cliente · tipo · extra -->
-        <TextView
-            android:id="@+id/hyMeta"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
-            android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
             android:textColor="@color/cau_on_surface_muted"
             android:maxLines="1"
             android:ellipsize="end"
-            android:text="" />
+            tools:text="Calle Hidalgo 12, Col. Centro" />
 
-        <!-- Acciones: 5) teléfono + acción principal -->
+        <!-- RENGLÓN 3 · meta + acciones rápidas ────────────────────
+             La meta se lleva el hueco sobrante a la izquierda en vez
+             de gastar un renglón propio. Los dos botones quedan
+             SIEMPRE a la vista: cobrar y llamar sin entrar a la ficha
+             es el bucle completo de la jornada.                      -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="2dp"
             android:orientation="horizontal"
-            android:gravity="center_vertical">
+            android:gravity="center_vertical"
+            android:baselineAligned="false">
 
+            <TextView
+                android:id="@+id/hyMeta"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+                android:textColor="@color/cau_on_surface_muted"
+                android:maxLines="1"
+                android:ellipsize="end"
+                tools:text="#0234 · Zona Norte · Convenio" />
+
+            <!-- Icono solo: el auricular ya dice "llamar". Conserva
+                 48dp de área tocable aunque el dibujo sea menor.
+                 minWidth/padding a 0 e iconPadding a 0 es la receta
+                 documentada de Material para un botón sin texto: sin
+                 ella el icono se pega a la izquierda en vez de
+                 centrarse, porque iconGravity sigue midiendo respecto
+                 a un texto que aquí no existe. -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/hyBtnLlamar"
                 style="@style/Widget.ConvAU.Button.Outlined"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minWidth="48dp"
-                android:layout_marginEnd="8dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="6dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:insetLeft="0dp"
+                android:insetRight="0dp"
+                android:paddingHorizontal="0dp"
+                android:gravity="center"
                 app:icon="@drawable/hy_ic_llamar"
                 app:iconGravity="textStart"
-                android:text="Llamar" />
+                app:iconPadding="0dp"
+                android:contentDescription="Llamar" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/hyBtnAccion"
                 style="@style/Widget.ConvAU.Button.Tonal"
-                android:layout_width="0dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:minWidth="96dp"
                 android:minHeight="48dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
                 app:icon="@drawable/hy_ic_cobrar"
                 app:iconGravity="textStart"
-                android:text="Cobrar" />
+                tools:text="Cobrar" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

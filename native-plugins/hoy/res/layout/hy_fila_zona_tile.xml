@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  MOSAICO DE ZONA — el primer nivel de Hoy.
+
+  Con 12 zonas y ~30 clientes cada una, abrir Hoy con 60 renglones
+  de clientes no dice nada: no sabes por dónde empezar sin recorrer
+  la lista entera. Este nivel enseña las ZONAS, no los clientes.
+  Doce mosaicos caben en una pantalla sin desplazar nada.
+
+  Cada mosaico responde las tres preguntas del arranque del día:
+  dónde, cuántos faltan, y cuánto dinero hay ahí.
+
+  La zona terminada NO desaparece: se apaga al 45% y cambia el
+  número por una palomita. Desaparecer sería peor — te haría dudar
+  si la trabajaste o si la app la perdió.
+
+  Va en una rejilla de 3 columnas (ver HoySheet.kt). El alto mínimo
+  de 74dp no es estético: por debajo de eso el número deja de
+  leerse de lejos, que es justo para lo que sirve.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/hyTileRaiz"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="74dp"
+    android:orientation="vertical"
+    android:background="@drawable/hy_bg_fila"
+    android:padding="8dp"
+    android:clickable="true"
+    android:focusable="true"
+    android:foreground="?attr/selectableItemBackground">
+
+    <TextView
+        android:id="@+id/hyTileNombre"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
+        android:textColor="@color/cau_on_surface"
+        android:maxLines="1"
+        android:ellipsize="end"
+        tools:text="Árbol Grande" />
+
+    <!-- Empuja el número al fondo para que TODOS los mosaicos
+         alineen su cifra a la misma altura, aunque un nombre de
+         zona ocupe dos palabras y otro una. Sin esto la rejilla se
+         ve descuadrada y cuesta comparar de un vistazo. -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:minHeight="4dp" />
+
+    <TextView
+        android:id="@+id/hyTilePendientes"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textAppearance="@style/TextAppearance.ConvAU.HeadlineMedium"
+        android:textColor="@color/cau_primary"
+        tools:text="8" />
+
+    <TextView
+        android:id="@+id/hyTileMonto"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+        android:textColor="@color/cau_on_surface_muted"
+        android:maxLines="1"
+        android:ellipsize="end"
+        tools:text="$3,240" />
+
+    <!-- Avance de la zona. Es la única barra de la pantalla y no
+         lleva número al lado: el número ya está arriba. -->
+    <View
+        android:id="@+id/hyTileBarra"
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:layout_marginTop="6dp"
+        android:background="@color/cau_exito" />
+</LinearLayout>

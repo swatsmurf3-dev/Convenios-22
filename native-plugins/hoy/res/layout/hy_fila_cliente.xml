@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  RENGLÓN DE CLIENTE — segundo nivel de Hoy, dentro de una zona.
+
+  ══════════════════════════════════════════════════════════════
+  POR QUÉ ESTO Y NO LA TARJETA BOLETO
+  ══════════════════════════════════════════════════════════════
+  La tarjeta medía ~176dp: tres clientes y medio por pantalla. Con
+  30 clientes en una zona eso son nueve pantallas de scroll para
+  ver a quién le toca.
+
+  Un renglón no gasta borde, ni relleno, ni margen — unos 20dp por
+  cliente que la tarjeta se llevaba en puro adorno. Éste mide
+  ~46dp y sigue enseñando MÁS datos que antes:
+
+    Renglón 1 · marca de tipo · nombre · monto · llamar · cobrar
+    Renglón 2 · #número de cliente · domicilio
+
+  ══════════════════════════════════════════════════════════════
+  LA MARCA DE TIPO — 24dp QUE VALEN LA PENA
+  ══════════════════════════════════════════════════════════════
+  `C` convenio, `R` ruta, `C!` convenio vencido. Punto de color
+  MÁS letra, siempre las dos cosas. El color nunca va solo: esto
+  se lee bajo el sol de mediodía y hay gestores que no distinguen
+  rojo de naranja. La letra es la que informa; el color solo
+  acelera.
+
+  ══════════════════════════════════════════════════════════════
+  EL DINERO A LA DERECHA
+  ══════════════════════════════════════════════════════════════
+  Alineado al borde forma una COLUMNA por toda la lista, que se
+  lee de un vistazo hacia abajo. Es como se lee una lista de
+  cobros. El nombre trunca; el monto nunca — es el único dato que
+  no se puede adivinar.
+
+  El segundo renglón se OCULTA entero (visibility=gone) cuando no
+  hay número ni domicilio, y entonces la fila vuelve a medir
+  ~29dp. No queda un hueco vacío gastando alto.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/hyCliRaiz"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="5dp"
+    android:clickable="true"
+    android:focusable="true"
+    android:foreground="?attr/selectableItemBackground">
+
+    <!-- ── RENGLÓN 1 ────────────────────────────────────────── -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:baselineAligned="false">
+
+        <TextView
+            android:id="@+id/hyCliTipo"
+            android:layout_width="24dp"
+            android:layout_height="wrap_content"
+            android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+            android:textColor="@color/cau_on_surface_muted"
+            tools:text="C!" />
+
+        <TextView
+            android:id="@+id/hyCliNombre"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium"
+            android:textColor="@color/cau_on_surface"
+            android:maxLines="1"
+            android:ellipsize="end"
+            tools:text="Ana Ramírez Gutiérrez" />
+
+        <TextView
+            android:id="@+id/hyCliMonto"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:textAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
+            android:textColor="@color/cau_primary"
+            android:maxLines="1"
+            tools:text="$420" />
+
+        <!-- Los dos botones conservan 40dp de área tocable aunque
+             el dibujo sea menor. Por debajo de eso se falla el
+             toque caminando, y un cobro fallado se nota. -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/hyCliLlamar"
+            style="@style/Widget.ConvAU.Button.Outlined"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="7dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:insetLeft="0dp"
+            android:insetRight="0dp"
+            android:paddingHorizontal="0dp"
+            android:gravity="center"
+            app:icon="@drawable/hy_ic_llamar"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp"
+            android:contentDescription="Llamar" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/hyCliCobrar"
+            style="@style/Widget.ConvAU.Button.Tonal"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="6dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:insetLeft="0dp"
+            android:insetRight="0dp"
+            android:paddingHorizontal="0dp"
+            android:gravity="center"
+            app:icon="@drawable/hy_ic_cobrar"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp"
+            android:contentDescription="Cobrar" />
+    </LinearLayout>
+
+    <!-- ── RENGLÓN 2 · número y domicilio ───────────────────── -->
+    <LinearLayout
+        android:id="@+id/hyCliDetalle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="1dp"
+        android:paddingStart="28dp"
+        android:paddingEnd="0dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:baselineAligned="false">
+
+        <TextView
+            android:id="@+id/hyCliNumero"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+            android:textColor="@color/cau_primary"
+            android:maxLines="1"
+            tools:text="#0234 · Convenio" />
+
+        <TextView
+            android:id="@+id/hyCliDomicilio"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="7dp"
+            android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
+            android:textColor="@color/cau_on_surface_muted"
+            android:maxLines="1"
+            android:ellipsize="end"
+            tools:text="Madero 12, Col. Centro" />
+    </LinearLayout>
+</LinearLayout>

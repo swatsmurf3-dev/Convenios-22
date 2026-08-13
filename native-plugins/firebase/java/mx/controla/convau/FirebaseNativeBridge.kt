@@ -372,6 +372,19 @@ object FirebaseNativeBridge {
                 if (f != null) hist.add(f)
             }
         } catch (_: Throwable) {}
+        // Coordenadas: Firebase devuelve Double o Long según cómo se
+        // guardaron, y un cliente sin ubicación no trae el campo. Un 0.0
+        // por defecto sería PEOR que null — pondría a medio Tamaulipas
+        // frente a la costa de África, y la ruta lo ordenaría tan feliz.
+        fun coord(k: String): Double? {
+            val v = nodo.child(k).value ?: return null
+            return when (v) {
+                is Double -> v
+                is Long -> v.toDouble()
+                is Int -> v.toDouble()
+                else -> v.toString().toDoubleOrNull()
+            }
+        }
         return Cartera.Cliente(
             tipo = txt("tipo"),
             numeroPagos = num("numeroPagos"),
@@ -382,6 +395,10 @@ object FirebaseNativeBridge {
             liquidadoManual = nodo.child("liquidadoManual").value == true,
             calidadPagoManual = txt("calidadPagoManual"),
             historialPagos = hist,
+            clave = nodo.key ?: "",
+            zona = txt("zona"),
+            domLat = coord("domLat"),
+            domLng = coord("domLng"),
         )
     }
 

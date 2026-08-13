@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maqueta · pantalla Hoy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Inter:wght@400;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ══════════════════════════════════════════════════════════════════
+   MAQUETA DE LA PANTALLA HOY — no es la app, es un calco para mirar
+
+   Reproduce hy_hoy.xml y hy_fila_boleto.xml con los valores REALES
+   del proyecto: los colores de native-plugins/tema/values/, la escala
+   tipográfica de type_convau.xml, y cada dp del layout convertido 1:1
+   a px. Si algo aquí se ve apretado, en el teléfono se ve apretado.
+
+   Sirve para una sola cosa: poder mirar el diseño sin compilar, y
+   marcar encima qué cambiar.
+   ══════════════════════════════════════════════════════════════════ */
+
+:root{
+  --bg:#0C0E0D; --surface:#161A18; --surface-var:#1E2321;
+  --on-surface:#F5F3EF; --muted:#8A93A0;
+  --outline:#2A302D; --outline-var:#3A413D;
+  --primary:#FF7845; --on-primary:#0C0E0D;
+  --exito:#3DDC84; --atencion:#FFB020; --info:#4A9EFF; --peligro:#FF4D4D;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:#000;color:var(--on-surface);
+  font-family:Inter,-apple-system,system-ui,sans-serif;padding:12px}
+
+/* ── Tipografía real ─────────────────────────────────────────── */
+.t-display{font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:28px;line-height:1.05}
+.t-headline{font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:22px;line-height:1.15}
+.t-headline-m{font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:28px;line-height:1.1}
+.t-title{font-family:Inter,sans-serif;font-weight:600;font-size:16px;line-height:1.2}
+.t-body{font-family:Inter,sans-serif;font-weight:400;font-size:14px;line-height:1.25}
+.t-label{font-family:'DM Mono',monospace;font-weight:400;font-size:10px;line-height:1.2}
+.t-label-m{font-family:'DM Mono',monospace;font-weight:400;font-size:12px;line-height:1.2}
+
+/* ── Mandos de la maqueta ────────────────────────────────────── */
+.mandos{max-width:393px;margin:0 auto 12px;display:flex;gap:6px;flex-wrap:wrap}
+.mando{flex:1;min-width:104px;background:var(--surface);border:1px solid var(--outline-var);
+  color:var(--on-surface);border-radius:10px;padding:9px 8px;font-family:'DM Mono',monospace;
+  font-size:11px;cursor:pointer;text-align:center}
+.mando.on{background:var(--primary);color:var(--on-primary);border-color:var(--primary);font-weight:500}
+.regla{max-width:393px;margin:0 auto 10px;font-family:'DM Mono',monospace;font-size:11px;
+  color:var(--muted);text-align:center;line-height:1.5}
+.regla b{color:var(--primary)}
+
+/* ── El teléfono ─────────────────────────────────────────────── */
+.tel{width:393px;max-width:100%;margin:0 auto;height:760px;background:var(--bg);
+  border:1px solid var(--outline-var);border-radius:20px;overflow:hidden;
+  position:relative;display:flex;flex-direction:column}
+.scroll{flex:1;overflow-y:auto;overscroll-behavior:contain}
+.scroll::-webkit-scrollbar{width:0}
+
+/* ── Encabezado colapsable ───────────────────────────────────── */
+.barra{height:56px;display:flex;align-items:center;padding:0 16px;gap:14px;flex-shrink:0}
+.barra .tit{font-family:Inter,sans-serif;font-weight:600;font-size:20px;flex:1}
+.barra .ic{color:var(--muted);font-size:19px}
+.cabecera{padding:0 16px 8px}
+
+.boleto-dia{background:var(--surface);border:1px solid var(--outline-var);
+  border-radius:14px;padding:14px 16px}
+.perforacion{height:1.5px;margin:13px 0;display:flex;gap:5px;overflow:hidden}
+.perforacion i{flex:1;height:1.5px;background:var(--outline-var);display:block}
+.kpis{display:flex}
+.kpi{flex:1}.kpi.ancho{flex:1.3}
+.kpi .v{font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:28px;line-height:1.1}
+.kpi .l{color:var(--muted);text-transform:uppercase;margin-top:1px}
+.progreso{height:7px;border-radius:4px;background:var(--surface-var);margin-top:12px;overflow:hidden}
+.progreso i{display:block;height:100%;width:37%;background:var(--exito);border-radius:4px}
+.btn-ruta{margin-top:14px;height:48px;border-radius:12px;background:var(--primary);
+  color:var(--on-primary);display:flex;align-items:center;justify-content:center;gap:8px;
+  font-family:Inter,sans-serif;font-weight:600;font-size:14px}
+
+.buscar{margin-top:12px;height:52px;border:1px solid var(--outline-var);border-radius:12px;
+  display:flex;align-items:center;padding:0 14px;gap:10px;color:var(--muted)}
+.franja{margin-top:12px;display:flex;gap:7px;overflow-x:auto;scrollbar-width:none}
+.franja::-webkit-scrollbar{height:0}
+.dia{flex:0 0 45px;height:58px;border-radius:11px;background:var(--surface);
+  border:1px solid var(--outline);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:2px}
+.dia.hoy{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.dia .d{font-family:'DM Mono',monospace;font-size:9px;text-transform:uppercase;opacity:.75}
+.dia .n{font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:19px}
+.semana{display:flex;align-items:center;margin-top:4px;height:48px;color:var(--primary);
+  font-family:Inter,sans-serif;font-weight:600;font-size:13px;justify-content:space-between}
+
+/* ── Lista ───────────────────────────────────────────────────── */
+.lista{padding:4px 16px 90px}
+.seccion{display:flex;align-items:center;gap:8px;margin:14px 0 8px}
+.seccion .tx{font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:15px;
+  text-transform:uppercase;letter-spacing:.06em;color:var(--on-surface)}
+.seccion .n{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);
+  background:var(--surface-var);border-radius:99px;padding:2px 8px}
+.seccion .lin{flex:1;height:1px;background:var(--outline)}
+
+/* ── LA TARJETA BOLETO ───────────────────────────────────────── */
+.fila{background:var(--surface);border:1px solid var(--outline-var);border-radius:14px;
+  display:flex;position:relative}
+.talon{flex:0 0 42px;background:var(--surface-var);border-radius:10px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center}
+.talon .nu{font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:22px}
+.talon .in{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted)}
+.cuerpo{flex:1;min-width:0}
+.pildora{border-radius:99px;padding:2px 9px;font-family:'DM Mono',monospace;font-size:10px;
+  text-transform:uppercase;color:var(--on-primary);white-space:nowrap;flex-shrink:0}
+.nom{font-family:Inter,sans-serif;font-weight:600;font-size:16px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.mto{font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:22px;
+  color:var(--primary);white-space:nowrap}
+.dom{font-family:Inter,sans-serif;font-size:14px;color:var(--muted);
+  overflow:hidden;text-overflow:ellipsis}
+.met{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.b-out{border:1px solid var(--outline-var);border-radius:11px;color:var(--primary);
+  display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.b-ton{background:rgba(255,120,69,.17);color:var(--primary);border-radius:11px;
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  font-family:Inter,sans-serif;font-weight:600;font-size:14px;flex-shrink:0}
+
+/* ── A · versión instalada (v174) ── ~176dp ─────────────────── */
+.v174 .fila{margin-bottom:8px;padding:8px}
+.v174 .talon{min-height:72px}
+.v174 .cuerpo{padding:4px 4px 4px 12px}
+.v174 .l1{display:flex;align-items:center;gap:8px}
+.v174 .mto{display:block;margin-top:1px}
+.v174 .dom{margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.v174 .met{margin-top:3px}
+.v174 .acc{display:flex;gap:8px;margin-top:8px}
+.v174 .b-out{height:48px;padding:0 14px;gap:7px;font-family:Inter;font-size:14px;font-weight:600}
+.v174 .b-ton{height:48px;flex:1}
+
+/* ── B · versión entregada (v176) ── ~116dp ─────────────────── */
+.v176 .fila{margin-bottom:6px;padding:6px}
+.v176 .talon{flex-basis:38px;min-height:64px}
+.v176 .cuerpo{padding:2px 2px 2px 10px}
+.v176 .l1{display:flex;align-items:center;gap:6px}
+.v176 .l1 .nom{flex:1}
+.v176 .dom{margin-top:1px;white-space:nowrap}
+.v176 .l3{display:flex;align-items:center;gap:6px;margin-top:2px}
+.v176 .l3 .met{flex:1}
+.v176 .b-out{width:48px;height:48px}
+.v176 .b-ton{height:48px;min-width:96px;padding:0 14px}
+
+.cinta{position:absolute;left:0;right:0;bottom:0;height:66px;background:var(--surface);
+  border-top:1px solid var(--outline);display:flex;align-items:center;
+  justify-content:space-around;padding-bottom:8px}
+.cinta i{width:22px;height:22px;border-radius:6px;background:var(--outline-var);display:block}
+.cinta i.act{background:var(--primary)}
+.fab{position:absolute;right:16px;bottom:88px;width:56px;height:56px;border-radius:18px;
+  background:var(--primary);color:var(--on-primary);display:flex;align-items:center;
+  justify-content:center;font-size:26px;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+</style>
+</head>
+<body>
+
+<div class="mandos">
+  <div class="mando on" data-v="v174">Instalada · v174</div>
+  <div class="mando" data-v="v176">Entregada · v176</div>
+</div>
+<div class="regla" id="regla"></div>
+
+<div class="tel">
+  <div class="scroll">
+    <div class="barra">
+      <div class="tit">Hoy</div>
+      <div class="ic">⌕</div><div class="ic">⋮</div>
+    </div>
+
+    <div class="cabecera">
+      <div class="boleto-dia">
+        <div class="t-display">MIÉRCOLES</div>
+        <div class="t-label-m" style="color:var(--muted);margin-top:-2px">12 de agosto de 2026</div>
+        <div class="perforacion" id="perf"></div>
+        <div class="kpis">
+          <div class="kpi"><div class="v" style="color:var(--exito)">7</div><div class="l t-label">Cobrados</div></div>
+          <div class="kpi"><div class="v" style="color:var(--primary)">12</div><div class="l t-label">Pendientes</div></div>
+          <div class="kpi ancho"><div class="v" style="color:var(--info)">$2,940</div><div class="l t-label">Recaudado hoy</div></div>
+        </div>
+        <div class="progreso"><i></i></div>
+        <div class="btn-ruta">◈ Iniciar ruta</div>
+      </div>
+
+      <div class="buscar"><span>⌕</span><span class="t-body">Buscar cliente de hoy</span></div>
+
+      <div class="franja" id="franja"></div>
+      <div class="semana"><span>‹ Semana</span><span>Hoy</span><span>Semana ›</span></div>
+    </div>
+
+    <div class="lista" id="lista"></div>
+  </div>
+
+  <div class="fab">+</div>
+  <div class="cinta"><i class="act"></i><i></i><i></i><i></i><i></i></div>
+</div>
+
+<script>
+const CLIENTES = [
+  {n:'Ana Ramírez Gutiérrez', i:'AR', d:'Calle Francisco I. Madero 12, Col. Centro', m:'$420', t:'#0234 · Zona Norte · Convenio', e:'vencido'},
+  {n:'Luis Cano Treviño',     i:'LC', d:'Av. Hidalgo 840, Col. Guadalupe',           m:'$380', t:'#0117 · Zona Norte · Convenio', e:''},
+  {n:'Rosa Méndez',           i:'RM', d:'Priv. Zaragoza 7, Col. Morelos',            m:'$560', t:'#0451 · Centro · Convenio',     e:''},
+  {n:'Jorge Alanís Cepeda',   i:'JA', d:'Calle Ocampo 233, Col. Obrera',             m:'$300', t:'#0089 · Centro · Ruta',         e:'ruta'},
+  {n:'María Fernanda Solís',  i:'MS', d:'Blvd. López Mateos 1520, Col. Aurora',      m:'$640', t:'#0362 · Zona Sur · Convenio',   e:''},
+  {n:'Pedro Villarreal',      i:'PV', d:'Calle Juárez 45, Col. Centro',              m:'$410', t:'#0203 · Zona Sur · Convenio',   e:''},
+];
+const COLOR = {vencido:'var(--peligro)', ruta:'var(--info)', cobrado:'var(--exito)', '':'var(--primary)'};
+const TEXTO = {vencido:'Vencido', ruta:'Ruta', cobrado:'Cobrado', '':''};
+
+function pildora(e){
+  return TEXTO[e] ? `<span class="pildora" style="background:${COLOR[e]}">${TEXTO[e]}</span>` : '';
+}
+
+function fila174(c,i){
+  return `<div class="fila">
+    <div class="talon" style="background:${COLOR[c.e]}22">
+      <div class="nu" style="color:${COLOR[c.e]}">${i+1}</div><div class="in">${c.i}</div></div>
+    <div class="cuerpo">
+      <div class="l1"><span class="nom">${c.n}</span>${pildora(c.e)}</div>
+      <div class="mto">${c.m}</div>
+      <div class="dom">${c.d}</div>
+      <div class="met">${c.t}</div>
+      <div class="acc"><div class="b-out">✆ Llamar</div><div class="b-ton">✓ Cobrar</div></div>
+    </div></div>`;
+}
+
+function fila176(c,i){
+  return `<div class="fila">
+    <div class="talon" style="background:${COLOR[c.e]}22">
+      <div class="nu" style="color:${COLOR[c.e]}">${i+1}</div><div class="in">${c.i}</div></div>
+    <div class="cuerpo">
+      <div class="l1"><span class="nom">${c.n}</span>${pildora(c.e)}<span class="mto">${c.m}</span></div>
+      <div class="dom">${c.d}</div>
+      <div class="l3"><span class="met">${c.t}</span>
+        <div class="b-out">✆</div><div class="b-ton">✓ Cobrar</div></div>
+    </div></div>`;
+}
+
+function pintar(v){
+  document.getElementById('lista').className = 'lista ' + v;
+  const f = v === 'v174' ? fila174 : fila176;
+  document.getElementById('lista').innerHTML =
+    `<div class="seccion"><span class="tx">Por cobrar hoy</span><span class="n">12</span><span class="lin"></span></div>`
+    + CLIENTES.map(f).join('')
+    + `<div class="seccion"><span class="tx">Ya cobrados</span><span class="n">7</span><span class="lin"></span></div>`
+    + CLIENTES.slice(0,2).map((c,i)=>f({...c,e:'cobrado'},i)).join('');
+
+  // Medir de verdad, no de memoria: se pregunta al navegador cuánto
+  // mide una fila ya pintada y se calcula cuántas caben.
+  requestAnimationFrame(()=>{
+    const fila = document.querySelector('.lista .fila');
+    if(!fila) return;
+    const alto = Math.round(fila.getBoundingClientRect().height
+      + parseFloat(getComputedStyle(fila).marginBottom));
+    const util = 760 - 56 - 66;            // pantalla menos barra y menú
+    document.getElementById('regla').innerHTML =
+      `una fila mide <b>${alto}dp</b> · con el encabezado recogido caben `
+      + `<b>${(util/alto).toFixed(1)} clientes</b> de un jalón`;
+  });
+}
+
+document.getElementById('perf').innerHTML = '<i></i>'.repeat(20);
+document.getElementById('franja').innerHTML =
+  ['DOM','LUN','MAR','MIÉ','JUE','VIE','SÁB'].map((d,i)=>
+    `<div class="dia${i===3?' hoy':''}"><span class="d">${d}</span><span class="n">${9+i}</span></div>`).join('');
+
+document.querySelectorAll('.mando').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.mando').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');
+  pintar(b.dataset.v);
+});
+
+pintar('v174');
+</script>
+</body>
+</html>

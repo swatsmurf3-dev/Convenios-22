@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  BARRA DE REGRESO — encabezado del segundo nivel de Hoy.
+
+  Se queda arriba de la lista de clientes de una zona. Lleva tres
+  cosas y ni una más: cómo salir, en qué zona estás, y cuánto falta
+  ahí.
+
+  El área tocable es TODA la barra, no solo la flecha: esto se usa
+  de pie y con una mano, y apuntarle a un chevrón de 18dp caminando
+  no funciona. 48dp de alto es el mínimo tocable de la app.
+
+  La flecha es hy_ic_chevron girado 90°, no un icono nuevo. El
+  vector ya trae su propio android:tint, así que aquí no se tiñe
+  nada — misma costumbre que hy_fila_zona.xml.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/hyBarraRaiz"
+    android:layout_width="match_parent"
+    android:layout_height="48dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:background="@color/cau_surface_variant"
+    android:paddingHorizontal="12dp"
+    android:clickable="true"
+    android:focusable="true"
+    android:foreground="?attr/selectableItemBackground">
+
+    <ImageView
+        android:id="@+id/hyBarraFlecha"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:src="@drawable/hy_ic_chevron"
+        android:rotation="90"
+        android:contentDescription="Volver a las zonas" />
+
+    <TextView
+        android:id="@+id/hyBarraZona"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="8dp"
+        android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium"
+        android:textColor="@color/cau_on_surface"
+        android:textAllCaps="true"
+        android:maxLines="1"
+        android:ellipsize="end"
+        tools:text="Árbol Grande" />
+
+    <TextView
+        android:id="@+id/hyBarraResumen"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
+        android:textColor="@color/cau_info"
+        android:maxLines="1"
+        tools:text="8 de 12 · $3,240" />
+</LinearLayout>

@@ -6271,6 +6271,11 @@ function _hoyBoletoAJson(c, opts){
     estadoTexto: o.estadoTexto||'',
     // Ruta: SIN monto. Convenio: el monto ya formateado.
     montoTxt: (esRuta || o.sinMonto) ? '' : fmt(o.monto!=null?o.monto:c.cuotaSemanal),
+    // Monto SIN formato, solo para que _hoyZonasAJson pueda sumar el
+    // total de la zona. Kotlin no lo usa: a él le llega
+    // montoPendienteTxt ya formateado. Existe para no tener que
+    // desarmar nunca una cadena como "$1,250" para volver a armarla.
+    montoNum: (esRuta || o.sinMonto) ? 0 : (o.monto!=null?o.monto:(c.cuotaSemanal||0)),
     domicilio: c.domicilio||'',
     telefono: c.telefono||'',
     meta,
@@ -6280,11 +6285,30 @@ function _hoyBoletoAJson(c, opts){
 
 function _hoyZonasAJson(arr, hacerBoleto){
   let i=0;
-  return _agruparZona(arr).map(({key,zona,clientes})=>({
-    zonaKey: key,
-    zona,
-    clientes: clientes.map(c=>{ i++; return hacerBoleto(c,i); })
-  }));
+  return _agruparZona(arr).map(({key,zona,clientes})=>{
+    const boletos = clientes.map(c=>{ i++; return hacerBoleto(c,i); });
+    // TOTALES DEL MOSAICO DE ZONA (primer nivel de Hoy).
+    //
+    // Se calculan AQUÍ y viajan ya formateados. Kotlin no suma ni
+    // formatea dinero: si sumara los `montoTxt` tendría que
+    // desarmar cadenas como "$1,250" para volver a armarlas, y ahí
+    // es donde se cuela un peso de diferencia que nadie encuentra.
+    // Es la misma regla de siempre — JS calcula, Kotlin presenta.
+    //
+    // "Pendiente" es quien todavía se puede cobrar. Un cliente de
+    // ruta no trae monto, así que suma 0 pero sí cuenta como
+    // pendiente: sigue habiendo que ir a verlo.
+    const pendientes = boletos.filter(b=>b.puedeCobrar);
+    const suma = pendientes.reduce((s,b)=>s + (b.montoNum||0), 0);
+    return {
+      zonaKey: key,
+      zona,
+      totalClientes: boletos.length,
+      pendientes: pendientes.length,
+      montoPendienteTxt: suma>0 ? fmt(suma) : '',
+      clientes: boletos
+    };
+  });
 }
 
 /** Contrato completo de Hoy. Mismos filtros y mismo orden que renderHoy(). */

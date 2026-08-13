@@ -6,7 +6,9 @@ import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.getcapacitor.JSObject
@@ -194,8 +196,29 @@ class HoySheet : AppCompatActivity() {
             onVerMas = { emitirSimple("verVencidos") }
         )
         lista = findViewById(R.id.hyLista)
-        lista.layoutManager = LinearLayoutManager(this)
+
+        // REJILLA, NO LISTA. El primer nivel de Hoy son mosaicos de
+        // zona a 3 columnas; todo lo demás —barra, clientes, secciones,
+        // vacío— ocupa el ancho completo. Quién ocupa qué lo decide el
+        // adaptador en spanDe(), porque es él quien sabe qué fila hay
+        // en cada posición.
+        val gestor = GridLayoutManager(this, HoyAdapter.COLUMNAS)
+        gestor.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+            override fun getSpanSize(position: Int): Int = adaptador.spanDe(position)
+        }
+        lista.layoutManager = gestor
         lista.adapter = adaptador
+
+        // ATRÁS DENTRO DE UNA ZONA vuelve al tablero, no cierra Hoy.
+        // Sin esto el gestor sale de la pantalla entera cuando lo único
+        // que quería era regresar a escoger otra colonia.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (adaptador.cerrarZona()) return
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+            }
+        })
 
         // ── FRANJA DE 14 DÍAS (venía de Agenda) ─────────────────
         // Mismo adaptador de Agenda, sin copiarlo: es la misma fila con
