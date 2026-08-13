@@ -361,8 +361,9 @@ class HoyAdapter(
 
     class VhCliente(v: View) : RecyclerView.ViewHolder(v) {
         val raiz: LinearLayout = v as LinearLayout
-        val tipo: TextView = v.findViewById(R.id.hyCliTipo)
+        val borde: View = v.findViewById(R.id.hyCliBorde)
         val nombre: TextView = v.findViewById(R.id.hyCliNombre)
+        val chip: TextView = v.findViewById(R.id.hyCliChip)
         val monto: TextView = v.findViewById(R.id.hyCliMonto)
         val detalle: LinearLayout = v.findViewById(R.id.hyCliDetalle)
         val numero: TextView = v.findViewById(R.id.hyCliNumero)
@@ -531,22 +532,32 @@ class HoyAdapter(
                 val estado = d.optString("estado", "pendiente")
                 val id = d.optString("clienteId", "")
 
-                // Marca de tipo: letra SIEMPRE, color solo de apoyo.
-                // Quien no distinga naranja de rojo sigue leyendo C, R
-                // o C!, que es lo que de verdad informa.
-                h.tipo.text = when (estado) {
-                    "ruta" -> "R"
-                    "vencido" -> "C!"
-                    "cobrado" -> "✓"
-                    else -> "C"
-                }
-                h.tipo.setTextColor(ContextCompat.getColor(ctx, colorDeTipo(estado)))
+                // BORDE DE ESTADO. Alto completo, se lee de reojo
+                // bajando la vista por la columna.
+                val col = ContextCompat.getColor(ctx, colorDeTipo(estado))
+                h.borde.setBackgroundColor(col)
 
                 h.nombre.text = d.optString("nombre", "")
 
+                // EL ANCLA DEL RENGLÓN: monto o chip, nunca los dos ni
+                // ninguno. Los clientes de ruta no traen monto, y sin
+                // esto su renglón quedaba hueco justo donde la vista
+                // busca primero — que era la mitad de por qué se veían
+                // genéricos. Ahí va el chip con su estado.
                 val montoTxt = d.optString("montoTxt", "")
+                val hayMonto = montoTxt.isNotBlank()
                 h.monto.text = montoTxt
-                h.monto.visibility = if (montoTxt.isBlank()) View.GONE else View.VISIBLE
+                h.monto.visibility = if (hayMonto) View.VISIBLE else View.GONE
+
+                // El chip solo aparece cuando dice algo que el estado
+                // por defecto no dice ya. Un convenio al corriente no
+                // necesita una etiqueta que diga "convenio al
+                // corriente": es lo que se espera de todos.
+                val etiqueta = d.optString("estadoTexto", "")
+                val chipVisible = !hayMonto && etiqueta.isNotBlank()
+                h.chip.text = etiqueta
+                h.chip.visibility = if (chipVisible) View.VISIBLE else View.GONE
+                h.chip.backgroundTintList = ColorStateList.valueOf(col)
 
                 // Segundo renglón: número de cliente y domicilio. Si no
                 // hay ninguno de los dos se oculta ENTERO y la fila baja

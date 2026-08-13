@@ -257,18 +257,31 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
+                    android:visibility="gone"
                     android:clipToPadding="false"
                     android:orientation="horizontal"
                     android:scrollbars="none" />
 
-                <!-- Mover la franja de semana en semana. "Hoy" vuelve
-                     al día de hoy desde donde sea que te hayas ido. -->
+                <!-- ── FRANJA DE 14 DÍAS Y SALTO DE SEMANA — OCULTAS
+                     Hoy es la pantalla del día de HOY. La franja y los
+                     botones de semana se comían ~230dp para responder
+                     una pregunta que casi nunca se hace estando en la
+                     calle: "¿qué me toca el sábado?". Esa pregunta se
+                     contesta en Cartera, sentado.
+
+                     Se ocultan con visibility en vez de borrarse: los
+                     cuatro ids —hyFranja, hySemanaAnterior, hyBtnHoy,
+                     hySemanaSiguiente— los enlaza HoySheet, y un
+                     findViewById que devuelve null revienta en el
+                     arranque. Ocultas cuestan cero y vuelven con un
+                     atributo si algún día hacen falta. -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
                     android:gravity="center_vertical"
-                    android:layout_marginTop="4dp">
+                    android:layout_marginTop="4dp"
+                    android:visibility="gone">
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/hySemanaAnterior"
