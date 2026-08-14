@@ -559,7 +559,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 14-ago-X · v190 · Cartera y Mensaje recuperan los drawables que Ruta se llevo';
+const BUILD_IA = 'build 14-ago-XI · v191 · formatearMonto vuelve a Cartera; informe de prestamos entre piezas';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
