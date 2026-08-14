@@ -284,10 +284,27 @@
              El envoltorio existe para poder mostrar y ocultar los tres
              juntos al entrar y salir de una zona. Antes se conmutaba el
              RecyclerView directo; ahora se conmuta esta columna. -->
-        <LinearLayout
+        <!-- Todo el nivel 1 va dentro de un scroll ÚNICO: el mapa se
+             va hacia arriba al bajar por el mosaico, en vez de robarle
+             la mitad de la pantalla de forma permanente.
+
+             Medido en un teléfono de 850dp: con el mapa fijo, del
+             mosaico se veía UNA fila de las ocho que tienen quince
+             zonas. Dos vistas de lo mismo peleando por el mismo alto.
+
+             El RecyclerView va en wrap_content y sin scroll propio: con
+             quince mosaicos el reciclaje no compra nada, y anidar dos
+             scrolls verticales sí cuesta —el de dentro se traga el
+             gesto y el de fuera deja de responder. -->
+        <androidx.core.widget.NestedScrollView
             android:id="@+id/crNivelZonas"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:orientation="vertical">
 
             <!-- EL MAPA. No es ilustración: tocar una zona la filtra.
@@ -326,13 +343,14 @@
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/crMosaicoZonas"
                 android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:nestedScrollingEnabled="false"
                 android:paddingHorizontal="12dp"
                 android:paddingTop="6dp"
                 android:paddingBottom="86dp"
                 android:clipToPadding="false" />
         </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
 
         <!-- Nivel 2: dentro de una zona — barra propia + chips propios + lista.
              Oculto por defecto; se muestra al tocar una zona del mosaico. -->

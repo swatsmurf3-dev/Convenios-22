@@ -66,6 +66,17 @@ class MapaZonasView @JvmOverloads constructor(
         val pendientes: Int,
         val total: Int,
         val color: Int,
+        /**
+         * ¿Tiene clientes con el filtro puesto?
+         *
+         * El mapa dibuja SIEMPRE todas las zonas para no cambiar de
+         * forma al filtrar. Pero una zona que el filtro dejó sin
+         * clientes no se puede abrir: llevaría a una pantalla vacía sin
+         * explicar por qué. Se dibuja apagada y no responde al toque —
+         * que es lo mismo que hace un botón deshabilitado, y se lee
+         * igual de rápido.
+         */
+        val activa: Boolean = true,
     )
 
     private val relleno = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
@@ -109,13 +120,18 @@ class MapaZonasView @JvmOverloads constructor(
     }
 
     /**
-     * Alto proporcional al ancho, 3:4. Un mapa cuadrado desperdicia el
-     * alto de una lista, y uno muy plano deja las celdas como tiras
-     * donde no cabe el nombre.
+     * Alto proporcional al ancho.
+     *
+     * 0.62 y no 0.75: con tres cuartos el mapa se comía 276dp de los
+     * ~494 que tiene el nivel de zonas, y del mosaico se veía una sola
+     * fila. Un mapa cuadrado desperdicia alto; uno muy plano deja las
+     * celdas como tiras donde no cabe el nombre. Aquí está el punto
+     * donde las celdas siguen siendo legibles y todavía asoman
+     * mosaicos debajo, que es lo que invita a seguir bajando.
      */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val ancho = MeasureSpec.getSize(widthMeasureSpec)
-        setMeasuredDimension(ancho, resolveSize((ancho * 0.75f).toInt(), heightMeasureSpec))
+        setMeasuredDimension(ancho, resolveSize((ancho * 0.62f).toInt(), heightMeasureSpec))
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -142,6 +158,7 @@ class MapaZonasView @JvmOverloads constructor(
             // mapa se lee sin leer una sola cifra.
             val carga = if (z.total > 0) z.pendientes.toFloat() / z.total else 0f
             val alfa = when {
+                !z.activa -> 10
                 listo -> 22
                 resaltada -> 150
                 else -> (40 + 90 * carga).toInt()
@@ -149,7 +166,9 @@ class MapaZonasView @JvmOverloads constructor(
             relleno.color = ColorUtils.setAlphaComponent(z.color, alfa)
             canvas.drawPath(camino, relleno)
 
-            borde.color = ColorUtils.setAlphaComponent(z.color, if (listo) 70 else 200)
+            borde.color = ColorUtils.setAlphaComponent(
+                z.color, if (!z.activa) 40 else if (listo) 70 else 200
+            )
             canvas.drawPath(camino, borde)
 
             // ── El rótulo ──
@@ -164,16 +183,22 @@ class MapaZonasView @JvmOverloads constructor(
             // "Norberto Treviño Zapata" se derrama sobre la colonia
             // vecina y el mapa deja de decir la verdad.
             val anchoUtil = anchoDeCelda(celda, an) * 0.9f
-            tinta.color = if (listo) {
-                ColorUtils.setAlphaComponent(0xFFFFFFFF.toInt(), 110)
-            } else {
-                0xFFFFFFFF.toInt()
+            tinta.color = when {
+                !z.activa -> ColorUtils.setAlphaComponent(0xFFFFFFFF.toInt(), 60)
+                listo -> ColorUtils.setAlphaComponent(0xFFFFFFFF.toInt(), 110)
+                else -> 0xFFFFFFFF.toInt()
             }
             val nombre = recortar(z.nombre, tinta, anchoUtil)
             canvas.drawText(nombre, cx, cy, tinta)
 
-            tintaChica.color = ColorUtils.setAlphaComponent(z.color, if (listo) 120 else 255)
-            val pie = if (listo) "listo" else "${z.pendientes} de ${z.total}"
+            tintaChica.color = ColorUtils.setAlphaComponent(
+                z.color, if (!z.activa) 70 else if (listo) 120 else 255
+            )
+            val pie = when {
+                !z.activa -> "—"
+                listo -> "listo"
+                else -> "${z.pendientes} de ${z.total}"
+            }
             canvas.drawText(recortar(pie, tintaChica, anchoUtil), cx, cy + dp(11f), tintaChica)
         }
     }
@@ -204,7 +229,10 @@ class MapaZonasView @JvmOverloads constructor(
         )
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                tocada = Voronoi.celdaEn(p, celdas)?.clave
+                val bajo = Voronoi.celdaEn(p, celdas)?.clave
+                // Una zona que el filtro dejó vacía no se resalta ni se
+                // abre: tocarla no lleva a ningún sitio útil.
+                tocada = if (porClave[bajo]?.activa == true) bajo else null
                 invalidate()
                 // true SIEMPRE en el DOWN, o no llegan el resto de los
                 // eventos y el mapa se queda sin poder responder.

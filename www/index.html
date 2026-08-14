@@ -9266,9 +9266,24 @@ function _mapaPosiciones(nombres){
  * en cada llamada.
  */
 function _gruposZonaConMapa(porZona){
-  const nombres = Object.keys(porZona);
+  // ═══ EL MAPA NO SE REARMA AL FILTRAR ═══
+  //
+  // Si las zonas salieran solo del subconjunto filtrado, al filtrar por
+  // vencidos desaparecerían colonias, Voronoi repartiría de nuevo, y el
+  // mapa cambiaría de forma — justo cuando el gestor lo está usando
+  // para navegar. Medido: la celda de Centro pasaba de 6.1% a 5.1% y se
+  // movía de sitio con solo tocar un filtro.
+  //
+  // Así que van SIEMPRE todas las zonas de la cartera, filtradas o no.
+  // Las que el filtro deja sin clientes viajan con la lista vacía: el
+  // mapa las dibuja apagadas y el mosaico las omite. Es el mismo
+  // principio que ya rige en Hoy — las zonas terminadas se apagan, no
+  // desaparecen — y por la misma razón: ver algo apagado informa; verlo
+  // desaparecer desorienta.
+  const catalogo = Object.keys(_cli2PorZona());
+  const nombres = Array.from(new Set([...catalogo, ...Object.keys(porZona)]));
   const pos = _mapaPosiciones(nombres);
-  return nombres.map(zona => _grupoZonaAJson(zona, porZona[zona], pos[zona]));
+  return nombres.map(zona => _grupoZonaAJson(zona, porZona[zona] || [], pos[zona]));
 }
 
 function _grupoZonaAJson(zona, clientes, pos){

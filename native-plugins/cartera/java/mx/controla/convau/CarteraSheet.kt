@@ -484,7 +484,10 @@ class CarteraSheet : AppCompatActivity() {
         }
 
         adaptadorUrgencia.actualizar(gruposUrgenciaActuales, zonasAbiertas)
-        adaptadorMosaico.actualizar(gruposZonaActuales)
+        // El MOSAICO omite las zonas que el filtro dejó sin clientes.
+        // El MAPA no: las dibuja apagadas, para no cambiar de forma al
+        // filtrar. Por eso reciben listas distintas del mismo origen.
+        adaptadorMosaico.actualizar(gruposZonaActuales.filter { it.clientes.isNotEmpty() })
         pintarMapaZonas()
 
         // Si el gestor estaba dentro de una zona, se refresca esa misma
@@ -582,7 +585,11 @@ class CarteraSheet : AppCompatActivity() {
         } else if (zonaActivaEnModoZona != null) {
             true // el mosaico decide su propio vacío; una zona abierta siempre tiene algo o ya se habría regresado
         } else {
-            gruposZonaActuales.isNotEmpty()
+            // Antes bastaba con que hubiera zonas. Ya no: el mapa manda
+            // SIEMPRE el catálogo completo —incluidas las que el filtro
+            // dejó sin clientes— así que gruposZonaActuales nunca está
+            // vacío y el cartel de "no hay nada" no salía nunca.
+            gruposZonaActuales.any { it.clientes.isNotEmpty() }
         }
         vacio.visibility = if (hayContenido) View.GONE else View.VISIBLE
         listaUrgencia.visibility = if (esUrgencia && hayContenido) View.VISIBLE else View.GONE
@@ -620,20 +627,29 @@ class CarteraSheet : AppCompatActivity() {
                     pendientes = g.pendientes,
                     total = g.total,
                     color = ContextCompat.getColor(this, colorDeNivel(g)),
+                    activa = g.clientes.isNotEmpty(),
                 )
             )
         }
 
-        mapaZonas.visibility = if (ubicadas.isEmpty()) View.GONE else View.VISIBLE
+        // Si el filtro no dejó NINGUNA zona con clientes, el mapa entero
+        // sería quince celdas apagadas encima del cartel de "no hay
+        // nada". Se esconde: un mapa donde no se puede tocar nada no es
+        // un control, es ruido.
+        val hayActivas = ubicadas.any { it.activa }
+        mapaZonas.visibility = if (ubicadas.isEmpty() || !hayActivas) View.GONE else View.VISIBLE
         mapaZonas.aplicar(ubicadas)
 
         val fila = findViewById<android.widget.LinearLayout>(R.id.crSinUbicar)
         val scroll = findViewById<View>(R.id.crSinUbicarScroll)
         fila.removeAllViews()
-        scroll.visibility = if (sinUbicar.isEmpty()) View.GONE else View.VISIBLE
+        val visibles = sinUbicar.count { it.clientes.isNotEmpty() }
+        scroll.visibility = if (visibles == 0) View.GONE else View.VISIBLE
 
         val d = resources.displayMetrics.density
-        for (g in sinUbicar) {
+        // Las vacías tampoco aparecen aquí: el renglón existe para
+        // llegar a zonas reales, no para ofrecer callejones sin salida.
+        for (g in sinUbicar.filter { it.clientes.isNotEmpty() }) {
             val chip = com.google.android.material.button.MaterialButton(
                 this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
             )
