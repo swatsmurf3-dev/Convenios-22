@@ -92,6 +92,36 @@ class CarteraSheet : AppCompatActivity() {
          */
         private var instanciaAbierta: CarteraSheet? = null
 
+        /**
+         * ¿Cartera ya está en pantalla?
+         *
+         * ═══ FALTABA, Y COSTABA DOS SÍNTOMAS A LA VEZ ═══
+         * CarteraSheetPlugin.abrirCartera lanzaba la Activity sin
+         * preguntar. Y showView('dashboard') / showView('clientes')
+         * llaman a _abrirCarteraNativaSiCorresponde en CADA navegación,
+         * así que estando ya en Cartera se apilaba una segunda encima.
+         *
+         * De ahí salían las dos cosas a la vez:
+         *
+         *   · PANTALLAS APILADAS. Al volver atrás aparecía otra Cartera
+         *     debajo, idéntica, como si no se cerrara nunca.
+         *
+         *   · CARTERA CONGELADA. Al cerrarse la de encima, su onDestroy
+         *     ponía instanciaAbierta = null —correctamente, porque era
+         *     la suya— y la de abajo se quedaba visible pero huérfana.
+         *     actualizarSiEstaAbierta ya no encontraba a nadie: cobrabas
+         *     y la pantalla no se movía.
+         *
+         * Ajustes, Hoy, Agenda y Mensaje ya preguntaban. El comentario
+         * de AjustesSheetPlugin incluso dice que Cartera también — la
+         * corrección se perdió en algún momento y el comentario se
+         * quedó mintiendo.
+         */
+        fun yaEstaAbierta(): Boolean {
+            val i = instanciaAbierta ?: return false
+            return !i.isFinishing && !i.isDestroyed
+        }
+
         fun actualizarSiEstaAbierta(
             kpisJson: String,
             gruposUrgenciaJson: String,

@@ -559,7 +559,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 14-ago-V · v185 · el marcador cuenta lo mismo que el tablero; mosaicos sin huecos';
+const BUILD_IA = 'build 14-ago-VI · v186 · auditoria: Cartera ya no se apila ni se congela, y cambiar de gestor suelta la escucha anterior';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

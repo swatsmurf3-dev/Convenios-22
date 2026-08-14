@@ -83,6 +83,16 @@ class RutaSheet : AppCompatActivity(), OnMapReadyCallback {
          */
         private var instanciaAbierta: RutaSheet? = null
 
+        /**
+         * Mismo guardia que faltaba en Cartera. Ruta está sentenciada a
+         * muerte, pero mientras siga en el APK sigue siendo alcanzable
+         * desde el botón del HTML —#btn-iniciar-ruta— y apilaba igual.
+         */
+        fun yaEstaAbierta(): Boolean {
+            val i = instanciaAbierta ?: return false
+            return !i.isFinishing && !i.isDestroyed
+        }
+
         fun actualizarSiEstaAbierta(paradasJson: String, sinUbicacionJson: String) {
             instanciaAbierta?.runOnUiThread {
                 instanciaAbierta?.aplicarActualizacion(paradasJson, sinUbicacionJson)

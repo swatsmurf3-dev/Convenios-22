@@ -111,6 +111,26 @@ object FirebaseNativeBridge {
     @Volatile private var ultimaLecturaClientes: Long = 0L
     @Volatile private var listenerClientesInstalado: String = ""
 
+    /**
+     * La escucha viva sobre /clientes y la referencia donde está puesta.
+     *
+     * ═══ SIN ESTO, CAMBIAR DE GESTOR DEJABA DOS CORRIENDO ═══
+     * observarClientes() se protegía con listenerClientesInstalado, pero
+     * esa guardia solo evitaba instalar DOS VECES la del MISMO gestor.
+     * Al cambiar de gestor —que recarga el WebView con location.reload()
+     * pero NO reinicia el proceso de Android, así que este objeto
+     * sobrevive— se instalaba la del gestor nuevo sin quitar la del
+     * anterior.
+     *
+     * Quedaban dos ValueEventListener vivos sobre dos bases distintas,
+     * los dos escribiendo conteoClientes y las huellas: el diagnóstico
+     * bailaba entre dos carteras. Y peor, el keepSynced del gestor viejo
+     * seguía encendido, sincronizando en segundo plano una cartera que
+     * ya nadie mira — datos y batería, todo el día.
+     */
+    @Volatile private var refClientes: com.google.firebase.database.DatabaseReference? = null
+    @Volatile private var escuchaClientes: ValueEventListener? = null
+
     // ── Segundo tramo: espejo de `clientes/` y persistencia ──
     @Volatile private var persistencia: String = "sin activar"
     @Volatile private var huellaGlobal: String = ""
@@ -404,6 +424,19 @@ object FirebaseNativeBridge {
 
     private fun observarClientes(gestorId: String, appLocal: FirebaseApp) {
         if (listenerClientesInstalado == gestorId) return
+
+        // Se suelta la del gestor anterior ANTES de poner la nueva.
+        // keepSynced(false) también: si no, la base vieja se sigue
+        // sincronizando sola aunque ya nadie la escuche.
+        val refVieja = refClientes
+        val escuchaVieja = escuchaClientes
+        if (refVieja != null && escuchaVieja != null) {
+            try { refVieja.removeEventListener(escuchaVieja) } catch (_: Throwable) {}
+            try { refVieja.keepSynced(false) } catch (_: Throwable) {}
+        }
+        refClientes = null
+        escuchaClientes = null
+
         try {
             val ref = FirebaseDatabase.getInstance(appLocal).getReference("clientes")
             // keepSynced mantiene el nodo en el caché de disco aunque no
@@ -411,7 +444,7 @@ object FirebaseNativeBridge {
             // esté disponible al abrir la app sin señal, en vez de tener
             // que esperar a que responda la red.
             try { ref.keepSynced(true) } catch (_: Throwable) {}
-            ref.addValueEventListener(object : ValueEventListener {
+            val escucha = object : ValueEventListener {
                     override fun onDataChange(snapshot: DataSnapshot) {
                         conteoClientes = snapshot.childrenCount.toInt()
                         ultimaLecturaClientes = System.currentTimeMillis()
@@ -436,7 +469,10 @@ object FirebaseNativeBridge {
                     override fun onCancelled(error: DatabaseError) {
                         errorAuth = "lectura de clientes: " + error.message
                     }
-                })
+                }
+            ref.addValueEventListener(escucha)
+            refClientes = ref
+            escuchaClientes = escucha
             listenerClientesInstalado = gestorId
         } catch (t: Throwable) {
             errorAuth = "no se pudo leer clientes: " + (t.message ?: "?")

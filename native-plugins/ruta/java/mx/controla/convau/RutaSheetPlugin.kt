@@ -78,6 +78,18 @@ class RutaSheetPlugin : Plugin() {
             paradasJson = paradasJson,
             sinUbicacionJson = call.getString("sinUbicacionJson") ?: "[]"
         )
+        // Ya abierta: se repinta en vez de apilar otra. Mismo caso que
+        // Cartera, y por el mismo camino: el botón del HTML puede
+        // dispararse otra vez sin que nadie haya cerrado la anterior.
+        if (RutaSheet.yaEstaAbierta()) {
+            RutaSheet.actualizarSiEstaAbierta(
+                call.getString("paradasJson") ?: "[]",
+                call.getString("sinUbicacionJson") ?: "[]"
+            )
+            call.resolve()
+            return
+        }
+
         val intent = Intent(act, RutaSheet::class.java).apply {
             putExtra(RutaSheet.EXTRA_FECHA_KEY, call.getString("fechaKey") ?: "")
             putExtra(RutaSheet.EXTRA_ZONA_LABEL, call.getString("zonaLabel") ?: "")

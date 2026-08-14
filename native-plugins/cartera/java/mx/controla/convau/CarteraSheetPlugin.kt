@@ -98,6 +98,27 @@ class CarteraSheetPlugin : Plugin() {
             gruposZonaJson = call.getString("gruposZonaJson") ?: "[]",
             zonasDisponiblesJson = call.getString("zonasDisponiblesJson") ?: "[]"
         )
+        // YA ABIERTA: se repinta en vez de apilar otra Activity.
+        //
+        // showView('dashboard') y showView('clientes') llaman aquí en
+        // CADA navegación, así que sin esta pregunta bastaba con volver
+        // a entrar a Cartera estando ya en Cartera para tener dos.
+        if (CarteraSheet.yaEstaAbierta()) {
+            val d = CarteraSheet.datosPendientes
+            if (d != null) {
+                CarteraSheet.actualizarSiEstaAbierta(
+                    d.kpisJson, d.gruposUrgenciaJson, d.gruposZonaJson, d.zonasDisponiblesJson
+                )
+            }
+            // El holder se suelta SIEMPRE: si se quedara lleno, la
+            // siguiente apertura de verdad leería datos viejos y
+            // además se estarían reteniendo los 400 clientes en
+            // memoria sin que nadie los use.
+            CarteraSheet.datosPendientes = null
+            call.resolve()
+            return
+        }
+
         val intent = Intent(act, CarteraSheet::class.java).apply {
             putExtra(CarteraSheet.EXTRA_MODO_INICIAL, call.getString("modoInicial") ?: "urgencia")
         }
