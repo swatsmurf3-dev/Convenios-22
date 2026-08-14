@@ -15,8 +15,10 @@ import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
+import android.util.TypedValue
 import android.view.View
 import android.view.ViewOutlineProvider
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 
 /**
@@ -63,9 +65,15 @@ class HexDrawable : Drawable() {
         style = Paint.Style.STROKE
         strokeJoin = Paint.Join.ROUND
     }
+    private val pinturaHueco = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
 
     /** Público: lo necesita el ViewOutlineProvider para la sombra. */
     val camino = Path()
+
+    /** El hueco: el hexágono interior, encajado en el mismo centro. */
+    private val caminoHueco = Path()
 
     var colorRelleno: Int = Color.TRANSPARENT
         set(v) { field = v; rehacer(); invalidateSelf() }
@@ -82,6 +90,26 @@ class HexDrawable : Drawable() {
 
     var grosorBorde: Float = 0f
         set(v) { field = v; pinturaBorde.strokeWidth = v; rehacer(); invalidateSelf() }
+
+    /**
+     * MURO — el relleno del hexágono interior.
+     *
+     * Con esto la celda deja de ser un polígono plano y pasa a tener
+     * PARED y CÁMARA. El color de estado se queda en el aro grueso, y el
+     * dinero cae sobre el hueco oscuro, que es donde más contraste hay.
+     * Un panal de verdad tiene grosor de pared; el hexágono liso era una
+     * calcomanía.
+     *
+     * Transparente = sin hueco, o sea el hexágono liso de antes. Así la
+     * máscara de la onda, que no quiere hueco, usa la misma clase sin
+     * ningún caso especial.
+     */
+    var colorHueco: Int = Color.TRANSPARENT
+        set(v) { field = v; pinturaHueco.color = v; invalidateSelf() }
+
+    /** Grosor de la pared en píxeles, medido en horizontal. */
+    var grosorPared: Float = 0f
+        set(v) { field = v; rehacer(); invalidateSelf() }
 
     /**
      * Cuánto del recuadro ocupa el hexágono, de 0 a 1, medido desde el
@@ -131,6 +159,32 @@ class HexDrawable : Drawable() {
         camino.lineTo(x0, y0 + al * 0.26f)
         camino.close()
 
+        // EL HUECO. Se mete hacia adentro en PROPORCIÓN, no la misma
+        // cantidad en los dos ejes: el hexágono no es cuadrado, y restar
+        // los mismos píxeles arriba que a los lados lo deformaría hasta
+        // dejar de parecer la misma figura.
+        //
+        // Se arma sobre la geometría YA ESCALADA (an/al, x0/y0), no
+        // sobre el recuadro: si no, una celda chica tendría la pared del
+        // grosor de una grande y se le cerraría el hueco encima del
+        // monto.
+        caminoHueco.reset()
+        if (grosorPared > 0f && an > grosorPared * 2f && al > grosorPared * 2f) {
+            val px = grosorPared
+            val py = grosorPared * (al / an)
+            val hx = x0 + px
+            val hy = y0 + py
+            val ha = an - px * 2f
+            val hl = al - py * 2f
+            caminoHueco.moveTo(hx + ha * 0.5f, hy)
+            caminoHueco.lineTo(hx + ha, hy + hl * 0.26f)
+            caminoHueco.lineTo(hx + ha, hy + hl * 0.74f)
+            caminoHueco.lineTo(hx + ha * 0.5f, hy + hl)
+            caminoHueco.lineTo(hx, hy + hl * 0.74f)
+            caminoHueco.lineTo(hx, hy + hl * 0.26f)
+            caminoHueco.close()
+        }
+
         // El degradado se arma con los límites reales y se rehace en
         // cada cambio de tamaño: un shader con coordenadas viejas se
         // estira mal al rotar el teléfono.
@@ -148,6 +202,10 @@ class HexDrawable : Drawable() {
     override fun draw(canvas: Canvas) {
         if (bounds.isEmpty) return
         if (Color.alpha(colorRelleno) > 0) canvas.drawPath(camino, pinturaRelleno)
+        // El hueco va DESPUÉS de la pared: así la pared queda como aro.
+        if (Color.alpha(colorHueco) > 0 && !caminoHueco.isEmpty) {
+            canvas.drawPath(caminoHueco, pinturaHueco)
+        }
         if (grosorBorde > 0f && Color.alpha(colorBorde) > 0) {
             canvas.drawPath(camino, pinturaBorde)
         }
@@ -155,12 +213,14 @@ class HexDrawable : Drawable() {
 
     override fun setAlpha(alpha: Int) {
         pinturaRelleno.alpha = alpha
+        pinturaHueco.alpha = alpha
         pinturaBorde.alpha = alpha
         invalidateSelf()
     }
 
     override fun setColorFilter(colorFilter: ColorFilter?) {
         pinturaRelleno.colorFilter = colorFilter
+        pinturaHueco.colorFilter = colorFilter
         pinturaBorde.colorFilter = colorFilter
         invalidateSelf()
     }
@@ -174,6 +234,19 @@ class HexDrawable : Drawable() {
          * Fondo completo de una celda: hexágono con degradado y borde,
          * más la onda de pulsación recortada a la misma silueta.
          */
+        /** El fondo del hueco. Se lee del tema, para respetar Modo Sol. */
+        private fun colorHuecoDe(ctx: Context): Int {
+            val tv = TypedValue()
+            val ok = ctx.theme.resolveAttribute(
+                com.google.android.material.R.attr.colorSurfaceContainerLowest, tv, true
+            )
+            if (ok && tv.resourceId != 0) {
+                return ContextCompat.getColor(ctx, tv.resourceId)
+            }
+            if (ok && tv.data != 0) return tv.data
+            return ContextCompat.getColor(ctx, R.color.cau_surface_container_lowest)
+        }
+
         fun fondoDeCelda(
             ctx: Context,
             color: Int,
@@ -182,14 +255,21 @@ class HexDrawable : Drawable() {
         ): RippleDrawable {
             val densidad = ctx.resources.displayMetrics.density
 
+            // MURO. La pared lleva el color de estado con degradado
+            // —más clara arriba, como cualquier superficie iluminada
+            // desde arriba— y el hueco se queda plano y profundo, para
+            // que el monto tenga encima el mayor contraste posible.
+            //
+            // La pared escala con la celda: un muro de grosor fijo se
+            // vería como un hilo en una celda grande y se comería el
+            // hueco entero en una chica.
             val cuerpo = HexDrawable().apply {
                 escala = escalaCelda
-                // El borde engorda con la celda: una celda grande con
-                // borde fino se ve desinflada al lado de una chica.
-                grosorBorde = (0.9f + 0.7f * escalaCelda) * densidad
-                colorRelleno = ColorUtils.setAlphaComponent(color, if (cobrado) 26 else 54)
-                colorRellenoAbajo = ColorUtils.setAlphaComponent(color, if (cobrado) 10 else 20)
-                colorBorde = ColorUtils.setAlphaComponent(color, if (cobrado) 70 else 190)
+                grosorPared = 6.5f * escalaCelda * densidad
+                colorRelleno = ColorUtils.setAlphaComponent(color, if (cobrado) 60 else 125)
+                colorRellenoAbajo = ColorUtils.setAlphaComponent(color, if (cobrado) 26 else 60)
+                colorHueco = colorHuecoDe(ctx)
+                grosorBorde = 0f
             }
 
             // La máscara solo aporta su canal alfa: el color da igual,

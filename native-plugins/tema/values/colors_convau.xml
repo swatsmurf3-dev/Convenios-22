@@ -56,4 +56,38 @@
     <color name="cau_sol_on_surface">#FFFFFF</color>
     <color name="cau_sol_primary">#FF8A5C</color>
 
+
+    <!-- ══ ESCALERA DE SUPERFICIES · Material 3 ═══════════════════
+         Lo que M2 no tenía y es la mitad de por qué todo se veía en
+         el mismo plano.
+
+         En Material 3 una superficie no se separa con sombra: se
+         separa SUBIENDO DE TONO. Cinco escalones que se relacionan
+         entre sí, y cada componente escoge el suyo según su altura.
+         Un mosaico sobre el fondo deja de ser una caja con borde y
+         pasa a ser una superficie que de verdad está más arriba.
+
+         La escalera va calentándose al subir, porque el primario es
+         naranja: es lo que M3 llama elevación tonal — la luz de la
+         marca tiñendo lo que está más cerca.                         -->
+    <color name="cau_surface_container_lowest">#070908</color>
+    <color name="cau_surface_container_low">#121514</color>
+    <color name="cau_surface_container">#171B19</color>
+    <color name="cau_surface_container_high">#1F2422</color>
+    <color name="cau_surface_container_highest">#282E2B</color>
+
+    <!-- ══ CONTENEDORES DE COLOR · Material 3 ════════════════════
+         Cada color de estado gana una versión "contenedor": el mismo
+         tono, apagado, para usarse de FONDO con su texto encima. Es
+         lo que permite un chip o un botón tonal legible sin inventar
+         opacidades a mano en cada pantalla.                          -->
+    <color name="cau_primary_container">#4A2415</color>
+    <color name="cau_on_primary_container">#FFD8C6</color>
+    <color name="cau_secondary_container">#14304F</color>
+    <color name="cau_on_secondary_container">#CFE3FF</color>
+    <color name="cau_tertiary_container">#123D26</color>
+    <color name="cau_on_tertiary_container">#B8F5D2</color>
+    <color name="cau_error_container">#4A1717</color>
+    <color name="cau_on_error_container">#FFD4D4</color>
+
 </resources>

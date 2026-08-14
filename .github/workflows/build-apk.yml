@@ -242,25 +242,39 @@ jobs:
           # componente de Material que exija tema MaterialComponents
           # revienta ahí, no degrada.
           #
-          # Se cambia el ANCESTRO de AppTheme a MaterialComponents.
-          # Theme.MaterialComponents.* desciende de Theme.AppCompat.*,
-          # así que no se pierde nada: solo se agregan los atributos que
-          # Material espera encontrar. Esto cubre además el menú
-          # inferior y cualquier diálogo nativo que venga después.
+          # Se cambia el ANCESTRO de AppTheme a Material 3.
+          # Theme.Material3.* desciende de Theme.AppCompat.*, así que no
+          # se pierde nada: solo se agregan los atributos que Material
+          # espera encontrar. Cubre además el menú inferior y cualquier
+          # diálogo nativo que venga después.
+          #
+          # ── POR QUÉ TIENE QUE SER M3 Y NO M2 ──────────────────────
+          # Theme.ConvAU pasó a Theme.Material3.*, y con él el overlay
+          # del calendario, que ahora es ThemeOverlay.Material3.
+          # MaterialCalendar. Ese overlay se aplica sobre el tema de la
+          # Activity que ALOJA el diálogo — MainActivity — así que si
+          # AppTheme se quedara en M2, el calendario buscaría atributos
+          # de M3 en un tema que no los tiene y volvería a reventar
+          # exactamente igual que en el OPPO.
+          #
+          # Regla general: mezclar M2 y M3 en la misma app es donde
+          # viven los cierres raros. Una sola generación, o ninguna.
           _ruta_estilos = 'android/app/src/main/res/values/styles.xml'
           try:
               _s = open(_ruta_estilos, encoding='utf-8').read()
               _n = _s.replace('Theme.AppCompat.DayNight.NoActionBar',
-                              'Theme.MaterialComponents.DayNight.NoActionBar')
+                              'Theme.Material3.DayNight.NoActionBar')
+              # Si un build anterior ya lo había dejado en M2, se sube.
+              _n = _n.replace('Theme.MaterialComponents.DayNight.NoActionBar',
+                              'Theme.Material3.DayNight.NoActionBar')
               if _n != _s:
                   open(_ruta_estilos, 'w', encoding='utf-8').write(_n)
-                  print('AppTheme heredando de MaterialComponents: aplicado en',
-                        _s.count('Theme.AppCompat.DayNight.NoActionBar'), 'estilo(s)')
+                  print('AppTheme heredando de Material 3: aplicado')
               else:
-                  print('AppTheme heredando de MaterialComponents: ya estaba o el patrón cambió')
+                  print('AppTheme heredando de Material 3: ya estaba o el patrón cambió')
               print(open(_ruta_estilos, encoding='utf-8').read())
           except Exception as _e:
-              print('AppTheme heredando de MaterialComponents: omitido ->', _e)
+              print('AppTheme heredando de Material 3: omitido ->', _e)
 
           parchar(
               'android/app/src/main/res/values/styles.xml',

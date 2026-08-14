@@ -73,4 +73,24 @@
     <color name="cau_sol_on_surface">#FFFFFF</color>
     <color name="cau_sol_primary">#FF8A5C</color>
 
+
+    <!-- Escalera de superficies · Modo de alto contraste.
+         Arranca en negro puro y sube en pasos más grandes: con el sol
+         de frente, dos grises separados por tres puntos son el mismo
+         gris.                                                        -->
+    <color name="cau_surface_container_lowest">#000000</color>
+    <color name="cau_surface_container_low">#0A0A0A</color>
+    <color name="cau_surface_container">#101010</color>
+    <color name="cau_surface_container_high">#1C1C1C</color>
+    <color name="cau_surface_container_highest">#282828</color>
+
+    <color name="cau_primary_container">#5C2A15</color>
+    <color name="cau_on_primary_container">#FFE3D6</color>
+    <color name="cau_secondary_container">#173A60</color>
+    <color name="cau_on_secondary_container">#DDEBFF</color>
+    <color name="cau_tertiary_container">#154A2E</color>
+    <color name="cau_on_tertiary_container">#CFFFE2</color>
+    <color name="cau_error_container">#5C1C1C</color>
+    <color name="cau_on_error_container">#FFE0E0</color>
+
 </resources>

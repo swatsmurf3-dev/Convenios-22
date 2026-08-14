@@ -14,18 +14,69 @@
 -->
 <resources>
 
-    <style name="Theme.ConvAU" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/cau_primary</item>
-        <item name="colorPrimaryVariant">@color/cau_primary_variant</item>
-        <item name="colorOnPrimary">@color/cau_on_primary</item>
+    <!-- ══════════════════════════════════════════════════════════
+         MATERIAL 3
+         ══════════════════════════════════════════════════════════
+         Antes: Theme.MaterialComponents (Material 2).
 
-        <item name="android:colorBackground">@color/cau_background</item>
-        <item name="colorSurface">@color/cau_surface</item>
-        <item name="colorOnSurface">@color/cau_on_surface</item>
-        <item name="colorOnBackground">@color/cau_on_background</item>
+         M2 tiene tres superficies planas —fondo, surface, variant— y
+         nada más. Todo aterriza al mismo plano y la única forma de
+         separar algo es dibujarle un borde a mano. Eso es lo que hacía
+         que los mosaicos se vieran como cajas.
+
+         M3 trae tres sistemas que M2 no tiene:
+           · ELEVACIÓN TONAL — cinco superficies que suben de tono en
+             vez de proyectar sombra.
+           · SISTEMA DE FORMAS — tokens de esquina y morfología al
+             pulsar.
+           · CAPAS DE ESTADO — opacidades definidas para reposo, foco,
+             pulsado y arrastre, iguales en toda la app.
+
+         colorPrimaryVariant NO existe en M3: se reemplaza por el par
+         primaryContainer / onPrimaryContainer, que es el mecanismo
+         equivalente y además tiene contraste garantizado.
+
+         El radio de 10dp de los botones se conserva a propósito. M3
+         los trae en forma de pastilla por defecto, y eso le habría
+         cambiado la cara a toda la app de golpe.                      -->
+    <style name="Theme.ConvAU" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/cau_primary</item>
+        <item name="colorOnPrimary">@color/cau_on_primary</item>
+        <item name="colorPrimaryContainer">@color/cau_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/cau_on_primary_container</item>
 
         <item name="colorSecondary">@color/cau_info</item>
+        <item name="colorOnSecondary">@color/cau_on_info</item>
+        <item name="colorSecondaryContainer">@color/cau_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/cau_on_secondary_container</item>
+
+        <item name="colorTertiary">@color/cau_exito</item>
+        <item name="colorOnTertiary">@color/cau_on_exito</item>
+        <item name="colorTertiaryContainer">@color/cau_tertiary_container</item>
+        <item name="colorOnTertiaryContainer">@color/cau_on_tertiary_container</item>
+
         <item name="colorError">@color/cau_peligro</item>
+        <item name="colorOnError">@color/cau_on_peligro</item>
+        <item name="colorErrorContainer">@color/cau_error_container</item>
+        <item name="colorOnErrorContainer">@color/cau_on_error_container</item>
+
+        <item name="android:colorBackground">@color/cau_background</item>
+        <item name="colorOnBackground">@color/cau_on_background</item>
+        <item name="colorSurface">@color/cau_surface</item>
+        <item name="colorOnSurface">@color/cau_on_surface</item>
+        <item name="colorSurfaceVariant">@color/cau_surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/cau_on_surface_muted</item>
+
+        <!-- La escalera. Cada componente escoge su escalón según su
+             altura, sin que nadie pinte un borde a mano. -->
+        <item name="colorSurfaceContainerLowest">@color/cau_surface_container_lowest</item>
+        <item name="colorSurfaceContainerLow">@color/cau_surface_container_low</item>
+        <item name="colorSurfaceContainer">@color/cau_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/cau_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/cau_surface_container_highest</item>
+
+        <item name="colorOutline">@color/cau_outline</item>
+        <item name="colorOutlineVariant">@color/cau_outline_variant</item>
 
         <item name="android:navigationBarColor">@color/cau_background</item>
         <item name="android:windowLightNavigationBar">false</item>
@@ -42,6 +93,22 @@
         <item name="textAppearanceButton">@style/TextAppearance.ConvAU.LabelLarge</item>
         <item name="textAppearanceCaption">@style/TextAppearance.ConvAU.LabelMedium</item>
         <item name="textAppearanceOverline">@style/TextAppearance.ConvAU.LabelSmall</item>
+
+        <!-- Los mismos estilos, con los nombres que M3 sí consulta.
+             Los de arriba se quedan porque varios componentes de M2
+             siguen leyéndolos, y sobra tenerlos: son la misma escala
+             apuntada dos veces, no dos escalas. -->
+        <item name="textAppearanceDisplaySmall">@style/TextAppearance.ConvAU.DisplaySmall</item>
+        <item name="textAppearanceHeadlineMedium">@style/TextAppearance.ConvAU.HeadlineMedium</item>
+        <item name="textAppearanceHeadlineSmall">@style/TextAppearance.ConvAU.HeadlineSmall</item>
+        <item name="textAppearanceTitleMedium">@style/TextAppearance.ConvAU.TitleMedium</item>
+        <item name="textAppearanceTitleSmall">@style/TextAppearance.ConvAU.TitleSmall</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.ConvAU.BodyLarge</item>
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.ConvAU.BodyMedium</item>
+        <item name="textAppearanceBodySmall">@style/TextAppearance.ConvAU.LabelMedium</item>
+        <item name="textAppearanceLabelLarge">@style/TextAppearance.ConvAU.LabelLarge</item>
+        <item name="textAppearanceLabelMedium">@style/TextAppearance.ConvAU.LabelMedium</item>
+        <item name="textAppearanceLabelSmall">@style/TextAppearance.ConvAU.LabelSmall</item>
     </style>
 
     <!-- Aplicar con: ContextThemeWrapper(base, R.style.ThemeOverlay_ConvAU_Sol) -->
@@ -56,37 +123,37 @@
     <!-- Jerarquía de botones §5 — la misma acción nunca cambia de tipo entre pantallas -->
 
     <!-- Filled: la acción que avanza el trabajo. Una sola por pantalla. -->
-    <style name="Widget.ConvAU.Button.Filled" parent="Widget.MaterialComponents.Button">
+    <style name="Widget.ConvAU.Button.Filled" parent="Widget.Material3.Button">
         <item name="backgroundTint">@color/cau_primary</item>
         <item name="android:textColor">@color/cau_on_primary</item>
         <item name="cornerRadius">10dp</item>
     </style>
 
     <!-- Filled tonal: acción principal que se repite dentro de una lista (Cobrar, Visitado). -->
-    <style name="Widget.ConvAU.Button.Tonal" parent="Widget.MaterialComponents.Button.UnelevatedButton">
+    <style name="Widget.ConvAU.Button.Tonal" parent="Widget.Material3.Button.TonalButton">
         <item name="backgroundTint">@color/cau_exito</item>
         <item name="android:textColor">@color/cau_on_exito</item>
         <item name="cornerRadius">10dp</item>
     </style>
 
     <!-- Outlined: secundaria (Elegir en mapa, Llamar, Regenerar). -->
-    <style name="Widget.ConvAU.Button.Outlined" parent="Widget.MaterialComponents.Button.OutlinedButton">
+    <style name="Widget.ConvAU.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
         <item name="strokeColor">@color/cau_outline_variant</item>
         <item name="android:textColor">@color/cau_on_surface</item>
         <item name="cornerRadius">10dp</item>
     </style>
 
     <!-- Texto: terciaria, sin consecuencia (Limpiar, Cancelar, Volver). -->
-    <style name="Widget.ConvAU.Button.Texto" parent="Widget.MaterialComponents.Button.TextButton">
+    <style name="Widget.ConvAU.Button.Texto" parent="Widget.Material3.Button.TextButton">
         <item name="android:textColor">@color/cau_on_surface_muted</item>
     </style>
 
     <!-- Destructiva: SIEMPRE con diálogo de confirmación antes de ejecutar. -->
-    <style name="Widget.ConvAU.Button.Destructivo" parent="Widget.MaterialComponents.Button.TextButton">
+    <style name="Widget.ConvAU.Button.Destructivo" parent="Widget.Material3.Button.TextButton">
         <item name="android:textColor">@color/cau_peligro</item>
     </style>
 
-    <style name="Widget.ConvAU.TextInputLayout" parent="Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+    <style name="Widget.ConvAU.TextInputLayout" parent="Widget.Material3.TextInputLayout.OutlinedBox">
         <item name="boxStrokeColor">@color/cau_outline_variant</item>
         <item name="hintTextColor">@color/cau_on_surface_muted</item>
         <item name="boxCornerRadiusTopStart">10dp</item>
@@ -113,7 +180,7 @@
          corrección puntual; el parche de styles.xml en el CI cubre
          además cualquier otro componente de Material que se muestre
          desde MainActivity. -->
-    <style name="ThemeOverlay.ConvAU.Calendario" parent="ThemeOverlay.MaterialComponents.MaterialCalendar">
+    <style name="ThemeOverlay.ConvAU.Calendario" parent="ThemeOverlay.Material3.MaterialCalendar">
         <item name="colorPrimary">@color/cau_primary</item>
         <item name="colorOnPrimary">@color/cau_on_primary</item>
         <item name="colorSurface">@color/cau_surface</item>

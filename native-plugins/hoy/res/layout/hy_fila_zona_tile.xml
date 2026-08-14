@@ -53,9 +53,10 @@
             android:layout_weight="1"
             android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
             android:textColor="@color/cau_on_surface"
-            android:maxLines="1"
+            android:maxLines="2"
+            android:lineSpacingExtra="-1sp"
             android:ellipsize="end"
-            tools:text="Árbol Grande" />
+            tools:text="Ampliación Unidad Nacional" />
 
         <TextView
             android:id="@+id/hyTilePendientes"
