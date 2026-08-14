@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Fondo de cada fila repetida de la lista de Ruta. Radio menor que
-     rt_bg_hoja/lg_bg_boleto (12dp vs 22dp) — es un elemento de lista
-     que se repite muchas veces, no una tarjeta destacada única. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/cau_surface_variant" />
-    <corners android:radius="12dp" />
-</shape>
