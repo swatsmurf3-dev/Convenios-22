@@ -8,7 +8,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import org.json.JSONArray
@@ -521,10 +520,14 @@ class HoyAdapter(
                 // cada cobro reconstruiría treinta vistas y la
                 // animación de reacomodo se vería como un parpadeo.
                 while (p.childCount > fila.clientes.size) {
+                    val sobra = p.getChildAt(p.childCount - 1)
+                    MovimientoCelda.olvidar(sobra)
                     p.removeViewAt(p.childCount - 1)
                 }
                 while (p.childCount < fila.clientes.size) {
-                    p.addView(inf.inflate(R.layout.hy_celda_panal, p, false))
+                    val nueva = inf.inflate(R.layout.hy_celda_panal, p, false)
+                    MovimientoCelda.prepararTacto(nueva)
+                    p.addView(nueva)
                 }
 
                 for (i in fila.clientes.indices) {
@@ -534,19 +537,11 @@ class HoyAdapter(
                     val cobrado = estado == "cobrado"
                     val col = ContextCompat.getColor(ctx, colorDeTipo(estado))
 
-                    // Fondo hexagonal. Se reaprovecha el HexDrawable ya
-                    // puesto si lo hay: crear uno nuevo por celda en
-                    // cada repintado tira basura al recolector treinta
-                    // veces por cobro.
-                    val hex = (celda.background as? HexDrawable) ?: HexDrawable().also {
-                        it.grosorBorde = 1f * ctx.resources.displayMetrics.density
-                        celda.background = it
-                    }
-                    // Relleno tenue del color de estado, borde del color
-                    // completo: el hexágono se lee como una pieza, no
-                    // como un bloque sólido que apagaría el texto.
-                    hex.colorRelleno = ColorUtils.setAlphaComponent(col, if (cobrado) 28 else 38)
-                    hex.colorBorde = ColorUtils.setAlphaComponent(col, if (cobrado) 90 else 255)
+                    // Fondo hexagonal con degradado y onda recortada a
+                    // la silueta, más contorno para que la elevación
+                    // proyecte una sombra hexagonal y no la de la caja.
+                    celda.background = HexDrawable.fondoDeCelda(ctx, col, cobrado)
+                    HexDrawable.aplicarContorno(celda, if (cobrado) 0f else 2f)
 
                     val apellido = celda.findViewById<TextView>(R.id.hyHexApellido)
                     val monto = celda.findViewById<TextView>(R.id.hyHexMonto)
@@ -571,10 +566,15 @@ class HoyAdapter(
                     pie.text = pieTxt
                     pie.visibility = if (pieTxt.isBlank()) View.GONE else View.VISIBLE
 
-                    celda.alpha = if (cobrado) 0.4f else 1f
-
                     val id = d.optString("clienteId", "")
                     celda.setOnClickListener { onFicha(id) }
+
+                    // La opacidad la fija entrar(), no esta línea: la
+                    // animación de entrada termina en alpha 1 y borraría
+                    // cualquier atenuado puesto antes. Un cliente ya
+                    // cobrado quedaría igual de encendido que los que
+                    // faltan, que es justo lo contrario de lo que dice.
+                    MovimientoCelda.entrar(celda, i, if (cobrado) 0.45f else 1f)
                 }
             }
 

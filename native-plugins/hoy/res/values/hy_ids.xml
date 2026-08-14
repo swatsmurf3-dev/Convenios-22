@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  IDs sin vista.
+
+  setTag(int, Object) exige una clave que sea un id de recurso: con un
+  entero cualquiera Android lanza IllegalArgumentException en tiempo de
+  ejecución ("The key must be an application-specific resource id").
+  Se declara aquí para que exista en R sin pertenecer a ningún layout.
+-->
+<resources>
+    <item name="hyHexAnimada" type="id" />
+</resources>

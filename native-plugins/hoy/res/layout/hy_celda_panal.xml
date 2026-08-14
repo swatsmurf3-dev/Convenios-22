@@ -54,6 +54,8 @@
         android:textSize="20sp"
         android:textColor="@color/cau_primary"
         android:maxLines="1"
+        android:includeFontPadding="false"
+        android:fontFeatureSettings="tnum"
         tools:text="$420" />
 
     <TextView
