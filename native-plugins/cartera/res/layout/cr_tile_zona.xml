@@ -19,7 +19,7 @@
     android:layout_height="wrap_content"
     android:layout_margin="5dp"
     android:minHeight="80dp"
-    android:background="@drawable/rt_bg_fila"
+    android:background="@drawable/cr_bg_fila"
     android:padding="13dp"
     android:clickable="true"
     android:focusable="true"

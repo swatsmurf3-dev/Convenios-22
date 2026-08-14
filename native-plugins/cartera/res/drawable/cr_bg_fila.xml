@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Fondo de cada fila repetida de las listas de Cartera.
+
+  Radio de 12dp, menor que el de una tarjeta destacada: es un elemento
+  que se repite muchas veces, no una pieza única.
+
+  ── VENÍA DE RUTA, Y ESO LA CASI MATA ────────────────────────────
+  Antes se llamaba rt_bg_fila y vivía en native-plugins/ruta/. Cartera
+  la reusaba sin más, así que al borrar la pantalla de Ruta en la v187
+  se llevó por delante un fondo que usaban tres layouts de Cartera.
+
+  Lo cazó el paso "Verificar que no falte ningún recurso referenciado"
+  del CI, no yo: mi comprobación cruzaba las referencias de Kotlin
+  (R.drawable.*) pero NO las de un XML a otro (@drawable/*).
+
+  Ahora vive donde se usa y lleva el prefijo de su plugin. Cada pieza
+  nativa se lleva lo suyo, y borrar una no puede desangrar a otra.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/cau_surface_variant" />
+    <corners android:radius="12dp" />
+</shape>

@@ -46,7 +46,7 @@
         android:elevation="4dp"
         app:titleTextColor="@color/cau_on_surface"
         app:title="Cartera"
-        app:navigationIcon="@drawable/rt_ic_atras"
+        app:navigationIcon="@drawable/cr_ic_atras"
         app:layout_constraintTop_toTopOf="parent" />
 
     <!-- Franja de sin conexión — mismo patrón que las 2 pantallas
@@ -313,7 +313,7 @@
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:src="@drawable/rt_ic_atras"
+                    android:src="@drawable/cr_ic_atras"
                     app:tint="@color/cau_on_surface"
                     android:contentDescription="Volver a zonas" />
 

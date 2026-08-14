@@ -13,7 +13,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/rt_bg_fila"
+    android:background="@drawable/cr_bg_fila"
     android:layout_marginBottom="8dp"
     android:paddingHorizontal="14dp"
     android:paddingVertical="14dp"

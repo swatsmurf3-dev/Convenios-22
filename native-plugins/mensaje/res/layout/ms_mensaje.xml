@@ -40,7 +40,7 @@
             android:id="@+id/msToolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
-            app:navigationIcon="@drawable/rt_ic_atras"
+            app:navigationIcon="@drawable/ms_ic_atras"
             app:title="Mensaje"
             app:titleTextColor="@color/cau_on_surface"
             android:background="@android:color/transparent" />

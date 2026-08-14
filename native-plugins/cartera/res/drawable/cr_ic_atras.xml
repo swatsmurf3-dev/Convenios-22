@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Ícono "atrás" (arrow_back), path estándar de Material Icons.
+  Copia propia de Cartera: antes era rt_ic_atras y vino de Ruta, que ya
+  no existe. Mensaje tiene la suya en ms_ic_atras por la misma razón.
+
+  Duplicar diez líneas de vector es más barato que una dependencia
+  cruzada entre plugins: así borrar una pantalla nunca rompe otra.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="@color/cau_on_surface">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z" />
+</vector>
