@@ -181,30 +181,9 @@
              (issue #1365): sin esto, el PRIMER toque de un botón puede
              no disparar addOnButtonCheckedListener — ver el comentario
              completo en CarteraSheet.kt/configurarModoToggle(). -->
-        <com.google.android.material.button.MaterialButtonToggleGroup
-            android:id="@+id/crModoToggle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            app:checkedButton="@id/crBtnModoUrgencia"
-            app:singleSelection="true"
-            app:selectionRequired="true">
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/crBtnModoUrgencia"
-                style="@style/Widget.ConvAU.Button.Outlined"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Por urgencia"
-                android:checked="true" />
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/crBtnModoZona"
-                style="@style/Widget.ConvAU.Button.Outlined"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Por zona" />
-        </com.google.android.material.button.MaterialButtonToggleGroup>
+        <!-- El selector "Por urgencia / Por zona" se retiró: Cartera es el
+             mapa. Dos formas de ver lo mismo obligaban a elegir antes de
+             empezar, y una de las dos siempre sobraba. -->
 
         <!-- Búsqueda + filtros — comparten estado entre los 2 modos,
              ver CarteraSheet.kt.

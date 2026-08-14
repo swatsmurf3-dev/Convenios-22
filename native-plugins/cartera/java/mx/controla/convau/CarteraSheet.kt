@@ -4,6 +4,7 @@ import android.app.AlertDialog
 import android.os.Bundle
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -11,7 +12,6 @@ import androidx.recyclerview.widget.RecyclerView
 import com.getcapacitor.JSObject
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipDrawable
 import com.google.android.material.chip.ChipGroup
@@ -144,7 +144,6 @@ class CarteraSheet : AppCompatActivity() {
     }
 
     private lateinit var toolbar: MaterialToolbar
-    private lateinit var modoToggle: MaterialButtonToggleGroup
     private lateinit var listaUrgencia: RecyclerView
     private lateinit var adaptadorUrgencia: CarteraListaAdapter
     private lateinit var mosaicoZonas: RecyclerView
@@ -158,7 +157,19 @@ class CarteraSheet : AppCompatActivity() {
      *  se pierde al cerrar la pantalla. */
     private val zonasAbiertas = mutableSetOf<String>()
 
-    private var modoActual = "urgencia"
+    /**
+     * SE FUE EL SELECTOR "Por urgencia / Por zona".
+     *
+     * Cartera es el mapa. Dos formas de ver lo mismo obligaban a elegir
+     * antes de empezar, y una de las dos siempre estaba de más — que es
+     * justo de lo que se quejó García: miles de opciones.
+     *
+     * El campo se queda fijo en "zona" en vez de borrarlo de golpe: lo
+     * consultan la visibilidad, el estado vacío y el contrato con JS. Un
+     * solo sitio decide, y el camino de urgencia sigue vivo abajo por si
+     * hubiera que devolverlo.
+     */
+    private val modoActual = "zona"
     private var zonaActivaEnModoZona: String? = null
 
     /** Estado actual, actualizado por aplicarActualizacion() — la
@@ -226,7 +237,7 @@ class CarteraSheet : AppCompatActivity() {
         toolbar = findViewById(R.id.crToolbar)
         toolbar.setNavigationOnClickListener { finish() }
 
-        configurarModoToggle()
+        // configurarModoToggle() se fue con el selector.
         configurarBusqueda()
         configurarFiltros()
         configurarListaUrgencia()
@@ -252,8 +263,7 @@ class CarteraSheet : AppCompatActivity() {
         // Ajustes hoy) — si se ve mal en campo, revisar aquí primero.
         val modoInicial = intent.getStringExtra(EXTRA_MODO_INICIAL)
         if (modoInicial == "zona") {
-            modoToggle.check(R.id.crBtnModoZona)
-            modoActual = "zona"
+            // (el modo ya siempre es zona)
         }
 
         // Los datos ya no vienen del Intent (ver datosPendientes arriba: con
@@ -283,21 +293,9 @@ class CarteraSheet : AppCompatActivity() {
 
     // ═══ CONFIGURACIÓN INICIAL DE VISTAS ═══
 
-    private fun configurarModoToggle() {
-        modoToggle = findViewById(R.id.crModoToggle)
-        modoToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
-            if (!isChecked) return@addOnButtonCheckedListener
-            modoActual = if (checkedId == R.id.crBtnModoZona) "zona" else "urgencia"
-            actualizarVisibilidadPorModo()
-        }
-        // CORREGIDO en el XML: se agregó app:checkedButton a nivel del
-        // MaterialButtonToggleGroup (no solo android:checked en el
-        // hijo, que no es equivalente) — solución documentada
-        // oficialmente para un bug real y confirmado del propio
-        // repositorio de material-components-android (issue #1365):
-        // sin app:checkedButton, el PRIMER toque de un botón puede no
-        // disparar addOnButtonCheckedListener.
-    }
+    // configurarModoToggle() se eliminó junto con el selector: asignaba
+    // modoActual, que ahora es un val fijo en "zona".
+
 
     private fun configurarBusqueda() {
         val campo = findViewById<TextInputEditText>(R.id.crBusqueda)
@@ -442,6 +440,21 @@ class CarteraSheet : AppCompatActivity() {
             gruposZonaActuales.firstOrNull { it.zonaKey == clave }?.let { abrirZona(it) }
         }
 
+        // ATRÁS DENTRO DE UNA ZONA VUELVE AL MAPA, no cierra Cartera.
+        //
+        // Faltaba, y dejaba atrapado: al entrar a una colonia desde el
+        // mapa, el botón físico —que es el que se aprieta por instinto—
+        // cerraba la pantalla entera y había que volver a navegar desde
+        // Hoy. El botón de la cabecera sí funcionaba, pero nadie lo
+        // busca teniendo el del sistema debajo del pulgar.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (zonaActivaEnModoZona != null) { volverAMosaico(); return }
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+            }
+        })
+
         findViewById<android.widget.ImageButton>(R.id.crBtnVolverZonas).setOnClickListener {
             volverAMosaico()
         }
@@ -575,24 +588,25 @@ class CarteraSheet : AppCompatActivity() {
     // ═══ NAVEGACIÓN DE MODO Y ZONA ═══
 
     private fun actualizarVisibilidadPorModo() {
-        val esUrgencia = modoActual == "urgencia"
-        listaUrgencia.visibility = if (esUrgencia) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.crModoZonaContenedor).visibility = if (esUrgencia) View.GONE else View.VISIBLE
+        // Cartera es el mapa: el contenedor de zonas está siempre visible
+        // y la lista por urgencia ya no se muestra. El RecyclerView de
+        // urgencia se conserva enlazado —no borrado— porque el camino
+        // sigue completo abajo por si hubiera que devolverlo, y un
+        // findViewById que devuelve null revienta en el arranque.
+        listaUrgencia.visibility = View.GONE
+        findViewById<View>(R.id.crModoZonaContenedor).visibility = View.VISIBLE
 
         val vacio = findViewById<View>(R.id.crVacio)
-        val hayContenido = if (esUrgencia) {
-            gruposUrgenciaActuales.any { it.clientes.isNotEmpty() }
-        } else if (zonaActivaEnModoZona != null) {
-            true // el mosaico decide su propio vacío; una zona abierta siempre tiene algo o ya se habría regresado
+        val hayContenido = if (zonaActivaEnModoZona != null) {
+            // Una zona abierta siempre tiene algo, o ya se habría vuelto.
+            true
         } else {
-            // Antes bastaba con que hubiera zonas. Ya no: el mapa manda
-            // SIEMPRE el catálogo completo —incluidas las que el filtro
-            // dejó sin clientes— así que gruposZonaActuales nunca está
-            // vacío y el cartel de "no hay nada" no salía nunca.
+            // No basta con que HAYA zonas: el mapa recibe siempre el
+            // catálogo completo, incluidas las que el filtro dejó sin
+            // clientes, así que la lista nunca está vacía.
             gruposZonaActuales.any { it.clientes.isNotEmpty() }
         }
         vacio.visibility = if (hayContenido) View.GONE else View.VISIBLE
-        listaUrgencia.visibility = if (esUrgencia && hayContenido) View.VISIBLE else View.GONE
     }
 
     /**
