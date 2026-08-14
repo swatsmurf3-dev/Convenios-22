@@ -6350,12 +6350,29 @@ function _hoyZonasAJson(arr, hacerBoleto){
     // Lo único que de verdad ya no requiere visita es lo COBRADO hoy.
     const pendientes = boletos.filter(b=>b.estado!=='cobrado');
     const suma = pendientes.reduce((s,b)=>s + (b.montoNum||0), 0);
+
+    // RESUMEN DEL MOSAICO — el renglón de abajo, que nunca queda vacío.
+    //
+    // En la captura del 14-ago la mayoría de los mosaicos tenían ese
+    // hueco en blanco: son zonas de puros clientes de ruta, y la ruta no
+    // trae monto, así que no había nada que poner. Doce tarjetas con un
+    // agujero abajo parecían rotas, no vacías.
+    //
+    // Si hay dinero, manda el dinero. Si no, se dice DE QUÉ está hecha
+    // la zona, que es el dato que en ese caso decide si vale la pena ir.
+    const nRuta = pendientes.filter(b=>b.estado==='ruta').length;
+    const nVenc = pendientes.filter(b=>b.estado==='vencido').length;
+    const resumenTxt = suma>0 ? fmt(suma)
+      : nRuta ? `${nRuta} de ruta`
+      : nVenc ? `${nVenc} vencido${nVenc>1?'s':''}`
+      : '';
     return {
       zonaKey: key,
       zona,
       totalClientes: boletos.length,
       pendientes: pendientes.length,
       montoPendienteTxt: suma>0 ? fmt(suma) : '',
+      resumenTxt,
       clientes: boletos
     };
   });
@@ -6404,10 +6421,21 @@ function _hoyContratoNativo(){
   const pendShow=pendientes.filter(match), cobShow=cobrados.filter(match),
         rutShow=rutas.filter(match), venShow=vencidos.filter(match);
 
+  // EL MARCADOR CUENTA LO MISMO QUE EL TABLERO.
+  //
+  // La captura del 14-ago decía "0/2" arriba mientras los mosaicos
+  // sumaban treinta y cinco clientes. No era un error de suma: eran dos
+  // universos distintos. El marcador contaba solo "Por cobrar hoy" —sin
+  // ruta, sin vencidos— y el tablero cuenta todo lo que hay que ir a
+  // ver, que es lo correcto ahora que las zonas los incluyen.
+  //
+  // Dos números que dicen lo mismo y no coinciden son peores que no
+  // tener el número: el gestor deja de creerle a los dos.
+  const porVisitar = pendientes.length + rutas.length + vencidos.length;
   const recaudado=cobrados.reduce((s,c)=>
     s+getHist(c).filter(h=>h.fecha===fechaHoyStr).reduce((a,h)=>a+(h.monto||0),0),0);
 
-  const meta=pendientes.length+cobrados.length;
+  const meta=porVisitar+cobrados.length;
   const pct=meta>0?Math.round(cobrados.length/meta*100):0;
 
   // Aviso de retraso: mismo criterio de siempre, contra la ventana de
@@ -6435,7 +6463,7 @@ function _hoyContratoNativo(){
     diaNombre: DIAS_ES[dowHoy],
     fechaCompleta: `${ahora.getDate()} de ${MESES_ES[ahora.getMonth()]} de ${ahora.getFullYear()}`,
     cobrados: cobrados.length,
-    pendientes: pendientes.length,
+    pendientes: porVisitar,
     recaudadoTxt: fmt(recaudado),
     pct, aviso
   };

@@ -26,7 +26,7 @@
     android:id="@+id/hyTileRaiz"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:minHeight="86dp"
+    android:minHeight="72dp"
     android:orientation="vertical"
     android:background="@drawable/hy_bg_fila"
     android:paddingHorizontal="9dp"
@@ -77,11 +77,14 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="7dp" />
 
+    <!-- Separador elástico. Baja de 5dp a 3dp junto con el minHeight:
+         con zonas de uno o dos clientes el panalito es un solo renglón,
+         y lo que sobraba se veía como un agujero en la tarjeta. -->
     <View
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:minHeight="5dp" />
+        android:minHeight="3dp" />
 
     <TextView
         android:id="@+id/hyTileMonto"

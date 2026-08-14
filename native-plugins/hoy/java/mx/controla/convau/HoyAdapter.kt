@@ -104,6 +104,7 @@ class HoyAdapter(
             val pendientes: Int,
             val total: Int,
             val montoTxt: String,
+            val resumenTxt: String,
             val estados: List<String>
         ) : Fila()
 
@@ -226,6 +227,7 @@ class HoyAdapter(
                     (zona.optJSONArray("clientes") ?: JSONArray()).length()
                 )
                 val monto = zona.optString("montoPendienteTxt", "")
+                val resumen = zona.optString("resumenTxt", "")
 
                 val arr = zona.optJSONArray("clientes") ?: JSONArray()
                 val estados = ArrayList<String>(arr.length())
@@ -235,7 +237,7 @@ class HoyAdapter(
 
                 val previo = vistas[clave]
                 vistas[clave] = if (previo == null) {
-                    Fila.Tile(clave, nombre, pend, tot, monto, estados)
+                    Fila.Tile(clave, nombre, pend, tot, monto, resumen, estados)
                 } else {
                     // Misma zona en otra sección: se suman los conteos.
                     // El monto NO se suma aquí —sería aritmética sobre
@@ -247,6 +249,7 @@ class HoyAdapter(
                         previo.pendientes + pend,
                         previo.total + tot,
                         if (previo.montoTxt.isNotBlank()) previo.montoTxt else monto,
+                        if (previo.resumenTxt.isNotBlank()) previo.resumenTxt else resumen,
                         previo.estados + estados
                     )
                 }
@@ -625,7 +628,18 @@ class HoyAdapter(
                     apellido.textSize = 9f + 2.5f * escala
                     monto.setTextColor(col)
 
-                    val pieTxt = d.optString("meta", "")
+                    // EL PIE. Antes traía `meta`, que empieza por el
+                    // número de cliente: veinte dígitos en un hueco de
+                    // ~46dp salían como "#010108624…" — un recorte que
+                    // no identifica a nadie y encima ensucia la celda.
+                    //
+                    // Aquí solo cabe un dato y tiene que ser accionable.
+                    // Se queda el atraso —"3 atrás"— que es lo único del
+                    // pie que cambia la decisión de a quién ir primero.
+                    // El número completo está en la ficha, a un toque.
+                    val meta = d.optString("meta", "")
+                    val pieTxt = Regex("(\\d+)\\s+cuotas?\\s+atrás").find(meta)
+                        ?.let { "${it.groupValues[1]} atrás" } ?: ""
                     pie.text = pieTxt
                     pie.visibility = if (pieTxt.isBlank()) View.GONE else View.VISIBLE
 
@@ -659,7 +673,10 @@ class HoyAdapter(
                 h.pendientes.setTextColor(
                     ContextCompat.getColor(ctx, if (listo) R.color.cau_exito else R.color.cau_primary)
                 )
-                h.monto.text = if (listo) "listo" else fila.montoTxt
+                // Nunca vacío: dinero si lo hay, y si no, de qué está
+                // hecha la zona. Un mosaico con un hueco abajo parece
+                // roto, no vacío.
+                h.monto.text = if (listo) "listo" else fila.resumenTxt
                 h.raiz.alpha = if (listo) 0.45f else 1f
 
                 // LA HUELLA. Un punto por cliente, del color de su
