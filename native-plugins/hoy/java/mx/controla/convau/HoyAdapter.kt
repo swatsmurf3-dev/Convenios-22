@@ -91,13 +91,20 @@ class HoyAdapter(
         data class Vacio(val icono: String, val titulo: String, val detalle: String) : Fila()
         data class Mas(val texto: String) : Fila()
 
-        /** Mosaico de zona — primer nivel del tablero. */
+        /**
+         * Racimo de zona — primer nivel del tablero.
+         *
+         * `estados` lleva el estado de CADA cliente en orden, que es lo
+         * que dibuja la huella de puntos. Con eso el mosaico deja de ser
+         * un número y pasa a tener forma.
+         */
         data class Tile(
             val clave: String,
             val nombre: String,
             val pendientes: Int,
             val total: Int,
-            val montoTxt: String
+            val montoTxt: String,
+            val estados: List<String>
         ) : Fila()
 
         /** Barra de regreso — encabezado del segundo nivel. */
@@ -220,9 +227,15 @@ class HoyAdapter(
                 )
                 val monto = zona.optString("montoPendienteTxt", "")
 
+                val arr = zona.optJSONArray("clientes") ?: JSONArray()
+                val estados = ArrayList<String>(arr.length())
+                for (c in 0 until arr.length()) {
+                    estados.add(arr.optJSONObject(c)?.optString("estado", "pendiente") ?: "pendiente")
+                }
+
                 val previo = vistas[clave]
                 vistas[clave] = if (previo == null) {
-                    Fila.Tile(clave, nombre, pend, tot, monto)
+                    Fila.Tile(clave, nombre, pend, tot, monto, estados)
                 } else {
                     // Misma zona en otra sección: se suman los conteos.
                     // El monto NO se suma aquí —sería aritmética sobre
@@ -233,7 +246,8 @@ class HoyAdapter(
                         previo.nombre,
                         previo.pendientes + pend,
                         previo.total + tot,
-                        if (previo.montoTxt.isNotBlank()) previo.montoTxt else monto
+                        if (previo.montoTxt.isNotBlank()) previo.montoTxt else monto,
+                        previo.estados + estados
                     )
                 }
             }
@@ -373,8 +387,7 @@ class HoyAdapter(
         val nombre: TextView = v.findViewById(R.id.hyTileNombre)
         val pendientes: TextView = v.findViewById(R.id.hyTilePendientes)
         val monto: TextView = v.findViewById(R.id.hyTileMonto)
-        val barra: View = v.findViewById(R.id.hyTileBarra)
-        val barraResto: View = v.findViewById(R.id.hyTileBarraResto)
+        val puntos: PuntosZonaView = v.findViewById(R.id.hyTilePuntos)
     }
 
     class VhBarra(v: View) : RecyclerView.ViewHolder(v) {
@@ -530,6 +543,36 @@ class HoyAdapter(
                     p.addView(nueva)
                 }
 
+                // EL TAMAÑO DICE EL MONTO.
+                //
+                // Todas las celdas iguales eran treinta hexágonos
+                // idénticos: una retícula perfecta donde un cliente de
+                // $640 se ve igual que uno de $290. Escalando por monto,
+                // la deuda grande la encuentra el ojo antes de leer una
+                // cifra, y el panal deja de parecer papel cuadriculado.
+                //
+                // Se mide contra el MÁXIMO DE ESTA ZONA, no contra un
+                // tope fijo: en una colonia de cuotas chicas el mayor
+                // sigue viéndose grande, que es lo que importa cuando
+                // estás parado en esa colonia.
+                // Se normaliza entre el MENOR y el MAYOR de la zona,
+                // no entre cero y el mayor. Midiendo contra cero, unas
+                // cuotas de $290 a $640 dan escalas de 0.86 a 1.00: una
+                // diferencia de doce píxeles que no ve nadie. Contra el
+                // rango real dan de 0.72 a 1.00, y ahí sí se distingue
+                // el cliente gordo desde el otro lado de la pantalla.
+                var maxMonto = 0
+                var minMonto = Int.MAX_VALUE
+                for (c in fila.clientes) {
+                    val m = c.optInt("montoNum", 0)
+                    if (m > 0) {
+                        maxMonto = maxOf(maxMonto, m)
+                        minMonto = minOf(minMonto, m)
+                    }
+                }
+                if (minMonto == Int.MAX_VALUE) minMonto = 0
+                val rango = maxMonto - minMonto
+
                 for (i in fila.clientes.indices) {
                     val d = fila.clientes[i]
                     val celda = p.getChildAt(i)
@@ -537,11 +580,26 @@ class HoyAdapter(
                     val cobrado = estado == "cobrado"
                     val col = ContextCompat.getColor(ctx, colorDeTipo(estado))
 
+                    // Piso de 0.74: por debajo de eso el nombre deja de
+                    // caber entre los cortes diagonales. Sin monto —los
+                    // de ruta— se usa un tamaño medio, ni el más grande
+                    // ni el más chico: no tienen deuda que comparar.
+                    val monto0 = d.optInt("montoNum", 0)
+                    val escala = when {
+                        // Todos iguales, o zona sin montos: no hay nada
+                        // que comparar, así que nada que escalar.
+                        maxMonto <= 0 || rango <= 0 -> 1f
+                        // Los de ruta no traen deuda que medir: tamaño
+                        // intermedio, ni el mayor ni el menor.
+                        monto0 <= 0 -> 0.84f
+                        else -> 0.72f + 0.28f * ((monto0 - minMonto).toFloat() / rango)
+                    }
+
                     // Fondo hexagonal con degradado y onda recortada a
                     // la silueta, más contorno para que la elevación
                     // proyecte una sombra hexagonal y no la de la caja.
-                    celda.background = HexDrawable.fondoDeCelda(ctx, col, cobrado)
-                    HexDrawable.aplicarContorno(celda, if (cobrado) 0f else 2f)
+                    celda.background = HexDrawable.fondoDeCelda(ctx, col, cobrado, escala)
+                    HexDrawable.aplicarContorno(celda, if (cobrado) 0f else 1f + 2f * escala)
 
                     val apellido = celda.findViewById<TextView>(R.id.hyHexApellido)
                     val monto = celda.findViewById<TextView>(R.id.hyHexMonto)
@@ -553,13 +611,18 @@ class HoyAdapter(
                     // el centro de la celda es TODO lo que se lee, así
                     // que ahí va su etiqueta en vez de dejarlo hueco.
                     val montoTxt = d.optString("montoTxt", "")
+                    // El tipo crece con la celda. Además de reforzar la
+                    // jerarquía, resuelve el ajuste: en una celda al 74%
+                    // el ancho útil baja a ~46dp y un $1,250 a 20sp no
+                    // cabría entre los cortes diagonales.
                     if (montoTxt.isBlank()) {
                         monto.text = d.optString("estadoTexto", "—")
-                        monto.textSize = 13f
+                        monto.textSize = 12f
                     } else {
                         monto.text = montoTxt
-                        monto.textSize = 20f
+                        monto.textSize = 13f + 8f * escala
                     }
+                    apellido.textSize = 9f + 2.5f * escala
                     monto.setTextColor(col)
 
                     val pieTxt = d.optString("meta", "")
@@ -599,24 +662,19 @@ class HoyAdapter(
                 h.monto.text = if (listo) "listo" else fila.montoTxt
                 h.raiz.alpha = if (listo) 0.45f else 1f
 
-                // Avance por peso sobre el eje HORIZONTAL del
-                // contenedor: la mitad llena y la mitad vacía se
-                // reparten el ancho. Se usa peso y no un ancho en dp
-                // porque el mosaico mide distinto en cada teléfono.
-                val hechos = (fila.total - fila.pendientes).coerceAtLeast(0)
-                val frac = if (fila.total > 0) hechos.toFloat() / fila.total else 0f
-                val lp = h.barra.layoutParams as? LinearLayout.LayoutParams
-                if (lp != null) {
-                    lp.width = 0
-                    lp.weight = frac
-                    h.barra.layoutParams = lp
+                // LA HUELLA. Un punto por cliente, del color de su
+                // estado, apagado si ya se cobró. Sustituye a la barra
+                // de avance: la barra decía "8 de 30" con una línea, y
+                // los puntos dicen lo mismo Y de qué está hecha la zona
+                // —cuántos vencidos, cuántos de ruta— en el mismo sitio.
+                val cols = IntArray(fila.estados.size)
+                val ops = IntArray(fila.estados.size)
+                for (i in fila.estados.indices) {
+                    val e = fila.estados[i]
+                    cols[i] = ContextCompat.getColor(ctx, colorDeTipo(e))
+                    ops[i] = if (e == "cobrado") 70 else 255
                 }
-                val lpr = h.barraResto.layoutParams as? LinearLayout.LayoutParams
-                if (lpr != null) {
-                    lpr.width = 0
-                    lpr.weight = 1f - frac
-                    h.barraResto.layoutParams = lpr
-                }
+                h.puntos.aplicar(cols, ops)
 
                 h.raiz.setOnClickListener {
                     zonaAbierta = fila.clave

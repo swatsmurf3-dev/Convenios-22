@@ -29,7 +29,7 @@
     android:layout_height="94dp"
     android:orientation="vertical"
     android:gravity="center"
-    android:paddingHorizontal="12dp"
+    android:paddingHorizontal="8dp"
     android:clickable="true"
     android:focusable="true">
 

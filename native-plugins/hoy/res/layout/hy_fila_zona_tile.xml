@@ -1,63 +1,86 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  MOSAICO DE ZONA — el primer nivel de Hoy.
+  RACIMO DE ZONA — el primer nivel de Hoy.
 
-  Con 12 zonas y ~30 clientes cada una, abrir Hoy con 60 renglones
-  de clientes no dice nada: no sabes por dónde empezar sin recorrer
-  la lista entera. Este nivel enseña las ZONAS, no los clientes.
-  Doce mosaicos caben en una pantalla sin desplazar nada.
+  ══════════════════════════════════════════════════════════════════
+  QUÉ CAMBIÓ Y POR QUÉ
+  ══════════════════════════════════════════════════════════════════
+  El mosaico anterior era un rectángulo con tres renglones de texto y
+  una barra: nombre, un número grande, el dinero. Doce de ésos son
+  doce rectángulos iguales. No había nada que mirar, solo que leer.
 
-  Cada mosaico responde las tres preguntas del arranque del día:
-  dónde, cuántos faltan, y cuánto dinero hay ahí.
+  Ahora el cuerpo del mosaico es la HUELLA de la zona: un cuadrito por
+  cliente, del color de su estado, los cobrados apagados. El bloque
+  crece con la zona y su color dice de qué está hecha. Dos zonas con
+  ocho pendientes ya no se ven iguales — una de 8 de 9 es casi nada, y
+  una de 8 de 30 es la jornada.
 
-  La zona terminada NO desaparece: se apaga al 45% y cambia el
-  número por una palomita. Desaparecer sería peor — te haría dudar
-  si la trabajaste o si la app la perdió.
+  El número grande se queda, pero ahora acompaña a una forma en vez de
+  flotar solo en un rectángulo.
 
-  Va en una rejilla de 3 columnas (ver HoySheet.kt). El alto mínimo
-  de 74dp no es estético: por debajo de eso el número deja de
-  leerse de lejos, que es justo para lo que sirve.
+  La barra de avance se va: los puntos apagados ya dicen cuánto llevas,
+  y decirlo dos veces gastaba 9dp por mosaico.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/hyTileRaiz"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:minHeight="74dp"
+    android:minHeight="86dp"
     android:orientation="vertical"
     android:background="@drawable/hy_bg_fila"
-    android:padding="8dp"
+    android:paddingHorizontal="9dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="9dp"
     android:clickable="true"
     android:focusable="true"
     android:foreground="?attr/selectableItemBackground">
 
-    <TextView
-        android:id="@+id/hyTileNombre"
+    <!-- Nombre y cuenta comparten renglón: el número pegado al nombre
+         se lee como una sola cosa —"Framboyanes, ocho"— en vez de como
+         dos datos sueltos. -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
-        android:textColor="@color/cau_on_surface"
-        android:maxLines="1"
-        android:ellipsize="end"
-        tools:text="Árbol Grande" />
+        android:orientation="horizontal"
+        android:gravity="bottom"
+        android:baselineAligned="false">
 
-    <!-- Empuja el número al fondo para que TODOS los mosaicos
-         alineen su cifra a la misma altura, aunque un nombre de
-         zona ocupe dos palabras y otro una. Sin esto la rejilla se
-         ve descuadrada y cuesta comparar de un vistazo. -->
+        <TextView
+            android:id="@+id/hyTileNombre"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+            android:textColor="@color/cau_on_surface"
+            android:maxLines="1"
+            android:ellipsize="end"
+            tools:text="Árbol Grande" />
+
+        <TextView
+            android:id="@+id/hyTilePendientes"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="5dp"
+            android:textAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
+            android:textColor="@color/cau_primary"
+            android:includeFontPadding="false"
+            android:fontFeatureSettings="tnum"
+            tools:text="8" />
+    </LinearLayout>
+
+    <!-- LA HUELLA. Un cuadrito por cliente. -->
+    <mx.controla.convau.PuntosZonaView
+        android:id="@+id/hyTilePuntos"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="7dp" />
+
     <View
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:minHeight="4dp" />
-
-    <TextView
-        android:id="@+id/hyTilePendientes"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:textAppearance="@style/TextAppearance.ConvAU.HeadlineMedium"
-        android:textColor="@color/cau_primary"
-        tools:text="8" />
+        android:minHeight="5dp" />
 
     <TextView
         android:id="@+id/hyTileMonto"
@@ -67,33 +90,6 @@
         android:textColor="@color/cau_on_surface_muted"
         android:maxLines="1"
         android:ellipsize="end"
+        android:fontFeatureSettings="tnum"
         tools:text="$3,240" />
-
-    <!-- BARRA DE AVANCE.
-         Va dentro de un contenedor HORIZONTAL con dos mitades a peso.
-         Parece un rodeo y no lo es: el peso reparte a lo largo del eje
-         del contenedor, y el mosaico es VERTICAL. Poniendo la barra
-         directa ahí con width=0 y peso, el peso le habría dado ALTO y
-         el ancho se habría quedado en cero — una barra invisible que
-         además estira el mosaico. Compila perfecto y no se ve nada. -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="3dp"
-        android:layout_marginTop="6dp"
-        android:orientation="horizontal"
-        android:background="@color/cau_surface_variant">
-
-        <View
-            android:id="@+id/hyTileBarra"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="0"
-            android:background="@color/cau_exito" />
-
-        <View
-            android:id="@+id/hyTileBarraResto"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1" />
-    </LinearLayout>
 </LinearLayout>

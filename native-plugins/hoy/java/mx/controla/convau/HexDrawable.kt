@@ -83,6 +83,25 @@ class HexDrawable : Drawable() {
     var grosorBorde: Float = 0f
         set(v) { field = v; pinturaBorde.strokeWidth = v; rehacer(); invalidateSelf() }
 
+    /**
+     * Cuánto del recuadro ocupa el hexágono, de 0 a 1, medido desde el
+     * centro.
+     *
+     * ═══ ES LO QUE HACE QUE EL PANAL SE VEA VIVO ═══
+     * Con todas las celdas del mismo tamaño, treinta hexágonos son
+     * treinta hexágonos: una retícula perfecta y monótona donde un
+     * cliente de $640 se ve igual que uno de $290. Escalando por monto,
+     * la deuda grande ocupa más y el ojo la encuentra sola, antes de
+     * leer una cifra.
+     *
+     * El RECUADRO no cambia —sigue midiendo 84×94dp—, así que la
+     * teselación no se entera: los huecos que aparecen alrededor de las
+     * celdas chicas son los que le dan al panal su aire orgánico, de
+     * cosa crecida y no dibujada.
+     */
+    var escala: Float = 1f
+        set(v) { field = v.coerceIn(0.4f, 1f); rehacer(); invalidateSelf() }
+
     override fun onBoundsChange(bounds: Rect) {
         super.onBoundsChange(bounds)
         rehacer()
@@ -92,10 +111,16 @@ class HexDrawable : Drawable() {
         val b = bounds
         if (b.isEmpty) return
         val m = grosorBorde / 2f
-        val x0 = b.left + m
-        val y0 = b.top + m
-        val an = b.width() - grosorBorde
-        val al = b.height() - grosorBorde
+        // El hexágono se encoge desde el CENTRO del recuadro, no desde
+        // una esquina: si se encogiera desde arriba a la izquierda, las
+        // celdas chicas se descolgarían de la teselación y el panal se
+        // vería roto en vez de irregular.
+        val anTotal = b.width() - grosorBorde
+        val alTotal = b.height() - grosorBorde
+        val an = anTotal * escala
+        val al = alTotal * escala
+        val x0 = b.left + m + (anTotal - an) / 2f
+        val y0 = b.top + m + (alTotal - al) / 2f
 
         camino.reset()
         camino.moveTo(x0 + an * 0.5f, y0)
@@ -149,11 +174,19 @@ class HexDrawable : Drawable() {
          * Fondo completo de una celda: hexágono con degradado y borde,
          * más la onda de pulsación recortada a la misma silueta.
          */
-        fun fondoDeCelda(ctx: Context, color: Int, cobrado: Boolean): RippleDrawable {
+        fun fondoDeCelda(
+            ctx: Context,
+            color: Int,
+            cobrado: Boolean,
+            escalaCelda: Float = 1f,
+        ): RippleDrawable {
             val densidad = ctx.resources.displayMetrics.density
 
             val cuerpo = HexDrawable().apply {
-                grosorBorde = 1.2f * densidad
+                escala = escalaCelda
+                // El borde engorda con la celda: una celda grande con
+                // borde fino se ve desinflada al lado de una chica.
+                grosorBorde = (0.9f + 0.7f * escalaCelda) * densidad
                 colorRelleno = ColorUtils.setAlphaComponent(color, if (cobrado) 26 else 54)
                 colorRellenoAbajo = ColorUtils.setAlphaComponent(color, if (cobrado) 10 else 20)
                 colorBorde = ColorUtils.setAlphaComponent(color, if (cobrado) 70 else 190)
@@ -161,7 +194,13 @@ class HexDrawable : Drawable() {
 
             // La máscara solo aporta su canal alfa: el color da igual,
             // lo que importa es la forma. Por eso va plana.
-            val mascara = HexDrawable().apply { colorRelleno = Color.WHITE }
+            // La máscara lleva la MISMA escala: si no, la onda se
+            // desbordaría por fuera del hexágono chico y se vería un
+            // fantasma rectangular alrededor.
+            val mascara = HexDrawable().apply {
+                escala = escalaCelda
+                colorRelleno = Color.WHITE
+            }
 
             return RippleDrawable(
                 ColorStateList.valueOf(ColorUtils.setAlphaComponent(color, 110)),
