@@ -1,4 +1,4 @@
-const CACHE = 'convau-v191-formato';
+const CACHE = 'convau-v193-mapa-auto';
 // OJO: cache.addAll() es ATÓMICO. Si UN solo recurso devuelve 404, rechaza toda la promesa,
 // el service worker NO se instala y, sin service worker, Chrome no ofrece "Instalar aplicación"
 // sino solo "Agregar a pantalla de inicio" (un acceso directo).

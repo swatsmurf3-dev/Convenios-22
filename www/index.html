@@ -9167,13 +9167,122 @@ function _grupoUrgenciaAJson({key, zona, clientes}){
   };
 }
 
-function _grupoZonaAJson(zona, clientes){
+/**
+ * ═══════════════════════════════════════════════════════════════════
+ * DÓNDE VA CADA COLONIA EN EL MAPA DE CARTERA
+ * ═══════════════════════════════════════════════════════════════════
+ * El mapa es una REPRESENTACIÓN, no un plano. No pretende que Libertad
+ * quede al poniente de verdad: pretende darle a cada colonia una región
+ * propia, reconocible y siempre la misma, para poder tocarla.
+ *
+ * Aceptar eso simplifica el problema entero. No hace falta una tabla de
+ * posiciones dibujada a mano —que solo habría servido para un gestor—:
+ * la posición sale del NOMBRE de la colonia.
+ *
+ * ═══ POR QUÉ DEL NOMBRE Y NO DEL ORDEN ═══
+ * Cada zona cae siempre en el mismo sitio, sin depender de qué otras
+ * existan. Agregar una colonia nueva NO mueve a las demás, así que el
+ * gestor no pierde el mapa que ya tenía en la cabeza. Con posiciones
+ * por orden alfabético, una zona nueva empujaría a todas las que van
+ * después y el mapa cambiaría entero cada vez.
+ *
+ * Y sale gratis lo que más costaba: García y Romero obtienen su propio
+ * mapa del mismo código, sin que nadie coloque nada.
+ */
+
+/** Hash FNV-1a: barato, bien repartido y siempre igual. */
+function _mapaHash(txt){
+  let h = 2166136261 >>> 0;
+  const s = String(txt||'');
+  for(let i=0;i<s.length;i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return h;
+}
+
+/** Punto de partida de una zona, dentro del recuadro con margen. */
+function _mapaPuntoDe(nombre){
+  const h = _mapaHash(nombre);
+  return {
+    x: 0.08 + ((h >>> 0) % 10000) / 10000 * 0.84,
+    y: 0.08 + ((Math.imul(h, 2654435761) >>> 0) % 10000) / 10000 * 0.84
+  };
+}
+
+/**
+ * Separa los puntos que el hash dejó demasiado juntos.
+ *
+ * Sin esto, dos colonias que caen casi encima se reparten una astilla
+ * cada una y ahí no cabe ni el nombre. La distancia mínima se adapta al
+ * número de zonas —0.78/√n, el espaciado natural de n puntos en un
+ * cuadro— para que doce colonias no queden apretadas ni cuarenta se
+ * pisen.
+ *
+ * Es determinista: la misma cartera da siempre el mismo mapa.
+ */
+function _mapaSepararPuntos(pts){
+  const n = pts.length;
+  if(n < 2) return pts;
+  const min = 0.78 / Math.sqrt(n);
+  const p = pts.map(o => ({...o}));
+  for(let vuelta = 0; vuelta < 200; vuelta++){
+    let movio = false;
+    for(let i = 0; i < n; i++) for(let j = i+1; j < n; j++){
+      let dx = p[j].x - p[i].x, dy = p[j].y - p[i].y;
+      let d = Math.hypot(dx, dy);
+      if(d >= min) continue;
+      // Exactamente encima: se empujan por una diagonal fija, no al
+      // azar, o el mapa cambiaría entre dos aperturas iguales.
+      if(d < 1e-9){ dx = 1e-3; dy = (i % 2 ? 1e-3 : -1e-3); d = Math.hypot(dx, dy); }
+      const empuje = (min - d) / 2 / d;
+      p[i].x -= dx*empuje; p[i].y -= dy*empuje;
+      p[j].x += dx*empuje; p[j].y += dy*empuje;
+      movio = true;
+    }
+    for(const o of p){
+      o.x = Math.min(0.94, Math.max(0.06, o.x));
+      o.y = Math.min(0.94, Math.max(0.06, o.y));
+    }
+    if(!movio) break;
+  }
+  return p;
+}
+
+/**
+ * Las posiciones de todas las zonas de una tanda, ya separadas.
+ * Se calcula UNA vez por render y se consulta por nombre.
+ */
+function _mapaPosiciones(nombres){
+  const pts = _mapaSepararPuntos(nombres.map(n => ({n, ..._mapaPuntoDe(n)})));
+  const m = {};
+  for(const p of pts) m[p.n] = {x: p.x, y: p.y};
+  return m;
+}
+
+/**
+ * Arma los grupos de zona con sus posiciones de mapa.
+ *
+ * Las posiciones se calculan UNA vez para toda la tanda, no por zona:
+ * la separación entre puntos depende de cuántas zonas hay y de dónde
+ * cayó cada una, así que hacerlo por separado daría un mapa distinto
+ * en cada llamada.
+ */
+function _gruposZonaConMapa(porZona){
+  const nombres = Object.keys(porZona);
+  const pos = _mapaPosiciones(nombres);
+  return nombres.map(zona => _grupoZonaAJson(zona, porZona[zona], pos[zona]));
+}
+
+function _grupoZonaAJson(zona, clientes, pos){
   // Mismo orden que dentro de una zona en cli2Render(): urgencia
   // primero también aquí, coherente con la tarjeta única aprobada.
   const ord = [...clientes].sort((a,b)=>
     (_ORDEN_URG_CARTERA[estadoCliente(a)]??9) - (_ORDEN_URG_CARTERA[estadoCliente(b)]??9)
   );
   const stats = _cli2ZonaStats(zona, clientes);
+  // Para el mapa: dónde va y cuánto le falta. Kotlin no lo recalcula.
+  const pendientes = clientes.filter(c=>{
+    const e = estadoCliente(c);
+    return e!=='liquidado' && !c._ecoZona;
+  }).length;
   return {
     zonaKey: zona,
     zonaTitulo: zona,
@@ -9181,6 +9290,13 @@ function _grupoZonaAJson(zona, clientes){
     total: stats.total,
     pct: stats.pct,
     nivel: _cli2Nivel(stats.pct),
+    // Sin posición = sin ubicar: va al renglón de abajo. Con las
+    // posiciones automáticas no debería pasar nunca, pero el renglón se
+    // queda como red: en un mapa que es control, una zona sin silueta
+    // sería una zona a la que el dedo no puede llegar.
+    mapaX: pos ? pos.x : null,
+    mapaY: pos ? pos.y : null,
+    pendientes,
     clientes: ord.map(c=>_clienteCarteraAJson(c, !!c._ecoZona))
   };
 }
@@ -9263,7 +9379,7 @@ window._actualizarCarteraNativa = function(){
     kpisJson: JSON.stringify(_kpisCarteraAJson()),
     gruposUrgenciaJson: JSON.stringify(_agruparZona(listaFiltrada).map(_grupoUrgenciaAJson)),
     gruposZonaJson: JSON.stringify(
-      Object.entries(_cli2PorZonaFiltrada(listaFiltrada)).map(([zona,clientes])=>_grupoZonaAJson(zona,clientes))
+      _gruposZonaConMapa(_cli2PorZonaFiltrada(listaFiltrada))
     ),
     // SIEMPRE la lista completa de zonas (sin filtrar), no la filtrada
     // — para el selector de zona, no para el contenido mostrado. De lo
@@ -9309,7 +9425,7 @@ function _abrirCarteraNativaSiCorresponde(modoInicial){
 
   const listaFiltradaInicial = _listaFiltradaCartera();
   const gruposUrgencia = _agruparZona(listaFiltradaInicial).map(_grupoUrgenciaAJson);
-  const gruposZona = Object.entries(_cli2PorZonaFiltrada(listaFiltradaInicial)).map(([zona,clientes])=>_grupoZonaAJson(zona,clientes));
+  const gruposZona = _gruposZonaConMapa(_cli2PorZonaFiltrada(listaFiltradaInicial));
 
   CS.mostrarCartera({
     kpisJson: JSON.stringify(_kpisCarteraAJson()),

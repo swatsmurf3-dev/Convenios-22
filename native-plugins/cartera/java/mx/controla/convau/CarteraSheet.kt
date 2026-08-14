@@ -4,6 +4,7 @@ import android.app.AlertDialog
 import android.os.Bundle
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -148,6 +149,7 @@ class CarteraSheet : AppCompatActivity() {
     private lateinit var adaptadorUrgencia: CarteraListaAdapter
     private lateinit var mosaicoZonas: RecyclerView
     private lateinit var adaptadorMosaico: CarteraMosaicoAdapter
+    private lateinit var mapaZonas: MapaZonasView
     private lateinit var listaZona: RecyclerView
     private lateinit var adaptadorZona: CarteraListaAdapter
 
@@ -431,6 +433,15 @@ class CarteraSheet : AppCompatActivity() {
         adaptadorMosaico = CarteraMosaicoAdapter(onAbrirZona = { grupo -> abrirZona(grupo) })
         mosaicoZonas.adapter = adaptadorMosaico
 
+        // EL MAPA ES UN CONTROL: tocar una zona entra en ella, igual que
+        // tocar su mosaico. Se busca el grupo por su clave y se delega
+        // en abrirZona(), el mismo camino que ya existía — así el mapa
+        // no inventa una segunda forma de navegar que pueda divergir.
+        mapaZonas = findViewById(R.id.crMapaZonas)
+        mapaZonas.onZonaTocada = { clave ->
+            gruposZonaActuales.firstOrNull { it.zonaKey == clave }?.let { abrirZona(it) }
+        }
+
         findViewById<android.widget.ImageButton>(R.id.crBtnVolverZonas).setOnClickListener {
             volverAMosaico()
         }
@@ -474,6 +485,7 @@ class CarteraSheet : AppCompatActivity() {
 
         adaptadorUrgencia.actualizar(gruposUrgenciaActuales, zonasAbiertas)
         adaptadorMosaico.actualizar(gruposZonaActuales)
+        pintarMapaZonas()
 
         // Si el gestor estaba dentro de una zona, se refresca esa misma
         // zona con los datos nuevos (por ejemplo, tras registrar un
@@ -525,7 +537,10 @@ class CarteraSheet : AppCompatActivity() {
                     total = if (o.has("total")) o.optInt("total") else clientes.size,
                     pct = o.optDouble("pct", 0.0),
                     nivel = o.optString("nivel", "ok"),
-                    clientes = clientes
+                    clientes = clientes,
+                    mapaX = if (o.isNull("mapaX")) null else o.optDouble("mapaX"),
+                    mapaY = if (o.isNull("mapaY")) null else o.optDouble("mapaY"),
+                    pendientes = o.optInt("pendientes", clientes.size),
                 )
             }
         } catch (_: Exception) {
@@ -573,9 +588,81 @@ class CarteraSheet : AppCompatActivity() {
         listaUrgencia.visibility = if (esUrgencia && hayContenido) View.VISIBLE else View.GONE
     }
 
+    /**
+     * Reparte las zonas entre el mapa y el renglón de sin ubicar.
+     *
+     * ═══ EL RENGLÓN NO ES ADORNO ═══
+     * El mapa es un CONTROL: tocar una zona la abre. Por eso una zona
+     * que no está dibujada sería una zona a la que el dedo no puede
+     * llegar — y "Sin zona" suele ser la más cargada del día.
+     *
+     * Van ahí las que no tienen posición y, además, cualquiera cuya
+     * posición venga fuera del recuadro: un punto en 1.4 dibujaría una
+     * celda que se sale del mapa y se comería a sus vecinas.
+     */
+    private fun pintarMapaZonas() {
+        val ubicadas = ArrayList<MapaZonasView.Zona>()
+        val sinUbicar = ArrayList<GrupoZona>()
+
+        for (g in gruposZonaActuales) {
+            val x = g.mapaX
+            val y = g.mapaY
+            if (x == null || y == null || x !in 0.0..1.0 || y !in 0.0..1.0) {
+                sinUbicar.add(g)
+                continue
+            }
+            ubicadas.add(
+                MapaZonasView.Zona(
+                    clave = g.zonaKey,
+                    nombre = g.zonaTitulo,
+                    x = x,
+                    y = y,
+                    pendientes = g.pendientes,
+                    total = g.total,
+                    color = ContextCompat.getColor(this, colorDeNivel(g)),
+                )
+            )
+        }
+
+        mapaZonas.visibility = if (ubicadas.isEmpty()) View.GONE else View.VISIBLE
+        mapaZonas.aplicar(ubicadas)
+
+        val fila = findViewById<android.widget.LinearLayout>(R.id.crSinUbicar)
+        val scroll = findViewById<View>(R.id.crSinUbicarScroll)
+        fila.removeAllViews()
+        scroll.visibility = if (sinUbicar.isEmpty()) View.GONE else View.VISIBLE
+
+        val d = resources.displayMetrics.density
+        for (g in sinUbicar) {
+            val chip = com.google.android.material.button.MaterialButton(
+                this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
+            )
+            chip.text = "${g.zonaTitulo}  ${g.pendientes}"
+            chip.isAllCaps = false
+            chip.cornerRadius = (16 * d).toInt()
+            chip.insetTop = 0
+            chip.insetBottom = 0
+            chip.minHeight = (40 * d).toInt()
+            chip.setOnClickListener { abrirZona(g) }
+            val lp = android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
+            lp.marginEnd = (6 * d).toInt()
+            fila.addView(chip, lp)
+        }
+    }
+
+    /** El color de la zona en el mapa: el mismo criterio del mosaico. */
+    private fun colorDeNivel(g: GrupoZona): Int = when {
+        g.pendientes == 0 -> R.color.cau_exito
+        g.hasVencidos -> R.color.cau_peligro
+        else -> R.color.cau_primary
+    }
+
     private fun abrirZona(grupo: GrupoZona) {
         zonaActivaEnModoZona = grupo.zonaKey
-        findViewById<View>(R.id.crMosaicoZonas).visibility = View.GONE
+        findViewById<View>(R.id.crNivelZonas).visibility = View.GONE
         findViewById<View>(R.id.crZonaDetalle).visibility = View.VISIBLE
         findViewById<android.widget.TextView>(R.id.crZonaNombre).text = grupo.zonaTitulo
         findViewById<android.widget.TextView>(R.id.crZonaConteo).text = "${grupo.clientes.size} de ${grupo.total}"
@@ -585,7 +672,7 @@ class CarteraSheet : AppCompatActivity() {
     private fun volverAMosaico() {
         zonaActivaEnModoZona = null
         findViewById<View>(R.id.crZonaDetalle).visibility = View.GONE
-        findViewById<View>(R.id.crMosaicoZonas).visibility = View.VISIBLE
+        findViewById<View>(R.id.crNivelZonas).visibility = View.VISIBLE
     }
 
     // ═══ ACCIONES — Kotlin resuelve llamar/WhatsApp directo (sistema
@@ -631,7 +718,18 @@ data class GrupoZona(
     val total: Int,
     val pct: Double,
     val nivel: String,
-    val clientes: List<ClienteCartera>
+    val clientes: List<ClienteCartera>,
+    /**
+     * Dónde va la zona en el mapa, 0..1. NULL cuando no tiene sitio —
+     * "Sin zona", o una colonia nueva que todavía nadie colocó.
+     *
+     * Esas NO desaparecen: salen en el renglón de sin ubicar. En un mapa
+     * que además es control, una zona no dibujada sería inalcanzable.
+     */
+    val mapaX: Double? = null,
+    val mapaY: Double? = null,
+    /** Clientes que todavía requieren visita. Lo cuenta JS. */
+    val pendientes: Int = 0,
 )
 
 /** Modelo de un cliente dentro de Cartera — sin lógica, solo los campos que JS ya calculó. */

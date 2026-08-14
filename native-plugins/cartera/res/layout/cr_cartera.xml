@@ -280,14 +280,59 @@
         app:layout_constraintTop_toBottomOf="@id/crBloqueCompartido"
         app:layout_constraintBottom_toBottomOf="parent">
 
-        <!-- Nivel 1: mosaico de zonas -->
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/crMosaicoZonas"
+        <!-- Nivel 1: mapa + zonas sin ubicar + mosaico.
+             El envoltorio existe para poder mostrar y ocultar los tres
+             juntos al entrar y salir de una zona. Antes se conmutaba el
+             RecyclerView directo; ahora se conmuta esta columna. -->
+        <LinearLayout
+            android:id="@+id/crNivelZonas"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:paddingHorizontal="12dp"
-            android:paddingBottom="86dp"
-            android:clipToPadding="false" />
+            android:orientation="vertical">
+
+            <!-- EL MAPA. No es ilustración: tocar una zona la filtra.
+                 Se calcula con Voronoi.kt a partir de un punto por
+                 colonia, así que una zona nueva aparece sola y cada
+                 gestor obtiene el suyo. Sin SDK de mapas. -->
+            <mx.controla.convau.MapaZonasView
+                android:id="@+id/crMapaZonas"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="12dp"
+                android:layout_marginTop="4dp" />
+
+            <!-- ZONAS SIN UBICAR — obligatorio, no adorno.
+                 En un mapa que además es control, una zona que no está
+                 dibujada es una zona a la que el dedo NO puede llegar.
+                 "Sin zona" nunca tendrá sitio en el mapa —no es una
+                 colonia, es la ausencia de una— y cualquier colonia
+                 nueva tarda en tenerlo. Aquí siguen siendo alcanzables. -->
+            <HorizontalScrollView
+                android:id="@+id/crSinUbicarScroll"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="12dp"
+                android:paddingTop="6dp"
+                android:scrollbars="none"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/crSinUbicar"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/crMosaicoZonas"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:paddingHorizontal="12dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="86dp"
+                android:clipToPadding="false" />
+        </LinearLayout>
 
         <!-- Nivel 2: dentro de una zona — barra propia + chips propios + lista.
              Oculto por defecto; se muestra al tocar una zona del mosaico. -->
