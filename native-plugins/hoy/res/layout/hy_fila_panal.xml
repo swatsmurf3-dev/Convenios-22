@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  CONTENEDOR DEL PANAL.
+
+  Todo el panal de una zona viaja como UNA sola fila del RecyclerView de
+  Hoy. Con ~30 celdas por zona el reciclaje celda por celda no compra
+  nada, y así el reciclaje sigue funcionando donde sí importa: al
+  cambiar de zona.
+-->
+<mx.controla.convau.PanalLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/hyPanal"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingHorizontal="10dp"
+    android:paddingTop="6dp"
+    android:paddingBottom="10dp" />

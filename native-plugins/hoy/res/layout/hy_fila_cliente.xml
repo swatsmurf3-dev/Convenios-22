@@ -168,6 +168,27 @@
             android:gravity="center_vertical"
             android:baselineAligned="false">
 
+            <!-- SEGUNDO HUECO PARA EL CHIP.
+                 El de arriba solo aparece cuando NO hay monto. Pero un
+                 vencido SÍ trae monto, así que con un solo hueco el
+                 chip VENCIDO no se veía nunca — justo el estado que más
+                 urge ver. Aquí abajo hay espacio de sobra y no le pelea
+                 el ancho al nombre.
+                 El adaptador enciende UNO de los dos, nunca los dos. -->
+            <TextView
+                android:id="@+id/hyCliChip2"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="7dp"
+                android:background="@drawable/hy_bg_pildora"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="1dp"
+                android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+                android:textColor="@color/cau_on_primary"
+                android:textAllCaps="true"
+                android:maxLines="1"
+                tools:text="Vencido" />
+
             <TextView
                 android:id="@+id/hyCliDomicilio"
                 android:layout_width="0dp"

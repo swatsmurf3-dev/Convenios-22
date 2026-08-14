@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  CELDA DEL PANAL — un cliente.
+
+  Un LinearLayout corriente. La silueta de hexágono la pone HexDrawable
+  como fondo desde Kotlin; aquí no hay nada exótico, y por eso el texto
+  conserva la tipografía real, el recorte con puntos suspensivos, el
+  TalkBack y el efecto de pulsación.
+
+  ══════════════════════════════════════════════════════════════════
+  POR QUÉ SOLO CABE EL APELLIDO
+  ══════════════════════════════════════════════════════════════════
+  El hexágono mide 84dp de ancho, pero a la altura del texto los
+  costados ya se están cerrando: el ancho útil real ronda los 62dp. A
+  11sp eso son unos diez caracteres.
+
+  Así que la celda enseña APELLIDO y MONTO, no el nombre completo. Es
+  el trato del panal: se ve el triple de clientes de un vistazo a
+  cambio de identificarlos por apellido y cantidad. Para el nombre
+  entero, el domicilio y el teléfono está la hoja que sube al tocar.
+
+  El relleno horizontal de 12dp no es estético: sin él el texto se
+  saldría por los cortes diagonales de las esquinas.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/hyHexRaiz"
+    android:layout_width="84dp"
+    android:layout_height="94dp"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:paddingHorizontal="12dp"
+    android:clickable="true"
+    android:focusable="true">
+
+    <TextView
+        android:id="@+id/hyHexApellido"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textAppearance="@style/TextAppearance.ConvAU.TitleSmall"
+        android:textSize="11sp"
+        android:textColor="@color/cau_on_surface"
+        android:gravity="center"
+        android:maxLines="1"
+        android:ellipsize="end"
+        tools:text="Ruvalcaba" />
+
+    <TextView
+        android:id="@+id/hyHexMonto"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="1dp"
+        android:textAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
+        android:textSize="20sp"
+        android:textColor="@color/cau_primary"
+        android:maxLines="1"
+        tools:text="$420" />
+
+    <TextView
+        android:id="@+id/hyHexPie"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+        android:textSize="8sp"
+        android:textColor="@color/cau_on_surface_muted"
+        android:gravity="center"
+        android:maxLines="1"
+        android:ellipsize="end"
+        tools:text="3 atrás" />
+</LinearLayout>

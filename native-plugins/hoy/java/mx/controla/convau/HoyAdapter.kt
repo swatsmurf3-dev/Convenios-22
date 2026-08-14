@@ -8,6 +8,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import org.json.JSONArray
@@ -50,9 +51,24 @@ class HoyAdapter(
         private const val TIPO_TILE = 5
         private const val TIPO_BARRA = 6
         private const val TIPO_CLIENTE = 7
+        private const val TIPO_PANAL = 8
 
         /** Columnas del tablero de zonas. Ver spanDe() y HoySheet.kt. */
         const val COLUMNAS = 3
+
+        /**
+         * Cómo se ve el segundo nivel: en panal de hexágonos, o en
+         * renglones densos.
+         *
+         * El panal enseña el triple de clientes de un vistazo, a cambio
+         * de identificarlos por apellido y monto. Los renglones enseñan
+         * nombre completo, domicilio y número, pero caben la tercera
+         * parte.
+         *
+         * Los dos caminos están COMPLETOS y vivos: cambiar esta línea y
+         * recompilar devuelve el otro. No hay que revertir nada.
+         */
+        private const val MODO_PANAL = true
 
         /**
          * INTERRUPTOR DE EMERGENCIA. En true, Hoy abre con el tablero
@@ -90,6 +106,9 @@ class HoyAdapter(
 
         /** Renglón denso de cliente — segundo nivel. */
         data class Cliente(val datos: JSONObject) : Fila()
+
+        /** Panal completo de una zona — todas sus celdas en una fila. */
+        data class Panal(val clientes: List<JSONObject>) : Fila()
     }
 
     private var secciones: JSONArray = JSONArray()
@@ -259,7 +278,11 @@ class HoyAdapter(
 
         val resumen = if (monto.isBlank()) "$pend de $tot" else "$pend de $tot · $monto"
         filas.add(Fila.Barra(nombre, resumen))
-        clientes.forEach { filas.add(Fila.Cliente(it)) }
+        if (MODO_PANAL) {
+            filas.add(Fila.Panal(clientes))
+        } else {
+            clientes.forEach { filas.add(Fila.Cliente(it)) }
+        }
     }
 
     /** Camino anterior, intacto. Solo corre con MODO_TABLERO en false. */
@@ -306,6 +329,7 @@ class HoyAdapter(
         is Fila.Tile -> TIPO_TILE
         is Fila.Barra -> TIPO_BARRA
         is Fila.Cliente -> TIPO_CLIENTE
+        is Fila.Panal -> TIPO_PANAL
     }
 
     // ── ViewHolders ───────────────────────────────────────────────
@@ -351,6 +375,7 @@ class HoyAdapter(
         val pendientes: TextView = v.findViewById(R.id.hyTilePendientes)
         val monto: TextView = v.findViewById(R.id.hyTileMonto)
         val barra: View = v.findViewById(R.id.hyTileBarra)
+        val barraResto: View = v.findViewById(R.id.hyTileBarraResto)
     }
 
     class VhBarra(v: View) : RecyclerView.ViewHolder(v) {
@@ -364,12 +389,17 @@ class HoyAdapter(
         val borde: View = v.findViewById(R.id.hyCliBorde)
         val nombre: TextView = v.findViewById(R.id.hyCliNombre)
         val chip: TextView = v.findViewById(R.id.hyCliChip)
+        val chip2: TextView = v.findViewById(R.id.hyCliChip2)
         val monto: TextView = v.findViewById(R.id.hyCliMonto)
         val detalle: LinearLayout = v.findViewById(R.id.hyCliDetalle)
         val numero: TextView = v.findViewById(R.id.hyCliNumero)
         val domicilio: TextView = v.findViewById(R.id.hyCliDomicilio)
         val llamar: MaterialButton = v.findViewById(R.id.hyCliLlamar)
         val cobrar: MaterialButton = v.findViewById(R.id.hyCliCobrar)
+    }
+
+    class VhPanal(v: View) : RecyclerView.ViewHolder(v) {
+        val panal: PanalLayout = v as PanalLayout
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
@@ -382,6 +412,7 @@ class HoyAdapter(
             TIPO_TILE -> VhTile(inf.inflate(R.layout.hy_fila_zona_tile, parent, false))
             TIPO_BARRA -> VhBarra(inf.inflate(R.layout.hy_barra_zona, parent, false))
             TIPO_CLIENTE -> VhCliente(inf.inflate(R.layout.hy_fila_cliente, parent, false))
+            TIPO_PANAL -> VhPanal(inf.inflate(R.layout.hy_fila_panal, parent, false))
             else -> VhBoleto(inf.inflate(R.layout.hy_fila_boleto, parent, false))
         }
     }
@@ -480,6 +511,73 @@ class HoyAdapter(
                 h.detalle.text = fila.detalle
             }
 
+            is Fila.Panal -> {
+                val h = holder as VhPanal
+                val p = h.panal
+                val inf = LayoutInflater.from(ctx)
+
+                // Se reutilizan las celdas que ya estén puestas y solo
+                // se crean o quitan las que falten o sobren. Sin esto,
+                // cada cobro reconstruiría treinta vistas y la
+                // animación de reacomodo se vería como un parpadeo.
+                while (p.childCount > fila.clientes.size) {
+                    p.removeViewAt(p.childCount - 1)
+                }
+                while (p.childCount < fila.clientes.size) {
+                    p.addView(inf.inflate(R.layout.hy_celda_panal, p, false))
+                }
+
+                for (i in fila.clientes.indices) {
+                    val d = fila.clientes[i]
+                    val celda = p.getChildAt(i)
+                    val estado = d.optString("estado", "pendiente")
+                    val cobrado = estado == "cobrado"
+                    val col = ContextCompat.getColor(ctx, colorDeTipo(estado))
+
+                    // Fondo hexagonal. Se reaprovecha el HexDrawable ya
+                    // puesto si lo hay: crear uno nuevo por celda en
+                    // cada repintado tira basura al recolector treinta
+                    // veces por cobro.
+                    val hex = (celda.background as? HexDrawable) ?: HexDrawable().also {
+                        it.grosorBorde = 1f * ctx.resources.displayMetrics.density
+                        celda.background = it
+                    }
+                    // Relleno tenue del color de estado, borde del color
+                    // completo: el hexágono se lee como una pieza, no
+                    // como un bloque sólido que apagaría el texto.
+                    hex.colorRelleno = ColorUtils.setAlphaComponent(col, if (cobrado) 28 else 38)
+                    hex.colorBorde = ColorUtils.setAlphaComponent(col, if (cobrado) 90 else 255)
+
+                    val apellido = celda.findViewById<TextView>(R.id.hyHexApellido)
+                    val monto = celda.findViewById<TextView>(R.id.hyHexMonto)
+                    val pie = celda.findViewById<TextView>(R.id.hyHexPie)
+
+                    apellido.text = d.optString("apellido", d.optString("nombre", ""))
+
+                    // Los clientes de ruta no traen monto. En el panal
+                    // el centro de la celda es TODO lo que se lee, así
+                    // que ahí va su etiqueta en vez de dejarlo hueco.
+                    val montoTxt = d.optString("montoTxt", "")
+                    if (montoTxt.isBlank()) {
+                        monto.text = d.optString("estadoTexto", "—")
+                        monto.textSize = 13f
+                    } else {
+                        monto.text = montoTxt
+                        monto.textSize = 20f
+                    }
+                    monto.setTextColor(col)
+
+                    val pieTxt = d.optString("meta", "")
+                    pie.text = pieTxt
+                    pie.visibility = if (pieTxt.isBlank()) View.GONE else View.VISIBLE
+
+                    celda.alpha = if (cobrado) 0.4f else 1f
+
+                    val id = d.optString("clienteId", "")
+                    celda.setOnClickListener { onFicha(id) }
+                }
+            }
+
             is Fila.Mas -> {
                 val h = holder as VhMas
                 h.boton.text = fila.texto
@@ -501,16 +599,23 @@ class HoyAdapter(
                 h.monto.text = if (listo) "listo" else fila.montoTxt
                 h.raiz.alpha = if (listo) 0.45f else 1f
 
-                // Barra de avance por peso: 0 pendientes = ancho
-                // completo. Se usa el peso y no un ancho en dp porque
-                // el mosaico mide distinto según el ancho del teléfono.
+                // Avance por peso sobre el eje HORIZONTAL del
+                // contenedor: la mitad llena y la mitad vacía se
+                // reparten el ancho. Se usa peso y no un ancho en dp
+                // porque el mosaico mide distinto en cada teléfono.
                 val hechos = (fila.total - fila.pendientes).coerceAtLeast(0)
                 val frac = if (fila.total > 0) hechos.toFloat() / fila.total else 0f
                 val lp = h.barra.layoutParams as? LinearLayout.LayoutParams
                 if (lp != null) {
                     lp.width = 0
-                    lp.weight = if (frac <= 0f) 0.0001f else frac
+                    lp.weight = frac
                     h.barra.layoutParams = lp
+                }
+                val lpr = h.barraResto.layoutParams as? LinearLayout.LayoutParams
+                if (lpr != null) {
+                    lpr.width = 0
+                    lpr.weight = 1f - frac
+                    h.barraResto.layoutParams = lpr
                 }
 
                 h.raiz.setOnClickListener {
@@ -549,15 +654,29 @@ class HoyAdapter(
                 h.monto.text = montoTxt
                 h.monto.visibility = if (hayMonto) View.VISIBLE else View.GONE
 
-                // El chip solo aparece cuando dice algo que el estado
-                // por defecto no dice ya. Un convenio al corriente no
-                // necesita una etiqueta que diga "convenio al
-                // corriente": es lo que se espera de todos.
+                // EL CHIP DE ESTADO SIEMPRE APARECE — arriba o abajo,
+                // nunca en los dos ni en ninguno.
+                //
+                // Si no hay monto (ruta), va arriba y hace de ancla del
+                // renglón, que si no queda hueco. Si SÍ hay monto
+                // (vencido, cobrado), manda el monto arriba y el chip
+                // baja al segundo renglón, donde sobra espacio y no le
+                // quita ancho al nombre.
+                //
+                // Con un solo hueco el chip VENCIDO no se veía NUNCA,
+                // porque un vencido siempre trae su cuota. Era el
+                // estado que más urge ver y era el único invisible.
                 val etiqueta = d.optString("estadoTexto", "")
-                val chipVisible = !hayMonto && etiqueta.isNotBlank()
+                val hayChip = etiqueta.isNotBlank()
+                val tinte = ColorStateList.valueOf(col)
+
                 h.chip.text = etiqueta
-                h.chip.visibility = if (chipVisible) View.VISIBLE else View.GONE
-                h.chip.backgroundTintList = ColorStateList.valueOf(col)
+                h.chip.visibility = if (hayChip && !hayMonto) View.VISIBLE else View.GONE
+                h.chip.backgroundTintList = tinte
+
+                h.chip2.text = etiqueta
+                h.chip2.visibility = if (hayChip && hayMonto) View.VISIBLE else View.GONE
+                h.chip2.backgroundTintList = tinte
 
                 // Segundo renglón: número de cliente y domicilio. Si no
                 // hay ninguno de los dos se oculta ENTERO y la fila baja

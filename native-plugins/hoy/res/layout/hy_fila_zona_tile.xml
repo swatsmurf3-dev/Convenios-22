@@ -69,12 +69,31 @@
         android:ellipsize="end"
         tools:text="$3,240" />
 
-    <!-- Avance de la zona. Es la única barra de la pantalla y no
-         lleva número al lado: el número ya está arriba. -->
-    <View
-        android:id="@+id/hyTileBarra"
+    <!-- BARRA DE AVANCE.
+         Va dentro de un contenedor HORIZONTAL con dos mitades a peso.
+         Parece un rodeo y no lo es: el peso reparte a lo largo del eje
+         del contenedor, y el mosaico es VERTICAL. Poniendo la barra
+         directa ahí con width=0 y peso, el peso le habría dado ALTO y
+         el ancho se habría quedado en cero — una barra invisible que
+         además estira el mosaico. Compila perfecto y no se ve nada. -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="3dp"
         android:layout_marginTop="6dp"
-        android:background="@color/cau_exito" />
+        android:orientation="horizontal"
+        android:background="@color/cau_surface_variant">
+
+        <View
+            android:id="@+id/hyTileBarra"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="0"
+            android:background="@color/cau_exito" />
+
+        <View
+            android:id="@+id/hyTileBarraResto"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1" />
+    </LinearLayout>
 </LinearLayout>

@@ -6253,6 +6253,29 @@ function _hoyIniciales(nombre){
   return ((p[0][0]||'')+(p[1]?p[1][0]:'')).toUpperCase();
 }
 
+/**
+ * La palabra con la que se reconoce a un cliente cuando solo cabe una.
+ *
+ * ═══ NO SE INTENTA ADIVINAR EL APELLIDO, Y ES A PROPÓSITO ═══
+ * La cartera trae los nombres en DOS órdenes distintos:
+ *
+ *   "Kenia Judith Ruvalcaba Hernández"  -> nombre primero, apellido 3º
+ *   "YANEZ ESPINOZA JORGE ALBERTO"      -> apellido primero, apellido 1º
+ *
+ * Los dos salieron del mismo día de cobranza. Con las dos convenciones
+ * mezcladas NINGUNA regla acierta en ambos: tomar la segunda palabra da
+ * "Judith" —un segundo nombre— en el primero. No hay heurística que
+ * salve esto sin saber de dónde vino cada registro.
+ *
+ * Se devuelve la PRIMERA palabra: siempre es una parte real del nombre
+ * y es la que encabeza el registro tal como está escrito. Para el
+ * nombre completo está la ficha, a un toque.
+ */
+function _hoyApellido(nombre){
+  const p=String(nombre||'').trim().split(/\s+/).filter(Boolean);
+  return p.length ? p[0] : '';
+}
+
 /** Un cliente ya resuelto para la tarjeta boleto. Kotlin no reevalúa nada de esto. */
 function _hoyBoletoAJson(c, opts){
   const o=opts||{};
@@ -6276,6 +6299,17 @@ function _hoyBoletoAJson(c, opts){
     numero: o.numero!=null ? String(o.numero) : '·',
     iniciales: _hoyIniciales(c.nombre),
     nombre: c.nombre||'Sin nombre',
+    // APELLIDO — solo para la celda del panal.
+    //
+    // En el hexágono el ancho útil a la altura del texto son ~62dp:
+    // unos diez caracteres. Ahí no cabe "Kenia Judith Ruvalcaba
+    // Hernández", así que se manda ya recortado desde aquí.
+    //
+    // Se toma la segunda palabra cuando existe, que en un nombre
+    // mexicano escrito "Nombre Apellido Apellido" es el paterno. Si
+    // solo hay una palabra, se manda ésa. Kotlin no parte cadenas:
+    // recibe el trozo listo.
+    apellido: _hoyApellido(c.nombre),
     estado: o.estado||'pendiente',
     estadoTexto: o.estadoTexto||'',
     // Ruta: SIN monto. Convenio: el monto ya formateado.
