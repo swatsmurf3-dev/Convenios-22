@@ -1371,7 +1371,11 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
           <div class="hoy-kpi"><div class="hk-val amber" id="hoy-kpi-pendientes">0</div><div class="hk-lbl">Pendientes</div></div>
           <div class="hoy-kpi"><div class="hk-val blue" id="hoy-kpi-total">$0</div><div class="hk-lbl">Recaudado hoy</div></div>
         </div>
-        <button class="btn-ruta" id="btn-iniciar-ruta" onclick="window.iniciarRutaNativa()">Iniciar ruta</button>
+        <!-- Iniciar ruta: retirado en la v187. Era el único camino que
+             quedaba para llegar a la ruta desde la interfaz. Las
+             funciones internas siguen abajo, inertes, para barrerlas en
+             una pasada aparte: están entretejidas con renderHoy y con
+             los envoltorios de Firebase, y esos no se tocan de prisa. -->
       </div>
     </div>
     <div class="hoy-progress-bar"><div class="hoy-progress-fill" id="hoy-progress" style="width:0%"></div></div>
@@ -3996,6 +4000,52 @@ window.usarUbicacionActual=function(){
 };
 
 // Geocodificación inversa directa: un clic obtiene GPS y auto-completa el campo de dirección sin abrir el mapa
+/**
+ * Arma un domicilio corto con los campos SUELTOS de Nominatim.
+ *
+ * ═══ POR QUÉ NO SE USA display_name ═══
+ * display_name devuelve la cadena completa:
+ *
+ *   "Calle Francisco I. Madero, Colonia Centro, Tampico, Tamaulipas,
+ *    89000, México"
+ *
+ * Seis partes, de las cuales cuatro ya las sabes. En un renglón de
+ * lista eso trunca a la mitad y no dice nada útil — y era la razón de
+ * que rellenar con GPS se sintiera mal y nadie lo usara.
+ *
+ * La petición ya pide addressdetails=1, así que la respuesta YA trae
+ * los campos separados y nadie los estaba usando. Aquí se arma
+ * calle + número + colonia y sale "Madero 12, Col. Centro", que es lo
+ * que se lee caminando.
+ *
+ * ═══ ES UN BORRADOR, NO UNA VERDAD ═══
+ * En colonias mexicanas informales Nominatim acierta a medias: puede
+ * devolver la calle de junto o quedarse sin número. Por eso esto
+ * escribe en un campo de TEXTO que el gestor ve y corrige antes de
+ * guardar, y no en unas coordenadas invisibles. Un texto equivocado se
+ * nota; un pin equivocado no, y te manda a la casa de al lado sin que
+ * puedas distinguirlo de uno bueno.
+ */
+function _domicilioDesdeNominatim(d){
+  const a = d && d.address;
+  if(!a) return (d && d.display_name) || '';
+
+  // La calle puede venir con varios nombres según lo que haya mapeado.
+  const calle = a.road || a.pedestrian || a.residential || a.footway || '';
+  const numero = a.house_number || '';
+  // Y la colonia igual: en México suele caer en neighbourhood o suburb.
+  const colonia = a.neighbourhood || a.suburb || a.quarter || a.city_district || '';
+
+  const partes = [];
+  if(calle) partes.push(numero ? `${calle} ${numero}` : calle);
+  if(colonia) partes.push(`Col. ${colonia}`);
+
+  // Sin calle ni colonia no hay nada que valga la pena: mejor la cadena
+  // completa que un fragmento suelto tipo "Tamaulipas".
+  if(!partes.length) return d.display_name || '';
+  return partes.join(', ');
+}
+
 window.obtenerUbicacionActualDirecta=function(targetInputId,btnEl){
   if(!navigator.geolocation){alert('Tu navegador no soporta geolocalización.');return;}
   const input=document.getElementById(targetInputId);
@@ -4012,7 +4062,7 @@ window.obtenerUbicacionActualDirecta=function(targetInputId,btnEl){
       try{
         const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
         const d=await r.json();
-        input.value = d&&d.display_name ? d.display_name : `Lat ${lat.toFixed(5)}, Lng ${lng.toFixed(5)}`;
+        input.value = _domicilioDesdeNominatim(d) || `Lat ${lat.toFixed(5)}, Lng ${lng.toFixed(5)}`;
       }catch{
         input.value = `Lat ${lat.toFixed(5)}, Lng ${lng.toFixed(5)} (no se pudo traducir a dirección, puedes editarla manualmente)`;
       }
@@ -6575,7 +6625,8 @@ function _abrirHoyNativaSiCorresponde(){
     // HTML ya usaba.
     HS.addListener('cobrarCliente', d=>{ window.cobroRapido(d.clienteId); });
     HS.addListener('verFichaCliente', d=>{ window.openModal(d.clienteId); });
-    HS.addListener('iniciarRuta', ()=>{ window.iniciarRutaNativa(); });
+    // 'iniciarRuta' ya no se escucha: el botón que lo emitía se fue de
+    // hy_hoy.xml en la v178 y la pantalla entera en la v187.
     // El botón flotante que reemplazó a la pestaña "Nuevo".
     HS.addListener('nuevoCliente', ()=>{ window.abrirNuevoCliente(); });
     HS.addListener('verVencidos', ()=>{ window.showView('dashboard'); window.filtrarVencidosDash(); });

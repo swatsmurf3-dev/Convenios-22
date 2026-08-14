@@ -82,12 +82,16 @@ object Cartera {
         /** Fechas de los pagos, en 'D/M/AAAA' como las guarda la app. */
         val historialPagos: List<String> = emptyList(),
 
-        // ── Añadidos para Ruta.kt ──────────────────────────────────
+        // ── Datos del cliente que no son cálculo ───────────────────
         // Los cuatro llevan valor por defecto, así que ninguna
         // construcción existente cambia y los cálculos de arriba no se
-        // enteran de que están aquí. Son los campos que necesita el
-        // armado de la ruta y no cabían en otro sitio sin partir al
-        // cliente en dos tipos que habría que mantener en paralelo.
+        // enteran de que están aquí.
+        //
+        // Nacieron para Ruta.kt, que se borró en la v187. Se quedan
+        // porque siguen siendo datos reales del cliente y porque
+        // domLat/domLng son justo lo que va a guardar el GPS cuando
+        // rellene el domicilio desde la puerta. Quitarlos ahora sería
+        // volver a ponerlos en la entrega siguiente.
 
         /** Clave del cliente en Firebase — el `_k` del JS. */
         val clave: String = "",

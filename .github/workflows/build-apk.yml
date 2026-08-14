@@ -569,62 +569,21 @@ jobs:
           ls android/app/src/main/java/mx/controla/convau/LoginSheet*.kt
           ls android/app/src/main/res/layout/lg_login.xml
           ls android/app/src/main/res/drawable/lg_*.xml
-
-      # Cuarta pieza nativa de la migración: la pantalla de Ruta.
-      # Diferencia respecto a Login: 3 archivos Kotlin (RutaSheet,
-      # RutaSheetPlugin, RutaListaAdapter — el Adapter del RecyclerView
-      # de la lista de paradas), 4 layouts (la pantalla + 3 filas del
-      # RecyclerView), 5 drawables, y 1 menú (res/menu, que ni Login ni
-      # el piloto necesitaron — se crea con mkdir -p por si el proyecto
-      # generado todavía no tiene esa carpeta).
-      - name: Copiar Ruta nativa (mapa MapLibre + hoja arrastrable + plugin)
-        run: |
-          cp native-plugins/ruta/java/mx/controla/convau/RutaSheet.kt \
-             native-plugins/ruta/java/mx/controla/convau/RutaSheetPlugin.kt \
-             native-plugins/ruta/java/mx/controla/convau/RutaListaAdapter.kt \
-             android/app/src/main/java/mx/controla/convau/
-          mkdir -p android/app/src/main/res/layout android/app/src/main/res/drawable android/app/src/main/res/menu
-          cp native-plugins/ruta/res/layout/rt_ruta.xml \
-             native-plugins/ruta/res/layout/rt_fila_parada.xml \
-             native-plugins/ruta/res/layout/rt_fila_encabezado.xml \
-             native-plugins/ruta/res/layout/rt_fila_sin_ubicacion.xml \
-             android/app/src/main/res/layout/
-          cp native-plugins/ruta/res/drawable/rt_bg_hoja.xml \
-             native-plugins/ruta/res/drawable/rt_bg_fila.xml \
-             native-plugins/ruta/res/drawable/rt_ic_atras.xml \
-             native-plugins/ruta/res/drawable/rt_ic_ir.xml \
-             native-plugins/ruta/res/drawable/rt_ic_cobrar.xml \
-             android/app/src/main/res/drawable/
-          cp native-plugins/ruta/res/menu/rt_menu_ruta.xml android/app/src/main/res/menu/
-          echo "Archivos Kotlin de Ruta copiados:"
-          ls android/app/src/main/java/mx/controla/convau/Ruta*.kt
-          echo "Layouts de Ruta copiados:"
-          ls android/app/src/main/res/layout/rt_*.xml
-          echo "Drawables de Ruta copiados:"
-          ls android/app/src/main/res/drawable/rt_*.xml
-          echo "Menú de Ruta copiado:"
-          ls android/app/src/main/res/menu/rt_*.xml
-
-      # ── EL MENÚ NATIVO — contenedor del WebView ────────────────────────
-      # Problema real: cada pantalla nativa es una Activity que se abre
-      # ENCIMA del WebView, y el menú vivía DENTRO del WebView. Todo lo
-      # nativo lo tapaba por definición. La corrección es sacar el menú
-      # del HTML: el mismo componente de Android se pinta en cada
-      # pantalla, incluida la que aloja el WebView.
+      # ── RUTA BORRADA ─────────────────────────────────────────────
+      # La pantalla de Ruta se retiró en la v187.
       #
-      # Para eso hay que envolver el layout que Capacitor infla
-      # (bridge_layout_main). NO se adivina cómo es ese archivo: se LEE
-      # el real de la librería en node_modules y se reconstruye el
-      # envoltorio conservando el elemento del WebView tal cual viene,
-      # sea cual sea su clase y sus atributos. Un archivo del mismo
-      # nombre dentro de la app gana sobre el de la librería — es el
-      # mecanismo normal de mezcla de recursos de Android, no un parche
-      # al árbol de vistas ya construido (eso fue justo lo que hizo
-      # crashear el primer intento de Login).
+      # Con 53 de 57 clientes sin coordenadas, la ruta solo podía
+      # ordenar cuatro casas: la función no estaba aburrida, estaba
+      # muerta. Se van con ella RutaSheet, RutaSheetPlugin,
+      # RutaListaAdapter, sus 4 layouts, 5 drawables y 1 menú.
       #
-      # Si la librería cambiara ese archivo en una versión futura, este
-      # paso FALLA con un mensaje claro en vez de producir un APK que
-      # no abre.
+      # Y se va MapLibre, que solo la ruta usaba: un SDK de mapas
+      # entero fuera del APK.
+      #
+      # El registro de plugins es automático (busca @CapacitorPlugin en
+      # los .kt que llegaron), así que borrar el archivo basta: no hay
+      # ninguna lista que actualizar a mano.
+
       - name: Menú nativo — envolver el layout del WebView de Capacitor
         run: |
           mkdir -p android/app/src/main/res/layout android/app/src/main/res/menu android/app/src/main/res/drawable
@@ -886,8 +845,11 @@ jobs:
                   nuevas_deps.append(f'    implementation "androidx.activity:activity-ktx:{ACTIVITY_VERSION}"')
               if 'androidx.core:core-ktx' not in s and 'androidx.core:core:' not in s:
                   nuevas_deps.append(f'    implementation "androidx.core:core-ktx:{CORE_VERSION}"')
-              if 'org.maplibre.gl:android-sdk' not in s:
-                  nuevas_deps.append(f'    implementation "org.maplibre.gl:android-sdk:{MAPLIBRE_VERSION}"')
+              # MapLibre YA NO se agrega: solo lo usaba la pantalla de
+              # Ruta, retirada en la v187. Si un build anterior lo dejó
+              # escrito en build.gradle, ahí se queda sin usarse — no se
+              # borra desde aquí porque tocar una línea que ya existe es
+              # más frágil que dejar una dependencia de más.
 
               if nuevas_deps:
                   m = re.search(r'dependencies\s*\{', s)
@@ -1469,64 +1431,11 @@ jobs:
                           open(MANIFEST, 'w', encoding='utf-8').write(nuevo)
                           print('CrashReportActivity: declarada')
           PYEOF
+      # (El paso que declaraba RutaSheet en el manifest se fue con la
+      #  pantalla en la v187. Un <activity> apuntando a una clase
+      #  borrada compila igual —el manifest no verifica que exista— y
+      #  por eso este resto habría sobrevivido callado.)
 
-      # RutaSheet, a diferencia de CrashReportActivity, NO fija
-      # android:theme aquí — su tema (Theme.ConvAU) ya se resuelve en
-      # código con setTheme() ANTES de super.onCreate() (verificado
-      # contra 2 fuentes coincidentes: solo funciona en ese orden
-      # exacto, y solo antes de que la Activity comience a procesar
-      # vistas). Declarar un tema aquí sería redundante o podría
-      # competir con esa resolución en código.
-      #
-      # Tampoco se declara android:configChanges: la documentación
-      # oficial de Android Developers advierte explícitamente que
-      # deshabilitar la recreación de Activity "complica el uso de
-      # recursos alternativos" y "no se recomienda para la mayoría de
-      # las aplicaciones" — se usa solo como último recurso, y no hay
-      # evidencia verificada (probada en campo) de que RutaSheet lo
-      # necesite. onSaveInstanceState() ya está correctamente reenviado
-      # al MapView, que es la vía por defecto recomendada para
-      # sobrevivir una recreación por rotación.
-      - name: Declarar RutaSheet en el manifest
-        run: |
-          python3 << 'PYEOF'
-          import xml.etree.ElementTree as ET
-
-          MANIFEST = 'android/app/src/main/AndroidManifest.xml'
-          try:
-              s = open(MANIFEST, encoding='utf-8').read()
-          except Exception as e:
-              print('RutaSheet: omitido, no se pudo leer el manifest ->', e)
-          else:
-              if 'mx.controla.convau.RutaSheet"' in s:
-                  print('RutaSheet: ya estaba declarada')
-              else:
-                  bloque = (
-                      '        <activity\n'
-                      '            android:name="mx.controla.convau.RutaSheet"\n'
-                      '            android:exported="false" />\n'
-                  )
-                  idx = s.rfind('</application>')
-                  if idx == -1:
-                      print('RutaSheet: no se encontró </application>, se omite')
-                  else:
-                      nuevo = s[:idx] + bloque + s[idx:]
-                      try:
-                          ET.fromstring(nuevo)
-                      except Exception as e:
-                          print('RutaSheet: el parche habría roto el XML, se descarta ->', e)
-                      else:
-                          open(MANIFEST, 'w', encoding='utf-8').write(nuevo)
-                          print('RutaSheet: declarada')
-          PYEOF
-
-      # Mismo criterio que RutaSheet: sin android:theme (se resuelve
-      # en código con setTheme() antes de super.onCreate(), ya
-      # verificado y corregido en las 2 pantallas anteriores) y sin
-      # android:configChanges (la documentación oficial de Android
-      # Developers lo desaconseja salvo último recurso, sin evidencia
-      # real de que Cartera lo necesite — no tiene MapView, es una
-      # Activity mucho más simple que Ruta).
       - name: Declarar CarteraSheet en el manifest
         run: |
           python3 << 'PYEOF'

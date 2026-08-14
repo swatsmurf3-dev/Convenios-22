@@ -47,8 +47,19 @@
 
         <item name="colorSecondary">@color/cau_info</item>
         <item name="colorOnSecondary">@color/cau_on_info</item>
-        <item name="colorSecondaryContainer">@color/cau_secondary_container</item>
-        <item name="colorOnSecondaryContainer">@color/cau_on_secondary_container</item>
+        <!-- ══ LA PASTILLA DEL MENÚ ══════════════════════════════
+             M3 pinta el indicador del elemento activo de la barra
+             inferior con colorSecondaryContainer. Al mapearlo yo al
+             azul de información, "Hoy" salió con una pastilla azul en
+             una app naranja — se veía prestada de otra aplicación.
+
+             En una paleta M3 bien armada, "secondary" no es otro tono:
+             es una versión apagada de la marca. El azul sigue existiendo
+             como color semántico y se usa donde toca —@color/cau_info,
+             los clientes de ruta— pero deja de ser el contenedor
+             secundario del sistema. -->
+        <item name="colorSecondaryContainer">@color/cau_primary_container</item>
+        <item name="colorOnSecondaryContainer">@color/cau_on_primary_container</item>
 
         <item name="colorTertiary">@color/cau_exito</item>
         <item name="colorOnTertiary">@color/cau_on_exito</item>
@@ -74,6 +85,18 @@
         <item name="colorSurfaceContainer">@color/cau_surface_container</item>
         <item name="colorSurfaceContainerHigh">@color/cau_surface_container_high</item>
         <item name="colorSurfaceContainerHighest">@color/cau_surface_container_highest</item>
+
+        <!-- ══ NADA DE BARRA CAFÉ ════════════════════════════════
+             Material tiñe las superficies elevadas con el color
+             primario. Con un primario naranja, la barra inferior de
+             64dp salía de un café lodoso que no parecía decidido.
+
+             Se apaga el tinte automático: la separación entre planos ya
+             la da la escalera de superficies de arriba, que es explícita
+             y se decide color por color en vez de calcularse sola a
+             partir de la altura. Dos sistemas de profundidad encima del
+             mismo pixel se pelean. -->
+        <item name="elevationOverlayEnabled">false</item>
 
         <item name="colorOutline">@color/cau_outline</item>
         <item name="colorOutlineVariant">@color/cau_outline_variant</item>

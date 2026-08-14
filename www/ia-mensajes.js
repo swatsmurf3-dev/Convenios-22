@@ -559,7 +559,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 14-ago-VI · v186 · auditoria: Cartera ya no se apila ni se congela, y cambiar de gestor suelta la escucha anterior';
+const BUILD_IA = 'build 14-ago-IX · v189 · Voronoi.kt: el mapa de zonas se calcula, con 10 pruebas en el CI';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
