@@ -559,7 +559,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 15-ago-VIII · v208 · el mapa se mide contra la pantalla real y el verde por fin se ve verde';
+const BUILD_IA = 'build 15-ago-X · v210 · el GPS deja de escribir coordenadas como domicilio';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

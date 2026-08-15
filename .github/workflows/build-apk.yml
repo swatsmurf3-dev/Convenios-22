@@ -36,6 +36,30 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # ── CACHÉ DE GRADLE ─────────────────────────────────────────────
+      # Sin esto, cada build baja las dependencias enteras desde Maven
+      # Central. Al estrenar cuenta de GitHub la caché arrancó vacía, y
+      # a la segunda descarga completa el servidor respondió:
+      #
+      #   Could not GET '.../kotlin-gradle-plugin-2.1.20.pom'
+      #   Received status code 429 from server: Too Many Requests
+      #
+      # No era el código: era que se le pedía lo mismo una y otra vez.
+      #
+      # La clave incluye el hash de los .gradle: si cambian las
+      # dependencias, la caché se rehace sola. restore-keys deja
+      # aprovechar la anterior aunque no case exacta, que es mejor que
+      # empezar de cero.
+      - name: Caché de dependencias de Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
       - name: Instalar dependencias
         run: npm install
 

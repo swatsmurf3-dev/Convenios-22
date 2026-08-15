@@ -745,22 +745,37 @@ class CarteraSheet : AppCompatActivity() {
      * gradiente, que es lo que un mapa de calor debe ser.
      */
     @Suppress("UNUSED_PARAMETER")
-    private fun colorDeNivel(g: GrupoZona): Int = R.color.cau_peligro
+    /**
+     * El color de la zona en el mapa, con el MISMO criterio que usaba el
+     * mosaico: el nivel según qué porcentaje de los COBRABLES va vencido.
+     *
+     * Estuvo devuelto a `= R.color.cau_peligro` a secas —rojo siempre— y
+     * por eso el mapa salía entero rojo aunque no hubiera un solo
+     * vencido. Con el filtro en Ruta, donde por definición nadie puede
+     * estar vencido, seguía todo rojo: ahí se vio.
+     *
+     * Los de ruta no cuentan como cobrables porque no tienen calendario
+     * que incumplir; ese cálculo lo hace JS y aquí solo se traduce.
+     */
+    private fun colorDeNivel(g: GrupoZona): Int = when (g.nivel) {
+        "bad" -> R.color.cau_peligro
+        "warn" -> R.color.cau_atencion
+        else -> R.color.cau_exito
+    }
 
     /** El punto junto al nombre de la colonia sigue el mismo criterio
      *  que el mapa: rojo, más intenso cuanto más falta. Sin vencidos se
      *  apaga a gris. */
     private fun pintarPuntoZona(grupo: GrupoZona) {
         val punto = findViewById<View>(R.id.crZonaDot)
-        val color = if (grupo.pendientes == 0 || grupo.total == 0) {
-            ContextCompat.getColor(this, R.color.cau_on_surface_muted)
-        } else {
-            val carga = (grupo.pendientes.toFloat() / grupo.total).coerceIn(0f, 1f)
-            ColorUtils.setAlphaComponent(
-                ContextCompat.getColor(this, R.color.cau_peligro),
-                (130 + 125 * carga).toInt()
-            )
-        }
+        // El punto sigue el mismo criterio que el mapa: mismo nivel,
+        // mismo color. Dos señales del mismo dato que no coincidan
+        // enseñan a no fiarse de ninguna.
+        //
+        // Antes dividía pendientes entre el TOTAL, y con 318 clientes de
+        // ruta sobre 341 eso daba casi cero siempre: el punto salía del
+        // mismo rojo pálido en todas las colonias.
+        val color = ContextCompat.getColor(this, colorDeNivel(grupo))
         punto.backgroundTintList = ColorStateList.valueOf(color)
     }
 

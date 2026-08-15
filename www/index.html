@@ -4059,12 +4059,43 @@ window.obtenerUbicacionActualDirecta=function(targetInputId,btnEl){
       if(latField) latField.value=lat;
       if(lngField) lngField.value=lng;
       if(btnEl) btnEl.innerHTML='🌐 Buscando dirección…';
+      // ═══ LAS COORDENADAS NO SE ESCRIBEN EN EL DOMICILIO ═══
+      //
+      // Cuando Nominatim no resolvía, esto metía "Lat 23.75700, Lng
+      // -99.13481" en el campo de la dirección. Y se guardaba así.
+      //
+      // Caminando eso no sirve para nada: no puedes leer unas
+      // coordenadas y saber en qué puerta tocar. Y si ese texto sale en
+      // un mensaje al cliente o se comparte por WhatsApp, es peor.
+      //
+      // Las coordenadas YA se guardaron arriba en domLat/domLng, que es
+      // donde sirven —"Cómo llegar" las usa—. El campo de texto es para
+      // lo que se lee en la calle, y si no hay nada legible lo mejor es
+      // decirlo y dejar que el gestor escriba, que está ahí parado y lo
+      // sabe mejor que ningún servidor.
+      let aviso = '';
       try{
         const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
         const d=await r.json();
-        input.value = _domicilioDesdeNominatim(d) || `Lat ${lat.toFixed(5)}, Lng ${lng.toFixed(5)}`;
+        const dir = _domicilioDesdeNominatim(d);
+        if(dir){
+          input.value = dir;
+        }else{
+          aviso = 'Ubicación guardada. No se encontró una dirección: escríbela tú.';
+        }
       }catch{
-        input.value = `Lat ${lat.toFixed(5)}, Lng ${lng.toFixed(5)} (no se pudo traducir a dirección, puedes editarla manualmente)`;
+        aviso = 'Ubicación guardada, pero no hubo red para buscar la dirección: escríbela tú.';
+      }
+      if(aviso){
+        // Se avisa con alert, igual que el resto de este flujo: es la
+        // hoja de Nuevo/Editar cliente, que corre dentro del WebView y
+        // sí lo muestra. (En las pantallas nativas alert() es invisible
+        // porque quedan por encima; aquí no es el caso.)
+        //
+        // Y NO se pisa lo que el gestor ya hubiera escrito: si venía con
+        // un domicilio a medias, se respeta y solo se le avisa.
+        alert(aviso);
+        input.focus();
       }
       if(btnEl){btnEl.disabled=false;btnEl.innerHTML=textoOriginal;}
     },
@@ -5179,6 +5210,22 @@ function _fichaPendientes(clienteKey){
   return salida;
 }
 
+/**
+ * ¿Este "domicilio" son en realidad unas coordenadas?
+ *
+ * Hay clientes guardados con "Lat 23.75700, Lng -99.13481" en el campo
+ * de la dirección: es lo que escribía el relleno por GPS cuando
+ * Nominatim no resolvía. Ya no lo hace, pero los que están, están.
+ *
+ * Enseñarlos tal cual es peor que no enseñar nada: ocupan el renglón
+ * del domicilio con algo que caminando no sirve, y el gestor no sabe
+ * que a ese cliente le FALTA la dirección. Se marca para que se vea que
+ * hay que escribirla.
+ */
+function _domicilioEsCoordenadas(txt){
+  return /^\s*Lat\s*-?\d+\.\d+\s*,\s*Lng\s*-?\d+\.\d+/i.test(String(txt||''));
+}
+
 window.openModal=async function(k){
   const c=DB[k]; if(!c) return;
   window._mk=k;
@@ -5227,7 +5274,11 @@ window.openModal=async function(k){
       clienteId: k,
       nombre: c.nombre || '',
       telefono: c.telefono || '',
-      domicilio: c.domicilio || '',
+      // Un domicilio que son coordenadas se marca en vez de mostrarse:
+      // ocupa el renglón sin decir a qué puerta tocar.
+      domicilio: _domicilioEsCoordenadas(c.domicilio)
+        ? 'Sin dirección escrita · solo ubicación'
+        : (c.domicilio || ''),
       estado: e,
       estadoTexto: ({liquidado:'Liquidado',activo:'Activo',vencido:'Vencido',ruta:'Ruta'})[e] || e,
       cuota: esRuta ? '—' : fmt(c.cuotaSemanal),
