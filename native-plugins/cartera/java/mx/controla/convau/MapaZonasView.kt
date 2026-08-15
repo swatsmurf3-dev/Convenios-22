@@ -1,8 +1,8 @@
 package mx.controla.convau
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
@@ -10,6 +10,8 @@ import android.util.AttributeSet
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.PathInterpolator
 import androidx.core.graphics.ColorUtils
 
 /**
@@ -65,6 +67,8 @@ class MapaZonasView @JvmOverloads constructor(
         val y: Double,
         val pendientes: Int,
         val total: Int,
+        /** Texto del renglón chico, ya redactado por JS. */
+        val pie: String,
         val color: Int,
         /**
          * ¿Tiene clientes con el filtro puesto?
@@ -88,6 +92,45 @@ class MapaZonasView @JvmOverloads constructor(
     private val tintaChica = Paint(Paint.ANTI_ALIAS_FLAG)
     private val camino = Path()
     private val caja = Rect()
+
+    /**
+     * ═══════════════════════════════════════════════════════════════
+     * LOS EFECTOS
+     * ═══════════════════════════════════════════════════════════════
+     * El mapa dibujado sin más es un diagrama. Lo que lo vuelve una
+     * pantalla son tres cosas, y ninguna es adorno:
+     *
+     *   ENTRADA — las celdas aparecen escalonadas en vez de todas de
+     *   golpe. El ojo sigue el reparto y entiende que son regiones
+     *   distintas antes de leer un solo nombre.
+     *
+     *   ACERCAMIENTO — al tocar una zona, el mapa se acerca a ella
+     *   antes de abrirla. Es lo que ata la colonia que tocaste con la
+     *   lista que aparece después; sin eso son dos pantallas sin
+     *   relación.
+     *
+     *   CALLES — una trama tenue debajo de las celdas. No representa
+     *   calles reales: da textura de plano para que el reparto se lea
+     *   como una ciudad y no como un gráfico de sectores.
+     */
+    /** 0..1 — avance de la entrada. Cada celda arranca escalonada. */
+    private var entrada = 0f
+    private var animEntrada: ValueAnimator? = null
+
+    /** Acercamiento al tocar: escala y punto sobre el que se acerca. */
+    private var zoom = 1f
+    private var zoomPivotX = 0.5f
+    private var zoomPivotY = 0.5f
+    private var animZoom: ValueAnimator? = null
+
+    private val curva = PathInterpolator(0.2f, 0.85f, 0.15f, 1f)
+    private val pinturaCalle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+
+    /** Qué zonas se dibujaron la última vez. Ver aplicar(). */
+    private var huellaZonas: String = ""
 
     private var zonas: List<Zona> = emptyList()
     private var celdas: List<Voronoi.Celda> = emptyList()
@@ -116,30 +159,114 @@ class MapaZonasView @JvmOverloads constructor(
         } else {
             Voronoi.celdas(nuevas.map { Voronoi.Sitio(it.clave, it.x, it.y) })
         }
+        reiniciarZoom()
+
+        // La entrada SOLO se anima cuando cambia el reparto de zonas.
+        //
+        // aplicar() corre en cada actualización de datos —cada cobro,
+        // cada cambio de filtro—, y relanzar la entrada ahí haría
+        // parpadear el mapa entero cada vez. Parecería que se recarga
+        // sola, que es justo lo contrario de lo que una animación de
+        // entrada debe transmitir.
+        //
+        // Se compara la lista de claves: si son las mismas zonas en el
+        // mismo orden, solo cambiaron los números y no hay nada que
+        // presentar de nuevo.
+        val huella = nuevas.joinToString("|") { it.clave }
+        if (huella != huellaZonas) {
+            huellaZonas = huella
+            animarEntrada()
+        }
+        // Si las zonas no cambiaron, la entrada en curso sigue su camino
+        // y las ya presentadas se quedan como estaban.
         invalidate()
+    }
+
+    /**
+     * Entrada escalonada. Se anima UNA sola vez por tanda de datos: si
+     * se relanzara en cada actualización, cobrar un cliente haría
+     * parpadear el mapa entero y parecería que se recarga sola.
+     */
+    private fun animarEntrada() {
+        animEntrada?.cancel()
+        entrada = 0f
+        animEntrada = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 620
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { entrada = it.animatedValue as Float; invalidate() }
+            start()
+        }
+    }
+
+    /** Vuelve el mapa a su escala normal. Lo llama CarteraSheet al volver. */
+    fun reiniciarZoom() {
+        animZoom?.cancel()
+        zoom = 1f
+        invalidate()
+    }
+
+    /**
+     * Se acerca a una celda. El acercamiento ocurre ANTES de abrir la
+     * zona, no después: así el dedo ve a dónde va.
+     */
+    private fun acercarA(celda: Voronoi.Celda, alTerminar: () -> Unit) {
+        val c = celda.centro
+        zoomPivotX = c.x.toFloat()
+        zoomPivotY = c.y.toFloat()
+        animZoom?.cancel()
+        animZoom = ValueAnimator.ofFloat(1f, 1.55f).apply {
+            duration = 260
+            interpolator = curva
+            addUpdateListener { zoom = it.animatedValue as Float; invalidate() }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(a: android.animation.Animator) { alTerminar() }
+            })
+            start()
+        }
+    }
+
+    // Las animaciones se sueltan al salir de pantalla: un ValueAnimator
+    // vivo sobre una vista desprendida sigue pidiendo repintados que ya
+    // no se ven.
+    override fun onDetachedFromWindow() {
+        animEntrada?.cancel()
+        animZoom?.cancel()
+        super.onDetachedFromWindow()
     }
 
     /**
      * Alto proporcional al ancho.
      *
-     * 0.62 y no 0.75: con tres cuartos el mapa se comía 276dp de los
-     * ~494 que tiene el nivel de zonas, y del mosaico se veía una sola
-     * fila. Un mapa cuadrado desperdicia alto; uno muy plano deja las
-     * celdas como tiras donde no cabe el nombre. Aquí está el punto
-     * donde las celdas siguen siendo legibles y todavía asoman
-     * mosaicos debajo, que es lo que invita a seguir bajando.
+     * Sube a 1.15 ahora que el mosaico de abajo se retiró: el mapa es
+     * lo único del nivel de zonas, así que puede quedarse con el alto
+     * entero. Con veinte colonias, cada celda necesita área para que
+     * quepan el nombre y su pie — que era el problema de la captura del
+     * 14-ago, con rótulos como "Haciendas D…" y "Centro,Pedr…".
      */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val ancho = MeasureSpec.getSize(widthMeasureSpec)
-        setMeasuredDimension(ancho, resolveSize((ancho * 0.62f).toInt(), heightMeasureSpec))
+        setMeasuredDimension(ancho, resolveSize((ancho * 1.15f).toInt(), heightMeasureSpec))
     }
 
     override fun onDraw(canvas: Canvas) {
         if (celdas.isEmpty()) return
-        val an = width.toFloat()
-        val al = height.toFloat()
+        // Las celdas se dibujan con un margen: sin él, el rótulo de una
+        // zona pegada al borde se corta a la mitad. En la captura del
+        // 14-ago, "Cuentas Pase / 10 de 10" quedaba partido arriba.
+        val margen = dp(2f)
+        val an = width - margen * 2
+        val al = height - margen * 2
 
-        for (celda in celdas) {
+        // El acercamiento se aplica al lienzo entero: se escala todo
+        // desde el punto de la zona tocada, igual que el diseño.
+        val guardado = canvas.save()
+        if (zoom != 1f) {
+            canvas.scale(zoom, zoom, margen + zoomPivotX * an, margen + zoomPivotY * al)
+        }
+
+        dibujarCalles(canvas, margen, an, al)
+
+        for ((indice, celda) in celdas.withIndex()) {
             val z = porClave[celda.clave] ?: continue
             if (celda.poligono.size < 3) continue
             val listo = z.pendientes == 0
@@ -147,8 +274,8 @@ class MapaZonasView @JvmOverloads constructor(
 
             camino.reset()
             celda.poligono.forEachIndexed { i, p ->
-                val px = (p.x * an).toFloat()
-                val py = (p.y * al).toFloat()
+                val px = margen + (p.x * an).toFloat()
+                val py = margen + (p.y * al).toFloat()
                 if (i == 0) camino.moveTo(px, py) else camino.lineTo(px, py)
             }
             camino.close()
@@ -163,12 +290,18 @@ class MapaZonasView @JvmOverloads constructor(
                 resaltada -> 150
                 else -> (40 + 90 * carga).toInt()
             }
-            relleno.color = ColorUtils.setAlphaComponent(z.color, alfa)
+            // ENTRADA ESCALONADA. Cada celda arranca un poco después
+            // que la anterior; el tope evita que con veinte colonias la
+            // última tarde un segundo en aparecer.
+            val arranque = (indice * 0.045f).coerceAtMost(0.55f)
+            val avance = ((entrada - arranque) / (1f - arranque)).coerceIn(0f, 1f)
+            if (avance <= 0f) continue
+
+            relleno.color = ColorUtils.setAlphaComponent(z.color, (alfa * avance).toInt())
             canvas.drawPath(camino, relleno)
 
-            borde.color = ColorUtils.setAlphaComponent(
-                z.color, if (!z.activa) 40 else if (listo) 70 else 200
-            )
+            val alfaBorde = if (!z.activa) 40 else if (listo) 70 else 200
+            borde.color = ColorUtils.setAlphaComponent(z.color, (alfaBorde * avance).toInt())
             canvas.drawPath(camino, borde)
 
             // ── El rótulo ──
@@ -176,8 +309,8 @@ class MapaZonasView @JvmOverloads constructor(
             // celda alargada el punto queda pegado a un borde y el
             // nombre se saldría de su propia región.
             val c = celda.centro
-            val cx = (c.x * an).toFloat()
-            val cy = (c.y * al).toFloat()
+            val cx = margen + (c.x * an).toFloat()
+            val cy = margen + (c.y * al).toFloat()
 
             // Se recorta el nombre al ancho que de verdad hay. Sin esto,
             // "Norberto Treviño Zapata" se derrama sobre la colonia
@@ -188,23 +321,62 @@ class MapaZonasView @JvmOverloads constructor(
                 listo -> ColorUtils.setAlphaComponent(0xFFFFFFFF.toInt(), 110)
                 else -> 0xFFFFFFFF.toInt()
             }
+            // El texto se mantiene dentro del recuadro aunque el centro
+            // de la celda quede pegado a un borde.
+            val cyLim = cy.coerceIn(dp(12f), height - dp(14f))
             val nombre = recortar(z.nombre, tinta, anchoUtil)
-            canvas.drawText(nombre, cx, cy, tinta)
+            canvas.drawText(nombre, cx, cyLim, tinta)
 
             tintaChica.color = ColorUtils.setAlphaComponent(
                 z.color, if (!z.activa) 70 else if (listo) 120 else 255
             )
-            val pie = when {
-                !z.activa -> "—"
-                listo -> "listo"
-                else -> "${z.pendientes} de ${z.total}"
-            }
-            canvas.drawText(recortar(pie, tintaChica, anchoUtil), cx, cy + dp(11f), tintaChica)
+            // El pie viene redactado de JS. Antes se armaba aquí como
+            // "27 de 27", que con 318 rutas de 341 clientes decía lo
+            // mismo en todas las zonas y no ayudaba a decidir nada.
+            val pie = if (!z.activa) "—" else z.pie
+            canvas.drawText(recortar(pie, tintaChica, anchoUtil), cx, cyLim + dp(11f), tintaChica)
+        }
+        canvas.restoreToCount(guardado)
+    }
+
+    /**
+     * LAS CALLES. Una trama tenue debajo de las celdas.
+     *
+     * No son calles reales —el mapa es una representación— sino la
+     * textura que hace que el reparto se lea como un plano y no como un
+     * gráfico de sectores. Van DEBAJO de los rellenos, que son
+     * semitransparentes, así que se ven a través.
+     *
+     * Las posiciones son fijas, no al azar: un trazado que cambia en
+     * cada repintado se nota y marea.
+     */
+    private fun dibujarCalles(canvas: Canvas, margen: Float, an: Int, al: Int) {
+        if (entrada <= 0f) return
+        pinturaCalle.strokeWidth = dp(1f)
+        // Avenidas casi verticales, ligeramente inclinadas: una retícula
+        // perfecta parece cuadrícula de hoja, no ciudad.
+        val vert = floatArrayOf(0.14f, 0.31f, 0.47f, 0.63f, 0.79f, 0.93f)
+        val horz = floatArrayOf(0.18f, 0.38f, 0.56f, 0.74f, 0.89f)
+        val alfa = (26 * entrada).toInt()
+        pinturaCalle.color = ColorUtils.setAlphaComponent(0xFFFFFFFF.toInt(), alfa)
+        for ((i, f) in vert.withIndex()) {
+            val desvio = if (i % 2 == 0) dp(9f) else -dp(7f)
+            canvas.drawLine(
+                margen + f * an, margen,
+                margen + f * an + desvio, margen + al, pinturaCalle,
+            )
+        }
+        for ((i, f) in horz.withIndex()) {
+            val desvio = if (i % 2 == 0) -dp(6f) else dp(8f)
+            canvas.drawLine(
+                margen, margen + f * al,
+                margen + an, margen + f * al + desvio, pinturaCalle,
+            )
         }
     }
 
     /** Ancho aproximado de la celda a la altura de su centro. */
-    private fun anchoDeCelda(celda: Voronoi.Celda, an: Float): Float {
+    private fun anchoDeCelda(celda: Voronoi.Celda, an: Int): Float {
         var min = Double.MAX_VALUE
         var max = -Double.MAX_VALUE
         for (p in celda.poligono) {
@@ -223,10 +395,16 @@ class MapaZonasView @JvmOverloads constructor(
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (celdas.isEmpty()) return false
-        val p = Voronoi.Punto(
-            (event.x / width.toFloat()).toDouble(),
-            (event.y / height.toFloat()).toDouble(),
-        )
+        val margen = dp(2f)
+        val an = width - margen * 2
+        val al = height - margen * 2
+        // Se deshace el acercamiento antes de preguntar qué celda es:
+        // con el lienzo escalado, el dedo cae sobre un punto distinto
+        // del que la vista tiene guardado. Sin esto, tocar estando
+        // acercado abriría la zona equivocada.
+        val px = ((event.x - margen) / an - zoomPivotX) / zoom + zoomPivotX
+        val py = ((event.y - margen) / al - zoomPivotY) / zoom + zoomPivotY
+        val p = Voronoi.Punto(px.toDouble(), py.toDouble())
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 val bajo = Voronoi.celdaEn(p, celdas)?.clave
@@ -254,7 +432,15 @@ class MapaZonasView @JvmOverloads constructor(
                     // performClick() para no romper TalkBack: sin él, la
                     // vista sería intocable con lector de pantalla.
                     performClick()
-                    onZonaTocada?.invoke(clave)
+                    // SE ACERCA Y LUEGO ABRE. Es lo que ata la colonia
+                    // que tocaste con la lista que aparece: sin el
+                    // acercamiento son dos pantallas sin relación.
+                    val celda = celdas.firstOrNull { it.clave == clave }
+                    if (celda != null) {
+                        acercarA(celda) { onZonaTocada?.invoke(clave) }
+                    } else {
+                        onZonaTocada?.invoke(clave)
+                    }
                 }
                 return true
             }

@@ -319,10 +319,20 @@
                     android:orientation="horizontal" />
             </HorizontalScrollView>
 
+            <!-- El mosaico de zonas se OCULTA: el mapa ya dice lo mismo
+                 —qué colonias hay, cuántos vencidos, cuál urge— y encima
+                 dice cuáles quedan cerca, que el mosaico no podía. Dos
+                 listas del mismo dato una encima de otra es exactamente
+                 el ruido del que se quejó García.
+
+                 Se oculta con visibility, no se borra: Kotlin sigue
+                 enlazando el id y el adaptador está completo por si
+                 hiciera falta devolverlo. -->
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/crMosaicoZonas"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:visibility="gone"
                 android:nestedScrollingEnabled="false"
                 android:paddingHorizontal="12dp"
                 android:paddingTop="6dp"
@@ -396,8 +406,27 @@
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
                     android:paddingHorizontal="16dp"
-                    android:paddingBottom="8dp" />
+                    android:paddingBottom="8dp"
+                    android:visibility="gone" />
             </HorizontalScrollView>
+
+            <!-- Cuando un filtro deja la colonia sin un solo cliente.
+                 Sin esto te quedabas dentro mirando una lista en blanco,
+                 sin nada que dijera por qué. -->
+            <TextView
+                android:id="@+id/crZonaVacia"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="24dp"
+                android:paddingVertical="40dp"
+                android:gravity="center"
+                android:textAppearance="@style/TextAppearance.ConvAU.BodyMedium"
+                android:textColor="@color/cau_on_surface_muted"
+                android:text="Ningún cliente de esta colonia cumple los filtros."
+                android:visibility="gone"
+                app:layout_constraintTop_toBottomOf="@id/crZonaSubFiltros"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/crListaZona"

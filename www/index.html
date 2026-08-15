@@ -9293,11 +9293,23 @@ function _grupoZonaAJson(zona, clientes, pos){
     (_ORDEN_URG_CARTERA[estadoCliente(a)]??9) - (_ORDEN_URG_CARTERA[estadoCliente(b)]??9)
   );
   const stats = _cli2ZonaStats(zona, clientes);
-  // Para el mapa: dónde va y cuánto le falta. Kotlin no lo recalcula.
-  const pendientes = clientes.filter(c=>{
-    const e = estadoCliente(c);
-    return e!=='liquidado' && !c._ecoZona;
-  }).length;
+  // ═══ LO QUE EL MAPA PINTA ═══
+  //
+  // El primer intento contaba "todo lo que no está liquidado". Con 318
+  // clientes de ruta sobre 341, eso daba el 100% en TODAS las zonas: el
+  // mapa salía entero rojo y no distinguía nada. Un color que siempre
+  // dice lo mismo no informa, solo llena.
+  //
+  // El criterio bueno ya existía y lo usa el mosaico desde siempre:
+  // stats.pct = qué porcentaje de los COBRABLES está vencido. Los de
+  // ruta no cuentan porque no tienen calendario que incumplir.
+  //
+  // Y el pie deja de decir "27 de 27" —que tampoco decía nada— para
+  // decir lo único que cambia una decisión: cuántos vencidos hay.
+  const pendientes = stats.vencidos;
+  const mapaPie = stats.vencidos > 0
+    ? (stats.vencidos + (stats.vencidos === 1 ? ' vencido' : ' vencidos'))
+    : (stats.total + (stats.total === 1 ? ' cliente' : ' clientes'));
   return {
     zonaKey: zona,
     zonaTitulo: zona,
@@ -9312,6 +9324,7 @@ function _grupoZonaAJson(zona, clientes, pos){
     mapaX: pos ? pos.x : null,
     mapaY: pos ? pos.y : null,
     pendientes,
+    mapaPie,
     clientes: ord.map(c=>_clienteCarteraAJson(c, !!c._ecoZona))
   };
 }

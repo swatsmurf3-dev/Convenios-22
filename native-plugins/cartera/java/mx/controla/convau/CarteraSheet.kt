@@ -186,12 +186,20 @@ class CarteraSheet : AppCompatActivity() {
      *  cuenta. */
     private var filtroEstado: String? = null
     private var filtroTipo: String? = null
-    private var filtroZona: String? = null
+    /**
+     * Filtro de zona. Se quedó SIEMPRE en null al retirar el botón que
+     * lo movía: escoger zona es tocarla en el mapa.
+     *
+     * No se borra porque viaja en el contrato "cambioFiltro" hacia JS, y
+     * quitarlo de ahí obligaría a tocar el filtrado del otro lado sin
+     * ganar nada. Manda cadena vacía, que es lo que JS ya interpreta
+     * como "todas".
+     */
+    private val filtroZona: String? = null
     private var zonasDisponibles: List<String> = emptyList()
 
     private lateinit var chipsEstado: ChipGroup
     private lateinit var chipsTipo: ChipGroup
-    private lateinit var btnFiltroZona: MaterialButton
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Mismo orden crítico ya verificado y corregido en Login y
@@ -374,31 +382,23 @@ class CarteraSheet : AppCompatActivity() {
         }
         contenedor.addView(chipsTipo)
 
-        btnFiltroZona = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            text = "Zona"
-            layoutParams = android.widget.LinearLayout.LayoutParams(
-                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
-                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginStart = 8 }
-            setOnClickListener { mostrarDialogoZona() }
-        }
-        contenedor.addView(btnFiltroZona)
+        // ═══ EL BOTÓN "ZONA" SE FUE ═══
+        //
+        // Abría un diálogo con la lista de colonias para filtrar por
+        // una. Eso es exactamente lo que hace el mapa, pero peor: por
+        // lista y sin decir cuáles quedan cerca.
+        //
+        // Y se peleaban. Filtrando por Adelitas desde el botón, todas
+        // las demás zonas se quedaban sin clientes, o sea apagadas en el
+        // mapa — y apagadas quiere decir intocables. El filtro dejaba el
+        // mapa muerto sin que nada lo explicara.
+        //
+        // Una sola forma de escoger zona: tocarla.
     }
 
-    private fun mostrarDialogoZona(){
-        val opciones = listOf("Todas las zonas") + zonasDisponibles
-        val seleccionActual = zonasDisponibles.indexOf(filtroZona).let { if (it == -1) 0 else it + 1 }
-        AlertDialog.Builder(this)
-            .setTitle("Filtrar por zona")
-            .setSingleChoiceItems(opciones.toTypedArray(), seleccionActual) { dialog, indice ->
-                filtroZona = if (indice == 0) null else opciones[indice]
-                btnFiltroZona.text = if (indice == 0) "Zona" else opciones[indice]
-                notificarCambioFiltro()
-                dialog.dismiss()
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
-    }
+    // mostrarDialogoZona() se eliminó con el botón: el mapa es el
+    // único selector de zona.
+
 
     private fun notificarCambioFiltro(){
         val datos = JSObject()
@@ -491,10 +491,8 @@ class CarteraSheet : AppCompatActivity() {
         // estaba abierta), se limpia el filtro en vez de dejarlo
         // apuntando a algo que ya no está — evita que el botón se
         // quede mostrando una zona fantasma sin poder quitarla.
-        if (filtroZona != null && filtroZona !in zonasDisponibles) {
-            filtroZona = null
-            btnFiltroZona.text = "Zona"
-        }
+        // (antes, si la zona filtrada desaparecía de la lista, había que
+        //  reponer el botón. Ya no hay botón ni filtro de zona.)
 
         adaptadorUrgencia.actualizar(gruposUrgenciaActuales, zonasAbiertas)
         // El MOSAICO omite las zonas que el filtro dejó sin clientes.
@@ -512,6 +510,13 @@ class CarteraSheet : AppCompatActivity() {
                 adaptadorZona.actualizar(listOf(grupo), emptySet())
                 findViewById<android.widget.TextView>(R.id.crZonaConteo).text =
                     "${grupo.clientes.size} de ${grupo.total}"
+
+                // Un filtro puede dejar la zona abierta sin un solo
+                // cliente. Antes te quedabas dentro mirando una lista en
+                // blanco, sin nada que dijera por qué — parecía que la
+                // app se había colgado. Ahora se dice.
+                findViewById<View>(R.id.crZonaVacia).visibility =
+                    if (grupo.clientes.isEmpty()) View.VISIBLE else View.GONE
             }
         }
 
@@ -556,7 +561,8 @@ class CarteraSheet : AppCompatActivity() {
                     clientes = clientes,
                     mapaX = if (o.isNull("mapaX")) null else o.optDouble("mapaX"),
                     mapaY = if (o.isNull("mapaY")) null else o.optDouble("mapaY"),
-                    pendientes = o.optInt("pendientes", clientes.size),
+                    pendientes = o.optInt("pendientes", 0),
+                    mapaPie = o.optString("mapaPie", ""),
                 )
             }
         } catch (_: Exception) {
@@ -640,6 +646,7 @@ class CarteraSheet : AppCompatActivity() {
                     y = y,
                     pendientes = g.pendientes,
                     total = g.total,
+                    pie = g.mapaPie,
                     color = ContextCompat.getColor(this, colorDeNivel(g)),
                     activa = g.clientes.isNotEmpty(),
                 )
@@ -684,10 +691,16 @@ class CarteraSheet : AppCompatActivity() {
     }
 
     /** El color de la zona en el mapa: el mismo criterio del mosaico. */
-    private fun colorDeNivel(g: GrupoZona): Int = when {
-        g.pendientes == 0 -> R.color.cau_exito
-        g.hasVencidos -> R.color.cau_peligro
-        else -> R.color.cau_primary
+    /**
+     * El color de la zona en el mapa, con el MISMO criterio que el
+     * mosaico: nivel según qué porcentaje de los cobrables va vencido.
+     * Dos vistas del mismo dato tienen que decir lo mismo, o el gestor
+     * deja de creerle a las dos.
+     */
+    private fun colorDeNivel(g: GrupoZona): Int = when (g.nivel) {
+        "bad" -> R.color.cau_peligro
+        "warn" -> R.color.cau_atencion
+        else -> R.color.cau_exito
     }
 
     private fun abrirZona(grupo: GrupoZona) {
@@ -700,6 +713,9 @@ class CarteraSheet : AppCompatActivity() {
     }
 
     private fun volverAMosaico() {
+        // El mapa quedó acercado a la zona que se abrió: se devuelve a
+        // su escala para que al volver se vea el reparto completo.
+        mapaZonas.reiniciarZoom()
         zonaActivaEnModoZona = null
         findViewById<View>(R.id.crZonaDetalle).visibility = View.GONE
         findViewById<View>(R.id.crNivelZonas).visibility = View.VISIBLE
@@ -758,8 +774,10 @@ data class GrupoZona(
      */
     val mapaX: Double? = null,
     val mapaY: Double? = null,
-    /** Clientes que todavía requieren visita. Lo cuenta JS. */
+    /** Vencidos de la zona. Es lo que el mapa pinta. Lo cuenta JS. */
     val pendientes: Int = 0,
+    /** El renglón chico bajo el nombre en el mapa. Ya redactado por JS. */
+    val mapaPie: String = "",
 )
 
 /** Modelo de un cliente dentro de Cartera — sin lógica, solo los campos que JS ya calculó. */
