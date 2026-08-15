@@ -350,7 +350,7 @@ class MapaZonasView @JvmOverloads constructor(
      * Las posiciones son fijas, no al azar: un trazado que cambia en
      * cada repintado se nota y marea.
      */
-    private fun dibujarCalles(canvas: Canvas, margen: Float, an: Int, al: Int) {
+    private fun dibujarCalles(canvas: Canvas, margen: Float, an: Float, al: Float) {
         if (entrada <= 0f) return
         pinturaCalle.strokeWidth = dp(1f)
         // Avenidas casi verticales, ligeramente inclinadas: una retícula
@@ -376,7 +376,7 @@ class MapaZonasView @JvmOverloads constructor(
     }
 
     /** Ancho aproximado de la celda a la altura de su centro. */
-    private fun anchoDeCelda(celda: Voronoi.Celda, an: Int): Float {
+    private fun anchoDeCelda(celda: Voronoi.Celda, an: Float): Float {
         var min = Double.MAX_VALUE
         var max = -Double.MAX_VALUE
         for (p in celda.poligono) {
