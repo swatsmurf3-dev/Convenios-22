@@ -275,15 +275,13 @@
              quince mosaicos el reciclaje no compra nada, y anidar dos
              scrolls verticales sí cuesta —el de dentro se traga el
              gesto y el de fuera deja de responder. -->
-        <androidx.core.widget.NestedScrollView
+        <!-- Sin el mosaico debajo, el scroll ya no tiene nada que
+             desplazar y solo servía para esconder el borde del mapa.
+             Columna simple: el mapa se queda con el hueco entero. -->
+        <LinearLayout
             android:id="@+id/crNivelZonas"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:fillViewport="true">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
             android:orientation="vertical">
 
             <!-- EL MAPA. No es ilustración: tocar una zona la filtra.
@@ -293,9 +291,11 @@
             <mx.controla.convau.MapaZonasView
                 android:id="@+id/crMapaZonas"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="0dp"
+                android:layout_weight="1"
                 android:layout_marginHorizontal="12dp"
-                android:layout_marginTop="4dp" />
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="76dp" />
 
             <!-- ZONAS SIN UBICAR — obligatorio, no adorno.
                  En un mapa que además es control, una zona que no está
@@ -339,7 +339,6 @@
                 android:paddingBottom="86dp"
                 android:clipToPadding="false" />
         </LinearLayout>
-        </androidx.core.widget.NestedScrollView>
 
         <!-- Nivel 2: dentro de una zona — barra propia + chips propios + lista.
              Oculto por defecto; se muestra al tocar una zona del mosaico. -->

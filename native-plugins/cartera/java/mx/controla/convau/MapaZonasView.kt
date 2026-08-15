@@ -202,6 +202,9 @@ class MapaZonasView @JvmOverloads constructor(
     fun reiniciarZoom() {
         animZoom?.cancel()
         zoom = 1f
+        // La opacidad también: si no, al volver de una zona el mapa
+        // seguiría casi transparente del acercamiento anterior.
+        alpha = 1f
         invalidate()
     }
 
@@ -214,10 +217,27 @@ class MapaZonasView @JvmOverloads constructor(
         zoomPivotX = c.x.toFloat()
         zoomPivotY = c.y.toFloat()
         animZoom?.cancel()
-        animZoom = ValueAnimator.ofFloat(1f, 1.55f).apply {
-            duration = 260
+        // Se acerca FUERTE y se desvanece al final.
+        //
+        // Con 1.55x y sin desvanecido, el mapa daba un tironcito y la
+        // pantalla saltaba: parecían dos cosas sin relación. Llegando a
+        // 3x, la celda tocada llena el hueco justo antes de que aparezca
+        // su lista, y el desvanecido cose las dos pantallas — que es lo
+        // que hace el diseño acercándose sobre el mismo lienzo.
+        //
+        // 340ms: por debajo de 300 no se percibe el recorrido, por
+        // encima de 400 estorba cuando llevas veinte cobros.
+        animZoom = ValueAnimator.ofFloat(1f, 3f).apply {
+            duration = 340
             interpolator = curva
-            addUpdateListener { zoom = it.animatedValue as Float; invalidate() }
+            addUpdateListener {
+                zoom = it.animatedValue as Float
+                // El desvanecido arranca a mitad del acercamiento, no al
+                // principio: primero se ve a dónde vas, luego se va.
+                val t = ((zoom - 1f) / 2f).coerceIn(0f, 1f)
+                alpha = 1f - (t - 0.45f).coerceAtLeast(0f) / 0.55f * 0.85f
+                invalidate()
+            }
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationEnd(a: android.animation.Animator) { alTerminar() }
             })
@@ -237,15 +257,28 @@ class MapaZonasView @JvmOverloads constructor(
     /**
      * Alto proporcional al ancho.
      *
-     * Sube a 1.15 ahora que el mosaico de abajo se retiró: el mapa es
-     * lo único del nivel de zonas, así que puede quedarse con el alto
-     * entero. Con veinte colonias, cada celda necesita área para que
-     * quepan el nombre y su pie — que era el problema de la captura del
-     * 14-ago, con rótulos como "Haciendas D…" y "Centro,Pedr…".
+     * ═══ EL MAPA SE AJUSTA AL HUECO, NO AL REVÉS ═══
+     * Antes pedía siempre ancho × 1.15. En un teléfono de 850dp, con la
+     * cabecera ocupando 456, quedaban 394 para el mapa y él pedía 451:
+     * se salía 57dp por abajo y colonias enteras quedaban cortadas.
+     *
+     * Un mapa que no cabe entero deja de ser un mapa — el punto es ver
+     * el reparto completo de un vistazo, no descubrirlo desplazando.
+     *
+     * Así que si el contenedor le da un alto concreto, lo toma. La
+     * proporción solo se usa cuando nadie le impone nada.
      */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val ancho = MeasureSpec.getSize(widthMeasureSpec)
-        setMeasuredDimension(ancho, resolveSize((ancho * 1.15f).toInt(), heightMeasureSpec))
+        val modo = MeasureSpec.getMode(heightMeasureSpec)
+        val altoOfrecido = MeasureSpec.getSize(heightMeasureSpec)
+        val alto = when {
+            modo == MeasureSpec.EXACTLY -> altoOfrecido
+            modo == MeasureSpec.AT_MOST && altoOfrecido > 0 ->
+                minOf(altoOfrecido, (ancho * 1.15f).toInt())
+            else -> (ancho * 1.15f).toInt()
+        }
+        setMeasuredDimension(ancho, alto)
     }
 
     override fun onDraw(canvas: Canvas) {

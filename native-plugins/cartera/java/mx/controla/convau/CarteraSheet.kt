@@ -706,15 +706,36 @@ class CarteraSheet : AppCompatActivity() {
     private fun abrirZona(grupo: GrupoZona) {
         zonaActivaEnModoZona = grupo.zonaKey
         findViewById<View>(R.id.crNivelZonas).visibility = View.GONE
-        findViewById<View>(R.id.crZonaDetalle).visibility = View.VISIBLE
+
+        // La zona ENTRA desvaneciéndose y subiendo un poco, justo cuando
+        // el mapa termina de acercarse y desaparecer. Sin esto había un
+        // salto seco entre las dos pantallas y el acercamiento no servía
+        // de nada: se veía el esfuerzo y no el resultado.
+        val detalle = findViewById<View>(R.id.crZonaDetalle)
+        detalle.visibility = View.VISIBLE
+        detalle.alpha = 0f
+        detalle.translationY = 24f * resources.displayMetrics.density
+        detalle.animate()
+            .alpha(1f).translationY(0f)
+            .setDuration(240)
+            .setInterpolator(android.view.animation.DecelerateInterpolator())
+            .start()
         findViewById<android.widget.TextView>(R.id.crZonaNombre).text = grupo.zonaTitulo
         findViewById<android.widget.TextView>(R.id.crZonaConteo).text = "${grupo.clientes.size} de ${grupo.total}"
         adaptadorZona.actualizar(listOf(grupo), emptySet())
     }
 
     private fun volverAMosaico() {
-        // El mapa quedó acercado a la zona que se abrió: se devuelve a
-        // su escala para que al volver se vea el reparto completo.
+        // La animación de entrada del detalle puede seguir corriendo si
+        // se vuelve enseguida. Se corta y se repone la vista, o quedaría
+        // a medio desvanecer la próxima vez que se abra.
+        val detalle = findViewById<View>(R.id.crZonaDetalle)
+        detalle.animate().cancel()
+        detalle.alpha = 1f
+        detalle.translationY = 0f
+
+        // El mapa quedó acercado y casi transparente: se devuelve a su
+        // escala y su opacidad para ver el reparto completo.
         mapaZonas.reiniciarZoom()
         zonaActivaEnModoZona = null
         findViewById<View>(R.id.crZonaDetalle).visibility = View.GONE
