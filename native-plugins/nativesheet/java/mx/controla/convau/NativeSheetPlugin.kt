@@ -28,6 +28,26 @@ import org.json.JSONArray
  * plugin es solo una capa de presentación.
  *
  * mostrarCliente(...) — abre la hoja con los datos del cliente.
+ *
+ * CAMPOS NUEVOS (agosto 2026) — la hoja pasó a tres pestañas porque solo
+ * mostraba nueve de los veinte datos que el cliente ya tiene guardados. Los
+ * trece de abajo son los que hacían falta; TODOS son opcionales, así que una
+ * llamada vieja de JS sigue funcionando y solo deja de pintar esas filas:
+ *   numCliente, zona, tipo ("convenio"|"ruta"), deudaTotal, inicial,
+ *   totalAbonado, saldo, fechaInicio, proximoPago, semanasAtraso (Int),
+ *   montoAtraso, notas, pendientesJson.
+ *
+ * Las cifras viajan YA FORMATEADAS como cadena ("$4,550", "lun 17 ago"),
+ * igual que cuota y saldoTexto desde el primer día: el formato de moneda y
+ * de fecha lo resuelve el mismo código JS que ya lo hace para el resto de
+ * la app, y Kotlin no lo reinventa. semanasAtraso es la única excepción
+ * numérica, porque de ella depende una decisión de presentación (fusionar
+ * el badge de estado con el aviso de atraso: "Vencido · 3 semanas").
+ *
+ * pendientesJson: array de {fecha, monto, texto} — monto en blanco cuando
+ *   el pendiente es una nota y no un compromiso de pago.
+ * historialJson: array de {fecha, monto, nota} — sin cambios; la hoja ahora
+ *   pinta los últimos diez y ofrece "ver todos".
  * Evento "accionCliente" — se dispara cuando el usuario toca un botón
  *   dentro de la hoja: { accion: "llamar"|"whatsapp"|"compartir"|"editar",
  *   clienteId: "..." }
@@ -109,6 +129,21 @@ class NativeSheetPlugin : Plugin() {
             "zonaOriginal" to (call.getString("zonaOriginal") ?: ""),
             "puedeCobrar" to (call.getBoolean("puedeCobrar") ?: false),
             "historialJson" to (call.getString("historialJson") ?: "[]"),
+            // Campos nuevos de la ficha de tres pestañas — ver el comentario
+            // de la clase. Sin valor: su fila no se pinta.
+            "numCliente" to (call.getString("numCliente") ?: ""),
+            "zona" to (call.getString("zona") ?: ""),
+            "tipo" to (call.getString("tipo") ?: "convenio"),
+            "deudaTotal" to (call.getString("deudaTotal") ?: ""),
+            "inicial" to (call.getString("inicial") ?: ""),
+            "totalAbonado" to (call.getString("totalAbonado") ?: ""),
+            "saldo" to (call.getString("saldo") ?: ""),
+            "fechaInicio" to (call.getString("fechaInicio") ?: ""),
+            "proximoPago" to (call.getString("proximoPago") ?: ""),
+            "semanasAtraso" to (call.getInt("semanasAtraso") ?: 0),
+            "montoAtraso" to (call.getString("montoAtraso") ?: ""),
+            "notas" to (call.getString("notas") ?: ""),
+            "pendientesJson" to (call.getString("pendientesJson") ?: "[]"),
         )
 
         val hoja = ClienteSheet.nuevaInstancia(datos)

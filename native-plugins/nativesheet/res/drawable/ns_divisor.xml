@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Línea de 1dp que usan los contenedores de filas etiqueta/valor vía
+     android:divider + android:showDividers, en vez de meter un <View> de
+     separación entre cada par de filas. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <size android:height="1dp" />
+    <solid android:color="@color/cau_outline" />
+</shape>

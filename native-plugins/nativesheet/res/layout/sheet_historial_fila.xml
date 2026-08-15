@@ -1,11 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
-<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Fila de un pago del historial. Antes era un TextView con fondo de
+     tarjeta y todo el renglón en una sola cadena ("✅ $350 — 15/07/2026 ·
+     nota"); ahora el monto es la cifra que domina, la fecha se alinea a la
+     derecha y la nota va debajo en gris, con las mismas líneas finas que el
+     resto de la ficha. El separador lo pone el contenedor (ns_divisor). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="8dp"
-    android:background="@drawable/ns_bg_info"
-    android:padding="12dp"
-    android:textColor="#F5F3EF"
-    android:textSize="13sp"
-    tools:text="✅ $350 — 15/07/2026 · Pago completo" />
+    android:orientation="horizontal"
+    android:baselineAligned="false"
+    android:paddingTop="12dp"
+    android:paddingBottom="12dp">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/filaMonto"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/barlow_condensed_semibold"
+            android:textColor="@color/cau_on_surface"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            tools:text="$350" />
+
+        <TextView
+            android:id="@+id/filaNota"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="@color/cau_on_surface_muted"
+            android:textSize="13sp"
+            android:visibility="gone"
+            tools:visibility="visible"
+            tools:text="Lo pagó la esposa" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/filaFecha"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="14dp"
+        android:textColor="@color/cau_on_surface_muted"
+        android:textSize="13sp"
+        tools:text="20 jul" />
+
+</LinearLayout>

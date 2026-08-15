@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Filo naranja de 2dp a la izquierda de cada pendiente. Es lo único que
+     los agrupa visualmente: no llevan tarjeta, para no romper la lectura
+     vertical del resto del Resumen. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:gravity="start|fill_vertical"
+        android:width="2dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/cau_primary" />
+        </shape>
+    </item>
+</layer-list>

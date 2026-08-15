@@ -24,7 +24,9 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory
+import androidx.core.widget.NestedScrollView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
@@ -35,6 +37,27 @@ import org.json.JSONArray
  * migración a Kotlin. Solo muestra datos y avisa qué se tocó; toda la
  * lógica real (Firebase, mensajes, llamadas) la resuelve el JS al recibir
  * el evento, exactamente como ya lo hacía el modal HTML.
+ *
+ * TRES PESTAÑAS (Resumen / Convenio / Historial) — POR QUÉ:
+ * la versión anterior mostraba nueve datos de los veinte que el cliente sí
+ * tiene guardados. Faltaban en pantalla, entre otros, el número de cliente,
+ * la zona, el tipo, la deuda total, el enganche, el total abonado, el plazo,
+ * la fecha de inicio, el próximo pago, las semanas de atraso, las notas y
+ * los pendientes. Apilarlos en la misma columna daba una hoja de tres
+ * pantallas de alto, así que se reparten en tres pestañas y las seis
+ * acciones quedan fijas abajo (ver el comentario de estructura en
+ * sheet_cliente.xml).
+ *
+ * Kotlin sigue sin calcular nada: recibe cadenas ya formateadas por el JS
+ * ("$4,550", "lun 17 ago") y las coloca. La única cuenta que hace es
+ * componer el texto del badge y recortar el historial a los últimos diez.
+ *
+ * mostrarCliente(...) — abre la hoja con los datos del cliente.
+ * Evento "accionCliente" — se dispara cuando el usuario toca un botón
+ *   dentro de la hoja: { accion: "llamar"|"whatsapp"|"compartir"|"editar",
+ *   clienteId: "..." }
+ * Evento "cerradoCliente" — se dispara cuando la hoja se cierra, para que
+ *   JS pueda limpiar su propio estado (equivalente a closeModal()).
  */
 class ClienteSheet : BottomSheetDialogFragment() {
 
@@ -48,7 +71,13 @@ class ClienteSheet : BottomSheetDialogFragment() {
     var fotoPersonaBase64: String = ""
     var fotoDomicilioBase64: String = ""
 
+    private var pagos: JSONArray = JSONArray()
+    private var historialCompleto = false
+
     companion object {
+        /** Cuántos pagos se pintan antes del botón "ver todos". */
+        private const val TOPE_HISTORIAL = 10
+
         fun nuevaInstancia(datos: Bundle): ClienteSheet {
             val hoja = ClienteSheet()
             hoja.arguments = datos
@@ -139,20 +168,58 @@ class ClienteSheet : BottomSheetDialogFragment() {
         val puedeCobrar = args.getBoolean("puedeCobrar", false)
         val historialJson = args.getString("historialJson", "[]")
 
+        // Campos nuevos. Todos opcionales: si JS todavía no los manda, su
+        // fila se oculta sola y la hoja sigue funcionando igual que antes.
+        val numCliente = args.getString("numCliente", "")
+        val zona = args.getString("zona", "")
+        val tipo = args.getString("tipo", "convenio")
+        val deudaTotal = args.getString("deudaTotal", "")
+        val inicial = args.getString("inicial", "")
+        val totalAbonado = args.getString("totalAbonado", "")
+        val saldo = args.getString("saldo", "")
+        val fechaInicio = args.getString("fechaInicio", "")
+        val proximoPago = args.getString("proximoPago", "")
+        val semanasAtraso = args.getInt("semanasAtraso", 0)
+        val montoAtraso = args.getString("montoAtraso", "")
+        val notas = args.getString("notas", "")
+        val pendientesJson = args.getString("pendientesJson", "[]")
+
+        val esRuta = tipo.equals("ruta", ignoreCase = true) || estado == "ruta"
+
         view.findViewById<TextView>(R.id.sheetNombre).text = nombre
+
+        // BADGE FUSIONADO: el estado y el atraso en un solo aviso rojo
+        // ("Vencido · 3 semanas") en vez de dos señales rojas pegadas una
+        // debajo de la otra. Con atraso siempre manda la paleta de vencido —
+        // tres semanas sin pagar es vencido, diga lo que diga el estado que
+        // venga calculado.
         val tvEstado = view.findViewById<TextView>(R.id.sheetEstado)
-        tvEstado.text = estadoTexto
-        // Badge con el mismo color semántico que ya usan las tarjetas HTML
-        // (rojo=vencido, verde=liquidado, teal=ruta, naranja=activo) — antes
-        // siempre salía naranja sin importar el estado real.
-        val (fondoBadge, colorTextoBadge) = when (estado) {
-            "vencido" -> R.drawable.ns_bg_badge_vencido to "#F0546A"
-            "liquidado" -> R.drawable.ns_bg_badge_liquidado to "#2BB47D"
-            "ruta" -> R.drawable.ns_bg_badge_ruta to "#4FD8BF"
-            else -> R.drawable.ns_bg_badge_activo to "#FF7845"
+        val textoSemanas = when {
+            semanasAtraso <= 0 -> ""
+            semanasAtraso == 1 -> "1 semana"
+            else -> "$semanasAtraso semanas"
+        }
+        tvEstado.text = when {
+            textoSemanas.isBlank() -> estadoTexto
+            estadoTexto.isBlank() -> textoSemanas
+            else -> "$estadoTexto · $textoSemanas"
+        }
+        tvEstado.visibility = if (tvEstado.text.isNullOrBlank()) View.GONE else View.VISIBLE
+        // Los colores salen del TEMA, no en hexadecimal. Con un hex fijo,
+        // el Modo Sol —que sube el contraste para leer bajo el sol— no
+        // puede tocarlos, y el estado del cliente es justo lo que no se
+        // puede perder de vista a mediodía.
+        val (fondoBadge, colorTextoBadge) = when {
+            // Tres semanas sin pagar es vencido, diga lo que diga el
+            // estado calculado.
+            semanasAtraso > 0 -> R.drawable.ns_bg_badge_vencido to R.color.cau_peligro
+            estado == "vencido" -> R.drawable.ns_bg_badge_vencido to R.color.cau_peligro
+            estado == "liquidado" -> R.drawable.ns_bg_badge_liquidado to R.color.cau_exito
+            estado == "ruta" -> R.drawable.ns_bg_badge_ruta to R.color.cau_info
+            else -> R.drawable.ns_bg_badge_activo to R.color.cau_primary
         }
         tvEstado.setBackgroundResource(fondoBadge)
-        tvEstado.setTextColor(Color.parseColor(colorTextoBadge))
+        tvEstado.setTextColor(ContextCompat.getColor(requireContext(), colorTextoBadge))
 
         // Foto de persona: avatar circular junto al nombre. Si no hay foto
         // real, se dibuja un círculo de color con las iniciales del cliente
@@ -164,11 +231,38 @@ class ClienteSheet : BottomSheetDialogFragment() {
             val redondeada = RoundedBitmapDrawableFactory.create(resources, bmPersona)
             redondeada.isCircular = true
             ivPersona.setImageDrawable(redondeada)
-            ivPersona.visibility = View.VISIBLE
         } else {
-            val diametroPx = (64 * resources.displayMetrics.density).toInt()
+            val diametroPx = (56 * resources.displayMetrics.density).toInt()
             ivPersona.setImageBitmap(crearAvatarIniciales(iniciales(nombre), colorCliente(clienteId), diametroPx))
-            ivPersona.visibility = View.VISIBLE
+        }
+
+        // ===== RESUMEN =====
+        val grupoSaldoCifra = view.findViewById<View>(R.id.grupoSaldoCifra)
+        val tvSaldoCifra = view.findViewById<TextView>(R.id.sheetSaldoCifra)
+        // 'saldo' llega como cifra limpia ("$4,550"); 'saldoTexto' es el
+        // renglón viejo ("Saldo pendiente: $4,550"), que ya no sirve aquí
+        // porque la etiqueta está en su propia línea — de él solo se
+        // rescata lo que va después de los dos puntos.
+        tvSaldoCifra.text = when {
+            saldo.isNotBlank() -> saldo
+            saldoTexto.contains(":") -> saldoTexto.substringAfter(":").trim()
+            else -> saldoTexto
+        }
+        grupoSaldoCifra.visibility = if (mostrarSaldo && !tvSaldoCifra.text.isNullOrBlank()) View.VISIBLE else View.GONE
+
+        view.findViewById<TextView>(R.id.sheetCuotaCifra).text = cuota
+
+        ponerFila(view, R.id.sheetNumCliente, R.id.filaNumCliente, if (numCliente.isNotBlank()) "#$numCliente" else "")
+        ponerFila(view, R.id.sheetTelefono, R.id.filaTelefono, telefono)
+        ponerFila(view, R.id.sheetZona, R.id.filaZona, zona)
+        view.findViewById<TextView>(R.id.sheetTipo).text = if (esRuta) "Ruta" else "Convenio"
+        ponerFila(view, R.id.sheetDomicilio, R.id.filaDomicilio, domicilio)
+        ponerFila(view, R.id.sheetZonaOriginal, R.id.filaZonaOriginal, zonaOriginal)
+
+        val tvComoLlegar = view.findViewById<TextView>(R.id.sheetComoLlegar)
+        tvComoLlegar.visibility = if (domicilio.isNotBlank()) View.VISIBLE else View.GONE
+        tvComoLlegar.setOnClickListener {
+            onAccion?.invoke("verMapa", clienteId, emptyMap())
         }
 
         // Foto de domicilio: imagen grande para reconocer la casa en campo.
@@ -181,30 +275,57 @@ class ClienteSheet : BottomSheetDialogFragment() {
             ivDomicilio.visibility = View.GONE
         }
 
-        val tvTelefono = view.findViewById<TextView>(R.id.sheetTelefono)
-        tvTelefono.text = if (telefono.isNotBlank()) "📞  $telefono" else ""
-        tvTelefono.visibility = if (telefono.isNotBlank()) View.VISIBLE else View.GONE
-
-        val tvDomicilio = view.findViewById<TextView>(R.id.sheetDomicilio)
-        tvDomicilio.text = if (domicilio.isNotBlank()) "📍  $domicilio" else ""
-        tvDomicilio.visibility = if (domicilio.isNotBlank()) View.VISIBLE else View.GONE
-
-        val tvComoLlegar = view.findViewById<TextView>(R.id.sheetComoLlegar)
-        tvComoLlegar.visibility = if (domicilio.isNotBlank()) View.VISIBLE else View.GONE
-        tvComoLlegar.setOnClickListener {
-            onAccion?.invoke("verMapa", clienteId, emptyMap())
+        val grupoNotas = view.findViewById<View>(R.id.grupoNotas)
+        if (notas.isNotBlank()) {
+            view.findViewById<TextView>(R.id.sheetNotas).text = notas
+            grupoNotas.visibility = View.VISIBLE
+        } else {
+            grupoNotas.visibility = View.GONE
         }
 
+        pintarPendientes(view, pendientesJson)
+
+        // ===== CONVENIO / RUTA =====
+        val tvCifra1Etiqueta = view.findViewById<TextView>(R.id.sheetCifra1Etiqueta)
+        val tvCifra1 = view.findViewById<TextView>(R.id.sheetCifra1)
+        if (esRuta) {
+            // Un cliente de ruta no tiene deuda total ni plazo: paga cada
+            // semana mientras siga en ruta. La cifra que sí lo describe es
+            // su cuota.
+            tvCifra1Etiqueta.text = "Cuota semanal"
+            tvCifra1.text = cuota
+        } else {
+            tvCifra1Etiqueta.text = "Deuda total"
+            tvCifra1.text = deudaTotal
+        }
+        (tvCifra1.parent as? View)?.visibility =
+            if (tvCifra1.text.isNullOrBlank()) View.INVISIBLE else View.VISIBLE
+
+        view.findViewById<TextView>(R.id.sheetTotalAbonado).text =
+            if (totalAbonado.isNotBlank()) totalAbonado else sumarPagos(historialJson)
+
+        ponerFila(view, R.id.sheetInicial, R.id.filaInicial, if (esRuta) "" else inicial)
+        ponerFila(view, R.id.sheetSaldo, R.id.filaSaldo, if (esRuta) "" else tvSaldoCifra.text.toString())
         view.findViewById<TextView>(R.id.sheetCuota).text = cuota
         view.findViewById<TextView>(R.id.sheetDiaPago).text = diaPago
-        val tvSaldo = view.findViewById<TextView>(R.id.sheetSaldo)
-        tvSaldo.text = saldoTexto
-        tvSaldo.visibility = if (mostrarSaldo) View.VISIBLE else View.GONE
+        view.findViewById<TextView>(R.id.sheetFechaInicioEtiqueta).text =
+            if (esRuta) "En ruta desde" else "Fecha de inicio"
+        ponerFila(view, R.id.sheetFechaInicio, R.id.filaFechaInicio, fechaInicio)
+        ponerFila(view, R.id.sheetProximoPago, R.id.filaProximoPago, proximoPago)
 
-        // Progreso de pagos — oculto en clientes de ruta (no llevan un
-        // número fijo de pagos).
+        val filaAtraso = view.findViewById<View>(R.id.filaAtraso)
+        if (semanasAtraso > 0) {
+            view.findViewById<TextView>(R.id.sheetAtraso).text =
+                if (montoAtraso.isNotBlank()) "$textoSemanas · $montoAtraso" else textoSemanas
+            filaAtraso.visibility = View.VISIBLE
+        } else {
+            filaAtraso.visibility = View.GONE
+        }
+
+        // Plazo — oculto en clientes de ruta (no llevan un número fijo de
+        // pagos), igual que antes.
         val grupoProgreso = view.findViewById<View>(R.id.sheetProgresoGrupo)
-        if (mostrarProgreso && pagosTotal > 0) {
+        if (!esRuta && mostrarProgreso && pagosTotal > 0) {
             grupoProgreso.visibility = View.VISIBLE
             view.findViewById<TextView>(R.id.sheetProgresoTexto).text =
                 "$pagosHechos de $pagosTotal pagos · $pagosPct%"
@@ -219,8 +340,24 @@ class ClienteSheet : BottomSheetDialogFragment() {
             grupoProgreso.visibility = View.GONE
         }
 
-        // No contactable / Reactivar — mismo botón, texto y acción cambian
-        // según el estado actual, igual que en la ficha HTML.
+        // ===== HISTORIAL =====
+        pagos = try { JSONArray(historialJson) } catch (e: Exception) { JSONArray() }
+        historialCompleto = pagos.length() <= TOPE_HISTORIAL
+        view.findViewById<TextView>(R.id.sheetHistorialTotal).text =
+            if (totalAbonado.isNotBlank()) totalAbonado else sumarPagos(historialJson)
+        pintarHistorial(view)
+
+        // ===== PESTAÑAS =====
+        val tabResumen = view.findViewById<TextView>(R.id.tabResumen)
+        val tabConvenio = view.findViewById<TextView>(R.id.tabConvenio)
+        val tabHistorial = view.findViewById<TextView>(R.id.tabHistorial)
+        tabConvenio.text = if (esRuta) "Ruta" else "Convenio"
+        tabResumen.setOnClickListener { activarTab(view, 0) }
+        tabConvenio.setOnClickListener { activarTab(view, 1) }
+        tabHistorial.setOnClickListener { activarTab(view, 2) }
+        activarTab(view, 0, animar = false)
+
+        // ===== ACCIONES =====
         val btnNoContactable = view.findViewById<TextView>(R.id.btnNoContactable)
         btnNoContactable.text = if (esNoContactable) "Reactivar" else "No contactable"
         btnNoContactable.setOnClickListener {
@@ -228,16 +365,6 @@ class ClienteSheet : BottomSheetDialogFragment() {
             onAccion?.invoke(if (esNoContactable) "reactivar" else "noContactable", clienteId, emptyMap())
             dismiss()
         }
-
-        val tvZonaOriginal = view.findViewById<TextView>(R.id.sheetZonaOriginal)
-        if (zonaOriginal.isNotBlank()) {
-            tvZonaOriginal.text = "📍 Zona original: $zonaOriginal"
-            tvZonaOriginal.visibility = View.VISIBLE
-        } else {
-            tvZonaOriginal.visibility = View.GONE
-        }
-
-        pintarHistorial(view, historialJson)
 
         val btnWhatsapp = view.findViewById<Button>(R.id.btnWhatsapp)
         btnWhatsapp.visibility = if (mostrarWhatsapp) View.VISIBLE else View.GONE
@@ -277,53 +404,175 @@ class ClienteSheet : BottomSheetDialogFragment() {
     }
 
     /**
-     * Historial de pagos — colapsado por defecto. No hay <details> nativo
-     * así que se arma a mano: un título que hace de interruptor y una lista
-     * de filas, cada una inflando sheet_historial_fila.xml (así se evita
-     * calcular dp→px a mano por cada TextView creado por código).
+     * Pone el valor de una fila etiqueta/valor y esconde la fila completa si
+     * no hay dato. Es lo que permite que los campos nuevos sean opcionales:
+     * una ficha sin fecha de inicio no muestra una fila vacía ni un guion,
+     * simplemente no tiene esa fila.
      */
-    private fun pintarHistorial(view: View, historialJson: String) {
-        val toggle = view.findViewById<TextView>(R.id.sheetHistorialToggle)
-        val lista = view.findViewById<LinearLayout>(R.id.sheetHistorialLista)
+    private fun ponerFila(raiz: View, idValor: Int, idFila: Int?, valor: String) {
+        val tv = raiz.findViewById<TextView>(idValor)
+        tv.text = valor
+        val fila = if (idFila != null) raiz.findViewById<View>(idFila) else null
+        val visible = if (valor.isNotBlank()) View.VISIBLE else View.GONE
+        if (fila != null) fila.visibility = visible else tv.visibility = visible
+    }
+
+    /**
+     * Cambia de pestaña: enseña un grupo, esconde los otros dos, y sube el
+     * scroll — sin esto, entrar a Historial desde el final de Resumen
+     * empieza a media lista.
+     *
+     * El subrayado se aplica por código y no en el XML porque el estado
+     * activo cambia en caliente; ns_bg_tab_activa es solo la línea de 2dp.
+     */
+    private fun activarTab(raiz: View, cual: Int, animar: Boolean = true) {
+        val grupos = listOf(R.id.grupoResumen, R.id.grupoConvenio, R.id.grupoHistorial)
+        val tabs = listOf(R.id.tabResumen, R.id.tabConvenio, R.id.tabHistorial)
+
+        val contenedor = raiz.findViewById<NestedScrollView>(R.id.sheetScroll)
+        if (animar) {
+            // Mismo TransitionManager que ya usan las otras hojas para sus
+            // bloques condicionales: la hoja crece o se encoge al alto de la
+            // pestaña en vez de brincar de golpe.
+            (raiz as? ViewGroup)?.let {
+                TransitionManager.beginDelayedTransition(it, AutoTransition().setDuration(180))
+            }
+        }
+
+        grupos.forEachIndexed { i, id ->
+            raiz.findViewById<View>(id).visibility = if (i == cual) View.VISIBLE else View.GONE
+        }
+        val padBottom = (9 * resources.displayMetrics.density).toInt()
+        tabs.forEachIndexed { i, id ->
+            val tv = raiz.findViewById<TextView>(id)
+            val activo = i == cual
+            // Del TEMA, no en hexadecimal: con un color fijo, el Modo Sol
+            // —que sube el contraste para leer bajo el sol de mediodía—
+            // no puede cambiarlo y la pestaña activa se pierde justo
+            // cuando más falta hace distinguirla.
+            tv.setTextColor(
+                ContextCompat.getColor(
+                    requireContext(),
+                    if (activo) R.color.cau_on_surface else R.color.cau_on_surface_muted,
+                )
+            )
+            tv.setTypeface(null, if (activo) Typeface.BOLD else Typeface.NORMAL)
+            if (activo) tv.setBackgroundResource(R.drawable.ns_bg_tab_activa) else tv.background = null
+            // setBackgroundResource puede reescribir el padding del View, así
+            // que el de abajo (el aire entre el texto y el subrayado) se
+            // vuelve a poner siempre.
+            tv.setPadding(0, 0, 0, padBottom)
+        }
+        contenedor.scrollTo(0, 0)
+    }
+
+    /** Suma los montos del historial — solo se usa si JS no manda totalAbonado. */
+    private fun sumarPagos(historialJson: String): String {
+        val arr = try { JSONArray(historialJson) } catch (e: Exception) { return "" }
+        if (arr.length() == 0) return ""
+        var total = 0.0
+        for (i in 0 until arr.length()) {
+            total += arr.optJSONObject(i)?.optDouble("monto", 0.0) ?: 0.0
+        }
+        return "$" + String.format("%,.0f", total)
+    }
+
+    /**
+     * Compromisos de pago y notas con fecha, al final de Resumen. Lista
+     * completa, no un contador: en la puerta lo que sirve es leer qué
+     * prometió el cliente la vez pasada, no saber que prometió algo.
+     */
+    private fun pintarPendientes(raiz: View, pendientesJson: String) {
+        val grupo = raiz.findViewById<View>(R.id.grupoPendientes)
+        val lista = raiz.findViewById<LinearLayout>(R.id.sheetPendientesLista)
         lista.removeAllViews()
 
-        val arr = try { JSONArray(historialJson) } catch (e: Exception) { JSONArray() }
+        val arr = try { JSONArray(pendientesJson) } catch (e: Exception) { JSONArray() }
         if (arr.length() == 0) {
-            toggle.visibility = View.GONE
-            lista.visibility = View.GONE
+            grupo.visibility = View.GONE
             return
+        }
+        grupo.visibility = View.VISIBLE
+        raiz.findViewById<TextView>(R.id.sheetPendientesTotal).text = arr.length().toString()
+
+        val ctx = requireContext()
+        val separacion = (10 * resources.displayMetrics.density).toInt()
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val fila = LayoutInflater.from(ctx)
+                .inflate(R.layout.sheet_pendiente_fila, lista, false)
+            fila.findViewById<TextView>(R.id.pendFecha).text = obj.optString("fecha", "")
+            val monto = obj.optString("monto", "")
+            val tvMonto = fila.findViewById<TextView>(R.id.pendMonto)
+            tvMonto.text = monto
+            tvMonto.visibility = if (monto.isNotBlank()) View.VISIBLE else View.GONE
+            fila.findViewById<TextView>(R.id.pendTexto).text = obj.optString("texto", "")
+            if (i > 0) {
+                (fila.layoutParams as? LinearLayout.LayoutParams)?.topMargin = separacion
+            }
+            lista.addView(fila)
+        }
+    }
+
+    /**
+     * Historial de pagos — los últimos diez y un botón para ver todos. Un
+     * convenio de dos años trae cien pagos: pintarlos todos de entrada hace
+     * que la pestaña abra con cien filas y que el gestor tenga que
+     * desplazarse para nada.
+     */
+    private fun pintarHistorial(raiz: View) {
+        val lista = raiz.findViewById<LinearLayout>(R.id.sheetHistorialLista)
+        val titulo = raiz.findViewById<TextView>(R.id.sheetHistorialTitulo)
+        val btnVerTodo = raiz.findViewById<TextView>(R.id.btnVerTodoHistorial)
+        val vacio = raiz.findViewById<TextView>(R.id.sheetHistorialVacio)
+        lista.removeAllViews()
+
+        val total = pagos.length()
+        if (total == 0) {
+            titulo.text = "Historial"
+            lista.visibility = View.GONE
+            btnVerTodo.visibility = View.GONE
+            vacio.visibility = View.VISIBLE
+            raiz.findViewById<TextView>(R.id.sheetHistorialTotal).visibility = View.GONE
+            return
+        }
+        vacio.visibility = View.GONE
+        lista.visibility = View.VISIBLE
+
+        val cuantos = if (historialCompleto) total else minOf(TOPE_HISTORIAL, total)
+        titulo.text = if (historialCompleto) {
+            if (total == 1) "Historial · 1 pago" else "Historial · $total pagos"
+        } else {
+            "Últimos $cuantos pagos"
         }
 
         val ctx = requireContext()
-        for (i in 0 until arr.length()) {
-            val obj = arr.optJSONObject(i) ?: continue
-            val fecha = obj.optString("fecha", "")
+        for (i in 0 until cuantos) {
+            val obj = pagos.optJSONObject(i) ?: continue
             val monto = obj.optDouble("monto", 0.0)
             val nota = obj.optString("nota", "")
-            val montoTexto = "$" + String.format("%,.0f", monto)
             val fila = LayoutInflater.from(ctx)
-                .inflate(R.layout.sheet_historial_fila, lista, false) as TextView
-            fila.text = "✅ $montoTexto — $fecha" + if (nota.isNotBlank()) " · $nota" else ""
+                .inflate(R.layout.sheet_historial_fila, lista, false)
+            fila.findViewById<TextView>(R.id.filaMonto).text = "$" + String.format("%,.0f", monto)
+            fila.findViewById<TextView>(R.id.filaFecha).text = obj.optString("fecha", "")
+            val tvNota = fila.findViewById<TextView>(R.id.filaNota)
+            tvNota.text = nota
+            tvNota.visibility = if (nota.isNotBlank()) View.VISIBLE else View.GONE
             lista.addView(fila)
         }
 
-        var abierto = false
-        fun refrescarToggle() {
-            toggle.text = "Historial (${arr.length()}) " + if (abierto) "▴" else "▾"
-        }
-        toggle.visibility = View.VISIBLE
-        lista.visibility = View.GONE
-        refrescarToggle()
-        toggle.setOnClickListener {
-            abierto = !abierto
-            // Mismo TransitionManager que ya usa NuevoClienteSheet para sus
-            // campos condicionales — antes el historial aparecía/desaparecía
-            // de golpe, ahora se desliza igual que el resto de la app.
-            (lista.parent as? ViewGroup)?.let { contenedor ->
-                TransitionManager.beginDelayedTransition(contenedor, AutoTransition().setDuration(200))
+        if (historialCompleto) {
+            btnVerTodo.visibility = View.GONE
+        } else {
+            btnVerTodo.visibility = View.VISIBLE
+            btnVerTodo.text = "Ver los $total pagos"
+            btnVerTodo.setOnClickListener {
+                historialCompleto = true
+                (lista.parent as? ViewGroup)?.let {
+                    TransitionManager.beginDelayedTransition(it, AutoTransition().setDuration(200))
+                }
+                pintarHistorial(raiz)
             }
-            lista.visibility = if (abierto) View.VISIBLE else View.GONE
-            refrescarToggle()
         }
     }
 
@@ -378,5 +627,3 @@ class ClienteSheet : BottomSheetDialogFragment() {
         behavior.skipCollapsed = true
     }
 }
-
-

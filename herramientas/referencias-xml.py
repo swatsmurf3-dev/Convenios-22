@@ -67,7 +67,17 @@ def main():
         for t in ("drawable", "layout", "menu", "anim", "xml")
     }
 
-    tema = " ".join(leer(p) for p in glob.glob("native-plugins/tema/**/*.xml", recursive=True))
+    # Los colores y estilos viven en DOS sitios y hay que mirar los dos:
+    #   native-plugins/tema/values/        (el tema: no tiene subcarpeta res/)
+    #   native-plugins/<pieza>/res/values/ (los propios de una pieza)
+    # Mirar solo el primero daba por rotos los estilos de la ficha del
+    # cliente, que están perfectamente declarados en su propia pieza.
+    tema = " ".join(
+        leer(p) for p in (
+            glob.glob("native-plugins/tema/**/*.xml", recursive=True)
+            + glob.glob("native-plugins/*/res/values*/*.xml")
+        )
+    )
     workflow = ""
     if os.path.exists(".github/workflows/build-apk.yml"):
         workflow = leer(".github/workflows/build-apk.yml")

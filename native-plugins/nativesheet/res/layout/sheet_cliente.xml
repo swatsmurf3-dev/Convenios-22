@@ -1,407 +1,1021 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.core.widget.NestedScrollView
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+  FICHA DEL CLIENTE — reorganizada en tres pestañas.
+
+  POR QUÉ CAMBIÓ: la hoja anterior era una sola columna que mostraba nueve
+  datos (nombre, estado, teléfono, domicilio, cuota, día de pago, saldo,
+  progreso e historial) de los veinte que el cliente sí tiene en la base.
+  Nunca se veían: número de cliente, zona actual, tipo, deuda total,
+  enganche, total abonado, plazo, fecha de inicio, próximo pago, semanas de
+  atraso, notas ni pendientes. Meterlos todos en la misma columna habría
+  hecho una hoja de tres pantallas de alto, así que se reparten en Resumen /
+  Convenio / Historial.
+
+  ESTRUCTURA — y por qué la raíz ya NO es un NestedScrollView:
+  las seis acciones tienen que quedar fijas y visibles siempre (es lo que el
+  gestor toca en la puerta), así que solo el contenido central se desplaza:
+
+    LinearLayout (raíz, wrap_content)
+      · tirador
+      · encabezado: foto + nombre + aviso de estado/atraso   [fijo]
+      · fila de pestañas + línea                             [fijo]
+      · NestedScrollView (wrap_content + weight=1)           [se desplaza]
+          · grupoResumen / grupoConvenio / grupoHistorial
+      · barra de acciones, 2 filas de 3 botones              [fijo]
+
+  El NestedScrollView va con layout_height="wrap_content" Y layout_weight="1"
+  a propósito: en un LinearLayout vertical el peso reparte el espacio que
+  SOBRA o que FALTA. Con wrap_content la hoja crece justo hasta el alto del
+  contenido de la pestaña activa (Resumen y Convenio caben casi completos);
+  cuando el contenido pasa del alto de la pantalla — Historial con diez pagos
+  — el peso hace que sea ESTE hijo el que se encoja, no el encabezado ni la
+  barra de acciones. Con 0dp el scroll mediría cero, y con wrap_content sin
+  peso empujaría los botones fuera de la pantalla.
+
+  Nada de esto reemplaza lógica de negocio: la hoja sigue siendo solo
+  presentación y sigue avisando a JS qué se tocó, igual que antes.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content">
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@drawable/ns_bg_sheet"
+    android:elevation="8dp">
+
+    <View
+        android:layout_width="38dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="14dp"
+        android:background="@drawable/ns_bg_tirador" />
+
+    <!-- ENCABEZADO ============================================ -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:baselineAligned="false"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp">
+
+        <ImageView
+            android:id="@+id/sheetFotoPersona"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:layout_marginEnd="14dp"
+            android:scaleType="centerCrop"
+            android:contentDescription="Foto de la persona"
+            tools:src="@android:color/darker_gray" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/sheetNombre"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/barlow_condensed_semibold"
+                android:lineSpacingMultiplier="1.05"
+                android:textColor="@color/cau_on_surface"
+                android:textSize="22sp"
+                android:textStyle="bold"
+                tools:text="Ramiro Escobedo Treviño" />
+
+            <!-- Un solo aviso, no dos señales rojas juntas: cuando hay
+                 atraso este badge dice "Vencido · 3 semanas" — el estado y
+                 el atraso fusionados, como se acordó. Sin atraso vuelve a
+                 decir solo el estado. -->
+            <TextView
+                android:id="@+id/sheetEstado"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/ns_bg_badge"
+                android:letterSpacing="0.06"
+                android:paddingStart="10dp"
+                android:paddingTop="5dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="5dp"
+                android:textAllCaps="true"
+                android:textColor="@color/cau_primary"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                tools:text="Vencido · 3 semanas" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- PESTAÑAS ============================================== -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingStart="24dp"
+        android:paddingTop="20dp"
+        android:paddingEnd="24dp">
+
+        <TextView
+            android:id="@+id/tabResumen"
+            style="@style/FichaTab"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Resumen" />
+
+        <TextView
+            android:id="@+id/tabConvenio"
+            style="@style/FichaTab"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="26dp"
+            android:text="Convenio" />
+
+        <TextView
+            android:id="@+id/tabHistorial"
+            style="@style/FichaTab"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="26dp"
+            android:text="Historial" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/cau_outline" />
+
+    <!-- CONTENIDO DESPLAZABLE ================================= -->
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/sheetScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingStart="24dp"
+        android:paddingTop="18dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="4dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- ===== RESUMEN ===== -->
+            <LinearLayout
+                android:id="@+id/grupoResumen"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:baselineAligned="false">
+
+                    <LinearLayout
+                        android:id="@+id/grupoSaldoCifra"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FichaEtiqueta"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Saldo pendiente" />
+
+                        <TextView
+                            android:id="@+id/sheetSaldoCifra"
+                            style="@style/FichaCifra"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="5dp"
+                            tools:text="$4,550" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="18dp"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FichaEtiqueta"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Cuota semanal" />
+
+                        <TextView
+                            android:id="@+id/sheetCuotaCifra"
+                            style="@style/FichaCifra"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="5dp"
+                            tools:text="$350" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Filas etiqueta/valor. El separador de 1dp lo pone el
+                     contenedor con divider + showDividers, en vez de un
+                     <View> suelto entre cada par. -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:orientation="vertical"
+                    android:divider="@drawable/ns_divisor"
+                    android:showDividers="beginning|middle|end">
+
+                    <LinearLayout
+                        android:id="@+id/filaNumCliente"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingTop="11dp"
+                        android:paddingBottom="11dp">
+
+                        <TextView
+                            style="@style/FichaEtiqueta"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="# de cliente" />
+
+                        <TextView
+                            android:id="@+id/sheetNumCliente"
+                            style="@style/FichaValor"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="18dp"
+                            android:gravity="end"
+                            tools:text="1042" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/filaTelefono"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingTop="11dp"
+                        android:paddingBottom="11dp">
+
+                        <TextView
+                            style="@style/FichaEtiqueta"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Teléfono" />
+
+                        <TextView
+                            android:id="@+id/sheetTelefono"
+                            style="@style/FichaValor"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="18dp"
+                            android:gravity="end"
+                            tools:text="834 315 8827" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/filaZona"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingTop="11dp"
+                        android:paddingBottom="11dp">
+
+                        <TextView
+                            style="@style/FichaEtiqueta"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Zona" />
+
+                        <TextView
+                            android:id="@+id/sheetZona"
+                            style="@style/FichaValor"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="18dp"
+                            android:gravity="end"
+                            tools:text="Centro" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingTop="11dp"
+                        android:paddingBottom="11dp">
+
+                        <TextView
+                            style="@style/FichaEtiqueta"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Tipo" />
+
+                        <TextView
+                            android:id="@+id/sheetTipo"
+                            style="@style/FichaValor"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="18dp"
+                            android:gravity="end"
+                            tools:text="Convenio" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/filaDomicilio"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingTop="11dp"
+                        android:paddingBottom="11dp">
+
+                        <TextView
+                            style="@style/FichaEtiqueta"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Domicilio" />
+
+                        <TextView
+                            android:id="@+id/sheetDomicilio"
+                            style="@style/FichaValor"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="18dp"
+                            android:gravity="end"
+                            android:lineSpacingMultiplier="1.25"
+                            tools:text="Calle Hidalgo 412, Col. Centro" />
+                    </LinearLayout>
+
+                    <!-- Solo para clientes reubicados: sigue contando en su
+                         zona original para el mosaico de Cartera. -->
+                    <LinearLayout
+                        android:id="@+id/filaZonaOriginal"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingTop="11dp"
+                        android:paddingBottom="11dp"
+                        android:visibility="gone"
+                        tools:visibility="visible">
+
+                        <TextView
+                            style="@style/FichaEtiqueta"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Zona original" />
+
+                        <TextView
+                            android:id="@+id/sheetZonaOriginal"
+                            style="@style/FichaValor"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="18dp"
+                            android:gravity="end"
+                            tools:text="Centro" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/sheetComoLlegar"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="?attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:padding="4dp"
+                    android:text="Cómo llegar"
+                    android:textColor="@color/cau_primary"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:id="@+id/sheetFotoDomicilio"
+                    android:layout_width="match_parent"
+                    android:layout_height="180dp"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/ns_bg_info"
+                    android:clipToOutline="true"
+                    android:contentDescription="Foto del domicilio"
+                    android:scaleType="centerCrop"
+                    android:visibility="gone"
+                    tools:visibility="visible"
+                    tools:src="@android:color/darker_gray" />
+
+                <!-- Notas del cliente. -->
+                <LinearLayout
+                    android:id="@+id/grupoNotas"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="26dp"
+                    android:orientation="vertical"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <TextView
+                        style="@style/FichaEtiqueta"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Notas" />
+
+                    <TextView
+                        android:id="@+id/sheetNotas"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:lineSpacingMultiplier="1.3"
+                        android:textColor="@color/cau_on_surface_muted"
+                        android:textSize="14sp"
+                        tools:text="Trabaja en la maquiladora, llegar después de las 7." />
+                </LinearLayout>
+
+                <!-- Pendientes: compromisos de pago y notas con fecha. Es lo
+                     último de Resumen porque es lo que se captura al final de
+                     la visita, junto al botón que lo abre. -->
+                <LinearLayout
+                    android:id="@+id/grupoPendientes"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="26dp"
+                    android:orientation="vertical"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="bottom">
+
+                        <TextView
+                            style="@style/FichaEtiqueta"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Pendientes" />
+
+                        <TextView
+                            android:id="@+id/sheetPendientesTotal"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/barlow_condensed_semibold"
+                            android:textColor="@color/cau_primary"
+                            android:textSize="15sp"
+                            android:textStyle="bold"
+                            tools:text="2" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/sheetPendientesLista"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="vertical" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/btnNoContactable"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="end"
+                    android:layout_marginTop="22dp"
+                    android:background="@drawable/ns_bg_btn_secundario"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:paddingStart="12dp"
+                    android:paddingTop="8dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="8dp"
+                    android:textAllCaps="false"
+                    android:textColor="@color/cau_on_surface_muted"
+                    android:textSize="12sp"
+                    tools:text="No contactable" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="18dp" />
+            </LinearLayout>
+
+            <!-- ===== CONVENIO / RUTA ===== -->
+            <LinearLayout
+                android:id="@+id/grupoConvenio"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:baselineAligned="false">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/sheetCifra1Etiqueta"
+                            style="@style/FichaEtiqueta"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            tools:text="Deuda total" />
+
+                        <TextView
+                            android:id="@+id/sheetCifra1"
+                            style="@style/FichaCifra"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="5dp"
+                            tools:text="$8,400" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="18dp"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FichaEtiqueta"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Total abonado" />
+
+                        <!-- Verde: es el único número de la ficha que son
+                             buenas noticias. -->
+                        <TextView
+                            android:id="@+id/sheetTotalAbonado"
+                            style="@style/FichaCifra"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="5dp"
+                            android:textColor="@color/cau_exito"
+                            tools:text="$3,850" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Plazo: se oculta completo en clientes de ruta, que no
+                     llevan un número fijo de pagos. -->
+                <LinearLayout
+                    android:id="@+id/sheetProgresoGrupo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="22dp"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="bottom">
+
+                        <TextView
+                            style="@style/FichaEtiqueta"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Plazo" />
+
+                        <TextView
+                            android:id="@+id/sheetProgresoTexto"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textColor="@color/cau_on_surface_muted"
+                            android:textSize="13sp"
+                            tools:text="11 de 24 pagos · 46%" />
+                    </LinearLayout>
+
+                    <ProgressBar
+                        android:id="@+id/sheetProgresoBarra"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="8dp"
+                        android:layout_marginTop="8dp"
+                        android:max="100"
+                        android:progressDrawable="@drawable/ns_progreso"
+                        tools:progress="46" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="22dp"
+                    android:orientation="vertical"
+                    android:divider="@drawable/ns_divisor"
+                    android:showDividers="beginning|middle|end">
+
+                    <LinearLayout
+                        android:id="@+id/filaInicial"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingTop="11dp"
+                        android:paddingBottom="11dp">
+
+                        <TextView
+                            style="@style/FichaEtiqueta"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Enganche" />
+
+                        <TextView
+                            android:id="@+id/sheetInicial"
+                            style="@style/FichaValor"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="18dp"
+                            android:gravity="end"
+                            tools:text="$1,200" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/filaSaldo"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingTop="11dp"
+                        android:paddingBottom="11dp">
+
+                        <TextView
+                            style="@style/FichaEtiqueta"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Saldo pendiente" />
+
+                        <TextView
+                            android:id="@+id/sheetSaldo"
+                            style="@style/FichaValor"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="18dp"
+                            android:gravity="end"
+                            tools:text="$4,550" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingTop="11dp"
+                        android:paddingBottom="11dp">
+
+                        <TextView
+                            style="@style/FichaEtiqueta"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Cuota" />
+
+                        <TextView
+                            android:id="@+id/sheetCuota"
+                            style="@style/FichaValor"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="18dp"
+                            android:gravity="end"
+                            tools:text="$350 semanal" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingTop="11dp"
+                        android:paddingBottom="11dp">
+
+                        <TextView
+                            style="@style/FichaEtiqueta"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Día de pago" />
+
+                        <TextView
+                            android:id="@+id/sheetDiaPago"
+                            style="@style/FichaValor"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="18dp"
+                            android:gravity="end"
+                            tools:text="Lunes" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/filaFechaInicio"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingTop="11dp"
+                        android:paddingBottom="11dp">
+
+                        <TextView
+                            android:id="@+id/sheetFechaInicioEtiqueta"
+                            style="@style/FichaEtiqueta"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Fecha de inicio" />
+
+                        <TextView
+                            android:id="@+id/sheetFechaInicio"
+                            style="@style/FichaValor"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="18dp"
+                            android:gravity="end"
+                            tools:text="4 may 2026" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/filaProximoPago"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingTop="11dp"
+                        android:paddingBottom="11dp">
+
+                        <TextView
+                            style="@style/FichaEtiqueta"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Próximo pago" />
+
+                        <TextView
+                            android:id="@+id/sheetProximoPago"
+                            style="@style/FichaValor"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="18dp"
+                            android:gravity="end"
+                            tools:text="lun 17 ago" />
+                    </LinearLayout>
+
+                    <!-- La única fila roja de la pestaña. -->
+                    <LinearLayout
+                        android:id="@+id/filaAtraso"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingTop="11dp"
+                        android:paddingBottom="11dp"
+                        android:visibility="gone"
+                        tools:visibility="visible">
+
+                        <TextView
+                            style="@style/FichaEtiqueta"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Atraso"
+                            android:textColor="@color/cau_peligro" />
+
+                        <TextView
+                            android:id="@+id/sheetAtraso"
+                            style="@style/FichaValor"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="18dp"
+                            android:gravity="end"
+                            android:textColor="@color/cau_peligro"
+                            android:textStyle="bold"
+                            tools:text="3 semanas · $1,050" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="18dp" />
+            </LinearLayout>
+
+            <!-- ===== HISTORIAL ===== -->
+            <LinearLayout
+                android:id="@+id/grupoHistorial"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="bottom">
+
+                    <TextView
+                        android:id="@+id/sheetHistorialTitulo"
+                        style="@style/FichaEtiqueta"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        tools:text="Últimos 10 pagos" />
+
+                    <TextView
+                        android:id="@+id/sheetHistorialTotal"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/barlow_condensed_semibold"
+                        android:textColor="@color/cau_exito"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        tools:text="$3,850" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/sheetHistorialLista"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:orientation="vertical"
+                    android:divider="@drawable/ns_divisor"
+                    android:showDividers="beginning|middle|end" />
+
+                <TextView
+                    android:id="@+id/btnVerTodoHistorial"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/ns_bg_btn_secundario"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:textColor="@color/cau_primary"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:visibility="gone"
+                    tools:visibility="visible"
+                    tools:text="Ver los 11 pagos" />
+
+                <TextView
+                    android:id="@+id/sheetHistorialVacio"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:text="Sin pagos registrados todavía."
+                    android:textColor="@color/cau_on_surface_muted"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="18dp" />
+            </LinearLayout>
+
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <!-- ACCIONES FIJAS ======================================== -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/cau_outline" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:background="@drawable/ns_bg_sheet"
-        android:elevation="8dp"
         android:paddingStart="24dp"
+        android:paddingTop="12dp"
         android:paddingEnd="24dp"
-        android:paddingTop="14dp"
-        android:paddingBottom="28dp">
+        android:paddingBottom="16dp">
 
-        <!-- Tirador, igual que el de la hoja HTML -->
-        <View
-            android:layout_width="38dp"
-            android:layout_height="4dp"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginBottom="18dp"
-            android:background="@drawable/ns_bg_tirador" />
-
-        <!-- Encabezado: foto de persona (si hay) + nombre/estado -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
+            android:orientation="horizontal">
 
-            <ImageView
-                android:id="@+id/sheetFotoPersona"
-                android:layout_width="64dp"
-                android:layout_height="64dp"
-                android:layout_marginEnd="14dp"
-                android:scaleType="centerCrop"
-                android:contentDescription="Foto de la persona"
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnRegistrarCobro"
+                style="@style/Widget.AppCompat.Button"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1.35"
+                android:background="@drawable/ns_bg_btn_exito"
+                android:stateListAnimator="@null"
+                android:text="Registrar cobro"
+                android:textAllCaps="false"
+                android:textColor="@color/cau_background"
+                android:textSize="13sp"
+                android:textStyle="bold"
                 android:visibility="gone"
-                tools:visibility="visible"
-                tools:src="@android:color/darker_gray" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/sheetNombre"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textColor="#F5F3EF"
-                    android:textSize="21sp"
-                    android:textStyle="bold"
-                    android:fontFamily="sans-serif-condensed-medium"
-                    tools:text="Juan Pérez Gómez" />
-
-                <TextView
-                    android:id="@+id/sheetEstado"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp"
-                    android:paddingTop="4dp"
-                    android:paddingBottom="4dp"
-                    android:textColor="#FF7845"
-                    android:textSize="11sp"
-                    android:textStyle="bold"
-                    android:textAllCaps="true"
-                    android:background="@drawable/ns_bg_badge"
-                    tools:text="Activo" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/sheetTelefono"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:textColor="#B7BCC4"
-            android:textSize="14sp"
-            tools:text="📞  55 1234 5678" />
-
-        <TextView
-            android:id="@+id/sheetDomicilio"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:textColor="#B7BCC4"
-            android:textSize="14sp"
-            tools:text="📍  Calle Falsa 123, Col. Centro" />
-
-        <TextView
-            android:id="@+id/sheetComoLlegar"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:padding="4dp"
-            android:text="🧭 Cómo llegar"
-            android:textColor="#FF7845"
-            android:textStyle="bold"
-            android:textSize="13sp"
-            android:clickable="true"
-            android:focusable="true"
-            android:background="?attr/selectableItemBackground"
-            android:visibility="gone"
-            tools:visibility="visible" />
-
-        <!-- Foto del domicilio — con espacio de verdad para reconocer la
-             casa en campo, no una miniatura. Oculta por completo si no hay. -->
-        <ImageView
-            android:id="@+id/sheetFotoDomicilio"
-            android:layout_width="match_parent"
-            android:layout_height="180dp"
-            android:layout_marginTop="14dp"
-            android:scaleType="centerCrop"
-            android:background="@drawable/ns_bg_info"
-            android:clipToOutline="true"
-            android:contentDescription="Foto del domicilio"
-            android:visibility="gone"
-            tools:visibility="visible"
-            tools:src="@android:color/darker_gray" />
-
-        <!-- Datos clave: cuota / día de pago / saldo -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginTop="18dp"
-            android:background="@drawable/ns_bg_info"
-            android:padding="14dp">
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Cuota semanal"
-                    android:textColor="#8A93A0"
-                    android:textSize="11sp" />
-
-                <TextView
-                    android:id="@+id/sheetCuota"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:textColor="#F5F3EF"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    tools:text="$350" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Día de pago"
-                    android:textColor="#8A93A0"
-                    android:textSize="11sp" />
-
-                <TextView
-                    android:id="@+id/sheetDiaPago"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:textColor="#F5F3EF"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    tools:text="Lunes" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/sheetSaldo"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:textColor="#F5F3EF"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            tools:text="Saldo pendiente: $1,200" />
-
-        <!-- Progreso de pagos — oculto por completo en clientes de ruta,
-             que no llevan un número fijo de pagos. -->
-        <LinearLayout
-            android:id="@+id/sheetProgresoGrupo"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:layout_marginTop="14dp">
-
-            <TextView
-                android:id="@+id/sheetProgresoTexto"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textColor="#B7BCC4"
-                android:textSize="12sp"
-                android:layout_marginBottom="6dp"
-                tools:text="12 de 24 pagos · 50%" />
-
-            <ProgressBar
-                android:id="@+id/sheetProgresoBarra"
-                style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="match_parent"
-                android:layout_height="8dp"
-                android:max="100"
-                android:progressDrawable="@drawable/ns_progreso"
-                tools:progress="50" />
-        </LinearLayout>
-
-        <!-- No contactable / Reactivar — el texto y la acción cambian según
-             el estado actual del cliente, igual que en la ficha HTML. -->
-        <TextView
-            android:id="@+id/btnNoContactable"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="end"
-            android:layout_marginTop="14dp"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
-            android:background="@drawable/ns_bg_btn_secundario"
-            android:textAllCaps="false"
-            android:textColor="#B7BCC4"
-            android:textSize="12sp"
-            android:clickable="true"
-            android:focusable="true"
-            tools:text="No contactable" />
-
-        <TextView
-            android:id="@+id/sheetZonaOriginal"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:textColor="#8A93A0"
-            android:textSize="12sp"
-            android:visibility="gone"
-            tools:visibility="visible"
-            tools:text="📍 Zona original: Centro" />
-
-        <!-- Historial de pagos — colapsado por defecto, se pinta a mano en
-             Kotlin (no hay <details> nativo) y se expande al tocar el título. -->
-        <TextView
-            android:id="@+id/sheetHistorialToggle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:padding="10dp"
-            android:textColor="#B7BCC4"
-            android:textSize="13sp"
-            android:textStyle="bold"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:focusable="true"
-            android:visibility="gone"
-            tools:visibility="visible"
-            tools:text="Historial (5) ▾" />
-
-        <LinearLayout
-            android:id="@+id/sheetHistorialLista"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:layout_marginTop="8dp"
-            android:visibility="gone" />
-
-        <!-- Registrar cobro — la acción principal en campo. Oculto en
-             clientes de ruta o ya liquidados, igual que en la ficha HTML. -->
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/btnRegistrarCobro"
-            style="@style/Widget.AppCompat.Button"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="18dp"
-            android:background="@drawable/ns_bg_btn_exito"
-            android:stateListAnimator="@null"
-            android:textAllCaps="false"
-            android:textColor="#0C0E0D"
-            android:textSize="15sp"
-            android:textStyle="bold"
-            android:visibility="gone"
-            tools:visibility="visible"
-            android:text="Registrar cobro" />
-
-        <!-- Pendientes — compromisos de pago y notas con fecha. Ancho
-             completo y encima de las filas de acciones porque es lo que
-             se captura en la puerta, justo después de hablar con el
-             cliente. No se oculta en clientes de ruta: una nota de
-             "vuelve el sábado" aplica igual. -->
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/btnCompromiso"
-            style="@style/Widget.AppCompat.Button"
-            android:layout_width="match_parent"
-            android:layout_height="50dp"
-            android:layout_marginTop="10dp"
-            android:background="@drawable/ns_bg_btn_secundario"
-            android:stateListAnimator="@null"
-            android:textAllCaps="false"
-            android:textColor="#F5F3EF"
-            android:textSize="14sp"
-            android:text="Pendientes" />
-
-        <!-- Fila 1 de acciones -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginTop="10dp">
+                tools:visibility="visible" />
 
             <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnLlamar"
                 style="@style/Widget.AppCompat.Button"
                 android:layout_width="0dp"
-                android:layout_height="50dp"
+                android:layout_height="48dp"
                 android:layout_weight="1"
-                android:layout_marginEnd="6dp"
+                android:layout_marginStart="9dp"
                 android:background="@drawable/ns_bg_btn_primario"
                 android:stateListAnimator="@null"
+                android:text="Llamar"
                 android:textAllCaps="false"
-                android:textColor="#0C0E0D"
-                android:textSize="14sp"
-                android:textStyle="bold"
-                android:text="Llamar" />
+                android:textColor="@color/cau_background"
+                android:textSize="13sp"
+                android:textStyle="bold" />
 
             <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnWhatsapp"
                 style="@style/Widget.AppCompat.Button"
                 android:layout_width="0dp"
-                android:layout_height="50dp"
+                android:layout_height="48dp"
                 android:layout_weight="1"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="9dp"
                 android:background="@drawable/ns_bg_btn_primario"
                 android:stateListAnimator="@null"
+                android:text="WhatsApp"
                 android:textAllCaps="false"
-                android:textColor="#0C0E0D"
-                android:textSize="14sp"
-                android:textStyle="bold"
-                android:text="WhatsApp" />
+                android:textColor="@color/cau_background"
+                android:textSize="13sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Fila 2 de acciones -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginTop="10dp">
+            android:layout_marginTop="9dp"
+            android:orientation="horizontal">
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnCompromiso"
+                style="@style/Widget.AppCompat.Button"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_weight="1"
+                android:background="@drawable/ns_bg_btn_secundario"
+                android:stateListAnimator="@null"
+                android:text="Pendientes"
+                android:textAllCaps="false"
+                android:textColor="@color/cau_on_surface"
+                android:textSize="13sp" />
 
             <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnCompartir"
                 style="@style/Widget.AppCompat.Button"
                 android:layout_width="0dp"
-                android:layout_height="50dp"
+                android:layout_height="46dp"
                 android:layout_weight="1"
-                android:layout_marginEnd="6dp"
+                android:layout_marginStart="9dp"
                 android:background="@drawable/ns_bg_btn_secundario"
                 android:stateListAnimator="@null"
+                android:text="Compartir"
                 android:textAllCaps="false"
-                android:textColor="#F5F3EF"
-                android:textSize="14sp"
-                android:text="Compartir" />
+                android:textColor="@color/cau_on_surface"
+                android:textSize="13sp" />
 
             <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnEditar"
                 style="@style/Widget.AppCompat.Button"
                 android:layout_width="0dp"
-                android:layout_height="50dp"
+                android:layout_height="46dp"
                 android:layout_weight="1"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="9dp"
                 android:background="@drawable/ns_bg_btn_secundario"
                 android:stateListAnimator="@null"
+                android:text="Editar"
                 android:textAllCaps="false"
-                android:textColor="#F5F3EF"
-                android:textSize="14sp"
-                android:text="Editar" />
+                android:textColor="@color/cau_on_surface"
+                android:textSize="13sp" />
         </LinearLayout>
 
+        <!-- "Cerrar" se queda, más discreto: la hoja también se cierra
+             arrastrando o tocando fuera, así que ya no necesita el peso de
+             un botón, pero quitarlo del todo rompería a quien lo busque. -->
         <TextView
             android:id="@+id/btnCerrar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:gravity="center"
-            android:padding="10dp"
-            android:text="Cerrar"
-            android:textAllCaps="true"
-            android:textColor="#8A93A0"
-            android:textSize="12sp"
+            android:layout_marginTop="6dp"
+            android:background="?attr/selectableItemBackground"
             android:clickable="true"
             android:focusable="true"
-            android:background="?attr/selectableItemBackground" />
-
+            android:gravity="center"
+            android:padding="8dp"
+            android:text="Cerrar"
+            android:textAllCaps="true"
+            android:textColor="@color/cau_on_surface_muted"
+            android:textSize="12sp" />
     </LinearLayout>
-</androidx.core.widget.NestedScrollView>
+
+</LinearLayout>

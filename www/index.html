@@ -5119,6 +5119,66 @@ window.abrirNuevoCliente = function(){
   showView('nuevo');
 };
 
+/**
+ * Fecha corta para la ficha: "4 may 2026".
+ * La larga no cabe en una fila de etiqueta/valor y la numérica obliga a
+ * descifrar si el 4 es día o mes.
+ */
+function _fichaFecha(iso){
+  if(!iso) return '';
+  const d = new Date(iso);
+  if(isNaN(d)) return String(iso);
+  const M = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  return `${d.getDate()} ${M[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+/**
+ * Cuándo toca el siguiente pago: "lun 17 ago".
+ *
+ * Se calcula desde fechaInicio más las semanas que ya lleva pagadas, NO
+ * desde hoy: un cliente con tres semanas de atraso tiene su próximo pago
+ * en el pasado, y eso es exactamente lo que hay que enseñar.
+ */
+function _fichaProximoPago(c){
+  if(!c.fechaInicio) return '';
+  const ini = new Date(c.fechaInicio);
+  if(isNaN(ini)) return '';
+  const sig = new Date(ini.getTime() + ((c.pagosRealizados||0) + 1) * 7 * 864e5);
+  const D = ['dom','lun','mar','mié','jue','vie','sáb'];
+  const M = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  return `${D[sig.getDay()]} ${sig.getDate()} ${M[sig.getMonth()]}`;
+}
+
+/**
+ * Los compromisos abiertos del cliente, para la pestaña de resumen.
+ * Monto vacío = es una nota, no un compromiso de pago.
+ */
+function _fichaPendientes(clienteKey){
+  // Los nombres salen de compromisos.js, comprobados uno a uno: el
+  // registro es { clienteKey, tipo, fecha, hora, monto, nota, estado }.
+  // Mi primera versión inventó clienteId, x.texto y estado 'abierto' —
+  // ninguno existe, y como iba con un typeof de resguardo, la lista
+  // habría salido siempre vacía sin un solo error en consola. Callado y
+  // equivocado es peor que roto.
+  const todos = window._COMPROMISOS || {};
+  const salida = [];
+  for(const id in todos){
+    const x = todos[id];
+    if(!x || x.clienteKey !== clienteKey) continue;
+    if(x.estado !== 'pendiente') continue;
+    salida.push({
+      // La fecha viaja como 'YYYY-MM-DD'; new Date() la entiende.
+      fecha: _fichaFecha(x.fecha) || String(x.fecha || ''),
+      // Monto vacío = es una nota con fecha, no un compromiso de pago.
+      monto: (x.tipo === 'pago' && x.monto) ? fmt(x.monto) : '',
+      texto: x.nota || ''
+    });
+  }
+  // Lo más próximo primero: es lo que hay que recordar hoy.
+  salida.sort((a,b)=> String(a.fecha).localeCompare(String(b.fecha)));
+  return salida;
+}
+
 window.openModal=async function(k){
   const c=DB[k]; if(!c) return;
   window._mk=k;
@@ -5185,6 +5245,33 @@ window.openModal=async function(k){
       zonaOriginal: (esNoContactable(c) && c.zonaOriginal) ? c.zonaOriginal : '',
       puedeCobrar,
       historialJson: JSON.stringify(hist.slice().reverse().map(x=>({fecha:x.fecha||'', monto:x.monto||0, nota:x.nota||''}))),
+
+      // ── LOS DOCE CAMPOS DE LA FICHA DE TRES PESTAÑAS ──────────────
+      //
+      // La hoja enseñaba nueve datos de los veinte que el cliente ya
+      // tenía guardados. Estos son los que faltaban.
+      //
+      // Van YA FORMATEADOS, como cuota y saldoTexto desde el primer
+      // día: el formato lo resuelve el mismo fmt() que usa el resto de
+      // la app, y Kotlin solo los coloca. semanasAtraso es la única
+      // excepción numérica porque de ella depende una decisión de
+      // presentación —el badge cambia de color— y esa decisión no se
+      // puede tomar leyendo una cadena.
+      numCliente: String(c.numCliente || ''),
+      zona: c.zona || '',
+      tipo: c.tipo || 'convenio',
+      deudaTotal: esRuta ? '' : fmt(acordado),
+      inicial: esRuta ? '' : fmt(c.pagoInicial || 0),
+      totalAbonado: fmt(cobrado),
+      // Cifra sola, sin la etiqueta que lleva saldoTexto: en la ficha
+      // nueva el rótulo ya está aparte.
+      saldo: esRuta ? '' : fmt(pend),
+      fechaInicio: _fichaFecha(c.fechaInicio),
+      proximoPago: esRuta ? '' : _fichaProximoPago(c),
+      semanasAtraso: esRuta ? 0 : Math.max(0, pagoIdx(c) - p),
+      montoAtraso: esRuta ? '' : fmt(Math.max(0, pagoIdx(c) - p) * (c.cuotaSemanal || 0)),
+      notas: c.notas || '',
+      pendientesJson: JSON.stringify(_fichaPendientes(k)),
     };
     // Red de seguridad. ESTE try/catch NO servía para nada: NS.mostrarCliente()
     // devuelve una Promise (todo método de un plugin de Capacitor la
