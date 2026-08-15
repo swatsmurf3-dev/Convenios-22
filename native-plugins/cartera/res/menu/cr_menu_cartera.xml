@@ -20,6 +20,16 @@
 -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
+    <!-- Nuevo cliente vive aquí y no en un botón flotante.
+         El flotante se quedaba encima del mapa tapando la esquina
+         inferior derecha — dos colonias enteras. Sobre una LISTA eso da
+         igual porque se desplaza; sobre un mapa que es CONTROL, son dos
+         zonas que el dedo no puede alcanzar nunca. -->
+    <item
+        android:id="@+id/crAccNuevo"
+        android:title="Nuevo cliente"
+        app:showAsAction="never" />
+
     <item
         android:id="@+id/crAccImportar"
         android:title="Importar clientes (Excel)"

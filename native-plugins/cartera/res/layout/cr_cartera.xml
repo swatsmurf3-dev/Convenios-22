@@ -78,126 +78,113 @@
 
         <!-- KPIs — mismos 6 que renderDash(): 2 destacados arriba
              (Vencidos, Por cobrar) + 4 secundarios en fila. -->
+        <!-- ═══ LAS SEIS CIFRAS, EN DOS RENGLONES ═══════════════════
+             Antes eran dos tarjetas de 120dp y una fila de cuatro
+             cifras de 54dp: 174dp para seis números. En un teléfono de
+             850dp, con toolbar, buscador, filtros y menú, al mapa le
+             quedaban 322 — cabía, pero plano.
+
+             Ahora ocupan ~70dp. Las dos que mandan siguen grandes y con
+             su color; las otras cuatro bajan a un renglón de apoyo, que
+             es lo que son: contexto, no decisión.
+
+             Se conservan los seis ids: Kotlin los enlaza y un
+             findViewById que devuelve null revienta en el arranque.
+             crKpiVencidosCard se queda como envoltorio del par grande,
+             porque también está enlazado. -->
         <LinearLayout
+            android:id="@+id/crKpiVencidosCard"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:baselineAligned="false"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="10dp">
 
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/crKpiVencidosCard"
+            <TextView
+                android:id="@+id/crKpiVencidos"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.ConvAU.HeadlineMedium"
+                android:textColor="@color/cau_peligro"
+                tools:text="20" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_gravity="bottom"
+                android:paddingBottom="4dp"
+                android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
+                android:textColor="@color/cau_on_surface_muted"
+                android:text="vencidos" />
+
+            <TextView
+                android:id="@+id/crKpiPorCobrar"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:layout_marginEnd="8dp"
-                app:cardBackgroundColor="@color/cau_surface"
-                app:cardCornerRadius="14dp"
-                app:cardElevation="0dp"
-                app:strokeWidth="0dp">
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="14dp"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:foreground="?attr/selectableItemBackground">
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
-                        android:textColor="@color/cau_on_surface_muted"
-                        android:text="Vencidos" />
-                    <TextView
-                        android:id="@+id/crKpiVencidos"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textAppearance="@style/TextAppearance.ConvAU.HeadlineMedium"
-                        android:textColor="@color/cau_peligro"
-                        tools:text="7" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                app:cardBackgroundColor="@color/cau_surface"
-                app:cardCornerRadius="14dp"
-                app:cardElevation="0dp"
-                app:strokeWidth="0dp">
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="14dp">
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
-                        android:textColor="@color/cau_on_surface_muted"
-                        android:text="Por cobrar" />
-                    <TextView
-                        android:id="@+id/crKpiPorCobrar"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textAppearance="@style/TextAppearance.ConvAU.HeadlineMedium"
-                        android:textColor="@color/cau_info"
-                        tools:text="$12,450" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
+                android:gravity="end"
+                android:textAppearance="@style/TextAppearance.ConvAU.HeadlineMedium"
+                android:textColor="@color/cau_info"
+                android:maxLines="1"
+                tools:text="$229,524" />
         </LinearLayout>
 
-        <!-- 4 KPIs secundarios, fila compacta -->
+        <!-- Las cuatro de apoyo. Etiqueta pegada al número: "341 total"
+             se lee de corrido; el número encima de su rótulo obliga a
+             saltar la vista arriba y abajo cuatro veces. -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:layout_marginTop="8dp">
+            android:baselineAligned="false"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="6dp">
 
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
-                <TextView android:id="@+id/crKpiTotal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium" android:textColor="@color/cau_on_surface" tools:text="42" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall" android:textColor="@color/cau_on_surface_muted" android:text="Total" />
-            </LinearLayout>
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
-                <TextView android:id="@+id/crKpiActivos" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium" android:textColor="@color/cau_info" tools:text="28" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall" android:textColor="@color/cau_on_surface_muted" android:text="Activos" />
-            </LinearLayout>
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
-                <TextView android:id="@+id/crKpiLiquidados" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium" android:textColor="@color/cau_exito" tools:text="6" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall" android:textColor="@color/cau_on_surface_muted" android:text="Liquidados" />
-            </LinearLayout>
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
-                <TextView android:id="@+id/crKpiRutas" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium" android:textColor="@color/cau_info" tools:text="1" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall" android:textColor="@color/cau_on_surface_muted" android:text="Rutas" />
-            </LinearLayout>
+            <TextView
+                android:id="@+id/crKpiTotal"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+                android:textColor="@color/cau_on_surface_muted"
+                android:maxLines="1"
+                tools:text="341 total" />
+
+            <TextView
+                android:id="@+id/crKpiActivos"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+                android:textColor="@color/cau_on_surface_muted"
+                android:maxLines="1"
+                tools:text="0 activos" />
+
+            <TextView
+                android:id="@+id/crKpiLiquidados"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+                android:textColor="@color/cau_on_surface_muted"
+                android:maxLines="1"
+                tools:text="3 liquidados" />
+
+            <TextView
+                android:id="@+id/crKpiRutas"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="end"
+                android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+                android:textColor="@color/cau_on_surface_muted"
+                android:maxLines="1"
+                tools:text="318 rutas" />
         </LinearLayout>
 
-        <!-- Interruptor de modo — mismo lenguaje que el toggle
-             lista/mapa que Ruta usaba antes de volverse nativa.
-
-             app:checkedButton (a nivel del grupo, no solo
-             android:checked en el hijo) es necesario por un bug real
-             y confirmado del propio repositorio de Material Components
-             (issue #1365): sin esto, el PRIMER toque de un botón puede
-             no disparar addOnButtonCheckedListener — ver el comentario
-             completo en CarteraSheet.kt/configurarModoToggle(). -->
-        <!-- El selector "Por urgencia / Por zona" se retiró: Cartera es el
-             mapa. Dos formas de ver lo mismo obligaban a elegir antes de
-             empezar, y una de las dos siempre sobraba. -->
-
-        <!-- Búsqueda + filtros — comparten estado entre los 2 modos,
-             ver CarteraSheet.kt.
-
-             RIESGO VISUAL CONOCIDO, confirmado en 2 issues distintos
-             del repositorio oficial de material-components-android:
-             con hintEnabled="false", el campo sigue reservando el
-             espacio vertical donde normalmente iría la etiqueta
-             flotante, aunque no se muestre — puede verse un poco de
-             espacio extra arriba del texto. No es un error de
-             compilación; si se ve mal en campo, la corrección
-             documentada es fijar minHeight en el TextInputEditText o
-             pasar a hintEnabled="true" con el hint como label normal
-             en vez de placeholder. -->
         <com.google.android.material.textfield.TextInputLayout
             style="@style/Widget.ConvAU.TextInputLayout"
             android:layout_width="match_parent"
@@ -295,7 +282,7 @@
                 android:layout_weight="1"
                 android:layout_marginHorizontal="12dp"
                 android:layout_marginTop="4dp"
-                android:layout_marginBottom="76dp" />
+                android:layout_marginBottom="74dp" />
 
             <!-- ZONAS SIN UBICAR — obligatorio, no adorno.
                  En un mapa que además es control, una zona que no está
@@ -474,6 +461,7 @@
          Se ancla sobre el menú para no taparlo. -->
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/crFabNuevo"
+        android:visibility="gone"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginEnd="16dp"

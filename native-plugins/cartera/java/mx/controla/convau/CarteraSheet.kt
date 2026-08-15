@@ -12,9 +12,6 @@ import androidx.recyclerview.widget.RecyclerView
 import com.getcapacitor.JSObject
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipDrawable
-import com.google.android.material.chip.ChipGroup
 import com.google.android.material.textfield.TextInputEditText
 import org.json.JSONArray
 import org.json.JSONObject
@@ -198,8 +195,6 @@ class CarteraSheet : AppCompatActivity() {
     private val filtroZona: String? = null
     private var zonasDisponibles: List<String> = emptyList()
 
-    private lateinit var chipsEstado: ChipGroup
-    private lateinit var chipsTipo: ChipGroup
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Mismo orden crítico ya verificado y corregido en Login y
@@ -226,6 +221,13 @@ class CarteraSheet : AppCompatActivity() {
         // cuando estas dos filas vivían dentro de Ajustes.
         findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.crToolbar)
             .setOnMenuItemClickListener { item ->
+                // Nuevo cliente no pasa por JS con una clave: emite su
+                // propio evento, el mismo que emitía el botón flotante,
+                // para no cambiar nada del otro lado del puente.
+                if (item.itemId == R.id.crAccNuevo) {
+                    CarteraSheetPlugin.notificar("nuevoCliente", JSObject())
+                    return@setOnMenuItemClickListener true
+                }
                 val clave = when (item.itemId) {
                     R.id.crAccImportar -> "importar"
                     else -> ""
@@ -331,69 +333,92 @@ class CarteraSheet : AppCompatActivity() {
      * con la misma lógica de renderDash()/cli2*() y responde con
      * actualizarCartera(); Kotlin nunca filtra por su cuenta.
      */
+    /**
+     * ═══════════════════════════════════════════════════════════════
+     * LOS FILTROS, COMO EL DISEÑO
+     * ═══════════════════════════════════════════════════════════════
+     * Eran SIETE chips en una fila que se desplazaba: cuatro de estado
+     * y tres de tipo. Ocupaban 64dp permanentes, se salían por la
+     * derecha —"Liquidado…" siempre cortado— y obligaban a leer siete
+     * etiquetas para saber qué estaba puesto.
+     *
+     * Ahora son dos botones que CICLAN y una ✕ que limpia. Cada botón
+     * enseña el filtro activo, no las opciones: se lee de un vistazo lo
+     * que hay puesto en vez de buscar cuál está resaltado.
+     *
+     * La ✕ solo aparece cuando hay algo que limpiar. Un botón que no
+     * hace nada es un botón que enseña a desconfiar de los botones.
+     */
+    private val opcionesEstado = listOf(
+        null to "Todos", "vencido" to "Vencidos",
+        "activo" to "Activos", "liquidado" to "Liquidados",
+    )
+    private val opcionesTipo = listOf(
+        null to "Convenio y Ruta", "convenio" to "Convenio", "ruta" to "Ruta",
+    )
+    private lateinit var btnEstado: MaterialButton
+    private lateinit var btnTipo: MaterialButton
+    private lateinit var btnLimpiar: MaterialButton
+
     private fun configurarFiltros() {
         val contenedor = findViewById<android.widget.LinearLayout>(R.id.crFiltrosChips)
+        contenedor.removeAllViews()
+        val d = resources.displayMetrics.density
 
-        chipsEstado = ChipGroup(this).apply {
-            isSingleSelection = true
-            isSingleLine = true
-        }
-        listOf(null to "Todos", "vencido" to "Vencidos", "activo" to "Activos", "liquidado" to "Liquidados")
-            .forEach { (valor, etiqueta) ->
-                val chip = Chip(this@CarteraSheet).apply {
-                    setChipDrawable(ChipDrawable.createFromAttributes(context, null, 0, com.google.android.material.R.style.Widget_MaterialComponents_Chip_Choice))
-                    text = etiqueta
-                    isCheckable = true
-                    isChecked = valor == null
-                    tag = valor
-                }
-                chipsEstado.addView(chip)
-            }
-        chipsEstado.setOnCheckedStateChangeListener { group, checkedIds ->
-            val chip = checkedIds.firstOrNull()?.let { group.findViewById<Chip>(it) }
-            filtroEstado = chip?.tag as? String
-            notificarCambioFiltro()
-        }
-        contenedor.addView(chipsEstado)
-
-        chipsTipo = ChipGroup(this).apply {
-            isSingleSelection = true
-            isSingleLine = true
+        fun crear(): MaterialButton = MaterialButton(
+            this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
+        ).apply {
+            isAllCaps = false
+            cornerRadius = (18 * d).toInt()
+            minHeight = (40 * d).toInt()
+            insetTop = 0
+            insetBottom = 0
             layoutParams = android.widget.LinearLayout.LayoutParams(
                 android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
-                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginStart = 8 }
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { marginEnd = (6 * d).toInt() }
         }
-        listOf(null to "Convenio y Ruta", "convenio" to "Convenio", "ruta" to "Ruta")
-            .forEach { (valor, etiqueta) ->
-                val chip = Chip(this@CarteraSheet).apply {
-                    setChipDrawable(ChipDrawable.createFromAttributes(context, null, 0, com.google.android.material.R.style.Widget_MaterialComponents_Chip_Choice))
-                    text = etiqueta
-                    isCheckable = true
-                    isChecked = valor == null
-                    tag = valor
-                }
-                chipsTipo.addView(chip)
-            }
-        chipsTipo.setOnCheckedStateChangeListener { group, checkedIds ->
-            val chip = checkedIds.firstOrNull()?.let { group.findViewById<Chip>(it) }
-            filtroTipo = chip?.tag as? String
-            notificarCambioFiltro()
-        }
-        contenedor.addView(chipsTipo)
 
-        // ═══ EL BOTÓN "ZONA" SE FUE ═══
-        //
-        // Abría un diálogo con la lista de colonias para filtrar por
-        // una. Eso es exactamente lo que hace el mapa, pero peor: por
-        // lista y sin decir cuáles quedan cerca.
-        //
-        // Y se peleaban. Filtrando por Adelitas desde el botón, todas
-        // las demás zonas se quedaban sin clientes, o sea apagadas en el
-        // mapa — y apagadas quiere decir intocables. El filtro dejaba el
-        // mapa muerto sin que nada lo explicara.
-        //
-        // Una sola forma de escoger zona: tocarla.
+        btnEstado = crear().apply {
+            setOnClickListener {
+                val i = opcionesEstado.indexOfFirst { it.first == filtroEstado }
+                val sig = opcionesEstado[(i + 1) % opcionesEstado.size]
+                filtroEstado = sig.first
+                pintarFiltros()
+                notificarCambioFiltro()
+            }
+        }
+        btnTipo = crear().apply {
+            setOnClickListener {
+                val i = opcionesTipo.indexOfFirst { it.first == filtroTipo }
+                val sig = opcionesTipo[(i + 1) % opcionesTipo.size]
+                filtroTipo = sig.first
+                pintarFiltros()
+                notificarCambioFiltro()
+            }
+        }
+        btnLimpiar = crear().apply {
+            text = "Limpiar ✕"
+            setOnClickListener {
+                filtroEstado = null
+                filtroTipo = null
+                pintarFiltros()
+                notificarCambioFiltro()
+            }
+        }
+
+        contenedor.addView(btnEstado)
+        contenedor.addView(btnTipo)
+        contenedor.addView(btnLimpiar)
+        pintarFiltros()
+    }
+
+    /** Cada botón dice qué está puesto; la ✕ solo si hay algo puesto. */
+    private fun pintarFiltros() {
+        btnEstado.text = opcionesEstado.firstOrNull { it.first == filtroEstado }?.second ?: "Todos"
+        btnTipo.text = opcionesTipo.firstOrNull { it.first == filtroTipo }?.second ?: "Convenio y Ruta"
+        val hayFiltro = filtroEstado != null || filtroTipo != null
+        btnLimpiar.visibility = if (hayFiltro) View.VISIBLE else View.GONE
     }
 
     // mostrarDialogoZona() se eliminó con el botón: el mapa es el
@@ -536,10 +561,19 @@ class CarteraSheet : AppCompatActivity() {
         val o = try { JSONObject(kpisJson) } catch (_: Exception) { JSONObject() }
         findViewById<android.widget.TextView>(R.id.crKpiVencidos).text = o.optInt("vencidos", 0).toString()
         findViewById<android.widget.TextView>(R.id.crKpiPorCobrar).text = formatearMonto(o.optDouble("porCobrar", 0.0))
-        findViewById<android.widget.TextView>(R.id.crKpiTotal).text = o.optInt("total", 0).toString()
-        findViewById<android.widget.TextView>(R.id.crKpiActivos).text = o.optInt("activos", 0).toString()
-        findViewById<android.widget.TextView>(R.id.crKpiLiquidados).text = o.optInt("liquidados", 0).toString()
-        findViewById<android.widget.TextView>(R.id.crKpiRutas).text = o.optInt("rutas", 0).toString()
+        // Las cuatro de apoyo llevan su rótulo PEGADO al número, en el
+        // mismo TextView: "341 total" se lee de corrido, mientras que el
+        // número encima de su etiqueta obliga a saltar la vista arriba y
+        // abajo cuatro veces. Y ahorra el renglón de rótulos, que era la
+        // mitad de los 54dp que ocupaba esta fila.
+        findViewById<android.widget.TextView>(R.id.crKpiTotal).text =
+            "${o.optInt("total", 0)} total"
+        findViewById<android.widget.TextView>(R.id.crKpiActivos).text =
+            "${o.optInt("activos", 0)} activos"
+        findViewById<android.widget.TextView>(R.id.crKpiLiquidados).text =
+            "${o.optInt("liquidados", 0)} liquidados"
+        findViewById<android.widget.TextView>(R.id.crKpiRutas).text =
+            "${o.optInt("rutas", 0)} rutas"
     }
 
     private fun parsearGrupos(json: String): List<GrupoZona> {
