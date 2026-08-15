@@ -1,15 +1,25 @@
 package mx.controla.convau
 
-import android.app.AlertDialog
+import android.animation.ValueAnimator
+import android.content.res.ColorStateList
 import android.os.Bundle
+import android.text.Spannable
+import android.text.SpannableString
+import android.text.style.ForegroundColorSpan
+import android.view.HapticFeedbackConstants
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.transition.AutoTransition
+import androidx.transition.TransitionManager
 import com.getcapacitor.JSObject
+import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
@@ -17,27 +27,31 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Pantalla de Cartera — cuarta pantalla nativa completa de la
- * migración, fusión de Dashboard + Clientes. A diferencia de Login
- * (BottomSheetDialogFragment) y Ruta (Activity por el MapView),
- * Cartera es Activity por una razón distinta: reemplaza directamente
- * el botón "Clientes" del menú inferior — es una pantalla de
- * navegación principal donde el gestor pasa tiempo real, no una
+ * Pantalla de Cartera — fusión de Dashboard + Clientes. Es Activity
+ * porque reemplaza al botón "Clientes" del menú inferior: una pantalla
+ * de navegación principal donde el gestor pasa tiempo real, no una
  * acción puntual que aparece y desaparece.
  *
  * CONTRATO DE DATOS (Regla del proyecto: JS calcula, Kotlin presenta)
- * — ver el comentario largo en CarteraSheetPlugin.kt para el detalle
- * completo. Esta Activity SOLO recibe JSON ya armado, dos veces:
- *   1) Al abrirse, vía los extras del Intent (mostrarCartera()).
- *   2) Mientras está abierta, vía actualizarSiEstaAbierta() — llamado
- *      por CarteraSheetPlugin.actualizarCartera(), cada vez que JS
- *      recalcula tras un cambio de Firebase o de filtro.
+ * — ver el comentario largo en CarteraSheetPlugin.kt. Esta Activity
+ * SOLO recibe JSON ya armado, dos veces:
+ *   1) Al abrirse, vía el buzón estático datosPendientes.
+ *   2) Mientras está abierta, vía actualizarSiEstaAbierta().
  *
- * Los dos modos ("Por urgencia" / "Por zona") viven en la misma
- * pantalla, alternados por visibility — mismo patrón que
- * #cli2-zonas-view/#cli2-clientes-view ya usa en el HTML, sin
- * necesitar Fragments anidados ni Navigation Component para algo tan
- * simple como 2-3 contenedores que se muestran/ocultan.
+ * ═══════════════════════════════════════════════════════════════════
+ * REFINAMIENTO VISUAL — QUÉ CAMBIÓ AQUÍ
+ * ═══════════════════════════════════════════════════════════════════
+ * · La cabecera vive en un AppBarLayout y se recoge al desplazar la
+ *   lista de una colonia; el encabezado de la colonia se queda pegado.
+ *   Al entrar y al salir se vuelve a desplegar a mano: si te dejo
+ *   dentro con la cabecera recogida, entras a la colonia siguiente sin
+ *   ver ni el buscador ni las cifras.
+ * · Las seis cifras CUENTAN hasta su valor nuevo en cada actualización
+ *   —es la señal de que llegó un cobro— y las cuatro de apoyo llevan
+ *   el número claro y la palabra apagada en el mismo renglón.
+ * · Los dos botones de filtro se pintan encendidos cuando filtran, en
+ *   vez de decir su valor con el mismo aspecto siempre.
+ * · El mapa recibe un solo color: la intensidad hace el trabajo.
  */
 class CarteraSheet : AppCompatActivity() {
 
@@ -53,67 +67,29 @@ class CarteraSheet : AppCompatActivity() {
     )
 
     companion object {
-        // Solo modoInicial sigue viajando por Intent: es un string corto y
-        // no crece con el tamaño de la cartera.
         const val EXTRA_MODO_INICIAL = "modoInicial"
 
         /**
          * BUZÓN DE DATOS — no van por putExtra a propósito.
          *
-         * Antes los cuatro JSON viajaban dentro del Intent. Con carteras
-         * grandes eso REVIENTA: el Binder de Android tiene un buffer de
-         * ~1MB por proceso, y la lista de clientes viaja DUPLICADA (una vez
-         * agrupada por urgencia y otra por zona), más ~5KB de base64 por
-         * cada miniatura de foto. Al pasarse, Android no lanza un error
-         * visible: mata la app entera.
+         * Con carteras grandes el Intent REVIENTA: el Binder tiene un
+         * buffer de ~1MB por proceso, la lista viaja duplicada (por
+         * urgencia y por zona) y cada miniatura suma ~5KB de base64. Al
+         * pasarse, Android no lanza un error visible: mata la app.
          *
          * Caso real (10-ago-2026, cartera de García): 467 clientes
-         * importados encima de 314 existentes → la app se cerraba al abrir
-         * Cartera, en sus dos teléfonos, durante 4 horas, hasta que se
-         * quitaron esos clientes de la base. En otro teléfono la MISMA
-         * cuenta no crasheaba, porque el buffer es compartido por proceso y
-         * depende de qué más esté en vuelo — no es un umbral fijo.
-         *
-         * Un campo estático no tiene ese límite: no se serializa ni cruza
-         * el Binder, la Activity lo lee directo de memoria. Mismo patrón
-         * que instanciaAbierta más abajo y que ya se usa para las fotos
-         * (Fragment properties, nunca Bundle).
+         * importados encima de 314 → la app se cerraba al abrir Cartera,
+         * en sus dos teléfonos, durante 4 horas.
          */
         @JvmStatic var datosPendientes: Datos? = null
 
-
-        /**
-         * Misma limitación de plataforma que RutaSheet.instanciaAbierta
-         * — ver ese archivo para el detalle completo (LocalBroadcastManager
-         * deprecado, sin mecanismo oficial mejor de Capacitor para este
-         * caso). Se limpia en onDestroy().
-         */
         private var instanciaAbierta: CarteraSheet? = null
 
         /**
-         * ¿Cartera ya está en pantalla?
-         *
-         * ═══ FALTABA, Y COSTABA DOS SÍNTOMAS A LA VEZ ═══
-         * CarteraSheetPlugin.abrirCartera lanzaba la Activity sin
-         * preguntar. Y showView('dashboard') / showView('clientes')
-         * llaman a _abrirCarteraNativaSiCorresponde en CADA navegación,
-         * así que estando ya en Cartera se apilaba una segunda encima.
-         *
-         * De ahí salían las dos cosas a la vez:
-         *
-         *   · PANTALLAS APILADAS. Al volver atrás aparecía otra Cartera
-         *     debajo, idéntica, como si no se cerrara nunca.
-         *
-         *   · CARTERA CONGELADA. Al cerrarse la de encima, su onDestroy
-         *     ponía instanciaAbierta = null —correctamente, porque era
-         *     la suya— y la de abajo se quedaba visible pero huérfana.
-         *     actualizarSiEstaAbierta ya no encontraba a nadie: cobrabas
-         *     y la pantalla no se movía.
-         *
-         * Ajustes, Hoy, Agenda y Mensaje ya preguntaban. El comentario
-         * de AjustesSheetPlugin incluso dice que Cartera también — la
-         * corrección se perdió en algún momento y el comentario se
-         * quedó mintiendo.
+         * ¿Cartera ya está en pantalla? Sin esto se apilaban dos
+         * Carteras (showView llama en cada navegación) y al cerrarse la
+         * de encima, la de abajo quedaba huérfana: cobrabas y la
+         * pantalla no se movía.
          */
         fun yaEstaAbierta(): Boolean {
             val i = instanciaAbierta ?: return false
@@ -141,6 +117,7 @@ class CarteraSheet : AppCompatActivity() {
     }
 
     private lateinit var toolbar: MaterialToolbar
+    private lateinit var appBar: AppBarLayout
     private lateinit var listaUrgencia: RecyclerView
     private lateinit var adaptadorUrgencia: CarteraListaAdapter
     private lateinit var mosaicoZonas: RecyclerView
@@ -150,66 +127,43 @@ class CarteraSheet : AppCompatActivity() {
     private lateinit var adaptadorZona: CarteraListaAdapter
 
     /** Zonas colapsadas en el modo urgencia — mismo criterio que
-     *  _zonaAccAbierta['dash'] en JS: Set en memoria, sin persistencia,
-     *  se pierde al cerrar la pantalla. */
+     *  _zonaAccAbierta['dash'] en JS: Set en memoria, sin persistencia. */
     private val zonasAbiertas = mutableSetOf<String>()
 
     /**
-     * SE FUE EL SELECTOR "Por urgencia / Por zona".
-     *
-     * Cartera es el mapa. Dos formas de ver lo mismo obligaban a elegir
-     * antes de empezar, y una de las dos siempre estaba de más — que es
-     * justo de lo que se quejó García: miles de opciones.
-     *
-     * El campo se queda fijo en "zona" en vez de borrarlo de golpe: lo
-     * consultan la visibilidad, el estado vacío y el contrato con JS. Un
-     * solo sitio decide, y el camino de urgencia sigue vivo abajo por si
-     * hubiera que devolverlo.
+     * SE FUE EL SELECTOR "Por urgencia / Por zona". Cartera es el mapa;
+     * dos formas de ver lo mismo obligaban a elegir antes de empezar.
+     * El campo se queda fijo en "zona": lo consultan la visibilidad, el
+     * estado vacío y el contrato con JS.
      */
     private val modoActual = "zona"
     private var zonaActivaEnModoZona: String? = null
 
-    /** Estado actual, actualizado por aplicarActualizacion() — la
-     *  única fuente de verdad para el render de los 3 listados. */
     private var gruposUrgenciaActuales: List<GrupoZona> = emptyList()
     private var gruposZonaActuales: List<GrupoZona> = emptyList()
 
-    /** Filtros — mismo criterio que dashFiltroEstado/dashFiltroTipo/
-     *  dashFiltroZona en JS: null = sin filtrar, aplican en AMBOS
-     *  modos (urgencia y zona), y se notifican a JS vía el evento
-     *  "cambioFiltro" ya existente en el contrato del plugin — JS
-     *  vuelve a filtrar con la misma lógica de renderDash()/cli2*() y
-     *  responde con actualizarCartera(), Kotlin nunca filtra por su
-     *  cuenta. */
+    /** Filtros — null = sin filtrar. Se notifican a JS vía
+     *  "cambioFiltro"; Kotlin nunca filtra por su cuenta. */
     private var filtroEstado: String? = null
     private var filtroTipo: String? = null
-    /**
-     * Filtro de zona. Se quedó SIEMPRE en null al retirar el botón que
-     * lo movía: escoger zona es tocarla en el mapa.
-     *
-     * No se borra porque viaja en el contrato "cambioFiltro" hacia JS, y
-     * quitarlo de ahí obligaría a tocar el filtrado del otro lado sin
-     * ganar nada. Manda cadena vacía, que es lo que JS ya interpreta
-     * como "todas".
-     */
+
+    /** Escoger zona es tocarla en el mapa. Se conserva porque viaja en
+     *  el contrato "cambioFiltro": manda cadena vacía, que JS ya
+     *  interpreta como "todas". */
     private val filtroZona: String? = null
     private var zonasDisponibles: List<String> = emptyList()
 
+    /** Valor anterior de cada cifra, para poder contar hasta el nuevo. */
+    private val valoresKpi = HashMap<Int, Double>()
+    private val animadoresKpi = HashMap<Int, ValueAnimator>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Mismo orden crítico ya verificado y corregido en Login y
-        // Ruta: setTheme() debe ir ANTES de super.onCreate(), o no
-        // tiene efecto — la Activity ya habría resuelto su tema por
-        // defecto (el de Capacitor) dentro de super.onCreate().
+        // Mismo orden crítico ya verificado en Login y Ruta: setTheme()
+        // ANTES de super.onCreate(), o no tiene efecto.
         setTheme(R.style.Theme_ConvAU)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.cr_cartera)
 
-        // El menú nativo, el mismo de todas las pantallas — ver ShellNav.kt.
-        // Nuevo cliente: Kotlin no sabe ni tiene que saber qué es dar de
-        // alta un cliente. Avisa que se tocó el botón y JS abre el
-        // formulario de siempre — el mismo camino que usaba la pestaña
-        // que este botón reemplazó.
         findViewById<com.google.android.material.floatingactionbutton.FloatingActionButton>(
             R.id.crFabNuevo
         ).setOnClickListener {
@@ -217,13 +171,9 @@ class CarteraSheet : AppCompatActivity() {
         }
 
         // Acciones del desbordamiento. Kotlin no sabe qué es importar ni
-        // qué es un reporte: manda la clave y JS abre lo que ya existía
-        // cuando estas dos filas vivían dentro de Ajustes.
-        findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.crToolbar)
+        // qué es un reporte: manda la clave y JS abre lo que ya existía.
+        findViewById<MaterialToolbar>(R.id.crToolbar)
             .setOnMenuItemClickListener { item ->
-                // Nuevo cliente no pasa por JS con una clave: emite su
-                // propio evento, el mismo que emitía el botón flotante,
-                // para no cambiar nada del otro lado del puente.
                 if (item.itemId == R.id.crAccNuevo) {
                     CarteraSheetPlugin.notificar("nuevoCliente", JSObject())
                     return@setOnMenuItemClickListener true
@@ -244,43 +194,23 @@ class CarteraSheet : AppCompatActivity() {
 
         ShellNav.instalar(this, ShellNav.TAB_CARTERA, true)
 
+        appBar = findViewById(R.id.crAppBar)
         toolbar = findViewById(R.id.crToolbar)
         toolbar.setNavigationOnClickListener { finish() }
 
-        // configurarModoToggle() se fue con el selector.
         configurarBusqueda()
         configurarFiltros()
         configurarListaUrgencia()
         configurarMosaicoZonas()
         configurarListaZona()
 
-        // Las entradas "dashboard" y "clientes" del menú convergen en
-        // esta misma pantalla — JS decide con qué modo abrir según
-        // cuál de las dos se tocó (ver showView() en el HTML). Se
-        // aplica ANTES de aplicarActualizacion(), que ya usa
-        // modoActual para decidir la visibilidad inicial.
-        //
-        // RIESGO CONOCIDO, sin confirmar si sigue vigente: un issue
-        // real del repositorio de material-components-android
-        // (#2263) reporta selección múltiple incorrecta al combinar
-        // app:selectionRequired+app:singleSelection en XML con
-        // .check(id) en tiempo de ejecución — confirmado roto en
-        // 1.4.0-rc01, normal en 1.3.0. El proyecto usa 1.11.0 (muy
-        // posterior), razonable esperar que ya esté corregido, pero
-        // sin confirmación explícita sin compilar de verdad. Impacto
-        // acotado: solo afecta si el gestor entra por "dashboard" (la
-        // entrada menos usada en móvil, solo alcanzable desde
-        // Ajustes hoy) — si se ve mal en campo, revisar aquí primero.
         val modoInicial = intent.getStringExtra(EXTRA_MODO_INICIAL)
         if (modoInicial == "zona") {
             // (el modo ya siempre es zona)
         }
 
-        // Los datos ya no vienen del Intent (ver datosPendientes arriba: con
-        // carteras grandes el Intent revienta el límite del Binder y Android
-        // mata la app). Se toman del buzón estático y se limpia enseguida,
-        // para no dejar la lista completa de clientes retenida en memoria
-        // más tiempo del necesario.
+        // Los datos se toman del buzón estático y se limpia enseguida,
+        // para no dejar la lista completa retenida en memoria.
         val datos = datosPendientes
         datosPendientes = null
         aplicarActualizacion(
@@ -297,15 +227,37 @@ class CarteraSheet : AppCompatActivity() {
     }
 
     override fun onStop() {
-        if (instanciaAbierta === this) instanciaAbierta = null
+        // AQUÍ NO SE SUELTA LA REFERENCIA.
+        //
+        // Estaba, y era la causa de que las pantallas se apilaran.
+        // onStop corre cada vez que Cartera deja de VERSE — al abrir una
+        // ficha encima, el panel de Pendientes o cualquier hoja—, no solo
+        // al cerrarse. Cartera se declaraba cerrada estando viva detrás:
+        //
+        //   · al volver, abrirCartera creía que no había ninguna y
+        //     lanzaba una SEGUNDA encima de la primera;
+        //   · la de abajo quedaba viva e invisible, y había que dar atrás
+        //     una vez por cada capa acumulada;
+        //   · y al cerrarse la de encima, su limpieza ponía la referencia
+        //     en null mientras la de abajo seguía en pantalla: huérfana,
+        //     sin recibir actualizaciones. Cobrabas y no se movía.
+        //
+        // La referencia se suelta en onDestroy, que es cuando la pantalla
+        // deja de existir de verdad.
+        //
+        // Los animadores sí se paran aquí: una cifra a medio contar sobre
+        // una pantalla que no se ve sigue pidiendo repintados.
+        animadoresKpi.values.forEach { it.cancel() }
+        animadoresKpi.clear()
         super.onStop()
     }
 
+    override fun onDestroy() {
+        if (instanciaAbierta === this) instanciaAbierta = null
+        super.onDestroy()
+    }
+
     // ═══ CONFIGURACIÓN INICIAL DE VISTAS ═══
-
-    // configurarModoToggle() se eliminó junto con el selector: asignaba
-    // modoActual, que ahora es un val fijo en "zona".
-
 
     private fun configurarBusqueda() {
         val campo = findViewById<TextInputEditText>(R.id.crBusqueda)
@@ -317,37 +269,20 @@ class CarteraSheet : AppCompatActivity() {
     }
 
     /**
-     * Construye los chips de Estado y Tipo dinámicamente dentro de
-     * crFiltrosChips (contenedor ya en el layout, antes vacío), más
-     * el botón de Zona que abre un diálogo — mismo criterio de diseño
-     * ya justificado: Estado y Tipo son listas cortas y fijas (3 y 2
-     * valores), caben como chips horizontales; Zona es una lista
-     * variable que puede crecer mucho, no tiene sentido como chips
-     * horizontales, se resuelve con un AlertDialog de selección única
-     * — mismo patrón ya usado y probado en RutaSheet.kt
-     * (confirmarTerminarRuta, mostrarDialogoMonto), sin introducir un
-     * componente nuevo.
-     *
-     * Cada cambio de filtro notifica el mismo evento "cambioFiltro"
-     * ya existente en el contrato del plugin — JS vuelve a filtrar
-     * con la misma lógica de renderDash()/cli2*() y responde con
-     * actualizarCartera(); Kotlin nunca filtra por su cuenta.
-     */
-    /**
      * ═══════════════════════════════════════════════════════════════
-     * LOS FILTROS, COMO EL DISEÑO
+     * LOS FILTROS: DOS BOTONES QUE CICLAN
      * ═══════════════════════════════════════════════════════════════
-     * Eran SIETE chips en una fila que se desplazaba: cuatro de estado
-     * y tres de tipo. Ocupaban 64dp permanentes, se salían por la
-     * derecha —"Liquidado…" siempre cortado— y obligaban a leer siete
+     * Eran SIETE chips en una fila que se desplazaba: ocupaban 64dp
+     * permanentes, se salían por la derecha y obligaban a leer siete
      * etiquetas para saber qué estaba puesto.
      *
-     * Ahora son dos botones que CICLAN y una ✕ que limpia. Cada botón
-     * enseña el filtro activo, no las opciones: se lee de un vistazo lo
-     * que hay puesto en vez de buscar cuál está resaltado.
+     * Ahora son dos botones que ciclan y una ✕ que limpia. Cada botón
+     * enseña el filtro activo, no las opciones.
      *
-     * La ✕ solo aparece cuando hay algo que limpiar. Un botón que no
-     * hace nada es un botón que enseña a desconfiar de los botones.
+     * Y AHORA TAMBIÉN SE VE QUE FILTRAN: encendido (contenedor de
+     * marca) cuando hay algo puesto, apagado y con borde cuando dice
+     * "Todos". Antes los dos se veían igual filtraran o no, así que
+     * había que leerlos para saberlo.
      */
     private val opcionesEstado = listOf(
         null to "Todos", "vencido" to "Vencidos",
@@ -359,10 +294,11 @@ class CarteraSheet : AppCompatActivity() {
     private lateinit var btnEstado: MaterialButton
     private lateinit var btnTipo: MaterialButton
     private lateinit var btnLimpiar: MaterialButton
+    private lateinit var contenedorFiltros: android.widget.LinearLayout
 
     private fun configurarFiltros() {
-        val contenedor = findViewById<android.widget.LinearLayout>(R.id.crFiltrosChips)
-        contenedor.removeAllViews()
+        contenedorFiltros = findViewById(R.id.crFiltrosChips)
+        contenedorFiltros.removeAllViews()
         val d = resources.displayMetrics.density
 
         fun crear(): MaterialButton = MaterialButton(
@@ -370,9 +306,13 @@ class CarteraSheet : AppCompatActivity() {
         ).apply {
             isAllCaps = false
             cornerRadius = (18 * d).toInt()
-            minHeight = (40 * d).toInt()
+            minHeight = (36 * d).toInt()
+            minWidth = 0
             insetTop = 0
             insetBottom = 0
+            strokeWidth = (1 * d).toInt()
+            textSize = 13f
+            setPadding((14 * d).toInt(), 0, (14 * d).toInt(), 0)
             layoutParams = android.widget.LinearLayout.LayoutParams(
                 android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
                 android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -381,7 +321,8 @@ class CarteraSheet : AppCompatActivity() {
 
         btnEstado = crear().apply {
             setOnClickListener {
-                val i = opcionesEstado.indexOfFirst { it.first == filtroEstado }
+                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                val i = opcionesEstado.indexOfFirst { o -> o.first == filtroEstado }
                 val sig = opcionesEstado[(i + 1) % opcionesEstado.size]
                 filtroEstado = sig.first
                 pintarFiltros()
@@ -390,7 +331,8 @@ class CarteraSheet : AppCompatActivity() {
         }
         btnTipo = crear().apply {
             setOnClickListener {
-                val i = opcionesTipo.indexOfFirst { it.first == filtroTipo }
+                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                val i = opcionesTipo.indexOfFirst { o -> o.first == filtroTipo }
                 val sig = opcionesTipo[(i + 1) % opcionesTipo.size]
                 filtroTipo = sig.first
                 pintarFiltros()
@@ -400,6 +342,7 @@ class CarteraSheet : AppCompatActivity() {
         btnLimpiar = crear().apply {
             text = "Limpiar ✕"
             setOnClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 filtroEstado = null
                 filtroTipo = null
                 pintarFiltros()
@@ -407,25 +350,52 @@ class CarteraSheet : AppCompatActivity() {
             }
         }
 
-        contenedor.addView(btnEstado)
-        contenedor.addView(btnTipo)
-        contenedor.addView(btnLimpiar)
+        contenedorFiltros.addView(btnEstado)
+        contenedorFiltros.addView(btnTipo)
+        contenedorFiltros.addView(btnLimpiar)
         pintarFiltros()
     }
 
-    /** Cada botón dice qué está puesto; la ✕ solo si hay algo puesto. */
+    /** Cada botón dice qué está puesto y si está puesto; la ✕ solo
+     *  aparece cuando hay algo que limpiar — un botón que no hace nada
+     *  enseña a desconfiar de los botones. */
     private fun pintarFiltros() {
         btnEstado.text = opcionesEstado.firstOrNull { it.first == filtroEstado }?.second ?: "Todos"
         btnTipo.text = opcionesTipo.firstOrNull { it.first == filtroTipo }?.second ?: "Convenio y Ruta"
+        encender(btnEstado, filtroEstado != null)
+        encender(btnTipo, filtroTipo != null)
+
         val hayFiltro = filtroEstado != null || filtroTipo != null
+        if (::contenedorFiltros.isInitialized) {
+            TransitionManager.beginDelayedTransition(
+                contenedorFiltros, AutoTransition().setDuration(220)
+            )
+        }
         btnLimpiar.visibility = if (hayFiltro) View.VISIBLE else View.GONE
+        encender(btnLimpiar, false)
     }
 
-    // mostrarDialogoZona() se eliminó con el botón: el mapa es el
-    // único selector de zona.
+    private fun encender(boton: MaterialButton, activo: Boolean) {
+        if (activo) {
+            boton.backgroundTintList = ColorStateList.valueOf(
+                ContextCompat.getColor(this, R.color.cau_primary_container)
+            )
+            boton.setTextColor(ContextCompat.getColor(this, R.color.cau_on_primary_container))
+            boton.strokeColor = ColorStateList.valueOf(
+                ContextCompat.getColor(this, R.color.cau_primary_container)
+            )
+        } else {
+            boton.backgroundTintList = ColorStateList.valueOf(
+                ContextCompat.getColor(this, android.R.color.transparent)
+            )
+            boton.setTextColor(ContextCompat.getColor(this, R.color.cau_on_surface_muted))
+            boton.strokeColor = ColorStateList.valueOf(
+                ContextCompat.getColor(this, R.color.cau_outline_variant)
+            )
+        }
+    }
 
-
-    private fun notificarCambioFiltro(){
+    private fun notificarCambioFiltro() {
         val datos = JSObject()
         datos.put("estado", filtroEstado ?: "")
         datos.put("tipo", filtroTipo ?: "")
@@ -457,21 +427,17 @@ class CarteraSheet : AppCompatActivity() {
         mosaicoZonas.adapter = adaptadorMosaico
 
         // EL MAPA ES UN CONTROL: tocar una zona entra en ella, igual que
-        // tocar su mosaico. Se busca el grupo por su clave y se delega
-        // en abrirZona(), el mismo camino que ya existía — así el mapa
-        // no inventa una segunda forma de navegar que pueda divergir.
+        // tocar su mosaico. Se delega en abrirZona(), el mismo camino que
+        // ya existía — así el mapa no inventa una segunda forma de
+        // navegar que pueda divergir.
         mapaZonas = findViewById(R.id.crMapaZonas)
         mapaZonas.onZonaTocada = { clave ->
             gruposZonaActuales.firstOrNull { it.zonaKey == clave }?.let { abrirZona(it) }
         }
 
-        // ATRÁS DENTRO DE UNA ZONA VUELVE AL MAPA, no cierra Cartera.
-        //
-        // Faltaba, y dejaba atrapado: al entrar a una colonia desde el
-        // mapa, el botón físico —que es el que se aprieta por instinto—
-        // cerraba la pantalla entera y había que volver a navegar desde
-        // Hoy. El botón de la cabecera sí funcionaba, pero nadie lo
-        // busca teniendo el del sistema debajo del pulgar.
+        // ATRÁS DENTRO DE UNA ZONA VUELVE AL MAPA, no cierra Cartera. El
+        // botón físico es el que se aprieta por instinto; sin esto
+        // cerraba la pantalla entera.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (zonaActivaEnModoZona != null) { volverAMosaico(); return }
@@ -481,6 +447,7 @@ class CarteraSheet : AppCompatActivity() {
         })
 
         findViewById<android.widget.ImageButton>(R.id.crBtnVolverZonas).setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             volverAMosaico()
         }
     }
@@ -493,12 +460,12 @@ class CarteraSheet : AppCompatActivity() {
             onLlamar = { notificarLlamar(it) },
             onWhatsapp = { notificarWhatsapp(it) },
             onMenu = { notificarMenu(it) },
-            onToggleZona = null // el modo zona no tiene acordeones — ya está dentro de una sola zona
+            onToggleZona = null // ya está dentro de una sola zona
         )
         listaZona.adapter = adaptadorZona
     }
 
-    // ═══ PUNTO ÚNICO DE ENTRADA — llamado al abrir y en cada actualización ═══
+    // ═══ PUNTO ÚNICO DE ENTRADA — al abrir y en cada actualización ═══
 
     private fun aplicarActualizacion(
         kpisJson: String,
@@ -511,35 +478,27 @@ class CarteraSheet : AppCompatActivity() {
         gruposZonaActuales = parsearGrupos(gruposZonaJson)
         zonasDisponibles = parsearZonasDisponibles(zonasDisponiblesJson)
 
-        // Si la zona que tenía filtrada ya no existe en la lista nueva
-        // (por ejemplo, se eliminó desde Ajustes mientras Cartera
-        // estaba abierta), se limpia el filtro en vez de dejarlo
-        // apuntando a algo que ya no está — evita que el botón se
-        // quede mostrando una zona fantasma sin poder quitarla.
-        // (antes, si la zona filtrada desaparecía de la lista, había que
-        //  reponer el botón. Ya no hay botón ni filtro de zona.)
-
         adaptadorUrgencia.actualizar(gruposUrgenciaActuales, zonasAbiertas)
-        // El MOSAICO omite las zonas que el filtro dejó sin clientes.
-        // El MAPA no: las dibuja apagadas, para no cambiar de forma al
+        // El MOSAICO omite las zonas que el filtro dejó sin clientes. El
+        // MAPA no: las dibuja apagadas, para no cambiar de forma al
         // filtrar. Por eso reciben listas distintas del mismo origen.
         adaptadorMosaico.actualizar(gruposZonaActuales.filter { it.clientes.isNotEmpty() })
         pintarMapaZonas()
 
         // Si el gestor estaba dentro de una zona, se refresca esa misma
         // zona con los datos nuevos (por ejemplo, tras registrar un
-        // cobro) — sin regresarlo al mosaico sin necesidad.
+        // cobro) — sin regresarlo al mapa sin necesidad.
         zonaActivaEnModoZona?.let { zonaKey ->
             val grupo = gruposZonaActuales.firstOrNull { it.zonaKey == zonaKey }
             if (grupo != null) {
                 adaptadorZona.actualizar(listOf(grupo), emptySet())
                 findViewById<android.widget.TextView>(R.id.crZonaConteo).text =
                     "${grupo.clientes.size} de ${grupo.total}"
+                pintarPuntoZona(grupo)
 
                 // Un filtro puede dejar la zona abierta sin un solo
                 // cliente. Antes te quedabas dentro mirando una lista en
-                // blanco, sin nada que dijera por qué — parecía que la
-                // app se había colgado. Ahora se dice.
+                // blanco, sin nada que dijera por qué.
                 findViewById<View>(R.id.crZonaVacia).visibility =
                     if (grupo.clientes.isEmpty()) View.VISIBLE else View.GONE
             }
@@ -557,23 +516,66 @@ class CarteraSheet : AppCompatActivity() {
         }
     }
 
+    /**
+     * LAS CIFRAS CUENTAN HASTA SU VALOR NUEVO.
+     *
+     * Los datos llegan solos desde Firebase y la pantalla se
+     * actualizaba en silencio: cobrabas y el número simplemente ya era
+     * otro. Contando, el cambio tiene autor. La primera pintada no se
+     * anima —no hay desde dónde contar— y si el valor no cambió,
+     * tampoco.
+     */
     private fun aplicarKpis(kpisJson: String) {
         val o = try { JSONObject(kpisJson) } catch (_: Exception) { JSONObject() }
-        findViewById<android.widget.TextView>(R.id.crKpiVencidos).text = o.optInt("vencidos", 0).toString()
-        findViewById<android.widget.TextView>(R.id.crKpiPorCobrar).text = formatearMonto(o.optDouble("porCobrar", 0.0))
-        // Las cuatro de apoyo llevan su rótulo PEGADO al número, en el
-        // mismo TextView: "341 total" se lee de corrido, mientras que el
-        // número encima de su etiqueta obliga a saltar la vista arriba y
-        // abajo cuatro veces. Y ahorra el renglón de rótulos, que era la
-        // mitad de los 54dp que ocupaba esta fila.
-        findViewById<android.widget.TextView>(R.id.crKpiTotal).text =
-            "${o.optInt("total", 0)} total"
-        findViewById<android.widget.TextView>(R.id.crKpiActivos).text =
-            "${o.optInt("activos", 0)} activos"
-        findViewById<android.widget.TextView>(R.id.crKpiLiquidados).text =
-            "${o.optInt("liquidados", 0)} liquidados"
-        findViewById<android.widget.TextView>(R.id.crKpiRutas).text =
-            "${o.optInt("rutas", 0)} rutas"
+        animarCifra(R.id.crKpiVencidos, o.optInt("vencidos", 0).toDouble()) {
+            it.toInt().toString()
+        }
+        animarCifra(R.id.crKpiPorCobrar, o.optDouble("porCobrar", 0.0)) {
+            formatearMonto(it)
+        }
+        animarCifra(R.id.crKpiTotal, o.optInt("total", 0).toDouble()) {
+            cifraConRotulo(it.toInt(), "total")
+        }
+        animarCifra(R.id.crKpiActivos, o.optInt("activos", 0).toDouble()) {
+            cifraConRotulo(it.toInt(), "activos")
+        }
+        animarCifra(R.id.crKpiLiquidados, o.optInt("liquidados", 0).toDouble()) {
+            cifraConRotulo(it.toInt(), "liquidados")
+        }
+        animarCifra(R.id.crKpiRutas, o.optInt("rutas", 0).toDouble()) {
+            cifraConRotulo(it.toInt(), "rutas")
+        }
+    }
+
+    /** "341 total" en un solo TextView: el número claro y la palabra
+     *  apagada. El rótulo encima del número obligaba a saltar la vista
+     *  arriba y abajo cuatro veces, y costaba un renglón entero. */
+    private fun cifraConRotulo(numero: Int, rotulo: String): CharSequence {
+        val texto = "$numero $rotulo"
+        val s = SpannableString(texto)
+        s.setSpan(
+            ForegroundColorSpan(ContextCompat.getColor(this, R.color.cau_on_surface)),
+            0, numero.toString().length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        return s
+    }
+
+    private fun animarCifra(id: Int, nuevo: Double, pinta: (Double) -> CharSequence) {
+        val tv = findViewById<android.widget.TextView>(id) ?: return
+        val anterior = valoresKpi[id]
+        valoresKpi[id] = nuevo
+        animadoresKpi.remove(id)?.cancel()
+        if (anterior == null || anterior == nuevo) {
+            tv.text = pinta(nuevo)
+            return
+        }
+        val anim = ValueAnimator.ofFloat(anterior.toFloat(), nuevo.toFloat()).apply {
+            duration = 560
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { tv.text = pinta((it.animatedValue as Float).toDouble()) }
+        }
+        animadoresKpi[id] = anim
+        anim.start()
     }
 
     private fun parsearGrupos(json: String): List<GrupoZona> {
@@ -628,17 +630,15 @@ class CarteraSheet : AppCompatActivity() {
     // ═══ NAVEGACIÓN DE MODO Y ZONA ═══
 
     private fun actualizarVisibilidadPorModo() {
-        // Cartera es el mapa: el contenedor de zonas está siempre visible
-        // y la lista por urgencia ya no se muestra. El RecyclerView de
-        // urgencia se conserva enlazado —no borrado— porque el camino
-        // sigue completo abajo por si hubiera que devolverlo, y un
-        // findViewById que devuelve null revienta en el arranque.
+        // Cartera es el mapa: el contenedor de zonas siempre visible y
+        // la lista por urgencia oculta. El RecyclerView de urgencia se
+        // conserva enlazado —no borrado— porque el camino sigue completo
+        // abajo, y un findViewById que devuelve null revienta.
         listaUrgencia.visibility = View.GONE
         findViewById<View>(R.id.crModoZonaContenedor).visibility = View.VISIBLE
 
         val vacio = findViewById<View>(R.id.crVacio)
         val hayContenido = if (zonaActivaEnModoZona != null) {
-            // Una zona abierta siempre tiene algo, o ya se habría vuelto.
             true
         } else {
             // No basta con que HAYA zonas: el mapa recibe siempre el
@@ -652,14 +652,11 @@ class CarteraSheet : AppCompatActivity() {
     /**
      * Reparte las zonas entre el mapa y el renglón de sin ubicar.
      *
-     * ═══ EL RENGLÓN NO ES ADORNO ═══
-     * El mapa es un CONTROL: tocar una zona la abre. Por eso una zona
+     * El renglón NO es adorno: el mapa es un CONTROL, así que una zona
      * que no está dibujada sería una zona a la que el dedo no puede
-     * llegar — y "Sin zona" suele ser la más cargada del día.
-     *
-     * Van ahí las que no tienen posición y, además, cualquiera cuya
-     * posición venga fuera del recuadro: un punto en 1.4 dibujaría una
-     * celda que se sale del mapa y se comería a sus vecinas.
+     * llegar — y "Sin zona" suele ser la más cargada del día. Van ahí
+     * las que no tienen posición y las que la traen fuera del recuadro:
+     * un punto en 1.4 dibujaría una celda que se come a sus vecinas.
      */
     private fun pintarMapaZonas() {
         val ubicadas = ArrayList<MapaZonasView.Zona>()
@@ -689,8 +686,7 @@ class CarteraSheet : AppCompatActivity() {
 
         // Si el filtro no dejó NINGUNA zona con clientes, el mapa entero
         // sería quince celdas apagadas encima del cartel de "no hay
-        // nada". Se esconde: un mapa donde no se puede tocar nada no es
-        // un control, es ruido.
+        // nada". Un mapa donde no se puede tocar nada no es un control.
         val hayActivas = ubicadas.any { it.activa }
         mapaZonas.visibility = if (ubicadas.isEmpty() || !hayActivas) View.GONE else View.VISIBLE
         mapaZonas.aplicar(ubicadas)
@@ -705,16 +701,30 @@ class CarteraSheet : AppCompatActivity() {
         // Las vacías tampoco aparecen aquí: el renglón existe para
         // llegar a zonas reales, no para ofrecer callejones sin salida.
         for (g in sinUbicar.filter { it.clientes.isNotEmpty() }) {
-            val chip = com.google.android.material.button.MaterialButton(
+            val chip = MaterialButton(
                 this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
             )
             chip.text = "${g.zonaTitulo}  ${g.pendientes}"
             chip.isAllCaps = false
-            chip.cornerRadius = (16 * d).toInt()
+            chip.cornerRadius = (18 * d).toInt()
             chip.insetTop = 0
             chip.insetBottom = 0
-            chip.minHeight = (40 * d).toInt()
-            chip.setOnClickListener { abrirZona(g) }
+            chip.minWidth = 0
+            chip.minHeight = (36 * d).toInt()
+            chip.strokeWidth = (1 * d).toInt()
+            chip.textSize = 13f
+            chip.setPadding((13 * d).toInt(), 0, (13 * d).toInt(), 0)
+            chip.setTextColor(ContextCompat.getColor(this, R.color.cau_on_surface))
+            chip.strokeColor = ColorStateList.valueOf(
+                ContextCompat.getColor(this, R.color.cau_outline)
+            )
+            chip.backgroundTintList = ColorStateList.valueOf(
+                ContextCompat.getColor(this, R.color.cau_surface_container_high)
+            )
+            chip.setOnClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                abrirZona(g)
+            }
             val lp = android.widget.LinearLayout.LayoutParams(
                 android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
                 android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -724,22 +734,43 @@ class CarteraSheet : AppCompatActivity() {
         }
     }
 
-    /** El color de la zona en el mapa: el mismo criterio del mosaico. */
     /**
-     * El color de la zona en el mapa, con el MISMO criterio que el
-     * mosaico: nivel según qué porcentaje de los cobrables va vencido.
-     * Dos vistas del mismo dato tienen que decir lo mismo, o el gestor
-     * deja de creerle a las dos.
+     * El color de la zona en el mapa.
+     *
+     * Antes eran tres (verde/ámbar/rojo) y además la transparencia
+     * subía con la carga: el mismo dato dicho dos veces, y el mapa se
+     * leía como manchas. Ahora todas mandan el mismo rojo y la
+     * intensidad la calcula el mapa con pendientes/total — un solo
+     * gradiente, que es lo que un mapa de calor debe ser.
      */
-    private fun colorDeNivel(g: GrupoZona): Int = when (g.nivel) {
-        "bad" -> R.color.cau_peligro
-        "warn" -> R.color.cau_atencion
-        else -> R.color.cau_exito
+    @Suppress("UNUSED_PARAMETER")
+    private fun colorDeNivel(g: GrupoZona): Int = R.color.cau_peligro
+
+    /** El punto junto al nombre de la colonia sigue el mismo criterio
+     *  que el mapa: rojo, más intenso cuanto más falta. Sin vencidos se
+     *  apaga a gris. */
+    private fun pintarPuntoZona(grupo: GrupoZona) {
+        val punto = findViewById<View>(R.id.crZonaDot)
+        val color = if (grupo.pendientes == 0 || grupo.total == 0) {
+            ContextCompat.getColor(this, R.color.cau_on_surface_muted)
+        } else {
+            val carga = (grupo.pendientes.toFloat() / grupo.total).coerceIn(0f, 1f)
+            ColorUtils.setAlphaComponent(
+                ContextCompat.getColor(this, R.color.cau_peligro),
+                (130 + 125 * carga).toInt()
+            )
+        }
+        punto.backgroundTintList = ColorStateList.valueOf(color)
     }
 
     private fun abrirZona(grupo: GrupoZona) {
         zonaActivaEnModoZona = grupo.zonaKey
         findViewById<View>(R.id.crNivelZonas).visibility = View.GONE
+
+        // La cabecera pudo quedar recogida de la colonia anterior: se
+        // despliega, o entrarías sin ver ni el buscador ni las cifras.
+        appBar.setExpanded(true, true)
+        findViewById<View>(R.id.crZonaDetalleHead).visibility = View.VISIBLE
 
         // La zona ENTRA desvaneciéndose y subiendo un poco, justo cuando
         // el mapa termina de acercarse y desaparecer. Sin esto había un
@@ -752,11 +783,15 @@ class CarteraSheet : AppCompatActivity() {
         detalle.animate()
             .alpha(1f).translationY(0f)
             .setDuration(240)
-            .setInterpolator(android.view.animation.DecelerateInterpolator())
+            .setInterpolator(DecelerateInterpolator())
             .start()
+
         findViewById<android.widget.TextView>(R.id.crZonaNombre).text = grupo.zonaTitulo
-        findViewById<android.widget.TextView>(R.id.crZonaConteo).text = "${grupo.clientes.size} de ${grupo.total}"
+        findViewById<android.widget.TextView>(R.id.crZonaConteo).text =
+            "${grupo.clientes.size} de ${grupo.total}"
+        pintarPuntoZona(grupo)
         adaptadorZona.actualizar(listOf(grupo), emptySet())
+        listaZona.scrollToPosition(0)
     }
 
     private fun volverAMosaico() {
@@ -772,8 +807,10 @@ class CarteraSheet : AppCompatActivity() {
         // escala y su opacidad para ver el reparto completo.
         mapaZonas.reiniciarZoom()
         zonaActivaEnModoZona = null
-        findViewById<View>(R.id.crZonaDetalle).visibility = View.GONE
+        detalle.visibility = View.GONE
+        findViewById<View>(R.id.crZonaDetalleHead).visibility = View.GONE
         findViewById<View>(R.id.crNivelZonas).visibility = View.VISIBLE
+        appBar.setExpanded(true, true)
     }
 
     // ═══ ACCIONES — Kotlin resuelve llamar/WhatsApp directo (sistema
@@ -822,10 +859,8 @@ data class GrupoZona(
     val clientes: List<ClienteCartera>,
     /**
      * Dónde va la zona en el mapa, 0..1. NULL cuando no tiene sitio —
-     * "Sin zona", o una colonia nueva que todavía nadie colocó.
-     *
-     * Esas NO desaparecen: salen en el renglón de sin ubicar. En un mapa
-     * que además es control, una zona no dibujada sería inalcanzable.
+     * "Sin zona", o una colonia nueva que todavía nadie colocó. Esas NO
+     * desaparecen: salen en el renglón de sin ubicar.
      */
     val mapaX: Double? = null,
     val mapaY: Double? = null,

@@ -1,34 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Pantalla de Cartera — cuarta pantalla nativa completa de la migración,
-  fusión de Dashboard + Clientes según lo aprobado: una sola pantalla
-  con interruptor "Por urgencia / Por zona", KPIs y filtros compartidos
-  entre ambos modos, y una sola tarjeta de cliente (la rica, con
-  llamar/WhatsApp/anillo de progreso — la que ya usaba Clientes, no la
-  fila delgada de Dashboard).
+  Pantalla de Cartera — refinamiento visual, misma pantalla y mismo
+  contrato con JS. Lo que cambió y por qué:
 
-  A diferencia de Login (BottomSheetDialogFragment, modal transitorio)
-  y de Ruta (Activity por el MapView), Cartera es Activity por una
-  razón distinta: reemplaza directamente el botón "Clientes" del menú
-  inferior — es una pantalla de navegación principal donde el gestor
-  pasa tiempo real, no una acción puntual que aparece encima y
-  desaparece.
+  ── LA RAÍZ ES COORDINATORLAYOUT ─────────────────────────────────
+  Antes era ConstraintLayout con la cabecera clavada arriba: seis
+  cifras, buscador y filtros ocupaban ~200dp SIEMPRE, también cuando
+  ibas por el cliente número treinta de una colonia. Ahora la cabecera
+  entera —barra superior incluida— vive en un AppBarLayout con
+  scroll|enterAlways|snap: se va al bajar por la lista y vuelve en
+  cuanto subes un dedo. El mapa no desplaza, así que en el nivel 1 la
+  cabecera no se mueve: se recoge solo donde estorba.
 
-  Estructura: ConstraintLayout raíz (no CoordinatorLayout — no hay
-  mapa, no hay hoja arrastrable). Barra superior fija arriba, luego un
-  bloque de KPIs + interruptor + filtros que SIEMPRE se ve sin importar
-  el modo activo, y debajo el contenido que sí cambia:
-    - crModoUrgencia: RecyclerView con acordeones por zona, ordenado
-      por urgencia dentro de cada uno (mismo criterio que
-      _agruparZona() + ORDEN_URG en el HTML).
-    - crModoZona: dos sub-vistas alternables por visibility, mismo
-      patrón que #cli2-zonas-view / #cli2-clientes-view en el HTML —
-      mosaico de zonas primero, lista de una zona al tocarla.
+  El encabezado de la colonia (volver, punto, nombre, conteo) también
+  está en el AppBarLayout, pero SIN flags de scroll: queda pegado
+  arriba mientras la lista corre debajo. Perder de vista en qué
+  colonia estás era el precio que no valía la pena pagar.
 
-  Todo el color/tipografía viene de Theme.ConvAU, mismo criterio que
-  las pantallas anteriores: nada de color a mano en este archivo.
+  ── LAS SEIS CIFRAS, MÁS APRETADAS ───────────────────────────────
+  Dos renglones sin caja: el par que manda en Barlow grande, las
+  cuatro de apoyo en un renglón de mono. Se recuperan ~30dp para el
+  mapa. Los seis ids siguen aquí: Kotlin los enlaza y un findViewById
+  que devuelve null revienta en el arranque.
+
+  ── EL MAPA TIENE PLANO PROPIO ───────────────────────────────────
+  cr_bg_mapa + clipToOutline: las celdas dejan de flotar sobre el
+  fondo de la pantalla y se leen como una pieza.
+
+  Todo el color sigue saliendo de Theme.ConvAU: ni un literal aquí.
 -->
-<androidx.constraintlayout.widget.ConstraintLayout
+<androidx.coordinatorlayout.widget.CoordinatorLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -37,449 +38,481 @@
     android:layout_height="match_parent"
     android:background="@color/cau_background">
 
-    <com.google.android.material.appbar.MaterialToolbar
-        android:id="@+id/crToolbar"
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/crAppBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/cau_background"
+        app:elevation="0dp"
+        app:liftOnScroll="false">
+
+        <!-- Un solo hijo con flags: barra superior, franja de sin
+             conexión y bloque compartido se van juntos. Repartir flags
+             entre varios hijos hace que se recojan a destiempo. -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            app:layout_scrollFlags="scroll|enterAlways|snap">
+
+            <com.google.android.material.appbar.MaterialToolbar
+                android:id="@+id/crToolbar"
+                android:layout_width="match_parent"
+                android:layout_height="?attr/actionBarSize"
+                android:background="@android:color/transparent"
                 app:menu="@menu/cr_menu_cartera"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@color/cau_surface"
-        android:elevation="4dp"
-        app:titleTextColor="@color/cau_on_surface"
-        app:title="Cartera"
-        app:navigationIcon="@drawable/cr_ic_atras"
-        app:layout_constraintTop_toTopOf="parent" />
+                app:title="Cartera"
+                app:titleTextAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
+                app:titleTextColor="@color/cau_on_surface"
+                app:navigationIcon="@drawable/cr_ic_atras"
+                app:navigationIconTint="@color/cau_on_surface" />
 
-    <!-- Franja de sin conexión — mismo patrón que las 2 pantallas
-         anteriores: línea fija, no un Toast que desaparece solo. -->
-    <TextView
-        android:id="@+id/crSinConexion"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:background="@color/cau_atencion"
-        android:textColor="@color/cau_on_atencion"
-        android:textAppearance="@style/TextAppearance.ConvAU.LabelLarge"
-        android:gravity="center"
-        android:padding="8dp"
-        android:text="Sin conexión · reintentando…"
-        android:visibility="gone"
-        app:layout_constraintTop_toBottomOf="@id/crToolbar"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
-
-    <!-- ═══ BLOQUE COMPARTIDO — siempre visible, sin importar el modo ═══ -->
-    <LinearLayout
-        android:id="@+id/crBloqueCompartido"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingHorizontal="16dp"
-        android:paddingTop="14dp"
-        app:layout_constraintTop_toBottomOf="@id/crToolbar">
-
-        <!-- KPIs — mismos 6 que renderDash(): 2 destacados arriba
-             (Vencidos, Por cobrar) + 4 secundarios en fila. -->
-        <!-- ═══ LAS SEIS CIFRAS, EN DOS RENGLONES ═══════════════════
-             Antes eran dos tarjetas de 120dp y una fila de cuatro
-             cifras de 54dp: 174dp para seis números. En un teléfono de
-             850dp, con toolbar, buscador, filtros y menú, al mapa le
-             quedaban 322 — cabía, pero plano.
-
-             Ahora ocupan ~70dp. Las dos que mandan siguen grandes y con
-             su color; las otras cuatro bajan a un renglón de apoyo, que
-             es lo que son: contexto, no decisión.
-
-             Se conservan los seis ids: Kotlin los enlaza y un
-             findViewById que devuelve null revienta en el arranque.
-             crKpiVencidosCard se queda como envoltorio del par grande,
-             porque también está enlazado. -->
-        <LinearLayout
-            android:id="@+id/crKpiVencidosCard"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:baselineAligned="false"
-            android:paddingHorizontal="16dp"
-            android:paddingTop="10dp">
-
+            <!-- Franja de sin conexión — línea fija, no un Toast que
+                 desaparece solo. -->
             <TextView
-                android:id="@+id/crKpiVencidos"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textAppearance="@style/TextAppearance.ConvAU.HeadlineMedium"
-                android:textColor="@color/cau_peligro"
-                tools:text="20" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_gravity="bottom"
-                android:paddingBottom="4dp"
-                android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
-                android:textColor="@color/cau_on_surface_muted"
-                android:text="vencidos" />
-
-            <TextView
-                android:id="@+id/crKpiPorCobrar"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="end"
-                android:textAppearance="@style/TextAppearance.ConvAU.HeadlineMedium"
-                android:textColor="@color/cau_info"
-                android:maxLines="1"
-                tools:text="$229,524" />
-        </LinearLayout>
-
-        <!-- Las cuatro de apoyo. Etiqueta pegada al número: "341 total"
-             se lee de corrido; el número encima de su rótulo obliga a
-             saltar la vista arriba y abajo cuatro veces. -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:baselineAligned="false"
-            android:paddingHorizontal="16dp"
-            android:paddingTop="2dp"
-            android:paddingBottom="6dp">
-
-            <TextView
-                android:id="@+id/crKpiTotal"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
-                android:textColor="@color/cau_on_surface_muted"
-                android:maxLines="1"
-                tools:text="341 total" />
-
-            <TextView
-                android:id="@+id/crKpiActivos"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
-                android:textColor="@color/cau_on_surface_muted"
-                android:maxLines="1"
-                tools:text="0 activos" />
-
-            <TextView
-                android:id="@+id/crKpiLiquidados"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
-                android:textColor="@color/cau_on_surface_muted"
-                android:maxLines="1"
-                tools:text="3 liquidados" />
-
-            <TextView
-                android:id="@+id/crKpiRutas"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="end"
-                android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
-                android:textColor="@color/cau_on_surface_muted"
-                android:maxLines="1"
-                tools:text="318 rutas" />
-        </LinearLayout>
-
-        <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.ConvAU.TextInputLayout"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            app:startIconDrawable="@drawable/cr_ic_buscar"
-            app:hintEnabled="false">
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/crBusqueda"
+                android:id="@+id/crSinConexion"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="Buscar nombre o número…"
-                android:inputType="text"
-                android:maxLines="1" />
-        </com.google.android.material.textfield.TextInputLayout>
-
-        <HorizontalScrollView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:scrollbars="none">
-            <LinearLayout
-                android:id="@+id/crFiltrosChips"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal" />
-        </HorizontalScrollView>
-
-        <TextView
-            android:id="@+id/crConteoFiltrado"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
-            android:textColor="@color/cau_on_surface_muted"
-            android:visibility="gone"
-            tools:text="Mostrando 12 de 42 clientes · Zona: Norte" />
-
-    </LinearLayout>
-
-    <!-- ═══ MODO POR URGENCIA — RecyclerView con acordeones por zona ═══ -->
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/crListaUrgencia"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:paddingHorizontal="12dp"
-        android:paddingBottom="86dp"
-        android:clipToPadding="false"
-        app:layout_constraintTop_toBottomOf="@id/crBloqueCompartido"
-        app:layout_constraintBottom_toBottomOf="parent" />
-
-    <!-- ═══ MODO POR ZONA — 2 sub-vistas alternables, mismo patrón que
-         #cli2-zonas-view / #cli2-clientes-view en el HTML ═══ -->
-    <FrameLayout
-        android:id="@+id/crModoZonaContenedor"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:visibility="gone"
-        app:layout_constraintTop_toBottomOf="@id/crBloqueCompartido"
-        app:layout_constraintBottom_toBottomOf="parent">
-
-        <!-- Nivel 1: mapa + zonas sin ubicar + mosaico.
-             El envoltorio existe para poder mostrar y ocultar los tres
-             juntos al entrar y salir de una zona. Antes se conmutaba el
-             RecyclerView directo; ahora se conmuta esta columna. -->
-        <!-- Todo el nivel 1 va dentro de un scroll ÚNICO: el mapa se
-             va hacia arriba al bajar por el mosaico, en vez de robarle
-             la mitad de la pantalla de forma permanente.
-
-             Medido en un teléfono de 850dp: con el mapa fijo, del
-             mosaico se veía UNA fila de las ocho que tienen quince
-             zonas. Dos vistas de lo mismo peleando por el mismo alto.
-
-             El RecyclerView va en wrap_content y sin scroll propio: con
-             quince mosaicos el reciclaje no compra nada, y anidar dos
-             scrolls verticales sí cuesta —el de dentro se traga el
-             gesto y el de fuera deja de responder. -->
-        <!-- Sin el mosaico debajo, el scroll ya no tiene nada que
-             desplazar y solo servía para esconder el borde del mapa.
-             Columna simple: el mapa se queda con el hueco entero. -->
-        <LinearLayout
-            android:id="@+id/crNivelZonas"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:orientation="vertical">
-
-            <!-- EL MAPA. No es ilustración: tocar una zona la filtra.
-                 Se calcula con Voronoi.kt a partir de un punto por
-                 colonia, así que una zona nueva aparece sola y cada
-                 gestor obtiene el suyo. Sin SDK de mapas. -->
-            <mx.controla.convau.MapaZonasView
-                android:id="@+id/crMapaZonas"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:layout_marginHorizontal="12dp"
-                android:layout_marginTop="4dp"
-                android:layout_marginBottom="74dp" />
-
-            <!-- ZONAS SIN UBICAR — obligatorio, no adorno.
-                 En un mapa que además es control, una zona que no está
-                 dibujada es una zona a la que el dedo NO puede llegar.
-                 "Sin zona" nunca tendrá sitio en el mapa —no es una
-                 colonia, es la ausencia de una— y cualquier colonia
-                 nueva tarda en tenerlo. Aquí siguen siendo alcanzables. -->
-            <HorizontalScrollView
-                android:id="@+id/crSinUbicarScroll"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingHorizontal="12dp"
-                android:paddingTop="6dp"
-                android:scrollbars="none"
-                android:visibility="gone">
-
-                <LinearLayout
-                    android:id="@+id/crSinUbicar"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal" />
-            </HorizontalScrollView>
-
-            <!-- El mosaico de zonas se OCULTA: el mapa ya dice lo mismo
-                 —qué colonias hay, cuántos vencidos, cuál urge— y encima
-                 dice cuáles quedan cerca, que el mosaico no podía. Dos
-                 listas del mismo dato una encima de otra es exactamente
-                 el ruido del que se quejó García.
-
-                 Se oculta con visibility, no se borra: Kotlin sigue
-                 enlazando el id y el adaptador está completo por si
-                 hiciera falta devolverlo. -->
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/crMosaicoZonas"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:visibility="gone"
-                android:nestedScrollingEnabled="false"
-                android:paddingHorizontal="12dp"
-                android:paddingTop="6dp"
-                android:paddingBottom="86dp"
-                android:clipToPadding="false" />
-        </LinearLayout>
-
-        <!-- Nivel 2: dentro de una zona — barra propia + chips propios + lista.
-             Oculto por defecto; se muestra al tocar una zona del mosaico. -->
-        <androidx.constraintlayout.widget.ConstraintLayout
-            android:id="@+id/crZonaDetalle"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:visibility="gone">
+                android:background="@color/cau_atencion"
+                android:textColor="@color/cau_on_atencion"
+                android:textAppearance="@style/TextAppearance.ConvAU.LabelLarge"
+                android:gravity="center"
+                android:padding="8dp"
+                android:text="Sin conexión · reintentando…"
+                android:visibility="gone" />
 
             <LinearLayout
-                android:id="@+id/crZonaDetalleHead"
+                android:id="@+id/crBloqueCompartido"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
+                android:orientation="vertical"
                 android:paddingHorizontal="16dp"
-                android:paddingVertical="10dp"
-                app:layout_constraintTop_toTopOf="parent">
+                android:paddingTop="2dp">
 
-                <ImageButton
-                    android:id="@+id/crBtnVolverZonas"
-                        android:padding="6dp"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:src="@drawable/cr_ic_atras"
-                    app:tint="@color/cau_on_surface"
-                    android:contentDescription="Volver a zonas" />
-
-                <View
-                    android:id="@+id/crZonaDot"
-                    android:layout_width="10dp"
-                    android:layout_height="10dp"
-                    android:layout_marginStart="8dp"
-                    android:background="@drawable/cr_dot_zona" />
-
-                <TextView
-                    android:id="@+id/crZonaNombre"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:layout_marginStart="8dp"
-                    android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium"
-                    android:textColor="@color/cau_on_surface"
-                    tools:text="Zona Norte" />
-
-                <TextView
-                    android:id="@+id/crZonaConteo"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
-                    android:textColor="@color/cau_on_surface_muted"
-                    tools:text="8 de 10" />
-            </LinearLayout>
-
-            <HorizontalScrollView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:scrollbars="none"
-                app:layout_constraintTop_toBottomOf="@id/crZonaDetalleHead">
+                <!-- Las dos que mandan, en un renglón: número grande y
+                     su rótulo pegado, no encima. -->
                 <LinearLayout
-                    android:id="@+id/crZonaSubFiltros"
-                    android:layout_width="wrap_content"
+                    android:id="@+id/crKpiVencidosCard"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="16dp"
-                    android:paddingBottom="8dp"
-                    android:visibility="gone" />
-            </HorizontalScrollView>
+                    android:baselineAligned="true">
 
-            <!-- Cuando un filtro deja la colonia sin un solo cliente.
-                 Sin esto te quedabas dentro mirando una lista en blanco,
-                 sin nada que dijera por qué. -->
+                    <TextView
+                        android:id="@+id/crKpiVencidos"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="@style/TextAppearance.ConvAU.HeadlineMedium"
+                        android:textColor="@color/cau_peligro"
+                        android:maxLines="1"
+                        tools:text="20" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
+                        android:textColor="@color/cau_on_surface_muted"
+                        android:text="vencidos" />
+
+                    <Space
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+
+                    <TextView
+                        android:id="@+id/crKpiPorCobrar"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="@style/TextAppearance.ConvAU.HeadlineMedium"
+                        android:textColor="@color/cau_on_surface"
+                        android:maxLines="1"
+                        tools:text="$229,524" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
+                        android:textColor="@color/cau_on_surface_muted"
+                        android:text="por cobrar" />
+                </LinearLayout>
+
+                <!-- Las cuatro de apoyo. El número va claro y la
+                     palabra apagada dentro del MISMO TextView (Kotlin
+                     lo arma con un span): "341 total" se lee de
+                     corrido y ahorra el renglón de rótulos. -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:baselineAligned="false"
+                    android:paddingTop="6dp">
+
+                    <TextView
+                        android:id="@+id/crKpiTotal"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
+                        android:textColor="@color/cau_on_surface_muted"
+                        android:maxLines="1"
+                        tools:text="341 total" />
+
+                    <TextView
+                        android:id="@+id/crKpiActivos"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:gravity="center_horizontal"
+                        android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
+                        android:textColor="@color/cau_on_surface_muted"
+                        android:maxLines="1"
+                        tools:text="20 activos" />
+
+                    <TextView
+                        android:id="@+id/crKpiLiquidados"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:gravity="center_horizontal"
+                        android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
+                        android:textColor="@color/cau_on_surface_muted"
+                        android:maxLines="1"
+                        tools:text="3 liquidados" />
+
+                    <TextView
+                        android:id="@+id/crKpiRutas"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:gravity="end"
+                        android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
+                        android:textColor="@color/cau_on_surface_muted"
+                        android:maxLines="1"
+                        tools:text="318 rutas" />
+                </LinearLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.ConvAU.TextInputLayout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    app:startIconDrawable="@drawable/cr_ic_buscar"
+                    app:startIconTint="@color/cau_on_surface_muted"
+                    app:hintEnabled="false">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/crBusqueda"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:hint="Buscar nombre o número…"
+                        android:inputType="text"
+                        android:maxLines="1"
+                        android:textAppearance="@style/TextAppearance.ConvAU.BodyMedium" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:clipToPadding="false"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/crFiltrosChips"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
+
+                <TextView
+                    android:id="@+id/crConteoFiltrado"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
+                    android:textColor="@color/cau_on_surface_muted"
+                    android:visibility="gone"
+                    tools:text="Mostrando 12 de 42 clientes · Zona: Norte" />
+
+                <Space
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- PEGADO: sin flags de scroll, se queda arriba mientras la
+             lista de la colonia corre debajo. Kotlin lo muestra y lo
+             oculta junto con crZonaDetalle. -->
+        <LinearLayout
+            android:id="@+id/crZonaDetalleHead"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="@color/cau_background"
+            android:paddingStart="4dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="8dp"
+            android:visibility="gone">
+
+            <ImageButton
+                android:id="@+id/crBtnVolverZonas"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:padding="12dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/cr_ic_atras"
+                app:tint="@color/cau_on_surface"
+                android:contentDescription="Volver al mapa" />
+
+            <View
+                android:id="@+id/crZonaDot"
+                android:layout_width="9dp"
+                android:layout_height="9dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/cr_dot_zona" />
+
             <TextView
-                android:id="@+id/crZonaVacia"
+                android:id="@+id/crZonaNombre"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:paddingHorizontal="24dp"
-                android:paddingVertical="40dp"
-                android:gravity="center"
-                android:textAppearance="@style/TextAppearance.ConvAU.BodyMedium"
+                android:layout_weight="1"
+                android:layout_marginStart="10dp"
+                android:textAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
+                android:textColor="@color/cau_on_surface"
+                android:maxLines="1"
+                android:ellipsize="end"
+                tools:text="Centro" />
+
+            <TextView
+                android:id="@+id/crZonaConteo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/cr_bg_pildora"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="5dp"
+                android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
                 android:textColor="@color/cau_on_surface_muted"
-                android:text="Ningún cliente de esta colonia cumple los filtros."
-                android:visibility="gone"
-                app:layout_constraintTop_toBottomOf="@id/crZonaSubFiltros"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintEnd_toEndOf="parent" />
+                tools:text="8 de 14" />
+        </LinearLayout>
+    </com.google.android.material.appbar.AppBarLayout>
 
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/crListaZona"
+    <!-- El cuerpo. El padding inferior deja libre la barra de menú,
+         que va anclada abajo del Coordinator. -->
+    <FrameLayout
+        android:id="@+id/crContenido"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:paddingBottom="72dp"
+        android:clipToPadding="false"
+        app:layout_behavior="@string/appbar_scrolling_view_behavior">
+
+        <!-- MODO POR URGENCIA — se conserva enlazado, hoy oculto: el
+             camino sigue completo por si hubiera que devolverlo, y un
+             findViewById que devuelve null revienta en el arranque. -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/crListaUrgencia"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:paddingHorizontal="12dp"
+            android:paddingBottom="12dp"
+            android:clipToPadding="false"
+            android:visibility="gone" />
+
+        <FrameLayout
+            android:id="@+id/crModoZonaContenedor"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <!-- Nivel 1: el mapa manda; debajo, las zonas que no tienen
+                 sitio en él. -->
+            <LinearLayout
+                android:id="@+id/crNivelZonas"
                 android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:paddingHorizontal="12dp"
-                android:paddingBottom="86dp"
-                android:clipToPadding="false"
-                app:layout_constraintTop_toBottomOf="@id/crZonaSubFiltros"
-                app:layout_constraintBottom_toBottomOf="parent" />
+                android:layout_height="match_parent"
+                android:orientation="vertical">
 
-        </androidx.constraintlayout.widget.ConstraintLayout>
+                <!-- EL MAPA. No es ilustración: tocar una zona la abre.
+                     clipToOutline recorta también su dibujo y el
+                     acercamiento a las esquinas del marco. -->
+                <mx.controla.convau.MapaZonasView
+                    android:id="@+id/crMapaZonas"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginHorizontal="16dp"
+                    android:layout_marginTop="2dp"
+                    android:background="@drawable/cr_bg_mapa"
+                    android:clipToOutline="true"
+                    android:outlineProvider="background" />
 
+                <!-- ZONAS SIN UBICAR — obligatorio, no adorno. En un
+                     mapa que además es control, una zona que no está
+                     dibujada es una zona a la que el dedo no puede
+                     llegar. El rótulo va dentro del mismo contenedor
+                     que Kotlin muestra y oculta. -->
+                <LinearLayout
+                    android:id="@+id/crSinUbicarScroll"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingTop="12dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:paddingHorizontal="17dp"
+                        android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+                        android:textColor="@color/cau_on_surface_muted"
+                        android:textAllCaps="true"
+                        android:letterSpacing="0.1"
+                        android:text="Sin ubicar en el mapa" />
+
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingHorizontal="16dp"
+                        android:paddingTop="8dp"
+                        android:clipToPadding="false"
+                        android:scrollbars="none">
+
+                        <LinearLayout
+                            android:id="@+id/crSinUbicar"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal" />
+                    </HorizontalScrollView>
+                </LinearLayout>
+
+                <!-- El mosaico se OCULTA: el mapa ya dice lo mismo y
+                     además dice cuáles quedan cerca. Se conserva
+                     enlazado, no borrado. -->
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/crMosaicoZonas"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone"
+                    android:nestedScrollingEnabled="false"
+                    android:paddingHorizontal="12dp"
+                    android:clipToPadding="false" />
+            </LinearLayout>
+
+            <!-- Nivel 2: dentro de una colonia. Su encabezado vive en el
+                 AppBarLayout (pegado); aquí queda la lista. -->
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:id="@+id/crZonaDetalle"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone">
+
+                <HorizontalScrollView
+                    android:id="@+id/crZonaSubFiltrosScroll"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:scrollbars="none"
+                    app:layout_constraintTop_toTopOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent">
+
+                    <LinearLayout
+                        android:id="@+id/crZonaSubFiltros"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="16dp"
+                        android:paddingBottom="8dp"
+                        android:visibility="gone" />
+                </HorizontalScrollView>
+
+                <!-- Cuando un filtro deja la colonia sin un solo
+                     cliente. Sin esto te quedabas dentro mirando una
+                     lista en blanco, sin nada que dijera por qué. -->
+                <TextView
+                    android:id="@+id/crZonaVacia"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="32dp"
+                    android:paddingVertical="48dp"
+                    android:gravity="center"
+                    android:textAppearance="@style/TextAppearance.ConvAU.BodyMedium"
+                    android:textColor="@color/cau_on_surface_muted"
+                    android:text="Ningún cliente de esta colonia cumple los filtros."
+                    android:visibility="gone"
+                    app:layout_constraintTop_toBottomOf="@id/crZonaSubFiltrosScroll"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/crListaZona"
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:paddingBottom="12dp"
+                    android:clipToPadding="false"
+                    app:layout_constraintTop_toBottomOf="@id/crZonaSubFiltrosScroll"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent" />
+            </androidx.constraintlayout.widget.ConstraintLayout>
+        </FrameLayout>
+
+        <!-- Estado vacío, compartido por los listados. El emoji se fue:
+             el mismo ícono de la búsqueda, apagado, dentro de un disco
+             de superficie. -->
+        <LinearLayout
+            android:id="@+id/crVacio"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:paddingHorizontal="40dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="72dp"
+                android:layout_height="72dp"
+                android:padding="22dp"
+                android:background="@drawable/cr_dot_zona"
+                android:backgroundTint="@color/cau_surface_container_high"
+                android:src="@drawable/cr_ic_buscar"
+                app:tint="@color/cau_on_surface_muted"
+                android:contentDescription="@null" />
+
+            <TextView
+                android:id="@+id/crVacioTexto"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:gravity="center"
+                android:textAppearance="@style/TextAppearance.ConvAU.BodyLarge"
+                android:textColor="@color/cau_on_surface_muted"
+                tools:text="Ningún cliente cumple los filtros activos." />
+        </LinearLayout>
     </FrameLayout>
 
-    <!-- Estado vacío, compartido entre los 3 listados (urgencia, mosaico,
-         zona) — se muestra/oculta según cuál tenga foco, ver Kotlin. -->
-    <LinearLayout
-        android:id="@+id/crVacio"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:orientation="vertical"
-        android:gravity="center"
-        android:visibility="gone"
-        app:layout_constraintTop_toBottomOf="@id/crBloqueCompartido"
-        app:layout_constraintBottom_toBottomOf="parent">
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textSize="40sp"
-            android:text="🔎" />
-        <TextView
-            android:id="@+id/crVacioTexto"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:textAppearance="@style/TextAppearance.ConvAU.BodyLarge"
-            android:textColor="@color/cau_on_surface_muted"
-            tools:text="Ningún cliente cumple los filtros activos." />
-    </LinearLayout>
-
-    <!-- NUEVO CLIENTE — botón flotante, no pestaña.
-         Dar de alta un cliente es una ACCIÓN, y la barra inferior es
-         para destinos. Además queda mejor a la mano: la esquina baja
-         derecha es zona de pulgar, el centro de la barra no.
-         Se ancla sobre el menú para no taparlo. -->
+    <!-- Nuevo cliente vive en el menú de la barra superior: sobre un
+         mapa que es CONTROL, un botón flotante tapa dos colonias que el
+         dedo ya no puede alcanzar. Se conserva enlazado y oculto. -->
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/crFabNuevo"
-        android:visibility="gone"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
         android:layout_marginEnd="16dp"
         android:layout_marginBottom="88dp"
+        android:visibility="gone"
         android:contentDescription="Nuevo cliente"
         android:src="@drawable/sh_ic_nuevo"
         app:backgroundTint="@color/cau_primary"
-        app:tint="@color/cau_on_primary"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent" />
+        app:tint="@color/cau_on_primary" />
 
     <!-- El menú nativo. Mismo archivo en todas las pantallas. -->
     <include
         layout="@layout/sh_nav"
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent" />
+        android:layout_gravity="bottom" />
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

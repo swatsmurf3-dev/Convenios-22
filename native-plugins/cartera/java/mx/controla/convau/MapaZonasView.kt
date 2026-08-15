@@ -5,13 +5,13 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.Rect
 import android.util.AttributeSet
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.PathInterpolator
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 
 /**
@@ -19,36 +19,40 @@ import androidx.core.graphics.ColorUtils
  * MapaZonasView — el mapa de zonas de Cartera
  * ═══════════════════════════════════════════════════════════════════
  *
- * No es una ilustración: es un CONTROL. Tocar una zona la filtra.
+ * No es una ilustración: es un CONTROL. Tocar una zona la abre.
  *
  * El mapa no está dibujado, se calcula. Entra un punto por colonia y
- * Voronoi.kt devuelve los polígonos que reparten el plano, cada uno
- * pegado a sus vecinos. Por eso una zona nueva aparece sola y por eso
- * cada gestor obtiene el suyo del mismo código: García y Romero tienen
- * otras colonias y comparten el APK.
+ * Voronoi.kt devuelve los polígonos que reparten el plano. Por eso una
+ * zona nueva aparece sola y cada gestor obtiene el suyo del mismo
+ * código. Sin SDK de mapas: quince polígonos y un Path.
  *
  * ─────────────────────────────────────────────────────────────────
- * PARA QUÉ SIRVE, QUE NO ES LO MISMO QUE EL MOSAICO
+ * UN SOLO COLOR, Y QUE LA INTENSIDAD HABLE
  * ─────────────────────────────────────────────────────────────────
- * El mosaico de zonas ya dice cuántos faltan y cuánto se lleva de cada
- * colonia, y lo dice mejor. Lo que NO puede decir, porque las ordena
- * alfabéticamente, es qué zonas quedan cerca unas de otras.
+ * Antes el color decía el NIVEL (verde/ámbar/rojo) y la transparencia
+ * decía la CARGA. Son el mismo dato codificado dos veces, y el
+ * resultado se leía como manchas: tres tonos peleando en un plano de
+ * quince piezas.
  *
- * Para decidir qué colonias armar en un jueves, eso es justo lo que
- * falta — y es lo único que se perdió al matar la pantalla de Ruta.
- *
- * ─────────────────────────────────────────────────────────────────
- * SIN SDK DE MAPAS
- * ─────────────────────────────────────────────────────────────────
- * Quince polígonos y un Path. MapLibre salió del APK en la v187 y no
- * vuelve: esto funciona sin red, sin señal y sin los 4 MB.
+ * Ahora todo el calor es rojo y lo único que varía es cuánto: una
+ * colonia con veinte vencidos pesa más que una con dos, y eso se ve
+ * sin leer una cifra. La que está al día pierde el relleno y se queda
+ * en contorno — desaparece del calor, que es justo lo que significa.
  *
  * ─────────────────────────────────────────────────────────────────
- * UNA VISTA, NO QUINCE HIJAS
+ * HUECO ENTRE CELDAS
  * ─────────────────────────────────────────────────────────────────
- * Quince zonas serían quince vistas más quince rótulos para dibujar
- * polígonos. Aquí es UNA que los pinta en onDraw, igual que el panal
- * de Hoy y que la huella del mosaico.
+ * Los polígonos compartían arista, así que el reparto se leía como un
+ * diagrama de sectores. Separadas ~2dp se leen como PIEZAS, que es lo
+ * que son: cada una se puede tocar.
+ *
+ * ─────────────────────────────────────────────────────────────────
+ * EL RÓTULO SIEMPRE LEGIBLE
+ * ─────────────────────────────────────────────────────────────────
+ * El nombre iba directo sobre el relleno: en una celda cargada, texto
+ * claro sobre rojo intenso. Ahora lleva detrás una cápsula del color
+ * del fondo, que es lo que garantiza el contraste sin bajarle el color
+ * a la celda.
  */
 class MapaZonasView @JvmOverloads constructor(
     context: Context,
@@ -69,16 +73,18 @@ class MapaZonasView @JvmOverloads constructor(
         val total: Int,
         /** Texto del renglón chico, ya redactado por JS. */
         val pie: String,
+        /**
+         * El color del calor. Hoy CarteraSheet manda el mismo para
+         * todas (rojo de peligro) y la intensidad hace el resto; el
+         * campo se queda porque es el punto donde se decide, y ahí
+         * tiene que seguir si algún día vuelve a haber más de uno.
+         */
         val color: Int,
         /**
-         * ¿Tiene clientes con el filtro puesto?
-         *
-         * El mapa dibuja SIEMPRE todas las zonas para no cambiar de
-         * forma al filtrar. Pero una zona que el filtro dejó sin
-         * clientes no se puede abrir: llevaría a una pantalla vacía sin
-         * explicar por qué. Se dibuja apagada y no responde al toque —
-         * que es lo mismo que hace un botón deshabilitado, y se lee
-         * igual de rápido.
+         * ¿Tiene clientes con el filtro puesto? El mapa dibuja SIEMPRE
+         * todas las zonas para no cambiar de forma al filtrar, pero una
+         * zona vacía no se puede abrir: se dibuja apagada y no responde
+         * al toque, igual que un botón deshabilitado.
          */
         val activa: Boolean = true,
     )
@@ -88,31 +94,11 @@ class MapaZonasView @JvmOverloads constructor(
         style = Paint.Style.STROKE
         strokeJoin = Paint.Join.ROUND
     }
+    private val capsula = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val tinta = Paint(Paint.ANTI_ALIAS_FLAG)
     private val tintaChica = Paint(Paint.ANTI_ALIAS_FLAG)
     private val camino = Path()
-    private val caja = Rect()
 
-    /**
-     * ═══════════════════════════════════════════════════════════════
-     * LOS EFECTOS
-     * ═══════════════════════════════════════════════════════════════
-     * El mapa dibujado sin más es un diagrama. Lo que lo vuelve una
-     * pantalla son tres cosas, y ninguna es adorno:
-     *
-     *   ENTRADA — las celdas aparecen escalonadas en vez de todas de
-     *   golpe. El ojo sigue el reparto y entiende que son regiones
-     *   distintas antes de leer un solo nombre.
-     *
-     *   ACERCAMIENTO — al tocar una zona, el mapa se acerca a ella
-     *   antes de abrirla. Es lo que ata la colonia que tocaste con la
-     *   lista que aparece después; sin eso son dos pantallas sin
-     *   relación.
-     *
-     *   CALLES — una trama tenue debajo de las celdas. No representa
-     *   calles reales: da textura de plano para que el reparto se lea
-     *   como una ciudad y no como un gráfico de sectores.
-     */
     /** 0..1 — avance de la entrada. Cada celda arranca escalonada. */
     private var entrada = 0f
     private var animEntrada: ValueAnimator? = null
@@ -132,6 +118,22 @@ class MapaZonasView @JvmOverloads constructor(
     /** Qué zonas se dibujaron la última vez. Ver aplicar(). */
     private var huellaZonas: String = ""
 
+    /**
+     * Los tres colores del tema, resueltos UNA vez.
+     *
+     * Venían clavados en hexadecimal (0xFF0C0E0D y compañía), y con eso
+     * el Modo Sol —que sube el contraste para leer bajo el sol de
+     * mediodía— no podía tocarlos: justo el momento en que el mapa más
+     * necesita leerse.
+     *
+     * Se leen aquí y no en onDraw porque onDraw corre sesenta veces por
+     * segundo durante las animaciones, y buscar un color en el tema es
+     * trabajo que no cambia entre fotogramas.
+     */
+    private val colFondo = ContextCompat.getColor(context, R.color.cau_background)
+    private val colTexto = ContextCompat.getColor(context, R.color.cau_on_surface)
+    private val colApagado = ContextCompat.getColor(context, R.color.cau_on_surface_muted)
+
     private var zonas: List<Zona> = emptyList()
     private var celdas: List<Voronoi.Celda> = emptyList()
     private var porClave: Map<String, Zona> = emptyMap()
@@ -145,9 +147,10 @@ class MapaZonasView @JvmOverloads constructor(
 
     init {
         borde.strokeWidth = dp(1.5f)
-        tinta.textSize = dp(10f)
+        tinta.textSize = dp(10.5f)
         tinta.textAlign = Paint.Align.CENTER
-        tintaChica.textSize = dp(8f)
+        tinta.isFakeBoldText = true
+        tintaChica.textSize = dp(8.5f)
         tintaChica.textAlign = Paint.Align.CENTER
     }
 
@@ -162,31 +165,17 @@ class MapaZonasView @JvmOverloads constructor(
         reiniciarZoom()
 
         // La entrada SOLO se anima cuando cambia el reparto de zonas.
-        //
         // aplicar() corre en cada actualización de datos —cada cobro,
-        // cada cambio de filtro—, y relanzar la entrada ahí haría
-        // parpadear el mapa entero cada vez. Parecería que se recarga
-        // sola, que es justo lo contrario de lo que una animación de
-        // entrada debe transmitir.
-        //
-        // Se compara la lista de claves: si son las mismas zonas en el
-        // mismo orden, solo cambiaron los números y no hay nada que
-        // presentar de nuevo.
+        // cada cambio de filtro—, y relanzarla ahí haría parpadear el
+        // mapa entero: parecería que se recarga solo.
         val huella = nuevas.joinToString("|") { it.clave }
         if (huella != huellaZonas) {
             huellaZonas = huella
             animarEntrada()
         }
-        // Si las zonas no cambiaron, la entrada en curso sigue su camino
-        // y las ya presentadas se quedan como estaban.
         invalidate()
     }
 
-    /**
-     * Entrada escalonada. Se anima UNA sola vez por tanda de datos: si
-     * se relanzara en cada actualización, cobrar un cliente haría
-     * parpadear el mapa entero y parecería que se recarga sola.
-     */
     private fun animarEntrada() {
         animEntrada?.cancel()
         entrada = 0f
@@ -210,30 +199,21 @@ class MapaZonasView @JvmOverloads constructor(
 
     /**
      * Se acerca a una celda. El acercamiento ocurre ANTES de abrir la
-     * zona, no después: así el dedo ve a dónde va.
+     * zona, no después: así el dedo ve a dónde va, y el desvanecido
+     * cose las dos pantallas.
      */
     private fun acercarA(celda: Voronoi.Celda, alTerminar: () -> Unit) {
         val c = celda.centro
         zoomPivotX = c.x.toFloat()
         zoomPivotY = c.y.toFloat()
         animZoom?.cancel()
-        // Se acerca FUERTE y se desvanece al final.
-        //
-        // Con 1.55x y sin desvanecido, el mapa daba un tironcito y la
-        // pantalla saltaba: parecían dos cosas sin relación. Llegando a
-        // 3x, la celda tocada llena el hueco justo antes de que aparezca
-        // su lista, y el desvanecido cose las dos pantallas — que es lo
-        // que hace el diseño acercándose sobre el mismo lienzo.
-        //
-        // 340ms: por debajo de 300 no se percibe el recorrido, por
-        // encima de 400 estorba cuando llevas veinte cobros.
         animZoom = ValueAnimator.ofFloat(1f, 3f).apply {
             duration = 340
             interpolator = curva
             addUpdateListener {
                 zoom = it.animatedValue as Float
-                // El desvanecido arranca a mitad del acercamiento, no al
-                // principio: primero se ve a dónde vas, luego se va.
+                // El desvanecido arranca a mitad del acercamiento:
+                // primero se ve a dónde vas, luego se va.
                 val t = ((zoom - 1f) / 2f).coerceIn(0f, 1f)
                 alpha = 1f - (t - 0.45f).coerceAtLeast(0f) / 0.55f * 0.85f
                 invalidate()
@@ -255,18 +235,9 @@ class MapaZonasView @JvmOverloads constructor(
     }
 
     /**
-     * Alto proporcional al ancho.
-     *
-     * ═══ EL MAPA SE AJUSTA AL HUECO, NO AL REVÉS ═══
-     * Antes pedía siempre ancho × 1.15. En un teléfono de 850dp, con la
-     * cabecera ocupando 456, quedaban 394 para el mapa y él pedía 451:
-     * se salía 57dp por abajo y colonias enteras quedaban cortadas.
-     *
-     * Un mapa que no cabe entero deja de ser un mapa — el punto es ver
-     * el reparto completo de un vistazo, no descubrirlo desplazando.
-     *
-     * Así que si el contenedor le da un alto concreto, lo toma. La
-     * proporción solo se usa cuando nadie le impone nada.
+     * Alto proporcional al ancho, PERO si el contenedor le da un alto
+     * concreto, lo toma. Un mapa que no cabe entero deja de ser un
+     * mapa: el punto es ver el reparto completo de un vistazo.
      */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val ancho = MeasureSpec.getSize(widthMeasureSpec)
@@ -283,15 +254,16 @@ class MapaZonasView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         if (celdas.isEmpty()) return
-        // Las celdas se dibujan con un margen: sin él, el rótulo de una
-        // zona pegada al borde se corta a la mitad. En la captura del
-        // 14-ago, "Cuentas Pase / 10 de 10" quedaba partido arriba.
-        val margen = dp(2f)
+        // Margen interior: sin él, el rótulo de una zona pegada al
+        // borde se corta a la mitad contra el marco redondeado.
+        val margen = dp(8f)
         val an = width - margen * 2
         val al = height - margen * 2
+        val hueco = dp(1.2f)
 
-        // El acercamiento se aplica al lienzo entero: se escala todo
-        // desde el punto de la zona tocada, igual que el diseño.
+        // El acercamiento se aplica al lienzo entero, desde el punto de
+        // la zona tocada. El recorte redondeado lo pone el layout
+        // (clipToOutline sobre cr_bg_mapa).
         val guardado = canvas.save()
         if (zoom != 1f) {
             canvas.scale(zoom, zoom, margen + zoomPivotX * an, margen + zoomPivotY * al)
@@ -305,35 +277,54 @@ class MapaZonasView @JvmOverloads constructor(
             val listo = z.pendientes == 0
             val resaltada = celda.clave == tocada
 
-            camino.reset()
-            celda.poligono.forEachIndexed { i, p ->
-                val px = margen + (p.x * an).toFloat()
-                val py = margen + (p.y * al).toFloat()
-                if (i == 0) camino.moveTo(px, py) else camino.lineTo(px, py)
-            }
-            camino.close()
-
-            // La intensidad crece con lo que falta: una zona con veinte
-            // pendientes pesa más en la vista que una con dos. Así el
-            // mapa se lee sin leer una sola cifra.
-            val carga = if (z.total > 0) z.pendientes.toFloat() / z.total else 0f
-            val alfa = when {
-                !z.activa -> 10
-                listo -> 22
-                resaltada -> 150
-                else -> (40 + 90 * carga).toInt()
-            }
-            // ENTRADA ESCALONADA. Cada celda arranca un poco después
-            // que la anterior; el tope evita que con veinte colonias la
+            // ENTRADA ESCALONADA. Cada celda arranca un poco después que
+            // la anterior; el tope evita que con veinte colonias la
             // última tarde un segundo en aparecer.
             val arranque = (indice * 0.045f).coerceAtMost(0.55f)
             val avance = ((entrada - arranque) / (1f - arranque)).coerceIn(0f, 1f)
             if (avance <= 0f) continue
 
-            relleno.color = ColorUtils.setAlphaComponent(z.color, (alfa * avance).toInt())
-            canvas.drawPath(camino, relleno)
+            // El polígono se encoge hacia su centro para dejar hueco con
+            // los vecinos: dos aristas compartidas se leen como una
+            // línea de diagrama, dos aristas separadas como dos piezas.
+            val c = celda.centro
+            val cx = margen + (c.x * an).toFloat()
+            val cy = margen + (c.y * al).toFloat()
+            camino.reset()
+            celda.poligono.forEachIndexed { i, p ->
+                val px = margen + (p.x * an).toFloat()
+                val py = margen + (p.y * al).toFloat()
+                val dx = px - cx
+                val dy = py - cy
+                val d = kotlin.math.hypot(dx, dy)
+                val f = if (d > hueco) (d - hueco) / d else 0f
+                val qx = cx + dx * f
+                val qy = cy + dy * f
+                if (i == 0) camino.moveTo(qx, qy) else camino.lineTo(qx, qy)
+            }
+            camino.close()
 
-            val alfaBorde = if (!z.activa) 40 else if (listo) 70 else 200
+            // LA INTENSIDAD ES EL DATO. Sube con la proporción de
+            // vencidos, no con un nivel de tres escalones: así una
+            // colonia con 9 de 18 se distingue de una con 3 de 18.
+            val carga = if (z.total > 0) z.pendientes.toFloat() / z.total else 0f
+            val alfa = when {
+                !z.activa -> 8
+                listo -> 0
+                resaltada -> 205
+                else -> (46 + 130 * carga).toInt()
+            }
+            if (alfa > 0) {
+                relleno.color = ColorUtils.setAlphaComponent(z.color, (alfa * avance).toInt())
+                canvas.drawPath(camino, relleno)
+            }
+
+            val alfaBorde = when {
+                !z.activa -> 38
+                listo -> 60
+                resaltada -> 255
+                else -> 150 + (80 * carga).toInt()
+            }
             borde.color = ColorUtils.setAlphaComponent(z.color, (alfaBorde * avance).toInt())
             canvas.drawPath(camino, borde)
 
@@ -341,57 +332,50 @@ class MapaZonasView @JvmOverloads constructor(
             // Va al centro de la CELDA, no al punto de la zona: con una
             // celda alargada el punto queda pegado a un borde y el
             // nombre se saldría de su propia región.
-            val c = celda.centro
-            val cx = margen + (c.x * an).toFloat()
-            val cy = margen + (c.y * al).toFloat()
-
-            // Se recorta el nombre al ancho que de verdad hay. Sin esto,
-            // "Norberto Treviño Zapata" se derrama sobre la colonia
-            // vecina y el mapa deja de decir la verdad.
-            val anchoUtil = anchoDeCelda(celda, an) * 0.9f
-            tinta.color = when {
-                !z.activa -> ColorUtils.setAlphaComponent(0xFFFFFFFF.toInt(), 60)
-                listo -> ColorUtils.setAlphaComponent(0xFFFFFFFF.toInt(), 110)
-                else -> 0xFFFFFFFF.toInt()
-            }
-            // El texto se mantiene dentro del recuadro aunque el centro
-            // de la celda quede pegado a un borde.
-            val cyLim = cy.coerceIn(dp(12f), height - dp(14f))
+            val anchoUtil = anchoDeCelda(celda, an) * 0.86f - hueco * 2
             val nombre = recortar(z.nombre, tinta, anchoUtil)
+            if (nombre.isEmpty()) continue
+            val pie = if (!z.activa) "—" else recortar(z.pie, tintaChica, anchoUtil)
+            val cyLim = cy.coerceIn(margen + dp(12f), height - margen - dp(14f))
+
+            // Cápsula del color del fondo detrás del texto: es lo que
+            // mantiene legible el nombre sobre una celda cargada sin
+            // tener que apagarle el color a la celda.
+            val anchoTexto = maxOf(tinta.measureText(nombre), tintaChica.measureText(pie))
+            val alfaCapsula = (if (z.activa) 200 else 120) * avance
+            capsula.color = ColorUtils.setAlphaComponent(colFondo, alfaCapsula.toInt())
+            canvas.drawRoundRect(
+                cx - anchoTexto / 2 - dp(5f), cyLim - dp(10f),
+                cx + anchoTexto / 2 + dp(5f), cyLim + dp(15f),
+                dp(6f), dp(6f), capsula
+            )
+
+            val alfaTexto = (if (!z.activa) 90 else if (listo) 150 else 255) * avance
+            tinta.color = ColorUtils.setAlphaComponent(colTexto, alfaTexto.toInt())
             canvas.drawText(nombre, cx, cyLim, tinta)
 
             tintaChica.color = ColorUtils.setAlphaComponent(
-                z.color, if (!z.activa) 70 else if (listo) 120 else 255
+                if (listo || !z.activa) colApagado else z.color,
+                alfaTexto.toInt()
             )
-            // El pie viene redactado de JS. Antes se armaba aquí como
-            // "27 de 27", que con 318 rutas de 341 clientes decía lo
-            // mismo en todas las zonas y no ayudaba a decidir nada.
-            val pie = if (!z.activa) "—" else z.pie
-            canvas.drawText(recortar(pie, tintaChica, anchoUtil), cx, cyLim + dp(11f), tintaChica)
+            canvas.drawText(pie, cx, cyLim + dp(11f), tintaChica)
         }
         canvas.restoreToCount(guardado)
     }
 
     /**
-     * LAS CALLES. Una trama tenue debajo de las celdas.
-     *
-     * No son calles reales —el mapa es una representación— sino la
-     * textura que hace que el reparto se lea como un plano y no como un
-     * gráfico de sectores. Van DEBAJO de los rellenos, que son
-     * semitransparentes, así que se ven a través.
-     *
-     * Las posiciones son fijas, no al azar: un trazado que cambia en
-     * cada repintado se nota y marea.
+     * LAS CALLES. Una trama tenue debajo de las celdas: no son calles
+     * reales, son la textura que hace que el reparto se lea como un
+     * plano y no como un gráfico de sectores. Posiciones fijas, no al
+     * azar: un trazado que cambia en cada repintado se nota y marea.
      */
     private fun dibujarCalles(canvas: Canvas, margen: Float, an: Float, al: Float) {
         if (entrada <= 0f) return
         pinturaCalle.strokeWidth = dp(1f)
-        // Avenidas casi verticales, ligeramente inclinadas: una retícula
-        // perfecta parece cuadrícula de hoja, no ciudad.
         val vert = floatArrayOf(0.14f, 0.31f, 0.47f, 0.63f, 0.79f, 0.93f)
         val horz = floatArrayOf(0.18f, 0.38f, 0.56f, 0.74f, 0.89f)
-        val alfa = (26 * entrada).toInt()
-        pinturaCalle.color = ColorUtils.setAlphaComponent(0xFFFFFFFF.toInt(), alfa)
+        val alfa = (24 * entrada).toInt()
+        pinturaCalle.color = ColorUtils.setAlphaComponent(colTexto, alfa)
         for ((i, f) in vert.withIndex()) {
             val desvio = if (i % 2 == 0) dp(9f) else -dp(7f)
             canvas.drawLine(
@@ -420,7 +404,8 @@ class MapaZonasView @JvmOverloads constructor(
     }
 
     private fun recortar(txt: String, p: Paint, ancho: Float): String {
-        if (ancho <= 0f || p.measureText(txt) <= ancho) return txt
+        if (ancho <= 0f) return ""
+        if (p.measureText(txt) <= ancho) return txt
         var n = txt.length
         while (n > 1 && p.measureText(txt.substring(0, n) + "…") > ancho) n--
         return if (n <= 1) "" else txt.substring(0, n) + "…"
@@ -428,13 +413,12 @@ class MapaZonasView @JvmOverloads constructor(
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (celdas.isEmpty()) return false
-        val margen = dp(2f)
+        val margen = dp(8f)
         val an = width - margen * 2
         val al = height - margen * 2
         // Se deshace el acercamiento antes de preguntar qué celda es:
         // con el lienzo escalado, el dedo cae sobre un punto distinto
-        // del que la vista tiene guardado. Sin esto, tocar estando
-        // acercado abriría la zona equivocada.
+        // del que la vista tiene guardado.
         val px = ((event.x - margen) / an - zoomPivotX) / zoom + zoomPivotX
         val py = ((event.y - margen) / al - zoomPivotY) / zoom + zoomPivotY
         val p = Voronoi.Punto(px.toDouble(), py.toDouble())
@@ -465,9 +449,6 @@ class MapaZonasView @JvmOverloads constructor(
                     // performClick() para no romper TalkBack: sin él, la
                     // vista sería intocable con lector de pantalla.
                     performClick()
-                    // SE ACERCA Y LUEGO ABRE. Es lo que ata la colonia
-                    // que tocaste con la lista que aparece: sin el
-                    // acercamiento son dos pantallas sin relación.
                     val celda = celdas.firstOrNull { it.clave == clave }
                     if (celda != null) {
                         acercarA(celda) { onZonaTocada?.invoke(clave) }

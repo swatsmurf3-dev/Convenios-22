@@ -559,7 +559,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 15-ago-III · v203 · ficha del cliente en tres pestanas, con los 12 campos que faltaban';
+const BUILD_IA = 'build 15-ago-V · v205 · Cartera dejaba de existir al abrirle algo encima: por eso se apilaban';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

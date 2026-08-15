@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Panel que aparece al abrir una fila de cliente.
+
+  Sube un escalón de la escalera de superficies respecto a la lista
+  (que va sobre el fondo, sin tarjeta). Ese escalón es lo que dice
+  "esto salió de la fila de arriba" sin dibujar una flecha.
+
+  Radio 14dp: menor que el marco del mapa, mayor que un chip.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/cau_surface_container_high" />
+    <corners android:radius="14dp" />
+    <stroke android:width="1dp" android:color="@color/cau_outline" />
+</shape>
