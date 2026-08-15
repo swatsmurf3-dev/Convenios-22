@@ -108,6 +108,11 @@ class MensajeSheet : AppCompatActivity() {
     private var generando = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Esta pantalla no pasa por ShellNav.instalar(), así que
+        // engancha aquí el seguimiento de actividades. Sin saber qué
+        // pantalla está encima, las hojas se muestran detrás de ella.
+        ShellNav.seguirActividades(this)
+
         // setTheme() ANTES de super.onCreate() — mismo orden ya
         // verificado en las cinco pantallas anteriores.
         setTheme(R.style.Theme_ConvAU)

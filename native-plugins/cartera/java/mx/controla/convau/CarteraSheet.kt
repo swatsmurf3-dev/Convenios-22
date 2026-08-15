@@ -678,6 +678,7 @@ class CarteraSheet : AppCompatActivity() {
                     pendientes = g.pendientes,
                     total = g.total,
                     pie = g.mapaPie,
+                    nivel = g.nivel,
                     color = ContextCompat.getColor(this, colorDeNivel(g)),
                     activa = g.clientes.isNotEmpty(),
                 )

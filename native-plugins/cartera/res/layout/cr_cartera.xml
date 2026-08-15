@@ -332,7 +332,9 @@
                 android:id="@+id/crNivelZonas"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:orientation="vertical">
+                android:orientation="vertical"
+                android:paddingBottom="74dp"
+                android:clipToPadding="false">
 
                 <!-- EL MAPA. No es ilustración: tocar una zona la abre.
                      clipToOutline recorta también su dibujo y el
@@ -449,7 +451,7 @@
                     android:id="@+id/crListaZona"
                     android:layout_width="0dp"
                     android:layout_height="0dp"
-                    android:paddingBottom="12dp"
+                    android:paddingBottom="86dp"
                     android:clipToPadding="false"
                     app:layout_constraintTop_toBottomOf="@id/crZonaSubFiltrosScroll"
                     app:layout_constraintBottom_toBottomOf="parent"

@@ -180,6 +180,11 @@ class PanelPendientesSheet : AppCompatActivity() {
     internal val estadoJson = mutableStateOf("")
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Esta pantalla no pasa por ShellNav.instalar(), así que
+        // engancha aquí el seguimiento de actividades. Sin saber qué
+        // pantalla está encima, las hojas se muestran detrás de ella.
+        ShellNav.seguirActividades(this)
+
         // setTheme ANTES de super.onCreate, igual que todas las
         // pantallas nativas: sin esto la Activity se infla con el tema
         // genérico y AppCompat truena.

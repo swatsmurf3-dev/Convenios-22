@@ -100,6 +100,62 @@ object ShellNav {
         return if (act.isFinishing || act.isDestroyed) null else act
     }
 
+    /** Ya se enganchó el seguimiento a la Application. */
+    private var siguiendo = false
+
+    /**
+     * ═══════════════════════════════════════════════════════════════
+     * QUIÉN ESTÁ DE VERDAD ENCIMA
+     * ═══════════════════════════════════════════════════════════════
+     * `refActividadVisible` se asignaba SOLO en instalar(), que corre en
+     * onCreate. O sea que no marcaba la pantalla visible: marcaba la
+     * última que se creó e instaló el menú. Y hay pantallas que no lo
+     * instalan — el panel de Pendientes y la lista de un cliente.
+     *
+     * De ahí salía el apilado invisible:
+     *
+     *   1. Se abre Cartera            -> ref = Cartera
+     *   2. Se abre Pendientes          -> no instala menú, ref sigue en
+     *                                     Cartera
+     *   3. Desde Pendientes se toca un cliente
+     *   4. actividadDestino() devuelve CARTERA, que está DEBAJO
+     *   5. La ficha aparece sobre Cartera: invisible, tapada
+     *
+     * Y cada toque apilaba otra ficha invisible. "Ya no abre" era eso —
+     * sí abría, detrás. Los "atrás" de más eran ir descartándolas.
+     *
+     * Se resuelve escuchando el ciclo de vida de la Application: Android
+     * avisa de CADA Activity que se reanuda, instale menú o no, exista
+     * hoy o se escriba mañana. Una sola suscripción, sin tocar las ocho
+     * pantallas y sin que la siguiente pueda olvidarse.
+     */
+    fun seguirActividades(activity: Activity) {
+        if (siguiendo) return
+        val app = activity.application ?: return
+        siguiendo = true
+        app.registerActivityLifecycleCallbacks(
+            object : android.app.Application.ActivityLifecycleCallbacks {
+                override fun onActivityResumed(a: Activity) {
+                    refActividadVisible = java.lang.ref.WeakReference(a)
+                }
+
+                override fun onActivityDestroyed(a: Activity) {
+                    // Si la que muere era la marcada, se suelta: dejar
+                    // apuntando a una pantalla destruida haría que
+                    // activityVisible() devolviera null y todo cayera al
+                    // MainActivity, que es el mismo problema al revés.
+                    if (refActividadVisible?.get() === a) refActividadVisible = null
+                }
+
+                override fun onActivityCreated(a: Activity, b: android.os.Bundle?) {}
+                override fun onActivityStarted(a: Activity) {}
+                override fun onActivityPaused(a: Activity) {}
+                override fun onActivityStopped(a: Activity) {}
+                override fun onActivitySaveInstanceState(a: Activity, o: android.os.Bundle) {}
+            }
+        )
+    }
+
     private fun idDeTab(tab: String): Int = when (tab) {
         TAB_CARTERA -> R.id.shTabCartera
         TAB_MENSAJES -> R.id.shTabMensajes
@@ -126,6 +182,11 @@ object ShellNav {
      *        es la pantalla base y nunca se cierra.
      */
     fun instalar(activity: Activity, tabPropia: String, cerrarAlNavegar: Boolean) {
+        // Se engancha el seguimiento antes que nada: aunque esta pantalla
+        // no tuviera menú y saliera por el return de abajo, a partir de
+        // aquí Android ya avisa de cada Activity que se reanuda.
+        seguirActividades(activity)
+
         val nav = activity.findViewById<View>(R.id.shellNav) as? BottomNavigationView ?: return
 
         refActividadVisible = java.lang.ref.WeakReference(activity)

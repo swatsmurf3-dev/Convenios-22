@@ -71,6 +71,17 @@ class MapaZonasView @JvmOverloads constructor(
         val y: Double,
         val pendientes: Int,
         val total: Int,
+        /**
+         * Nivel de urgencia, ya decidido por JS: "bad", "warn" u "ok".
+         *
+         * Antes la vista lo deducía de pendientes/total, y desde que
+         * `pendientes` pasó a significar VENCIDOS esa cuenta dejó de
+         * tener sentido: con 318 clientes de ruta sobre 341, un vencido
+         * entre veintitrés daba una carga de 0.04 y la zona salía casi
+         * transparente. El denominador bueno son los COBRABLES, y ése
+         * solo lo conoce JS.
+         */
+        val nivel: String,
         /** Texto del renglón chico, ya redactado por JS. */
         val pie: String,
         /**
@@ -274,6 +285,8 @@ class MapaZonasView @JvmOverloads constructor(
         for ((indice, celda) in celdas.withIndex()) {
             val z = porClave[celda.clave] ?: continue
             if (celda.poligono.size < 3) continue
+            // Sin vencidos: el rótulo baja de intensidad, pero la celda
+            // se sigue viendo. Ver una zona en verde es información.
             val listo = z.pendientes == 0
             val resaltada = celda.clave == tocada
 
@@ -307,23 +320,29 @@ class MapaZonasView @JvmOverloads constructor(
             // LA INTENSIDAD ES EL DATO. Sube con la proporción de
             // vencidos, no con un nivel de tres escalones: así una
             // colonia con 9 de 18 se distingue de una con 3 de 18.
-            val carga = if (z.total > 0) z.pendientes.toFloat() / z.total else 0f
+            // UNA ZONA SANA SE VE. Antes se dibujaba con opacidad CERO y
+            // el mapa parecía tener solo vencidos: doce colonias
+            // desaparecían de la vista por el mérito de estar al día.
+            //
+            // Un mapa donde solo aparece lo malo no es un mapa, es una
+            // alarma — y encima deja sin tocar las zonas que sí están
+            // bien, porque el dedo no ve dónde caer.
             val alfa = when {
                 !z.activa -> 8
-                listo -> 0
                 resaltada -> 205
-                else -> (46 + 130 * carga).toInt()
+                z.nivel == "bad" -> 165
+                z.nivel == "warn" -> 110
+                else -> 58
             }
-            if (alfa > 0) {
-                relleno.color = ColorUtils.setAlphaComponent(z.color, (alfa * avance).toInt())
-                canvas.drawPath(camino, relleno)
-            }
+            relleno.color = ColorUtils.setAlphaComponent(z.color, (alfa * avance).toInt())
+            canvas.drawPath(camino, relleno)
 
             val alfaBorde = when {
                 !z.activa -> 38
-                listo -> 60
                 resaltada -> 255
-                else -> 150 + (80 * carga).toInt()
+                z.nivel == "bad" -> 230
+                z.nivel == "warn" -> 190
+                else -> 150
             }
             borde.color = ColorUtils.setAlphaComponent(z.color, (alfaBorde * avance).toInt())
             canvas.drawPath(camino, borde)
