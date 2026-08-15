@@ -250,17 +250,51 @@ class MapaZonasView @JvmOverloads constructor(
      * concreto, lo toma. Un mapa que no cabe entero deja de ser un
      * mapa: el punto es ver el reparto completo de un vistazo.
      */
+    /**
+     * ═══ EL MAPA NUNCA PIDE MÁS DE LO QUE CABE EN PANTALLA ═══
+     *
+     * Iba con layout_height="0dp" y peso, o sea que tomaba EXACTAMENTE
+     * lo que el contenedor le diera. Y dentro de un CoordinatorLayout
+     * con appbar_scrolling_view_behavior, ese contenedor puede medir más
+     * que la pantalla: el mapa heredaba el exceso y se salía por abajo,
+     * cortando colonias enteras bajo el menú.
+     *
+     * Ahora se mide él, y con dos topes:
+     *
+     *   · la proporción 1.15, para que no se estire en pantallas largas;
+     *   · y el alto REAL de la ventana menos donde empieza el mapa, que
+     *     es la única medida que no miente sin importar qué haga el
+     *     layout por encima.
+     *
+     * El segundo tope es el que arregla el desbordamiento: aunque le
+     * ofrezcan mil píxeles, no toma más de los que quedan hasta el borde
+     * de la pantalla, menos el hueco del menú.
+     */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val ancho = MeasureSpec.getSize(widthMeasureSpec)
+        val porProporcion = (ancho * 1.15f).toInt()
+
+        // Cuánto queda de verdad desde donde arranca el mapa hasta abajo.
+        val sitio = IntArray(2)
+        getLocationInWindow(sitio)
+        val altoVentana = resources.displayMetrics.heightPixels
+        val huecoMenu = (86 * resources.displayMetrics.density).toInt()
+        val disponible = altoVentana - sitio[1] - huecoMenu
+
         val modo = MeasureSpec.getMode(heightMeasureSpec)
-        val altoOfrecido = MeasureSpec.getSize(heightMeasureSpec)
-        val alto = when {
-            modo == MeasureSpec.EXACTLY -> altoOfrecido
-            modo == MeasureSpec.AT_MOST && altoOfrecido > 0 ->
-                minOf(altoOfrecido, (ancho * 1.15f).toInt())
-            else -> (ancho * 1.15f).toInt()
+        val ofrecido = MeasureSpec.getSize(heightMeasureSpec)
+
+        var alto = porProporcion
+        if (modo != MeasureSpec.UNSPECIFIED && ofrecido > 0) {
+            alto = minOf(alto, ofrecido)
         }
-        setMeasuredDimension(ancho, alto)
+        // sitio[1] vale 0 en la primera medición, antes de que la vista
+        // tenga posición: en ese caso no se aplica este tope o daría el
+        // alto de la pantalla entera.
+        if (sitio[1] > 0 && disponible > 0) {
+            alto = minOf(alto, disponible)
+        }
+        setMeasuredDimension(ancho, maxOf(alto, (120 * resources.displayMetrics.density).toInt()))
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -327,12 +361,23 @@ class MapaZonasView @JvmOverloads constructor(
             // Un mapa donde solo aparece lo malo no es un mapa, es una
             // alarma — y encima deja sin tocar las zonas que sí están
             // bien, porque el dedo no ve dónde caer.
+            // ═══ EL VERDE TIENE QUE LEERSE COMO VERDE ═══
+            //
+            // Con alfa 58 sobre el fondo casi negro, el verde salía
+            // #133924: un gris verdoso. Al lado de un rojo a 165 (#A73535)
+            // el ojo lo leía como "apagado", no como "sano" — y el mapa
+            // seguía pareciendo que solo tenía vencidos.
+            //
+            // Los tres niveles se acercan en intensidad. Lo que distingue
+            // una zona de otra pasa a ser el TONO, que es lo que se
+            // pretendía; la intensidad solo separa lo urgente de lo que
+            // no lo es.
             val alfa = when {
                 !z.activa -> 8
-                resaltada -> 205
-                z.nivel == "bad" -> 165
-                z.nivel == "warn" -> 110
-                else -> 58
+                resaltada -> 215
+                z.nivel == "bad" -> 175
+                z.nivel == "warn" -> 150
+                else -> 120
             }
             relleno.color = ColorUtils.setAlphaComponent(z.color, (alfa * avance).toInt())
             canvas.drawPath(camino, relleno)

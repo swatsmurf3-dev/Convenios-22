@@ -332,9 +332,7 @@
                 android:id="@+id/crNivelZonas"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:orientation="vertical"
-                android:paddingBottom="74dp"
-                android:clipToPadding="false">
+                android:orientation="vertical">
 
                 <!-- EL MAPA. No es ilustración: tocar una zona la abre.
                      clipToOutline recorta también su dibujo y el
@@ -342,8 +340,7 @@
                 <mx.controla.convau.MapaZonasView
                     android:id="@+id/crMapaZonas"
                     android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
+                    android:layout_height="wrap_content"
                     android:layout_marginHorizontal="16dp"
                     android:layout_marginTop="2dp"
                     android:background="@drawable/cr_bg_mapa"
