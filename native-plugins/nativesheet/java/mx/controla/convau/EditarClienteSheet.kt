@@ -100,7 +100,7 @@ class EditarClienteSheet : BottomSheetDialogFragment() {
         campoNotas.setText(args.getString("notas", ""))
 
         val dias = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
-        spinnerDia.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, dias)
+        spinnerDia.adapter = ArrayAdapter(requireContext(), R.layout.ns_item_spinner, dias)
         val diaActual = args.getString("diaPago", "Lunes")
         spinnerDia.setSelection(dias.indexOf(diaActual).coerceAtLeast(0))
 
@@ -109,7 +109,7 @@ class EditarClienteSheet : BottomSheetDialogFragment() {
             val arr = JSONArray(args.getString("zonasJson", "[]"))
             for (i in 0 until arr.length()) zonasList.add(arr.getString(i))
         } catch (e: Exception) { /* sin zonas, se queda solo con el placeholder */ }
-        spinnerZona.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, zonasList)
+        spinnerZona.adapter = ArrayAdapter(requireContext(), R.layout.ns_item_spinner, zonasList)
         val zonaActual = args.getString("zona", "")
         if (zonaActual.isNotBlank()) {
             val pos = zonasList.indexOf(zonaActual)

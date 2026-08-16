@@ -117,7 +117,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         val campoNotas = view.findViewById<EditText>(R.id.campoNotas)
 
         val dias = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
-        spinnerDia.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, dias)
+        spinnerDia.adapter = ArrayAdapter(requireContext(), R.layout.ns_item_spinner, dias)
 
         // La zona viaja como JSON (misma idea que el historial de pagos en
         // ClienteSheet): son datos de texto simples, sin riesgo de tamaño.
@@ -134,7 +134,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
             for (i in 0 until arr.length()) zonasList.add(arr.getString(i))
         } catch (e: Exception) { /* sin zonas: el campo sigue siendo escribible */ }
         campoZona.setAdapter(
-            ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, zonasList)
+            ArrayAdapter(requireContext(), R.layout.ns_item_spinner, zonasList)
         )
         // Al tocarlo muestra todas las zonas de una vez, sin obligar a
         // escribir una letra primero — que es lo que un desplegable hacía

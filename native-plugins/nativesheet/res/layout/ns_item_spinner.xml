@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Renglón de un desplegable (día de pago, zona).
+
+  ══ POR QUÉ NO SE USA android.R.layout.simple_spinner_dropdown_item ══
+  Ese layout es de la PLATAFORMA y trae su propio color de texto, pensado
+  para temas claros. Sobre el fondo oscuro de esta app el texto salía casi
+  negro sobre casi negro: García podía abrir el selector de zona y no leer
+  una sola opción.
+
+  Aquí el color sale del tema, así que también respeta el Modo Sol.
+
+  48dp de alto: es el mínimo tocable del proyecto, y este menú se usa de
+  pie y con una mano.
+-->
+<CheckedTextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/text1"
+    android:layout_width="match_parent"
+    android:layout_height="48dp"
+    android:gravity="center_vertical"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:textAppearance="@style/TextAppearance.ConvAU.BodyLarge"
+    android:textColor="@color/cau_on_surface"
+    android:background="?android:attr/selectableItemBackground"
+    android:ellipsize="end"
+    android:maxLines="1" />

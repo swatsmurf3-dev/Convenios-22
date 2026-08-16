@@ -559,7 +559,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 16-ago-II · v217 · la camara se abre ENCIMA de la hoja: PAX y fotos arreglados';
+const BUILD_IA = 'build 16-ago-IV · v219 · las zonas se ven y se guardan: el select ya no las descarta en silencio';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

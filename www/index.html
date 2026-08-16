@@ -5120,16 +5120,30 @@ function _prepararListenersNuevoCliente(NS){
   _nuevoClienteListo = true;
   NS.addListener('continuarNuevoCliente', (datos)=>{
     const set=(id,val)=>{ const el=document.getElementById(id); if(el) el.value=val||''; };
+    // Mismo cuidado que en la edición: asignar a un <select> un valor
+    // que no está entre sus opciones lo deja VACÍO sin avisar. Si la
+    // opción no existe, se crea.
+    const setSelect=(id,val)=>{
+      const el=document.getElementById(id);
+      if(!el) return;
+      const v=String(val||'');
+      if(v && !Array.from(el.options).some(o=>o.value===v)){
+        const o=document.createElement('option');
+        o.value=v; o.textContent=v;
+        el.appendChild(o);
+      }
+      el.value=v;
+    };
     set('f-num', datos.num);
     set('f-nombre', datos.nombre);
     set('f-tel', datos.telefono);
-    set('f-tipo', datos.tipo);
+    setSelect('f-tipo', datos.tipo);
     set('f-deuda', datos.deuda);
     set('f-inicial', datos.inicial);
     set('f-npagos', datos.npagos);
     set('f-cuota', datos.cuota);
     set('f-fecha', datos.fecha);
-    set('f-dia', datos.diaPago);
+    setSelect('f-dia', datos.diaPago);
     // La zona puede ser NUEVA: el campo de la hoja nativa ya deja
     // escribir una que no existe todavía (antes era un desplegable
     // cerrado y por eso el alta se trababa). Aquí se asegura que el
@@ -6056,16 +6070,44 @@ function _prepararListenersEditarCliente(NS){
   _editarClienteListo = true;
   NS.addListener('guardarEdicionCliente', (datos)=>{
     const set=(id,val)=>{ const el=document.getElementById(id); if(el) el.value=val||''; };
+
+    /**
+     * Igual que set(), pero para los <select>.
+     *
+     * ═══ POR QUÉ HACE FALTA ═══
+     * Asignar a un <select> un valor que NO está entre sus <option> no
+     * lanza error: el navegador deja el campo vacío y sigue. Y las
+     * opciones de e-zona salen del CATÁLOGO de zonas, que puede no tener
+     * la zona que el gestor acaba de elegir en la hoja nativa.
+     *
+     * Resultado: se elegía una zona, se tocaba Guardar, la hoja se
+     * cerraba con normalidad y el cliente se quedaba sin zona. Ni un
+     * aviso, ni un error en consola — el peor tipo de fallo.
+     *
+     * Si la opción no existe, se crea. El catálogo se arregla aparte
+     * (Ajustes → Zonas), pero lo que el gestor eligió se respeta ya.
+     */
+    const setSelect=(id,val)=>{
+      const el=document.getElementById(id);
+      if(!el) return;
+      const v=String(val||'');
+      if(v && !Array.from(el.options).some(o=>o.value===v)){
+        const o=document.createElement('option');
+        o.value=v; o.textContent=v;
+        el.appendChild(o);
+      }
+      el.value=v;
+    };
     set('e-nombre', datos.nombre);
     set('e-tel', datos.telefono);
-    set('e-tipo', datos.tipo);
+    setSelect('e-tipo', datos.tipo);
     set('e-deuda', datos.deuda);
     set('e-inicial', datos.inicial);
     set('e-npagos', datos.npagos);
     set('e-cuota', datos.cuota);
     set('e-fecha', datos.fecha);
-    set('e-dia', datos.diaPago);
-    set('e-zona', datos.zona);
+    setSelect('e-dia', datos.diaPago);
+    setSelect('e-zona', datos.zona);
     set('e-notas', datos.notas);
     set('e-domicilio', datos.domicilio);
     // domLat/domLng y las fotos ya quedaron cargados por
@@ -8380,9 +8422,40 @@ const _AJ_PLANTILLAS = [
   ['gracias',      'Pago recibido — Gracias']
 ];
 
+/**
+ * Las zonas que YA usan los clientes pero que nadie registró.
+ *
+ * El catálogo de zonas y el campo `zona` de cada cliente son dos cosas
+ * distintas. El importador de Excel asigna la zona al cliente sin darla
+ * de alta aquí, así que la cartera puede tener veintidós colonias y el
+ * selector de "Editar cliente" no ofrecer ninguna: el mapa las ve y el
+ * desplegable sale vacío.
+ */
+function _zonasSinRegistrar(){
+  const usadas = new Set();
+  for(const c of getList()){
+    const z = (c.zona||'').trim();
+    if(z) usadas.add(z);
+  }
+  for(const z of ZONAS) usadas.delete(z);
+  return Array.from(usadas).sort((a,b)=>a.localeCompare(b,'es'));
+}
+
 function _ajCamposZonas(v){
+  const faltan = _zonasSinRegistrar();
+  const extra = [];
+  if(faltan.length){
+    extra.push({tipo:'nota', texto:
+      'Tus clientes ya usan '+faltan.length+' zona(s) que no están en esta lista: '+
+      faltan.slice(0,6).join(', ') + (faltan.length>6 ? '…' : '') +
+      '. Mientras no estén aquí, no se pueden elegir al editar un cliente.'});
+    extra.push({tipo:'boton', clave:'zonasRecuperar', estilo:'primario',
+      texto:'Agregar las '+faltan.length+' que ya usan tus clientes',
+      confirmar:'¿Agregar '+faltan.length+' zona(s) al catálogo? No cambia ningún cliente: solo las hace elegibles.'});
+  }
   return [
     {tipo:'nota', texto:'Define las zonas disponibles al registrar o editar clientes. Borrar una zona no borra clientes: los que ya la tenían la conservan.'},
+    ...extra,
     {tipo:'texto', clave:'nuevaZona', etiqueta:'Nueva zona', valor:(v&&v.nuevaZona)||'',
      pista:'Ej: Zona Norte, Colonia Centro…'},
     {tipo:'boton', clave:'zonaAgregar', texto:'Agregar zona', estilo:'primario'},
@@ -8792,6 +8865,34 @@ async function _ajCargarRutaDia(fechaKey){
 // Cada una llama a lo que ya existía. Las que en el HTML preguntaban
 // con confirm() ya no preguntan aquí: la pregunta la hizo el diálogo
 // nativo antes de que este evento llegara.
+
+/**
+ * Da de alta en el catálogo las zonas que los clientes YA usan.
+ *
+ * No toca ningún cliente: solo escribe en el nodo `zonas` para que esos
+ * nombres se puedan elegir al editar. Es reversible borrando la zona, y
+ * borrarla tampoco cambia a nadie.
+ *
+ * Se escriben de una en una, como hace _ajZonaAgregar: son unas
+ * decenas, y así un fallo de red a mitad deja puestas las anteriores en
+ * vez de perderlo todo.
+ */
+async function _ajZonasRecuperar(v){
+  const faltan = _zonasSinRegistrar();
+  if(!faltan.length){ _ajDecir('No falta ninguna.','aviso'); _ajActualizarPanel(v); return; }
+  _ajDecir('Agregando '+faltan.length+' zona(s)…','');
+  let puestas = 0, fallos = 0;
+  for(const z of faltan){
+    try{ await push(ZREF, z); puestas++; }
+    catch(e){ console.error('[ConvAU zona]', z, e); fallos++; }
+  }
+  if(fallos){
+    _ajDecir('Se agregaron '+puestas+', fallaron '+fallos+'. Revisa tu conexión y repite.','aviso');
+  }else{
+    _ajDecir('Listo: '+puestas+' zona(s) agregadas. Ya puedes elegirlas al editar un cliente.','ok');
+  }
+  _ajActualizarPanel({nuevaZona:''});
+}
 
 async function _ajZonaAgregar(v){
   const nombre = ((v&&v.nuevaZona)||'').trim();
@@ -9203,6 +9304,7 @@ function _ajAccion(clave, valor, v){
   }
   switch(clave){
     case 'zonaAgregar':        _ajZonaAgregar(v); return;
+    case 'zonasRecuperar':     _ajZonasRecuperar(v); return;
     case 'zonaBorrar':         _ajZonaBorrar(valor, v); return;
     case 'plantillasGuardar':  _ajPlantillasGuardar(v); return;
     case 'plantillaRestaurar': {
