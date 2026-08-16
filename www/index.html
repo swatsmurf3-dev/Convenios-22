@@ -5038,14 +5038,26 @@ window.limpiarForm=function(cm=true){
 };
 
 // ── ELIMINAR ────────────────────────────
-window.eliminarCliente=async function(k,nombre){
-  if(!confirm(`¿Eliminar a "${nombre}"? No se puede deshacer.`)) return;
+/**
+ * Borra de verdad: el cliente y sus fotos.
+ *
+ * SIN PREGUNTAR. Quien llama es responsable de haber confirmado, porque
+ * la pregunta tiene que hacerse donde el gestor pueda verla: en la hoja
+ * nativa es un diálogo de Android, y en el HTML es confirm().
+ */
+window.eliminarClienteSinPreguntar=async function(k){
   syncBadge('sync','Eliminando…');
   try{
     await remove(ref(db,`clientes/${k}`));
     if(window.fotosBorrarTodas) await window.fotosBorrarTodas(k);   // no dejar fotos huérfanas
     syncBadge('ok','Eliminado');}
   catch(e){syncBadge('err','Error al eliminar');}
+};
+
+/** Con pregunta. Para el menú del HTML, donde confirm() sí se ve. */
+window.eliminarCliente=async function(k,nombre){
+  if(!confirm(`¿Eliminar a "${nombre}"? No se puede deshacer.`)) return;
+  await window.eliminarClienteSinPreguntar(k);
 };
 
 // ── MODAL ───────────────────────────────
@@ -5065,6 +5077,14 @@ function _prepararListenersHojaNativa(NS){
     else if(ev.accion==='whatsapp') window.openWaModal(k);
     else if(ev.accion==='compartir') window.compartirFichaCliente && window.compartirFichaCliente(k);
     else if(ev.accion==='editar') window.openEditModal(k);
+    else if(ev.accion==='eliminar'){
+      // YA VIENE CONFIRMADO desde la hoja nativa, con un diálogo de
+      // Android. No se vuelve a preguntar aquí: confirm() sale dentro
+      // del WebView, que está DEBAJO de la pantalla nativa, y el gestor
+      // no lo vería — el borrado se quedaría colgado esperando un sí que
+      // nadie puede dar.
+      window.eliminarClienteSinPreguntar && window.eliminarClienteSinPreguntar(k);
+    }
     else if(ev.accion==='noContactable') window.marcarNoContactable && window.marcarNoContactable(k);
     else if(ev.accion==='reactivar') window.reactivarContacto && window.reactivarContacto(k);
     else if(ev.accion==='registrarCobro') window.registrarPago && window.registrarPago(k, ev.monto!=null?parseFloat(ev.monto):null, ev.nota!=null?String(ev.nota):null);

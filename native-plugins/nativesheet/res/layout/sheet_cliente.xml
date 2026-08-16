@@ -999,6 +999,24 @@
                 android:textSize="13sp" />
         </LinearLayout>
 
+        <!-- ELIMINAR, en su propio renglón y al final.
+             No va en la fila de arriba junto a Compartir y Editar: una
+             acción que borra un cliente y su historial no puede estar a
+             un dedo de distancia de "Compartir", que es inofensiva. Aquí
+             abajo, en texto y sin fondo, hay que ir a buscarla. -->
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnEliminar"
+            style="@style/Widget.AppCompat.Button"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginTop="10dp"
+            android:background="@android:color/transparent"
+            android:stateListAnimator="@null"
+            android:text="Eliminar cliente"
+            android:textAllCaps="false"
+            android:textColor="@color/cau_peligro"
+            android:textSize="13sp" />
+
         <!-- "Cerrar" se queda, más discreto: la hoja también se cierra
              arrastrando o tocando fuera, así que ya no necesita el peso de
              un botón, pero quitarlo del todo rompería a quien lo busque. -->

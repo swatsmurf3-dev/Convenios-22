@@ -559,7 +559,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 15-ago-XIV · v214 · el importador falla con mensaje, y XLSX viaja dentro del APK';
+const BUILD_IA = 'build 16-ago-II · v217 · la camara se abre ENCIMA de la hoja: PAX y fotos arreglados';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

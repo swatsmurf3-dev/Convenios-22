@@ -1,0 +1,10 @@
+
+
+# ── Credenciales: NUNCA al repositorio ──
+# El .env de un gestor lleva su contraseña de Firebase. Si cae dentro
+# de la carpeta del repo, el siguiente `subir` lo empuja a GitHub — y
+# de la historia de git no sale fácil. Se importan en Netlify y se
+# borran del teléfono.
+*.env
+.env
+.env.*

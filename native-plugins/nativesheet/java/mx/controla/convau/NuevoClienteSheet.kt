@@ -1,7 +1,13 @@
 package mx.controla.convau
 
 import android.content.DialogInterface
+import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.net.Uri
+import android.provider.MediaStore
+import android.util.Base64
 import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
@@ -22,6 +28,10 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.Spinner
 import android.widget.TextView
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
+import androidx.exifinterface.media.ExifInterface
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
@@ -29,6 +39,8 @@ import com.google.android.material.datepicker.MaterialDatePicker
 import com.google.android.material.snackbar.Snackbar
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
@@ -699,51 +711,174 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
      * sondea esa variable en vez de depender de eso, mismo patrón que
      * LoginSheet.kt ya usa para esperar resultados asíncronos.
      */
-    private fun dispararFotoNativa(callback: (dataUrl: String?, error: String?) -> Unit) {
-        val disparo = """
-            (function(){
-                window.__nuevoClienteFotoRes = null;
-                window.__nuevoClienteFotoErr = null;
-                window.__tomarFotoNativa().then(function(dataUrl){
-                    window.__nuevoClienteFotoRes = dataUrl;
-                }).catch(function(e){
-                    window.__nuevoClienteFotoErr = String((e && e.message) || e || 'error');
-                });
-            })();
-        """.trimIndent()
-        webView?.evaluateJavascript(disparo, null)
-        sondearFotoNativa(callback)
+    /**
+     * ═══════════════════════════════════════════════════════════════
+     * LA CÁMARA LA LANZA ESTA HOJA, NO EL PUENTE
+     * ═══════════════════════════════════════════════════════════════
+     * Antes se pedía la foto llamando a window.__tomarFotoNativa() en el
+     * WebView, que usa el plugin de cámara de Capacitor. Y ese plugin
+     * lanza la Activity de la cámara desde `Plugin.activity`, que apunta
+     * SIEMPRE al MainActivity que aloja el puente — nunca a la pantalla
+     * que está encima.
+     *
+     * Resultado: la cámara se abría DEBAJO de esta hoja. El gestor veía
+     * "Abriendo cámara…" indefinidamente, y al dar atrás aparecía. No
+     * estaba colgada: estaba tapada.
+     *
+     * Es la misma trampa que ya obliga a usar ShellNav.activityVisible()
+     * para abrir hojas. Aquí no basta con eso, porque quien lanza es el
+     * plugin y no nosotros — así que la lanza este fragmento, cuyo
+     * contexto SÍ es el visible.
+     */
+    private var uriFotoPendiente: Uri? = null
+    private var alTenerFoto: ((String?, String?) -> Unit)? = null
+
+    private lateinit var lanzadorCamara: ActivityResultLauncher<Intent>
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // El lanzador se registra en onCreate y NUNCA después: registrarlo
+        // más tarde lanza IllegalStateException, y es de los errores que
+        // solo aparecen al usarlo.
+        lanzadorCamara = registerForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) { resultado ->
+            val uri = uriFotoPendiente
+            uriFotoPendiente = null
+            val cb = alTenerFoto
+            alTenerFoto = null
+            if (resultado.resultCode != android.app.Activity.RESULT_OK || uri == null) {
+                cb?.invoke(null, "cancelado")
+                return@registerForActivityResult
+            }
+            try {
+                val dataUrl = leerComoDataUrl(uri)
+                borrarTemporal(uri)
+                if (dataUrl == null) cb?.invoke(null, "no se pudo leer la foto")
+                else cb?.invoke(dataUrl, null)
+            } catch (e: Throwable) {
+                borrarTemporal(uri)
+                cb?.invoke(null, e.message ?: "error al procesar la foto")
+            }
+        }
     }
 
-    private fun sondearFotoNativa(callback: (dataUrl: String?, error: String?) -> Unit, intentos: Int = 0) {
-        if (!isAdded) return
-        val js = """
-            (function(){
-                return JSON.stringify({resultado: window.__nuevoClienteFotoRes, error: window.__nuevoClienteFotoErr});
-            })();
-        """.trimIndent()
-        webView?.evaluateJavascript(js, ValueCallback { resultado ->
-            if (!isAdded) return@ValueCallback
-            try {
-                val limpio = resultado?.trim('"')?.replace("\\\"", "\"") ?: "{}"
-                val json = JSONObject(limpio)
-                val res = json.optString("resultado", "null")
-                val err = json.optString("error", "null")
-                when {
-                    res != "null" && res.isNotBlank() -> callback(res, null)
-                    err != "null" && err.isNotBlank() -> callback(null, err)
-                    // La cámara puede tardar en abrir + que el gestor tome
-                    // la foto — tope generoso (30s) porque esto depende de
-                    // que una persona real actúe, no solo de la red.
-                    intentos >= 75 -> callback(null, "tardó demasiado")
-                    else -> manejador.postDelayed({ sondearFotoNativa(callback, intentos + 1) }, 400)
-                }
-            } catch (_: Exception) {
-                if (intentos >= 75) callback(null, "error")
-                else manejador.postDelayed({ sondearFotoNativa(callback, intentos + 1) }, 400)
-            }
-        })
+    /** Borra el archivo temporal: la foto vive lo que tarda en leerse. */
+    private fun borrarTemporal(uri: Uri) {
+        try {
+            val nombre = uri.lastPathSegment ?: return
+            File(File(requireContext().cacheDir, "camara"), nombre).delete()
+        } catch (_: Throwable) {}
     }
+
+    // sondearFotoNativa() se eliminó: era el sondeo del resultado que
+    // dejaba window.__tomarFotoNativa() en una variable global de JS.
+    // Ya no hace falta — la cámara la lanza este fragmento y el resultado
+    // llega por el lanzador de actividades, sin sondear nada.
+
+    /**
+     * Abre la cámara ENCIMA de esta hoja.
+     *
+     * El plugin de Capacitor la lanzaba desde `Plugin.activity`, que
+     * apunta siempre al MainActivity del puente — nunca a la pantalla
+     * visible. La cámara se abría DEBAJO: se veía "Abriendo cámara…"
+     * indefinidamente y solo aparecía al dar atrás. No estaba colgada,
+     * estaba tapada.
+     *
+     * La lanza este fragmento, cuyo contexto sí es el de encima.
+     */
+    private fun dispararFotoNativa(callback: (dataUrl: String?, error: String?) -> Unit) {
+        try {
+            val carpeta = File(requireContext().cacheDir, "camara").apply { mkdirs() }
+            val archivo = File(carpeta, "pax_${System.currentTimeMillis()}.jpg")
+            val uri = FileProvider.getUriForFile(
+                requireContext(), "mx.controla.convau.camara", archivo
+            )
+            val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                // Sin este permiso la app de cámara no puede escribir en el
+                // destino y devuelve RESULT_CANCELED sin explicar nada.
+                addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }
+            if (intent.resolveActivity(requireContext().packageManager) == null) {
+                callback(null, "no hay app de cámara")
+                return
+            }
+            uriFotoPendiente = uri
+            alTenerFoto = callback
+            lanzadorCamara.launch(intent)
+        } catch (e: Throwable) {
+            uriFotoPendiente = null
+            alTenerFoto = null
+            callback(null, e.message ?: "no se pudo abrir la cámara")
+        }
+    }
+
+    /**
+     * Lee la foto, la reduce y la devuelve como data URL — el mismo
+     * formato que producía Camera.getPhoto({resultType:'dataUrl'}), para
+     * que el lado de JS no note el cambio.
+     *
+     * 1600px de lado mayor: por debajo, el OCR del ticket de PAX empieza
+     * a perder dígitos; por encima, el base64 se vuelve tan grande que
+     * cruzar el puente al WebView tarda más que tomar la foto.
+     */
+    private fun leerComoDataUrl(uri: Uri): String? {
+        val cr = requireContext().contentResolver
+
+        // Primera pasada: solo medidas, sin cargar los píxeles.
+        val medidas = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, medidas) }
+        val mayor = maxOf(medidas.outWidth, medidas.outHeight)
+        if (mayor <= 0) return null
+
+        var muestra = 1
+        while (mayor / muestra > 1600 * 2) muestra *= 2
+
+        val opciones = BitmapFactory.Options().apply { inSampleSize = muestra }
+        var bmp = cr.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, opciones)
+        } ?: return null
+
+        val lado = maxOf(bmp.width, bmp.height)
+        if (lado > 1600) {
+            val f = 1600f / lado
+            val escalado = Bitmap.createScaledBitmap(
+                bmp, (bmp.width * f).toInt(), (bmp.height * f).toInt(), true
+            )
+            if (escalado !== bmp) { bmp.recycle(); bmp = escalado }
+        }
+
+        // La orientación vive en los metadatos EXIF, no en los píxeles:
+        // sin esto, una foto tomada en vertical llega acostada y el OCR
+        // no reconoce una sola línea.
+        val giro = try {
+            cr.openInputStream(uri)?.use { entrada ->
+                when (ExifInterface(entrada).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL
+                )) {
+                    ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                    ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                    ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                    else -> 0f
+                }
+            } ?: 0f
+        } catch (_: Throwable) { 0f }
+
+        if (giro != 0f) {
+            val m = Matrix().apply { postRotate(giro) }
+            val girado = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+            if (girado !== bmp) { bmp.recycle(); bmp = girado }
+        }
+
+        val salida = ByteArrayOutputStream()
+        // Calidad 80, la misma que pedía Camera.getPhoto.
+        bmp.compress(Bitmap.CompressFormat.JPEG, 80, salida)
+        bmp.recycle()
+        return "data:image/jpeg;base64," +
+            Base64.encodeToString(salida.toByteArray(), Base64.NO_WRAP)
+    }
+
 
     /** Mismos mensajes amigables que fotos-cliente.js ya usa para los
      *  mismos casos — consistencia con lo que el gestor ya conoce. */

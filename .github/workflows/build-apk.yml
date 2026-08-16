@@ -801,6 +801,7 @@ jobs:
           MATERIAL_VERSION = '1.11.0'
           FRAGMENT_VERSION = '1.6.2'
           CORE_VERSION = '1.12.0'
+          EXIF_VERSION = '1.3.7'
           # registerForActivityResult/ActivityResultContracts (selector de
           # archivo nativo del panel Importar clientes) exige AndroidX
           # Activity 1.2.0+.
@@ -882,6 +883,13 @@ jobs:
                   nuevas_deps.append(f'    implementation "androidx.activity:activity-ktx:{ACTIVITY_VERSION}"')
               if 'androidx.core:core-ktx' not in s and 'androidx.core:core:' not in s:
                   nuevas_deps.append(f'    implementation "androidx.core:core-ktx:{CORE_VERSION}"')
+              # ExifInterface: la orientación de una foto vive en sus
+              # metadatos, no en los píxeles. Sin leerla, una foto tomada
+              # en vertical llega acostada y el OCR del ticket de PAX no
+              # reconoce una sola línea. Es un artefacto aparte de
+              # androidx.core, no viene con él.
+              if 'androidx.exifinterface' not in s:
+                  nuevas_deps.append(f'    implementation "androidx.exifinterface:exifinterface:{EXIF_VERSION}"')
               # MapLibre YA NO se agrega: solo lo usaba la pantalla de
               # Ruta, retirada en la v187. Si un build anterior lo dejó
               # escrito en build.gradle, ahí se queda sin usarse — no se
@@ -1435,6 +1443,57 @@ jobs:
       # cualquier Activity de Android. Si el patrón esperado no aparece,
       # el paso se omite sin romper la compilación — mismo criterio que
       # los demás parches de este archivo.
+      # ── FILEPROVIDER PARA LA CÁMARA NATIVA ──────────────────────────
+      # El escáner de PAX abría la cámara a través del plugin de
+      # Capacitor, y ese plugin la lanza desde MainActivity —el que aloja
+      # el puente— que está DETRÁS de la hoja de Nuevo cliente. La cámara
+      # se abría, pero debajo: el gestor veía "Abriendo cámara…" para
+      # siempre y solo aparecía al dar atrás.
+      #
+      # Ahora la lanza la propia hoja, y para eso Android exige entregar
+      # un destino de escritura mediante un FileProvider: pasar un
+      # file:// a otra app lanza FileUriExposedException desde Android 7.
+      - name: Declarar el FileProvider de la cámara
+        run: |
+          mkdir -p android/app/src/main/res/xml
+          cat > android/app/src/main/res/xml/cau_rutas_camara.xml << 'XMLEOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <paths>
+              <!-- Solo la caché privada de la app. La foto vive segundos:
+                   se lee, se convierte y se borra. Nada sale de aquí. -->
+              <cache-path name="camara" path="camara/" />
+          </paths>
+          XMLEOF
+          python3 << 'PYEOF'
+          import xml.etree.ElementTree as ET
+
+          MANIFEST = 'android/app/src/main/AndroidManifest.xml'
+          NS = 'http://schemas.android.com/apk/res/android'
+          ET.register_namespace('android', NS)
+          arbol = ET.parse(MANIFEST)
+          raiz = arbol.getroot()
+          app = raiz.find('application')
+
+          AUT = 'mx.controla.convau.camara'
+          ya = False
+          for p in app.findall('provider'):
+              if p.get('{%s}authorities' % NS) == AUT:
+                  ya = True
+          if ya:
+              print('FileProvider: ya estaba declarado')
+          else:
+              prov = ET.SubElement(app, 'provider')
+              prov.set('{%s}name' % NS, 'androidx.core.content.FileProvider')
+              prov.set('{%s}authorities' % NS, AUT)
+              prov.set('{%s}exported' % NS, 'false')
+              prov.set('{%s}grantUriPermissions' % NS, 'true')
+              meta = ET.SubElement(prov, 'meta-data')
+              meta.set('{%s}name' % NS, 'android.support.FILE_PROVIDER_PATHS')
+              meta.set('{%s}resource' % NS, '@xml/cau_rutas_camara')
+              arbol.write(MANIFEST, encoding='utf-8', xml_declaration=True)
+              print('FileProvider: declarado con autoridad ' + AUT)
+          PYEOF
+
       - name: Declarar CrashReportActivity en el manifest
         run: |
           python3 << 'PYEOF'

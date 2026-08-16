@@ -387,6 +387,38 @@ class ClienteSheet : BottomSheetDialogFragment() {
             onAccion?.invoke("compartir", clienteId, emptyMap())
             dismiss()
         }
+        // ═══ ELIMINAR — CON CONFIRMACIÓN NATIVA ═══
+        //
+        // La confirmación se pregunta AQUÍ, en Kotlin, y no en JS.
+        //
+        // eliminarCliente() en JS usa confirm(), y confirm() es un
+        // diálogo del navegador: sale dentro del WebView, que está
+        // DEBAJO de esta hoja. El gestor no lo vería nunca — y el
+        // borrado se quedaría esperando una respuesta que nadie puede
+        // dar. Es la misma trampa que hace que el menú ⋮ de Cartera no
+        // haga nada.
+        //
+        // Así que se pregunta con un diálogo nativo y solo se avisa a JS
+        // cuando ya está confirmado. JS borra sin volver a preguntar.
+        view.findViewById<Button>(R.id.btnEliminar).setOnClickListener {
+            // android.app.AlertDialog, no el de Material: es el que ya usan
+            // NativeSheetPlugin y NuevoClienteSheet en este mismo proyecto
+            // y el que está probado contra Theme.ConvAU. Mezclar
+            // generaciones de diálogo es donde viven los cierres raros.
+            AlertDialog.Builder(requireContext())
+                .setTitle("¿Eliminar a $nombre?")
+                .setMessage(
+                    "Se borra el cliente y todo su historial de pagos. " +
+                        "No se puede deshacer."
+                )
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Eliminar") { _, _ ->
+                    onAccion?.invoke("eliminar", clienteId, emptyMap())
+                    dismiss()
+                }
+                .show()
+        }
+
         view.findViewById<Button>(R.id.btnEditar).setOnClickListener {
             onAccion?.invoke("editar", clienteId, emptyMap())
             dismiss()
