@@ -128,19 +128,10 @@ class AgendaSheet : AppCompatActivity() {
 
         findViewById<MaterialToolbar>(R.id.agToolbar).setNavigationOnClickListener { finish() }
 
-        // El menú nativo. Antes vivía en el HTML y cualquier pantalla
-        // nativa lo tapaba — ver el comentario largo en ShellNav.kt.
-        findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.agToolbar)
-            .setOnMenuItemClickListener { item ->
-                if (item.itemId == R.id.agAccHistorial) {
-                    AgendaSheetPlugin.emitirEvento("accionAgenda", JSObject().apply {
-                        put("clave", "rutas")
-                    })
-                    true
-                } else {
-                    false
-                }
-            }
+        // El menú ⋮ de esta pantalla se retiró: su única opción era
+        // "Historial de rutas", que se fue con la pantalla de Ruta en la
+        // v187. Un botón de menú que abre un desplegable vacío es peor
+        // que no tener botón — invita a tocarlo y no hace nada.
 
         ShellNav.instalar(this, ShellNav.TAB_AGENDA, true)
 

@@ -158,7 +158,9 @@ class HoySheet : AppCompatActivity() {
         toolbar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 R.id.hyAccMes -> { emitirSimple("hoyVerMes"); true }
-                R.id.hyAccHistorial -> { emitirSimple("hoyHistorialRutas"); true }
+                // "Historial de rutas" se retiró con la pantalla de Ruta
+                // (v187): el id ya no existe en el menú, y citarlo aquí
+                // no compilaría.
                 else -> false
             }
         }

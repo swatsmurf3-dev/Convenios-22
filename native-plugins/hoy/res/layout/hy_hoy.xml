@@ -333,6 +333,7 @@
                 app:title="Hoy"
                 app:titleTextColor="@color/cau_on_surface"
                 app:menu="@menu/hy_menu_hoy"
+                app:popupTheme="@style/ThemeOverlay.ConvAU.Popup"
                 android:background="@android:color/transparent" />
         </com.google.android.material.appbar.CollapsingToolbarLayout>
 

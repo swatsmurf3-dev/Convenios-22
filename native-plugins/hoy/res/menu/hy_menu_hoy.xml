@@ -18,8 +18,9 @@
         android:id="@+id/hyAccMes"
         android:title="Ver el mes"
         app:showAsAction="never" />
-    <item
-        android:id="@+id/hyAccHistorial"
-        android:title="Historial de rutas"
-        app:showAsAction="never" />
+
+    <!-- "Historial de rutas" se retiró: la pantalla de Ruta murió en la
+         v187 y ya no se generan rutas nuevas. El nodo `rutas` de Firebase
+         sigue ahí con las viejas, pero ofrecer una opción que solo mira
+         un archivo muerto ocupa sitio y confunde. -->
 </menu>

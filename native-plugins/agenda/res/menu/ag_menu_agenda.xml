@@ -6,8 +6,6 @@
 -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
-    <item
-        android:id="@+id/agAccHistorial"
-        android:title="Historial de rutas"
-        app:showAsAction="never" />
+
+    <!-- "Historial de rutas" retirado con la pantalla de Ruta (v187). -->
 </menu>

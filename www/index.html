@@ -6905,6 +6905,11 @@ function _abrirHoyNativaSiCorresponde(){
     // destino: se mira una fecha lejana y se cierra. Por eso ya no
     // tiene pestaña propia.
     HS.addListener('hoyVerMes', ()=>{ _abrirAgendaNativaSiCorresponde(); });
+    // 'hoyHistorialRutas' ya no se emite: la opción se retiró del menú de
+    // Hoy con la pantalla de Ruta. El oyente se queda porque el panel de
+    // rutas sigue existiendo y aún se alcanza desde Ajustes — si algún
+    // día se decide enterrar también ese archivo, este es el hilo del
+    // que tirar.
     HS.addListener('hoyHistorialRutas', ()=>{ _ajAbrirPanel('rutas'); });
 
     HS.addListener('hoyCerrada', ()=>{

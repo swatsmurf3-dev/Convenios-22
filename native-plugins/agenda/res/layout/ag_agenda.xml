@@ -212,7 +212,6 @@
 
             <com.google.android.material.appbar.MaterialToolbar
                 android:id="@+id/agToolbar"
-                app:menu="@menu/ag_menu_agenda"
                 android:layout_width="match_parent"
                 android:layout_height="?attr/actionBarSize"
                 app:layout_collapseMode="pin"

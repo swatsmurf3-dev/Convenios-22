@@ -98,6 +98,20 @@
              mismo pixel se pelean. -->
         <item name="elevationOverlayEnabled">false</item>
 
+        <!-- ══ EL MENÚ ⋮ SE VE ═══════════════════════════════════
+             Sin esto, el menú desplegable de la barra salía como un
+             recuadro VACÍO: el fondo se pintaba, pero el texto usaba el
+             color por defecto de la plataforma —oscuro, pensado para
+             temas claros— sobre nuestro fondo oscuro. Se podía tocar y
+             funcionaba; simplemente no se leía qué decía cada opción.
+             Pasaba en las tres barras con menú: Cartera, Hoy y Agenda.
+
+             Es el mismo tipo de fallo que los desplegables de zona y día
+             de pago: componentes que traen su propio color en vez de
+             tomarlo del tema. -->
+        <item name="android:textColorPrimary">@color/cau_on_surface</item>
+        <item name="android:textColorSecondary">@color/cau_on_surface_muted</item>
+
         <item name="colorOutline">@color/cau_outline</item>
         <item name="colorOutlineVariant">@color/cau_outline_variant</item>
 
@@ -210,6 +224,22 @@
         <item name="colorOnSurface">@color/cau_on_surface</item>
         <item name="colorSecondary">@color/cau_primary</item>
         <item name="android:colorBackground">@color/cau_surface</item>
+    </style>
+
+    <!-- ══ EL MENÚ ⋮ SE VE ═══════════════════════════════════════
+         Un ThemeOverlay con parent="" — SIN heredar de nada.
+
+         Lo obvio sería heredar de Widget.Material3.PopupMenu, pero no
+         puedo comprobar que ese estilo exista en Material 1.11.0 sin
+         compilar, y un padre inexistente tumba el build entero. Un
+         overlay vacío que solo fija tres colores no puede fallar por eso:
+         parent="" siempre es válido.
+
+         Se aplica con app:popupTheme en cada barra. -->
+    <style name="ThemeOverlay.ConvAU.Popup" parent="">
+        <item name="android:colorBackground">@color/cau_surface_container_high</item>
+        <item name="android:textColorPrimary">@color/cau_on_surface</item>
+        <item name="android:textColorSecondary">@color/cau_on_surface_muted</item>
     </style>
 
 </resources>

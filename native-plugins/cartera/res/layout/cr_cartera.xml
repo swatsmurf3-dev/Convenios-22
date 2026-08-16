@@ -61,6 +61,7 @@
                 android:layout_height="?attr/actionBarSize"
                 android:background="@android:color/transparent"
                 app:menu="@menu/cr_menu_cartera"
+                app:popupTheme="@style/ThemeOverlay.ConvAU.Popup"
                 app:title="Cartera"
                 app:titleTextAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
                 app:titleTextColor="@color/cau_on_surface"
