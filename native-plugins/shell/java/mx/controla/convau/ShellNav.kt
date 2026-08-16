@@ -190,19 +190,85 @@ object ShellNav {
         return true
     }
 
+    /** Pantallas nuestras que están vivas ahora mismo. */
+    private val pantallasVivas =
+        java.util.Collections.synchronizedList(
+            mutableListOf<java.lang.ref.WeakReference<Activity>>()
+        )
+
+    /**
+     * ¿Esta Activity es la que el gestor está viendo?
+     *
+     * Sirve para decidir si el MainActivity vale como respaldo al colgar
+     * una hoja. Si hay OTRA pantalla nuestra viva, la de abajo NO puede
+     * recibir hojas: quedarían invisibles detrás de ella, que es
+     * exactamente cómo se acumulaban las fichas.
+     */
+    fun esLaDeArriba(act: Activity): Boolean {
+        val marcada = refActividadVisible?.get()
+        if (marcada != null) return marcada === act
+        // Nadie marcado todavía: solo vale si no hay otra pantalla viva.
+        synchronized(pantallasVivas) {
+            for (ref in pantallasVivas) {
+                val a = ref.get() ?: continue
+                if (a !== act && !a.isFinishing && !a.isDestroyed) return false
+            }
+        }
+        return true
+    }
+
+    /**
+     * Dónde se mostró por última vez cada hoja.
+     *
+     * Referencia DÉBIL: si esa Activity se destruye, esto no la retiene.
+     */
+    private val ultimoGestor =
+        HashMap<String, java.lang.ref.WeakReference<androidx.fragment.app.FragmentManager>>()
+
     fun mostrarUnaSola(
         fm: androidx.fragment.app.FragmentManager,
         etiqueta: String,
         hoja: androidx.fragment.app.DialogFragment,
     ) {
         if (fm.isStateSaved || fm.isDestroyed) return
+
+        // ═══ SE DESCARTA LA ANTERIOR ESTÉ DONDE ESTÉ ═══
+        //
+        // Antes solo se miraba el gestor de fragmentos que llega por
+        // parámetro. Pero cada Activity tiene el SUYO, así que una ficha
+        // abierta sobre otra pantalla quedaba intacta.
+        //
+        // El caso que lo provocaba: si activityVisible() devuelve null
+        // —la ventana entre que una Activity se destruye y la siguiente
+        // se reanuda— actividadDestino() cae al respaldo, MainActivity. Y
+        // MainActivity está DEBAJO de todo y nunca se cierra, así que esa
+        // ficha se quedaba ahí para siempre. La siguiente vez se miraba
+        // el gestor de Cartera o de Hoy y no se la veía.
+        //
+        // Ahora se recuerda dónde se mostró y se descarta ahí también.
+        // Por eso el problema era solo de las FICHAS: son las únicas que
+        // se abren desde cualquier pantalla.
+        val previo = ultimoGestor[etiqueta]?.get()
+        if (previo != null && previo !== fm && !previo.isDestroyed && !previo.isStateSaved) {
+            (previo.findFragmentByTag(etiqueta) as? androidx.fragment.app.DialogFragment)
+                ?.let { vieja ->
+                    if (vieja.isAdded) {
+                        try { vieja.dismissAllowingStateLoss() } catch (_: Throwable) {}
+                    }
+                }
+        }
+
         (fm.findFragmentByTag(etiqueta) as? androidx.fragment.app.DialogFragment)
             ?.let { previa ->
                 if (previa.isAdded) {
                     try { previa.dismissAllowingStateLoss() } catch (_: Throwable) {}
                 }
             }
-        try { hoja.show(fm, etiqueta) } catch (_: Throwable) {}
+
+        try {
+            hoja.show(fm, etiqueta)
+            ultimoGestor[etiqueta] = java.lang.ref.WeakReference(fm)
+        } catch (_: Throwable) {}
     }
 
     fun seguirActividades(activity: Activity) {
@@ -216,6 +282,9 @@ object ShellNav {
                 }
 
                 override fun onActivityDestroyed(a: Activity) {
+                    synchronized(pantallasVivas) {
+                        pantallasVivas.removeAll { it.get() == null || it.get() === a }
+                    }
                     // Si la que muere era la marcada, se suelta: dejar
                     // apuntando a una pantalla destruida haría que
                     // activityVisible() devolviera null y todo cayera al
@@ -224,7 +293,14 @@ object ShellNav {
                 }
 
                 override fun onActivityCreated(a: Activity, b: android.os.Bundle?) {}
-                override fun onActivityStarted(a: Activity) {}
+                override fun onActivityStarted(a: Activity) {
+                    // Se anota como viva: así se puede saber si el
+                    // MainActivity está tapado por alguna pantalla.
+                    synchronized(pantallasVivas) {
+                        pantallasVivas.removeAll { it.get() == null || it.get() === a }
+                        pantallasVivas.add(java.lang.ref.WeakReference(a))
+                    }
+                }
                 override fun onActivityPaused(a: Activity) {}
                 override fun onActivityStopped(a: Activity) {}
                 override fun onActivitySaveInstanceState(a: Activity, o: android.os.Bundle) {}

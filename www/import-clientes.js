@@ -829,3 +829,105 @@ window._impEstadoPanel = function(){
     reciboClientes: recibo ? recibo.clientes : [],
   };
 };
+
+/* ═══════════════════════════════════════════════════════════════════
+ * RELLENAR DOMICILIOS DE CLIENTES QUE YA EXISTEN
+ * ═══════════════════════════════════════════════════════════════════
+ *
+ * El importador guarda `domicilio: ''` aunque el Excel lo traiga. Los
+ * clientes que entraron así se quedaron sin dirección, y el listado sí
+ * la tenía — en el archivo de la semana 34, 82 de 567 filas.
+ *
+ * Esto la rellena. Es la ÚNICA función del proyecto que escribe sobre
+ * clientes que ya existen, así que va con cuatro candados:
+ *
+ *   1. SOLO rellena si el domicilio está VACÍO. Nunca pisa lo que el
+ *      gestor escribió: él estuvo parado en la puerta y el Excel no.
+ *
+ *   2. SOLO toca el campo `domicilio`. Se usa update() con una ruta por
+ *      campo, no set() sobre el cliente — set() borraría todo lo demás,
+ *      incluido el historial de pagos.
+ *
+ *   3. ENSEÑA antes de escribir. Devuelve la lista de qué va a cambiar
+ *      y no toca nada hasta que se confirma. Una escritura sobre datos
+ *      vivos que no se puede revisar antes no debería existir.
+ *
+ *   4. EN UNA SOLA LLAMADA. La lección de los 347 clientes: cada
+ *      escritura suelta dispara el escucha onValue, que baja la cartera
+ *      entera y repinta todo. Con update() multi-ruta son 82 cambios en
+ *      un viaje, y un solo repintado.
+ */
+
+/** Qué se rellenaría. NO escribe nada. */
+window._impPrevisualizarDomicilios = function(base64){
+  if(typeof XLSX === 'undefined') return {ok:false, mensaje:'Falta la librería de Excel.'};
+  let clientesExcel;
+  try{
+    const wb = XLSX.read(base64, {type:'base64', cellDates:true});
+    const leido = _impLeerWorkbook(wb);
+    if(leido.mapa.faltantes.length){
+      return {ok:false, mensaje:'Al Excel le faltan columnas: '+leido.mapa.faltantes.join(', ')};
+    }
+    clientesExcel = leido.clientes;
+  }catch(e){
+    console.error('[ConvAU domicilios] leyendo Excel', e);
+    return {ok:false, mensaje:'No se pudo leer el archivo.'};
+  }
+
+  // Del Excel: número -> domicilio, solo los que traen algo.
+  const delExcel = new Map();
+  for(const c of clientesExcel){
+    const dom = String(c.domicilio||'').trim();
+    const num = String(c.numCliente||'').trim();
+    if(dom && num) delExcel.set(num, dom);
+  }
+
+  const cartera = window.getList ? window.getList() : [];
+  const cambios = [], yaTienen = [], sinDato = [];
+  for(const cli of cartera){
+    const num = String(cli.numCliente||'').trim();
+    const dom = delExcel.get(num);
+    if(!dom){ sinDato.push(cli); continue; }
+    if(String(cli.domicilio||'').trim()){ yaTienen.push(cli); continue; }
+    cambios.push({clave: cli._k, nombre: cli.nombre, numCliente: num, domicilio: dom});
+  }
+  return {
+    ok: true,
+    cambios,
+    resumen: {
+      enExcel: delExcel.size,
+      seRellenan: cambios.length,
+      yaTenian: yaTienen.length,
+      sinDatoEnExcel: sinDato.length,
+    }
+  };
+};
+
+/** Escribe lo que devolvió la previsualización. Nada más. */
+window._impAplicarDomicilios = async function(cambios){
+  if(!Array.isArray(cambios) || !cambios.length){
+    return {ok:false, mensaje:'No hay nada que rellenar.'};
+  }
+  // Una ruta RELATIVA A CREF por cada campo: así NINGÚN otro dato del
+  // cliente se toca. Es la misma forma que usa el importador para sus
+  // tandas —window.update(window.CREF, cambios)— pero con rutas de dos
+  // niveles: "claveDelCliente/domicilio".
+  //
+  // Con set() sobre el cliente se borraría todo lo demás, historial de
+  // pagos incluido. Con update() y esta ruta, solo existe ese campo.
+  const parche = {};
+  for(const c of cambios){
+    if(!c || !c.clave) continue;
+    parche[c.clave + '/domicilio'] = String(c.domicilio||'');
+  }
+  const n = Object.keys(parche).length;
+  if(!n) return {ok:false, mensaje:'No hay nada que rellenar.'};
+  try{
+    // UNA sola llamada: 82 cambios en un viaje y un solo repintado.
+    await window.update(window.CREF, parche);
+    return {ok:true, mensaje:'Listo: '+n+' domicilio(s) rellenados.'};
+  }catch(e){
+    console.error('[ConvAU domicilios] escribiendo', e);
+    return {ok:false, mensaje:'No se pudo guardar: '+String((e && (e.code||e.message))||'error')};
+  }
+};

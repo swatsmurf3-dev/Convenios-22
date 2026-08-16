@@ -246,7 +246,19 @@ class AjustesPanelSheet : AppCompatActivity() {
         // pide nada a JS, abre el selector nativo directo. JS se entera del
         // resultado por el evento nuevo "impArchivoLeido", ver
         // leerArchivoYEmitir() más abajo.
-        if (clave == "impElegirArchivo") {
+        // Dos claves, el mismo selector: importar clientes nuevos y
+        // rellenar domicilios de los que YA existen usan el mismo archivo.
+        // Cuál de las dos cosas se hace lo decide JS con una bandera; aquí
+        // solo se abre el selector.
+        if (clave == "impElegirArchivo" || clave == "impDomiciliosElegir") {
+            if (clave == "impDomiciliosElegir") {
+                // Se avisa a JS ANTES de abrir, para que marque el modo:
+                // cuando el archivo vuelva, ya sabrá qué hacer con él.
+                AjustesSheetPlugin.emitirEvento("ajAccion", JSObject().apply {
+                    put("clave", "impDomiciliosModo")
+                    put("valor", "")
+                })
+            }
             selectorArchivo.launch(arrayOf(
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", // .xlsx
                 "application/vnd.ms-excel",                                          // .xls

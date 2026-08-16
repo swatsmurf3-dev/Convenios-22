@@ -75,7 +75,33 @@ class NativeSheetPlugin : Plugin() {
      * La Activity donde debe abrirse cualquier hoja nueva. Ver el
      * comentario largo de la clase y el de ShellNav.kt para el porqué.
      */
-    private fun actividadDestino(): Activity? = ShellNav.activityVisible() ?: activity
+    /**
+     * A qué pantalla se le cuelga una hoja.
+     *
+     * ═══ EL RESPALDO ERA EL PROBLEMA ═══
+     * `?: activity` cae al MainActivity que aloja el puente, y ése está
+     * DEBAJO de todas las pantallas nativas y nunca se cierra. Una hoja
+     * mostrada ahí queda invisible y permanente.
+     *
+     * Pasaba en la ventana entre que una Activity se destruye y la
+     * siguiente se reanuda: activityVisible() devuelve null un instante,
+     * y justo ahí caía al respaldo.
+     *
+     * Ahora ese respaldo solo se usa si el MainActivity es de verdad lo
+     * que se está viendo. Si hay una pantalla nativa encima pero todavía
+     * no se ha marcado como visible, se devuelve null y la llamada se
+     * rechaza con un mensaje: el gestor vuelve a tocar y ya funciona.
+     * Mejor pedir un segundo toque que dejar una ficha fantasma.
+     */
+    private fun actividadDestino(): Activity? {
+        val visible = ShellNav.activityVisible()
+        if (visible != null) return visible
+        val base = activity ?: return null
+        // ¿El MainActivity está de verdad al frente? Si no lo está, no se
+        // le cuelga nada.
+        return if (!base.isFinishing && !base.isDestroyed && ShellNav.esLaDeArriba(base)) base
+               else null
+    }
 
     @PluginMethod
     fun mostrarCliente(call: PluginCall) {

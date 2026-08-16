@@ -4884,9 +4884,17 @@ function mostrarAlertaDuplicado(dups, onConfirm){
   const NS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NativeSheet;
   if(NS){
     _prepararListenerDuplicados(NS);
-    NS.mostrarDuplicados({
+    // Un aviso de duplicados que no abre se pierde en silencio, y existe
+    // para no dar de alta dos veces al mismo cliente.
+    const pDup = NS.mostrarDuplicados({
       dupsJson: JSON.stringify(dups.map(c=>({nombre:c.nombre||'',telefono:c.telefono||'',zona:c.zona||'',numCliente:c.numCliente||''})))
     });
+    if(pDup && typeof pDup.catch === 'function'){
+      pDup.catch(e=>{
+        console.error('[ConvAU duplicados] la hoja nativa no abrió', e);
+        alert('Hay '+dups.length+' cliente(s) que podrían estar duplicados, pero no se pudo abrir el aviso. Revísalos en Cartera.');
+      });
+    }
     return;
   }
   const body = document.getElementById('dup-body');
@@ -5409,7 +5417,34 @@ window.openModal=async function(k){
       await NS.mostrarCliente(datosFicha);
       return;
     } catch (e) {
-      console.error('[ConvAU ficha] la hoja nativa no abrió, se usa el modal HTML', e);
+      // ═══ NO SE CAE AL MODAL HTML. NUNCA, EN MODO NATIVO. ═══
+      //
+      // Aquí estaba la causa que sobrevivió a cinco correcciones.
+      //
+      // Si mostrarCliente rechaza —la Activity no está lista, o Android
+      // ya guardó su estado— el código seguía de largo y abría el modal
+      // HTML de siempre. Pero ese modal vive DENTRO del WebView, y el
+      // WebView está DEBAJO de todas las pantallas nativas.
+      //
+      // O sea: se abría una ficha que el gestor no puede ver, y se
+      // quedaba abierta. El manejador del botón atrás cierra los modales
+      // de UNO EN UNO, con return en cada paso — por eso había que dar
+      // atrás varias veces para "cerrar todo lo que estaba al fondo".
+      //
+      // Yo llevaba cinco entregas arreglando la hoja NATIVA mientras el
+      // problema lo creaba su respaldo.
+      //
+      // El respaldo tenía sentido cuando el piloto nativo aún no estaba
+      // compilado. Ahora que existe, caer a él no es degradar con
+      // elegancia: es abrir algo invisible. Mejor decirlo y no abrir
+      // nada — el gestor vuelve a tocar y a la segunda funciona.
+      console.error('[ConvAU ficha] la hoja nativa no abrió', e);
+      const msg = (e && (e.message || e)) ? String(e.message || e) : '';
+      alert(/estado/i.test(msg)
+        ? 'La app estaba ocupada un instante. Toca el cliente otra vez.'
+        : 'No se pudo abrir la ficha. Toca el cliente otra vez.');
+      window._mk = null;
+      return;
     }
   }
 
@@ -6052,13 +6087,26 @@ window.openEditModal=function(k){
     window._abrirEditModalHTML(k);
     document.getElementById('edit-overlay').classList.add('hidden');
     _prepararListenersEditarCliente(NS);
-    NS.mostrarEditarCliente({
+    // Si la hoja rechaza —Activity no lista, estado ya guardado— hay que
+    // decirlo. Sin catch, el modal HTML ya se ocultó dos líneas arriba, la
+    // nativa no abre, y tocar "Editar" simplemente NO HACE NADA: ni aviso
+    // ni pista.
+    //
+    // No se cae al modal HTML a propósito: vive dentro del WebView, debajo
+    // de las pantallas nativas — es el fallo que dejaba fichas al fondo.
+    const pEd = NS.mostrarEditarCliente({
       clienteId:k, nombre:c.nombre||'', telefono:c.telefono||'', tipo:c.tipo||'convenio',
       deuda:String(c.deudaTotal??''), inicial:String(c.pagoInicial??0), npagos:String(c.numeroPagos??''),
       cuota:String(c.cuotaSemanal??''), fecha:c.fechaInicio||'', diaPago:c.diaPago||'Lunes',
       zona:c.zona||'', domicilio:c.domicilio||'', notas:c.notas||'',
       zonasJson: JSON.stringify(Array.isArray(ZONAS)?ZONAS:[])
     });
+    if(pEd && typeof pEd.catch === 'function'){
+      pEd.catch(e=>{
+        console.error('[ConvAU editar] la hoja nativa no abrió', e);
+        alert('No se pudo abrir la edición. Inténtalo otra vez.');
+      });
+    }
     return;
   }
   window._abrirEditModalHTML(k);
@@ -6925,7 +6973,7 @@ function _abrirHoyNativaSiCorresponde(){
   _hoyNativaPedida=true;
   // Si la Activity ya está abierta, mostrarHoy() del lado Kotlin
   // repinta en vez de apilar otra encima — ver HoySheetPlugin.kt.
-  HS.mostrarHoy(_hoyContratoNativo());
+  _siNoAbre(HS.mostrarHoy(_hoyContratoNativo()), 'la pantalla de Hoy');
 }
 
 /** Se llama al llegar los primeros datos de Firebase, no solo al tocar la pestaña. */
@@ -6948,6 +6996,9 @@ function _abrirHoyNativaSiCorresponde(){
 // apertura automática del arranque y ocurre UNA sola vez por sesión.
 // Después de eso, Hoy solo se abre si la pides tú.
 function _abrirHoyNativaAlArrancar(){
+  // Si quedó algún modal HTML abierto detrás, se cierra ahora.
+  try{ window._cerrarModalesHtmlColgados(); }catch(_){}
+
   if(_hoyArranqueHecho) return;
   if(!_hoyEsNativa()) return;
   const activa = document.querySelector('.view.active');
@@ -7734,7 +7785,7 @@ function _msgAbrirNativa(destino, proposito){
   }
 
   _msgAbierta=true;
-  MS.mostrarMensaje(_msgContrato());
+  _siNoAbre(MS.mostrarMensaje(_msgContrato()), 'la pantalla de Mensajes');
   return true;
 }
 
@@ -8707,6 +8758,35 @@ function _ajCamposImportar(v){
     }
   }
 
+  // ── RELLENAR DOMICILIOS DE LOS YA IMPORTADOS ──────────────────
+  const sinDom = (window.getList ? window.getList() : [])
+    .filter(c => !String(c.domicilio||'').trim()).length;
+
+  if(_impDomiciliosPrevia && _impDomiciliosPrevia.ok){
+    // Nada se ha escrito todavía: esto enseña QUÉ cambiaría y espera.
+    const pr = _impDomiciliosPrevia, rs = pr.resumen;
+    if(pr.cambios.length){
+      campos.push({tipo:'nota', texto:
+        'Listos para rellenar: '+rs.seRellenan+' domicilio(s). Se respetan los '+
+        rs.yaTenian+' que ya tenían uno escrito, y '+rs.sinDatoEnExcel+
+        ' cliente(s) no vienen en este Excel.'});
+      campos.push({tipo:'chips', clave:'impDomPrevia', etiqueta:'Se rellenarán',
+        opciones: pr.cambios.slice(0,40).map(c=>({v:c.clave, l:c.nombre}))});
+      campos.push({tipo:'boton', clave:'impDomiciliosAplicar', estilo:'primario',
+        texto:'Rellenar '+rs.seRellenan+' domicilio(s)',
+        confirmar:'¿Escribir el domicilio de '+rs.seRellenan+' cliente(s)? Solo se toca ese campo, y solo en los que lo tienen vacío.'});
+    }else{
+      campos.push({tipo:'nota', texto:
+        'No hay nada que rellenar: de los '+rs.enExcel+' domicilios del Excel, ninguno corresponde a un cliente tuyo que lo tenga vacío.'});
+    }
+    campos.push({tipo:'boton', clave:'impDomiciliosCancelar', texto:'Cancelar', estilo:'secundario'});
+  }else if(sinDom > 0){
+    campos.push({tipo:'nota', texto:
+      'Tienes '+sinDom+' cliente(s) sin domicilio. Si el Excel lo trae, se puede rellenar desde ahí — solo los que estén VACÍOS, nunca se pisa lo que escribiste tú.'});
+    campos.push({tipo:'boton', clave:'impDomiciliosElegir', estilo:'secundario',
+      texto:'Rellenar domicilios desde un Excel'});
+  }
+
   if(st.pruebaConteo>0){
     campos.push({tipo:'nota', texto:'Ya tienes clientes en modo prueba. Puedes exportarlos para revisar, borrarlos, o aplicarlos a tu cartera real cuando confíes en el resultado.'});
     campos.push({tipo:'boton', clave:'impExportar', texto:'Exportar prueba a Excel', estilo:'secundario'});
@@ -8787,7 +8867,7 @@ function _ajAbrirPanel(panel){
     }
   }
   if(panel==='envio' && window._smsPrepararNativo) window._smsPrepararNativo();
-  AJ.mostrarPanel(_ajContratoPanel(panel, null));
+  _siNoAbre(AJ.mostrarPanel(_ajContratoPanel(panel, null)), 'ese panel de Ajustes');
   if(panel==='rutas') _ajCargarRutas();
   if(panel==='permisos') _ajCargarFirebaseDiag();
 }
@@ -9282,6 +9362,45 @@ function _ajFilaTocada(clave){
 // por el evento "impArchivoLeido" que se conecta más abajo junto a
 // ajFila/ajAccion/ajVolver. ──
 
+/**
+ * ═══ RELLENAR DOMICILIOS DE CLIENTES QUE YA EXISTEN ═══
+ *
+ * El mismo botón "Elegir archivo Excel" sirve para dos cosas: importar
+ * clientes nuevos o rellenar domicilios. Lo que decide cuál es esta
+ * bandera, puesta justo antes de abrir el selector.
+ *
+ * Se reutiliza el selector que ya existe en vez de añadir otro: es el
+ * mismo archivo y el mismo camino, y un segundo selector sería un
+ * segundo sitio donde equivocarse.
+ */
+let _impModoDomicilios = false;
+let _impDomiciliosPrevia = null;
+
+/** Escribe lo previsualizado. No recalcula: usa exactamente lo que se enseñó. */
+async function _ajImpDomiciliosAplicar(){
+  const pr = _impDomiciliosPrevia;
+  if(!pr || !pr.ok || !pr.cambios.length){
+    _ajDecir('No hay nada previsualizado. Vuelve a elegir el Excel.','aviso');
+    _ajActualizarPanel(null); return;
+  }
+  _ajDecir('Rellenando '+pr.cambios.length+' domicilio(s)…','');
+  let r;
+  try{
+    r = window._impAplicarDomicilios
+      ? await window._impAplicarDomicilios(pr.cambios)
+      : {ok:false, mensaje:'El módulo del importador no cargó.'};
+  }catch(e){
+    console.error('[ConvAU domicilios]', e);
+    r = {ok:false, mensaje:'Falló al guardar: '+((e&&e.message)||'error')};
+  }
+  // La previsualización se descarta pase lo que pase: si salió bien ya no
+  // aplica, y si falló hay que releer el Excel — la cartera pudo cambiar
+  // entre medias y escribir sobre una lista vieja sería peor.
+  _impDomiciliosPrevia = null;
+  _ajDecir(r.mensaje, r.ok ? 'ok' : 'error');
+  _ajActualizarPanel(null);
+}
+
 async function _ajImpArchivoLeido(base64, nombre, error){
   // ═══ EL PANEL SIEMPRE RECIBE UNA RESPUESTA ═══
   //
@@ -9301,6 +9420,33 @@ async function _ajImpArchivoLeido(base64, nombre, error){
   //
   // Ahora se comprueba antes, se atrapa después, y pase lo que pase el
   // panel recibe un mensaje que dice qué falta.
+  // Si veníamos a rellenar domicilios, el archivo no se importa: se
+  // previsualiza. Y la bandera se baja SIEMPRE, pase lo que pase, o el
+  // siguiente Excel que elija el gestor tampoco se importaría.
+  if(_impModoDomicilios){
+    _impModoDomicilios = false;
+    if(error){ _ajDecir(error,'error'); _ajActualizarPanel(null); return; }
+    if(!base64){ _ajDecir('No se eligió ningún archivo.','aviso'); _ajActualizarPanel(null); return; }
+    let p;
+    try{
+      p = window._impPrevisualizarDomicilios
+        ? window._impPrevisualizarDomicilios(base64)
+        : {ok:false, mensaje:'El módulo del importador no cargó.'};
+    }catch(e){
+      console.error('[ConvAU domicilios]', e);
+      p = {ok:false, mensaje:'Falló al leer el archivo: '+((e&&e.message)||'error')};
+    }
+    if(!p.ok){ _impDomiciliosPrevia=null; _ajDecir(p.mensaje,'error'); _ajActualizarPanel(null); return; }
+    _impDomiciliosPrevia = p;
+    const rs = p.resumen;
+    _ajDecir(
+      'Del Excel: '+rs.enExcel+' con domicilio. Se rellenarían '+rs.seRellenan+
+      '. Ya tenían: '+rs.yaTenian+' (no se tocan). Sin dato: '+rs.sinDatoEnExcel+'.',
+      rs.seRellenan ? 'ok' : 'aviso');
+    _ajActualizarPanel(null);
+    return;
+  }
+
   let r;
   try{
     if(typeof XLSX === 'undefined'){
@@ -9437,6 +9583,20 @@ function _ajAccion(clave, valor, v){
     case 'impAplicarReal':   _ajImpAplicarReal(); return;
     case 'impBorrarPrueba':  _ajImpBorrarPrueba(); return;
     case 'impDeshacerUltima': _ajImpDeshacerUltima(); return;
+    case 'impDomiciliosModo':
+      // Kotlin avisa que va a abrir el selector para rellenar domicilios.
+      _impModoDomicilios = true;
+      _impDomiciliosPrevia = null;
+      return;
+    // 'impDomiciliosElegir' NO llega aquí: Kotlin intercepta esa clave
+    // antes de mandarla a JS y abre el selector él mismo, igual que hace
+    // con 'impElegirArchivo'. Lo único que hace JS es marcar el modo, y
+    // eso pasa en el propio botón (ver _ajCamposImportar).
+
+    case 'impDomiciliosAplicar': _ajImpDomiciliosAplicar(); return;
+    case 'impDomiciliosCancelar':
+      _impDomiciliosPrevia = null; _ajDecir('','');
+      _ajActualizarPanel(null); return;
   }
 }
 
@@ -9858,7 +10018,60 @@ window._actualizarCarteraNativa = function(){
   });
 };
 
+/**
+ * Cierra los modales HTML que hubieran quedado abiertos.
+ *
+ * En modo nativo el WebView vive DEBAJO de las pantallas, así que un
+ * modal abierto ahí es invisible pero real: ocupa un toque del botón
+ * atrás, que los cierra de uno en uno.
+ *
+ * Ya no deberían abrirse —la ficha dejó de caer al respaldo HTML— pero
+ * los que quedaron de versiones anteriores siguen ahí hasta que alguien
+ * los cierre. Esto se llama al abrir cualquier pantalla nativa: si no
+ * hay nada abierto no hace nada, y si lo hay, lo limpia sin que el
+ * gestor tenga que descubrirlo a base de dar atrás.
+ */
+/**
+ * Avisa si una pantalla nativa no llegó a abrirse.
+ *
+ * Los métodos de un plugin de Capacitor devuelven una Promise. Si
+ * rechazan y nadie escucha, la pantalla simplemente NO aparece: el
+ * gestor se queda mirando la anterior sin una sola pista de por qué.
+ *
+ * No se cae al HTML: en modo nativo ese camino abre algo invisible
+ * detrás de las pantallas. Es preferible decir "inténtalo otra vez".
+ */
+function _siNoAbre(promesa, queEs){
+  if(promesa && typeof promesa.catch === 'function'){
+    promesa.catch(e=>{
+      console.error('[ConvAU] no abrió: ' + queEs, e);
+      alert('No se pudo abrir ' + queEs + '. Inténtalo otra vez.');
+    });
+  }
+  return promesa;
+}
+
+window._cerrarModalesHtmlColgados = function(){
+  // Los ids salen del HTML, comprobados uno a uno: inventé
+  // 'edit-modal-overlay' de memoria y no existe — es 'edit-overlay'.
+  const ids = ['modal-overlay','wa-modal-overlay','edit-overlay',
+               'map-picker-overlay','dup-overlay','ruta-zona-overlay'];
+  let n = 0;
+  for(const id of ids){
+    const el = document.getElementById(id);
+    if(el && !el.classList.contains('hidden')){ el.classList.add('hidden'); n++; }
+  }
+  if(n){
+    window._mk = null;
+    console.warn('[ConvAU] se cerraron ' + n + ' modal(es) HTML que estaban detrás de una pantalla nativa');
+  }
+  return n;
+};
+
 function _abrirCarteraNativaSiCorresponde(modoInicial){
+  // Si quedó algún modal HTML abierto detrás, se cierra ahora.
+  try{ window._cerrarModalesHtmlColgados(); }catch(_){}
+
   const CS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CarteraSheetPlugin;
   if(!CS || !_carteraEsNativa()) return;
 
@@ -9895,7 +10108,7 @@ function _abrirCarteraNativaSiCorresponde(modoInicial){
   const gruposUrgencia = _agruparZona(listaFiltradaInicial).map(_grupoUrgenciaAJson);
   const gruposZona = _gruposZonaConMapa(_cli2PorZonaFiltrada(listaFiltradaInicial));
 
-  CS.mostrarCartera({
+  _siNoAbre(CS.mostrarCartera({
     kpisJson: JSON.stringify(_kpisCarteraAJson()),
     gruposUrgenciaJson: JSON.stringify(gruposUrgencia),
     gruposZonaJson: JSON.stringify(gruposZona),
@@ -9903,7 +10116,7 @@ function _abrirCarteraNativaSiCorresponde(modoInicial){
     // completa de zonas para el selector, sin filtrar.
     zonasDisponiblesJson: JSON.stringify(Object.keys(_cli2PorZona())),
     modoInicial: modoInicial||'urgencia'
-  });
+  }), 'la Cartera');
 }
 
 function _cerrarRutaNativa(){

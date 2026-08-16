@@ -126,7 +126,16 @@ class CampanaPlugin : Plugin() {
      * aparecer aquí es señal de que conviene copiar el patrón sin
      * pensarlo cada vez que una pantalla nativa abra otra.
      */
-    private fun actividadDestino(): Activity? = ShellNav.activityVisible() ?: activity
+    private fun actividadDestino(): Activity? {
+        // Mismo criterio que NativeSheetPlugin: el respaldo al
+        // MainActivity solo vale si de verdad es lo que se está viendo.
+        // Colgar algo a una pantalla tapada lo deja invisible y vivo.
+        val visible = ShellNav.activityVisible()
+        if (visible != null) return visible
+        val base = activity ?: return null
+        return if (!base.isFinishing && !base.isDestroyed && ShellNav.esLaDeArriba(base)) base
+               else null
+    }
 
     override fun handleOnDestroy() {
         if (instanciaActiva === this) instanciaActiva = null

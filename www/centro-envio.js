@@ -870,20 +870,45 @@ function _smsEnviarNativo(){
     return;
   }
 
-  _smsAbiertoK = k;
-  _smsGuardarProgreso();
-  window._ajRepintarPanel(
-    `Se abrió WhatsApp de ${c.nombre || ''}. Al volver, toca el botón para marcarlo y seguir.`, ''
-  );
-
   // window.open() no sirve aquí: el WebView está DEBAJO de la Activity
   // del panel, así que abriría una página que nadie ve. El Intent sale
   // del lado nativo, desde la pantalla que de verdad está arriba.
   const AJ = _smsPlug();
-  if(AJ && AJ.abrirWhatsapp){
-    AJ.abrirWhatsapp({telefono:'52' + tel, texto:_smsMensajes[k] || ''})
-      .catch(e=>{ console.error('[ConvAU envío] no se pudo abrir WhatsApp', e); });
-  } else {
-    window.open(`https://wa.me/52${tel}?text=${encodeURIComponent(_smsMensajes[k] || '')}`, '_blank');
+  if(!AJ || !AJ.abrirWhatsapp){
+    // ANTES caía a window.open(), que en modo nativo abre una pestaña
+    // DENTRO del WebView: invisible, y encima queda ahí. Es el mismo
+    // fallo que dejaba fichas de cliente abiertas al fondo.
+    //
+    // Sin el puente nativo no hay forma de abrir WhatsApp desde aquí, y
+    // fingir que sí lo hay es peor: el gestor marcaría como enviado algo
+    // que nunca salió.
+    window._ajRepintarPanel(
+      'No se pudo abrir WhatsApp desde esta pantalla. Cierra el panel y vuelve a entrar.', 'error');
+    return;
   }
+
+  // El cliente se marca como "abierto" DESPUÉS de que el Intent salga.
+  //
+  // Antes se marcaba y se avisaba "Se abrió WhatsApp de Fulano" ANTES de
+  // saber si había salido, y el fallo solo iba a la consola. Si el
+  // Intent fallaba, el gestor leía que se abrió, tocaba para pasar al
+  // siguiente, y ese cliente quedaba marcado como enviado sin haber
+  // recibido nada. En una cobranza eso no se puede permitir.
+  AJ.abrirWhatsapp({telefono:'52' + tel, texto:_smsMensajes[k] || ''})
+    .then(()=>{
+      _smsAbiertoK = k;
+      _smsGuardarProgreso();
+      window._ajRepintarPanel(
+        `Se abrió WhatsApp de ${c.nombre || ''}. Al volver, toca el botón para marcarlo y seguir.`, ''
+      );
+    })
+    .catch(e=>{
+      console.error('[ConvAU envío] no se pudo abrir WhatsApp', e);
+      // NO se marca nada: el cliente sigue pendiente para el próximo toque.
+      _smsAbiertoK = null;
+      window._ajRepintarPanel(
+        `No se pudo abrir WhatsApp de ${c.nombre || 'ese cliente'}: ` +
+        ((e && (e.message || e.errorMessage)) || 'error') +
+        '. Sigue pendiente.', 'error');
+    });
 }
