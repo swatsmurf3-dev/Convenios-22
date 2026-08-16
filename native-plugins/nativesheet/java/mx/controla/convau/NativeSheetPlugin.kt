@@ -168,7 +168,7 @@ class NativeSheetPlugin : Plugin() {
             notifyListeners("cerradoCliente", JSObject())
         }
 
-        hoja.show(act.supportFragmentManager, "clienteSheet")
+        ShellNav.mostrarUnaSola(act.supportFragmentManager, "clienteSheet", hoja)
         call.resolve()
     }
 
@@ -302,7 +302,7 @@ class NativeSheetPlugin : Plugin() {
             notifyListeners("cancelarNuevoCliente", JSObject())
         }
 
-        hoja.show(act.supportFragmentManager, "nuevoClienteSheet")
+        ShellNav.mostrarUnaSola(act.supportFragmentManager, "nuevoClienteSheet", hoja)
         call.resolve()
     }
 
@@ -366,7 +366,7 @@ class NativeSheetPlugin : Plugin() {
             notifyListeners("cancelarEdicionCliente", JSObject())
         }
 
-        hoja.show(act.supportFragmentManager, "editarClienteSheet")
+        ShellNav.mostrarUnaSola(act.supportFragmentManager, "editarClienteSheet", hoja)
         call.resolve()
     }
 

@@ -135,6 +135,10 @@ class AgendaSheetPlugin : Plugin() {
         val intent = Intent(act, AgendaSheet::class.java).apply {
         }
 
+        // Doble toque: la misma pantalla no se lanza dos veces
+        // seguidas mientras la primera todavía arranca.
+        if (!ShellNav.puedeLanzar("AgendaSheet")) { call.resolve(); return }
+
         try {
             act.startActivity(intent)
             call.resolve()

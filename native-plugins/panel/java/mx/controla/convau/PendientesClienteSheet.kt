@@ -155,6 +155,7 @@ class PendientesClienteSheet : AppCompatActivity() {
                 instanciaAbierta?.runOnUiThread { instanciaAbierta?.estadoJson?.value = json }
                 return
             }
+            if (!ShellNav.puedeLanzar("PendientesClienteSheet")) return
             desde.startActivity(Intent(desde, PendientesClienteSheet::class.java))
         }
 

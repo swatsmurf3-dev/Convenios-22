@@ -144,6 +144,10 @@ class HoySheetPlugin : Plugin() {
         val intent = Intent(act, HoySheet::class.java).apply {
         }
 
+        // Doble toque: la misma pantalla no se lanza dos veces
+        // seguidas mientras la primera todavía arranca.
+        if (!ShellNav.puedeLanzar("HoySheet")) { call.resolve(); return }
+
         try {
             act.startActivity(intent)
             call.resolve()

@@ -129,6 +129,81 @@ object ShellNav {
      * hoy o se escriba mañana. Una sola suscripción, sin tocar las ocho
      * pantallas y sin que la siguiente pueda olvidarse.
      */
+    /**
+     * ═══════════════════════════════════════════════════════════════
+     * UNA HOJA A LA VEZ
+     * ═══════════════════════════════════════════════════════════════
+     * `show()` con una etiqueta que ya existe NO reemplaza la hoja
+     * anterior: añade otra. Y como son diálogos, la vieja se queda
+     * debajo, invisible, ocupando un sitio en la pila.
+     *
+     * Las nueve Activities del proyecto tienen su guardia
+     * —`yaEstaAbierta()`— desde hace tiempo. Las hojas nunca la
+     * tuvieron, y son siete: ficha de cliente, nuevo, editar, opciones
+     * de mensaje, login y los dos selectores de fecha.
+     *
+     * Ahí estaba lo que quedaba del apilado invisible. Tocar dos veces
+     * un cliente, o abrir opciones y volver a abrirlas, dejaba una hoja
+     * muerta detrás. Con varias encima, había que dar atrás una vez por
+     * cada una.
+     *
+     * Se descarta la anterior ANTES de poner la nueva. Las dos
+     * operaciones son transacciones del FragmentManager y se ejecutan en
+     * orden, así que no se pisan.
+     *
+     * `dismissAllowingStateLoss` y no `dismiss`: si la Activity ya
+     * guardó su estado —pasa al girar el teléfono o al volver de
+     * segundo plano— `dismiss` lanza excepción y tumba la app. Aquí solo
+     * se está quitando algo que ya no se ve; perder ese estado no cuesta
+     * nada.
+     */
+    /** Cuándo se lanzó por última vez cada pantalla. Ver puedeLanzar(). */
+    private val ultimoLanzamiento = HashMap<String, Long>()
+
+    /**
+     * ═══════════════════════════════════════════════════════════════
+     * LA CARRERA DEL DOBLE TOQUE
+     * ═══════════════════════════════════════════════════════════════
+     * `yaEstaAbierta()` lee `instanciaAbierta`, que se asigna en
+     * onCreate. Entre `startActivity()` y ese onCreate pasan cientos de
+     * milisegundos, y en esa ventana el guardia sigue diciendo que no
+     * hay ninguna:
+     *
+     *     toque 1 -> yaEstaAbierta() = false -> startActivity
+     *     toque 2 -> yaEstaAbierta() = false TODAVÍA -> startActivity
+     *
+     * Dos Activities, y el guardia sin ver nada raro. Basta con tocar
+     * dos veces seguidas —cosa normal caminando, con una mano— o con
+     * que JS llame dos veces en el mismo repintado: showView('dashboard')
+     * y showView('clientes') acaban las dos en abrirCartera.
+     *
+     * Esto cierra esa ventana: la misma pantalla no se lanza dos veces
+     * en menos de 800ms. Es más que el tiempo de arranque de una
+     * Activity y menos que cualquier intención real de reabrir algo.
+     */
+    fun puedeLanzar(clase: String): Boolean {
+        val ahora = android.os.SystemClock.elapsedRealtime()
+        val antes = ultimoLanzamiento[clase] ?: 0L
+        if (ahora - antes < 800L) return false
+        ultimoLanzamiento[clase] = ahora
+        return true
+    }
+
+    fun mostrarUnaSola(
+        fm: androidx.fragment.app.FragmentManager,
+        etiqueta: String,
+        hoja: androidx.fragment.app.DialogFragment,
+    ) {
+        if (fm.isStateSaved || fm.isDestroyed) return
+        (fm.findFragmentByTag(etiqueta) as? androidx.fragment.app.DialogFragment)
+            ?.let { previa ->
+                if (previa.isAdded) {
+                    try { previa.dismissAllowingStateLoss() } catch (_: Throwable) {}
+                }
+            }
+        try { hoja.show(fm, etiqueta) } catch (_: Throwable) {}
+    }
+
     fun seguirActividades(activity: Activity) {
         if (siguiendo) return
         val app = activity.application ?: return

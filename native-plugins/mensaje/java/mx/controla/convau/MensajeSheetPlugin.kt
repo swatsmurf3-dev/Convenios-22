@@ -119,6 +119,10 @@ class MensajeSheetPlugin : Plugin() {
             return
         }
 
+        // Doble toque: la misma pantalla no se lanza dos veces
+        // seguidas mientras la primera todavía arranca.
+        if (!ShellNav.puedeLanzar("MensajeSheet")) { call.resolve(); return }
+
         try {
             act.startActivity(Intent(act, MensajeSheet::class.java).putExtras(datos))
             call.resolve()

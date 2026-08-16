@@ -4287,9 +4287,21 @@ function _cli2EsHoy(c){
 
 // Agrupa la lista completa por zona (zonas sin nombre se excluyen del mosaico)
 function _cli2PorZona(){
-  const lista=getList().filter(c=>c.zona);
+  // ═══ LOS CLIENTES SIN ZONA TAMBIÉN SON UN GRUPO ═══
+  //
+  // Antes esto empezaba con .filter(c => c.zona) y los descartaba: un
+  // cliente sin colonia registrada NO EXISTÍA en Cartera. Ni en el
+  // mapa, ni en la lista, ni en el buscador por zona. Y no son pocos:
+  // en Hoy, "Sin zona" salía como la más cargada del día.
+  //
+  // Se agrupan bajo la misma clave que ya usa Hoy —'__sin_zona__', que
+  // se rotula "Sin zona"— para que las dos pantallas hablen del mismo
+  // grupo. Con dos claves distintas, el gestor vería dos cosas que se
+  // llaman igual y no cuadran.
+  const claveZona = c => c.zona || '__sin_zona__';
+  const lista=getList();
   const grupos={};
-  lista.forEach(c=>{ (grupos[c.zona]=grupos[c.zona]||[]).push(c); });
+  lista.forEach(c=>{ const z=claveZona(c); (grupos[z]=grupos[z]||[]).push(c); });
   // Doble pertenencia: un No contactable (zona = "Cambio de domicilio") aparece también
   // en su zona original como "eco" (fila atenuada, no cuenta para el % de vencidos).
   lista.forEach(c=>{
@@ -5226,9 +5238,30 @@ function _domicilioEsCoordenadas(txt){
   return /^\s*Lat\s*-?\d+\.\d+\s*,\s*Lng\s*-?\d+\.\d+/i.test(String(txt||''));
 }
 
+/**
+ * Turno de apertura de ficha. Ver openModal().
+ */
+let _turnoFicha = 0;
+
 window.openModal=async function(k){
   const c=DB[k]; if(!c) return;
   window._mk=k;
+
+  // ═══ SOLO LA ÚLTIMA PETICIÓN ABRE ═══
+  //
+  // La ficha es la única pantalla que ESPERA antes de abrirse: si el
+  // cliente tiene fotos, se traen de Firebase con hasta 2.5 segundos de
+  // reloj. Un cliente sin fotos abre al instante.
+  //
+  // Tocando dos clientes seguidos —normal recorriendo una lista— la
+  // segunda ficha podía abrirse ANTES que la primera, y la primera
+  // llegaba después y se ponía encima. Se veía el cliente equivocado, y
+  // la otra hoja quedaba debajo.
+  //
+  // Cada llamada toma un turno. Al volver de la espera, si ya hay un
+  // turno más nuevo, ésta se abandona: la que manda es la última que
+  // tocó el gestor, que es lo que él espera ver.
+  const miTurno = ++_turnoFicha;
   const e=estadoCliente(c),p=c.pagosRealizados||0;
   const esRuta=c.tipo==='ruta';
   const puedeCobrar=!esRuta&&e!=='liquidado';
@@ -5332,6 +5365,9 @@ window.openModal=async function(k){
     // esta protección hiciera lo que su propio comentario decía: si la
     // hoja nativa no abre, caer al modal HTML de siempre.
     try {
+      // Si mientras se traían las fotos el gestor tocó otro cliente,
+      // esta hoja ya no es la que quiere ver.
+      if (miTurno !== _turnoFicha) return;
       await NS.mostrarCliente(datosFicha);
       return;
     } catch (e) {
@@ -9450,7 +9486,9 @@ function _grupoZonaAJson(zona, clientes, pos){
     : (stats.total + (stats.total === 1 ? ' cliente' : ' clientes'));
   return {
     zonaKey: zona,
-    zonaTitulo: zona,
+    // La clave interna '__sin_zona__' NO se enseña: se rotula igual que
+    // en Hoy. La clave sirve para agrupar; el título, para leer.
+    zonaTitulo: zona === '__sin_zona__' ? 'Sin zona' : zona,
     hasVencidos: stats.vencidos>0,
     total: stats.total,
     pct: stats.pct,
@@ -9517,9 +9555,21 @@ function _listaFiltradaCartera(){
  *  cli2Render() para el HTML normal de Clientes, que no debe verse
  *  afectado por los filtros de Cartera nativa. */
 function _cli2PorZonaFiltrada(listaFiltrada){
-  const lista = listaFiltrada.filter(c=>c.zona);
+  // ═══ LOS CLIENTES SIN ZONA TAMBIÉN SON UN GRUPO ═══
+  //
+  // Antes esto empezaba con .filter(c => c.zona) y los descartaba: un
+  // cliente sin colonia registrada NO EXISTÍA en Cartera. Ni en el
+  // mapa, ni en la lista, ni en el buscador por zona. Y no son pocos:
+  // en Hoy, "Sin zona" salía como la más cargada del día.
+  //
+  // Se agrupan bajo la misma clave que ya usa Hoy —'__sin_zona__', que
+  // se rotula "Sin zona"— para que las dos pantallas hablen del mismo
+  // grupo. Con dos claves distintas, el gestor vería dos cosas que se
+  // llaman igual y no cuadran.
+  const claveZona = c => c.zona || '__sin_zona__';
+  const lista = listaFiltrada;
   const grupos={};
-  lista.forEach(c=>{ (grupos[c.zona]=grupos[c.zona]||[]).push(c); });
+  lista.forEach(c=>{ const z=claveZona(c); (grupos[z]=grupos[z]||[]).push(c); });
   lista.forEach(c=>{
     if(esNoContactable(c) && c.zonaOriginal && c.zonaOriginal!==c.zona){
       (grupos[c.zonaOriginal]=grupos[c.zonaOriginal]||[]).push({...c, _ecoZona:true});

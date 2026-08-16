@@ -56,7 +56,9 @@ def main():
     for ruta in sorted(glob.glob('native-plugins/*/java/mx/controla/convau/*.kt')):
         with open(ruta, encoding='utf-8') as f:
             s = f.read()
-        if 'instanciaAbierta' not in s:
+        # Se buscan DECLARACIONES, no menciones: ShellNav habla de
+        # instanciaAbierta en sus comentarios y no es una pantalla.
+        if not re.search(r'(?:private )?var instanciaAbierta', s):
             continue
         # Solo Activities: los Fragment usan onDismiss, no este patrón.
         if 'Activity()' not in s and ': AppCompatActivity' not in s and 'ComponentActivity' not in s:

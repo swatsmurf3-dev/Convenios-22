@@ -123,6 +123,10 @@ class CarteraSheetPlugin : Plugin() {
             putExtra(CarteraSheet.EXTRA_MODO_INICIAL, call.getString("modoInicial") ?: "urgencia")
         }
 
+        // Doble toque: la misma pantalla no se lanza dos veces
+        // seguidas mientras la primera todavía arranca.
+        if (!ShellNav.puedeLanzar("CarteraSheet")) { call.resolve(); return }
+
         try {
             act.startActivity(intent)
             call.resolve()

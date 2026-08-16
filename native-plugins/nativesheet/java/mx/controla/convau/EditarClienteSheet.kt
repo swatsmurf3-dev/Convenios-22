@@ -294,6 +294,6 @@ class EditarClienteSheet : BottomSheetDialogFragment() {
             val visible = String.format(Locale.US, "%02d/%02d/%04d", utc.get(Calendar.DAY_OF_MONTH), utc.get(Calendar.MONTH) + 1, utc.get(Calendar.YEAR))
             onSeleccion(iso, visible)
         }
-        picker.show(parentFragmentManager, "selectorFechaEditar")
+        ShellNav.mostrarUnaSola(parentFragmentManager, "selectorFechaEditar", picker)
     }
 }

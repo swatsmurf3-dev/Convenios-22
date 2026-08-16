@@ -166,6 +166,10 @@ class AjustesSheetPlugin : Plugin() {
             return
         }
 
+        // Doble toque: la misma pantalla no se lanza dos veces
+        // seguidas mientras la primera todavía arranca.
+        if (!ShellNav.puedeLanzar("AjustesSheet")) { call.resolve(); return }
+
         try {
             act.startActivity(Intent(act, AjustesSheet::class.java).putExtras(datos))
             call.resolve()
@@ -201,6 +205,10 @@ class AjustesSheetPlugin : Plugin() {
             call.resolve()
             return
         }
+
+        // Doble toque: la misma pantalla no se lanza dos veces
+        // seguidas mientras la primera todavía arranca.
+        if (!ShellNav.puedeLanzar("AjustesPanelSheet")) { call.resolve(); return }
 
         try {
             act.startActivity(Intent(act, AjustesPanelSheet::class.java).putExtras(datos))

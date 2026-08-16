@@ -211,7 +211,7 @@ class MensajeSheet : AppCompatActivity() {
     private fun abrirOpciones() {
         val hoja = MensajeOpcionesSheet.nueva(campos.toString())
         hoja.alAplicar = { valores -> guardarValoresOpciones(valores) }
-        hoja.show(supportFragmentManager, "opcionesMensaje")
+        ShellNav.mostrarUnaSola(supportFragmentManager, "opcionesMensaje", hoja)
     }
 
     /**

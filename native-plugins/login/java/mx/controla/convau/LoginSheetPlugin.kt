@@ -104,7 +104,7 @@ class LoginSheetPlugin : Plugin() {
         }
 
         try {
-            hoja.show(act.supportFragmentManager, "loginSheet")
+            ShellNav.mostrarUnaSola(act.supportFragmentManager, "loginSheet", hoja)
             call.resolve()
         } catch (e: Throwable) {
             // Si mostrar la hoja falla por cualquier motivo, se rechaza

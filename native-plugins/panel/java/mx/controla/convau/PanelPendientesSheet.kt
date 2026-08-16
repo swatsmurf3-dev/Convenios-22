@@ -163,6 +163,9 @@ class PanelPendientesSheet : AppCompatActivity() {
                 return
             }
             keyPendienteDeAbrir = key
+            // Doble toque: la campana es un botón flotante y se toca
+            // dos veces con facilidad caminando.
+            if (!ShellNav.puedeLanzar("PanelPendientesSheet")) return
             desde.startActivity(Intent(desde, PanelPendientesSheet::class.java))
         }
 
