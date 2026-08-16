@@ -77,7 +77,8 @@ object ShellNav {
      * quitar lo que aún funciona hasta que lo nuevo lleve tiempo en
      * campo.
      */
-    const val TAB_AGENDA = "agenda"
+    // TAB_AGENDA se fue con la pantalla de Agenda (v222): nunca estuvo
+    // en el menú de abajo y ya no hay nada que identificar.
     const val TAB_AJUSTES = "ajustes"
 
     /** Última pestaña marcada. Sirve para que al abrir otra pantalla

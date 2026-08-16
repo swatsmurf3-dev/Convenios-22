@@ -14,10 +14,12 @@
 -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
-    <item
-        android:id="@+id/hyAccMes"
-        android:title="Ver el mes"
-        app:showAsAction="never" />
+
+    <!-- "Ver el mes" se retiró con la pantalla de Agenda (v222): Angel y
+         García coincidieron en que no la usaban. El calendario HTML sigue
+         existiendo y se alcanza desde el menú del navegador si hiciera
+         falta, pero deja de ocupar sitio en la pantalla que se usa todo
+         el día. -->
 
     <!-- "Historial de rutas" se retiró: la pantalla de Ruta murió en la
          v187 y ya no se generan rutas nuevas. El nodo `rutas` de Firebase

@@ -114,8 +114,6 @@ class HoySheet : AppCompatActivity() {
     private lateinit var adaptador: HoyAdapter
     // La franja de 14 días, heredada de Agenda. Se reutiliza su
     // adaptador tal cual: es el mismo dato y la misma fila.
-    private lateinit var franja: RecyclerView
-    private lateinit var franjaAdapter: AgendaFranjaAdapter
     private lateinit var sinConexion: View
 
     private lateinit var diaNombre: android.widget.TextView
@@ -152,18 +150,10 @@ class HoySheet : AppCompatActivity() {
         val toolbar = findViewById<MaterialToolbar>(R.id.hyToolbar)
         toolbar.setNavigationOnClickListener { finish() }
 
-        // Las dos tareas que llegaron con la fusión de Agenda. Kotlin
-        // solo avisa cuál se tocó: ver el mes abre la pantalla de
-        // Agenda, y eso lo decide JS, que es quien la conoce.
-        toolbar.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                R.id.hyAccMes -> { emitirSimple("hoyVerMes"); true }
-                // "Historial de rutas" se retiró con la pantalla de Ruta
-                // (v187): el id ya no existe en el menú, y citarlo aquí
-                // no compilaría.
-                else -> false
-            }
-        }
+        // El menú ⋮ de Hoy se retiró con la pantalla de Agenda (v222):
+        // su única opción era "Ver el mes". Un botón que abre un
+        // desplegable vacío invita a tocarlo y no hace nada.
+
 
         // El menú nativo. Antes vivía en el HTML y cualquier pantalla
         // nativa lo tapaba — ver el comentario largo en ShellNav.kt.
@@ -222,14 +212,17 @@ class HoySheet : AppCompatActivity() {
             }
         })
 
-        // ── FRANJA DE 14 DÍAS (venía de Agenda) ─────────────────
-        // Mismo adaptador de Agenda, sin copiarlo: es la misma fila con
-        // el mismo dato. Kotlin no calcula fechas — tocar un día solo
-        // avisa cuál se tocó y JS decide qué mostrar.
-        franjaAdapter = AgendaFranjaAdapter { fechaKey -> emitirFecha("hoyDia", fechaKey) }
-        franja = findViewById(R.id.hyFranja)
-        franja.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
-        franja.adapter = franjaAdapter
+        // ── LA FRANJA DE 14 DÍAS SE FUE ─────────────────────────
+        // Estaba en visibility="gone" desde la v179: se comía ~230dp para
+        // contestar "¿qué me toca el sábado?", una pregunta que casi no
+        // se hace de pie en la calle.
+        //
+        // Pero Hoy SEGUÍA alimentándola: creaba el adaptador y le pasaba
+        // los catorce días en cada repintado, sobre una vista invisible.
+        // Trabajo en cada actualización para dibujar nada.
+        //
+        // Al retirar la pantalla de Agenda, ese adaptador se va con ella,
+        // así que este enganche tenía que irse igual.
 
         findViewById<MaterialButton>(R.id.hySemanaAnterior).setOnClickListener { emitirSemana(-7) }
         findViewById<MaterialButton>(R.id.hySemanaSiguiente).setOnClickListener { emitirSemana(7) }
@@ -296,17 +289,9 @@ class HoySheet : AppCompatActivity() {
 
         adaptador.aplicar(secciones, vacio, textoMas)
 
-        val dias = try { JSONArray(franjaJson) } catch (_: Throwable) { JSONArray() }
-        franjaAdapter.aplicar(dias)
-        // Centrar el día marcado: al mover semana, el elegido puede
-        // quedar fuera de pantalla y parecería que no pasó nada.
-        franja.post {
-            try {
-                (franja.layoutManager as? LinearLayoutManager)
-                    ?.scrollToPositionWithOffset(franjaAdapter.posicionSeleccionada(), 0)
-            } catch (_: Throwable) {
-            }
-        }
+        // (franjaJson sigue llegando en el contrato con JS y se ignora:
+        //  quitarlo del otro lado es una limpieza aparte, y un campo de
+        //  más que nadie lee no cuesta nada.)
     }
 
     private fun emitirFecha(evento: String, fechaKey: String) {

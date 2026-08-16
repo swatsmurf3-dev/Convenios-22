@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Día normal de la franja: superficie de tarjeta, sin acento. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="@color/cau_surface" />
-    <corners android:radius="13dp" />
-</shape>

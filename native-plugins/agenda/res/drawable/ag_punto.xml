@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Punto de carga del día. El color real se aplica por tinte desde
-     Kotlin (info / peligro), y SIEMPRE va junto al conteo. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="oval">
-    <solid android:color="#FFFFFF" />
-</shape>
