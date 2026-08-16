@@ -559,7 +559,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 16-ago-VIII · v223 · el fallo al agregar zonas dice su motivo real';
+const BUILD_IA = 'build 16-ago-IX · v224 · zonas: un solo toque, y limpieza de las repetidas';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

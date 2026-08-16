@@ -8446,9 +8446,26 @@ function _zonasSinRegistrar(){
   return Array.from(usadas).sort((a,b)=>a.localeCompare(b,'es'));
 }
 
+/** Nombres que aparecen más de una vez en el catálogo. */
+function _zonasDuplicadas(){
+  const vistas = new Map();
+  for(const z of ZONAS) vistas.set(z, (vistas.get(z)||0) + 1);
+  return Array.from(vistas.entries()).filter(([,n])=>n>1).map(([z])=>z);
+}
+
 function _ajCamposZonas(v){
   const faltan = _zonasSinRegistrar();
+  const repes = _zonasDuplicadas();
   const extra = [];
+  if(repes.length){
+    extra.push({tipo:'nota', texto:
+      'Hay '+repes.length+' zona(s) repetidas en el catálogo. No rompen nada '+
+      '—los clientes guardan el NOMBRE, no la entrada— pero ensucian el '+
+      'desplegable al editar.'});
+    extra.push({tipo:'boton', clave:'zonasDeduplicar', estilo:'secundario',
+      texto:'Quitar las '+repes.length+' repetidas',
+      confirmar:'¿Dejar una sola de cada zona repetida? Ningún cliente cambia.'});
+  }
   if(faltan.length){
     extra.push({tipo:'nota', texto:
       'Tus clientes ya usan '+faltan.length+' zona(s) que no están en esta lista: '+
@@ -8882,7 +8899,62 @@ async function _ajCargarRutaDia(fechaKey){
  * decenas, y así un fallo de red a mitad deja puestas las anteriores en
  * vez de perderlo todo.
  */
+/** Corriendo ahora mismo. Ver el comentario de abajo. */
+let _zonasRecuperando = false;
+
+/**
+ * Deja una sola entrada por nombre.
+ *
+ * Los clientes guardan el NOMBRE de la zona, no la clave de su entrada
+ * en el catálogo, así que borrar una duplicada no afecta a nadie: la
+ * zona sigue existiendo mientras quede una.
+ */
+async function _ajZonasDeduplicar(v){
+  if(_zonasRecuperando){ _ajDecir('Espera a que termine lo anterior.','aviso'); return; }
+  _zonasRecuperando = true;
+  try{
+    const snap = await get(ZREF);
+    const data = snap.val() || {};
+    const vistos = new Set();
+    const sobran = [];
+    for(const [clave, nombre] of Object.entries(data)){
+      if(vistos.has(nombre)) sobran.push(clave);
+      else vistos.add(nombre);
+    }
+    if(!sobran.length){ _ajDecir('No hay repetidas.','aviso'); return; }
+    let n = 0;
+    for(const clave of sobran){
+      try{ await remove(ref(db,'zonas/'+clave)); n++; }
+      catch(e){ console.error('[ConvAU zona]', clave, e); }
+    }
+    _ajDecir('Listo: '+n+' entrada(s) repetidas eliminadas.','ok');
+  }catch(e){
+    console.error('[ConvAU zona]', e);
+    _ajDecir('No se pudo limpiar: '+String((e && (e.code||e.message))||'error'),'error');
+  }finally{
+    _zonasRecuperando = false;
+    _ajActualizarPanel({nuevaZona:''});
+  }
+}
+
 async function _ajZonasRecuperar(v){
+  // ═══ UN TOQUE, NO DOS ═══
+  //
+  // Sin esto se duplicaba todo. Entre el primer push y que el escucha de
+  // Firebase actualice ZONAS pasan segundos; en esa ventana un segundo
+  // toque vuelve a ver las mismas 14 como faltantes y las escribe otra
+  // vez. Es la misma carrera del doble toque que hay en las pantallas
+  // nativas, y aquí duele más porque deja basura en la base.
+  if(_zonasRecuperando){ _ajDecir('Ya se están agregando, espera…','aviso'); return; }
+  _zonasRecuperando = true;
+  try{
+    await _ajZonasRecuperarInterno(v);
+  } finally {
+    _zonasRecuperando = false;
+  }
+}
+
+async function _ajZonasRecuperarInterno(v){
   const faltan = _zonasSinRegistrar();
   if(!faltan.length){ _ajDecir('No falta ninguna.','aviso'); _ajActualizarPanel(v); return; }
   _ajDecir('Agregando '+faltan.length+' zona(s)…','');
@@ -8934,9 +9006,15 @@ async function _ajZonaBorrar(nombre, v){
   try{
     const snap = await get(ZREF);
     const data = snap.val()||{};
-    const par = Object.entries(data).find(([k,val])=>val===nombre);
-    if(par) await remove(ref(db,'zonas/'+par[0]));
-    _ajDecir('Zona "'+nombre+'" eliminada.','ok');
+    // TODAS las que se llamen igual, no solo la primera.
+    //
+    // Antes borraba una y dejaba las demás: con el catálogo duplicado,
+    // tocar la ✕ parecía no hacer nada porque la gemela seguía ahí.
+    const pares = Object.entries(data).filter(([k,val])=>val===nombre);
+    for(const [k] of pares) await remove(ref(db,'zonas/'+k));
+    _ajDecir(pares.length>1
+      ? ('Zona "'+nombre+'" eliminada ('+pares.length+' repetidas).')
+      : ('Zona "'+nombre+'" eliminada.'),'ok');
   }catch(e){
     console.error('[ConvAU zona]', e);
     _ajDecir('No se pudo eliminar. Revisa tu conexión.','error');
@@ -9324,6 +9402,7 @@ function _ajAccion(clave, valor, v){
   switch(clave){
     case 'zonaAgregar':        _ajZonaAgregar(v); return;
     case 'zonasRecuperar':     _ajZonasRecuperar(v); return;
+    case 'zonasDeduplicar':   _ajZonasDeduplicar(v); return;
     case 'zonaBorrar':         _ajZonaBorrar(valor, v); return;
     case 'plantillasGuardar':  _ajPlantillasGuardar(v); return;
     case 'plantillaRestaurar': {
