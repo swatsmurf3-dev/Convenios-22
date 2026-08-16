@@ -8886,13 +8886,27 @@ async function _ajZonasRecuperar(v){
   const faltan = _zonasSinRegistrar();
   if(!faltan.length){ _ajDecir('No falta ninguna.','aviso'); _ajActualizarPanel(v); return; }
   _ajDecir('Agregando '+faltan.length+' zona(s)…','');
-  let puestas = 0, fallos = 0;
+  let puestas = 0, fallos = 0, motivo = '';
   for(const z of faltan){
     try{ await push(ZREF, z); puestas++; }
-    catch(e){ console.error('[ConvAU zona]', z, e); fallos++; }
+    catch(e){
+      console.error('[ConvAU zona]', z, e);
+      // Se guarda el PRIMER motivo para enseñarlo.
+      //
+      // Decía "revisa tu conexión", y eso era un diagnóstico inventado:
+      // si fallan las catorce a la vez y los clientes sí se escriben, de
+      // red no es. Firebase dice el motivo real —permission_denied,
+      // network, lo que sea— y ese motivo es lo único que permite saber
+      // dónde mirar. Un mensaje que adivina manda a buscar donde no es.
+      if(!motivo) motivo = String((e && (e.code || e.message)) || 'error desconocido');
+      fallos++;
+    }
   }
   if(fallos){
-    _ajDecir('Se agregaron '+puestas+', fallaron '+fallos+'. Revisa tu conexión y repite.','aviso');
+    const pista = /permission|denied/i.test(motivo)
+      ? 'Firebase no deja escribir en el nodo "zonas": hay que revisar las reglas de la base.'
+      : 'Motivo: ' + motivo;
+    _ajDecir('Se agregaron '+puestas+', fallaron '+fallos+'. '+pista,'aviso');
   }else{
     _ajDecir('Listo: '+puestas+' zona(s) agregadas. Ya puedes elegirlas al editar un cliente.','ok');
   }
