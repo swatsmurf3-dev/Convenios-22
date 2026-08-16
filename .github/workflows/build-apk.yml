@@ -420,6 +420,19 @@ jobs:
             return 1
           }
 
+          # ── XLSX AL APK, NO DESDE UN CDN ─────────────────────────────
+          # index.html cargaba SheetJS desde cdnjs, y el service worker no
+          # lo cacheaba. Sin red, XLSX quedaba sin definir y el importador
+          # fallaba en silencio: el panel decía "la app no contestó".
+          #
+          # Esto es una app de campo. La primera vez que un gestor abra el
+          # importador sin señal, tiene que funcionar.
+          mkdir -p www/vendor
+          bajar_con_resguardo www/vendor/xlsx.full.min.js \
+            "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" \
+            "https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js" \
+            || echo "AVISO: no se pudo bajar xlsx; index.html cae al CDN"
+
           bajar_con_resguardo native-plugins/tema/font/barlow_condensed_semibold.ttf \
             "https://github.com/google/fonts/raw/main/ofl/barlowcondensed/BarlowCondensed-SemiBold.ttf" \
             "https://github.com/google/fonts/raw/main/ofl/oswald/Oswald%5Bwght%5D.ttf" \

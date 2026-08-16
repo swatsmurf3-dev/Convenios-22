@@ -559,7 +559,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 15-ago-XIII · v213 · Sin zona entra al mapa: esos clientes no existian en Cartera';
+const BUILD_IA = 'build 15-ago-XIV · v214 · el importador falla con mensaje, y XLSX viaja dentro del APK';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

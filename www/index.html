@@ -12,7 +12,11 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<!-- SheetJS desde el propio APK, no desde un CDN: sin esto, abrir el
+     importador sin señal dejaba XLSX sin definir y el panel decía "la app
+     no contestó". El onerror cae al CDN por si el build no pudo bajarlo. -->
+<script src="vendor/xlsx.full.min.js"
+        onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';document.head.appendChild(s);"></script>
 
 <!-- Plugins nativos sin bundler: build-apk.yml los copia aquí desde
      node_modules durante la compilación en GitHub Actions. Si el archivo no
@@ -9061,10 +9065,38 @@ function _ajFilaTocada(clave){
 // ajFila/ajAccion/ajVolver. ──
 
 async function _ajImpArchivoLeido(base64, nombre, error){
-  // _impArchivoRecibido ahora es asíncrona: va soltando el hilo entre
-  // etapas para poder ir avisando del avance. Sin el await, el panel se
-  // repintaría con el mensaje de una promesa a medio cumplir.
-  const r = await window._impArchivoRecibido(base64, nombre, error);
+  // ═══ EL PANEL SIEMPRE RECIBE UNA RESPUESTA ═══
+  //
+  // Kotlin avisa "se leyó el archivo y la app no contestó" si en cuatro
+  // segundos nadie repinta. Y no contestaba por dos motivos que aquí no
+  // se comprobaban:
+  //
+  //   · XLSX viene de un CDN (cdnjs). Sin red no carga, y llamar a
+  //     XLSX.read revienta.
+  //   · import-clientes.js es un <script type="module">: si no llegó a
+  //     cargar, window._impArchivoRecibido no existe y la llamada lanza
+  //     un TypeError que nadie atrapa.
+  //
+  // Las dos fallaban en SILENCIO. El gestor veía "no contestó" sin una
+  // sola pista, y el consejo —"cierra el panel y vuelve a intentar"— no
+  // arreglaba nada porque el problema no era el panel.
+  //
+  // Ahora se comprueba antes, se atrapa después, y pase lo que pase el
+  // panel recibe un mensaje que dice qué falta.
+  let r;
+  try{
+    if(typeof XLSX === 'undefined'){
+      r = {ok:false, mensaje:'Falta la librería de Excel. Conéctate a internet una vez y vuelve a abrir la app.'};
+    }else if(typeof window._impArchivoRecibido !== 'function'){
+      r = {ok:false, mensaje:'El módulo del importador no cargó. Cierra la app por completo y ábrela otra vez.'};
+    }else{
+      r = await window._impArchivoRecibido(base64, nombre, error);
+    }
+  }catch(e){
+    console.error('[ConvAU import] falló el proceso', e);
+    r = {ok:false, mensaje:'Falló al procesar el archivo: ' + ((e && e.message) || 'error desconocido')};
+  }
+  if(!r || typeof r !== 'object') r = {ok:false, mensaje:'El importador no devolvió resultado.'};
   _ajDecir(r.mensaje, r.ok?'ok':'error');
   _ajActualizarPanel(null);
 }

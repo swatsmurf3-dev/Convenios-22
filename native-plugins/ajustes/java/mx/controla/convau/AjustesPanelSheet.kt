@@ -342,15 +342,21 @@ class AjustesPanelSheet : AppCompatActivity() {
             AjustesSheetPlugin.SIN_OYENTE ->
                 avisoLocal("El archivo se leyó ($kb KB) pero la app no está escuchando. Cierra el panel y vuelve a abrirlo.")
             else -> {
-                // Salió. Si en 4 segundos JS no ha repintado nada, el
-                // problema está del otro lado y hay que decirlo — quedarse
-                // en "Leyendo el archivo…" para siempre no informa de nada.
+                // Salió. Si JS no repinta nada en un buen rato, el problema
+                // está del otro lado y hay que decirlo — quedarse en
+                // "Leyendo el archivo…" para siempre no informa de nada.
+                //
+                // 12 segundos, no 4. Clasificar 347 clientes suelta el hilo
+                // media docena de veces, y con el WebView DETRÁS de esta
+                // Activity el navegador estrangula los temporizadores a uno
+                // por segundo. Con 4s el aviso saltaba sobre una importación
+                // que iba bien, y mandaba a cerrar el panel a media faena.
                 val antes = ultimoPintado
                 mensaje.postDelayed({
                     if (!isFinishing && !isDestroyed && ultimoPintado == antes) {
-                        avisoLocal("El archivo se leyó ($kb KB) y se avisó a la app, pero no contestó. Cierra el panel y vuelve a intentar.")
+                        avisoLocal("El archivo se leyó ($kb KB) y la app no ha contestado. Si acabas de instalar, ábrela una vez con internet; si no, cierra el panel y vuelve a intentar.")
                     }
-                }, 4000L)
+                }, 12000L)
             }
         }
     }
