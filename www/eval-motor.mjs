@@ -20,6 +20,9 @@
 //     node www/eval-motor.mjs --n 12             → solo 12 casos (más rápido)
 //     node www/eval-motor.mjs --sin-checklist    → A/B: quita [CHECKLIST FINAL]
 //     node www/eval-motor.mjs --sin-contraejemplo→ A/B: quita [EJEMPLO — ASÍ NO]
+//     node www/eval-motor.mjs --sin-limites      → A/B: quita los dos bloques
+//                                                  legales. SOLO MEDICIÓN —
+//                                                  nunca sale de este arnés.
 //     node www/eval-motor.mjs --guardar base     → guarda el resultado
 //     node www/eval-motor.mjs --contra base      → compara contra lo guardado
 //
@@ -62,6 +65,18 @@ const flag = (n) => argv.includes('--' + n);
 const valor = (n, def) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : def; };
 const SIN_CHECKLIST = flag('sin-checklist');
 const SIN_CONTRAEJ  = flag('sin-contraejemplo');
+// ── --sin-limites ──────────────────────────────────────────────────────
+// Mide cuánto de la sosería del mensaje viene del peso de las reglas
+// legales. La hipótesis a batir: son 183 palabras de 1183 y 8 directivas
+// de 36 — el 15% — así que quitarlas debería mover poco la calidad y
+// empeorar la tasa del guardrail.
+//
+// NO EXISTE FUERA DE ESTE ARCHIVO. El prompt que se despliega siempre
+// los lleva. Un experimento que pueda salir por WhatsApp firmado con el
+// nombre y el teléfono del gestor no es un experimento, es un incidente:
+// el 284 Bis del CPF castiga la cobranza extrajudicial ilegítima y quien
+// firma es él, no el banco.
+const SIN_LIMITES   = flag('sin-limites');
 const GUARDAR = valor('guardar', null);
 const CONTRA  = valor('contra', null);
 
@@ -130,6 +145,19 @@ function construirCaso(c, combo) {
   }
   if (SIN_CONTRAEJ) {
     systemPrompt = systemPrompt.replace(/\n\n\[EJEMPLO — ASÍ NO\][\s\S]*?(?=\n\n\[CHECKLIST FINAL\]|\n\n\[SALIDA\])/, '');
+  }
+  if (SIN_LIMITES) {
+    // Los dos bloques legales, de golpe: los LÍMITES y la lista cerrada de
+    // consecuencias. Se quitan del texto armado; el motor no se entera.
+    const antes = systemPrompt.length;
+    systemPrompt = systemPrompt
+      .replace(/\[LÍMITES INQUEBRANTABLES\][\s\S]*?(?=\n\n\[)/, '')
+      .replace(/\[CONSECUENCIAS PERMITIDAS\][\s\S]*?(?=\n\n\[)/, '')
+      .replace(/\n{3,}/g, '\n\n');
+    if (antes === systemPrompt.length) {
+      console.error('[eval] --sin-limites no recortó nada: cambiaron las etiquetas del prompt.');
+      process.exit(1);
+    }
   }
 
   const userPrompt = construirBloqueDatosIA(

@@ -42,6 +42,7 @@
 import {
   SITUACIONES_V2, OBJETIVOS_V2, PRESIONES_V2, SOLUCIONES_IA, EXTENSIONES_IA,
   EXTENSIONES_V2,
+  resolverSituacionV2, SIN_CONSECUENCIAS_V2,
   construirSystemPromptV2IA, construirBloqueAcuerdoIA, construirBloqueDatosIA, calcularSaldoConvenioIA,
   APERTURAS_ESTILO_NEG, CIERRES_ESTILO_NEG, estiloAleatorioIA, bloqueHoyIA,
   ETAPAS_IA, TONOS_IA, obtenerEjemploFewShotIA, obtenerArgumentosIA,
@@ -121,9 +122,17 @@ export function armarCobranza(entrada) {
   // mensaje real.
   const variante = o.variante === 'v2' ? 'v2' : 'ficha';
 
-  const sit = SITUACIONES_V2.find(x => x.v === o.etapa) || SITUACIONES_V2[0];
-  const pres = PRESIONES_V2.find(x => x.v === o.tono) || PRESIONES_V2[1];
-  const obj = OBJETIVOS_V2.find(x => x.v === o.objetivo) || OBJETIVOS_V2[0];
+  // Los topes de la situación se aplican AQUÍ, con el mismo árbitro que
+  // usa el teléfono. Antes no se aplicaban: el teléfono mandaba la
+  // extensión y el objetivo en crudo y el servidor los usaba tal cual,
+  // así que Notificación + Corto salía corta pese a que el panel decía
+  // "extensión↑largo". Ver resolverSituacionV2 en ia-nucleo.js.
+  const arb = resolverSituacionV2({
+    etapa: o.etapa, objetivo: o.objetivo, presion: o.tono, extension: o.extension,
+  });
+  const sit = arb.sit;
+  const pres = PRESIONES_V2.find(x => x.v === arb.presionEf) || PRESIONES_V2[1];
+  const obj = OBJETIVOS_V2.find(x => x.v === arb.objetivoEf) || OBJETIVOS_V2[0];
   const sol = SOLUCIONES_IA.find(x => x.v === o.solucion) || SOLUCIONES_IA[0];
 
   // La solución: catálogo propio en 'ficha', derivada del objetivo en 'v2'.
@@ -136,7 +145,8 @@ export function armarCobranza(entrada) {
   const lineas = Number(o.lineas) > 0 ? Math.round(Number(o.lineas)) : 0;
   const catExt = variante === 'v2' ? EXTENSIONES_V2 : EXTENSIONES_IA;
   const extPorDefecto = variante === 'v2' ? EXTENSIONES_V2[1] : null;
-  const ext = catExt.find(x => x.v === o.extension) || extPorDefecto;
+  const extPedida = variante === 'v2' ? arb.extensionEf : o.extension;
+  const ext = catExt.find(x => x.v === extPedida) || extPorDefecto;
   const extensionInstr = lineas
     ? `El mensaje debe tener exactamente ${lineas} línea${lineas === 1 ? '' : 's'} (ni más ni menos).`
     : `El mensaje debe tener ${ext ? ext.instr : '4 a 6 líneas'}.`;
@@ -184,7 +194,7 @@ export function armarCobranza(entrada) {
   // sin este bloque el modelo recibiría dos órdenes contrarias.
   const bloqueConsecuencias = pres.consecOn
     ? obtenerConsecuenciasIA(sit.consec)
-    : '[SIN CONSECUENCIAS] En este mensaje está PROHIBIDO mencionar cualquier consecuencia: nada de intereses moratorios, buró de crédito, acciones legales, escalamiento del caso ni advertencias de ningún tipo. Este mensaje persuade SOLO por lo que el cliente gana al resolver. Si alguna instrucción de ETAPA te remite a una lista de consecuencias permitidas, ignórala: en este mensaje esa lista está vacía a propósito.';
+    : SIN_CONSECUENCIAS_V2;
 
   const contexto = String(o.contexto || '').trim();
   const marca = String.fromCharCode(34, 34, 34);
@@ -207,7 +217,10 @@ export function armarCobranza(entrada) {
     : '';
 
   const systemPrompt = construirSystemPromptV2IA({
-    etapaObj: { v: sit.v, l: sit.l, instr: typeof sit.instr === 'function' ? sit.instr() : sit.instr },
+    // Del árbitro y no a mano: así llegan también formulasPermitidas
+    // (sin ella se le prohibía "Atentamente" al mismo documento que
+    // firma con "Atentamente") y la voz de documento.
+    etapaObj: arb.etapaObj,
     tonoObj: { v: 'presion-' + pres.v, l: pres.l, instr: pres.tono },
     solucionObj,
     extensionInstr,
@@ -217,8 +230,9 @@ export function armarCobranza(entrada) {
     incluirMonto,
     // El perfil se calcula en el teléfono (necesita el historial de
     // pagos) y viaja ya resuelto. null es respuesta válida: un cliente
-    // de ruta no tiene perfil.
-    perfilPago: o.perfil == null ? null : o.perfil,
+    // de ruta no tiene perfil. perfilOff lo declara la situación: en un
+    // documento formal el perfil ablanda el registro y lo desarma.
+    perfilPago: arb.perfilOff ? null : (o.perfil == null ? null : o.perfil),
     bloqueConsecuencias,
     bloqueAvance: obtenerBloqueAvanceIA(cliente, incluirMonto),
     bloqueNoRepetir: String(mem.noRepetir || ''),
@@ -290,7 +304,7 @@ export function armarNegociacion(entrada) {
     extensionInstr,
     incluirMonto,
     rama: chip.rama,
-    bloqueFewShot: obtenerEjemploFewShotNegociacionIA(chip.rama === 'A' ? 'A' : (chip.rama ? 'BC' : undefined)),
+    bloqueFewShot: obtenerEjemploFewShotNegociacionIA(chip.rama === 'A' ? 'A' : (chip.rama ? 'BC' : undefined), extensionInstr),
   });
 
   const userPrompt = construirBloqueDatosNegociacionIA(cliente, cuotaNum, saldoNum, incluirMonto);
@@ -457,7 +471,17 @@ export function armarSms(entrada) {
 
   const etapaObj = ETAPAS_IA.find(e => e.v === o.etapa) || ETAPAS_IA[0];
   const tonoObj = TONOS_IA.find(t => t.v === o.tono) || TONOS_IA[0];
-  const ext = EXTENSIONES_IA.find(e => e.v === o.extension) || EXTENSIONES_IA[0];
+  // La notificación formal no cabe en 2 a 3 líneas: su formato obligatorio
+  // (título, "C. Nombre", "Presente.", firma) ya se lleva cuatro renglones
+  // antes de decir nada. El panel v2 lo declara con extensionMin; la tanda
+  // no tenía árbitro, y pedía corto enseñando un documento de doce líneas.
+  // La notificación es un documento de doce renglones: cualquier extensión
+  // por debajo de 'detallado' pide menos líneas de las que su propio
+  // formato obligatorio consume, y el ejemplo que se le enseña —el
+  // documento entero— desmiente la instrucción. Se sube el piso, igual
+  // que hace extensionMin en el panel v2.
+  const _extPedida = (o.etapa === 'notificacion') ? 'detallado' : o.extension;
+  const ext = EXTENSIONES_IA.find(e => e.v === _extPedida) || EXTENSIONES_IA[0];
 
   const cuotaNum = Math.round(cliente.cuotaSemanal || 0);
   const saldoNum = calcularSaldoConvenioIA(cliente);
@@ -479,7 +503,7 @@ export function armarSms(entrada) {
     // recibiendo el ejemplo corto, que es justo lo que se creía haber
     // corregido. La instrucción de longitud sí llegaba; el patrón de
     // referencia no.
-    bloqueFewShot: obtenerEjemploFewShotIA(o.etapa, o.extension === 'detallado'),
+    bloqueFewShot: obtenerEjemploFewShotIA(o.etapa, _extPedida === 'detallado'),
   });
 
   const userPrompt = construirBloqueDatosIA(

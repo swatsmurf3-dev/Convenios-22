@@ -500,7 +500,15 @@ Escribes UN SOLO mensaje de WhatsApp, listo para enviar, como lo escribirías t�
   const reglaMonto = (detalle && /pago sugerido para regularizar/i.test(detalle))
     ? '\nMONTO — NO PARAFRASEAR ESTA CIFRA: el detalle menciona un "pago sugerido para regularizar". ESE es el monto exacto que debes pedir como lo que necesita cubrir ahorita. Cualquier otro monto en los datos del PAX (saldo total o monto en atraso) es la deuda completa de referencia, NO lo que se le pide hoy: no lo mezcles, no lo sumes, no lo presentes como si fuera lo mismo.'
     : '';
-  const aQuien = `[A QUIÉN LE ESCRIBES HOY — esto es lo único que no se repite en otros mensajes]
+  // Si no hay NADA propio de esta persona —ni detalle, ni destinatario
+  // especial, ni datos del PAX—, la etiqueta miente: promete lo único
+  // que no se repite y entrega una escena genérica. Se dice en su lugar,
+  // porque un encabezado vacío invita al modelo a rellenarlo de aire.
+  const hayAlgoPropio = !!(detalle || bloqueDestinatario || bloqueDatosPax || bloqueHistorial);
+  const tituloQuien = hayAlgoPropio
+    ? '[A QUIÉN LE ESCRIBES HOY — esto es lo único que no se repite en otros mensajes]'
+    : '[A QUIÉN LE ESCRIBES HOY] No tienes ningún dato propio de esta persona más allá de la escena. NO inventes circunstancias suyas, ni supongas por qué no ha pagado, ni le atribuyas una situación: escribe corto y apóyate solo en la escena y en el cierre.';
+  const aQuien = `${tituloQuien}
 ${bloqueHoyIA()}
 LA ESCENA: ${escenaInstr}${bloqueDestinatario ? '\n'+bloqueDestinatario : ''}${detalle ? '\n\nLO QUE EL GESTOR SABE DE ÉL — es oro, es lo que hace que este mensaje no le sirva a nadie más. Parafraséalo, nunca lo cites textual, y jamás lo conviertas en reproche:\n"""'+detalle+'"""' : ''}${bloqueDatosPax ? '\n\n'+bloqueDatosPax+'\nIncorpóralos con naturalidad donde encajen (montos como moneda mexicana, ej. 1050 → $1,050); preséntalos como lo que muestra tu registro, no como cifra indiscutible.' : ''}${reglaMonto}${bloqueHistorial ? '\n\n'+bloqueHistorial : ''}`;
 

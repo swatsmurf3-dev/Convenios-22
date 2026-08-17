@@ -344,14 +344,22 @@ function vCifras(cuerpo, permitirCifras, cifrasEsperadas) {
     // Un "número" es una corrida de dígitos con sus separadores de miles y
     // decimales pegados: así "$1,050" se lee como un solo valor, no como
     // dos números sueltos.
-    const escritos = cuerpoSinFolio.match(/\d[\d.,]*/g) || [];
+    const escritos = cuerpoSinFolio.match(/\$\s?\d[\d.,]*|\d[\d.,]*/g) || [];
     const intrusos = [];
     for (const bruto of escritos) {
       const d = soloDigitos(bruto);
       if (!d) continue;
-      // Se ignoran números de 1 y 2 dígitos: son días, semanas, horas y
-      // pagos ("ya lleva 12 pagos"), no montos. Un monto de verdad tiene 3+.
-      if (d.length < 3) continue;
+      // ── EL AGUJERO POR EL QUE SALIÓ "$1" ────────────────────────────
+      // Se ignoraban los números de 1 y 2 dígitos porque son días,
+      // semanas, horas y pagos ("ya lleva 12 pagos"). La excepción es
+      // correcta para un número suelto y falsa en cuanto lleva signo de
+      // pesos: "$1" NO es una cuenta de días, es un monto, y salió en una
+      // notificación formal firmada por el gestor diciéndole a una
+      // clienta real que su saldo vencido es de un peso.
+      //
+      // Con el signo delante, cualquier longitud cuenta.
+      const llevaSigno = /^\$/.test(bruto.trim());
+      if (!llevaSigno && d.length < 3) continue;
       if (!permitidas.includes(d)) intrusos.push(bruto);
     }
     return intrusos.length

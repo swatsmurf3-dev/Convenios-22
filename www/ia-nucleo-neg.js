@@ -1,3 +1,4 @@
+import { elegirEjemploPorLongitudIA } from './ia-nucleo.js';
 // ═══════════════════════════════════════════════════════════════
 // ia-nucleo-neg.js — el motor de NEGOCIACIÓN, sin navegador
 // ═══════════════════════════════════════════════════════════════
@@ -68,26 +69,37 @@ export function obtenerSemillaVariabilidadNegociacionIA(){
 // diría una cosa y el patrón mostraría la contraria. Se manda uno de cada rama
 // y el triaje decide cuál clonar.
 export const EJEMPLOS_FEWSHOT_NEGOCIACION_IA = [
-  `"Le quiero ayudar a resolver esto de la forma más fácil para usted, [Nombre]. Si hoy le alcanza para un abono, con gusto se lo recibo, o si prefiere, vemos juntos un plan que se ajuste a lo que tiene disponible. ¿Qué cantidad le queda bien para empezar?"`,
-  `"Quiero que encontremos juntos la mejor forma de dejar su cuenta al corriente, [Nombre]: puede abonar lo que tenga disponible ahora, o si prefiere, revisamos un plan para irlo cubriendo poco a poco. Usted me dice qué le queda mejor y yo me encargo del resto."`,
-  `"[Nombre], sigo con toda la disposición de ayudarlo a resolver esto de la forma que más le convenga: un abono parcial hoy, un plan a su medida, o si ya quiere cerrar el tema, reviso qué se puede hacer. Dígame nada más con qué cantidad y para cuándo, y me pongo a moverlo."`
+  `"Lo entiendo, don Jorge, y no le voy a insistir con el total.\nSi hoy le alcanza para un abono, con eso avanzamos y no se queda parado.\nY si prefiere, vemos un plan que se ajuste a lo que sí tiene.\n¿Con cuánto arrancamos?"`,
+  `"Kenia, vamos por partes y sin apuro.\nUsted dígame qué cantidad le sale hoy, aunque sea poca, y yo se la recibo.\nSi ni eso se puede esta semana, lo acomodamos para cuando le caiga su ingreso.\n¿Qué le funciona mejor?"`,
+  `"Con gusto lo ayudo a acomodarlo, don Jorge.\nHay dos caminos: abonar lo que traiga ahorita, o armar un plan a su medida.\nCualquiera de los dos sirve; lo que no conviene es dejarlo correr.\nDígame cuál le late y lo movemos hoy."`,
+  `"Lo tengo claro, Kenia, y le agradezco que me lo diga de frente en vez de dejarme sin respuesta.\nEso ya me sirve para trabajarle el caso.\nLo que sigue es sencillo: veamos qué cantidad sí le sale, sin que le apriete.\nCon un abono de lo que tenga, su cuenta deja de crecer y usted se quita el pendiente de encima.\nY si prefiere, revisamos un plan para irlo cubriendo por partes.\nNo necesito que resuelva todo hoy, necesito que demos un paso.\n¿Qué cantidad siente que sí puede, y para cuándo?"`,
+  `"Don Jorge, entiendo que la semana no salió como esperaba.\nMe ha tocado con varios este mes, así que no es raro ni es reproche.\nLo importante es que no se quede callado, porque callado es cuando el caso se complica solo.\nTengo margen para acomodarle el paso si me dice con qué cuenta.\nPuede ser un abono chico ahorita para frenar el rezago.\nO podemos armar un plan y lo va cubriendo sin que le pese.\nUsted elige y yo me encargo del resto.\n¿Cuál de los dos ve más real?"`
 ];
-
 // Patrones para el caso A: ninguno pide dinero, ninguno ofrece alternativas,
 // ninguno duda del cliente y ninguno promete que el pago quedará aplicado.
 // Todos cierran pidiendo el comprobante, que es el objetivo real de esa rama.
 export const EJEMPLOS_FEWSHOT_NEG_YAPAGO_IA = [
-  `"Gracias por decírmelo, [Nombre], y qué bueno que conserva su ticket. Páseme por favor la fecha, el monto y en qué tienda lo hizo, o una foto del comprobante si la tiene a la mano, y con eso rastreo el movimiento de mi lado."`,
-  `"Le agradezco el dato, [Nombre]. Para poder buscar ese pago necesito el folio del ticket o, si lo tiene más fácil, una foto del comprobante con la fecha. En cuanto me lo pase lo checo y le confirmo qué encontré."`,
-  `"Qué bien que lo tiene documentado, [Nombre]. Mándeme el comprobante del sábado — con la fecha y el monto me basta para empezar a rastrearlo — y en cuanto lo revise le digo cómo va."`
+  `"Gracias por decírmelo, Kenia, y qué bueno que conserva su ticket.\nPáseme la fecha y el monto, o una foto del comprobante si la tiene a la mano.\nCon eso rastreo el movimiento de mi lado.\nEn cuanto lo ubique le confirmo."`,
+  `"Le agradezco el dato, don Jorge.\nPara buscar ese pago necesito el folio del ticket.\nO una foto del comprobante con la fecha, si le queda más fácil.\nEn cuanto me lo pase lo checo y le digo qué encontré."`,
+  `"Qué bien que lo tiene documentado, Kenia.\nMándeme el comprobante cuando pueda.\nCon la fecha y el monto me basta para empezar a rastrearlo.\nEn cuanto lo revise le aviso cómo va."`,
+  `"Se lo agradezco, don Jorge, y qué bueno que conserva su ticket.\nA veces el movimiento tarda en reflejarse de mi lado y por eso todavía no me aparece.\nPara rastrearlo necesito poco: la fecha, el monto y en qué tienda lo hizo.\nSi tiene la foto del comprobante, con eso me sobra.\nEn cuanto lo tenga me pongo a buscarlo y le confirmo qué salió.\nNo se preocupe por lo demás mientras tanto.\n¿Me lo puede pasar hoy?"`
 ];
 
-export function obtenerEjemploFewShotNegociacionIA(rama){
-  const normal = EJEMPLOS_FEWSHOT_NEGOCIACION_IA[Math.floor(Math.random()*EJEMPLOS_FEWSHOT_NEGOCIACION_IA.length)];
-  const yaPago = EJEMPLOS_FEWSHOT_NEG_YAPAGO_IA[Math.floor(Math.random()*EJEMPLOS_FEWSHOT_NEG_YAPAGO_IA.length)];
+export function obtenerEjemploFewShotNegociacionIA(rama, extensionInstr){
+  // Se elige el patrón que MIDE lo que se está pidiendo, no uno al azar.
+  // Sin esto se pedían 2 a 3 líneas y se enseñaba uno de 6 — y entre lo
+  // que se le dice y lo que se le enseña, el modelo copia lo que ve.
+  // Misma corrección que ya se aplicó en cobranza.
+  const elige = pool => extensionInstr
+    ? elegirEjemploPorLongitudIA(pool, extensionInstr)
+    : pool[Math.floor(Math.random()*pool.length)];
+  const normal = elige(EJEMPLOS_FEWSHOT_NEGOCIACION_IA);
+  const yaPago = elige(EJEMPLOS_FEWSHOT_NEG_YAPAGO_IA);
   // Panel v2: cuando la rama ya viene resuelta en código, se manda SOLO el patrón de esa rama
   // (mandar el otro invitaría al modelo a clonarlo por error).
-  if(rama==='A') return `[PATRÓN DE REFERENCIA] La situación ya está clasificada como caso A (afirma que ya pagó). Muestra del registro y del cierre — pide el comprobante y NO menciona pago ni alternativas. No copies su saludo, orden ni longitud:\n${yaPago}`;
+  if(rama==='A') return `[PATRÓN DE REFERENCIA] La situación ya está clasificada como caso A (afirma que ya pagó). Muestra del registro y del cierre — pide el comprobante y NO menciona pago ni alternativas. No copies su saludo ni su orden.
+TECHO DE LONGITUD: en este caso el mensaje NO pasa de 7 líneas aunque la instrucción de redacción pida más. No hay nada que desarrollar: se agradece el dato, se pide el comprobante y se cierra. Estirarlo obliga a rellenar con suposiciones sobre un pago que no has verificado.
+${yaPago}`;
   if(rama==='BC') return `[PATRÓN DE REFERENCIA] La situación ya está clasificada (excusa, negativa o disputa). Muestra del registro y del cierre — pivotea a una salida. No copies su saludo, orden ni longitud:\n${normal}`;
   return `[PATRONES DE REFERENCIA] Dos muestras del registro y del cierre según la rama del [TRIAJE OBLIGATORIO]. Usa SOLO la que corresponda a la categoría que detectaste. Tómalas como muestra del tono, no como plantilla: no copies su orden de ideas ni su longitud (la longitud la manda la INSTRUCCIÓN DE REDACCIÓN), y tu mensaje debe sonar distinto.
 

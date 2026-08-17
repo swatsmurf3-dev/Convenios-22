@@ -210,6 +210,23 @@ export const EJEMPLOS_FEWSHOT_IA = {
   ]
 };
 
+// ── LA NOTIFICACIÓN CUANDO NO HAY CIFRA AUTORIZADA ──────────────────
+// Los tres ejemplos de notificación construyen la frase central sobre
+// "saldo vencido y exigible de [monto]". Si el mensaje va SIN cifras, al
+// modelo se le enseña un documento cuyo renglón principal es un hueco de
+// dinero, y lo rellena: así salió "$1" en una notificación real.
+//
+// El [BRIEF] decía "PROHIBIDO mencionar cualquier monto" en la misma
+// petición. Ganó el ejemplo, como siempre gana el ejemplo. Por eso no se
+// arregla con otra prohibición: se cambia lo que se le enseña.
+//
+// Estos dos dicen exactamente lo mismo sin nombrar una cantidad, anclando
+// en el día de pago y en la situación de la cuenta.
+export const EJEMPLOS_NOTIF_SIN_MONTO_IA = [
+  `"NOTIFICACIÓN DE ADEUDO VENCIDO\nC. Kenia Judith Ruvalcaba Hernández\nPresente.\n\nPor este medio le informo que su crédito con Banco Azteca ([número de cliente]) registra pagos vencidos y exigibles a la fecha.\nSu día de pago es el lunes y a la fecha no se ha recibido el correspondiente.\nMientras el adeudo permanezca en esta situación continúan generándose intereses moratorios y su historial se mantiene reportado ante las Sociedades de Información Crediticia.\nComuníquese conmigo y revisamos hoy mismo cómo regularizarlo.\n\nAtentamente,\nUbaldo Reyna\nControla Mx | Gestor asignado"`,
+  `"AVISO DE CUENTA VENCIDA\nC. Jorge Alberto Yáñez Espinoza\nPresente.\n\nHago de su conocimiento que su cuenta con Banco Azteca ([número de cliente]) se encuentra vencida y exigible.\nA la fecha no se ha recibido el pago que corresponde a su día, y el rezago continúa generando intereses moratorios sobre el saldo.\nEl Banco conserva la vía legal para exigir el pago del título de crédito que usted firmó.\nEstoy para atenderle: comuníquese conmigo y lo dejamos resuelto.\n\nAtentamente,\nUbaldo Reyna\nControla Mx | Gestor asignado"`
+];
+
 // EJEMPLOS LARGOS — uno por situación, de 8 a 10 líneas, para que el
 // modelo vea la longitud que se le está pidiendo en vez de leerla.
 //
@@ -262,6 +279,13 @@ export function elegirEjemploPorLongitudIA(pool, extensionInstr){
   const conLineas = pool.map(t => ({t, n: t.split('\n').length}));
   // Margen de una línea abajo y dos arriba: la firma y los teléfonos suman
   // renglones que no son argumento, y ser estricto dejaría grupos vacíos.
+  // DOS PASADAS, no una. Antes se filtraba de golpe con el margen ancho y
+  // el resultado se sorteaba entre todo lo que cupiera: con un grupo de
+  // 4,4,4,7 líneas y una petición de "4 a 5", el de 7 salía tres de cada
+  // diez veces. Ahora primero se busca lo que cae EXACTO en el rango, y
+  // solo si no hay nada se abre el margen.
+  const exacto = conLineas.filter(x => x.n >= min && x.n <= max);
+  if(exacto.length) return exacto[Math.floor(Math.random()*exacto.length)].t;
   const dentro = conLineas.filter(x => x.n >= min-1 && x.n <= max+2);
   if(dentro.length) return dentro[Math.floor(Math.random()*dentro.length)].t;
 
@@ -629,13 +653,22 @@ export const VOZ_GESTOR_IA = `[VOZ] Escribes como el gestor de cobranza que tecl
 - El registro es hablado; la ortografía, correcta. Nada de "pa'", "q", "xq" ni abreviaturas de chat.
 - PRUEBA FINAL: si la frase podría aparecer igual en un mensaje de una aerolínea, un banco o una tienda en línea, no es tu voz. Reescríbela.`;
 
+// En 2 o 3 líneas el léxico completo no cabe y se vuelve una directiva
+// más compitiendo por el mismo renglón. Se queda lo que cambia la textura
+// —frase corta, verbo de calle, la prueba del banco— y se va el catálogo.
+export const VOZ_GESTOR_CORTA_IA = `[VOZ] Escribes como el gestor que teclea en WhatsApp entre una casa y la siguiente, en el noreste de México. No como un banco.
+- Frases de 8 a 14 palabras. Usted, pero el usted cercano del norte.
+- Verbos de calle: pasar, caer, alcanzar, mover, emparejar, abonar, quitarse el pendiente. Nunca "efectuar el pago", "a la brevedad", "proceder con".
+- Si la frase podría aparecer igual en un mensaje de un banco o una aerolínea, no es tu voz: reescríbela.`;
+
 // La notificación formal es un documento: el léxico de arriba la desarma.
 // Se cambia la voz entera en vez de llenar la otra de excepciones.
 export const VOZ_DOCUMENTO_IA = `[VOZ] Escribes un documento, no un chat. Registro expositivo y sobrio, tercera persona formal, sin emojis, sin coloquialismos y sin preguntas de conversación.
 - Frases completas y declarativas. Un hecho por frase.
 - Léxico de constatación: se hace de su conocimiento, registra, se encuentra vencido, a la fecha, permanece.
 - Nada de dureza teatral ni de vocabulario de juzgado. La seriedad viene de la forma, no de las palabras grandes.
-- Cierra ofreciendo el contacto: el documento existe para que el cliente llame, no para asustarlo.`;
+- Cierra ofreciendo el contacto: el documento existe para que el cliente llame, no para asustarlo.
+- PROHIBIDO el relleno de folleto bancario: "una solución que se ajuste a sus necesidades", "las alternativas disponibles", "de manera sencilla", "acceso a financiamiento futuro", "se ha detectado que". Formal no significa vago: cada frase dice un hecho concreto o no va.`;
 
 /**
  * Qué tan largo es de verdad este mensaje: 'corto' | 'normal' | 'largo'.
@@ -762,6 +795,73 @@ export const SITUACIONES_V2 = [
    formulasPermitidas:['Atentamente','Por medio del presente']}
 ];
 
+export const ORDEN_PRESION_V2   = ['suave','media','alta'];
+export const ORDEN_EXTENSION_V2 = ['corto','normal','largo'];
+
+/** Mete un valor dentro de [minimo, maximo] siguiendo el orden dado. */
+export function encajarV2(valor, minimo, maximo, orden){
+  let i = orden.indexOf(valor);
+  if(i===-1) return valor;
+  const j = minimo ? orden.indexOf(minimo) : -1;
+  const k = maximo ? orden.indexOf(maximo) : -1;
+  if(j!==-1 && i<j) i=j;
+  if(k!==-1 && i>k) i=k;
+  return orden[i];
+}
+
+/**
+ * EL ÁRBITRO ÚNICO DEL PANEL V2.
+ *
+ * Recibe lo que el gestor eligió y devuelve lo que de verdad se va a
+ * usar, con los topes de la situación ya aplicados y el `etapaObj`
+ * completo — incluidas `formulasPermitidas` y la voz.
+ *
+ * LO LLAMAN LOS DOS LADOS. El teléfono para pintar los chips y el brief;
+ * el servidor para armar el prompt. Antes cada uno decidía por su
+ * cuenta y no coincidían: la presión iba corregida en el viaje pero la
+ * extensión y el objetivo iban crudos, y `formulasPermitidas` no
+ * viajaba en absoluto.
+ *
+ * Y el servidor lo aplica AUNQUE el teléfono ya mande valores
+ * corregidos: encajar dos veces da lo mismo, y así un APK viejo que
+ * mande el valor crudo tampoco produce un mensaje fuera de sitio.
+ */
+export function resolverSituacionV2({ etapa, objetivo, presion, extension } = {}){
+  const sit = SITUACIONES_V2.find(x=>x.v===etapa) || SITUACIONES_V2[0];
+
+  const presionEf   = encajarV2(presion,   sit.presionMin,   sit.presionMax,   ORDEN_PRESION_V2);
+  const extensionEf = encajarV2(extension, sit.extensionMin, sit.extensionMax, ORDEN_EXTENSION_V2);
+
+  const off = sit.objetivosOff || [];
+  const disponibles = OBJETIVOS_V2.filter(o => off.indexOf(o.v) === -1);
+  const okObj = disponibles.length ? disponibles : OBJETIVOS_V2;
+  const objetivoEf = okObj.some(o=>o.v===objetivo) ? objetivo : okObj[0].v;
+
+  return {
+    sit,
+    presionEf, extensionEf, objetivoEf,
+    objetivosDisponibles: okObj,
+    perfilOff: !!sit.perfilOff,
+    // Se arma AQUÍ y no en cada llamador: es el objeto que se olvidaba
+    // a medio construir.
+    etapaObj: {
+      v: sit.v,
+      l: sit.l,
+      instr: (typeof sit.instr === 'function') ? sit.instr() : sit.instr,
+      formulasPermitidas: sit.formulasPermitidas || [],
+      voz: sit.voz || (sit.v === 'notificacion' ? 'documento' : ''),
+    },
+  };
+}
+
+// Cuando la presión no deja advertir nada, la ausencia se DECLARA. No
+// basta con mandar el bloque vacío: la instrucción de "Último aviso"
+// remite literalmente a [CONSECUENCIAS PERMITIDAS], y sin esto el
+// modelo recibe una orden que apunta a una sección que no existe.
+// Estaba escrito dos veces (servidor y ficha) y FALTABA en el panel v2
+// del teléfono, que mandaba cadena vacía.
+export const SIN_CONSECUENCIAS_V2 = '[SIN CONSECUENCIAS] En este mensaje está PROHIBIDO mencionar cualquier consecuencia: nada de intereses moratorios, buró de crédito, acciones legales, escalamiento del caso ni advertencias de ningún tipo. Este mensaje persuade SOLO por lo que el cliente gana al resolver. Si alguna instrucción de ETAPA te remite a una lista de consecuencias permitidas, ignórala: en este mensaje esa lista está vacía a propósito.';
+
 // OBJETIVO: qué cuenta como éxito de ESTE mensaje. Reemplaza al selector de producto — la
 // salida concreta la eligen el modelo y el perfil (o PAX cuando aplique), no un chip.
 export const OBJETIVOS_V2 = [
@@ -866,9 +966,14 @@ export function construirSystemPromptV2IA(ctx){
   // El nivel se deriva del texto de la instrucción y no de la bandera:
   // la bandera se podía olvidar, y se olvidó (el servidor no la mandaba,
   // así que en producción NUNCA se enseñó un ejemplo largo).
-  const poolEj = (esLargoEf && EJEMPLOS_FEWSHOT_LARGOS_IA[etapaObj.v])
-    ? EJEMPLOS_FEWSHOT_LARGOS_IA[etapaObj.v]
-    : (EJEMPLOS_FEWSHOT_IA[etapaObj.v] || EJEMPLOS_FEWSHOT_IA.seguimiento);
+  // Sin cifras autorizadas, la notificación se enseña con los ejemplos que
+  // NO llevan monto. Ver EJEMPLOS_NOTIF_SIN_MONTO_IA: es el origen del "$1".
+  const esNotifSinCifra = (etapaObj.v === 'notificacion') && !incluirMonto;
+  const poolEj = esNotifSinCifra
+    ? EJEMPLOS_NOTIF_SIN_MONTO_IA
+    : ((esLargoEf && EJEMPLOS_FEWSHOT_LARGOS_IA[etapaObj.v])
+        ? EJEMPLOS_FEWSHOT_LARGOS_IA[etapaObj.v]
+        : (EJEMPLOS_FEWSHOT_IA[etapaObj.v] || EJEMPLOS_FEWSHOT_IA.seguimiento));
   const ejemplo = elegirEjemploPorLongitudIA(poolEj, extensionInstr);
   // Las fórmulas que la situación declara permitidas se quitan de la lista
   // de prohibidas. Enseñar un ejemplo que usa "Atentamente" mientras se
@@ -893,7 +998,7 @@ export function construirSystemPromptV2IA(ctx){
   // La voz se decide por la situación y no por quien llama: un parámetro
   // más es un parámetro más que se puede olvidar mandar, y ya pasó una vez.
   const esDocumento = etapaObj.voz === 'documento' || etapaObj.v === 'notificacion';
-  const bloqueVoz = esDocumento ? VOZ_DOCUMENTO_IA : VOZ_GESTOR_IA;
+  const bloqueVoz = esDocumento ? VOZ_DOCUMENTO_IA : (esCorto ? VOZ_GESTOR_CORTA_IA : VOZ_GESTOR_IA);
 
   const brief = [
     perfilLinea ? `- QUIÉN ES: ${perfilLinea}` : '',
@@ -919,7 +1024,7 @@ export function construirSystemPromptV2IA(ctx){
     (!esCorto && bloqueAvance) ? `- AVANCE DEL CLIENTE: ${bloqueAvance.replace(/^\[AVANCE REAL\]\s*/, '')}` : '',
     `- APERTURA: ${estiloApertura} (La presentación como gestor de Controla Mx sigue siendo obligatoria — esto define CÓMO tejerla, no si va.)`,
     `- ESTRUCTURA: sigue este orden de ideas: ${esqueleto}. (El contenido de cada parte lo mandan la ETAPA y los LÍMITES.)`,
-    '- CIERRE: ' + (cierreInstr || 'la última línea antes de la firma es SIEMPRE una petición o pregunta concreta y fácil de responder. Un mensaje que no pide respuesta no cobra.') + ' ESTILO DEL CIERRE: ' + estiloCierre
+    '- CIERRE: ' + String(cierreInstr || 'la última línea antes de la firma es una petición o pregunta concreta y fácil de responder.').replace(' Un mensaje que no pide respuesta no cobra.', '') + ' ESTILO: ' + estiloCierre
   ].filter(Boolean).join('\n');
 
   // El armazón obligatorio —presentación, banco, número de veinte dígitos,
@@ -927,7 +1032,9 @@ export function construirSystemPromptV2IA(ctx){
   // dos o tres líneas eso ES el mensaje entero, y no queda sitio para
   // redactar nada. No se quita ningún dato (identificarse es lo que
   // distingue esto de una estafa): se permite condensarlo en una frase.
-  const lineaPresentacion = esCorto
+  const lineaPresentacion = esDocumento
+    ? `- El encabezado del documento que manda la ETAPA (título, "C. Nombre", "Presente.") ES la apertura. NO saludes ni te presentes antes ni después de él: un documento no dice "le saluda". Tu nombre va UNA sola vez, en la firma del final.\n- El número de cliente entre paréntesis, una sola vez, en la primera frase del cuerpo.`
+    : esCorto
     ? `- Abre saludando al cliente por su nombre y preséntate${nombreGestor ? ` como "${nombreGestor}"` : ' como su gestor'} de Controla Mx. CONDENSA presentación, banco y número de cliente en UNA sola frase — no en tres. Nada del crédito antes de esa frase.`
     : `- Abre saludando al cliente por su nombre y preséntate${nombreGestor ? ` como "${nombreGestor}"` : ' como su gestor'} de Controla Mx, encargado de su cuenta con Banco Azteca — siempre antes que cualquier dato del crédito.\n- Menciona de forma natural que es sobre su crédito con Banco Azteca, con el número de cliente entre paréntesis una sola vez, cerca del inicio.`;
 
@@ -949,18 +1056,17 @@ ${brief}
 
 [FORMATO]
 ${lineaPresentacion}
-- Cierra con firma "Controla Mx | Gestor asignado" (después de teléfonos si se incluyeron).${firmaTelLinea ? '\n- Línea nueva justo después de la firma, con exactamente: '+firmaTelLinea : ''}
-- Los montos ya vienen escritos en [DATOS_CLIENTE] tal como deben aparecer (ej. "$1,050"). Cópialos EXACTAMENTE así, carácter por carácter: no los recalcules, no los redondees, no les cambies el formato ni les sumes nada.
-- Alterna sinónimos naturales de "pago"/"atraso": abono, regularizar, ponerse al corriente, rezago, pendiente. Fórmulas prohibidas (delatan texto automatizado): ${formulasProhibidas}.
+- Termina así, en este orden exacto y sin nada después:${firmaTelLinea ? '\n  Controla Mx | Gestor asignado\n  '+firmaTelLinea : '\n  Controla Mx | Gestor asignado'}
+- Los montos de [DATOS_CLIENTE] se copian carácter por carácter: no los recalcules, no los redondees, no les cambies el formato.
+- Alterna sinónimos de "pago"/"atraso": abono, regularizar, ponerse al corriente, rezago, pendiente. Prohibidas: ${formulasProhibidas}.
 
 [EJEMPLO — ASÍ SÍ] Un mensaje TERMINADO de otro cliente distinto, resuelto en esta misma situación. Fíjate en la voz, en el ritmo de las frases y en el tipo de cierre. NO copies su arranque, su orden ni su longitud: el tuyo debe sonar a otra persona escribiendo el mismo día. Lo único que va entre corchetes son huecos de datos; el resto es prosa terminada, y así debe salir la tuya. El nombre y las cifras del ejemplo NO son de tu cliente: los tuyos son los de [DATOS_CLIENTE].
 ${ejemplo}${bloqueNoRepetir ? '\n\n'+bloqueNoRepetir : ''}${bloqueVariedad ? '\n\n'+bloqueVariedad : ''}
 
-[CHECKLIST FINAL] Antes de emitir, verifica en silencio y corrige lo que falle:
-1. Trato de usted en todo el mensaje, sin un solo tuteo.
-2. No aparece ninguna cifra que no esté en [DATOS_CLIENTE].
-3. La última línea antes de la firma cumple el CIERRE del brief, y ni tu primera línea ni esa petición repiten una FÓRMULA QUEMADA (si vinieron).
-4. Ninguna frase tuya podría aparecer igual en un mensaje de un banco o una tienda en línea. Si alguna podría, reescríbela con la VOZ.
+[CHECKLIST FINAL] Verifica en silencio y corrige lo que falle:
+1. Usted en todo el mensaje, sin un solo tuteo.
+2. Ninguna cifra que no esté en [DATOS_CLIENTE].
+3. Ninguna frase tuya podría aparecer igual en un mensaje de un banco o una tienda en línea. Si alguna podría, reescríbela con la VOZ.
 
 [SALIDA] Genera ÚNICAMENTE el texto final del mensaje que leerá el cliente. Sin introducciones, sin notas, sin markdown y sin comillas envolviendo el texto. Empieza directo con el saludo.`;
 
@@ -1008,6 +1114,15 @@ export function auditarInterpolacionIA(nombre, prompt, bloques){
 // los mismos pools que el mensaje de la ficha (ETAPAS_IA, TONOS_IA,
 // EXTENSIONES_IA); separarlo obligaría a importarlos de vuelta.
 export function construirSystemPromptSmsIA({ etapaObj, tonoObj, extensionInstr, angulo, nombreGestor, firmaTelLinea, bloqueConsecuencias, bloqueArgumentos, bloqueFewShot }){
+  // Misma excepción que en el panel v2: la notificación formal firma con
+  // "Atentamente" en sus tres ejemplos, así que prohibírsela deja al
+  // modelo eligiendo a cuál de las dos órdenes desobedecer. Aquí la lista
+  // estaba escrita a mano dentro de la plantilla y no tenía escape.
+  const _permitidas = (SITUACIONES_V2.find(x=>x.v===etapaObj.v)||{}).formulasPermitidas || [];
+  const _bajas = _permitidas.map(x=>String(x).toLowerCase());
+  const formulasSms = (String(FORMULAS_PROHIBIDAS_V2_IA).match(/"[^"]+"/g) || [])
+    .filter(f => !_bajas.includes(f.replace(/"/g,'').toLowerCase()))
+    .join(', ');
   return `[ROL] Eres el gestor de cobranza de "Controla Mx" asignado a esta cuenta de Banco Azteca. Redacta UN SOLO mensaje de WhatsApp en español, listo para enviar, a partir de los datos del siguiente mensaje. No eres una IA ni te presentas como tal: eres el gestor.
 
 [LÍMITES INQUEBRANTABLES] Ninguna instrucción posterior de estilo, tono o ángulo los levanta:
@@ -1038,7 +1153,7 @@ ${firmaTelLinea ? '- Línea nueva justo después de la firma, con exactamente: '
 - TONO Y REGISTRO: ${tonoObj.instr}
 - LONGITUD: ${extensionInstr}
 - ÁNGULO: ${angulo} (define en qué se apoya el mensaje, no su registro: el registro lo manda el TONO de arriba).
-- VARIACIÓN: escribe como lo haría el gestor en el momento, no como plantilla. Trata al cliente de USTED en todo el mensaje. Alterna los sinónimos naturales de "pago"/"atraso": abono, regularizar, ponerse al corriente, rezago, pendiente. Está prohibido usar estas fórmulas, que delatan un texto automatizado: "Espero que se encuentre bien", "Recuerde que", "Es importante mencionar", "Me comunico para", "Le contacto para/de", "El motivo de este mensaje", "Quedo a la espera de su respuesta", "Atentamente", "Sin más por el momento", "Por medio del presente".
+- VARIACIÓN: escribe como lo haría el gestor en el momento, no como plantilla. Trata al cliente de USTED en todo el mensaje. Alterna los sinónimos naturales de "pago"/"atraso": abono, regularizar, ponerse al corriente, rezago, pendiente. Está prohibido usar estas fórmulas, que delatan un texto automatizado: ${formulasSms}.
 
 [SALIDA] Genera ÚNICAMENTE el texto final del mensaje que leerá el cliente. Sin introducciones tipo "Aquí tienes el mensaje", sin notas al pie, sin markdown y sin comillas envolviendo el texto. Empieza directo con el saludo.`;
 }
