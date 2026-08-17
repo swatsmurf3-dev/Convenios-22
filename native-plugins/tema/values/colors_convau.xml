@@ -40,6 +40,9 @@
     <color name="cau_on_atencion">#0C0E0D</color>
     <!-- Recaudado, informativo -->
     <color name="cau_info">#4A9EFF</color>
+
+    <!-- El fondo, transparente. Para el degradado del relevo inferior. -->
+    <color name="cau_background_t0">#000C0E0D</color>
     <color name="cau_on_info">#0C0E0D</color>
     <!-- Vencido, eliminar, destructivo -->
     <color name="cau_peligro">#FF4D4D</color>

@@ -559,7 +559,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 17-ago-II · v235 · el Centro de envío es la jornada de hoy: fuera los vencidos de otros días';
+const BUILD_IA = 'build 17-ago-III · v236 · Centro de envío rediseñado: elegir / mandar / resumen, hoja de zonas y cola por monto';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

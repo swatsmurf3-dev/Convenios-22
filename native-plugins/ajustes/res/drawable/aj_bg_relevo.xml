@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Degradado de fondo del relevo: el contenido que pasa por debajo se
+  apaga hacia abajo en vez de cortarse en una línea dura, que es lo que
+  delata una barra pegada encima del contenido.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:angle="90"
+        android:endColor="@color/cau_background"
+        android:startColor="@color/cau_background_t0"
+        android:type="linear" />
+</shape>

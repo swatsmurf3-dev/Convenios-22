@@ -33,6 +33,35 @@
         <item name="android:textSize">22sp</item>
     </style>
 
+    <!--
+      CIFRA GRANDE — el contador de cabecera del Centro de envío.
+      Barlow Condensed porque es la familia del dinero y de los números
+      grandes: condensada, "12/43" cabe sin encogerse. line-height corto
+      a propósito, para que la cifra y su rótulo se alineen por la base.
+    -->
+    <style name="TextAppearance.ConvAU.CifraGrande" parent="TextAppearance.MaterialComponents.Headline4">
+        <item name="fontFamily">@font/barlow_condensed_semibold</item>
+        <item name="android:fontFamily">@font/barlow_condensed_semibold</item>
+        <item name="android:textSize">38sp</item>
+        <item name="android:letterSpacing">0.01</item>
+    </style>
+
+    <style name="TextAppearance.ConvAU.CifraMedia" parent="TextAppearance.MaterialComponents.Headline6">
+        <item name="fontFamily">@font/barlow_condensed_semibold</item>
+        <item name="android:fontFamily">@font/barlow_condensed_semibold</item>
+        <item name="android:textSize">22sp</item>
+    </style>
+
+    <!--
+      DINERO EN LISTA — la columna de la derecha. Misma familia que la
+      cifra grande para que se lean como lo mismo, al tamaño del renglón.
+    -->
+    <style name="TextAppearance.ConvAU.Dinero" parent="TextAppearance.MaterialComponents.Subtitle1">
+        <item name="fontFamily">@font/barlow_condensed_semibold</item>
+        <item name="android:fontFamily">@font/barlow_condensed_semibold</item>
+        <item name="android:textSize">19sp</item>
+    </style>
+
     <style name="TextAppearance.ConvAU.TitleMedium" parent="TextAppearance.MaterialComponents.Subtitle1">
         <item name="fontFamily">@font/inter_semibold</item>
         <item name="android:fontFamily">@font/inter_semibold</item>

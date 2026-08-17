@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  HOJA DE ZONAS — selección múltiple con conteo por colonia.
+
+  POR QUÉ UNA HOJA Y NO UNA FILA DE CHIPS: con 12 o más zonas y nombres
+  de hasta 26 caracteres (`Ampliación Unidad Nacional`), una fila
+  desplazable esconde la mitad del catálogo detrás de un gesto que nadie
+  hace, y una cuadrícula se come 150–200dp de la pantalla. Lo escaso aquí
+  es el ALTO. Una hoja no gasta nada mientras está cerrada y, abierta,
+  puede ordenar alfabéticamente y enseñar cuántos pendientes trae cada
+  colonia, que es el dato con el que de verdad se elige.
+
+  ES UN FILTRO, NO UNA SELECCIÓN DE CLIENTES. El rótulo lo dice en la
+  cabecera a propósito: marcar Framboyanes no marca a nadie, solo acorta
+  la lista de abajo. Confundir las dos cosas fue lo que costó dos
+  versiones del Centro de envío.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/aj_bg_hoja"
+    android:orientation="vertical"
+    android:paddingHorizontal="16dp"
+    android:paddingTop="10dp"
+    android:paddingBottom="16dp">
+
+    <View
+        android:layout_width="36dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="14dp"
+        android:background="@drawable/aj_bg_agarre" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/ajZonasTitulo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Zonas"
+                android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium"
+                android:textColor="@color/cau_on_surface" />
+
+            <TextView
+                android:id="@+id/ajZonasAyuda"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:letterSpacing="0.08"
+                android:text="FILTRA LA LISTA, NO ELIGE CLIENTES"
+                android:textAllCaps="true"
+                android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+                android:textColor="@color/cau_on_surface_muted" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/ajZonasConteo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:letterSpacing="0.08"
+            android:textAllCaps="true"
+            android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+            android:textColor="@color/cau_on_surface_muted" />
+    </LinearLayout>
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="12dp"
+        android:layout_weight="1"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/ajZonasLista"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </androidx.core.widget.NestedScrollView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/ajZonasLimpiar"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="52dp"
+            android:text="Limpiar"
+            android:textAllCaps="false"
+            android:textColor="@color/cau_on_surface_muted" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/ajZonasAplicar"
+            android:layout_width="0dp"
+            android:layout_height="52dp"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:backgroundTint="@color/cau_primary"
+            android:text="Ver los pendientes"
+            android:textAllCaps="false"
+            android:textColor="@color/cau_on_primary"
+            app:cornerRadius="12dp" />
+    </LinearLayout>
+</LinearLayout>

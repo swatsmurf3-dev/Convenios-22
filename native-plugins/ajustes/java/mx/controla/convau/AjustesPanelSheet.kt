@@ -4,8 +4,10 @@ import android.app.AlertDialog
 import android.net.Uri
 import android.os.Bundle
 import android.util.Base64
+import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.google.android.material.button.MaterialButton
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.getcapacitor.JSObject
@@ -96,11 +98,18 @@ class AjustesPanelSheet : AppCompatActivity() {
 
     private lateinit var toolbar: MaterialToolbar
     private lateinit var contenedor: LinearLayout
+    private var relevo: LinearLayout? = null
+    private var relevoBoton: MaterialButton? = null
+    private var relevoClave = ""
+    private var relevoDesde = 0
     internal lateinit var mensaje: TextView
 
     private var panel = ""
     private var subirNivel = false
     private var vivos: List<AjustesCampos.CampoVivo> = emptyList()
+    /** El último esquema pintado. La hoja de zonas saca de aquí su
+     *  catálogo en vez de pedírselo a JS con otro viaje por el puente. */
+    private var camposActuales: JSONArray = JSONArray()
 
     /**
      * SELECTOR DE ARCHIVO NATIVO — primer uso de ActivityResultContracts en
@@ -131,6 +140,33 @@ class AjustesPanelSheet : AppCompatActivity() {
         toolbar = findViewById(R.id.ajPanelToolbar)
         contenedor = findViewById(R.id.ajPanelCampos)
         mensaje = findViewById(R.id.ajPanelMensaje)
+
+        // ── Relevo inferior ──
+        // El mismo botón de mandar, repetido donde está el pulgar cuando
+        // la tarjeta del cliente en turno ya se fue hacia arriba. Solo
+        // existe si el esquema trae un campo `relevo`; en los otros cinco
+        // paneles se queda en gone y no estorba.
+        relevo = findViewById(R.id.ajPanelRelevo)
+        relevoBoton = findViewById<MaterialButton>(R.id.ajPanelRelevoBoton).apply {
+            setOnClickListener {
+                if (relevoClave.isNotBlank()) confirmarYEmitir(relevoClave, "", "")
+            }
+        }
+        findViewById<MaterialButton>(R.id.ajPanelRelevoSubir).setOnClickListener {
+            findViewById<androidx.core.widget.NestedScrollView>(R.id.ajPanelScroll)
+                ?.smoothScrollTo(0, 0)
+        }
+        // Objeto explícito y no lambda: View y NestedScrollView declaran
+        // cada uno su propio setOnScrollChangeListener, y con una lambda
+        // Kotlin no siempre resuelve cuál de las dos sobrecargas es.
+        // Escribir el tipo quita la ambigüedad de raíz — y esto se
+        // compila a ciegas, así que no hay dónde enterarse.
+        findViewById<androidx.core.widget.NestedScrollView>(R.id.ajPanelScroll)
+            ?.setOnScrollChangeListener(
+                androidx.core.widget.NestedScrollView.OnScrollChangeListener {
+                    _, _, scrollY, _, _ -> actualizarRelevo(scrollY)
+                }
+            )
 
         // VOLVER — la flecha y el botón físico de atrás hacen lo mismo.
         //
@@ -229,19 +265,81 @@ class AjustesPanelSheet : AppCompatActivity() {
         val scroll = findViewById<androidx.core.widget.NestedScrollView>(R.id.ajPanelScroll)
         val posicion = scroll?.scrollY ?: 0
 
+        camposActuales = campos
         vivos = AjustesCampos.pintar(this, contenedor, campos) { clave, valor, confirmar ->
             confirmarYEmitir(clave, valor, confirmar)
         }
 
         AjustesCampos.pintarMensaje(this, mensaje, m)
 
-        if (scroll != null && posicion > 0) {
-            scroll.post { scroll.scrollTo(0, posicion) }
+        // El relevo se configura desde el esquema, no desde el código:
+        // {tipo:'relevo', clave:'smsEnviar', texto:'Mandar a Fulano',
+        //  desde: 260} — `desde` es cuánto hay que desplazar para que
+        //  aparezca, o sea el alto de la tarjeta en turno.
+        var cfg: JSONObject? = null
+        for (i in 0 until campos.length()) {
+            val c = campos.optJSONObject(i) ?: continue
+            if (c.optString("tipo", "") == "relevo") { cfg = c; break }
         }
+        relevoClave = cfg?.optString("clave", "") ?: ""
+        relevoDesde = cfg?.optInt("desde", 240) ?: 0
+        relevoBoton?.text = cfg?.optString("texto", "") ?: ""
+        actualizarRelevo(scroll?.scrollY ?: 0)
+
+        if (scroll != null && posicion > 0) {
+            scroll.post { scroll.scrollTo(0, posicion); actualizarRelevo(posicion) }
+        }
+    }
+
+    /**
+     * Aparece cuando ya se desplazó más que el alto de la tarjeta en
+     * turno. Se compara contra un umbral en dp que manda JS y no contra
+     * la posición real de la vista: pedirle coordenadas a una vista
+     * recién creada devuelve ceros hasta el siguiente pase de medida, y
+     * eso hacía parpadear el botón en cada repintado.
+     */
+    private fun actualizarRelevo(y: Int) {
+        val v = relevo ?: return
+        val visible = relevoClave.isNotBlank() &&
+            y > (relevoDesde * resources.displayMetrics.density).toInt()
+        val quiero = if (visible) View.VISIBLE else View.GONE
+        if (v.visibility != quiero) v.visibility = quiero
+    }
+
+    /**
+     * HOJA DE ZONAS. Se intercepta aquí, como el selector de archivos:
+     * este botón no le pide nada a JS, abre la hoja directo. JS se entera
+     * del resultado con el evento normal ajAccion + la lista elegida.
+     *
+     * El catálogo viene en el propio campo del esquema, así que la hoja
+     * no consulta nada: JS ya sabe cuántos pendientes trae cada colonia
+     * —lo calcula al armar la lista— y mandarlo dos veces sería tener dos
+     * cuentas que se desincronizan.
+     */
+    private fun abrirHojaZonas() {
+        var cfg: JSONObject? = null
+        for (i in 0 until camposActuales.length()) {
+            val c = camposActuales.optJSONObject(i) ?: continue
+            if (c.optString("tipo", "") == "zonas") { cfg = c; break }
+        }
+        val zonas = cfg?.optJSONArray("opciones") ?: JSONArray()
+        val activas = cfg?.optJSONArray("valor") ?: JSONArray()
+        val hoja = AjustesZonasSheet.nueva(zonas.toString(), activas.toString())
+        hoja.alAplicar = { elegidas ->
+            val arr = JSONArray()
+            for (z in elegidas) arr.put(z)
+            AjustesSheetPlugin.emitirEvento("ajAccion", JSObject().apply {
+                put("clave", cfg?.optString("accion", "smsZonas") ?: "smsZonas")
+                put("valor", arr.toString())
+                put("valoresJson", AjustesCampos.valores(vivos).toString())
+            })
+        }
+        hoja.show(supportFragmentManager, "ajZonas")
     }
 
     private fun confirmarYEmitir(clave: String, valor: String, confirmar: String) {
         if (clave.isBlank()) return
+        if (clave == "ajAbrirZonas") { abrirHojaZonas(); return }
         // Interceptado aquí, no como ajAccion genérico: este botón no le
         // pide nada a JS, abre el selector nativo directo. JS se entera del
         // resultado por el evento nuevo "impArchivoLeido", ver

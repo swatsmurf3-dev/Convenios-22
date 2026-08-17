@@ -83,4 +83,56 @@
                 android:orientation="vertical" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
+
+    <!--
+      RELEVO INFERIOR — el botón de mandar, otra vez, cuando la tarjeta
+      del cliente en turno ya se fue hacia arriba al desplazar.
+
+      No es un botón nuevo: es el MISMO, repetido donde está el pulgar.
+      Al recorrer la cola se baja a mirar quién sigue, y volver arriba
+      para tocar Mandar son dos gestos donde debería haber uno. Aparece
+      solo cuando el esquema trae el campo `relevo` Y la tarjeta salió de
+      vista; en los otros cinco paneles no existe y el ancla no ocupa
+      nada.
+
+      Va FUERA del NestedScrollView, anclado abajo por gravedad del
+      CoordinatorLayout, para que no se desplace con el contenido.
+    -->
+    <LinearLayout
+        android:id="@+id/ajPanelRelevo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="@drawable/aj_bg_relevo"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="14dp"
+        android:visibility="gone">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/ajPanelRelevoBoton"
+            android:layout_width="0dp"
+            android:layout_height="56dp"
+            android:layout_weight="1"
+            android:backgroundTint="@color/cau_primary"
+            android:textAllCaps="false"
+            android:textColor="@color/cau_on_primary"
+            app:cornerRadius="12dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/ajPanelRelevoSubir"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:layout_marginStart="8dp"
+            android:backgroundTint="@color/cau_surface_variant"
+            android:insetLeft="0dp"
+            android:insetRight="0dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:text="↑"
+            android:textColor="@color/cau_on_surface"
+            app:cornerRadius="12dp"
+            app:iconPadding="0dp" />
+    </LinearLayout>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

@@ -83,13 +83,23 @@ object AjustesCampos {
             val campo = campos.optJSONObject(i) ?: continue
             when (campo.optString("tipo", "")) {
                 "nota" -> nota(ctx, contenedor, campo)
-                "dato" -> dato(ctx, contenedor, campo)
+                "dato" ->
+                    if (campo.optBoolean("grande", false)) {
+                        datoGrande(ctx, contenedor, campo, alAccionar)
+                    } else {
+                        dato(ctx, contenedor, campo)
+                    }
                 "mono" -> mono(ctx, contenedor, campo)
                 "texto" -> vivos.add(texto(ctx, contenedor, campo, alAccionar))
                 "switch" -> vivos.add(interruptor(ctx, contenedor, campo, alAccionar))
                 "chips" -> chips(ctx, contenedor, campo, alAccionar)
                 "boton" -> boton(ctx, contenedor, campo, alAccionar)
                 "filas" -> filas(ctx, contenedor, campo, alAccionar)
+                "zonas" -> zonas(ctx, contenedor, campo, alAccionar)
+                // "relevo" no pinta nada aquí: lo lee AjustesPanelSheet
+                // para configurar el botón anclado abajo, que vive fuera
+                // del NestedScrollView.
+                "relevo" -> Unit
                 "opciones" -> vivos.add(opciones(ctx, contenedor, campo, alAccionar))
                 "casillas" -> vivos.add(casillas(ctx, contenedor, campo))
                 "mensajes" -> vivos.addAll(mensajes(ctx, contenedor, campo, alAccionar))
@@ -149,6 +159,156 @@ object AjustesCampos {
             setLineSpacing(dp(ctx, 3f).toFloat(), 1f)
         }
         cont.addView(tv, lp(ctx, 16f))
+    }
+
+    /**
+     * Traduce un nombre de tono del esquema a un color del tema. JS
+     * nunca manda un color: manda para qué sirve, y aquí se decide con
+     * qué se pinta. Así el rediseño de un color se hace en un XML y no
+     * en seis sitios de JavaScript.
+     */
+    private fun colorDeTono(ctx: Context, tono: String): Int = ContextCompat.getColor(
+        ctx,
+        when (tono) {
+            "exito" -> R.color.cau_exito
+            "peligro" -> R.color.cau_peligro
+            "atencion" -> R.color.cau_atencion
+            "info" -> R.color.cau_info
+            "primario" -> R.color.cau_primary
+            "apagado" -> R.color.cau_on_surface_muted
+            else -> R.color.cau_on_surface
+        }
+    )
+
+    /**
+     * DATO GRANDE — la cifra de cabecera del Centro de envío.
+     *
+     *   12 /43   ELEGIDOS                    Ver ▾
+     *   ▇▇▇▇▇▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+     *
+     * Es el mismo tipo "dato" con `grande:true`, no uno nuevo: el
+     * renglón etiqueta ↔ valor y esto contestan la misma pregunta —
+     * cuánto llevas— y separarlos sería tener dos cosas que mantener
+     * sincronizadas.
+     *
+     * La cifra va en Barlow Condensed porque es la familia del dinero y
+     * de los números grandes; el rótulo en el estilo monoespaciado, que
+     * es lo que alinea columnas de dígitos.
+     */
+    private fun datoGrande(
+        ctx: Context,
+        cont: LinearLayout,
+        campo: JSONObject,
+        alAccionar: (String, String, String) -> Unit
+    ) {
+        val caja = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.aj_bg_card)
+            setPadding(dp(ctx, 14f), dp(ctx, 12f), dp(ctx, 14f), dp(ctx, 12f))
+        }
+
+        val linea = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.BOTTOM
+        }
+
+        val cifra = TextView(ctx).apply {
+            text = campo.optString("valor", "0")
+            TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_CifraGrande)
+            setTextColor(ContextCompat.getColor(ctx, R.color.cau_on_surface))
+            includeFontPadding = false
+        }
+        linea.addView(
+            cifra,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        val total = campo.optString("total", "")
+        if (total.isNotBlank()) {
+            linea.addView(TextView(ctx).apply {
+                text = total
+                TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_CifraMedia)
+                setTextColor(ContextCompat.getColor(ctx, R.color.cau_on_surface_muted))
+                includeFontPadding = false
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).also { it.marginStart = dp(ctx, 5f) })
+        }
+
+        val rotulo = TextView(ctx).apply {
+            text = campo.optString("rotulo", campo.optString("etiqueta", ""))
+            TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_LabelSmall)
+            setTextColor(ContextCompat.getColor(ctx, R.color.cau_on_surface_muted))
+            isAllCaps = true
+            letterSpacing = 0.08f
+        }
+        linea.addView(
+            rotulo,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).also {
+                it.marginStart = dp(ctx, 8f)
+                it.bottomMargin = dp(ctx, 2f)
+            }
+        )
+
+        val accionTexto = campo.optString("accionTexto", "")
+        val accionClave = campo.optString("accion", "")
+        if (accionTexto.isNotBlank() && accionClave.isNotBlank()) {
+            linea.addView(MaterialButton(ctx).apply {
+                text = accionTexto
+                TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_LabelLarge)
+                setTextColor(ContextCompat.getColor(ctx, R.color.cau_primary))
+                backgroundTintList = ColorStateList.valueOf(
+                    ContextCompat.getColor(ctx, android.R.color.transparent)
+                )
+                isAllCaps = false
+                minWidth = 0
+                minHeight = dp(ctx, 48f)   // área tocable: se usa de pie
+                insetTop = 0
+                insetBottom = 0
+                setPadding(dp(ctx, 8f), 0, 0, 0)
+                setOnClickListener { alAccionar(accionClave, "", "") }
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+        }
+
+        caja.addView(
+            linea,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        // Barra de avance. El ancho se reparte con dos pesos dentro de un
+        // contenedor HORIZONTAL: en uno vertical, layout_weight reparte
+        // ALTO y la barra saldría con ancho cero — invisible y encima
+        // estirando el contenedor. Ya pasó una vez.
+        val avance = campo.optDouble("progreso", -1.0)
+        if (avance >= 0.0) {
+            val pista = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setBackgroundResource(R.drawable.aj_bg_barra)
+            }
+            val hecho = (avance.coerceIn(0.0, 1.0)).toFloat()
+            val vHecho = View(ctx).apply {
+                setBackgroundColor(colorDeTono(ctx, campo.optString("progresoTono", "primario")))
+            }
+            pista.addView(vHecho, LinearLayout.LayoutParams(0, dp(ctx, 3f), hecho))
+            if (hecho < 1f) {
+                pista.addView(View(ctx), LinearLayout.LayoutParams(0, dp(ctx, 3f), 1f - hecho))
+            }
+            caja.addView(pista, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, 3f)
+            ).also { it.topMargin = dp(ctx, 10f) })
+        }
+
+        cont.addView(caja, lp(ctx, 12f))
     }
 
     private fun dato(ctx: Context, cont: LinearLayout, campo: JSONObject) {
@@ -594,6 +754,23 @@ object AjustesCampos {
             if (orden.isNotBlank()) pCol.marginStart = dp(ctx, 10f)
             caja.addView(col, pCol)
 
+            // Columna derecha: el dinero de la cola. Mismo criterio que
+            // en casillas — se añade aunque venga vacía, para que los
+            // renglones de ruta no rompan la columna.
+            val derecha = f.optString("derecha", "")
+            if (campo.optBoolean("conDerecha", false)) {
+                caja.addView(TextView(ctx).apply {
+                    text = derecha
+                    TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_Dinero)
+                    setTextColor(colorDeTono(ctx, f.optString("derechaTono", "")))
+                    gravity = Gravity.END
+                    maxLines = 1
+                }, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).also { it.marginStart = dp(ctx, 8f) })
+            }
+
             val valor = f.optString("clave", "")
             if (f.optBoolean("tocable", false) && claveFila.isNotBlank() && valor.isNotBlank()) {
                 caja.addView(ImageView(ctx).apply {
@@ -707,6 +884,67 @@ object AjustesCampos {
         cont.addView(scroll, lpScroll)
 
         return CampoVivo(clave) { elegido }
+    }
+
+    /**
+     * ZONAS — el renglón que abre la hoja del filtro de colonias.
+     *
+     * Aquí solo se dibuja la puerta: nombre, resumen de lo elegido y
+     * chevrón. La hoja la abre AjustesPanelSheet al recibir la clave
+     * `ajAbrirZonas`, igual que hace con el selector de archivos.
+     *
+     * POR QUÉ NO ES UNA FILA DE CHIPS. Con 12 o más colonias y nombres
+     * de hasta 26 caracteres, una fila desplazable esconde medio catálogo
+     * detrás de un gesto que nadie hace. Lo escaso en esta pantalla es el
+     * ALTO: una puerta de 48dp cuesta un renglón; la parrilla completa,
+     * cuatro clientes que dejas de ver.
+     */
+    private fun zonas(
+        ctx: Context,
+        cont: LinearLayout,
+        campo: JSONObject,
+        alAccionar: (String, String, String) -> Unit
+    ) {
+        val caja = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundResource(R.drawable.aj_bg_card)
+            setPadding(dp(ctx, 14f), dp(ctx, 12f), dp(ctx, 14f), dp(ctx, 12f))
+            minimumHeight = dp(ctx, 48f)
+            isClickable = true
+            setOnClickListener { alAccionar("ajAbrirZonas", "", "") }
+        }
+        caja.addView(TextView(ctx).apply {
+            text = campo.optString("etiqueta", "Zonas")
+            TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_BodyMedium)
+            setTextColor(ContextCompat.getColor(ctx, R.color.cau_on_surface_muted))
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
+        val activas = campo.optJSONArray("valor")?.length() ?: 0
+        caja.addView(TextView(ctx).apply {
+            text = campo.optString("resumen", if (activas == 0) "Todas" else "$activas zonas")
+            TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_TitleSmall)
+            setTextColor(
+                ContextCompat.getColor(
+                    ctx,
+                    if (activas > 0) R.color.cau_primary else R.color.cau_on_surface_muted
+                )
+            )
+            gravity = Gravity.END
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+        caja.addView(ImageView(ctx).apply {
+            setImageResource(R.drawable.aj_ic_chevron)
+            contentDescription = null
+        }, LinearLayout.LayoutParams(dp(ctx, 20f), dp(ctx, 20f)).also {
+            it.marginStart = dp(ctx, 4f)
+        })
+
+        cont.addView(caja, lp(ctx, 12f))
     }
 
     /**
@@ -831,7 +1069,7 @@ object AjustesCampos {
                     TextViewCompat.setTextAppearance(
                         this, R.style.TextAppearance_ConvAU_LabelMedium
                     )
-                    setTextColor(ContextCompat.getColor(ctx, R.color.cau_on_surface_muted))
+                    setTextColor(colorDeTono(ctx, it0.optString("subTono", "apagado")))
                     maxLines = 1
                 })
             }
@@ -846,6 +1084,25 @@ object AjustesCampos {
             val pCol = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             pCol.marginStart = dp(ctx, 6f)
             filaItem.addView(col, pCol)
+
+            // EL DINERO A LA DERECHA, y siempre reservando el sitio.
+            //
+            // Un cliente de RUTA no trae monto: manda cadena vacía. Si la
+            // vista no se añadiera, su renglón quedaría hueco y la
+            // columna de cifras se rompería justo donde el ojo la sigue
+            // hacia abajo. Se añade igual, invisible, para que el ancho
+            // no baile.
+            val montoTxt = it0.optString("monto", "")
+            filaItem.addView(TextView(ctx).apply {
+                text = montoTxt
+                TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_Dinero)
+                setTextColor(ContextCompat.getColor(ctx, R.color.cau_on_surface))
+                gravity = Gravity.END
+                maxLines = 1
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).also { it.marginStart = dp(ctx, 8f) })
 
             // Tocar el renglón entero marca, no solo el cuadrito: en
             // campo se toca con el pulgar y a un cuadro de 18dp no le
@@ -973,6 +1230,19 @@ object AjustesCampos {
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 )
             )
+            val montoTxt = it0.optString("monto", "")
+            if (montoTxt.isNotBlank()) {
+                cabecera.addView(TextView(ctx).apply {
+                    text = montoTxt
+                    TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_Dinero)
+                    setTextColor(colorDeTono(ctx, it0.optString("montoTono", "primario")))
+                    gravity = Gravity.END
+                    maxLines = 1
+                }, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).also { it.marginStart = dp(ctx, 8f) })
+            }
             tarjeta.addView(
                 cabecera,
                 LinearLayout.LayoutParams(
@@ -997,6 +1267,70 @@ object AjustesCampos {
                 gravity = Gravity.TOP or Gravity.START
             }
             tarjeta.addView(entrada, lp(ctx, 8f))
+
+            // BOTONES DENTRO DE LA TARJETA — "Guardar" y "Mandar", o
+            // "Corregir" en la que está marcada.
+            //
+            // Van aquí y no como botones sueltos abajo porque el texto
+            // que se manda es el de ESTA caja: un botón lejos del texto
+            // que modifica es un botón que se toca creyendo que hace
+            // otra cosa. El evento lleva la clave del cliente como valor,
+            // así que JS sabe de quién habla sin buscar nada.
+            val acciones = it0.optJSONArray("acciones")
+            if (acciones != null && acciones.length() > 0) {
+                val barra = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                for (j in 0 until acciones.length()) {
+                    val acc = acciones.optJSONObject(j) ?: continue
+                    val claveAcc = acc.optString("clave", "")
+                    if (claveAcc.isBlank()) continue
+                    val primario = acc.optString("estilo", "secundario") == "primario"
+                    val btn = MaterialButton(ctx).apply {
+                        text = acc.optString("texto", "")
+                        TextViewCompat.setTextAppearance(
+                            this, R.style.TextAppearance_ConvAU_LabelLarge
+                        )
+                        isAllCaps = false
+                        minHeight = dp(ctx, 48f)
+                        insetTop = 0
+                        insetBottom = 0
+                        cornerRadius = dp(ctx, 10f)
+                        if (primario) {
+                            setTextColor(ContextCompat.getColor(ctx, R.color.cau_on_primary))
+                            backgroundTintList = ColorStateList.valueOf(
+                                ContextCompat.getColor(ctx, R.color.cau_primary)
+                            )
+                        } else {
+                            setTextColor(ContextCompat.getColor(ctx, R.color.cau_on_surface))
+                            backgroundTintList = ColorStateList.valueOf(
+                                ContextCompat.getColor(ctx, R.color.cau_surface_variant)
+                            )
+                        }
+                        setOnClickListener { alAccionar(claveAcc, valor, "") }
+                    }
+                    val pBtn = LinearLayout.LayoutParams(
+                        0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+                    )
+                    if (j > 0) pBtn.marginStart = dp(ctx, 8f)
+                    barra.addView(btn, pBtn)
+                }
+                tarjeta.addView(barra, lp(ctx, 8f))
+            }
+
+            val pie = it0.optString("pie", "")
+            if (pie.isNotBlank()) {
+                tarjeta.addView(TextView(ctx).apply {
+                    text = pie
+                    TextViewCompat.setTextAppearance(
+                        this, R.style.TextAppearance_ConvAU_LabelSmall
+                    )
+                    setTextColor(ContextCompat.getColor(ctx, R.color.cau_on_surface_muted))
+                    isAllCaps = true
+                    letterSpacing = 0.08f
+                }, lp(ctx, 8f))
+            }
 
             val p = lp(ctx, 8f)
             cont.addView(tarjeta, p)

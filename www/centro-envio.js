@@ -33,10 +33,21 @@ let _smsEstado = {};             // fbKey -> 'pendiente'|'error' (estado de gene
 let _smsEnviados = new Set();    // fbKeys ya enviados hoy
 let _smsOrden = [];              // orden de envío (fbKeys con mensaje generado)
 let _smsAbiertoK = null;         // fbKey del último WhatsApp abierto y aún no marcado
-let _smsFiltroZona = '';         // '' = todas las zonas; se resetea cada vez que se abre el panel
+let _smsFiltroZonas = [];        // [] = todas; multi-selección, se resetea al abrir
+let _smsEtapaPanel = 'eligiendo'; // eligiendo · mandando · resumen
+let _smsEditando = '';           // clave del cliente cuya tarjeta está en modo corrección
+let _smsHoras = {};              // clave -> "14:32" del envío
+let _smsQuienAbierto = false;    // acordeón "Quién escribe"
+let _smsComoAbierto = false;     // acordeón "Cómo suena"
+let _smsEnviadosAbierto = false; // desplegable bajo el contador
+
+// Mismas listas que usa la ficha individual: una sola fuente para los
+// rótulos, para que "Última advertencia" se llame igual en las dos.
+const SMS_ETAPAS = ETAPAS_IA;
+const SMS_TONOS = TONOS_IA;
+const SMS_EXTENSIONES = EXTENSIONES_IA;
 let _smsGenerando = false;       // hay una tanda de generación corriendo
 let _smsTandaId = 0;             // sube al abrir el panel: invalida la tanda anterior
-let _smsListaAbierta = true;     // la lista de selección está desplegada
 
 // ── Cuántas tarjetas se pintan a la vez ──
 // El panel se repinta ENTERO en cada toque (removeAllViews + reconstruir).
@@ -68,6 +79,7 @@ function _smsGuardarProgreso(){
       seleccion:[..._smsSeleccion], mensajes:_smsMensajes, estado:_smsEstado,
       enviados:[..._smsEnviados], orden:_smsOrden, abiertoK:_smsAbiertoK,
       etapa:_smsEtapa, tono:_smsTono, extension:_smsExtension, fuente:_smsFuente,
+      horas:_smsHoras,
       // La plantilla también: si no, al volver de WhatsApp con la pestaña
       // muerta se restauraba fuente='plantilla' con el recuadro vacío, y
       // Generar contestaba "Escribe una plantilla primero".
@@ -102,6 +114,7 @@ function _smsCargarProgreso(){
     _smsExtension=d.extension||'normal';
     _smsFuente=d.fuente||'ia';
     _smsPlantillaNat=d.plantilla||'';
+    _smsHoras=Object.assign({}, d.horas||{}, _smsHoras);
     return Object.keys(_smsMensajes).length>0;
   }catch(e){ console.warn('No se pudo leer el avance de envío:', e); return false; }
 }
@@ -168,7 +181,7 @@ window.renderSmsPanel = function(){
   }
   document.getElementById('sms-envio-resumen').textContent='';
 
-  _smsFiltroZona = ''; // arranca en "todas las zonas" cada vez que se abre el panel
+  _smsFiltroZonas = []; // arranca en "todas las zonas" cada vez que se abre el panel
   window.refreshZonaSelects(); // puebla sms-filtro-zona con ZONAS, igual que el resto de la app
   const selZona=document.getElementById('sms-filtro-zona'); if(selZona) selZona.value='';
   _smsRenderLista();
@@ -193,7 +206,7 @@ window.renderSmsPanel = function(){
   else { document.getElementById('sms-preview-cont').style.display='none'; }
 };
 
-window.smsSetFiltroZona = function(v){ _smsFiltroZona=v; _smsRenderLista(); };
+window.smsSetFiltroZona = function(v){ _smsFiltroZonas = v ? [v] : []; _smsRenderLista(); };
 
 // Aislada de renderSmsPanel para poder repintar solo la lista al cambiar de zona, sin
 // re-disparar la restauración de avance ni el resto de chips/estado del panel.
@@ -207,7 +220,7 @@ function _smsRenderLista(){
   if(lista.length===0){
     cont.innerHTML='';
     empty.style.display='block';
-    empty.textContent = _smsFiltroZona ? 'Ningún cliente pendiente de hoy en esa zona.' : 'No hay clientes pendientes de cobro hoy.';
+    empty.textContent = _smsFiltroZonas.length ? 'Ningún cliente pendiente de hoy en esa zona.' : 'No hay clientes pendientes de cobro hoy.';
   } else {
     empty.style.display='none';
     const ORIGEN_LABEL={pendiente:'📋 Hoy', ruta:'🏍️ Ruta'};
@@ -676,12 +689,36 @@ function _smsPlug(){
   return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AjustesSheetPlugin;
 }
 
-/** Los que se ven ahora mismo, ya con el filtro de zona aplicado. */
+/**
+ * Los que se ven ahora mismo, con el filtro de zonas aplicado.
+ *
+ * MULTI-SELECCIÓN: el gestor casi nunca trabaja una sola colonia — son
+ * las dos o tres que quedan cerca. Sin filtro = todas.
+ *
+ * Y filtrar es una forma de MIRAR, no de sacar a nadie del día: esto
+ * acorta la lista de elegir, nunca la cola de envío. Ver _smsEnCola().
+ */
 function _smsVisibles(){
   const todos = _smsPendientesHoy();
-  if(!_smsFiltroZona) return todos;
-  if(_smsFiltroZona === SMS_SIN_ZONA) return todos.filter(c=>!(c.zona||''));
-  return todos.filter(c=>(c.zona||'')===_smsFiltroZona);
+  if(!_smsFiltroZonas.length) return todos;
+  return todos.filter(c => _smsFiltroZonas.indexOf(c.zona || SMS_SIN_ZONA) >= 0);
+}
+
+/** Catálogo de colonias con cuántos pendientes trae cada una. Es el dato
+ *  con el que se elige: "Framboyanes" sin saber si son 2 o 15 no es
+ *  elegir, es adivinar. */
+function _smsCatalogoZonas(){
+  const cuenta = {};
+  for(const c of _smsPendientesHoy()){
+    const z = c.zona || SMS_SIN_ZONA;
+    cuenta[z] = (cuenta[z] || 0) + 1;
+  }
+  const nombres = Object.keys(cuenta).filter(z=>z!==SMS_SIN_ZONA)
+                    .sort((a,b)=>a.localeCompare(b,'es'));
+  const lista = [];
+  if(cuenta[SMS_SIN_ZONA]) lista.push({v:SMS_SIN_ZONA, l:'Sin zona', n:cuenta[SMS_SIN_ZONA]});
+  for(const z of nombres) lista.push({v:z, l:z, n:cuenta[z]});
+  return lista;
 }
 
 /**
@@ -814,7 +851,7 @@ function _smsIngerir(v){
     for(const c of _smsVisibles()) _smsSeleccion.delete(c._k);
     for(const k of v.clientes) _smsSeleccion.add(k);
   }
-  if(typeof v.zona === 'string')      _smsFiltroZona = v.zona;
+  if(typeof v.zona === 'string')      _smsFiltroZonas = v.zona ? [v.zona] : [];
   if(typeof v.fuente === 'string' && v.fuente)       _smsFuente = v.fuente;
   if(typeof v.etapa === 'string' && v.etapa)         _smsEtapa = v.etapa;
   if(typeof v.tono === 'string' && v.tono)           _smsTono = v.tono;
@@ -889,131 +926,329 @@ function _smsBotonEnvio(){
 }
 
 // ── El esquema ───────────────────────────────────────────────────
+
+// ═══════════════════════════════════════════════════════════════════
+// ORDEN DE LA COLA
+// ═══════════════════════════════════════════════════════════════════
+//
+// De mayor a menor monto, y la ruta después, en su propia cola.
+//
+// POR QUÉ POR MONTO Y NO POR ZONA NI POR ORDEN DE LISTA: mandar
+// mensajes no es caminar. Aquí no hay que ahorrar pasos, y lo que se
+// gana atendiendo primero al que más debe no se recupera si la tanda se
+// corta a media tarde — que se corta, por batería, por señal o porque
+// se acabó el día. Si solo van a salir treinta de los cuarenta y tres,
+// que sean los treinta que más pesan.
+//
+// LA RUTA VA APARTE Y AL FINAL porque no tiene cuota que reclamar: su
+// mensaje habla de saldo, no de un pago vencido. Mezclarla rompía la
+// columna de dinero y hacía que el orden pareciera arbitrario.
+function _smsOrdenarCola(claves){
+  const dato = k => window.DB[k] || {};
+  const cuota = k => Number(dato(k).cuotaSemanal || 0);
+  const saldo = k => {
+    const c = dato(k);
+    return Math.max(0, (Number(c.numeroPagos||0) - Number(c.pagosRealizados||0)) * Number(c.cuotaSemanal||0));
+  };
+  const esRuta = k => window.estadoCliente(dato(k)) === 'ruta';
+  const cobro = claves.filter(k=>!esRuta(k)).sort((a,b)=> cuota(b)-cuota(a) || saldo(b)-saldo(a));
+  const ruta  = claves.filter(esRuta).sort((a,b)=> saldo(b)-saldo(a));
+  return cobro.concat(ruta);
+}
+
+function _smsEsRuta(k){ return window.estadoCliente(window.DB[k] || {}) === 'ruta'; }
+
+function _smsSaldo(k){
+  const c = window.DB[k] || {};
+  return Math.max(0, (Number(c.numeroPagos||0) - Number(c.pagosRealizados||0)) * Number(c.cuotaSemanal||0));
+}
+
+/** El monto que se enseña de un cliente. Ruta no trae cuota: se deja
+ *  vacío a propósito y la vista reserva el sitio igual, para que la
+ *  columna de dinero no baile. */
+function _smsMonto(k){
+  return _smsEsRuta(k) ? '' : window.fmt((window.DB[k]||{}).cuotaSemanal || 0);
+}
+
 window._smsCamposNativos = function(){
+  if(_smsEtapaPanel === 'resumen') return _smsCamposResumen();
+
   const todos = _smsPendientesHoy();
   const lista = _smsVisibles();
-  const zonas = [...new Set(todos.map(c=>c.zona||'').filter(Boolean))].sort();
-  // "Sin zona" cuenta como una zona más (diccionario de datos). Sin esta
-  // opción, en cuanto se ponía cualquier filtro esos clientes no se veían
-  // en ninguna vista y no había forma de llegar a ellos.
-  const haySinZona = todos.some(c=>!(c.zona||''));
-  const opcionesZona = [{v:'', l:'Todas'}]
-    .concat(zonas.map(z=>({v:z, l:z})))
-    .concat(haySinZona ? [{v:SMS_SIN_ZONA, l:'Sin zona'}] : []);
+  const catalogo = _smsCatalogoZonas();
   const campos = [];
 
-  if(_smsListaAbierta){
-    campos.push({tipo:'nota', texto:'Genera los mensajes de los pendientes de hoy y mándalos uno por uno. El avance se guarda solo y se reinicia mañana.'});
-  }
+  const elegidos = todos.filter(c=>_smsSeleccion.has(c._k));
+  const cola = _smsEnCola();
+  const enviados = cola.filter(k=>_smsEnviados.has(k)).length;
+  const porRevisar = _smsClavesRevisar();
+  const eligiendo = _smsEtapaPanel === 'eligiendo';
 
-  // El filtro de zona solo estorba cuando no hay de dónde escoger.
-  if(opcionesZona.length > 2 && _smsListaAbierta){
-    campos.push({tipo:'opciones', clave:'zona', etiqueta:'Zona', accion:'smsZona',
-      valor:_smsFiltroZona, opciones:opcionesZona});
-  }
+  // ── Contador de cabecera ──
+  // Eligiendo cuenta lo elegido sobre la cartera del día; mandando,
+  // lo enviado sobre lo elegido. Es la misma pregunta —cuánto llevas—
+  // en las dos etapas, así que es el mismo control.
+  const cN = eligiendo ? elegidos.length : enviados;
+  const cT = eligiendo ? todos.length : (elegidos.length || todos.length);
+  campos.push({
+    tipo:'dato', grande:true,
+    valor:String(cN), total:'/'+cT,
+    rotulo: eligiendo ? 'Elegidos' : 'Enviados hoy',
+    progreso: cT ? cN / cT : 0,
+    progresoTono: eligiendo ? 'primario' : 'exito',
+    accion: eligiendo ? '' : 'smsVerEnviados',
+    accionTexto: eligiendo ? '' : (_smsEnviadosAbierto ? 'Cerrar ▴' : 'Ver ▾')
+  });
 
-  if(_smsListaAbierta){
-    campos.push({tipo:'casillas', clave:'clientes', etiqueta:'Pendientes de hoy',
-      vacio: _smsFiltroZona
-        ? 'Ningún pendiente de hoy en esa zona.'
-        : 'No hay clientes pendientes de cobro hoy.',
-      items: lista.map(c=>{
-        const restantes = (c.numeroPagos||0) - (c.pagosRealizados||0);
-        const saldo = window.fmt(Math.max(0, restantes*(c.cuotaSemanal||0)));
-        const partes = [_SMS_ORIGEN_ETIQUETA[c._smsOrigen] || ''];
-        if(c.zona) partes.push(c.zona);
-        partes.push(window.fmt(c.cuotaSemanal) + '/sem');
-        partes.push('Saldo ' + saldo);
-        return {v:c._k, l:c.nombre||'(sin nombre)', sub:partes.filter(Boolean).join(' · '),
-                marcado:_smsSeleccion.has(c._k)};
-      })});
-  } else {
-    // Plegada. Sesenta filas de selección son 303 vistas que se rehacen
-    // en cada toque, y el trabajo de elegir ya se hizo: se colapsan a una
-    // cifra con la puerta para volver.
-    const elegidos = _smsPendientesHoy().filter(c=>_smsSeleccion.has(c._k));
-    campos.push({tipo:'dato', etiqueta:'Clientes elegidos',
-      valor: elegidos.length + ' de ' + todos.length});
-
-    // ── Tanda a medias: continuar sin volver a la lista ──
-    // Si una generación se cortó, lo que hace falta es un botón para
-    // seguir, no desplegar otra vez 119 renglones para llegar al mismo
-    // sitio. Genera SOLO los que faltan (ver _smsGenerarNativo).
-    const faltan = elegidos.filter(c=>!_smsMensajes[c._k]).length;
-    if(faltan){
-      campos.push({tipo:'dato', etiqueta:'Sin mensaje todavía', valor:String(faltan)});
-      campos.push({tipo:'boton', clave:'smsGenerar', estilo:'primario',
-        texto: faltan===1 ? 'Generar el que falta' : `Generar los ${faltan} que faltan`});
-    }
-
-    campos.push({tipo:'boton', clave:'smsAbrirLista', texto:'Cambiar la selección',
+  // Desplegable de enviados, con la hora. Va pegado al contador porque
+  // es su detalle, no una sección aparte.
+  if(!eligiendo && _smsEnviadosAbierto){
+    const hechas = cola.filter(k=>_smsEnviados.has(k)).slice().reverse();
+    campos.push({tipo:'filas', etiqueta:'Enviados hoy', conDerecha:true,
+      vacio:'Todavía no mandas ninguno.',
+      filas: hechas.map(k=>({
+        titulo:(window.DB[k]||{}).nombre || '(sin nombre)',
+        sub:_smsHoras[k] || '',
+        derecha:_smsMonto(k) || '—'
+      }))});
+    campos.push({tipo:'boton', clave:'smsVerResumen', texto:'Resumen del día',
       estilo:'secundario'});
   }
 
-  if(lista.length && _smsListaAbierta){
-    campos.push({tipo:'opciones', clave:'fuente', etiqueta:'Cómo se escribe', accion:'smsFuente',
-      valor:_smsFuente,
-      opciones:[{v:'ia', l:'Generar con IA'}, {v:'plantilla', l:'Usar plantilla'}]});
-
-    if(_smsFuente === 'ia'){
-      campos.push({tipo:'opciones', clave:'etapa', etiqueta:'Etapa', valor:_smsEtapa,
-        opciones:ETAPAS_IA.map(t=>({v:t.v, l:t.l}))});
-      campos.push({tipo:'opciones', clave:'tono', etiqueta:'Tono', valor:_smsTono,
-        opciones:TONOS_IA.map(t=>({v:t.v, l:t.l}))});
-      campos.push({tipo:'opciones', clave:'extension', etiqueta:'Extensión', valor:_smsExtension,
-        opciones:EXTENSIONES_IA.map(e=>({v:e.v, l:e.l}))});
-    } else {
-      campos.push({tipo:'texto', clave:'plantilla', etiqueta:'Plantilla', lineas:4,
-        valor:_smsPlantillaNat,
-        pista:'Hola {nombre}, tienes un pago pendiente de {cuota}…',
-        variables:(window.VAR_CHIPS||[]).map(c=>({v:c.v, l:c.l}))});
+  if(eligiendo){
+    // ── Filtro de zonas ──
+    if(catalogo.length > 1){
+      campos.push({tipo:'zonas', etiqueta:'Zonas', accion:'smsZonas',
+        opciones:catalogo, valor:_smsFiltroZonas,
+        resumen: _smsFiltroZonas.length
+          ? (_smsFiltroZonas.length === 1
+              ? (_smsFiltroZonas[0] === SMS_SIN_ZONA ? 'Sin zona' : _smsFiltroZonas[0])
+              : _smsFiltroZonas.length + ' zonas')
+          : 'Todas'});
     }
 
-    campos.push({tipo:'boton', clave:'smsGenerar',
-      texto:'Generar mensajes de los seleccionados', estilo:'primario'});
+    // ── La lista ──
+    campos.push({tipo:'casillas', clave:'clientes', etiqueta:'Pendientes',
+      vacio: _smsFiltroZonas.length
+        ? 'Ningún pendiente de hoy en esas zonas.'
+        : 'No hay clientes pendientes de cobro hoy.',
+      items: lista.map(c=>({
+        v:c._k,
+        l:c.nombre || '(sin nombre)',
+        sub:(c._smsOrigen === 'ruta' ? 'RUTA · ' : 'Hoy · ') + (c.zona || 'Sin zona'),
+        subTono: c._smsOrigen === 'ruta' ? 'info' : 'apagado',
+        monto:_smsMonto(c._k),
+        marcado:_smsSeleccion.has(c._k)
+      }))});
+
+    if(lista.length){
+      // ── Acordeones ──
+      // Cuatro filas de chips permanentes eran cuatro renglones que solo
+      // se tocan una vez al día. Plegadas son dos, y lo elegido se lee
+      // sin abrirlas.
+      campos.push({tipo:'boton', clave:'smsQuien', estilo:'secundario',
+        texto:'Quién escribe · ' + (_smsFuente === 'ia' ? 'IA' : 'Plantilla') +
+              (_smsQuienAbierto ? '  ▴' : '  ▾')});
+      if(_smsQuienAbierto){
+        campos.push({tipo:'opciones', clave:'fuente', accion:'smsFuente',
+          valor:_smsFuente,
+          opciones:[{v:'ia', l:'Generar con IA'}, {v:'plantilla', l:'Usar plantilla'}]});
+        if(_smsFuente === 'plantilla'){
+          campos.push({tipo:'texto', clave:'plantilla', etiqueta:'Plantilla',
+            ayuda:'Toca una variable para insertarla.',
+            pista:'Hola {nombre}, tu pago de {cuota}…',
+            lineas:4, valor:_smsPlantillaNat,
+            variables:(window.VAR_CHIPS||[]).map(x=>({v:'{'+x.v+'}', l:x.l}))});
+        }
+      }
+
+      if(_smsFuente === 'ia'){
+        const et = (SMS_ETAPAS.find(o=>o.v===_smsEtapa)||{}).l || '';
+        const to = (SMS_TONOS.find(o=>o.v===_smsTono)||{}).l || '';
+        const ex = (SMS_EXTENSIONES.find(o=>o.v===_smsExtension)||{}).l || '';
+        campos.push({tipo:'boton', clave:'smsComo', estilo:'secundario',
+          texto:'Cómo suena · ' + [et,to,ex].join(' · ') + (_smsComoAbierto ? '  ▴' : '  ▾')});
+        if(_smsComoAbierto){
+          campos.push({tipo:'opciones', clave:'etapa', etiqueta:'Etapa', accion:'smsEtapa',
+            valor:_smsEtapa, opciones:SMS_ETAPAS});
+          campos.push({tipo:'opciones', clave:'tono', etiqueta:'Tono', accion:'smsTono',
+            valor:_smsTono, opciones:SMS_TONOS});
+          campos.push({tipo:'opciones', clave:'extension', etiqueta:'Extensión',
+            accion:'smsExtension', valor:_smsExtension, opciones:SMS_EXTENSIONES});
+        }
+      }
+
+      const faltan = elegidos.filter(c=>!_smsMensajes[c._k]).length;
+      if(elegidos.length){
+        campos.push({tipo:'boton', clave:'smsGenerar', estilo:'primario',
+          texto: faltan && faltan < elegidos.length
+            ? `Generar los ${faltan} que faltan`
+            : `Generar ${elegidos.length} ` + (elegidos.length===1 ? 'mensaje' : 'mensajes')});
+      }
+      if(cola.length){
+        campos.push({tipo:'boton', clave:'smsVolverAMandar', estilo:'secundario',
+          texto:'Volver a mandar'});
+      }
+    }
+    return campos;
   }
 
-  // ── Vista previa: cifras arriba, tarjetas solo donde hacen falta ──
-  const res = _smsResumen();
-  const porRevisar = _smsClavesRevisar();
-  const ventana = _smsClavesVentana();
+  // ═══ MANDANDO ═══
+  campos.push({tipo:'dato', etiqueta:'Clientes elegidos',
+    valor: elegidos.length + ' de ' + todos.length});
 
-  if(res.total || porRevisar.length){
-    campos.push({tipo:'dato', etiqueta:'Enviados hoy',
-      valor: res.enviados + ' de ' + res.total});
+  // ── Tanda a medias ──
+  // No estaba en la maqueta porque en la maqueta la generación nunca se
+  // corta. En campo sí: se cortó, y costó la v234. Si quedan elegidos sin
+  // mensaje, el botón para seguir vive AQUÍ, a un toque — no obligando a
+  // volver a la lista de 43 renglones para llegar al mismo sitio.
+  const sinMensaje = elegidos.filter(c=>!_smsMensajes[c._k]).length;
+  if(sinMensaje){
+    campos.push({tipo:'dato', etiqueta:'Sin mensaje todavía', valor:String(sinMensaje)});
+    campos.push({tipo:'boton', clave:'smsGenerar', estilo:'primario',
+      texto: sinMensaje===1 ? 'Generar el que falta' : `Generar los ${sinMensaje} que faltan`});
+  }
 
-    if(porRevisar.length){
-      campos.push({tipo:'mensajes', clave:'revisar',
-        etiqueta:'Necesitan tu mano',
-        ayuda: porRevisar.length > SMS_REVISAR_MAX
-          ? `${porRevisar.length} en total. Se muestran ${SMS_REVISAR_MAX}; según los resuelvas van apareciendo los demás.`
-          : 'Escribe el que falló o corrige el que viene marcado. En cuanto quede bien, vuelve solo a la cola.',
-        accionMarcar:'smsMarcar',
-        items: porRevisar.slice(0, SMS_REVISAR_MAX).map(_smsTarjeta)});
-    }
+  campos.push({tipo:'boton', clave:'smsAbrirLista', texto:'Cambiar la selección',
+    estilo:'secundario'});
 
-    if(ventana.length){
-      campos.push({tipo:'mensajes', clave:'previa',
-        etiqueta: porRevisar.length ? 'Siguientes' : 'Mensajes listos',
-        ayuda: res.total - res.enviados > ventana.length
-          ? `Quedan ${res.total - res.enviados}. Puedes corregir cualquier texto antes de mandarlo.`
-          : 'Puedes corregir cualquier texto antes de mandarlo.',
-        accionMarcar:'smsMarcar',
-        items: ventana.map(_smsTarjeta)});
-    }
+  const enTurno = _smsProximo(null);
+  const editando = _smsEditando && _smsEditando === enTurno;
 
-    const b = _smsBotonEnvio();
-    if(b){
-      campos.push({tipo:'boton', clave:'smsEnviar', texto:b.texto,
-        estilo: b.activo ? 'primario' : 'secundario'});
-      campos.push({tipo:'boton', clave:'smsReiniciar', texto:'Reiniciar avance de hoy',
-        estilo:'secundario',
-        confirmar:'¿Reiniciar el avance de envío de hoy?\n\nLos mensajes generados se conservan; solo se desmarcan los que ya enviaste.'});
+  if(enTurno){
+    const c = window.DB[enTurno] || {};
+    const ruta = _smsEsRuta(enTurno);
+    campos.push({tipo:'mensajes', clave:'previa', accionMarcar:'smsMarcar',
+      items:[{
+        v:enTurno,
+        l:c.nombre || '(sin nombre)',
+        sub:(c.telefono || 'sin teléfono') + ' · ' + (c.zona || 'Sin zona'),
+        texto:_smsMensajes[enTurno] || '',
+        estado: ruta ? 'pendiente' : 'actual',
+        insignia: ruta ? 'En turno · Ruta, sin cobro' : 'En turno',
+        monto: ruta ? '' : _smsMonto(enTurno),
+        montoTono:'primario',
+        acciones: editando
+          ? [{clave:'smsGuardar', texto:'Guardar', estilo:'secundario'},
+             {clave:'smsEnviar',  texto:'Mandar',  estilo:'primario'}]
+          : [{clave:'smsEnviar',  texto:'Mandar a ' + (c.nombre||'').split(' ')[0], estilo:'primario'}],
+        pie: editando ? 'Mandar guarda lo escrito' : 'Toca el texto para corregirlo'
+      }]});
+    // El relevo repite ese mismo Mandar abajo cuando la tarjeta ya se fue
+    // hacia arriba al desplazar. Lo pinta AjustesPanelSheet, fuera del
+    // scroll; aquí solo se declara.
+    campos.push({tipo:'relevo', clave:'smsEnviar', desde:230,
+      texto:'Mandar a ' + (c.nombre || '')});
+  }
+
+  // ── Los que necesitan tu mano, fuera de la cola ──
+  if(porRevisar.length){
+    campos.push({tipo:'mensajes', clave:'revisar', accionMarcar:'smsMarcar',
+      etiqueta:'Necesita tu mano',
+      ayuda: porRevisar.length > SMS_REVISAR_MAX
+        ? `${porRevisar.length} en total. Se muestran ${SMS_REVISAR_MAX}.`
+        : '',
+      items: porRevisar.slice(0, SMS_REVISAR_MAX).map(k=>{
+        const c = window.DB[k] || {};
+        return {
+          v:k, l:c.nombre || '(sin nombre)',
+          sub:(c.telefono || 'sin teléfono') + ' · ' + (c.zona || 'Sin zona'),
+          texto:_smsMensajes[k] || '', estado:'error',
+          insignia: _smsEstado[k] === 'error' ? 'Falló — escríbelo tú' : 'Revisar antes de enviar',
+          monto:_smsMonto(k), montoTono:'peligro',
+          acciones:[{clave:'smsGuardar', texto:'Guardar', estilo:'primario'}],
+          pie:'Al quedar bien vuelve al final de la cola'
+        };
+      })});
+  }
+
+  // ── La cola, en renglones ──
+  const resto = cola.filter(k=>!_smsEnviados.has(k) && k !== enTurno &&
+                               porRevisar.indexOf(k) < 0);
+  const cobro = resto.filter(k=>!_smsEsRuta(k));
+  const ruta  = resto.filter(_smsEsRuta);
+
+  if(cobro.length){
+    campos.push({tipo:'filas', conDerecha:true,
+      etiqueta:'Siguientes · ' + cobro.length,
+      filas: cobro.slice(0, SMS_VENTANA).map(k=>{
+        const c = window.DB[k] || {};
+        return {titulo:c.nombre || '(sin nombre)',
+                sub:'Hoy · ' + (c.zona || 'Sin zona'),
+                derecha:_smsMonto(k)};
+      })});
+    if(cobro.length > SMS_VENTANA){
+      campos.push({tipo:'dato', etiqueta:'En la cola',
+        valor:(cobro.length - SMS_VENTANA) + ' más'});
     }
   }
+
+  if(ruta.length){
+    campos.push({tipo:'filas', conDerecha:true,
+      etiqueta:'Ruta de hoy · ' + ruta.length,
+      ayuda:'Sin monto de cuota: el mensaje habla del saldo.',
+      filas: ruta.slice(0, SMS_VENTANA).map(k=>{
+        const c = window.DB[k] || {};
+        return {titulo:c.nombre || '(sin nombre)',
+                sub:(c.zona || 'Sin zona') + ' · saldo ' + window.fmt(_smsSaldo(k)),
+                derecha:''};
+      })});
+  }
+
+  if(!enTurno && !porRevisar.length){
+    campos.push({tipo:'boton', clave:'smsVerResumen', estilo:'primario',
+      texto:'Ver el resumen del día'});
+  }
+  campos.push({tipo:'boton', clave:'smsReiniciar', texto:'Reiniciar avance de hoy',
+    estilo:'secundario',
+    confirmar:'¿Reiniciar el avance de envío de hoy?\n\nLos mensajes generados se conservan; solo se desmarcan los que ya enviaste.'});
 
   return campos;
 };
+
+/**
+ * RESUMEN DEL DÍA. No es una pantalla nueva: es otro esquema del mismo
+ * panel genérico, así que no costó una línea de Kotlin.
+ *
+ * Lo que NO trae, a propósito: nada de "vas al 40% de la jornada" ni de
+ * ritmo contra una recta de horas. Ese cartel ya existió, se equivocaba
+ * sobre algo que el gestor sabe mejor que la app, y se retiró en la
+ * v178. Aquí se cuenta lo que pasó, no se califica.
+ */
+function _smsCamposResumen(){
+  const cola = _smsEnCola();
+  const hechas = cola.filter(k=>_smsEnviados.has(k));
+  const porRevisar = _smsClavesRevisar();
+  const zonas = new Set(hechas.map(k=>(window.DB[k]||{}).zona || 'Sin zona'));
+  const horas = hechas.map(k=>_smsHoras[k]).filter(Boolean).sort();
+  const campos = [];
+
+  campos.push({tipo:'dato', grande:true, valor:String(hechas.length),
+    total:'/'+cola.length, rotulo:'Mensajes enviados',
+    progreso: cola.length ? hechas.length/cola.length : 0, progresoTono:'exito'});
+
+  if(horas.length > 1){
+    campos.push({tipo:'dato', etiqueta:'Del primero al último',
+      valor:horas[0] + '–' + horas[horas.length-1]});
+  }
+  campos.push({tipo:'dato', etiqueta:'Zonas alcanzadas',
+    valor:zonas.size + ' de ' + _smsCatalogoZonas().length});
+  campos.push({tipo:'dato', etiqueta:'Sin mandar',
+    valor:String(cola.length - hechas.length)});
+
+  if(porRevisar.length){
+    campos.push({tipo:'filas', etiqueta:'Quedaron por revisar',
+      filas: porRevisar.map(k=>({
+        titulo:(window.DB[k]||{}).nombre || '(sin nombre)',
+        sub: _smsEstado[k] === 'error' ? 'Falló la generación' : 'Marcado por el revisor'
+      }))});
+  }
+
+  campos.push({tipo:'boton', clave:'smsCerrarResumen', estilo:'primario',
+    texto: hechas.length < cola.length ? 'Seguir mandando' : 'Volver'});
+  return campos;
+}
+
 
 /** Estado inicial al abrir el panel: mismo arranque que renderSmsPanel,
  *  sin la parte que pinta el HTML. */
@@ -1042,12 +1277,18 @@ window._smsPrepararNativo = function(){
     _smsOrden = [];
     _smsAbiertoK = null;
   }
-  _smsFiltroZona = '';   // igual que en HTML: abre siempre en "todas"
+  _smsFiltroZonas = [];  // igual que en HTML: abre siempre en "todas"
   // Con avance guardado se vuelve a MANDAR, no a elegir: la lista de
   // selección arranca plegada y el panel abre directo en la cola.
   // Pero si no hay ni un mensaje todavía, se abre a ELEGIR aunque haya
   // selección guardada: sin mensajes no hay nada que mandar.
-  _smsListaAbierta = Object.keys(_smsMensajes).length === 0;
+  // Con mensajes generados se entra a MANDAR, no a elegir: el gestor
+  // vuelve al panel a seguir la cola, no a rehacer la selección.
+  _smsEtapaPanel = Object.keys(_smsMensajes).length ? 'mandando' : 'eligiendo';
+  _smsEditando = '';
+  _smsQuienAbierto = false;
+  _smsComoAbierto = false;
+  _smsEnviadosAbierto = false;
 };
 
 // ── Acciones ─────────────────────────────────────────────────────
@@ -1059,14 +1300,71 @@ window._smsAccionNativa = function(clave, valor, v){
     // controles tienen sentido debajo.
     case 'smsZona':
     case 'smsFuente':
+    case 'smsEtapa':
+    case 'smsTono':
+    case 'smsExtension':
       window._ajRepintarPanel('', '');
       return;
 
     case 'smsGenerar':   _smsGenerarNativo(); return;
     case 'smsEnviar':    _smsEnviarNativo();  return;
 
+    // Las zonas llegan como JSON: la hoja nativa manda la lista completa
+    // de lo marcado, no un toggle. Así no hay dos ideas de qué está
+    // filtrado.
+    case 'smsZonas':
+      try{ _smsFiltroZonas = JSON.parse(valor || '[]'); }
+      catch(e){ _smsFiltroZonas = []; }
+      window._ajRepintarPanel('', '');
+      return;
+
+    case 'smsQuien':
+      _smsQuienAbierto = !_smsQuienAbierto;
+      window._ajRepintarPanel('', '');
+      return;
+
+    case 'smsComo':
+      _smsComoAbierto = !_smsComoAbierto;
+      window._ajRepintarPanel('', '');
+      return;
+
+    case 'smsVerEnviados':
+      _smsEnviadosAbierto = !_smsEnviadosAbierto;
+      window._ajRepintarPanel('', '');
+      return;
+
+    case 'smsVerResumen':
+      _smsEtapaPanel = 'resumen';
+      _smsEnviadosAbierto = false;
+      window._ajRepintarPanel('', '');
+      return;
+
+    case 'smsCerrarResumen':
+      _smsEtapaPanel = _smsEnCola().length ? 'mandando' : 'eligiendo';
+      window._ajRepintarPanel('', '');
+      return;
+
+    // GUARDAR. El texto ya entró por _smsIngerir; lo único que queda es
+    // decidir dónde cae el cliente. Un marcado que se corrige vuelve al
+    // FINAL de la cola, no al frente: ya se le dedicó tiempo, y colarlo
+    // delante retrasaría a los que llevan esperando su turno.
+    case 'smsGuardar':
+      _smsEditando = '';
+      if(valor && !_smsNecesitaRevision(valor) && _smsMensajes[valor]){
+        _smsEstado[valor] = 'pendiente';
+        _smsOrden = _smsOrden.filter(k=>k!==valor).concat([valor]);
+      }
+      _smsGuardarProgreso();
+      window._ajRepintarPanel('', '');
+      return;
+
     case 'smsAbrirLista':
-      _smsListaAbierta = true;
+      _smsEtapaPanel = 'eligiendo';
+      window._ajRepintarPanel('', '');
+      return;
+
+    case 'smsVolverAMandar':
+      _smsEtapaPanel = 'mandando';
       window._ajRepintarPanel('', '');
       return;
 
@@ -1186,12 +1484,13 @@ async function _smsGenerarTanda(seleccionados, plantilla){
   // mirar, no de sacar a nadie del día.
   //
   // Se conserva quién ya iba enviado por si se regenera a media jornada.
-  _smsOrden = _smsPendientesHoy().map(c=>c._k)
-                .filter(k=>_smsSeleccion.has(k) && _smsMensajes[k]);
+  _smsOrden = _smsOrdenarCola(
+    _smsPendientesHoy().map(c=>c._k).filter(k=>_smsSeleccion.has(k) && _smsMensajes[k])
+  );
   _smsAbiertoK = null;
   // Elegir ya se hizo: la lista se pliega y el panel queda en modo
   // mandar. Vuelve a abrirse con "Cambiar la selección".
-  if(ok) _smsListaAbierta = false;
+  if(ok) _smsEtapaPanel = 'mandando';
   _smsGuardarProgreso();
 
   // El límite diario de la IA es COMPARTIDO entre los gestores: si uno lo
@@ -1273,6 +1572,11 @@ function _smsEnviarNativo(){
   AJ.abrirWhatsapp({telefono:'52' + tel, texto:_smsMensajes[k] || ''})
     .then(()=>{
       _smsAbiertoK = k;
+      // La hora, para el resumen del día. Se toma al ABRIR WhatsApp, que
+      // es el único instante que la app conoce de verdad: cuándo se tocó
+      // "enviar" allá dentro no lo sabe nadie más que WhatsApp.
+      _smsHoras[k] = new Date().toLocaleTimeString('es-MX',
+        {hour:'2-digit', minute:'2-digit', hour12:false});
       _smsGuardarProgreso();
       window._ajRepintarPanel(
         `Se abrió WhatsApp de ${c.nombre || ''}. Al volver, toca el botón para marcarlo y seguir.`, ''
