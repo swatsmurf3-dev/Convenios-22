@@ -281,10 +281,11 @@ class AjustesSheetPlugin : Plugin() {
                     )
                 }
                 barra.show()
-            } catch (_: Throwable) {
+            } catch (err: Throwable) {
                 // Un aviso que no se puede pintar no debe tumbar la acción
                 // que ya se completó: el trabajo real ya se hizo del lado
                 // de JS antes de llamar aquí.
+                Traza.anota("AjustesSheetPlugin.avisar", err)
             }
         }
         call.resolve()

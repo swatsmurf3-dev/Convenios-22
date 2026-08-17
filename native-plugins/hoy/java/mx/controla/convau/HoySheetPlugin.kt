@@ -86,8 +86,13 @@ class HoySheetPlugin : Plugin() {
          */
         private var instanciaActiva: HoySheetPlugin? = null
 
-        fun emitirEvento(evento: String, datos: JSObject) {
-            instanciaActiva?.notifyListeners(evento, datos)
+        /** Ver el comentario de Traza: emitir sin comprobar es cómo se
+         *  quedan mudos los botones de una pantalla entera. */
+        fun emitirEvento(evento: String, datos: JSObject): String {
+            val inst = instanciaActiva
+            return Traza.emitir(evento, inst != null, inst?.tieneOyentes(evento) == true) {
+                inst?.notifyListeners(evento, datos)
+            }
         }
     }
 
@@ -184,4 +189,9 @@ class HoySheetPlugin : Plugin() {
         HoySheet.cerrarSiEstaAbierta()
         call.resolve()
     }
+
+    /** hasListeners() es protegido: esto lo deja usable desde el
+     *  companion de arriba y desde Traza. */
+    fun tieneOyentes(evento: String): Boolean = hasListeners(evento)
+
 }

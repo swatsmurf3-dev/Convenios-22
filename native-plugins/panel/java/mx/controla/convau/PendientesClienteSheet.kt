@@ -327,10 +327,11 @@ class PendientesClienteSheet : AppCompatActivity() {
                     emitir("borrar", mapOf("key" to item.key))
                 }
                 .show()
-        } catch (e: Throwable) {
+        } catch (err: Throwable) {
             // Si el diálogo no puede mostrarse, NO se borra. Fallar
             // cerrado: perder un pendiente por un fallo de interfaz es
             // peor que no poder borrarlo.
+            Traza.anota("PendientesClienteSheet.confirmarBorrado", err)
         }
     }
 

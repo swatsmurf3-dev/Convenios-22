@@ -196,7 +196,8 @@ object MensajeCampos {
         for (v in vivos) {
             try {
                 o.put(v.clave, v.leer())
-            } catch (_: Throwable) {
+            } catch (err: Throwable) {
+                Traza.anota("MensajeCampos.valores", err)
             }
         }
         return o

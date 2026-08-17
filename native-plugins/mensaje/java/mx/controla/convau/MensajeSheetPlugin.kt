@@ -161,8 +161,14 @@ class MensajeSheetPlugin : Plugin() {
 
     @PluginMethod
     fun actualizarMensaje(call: PluginCall) {
-        MensajeSheet.actualizarSiEstaAbierta(aBundle(call))
-        call.resolve()
+        // Se contesta SI HABÍA pantalla que repintar. JS lleva su propia
+        // bandera `_msgAbierta`, y esa bandera se queda pegada en true
+        // cuando la pantalla muere con el puente ya caído: el evento de
+        // cierre no llega nunca. A partir de ahí JS manda avisos a una
+        // pantalla que no existe y el gestor no ve ninguno. Con esta
+        // respuesta la bandera se corrige sola.
+        val habia = MensajeSheet.actualizarSiEstaAbierta(aBundle(call))
+        call.resolve(JSObject().apply { put("abierta", habia) })
     }
 
     @PluginMethod

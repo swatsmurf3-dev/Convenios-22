@@ -214,8 +214,13 @@ class CarteraSheetPlugin : Plugin() {
     companion object {
         private var instanciaActiva: CarteraSheetPlugin? = null
 
-        fun notificar(evento: String, datos: JSObject) {
-            instanciaActiva?.notifyListeners(evento, datos)
+        /** Ver el comentario de Traza: emitir sin comprobar es cómo se
+         *  quedan mudos los botones de una pantalla entera. */
+        fun notificar(evento: String, datos: JSObject): String {
+            val inst = instanciaActiva
+            return Traza.emitir(evento, inst != null, inst?.tieneOyentes(evento) == true) {
+                inst?.notifyListeners(evento, datos)
+            }
         }
     }
 
@@ -228,4 +233,9 @@ class CarteraSheetPlugin : Plugin() {
         super.handleOnDestroy()
         if (instanciaActiva === this) instanciaActiva = null
     }
+
+    /** hasListeners() es protegido: esto lo deja usable desde el
+     *  companion de arriba y desde Traza. */
+    fun tieneOyentes(evento: String): Boolean = hasListeners(evento)
+
 }

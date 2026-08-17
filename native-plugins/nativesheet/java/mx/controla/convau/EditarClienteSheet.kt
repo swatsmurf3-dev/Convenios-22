@@ -294,6 +294,11 @@ class EditarClienteSheet : BottomSheetDialogFragment() {
             val visible = String.format(Locale.US, "%02d/%02d/%04d", utc.get(Calendar.DAY_OF_MONTH), utc.get(Calendar.MONTH) + 1, utc.get(Calendar.YEAR))
             onSeleccion(iso, visible)
         }
-        ShellNav.mostrarUnaSola(parentFragmentManager, "selectorFechaEditar", picker)
+        // El selector de fecha también podía no salir en silencio.
+        if (!ShellNav.mostrarUnaSola(parentFragmentManager, "selectorFechaEditar", picker)) {
+            android.widget.Toast.makeText(requireContext(),
+                "El calendario no se pudo abrir. Toca otra vez.",
+                android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
 }

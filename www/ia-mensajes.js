@@ -111,7 +111,7 @@ let _iaTono = (function(){
     const g = localStorage.getItem('iaTono') || '';
     if(_TONO_A_PRESION[g]) return _TONO_A_PRESION[g];
     if(['suave','media','alta'].includes(g)) return g;
-  }catch(e){}
+  }catch(err){ window._traza && window._traza("ia-mensajes/_iaTono", err); }
   return 'media';
 })();
 let _iaObjetivo = 'hoy';
@@ -184,7 +184,7 @@ function renderTonoChips(){
 }
 window.setTonoIA = function(v){
   _iaTono = v; renderTonoChips();
-  try{ localStorage.setItem('iaTono', v); }catch(e){}
+  try{ localStorage.setItem('iaTono', v); }catch(err){ window._traza && window._traza("ia-mensajes/setTonoIA", err); }
 };
 renderTonoChips();
 renderObjetivoChips();
@@ -285,7 +285,7 @@ function variedadRegistrarIA(tool, texto){
     v.a=[primera, ...v.a.filter(x=>x!==primera)].slice(0,6);
     if(ultima) v.c=[ultima, ...v.c.filter(x=>x!==ultima)].slice(0,6);
     localStorage.setItem('iaVar:'+tool, JSON.stringify(v));
-  }catch(e){}
+  }catch(err){ window._traza && window._traza("ia-mensajes/variedadRegistrarIA", err); }
 }
 function bloqueVariedadIA(tool){
   const v=variedadLeerIA(tool);
@@ -308,7 +308,7 @@ function obtenerBloqueNoRepetirIA(clave, etapa){
   }catch(e){ return ''; }
 }
 function guardarPrevMsgIA(clave, etapa, texto){
-  try{ localStorage.setItem(`iaPrevMsg:${clave}:${etapa}`, String(texto).slice(0,500)); }catch(e){}
+  try{ localStorage.setItem(`iaPrevMsg:${clave}:${etapa}`, String(texto).slice(0,500)); }catch(err){ window._traza && window._traza("ia-mensajes/guardarPrevMsgIA", err); }
 }
 
 // ── MEMORIA DE CONVERSACIÓN para negociación (solo panel v1, por decisión de Angel) ──
@@ -341,7 +341,7 @@ function claveHistorialIA(clienteKey){
     const c = (window.DB||{})[clienteKey];
     const tel = (c && c.telefono) ? String(c.telefono).replace(/\D/g,'').slice(-10) : '';
     if(tel.length===10) return 'tel:'+tel;
-  }catch(e){}
+  }catch(err){ window._traza && window._traza("ia-mensajes/tel", err); }
   return clienteKey || '';
 }
 
@@ -353,7 +353,7 @@ function _historialIAEscribir(clave, turnos){
   try{
     if(turnos.length) localStorage.setItem(`iaHistorial:${clave}`, JSON.stringify(turnos));
     else localStorage.removeItem(`iaHistorial:${clave}`);
-  }catch(e){}
+  }catch(err){ window._traza && window._traza("ia-mensajes/_historialIAEscribir", err); }
 }
 // Lee y purga en el mismo paso: cualquier turno vencido se descarta y, si algo cambió, se
 // reescribe de inmediato para que el dispositivo no siga cargando datos viejos en memoria.
@@ -380,7 +380,7 @@ function obtenerBloqueHistorialIA(clave){
   const lineas=turnos.map(t=>`${t.quien==='cliente'?'Cliente':'Gestor'}: ${t.texto}`).join('\n');
   return `[HISTORIAL DE LA CONVERSACIÓN — últimos ${HISTORIAL_IA_MAX_DIAS} días, más antiguo primero] Esto ya se dijo antes de este mensaje nuevo. Mantén coherencia con esto: no repitas una oferta ya hecha como si fuera nueva, no ignores lo que el cliente ya aclaró, no contradigas lo que ya se le dijo.\n${lineas}`;
 }
-function borrarHistorialIA(clave){ try{ localStorage.removeItem(`iaHistorial:${clave}`); }catch(e){} }
+function borrarHistorialIA(clave){ try{ localStorage.removeItem(`iaHistorial:${clave}`); }catch(err){ window._traza && window._traza("ia-mensajes/borrarHistorialIA", err); } }
 function contarTurnosHistorialIA(clave){ return leerHistorialIA(clave).length; }
 // Limpieza global al abrir la app: purga por completo cualquier historial cuyo último turno ya
 // venció, para que el dispositivo no acumule datos de clientes/contactos sin actividad reciente.
@@ -413,9 +413,9 @@ function guardarContactoIA(clave, datos){
     }
     out.actualizado=Date.now();
     localStorage.setItem(CONTACTO_IA_PREFIJO+clave, JSON.stringify(out));
-  }catch(e){}
+  }catch(err){ window._traza && window._traza("ia-mensajes/guardarContactoIA", err); }
 }
-function borrarContactoIA(clave){ try{ localStorage.removeItem(CONTACTO_IA_PREFIJO+clave); }catch(e){} }
+function borrarContactoIA(clave){ try{ localStorage.removeItem(CONTACTO_IA_PREFIJO+clave); }catch(err){ window._traza && window._traza("ia-mensajes/borrarContactoIA", err); } }
 // Último turno del cliente: es lo que la negociación necesita como disparador, y evita que
 // Angel vuelva a pegar a mano algo que la app ya leyó de la captura.
 function ultimoMensajeClienteIA(clave){
@@ -447,7 +447,7 @@ function limpiarHistorialesViejosIA(){
         try{
           localStorage.removeItem(vivas[i].k);
           localStorage.removeItem(CONTACTO_IA_PREFIJO+vivas[i].k.replace('iaHistorial:',''));
-        }catch(e){}
+        }catch(err){ window._traza && window._traza("ia-mensajes/limpiarHistorialesViejosIA", err); }
       }
     }
     // Fichas de contacto vencidas: mismo plazo que el historial. Se purgan aparte porque una
@@ -459,7 +459,7 @@ function limpiarHistorialesViejosIA(){
         if(!d.actualizado || d.actualizado<limite) localStorage.removeItem(k);
       }catch(e){ localStorage.removeItem(k); }
     }
-  }catch(e){}
+  }catch(err){ window._traza && window._traza("ia-mensajes/limpiarHistorialesViejosIA", err); }
 }
 
 // ── Importación por lote (usada por la lectura de capturas de WhatsApp) ──
@@ -512,9 +512,9 @@ function diagnosticoHistorialIA(){
       chars += k.length + raw.length;
       if(esCont){ r.contactos++; continue; }
       r.conversaciones++;
-      try{ r.turnos += (JSON.parse(raw)||[]).length; }catch(e){}
+      try{ r.turnos += (JSON.parse(raw)||[]).length; }catch(err){ window._traza && window._traza("ia-mensajes/diagnosticoHistorialIA", err); }
     }
-  }catch(e){}
+  }catch(err){ window._traza && window._traza("ia-mensajes/diagnosticoHistorialIA", err); }
   r.kb = Math.round(chars*2/1024*10)/10;
   return r;
 }
@@ -532,13 +532,13 @@ window.renderDiagnosticoHistorialIA = function(){
 window._iaVaciarHistoriales = function(){
   try{
     for(const k of Object.keys(localStorage)) if(k.startsWith('iaHistorial:')||k.startsWith(CONTACTO_IA_PREFIJO)) localStorage.removeItem(k);
-  }catch(e){}
+  }catch(err){ window._traza && window._traza("ia-mensajes/_iaVaciarHistoriales", err); }
   window.renderDiagnosticoHistorialIA();
   if(window.renderHistorialDirInfo) window.renderHistorialDirInfo();
-  try{ renderHistorialNegInfo(); }catch(e){}
+  try{ renderHistorialNegInfo(); }catch(err){ window._traza && window._traza("ia-mensajes/_iaVaciarHistoriales", err); }
 };
-window.vaciarHistorialesIA = function(){
-  if(!confirm('¿Borrar TODAS las conversaciones guardadas en este dispositivo?\n\nSolo se borra el contexto que usa la IA. Los mensajes ya enviados por WhatsApp y los datos de tus clientes no se tocan.')) return;
+window.vaciarHistorialesIA = async function(){
+  if(!(await window._confirmar('¿Borrar TODAS las conversaciones guardadas en este dispositivo?\n\nSolo se borra el contexto que usa la IA. Los mensajes ya enviados por WhatsApp y los datos de tus clientes no se tocan.'))) return;
   window._iaVaciarHistoriales();
 };
 limpiarHistorialesViejosIA(); // se ejecuta una vez al cargar la app
@@ -559,7 +559,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 17-ago-IV · v237 · rediseño + siete correcciones de revisión: el botón dice lo que hace';
+const BUILD_IA = 'build 17-ago-IX · v242 · ningún error se pierde ya en silencio: 78 catch anotados y el validador que lo exige';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -1414,7 +1414,7 @@ async function _analizarImagenAlta(b64, mimeType){
   let ex=null;
   try{ ex=JSON.parse(texto); }catch(e){
     const m=texto.match(/\{[\s\S]*\}/);
-    if(m){ try{ ex=JSON.parse(m[0]); }catch(e2){} }
+    if(m){ try{ ex=JSON.parse(m[0]); }catch(err){ window._traza && window._traza("ia-mensajes/texto", err); } }
   }
   if(!ex) throw new Error('La respuesta no vino en JSON válido. Toma la foto más de frente y vuelve a intentar.');
 
@@ -1602,8 +1602,8 @@ window.aplicarAltaScan = function(){
   const confirmEl=document.getElementById('alta-scan-confirm');
   if(confirmEl){ confirmEl.style.display='none'; confirmEl.innerHTML=''; }
   // El tipo decide qué campos de pago se muestran, y el resumen depende de todos ellos.
-  try{ if(window.actualizarCamposPago) window.actualizarCamposPago('f'); }catch(e){}
-  try{ if(window.actualizarResumenNuevo) window.actualizarResumenNuevo(); }catch(e){}
+  try{ if(window.actualizarCamposPago) window.actualizarCamposPago('f'); }catch(err){ window._traza && window._traza("ia-mensajes/aplicarAltaScan", err); }
+  try{ if(window.actualizarResumenNuevo) window.actualizarResumenNuevo(); }catch(err){ window._traza && window._traza("ia-mensajes/aplicarAltaScan", err); }
   const estadoEl=document.getElementById('alta-scan-estado');
   if(estadoEl){
     estadoEl.style.color = puestos.length ? 'var(--green)' : 'var(--muted)';

@@ -114,7 +114,8 @@ object AjustesCampos {
         for (v in vivos) {
             try {
                 o.put(v.clave, v.leer())
-            } catch (_: Throwable) {
+            } catch (err: Throwable) {
+                Traza.anota("AjustesCampos.valores", err)
             }
         }
         return o

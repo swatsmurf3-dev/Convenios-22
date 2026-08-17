@@ -51,8 +51,9 @@ class FirebaseNativePlugin : Plugin() {
         }
         try {
             FirebaseNativeBridge.activarGestor(context.applicationContext, gestorId)
-        } catch (_: Throwable) {
+        } catch (err: Throwable) {
             // Solo diagnóstico — nunca interrumpe el arranque de la app.
+            Traza.anota("FirebaseNativePlugin.activarGestor", err)
         }
         call.resolve()
     }
@@ -68,8 +69,9 @@ class FirebaseNativePlugin : Plugin() {
                     context.applicationContext, gestorId, email, password
                 )
             }
-        } catch (_: Throwable) {
+        } catch (err: Throwable) {
             // Diagnóstico únicamente — el login real lo resuelve JS.
+            Traza.anota("FirebaseNativePlugin.iniciarSesion", err)
         }
         call.resolve()
     }

@@ -31,10 +31,22 @@ class ShellPlugin : Plugin() {
     companion object {
         private var instanciaActiva: ShellPlugin? = null
 
-        fun emitirNavegar(tab: String) {
+        /**
+         * Si esto no llega, tocar una pestaña del menú no hace nada —
+         * y era exactamente así de silencioso.
+         */
+        fun emitirNavegar(tab: String): String {
             val datos = JSObject()
             datos.put("tab", tab)
-            instanciaActiva?.notifyListeners("navegar", datos)
+            val inst = instanciaActiva
+            val estado = Traza.emitir("navegar", inst != null,
+                inst?.tieneOyentes("navegar") == true) {
+                inst?.notifyListeners("navegar", datos)
+            }
+            if (estado != Traza.ENVIADO) {
+                Traza.avisa("navegar", "No se pudo cambiar de pantalla. " + Traza.explicar(estado))
+            }
+            return estado
         }
     }
 
@@ -67,8 +79,9 @@ class ShellPlugin : Plugin() {
                     nav.visibility = android.view.View.VISIBLE
                     ShellNav.instalar(act, call.getString("tab") ?: ShellNav.TAB_HOY, false)
                 }
-            } catch (_: Throwable) {
+            } catch (err: Throwable) {
                 // El menú nunca debe ser el motivo de que la app no abra.
+                Traza.anota("ShellPlugin.activarMenuNativo", err)
             }
         }
         call.resolve()
@@ -82,7 +95,8 @@ class ShellPlugin : Plugin() {
             try {
                 act.findViewById<android.view.View>(R.id.shellNav)?.visibility =
                     android.view.View.GONE
-            } catch (_: Throwable) {
+            } catch (err: Throwable) {
+                Traza.anota("ShellPlugin.ocultarMenuNativo", err)
             }
         }
         call.resolve()
@@ -236,9 +250,10 @@ class ShellPlugin : Plugin() {
                 if (activo) androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
                 else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
             )
-        } catch (_: Throwable) {
+        } catch (err: Throwable) {
             // Un modo de color que no se puede aplicar no debe tumbar
             // nada: la app se queda con la paleta que ya tenía.
+            Traza.anota("ShellPlugin.modoSol", err)
         }
         call.resolve()
     }
@@ -252,9 +267,15 @@ class ShellPlugin : Plugin() {
                 if (act.findViewById<android.view.View>(R.id.shellNav) != null) {
                     ShellNav.instalar(act, tab, false)
                 }
-            } catch (_: Throwable) {
+            } catch (err: Throwable) {
+                Traza.anota("ShellPlugin.marcarPestana", err)
             }
         }
         call.resolve()
     }
+
+    /** hasListeners() es protegido: esto lo deja usable desde el
+     *  companion de arriba y desde Traza. */
+    fun tieneOyentes(evento: String): Boolean = hasListeners(evento)
+
 }

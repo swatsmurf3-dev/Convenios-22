@@ -225,12 +225,26 @@ object ShellNav {
     private val ultimoGestor =
         HashMap<String, java.lang.ref.WeakReference<androidx.fragment.app.FragmentManager>>()
 
+    /**
+     * Devuelve si la hoja SE MOSTRÓ DE VERDAD.
+     *
+     * Antes esto era `Unit` y salía por un `return` mudo cuando el
+     * gestor de fragmentos ya había guardado su estado — cosa que pasa
+     * cada vez que la app vuelve de segundo plano, o sea cada vez que
+     * se vuelve de WhatsApp. El llamador seguía adelante y hacía
+     * `call.resolve()`, así que JS creía que la hoja estaba abierta y
+     * no decía nada.
+     *
+     * Para el gestor eso es "toco el cliente y no pasa nada": ni ficha,
+     * ni error, ni pista. Ahora quien llama se entera y puede decirlo o
+     * reintentar.
+     */
     fun mostrarUnaSola(
         fm: androidx.fragment.app.FragmentManager,
         etiqueta: String,
         hoja: androidx.fragment.app.DialogFragment,
-    ) {
-        if (fm.isStateSaved || fm.isDestroyed) return
+    ): Boolean {
+        if (fm.isStateSaved || fm.isDestroyed) return false
 
         // ═══ SE DESCARTA LA ANTERIOR ESTÉ DONDE ESTÉ ═══
         //
@@ -253,7 +267,7 @@ object ShellNav {
             (previo.findFragmentByTag(etiqueta) as? androidx.fragment.app.DialogFragment)
                 ?.let { vieja ->
                     if (vieja.isAdded) {
-                        try { vieja.dismissAllowingStateLoss() } catch (_: Throwable) {}
+                        try { vieja.dismissAllowingStateLoss() } catch (err: Throwable) { Traza.anota("ShellNav.mostrarUnaSola", err) }
                     }
                 }
         }
@@ -261,14 +275,17 @@ object ShellNav {
         (fm.findFragmentByTag(etiqueta) as? androidx.fragment.app.DialogFragment)
             ?.let { previa ->
                 if (previa.isAdded) {
-                    try { previa.dismissAllowingStateLoss() } catch (_: Throwable) {}
+                    try { previa.dismissAllowingStateLoss() } catch (err: Throwable) { Traza.anota("ShellNav.mostrarUnaSola", err) }
                 }
             }
 
-        try {
+        return try {
             hoja.show(fm, etiqueta)
             ultimoGestor[etiqueta] = java.lang.ref.WeakReference(fm)
-        } catch (_: Throwable) {}
+            true
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     fun seguirActividades(activity: Activity) {

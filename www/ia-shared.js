@@ -37,7 +37,7 @@ export function aplicarPanelUI(){
 
 window.setPanelIAv2 = function(v){
   _iaPanelV2=!!v;
-  try{ localStorage.setItem('iaPanelV2', _iaPanelV2?'1':'0'); }catch(e){}
+  try{ localStorage.setItem('iaPanelV2', _iaPanelV2?'1':'0'); }catch(err){ window._traza && window._traza("ia-shared/setPanelIAv2", err); }
   try{ renderPanelChips(); aplicarPanelUI(); }catch(e){ console.error('[ConvAU panel]', e); }
 };
 

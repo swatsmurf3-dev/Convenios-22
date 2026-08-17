@@ -167,7 +167,7 @@ object NativeScreenGate {
                     if (!localStorage.getItem('$CLAVE')) {
                         localStorage.setItem('$CLAVE', ${JSONObject.quote(defaultsJson)});
                     }
-                } catch(e){}
+                } catch(e){ console.warn('[ConvAU/compuerta]', e); }   // SILENCIOS-OK: corre antes de que exista _traza
             })();
         """.trimIndent()
         webView.evaluateJavascript(js, null)
@@ -205,7 +205,7 @@ object NativeScreenGate {
                         localStorage.setItem('$CLAVE', JSON.stringify(obj));
                     }
                     localStorage.setItem('convau_login_migrado_v1', '1');
-                } catch(e){}
+                } catch(e){ console.warn('[ConvAU/compuerta]', e); }   // SILENCIOS-OK: corre antes de que exista _traza
             })();
         """.trimIndent()
         webView.evaluateJavascript(js, null)

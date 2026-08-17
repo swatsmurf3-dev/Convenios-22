@@ -229,8 +229,9 @@ object FirebaseNativeBridge {
                         conectado = false
                     }
                 })
-        } catch (_: Throwable) {
+        } catch (err: Throwable) {
             // Solo diagnóstico: una falla aquí nunca debe propagarse.
+            Traza.anota("FirebaseNativeBridge.onCancelled", err)
         }
     }
 
@@ -391,7 +392,7 @@ object FirebaseNativeBridge {
                 val f = h.child("fecha").value?.toString() ?: h.value?.toString()
                 if (f != null) hist.add(f)
             }
-        } catch (_: Throwable) {}
+        } catch (err: Throwable) { Traza.anota("FirebaseNativeBridge.num", err) }
         // Coordenadas: Firebase devuelve Double o Long según cómo se
         // guardaron, y un cliente sin ubicación no trae el campo. Un 0.0
         // por defecto sería PEOR que null — pondría a medio Tamaulipas
@@ -431,8 +432,8 @@ object FirebaseNativeBridge {
         val refVieja = refClientes
         val escuchaVieja = escuchaClientes
         if (refVieja != null && escuchaVieja != null) {
-            try { refVieja.removeEventListener(escuchaVieja) } catch (_: Throwable) {}
-            try { refVieja.keepSynced(false) } catch (_: Throwable) {}
+            try { refVieja.removeEventListener(escuchaVieja) } catch (err: Throwable) { Traza.anota("FirebaseNativeBridge.observarClientes", err) }
+            try { refVieja.keepSynced(false) } catch (err: Throwable) { Traza.anota("FirebaseNativeBridge.observarClientes", err) }
         }
         refClientes = null
         escuchaClientes = null
@@ -443,7 +444,7 @@ object FirebaseNativeBridge {
             // haya ningún listener activo. Es lo que hace que la cartera
             // esté disponible al abrir la app sin señal, en vez de tener
             // que esperar a que responda la red.
-            try { ref.keepSynced(true) } catch (_: Throwable) {}
+            try { ref.keepSynced(true) } catch (err: Throwable) { Traza.anota("FirebaseNativeBridge.observarClientes", err) }
             val escucha = object : ValueEventListener {
                     override fun onDataChange(snapshot: DataSnapshot) {
                         conteoClientes = snapshot.childrenCount.toInt()

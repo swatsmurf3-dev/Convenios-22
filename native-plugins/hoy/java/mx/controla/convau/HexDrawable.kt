@@ -318,8 +318,9 @@ class HexDrawable : Drawable() {
                             @Suppress("DEPRECATION")
                             outline.setConvexPath(hex.camino)
                         }
-                    } catch (e: Throwable) {
+                    } catch (err: Throwable) {
                         // Sin contorno: sin sombra, pero sin cerrarse.
+                        Traza.anota("HexDrawable.getOutline", err)
                     }
                 }
             }

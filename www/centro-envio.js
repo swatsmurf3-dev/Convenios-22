@@ -588,8 +588,8 @@ window.smsEnviarSiguiente = function(){
   window.open(url,'_blank');
 };
 
-window.smsReiniciarEnvio = function(){
-  if(!confirm('¿Reiniciar el avance de envío de hoy? Los mensajes generados se conservan; solo se desmarcan los enviados.')) return;
+window.smsReiniciarEnvio = async function(){
+  if(!(await window._confirmar('¿Reiniciar el avance de envío de hoy? Los mensajes generados se conservan; solo se desmarcan los enviados.'))) return;
   _smsEnviados=new Set();
   _smsAbiertoK=null;
   _smsGuardarProgreso();
@@ -1104,7 +1104,11 @@ window._smsCamposNativos = function(){
             ayuda:'Toca una variable para insertarla.',
             pista:'Hola {nombre}, tu pago de {cuota}…',
             lineas:4, valor:_smsPlantillaNat,
-            variables:(window.VAR_CHIPS||[]).map(x=>({v:'{'+x.v+'}', l:x.l}))});
+            // SIN llaves: el chip de Kotlin ya inserta "{$nombre}". Con
+            // llaves aquí quedaba "{{nombre}}", y _smsAplicarPlantilla
+            // sustituye la de dentro y deja "{Ana Ramírez}" — con las
+            // llaves puestas, en el WhatsApp del cliente.
+            variables:(window.VAR_CHIPS||[]).map(x=>({v:x.v, l:x.l}))});
         }
       }
 
@@ -1396,7 +1400,12 @@ window._smsAccionNativa = function(clave, valor, v){
       return;
 
     case 'smsCerrarResumen':
-      _smsEtapaPanel = _smsEnCola().length ? 'mandando' : 'eligiendo';
+      // Lo que decide es si QUEDA algo que mandar, no si hay cola: los
+      // ya enviados siguen en la cola. Mirando la cola, terminar el día
+      // te devolvía a una pantalla cuya única acción era abrir otra vez
+      // el resumen.
+      _smsEtapaPanel = (_smsProximo(null) || _smsClavesRevisar().length)
+        ? 'mandando' : 'eligiendo';
       window._ajRepintarPanel('', '');
       return;
 

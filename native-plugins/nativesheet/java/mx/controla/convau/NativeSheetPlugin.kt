@@ -130,8 +130,24 @@ class NativeSheetPlugin : Plugin() {
         // llamada con un mensaje claro y no se muestra la hoja — el
         // gestor puede volver a tocar el cliente, sin que la app se
         // caiga.
+        // REINTENTO, como ya hacía mostrarNuevoCliente. `isStateSaved`
+        // se pone a true cada vez que la app pasa a segundo plano, o sea
+        // CADA VEZ QUE SE VUELVE DE WHATSAPP — que en esta app es todo
+        // el rato. Rendirse a la primera convertía eso en "toco el
+        // cliente y no abre"; se limpia solo en el siguiente onResume,
+        // así que basta con esperar unos milisegundos.
+        mostrarClienteIntento(act, call, 0)
+    }
+
+    private fun mostrarClienteIntento(act: FragmentActivity, call: PluginCall, intentos: Int) {
         if (act.supportFragmentManager.isStateSaved) {
-            call.reject("No se pudo abrir la ficha: la app estaba guardando su estado en ese instante. Intenta de nuevo.")
+            if (intentos >= 5) {
+                call.reject("No se pudo abrir la ficha: la app estaba guardando su estado en ese instante. Intenta de nuevo.")
+                return
+            }
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                mostrarClienteIntento(act, call, intentos + 1)
+            }, 200)
             return
         }
 
@@ -188,13 +204,26 @@ class NativeSheetPlugin : Plugin() {
             data.put("accion", accion)
             data.put("clienteId", clienteId)
             for ((llave, valor) in extra) data.put(llave, valor)
-            notifyListeners("accionCliente", data)
+            // Antes esto emitía a ciegas: si JS no escuchaba ese evento,
+            // el botón simplemente no hacía nada y nadie se enteraba.
+            val estado1 = Traza.emitir("accionCliente", instanciaViva(), tieneOyentes("accionCliente")) {
+                notifyListeners("accionCliente", data)
+            }
+            if (estado1 != Traza.ENVIADO) {
+                Traza.avisa("accionCliente", "La acción del cliente no llegó. " + Traza.explicar(estado1))
+            }
         }
         hoja.onCerrar = {
-            notifyListeners("cerradoCliente", JSObject())
+            // Se anota pero no se molesta al gestor: es un cierre.
+            Traza.emitir("cerradoCliente", instanciaViva(), tieneOyentes("cerradoCliente")) {
+                notifyListeners("cerradoCliente", JSObject())
+            }
         }
 
-        ShellNav.mostrarUnaSola(act.supportFragmentManager, "clienteSheet", hoja)
+        if (!ShellNav.mostrarUnaSola(act.supportFragmentManager, "clienteSheet", hoja)) {
+            call.reject("La ficha no se pudo mostrar. Toca el cliente otra vez.")
+            return
+        }
         call.resolve()
     }
 
@@ -322,13 +351,26 @@ class NativeSheetPlugin : Plugin() {
         hoja.onContinuar = { datos ->
             val data = JSObject()
             for ((llave, valor) in datos) data.put(llave, valor)
-            notifyListeners("continuarNuevoCliente", data)
+            // Antes esto emitía a ciegas: si JS no escuchaba ese evento,
+            // el botón simplemente no hacía nada y nadie se enteraba.
+            val estado3 = Traza.emitir("continuarNuevoCliente", instanciaViva(), tieneOyentes("continuarNuevoCliente")) {
+                notifyListeners("continuarNuevoCliente", data)
+            }
+            if (estado3 != Traza.ENVIADO) {
+                Traza.avisa("continuarNuevoCliente", "Los datos del cliente nuevo no llegaron. " + Traza.explicar(estado3))
+            }
         }
         hoja.onCancelar = {
-            notifyListeners("cancelarNuevoCliente", JSObject())
+            // Se anota pero no se molesta al gestor: es un cierre.
+            Traza.emitir("cancelarNuevoCliente", instanciaViva(), tieneOyentes("cancelarNuevoCliente")) {
+                notifyListeners("cancelarNuevoCliente", JSObject())
+            }
         }
 
-        ShellNav.mostrarUnaSola(act.supportFragmentManager, "nuevoClienteSheet", hoja)
+        if (!ShellNav.mostrarUnaSola(act.supportFragmentManager, "nuevoClienteSheet", hoja)) {
+            call.reject("El formulario no se pudo mostrar. Inténtalo otra vez.")
+            return
+        }
         call.resolve()
     }
 
@@ -381,18 +423,38 @@ class NativeSheetPlugin : Plugin() {
         hoja.onGuardar = { campos ->
             val data = JSObject()
             for ((llave, valor) in campos) data.put(llave, valor)
-            notifyListeners("guardarEdicionCliente", data)
+            // Antes esto emitía a ciegas: si JS no escuchaba ese evento,
+            // el botón simplemente no hacía nada y nadie se enteraba.
+            val estado5 = Traza.emitir("guardarEdicionCliente", instanciaViva(), tieneOyentes("guardarEdicionCliente")) {
+                notifyListeners("guardarEdicionCliente", data)
+            }
+            if (estado5 != Traza.ENVIADO) {
+                Traza.avisa("guardarEdicionCliente", "Los cambios no llegaron. " + Traza.explicar(estado5))
+            }
         }
         hoja.onMasOpciones = { clienteId ->
             val data = JSObject()
             data.put("clienteId", clienteId)
-            notifyListeners("masOpcionesEdicion", data)
+            // Antes esto emitía a ciegas: si JS no escuchaba ese evento,
+            // el botón simplemente no hacía nada y nadie se enteraba.
+            val estado6 = Traza.emitir("masOpcionesEdicion", instanciaViva(), tieneOyentes("masOpcionesEdicion")) {
+                notifyListeners("masOpcionesEdicion", data)
+            }
+            if (estado6 != Traza.ENVIADO) {
+                Traza.avisa("masOpcionesEdicion", "Esa opción no llegó. " + Traza.explicar(estado6))
+            }
         }
         hoja.onCancelar = {
-            notifyListeners("cancelarEdicionCliente", JSObject())
+            // Se anota pero no se molesta al gestor: es un cierre.
+            Traza.emitir("cancelarEdicionCliente", instanciaViva(), tieneOyentes("cancelarEdicionCliente")) {
+                notifyListeners("cancelarEdicionCliente", JSObject())
+            }
         }
 
-        ShellNav.mostrarUnaSola(act.supportFragmentManager, "editarClienteSheet", hoja)
+        if (!ShellNav.mostrarUnaSola(act.supportFragmentManager, "editarClienteSheet", hoja)) {
+            call.reject("La pantalla de edición no se pudo mostrar. Inténtalo otra vez.")
+            return
+        }
         call.resolve()
     }
 
@@ -440,7 +502,14 @@ class NativeSheetPlugin : Plugin() {
         AlertDialog.Builder(act)
             .setView(vista)
             .setPositiveButton("Registrar de todas formas") { _, _ ->
-                notifyListeners("confirmarDuplicado", JSObject())
+                // Antes esto emitía a ciegas: si JS no escuchaba ese evento,
+                // el botón simplemente no hacía nada y nadie se enteraba.
+                val estado8 = Traza.emitir("confirmarDuplicado", instanciaViva(), tieneOyentes("confirmarDuplicado")) {
+                    notifyListeners("confirmarDuplicado", JSObject())
+                }
+                if (estado8 != Traza.ENVIADO) {
+                    Traza.avisa("confirmarDuplicado", "La confirmación no llegó. " + Traza.explicar(estado8))
+                }
             }
             .setNegativeButton("Cancelar", null)
             .show()
@@ -476,4 +545,11 @@ class NativeSheetPlugin : Plugin() {
         cont.addView(tvSub)
         return cont
     }
+
+    /** hasListeners() es protegido: esto lo deja usable desde Traza. */
+    fun tieneOyentes(evento: String): Boolean = hasListeners(evento)
+
+    /** Si el puente sigue vivo. */
+    private fun instanciaViva(): Boolean = bridge != null
+
 }

@@ -309,9 +309,10 @@ class PanelPendientesSheet : AppCompatActivity() {
         if (telefono.isBlank()) return
         try {
             startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$telefono")))
-        } catch (e: Throwable) {
+        } catch (err: Throwable) {
             // Un teléfono sin app de marcado es raro pero posible en
             // tablets. No hay nada que hacer y no vale un crash.
+            Traza.anota("PanelPendientesSheet.marcar", err)
         }
     }
 

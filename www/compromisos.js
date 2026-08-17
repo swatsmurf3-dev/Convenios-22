@@ -621,7 +621,7 @@ window.reabrirCompromisoUI = async function (key) {
 };
 
 window.borrarCompromisoUI = async function (key) {
-  if (!confirm('¿Borrar este pendiente? No se puede deshacer.')) return;
+  if (!(await window._confirmar('¿Borrar este pendiente? No se puede deshacer.'))) return;
   const ok = await borrarCompromiso(key);
   if (!ok) { alert('No se pudo borrar.'); return; }
   if (window._cmpCliente) pintarCompromisos(window._cmpCliente);

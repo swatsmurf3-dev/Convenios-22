@@ -658,7 +658,12 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
             val visible = String.format(Locale.US, "%02d/%02d/%04d", utc.get(Calendar.DAY_OF_MONTH), utc.get(Calendar.MONTH) + 1, utc.get(Calendar.YEAR))
             onSeleccion(iso, visible)
         }
-        ShellNav.mostrarUnaSola(parentFragmentManager, "selectorFechaNuevo", picker)
+        // El selector de fecha también podía no salir en silencio.
+        if (!ShellNav.mostrarUnaSola(parentFragmentManager, "selectorFechaNuevo", picker)) {
+            android.widget.Toast.makeText(requireContext(),
+                "El calendario no se pudo abrir. Toca otra vez.",
+                android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
 
     /**
@@ -768,7 +773,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         try {
             val nombre = uri.lastPathSegment ?: return
             File(File(requireContext().cacheDir, "camara"), nombre).delete()
-        } catch (_: Throwable) {}
+        } catch (err: Throwable) { Traza.anota("NuevoClienteSheet.borrarTemporal", err) }
     }
 
     // sondearFotoNativa() se eliminó: era el sondeo del resultado que

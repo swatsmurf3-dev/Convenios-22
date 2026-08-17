@@ -368,7 +368,7 @@ function _impPareceElMismo(a, b){
  * index.html. Si el puente no está, no pasa nada: es informativo.
  */
 function _impAvance(texto){
-  try{ if(window._ajAvisoRapido) window._ajAvisoRapido(texto, ''); }catch(e){}
+  try{ if(window._ajAvisoRapido) window._ajAvisoRapido(texto, ''); }catch(err){ window._traza && window._traza("import-clientes/_impAvance", err); }
 }
 
 /** Devuelve el control al navegador para que alcance a pintar. */
@@ -449,7 +449,7 @@ function _impGuardarPrueba(lista){
 }
 
 function _impBorrarPrueba(){
-  try{ localStorage.removeItem(IMP_LS_KEY); }catch(e){}
+  try{ localStorage.removeItem(IMP_LS_KEY); }catch(err){ window._traza && window._traza("import-clientes/_impBorrarPrueba", err); }
 }
 
 // ── Recibo de la última tanda aplicada a Firebase ─────────────────
@@ -487,7 +487,7 @@ async function _impGuardarRecibo(recibo){
 
 async function _impBorrarRecibo(){
   _impReciboCache = null;
-  try{ await window.remove(_impRefRecibo()); }catch(e){}
+  try{ await window.remove(_impRefRecibo()); }catch(err){ window._traza && window._traza("import-clientes/_impBorrarRecibo", err); }
 }
 
 /** Arma el objeto cliente completo, mismos campos que push(CREF,{…}) espera
@@ -743,7 +743,7 @@ window._impAplicarPruebaAFirebase = async function(){
   // recibo no habría forma de deshacer justo esos si hiciera falta.
   if(aplicados.length){
     let esReintento = false;
-    try{ esReintento = localStorage.getItem(IMP_RESTO_LS_KEY)==='1'; }catch(e){}
+    try{ esReintento = localStorage.getItem(IMP_RESTO_LS_KEY)==='1'; }catch(err){ window._traza && window._traza("import-clientes/_impAplicarPruebaAFirebase", err); }
     const previo = esReintento ? _impLeerRecibo() : null;
     await _impGuardarRecibo({
       fecha: new Date().toISOString(),
@@ -755,7 +755,7 @@ window._impAplicarPruebaAFirebase = async function(){
 
   if(fallidos===0){
     _impBorrarPrueba();
-    try{ localStorage.removeItem(IMP_RESTO_LS_KEY); }catch(e){}
+    try{ localStorage.removeItem(IMP_RESTO_LS_KEY); }catch(err){ window._traza && window._traza("import-clientes/_impAplicarPruebaAFirebase", err); }
     return {ok:true, mensaje:`${aplicados.length} cliente(s) aplicados a tu cartera real. La prueba se limpió sola.`};
   }
   // BUG REAL (10-ago-2026): antes la prueba se conservaba ENTERA al fallar a
@@ -764,7 +764,7 @@ window._impAplicarPruebaAFirebase = async function(){
   // veces. Ahora solo quedan los que de verdad faltan. Con la escritura por
   // tandas atómicas, además, ya no puede fallar a la mitad de una tanda.
   _impGuardarPrueba(fallaron);
-  try{ localStorage.setItem(IMP_RESTO_LS_KEY,'1'); }catch(e){}
+  try{ localStorage.setItem(IMP_RESTO_LS_KEY,'1'); }catch(err){ window._traza && window._traza("import-clientes/_impAplicarPruebaAFirebase", err); }
   return {ok:false, mensaje:`${aplicados.length} aplicados, ${fallidos} fallaron. Solo quedan esos ${fallidos} en la prueba — vuelve a intentar y no se duplicará nada.`};
 };
 

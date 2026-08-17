@@ -132,7 +132,7 @@ window.escanearPaxDir = async function(inputEl){
     let ex=null;
     try{ ex=JSON.parse(texto); }catch(e){
       const m=texto.match(/\{[\s\S]*\}/);
-      if(m){ try{ ex=JSON.parse(m[0]); }catch(e2){} }
+      if(m){ try{ ex=JSON.parse(m[0]); }catch(err){ window._traza && window._traza("ia-directos/texto", err); } }
     }
     if(!ex) throw new Error('La respuesta no vino en JSON válido, intenta con otra foto.');
 
@@ -285,7 +285,7 @@ window.escanearSistemaDir = async function(inputEl){
     let ex=null;
     try{ ex=JSON.parse(texto); }catch(e){
       const m=texto.match(/\{[\s\S]*\}/);
-      if(m){ try{ ex=JSON.parse(m[0]); }catch(e2){} }
+      if(m){ try{ ex=JSON.parse(m[0]); }catch(err){ window._traza && window._traza("ia-directos/texto", err); } }
     }
     if(!ex) throw new Error('La respuesta no vino en JSON válido, intenta con otra foto.');
 
@@ -459,7 +459,7 @@ window.importarChatDir = async function(inputEl){
     let ex=null;
     try{ ex=JSON.parse(texto); }catch(e){
       const m=texto.match(/\{[\s\S]*\}/);
-      if(m){ try{ ex=JSON.parse(m[0]); }catch(e2){} }
+      if(m){ try{ ex=JSON.parse(m[0]); }catch(err){ window._traza && window._traza("ia-directos/texto", err); } }
     }
     if(!ex) throw new Error('La respuesta no vino en JSON válido, intenta con otra captura.');
 

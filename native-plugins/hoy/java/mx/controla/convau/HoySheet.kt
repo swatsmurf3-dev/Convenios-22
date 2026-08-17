@@ -87,9 +87,10 @@ class HoySheet : AppCompatActivity() {
             inst.runOnUiThread {
                 try {
                     inst.pintar(cabeceraJson, seccionesJson, vacioJson, textoMas, franjaJson)
-                } catch (_: Throwable) {
+                } catch (err: Throwable) {
                     // Un JSON mal formado nunca debe tumbar la pantalla
                     // que el gestor tiene abierta a media calle.
+                    Traza.anota("HoySheet.actualizarSiEstaAbierta", err)
                 }
             }
         }
@@ -316,7 +317,8 @@ class HoySheet : AppCompatActivity() {
         if (telefono.isBlank()) return
         try {
             startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$telefono")))
-        } catch (_: Throwable) {
+        } catch (err: Throwable) {
+            Traza.anota("HoySheet.llamar", err)
         }
     }
 

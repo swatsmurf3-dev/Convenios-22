@@ -83,7 +83,8 @@ class AjustesPanelSheet : AppCompatActivity() {
                         aviso.put("texto", "No se pudo actualizar la pantalla: " + (e.message ?: e.javaClass.simpleName))
                         aviso.put("tono", "error")
                         AjustesCampos.pintarMensaje(inst, inst.mensaje, aviso)
-                    } catch (_: Throwable) {
+                    } catch (err: Throwable) {
+                        Traza.anota("AjustesPanelSheet.actualizarSiEstaAbierta", err)
                     }
                 }
             }
@@ -345,11 +346,17 @@ class AjustesPanelSheet : AppCompatActivity() {
         hoja.alAplicar = { elegidas ->
             val arr = JSONArray()
             for (z in elegidas) arr.put(z)
-            AjustesSheetPlugin.emitirEvento("ajAccion", JSObject().apply {
+            val estado = AjustesSheetPlugin.emitirEvento("ajAccion", JSObject().apply {
                 put("clave", cfg?.optString("accion", "smsZonas") ?: "smsZonas")
                 put("valor", arr.toString())
                 put("valoresJson", AjustesCampos.valores(vivos).toString())
             })
+            // Igual que emitir(): si no salió, se dice. Aquí duele más
+            // que en otros sitios porque la hoja ya se cerró y el filtro
+            // parecería no haberse aplicado sin ninguna explicación.
+            if (estado != AjustesSheetPlugin.ENVIADO) {
+                avisoLocal("La app no recibió el filtro ($estado). Cierra el panel y vuelve a abrirlo.")
+            }
         }
         hoja.show(supportFragmentManager, "ajZonas")
     }
@@ -451,7 +458,8 @@ class AjustesPanelSheet : AppCompatActivity() {
             aviso.put("texto", texto)
             aviso.put("tono", "")
             AjustesCampos.pintarMensaje(this, mensaje, aviso)
-        } catch (_: Throwable) {
+        } catch (err: Throwable) {
+            Traza.anota("AjustesPanelSheet.avisoLocal", err)
         }
     }
 

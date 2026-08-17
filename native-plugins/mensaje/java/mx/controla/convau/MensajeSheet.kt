@@ -63,8 +63,10 @@ class MensajeSheet : AppCompatActivity() {
 
         private var instanciaAbierta: MensajeSheet? = null
 
-        fun actualizarSiEstaAbierta(datos: Bundle) {
-            val inst = instanciaAbierta ?: return
+        /** @return si de verdad había una pantalla que repintar. JS usa
+         *  esta respuesta para corregir su propia bandera. */
+        fun actualizarSiEstaAbierta(datos: Bundle): Boolean {
+            val inst = instanciaAbierta ?: return false
             inst.runOnUiThread {
                 try {
                     inst.pintar(datos)
@@ -81,6 +83,7 @@ class MensajeSheet : AppCompatActivity() {
                     )
                 }
             }
+            return true
         }
 
         fun yaEstaAbierta(): Boolean = instanciaAbierta?.estaViva() == true
@@ -219,7 +222,11 @@ class MensajeSheet : AppCompatActivity() {
     private fun abrirOpciones() {
         val hoja = MensajeOpcionesSheet.nueva(campos.toString())
         hoja.alAplicar = { valores -> guardarValoresOpciones(valores) }
-        ShellNav.mostrarUnaSola(supportFragmentManager, "opcionesMensaje", hoja)
+        // Sin mirar el resultado, "Opciones" no hacía nada y no decía
+        // nada cuando la app venía de segundo plano.
+        if (!ShellNav.mostrarUnaSola(supportFragmentManager, "opcionesMensaje", hoja)) {
+            avisoLocal("Las opciones no se pudieron abrir en este momento. Toca otra vez.")
+        }
     }
 
     /**
@@ -235,7 +242,8 @@ class MensajeSheet : AppCompatActivity() {
             if (clave.isBlank() || !valores.has(clave)) continue
             try {
                 campo.put("valor", valores.get(clave))
-            } catch (_: Throwable) {
+            } catch (err: Throwable) {
+                Traza.anota("MensajeSheet.guardarValoresOpciones", err)
             }
         }
         btnOpciones.text = "Opciones de generación · ${contarNoPrincipales()}"
@@ -252,7 +260,8 @@ class MensajeSheet : AppCompatActivity() {
             if (clave.isBlank()) continue
             try {
                 valores.put(clave, campo.opt("valor") ?: "")
-            } catch (_: Throwable) {
+            } catch (err: Throwable) {
+                Traza.anota("MensajeSheet.generar", err)
             }
         }
 
@@ -287,7 +296,8 @@ class MensajeSheet : AppCompatActivity() {
         try {
             estado.visibility = View.VISIBLE
             estado.text = texto
-        } catch (_: Throwable) {
+        } catch (err: Throwable) {
+            Traza.anota("MensajeSheet.avisoLocal", err)
         }
     }
 
@@ -333,7 +343,8 @@ class MensajeSheet : AppCompatActivity() {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("Mensaje Conv·AU", texto))
             Snackbar.make(preview, "Mensaje copiado", Snackbar.LENGTH_SHORT).show()
-        } catch (_: Throwable) {
+        } catch (err: Throwable) {
+            Traza.anota("MensajeSheet.copiar", err)
         }
     }
 

@@ -69,8 +69,9 @@ class AjustesSheet : AppCompatActivity() {
             inst.runOnUiThread {
                 try {
                     inst.pintar(datos)
-                } catch (_: Throwable) {
+                } catch (err: Throwable) {
                     // Un JSON mal formado no debe tumbar la pantalla.
+                    Traza.anota("AjustesSheet.actualizarSiEstaAbierta", err)
                 }
             }
         }

@@ -89,8 +89,16 @@ class CampanaPlugin : Plugin() {
          */
         private var instanciaActiva: CampanaPlugin? = null
 
-        fun emitirEvento(evento: String, datos: JSObject) {
-            instanciaActiva?.notifyListeners(evento, datos)
+        /**
+         * Antes emitía a ciegas: con el puente caído o sin oyente en JS,
+         * el contador de la campana simplemente no cambiaba y no había
+         * forma de saber por qué. Ahora devuelve qué pasó.
+         */
+        fun emitirEvento(evento: String, datos: JSObject): String {
+            val inst = instanciaActiva
+            return Traza.emitir(evento, inst != null, inst?.tieneOyentes(evento) == true) {
+                inst?.notifyListeners(evento, datos)
+            }
         }
     }
 
@@ -106,7 +114,14 @@ class CampanaPlugin : Plugin() {
             try {
                 PanelPendientesSheet.abrir(act)
             } catch (e: Throwable) {
-                notifyListeners("campanaTocada", JSObject())
+                // Antes esto emitía a ciegas: si JS no escuchaba ese evento,
+                // el botón simplemente no hacía nada y nadie se enteraba.
+                val estado1 = Traza.emitir("campanaTocada", instanciaViva(), tieneOyentes("campanaTocada")) {
+                    notifyListeners("campanaTocada", JSObject())
+                }
+                if (estado1 != Traza.ENVIADO) {
+                    Traza.avisa("campanaTocada", "No se pudo abrir los pendientes. " + Traza.explicar(estado1))
+                }
             }
         }
     }
@@ -227,10 +242,18 @@ class CampanaPlugin : Plugin() {
             Handler(Looper.getMainLooper()).post {
                 try {
                     Toast.makeText(context, texto, Toast.LENGTH_LONG).show()
-                } catch (e: Throwable) {
+                } catch (err: Throwable) {
+                    Traza.anota("CampanaPlugin.avisar", err)
                 }
             }
         }
         call.resolve()
     }
+
+    /** hasListeners() es protegido: esto lo deja usable desde Traza. */
+    fun tieneOyentes(evento: String): Boolean = hasListeners(evento)
+
+    /** Si el puente sigue vivo. */
+    private fun instanciaViva(): Boolean = bridge != null
+
 }

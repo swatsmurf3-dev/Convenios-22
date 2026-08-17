@@ -97,14 +97,31 @@ class LoginSheetPlugin : Plugin() {
         val hoja = LoginSheet.nuevaInstancia(wv, call.getString("gestorId") ?: "")
 
         hoja.onExito = {
-            notifyListeners("loginExitoso", JSObject())
+            // Antes esto emitía a ciegas: si JS no escuchaba ese evento,
+            // el botón simplemente no hacía nada y nadie se enteraba.
+            val estado1 = Traza.emitir("loginExitoso", instanciaViva(), tieneOyentes("loginExitoso")) {
+                notifyListeners("loginExitoso", JSObject())
+            }
+            if (estado1 != Traza.ENVIADO) {
+                Traza.avisa("loginExitoso", "La sesión no se pudo entregar a la app. " + Traza.explicar(estado1))
+            }
         }
         hoja.onCancelar = {
-            notifyListeners("loginCancelado", JSObject())
+            // Se anota pero no se molesta al gestor: es un cierre.
+            Traza.emitir("loginCancelado", instanciaViva(), tieneOyentes("loginCancelado")) {
+                notifyListeners("loginCancelado", JSObject())
+            }
         }
 
         try {
-            ShellNav.mostrarUnaSola(act.supportFragmentManager, "loginSheet", hoja)
+            // mostrarUnaSola ya no falla con excepción cuando el gestor
+            // de fragmentos guardó su estado: devuelve false. Sin mirar
+            // ese valor, el login "abría" sin abrirse y la app se
+            // quedaba en la pantalla de carga.
+            if (!ShellNav.mostrarUnaSola(act.supportFragmentManager, "loginSheet", hoja)) {
+                call.reject("El login nativo no se pudo mostrar en este momento.")
+                return
+            }
             call.resolve()
         } catch (e: Throwable) {
             // Si mostrar la hoja falla por cualquier motivo, se rechaza
@@ -124,4 +141,11 @@ class LoginSheetPlugin : Plugin() {
         }
         call.resolve()
     }
+
+    /** hasListeners() es protegido: esto lo deja usable desde Traza. */
+    fun tieneOyentes(evento: String): Boolean = hasListeners(evento)
+
+    /** Si el puente sigue vivo. */
+    private fun instanciaViva(): Boolean = bridge != null
+
 }

@@ -366,7 +366,8 @@ class LoginSheet : BottomSheetDialogFragment() {
                 FirebaseNativeBridge.iniciarSesionSilenciosa(
                     requireContext().applicationContext, gestorId, emailVal, passVal
                 )
-            } catch (_: Throwable) {
+            } catch (err: Throwable) {
+                Traza.anota("LoginSheet.mostrarError", err)
             }
 
             // No se reimplementa Firebase Auth aquí. Se escribe en los

@@ -46,9 +46,38 @@
 // confirme un diálogo que nadie puede tocar. Ya obligó a mover la
 // validación de la pantalla Mensaje a _msgValidar(); esto cierra el
 // resto de los avisos, que se quedaron dentro de los motores.
+// SILENCIOS-OK: el respaldo tonto; alert() ya está reemplazado más abajo.
 window._iaAvisar = function(texto){ if(texto) alert(String(texto)); };
 
-// POR QUÉ NO window.open(wa.me): en modo nativo abre una pestaña DENTRO
+// ═══════════════════════════════════════════════════════════════════
+// TRAZA — el gemelo de Traza.kt, para el lado de JavaScript
+// ═══════════════════════════════════════════════════════════════════
+//
+// Un `catch(err){ window._traza && window._traza("index/_iaAvisar", err); }` vacío no es un descuido: casi siempre está puesto a
+// propósito, para que un fallo de adorno no tumbe una pantalla con
+// datos a medio capturar. El problema es lo que viene después — cuando
+// el gestor dice "a veces no hace nada", ese error existió, pasó por
+// ahí, y no dejó ni una letra.
+//
+// Esto no cambia el comportamiento: lo que se tragaba se sigue
+// tragando, pero queda anotado. Nunca lanza, así que se puede meter
+// dentro de cualquier catch sin volverlo peligroso.
+window._TRAZA = [];
+window._traza = function(donde, e){
+  try{
+    const t = new Date().toTimeString().slice(0,8);
+    const d = (e && (e.message || e.name)) ? (e.message || e.name) : String(e || '');
+    window._TRAZA.push(t + '  ' + donde + ' — ' + d);
+    if(window._TRAZA.length > 60) window._TRAZA.shift();
+    console.warn('[ConvAU/traza] ' + donde, e);
+  }catch(_){ /* la traza jamás puede ser la que rompa algo */ }
+};
+window._trazaLeer = function(){
+  return window._TRAZA.length ? window._TRAZA.slice().reverse().join('\n') : 'Sin anotaciones.';
+};
+
+// POR QUÉ NO window.open(wa.me) — SILENCIOS-OK, esto es el comentario:
+// en modo nativo abre una pestaña DENTRO
 // del WebView — invisible, y encima se queda ahí. Es el mismo fallo que
 // ya obligó a existir a abrirWhatsapp() en AjustesSheetPlugin.kt, que es
 // justo el puente que se reusa aquí: sale de ShellNav.activityVisible(),
@@ -67,6 +96,9 @@ window.abrirWhatsAppTexto = function(telefono, texto){
       .catch(e=>window._iaAvisar('No se pudo abrir WhatsApp: '+((e&&(e.message||e.errorMessage))||'error')));
     return;
   }
+  // SILENCIOS-OK: éste ES el respaldo. Solo se llega aquí sin puente
+  // nativo —navegador o PWA—, donde no hay ninguna Activity encima y
+  // window.open sí abre algo que se ve.
   window.open('https://wa.me/52'+tel+'?text='+encodeURIComponent(texto||''),'_blank');
 };
 
@@ -237,7 +269,7 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
   // quieres salir cuando ya no queda nada que cerrar.
   const App = P.App;
   if (App) {
-    App.addListener('backButton', () => {
+    App.addListener('backButton', async () => {
       const visible = (id) => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); };
 
       // 1) Modales encima de todo
@@ -256,7 +288,7 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
       const vistaActiva = document.querySelector('.view.active');
       if (vistaActiva && vistaActiva.id !== 'view-hoy') { window.showView && window.showView('hoy'); return; }
       // 5) Ya en Hoy sin nada abierto: confirmar salida
-      if (confirm('¿Salir de Convenios?')) App.exitApp();
+      if (await window._confirmar('¿Salir de Convenios?')) App.exitApp();
     });
   } else {
     console.warn('[permisos] App no está en Capacitor.Plugins; el botón atrás usará el comportamiento por defecto de Android.');
@@ -2403,7 +2435,7 @@ window.elegirGestor = function(id){
   try{
     const bolsa = JSON.parse(localStorage.getItem('ajustes:'+id) || '{}');
     Object.entries(bolsa).forEach(([k,v]) => localStorage.setItem(k,v));
-  }catch(e){}
+  }catch(err){ window._traza && window._traza("index/elegirGestor", err); }
   location.reload();
 };
 
@@ -2461,7 +2493,7 @@ window.GESTOR_ACTIVO = _gsel;
 try{
   const FN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.FirebaseNativePlugin;
   if(FN) FN.activarGestor({gestorId:_gsel.id});
-}catch(e){}
+}catch(err){ window._traza && window._traza("index/GESTOR_ACTIVO", err); }
 
 // ── IDENTIDAD POR GESTOR ────────────────────────────────────────────
 // Todo lo que antes decía "Angel Ubaldo" fijo ahora refleja al gestor
@@ -2560,9 +2592,9 @@ window.copiarDiagnosticoPermisos = async function(){
   // sesión, _ajFirebaseDiag sigue en null y esta línea lo dice tal cual
   // en vez de fingir un dato que no se ha leído.
   let firebaseTxt = 'Firebase nativo: (abre Ajustes → Permisos primero para leerlo)';
-  try{ if(typeof _ajFirebaseDetalle==='function') firebaseTxt = _ajFirebaseDetalle(); }catch(e){}
+  try{ if(typeof _ajFirebaseDetalle==='function') firebaseTxt = _ajFirebaseDetalle(); }catch(err){ window._traza && window._traza("index/copiarDiagnosticoPermisos", err); }
   let loginTxt='';
-  try{ if(typeof _ajLoginTrazaTexto==='function') loginTxt = _ajLoginTrazaTexto(); }catch(e){}
+  try{ if(typeof _ajLoginTrazaTexto==='function') loginTxt = _ajLoginTrazaTexto(); }catch(err){ window._traza && window._traza("index/copiarDiagnosticoPermisos", err); }
   const texto = `${MARCA} — diagnóstico de permisos
 Capacitor existe: ${d.capacitorExiste}
 Plataforma: ${d.plataforma}
@@ -2835,7 +2867,7 @@ function _leerCacheCartera(){
     // La llave vieja ya no se usa. Se borra en cuanto se detecte: es la
     // que puede traer la cartera de otro gestor.
     if(localStorage.getItem('cacheCartera')) localStorage.removeItem('cacheCartera');
-  }catch(e){}
+  }catch(err){ window._traza && window._traza("index/_leerCacheCartera", err); }
   try{
     const raw = localStorage.getItem(_cacheCarteraLlave());
     if(!raw) return null;
@@ -2843,7 +2875,7 @@ function _leerCacheCartera(){
     const actual = (typeof _gsel!=='undefined' && _gsel && _gsel.id) ? _gsel.id : '';
     // Cinturón y tirantes: si la copia dice ser de otro gestor, fuera.
     if(gestor && actual && gestor !== actual){
-      try{ localStorage.removeItem(_cacheCarteraLlave()); }catch(e){}
+      try{ localStorage.removeItem(_cacheCarteraLlave()); }catch(err){ window._traza && window._traza("index/actual", err); }
       return null;
     }
     return { datos, ts };
@@ -3045,7 +3077,7 @@ function _trazaLogin(evento){
     localStorage.setItem(_LOGIN_TRAZA_KEY, JSON.stringify({
       cuando: new Date().toISOString(), build: (window.BUILD_IA||''), pasos: _loginTraza
     }));
-  }catch(e){}
+  }catch(err){ window._traza && window._traza("index/_trazaLogin", err); }
 }
 window._trazaLoginLeer = function(){
   try{ return JSON.parse(localStorage.getItem(_LOGIN_TRAZA_KEY)||'null'); }catch(e){ return null; }
@@ -4220,11 +4252,11 @@ window.marcarNoContactable=async function(k){
   const c=DB[k]; if(!c) return;
   window._cerrarMenuCliente&&window._cerrarMenuCliente();
   if(c.zona===ZONA_NC){ syncBadge('ok','Ya estaba en Cambio de domicilio'); return; }
-  if(!confirm(`¿Marcar a ${c.nombre||'este cliente'} como no contactable?\n\nSe moverá a la zona "Cambio de domicilio" y saldrá de su ruta normal hasta que lo reactives.`)) return;
+  if(!(await window._confirmar(`¿Marcar a ${c.nombre||'este cliente'} como no contactable?\n\nSe moverá a la zona "Cambio de domicilio" y saldrá de su ruta normal hasta que lo reactives.`))) return;
   const zonaOrig = c.zonaOriginal || c.zona || '';
   try{
     // Registrar la zona destino como zona real para que exista en los selectores/editor.
-    if(!ZONAS.includes(ZONA_NC)){ try{ await push(ZREF, ZONA_NC); }catch(_){} }
+    if(!ZONAS.includes(ZONA_NC)){ try{ await push(ZREF, ZONA_NC); }catch(err){ window._traza && window._traza("index/marcarNoContactable", err); } }
     await update(ref(db,`clientes/${k}`), { noContactable:true, zonaOriginal:zonaOrig, zona:ZONA_NC });
     syncBadge('ok', `${(c.nombre||'').split(' ')[0]} → No contactable`);
     window.vibrarExito && window.vibrarExito();
@@ -4681,10 +4713,10 @@ function renderPlantillas(){
 }
 window.renderPlantillas = renderPlantillas;
 
-window.restaurarPlantilla = function(tipo){
+window.restaurarPlantilla = async function(tipo){
   const el = document.getElementById(PL_IDS[tipo]);
   if(!el) return;
-  if(!confirm('¿Restaurar este mensaje a su versión original? Se perderá tu texto personalizado (hasta que guardes de nuevo).')) return;
+  if(!(await window._confirmar('¿Restaurar este mensaje a su versión original? Se perderá tu texto personalizado (hasta que guardes de nuevo).'))) return;
   el.value = DEFAULT_PLANTILLAS[tipo];
 };
 
@@ -4818,6 +4850,22 @@ window.hrVolver = function(){
 // fotos no entran al onValue(CREF) que sincroniza la cartera completa en vivo. ──
 window._fotoSet = async function(cid, datos){ await update(ref(db,`fotosClientes/${cid}`), datos); };
 window._fotoGet = async function(cid){ const snap = await get(ref(db,`fotosClientes/${cid}`)); return snap.exists()? snap.val() : null; };
+
+/**
+ * RELOJ PARA FIREBASE. get() no tiene tiempo límite: con señal mala en
+ * calle esa promesa puede no resolverse NUNCA, y un `await` sobre ella
+ * deja muerto el flujo del botón que la disparó — sin error, sin aviso.
+ * Ya obligó a poner un Promise.race en la apertura de la ficha; esto es
+ * lo mismo, con nombre, para poder usarlo en el resto.
+ */
+window._conReloj = function(promesa, ms, queEs){
+  return Promise.race([
+    promesa,
+    new Promise((_,rechaza)=>setTimeout(
+      ()=>rechaza(new Error('Sin respuesta al leer ' + (queEs||'los datos') + '. Revisa la señal.')),
+      ms || 8000))
+  ]);
+};
 window._fotoDel = async function(cid){ await remove(ref(db,`fotosClientes/${cid}`)); };
 // Miniaturas (~5 KB): éstas SÍ se sincronizan, porque el listado las necesita
 // para todas las tarjetas a la vez. Solo existe entrada para quien tiene foto.
@@ -4842,6 +4890,18 @@ window.marcarVisitado = async function(fechaKey, clienteId){
   const c = window.getList().find(x=>x._k===clienteId);
   if(!c) return;
   const sugerido = c.cuotaSemanal ? String(c.cuotaSemanal) : '';
+  // prompt() bloquea el hilo de JS igual que alert() y confirm(), y con
+  // una pantalla nativa encima nadie puede contestarlo: la app entera se
+  // queda muda. No hay puente nativo para pedir un número, así que esta
+  // función —que quedó sin llamadores al retirarse Ruta en la v187— se
+  // niega a correr en vez de arriesgarse. Si alguna vez se revive, hay
+  // que darle un diálogo de Android antes.
+  if(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ShellPlugin){
+    window._aviso('Esta función quedó sin pantalla al retirarse Ruta.');
+    return;
+  }
+  // SILENCIOS-OK: en modo nativo esta función ya salió por el return
+  // de arriba; esto solo corre en navegador, donde prompt() sí se ve.
   const montoStr = prompt(`¿Cobraste algo a ${c.nombre}? Ingresa el monto (déjalo vacío si no cobraste):`, sugerido);
   if(montoStr){
     const monto = parseFloat(montoStr);
@@ -4859,7 +4919,7 @@ window.desmarcarVisitado = async function(fechaKey, clienteId){
 };
 
 window.excluirDeRutaUI = async function(fechaKey, clienteId){
-  if(!confirm('¿Saltarte a este cliente en la ruta de hoy? Solo aplica para hoy, no se edita su información.')) return;
+  if(!(await window._confirmar('¿Saltarte a este cliente en la ruta de hoy? Solo aplica para hoy, no se edita su información.'))) return;
   await window._gemRutaParadaUpdate(fechaKey, clienteId, {excluido:true});
 };
 
@@ -4880,9 +4940,9 @@ window.agregarZona = async function(){
 };
 
 window.eliminarZona = async function(nombre){
-  if(!confirm(`¿Eliminar la zona "${nombre}"? Los clientes asignados a ella conservarán su zona guardada.`)) return;
+  if(!(await window._confirmar(`¿Eliminar la zona "${nombre}"? Los clientes asignados a ella conservarán su zona guardada.`))) return;
   try{
-    const snap = await get(ZREF);
+    const snap = await window._conReloj(get(ZREF), 8000, 'las zonas');
     const data = snap.val()||{};
     const key = Object.entries(data).find(([k,v])=>v===nombre)?.[0];
     if(key) await remove(ref(db,`zonas/${key}`));
@@ -5029,7 +5089,7 @@ window.soloDigitos = function(el){
   const pos = el.selectionStart;
   const quitadosAntesDelCursor = (String(antes).slice(0, pos).match(/[^\d.]/g) || []).length;
   el.value = limpio;
-  try { el.setSelectionRange(pos - quitadosAntesDelCursor, pos - quitadosAntesDelCursor); } catch(e){}
+  try { el.setSelectionRange(pos - quitadosAntesDelCursor, pos - quitadosAntesDelCursor); } catch(err){ window._traza && window._traza("index/quitadosAntesDelCursor", err); }
 };
 
 window.guardarCliente=async function(forzar=false){
@@ -5103,7 +5163,7 @@ window.eliminarClienteSinPreguntar=async function(k){
 
 /** Con pregunta. Para el menú del HTML, donde confirm() sí se ve. */
 window.eliminarCliente=async function(k,nombre){
-  if(!confirm(`¿Eliminar a "${nombre}"? No se puede deshacer.`)) return;
+  if(!(await window._confirmar(`¿Eliminar a "${nombre}"? No se puede deshacer.`))) return;
   await window.eliminarClienteSinPreguntar(k);
 };
 
@@ -5208,7 +5268,7 @@ function _prepararListenersNuevoCliente(NS){
       // Y se da de alta en el catálogo, con la misma función de siempre
       // que ya usa Ajustes — no se duplica la escritura a Firebase.
       if(!ZONAS.includes(zonaNueva)){
-        try{ push(ZREF, zonaNueva); }catch(_){}
+        try{ push(ZREF, zonaNueva); }catch(err){ window._traza && window._traza("index/zonaNueva", err); }
       }
     }
     set('f-zona', zonaNueva);
@@ -5624,7 +5684,7 @@ window.togglePago=async function(k,num){
   const hist=getHist(c);
   let np,nh;
   if(num<=p){
-    if(!confirm(`¿Desmarcar pago #${num}?`)) return;
+    if(!(await window._confirmar(`¿Desmarcar pago #${num}?`))) return;
     np=num-1; nh=hist.slice(0,num-1);
   }else if(num===p+1){
     np=num; nh=[...hist,{fecha:new Date().toLocaleDateString('es-MX'),monto:c.cuotaSemanal,nota:''}];
@@ -5705,7 +5765,7 @@ window.toggleModoSol=function(){
   window._aplicarModoSolNativo(on);
 };
 window.setModoSol = function(on){
-  try{ localStorage.setItem('modoSol', on?'1':'0'); }catch(e){}
+  try{ localStorage.setItem('modoSol', on?'1':'0'); }catch(err){ window._traza && window._traza("index/setModoSol", err); }
   document.body.classList.toggle('modo-sol', !!on);
   window._aplicarModoSolNativo(on);
 };
@@ -6070,7 +6130,7 @@ window.sendWaPersonalizada=function(id){
 };
 
 window.borrarPersonalizada=async function(id){
-  if(!confirm('¿Borrar esta plantilla guardada? No se puede deshacer.')) return;
+  if(!(await window._confirmar('¿Borrar esta plantilla guardada? No se puede deshacer.'))) return;
   try{
     await remove(ref(db,'plantillasMensajes/personalizadas/'+id));
   }catch(e){
@@ -6554,15 +6614,52 @@ let _menuNativoListo = false;
 // diálogos nativos. Aquí se usa la franja de aviso de Android; si no
 // hay puente nativo (navegador), se cae al alert() de siempre, que
 // ahí sí funciona.
+// El alert() DE VERDAD, guardado antes de reemplazarlo. Sin esto, el
+// respaldo de _aviso() se llamaría a sí mismo para siempre.
+const _alertDelNavegador = window.alert.bind(window);
+
 window._aviso = function(texto){
   const AJ = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AjustesSheetPlugin;
   if(AJ && AJ.avisar){
     AJ.avisar({texto:String(texto||''), accion:'', claveAccion:'', panel:'', largo:false})
-      .catch(()=>{ alert(texto); });
+      // OJO: aquí NO se cae al alert() del navegador. Si llegamos a este
+      // punto es que SÍ hay puente nativo, o sea que puede haber una
+      // Activity encima — y un alert() ahí es invisible Y bloquea el
+      // hilo de JS para siempre. Perder un aviso es malo; congelar la
+      // app entera por intentar darlo es mucho peor.
+      .catch(e=>{ console.error('[ConvAU aviso] no se pudo mostrar:', texto, e); });
     return;
   }
-  alert(texto);
+  _alertDelNavegador(texto);
 };
+
+// ═══════════════════════════════════════════════════════════════════
+// POR QUÉ SE REEMPLAZA alert() ENTERO, Y NO CADA LLAMADA
+// ═══════════════════════════════════════════════════════════════════
+//
+// SÍNTOMA EN CAMPO: "a veces los botones no hacen nada".
+//
+// CAUSA. alert() del navegador no solo es invisible con una pantalla
+// nativa encima — es que **BLOQUEA EL HILO DE JAVASCRIPT** hasta que
+// alguien toque "Aceptar" en ese diálogo. Y el diálogo nace en la
+// ventana del WebView, que está DEBAJO de la Activity nativa: nadie
+// puede tocarlo nunca.
+//
+// A partir de ese instante TODO JavaScript queda parado. Y como en esta
+// app cada botón nativo emite un evento que resuelve JS, dejan de
+// funcionar TODOS los botones de TODAS las pantallas a la vez. La
+// interfaz sigue dibujándose y respondiendo al tacto, así que no parece
+// un cuelgue: parece que los botones "no hacen nada".
+//
+// Es literalmente una ventana abierta detrás de todo que no se cierra.
+//
+// Quedaban 32 llamadas repartidas por el archivo. Corregirlas una por
+// una deja el problema esperando a la número 33, que la escribe
+// cualquiera dentro de seis meses sin saber nada de esto. Se reemplaza
+// la función: cualquier alert(), venga de donde venga, sale por la
+// franja de Android sobre la pantalla que de verdad se ve, y no bloquea
+// nada.
+window.alert = function(texto){ window._aviso(texto); };
 
 // Pregunta de sí o no que SÍ se ve desde una pantalla nativa. Mismo
 // motivo que _aviso(): confirm() nace dentro del WebView. Devuelve una
@@ -6574,8 +6671,18 @@ window._confirmar = async function(mensaje, titulo){
     try{
       const r = await SP.confirmar({mensaje:String(mensaje||''), titulo:titulo||''});
       return !!(r && r.ok);
-    }catch(e){ return confirm(mensaje); }
+    }catch(e){
+      // Mismo motivo que en _aviso: con puente nativo, confirm() sería
+      // un diálogo invisible que congela JS. Sin poder preguntar, la
+      // respuesta segura a "¿lo borro?" es NO. Y se dice, para que el
+      // gestor no crea que su toque se perdió.
+      console.error('[ConvAU confirmar] no se pudo preguntar:', e);
+      window._aviso('No se pudo mostrar la pregunta. No se hizo nada; inténtalo otra vez.');
+      return false;
+    }
   }
+  // SILENCIOS-OK: si no hay puente nativo no hay Activity encima, y
+  // ahí el confirm() del navegador sí se ve y sí se puede contestar.
   return confirm(mensaje);
 };
 
@@ -7036,7 +7143,7 @@ function _abrirHoyNativaSiCorresponde(){
 // Después de eso, Hoy solo se abre si la pides tú.
 function _abrirHoyNativaAlArrancar(){
   // Si quedó algún modal HTML abierto detrás, se cierra ahora.
-  try{ window._cerrarModalesHtmlColgados(); }catch(_){}
+  try{ window._cerrarModalesHtmlColgados(); }catch(err){ window._traza && window._traza("index/_abrirHoyNativaAlArrancar", err); }
 
   if(_hoyArranqueHecho) return;
   if(!_hoyEsNativa()) return;
@@ -7790,7 +7897,7 @@ async function _msgGenerar(valores){
   _msgGenerando=true; _msgAviso=''; window._msgActualizar();
 
   let panelPrevio=false;
-  try{ panelPrevio = localStorage.getItem('iaPanelV2')==='1'; }catch(e){}
+  try{ panelPrevio = localStorage.getItem('iaPanelV2')==='1'; }catch(err){ window._traza && window._traza("index/elegida", err); }
   try{
     if(panelPrevio && window.setPanelIAv2) window.setPanelIAv2(false);
     await window[salida.generar]();
@@ -7827,7 +7934,7 @@ function _msgAbrirNativa(destino, proposito){
       // Lo capturado en la pantalla se conserva al cambiar de
       // propósito: lo que contestó el cliente sigue siendo lo mismo.
       let v={};
-      try{ v=JSON.parse((d&&d.valoresJson)||'{}'); }catch(e){}
+      try{ v=JSON.parse((d&&d.valoresJson)||'{}'); }catch(err){ window._traza && window._traza("index/_msgAbrirNativa", err); }
       _msgAplicar(v);
       _msgDestino=(d&&d.destino)||_msgDestino;
       _msgProposito=(d&&d.proposito)||_msgProposito;
@@ -7841,7 +7948,7 @@ function _msgAbrirNativa(destino, proposito){
 
     MS.addListener('msgGenerar', d=>{
       let v={};
-      try{ v=JSON.parse((d&&d.valoresJson)||'{}'); }catch(e){}
+      try{ v=JSON.parse((d&&d.valoresJson)||'{}'); }catch(err){ window._traza && window._traza("index/validos", err); }
       _msgGenerar(v);
     });
 
@@ -7949,7 +8056,7 @@ function _ajSubEnvio(){
           : `Avance de hoy: ${hechos} de ${orden.length} enviados`;
       }
     }
-  }catch(e){}
+  }catch(err){ window._traza && window._traza("index/_ajSubEnvio", err); }
   return 'Genera y envía los pendientes de hoy, uno por uno';
 }
 
@@ -9085,7 +9192,7 @@ async function _ajZonasDeduplicar(v){
   if(_zonasRecuperando){ _ajDecir('Espera a que termine lo anterior.','aviso'); return; }
   _zonasRecuperando = true;
   try{
-    const snap = await get(ZREF);
+    const snap = await window._conReloj(get(ZREF), 8000, 'las zonas');
     const data = snap.val() || {};
     const vistos = new Set();
     const sobran = [];
@@ -9176,7 +9283,7 @@ async function _ajZonaAgregar(v){
 
 async function _ajZonaBorrar(nombre, v){
   try{
-    const snap = await get(ZREF);
+    const snap = await window._conReloj(get(ZREF), 8000, 'las zonas');
     const data = snap.val()||{};
     // TODAS las que se llamen igual, no solo la primera.
     //
@@ -9329,7 +9436,7 @@ function _ajRegistrarListeners(){
 
   AJ.addListener('ajAccion', d=>{
       let v={};
-      try{ v=JSON.parse((d&&d.valoresJson)||'{}'); }catch(e){}
+      try{ v=JSON.parse((d&&d.valoresJson)||'{}'); }catch(err){ window._traza && window._traza("index/_ajRegistrarListeners", err); }
       _ajAccion((d&&d.clave)||'', (d&&d.valor)||'', v);
     });
 
@@ -9384,7 +9491,8 @@ function _abrirListaNativa(contrato){
   // la bandera evita duplicarlos.
   _ajRegistrarListeners();
   _ajAbierta=true;
-  AJ.mostrarAjustes(contrato);
+  // Con red: si Ajustes no abre, hasta ahora era silencio total.
+  _siNoAbre(AJ.mostrarAjustes(contrato), 'Ajustes');
 }
 
 function _ajFilaTocada(clave){
@@ -10162,7 +10270,7 @@ window._cerrarModalesHtmlColgados = function(){
 
 function _abrirCarteraNativaSiCorresponde(modoInicial){
   // Si quedó algún modal HTML abierto detrás, se cierra ahora.
-  try{ window._cerrarModalesHtmlColgados(); }catch(_){}
+  try{ window._cerrarModalesHtmlColgados(); }catch(err){ window._traza && window._traza("index/_abrirCarteraNativaSiCorresponde", err); }
 
   const CS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CarteraSheetPlugin;
   if(!CS || !_carteraEsNativa()) return;
