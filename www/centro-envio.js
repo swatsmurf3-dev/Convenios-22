@@ -411,8 +411,8 @@ async function _smsGenerarUnoIA(c){
     try{
       const esGemini3 = modelo.startsWith('gemini-3');
       const genCfg = esGemini3
-        ? {maxOutputTokens:3000,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingLevel:'MINIMAL'}}
-        : {maxOutputTokens:1200,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingBudget:0}};
+        ? {maxOutputTokens:3000,temperature:0.9,topP:0.95,thinkingConfig:{thinkingLevel:'MINIMAL'}}
+        : {maxOutputTokens:2048,temperature:0.9,topP:0.95,thinkingConfig:{thinkingBudget:512}};
       // ═══ RELOJ, QUE ANTES NO ESTABA ═══
       // La llamada al servidor sí tenía tope de 12 s; estas dos NO tenían
       // ninguno. Y son justo las que se usan cuando el servidor ya falló,
@@ -454,7 +454,7 @@ async function _smsGenerarUnoIA(c){
   const _rev = await revisarYCorregirIA(texto, {contexto:'mensajes', permitirCifras:incluirMonto,
                                      cifrasEsperadas:cifrasAutorizadasIA(saldoNum, cuotaNum, c && c.numCliente)}, (bloqueCorreccion) =>
     segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:systemPrompt, contents:[{parts:[{text:userPrompt}]}],
-                     genCfg:{maxOutputTokens:3000,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingLevel:'MINIMAL'}},
+                     genCfg:{maxOutputTokens:3000,temperature:0.9,topP:0.95,thinkingConfig:{thinkingLevel:'MINIMAL'}},
                      bloqueCorreccion}));
   texto = _rev.texto;
   const gr = _rev.gr;

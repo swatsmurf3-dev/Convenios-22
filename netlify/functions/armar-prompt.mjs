@@ -140,6 +140,20 @@ export function armarCobranza(entrada) {
   const extensionInstr = lineas
     ? `El mensaje debe tener exactamente ${lineas} línea${lineas === 1 ? '' : 's'} (ni más ni menos).`
     : `El mensaje debe tener ${ext ? ext.instr : '4 a 6 líneas'}.`;
+  // ── EL FALLO QUE HACÍA QUE "LARGO" NUNCA FUERA LARGO ───────────────
+  // Esta bandera NO se pasaba. Quedaba en false por defecto, así que el
+  // constructor elegía esqueleto de cuatro partes y ejemplo de cuatro
+  // líneas mientras la instrucción pedía de siete a diez. Y como este
+  // camino —el servidor— es el normal y el teléfono solo el respaldo,
+  // era lo que salía en producción: el teléfono sí la mandaba, así que
+  // el largo únicamente funcionaba cuando Netlify fallaba.
+  //
+  // Hoy el constructor además deduce el nivel del propio texto de la
+  // instrucción, así que esto es cinturón sobre tirantes. Se manda
+  // igual: el que un olvido ya no rompa nada no es razón para repetirlo.
+  const esLargo = lineas
+    ? lineas >= 7
+    : !!ext && (ext.v === 'largo' || ext.v === 'detallado');
 
   // Cifras. El monto manual manda sobre el calculado: es lo que el
   // gestor leyó en PAX, y PAX es la autoridad.
@@ -212,6 +226,7 @@ export function armarCobranza(entrada) {
     bloqueAcuerdo,
     bloqueVariedad: String(mem.variedad || ''),
     cierreInstr: obj.cierre,
+    esLargo,
   });
 
   const userPrompt = construirBloqueDatosIA(
@@ -495,8 +510,8 @@ async function llamarGemini(systemPrompt, contenidos, apiKey, modeloPedido) {
   try {
     const esGemini3 = modelo.startsWith('gemini-3');
     const genCfg = esGemini3
-      ? { maxOutputTokens: 3000, temperature: 0.85, topP: 0.9, topK: 40, thinkingConfig: { thinkingLevel: 'MINIMAL' } }
-      : { maxOutputTokens: 1200, temperature: 0.85, topP: 0.9, topK: 40, thinkingConfig: { thinkingBudget: 0 } };
+      ? { maxOutputTokens: 3000, temperature: 0.9, topP: 0.95, thinkingConfig: { thinkingLevel: 'MINIMAL' } }
+      : { maxOutputTokens: 2048, temperature: 0.9, topP: 0.95, thinkingConfig: { thinkingBudget: 512 } };
 
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${apiKey}`,

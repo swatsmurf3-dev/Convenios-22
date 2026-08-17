@@ -128,7 +128,7 @@ window.generarRespuestaLegal = async function(){
     // está en la calle y sin mensaje es peor que con observación.
     const _rev = await revisarYCorregirIA(texto, {contexto:'legal', permitirCifras:true}, (bloqueCorreccion) =>
       segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:'', contents:[{parts:[{text:prompt+bloqueCorreccion}]}],
-                       genCfg:{maxOutputTokens:3000,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingLevel:'MINIMAL'}},
+                       genCfg:{maxOutputTokens:3000,temperature:0.9,topP:0.95,thinkingConfig:{thinkingLevel:'MINIMAL'}},
                        bloqueCorreccion}));
     texto = _rev.texto;
     const gr = _rev.gr;

@@ -559,7 +559,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 17-ago-XI · v244 · el panal de Hoy deja de rebuscar por celda; validador de caminos calientes';
+const BUILD_IA = 'build 17-ago-XII · v245 · voz de gestor en el prompt; brief podado por longitud; el largo por fin sale largo';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -886,8 +886,8 @@ window.generarMensajeIAv2 = async function(){
       try{
         const esGemini3=modelo.startsWith('gemini-3');
         const genCfg=esGemini3
-          ? {maxOutputTokens:3000,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingLevel:'MINIMAL'}}
-          : {maxOutputTokens:1200,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingBudget:0}};
+          ? {maxOutputTokens:3000,temperature:0.9,topP:0.95,thinkingConfig:{thinkingLevel:'MINIMAL'}}
+          : {maxOutputTokens:2048,temperature:0.9,topP:0.95,thinkingConfig:{thinkingBudget:512}};
         const res=await fetch(
           GEMINI_PROXY_URL,
           {method:'POST', headers:{'Content-Type':'application/json'},
@@ -924,7 +924,7 @@ window.generarMensajeIAv2 = async function(){
                                        // un mensaje correcto.
                                        cifrasEsperadas:cifrasAutorizadasIA(saldoNum, cuotaNum, diasEfectivos, c && c.numCliente, _acuerdo && _acuerdo.monto)}, (bloqueCorreccion) =>
       segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:systemPrompt, contents:[{parts:[{text:userPrompt}]}],
-                       genCfg:{maxOutputTokens:3000,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingLevel:'MINIMAL'}},
+                       genCfg:{maxOutputTokens:3000,temperature:0.9,topP:0.95,thinkingConfig:{thinkingLevel:'MINIMAL'}},
                        bloqueCorreccion}));
     texto = _rev.texto;
     const gr = _rev.gr;
@@ -1037,6 +1037,9 @@ window.generarMensajeIA = async function(){
     const extObj=EXTENSIONES_IA.find(e=>e.v===_iaExtension);
     extensionInstr=`El mensaje debe tener ${extObj ? extObj.instr : '4 a 6 líneas'}.`;
   }
+  // Misma omisión que tenía el servidor: sin esto, 'detallado' pedía de 8 a
+  // 12 líneas y se le enseñaba un ejemplo de 4.
+  const esLargoFicha = (lineasCustom>0) ? (lineasCustom>=7) : (_iaExtension==='detallado');
 
   const cuotaNum=Math.round(c.cuotaSemanal||0);
   const pagosHechos=c.pagosRealizados||0;
@@ -1097,7 +1100,8 @@ window.generarMensajeIA = async function(){
     nombreGestor, firmaTelLinea, incluirMonto:incluirMontoEfectivo, perfilPago,
     bloqueConsecuencias, bloqueAvance, bloqueNoRepetir,
     bloqueContexto:_iaContextoBloque(), bloqueVariedad:bloqueVariedadF,
-    cierreInstr:obj.cierre
+    cierreInstr:obj.cierre,
+    esLargo:esLargoFicha
   });
 
   const userPrompt = bloqueDatos;
@@ -1157,12 +1161,13 @@ window.generarMensajeIA = async function(){
         // thinking apagado en ambos modelos: la tarea es redacción directa (no
         // razonamiento multi-paso), así que el "pensamiento" solo gasta tokens sin
         // mejorar el resultado. maxOutputTokens bajado porque el mensaje final es corto.
-        // topP/topK acotan el muestreo para que la variabilidad de temperature no derive
-        // en incoherencia: topK recorta el diccionario a las 40 palabras más probables antes
-        // de aplicar temperature, topP arma el grupo dinámico que suma 90% de probabilidad.
+        // topK FUERA (v245): recortaba a las 40 palabras más probables ANTES de aplicar
+        // temperature, o sea que cortaba justo la cola donde vive la palabra no obvia.
+        // Con él puesto, subir temperature solo barajaba lo genérico. Queda topP 0.95,
+        // que acota por probabilidad acumulada y no por conteo fijo.
         const genCfg = esGemini3
-          ? {maxOutputTokens:3000,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingLevel:'MINIMAL'}}
-          : {maxOutputTokens:1200,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingBudget:0}};
+          ? {maxOutputTokens:3000,temperature:0.9,topP:0.95,thinkingConfig:{thinkingLevel:'MINIMAL'}}
+          : {maxOutputTokens:2048,temperature:0.9,topP:0.95,thinkingConfig:{thinkingBudget:512}};
         const res=await fetch(
           GEMINI_PROXY_URL,
           {method:'POST', headers:{'Content-Type':'application/json'},
@@ -1196,7 +1201,7 @@ window.generarMensajeIA = async function(){
     const _rev = await revisarYCorregirIA(texto, {contexto:'mensajes', permitirCifras:incluirMontoEfectivo, lineasEsperadas:(lineasCustom&&lineasCustom>0)?lineasCustom:0,
                                        cifrasEsperadas:cifrasAutorizadasIA(saldoNum, cuotaNum, montoManual, semanasEfectivas, c && c.numCliente)}, (bloqueCorreccion) =>
       segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:systemPrompt, contents:[{parts:[{text:userPrompt}]}],
-                       genCfg:{maxOutputTokens:3000,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingLevel:'MINIMAL'}},
+                       genCfg:{maxOutputTokens:3000,temperature:0.9,topP:0.95,thinkingConfig:{thinkingLevel:'MINIMAL'}},
                        bloqueCorreccion}));
     texto = _rev.texto;
     const gr = _rev.gr;
