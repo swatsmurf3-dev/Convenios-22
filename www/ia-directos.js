@@ -9,6 +9,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import { _iaPanelV2, registerPanelUIExtension , segundaVueltaIA } from './ia-shared.js';
+import { MODELOS_REDACCION } from './ia-nucleo.js';
 import { validarSalidaIA, revisarYCorregirIA, cifrasAutorizadasIA } from './ia-guardrail.js';
 import { campoTexto, campoNum, camposRestaurar, camposLimpiar } from './ia-campos.js';
 // Los prompts de lectura por foto viven en ia-nucleo-escaneo.js: son
@@ -102,7 +103,7 @@ window.escanearPaxDir = async function(inputEl){
       r.readAsDataURL(file);
     });
 
-    const MODELOS=['gemini-3.1-flash-lite-preview','gemini-2.5-flash'];
+    const MODELOS=['gemini-3.1-flash-lite','gemini-2.5-flash'];
     let data=null, lastErr=null;
     for(const modelo of MODELOS){
       try{
@@ -255,7 +256,7 @@ window.escanearSistemaDir = async function(inputEl){
       r.readAsDataURL(file);
     });
 
-    const MODELOS=['gemini-3.1-flash-lite-preview','gemini-2.5-flash'];
+    const MODELOS=['gemini-3.1-flash-lite','gemini-2.5-flash'];
     let data=null, lastErr=null;
     for(const modelo of MODELOS){
       try{
@@ -429,7 +430,7 @@ window.importarChatDir = async function(inputEl){
       imagenes.push({inline_data:{mime_type:f.type||'image/jpeg', data:b64}});
     }
 
-    const MODELOS=['gemini-3.1-flash-lite-preview','gemini-2.5-flash'];
+    const MODELOS=['gemini-3.1-flash-lite','gemini-2.5-flash'];
     let data=null, lastErr=null;
     for(const modelo of MODELOS){
       try{
@@ -997,7 +998,7 @@ ${bloqueVariedadD ? bloqueVariedadD+'\n\n' : ''}[VERIFICACIÓN ANTES DE ENTREGAR
       }
     }
 
-    const MODELOS=['gemini-3.1-flash-lite-preview','gemini-2.5-flash'];
+    const MODELOS=MODELOS_REDACCION;
     for(const modelo of (data ? [] : MODELOS)){
       try{
         const esGemini3 = modelo.startsWith('gemini-3');
@@ -1246,7 +1247,7 @@ window.generarNegociacionDirecto = async function(){
       lastErr={message:'servidor: '+String((e && e.message) || e)};
     }
 
-    const MODELOS=['gemini-3.1-flash-lite-preview','gemini-2.5-flash'];
+    const MODELOS=MODELOS_REDACCION;
     for(const modelo of (data ? [] : MODELOS)){
       try{
         const esGemini3=modelo.startsWith('gemini-3');

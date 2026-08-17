@@ -9,6 +9,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import { TONOS_IA, EXTENSIONES_IA, GEMINI_PROXY_URL, ARMAR_PROMPT_URL } from './ia-mensajes.js';
+import { MODELOS_REDACCION } from './ia-nucleo.js';
 import { validarSalidaIA, revisarYCorregirIA } from './ia-guardrail.js';
 import { segundaVueltaIA } from './ia-shared.js';
 import { campoTexto, campoNum } from './ia-campos.js';
@@ -92,7 +93,7 @@ window.generarRespuestaLegal = async function(){
       lastErr={message:'servidor: '+String((e && e.message) || e)};
     }
 
-    const MODELOS=['gemini-3.1-flash-lite-preview','gemini-2.5-flash'];
+    const MODELOS=MODELOS_REDACCION;
     for(const modelo of (data ? [] : MODELOS)){
       try{
         const esGemini3 = modelo.startsWith('gemini-3');

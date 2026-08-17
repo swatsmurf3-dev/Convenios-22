@@ -9,6 +9,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import { validarSalidaIA, revisarYCorregirIA, cifrasAutorizadasIA } from './ia-guardrail.js';
+import { MODELOS_REDACCION } from './ia-nucleo.js';
 import { segundaVueltaIA } from './ia-shared.js';
 import {
   TONOS_IA, ETAPAS_IA, EXTENSIONES_IA, GEMINI_PROXY_URL, ARMAR_PROMPT_URL,
@@ -406,7 +407,7 @@ async function _smsGenerarUnoIA(c){
     lastErr={message:'servidor: '+String((e && e.message) || e)};
   }
 
-  const MODELOS=['gemini-3.1-flash-lite-preview','gemini-2.5-flash'];
+  const MODELOS=MODELOS_REDACCION;
   for(const modelo of (data ? [] : MODELOS)){
     try{
       const esGemini3 = modelo.startsWith('gemini-3');

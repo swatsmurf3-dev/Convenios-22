@@ -20,6 +20,7 @@
 //     node www/eval-motor.mjs --n 12             → solo 12 casos (más rápido)
 //     node www/eval-motor.mjs --sin-checklist    → A/B: quita [CHECKLIST FINAL]
 //     node www/eval-motor.mjs --sin-contraejemplo→ A/B: quita [EJEMPLO — ASÍ NO]
+//     node www/eval-motor.mjs --modelo X         → mide con otro modelo
 //     node www/eval-motor.mjs --sin-limites      → A/B: quita los dos bloques
 //                                                  legales. SOLO MEDICIÓN —
 //                                                  nunca sale de este arnés.
@@ -48,6 +49,7 @@
 // Los mensajes generados quedan en eval-salida.txt para que los leas.
 // ═══════════════════════════════════════════════════════════════════════════
 
+import { MODELOS_REDACCION } from './ia-nucleo.js';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import {
   ETAPAS_IA, TONOS_IA, EXTENSIONES_IA, SOLUCIONES_IA,
@@ -57,7 +59,13 @@ import {
 import { puntuarLote, cifrasAutorizadasIA, validarSalidaIA } from './ia-guardrail.js';
 
 const PROXY = 'https://magenta-chaja-f4a2b0.netlify.app/.netlify/functions/gemini-proxy';
-const MODELO = 'gemini-3.1-flash-lite-preview';
+// El modelo por omisión del arnés es el de REDACCIÓN, el mismo que ahora
+// escribe en producción. Se puede fijar otro para medir el salto:
+//     node www/eval-motor.mjs --modelo gemini-3.1-flash-lite --contra base
+const MODELO = (() => {
+  const i = process.argv.indexOf('--modelo');
+  return i >= 0 ? process.argv[i + 1] : MODELOS_REDACCION[0];
+})();
 
 // ── ARGUMENTOS ─────────────────────────────────────────────────────────────
 const argv = process.argv.slice(2);

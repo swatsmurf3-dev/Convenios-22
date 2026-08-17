@@ -8,6 +8,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import { _iaPanelV2 , segundaVueltaIA } from './ia-shared.js';
+import { MODELOS_REDACCION } from './ia-nucleo.js';
 import { validarSalidaIA, revisarYCorregirIA, cifrasAutorizadasIA } from './ia-guardrail.js';
 import { campoTexto, campoNum, camposRestaurar } from './ia-campos.js';
 import {
@@ -275,7 +276,7 @@ ${CONTRAEJEMPLO_NEG_IA}
       }
     }
 
-    const MODELOS=['gemini-3.1-flash-lite-preview','gemini-2.5-flash'];
+    const MODELOS=MODELOS_REDACCION;
     for(const modelo of (data ? [] : MODELOS)){
       try{
         const esGemini3 = modelo.startsWith('gemini-3');

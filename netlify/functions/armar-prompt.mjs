@@ -42,7 +42,7 @@
 import {
   SITUACIONES_V2, OBJETIVOS_V2, PRESIONES_V2, SOLUCIONES_IA, EXTENSIONES_IA,
   EXTENSIONES_V2,
-  resolverSituacionV2, SIN_CONSECUENCIAS_V2,
+  resolverSituacionV2, SIN_CONSECUENCIAS_V2, MODELOS_REDACCION,
   construirSystemPromptV2IA, construirBloqueAcuerdoIA, construirBloqueDatosIA, calcularSaldoConvenioIA,
   APERTURAS_ESTILO_NEG, CIERRES_ESTILO_NEG, estiloAleatorioIA, bloqueHoyIA,
   ETAPAS_IA, TONOS_IA, obtenerEjemploFewShotIA, obtenerArgumentosIA,
@@ -530,7 +530,9 @@ export function armarSms(entrada) {
  * desplegar; si no viene, se usa el rápido.
  */
 async function llamarGemini(systemPrompt, contenidos, apiKey, modeloPedido) {
-  const modelo = modeloPedido || 'gemini-3.1-flash-lite-preview';
+  // El servidor solo hace redacción: los escaneos y las extracciones no
+  // pasan por aquí. Así que su omisión es el modelo grande, no el Lite.
+  const modelo = modeloPedido || MODELOS_REDACCION[0];
   try {
     const esGemini3 = modelo.startsWith('gemini-3');
     const genCfg = esGemini3

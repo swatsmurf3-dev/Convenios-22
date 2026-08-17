@@ -65,7 +65,7 @@ setTimeout(function(){
 // "quédate con el primero, marcado", que es lo correcto: sin mensaje es
 // peor que con observación.
 export async function segundaVueltaIA({ proxyUrl, systemPrompt, contents, genCfg, bloqueCorreccion }) {
-  const modelo = 'gemini-3.1-flash-lite-preview';
+  const modelo = 'gemini-3.1-flash-lite';
   try {
     const ctrl = new AbortController();
     const reloj = setTimeout(() => ctrl.abort(), 12000);

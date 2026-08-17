@@ -33,6 +33,36 @@
 // redactó las instrucciones, y el modelo no debe leerlo como una orden.
 import { aislarContenidoNoConfiable } from './ia-guardrail.js';
 
+// ── QUÉ MODELO HACE QUÉ ──────────────────────────────────────────────
+// Dos listas porque son dos trabajos distintos, y hasta ahora ambos
+// usaban el mismo modelo por omisión.
+//
+// REDACCIÓN — escribir el mensaje que lee el cliente. Es la tarea cara:
+// registro, ritmo, léxico, no repetirse. Va con el modelo grande primero.
+// El Lite queda de respaldo: más vale un mensaje sencillo que ninguno
+// cuando el gestor está parado en una puerta.
+//
+// EXTRACCIÓN — leer una pantalla del PAX, clasificar una respuesta,
+// sacar campos. Determinista, a temperature 0.1, y el Lite lo hace igual
+// de bien por una fracción del costo. No se toca.
+//
+// COSTO. Con ~1.600 tokens de entrada y ~200 de salida por mensaje, pasar
+// la redacción al modelo grande sale unas cuatro veces más cara por
+// mensaje: del orden de 0,22 a 0,90 dólares al mes para los tres
+// gestores juntos. La extracción, que es la que más llamadas hace, sigue
+// en Lite.
+// DECISIÓN DE ANGEL (v251): redacción en Lite, como estaba. En el nivel
+// gratuito el modelo grande tiene un tope diario muy por debajo de los
+// mensajes de una jornada, así que ponerlo de primero cambiaba un mensaje
+// mediocre por ningún mensaje a media tarde.
+//
+// CONSECUENCIA A SABIENDAS: sin segundo modelo en la lista, un 429 del
+// Lite deja al gestor sin mensaje en la puerta. Volver a poner un
+// respaldo es añadir un nombre a este arreglo — una línea, y va por
+// Netlify sin compilar.
+export const MODELOS_REDACCION = ['gemini-3.1-flash-lite'];
+export const MODELOS_EXTRACCION = ['gemini-3.1-flash-lite', 'gemini-2.5-flash'];
+
 export const ETAPAS_IA = [
   {
     v:'visita',
@@ -594,6 +624,25 @@ export const ESQUELETOS_LARGOS_V2_IA = [
 // cuatro ideas donde caben dos, y lo resuelve encadenando cláusulas: sale
 // el renglón-lista que es justo lo que hace sonar el mensaje a formulario.
 // Tres partes, y una de ellas es la firma que ya es obligatoria.
+// Un documento no lleva "saludo y presentación" como primer paso: su
+// encabezado ya es la apertura. Los esqueletos de mensaje empezaban todos
+// por ahí, y esa era una de las tres órdenes que empujaban a la
+// notificación a escribir "Estimado cliente, le saluda…" debajo del
+// título formal.
+export const ESQUELETOS_DOC_V2_IA = [
+  'encabezado → constatación del adeudo y desde cuándo → lo que sigue corriendo mientras no se resuelva → lo que el cliente recupera al regularizar → ofrecimiento de contacto → firma',
+  'encabezado → constatación del adeudo → la vía concreta que existe para resolverlo → lo que sigue corriendo si se deja pasar → ofrecimiento de contacto → firma',
+  'encabezado → constatación del adeudo anclada a su día de pago → una sola consecuencia, dicha sin dramatizar → lo que gana al ponerse al corriente → ofrecimiento de contacto → firma'
+];
+
+// Los cierres de calle ("¿con cuánto arrancamos hoy?") metidos en un
+// documento formal son justo lo que hacía que el registro saliera mezclado.
+export const CIERRES_ESTILO_DOC_IA = [
+  'cierra poniéndote a sus órdenes para resolverlo hoy mismo, en una frase declarativa y sin pregunta.',
+  'cierra invitándolo a comunicarse contigo para revisarlo, sin exigir cantidad ni hora.',
+  'cierra indicando que quedas al pendiente de su comunicación para dejarlo resuelto.'
+];
+
 export const ESQUELETOS_CORTOS_V2_IA = [
   'saludo con presentación integrada en la MISMA frase → el hecho en una línea → petición de cierre',
   'el hecho primero, con la presentación colgada de esa misma frase → petición de cierre',
@@ -668,7 +717,9 @@ export const VOZ_DOCUMENTO_IA = `[VOZ] Escribes un documento, no un chat. Regist
 - Léxico de constatación: se hace de su conocimiento, registra, se encuentra vencido, a la fecha, permanece.
 - Nada de dureza teatral ni de vocabulario de juzgado. La seriedad viene de la forma, no de las palabras grandes.
 - Cierra ofreciendo el contacto: el documento existe para que el cliente llame, no para asustarlo.
-- PROHIBIDO el relleno de folleto bancario: "una solución que se ajuste a sus necesidades", "las alternativas disponibles", "de manera sencilla", "acceso a financiamiento futuro", "se ha detectado que". Formal no significa vago: cada frase dice un hecho concreto o no va.`;
+- LA PRUEBA DEL FOLLETO: cada frase tiene que decir algo que solo aplique a ESTE crédito. Si una frase seguiría siendo verdad cambiándole el nombre al cliente y el banco, es relleno de folleto y se borra — no se reescribe, se borra. Formal no significa vago.
+- Casos típicos de relleno, para que los reconozcas: prometer que "recupera el control", que "mantiene su historial sano para futuras operaciones", que existen "alternativas disponibles" sin nombrar ninguna, o anunciar que algo "requiere atención inmediata" sin decir qué pasa si no.
+- Un hecho por renglón, con salto de línea entre ellos. Un párrafo compacto de seis frases no se lee en un teléfono.`;
 
 /**
  * Qué tan largo es de verdad este mensaje: 'corto' | 'normal' | 'largo'.
@@ -951,9 +1002,13 @@ export function construirSystemPromptV2IA(ctx){
   const argsCrudos = cuantosArgs
     ? obtenerArgumentosIA(null, perfilPago, solucionObj.v, true).slice(0, cuantosArgs)
     : [];
-  const poolEsq = esLargoEf ? ESQUELETOS_LARGOS_V2_IA
-                : esCorto   ? ESQUELETOS_CORTOS_V2_IA
-                :             ESQUELETOS_V2_IA;
+  // La voz se decide antes que el esqueleto porque lo gobierna: un
+  // documento no puede seguir un orden de ideas que empieza por saludar.
+  const esDocumento = etapaObj.voz === 'documento' || etapaObj.v === 'notificacion';
+  const poolEsq = esDocumento ? ESQUELETOS_DOC_V2_IA
+                : esLargoEf   ? ESQUELETOS_LARGOS_V2_IA
+                : esCorto     ? ESQUELETOS_CORTOS_V2_IA
+                :               ESQUELETOS_V2_IA;
   const esqueleto = poolEsq[Math.floor(Math.random()*poolEsq.length)];
   const angulo = obtenerSemillaVariabilidadIA(etapaObj.v);
   const perfilLinea = (!esCorto && perfilPago && PERFILES_V2_IA[perfilPago]) ? PERFILES_V2_IA[perfilPago] : '';
@@ -988,7 +1043,7 @@ export function construirSystemPromptV2IA(ctx){
     : FORMULAS_PROHIBIDAS_V2_IA;
 
   const estiloApertura = estiloAleatorioIA(APERTURAS_ESTILO_IA);
-  const estiloCierre = estiloAleatorioIA(CIERRES_ESTILO_IA);
+  const estiloCierre = estiloAleatorioIA(esDocumento ? CIERRES_ESTILO_DOC_IA : CIERRES_ESTILO_IA);
   // ENTRA COMO ARGUMENTO (ver la desestructuración de arriba), no se
   // calcula aquí: bloqueVariedadIA() lee la memoria de variedad del
   // teléfono para no repetirle al cliente las mismas fórmulas, y del
@@ -997,7 +1052,6 @@ export function construirSystemPromptV2IA(ctx){
 
   // La voz se decide por la situación y no por quien llama: un parámetro
   // más es un parámetro más que se puede olvidar mandar, y ya pasó una vez.
-  const esDocumento = etapaObj.voz === 'documento' || etapaObj.v === 'notificacion';
   const bloqueVoz = esDocumento ? VOZ_DOCUMENTO_IA : (esCorto ? VOZ_GESTOR_CORTA_IA : VOZ_GESTOR_IA);
 
   const brief = [
@@ -1022,9 +1076,25 @@ export function construirSystemPromptV2IA(ctx){
     // AVANCE REAL: solo a partir de longitud normal. En tres líneas es una
     // idea más compitiendo por el único renglón que queda libre.
     (!esCorto && bloqueAvance) ? `- AVANCE DEL CLIENTE: ${bloqueAvance.replace(/^\[AVANCE REAL\]\s*/, '')}` : '',
-    `- APERTURA: ${estiloApertura} (La presentación como gestor de Controla Mx sigue siendo obligatoria — esto define CÓMO tejerla, no si va.)`,
+    // EN UN DOCUMENTO NO VA. Decía literalmente "la presentación como
+    // gestor sigue siendo obligatoria" y el ESQUELETO empezaba por
+    // "saludo y presentación": dos órdenes contra la única del FORMATO que
+    // decía lo contrario. El modelo obedeció a las dos que eran mayoría y
+    // escribió "Estimado cliente, le saluda Angel Ubaldo…" debajo del
+    // título formal. La contradicción no se resuelve insistiendo en el
+    // FORMATO: se resuelve quitando las órdenes que sobran.
+    esDocumento
+      ? '- APERTURA: el encabezado del documento ES la apertura. No hay saludo, no hay presentación y no hay "Estimado cliente": el cuerpo arranca directo en la constatación.'
+      : `- APERTURA: ${estiloApertura} (La presentación como gestor de Controla Mx sigue siendo obligatoria — esto define CÓMO tejerla, no si va.)`,
     `- ESTRUCTURA: sigue este orden de ideas: ${esqueleto}. (El contenido de cada parte lo mandan la ETAPA y los LÍMITES.)`,
-    '- CIERRE: ' + String(cierreInstr || 'la última línea antes de la firma es una petición o pregunta concreta y fácil de responder.').replace(' Un mensaje que no pide respuesta no cobra.', '') + ' ESTILO: ' + estiloCierre
+    // El cierre del OBJETIVO ("pide qué cantidad y a qué hora") es de
+    // mensaje, no de documento: contradice al ESTILO formal y, con el
+    // monto prohibido, pide una cifra que no se puede escribir. En un
+    // documento manda lo que dice su propia ETAPA: que el cliente llame.
+    '- CIERRE: ' + (esDocumento
+        ? 'el documento cierra ofreciendo el contacto para resolverlo. NO pidas cantidad ni hora: el objetivo es que el cliente se comunique, no que conteste una cifra por escrito.'
+        : String(cierreInstr || 'la última línea antes de la firma es una petición o pregunta concreta y fácil de responder.').replace(' Un mensaje que no pide respuesta no cobra.', ''))
+      + ' ESTILO: ' + estiloCierre
   ].filter(Boolean).join('\n');
 
   // El armazón obligatorio —presentación, banco, número de veinte dígitos,
@@ -1056,7 +1126,7 @@ ${brief}
 
 [FORMATO]
 ${lineaPresentacion}
-- Termina así, en este orden exacto y sin nada después:${firmaTelLinea ? '\n  Controla Mx | Gestor asignado\n  '+firmaTelLinea : '\n  Controla Mx | Gestor asignado'}
+- La última línea del mensaje es EXACTAMENTE esta cadena, copiada carácter por carácter y sin invertir el orden de sus dos mitades: "Controla Mx | Gestor asignado"${firmaTelLinea ? '\n- Y justo debajo, en línea aparte, exactamente: "'+firmaTelLinea+'"' : ''}
 - Los montos de [DATOS_CLIENTE] se copian carácter por carácter: no los recalcules, no los redondees, no les cambies el formato.
 - Alterna sinónimos de "pago"/"atraso": abono, regularizar, ponerse al corriente, rezago, pendiente. Prohibidas: ${formulasProhibidas}.
 

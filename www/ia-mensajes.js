@@ -83,6 +83,7 @@ export const ARMAR_PROMPT_URL = `${SITIO_FUNCIONES}/armar-prompt`;
 // centro-envio, ia-legal) siguen funcionando exactamente igual, sin
 // tocar una línea suya.
 import {
+  MODELOS_REDACCION,
   ETAPAS_IA, ETAPAS_IA_LABEL, TONOS_IA, TONOS_IA_LABEL, TONOS_IA_LABEL_LEGACY,
   EXTENSIONES_IA, SOLUCIONES_IA, ANGULOS_IA, EJEMPLOS_FEWSHOT_IA, PERFILES_PAGO_IA,
   APERTURAS_ESTILO_IA, CIERRES_ESTILO_IA, APERTURAS_ESTILO_NEG, CIERRES_ESTILO_NEG,
@@ -559,7 +560,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 17-ago-XV · v248 · FORMATO recortado; --sin-limites en el arnes (solo medicion)';
+const BUILD_IA = 'build 17-ago-XIX · v252 · gemini-3.1-flash-lite estable (fuera -preview) en todo el repo';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -846,7 +847,10 @@ window.generarMensajeIAv2 = async function(){
     // Si el servidor no contesta —sin señal, caído, lento— se sigue por
     // el camino de siempre, que ya está armado aquí arriba. Nadie se
     // queda sin mensaje por un problema de infraestructura.
-    let data=null, lastErr=null, viaServidor=false;
+    // modeloUsado: el servidor ya devolvía qué modelo escribió el mensaje
+    // y nadie lo leía. Sin ese dato no había forma de saber desde la app
+    // que TODO lo redactaba el Lite.
+    let data=null, lastErr=null, viaServidor=false, modeloUsado='';
     try{
       const ctrl=new AbortController();
       const reloj=setTimeout(()=>ctrl.abort(), 12000);   // 12 s y se arma aquí
@@ -874,14 +878,14 @@ window.generarMensajeIAv2 = async function(){
       });
       clearTimeout(reloj);
       const js=await resS.json();
-      if(js && js.gemini && !js.gemini.error){ data=js.gemini; viaServidor=true; }
+      if(js && js.gemini && !js.gemini.error){ data=js.gemini; viaServidor=true; modeloUsado=js.modelo||''; }
       else if(js && js.gemini && js.gemini.error) lastErr=js.gemini.error;
       else if(js && js.error) lastErr=js.error;
     }catch(e){
       lastErr={message:'servidor: '+String((e && e.message) || e)};
     }
 
-    const MODELOS=['gemini-3.1-flash-lite-preview','gemini-2.5-flash'];
+    const MODELOS=MODELOS_REDACCION;
     for(const modelo of (data ? [] : MODELOS)){
       try{
         const esGemini3=modelo.startsWith('gemini-3');
@@ -895,7 +899,7 @@ window.generarMensajeIAv2 = async function(){
         );
         const json=await res.json();
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }
-        data=json; break;
+        data=json; modeloUsado=modelo; break;
       }catch(e){ lastErr={message:String(e)}; continue; }
     }
     if(!data) throw new Error((lastErr&&lastErr.message)||'Todos los modelos fallaron.');
@@ -929,7 +933,7 @@ window.generarMensajeIAv2 = async function(){
     texto = _rev.texto;
     const gr = _rev.gr;
     const dbgEl=document.getElementById('ia-debug-linea');
-    if(dbgEl) dbgEl.textContent=`${BUILD_IA} · ${viaServidor?'servidor':'teléfono'}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª vuelta sin éxito'):''} · panel v2 · ${sit.l} · ${ob.l} · ${pres.l} · ${fuenteDesc}${diasEfectivos?(' · '+diasEfectivos+' días'):''} · ${gr.resumen}`;
+    if(dbgEl) dbgEl.textContent=`${BUILD_IA} · ${viaServidor?'servidor':'teléfono'} · ${String(modeloUsado||'?').replace('gemini-','').replace('-preview','')}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª vuelta sin éxito'):''} · panel v2 · ${sit.l} · ${ob.l} · ${pres.l} · ${fuenteDesc}${diasEfectivos?(' · '+diasEfectivos+' días'):''} · ${gr.resumen}`;
     document.getElementById('ia-preview').value=texto;
     document.getElementById('ia-resultado').style.display='block';
     document.getElementById('ia-guardar-msg').textContent='';
@@ -1124,7 +1128,10 @@ window.generarMensajeIA = async function(){
     // el camino de siempre, que ya está armado aquí arriba y nunca ha
     // dejado de funcionar. Nadie se queda sin mensaje por un problema
     // de infraestructura.
-    let data=null, lastErr=null, viaServidor=false;
+    // modeloUsado: el servidor ya devolvía qué modelo escribió el mensaje
+    // y nadie lo leía. Sin ese dato no había forma de saber desde la app
+    // que TODO lo redactaba el Lite.
+    let data=null, lastErr=null, viaServidor=false, modeloUsado='';
     try{
       const ctrl = new AbortController();
       const reloj = setTimeout(()=>ctrl.abort(), 12000);   // 12 s y se arma aquí
@@ -1147,14 +1154,14 @@ window.generarMensajeIA = async function(){
       });
       clearTimeout(reloj);
       const js = await resS.json();
-      if(js && js.gemini && !js.gemini.error){ data = js.gemini; viaServidor = true; }
+      if(js && js.gemini && !js.gemini.error){ data = js.gemini; viaServidor = true; modeloUsado = js.modelo||''; }
       else if(js && js.gemini && js.gemini.error) lastErr = js.gemini.error;
       else if(js && js.error) lastErr = js.error;
     }catch(e){
       lastErr = {message:'servidor: '+String((e && e.message) || e)};
     }
 
-    const MODELOS=['gemini-3.1-flash-lite-preview','gemini-2.5-flash'];
+    const MODELOS=MODELOS_REDACCION;
     for(const modelo of (data ? [] : MODELOS)){
       try{
         const esGemini3 = modelo.startsWith('gemini-3');
@@ -1175,7 +1182,7 @@ window.generarMensajeIA = async function(){
         );
         const json=await res.json();
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }
-        data=json; break;
+        data=json; modeloUsado=modelo; break;
       }catch(e){ lastErr={message:String(e)}; continue; }
     }
     if(!data) throw new Error((lastErr&&lastErr.message)||'Todos los modelos fallaron.');
@@ -1206,7 +1213,7 @@ window.generarMensajeIA = async function(){
     texto = _rev.texto;
     const gr = _rev.gr;
     const dbgEl=document.getElementById('ia-debug-linea');
-    if(dbgEl) dbgEl.textContent = `${BUILD_IA} · ${viaServidor?'servidor':'teléfono'}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª vuelta sin éxito'):''} · ${_iaEtapa}/${_iaObjetivo}/${_iaTono} · checkbox monto: ${_iaIncluirMonto?'✓':'✗'} · manual leído: ${montoManual>0?'$'+montoManual:'—'} · semanas: ${semanasEfectivas>0?semanasEfectivas:'—'} · enviado al modelo: ${incluirMontoEfectivo?'monto $'+saldoNum:'SIN monto'} · ${gr.resumen}`;
+    if(dbgEl) dbgEl.textContent = `${BUILD_IA} · ${viaServidor?'servidor':'teléfono'} · ${String(modeloUsado||'?').replace('gemini-','').replace('-preview','')}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª vuelta sin éxito'):''} · ${_iaEtapa}/${_iaObjetivo}/${_iaTono} · checkbox monto: ${_iaIncluirMonto?'✓':'✗'} · manual leído: ${montoManual>0?'$'+montoManual:'—'} · semanas: ${semanasEfectivas>0?semanasEfectivas:'—'} · enviado al modelo: ${incluirMontoEfectivo?'monto $'+saldoNum:'SIN monto'} · ${gr.resumen}`;
     document.getElementById('ia-preview').value=texto;
     document.getElementById('ia-resultado').style.display='block';
     document.getElementById('ia-guardar-msg').textContent='';
@@ -1389,7 +1396,7 @@ const ALTA_CAMPOS = [
  * con mensaje amigable, igual que antes.
  */
 async function _analizarImagenAlta(b64, mimeType){
-  const MODELOS=['gemini-3.1-flash-lite-preview','gemini-2.5-flash'];
+  const MODELOS=['gemini-3.1-flash-lite','gemini-2.5-flash'];
   let data=null, lastErr=null;
   for(const modelo of MODELOS){
     try{

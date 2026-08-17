@@ -112,6 +112,21 @@ function revisar(caso, systemPrompt, userPrompt, ctx = {}) {
     aviso(caso, `${directivas} directivas para un mensaje de ${pedido[1]}-${pedido[2]} líneas`);
   }
 
+  // 8b. El documento no puede recibir órdenes de mensaje de calle. Fue el
+  // fallo real: APERTURA decía "preséntate", el ESQUELETO empezaba por
+  // "saludo y presentación" y el FORMATO decía lo contrario. Ganó la
+  // mayoría y el documento salió con "Estimado cliente, le saluda…".
+  if (ctx.documento) {
+    const brief = p.split('[BRIEF DE ESTE MENSAJE]')[1] || '';
+    const trozo = brief.split('[FORMATO]')[0];
+    if (/APERTURA:[^\n]*(preséntate|presentándote|saluda)/i.test(trozo))
+      fallo(caso, 'documento con APERTURA de mensaje (manda saludar/presentarse)');
+    if (/ESTRUCTURA:[^\n]*saludo y presentación/i.test(trozo))
+      fallo(caso, 'documento con esqueleto que empieza por saludo');
+    if (/CIERRE:[^\n]*qué cantidad y a qué hora/i.test(trozo))
+      fallo(caso, 'documento con cierre que pide cantidad');
+  }
+
   // 8. Firma duplicada / doble instrucción de cierre.
   if ((p.match(/Cierra con firma/g) || []).length > 1) fallo(caso, 'dos instrucciones de firma');
 
@@ -141,7 +156,7 @@ for (const sit of SITUACIONES_V2)
                 horaLimite: sit.hora ? '- Hora límite a usar HOY: 4:15pm.' : '',
               }, memoria: {},
             });
-            revisar(caso, r.systemPrompt, r.userPrompt, { sinCifras: !incluirMonto });
+            revisar(caso, r.systemPrompt, r.userPrompt, { sinCifras: !incluirMonto, documento: sit.v === 'notificacion' });
             if (VER) { console.log('═'.repeat(60)); console.log(caso); console.log('═'.repeat(60)); console.log(r.systemPrompt); console.log('--- USER ---'); console.log(r.userPrompt); }
             nCob++;
           }
