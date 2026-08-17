@@ -320,6 +320,15 @@ class HexDrawable : Drawable() {
                         }
                     } catch (err: Throwable) {
                         // Sin contorno: sin sombra, pero sin cerrarse.
+                        //
+                        // CAMINO DE DIBUJO: esto corre para CADA hexágono
+                        // en CADA pase. Con 12 zonas de 30 clientes son
+                        // cientos de vueltas por cuadro, y si el contorno
+                        // no es convexo la excepción salta SIEMPRE.
+                        // Traza.anota() está hecha para soportarlo —
+                        // cuenta repeticiones en vez de acumular y limita
+                        // el log a una por segundo— pero aun así conviene
+                        // que aquí se vea que es un sitio caliente.
                         Traza.anota("HexDrawable.getOutline", err)
                     }
                 }

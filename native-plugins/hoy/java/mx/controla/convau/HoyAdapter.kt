@@ -433,6 +433,14 @@ class HoyAdapter(
     }
 
     /** Color de cada estado. Acompañado SIEMPRE del chip con texto. */
+    /** Las tres vistas de una celda del panal, guardadas en su tag para
+     *  no volver a recorrer el árbol en cada enlace. */
+    private class RefsCelda(
+        val apellido: TextView,
+        val monto: TextView,
+        val pie: TextView
+    )
+
     private fun colorDeTipo(tipo: String): Int = when (tipo) {
         "cobrado" -> R.color.cau_exito
         "ruta" -> R.color.cau_info
@@ -576,12 +584,20 @@ class HoyAdapter(
                 if (minMonto == Int.MAX_VALUE) minMonto = 0
                 val rango = maxMonto - minMonto
 
+                // ═══ LOS COLORES, UNA VEZ POR FILA ═══
+                // Son cuatro estados en toda la app, pero se resolvían
+                // POR CELDA: con treinta clientes por zona eran treinta
+                // búsquedas de recurso donde bastan cuatro.
+                val coloresDelEstado = HashMap<String, Int>(6)
+
                 for (i in fila.clientes.indices) {
                     val d = fila.clientes[i]
                     val celda = p.getChildAt(i)
                     val estado = d.optString("estado", "pendiente")
                     val cobrado = estado == "cobrado"
-                    val col = ContextCompat.getColor(ctx, colorDeTipo(estado))
+                    val col = coloresDelEstado.getOrPut(estado) {   // CALIENTE-OK: cuatro estados, cuatro búsquedas por fila
+                        ContextCompat.getColor(ctx, colorDeTipo(estado))
+                    }
 
                     // Piso de 0.74: por debajo de eso el nombre deja de
                     // caber entre los cortes diagonales. Sin monto —los
@@ -604,9 +620,28 @@ class HoyAdapter(
                     celda.background = HexDrawable.fondoDeCelda(ctx, col, cobrado, escala)
                     HexDrawable.aplicarContorno(celda, if (cobrado) 0f else 1f + 2f * escala)
 
-                    val apellido = celda.findViewById<TextView>(R.id.hyHexApellido)
-                    val monto = celda.findViewById<TextView>(R.id.hyHexMonto)
-                    val pie = celda.findViewById<TextView>(R.id.hyHexPie)
+                    // ═══ LAS VISTAS DE LA CELDA, BUSCADAS UNA SOLA VEZ ═══
+                    //
+                    // findViewById recorre el árbol. Aquí se hacía TRES
+                    // veces por celda, y esto corre por cada celda cada
+                    // vez que la fila se enlaza — o sea en cada
+                    // desplazamiento y en cada refresco de la lista. Con
+                    // treinta clientes por zona son noventa recorridos
+                    // por fila.
+                    //
+                    // Es exactamente lo que un ViewHolder viene a evitar,
+                    // solo que aquí las celdas del panal se crean a mano
+                    // dentro de la fila, así que el sitio para guardarlas
+                    // es el tag de la propia celda. Comprobado que nadie
+                    // más lo usa.
+                    val refs = (celda.tag as? RefsCelda) ?: RefsCelda(   // CALIENTE-OK: esto ES la caché
+                        celda.findViewById(R.id.hyHexApellido),         // CALIENTE-OK: una vez por celda, no por enlace
+                        celda.findViewById(R.id.hyHexMonto),            // CALIENTE-OK
+                        celda.findViewById(R.id.hyHexPie)               // CALIENTE-OK
+                    ).also { celda.tag = it }
+                    val apellido = refs.apellido
+                    val monto = refs.monto
+                    val pie = refs.pie
 
                     apellido.text = d.optString("apellido", d.optString("nombre", ""))
 
@@ -686,9 +721,16 @@ class HoyAdapter(
                 // —cuántos vencidos, cuántos de ruta— en el mismo sitio.
                 val cols = IntArray(fila.estados.size)
                 val ops = IntArray(fila.estados.size)
+                // Cuatro estados en toda la app: se resuelven cuatro
+                // colores, no uno por punto. Con treinta clientes por
+                // zona eran treinta búsquedas de recurso por fila, en
+                // cada desplazamiento.
+                val colorPorEstado = HashMap<String, Int>(6)
                 for (i in fila.estados.indices) {
                     val e = fila.estados[i]
-                    cols[i] = ContextCompat.getColor(ctx, colorDeTipo(e))
+                    cols[i] = colorPorEstado.getOrPut(e) {
+                        ContextCompat.getColor(ctx, colorDeTipo(e))
+                    }
                     ops[i] = if (e == "cobrado") 70 else 255
                 }
                 h.puntos.aplicar(cols, ops)

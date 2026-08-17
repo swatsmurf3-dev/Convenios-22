@@ -141,13 +141,20 @@ class NativeSheetPlugin : Plugin() {
 
     private fun mostrarClienteIntento(act: FragmentActivity, call: PluginCall, intentos: Int) {
         if (act.supportFragmentManager.isStateSaved) {
-            if (intentos >= 5) {
+            if (intentos >= 8) {
                 call.reject("No se pudo abrir la ficha: la app estaba guardando su estado en ese instante. Intenta de nuevo.")
                 return
             }
+            // 60ms y no 200: isStateSaved se limpia en el siguiente
+            // onResume, que llega en un cuadro o dos. Doscientos
+            // milisegundos por reintento SE NOTAN al abrir una ficha
+            // justo al volver de WhatsApp, que es lo más frecuente que
+            // hace esta app. Con 60 y hasta 8 intentos el techo total
+            // sigue siendo medio segundo, pero el caso normal abre casi
+            // al instante.
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
                 mostrarClienteIntento(act, call, intentos + 1)
-            }, 200)
+            }, 60)
             return
         }
 
@@ -330,13 +337,13 @@ class NativeSheetPlugin : Plugin() {
     // corrección — en vez de encadenarse indefinidamente.
     private fun mostrarNuevoClienteIntento(act: FragmentActivity, call: PluginCall, intentos: Int) {
         if (act.supportFragmentManager.isStateSaved) {
-            if (intentos >= 5) {
+            if (intentos >= 8) {
                 call.reject("No se pudo abrir el formulario: la app estaba guardando su estado en ese instante. Intenta de nuevo.")
                 return
             }
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
                 mostrarNuevoClienteIntento(act, call, intentos + 1)
-            }, 200)
+            }, 60)
             return
         }
 

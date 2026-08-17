@@ -284,6 +284,7 @@ class AjustesPanelSheet : AppCompatActivity() {
         }
         relevoClave = cfg?.optString("clave", "") ?: ""
         relevoDesde = cfg?.optInt("desde", 240) ?: 0
+        relevoUmbralPx = (relevoDesde * resources.displayMetrics.density).toInt()
         relevoBoton?.text = cfg?.optString("texto", "") ?: ""
         actualizarRelevo(scroll?.scrollY ?: 0)
 
@@ -299,10 +300,13 @@ class AjustesPanelSheet : AppCompatActivity() {
      * recién creada devuelve ceros hasta el siguiente pase de medida, y
      * eso hacía parpadear el botón en cada repintado.
      */
+    /** Umbral en pixeles, calculado UNA vez por repintado. Antes se
+     *  multiplicaba por la densidad en cada cuadro de desplazamiento. */
+    private var relevoUmbralPx = 0
+
     private fun actualizarRelevo(y: Int) {
         val v = relevo ?: return
-        val visible = relevoClave.isNotBlank() &&
-            y > (relevoDesde * resources.displayMetrics.density).toInt()
+        val visible = relevoClave.isNotBlank() && y > relevoUmbralPx
         val quiero = if (visible) View.VISIBLE else View.GONE
         if (v.visibility == quiero) return
         v.visibility = quiero

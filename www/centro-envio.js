@@ -142,7 +142,44 @@ function _smsCargarProgreso(){
  * Cada cliente devuelto lleva _smsOrigen ('pendiente'|'ruta') solo para
  * la etiqueta del panel; no se guarda en Firebase ni se usa fuera de aquí.
  */
+// ═══════════════════════════════════════════════════════════════════
+// MEMORIA DE UN SOLO REPINTADO
+// ═══════════════════════════════════════════════════════════════════
+//
+// Armar el panel llamaba a _smsPendientesHoy() CINCO veces: una para la
+// lista, otra dentro de _smsVisibles(), otra en _smsEnCola(), otra en
+// _smsClavesRevisar() y otra en el catálogo de zonas. Cada una recorre
+// los 300 clientes de la cartera y, por cada uno, su historial de pagos
+// buscando si ya cobró hoy. Son unos 12.000 pasos por toque, y el toque
+// repinta.
+//
+// El resultado es idéntico dentro de un mismo repintado —nadie escribe
+// en la cartera a mitad de una función síncrona— así que se calcula una
+// vez y se reparte.
+//
+// CADUCA POR PARTIDA DOBLE, a propósito: por ficha (se invalida al
+// empezar cada repintado y al ingerir datos) y por tiempo (250ms). Lo
+// segundo es la red: si algún camino olvidara invalidar, lo peor que
+// puede pasar es un cuarto de segundo de desfase, no una lista
+// congelada mientras Firebase manda clientes nuevos.
+let _smsFicha = 0;
+let _smsFichaCache = null;
+let _smsFichaSello = 0;
+
+function _smsInvalidar(){ _smsFicha++; _smsFichaCache = null; }
+
 function _smsPendientesHoy(){
+  const ahora = Date.now();
+  if(_smsFichaCache && _smsFichaCache.ficha === _smsFicha && (ahora - _smsFichaSello) < 250){
+    return _smsFichaCache.lista;
+  }
+  const lista = _smsPendientesHoyCalcular();
+  _smsFichaCache = {ficha:_smsFicha, lista};
+  _smsFichaSello = ahora;
+  return lista;
+}
+
+function _smsPendientesHoyCalcular(){
   const ahora=new Date();
   const dowHoy=ahora.getDay();
   const DIAS_MAP={'Domingo':0,'Lunes':1,'Martes':2,'Miércoles':3,'Jueves':4,'Viernes':5,'Sábado':6};
@@ -842,6 +879,7 @@ function _smsTarjeta(k){
 // gestor acabara de escribir a mano en una tarjeta.
 function _smsIngerir(v){
   if(!v || typeof v!=='object') return;
+  _smsInvalidar();   // llegan datos nuevos: la foto anterior ya no vale
 
   // El orden importa: las casillas que llegan corresponden a la lista
   // que estaba pintada con el filtro ANTERIOR. Si se aplicara primero
@@ -1017,6 +1055,7 @@ function _smsMonto(k){
 }
 
 window._smsCamposNativos = function(){
+  _smsInvalidar();   // cada repintado parte de datos frescos
   if(_smsEtapaPanel === 'resumen') return _smsCamposResumen();
 
   const todos = _smsPendientesHoy();
@@ -1582,6 +1621,7 @@ async function _smsGenerarTanda(seleccionados, plantilla){
 }
 
 function _smsEnviarNativo(){
+  _smsInvalidar();   // se va a decidir a quién mandar: con la cartera de ahora
   // Primer efecto del toque: cerrar al anterior que ya se había abierto.
   if(_smsAbiertoK && !_smsEnviados.has(_smsAbiertoK)){
     _smsEnviados.add(_smsAbiertoK);

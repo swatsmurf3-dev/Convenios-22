@@ -36,24 +36,68 @@ object Traza {
      *  sin retener memoria de verdad. */
     private const val TOPE = 60
 
-    private val anotaciones = java.util.Collections.synchronizedList(mutableListOf<String>())
-
-    private fun ahora(): String = try {
-        java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
-            .format(java.util.Date())
-    } catch (_: Throwable) {
-        ""
+    /**
+     * ═══════════════════════════════════════════════════════════════
+     * POR QUÉ ESTO CUENTA EN VEZ DE ACUMULAR
+     * ═══════════════════════════════════════════════════════════════
+     * La primera versión guardaba una cadena por error, construía un
+     * SimpleDateFormat en cada llamada y escribía al Log de Android.
+     * Eso está bien para un fallo raro y es un desastre para uno que se
+     * repite.
+     *
+     * Y hay uno que se repite: getOutline() de HexDrawable se llama para
+     * CADA hexágono en CADA pase de dibujo — cientos de veces por
+     * cuadro. Si el contorno no es convexo, salta la excepción siempre,
+     * y con ella iban cientos de formateadores nuevos, cientos de
+     * bloques sincronizados y cientos de escrituras al log por cuadro.
+     * Eso se siente como una app que responde tarde al tacto, que es
+     * exactamente lo que se reportó.
+     *
+     * Ahora un error repetido NO añade una línea: incrementa un número.
+     * Es más barato y además más útil — "×3.400" dice mucho más que
+     * tres mil líneas iguales.
+     */
+    private class Anotacion(val donde: String, val detalle: String) {
+        var veces = 1
+        var ultima = System.currentTimeMillis()
     }
+
+    private val anotaciones = LinkedHashMap<String, Anotacion>()
+
+    /** Escrituras al Log, que son caras: como mucho una por segundo y
+     *  por sitio. La lista en memoria las tiene todas contadas igual. */
+    private val ultimoLog = HashMap<String, Long>()
 
     /**
      * Anota sin molestar. Para lo que el gestor no necesita saber pero
      * yo sí cuando venga a preguntar por qué.
+     *
+     * Barata a propósito: sin formatear fechas —eso se hace al leer, una
+     * vez— y sin tocar el Log si ya se escribió hace menos de un
+     * segundo. Se puede llamar desde un catch en el camino de dibujo sin
+     * que se note.
      */
     fun anota(donde: String, detalle: String) {
         try {
+            val clave = donde + "\u0000" + detalle
+            val ahora = System.currentTimeMillis()
             synchronized(anotaciones) {
-                anotaciones.add(ahora() + "  " + donde + " — " + detalle)
-                while (anotaciones.size > TOPE) anotaciones.removeAt(0)
+                val previa = anotaciones[clave]
+                if (previa != null) {
+                    previa.veces++
+                    previa.ultima = ahora
+                } else {
+                    anotaciones[clave] = Anotacion(donde, detalle)
+                    while (anotaciones.size > TOPE) {
+                        val vieja = anotaciones.keys.firstOrNull() ?: break
+                        anotaciones.remove(vieja)
+                    }
+                }
+            }
+            synchronized(ultimoLog) {
+                val antes = ultimoLog[clave] ?: 0L
+                if (ahora - antes < 1000L) return
+                ultimoLog[clave] = ahora
             }
             android.util.Log.w("ConvAU/traza", "$donde — $detalle")
         } catch (_: Throwable) {
@@ -92,17 +136,30 @@ object Traza {
         }
     }
 
-    /** Lo anotado, de lo más nuevo a lo más viejo. Lo lee el panel de
-     *  diagnóstico de Ajustes. */
+    /** Lo anotado, de lo más nuevo a lo más viejo. La hora se formatea
+     *  AQUÍ, una vez por lectura, no en cada anotación. */
     fun leer(): String {
-        synchronized(anotaciones) {
-            if (anotaciones.isEmpty()) return "Sin anotaciones."
-            return anotaciones.reversed().joinToString("\n")
+        val copia = synchronized(anotaciones) { anotaciones.values.toList() }
+        if (copia.isEmpty()) return "Sin anotaciones."
+        val reloj = try {
+            java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
+        } catch (_: Throwable) {
+            null
+        }
+        return copia.sortedByDescending { it.ultima }.joinToString("\n") { a ->
+            val hora = try {
+                reloj?.format(java.util.Date(a.ultima)) ?: ""
+            } catch (_: Throwable) {
+                ""
+            }
+            val repes = if (a.veces > 1) "  ×" + a.veces else ""
+            hora + "  " + a.donde + " — " + a.detalle + repes
         }
     }
 
     fun limpiar() {
         synchronized(anotaciones) { anotaciones.clear() }
+        synchronized(ultimoLog) { ultimoLog.clear() }
     }
 
     /**
