@@ -458,7 +458,13 @@ export function armarSms(entrada) {
     firmaTelLinea: String(o.firmaTel || ''),
     bloqueConsecuencias: obtenerConsecuenciasIA(o.etapa),
     bloqueArgumentos: obtenerArgumentosIA(),
-    bloqueFewShot: obtenerEjemploFewShotIA(o.etapa),
+    // El segundo argumento faltaba. El teléfono sí lo mandaba
+    // (centro-envio.js), pero el servidor contesta PRIMERO y el teléfono
+    // es solo respaldo — así que en operación normal "detallado" seguía
+    // recibiendo el ejemplo corto, que es justo lo que se creía haber
+    // corregido. La instrucción de longitud sí llegaba; el patrón de
+    // referencia no.
+    bloqueFewShot: obtenerEjemploFewShotIA(o.etapa, o.extension === 'detallado'),
   });
 
   const userPrompt = construirBloqueDatosIA(

@@ -310,7 +310,7 @@ ${CONTRAEJEMPLO_NEG_IA}
     // Si el modelo se queda sin presupuesto, el texto llega cortado a media
     // frase. Sin este aviso el corte pasa desapercibido y se envía así al cliente.
     if(data.candidates?.[0]?.finishReason==='MAX_TOKENS'){
-      alert('⚠️ El mensaje se cortó por límite de tokens. Revísalo y complétalo antes de enviar, o genera de nuevo con una extensión más corta.');
+      window._iaAvisar('⚠️ El mensaje se cortó por límite de tokens. Revísalo y complétalo antes de enviar, o genera de nuevo con una extensión más corta.');
     }
 
     guardarPrevMsgIA(window._wk, 'negociacion', texto); // memoria anti-repetición del modo negociación
@@ -334,7 +334,7 @@ ${CONTRAEJEMPLO_NEG_IA}
     document.getElementById('ia-neg-guardar-msg').textContent='';
   }catch(e){
     console.error(e);
-    alert('❌ No se pudo generar el mensaje: '+e.message);
+    window._iaAvisar('❌ No se pudo generar el mensaje: '+e.message);
   }finally{
     btn.disabled=false; btn.textContent=txtOriginal;
   }
@@ -343,10 +343,9 @@ ${CONTRAEJEMPLO_NEG_IA}
 window.enviarMensajeNegociacionIA=function(){
   const c=window.DB[window._wk]; if(!c) return;
   const texto=document.getElementById('ia-neg-preview').value.trim();
-  if(!texto){alert('No hay mensaje para enviar.');return;}
-  const tel=c.telefono.replace(/\D/g,'');
-  const url=`https://wa.me/52${tel}?text=${encodeURIComponent(texto)}`;
-  window.open(url,'_blank');
+  if(!texto){window._iaAvisar('No hay mensaje para enviar.');return;}
+  // Ver enviarMensajeIA: el teléfono puede faltar y reventaba en silencio.
+  window.abrirWhatsAppTexto(String(c.telefono||''), texto);
   agregarTurnoHistorialIA(claveHistorialIA(window._wk), 'gestor', texto);
   renderHistorialNegInfo();
 };

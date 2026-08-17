@@ -46,7 +46,7 @@ renderRespExtensionChips();
 window.generarRespuestaLegal = async function(){
   const input=document.getElementById('resp-input');
   const mensajeCliente=campoTexto('resp-input').trim();
-  if(!mensajeCliente){ alert('Pega primero el mensaje del cliente.'); return; }
+  if(!mensajeCliente){ window._iaAvisar('Pega primero el mensaje del cliente.'); return; }
   const btn=document.getElementById('resp-generar-btn');
   const tonoObj=TONOS_IA.find(t=>t.v===_iaRespTono) || TONOS_IA[0];
   const lineasCustom=campoNum('resp-lineas-custom');
@@ -117,7 +117,7 @@ window.generarRespuestaLegal = async function(){
     texto=texto.replace(/^["'“]|["'”]$/g,'').trim();
     if(!texto) throw new Error('Respuesta vacía, intenta de nuevo.');
     if(data.candidates?.[0]?.finishReason==='MAX_TOKENS'){
-      alert('⚠️ La respuesta se cortó por límite de tokens. Revísala y complétala antes de usarla, o genera de nuevo.');
+      window._iaAvisar('⚠️ La respuesta se cortó por límite de tokens. Revísala y complétala antes de usarla, o genera de nuevo.');
     }
 
     // Guardrail (ia-guardrail.js) — modo reporte. Aquí sí se permiten cifras:
@@ -141,7 +141,7 @@ window.generarRespuestaLegal = async function(){
     if(copiarMsg){ copiarMsg.style.color=gr.ok?'var(--muted)':'var(--red)'; copiarMsg.textContent=(gr.ok?'':gr.resumen+' · ')+(viaServidor?'servidor':'teléfono')+(_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª sin éxito'):''); }
   }catch(e){
     console.error(e);
-    alert('❌ No se pudo generar la respuesta: '+e.message);
+    window._iaAvisar('❌ No se pudo generar la respuesta: '+e.message);
   }finally{
     btn.disabled=false; btn.textContent=txtOriginal;
   }

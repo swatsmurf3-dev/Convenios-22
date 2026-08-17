@@ -793,8 +793,8 @@ window.generarMensajeDirecto = async function(){
   const detalle=campoTexto('dir-detalle').trim();
   const msgEl=document.getElementById('dir-msg'); if(msgEl) msgEl.textContent='';
 
-  if(!nombre){ alert('Escribe el nombre de la persona.'); return; }
-  if(!telefono || telefono.replace(/\D/g,'').length<10){ alert('Escribe un teléfono válido (10 dígitos).'); return; }
+  if(!nombre){ window._iaAvisar('Escribe el nombre de la persona.'); return; }
+  if(!telefono || telefono.replace(/\D/g,'').length<10){ window._iaAvisar('Escribe un teléfono válido (10 dígitos).'); return; }
 
   const btn=document.getElementById('dir-generar-btn');
   let motivoObj=MOTIVOS_DIR.find(m=>m.v===_dirMotivo) || MOTIVOS_DIR[0];
@@ -1048,7 +1048,7 @@ ${bloqueVariedadD ? bloqueVariedadD+'\n\n' : ''}[VERIFICACIÓN ANTES DE ENTREGAR
     }
   }catch(e){
     console.error(e);
-    alert('❌ No se pudo generar el mensaje: '+e.message);
+    window._iaAvisar('❌ No se pudo generar el mensaje: '+e.message);
   }finally{
     btn.disabled=false; btn.textContent=txtOriginal;
   }
@@ -1108,12 +1108,11 @@ window.limpiarFormDirecto = function(){
 window.enviarMensajeDirecto = function(){
   const texto=(document.getElementById('dir-preview').value||'').trim();
   const msgEl=document.getElementById('dir-msg');
-  if(!texto){ alert('No hay mensaje para enviar.'); return; }
+  if(!texto){ window._iaAvisar('No hay mensaje para enviar.'); return; }
   const telRaw=campoTexto('dir-telefono').trim();
   const tel=telRaw.replace(/\D/g,'');
-  if(tel.length<10){ alert('Escribe un teléfono válido (10 dígitos).'); return; }
-  const url=`https://wa.me/52${tel}?text=${encodeURIComponent(texto)}`;
-  window.open(url,'_blank');
+  if(tel.length<10){ window._iaAvisar('Escribe un teléfono válido (10 dígitos).'); return; }
+  window.abrirWhatsAppTexto(tel, texto);
   // El turno se registra ANTES de limpiar: limpiarFormDirecto borra el teléfono, que es la llave.
   agregarTurnoHistorialIA('tel:'+tel.slice(-10), 'gestor', texto);
   window.limpiarFormDirecto();
@@ -1168,16 +1167,16 @@ window.generarNegociacionDirecto = async function(){
   let dijo=campoTexto('dir-neg-input').trim();
   const msgEl=document.getElementById('dir-neg-msg'); if(msgEl) msgEl.textContent='';
 
-  if(!nombre){ alert('Escribe el nombre de la persona.'); return; }
+  if(!nombre){ window._iaAvisar('Escribe el nombre de la persona.'); return; }
   const tel10=telefono.replace(/\D/g,'').slice(-10);
-  if(tel10.length<10){ alert('Escribe un teléfono válido (10 dígitos).'); return; }
+  if(tel10.length<10){ window._iaAvisar('Escribe un teléfono válido (10 dígitos).'); return; }
   // Último recurso antes de molestar a Angel: si el campo quedó vacío pero hay conversación
   // guardada de ese número, el disparador es lo último que dijo la persona.
   if(!dijo){
     dijo=ultimoMensajeClienteIA('tel:'+tel10);
     const el=document.getElementById('dir-neg-input'); if(el && dijo) el.value=dijo;
   }
-  if(!dijo){ alert('No hay nada que responder: escanea la conversación o pega lo que te contestó.'); return; }
+  if(!dijo){ window._iaAvisar('No hay nada que responder: escanea la conversación o pega lo que te contestó.'); return; }
 
   const btn=document.getElementById('dir-neg-generar-btn');
   const clave='tel:'+tel10;
@@ -1295,7 +1294,7 @@ window.generarNegociacionDirecto = async function(){
     }
   }catch(e){
     console.error('[ConvAU generarNegociacionDirecto]', e);
-    alert('❌ No se pudo generar la respuesta: '+e.message);
+    window._iaAvisar('❌ No se pudo generar la respuesta: '+e.message);
   }finally{
     btn.disabled=false; btn.textContent=txtOriginal;
   }
@@ -1304,10 +1303,10 @@ window.generarNegociacionDirecto = async function(){
 window.enviarNegociacionDirecto = function(){
   const texto=(document.getElementById('dir-neg-preview').value||'').trim();
   const msgEl=document.getElementById('dir-neg-msg');
-  if(!texto){ alert('No hay mensaje para enviar.'); return; }
+  if(!texto){ window._iaAvisar('No hay mensaje para enviar.'); return; }
   const tel=(document.getElementById('dir-telefono').value||'').replace(/\D/g,'');
-  if(tel.length<10){ alert('Escribe un teléfono válido (10 dígitos).'); return; }
-  window.open(`https://wa.me/52${tel}?text=${encodeURIComponent(texto)}`,'_blank');
+  if(tel.length<10){ window._iaAvisar('Escribe un teléfono válido (10 dígitos).'); return; }
+  window.abrirWhatsAppTexto(tel, texto);
   agregarTurnoHistorialIA('tel:'+tel.slice(-10), 'gestor', texto);
   window.renderHistorialDirInfo();
   // A diferencia del generador de arriba, NO se limpia el formulario: la negociación es un

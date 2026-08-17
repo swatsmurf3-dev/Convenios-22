@@ -74,10 +74,38 @@ class MensajeSheetPlugin : Plugin() {
     companion object {
         private var instanciaActiva: MensajeSheetPlugin? = null
 
-        fun emitirEvento(evento: String, datos: JSObject) {
-            instanciaActiva?.notifyListeners(evento, datos)
+        /**
+         * DIAGNÓSTICO. Esto era una sola línea que, si fallaba, no dejaba
+         * rastro: `instanciaActiva?.notifyListeners(...)` con el puente
+         * caído simplemente no hace nada, en silencio.
+         *
+         * Aquí duele más que en Ajustes: generar() deshabilita el botón
+         * ANTES de emitir, así que un evento que no sale deja la pantalla
+         * en "Generando…" para siempre, con el botón muerto y sin una
+         * sola pista de por dónde se perdió.
+         *
+         * Mismo contrato que AjustesSheetPlugin, para que sea el mismo
+         * mensaje en las dos pantallas:
+         *   · SIN_PUENTE — no hay instancia: el WebView que la hospeda
+         *                  se destruyó.
+         *   · SIN_OYENTE — hay puente, pero JS nunca registró ese evento.
+         *   · ENVIADO    — salió.
+         */
+        const val SIN_PUENTE = "SIN_PUENTE"
+        const val SIN_OYENTE = "SIN_OYENTE"
+        const val ENVIADO = "ENVIADO"
+
+        fun emitirEvento(evento: String, datos: JSObject): String {
+            val inst = instanciaActiva ?: return SIN_PUENTE
+            if (!inst.tieneOyentes(evento)) return SIN_OYENTE
+            inst.notifyListeners(evento, datos)
+            return ENVIADO
         }
     }
+
+    /** hasListeners() es protegido en Plugin; esto solo lo deja usable
+     *  desde el companion de arriba. Misma receta que en Ajustes. */
+    fun tieneOyentes(evento: String): Boolean = hasListeners(evento)
 
     override fun load() {
         super.load()

@@ -68,9 +68,17 @@ class MensajeSheet : AppCompatActivity() {
             inst.runOnUiThread {
                 try {
                     inst.pintar(datos)
-                } catch (_: Throwable) {
+                } catch (e: Throwable) {
                     // Un JSON mal formado nunca debe tumbar la pantalla
-                    // con el mensaje a medio redactar.
+                    // con el mensaje a medio redactar. Pero tampoco puede
+                    // quedarse callado: antes, un fallo aquí dejaba todo
+                    // igual que estaba y el gestor veía "no pasa nada",
+                    // sin una sola pista. Misma corrección que ya llevaba
+                    // AjustesPanelSheet.
+                    inst.avisoLocal(
+                        "No se pudo actualizar la pantalla: " +
+                            (e.message ?: e.javaClass.simpleName)
+                    )
                 }
             }
         }
@@ -257,7 +265,30 @@ class MensajeSheet : AppCompatActivity() {
         datos.put("destino", destinoSel)
         datos.put("proposito", propositoSel)
         datos.put("valoresJson", valores.toString())
-        MensajeSheetPlugin.emitirEvento("msgGenerar", datos)
+
+        // Si el evento no sale, hay que DESHACER el bloqueo aquí mismo:
+        // JS nunca va a contestar con generando:false, y la pantalla se
+        // quedaría en "Generando…" con el botón muerto y sin salida.
+        val envio = MensajeSheetPlugin.emitirEvento("msgGenerar", datos)
+        if (envio != MensajeSheetPlugin.ENVIADO) {
+            generando = false
+            btnGenerar.isEnabled = true
+            btnGenerar.text = "Generar mensaje"
+            avisoLocal("La app no recibió la acción ($envio). Cierra la pantalla y vuelve a abrirla.")
+        }
+    }
+
+    /**
+     * Escribe en la franja de estado sin pasar por JS. Es el único aviso
+     * que no depende del puente — que es justo lo que hace falta cuando
+     * el puente es el que falló.
+     */
+    internal fun avisoLocal(texto: String) {
+        try {
+            estado.visibility = View.VISIBLE
+            estado.text = texto
+        } catch (_: Throwable) {
+        }
     }
 
     private fun emitirCombo(destino: String, proposito: String) {
@@ -268,7 +299,10 @@ class MensajeSheet : AppCompatActivity() {
         // cambiar de propósito, lo que el cliente contestó sigue siendo
         // lo mismo y volver a teclearlo sería absurdo.
         datos.put("valoresJson", MensajeCampos.valores(vivosPrincipales).toString())
-        MensajeSheetPlugin.emitirEvento("msgCombo", datos)
+        val envio = MensajeSheetPlugin.emitirEvento("msgCombo", datos)
+        if (envio != MensajeSheetPlugin.ENVIADO) {
+            avisoLocal("La app no recibió el cambio ($envio). Cierra la pantalla y vuelve a abrirla.")
+        }
     }
 
     private fun emitirTexto(evento: String) {
@@ -281,7 +315,10 @@ class MensajeSheet : AppCompatActivity() {
         datos.put("texto", texto)
         datos.put("destino", destinoSel)
         datos.put("proposito", propositoSel)
-        MensajeSheetPlugin.emitirEvento(evento, datos)
+        val envio = MensajeSheetPlugin.emitirEvento(evento, datos)
+        if (envio != MensajeSheetPlugin.ENVIADO) {
+            avisoLocal("La app no recibió la acción ($envio). El mensaje NO salió. Cópialo antes de cerrar.")
+        }
     }
 
     /**
@@ -309,6 +346,7 @@ class MensajeSheet : AppCompatActivity() {
     override fun onDestroy() {
         if (instanciaAbierta === this) {
             instanciaAbierta = null
+            // Sin vigilar el resultado: la pantalla ya se va.
             MensajeSheetPlugin.emitirEvento("msgCerrada", JSObject())
         }
         super.onDestroy()

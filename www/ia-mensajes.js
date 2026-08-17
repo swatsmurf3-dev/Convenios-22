@@ -559,7 +559,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 16-ago-XIV · v229 · toda pantalla nativa avisa si no llega a abrir';
+const BUILD_IA = 'build 16-ago-XVIII · v233 · envío acotado + Mensajes: se acabaron los avisos invisibles y el texto del cliente anterior';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -905,7 +905,7 @@ window.generarMensajeIAv2 = async function(){
     texto=texto.replace(/^["'\u201C]|["'\u201D]$/g,'').trim();
     if(!texto) throw new Error('Respuesta vacía, intenta de nuevo.');
     if(data.candidates?.[0]?.finishReason==='MAX_TOKENS'){
-      alert('⚠️ El mensaje se cortó por límite de tokens. Revísalo antes de enviar o genera con extensión más corta.');
+      window._iaAvisar('⚠️ El mensaje se cortó por límite de tokens. Revísalo antes de enviar o genera con extensión más corta.');
     }
 
     guardarPrevMsgIA(window._wk, sit.v, texto);
@@ -935,7 +935,7 @@ window.generarMensajeIAv2 = async function(){
     document.getElementById('ia-guardar-msg').textContent='';
   }catch(e){
     console.error(e);
-    alert('❌ No se pudo generar el mensaje: '+e.message);
+    window._iaAvisar('❌ No se pudo generar el mensaje: '+e.message);
   }finally{
     btn.disabled=false; btn.textContent=txtOriginal;
   }
@@ -1185,7 +1185,7 @@ window.generarMensajeIA = async function(){
 
     // Si el modelo se queda sin presupuesto, el texto llega cortado a media frase.
     if(data.candidates?.[0]?.finishReason==='MAX_TOKENS'){
-      alert('⚠️ El mensaje se cortó por límite de tokens. Revísalo y complétalo antes de enviar, o genera de nuevo con una extensión más corta.');
+      window._iaAvisar('⚠️ El mensaje se cortó por límite de tokens. Revísalo y complétalo antes de enviar, o genera de nuevo con una extensión más corta.');
     }
     guardarPrevMsgIA(window._wk, _iaEtapa, texto); // memoria anti-repetición por cliente+etapa
     variedadRegistrarIA('ficha', texto); // memoria GLOBAL de aperturas/cierres (entre clientes)
@@ -1207,7 +1207,7 @@ window.generarMensajeIA = async function(){
     document.getElementById('ia-guardar-msg').textContent='';
   }catch(e){
     console.error(e);
-    alert('❌ No se pudo generar el mensaje: '+e.message);
+    window._iaAvisar('❌ No se pudo generar el mensaje: '+e.message);
   }finally{
     btn.disabled=false; btn.textContent=txtOriginal;
   }
@@ -1216,10 +1216,11 @@ window.generarMensajeIA = async function(){
 window.enviarMensajeIA=function(){
   const c=window.DB[window._wk]; if(!c) return;
   const texto=document.getElementById('ia-preview').value.trim();
-  if(!texto){alert('No hay mensaje para enviar.');return;}
-  const tel=c.telefono.replace(/\D/g,'');
-  const url=`https://wa.me/52${tel}?text=${encodeURIComponent(texto)}`;
-  window.open(url,'_blank');
+  if(!texto){window._iaAvisar('No hay mensaje para enviar.');return;}
+  // String() antes de replace: el teléfono PUEDE faltar, y c.telefono.replace()
+  // sobre undefined reventaba. En la pantalla nativa ese error no lo atrapa
+  // nadie: "Enviar" no hacía nada y no había ningún aviso de por qué.
+  window.abrirWhatsAppTexto(String(c.telefono||''), texto);
   agregarTurnoHistorialIA(claveHistorialIA(window._wk), 'gestor', texto); // memoria de conversación
 };
 

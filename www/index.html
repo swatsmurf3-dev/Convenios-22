@@ -32,6 +32,45 @@
 <script src="vendor/capacitor-local-notifications.js" onerror="window.__VENDOR_404=(window.__VENDOR_404||[]).concat('local-notifications')"></script>
 <script>
 // ═══════════════════════════════════════════════════════════════════
+// AVISO Y WHATSAPP — dos funciones que TIENEN que existir siempre
+// ═══════════════════════════════════════════════════════════════════
+//
+// Se declaran aquí, en el primer bloque, con la versión tonta. El módulo
+// de más abajo las reemplaza por las buenas en cuanto carga. Así los
+// motores (ia-mensajes.js y compañía) pueden llamarlas sin preguntar si
+// existen, y un fallo de carga del módulo no las deja indefinidas.
+//
+// POR QUÉ NO alert() A SECAS: con una Activity nativa encima, el alert
+// del navegador nace en el WebView que quedó debajo. El gestor no lo ve
+// nunca — y peor, alert() BLOQUEA el hilo de JS hasta que alguien
+// confirme un diálogo que nadie puede tocar. Ya obligó a mover la
+// validación de la pantalla Mensaje a _msgValidar(); esto cierra el
+// resto de los avisos, que se quedaron dentro de los motores.
+window._iaAvisar = function(texto){ if(texto) alert(String(texto)); };
+
+// POR QUÉ NO window.open(wa.me): en modo nativo abre una pestaña DENTRO
+// del WebView — invisible, y encima se queda ahí. Es el mismo fallo que
+// ya obligó a existir a abrirWhatsapp() en AjustesSheetPlugin.kt, que es
+// justo el puente que se reusa aquí: sale de ShellNav.activityVisible(),
+// así que funciona desde cualquier pantalla nativa, no solo desde
+// Ajustes. Sin puente (navegador, PWA) cae a window.open, que ahí sí
+// sirve.
+window.abrirWhatsAppTexto = function(telefono, texto){
+  const tel = String(telefono||'').replace(/\D/g,'').slice(-10);
+  if(tel.length < 10){
+    window._iaAvisar('Ese contacto no tiene un teléfono de 10 dígitos: no se puede abrir WhatsApp.');
+    return;
+  }
+  const AJ = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AjustesSheetPlugin;
+  if(AJ && AJ.abrirWhatsapp){
+    AJ.abrirWhatsapp({telefono:'52'+tel, texto:texto||''})
+      .catch(e=>window._iaAvisar('No se pudo abrir WhatsApp: '+((e&&(e.message||e.errorMessage))||'error')));
+    return;
+  }
+  window.open('https://wa.me/52'+tel+'?text='+encodeURIComponent(texto||''),'_blank');
+};
+
+// ═══════════════════════════════════════════════════════════════════
 // PERMISOS NATIVOS — cámara y ubicación
 // Antes de esto, la app pedía cámara con <input capture> y ubicación con
 // navigator.geolocation. Ambas son APIs web puras: dentro de un WebView
@@ -7310,6 +7349,12 @@ function _msgCampoSwitch(clave, etiqueta, idCont, ayuda){
 // ── Estado de la pantalla ──
 let _msgDestino='cliente', _msgProposito='cobrar';
 let _msgTexto='', _msgAviso='', _msgDebug='', _msgGenerando=false;
+// Qué se eligió en "Qué mandar". _msgCampos() se rearma en CADA
+// repintado, y antes devolvía siempre "Escribir con IA": generabas con
+// la plantilla Recordatorio y el chip volvía solo a IA, así que la
+// pantalla mentía sobre de dónde salió el texto y volver a tocar
+// Generar lo pisaba con un mensaje de IA. Vacío = todavía nada elegido.
+let _msgPlantillaSel='';
 let _msgAbierta=false, _msgListenersListos=false;
 
 const _MSG_DESTINOS=[{v:'cliente',l:'Este cliente'},{v:'libre',l:'Un número libre'}];
@@ -7349,7 +7394,7 @@ function _msgCampos(){
       // — con plantilla, los controles de abajo no se usan.
       add({tipo:'chips', clave:'plantilla', etiqueta:'Qué mandar',
            principal:true, opciones:_msgOpcionesPlantilla(),
-           valor: MSG_PLANTILLA_IA,
+           valor: _msgPlantillaSel || MSG_PLANTILLA_IA,
            ayuda:'Con una plantilla, "Generar" solo sustituye los datos del cliente. Se editan en Ajustes → Plantillas de WhatsApp.'});
 
       add(_msgCampoChipsTabla('etapa','Situación', op('etapa'), va('etapa')));
@@ -7434,6 +7479,9 @@ function _msgCampos(){
 function _msgAplicar(v){
   v=v||{};
   const num=x=>(x==null?'':String(x).replace(/\D/g,''));
+  // Se recuerda fuera del switch: es lo único de esta pantalla que no
+  // tiene dónde vivir en el DOM viejo.
+  if(v.plantilla) _msgPlantillaSel=v.plantilla;
 
   if(_msgDestino==='libre'){
     _msgSet('dir-nombre', v.nombre||'');
@@ -7545,7 +7593,7 @@ function _msgEnviarRespuesta(texto){
   }
   tel=tel.replace(/\D/g,'').slice(-10);
   if(tel.length<10){ _msgAviso='No hay un teléfono de 10 dígitos para enviar.'; window._msgActualizar(); return; }
-  window.open(`https://wa.me/52${tel}?text=${encodeURIComponent(texto)}`,'_blank');
+  window.abrirWhatsAppTexto(tel, texto);
 }
 
 /** Contexto: a quién le va a llegar esto, en una línea. */
@@ -7584,6 +7632,24 @@ window._msgActualizar=function(){
   const MS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.MensajeSheetPlugin;
   if(!MS || !_msgAbierta) return;
   MS.actualizarMensaje(_msgContrato());
+};
+
+/**
+ * AVISO DE LOS MOTORES, AHORA VISIBLE.
+ *
+ * Los generadores avisaban con alert(): "el mensaje se cortó por límite
+ * de tokens", "no se pudo generar". Con la pantalla Mensaje encima eso
+ * no se ve nunca. El caso peor era el corte: el texto salía cortado a
+ * media frase y el único aviso era invisible, así que se mandaba así.
+ *
+ * Con la pantalla abierta el aviso se pinta como estado, que es el mismo
+ * camino que ya usa _msgValidar(). Fuera de ella (navegador, PWA, o los
+ * paneles viejos del HTML) sigue siendo alert, que ahí sí se ve.
+ */
+window._iaAvisar = function(texto){
+  const t = String(texto||''); if(!t) return;
+  if(_msgAbierta){ _msgAviso = t; window._msgActualizar(); return; }
+  alert(t);
 };
 
 /**
@@ -7669,6 +7735,23 @@ function _msgTextoPlantilla(clave){
 async function _msgGenerar(valores){
   const salida=_MSG_SALIDA[_msgCombo()];
 
+  // ═══ EL TEXTAREA COMPARTIDO SE LIMPIA ANTES DE NADA ═══
+  //
+  // El resultado no vuelve por el puente: viaja por el <textarea> del
+  // HTML viejo, y los cinco motores lo escriben SOLO si todo sale bien —
+  // el error lo atrapan ellos por dentro. Sin esta limpieza, un fallo
+  // dejaba ahí el mensaje del cliente ANTERIOR, y _msgGenerar lo leía y
+  // lo presentaba como recién generado, con su línea de diagnóstico y
+  // todo. Tocar Enviar mandaba el mensaje de otra persona, con su nombre
+  // y su monto, a este cliente.
+  //
+  // Vacío = no se generó nada. Es la única forma de distinguirlo.
+  if(salida && salida.preview) _msgSet(salida.preview, '');
+  if(salida && salida.debug){
+    const d=document.getElementById(salida.debug); if(d) d.textContent='';
+  }
+  _msgTexto=''; _msgDebug='';
+
   // Plantilla elegida: no hay nada que generar, solo que sustituir. Se
   // deja el texto donde lo dejaría la IA, así enviar y guardar siguen
   // funcionando sin saber de dónde salió.
@@ -7712,8 +7795,11 @@ async function _msgGenerar(valores){
     if(panelPrevio && window.setPanelIAv2) window.setPanelIAv2(false);
     await window[salida.generar]();
     const nuevo=_msgVal(salida.preview);
+    // Si el motor ya dijo por qué falló (vía _iaAvisar), ese motivo manda:
+    // "no devolvió texto" no le sirve a nadie cuando el motivo real era
+    // que se agotó la cuota o que no había señal.
     if(nuevo) _msgTexto=nuevo;
-    else _msgAviso='El generador no devolvió texto. Revisa la señal y vuelve a intentar.';
+    else if(!_msgAviso) _msgAviso='El generador no devolvió texto. Revisa la señal y vuelve a intentar.';
     const dbg=salida.debug?document.getElementById(salida.debug):null;
     _msgDebug=dbg?(dbg.textContent||''):'';
   }catch(e){
@@ -7749,6 +7835,7 @@ function _msgAbrirNativa(destino, proposito){
       const validos=(_MSG_PROPOSITOS[_msgDestino]||[]).map(p=>p.v);
       if(validos.indexOf(_msgProposito)===-1) _msgProposito=validos[0]||'cobrar';
       _msgTexto=''; _msgAviso=''; _msgDebug='';
+      _msgPlantillaSel='';   // otra combinación, otra decisión
       window._msgActualizar();
     });
 
@@ -7770,6 +7857,11 @@ function _msgAbrirNativa(destino, proposito){
       _msgTexto=texto;
       if(salida.enviar && typeof window[salida.enviar]==='function') window[salida.enviar]();
       else _msgEnviarRespuesta(texto);
+      // enviarMensajeDirecto() llama a limpiarFormDirecto(), que vacía
+      // nombre y teléfono en el DOM. Sin este repintado la pantalla
+      // nativa seguía enseñando los datos del anterior y al generar de
+      // nuevo se los volvía a escribir encima.
+      window._msgActualizar();
     });
 
     MS.addListener('msgGuardar', d=>{
