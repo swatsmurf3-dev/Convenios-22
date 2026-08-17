@@ -74,9 +74,22 @@
             android:textColor="@color/cau_on_surface_muted" />
     </LinearLayout>
 
+    <!--
+      OJO CON EL ALTO: wrap_content, NO 0dp.
+
+      El padre es un LinearLayout de wrap_content, y ahí `layout_weight`
+      no tiene espacio sobrante que repartir: con 0dp esta vista mide
+      CERO y la lista de zonas sale invisible. Con wrap_content mide su
+      contenido, y cuando la hoja topa con el alto máximo de la pantalla
+      el peso hace que sea ESTA la que encoge y desplaza — que es justo
+      lo que se quiere, para que los botones de abajo no se caigan fuera.
+
+      Es el mismo error del peso que ya se documentó con la barra de
+      avance, en el otro eje.
+    -->
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
-        android:layout_height="0dp"
+        android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
         android:layout_weight="1"
         android:scrollbars="none">

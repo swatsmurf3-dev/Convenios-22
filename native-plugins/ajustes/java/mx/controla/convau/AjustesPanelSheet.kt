@@ -303,8 +303,25 @@ class AjustesPanelSheet : AppCompatActivity() {
         val visible = relevoClave.isNotBlank() &&
             y > (relevoDesde * resources.displayMetrics.density).toInt()
         val quiero = if (visible) View.VISIBLE else View.GONE
-        if (v.visibility != quiero) v.visibility = quiero
+        if (v.visibility == quiero) return
+        v.visibility = quiero
+
+        // El relevo flota ENCIMA del contenido, así que al aparecer tapa
+        // los últimos ~90dp — donde justamente vive "Reiniciar avance de
+        // hoy". Se le añade ese hueco al final del scroll mientras está
+        // visible, y se le quita al ocultarse. Sin esto hay un botón que
+        // existe y no se puede tocar, que es peor que no tenerlo.
+        val scroll = findViewById<androidx.core.widget.NestedScrollView>(R.id.ajPanelScroll)
+        val base = dp(28f)
+        scroll?.setPadding(
+            scroll.paddingLeft,
+            scroll.paddingTop,
+            scroll.paddingRight,
+            if (visible) base + dp(90f) else base
+        )
     }
+
+    private fun dp(v: Float): Int = (v * resources.displayMetrics.density).toInt()
 
     /**
      * HOJA DE ZONAS. Se intercepta aquí, como el selector de archivos:

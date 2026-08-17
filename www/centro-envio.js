@@ -35,7 +35,6 @@ let _smsOrden = [];              // orden de envío (fbKeys con mensaje generado
 let _smsAbiertoK = null;         // fbKey del último WhatsApp abierto y aún no marcado
 let _smsFiltroZonas = [];        // [] = todas; multi-selección, se resetea al abrir
 let _smsEtapaPanel = 'eligiendo'; // eligiendo · mandando · resumen
-let _smsEditando = '';           // clave del cliente cuya tarjeta está en modo corrección
 let _smsHoras = {};              // clave -> "14:32" del envío
 let _smsQuienAbierto = false;    // acordeón "Quién escribe"
 let _smsComoAbierto = false;     // acordeón "Cómo suena"
@@ -851,7 +850,6 @@ function _smsIngerir(v){
     for(const c of _smsVisibles()) _smsSeleccion.delete(c._k);
     for(const k of v.clientes) _smsSeleccion.add(k);
   }
-  if(typeof v.zona === 'string')      _smsFiltroZonas = v.zona ? [v.zona] : [];
   if(typeof v.fuente === 'string' && v.fuente)       _smsFuente = v.fuente;
   if(typeof v.etapa === 'string' && v.etapa)         _smsEtapa = v.etapa;
   if(typeof v.tono === 'string' && v.tono)           _smsTono = v.tono;
@@ -957,6 +955,54 @@ function _smsOrdenarCola(claves){
 }
 
 function _smsEsRuta(k){ return window.estadoCliente(window.DB[k] || {}) === 'ruta'; }
+
+/**
+ * QUIÉN ESTÁ EN TURNO Y QUÉ DICE SU BOTÓN.
+ *
+ * No basta con "el primero de la cola". Después de abrir WhatsApp, ese
+ * cliente sigue SIN marcar —la app no puede saber si de verdad le diste
+ * a enviar allá dentro— así que seguiría siendo el primero, y la tarjeta
+ * volvería a decir "Mandar a Kenia" con Kenia ya mandada. El siguiente
+ * toque marcaba a Kenia y abría WhatsApp con OTRA persona, mientras el
+ * botón seguía diciendo Kenia. Un botón que manda a alguien distinto de
+ * lo que dice es lo peor que puede pasar en esta pantalla.
+ *
+ * Así que el turno lo manda `_smsAbiertoK` mientras esté pendiente de
+ * confirmar, y el rótulo dice lo que el toque va a hacer de verdad.
+ */
+function _smsTurno(){
+  const pendienteConfirmar = _smsAbiertoK &&
+    !_smsEnviados.has(_smsAbiertoK) &&
+    !_smsNecesitaRevision(_smsAbiertoK) &&
+    _smsEnCola().indexOf(_smsAbiertoK) >= 0;
+
+  // DOS RÓTULOS, no uno. En la tarjeta el nombre ya está escrito arriba,
+  // así que el botón va corto: repetirlo lo parte en tres renglones
+  // porque comparte ancho con Guardar. En el relevo el nombre NO se ve
+  // —la tarjeta quedó arriba, ése es el punto— así que ahí va completo.
+  //
+  // Y nada de cortar por el primer espacio: los nombres vienen en dos
+  // órdenes en la misma cartera, así que a unos les tocaría el nombre de
+  // pila y a otros el apellido. "Mandar a YANEZ" no es un rótulo.
+  if(pendienteConfirmar){
+    const sig = _smsProximo(_smsAbiertoK);
+    const nom = sig ? ((window.DB[sig]||{}).nombre || '') : '';
+    return {
+      k:_smsAbiertoK, abierto:true, insignia:'WhatsApp abierto',
+      texto: 'Ya lo mandé',
+      textoLargo: sig ? `Ya lo mandé · sigue ${nom}` : 'Ya lo mandé'
+    };
+  }
+  const k = _smsProximo(null);
+  if(!k) return null;
+  const c = window.DB[k] || {};
+  return {
+    k, abierto:false,
+    insignia: _smsEsRuta(k) ? 'En turno · Ruta, sin cobro' : 'En turno',
+    texto: 'Mandar',
+    textoLargo: 'Mandar a ' + (c.nombre || '')
+  };
+}
 
 function _smsSaldo(k){
   const c = window.DB[k] || {};
@@ -1112,33 +1158,35 @@ window._smsCamposNativos = function(){
   campos.push({tipo:'boton', clave:'smsAbrirLista', texto:'Cambiar la selección',
     estilo:'secundario'});
 
-  const enTurno = _smsProximo(null);
-  const editando = _smsEditando && _smsEditando === enTurno;
+  const turno = _smsTurno();
 
-  if(enTurno){
-    const c = window.DB[enTurno] || {};
-    const ruta = _smsEsRuta(enTurno);
+  if(turno){
+    const c = window.DB[turno.k] || {};
+    const ruta = _smsEsRuta(turno.k);
     campos.push({tipo:'mensajes', clave:'previa', accionMarcar:'smsMarcar',
       items:[{
-        v:enTurno,
+        v:turno.k,
         l:c.nombre || '(sin nombre)',
         sub:(c.telefono || 'sin teléfono') + ' · ' + (c.zona || 'Sin zona'),
-        texto:_smsMensajes[enTurno] || '',
-        estado: ruta ? 'pendiente' : 'actual',
-        insignia: ruta ? 'En turno · Ruta, sin cobro' : 'En turno',
-        monto: ruta ? '' : _smsMonto(enTurno),
+        texto:_smsMensajes[turno.k] || '',
+        estado: turno.abierto ? 'actual' : (ruta ? 'pendiente' : 'actual'),
+        insignia: turno.insignia,
+        monto: ruta ? '' : _smsMonto(turno.k),
         montoTono:'primario',
-        acciones: editando
-          ? [{clave:'smsGuardar', texto:'Guardar', estilo:'secundario'},
-             {clave:'smsEnviar',  texto:'Mandar',  estilo:'primario'}]
-          : [{clave:'smsEnviar',  texto:'Mandar a ' + (c.nombre||'').split(' ')[0], estilo:'primario'}],
-        pie: editando ? 'Mandar guarda lo escrito' : 'Toca el texto para corregirlo'
+        // Guardar y Mandar siempre juntos, como quedó decidido: la caja
+        // de texto es editable en sitio y no hay un "modo corrección"
+        // que entrar y salir. Mandar guarda lo escrito porque el texto
+        // viaja dentro del mismo evento.
+        acciones:[
+          {clave:'smsGuardar', texto:'Guardar', estilo:'secundario'},
+          {clave:'smsEnviar',  texto:turno.texto, estilo:'primario'}
+        ],
+        pie:'Mandar guarda lo escrito'
       }]});
-    // El relevo repite ese mismo Mandar abajo cuando la tarjeta ya se fue
-    // hacia arriba al desplazar. Lo pinta AjustesPanelSheet, fuera del
-    // scroll; aquí solo se declara.
-    campos.push({tipo:'relevo', clave:'smsEnviar', desde:230,
-      texto:'Mandar a ' + (c.nombre || '')});
+    // El relevo es el MISMO botón, repetido donde está el pulgar. Su
+    // rótulo sale del mismo sitio: si dijera otra cosa serían dos botones
+    // distintos que hacen lo mismo, que es peor que no tener el segundo.
+    campos.push({tipo:'relevo', clave:'smsEnviar', desde:230, texto:turno.textoLargo});
   }
 
   // ── Los que necesitan tu mano, fuera de la cola ──
@@ -1163,7 +1211,7 @@ window._smsCamposNativos = function(){
   }
 
   // ── La cola, en renglones ──
-  const resto = cola.filter(k=>!_smsEnviados.has(k) && k !== enTurno &&
+  const resto = cola.filter(k=>!_smsEnviados.has(k) && k !== (turno && turno.k) &&
                                porRevisar.indexOf(k) < 0);
   const cobro = resto.filter(k=>!_smsEsRuta(k));
   const ruta  = resto.filter(_smsEsRuta);
@@ -1195,7 +1243,7 @@ window._smsCamposNativos = function(){
       })});
   }
 
-  if(!enTurno && !porRevisar.length){
+  if(!turno && !porRevisar.length){
     campos.push({tipo:'boton', clave:'smsVerResumen', estilo:'primario',
       texto:'Ver el resumen del día'});
   }
@@ -1285,7 +1333,6 @@ window._smsPrepararNativo = function(){
   // Con mensajes generados se entra a MANDAR, no a elegir: el gestor
   // vuelve al panel a seguir la cola, no a rehacer la selección.
   _smsEtapaPanel = Object.keys(_smsMensajes).length ? 'mandando' : 'eligiendo';
-  _smsEditando = '';
   _smsQuienAbierto = false;
   _smsComoAbierto = false;
   _smsEnviadosAbierto = false;
@@ -1293,6 +1340,15 @@ window._smsPrepararNativo = function(){
 
 // ── Acciones ─────────────────────────────────────────────────────
 window._smsAccionNativa = function(clave, valor, v){
+  // Se mira ANTES de ingerir: después, el texto corregido ya entró y no
+  // hay forma de saber si esta tarjeta venía del grupo de revisar o era
+  // la del cliente en turno. Sin esto, tocar "Guardar" en la tarjeta en
+  // turno lo mandaba al final de la cola — castigando al gestor por
+  // corregir una coma.
+  const veniaEnRevisar = (clave === 'smsGuardar' && valor)
+    ? (_smsEstado[valor] === 'error' || _smsNecesitaRevision(valor))
+    : false;
+
   _smsIngerir(v);
 
   switch(clave){
@@ -1349,9 +1405,10 @@ window._smsAccionNativa = function(clave, valor, v){
     // FINAL de la cola, no al frente: ya se le dedicó tiempo, y colarlo
     // delante retrasaría a los que llevan esperando su turno.
     case 'smsGuardar':
-      _smsEditando = '';
-      if(valor && !_smsNecesitaRevision(valor) && _smsMensajes[valor]){
+      if(veniaEnRevisar && !_smsNecesitaRevision(valor) && _smsMensajes[valor]){
         _smsEstado[valor] = 'pendiente';
+        // Al final de la cola, no al frente: ya se le dedicó tiempo, y
+        // colarlo delante retrasaría a los que llevan esperando turno.
         _smsOrden = _smsOrden.filter(k=>k!==valor).concat([valor]);
       }
       _smsGuardarProgreso();
@@ -1398,7 +1455,12 @@ async function _smsGenerarNativo(){
     return;
   }
 
-  const seleccionados = _smsOrdenListado().filter(k=>_smsSeleccion.has(k));
+  // Base: lo que se ve cuando estás eligiendo (el filtro de zonas manda
+  // ahí), pero la jornada COMPLETA cuando estás mandando — desde ahí el
+  // botón dice "Generar los 10 que faltan" contando toda la selección, y
+  // generar menos de los que anuncia es mentir.
+  const base = _smsEtapaPanel === 'mandando' ? _smsPendientesHoy() : _smsVisibles();
+  const seleccionados = base.map(c=>c._k).filter(k=>_smsSeleccion.has(k));
   if(!seleccionados.length){
     window._ajRepintarPanel('Selecciona al menos un cliente.', 'error');
     return;

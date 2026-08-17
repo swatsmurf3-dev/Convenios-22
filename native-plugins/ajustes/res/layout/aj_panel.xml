@@ -116,6 +116,8 @@
             android:layout_height="56dp"
             android:layout_weight="1"
             android:backgroundTint="@color/cau_primary"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:textAllCaps="false"
             android:textColor="@color/cau_on_primary"
             app:cornerRadius="12dp" />
