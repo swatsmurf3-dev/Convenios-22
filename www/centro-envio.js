@@ -35,6 +35,7 @@ let _smsOrden = [];              // orden de envío (fbKeys con mensaje generado
 let _smsAbiertoK = null;         // fbKey del último WhatsApp abierto y aún no marcado
 let _smsFiltroZona = '';         // '' = todas las zonas; se resetea cada vez que se abre el panel
 let _smsGenerando = false;       // hay una tanda de generación corriendo
+let _smsTandaId = 0;             // sube al abrir el panel: invalida la tanda anterior
 let _smsListaAbierta = true;     // la lista de selección está desplegada
 
 // ── Cuántas tarjetas se pintan a la vez ──
@@ -85,10 +86,15 @@ function _smsCargarProgreso(){
     const raw=localStorage.getItem(hoy);
     if(!raw) return false;
     const d=JSON.parse(raw);
-    _smsSeleccion=new Set(d.seleccion||[]);
-    _smsMensajes=d.mensajes||{};
-    _smsEstado=d.estado||{};
-    _smsEnviados=new Set(d.enviados||[]);
+    // MEMORIA GANA SOBRE DISCO en lo que ya está generado. En un
+    // arranque limpio la memoria está vacía y manda el disco, que es lo
+    // normal. Pero si el panel se reabre con una tanda a medias, el
+    // disco puede ir por detrás: reemplazar en vez de fundir borraba
+    // mensajes ya generados que todavía no se habían guardado.
+    _smsMensajes=Object.assign({}, d.mensajes||{}, _smsMensajes);
+    _smsEstado=Object.assign({}, d.estado||{}, _smsEstado);
+    _smsSeleccion=_smsSeleccion.size ? _smsSeleccion : new Set(d.seleccion||[]);
+    _smsEnviados=new Set([...(d.enviados||[]), ..._smsEnviados]);
     _smsOrden=d.orden||[];
     _smsAbiertoK=d.abiertoK||null;
     _smsEtapa=d.etapa||'visita';
@@ -100,10 +106,30 @@ function _smsCargarProgreso(){
   }catch(e){ console.warn('No se pudo leer el avance de envío:', e); return false; }
 }
 
-// Misma definición de grupos que usa renderHoy (pendientes de hoy + ruta de hoy +
-// vencidos de otros días, todos sin cobrar hoy). Solo lectura: no toca renderHoy.
-// Cada cliente devuelto lleva _smsOrigen ('pendiente'|'ruta'|'vencido') solo para
-// mostrar la etiqueta en el panel; no se guarda en Firebase ni se usa fuera de aquí.
+/**
+ * SOLO LOS DE HOY. Pendientes de hoy + ruta de hoy, sin cobrar hoy.
+ *
+ * ═══ LOS VENCIDOS DE OTROS DÍAS SE QUITARON (17-ago-2026) ═══
+ *
+ * Antes esta lista copiaba los tres grupos de renderHoy, incluidos los
+ * vencidos de cualquier otro día. En una cartera de 300 clientes eso da
+ * 119 personas en una sola tanda — se vio en campo. Y no es un problema
+ * de tamaño nada más:
+ *
+ *  · 119 llamadas seguidas a la IA son diez o veinte minutos de pantalla
+ *    y una parte choca con el límite por minuto, que además es
+ *    compartido entre los tres gestores.
+ *  · Mandar 119 mensajes de cobro de un jalón no es trabajar una ruta.
+ *    El día de pago es la razón legítima para escribirle a alguien; un
+ *    barrido de todo el que deba algo, no.
+ *  · Un vencido de otro día se atiende en su visita o desde su ficha,
+ *    donde el gestor lo ve y decide uno por uno.
+ *
+ * La lista sigue siendo la jornada: quién te toca hoy.
+ *
+ * Cada cliente devuelto lleva _smsOrigen ('pendiente'|'ruta') solo para
+ * la etiqueta del panel; no se guarda en Firebase ni se usa fuera de aquí.
+ */
 function _smsPendientesHoy(){
   const ahora=new Date();
   const dowHoy=ahora.getDay();
@@ -120,20 +146,12 @@ function _smsPendientesHoy(){
     return DIAS_MAP[c.diaPago]===dowHoy;
   });
 
+  // El !cobradoHoy: a quien te pagó en la mano esta mañana no se le
+  // manda "tiene un pago pendiente" tres horas después.
   const pendientes=clientesHoy.filter(c=>!cobradoHoy(c)&&window.estadoCliente(c)!=='ruta').map(c=>({...c,_smsOrigen:'pendiente'}));
   const rutas=clientesHoy.filter(c=>window.estadoCliente(c)==='ruta'&&!cobradoHoy(c)).map(c=>({...c,_smsOrigen:'ruta'}));
-  // El !cobradoHoy es la ÚNICA diferencia deliberada con renderHoy, y es
-  // por lo que hace cada pantalla: allá los vencidos solo se muestran,
-  // aquí se les manda un mensaje de cobro. Un vencido de otro día al que
-  // le cobraste esta mañana sigue saliendo 'vencido' —le faltan cuotas—
-  // y sin este filtro recibía "tiene un pago pendiente" horas después de
-  // pagarte en la mano.
-  const vencidos=lista.filter(c=>{
-    const e=window.estadoCliente(c);
-    return e==='vencido' && DIAS_MAP[c.diaPago]!==dowHoy && !cobradoHoy(c);
-  }).map(c=>({...c,_smsOrigen:'vencido'}));
 
-  return [...pendientes, ...rutas, ...vencidos];
+  return [...pendientes, ...rutas];
 }
 
 window.renderSmsPanel = function(){
@@ -192,8 +210,8 @@ function _smsRenderLista(){
     empty.textContent = _smsFiltroZona ? 'Ningún cliente pendiente de hoy en esa zona.' : 'No hay clientes pendientes de cobro hoy.';
   } else {
     empty.style.display='none';
-    const ORIGEN_LABEL={pendiente:'📋 Hoy', ruta:'🏍️ Ruta', vencido:'⚠️ Vencido'};
-    const ORIGEN_COLOR={pendiente:'var(--muted)', ruta:'var(--blue)', vencido:'var(--red)'};
+    const ORIGEN_LABEL={pendiente:'📋 Hoy', ruta:'🏍️ Ruta'};
+    const ORIGEN_COLOR={pendiente:'var(--muted)', ruta:'var(--blue)'};
     cont.innerHTML = lista.map(c=>{
       const pendientes=c.numeroPagos-(c.pagosRealizados||0);
       const saldo=window.fmt(Math.max(0,pendientes*c.cuotaSemanal));
@@ -317,17 +335,21 @@ async function _smsGenerarUnoIA(c){
   try{
     const ctrl=new AbortController();
     const reloj=setTimeout(()=>ctrl.abort(), 12000);
-    const resS=await fetch(ARMAR_PROMPT_URL, {
-      method:'POST', headers:{'Content-Type':'application/json'}, signal:ctrl.signal,
-      body: JSON.stringify({
-        tipo:'sms',
-        cliente: c,
-        opciones:{ etapa:_smsEtapa, tono:_smsTono, extension:_smsExtension,
-                   nombreGestor, firmaTel:firmaTelLinea }
-      })
-    });
-    clearTimeout(reloj);
-    const js=await resS.json();
+    let js;
+    try{
+      const resS=await fetch(ARMAR_PROMPT_URL, {
+        method:'POST', headers:{'Content-Type':'application/json'}, signal:ctrl.signal,
+        body: JSON.stringify({
+          tipo:'sms',
+          cliente: c,
+          opciones:{ etapa:_smsEtapa, tono:_smsTono, extension:_smsExtension,
+                     nombreGestor, firmaTel:firmaTelLinea }
+        })
+      });
+      js=await resS.json();
+    } finally {
+      clearTimeout(reloj);   // en finally: si el fetch revienta, el temporizador quedaba vivo
+    }
     if(js && js.gemini && !js.gemini.error){ data=js.gemini; viaServidor=true; }
     else if(js && js.gemini && js.gemini.error) lastErr=js.gemini.error;
     else if(js && js.error) lastErr=js.error;
@@ -342,12 +364,26 @@ async function _smsGenerarUnoIA(c){
       const genCfg = esGemini3
         ? {maxOutputTokens:3000,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingLevel:'MINIMAL'}}
         : {maxOutputTokens:1200,temperature:0.85,topP:0.9,topK:40,thinkingConfig:{thinkingBudget:0}};
-      const res=await fetch(
-        GEMINI_PROXY_URL,
-        {method:'POST', headers:{'Content-Type':'application/json'},
-         body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{parts:[{text:userPrompt}]}], generationConfig:genCfg})}
-      );
-      const json=await res.json();
+      // ═══ RELOJ, QUE ANTES NO ESTABA ═══
+      // La llamada al servidor sí tenía tope de 12 s; estas dos NO tenían
+      // ninguno. Y son justo las que se usan cuando el servidor ya falló,
+      // o sea cuando la red ya está mal: un socket colgado en LTE se
+      // queda esperando minutos, y como el bucle las espera con await,
+      // TODA la tanda se detenía en ese cliente. Eso es "llega un punto
+      // en que deja de generar": no se acabó nada, se quedó esperando.
+      const ctrlM=new AbortController();
+      const relojM=setTimeout(()=>ctrlM.abort(), 20000);
+      let json;
+      try{
+        const res=await fetch(
+          GEMINI_PROXY_URL,
+          {method:'POST', headers:{'Content-Type':'application/json'}, signal:ctrlM.signal,
+           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{parts:[{text:userPrompt}]}], generationConfig:genCfg})}
+        );
+        json=await res.json();
+      } finally {
+        clearTimeout(relojM);
+      }
       if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }
       data=json; break;
     }catch(e){ lastErr={message:String(e)}; continue; }
@@ -630,7 +666,7 @@ window.smsExportarCSV = async function(){
 // siendo la única que hay, y la regla del proyecto es no quitar el HTML
 // de una pantalla hasta que su versión nativa aguante una semana de campo.
 
-const _SMS_ORIGEN_ETIQUETA = {pendiente:'Hoy', ruta:'Ruta', vencido:'Vencido'};
+const _SMS_ORIGEN_ETIQUETA = {pendiente:'Hoy', ruta:'Ruta'};
 
 // La plantilla en modo nativo no puede leerse de un <textarea>: vive
 // aquí y viaja en valoresJson como cualquier otro campo del esquema.
@@ -895,9 +931,21 @@ window._smsCamposNativos = function(){
     // Plegada. Sesenta filas de selección son 303 vistas que se rehacen
     // en cada toque, y el trabajo de elegir ya se hizo: se colapsan a una
     // cifra con la puerta para volver.
-    const marcados = _smsPendientesHoy().filter(c=>_smsSeleccion.has(c._k)).length;
+    const elegidos = _smsPendientesHoy().filter(c=>_smsSeleccion.has(c._k));
     campos.push({tipo:'dato', etiqueta:'Clientes elegidos',
-      valor: marcados + ' de ' + todos.length});
+      valor: elegidos.length + ' de ' + todos.length});
+
+    // ── Tanda a medias: continuar sin volver a la lista ──
+    // Si una generación se cortó, lo que hace falta es un botón para
+    // seguir, no desplegar otra vez 119 renglones para llegar al mismo
+    // sitio. Genera SOLO los que faltan (ver _smsGenerarNativo).
+    const faltan = elegidos.filter(c=>!_smsMensajes[c._k]).length;
+    if(faltan){
+      campos.push({tipo:'dato', etiqueta:'Sin mensaje todavía', valor:String(faltan)});
+      campos.push({tipo:'boton', clave:'smsGenerar', estilo:'primario',
+        texto: faltan===1 ? 'Generar el que falta' : `Generar los ${faltan} que faltan`});
+    }
+
     campos.push({tipo:'boton', clave:'smsAbrirLista', texto:'Cambiar la selección',
       estilo:'secundario'});
   }
@@ -970,7 +1018,22 @@ window._smsCamposNativos = function(){
 /** Estado inicial al abrir el panel: mismo arranque que renderSmsPanel,
  *  sin la parte que pinta el HTML. */
 window._smsPrepararNativo = function(){
-  const hayProgreso = _smsCargarProgreso();
+  // Cualquier tanda anterior queda invalidada: si el gestor cerró el
+  // panel a media generación, ese bucle se detiene en su próxima vuelta
+  // en vez de seguir escribiendo debajo de un estado ya reiniciado.
+  _smsTandaId++;
+  _smsGenerando = false;
+
+  // _smsCargarProgreso PISA el estado de memoria con lo que haya en
+  // disco. Si la tanda anterior se cortó antes de guardar, en disco no
+  // había mensajes y aquí se borraba la selección de 119 clientes que
+  // seguía viva en memoria — de ahí el "Clientes elegidos 0 de 119"
+  // mientras el contador seguía cantando. Ahora lo de memoria cuenta
+  // como avance igual que lo de disco.
+  const habiaEnMemoria = Object.keys(_smsMensajes).length > 0 || _smsSeleccion.size > 0;
+  const habiaEnDisco = _smsCargarProgreso();
+  const hayProgreso = habiaEnDisco || habiaEnMemoria;
+
   if(!hayProgreso){
     _smsSeleccion = new Set();
     _smsMensajes = {};
@@ -982,7 +1045,9 @@ window._smsPrepararNativo = function(){
   _smsFiltroZona = '';   // igual que en HTML: abre siempre en "todas"
   // Con avance guardado se vuelve a MANDAR, no a elegir: la lista de
   // selección arranca plegada y el panel abre directo en la cola.
-  _smsListaAbierta = !hayProgreso;
+  // Pero si no hay ni un mensaje todavía, se abre a ELEGIR aunque haya
+  // selección guardada: sin mensajes no hay nada que mandar.
+  _smsListaAbierta = Object.keys(_smsMensajes).length === 0;
 };
 
 // ── Acciones ─────────────────────────────────────────────────────
@@ -1046,17 +1111,34 @@ async function _smsGenerarNativo(){
     return;
   }
 
+  // ═══ REANUDAR EN VEZ DE EMPEZAR DE CERO ═══
+  // Si una tanda anterior se cortó a la mitad, volver a tocar Generar
+  // rehacía los que ya estaban: otra vez el tiempo y otra vez la cuota.
+  // Si faltan algunos, se generan SOLO esos. Si ya están todos, es que
+  // el gestor quiere rehacerlos a propósito, y entonces sí van todos.
+  const faltan = seleccionados.filter(k=>!_smsMensajes[k]);
+  const objetivo = faltan.length ? faltan : seleccionados;
+
   _smsGenerando = true;
   try{
-    await _smsGenerarTanda(seleccionados, plantilla);
+    await _smsGenerarTanda(objetivo, plantilla);
   } finally {
     _smsGenerando = false;
   }
 }
 
 async function _smsGenerarTanda(seleccionados, plantilla){
-  let ok = 0, fallidos = 0, motivo = '';
+  const miTanda = _smsTandaId;
+  let ok = 0, fallidos = 0, motivo = '', seguidos429 = 0;
+
   for(const k of seleccionados){
+    // ═══ TANDA ZOMBI ═══
+    // Reabrir el panel ya no deja corriendo el bucle anterior. Antes
+    // seguía vivo escribiendo en _smsMensajes mientras _smsPrepararNativo
+    // reiniciaba el estado por debajo: el contador cantaba "Generando 70
+    // de 119" sobre un panel que decía "Clientes elegidos 0 de 119".
+    if(miTanda !== _smsTandaId) return;
+
     const c = window.DB[k];
     if(!c) continue;
     // Avance sin repintar: si se repintara el panel entero en cada
@@ -1069,6 +1151,7 @@ async function _smsGenerarTanda(seleccionados, plantilla){
         : _smsAplicarPlantilla(plantilla, c);
       _smsEstado[k] = 'pendiente';
       ok++;
+      seguidos429 = 0;
     }catch(e){
       console.error('[ConvAU envío] no se pudo generar para', c.nombre, e);
       _smsMensajes[k] = '';
@@ -1077,7 +1160,22 @@ async function _smsGenerarTanda(seleccionados, plantilla){
       // Se guarda el PRIMER motivo. "N fallaron" sin decir por qué no
       // sirve: el gestor no sabe si esperar, escribir a mano o avisar.
       if(!motivo) motivo = String((e && (e.message || e.code)) || 'error');
+
+      // Freno cuando la cuota dice que no. Sin esto, 119 clientes son
+      // 119 llamadas seguidas contra un límite por minuto: en cuanto
+      // aparece el primer 429 fallan todas las demás en cadena.
+      if(/429|quota|RESOURCE_EXHAUSTED|exhaust/i.test(motivo)){
+        seguidos429++;
+        await new Promise(r=>setTimeout(r, Math.min(2000*seguidos429, 10000)));
+      }
     }
+
+    // ═══ SE GUARDA CADA MENSAJE, NO AL FINAL ═══
+    // Antes el único guardado estaba después del bucle. Una tanda de 119
+    // que se detuviera en el 70 perdía los 70: en disco seguía la foto de
+    // ANTES de generar. Con esto, lo generado ya está a salvo aunque
+    // Android mate la pestaña a media tanda.
+    _smsGuardarProgreso();
   }
 
   // Orden de envío = el del listado de hoy SIN filtro de zona.
