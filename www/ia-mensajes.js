@@ -565,7 +565,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 26-ago-IV · v256 · un parrafo por parte · ejemplos y selector alineados';
+const BUILD_IA = 'build 26-ago-VI · v258 · sin inventos · respaldo vivo · salidas anchas cerradas';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -1225,7 +1225,7 @@ const ALTA_CAMPOS = [
  * con mensaje amigable, igual que antes.
  */
 async function _analizarImagenAlta(b64, mimeType){
-  const MODELOS=['gemini-3.1-flash-lite','gemini-2.5-flash'];
+  const MODELOS=['gemini-3.1-flash-lite','gemini-3.1-flash'];
   let data=null, lastErr=null;
   for(const modelo of MODELOS){
     try{

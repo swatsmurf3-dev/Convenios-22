@@ -105,7 +105,7 @@ window.escanearPaxDir = async function(inputEl){
       r.readAsDataURL(file);
     });
 
-    const MODELOS=['gemini-3.1-flash-lite','gemini-2.5-flash'];
+    const MODELOS=['gemini-3.1-flash-lite','gemini-3.1-flash'];
     let data=null, lastErr=null;
     for(const modelo of MODELOS){
       try{
@@ -258,7 +258,7 @@ window.escanearSistemaDir = async function(inputEl){
       r.readAsDataURL(file);
     });
 
-    const MODELOS=['gemini-3.1-flash-lite','gemini-2.5-flash'];
+    const MODELOS=['gemini-3.1-flash-lite','gemini-3.1-flash'];
     let data=null, lastErr=null;
     for(const modelo of MODELOS){
       try{
@@ -432,7 +432,7 @@ window.importarChatDir = async function(inputEl){
       imagenes.push({inline_data:{mime_type:f.type||'image/jpeg', data:b64}});
     }
 
-    const MODELOS=['gemini-3.1-flash-lite','gemini-2.5-flash'];
+    const MODELOS=['gemini-3.1-flash-lite','gemini-3.1-flash'];
     let data=null, lastErr=null;
     for(const modelo of MODELOS){
       try{

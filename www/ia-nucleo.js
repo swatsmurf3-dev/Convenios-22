@@ -61,7 +61,7 @@ import { aislarContenidoNoConfiable } from './ia-guardrail.js';
 // respaldo es añadir un nombre a este arreglo — una línea, y va por
 // Netlify sin compilar.
 export const MODELOS_REDACCION = ['gemini-3.1-flash-lite'];
-export const MODELOS_EXTRACCION = ['gemini-3.1-flash-lite', 'gemini-2.5-flash'];
+export const MODELOS_EXTRACCION = ['gemini-3.1-flash-lite', 'gemini-3.1-flash'];
 
 export const ETAPAS_IA = [
   {
@@ -551,7 +551,13 @@ export function obtenerBloqueAvanceIA(c, incluirMonto){
     const nivel = prop>=0.9  ? 'está a nada de terminar su crédito — la parte difícil ya la hizo'
                : prop>=0.75 ? 'ya cubrió la mayor parte de su crédito'
                : prop>=0.5  ? 'ya recorrió más de la mitad de su crédito'
-               : prop>=0.25 ? 'ya lleva un tramo hecho de su crédito y viene sosteniéndolo'
+               // "viene sosteniéndolo" era una afirmación sobre su
+               // CONDUCTA, y esta función solo sabe cuántos pagos lleva:
+               // no sabe nada del atraso. A un cliente con seis semanas
+               // encima eso le dice que ha sido constante, y es falso.
+               // Se deja solo el hecho: cuántos pagos hay, sin calificar
+               // cómo los hizo.
+               : prop>=0.25 ? 'ya lleva un tramo hecho de su crédito'
                :              'ya arrancó su crédito y tiene pagos hechos';
     return `[AVANCE REAL] Este cliente ${nivel}. Si embona con el ÁNGULO, úsalo como argumento: lo que ya pagó es avance real y sería una pena frenarse ahora. Exprésalo SOLO así, como proporción cualitativa — no menciones números de pagos, ni cuántos le faltan, ni ningún monto.`;
   }
@@ -1079,7 +1085,7 @@ export function construirSystemPromptV2IA(ctx){
     : obtenerArgumentosIA(null, perfilPago, solucionObj.v, true).slice(0, 1);
   const palancas = esDocumento ? []
     : obtenerPersuasionIA(perfilPago, esCorto ? 1 : (esLargoEf ? 3 : 2), palancasGastadas,
-        { montoAutorizado: !!incluirMonto });
+        { montoAutorizado: !!incluirMonto, perfilBueno: perfilPago === 'buena' });
 
   const esNotifSinCifra = (etapaObj.v === 'notificacion') && !incluirMonto;
   const poolEj = esNotifSinCifra
@@ -1643,11 +1649,13 @@ export const PERSUASION_IA = [
 
   { v:'prueba_social', evidencia:'alta', requiere:null,
     mov:[
-      'Sitúalo dentro del grupo que sí resuelve: la mayoría de la gente que llevas en su zona se mantiene al día, y él es de ésos. Dilo como hecho de tu ruta, jamás como estadística inventada.',
-      'Trátalo como el caso normal y no como la excepción: esto se resuelve todos los días, no es un problema raro ni grave.'
+      'Sitúalo dentro del grupo que sí resuelve: la mayoría de la gente que llevas en su zona se mantiene al día. Dilo EN GENERAL y nada más. PROHIBIDO añadirle detalles que no recibiste: ni días de la semana, ni porcentajes, ni costumbres de la colonia, ni cuántos son. Si te descubres precisando algo, bórralo.',
+      'Trátalo como el caso normal y no como la excepción: esto se resuelve todos los días, no es un problema raro ni grave.',
+      'Habla de lo que sí sabes de tu ruta, sin atribuirle nada a él: que esto se acomoda seguido y que la gente lo resuelve sin complicarse.'
     ]},
 
-  { v:'consistencia', evidencia:'criterio', requiere:null,
+  // SOLO CON CALIDAD DE PAGO BUENA. Ver `requiere`.
+  { v:'consistencia', evidencia:'criterio', requiere:'perfilBueno',
     mov:[
       'Apóyate en quién ha sido él: alguien que responde. Esto es un tropiezo y resolverlo es volver a lo normal, no un favor que te hace.',
       'Toma lo que ya lleva recorrido de su crédito como algo suyo que no conviene frenar, y encadénalo con el paso que le pides.',
@@ -1663,7 +1671,8 @@ export const PERSUASION_IA = [
 // Tres cosas juntas, siempre: confirmación, cantidad y momento.
 export const CIERRE_AMARRADO_IA = `[CÓMO CIERRA] La última línea antes de la firma pide TRES cosas en una sola pregunta: que confirme, con cuánto y a qué hora.
 - El momento que le propones es concreto y cercano — hoy o mañana. No ofrezcas nada más lejos y no expliques por qué: no menciones plazos, no cuentes horas, no digas "tiene hasta".
-- PROHIBIDAS las salidas anchas: "cuando pueda", "en estos días", "a la brevedad", "esta semana", "lo vemos", "me avisa". Suenan amables y desamarran el mensaje entero.
+- PROHIBIDAS las salidas anchas EN TODO EL MENSAJE, no solo en el cierre: "cuando pueda", "en estos días", "a la brevedad", "esta semana", "lo vemos", "me avisa", "sin prisa". Suenan amables y desamarran el mensaje entero — una sola de estas en cualquier párrafo deshace el compromiso que pide el cierre.
+- Ojo con la rama del "si ya pagó": ahí es donde se cuela. Pedir el comprobante también lleva momento — "hoy mismo", "en cuanto pueda verlo" —, nunca "cuando pueda".
 - Si puedes, haz que su respuesta quede ANOTADA. Una cifra y una hora que él dio y que tú registras pesan distinto que una intención suelta.
 - El cierre pide MOVIMIENTO, no el total: la cantidad que sí pueda hoy.`;
 
