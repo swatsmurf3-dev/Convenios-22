@@ -2436,7 +2436,10 @@ window.elegirGestor = function(id){
     const bolsa = JSON.parse(localStorage.getItem('ajustes:'+id) || '{}');
     Object.entries(bolsa).forEach(([k,v]) => localStorage.setItem(k,v));
   }catch(err){ window._traza && window._traza("index/elegirGestor", err); }
-  window._cerrarTodoLoNativo().then(()=>location.reload());
+  // Con catch: si cerrar lo nativo falla, se recarga IGUAL. Quedarse sin
+  // recargar deja la sesión a medias — gestor viejo en pantalla, gestor
+  // nuevo en localStorage — que es peor que una pantalla colgada.
+  window._cerrarTodoLoNativo().then(()=>location.reload()).catch(()=>location.reload());
 };
 
 // BUG REAL: el botón "Cambiar de gestor" del boleto NATIVO de login
@@ -2448,7 +2451,10 @@ window.cambiarDeGestor = async function(){
     '¿Cambiar de gestor?');
   if(!ok) return;
   localStorage.removeItem('gestorActivo');
-  window._cerrarTodoLoNativo().then(()=>location.reload());
+  // Con catch: si cerrar lo nativo falla, se recarga IGUAL. Quedarse sin
+  // recargar deja la sesión a medias — gestor viejo en pantalla, gestor
+  // nuevo en localStorage — que es peor que una pantalla colgada.
+  window._cerrarTodoLoNativo().then(()=>location.reload()).catch(()=>location.reload());
 };
 
 /**

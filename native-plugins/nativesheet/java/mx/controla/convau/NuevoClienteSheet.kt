@@ -418,10 +418,10 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                             val lim = resultado.optJSONObject("lim")
                             val avisoCuadre = resultado.optString("avisoCuadre", "")
                             if (lim == null) {
-                                estado.text = "No se leyó ningún dato. Acerca más la cámara o mejora la luz."
+                                decirEscaneo("No se leyó ningún dato. Acerca más la cámara o mejora la luz.", tambienSnackbar = true)
                                 return@ValueCallback
                             }
-                            estado.text = "Revisa antes de aplicar 👇"
+                            decirEscaneo("✅ Listo. Revisa antes de aplicar 👇", tambienSnackbar = true)
                             contenedor.removeAllViews()
                             val leidos = campos.count { !lim.isNull(it.clave) }
                             if (avisoCuadre.isNotBlank()) {
@@ -474,7 +474,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                                         aplicados++
                                     }
                                     contenedor.removeAllViews()
-                                    estado.text = if (aplicados > 0) "✅ Se llenaron $aplicados campos." else "Sin cambios: todos esos campos ya tenían valor."
+                                    decirEscaneo(if (aplicados > 0) "✅ Se llenaron $aplicados campos." else "Sin cambios: todos esos campos ya tenían valor.", tambienSnackbar = true)
                                 }
                             }
                             val btnDescartar = Button(requireContext()).apply {
@@ -492,7 +492,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                             filaBotones.addView(btnDescartar)
                             contenedor.addView(filaBotones)
                         }
-                        err != "null" && err.isNotBlank() -> estado.text = "❌ $err"
+                        err != "null" && err.isNotBlank() -> decirEscaneo("❌ $err", tambienSnackbar = true)
                         // ── 70 s, NO 20 ─────────────────────────────────
                         // Este sondeo tiene que durar MÁS que la llamada que
                         // vigila, o se rinde antes de que llegue la respuesta
@@ -505,31 +505,36 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                         // aunque el escaneo fuera bien — o peor, nada.
                         //
                         // 175 x 400 ms = 70 s: diez de margen sobre los 60.
-                        intentos >= 175 -> estado.text = "❌ Tardó demasiado. Revisa la señal e intenta de nuevo."
+                        intentos >= 175 -> decirEscaneo("❌ Tardó demasiado. Revisa la señal e intenta de nuevo.", tambienSnackbar = true)
                         else -> {
                             // SE VE QUE SIGUE VIVO. Setenta segundos con el
                             // mismo texto fijo es indistinguible de una app
                             // colgada, y el gestor cierra la pantalla antes
                             // de que llegue la respuesta.
-                            if (intentos > 5 && intentos % 5 == 0) {
-                                estado.text = "🔄 Leyendo la imagen… ${intentos * 400 / 1000}s"
+                            //
+                            // Por decirEscaneo y no por `estado`: esa
+                            // referencia puede ser de la jerarquía vieja si
+                            // la hoja se recreó, y entonces el contador
+                            // corre sin verse.
+                            if (intentos > 2 && intentos % 5 == 0) {
+                                decirEscaneo("🔄 Leyendo la imagen… ${intentos * 400 / 1000}s")
                             }
                             manejador.postDelayed({ sondearEscaneo(estado, contenedor, campos, intentos + 1) }, 400)
                         }
                     }
                 } catch (_: Exception) {
-                    if (intentos >= 175) estado.text = "❌ Error al leer la imagen."
+                    if (intentos >= 175) decirEscaneo("❌ Error al leer la imagen.", tambienSnackbar = true)
                     else manejador.postDelayed({ sondearEscaneo(estado, contenedor, campos, intentos + 1) }, 400)
                 }
             })
         }
 
         btnEscanear.setOnClickListener {
-            estadoEscaneo.text = "Abriendo cámara…"
+            decirEscaneo("📷 Abriendo cámara…")
             contenedorRevision.removeAllViews()
             dispararFotoNativa { dataUrlFoto, error ->
                 if (dataUrlFoto == null) {
-                    estadoEscaneo.text = mensajeErrorFoto(error)
+                    decirEscaneo(mensajeErrorFoto(error), tambienSnackbar = true)
                     return@dispararFotoNativa
                 }
                 // ── LOS DOS FALLOS ERAN MUDOS ────────────────────────
@@ -544,15 +549,15 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                 // comprueban ANTES de sondear, y se dicen.
                 val wv = webView
                 if (wv == null) {
-                    estadoEscaneo.text = "❌ La app no está lista para leer la imagen. Cierra y vuelve a abrir esta pantalla."
+                    decirEscaneo("❌ La app no está lista para leer la imagen. Cierra y vuelve a abrir esta pantalla.", tambienSnackbar = true)
                     return@dispararFotoNativa
                 }
-                estadoEscaneo.text = "🔄 Leyendo la imagen…"
+                decirEscaneo("🔄 Leyendo la imagen…", tambienSnackbar = true)
                 wv.evaluateJavascript("(typeof window.analizarEscaneoNativo)") { tipo ->
                     if (!isAdded) return@evaluateJavascript
                     // evaluateJavascript devuelve el valor ENTRECOMILLADO.
                     if (tipo == null || !tipo.contains("function")) {
-                        estadoEscaneo.text = "❌ El lector no cargó. Cierra la app y vuelve a abrirla."
+                        decirEscaneo("❌ El lector no cargó. Cierra la app y vuelve a abrirla.", tambienSnackbar = true)
                         return@evaluateJavascript
                     }
                     wv.evaluateJavascript(
@@ -735,15 +740,28 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                     domLatCapturada = lat
                     domLngCapturada = json.optString("lng", "")
                     campoDomicilio.setText(json.optString("domicilio", ""))
-                    estado.text = "✅ Ubicación obtenida."
+                    decirEscaneo("✅ Ubicación obtenida.", tambienSnackbar = true, destino = R.id.estadoUbicacion)
                     btnVerEnMapa.isEnabled = true
-                } else if (intentos >= 30) {
-                    estado.text = "No se pudo obtener la ubicación. Revisa el GPS e inténtalo de nuevo."
+                } else if (intentos >= 65) {
+                    // ── 26 s, NO 12 ─────────────────────────────────────
+                    // GEO_OPTS_PRECISO en JS da 20 s de tope, y el
+                    // comentario de allá explica por qué: "un fix de GPS
+                    // en frío tarda más que la red". Este sondeo se
+                    // rendía a los 12 y decía "No se pudo obtener la
+                    // ubicación" mientras el GPS seguía trabajando — y el
+                    // resultado llegaba después, cuando ya nadie lo
+                    // miraba. Mismo patrón que tenía el escáner.
+                    decirEscaneo("No se pudo obtener la ubicación. Revisa el GPS e inténtalo de nuevo.", tambienSnackbar = true, destino = R.id.estadoUbicacion)
                 } else {
+                    // Que se vea que sigue buscando: doce segundos de
+                    // texto fijo parecen una app colgada.
+                    if (intentos > 5 && intentos % 8 == 0) {
+                        decirEscaneo("📡 Buscando ubicación… ${intentos * 400 / 1000}s", destino = R.id.estadoUbicacion)
+                    }
                     manejador.postDelayed({ sondearUbicacion(campoDomicilio, estado, btnVerEnMapa, intentos + 1) }, 400)
                 }
             } catch (_: Exception) {
-                if (intentos >= 30) estado.text = "No se pudo obtener la ubicación."
+                if (intentos >= 65) decirEscaneo("No se pudo obtener la ubicación.", tambienSnackbar = true, destino = R.id.estadoUbicacion)
                 else manejador.postDelayed({ sondearUbicacion(campoDomicilio, estado, btnVerEnMapa, intentos + 1) }, 400)
             }
         })
@@ -836,6 +854,33 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
     }
 
     /**
+     * Dice algo del escaneo, y que se vea.
+     *
+     * ── POR QUÉ NO SE VEÍA NADA ────────────────────────────────────
+     * Todo el flujo escribía sobre `estadoEscaneo`, una referencia
+     * CAPTURADA en onViewCreated. Si Android recrea la hoja mientras la
+     * cámara está al frente —cosa que hace, y es justo cuando más falta
+     * hace el aviso—, esa referencia apunta a un TextView de la
+     * jerarquía VIEJA. Escribirle no truena y no se ve: el texto acaba
+     * en una vista que ya no está en pantalla.
+     *
+     * Aquí la vista se busca FRESCA cada vez. Y lo importante va además
+     * por Snackbar, que se pinta encima de todo y no depende de dónde
+     * esté el scroll ni de qué vista sobrevivió.
+     */
+    private fun decirEscaneo(texto: String, tambienSnackbar: Boolean = false, destino: Int = R.id.estadoEscaneo) {
+        try {
+            val v = view ?: return
+            v.findViewById<TextView>(destino)?.text = texto
+            if (tambienSnackbar) {
+                Snackbar.make(v, texto, Snackbar.LENGTH_LONG).show()
+            }
+        } catch (e: Throwable) {
+            Traza.anota("NuevoClienteSheet.decirEscaneo", e)
+        }
+    }
+
+    /**
      * La foto volvió y nadie la esperaba.
      *
      * Pasa cuando Android recreó esta hoja mientras la cámara estaba al
@@ -850,11 +895,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
             else -> "❌ ${mensajeErrorFoto(err)}"
         }
         if (texto.isBlank()) return
-        try {
-            view?.findViewById<TextView>(R.id.estadoEscaneo)?.text = texto
-        } catch (e: Throwable) {
-            Traza.anota("NuevoClienteSheet.avisarFotoHuerfana", e)
-        }
+        decirEscaneo(texto, tambienSnackbar = true)
     }
 
     /** Borra el archivo temporal: la foto vive lo que tarda en leerse. */
