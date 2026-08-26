@@ -72,6 +72,26 @@ const GEMINI_PROXY_URL = `${SITIO_FUNCIONES}/gemini-proxy`;
 // netlify/functions/armar-prompt.mjs. Si no responde, el teléfono arma
 // el prompt él mismo y usa GEMINI_PROXY_URL.
 export const ARMAR_PROMPT_URL = `${SITIO_FUNCIONES}/armar-prompt`;
+
+// ── LA RED SIN TOPE ES UNA PANTALLA CONGELADA ──────────────────────
+// La pantalla nativa se quedaba en "Generando…" para siempre. El
+// bloque finally de _msgGenerar SÍ apaga la bandera, pero solo corre si
+// la promesa resuelve — y un fetch sin tope no resuelve nunca cuando la
+// red se queda a medias, que en la calle pasa todo el rato: se pierde
+// la señal en un zaguán y la conexión ni falla ni contesta.
+//
+// El envoltorio de armar-prompt ya tenía sus 12 segundos. Las llamadas
+// directas al proxy no tenían ninguno.
+export async function fetchConTope(url, opciones, ms){
+  const ctrl = new AbortController();
+  const reloj = setTimeout(()=>ctrl.abort(), ms || 30000);
+  try {
+    return await fetch(url, Object.assign({}, opciones, {signal: ctrl.signal}));
+  } finally {
+    clearTimeout(reloj);
+  }
+}
+
 // Etapa de seguimiento: define cuánta certeza tiene el cobrador sobre si el cliente ya pagó,
 // lo cual determina si el mensaje puede afirmar el impago o debe sonar a pregunta/recordatorio.
 // ── NÚCLEO PURO ──────────────────────────────────────────────────
@@ -565,7 +585,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 26-ago-VI · v258 · sin inventos · respaldo vivo · salidas anchas cerradas';
+const BUILD_IA = 'build 26-ago-IX · v261 · aplicar avisa a JS · 14 llamadas con tope';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -1004,10 +1024,11 @@ window.generarMensajeIA = async function(){
         const genCfg = esGemini3
           ? {maxOutputTokens:3000,temperature:0.9,topP:0.95,thinkingConfig:{thinkingLevel:'MINIMAL'}}
           : {maxOutputTokens:2048,temperature:0.9,topP:0.95,thinkingConfig:{thinkingBudget:512}};
-        const res=await fetch(
+        const res=await fetchConTope(
           GEMINI_PROXY_URL,
           {method:'POST', headers:{'Content-Type':'application/json'},
-           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{parts:[{text:userPrompt}]}], generationConfig:genCfg})}
+           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{parts:[{text:userPrompt}]}], generationConfig:genCfg})},
+          30000
         );
         const json=await res.json();
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }
@@ -1233,14 +1254,15 @@ async function _analizarImagenAlta(b64, mimeType){
       const genCfg = esGemini3
         ? {maxOutputTokens:900,temperature:0.1,thinkingConfig:{thinkingLevel:'MINIMAL'}}
         : {maxOutputTokens:900,temperature:0.1,thinkingConfig:{thinkingBudget:0}};
-      const res=await fetch(
+      const res=await fetchConTope(
         GEMINI_PROXY_URL,
         {method:'POST', headers:{'Content-Type':'application/json'},
          body:JSON.stringify({
            modelo,
            contents:[{parts:[{inline_data:{mime_type:mimeType||'image/jpeg', data:b64}}, {text:ALTA_SCAN_PROMPT}]}],
            generationConfig:genCfg
-         })}
+         })},
+        20000
       );
       const json=await res.json();
       if(json.error){ lastErr=json.error; continue; }

@@ -30,9 +30,9 @@ async function _promptEscaneo(cual, respaldo){
   try{
     const ctrl=new AbortController();
     const reloj=setTimeout(()=>ctrl.abort(), 6000);
-    const res=await fetch(ARMAR_PROMPT_URL, {
+    const res=await fetchConTope(ARMAR_PROMPT_URL, {
       method:'POST', headers:{'Content-Type':'application/json'}, signal:ctrl.signal,
-      body: JSON.stringify({tipo:'escaneo', cual, cliente:{}})
+      body: JSON.stringify({tipo:'escaneo', cual, cliente:{}}, 30000)
     });
     clearTimeout(reloj);
     const js=await res.json();
@@ -56,8 +56,7 @@ import {
   agregarTurnoHistorialIA, obtenerBloqueHistorialIA, obtenerBloqueMisMensajesIA,
   importarTurnosHistorialIA, contarTurnosHistorialIA, borrarHistorialIA, HISTORIAL_IA_MAX_DIAS,
   leerContactoIA, guardarContactoIA, borrarContactoIA, ultimoMensajeClienteIA,
-  calcularSaldoConvenioIA
-} from './ia-mensajes.js';
+  calcularSaldoConvenioIA, fetchConTope } from './ia-mensajes.js';
 // El motor de Mensajes Directos vive en ia-nucleo-dir.js: es puro y el
 // servidor lo importa igual que el teléfono. Aquí queda solo lo que
 // necesita navegador — los chips, el escaneo por foto y el envío.
@@ -109,7 +108,7 @@ window.escanearPaxDir = async function(inputEl){
     let data=null, lastErr=null;
     for(const modelo of MODELOS){
       try{
-        const res=await fetch(
+        const res=await fetchConTope(
           GEMINI_PROXY_URL,
           {method:'POST', headers:{'Content-Type':'application/json'},
            body:JSON.stringify({
@@ -119,7 +118,7 @@ window.escanearPaxDir = async function(inputEl){
                {text: await _promptEscaneo('pax', PAX_SCAN_PROMPT)}
              ]}],
              generationConfig:{maxOutputTokens:500,temperature:0.1,thinkingConfig:{thinkingBudget:0}}
-           })}
+           }, 30000)}
         );
         const json=await res.json();
         // Cualquier error del modelo (no solo 429/503) pasa al siguiente modelo antes de rendirse.
@@ -262,7 +261,7 @@ window.escanearSistemaDir = async function(inputEl){
     let data=null, lastErr=null;
     for(const modelo of MODELOS){
       try{
-        const res=await fetch(
+        const res=await fetchConTope(
           GEMINI_PROXY_URL,
           {method:'POST', headers:{'Content-Type':'application/json'},
            body:JSON.stringify({
@@ -272,7 +271,7 @@ window.escanearSistemaDir = async function(inputEl){
                {text: await _promptEscaneo('sistema', SISTEMA_SCAN_PROMPT)}
              ]}],
              generationConfig:{maxOutputTokens:500,temperature:0.1,thinkingConfig:{thinkingBudget:0}}
-           })}
+           }, 30000)}
         );
         const json=await res.json();
         // Cualquier error del modelo (no solo 429/503) pasa al siguiente modelo antes de rendirse.
@@ -440,14 +439,14 @@ window.importarChatDir = async function(inputEl){
         const genCfg = esGemini3
           ? {maxOutputTokens:2500,temperature:0.1,thinkingConfig:{thinkingLevel:'MINIMAL'}}
           : {maxOutputTokens:2500,temperature:0.1,thinkingConfig:{thinkingBudget:0}};
-        const res=await fetch(
+        const res=await fetchConTope(
           GEMINI_PROXY_URL,
           {method:'POST', headers:{'Content-Type':'application/json'},
            body:JSON.stringify({
              modelo,
              contents:[{parts:[...imagenes, {text: await _promptEscaneo('chat', WA_SCAN_PROMPT)}]}],
              generationConfig:genCfg
-           })}
+           }, 30000)}
         );
         const json=await res.json();
         if(json.error){ lastErr=json.error; continue; }
@@ -957,7 +956,7 @@ window.generarMensajeDirecto = async function(){
       try{
         const ctrl=new AbortController();
         const reloj=setTimeout(()=>ctrl.abort(), 12000);
-        const resS=await fetch(ARMAR_PROMPT_URL, {
+        const resS=await fetchConTope(ARMAR_PROMPT_URL, {
           method:'POST', headers:{'Content-Type':'application/json'}, signal:ctrl.signal,
           body: JSON.stringify({
             tipo:'cobranza',
@@ -976,7 +975,7 @@ window.generarMensajeDirecto = async function(){
               noRepetir:bloqueNoRepetirDir, variedad:bloqueVariedadD,
               historial:bloqueHistorialDir, misMensajes:bloqueMisMensajesDir
             }
-          })
+          }, 30000)
         });
         clearTimeout(reloj);
         const js=await resS.json();
@@ -995,10 +994,10 @@ window.generarMensajeDirecto = async function(){
         const genCfg = esGemini3
           ? {maxOutputTokens:2000,temperature:0.9,topP:0.95,thinkingConfig:{thinkingLevel:'MINIMAL'}}
           : {maxOutputTokens:2048,temperature:0.9,topP:0.95,thinkingConfig:{thinkingBudget:512}};
-        const res=await fetch(
+        const res=await fetchConTope(
           GEMINI_PROXY_URL,
           {method:'POST', headers:{'Content-Type':'application/json'},
-           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:turnosFewShot, generationConfig:genCfg})}
+           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:turnosFewShot, generationConfig:genCfg}, 30000)}
         );
         const json=await res.json();
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }
@@ -1215,7 +1214,7 @@ window.generarNegociacionDirecto = async function(){
     try{
       const ctrl=new AbortController();
       const reloj=setTimeout(()=>ctrl.abort(), 12000);
-      const resS=await fetch(ARMAR_PROMPT_URL, {
+      const resS=await fetchConTope(ARMAR_PROMPT_URL, {
         method:'POST', headers:{'Content-Type':'application/json'}, signal:ctrl.signal,
         body: JSON.stringify({
           tipo:'negociacionDirecta',
@@ -1226,7 +1225,7 @@ window.generarNegociacionDirecto = async function(){
             variedad:bloqueVariedadIA('neg'),
             historial:bloqueHistorial
           }
-        })
+        }, 30000)
       });
       clearTimeout(reloj);
       const js=await resS.json();
@@ -1244,10 +1243,10 @@ window.generarNegociacionDirecto = async function(){
         const genCfg = esGemini3
           ? {maxOutputTokens:3000,temperature:0.9,topP:0.95,thinkingConfig:{thinkingLevel:'MINIMAL'}}
           : {maxOutputTokens:2048,temperature:0.9,topP:0.95,thinkingConfig:{thinkingBudget:512}};
-        const res=await fetch(
+        const res=await fetchConTope(
           GEMINI_PROXY_URL,
           {method:'POST', headers:{'Content-Type':'application/json'},
-           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{role:'user',parts:[{text:userPrompt}]}], generationConfig:genCfg})}
+           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{role:'user',parts:[{text:userPrompt}]}], generationConfig:genCfg}, 30000)}
         );
         const json=await res.json();
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }

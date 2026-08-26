@@ -7635,6 +7635,9 @@ function _msgAplicar(v){
       if(v.objetivo) window.setObjetivoIA(v.objetivo);
       if(v.tono) window.setTonoIA(v.tono);
       if(v.solucion) window.setSolucionIA(v.solucion);
+      // El chip ¿Quién es? se pintaba pero no se aplicaba: sin esto, un
+      // aval seguía recibiendo el mensaje escrito para el titular.
+      if(v.relacion && window.setRelacionIA) window.setRelacionIA(v.relacion);
       if(v.contexto != null && window.setContextoIA) window.setContextoIA(v.contexto);
       _msgSet('ia-contexto', v.contexto || '');
       if(v.extension) window.setExtensionIA(v.extension);
@@ -7937,7 +7940,20 @@ async function _msgGenerar(valores){
   try{ panelPrevio = localStorage.getItem('iaPanelV2')==='1'; }catch(err){ window._traza && window._traza("index/elegida", err); }
   try{
     if(panelPrevio && window.setPanelIAv2) window.setPanelIAv2(false);
-    await window[salida.generar]();
+    // ── RED DE SEGURIDAD ─────────────────────────────────────────────
+    // Los fetch ya llevan su propio tope, pero este await es la única
+    // puerta por la que se llega al finally que desbloquea el botón. Si
+    // alguna vez algo de adentro se queda colgado —un camino nuevo, una
+    // librería, un plugin nativo—, la pantalla se congela en
+    // "Generando…" sin salida y hay que matar la app.
+    //
+    // 75 s es holgado: el servidor corta a los 12 y la redacción a los
+    // 30, así que esto solo salta cuando algo se salió del guion.
+    await Promise.race([
+      window[salida.generar](),
+      new Promise((_,rechaza)=>setTimeout(
+        ()=>rechaza(new Error('el generador no respondió a tiempo')), 75000))
+    ]);
     const nuevo=_msgVal(salida.preview);
     // Si el motor ya dijo por qué falló (vía _iaAvisar), ese motivo manda:
     // "no devolvió texto" no le sirve a nadie cuando el motivo real era
@@ -7966,6 +7982,17 @@ function _msgAbrirNativa(destino, proposito){
 
   if(!_msgListenersListos){
     _msgListenersListos=true;
+
+    // Las opciones aplicadas en la hoja: sin esto, JS no se enteraba y
+    // el siguiente repintado devolvía los chips a sus valores viejos.
+    MS.addListener('msgOpciones', d=>{
+      let v={};
+      try{ v=JSON.parse((d&&d.valoresJson)||'{}'); }catch(err){ window._traza && window._traza("index/msgOpciones", err); }
+      _msgAplicar(v);
+      // Se repinta para que la pantalla refleje lo aplicado — ahora el
+      // esquema que sale ya lleva los valores nuevos, no los viejos.
+      window._msgActualizar();
+    });
 
     MS.addListener('msgCombo', d=>{
       // Lo capturado en la pantalla se conserva al cambiar de

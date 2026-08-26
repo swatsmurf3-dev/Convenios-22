@@ -16,8 +16,7 @@ import {
   calcularSaldoConvenioIA, variedadRegistrarIA, estiloAleatorioIA, bloqueVariedadIA,
   leerNumeroManualIA, guardarPrevMsgIA, agregarTurnoHistorialIA, obtenerBloqueHistorialIA,
   claveHistorialIA,
-  obtenerBloqueNoRepetirIA, renderHistorialNegInfo, _v2Dig, _v2Lbl
-} from './ia-mensajes.js';
+  obtenerBloqueNoRepetirIA, renderHistorialNegInfo, _v2Dig, _v2Lbl, fetchConTope } from './ia-mensajes.js';
 
 // ── Estado y opciones del Panel v2 (negociación) ──
 // La inicialización se DIFIERE al final de la carga (ver ia-shared.js): llamar aquí, a media
@@ -251,7 +250,7 @@ ${CONTRAEJEMPLO_NEG_IA}
       try{
         const ctrl=new AbortController();
         const reloj=setTimeout(()=>ctrl.abort(), 12000);   // 12 s y se usa lo de aquí
-        const resS=await fetch(ARMAR_PROMPT_URL, {
+        const resS=await fetchConTope(ARMAR_PROMPT_URL, {
           method:'POST', headers:{'Content-Type':'application/json'}, signal:ctrl.signal,
           body: JSON.stringify({
             tipo:'negociacion',
@@ -264,7 +263,7 @@ ${CONTRAEJEMPLO_NEG_IA}
               perfil:perfilPagoNeg
             },
             memoria: { noRepetir:bloqueNoRepetirNeg, variedad:bloqueVariedadN }
-          })
+          }, 30000)
         });
         clearTimeout(reloj);
         const js=await resS.json();
@@ -289,10 +288,10 @@ ${CONTRAEJEMPLO_NEG_IA}
         const genCfg = esGemini3
           ? {maxOutputTokens:3000,temperature:0.9,topP:0.95,thinkingConfig:{thinkingLevel:'MINIMAL'}}
           : {maxOutputTokens:2048,temperature:0.9,topP:0.95,thinkingConfig:{thinkingBudget:512}};
-        const res=await fetch(
+        const res=await fetchConTope(
           GEMINI_PROXY_URL,
           {method:'POST', headers:{'Content-Type':'application/json'},
-           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{parts:[{text:userPrompt}]}], generationConfig:genCfg})}
+           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{parts:[{text:userPrompt}]}], generationConfig:genCfg}, 30000)}
         );
         const json=await res.json();
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }

@@ -235,35 +235,94 @@ class MensajeSheet : AppCompatActivity() {
      * dejó, y al generar se manda todo junto.
      */
     private fun guardarValoresOpciones(valores: JSONObject) {
-        for (i in 0 until campos.length()) {
-            val campo = campos.optJSONObject(i) ?: continue
+        // ── ANTES SOLO MIRABA LA RAÍZ, Y AHÍ SE PERDÍA TODO ────────────
+        // Este bucle recorría `campos` a un solo nivel. Pero desde que
+        // hay grupos plegables, la mayoría de los controles vive DENTRO
+        // de uno: extension, solucion, lineas, contexto, montoManual y
+        // atraso están en `grupoCifras` y `grupoAfinar`.
+        //
+        // MensajeCampos los pintaba bien y `valores()` los devolvía bien
+        // —el fallo no estaba ahí—, pero al escribirlos de vuelta al
+        // esquema no se encontraba su clave y se descartaban en silencio.
+        // De ahí a JS ya no llegaba nada.
+        //
+        // El síntoma en la calle: el gestor elegía "Detallado", la
+        // pantalla lo mostraba marcado, y el mensaje salía en normal.
+        // Los únicos controles que funcionaban eran los tres de la raíz
+        // —situación, objetivo y presión—, que son justo los que sí se
+        // veían responder.
+        aplicarValores(campos, valores)
+        btnOpciones.text = "Opciones de generación · ${contarNoPrincipales()}"
+
+        // ── Y SE LE AVISA A JS, QUE ES LO QUE FALTABA ─────────────────
+        // Hasta aquí, "Aplicar" solo escribía en la copia local del
+        // esquema. JS nunca se enteraba, así que _iaExtension seguía en
+        // 'normal'. Y en cuanto JS repintaba por cualquier motivo,
+        // mandaba un esquema nuevo armado desde SU estado —el viejo— y
+        // pintar() lo sobrescribía entero:
+        //
+        //     campos = leerArray(datos.getString(EXTRA_CAMPOS))
+        //
+        // Ese es el síntoma que se ve en la calle: eliges Detallado,
+        // das Aplicar, la hoja se cierra y los chips vuelven solos a lo
+        // de antes. No era la hoja: era JS repintando encima.
+        //
+        // Se usa el mismo camino que ya funciona para msgCombo.
+        val datos = JSObject()
+        datos.put("valoresJson", valores.toString())
+        val envio = MensajeSheetPlugin.emitirEvento("msgOpciones", datos)
+        if (envio != MensajeSheetPlugin.ENVIADO) {
+            avisoLocal("La app no recibió las opciones ($envio). Ciérrala y vuelve a abrirla.")
+        }
+    }
+
+    /** Junta los valores del esquema para mandarlos, entrando en los grupos. */
+    private fun recogerValores(lista: JSONArray, destino: JSONObject) {
+        for (i in 0 until lista.length()) {
+            val campo = lista.optJSONObject(i) ?: continue
+            if (campo.optString("tipo", "") == "grupo") {
+                campo.optJSONArray("campos")?.let { recogerValores(it, destino) }
+                continue
+            }
+            if (campo.optBoolean("principal", false)) continue
+            val clave = campo.optString("clave", "")
+            if (clave.isBlank()) continue
+            try {
+                destino.put(clave, campo.opt("valor") ?: "")
+            } catch (err: Throwable) {
+                Traza.anota("MensajeSheet.recogerValores", err)
+            }
+        }
+    }
+
+    /** Escribe los valores en el esquema, entrando en los grupos. */
+    private fun aplicarValores(lista: JSONArray, valores: JSONObject) {
+        for (i in 0 until lista.length()) {
+            val campo = lista.optJSONObject(i) ?: continue
+            if (campo.optString("tipo", "") == "grupo") {
+                campo.optJSONArray("campos")?.let { aplicarValores(it, valores) }
+                continue
+            }
             if (campo.optBoolean("principal", false)) continue
             val clave = campo.optString("clave", "")
             if (clave.isBlank() || !valores.has(clave)) continue
             try {
                 campo.put("valor", valores.get(clave))
             } catch (err: Throwable) {
-                Traza.anota("MensajeSheet.guardarValoresOpciones", err)
+                Traza.anota("MensajeSheet.aplicarValores", err)
             }
         }
-        btnOpciones.text = "Opciones de generación · ${contarNoPrincipales()}"
     }
 
     private fun generar() {
         if (generando) return
         val valores = MensajeCampos.valores(vivosPrincipales)
         // Se suman los de la hoja de opciones, que viven en el esquema.
-        for (i in 0 until campos.length()) {
-            val campo = campos.optJSONObject(i) ?: continue
-            if (campo.optBoolean("principal", false)) continue
-            val clave = campo.optString("clave", "")
-            if (clave.isBlank()) continue
-            try {
-                valores.put(clave, campo.opt("valor") ?: "")
-            } catch (err: Throwable) {
-                Traza.anota("MensajeSheet.generar", err)
-            }
-        }
+        // ENTRANDO EN LOS GRUPOS: este bucle también era plano, igual que
+        // el de guardarValoresOpciones, así que aunque el esquema tuviera
+        // el valor no salía de aquí. Los dos sitios tenían el mismo fallo
+        // y hacía falta arreglar los dos: uno guarda y el otro manda.
+        recogerValores(campos, valores)
 
         generando = true
         btnGenerar.isEnabled = false

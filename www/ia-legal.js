@@ -8,7 +8,7 @@
 // ES module.
 // ═══════════════════════════════════════════════════════════════
 
-import { TONOS_IA, EXTENSIONES_IA, GEMINI_PROXY_URL, ARMAR_PROMPT_URL } from './ia-mensajes.js';
+import { TONOS_IA, EXTENSIONES_IA, GEMINI_PROXY_URL, ARMAR_PROMPT_URL, fetchConTope } from './ia-mensajes.js';
 import { MODELOS_REDACCION } from './ia-nucleo.js';
 import { validarSalidaIA, revisarYCorregirIA } from './ia-guardrail.js';
 import { segundaVueltaIA } from './ia-shared.js';
@@ -76,13 +76,13 @@ window.generarRespuestaLegal = async function(){
     try{
       const ctrl=new AbortController();
       const reloj=setTimeout(()=>ctrl.abort(), 12000);
-      const resS=await fetch(ARMAR_PROMPT_URL, {
+      const resS=await fetchConTope(ARMAR_PROMPT_URL, {
         method:'POST', headers:{'Content-Type':'application/json'}, signal:ctrl.signal,
         body: JSON.stringify({
           tipo:'legal',
           cliente:{},
           opciones:{ mensajeCliente, tonoInstr:tonoObj.instr, extensionInstr, firmaTelLinea }
-        })
+        }, 30000)
       });
       clearTimeout(reloj);
       const js=await resS.json();
@@ -100,10 +100,10 @@ window.generarRespuestaLegal = async function(){
         const genCfg = esGemini3
           ? {maxOutputTokens:3000,temperature:0.7,thinkingConfig:{thinkingLevel:'MEDIUM'}}
           : {maxOutputTokens:2000,temperature:0.7,thinkingConfig:{thinkingBudget:0}};
-        const res=await fetch(
+        const res=await fetchConTope(
           GEMINI_PROXY_URL,
           {method:'POST', headers:{'Content-Type':'application/json'},
-           body:JSON.stringify({modelo, contents:[{parts:[{text:prompt}]}], generationConfig:genCfg})}
+           body:JSON.stringify({modelo, contents:[{parts:[{text:prompt}]}], generationConfig:genCfg}, 30000)}
         );
         const json=await res.json();
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }
