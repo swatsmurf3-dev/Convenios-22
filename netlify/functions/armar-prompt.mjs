@@ -120,7 +120,12 @@ export function armarCobranza(entrada) {
   // que llegan: confundir días con semanas multiplica por siete el
   // atraso que el modelo le describe al cliente, y eso sale en un
   // mensaje real.
-  const variante = o.variante === 'v2' ? 'v2' : 'ficha';
+  // 'libre' = número fuera de la cartera. Comparte TODO con 'ficha'
+  // salvo que puede no traer número de cuenta: sinCuenta se lo dice al
+  // constructor para que no pida un dato inexistente.
+  const variante = o.variante === 'v2' ? 'v2'
+                 : o.variante === 'libre' ? 'libre'
+                 : 'ficha';
 
   // Los topes de la situación se aplican AQUÍ, con el mismo árbitro que
   // usa el teléfono. Antes no se aplicaban: el teléfono mandaba la
@@ -143,7 +148,7 @@ export function armarCobranza(entrada) {
   // Longitud: las líneas exactas ganan sobre la extensión, igual que en
   // el teléfono. Cada variante tiene su propio catálogo de extensiones.
   const lineas = Number(o.lineas) > 0 ? Math.round(Number(o.lineas)) : 0;
-  const catExt = variante === 'v2' ? EXTENSIONES_V2 : EXTENSIONES_IA;
+  const catExt = variante === 'v2' ? EXTENSIONES_V2 : EXTENSIONES_IA;   // 'libre' comparte catálogo con 'ficha'
   const extPorDefecto = variante === 'v2' ? EXTENSIONES_V2[1] : null;
   const extPedida = variante === 'v2' ? arb.extensionEf : o.extension;
   const ext = catExt.find(x => x.v === extPedida) || extPorDefecto;
@@ -241,6 +246,8 @@ export function armarCobranza(entrada) {
     bloqueVariedad: String(mem.variedad || ''),
     cierreInstr: obj.cierre,
     esLargo,
+    relacion: String(o.relacion || 'deudor'),
+    sinCuenta: !!o.sinCuenta || !String((cliente && cliente.numCliente) || '').trim(),
   });
 
   const userPrompt = construirBloqueDatosIA(

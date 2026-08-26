@@ -55,7 +55,7 @@ const CAMPOS = [
   'ia-monto-manual', 'ia-atraso-manual', 'ia-lineas-custom', 'ia-telefono',
   'ia-neg-input',
   // mensajes directos (ámbito fijo)
-  'dir-nombre', 'dir-telefono', 'dir-monto', 'dir-dias', 'dir-detalle',
+  'dir-nombre', 'dir-telefono', 'dir-cuenta', 'dir-monto', 'dir-dias', 'dir-detalle',
   'dir-lineas-custom', 'dir-neg-input',
   // asistente de respuesta legal (ámbito fijo)
   'resp-input', 'resp-lineas-custom',

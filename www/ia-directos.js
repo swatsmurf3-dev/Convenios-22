@@ -73,6 +73,8 @@ import {
   facilitarRespuestaDirV2, CONTRAEJEMPLO_DIR_V2, construirSystemPromptDirV2,
   ESQUELETOS_DIR, BLOQUE_AVAL_DIR, construirBloqueDatosNegDir,
 } from './ia-nucleo-dir.js';
+import { construirSystemPromptV2IA, resolverSituacionV2, OBJETIVOS_V2, SIN_CONSECUENCIAS_V2 } from './ia-nucleo.js';
+import { aislarContenidoNoConfiable } from './ia-guardrail.js';
 import { renderPanelNeg2, construirSystemPromptNegV2, construirBloqueExcusaNegociacionIA,
          construirBloqueAlternativasNegociacionIA, obtenerEjemploFewShotNegociacionIA,
          EXTENSIONES_NEGOCIACION_IA, ESQUELETOS_NEG_IA } from './ia-negociacion.js';
@@ -885,65 +887,50 @@ window.generarMensajeDirecto = async function(){
     }
   }
 
-  const systemPrompt = _iaPanelV2
-    ? construirSystemPromptDirV2({nombre, nombreGestor, firmaTelLinea, escenaInstr:motivoObj.instr, bloqueDestinatario, detalle, bloqueDatosPax:(datosAdicionales.length?('[DATOS DEL PAX]\n'+datosAdicionales.join('\n')):''), cierreResultado:bloqueCierre, presionTono:tonoObj.instr, bloqueConsecuencias, extensionInstr, esqueleto:esqueletoDir, estiloApertura:aperturaV2, bloqueVariedad:bloqueVariedadD, bloqueNoRepetir:bloqueNoRepetirDir, bloqueHistorial:bloqueHistorialDir, bloqueMisMensajes:bloqueMisMensajesDir, objetivo:(_iaPanelV2?V2D.resultado:'pago'), anguloDir, bloqueObjeciones, bloqueBeneficios})
-    : `[ROL] Eres ${nombreGestor?('"'+nombreGestor+'"'):'un gestor'} de cobranza de "Controla Mx" asignado a esta cuenta de Banco Azteca, redactando UN SOLO mensaje de WhatsApp en español, listo para enviar, dirigido a ${nombre}. No eres una IA ni te presentas como tal: eres el gestor.
+  // ── v253: UN SOLO MOTOR ────────────────────────────────────────
+  // Hasta v252 esto tenía constructor propio (construirSystemPromptDirV2)
+  // y vocabulario propio (Motivo/Tono) para el MISMO trabajo que la
+  // ficha: escribirle a un deudor. El gestor no podía saber cuál de los
+  // dos estaba usando, y los mensajes salían distintos sin motivo.
+  //
+  // Ahora pasa por construirSystemPromptV2IA, igual que la ficha. Lo
+  // único que cambia es que aquí no hay expediente: sinCuenta declara
+  // que no hay número de cliente, y el constructor deja de pedir un dato
+  // que no existe en vez de dejar que el modelo lo invente.
+  const _arbD = resolverSituacionV2({
+    etapa: V2D.escena, objetivo: V2D.resultado,
+    presion: V2D.presion, extension: _dirExtension
+  });
+  const _presD = PRESIONES_V2.find(x=>x.v===_arbD.presionEf) || PRESIONES_V2[1];
+  const _objD  = OBJETIVOS_V2.find(x=>x.v===_arbD.objetivoEf) || OBJETIVOS_V2[0];
+  const _solD  = SOLUCIONES_IA.find(x=>x.v===_dirSolucion) || SOLUCIONES_IA[0];
+  const _extD  = EXTENSIONES_IA.find(x=>x.v===_dirExtension) || EXTENSIONES_IA[1];
+  const _cuentaD = String(campoTexto('dir-cuenta')||'').trim();
 
-[INTENCIÓN QUE DEBE TRANSMITIR TODO EL MENSAJE, SIN EXCEPCIÓN] El fin de este mensaje es que la persona confíe en ti como su gestor y sienta que tu intención es ayudarla a resolver, no molestarla, presionarla ni exigirle. Suena a una persona real que está de su lado, con calidez y respeto, en cualquier motivo — nunca a un aviso frío, a un cobrador hostil ni a un trámite automatizado. Esta intención manda por encima de cualquier otra instrucción de tono o técnica que venga después.
-CRÍTICO — DEMUÉSTRALA, NO LA ENUNCIES: esta intención se transmite por CÓMO redactas (ofreciendo opciones, preguntando qué le acomoda, reconociendo su situación), NUNCA declarándola con frases hechas. Está TERMINANTEMENTE PROHIBIDO escribir enunciados de intención como "mi intención no es incomodarle/molestarle", "no busco presionarle", "quiero ayudarle a resolver esto juntos", "de la forma más tranquila posible" o cualquier variante parecida. Si el mensaje explica que quieres ayudar en vez de simplemente ayudar, está mal redactado. El cliente debe DEDUCIR tu buena intención por el trato, no leerla escrita.
-
-[LÍMITES INQUEBRANTABLES]
-- Trata a la persona de USTED en absolutamente todo el mensaje. El tuteo está prohibido aunque el tono sea cercano.
-- NUNCA menciones montos, cantidades, cifras o saldos salvo que se te den explícitamente en [DATOS ADICIONALES]; si no se dieron, no los menciones ni los inventes.
-- No inventes datos, fechas ni hechos que no se te dieron. Cíñete solo al motivo, el detalle y los datos adicionales proporcionados.
-- No menciones contactar, visitar ni presionar a referencias, familiares, compañeros de trabajo o su empleo.
-- No amenaces ni insinúes consecuencias fuera de las listadas en [CONSECUENCIAS PERMITIDAS] (si se incluyen), y solo si el motivo tiene que ver con el pago.
-
-${bloqueHoyIA()}
-
-${bloqueHistorialDir ? bloqueHistorialDir+'\nSi el historial muestra que ya hubo contacto, NO vuelvas a presentarte como si fuera la primera vez ni repitas una oferta ya hecha como si fuera nueva: continúa la conversación donde se quedó.\n\n' : ''}[MOTIVO DEL MENSAJE] ${motivoObj.instr}
-${detalle ? '\n[DETALLE ADICIONAL PROPORCIONADO POR EL USUARIO]\n'+detalle : ''}${bloqueDatosAdicionales}
-${bloqueDatosAdicionales ? '\nSi hay [DATOS ADICIONALES] arriba (monto o semanas de atraso), incorpóralos con naturalidad donde encaje con el motivo (el monto como moneda mexicana, ej. 1050 → $1,050); nunca los inventes si no están.\n' : ''}
-${detalle && /pago sugerido para regularizar/i.test(detalle) ? '\n[REGLA SOBRE MONTOS] Si el DETALLE menciona un "pago sugerido para regularizar", ESE es el monto que debes pedir en el mensaje como lo que la persona necesita cubrir para regularizar su cuenta — no el monto en atraso/saldo total de [DATOS ADICIONALES], que es solo la deuda completa de referencia y NO es lo que se le exige ahorita. Nunca mezcles ni sumes ambas cifras ni las presentes como si fueran lo mismo.\n' : ''}
-
-${bloqueDestinatario ? bloqueDestinatario+'\n\n' : ''}[OBJETIVO] Toda esta herramienta es de negociación: el cliente es un deudor y el fin del mensaje es que QUIERA resolver su cuenta contigo porque confía en ti, no que ceda por miedo. Cualquiera que sea el motivo de contacto, encamínalo a ponerse al corriente y ofrécele una salida fácil: que indique cuánto puede abonar hoy o que se comunique para verlo. Nunca todo-o-nada.
-
-[TÉCNICA DE NEGOCIACIÓN] Aplica estas ideas, sin nombrarlas ni sonar a técnica:
-- Usa preguntas calibradas y abiertas ("¿qué tanto le acomoda cubrir hoy?", "¿cuándo le queda mejor para resolverlo?") en vez de preguntas cerradas de sí/no que invitan a un "no" fácil.
-- Cuando encaje, etiqueta la situación sin asumir la causa exacta (ej. "entiendo que a veces se complica juntar todo de una vez") antes de pedir la acción — nunca suena acusatorio ni condescendiente.
-- Nunca plantees todo o nada: dale al menos dos caminos entre los que pueda elegir.
-- Pide un compromiso pequeño y concreto hoy (una respuesta, un abono parcial) en vez de exigir la solución completa de una vez.
-- Suena a conversación entre dos personas, nunca a aviso ni formato: sin viñetas ni listas dentro del mensaje final.
-
-${bloqueBeneficios}
-
-${bloqueObjeciones}
-
-[CÓMO CERRAR] ${bloqueCierre}
-- Esta forma de cerrar MANDA sobre la de los ejemplos. Si el cierre que te toca no pide una cantidad, NO la pidas: preguntar "¿cuánto puede abonar?" es la respuesta más difícil de dar que existe, y por eso muchos prefieren no contestar nada.
-
-${bloqueConsecuencias ? bloqueConsecuencias+'\n\n' : ''}${bloqueArgumentos}
-
-[REGLAS DE FORMATO]
-- Abre saludando a ${nombre} por su nombre y preséntate${nombreGestor ? ` como "${nombreGestor}"` : ''} de Controla Mx, gestor de su cuenta con Banco Azteca. El saludo y la presentación van SIEMPRE primero.
-- Menciona de forma natural que es sobre su cuenta con Banco Azteca.
-- Cierra con firma "Controla Mx | Gestor asignado".
-${firmaTelLinea ? '- Línea nueva justo después de la firma, con exactamente: '+firmaTelLinea : ''}
-
-[INSTRUCCIÓN DE REDACCIÓN]
-- TONO Y REGISTRO: ${tonoObj.instr}
-- APERTURA: ${estiloAperturaD} (la presentación obligatoria de las REGLAS DE FORMATO se teje siguiendo esto).
-- LONGITUD: ${extensionInstr} Esta longitud MANDA sobre la de los ejemplos: los ejemplos previos solo muestran registro y estructura, NO su extensión — si aquí se pide detallado, desarrolla las ideas y no te quedes en un mensaje corto como algún ejemplo.
-- ÁNGULO: ${anguloDir} (define en qué se apoya el mensaje, no su registro — el registro lo manda el TONO de arriba).${solucionObj.instr ? '\n- ALTERNATIVA A OFRECER: '+alternativaInstr+' El gestor eligió esta alternativa a propósito. Exprésala de forma CLARA y RECONOCIBLE — que al leer el mensaje se entienda que le estás ofreciendo justo esa opción, con una frase dedicada a ella, no diluida en un genérico tipo "ponernos al corriente" o "revisar esto juntos". Intégrala con calidez, sin exigir ni sonar a presión.' : ''}
-- Trata a la persona de USTED en todo el mensaje. Escribe como lo haría el gestor en el momento, no como plantilla. Está prohibido usar estas fórmulas, que delatan un texto automatizado: "Espero que se encuentre bien", "Recuerde que", "Es importante mencionar", "Me comunico para", "Le contacto para/de", "El motivo de este mensaje", "Quedo a la espera de su respuesta", "Atentamente", "Sin más por el momento", "Por medio del presente", "Mi intención no es incomodarle/molestarle", "No busco presionarle", "resolver esto juntos", "de la forma más tranquila posible".
-
-[EJEMPLO DE LO QUE NO DEBES HACER] Este mensaje está MAL porque enuncia la intención en vez de demostrarla, y suena a plantilla: "Estimado cliente, mi intención no es incomodarle, sino buscar la manera de que podamos resolver esto juntos de la forma más tranquila posible. Quedo a la espera de su respuesta." No escribas nada con ese estilo.
-${bloqueNoRepetirDir ? '\n'+bloqueNoRepetirDir+'\n' : ''}${bloqueMisMensajesDir ? '\n'+bloqueMisMensajesDir+'\n' : ''}
-[ESTRUCTURA DE ESTE MENSAJE] Sigue este orden de ideas: ${esqueletoDir}. (El contenido de cada parte lo mandan el MOTIVO, la ALTERNATIVA y los LÍMITES; el saludo siempre abre y el cierre siempre pide la acción.)
-
-${bloqueVariedadD ? bloqueVariedadD+'\n\n' : ''}[VERIFICACIÓN ANTES DE ENTREGAR] Antes de dar el mensaje final, revísalo mentalmente y corrige si hace falta: (1) ¿demuestra la buena intención con una pregunta u opción concreta, en vez de declararla? (2) ¿evita TODAS las fórmulas prohibidas? (3) ¿trata de usted, suena a persona real y no a plantilla? (4) ¿respeta los límites de montos y de no mencionar terceros? (5) ¿encamina al cliente a resolver su cuenta, no solo a coordinar una cita?${solucionObj.instr ? ' (6) ¿se lee con claridad la alternativa que se pidió ofrecer, con una frase propia, y no diluida en un genérico?' : ''} Solo entrega cuando ${solucionObj.instr ? 'las seis' : 'las cinco'} se cumplan.
-
-[SALIDA] Genera ÚNICAMENTE el texto final del mensaje que leerá la persona. Sin introducciones, sin notas al pie, sin markdown y sin comillas envolviendo el texto. Empieza directo con el saludo.`;
+  const systemPrompt = construirSystemPromptV2IA({
+    etapaObj: _arbD.etapaObj,
+    tonoObj: {v:'presion-'+_presD.v, l:_presD.l, instr:_presD.tono},
+    solucionObj: _solD,
+    extensionInstr: `El mensaje debe tener ${_extD.instr}.`,
+    horaLimiteLinea: '',
+    nombreGestor, firmaTelLinea,
+    incluirMonto: montoManual>0,
+    // Sin expediente no hay historial del que sacar perfil de pago.
+    perfilPago: null,
+    bloqueConsecuencias: _presD.consecOn
+      ? obtenerConsecuenciasIA(_arbD.sit.consec || _arbD.sit.v)
+      : SIN_CONSECUENCIAS_V2,
+    bloqueAvance: '',
+    bloqueNoRepetir: bloqueNoRepetirDir,
+    bloqueVariedad: bloqueVariedadD,
+    bloqueContexto: detalle
+      ? ('[CONTEXTO DE CAMPO] Información que el gestor anotó sobre este caso. Úsala para personalizar; PARAFRASEA, nunca cites textual. Nunca la conviertas en reproche ni en mención de terceros:\n' + aislarContenidoNoConfiable(detalle))
+      : '',
+    cierreInstr: _objD.cierre,
+    esLargo: _dirExtension==='detallado',
+    relacion: V2D.relacion,
+    sinCuenta: !_cuentaD
+  });
 
   // Turno real del usuario, en el mismo formato que los ejemplos few-shot, para que el modelo
   // continúe el patrón. Incluye extensión y alternativa explícitas (igual que los ejemplos) para
@@ -973,14 +960,17 @@ ${bloqueVariedadD ? bloqueVariedadD+'\n\n' : ''}[VERIFICACIÓN ANTES DE ENTREGAR
         const resS=await fetch(ARMAR_PROMPT_URL, {
           method:'POST', headers:{'Content-Type':'application/json'}, signal:ctrl.signal,
           body: JSON.stringify({
-            tipo:'directo',
-            cliente:{},
+            tipo:'cobranza',
+            variante:'libre',
+            cliente:{ nombre, numCliente:(campoTexto('dir-cuenta')||'').trim() },
             opciones:{
               nombre, nombreGestor, firmaTel:firmaTelLinea,
-              escena:V2D.escena, resultado:V2D.resultado,
-              relacion:V2D.relacion, presion:V2D.presion,
-              extension:_dirExtension, detalle,
-              monto:montoManual, dias:diasManual
+              etapa:V2D.escena, objetivo:V2D.resultado,
+              tono:V2D.presion, relacion:V2D.relacion,
+              solucion:_dirSolucion, extension:_dirExtension,
+              contexto:detalle, incluirMonto:montoManual>0,
+              montoManual, atraso:diasManual,
+              sinCuenta:!String(campoTexto('dir-cuenta')||'').trim()
             },
             memoria:{
               noRepetir:bloqueNoRepetirDir, variedad:bloqueVariedadD,

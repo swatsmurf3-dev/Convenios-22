@@ -81,7 +81,9 @@ export const ETAPAS_IA = [
     montoDefault:false,
     instr:`Ya pasó al menos un día desde el último contacto y el gestor NO SABE si el cliente ya pagó o sigue en atraso (no hubo visita física que lo confirme hoy).
 - Todo el mensaje debe ir en forma de pregunta o condicional, nunca afirmando que no ha pagado.
-- Usa frases tipo "necesito confirmar si ya realizó su pago" o "indíqueme si puedo localizarle hoy para tomar el pago" (nunca "voy a pasar", siempre "puedo pasar" o equivalente en condicional).
+- El verbo de la visita va SIEMPRE en condicional o en pregunta: se ofrece pasar, nunca se anuncia que se va a pasar.
+- La pregunta central es si el pago ya se hizo. Formúlala con TUS palabras y distinta cada vez: no existe una frase oficial para preguntarlo, y repetir la misma es lo que delata la plantilla.
+- Deja abierta la salida fácil: que confirmar le cueste una palabra. No expliques por qué necesitas saberlo.
 - Objetivo: sonar a que se le está dando seguimiento u ofreciendo apoyo, NUNCA a una acusación o reclamo — si el cliente ya pagó y recibe un mensaje agresivo se puede molestar y bloquear el contacto.`
   },
   {
@@ -175,7 +177,12 @@ export const ANGULOS_IA = [
 ];
 
 export function obtenerSemillaVariabilidadIA(etapaValor){
-  const permitidos = ANGULOS_IA.filter(a=>a.etapas.includes(etapaValor));
+  // Los ángulos propios de una situación se SUMAN a los del catálogo
+  // general. Sustituirlos habría dejado a seguimiento con cuatro en vez
+  // de diez, que es menos variedad, no más.
+  const propios = (typeof ANGULOS_SEGUIMIENTO_IA !== 'undefined')
+    ? ANGULOS_SEGUIMIENTO_IA.filter(a=>a.etapas.includes(etapaValor)) : [];
+  const permitidos = ANGULOS_IA.filter(a=>a.etapas.includes(etapaValor)).concat(propios);
   // Respaldo: los ángulos marcados para TODAS las etapas de ETAPAS_IA. Antes
   // decía `length===3`, el número exacto de etapas que había — al agregar
   // una situación nueva ese número deja de significar "universal" y el
@@ -213,7 +220,10 @@ export const EJEMPLOS_FEWSHOT_IA = {
   seguimiento: [
     `"Buen día, doña Kenia. Soy Ubaldo, de Controla Mx, llevo su cuenta con Banco Azteca ([número de cliente]).\n¿Alcanzó a hacer su pago de esta semana o le quedó pendiente?\nSi ya lo hizo, con que me diga es suficiente y lo anoto.\nControla Mx | Gestor asignado"`,
     `"Sr. Yáñez, le escribe Ubaldo, gestor de su crédito Banco Azteca en Controla Mx ([número de cliente]).\nLe escribo nada más para confirmar cómo va su pago; no quiero darle por hecho algo que a lo mejor usted ya resolvió.\nSi le faltó, dígame y vemos qué le acomoda.\nControla Mx | Gestor asignado"`,
-    `"Su cuenta, Kenia: soy Ubaldo, de Controla Mx, encargado de su crédito con Banco Azteca ([número de cliente]).\n¿Le puedo pasar hoy a recoger su pago, o ya quedó cubierto?\nUna palabra suya y lo dejo en orden.\nControla Mx | Gestor asignado"`
+    `"Su cuenta, Kenia: soy Ubaldo, de Controla Mx, encargado de su crédito con Banco Azteca ([número de cliente]).\n¿Le puedo pasar hoy a recoger su pago, o ya quedó cubierto?\nUna palabra suya y lo dejo en orden.\nControla Mx | Gestor asignado"`,
+    `"¿Cómo amaneció, don Jorge? Soy Ubaldo, llevo su crédito Banco Azteca en Controla Mx ([número de cliente]).\nAntes de andarle marcando quiero checar una cosa con usted: ¿su pago ya quedó?\nSi sí, nada más dígamelo y lo anoto de una vez.\nControla Mx | Gestor asignado"`,
+    `"Doña Kenia, una pregunta rápida y la dejo trabajar.\nSoy Ubaldo, de Controla Mx, de su cuenta con Banco Azteca ([número de cliente]).\n¿Alcanzó a mover su abono, o se le atravesó la semana?\nCon cualquiera de las dos respuestas yo me acomodo.\nControla Mx | Gestor asignado"`,
+    `"Le escribe Ubaldo, de Controla Mx — su crédito de Banco Azteca ([número de cliente]), sr. Yáñez.\nEn mi registro todavía no me aparece nada suyo esta semana, y a veces el sistema tarda en reflejarlo.\n¿Ya lo hizo o todavía no?\nControla Mx | Gestor asignado"`
   ],
   noestaba: [
     `"Doña Kenia, buen día. Soy Ubaldo, de Controla Mx, gestor de su cuenta con Banco Azteca ([número de cliente]).\nPasé hace rato a su domicilio y no la alcancé.\nDígame a qué hora la encuentro y regreso, o si prefiere lo vemos por aquí.\nControla Mx | Gestor asignado"`,
@@ -272,7 +282,10 @@ export const EJEMPLOS_FEWSHOT_LARGOS_IA = {
   ],
   seguimiento: [
     `"Doña Kenia, le escribe Ubaldo, de Controla Mx, encargado de su cuenta con Banco Azteca ([número de cliente]).\nLa busco para confirmar cómo va con su pago de esta semana.\nSi ya lo hizo, no me haga caso y mándeme el comprobante cuando pueda, nada más para dejarlo anotado de mi lado.\nY si todavía le quedó pendiente, no hay bronca: para eso estoy.\nA veces solo es que la fecha no le cuadró con su ingreso, y eso se acomoda fácil.\nPuedo pasar a recogerlo el día y la hora que usted me diga.\nO si prefiere, revisamos juntos qué alternativa le acomoda mejor para emparejarse.\n¿Me confirma con una palabra cómo está su caso?\nControla Mx | Gestor asignado"`,
-    `"Buen día, Sr. Yáñez. Soy Ubaldo y llevo su crédito de Banco Azteca aquí en Controla Mx ([número de cliente]).\nLe escribo para saber si su pago de esta semana ya quedó cubierto.\nSe lo pregunto directo porque no quiero darle por hecho algo que a lo mejor usted ya resolvió.\nSi ya lo hizo, con que me lo diga es suficiente y lo dejo anotado.\nSi le faltó, dígamelo con confianza: estar al corriente le mantiene la cuenta en orden y sin cargos que se junten.\nTengo forma de acomodarle el paso, ya sea que abone algo ahorita o que veamos una alternativa.\nLo importante es no dejarlo correr más semanas.\n¿Me dice si ya pagó o si le echo la mano para resolverlo?\nControla Mx | Gestor asignado"`
+    `"Buen día, Sr. Yáñez. Soy Ubaldo y llevo su crédito de Banco Azteca aquí en Controla Mx ([número de cliente]).\nLe escribo para saber si su pago de esta semana ya quedó cubierto.\nSe lo pregunto directo porque no quiero darle por hecho algo que a lo mejor usted ya resolvió.\nSi ya lo hizo, con que me lo diga es suficiente y lo dejo anotado.\nSi le faltó, dígamelo con confianza: estar al corriente le mantiene la cuenta en orden y sin cargos que se junten.\nTengo forma de acomodarle el paso, ya sea que abone algo ahorita o que veamos una alternativa.\nLo importante es no dejarlo correr más semanas.\n¿Me dice si ya pagó o si le echo la mano para resolverlo?\nControla Mx | Gestor asignado"`,
+    `"¿Cómo va, doña Kenia? Soy Ubaldo, de Controla Mx; llevo su cuenta con Banco Azteca ([número de cliente]).\nLe escribo por una cosa sencilla: quiero saber si su pago de esta semana ya quedó.\nSe lo pregunto directo porque en mi registro todavía no me aparece, y a veces el sistema se tarda un par de días en reflejarlo.\nSi usted ya lo hizo, con que me lo diga es suficiente y lo dejo anotado de una vez.\nY si no le ha salido, tampoco pasa nada: dígamelo y vemos qué le acomoda.\nUsted lleva un tramo hecho de su crédito y viene sosteniéndolo, así que lo que menos quiero es andarle marcando de más.\nCualquiera de las dos respuestas me sirve para saber cómo moverme.\n¿Me confirma cómo quedó?\nControla Mx | Gestor asignado"`,
+    `"Don Jorge, buen día. Antes de que le siga marcando quiero preguntarle algo.\nSoy Ubaldo, de Controla Mx, encargado de su crédito con Banco Azteca ([número de cliente]).\n¿Su abono de esta semana ya quedó cubierto, o todavía no ha podido?\nSe lo pregunto porque no quiero darle por hecho algo que a lo mejor usted ya resolvió.\nSi ya lo mandó, nada más avíseme y lo checo de mi lado.\nSi todavía no, dígamelo con confianza y buscamos cómo emparejarlo sin que se le junte.\nLo importante es que su cuenta quede clara y usted no ande con el pendiente encima.\nUna palabra suya y yo me acomodo.\nControla Mx | Gestor asignado"`,
+    `"Su cuenta, doña Kenia — le escribe Ubaldo, de Controla Mx ([número de cliente], Banco Azteca).\nMe quedé con la duda de si su pago ya entró.\nEn mi registro no me aparece todavía, pero eso no quiere decir nada: hay veces que tarda en subir.\nAsí que prefiero preguntarle a usted directamente en vez de andar suponiendo.\n¿Ya lo hizo?\nSi la respuesta es sí, mándeme el dato y lo dejo en orden hoy mismo.\nSi es no, dígame nada más eso y desde ahí lo vemos con calma.\nNo necesito explicaciones ni que me cuente nada, solo el sí o el no.\n¿Cuál de las dos?\nControla Mx | Gestor asignado"`
   ],
   noestaba: [
     `"Doña Kenia, buen día. Soy Ubaldo, de Controla Mx, gestor de su cuenta con Banco Azteca ([número de cliente]).\nPasé hace rato a su domicilio y no la alcancé.\nNo se preocupe, entiendo que a esa hora la gente anda trabajando o fuera de casa.\nLe escribo para no dejar el asunto en el aire y que lo veamos por este medio.\nSu cuenta sigue con el pago pendiente y me gustaría dejarlo resuelto esta semana.\nSi me dice a qué hora suele estar, con gusto regreso cuando a usted le quede bien.\nY si prefiere no esperar a la visita, dígame qué cantidad alcanza a mover y avanzamos desde ahorita.\n¿Qué le acomoda más, que regrese o que lo veamos por aquí?\nControla Mx | Gestor asignado"`,
@@ -344,6 +357,15 @@ export function obtenerConsecuenciasIA(etapaValor){
   if(etapaValor==='ultima' || etapaValor==='notificacion') base.push('la facultad del Banco de declarar el vencimiento anticipado del crédito y exigir el saldo insoluto');
   return `[CONSECUENCIAS PERMITIDAS] Si el mensaje necesita advertir algo, usa ÚNICAMENTE una o varias de estas:\n${base.map(x=>'- '+x).join('\n')}\nCualquier otra consecuencia queda fuera del mensaje.`;
 }
+
+// Ángulos exclusivos de 'seguimiento'. Se suman a los universales.
+// Ver la nota de arriba: aquí no se cobra, se confirma.
+export const ANGULOS_SEGUIMIENTO_IA = [
+  {etapas:['seguimiento'], txt:'Apóyate sobre todo en que le estás preguntando en vez de dar por hecho: si ya pagó, no quieres molestarlo con un cobro que no toca.'},
+  {etapas:['seguimiento'], txt:'Apóyate sobre todo en su día de pago como referencia natural de por qué escribes justo ahora (solo si viene en los datos).'},
+  {etapas:['seguimiento'], txt:'Apóyate sobre todo en lo barato que le sale contestarte: una palabra suya y queda anotado, sin trámite y sin que tenga que explicar nada.'},
+  {etapas:['seguimiento'], txt:'Apóyate sobre todo en que llevar su cuenta al día es de los dos: tú anotas, él confirma, y así nadie le marca de más.'}
+];
 
 export const PERFILES_PAGO_IA = {
   buena:     'Cliente con buen historial de pago: este atraso es la excepción, no su costumbre. Háblale desde ese respeto — transmite que esto no es lo habitual en él y que se resuelve rápido para que su cuenta vuelva a estar como siempre. Nada de sermones ni de explicarle consecuencias básicas como si fuera moroso crónico.',
@@ -508,15 +530,22 @@ export function obtenerBloquePerfilIA(c, perfil){
 export function obtenerBloqueAvanceIA(c, incluirMonto){
   const total = c.numeroPagos||0;
   const hechos = c.pagosRealizados||0;
-  if(c.tipo==='ruta' || total<=0 || hechos<=0 || hechos/total < 0.5) return '';
+  if(c.tipo==='ruta' || total<=0 || hechos<=0) return '';
   // Con el monto EXCLUIDO no se le dan números al modelo: dos rondas de prohibición no bastaron
   // para evitar que dedujera el monto multiplicando pagos × cuota. Sin pagos ni total no hay
   // nada que multiplicar — el avance se expresa solo como proporción cualitativa.
   if(!incluirMonto){
     const prop = hechos/total;
-    const nivel = prop>=0.9 ? 'está a nada de terminar su crédito — la parte difícil ya la hizo'
+    // CUATRO TRAMOS, no dos. Debajo de la mitad el argumento cambia de
+    // naturaleza: no es "ya casi terminas", es "ya tienes el hábito
+    // hecho". Decirle "ya recorriste más de la mitad" a alguien que va
+    // en la tercera parte es mentirle, y el cliente lo sabe mejor que
+    // la app.
+    const nivel = prop>=0.9  ? 'está a nada de terminar su crédito — la parte difícil ya la hizo'
                : prop>=0.75 ? 'ya cubrió la mayor parte de su crédito'
-               : 'ya recorrió más de la mitad de su crédito';
+               : prop>=0.5  ? 'ya recorrió más de la mitad de su crédito'
+               : prop>=0.25 ? 'ya lleva un tramo hecho de su crédito y viene sosteniéndolo'
+               :              'ya arrancó su crédito y tiene pagos hechos';
     return `[AVANCE REAL] Este cliente ${nivel}. Si embona con el ÁNGULO, úsalo como argumento: lo que ya pagó es avance real y sería una pena frenarse ahora. Exprésalo SOLO así, como proporción cualitativa — no menciones números de pagos, ni cuántos le faltan, ni ningún monto.`;
   }
   return `[AVANCE REAL] Este cliente ya cubrió al menos ${hechos} de los ${total} pagos de su crédito. Si embona con el ÁNGULO, es tu mejor argumento: lo que ya pagó es avance real y está más cerca de terminar que de empezar — sería una pena frenarse ahora. OJO: el registro puede ir un paso atrás de la realidad, así que menciónalo siempre como piso ("ya lleva al menos ${hechos} pagos cubiertos", "ya recorrió la mayor parte de su crédito") y nunca afirmes una cifra exacta de lo que le falta, ni lo conviertas en dinero: PROHIBIDO multiplicar pagos por la cuota para deducir un monto de atraso o saldo.`;
@@ -878,7 +907,14 @@ export function encajarV2(valor, minimo, maximo, orden){
  * mande el valor crudo tampoco produce un mensaje fuera de sitio.
  */
 export function resolverSituacionV2({ etapa, objetivo, presion, extension } = {}){
-  const sit = SITUACIONES_V2.find(x=>x.v===etapa) || SITUACIONES_V2[0];
+  // BUSCA EN LA TABLA UNIFICADA, no en la base. Con la base, las cuatro
+  // situaciones de domicilio no se encontraban y caían al respaldo
+  // —'visita'— sin avisar: el gestor elegía "Me atendió otra persona" y
+  // el prompt se armaba como una visita normal, sin el veto de terceros
+  // que esa escena obliga. No hay error, solo un mensaje peligroso.
+  const _tabla = (typeof SITUACIONES_UNIFICADAS_V2 !== 'undefined')
+    ? SITUACIONES_UNIFICADAS_V2 : SITUACIONES_V2;
+  const sit = _tabla.find(x=>x.v===etapa) || _tabla[0];
 
   const presionEf   = encajarV2(presion,   sit.presionMin,   sit.presionMax,   ORDEN_PRESION_V2);
   const extensionEf = encajarV2(extension, sit.extensionMin, sit.extensionMax, ORDEN_EXTENSION_V2);
@@ -901,6 +937,9 @@ export function resolverSituacionV2({ etapa, objetivo, presion, extension } = {}
       instr: (typeof sit.instr === 'function') ? sit.instr() : sit.instr,
       formulasPermitidas: sit.formulasPermitidas || [],
       voz: sit.voz || (sit.v === 'notificacion' ? 'documento' : ''),
+      // Viaja hasta el constructor: es lo que enciende el veto de
+      // terceros por ESCENA y no por palabra suelta en el texto libre.
+      terceroEnJuego: !!sit.terceroEnJuego,
     },
   };
 }
@@ -982,47 +1021,45 @@ export function construirSystemPromptV2IA(ctx){
   const { etapaObj, tonoObj, solucionObj, extensionInstr, horaLimiteLinea,
           nombreGestor, firmaTelLinea, incluirMonto, perfilPago,
           bloqueConsecuencias, bloqueAvance, bloqueNoRepetir, bloqueVariedad = '',
-          bloqueContexto, bloqueAcuerdo = '', cierreInstr, esLargo = false } = ctx; // contexto de campo, cierre por objetivo y longitud (Panel v2)
+          bloqueContexto, bloqueAcuerdo = '', cierreInstr, esLargo = false,
+          relacion = 'deudor', sinCuenta = false } = ctx;
 
-  // ── EL BRIEF SE PODA POR LONGITUD ───────────────────────────────────
-  // Antes se mandaban las mismas doce directivas para un mensaje de tres
-  // líneas y para uno de diez. Un modelo que recibe doce órdenes las
-  // cumple LISTÁNDOLAS: una cláusula por directiva. Ese es el origen de
-  // la voz de checklist — no había nada mal escrito en el prompt, había
-  // demasiado prompt para el tamaño del mensaje.
+  // ── POR QUÉ ESTE PROMPT TIENE RANGOS ──────────────────────────────
+  // El anterior no estaba mal escrito: estaba PLANO. Unas treinta
+  // directivas del mismo peso — TONO pesaba lo mismo que ÁNGULO, que
+  // APERTURA, que ESTRUCTURA. Un modelo que recibe treinta órdenes
+  // iguales las cumple LISTÁNDOLAS, una cláusula por directiva, y eso
+  // es exactamente la voz de formulario que se quería quitar.
   //
-  // Se cae lo que compite por espacio (perfil, argumentos de más, avance),
-  // se queda lo que dicta CÓMO se dice (voz, tono, apertura, cierre): eso
-  // no ocupa renglones del mensaje, los da forma.
-  const nivel = nivelExtensionIA(extensionInstr, esLargo);
+  //   [LEY]      lo que no se negocia. Legal e identidad. Es la ÚNICA
+  //              sección escrita como prohibiciones: cuando todo el
+  //              prompt prohíbe, nada prohíbe.
+  //   [ENCARGO]  UNA instrucción, en prosa, para ESTE mensaje. Absorbe
+  //              lo que eran QUIÉN ES, ÁNGULO, TONO, APERTURA,
+  //              ESTRUCTURA y CIERRE. Un modelo que recibe prosa
+  //              escribe prosa.
+  //   [MATERIA]  material del que echar mano, declarado como material y
+  //              no como lista que cumplir.
+  const nivel     = nivelExtensionIA(extensionInstr, esLargo);
   const esLargoEf = nivel === 'largo';
   const esCorto   = nivel === 'corto';
-
-  const cuantosArgs = esCorto ? 0 : (esLargoEf ? 3 : 2);
-  const argsCrudos = cuantosArgs
-    ? obtenerArgumentosIA(null, perfilPago, solucionObj.v, true).slice(0, cuantosArgs)
-    : [];
-  // La voz se decide antes que el esqueleto porque lo gobierna: un
-  // documento no puede seguir un orden de ideas que empieza por saludar.
   const esDocumento = etapaObj.voz === 'documento' || etapaObj.v === 'notificacion';
+
   const poolEsq = esDocumento ? ESQUELETOS_DOC_V2_IA
                 : esLargoEf   ? ESQUELETOS_LARGOS_V2_IA
                 : esCorto     ? ESQUELETOS_CORTOS_V2_IA
                 :               ESQUELETOS_V2_IA;
-  const esqueleto = poolEsq[Math.floor(Math.random()*poolEsq.length)];
-  const angulo = obtenerSemillaVariabilidadIA(etapaObj.v);
-  const perfilLinea = (!esCorto && perfilPago && PERFILES_V2_IA[perfilPago]) ? PERFILES_V2_IA[perfilPago] : '';
-  // EL EJEMPLO MANDA SOBRE LA INSTRUCCIÓN. Esta era la causa principal de
-  // que "largo" saliera igual de corto que "normal": el prompt pedía
-  // 7 a 10 líneas y acto seguido enseñaba un ejemplo de 4. Entre lo que se
-  // le dice y lo que se le enseña, un modelo copia lo que se le enseña —
-  // por eso la advertencia "no copies su longitud" no bastaba.
-  //
-  // El nivel se deriva del texto de la instrucción y no de la bandera:
-  // la bandera se podía olvidar, y se olvidó (el servidor no la mandaba,
-  // así que en producción NUNCA se enseñó un ejemplo largo).
-  // Sin cifras autorizadas, la notificación se enseña con los ejemplos que
-  // NO llevan monto. Ver EJEMPLOS_NOTIF_SIN_MONTO_IA: es el origen del "$1".
+  const esqueleto      = poolEsq[Math.floor(Math.random()*poolEsq.length)];
+  const angulo         = obtenerSemillaVariabilidadIA(etapaObj.v);
+  const estiloApertura = estiloAleatorioIA(APERTURAS_ESTILO_IA);
+  const estiloCierre   = estiloAleatorioIA(esDocumento ? CIERRES_ESTILO_DOC_IA : CIERRES_ESTILO_IA);
+  const perfilLinea    = (!esCorto && perfilPago && PERFILES_V2_IA[perfilPago]) ? PERFILES_V2_IA[perfilPago] : '';
+
+  const cuantosArgs = esCorto ? 0 : (esLargoEf ? 3 : 2);
+  const argsCrudos  = cuantosArgs
+    ? obtenerArgumentosIA(null, perfilPago, solucionObj.v, true).slice(0, cuantosArgs)
+    : [];
+
   const esNotifSinCifra = (etapaObj.v === 'notificacion') && !incluirMonto;
   const poolEj = esNotifSinCifra
     ? EJEMPLOS_NOTIF_SIN_MONTO_IA
@@ -1030,11 +1067,7 @@ export function construirSystemPromptV2IA(ctx){
         ? EJEMPLOS_FEWSHOT_LARGOS_IA[etapaObj.v]
         : (EJEMPLOS_FEWSHOT_IA[etapaObj.v] || EJEMPLOS_FEWSHOT_IA.seguimiento));
   const ejemplo = elegirEjemploPorLongitudIA(poolEj, extensionInstr);
-  // Las fórmulas que la situación declara permitidas se quitan de la lista
-  // de prohibidas. Enseñar un ejemplo que usa "Atentamente" mientras se
-  // prohíbe "Atentamente" deja al modelo eligiendo a cuál de las dos
-  // instrucciones hacerle caso — y cualquiera de las dos que elija, una
-  // regla del prompt queda incumplida.
+
   const permitidas = (etapaObj.formulasPermitidas || []).map(x=>x.toLowerCase());
   const formulasProhibidas = permitidas.length
     ? (String(FORMULAS_PROHIBIDAS_V2_IA).match(/"[^"]+"/g) || [])
@@ -1042,75 +1075,116 @@ export function construirSystemPromptV2IA(ctx){
         .join(', ')
     : FORMULAS_PROHIBIDAS_V2_IA;
 
-  const estiloApertura = estiloAleatorioIA(APERTURAS_ESTILO_IA);
-  const estiloCierre = estiloAleatorioIA(esDocumento ? CIERRES_ESTILO_DOC_IA : CIERRES_ESTILO_IA);
-  // ENTRA COMO ARGUMENTO (ver la desestructuración de arriba), no se
-  // calcula aquí: bloqueVariedadIA() lee la memoria de variedad del
-  // teléfono para no repetirle al cliente las mismas fórmulas, y del
-  // lado del servidor esa memoria no existe — tiene que viajar en la
-  // petición. Mismo criterio que el perfil de pago.
+  const bloqueVoz = esDocumento ? VOZ_DOCUMENTO_IA
+                  : esCorto     ? VOZ_GESTOR_CORTA_IA
+                  :               VOZ_GESTOR_IA;
 
-  // La voz se decide por la situación y no por quien llama: un parámetro
-  // más es un parámetro más que se puede olvidar mandar, y ya pasó una vez.
-  const bloqueVoz = esDocumento ? VOZ_DOCUMENTO_IA : (esCorto ? VOZ_GESTOR_CORTA_IA : VOZ_GESTOR_IA);
+  // ── EL NOMBRE, QUE ARRUINABA LA APERTURA ──────────────────────────
+  // [DATOS_CLIENTE] trae el nombre crudo de la base, en mayúsculas
+  // sostenidas y completo: "CARLOS CAIN GONZALEZ ANGELES". El modelo lo
+  // encajaba entero en la primera línea y el mensaje nacía sonando a
+  // carta de cobranza.
+  //
+  // NO SE RESUELVE PARTIENDO POR EL PRIMER ESPACIO. En esta cartera los
+  // nombres vienen en DOS ÓRDENES: unos empiezan por nombre de pila
+  // ("Kenia Judith Ruvalcaba Hernández") y otros por apellido
+  // ("YANEZ ESPINOZA JORGE ALBERTO"). Tomar la primera palabra saluda
+  // a la mitad de la cartera por su apellido, y no se nota: el mensaje
+  // sale perfecto y dirigido a "Don Yanez".
+  //
+  // Hasta que exista el diccionario de nombres de pila, la regla es
+  // conservadora a propósito: si no reconoce con seguridad cuál de las
+  // palabras es el nombre, NO adivina — saluda sin nombre. Un saludo
+  // sin nombre se lee natural; un apellido usado como nombre, no.
+  const REGLA_NOMBRE = `- El campo cliente de [DATOS_CLIENTE] trae el nombre completo tal como está en la base, casi siempre en MAYÚSCULAS. Nunca lo copies así: ni completo ni en mayúsculas sostenidas.
+- Salúdalo con UNA sola palabra, la de su nombre de pila, escrita con mayúscula inicial y el resto en minúscula ("CARLOS CAIN GONZALEZ ANGELES" → "Carlos", o "don Carlos").
+- OJO, el orden NO es fijo: unos registros empiezan por el nombre y otros por el apellido ("YANEZ ESPINOZA JORGE ALBERTO" → "Jorge", no "Yanez"). Identifica cuál de las palabras es el nombre de pila.
+- Si NO estás seguro de cuál es el nombre de pila, salúdalo SIN nombre. Es preferible un saludo sin nombre a llamarlo por su apellido.`;
 
-  const brief = [
-    perfilLinea ? `- QUIÉN ES: ${perfilLinea}` : '',
-    `- ÁNGULO: ${angulo}`,
-    // Se imprimen TODOS los que se hayan tomado. Antes la plantilla escribía
-    // solo a) y b) aunque se calcularan tres: con extensión larga eso
-    // dejaba fuera justo el material extra que se acababa de pedir.
-    argsCrudos.length
-      ? `- ARGUMENTO A FAVOR (usa el que mejor fluya; máximo ${argsCrudos.length===1?'el que sigue':'los '+(argsCrudos.length===2?'dos':'tres')}):\n`
-        + argsCrudos.map((a,i)=>`  ${'abc'[i]}) ${a}`).join('\n')
-      : '',
-    solucionObj.instr ? `- ALTERNATIVA A OFRECER: ${solucionObj.instr}` : '',
-    incluirMonto
-      ? '- MONTO: preséntalo — igual que las semanas de atraso si vienen en los datos — como lo que muestra tu registro (ej. "su cuenta registra un atraso de $X"), nunca como cifra absoluta e indiscutible.'
-      : '- MONTO: PROHIBIDO mencionar o calcular cualquier monto de atraso, saldo o total adeudado — no lo recibiste y no debes deducirlo de otros datos. PROHIBIDO también cualquier otra cifra monetaria, incluida la cuota semanal: mensaje SIN cifras — ancla lo concreto en su día de pago.',
-    `- TONO: ${tonoObj.instr}`,
-    // La firma y los teléfonos son obligatorios y ocupan renglón. Si el modelo
-    // los cuenta dentro del presupuesto, un mensaje de "2 a 3 líneas" se queda
-    // en una sola de contenido: pura presentación y despedida.
-    `- LONGITUD: ${extensionInstr} La firma y la línea de teléfonos NO cuentan dentro de ese número: son aparte.`,
-    // AVANCE REAL: solo a partir de longitud normal. En tres líneas es una
-    // idea más compitiendo por el único renglón que queda libre.
-    (!esCorto && bloqueAvance) ? `- AVANCE DEL CLIENTE: ${bloqueAvance.replace(/^\[AVANCE REAL\]\s*/, '')}` : '',
-    // EN UN DOCUMENTO NO VA. Decía literalmente "la presentación como
-    // gestor sigue siendo obligatoria" y el ESQUELETO empezaba por
-    // "saludo y presentación": dos órdenes contra la única del FORMATO que
-    // decía lo contrario. El modelo obedeció a las dos que eran mayoría y
-    // escribió "Estimado cliente, le saluda Angel Ubaldo…" debajo del
-    // título formal. La contradicción no se resuelve insistiendo en el
-    // FORMATO: se resuelve quitando las órdenes que sobran.
-    esDocumento
-      ? '- APERTURA: el encabezado del documento ES la apertura. No hay saludo, no hay presentación y no hay "Estimado cliente": el cuerpo arranca directo en la constatación.'
-      : `- APERTURA: ${estiloApertura} (La presentación como gestor de Controla Mx sigue siendo obligatoria — esto define CÓMO tejerla, no si va.)`,
-    `- ESTRUCTURA: sigue este orden de ideas: ${esqueleto}. (El contenido de cada parte lo mandan la ETAPA y los LÍMITES.)`,
-    // El cierre del OBJETIVO ("pide qué cantidad y a qué hora") es de
-    // mensaje, no de documento: contradice al ESTILO formal y, con el
-    // monto prohibido, pide una cifra que no se puede escribir. En un
-    // documento manda lo que dice su propia ETAPA: que el cliente llame.
-    '- CIERRE: ' + (esDocumento
-        ? 'el documento cierra ofreciendo el contacto para resolverlo. NO pidas cantidad ni hora: el objetivo es que el cliente se comunique, no que conteste una cifra por escrito.'
-        : String(cierreInstr || 'la última línea antes de la firma es una petición o pregunta concreta y fácil de responder.').replace(' Un mensaje que no pide respuesta no cobra.', ''))
-      + ' ESTILO: ' + estiloCierre
+  // ── LEY ───────────────────────────────────────────────────────────
+  const identidad = esDocumento
+    ? `- El encabezado del documento (título, "C. Nombre", "Presente.") ES la apertura. No saludas ni te presentas: un documento no dice "le saluda". Tu nombre va UNA vez, en la firma.
+- En el encabezado del documento SÍ va el nombre completo tal como viene, en formato "C. Nombre Completo" con mayúscula inicial en cada palabra — es un documento y lo identifica. La regla de saludar con una sola palabra NO aplica aquí.
+- El número de cliente entre paréntesis, una sola vez, en la primera frase del cuerpo.`
+    : sinCuenta
+    ? `${REGLA_NOMBRE}
+- Preséntate${nombreGestor ? ` como "${nombreGestor}"` : ' como su gestor'} de Controla Mx, encargado de su cuenta con Banco Azteca.
+- NO tienes su número de cliente y NO debes inventarlo, deducirlo ni pedirlo entre paréntesis: preséntate sin él.`
+    : esCorto
+    ? `${REGLA_NOMBRE}
+- Preséntate${nombreGestor ? ` como "${nombreGestor}"` : ' como su gestor'} de Controla Mx. CONDENSA presentación, banco y número de cliente en UNA sola frase.`
+    : `${REGLA_NOMBRE}
+- Preséntate${nombreGestor ? ` como "${nombreGestor}"` : ' como su gestor'} de Controla Mx, encargado de su cuenta con Banco Azteca, antes que cualquier dato del crédito.
+- El número de cliente entre paréntesis, una sola vez, cerca del inicio.`;
+
+  const leyMonto = incluirMonto
+    ? '- Los montos de [DATOS_CLIENTE] se copian carácter por carácter: no los recalcules, no los redondees, no les cambies el formato. Preséntalos como lo que muestra tu registro, nunca como cifra absoluta e indiscutible.'
+    : '- PROHIBIDA cualquier cifra monetaria: monto de atraso, saldo, total, cuota semanal. No la recibiste y no se deduce de otros datos. Ancla lo concreto en su día de pago.';
+
+  const LEY = `${LIMITES_V2_IA}
+${identidad}
+${leyMonto}
+- La última línea es EXACTAMENTE esta cadena, carácter por carácter y sin invertir sus dos mitades: "Controla Mx | Gestor asignado"${firmaTelLinea ? `\n- Y justo debajo, en línea aparte, exactamente: "${firmaTelLinea}"` : ''}
+- Prohibidas estas fórmulas: ${formulasProhibidas}. Alterna sinónimos de "pago"/"atraso": abono, regularizar, ponerse al corriente, rezago, pendiente.`;
+
+  // ── ENCARGO ───────────────────────────────────────────────────────
+  // Las costuras: los pools traen su propio arranque (ANGULOS_IA
+  // empieza por "Apóyate sobre todo en", CIERRES_ESTILO_IA por "formula
+  // el cierre"). En viñetas no se notaba; en prosa producía "te apoyas
+  // sobre todo en esto: Apóyate sobre todo en…". Se cosen con conector.
+  const quien = perfilLinea ? ` Con quién tratas: ${perfilLinea}` : '';
+  const anguloFrase = String(angulo).replace(/^Apóyate sobre todo en\s*/i, '');
+  const cierreEstiloFrase = String(estiloCierre).replace(/^formula el cierre\s*/i, '');
+  const cierreObj = String(cierreInstr || 'la última línea antes de la firma es una petición concreta y fácil de responder.')
+    .replace(' Un mensaje que no pide respuesta no cobra.', '').trim().replace(/\.$/, '');
+
+  const recorrido = esDocumento
+    ? `El documento recorre este orden: ${esqueleto}.`
+    : `Ábrelo así: ${estiloApertura} De ahí, el mensaje recorre este orden de ideas: ${esqueleto}.`;
+  const cierre = esDocumento
+    ? 'Cierra ofreciendo el contacto para resolverlo. NO pidas cantidad ni hora: el documento existe para que el cliente llame.'
+    : `Para cerrar, ${cierreObj}, y ${cierreEstiloFrase}`;
+
+  const ENCARGO = `[EL ENCARGO] Esto es lo que vas a escribir. Es UNA instrucción, no una lista: léela entera antes de teclear la primera palabra.
+
+Le escribes a la persona de [DATOS_CLIENTE].${quien} Tu tono es este: ${tonoObj.instr} Y para persuadirlo te apoyas sobre todo en ${anguloFrase}
+
+${recorrido} ${cierre}`;
+
+  // ── MATERIA ───────────────────────────────────────────────────────
+  const materia = [
+    argsCrudos.length ? 'Argumentos disponibles:\n' + argsCrudos.map(a=>`  · ${a}`).join('\n') : '',
+    solucionObj.instr ? `Alternativa que puedes ofrecer: ${solucionObj.instr}` : '',
+    (!esCorto && bloqueAvance) ? `Avance del cliente: ${bloqueAvance.replace(/^\[AVANCE REAL\]\s*/, '')}` : ''
   ].filter(Boolean).join('\n');
 
-  // El armazón obligatorio —presentación, banco, número de veinte dígitos,
-  // firma y teléfonos— son unas treinta palabras fijas. En un mensaje de
-  // dos o tres líneas eso ES el mensaje entero, y no queda sitio para
-  // redactar nada. No se quita ningún dato (identificarse es lo que
-  // distingue esto de una estafa): se permite condensarlo en una frase.
-  const lineaPresentacion = esDocumento
-    ? `- El encabezado del documento que manda la ETAPA (título, "C. Nombre", "Presente.") ES la apertura. NO saludes ni te presentes antes ni después de él: un documento no dice "le saluda". Tu nombre va UNA sola vez, en la firma del final.\n- El número de cliente entre paréntesis, una sola vez, en la primera frase del cuerpo.`
-    : esCorto
-    ? `- Abre saludando al cliente por su nombre y preséntate${nombreGestor ? ` como "${nombreGestor}"` : ' como su gestor'} de Controla Mx. CONDENSA presentación, banco y número de cliente en UNA sola frase — no en tres. Nada del crédito antes de esa frase.`
-    : `- Abre saludando al cliente por su nombre y preséntate${nombreGestor ? ` como "${nombreGestor}"` : ' como su gestor'} de Controla Mx, encargado de su cuenta con Banco Azteca — siempre antes que cualquier dato del crédito.\n- Menciona de forma natural que es sobre su crédito con Banco Azteca, con el número de cliente entre paréntesis una sola vez, cerca del inicio.`;
+  const MATERIA = materia
+    ? `[MATERIA DISPONIBLE] Esto NO es una lista que cumplir: es material del que echar mano. Toma lo que le sirva a ESTE mensaje y deja el resto fuera. Usar todo lo que hay aquí es lo que convierte un mensaje en folleto.
+${materia}`
+    : '';
 
-  const _prompt = `[ROL] Eres el gestor de cobranza de "Controla Mx" asignado a esta cuenta de Banco Azteca. Redacta UN SOLO mensaje de WhatsApp en español, listo para enviar, a partir de los datos del siguiente mensaje. No eres una IA ni te presentas como tal: eres el gestor.
+  // ── CADENCIA ──────────────────────────────────────────────────────
+  // La longitud se pedía en "líneas" y la definición de qué era una
+  // línea vivía en [VOZ], a cuatro mil caracteres. El modelo leía un
+  // número sin unidad y entregaba frases densas. Ahora va pegada.
+  //
+  // Cuadra con el guardrail sin tocarlo: vLongitud cuenta
+  // split('\n').filter(l=>l.trim()), o sea que descarta las líneas en
+  // blanco, y N párrafos separados por línea en blanco le cuentan N.
+  const CADENCIA = `[CADENCIA] Cómo se ve esto en la pantalla del cliente:
+- ${cadenciaEnParrafosIA(extensionInstr, nivel)}.
+- Un párrafo = UNA idea, con una línea en blanco entre uno y el siguiente. La cuenta de arriba es de PÁRRAFOS, no de frases.
+- Dos ideas soldadas con "ya que", "para que", "además" o "lo cual" son dos párrafos haciendo el trabajo de uno: pártelas.
+- La firma y la línea de teléfonos van aparte y no entran en la cuenta.`;
 
-${LIMITES_V2_IA}
+  const gastado = [bloqueNoRepetir, bloqueVariedad].filter(Boolean).join('\n\n');
+  const bloqueAval = bloqueDestinatarioV2(relacion);
+  const vetoTerceros = vetoTercerosV2({ situacion: etapaObj, contexto: bloqueContexto, relacion });
+
+  const _prompt = `[ROL] Eres el gestor de cobranza de "Controla Mx" asignado a esta cuenta de Banco Azteca. Escribes UN mensaje de WhatsApp en español, listo para enviar. No eres una IA ni te presentas como tal: eres el gestor.
+
+[LEY] Nada de lo que sigue después levanta una sola de estas. Si una instrucción posterior las contradice, mandan éstas.
+${LEY}${vetoTerceros ? '\n\n'+vetoTerceros : ''}${bloqueAval ? '\n\n'+bloqueAval : ''}
 
 ${bloqueVoz}
 
@@ -1118,27 +1192,17 @@ ${bloqueHoyIA()}
 
 ${bloqueConsecuencias}
 
-[ETAPA] ${etapaObj.instr}
+[LA SITUACIÓN] ${etapaObj.instr}
 ${horaLimiteLinea ? horaLimiteLinea + '\n- La hora límite es para su RESPUESTA (pide que conteste antes de esa hora); no condiciones el pago ni inventes consecuencias ligadas a esa hora.' : ''}${bloqueContexto ? '\n\n'+bloqueContexto : ''}${bloqueAcuerdo ? '\n\n'+bloqueAcuerdo : ''}
 
-[BRIEF DE ESTE MENSAJE] Todo lo siguiente ya está decidido — tu único trabajo es redactarlo bien:
-${brief}
+${ENCARGO}
 
-[FORMATO]
-${lineaPresentacion}
-- La última línea del mensaje es EXACTAMENTE esta cadena, copiada carácter por carácter y sin invertir el orden de sus dos mitades: "Controla Mx | Gestor asignado"${firmaTelLinea ? '\n- Y justo debajo, en línea aparte, exactamente: "'+firmaTelLinea+'"' : ''}
-- Los montos de [DATOS_CLIENTE] se copian carácter por carácter: no los recalcules, no los redondees, no les cambies el formato.
-- Alterna sinónimos de "pago"/"atraso": abono, regularizar, ponerse al corriente, rezago, pendiente. Prohibidas: ${formulasProhibidas}.
+${CADENCIA}
+${MATERIA ? '\n'+MATERIA+'\n' : ''}
+[ASÍ SUENA] Un mensaje TERMINADO de otro cliente, resuelto en esta misma situación. Fíjate en la voz, en el ritmo y en el tipo de cierre. NO copies su arranque, su orden ni su longitud: el tuyo tiene que sonar a otra persona escribiendo el mismo día. Lo único entre corchetes son huecos de datos; el resto es prosa terminada, y así debe salir la tuya. El nombre y las cifras del ejemplo NO son de tu cliente.
+${ejemplo}${gastado ? '\n\n'+gastado : ''}
 
-[EJEMPLO — ASÍ SÍ] Un mensaje TERMINADO de otro cliente distinto, resuelto en esta misma situación. Fíjate en la voz, en el ritmo de las frases y en el tipo de cierre. NO copies su arranque, su orden ni su longitud: el tuyo debe sonar a otra persona escribiendo el mismo día. Lo único que va entre corchetes son huecos de datos; el resto es prosa terminada, y así debe salir la tuya. El nombre y las cifras del ejemplo NO son de tu cliente: los tuyos son los de [DATOS_CLIENTE].
-${ejemplo}${bloqueNoRepetir ? '\n\n'+bloqueNoRepetir : ''}${bloqueVariedad ? '\n\n'+bloqueVariedad : ''}
-
-[CHECKLIST FINAL] Verifica en silencio y corrige lo que falle:
-1. Usted en todo el mensaje, sin un solo tuteo.
-2. Ninguna cifra que no esté en [DATOS_CLIENTE].
-3. Ninguna frase tuya podría aparecer igual en un mensaje de un banco o una tienda en línea. Si alguna podría, reescríbela con la VOZ.
-
-[SALIDA] Genera ÚNICAMENTE el texto final del mensaje que leerá el cliente. Sin introducciones, sin notas, sin markdown y sin comillas envolviendo el texto. Empieza directo con el saludo.`;
+[SALIDA] Solo el texto final que leerá el cliente. Sin introducciones, sin notas, sin markdown, sin comillas envolviendo el texto.`;
 
   auditarInterpolacionIA('construirSystemPromptV2IA', _prompt, {
     bloqueConsecuencias, bloqueAvance: esCorto ? '' : bloqueAvance,
@@ -1254,4 +1318,191 @@ export function bloqueSolucionPaxIA(solucion, ofertaLiteral) {
 - PROHIBIDO presentarlo como algo que tú decidiste o que puedes ampliar. Tú lo comunicas; la autorización no depende de ti.
 - Cierra invitando a tomarla, y deja la puerta abierta sin prometer nada ("si no le acomoda, dígame y lo reviso").
 ${aislarContenidoNoConfiable(oferta, 'oferta copiada del PAX')}`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// UNIFICACIÓN — la ficha y el número libre usan un solo motor
+// ═══════════════════════════════════════════════════════════════
+// Antes eran dos motores con dos vocabularios para el mismo trabajo:
+// escribirle a un deudor. Situación vs Motivo, Presión vs Tono,
+// consecuencias derivadas vs interruptor manual. El gestor no podía
+// saber cuál estaba usando, y ése es el fallo — no la duplicación.
+//
+// SE UNIFICA POR UNIÓN. Fusionar hacia la ficha habría perdido lo único
+// del proyecto con mandato CONDUSEF explícito: la distinción entre
+// deudor y aval. La ficha nunca la tuvo, y eso es un HUECO de la ficha.
+// ═══════════════════════════════════════════════════════════════
+
+// ── 1. LAS CUATRO SITUACIONES DE DOMICILIO ──────────────────────────
+//
+// Vienen de MOTIVOS_DIR con su instrucción COPIADA CARÁCTER POR
+// CARÁCTER. No se reescriben al mudarlas: cada una está redactada
+// contra un caso real de campo, y "aprovechar la mudanza para mejorar
+// el texto" es cómo se pierde una regla sin que nadie lo note.
+//
+// LOS TOPES SON NUEVOS Y VAN RAZONADOS. En directos no existían porque
+// aquel motor no tenía árbitro; al entrar aquí les toca pasar por
+// resolverSituacionV2 como a todas.
+export const SITUACIONES_DOMICILIO_V2 = [
+  // Nadie constató el impago aquí: el gestor solo sabe que la puerta
+  // no era la correcta. Presión alta contra alguien de quien ni
+  // siquiera se confirmó el domicilio es lo que hace que bloqueen el
+  // número. Techo en suave, y el atraso NO aplica: la escena no afirma
+  // que deba nada hoy, pide una dirección.
+  {v:'ya_no_vive', l:'🚪 Ya no vive en el domicilio', consec:'visita',
+   diasOk:false, hora:false, presionMax:'suave',
+   instr:()=>'Contexto: en el domicilio te dijeron que ya no vive ahí (no lo afirmes como hecho). Pídele con calidez que confirme su domicilio actual, y aprovecha el contacto para encaminarlo a resolver su cuenta: hazle ver que quieres ayudarle a ponerse al corriente y ofrécele cómo.'},
+
+  {v:'no_localizado', l:'🔍 No pude ubicar el domicilio', consec:'visita',
+   diasOk:false, hora:false, presionMax:'suave',
+   instr:()=>'Contexto: no pudiste localizar su domicilio. Pídele que confirme su dirección o mande ubicación, y usa el contacto para encaminarlo a resolver su cuenta con la salida más cómoda para él.'},
+
+  {v:'confirmar_dom', l:'✅ Confirmar domicilio actual', consec:'visita',
+   diasOk:false, hora:false, presionMax:'suave',
+   instr:()=>'Contexto: necesitas que confirme o actualice su domicilio. Pídeselo con amabilidad y aprovecha el contacto para encaminarlo a resolver su cuenta, ofreciéndole la salida más fácil para ponerse al corriente.'},
+
+  // LA MÁS DELICADA DE LAS CUATRO. Hay un tercero que ya vio al gestor
+  // en la puerta. Su instrucción trae un LÍMITE ESTRICTO propio y por
+  // eso entra con presionMax 'suave' y sin consecuencias posibles:
+  // cualquier advertencia escrita aquí es una advertencia que un
+  // tercero puede acabar leyendo.
+  {v:'atendio_otro', l:'🤝 Me atendió otra persona', consec:'visita',
+   diasOk:false, hora:false, presionMax:'suave', terceroEnJuego:true,
+   instr:()=>'Contexto: en el domicilio atendió alguien más, no él. LÍMITE ESTRICTO: no reveles a terceros que tiene una deuda ni menciones cobranza en lo que pueda leer un tercero. El mensaje va dirigido a ÉL directamente: pídele que se comunique contigo y, ya hablándole a él, encamínalo con calidez a resolver su cuenta y ofrécele la salida más fácil.'}
+];
+
+// El catálogo único que verán LAS DOS pantallas.
+export const SITUACIONES_UNIFICADAS_V2 = [...SITUACIONES_V2, ...SITUACIONES_DOMICILIO_V2];
+
+// ── 2. LA ÚNICA SITUACIÓN QUE EXIGE UN DATO ─────────────────────────
+//
+// EL CRITERIO ANTERIOR ESTABA MAL Y COSTÓ LA SITUACIÓN MÁS USADA.
+// Apagué 'seguimiento' y 'promesa' deduciendo del rótulo que
+// presuponían calendario de pagos. Leyendo qué consumen de verdad:
+//
+//   seguimiento — montoDefault:false, diasOk:false, y el atraso manual
+//                 se pone en cero a propósito en los DOS lados
+//                 (ia-mensajes.js:1057 y armar-prompt.mjs:187). Su
+//                 instrucción dice "el gestor NO SABE si ya pagó": lo
+//                 que presupone es IGNORANCIA sobre el pago, que es
+//                 exactamente el estado en que estás con un número
+//                 fuera de la cartera. Es la que MENOS expediente
+//                 necesita de las diez.
+//   promesa     — construirBloqueAcuerdoIA devuelve '' si no hay
+//                 compromiso registrado, y el servidor ya lo condiciona.
+//                 Degrada sola. Un acuerdo de palabra con alguien que
+//                 no está en la base es un caso real de campo.
+//
+// LO QUE SÍ EXIGE UN DATO ES LA NOTIFICACIÓN, y no por la pantalla:
+// por el número de cuenta. Su encabezado obligatorio lleva
+// "([número de cliente])" y los tres ejemplos lo traen. Sin él, el
+// modelo lo inventa — el mismo fallo del "$1" pero en el dato que
+// identifica el crédito.
+//
+// ASÍ QUE LA PUERTA NO ES "¿HAY CLIENTE?" SINO "¿HAY CUENTA?". Y la
+// cuenta se puede teclear. El panel de número libre recibe un campo
+// opcional de número de cuenta, y con él puesto la notificación se
+// enciende ahí también. Las dos pantallas quedan IDÉNTICAS: lo único
+// que apaga algo es un dato que falta, nunca dónde estás parado.
+export const SITUACIONES_REQUIEREN_CUENTA = ['notificacion'];
+
+/**
+ * Las situaciones disponibles según los datos que haya.
+ * @param {Object} datos
+ * @param {boolean} datos.hayCuenta  true si hay número de cliente
+ *        (de la cartera o tecleado a mano).
+ * @returns {Array} cada una con `off:true` si le falta un dato, y el motivo.
+ */
+export function situacionesDisponiblesV2({ hayCuenta = true } = {}){
+  return SITUACIONES_UNIFICADAS_V2.map(s => {
+    const off = SITUACIONES_REQUIEREN_CUENTA.indexOf(s.v) !== -1 && !hayCuenta;
+    return off
+      ? {...s, off:true, motivoOff:'Necesita el número de cuenta: el documento lo lleva en el encabezado.'}
+      : {...s, off:false};
+  });
+}
+
+// ── 3. QUIÉN ES EL DESTINATARIO ─────────────────────────────────────
+//
+// Esto ya existía en directos y la ficha no lo tenía. Es el control con
+// el mandato legal más claro del proyecto: CONDUSEF permite gestionar
+// con el deudor, el aval y el obligado solidario, y con nadie más. Que
+// la ficha no lo expusiera significa que un aval en cartera recibía un
+// mensaje redactado como si fuera el titular.
+export const RELACIONES_V2 = [
+  {v:'deudor', l:'👤 Deudor'},
+  {v:'aval',   l:'🤝 Aval / Obligado solidario'}
+];
+
+// Copiado carácter por carácter de BLOQUE_AVAL_DIR.
+export const BLOQUE_AVAL_V2 = `[DESTINATARIO] La persona a la que escribes es AVAL u OBLIGADO SOLIDARIO del crédito, no el deudor principal — y por ley SÍ puede ser contactada para la gestión de cobro. Dirígete a ella con ese respeto: reconoce en una frase, con neutralidad y sin dramatizar, que respondió por el crédito de otra persona y que su responsabilidad es solidaria; nunca la trates como "el moroso" ni le reproches la situación del titular. Encamina igual a resolver: puede cubrir o abonar ella misma, o ayudar a coordinar la solución. PROHIBIDO pedirle que presione al titular, que lo localice por ti o que te dé información de terceros.`;
+
+/** Vacío para el deudor; el bloque completo para el aval. */
+export function bloqueDestinatarioV2(relacion){
+  return relacion === 'aval' ? BLOQUE_AVAL_V2 : '';
+}
+
+// ── 4. EL VETO DE TERCEROS ──────────────────────────────────────────
+//
+// Portado de vetoTercerosDirV2. Allá se disparaba con una regex sobre
+// el detalle libre; aquí además lo enciende la propia situación
+// (`terceroEnJuego`), que es más fiable que buscar palabras: en
+// "Me atendió otra persona" el tercero es un hecho de la escena, no una
+// palabra que el gestor pudo escribir o no.
+const _RX_TERCERO_V2 = /vecin|familiar|espos|herman|madre|padre|hij|suegr|cuñad|trabajo|empleo|jefe|compañer|referenc|recado|me atendió|atendio otra/i;
+
+export function vetoTercerosV2({ situacion, contexto, relacion } = {}){
+  const porSituacion = !!(situacion && situacion.terceroEnJuego);
+  const porTexto     = !!(contexto && _RX_TERCERO_V2.test(String(contexto)));
+  const porAval      = relacion === 'aval';
+  if(!porSituacion && !porTexto && !porAval) return '';
+  return `[LÍMITE ADICIONAL — HAY UN TERCERO EN JUEGO]
+No menciones contactar, visitar ni presionar a referencias, familiares, compañeros de trabajo o su empleo, ni lo insinúes como consecuencia. Tampoco reveles a ninguna otra persona que existe una deuda: la cuenta solo se habla con quien la tiene a su nombre.`;
+}
+
+// ── 5. DATOS SIN EXPEDIENTE ─────────────────────────────────────────
+//
+// construirBloqueDatosIA asume numCliente y cuota. Para un número libre
+// no hay ninguno de los dos, y el prompt manda "el número de cliente
+// entre paréntesis, cerca del inicio": una orden imposible de cumplir
+// hace que el modelo se la invente o se trabe.
+//
+// NO SE EMITE LA LÍNEA QUE NO EXISTE. Mismo criterio que el blindaje de
+// ruta/NaN que ya está en el archivo: una línea vacía o en cero invita
+// al modelo a rellenarla.
+export function construirBloqueDatosLibreIA(nombre, telefono, nombreGestor, montoNum, incluirMonto, semanasAtraso, numCuenta){
+  const l = [`cliente: "${String(nombre||'').trim()}"`];
+  // Tecleado a mano cuando el gestor lo trae del PAX. Es lo que enciende
+  // la Notificación formal en el panel de número libre.
+  if(String(numCuenta||'').trim()) l.push(`numero_cliente: "${String(numCuenta).trim()}"`);
+  if(incluirMonto && montoNum>0 && isFinite(montoNum)) l.push(`monto_en_atraso: "${Math.round(montoNum)}"`);
+  if(semanasAtraso>0 && isFinite(semanasAtraso))       l.push(`semanas_de_atraso: ${semanasAtraso}`);
+  if(telefono)     l.push(`telefonos_contacto: "${telefono}"`);
+  if(nombreGestor) l.push(`nombre_gestor: "${nombreGestor}"`);
+  return `[DATOS_CLIENTE]\n${l.join('\n')}`;
+}
+
+/**
+ * La línea de identidad cuando NO hay número de cuenta.
+ * La consume el constructor: sin esto pediría un dato inexistente.
+ */
+export const IDENTIDAD_SIN_CUENTA_V2 = `- Saludas por su nombre y te presentas como gestor de Controla Mx, encargado de su cuenta con Banco Azteca.
+- NO tienes su número de cliente y NO debes inventarlo ni pedirlo entre paréntesis: preséntate sin él.`;
+
+/**
+ * Traduce la instrucción de extensión a párrafos.
+ *
+ * POR QUÉ AQUÍ Y NO EN LA TABLA: EXTENSIONES_IA y EXTENSIONES_V2 están
+ * protegidas. Se leen tal cual y se reexpresan al vuelo, que es más
+ * seguro que editar dos tablas que el guardrail también usa.
+ */
+export function cadenciaEnParrafosIA(extensionInstr, nivel){
+  const t = String(extensionInstr || '');
+  const rango  = t.match(/(\d+)\s*a\s*(\d+)\s*l[ií]nea/i);
+  const exacto = t.match(/exactamente\s+(\d+)\s*l[ií]nea/i);
+  if (exacto) return `EXACTAMENTE ${exacto[1]} párrafos, ni uno más ni uno menos`;
+  if (rango)  return `de ${rango[1]} a ${rango[2]} párrafos`;
+  return nivel === 'largo' ? 'de 7 a 10 párrafos'
+       : nivel === 'corto' ? 'de 2 a 3 párrafos'
+       :                     'de 4 a 6 párrafos';
 }

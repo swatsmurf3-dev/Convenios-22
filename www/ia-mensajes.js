@@ -92,6 +92,7 @@ import {
   obtenerArgumentosIA, obtenerBloquePerfilIA, obtenerBloqueAvanceIA, bloqueHoyIA,
   calcularSaldoConvenioIA, construirBloqueDatosIA,
   SITUACIONES_V2, OBJETIVOS_V2, PRESIONES_V2, EXTENSIONES_V2,
+  RELACIONES_V2, SITUACIONES_UNIFICADAS_V2,
   construirSystemPromptV2IA, construirBloqueAcuerdoIA, _sitInstr, ESQUELETOS_V2_IA, PERFILES_V2_IA,
   LIMITES_V2_IA, FORMULAS_PROHIBIDAS_V2_IA, CONTRAEJEMPLO_V2_IA,
   construirSystemPromptSmsIA,
@@ -102,6 +103,9 @@ let _iaIncluirMonto = true;
 ETAPAS_IA_LABEL.negociacion = '🤝 Negociación'; // etiqueta para plantillas guardadas del modo negociación (no agrega chip al selector de ETAPAS_IA)
 // Compatibilidad con plantillas guardadas antes de este cambio, que usaban "tono" en vez de "etapa"
 let _iaExtension = 'normal';
+// Deudor por omisión: es casi toda la cartera, y equivocarse hacia el
+// aval metería el bloque de destinatario en un mensaje al titular.
+let _iaRelacion = 'deudor';
 // MIGRACIÓN DE TONO A PRESIÓN. Los cuatro tonos viejos siguen guardados
 // en el teléfono de cada gestor; se traducen una sola vez al nivel de
 // presión equivalente para que nadie pierda su preferencia:
@@ -197,6 +201,7 @@ function renderExtensionChips(){
     `<button type="button" class="ia-tono-chip${e.v===_iaExtension?' active':''}" onclick="window.setExtensionIA('${e.v}')">${e.l}</button>`
   ).join('');
 }
+window.setRelacionIA = function(v){ _iaRelacion = v; };
 window.setExtensionIA = function(v){
   _iaExtension = v;
   const li=document.getElementById('ia-lineas-custom'); if(li) li.value='';
@@ -560,7 +565,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 17-ago-XIX · v252 · gemini-3.1-flash-lite estable (fuera -preview) en todo el repo';
+const BUILD_IA = 'build 26-ago-I · v253 · motor unico ficha+libre · prompt por rangos · seguimiento reforzado';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -746,204 +751,21 @@ window.v2SetInput = function(id, el){
 
 
 // ── Generador del Panel v2 ──
-window.generarMensajeIAv2 = async function(){
-  const c=window.DB[window._wk]; if(!c) return;
-  const btn=document.getElementById('ia-generar-btn');
-  const sit=_v2SitObj();
-  const ob=OBJETIVOS_V2.find(x=>x.v===_v2ObjetivoEf())||OBJETIVOS_V2[0];
-  const prEf=_v2PresionEf();
-  const pres=PRESIONES_V2.find(x=>x.v===prEf)||PRESIONES_V2[1];
-
-  // formulasPermitidas viaja con la etapa: el constructor la usa para
-  // quitar de la lista de prohibidas las que esta situación sí necesita.
-  const etapaObj={v:sit.v, l:sit.l, instr:sit.instr(), formulasPermitidas:sit.formulasPermitidas||[]};
-  const tonoObj={v:'presion-'+prEf, l:pres.l, instr:pres.tono};
-  const solucionObj={v:'obj-'+ob.v, l:ob.l, instr:ob.solInstr};
-  const extObj=EXTENSIONES_V2.find(x=>x.v===_v2ExtensionEf())||EXTENSIONES_V2[1];
-  const extensionInstr=`El mensaje debe tener ${extObj.instr}.`;
-  // Viaja al constructor para que elija ejemplo y esqueleto de la longitud
-  // correcta. Sin esto, pedir 7 a 10 líneas y enseñar un ejemplo de 4
-  // producía siempre un mensaje de 4.
-  const esLargo = extObj.v==='largo';
-
-  // Fuente de cifras (Sin / App / PAX) — explícita y reflejada en el diagnóstico
-  const esRuta=c.tipo==='ruta';
-  const cuotaNum=Math.round(c.cuotaSemanal||0);
-  let saldoNum=0, diasNum=0, incluirCifras=false, fuenteDesc='sin cifras';
-  if(V2.fuente==='app' && !esRuta){
-    saldoNum=calcularSaldoConvenioIA(c);
-    incluirCifras=saldoNum>0;
-    fuenteDesc=incluirCifras?('app $'+saldoNum):'app sin datos → sin cifras';
-  } else if(V2.fuente==='pax'){
-    saldoNum=_v2Dig(V2.monto); diasNum=_v2Dig(V2.dias);
-    incluirCifras=saldoNum>0;
-    fuenteDesc='PAX '+(incluirCifras?('$'+saldoNum):'sin monto')+(diasNum?(' +'+diasNum+'d'):'');
-  }
-  const diasEfectivos = sit.diasOk ? diasNum : 0;
-
-  const nombreGestor=(localStorage.getItem('nombreGestor')||'').trim();
-  const telControlaMx=(localStorage.getItem('telControlaMx')||'').trim();
-  const telGestorFirma=(localStorage.getItem('telGestor')||'').trim();
-  const firmaTelLinea=[telControlaMx,telGestorFirma].filter(Boolean).join(' - ');
-
-  // Hora límite: solo Último aviso, dentro del horario real L-D 8:00am-6:30pm (mismas reglas que v1)
-  let horaLimiteLinea='';
-  if(sit.hora){
-    const horasValidas=[14,15,16,17,18], minutosValidos=[0,15,30,45];
-    let h=horasValidas[Math.floor(Math.random()*horasValidas.length)];
-    let m=minutosValidos[Math.floor(Math.random()*minutosValidos.length)];
-    if(h===18 && m>30) m=30;
-    const h12=h>12?h-12:h;
-    horaLimiteLinea=`- Hora límite a usar HOY (dato real, horario de atención L-D 8:00am-6:30pm): ${h12}:${String(m).padStart(2,'0')}pm.`;
-  }
-
-  // El perfil ablanda el registro ("nada de sermones", "ve directo a la
-  // salida más alcanzable"): en un documento formal eso lo desarma. Las
-  // situaciones que lo apagan lo declaran con perfilOff.
-  const perfilPago = sit.perfilOff ? '' : window.calidadPago(c);
-  const bloqueConsecuencias = pres.consecOn ? obtenerConsecuenciasIA(sit.consec) : '';
-  const bloqueAvance=obtenerBloqueAvanceIA(c, incluirCifras);
-  const bloqueNoRepetir=obtenerBloqueNoRepetirIA(window._wk, sit.v);
-  const contexto=(V2.contexto||'').trim();
-  const bloqueContexto = contexto ? `[CONTEXTO DE CAMPO] Información que el gestor anotó sobre este caso. Úsala para personalizar el mensaje; PARAFRASEA, nunca cites textual. Si dice que el cliente afirma haber pagado, NO pidas dinero: agradece el dato y pide el comprobante para verificarlo. Nunca la conviertas en reproche, acusación ni mención de terceros:\n"""${contexto}"""` : '';
-  const bloqueDatos=construirBloqueDatosIA(c, cuotaNum, saldoNum, (V2.telefono||'').trim(), nombreGestor, incluirCifras, diasEfectivos, 'dias');
-
-  // La variedad se sortea UNA vez y se guarda: antes se llamaba dentro
-  // de la construcción, y con el camino de servidor eso significaría un
-  // sorteo para el servidor y otro distinto para el respaldo del
-  // teléfono — dos prompts diferentes para el mismo mensaje.
-  const bloqueVariedadV2=bloqueVariedadIA('ficha');
-
-  // ── EL ACUERDO PREVIO QUE NO SE CUMPLIÓ ──────────────────────────
-  // Se lee de /compromisos a través del puente que expone
-  // compromisos.js. Solo entra si el gestor marcó "No cumplió" a mano:
-  // nada lo marca solo, justamente para que la IA nunca le reproche a
-  // alguien un acuerdo que sí cumplió.
-  //
-  // Y SOLO SI SE VAN A INCLUIR CIFRAS. Si el mensaje va sin montos, el
-  // del acuerdo tampoco debe aparecer — sería la única cifra del texto
-  // y el guardrail la bloquearía con razón.
-  const _acuerdo = (incluirCifras && window.acuerdoIncumplidoIA)
-    ? window.acuerdoIncumplidoIA(window._wk) : null;
-  const bloqueAcuerdo = construirBloqueAcuerdoIA(_acuerdo);
-
-  const systemPrompt=construirSystemPromptV2IA({etapaObj, tonoObj, solucionObj, extensionInstr, horaLimiteLinea, nombreGestor, firmaTelLinea, incluirMonto:incluirCifras, perfilPago, bloqueConsecuencias, bloqueAvance, bloqueNoRepetir, bloqueContexto, bloqueAcuerdo, cierreInstr:ob.cierre, bloqueVariedad:bloqueVariedadV2, esLargo});
-  const userPrompt=bloqueDatos;
-  console.log('[ConvAU IA] panel v2 · '+sit.v+'/'+ob.v+'/'+prEf+' · '+fuenteDesc); console.log('[ConvAU IA] systemPrompt:\n'+systemPrompt); console.log('[ConvAU IA] userPrompt:\n'+userPrompt);
-
-  btn.disabled=true; const txtOriginal=btn.textContent; btn.textContent='⏳ Generando…';
-  try{
-    // ── SERVIDOR PRIMERO, TELÉFONO COMO RESPALDO ──────────────────
-    // Mismo camino que ya usa el mensaje desde la ficha: la función de
-    // Netlify arma el prompt con el MISMO ia-nucleo.js que acaba de
-    // correr aquí arriba y llama a Gemini en el mismo viaje.
-    //
-    // Va con `variante:'v2'` porque este panel no es igual al de la
-    // ficha en dos cosas que cambian el mensaje: la solución sale del
-    // objetivo (no del catálogo de soluciones) y el atraso viaja en
-    // DÍAS, no en semanas, porque el gestor lo lee del PAX. Se manda
-    // dicho en vez de dejar que el servidor lo adivine.
-    //
-    // Si el servidor no contesta —sin señal, caído, lento— se sigue por
-    // el camino de siempre, que ya está armado aquí arriba. Nadie se
-    // queda sin mensaje por un problema de infraestructura.
-    // modeloUsado: el servidor ya devolvía qué modelo escribió el mensaje
-    // y nadie lo leía. Sin ese dato no había forma de saber desde la app
-    // que TODO lo redactaba el Lite.
-    let data=null, lastErr=null, viaServidor=false, modeloUsado='';
-    try{
-      const ctrl=new AbortController();
-      const reloj=setTimeout(()=>ctrl.abort(), 12000);   // 12 s y se arma aquí
-      const resS=await fetch(ARMAR_PROMPT_URL, {
-        method:'POST', headers:{'Content-Type':'application/json'}, signal:ctrl.signal,
-        body: JSON.stringify({
-          cliente: c,
-          opciones: {
-            variante:'v2',
-            etapa:sit.v, objetivo:V2.objetivo, tono:prEf,
-            extension:V2.extension, lineas:0,
-            incluirMonto:incluirCifras,
-            montoManual:saldoNum, atraso:diasNum,
-            perfil:perfilPago, contexto:(V2.contexto||'').trim(),
-            // El acuerdo previo va YA RESUELTO, igual que el perfil: el
-            // servidor no lee /compromisos. Si no viajara, el prompt del
-            // servidor y el del teléfono serían distintos y el mensaje
-            // cambiaría según por dónde se generó.
-            acuerdo:_acuerdo,
-            telefono:(V2.telefono||'').trim(), nombreGestor,
-            firmaTel:firmaTelLinea, horaLimite:horaLimiteLinea
-          },
-          memoria: { noRepetir:bloqueNoRepetir, variedad:bloqueVariedadV2 }
-        })
-      });
-      clearTimeout(reloj);
-      const js=await resS.json();
-      if(js && js.gemini && !js.gemini.error){ data=js.gemini; viaServidor=true; modeloUsado=js.modelo||''; }
-      else if(js && js.gemini && js.gemini.error) lastErr=js.gemini.error;
-      else if(js && js.error) lastErr=js.error;
-    }catch(e){
-      lastErr={message:'servidor: '+String((e && e.message) || e)};
-    }
-
-    const MODELOS=MODELOS_REDACCION;
-    for(const modelo of (data ? [] : MODELOS)){
-      try{
-        const esGemini3=modelo.startsWith('gemini-3');
-        const genCfg=esGemini3
-          ? {maxOutputTokens:3000,temperature:0.9,topP:0.95,thinkingConfig:{thinkingLevel:'MINIMAL'}}
-          : {maxOutputTokens:2048,temperature:0.9,topP:0.95,thinkingConfig:{thinkingBudget:512}};
-        const res=await fetch(
-          GEMINI_PROXY_URL,
-          {method:'POST', headers:{'Content-Type':'application/json'},
-           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{parts:[{text:userPrompt}]}], generationConfig:genCfg})}
-        );
-        const json=await res.json();
-        if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }
-        data=json; modeloUsado=modelo; break;
-      }catch(e){ lastErr={message:String(e)}; continue; }
-    }
-    if(!data) throw new Error((lastErr&&lastErr.message)||'Todos los modelos fallaron.');
-    if(data.error) throw new Error(data.error.message||'Error de la API.');
-
-    let texto=(data.candidates?.[0]?.content?.parts||[]).filter(pt=>!pt.thought&&pt.text).map(pt=>pt.text).join('').trim();
-    texto=texto.replace(/^["'\u201C]|["'\u201D]$/g,'').trim();
-    if(!texto) throw new Error('Respuesta vacía, intenta de nuevo.');
-    if(data.candidates?.[0]?.finishReason==='MAX_TOKENS'){
-      window._iaAvisar('⚠️ El mensaje se cortó por límite de tokens. Revísalo antes de enviar o genera con extensión más corta.');
-    }
-
-    guardarPrevMsgIA(window._wk, sit.v, texto);
-    variedadRegistrarIA('ficha', texto);
-    // ── Guardrail: revisión determinista del texto ya generado (ia-guardrail.js).
-    // MODO REPORTE: no bloquea ni regenera, solo anota el resultado en la línea
-    // de debug. Si tras unos días de campo no marca falsos positivos, aquí se
-    // puede agregar el regenerado automático cuando gr.ok sea false.
-    // El guardrail ya no solo avisa: si hay fallo crítico se pide el
-    // mensaje UNA vez más, diciéndole al modelo qué rompió. Si la
-    // segunda tampoco pasa, se entrega igual y marcada — el gestor
-    // está en la calle y sin mensaje es peor que con observación.
-    const _rev = await revisarYCorregirIA(texto, {contexto:'mensajes', permitirCifras:incluirCifras,
-                                       // El monto del acuerdo entra a las cifras autorizadas: si no,
-                                       // el validador de v142 lo marcaría como inventado y bloquearía
-                                       // un mensaje correcto.
-                                       cifrasEsperadas:cifrasAutorizadasIA(saldoNum, cuotaNum, diasEfectivos, c && c.numCliente, _acuerdo && _acuerdo.monto)}, (bloqueCorreccion) =>
-      segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:systemPrompt, contents:[{parts:[{text:userPrompt}]}],
-                       genCfg:{maxOutputTokens:3000,temperature:0.9,topP:0.95,thinkingConfig:{thinkingLevel:'MINIMAL'}},
-                       bloqueCorreccion}));
-    texto = _rev.texto;
-    const gr = _rev.gr;
-    const dbgEl=document.getElementById('ia-debug-linea');
-    if(dbgEl) dbgEl.textContent=`${BUILD_IA} · ${viaServidor?'servidor':'teléfono'} · ${String(modeloUsado||'?').replace('gemini-','').replace('-preview','')}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª vuelta sin éxito'):''} · panel v2 · ${sit.l} · ${ob.l} · ${pres.l} · ${fuenteDesc}${diasEfectivos?(' · '+diasEfectivos+' días'):''} · ${gr.resumen}`;
-    document.getElementById('ia-preview').value=texto;
-    document.getElementById('ia-resultado').style.display='block';
-    document.getElementById('ia-guardar-msg').textContent='';
-  }catch(e){
-    console.error(e);
-    window._iaAvisar('❌ No se pudo generar el mensaje: '+e.message);
-  }finally{
-    btn.disabled=false; btn.textContent=txtOriginal;
-  }
-};
+// ── AQUÍ VIVÍA window.generarMensajeIAv2 (v253: retirado) ──────────
+// 198 líneas que NUNCA se ejecutaron. Aparecía dos veces en todo el
+// repo: en un comentario y en su propia definición. No estaba en
+// _MSG_SALIDA de la pantalla nativa, ni en ningún onclick del HTML, ni
+// lo llamaba Kotlin.
+//
+// La intención está escrita más arriba —"generarMensajeIA despacha al
+// panel activo"— y ese despacho nunca se cableó: el vivo no menciona
+// _iaPanelV2 ni una sola vez.
+//
+// SE RETIRA POR LO QUE COSTABA, no por ocupar sitio. Se llamaba casi
+// igual que el vivo y pedía al servidor otra variante ('v2' contra
+// 'ficha', con 'largo' en vez de 'detallado'), así que era el candidato
+// natural a modificar cuando un mensaje salía mal — y modificarlo no
+// cambiaba nada. No se restaura sin cablear antes su despacho.
 
 // ══════════════════════════════════════════════════════════════════════
 // MOTOR DE PROMPT V2 (usado por el Panel v2 siempre, y por el Panel v1 cuando su selector
@@ -1006,15 +828,17 @@ window._iaOpcionesCobrar = function(){
   const par = t => t.map(o => ({v:o.v, l:o.l}));
   return {
     opciones: {
-      etapa:     par(SITUACIONES_V2),
+      etapa:     par(SITUACIONES_UNIFICADAS_V2),
       objetivo:  par(OBJETIVOS_V2),
       tono:      par(PRESIONES_V2),
       solucion:  par(SOLUCIONES_IA),
-      extension: par(EXTENSIONES_IA)
+      extension: par(EXTENSIONES_IA),
+      relacion:  par(RELACIONES_V2)
     },
     valores: {
       etapa:_iaEtapa, objetivo:_iaObjetivo, tono:_iaTono,
-      solucion:_iaSolucion, extension:_iaExtension, monto:_iaIncluirMonto
+      solucion:_iaSolucion, extension:_iaExtension, monto:_iaIncluirMonto,
+      relacion:_iaRelacion
     }
   };
 };
@@ -1024,7 +848,7 @@ window.generarMensajeIA = async function(){
   const btn=document.getElementById('ia-generar-btn');
   const telefono=campoTexto('ia-telefono').trim();
 
-  const sit = SITUACIONES_V2.find(x=>x.v===_iaEtapa) || SITUACIONES_V2[0];
+  const sit = SITUACIONES_UNIFICADAS_V2.find(x=>x.v===_iaEtapa) || SITUACIONES_UNIFICADAS_V2[0];
   const pres = PRESIONES_V2.find(x=>x.v===_iaTono) || PRESIONES_V2[1];
   const obj = OBJETIVOS_V2.find(x=>x.v===_iaObjetivo) || OBJETIVOS_V2[0];
 
@@ -1105,7 +929,11 @@ window.generarMensajeIA = async function(){
     bloqueConsecuencias, bloqueAvance, bloqueNoRepetir,
     bloqueContexto:_iaContextoBloque(), bloqueVariedad:bloqueVariedadF,
     cierreInstr:obj.cierre,
-    esLargo:esLargoFicha
+    esLargo:esLargoFicha,
+    // Un cliente de cartera también puede tener aval: hasta v253 la ficha
+    // no lo distinguía y le escribía como si fuera el titular.
+    relacion:_iaRelacion,
+    sinCuenta:!String(c.numCliente||'').trim()
   });
 
   const userPrompt = bloqueDatos;
@@ -1142,6 +970,7 @@ window.generarMensajeIA = async function(){
           opciones: {
             etapa:_iaEtapa, objetivo:_iaObjetivo, tono:_iaTono,
             solucion:_iaSolucion, extension:_iaExtension,
+            relacion:_iaRelacion, sinCuenta:!String(c.numCliente||'').trim(),
             lineas: (lineasCustom>0?lineasCustom:0),
             incluirMonto: incluirMontoEfectivo,
             montoManual, atraso: semanasEfectivas,

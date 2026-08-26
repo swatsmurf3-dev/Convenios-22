@@ -7462,6 +7462,11 @@ let _msgTexto='', _msgAviso='', _msgDebug='', _msgGenerando=false;
 // pantalla mentía sobre de dónde salió el texto y volver a tocar
 // Generar lo pisaba con un mensaje de IA. Vacío = todavía nada elegido.
 let _msgPlantillaSel='';
+// Lo elegido en "Un número libre". Vive aquí y no en ia-directos.js
+// porque _msgCampos() se rearma en CADA repintado: sin estado propio,
+// los chips volvían solos a su valor por omisión después de cada toque.
+let _msgLibre={etapa:'visita', objetivo:'hoy', tono:'media',
+               relacion:'deudor', solucion:'auto', extension:'normal'};
 let _msgAbierta=false, _msgListenersListos=false;
 
 const _MSG_DESTINOS=[{v:'cliente',l:'Este cliente'},{v:'libre',l:'Un número libre'}];
@@ -7517,6 +7522,8 @@ function _msgCampos(){
             'Solo si viene en PAX. No aplica en seguimiento.')
       ]));
 
+      add(_msgCampoChipsTabla('relacion','¿Quién es?', op('relacion'), va('relacion')));
+
       add(_msgGrupo('grupoAfinar','Afinar el mensaje', [
         _msgCampoChipsTabla('solucion','Alternativa a ofrecer', op('solucion'), va('solucion')),
         _msgCampoChipsTabla('extension','Extensión', op('extension'), va('extension')),
@@ -7549,18 +7556,45 @@ function _msgCampos(){
           'Vacío = usar la extensión de arriba.'));
       break;
 
-    case 'libre:cobrar':
-      add(_msgCampoTexto('detalle','Detalle del caso','dir-detalle',
-          {lineas:3, pista:'Lo que quieras que el mensaje tome en cuenta'}));
-      add(_msgCampoChips('motivo','Motivo del contacto','dir-motivo-chips'));
-      add(_msgCampoChips('tonoDir','Tono','dir-tono-chips'));
-      add(_msgCampoChips('solucionDir','Alternativa a ofrecer','dir-solucion-chips'));
-      add(_msgCampoChips('extensionDir','Extensión','dir-extension-chips'));
-      add(_msgCampoSwitch('consecuencias','Incluir consecuencias','dir-consecuencias-check'));
-      add(_msgCampoNum('montoDir','Monto','dir-monto','Lo que leíste en PAX.'));
-      add(_msgCampoNum('diasDir','Días de atraso','dir-dias'));
-      add(_msgCampoNum('lineasDir','Líneas exactas','dir-lineas-custom'));
+    case 'libre:cobrar': {
+      // ── v253: EL MISMO ESQUEMA QUE LA FICHA ─────────────────────
+      // Antes esta rama leía los chips del DOM v1 (dir-motivo-chips,
+      // dir-tono-chips) mientras el generador, con iaPanelV2 encendido,
+      // leía V2D — que esta pantalla nunca escribía. Los chips que el
+      // gestor tocaba no hacían nada.
+      //
+      // Ahora sale de las MISMAS tablas que 'cliente:cobrar'. Idénticos
+      // controles, idénticas etiquetas, idéntico orden: si los dos se
+      // ven iguales es porque los dos son el mismo motor.
+      const ol = window._iaOpcionesCobrar ? window._iaOpcionesCobrar() : null;
+      const opL = (k)=> ol ? ol.opciones[k] : null;
+      const vaL = (k)=> ol ? ol.valores[k] : '';
+
+      add(_msgCampoChipsTabla('etapa','Situación', opL('etapa'), _msgLibre.etapa));
+      add(_msgCampoChipsTabla('objetivo','Qué quieres lograr', opL('objetivo'), _msgLibre.objetivo));
+      add(_msgCampoChipsTabla('tono','Presión', opL('tono'), _msgLibre.tono));
+      add(_msgCampoChipsTabla('relacion','¿Quién es?', opL('relacion'), _msgLibre.relacion));
+
+      add(_msgGrupo('grupoCifras','Cifras del mensaje', [
+        _msgCampoNum('montoManual','Monto de atraso autorizado','dir-monto',
+            'Solo lo que leíste en PAX. Nunca se calcula.'),
+        _msgCampoNum('atraso','Días de atraso','dir-dias',
+            'Solo si viene en PAX.'),
+        // Sin este dato la Notificación formal no puede armarse: su
+        // encabezado lleva el número entre paréntesis. Con él puesto se
+        // enciende también aquí.
+        _msgCampoTexto('cuenta','Número de cuenta','dir-cuenta',
+            {lineas:1, pista:'Opcional. Lo enciende la Notificación formal.'})
+      ]));
+
+      add(_msgGrupo('grupoAfinar','Afinar el mensaje', [
+        _msgCampoChipsTabla('solucion','Alternativa a ofrecer', opL('solucion'), _msgLibre.solucion),
+        _msgCampoChipsTabla('extension','Extensión', opL('extension'), _msgLibre.extension),
+        _msgCampoTexto('contexto','Detalle del caso','dir-detalle',
+            {lineas:2, pista:'Lo que quieras que el mensaje tome en cuenta.'})
+      ]));
       break;
+    }
 
     case 'libre:negociar':
       add(_msgCampoTexto('entradaDirNeg','Lo que contestó la persona','dir-neg-input',
@@ -7627,15 +7661,18 @@ function _msgAplicar(v){
       break;
 
     case 'libre:cobrar':
-      _msgSet('dir-detalle', v.detalle||'');
-      if(v.motivo) window.setDirMotivo(v.motivo);
-      if(v.tonoDir) window.setDirTono(v.tonoDir);
-      if(v.solucionDir) window.setDirSolucion(v.solucionDir);
-      if(v.extensionDir) window.setDirExtension(v.extensionDir);
-      window.setDirIncluirConsecuencias(!!v.consecuencias);
-      _msgSet('dir-monto', num(v.montoDir));
-      _msgSet('dir-dias', num(v.diasDir));
-      _msgSet('dir-lineas-custom', num(v.lineasDir));
+      // Escribe en V2D, que es de donde LEE el generador. Antes escribía
+      // en _dirMotivo/_dirTono, que el generador ignoraba.
+      if(v.etapa){    _msgLibre.etapa=v.etapa;       window.v2dSet && window.v2dSet('escena', v.etapa); }
+      if(v.objetivo){ _msgLibre.objetivo=v.objetivo; window.v2dSet && window.v2dSet('resultado', v.objetivo); }
+      if(v.tono){     _msgLibre.tono=v.tono;         window.v2dSet && window.v2dSet('presion', v.tono); }
+      if(v.relacion){ _msgLibre.relacion=v.relacion; window.v2dSet && window.v2dSet('relacion', v.relacion); }
+      if(v.solucion){ _msgLibre.solucion=v.solucion; window.setDirSolucion && window.setDirSolucion(v.solucion); }
+      if(v.extension){_msgLibre.extension=v.extension;window.setDirExtension && window.setDirExtension(v.extension); }
+      _msgSet('dir-detalle', v.contexto||'');
+      _msgSet('dir-cuenta', v.cuenta||'');
+      _msgSet('dir-monto', num(v.montoManual));
+      _msgSet('dir-dias', num(v.atraso));
       break;
 
     case 'libre:negociar':
