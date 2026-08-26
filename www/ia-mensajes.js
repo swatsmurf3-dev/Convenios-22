@@ -565,7 +565,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 26-ago-II · v254 · motor unico · persuasion+escasez · cierre amarrado';
+const BUILD_IA = 'build 26-ago-IV · v256 · un parrafo por parte · ejemplos y selector alineados';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -1042,7 +1042,7 @@ window.generarMensajeIA = async function(){
     texto = _rev.texto;
     const gr = _rev.gr;
     const dbgEl=document.getElementById('ia-debug-linea');
-    if(dbgEl) dbgEl.textContent = `${BUILD_IA} · ${viaServidor?'servidor':'teléfono'} · ${String(modeloUsado||'?').replace('gemini-','').replace('-preview','')}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª vuelta sin éxito'):''} · ${_iaEtapa}/${_iaObjetivo}/${_iaTono} · checkbox monto: ${_iaIncluirMonto?'✓':'✗'} · manual leído: ${montoManual>0?'$'+montoManual:'—'} · semanas: ${semanasEfectivas>0?semanasEfectivas:'—'} · enviado al modelo: ${incluirMontoEfectivo?'monto $'+saldoNum:'SIN monto'} · ${gr.resumen}`;
+    if(dbgEl) dbgEl.textContent = `${BUILD_IA} · ${viaServidor?'servidor':'teléfono'} · ${String(modeloUsado||'?').replace('gemini-','').replace('-preview','')}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª vuelta sin éxito'):''} · ${_iaEtapa}/${_iaObjetivo}/${_iaTono} · ext: ${lineasCustom>0?(lineasCustom+' lineas'):_iaExtension}${esLargoFicha?' (largo)':''} · checkbox monto: ${_iaIncluirMonto?'✓':'✗'} · manual leído: ${montoManual>0?'$'+montoManual:'—'} · semanas: ${semanasEfectivas>0?semanasEfectivas:'—'} · enviado al modelo: ${incluirMontoEfectivo?'monto $'+saldoNum:'SIN monto'} · ${gr.resumen}`;
     document.getElementById('ia-preview').value=texto;
     document.getElementById('ia-resultado').style.display='block';
     document.getElementById('ia-guardar-msg').textContent='';
