@@ -782,8 +782,25 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
 
     private lateinit var lanzadorCamara: ActivityResultLauncher<Intent>
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // ── LA FOTO SOBREVIVE A LA RECREACIÓN ─────────────────────────
+        // La app de cámara toma el frente y Android puede destruir esta
+        // hoja para recuperar memoria. Al volver, uriFotoPendiente y
+        // alTenerFoto son propiedades normales: valen null.
+        //
+        // Y ahí moría todo en silencio: el callback hacía cb?.invoke()
+        // con cb nulo, así que no se ejecutaba nada. Ni estado, ni error,
+        // ni foto. El gestor abría la cámara, tomaba la foto, y volvía a
+        // una pantalla idéntica sin una sola pista de qué pasó.
+        outState.putString("uriFotoPendiente", uriFotoPendiente?.toString())
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        savedInstanceState?.getString("uriFotoPendiente")?.let {
+            uriFotoPendiente = try { Uri.parse(it) } catch (_: Throwable) { null }
+        }
         // El lanzador se registra en onCreate y NUNCA después: registrarlo
         // más tarde lanza IllegalStateException, y es de los errores que
         // solo aparecen al usarlo.
@@ -794,19 +811,49 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
             uriFotoPendiente = null
             val cb = alTenerFoto
             alTenerFoto = null
+            // NUNCA EN SILENCIO. Si la hoja se recreó mientras la cámara
+            // estaba al frente, cb es null — pero la foto sí existe. Se
+            // reencamina al escaneo, y si tampoco eso se puede, al menos
+            // se dice en pantalla.
+            val entregar: (String?, String?) -> Unit = { dataUrl, err ->
+                if (cb != null) cb.invoke(dataUrl, err)
+                else avisarFotoHuerfana(dataUrl, err)
+            }
             if (resultado.resultCode != android.app.Activity.RESULT_OK || uri == null) {
-                cb?.invoke(null, "cancelado")
+                entregar(null, "cancelado")
                 return@registerForActivityResult
             }
             try {
                 val dataUrl = leerComoDataUrl(uri)
                 borrarTemporal(uri)
-                if (dataUrl == null) cb?.invoke(null, "no se pudo leer la foto")
-                else cb?.invoke(dataUrl, null)
+                if (dataUrl == null) entregar(null, "no se pudo leer la foto")
+                else entregar(dataUrl, null)
             } catch (e: Throwable) {
                 borrarTemporal(uri)
-                cb?.invoke(null, e.message ?: "error al procesar la foto")
+                entregar(null, e.message ?: "error al procesar la foto")
             }
+        }
+    }
+
+    /**
+     * La foto volvió y nadie la esperaba.
+     *
+     * Pasa cuando Android recreó esta hoja mientras la cámara estaba al
+     * frente. Antes esto era el final del camino y no se veía nada; ahora
+     * se le dice al gestor qué ocurrió para que pueda repetir la foto en
+     * vez de creer que la app está rota.
+     */
+    private fun avisarFotoHuerfana(dataUrl: String?, err: String?) {
+        val texto = when {
+            err == "cancelado" -> ""
+            dataUrl != null -> "📷 La foto se tomó, pero la pantalla se reinició. Tócalo otra vez."
+            else -> "❌ ${mensajeErrorFoto(err)}"
+        }
+        if (texto.isBlank()) return
+        try {
+            view?.findViewById<TextView>(R.id.estadoEscaneo)?.text = texto
+        } catch (e: Throwable) {
+            Traza.anota("NuevoClienteSheet.avisarFotoHuerfana", e)
         }
     }
 

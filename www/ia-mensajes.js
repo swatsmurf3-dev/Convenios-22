@@ -585,7 +585,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 26-ago-XVIII · v270 · el escaner dice que pasa';
+const BUILD_IA = 'build 26-ago-XIX · v271 · la foto ya no se pierde al volver de la camara';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
