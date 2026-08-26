@@ -297,7 +297,11 @@ object ShellNav {
         // executePendingTransactions() vacía la cola AHORA. Va envuelto
         // porque lanza si ya hay una transacción en curso — en ese caso
         // se sigue igual, que es lo que se hacía antes.
-        if (habiaPrevia) {
+        // Solo se vacía si de verdad hace falta: executePendingTransactions
+        // es una descarga SÍNCRONA de toda la cola del FragmentManager y
+        // cuesta. Si tras el dismiss la etiqueta ya quedó libre, no se
+        // toca nada.
+        if (habiaPrevia && fm.findFragmentByTag(etiqueta) != null) {
             try { fm.executePendingTransactions() } catch (err: Throwable) { Traza.anota("ShellNav.vaciarCola", err) }
         }
 

@@ -2436,7 +2436,7 @@ window.elegirGestor = function(id){
     const bolsa = JSON.parse(localStorage.getItem('ajustes:'+id) || '{}');
     Object.entries(bolsa).forEach(([k,v]) => localStorage.setItem(k,v));
   }catch(err){ window._traza && window._traza("index/elegirGestor", err); }
-  location.reload();
+  window._cerrarTodoLoNativo().then(()=>location.reload());
 };
 
 // BUG REAL: el botón "Cambiar de gestor" del boleto NATIVO de login
@@ -2448,7 +2448,43 @@ window.cambiarDeGestor = async function(){
     '¿Cambiar de gestor?');
   if(!ok) return;
   localStorage.removeItem('gestorActivo');
-  location.reload();
+  window._cerrarTodoLoNativo().then(()=>location.reload());
+};
+
+/**
+ * Cierra TODA pantalla nativa antes de recargar el WebView.
+ *
+ * BUG REAL: cambiar de gestor hacía solo location.reload(). Eso recarga
+ * el WebView pero NO reinicia el proceso de Android, así que Cartera,
+ * Hoy o Mensaje se quedaban vivas — con la cartera del gestor ANTERIOR
+ * en pantalla y con sus listeners de Firebase apuntando a otra base.
+ *
+ * Es la misma trampa que ya está anotada para los singletons de Kotlin,
+ * aplicada a las Activities. Y los tres métodos de cierre existían en
+ * los plugins desde siempre, sin que nadie los llamara.
+ *
+ * No se espera indefinidamente: si un plugin no contesta, se recarga
+ * igual. Vale más recargar con una pantalla colgada que no recargar.
+ */
+window._cerrarTodoLoNativo = function(){
+  const P = (window.Capacitor && window.Capacitor.Plugins) || {};
+  // Se llama SOBRE el plugin, no sobre la función suelta: los métodos
+  // de Capacitor necesitan su objeto como contexto.
+  const llamar = (plug, metodo) => {
+    try {
+      if (!plug || typeof plug[metodo] !== 'function') return Promise.resolve();
+      return Promise.resolve(plug[metodo]()).catch(()=>{});
+    } catch(err){ return Promise.resolve(); }
+  };
+  const intentos = [
+    llamar(P.MensajeSheetPlugin, 'cerrarMensaje'),
+    llamar(P.CarteraSheetPlugin, 'cerrarCartera'),
+    llamar(P.HoySheetPlugin,     'cerrarHoy'),
+    llamar(P.AjustesSheetPlugin, 'cerrarAjustes'),
+    llamar(P.NativeSheetPlugin,  'cerrarCliente'),
+  ];
+  const todos = Promise.all(intentos);
+  return Promise.race([todos, new Promise(r => setTimeout(r, 1200))]);
 };
 
 function _pintarSelectorGestor(){
@@ -5180,10 +5216,21 @@ function _prepararListenersHojaNativa(NS){
   NS.addListener('accionCliente', (ev)=>{
     const k = ev && ev.clienteId; if(!k) return;
     const c = DB[k]; if(!c) return;
+    // ── LA FICHA SE CIERRA ANTES DE ABRIR NADA ENCIMA ───────────────
+    // cerrarCliente existía en el plugin desde siempre y NADIE lo
+    // llamaba. Al tocar "WhatsApp" o "Editar", la pantalla nueva se
+    // abría encima y la ficha se quedaba viva debajo: al volver seguía
+    // ahí, y la siguiente ficha chocaba con la etiqueta ya ocupada.
+    // Eso es la "ventana pegada al fondo que no deja abrir más".
+    //
+    // Solo para las acciones que ABREN otra pantalla. Llamar y compartir
+    // no tapan nada, así que la ficha se queda donde está.
+    const cerrarFicha = () => { try { NS.cerrarCliente(); } catch(err){ window._traza && window._traza('index/cerrarFicha', err); } };
+
     if(ev.accion==='llamar' && c.telefono) window.location.href = 'tel:'+c.telefono;
-    else if(ev.accion==='whatsapp') window.openWaModal(k);
+    else if(ev.accion==='whatsapp'){ cerrarFicha(); window.openWaModal(k); }
     else if(ev.accion==='compartir') window.compartirFichaCliente && window.compartirFichaCliente(k);
-    else if(ev.accion==='editar') window.openEditModal(k);
+    else if(ev.accion==='editar'){ cerrarFicha(); window.openEditModal(k); }
     else if(ev.accion==='eliminar'){
       // YA VIENE CONFIRMADO desde la hoja nativa, con un diálogo de
       // Android. No se vuelve a preguntar aquí: confirm() sale dentro
@@ -8007,7 +8054,12 @@ async function _msgGenerar(valores){
     // cerrar la ventana. El segundo intento cuesta nada y es la
     // diferencia entre seguir cobrando o perder el cliente.
     window._msgActualizar();
-    setTimeout(()=>{ if(!_msgGenerando) window._msgActualizar(); }, 900);
+    // El segundo intento SOLO si el primero no llegó. Antes corría
+    // siempre: un viaje por el puente más un repintado completo de la
+    // pantalla en cada generación, y eso se siente.
+    setTimeout(()=>{
+      if(!_msgGenerando && _msgAbierta) window._msgActualizar();
+    }, 1500);
   }
 }
 
