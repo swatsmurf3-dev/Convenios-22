@@ -217,6 +217,10 @@ class CarteraSheetPlugin : Plugin() {
         /** Ver el comentario de Traza: emitir sin comprobar es cómo se
          *  quedan mudos los botones de una pantalla entera. */
         fun notificar(evento: String, datos: JSObject): String {
+            // Todo lo que se emite espera que JS conteste, y JS no corre
+            // con el WebView dormido — que es justo el estado en que lo
+            // deja Capacitor cuando una pantalla nativa está al frente.
+            ShellNav.despertarWebView()
             val inst = instanciaActiva
             return Traza.emitir(evento, inst != null, inst?.tieneOyentes(evento) == true) {
                 inst?.notifyListeners(evento, datos)
@@ -225,6 +229,16 @@ class CarteraSheetPlugin : Plugin() {
     }
 
     override fun load() {
+        // El WebView del puente, para que ShellNav pueda despertarlo
+        // cuando una pantalla nativa pase al frente. Basta con que lo
+        // registre un plugin; se hace en todos por si cambia el orden de
+        // carga o se retira alguno.
+        ShellNav.registrarWebView(bridge?.getWebView())
+        // Y se arranca el seguimiento de Activities desde YA, no cuando
+        // se abra la primera pantalla que lo pedía. Es lo que despierta
+        // el WebView en cada cambio de pantalla, y sin él la app se
+        // queda muda en cuanto una Activity nativa toma el frente.
+        activity?.let { ShellNav.seguirActividades(it) }
         super.load()
         instanciaActiva = this
     }

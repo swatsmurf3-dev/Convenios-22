@@ -151,7 +151,7 @@ class LoginFragment : Fragment() {
                     window.doLogin();
                 })();
             """.trimIndent()
-            webView?.evaluateJavascript(js, null)
+            ejecutarEnJs(webView, js, null)
 
             iniciarSondeoDeResultado(
                 onExito = {
@@ -176,11 +176,11 @@ class LoginFragment : Fragment() {
                     window.recuperarContrasena();
                 })();
             """.trimIndent()
-            webView?.evaluateJavascript(js, null)
+            ejecutarEnJs(webView, js, null)
         }
 
         btnCambiarGestor.setOnClickListener {
-            webView?.evaluateJavascript("window.cambiarDeGestor();", null)
+            ejecutarEnJs(webView, "window.cambiarDeGestor();", null)
         }
 
         correoWrap.setOnClickListener { }
@@ -213,7 +213,7 @@ class LoginFragment : Fragment() {
                         return JSON.stringify({oculto: !!oculto, error: err ? err.textContent : ''});
                     })();
                 """.trimIndent()
-                webView?.evaluateJavascript(js, ValueCallback { resultado ->
+                ejecutarEnJs(webView, js, ValueCallback { resultado ->
                     if (!isAdded) return@ValueCallback
                     try {
                         val limpio = resultado?.trim('"')?.replace("\\\"", "\"") ?: "{}"
@@ -237,7 +237,7 @@ class LoginFragment : Fragment() {
     }
 
     private fun leerGestorActivoDeJs(cb: (String) -> Unit) {
-        webView?.evaluateJavascript(
+        ejecutarEnJs(webView, 
             "(function(){ try { return localStorage.getItem('gestorActivo')||''; } catch(e){ return ''; } })();"
         ) { r -> cb(r?.trim('"').orEmpty()) }
     }
@@ -255,4 +255,23 @@ class LoginFragment : Fragment() {
  */
 interface NativeScreenHost {
     fun onLoginExitoso()
+
+    /**
+     * Despierta el WebView antes de ejecutar JS.
+     *
+     * Con una Activity nativa encima —Cartera, Hoy, o esta misma
+     * pantalla—, Capacitor llama a webView.onPause() y eso SUSPENDE la
+     * ejecución de JavaScript. evaluateJavascript no falla: se encola y
+     * no corre nunca. Silencio total, que es lo peor que puede pasar.
+     *
+     * Llamar de más a onResume/resumeTimers no cuesta: si ya estaba
+     * despierto, no hacen nada.
+     */
+    private fun ejecutarEnJs(wv: android.webkit.WebView?, js: String,
+                             alVolver: android.webkit.ValueCallback<String>? = null) {
+        if (wv == null) return
+        try { wv.onResume(); wv.resumeTimers() } catch (e: Throwable) { Traza.anota("ejecutarEnJs.despertar", e) }
+        try { wv.evaluateJavascript(js, alVolver) } catch (e: Throwable) { Traza.anota("ejecutarEnJs", e) }
+    }
+
 }

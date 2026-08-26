@@ -658,4 +658,27 @@ class ClienteSheet : BottomSheetDialogFragment() {
         behavior.state = BottomSheetBehavior.STATE_EXPANDED
         behavior.skipCollapsed = true
     }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // ═══ NO SOBREVIVE A LA RECREACIÓN, Y ES A PROPÓSITO ═══
+        //
+        // Android restaura los DialogFragment cuando recrea su Activity
+        // —al matarla en segundo plano y volver a ella, por ejemplo—.
+        // Pero esta hoja recibe sus enlaces DESDE FUERA (onAccion,
+        // onCerrar, las fotos, el webView) y esos no se restauran.
+        //
+        // Lo que vuelve es una hoja ZOMBI: se ve, tapa, y sus botones no
+        // hacen nada. Y aparece en un FragmentManager nuevo que
+        // ShellNav no conoce, así que mostrarUnaSola no la descarta —
+        // de ahí "la misma ficha abierta hasta 3 veces, debajo de todo",
+        // que van saliendo al ir hacia atrás.
+        //
+        // Se cierra sola. Reabrirla cuesta un toque; una hoja muerta
+        // encima cuesta la jornada.
+        if (savedInstanceState != null) {
+            try { dismissAllowingStateLoss() } catch (err: Throwable) { Traza.anota("ClienteSheet.restaurada", err) }
+        }
+    }
+
 }

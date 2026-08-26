@@ -211,8 +211,21 @@ class CarteraSheet : AppCompatActivity() {
 
         // Los datos se toman del buzón estático y se limpia enseguida,
         // para no dejar la lista completa retenida en memoria.
+        //
+        // ═══ PERO SI ANDROID RECREÓ LA PANTALLA, EL BUZÓN YA ESTÁ VACÍO ═══
+        //
+        // Este buzón se llena una vez, al abrir, y se vacía al leerlo. Si
+        // Android mata esta Activity en segundo plano y la recrea al
+        // volver —cosa que hace, y más con la cámara de por medio—, aquí
+        // llega null y se aplican "{}" y "[]": la cartera sale EN BLANCO.
+        //
+        // Y como nadie le pedía nada a JS, se quedaba así hasta salir y
+        // volver a entrar. Ahora se piden de nuevo.
         val datos = datosPendientes
         datosPendientes = null
+        if (datos == null && savedInstanceState != null) {
+            CarteraSheetPlugin.notificar("carteraPideDatos", JSObject())
+        }
         aplicarActualizacion(
             datos?.kpisJson ?: "{}",
             datos?.gruposUrgenciaJson ?: "[]",

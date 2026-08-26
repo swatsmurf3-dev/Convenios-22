@@ -75,6 +75,9 @@
         <item name="colorOnBackground">@color/cau_on_background</item>
         <item name="colorSurface">@color/cau_surface</item>
         <item name="colorOnSurface">@color/cau_on_surface</item>
+        <!-- Los del Snackbar: sin esto, el aviso sale sin texto visible. -->
+        <item name="colorSurfaceInverse">@color/cau_snack_fondo</item>
+        <item name="colorOnSurfaceInverse">@color/cau_snack_texto</item>
         <item name="colorSurfaceVariant">@color/cau_surface_variant</item>
         <item name="colorOnSurfaceVariant">@color/cau_on_surface_muted</item>
 
@@ -222,6 +225,9 @@
         <item name="colorOnPrimary">@color/cau_on_primary</item>
         <item name="colorSurface">@color/cau_surface</item>
         <item name="colorOnSurface">@color/cau_on_surface</item>
+        <!-- Los del Snackbar: sin esto, el aviso sale sin texto visible. -->
+        <item name="colorSurfaceInverse">@color/cau_snack_fondo</item>
+        <item name="colorOnSurfaceInverse">@color/cau_snack_texto</item>
         <item name="colorSecondary">@color/cau_primary</item>
         <item name="android:colorBackground">@color/cau_surface</item>
     </style>

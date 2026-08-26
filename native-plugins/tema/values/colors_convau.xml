@@ -26,6 +26,17 @@
     <color name="cau_surface">#161A18</color>
     <color name="cau_surface_variant">#1E2321</color>
     <color name="cau_on_surface">#F5F3EF</color>
+
+    <!-- ── SNACKBAR ─────────────────────────────────────────────────
+         Material 3 pinta el Snackbar con colorSurfaceInverse (fondo) y
+         colorOnSurfaceInverse (texto). El tema NUNCA los definió, así que
+         caían a los del tema base — y sobre la escalera de superficies
+         propia de esta app el texto quedaba del MISMO color que el
+         fondo: el aviso salía, pero como una caja gris vacía.
+         Ese es el motivo de que el escáner "no dijera nada": sí decía,
+         pero en un color que no se lee. -->
+    <color name="cau_snack_fondo">#E8E6E1</color>
+    <color name="cau_snack_texto">#12100E</color>
     <color name="cau_on_surface_muted">#8A93A0</color>
 
     <color name="cau_outline">#2A302D</color>

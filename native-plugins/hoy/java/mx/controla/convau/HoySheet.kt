@@ -138,6 +138,15 @@ class HoySheet : AppCompatActivity() {
         setContentView(R.layout.hy_hoy)
         instanciaAbierta = this
 
+        // ═══ EL BUZÓN SE VACÍA AL LEERLO ═══
+        // datosPendientes se llena una vez al abrir. Si Android recreó
+        // esta Activity en segundo plano, aquí ya es null y Hoy saldría
+        // sin una sola línea — y nadie le pedía nada a JS, así que se
+        // quedaba en blanco hasta salir y volver a entrar.
+        if (savedInstanceState != null) {
+            HoySheetPlugin.emitirEvento("hoyPideDatos", JSObject())
+        }
+
         diaNombre = findViewById(R.id.hyDiaNombre)
         fechaCompleta = findViewById(R.id.hyFechaCompleta)
         kpiCobrados = findViewById(R.id.hyKpiCobrados)

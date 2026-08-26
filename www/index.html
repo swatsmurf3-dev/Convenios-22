@@ -7120,6 +7120,9 @@ function _abrirHoyNativaSiCorresponde(){
     _hoyListenersNativosListos=true;
     // Kotlin nunca escribe a Firebase: delega al mismo camino que el
     // HTML ya usaba.
+    // Mismo caso que Cartera: el buzón estático se vacía al leerlo y una
+    // recreación deja la pantalla Hoy sin una sola línea.
+    HS.addListener('hoyPideDatos', ()=>{ window._actualizarHoyNativa && window._actualizarHoyNativa(); });
     HS.addListener('cobrarCliente', d=>{ window.cobroRapido(d.clienteId); });
     HS.addListener('verFichaCliente', d=>{ window.openModal(d.clienteId); });
     // 'iniciarRuta' ya no se escucha: el botón que lo emitía se fue de
@@ -10446,6 +10449,12 @@ function _abrirCarteraNativaSiCorresponde(modoInicial){
   if(!_carteraListenersNativosListos){
     _carteraListenersNativosListos = true;
     // El botón flotante que reemplazó a la pestaña "Nuevo".
+    // ── LA PANTALLA PIDE SUS DATOS DE VUELTA ────────────────────────
+    // El buzón estático de Kotlin se vacía al leerlo. Si Android recreó
+    // Cartera en segundo plano, allá llega null y la pantalla sale EN
+    // BLANCO — y sin esto nadie se enteraba, así que se quedaba así
+    // hasta salir y volver a entrar.
+    CS.addListener('carteraPideDatos', ()=>{ window._actualizarCarteraNativa && window._actualizarCarteraNativa(); });
     CS.addListener('nuevoCliente', ()=>{ window.abrirNuevoCliente(); });
     // Menú de la barra superior de Cartera.
     CS.addListener('accionCartera', d=>{

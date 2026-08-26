@@ -397,6 +397,46 @@ object ShellNav {
         return cerrada
     }
 
+    // ═══════════════════════════════════════════════════════════════
+    // EL WEBVIEW DEL PUENTE
+    // ═══════════════════════════════════════════════════════════════
+    //
+    // Mensaje, Cartera, Hoy y Ajustes son Activities SEPARADAS de la que
+    // aloja el WebView. Cuando una de ellas está encima, Capacitor llama
+    // a webView.onPause() — y eso SUSPENDE la ejecución de JavaScript.
+    //
+    // Toda la lógica de esta app vive en JS: generar el mensaje, leer la
+    // cartera, cobrar, escanear. Con el WebView dormido, nada de eso
+    // corre. Y no falla: se ENCOLA. Por eso la pantalla se quedaba en
+    // "Generando…" para siempre, y por eso empezaba a funcionar justo
+    // después de cerrar ventanas y volver — al volver, el WebView
+    // despierta y ejecuta de golpe todo lo que quedó esperando.
+    //
+    // Se guarda con referencia débil: si el proceso recicla el WebView,
+    // esto no lo retiene.
+    private var refWebView: java.lang.ref.WeakReference<android.webkit.WebView>? = null
+
+    /** Lo registra cualquier plugin en su load(). Basta con uno. */
+    fun registrarWebView(wv: android.webkit.WebView?) {
+        if (wv != null) refWebView = java.lang.ref.WeakReference(wv)
+    }
+
+    /**
+     * Despierta el WebView. Se llama cada vez que una pantalla nativa
+     * pasa al frente, porque es justo cuando Capacitor acaba de dormirlo.
+     *
+     * Llamar de más no cuesta: si ya estaba despierto, no hacen nada.
+     */
+    fun despertarWebView() {
+        val wv = refWebView?.get() ?: return
+        try {
+            wv.onResume()
+            wv.resumeTimers()
+        } catch (err: Throwable) {
+            Traza.anota("ShellNav.despertarWebView", err)
+        }
+    }
+
     fun seguirActividades(activity: Activity) {
         if (siguiendo) return
         val app = activity.application ?: return
@@ -404,6 +444,10 @@ object ShellNav {
         app.registerActivityLifecycleCallbacks(
             object : android.app.Application.ActivityLifecycleCallbacks {
                 override fun onActivityResumed(a: Activity) {
+                    // Capacitor acaba de dormir el WebView al ceder el
+                    // frente a esta pantalla. Se despierta ahora, no
+                    // cuando alguien note que nada responde.
+                    despertarWebView()
                     refActividadVisible = java.lang.ref.WeakReference(a)
                 }
 

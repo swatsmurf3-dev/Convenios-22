@@ -560,4 +560,23 @@ class NativeSheetPlugin : Plugin() {
     /** Si el puente sigue vivo. */
     private fun instanciaViva(): Boolean = bridge != null
 
+
+    /**
+     * Despierta el WebView antes de ejecutar JS.
+     *
+     * Con una Activity nativa encima —Cartera, Hoy, o esta misma
+     * pantalla—, Capacitor llama a webView.onPause() y eso SUSPENDE la
+     * ejecución de JavaScript. evaluateJavascript no falla: se encola y
+     * no corre nunca. Silencio total, que es lo peor que puede pasar.
+     *
+     * Llamar de más a onResume/resumeTimers no cuesta: si ya estaba
+     * despierto, no hacen nada.
+     */
+    private fun ejecutarEnJs(wv: android.webkit.WebView?, js: String,
+                             alVolver: android.webkit.ValueCallback<String>? = null) {
+        if (wv == null) return
+        try { wv.onResume(); wv.resumeTimers() } catch (e: Throwable) { Traza.anota("ejecutarEnJs.despertar", e) }
+        try { wv.evaluateJavascript(js, alVolver) } catch (e: Throwable) { Traza.anota("ejecutarEnJs", e) }
+    }
+
 }

@@ -342,6 +342,17 @@ class MensajeSheet : AppCompatActivity() {
         // y hacía falta arreglar los dos: uno guarda y el otro manda.
         recogerValores(campos, valores)
 
+        // ═══ SIN ESTO, GENERAR NO GENERA ═══
+        // Toda la redacción vive en JS. Con esta Activity al frente,
+        // Capacitor durmió el WebView y el evento msgGenerar se encola
+        // sin ejecutarse: la pantalla se queda en "Generando…" hasta que
+        // el gestor va atrás, cierra ventanas y vuelve — y ahí funciona,
+        // porque al volver el WebView despierta y suelta lo encolado.
+        //
+        // ShellNav ya lo despierta en cada cambio de pantalla; esto es la
+        // segunda red, por si se durmió entre medias.
+        ShellNav.despertarWebView()
+
         generando = true
         btnGenerar.isEnabled = false
         btnGenerar.text = "Generando…"

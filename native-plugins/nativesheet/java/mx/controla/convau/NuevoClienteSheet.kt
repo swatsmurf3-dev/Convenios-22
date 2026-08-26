@@ -231,7 +231,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         val estadoUbicacion = view.findViewById<TextView>(R.id.estadoUbicacion)
         btnObtenerUbicacion.setOnClickListener {
             estadoUbicacion.text = "📡 Ubicando…"
-            webView?.evaluateJavascript("window.obtenerUbicacionActualDirecta('f-domicilio', null);", null)
+            ejecutarEnJs("window.obtenerUbicacionActualDirecta('f-domicilio', null);", null)
             sondearUbicacion(campoDomicilio, estadoUbicacion, btnVerEnMapa)
         }
         // Acción de sistema pura, sin pasar por JS/WebView — las
@@ -406,7 +406,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                     return JSON.stringify({resultado: window.__nuevoClienteScanRes, error: window.__nuevoClienteScanErr});
                 })();
             """.trimIndent()
-            webView?.evaluateJavascript(js, ValueCallback { resultadoCrudo ->
+            ejecutarEnJs(js, ValueCallback { resultadoCrudo ->
                 if (!isAdded) return@ValueCallback
                 try {
                     val limpio = resultadoCrudo?.trim('"')?.replace("\\\"", "\"") ?: "{}"
@@ -553,14 +553,14 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                     return@dispararFotoNativa
                 }
                 decirEscaneo("🔄 Leyendo la imagen…", tambienSnackbar = true)
-                wv.evaluateJavascript("(typeof window.analizarEscaneoNativo)") { tipo ->
-                    if (!isAdded) return@evaluateJavascript
+                ejecutarEnJs("(typeof window.analizarEscaneoNativo)") { tipo ->
+                    if (!isAdded) return@ejecutarEnJs
                     // evaluateJavascript devuelve el valor ENTRECOMILLADO.
                     if (tipo == null || !tipo.contains("function")) {
                         decirEscaneo("❌ El lector no cargó. Cierra la app y vuelve a abrirla.", tambienSnackbar = true)
-                        return@evaluateJavascript
+                        return@ejecutarEnJs
                     }
-                    wv.evaluateJavascript(
+                    ejecutarEnJs(
                         "window.analizarEscaneoNativo(${JSONObject.quote(dataUrlFoto)});", null
                     )
                     sondearEscaneo(estadoEscaneo, contenedorRevision, camposEscaneo)
@@ -730,7 +730,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                 return JSON.stringify({lat: lat, lng: lng, domicilio: dom});
             })();
         """.trimIndent()
-        webView?.evaluateJavascript(js, ValueCallback { resultado ->
+        ejecutarEnJs(js, ValueCallback { resultado ->
             if (!isAdded) return@ValueCallback
             try {
                 val limpio = resultado?.trim('"')?.replace("\\\"", "\"") ?: "{}"
@@ -816,6 +816,18 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // ── AQUÍ NO SE CIERRA SOLA, Y ES DELIBERADO ──────────────────
+        // ClienteSheet y EditarClienteSheet sí se cierran al restaurarse:
+        // son hojas de consulta y lo único que se pierde es un toque.
+        //
+        // Ésta no. Aquí hay un cliente entero tecleado a mano —nombre,
+        // cuenta, domicilio, cuotas—, muchas veces de pie en la puerta.
+        // Cerrarla borraría todo eso sin avisar, que es peor que una
+        // hoja a medio funcionar.
+        //
+        // Lo que sí se hace es recuperar el WebView, que es lo único que
+        // se pierde al restaurarse. Ver recuperarWebView().
+        if (savedInstanceState != null) recuperarWebView()
         savedInstanceState?.getString("uriFotoPendiente")?.let {
             uriFotoPendiente = try { Uri.parse(it) } catch (_: Throwable) { null }
         }
@@ -868,12 +880,103 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
      * por Snackbar, que se pinta encima de todo y no depende de dónde
      * esté el scroll ni de qué vista sobrevivió.
      */
+    /**
+     * Ejecuta JS en el WebView, despertándolo primero.
+     *
+     * ═══ POR QUÉ EL ESCÁNER NO DECÍA NADA ═══
+     *
+     * Esta hoja se muestra sobre la Activity VISIBLE, que casi siempre
+     * es CarteraSheet o HoySheet — Activities nativas, separadas de la
+     * que aloja el WebView.
+     *
+     * Con una Activity encima, Capacitor llama a webView.onPause(), y
+     * eso SUSPENDE la ejecución de JavaScript. evaluateJavascript no
+     * falla: se encola y no corre nunca. Ni resultado, ni error, ni una
+     * pista. Justo los setenta segundos de silencio que se veían.
+     *
+     * onResume() + resumeTimers() lo despiertan. Es seguro llamarlos de
+     * más: si ya estaba despierto, no hacen nada.
+     *
+     * Vale para el escaneo, el GPS, las fotos y el guardado — TODO lo
+     * que esta hoja delega en JS pasaba por aquí y fallaba igual.
+     */
+    /**
+     * Recupera el WebView tras una recreación.
+     *
+     * El plugin se lo pasa a esta hoja al crearla, y esa referencia no
+     * sobrevive a que Android recree la Activity. Sin ella, GPS, fotos,
+     * escaneo y guardado dejan de funcionar EN SILENCIO.
+     *
+     * Se busca en la jerarquía de la Activity que aloja el puente. Si no
+     * aparece, se dice: mejor un aviso que cuatro botones muertos.
+     */
+    private fun recuperarWebView() {
+        if (webView != null) return
+        try {
+            val raiz = activity?.window?.decorView as? ViewGroup ?: return
+            webView = buscarWebView(raiz)
+        } catch (e: Throwable) {
+            Traza.anota("NuevoClienteSheet.recuperarWebView", e)
+        }
+        if (webView == null) {
+            decirEscaneo("⚠️ La pantalla se reinició. Guarda lo que llevas y vuelve a abrirla.", tambienSnackbar = true)
+        }
+    }
+
+    private fun buscarWebView(v: android.view.View): android.webkit.WebView? {
+        if (v is android.webkit.WebView) return v
+        if (v is ViewGroup) {
+            for (i in 0 until v.childCount) {
+                buscarWebView(v.getChildAt(i))?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun ejecutarEnJs(js: String, alVolver: ValueCallback<String>? = null) {
+        val wv = webView ?: return
+        try {
+            wv.onResume()
+            wv.resumeTimers()
+        } catch (e: Throwable) {
+            Traza.anota("NuevoClienteSheet.despertarWebView", e)
+        }
+        try {
+            wv.evaluateJavascript(js, alVolver)
+        } catch (e: Throwable) {
+            Traza.anota("NuevoClienteSheet.ejecutarEnJs", e)
+        }
+    }
+
     private fun decirEscaneo(texto: String, tambienSnackbar: Boolean = false, destino: Int = R.id.estadoEscaneo) {
         try {
             val v = view ?: return
             v.findViewById<TextView>(destino)?.text = texto
+
+            // ── EL BOTÓN TAMBIÉN LO DICE ──────────────────────────────
+            // Tercera red, y la que no depende de nada: el TextView puede
+            // quedar fuera de pantalla si el formulario está scrolleado, y
+            // el Snackbar depende de que el tema tenga colores legibles
+            // —que es justo lo que faltaba—. El botón que el gestor acaba
+            // de tocar está delante de sus ojos por definición.
+            if (destino == R.id.estadoEscaneo) {
+                // AppCompatButton, no MaterialButton: castearlo al tipo
+                // equivocado devuelve null en silencio y el botón nunca
+                // diría nada. Se usa Button, que cubre a los dos.
+                v.findViewById<android.widget.Button>(R.id.btnEscanear)?.let { b ->
+                    b.text = if (texto.isBlank()) "📷 Escanear convenio, PAX o Sistema Regional" else texto
+                }
+            }
+
             if (tambienSnackbar) {
-                Snackbar.make(v, texto, Snackbar.LENGTH_LONG).show()
+                val barra = Snackbar.make(v, texto, Snackbar.LENGTH_LONG)
+                // Colores a mano además del tema: si un tema futuro los
+                // vuelve a dejar sin definir, el aviso se sigue leyendo.
+                try {
+                    barra.setBackgroundTint(0xFFE8E6E1.toInt())
+                    barra.setTextColor(0xFF12100E.toInt())
+                } catch (e: Throwable) { Traza.anota("NuevoClienteSheet.snackColor", e) }
+                barra.show()
             }
         } catch (e: Throwable) {
             Traza.anota("NuevoClienteSheet.decirEscaneo", e)
@@ -1059,7 +1162,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
     private fun guardarFotoSiExiste(tipo: String, dataUrl: String?, callback: (Boolean, String?) -> Unit) {
         if (dataUrl == null) { callback(true, null); return }
         val js = "window.fotosSetDesdeNativo('f', ${JSONObject.quote(tipo)}, ${JSONObject.quote(dataUrl)});"
-        webView?.evaluateJavascript(js, null)
+        ejecutarEnJs(js, null)
         sondearGuardarFoto(callback)
     }
 
@@ -1070,7 +1173,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                 return JSON.stringify({resultado: window.__nuevoClienteFotoGuardarRes, error: window.__nuevoClienteFotoGuardarErr});
             })();
         """.trimIndent()
-        webView?.evaluateJavascript(js, ValueCallback { resultadoCrudo ->
+        ejecutarEnJs(js, ValueCallback { resultadoCrudo ->
             if (!isAdded) { callback(false, null); return@ValueCallback }
             try {
                 val limpio = resultadoCrudo?.trim('"')?.replace("\\\"", "\"") ?: "{}"
@@ -1122,7 +1225,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                 window.guardarCliente();
             })();
         """.trimIndent()
-        webView?.evaluateJavascript(js, null)
+        ejecutarEnJs(js, null)
         sondearGuardarCliente(callback)
     }
 
@@ -1134,7 +1237,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                 return JSON.stringify({texto: msg ? msg.textContent : ''});
             })();
         """.trimIndent()
-        webView?.evaluateJavascript(js, ValueCallback { resultadoCrudo ->
+        ejecutarEnJs(js, ValueCallback { resultadoCrudo ->
             if (!isAdded) { callback(false, null); return@ValueCallback }
             try {
                 val limpio = resultadoCrudo?.trim('"')?.replace("\\\"", "\"") ?: "{}"

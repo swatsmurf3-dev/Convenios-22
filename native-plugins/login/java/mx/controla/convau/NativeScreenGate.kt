@@ -129,7 +129,7 @@ object NativeScreenGate {
                 } catch(e) { return null; }
             })();
         """.trimIndent()
-        webView.evaluateJavascript(js, ValueCallback { resultado ->
+        ejecutarEnJs(webView, js, ValueCallback { resultado ->
             val activa = try {
                 if (resultado == null || resultado == "null") {
                     DEFAULTS[pantalla] ?: false
@@ -170,7 +170,7 @@ object NativeScreenGate {
                 } catch(e){ console.warn('[ConvAU/compuerta]', e); }   // SILENCIOS-OK: corre antes de que exista _traza
             })();
         """.trimIndent()
-        webView.evaluateJavascript(js, null)
+        ejecutarEnJs(webView, js, null)
         migrarLoginActivado(webView)
     }
 
@@ -208,6 +208,19 @@ object NativeScreenGate {
                 } catch(e){ console.warn('[ConvAU/compuerta]', e); }   // SILENCIOS-OK: corre antes de que exista _traza
             })();
         """.trimIndent()
-        webView.evaluateJavascript(js, null)
+        ejecutarEnJs(webView, js, null)
     }
+
+    /**
+     * Despierta el WebView antes de ejecutar JS. Con una Activity nativa
+     * encima, Capacitor lo pausa y evaluateJavascript se encola sin
+     * correr nunca: silencio total.
+     */
+    private fun ejecutarEnJs(wv: android.webkit.WebView?, js: String,
+                             alVolver: android.webkit.ValueCallback<String>? = null) {
+        if (wv == null) return
+        try { wv.onResume(); wv.resumeTimers() } catch (e: Throwable) { Traza.anota("ejecutarEnJs.despertar", e) }
+        try { wv.evaluateJavascript(js, alVolver) } catch (e: Throwable) { Traza.anota("ejecutarEnJs", e) }
+    }
+
 }
