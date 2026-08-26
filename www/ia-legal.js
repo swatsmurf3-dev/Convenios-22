@@ -103,7 +103,8 @@ window.generarRespuestaLegal = async function(){
         const res=await fetchConTope(
           GEMINI_PROXY_URL,
           {method:'POST', headers:{'Content-Type':'application/json'},
-           body:JSON.stringify({modelo, contents:[{parts:[{text:prompt}]}], generationConfig:genCfg}, 30000)}
+           body:JSON.stringify({modelo, contents:[{parts:[{text:prompt}]}], generationConfig:genCfg})},
+          30000
         );
         const json=await res.json();
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }

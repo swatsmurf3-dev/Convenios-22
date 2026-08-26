@@ -29,7 +29,12 @@ import { PAX_SCAN_PROMPT, SISTEMA_SCAN_PROMPT, WA_SCAN_PROMPT } from './ia-nucle
 async function _promptEscaneo(cual, respaldo){
   try{
     const ctrl=new AbortController();
-    const reloj=setTimeout(()=>ctrl.abort(), 6000);
+    // 12 s como TODOS los demás, no 6. El servidor tiene su propio tope
+    // de 12 s para armar el prompt; cortarle a los 6 lo abortaba a mitad
+    // de trabajo y Mensajes Directos caía al teléfono —o fallaba sin
+    // motivo visible— justo cuando la señal iba lenta, que es cuando más
+    // falta hace. Era el único de los nueve fuera de sitio.
+    const reloj=setTimeout(()=>ctrl.abort(), 12000);
     const res=await fetchConTope(ARMAR_PROMPT_URL, {
       method:'POST', headers:{'Content-Type':'application/json'}, signal:ctrl.signal,
       body: JSON.stringify({tipo:'escaneo', cual, cliente:{}}, 30000)
@@ -118,7 +123,8 @@ window.escanearPaxDir = async function(inputEl){
                {text: await _promptEscaneo('pax', PAX_SCAN_PROMPT)}
              ]}],
              generationConfig:{maxOutputTokens:500,temperature:0.1,thinkingConfig:{thinkingBudget:0}}
-           }, 30000)}
+           })},
+          60000
         );
         const json=await res.json();
         // Cualquier error del modelo (no solo 429/503) pasa al siguiente modelo antes de rendirse.
@@ -271,7 +277,8 @@ window.escanearSistemaDir = async function(inputEl){
                {text: await _promptEscaneo('sistema', SISTEMA_SCAN_PROMPT)}
              ]}],
              generationConfig:{maxOutputTokens:500,temperature:0.1,thinkingConfig:{thinkingBudget:0}}
-           }, 30000)}
+           })},
+          60000
         );
         const json=await res.json();
         // Cualquier error del modelo (no solo 429/503) pasa al siguiente modelo antes de rendirse.
@@ -446,7 +453,8 @@ window.importarChatDir = async function(inputEl){
              modelo,
              contents:[{parts:[...imagenes, {text: await _promptEscaneo('chat', WA_SCAN_PROMPT)}]}],
              generationConfig:genCfg
-           }, 30000)}
+           })},
+          60000
         );
         const json=await res.json();
         if(json.error){ lastErr=json.error; continue; }
@@ -997,7 +1005,8 @@ window.generarMensajeDirecto = async function(){
         const res=await fetchConTope(
           GEMINI_PROXY_URL,
           {method:'POST', headers:{'Content-Type':'application/json'},
-           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:turnosFewShot, generationConfig:genCfg}, 30000)}
+           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:turnosFewShot, generationConfig:genCfg})},
+          30000
         );
         const json=await res.json();
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }
@@ -1246,7 +1255,8 @@ window.generarNegociacionDirecto = async function(){
         const res=await fetchConTope(
           GEMINI_PROXY_URL,
           {method:'POST', headers:{'Content-Type':'application/json'},
-           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{role:'user',parts:[{text:userPrompt}]}], generationConfig:genCfg}, 30000)}
+           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{role:'user',parts:[{text:userPrompt}]}], generationConfig:genCfg})},
+          30000
         );
         const json=await res.json();
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }

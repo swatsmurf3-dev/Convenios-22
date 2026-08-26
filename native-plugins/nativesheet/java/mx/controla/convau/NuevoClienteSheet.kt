@@ -493,13 +493,23 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                             contenedor.addView(filaBotones)
                         }
                         err != "null" && err.isNotBlank() -> estado.text = "❌ $err"
-                        // Tope generoso (20s): es una llamada de red a Gemini,
-                        // puede tardar más que la cámara.
-                        intentos >= 50 -> estado.text = "❌ Tardó demasiado. Intenta de nuevo."
+                        // ── 70 s, NO 20 ─────────────────────────────────
+                        // Este sondeo tiene que durar MÁS que la llamada que
+                        // vigila, o se rinde antes de que llegue la respuesta
+                        // y el resultado aterriza cuando ya nadie lo mira.
+                        //
+                        // La llamada a Gemini lleva 60 s de tope (subido en
+                        // v264: una foto de pantalla del PAX son un par de MB
+                        // y 20 s no alcanzaban desde la calle). Con el sondeo
+                        // también en 20 s, el gestor veía "Tardó demasiado"
+                        // aunque el escaneo fuera bien — o peor, nada.
+                        //
+                        // 175 x 400 ms = 70 s: diez de margen sobre los 60.
+                        intentos >= 175 -> estado.text = "❌ Tardó demasiado. Revisa la señal e intenta de nuevo."
                         else -> manejador.postDelayed({ sondearEscaneo(estado, contenedor, campos, intentos + 1) }, 400)
                     }
                 } catch (_: Exception) {
-                    if (intentos >= 50) estado.text = "❌ Error al leer la imagen."
+                    if (intentos >= 175) estado.text = "❌ Error al leer la imagen."
                     else manejador.postDelayed({ sondearEscaneo(estado, contenedor, campos, intentos + 1) }, 400)
                 }
             })

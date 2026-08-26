@@ -362,7 +362,14 @@ class AjustesPanelSheet : AppCompatActivity() {
                 avisoLocal("La app no recibió el filtro ($estado). Cierra el panel y vuelve a abrirlo.")
             }
         }
-        hoja.show(supportFragmentManager, "ajZonas")
+        // Se muestra por ShellNav como todas las demás: show() directo
+        // revienta con "Fragment already added" si la anterior sigue en
+        // cola, y ahí el panel se queda sin poder abrir zonas hasta
+        // reiniciar la app. Es el mismo fallo que ya se corrigió para
+        // las fichas.
+        if (!ShellNav.mostrarUnaSola(supportFragmentManager, "ajZonas", hoja)) {
+            avisoLocal("No se pudo abrir el filtro de zonas. Toca otra vez.")
+        }
     }
 
     private fun confirmarYEmitir(clave: String, valor: String, confirmar: String) {

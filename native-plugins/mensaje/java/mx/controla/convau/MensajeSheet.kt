@@ -118,6 +118,10 @@ class MensajeSheet : AppCompatActivity() {
     /** true mientras JS está hablando con el modelo. */
     private var generando = false
 
+    /** El guardián que suelta el botón si JS no contesta. Se cancela al
+     *  llegar la respuesta y al morir la pantalla. */
+    private var guardianGenerar: Runnable? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Esta pantalla no pasa por ShellNav.instalar(), así que
         // engancha aquí el seguimiento de actividades. Sin saber qué
@@ -187,6 +191,8 @@ class MensajeSheet : AppCompatActivity() {
 
         val est = leerObjeto(datos.getString(EXTRA_ESTADO))
         generando = est.optBoolean("generando", false)
+        // JS contestó: el guardián ya no hace falta y se retira.
+        if (!generando) guardianGenerar?.let { btnGenerar.removeCallbacks(it) }
         val aviso = est.optString("aviso", "")
         estado.visibility = if (aviso.isBlank()) View.GONE else View.VISIBLE
         estado.text = aviso
@@ -268,8 +274,20 @@ class MensajeSheet : AppCompatActivity() {
         // de antes. No era la hoja: era JS repintando encima.
         //
         // Se usa el mismo camino que ya funciona para msgCombo.
+        // ── EL PAQUETE VA COMPLETO, NO SOLO LA HOJA ──────────────────
+        // _msgAplicar en JS reconstruye la pantalla entera desde lo que
+        // recibe: lo que no viene, lo BORRA. Mandar solo los valores de
+        // la hoja dejaba fuera nombre y teléfono, que viven en la
+        // pantalla principal, y el gestor tenía que volver a teclearlos
+        // cada vez que tocaba Aplicar.
+        //
+        // Se arma igual que en generar(): primero los principales de la
+        // pantalla, luego los del esquema entrando en los grupos.
+        val completo = MensajeCampos.valores(vivosPrincipales)
+        recogerValores(campos, completo)
+
         val datos = JSObject()
-        datos.put("valoresJson", valores.toString())
+        datos.put("valoresJson", completo.toString())
         val envio = MensajeSheetPlugin.emitirEvento("msgOpciones", datos)
         if (envio != MensajeSheetPlugin.ENVIADO) {
             avisoLocal("La app no recibió las opciones ($envio). Ciérrala y vuelve a abrirla.")
@@ -327,6 +345,30 @@ class MensajeSheet : AppCompatActivity() {
         generando = true
         btnGenerar.isEnabled = false
         btnGenerar.text = "Generando…"
+
+        // ── GUARDIÁN: el botón se suelta solo ─────────────────────────
+        // Todo el desbloqueo dependía de que JS contestara con
+        // generando:false. Si esa respuesta no llega —el puente cayó, la
+        // app venía de segundo plano, el WebView se recicló—, el botón
+        // se queda muerto y la única salida es cerrar la pantalla y
+        // volver a entrar, perdiendo el mensaje a medio hacer.
+        //
+        // 45 s: más que el tope de JS (40 s), para que gane el aviso
+        // bueno cuando sí llega y este solo actúe si de verdad no hubo
+        // ninguno.
+        // Se guarda para poder CANCELARLO. Sin esto, el Runnable seguía
+        // en la cola aunque la pantalla ya se hubiera cerrado, sujetando
+        // vistas muertas y disparando sobre una Activity destruida.
+        guardianGenerar?.let { btnGenerar.removeCallbacks(it) }
+        guardianGenerar = Runnable {
+            if (generando && estaViva()) {
+                generando = false
+                btnGenerar.isEnabled = true
+                btnGenerar.text = "Generar mensaje"
+                avisoLocal("No hubo respuesta. Revisa la señal y toca Generar otra vez.")
+            }
+        }
+        btnGenerar.postDelayed(guardianGenerar, 45000L)
         estado.visibility = View.GONE
 
         val datos = JSObject()
@@ -414,6 +456,15 @@ class MensajeSheet : AppCompatActivity() {
         try { JSONObject(s ?: "{}") } catch (_: Throwable) { JSONObject() }
 
     override fun onDestroy() {
+        // btnGenerar es lateinit: si Android mata la pantalla mientras
+        // todavía arranca, onDestroy puede correr ANTES de que se le
+        // asigne, y tocarlo aquí lanzaría UninitializedPropertyAccess.
+        // Raro, pero es justo el caso en que la app ya va mal y un cierre
+        // limpio importa más.
+        if (::btnGenerar.isInitialized) {
+            guardianGenerar?.let { btnGenerar.removeCallbacks(it) }
+        }
+        guardianGenerar = null
         if (instanciaAbierta === this) {
             instanciaAbierta = null
             // Sin vigilar el resultado: la pantalla ya se va.

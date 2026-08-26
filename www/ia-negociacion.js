@@ -291,7 +291,8 @@ ${CONTRAEJEMPLO_NEG_IA}
         const res=await fetchConTope(
           GEMINI_PROXY_URL,
           {method:'POST', headers:{'Content-Type':'application/json'},
-           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{parts:[{text:userPrompt}]}], generationConfig:genCfg}, 30000)}
+           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{parts:[{text:userPrompt}]}], generationConfig:genCfg})},
+          30000
         );
         const json=await res.json();
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }

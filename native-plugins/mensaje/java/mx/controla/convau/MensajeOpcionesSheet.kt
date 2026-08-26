@@ -58,8 +58,22 @@ class MensajeOpcionesSheet : BottomSheetDialogFragment() {
         vivos = MensajeCampos.pintar(requireContext(), contenedor, campos, principales = false)
 
         view.findViewById<MaterialButton>(R.id.msOpcionesAplicar).setOnClickListener {
-            alAplicar?.invoke(MensajeCampos.valores(vivos))
-            dismiss()
+            // ── dismiss() VA EN finally, SIEMPRE ──────────────────────
+            // Si alAplicar lanza —y ahora hace bastante más trabajo:
+            // recorre el esquema, arma el paquete y emite al puente—,
+            // esta hoja NO se cerraba y se quedaba encima, muerta. Desde
+            // fuera es "la ventana se queda pegada" y la única salida es
+            // cerrar la app entera.
+            //
+            // La hoja se cierra pase lo que pase. Un fallo al aplicar es
+            // molesto; una hoja trabada le tumba la jornada al gestor.
+            try {
+                alAplicar?.invoke(MensajeCampos.valores(vivos))
+            } catch (err: Throwable) {
+                Traza.anota("MensajeOpcionesSheet.aplicar", err)
+            } finally {
+                dismiss()
+            }
         }
         view.findViewById<MaterialButton>(R.id.msOpcionesCerrar).setOnClickListener { dismiss() }
     }

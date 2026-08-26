@@ -585,7 +585,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 26-ago-IX · v261 · aplicar avisa a JS · 14 llamadas con tope';
+const BUILD_IA = 'build 26-ago-XIV · v266 · las hojas si se cierran antes de abrir otra';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -1262,7 +1262,12 @@ async function _analizarImagenAlta(b64, mimeType){
            contents:[{parts:[{inline_data:{mime_type:mimeType||'image/jpeg', data:b64}}, {text:ALTA_SCAN_PROMPT}]}],
            generationConfig:genCfg
          })},
-        20000
+        // 60 s, NO 20. Una foto de pantalla del PAX son un par de MB en
+        // base64: subirla desde la calle más el análisis de visión se
+        // pasa de 20 s con facilidad. Y el aborto se traga en el catch
+        // de abajo, así que el gestor veía la cámara, tomaba la foto y
+        // no pasaba absolutamente nada.
+        60000
       );
       const json=await res.json();
       if(json.error){ lastErr=json.error; continue; }

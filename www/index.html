@@ -6660,6 +6660,16 @@ window._aviso = function(texto){
 // franja de Android sobre la pantalla que de verdad se ve, y no bloquea
 // nada.
 window.alert = function(texto){ window._aviso(texto); };
+// NO SE REEMPLAZAN confirm() NI prompt(), y hay motivo.
+// Se intentó en la v262 por analogía con alert() y ROMPIÓ cosas: este
+// proyecto YA tenía los dos casos resueltos, y mejor.
+//   · confirm() -> _confirmar() usa el diálogo de Android cuando hay
+//     puente, y solo cae al confirm() del navegador donde SÍ se ve.
+//     Forzarlo a devolver false cancelaba sola cualquier confirmación
+//     en la PWA.
+//   · prompt()  -> la única función que lo usaba se niega a correr con
+//     puente nativo, con su aviso propio.
+// Reemplazarlos globalmente pisa dos soluciones buenas con una peor.
 
 // Pregunta de sí o no que SÍ se ve desde una pantalla nativa. Mismo
 // motivo que _aviso(): confirm() nace dentro del WebView. Devuelve una
@@ -7357,7 +7367,12 @@ function _abrirAgendaNativaSiCorresponde(){
 window._actualizarAgendaNativa=function(){
   const AS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AgendaSheetPlugin;
   if(!AS || !_agendaNativaAbierta) return;
-  AS.actualizarAgenda(_agendaContratoNativo());
+  // Si la llamada falla, la pantalla ya no está: la bandera se apaga en
+  // vez de quedarse pegada. Con ella encendida, los repintados y los
+  // avisos se van a una pantalla que no existe y el gestor no ve nada —
+  // el mismo fallo que ya se corrigió en Mensaje.
+  Promise.resolve(AS.actualizarAgenda(_agendaContratoNativo()))
+    .catch(() => { _agendaNativaAbierta = false; });
 };
 
 // ══════════════════════════════════════════════════════════════════
@@ -7625,8 +7640,12 @@ function _msgAplicar(v){
   if(v.plantilla) _msgPlantillaSel=v.plantilla;
 
   if(_msgDestino==='libre'){
-    _msgSet('dir-nombre', v.nombre||'');
-    _msgSet('dir-telefono', v.telefono||'');
+    // AUSENTE NO ES VACÍO. Antes se escribía '' cuando la clave no
+    // venía, así que cualquier evento parcial borraba lo capturado y
+    // había que volver a teclear nombre y teléfono en plena calle.
+    // Solo se escribe lo que de verdad llegó.
+    if(v.nombre   != null) _msgSet('dir-nombre',   v.nombre);
+    if(v.telefono != null) _msgSet('dir-telefono', v.telefono);
   }
 
   switch(_msgCombo()){
@@ -7778,7 +7797,21 @@ function _msgContrato(){
 window._msgActualizar=function(){
   const MS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.MensajeSheetPlugin;
   if(!MS || !_msgAbierta) return;
-  MS.actualizarMensaje(_msgContrato());
+  // ── SE LEE LA RESPUESTA, QUE PARA ESO ESTÁ ────────────────────────
+  // El plugin contesta {abierta} justo para corregir la bandera cuando
+  // se queda pegada en true: eso pasa si la pantalla muere con el
+  // puente ya caído —app matada, WebView reciclado— y el evento
+  // msgCerrada nunca llega.
+  //
+  // Con la bandera pegada, _iaAvisar manda los avisos a una pantalla
+  // que no existe y el gestor no ve NADA: ni el error, ni el motivo, ni
+  // por qué no salió el mensaje. Parece que la app se colgó, y la única
+  // salida era cerrarla entera.
+  //
+  // Se leía y se tiraba. Ahora se usa.
+  Promise.resolve(MS.actualizarMensaje(_msgContrato()))
+    .then(r => { if(r && r.abierta === false) _msgAbierta = false; })
+    .catch(() => { _msgAbierta = false; });
 };
 
 /**
@@ -7952,7 +7985,7 @@ async function _msgGenerar(valores){
     await Promise.race([
       window[salida.generar](),
       new Promise((_,rechaza)=>setTimeout(
-        ()=>rechaza(new Error('el generador no respondió a tiempo')), 75000))
+        ()=>rechaza(new Error('el generador no respondió. Revisa la señal y vuelve a intentar.')), 40000))
     ]);
     const nuevo=_msgVal(salida.preview);
     // Si el motor ya dijo por qué falló (vía _iaAvisar), ese motivo manda:
@@ -7968,7 +8001,13 @@ async function _msgGenerar(valores){
   }finally{
     if(panelPrevio && window.setPanelIAv2) window.setPanelIAv2(true);
     _msgGenerando=false;
+    // DOS INTENTOS DE DESBLOQUEO, no uno. Si este aviso se pierde —la
+    // pantalla estaba repintándose, el puente venía de segundo plano—,
+    // el botón se queda en "Generando…" y no hay forma de salir más que
+    // cerrar la ventana. El segundo intento cuesta nada y es la
+    // diferencia entre seguir cobrando o perder el cliente.
     window._msgActualizar();
+    setTimeout(()=>{ if(!_msgGenerando) window._msgActualizar(); }, 900);
   }
 }
 
@@ -7989,9 +8028,11 @@ function _msgAbrirNativa(destino, proposito){
       let v={};
       try{ v=JSON.parse((d&&d.valoresJson)||'{}'); }catch(err){ window._traza && window._traza("index/msgOpciones", err); }
       _msgAplicar(v);
-      // Se repinta para que la pantalla refleje lo aplicado — ahora el
-      // esquema que sale ya lleva los valores nuevos, no los viejos.
-      window._msgActualizar();
+      // NO SE REPINTA AQUÍ, y es a propósito. La pantalla nativa ya
+      // guardó los valores en su propio esquema al dar Aplicar; mandarle
+      // uno nuevo justo mientras la hoja se cierra solo puede pisar lo
+      // que el gestor acaba de elegir. JS se queda con el estado al día
+      // y el siguiente repintado natural ya sale correcto.
     });
 
     MS.addListener('msgCombo', d=>{
@@ -8699,7 +8740,12 @@ window.abrirHubMensajes = function(){
 window._ajRefrescar = function(){
   const AJ=_ajPlug();
   if(!AJ || !_ajAbierta) return;
-  AJ.actualizarAjustes(_ajDestino==='mensajes' ? _msgHubContrato() : _ajContrato());
+  // Si la llamada falla, la pantalla ya no está: la bandera se apaga en
+  // vez de quedarse pegada. Con ella encendida, los repintados y los
+  // avisos se van a una pantalla que no existe y el gestor no ve nada —
+  // el mismo fallo que ya se corrigió en Mensaje.
+  Promise.resolve(AJ.actualizarAjustes(_ajDestino==='mensajes' ? _msgHubContrato() : _ajContrato()))
+    .catch(() => { _ajAbierta = false; });
 };
 
 /**

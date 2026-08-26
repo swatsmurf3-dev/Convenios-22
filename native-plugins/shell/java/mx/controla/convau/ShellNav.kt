@@ -272,20 +272,87 @@ object ShellNav {
                 }
         }
 
+        var habiaPrevia = false
         (fm.findFragmentByTag(etiqueta) as? androidx.fragment.app.DialogFragment)
             ?.let { previa ->
                 if (previa.isAdded) {
+                    habiaPrevia = true
                     try { previa.dismissAllowingStateLoss() } catch (err: Throwable) { Traza.anota("ShellNav.mostrarUnaSola", err) }
                 }
             }
 
+        // ═══ dismiss() NO QUITA NADA TODAVÍA ═══
+        //
+        // dismissAllowingStateLoss() solo ENCOLA la transacción: el
+        // fragmento sigue registrado con su etiqueta hasta que el
+        // FragmentManager la ejecuta, y eso pasa en el siguiente ciclo.
+        //
+        // Justo debajo se llamaba a show() con LA MISMA etiqueta. Android
+        // lanza "Fragment already added", el catch devuelve false, y el
+        // resultado en la calle es exactamente el que se ve: la hoja
+        // vieja se queda pegada al fondo y la nueva no abre. Y como el
+        // que llama solo enseña un aviso, no hay forma de salir más que
+        // cerrar la app entera.
+        //
+        // executePendingTransactions() vacía la cola AHORA. Va envuelto
+        // porque lanza si ya hay una transacción en curso — en ese caso
+        // se sigue igual, que es lo que se hacía antes.
+        if (habiaPrevia) {
+            try { fm.executePendingTransactions() } catch (err: Throwable) { Traza.anota("ShellNav.vaciarCola", err) }
+        }
+
         return try {
+            // Aunque se haya vaciado la cola, se comprueba otra vez: si
+            // por lo que sea la anterior sigue ahí, mostrar con la misma
+            // etiqueta reventaría igual.
+            if (fm.findFragmentByTag(etiqueta) != null) return false
             hoja.show(fm, etiqueta)
             ultimoGestor[etiqueta] = java.lang.ref.WeakReference(fm)
             true
-        } catch (_: Throwable) {
+        } catch (err: Throwable) {
+            Traza.anota("ShellNav.mostrarUnaSola.show", err)
             false
         }
+    }
+
+    /**
+     * Descarta una hoja esté donde esté.
+     *
+     * mostrarUnaSola ya recuerda en qué FragmentManager se mostró cada
+     * etiqueta, justo porque las fichas se abren desde cualquier
+     * pantalla y activityVisible() puede devolver null en el hueco
+     * entre una Activity y la siguiente.
+     *
+     * Pero al CERRAR nadie usaba ese dato: cerrarCliente buscaba el
+     * fragmento solo en actividadDestino(), y si la ficha se había
+     * mostrado sobre Cartera o sobre Hoy, no la encontraba y la dejaba
+     * viva. Desde fuera: la ficha se queda pegada al fondo y hay que
+     * cerrar la app entera.
+     *
+     * @return true si encontró y descartó alguna.
+     */
+    fun descartarHoja(etiqueta: String, fmActual: androidx.fragment.app.FragmentManager?): Boolean {
+        var cerrada = false
+        val candidatos = listOfNotNull(fmActual, ultimoGestor[etiqueta]?.get())
+        for (fm in candidatos.distinct()) {
+            if (fm.isDestroyed) continue
+            (fm.findFragmentByTag(etiqueta) as? androidx.fragment.app.DialogFragment)?.let { hoja ->
+                try {
+                    hoja.dismissAllowingStateLoss()
+                    // Mismo motivo que en mostrarUnaSola: dismiss solo
+                    // ENCOLA. Sin vaciar aquí, esta función decía "ya la
+                    // cerré" con el fragmento todavía registrado, y quien
+                    // intentara abrir enseguida chocaba con la etiqueta
+                    // ocupada.
+                    try { fm.executePendingTransactions() } catch (e2: Throwable) { Traza.anota("ShellNav.descartarHoja.cola", e2) }
+                    cerrada = true
+                } catch (err: Throwable) {
+                    Traza.anota("ShellNav.descartarHoja", err)
+                }
+            }
+        }
+        if (cerrada) ultimoGestor.remove(etiqueta)
+        return cerrada
     }
 
     fun seguirActividades(activity: Activity) {

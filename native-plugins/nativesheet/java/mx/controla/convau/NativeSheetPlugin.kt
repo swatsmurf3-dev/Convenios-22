@@ -276,11 +276,12 @@ class NativeSheetPlugin : Plugin() {
 
     @PluginMethod
     fun cerrarCliente(call: PluginCall) {
+        // Se busca DONDE SEA, no solo en la actividad de destino. La
+        // ficha se abre desde Hoy, desde Cartera y desde el buscador, y
+        // buscarla en una sola dejaba abiertas las demás.
         val act = actividadDestino()
-        if (act is FragmentActivity) {
-            val existente = act.supportFragmentManager.findFragmentByTag("clienteSheet") as? ClienteSheet
-            existente?.dismiss()
-        }
+        val fm = (act as? FragmentActivity)?.supportFragmentManager
+        ShellNav.descartarHoja("clienteSheet", fm)
         call.resolve()
     }
 
