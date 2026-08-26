@@ -222,8 +222,33 @@ object ShellNav {
      *
      * Referencia DÉBIL: si esa Activity se destruye, esto no la retiene.
      */
-    private val ultimoGestor =
-        HashMap<String, java.lang.ref.WeakReference<androidx.fragment.app.FragmentManager>>()
+    // ═══ TODOS, NO EL ÚLTIMO ═══
+    //
+    // Era una sola referencia por etiqueta. Pero la ficha se abre desde
+    // MainActivity, desde Cartera y desde Hoy, y CADA Activity tiene su
+    // propio FragmentManager: son tres fragmentos distintos con la misma
+    // etiqueta. Recordando solo el último, el primero no se miraba nunca
+    // y se quedaba vivo debajo.
+    //
+    // Síntoma en la calle: la misma ficha abierta hasta tres veces, una
+    // por pantalla, que van apareciendo al ir hacia atrás.
+    //
+    // Referencias DÉBILES: si esas Activities mueren, esto no las retiene.
+    private val gestoresPorEtiqueta =
+        HashMap<String, MutableList<java.lang.ref.WeakReference<androidx.fragment.app.FragmentManager>>>()
+
+    /** Los FragmentManager vivos donde se mostró esta etiqueta. */
+    private fun gestoresDe(etiqueta: String): List<androidx.fragment.app.FragmentManager> {
+        val lista = gestoresPorEtiqueta[etiqueta] ?: return emptyList()
+        lista.removeAll { it.get() == null }
+        return lista.mapNotNull { it.get() }.filter { !it.isDestroyed }
+    }
+
+    private fun recordarGestor(etiqueta: String, fm: androidx.fragment.app.FragmentManager) {
+        val lista = gestoresPorEtiqueta.getOrPut(etiqueta) { mutableListOf() }
+        lista.removeAll { it.get() == null || it.get() === fm }
+        lista.add(java.lang.ref.WeakReference(fm))
+    }
 
     /**
      * Devuelve si la hoja SE MOSTRÓ DE VERDAD.
@@ -262,8 +287,21 @@ object ShellNav {
         // Ahora se recuerda dónde se mostró y se descarta ahí también.
         // Por eso el problema era solo de las FICHAS: son las únicas que
         // se abren desde cualquier pantalla.
-        val previo = ultimoGestor[etiqueta]?.get()
-        if (previo != null && previo !== fm && !previo.isDestroyed && !previo.isStateSaved) {
+        // ═══ FUERA LA GUARDA DE isStateSaved ═══
+        //
+        // La condición era: !previo.isDestroyed && !previo.isStateSaved.
+        // Y ahí estaba el fallo entero: en cuanto una Activity pasa a
+        // segundo plano, su FragmentManager GUARDA ESTADO, así que la
+        // condición fallaba y la ficha de esa pantalla NO se descartaba.
+        //
+        // Abres la ficha en Cartera, vas a Hoy, abres otra: la de Cartera
+        // se queda. Tercera pantalla, tercera ficha.
+        //
+        // Y la función que se llama justo debajo es
+        // dismissAllowingStateLoss(), hecha EXACTAMENTE para funcionar
+        // con el estado ya guardado. La guarda la bloqueaba sin motivo.
+        for (previo in gestoresDe(etiqueta)) {
+            if (previo === fm) continue
             (previo.findFragmentByTag(etiqueta) as? androidx.fragment.app.DialogFragment)
                 ?.let { vieja ->
                     if (vieja.isAdded) {
@@ -311,7 +349,7 @@ object ShellNav {
             // etiqueta reventaría igual.
             if (fm.findFragmentByTag(etiqueta) != null) return false
             hoja.show(fm, etiqueta)
-            ultimoGestor[etiqueta] = java.lang.ref.WeakReference(fm)
+            recordarGestor(etiqueta, fm)
             true
         } catch (err: Throwable) {
             Traza.anota("ShellNav.mostrarUnaSola.show", err)
@@ -337,7 +375,7 @@ object ShellNav {
      */
     fun descartarHoja(etiqueta: String, fmActual: androidx.fragment.app.FragmentManager?): Boolean {
         var cerrada = false
-        val candidatos = listOfNotNull(fmActual, ultimoGestor[etiqueta]?.get())
+        val candidatos = listOfNotNull(fmActual) + gestoresDe(etiqueta)
         for (fm in candidatos.distinct()) {
             if (fm.isDestroyed) continue
             (fm.findFragmentByTag(etiqueta) as? androidx.fragment.app.DialogFragment)?.let { hoja ->
@@ -355,7 +393,7 @@ object ShellNav {
                 }
             }
         }
-        if (cerrada) ultimoGestor.remove(etiqueta)
+        if (cerrada) gestoresPorEtiqueta.remove(etiqueta)
         return cerrada
     }
 

@@ -506,7 +506,16 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                         //
                         // 175 x 400 ms = 70 s: diez de margen sobre los 60.
                         intentos >= 175 -> estado.text = "❌ Tardó demasiado. Revisa la señal e intenta de nuevo."
-                        else -> manejador.postDelayed({ sondearEscaneo(estado, contenedor, campos, intentos + 1) }, 400)
+                        else -> {
+                            // SE VE QUE SIGUE VIVO. Setenta segundos con el
+                            // mismo texto fijo es indistinguible de una app
+                            // colgada, y el gestor cierra la pantalla antes
+                            // de que llegue la respuesta.
+                            if (intentos > 5 && intentos % 5 == 0) {
+                                estado.text = "🔄 Leyendo la imagen… ${intentos * 400 / 1000}s"
+                            }
+                            manejador.postDelayed({ sondearEscaneo(estado, contenedor, campos, intentos + 1) }, 400)
+                        }
                     }
                 } catch (_: Exception) {
                     if (intentos >= 175) estado.text = "❌ Error al leer la imagen."
@@ -523,11 +532,34 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                     estadoEscaneo.text = mensajeErrorFoto(error)
                     return@dispararFotoNativa
                 }
+                // ── LOS DOS FALLOS ERAN MUDOS ────────────────────────
+                // evaluateJavascript sobre un webView null NO truena:
+                // simplemente no hace nada. Y si window.analizarEscaneoNativo
+                // no existe —el módulo no cargó—, tampoco. En los dos casos
+                // el sondeo se quedaba esperando un resultado que nadie iba
+                // a poner, y el gestor veía "Leyendo la imagen…" durante 70
+                // segundos y después "Tardó demasiado".
+                //
+                // Ninguno de los dos decía QUÉ pasó. Ahora los dos se
+                // comprueban ANTES de sondear, y se dicen.
+                val wv = webView
+                if (wv == null) {
+                    estadoEscaneo.text = "❌ La app no está lista para leer la imagen. Cierra y vuelve a abrir esta pantalla."
+                    return@dispararFotoNativa
+                }
                 estadoEscaneo.text = "🔄 Leyendo la imagen…"
-                webView?.evaluateJavascript(
-                    "window.analizarEscaneoNativo(${JSONObject.quote(dataUrlFoto)});", null
-                )
-                sondearEscaneo(estadoEscaneo, contenedorRevision, camposEscaneo)
+                wv.evaluateJavascript("(typeof window.analizarEscaneoNativo)") { tipo ->
+                    if (!isAdded) return@evaluateJavascript
+                    // evaluateJavascript devuelve el valor ENTRECOMILLADO.
+                    if (tipo == null || !tipo.contains("function")) {
+                        estadoEscaneo.text = "❌ El lector no cargó. Cierra la app y vuelve a abrirla."
+                        return@evaluateJavascript
+                    }
+                    wv.evaluateJavascript(
+                        "window.analizarEscaneoNativo(${JSONObject.quote(dataUrlFoto)});", null
+                    )
+                    sondearEscaneo(estadoEscaneo, contenedorRevision, camposEscaneo)
+                }
             }
         }
 
