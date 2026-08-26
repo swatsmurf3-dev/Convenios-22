@@ -940,6 +940,10 @@ export function resolverSituacionV2({ etapa, objetivo, presion, extension } = {}
       // Viaja hasta el constructor: es lo que enciende el veto de
       // terceros por ESCENA y no por palabra suelta en el texto libre.
       terceroEnJuego: !!sit.terceroEnJuego,
+      // Situaciones cuya premisa es que el gestor NO constató el impago.
+      // Se deriva de diasOk, que ya marca exactamente eso: si el atraso
+      // no aplica, es porque la situación no afirma que deba.
+      noAfirma: sit.diasOk === false,
     },
   };
 }
@@ -1022,7 +1026,7 @@ export function construirSystemPromptV2IA(ctx){
           nombreGestor, firmaTelLinea, incluirMonto, perfilPago,
           bloqueConsecuencias, bloqueAvance, bloqueNoRepetir, bloqueVariedad = '',
           bloqueContexto, bloqueAcuerdo = '', cierreInstr, esLargo = false,
-          relacion = 'deudor', sinCuenta = false } = ctx;
+          relacion = 'deudor', sinCuenta = false, palancasGastadas = [] } = ctx;
 
   // ── POR QUÉ ESTE PROMPT TIENE RANGOS ──────────────────────────────
   // El anterior no estaba mal escrito: estaba PLANO. Unas treinta
@@ -1055,10 +1059,20 @@ export function construirSystemPromptV2IA(ctx){
   const estiloCierre   = estiloAleatorioIA(esDocumento ? CIERRES_ESTILO_DOC_IA : CIERRES_ESTILO_IA);
   const perfilLinea    = (!esCorto && perfilPago && PERFILES_V2_IA[perfilPago]) ? PERFILES_V2_IA[perfilPago] : '';
 
-  const cuantosArgs = esCorto ? 0 : (esLargoEf ? 3 : 2);
-  const argsCrudos  = cuantosArgs
-    ? obtenerArgumentosIA(null, perfilPago, solucionObj.v, true).slice(0, cuantosArgs)
-    : [];
+  // ── EXPLICAR NO ES PERSUADIR ──────────────────────────────────────
+  // Antes se tomaban hasta TRES argumentos informativos y eran todo el
+  // material persuasivo del mensaje. Los 20 del pool explican mecánica
+  // —moratorio, historial, calendario— y eso es justo lo que dos ensayos
+  // aleatorizados de la región midieron cerca de cero: en el mexicano
+  // (Seira, Elizondo y Laguna-Müggenburg, AEJ:EP 2017) las advertencias
+  // sobre tasa no tuvieron ningún efecto.
+  //
+  // Ahora la información es UNA, de apoyo, y las PALANCAS mandan.
+  const argsCrudos = esCorto ? []
+    : obtenerArgumentosIA(null, perfilPago, solucionObj.v, true).slice(0, 1);
+  const palancas = esDocumento ? []
+    : obtenerPersuasionIA(perfilPago, esCorto ? 1 : (esLargoEf ? 3 : 2), palancasGastadas,
+        { montoAutorizado: !!incluirMonto });
 
   const esNotifSinCifra = (etapaObj.v === 'notificacion') && !incluirMonto;
   const poolEj = esNotifSinCifra
@@ -1149,7 +1163,13 @@ ${leyMonto}
 
 Le escribes a la persona de [DATOS_CLIENTE].${quien} Tu tono es este: ${tonoObj.instr} Y para persuadirlo te apoyas sobre todo en ${anguloFrase}
 
-${recorrido} ${cierre}`;
+${recorrido} ${cierre}
+
+${palancas.length
+  ? (palancas.length === 1
+      ? `La palanca con la que lo mueves es ésta, y tiene que notarse en el mensaje entero, no en una línea suelta:\n· ${palancas[0].txt}`
+      : `Las palancas con las que lo mueves son éstas ${palancas.length===2?'dos':'tres'}. Cada una necesita su propio espacio desarrollado — no las enuncies de pasada ni las amontones en una frase:\n${palancas.map(p=>'· '+p.txt).join('\n')}`)
+  : ''}`;
 
   // ── MATERIA ───────────────────────────────────────────────────────
   const materia = [
@@ -1159,7 +1179,7 @@ ${recorrido} ${cierre}`;
   ].filter(Boolean).join('\n');
 
   const MATERIA = materia
-    ? `[MATERIA DISPONIBLE] Esto NO es una lista que cumplir: es material del que echar mano. Toma lo que le sirva a ESTE mensaje y deja el resto fuera. Usar todo lo que hay aquí es lo que convierte un mensaje en folleto.
+    ? `[DATO DE APOYO] Rango bajo: esto NO persuade, solo respalda. Úsalo como MUCHO una vez y nunca como eje del mensaje — el peso lo llevan las palancas del ENCARGO. Si no embona con lo que ya estás diciendo, déjalo fuera entero.
 ${materia}`
     : '';
 
@@ -1198,7 +1218,7 @@ ${horaLimiteLinea ? horaLimiteLinea + '\n- La hora límite es para su RESPUESTA 
 ${ENCARGO}
 
 ${CADENCIA}
-${MATERIA ? '\n'+MATERIA+'\n' : ''}
+${esDocumento ? '' : '\n'+CIERRE_AMARRADO_IA+'\n'}${(!esDocumento && etapaObj.noAfirma) ? '\n'+PERSUASION_CONDICIONAL_IA+'\n' : ''}${MATERIA ? '\n'+MATERIA+'\n' : ''}
 [ASÍ SUENA] Un mensaje TERMINADO de otro cliente, resuelto en esta misma situación. Fíjate en la voz, en el ritmo y en el tipo de cierre. NO copies su arranque, su orden ni su longitud: el tuyo tiene que sonar a otra persona escribiendo el mismo día. Lo único entre corchetes son huecos de datos; el resto es prosa terminada, y así debe salir la tuya. El nombre y las cifras del ejemplo NO son de tu cliente.
 ${ejemplo}${gastado ? '\n\n'+gastado : ''}
 
@@ -1207,7 +1227,12 @@ ${ejemplo}${gastado ? '\n\n'+gastado : ''}
   auditarInterpolacionIA('construirSystemPromptV2IA', _prompt, {
     bloqueConsecuencias, bloqueAvance: esCorto ? '' : bloqueAvance,
     bloqueNoRepetir, bloqueVariedad, bloqueContexto, bloqueAcuerdo,
+    palancas: palancas.map(p=>p.txt).join('\n'),
   });
+  // Se devuelven junto al prompt para que el llamador las guarde como
+  // gastadas: sin eso la rotación no tiene memoria y vuelve el problema
+  // de la combinación fija.
+  construirSystemPromptV2IA.ultimasPalancas = palancas.map(p=>p.v);
   return _prompt;
 }
 
@@ -1506,3 +1531,204 @@ export function cadenciaEnParrafosIA(extensionInstr, nivel){
        : nivel === 'corto' ? 'de 2 a 3 párrafos'
        :                     'de 4 a 6 párrafos';
 }
+
+// ═══════════════════════════════════════════════════════════════
+// PERSUASIÓN — las palancas que mueven, separadas de las que informan
+// ═══════════════════════════════════════════════════════════════
+//
+// SON MOVIMIENTOS, NO FRASES. Ésta es la lección más cara del proyecto y
+// aquí se aplica desde el principio: una frase redactada dentro de una
+// instrucción se copia palabra por palabra. Se confirmó con el bloque de
+// empatía, y se volvió a confirmar en v253 —"abonar aunque sea una parte
+// ayuda a que los moratorios no sigan subiendo" salió casi idéntica a su
+// entrada del pool. Aquí no hay una sola frase lista para copiar: cada
+// entrada describe QUÉ HACER, y el modelo tiene que redactarlo.
+//
+// SEIS PALANCAS. Las dos primeras tienen literatura sólida detrás
+// (compromiso verbal y prueba social); las otras cuatro son criterio de
+// campo, no evidencia — se marcan como tales para que quien las revise
+// sepa qué está mirando.
+export const PERSUASION_IA = [
+  { v:'compromiso', evidencia:'alta', requiere:null,
+    mov:[
+      'Llévalo a que ÉL diga una cantidad y un momento, no tú. Plantea la pregunta de forma que contestarla ya sea comprometerse: quien pone su propia cifra la cumple mucho más que quien acepta una ajena.',
+      'Ponle dos momentos concretos y cercanos para que elija uno. Elegir entre dos cuesta menos que decidir desde cero, y la elección ya es compromiso.',
+      'Cierra pidiendo que se lo confirme para dejarlo ANOTADO. Una respuesta que queda registrada pesa distinto que una intención dicha al aire.',
+      'Pídele el momento exacto, no el día en abstracto: la hora o el rato del día en que lo va a resolver.'
+    ]},
+
+  // ── ESCASEZ ───────────────────────────────────────────────────────
+  // La urgencia NO es una amenaza sobre él: es un límite tuyo, y es
+  // cierto. "Esto que le ofrezco no va a estar siempre" persuade más que
+  // "le va a pasar algo", y no toca el 284 Bis — no anuncia consecuencia,
+  // describe una ventana.
+  //
+  // SE DICE DE PASADA. En el momento en que la urgencia es el titular del
+  // mensaje se lee como ultimátum y consigue lo contrario. Va como un
+  // hecho más, mencionado mientras se explica otra cosa.
+  //
+  // Y NUNCA SE CUENTA EL TIEMPO. Quien cuenta horas está anunciando un
+  // plazo aunque no diga qué pasa al final.
+  { v:'escasez', evidencia:'criterio', requiere:null,
+    mov:[
+      // LA RUTA, AL DERECHO. La primera versión decía "hoy y mañana ando
+      // por su rumbo, después me toca otro sector", y era medio falsa: la
+      // ruta se la cambian a diario. Al revés SÍ es cierto y persuade
+      // más, porque el que se compromete es él y tú das el viaje.
+      'Ofrécele el viaje a cambio de su palabra: si te confirma hoy, mañana tú vas a su zona. No es un plazo que se le vence, es un trato — y amarra el rango sin nombrarlo.',
+      'Hazle ver que si te dice la hora, tú te acomodas a esa zona. La ventana se entiende sola.',
+      // ARITMÉTICA, NO CASTIGO
+      'Explica que la cantidad con la que esto se arregla es más grande cada semana que pasa: corre el moratorio sobre lo pendiente y se junta la cuota nueva. No es que alguien lo castigue — se suma solo.',
+      // EL ESCALÓN QUE CUESTA AVANCE — del catálogo oficial, y lo que
+      // está en juego es SUYO, no del banco. La más fuerte de todas.
+      'Hazle ver que mientras esto se resuelva de este lado, su crédito sigue siendo el mismo, con las mismas condiciones y con el avance que ya lleva contando a su favor. Más adelante hay salidas que arrancan de cero, y ahí lo que ya pagó deja de pesar. No nombres ninguna salida por su nombre ni describas su mecánica.',
+      // EL MARGEN — no dice qué pasa después, y por eso pesa
+      'Menciona, sin dramatizar y sin explicar qué sigue, que mientras la cuenta esté de tu lado hay forma de trabajarlo contigo, y que ese margen no lo decides tú. No digas qué ocurre cuando se acabe.',
+      // DE LA BITÁCORA REAL: cinco gestores distintos en tres semanas
+      'Hazle ver que hoy le escribe alguien que ya conoce su caso y con quien no tiene que empezar de cero. Habla SOLO de lo que tú ofreces: nunca de otros gestores, de cómo tratan ni de lo que harían.',
+      'Menciona que resolverlo ahora también le quita de encima que le sigan tocando cada semana. Sin reproche: es una molestia para los dos.'
+    ]},
+
+  // Solo con autorización capturada del PAX. Ver `requiere`.
+  { v:'oferta_autorizada', evidencia:'alta', requiere:'montoAutorizado',
+    mov:[
+      'Preséntale la cantidad autorizada como lo que es: un dato del sistema que aplica a su caso concreto, no algo que tú decidiste ni que puedas ofrecer cuando quieras.',
+      'Hazle notar el tamaño de lo que no se paga, en una frase seca y sin adornarlo. La cifra sola pesa más que cualquier explicación.',
+      'Menciona que la autorización tiene vigencia y que si se cae hay que volver a solicitarla, sin garantía de que salga lo mismo. No inventes el plazo ni lo cuentes en horas.'
+    ]},
+
+  { v:'facilidad', evidencia:'criterio', requiere:null,
+    mov:[
+      // LA CORRECCIÓN QUE MÁS IMPORTA. "Conmigo hay margen para
+      // acomodarle lo que sea" promete flexibilidad sobre el MONTO, y el
+      // monto lo manda el PAX. Insinuarlo enseña al cliente a regatear
+      // contigo y pierdes la negociación antes de empezarla.
+      //
+      // FLEXIBLE EN EL TRÁMITE, NUNCA EN LA CIFRA.
+      'Bájale la vara al TRÁMITE, nunca a la cantidad: que no necesita el completo para que la cuenta se mueva, que le recibes el parcial, que tú pasas y él no se mueve de su casa. PROHIBIDO insinuar que la cifra se puede reducir, negociar o acomodar: eso solo lo autoriza el sistema.',
+      'Haz que contestarte cueste una palabra y que resolverlo sea un paso, no un trámite.',
+      'Anticipa la objeción antes de que la piense —que no trae completo, que anda ocupado— y desármala en la misma frase donde pides.'
+    ]},
+
+  { v:'reciprocidad', evidencia:'criterio', requiere:null,
+    mov:[
+      'Pon primero lo que TÚ haces por él —darle la vuelta, esperarlo a la hora que diga, evitarle el traslado— y solo después pide lo suyo. El orden importa: primero das.',
+      'Haz visible el esfuerzo que ya estás haciendo, sin cobrárselo ni volverlo reproche.',
+      'Ofrécele resolverlo de la forma que a él le cueste menos aunque a ti te cueste más, y díselo así.'
+    ]},
+
+  { v:'prueba_social', evidencia:'alta', requiere:null,
+    mov:[
+      'Sitúalo dentro del grupo que sí resuelve: la mayoría de la gente que llevas en su zona se mantiene al día, y él es de ésos. Dilo como hecho de tu ruta, jamás como estadística inventada.',
+      'Trátalo como el caso normal y no como la excepción: esto se resuelve todos los días, no es un problema raro ni grave.'
+    ]},
+
+  { v:'consistencia', evidencia:'criterio', requiere:null,
+    mov:[
+      'Apóyate en quién ha sido él: alguien que responde. Esto es un tropiezo y resolverlo es volver a lo normal, no un favor que te hace.',
+      'Toma lo que ya lleva recorrido de su crédito como algo suyo que no conviene frenar, y encadénalo con el paso que le pides.',
+      'Da por hecho que va a resolver, con naturalidad y sin condescendencia: escribe como quien no duda de él.'
+    ]}
+];
+
+// ── EL CIERRE QUE AMARRA ────────────────────────────────────────────
+// Los cierres de "¿ya quedó, o le caigo?" se contestan con un sí o un no
+// y no consiguen compromiso: consiguen conversación. Y la conversación es
+// lo que acaba en "al rato nos paga".
+//
+// Tres cosas juntas, siempre: confirmación, cantidad y momento.
+export const CIERRE_AMARRADO_IA = `[CÓMO CIERRA] La última línea antes de la firma pide TRES cosas en una sola pregunta: que confirme, con cuánto y a qué hora.
+- El momento que le propones es concreto y cercano — hoy o mañana. No ofrezcas nada más lejos y no expliques por qué: no menciones plazos, no cuentes horas, no digas "tiene hasta".
+- PROHIBIDAS las salidas anchas: "cuando pueda", "en estos días", "a la brevedad", "esta semana", "lo vemos", "me avisa". Suenan amables y desamarran el mensaje entero.
+- Si puedes, haz que su respuesta quede ANOTADA. Una cifra y una hora que él dio y que tú registras pesan distinto que una intención suelta.
+- El cierre pide MOVIMIENTO, no el total: la cantidad que sí pueda hoy.`;
+
+// ── PERSUADIR SIN AFIRMAR ───────────────────────────────────────────
+// Vale para 'seguimiento', que es la situación más usada y la que tiene
+// prohibido afirmar el impago. La persuasión no se pierde: se muda a la
+// rama condicional, donde se puede desarrollar entera sin acusar de nada.
+export const PERSUASION_CONDICIONAL_IA = `[DÓNDE VA LA PERSUASIÓN] En esta situación no sabes si ya pagó, así que no puedes afirmar que deba nada. Eso NO significa un mensaje flojo.
+- Plantea las dos ramas y desarrolla la segunda: si ya pagó, que te lo diga y queda cerrado; si le faltó, ahí va todo el peso — el argumento, la urgencia, la salida y la petición.
+- Todo lo que en otra situación sería afirmación, aquí va condicionado: "si quedó pendiente", "mientras algo reste". Así el que ya pagó no se ofende y el que no, lo lee completo.
+- La firmeza NO viene de acusarlo: viene de cuánto esperas su respuesta. Exigir contestación hoy es firme y no afirma nada.`;
+
+/**
+ * Palancas de persuasión para este mensaje.
+ *
+ * ROTAN DE VERDAD, y esto es lo que arreglaba el fallo real: el pool de
+ * argumentos viejo se filtraba por perfil hasta dejar TRES grupos fijos,
+ * y en extensión larga se tomaban los tres — o sea que un cliente
+ * batallozo recibía la MISMA combinación de temas toda su vida, y solo
+ * cambiaba la redacción. Una combinación posible, cero rotación.
+ *
+ * Aquí el perfil ORDENA la preferencia, no amputa el pool: los favoritos
+ * salen más seguido pero ninguno queda excluido para siempre.
+ *
+ * @param {string} perfil  'buena'|'regular'|'batallozo'|null
+ * @param {number} cuantas 1 en corto, 2 normal, 3 largo
+ * @param {Array}  gastadas palancas usadas en los últimos mensajes a este
+ *                 cliente: bajan al fondo, no se prohíben.
+ */
+export function obtenerPersuasionIA(perfil, cuantas, gastadas, datos){
+  // ── LAS PALANCAS CON REQUISITO SE APAGAN POR CONSTRUCCIÓN ─────────
+  // 'oferta_autorizada' solo existe si el gestor capturó el monto del
+  // PAX. No se deja a que el modelo se acuerde de no inventarla: si el
+  // dato no está, la palanca no entra al sorteo y no hay nada que
+  // recordar. Un dato inventado que el cliente detecta te quema para
+  // todos los mensajes siguientes, no solo para ése.
+  const d = datos || {};
+  const vivas = PERSUASION_IA.filter(p => !p.requiere || !!d[p.requiere]);
+  const n = Math.max(1, Math.min(cuantas || 2, vivas.length));
+  const usadas = new Set(gastadas || []);
+  // Peso por perfil. No es exclusión: es preferencia.
+  const PESO = {
+    // Cumplido: su identidad de buen pagador es la palanca más fuerte.
+    buena:     {consistencia:4, compromiso:3, prueba_social:3, reciprocidad:2, escasez:2, oferta_autorizada:3, facilidad:1},
+    regular:   {compromiso:4, escasez:3, facilidad:3, oferta_autorizada:4, prueba_social:2, reciprocidad:2, consistencia:1},
+    // Batalla para pagar: la vara baja y el esfuerzo del gestor pesan
+    // más que cualquier apelación a su identidad o al grupo.
+    batallozo: {facilidad:4, reciprocidad:4, compromiso:3, escasez:3, oferta_autorizada:4, prueba_social:1, consistencia:1}
+  };
+  const peso = PESO[perfil] || {compromiso:3, escasez:3, oferta_autorizada:4, prueba_social:2, reciprocidad:2, facilidad:2, consistencia:2};
+
+  const bolsa = [];
+  for(const p of vivas){
+    let k = peso[p.v] || 1;
+    if(usadas.has(p.v)) k = 1;   // recién usada: al fondo, nunca fuera
+    for(let i=0;i<k;i++) bolsa.push(p);
+  }
+  const salen = [];
+  while(salen.length < n && bolsa.length){
+    const i = Math.floor(Math.random()*bolsa.length);
+    const p = bolsa[i];
+    if(!salen.some(x=>x.v===p.v)) salen.push(p);
+    bolsa.splice(i,1);
+  }
+  return salen.map(p => ({ v:p.v, txt: p.mov[Math.floor(Math.random()*p.mov.length)] }));
+}
+
+// ── LA VENTANA ──────────────────────────────────────────────────────
+//
+// El cierre pedía "hoy" o dejaba la puerta abierta a "cuando pueda". Lo
+// primero se rechaza cuando el cliente no tiene hoy; lo segundo no se
+// contesta nunca. Dos días con dos opciones concretas es una decisión
+// fácil de tomar y difícil de posponer.
+//
+// LO QUE ESTE BLOQUE NO HACE, Y ES DELIBERADO. No anuncia consecuencias
+// atadas a la fecha, no inventa plazos de autorización (esos salen del
+// PAX o no existen) y no amenaza con escalamiento. El CPF 284 Bis
+// permite informar consecuencias REALES; anunciar una que no va a
+// ocurrir es delito. La urgencia de aquí se apoya SOLO en hechos:
+// la ruta del gestor, el día de pago del cliente y el ciclo semanal.
+// ── LA VENTANA, RETIRADA COMO BLOQUE (v253) ────────────────────────
+// Aquí vivía [LA VENTANA], que le explicaba al modelo la regla de las 48
+// horas. Se retiró porque hacía justo lo que había que evitar: enseñarle
+// el concepto acaba con el modelo diciéndolo. "Tiene 48 horas" es un
+// ultimátum aunque no se anuncie qué pasa al final, y se nota.
+//
+// La ventana ahora es RESULTADO, no anuncio. La construyen dos piezas
+// que no la nombran nunca:
+//   · La forma 'ruta' de ESCASEZ_IA — confirma hoy, voy mañana.
+//   · CIERRE_AMARRADO_IA — la petición nombra un momento concreto y
+//     cercano, y no ofrece nada más lejos.
+
