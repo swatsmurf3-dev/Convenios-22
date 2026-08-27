@@ -544,12 +544,15 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         fun alLlegarFotoEscaneo(dataUrlFoto: String?, error: String?) {
             if (dataUrlFoto == null) {
                 decirEscaneo(mensajeErrorFoto(error), tambienSnackbar = true)
-                // La cámara volvió sin foto: en vez de dejarlo en un
-                // mensaje de error y ya, se ofrece el camino que no
-                // depende de la app de cámara.
-                if ((error ?: "").startsWith("sinfoto:")) {
-                    ofrecerGaleria { d, e -> alLlegarFotoEscaneo(d, e) }
-                }
+                // ── SE OFRECE SIEMPRE, NO SOLO EN EL CASO QUE PREVÍ ───
+                // Antes esto solo salía si el error empezaba por
+                // "sinfoto:". Cuando el fallo fue otro —getUriForFile
+                // sin raíz configurada— el respaldo no apareció, que es
+                // justo cuando más falta hacía.
+                //
+                // Prever qué fallos merecen respaldo ya salió mal una
+                // vez. Si no hay foto, se ofrece el otro camino y ya.
+                ofrecerGaleria { d, e -> alLlegarFotoEscaneo(d, e) }
                 return
             }
             // ── LOS DOS FALLOS ERAN MUDOS ────────────────────────────
@@ -1186,45 +1189,66 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
     }
 
     /**
-     * Dónde escribe la cámara.
+     * Dónde escribe la cámara — el primer destino que el FileProvider
+     * sepa traducir de verdad.
      *
-     * ── LO ÚNICO QUE HACÍAMOS DISTINTO DE LA RECETA HABITUAL ─────────
-     * El destino era `cacheDir/camara`, que es almacenamiento INTERNO
-     * de la app. Casi todas las implementaciones que funcionan usan
-     * `getExternalFilesDir(DIRECTORY_PICTURES)`.
+     * ── POR QUÉ SE PRUEBA EN VEZ DE ELEGIR ───────────────────────────
+     * La v289 movió la foto a almacenamiento externo, pero la lista de
+     * raíces del FileProvider vive en un XML que escribe el CI, en OTRO
+     * archivo. Si los dos no viajan juntos, getUriForFile() lanza
+     * "Failed to find configured root that contains ..." y la cámara ni
+     * se abre. Pasó, y con el mensaje completo en pantalla — que es lo
+     * único bueno de la historia.
      *
-     * No es capricho: varias apps de cámara resuelven el content:// a
-     * una ruta de archivo real y escriben con un descriptor propio en
-     * vez de usar el que se les entrega. Con almacenamiento interno esa
-     * ruta no existe para ellas — y lo que devuelven es RESULT_CANCELED
-     * sin escribir nada. Que es exactamente lo medido: código 0, cero
-     * bytes, con el permiso concedido.
+     * Esa dependencia entre el Kotlin y un XML generado en otro sitio no
+     * se arregla acordándose: se arregla no dependiendo de ella. Aquí se
+     * PRUEBA cada candidato pidiéndole al FileProvider que lo traduzca,
+     * y se usa el primero que funcione. Da igual qué raíces acabe
+     * teniendo el XML: si hay alguna válida, la encuentra.
      *
-     * Sigue siendo privado de la app: `getExternalFilesDir` vive en
-     * Android/data/mx.controla.convau/ y desaparece al desinstalar. La
-     * foto no entra en la galería ni la ve otra app.
+     * El orden importa. Primero el externo, que es el que las apps de
+     * cámara saben escribir; la caché interna al final, porque es la que
+     * devolvía RESULT_CANCELED con cero bytes en el Xiaomi de Angel.
      *
-     * Si el externo no está disponible (sin tarjeta, montado a medias)
-     * se cae al de antes: peor destino, pero nunca ningún destino.
+     * Devuelve null si NINGUNA sirve — y entonces se dice y se ofrece la
+     * galería, en vez de reventar con una excepción de Android en la
+     * cara del gestor.
      */
-    private fun carpetaCamara(): File {
-        val ext = try {
-            requireContext().getExternalFilesDir(Environment.DIRECTORY_PICTURES)
-        } catch (e: Throwable) {
-            Traza.anota("NuevoClienteSheet.carpetaCamara", e); null
+    private fun destinoFoto(nombre: String): Pair<File, Uri>? {
+        val ctx = requireContext()
+        val candidatos = ArrayList<File>()
+        try { ctx.getExternalFilesDir(Environment.DIRECTORY_PICTURES)?.let { candidatos.add(File(it, "camara")) } }
+        catch (e: Throwable) { Traza.anota("NuevoClienteSheet.destino.extPictures", e) }
+        try { ctx.getExternalFilesDir(null)?.let { candidatos.add(File(it, "camara")) } }
+        catch (e: Throwable) { Traza.anota("NuevoClienteSheet.destino.extFiles", e) }
+        candidatos.add(File(ctx.cacheDir, "camara"))
+
+        for (carpeta in candidatos) {
+            try {
+                carpeta.mkdirs()
+                val archivo = File(carpeta, nombre)
+                // La única prueba que vale: que el propio FileProvider
+                // sepa traducirlo. Si no tiene raíz para esta carpeta,
+                // lanza aquí y se pasa a la siguiente.
+                val uri = FileProvider.getUriForFile(ctx, "mx.controla.convau.camara", archivo)
+                return Pair(archivo, uri)
+            } catch (e: Throwable) {
+                Traza.anota("NuevoClienteSheet.destinoFoto", "descartado " + carpeta.absolutePath + ": " + (e.message ?: ""))
+            }
         }
-        val base = ext ?: requireContext().cacheDir
-        return File(base, "camara").apply { mkdirs() }
+        return null
     }
 
     /** Lanza de verdad, ya con el permiso en la mano. */
     private fun lanzarCamaraConPermiso(callback: (dataUrl: String?, error: String?) -> Unit) {
         try {
-            val carpeta = carpetaCamara()
-            val archivo = File(carpeta, "pax_${System.currentTimeMillis()}.jpg")
-            val uri = FileProvider.getUriForFile(
-                requireContext(), "mx.controla.convau.camara", archivo
-            )
+            val destino = destinoFoto("pax_${System.currentTimeMillis()}.jpg")
+            if (destino == null) {
+                callback(null, "sinruta")
+                return
+            }
+            val archivo = destino.first
+            val uri = destino.second
             val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
                 putExtra(MediaStore.EXTRA_OUTPUT, uri)
                 // ── EL FLAG SOLO APLICA A LO QUE VE EL SISTEMA ────────
@@ -1403,8 +1427,11 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         }
         return when {
             e == "tardó demasiado" -> "Tardó demasiado. Intenta de nuevo."
+            e == "sinruta" -> "Ningún destino de foto es válido en este teléfono. Usa el botón de abajo para elegirla."
             e.isBlank() -> "No se pudo tomar la foto."
-            else -> "No se pudo tomar la foto: $e"
+            // Se recorta: el mensaje de Android trae la ruta completa y
+            // tapaba media pantalla. La ruta entera queda en la traza.
+            else -> "No se pudo tomar la foto: " + e.take(70)
         }
     }
 
