@@ -9,7 +9,10 @@
 // ═══════════════════════════════════════════════════════════════
 
 import { _iaPanelV2, registerPanelUIExtension , segundaVueltaIA } from './ia-shared.js';
-import { MODELOS_REDACCION } from './ia-nucleo.js';
+import { MODELOS_REDACCION, MODELOS_EXTRACCION } from './ia-nucleo.js';
+// Nada con imagen sale hacia la red sin pasar por aquí: la funcion de
+// Netlify no admite mas de 6 MB y la camara da 3-8. Ver ia-imagen.js.
+import { prepararImagen, archivoADataUrl, ESCANEO_NORMAL } from './ia-imagen.js';
 import { validarSalidaIA, revisarYCorregirIA, cifrasAutorizadasIA } from './ia-guardrail.js';
 import { campoTexto, campoNum, camposRestaurar, camposLimpiar } from './ia-campos.js';
 // Los prompts de lectura por foto viven en ia-nucleo-escaneo.js: son
@@ -26,6 +29,28 @@ import { PAX_SCAN_PROMPT, SISTEMA_SCAN_PROMPT, WA_SCAN_PROMPT } from './ia-nucle
 // 6 segundos y no 12: esto es un paso PREVIO a la llamada real con la
 // imagen, y sumarle 12 al escaneo se sentiría como que la app se
 // quedó pensando.
+// ── EL THINKING QUE NO CORRESPONDÍA AL MODELO ────────────────────────
+// El escaneo de PAX y el del Sistema Regional mandaban SIEMPRE
+// `thinkingConfig:{thinkingBudget:0}` — el parámetro de la familia 2.5 —
+// aunque el modelo fuera gemini-3.1-flash-lite. La familia 3 usa
+// `thinkingLevel`, no `thinkingBudget`. El escaneo de conversación sí
+// distinguía; estos dos no, y eran justo los dos que se copiaron sin
+// revisar cuando se subió de modelo.
+//
+// No tengo confirmado si Google lo rechaza con un 400 o simplemente lo
+// ignora — y esa duda es exactamente la razón de arreglarlo: mandar un
+// parámetro de otra generación es un fallo que, si truena, truena
+// SIEMPRE y sin decir por qué.
+//
+// Vive en una sola función para que la próxima subida de modelo se
+// haga en un sitio y no en cinco.
+function _cfgEscaneo(modelo, tokens){
+  const esGemini3 = String(modelo).startsWith('gemini-3');
+  return esGemini3
+    ? {maxOutputTokens:tokens, temperature:0.1, thinkingConfig:{thinkingLevel:'MINIMAL'}}
+    : {maxOutputTokens:tokens, temperature:0.1, thinkingConfig:{thinkingBudget:0}};
+}
+
 async function _promptEscaneo(cual, respaldo){
   try{
     const ctrl=new AbortController();
@@ -37,8 +62,8 @@ async function _promptEscaneo(cual, respaldo){
     const reloj=setTimeout(()=>ctrl.abort(), 12000);
     const res=await fetchConTope(ARMAR_PROMPT_URL, {
       method:'POST', headers:{'Content-Type':'application/json'}, signal:ctrl.signal,
-      body: JSON.stringify({tipo:'escaneo', cual, cliente:{}}, 30000)
-    });
+      body: JSON.stringify({tipo:'escaneo', cual, cliente:{}})
+    }, 30000);
     clearTimeout(reloj);
     const js=await res.json();
     if(js && typeof js.prompt==='string' && js.prompt.length>200){
@@ -102,14 +127,13 @@ window.escanearPaxDir = async function(inputEl){
   if(estadoEl){ estadoEl.style.color='var(--muted)'; estadoEl.textContent='🔄 Leyendo pantalla…'; }
 
   try{
-    const base64 = await new Promise((res,rej)=>{
-      const r=new FileReader();
-      r.onload=()=>res(String(r.result).split(',')[1]||'');
-      r.onerror=()=>rej(new Error('No se pudo leer la imagen.'));
-      r.readAsDataURL(file);
-    });
+    // ── SE COMPRIME ANTES DE TOCAR LA RED ────────────────────────
+    // Antes iba el archivo TAL COMO SALE DE LA CÁMARA: 3–8 MB, contra
+    // un tope de 6 MB en la función de Netlify, que ni siquiera llega a
+    // invocarse por encima de eso. Ver la cabecera de ia-imagen.js.
+    const img = await prepararImagen(await archivoADataUrl(file), ESCANEO_NORMAL);
 
-    const MODELOS=['gemini-3.1-flash-lite','gemini-3.1-flash'];
+    const MODELOS=MODELOS_EXTRACCION;
     let data=null, lastErr=null;
     for(const modelo of MODELOS){
       try{
@@ -119,10 +143,10 @@ window.escanearPaxDir = async function(inputEl){
            body:JSON.stringify({
              modelo,
              contents:[{parts:[
-               {inline_data:{mime_type:file.type||'image/jpeg', data:base64}},
+               {inline_data:{mime_type:img.mime, data:img.b64}},
                {text: await _promptEscaneo('pax', PAX_SCAN_PROMPT)}
              ]}],
-             generationConfig:{maxOutputTokens:500,temperature:0.1,thinkingConfig:{thinkingBudget:0}}
+             generationConfig:_cfgEscaneo(modelo, 500)
            })},
           60000
         );
@@ -256,14 +280,13 @@ window.escanearSistemaDir = async function(inputEl){
   if(estadoEl){ estadoEl.style.color='var(--muted)'; estadoEl.textContent='🔄 Leyendo pantalla…'; }
 
   try{
-    const base64 = await new Promise((res,rej)=>{
-      const r=new FileReader();
-      r.onload=()=>res(String(r.result).split(',')[1]||'');
-      r.onerror=()=>rej(new Error('No se pudo leer la imagen.'));
-      r.readAsDataURL(file);
-    });
+    // ── SE COMPRIME ANTES DE TOCAR LA RED ────────────────────────
+    // Antes iba el archivo TAL COMO SALE DE LA CÁMARA: 3–8 MB, contra
+    // un tope de 6 MB en la función de Netlify, que ni siquiera llega a
+    // invocarse por encima de eso. Ver la cabecera de ia-imagen.js.
+    const img = await prepararImagen(await archivoADataUrl(file), ESCANEO_NORMAL);
 
-    const MODELOS=['gemini-3.1-flash-lite','gemini-3.1-flash'];
+    const MODELOS=MODELOS_EXTRACCION;
     let data=null, lastErr=null;
     for(const modelo of MODELOS){
       try{
@@ -273,10 +296,10 @@ window.escanearSistemaDir = async function(inputEl){
            body:JSON.stringify({
              modelo,
              contents:[{parts:[
-               {inline_data:{mime_type:file.type||'image/jpeg', data:base64}},
+               {inline_data:{mime_type:img.mime, data:img.b64}},
                {text: await _promptEscaneo('sistema', SISTEMA_SCAN_PROMPT)}
              ]}],
-             generationConfig:{maxOutputTokens:500,temperature:0.1,thinkingConfig:{thinkingBudget:0}}
+             generationConfig:_cfgEscaneo(modelo, 500)
            })},
           60000
         );
@@ -427,25 +450,26 @@ window.importarChatDir = async function(inputEl){
   if(estadoEl){ estadoEl.style.color='var(--muted)'; estadoEl.textContent=`🔄 Leyendo ${files.length} captura(s)…`; }
 
   try{
+    // ── EL PEOR CASO DE TODOS ────────────────────────────────────
+    // Aquí no va UNA foto, van tres o cuatro capturas de pantalla. Sin
+    // comprimir eran 4-6 MB cada una: la petición se pasaba del tope de
+    // Netlify con la segunda imagen y no llegaba a invocarse siquiera.
     const imagenes=[];
+    let kbTotal=0;
     for(const f of files){
-      const b64 = await new Promise((res,rej)=>{
-        const r=new FileReader();
-        r.onload=()=>res(String(r.result).split(',')[1]||'');
-        r.onerror=()=>rej(new Error('No se pudo leer una de las imágenes.'));
-        r.readAsDataURL(f);
-      });
-      imagenes.push({inline_data:{mime_type:f.type||'image/jpeg', data:b64}});
+      const img = await prepararImagen(await archivoADataUrl(f), ESCANEO_NORMAL);
+      kbTotal += img.kb;
+      imagenes.push({inline_data:{mime_type:img.mime, data:img.b64}});
+    }
+    if(kbTotal > 3000){
+      throw new Error(`Son ${files.length} capturas y juntas pesan ${Math.round(kbTotal/1024*10)/10} MB, más de lo que admite el servidor. Manda menos capturas por vez (dos o tres).`);
     }
 
-    const MODELOS=['gemini-3.1-flash-lite','gemini-3.1-flash'];
+    const MODELOS=MODELOS_EXTRACCION;
     let data=null, lastErr=null;
     for(const modelo of MODELOS){
       try{
-        const esGemini3 = modelo.startsWith('gemini-3');
-        const genCfg = esGemini3
-          ? {maxOutputTokens:2500,temperature:0.1,thinkingConfig:{thinkingLevel:'MINIMAL'}}
-          : {maxOutputTokens:2500,temperature:0.1,thinkingConfig:{thinkingBudget:0}};
+        const genCfg = _cfgEscaneo(modelo, 2500);
         const res=await fetchConTope(
           GEMINI_PROXY_URL,
           {method:'POST', headers:{'Content-Type':'application/json'},
@@ -454,7 +478,7 @@ window.importarChatDir = async function(inputEl){
              contents:[{parts:[...imagenes, {text: await _promptEscaneo('chat', WA_SCAN_PROMPT)}]}],
              generationConfig:genCfg
            })},
-          60000
+          45000
         );
         const json=await res.json();
         if(json.error){ lastErr=json.error; continue; }

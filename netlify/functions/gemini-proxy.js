@@ -106,6 +106,29 @@ exports.handler = async (event) => {
     };
   }
 
+  // ─────────────────────────────────────────────────────────────────
+  // EL RELOJ PROPIO, PORQUE EL DE NETLIFY NO AVISA
+  // ─────────────────────────────────────────────────────────────────
+  // Netlify corta las funciones sincrónicas a los 10 segundos (plan
+  // gratuito; el Pro sube a 26). Cuando eso pasa, la función NO llega a
+  // ejecutar su propio catch: la mata la plataforma, y lo que le llega
+  // al teléfono es una página de error de Lambda. El JS del otro lado
+  // hacía res.json() sobre eso y reventaba con un SyntaxError, o peor,
+  // lo aceptaba como respuesta buena y moría más adelante buscando
+  // candidates — y el gestor leía "toma la foto más de frente", que no
+  // tiene nada que ver con lo que pasó.
+  //
+  // Con este reloj a 8.5 s la función se rinde ELLA MISMA, a tiempo, y
+  // devuelve un JSON con la forma que el cliente ya sabe leer
+  // ({error:{code,message}}). El corte deja de ser un misterio y pasa a
+  // ser un dato: el teléfono lo reconoce por el 504 y reintenta con la
+  // imagen más chica en vez de repetir lo mismo.
+  //
+  // 8.5 y no 9.5: hay que dejar margen para serializar y devolver.
+  const RELOJ_MS = 8500;
+  const ctrl = new AbortController();
+  const reloj = setTimeout(() => ctrl.abort(), RELOJ_MS);
+
   try {
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
@@ -113,9 +136,11 @@ exports.handler = async (event) => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify(cuerpoGemini),
+        signal: ctrl.signal,
       }
     );
     const texto = await res.text();
+    clearTimeout(reloj);
     // Reenvío tal cual: mismo status HTTP, mismo cuerpo de respuesta.
     return {
       statusCode: res.status,
@@ -123,11 +148,29 @@ exports.handler = async (event) => {
       body: texto,
     };
   } catch (e) {
+    clearTimeout(reloj);
+    // El aborto propio se nombra aparte: no es "no se pudo contactar a
+    // Gemini", es "Gemini no contestó a tiempo para lo que Netlify
+    // aguanta". Son dos cosas distintas y llevan a arreglos distintos.
+    const abortado = (e && (e.name === 'AbortError' || /abort/i.test(String(e.message || ''))));
+    if (abortado) {
+      return {
+        statusCode: 504,
+        headers: { ...CORS, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          error: {
+            code: 504,
+            message: 'El servidor se quedó sin tiempo: Gemini tardó más de ' +
+              (RELOJ_MS / 1000) + ' s y Netlify corta a los 10. Con una imagen más chica suele entrar.',
+          },
+        }),
+      };
+    }
     return {
       statusCode: 502,
-      headers: CORS,
+      headers: { ...CORS, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        error: { message: 'No se pudo contactar a Gemini: ' + String((e && e.message) || e) },
+        error: { code: 502, message: 'No se pudo contactar a Gemini: ' + String((e && e.message) || e) },
       }),
     };
   }

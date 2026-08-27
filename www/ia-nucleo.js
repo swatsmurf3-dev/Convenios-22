@@ -37,31 +37,70 @@ import { aislarContenidoNoConfiable } from './ia-guardrail.js';
 // Dos listas porque son dos trabajos distintos, y hasta ahora ambos
 // usaban el mismo modelo por omisión.
 //
-// REDACCIÓN — escribir el mensaje que lee el cliente. Es la tarea cara:
-// registro, ritmo, léxico, no repetirse. Va con el modelo grande primero.
-// El Lite queda de respaldo: más vale un mensaje sencillo que ninguno
-// cuando el gestor está parado en una puerta.
+// ══════════════════════════════════════════════════════════════════
+// EL MODELO, EN UNA SOLA LÍNEA
+// ══════════════════════════════════════════════════════════════════
+// Antes había dos listas (redacción y extracción) y dos nombres sueltos
+// más repartidos por ia-shared.js y armar-prompt.mjs. Cambiar de modelo
+// era acordarse de cuatro sitios, y el día que uno se quedó atrás nadie
+// se enteró hasta que falló.
 //
-// EXTRACCIÓN — leer una pantalla del PAX, clasificar una respuesta,
-// sacar campos. Determinista, a temperature 0.1, y el Lite lo hace igual
-// de bien por una fracción del costo. No se toca.
+// Ahora manda ESTA línea. Volver atrás es cambiarla y desplegar Netlify:
+// sin APK, sin compilar, sin tocar nada más.
 //
-// COSTO. Con ~1.600 tokens de entrada y ~200 de salida por mensaje, pasar
-// la redacción al modelo grande sale unas cuatro veces más cara por
-// mensaje: del orden de 0,22 a 0,90 dólares al mes para los tres
-// gestores juntos. La extracción, que es la que más llamadas hace, sigue
-// en Lite.
-// DECISIÓN DE ANGEL (v251): redacción en Lite, como estaba. En el nivel
-// gratuito el modelo grande tiene un tope diario muy por debajo de los
-// mensajes de una jornada, así que ponerlo de primero cambiaba un mensaje
-// mediocre por ningún mensaje a media tarde.
+//     Anterior:  'gemini-3.1-flash-lite'
+//     Ahora:     'gemini-3.5-flash-lite'
 //
-// CONSECUENCIA A SABIENDAS: sin segundo modelo en la lista, un 429 del
-// Lite deja al gestor sin mensaje en la puerta. Volver a poner un
-// respaldo es añadir un nombre a este arreglo — una línea, y va por
-// Netlify sin compilar.
-export const MODELOS_REDACCION = ['gemini-3.1-flash-lite'];
-export const MODELOS_EXTRACCION = ['gemini-3.1-flash-lite', 'gemini-3.1-flash'];
+// ── QUÉ CAMBIA AL PASAR A 3.5 FLASH-LITE ──────────────────────────
+//
+// PRECIO (por millón de tokens, tarifa estándar de pago):
+//     3.1 Flash-Lite   $0,25 entrada · $1,50 salida
+//     3.5 Flash-Lite   $0,30 entrada · $2,50 salida
+// O sea: +20% en entrada y +67% en salida. Con un mensaje típico
+// —prompt largo, salida corta— el aumento real ronda un tercio, no se
+// multiplica. Sigue siendo el escalón barato de la familia.
+// La cuenta de verdad está en la facturación de Google Cloud; esto es
+// una estimación y no la sustituye.
+//
+// TEMPERATURE Y TOP_P DEJAN DE APLICARSE. Google lo documenta como
+// cambio incompatible de 3.5 Flash-Lite: los valores propios de
+// temperature, top_k y top_p SE IGNORAN. No dan error — se ignoran, que
+// es peor, porque el código sigue pareciendo que los usa.
+//
+//   · La redacción pedía temperature 0.9 y topP 0.95 para que dos
+//     mensajes seguidos no salieran calcados. Esa variedad ahora
+//     depende SOLO de lo que ya hace el prompt: la semilla de
+//     variabilidad, el bloque de no-repetir y el estilo aleatorio de
+//     aperturas y cierres. Existen y son buenos, pero es la mitad del
+//     mecanismo que había. **Si los mensajes empiezan a sonar iguales
+//     entre sí, ésta es la causa, no el modelo siendo peor.**
+//   · La extracción pedía temperature 0.1 para que la lectura fuera
+//     literal. Se compensa con thinkingLevel MINIMAL y un prompt que ya
+//     prohíbe calcular e inferir.
+//
+// Los valores se dejan en el código A PROPÓSITO, aunque hoy se ignoren:
+// el día que se vuelva a 3.1 tienen que seguir ahí. Borrarlos haría que
+// el regreso fuera silenciosamente distinto de lo que había antes.
+//
+// VELOCIDAD, Y POR QUÉ IMPORTA AQUÍ MÁS QUE EN OTRO SITIO. El escaneo
+// pasa por una función de Netlify que corta a los 10 segundos. Si 3.5
+// Flash-Lite tarda más en arrancar que 3.1, el escáner volverá a decir
+// "el servidor se quedó sin tiempo". No es una regresión del arreglo
+// anterior: es este cambio. La traza anota el modelo en cada fallo, así
+// que se distingue sin adivinar.
+//
+// SIN RESPALDO, A SABIENDAS. Un solo modelo en las dos listas es lo que
+// hace que la comparación sea limpia: si hubiera un segundo modelo, un
+// 429 haría que algunos mensajes salieran del otro sin que se note, y
+// entonces no se estaría comparando nada. El precio es que un 429 deja
+// al gestor sin mensaje en la puerta. Es reversible en una línea.
+export const MODELO_IA = 'gemini-3.5-flash-lite';
+
+// Se conservan las dos listas —y no una sola— porque los dos trabajos
+// SÍ son distintos y algún día volverán a separarse: redactar quiere
+// variedad, extraer quiere literalidad. Hoy apuntan al mismo sitio.
+export const MODELOS_REDACCION = [MODELO_IA];
+export const MODELOS_EXTRACCION = [MODELO_IA];
 
 export const ETAPAS_IA = [
   {

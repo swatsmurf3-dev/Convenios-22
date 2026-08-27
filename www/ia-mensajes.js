@@ -11,6 +11,10 @@ import { renderPanelChips, aplicarPanelUI, _iaPanelV2 , segundaVueltaIA } from '
 import { resetPanelNegociacionIA } from './ia-negociacion.js';
 import { validarSalidaIA, revisarYCorregirIA, cifrasAutorizadasIA } from './ia-guardrail.js';
 import { instalarCampos, campoTexto, campoNum, camposRestaurar, camposLimpiar } from './ia-campos.js';
+// Nada que lleve imagen sale hacia la red sin pasar por aquí: la
+// función de Netlify no admite más de 6 MB y la cámara da 3–8.
+// Ver la cabecera de ia-imagen.js.
+import { prepararImagen, archivoADataUrl, ESCANEO_NORMAL, ESCANEO_DEGRADADO } from './ia-imagen.js';
 instalarCampos();   // un solo escucha para todos los campos, sobrevive a los re-render
 
 // La key real de Gemini YA NO vive aquí — antes viajaba en texto plano dentro
@@ -103,7 +107,7 @@ export async function fetchConTope(url, opciones, ms){
 // centro-envio, ia-legal) siguen funcionando exactamente igual, sin
 // tocar una línea suya.
 import {
-  MODELOS_REDACCION,
+  MODELOS_REDACCION, MODELOS_EXTRACCION,
   ETAPAS_IA, ETAPAS_IA_LABEL, TONOS_IA, TONOS_IA_LABEL, TONOS_IA_LABEL_LEGACY,
   EXTENSIONES_IA, SOLUCIONES_IA, ANGULOS_IA, EJEMPLOS_FEWSHOT_IA, PERFILES_PAGO_IA,
   APERTURAS_ESTILO_IA, CIERRES_ESTILO_IA, APERTURAS_ESTILO_NEG, CIERRES_ESTILO_NEG,
@@ -585,7 +589,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 27-ago-III · v283 · compila · 5 validaciones en el CI';
+const BUILD_IA = 'build 27-ago-V · v285 · 3.5-flash-lite en todo · escáner con imagen comprimida';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -1245,46 +1249,145 @@ const ALTA_CAMPOS = [
  * dónde viene la imagen. Devuelve {lim, avisoCuadre} o lanza un Error
  * con mensaje amigable, igual que antes.
  */
-async function _analizarImagenAlta(b64, mimeType){
-  const MODELOS=['gemini-3.1-flash-lite','gemini-3.1-flash'];
-  let data=null, lastErr=null;
-  for(const modelo of MODELOS){
+// Marca de "el servidor se quedó sin tiempo". No es un Error porque no
+// es el final del camino: es la señal de que toca reintentar más chico.
+const _SIN_TIEMPO = Symbol('sin-tiempo');
+
+/**
+ * Una tanda de intentos contra los modelos, con la imagen ya lista.
+ *
+ * ── LOS CINCO FALLOS DABAN EL MISMO MENSAJE ────────────────────────
+ * Antes, cinco causas distintas —servidor cortado, modelo inexistente,
+ * respuesta truncada, imagen ilegible, JSON malformado— acababan todas
+ * en "La respuesta no vino en JSON válido. Toma la foto más de frente".
+ * Ese mensaje manda a repetir la foto, que es justo lo único que NO
+ * arregla ninguna de las cinco. De ahí las tardes perdidas repitiendo
+ * fotos.
+ *
+ * Ahora cada una se nombra, y todas quedan anotadas en la traza —
+ * Ajustes → traza, sin cable ni consola, que es lo único que hay aquí.
+ */
+async function _pedirLecturaAlta(img, etiqueta){
+  let data=null, lastErr=null, cortado=false;
+
+  for(const modelo of MODELOS_EXTRACCION){
     try{
       const esGemini3=modelo.startsWith('gemini-3');
+      // 1600, no 900. El JSON de salida tiene 23 campos con nombres
+      // largos: entre las llaves, las comillas y un domicilio completo
+      // se acerca a los 900 más de lo que parece, y pasarse NO da un
+      // error — da un JSON cortado a media llave, que es indistinguible
+      // de una foto mala. Los tokens de salida que no se usan no se
+      // cobran; el margen es gratis.
       const genCfg = esGemini3
-        ? {maxOutputTokens:900,temperature:0.1,thinkingConfig:{thinkingLevel:'MINIMAL'}}
-        : {maxOutputTokens:900,temperature:0.1,thinkingConfig:{thinkingBudget:0}};
+        ? {maxOutputTokens:1600,temperature:0.1,thinkingConfig:{thinkingLevel:'MINIMAL'}}
+        : {maxOutputTokens:1600,temperature:0.1,thinkingConfig:{thinkingBudget:0}};
       const res=await fetchConTope(
         GEMINI_PROXY_URL,
         {method:'POST', headers:{'Content-Type':'application/json'},
          body:JSON.stringify({
            modelo,
-           contents:[{parts:[{inline_data:{mime_type:mimeType||'image/jpeg', data:b64}}, {text:ALTA_SCAN_PROMPT}]}],
+           contents:[{parts:[{inline_data:{mime_type:img.mime, data:img.b64}}, {text:ALTA_SCAN_PROMPT}]}],
            generationConfig:genCfg
          })},
-        // 60 s, NO 20. Una foto de pantalla del PAX son un par de MB en
-        // base64: subirla desde la calle más el análisis de visión se
-        // pasa de 20 s con facilidad. Y el aborto se traga en el catch
-        // de abajo, así que el gestor veía la cámara, tomaba la foto y
-        // no pasaba absolutamente nada.
-        60000
+        // 45 s. Ya no hacen falta 60: la imagen va comprimida, así que
+        // la subida son segundos y no medio minuto. Y del otro lado
+        // manda el tope de Netlify (10 s), que es mucho más corto.
+        45000
       );
-      const json=await res.json();
-      if(json.error){ lastErr=json.error; continue; }
-      data=json; break;
-    }catch(e){ lastErr={message:String(e)}; continue; }
-  }
-  if(!data) throw new Error((lastErr&&lastErr.message)||'No se pudo leer la imagen (revisa tu conexión).');
-  if(data.error) throw new Error(data.error.message||'Error de la API.');
 
-  let texto=(data.candidates?.[0]?.content?.parts||[]).filter(pt=>!pt.thought&&pt.text).map(pt=>pt.text).join('').trim();
+      // ── res.ok NO SE MIRABA ──────────────────────────────────────
+      // Un 502 de Netlify entraba directo a res.json(). Si el cuerpo
+      // era texto ("Task timed out after 10.01 seconds") reventaba con
+      // un SyntaxError; si era JSON de Lambda se aceptaba como
+      // respuesta buena y moría más adelante buscando candidates.
+      const crudo = await res.text();
+      let json=null;
+      try{ json = JSON.parse(crudo); }catch(e){ json = null; }
+
+      if(!res.ok || !json){
+        const pista = String(crudo||'').slice(0,160);
+        window._traza && window._traza('ia-mensajes/escaneo:'+etiqueta,
+          'HTTP '+res.status+' · '+modelo+' · '+img.kb+' KB · '+pista);
+        // El corte de Netlify se reconoce por su huella: 502/504, o el
+        // texto de Lambda. Es el único fallo que merece un reintento
+        // más chico en vez de rendirse.
+        if(res.status===504 || res.status===502 || /timed out|task timeout/i.test(crudo)){
+          cortado = true; continue;
+        }
+        lastErr = (json && json.error) || {message:'El servidor respondió '+res.status+'. '+pista};
+        continue;
+      }
+      if(json.error){
+        window._traza && window._traza('ia-mensajes/escaneo:'+etiqueta,
+          modelo+' · '+(json.error.code||'')+' '+(json.error.message||''));
+        // El proxy marca su propio corte con 504 antes de que Lambda lo
+        // mate, para que llegue un JSON legible en vez de una página.
+        if(json.error.code===504){ cortado = true; continue; }
+        lastErr=json.error; continue;
+      }
+      data=json; break;
+    }catch(e){
+      window._traza && window._traza('ia-mensajes/escaneo:'+etiqueta, e);
+      lastErr={message:String((e&&e.message)||e)};
+      continue;
+    }
+  }
+
+  if(!data) return cortado ? _SIN_TIEMPO
+    : (()=>{ throw new Error((lastErr&&lastErr.message)||'No se pudo leer la imagen (revisa tu conexión).'); })();
+
+  const cand = data.candidates?.[0] || {};
+  let texto=(cand.content?.parts||[]).filter(pt=>!pt.thought&&pt.text).map(pt=>pt.text).join('').trim();
   texto=texto.replace(/^```(?:json)?\s*|\s*```$/g,'').trim();
+
+  // ── UN CORTE POR TOKENS SE DICE, NO SE DISFRAZA ────────────────────
+  // Con MAX_TOKENS el texto llega partido a media llave y el JSON.parse
+  // falla. Sin este aviso, el gestor leía "toma la foto más de frente"
+  // por un fallo que no tiene absolutamente nada que ver con la foto.
+  if(cand.finishReason==='MAX_TOKENS' && !texto.trim().endsWith('}')){
+    window._traza && window._traza('ia-mensajes/escaneo:'+etiqueta, 'MAX_TOKENS · '+texto.length+' car.');
+    throw new Error('La lectura se cortó a la mitad (el documento traía demasiados campos). Vuelve a intentar; si se repite, fotografía solo la parte con los datos del crédito.');
+  }
+
   let ex=null;
   try{ ex=JSON.parse(texto); }catch(e){
     const m=texto.match(/\{[\s\S]*\}/);
     if(m){ try{ ex=JSON.parse(m[0]); }catch(err){ window._traza && window._traza("ia-mensajes/texto", err); } }
   }
-  if(!ex) throw new Error('La respuesta no vino en JSON válido. Toma la foto más de frente y vuelve a intentar.');
+  if(!ex){
+    window._traza && window._traza('ia-mensajes/escaneo:'+etiqueta, 'sin JSON · finish='+(cand.finishReason||'?')+' · '+texto.slice(0,120));
+    if(!texto) throw new Error('El modelo no devolvió nada'+(cand.finishReason?' ('+cand.finishReason+')':'')+'. Vuelve a intentar.');
+    throw new Error('La respuesta no vino en JSON válido. Toma la foto más de frente y vuelve a intentar.');
+  }
+  return ex;
+}
+
+async function _analizarImagenAlta(dataUrl){
+  // ── PRIMERO SE ENCOGE, DESPUÉS SE MANDA ────────────────────────────
+  // Antes esto recibía el base64 crudo de la cámara (3–8 MB) y lo
+  // empujaba tal cual por la función de Netlify, que no admite más de
+  // 6 MB. Ver ia-imagen.js para la historia completa.
+  let img = await prepararImagen(dataUrl, ESCANEO_NORMAL);
+  let ex = await _pedirLecturaAlta(img, 'normal');
+
+  // ── EL SEGUNDO INTENTO ES MÁS CHICO, NO EL MISMO ───────────────────
+  // Repetir la misma petición contra un servidor que se quedó sin
+  // tiempo da el mismo resultado y solo gasta otros diez segundos del
+  // gestor. Menos píxeles son menos mosaicos que leer, así que el
+  // segundo intento sí tiene motivo para terminar donde el primero no.
+  //
+  // Se lee peor: es una degradación a sabiendas. La tarjeta de revisión
+  // sigue delante de cada campo, así que una lectura peor no se cuela
+  // sin que Angel la vea — y una lectura peor gana a ninguna.
+  if(ex === _SIN_TIEMPO){
+    window._traza && window._traza('ia-mensajes/escaneo', 'servidor sin tiempo a '+img.kb+' KB; se reintenta degradado');
+    img = await prepararImagen(dataUrl, ESCANEO_DEGRADADO);
+    ex = await _pedirLecturaAlta(img, 'degradado');
+    if(ex === _SIN_TIEMPO){
+      throw new Error('El servidor se quedó sin tiempo dos veces (corta a los 10 s). No es la foto: es la conexión o el servidor. Vuelve a intentar en un minuto.');
+    }
+  }
 
   // Normalización: los importes y conteos deben quedar como números limpios.
   // OJO CON EL DINERO: quitar TODO lo que no sea dígito convierte "$5,000.00" en 500000 —
@@ -1386,14 +1489,12 @@ window.escanearAltaCliente = async function(inputEl){
   if(estadoEl){ estadoEl.style.color='var(--muted)'; estadoEl.textContent='🔄 Leyendo la imagen…'; }
 
   try{
-    const b64 = await new Promise((res,rej)=>{
-      const r=new FileReader();
-      r.onload=()=>res(String(r.result).split(',')[1]||'');
-      r.onerror=()=>rej(new Error('No se pudo leer la imagen.'));
-      r.readAsDataURL(file);
-    });
-
-    const {lim, avisoCuadre} = await _analizarImagenAlta(b64, file.type||'image/jpeg');
+    // dataURL completo, no el base64 pelado: _analizarImagenAlta ahora
+    // comprime antes de mandar, y para eso necesita poder redibujar la
+    // imagen. Este era el camino que reventaba siempre — mandaba el
+    // archivo TAL COMO SALE DE LA CÁMARA (3–8 MB) contra un tope de 6.
+    const dataUrl = await archivoADataUrl(file);
+    const {lim, avisoCuadre} = await _analizarImagenAlta(dataUrl);
     _altaScanPendiente=lim;
 
     if(estadoEl){ estadoEl.style.color='var(--muted)'; estadoEl.textContent='Revisa antes de aplicar 👇'; }
@@ -1442,9 +1543,12 @@ window.analizarEscaneoNativo = async function(dataUrl){
   window.__nuevoClienteScanRes = null;
   window.__nuevoClienteScanErr = null;
   try{
-    const b64 = String(dataUrl).split(',')[1] || '';
-    const mimeType = (String(dataUrl).match(/^data:([^;]+);/) || [])[1] || 'image/jpeg';
-    const {lim, avisoCuadre} = await _analizarImagenAlta(b64, mimeType);
+    // Ya llega reducida a 1600px por leerComoDataUrl() en
+    // NuevoClienteSheet.kt, pero pasa igual por la compresión: 1600 a
+    // calidad 80 siguen siendo cientos de KB y unos segundos de más
+    // dentro de los diez que da Netlify. Comprimir dos veces cuesta un
+    // redibujado; no comprimir cuesta el escaneo.
+    const {lim, avisoCuadre} = await _analizarImagenAlta(dataUrl);
     // Se guarda como OBJETO directo, no pre-convertido a JSON.stringify:
     // así el único stringify que ocurre es el del propio sondeo de
     // Kotlin (que envuelve TODO en un solo JSON.stringify), evitando un

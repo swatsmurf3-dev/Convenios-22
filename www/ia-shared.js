@@ -9,6 +9,12 @@
 // ═══════════════════════════════════════════════════════════════
 
 import { BUILD_IA, renderPanelV2 } from './ia-mensajes.js';
+// El modelo NO se escribe a mano aquí. Era el cuarto sitio con un
+// nombre suelto y el que más fácil se quedaba atrás en un cambio: la
+// segunda vuelta acababa pidiéndole la corrección a un modelo distinto
+// del que había escrito el mensaje. Una sola línea manda, en
+// ia-nucleo.js.
+import { MODELO_IA } from './ia-nucleo.js';
 
 export let _iaPanelV2 = (function(){ try{ return localStorage.getItem('iaPanelV2')==='1'; }catch(e){ return false; } })();
 
@@ -65,7 +71,7 @@ setTimeout(function(){
 // "quédate con el primero, marcado", que es lo correcto: sin mensaje es
 // peor que con observación.
 export async function segundaVueltaIA({ proxyUrl, systemPrompt, contents, genCfg, bloqueCorreccion }) {
-  const modelo = 'gemini-3.1-flash-lite';
+  const modelo = MODELO_IA;
   try {
     const ctrl = new AbortController();
     const reloj = setTimeout(() => ctrl.abort(), 12000);
