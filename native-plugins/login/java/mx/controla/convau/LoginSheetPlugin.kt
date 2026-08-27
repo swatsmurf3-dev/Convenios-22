@@ -42,8 +42,23 @@ import com.getcapacitor.annotation.CapacitorPlugin
 @CapacitorPlugin(name = "LoginSheetPlugin")
 class LoginSheetPlugin : Plugin() {
 
+    /** Misma razón que enPrincipal() en NativeSheetPlugin.kt: un método
+     *  de plugin no llega en el hilo principal, y aquí se toca el
+     *  FragmentManager. */
+    private fun enPrincipal(bloque: () -> Unit) {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            bloque()
+        } else {
+            android.os.Handler(android.os.Looper.getMainLooper()).post { bloque() }
+        }
+    }
+
     @PluginMethod
     fun mostrarLogin(call: PluginCall) {
+        enPrincipal { mostrarLoginEnPrincipal(call) }
+    }
+
+    private fun mostrarLoginEnPrincipal(call: PluginCall) {
         val act = activity
         if (act !is FragmentActivity) {
             call.reject("No se pudo abrir el login nativo: actividad no compatible.")
@@ -134,6 +149,10 @@ class LoginSheetPlugin : Plugin() {
 
     @PluginMethod
     fun cerrarLogin(call: PluginCall) {
+        enPrincipal { cerrarLoginEnPrincipal(call) }
+    }
+
+    private fun cerrarLoginEnPrincipal(call: PluginCall) {
         val act = activity
         if (act is FragmentActivity) {
             val existente = act.supportFragmentManager.findFragmentByTag("loginSheet") as? LoginSheet

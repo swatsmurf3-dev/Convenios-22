@@ -58,6 +58,28 @@ for f in kt():
         fallos.append('%s: %d notifyListeners() sin comprobar oyentes' % (rel(f), n))
 
 
+def _resuelve(src, nombre):
+    """¿La función `nombre` de este archivo resuelve o rechaza la llamada?
+
+    Sirve para seguir una delegación de un solo salto: el @PluginMethod
+    que únicamente se repone al hilo principal, y la función privada que
+    hace el trabajo de verdad y sí cierra la promesa.
+    """
+    for i, l in enumerate(src):
+        if not re.search(r'fun %s\s*\(' % re.escape(nombre), l):
+            continue
+        prof, k, cuerpo = 0, i, []
+        while k < len(src):
+            cuerpo.append(src[k])
+            prof += src[k].count('{') - src[k].count('}')
+            if prof <= 0 and k > i:
+                break
+            k += 1
+        if re.search(r'call\.(resolve|reject)', '\n'.join(cuerpo)):
+            return True
+    return False
+
+
 # ── 2 · promesas que nunca se resuelven ───────────────────────────────
 for f in kt():
     src = io.open(f, encoding='utf-8').read().split('\n')
@@ -81,6 +103,20 @@ for f in kt():
                 break
             k += 1
         txt = '\n'.join(cuerpo)
+        # SE SIGUE LA DELEGACIÓN, UN NIVEL.
+        #
+        # Un @PluginMethod que solo se repone al hilo principal
+        # —enPrincipal { hacerloEnPrincipal(call) }— no resuelve nada
+        # por sí mismo, y sin esto salía marcado como mudo cuando en
+        # realidad la promesa se cierra en la función de al lado.
+        #
+        # Se sigue la llamada en vez de exentarla: si la función
+        # delegada tampoco resuelve, esto lo sigue cazando.
+        if not re.search(r'call\.(resolve|reject)', txt):
+            for llamada in re.findall(r'(\w+)\(call\)', txt):
+                if _resuelve(src, llamada):
+                    txt += '\ncall.resolve()   // delegado en ' + llamada
+                    break
         if not re.search(r'call\.(resolve|reject)', txt):
             fallos.append('%s: %s() nunca resuelve ni rechaza la llamada'
                           % (rel(f), nom.group(1) if nom else '?'))

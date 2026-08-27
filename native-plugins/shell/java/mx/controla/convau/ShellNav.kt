@@ -251,6 +251,45 @@ object ShellNav {
     }
 
     /**
+     * ═══════════════════════════════════════════════════════════════
+     * LA ÚLTIMA HOJA MANDADA A MOSTRAR, AUNQUE AÚN NO SE HAYA AÑADIDO
+     * ═══════════════════════════════════════════════════════════════
+     * Toda la defensa de mostrarUnaSola se apoyaba en
+     * findFragmentByTag(). Y esa función NO ve una hoja que todavía
+     * está en la cola: show() no añade nada, encola un commit().
+     *
+     * La referencia al objeto sí sirve siempre. ft.add() le asigna su
+     * FragmentManager a la hoja en el mismo instante, de forma
+     * síncrona, así que dismissAllowingStateLoss() funciona incluso
+     * sobre una hoja que aún no ha llegado a existir en pantalla.
+     *
+     * Débil a propósito: esto no retiene una hoja muerta.
+     */
+    private val ultimaHojaPorEtiqueta =
+        HashMap<String, java.lang.ref.WeakReference<androidx.fragment.app.DialogFragment>>()
+
+    private fun ultimaHoja(etiqueta: String): androidx.fragment.app.DialogFragment? =
+        ultimaHojaPorEtiqueta[etiqueta]?.get()
+
+    private fun recordarHoja(etiqueta: String, hoja: androidx.fragment.app.DialogFragment) {
+        ultimaHojaPorEtiqueta[etiqueta] = java.lang.ref.WeakReference(hoja)
+    }
+
+    /**
+     * Ejecuta AHORA lo que ese gestor de fragmentos tenga encolado.
+     *
+     * Lanza si ya hay una transacción en curso y lanza si se llama
+     * fuera del hilo principal. En los dos casos se sigue igual —era lo
+     * que se hacía antes— pero queda anotado, que es la diferencia
+     * entre depurar esto en una tarde o en cinco entregas.
+     */
+    private fun vaciarCola(fm: androidx.fragment.app.FragmentManager) {
+        if (fm.isDestroyed) return
+        try { fm.executePendingTransactions() }
+        catch (err: Throwable) { Traza.anota("ShellNav.vaciarCola", err) }
+    }
+
+    /**
      * Devuelve si la hoja SE MOSTRÓ DE VERDAD.
      *
      * Antes esto era `Unit` y salía por un `return` mudo cuando el
@@ -271,85 +310,104 @@ object ShellNav {
     ): Boolean {
         if (fm.isStateSaved || fm.isDestroyed) return false
 
+        // ═══════════════════════════════════════════════════════════
+        // POR QUÉ SALÍAN DOS FICHAS IGUALES, UNA DETRÁS DE LA OTRA
+        // ═══════════════════════════════════════════════════════════
+        //
+        // show() NO añade nada: encola un commit(). Hasta que el hilo
+        // principal ejecuta esa transacción, findFragmentByTag()
+        // devuelve null — y findFragmentByTag era la ÚNICA forma que
+        // tenía esta función de saber que ya había una hoja abierta.
+        //
+        // O sea que toda la defensa de aquí era ciega justo durante el
+        // rato en que hace falta. Dos aperturas seguidas —un doble
+        // toque, o el mismo toque llegando por dos caminos— caían las
+        // dos en ese hueco: ninguna veía a la otra, las dos llamaban a
+        // show(), y salían DOS BottomSheetDialog con la misma etiqueta,
+        // uno encima del otro. Es exactamente la foto de la ficha
+        // duplicada.
+        //
+        // Ni siquiera hace falta que corran en paralelo: basta con que
+        // las dos llamadas lleguen a la cola de mensajes antes de que
+        // corra el commit de la primera, que es lo normal.
+        //
+        // Se cierra por los dos lados:
+        //   1. Vaciar la cola ANTES de mirar (esta función se apoyaba
+        //      en un vaciado que solo ocurría DESPUÉS de encontrar algo
+        //      — y no encontraba nada, así que nunca vaciaba).
+        //   2. Guardar la referencia a la hoja anterior, que sirve
+        //      aunque su transacción no haya corrido.
+        //   3. showNow() al final: ejecuta la transacción en el acto,
+        //      así que la nueva hoja queda registrada ANTES de volver y
+        //      la siguiente llamada sí la ve.
+        //
+        // Los tres exigen el hilo principal — ver la nota de
+        // enPrincipal() en NativeSheetPlugin.kt.
+
+        vaciarCola(fm)
+
         // ═══ SE DESCARTA LA ANTERIOR ESTÉ DONDE ESTÉ ═══
         //
-        // Antes solo se miraba el gestor de fragmentos que llega por
-        // parámetro. Pero cada Activity tiene el SUYO, así que una ficha
-        // abierta sobre otra pantalla quedaba intacta.
+        // Cada Activity tiene su propio FragmentManager, así que una
+        // ficha abierta sobre otra pantalla quedaba intacta.
         //
-        // El caso que lo provocaba: si activityVisible() devuelve null
-        // —la ventana entre que una Activity se destruye y la siguiente
-        // se reanuda— actividadDestino() cae al respaldo, MainActivity. Y
-        // MainActivity está DEBAJO de todo y nunca se cierra, así que esa
-        // ficha se quedaba ahí para siempre. La siguiente vez se miraba
-        // el gestor de Cartera o de Hoy y no se la veía.
-        //
-        // Ahora se recuerda dónde se mostró y se descarta ahí también.
-        // Por eso el problema era solo de las FICHAS: son las únicas que
-        // se abren desde cualquier pantalla.
-        // ═══ FUERA LA GUARDA DE isStateSaved ═══
-        //
-        // La condición era: !previo.isDestroyed && !previo.isStateSaved.
-        // Y ahí estaba el fallo entero: en cuanto una Activity pasa a
-        // segundo plano, su FragmentManager GUARDA ESTADO, así que la
-        // condición fallaba y la ficha de esa pantalla NO se descartaba.
-        //
-        // Abres la ficha en Cartera, vas a Hoy, abres otra: la de Cartera
-        // se queda. Tercera pantalla, tercera ficha.
-        //
-        // Y la función que se llama justo debajo es
+        // Y fuera la guarda de isStateSaved que había aquí: en cuanto
+        // una Activity pasa a segundo plano su FragmentManager guarda
+        // estado, así que la condición fallaba y esa hoja NO se
+        // descartaba. Abres la ficha en Cartera, vas a Hoy, abres otra:
+        // la de Cartera se queda. La función que se llama es
         // dismissAllowingStateLoss(), hecha EXACTAMENTE para funcionar
-        // con el estado ya guardado. La guarda la bloqueaba sin motivo.
+        // con el estado ya guardado.
         for (previo in gestoresDe(etiqueta)) {
             if (previo === fm) continue
-            (previo.findFragmentByTag(etiqueta) as? androidx.fragment.app.DialogFragment)
-                ?.let { vieja ->
-                    if (vieja.isAdded) {
-                        try { vieja.dismissAllowingStateLoss() } catch (err: Throwable) { Traza.anota("ShellNav.mostrarUnaSola", err) }
-                    }
-                }
-        }
-
-        var habiaPrevia = false
-        (fm.findFragmentByTag(etiqueta) as? androidx.fragment.app.DialogFragment)
-            ?.let { previa ->
-                if (previa.isAdded) {
-                    habiaPrevia = true
-                    try { previa.dismissAllowingStateLoss() } catch (err: Throwable) { Traza.anota("ShellNav.mostrarUnaSola", err) }
-                }
+            vaciarCola(previo)
+            // Nombrada y no encadenada: una línea que empieza con "("
+            // detrás de una llamada se puede leer como invocarla.
+            val vieja = previo.findFragmentByTag(etiqueta) as? androidx.fragment.app.DialogFragment
+            if (vieja != null && vieja.isAdded) {
+                try { vieja.dismissAllowingStateLoss() } catch (err: Throwable) { Traza.anota("ShellNav.mostrarUnaSola", err) }
             }
-
-        // ═══ dismiss() NO QUITA NADA TODAVÍA ═══
-        //
-        // dismissAllowingStateLoss() solo ENCOLA la transacción: el
-        // fragmento sigue registrado con su etiqueta hasta que el
-        // FragmentManager la ejecuta, y eso pasa en el siguiente ciclo.
-        //
-        // Justo debajo se llamaba a show() con LA MISMA etiqueta. Android
-        // lanza "Fragment already added", el catch devuelve false, y el
-        // resultado en la calle es exactamente el que se ve: la hoja
-        // vieja se queda pegada al fondo y la nueva no abre. Y como el
-        // que llama solo enseña un aviso, no hay forma de salir más que
-        // cerrar la app entera.
-        //
-        // executePendingTransactions() vacía la cola AHORA. Va envuelto
-        // porque lanza si ya hay una transacción en curso — en ese caso
-        // se sigue igual, que es lo que se hacía antes.
-        // Solo se vacía si de verdad hace falta: executePendingTransactions
-        // es una descarga SÍNCRONA de toda la cola del FragmentManager y
-        // cuesta. Si tras el dismiss la etiqueta ya quedó libre, no se
-        // toca nada.
-        if (habiaPrevia && fm.findFragmentByTag(etiqueta) != null) {
-            try { fm.executePendingTransactions() } catch (err: Throwable) { Traza.anota("ShellNav.vaciarCola", err) }
+            vaciarCola(previo)
         }
+
+        // La anterior POR REFERENCIA, no por etiqueta: es la única que
+        // caza una hoja mandada a mostrar hace un instante y todavía en
+        // la cola. dismissAllowingStateLoss() sobre una hoja ya
+        // descartada no hace nada (mDismissed la corta), así que esto
+        // es seguro llamarlo siempre.
+        val anterior = ultimaHoja(etiqueta)
+        if (anterior != null && anterior !== hoja) {
+            try { anterior.dismissAllowingStateLoss() } catch (err: Throwable) { Traza.anota("ShellNav.mostrarUnaSola.ref", err) }
+        }
+
+        val previa = fm.findFragmentByTag(etiqueta) as? androidx.fragment.app.DialogFragment
+        if (previa != null && previa.isAdded) {
+            try { previa.dismissAllowingStateLoss() } catch (err: Throwable) { Traza.anota("ShellNav.mostrarUnaSola", err) }
+        }
+
+        // dismiss() tampoco quita nada todavía: encola. Se vacía para
+        // que la etiqueta quede libre AHORA y no en el siguiente ciclo,
+        // que es cuando show() reventaría con "Fragment already added".
+        if (fm.findFragmentByTag(etiqueta) != null) vaciarCola(fm)
 
         return try {
-            // Aunque se haya vaciado la cola, se comprueba otra vez: si
-            // por lo que sea la anterior sigue ahí, mostrar con la misma
-            // etiqueta reventaría igual.
             if (fm.findFragmentByTag(etiqueta) != null) return false
-            hoja.show(fm, etiqueta)
+            // showNow() en vez de show(): ejecuta la transacción en el
+            // acto en vez de encolarla. Es lo que cierra la ventana por
+            // la que entraban las hojas dobles.
+            //
+            // Puede lanzar si se llama desde dentro de otra transacción
+            // o fuera del hilo principal. En ese caso se cae a show(),
+            // que es literalmente lo que había antes: peor, pero no
+            // peor que ayer.
+            try {
+                hoja.showNow(fm, etiqueta)
+            } catch (err: Throwable) {
+                Traza.anota("ShellNav.mostrarUnaSola.showNow", err)
+                hoja.show(fm, etiqueta)
+            }
             recordarGestor(etiqueta, fm)
+            recordarHoja(etiqueta, hoja)
             true
         } catch (err: Throwable) {
             Traza.anota("ShellNav.mostrarUnaSola.show", err)
@@ -375,6 +433,21 @@ object ShellNav {
      */
     fun descartarHoja(etiqueta: String, fmActual: androidx.fragment.app.FragmentManager?): Boolean {
         var cerrada = false
+
+        // Primero por REFERENCIA. Si la hoja se mandó a mostrar hace un
+        // instante y su transacción sigue en la cola, no está registrada
+        // con su etiqueta en ningún sitio y el barrido de abajo no la
+        // encuentra: se quedaba abierta detrás de todo justo después de
+        // pedir cerrarla.
+        val pendiente = ultimaHoja(etiqueta)
+        if (pendiente != null) {
+            try {
+                pendiente.dismissAllowingStateLoss()
+                cerrada = true
+            } catch (err: Throwable) { Traza.anota("ShellNav.descartarHoja.ref", err) }
+        }
+        ultimaHojaPorEtiqueta.remove(etiqueta)
+
         val candidatos = listOfNotNull(fmActual) + gestoresDe(etiqueta)
         for (fm in candidatos.distinct()) {
             if (fm.isDestroyed) continue

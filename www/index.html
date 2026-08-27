@@ -5441,6 +5441,10 @@ function _domicilioEsCoordenadas(txt){
  */
 let _turnoFicha = 0;
 
+/** Último cliente pedido a la hoja nativa, y cuándo. Ver openModal(). */
+let _ultimaFichaK = '';
+let _ultimaFichaT = 0;
+
 window.openModal=async function(k){
   const c=DB[k]; if(!c) return;
   window._mk=k;
@@ -5566,6 +5570,27 @@ window.openModal=async function(k){
       // Si mientras se traían las fotos el gestor tocó otro cliente,
       // esta hoja ya no es la que quiere ver.
       if (miTurno !== _turnoFicha) return;
+
+      // ═══ UN TOQUE DOBLE NO SON DOS FICHAS ═══
+      //
+      // El turno de arriba evita que una ficha VIEJA se abra encima de
+      // una nueva. Lo que no evita es que el MISMO cliente se pida dos
+      // veces: los dos toques toman turno, los dos son "el último"
+      // cuando les llega el momento, y los dos llaman a la hoja nativa.
+      //
+      // Kotlin ya no apila por esto (ver ShellNav.mostrarUnaSola), pero
+      // la segunda llamada cierra y vuelve a abrir la hoja: parpadea y
+      // se pierde la pestaña en la que estaba. Medio segundo de memoria
+      // lo quita.
+      //
+      // Solo frena al MISMO cliente y solo dentro de esa ventana: otro
+      // cliente abre siempre, y el mismo también en cuanto pasa. Un
+      // guardián que pueda dejar la ficha sin abrir no vale lo que
+      // ahorra.
+      const _ahora = Date.now();
+      if (k === _ultimaFichaK && (_ahora - _ultimaFichaT) < 600) return;
+      _ultimaFichaK = k; _ultimaFichaT = _ahora;
+
       await NS.mostrarCliente(datosFicha);
       return;
     } catch (e) {

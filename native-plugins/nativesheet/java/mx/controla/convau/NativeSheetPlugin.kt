@@ -103,8 +103,57 @@ class NativeSheetPlugin : Plugin() {
                else null
     }
 
+    /**
+     * ═══════════════════════════════════════════════════════════════
+     * ESTO TIENE QUE CORRER EN EL HILO PRINCIPAL
+     * ═══════════════════════════════════════════════════════════════
+     *
+     * Un método de plugin de Capacitor NO llega en el hilo principal.
+     * La entrada desde JS es un @JavascriptInterface, y el WebView
+     * invoca esos métodos en un hilo propio ("JavaBridge"); Capacitor
+     * los reenvía además a su propio HandlerThread. En ningún punto de
+     * ese camino se pasa por el hilo de la interfaz.
+     *
+     * El resto de los plugins de este proyecto ya lo daba por sabido y
+     * envolvía su trabajo en runOnUiThread —ShellPlugin, CampanaPlugin,
+     * AjustesSheetPlugin—. Éste, que es justo el que abre las fichas,
+     * era el único que tocaba el FragmentManager a pelo.
+     *
+     * Dos consecuencias, y las dos se veían en la calle:
+     *
+     *   · executePendingTransactions() LANZA fuera del hilo principal.
+     *     Iba dentro de un try/catch que solo anota, así que la cola
+     *     nunca se vaciaba y toda la defensa por etiqueta de
+     *     mostrarUnaSola quedaba ciega. Cinco correcciones seguidas
+     *     sobre esa defensa no podían funcionar.
+     *
+     *   · show() solo encola. Dos llamadas seguidas corrían las dos
+     *     antes de que el hilo principal ejecutara ninguna: ninguna
+     *     veía a la otra y salían DOS fichas iguales, una detrás de la
+     *     otra.
+     *
+     * Si ya viniéramos en el principal, esto se ejecuta en línea y no
+     * cuesta nada. Nunca es peor.
+     */
+    private fun enPrincipal(bloque: () -> Unit) {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            bloque()
+        } else {
+            // Se anota UNA VEZ por hilo distinto (Traza cuenta las
+            // repeticiones, no las acumula). Es la prueba en el propio
+            // teléfono de en qué hilo entrega Capacitor: se lee desde
+            // Ajustes, sin cable ni computadora.
+            Traza.anota("NativeSheet.hilo", Thread.currentThread().name)
+            android.os.Handler(android.os.Looper.getMainLooper()).post { bloque() }
+        }
+    }
+
     @PluginMethod
     fun mostrarCliente(call: PluginCall) {
+        enPrincipal { mostrarClienteEnPrincipal(call) }
+    }
+
+    private fun mostrarClienteEnPrincipal(call: PluginCall) {
         val act = actividadDestino()
         if (act !is FragmentActivity) {
             call.reject("No se pudo abrir la hoja nativa: actividad no compatible.")
@@ -259,6 +308,10 @@ class NativeSheetPlugin : Plugin() {
      */
     @PluginMethod
     fun traerAlFrente(call: PluginCall) {
+        enPrincipal { traerAlFrenteEnPrincipal(call) }
+    }
+
+    private fun traerAlFrenteEnPrincipal(call: PluginCall) {
         val act = activity
         if (act == null) {
             call.reject("No hay Activity para traer al frente.")
@@ -276,6 +329,10 @@ class NativeSheetPlugin : Plugin() {
 
     @PluginMethod
     fun cerrarCliente(call: PluginCall) {
+        enPrincipal { cerrarClienteEnPrincipal(call) }
+    }
+
+    private fun cerrarClienteEnPrincipal(call: PluginCall) {
         // Se busca DONDE SEA, no solo en la actividad de destino. La
         // ficha se abre desde Hoy, desde Cartera y desde el buscador, y
         // buscarla en una sola dejaba abiertas las demás.
@@ -297,6 +354,10 @@ class NativeSheetPlugin : Plugin() {
      */
     @PluginMethod
     fun mostrarNuevoCliente(call: PluginCall) {
+        enPrincipal { mostrarNuevoClienteEnPrincipal(call) }
+    }
+
+    private fun mostrarNuevoClienteEnPrincipal(call: PluginCall) {
         val act = actividadDestino()
         if (act !is FragmentActivity) {
             call.reject("No se pudo abrir el formulario nativo: actividad no compatible.")
@@ -396,6 +457,10 @@ class NativeSheetPlugin : Plugin() {
      */
     @PluginMethod
     fun mostrarEditarCliente(call: PluginCall) {
+        enPrincipal { mostrarEditarClienteEnPrincipal(call) }
+    }
+
+    private fun mostrarEditarClienteEnPrincipal(call: PluginCall) {
         val act = actividadDestino()
         if (act !is FragmentActivity) {
             call.reject("No se pudo abrir el editor nativo: actividad no compatible.")
@@ -479,6 +544,10 @@ class NativeSheetPlugin : Plugin() {
      */
     @PluginMethod
     fun mostrarDuplicados(call: PluginCall) {
+        enPrincipal { mostrarDuplicadosEnPrincipal(call) }
+    }
+
+    private fun mostrarDuplicadosEnPrincipal(call: PluginCall) {
         val act = actividadDestino()
         if (act !is FragmentActivity) {
             call.reject("No se pudo mostrar el aviso de duplicados: actividad no compatible.")
