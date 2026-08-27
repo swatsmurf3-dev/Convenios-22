@@ -1,7 +1,10 @@
 package mx.controla.convau
 
+import android.Manifest
+import android.content.ClipData
 import android.content.DialogInterface
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
@@ -30,6 +33,7 @@ import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
 import com.google.android.material.bottomsheet.BottomSheetBehavior
@@ -800,6 +804,11 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
 
     private lateinit var lanzadorCamara: ActivityResultLauncher<Intent>
 
+    // Se registra igual que el de la cámara y por el mismo motivo:
+    // registerForActivityResult FUERA de onCreate lanza
+    // IllegalStateException, y es de los errores que solo aparecen al
+    // usarlo — o sea, en la calle.
+    private lateinit var lanzadorPermisoCamara: ActivityResultLauncher<String>
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         // ── LA FOTO SOBREVIVE A LA RECREACIÓN ─────────────────────────
@@ -834,6 +843,26 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         // El lanzador se registra en onCreate y NUNCA después: registrarlo
         // más tarde lanza IllegalStateException, y es de los errores que
         // solo aparecen al usarlo.
+        lanzadorPermisoCamara = registerForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { concedido ->
+            val cb = alTenerFoto
+            alTenerFoto = null
+            if (cb == null) {
+                // La hoja se recreó mientras el diálogo del sistema estaba
+                // al frente. No se puede continuar solo, pero tampoco se
+                // deja al gestor mirando una pantalla que no reaccionó.
+                decirEscaneo(
+                    if (concedido) "✅ Permiso de cámara concedido. Toca escanear otra vez."
+                    else "❌ Sin permiso de cámara no se puede escanear.",
+                    tambienSnackbar = true
+                )
+                return@registerForActivityResult
+            }
+            if (concedido) lanzarCamaraConPermiso(cb)
+            else cb.invoke(null, "sin_permiso_camara")
+        }
+
         lanzadorCamara = registerForActivityResult(
             ActivityResultContracts.StartActivityForResult()
         ) { resultado ->
@@ -1056,6 +1085,35 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
      * La lanza este fragmento, cuyo contexto sí es el de encima.
      */
     private fun dispararFotoNativa(callback: (dataUrl: String?, error: String?) -> Unit) {
+        // ═══ EL PERMISO QUE NADIE PEDÍA ══════════════════════════════
+        //
+        // El manifest DECLARA android.permission.CAMERA (lo pone el CI).
+        // Y la documentación de MediaStore es explícita: si una app
+        // declara CAMERA y ese permiso NO está concedido, usar
+        // ACTION_IMAGE_CAPTURE falla. En unos equipos lanza
+        // SecurityException; en otros —y es lo que se ve aquí— la cámara
+        // ABRE con normalidad, deja tomar la foto, y al volver devuelve
+        // RESULT_CANCELED sin haber escrito un solo byte.
+        //
+        // Esta hoja nunca lo pidió. El flujo viejo lo hacía desde JS con
+        // el plugin de Capacitor, pero al bajar la cámara a Kotlin esa
+        // parte se quedó atrás: mensajeErrorFoto() todavía tiene una
+        // rama "sin_permiso_camara" que ningún camino podía producir.
+        //
+        // Concuerda con lo medido: código 0 y archivo de 0 bytes.
+        val permiso = ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.CAMERA)
+        if (permiso != PackageManager.PERMISSION_GRANTED) {
+            // Se guarda el destino y se pide. Si lo conceden, se relanza
+            // solo; si no, se dice — nunca en silencio.
+            alTenerFoto = callback
+            lanzadorPermisoCamara.launch(Manifest.permission.CAMERA)
+            return
+        }
+        lanzarCamaraConPermiso(callback)
+    }
+
+    /** Lanza de verdad, ya con el permiso en la mano. */
+    private fun lanzarCamaraConPermiso(callback: (dataUrl: String?, error: String?) -> Unit) {
         try {
             val carpeta = File(requireContext().cacheDir, "camara").apply { mkdirs() }
             val archivo = File(carpeta, "pax_${System.currentTimeMillis()}.jpg")
@@ -1064,9 +1122,17 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
             )
             val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
                 putExtra(MediaStore.EXTRA_OUTPUT, uri)
-                // Sin este permiso la app de cámara no puede escribir en el
-                // destino y devuelve RESULT_CANCELED sin explicar nada.
+                // ── EL FLAG SOLO APLICA A LO QUE VE EL SISTEMA ────────
+                // FLAG_GRANT_WRITE_URI_PERMISSION cubre el dato del
+                // Intent y su ClipData, no lo que va suelto en un extra.
+                // Android normalmente copia EXTRA_OUTPUT al ClipData él
+                // solo al lanzar, pero solo si el ClipData viene vacío y
+                // los extras no se han empaquetado todavía. Ponerlo a
+                // mano quita esa condición de en medio: cuesta una línea
+                // y elimina una variable de la investigación.
+                clipData = ClipData.newRawUri("", uri)
                 addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             if (intent.resolveActivity(requireContext().packageManager) == null) {
                 callback(null, "no hay app de cámara")
@@ -1171,14 +1237,25 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
      */
     private fun mensajeErrorFoto(error: String?): String {
         val e = error ?: ""
+        if (e == "sin_permiso_camara") {
+            return "Falta el permiso de cámara. Ve a Ajustes → Aplicaciones → Convenios → Permisos."
+        }
         if (e.startsWith("sinfoto:")) {
             val partes = e.split(":")
             val codigo = partes.getOrNull(1) ?: "?"
-            return if (codigo == "0") "Se canceló la foto."
-                   else "La cámara volvió sin guardar nada (código $codigo). Vuelve a intentar."
+            // ── EL DATO QUE FALTABA PARA NO ADIVINAR OTRA VEZ ─────────
+            // Si vuelve a cancelar CON el permiso concedido, entonces no
+            // es el permiso: es la app de cámara del teléfono, que no
+            // escribe en un content:// ajeno. Y eso ya se arregla en
+            // otro sitio. Sin este dato harían falta dos ciclos más.
+            val permiso = try {
+                if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.CAMERA)
+                    == PackageManager.PERMISSION_GRANTED) "permiso sí" else "permiso NO"
+            } catch (e2: Throwable) { "permiso ?" }
+            return if (codigo == "0") "Se canceló la foto. (código 0 · $permiso)"
+                   else "La cámara volvió sin guardar nada (código $codigo · $permiso). Vuelve a intentar."
         }
         return when {
-            e == "sin_permiso_camara" -> "Falta el permiso de cámara. Ve a Ajustes → Permisos."
             e == "tardó demasiado" -> "Tardó demasiado. Intenta de nuevo."
             e.isBlank() -> "No se pudo tomar la foto."
             else -> "No se pudo tomar la foto: $e"

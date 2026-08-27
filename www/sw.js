@@ -1,4 +1,4 @@
-const CACHE = 'convau-v287-camara';
+const CACHE = 'convau-v288-permiso';
 // OJO: cache.addAll() es ATÓMICO. Si UN solo recurso devuelve 404, rechaza toda la promesa,
 // el service worker NO se instala y, sin service worker, Chrome no ofrece "Instalar aplicación"
 // sino solo "Agregar a pantalla de inicio" (un acceso directo).
