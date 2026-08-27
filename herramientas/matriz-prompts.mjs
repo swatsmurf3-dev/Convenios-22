@@ -17,9 +17,10 @@
 
 import {
   SITUACIONES_V2, OBJETIVOS_V2, PRESIONES_V2, EXTENSIONES_V2,
+  resolverSituacionV2,
   EXTENSIONES_IA, SOLUCIONES_IA, TONOS_IA, ETAPAS_IA,
 } from '../www/ia-nucleo.js';
-import { ESCENAS_DIR2, RESULTADOS_DIR2, RELACIONES_DIR2 } from '../www/ia-nucleo-dir.js';
+import { RELACIONES_DIR2 } from '../www/ia-nucleo-dir.js';
 import { RESPUESTAS_NEG2, EXTENSIONES_NEGOCIACION_IA } from '../www/ia-nucleo-neg.js';
 import {
   armarCobranza, armarNegociacion, armarDirecto, armarSms, armarLegal,
@@ -168,7 +169,7 @@ for (const sit of SITUACIONES_V2)
     if (VER) continue;
     const r = armarCobranza({
       cliente: CLIENTE_RUTA,
-      opciones: { variante: 'v2', etapa: sit.v, objetivo: 'responder', tono: 'media', extension: ex.v, incluirMonto: false, perfil: null, nombreGestor: 'Ubaldo', firmaTel: 'Tel. 834' },
+      opciones: { variante: 'v2', etapa: sit.v, objetivo: 'salida', tono: 'media', extension: ex.v, incluirMonto: false, perfil: null, nombreGestor: 'Ubaldo', firmaTel: 'Tel. 834' },
       memoria: {},
     });
     revisar(caso, r.systemPrompt, r.userPrompt, { sinCifras: true });
@@ -195,8 +196,13 @@ for (const chip of RESPUESTAS_NEG2)
 
 // ── 3. DIRECTOS
 let nDir = 0;
-for (const esc of ESCENAS_DIR2)
-  for (const res of RESULTADOS_DIR2)
+// Las MISMAS situaciones y objetivos que la ficha: desde v253 el número
+// libre pasa por el motor unificado, y auditar ESCENAS_DIR2/RESULTADOS_DIR2
+// era auditar tablas que la app ya no lee — 324 combinaciones de un motor
+// que no corre. Los objetivos salen del árbitro, así que no se prueban
+// combinaciones que la pantalla no puede producir.
+for (const esc of SITUACIONES_V2)
+  for (const res of resolverSituacionV2({ etapa: esc.v }).objetivosDisponibles)
     for (const pr of PRESIONES_V2)
       for (const ex of EXTENSIONES_IA)
         for (const rel of RELACIONES_DIR2) {

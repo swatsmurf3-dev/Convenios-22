@@ -42,7 +42,7 @@
 import {
   SITUACIONES_V2, OBJETIVOS_V2, PRESIONES_V2, SOLUCIONES_IA, EXTENSIONES_IA,
   EXTENSIONES_V2,
-  resolverSituacionV2, SIN_CONSECUENCIAS_V2, MODELOS_REDACCION,
+  resolverSituacionV2, extensionDeV2, SIN_CONSECUENCIAS_V2, MODELOS_REDACCION,
   construirSystemPromptV2IA, construirBloqueAcuerdoIA, construirBloqueDatosIA, calcularSaldoConvenioIA,
   APERTURAS_ESTILO_NEG, CIERRES_ESTILO_NEG, estiloAleatorioIA, bloqueHoyIA,
   ETAPAS_IA, TONOS_IA, obtenerEjemploFewShotIA, obtenerArgumentosIA,
@@ -149,9 +149,16 @@ export function armarCobranza(entrada) {
   // el teléfono. Cada variante tiene su propio catálogo de extensiones.
   const lineas = Number(o.lineas) > 0 ? Math.round(Number(o.lineas)) : 0;
   const catExt = variante === 'v2' ? EXTENSIONES_V2 : EXTENSIONES_IA;   // 'libre' comparte catálogo con 'ficha'
-  const extPorDefecto = variante === 'v2' ? EXTENSIONES_V2[1] : null;
-  const extPedida = variante === 'v2' ? arb.extensionEf : o.extension;
-  const ext = catExt.find(x => x.v === extPedida) || extPorDefecto;
+  const extPorDefecto = variante === 'v2' ? EXTENSIONES_V2[1] : EXTENSIONES_IA[1];
+  // ── EL PISO DE EXTENSIÓN NO SE APLICABA FUERA DE 'v2' ────────────
+  // `arb.extensionEf` solo se usaba en la variante 'v2'. 'ficha' y 'libre'
+  // —las DOS que manda la pantalla nativa— pasaban la extensión cruda, así
+  // que Notificación formal + Corto seguía saliendo corta por este camino
+  // aunque el árbitro ya hubiera dicho 'largo'.
+  //
+  // extensionDeV2 hace la traducción entre los dos nombres del mismo
+  // escalón: el árbitro habla en 'largo' y EXTENSIONES_IA en 'detallado'.
+  const ext = extensionDeV2(catExt, arb.extensionEf) || extPorDefecto;
   const extensionInstr = lineas
     ? `El mensaje debe tener exactamente ${lineas} línea${lineas === 1 ? '' : 's'} (ni más ni menos).`
     : `El mensaje debe tener ${ext ? ext.instr : '4 a 6 líneas'}.`;
@@ -241,6 +248,11 @@ export function armarCobranza(entrada) {
     bloqueConsecuencias,
     bloqueAvance: obtenerBloqueAvanceIA(cliente, incluirMonto),
     bloqueNoRepetir: String(mem.noRepetir || ''),
+    // La memoria del cliente viaja en `memoria`: el servidor no tiene
+    // localStorage y no puede saber qué se le escribió antes a esta persona.
+    // Si no llegan —APK viejo—, degradan a vacío y el prompt sale como salía.
+    bloqueMisMensajes: String(mem.misMensajes || ''),
+    palancasGastadas: Array.isArray(mem.palancasGastadas) ? mem.palancasGastadas : [],
     bloqueContexto,
     bloqueAcuerdo,
     bloqueVariedad: String(mem.variedad || ''),
@@ -255,7 +267,12 @@ export function armarCobranza(entrada) {
     String(o.nombreGestor || ''), incluirMonto, atraso, unidadAtraso
   );
 
-  return { systemPrompt, userPrompt };
+  // Las palancas que ESTE prompt acabó usando. El teléfono las guarda como
+  // gastadas para que la siguiente vuelta se apoye en otras: sin devolverlas,
+  // la rotación solo tendría memoria cuando el servidor falla y contesta el
+  // respaldo, que es al revés de como se usa.
+  return { systemPrompt, userPrompt,
+           palancas: construirSystemPromptV2IA.ultimasPalancas || [] };
 }
 
 
@@ -510,7 +527,9 @@ export function armarSms(entrada) {
     // recibiendo el ejemplo corto, que es justo lo que se creía haber
     // corregido. La instrucción de longitud sí llegaba; el patrón de
     // referencia no.
-    bloqueFewShot: obtenerEjemploFewShotIA(o.etapa, _extPedida === 'detallado'),
+    // Con extensionInstr el ejemplo cae dentro del rango pedido. Sin él se
+    // sorteaba a ciegas y podía enseñar siete párrafos para un mensaje de dos.
+    bloqueFewShot: obtenerEjemploFewShotIA(o.etapa, _extPedida === 'detallado', `El mensaje debe tener ${ext.instr}.`),
   });
 
   const userPrompt = construirBloqueDatosIA(

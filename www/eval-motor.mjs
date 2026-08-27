@@ -112,7 +112,7 @@ const COMBOS = [
   { etapa:'seguimiento',  objetivo:'abono',        tono:'firme',    monto:true,  extension:'normal'    },
   { etapa:'seguimiento',  objetivo:'plan',         tono:'empatico', monto:true,  extension:'detallado' },
   { etapa:'notificacion', objetivo:'auto',         tono:'formal',   monto:false, extension:'corto'     },
-  { etapa:'ultima',       objetivo:'liquidacion',  tono:'firme',    monto:true,  extension:'normal'    },
+  { etapa:'notificacion', objetivo:'liquidacion',  tono:'firme',    monto:true,  extension:'corto'     },   // v297: era 'ultima'; sirve además para ver el piso de extension
   { etapa:'seguimiento',  objetivo:'reestructura', tono:'cercano',  monto:false, extension:'normal'    },
 ];
 

@@ -7667,12 +7667,16 @@ function _msgCampos(){
       // Ahora sale de las MISMAS tablas que 'cliente:cobrar'. Idénticos
       // controles, idénticas etiquetas, idéntico orden: si los dos se
       // ven iguales es porque los dos son el mismo motor.
-      const ol = window._iaOpcionesCobrar ? window._iaOpcionesCobrar() : null;
+      // Su propia situación, no la de la ficha: los objetivos que veta
+      // "No sé si ya pagó" son distintos de los que veta la situación
+      // que la ficha tenga puesta en ese momento.
+      const ol = window._iaOpcionesCobrar ? window._iaOpcionesCobrar(_msgLibre.etapa) : null;
       const opL = (k)=> ol ? ol.opciones[k] : null;
       const vaL = (k)=> ol ? ol.valores[k] : '';
 
       add(_msgCampoChipsTabla('etapa','Situación', opL('etapa'), _msgLibre.etapa));
-      add(_msgCampoChipsTabla('objetivo','Qué quieres lograr', opL('objetivo'), _msgLibre.objetivo));
+      add(_msgCampoChipsTabla('objetivo','Qué quieres lograr', opL('objetivo'),
+          window.iaObjetivoEncajado ? window.iaObjetivoEncajado(_msgLibre.etapa, _msgLibre.objetivo) : _msgLibre.objetivo));
       add(_msgCampoChipsTabla('tono','Presión', opL('tono'), _msgLibre.tono));
       add(_msgCampoChipsTabla('relacion','¿Quién es?', opL('relacion'), _msgLibre.relacion));
 
@@ -7772,7 +7776,13 @@ function _msgAplicar(v){
       // Escribe en V2D, que es de donde LEE el generador. Antes escribía
       // en _dirMotivo/_dirTono, que el generador ignoraba.
       if(v.etapa){    _msgLibre.etapa=v.etapa;       window.v2dSet && window.v2dSet('escena', v.etapa); }
-      if(v.objetivo){ _msgLibre.objetivo=v.objetivo; window.v2dSet && window.v2dSet('resultado', v.objetivo); }
+      if(v.objetivo){ _msgLibre.objetivo=v.objetivo; }
+      // El reencaje va DESPUÉS de escribir los dos, y siempre: cambiar de
+      // situación puede invalidar un objetivo que ya estaba puesto, y ese
+      // evento no trae la clave `objetivo`.
+      if(window.iaObjetivoEncajado)
+        _msgLibre.objetivo = window.iaObjetivoEncajado(_msgLibre.etapa, _msgLibre.objetivo);
+      window.v2dSet && window.v2dSet('resultado', _msgLibre.objetivo);
       if(v.tono){     _msgLibre.tono=v.tono;         window.v2dSet && window.v2dSet('presion', v.tono); }
       if(v.relacion){ _msgLibre.relacion=v.relacion; window.v2dSet && window.v2dSet('relacion', v.relacion); }
       if(v.solucion){ _msgLibre.solucion=v.solucion; window.setDirSolucion && window.setDirSolucion(v.solucion); }

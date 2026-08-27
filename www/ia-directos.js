@@ -91,7 +91,7 @@ import {
 // servidor lo importa igual que el teléfono. Aquí queda solo lo que
 // necesita navegador — los chips, el escaneo por foto y el envío.
 import {
-  ESCENAS_DIR2, RESULTADOS_DIR2, RELACIONES_DIR2,
+  RELACIONES_DIR2,
   MOTIVOS_DIR, ANGULOS_DIR, obtenerAnguloDir,
   ALTERNATIVAS_DIR, obtenerAlternativaDir, OBJECIONES_DIR,
   obtenerObjecionesDir, BENEFICIOS_DIR, obtenerBeneficiosDir,
@@ -102,7 +102,8 @@ import {
   facilitarRespuestaDirV2, CONTRAEJEMPLO_DIR_V2, construirSystemPromptDirV2,
   ESQUELETOS_DIR, BLOQUE_AVAL_DIR, construirBloqueDatosNegDir,
 } from './ia-nucleo-dir.js';
-import { construirSystemPromptV2IA, resolverSituacionV2, OBJETIVOS_V2, SIN_CONSECUENCIAS_V2 } from './ia-nucleo.js';
+import { construirSystemPromptV2IA, resolverSituacionV2, extensionDeV2,
+         OBJETIVOS_V2, SITUACIONES_UNIFICADAS_V2, SIN_CONSECUENCIAS_V2 } from './ia-nucleo.js';
 import { aislarContenidoNoConfiable } from './ia-guardrail.js';
 import { renderPanelNeg2, construirSystemPromptNegV2, construirBloqueExcusaNegociacionIA,
          construirBloqueAlternativasNegociacionIA, obtenerEjemploFewShotNegociacionIA,
@@ -713,15 +714,22 @@ function renderPanelDir2(){
   try{
   const cont=document.getElementById('dir2-panel'); if(!cont) return;
   cont.innerHTML =
-    _v2Lbl('¿Qué está pasando? (la escena)')+`<div style="display:flex;flex-wrap:wrap;gap:6px">${ESCENAS_DIR2.map(o=>`<button type="button" class="ia-tono-chip${o.v===V2D.escena?' active':''}" onclick="window.v2dSet('escena','${o.v}')">${o.l}</button>`).join('')}</div>`+
-    _v2Lbl('¿Qué buscas con este mensaje?')+`<div style="display:flex;flex-wrap:wrap;gap:6px">${RESULTADOS_DIR2.map(o=>`<button type="button" class="ia-tono-chip${o.v===V2D.resultado?' active':''}" onclick="window.v2dSet('resultado','${o.v}')">${o.l}</button>`).join('')}</div>`+
+    _v2Lbl('¿Qué está pasando?')+`<div style="display:flex;flex-wrap:wrap;gap:6px">${SITUACIONES_UNIFICADAS_V2.map(o=>`<button type="button" class="ia-tono-chip${o.v===V2D.escena?' active':''}" onclick="window.v2dSet('escena','${o.v}')">${o.l}</button>`).join('')}</div>`+
+    _v2Lbl('¿Qué buscas con este mensaje?')+`<div style="display:flex;flex-wrap:wrap;gap:6px">${(resolverSituacionV2({etapa:V2D.escena}).objetivosDisponibles).map(o=>`<button type="button" class="ia-tono-chip${o.v===V2D.resultado?' active':''}" onclick="window.v2dSet('resultado','${o.v}')">${o.l}</button>`).join('')}</div>`+
     _v2Lbl('¿Quién es?')+`<div style="display:flex;flex-wrap:wrap;gap:6px">${RELACIONES_DIR2.map(o=>`<button type="button" class="ia-tono-chip${o.v===V2D.relacion?' active':''}" onclick="window.v2dSet('relacion','${o.v}')">${o.l}</button>`).join('')}</div>`+
     _v2Lbl('Presión')+`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${PRESIONES_V2.map(o=>`<button type="button" class="ia-tono-chip${o.v===V2D.presion?' active':''}" onclick="window.v2dSet('presion','${o.v}')">${o.l}</button>`).join('')}</div>`+
     `<div style="font-size:11px;color:var(--muted);margin-bottom:8px">Panel v2 · diseño nuevo: la ESCENA reemplaza al motivo, el RESULTADO define el cierre, y la presión decide tono y advertencias. De arriba solo se usan: nombre, teléfono, monto/semanas (PAX), detalle y extensión.</div>`;
   camposRestaurar();   // el panel se re-pinta a cada chip; sin esto se pierde lo tecleado arriba
   }catch(e){ console.error('[ConvAU renderPanelDir2]', e); }
 }
-window.v2dSet = function(k,v){ V2D[k]=v; renderPanelDir2(); };
+window.v2dSet = function(k,v){
+  V2D[k]=v;
+  // Cambiar de situación puede invalidar el objetivo puesto: se reencaja
+  // con el mismo árbitro que arma el prompt, o el chip marcado deja de
+  // ser el que se usa.
+  V2D.resultado = resolverSituacionV2({etapa:V2D.escena, objetivo:V2D.resultado}).objetivoEf;
+  renderPanelDir2();
+};
 
 // aplicarPanelUI extendido: el mismo toggle global conmuta los tres paneles.
 // Registrado como extensión (no reasignación directa: en ESM real aplicarPanelUI es un
@@ -831,12 +839,11 @@ window.generarMensajeDirecto = async function(){
   if(!telefono || telefono.replace(/\D/g,'').length<10){ window._iaAvisar('Escribe un teléfono válido (10 dígitos).'); return; }
 
   const btn=document.getElementById('dir-generar-btn');
-  let motivoObj=MOTIVOS_DIR.find(m=>m.v===_dirMotivo) || MOTIVOS_DIR[0];
-  let tonoObj=TONOS_IA.find(t=>t.v===_dirTono) || TONOS_IA[0];
-  let solucionObj=SOLUCIONES_IA.find(s=>s.v===_dirSolucion) || SOLUCIONES_IA[0];
-  // Variante rotativa persuasiva por alternativa (exclusiva de Mensajes Directos). Cae a la
-  // instrucción base de SOLUCIONES_IA si por algún motivo no hay variantes para ese valor.
-  let alternativaInstr = obtenerAlternativaDir(_dirSolucion) || solucionObj.instr;
+  // Aquí se calculaban motivoObj, tonoObj y alternativaInstr. Ninguna
+  // llegaba al prompt desde v253: el constructor unificado recibe _arbD,
+  // _presD y _solD. motivoObj sí llegaba al TURNO DE EJEMPLO, y como venía
+  // de _dirMotivo —que la pantalla nativa no escribe— le enseñaba al modelo
+  // una situación distinta de la que le ordenaba el prompt.
 
   const lineasCustom=campoNum('dir-lineas-custom');
   let extensionInstr;
@@ -876,7 +883,8 @@ window.generarMensajeDirecto = async function(){
   // Munición persuasiva: manejo de objeciones, beneficios reales y técnica de cierre (todo legal).
   const bloqueObjeciones = obtenerObjecionesDir(_iaPanelV2?V2D.resultado:'pago');
   const bloqueBeneficios = obtenerBeneficiosDir(!!bloqueConsecuencias);
-  let bloqueCierre = obtenerCierreDir();
+  // bloqueCierre salía de obtenerCierreDir() y tampoco llegaba: el cierre
+  // lo manda el objetivo, vía _objD.cierre.
   const estiloAperturaD = estiloAleatorioIA(APERTURAS_ESTILO_IA);
   const aperturaV2 = estiloAleatorioIA(APERTURAS_DIR_V2); // forma obligatoria y rotativa, solo v2
   const bloqueVariedadD = bloqueVariedadIA('dir');
@@ -894,30 +902,17 @@ window.generarMensajeDirecto = async function(){
   // registro y tono, pero tiende a clonar también la estructura; esto lo contrarresta).
   const esqueletoDir = ESQUELETOS_DIR[Math.floor(Math.random()*ESQUELETOS_DIR.length)];
 
-  let bloqueDestinatario='';
-  if(_iaPanelV2){
-    // ═ PANEL v2 REAL: la ESCENA reemplaza al motivo, el RESULTADO define el cierre ═
-    const esc=ESCENAS_DIR2.find(x=>x.v===V2D.escena)||ESCENAS_DIR2[0];
-    motivoObj={v:'escena-'+esc.v, l:esc.l, instr:esc.instr};
-    const res=RESULTADOS_DIR2.find(x=>x.v===V2D.resultado)||RESULTADOS_DIR2[0];
-    bloqueCierre=res.cierre;
-    const pres=PRESIONES_V2.find(x=>x.v===V2D.presion)||PRESIONES_V2[1];
-    tonoObj={v:'presion-'+pres.v, l:pres.l, instr:pres.tono};
-    if(V2D.resultado==='pago'){
-      solucionObj=SOLUCIONES_IA.find(x=>x.v==='abono')||solucionObj;
-      alternativaInstr=obtenerAlternativaDir('abono')||solucionObj.instr;
-    } else {
-      // "que conteste" / "agendar": sin oferta central de dinero — el cierre del RESULTADO manda
-      solucionObj=SOLUCIONES_IA[0]; alternativaInstr='';
-    }
-    bloqueConsecuencias = pres.consecOn ? obtenerConsecuenciasIA('seguimiento') : '';
-    const extObjD=EXTENSIONES_IA.find(e=>e.v===_dirExtension);
-    extensionInstr=`El mensaje debe tener ${extObjD?extObjD.instr:'4 a 6 líneas'}.`; // v2 ignora líneas custom (oculto)
-    if(V2D.relacion==='aval'){
-      bloqueDestinatario = BLOQUE_AVAL_DIR;
-    }
-  }
-
+  // ── AQUÍ VIVÍA EL BLOQUE DEL PANEL v2 DE DIRECTOS (v297: retirado) ──
+  // Traducía V2D.escena con ESCENAS_DIR2 y V2D.resultado con
+  // RESULTADOS_DIR2. Desde v253 la pantalla escribe en V2D.escena los
+  // valores de SITUACIONES_V2 ('visita', 'seguimiento', 'notificacion'),
+  // que esa tabla no contiene: el `find` caía SIEMPRE al respaldo
+  // —'Estoy en su puerta y no abren'— y todo lo que calculaba lo pisaba
+  // después el camino unificado de abajo. La única salida que sobrevivía
+  // era motivoObj, y por ahí se colaba al turno de ejemplo.
+  //
+  // `bloqueDestinatario` se calculaba y no se usaba: el bloque del aval
+  // lo pone el constructor a partir de `relacion`.
   // ── v253: UN SOLO MOTOR ────────────────────────────────────────
   // Hasta v252 esto tenía constructor propio (construirSystemPromptDirV2)
   // y vocabulario propio (Motivo/Tono) para el MISMO trabajo que la
@@ -935,30 +930,37 @@ window.generarMensajeDirecto = async function(){
   const _presD = PRESIONES_V2.find(x=>x.v===_arbD.presionEf) || PRESIONES_V2[1];
   const _objD  = OBJETIVOS_V2.find(x=>x.v===_arbD.objetivoEf) || OBJETIVOS_V2[0];
   const _solD  = SOLUCIONES_IA.find(x=>x.v===_dirSolucion) || SOLUCIONES_IA[0];
-  const _extD  = EXTENSIONES_IA.find(x=>x.v===_dirExtension) || EXTENSIONES_IA[1];
+  // La EFECTIVA, no la elegida: la notificación formal declara piso de
+  // extensión y este camino lo ignoraba, igual que lo ignoraba la ficha.
+  const _extD  = extensionDeV2(EXTENSIONES_IA, _arbD.extensionEf) || EXTENSIONES_IA[1];
   const _cuentaD = String(campoTexto('dir-cuenta')||'').trim();
 
   const systemPrompt = construirSystemPromptV2IA({
     etapaObj: _arbD.etapaObj,
     tonoObj: {v:'presion-'+_presD.v, l:_presD.l, instr:_presD.tono},
     solucionObj: _solD,
-    extensionInstr: `El mensaje debe tener ${_extD.instr}.`,
+    extensionInstr: `El mensaje debe tener ${_extD.instr}.`,   // _extD ya sale del árbitro
     horaLimiteLinea: '',
     nombreGestor, firmaTelLinea,
     incluirMonto: montoManual>0,
-    // Sin expediente no hay historial del que sacar perfil de pago.
+    // Sin expediente no hay historial del que sacar perfil de pago, y la
+    // notificación formal lo veta aunque lo hubiera (_arbD.perfilOff).
     perfilPago: null,
     bloqueConsecuencias: _presD.consecOn
       ? obtenerConsecuenciasIA(_arbD.sit.consec || _arbD.sit.v)
       : SIN_CONSECUENCIAS_V2,
     bloqueAvance: '',
     bloqueNoRepetir: bloqueNoRepetirDir,
+    // Se calculaban y se tiraban desde v253: el constructor no tenía
+    // ranura. La clave es el teléfono, que aquí es el único identificador.
+    bloqueMisMensajes: bloqueMisMensajesDir,
+    palancasGastadas: (window.leerPalancasGastadasIA ? window.leerPalancasGastadasIA(_claveHistDir) : []),
     bloqueVariedad: bloqueVariedadD,
     bloqueContexto: detalle
       ? ('[CONTEXTO DE CAMPO] Información que el gestor anotó sobre este caso. Úsala para personalizar; PARAFRASEA, nunca cites textual. Nunca la conviertas en reproche ni en mención de terceros:\n' + aislarContenidoNoConfiable(detalle))
       : '',
     cierreInstr: _objD.cierre,
-    esLargo: _dirExtension==='detallado',
+    esLargo: _arbD.extensionEf==='detallado' || _arbD.extensionEf==='largo',
     relacion: V2D.relacion,
     sinCuenta: !_cuentaD
   });
@@ -967,10 +969,21 @@ window.generarMensajeDirecto = async function(){
   // continúe el patrón. Incluye extensión y alternativa explícitas (igual que los ejemplos) para
   // que esos parámetros manden y no se clonen de un ejemplo. Los datos concretos (nombre, monto,
   // detalle) ya van en el system prompt; aquí solo se resume el caso para anclar la imitación.
-  const extLabelCaso = (lineasCustom && lineasCustom>0) ? `exactamente ${lineasCustom} líneas` : (EXTENSIONES_IA.find(e=>e.v===_dirExtension)||{}).l || 'normal';
+  const extLabelCaso = (lineasCustom && lineasCustom>0) ? `exactamente ${lineasCustom} líneas` : (_extD||{}).l || 'normal';
   const altLabelCaso = (_dirSolucion!=='auto') ? (SOLUCIONES_IA.find(s=>s.v===_dirSolucion)||{}).l : 'automático';
-  const resumenCaso = `Genera el mensaje. (motivo: ${motivoObj.l.replace(/^[^\s]+\s/,'')}; tono ${tonoObj.v}; extensión: ${extLabelCaso}; alternativa: ${String(altLabelCaso).replace(/^[^\s]+\s/,'')}; cliente: ${nombre}${nombreGestor?'; gestor: '+nombreGestor:''})`;
+  // ── EL EJEMPLO Y LA ORDEN TIENEN QUE DECIR LO MISMO ──────────────
+  // Salía de motivoObj/tonoObj, que por el camino por omisión venían de
+  // _dirMotivo y _dirTono — variables que la pantalla nativa no escribe
+  // nunca. El system prompt decía la situación elegida y este turno, en la
+  // misma petición, decía "Estoy en su domicilio; tono formal". Entre lo
+  // que se le dice y lo que se le enseña, el modelo copia lo que se le
+  // enseña: es la misma lección que dejaron los bloques de empatía.
+  //
+  // Ahora sale del árbitro, que es de donde sale el prompt.
+  const resumenCaso = `Genera el mensaje. (situación: ${_arbD.etapaObj.l.replace(/^[^\s]+\s/,'')}; presión: ${_presD.v}; extensión: ${extLabelCaso}; alternativa: ${String(altLabelCaso).replace(/^[^\s]+\s/,'')}; cliente: ${nombre}${nombreGestor?'; gestor: '+nombreGestor:''})`;
   const turnosFewShot = construirTurnosFewShotDir(resumenCaso);
+  if(window.guardarPalancasGastadasIA)
+    window.guardarPalancasGastadasIA(_claveHistDir, construirSystemPromptV2IA.ultimasPalancas || []);
 
   btn.disabled=true; const txtOriginal=btn.textContent; btn.textContent='⏳ Generando…';
   try{

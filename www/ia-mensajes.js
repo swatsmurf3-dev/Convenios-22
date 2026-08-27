@@ -118,6 +118,7 @@ import {
   SITUACIONES_V2, OBJETIVOS_V2, PRESIONES_V2, EXTENSIONES_V2,
   RELACIONES_V2, SITUACIONES_UNIFICADAS_V2,
   construirSystemPromptV2IA, construirBloqueAcuerdoIA, _sitInstr, ESQUELETOS_V2_IA, PERFILES_V2_IA,
+  resolverSituacionV2, extensionDeV2, SIN_CONSECUENCIAS_V2,
   LIMITES_V2_IA, FORMULAS_PROHIBIDAS_V2_IA, CONTRAEJEMPLO_V2_IA,
   construirSystemPromptSmsIA,
 } from './ia-nucleo.js';
@@ -156,6 +157,11 @@ function _iaContextoBloque(){
   return '[CONTEXTO DE CAMPO] Información que el gestor anotó sobre este caso. Úsala para personalizar el mensaje; PARAFRASEA, nunca cites textual. Si dice que el cliente afirma haber pagado, NO pidas dinero: agradece el dato y pide el comprobante para verificarlo. Nunca la conviertas en reproche, acusación ni mención de terceros:\n' + marca + t + marca;
 }
 window.setObjetivoIA = function(v){ _iaObjetivo = v; renderObjetivoChips(); };
+// Encajador público: la pantalla de número libre lleva su propio estado
+// (_msgLibre) y necesita el mismo árbitro sin tocar el de la ficha.
+window.iaObjetivoEncajado = function(etapa, objetivo){
+  return resolverSituacionV2({etapa, objetivo}).objetivoEf;
+};
 window.setContextoIA = function(v){ _iaContexto = String(v || ''); };
 let _iaSolucion = 'auto';
 const PERSREF = window.ref(window.db,'plantillasMensajes/personalizadas');
@@ -177,7 +183,11 @@ window.setEtapaIA = function(v){
   _iaEtapa = v;
   const et = ETAPAS_IA.find(e=>e.v===v);
   _iaIncluirMonto = et ? et.montoDefault : true;
+  // El objetivo se reencaja aquí y no al generar: la pantalla se repinta
+  // justo después, y así el chip que queda marcado es el que se va a usar.
+  _iaObjetivo = resolverSituacionV2({etapa:v, objetivo:_iaObjetivo}).objetivoEf;
   renderEtapaChips();
+  renderObjetivoChips();
 };
 function renderMontoCheck(){
   const cont = document.getElementById('ia-monto-check');
@@ -195,7 +205,7 @@ renderEtapaChips();
 function renderObjetivoChips(){
   const cont = document.getElementById('ia-objetivo-chips');
   if(!cont) return;
-  cont.innerHTML = OBJETIVOS_V2.map(o=>
+  cont.innerHTML = _iaObjetivosDe(_iaEtapa).map(o=>
     `<button type="button" class="ia-tono-chip${o.v===_iaObjetivo?' active':''}" onclick="window.setObjetivoIA('${o.v}')">${o.l}</button>`
   ).join('');
 }
@@ -522,6 +532,35 @@ function importarTurnosHistorialIA(clave, nuevos){
 // iaPrevMsg solo guarda el último mensaje generado por la app. Esto va más lejos: toma los
 // mensajes que el gestor efectivamente MANDÓ (incluidos los leídos de una captura, que la app
 // nunca generó) y se los prohíbe al modelo como fórmulas quemadas.
+// ── LAS PALANCAS GASTADAS, POR CLIENTE ─────────────────────────────
+// Se guardan las de los DOS últimos mensajes, no las de todos: con siete
+// palancas en el catálogo, recordarlas todas dejaría la bolsa plana y la
+// rotación volvería a ser azar puro. Dos vueltas bastan para que no se
+// repita la misma dos veces seguidas, que es lo que se nota.
+//
+// Y no son una exclusión: obtenerPersuasionIA las manda al fondo de la
+// bolsa (peso 1), nunca fuera. Una palanca que de verdad le funciona a
+// este cliente puede volver a salir.
+const _PAL_MAX = 2;
+
+function leerPalancasGastadasIA(clave){
+  try{
+    const j = localStorage.getItem('iaPalancas:'+clave);
+    const a = j ? JSON.parse(j) : [];
+    return Array.isArray(a) ? a.flat().filter(x=>typeof x==='string') : [];
+  }catch(err){ window._traza && window._traza('ia-mensajes/leerPalancas', err); return []; }
+}
+
+function guardarPalancasGastadasIA(clave, usadas){
+  if(!clave || !Array.isArray(usadas) || !usadas.length) return;
+  try{
+    const j = localStorage.getItem('iaPalancas:'+clave);
+    const prev = j ? JSON.parse(j) : [];
+    const vueltas = (Array.isArray(prev) ? prev : []).concat([usadas]).slice(-_PAL_MAX);
+    localStorage.setItem('iaPalancas:'+clave, JSON.stringify(vueltas));
+  }catch(err){ window._traza && window._traza('ia-mensajes/guardarPalancas', err); }
+}
+
 function obtenerBloqueMisMensajesIA(clave){
   const mios=leerHistorialIA(clave).filter(t=>t && t.quien==='gestor');
   if(!mios.length) return '';
@@ -589,7 +628,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 27-ago-XVI · v296 · los 9 plugins al hilo principal';
+const BUILD_IA = 'build 27-ago-XXI · v297 · 3 situaciones · arbitro · memoria · 34 angulos · 32 ejemplos';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -848,19 +887,43 @@ window.v2SetInput = function(id, el){
 // de a dónde va el proyecto.
 //
 // Esto entrega la tabla directo. Mismo contenido, sin el rodeo.
-window._iaOpcionesCobrar = function(){
+// ── LOS CHIPS QUE NO APLICAN NO SE PINTAN ──────────────────────────
+// Los chips nativos no saben dibujarse apagados —eso vive en Kotlin y
+// costaría una compilación a ciegas—, así que la lista llega ya filtrada.
+//
+// El caso real: "No sé si ya pagó" tiene vetado "Que pague hoy", porque su
+// premisa es que el gestor NO constató el impago. Antes el chip se pintaba,
+// el gestor lo tocaba, y el árbitro lo cambiaba en silencio al generar. Un
+// control que se ve elegido y no se aplica es peor que no tenerlo.
+//
+// Se filtra con el MISMO árbitro que arma el prompt: si algún día divergen,
+// divergen los dos a la vez y no se puede pintar una cosa y mandar otra.
+function _iaObjetivosDe(etapa){
+  return resolverSituacionV2({etapa}).objetivosDisponibles;
+}
+
+/**
+ * @param {string} [etapa] situación desde la que filtrar. La ficha no la
+ *        pasa (usa la suya); el número libre SÍ, porque su situación vive
+ *        en _msgLibre y no en _iaEtapa. Sin el parámetro, el número libre
+ *        pintaba los objetivos de la ficha.
+ */
+window._iaOpcionesCobrar = function(etapa){
+  const _et = etapa || _iaEtapa;
   const par = t => t.map(o => ({v:o.v, l:o.l}));
   return {
     opciones: {
       etapa:     par(SITUACIONES_UNIFICADAS_V2),
-      objetivo:  par(OBJETIVOS_V2),
+      objetivo:  par(_iaObjetivosDe(_et)),
       tono:      par(PRESIONES_V2),
       solucion:  par(SOLUCIONES_IA),
       extension: par(EXTENSIONES_IA),
       relacion:  par(RELACIONES_V2)
     },
     valores: {
-      etapa:_iaEtapa, objetivo:_iaObjetivo, tono:_iaTono,
+      // El objetivo va YA encajado: si el guardado no aplica a la situación
+      // actual, la pantalla debe enseñar el que de verdad se va a usar.
+      etapa:_et, objetivo:resolverSituacionV2({etapa:_et, objetivo:_iaObjetivo}).objetivoEf, tono:_iaTono,
       solucion:_iaSolucion, extension:_iaExtension, monto:_iaIncluirMonto,
       relacion:_iaRelacion
     }
@@ -872,11 +935,31 @@ window.generarMensajeIA = async function(){
   const btn=document.getElementById('ia-generar-btn');
   const telefono=campoTexto('ia-telefono').trim();
 
-  const sit = SITUACIONES_UNIFICADAS_V2.find(x=>x.v===_iaEtapa) || SITUACIONES_UNIFICADAS_V2[0];
-  const pres = PRESIONES_V2.find(x=>x.v===_iaTono) || PRESIONES_V2[1];
-  const obj = OBJETIVOS_V2.find(x=>x.v===_iaObjetivo) || OBJETIVOS_V2[0];
+  // ── LOS TOPES DE LA SITUACIÓN, TAMBIÉN AQUÍ ─────────────────────
+  // Este camino NO pasaba por el árbitro. Lo aplicaban el servidor y
+  // Mensajes Directos, pero no la ficha — que es la pantalla más usada.
+  // El resultado era que el MISMO mensaje salía distinto según quién
+  // hubiera contestado: por el servidor con la presión corregida, por el
+  // teléfono con la presión cruda. Un fallo invisible, porque los dos
+  // caminos producen un mensaje plausible.
+  //
+  // Con diez situaciones era un fallo repartido. Con tres, dos de ellas
+  // declaran topes ("No sé si ya pagó" techo de presión y veto de
+  // objetivo; "Notificación formal" piso de presión y de extensión), así
+  // que era la mayoría de la pantalla.
+  //
+  // El etapaObj sale del árbitro y no se arma a mano: armado a mano se
+  // quedaba sin `formulasPermitidas` ni `voz`, que son las que dejan a la
+  // notificación usar "Atentamente" sin pelearse con las fórmulas
+  // prohibidas.
+  const _arb = resolverSituacionV2({
+    etapa:_iaEtapa, objetivo:_iaObjetivo, presion:_iaTono, extension:_iaExtension
+  });
+  const sit = _arb.sit;
+  const pres = PRESIONES_V2.find(x=>x.v===_arb.presionEf) || PRESIONES_V2[1];
+  const obj = OBJETIVOS_V2.find(x=>x.v===_arb.objetivoEf) || OBJETIVOS_V2[0];
 
-  const etapaObj={v:sit.v, l:sit.l, instr:(typeof sit.instr==='function' ? sit.instr() : sit.instr)};
+  const etapaObj=_arb.etapaObj;
   const tonoObj={v:'presion-'+pres.v, l:pres.l, instr:pres.tono};
   let solucionObj=SOLUCIONES_IA.find(s=>s.v===_iaSolucion) || SOLUCIONES_IA[0];
   let solucionEf=_iaSolucion;
@@ -886,12 +969,17 @@ window.generarMensajeIA = async function(){
   if(lineasCustom && lineasCustom>0){
     extensionInstr=`El mensaje debe tener exactamente ${lineasCustom} línea${lineasCustom===1?'':'s'} (ni más ni menos).`;
   } else {
-    const extObj=EXTENSIONES_IA.find(e=>e.v===_iaExtension);
+    // La extensión EFECTIVA, no la elegida: la notificación formal declara
+    // piso 'largo' y su formato obligatorio (título, "C. Nombre",
+    // "Presente.", firma) se come cuatro líneas antes de decir nada.
+    // extensionDeV2 traduce entre los dos nombres del mismo escalón.
+    const extObj=extensionDeV2(EXTENSIONES_IA, _arb.extensionEf);
     extensionInstr=`El mensaje debe tener ${extObj ? extObj.instr : '4 a 6 líneas'}.`;
   }
   // Misma omisión que tenía el servidor: sin esto, 'detallado' pedía de 8 a
   // 12 líneas y se le enseñaba un ejemplo de 4.
-  const esLargoFicha = (lineasCustom>0) ? (lineasCustom>=7) : (_iaExtension==='detallado');
+  const esLargoFicha = (lineasCustom>0) ? (lineasCustom>=7)
+    : (_arb.extensionEf==='detallado' || _arb.extensionEf==='largo');
 
   const cuotaNum=Math.round(c.cuotaSemanal||0);
   const pagosHechos=c.pagosRealizados||0;
@@ -908,22 +996,16 @@ window.generarMensajeIA = async function(){
   const telGestorFirma=(localStorage.getItem('telGestor')||'').trim();
   const firmaTelLinea=[telControlaMx,telGestorFirma].filter(Boolean).join(' - ');
 
-  // Hora límite real: solo aplica en la etapa "última advertencia", y siempre dentro
-  // del horario real de operación (L-D 8:00am-6:30pm). Nunca se inventa ni se sale
-  // de ese rango, y nunca se usa en otras etapas.
-  let horaLimiteLinea = '';
-  if(_iaEtapa==='ultima'){
-    const horasValidas=[14,15,16,17,18]; // 2pm a 6pm en punto; el tope real es 6:30pm
-    const minutosValidos=[0,15,30,45];
-    let h=horasValidas[Math.floor(Math.random()*horasValidas.length)];
-    let m=minutosValidos[Math.floor(Math.random()*minutosValidos.length)];
-    if(h===18 && m>30) m=30; // nunca rebasar 6:30pm
-    const h12=h>12?h-12:h;
-    horaLimiteLinea=`- Hora límite a usar HOY (dato real, horario de atención L-D 8:00am-6:30pm): ${h12}:${String(m).padStart(2,'0')}pm.`;
-  }
+  // La hora límite la pedía ÚNICAMENTE "último aviso" (sit.hora), la única
+  // situación que la declaraba. Retirada esa situación en v297, ninguna la
+  // pide: ni visita, ni seguimiento, ni la notificación formal —cuyo único
+  // plazo legítimo es el vencimiento de la oferta del PAX, que no es una
+  // hora del día. Se deja la variable, vacía, porque el constructor la
+  // recibe y una situación futura puede volver a levantar sit.hora.
+  const horaLimiteLinea = '';
 
   const semillaVariabilidad = obtenerSemillaVariabilidadIA(_iaEtapa);
-  const bloqueFewShot = obtenerEjemploFewShotIA(_iaEtapa);
+  const bloqueFewShot = obtenerEjemploFewShotIA(_iaEtapa, esLargoFicha, extensionInstr);
   // Quien decide si el mensaje puede advertir algo es la PRESIÓN, no la
   // situación: en 'suave' está prohibido mencionar moratorios, buró o
   // acciones legales aunque la situación sea un último aviso.
@@ -936,11 +1018,15 @@ window.generarMensajeIA = async function(){
   // de dejar el hueco, se declara la ausencia y se dice qué gana.
   const bloqueConsecuencias = pres.consecOn
     ? obtenerConsecuenciasIA(sit.consec)
-    : '[SIN CONSECUENCIAS] En este mensaje está PROHIBIDO mencionar cualquier consecuencia: nada de intereses moratorios, buró de crédito, acciones legales, escalamiento del caso ni advertencias de ningún tipo. Este mensaje persuade SOLO por lo que el cliente gana al resolver. Si alguna instrucción de ETAPA te remite a una lista de consecuencias permitidas, ignórala: en este mensaje esa lista está vacía a propósito.';
+    : SIN_CONSECUENCIAS_V2;   // era una copia literal de la constante; dos copias es una que se queda vieja
   const perfilPago = window.calidadPago(c); // solo calibra comunicación — nunca montos ni condiciones
   const bloquePerfil = obtenerBloquePerfilIA(c, window.calidadPago ? window.calidadPago(c) : null);
   const bloqueAvance = obtenerBloqueAvanceIA(c, incluirMontoEfectivo);
   const bloqueNoRepetir = obtenerBloqueNoRepetirIA(window._wk, _iaEtapa);
+  // Los últimos cuatro mensajes a ESTA persona, de la situación que sean.
+  // La ficha ni los calculaba: solo mandaba el último de esta situación.
+  const bloqueMisMensajes = obtenerBloqueMisMensajesIA(claveHistorialIA(window._wk));
+  const palancasGastadas = leerPalancasGastadasIA(window._wk);
   const bloqueArgumentos = obtenerArgumentosIA(null, perfilPago, solucionEf);
   const estiloAperturaF = estiloAleatorioIA(APERTURAS_ESTILO_IA);
   const estiloCierreF = estiloAleatorioIA(CIERRES_ESTILO_IA);
@@ -949,9 +1035,14 @@ window.generarMensajeIA = async function(){
 
   const systemPrompt = construirSystemPromptV2IA({
     etapaObj, tonoObj, solucionObj, extensionInstr, horaLimiteLinea,
-    nombreGestor, firmaTelLinea, incluirMonto:incluirMontoEfectivo, perfilPago,
+    nombreGestor, firmaTelLinea, incluirMonto:incluirMontoEfectivo,
+    perfilPago: _arb.perfilOff ? null : perfilPago,
     bloqueConsecuencias, bloqueAvance, bloqueNoRepetir,
     bloqueContexto:_iaContextoBloque(), bloqueVariedad:bloqueVariedadF,
+    bloqueMisMensajes, palancasGastadas,
+    // La notificación formal declara perfilOff: un documento no se calibra
+    // por si el cliente suele pagar puntual. Se respetaba en el servidor y
+    // no aquí.
     cierreInstr:obj.cierre,
     esLargo:esLargoFicha,
     // Un cliente de cartera también puede tener aval: hasta v253 la ficha
@@ -959,6 +1050,11 @@ window.generarMensajeIA = async function(){
     relacion:_iaRelacion,
     sinCuenta:!String(c.numCliente||'').trim()
   });
+
+  // Se guardan JUSTO después de armar, no al recibir la respuesta: si el
+  // gestor cancela o el modelo falla, esas palancas ya se le enseñaron al
+  // cliente en el intento y conviene que roten igual.
+  guardarPalancasGastadasIA(window._wk, construirSystemPromptV2IA.ultimasPalancas || []);
 
   const userPrompt = bloqueDatos;
   console.log('[ConvAU IA] situacion='+_iaEtapa+' presion='+_iaTono+' objetivo='+_iaObjetivo+' incluirMonto=', _iaIncluirMonto, 'efectivo=', incluirMontoEfectivo, 'saldo=', saldoNum, 'semanas=', semanasEfectivas); console.log('[ConvAU IA] systemPrompt:\n'+systemPrompt); console.log('[ConvAU IA] userPrompt:\n'+userPrompt); // diagnóstico: ver EXACTAMENTE qué se envió
@@ -992,8 +1088,11 @@ window.generarMensajeIA = async function(){
         body: JSON.stringify({
           cliente: c,
           opciones: {
-            etapa:_iaEtapa, objetivo:_iaObjetivo, tono:_iaTono,
-            solucion:_iaSolucion, extension:_iaExtension,
+            // Ya arbitrado. El servidor lo vuelve a arbitrar —encajar dos
+            // veces da lo mismo— pero así los dos caminos parten del mismo
+            // sitio y el diagnóstico de abajo no miente sobre lo enviado.
+            etapa:_iaEtapa, objetivo:_arb.objetivoEf, tono:_arb.presionEf,
+            solucion:_iaSolucion, extension:_arb.extensionEf,
             relacion:_iaRelacion, sinCuenta:!String(c.numCliente||'').trim(),
             lineas: (lineasCustom>0?lineasCustom:0),
             incluirMonto: incluirMontoEfectivo,
@@ -1002,12 +1101,19 @@ window.generarMensajeIA = async function(){
             telefono, nombreGestor, firmaTel: firmaTelLinea,
             horaLimite: horaLimiteLinea
           },
-          memoria: { noRepetir: bloqueNoRepetir, variedad: bloqueVariedadF }
+          memoria: { noRepetir: bloqueNoRepetir, variedad: bloqueVariedadF,
+                     misMensajes: bloqueMisMensajes, palancasGastadas }
         })
       });
       clearTimeout(reloj);
       const js = await resS.json();
-      if(js && js.gemini && !js.gemini.error){ data = js.gemini; viaServidor = true; modeloUsado = js.modelo||''; }
+      if(js && js.gemini && !js.gemini.error){
+        data = js.gemini; viaServidor = true; modeloUsado = js.modelo||'';
+        // El servidor es el camino normal. Si solo guardara las palancas el
+        // respaldo del teléfono, la rotación no tendría memoria en
+        // producción — justo el fallo que esto corrige.
+        if(Array.isArray(js.palancas)) guardarPalancasGastadasIA(window._wk, js.palancas);
+      }
       else if(js && js.gemini && js.gemini.error) lastErr = js.gemini.error;
       else if(js && js.error) lastErr = js.error;
     }catch(e){
@@ -1067,7 +1173,7 @@ window.generarMensajeIA = async function(){
     texto = _rev.texto;
     const gr = _rev.gr;
     const dbgEl=document.getElementById('ia-debug-linea');
-    if(dbgEl) dbgEl.textContent = `${BUILD_IA} · ${viaServidor?'servidor':'teléfono'} · ${String(modeloUsado||'?').replace('gemini-','').replace('-preview','')}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª vuelta sin éxito'):''} · ${_iaEtapa}/${_iaObjetivo}/${_iaTono} · ext: ${lineasCustom>0?(lineasCustom+' lineas'):_iaExtension}${esLargoFicha?' (largo)':''} · checkbox monto: ${_iaIncluirMonto?'✓':'✗'} · manual leído: ${montoManual>0?'$'+montoManual:'—'} · semanas: ${semanasEfectivas>0?semanasEfectivas:'—'} · enviado al modelo: ${incluirMontoEfectivo?'monto $'+saldoNum:'SIN monto'} · ${gr.resumen}`;
+    if(dbgEl) dbgEl.textContent = `${BUILD_IA} · ${viaServidor?'servidor':'teléfono'} · ${String(modeloUsado||'?').replace('gemini-','').replace('-preview','')}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª vuelta sin éxito'):''} · ${_iaEtapa}/${_arb.objetivoEf}${_arb.objetivoEf!==_iaObjetivo?'*':''}/${_arb.presionEf}${_arb.presionEf!==_iaTono?'*':''} · ext: ${lineasCustom>0?(lineasCustom+' lineas'):(_arb.extensionEf+(_arb.extensionEf!==_iaExtension?'*':''))}${esLargoFicha?' (largo)':''} · checkbox monto: ${_iaIncluirMonto?'✓':'✗'} · manual leído: ${montoManual>0?'$'+montoManual:'—'} · semanas: ${semanasEfectivas>0?semanasEfectivas:'—'} · enviado al modelo: ${incluirMontoEfectivo?'monto $'+saldoNum:'SIN monto'} · ${gr.resumen}`;
     document.getElementById('ia-preview').value=texto;
     document.getElementById('ia-resultado').style.display='block';
     document.getElementById('ia-guardar-msg').textContent='';
@@ -1139,6 +1245,10 @@ window.guardarMensajeIA=async function(){
 // en window lo que el HTML principal necesita leer de este archivo. ──
 window.resetPanelIA = resetPanelIA;
 window.ETAPAS_IA_LABEL = ETAPAS_IA_LABEL;
+// Directos las usa con clave por teléfono. Van por window y no por import
+// porque el almacén vive junto al historial, que es de este archivo.
+window.leerPalancasGastadasIA = leerPalancasGastadasIA;
+window.guardarPalancasGastadasIA = guardarPalancasGastadasIA;
 window.TONOS_IA_LABEL_LEGACY = TONOS_IA_LABEL_LEGACY;
 
 // ── Exports ESM reales, consumidos por ia-shared.js, ia-negociacion.js, centro-envio.js,
