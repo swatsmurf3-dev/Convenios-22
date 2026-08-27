@@ -72,7 +72,16 @@ function revisar(caso, systemPrompt, userPrompt, ctx = {}) {
   const bloqueEj = p.split(/\[EJEMPLO — ASÍ SÍ\]|\[PATRÓN DE REFERENCIA\]/)[1];
   if (pedido && bloqueEj) {
     const ej = bloqueEj.split(/\n\n\[|\n\[[A-ZÁÉÍÓÚÑ]/)[0].trim();
-    const n = ej.split('\n').filter(Boolean).length;
+    // UN DOCUMENTO NO SE MIDE ENTERO. El encabezado, "C. Nombre",
+    // "Presente.", "Atentamente" y la firma son formato obligatorio y ya
+    // suman seis renglones: contarlos hacía imposible que una
+    // notificación pasara la banda corta, por breve que fuera su cuerpo.
+    // Se mide el CUERPO, igual que _medirEjemploIA en el núcleo.
+    const esDoc = /\nPresente\.?\n/.test(ej) && /\nAtentamente/.test(ej);
+    const medible = esDoc
+      ? (ej.split(/\nPresente\.?\n/)[1] || '').split(/\nAtentamente/)[0]
+      : ej;
+    const n = medible.split('\n').filter(Boolean).length;
     const min = Number(pedido[1]), max = Number(pedido[2]);
     if (n < min - 1 || n > max + 3) {
       fallo(caso, `se piden ${min}-${max} líneas y el ejemplo tiene ${n}`);
