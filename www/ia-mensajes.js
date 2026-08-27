@@ -589,7 +589,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 27-ago-V · v285 · 3.5-flash-lite en todo · escáner con imagen comprimida';
+const BUILD_IA = 'build 27-ago-VI · v286 · escáner: dice en qué paso se quedó';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -1363,12 +1363,25 @@ async function _pedirLecturaAlta(img, etiqueta){
   return ex;
 }
 
+// ── DÓNDE SE QUEDÓ ────────────────────────────────────────────────────
+// Depurar esto es depurar a ciegas: pasa dentro de un WebView tapado por
+// una hoja nativa, sin cable y sin consola. Un fallo que solo dice
+// "Tardó demasiado" no distingue entre no comprimió, no salió, no
+// contestó y no se entendió — y cada uno se arregla en otro sitio.
+//
+// Este marcador se actualiza en cada paso y viaja DENTRO del mensaje de
+// error. Cuesta una variable y ahorra un ciclo entero de ida y vuelta.
+let _pasoEscaneo = '—';
+function _paso(p){ _pasoEscaneo = p; window.__nuevoClienteScanPaso = p; }
+
 async function _analizarImagenAlta(dataUrl){
   // ── PRIMERO SE ENCOGE, DESPUÉS SE MANDA ────────────────────────────
   // Antes esto recibía el base64 crudo de la cámara (3–8 MB) y lo
   // empujaba tal cual por la función de Netlify, que no admite más de
   // 6 MB. Ver ia-imagen.js para la historia completa.
+  _paso('comprimiendo');
   let img = await prepararImagen(dataUrl, ESCANEO_NORMAL);
+  _paso('enviando ' + img.kb + 'KB');
   let ex = await _pedirLecturaAlta(img, 'normal');
 
   // ── EL SEGUNDO INTENTO ES MÁS CHICO, NO EL MISMO ───────────────────
@@ -1382,12 +1395,15 @@ async function _analizarImagenAlta(dataUrl){
   // sin que Angel la vea — y una lectura peor gana a ninguna.
   if(ex === _SIN_TIEMPO){
     window._traza && window._traza('ia-mensajes/escaneo', 'servidor sin tiempo a '+img.kb+' KB; se reintenta degradado');
+    _paso('comprimiendo (2)');
     img = await prepararImagen(dataUrl, ESCANEO_DEGRADADO);
+    _paso('enviando ' + img.kb + 'KB (2)');
     ex = await _pedirLecturaAlta(img, 'degradado');
     if(ex === _SIN_TIEMPO){
       throw new Error('El servidor se quedó sin tiempo dos veces (corta a los 10 s). No es la foto: es la conexión o el servidor. Vuelve a intentar en un minuto.');
     }
   }
+  _paso('normalizando');
 
   // Normalización: los importes y conteos deben quedar como números limpios.
   // OJO CON EL DINERO: quitar TODO lo que no sea dígito convierte "$5,000.00" en 500000 —
@@ -1539,24 +1555,87 @@ window.escanearAltaCliente = async function(inputEl){
  * que el gestor lo confirme) se construye del lado nativo con este
  * resultado, no aquí — esta función solo analiza.
  */
+/**
+ * Lo que Kotlin puede leer sin romperse.
+ *
+ * ── EL CANAL DE VUELTA MANGA LOS DATOS ──────────────────────────────
+ * Kotlin recoge esto con evaluateJavascript y lo desescapa a mano:
+ * `trim('"')` más un `replace("\\\"", "\"")`. Eso cubre las comillas y
+ * NADA MÁS. Un mensaje de error con una comilla dentro —y los errores
+ * de la API vienen en JSON, o sea llenos de comillas— sale del
+ * desescapado como JSON malformado, el JSONObject truena, y ese fallo
+ * cae en un `catch` que simplemente vuelve a sondear.
+ *
+ * Resultado: el error existía, tenía la respuesta dentro, y se perdía
+ * en setenta segundos de silencio que acababan en "Tardó demasiado".
+ * Lo metí yo al empezar a incluir el cuerpo de la respuesta en el
+ * mensaje.
+ *
+ * Se sanea aquí, del lado de JS, y no en Kotlin: arreglarlo allá cuesta
+ * una compilación a ciegas y ésta es la última pieza de la cadena que
+ * todavía se puede tocar sin gastar una.
+ */
+function _paraKotlin(texto){
+  return String(texto == null ? '' : texto)
+    .replace(/[\\"'\u201C\u201D]/g, ' ')   // comillas y barras: lo que rompe el desescapado
+    .replace(/\s+/g, ' ')                  // saltos de línea y tabs
+    .trim()
+    .slice(0, 220);
+}
+
 window.analizarEscaneoNativo = async function(dataUrl){
   window.__nuevoClienteScanRes = null;
   window.__nuevoClienteScanErr = null;
+  _paso('recibiendo foto');
   try{
-    // Ya llega reducida a 1600px por leerComoDataUrl() en
-    // NuevoClienteSheet.kt, pero pasa igual por la compresión: 1600 a
-    // calidad 80 siguen siendo cientos de KB y unos segundos de más
-    // dentro de los diez que da Netlify. Comprimir dos veces cuesta un
-    // redibujado; no comprimir cuesta el escaneo.
-    const {lim, avisoCuadre} = await _analizarImagenAlta(dataUrl);
+    // ── TOPE DURO, PASE LO QUE PASE ──────────────────────────────────
+    // El sondeo de Kotlin se rinde a los 70 s. Si esta función no ha
+    // terminado para entonces —una promesa que no resuelve, un fetch
+    // que ni falla ni contesta— el gestor ve "Tardó demasiado", que no
+    // dice nada, en vez del paso donde se quedó, que lo dice todo.
+    //
+    // 40 s deja margen de sobra para dos intentos y sigue estando muy
+    // por debajo de los 70 del sondeo.
+    const {lim, avisoCuadre} = await Promise.race([
+      // Ya llega reducida a 1600px por leerComoDataUrl() en
+      // NuevoClienteSheet.kt, pero pasa igual por la compresión: 1600 a
+      // calidad 80 siguen siendo cientos de KB y unos segundos de más
+      // dentro de los diez que da Netlify.
+      _analizarImagenAlta(dataUrl),
+      new Promise((_, rej) => setTimeout(
+        () => rej(new Error('Se quedó en: ' + _pasoEscaneo + ' (40 s sin terminar)')), 40000)),
+    ]);
+    // ── EL RESULTADO VUELVE POR EL MISMO CANAL FRÁGIL ────────────────
+    // Los valores leídos van a campos reales, así que aquí NO se
+    // recorta ni se cambia el contenido: solo se quitan los tres
+    // caracteres que rompen el desescapado de Kotlin (comilla doble,
+    // comilla simple, barra invertida) y se sustituyen los saltos de
+    // línea por " · ".
+    //
+    // Ese salto de línea no es hipotético: `notas` SIEMPRE lo lleva
+    // cuando se lee del Sistema Regional. Y como Kotlin solo desescapa
+    // las comillas, hasta ahora llegaba al campo como un "\n" literal
+    // impreso dentro de las notas del cliente.
+    const limpiar = v => (v == null) ? null : String(v)
+      .replace(/[\r\n]+/g, ' · ')
+      .replace(/[\\"'\u201C\u201D]/g, '')
+      .trim();
+    const limSeguro = {};
+    for(const k in lim) limSeguro[k] = limpiar(lim[k]);
+
     // Se guarda como OBJETO directo, no pre-convertido a JSON.stringify:
     // así el único stringify que ocurre es el del propio sondeo de
     // Kotlin (que envuelve TODO en un solo JSON.stringify), evitando un
     // doble escapado que solo complicaría el parseo sin ningún
     // beneficio real.
-    window.__nuevoClienteScanRes = {lim, avisoCuadre};
+    window.__nuevoClienteScanRes = {lim: limSeguro, avisoCuadre: _paraKotlin(avisoCuadre)};
+    _paso('listo');
   }catch(e){
-    window.__nuevoClienteScanErr = String((e && e.message) || e || 'error');
+    // El paso viaja DENTRO del mensaje: es lo que convierte "no
+    // funciona" en algo accionable sin otro ciclo de ida y vuelta.
+    const msg = String((e && e.message) || e || 'error');
+    window._traza && window._traza('ia-mensajes/escaneoNativo', '[' + _pasoEscaneo + '] ' + msg);
+    window.__nuevoClienteScanErr = _paraKotlin('[' + _pasoEscaneo + '] ' + msg);
   }
 };
 

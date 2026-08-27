@@ -67,25 +67,49 @@ const TOPE_BASE64_KB = 3500;
 /**
  * Reduce un dataURL y devuelve otro dataURL JPEG.
  *
- * Recibe y devuelve dataURL completo ("data:image/jpeg;base64,…"), que
- * es el formato en el que ya viaja todo: lo que entrega la hoja nativa
- * (leerComoDataUrl en NuevoClienteSheet.kt) y lo que produce
- * FileReader.readAsDataURL en el camino HTML. Así ninguno de los dos
- * lados tiene que aprender un formato nuevo.
+ * ── POR QUÉ ESTO LLEVA RELOJ ────────────────────────────────────────
+ * Esta función corre en un WebView que está TAPADO por una hoja nativa.
+ * Capacitor le llama onPause() y, aunque ejecutarEnJs() lo despierta
+ * antes de cada llamada, decodificar una imagen no es JavaScript: es
+ * trabajo del motor de render, en otro hilo, que entrega el `load` por
+ * la cola del hilo principal.
  *
- * Si algo falla —canvas bloqueado, imagen que no decodifica— devuelve
- * el original sin tocar. Perder la compresión es malo; perder el
- * escaneo entero por un fallo del canvas sería peor.
+ * Si ese `load` no llega —renderizador en segundo plano, memoria justa
+ * con la cartera entera cargada, una foto de 12 MP que son 48 MB de
+ * mapa de bits— la promesa NO SE RESUELVE NUNCA. Y una promesa que no
+ * resuelve, dentro de un async, es exactamente lo mismo que una app
+ * colgada: ni resultado, ni error, ni una letra. Setenta segundos de
+ * sondeo y "Tardó demasiado".
+ *
+ * Es el mismo tipo de fallo que ya obligó a poner tope a los fetch, y
+ * lo metí yo al añadir la compresión. Con reloj, lo peor que pasa es
+ * que se manda la imagen sin comprimir — que en el camino nativo ya
+ * viene a 1600px y es perfectamente utilizable.
+ *
+ * Si algo falla —canvas bloqueado, imagen que no decodifica, tiempo
+ * agotado— devuelve el original sin tocar. Perder la compresión es
+ * malo; perder el escaneo entero por un fallo del canvas sería peor.
  */
 export function comprimirParaEscaneo(dataUrl, perfil){
   const p = perfil || ESCANEO_NORMAL;
   return new Promise(resolve => {
+    let listo = false;
+    const entregar = (v, motivo) => {
+      if(listo) return;
+      listo = true;
+      if(motivo) window._traza && window._traza('ia-imagen/comprimir', motivo);
+      resolve(v);
+    };
+    // 8 s de sobra para decodificar y redibujar. Si no dio tiempo, no
+    // va a dar: se sigue con la original en vez de esperar sentado.
+    const reloj = setTimeout(() => entregar(dataUrl, 'sin decodificar en 8 s; se manda sin comprimir'), 8000);
     try{
       const im = new Image();
       im.onload = () => {
+        clearTimeout(reloj);
         try{
           const lado = Math.max(im.naturalWidth || im.width, im.naturalHeight || im.height);
-          if(!lado){ resolve(dataUrl); return; }
+          if(!lado){ entregar(dataUrl, 'imagen sin medidas'); return; }
           const f = lado > p.lado ? (p.lado / lado) : 1;
           const w = Math.max(1, Math.round((im.naturalWidth  || im.width)  * f));
           const h = Math.max(1, Math.round((im.naturalHeight || im.height) * f));
@@ -98,20 +122,14 @@ export function comprimirParaEscaneo(dataUrl, perfil){
           ctx.fillStyle = '#FFFFFF';
           ctx.fillRect(0, 0, w, h);
           ctx.drawImage(im, 0, 0, w, h);
-          resolve(cv.toDataURL('image/jpeg', p.calidad));
-        }catch(e){
-          window._traza && window._traza('ia-imagen/dibujar', e);
-          resolve(dataUrl);
-        }
+          entregar(cv.toDataURL('image/jpeg', p.calidad), null);
+        }catch(e){ entregar(dataUrl, e); }
       };
-      im.onerror = (e) => {
-        window._traza && window._traza('ia-imagen/decodificar', e);
-        resolve(dataUrl);
-      };
+      im.onerror = (e) => { clearTimeout(reloj); entregar(dataUrl, 'no decodifica'); };
       im.src = dataUrl;
     }catch(e){
-      window._traza && window._traza('ia-imagen/comprimir', e);
-      resolve(dataUrl);
+      clearTimeout(reloj);
+      entregar(dataUrl, e);
     }
   });
 }
