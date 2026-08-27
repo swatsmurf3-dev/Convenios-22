@@ -2,6 +2,7 @@ package mx.controla.convau
 
 import android.Manifest
 import android.content.ClipData
+import android.content.ContentValues
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -12,6 +13,7 @@ import android.net.Uri
 import android.provider.MediaStore
 import android.util.Base64
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
@@ -827,6 +829,13 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
     // que el escritor y el lector miren a sitios distintos.
     private var archivoFotoPendiente: File? = null
 
+    // true = la foto pendiente vive en una fila de MediaStore, no en un
+    // archivo nuestro. Cambia cómo se mide y cómo se borra, así que
+    // también viaja en el Bundle: si la hoja se recrea y esto se pierde,
+    // se mediría el sitio equivocado y saldría "0 bytes" con la foto
+    // perfectamente escrita al lado.
+    private var fotoEnMediaStore = false
+
     private var alTenerFoto: ((String?, String?) -> Unit)? = null
 
     private lateinit var lanzadorCamara: ActivityResultLauncher<Intent>
@@ -865,6 +874,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         // una pantalla idéntica sin una sola pista de qué pasó.
         outState.putString("uriFotoPendiente", uriFotoPendiente?.toString())
         outState.putString("archivoFotoPendiente", archivoFotoPendiente?.absolutePath)
+        outState.putBoolean("fotoEnMediaStore", fotoEnMediaStore)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -887,6 +897,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         savedInstanceState?.getString("archivoFotoPendiente")?.let {
             archivoFotoPendiente = try { File(it) } catch (_: Throwable) { null }
         }
+        fotoEnMediaStore = savedInstanceState?.getBoolean("fotoEnMediaStore", false) ?: false
         // El lanzador se registra en onCreate y NUNCA después: registrarlo
         // más tarde lanza IllegalStateException, y es de los errores que
         // solo aparecen al usarlo.
@@ -944,8 +955,10 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         ) { resultado ->
             val uri = uriFotoPendiente
             val archivo = archivoFotoPendiente
+            val enMediaStore = fotoEnMediaStore
             uriFotoPendiente = null
             archivoFotoPendiente = null
+            fotoEnMediaStore = false
             val cb = alTenerFoto
             alTenerFoto = null
             // NUNCA EN SILENCIO. Si la hoja se recreó mientras la cámara
@@ -980,18 +993,23 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
             // Ahora manda el archivo: si tiene bytes, se usa, diga lo que
             // diga el código. Y si no los tiene, se dice CON el código y el
             // tamaño, para no volver a adivinar.
-            val bytes = bytesDe(archivo)
+            // El nombre del mecanismo viaja en el error. Si vuelve a
+            // fallar, el mensaje dirá si fue con MediaStore o con el
+            // FileProvider — y eso es la mitad del diagnóstico.
+            val via = if (enMediaStore) "ms" else "fp"
+            val bytes = if (enMediaStore) bytesDeUri(uri) else bytesDe(archivo)
             if (uri == null || bytes <= 0L) {
-                entregar(null, "sinfoto:${resultado.resultCode}:${bytes}")
+                soltarPendiente(uri, archivo, enMediaStore)
+                entregar(null, "sinfoto:${resultado.resultCode}:${bytes}:$via")
                 return@registerForActivityResult
             }
             try {
                 val dataUrl = leerComoDataUrl(uri)
-                borrarTemporal(archivo)
+                soltarPendiente(uri, archivo, enMediaStore)
                 if (dataUrl == null) entregar(null, "no se pudo leer la foto")
                 else entregar(dataUrl, null)
             } catch (e: Throwable) {
-                borrarTemporal(archivo)
+                soltarPendiente(uri, archivo, enMediaStore)
                 entregar(null, e.message ?: "error al procesar la foto")
             }
         }
@@ -1139,9 +1157,74 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
     }
 
     /** Borra el archivo temporal: la foto vive lo que tarda en leerse. */
-    private fun borrarTemporal(archivo: File?) {
-        try { archivo?.delete() }
-        catch (err: Throwable) { Traza.anota("NuevoClienteSheet.borrarTemporal", err) }
+    /**
+     * Suelta la foto pendiente viva donde viva. La foto dura lo que
+     * tarda en leerse: es la pantalla de un cliente del banco y no tiene
+     * por qué quedarse en el teléfono ni un minuto de más.
+     */
+    private fun soltarPendiente(uri: Uri?, archivo: File?, enMediaStore: Boolean) {
+        try {
+            if (enMediaStore) {
+                // Se BORRA la fila entera, no solo se le quita el
+                // "pendiente". Si se quedara, la captura del PAX
+                // aparecería en la galería del gestor.
+                if (uri != null) requireContext().contentResolver.delete(uri, null, null)
+            } else {
+                archivo?.delete()
+            }
+        } catch (err: Throwable) { Traza.anota("NuevoClienteSheet.soltarPendiente", err) }
+    }
+
+    /** Bytes de una fila de MediaStore, sin cargar la imagen. */
+    private fun bytesDeUri(uri: Uri?): Long {
+        if (uri == null) return 0L
+        return try {
+            requireContext().contentResolver.openFileDescriptor(uri, "r")
+                ?.use { it.statSize } ?: 0L
+        } catch (e: Throwable) {
+            Traza.anota("NuevoClienteSheet.bytesDeUri", e)
+            0L
+        }
+    }
+
+    /**
+     * Un destino en MediaStore, que es la casa de la app de cámara.
+     *
+     * ── LA ÚLTIMA VARIABLE SIN PROBAR ────────────────────────────────
+     * Ya está descartado el permiso (concedido), el silencio (ahora
+     * habla) y la carpeta (se prueba contra el FileProvider). Y el
+     * escaneo entero funciona: con una foto elegida de la galería lee la
+     * cuenta, el nombre y el domicilio completos.
+     *
+     * Lo único que queda distinto entre el camino que funciona y el que
+     * no es QUÉ CLASE DE URI recibe la app de cámara. Un content:// de
+     * nuestro FileProvider es territorio ajeno para ella; uno de
+     * MediaStore es donde escribe todos los días.
+     *
+     * IS_PENDING = 1 mientras se toma: la foto NO aparece en la galería
+     * ni la ve ninguna otra app. Y al terminar se borra la fila entera,
+     * así que tampoco queda después.
+     *
+     * Solo de Android 10 en adelante. Por debajo, MediaStore exigiría
+     * WRITE_EXTERNAL_STORAGE y todo el lío del almacenamiento antiguo,
+     * y no vale la pena: se devuelve null y sigue el camino de siempre.
+     */
+    private fun destinoMediaStore(nombre: String): Uri? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        return try {
+            val valores = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, nombre)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Convenios")
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+            requireContext().contentResolver.insert(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI, valores
+            )
+        } catch (e: Throwable) {
+            Traza.anota("NuevoClienteSheet.destinoMediaStore", e)
+            null
+        }
     }
 
     // sondearFotoNativa() se eliminó: era el sondeo del resultado que
@@ -1242,13 +1325,29 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
     /** Lanza de verdad, ya con el permiso en la mano. */
     private fun lanzarCamaraConPermiso(callback: (dataUrl: String?, error: String?) -> Unit) {
         try {
-            val destino = destinoFoto("pax_${System.currentTimeMillis()}.jpg")
-            if (destino == null) {
-                callback(null, "sinruta")
-                return
+            val nombre = "pax_${System.currentTimeMillis()}.jpg"
+
+            // ── MEDIASTORE PRIMERO, FILEPROVIDER DESPUÉS ─────────────
+            // No se elige uno: se prueba el que más probabilidades tiene
+            // y se conserva el otro debajo. Si MediaStore no está
+            // disponible (Android 9 o menos, o la inserción falla), sigue
+            // exactamente el camino de antes.
+            val uriMs = destinoMediaStore(nombre)
+            var archivo: File? = null
+            val uri: Uri
+            if (uriMs != null) {
+                uri = uriMs
+                fotoEnMediaStore = true
+            } else {
+                val destino = destinoFoto(nombre)
+                if (destino == null) {
+                    callback(null, "sinruta")
+                    return
+                }
+                archivo = destino.first
+                uri = destino.second
+                fotoEnMediaStore = false
             }
-            val archivo = destino.first
-            val uri = destino.second
             val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
                 putExtra(MediaStore.EXTRA_OUTPUT, uri)
                 // ── EL FLAG SOLO APLICA A LO QUE VE EL SISTEMA ────────
@@ -1274,6 +1373,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         } catch (e: Throwable) {
             uriFotoPendiente = null
             archivoFotoPendiente = null
+            fotoEnMediaStore = false
             alTenerFoto = null
             callback(null, e.message ?: "no se pudo abrir la cámara")
         }
@@ -1413,6 +1513,14 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         if (e.startsWith("sinfoto:")) {
             val partes = e.split(":")
             val codigo = partes.getOrNull(1) ?: "?"
+            // "ms" = destino de MediaStore, "fp" = FileProvider propio.
+            // Si falla con ms, ya no queda nada que probar por este
+            // camino y el respaldo bueno es la galería.
+            val via = when (partes.getOrNull(3)) {
+                "ms" -> "MediaStore"
+                "fp" -> "archivo propio"
+                else -> "?"
+            }
             // ── EL DATO QUE FALTABA PARA NO ADIVINAR OTRA VEZ ─────────
             // Si vuelve a cancelar CON el permiso concedido, entonces no
             // es el permiso: es la app de cámara del teléfono, que no
@@ -1422,8 +1530,8 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                 if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.CAMERA)
                     == PackageManager.PERMISSION_GRANTED) "permiso sí" else "permiso NO"
             } catch (e2: Throwable) { "permiso ?" }
-            return if (codigo == "0") "Se canceló la foto. (código 0 · $permiso)"
-                   else "La cámara volvió sin guardar nada (código $codigo · $permiso). Vuelve a intentar."
+            return if (codigo == "0") "Se canceló la foto. (código 0 · $permiso · $via)"
+                   else "La cámara volvió sin guardar nada (código $codigo · $permiso · $via)."
         }
         return when {
             e == "tardó demasiado" -> "Tardó demasiado. Intenta de nuevo."
