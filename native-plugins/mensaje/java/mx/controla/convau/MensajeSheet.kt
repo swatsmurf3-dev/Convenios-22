@@ -161,6 +161,29 @@ class MensajeSheet : AppCompatActivity() {
         pintar(intent.extras ?: Bundle())
     }
 
+    /**
+     * Datos NUEVOS sobre una pantalla que ya existía.
+     *
+     * Con singleTop + FLAG_ACTIVITY_REORDER_TO_FRONT, tocar la barra
+     * REUSA esta Activity en vez de crear otra — que es justo lo que
+     * evita que se apilen. Pero al reusarse onCreate NO vuelve a correr,
+     * así que sin esto la pantalla se quedaría con los datos de la vez
+     * anterior: Mensaje abriría el cliente viejo, Ajustes el panel que
+     * no era.
+     *
+     * setIntent() además actualiza el intent que verá el resto de la
+     * clase, no solo esta llamada.
+     */
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        try {
+            pintar(intent.extras ?: Bundle())
+        } catch (err: Throwable) {
+            Traza.anota("MensajeSheet.onNewIntent", err)
+        }
+    }
+
     private fun pintar(datos: Bundle) {
         destinos = leerArray(datos.getString(EXTRA_DESTINOS))
         propositos = leerArray(datos.getString(EXTRA_PROPOSITOS))
@@ -486,27 +509,5 @@ class MensajeSheet : AppCompatActivity() {
 
     fun estaViva(): Boolean = !isFinishing && !isDestroyed
 
-    /**
-     * Datos NUEVOS sobre una pantalla que ya existía.
-     *
-     * Con singleTop + FLAG_ACTIVITY_REORDER_TO_FRONT, tocar la barra
-     * REUSA esta Activity en vez de crear otra — que es justo lo que
-     * evita que se apilen. Pero al reusarse onCreate NO vuelve a correr,
-     * así que sin esto la pantalla se quedaría con los datos de la vez
-     * anterior: Mensaje abriría el cliente viejo, Ajustes el panel que
-     * no era.
-     *
-     * setIntent() además actualiza el intent que verá el resto de la
-     * clase, no solo esta llamada.
-     */
-    override fun onNewIntent(intent: android.content.Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        try {
-            pintar(intent.extras ?: Bundle())
-        } catch (err: Throwable) {
-            Traza.anota("MensajeSheet.onNewIntent", err)
-        }
-    }
 
 }

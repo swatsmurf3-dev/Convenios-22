@@ -268,6 +268,21 @@ class HoySheet : AppCompatActivity() {
         )
     }
 
+    /**
+     * Reusada por la barra: el buzón estático ya está vacío, así que se
+     * piden los datos otra vez. Sin esto, volver a Hoy desde la barra
+     * mostraría la pantalla sin una sola línea.
+     */
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        try {
+            HoySheetPlugin.emitirEvento("hoyPideDatos", JSObject())
+        } catch (err: Throwable) {
+            Traza.anota("HoySheet.onNewIntent", err)
+        }
+    }
+
     private fun pintar(
         cabeceraJson: String,
         seccionesJson: String,
@@ -356,19 +371,5 @@ class HoySheet : AppCompatActivity() {
     /** Para que el plugin no apile una Activity encima de otra. */
     fun estaViva(): Boolean = !isFinishing && !isDestroyed
 
-    /**
-     * Reusada por la barra: el buzón estático ya está vacío, así que se
-     * piden los datos otra vez. Sin esto, volver a Hoy desde la barra
-     * mostraría la pantalla sin una sola línea.
-     */
-    override fun onNewIntent(intent: android.content.Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        try {
-            HoySheetPlugin.emitirEvento("hoyPideDatos", JSObject())
-        } catch (err: Throwable) {
-            Traza.anota("HoySheet.onNewIntent", err)
-        }
-    }
 
 }

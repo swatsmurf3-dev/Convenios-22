@@ -184,6 +184,7 @@ class AjustesPanelSheet : AppCompatActivity() {
         pintar(intent.extras ?: Bundle())
     }
 
+
     /**
      * onBackPressed() y no onBackPressedDispatcher: está deprecado pero
      * es lo que RutaSheet ya usa y lo único que este proyecto tiene
@@ -528,18 +529,6 @@ class AjustesPanelSheet : AppCompatActivity() {
         }
     }
 
-    override fun onDestroy() {
-        if (instanciaAbierta === this) {
-            instanciaAbierta = null
-            val datos = JSObject()
-            datos.put("panel", panel)
-            AjustesSheetPlugin.emitirEvento("ajPanelCerrado", datos)  // sin vigilar: la pantalla ya se va
-        }
-        super.onDestroy()
-    }
-
-    fun estaViva(): Boolean = !isFinishing && !isDestroyed
-
     /**
      * Datos NUEVOS sobre una pantalla que ya existía.
      *
@@ -562,5 +551,18 @@ class AjustesPanelSheet : AppCompatActivity() {
             Traza.anota("AjustesPanelSheet.onNewIntent", err)
         }
     }
+
+    override fun onDestroy() {
+        if (instanciaAbierta === this) {
+            instanciaAbierta = null
+            val datos = JSObject()
+            datos.put("panel", panel)
+            AjustesSheetPlugin.emitirEvento("ajPanelCerrado", datos)  // sin vigilar: la pantalla ya se va
+        }
+        super.onDestroy()
+    }
+
+    fun estaViva(): Boolean = !isFinishing && !isDestroyed
+
 
 }

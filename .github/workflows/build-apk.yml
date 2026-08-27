@@ -1860,6 +1860,24 @@ jobs:
             echo "Sin pruebas que ejecutar."
           fi
 
+      - name: Validar Kotlin antes de compilar
+        run: |
+          # ═══ TODAS, NO UNA ═══
+          # Una compilación se perdió por un override insertado fuera de
+          # su clase. override-en-clase.py lo cazaba y estaba escrito
+          # desde hacía tiempo — pero el workflow desplegado solo tenía
+          # ese paso, y ni siquiera llegó a correr.
+          #
+          # Se corren las cinco de golpe y con `set -e`: si alguna falla,
+          # el build para AQUÍ, en segundos, en vez de gastar una
+          # compilación entera para descubrirlo.
+          set -e
+          python3 herramientas/override-en-clase.py
+          python3 herramientas/miembros-fuera.py
+          python3 herramientas/balance-kotlin.py
+          python3 herramientas/referencias-xml.py
+          python3 herramientas/ciclo-de-vida.py
+
       - name: Compilar
         run: |
           chmod +x android/gradlew
