@@ -81,8 +81,10 @@ class CarteraSheet : AppCompatActivity() {
          * importados encima de 314 → la app se cerraba al abrir Cartera,
          * en sus dos teléfonos, durante 4 horas.
          */
+        @Volatile
         @JvmStatic var datosPendientes: Datos? = null
 
+        @Volatile
         private var instanciaAbierta: CarteraSheet? = null
 
         /**

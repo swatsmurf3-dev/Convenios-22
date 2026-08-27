@@ -63,6 +63,7 @@ class AjustesPanelSheet : AppCompatActivity() {
          */
         const val EXTRA_SOLO_MENSAJE = "soloMensaje"
 
+        @Volatile
         private var instanciaAbierta: AjustesPanelSheet? = null
 
         fun actualizarSiEstaAbierta(datos: Bundle) {

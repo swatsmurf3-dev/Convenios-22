@@ -122,6 +122,10 @@ class HoySheetPlugin : Plugin() {
 
     @PluginMethod
     fun mostrarHoy(call: PluginCall) {
+        ShellNav.enPrincipal { mostrarHoyEnPrincipal(call) }
+    }
+
+    private fun mostrarHoyEnPrincipal(call: PluginCall) {
         val act = activity
         if (act !is FragmentActivity) {
             call.reject("No se pudo abrir Hoy: actividad no compatible.")
@@ -178,6 +182,10 @@ class HoySheetPlugin : Plugin() {
 
     @PluginMethod
     fun actualizarHoy(call: PluginCall) {
+        ShellNav.enPrincipal { actualizarHoyEnPrincipal(call) }
+    }
+
+    private fun actualizarHoyEnPrincipal(call: PluginCall) {
         val cabeceraJson = call.getString("cabeceraJson")
         if (cabeceraJson.isNullOrBlank()) {
             call.reject("Falta la cabecera actualizada.")
@@ -195,12 +203,20 @@ class HoySheetPlugin : Plugin() {
 
     @PluginMethod
     fun marcarSinConexion(call: PluginCall) {
+        ShellNav.enPrincipal { marcarSinConexionEnPrincipal(call) }
+    }
+
+    private fun marcarSinConexionEnPrincipal(call: PluginCall) {
         HoySheet.marcarSinConexion(call.getBoolean("sinConexion", false) ?: false)
         call.resolve()
     }
 
     @PluginMethod
     fun cerrarHoy(call: PluginCall) {
+        ShellNav.enPrincipal { cerrarHoyEnPrincipal(call) }
+    }
+
+    private fun cerrarHoyEnPrincipal(call: PluginCall) {
         HoySheet.cerrarSiEstaAbierta()
         call.resolve()
     }

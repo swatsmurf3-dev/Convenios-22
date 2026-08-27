@@ -134,6 +134,7 @@ class PendientesClienteSheet : AppCompatActivity() {
          *  Android destruya y recree la pantalla. */
         @Volatile private var datosJson: String = ""
 
+        @Volatile
         private var instanciaAbierta: PendientesClienteSheet? = null
 
         fun yaEstaAbierta(): Boolean {

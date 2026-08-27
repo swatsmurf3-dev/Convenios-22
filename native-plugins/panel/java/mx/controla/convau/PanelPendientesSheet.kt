@@ -121,6 +121,7 @@ class PanelPendientesSheet : AppCompatActivity() {
          */
         @Volatile private var datosJson: String = ""
 
+        @Volatile
         private var instanciaAbierta: PanelPendientesSheet? = null
 
         fun yaEstaAbierta(): Boolean {

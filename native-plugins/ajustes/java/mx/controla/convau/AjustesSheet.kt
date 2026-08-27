@@ -62,6 +62,7 @@ class AjustesSheet : AppCompatActivity() {
         const val EXTRA_TITULO = "titulo"
         const val EXTRA_TAB = "tab"
 
+        @Volatile
         private var instanciaAbierta: AjustesSheet? = null
 
         fun actualizarSiEstaAbierta(datos: Bundle) {

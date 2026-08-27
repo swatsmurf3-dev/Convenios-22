@@ -68,12 +68,14 @@ class HoySheet : AppCompatActivity() {
          * mismo mecanismo por prevención. Un campo estático no se serializa
          * ni cruza el Binder: no tiene ese límite.
          */
+        @Volatile
         @JvmStatic var datosPendientes: Datos? = null
 
         /**
          * Misma limitación de plataforma que RutaSheet y CarteraSheet
          * — ver esos archivos. Se limpia en onDestroy().
          */
+        @Volatile
         private var instanciaAbierta: HoySheet? = null
 
         fun actualizarSiEstaAbierta(

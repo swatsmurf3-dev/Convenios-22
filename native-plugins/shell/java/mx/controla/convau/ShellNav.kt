@@ -159,7 +159,13 @@ object ShellNav {
      * nada.
      */
     /** Cuándo se lanzó por última vez cada pantalla. Ver puedeLanzar(). */
-    private val ultimoLanzamiento = HashMap<String, Long>()
+    // Concurrente y no HashMap: lo tocaban las Activities desde el hilo
+    // principal y los plugins desde el de Capacitor. Un HashMap normal
+    // escrito desde dos hilos no solo pierde una entrada — puede quedarse
+    // dando vueltas dentro de get() al redimensionar. Ahora que los
+    // plugins se reponen ya no debería pasar, pero esta garantía no
+    // depende de que nadie olvide reponerse mañana.
+    private val ultimoLanzamiento = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     /**
      * ═══════════════════════════════════════════════════════════════
@@ -182,6 +188,53 @@ object ShellNav {
      * en menos de 800ms. Es más que el tiempo de arranque de una
      * Activity y menos que cualquier intención real de reabrir algo.
      */
+    /**
+     * ═══════════════════════════════════════════════════════════════
+     * TODO LO QUE TOQUE PANTALLA PASA POR AQUÍ
+     * ═══════════════════════════════════════════════════════════════
+     *
+     * MEDIDO, NO SUPUESTO. La traza del teléfono lo dijo con nombre y
+     * apellido: `NativeSheet.hilo — CapacitorPlugins ×15`. Un método de
+     * plugin de Capacitor NO llega en el hilo principal; la entrada
+     * desde JS es un @JavascriptInterface, que el WebView invoca en un
+     * hilo suyo, y Capacitor lo reenvía a su propio HandlerThread.
+     *
+     * QUÉ SE ROMPÍA CON ESO:
+     *
+     *   · `executePendingTransactions()` LANZA fuera del principal.
+     *     Iba en un catch que solo anota, así que la cola de fragmentos
+     *     no se vaciaba nunca y la defensa por etiqueta de
+     *     mostrarUnaSola quedaba ciega. De ahí la ficha duplicada.
+     *
+     *   · `yaEstaAbierta()` lee un estático que se escribe en onCreate
+     *     y onDestroy, o sea EN EL PRINCIPAL. Leerlo desde otro hilo
+     *     sin sincronizar puede devolver un valor viejo: con un
+     *     "sigue abierta" caducado la pantalla no se lanza y la
+     *     llamada dice que sí — el clásico "toco y no pasa nada".
+     *
+     *   · `datosPendientes` se escribe aquí y se lee en onCreate, en el
+     *     principal. Es el buzón por el que viajan los 400 clientes que
+     *     no caben en un Intent. Un null visto tarde es la pantalla en
+     *     blanco que ya se reportó.
+     *
+     * Reponerse cuesta un salto de mensaje. Si ya venimos en el
+     * principal se ejecuta en línea y no cuesta nada: nunca es peor.
+     *
+     * Está en ShellNav porque los ocho plugins ya dependen de él, así
+     * que no añade préstamos nuevos entre carpetas.
+     */
+    fun enPrincipal(bloque: () -> Unit) {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            bloque()
+        } else {
+            // Se anota una vez por hilo distinto (Traza cuenta, no
+            // acumula). Es la prueba, leíble desde Ajustes, de en qué
+            // hilo entrega Capacitor de verdad.
+            Traza.anota("hilo.plugin", Thread.currentThread().name)
+            android.os.Handler(android.os.Looper.getMainLooper()).post { bloque() }
+        }
+    }
+
     fun puedeLanzar(clase: String): Boolean {
         val ahora = android.os.SystemClock.elapsedRealtime()
         val antes = ultimoLanzamiento[clase] ?: 0L

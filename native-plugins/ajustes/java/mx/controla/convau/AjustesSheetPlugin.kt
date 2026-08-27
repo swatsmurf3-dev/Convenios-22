@@ -164,6 +164,10 @@ class AjustesSheetPlugin : Plugin() {
 
     @PluginMethod
     fun mostrarAjustes(call: PluginCall) {
+        ShellNav.enPrincipal { mostrarAjustesEnPrincipal(call) }
+    }
+
+    private fun mostrarAjustesEnPrincipal(call: PluginCall) {
         val act = activity
         if (act !is FragmentActivity) {
             call.reject("No se pudo abrir Ajustes: actividad no compatible.")
@@ -205,18 +209,30 @@ class AjustesSheetPlugin : Plugin() {
 
     @PluginMethod
     fun actualizarAjustes(call: PluginCall) {
+        ShellNav.enPrincipal { actualizarAjustesEnPrincipal(call) }
+    }
+
+    private fun actualizarAjustesEnPrincipal(call: PluginCall) {
         AjustesSheet.actualizarSiEstaAbierta(bundleLista(call))
         call.resolve()
     }
 
     @PluginMethod
     fun cerrarAjustes(call: PluginCall) {
+        ShellNav.enPrincipal { cerrarAjustesEnPrincipal(call) }
+    }
+
+    private fun cerrarAjustesEnPrincipal(call: PluginCall) {
         AjustesSheet.cerrarSiEstaAbierta()
         call.resolve()
     }
 
     @PluginMethod
     fun mostrarPanel(call: PluginCall) {
+        ShellNav.enPrincipal { mostrarPanelEnPrincipal(call) }
+    }
+
+    private fun mostrarPanelEnPrincipal(call: PluginCall) {
         val act = activity
         if (act !is FragmentActivity) {
             call.reject("No se pudo abrir el panel: actividad no compatible.")
@@ -256,12 +272,20 @@ class AjustesSheetPlugin : Plugin() {
 
     @PluginMethod
     fun actualizarPanel(call: PluginCall) {
+        ShellNav.enPrincipal { actualizarPanelEnPrincipal(call) }
+    }
+
+    private fun actualizarPanelEnPrincipal(call: PluginCall) {
         AjustesPanelSheet.actualizarSiEstaAbierta(bundlePanel(call))
         call.resolve()
     }
 
     @PluginMethod
     fun cerrarPanel(call: PluginCall) {
+        ShellNav.enPrincipal { cerrarPanelEnPrincipal(call) }
+    }
+
+    private fun cerrarPanelEnPrincipal(call: PluginCall) {
         AjustesPanelSheet.cerrarSiEstaAbierta()
         call.resolve()
     }
@@ -286,6 +310,10 @@ class AjustesSheetPlugin : Plugin() {
      */
     @PluginMethod
     fun avisar(call: PluginCall) {
+        ShellNav.enPrincipal { avisarEnPrincipal(call) }
+    }
+
+    private fun avisarEnPrincipal(call: PluginCall) {
         val texto = call.getString("texto") ?: ""
         if (texto.isBlank()) { call.resolve(); return }
         val act = ShellNav.activityVisible() ?: activity
@@ -344,6 +372,10 @@ class AjustesSheetPlugin : Plugin() {
      */
     @PluginMethod
     fun abrirWhatsapp(call: PluginCall) {
+        ShellNav.enPrincipal { abrirWhatsappEnPrincipal(call) }
+    }
+
+    private fun abrirWhatsappEnPrincipal(call: PluginCall) {
         val telefono = call.getString("telefono")
         if (telefono.isNullOrBlank()) {
             call.reject("Falta el número de teléfono.")

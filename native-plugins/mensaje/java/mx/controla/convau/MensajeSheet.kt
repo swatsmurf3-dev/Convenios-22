@@ -61,6 +61,7 @@ class MensajeSheet : AppCompatActivity() {
         const val EXTRA_ACCIONES = "accionesJson"
         const val EXTRA_ESTADO = "estadoJson"
 
+        @Volatile
         private var instanciaAbierta: MensajeSheet? = null
 
         /** @return si de verdad había una pantalla que repintar. JS usa

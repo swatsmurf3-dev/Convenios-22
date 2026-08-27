@@ -145,6 +145,10 @@ class MensajeSheetPlugin : Plugin() {
 
     @PluginMethod
     fun mostrarMensaje(call: PluginCall) {
+        ShellNav.enPrincipal { mostrarMensajeEnPrincipal(call) }
+    }
+
+    private fun mostrarMensajeEnPrincipal(call: PluginCall) {
         val act = activity
         if (act !is FragmentActivity) {
             call.reject("No se pudo abrir Mensaje: actividad no compatible.")
@@ -186,6 +190,10 @@ class MensajeSheetPlugin : Plugin() {
 
     @PluginMethod
     fun actualizarMensaje(call: PluginCall) {
+        ShellNav.enPrincipal { actualizarMensajeEnPrincipal(call) }
+    }
+
+    private fun actualizarMensajeEnPrincipal(call: PluginCall) {
         // Se contesta SI HABÍA pantalla que repintar. JS lleva su propia
         // bandera `_msgAbierta`, y esa bandera se queda pegada en true
         // cuando la pantalla muere con el puente ya caído: el evento de
@@ -198,6 +206,10 @@ class MensajeSheetPlugin : Plugin() {
 
     @PluginMethod
     fun cerrarMensaje(call: PluginCall) {
+        ShellNav.enPrincipal { cerrarMensajeEnPrincipal(call) }
+    }
+
+    private fun cerrarMensajeEnPrincipal(call: PluginCall) {
         MensajeSheet.cerrarSiEstaAbierta()
         call.resolve()
     }

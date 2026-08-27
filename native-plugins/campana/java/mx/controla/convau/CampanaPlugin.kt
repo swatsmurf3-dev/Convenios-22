@@ -173,6 +173,10 @@ class CampanaPlugin : Plugin() {
 
     @PluginMethod
     fun setPendientes(call: PluginCall) {
+        ShellNav.enPrincipal { setPendientesEnPrincipal(call) }
+    }
+
+    private fun setPendientesEnPrincipal(call: PluginCall) {
         val n = call.getInt("n") ?: 0
         CampanaNav.actualizar(n)
         // panelJson es opcional a propósito: un JS viejo que solo mande
@@ -197,6 +201,10 @@ class CampanaPlugin : Plugin() {
      */
     @PluginMethod
     fun abrirPanel(call: PluginCall) {
+        ShellNav.enPrincipal { abrirPanelEnPrincipal(call) }
+    }
+
+    private fun abrirPanelEnPrincipal(call: PluginCall) {
         val key = call.getString("key") ?: ""
         val act = actividadDestino()
         if (act == null) { call.reject("sin actividad"); return }
@@ -223,6 +231,10 @@ class CampanaPlugin : Plugin() {
      */
     @PluginMethod
     fun abrirPendientesCliente(call: PluginCall) {
+        ShellNav.enPrincipal { abrirPendientesClienteEnPrincipal(call) }
+    }
+
+    private fun abrirPendientesClienteEnPrincipal(call: PluginCall) {
         val json = call.getString("datosJson") ?: ""
         val act = actividadDestino()
         if (act == null) { call.reject("sin actividad"); return }
@@ -240,6 +252,10 @@ class CampanaPlugin : Plugin() {
      *  está abierta. Se llama tras cada cambio del nodo. */
     @PluginMethod
     fun actualizarPendientesCliente(call: PluginCall) {
+        ShellNav.enPrincipal { actualizarPendientesClienteEnPrincipal(call) }
+    }
+
+    private fun actualizarPendientesClienteEnPrincipal(call: PluginCall) {
         val json = call.getString("datosJson") ?: ""
         if (json.isNotBlank()) PendientesClienteSheet.recibirDatos(json)
         call.resolve()
@@ -247,6 +263,10 @@ class CampanaPlugin : Plugin() {
 
     @PluginMethod
     fun avisar(call: PluginCall) {
+        ShellNav.enPrincipal { avisarEnPrincipal(call) }
+    }
+
+    private fun avisarEnPrincipal(call: PluginCall) {
         val texto = call.getString("texto") ?: ""
         if (texto.isNotBlank()) {
             // Handler del hilo principal y no runOnUiThread de la

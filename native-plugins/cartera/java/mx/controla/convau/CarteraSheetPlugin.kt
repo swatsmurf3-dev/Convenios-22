@@ -77,6 +77,10 @@ class CarteraSheetPlugin : Plugin() {
 
     @PluginMethod
     fun mostrarCartera(call: PluginCall) {
+        ShellNav.enPrincipal { mostrarCarteraEnPrincipal(call) }
+    }
+
+    private fun mostrarCarteraEnPrincipal(call: PluginCall) {
         val act = activity
         if (act !is FragmentActivity) {
             call.reject("No se pudo abrir Cartera: actividad no compatible.")
@@ -139,6 +143,10 @@ class CarteraSheetPlugin : Plugin() {
 
     @PluginMethod
     fun actualizarCartera(call: PluginCall) {
+        ShellNav.enPrincipal { actualizarCarteraEnPrincipal(call) }
+    }
+
+    private fun actualizarCarteraEnPrincipal(call: PluginCall) {
         val kpisJson = call.getString("kpisJson")
         if (kpisJson.isNullOrBlank()) {
             call.reject("Faltan los KPIs actualizados.")
@@ -155,6 +163,10 @@ class CarteraSheetPlugin : Plugin() {
 
     @PluginMethod
     fun cerrarCartera(call: PluginCall) {
+        ShellNav.enPrincipal { cerrarCarteraEnPrincipal(call) }
+    }
+
+    private fun cerrarCarteraEnPrincipal(call: PluginCall) {
         CarteraSheet.cerrarSiEstaAbierta()
         call.resolve()
     }
@@ -169,6 +181,10 @@ class CarteraSheetPlugin : Plugin() {
      */
     @PluginMethod
     fun llamarCliente(call: PluginCall) {
+        ShellNav.enPrincipal { llamarClienteEnPrincipal(call) }
+    }
+
+    private fun llamarClienteEnPrincipal(call: PluginCall) {
         val telefono = call.getString("telefono")
         if (telefono.isNullOrBlank()) {
             call.reject("Falta el número de teléfono.")
@@ -191,6 +207,10 @@ class CarteraSheetPlugin : Plugin() {
      */
     @PluginMethod
     fun abrirWhatsapp(call: PluginCall) {
+        ShellNav.enPrincipal { abrirWhatsappEnPrincipal(call) }
+    }
+
+    private fun abrirWhatsappEnPrincipal(call: PluginCall) {
         val telefono = call.getString("telefono")
         if (telefono.isNullOrBlank()) {
             call.reject("Falta el número de teléfono.")
