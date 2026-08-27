@@ -1549,6 +1549,13 @@ jobs:
                   bloque = (
                       '        <activity\n'
                       '            android:name="mx.controla.convau.CarteraSheet"\n'
+                      # singleTop: la barra de abajo navega entre estas
+                      # pantallas todo el dia. Con launchMode estandar,
+                      # CADA toque creaba una Activity nueva y la apilaba:
+                      # se acumulaban invisibles detras y al retroceder
+                      # salian todas de golpe. Con singleTop + REORDER_TO_FRONT se reusa la
+                      # que ya existe en vez de crear otra.
+                      '            android:launchMode="singleTop"\n'
                       '            android:exported="false" />\n'
                   )
                   idx = s.rfind('</application>')
@@ -1582,6 +1589,13 @@ jobs:
                   bloque = (
                       '        <activity\n'
                       '            android:name="mx.controla.convau.HoySheet"\n'
+                      # singleTop: la barra de abajo navega entre estas
+                      # pantallas todo el dia. Con launchMode estandar,
+                      # CADA toque creaba una Activity nueva y la apilaba:
+                      # se acumulaban invisibles detras y al retroceder
+                      # salian todas de golpe. Con singleTop + REORDER_TO_FRONT se reusa la
+                      # que ya existe en vez de crear otra.
+                      '            android:launchMode="singleTop"\n'
                       '            android:exported="false" />\n'
                   )
                   idx = s.rfind('</application>')
@@ -1619,6 +1633,9 @@ jobs:
                   bloque = (
                       '        <activity\n'
                       '            android:name="mx.controla.convau.MensajeSheet"\n'
+                      # singleTop: ver la nota de CarteraSheet. Sin esto,
+                      # cada toque en la barra apilaba una Activity nueva.
+                      '            android:launchMode="singleTop"\n'
                       '            android:windowSoftInputMode="adjustResize"\n'
                       '            android:exported="false" />\n'
                   )
@@ -1657,6 +1674,13 @@ jobs:
                   bloque = (
                       '        <activity\n'
                       '            android:name="mx.controla.convau.AjustesSheet"\n'
+                      # singleTop: la barra de abajo navega entre estas
+                      # pantallas todo el dia. Con launchMode estandar,
+                      # CADA toque creaba una Activity nueva y la apilaba:
+                      # se acumulaban invisibles detras y al retroceder
+                      # salian todas de golpe. Con singleTop + REORDER_TO_FRONT se reusa la
+                      # que ya existe en vez de crear otra.
+                      '            android:launchMode="singleTop"\n'
                       '            android:exported="false" />\n'
                   )
                   idx = s.rfind('</application>')
@@ -1693,6 +1717,9 @@ jobs:
                   bloque = (
                       '        <activity\n'
                       '            android:name="mx.controla.convau.AjustesPanelSheet"\n'
+                      # singleTop: ver la nota de CarteraSheet. Sin esto,
+                      # cada toque en la barra apilaba una Activity nueva.
+                      '            android:launchMode="singleTop"\n'
                       '            android:windowSoftInputMode="adjustResize"\n'
                       '            android:exported="false" />\n'
                   )

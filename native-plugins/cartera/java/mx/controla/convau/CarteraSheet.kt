@@ -930,4 +930,33 @@ class SimpleTextWatcher(private val onChanged: (String) -> Unit) : android.text.
     override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
         onChanged(s?.toString() ?: "")
     }
+
+    /**
+     * Datos NUEVOS sobre una pantalla que ya existía.
+     *
+     * Con singleTop + FLAG_ACTIVITY_REORDER_TO_FRONT, tocar la barra
+     * REUSA esta Activity en vez de crear otra — que es justo lo que
+     * evita que se apilen. Pero al reusarse onCreate NO vuelve a correr,
+     * así que sin esto la pantalla se quedaría con los datos de la vez
+     * anterior: Mensaje abriría el cliente viejo, Ajustes el panel que
+     * no era.
+     *
+     * setIntent() además actualiza el intent que verá el resto de la
+     * clase, no solo esta llamada.
+     */
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        try {
+            // EXTRA_MODO_INICIAL ya no hace nada (el modo siempre es
+            // zona), así que aquí no hay extras que reaplicar. Lo que sí
+            // hace falta es pedir los datos: el buzón estático se vació
+            // al abrir la primera vez, y al reusar la pantalla no queda
+            // nada que pintar.
+            CarteraSheetPlugin.notificar("carteraPideDatos", JSObject())
+        } catch (err: Throwable) {
+            Traza.anota("CarteraSheet.onNewIntent", err)
+        }
+    }
+
 }

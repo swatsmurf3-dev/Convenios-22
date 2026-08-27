@@ -120,6 +120,7 @@ class CarteraSheetPlugin : Plugin() {
         }
 
         val intent = Intent(act, CarteraSheet::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             putExtra(CarteraSheet.EXTRA_MODO_INICIAL, call.getString("modoInicial") ?: "urgencia")
         }
 

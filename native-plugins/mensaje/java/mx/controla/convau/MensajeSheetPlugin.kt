@@ -166,7 +166,18 @@ class MensajeSheetPlugin : Plugin() {
         if (!ShellNav.puedeLanzar("MensajeSheet")) { call.resolve(); return }
 
         try {
-            act.startActivity(Intent(act, MensajeSheet::class.java).putExtras(datos))
+            act.startActivity(Intent(act, MensajeSheet::class.java).putExtras(datos).apply {
+                // ═══ SIN ESTO SE APILAN ═══
+                // La barra de abajo navega entre estas pantallas todo el
+                // día. Con un startActivity normal, CADA toque crea una
+                // Activity nueva y la deja en la pila: se acumulan
+                // invisibles detrás y al retroceder salen todas de golpe.
+                //
+                // REORDER_TO_FRONT mueve al frente la que ya existe en vez
+                // de crear otra. Es el mismo patrón que NativeSheetPlugin
+                // ya usaba para la ficha; a estas cinco nunca se les puso.
+                addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            })
             call.resolve()
         } catch (e: Throwable) {
             call.reject("Error al abrir Mensaje: ${e.message}")

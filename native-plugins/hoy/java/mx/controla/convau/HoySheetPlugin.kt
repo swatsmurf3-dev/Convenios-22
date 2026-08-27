@@ -161,6 +161,7 @@ class HoySheetPlugin : Plugin() {
             franjaJson = call.getString("franjaJson") ?: "[]"
         )
         val intent = Intent(act, HoySheet::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
 
         // Doble toque: la misma pantalla no se lanza dos veces
