@@ -849,8 +849,33 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                 if (cb != null) cb.invoke(dataUrl, err)
                 else avisarFotoHuerfana(dataUrl, err)
             }
-            if (resultado.resultCode != android.app.Activity.RESULT_OK || uri == null) {
-                entregar(null, "cancelado")
+            // ═══ EL CÓDIGO DE RESULTADO MIENTE. EL ARCHIVO NO. ═══════════
+            //
+            // Aquí estaba el fallo que dejaba el escáner mudo. Cualquier
+            // resultCode distinto de RESULT_OK entraba por `entregar(null,
+            // "cancelado")`, y mensajeErrorFoto() devuelve CADENA VACÍA para
+            // todo lo que contenga "cancel". Cadena vacía en decirEscaneo()
+            // repone el rótulo normal del botón y limpia el estado.
+            //
+            // O sea: abre la cámara, tomas la foto, vuelves — y la pantalla
+            // queda EXACTAMENTE como estaba, sin una letra. Literalmente "no
+            // dice absolutamente nada". Y el JavaScript ni se llegaba a
+            // llamar, por eso la traza salía vacía y por eso ninguna de las
+            // correcciones del lado JS podía cambiar nada: estaban en la
+            // mitad equivocada del sistema.
+            //
+            // Y hay un segundo problema debajo del primero: muchas apps de
+            // cámara de Android devuelven RESULT_CANCELED **habiendo escrito
+            // el archivo igual**. Es una inconsistencia conocida y vieja de
+            // ACTION_IMAGE_CAPTURE: cada fabricante decide. Fiarse del
+            // código de resultado tira fotos buenas.
+            //
+            // Ahora manda el archivo: si tiene bytes, se usa, diga lo que
+            // diga el código. Y si no los tiene, se dice CON el código y el
+            // tamaño, para no volver a adivinar.
+            val bytes = bytesDeTemporal(uri)
+            if (uri == null || bytes <= 0L) {
+                entregar(null, "sinfoto:${resultado.resultCode}:${bytes}")
                 return@registerForActivityResult
             }
             try {
@@ -992,8 +1017,13 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
      * vez de creer que la app está rota.
      */
     private fun avisarFotoHuerfana(dataUrl: String?, err: String?) {
+        // Antes había aquí una rama `err == "cancelado" -> ""` que hacía
+        // exactamente lo mismo que la de mensajeErrorFoto: callarse. Era
+        // el segundo camino al silencio, y se llega a él justo cuando
+        // Android recreó la hoja con la cámara al frente — o sea cuando
+        // más falta hace un aviso, porque el gestor no tiene forma de
+        // saber que la pantalla se reinició debajo de la cámara.
         val texto = when {
-            err == "cancelado" -> ""
             dataUrl != null -> "📷 La foto se tomó, pero la pantalla se reinició. Tócalo otra vez."
             else -> "❌ ${mensajeErrorFoto(err)}"
         }
@@ -1120,13 +1150,58 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
 
     /** Mismos mensajes amigables que fotos-cliente.js ya usa para los
      *  mismos casos — consistencia con lo que el gestor ya conoce. */
+    /**
+     * Mensajes de fallo de cámara.
+     *
+     * ── LA CADENA VACÍA ERA EL FALLO ────────────────────────────────
+     * Este `when` devolvía "" para todo lo que dijera "cancel". La idea
+     * era no dar la lata cuando el gestor sale de la cámara a propósito.
+     * En la práctica se tragaba TODOS los fallos de cámara, porque el
+     * lanzador etiquetaba como "cancelado" cualquier resultCode que no
+     * fuera RESULT_OK — incluido el de una cámara que sí tomó la foto.
+     *
+     * Ahora nada devuelve vacío. Un aviso de más cuando el gestor
+     * cancela a propósito cuesta un vistazo; un silencio cuando algo se
+     * rompió cuesta la tarde, y ya costó varias.
+     *
+     * El código de resultado y el tamaño del archivo van DENTRO del
+     * mensaje. Con eso, la próxima vez no hay que adivinar: 0 bytes con
+     * código 0 es una cancelación real; 0 bytes con código -1 es una
+     * cámara que dijo que sí y no escribió nada.
+     */
     private fun mensajeErrorFoto(error: String?): String {
         val e = error ?: ""
+        if (e.startsWith("sinfoto:")) {
+            val partes = e.split(":")
+            val codigo = partes.getOrNull(1) ?: "?"
+            return if (codigo == "0") "Se canceló la foto."
+                   else "La cámara volvió sin guardar nada (código $codigo). Vuelve a intentar."
+        }
         return when {
             e == "sin_permiso_camara" -> "Falta el permiso de cámara. Ve a Ajustes → Permisos."
-            Regex("cancel", RegexOption.IGNORE_CASE).containsMatchIn(e) -> ""
             e == "tardó demasiado" -> "Tardó demasiado. Intenta de nuevo."
-            else -> "No se pudo tomar la foto."
+            e.isBlank() -> "No se pudo tomar la foto."
+            else -> "No se pudo tomar la foto: $e"
+        }
+    }
+
+    /**
+     * Cuántos bytes escribió REALMENTE la cámara en el destino.
+     *
+     * Es el único dato honesto que hay: el resultCode depende de qué app
+     * de cámara tenga el teléfono, el archivo no. Se reconstruye la ruta
+     * igual que borrarTemporal(), que ya lo hace así desde antes.
+     */
+    private fun bytesDeTemporal(uri: Uri?): Long {
+        if (uri == null) return 0L
+        return try {
+            val nombre = uri.lastPathSegment ?: ""
+            if (nombre.isBlank()) 0L
+            else File(File(requireContext().cacheDir, "camara"), nombre)
+                .let { if (it.exists()) it.length() else 0L }
+        } catch (e: Throwable) {
+            Traza.anota("NuevoClienteSheet.bytesDeTemporal", e)
+            0L
         }
     }
 
