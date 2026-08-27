@@ -13,6 +13,7 @@ import android.provider.MediaStore
 import android.util.Base64
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.text.Editable
@@ -533,43 +534,57 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
             })
         }
 
+        // ── FUNCIÓN LOCAL, NO LAMBDA EN UNA VARIABLE ─────────────────
+        // Hace falta invocarla desde DOS sitios: la cámara y, si la
+        // cámara vuelve sin foto, el selector de archivos. Un lambda
+        // guardado en un `val` no tiene etiqueta implícita, así que los
+        // `return@` de dentro dejarían de compilar — y eso aquí cuesta
+        // un ciclo entero del CI. Una función local admite `return` a
+        // secas y se puede llamar por su nombre desde donde sea.
+        fun alLlegarFotoEscaneo(dataUrlFoto: String?, error: String?) {
+            if (dataUrlFoto == null) {
+                decirEscaneo(mensajeErrorFoto(error), tambienSnackbar = true)
+                // La cámara volvió sin foto: en vez de dejarlo en un
+                // mensaje de error y ya, se ofrece el camino que no
+                // depende de la app de cámara.
+                if ((error ?: "").startsWith("sinfoto:")) {
+                    ofrecerGaleria { d, e -> alLlegarFotoEscaneo(d, e) }
+                }
+                return
+            }
+            // ── LOS DOS FALLOS ERAN MUDOS ────────────────────────────
+            // evaluateJavascript sobre un webView null NO truena:
+            // simplemente no hace nada. Y si window.analizarEscaneoNativo
+            // no existe —el módulo no cargó—, tampoco. En los dos casos
+            // el sondeo se quedaba esperando un resultado que nadie iba a
+            // poner, y el gestor veía "Leyendo la imagen…" durante 70
+            // segundos y después "Tardó demasiado".
+            //
+            // Ninguno de los dos decía QUÉ pasó. Ahora los dos se
+            // comprueban ANTES de sondear, y se dicen.
+            if (webView == null) {
+                decirEscaneo("❌ La app no está lista para leer la imagen. Cierra y vuelve a abrir esta pantalla.", tambienSnackbar = true)
+                return
+            }
+            decirEscaneo("🔄 Leyendo la imagen…", tambienSnackbar = true)
+            ejecutarEnJs("(typeof window.analizarEscaneoNativo)") { tipo ->
+                if (!isAdded) return@ejecutarEnJs
+                // evaluateJavascript devuelve el valor ENTRECOMILLADO.
+                if (tipo == null || !tipo.contains("function")) {
+                    decirEscaneo("❌ El lector no cargó. Cierra la app y vuelve a abrirla.", tambienSnackbar = true)
+                    return@ejecutarEnJs
+                }
+                ejecutarEnJs(
+                    "window.analizarEscaneoNativo(${JSONObject.quote(dataUrlFoto)});", null
+                )
+                sondearEscaneo(estadoEscaneo, contenedorRevision, camposEscaneo)
+            }
+        }
+
         btnEscanear.setOnClickListener {
             decirEscaneo("📷 Abriendo cámara…")
             contenedorRevision.removeAllViews()
-            dispararFotoNativa { dataUrlFoto, error ->
-                if (dataUrlFoto == null) {
-                    decirEscaneo(mensajeErrorFoto(error), tambienSnackbar = true)
-                    return@dispararFotoNativa
-                }
-                // ── LOS DOS FALLOS ERAN MUDOS ────────────────────────
-                // evaluateJavascript sobre un webView null NO truena:
-                // simplemente no hace nada. Y si window.analizarEscaneoNativo
-                // no existe —el módulo no cargó—, tampoco. En los dos casos
-                // el sondeo se quedaba esperando un resultado que nadie iba
-                // a poner, y el gestor veía "Leyendo la imagen…" durante 70
-                // segundos y después "Tardó demasiado".
-                //
-                // Ninguno de los dos decía QUÉ pasó. Ahora los dos se
-                // comprueban ANTES de sondear, y se dicen.
-                val wv = webView
-                if (wv == null) {
-                    decirEscaneo("❌ La app no está lista para leer la imagen. Cierra y vuelve a abrir esta pantalla.", tambienSnackbar = true)
-                    return@dispararFotoNativa
-                }
-                decirEscaneo("🔄 Leyendo la imagen…", tambienSnackbar = true)
-                ejecutarEnJs("(typeof window.analizarEscaneoNativo)") { tipo ->
-                    if (!isAdded) return@ejecutarEnJs
-                    // evaluateJavascript devuelve el valor ENTRECOMILLADO.
-                    if (tipo == null || !tipo.contains("function")) {
-                        decirEscaneo("❌ El lector no cargó. Cierra la app y vuelve a abrirla.", tambienSnackbar = true)
-                        return@ejecutarEnJs
-                    }
-                    ejecutarEnJs(
-                        "window.analizarEscaneoNativo(${JSONObject.quote(dataUrlFoto)});", null
-                    )
-                    sondearEscaneo(estadoEscaneo, contenedorRevision, camposEscaneo)
-                }
-            }
+            dispararFotoNativa { d, e -> alLlegarFotoEscaneo(d, e) }
         }
 
         val btnGuardar = view.findViewById<Button>(R.id.btnContinuar)
@@ -800,6 +815,15 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
      * contexto SÍ es el visible.
      */
     private var uriFotoPendiente: Uri? = null
+
+    // ── EL ARCHIVO, NO LA RUTA RECONSTRUIDA ──────────────────────────
+    // borrarTemporal() y bytesDeTemporal() rearmaban la ruta a partir
+    // del último segmento del Uri y de cacheDir. Funciona mientras la
+    // carpeta de destino no cambie nunca — y acaba de cambiar. Guardar
+    // el File es una referencia y elimina de golpe la posibilidad de
+    // que el escritor y el lector miren a sitios distintos.
+    private var archivoFotoPendiente: File? = null
+
     private var alTenerFoto: ((String?, String?) -> Unit)? = null
 
     private lateinit var lanzadorCamara: ActivityResultLauncher<Intent>
@@ -809,6 +833,22 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
     // IllegalStateException, y es de los errores que solo aparecen al
     // usarlo — o sea, en la calle.
     private lateinit var lanzadorPermisoCamara: ActivityResultLauncher<String>
+
+    // ── LA SALIDA QUE NO DEPENDE DE NADIE ────────────────────────────
+    // ACTION_IMAGE_CAPTURE no es fiable ni consistente: lo que hace cada
+    // app de cámara con EXTRA_OUTPUT no lo comprueba ninguna suite de
+    // Android, y cada fabricante decide. Este proyecto ya lleva varios
+    // ciclos peleándose con eso.
+    //
+    // Elegir un archivo NO pasa por la app de cámara: lo resuelve el
+    // sistema y devuelve un content:// que siempre se puede leer. Es más
+    // lento —hay que salir a tomar la foto y volver— pero funciona
+    // siempre, y en la calle un camino lento gana a uno que a veces no
+    // existe.
+    //
+    // Solo aparece DESPUÉS de que la cámara falle. No es una función
+    // nueva metida por gusto: es el respaldo de una que está rota.
+    private lateinit var lanzadorGaleria: ActivityResultLauncher<String>
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         // ── LA FOTO SOBREVIVE A LA RECREACIÓN ─────────────────────────
@@ -821,6 +861,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         // ni foto. El gestor abría la cámara, tomaba la foto, y volvía a
         // una pantalla idéntica sin una sola pista de qué pasó.
         outState.putString("uriFotoPendiente", uriFotoPendiente?.toString())
+        outState.putString("archivoFotoPendiente", archivoFotoPendiente?.absolutePath)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -839,6 +880,9 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         if (savedInstanceState != null) recuperarWebView()
         savedInstanceState?.getString("uriFotoPendiente")?.let {
             uriFotoPendiente = try { Uri.parse(it) } catch (_: Throwable) { null }
+        }
+        savedInstanceState?.getString("archivoFotoPendiente")?.let {
+            archivoFotoPendiente = try { File(it) } catch (_: Throwable) { null }
         }
         // El lanzador se registra en onCreate y NUNCA después: registrarlo
         // más tarde lanza IllegalStateException, y es de los errores que
@@ -863,11 +907,42 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
             else cb.invoke(null, "sin_permiso_camara")
         }
 
+        lanzadorGaleria = registerForActivityResult(
+            ActivityResultContracts.GetContent()
+        ) { uri ->
+            val cb = alTenerFoto
+            alTenerFoto = null
+            if (uri == null) {
+                if (cb == null) decirEscaneo("No se eligió ninguna foto.", tambienSnackbar = true)
+                else cb.invoke(null, "sinfoto:0:0")
+                return@registerForActivityResult
+            }
+            // Se lee con el mismo leerComoDataUrl() de siempre: trabaja
+            // sobre el contentResolver, así que le da igual si el
+            // content:// viene de la cámara o del selector. Reduce a
+            // 1600px y corrige la orientación EXIF igual que antes.
+            try {
+                val dataUrl = leerComoDataUrl(uri)
+                if (dataUrl == null) {
+                    if (cb == null) decirEscaneo("❌ No se pudo leer esa foto.", tambienSnackbar = true)
+                    else cb.invoke(null, "no se pudo leer la foto elegida")
+                } else {
+                    if (cb == null) decirEscaneo("📷 Foto elegida, pero la pantalla se reinició. Tócalo otra vez.", tambienSnackbar = true)
+                    else cb.invoke(dataUrl, null)
+                }
+            } catch (e: Throwable) {
+                Traza.anota("NuevoClienteSheet.galeria", e)
+                cb?.invoke(null, e.message ?: "error al leer la foto elegida")
+            }
+        }
+
         lanzadorCamara = registerForActivityResult(
             ActivityResultContracts.StartActivityForResult()
         ) { resultado ->
             val uri = uriFotoPendiente
+            val archivo = archivoFotoPendiente
             uriFotoPendiente = null
+            archivoFotoPendiente = null
             val cb = alTenerFoto
             alTenerFoto = null
             // NUNCA EN SILENCIO. Si la hoja se recreó mientras la cámara
@@ -902,18 +977,18 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
             // Ahora manda el archivo: si tiene bytes, se usa, diga lo que
             // diga el código. Y si no los tiene, se dice CON el código y el
             // tamaño, para no volver a adivinar.
-            val bytes = bytesDeTemporal(uri)
+            val bytes = bytesDe(archivo)
             if (uri == null || bytes <= 0L) {
                 entregar(null, "sinfoto:${resultado.resultCode}:${bytes}")
                 return@registerForActivityResult
             }
             try {
                 val dataUrl = leerComoDataUrl(uri)
-                borrarTemporal(uri)
+                borrarTemporal(archivo)
                 if (dataUrl == null) entregar(null, "no se pudo leer la foto")
                 else entregar(dataUrl, null)
             } catch (e: Throwable) {
-                borrarTemporal(uri)
+                borrarTemporal(archivo)
                 entregar(null, e.message ?: "error al procesar la foto")
             }
         }
@@ -1061,11 +1136,9 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
     }
 
     /** Borra el archivo temporal: la foto vive lo que tarda en leerse. */
-    private fun borrarTemporal(uri: Uri) {
-        try {
-            val nombre = uri.lastPathSegment ?: return
-            File(File(requireContext().cacheDir, "camara"), nombre).delete()
-        } catch (err: Throwable) { Traza.anota("NuevoClienteSheet.borrarTemporal", err) }
+    private fun borrarTemporal(archivo: File?) {
+        try { archivo?.delete() }
+        catch (err: Throwable) { Traza.anota("NuevoClienteSheet.borrarTemporal", err) }
     }
 
     // sondearFotoNativa() se eliminó: era el sondeo del resultado que
@@ -1112,10 +1185,42 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         lanzarCamaraConPermiso(callback)
     }
 
+    /**
+     * Dónde escribe la cámara.
+     *
+     * ── LO ÚNICO QUE HACÍAMOS DISTINTO DE LA RECETA HABITUAL ─────────
+     * El destino era `cacheDir/camara`, que es almacenamiento INTERNO
+     * de la app. Casi todas las implementaciones que funcionan usan
+     * `getExternalFilesDir(DIRECTORY_PICTURES)`.
+     *
+     * No es capricho: varias apps de cámara resuelven el content:// a
+     * una ruta de archivo real y escriben con un descriptor propio en
+     * vez de usar el que se les entrega. Con almacenamiento interno esa
+     * ruta no existe para ellas — y lo que devuelven es RESULT_CANCELED
+     * sin escribir nada. Que es exactamente lo medido: código 0, cero
+     * bytes, con el permiso concedido.
+     *
+     * Sigue siendo privado de la app: `getExternalFilesDir` vive en
+     * Android/data/mx.controla.convau/ y desaparece al desinstalar. La
+     * foto no entra en la galería ni la ve otra app.
+     *
+     * Si el externo no está disponible (sin tarjeta, montado a medias)
+     * se cae al de antes: peor destino, pero nunca ningún destino.
+     */
+    private fun carpetaCamara(): File {
+        val ext = try {
+            requireContext().getExternalFilesDir(Environment.DIRECTORY_PICTURES)
+        } catch (e: Throwable) {
+            Traza.anota("NuevoClienteSheet.carpetaCamara", e); null
+        }
+        val base = ext ?: requireContext().cacheDir
+        return File(base, "camara").apply { mkdirs() }
+    }
+
     /** Lanza de verdad, ya con el permiso en la mano. */
     private fun lanzarCamaraConPermiso(callback: (dataUrl: String?, error: String?) -> Unit) {
         try {
-            val carpeta = File(requireContext().cacheDir, "camara").apply { mkdirs() }
+            val carpeta = carpetaCamara()
             val archivo = File(carpeta, "pax_${System.currentTimeMillis()}.jpg")
             val uri = FileProvider.getUriForFile(
                 requireContext(), "mx.controla.convau.camara", archivo
@@ -1139,10 +1244,12 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                 return
             }
             uriFotoPendiente = uri
+            archivoFotoPendiente = archivo
             alTenerFoto = callback
             lanzadorCamara.launch(intent)
         } catch (e: Throwable) {
             uriFotoPendiente = null
+            archivoFotoPendiente = null
             alTenerFoto = null
             callback(null, e.message ?: "no se pudo abrir la cámara")
         }
@@ -1235,6 +1342,45 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
      * código 0 es una cancelación real; 0 bytes con código -1 es una
      * cámara que dijo que sí y no escribió nada.
      */
+    /**
+     * Cuando la cámara vuelve sin foto, aquí está el otro camino.
+     *
+     * Se pinta dentro del contenedor de revisión, que es el único hueco
+     * de la hoja que ya existe para poner cosas en caliente. Y guarda el
+     * callback: al elegir la foto entra por exactamente el mismo sitio
+     * por el que habría entrado la de la cámara, así que ni el escaneo
+     * ni las fotos de cliente se enteran de por dónde llegó.
+     */
+    private fun ofrecerGaleria(callback: (dataUrl: String?, error: String?) -> Unit) {
+        try {
+            val v = view ?: return
+            val cont = v.findViewById<ViewGroup>(R.id.contenedorRevisionEscaneo) ?: return
+            cont.removeAllViews()
+            val aviso = TextView(requireContext()).apply {
+                text = "Tu app de cámara no guardó la foto. Tómala con la cámara normal del teléfono y después elígela aquí."
+                setTextColor(Color.parseColor("#8A93A0"))
+                textSize = 11f
+                setPadding(4, 6, 4, 8)
+            }
+            val boton = Button(requireContext()).apply {
+                text = "🖼️ Elegir foto del teléfono"
+                setBackgroundResource(R.drawable.ns_bg_btn_secundario)
+                setTextColor(Color.parseColor("#F5F3EF"))
+                isAllCaps = false
+                setOnClickListener {
+                    alTenerFoto = callback
+                    cont.removeAllViews()
+                    decirEscaneo("🖼️ Elige la foto…")
+                    lanzadorGaleria.launch("image/*")
+                }
+            }
+            cont.addView(aviso)
+            cont.addView(boton)
+        } catch (e: Throwable) {
+            Traza.anota("NuevoClienteSheet.ofrecerGaleria", e)
+        }
+    }
+
     private fun mensajeErrorFoto(error: String?): String {
         val e = error ?: ""
         if (e == "sin_permiso_camara") {
@@ -1266,21 +1412,17 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
      * Cuántos bytes escribió REALMENTE la cámara en el destino.
      *
      * Es el único dato honesto que hay: el resultCode depende de qué app
-     * de cámara tenga el teléfono, el archivo no. Se reconstruye la ruta
-     * igual que borrarTemporal(), que ya lo hace así desde antes.
+     * de cámara tenga el teléfono, el archivo no.
      */
-    private fun bytesDeTemporal(uri: Uri?): Long {
-        if (uri == null) return 0L
+    private fun bytesDe(archivo: File?): Long {
         return try {
-            val nombre = uri.lastPathSegment ?: ""
-            if (nombre.isBlank()) 0L
-            else File(File(requireContext().cacheDir, "camara"), nombre)
-                .let { if (it.exists()) it.length() else 0L }
+            if (archivo != null && archivo.exists()) archivo.length() else 0L
         } catch (e: Throwable) {
-            Traza.anota("NuevoClienteSheet.bytesDeTemporal", e)
+            Traza.anota("NuevoClienteSheet.bytesDe", e)
             0L
         }
     }
+
 
     /**
      * Encadena todo el guardado real: foto de persona (si existe) ->
