@@ -1408,6 +1408,57 @@ jobs:
                   open(p, 'w', encoding='utf-8').write(s)
           PYEOF
 
+      # ── CAMERAX: CAPTURAR SIN PEDIRLE LA FOTO A NADIE ───────────────
+      # Paso PROPIO, y no fundido con el de Compose, por la regla de
+      # siempre: si falla, el log dice cuál falló. Es la primera librería
+      # nueva que entra desde MapLibre, y MapLibre salió.
+      #
+      # POR QUÉ ENTRA. La hoja de Nuevo Cliente pedía la foto con
+      # ACTION_IMAGE_CAPTURE, o sea delegándola en la app de cámara del
+      # teléfono. En el Xiaomi de Angel esa app devuelve RESULT_CANCELED
+      # sin escribir un solo byte, y lo hace con TODAS las variantes
+      # probadas: caché interna, almacenamiento externo y MediaStore,
+      # con el permiso de cámara concedido. Medido, no supuesto.
+      #
+      # Eso no es un fallo que se pueda corregir desde aquí: qué hace
+      # cada app de cámara con EXTRA_OUTPUT no lo comprueba ninguna
+      # suite de Android, y cada fabricante decide. La única salida es
+      # dejar de pedírselo y abrir la cámara dentro de la app.
+      #
+      # 1.3.4 y no la línea 1.4.x: 1.3.x exige compileSdk 34 y el
+      # proyecto va en 35, así que cumple CON MARGEN — el mismo criterio
+      # que ya se aplicó a Compose y a WorkManager, y que existe porque
+      # activity-ktx 1.10.0 tumbó una build por pedir 35 sobre 34.
+      - name: Agregar CameraX (Gradle)
+        run: |
+          python3 << 'PYEOF'
+          import re
+
+          CAMERAX = '1.3.4'
+          MARCA = '// [ConvAU] CameraX — ver build-apk.yml'
+
+          p = 'android/app/build.gradle'
+          try:
+              s = open(p, encoding='utf-8').read()
+          except Exception as e:
+              print('CameraX: omitido, no se pudo leer ' + p + ' ->', str(e))
+          else:
+              if MARCA in s:
+                  print('CameraX: ya estaba agregado')
+              else:
+                  bloque = (
+                      '\n' + MARCA + '\n'
+                      'dependencies {\n'
+                      "    implementation 'androidx.camera:camera-core:" + CAMERAX + "'\n"
+                      "    implementation 'androidx.camera:camera-camera2:" + CAMERAX + "'\n"
+                      "    implementation 'androidx.camera:camera-lifecycle:" + CAMERAX + "'\n"
+                      "    implementation 'androidx.camera:camera-view:" + CAMERAX + "'\n"
+                      '}\n'
+                  )
+                  open(p, 'w', encoding='utf-8').write(s + bloque)
+                  print('CameraX: dependencias agregadas (' + CAMERAX + ')')
+          PYEOF
+
       # WorkManager trae su propio receptor de arranque para reprogramar
       # el trabajo pendiente después de un reinicio, y declara este
       # permiso en el manifest de su propia librería. En teoría se

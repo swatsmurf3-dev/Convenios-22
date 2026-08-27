@@ -82,6 +82,12 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
      *  a las funciones JS ya probadas, mismo patrón que LoginSheet.kt. */
     var webView: WebView? = null
 
+    // ── INTERRUPTOR DE EMERGENCIA ────────────────────────────────────
+    // false devuelve la app al intent de cámara de siempre, que sigue
+    // completo debajo. Una línea y una compilación, en vez de revertir
+    // archivos desde la calle.
+    private val USAR_CAMERAX = true
+
     private var tipoActual = "convenio"
     private var fechaSeleccionada = ""
     private val manejador = Handler(Looper.getMainLooper())
@@ -1268,7 +1274,62 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
             lanzadorPermisoCamara.launch(Manifest.permission.CAMERA)
             return
         }
+        if (USAR_CAMERAX && abrirCamaraPropia(callback)) return
         lanzarCamaraConPermiso(callback)
+    }
+
+    /**
+     * Abre la cámara de la app. Devuelve false si no se pudo ni
+     * intentar, y entonces el que llama sigue con el intent de siempre.
+     *
+     * El camino viejo NO se borra: queda vivo y completo debajo, y
+     * USAR_CAMERAX lo devuelve entero con una línea y una compilación.
+     * Es la regla de los cambios grandes de pantalla de este proyecto, y
+     * aquí pesa el doble — CameraX es la primera librería nueva que
+     * entra desde que MapLibre salió.
+     */
+    private fun abrirCamaraPropia(callback: (dataUrl: String?, error: String?) -> Unit): Boolean {
+        return try {
+            val hoja = CamaraSheet()
+            // El destino lo pone quien abre, no la hoja de cámara: así el
+            // criterio de dónde vive una foto sigue estando en un solo
+            // sitio. Interna a propósito — ya no hay ninguna app ajena
+            // que tenga que llegar hasta ella.
+            hoja.carpetaDestino = File(requireContext().cacheDir, "camara")
+            hoja.alTomar = { archivo, error ->
+                if (archivo == null) {
+                    callback(null, error ?: "cancelado")
+                } else {
+                    try {
+                        val dataUrl = leerComoDataUrl(android.net.Uri.fromFile(archivo))
+                        try { archivo.delete() } catch (e2: Throwable) { Traza.anota("NuevoClienteSheet.borrarCx", e2) }
+                        if (dataUrl == null) callback(null, "no se pudo leer la foto")
+                        else callback(dataUrl, null)
+                    } catch (e: Throwable) {
+                        try { archivo.delete() } catch (e2: Throwable) { Traza.anota("NuevoClienteSheet.borrarCx", e2) }
+                        callback(null, e.message ?: "error al procesar la foto")
+                    }
+                }
+            }
+            // ShellNav y no hoja.show() a pelo: show() sobre un
+            // FragmentManager con el estado ya guardado lanza excepción,
+            // y esa trampa ya está documentada en este proyecto. Además
+            // descarta una hoja de cámara anterior esté donde esté, que
+            // es lo que evita las pantallas apiladas.
+            if (!ShellNav.mostrarUnaSola(parentFragmentManager, "camaraSheet", hoja)) {
+                // No se pudo mostrar: se devuelve false y quien llamó
+                // sigue con el intent de siempre en vez de quedarse sin
+                // cámara.
+                hoja.alTomar = null
+                return false
+            }
+            true
+        } catch (e: Throwable) {
+            // Si CameraX no está en el APK o la hoja no se puede mostrar,
+            // esto NO es el final del camino: se vuelve al intent.
+            Traza.anota("NuevoClienteSheet.abrirCamaraPropia", e)
+            false
+        }
     }
 
     /**

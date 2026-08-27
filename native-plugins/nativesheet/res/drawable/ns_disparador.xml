@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Disparador: anillo blanco y disco naranja de marca dentro. Se dibuja
+  con shapes en vez de traer un PNG, para no depender de que el CI baje
+  ningún recurso binario — misma razón por la que las siluetas del panal
+  se dibujan con Path.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="#33FFFFFF" />
+            <stroke android:width="4dp" android:color="#F5F3EF" />
+        </shape>
+    </item>
+    <item
+        android:top="12dp"
+        android:bottom="12dp"
+        android:left="12dp"
+        android:right="12dp">
+        <shape android:shape="oval">
+            <solid android:color="#FF7845" />
+        </shape>
+    </item>
+</layer-list>

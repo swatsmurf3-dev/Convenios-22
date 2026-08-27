@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cámara propia. Existe porque la app de cámara del teléfono devuelve
+  RESULT_CANCELED sin escribir nada ante ACTION_IMAGE_CAPTURE, con las
+  tres clases de destino probadas. Ver NuevoClienteSheet.kt.
+
+  A pantalla completa y sin adornos: esto se usa de pie, con una mano,
+  apuntando a la pantalla de un PAX o a la puerta de una casa. Lo único
+  que hay que acertar es el disparador, y por eso ocupa 88dp — muy por
+  encima del mínimo tocable de 48dp que manda el proyecto.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000">
+
+    <androidx.camera.view.PreviewView
+        android:id="@+id/vistaPrevia"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- El color nunca va solo: el estado se lee en texto, no por el
+         aspecto del botón. Regla del proyecto, y aquí se lee a
+         contraluz. -->
+    <TextView
+        android:id="@+id/estadoCamara"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="12dp"
+        android:background="#99000000"
+        android:textColor="#F5F3EF"
+        android:textSize="13sp"
+        android:text="Encuadra la pantalla completa y toca el círculo." />
+
+    <Button
+        android:id="@+id/btnCerrarCamara"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="20dp"
+        android:layout_marginBottom="44dp"
+        android:background="@android:color/transparent"
+        android:textColor="#F5F3EF"
+        android:textAllCaps="false"
+        android:textSize="15sp"
+        android:text="Cancelar" />
+
+    <ImageView
+        android:id="@+id/btnDisparar"
+        android:layout_width="88dp"
+        android:layout_height="88dp"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="28dp"
+        android:contentDescription="Tomar la foto"
+        android:src="@drawable/ns_disparador" />
+
+</FrameLayout>
