@@ -2637,6 +2637,11 @@ window.copiarDiagnosticoPermisos = async function(){
   try{ if(typeof _ajFirebaseDetalle==='function') firebaseTxt = _ajFirebaseDetalle(); }catch(err){ window._traza && window._traza("index/copiarDiagnosticoPermisos", err); }
   let loginTxt='';
   try{ if(typeof _ajLoginTrazaTexto==='function') loginTxt = _ajLoginTrazaTexto(); }catch(err){ window._traza && window._traza("index/copiarDiagnosticoPermisos", err); }
+  // La traza nativa se lee al abrir el panel de Permisos, igual que el
+  // diagnóstico de Firebase. Si no se abrió, se dice tal cual en vez de
+  // mandar una sección vacía que parezca "no hubo nada anotado".
+  let trazaKtTxt = 'Traza nativa: (abre Ajustes → Permisos primero para leerla)';
+  try{ if(typeof _ajTrazaKotlinTexto==='function' && _ajTrazaKotlin != null) trazaKtTxt = _ajTrazaKotlinTexto(); }catch(err){ window._traza && window._traza("index/copiarDiagnosticoPermisos", err); }
   const texto = `${MARCA} — diagnóstico de permisos
 Capacitor existe: ${d.capacitorExiste}
 Plataforma: ${d.plataforma}
@@ -2646,7 +2651,7 @@ Plugins registrados: ${(d.pluginsRegistrados||[]).join(', ')||'ninguno'}
 Estado cámara: ${est.camara}${est.camaraErrorDetalle?' — '+est.camaraErrorDetalle:''}${est.camaraValorReal?' — valor real: '+est.camaraValorReal:''}
 Estado ubicación: ${est.ubicacion}${est.ubicacionErrorDetalle?' — '+est.ubicacionErrorDetalle:''}
 ${_sinUbicacionTexto()}
-${firebaseTxt}\n\n${loginTxt}`;
+${firebaseTxt}\n\n${loginTxt}\n\n${trazaKtTxt}`;
   if(window.compartirTexto){ window.compartirTexto(texto, `Diagnóstico ${MARCA}`); return; }
   try{
     await navigator.clipboard.writeText(texto);
@@ -8309,6 +8314,15 @@ function _ajPermisosDetalle(){
 // forma de leerlo sin abrir el panel — a propósito: es diagnóstico
 // para revisar cuando algo se quiera confirmar, no algo que deba
 // calcularse en cada arranque de la app.
+/**
+ * Traza de KOTLIN. null = todavía sin leer en esta sesión.
+ *
+ * Es un buzón distinto del de JS (window._TRAZA). Ahí dentro está lo
+ * que anotan los ocho plugins nativos, que es justo lo que no se puede
+ * ver de ninguna otra forma sin computadora.
+ */
+let _ajTrazaKotlin = null;
+
 let _ajFirebaseDiag = null;
 let _ajFbComparacion = null;
 // Resultado del segundo espejo (cálculos). null = todavía sin leer.
@@ -8417,6 +8431,24 @@ function _fbCompararCalculo(nativo){
     if(a !== b) difs.push({campo, js:a, nativo:b});
   }
   return {js, nativo, difs, igual:difs.length===0};
+}
+
+async function _ajCargarTrazaKotlin(){
+  const SH = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ShellPlugin;
+  if(!SH || !SH.leerTraza){ _ajTrazaKotlin = '(esta versión del APK todavía no expone la traza nativa)'; return; }
+  try{
+    const r = await SH.leerTraza();
+    _ajTrazaKotlin = (r && r.texto) || 'Sin anotaciones.';
+  }catch(e){
+    _ajTrazaKotlin = 'No se pudo leer: ' + ((e&&(e.message||e.errorMessage))||'error');
+  }
+  _ajActualizarPanel(null);
+}
+
+/** Las últimas anotaciones de los plugins nativos, tal cual. */
+function _ajTrazaKotlinTexto(){
+  if(_ajTrazaKotlin == null) return 'Traza nativa: leyendo…';
+  return 'Traza nativa (Kotlin)\n' + _ajTrazaKotlin;
 }
 
 async function _ajCargarFirebaseDiag(){
@@ -8992,6 +9024,8 @@ function _ajCamposPermisos(){
   campos.push({tipo:'mono', texto:_ajFirebaseDetalle()});
   campos.push({tipo:'nota', texto:'Arranque del login — deja registrado por dónde pasó la app al abrir. Si te vuelve a salir el login viejo antes que el boleto nativo, comparte el diagnóstico justo después.'});
   campos.push({tipo:'mono', texto:_ajLoginTrazaTexto()});
+  campos.push({tipo:'nota', texto:'Traza nativa — lo que anotaron los plugins de Kotlin en esta sesión: errores que se tragó un catch, botones que emitieron sin que nadie escuchara, transacciones que no se pudieron vaciar. Se borra al cerrar la app.'});
+  campos.push({tipo:'mono', texto:_ajTrazaKotlinTexto()});
   campos.push({tipo:'boton', clave:'permisosPedir', texto:'Solicitar permisos', estilo:'primario'});
   campos.push({tipo:'boton', clave:'permisosCopiar', texto:'Compartir diagnóstico completo', estilo:'secundario'});
   return campos;
@@ -9264,7 +9298,7 @@ function _ajAbrirPanel(panel){
   if(panel==='envio' && window._smsPrepararNativo) window._smsPrepararNativo();
   _siNoAbre(AJ.mostrarPanel(_ajContratoPanel(panel, null)), 'ese panel de Ajustes');
   if(panel==='rutas') _ajCargarRutas();
-  if(panel==='permisos') _ajCargarFirebaseDiag();
+  if(panel==='permisos'){ _ajCargarFirebaseDiag(); _ajCargarTrazaKotlin(); }
 }
 
 function _ajActualizarPanel(v){

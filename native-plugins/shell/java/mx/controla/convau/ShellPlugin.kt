@@ -274,6 +274,31 @@ class ShellPlugin : Plugin() {
         call.resolve()
     }
 
+    /**
+     * ═══════════════════════════════════════════════════════════════
+     * LA TRAZA DE KOTLIN NO TENÍA QUIEN LA LEYERA
+     * ═══════════════════════════════════════════════════════════════
+     * Traza.kt dice en su propio encabezado que guarda las anotaciones
+     * "para poder leerlas después desde Ajustes sin cable ni
+     * computadora". Esa segunda mitad nunca se escribió: Traza.leer()
+     * existía y NADIE la llamaba.
+     *
+     * O sea que todo lo que ocho plugins llevan anotando desde hace
+     * versiones —cada catch, cada emisión sin oyente, cada transacción
+     * que no se pudo vaciar— se quedaba en memoria hasta que la app se
+     * cerraba. El panel de diagnóstico enseña la traza de JS, que es
+     * otro buzón distinto y no contiene ni una línea de éstas.
+     *
+     * Esto es solo el grifo. Va en ShellPlugin porque es el plugin del
+     * contenedor: existe siempre, esté abierta la pantalla que esté.
+     */
+    @PluginMethod
+    fun leerTraza(call: PluginCall) {
+        val datos = JSObject()
+        datos.put("texto", try { Traza.leer() } catch (err: Throwable) { "No se pudo leer la traza: " + err })
+        call.resolve(datos)
+    }
+
     /** hasListeners() es protegido: esto lo deja usable desde el
      *  companion de arriba y desde Traza. */
     fun tieneOyentes(evento: String): Boolean = hasListeners(evento)
