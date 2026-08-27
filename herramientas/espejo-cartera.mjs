@@ -39,7 +39,18 @@ const MS_SEMANA = 7 * MS_DIA;
 const DIAS_SEMANA = { Domingo: 0, Lunes: 1, Martes: 2, 'Miércoles': 3, Jueves: 4, Viernes: 5, 'Sábado': 6 };
 const ATRASO_BATALLOZO = 2, HUECOS_BATALLOZO = 3, HUECOS_BUENA = 1, DIAS_HUECO = 11;
 
-/** Cartera.fechaAMs — medianoche LOCAL, como hace Calendar. */
+/**
+ * Cartera.fechaAMs — medianoche UTC.
+ *
+ * Era LOCAL, igual que Calendar.getInstance(). Y este espejo daba verde
+ * porque tenía el mismo fallo que estaba comprobando: las dos copias
+ * decían lo mismo y ninguna decía lo que dice el JS de producción, que
+ * lee `new Date('AAAA-MM-DD')` en UTC.
+ *
+ * Lo cazó el espejo de la app en el teléfono, no éste: sumaAtraso JS 56
+ * vs nativo 55, a las 23:58. Seis horas de diferencia, una semana menos
+ * durante la ventana de 18:00 a 24:00.
+ */
 function k_fechaAMs(iso) {
   if (iso == null) return null;
   const p = String(iso).trim().split('-');
@@ -47,7 +58,7 @@ function k_fechaAMs(iso) {
   const a = parseInt(p[0], 10), m = parseInt(p[1], 10);
   const d = parseInt(String(p[2]).split('T')[0], 10);
   if (!isFinite(a) || !isFinite(m) || !isFinite(d)) return null;
-  return new Date(a, m - 1, d, 0, 0, 0, 0).getTime();
+  return Date.UTC(a, m - 1, d, 0, 0, 0, 0);
 }
 
 /** Cartera.fechaDmyAMs */
@@ -193,3 +204,76 @@ export function comparar(casos, ahora) {
 
 export const _kotlin = { k_pagoIdx, k_estado, k_saldo, k_atraso, k_calidad, k_tocaHoy, k_fechaAMs, k_fechaDmyAMs };
 export const _js = { js_pagoIdx, js_estado, js_saldo, js_atraso, js_calidad, js_tocaHoy };
+
+
+// ──────────────────────────────────────────────────────────────────────
+// EJECUTARLO TENÍA QUE HACER ALGO
+// ──────────────────────────────────────────────────────────────────────
+//
+// La cabecera decía «Uso: node herramientas/espejo-cartera.mjs» desde el
+// primer día. Al correrlo no imprimía NADA y salía con 0: solo exportaba
+// funciones y nadie las importaba. O sea que el espejo que existe para
+// ahorrar compilaciones nunca se había ejecutado — y el desfase de la
+// zona horaria lo acabó cazando el teléfono, una semana después.
+//
+// POR QUÉ 168 MOMENTOS Y NO UNO. Un caso a una hora fija no ve nada
+// aquí: el fallo vivía en una ventana de seis horas, entre las 18:00 y
+// la medianoche, un día por semana. Barrer las 24 horas de siete días
+// seguidos es lo único que la atraviesa seguro, y cuesta milisegundos.
+//
+// Se corre con la zona horaria de campo, porque el fallo ERA la zona:
+//     TZ=America/Monterrey node herramientas/espejo-cartera.mjs
+
+const CASOS_BASE = [
+  { n: 'convenio al corriente', tipo: 'convenio', fechaInicio: '2026-05-06',
+    numeroPagos: 32, cuotaSemanal: 350, pagosRealizados: 17,
+    diaPago: 'Miércoles', historialPagos: [] },
+  { n: 'convenio atrasado', tipo: 'convenio', fechaInicio: '2026-05-06',
+    numeroPagos: 32, cuotaSemanal: 350, pagosRealizados: 14,
+    diaPago: 'Miércoles', historialPagos: [{ fecha: '12/8/2026', monto: 350 }] },
+  { n: 'convenio liquidado', tipo: 'convenio', fechaInicio: '2026-01-07',
+    numeroPagos: 12, cuotaSemanal: 400, pagosRealizados: 12,
+    diaPago: 'Lunes', historialPagos: [] },
+  { n: 'sin fechaInicio', tipo: 'convenio', fechaInicio: '',
+    numeroPagos: 32, cuotaSemanal: 350, pagosRealizados: 2,
+    diaPago: 'Lunes', historialPagos: [] },
+  { n: 'ruta', tipo: 'ruta', fechaInicio: '2026-05-06',
+    numeroPagos: 0, cuotaSemanal: 0, pagosRealizados: 0,
+    diaPago: 'Jueves', historialPagos: [] },
+];
+
+function principal() {
+  let revisados = 0;
+  const fallos = [];
+  for (let dia = 24; dia <= 30; dia++) {
+    for (let hora = 0; hora < 24; hora++) {
+      const ahora = new Date(2026, 7, dia, hora, 30, 0, 0).getTime();
+      revisados++;
+      for (const f of comparar(CASOS_BASE, ahora)) {
+        fallos.push({ cuando: new Date(ahora).toString().slice(0, 24), ...f });
+      }
+    }
+  }
+  const zona = Intl.DateTimeFormat().resolvedOptions().timeZone || '(sin TZ)';
+  if (fallos.length) {
+    console.log('✗ ' + fallos.length + ' diferencia(s) entre el JS y el port · zona ' + zona);
+    for (const f of fallos.slice(0, 12)) {
+      console.log('  · ' + f.cuando + ' — ' + f.caso + ' · ' + f.campo +
+                  ': JS ' + f.js + ' vs Kotlin ' + f.kotlin);
+    }
+    if (fallos.length > 12) console.log('  · … y ' + (fallos.length - 12) + ' más');
+    process.exit(1);
+  }
+  console.log('✓ JS y port coinciden · ' + CASOS_BASE.length + ' clientes × ' +
+              revisados + ' momentos (7 días, cada hora) · zona ' + zona);
+}
+
+// Solo cuando se ejecuta directamente, no al importarlo desde una prueba.
+//
+// Se compara la URL del módulo con la del archivo que Node arrancó. La
+// primera versión miraba si la ruta TERMINABA en 'espejo-cartera.mjs', y
+// eso convertía cualquier copia con otro nombre en un archivo que no
+// hace nada y sale con 0 — que es el mismo silencio que este bloque
+// vino a quitar.
+import { pathToFileURL } from 'node:url';
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) principal();

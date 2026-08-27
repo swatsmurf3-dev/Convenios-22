@@ -248,13 +248,38 @@ class CarteraTest {
     @Test
     fun `las fechas se leen en los dos formatos que conviven en los datos`() {
         // fechaInicio viene en ISO; el historial de pagos en D/M/AAAA.
-        assertEquals(Cartera.fechaAMs("2026-08-12"), Cartera.fechaDmyAMs("12/8/2026"))
+        //
+        // ESTA PRUEBA AFIRMABA QUE LAS DOS DAN LO MISMO, Y ERA LA QUE
+        // SOSTENÍA EL FALLO. No dan lo mismo en el JS y por eso tampoco
+        // aquí: la ISO se lee en UTC y la D/M/AAAA en la zona del
+        // dispositivo. Ver la nota larga de Cartera.fechaAMs.
+        //
+        // Se afirma la DIFERENCIA a propósito, para que el día que
+        // alguien "arregle" una de las dos, esto lo detenga antes de
+        // gastar una compilación y una semana de bitácora.
+        val iso = Cartera.fechaAMs("2026-08-12")!!
+        val dmy = Cartera.fechaDmyAMs("12/8/2026")!!
+        assertEquals(
+            "la diferencia entre las dos lecturas es el desfase de la zona horaria",
+            java.util.TimeZone.getDefault().getOffset(dmy).toLong(),
+            dmy - iso
+        )
         // El JS hace `if (y < 100) y += 2000`. Se copia igual.
         assertEquals(Cartera.fechaDmyAMs("12/8/2026"), Cartera.fechaDmyAMs("12/8/26"))
         assertEquals(null, Cartera.fechaAMs(null))
         assertEquals(null, Cartera.fechaAMs(""))
         assertEquals(null, Cartera.fechaDmyAMs("no es fecha"))
         assertEquals("2026-08-12", Cartera.aIso(ahora))
+    }
+
+    @Test
+    fun `fechaInicio se lee en UTC, como el new Date del JS`() {
+        // Constante escrita a mano: 2026-05-06T00:00:00Z. No se calcula
+        // con Calendar a propósito — si se calculara con el reloj del
+        // aparato, esta prueba pasaría en cualquier zona horaria y no
+        // comprobaría nada. Así falla en el CI el día que alguien
+        // devuelva `fechaAMs` a medianoche local.
+        assertEquals(1778025600000L, Cartera.fechaAMs("2026-05-06"))
     }
 
     @Test

@@ -234,7 +234,46 @@ object Cartera {
         val a = p[0].toIntOrNull() ?: return null
         val m = p[1].toIntOrNull() ?: return null
         val d = p[2].substringBefore('T').toIntOrNull() ?: return null
-        return aMedianoche(a, m, d)
+        // ═══════════════════════════════════════════════════════════
+        // UTC AQUÍ Y LOCAL EN fechaDmyAMs. NO ES UN DESCUIDO.
+        // ═══════════════════════════════════════════════════════════
+        //
+        // El JS lee estas dos fechas con DOS relojes distintos, y hay
+        // que copiar los dos:
+        //
+        //   pagoIdx()        new Date('2026-05-06')      → UTC
+        //   _parseFechaDMY() new Date(2026, 4, 6)        → LOCAL
+        //
+        // No es una elección de nadie: el estándar de JavaScript dice
+        // que una cadena ISO SIN hora se interpreta en UTC, y que un
+        // constructor con números se interpreta en la zona del
+        // dispositivo. Son dos caminos del mismo lenguaje.
+        //
+        // QUÉ COSTABA ESTO. En Tampico (UTC−6) la medianoche local va
+        // seis horas DESPUÉS de la medianoche UTC. Con `aMedianoche`
+        // aquí, la fecha de inicio quedaba seis horas por delante de la
+        // del JS, y `floor(transcurrido / 7 días)` daba UNA SEMANA
+        // MENOS durante la ventana de 18:00 a 24:00 de cada día. El
+        // espejo lo cazó: `sumaAtraso: JS 56 vs nativo 55`, leído a las
+        // 23:58.
+        //
+        // Y QUE CONSTE: el que está mal es el JS. `fechaInicio` sale de
+        // un <input type="date">, que es una fecha de calendario local;
+        // leerla en UTC adelanta el vencimiento seis horas. El propio
+        // index.html lo sabe doscientas líneas más abajo, donde escribe
+        // `new Date(fechaInicioStr + 'T00:00:00')` justo para forzar la
+        // lectura local.
+        //
+        // Aun así aquí se copia el defecto, porque la regla de la
+        // cabecera de este archivo manda: el port reproduce al JS
+        // EXACTAMENTE, incluidos sus fallos. Si el port "mejorara",
+        // el espejo no volvería a coincidir nunca y no habría forma de
+        // distinguir una mejora de un error de traslado.
+        //
+        // La corrección va después, en los DOS lados a la vez, con la
+        // bitácora ya en verde — y entonces el espejo es justo la
+        // herramienta que demuestra que el cambio cayó igual en ambos.
+        return aMedianocheUtc(a, m, d)
     }
 
     /** 'D/M/AAAA' → milisegundos. index.html — _parseFechaDMY. */
@@ -250,9 +289,23 @@ object Cartera {
         return aMedianoche(a, mes, d)
     }
 
+    /** Medianoche LOCAL — lo que da `new Date(a, m-1, d)` en el JS. */
     private fun aMedianoche(a: Int, m: Int, d: Int): Long? {
         return try {
             val cal = Calendar.getInstance()
+            cal.clear()
+            cal.set(a, m - 1, d, 0, 0, 0)
+            cal.timeInMillis
+        } catch (e: Throwable) {
+            null
+        }
+    }
+
+    /** Medianoche UTC — lo que da `new Date('AAAA-MM-DD')` en el JS.
+     *  Ver la nota larga de fechaAMs sobre por qué conviven las dos. */
+    private fun aMedianocheUtc(a: Int, m: Int, d: Int): Long? {
+        return try {
+            val cal = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"))
             cal.clear()
             cal.set(a, m - 1, d, 0, 0, 0)
             cal.timeInMillis
