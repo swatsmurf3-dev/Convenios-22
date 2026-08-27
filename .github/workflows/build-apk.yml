@@ -1459,8 +1459,18 @@ jobs:
           cat > android/app/src/main/res/xml/cau_rutas_camara.xml << 'XMLEOF'
           <?xml version="1.0" encoding="utf-8"?>
           <paths>
-              <!-- Solo la caché privada de la app. La foto vive segundos:
-                   se lee, se convierte y se borra. Nada sale de aquí. -->
+              <!-- DESTINO REAL desde la v289. Varias apps de cámara
+                   resuelven el content:// a una ruta de archivo y
+                   escriben con un descriptor propio; con almacenamiento
+                   INTERNO esa ruta no existe para ellas y devuelven
+                   RESULT_CANCELED sin escribir nada. Medido en un Xiaomi:
+                   código 0, cero bytes, con el permiso concedido.
+                   Sigue siendo privado: Android/data/mx.controla.convau/
+                   se borra al desinstalar y no entra en la galería. -->
+              <external-files-path name="camara_ext" path="Pictures/camara/" />
+              <!-- Se conserva como caída: si el externo no está montado,
+                   carpetaCamara() vuelve aquí. Peor destino, pero nunca
+                   ningún destino. -->
               <cache-path name="camara" path="camara/" />
           </paths>
           XMLEOF
