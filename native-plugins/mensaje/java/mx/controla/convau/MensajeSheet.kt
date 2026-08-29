@@ -3,18 +3,26 @@ package mx.controla.convau
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.widget.NestedScrollView
+import androidx.core.widget.TextViewCompat
 import com.getcapacitor.JSObject
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.snackbar.Snackbar
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.max
 
 /**
  * MENSAJE — pantalla #5 de la migración nativa, y la fusión más grande
@@ -30,6 +38,32 @@ import org.json.JSONObject
  * CÓMO QUEDA: dos selectores arriba —¿A quién? y ¿Para qué?— y un solo
  * generador abajo. Las combinaciones cubren los caminos actuales.
  *
+ * ══ EL REDISEÑO: UNA SOLA VISTA ════════════════════════════════════
+ *
+ * SE FUE LA HOJA DE OPCIONES. En cliente:cobrar, de once controles solo
+ * uno venía con principal:true, así que la pantalla mostraba UN control
+ * —"Qué mandar"— y los otros diez vivían detrás del botón "Opciones de
+ * generación". Consecuencias que se veían en la calle:
+ *
+ *   · había que abrir la hoja para todo, incluso para lo de siempre;
+ *   · al cerrarla no quedaba ninguna señal de qué se dejó puesto;
+ *   · "Aplicar" escribía en la copia local del esquema y JS no se
+ *     enteraba, así que los chips volvían solos a lo de antes en el
+ *     siguiente repintado. Eso ya se había parcheado dos veces.
+ *
+ * Ahora todos los campos viven en esta pantalla, repartidos en
+ * secciones plegables que arma MensajeCampos.kt desde el mismo esquema.
+ * Al desaparecer la hoja desaparece la clase entera de fallos de
+ * sincronización: hay un solo sitio donde se leen los valores
+ * —MensajeCampos.valores(vivos)— y se manda completo en cada evento.
+ *
+ * MensajeOpcionesSheet.kt y ms_opciones.xml se borran del repo.
+ *
+ * EL MENSAJE LARGO YA SE PUEDE LEER. Ver la cabecera de ms_mensaje.xml:
+ * msPreview perdió maxLines, e isScrollContainer=false le devuelve el
+ * gesto del dedo a la pantalla. Y no nace editable — el lápiz lo
+ * habilita — porque un EditText enfocable se traga el desliz.
+ *
  * LO QUE NO CAMBIA, Y ES DELIBERADO: los motores de prompt siguen
  * siendo motores separados por debajo, con sus pools, sus few-shots,
  * sus ramas y su ia-guardrail.js. Cada uno de esos prompts carga
@@ -43,7 +77,8 @@ import org.json.JSONObject
  * encima, ese alert nace en el WebView que quedó debajo y el gestor no
  * lo ve nunca — se quedaría mirando una pantalla que no responde. Por
  * eso el adaptador de JS revisa las precondiciones ANTES de llamar al
- * motor y devuelve el aviso como estado, que sí se pinta aquí.
+ * motor y devuelve el aviso como estado, que sí se pinta aquí. Y ahora
+ * se pinta JUNTO AL CAMPO que falta, no al final de la pantalla.
  *
  * SIN MENÚ INFERIOR, a propósito: es una pantalla de tarea. Estás
  * redactando algo concreto y salir de ahí a media captura sería un
@@ -60,6 +95,28 @@ class MensajeSheet : AppCompatActivity() {
         const val EXTRA_TEXTO = "texto"
         const val EXTRA_ACCIONES = "accionesJson"
         const val EXTRA_ESTADO = "estadoJson"
+
+        /**
+         * Valores de "Qué mandar" que NO son una plantilla, sino
+         * "escríbelo con la IA". Con cualquier otro, los controles del
+         * modelo no se usan y las secciones se atenúan.
+         *
+         * Si JS llegara a nombrar la opción de otra forma, lo único que
+         * pasa es que las secciones no se atenúan: siguen abiertas y
+         * tocables. Suposición barata de equivocarse.
+         */
+        /**
+         * EL VALOR REAL ES "__ia__". Sale de MSG_PLANTILLA_IA en
+         * index.html y es el que trae el chip por omisión, así que sin
+         * él en esta lista hayPlantilla() daba true SIEMPRE: los
+         * controles de la IA nacían plegados y al 55 % en cada apertura,
+         * exactamente al revés de lo que se quería.
+         *
+         * Los demás se quedan de respaldo por si el valor cambia de
+         * nombre: cuestan una comparación de cadena.
+         */
+        private val PLANTILLA_ES_IA =
+            setOf("", "__ia__", "ia", "auto", "libre", "ninguna", "escribir")
 
         @Volatile
         private var instanciaAbierta: MensajeSheet? = null
@@ -94,16 +151,20 @@ class MensajeSheet : AppCompatActivity() {
         }
     }
 
+    private lateinit var toolbar: MaterialToolbar
+    private lateinit var scroll: NestedScrollView
     private lateinit var filaDestinos: LinearLayout
     private lateinit var filaPropositos: LinearLayout
     private lateinit var contextoTitulo: TextView
     private lateinit var contextoDetalle: TextView
-    private lateinit var camposPrincipales: LinearLayout
-    private lateinit var btnOpciones: MaterialButton
+    private lateinit var contenedorSecciones: LinearLayout
     private lateinit var btnGenerar: MaterialButton
+    private lateinit var progreso: ProgressBar
     private lateinit var estado: TextView
     private lateinit var tarjetaResultado: View
     private lateinit var preview: EditText
+    private lateinit var previewAyuda: TextView
+    private lateinit var btnLapiz: ImageButton
     private lateinit var btnEnviar: MaterialButton
     private lateinit var btnGuardar: MaterialButton
     private lateinit var btnCopiar: MaterialButton
@@ -114,7 +175,26 @@ class MensajeSheet : AppCompatActivity() {
     private var destinoSel = ""
     private var propositoSel = ""
     private var campos = JSONArray()
-    private var vivosPrincipales: List<MensajeCampos.CampoVivo> = emptyList()
+
+    private var secciones: List<MensajeCampos.SeccionViva> = emptyList()
+    private var vivos: List<MensajeCampos.CampoVivo> = emptyList()
+
+    /**
+     * Qué secciones están abiertas, por título.
+     *
+     * JS repinta la pantalla ENTERA cada vez que cambia la situación, y
+     * pintar() reconstruye las secciones desde cero. Sin esto, todo se
+     * volvería a plegar a media captura y el gestor perdería de vista lo
+     * que estaba tocando.
+     */
+    private val abiertoPorSeccion = HashMap<String, Boolean>()
+
+    /** El aviso de validación colgado junto a un campo, si lo hay. */
+    private var avisoEnCampo: TextView? = null
+
+    /** Para no volver a plegar los ajustes con cada repintado: solo
+     *  cuando el texto que llega es de verdad uno nuevo. */
+    private var ultimoTexto = ""
 
     /** true mientras JS está hablando con el modelo. */
     private var generando = false
@@ -136,25 +216,29 @@ class MensajeSheet : AppCompatActivity() {
         setContentView(R.layout.ms_mensaje)
         instanciaAbierta = this
 
+        toolbar = findViewById(R.id.msToolbar)
+        scroll = findViewById(R.id.msScroll)
         filaDestinos = findViewById(R.id.msDestinos)
         filaPropositos = findViewById(R.id.msPropositos)
         contextoTitulo = findViewById(R.id.msContextoTitulo)
         contextoDetalle = findViewById(R.id.msContextoDetalle)
-        camposPrincipales = findViewById(R.id.msCamposPrincipales)
-        btnOpciones = findViewById(R.id.msBtnOpciones)
+        contenedorSecciones = findViewById(R.id.msSecciones)
         btnGenerar = findViewById(R.id.msBtnGenerar)
+        progreso = findViewById(R.id.msProgreso)
         estado = findViewById(R.id.msEstado)
         tarjetaResultado = findViewById(R.id.msResultadoCard)
         preview = findViewById(R.id.msPreview)
+        previewAyuda = findViewById(R.id.msPreviewAyuda)
+        btnLapiz = findViewById(R.id.msBtnLapiz)
         btnEnviar = findViewById(R.id.msBtnEnviar)
         btnGuardar = findViewById(R.id.msBtnGuardar)
         btnCopiar = findViewById(R.id.msBtnCopiar)
         debug = findViewById(R.id.msDebug)
 
-        findViewById<MaterialToolbar>(R.id.msToolbar).setNavigationOnClickListener { finish() }
+        toolbar.setNavigationOnClickListener { finish() }
 
-        btnOpciones.setOnClickListener { abrirOpciones() }
         btnGenerar.setOnClickListener { generar() }
+        btnLapiz.setOnClickListener { activarEdicion() }
         btnEnviar.setOnClickListener { emitirTexto("msgEnviar") }
         btnGuardar.setOnClickListener { emitirTexto("msgGuardar") }
         btnCopiar.setOnClickListener { copiar() }
@@ -194,6 +278,11 @@ class MensajeSheet : AppCompatActivity() {
         destinoSel = sel.optString("destino", "")
         propositoSel = sel.optString("proposito", "")
 
+        // Se guarda el desliz: repintar reconstruye las secciones y sin
+        // esto la pantalla saltaría al principio cada vez que JS
+        // contesta a un cambio de situación.
+        val deslizPrevio = scroll.scrollY
+
         MensajeCampos.pintarSelector(this, filaDestinos, destinos, destinoSel) { v ->
             emitirCombo(v, propositoSel)
         }
@@ -202,26 +291,35 @@ class MensajeSheet : AppCompatActivity() {
         }
 
         val ctx = leerObjeto(datos.getString(EXTRA_CONTEXTO))
-        contextoTitulo.text = ctx.optString("titulo", "—")
+        val titulo = ctx.optString("titulo", "—")
+        contextoTitulo.text = titulo
         val detalle = ctx.optString("detalle", "")
         contextoDetalle.visibility = if (detalle.isBlank()) View.GONE else View.VISIBLE
         contextoDetalle.text = detalle
+        // El cliente, de subtítulo: la ficha se va de la vista al bajar y
+        // sin esto se pierde de quién se habla justo al tocar Enviar.
+        toolbar.subtitle = if (titulo == "—") "" else titulo
 
-        vivosPrincipales = MensajeCampos.pintar(this, camposPrincipales, campos, principales = true)
-
-        val cuantasOpciones = contarNoPrincipales()
-        btnOpciones.visibility = if (cuantasOpciones == 0) View.GONE else View.VISIBLE
-        btnOpciones.text = "Opciones de generación · $cuantasOpciones"
+        secciones = MensajeCampos.pintarSecciones(
+            this,
+            contenedorSecciones,
+            campos,
+            abiertoPorSeccion,
+            plantillaFija(),
+            ::alCambiarChip
+        )
+        vivos = secciones.flatMap { it.vivos }
+        for (s in secciones) {
+            abiertoPorSeccion[s.titulo] = s.abierta()
+            s.cabecera.setOnClickListener { alternar(s) }
+        }
 
         val est = leerObjeto(datos.getString(EXTRA_ESTADO))
         generando = est.optBoolean("generando", false)
         // JS contestó: el guardián ya no hace falta y se retira.
         if (!generando) guardianGenerar?.let { btnGenerar.removeCallbacks(it) }
-        val aviso = est.optString("aviso", "")
-        estado.visibility = if (aviso.isBlank()) View.GONE else View.VISIBLE
-        estado.text = aviso
-        btnGenerar.isEnabled = !generando
-        btnGenerar.text = if (generando) "Generando…" else "Generar mensaje"
+        pintarGenerando()
+        mostrarAviso(est)
 
         val linea = est.optString("debug", "")
         debug.visibility = if (linea.isBlank()) View.GONE else View.VISIBLE
@@ -232,6 +330,7 @@ class MensajeSheet : AppCompatActivity() {
         // sobrescribe cuando el texto que llega es realmente otro.
         if (texto.isNotBlank() && texto != preview.text?.toString()) preview.setText(texto)
         tarjetaResultado.visibility = if (texto.isBlank()) View.GONE else View.VISIBLE
+        if (texto.isBlank()) ultimoTexto = ""
 
         val acc = leerObjeto(datos.getString(EXTRA_ACCIONES))
         btnEnviar.visibility = if (acc.optBoolean("enviar", false)) View.VISIBLE else View.GONE
@@ -239,132 +338,328 @@ class MensajeSheet : AppCompatActivity() {
         // Copiar siempre está: aunque el envío no aplique, el texto
         // tiene que poder salir de aquí.
         btnCopiar.visibility = View.VISIBLE
+
+        if (texto.isNotBlank() && texto != ultimoTexto) {
+            ultimoTexto = texto
+            llegoElMensaje()
+        } else {
+            scroll.post { scroll.scrollTo(0, deslizPrevio) }
+        }
     }
 
-    private fun contarNoPrincipales(): Int {
-        var n = 0
-        for (i in 0 until campos.length()) {
-            if (campos.optJSONObject(i)?.optBoolean("principal", false) == false) n++
-        }
-        return n
+    // ══ SECCIONES ══════════════════════════════════════════════════
+
+    /**
+     * ¿Hay una plantilla elegida en "Qué mandar"?
+     *
+     * Con plantilla, "Generar" solo sustituye los datos del cliente: la
+     * situación, la presión, la extensión y el resto de controles del
+     * modelo no se usan. Se pliegan y se atenúan en lugar de fingir que
+     * hacen algo. Siguen tocables, por si la suposición falla.
+     */
+    private fun plantillaFija(): Boolean {
+        val v = valorEnEsquema(campos, "plantilla") ?: return false
+        val s = v.toString().trim().lowercase()
+        return s.isNotEmpty() && s !in PLANTILLA_ES_IA
     }
 
-    private fun abrirOpciones() {
-        val hoja = MensajeOpcionesSheet.nueva(campos.toString())
-        hoja.alAplicar = { valores -> guardarValoresOpciones(valores) }
-        // Sin mirar el resultado, "Opciones" no hacía nada y no decía
-        // nada cuando la app venía de segundo plano.
-        if (!ShellNav.mostrarUnaSola(supportFragmentManager, "opcionesMensaje", hoja)) {
-            avisoLocal("Las opciones no se pudieron abrir en este momento. Toca otra vez.")
+    private fun valorEnEsquema(lista: JSONArray, clave: String): Any? {
+        for (i in 0 until lista.length()) {
+            val campo = lista.optJSONObject(i) ?: continue
+            if (campo.optString("tipo", "") == "grupo") {
+                val hijos = campo.optJSONArray("campos")
+                if (hijos != null) {
+                    val v = valorEnEsquema(hijos, clave)
+                    if (v != null) return v
+                }
+                continue
+            }
+            if (campo.optString("clave", "") == clave) return campo.opt("valor")
         }
+        return null
     }
 
     /**
-     * Los valores elegidos en la hoja se escriben de vuelta en el
-     * esquema. Así, al reabrirla, los chips salen donde el gestor los
-     * dejó, y al generar se manda todo junto.
+     * UN CHIP CAMBIÓ.
+     *
+     * SOLO LA SITUACIÓN AVISA A JS AL INSTANTE, y es por una razón
+     * concreta: es la única que VETA opciones de otro campo. Con "No sé
+     * si ya pagó", el objetivo "Que pague hoy" no aplica —JS lo filtra
+     * con objetivosOff— y antes ese filtrado ocurría al tocar "Aplicar"
+     * en la hoja. Sin hoja no hay Aplicar, así que si nadie avisa, la
+     * pantalla se queda ofreciendo un objetivo imposible hasta que el
+     * gestor toca Generar y recibe un aviso que no entiende.
+     *
+     * Los demás chips NO avisan: sus valores se leen enteros al generar.
+     * Avisar por cada toque sería un repintado completo de la pantalla
+     * por cada chip, con su parpadeo y su viaje al WebView, para nada.
+     *
+     * LA CLAVE ES "etapa", NO "situacion". La etiqueta que ve el gestor
+     * dice Situación, pero _msgCampos() la manda con clave 'etapa' —y
+     * también en la rama libre:cobrar, que lleva su propia etapa. Con
+     * "situacion" escrito aquí esto no se disparaba nunca: el veto de
+     * objetivo no llegaba a ocurrir en ningún caso y la pantalla se
+     * quedaba ofreciendo "Que pague hoy" con "No sé si ya pagó" puesto,
+     * que es justo el fallo que este método existe para evitar.
+     *
+     * JS ya marca 'etapa' con repinta:true, así que el respaldo de abajo
+     * sobra mientras los dos lados viajen juntos. Se deja porque cuestan
+     * lo mismo y el APK y el servidor no siempre van a la par.
      */
-    private fun guardarValoresOpciones(valores: JSONObject) {
-        // ── ANTES SOLO MIRABA LA RAÍZ, Y AHÍ SE PERDÍA TODO ────────────
-        // Este bucle recorría `campos` a un solo nivel. Pero desde que
-        // hay grupos plegables, la mayoría de los controles vive DENTRO
-        // de uno: extension, solucion, lineas, contexto, montoManual y
-        // atraso están en `grupoCifras` y `grupoAfinar`.
-        //
-        // MensajeCampos los pintaba bien y `valores()` los devolvía bien
-        // —el fallo no estaba ahí—, pero al escribirlos de vuelta al
-        // esquema no se encontraba su clave y se descartaban en silencio.
-        // De ahí a JS ya no llegaba nada.
-        //
-        // El síntoma en la calle: el gestor elegía "Detallado", la
-        // pantalla lo mostraba marcado, y el mensaje salía en normal.
-        // Los únicos controles que funcionaban eran los tres de la raíz
-        // —situación, objetivo y presión—, que son justo los que sí se
-        // veían responder.
-        aplicarValores(campos, valores)
-        btnOpciones.text = "Opciones de generación · ${contarNoPrincipales()}"
-
-        // ── Y SE LE AVISA A JS, QUE ES LO QUE FALTABA ─────────────────
-        // Hasta aquí, "Aplicar" solo escribía en la copia local del
-        // esquema. JS nunca se enteraba, así que _iaExtension seguía en
-        // 'normal'. Y en cuanto JS repintaba por cualquier motivo,
-        // mandaba un esquema nuevo armado desde SU estado —el viejo— y
-        // pintar() lo sobrescribía entero:
-        //
-        //     campos = leerArray(datos.getString(EXTRA_CAMPOS))
-        //
-        // Ese es el síntoma que se ve en la calle: eliges Detallado,
-        // das Aplicar, la hoja se cierra y los chips vuelven solos a lo
-        // de antes. No era la hoja: era JS repintando encima.
-        //
-        // Se usa el mismo camino que ya funciona para msgCombo.
-        // ── EL PAQUETE VA COMPLETO, NO SOLO LA HOJA ──────────────────
-        // _msgAplicar en JS reconstruye la pantalla entera desde lo que
-        // recibe: lo que no viene, lo BORRA. Mandar solo los valores de
-        // la hoja dejaba fuera nombre y teléfono, que viven en la
-        // pantalla principal, y el gestor tenía que volver a teclearlos
-        // cada vez que tocaba Aplicar.
-        //
-        // Se arma igual que en generar(): primero los principales de la
-        // pantalla, luego los del esquema entrando en los grupos.
-        val completo = MensajeCampos.valores(vivosPrincipales)
-        recogerValores(campos, completo)
-
+    private fun alCambiarChip(clave: String) {
+        if (clave != "etapa" && !marcadoParaRepintar(clave)) return
         val datos = JSObject()
-        datos.put("valoresJson", completo.toString())
+        datos.put("valoresJson", MensajeCampos.valores(vivos).toString())
         val envio = MensajeSheetPlugin.emitirEvento("msgOpciones", datos)
         if (envio != MensajeSheetPlugin.ENVIADO) {
-            avisoLocal("La app no recibió las opciones ($envio). Ciérrala y vuelve a abrirla.")
+            avisoLocal("La app no recibió el cambio ($envio). Toca Generar para reintentar.")
         }
     }
 
-    /** Junta los valores del esquema para mandarlos, entrando en los grupos. */
-    private fun recogerValores(lista: JSONArray, destino: JSONObject) {
-        for (i in 0 until lista.length()) {
-            val campo = lista.optJSONObject(i) ?: continue
-            if (campo.optString("tipo", "") == "grupo") {
-                campo.optJSONArray("campos")?.let { recogerValores(it, destino) }
-                continue
+    private fun marcadoParaRepintar(clave: String): Boolean {
+        for (i in 0 until campos.length()) {
+            val campo = campos.optJSONObject(i) ?: continue
+            if (campo.optString("clave", "") == clave) return campo.optBoolean("repinta", false)
+        }
+        return false
+    }
+
+    private fun alternar(s: MensajeCampos.SeccionViva) {
+        val abrir = !s.abierta()
+        abiertoPorSeccion[s.titulo] = abrir
+        // La flecha y el tono responden ANTES de que acabe la animación:
+        // el toque tiene que acusarse en el momento, no en 190 ms.
+        s.flecha.text = if (abrir) "▾" else "▸"
+        s.rombo.setImageResource(
+            if (abrir) R.drawable.ms_rombo_marca else R.drawable.ms_rombo_hueco
+        )
+        s.tarjeta.setBackgroundResource(
+            if (abrir) R.drawable.ms_bg_seccion else R.drawable.ms_bg_seccion_baja
+        )
+        if (abrir) s.resumenTv.visibility = View.GONE
+        MensajeCampos.animarAltura(s.cuerpo, abrir) { s.repintarCabecera(this) }
+    }
+
+    /**
+     * LLEGÓ EL MENSAJE: los ajustes se pliegan solos.
+     *
+     * A partir de aquí la pantalla ya no es de captura, es de lectura:
+     * lo que importa es el texto que se va a mandar a un cliente real.
+     * Plegados, los cuatro encabezados siguen diciendo qué quedó puesto
+     * —cada uno con su resumen— y el mensaje se queda con la pantalla.
+     *
+     * Sin esto, el mensaje nacía debajo de once controles abiertos y
+     * había que deslizar a ciegas para encontrarlo.
+     */
+    private fun llegoElMensaje() {
+        desactivarEdicion()
+        for (s in secciones) if (s.abierta()) alternar(s)
+
+        tarjetaResultado.alpha = 0f
+        tarjetaResultado.animate().alpha(1f).setDuration(260L).start()
+
+        // Se salta al mensaje después de que las secciones acaben de
+        // plegarse: si se salta antes, el destino se mueve mientras el
+        // desliz va en camino y termina en otro sitio.
+        scroll.postDelayed({
+            if (estaViva()) {
+                scroll.smoothScrollTo(0, max(0, topEn(tarjetaResultado) - MensajeCampos.dp(this, 12f)))
             }
-            if (campo.optBoolean("principal", false)) continue
-            val clave = campo.optString("clave", "")
-            if (clave.isBlank()) continue
-            try {
-                destino.put(clave, campo.opt("valor") ?: "")
-            } catch (err: Throwable) {
-                Traza.anota("MensajeSheet.recogerValores", err)
+        }, 230L)
+    }
+
+    // ══ EDICIÓN DEL MENSAJE ════════════════════════════════════════
+
+    /**
+     * El lápiz es lo que enciende el teclado.
+     *
+     * POR QUÉ NO NACE EDITABLE: un EditText enfocable se queda el gesto
+     * del dedo. Con el mensaje a su alto completo —que es justo lo que
+     * hacía falta para poder leerlo—, el dedo cae SIEMPRE encima del
+     * texto, así que deslizar para leer levantaba el teclado y movía el
+     * cursor en lugar de bajar la pantalla. Ese era el problema.
+     */
+    private fun activarEdicion() {
+        preview.isFocusableInTouchMode = true
+        preview.isFocusable = true
+        preview.isCursorVisible = true
+        preview.setTextIsSelectable(true)
+        preview.requestFocus()
+        preview.setSelection(preview.text?.length ?: 0)
+        try {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.showSoftInput(preview, 0)
+        } catch (err: Throwable) {
+            Traza.anota("MensajeSheet.activarEdicion", err)
+        }
+        previewAyuda.text = "Editando. Toca Enviar o Copiar cuando esté listo."
+    }
+
+    private fun desactivarEdicion() {
+        preview.clearFocus()
+        preview.setTextIsSelectable(false)
+        preview.isFocusable = false
+        preview.isFocusableInTouchMode = false
+        preview.isCursorVisible = false
+        previewAyuda.text = "Toca el lápiz para corregirlo antes de enviar"
+    }
+
+    // ══ AVISO DE VALIDACIÓN ════════════════════════════════════════
+
+    /**
+     * Cuelga el aviso JUNTO AL CAMPO que falta y abre su sección.
+     *
+     * Antes el aviso salía al final de la pantalla, debajo de Generar:
+     * decía "Pega lo que contestó el cliente" a treinta centímetros del
+     * campo donde se pega, y con el campo dentro de una sección que
+     * podía estar plegada. Con once controles, leer el aviso no bastaba
+     * para saber a dónde ir.
+     *
+     * Si el aviso no señala a ningún campo —el puente cayó, no hubo
+     * respuesta— se queda donde estaba, que para esos casos es su sitio.
+     */
+    private fun mostrarAviso(est: JSONObject) {
+        quitarAvisoDeCampo()
+
+        val aviso = est.optString("aviso", "")
+        if (aviso.isBlank()) {
+            estado.visibility = View.GONE
+            estado.text = ""
+            return
+        }
+
+        val vivo = campoDelAviso(est, aviso)
+        val padre = vivo?.ancla?.parent as? LinearLayout
+        if (vivo == null || padre == null) {
+            estado.visibility = View.VISIBLE
+            estado.text = aviso
+            return
+        }
+
+        estado.visibility = View.GONE
+        secciones.firstOrNull { it.titulo == vivo.seccion }?.let { if (!it.abierta()) alternar(it) }
+
+        val tv = TextView(this).apply {
+            text = aviso
+            setBackgroundResource(R.drawable.ms_bg_aviso)
+            setPadding(
+                MensajeCampos.dp(this@MensajeSheet, 14f),
+                MensajeCampos.dp(this@MensajeSheet, 12f),
+                MensajeCampos.dp(this@MensajeSheet, 14f),
+                MensajeCampos.dp(this@MensajeSheet, 12f)
+            )
+            TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_BodyMedium)
+            setTextColor(ContextCompat.getColor(this@MensajeSheet, R.color.cau_on_surface))
+        }
+        val lp = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        lp.topMargin = MensajeCampos.dp(this, 8f)
+        padre.addView(tv, padre.indexOfChild(vivo.ancla) + 1, lp)
+        avisoEnCampo = tv
+
+        scroll.postDelayed({
+            if (estaViva()) {
+                scroll.smoothScrollTo(0, max(0, topEn(tv) - MensajeCampos.dp(this, 100f)))
             }
+        }, 240L)
+    }
+
+    private fun quitarAvisoDeCampo() {
+        val tv = avisoEnCampo ?: return
+        (tv.parent as? LinearLayout)?.removeView(tv)
+        avisoEnCampo = null
+    }
+
+    /**
+     * A qué campo señala un aviso.
+     *
+     * Primero se mira `campo` en el estado: si JS lo manda, manda JS y
+     * no hay que adivinar nada (ver LEEME.md). Como hoy no lo manda, se
+     * infiere por palabras del propio aviso — una tabla corta y
+     * deliberada, porque son los avisos que de verdad existen. Si no
+     * casa ninguna, se devuelve null y el aviso se queda donde estaba:
+     * equivocarse aquí no puede costar el aviso.
+     */
+    private fun campoDelAviso(est: JSONObject, aviso: String): MensajeCampos.CampoVivo? {
+        val dada = est.optString("campo", "")
+        if (dada.isNotBlank()) return vivos.firstOrNull { it.clave == dada }
+
+        val t = aviso.lowercase()
+
+        // EL ORDEN DE LOS TROZOS MANDA. Antes el bucle exterior era el de
+        // los campos, así que ganaba el primero pintado sin importar cuál
+        // se hubiera puesto primero en la llamada: el aviso "sin monto
+        // autorizado" señalaba al interruptor 'monto' y no al campo
+        // 'montoManual', que es donde de verdad hay que teclear.
+        fun porClave(vararg trozos: String): MensajeCampos.CampoVivo? {
+            for (trozo in trozos) {
+                val v = vivos.firstOrNull { it.clave.contains(trozo, true) }
+                if (v != null) return v
+            }
+            return null
+        }
+
+        return when {
+            t.contains("contest") || t.contains("dijo") || t.contains("pega") ->
+                porClave("contexto", "entradaResp", "entrada", "dijo", "respuesta")
+            t.contains("teléfono") || t.contains("telefono") || t.contains("dígitos") ->
+                porClave("telefono")
+            t.contains("monto") || t.contains("cantidad") || t.contains("autorizad") ->
+                porClave("montoManual", "monto")
+            t.contains("nombre") -> porClave("nombre")
+            t.contains("semanas") || t.contains("atraso") -> porClave("atraso", "semanas")
+            else -> null
         }
     }
 
-    /** Escribe los valores en el esquema, entrando en los grupos. */
-    private fun aplicarValores(lista: JSONArray, valores: JSONObject) {
-        for (i in 0 until lista.length()) {
-            val campo = lista.optJSONObject(i) ?: continue
-            if (campo.optString("tipo", "") == "grupo") {
-                campo.optJSONArray("campos")?.let { aplicarValores(it, valores) }
-                continue
-            }
-            if (campo.optBoolean("principal", false)) continue
-            val clave = campo.optString("clave", "")
-            if (clave.isBlank() || !valores.has(clave)) continue
-            try {
-                campo.put("valor", valores.get(clave))
-            } catch (err: Throwable) {
-                Traza.anota("MensajeSheet.aplicarValores", err)
-            }
+    /** Altura de una vista dentro del desliz, sumando la de sus padres. */
+    private fun topEn(vista: View): Int {
+        var y = 0
+        var v: View? = vista
+        while (v != null && v !== scroll) {
+            y += v.top
+            v = v.parent as? View
         }
+        return y
+    }
+
+    // ══ GENERAR ════════════════════════════════════════════════════
+
+    /**
+     * LA ESPERA SE VE EN EL PROPIO BOTÓN.
+     *
+     * Puede tardar 40 s. Antes el único cambio era el texto —"Generando…"—
+     * y con el botón desactivado, translúcido, la pantalla parecía
+     * congelada: el gestor volvía a tocar, o se iba atrás y perdía la
+     * captura. Ahora el botón pasa a tonal, mantiene su tinta legible y
+     * lleva una barra indeterminada pegada a su borde inferior.
+     */
+    private fun pintarGenerando() {
+        btnGenerar.isEnabled = !generando
+        btnGenerar.text = if (generando) "Generando…" else "Generar mensaje"
+        progreso.visibility = if (generando) View.VISIBLE else View.GONE
+        val fondo = if (generando) R.color.cau_primary_container else R.color.cau_primary
+        val tinta = if (generando) R.color.cau_on_primary_container else R.color.cau_on_primary
+        btnGenerar.backgroundTintList =
+            ColorStateList.valueOf(ContextCompat.getColor(this, fondo))
+        btnGenerar.setTextColor(ContextCompat.getColor(this, tinta))
+        // isEnabled=false apaga el botón hasta la mitad de opacidad, y con
+        // la barra dentro se leía apagado y en marcha a la vez.
+        btnGenerar.alpha = 1f
     }
 
     private fun generar() {
         if (generando) return
-        val valores = MensajeCampos.valores(vivosPrincipales)
-        // Se suman los de la hoja de opciones, que viven en el esquema.
-        // ENTRANDO EN LOS GRUPOS: este bucle también era plano, igual que
-        // el de guardarValoresOpciones, así que aunque el esquema tuviera
-        // el valor no salía de aquí. Los dos sitios tenían el mismo fallo
-        // y hacía falta arreglar los dos: uno guarda y el otro manda.
-        recogerValores(campos, valores)
+        // TODOS los valores salen del mismo sitio: los campos vivos de
+        // la pantalla. Antes había dos caminos —los principales por un
+        // lado y los del esquema por otro, recorriendo grupos a mano— y
+        // los dos tuvieron el mismo fallo por separado: el bucle era
+        // plano, no entraba en los grupos, y la extensión o el monto
+        // nunca llegaban a JS aunque la pantalla los mostrara puestos.
+        // Sin hoja, ese segundo camino ya no existe.
+        val valores = MensajeCampos.valores(vivos)
 
         // ═══ SIN ESTO, GENERAR NO GENERA ═══
         // Toda la redacción vive en JS. Con esta Activity al frente,
@@ -378,8 +673,7 @@ class MensajeSheet : AppCompatActivity() {
         ShellNav.despertarWebView()
 
         generando = true
-        btnGenerar.isEnabled = false
-        btnGenerar.text = "Generando…"
+        pintarGenerando()
 
         // ── GUARDIÁN: el botón se suelta solo ─────────────────────────
         // Todo el desbloqueo dependía de que JS contestara con
@@ -398,12 +692,12 @@ class MensajeSheet : AppCompatActivity() {
         guardianGenerar = Runnable {
             if (generando && estaViva()) {
                 generando = false
-                btnGenerar.isEnabled = true
-                btnGenerar.text = "Generar mensaje"
+                pintarGenerando()
                 avisoLocal("No hubo respuesta. Revisa la señal y toca Generar otra vez.")
             }
         }
         btnGenerar.postDelayed(guardianGenerar, 45000L)
+        quitarAvisoDeCampo()
         estado.visibility = View.GONE
 
         val datos = JSObject()
@@ -417,8 +711,7 @@ class MensajeSheet : AppCompatActivity() {
         val envio = MensajeSheetPlugin.emitirEvento("msgGenerar", datos)
         if (envio != MensajeSheetPlugin.ENVIADO) {
             generando = false
-            btnGenerar.isEnabled = true
-            btnGenerar.text = "Generar mensaje"
+            pintarGenerando()
             avisoLocal("La app no recibió la acción ($envio). Cierra la pantalla y vuelve a abrirla.")
         }
     }
@@ -430,6 +723,7 @@ class MensajeSheet : AppCompatActivity() {
      */
     internal fun avisoLocal(texto: String) {
         try {
+            quitarAvisoDeCampo()
             estado.visibility = View.VISIBLE
             estado.text = texto
         } catch (err: Throwable) {
@@ -444,7 +738,7 @@ class MensajeSheet : AppCompatActivity() {
         // Se manda también lo escrito en los campos de la pantalla: al
         // cambiar de propósito, lo que el cliente contestó sigue siendo
         // lo mismo y volver a teclearlo sería absurdo.
-        datos.put("valoresJson", MensajeCampos.valores(vivosPrincipales).toString())
+        datos.put("valoresJson", MensajeCampos.valores(vivos).toString())
         val envio = MensajeSheetPlugin.emitirEvento("msgCombo", datos)
         if (envio != MensajeSheetPlugin.ENVIADO) {
             avisoLocal("La app no recibió el cambio ($envio). Cierra la pantalla y vuelve a abrirla.")
@@ -509,6 +803,4 @@ class MensajeSheet : AppCompatActivity() {
     }
 
     fun estaViva(): Boolean = !isFinishing && !isDestroyed
-
-
 }

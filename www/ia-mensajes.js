@@ -10,12 +10,19 @@
 import { renderPanelChips, aplicarPanelUI, _iaPanelV2 , segundaVueltaIA } from './ia-shared.js';
 import { resetPanelNegociacionIA } from './ia-negociacion.js';
 import { validarSalidaIA, revisarYCorregirIA, cifrasAutorizadasIA } from './ia-guardrail.js';
-import { instalarCampos, campoTexto, campoNum, camposRestaurar, camposLimpiar } from './ia-campos.js';
+import { instalarCampos, campoTexto, campoNum, camposRestaurar, camposLimpiar,
+         campoEscribir } from './ia-campos.js';
 // Nada que lleve imagen sale hacia la red sin pasar por aquí: la
 // función de Netlify no admite más de 6 MB y la cámara da 3–8.
 // Ver la cabecera de ia-imagen.js.
 import { prepararImagen, archivoADataUrl, ESCANEO_NORMAL, ESCANEO_DEGRADADO } from './ia-imagen.js';
 instalarCampos();   // un solo escucha para todos los campos, sobrevive a los re-render
+
+// La pantalla nativa vive en index.html, que NO es un módulo y no puede
+// importar de aquí. _msgSet() escribía solo en el DOM, así que un campo
+// sin input —dir-cuenta— se tragaba lo tecleado sin decir nada. Con
+// esto, _msgSet lo usa cuando está y cae al DOM cuando no.
+window.campoEscribir = campoEscribir;
 
 // La key real de Gemini YA NO vive aquí — antes viajaba en texto plano dentro
 // de este archivo, extraíble por cualquiera que abriera el código fuente o
@@ -628,7 +635,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 27-ago-XXXI · v298 · 5400 combinaciones verificadas';
+const BUILD_IA = 'build 29-ago-II · v299 · Mensaje sin hoja · conexiones verificadas';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  NO SON COLORES DE MARCA — son la sombra del toque.
+
+  colors_convau.xml es la única fuente de color de la app y no se toca
+  desde aquí. Un alfa de ripple no es una decisión de paleta: es cuánto
+  se oscurece o aclara una superficie mientras el dedo está encima. Por
+  eso vive en el plugin que lo usa y no en el tema.
+-->
+<resources>
+    <!-- Sobre el naranja de marca: se oscurece. -->
+    <color name="ms_toque_oscuro">#33000000</color>
+    <!-- Sobre las superficies oscuras: se aclara. -->
+    <color name="ms_toque_claro">#22FFFFFF</color>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rombo ENCENDIDO sobre el chip naranja: tinta oscura, como el texto
+     del chip. Sustituye a los emojis que venían en las etiquetas de los
+     pools (📍 Visita hoy, ⚖️ Media): la marca la pone la pantalla, no el
+     texto, así que es igual en todas las filas y no depende de cómo
+     renderice cada teléfono un emoji. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="10dp"
+    android:height="10dp"
+    android:viewportWidth="10"
+    android:viewportHeight="10">
+    <path
+        android:pathData="M5,0.5 L9.5,5 L5,9.5 L0.5,5 Z"
+        android:fillColor="@color/cau_on_primary" />
+</vector>

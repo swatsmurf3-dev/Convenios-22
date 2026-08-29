@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HUNDIDO AL PULSAR — chips y selectores.
+
+     Un chip que solo cambia de color al soltar el dedo no acusa el
+     toque: en la calle, con guantes o con el teléfono en una mano, el
+     gestor no sabe si registró. Esto lo hunde un 4 % mientras el dedo
+     está encima y lo devuelve al soltar.
+
+     96 % y no menos: por debajo se lee como un botón que se rompe. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item android:state_pressed="true">
+        <set>
+            <objectAnimator
+                android:propertyName="scaleX"
+                android:valueTo="0.96"
+                android:valueType="floatType"
+                android:duration="90" />
+            <objectAnimator
+                android:propertyName="scaleY"
+                android:valueTo="0.96"
+                android:valueType="floatType"
+                android:duration="90" />
+        </set>
+    </item>
+
+    <item>
+        <set>
+            <objectAnimator
+                android:propertyName="scaleX"
+                android:valueTo="1.0"
+                android:valueType="floatType"
+                android:duration="140" />
+            <objectAnimator
+                android:propertyName="scaleY"
+                android:valueTo="1.0"
+                android:valueType="floatType"
+                android:duration="140" />
+        </set>
+    </item>
+</selector>

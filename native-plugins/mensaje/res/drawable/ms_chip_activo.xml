@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Chip encendido: naranja de marca, texto oscuro. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="@color/cau_primary" />
-    <corners android:radius="11dp" />
-</shape>
+<!-- Chip encendido: naranja de marca, texto oscuro, con destello de
+     toque. Antes era una forma pelada: el chip cambiaba de color al
+     soltar el dedo y no acusaba el toque mientras se apretaba. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/ms_toque_oscuro">
+    <item android:drawable="@drawable/ms_chip_activo_forma" />
+</ripple>

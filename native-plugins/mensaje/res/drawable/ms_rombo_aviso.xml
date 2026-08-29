@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rombo del aviso de dato faltante: ámbar de atención. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="10dp"
+    android:height="10dp"
+    android:viewportWidth="10"
+    android:viewportHeight="10">
+    <path
+        android:pathData="M5,0.5 L9.5,5 L5,9.5 L0.5,5 Z"
+        android:fillColor="@color/cau_atencion" />
+</vector>

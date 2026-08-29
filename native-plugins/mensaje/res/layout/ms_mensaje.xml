@@ -1,24 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  MENSAJE — pantalla #5. Fusión de los cuatro lugares donde hoy se
-  redacta un mensaje.
+  MENSAJE — pantalla #5, rediseño "una sola vista".
 
-  Orden de arriba a abajo, que es el orden en que se piensa:
-    1. ¿A quién?      — a quién le va a llegar
-    2. ¿Para qué?     — qué se busca con el mensaje
-    3. Contexto       — quién es, en una línea
-    4. Lo indispensable (lo que contestó el cliente, el teléfono…)
-    5. Opciones de generación → hoja aparte, porque son ajustes finos
-    6. Generar
-    7. Resultado editable + acciones
+  QUÉ CAMBIÓ RESPECTO A LA VERSIÓN ANTERIOR, Y POR QUÉ:
+
+  La hoja "Opciones de generación" desapareció. En cliente:cobrar solo
+  un campo venía con principal:true —"Qué mandar"—, así que la pantalla
+  mostraba UN control y los otros diez vivían detrás de un botón. El
+  gestor tenía que abrir la hoja para todo, y al cerrarla no le quedaba
+  ninguna señal de qué había dejado puesto.
+
+  Ahora los campos se agrupan en SECCIONES PLEGABLES en esta misma
+  pantalla. Las secciones no están escritas aquí: las arma
+  MensajeCampos.kt leyendo el mismo esquema que ya manda JS. Este
+  archivo solo aporta el contenedor msSecciones.
+
+  Orden de arriba a abajo, que sigue siendo el orden en que se piensa:
+    1. Ficha    — a quién le llega, y en qué combinación
+    2. Secciones — Qué mandar · Cómo se escribe · Cifras · Afinar
+    3. Generar  — con barra de progreso en el propio botón
+    4. Resultado — a su alto completo, sin scroll interno
+
+  EL MENSAJE LARGO YA SE PUEDE LEER: msPreview perdió maxLines e
+  isScrollContainer. Antes era minLines=7 / maxLines=20 dentro de un
+  NestedScrollView: el EditText se quedaba el gesto del dedo y la
+  pantalla no bajaba, así que un mensaje de 20 líneas era ilegible a
+  partir de la séptima. Ahora el campo crece hasta su alto real y quien
+  se desliza es la pantalla entera.
+
+  Y NO NACE EDITABLE: focusable=false hasta que se toca el lápiz. Un
+  EditText enfocable se traga el desliz y levanta el teclado con solo
+  rozarlo. El lápiz lo habilita cuando de verdad se quiere corregir.
 
   SIN MENÚ INFERIOR a propósito: pantalla de tarea. Ver el comentario
   de la clase en MensajeSheet.kt y la lista en ShellNav.kt.
-
-  Los controles del paso 4 y 5 NO están en este archivo: los pinta
-  MensajeCampos.kt a partir del esquema que manda JS. Escribirlos aquí
-  sería repetir el error del HTML, donde el selector de extensión
-  terminó existiendo seis veces.
 -->
 <androidx.coordinatorlayout.widget.CoordinatorLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
@@ -36,6 +51,9 @@
         android:fitsSystemWindows="true"
         app:elevation="0dp">
 
+        <!-- El nombre del cliente va de SUBTÍTULO: al bajar, la ficha se
+             va de la vista y sin esto se pierde de quién se está
+             hablando justo cuando se toca Enviar. -->
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/msToolbar"
             android:layout_width="match_parent"
@@ -43,6 +61,8 @@
             app:navigationIcon="@drawable/ms_ic_atras"
             app:title="Mensaje"
             app:titleTextColor="@color/cau_on_surface"
+            app:subtitleTextAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+            app:subtitleTextColor="@color/cau_on_surface_muted"
             android:background="@android:color/transparent" />
     </com.google.android.material.appbar.AppBarLayout>
 
@@ -51,8 +71,8 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipToPadding="false"
-        android:paddingHorizontal="16dp"
-        android:paddingBottom="28dp"
+        android:paddingHorizontal="18dp"
+        android:paddingBottom="32dp"
         android:scrollbars="none"
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
@@ -61,54 +81,23 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <!-- ── 1. ¿A QUIÉN? ───────────────────────────────────── -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
-                android:textColor="@color/cau_on_surface_muted"
-                android:text="¿A quién?" />
-
-            <LinearLayout
-                android:id="@+id/msDestinos"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:orientation="horizontal"
-                android:baselineAligned="false" />
-
-            <!-- ── 2. ¿PARA QUÉ? ──────────────────────────────────── -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
-                android:textColor="@color/cau_on_surface_muted"
-                android:text="¿Para qué?" />
-
-            <LinearLayout
-                android:id="@+id/msPropositos"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:orientation="horizontal"
-                android:baselineAligned="false" />
-
-            <!-- ── 3. CONTEXTO ────────────────────────────────────── -->
+            <!-- ── 1. FICHA + COMBINACIÓN ─────────────────────────────
+                 Los dos selectores viven DENTRO de la ficha porque
+                 modifican a quién le llega y para qué: son parte de la
+                 misma decisión, no dos bloques sueltos como antes. -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
                 android:orientation="vertical"
-                android:background="@drawable/ms_bg_card"
-                android:paddingHorizontal="14dp"
-                android:paddingVertical="12dp">
+                android:background="@drawable/ms_bg_seccion"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="16dp">
 
                 <TextView
                     android:id="@+id/msContextoTitulo"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium"
+                    android:textAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
                     android:textColor="@color/cau_on_surface"
                     android:text="—" />
 
@@ -116,92 +105,173 @@
                     android:id="@+id/msContextoDetalle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+                    android:layout_marginTop="4dp"
+                    android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
                     android:textColor="@color/cau_on_surface_muted"
                     android:text="" />
+
+                <LinearLayout
+                    android:id="@+id/msDestinos"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:orientation="horizontal"
+                    android:baselineAligned="false" />
+
+                <LinearLayout
+                    android:id="@+id/msPropositos"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal"
+                    android:baselineAligned="false" />
             </LinearLayout>
 
-            <!-- ── 4. CAMPOS INDISPENSABLES (los pinta Kotlin) ────── -->
+            <!-- ── 2. SECCIONES (las pinta MensajeCampos.kt) ──────────
+                 Aquí caben los once controles de cobranza. Escribirlos
+                 en este XML sería repetir el error del HTML, donde el
+                 selector de extensión terminó existiendo seis veces. -->
             <LinearLayout
-                android:id="@+id/msCamposPrincipales"
+                android:id="@+id/msSecciones"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical" />
 
-            <!-- ── 5. OPCIONES DE GENERACIÓN ──────────────────────── -->
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/msBtnOpciones"
-                style="@style/Widget.ConvAU.Button.Outlined"
+            <!-- ── 3. GENERAR ─────────────────────────────────────────
+                 La barra de progreso va DENTRO del botón, pegada a su
+                 borde inferior: es el propio botón el que dice que algo
+                 se está moviendo. Puede tardar 40 s y antes no había
+                 ninguna señal de vida. -->
+            <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="Opciones de generación" />
+                android:layout_marginTop="16dp">
 
-            <!-- ── 6. GENERAR ─────────────────────────────────────── -->
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/msBtnGenerar"
-                style="@style/Widget.ConvAU.Button.Filled"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="Generar mensaje" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/msBtnGenerar"
+                    style="@style/Widget.ConvAU.Button.Filled"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="52dp"
+                    android:text="Generar mensaje" />
 
-            <!-- Aviso de validación. Tarjeta en línea, no Snackbar: si
-                 falta un dato, el aviso tiene que quedarse visible
-                 mientras lo capturas, no irse a los 4 segundos. -->
+                <ProgressBar
+                    android:id="@+id/msProgreso"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="3dp"
+                    android:layout_gravity="bottom"
+                    android:layout_marginHorizontal="2dp"
+                    android:layout_marginBottom="2dp"
+                    android:indeterminate="true"
+                    android:indeterminateTint="@color/cau_primary"
+                    android:indeterminateTintMode="src_in"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <!-- Aviso de validación general. Tarjeta en línea, no
+                 Snackbar: si falta un dato, el aviso tiene que quedarse
+                 visible mientras lo capturas, no irse a los 4 segundos.
+
+                 Cuando el aviso se puede atribuir a un campo concreto,
+                 MensajeSheet lo mueve JUNTO a ese campo y abre su
+                 sección. Este de aquí es el que queda para los avisos
+                 que no señalan a nadie (puente caído, sin respuesta). -->
             <TextView
                 android:id="@+id/msEstado"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="12dp"
                 android:background="@drawable/ms_bg_aviso"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="10dp"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="12dp"
                 android:textAppearance="@style/TextAppearance.ConvAU.BodyMedium"
                 android:textColor="@color/cau_on_surface"
                 android:visibility="gone"
                 android:text="" />
 
-            <!-- ── 7. RESULTADO ───────────────────────────────────── -->
+            <!-- ── 4. RESULTADO ──────────────────────────────────────
+                 Superficie ALTA de la escalera M3: cuando el mensaje
+                 llega, es lo que está más cerca del gestor. -->
             <LinearLayout
                 android:id="@+id/msResultadoCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:orientation="vertical"
-                android:background="@drawable/ms_bg_card"
-                android:paddingHorizontal="14dp"
-                android:paddingVertical="12dp"
+                android:background="@drawable/ms_bg_resultado"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="16dp"
                 android:visibility="gone">
 
-                <TextView
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
-                    android:textColor="@color/cau_on_surface_muted"
-                    android:text="Mensaje · puedes editarlo antes de enviar" />
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:baselineAligned="false">
 
+                    <ImageView
+                        android:layout_width="10dp"
+                        android:layout_height="10dp"
+                        android:layout_marginEnd="10dp"
+                        android:src="@drawable/ms_rombo_ok"
+                        android:importantForAccessibility="no" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
+                        android:textColor="@color/cau_on_surface"
+                        android:text="El mensaje" />
+
+                    <ImageButton
+                        android:id="@+id/msBtnLapiz"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:background="@drawable/ms_bg_input"
+                        android:src="@drawable/ms_ic_lapiz"
+                        android:scaleType="center"
+                        android:contentDescription="Editar el mensaje" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/msPreviewAyuda"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+                    android:textColor="@color/cau_on_surface_muted"
+                    android:text="Toca el lápiz para corregirlo antes de enviar" />
+
+                <!-- SIN maxLines Y SIN isScrollContainer: es el arreglo
+                     del mensaje largo que no se podía leer. Ver la
+                     cabecera de este archivo. -->
                 <EditText
                     android:id="@+id/msPreview"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:background="@drawable/ms_bg_input"
-                    android:padding="12dp"
+                    android:layout_marginTop="12dp"
+                    android:background="@android:color/transparent"
+                    android:padding="0dp"
                     android:gravity="top|start"
                     android:inputType="textMultiLine|textCapSentences"
-                    android:minLines="7"
-                    android:maxLines="20"
-                    android:textAppearance="@style/TextAppearance.ConvAU.BodyMedium"
+                    android:textAppearance="@style/TextAppearance.ConvAU.BodyLarge"
                     android:textColor="@color/cau_on_surface"
+                    android:lineSpacingMultiplier="1.35"
+                    android:focusable="false"
+                    android:focusableInTouchMode="false"
+                    android:cursorVisible="false"
+                    android:textIsSelectable="false"
+                    android:isScrollContainer="false"
                     android:importantForAutofill="no"
                     android:hint="" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="16dp"
                     android:orientation="horizontal"
                     android:baselineAligned="false">
 
@@ -211,6 +281,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:minHeight="50dp"
                         android:text="Enviar" />
 
                     <com.google.android.material.button.MaterialButton
@@ -220,6 +291,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:layout_marginStart="8dp"
+                        android:minHeight="50dp"
                         android:text="Copiar" />
                 </LinearLayout>
 
@@ -240,7 +312,7 @@
                 android:id="@+id/msDebug"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="14dp"
                 android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
                 android:textColor="@color/cau_on_surface_muted"
                 android:visibility="gone"

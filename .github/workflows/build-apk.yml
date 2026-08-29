@@ -536,7 +536,7 @@ jobs:
                 ! -name 'LoginFragment.kt' \
                 -exec cp {} android/app/src/main/java/mx/controla/convau/ \;
             fi
-            for sub in layout drawable menu values values-night xml anim color; do
+            for sub in layout drawable menu values values-night xml anim animator color; do
               if [ -d "$d/res/$sub" ]; then
                 mkdir -p "android/app/src/main/res/$sub"
                 cp "$d/res/$sub"/*.xml "android/app/src/main/res/$sub/" 2>/dev/null || true

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rombo de sección PLEGADA: hueco. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="10dp"
+    android:height="10dp"
+    android:viewportWidth="10"
+    android:viewportHeight="10">
+    <path
+        android:pathData="M5,1 L9,5 L5,9 L1,5 Z"
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/cau_outline_variant"
+        android:strokeWidth="1" />
+</vector>

@@ -133,6 +133,35 @@ export function campoTexto(id) {
 }
 
 /**
+ * ESCRIBE UN CAMPO — en pantalla si existe, y SIEMPRE en el almacén.
+ *
+ * Existe por un silencio real. La pantalla nativa de Mensaje devuelve
+ * lo capturado con `_msgSet(id, valor)`, que solo hacía
+ * `getElementById(id).value = …`. Si el input no existe, no pasa nada
+ * y nadie se entera: el gestor teclea el número de cuenta de veinte
+ * dígitos, viaja bien por el puente, y se pierde en la última línea.
+ * `dir-cuenta` llevaba así desde que la pantalla nativa se hizo cargo
+ * de Mensajes Directos — el mensaje salía sin cuenta y con
+ * `sinCuenta:true`, que es lo contrario de lo que se pidió.
+ *
+ * El respaldo ya estaba escrito en la cabecera de campoTexto(): «el
+ * almacén es el respaldo para cuando el input no existe». Lo que
+ * faltaba era poder ESCRIBIRLO desde fuera. Ahora se puede.
+ *
+ * Solo se guardan los ids de CAMPOS: lo que no está vigilado no tiene
+ * ámbito y guardarlo sería inventarse uno.
+ */
+export function campoEscribir(id, valor) {
+  _sincronizarAmbito();
+  const v = (valor == null) ? '' : String(valor);
+  if (typeof document !== 'undefined') {
+    const el = document.getElementById(id);
+    if (el) el.value = v;
+  }
+  if (_vigilados.has(id)) _almacen.set(_llave(id), v);
+}
+
+/**
  * El número de un campo. Quita todo lo que no sea dígito, así que
  * "1,500", "$800" y "800 pesos" dan lo mismo. Devuelve 0 cuando no hay
  * un número positivo — nunca NaN, que se colaba a los prompts.

@@ -7491,7 +7491,21 @@ function _msgEsNativa(){
 
 // ── Lectores del DOM de los paneles viejos ──
 function _msgVal(id){ const e=document.getElementById(id); return e ? (e.value||'') : ''; }
-function _msgSet(id,v){ const e=document.getElementById(id); if(e) e.value = (v==null?'':String(v)); }
+// ── ESCRIBIR UN CAMPO NO PUEDE SER UN SILENCIO ──────────────────────
+// Esto era `getElementById(id).value = …` y nada más. Si el input no
+// existía, la asignación no ocurría y nadie se enteraba: el valor
+// llegaba bien desde la pantalla nativa, entraba aquí y desaparecía.
+// `dir-cuenta` no existe en el HTML —el número de cuenta de Mensajes
+// Directos se perdía entero, y el mensaje salía marcado `sinCuenta`.
+//
+// campoEscribir() escribe en el DOM cuando lo hay y SIEMPRE en el
+// almacén de ia-campos.js, que es de donde lee campoTexto() cuando el
+// input falta. El respaldo al DOM directo queda para el arranque, antes
+// de que el módulo se haya cargado.
+function _msgSet(id,v){
+  if(typeof window.campoEscribir==='function'){ window.campoEscribir(id, v); return; }
+  const e=document.getElementById(id); if(e) e.value = (v==null?'':String(v));
+}
 function _msgCheckDom(idCont){
   const e=document.querySelector('#'+idCont+' input[type=checkbox]');
   return e ? !!e.checked : false;
@@ -7528,9 +7542,15 @@ function _msgCampoTexto(clave, etiqueta, idDom, opts){
 // Chips a partir de la TABLA, no del DOM. _msgCampoChips sigue existiendo
 // para los generadores que todavía no se migraron (negociación, directos,
 // respuesta); este es el camino nuevo, sin rodeo por el HTML.
+// `repinta` marca los campos que VETAN opciones de otro campo. 'etapa'
+// es el único hoy: con "No sé si ya pagó", objetivosOff descarta "Que
+// pague hoy". La pantalla nativa avisa al instante solo de éstos —
+// avisar de cada chip sería un repintado completo por toque. Ver
+// alCambiarChip() en MensajeSheet.kt.
 function _msgCampoChipsTabla(clave, etiqueta, opciones, valor, ayuda){
   if(!opciones || !opciones.length) return null;
   return {tipo:'chips', clave, etiqueta, ayuda:ayuda||'', principal:false,
+          repinta: clave==='etapa',
           opciones, valor: valor || opciones[0].v};
 }
 
@@ -8129,11 +8149,23 @@ function _msgAbrirNativa(destino, proposito){
       let v={};
       try{ v=JSON.parse((d&&d.valoresJson)||'{}'); }catch(err){ window._traza && window._traza("index/msgOpciones", err); }
       _msgAplicar(v);
-      // NO SE REPINTA AQUÍ, y es a propósito. La pantalla nativa ya
-      // guardó los valores en su propio esquema al dar Aplicar; mandarle
-      // uno nuevo justo mientras la hoja se cierra solo puede pisar lo
-      // que el gestor acaba de elegir. JS se queda con el estado al día
-      // y el siguiente repintado natural ya sale correcto.
+      // AHORA SÍ SE REPINTA, y el cambio es del rediseño de la v299.
+      //
+      // Antes no se repintaba a propósito: esto llegaba al tocar
+      // "Aplicar" en la hoja de opciones, y mandar un esquema nuevo
+      // mientras la hoja se cerraba pisaba lo que el gestor acababa de
+      // elegir. Esa hoja ya no existe.
+      //
+      // Hoy el evento llega SOLO desde un campo marcado repinta:true
+      // ('etapa'), y repintar es justo lo que hace falta: es la única
+      // vía por la que _iaOpcionesCobrar() vuelve a filtrar los
+      // objetivos con objetivosOff. Sin esto, la pantalla seguía
+      // ofreciendo "Que pague hoy" con "No sé si ya pagó" puesto y el
+      // gestor solo se enteraba al tocar Generar.
+      //
+      // No hay bucle: el repintado no dispara alCambiarChip(), que solo
+      // corre cuando un dedo toca un chip.
+      window._msgActualizar();
     });
 
     MS.addListener('msgCombo', d=>{

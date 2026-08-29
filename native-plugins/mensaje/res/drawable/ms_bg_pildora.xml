@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Píldora de "trae datos capturados" en la cabecera de una sección
+     plegada. Contorno ámbar, sin relleno: avisa sin gritar. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@android:color/transparent" />
+    <stroke android:width="1dp" android:color="@color/cau_atencion" />
+    <corners android:radius="7dp" />
+</shape>
