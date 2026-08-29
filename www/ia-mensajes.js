@@ -125,7 +125,7 @@ import {
   SITUACIONES_V2, OBJETIVOS_V2, PRESIONES_V2, EXTENSIONES_V2,
   RELACIONES_V2, SITUACIONES_UNIFICADAS_V2,
   construirSystemPromptV2IA, construirBloqueAcuerdoIA, _sitInstr, ESQUELETOS_V2_IA, PERFILES_V2_IA,
-  resolverSituacionV2, extensionDeV2, SIN_CONSECUENCIAS_V2,
+  resolverSituacionV2, extensionDeV2, SIN_CONSECUENCIAS_V2, dentroDeHorarioIA,
   LIMITES_V2_IA, FORMULAS_PROHIBIDAS_V2_IA, CONTRAEJEMPLO_V2_IA,
   construirSystemPromptSmsIA,
 } from './ia-nucleo.js';
@@ -641,7 +641,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 29-ago-VII · v300 · sin 2a pasada inutil · 44/44 ejemplos pasan';
+const BUILD_IA = 'build 29-ago-XII · v301 · hora de Tampico · aviso de horario por mensaje';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -1258,6 +1258,8 @@ window.guardarMensajeIA=async function(){
 // en window lo que el HTML principal necesita leer de este archivo. ──
 window.resetPanelIA = resetPanelIA;
 window.ETAPAS_IA_LABEL = ETAPAS_IA_LABEL;
+// index.html no importa del núcleo: el aviso de horario lo necesita ahí.
+window.dentroDeHorarioIA = dentroDeHorarioIA;
 // Directos las usa con clave por teléfono. Van por window y no por import
 // porque el almacén vive junto al historial, que es de este archivo.
 window.leerPalancasGastadasIA = leerPalancasGastadasIA;

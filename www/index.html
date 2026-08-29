@@ -7881,6 +7881,27 @@ function _msgEnviarRespuesta(texto){
   }
   tel=tel.replace(/\D/g,'').slice(-10);
   if(tel.length<10){ _msgAviso='No hay un teléfono de 10 dígitos para enviar.'; window._msgActualizar(); return; }
+  // ── HORARIO DE CONTACTO ────────────────────────────────────────────
+  // 8:00-21:00 es el límite de CONDUSEF, y la queja por contacto fuera
+  // de horario es de las que más aparecen en el REDECO. La app ya lo
+  // respetaba en los avisos programados y no miraba nada aquí, que es
+  // por donde de verdad se contacta al cliente.
+  //
+  // AVISA, NO BLOQUEA: el gestor sabe si el cliente le pidió que le
+  // escribiera a esa hora, y una app que le impide trabajar se termina
+  // esquivando. Lo que no puede pasar es que salga sin que lo sepa.
+  const _hor = window.dentroDeHorarioIA ? window.dentroDeHorarioIA() : {ok:true};
+  // SE RECUERDA POR MENSAJE, NO POR SESIÓN. Una bandera booleana que solo
+  // se apagaba al enviar dejaba el aviso mudo para siempre en cuanto el
+  // gestor cerrara la pantalla sin mandar: la segunda vez ya no avisaba.
+  // Guardando el texto concreto, el segundo toque manda ESE mensaje y
+  // cualquier otro vuelve a avisar.
+  if(!_hor.ok && window._msgHorarioVisto !== texto){
+    window._msgHorarioVisto = texto;
+    _msgAviso = 'Son las ' + _hor.hora + ':00. El horario permitido para contactar es de 8:00 a 21:00. Toca Enviar otra vez si aun así quieres mandarlo.';
+    window._msgActualizar();
+    return;
+  }
   window.abrirWhatsAppTexto(tel, texto);
 }
 

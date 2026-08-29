@@ -762,17 +762,68 @@ export function obtenerBloqueAvanceIA(c, incluirMonto){
 // de la semana, así que copiaba el ejemplo literal y mandaba "buen jueves" cualquier día.
 // Mismo problema latente con "mañana es su día de pago" y con el saludo por hora.
 // Se recalcula en cada generación (no es constante de módulo): la app se deja abierta días.
+// LA ZONA VA FIJA, NO LA DEL RELOJ DE LA MÁQUINA.
+//
+// Usaba new Date() con getHours()/getDay(), que dan la hora LOCAL de quien
+// ejecuta. En el teléfono eso es Tampico y estaba bien; en Netlify es UTC,
+// seis horas adelante — y el servidor es el camino normal.
+//
+// Se veía así, y son exactamente esas seis horas:
+//   viernes 18:00 en Tampico  →  sábado 00:00 UTC   → decía "sábado"
+//   martes  15:00 en Tampico  →  martes 21:00 UTC   → decía "buenas noches"
+//
+// Es el mismo fallo que ya costó una investigación con fechaAMs() y la
+// medianoche UTC contra la local. Aquí se cierra fijando la zona: el mismo
+// código da el mismo día y la misma hora lo ejecute el teléfono o Lambda.
+const ZONA_GESTOR = 'America/Monterrey';   // Tampico, Tamaulipas · UTC−6 todo el año
+
+/** Partes de la fecha en la zona del gestor, corra donde corra. */
+function _ahoraEnZona(){
+  const f = new Intl.DateTimeFormat('en-CA', {
+    timeZone: ZONA_GESTOR, hour12: false,
+    year:'numeric', month:'2-digit', day:'2-digit',
+    hour:'2-digit', minute:'2-digit', weekday:'short'
+  }).formatToParts(new Date());
+  const p = {};
+  for (const x of f) p[x.type] = x.value;
+  const IDX = {Sun:0, Mon:1, Tue:2, Wed:3, Thu:4, Fri:5, Sat:6};
+  return {
+    dia: IDX[p.weekday] != null ? IDX[p.weekday] : new Date().getDay(),
+    fecha: Number(p.day), mes: Number(p.month) - 1, anio: Number(p.year),
+    h: Number(p.hour) % 24, min: p.minute
+  };
+}
+
+/**
+ * ¿Estamos dentro del horario en que se puede contactar a un deudor?
+ *
+ * 8:00 a 21:00, huso horario del domicilio del deudor. Es la disposición
+ * vigente de CONDUSEF (2022); la anterior decía 7:00-22:00 y sigue
+ * circulando, por eso el rango va escrito aquí una sola vez.
+ *
+ * La app YA lo respeta en los avisos programados —"Nunca fuera del
+ * horario permitido de contacto"— pero no miraba nada al generar y
+ * enviar un mensaje. Y esa es la vía por la que de verdad se contacta.
+ *
+ * Se usa la misma zona fija que el bloque [HOY]: en Netlify sería UTC y
+ * daría por fuera de horario media tarde.
+ */
+export function dentroDeHorarioIA(){
+  const h = _ahoraEnZona().h;
+  return { ok: h >= 8 && h < 21, hora: h };
+}
+
 export function bloqueHoyIA(){
-  const d=new Date();
+  const d=_ahoraEnZona();
   const DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
   const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-  const h=d.getHours();
+  const h=d.h;
   const saludo = h<12 ? 'buenos días' : (h<19 ? 'buenas tardes' : 'buenas noches');
   const momento = h<12 ? 'mañana' : (h<19 ? 'tarde' : 'noche');
-  const hhmm = `${h}:${String(d.getMinutes()).padStart(2,'0')}`;
+  const hhmm = `${h}:${d.min}`;
   return `[HOY — DATO REAL, ES LA ÚNICA FUENTE VÁLIDA DE FECHA Y HORA]
-Hoy es ${DIAS[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}. Son las ${hhmm}, es de ${momento}.
-- Si nombras el día de la semana, tiene que ser "${DIAS[d.getDay()]}". PROHIBIDO nombrar cualquier otro.
+Hoy es ${DIAS[d.dia]} ${d.fecha} de ${MESES[d.mes]} de ${d.anio}. Son las ${hhmm}, es de ${momento}.
+- Si nombras el día de la semana, tiene que ser "${DIAS[d.dia]}". PROHIBIDO nombrar cualquier otro.
 - Si saludas por momento del día, es "${saludo}". PROHIBIDO otro.
 - Los días que aparezcan en ejemplos, estilos de apertura o instrucciones son SOLO formato: nunca son el día de hoy.
 - No digas "mañana", "ayer", "esta semana" ni "el fin de semana" salvo que puedas calcularlo contra esta fecha real.`;
@@ -1390,7 +1441,8 @@ export function construirSystemPromptV2IA(ctx){
   // que adivinar y nunca se le llama por el apellido creyendo que es el
   // nombre. Es como escribe Angel: "¿Qué tal, Rafael Contreras González?".
   const REGLA_NOMBRE = `- El campo cliente de [DATOS_CLIENTE] trae el nombre COMPLETO tal como está en la base, casi siempre en MAYÚSCULAS SOSTENIDAS.
-- Salúdalo con su nombre COMPLETO, todas las palabras, en el MISMO ORDEN en que vienen. No lo recortes, no elijas una sola palabra, no lo inviertas y no le antepongas "don" ni "señor".
+- Salúdalo con EXACTAMENTE las palabras que trae ese campo, en el MISMO ORDEN, ni una más ni una menos. No lo recortes, no elijas una sola palabra, no lo inviertas y no le antepongas "don" ni "señor".
+- Si el campo trae UNA sola palabra, el nombre es esa palabra y ya. NO le agregues apellidos. Los nombres largos de los ejemplos son de OTRAS personas: tomar de ahí un apellido y pegárselo a este cliente es inventar su identidad, y el cliente lo lee como que no sabes con quién estás tratando.
 - Lo único que cambias es la caja: mayúscula inicial en cada palabra y el resto en minúscula ("RAFAEL CONTRERAS GONZALEZ" → "Rafael Contreras González"; "YANEZ ESPINOZA JORGE ALBERTO" → "Yanez Espinoza Jorge Alberto"). Repón los acentos que la base perdió cuando el apellido los lleve de forma evidente.
 - Va completo UNA sola vez, en el saludo. En el resto del mensaje no vuelvas a nombrarlo.`;
 
@@ -1414,7 +1466,11 @@ ${sinCuenta
 - El número de cliente entre paréntesis, una sola vez, en la apertura.`;
 
   const leyMonto = incluirMonto
-    ? '- Los montos de [DATOS_CLIENTE] se copian carácter por carácter: no los recalcules, no los redondees, no les cambies el formato. Preséntalos como lo que muestra tu registro, nunca como cifra absoluta e indiscutible.'
+    // EL MONTO SE LEÍA Y NO SE ESCRIBÍA. La ley decía cómo copiarlo si se
+    // usaba, pero nada obligaba a usarlo: salían mensajes hablando de
+    // "saldo pendiente" en abstracto con la cifra capturada sin aparecer,
+    // y el trabajo de leerla del PAX se perdía en silencio.
+    ? '- Los montos de [DATOS_CLIENTE] se copian carácter por carácter: no los recalcules, no los redondees, no les cambies el formato. Preséntalos como lo que muestra tu registro, nunca como cifra absoluta e indiscutible.\n- Si [DATOS_CLIENTE] trae monto_en_atraso, ESCRÍBELO en el mensaje, tal cual viene. No basta con aludir al adeudo en abstracto, sin decir de cuánto: esa cifra la leyó el gestor del PAX para que el cliente la vea, y un mensaje de cobranza sin cantidad no le dice cuánto tiene que reunir.'
     : '- PROHIBIDA cualquier cifra monetaria: monto de atraso, saldo, total, cuota semanal. No la recibiste y no se deduce de otros datos. Ancla lo concreto en su día de pago.';
 
   const LEY = `${LIMITES_V2_IA}

@@ -194,7 +194,13 @@ const TODOS = [
 ];
 let rechazados = 0;
 for (const [grupo, ej] of TODOS) {
-  const r = G.validarSalidaIA(limpiarEj(ej), { contexto:'mensajes', permitirCifras:true, cifrasEsperadas:[2056, 3] });
+  // NO TODOS LLEVAN CIFRA, y decírselo al validador sería probar otra cosa.
+  // 'seguimiento' no la lleva por construcción —no consta el impago— y
+  // 'notif·sinmonto' es literalmente el pool de cuando no hay monto
+  // autorizado. Pasarles cifrasEsperadas hacía fallar ejemplos correctos.
+  const llevaCifra = !/seguimiento|sinmonto/.test(grupo);
+  const r = G.validarSalidaIA(limpiarEj(ej), { contexto:'mensajes',
+    permitirCifras: llevaCifra, cifrasEsperadas: llevaCifra ? [2056, 3] : [] });
   const f = (r.resultados || []).filter(x => !x.pasa);
   if (f.length) { rechazados++; mal('ejemplo/' + grupo, f.map(x => x.id + ': ' + (x.detalle || '')).join(' · ').slice(0, 90)); }
 }
@@ -205,6 +211,74 @@ const TUTEA = 'Buen dia Angel. Tu cuenta tiene saldo vencido. Puedes pagar hoy?\
 if (!(G.validarSalidaIA(TUTEA, { contexto:'mensajes', permitirCifras:false }).resultados || [])
       .some(x => x.id === 'tuteo' && !x.pasa))
   mal('guardrail', 'dejó de cazar el tuteo real');
+
+// ── J · la unidad del atraso ────────────────────────────────────────
+// La ficha pide SEMANAS y el número libre pide DÍAS. Si el bloque de
+// datos nombra la unidad equivocada, el modelo infla el atraso ~7x y
+// escribe un dato falso al cliente. Se decidía por una variante que la
+// pantalla ya no manda, así que 'libre' caía en semanas.
+console.log('\n── J · unidad del atraso por pantalla ──');
+for (const [variante, esperada] of [['ficha','semanas_de_atraso'], ['libre','dias_de_atraso']]) {
+  const r = A.armarCobranza({ cliente: CON_CUENTA, opciones: { variante, etapa:'visita',
+    objetivo:'hoy', tono:'media', extension:'normal', incluirMonto:true, montoManual:986,
+    atraso:12, perfil:'regular', nombreGestor:'Ubaldo', firmaTel:'8341600611', telefono:'8341600611' },
+    memoria:{} });
+  const hay = (r.userPrompt.match(/(semanas|dias)_de_atraso/) || [''])[0];
+  if (hay !== esperada) mal('unidad/' + variante, 'nombra "' + hay + '" y la pantalla pide ' + esperada.split('_')[0]);
+  else console.log('  ✓ ' + variante + ' → ' + esperada);
+}
+
+// ── K · la fecha no puede depender de quién ejecuta ─────────────────
+// bloqueHoyIA usaba new Date().getHours()/getDay(): la hora LOCAL del
+// proceso. En el teléfono era Tampico y salía bien; en Netlify es UTC,
+// seis horas adelante — y el servidor es el camino normal.
+//   viernes 18:00 en Tampico → sábado 00:00 UTC → el mensaje decía sábado
+//   martes  15:00 en Tampico → 21:00 UTC        → decía "buenas noches"
+// Se comprueba que el bloque salga IGUAL desde cualquier zona.
+console.log('\n── K · fecha y hora independientes de la zona del proceso ──');
+{
+  const tzOriginal = process.env.TZ;
+  const salidas = new Map();
+  for (const tz of ['UTC', 'America/Monterrey', 'Asia/Tokyo', 'America/Los_Angeles']) {
+    process.env.TZ = tz;
+    salidas.set(tz, N.bloqueHoyIA().split('\n')[1]);
+  }
+  process.env.TZ = tzOriginal;
+  const distintas = new Set(salidas.values());
+  if (distintas.size > 1) {
+    mal('fecha', 'el bloque [HOY] cambia con la zona del proceso');
+    for (const [tz, v] of salidas) console.log('      ' + tz.padEnd(22) + v.slice(0, 60));
+  } else {
+    console.log('  ✓ misma fecha y hora en 4 zonas: ' + [...distintas][0].slice(0, 58));
+  }
+}
+
+// ── L · el horario de contacto ──────────────────────────────────────
+// 8:00-21:00 (disposición vigente de CONDUSEF, 2022; la anterior decía
+// 7:00-22:00 y aún circula). La app lo respetaba en los avisos
+// programados pero no miraba nada al ENVIAR, que es la vía real de
+// contacto. Y tenía que usar la zona fija: en UTC daría por fuera de
+// horario media tarde de Tampico.
+console.log('\n── L · horario de contacto ──');
+{
+  if (typeof N.dentroDeHorarioIA !== 'function') mal('horario', 'no existe dentroDeHorarioIA');
+  else {
+    const tzOriginal = process.env.TZ;
+    const vistas = new Set();
+    for (const tz of ['UTC', 'America/Monterrey', 'Asia/Tokyo']) {
+      process.env.TZ = tz;
+      vistas.add(JSON.stringify(N.dentroDeHorarioIA()));
+    }
+    process.env.TZ = tzOriginal;
+    if (vistas.size > 1) mal('horario', 'el horario cambia con la zona del proceso');
+    else {
+      const h = JSON.parse([...vistas][0]);
+      // La regla en sí: 8 a 21, ni un minuto más.
+      if ((h.hora >= 8 && h.hora < 21) !== h.ok) mal('horario', 'la regla 8-21 no se cumple');
+      console.log('  ✓ 8:00-21:00, igual desde cualquier zona (ahora: ' + h.hora + ':00, ' + (h.ok ? 'dentro' : 'fuera') + ')');
+    }
+  }
+}
 
 console.log('\n════ combinaciones probadas: ' + n + ' · PROBLEMAS: ' + fallos + ' ════');
 process.exit(fallos ? 1 : 0);

@@ -23,7 +23,7 @@
 // BUILD: g1.0
 // ═══════════════════════════════════════════════════════════════════════════
 
-export const BUILD_GUARDRAIL = 'gr-v300b · documento formal · cierres al dia · sin falsos tuteos';
+export const BUILD_GUARDRAIL = 'gr-v301 · avisa si el monto capturado no se usa';
 
 // ───────────────────────────────────────────────────────────────────────────
 // 1. LÉXICOS
@@ -501,6 +501,25 @@ function vFirma(texto, contexto) {
     : res('firma', 'critico', false, `Falta la firma exacta "${FIRMA_EXACTA}" al final.`);
 }
 
+// ── EL MONTO CAPTURADO TIENE QUE APARECER ──────────────────────────
+// El gestor lo lee del PAX y lo teclea; si el mensaje no lo escribe, ese
+// trabajo se perdió y el cliente no sabe cuánto reunir. Pasaba en
+// silencio: ningún validador lo miraba.
+//
+// Va como AVISO, no como crítico, A PROPÓSITO: un crítico dispara la
+// segunda pasada y cada segunda pasada se paga. Aquí basta con que salga
+// en la línea de diagnóstico para que el gestor lo vea y decida.
+function vMontoUsado(cuerpo, o) {
+  const esperadas = Array.isArray(o.cifrasEsperadas) ? o.cifrasEsperadas : [];
+  const monto = esperadas.find(x => Number(x) >= 100);
+  if (!o.permitirCifras || !monto) return res('monto', 'aviso', true, 'No aplica.');
+  const digitos = String(monto).replace(/\D/g, '');
+  const enTexto = String(cuerpo || '').replace(/\D/g, '');
+  return enTexto.includes(digitos)
+    ? res('monto', 'aviso', true)
+    : res('monto', 'aviso', false, 'El monto capturado (' + monto + ') no aparece en el mensaje.');
+}
+
 function vFormato(cuerpo) {
   // Un documento formal SÍ lleva encabezado: es su forma, no un defecto.
   // Lo demás —negritas, viñetas, listas numeradas— sigue prohibido en los
@@ -614,6 +633,7 @@ export function validarSalidaIA(texto, opciones) {
     resultados.push(vTuteo(n));
     resultados.push(vCifras(cuerpo, !!o.permitirCifras, o.cifrasEsperadas));
     resultados.push(vFormulas(n, contexto, esDocumentoFormalIA(cuerpo)));
+    resultados.push(vMontoUsado(cuerpo, o));
     resultados.push(vTerceros(n));
     resultados.push(vCanales(n));
     resultados.push(vAmenazas(n));

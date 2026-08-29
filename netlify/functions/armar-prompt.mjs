@@ -195,7 +195,18 @@ export function armarCobranza(entrada) {
   // conducta encubierto: los mensajes de promesa incumplida desde la
   // ficha habrían dejado de decir las semanas de atraso, sin que nadie
   // lo pidiera y sin aparecer en ninguna pantalla.
-  const unidadAtraso = variante === 'v2' ? 'dias' : 'semanas';
+  // ── LA UNIDAD LA DECIDE LA PANTALLA QUE PIDIÓ EL DATO ─────────────
+  // Se decidía por `variante === 'v2'`, una variante que la pantalla nativa
+  // ya no manda desde v253: 'libre' caía en 'semanas' y SU CAMPO PIDE DÍAS.
+  // El gestor tecleaba 12 días y el modelo leía 12 semanas — tres meses de
+  // atraso inventados en un mensaje de cobranza, que es un dato falso ante
+  // el cliente.
+  //
+  // El aviso ya estaba escrito en construirBloqueDatosIA: "confundir días
+  // con semanas infla el atraso percibido ~7x". Faltaba pasarle la unidad.
+  //
+  //   ficha → "Semanas de atraso"   ·   libre y v2 → "Días de atraso"
+  const unidadAtraso = (variante === 'libre' || variante === 'v2') ? 'dias' : 'semanas';
   const aplicaAtraso = variante === 'v2' ? sit.diasOk !== false : o.etapa !== 'seguimiento';
   const atraso = (aplicaAtraso && Number(o.atraso) > 0)
     ? Math.round(Number(o.atraso)) : 0;
