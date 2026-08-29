@@ -1,0 +1,221 @@
+#!/usr/bin/env node
+// ─────────────────────────────────────────────────────────────────────
+// auditar-prompts.mjs — arma cientos de prompts reales y busca lo que
+// se repite cuando no debería.
+//
+// NACIÓ DE UNA SEMANA ENTERA PERDIDA. Se ampliaron los pools tres veces
+// seguidas mientras la repetición venía de líneas FIJAS que nadie había
+// medido: [CONSECUENCIAS PERMITIDAS] en 432 de 432, un [CÓMO CIERRA] que
+// dictaba el cierre y anulaba el pool de peticiones, y una rama del
+// documento con el cierre escrito a mano que le PROHIBÍA pedir dinero.
+//
+// Un pool más grande no arregla nada si arriba hay una línea fija
+// diciendo qué escribir. Esto lo detecta.
+//
+//   A · líneas de CONTENIDO presentes en casi todos los prompts
+//   B · pools declarados que no llegan nunca al prompt
+//   C · contradicciones: la misma frase mandada y prohibida a la vez
+//   D · variedad real de cada eje rotativo
+// ─────────────────────────────────────────────────────────────────────
+import * as A from '../netlify/functions/armar-prompt.mjs';
+import * as N from '../www/ia-nucleo.js';
+
+const CLIENTE = {
+  nombre:'RAFAEL CONTRERAS GONZALEZ', numCliente:'01-01-09305-1774743',
+  cuotaSemanal:685, numeroPagos:52, pagosRealizados:9,
+  fechaInicio:'2026-01-05', tipo:'convenio', telefono:'8341600611'
+};
+
+const BASE = { variante:'ficha', objetivo:'hoy', incluirMonto:true,
+  montoManual:2056, atraso:3, perfil:'regular', nombreGestor:'Ubaldo',
+  firmaTel:'8341600611', telefono:'8341600611' };
+
+// Constantes que DEBEN ser fijas: ley, formato, fecha, identificación y
+// prohibiciones. Una prohibición fija está bien — veta, no dicta.
+// Cabeceras de sección y prohibiciones: fijas a propósito. Vetan o
+// enmarcan, no dictan contenido. Lo que NO puede ser fijo es una línea
+// que diga qué escribir.
+const LEGITIMA = /^\[|^\[[A-ZÁÉÍÓÚÑ ·—-]+\]|PROHIBID|Prohibid|^Hoy es |^- NO |^- No |^- Nada de|^- Ojo con|^- C[ií]ñete|^- Trata al cliente|^- El campo cliente|^- Sal[uú]dalo|^- Lo [uú]nico que cambias|^- Va completo|^- Los montos|^- La [uú]ltima l[ií]nea|^- Un p[aá]rrafo|^- Dos ideas|^- La firma|^- El encabezado|^- En el encabezado|^- Despu[eé]s, el nombre|^- Abre con un t[ií]tulo|^- Cuerpo en tercera|^- Las cifras van|^- El n[uú]mero de cliente|^- Puedes constatar|^- Las consecuencias que menciones|^- El [uú]nico plazo|^- LA PRUEBA|^- Casos t[ií]picos|^- L[eé]xico de constataci|^- El momento es HOY|^- El cierre |^- El documento existe|^- Un hecho por rengl|^- Si nombras|^- Si saludas|^- Los d[ií]as que|^- Si ofreces|^- USTED siempre|^- EXPLICA EL MECANISMO|^- RITMO|^- ATRIBUYE|^- Verbos de gesti|^- Ortograf|^- PRUEBA FINAL|^No menciones ning|^- Aunque sea corto|^- El dato se atribuye|^- Plantea las dos ramas|^- Todo lo que en otra|^- La firmeza NO viene|^- Tono firme|^- Todo el mensaje debe ir|^- El verbo de la visita|^- La pregunta central|^- Que responderte sea|^- Objetivo: sonar|^- Y justo debajo|^- La visita se menciona/;
+
+const casos = [];
+for (const etapa of ['visita','seguimiento','notificacion'])
+  for (const tono of ['suave','media','alta'])
+    for (const extension of ['corto','normal','detallado'])
+      casos.push({ etapa, tono, extension });
+
+const REP = 14;
+const porEtapa = new Map();
+const todos = [];
+
+for (const c of casos) {
+  for (let r = 0; r < REP; r++) {
+    const p = A.armarCobranza({ cliente: CLIENTE,
+      opciones: { ...BASE, ...c }, memoria: {} }).systemPrompt;
+    todos.push(p);
+    if (!porEtapa.has(c.etapa)) porEtapa.set(c.etapa, []);
+    porEtapa.get(c.etapa).push(p);
+  }
+}
+
+let fallos = 0;
+const mal = m => { console.log('  ✗ ' + m); fallos++; };
+
+// ── A · Contenido fijo ──────────────────────────────────────────────
+console.log('── A · líneas de CONTENIDO en >=90% de los prompts ──');
+for (const [etapa, ps] of porEtapa) {
+  const freq = new Map();
+  for (const p of ps) {
+    const enc = p.split('[ASÍ SUENA]')[0];
+    new Set(enc.split('\n').map(l => l.trim()).filter(l => l.length > 55))
+      .forEach(l => freq.set(l, (freq.get(l) || 0) + 1));
+  }
+  const fijas = [...freq.entries()]
+    .filter(([l, c]) => c >= ps.length * 0.9 && !LEGITIMA.test(l))
+    .map(([l]) => l);
+  if (!fijas.length) console.log('  ✓ ' + etapa);
+  else { fijas.forEach(l => mal(etapa + ' — fija: ' + l.slice(0, 105))); }
+}
+
+// ── B · Pools que no llegan ─────────────────────────────────────────
+console.log('\n── B · pools declarados que no aparecen en ningún prompt ──');
+const muestra = (arr, f) => (arr || []).map(f).filter(Boolean);
+const POOLS = [
+  ['BENEFICIOS_IA',   muestra(N.BENEFICIOS_IA, b => b.mov && b.mov[0])],
+  ['PETICIONES_IA',   N.PETICIONES_IA],
+  ['PETICIONES_DOC_IA', N.PETICIONES_DOC_IA],
+  ['PETICIONES_RESPUESTA_IA', N.PETICIONES_RESPUESTA_IA],
+  ['ESQUELETOS_V2_IA', N.ESQUELETOS_V2_IA],
+  ['ESQUELETOS_DOC_V2_IA', N.ESQUELETOS_DOC_V2_IA],
+  ['ESQUELETOS_DOC_CORTOS_V2_IA', N.ESQUELETOS_DOC_CORTOS_V2_IA],
+  ['ESQUELETOS_DOC_LARGOS_V2_IA', N.ESQUELETOS_DOC_LARGOS_V2_IA],
+  ['APERTURAS_ESTILO_IA', muestra(N.APERTURAS_ESTILO_IA, a => a.txt || a)],
+];
+const corpus = todos.join('\n');
+for (const [nombre, items] of POOLS) {
+  if (!items || !items.length) { mal(nombre + ' — vacío o no exportado'); continue; }
+  const vistos = items.filter(t => corpus.includes(String(t).slice(0, 45))).length;
+  if (vistos === 0) mal(nombre + ' — 0 de ' + items.length + ' llegan al prompt');
+  else if (vistos < items.length)
+    console.log('  ~ ' + nombre + ' — ' + vistos + '/' + items.length +
+                ' (normal si la situación filtra alguno)');
+  else console.log('  ✓ ' + nombre + ' — ' + vistos + '/' + items.length);
+}
+
+// ── C · Contradicciones ─────────────────────────────────────────────
+// Una frase entrecomillada que aparece a la vez en una línea que MANDA y
+// en una que PROHÍBE. Es lo que pasó con "historial sano para futuras
+// operaciones": listado como relleno a evitar y a la vez inyectado como
+// beneficio a desarrollar.
+console.log('\n── C · frases mandadas y prohibidas en el mismo prompt ──');
+let contras = 0;
+for (const p of todos.slice(0, 60)) {
+  const lineas = p.split('\n');
+  const prohibidas = new Set();
+  for (const l of lineas)
+    if (/PROHIBID|Prohibid|relleno|evita|no digas|NO menciones/i.test(l))
+      (l.match(/"[^"]{15,}"/g) || []).forEach(q => prohibidas.add(q.toLowerCase()));
+  for (const l of lineas) {
+    if (/PROHIBID|Prohibid|relleno|evita|no digas|NO menciones/i.test(l)) continue;
+    for (const q of prohibidas) {
+      const nucleo = q.replace(/"/g, '').slice(0, 26);
+      if (nucleo.length > 20 && l.toLowerCase().includes(nucleo)) {
+        mal('contradicción: ' + nucleo + '… mandada y prohibida');
+        contras++;
+      }
+    }
+  }
+  if (contras > 3) break;
+}
+if (!contras) console.log('  ✓ ninguna');
+
+// ── D · Variedad de los ejes rotativos ──────────────────────────────
+console.log('\n── D · variedad real por eje ──');
+const ejes = [
+  ['beneficio', /^· (Explica|Haz ver|Se[ñn]ala|Aterriza|Plant[eé]a|Ofr[eé]cele|Ponle|Recu[eé]rdale|Sit[uú]a|Menciona|Advierte|Baja|Pon en valor|Dile|D[ií]le)/],
+  ['petición',  /(Para cerrar,|Cierra (solicitando|pidiendo))/],
+  ['esqueleto', /(recorre est[eo]|recorre estas partes)/],
+];
+for (const [etapa, ps] of porEtapa) {
+  const out = [];
+  for (const [nombre, rx] of ejes) {
+    const v = new Set();
+    for (const p of ps)
+      p.split('[ASÍ SUENA]')[0].split('\n').map(l => l.trim())
+       .filter(l => rx.test(l)).forEach(l => v.add(l.slice(0, 200)));
+    out.push(nombre + ': ' + v.size);
+    if (v.size === 1) mal(etapa + ' — ' + nombre + ' tiene UNA sola variante');
+  }
+  console.log('  ' + etapa.padEnd(14) + out.join(' · '));
+}
+
+// ── E · frases LITERALES en instrucciones ───────────────────────────
+// LA CLASE DE FALLO QUE SE ESCAPÓ TRES VECES. Una frase entrecomillada
+// dentro de una instrucción NO se lee como ejemplo: se copia palabra por
+// palabra en el mensaje. Pasó con "reduce el saldo sobre el cual se
+// calculan los intereses", con "mi registro marca" y con "lo cual suma"
+// — las tres escritas en [VOZ], las tres en el 100% de los mensajes.
+//
+// En una PROHIBICIÓN sí puede ir entrecomillada: ahí nombrar la frase es
+// el punto. En una instrucción que manda, no.
+console.log('\n── E · frases literales copiables en instrucciones ──');
+const literales = new Map();
+for (const p of todos) {
+  for (const l of p.split('[ASÍ SUENA]')[0].split('\n')) {
+    if (/PROHIB|Prohibid|Nunca|nunca|NO digas|No digas|no ofrezcas|Nada de|relleno|evita|EXACTAMENTE|exactamente|del tipo|precedido de/i.test(l)) continue;
+    (l.match(/"[^"]{12,90}"/g) || []).forEach(q => {
+      // El nombre del cliente y la firma son datos, no redacción.
+      // Nombres y firma son DATOS de formato, no redacción que se copie.
+      if (/CONTRERAS|Contreras|YANEZ|Yanez|Gestor asignado|8341|C\. Nombre/.test(q)) return;
+      literales.set(q, (literales.get(q) || 0) + 1);
+    });
+  }
+}
+const graves = [...literales.entries()].filter(([, c]) => c >= todos.length * 0.5);
+if (!graves.length) console.log('  ✓ ninguna en más de la mitad de los prompts');
+graves.forEach(([q, c]) => mal('literal en ' + Math.round(c*100/todos.length) + '% de los prompts: ' + q));
+const leves = [...literales.entries()].filter(([, c]) => c < todos.length * 0.5 && c >= todos.length * 0.08);
+if (leves.length) console.log('  ~ ' + leves.length + ' literales en pools rotativos (aceptable: cada una sale en una fracción)');
+
+// ── F · cobertura de bandas de longitud ─────────────────────────────
+// Si un grupo no tiene ningún ejemplo del tamaño que se pide, el selector
+// cae al margen y enseña uno de otra talla: se piden 3 párrafos y se
+// enseña uno de 6, o al revés. Es el fallo de longitud que ha reaparecido
+// cuatro veces por distintas puertas.
+//
+// Y al revés también importa: un ejemplo CORTO dentro del pool LARGO le
+// enseña al modelo a quedarse corto justo cuando se pidió desarrollo.
+console.log('\n── F · cobertura de bandas y pureza de los pools ──');
+const medir = t => {
+  const doc = /\nPresente\.?\n/.test(t) && /\nAtentamente/.test(t);
+  if (!doc) return t.trim().split(/\n\s*\n/).length;
+  const c = t.split(/\nPresente\.?\n/)[1] || '';
+  return c.split(/\nAtentamente/)[0].split('\n').filter(l => l.trim()).length;
+};
+const BANDAS = { corto: [2, 3], normal: [4, 6], detallado: [8, 12] };
+const GRUPOS = [
+  ['visita',        N.EJEMPLOS_FEWSHOT_IA.visita,       N.EJEMPLOS_FEWSHOT_LARGOS_IA.visita],
+  ['seguimiento',   N.EJEMPLOS_FEWSHOT_IA.seguimiento,  N.EJEMPLOS_FEWSHOT_LARGOS_IA.seguimiento],
+  ['notificacion',  N.EJEMPLOS_FEWSHOT_IA.notificacion, null],
+  ['ultima',        N.EJEMPLOS_FEWSHOT_IA.ultima,       N.EJEMPLOS_FEWSHOT_LARGOS_IA.ultima],
+  ['notif·sinmonto',N.EJEMPLOS_NOTIF_SIN_MONTO_IA,      null],
+];
+for (const [nombre, corto, largo] of GRUPOS) {
+  const partes = [];
+  for (const [b, [mn, mx]] of Object.entries(BANDAS)) {
+    const pool = (b === 'detallado' && largo) ? largo : corto;
+    const n = pool.filter(e => { const m = medir(e); return m >= mn && m <= mx; }).length;
+    partes.push(b + ':' + n);
+    if (!n) mal(nombre + ' — sin ejemplo en la banda ' + b + ' (' + mn + '-' + mx + ')');
+  }
+  // Un corto colado en el pool largo enseña a quedarse corto.
+  if (largo) {
+    const intrusos = largo.filter(e => medir(e) < 7).length;
+    if (intrusos) mal(nombre + ' — ' + intrusos + ' ejemplo(s) de menos de 7 párrafos en el pool LARGO');
+  }
+  const dup = corto.length - new Set(corto).size;
+  if (dup) mal(nombre + ' — ' + dup + ' ejemplo(s) duplicado(s)');
+  console.log('  ' + nombre.padEnd(16) + partes.join('  '));
+}
+
+console.log('\n════ prompts auditados: ' + todos.length + ' · PROBLEMAS: ' + fallos + ' ════');
+process.exit(fallos ? 1 : 0);
