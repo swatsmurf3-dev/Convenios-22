@@ -48,6 +48,7 @@ import {
   ETAPAS_IA, TONOS_IA, obtenerEjemploFewShotIA, obtenerArgumentosIA,
   obtenerSemillaVariabilidadIA, construirSystemPromptSmsIA,
   obtenerConsecuenciasIA, obtenerBloqueAvanceIA, obtenerBloquePerfilIA,
+  construirBloqueContextoIA, configGeneracionIA,
 } from '../../www/ia-nucleo.js';
 
 // El motor de negociación, en su propio archivo puro. Mismo trato que
@@ -219,11 +220,11 @@ export function armarCobranza(entrada) {
     ? obtenerConsecuenciasIA(sit.consec)
     : SIN_CONSECUENCIAS_V2;
 
-  const contexto = String(o.contexto || '').trim();
-  const marca = String.fromCharCode(34, 34, 34);
-  const bloqueContexto = contexto
-    ? '[CONTEXTO DE CAMPO] Información que el gestor anotó sobre este caso. Úsala para personalizar el mensaje; PARAFRASEA, nunca cites textual. Si dice que el cliente afirma haber pagado, NO pidas dinero: agradece el dato y pide el comprobante para verificarlo. Nunca la conviertas en reproche, acusación ni mención de terceros:\n' + marca + contexto + marca
-    : '';
+  // El texto y el aislamiento salen de ia-nucleo.js, no de aquí. Este era
+  // el sitio donde la nota del gestor —que en Directos puede venir del OCR
+  // del PAX— entraba cruda al prompt por el camino NORMAL, mientras el
+  // respaldo del teléfono sí la aislaba.
+  const bloqueContexto = construirBloqueContextoIA(o.contexto);
 
   // ── EL ACUERDO PREVIO ────────────────────────────────────────────
   // Viaja YA RESUELTO desde el teléfono, igual que el perfil de pago:
@@ -566,15 +567,21 @@ export function armarSms(entrada) {
  * El modelo se puede fijar desde la petición para poder probar otro sin
  * desplegar; si no viene, se usa el rápido.
  */
-async function llamarGemini(systemPrompt, contenidos, apiKey, modeloPedido) {
+async function llamarGemini(systemPrompt, contenidos, apiKey, modeloPedido, tipo) {
   // El servidor solo hace redacción: los escaneos y las extracciones no
   // pasan por aquí. Así que su omisión es el modelo grande, no el Lite.
   const modelo = modeloPedido || MODELOS_REDACCION[0];
   try {
-    const esGemini3 = modelo.startsWith('gemini-3');
-    const genCfg = esGemini3
-      ? { maxOutputTokens: 3000, temperature: 0.9, topP: 0.95, thinkingConfig: { thinkingLevel: 'MINIMAL' } }
-      : { maxOutputTokens: 2048, temperature: 0.9, topP: 0.95, thinkingConfig: { thinkingBudget: 512 } };
+    // ── LOS SEIS GENERADORES NO USAN LOS MISMOS PARÁMETROS ──────────
+    // Aquí había UNA configuración para los seis, y cinco de ellos la
+    // querían igual. El sexto no: el asistente legal pide MEDIUM de
+    // pensamiento y 0.7 de temperatura porque razona sobre normativa en
+    // vez de redactar. Como este camino es el normal, ese perfil no se
+    // aplicaba nunca en operación.
+    //
+    // La tabla vive en ia-nucleo.js y el teléfono llama a la MISMA
+    // función con el mismo `tipo`: no pueden separarse.
+    const genCfg = configGeneracionIA(tipo, modelo);
 
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${apiKey}`,
@@ -661,7 +668,9 @@ export const handler = async (event) => {
   // Mensajes Directos manda una conversación de varios turnos; los otros
   // tres, un solo bloque de datos. Se respeta la forma que traiga cada uno.
   const contenidos = prompts.contents || [{ parts: [{ text: prompts.userPrompt }] }];
-  const { json, modelo } = await llamarGemini(prompts.systemPrompt, contenidos, apiKey, entrada.modelo);
+  // El mismo `tipo` que eligió el armador elige el perfil de generación.
+  // Si no viene, es 'cobranza' — igual que arriba con ARMADORES.
+  const { json, modelo } = await llamarGemini(prompts.systemPrompt, contenidos, apiKey, entrada.modelo, entrada.tipo || 'cobranza');
 
   // Los prompts viajan de vuelta SIEMPRE, con o sin error: la línea de
   // diagnóstico de la app los muestra, y sin ellos se perdería la única

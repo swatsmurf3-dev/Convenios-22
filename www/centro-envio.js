@@ -9,7 +9,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import { validarSalidaIA, revisarYCorregirIA, cifrasAutorizadasIA } from './ia-guardrail.js';
-import { MODELOS_REDACCION } from './ia-nucleo.js';
+import { MODELOS_REDACCION, configGeneracionIA } from './ia-nucleo.js';
 import { segundaVueltaIA } from './ia-shared.js';
 import {
   TONOS_IA, ETAPAS_IA, EXTENSIONES_IA, GEMINI_PROXY_URL, ARMAR_PROMPT_URL,
@@ -345,7 +345,14 @@ function _smsAplicarPlantilla(texto, c){
 async function _smsGenerarUnoIA(c){
   const etapaObj=ETAPAS_IA.find(e=>e.v===_smsEtapa) || ETAPAS_IA[0];
   const tonoObj=TONOS_IA.find(t=>t.v===_smsTono) || TONOS_IA[0];
-  const extObj=EXTENSIONES_IA.find(e=>e.v===_smsExtension) || EXTENSIONES_IA[0];
+  // ── EL PISO DE LA NOTIFICACION SOLO ESTABA EN EL SERVIDOR ────────
+  // armarSms sube la extension a 'detallado' cuando la etapa es
+  // notificacion: su formato obligatorio (titulo, "C. Nombre", "Presente.",
+  // firma) ya gasta cuatro renglones antes de decir nada. Aqui no estaba,
+  // asi que Notificacion + Corto salia distinta segun contestara Netlify o
+  // el telefono. Misma pantalla, dos mensajes.
+  const _extPedida = (_smsEtapa==='notificacion') ? 'detallado' : _smsExtension;
+  const extObj=EXTENSIONES_IA.find(e=>e.v===_extPedida) || EXTENSIONES_IA[0];
   const extensionInstr=`El mensaje debe tener ${extObj.instr}.`;
   const cuotaNum=Math.round(c.cuotaSemanal||0);
   const pagosHechos=c.pagosRealizados||0;
@@ -365,7 +372,9 @@ async function _smsGenerarUnoIA(c){
   // Mismo criterio que la ficha: con extensión larga, ejemplo largo. El
   // Centro de envío usaba siempre el corto y por eso "detallado" no se
   // notaba tampoco aquí.
-  const bloqueFewShot = obtenerEjemploFewShotIA(_smsEtapa, _smsExtension==='detallado');
+  // Tercer argumento: sin el, el ejemplo se sorteaba a ciegas y podia
+  // ensenar siete parrafos para un mensaje de dos. El servidor si lo pasa.
+  const bloqueFewShot = obtenerEjemploFewShotIA(_smsEtapa, _extPedida==='detallado', extensionInstr);
   const bloqueDatos = construirBloqueDatosIA(c, cuotaNum, saldoNum, '', nombreGestor, incluirMonto);
   const angulo = obtenerSemillaVariabilidadIA(_smsEtapa);
 
@@ -382,6 +391,7 @@ async function _smsGenerarUnoIA(c){
   // El tope de 12 s es POR MENSAJE. En una tanda lenta el respaldo del
   // teléfono entra solo, mensaje por mensaje, sin abortar el resto.
   let data=null, lastErr=null, viaServidor=false;
+  let _srvSys='', _srvUser='';   // los prompts reales, si contesto el servidor
   try{
     const ctrl=new AbortController();
     const reloj=setTimeout(()=>ctrl.abort(), 12000);
@@ -400,7 +410,13 @@ async function _smsGenerarUnoIA(c){
     } finally {
       clearTimeout(reloj);   // en finally: si el fetch revienta, el temporizador quedaba vivo
     }
-    if(js && js.gemini && !js.gemini.error){ data=js.gemini; viaServidor=true; }
+    if(js && js.gemini && !js.gemini.error){
+      data=js.gemini; viaServidor=true;
+      // La segunda vuelta corrige contra el prompt que escribio el texto,
+      // no contra el que armo el telefono. Ver la nota en ia-mensajes.js.
+      if(typeof js.systemPrompt==='string' && js.systemPrompt) _srvSys=js.systemPrompt;
+      if(typeof js.userPrompt==='string' && js.userPrompt) _srvUser=js.userPrompt;
+    }
     else if(js && js.gemini && js.gemini.error) lastErr=js.gemini.error;
     else if(js && js.error) lastErr=js.error;
   }catch(e){
@@ -410,10 +426,7 @@ async function _smsGenerarUnoIA(c){
   const MODELOS=MODELOS_REDACCION;
   for(const modelo of (data ? [] : MODELOS)){
     try{
-      const esGemini3 = modelo.startsWith('gemini-3');
-      const genCfg = esGemini3
-        ? {maxOutputTokens:3000,temperature:0.9,topP:0.95,thinkingConfig:{thinkingLevel:'MINIMAL'}}
-        : {maxOutputTokens:2048,temperature:0.9,topP:0.95,thinkingConfig:{thinkingBudget:512}};
+      const genCfg = configGeneracionIA('sms', modelo);
       // ═══ RELOJ, QUE ANTES NO ESTABA ═══
       // La llamada al servidor sí tenía tope de 12 s; estas dos NO tenían
       // ninguno. Y son justo las que se usan cuando el servidor ya falló,
@@ -453,9 +466,10 @@ async function _smsGenerarUnoIA(c){
   // segunda tampoco pasa, se entrega igual y marcada — el gestor
   // está en la calle y sin mensaje es peor que con observación.
   const _rev = await revisarYCorregirIA(texto, {contexto:'mensajes', permitirCifras:incluirMonto,
-                                     cifrasEsperadas:cifrasAutorizadasIA(saldoNum, cuotaNum, c && c.numCliente)}, (bloqueCorreccion) =>
-    segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:systemPrompt, contents:[{parts:[{text:userPrompt}]}],
-                     genCfg:{maxOutputTokens:3000,temperature:0.9,topP:0.95,thinkingConfig:{thinkingLevel:'MINIMAL'}},
+                                     cifrasEsperadas:cifrasAutorizadasIA(saldoNum, cuotaNum, c && c.numCliente,
+                                                                          c && c.pagosRealizados, c && c.numeroPagos)}, (bloqueCorreccion) =>
+    segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:(_srvSys||systemPrompt), contents:[{parts:[{text:(_srvUser||userPrompt)}]}],
+                     genCfg:configGeneracionIA('sms', MODELOS_REDACCION[0]),
                      bloqueCorreccion}));
   texto = _rev.texto;
   const gr = _rev.gr;
@@ -617,13 +631,18 @@ window.smsEnviarSiguiente = function(){
       resumen.textContent=`⛔ El mensaje de ${c?.nombre||'ese cliente'} está marcado para revisar. Corrígelo y borra la marca del inicio, o márcalo a mano para saltarlo.`; }
     return;
   }
-  const url=`https://wa.me/52${tel}?text=${encodeURIComponent(_smsMensajes[k]||'')}`;
   _smsAbiertoK=k;
   _smsGuardarProgreso();
   _smsRenderPreview();
   _smsActualizarBotonEnvio();
   if(resumen){ resumen.style.color='var(--muted)'; resumen.textContent=`Se abrió WhatsApp de ${c.nombre}. Cuando vuelvas, toca el botón para marcarlo y seguir.`; }
-  window.open(url,'_blank');
+  // ── window.open ABRE UNA PESTANA DENTRO DEL WEBVIEW ──────────────
+  // Es el fallo que ya obligo a existir a abrirWhatsAppTexto: en modo
+  // nativo window.open no saca nada a la pantalla, abre una pestana
+  // invisible dentro del propio WebView y se queda ahi. La ficha, Directos
+  // y negociacion ya pasaban por el puente; la tanda —la que mas mensajes
+  // manda— seguia con window.open. Y de paso hereda el aviso de horario.
+  window.abrirWhatsAppTexto(tel, _smsMensajes[k]||'');
 };
 
 window.smsReiniciarEnvio = async function(){

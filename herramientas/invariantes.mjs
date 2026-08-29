@@ -12,6 +12,7 @@
 import * as A from '../netlify/functions/armar-prompt.mjs';
 import * as N from '../www/ia-nucleo.js';
 import * as G from '../www/ia-guardrail.js';
+import * as NG from '../www/ia-nucleo-neg.js';
 
 const CON_CUENTA = { nombre:'RAFAEL CONTRERAS GONZALEZ', numCliente:'01-01-09305-1774743',
   cuotaSemanal:685, numeroPagos:52, pagosRealizados:9, fechaInicio:'2026-01-05',
@@ -277,6 +278,52 @@ console.log('\n── L · horario de contacto ──');
       if ((h.hora >= 8 && h.hora < 21) !== h.ok) mal('horario', 'la regla 8-21 no se cumple');
       console.log('  ✓ 8:00-21:00, igual desde cualquier zona (ahora: ' + h.hora + ':00, ' + (h.ok ? 'dentro' : 'fuera') + ')');
     }
+  }
+}
+
+// ── M · el selector de ejemplos discrimina de verdad ────────────────
+// elegirEjemploPorLongitudIA mide PÁRRAFOS. Los ejemplos de cobranza van
+// separados por línea en blanco y se miden bien; los de NEGOCIACIÓN van
+// renglón tras renglón, así que los nueve medían 1 — ni el filtro exacto
+// ni el de margen encontraban nada y todo caía al respaldo del "más
+// cercano", donde los nueve empataban. Pedir corto, normal o detallado
+// devolvía exactamente la misma mezcla.
+//
+// El argumento extensionInstr existía, se pasaba desde el servidor, y no
+// hacía nada. Esto lo mide en vez de creérselo.
+console.log('\n── M · el ejemplo cambia con la banda pedida ──');
+{
+  const lineas = t => String(t).trim().split(/\n\s*\n/).length > 1
+    ? String(t).trim().split(/\n\s*\n/).length
+    : String(t).trim().split('\n').filter(x => x.trim()).length;
+  const NEGX = NG.EXTENSIONES_NEGOCIACION_IA.map(e => ['negociación/' + e.v,
+    'El mensaje debe tener ' + e.instr + '.', NG.EJEMPLOS_FEWSHOT_NEGOCIACION_IA]);
+  // El pool de cobranza depende de la banda: con 'detallado' el constructor
+  // usa EJEMPLOS_FEWSHOT_LARGOS_IA, no el normal. Probar el normal contra la
+  // banda larga es probar algo que la app nunca hace.
+  const COBX = N.EXTENSIONES_IA.map(e => ['cobranza·visita/' + e.v,
+    'El mensaje debe tener ' + e.instr + '.',
+    (e.v === 'detallado' || e.v === 'largo')
+      ? N.EJEMPLOS_FEWSHOT_LARGOS_IA.visita
+      : N.EJEMPLOS_FEWSHOT_IA.visita]);
+  for (const [etq, instr, pool] of [...NEGX, ...COBX]) {
+    const m = instr.match(/(\d+)\s*a\s*(\d+)\s*l[ií]nea/i);
+    if (!m) continue;
+    const min = Number(m[1]), max = Number(m[2]);
+    const vistos = new Set();
+    for (let i = 0; i < 300; i++) vistos.add(N.elegirEjemploPorLongitudIA(pool, instr));
+    const hayDentro = pool.some(t => lineas(t) >= min && lineas(t) <= max);
+    if (!hayDentro) {
+      console.log('  ~ ' + etq + ' — NINGÚN ejemplo mide ' + min + '-' + max +
+        ' líneas; se enseña el más cercano (' + [...vistos].map(lineas).join(',') + ')');
+      continue;
+    }
+    const fuera = [...vistos].filter(t => lineas(t) < min || lineas(t) > max);
+    if (fuera.length)
+      mal('banda/' + etq, 'hay ejemplos en rango y aun así devuelve de ' +
+        fuera.map(lineas).join(',') + ' líneas para ' + min + '-' + max);
+    else
+      console.log('  ✓ ' + etq + ' — ' + vistos.size + ' de ' + pool.length + ' ejemplos, todos en rango');
   }
 }
 

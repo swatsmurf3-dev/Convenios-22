@@ -9,7 +9,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import { TONOS_IA, EXTENSIONES_IA, GEMINI_PROXY_URL, ARMAR_PROMPT_URL, fetchConTope } from './ia-mensajes.js';
-import { MODELOS_REDACCION } from './ia-nucleo.js';
+import { MODELOS_REDACCION, configGeneracionIA } from './ia-nucleo.js';
 import { validarSalidaIA, revisarYCorregirIA } from './ia-guardrail.js';
 import { segundaVueltaIA } from './ia-shared.js';
 import { campoTexto, campoNum } from './ia-campos.js';
@@ -82,8 +82,8 @@ window.generarRespuestaLegal = async function(){
           tipo:'legal',
           cliente:{},
           opciones:{ mensajeCliente, tonoInstr:tonoObj.instr, extensionInstr, firmaTelLinea }
-        }, 30000)
-      });
+        })
+      }, 30000);
       clearTimeout(reloj);
       const js=await resS.json();
       if(js && js.gemini && !js.gemini.error){ data=js.gemini; viaServidor=true; }
@@ -96,10 +96,11 @@ window.generarRespuestaLegal = async function(){
     const MODELOS=MODELOS_REDACCION;
     for(const modelo of (data ? [] : MODELOS)){
       try{
-        const esGemini3 = modelo.startsWith('gemini-3');
-        const genCfg = esGemini3
-          ? {maxOutputTokens:3000,temperature:0.7,thinkingConfig:{thinkingLevel:'MEDIUM'}}
-          : {maxOutputTokens:2000,temperature:0.7,thinkingConfig:{thinkingBudget:0}};
+        // El perfil 'legal' es el único que piensa (MEDIUM) y baja la
+        // temperatura: aquí se razona sobre normativa, no se busca la frase
+        // que suene mejor. Estaba escrito solo aquí, así que el servidor
+        // —el camino normal— generaba con el perfil de redacción.
+        const genCfg = configGeneracionIA('legal', modelo);
         const res=await fetchConTope(
           GEMINI_PROXY_URL,
           {method:'POST', headers:{'Content-Type':'application/json'},
@@ -130,7 +131,7 @@ window.generarRespuestaLegal = async function(){
     // está en la calle y sin mensaje es peor que con observación.
     const _rev = await revisarYCorregirIA(texto, {contexto:'legal', permitirCifras:true}, (bloqueCorreccion) =>
       segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:'', contents:[{parts:[{text:prompt+bloqueCorreccion}]}],
-                       genCfg:{maxOutputTokens:3000,temperature:0.9,topP:0.95,thinkingConfig:{thinkingLevel:'MINIMAL'}},
+                       genCfg:configGeneracionIA('legal', MODELOS_REDACCION[0]),
                        bloqueCorreccion}));
     texto = _rev.texto;
     const gr = _rev.gr;

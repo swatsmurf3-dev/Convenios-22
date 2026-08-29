@@ -90,6 +90,28 @@ window.abrirWhatsAppTexto = function(telefono, texto){
     window._iaAvisar('Ese contacto no tiene un teléfono de 10 dígitos: no se puede abrir WhatsApp.');
     return;
   }
+  // ── HORARIO DE CONTACTO, EN LA PUERTA Y NO EN UNA HABITACION ─────
+  // 8:00-21:00 es el limite de CONDUSEF y la queja por contacto fuera de
+  // horario es de las que mas aparecen en el REDECO. La comprobacion
+  // existia en UNA sola de las vias de envio (_msgEnviar). No la tenian ni
+  // la ficha, ni Directos, ni negociacion, ni —la que mas pesa— el Centro
+  // de envio, que manda a cuarenta o sesenta clientes de un jalon.
+  //
+  // Puesta aqui cubre todas de una vez: es por donde salen todas.
+  //
+  // AVISA, NO BLOQUEA. El gestor sabe si el cliente le pidio que le
+  // escribiera a esa hora, y una app que le impide trabajar se termina
+  // esquivando. Lo que no puede pasar es que salga sin que lo sepa.
+  //
+  // SE RECUERDA POR MENSAJE, NO POR SESION: una bandera que solo se
+  // apagara al enviar dejaba el aviso mudo para siempre en cuanto se
+  // cerrara la pantalla sin mandar.
+  const _hor = window.dentroDeHorarioIA ? window.dentroDeHorarioIA() : {ok:true};
+  if(!_hor.ok && window._waHorarioVisto !== texto){
+    window._waHorarioVisto = texto;
+    window._iaAvisar('Son las ' + _hor.hora + ':00. El horario permitido para contactar es de 8:00 a 21:00. Toca Enviar otra vez si aun asi quieres mandarlo.');
+    return;
+  }
   const AJ = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AjustesSheetPlugin;
   if(AJ && AJ.abrirWhatsapp){
     AJ.abrirWhatsapp({telefono:'52'+tel, texto:texto||''})
@@ -6123,9 +6145,10 @@ window.sendWa=function(tipo){
   } else {
     texto=document.getElementById('prev-'+tipo).textContent;
   }
-  const tel=c.telefono.replace(/\D/g,'');
-  const url=`https://wa.me/52${tel}?text=${encodeURIComponent(texto)}`;
-  window.open(url,'_blank');
+  // Por el puente nativo, igual que todo lo demas: window.open abria una
+  // pestana invisible dentro del WebView. Y asi tambien pasa por el aviso
+  // de horario de contacto.
+  window.abrirWhatsAppTexto(c.telefono||'', texto);
 };
 
 // ── Puente hacia los módulos IA (archivos .js aparte, cargados como <script type="module">
@@ -6207,9 +6230,7 @@ window.sendWaPersonalizada=function(id){
   const c=DB[_wk]; if(!c) return;
   const pers=PLANTILLAS.personalizadas||{};
   const p=pers[id]; if(!p) return;
-  const tel=c.telefono.replace(/\D/g,'');
-  const url=`https://wa.me/52${tel}?text=${encodeURIComponent(p.texto)}`;
-  window.open(url,'_blank');
+  window.abrirWhatsAppTexto(c.telefono||'', p.texto);
 };
 
 window.borrarPersonalizada=async function(id){
@@ -7890,18 +7911,10 @@ function _msgEnviarRespuesta(texto){
   // AVISA, NO BLOQUEA: el gestor sabe si el cliente le pidió que le
   // escribiera a esa hora, y una app que le impide trabajar se termina
   // esquivando. Lo que no puede pasar es que salga sin que lo sepa.
-  const _hor = window.dentroDeHorarioIA ? window.dentroDeHorarioIA() : {ok:true};
-  // SE RECUERDA POR MENSAJE, NO POR SESIÓN. Una bandera booleana que solo
-  // se apagaba al enviar dejaba el aviso mudo para siempre en cuanto el
-  // gestor cerrara la pantalla sin mandar: la segunda vez ya no avisaba.
-  // Guardando el texto concreto, el segundo toque manda ESE mensaje y
-  // cualquier otro vuelve a avisar.
-  if(!_hor.ok && window._msgHorarioVisto !== texto){
-    window._msgHorarioVisto = texto;
-    _msgAviso = 'Son las ' + _hor.hora + ':00. El horario permitido para contactar es de 8:00 a 21:00. Toca Enviar otra vez si aun así quieres mandarlo.';
-    window._msgActualizar();
-    return;
-  }
+  // La comprobacion de horario vive ahora dentro de abrirWhatsAppTexto,
+  // que es la puerta comun de TODAS las vias de envio. Duplicarla aqui
+  // haria avisar dos veces con dos memorias distintas: el gestor tocaba
+  // Enviar, pasaba esta, y la de la puerta volvia a pararlo.
   window.abrirWhatsAppTexto(tel, texto);
 }
 

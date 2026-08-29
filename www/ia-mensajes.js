@@ -96,10 +96,28 @@ export const ARMAR_PROMPT_URL = `${SITIO_FUNCIONES}/armar-prompt`;
 export async function fetchConTope(url, opciones, ms){
   const ctrl = new AbortController();
   const reloj = setTimeout(()=>ctrl.abort(), ms || 30000);
+  // ── EL TOPE DEL LLAMADOR NO EXISTIA ──────────────────────────────
+  // Object.assign pone {signal: ctrl.signal} AL FINAL, o sea que pisaba
+  // el signal que trajera `opciones`. Cinco pantallas creaban su propio
+  // AbortController a 12 s para armar el prompt —ficha libre, escaneo,
+  // negociacion directa, negociacion, legal— y las cinco veian su tope
+  // descartado: el techo real era siempre el de aqui, 30 s. En la calle
+  // son 18 segundos de mas mirando "Generando..." antes de que entre el
+  // respaldo del telefono.
+  //
+  // No se usa AbortSignal.any: no esta en todos los WebView de Android.
+  // Se enlazan a mano, que funciona en cualquiera.
+  const ajeno = opciones && opciones.signal;
+  const puente = ajeno ? function(){ ctrl.abort(); } : null;
+  if(ajeno){
+    if(ajeno.aborted) ctrl.abort();
+    else ajeno.addEventListener('abort', puente);
+  }
   try {
     return await fetch(url, Object.assign({}, opciones, {signal: ctrl.signal}));
   } finally {
     clearTimeout(reloj);
+    if(ajeno && puente) ajeno.removeEventListener('abort', puente);
   }
 }
 
@@ -126,6 +144,7 @@ import {
   RELACIONES_V2, SITUACIONES_UNIFICADAS_V2,
   construirSystemPromptV2IA, construirBloqueAcuerdoIA, _sitInstr, ESQUELETOS_V2_IA, PERFILES_V2_IA,
   resolverSituacionV2, extensionDeV2, SIN_CONSECUENCIAS_V2, dentroDeHorarioIA,
+  construirBloqueContextoIA, configGeneracionIA,
   LIMITES_V2_IA, FORMULAS_PROHIBIDAS_V2_IA, CONTRAEJEMPLO_V2_IA,
   construirSystemPromptSmsIA,
 } from './ia-nucleo.js';
@@ -157,12 +176,9 @@ let _iaContexto = '';
 // Lo que el gestor anotó de lo que dijo el cliente. Viene del panel v2 y
 // es de lo que más personaliza el mensaje: el motor lo parafrasea, nunca
 // lo cita textual.
-function _iaContextoBloque(){
-  const t = (_iaContexto || '').trim();
-  if(!t) return '';
-  const marca = String.fromCharCode(34,34,34);
-  return '[CONTEXTO DE CAMPO] Información que el gestor anotó sobre este caso. Úsala para personalizar el mensaje; PARAFRASEA, nunca cites textual. Si dice que el cliente afirma haber pagado, NO pidas dinero: agradece el dato y pide el comprobante para verificarlo. Nunca la conviertas en reproche, acusación ni mención de terceros:\n' + marca + t + marca;
-}
+// El texto vive en ia-nucleo.js y lo comparten las tres pantallas con el
+// servidor. Tenerlo escrito aquí era la tercera copia de la misma frase.
+function _iaContextoBloque(){ return construirBloqueContextoIA(_iaContexto); }
 window.setObjetivoIA = function(v){ _iaObjetivo = v; renderObjetivoChips(); };
 // Encajador público: la pantalla de número libre lleva su propio estado
 // (_msgLibre) y necesita el mismo árbitro sin tocar el de la ficha.
@@ -641,7 +657,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 29-ago-XII · v301 · hora de Tampico · aviso de horario por mensaje';
+const BUILD_IA = 'build 29-ago-XVI · v305 · directos alineado · contexto aislado · config de generacion en una tabla';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -1017,8 +1033,6 @@ window.generarMensajeIA = async function(){
   // recibe y una situación futura puede volver a levantar sit.hora.
   const horaLimiteLinea = '';
 
-  const semillaVariabilidad = obtenerSemillaVariabilidadIA(_iaEtapa);
-  const bloqueFewShot = obtenerEjemploFewShotIA(_iaEtapa, esLargoFicha, extensionInstr);
   // Quien decide si el mensaje puede advertir algo es la PRESIÓN, no la
   // situación: en 'suave' está prohibido mencionar moratorios, buró o
   // acciones legales aunque la situación sea un último aviso.
@@ -1033,17 +1047,32 @@ window.generarMensajeIA = async function(){
     ? obtenerConsecuenciasIA(sit.consec)
     : SIN_CONSECUENCIAS_V2;   // era una copia literal de la constante; dos copias es una que se queda vieja
   const perfilPago = window.calidadPago(c); // solo calibra comunicación — nunca montos ni condiciones
-  const bloquePerfil = obtenerBloquePerfilIA(c, window.calidadPago ? window.calidadPago(c) : null);
   const bloqueAvance = obtenerBloqueAvanceIA(c, incluirMontoEfectivo);
   const bloqueNoRepetir = obtenerBloqueNoRepetirIA(window._wk, _iaEtapa);
   // Los últimos cuatro mensajes a ESTA persona, de la situación que sean.
   // La ficha ni los calculaba: solo mandaba el último de esta situación.
   const bloqueMisMensajes = obtenerBloqueMisMensajesIA(claveHistorialIA(window._wk));
   const palancasGastadas = leerPalancasGastadasIA(window._wk);
-  const bloqueArgumentos = obtenerArgumentosIA(null, perfilPago, solucionEf);
-  const estiloAperturaF = estiloAleatorioIA(APERTURAS_ESTILO_IA);
-  const estiloCierreF = estiloAleatorioIA(CIERRES_ESTILO_IA);
   const bloqueVariedadF = bloqueVariedadIA('ficha');
+  // ── SE CALCULABAN Y SE TIRABAN ───────────────────────────────────
+  // semillaVariabilidad, bloqueFewShot, bloquePerfil, bloqueArgumentos y
+  // los dos estilos se armaban aqui y NO se pasaban: construirSystemPromptV2IA
+  // los sortea por dentro desde que se unifico el motor. Se quitan porque
+  // leer el codigo y creer que esas lineas hacen algo es lo que hizo perder
+  // una semana ampliando pools que no llegaban al prompt.
+  //
+  // ── EL ACUERDO PREVIO ESTABA CABLEADO A LOS DOS EXTREMOS Y SIN CABLE ──
+  // acuerdoIncumplidoIA existia, construirBloqueAcuerdoIA existia, el
+  // servidor tenia su ranura (`opciones.acuerdo`) y el constructor su
+  // parametro. Nadie los unia: ni la ficha lo calculaba ni lo mandaba, asi
+  // que `bloqueAcuerdo` era '' en el 100% de los mensajes. Un compromiso
+  // incumplido de los ultimos 30 dias es el mejor motivo que hay para pedir
+  // fecha nueva, y no se estaba usando.
+  const _acuerdo = (incluirMontoEfectivo && window.acuerdoIncumplidoIA)
+    ? window.acuerdoIncumplidoIA(window._wk) : null;
+  const bloqueAcuerdoF = (_acuerdo && _acuerdo.fechaTxt)
+    ? construirBloqueAcuerdoIA({fechaTxt:String(_acuerdo.fechaTxt), montoTxt:String(_acuerdo.montoTxt||'')})
+    : '';
   const bloqueDatos = construirBloqueDatosIA(c, cuotaNum, saldoNum, telefono, nombreGestor, incluirMontoEfectivo, semanasEfectivas);
 
   const systemPrompt = construirSystemPromptV2IA({
@@ -1052,6 +1081,7 @@ window.generarMensajeIA = async function(){
     perfilPago: _arb.perfilOff ? null : perfilPago,
     bloqueConsecuencias, bloqueAvance, bloqueNoRepetir,
     bloqueContexto:_iaContextoBloque(), bloqueVariedad:bloqueVariedadF,
+    bloqueAcuerdo:bloqueAcuerdoF,
     bloqueMisMensajes, palancasGastadas,
     // La notificación formal declara perfilOff: un documento no se calibra
     // por si el cliente suele pagar puntual. Se respetaba en el servidor y
@@ -1093,6 +1123,8 @@ window.generarMensajeIA = async function(){
     // y nadie lo leía. Sin ese dato no había forma de saber desde la app
     // que TODO lo redactaba el Lite.
     let data=null, lastErr=null, viaServidor=false, modeloUsado='';
+    // Los prompts REALES con los que se genero, cuando contesto el servidor.
+    let _srvSys='', _srvUser='';
     try{
       const ctrl = new AbortController();
       const reloj = setTimeout(()=>ctrl.abort(), 12000);   // 12 s y se arma aquí
@@ -1111,6 +1143,10 @@ window.generarMensajeIA = async function(){
             incluirMonto: incluirMontoEfectivo,
             montoManual, atraso: semanasEfectivas,
             perfil: perfilPago, contexto: _iaContexto,
+            // Ya resuelto desde aqui: el servidor no lee /compromisos, y
+            // decidir alli que acuerdo cuenta seria una segunda copia de la
+            // regla esperando a desincronizarse.
+            acuerdo: _acuerdo || null,
             telefono, nombreGestor, firmaTel: firmaTelLinea,
             horaLimite: horaLimiteLinea
           },
@@ -1122,6 +1158,16 @@ window.generarMensajeIA = async function(){
       const js = await resS.json();
       if(js && js.gemini && !js.gemini.error){
         data = js.gemini; viaServidor = true; modeloUsado = js.modelo||'';
+        // ── EL PROMPT QUE DE VERDAD ESCRIBIO EL MENSAJE ──────────
+        // El servidor devuelve siempre systemPrompt y userPrompt, con o sin
+        // error, y nadie los leia. La segunda vuelta del guardrail se pedia
+        // SIEMPRE con el prompt armado aqui en el telefono — aunque el
+        // mensaje lo hubiera escrito el servidor con otro. Corregir un texto
+        // contra instrucciones distintas de las que lo produjeron es como
+        // corregirle a otro: cualquier divergencia entre los dos caminos se
+        // convierte ahi en una correccion equivocada, y se paga.
+        if(typeof js.systemPrompt === 'string' && js.systemPrompt) _srvSys = js.systemPrompt;
+        if(typeof js.userPrompt === 'string' && js.userPrompt) _srvUser = js.userPrompt;
         // El servidor es el camino normal. Si solo guardara las palancas el
         // respaldo del teléfono, la rotación no tendría memoria en
         // producción — justo el fallo que esto corrige.
@@ -1136,17 +1182,11 @@ window.generarMensajeIA = async function(){
     const MODELOS=MODELOS_REDACCION;
     for(const modelo of (data ? [] : MODELOS)){
       try{
-        const esGemini3 = modelo.startsWith('gemini-3');
-        // thinking apagado en ambos modelos: la tarea es redacción directa (no
-        // razonamiento multi-paso), así que el "pensamiento" solo gasta tokens sin
-        // mejorar el resultado. maxOutputTokens bajado porque el mensaje final es corto.
-        // topK FUERA (v245): recortaba a las 40 palabras más probables ANTES de aplicar
-        // temperature, o sea que cortaba justo la cola donde vive la palabra no obvia.
-        // Con él puesto, subir temperature solo barajaba lo genérico. Queda topP 0.95,
-        // que acota por probabilidad acumulada y no por conteo fijo.
-        const genCfg = esGemini3
-          ? {maxOutputTokens:3000,temperature:0.9,topP:0.95,thinkingConfig:{thinkingLevel:'MINIMAL'}}
-          : {maxOutputTokens:2048,temperature:0.9,topP:0.95,thinkingConfig:{thinkingBudget:512}};
+        // Los parámetros salen de la tabla de ia-nucleo.js, no de aquí: el
+        // servidor llama a la misma función con el mismo `tipo`, así que no
+        // pueden separarse. Ver PERFILES_GENERACION_IA para el porqué de
+        // cada valor (y por qué topK sigue fuera desde v245).
+        const genCfg = configGeneracionIA('cobranza', modelo);
         const res=await fetchConTope(
           GEMINI_PROXY_URL,
           {method:'POST', headers:{'Content-Type':'application/json'},
@@ -1179,9 +1219,17 @@ window.generarMensajeIA = async function(){
     // segunda tampoco pasa, se entrega igual y marcada — el gestor
     // está en la calle y sin mensaje es peor que con observación.
     const _rev = await revisarYCorregirIA(texto, {contexto:'mensajes', permitirCifras:incluirMontoEfectivo, lineasEsperadas:(lineasCustom&&lineasCustom>0)?lineasCustom:0,
-                                       cifrasEsperadas:cifrasAutorizadasIA(saldoNum, cuotaNum, montoManual, semanasEfectivas, c && c.numCliente)}, (bloqueCorreccion) =>
-      segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:systemPrompt, contents:[{parts:[{text:userPrompt}]}],
-                       genCfg:{maxOutputTokens:3000,temperature:0.9,topP:0.95,thinkingConfig:{thinkingLevel:'MINIMAL'}},
+                                       cifrasEsperadas:cifrasAutorizadasIA(saldoNum, cuotaNum, montoManual, semanasEfectivas, c && c.numCliente,
+                                       // El monto del acuerdo previo. Lo dice la propia
+                                       // acuerdoIncumplidoIA: sin el, el guardrail marca como
+                                       // inventada la cifra que el prompt le ORDENO escribir, y
+                                       // se paga una segunda vuelta por un mensaje correcto.
+                                       _acuerdo && _acuerdo.monto,
+                                       // Mismo motivo: obtenerBloqueAvanceIA le manda escribir
+                                       // "ya cubrió N de los M pagos".
+                                       c && c.pagosRealizados, c && c.numeroPagos)}, (bloqueCorreccion) =>
+      segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:(_srvSys||systemPrompt), contents:[{parts:[{text:(_srvUser||userPrompt)}]}],
+                       genCfg:configGeneracionIA('cobranza', MODELOS_REDACCION[0]),
                        bloqueCorreccion}));
     texto = _rev.texto;
     const gr = _rev.gr;

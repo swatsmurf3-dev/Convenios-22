@@ -102,6 +102,62 @@ export const MODELO_IA = 'gemini-3.5-flash-lite';
 export const MODELOS_REDACCION = [MODELO_IA];
 export const MODELOS_EXTRACCION = [MODELO_IA];
 
+// ── LOS PARÁMETROS DE GENERACIÓN, EN UNA SOLA TABLA ─────────────────
+//
+// Estaban escritos a mano en TRECE sitios: seis primeras vueltas, seis
+// segundas y la del servidor. Medidos uno contra otro, once decían lo
+// mismo y dos no — y los dos que no eran del asistente legal.
+//
+// EL FALLO CONCRETO. `ia-legal.js` pide a propósito `thinkingLevel:
+// 'MEDIUM'` y `temperature: 0.7`: ese generador RAZONA —refuta con
+// normativa— en vez de redactar. Pero el servidor aplicaba la misma
+// configuración a los seis, y el servidor es el camino normal. Así que
+// el presupuesto de razonamiento del asistente legal solo se aplicaba
+// cuando Netlify fallaba. La segunda vuelta lo perdía también, incluso
+// por el camino del teléfono.
+//
+// Es la misma lección que MODELO_IA: mientras el valor viva en trece
+// sitios, basta con que uno se quede atrás para que el mensaje salga
+// generado con parámetros distintos de los que alguien decidió.
+//
+// LOS VALORES DE `temperature` Y `topP` SE QUEDAN AUNQUE HOY SE IGNOREN.
+// gemini-3.5-flash-lite los descarta en silencio; el día que se vuelva a
+// un modelo que sí los lea tienen que seguir aquí, o el regreso sería
+// silenciosamente distinto de lo que había.
+export const PERFILES_GENERACION_IA = {
+  // Redacción de mensajes al cliente. Cinco de los seis generadores.
+  redaccion: { tokens3: 3000, tokensLite: 2048, temperature: 0.9, topP: 0.95,
+               pensar3: 'MINIMAL', pensarLite: 512 },
+  // Asistente de respuesta legal. Piensa más y con menos temperatura
+  // porque su tarea es razonar sobre normativa, no encontrar la frase
+  // que suene mejor.
+  legal:     { tokens3: 3000, tokensLite: 2000, temperature: 0.7, topP: null,
+               pensar3: 'MEDIUM',  pensarLite: 0 },
+};
+
+// La misma llave que viaja como `tipo` en la petición a armar-prompt, para
+// que el teléfono y el servidor no puedan elegir perfiles distintos.
+export const PERFIL_POR_TIPO_IA = {
+  cobranza: 'redaccion', negociacion: 'redaccion', negociacionDirecta: 'redaccion',
+  directo: 'redaccion', sms: 'redaccion', legal: 'legal',
+};
+
+export function configGeneracionIA(tipo, modelo){
+  const p = PERFILES_GENERACION_IA[PERFIL_POR_TIPO_IA[tipo] || 'redaccion'];
+  // Se pregunta por el modelo, no se supone. Los bloques escritos a mano
+  // de la segunda vuelta mandaban `thinkingLevel` SIEMPRE, incluso en la
+  // rama que corresponde a un modelo que espera `thinkingBudget`: hoy no
+  // se nota porque solo hay un modelo y empieza por gemini-3.
+  const es3 = String(modelo || '').startsWith('gemini-3');
+  const cfg = {
+    maxOutputTokens: es3 ? p.tokens3 : p.tokensLite,
+    temperature: p.temperature,
+    thinkingConfig: es3 ? { thinkingLevel: p.pensar3 } : { thinkingBudget: p.pensarLite },
+  };
+  if (p.topP != null) cfg.topP = p.topP;
+  return cfg;
+}
+
 export const ETAPAS_IA = [
   {
     v:'visita',
@@ -445,9 +501,28 @@ export const EJEMPLOS_FEWSHOT_LARGOS_IA = {
  */
 function _medirEjemploIA(t){
   const doc = /\nPresente\.?\n/.test(t) && /\nAtentamente/.test(t);
-  if(!doc) return t.trim().split(/\n\s*\n/).length;
-  const cuerpo = t.split(/\nPresente\.?\n/)[1] || '';
-  return cuerpo.split(/\nAtentamente/)[0].split('\n').filter(l=>l.trim()).length;
+  if(doc){
+    const cuerpo = t.split(/\nPresente\.?\n/)[1] || '';
+    return cuerpo.split(/\nAtentamente/)[0].split('\n').filter(l=>l.trim()).length;
+  }
+  // ── UN POOL SIN LINEAS EN BLANCO MEDIA 1 ENTERO ──────────────────
+  // Contar parrafos es correcto para los ejemplos de COBRANZA, que van
+  // separados por linea en blanco. Los de NEGOCIACION no llevan ninguna:
+  // van renglon tras renglon. Los nueve median 1, asi que ni el filtro
+  // exacto ni el de margen encontraban nada nunca y todo caia al respaldo
+  // del "mas cercano" — donde los nueve empatan. Resultado medido: pedir
+  // corto, normal o detallado devolvia EXACTAMENTE la misma mezcla de
+  // ejemplos de 4, 7 y 8 lineas.
+  //
+  // O sea: el argumento extensionInstr de obtenerEjemploFewShotNegociacionIA
+  // no hacia nada, ni por el servidor ni por el telefono. Su propio
+  // comentario dice "se elige el patron que MIDE lo que se esta pidiendo".
+  //
+  // Si no hay una sola linea en blanco, la unidad del ejemplo es el
+  // renglon. No cambia nada para los pools que si las llevan.
+  const parrafos = t.trim().split(/\n\s*\n/).length;
+  if(parrafos > 1) return parrafos;
+  return t.trim().split('\n').filter(l=>l.trim()).length;
 }
 
 export function elegirEjemploPorLongitudIA(pool, extensionInstr){
@@ -579,7 +654,12 @@ export const CIERRES_ESTILO_IA = [
   'formula el cierre como DOS opciones concretas a elegir (estilo "¿me adelanta el abono ahora o lo vemos en la visita?").',
   'formula el cierre como pregunta abierta calibrada ("¿con cuánto arrancamos hoy?").',
   'formula el cierre pidiendo una hora exacta.',
-  'formula el cierre como un mini-sí fácil ("¿le parece?", "¿lo resolvemos hoy?") justo después de plantear el paso.',
+  // Iba con las dos frases ENTRE COMILLAS, y "¿le parece?" es una de las
+  // que estan descartadas del registro. Una frase entrecomillada dentro de
+  // una instruccion es la senal de copia mas fuerte que hay: salia en el
+  // 13% de los prompts de visita y seguimiento. Se describe la FORMA del
+  // cierre, sin dictar la frase.
+  'formula el cierre como un mini-sí de una sola palabra de respuesta, justo después de plantear el paso concreto; sin suavizantes ni fórmulas de cortesía.',
   'formula el cierre anclado a su día de pago (solo si viene en los datos).',
   'formula el cierre en una sola frase corta y directa, sin suavizantes.'
 ];
@@ -863,10 +943,16 @@ export function formatearMontoIA(n){
 // "cuota_semanal: 0" o "monto_en_atraso: NaN" invita al modelo a inventar. semanasAtraso es
 // el atraso manual capturado por el gestor (opcional).
 export function construirBloqueDatosIA(c, cuotaNum, saldoNum, telefono, nombreGestor, incluirMonto, semanasAtraso, unidadAtraso){
-  const l = [
-    `cliente: "${c.nombre}"`,
-    `numero_cliente: "${c.numCliente}"`
-  ];
+  // ── UN CAMPO AUSENTE ESCRIBIA LA PALABRA "undefined" ─────────────
+  // Con `numCliente` ausente (no vacio: ausente) la plantilla producia
+  // `numero_cliente: "undefined"`. Y en la misma peticion el prompt dice
+  // "no tienes su numero de cliente, no lo inventes ni lo pidas": una
+  // orden y un dato que la contradice. Lo que no existe no se nombra.
+  const l = [];
+  const _nom = String((c && c.nombre) || '').trim();
+  const _cta = String((c && c.numCliente) || '').trim();
+  if(_nom) l.push(`cliente: "${_nom}"`);
+  if(_cta) l.push(`numero_cliente: "${_cta}"`);
   // La cuota también queda detrás del checkbox: para el usuario, checkbox apagado = CERO
   // cifras en el mensaje (el modelo etiquetaba bien la cuota, pero una cifra es una cifra).
   if(incluirMonto && cuotaNum>0 && isFinite(cuotaNum)) l.push(`cuota_semanal: "${formatearMontoIA(cuotaNum)}"`);
@@ -1859,34 +1945,39 @@ export function vetoTercerosV2({ situacion, contexto, relacion } = {}){
 No menciones contactar, visitar ni presionar a referencias, familiares, compañeros de trabajo o su empleo, ni lo insinúes como consecuencia. Tampoco reveles a ninguna otra persona que existe una deuda: la cuenta solo se habla con quien la tiene a su nombre.`;
 }
 
-// ── 5. DATOS SIN EXPEDIENTE ─────────────────────────────────────────
+// ── EL CONTEXTO DE CAMPO, EN UN SOLO SITIO ──────────────────────────
 //
-// construirBloqueDatosIA asume numCliente y cuota. Para un número libre
-// no hay ninguno de los dos, y el prompt manda "el número de cliente
-// entre paréntesis, cerca del inicio": una orden imposible de cumplir
-// hace que el modelo se la invente o se trabe.
+// Había TRES redacciones de este bloque: la de la ficha, la del servidor
+// y la de Mensajes Directos. Medidas una contra otra, ni el texto ni el
+// aislamiento coincidían — el mismo caso producía dos prompts distintos
+// según contestara Netlify o el teléfono.
 //
-// NO SE EMITE LA LÍNEA QUE NO EXISTE. Mismo criterio que el blindaje de
-// ruta/NaN que ya está en el archivo: una línea vacía o en cero invita
-// al modelo a rellenarla.
-export function construirBloqueDatosLibreIA(nombre, telefono, nombreGestor, montoNum, incluirMonto, semanasAtraso, numCuenta){
-  const l = [`cliente: "${String(nombre||'').trim()}"`];
-  // Tecleado a mano cuando el gestor lo trae del PAX. Es lo que enciende
-  // la Notificación formal en el panel de número libre.
-  if(String(numCuenta||'').trim()) l.push(`numero_cliente: "${String(numCuenta).trim()}"`);
-  if(incluirMonto && montoNum>0 && isFinite(montoNum)) l.push(`monto_en_atraso: "${Math.round(montoNum)}"`);
-  if(semanasAtraso>0 && isFinite(semanasAtraso))       l.push(`semanas_de_atraso: ${semanasAtraso}`);
-  if(telefono)     l.push(`telefonos_contacto: "${telefono}"`);
-  if(nombreGestor) l.push(`nombre_gestor: "${nombreGestor}"`);
-  return `[DATOS_CLIENTE]\n${l.join('\n')}`;
+// Y la diferencia que importaba no era de estilo: en Directos este texto
+// PUEDE VENIR DEL OCR DEL PAX, o sea de fuera. El teléfono lo envolvía
+// con aislarContenidoNoConfiable; el servidor —que es el camino normal—
+// lo metía crudo entre comillas triples: sin escapar delimitadores, sin
+// quitar caracteres invisibles y sin tope de longitud.
+//
+// Ahora hay una función y la llaman los tres.
+export function construirBloqueContextoIA(texto){
+  const t = String(texto == null ? '' : texto).trim();
+  if(!t) return '';
+  return `[CONTEXTO DE CAMPO] Información que el gestor anotó sobre este caso. Úsala para personalizar el mensaje; PARAFRASEA, nunca cites textual. Si dice que el cliente afirma haber pagado, NO pidas dinero: agradece el dato y pide el comprobante para verificarlo. Nunca la conviertas en reproche, acusación ni mención de terceros:
+${aislarContenidoNoConfiable(t, 'nota de campo del gestor')}`;
 }
 
-/**
- * La línea de identidad cuando NO hay número de cuenta.
- * La consume el constructor: sin esto pediría un dato inexistente.
- */
-export const IDENTIDAD_SIN_CUENTA_V2 = `- Saludas por su nombre y te presentas como gestor de Controla Mx, encargado de su cuenta con Banco Azteca.
-- NO tienes su número de cliente y NO debes inventarlo ni pedirlo entre paréntesis: preséntate sin él.`;
+// ── 5. DATOS SIN EXPEDIENTE — RETIRADO ──────────────────────────────
+//
+// Aquí vivían construirBloqueDatosLibreIA e IDENTIDAD_SIN_CUENTA_V2.
+// Ninguna de las dos tenía un solo llamador: la pantalla de número libre
+// usa construirBloqueDatosIA con unidad 'dias', y la línea de identidad
+// sin cuenta la arma el propio constructor en su rama `sinCuenta`.
+//
+// No se dejan por si acaso. construirBloqueDatosLibreIA escribía
+// `semanas_de_atraso` CABLEADO, que es justo el dato que la pantalla de
+// número libre no tiene: quien la leyera creyendo que es el constructor
+// de esa pantalla reintroduce el atraso multiplicado por siete. Código
+// muerto que contesta con seguridad es peor que no tener respuesta.
 
 /**
  * Traduce la instrucción de extensión a párrafos.

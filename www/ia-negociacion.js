@@ -8,7 +8,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import { _iaPanelV2 , segundaVueltaIA } from './ia-shared.js';
-import { MODELOS_REDACCION } from './ia-nucleo.js';
+import { MODELOS_REDACCION, configGeneracionIA } from './ia-nucleo.js';
 import { validarSalidaIA, revisarYCorregirIA, cifrasAutorizadasIA } from './ia-guardrail.js';
 import { campoTexto, campoNum, camposRestaurar } from './ia-campos.js';
 import {
@@ -142,7 +142,7 @@ window.generarMensajeNegociacionIA = async function(){
   // lo tiene.
   const perfilPagoNeg = window.calidadPago(c);
   const bloquePerfilNeg = obtenerBloquePerfilNegociacionIA(c, perfilPagoNeg);   // solo comunicación, casos B/C
-  const bloqueAvanceNeg = obtenerBloqueAvanceNegociacionIA(c, incluirMontoEfectivoNeg);   // argumento positivo, casos B/C
+  // El bloque de avance se arma MÁS ABAJO, después del bloque v2: ver por qué.
   const bloqueNoRepetirNeg = obtenerBloqueNoRepetirIA(window._wk, 'negociacion'); // helper genérico, clave propia
   const esqueletoNeg = ESQUELETOS_NEG_IA[Math.floor(Math.random()*ESQUELETOS_NEG_IA.length)];
   const estiloAperturaN = estiloAleatorioIA(APERTURAS_ESTILO_NEG);
@@ -170,9 +170,28 @@ window.generarMensajeNegociacionIA = async function(){
     const det=(V2N.detalle||'').trim();
     bloqueExcusa = rp.rama ? construirBloqueRamaResueltaNeg(rp, det) : (det ? construirBloqueExcusaNegociacionIA(det) : '');
     bloqueAlternativas = (rp.rama==='A') ? '' : construirBloqueMargenNeg(V2N.margen, V2N.ofertaPax); // en caso A no se ofrece nada
-    bloqueFewShot = obtenerEjemploFewShotNegociacionIA(rp.rama==='A' ? 'A' : (rp.rama ? 'BC' : undefined));
+    // El segundo argumento faltaba SOLO aqui: armarNegociacion si lo pasa.
+    // Con el medidor arreglado ya discrimina de verdad, asi que sin el la
+    // pantalla ensenaria un ejemplo de 8 lineas para un mensaje de 4 — y
+    // entre lo que se le dice y lo que se le ensena, copia lo que ve.
+    bloqueFewShot = obtenerEjemploFewShotNegociacionIA(rp.rama==='A' ? 'A' : (rp.rama ? 'BC' : undefined), extensionInstr);
     bloqueDatos = construirBloqueDatosNegociacionIA(c, cuotaNum, saldoNum, incluirMontoEfectivoNeg);
   }
+
+  // ── EL AVANCE SE ARMABA CON EL FLAG DE ANTES DEL PANEL v2 ────────
+  // Estaba veinte líneas arriba, o sea con el valor CRUDO de la casilla.
+  // El bloque v2 lo recalcula según la fuente del saldo (app / PAX / sin),
+  // y ahí es donde puede darse la vuelta.
+  //
+  // El caso concreto: casilla encendida + fuente 'sin'. El constructor
+  // recibe incluirMonto=false y escribe "PROHIBIDO mencionar o deducir
+  // cualquier cifra monetaria"; el bloque de avance, armado con el flag
+  // viejo, decía en el MISMO prompt "este cliente ya cubrió al menos 41 de
+  // los 52 pagos". Una orden y su contraria, a diez líneas de distancia.
+  //
+  // El servidor no lo tenía: recibe el flag ya resuelto. Otra vez el mismo
+  // mensaje distinto según quién contestara.
+  const bloqueAvanceNeg = obtenerBloqueAvanceNegociacionIA(c, incluirMontoEfectivoNeg);
 
   const systemPrompt = _iaPanelV2
     ? construirSystemPromptNegV2({bloqueSituacion:bloqueExcusa, bloqueSalida:bloqueAlternativas, perfilPago:window.calidadPago(c), bloqueAvance:bloqueAvanceNeg, bloqueNoRepetir:bloqueNoRepetirNeg, bloqueVariedad:bloqueVariedadN, esqueleto:esqueletoNeg, estiloApertura:estiloAperturaN, estiloCierre:estiloCierreN, extensionInstr, incluirMonto:incluirMontoEfectivoNeg, rama:ramaResuelta, bloqueFewShot})
@@ -246,6 +265,7 @@ ${CONTRAEJEMPLO_NEG_IA}
     // una plantilla propia que no vive en ia-nucleo-neg.js; mandarlo al
     // servidor daría otro mensaje, no el mismo por otra ruta.
     let data=null, lastErr=null, viaServidor=false;
+    let _srvSys='', _srvUser='';   // los prompts reales, si contesto el servidor
     if(_iaPanelV2){
       try{
         const ctrl=new AbortController();
@@ -263,11 +283,17 @@ ${CONTRAEJEMPLO_NEG_IA}
               perfil:perfilPagoNeg
             },
             memoria: { noRepetir:bloqueNoRepetirNeg, variedad:bloqueVariedadN }
-          }, 30000)
-        });
+          })
+        }, 30000);
         clearTimeout(reloj);
         const js=await resS.json();
-        if(js && js.gemini && !js.gemini.error){ data=js.gemini; viaServidor=true; }
+        if(js && js.gemini && !js.gemini.error){
+          data=js.gemini; viaServidor=true;
+          // La segunda vuelta corrige contra el prompt que escribio el texto,
+          // no contra el que armo el telefono. Ver la nota en ia-mensajes.js.
+          if(typeof js.systemPrompt==='string' && js.systemPrompt) _srvSys=js.systemPrompt;
+          if(typeof js.userPrompt==='string' && js.userPrompt) _srvUser=js.userPrompt;
+        }
         else if(js && js.gemini && js.gemini.error) lastErr=js.gemini.error;
         else if(js && js.error) lastErr=js.error;
       }catch(e){
@@ -285,9 +311,7 @@ ${CONTRAEJEMPLO_NEG_IA}
         // alternativas + argumentos, así que 400 truncaba a media frase.
         // En gemini-3, el thinking (aunque sea LOW) consume del mismo presupuesto
         // ANTES de escribir texto visible, por eso su margen es mayor.
-        const genCfg = esGemini3
-          ? {maxOutputTokens:3000,temperature:0.9,topP:0.95,thinkingConfig:{thinkingLevel:'MINIMAL'}}
-          : {maxOutputTokens:2048,temperature:0.9,topP:0.95,thinkingConfig:{thinkingBudget:512}};
+        const genCfg = configGeneracionIA('negociacion', modelo);
         const res=await fetchConTope(
           GEMINI_PROXY_URL,
           {method:'POST', headers:{'Content-Type':'application/json'},
@@ -322,9 +346,14 @@ ${CONTRAEJEMPLO_NEG_IA}
     // segunda tampoco pasa, se entrega igual y marcada — el gestor
     // está en la calle y sin mensaje es peor que con observación.
     const _rev = await revisarYCorregirIA(texto, {contexto:'negociacion', permitirCifras:incluirMontoEfectivoNeg,
-                                       cifrasEsperadas:cifrasAutorizadasIA(saldoNum, cuotaNum, montoManualNeg, V2N.ofertaPax, c && c.numCliente)}, (bloqueCorreccion) =>
-      segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:systemPrompt, contents:[{parts:[{text:userPrompt}]}],
-                       genCfg:{maxOutputTokens:3000,temperature:0.9,topP:0.95,thinkingConfig:{thinkingLevel:'MINIMAL'}},
+                                       // Los pagos del bloque de avance: el prompt le ORDENA
+                                       // escribir "ya cubrió al menos N de los M". Con planes de
+                                       // tres dígitos el guardrail los marcaba como inventados y
+                                       // se pagaba una segunda vuelta por un mensaje correcto.
+                                       cifrasEsperadas:cifrasAutorizadasIA(saldoNum, cuotaNum, montoManualNeg, V2N.ofertaPax,
+                                                                           c && c.numCliente, c && c.pagosRealizados, c && c.numeroPagos)}, (bloqueCorreccion) =>
+      segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:(_srvSys||systemPrompt), contents:[{parts:[{text:(_srvUser||userPrompt)}]}],
+                       genCfg:configGeneracionIA('negociacion', MODELOS_REDACCION[0]),
                        bloqueCorreccion}));
     texto = _rev.texto;
     const gr = _rev.gr;

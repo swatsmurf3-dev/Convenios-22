@@ -13,7 +13,9 @@ import { MODELOS_REDACCION, MODELOS_EXTRACCION } from './ia-nucleo.js';
 // Nada con imagen sale hacia la red sin pasar por aquí: la funcion de
 // Netlify no admite mas de 6 MB y la camara da 3-8. Ver ia-imagen.js.
 import { prepararImagen, archivoADataUrl, ESCANEO_NORMAL } from './ia-imagen.js';
-import { validarSalidaIA, revisarYCorregirIA, cifrasAutorizadasIA } from './ia-guardrail.js';
+import {
+  revisarYCorregirIA, cifrasAutorizadasIA,
+} from './ia-guardrail.js';
 import { campoTexto, campoNum, camposRestaurar, camposLimpiar } from './ia-campos.js';
 // Los prompts de lectura por foto viven en ia-nucleo-escaneo.js: son
 // puros y el servidor los sirve, para poder corregirlos con un
@@ -77,34 +79,29 @@ async function _promptEscaneo(cual, respaldo){
 
 
 import {
-  BUILD_IA, TONOS_IA, SOLUCIONES_IA, EXTENSIONES_IA, ANGULOS_IA, GEMINI_PROXY_URL, ARMAR_PROMPT_URL,
-  APERTURAS_ESTILO_IA, CIERRES_ESTILO_IA, PRESIONES_V2,
-  APERTURAS_ESTILO_NEG, CIERRES_ESTILO_NEG,
-  obtenerArgumentosIA, obtenerConsecuenciasIA, obtenerBloqueNoRepetirIA,
-  leerNumeroManualIA, estiloAleatorioIA, bloqueVariedadIA, variedadRegistrarIA,
+  BUILD_IA, TONOS_IA, SOLUCIONES_IA,
+  EXTENSIONES_IA, GEMINI_PROXY_URL, ARMAR_PROMPT_URL,
+  PRESIONES_V2, APERTURAS_ESTILO_NEG, CIERRES_ESTILO_NEG,
+  obtenerConsecuenciasIA, obtenerBloqueNoRepetirIA, leerNumeroManualIA,
+  estiloAleatorioIA, bloqueVariedadIA, variedadRegistrarIA,
   guardarPrevMsgIA, _v2Lbl, bloqueHoyIA,
   agregarTurnoHistorialIA, obtenerBloqueHistorialIA, obtenerBloqueMisMensajesIA,
-  importarTurnosHistorialIA, contarTurnosHistorialIA, borrarHistorialIA, HISTORIAL_IA_MAX_DIAS,
-  leerContactoIA, guardarContactoIA, borrarContactoIA, ultimoMensajeClienteIA,
-  calcularSaldoConvenioIA, fetchConTope } from './ia-mensajes.js';
+  importarTurnosHistorialIA, contarTurnosHistorialIA,
+  borrarHistorialIA, leerContactoIA, guardarContactoIA,
+  borrarContactoIA, ultimoMensajeClienteIA, calcularSaldoConvenioIA,
+  fetchConTope,
+} from './ia-mensajes.js';
 // El motor de Mensajes Directos vive en ia-nucleo-dir.js: es puro y el
 // servidor lo importa igual que el teléfono. Aquí queda solo lo que
 // necesita navegador — los chips, el escaneo por foto y el envío.
 import {
-  RELACIONES_DIR2,
-  MOTIVOS_DIR, ANGULOS_DIR, obtenerAnguloDir,
-  ALTERNATIVAS_DIR, obtenerAlternativaDir, OBJECIONES_DIR,
-  obtenerObjecionesDir, BENEFICIOS_DIR, obtenerBeneficiosDir,
-  CIERRES_DIR, obtenerCierreDir, FEWSHOT_DIR,
-  construirTurnosFewShotDir, LIMITES_DIR_V2, FORMULAS_PROHIBIDAS_DIR_V2,
-  APERTURAS_DIR_V2, vetoTercerosDirV2, CANALES_PROHIBIDOS_DIR_V2,
-  viasDePagoDirV2, empatiaDirV2, abonoParcialDirV2,
-  facilitarRespuestaDirV2, CONTRAEJEMPLO_DIR_V2, construirSystemPromptDirV2,
-  ESQUELETOS_DIR, BLOQUE_AVAL_DIR, construirBloqueDatosNegDir,
+  RELACIONES_DIR2, MOTIVOS_DIR, obtenerCierreDir,
+  construirTurnosFewShotDir, construirSystemPromptDirV2, construirBloqueDatosNegDir,
 } from './ia-nucleo-dir.js';
 import { construirSystemPromptV2IA, resolverSituacionV2, extensionDeV2,
-         OBJETIVOS_V2, SITUACIONES_UNIFICADAS_V2, SIN_CONSECUENCIAS_V2 } from './ia-nucleo.js';
-import { aislarContenidoNoConfiable } from './ia-guardrail.js';
+         OBJETIVOS_V2, SITUACIONES_UNIFICADAS_V2, SIN_CONSECUENCIAS_V2,
+         construirBloqueDatosIA,
+         construirBloqueContextoIA, configGeneracionIA } from './ia-nucleo.js';
 import { renderPanelNeg2, construirSystemPromptNegV2, construirBloqueExcusaNegociacionIA,
          construirBloqueAlternativasNegociacionIA, obtenerEjemploFewShotNegociacionIA,
          EXTENSIONES_NEGOCIACION_IA, ESQUELETOS_NEG_IA } from './ia-negociacion.js';
@@ -708,7 +705,13 @@ window.borrarHistorialDir = function(){
 // inyectaba consecuencias legales en TODO mensaje sin que nadie las pidiera — y eso desplazaba a
 // la persuasión. 'suave' las prohíbe y exige registro cálido y de aliado. Para un caso que sí
 // amerite el empujón, Angel sube a media o alta a mano; eso debe ser la excepción, no el default.
-const V2D_DEF = { escena:'puerta', resultado:'pago', relacion:'deudor', presion:'suave' };
+// LOS VALORES POR OMISIÓN TIENEN QUE ESTAR EN EL CATÁLOGO QUE PINTA LOS
+// CHIPS. 'puerta' y 'pago' son de ESCENAS_DIR2/RESULTADOS_DIR2, las tablas
+// que este panel dejó de usar en v253: al abrir la pantalla ninguna de las
+// dos filas tenía chip activo, y el árbitro caía a su respaldo. Salía
+// 'visita'/'hoy' por accidente, no por decisión — y el gestor no veía
+// marcado lo que el motor iba a usar.
+const V2D_DEF = { escena:'visita', resultado:'hoy', relacion:'deudor', presion:'suave' };
 let V2D = {...V2D_DEF};
 function renderPanelDir2(){
   try{
@@ -845,14 +848,18 @@ window.generarMensajeDirecto = async function(){
   // de _dirMotivo —que la pantalla nativa no escribe— le enseñaba al modelo
   // una situación distinta de la que le ordenaba el prompt.
 
+  // ── EL CAMPO DE LÍNEAS EXACTAS NO LLEGABA AL PROMPT ──────────────
+  // Aquí se armaba `extensionInstr` con lo que el gestor tecleó y NADIE lo
+  // leía: el constructor de abajo se armaba su propia cadena a partir de
+  // _extD. Tecleabas 5 y el prompt seguía pidiendo "4 a 6 líneas".
+  //
+  // Y la cadena de aquí usaba además la extensión CRUDA (_dirExtension) en
+  // vez de la efectiva del árbitro, así que de haberse usado se habría
+  // saltado el piso de la notificación formal.
+  //
+  // Se arma junto a _extD, que es donde está el dato bueno, y con la misma
+  // regla que la ficha: las líneas exactas ganan sobre la extensión.
   const lineasCustom=campoNum('dir-lineas-custom');
-  let extensionInstr;
-  if(lineasCustom && lineasCustom>0){
-    extensionInstr=`El mensaje debe tener exactamente ${lineasCustom} línea${lineasCustom===1?'':'s'} (ni más ni menos).`;
-  } else {
-    const extObj=EXTENSIONES_IA.find(e=>e.v===_dirExtension);
-    extensionInstr=`El mensaje debe tener ${extObj ? extObj.instr : '4 a 6 líneas'}.`;
-  }
 
   const nombreGestor=(localStorage.getItem('nombreGestor')||'').trim();
   const telControlaMx=(localStorage.getItem('telControlaMx')||'').trim();
@@ -863,30 +870,36 @@ window.generarMensajeDirecto = async function(){
   // al modelo si el usuario los llenó (a mano o por el escaneo PAX). Nunca se inventan ni se calculan.
   const montoManual=leerNumeroManualIA('dir-monto');   // lector robusto: "1,500"/"$800" → número
   const diasManual=leerNumeroManualIA('dir-dias');
-  const datosAdicionales=[];
-  if(montoManual && montoManual>0) datosAdicionales.push(`monto_en_atraso: ${Math.round(montoManual)}`);
-  if(diasManual && diasManual>0) datosAdicionales.push(`dias_de_atraso: ${diasManual}`);
-  const bloqueDatosAdicionales = datosAdicionales.length ? `\n[DATOS ADICIONALES]\n${datosAdicionales.join('\n')}` : '';
+  // ── EL ATRASO NO ENTRA DONDE NO SE AFIRMA EL IMPAGO ──────────────
+  // El servidor ya lo filtraba (`o.etapa !== 'seguimiento'`) y el respaldo
+  // del teléfono no: escribía `dias_de_atraso: 12` en "No sé si ya pagó",
+  // que es LA situación cuya premisa es que no sabes si el cliente pagó.
+  // Medido en el diferencial: mismo caso, dos mensajes, y el del teléfono
+  // afirmaba un impago que el del servidor no afirmaba.
+  const diasEfectivos = (V2D.escena!=='seguimiento' && diasManual>0) ? diasManual : 0;
+  // Los dos numeros viajan en el bloque de datos que se arma mas abajo,
+  // con construirBloqueDatosIA y unidad 'dias' — el mismo que arma el
+  // servidor. Aqui habia un [DATOS ADICIONALES] hecho a mano que no se
+  // usaba en ninguna parte.
 
-  // Persuasión/negociación: mismos argumentos de convencimiento ya verificados que usa el
-  // generador ligado a cliente (obtenerArgumentosIA no depende de etapa). Las consecuencias
-  // ahora son opcionales (casilla, off por default): el objetivo declarado es generar confianza,
-  // no miedo, así que solo se incluyen si el usuario las activa a propósito para este mensaje.
-  const bloqueArgumentos = obtenerArgumentosIA();
   // Toda la herramienta es de negociación/convencimiento: todos los clientes son deudores y en
   // todos se busca que quieran pagar. El motivo solo aporta CONTEXTO (por qué se contacta), no
   // decide si el mensaje negocia — siempre negocia.
-  let bloqueConsecuencias = (_dirIncluirConsecuencias) ? obtenerConsecuenciasIA('seguimiento') : '';
+  // ── LA CASILLA "INCLUIR ADVERTENCIAS" NO ESTÁ CONECTADA ──────────
+  // Aquí se leía `_dirIncluirConsecuencias` para armar un bloque que el
+  // constructor nunca recibía: quien decide si el mensaje puede advertir
+  // algo es `_presD.consecOn`, o sea el chip de PRESIÓN del panel v2 (ver
+  // el objeto de abajo). La casilla existe, se pinta y se puede marcar —
+  // y no cambia una sola palabra del mensaje.
+  //
+  // No se arregla aquí porque no es un fallo de código sino una decisión
+  // pendiente: o la casilla se retira, o la presión deja de mandar sobre
+  // ella. Se deja el estado y su interruptor intactos, y fuera el cálculo
+  // que engañaba al que leyera esto.
   // ═ PANEL v2: Presión decide tono+advertencias; alternativa fija en abono (abridor universal);
   //   Relación adapta el mensaje cuando el destinatario es aval/obligado solidario ═
-  const anguloDir = obtenerAnguloDir();
-  // Munición persuasiva: manejo de objeciones, beneficios reales y técnica de cierre (todo legal).
-  const bloqueObjeciones = obtenerObjecionesDir(_iaPanelV2?V2D.resultado:'pago');
-  const bloqueBeneficios = obtenerBeneficiosDir(!!bloqueConsecuencias);
   // bloqueCierre salía de obtenerCierreDir() y tampoco llegaba: el cierre
   // lo manda el objetivo, vía _objD.cierre.
-  const estiloAperturaD = estiloAleatorioIA(APERTURAS_ESTILO_IA);
-  const aperturaV2 = estiloAleatorioIA(APERTURAS_DIR_V2); // forma obligatoria y rotativa, solo v2
   const bloqueVariedadD = bloqueVariedadIA('dir');
   // Anti-repetición para contactos de campo recurrentes, con clave por teléfono (no hay
   // cliente en DB). Reusa los helpers genéricos de la ficha.
@@ -896,11 +909,14 @@ window.generarMensajeDirecto = async function(){
   // el ida-y-vuelta real da coherencia, y los mensajes ya enviados se prohíben como fórmulas quemadas.
   guardarContactoDesdeFormulario(_dirTel10); // lo capturado queda recuperable por teléfono
   const _claveHistDir = 'tel:'+_dirTel10;
-  const bloqueHistorialDir = obtenerBloqueHistorialIA(_claveHistDir);
   const bloqueMisMensajesDir = obtenerBloqueMisMensajesIA(_claveHistDir);
-  // Esqueleto estructural: varía el ORDEN de las ideas entre generaciones (el few-shot marca
-  // registro y tono, pero tiende a clonar también la estructura; esto lo contrarresta).
-  const esqueletoDir = ESQUELETOS_DIR[Math.floor(Math.random()*ESQUELETOS_DIR.length)];
+  // ── LA ROTACIÓN DE PALANCAS ESTABA MUERTA POR EL CAMINO NORMAL ───
+  // Se leían para el respaldo y NO se mandaban en `memoria`, así que el
+  // servidor —que es quien contesta casi siempre— sorteaba con la bolsa
+  // completa. Y las que sí se guardaban como gastadas eran las del
+  // teléfono, que nadie había usado. Medido: con la memoria puesta, la
+  // palanca repetida cae 57–60%; sin ella, no cae nada.
+  const _palancasGastadasDir = (window.leerPalancasGastadasIA ? window.leerPalancasGastadasIA(_claveHistDir) : []);
 
   // ── AQUÍ VIVÍA EL BLOQUE DEL PANEL v2 DE DIRECTOS (v297: retirado) ──
   // Traducía V2D.escena con ESCENAS_DIR2 y V2D.resultado con
@@ -933,13 +949,16 @@ window.generarMensajeDirecto = async function(){
   // La EFECTIVA, no la elegida: la notificación formal declara piso de
   // extensión y este camino lo ignoraba, igual que lo ignoraba la ficha.
   const _extD  = extensionDeV2(EXTENSIONES_IA, _arbD.extensionEf) || EXTENSIONES_IA[1];
+  const _extInstrD = (lineasCustom>0)
+    ? `El mensaje debe tener exactamente ${lineasCustom} línea${lineasCustom===1?'':'s'} (ni más ni menos).`
+    : `El mensaje debe tener ${_extD.instr}.`;
   const _cuentaD = String(campoTexto('dir-cuenta')||'').trim();
 
   const systemPrompt = construirSystemPromptV2IA({
     etapaObj: _arbD.etapaObj,
     tonoObj: {v:'presion-'+_presD.v, l:_presD.l, instr:_presD.tono},
     solucionObj: _solD,
-    extensionInstr: `El mensaje debe tener ${_extD.instr}.`,   // _extD ya sale del árbitro
+    extensionInstr: _extInstrD,   // líneas exactas si las hay; si no, la del árbitro
     horaLimiteLinea: '',
     nombreGestor, firmaTelLinea,
     incluirMonto: montoManual>0,
@@ -954,34 +973,48 @@ window.generarMensajeDirecto = async function(){
     // Se calculaban y se tiraban desde v253: el constructor no tenía
     // ranura. La clave es el teléfono, que aquí es el único identificador.
     bloqueMisMensajes: bloqueMisMensajesDir,
-    palancasGastadas: (window.leerPalancasGastadasIA ? window.leerPalancasGastadasIA(_claveHistDir) : []),
+    palancasGastadas: _palancasGastadasDir,
     bloqueVariedad: bloqueVariedadD,
-    bloqueContexto: detalle
-      ? ('[CONTEXTO DE CAMPO] Información que el gestor anotó sobre este caso. Úsala para personalizar; PARAFRASEA, nunca cites textual. Nunca la conviertas en reproche ni en mención de terceros:\n' + aislarContenidoNoConfiable(detalle))
-      : '',
+    bloqueContexto: construirBloqueContextoIA(detalle),
     cierreInstr: _objD.cierre,
-    esLargo: _arbD.extensionEf==='detallado' || _arbD.extensionEf==='largo',
+    esLargo: (lineasCustom>0) ? (lineasCustom>=7)
+           : (_arbD.extensionEf==='detallado' || _arbD.extensionEf==='largo'),
     relacion: V2D.relacion,
     sinCuenta: !_cuentaD
   });
 
-  // Turno real del usuario, en el mismo formato que los ejemplos few-shot, para que el modelo
-  // continúe el patrón. Incluye extensión y alternativa explícitas (igual que los ejemplos) para
-  // que esos parámetros manden y no se clonen de un ejemplo. Los datos concretos (nombre, monto,
-  // detalle) ya van en el system prompt; aquí solo se resume el caso para anclar la imitación.
-  const extLabelCaso = (lineasCustom && lineasCustom>0) ? `exactamente ${lineasCustom} líneas` : (_extD||{}).l || 'normal';
-  const altLabelCaso = (_dirSolucion!=='auto') ? (SOLUCIONES_IA.find(s=>s.v===_dirSolucion)||{}).l : 'automático';
-  // ── EL EJEMPLO Y LA ORDEN TIENEN QUE DECIR LO MISMO ──────────────
-  // Salía de motivoObj/tonoObj, que por el camino por omisión venían de
-  // _dirMotivo y _dirTono — variables que la pantalla nativa no escribe
-  // nunca. El system prompt decía la situación elegida y este turno, en la
-  // misma petición, decía "Estoy en su domicilio; tono formal". Entre lo
-  // que se le dice y lo que se le enseña, el modelo copia lo que se le
-  // enseña: es la misma lección que dejaron los bloques de empatía.
+  // ── EL RESUMEN DE CASO SE FUE CON LOS TURNOS ─────────────────────
+  // `resumenCaso` existía para encabezar los ejemplos few-shot de Directos
+  // ("Genera el mensaje. (situación: …; presión: …)"). Sin esos turnos ya
+  // no tiene destino, y sus dos etiquetas —extLabelCaso, altLabelCaso—
+  // tampoco. Se quitan enteras: una variable calculada que nadie lee es
+  // exactamente lo que hizo perder una semana ampliando pools que no
+  // llegaban al prompt.
+  // ── EL RESPALDO NO ARMABA EL MISMO PROMPT QUE EL SERVIDOR ────────
+  // Iba `construirTurnosFewShotDir(resumenCaso)`: los ejemplos de la epoca
+  // v1 de Directos, en el registro descartado ("le caigo", "se lo checo",
+  // "que le queda mejor, manana o tarde", "ando por su zona hasta las
+  // seis"), y con el vocabulario `motivo:`/`tono formal` que se retiro en
+  // v253. El system prompt de esta misma peticion dice "el momento es HOY,
+  // el dia no se negocia" y ahi al lado le ensenaba lo contrario. Entre lo
+  // que se le dice y lo que se le ensena, copia lo que se le ensena.
   //
-  // Ahora sale del árbitro, que es de donde sale el prompt.
-  const resumenCaso = `Genera el mensaje. (situación: ${_arbD.etapaObj.l.replace(/^[^\s]+\s/,'')}; presión: ${_presD.v}; extensión: ${extLabelCaso}; alternativa: ${String(altLabelCaso).replace(/^[^\s]+\s/,'')}; cliente: ${nombre}${nombreGestor?'; gestor: '+nombreGestor:''})`;
-  const turnosFewShot = construirTurnosFewShotDir(resumenCaso);
+  // Y peor: los turnos NO llevaban ningun dato. `bloqueDatosAdicionales`
+  // —el monto y los dias que tecleo el gestor, o que leyo el escaner del
+  // PAX— se calculaba veinte lineas mas arriba y no se usaba en ningun
+  // sitio. Mientras tanto el prompt ordena "si [DATOS_CLIENTE] trae
+  // monto_en_atraso, ESCRIBELO tal cual". No habia [DATOS_CLIENTE]: el
+  // modelo tenia la orden de escribir una cifra y ninguna cifra que
+  // escribir, que es la puerta por la que se inventa uno.
+  //
+  // Ahora el respaldo manda exactamente lo que manda el servidor: el
+  // bloque de datos, con el atraso en DIAS, que es lo que pide el campo.
+  const _cliLibre = { nombre, numCliente:_cuentaD };
+  const userPrompt = construirBloqueDatosIA(
+    _cliLibre, 0, montoManual, telefono, nombreGestor,
+    montoManual > 0, diasEfectivos, 'dias'
+  );
+  const turnosFewShot = [{role:'user', parts:[{text:userPrompt}]}];
   if(window.guardarPalancasGastadasIA)
     window.guardarPalancasGastadasIA(_claveHistDir, construirSystemPromptV2IA.ultimasPalancas || []);
 
@@ -997,6 +1030,7 @@ window.generarMensajeDirecto = async function(){
     // como conversación, y recortarlos a un turno le quitaría al modelo
     // lo que le enseña el registro.
     let data=null, lastErr=null, viaServidor=false;
+    let _srvSys='', _srvUser='';   // los prompts reales, si contesto el servidor
     if(_iaPanelV2){
       try{
         const ctrl=new AbortController();
@@ -1005,26 +1039,55 @@ window.generarMensajeDirecto = async function(){
           method:'POST', headers:{'Content-Type':'application/json'}, signal:ctrl.signal,
           body: JSON.stringify({
             tipo:'cobranza',
-            variante:'libre',
             cliente:{ nombre, numCliente:(campoTexto('dir-cuenta')||'').trim() },
             opciones:{
+              // ── LA VARIANTE IBA UN NIVEL MAS ARRIBA ──────────────
+              // Estaba junto a `tipo`, y armar-prompt.mjs la lee de
+              // `entrada.opciones.variante`. Nunca llegaba: caia en 'ficha'.
+              //
+              // Lo que eso hacia, medido: esta pantalla pide DIAS de atraso
+              // y 'ficha' etiqueta el dato como SEMANAS. El gestor tecleaba
+              // 12 y al cliente se le describian 12 semanas — casi tres meses
+              // de atraso inventados, en un mensaje oficial. El arreglo ya
+              // estaba escrito en el servidor desde v253; le faltaba que
+              // alguien encendiera el interruptor.
+              variante:'libre',
               nombre, nombreGestor, firmaTel:firmaTelLinea,
+              // El servidor arma `telefonos_contacto` con esto y no venia:
+              // el mensaje del servidor salia sin el telefono de contacto y
+              // el del telefono con el. Dos mensajes distintos por pantalla.
+              telefono,
               etapa:V2D.escena, objetivo:V2D.resultado,
               tono:V2D.presion, relacion:V2D.relacion,
               solucion:_dirSolucion, extension:_dirExtension,
+              lineas:(lineasCustom>0?lineasCustom:0),
               contexto:detalle, incluirMonto:montoManual>0,
-              montoManual, atraso:diasManual,
+              montoManual, atraso:diasEfectivos,
               sinCuenta:!String(campoTexto('dir-cuenta')||'').trim()
             },
             memoria:{
               noRepetir:bloqueNoRepetirDir, variedad:bloqueVariedadD,
-              historial:bloqueHistorialDir, misMensajes:bloqueMisMensajesDir
+              // `historial` NO viaja: armarCobranza no tiene ranura para él
+              // —solo la tienen los dos armadores de negociación— así que
+              // se mandaba y se descartaba en el servidor. Lo que sí se usa
+              // contra la repetición es misMensajes.
+              misMensajes:bloqueMisMensajesDir,
+              palancasGastadas:_palancasGastadasDir
             }
-          }, 30000)
-        });
+          })
+        }, 30000);
         clearTimeout(reloj);
         const js=await resS.json();
-        if(js && js.gemini && !js.gemini.error){ data=js.gemini; viaServidor=true; }
+        if(js && js.gemini && !js.gemini.error){
+          data=js.gemini; viaServidor=true;
+          if(typeof js.systemPrompt==='string' && js.systemPrompt) _srvSys=js.systemPrompt;
+          if(typeof js.userPrompt==='string' && js.userPrompt) _srvUser=js.userPrompt;
+          // Las que de verdad usó el prompt que escribió el mensaje. Sin
+          // esto se guardaban las del respaldo, que no llegó a usarse.
+          // Mismo arreglo que ya tenía la ficha.
+          if(Array.isArray(js.palancas) && window.guardarPalancasGastadasIA)
+            window.guardarPalancasGastadasIA(_claveHistDir, js.palancas);
+        }
         else if(js && js.gemini && js.gemini.error) lastErr=js.gemini.error;
         else if(js && js.error) lastErr=js.error;
       }catch(e){
@@ -1035,10 +1098,10 @@ window.generarMensajeDirecto = async function(){
     const MODELOS=MODELOS_REDACCION;
     for(const modelo of (data ? [] : MODELOS)){
       try{
-        const esGemini3 = modelo.startsWith('gemini-3');
-        const genCfg = esGemini3
-          ? {maxOutputTokens:2000,temperature:0.9,topP:0.95,thinkingConfig:{thinkingLevel:'MINIMAL'}}
-          : {maxOutputTokens:2048,temperature:0.9,topP:0.95,thinkingConfig:{thinkingBudget:512}};
+        // Iba con maxOutputTokens 2000 cuando el servidor manda 3000 para el
+        // mismo mensaje. Esta pantalla genera notificaciones formales de doce
+        // renglones: por el respaldo del teléfono se cortaban antes.
+        const genCfg = configGeneracionIA('cobranza', modelo);
         const res=await fetchConTope(
           GEMINI_PROXY_URL,
           {method:'POST', headers:{'Content-Type':'application/json'},
@@ -1068,9 +1131,14 @@ window.generarMensajeDirecto = async function(){
     // segunda tampoco pasa, se entrega igual y marcada — el gestor
     // está en la calle y sin mensaje es peor que con observación.
     const _rev = await revisarYCorregirIA(texto, {contexto:'directos', permitirCifras:(montoManual>0),
-                                       cifrasEsperadas:cifrasAutorizadasIA(montoManual)}, (bloqueCorreccion) =>
-      segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:systemPrompt, contents:turnosFewShot,
-                       genCfg:{maxOutputTokens:3000,temperature:0.9,topP:0.95,thinkingConfig:{thinkingLevel:'MINIMAL'}},
+                                       // Iba solo el monto. Faltaban el número de cuenta —que el
+                                       // prompt ORDENA escribir cuando existe— y los días. La ficha
+                                       // y el Centro de envío ya pasaban los suyos; ésta no, y el
+                                       // guardrail marcaba como inventada una cifra que él mismo pidió.
+                                       cifrasEsperadas:cifrasAutorizadasIA(montoManual, diasEfectivos, _cuentaD)}, (bloqueCorreccion) =>
+      segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:(_srvSys||systemPrompt),
+                       contents:(_srvUser?[{role:'user',parts:[{text:_srvUser}]}]:turnosFewShot),
+                       genCfg:configGeneracionIA('cobranza', MODELOS_REDACCION[0]),
                        bloqueCorreccion}));
     texto = _rev.texto;
     const gr = _rev.gr;
@@ -1271,8 +1339,8 @@ window.generarNegociacionDirecto = async function(){
             variedad:bloqueVariedadIA('neg'),
             historial:bloqueHistorial
           }
-        }, 30000)
-      });
+        })
+      }, 30000);
       clearTimeout(reloj);
       const js=await resS.json();
       if(js && js.gemini && !js.gemini.error){ data=js.gemini; viaServidor=true; modeloUsado='servidor'; }
@@ -1285,10 +1353,7 @@ window.generarNegociacionDirecto = async function(){
     const MODELOS=MODELOS_REDACCION;
     for(const modelo of (data ? [] : MODELOS)){
       try{
-        const esGemini3=modelo.startsWith('gemini-3');
-        const genCfg = esGemini3
-          ? {maxOutputTokens:3000,temperature:0.9,topP:0.95,thinkingConfig:{thinkingLevel:'MINIMAL'}}
-          : {maxOutputTokens:2048,temperature:0.9,topP:0.95,thinkingConfig:{thinkingBudget:512}};
+        const genCfg = configGeneracionIA('negociacionDirecta', modelo);
         const res=await fetchConTope(
           GEMINI_PROXY_URL,
           {method:'POST', headers:{'Content-Type':'application/json'},
@@ -1318,7 +1383,7 @@ window.generarNegociacionDirecto = async function(){
     // está en la calle y sin mensaje es peor que con observación.
     const _rev = await revisarYCorregirIA(texto, {contexto:'negociacion', permitirCifras:incluirMonto}, (bloqueCorreccion) =>
       segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:systemPrompt, contents:[{parts:[{text:userPrompt}]}],
-                       genCfg:{maxOutputTokens:3000,temperature:0.9,topP:0.95,thinkingConfig:{thinkingLevel:'MINIMAL'}},
+                       genCfg:configGeneracionIA('negociacionDirecta', MODELOS_REDACCION[0]),
                        bloqueCorreccion}));
     texto = _rev.texto;
     const gr = _rev.gr;
