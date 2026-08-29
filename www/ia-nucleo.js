@@ -710,7 +710,7 @@ export const TONOS_IA_LABEL  = Object.fromEntries(TONOS_IA.map(t=>[t.v, t.l]));
 // haya sacado el tema primero. Sí se incluye la mitad positiva, que es como el manual titula el
 // punto ("El bien es tuyo hasta que finalices tu último pago") y que funciona sin nombrar el
 // producto. La guarda del cierre impide que el modelo la voltee a amenaza.
-export function obtenerArgumentosIA(cuantos, perfil, solucionV, soloLista){
+export function obtenerArgumentosIA(cuantos, perfil, solucionV, soloLista, gastados){
   // perfil ('buena'|'regular'|'batallozo'|null) y solucionV (valor de SOLUCIONES_IA) convierten
   // la ruleta en criterio: en vez de listar los 5 grupos siempre, se listan solo los que embonan
   // con esta persona y con la oferta elegida. Dos filtros:
@@ -761,15 +761,75 @@ export function obtenerArgumentosIA(cuantos, perfil, solucionV, soloLista){
     ]
   ];
   // Índices: 0 abono/moratorio · 1 historial · 2 calendario · 3 tranquilidad · 4 propiedad
-  let idx = [0,1,2,3,4];
-  if(solucionV==='liquidacion' || solucionV==='plan') idx = idx.filter(i=>i!==0);
-  const PREFERENCIA_PERFIL = { buena:[1,3,4,2], regular:[2,0,1,3], batallozo:[0,2,3,4] };
-  if(perfil && PREFERENCIA_PERFIL[perfil]){
-    idx = PREFERENCIA_PERFIL[perfil].filter(i=>idx.includes(i)).slice(0,3);
-    if(!idx.length) idx=[3]; // red de seguridad: la tranquilidad aplica a cualquier perfil
+  //
+  // ── EL ARGUMENTO QUE NO ROTABA NUNCA ──────────────────────────────
+  // Aquí había un ORDEN DE PREFERENCIA fijo por perfil (`batallozo:
+  // [0,2,3,4]`) y el llamador se quedaba con `.slice(0,1)`. Un orden
+  // fijo más un corte fijo da un resultado FIJO: a un cliente batallozo
+  // le tocaba el grupo 0 —el del moratorio— en el 100% de sus mensajes,
+  // medido en 400 series de seis. Lo único que rotaba era cuál de las
+  // cuatro facetas del mismo grupo, o sea la redacción. De ahí el
+  // síntoma: «los mensajes cambian pero lo del moratorio nunca cambia».
+  //
+  // Ahora es una BOLSA PONDERADA con las gastadas al fondo, que es el
+  // mismo mecanismo que ya usaban obtenerPersuasionIA y
+  // obtenerBeneficiosIA. Peso 0 = fuera del sorteo, y ahí se conservan
+  // las dos exclusiones que sí eran criterio y no accidente:
+  //   · 'buena' no lleva el moratorio — no se le explica mecánica de
+  //     mora a quien lleva el crédito al día; suena a sermón.
+  //   · 'batallozo' no lleva el historial crediticio — apelar al buró
+  //     con quien batalla para pagar aleja en vez de mover.
+  const PESO_PERFIL = {            //  0    1    2    3    4
+    buena:     [0, 4, 2, 3, 3],
+    regular:   [3, 3, 4, 2, 2],
+    // El moratorio va a 3 y no a 4 a propósito: es el ÚNICO concepto que
+    // además entra por otras dos puertas —[CONSECUENCIAS PERMITIDAS] en
+    // presión alta y el ejemplo few-shot—, así que igualarlo al resto
+    // aquí lo dejaría por encima del resto en el mensaje final.
+    batallozo: [3, 0, 4, 3, 2],
+  };
+  const IDS = ['arg_moratorio','arg_historial','arg_calendario','arg_tranquilidad','arg_propiedad'];
+  let vivos = [0,1,2,3,4];
+  // 'abone lo que tenga' contradice 'liquide el total' y 'dividamos el atraso'.
+  if(solucionV==='liquidacion' || solucionV==='plan') vivos = vivos.filter(i=>i!==0);
+  // Sin perfil (llamada legacy de centro-envio y del camino v1) el
+  // comportamiento es el de siempre: los cinco grupos, en orden. Ese
+  // camino no tiene memoria de cliente y cambiarlo aquí sería tocar un
+  // mensaje que nadie pidió tocar.
+  if(!perfil || !PESO_PERFIL[perfil]){
+    const todos = vivos.map(i=>pick(FACETAS[i]));
+    if(soloLista) return vivos.map((i,n)=>({ v: IDS[i], txt: todos[n] }));
+    const usaL = cuantos || 'uno, a lo más dos';
+    return `[ARGUMENTOS DE CONVENCIMIENTO] Por qué le conviene a él pagar. Apóyate en ${usaL} — el que embone con el ÁNGULO indicado más abajo. No los enumeres ni los uses todos:\n${todos.map(x=>'- '+x).join('\n')}\nUsa estos argumentos SIEMPRE en positivo, como lo que el cliente gana al pagar. No los reformules como advertencia de lo que puede perder, ni menciones qué bien financió el crédito (ese dato no lo tienes) ni que pueda quedar sujeto a garantía o recuperación.`;
+  }
+  const pesos = PESO_PERFIL[perfil];
+  const gast = new Set(gastados || []);
+  const bolsa = [];
+  for(const i of vivos){
+    let k = pesos[i];
+    if(!k) continue;                       // peso 0 = excluido por criterio
+    if(gast.has(IDS[i])) k = 1;            // recién usado: al fondo, nunca fuera
+    for(let j=0;j<k;j++) bolsa.push(i);
+  }
+  // Red de seguridad: la tranquilidad aplica a cualquier perfil.
+  if(!bolsa.length) bolsa.push(3);
+  // Se sortean hasta tres grupos. El llamador de v2 se queda con el
+  // primero (el argumento de apoyo es UNO); el camino con `cuantos` los
+  // lista. En ambos casos lo que importa es que el primero salga de un
+  // sorteo y no de una posición fija en una lista de preferencia.
+  const cuantosGrupos = Math.min(3, new Set(bolsa).size);
+  const idx = [];
+  while(idx.length < cuantosGrupos && bolsa.length){
+    const p = Math.floor(Math.random()*bolsa.length);
+    const i = bolsa[p];
+    if(!idx.includes(i)) idx.push(i);
+    bolsa.splice(p,1);
   }
   const args = idx.map(i=>pick(FACETAS[i]));
-  if(soloLista) return args; // v2 arma su propio bloque; así no se duplica el pool verificado
+  // v2 arma su propio bloque; así no se duplica el pool verificado. Devuelve
+  // {v,txt} para que el llamador pueda registrar cuál se gastó: sin el id, la
+  // memoria no tiene contra qué comparar y la rotación vuelve a ser azar.
+  if(soloLista) return idx.map((i,n)=>({ v: IDS[i], txt: args[n] }));
   const usa = cuantos || 'uno, a lo más dos';
   return `[ARGUMENTOS DE CONVENCIMIENTO] Por qué le conviene a él pagar. Apóyate en ${usa} — el que embone con el ÁNGULO indicado más abajo. No los enumeres ni los uses todos:\n${args.map(x=>'- '+x).join('\n')}\nUsa estos argumentos SIEMPRE en positivo, como lo que el cliente gana al pagar. No los reformules como advertencia de lo que puede perder, ni menciones qué bien financió el crédito (ese dato no lo tienes) ni que pueda quedar sujeto a garantía o recuperación.`;
 }
@@ -1452,8 +1512,12 @@ export function construirSystemPromptV2IA(ctx){
   // sobre tasa no tuvieron ningún efecto.
   //
   // Ahora la información es UNA, de apoyo, y las PALANCAS mandan.
+  // El .slice(0,1) sigue: el argumento de apoyo es UNO, de rango bajo.
+  // Lo que cambió es que la lista de la que se toma ese primero ya viene
+  // SORTEADA y con memoria, no en un orden de preferencia fijo. Ver la
+  // nota larga en obtenerArgumentosIA.
   const argsCrudos = esCorto ? []
-    : obtenerArgumentosIA(null, perfilPago, solucionObj.v, true).slice(0, 1);
+    : obtenerArgumentosIA(null, perfilPago, solucionObj.v, true, palancasGastadas).slice(0, 1);
   const palancas = esDocumento ? []
     : obtenerPersuasionIA(perfilPago, esCorto ? 1 : (esLargoEf ? 3 : 2), palancasGastadas,
         { montoAutorizado: !!incluirMonto, perfilBueno: perfilPago === 'buena' });
@@ -1611,7 +1675,7 @@ ${beneficios.length
 
   // ── MATERIA ───────────────────────────────────────────────────────
   const materia = [
-    argsCrudos.length ? 'Argumentos disponibles:\n' + argsCrudos.map(a=>`  · ${a}`).join('\n') : '',
+    argsCrudos.length ? 'Argumentos disponibles:\n' + argsCrudos.map(a=>`  · ${a.txt}`).join('\n') : '',
     solucionObj.instr ? `Alternativa que puedes ofrecer: ${solucionObj.instr}` : '',
     (!esCorto && bloqueAvance) ? `Avance del cliente: ${bloqueAvance.replace(/^\[AVANCE REAL\]\s*/, '')}` : ''
   ].filter(Boolean).join('\n');
@@ -1726,7 +1790,25 @@ ${ejemplo}${gastado ? '\n\n'+gastado : ''}
   // Se devuelven junto al prompt para que el llamador las guarde como
   // gastadas: sin eso la rotación no tiene memoria y vuelve el problema
   // de la combinación fija.
-  construirSystemPromptV2IA.ultimasPalancas = palancas.map(p=>p.v);
+  // ── LA MEMORIA SOLO GUARDABA UNO DE LOS TRES POOLES ───────────────
+  // Aquí se guardaban únicamente los ids de PERSUASION_IA. Los otros dos
+  // consumidores de esta misma lista —obtenerBeneficiosIA y ahora
+  // obtenerArgumentosIA— comparaban sus propios ids contra ella y la
+  // intersección era VACÍA: 'base_intereses' nunca coincide con
+  // 'compromiso'. Su `usados.has(...)` daba false siempre y la bolsa
+  // salía plana en cada vuelta. La memoria de beneficios existía en el
+  // código y no hacía nada.
+  //
+  // Los tres catálogos tienen ids disjuntos (comprobado: cero
+  // intersección), así que una sola lista los sirve a los tres y cada
+  // uno reconoce los suyos por construcción. Los del argumento llevan
+  // prefijo 'arg_' para que siga siendo cierto si mañana crece algún
+  // catálogo.
+  construirSystemPromptV2IA.ultimasPalancas = [
+    ...palancas.map(p=>p.v),
+    ...beneficios.map(b=>b.v),
+    ...argsCrudos.map(a=>a.v),
+  ];
   return _prompt;
 }
 
