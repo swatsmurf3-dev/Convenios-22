@@ -226,6 +226,7 @@ export function armarCobranza(entrada) {
   // respaldo del teléfono sí la aislaba.
   const bloqueContexto = construirBloqueContextoIA(o.contexto);
 
+
   // ── EL ACUERDO PREVIO ────────────────────────────────────────────
   // Viaja YA RESUELTO desde el teléfono, igual que el perfil de pago:
   // el servidor no lee /compromisos, y decidir aquí qué acuerdo cuenta
@@ -266,6 +267,9 @@ export function armarCobranza(entrada) {
     bloqueMisMensajes: String(mem.misMensajes || ''),
     palancasGastadas: Array.isArray(mem.palancasGastadas) ? mem.palancasGastadas : [],
     bloqueContexto,
+    // Texto crudo: el bloque lo arma el constructor, que es quien sabe
+    // si el mensaje es corto, si es documento y si puede afirmar el adeudo.
+    oferta: String(o.oferta || ''),
     bloqueAcuerdo,
     bloqueVariedad: String(mem.variedad || ''),
     cierreInstr: obj.cierre,

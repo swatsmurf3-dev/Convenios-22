@@ -1467,8 +1467,11 @@ export function construirSystemPromptV2IA(ctx){
           nombreGestor, firmaTelLinea, incluirMonto, perfilPago,
           bloqueConsecuencias, bloqueAvance, bloqueNoRepetir, bloqueVariedad = '',
           bloqueMisMensajes = '',
-          bloqueContexto, bloqueAcuerdo = '', cierreInstr, esLargo = false,
+          bloqueContexto, bloqueAcuerdo = '', oferta = '', cierreInstr, esLargo = false,
           relacion = 'deudor', sinCuenta = false, palancasGastadas = [] } = ctx;
+  // Hay oferta cuando el gestor la CAPTURÓ, no cuando el interruptor de
+  // cifras está encendido. Ver la nota en construirBloqueOfertaIA.
+  const hayOferta = !!String(oferta || '').trim();
 
   // ── POR QUÉ ESTE PROMPT TIENE RANGOS ──────────────────────────────
   // El anterior no estaba mal escrito: estaba PLANO. Unas treinta
@@ -1490,6 +1493,11 @@ export function construirSystemPromptV2IA(ctx){
   const esLargoEf = nivel === 'largo';
   const esCorto   = nivel === 'corto';
   const esDocumento = etapaObj.voz === 'documento' || etapaObj.v === 'notificacion';
+  // El bloque de oferta se arma AQUÍ y no en quien llama: su redacción
+  // depende de la extensión, del registro y de si la situación permite
+  // afirmar el adeudo. Armado fuera, chocaba con los chips.
+  const bloqueOferta = construirBloqueOfertaIA(oferta,
+    { corto: esCorto, documento: esDocumento, noAfirma: !!etapaObj.noAfirma });
 
   const poolEsq = esDocumento ? (esLargoEf ? ESQUELETOS_DOC_LARGOS_V2_IA
                                : esCorto   ? ESQUELETOS_DOC_CORTOS_V2_IA
@@ -1497,7 +1505,44 @@ export function construirSystemPromptV2IA(ctx){
                 : esLargoEf   ? ESQUELETOS_LARGOS_V2_IA
                 : esCorto     ? ESQUELETOS_CORTOS_V2_IA
                 :               ESQUELETOS_V2_IA;
-  const esqueleto      = poolEsq[Math.floor(Math.random()*poolEsq.length)];
+  const _esqBase = poolEsq[Math.floor(Math.random()*poolEsq.length)];
+  // ── LA OFERTA LLEGABA Y EL RECORRIDO NO LE HACÍA SITIO ──────────────
+  // El bloque [OFERTA AUTORIZADA POR PAX] dice "esto es el eje del
+  // mensaje" y el recorrido del ENCARGO dicta el orden de las partes.
+  // Medido: de los pools de DOCUMENTO y de CORTO, 0 de 3 traen una parte
+  // de salida/oferta — o sea que en notificación formal y en mensaje
+  // corto la oferta no tenía dónde caer y competía con las partes que sí
+  // estaban nombradas.
+  //
+  // Los pools no se tocan: están protegidos y auditar-prompts ya mide su
+  // cobertura. Se le INSERTA la parte al esqueleto elegido, y solo
+  // cuando hace falta. Va de penúltima, antes del cierre, que es donde
+  // una salida se ofrece.
+  // Y hay partes que CONTRADICEN una oferta con cifra: "que la cantidad la
+  // determina él", "no se requiere cubrir la totalidad". Están bien cuando
+  // no hay autorización —es la postura de siempre, el cliente pone lo que
+  // puede— y son una segunda oferta cuando sí la hay. Medido: salían en el
+  // 26% de las combinaciones con oferta capturada.
+  const _esqLimpio = hayOferta
+    ? (() => {
+        const partes = String(_esqBase).split('→').map(x => x.trim()).filter(Boolean)
+          .filter(x => !/la cantidad la determina|no se requiere cubrir la totalidad|la cantidad la decide|con qu[eé] cantidad/i.test(x));
+        return partes.length ? partes.join(' → ') : _esqBase;
+      })()
+    : _esqBase;
+  const esqueleto = (hayOferta && !/\bsalida\b|\boferta\b|alternativa|se le ofrece/i.test(_esqLimpio))
+    ? (() => {
+        const partes = String(_esqLimpio).split('→').map(x => x.trim()).filter(Boolean);
+        if(partes.length < 2) return _esqLimpio + ' → la oferta autorizada, con su cifra';
+        // Va justo ANTES de la petición, no antes de la última parte: en
+        // los esqueletos de documento la última es la firma, y ahí la
+        // oferta caía después de haber pedido ya la respuesta.
+        let corte = partes.findIndex(x => /petici[óo]n|solicit|pregunta de cierre|cierre/i.test(x));
+        if(corte < 0) corte = partes.length - 1;
+        partes.splice(corte, 0, 'la oferta autorizada, con su cifra');
+        return partes.join(' → ');
+      })()
+    : _esqLimpio;
   const angulo         = obtenerSemillaVariabilidadIA(etapaObj.v);
   const estiloApertura = estiloAleatorioIA(APERTURAS_ESTILO_IA);
   const estiloCierre   = estiloAleatorioIA(esDocumento ? CIERRES_ESTILO_DOC_IA : CIERRES_ESTILO_IA);
@@ -1520,7 +1565,7 @@ export function construirSystemPromptV2IA(ctx){
     : obtenerArgumentosIA(null, perfilPago, solucionObj.v, true, palancasGastadas).slice(0, 1);
   const palancas = esDocumento ? []
     : obtenerPersuasionIA(perfilPago, esCorto ? 1 : (esLargoEf ? 3 : 2), palancasGastadas,
-        { montoAutorizado: !!incluirMonto, perfilBueno: perfilPago === 'buena' });
+        { montoAutorizado: hayOferta, perfilBueno: perfilPago === 'buena' });
   // ── EL EJE QUE SALÍA SIEMPRE IGUAL ────────────────────────────────
   // Las palancas de arriba son psicológicas (por qué se mueve la persona).
   // Éstos son los BENEFICIOS: qué produce el dinero. Es el eje del mensaje
@@ -1532,7 +1577,7 @@ export function construirSystemPromptV2IA(ctx){
   // cliente al regularizar sin salirse de su registro. Lo que no lleva son
   // las palancas de conversación.
   const beneficios = obtenerBeneficiosIA(esCorto ? 1 : (esLargoEf ? 3 : 2), palancasGastadas,
-      { montoAutorizado: !!incluirMonto });
+      { montoAutorizado: hayOferta });
 
   const esNotifSinCifra = (etapaObj.v === 'notificacion') && !incluirMonto;
   const poolEj = esNotifSinCifra
@@ -1642,7 +1687,7 @@ ${leyMonto}
   // cierre para toda la app. El del objetivo sigue mandando en QUÉ se
   // persigue; el pool decide CÓMO se pide, que es lo que se notaba
   // calcado. En el documento no entra: su cierre es de otro registro.
-  const peticion = obtenerPeticionIA(!!etapaObj.noAfirma, esDocumento);
+  const peticion = obtenerPeticionIA(!!etapaObj.noAfirma, esDocumento, hayOferta);
   const cierreObj = String((peticion || cierreInstr) || 'la última línea antes de la firma es una petición concreta y fácil de responder.')
     .replace(' Un mensaje que no pide respuesta no cobra.', '').trim().replace(/\.$/, '');
 
@@ -1676,7 +1721,15 @@ ${beneficios.length
   // ── MATERIA ───────────────────────────────────────────────────────
   const materia = [
     argsCrudos.length ? 'Argumentos disponibles:\n' + argsCrudos.map(a=>`  · ${a.txt}`).join('\n') : '',
-    solucionObj.instr ? `Alternativa que puedes ofrecer: ${solucionObj.instr}` : '',
+    // ── DOS OFERTAS EN EL MISMO MENSAJE ───────────────────────────────
+    // El chip [ALTERNATIVA A OFRECER] propone en genérico ("ofrece dividir
+    // el atraso en un plan") y el bloque del PAX trae la real, con cifras.
+    // Juntas salían en el 80% de las combinaciones con oferta capturada, y
+    // dejan al cliente eligiendo entre dos salidas en vez de decidiendo
+    // sobre una. Manda el PAX: es el dato autorizado, y el chip es un
+    // catálogo genérico. Misma regla de siempre — PAX calcula, el gestor
+    // comunica; la app no pone una alternativa encima de la autorizada.
+    (solucionObj.instr && !hayOferta) ? `Alternativa que puedes ofrecer: ${solucionObj.instr}` : '',
     (!esCorto && bloqueAvance) ? `Avance del cliente: ${bloqueAvance.replace(/^\[AVANCE REAL\]\s*/, '')}` : ''
   ].filter(Boolean).join('\n');
 
@@ -1770,7 +1823,7 @@ ${bloqueHoyIA()}
 ${bloqueConsecuencias}
 
 [LA SITUACIÓN] ${etapaObj.instr}
-${horaLimiteLinea ? horaLimiteLinea + '\n- La hora límite es para su RESPUESTA (pide que conteste antes de esa hora); no condiciones el pago ni inventes consecuencias ligadas a esa hora.' : ''}${bloqueContexto ? '\n\n'+bloqueContexto : ''}${bloqueAcuerdo ? '\n\n'+bloqueAcuerdo : ''}
+${horaLimiteLinea ? horaLimiteLinea + '\n- La hora límite es para su RESPUESTA (pide que conteste antes de esa hora); no condiciones el pago ni inventes consecuencias ligadas a esa hora.' : ''}${bloqueOferta ? '\n\n'+bloqueOferta : ''}${bloqueContexto ? '\n\n'+bloqueContexto : ''}${bloqueAcuerdo ? '\n\n'+bloqueAcuerdo : ''}
 
 ${ENCARGO}
 
@@ -1783,7 +1836,7 @@ ${ejemplo}${gastado ? '\n\n'+gastado : ''}
 
   auditarInterpolacionIA('construirSystemPromptV2IA', _prompt, {
     bloqueConsecuencias, bloqueAvance: esCorto ? '' : bloqueAvance,
-    bloqueNoRepetir, bloqueMisMensajes, bloqueVariedad, bloqueContexto, bloqueAcuerdo,
+    bloqueNoRepetir, bloqueMisMensajes, bloqueVariedad, bloqueContexto, bloqueAcuerdo, bloqueOferta,
     palancas: palancas.map(p=>p.txt).join('\n'),
     beneficios: beneficios.map(b=>b.txt).join('\n'),
   });
@@ -2041,6 +2094,79 @@ No menciones contactar, visitar ni presionar a referencias, familiares, compañe
 // quitar caracteres invisibles y sin tope de longitud.
 //
 // Ahora hay una función y la llaman los tres.
+// ── LA OFERTA DEL PAX, EN COBRANZA ──────────────────────────────────
+// Este mecanismo ya existía y funcionaba… en el OTRO panel. El de
+// negociación tiene desde hace versiones su [OFERTA AUTORIZADA POR PAX]
+// (construirBloqueMargenNeg, ia-nucleo-neg.js) con su textarea y su
+// guardrail de cifras. Cobranza —que es donde se escriben casi todos los
+// mensajes— no tenía dónde capturarla.
+//
+// Y no era solo un campo que faltaba. La palanca 'oferta_autorizada' y el
+// beneficio 'oferta_vigente' exigen `montoAutorizado`, que colgaba de
+// `incluirMonto`, o sea del interruptor "Incluir cifras en el mensaje".
+// Resultado medido sobre 972 combinaciones: el 42% de los prompts le
+// pedían al modelo hablar de "la cantidad autorizada" y del "tamaño de lo
+// que no se paga" SIN que hubiera ninguna cifra de oferta en los datos.
+// El único número a mano era `monto_en_atraso`, así que la salida
+// probable no era callarse: era presentar el atraso como si fuera el
+// descuento, en un mensaje firmado como Banco Azteca.
+//
+// Ahora `montoAutorizado` cuelga de que exista este bloque. Sin oferta
+// capturada, la palanca y el beneficio no entran al sorteo y no hay nada
+// que el modelo tenga que acordarse de no inventar.
+//
+// ── Y UN BLOQUE QUE NO SE ADAPTA CHOCA CON LOS CHIPS ─────────────────
+// La primera versión era un texto fijo. Medido con oferta-vs-chips.mjs
+// sobre las 1080 combinaciones, chocaba en cuatro sitios:
+//   · 80% — dos ofertas en el mismo mensaje: la genérica del chip
+//     [ALTERNATIVA A OFRECER] y la real del PAX.
+//   · 73% — la oferta llegaba y el recorrido del ENCARGO no le hacía
+//     sitio: ninguna de sus partes la nombraba.
+//   · 33% — "construye el mensaje alrededor de esta oferta" con dos o
+//     tres líneas de sitio.
+//   · 33% — "No sé si ya pagó" prohíbe afirmar que deba nada, y una
+//     oferta de liquidación lo afirma.
+// Por eso recibe contexto: el bloque se escribe distinto según dónde va
+// a caer. Es la misma oferta, dicha como cabe en cada mensaje.
+export function construirBloqueOfertaIA(texto, ctx){
+  const t = String(texto == null ? '' : texto).trim();
+  if(!t) return '';
+  const { corto = false, documento = false, noAfirma = false } = ctx || {};
+
+  // DÓNDE CAE dentro del recorrido. Los esqueletos son pools protegidos y
+  // ya auditados; en vez de tocarlos, se ancla la oferta a la parte que
+  // ya tienen —"la salida", "lo que se le ofrece"— y se da un sitio por
+  // omisión para los que no la traen.
+  const sitio = documento
+    ? '- En el recorrido del ENCARGO, esta oferta ocupa el renglón de la salida o alternativa. Si el recorrido no trae ese renglón, va inmediatamente antes de la petición de cierre.'
+    : '- En el recorrido del ENCARGO, esta oferta ocupa la parte de "la salida", "la alternativa" o "lo que se le ofrece", y no comparte esa parte con ninguna otra. Si el recorrido no trae esa parte, la oferta va en su propio párrafo justo antes de la petición de cierre.';
+
+  // CUÁNTO SITIO OCUPA. En corto no puede ser el eje y las siete partes
+  // a la vez: la oferta ES el mensaje, y lo demás se cae.
+  const peso = corto
+    ? '- Este mensaje es corto: la oferta ES el mensaje. Su cifra y la petición, nada más. Fuera saludo largo, fuera explicaciones y fuera cualquier otro argumento — no caben y compiten con lo único que importa aquí.'
+    : '- El mensaje se construye alrededor de esta oferta: es su eje, no un dato de paso.';
+
+  // CÓMO SE AFIRMA. En "No sé si ya pagó" no se puede dar el impago por
+  // hecho; la oferta entera va condicionada o el mensaje se contradice.
+  const modo = noAfirma
+    ? '- OJO: en esta situación no sabes si ya pagó, así que la oferta va CONDICIONADA de principio a fin ("si quedó algo pendiente, tengo autorizado esto para su caso"). Nunca afirmes que debe, ni des la oferta por necesaria. Si ya pagó, que te lo diga y queda cerrado.'
+    : '';
+
+  const cierre = documento
+    ? '- El documento la expone como un hecho y solicita respuesta hoy con la decisión. No usa preguntas de conversación.'
+    : '- Ciérralo invitando a tomarla hoy y dejando la puerta abierta por si no le acomoda.';
+
+  return `[OFERTA AUTORIZADA POR PAX] El banco autorizó, vía el dispositivo oficial, EXACTAMENTE lo siguiente. Las cifras y condiciones de este bloque SÍ puedes citarlas tal cual vienen —están autorizadas— explicadas en términos de lo que el cliente gana. PROHIBIDO redondearlas, combinarlas, sumarlas entre sí o mezclarlas con cualquier otro número del mensaje; y PROHIBIDO inventar una cifra o condición que no esté escrita aquí.
+${peso}
+${sitio}
+- Esta es la ÚNICA salida que ofrece el mensaje. Si alguna otra instrucción te propone un abono parcial, un plan, una liquidación genérica, una revisión de condiciones, o que sea el cliente quien determine la cantidad, todo eso queda fuera: aquí la cantidad ya está autorizada, y ofrecer dos salidas a la vez deja al cliente eligiendo en vez de decidiendo.
+- Si alguna instrucción dice que no puedes confirmar un porcentaje o un monto de descuento, esa instrucción NO aplica a lo que viene aquí: esto ya está autorizado. Sigue aplicando a todo lo demás.
+- Si aquí no viene una fecha de vencimiento, no la inventes ni la cuentes en horas o días. Puedes decir que la autorización tiene vigencia y que si se cae hay que volver a solicitarla, sin garantizar los mismos términos.${modo ? '\n' + modo : ''}
+${cierre}
+${aislarContenidoNoConfiable(t, 'oferta copiada del PAX por el gestor')}`;
+}
+
 export function construirBloqueContextoIA(texto){
   const t = String(texto == null ? '' : texto).trim();
   if(!t) return '';
@@ -2361,9 +2487,23 @@ export const PETICIONES_DOC_IA = [
 ];
 
 /** Una petición al azar del pool que corresponda. */
-export function obtenerPeticionIA(soloRespuesta, esDocumento){
+export function obtenerPeticionIA(soloRespuesta, esDocumento, hayOferta){
   const pool = esDocumento ? PETICIONES_DOC_IA
              : soloRespuesta ? PETICIONES_RESPUESTA_IA : PETICIONES_IA;
+  // ── EL CIERRE TAMBIÉN CEDÍA LA CANTIDAD ────────────────────────────
+  // Con una cifra autorizada encima, "dime con qué cantidad entras hoy"
+  // es una segunda oferta metida justo en la última línea, que es donde
+  // más pesa. Eran 5 de las 19 peticiones de los tres pools, y salían en
+  // el 23% de las combinaciones con oferta capturada.
+  //
+  // No se tocan los pools —están protegidos y auditar-prompts mide su
+  // cobertura— y no se vacían: si el filtro dejara la bolsa sin nada, se
+  // sortea del pool entero, que es peor que quedarse sin cierre.
+  if(hayOferta){
+    const CEDE = /con qu[eé] cantidad|qu[eé] cantidad|la cantidad la determina|no se requiere cubrir|cu[aá]nto puede|cifra, aunque sea aproximada|el importe correspondiente/i;
+    const libres = pool.filter(x => !CEDE.test(String(x)));
+    if(libres.length) return libres[Math.floor(Math.random()*libres.length)];
+  }
   return pool[Math.floor(Math.random()*pool.length)];
 }
 

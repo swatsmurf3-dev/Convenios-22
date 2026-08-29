@@ -142,7 +142,8 @@ import {
   calcularSaldoConvenioIA, construirBloqueDatosIA,
   SITUACIONES_V2, OBJETIVOS_V2, PRESIONES_V2, EXTENSIONES_V2,
   RELACIONES_V2, SITUACIONES_UNIFICADAS_V2,
-  construirSystemPromptV2IA, construirBloqueAcuerdoIA, _sitInstr, ESQUELETOS_V2_IA, PERFILES_V2_IA,
+  construirSystemPromptV2IA, construirBloqueAcuerdoIA,
+  _sitInstr, ESQUELETOS_V2_IA, PERFILES_V2_IA,
   resolverSituacionV2, extensionDeV2, SIN_CONSECUENCIAS_V2, dentroDeHorarioIA,
   construirBloqueContextoIA, configGeneracionIA,
   LIMITES_V2_IA, FORMULAS_PROHIBIDAS_V2_IA, CONTRAEJEMPLO_V2_IA,
@@ -186,6 +187,15 @@ window.iaObjetivoEncajado = function(etapa, objetivo){
   return resolverSituacionV2({etapa, objetivo}).objetivoEf;
 };
 window.setContextoIA = function(v){ _iaContexto = String(v || ''); };
+// ── LA OFERTA DEL PAX ────────────────────────────────────────────────
+// Texto libre a propósito: no hay catálogo de tipos de oferta ni lo va a
+// haber. Lo que el PAX autoriza cambia por campaña y por cliente, y un
+// menú de opciones obliga a mantener una tabla que siempre va a ir por
+// detrás del dispositivo. El gestor copia lo que ve; la app no interpreta.
+let _iaOferta = '';
+window.setOfertaIA = function(v){ _iaOferta = String(v || ''); };
+window.getOfertaIA = function(){ return _iaOferta; };
+
 let _iaSolucion = 'auto';
 const PERSREF = window.ref(window.db,'plantillasMensajes/personalizadas');
 
@@ -657,7 +667,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 29-ago-XVII · v306 · argumento de apoyo rotado · memoria de beneficios conectada';
+const BUILD_IA = 'build 29-ago-XIX · v308 · oferta del PAX integrada con todos los chips';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -1080,7 +1090,8 @@ window.generarMensajeIA = async function(){
     nombreGestor, firmaTelLinea, incluirMonto:incluirMontoEfectivo,
     perfilPago: _arb.perfilOff ? null : perfilPago,
     bloqueConsecuencias, bloqueAvance, bloqueNoRepetir,
-    bloqueContexto:_iaContextoBloque(), bloqueVariedad:bloqueVariedadF,
+    bloqueContexto:_iaContextoBloque(), oferta:_iaOferta,
+    bloqueVariedad:bloqueVariedadF,
     bloqueAcuerdo:bloqueAcuerdoF,
     bloqueMisMensajes, palancasGastadas,
     // La notificación formal declara perfilOff: un documento no se calibra
@@ -1142,7 +1153,7 @@ window.generarMensajeIA = async function(){
             lineas: (lineasCustom>0?lineasCustom:0),
             incluirMonto: incluirMontoEfectivo,
             montoManual, atraso: semanasEfectivas,
-            perfil: perfilPago, contexto: _iaContexto,
+            perfil: perfilPago, contexto: _iaContexto, oferta: _iaOferta,
             // Ya resuelto desde aqui: el servidor no lee /compromisos, y
             // decidir alli que acuerdo cuenta seria una segunda copia de la
             // regla esperando a desincronizarse.
@@ -1218,7 +1229,7 @@ window.generarMensajeIA = async function(){
     // mensaje UNA vez más, diciéndole al modelo qué rompió. Si la
     // segunda tampoco pasa, se entrega igual y marcada — el gestor
     // está en la calle y sin mensaje es peor que con observación.
-    const _rev = await revisarYCorregirIA(texto, {contexto:'mensajes', permitirCifras:incluirMontoEfectivo, lineasEsperadas:(lineasCustom&&lineasCustom>0)?lineasCustom:0,
+    const _rev = await revisarYCorregirIA(texto, {contexto:'mensajes', permitirCifras:(incluirMontoEfectivo || !!String(_iaOferta||'').trim()), lineasEsperadas:(lineasCustom&&lineasCustom>0)?lineasCustom:0,
                                        cifrasEsperadas:cifrasAutorizadasIA(saldoNum, cuotaNum, montoManual, semanasEfectivas, c && c.numCliente,
                                        // El monto del acuerdo previo. Lo dice la propia
                                        // acuerdoIncumplidoIA: sin el, el guardrail marca como
@@ -1227,7 +1238,13 @@ window.generarMensajeIA = async function(){
                                        _acuerdo && _acuerdo.monto,
                                        // Mismo motivo: obtenerBloqueAvanceIA le manda escribir
                                        // "ya cubrió N de los M pagos".
-                                       c && c.pagosRealizados, c && c.numeroPagos)}, (bloqueCorreccion) =>
+                                       c && c.pagosRealizados, c && c.numeroPagos,
+                                       // LAS CIFRAS DE LA OFERTA DEL PAX. El prompt le ORDENA
+                                       // citarlas tal cual; sin declararlas aqui el guardrail
+                                       // las marca como inventadas y se paga una segunda
+                                       // vuelta por un mensaje que estaba bien. Es el mismo
+                                       // motivo por el que ya estan el acuerdo y el avance.
+                                       _iaOferta)}, (bloqueCorreccion) =>
       segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:(_srvSys||systemPrompt), contents:[{parts:[{text:(_srvUser||userPrompt)}]}],
                        genCfg:configGeneracionIA('cobranza', MODELOS_REDACCION[0]),
                        bloqueCorreccion}));

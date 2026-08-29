@@ -2297,6 +2297,7 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
       <label style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;display:block;margin:10px 0 6px">Motor del prompt</label>
       <div id="ia-objetivo-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px"></div>
       <textarea id="ia-contexto" rows="2" placeholder="Qué te dijo el cliente (opcional)" oninput="window.setContextoIA(this.value)" style="display:none"></textarea>
+      <textarea id="ia-oferta" rows="3" placeholder="Oferta autorizada en PAX (opcional)" oninput="window.setOfertaIA(this.value)" style="display:none"></textarea>
       <div id="ia-pv-hint" style="font-size:11px;color:var(--muted);margin-bottom:4px">v2 experimental: mismo contenido legal, prompt reestructurado. Compara resultados y quédate con el mejor. <span id="ia-build-tag" style="font-family:'DM Mono',monospace"></span></div>
       </div><!-- /ia1-panel -->
       <div id="ia2-panel" style="display:none"></div>
@@ -7661,7 +7662,15 @@ function _msgCampos(){
         _msgCampoNum('montoManual','Monto de atraso autorizado','ia-monto-manual',
             'Solo lo que leíste en PAX. Nunca se calcula.'),
         _msgCampoNum('atraso','Semanas de atraso','ia-atraso-manual',
-            'Solo si viene en PAX. No aplica en seguimiento.')
+            'Solo si viene en PAX. No aplica en seguimiento.'),
+        // TEXTO LIBRE, NO UN CATÁLOGO DE TIPOS. Lo que el PAX autoriza
+        // cambia por campaña y por cliente; una tabla de opciones aquí
+        // iría siempre por detrás del dispositivo y habría que
+        // mantenerla. El gestor copia lo que ve y la app no interpreta.
+        _msgCampoTexto('oferta','Oferta autorizada en PAX','ia-oferta',
+            {lineas:3,
+             pista:'Pega tal cual: cantidad a pagar, descuento y condiciones',
+             ayuda:'Solo lo que leíste en PAX. Sus cifras se citan tal cual, sin redondear. Sin esto, el mensaje no habla de ninguna oferta.'})
       ]));
 
       add(_msgCampoChipsTabla('relacion','¿Quién es?', op('relacion'), va('relacion')));
@@ -7796,6 +7805,8 @@ function _msgAplicar(v){
       if(v.relacion && window.setRelacionIA) window.setRelacionIA(v.relacion);
       if(v.contexto != null && window.setContextoIA) window.setContextoIA(v.contexto);
       if(v.contexto  != null) _msgSet('ia-contexto', v.contexto);
+      if(v.oferta != null && window.setOfertaIA) window.setOfertaIA(v.oferta);
+      if(v.oferta   != null) _msgSet('ia-oferta', v.oferta);
       if(v.extension) window.setExtensionIA(v.extension);
       window.setIncluirMontoIA(!!v.monto);
       if(v.montoManual != null) _msgSet('ia-monto-manual', num(v.montoManual));
