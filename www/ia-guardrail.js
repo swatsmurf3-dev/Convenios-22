@@ -591,6 +591,74 @@ function vLongitud(cuerpo, lineasEsperadas) {
     : res('longitud', 'aviso', false, `Se pidieron ${lineasEsperadas} línea(s) y trae ${n}.`);
 }
 
+// ── LA NOTA DEL PAX ES MATERIA PRIMA, NO TEXTO PARA PEGAR ──────────────
+// El bloque [OFERTA AUTORIZADA POR PAX] se lo dice al modelo, pero una
+// prohibición en el prompt es una preferencia, no un control. La nota va
+// escrita en la taquigrafía con la que el gestor apunta lo que lee en el
+// dispositivo —abreviada, sin acentos, con notación interna— y pegada en
+// el mensaje rompe el registro entero delante del cliente.
+//
+// Se comparan secuencias de palabras CON LAS CIFRAS FUERA: las cantidades
+// sí se copian a propósito, así que dejarlas dentro haría saltar el aviso
+// justo cuando el modelo hace lo correcto. Lo que se mide es la
+// REDACCIÓN. Ocho palabras seguidas idénticas no salen por azar.
+//
+// ── LA VENTANA FIJA APAGABA LA COMPROBACIÓN EN SILENCIO ───────────────
+// Ocho era el tope, y estaba puesto como si fuera el mínimo. Una nota con
+// menos de ocho palabras no numéricas no produce ni un solo n-grama, el
+// conjunto sale vacío y la rama devolvía `pasa:true` SIN HABER MIRADO
+// NADA — y sin decirlo, así que el resumen ponía "✅ Sin observaciones"
+// sobre un mensaje que podía traer la nota entera pegada.
+//
+// Y no es un caso raro: la ayuda del campo pide justo eso, "escríbelo
+// como te salga". Medido con seis notas reales de PAX, DOS la apagaban:
+//   · "Liq 5100 desc 3320 vig hoy"            → 4 palabras
+//   · "REESTRUCTURA 24 sem de 420. Eng 800."  → 6 palabras
+// Las dos se colaban pegadas tal cual dentro del mensaje al cliente.
+//
+// LA VENTANA SE ADAPTA A LA NOTA. Ocho sigue siendo el tope, porque en
+// una nota larga ocho palabras seguidas no salen por azar. Por debajo de
+// ocho la unidad pasa a ser la nota ENTERA: si la nota son cuatro
+// palabras, casar esas cuatro es haberla transcrito completa, y ninguna
+// redacción propia dice "liq desc vig hoy". Bajar el tope a cuatro para
+// todas habría sido lo contrario: "y se le condonan" es castellano
+// corriente y saltaría sobre mensajes bien escritos.
+const PEGADO_N = 8;      // tope: nota larga
+const PEGADO_MIN = 3;    // por debajo no hay redacción que medir, solo cifras
+function palabrasRedaccion(s) {
+  return String(s || '').toLowerCase()
+    .replace(/[\d.,$%]+/g, ' ')            // fuera las cifras: esas sí se copian
+    .replace(/[^\p{L}\s]/gu, ' ')
+    .split(/\s+/).filter(Boolean);
+}
+function ngramasRedaccion(s, n) {
+  const pal = palabrasRedaccion(s);
+  const out = new Set();
+  for (let i = 0; i + n <= pal.length; i++) out.add(pal.slice(i, i + n).join(' '));
+  return out;
+}
+function vPegado(cuerpo, notaOferta) {
+  const nota = String(notaOferta || '').trim();
+  if (!nota) return res('pegado', 'critico', true);
+  const nPal = palabrasRedaccion(nota).length;
+  // Nota casi toda numérica: no hay redacción que comparar. Se DICE, no se
+  // pasa callando — un silencio aquí es el fallo que esto viene a corregir.
+  if (nPal < PEGADO_MIN) {
+    return res('pegado', 'aviso', false,
+      `No se pudo comprobar el pegado: la nota del PAX solo trae ${nPal} palabra(s) sin cifras. Revisa a ojo que el mensaje no la transcriba.`);
+  }
+  const n = Math.min(PEGADO_N, nPal);
+  const deNota = ngramasRedaccion(nota, n);
+  if (!deNota.size) return res('pegado', 'critico', true);
+  for (const g of ngramasRedaccion(cuerpo, n)) {
+    if (deNota.has(g)) {
+      return res('pegado', 'critico', false,
+        `Transcribe la nota del PAX en vez de redactarla: "${g}". Las cifras se copian, la redacción no.`);
+    }
+  }
+  return res('pegado', 'critico', true);
+}
+
 function vRepeticion(cuerpo, previos) {
   if (!previos || !previos.length) return res('repeticion', 'aviso', true);
   const aperturaNueva = norm(cuerpo).slice(0, 45);
@@ -617,6 +685,9 @@ function vRepeticion(cuerpo, previos) {
  *                   dígitos del mensaje que no esté aquí es un monto inventado.
  *   lineasEsperadas número, si se pidió una extensión exacta
  *   previos         array de mensajes anteriores a esta persona (anti-repetición)
+ *   notaOferta      la nota del PAX tal como la escribió el gestor, si la hay.
+ *                   Se comprueba que el mensaje NO la transcriba: sus cifras
+ *                   se copian, su redacción no.
  * @returns {{ok:boolean, criticos:Array, avisos:Array, resultados:Array, resumen:string}}
  */
 export function validarSalidaIA(texto, opciones) {
@@ -645,6 +716,7 @@ export function validarSalidaIA(texto, opciones) {
     resultados.push(vCierre(cuerpo));
     resultados.push(vLongitud(cuerpo, o.lineasEsperadas));
     resultados.push(vRepeticion(cuerpo, o.previos));
+    resultados.push(vPegado(cuerpo, o.notaOferta));
   }
 
   const fallos = resultados.filter(r => !r.pasa);

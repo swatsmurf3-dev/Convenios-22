@@ -2175,6 +2175,13 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
           </div>
         </div>
 
+        <!-- La oferta autorizada del PAX. Oculto y sin manejador propio,
+             igual que `ia-oferta` en la ficha: lo escribe y lo lee la hoja
+             nativa a través del almacén de ia-campos.js. Existe como nodo
+             del DOM a propósito, para que campoEscribir/campoTexto tengan
+             dónde posarse y `camposLimpiar('dir-')` lo vacíe con el resto. -->
+        <textarea id="dir-oferta" rows="3" placeholder="Oferta autorizada en PAX (opcional)" style="display:none"></textarea>
+
         <label style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:6px">Detalle (opcional)</label>
         <textarea id="dir-detalle" rows="3" placeholder="Agrega cualquier detalle extra que quieras que el mensaje tome en cuenta…"
           style="width:100%;padding:10px 14px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-family:'Inter',sans-serif;outline:none;resize:vertical;box-sizing:border-box;margin-bottom:18px"
@@ -7512,7 +7519,16 @@ function _msgEsNativa(){
 }
 
 // ── Lectores del DOM de los paneles viejos ──
-function _msgVal(id){ const e=document.getElementById(id); return e ? (e.value||'') : ''; }
+// Lee la pantalla y, si el input no existe o vino vacío, el almacén de
+// ia-campos.js — la misma regla que campoTexto(). Antes leía SOLO el
+// DOM: los campos sin input (`dir-cuenta`, `dir-oferta`) se armaban
+// siempre con cadena vacía, así que la hoja nativa los pintaba en blanco
+// en cada repintado por mucho que el gestor los hubiera tecleado.
+function _msgVal(id){
+  const e=document.getElementById(id); const v = e ? (e.value||'') : '';
+  if(v.trim()!=='') return v;
+  return (typeof window.campoTexto==='function') ? (window.campoTexto(id)||'') : v;
+}
 // ── ESCRIBIR UN CAMPO NO PUEDE SER UN SILENCIO ──────────────────────
 // Esto era `getElementById(id).value = …` y nada más. Si el input no
 // existía, la asignación no ocurría y nadie se enteraba: el valor
@@ -7669,8 +7685,8 @@ function _msgCampos(){
         // mantenerla. El gestor copia lo que ve y la app no interpreta.
         _msgCampoTexto('oferta','Oferta autorizada en PAX','ia-oferta',
             {lineas:3,
-             pista:'Pega tal cual: cantidad a pagar, descuento y condiciones',
-             ayuda:'Solo lo que leíste en PAX. Sus cifras se citan tal cual, sin redondear. Sin esto, el mensaje no habla de ninguna oferta.'})
+             pista:'Cantidad a pagar, descuento y condiciones. Escríbelo como te salga',
+             ayuda:'Copia lo que leíste en PAX, sin cuidar la redacción. Las cifras salen exactas al mensaje; el texto no se pega, se usa para redactarlo. Sin esto, el mensaje no habla de ninguna oferta.'})
       ]));
 
       add(_msgCampoChipsTabla('relacion','¿Quién es?', op('relacion'), va('relacion')));
@@ -7739,7 +7755,20 @@ function _msgCampos(){
         // encabezado lleva el número entre paréntesis. Con él puesto se
         // enciende también aquí.
         _msgCampoTexto('cuenta','Número de cuenta','dir-cuenta',
-            {lineas:1, pista:'Opcional. Lo enciende la Notificación formal.'})
+            {lineas:1, pista:'Opcional. Lo enciende la Notificación formal.'}),
+        // ── FALTABA, Y EL COMENTARIO DE ARRIBA DECÍA QUE NO ──────────
+        // Esta rama dice "idénticos controles" que la ficha desde v253 y
+        // no lo era: el único campo que capturaba una oferta autorizada
+        // vivía solo en 'cliente:cobrar'. Aquí la oferta que leía el
+        // escáner del PAX acababa en `dir-detalle`, o sea dentro de
+        // [CONTEXTO DE CAMPO], cuya instrucción es "PARAFRASEA, nunca
+        // cites textual" — lo contrario de lo que necesita una cifra
+        // autorizada. Y como no se declaraban al guardrail, las marcaba
+        // como inventadas y la segunda vuelta se las quitaba.
+        _msgCampoTexto('oferta','Oferta autorizada en PAX','dir-oferta',
+            {lineas:3,
+             pista:'Cantidad a pagar, descuento y condiciones. Escríbelo como te salga',
+             ayuda:'Copia lo que leíste en PAX, sin cuidar la redacción. Las cifras salen exactas al mensaje; el texto no se pega, se usa para redactarlo. Sin esto, el mensaje no habla de ninguna oferta.'})
       ]));
 
       add(_msgGrupo('grupoAfinar','Afinar el mensaje', [
@@ -7847,6 +7876,7 @@ function _msgAplicar(v){
       if(v.extension){_msgLibre.extension=v.extension;window.setDirExtension && window.setDirExtension(v.extension); }
       if(v.contexto  != null) _msgSet('dir-detalle', v.contexto);
       if(v.cuenta    != null) _msgSet('dir-cuenta', v.cuenta);
+      if(v.oferta    != null) _msgSet('dir-oferta', v.oferta);
       if(v.montoManual != null) _msgSet('dir-monto', num(v.montoManual));
       if(v.atraso    != null) _msgSet('dir-dias', num(v.atraso));
       break;

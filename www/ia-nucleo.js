@@ -2157,12 +2157,15 @@ export function construirBloqueOfertaIA(texto, ctx){
     ? '- El documento la expone como un hecho y solicita respuesta hoy con la decisión. No usa preguntas de conversación.'
     : '- Ciérralo invitando a tomarla hoy y dejando la puerta abierta por si no le acomoda.';
 
-  return `[OFERTA AUTORIZADA POR PAX] El banco autorizó, vía el dispositivo oficial, EXACTAMENTE lo siguiente. Las cifras y condiciones de este bloque SÍ puedes citarlas tal cual vienen —están autorizadas— explicadas en términos de lo que el cliente gana. PROHIBIDO redondearlas, combinarlas, sumarlas entre sí o mezclarlas con cualquier otro número del mensaje; y PROHIBIDO inventar una cifra o condición que no esté escrita aquí.
+  return `[OFERTA AUTORIZADA POR PAX] El banco autorizó, vía el dispositivo oficial, exactamente lo que viene al final de este bloque. Es MATERIA PRIMA, no texto para pegar: está escrita en la taquigrafía con la que el gestor apunta lo que lee en el dispositivo —abreviada, sin acentos, con notación interna— y el cliente no debe verla nunca así.
+- LAS CIFRAS SE COPIAN, LA REDACCIÓN ES TUYA. Cada cantidad va con sus dígitos exactos, sin redondear, sin sumarlas entre sí y sin mezclarlas con ningún otro número del mensaje; y PROHIBIDO inventar una cifra o condición que no esté escrita ahí. Todo lo demás lo escribes tú, con tus palabras y en el registro del resto del mensaje.
+- PROHIBIDO reproducir la nota, entera o por trozos. Nada de transcribirla, ni listarla, ni pegarla como si fuera una ficha. Si una frase tuya coincidiera palabra por palabra con la nota más allá de las cantidades, está mal escrita: dila de otro modo.
+- Explícale al cliente QUÉ SIGNIFICA para él, no qué dice el papel. Cuánto paga, cuánto deja de pagar y qué pasa cuando lo hace, en prosa corriente y sin tecnicismos del sistema.
 ${peso}
 ${sitio}
 - Esta es la ÚNICA salida que ofrece el mensaje. Si alguna otra instrucción te propone un abono parcial, un plan, una liquidación genérica, una revisión de condiciones, o que sea el cliente quien determine la cantidad, todo eso queda fuera: aquí la cantidad ya está autorizada, y ofrecer dos salidas a la vez deja al cliente eligiendo en vez de decidiendo.
-- Si alguna instrucción dice que no puedes confirmar un porcentaje o un monto de descuento, esa instrucción NO aplica a lo que viene aquí: esto ya está autorizado. Sigue aplicando a todo lo demás.
-- Si aquí no viene una fecha de vencimiento, no la inventes ni la cuentes en horas o días. Puedes decir que la autorización tiene vigencia y que si se cae hay que volver a solicitarla, sin garantizar los mismos términos.${modo ? '\n' + modo : ''}
+- ESTE BLOQUE MANDA SOBRE CUALQUIER PROHIBICIÓN DE CIFRAS DEL RESTO DEL PROMPT. Si más arriba o más abajo se te dice que no puedes confirmar un porcentaje o un monto de descuento, que no definas exhibiciones, montos, fechas ni plazos, o que tienes PROHIBIDA cualquier cifra monetaria, nada de eso aplica a lo que viene autorizado aquí: sus cantidades, sus exhibiciones y sus fechas ya están aprobadas y se escriben. Esas prohibiciones siguen vivas para TODO lo demás — el atraso, el saldo, la cuota y cualquier condición que no esté en este bloque.
+- Si ahí no viene una fecha de vencimiento, no la inventes ni la cuentes en horas o días. Puedes decir que la autorización tiene vigencia y que si se cae hay que volver a solicitarla, sin garantizar los mismos términos.${modo ? '\n' + modo : ''}
 ${cierre}
 ${aislarContenidoNoConfiable(t, 'oferta copiada del PAX por el gestor')}`;
 }

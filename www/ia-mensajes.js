@@ -23,6 +23,13 @@ instalarCampos();   // un solo escucha para todos los campos, sobrevive a los re
 // sin input —dir-cuenta— se tragaba lo tecleado sin decir nada. Con
 // esto, _msgSet lo usa cuando está y cae al DOM cuando no.
 window.campoEscribir = campoEscribir;
+// Y el lector, por el mismo motivo, que faltaba. _msgVal() —el que arma
+// el `valor` de cada campo de la hoja nativa— leía SOLO el DOM, así que
+// para un campo sin input devolvía siempre cadena vacía: `dir-cuenta` y
+// `dir-oferta` se repintaban en blanco en cada toque de chip aunque el
+// almacén los tuviera. Escribir y leer tienen que pasar por el mismo
+// sitio o el campo se vacía solo.
+window.campoTexto = campoTexto;
 
 // La key real de Gemini YA NO vive aquí — antes viajaba en texto plano dentro
 // de este archivo, extraíble por cualquiera que abriera el código fuente o
@@ -298,6 +305,18 @@ function resetPanelIA(){
   _iaTono='media'; renderTonoChips();
   _iaObjetivo='hoy'; renderObjetivoChips();
   _iaContexto=''; const ctx=document.getElementById('ia-contexto'); if(ctx) ctx.value='';
+  // ── LA OFERTA ES POR CLIENTE, COMO EL CONTEXTO ────────────────────
+  // Se limpiaba el contexto y NO la oferta, siendo la oferta la de las
+  // dos que trae cifras. resetPanelIA corre al abrir el panel de CADA
+  // cliente: sin esta línea, la liquidación que capturaste para Rafael
+  // seguía viva al abrir al siguiente y entraba a su mensaje dentro de
+  // "el banco autorizó exactamente esto" — con las cifras de otra
+  // persona, firmado como Banco Azteca y por escrito.
+  //
+  // Se limpian LOS DOS: la variable del módulo y el textarea, porque la
+  // hoja nativa arma el campo leyendo el DOM (_msgVal('ia-oferta')) y
+  // dejar uno de los dos puesto reintroduce el arrastre por el otro lado.
+  _iaOferta=''; const ofr=document.getElementById('ia-oferta'); if(ofr) ofr.value='';
   _iaExtension='normal'; renderExtensionChips();
   _iaSolucion='auto'; renderSolucionChips();
   V2={...V2_DEF}; resetPanelNegociacionIA(); renderPanelChips(); aplicarPanelUI(); // Panel v2: estados limpios por cliente (V2D de MD persiste: no es por cliente)
@@ -667,7 +686,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 29-ago-XIX · v308 · oferta del PAX integrada con todos los chips';
+const BUILD_IA = 'build 29-ago-XX · v310 · la oferta llega a Directos y no se arrastra entre clientes';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -1229,7 +1248,7 @@ window.generarMensajeIA = async function(){
     // mensaje UNA vez más, diciéndole al modelo qué rompió. Si la
     // segunda tampoco pasa, se entrega igual y marcada — el gestor
     // está en la calle y sin mensaje es peor que con observación.
-    const _rev = await revisarYCorregirIA(texto, {contexto:'mensajes', permitirCifras:(incluirMontoEfectivo || !!String(_iaOferta||'').trim()), lineasEsperadas:(lineasCustom&&lineasCustom>0)?lineasCustom:0,
+    const _rev = await revisarYCorregirIA(texto, {contexto:'mensajes', permitirCifras:(incluirMontoEfectivo || !!String(_iaOferta||'').trim()), notaOferta:_iaOferta, lineasEsperadas:(lineasCustom&&lineasCustom>0)?lineasCustom:0,
                                        cifrasEsperadas:cifrasAutorizadasIA(saldoNum, cuotaNum, montoManual, semanasEfectivas, c && c.numCliente,
                                        // El monto del acuerdo previo. Lo dice la propia
                                        // acuerdoIncumplidoIA: sin el, el guardrail marca como

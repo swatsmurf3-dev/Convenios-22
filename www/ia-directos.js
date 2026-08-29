@@ -16,7 +16,11 @@ import { prepararImagen, archivoADataUrl, ESCANEO_NORMAL } from './ia-imagen.js'
 import {
   revisarYCorregirIA, cifrasAutorizadasIA,
 } from './ia-guardrail.js';
-import { campoTexto, campoNum, camposRestaurar, camposLimpiar } from './ia-campos.js';
+// campoEscribir entra por import y no por `window.`: la oferta que lee el
+// escáner se escribe desde aquí, y colgarla del global obligaría a que
+// ia-mensajes.js ya se hubiera cargado. Un escritor que a veces no existe
+// es un dato que a veces se pierde en silencio.
+import { campoTexto, campoNum, camposRestaurar, camposLimpiar, campoEscribir } from './ia-campos.js';
 // Los prompts de lectura por foto viven en ia-nucleo-escaneo.js: son
 // puros y el servidor los sirve, para poder corregirlos con un
 // despliegue el día que el PAX cambie una pantalla.
@@ -217,15 +221,23 @@ window.aplicarPaxDir = function(){
   if(p.monto && elMonto) elMonto.value=String(p.monto);
   if(p.dias && elDias) elDias.value=String(p.dias);
 
+  // ── LA OFERTA YA NO VIAJA DENTRO DEL DETALLE ──────────────────────
+  // Iba con las demás notas a `dir-detalle`, que se convierte en
+  // [CONTEXTO DE CAMPO] — el bloque que ordena "PARAFRASEA, nunca cites
+  // textual". O sea que lo único del PAX que TIENE que salir palabra por
+  // palabra era justo lo que se mandaba a parafrasear, y sus cifras ni
+  // siquiera se declaraban al guardrail. Ahora entra por su propio campo,
+  // que lo lleva a [OFERTA AUTORIZADA POR PAX].
+  if(p.ofertaLiteral){
+    const nombreSol = p.solucionAutorizada ? String(p.solucionAutorizada)+': ' : '';
+    campoEscribir('dir-oferta', nombreSol+p.ofertaLiteral);
+  }
+
   if(elDetalle){
     const esNotaPax = l => /^Número de cliente \(PAX\):/.test(l.trim()) || /^Último pago registrado en PAX:/.test(l.trim()) || /^Solución autorizada por PAX/.test(l.trim());
     const sinNotasPax = String(elDetalle.value||'').split('\n').filter(l=>!esNotaPax(l)).join('\n').trim();
     const notas=[];
     if(p.numCliente) notas.push(`Número de cliente (PAX): ${p.numCliente}`);
-    // La solución autorizada entra TAL CUAL la leyó el escáner. No se
-    // reescribe ni se resume aquí: lo que se cite al cliente tiene que
-    // ser palabra por palabra lo que aprobó el dispositivo oficial.
-    if(p.ofertaLiteral) notas.push(`Solución autorizada por PAX${p.solucionAutorizada?(' ('+p.solucionAutorizada+')'):''}: ${p.ofertaLiteral}`);
     if(p.ultimoPagoMonto || p.ultimoPagoFecha) notas.push(`Último pago registrado en PAX: ${p.ultimoPagoMonto?('$'+p.ultimoPagoMonto):''}${p.ultimoPagoFecha?(' el '+p.ultimoPagoFecha):''}`.trim());
     elDetalle.value = notas.length ? (sinNotasPax?sinNotasPax+'\n':'')+notas.join('\n') : sinNotasPax;
   }
@@ -953,6 +965,12 @@ window.generarMensajeDirecto = async function(){
     ? `El mensaje debe tener exactamente ${lineasCustom} línea${lineasCustom===1?'':'s'} (ni más ni menos).`
     : `El mensaje debe tener ${_extD.instr}.`;
   const _cuentaD = String(campoTexto('dir-cuenta')||'').trim();
+  // La oferta autorizada del PAX. El constructor la convierte en
+  // [OFERTA AUTORIZADA POR PAX] y decide su forma según si el mensaje es
+  // corto, si es documento y si puede afirmar el adeudo — igual que en la
+  // ficha. Aquí solo se lee y se pasa: quien sabe cómo se escribe es el
+  // constructor, no la pantalla.
+  const _ofertaD = String(campoTexto('dir-oferta')||'').trim();
 
   const systemPrompt = construirSystemPromptV2IA({
     etapaObj: _arbD.etapaObj,
@@ -976,6 +994,9 @@ window.generarMensajeDirecto = async function(){
     palancasGastadas: _palancasGastadasDir,
     bloqueVariedad: bloqueVariedadD,
     bloqueContexto: construirBloqueContextoIA(detalle),
+    // Texto crudo, no bloque armado: es el constructor quien conoce la
+    // extensión efectiva y la situación, y por tanto cómo tiene que caer.
+    oferta: _ofertaD,
     cierreInstr: _objD.cierre,
     esLargo: (lineasCustom>0) ? (lineasCustom>=7)
            : (_arbD.extensionEf==='detallado' || _arbD.extensionEf==='largo'),
@@ -1062,6 +1083,11 @@ window.generarMensajeDirecto = async function(){
               solucion:_dirSolucion, extension:_dirExtension,
               lineas:(lineasCustom>0?lineasCustom:0),
               contexto:detalle, incluirMonto:montoManual>0,
+              // Sin esto el servidor armaba el mensaje SIN la oferta y el
+              // teléfono con ella: dos mensajes distintos según quién
+              // contestara, y el que se enviaba casi siempre era el del
+              // servidor. armarCobranza ya tenía la ranura desde v309.
+              oferta:_ofertaD,
               montoManual, atraso:diasEfectivos,
               sinCuenta:!String(campoTexto('dir-cuenta')||'').trim()
             },
@@ -1130,12 +1156,22 @@ window.generarMensajeDirecto = async function(){
     // mensaje UNA vez más, diciéndole al modelo qué rompió. Si la
     // segunda tampoco pasa, se entrega igual y marcada — el gestor
     // está en la calle y sin mensaje es peor que con observación.
-    const _rev = await revisarYCorregirIA(texto, {contexto:'directos', permitirCifras:(montoManual>0),
+    const _rev = await revisarYCorregirIA(texto, {contexto:'directos',
+                                       // La oferta capturada AUTORIZA cifras por sí sola, igual que
+                                       // en la ficha: el interruptor de monto habla del atraso, no
+                                       // de lo que aprobó el dispositivo.
+                                       permitirCifras:(montoManual>0 || !!_ofertaD),
+                                       // Y el control de pegado, que sin la nota no se puede hacer:
+                                       // el prompt le prohíbe transcribirla, pero una prohibición en
+                                       // el prompt es una preferencia, no un control.
+                                       notaOferta:_ofertaD,
                                        // Iba solo el monto. Faltaban el número de cuenta —que el
                                        // prompt ORDENA escribir cuando existe— y los días. La ficha
                                        // y el Centro de envío ya pasaban los suyos; ésta no, y el
                                        // guardrail marcaba como inventada una cifra que él mismo pidió.
-                                       cifrasEsperadas:cifrasAutorizadasIA(montoManual, diasEfectivos, _cuentaD)}, (bloqueCorreccion) =>
+                                       // Las de la oferta, por el mismo motivo: el prompt le ORDENA
+                                       // citarlas tal cual.
+                                       cifrasEsperadas:cifrasAutorizadasIA(montoManual, diasEfectivos, _cuentaD, _ofertaD)}, (bloqueCorreccion) =>
       segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:(_srvSys||systemPrompt),
                        contents:(_srvUser?[{role:'user',parts:[{text:_srvUser}]}]:turnosFewShot),
                        genCfg:configGeneracionIA('cobranza', MODELOS_REDACCION[0]),

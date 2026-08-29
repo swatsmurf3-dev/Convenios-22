@@ -56,6 +56,10 @@ const CAMPOS = [
   'ia-neg-input',
   // mensajes directos (ámbito fijo)
   'dir-nombre', 'dir-telefono', 'dir-cuenta', 'dir-monto', 'dir-dias', 'dir-detalle',
+  // La oferta autorizada del PAX. Ámbito 'suelto' como el resto de los
+  // `dir-`: esta pantalla no cuelga de un cliente de la cartera, y quien
+  // decide cuándo se vacía es limpiarDirecto(), no el cambio de cliente.
+  'dir-oferta',
   'dir-lineas-custom', 'dir-neg-input',
   // asistente de respuesta legal (ámbito fijo)
   'resp-input', 'resp-lineas-custom',
