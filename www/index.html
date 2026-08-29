@@ -7744,6 +7744,12 @@ function _msgCampos(){
  */
 function _msgAplicar(v){
   v=v||{};
+  // ── AUSENTE NO ES VACÍO, TAMBIÉN PARA LOS NÚMEROS ────────────────
+  // La guardia existía solo para nombre y teléfono. Los demás campos se
+  // escribían sin condición, y num(undefined) devuelve cadena vacía: un
+  // evento parcial de la hoja nativa —tocar un chip después de teclear—
+  // BORRABA el monto capturado. El gestor tecleaba la cifra, tocaba otra
+  // opción y el mensaje salía sin ella, sin ningún aviso.
   const num=x=>(x==null?'':String(x).replace(/\D/g,''));
   // Se recuerda fuera del switch: es lo único de esta pantalla que no
   // tiene dónde vivir en el DOM viejo.
@@ -7768,28 +7774,28 @@ function _msgAplicar(v){
       // aval seguía recibiendo el mensaje escrito para el titular.
       if(v.relacion && window.setRelacionIA) window.setRelacionIA(v.relacion);
       if(v.contexto != null && window.setContextoIA) window.setContextoIA(v.contexto);
-      _msgSet('ia-contexto', v.contexto || '');
+      if(v.contexto  != null) _msgSet('ia-contexto', v.contexto);
       if(v.extension) window.setExtensionIA(v.extension);
       window.setIncluirMontoIA(!!v.monto);
-      _msgSet('ia-monto-manual', num(v.montoManual));
-      _msgSet('ia-atraso-manual', num(v.atraso));
-      _msgSet('ia-lineas-custom', num(v.lineas));
-      _msgSet('ia-telefono', v.telContacto||'');
+      if(v.montoManual != null) _msgSet('ia-monto-manual', num(v.montoManual));
+      if(v.atraso    != null) _msgSet('ia-atraso-manual', num(v.atraso));
+      if(v.lineas    != null) _msgSet('ia-lineas-custom', num(v.lineas));
+      if(v.telContacto != null) _msgSet('ia-telefono', v.telContacto);
       break;
 
     case 'cliente:negociar':
-      _msgSet('ia-neg-input', v.entrada||'');
+      if(v.entrada   != null) _msgSet('ia-neg-input', v.entrada);
       if(v.extensionNeg) window.setExtensionNegIA(v.extensionNeg);
       window.setIncluirMontoNegIA(!!v.montoNeg);
-      _msgSet('ia-monto-manual', num(v.montoManual));
+      if(v.montoManual != null) _msgSet('ia-monto-manual', num(v.montoManual));
       break;
 
     case 'cliente:responder':
     case 'libre:responder':
-      _msgSet('resp-input', v.entradaResp||'');
+      if(v.entradaResp != null) _msgSet('resp-input', v.entradaResp);
       if(v.tonoResp) window.setRespTonoIA(v.tonoResp);
       if(v.extensionResp) window.setRespExtensionIA(v.extensionResp);
-      _msgSet('resp-lineas-custom', num(v.lineasResp));
+      if(v.lineasResp != null) _msgSet('resp-lineas-custom', num(v.lineasResp));
       break;
 
     case 'libre:cobrar':
@@ -7807,17 +7813,17 @@ function _msgAplicar(v){
       if(v.relacion){ _msgLibre.relacion=v.relacion; window.v2dSet && window.v2dSet('relacion', v.relacion); }
       if(v.solucion){ _msgLibre.solucion=v.solucion; window.setDirSolucion && window.setDirSolucion(v.solucion); }
       if(v.extension){_msgLibre.extension=v.extension;window.setDirExtension && window.setDirExtension(v.extension); }
-      _msgSet('dir-detalle', v.contexto||'');
-      _msgSet('dir-cuenta', v.cuenta||'');
-      _msgSet('dir-monto', num(v.montoManual));
-      _msgSet('dir-dias', num(v.atraso));
+      if(v.contexto  != null) _msgSet('dir-detalle', v.contexto);
+      if(v.cuenta    != null) _msgSet('dir-cuenta', v.cuenta);
+      if(v.montoManual != null) _msgSet('dir-monto', num(v.montoManual));
+      if(v.atraso    != null) _msgSet('dir-dias', num(v.atraso));
       break;
 
     case 'libre:negociar':
-      _msgSet('dir-neg-input', v.entradaDirNeg||'');
+      if(v.entradaDirNeg != null) _msgSet('dir-neg-input', v.entradaDirNeg);
       if(v.extensionDirNeg) window.setDirNegExtension(v.extensionDirNeg);
       window.setDirNegIncluirMonto(!!v.montoDirNeg);
-      _msgSet('dir-monto', num(v.montoDir));
+      if(v.montoDir  != null) _msgSet('dir-monto', num(v.montoDir));
       break;
   }
 }

@@ -111,5 +111,43 @@ for (const conCuenta of [true,false]) {
   if (!u || !/DATOS_CLIENTE/.test(u)) mal(caso, 'sin bloque de datos');
 }
 
+// ── El SEGUNDO mensaje no puede contradecir al primero ──────────────
+// El síntoma que lo destapó: la primera notificación salía bien y las
+// tres siguientes al mismo cliente salían pobres. No era azar del pool:
+// a partir del segundo entran los bloques de memoria, y venían
+// redactados para un chat —"no reciclar su estructura"—. En un documento
+// formal la estructura es obligatoria, así que esa orden lo ponía a
+// pelear contra su propio formato y lo resolvía degradándolo.
+console.log('\n── G · el segundo mensaje contra el primero ──');
+const PREV = 'NOTIFICACIÓN DE ADEUDO VENCIDO\nC. Rafael Contreras González\nPresente.\n\nLe informo que su crédito registra saldo vencido.';
+for (const etapa of ['visita','seguimiento','notificacion']) {
+  const opc = { variante:'ficha', etapa, objetivo:'hoy', tono:'media', extension:'normal',
+    incluirMonto:true, montoManual:2056, atraso:3, perfil:'regular', nombreGestor:'Ubaldo', firmaTel:'8341600611', telefono:'8341600611' };
+  const mem = {
+    noRepetir: '[NO REPETIR] Este cliente ya recibió antes el siguiente mensaje en esta misma situación. Tu nuevo mensaje tiene que apoyarse en otro argumento y no reciclar sus frases. Cambia también por dónde empiezas, salvo que el formato del mensaje te obligue a un arranque fijo:\n"' + PREV + '"',
+    misMensajes: '[MENSAJES QUE ESTA MISMA PERSONA YA TE LEYÓ — NO SUENES IGUAL] Tu mensaje nuevo tiene que apoyarse en otro argumento y no reciclar sus frases. Cambia también por dónde empiezas, salvo que el formato del mensaje te obligue a un arranque fijo:\n· "' + PREV + '"'
+  };
+  const seg = A.armarCobranza({ cliente: CON_CUENTA, opciones: opc, memoria: mem }).systemPrompt;
+  const esDoc = etapa === 'notificacion';
+
+  // Ninguna memoria puede ordenar cambiar una forma que el formato exige.
+  if (esDoc && /no reciclar sus frases ni su estructura|otra fórmula/i.test(seg))
+    mal(etapa + '/2º', 'la memoria le pide cambiar la estructura de un documento');
+  if (esDoc && !/REPETIRSE EN UN DOCUMENTO/.test(seg))
+    mal(etapa + '/2º', 'sin la aclaración de qué cuenta como repetición en documento');
+  if (!esDoc && /REPETIRSE EN UN DOCUMENTO/.test(seg))
+    mal(etapa + '/2º', 'aclaración de documento en un mensaje de chat');
+  // El chat también tiene cosas obligatorias que se repiten: la
+  // identificación y la firma exacta. Sin decir cuál orden manda, "no
+  // reciclar sus frases" choca con ellas y el modelo decide solo.
+  if (!esDoc && !/QUÉ CUENTA COMO REPETIRSE\]/.test(seg))
+    mal(etapa + '/2º', 'sin aclarar que identificación y firma deben repetirse');
+
+  // Y el formato obligatorio sigue exigido en el segundo, no solo en el primero.
+  if (esDoc && !/Presente\.|MAYÚSCULAS/.test(seg))
+    mal(etapa + '/2º', 'el segundo mensaje perdió las reglas de formato del documento');
+  console.log('  ✓ ' + etapa);
+}
+
 console.log('\n════ combinaciones probadas: ' + n + ' · PROBLEMAS: ' + fallos + ' ════');
 process.exit(fallos ? 1 : 0);

@@ -351,7 +351,7 @@ function obtenerBloqueNoRepetirIA(clave, etapa){
   try{
     const prev = localStorage.getItem(`iaPrevMsg:${clave}:${etapa}`);
     if(!prev) return '';
-    return `[NO REPETIR] Este cliente ya recibió antes el siguiente mensaje en esta misma etapa. Tu nuevo mensaje debe abrir con otra fórmula, apoyarse en otro argumento y no reciclar sus frases:\n"${prev}"`;
+    return `[NO REPETIR] Este cliente ya recibió antes el siguiente mensaje en esta misma situación. Tu nuevo mensaje tiene que apoyarse en otro argumento y no reciclar sus frases. Cambia también por dónde empiezas, salvo que el formato del mensaje te obligue a un arranque fijo:\n"${prev}"`;
   }catch(e){ return ''; }
 }
 function guardarPrevMsgIA(clave, etapa, texto){
@@ -572,7 +572,13 @@ function obtenerBloqueMisMensajesIA(clave){
   const mios=leerHistorialIA(clave).filter(t=>t && t.quien==='gestor');
   if(!mios.length) return '';
   const lista=mios.slice(-4).map(t=>'· "'+String(t.texto).slice(0,220)+'"').join('\n');
-  return `[MENSAJES QUE ESTA MISMA PERSONA YA TE LEYÓ — PROHIBIDO SONAR IGUAL] Tu mensaje nuevo debe abrir con otra fórmula, apoyarse en otro argumento y no reciclar sus frases ni su estructura:\n${lista}`;
+  // "ni su estructura" se retiró: valía para un chat, pero este mismo
+  // bloque lo recibe también la NOTIFICACIÓN FORMAL, cuya estructura es
+  // obligatoria. Pedirle que no la recicle lo ponía a pelear contra su
+  // propio formato y degradaba el documento del segundo mensaje en
+  // adelante. Lo que no debe repetirse son las FRASES y el ARGUMENTO;
+  // qué cuenta como repetirse en un documento se aclara en el núcleo.
+  return `[MENSAJES QUE ESTA MISMA PERSONA YA TE LEYÓ — NO SUENES IGUAL] Tu mensaje nuevo tiene que apoyarse en otro argumento y no reciclar sus frases. Cambia también por dónde empiezas, salvo que el formato del mensaje te obligue a un arranque fijo:\n${lista}`;
 }
 
 // ── Diagnóstico de ocupación en el dispositivo (fila informativa en Ajustes) ──
@@ -635,7 +641,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 29-ago-II · v299 · Mensaje sin hoja · conexiones verificadas';
+const BUILD_IA = 'build 29-ago-V · v300 · la memoria ya no pelea con lo obligatorio';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
