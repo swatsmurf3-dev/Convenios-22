@@ -11,6 +11,7 @@
 // ─────────────────────────────────────────────────────────────────────
 import * as A from '../netlify/functions/armar-prompt.mjs';
 import * as N from '../www/ia-nucleo.js';
+import * as G from '../www/ia-guardrail.js';
 
 const CON_CUENTA = { nombre:'RAFAEL CONTRERAS GONZALEZ', numCliente:'01-01-09305-1774743',
   cuotaSemanal:685, numeroPagos:52, pagosRealizados:9, fechaInicio:'2026-01-05',
@@ -148,6 +149,62 @@ for (const etapa of ['visita','seguimiento','notificacion']) {
     mal(etapa + '/2º', 'el segundo mensaje perdió las reglas de formato del documento');
   console.log('  ✓ ' + etapa);
 }
+
+// ── H · el guardrail no puede castigar el formato obligatorio ───────
+// Marcaba "atentamente" como fórmula de plantilla en la notificación
+// formal, cuyo formato la EXIGE, y luego pedía una corrección imposible:
+// el "2ª sin éxito" del diagnóstico. Un validador que reprueba lo que el
+// prompt obliga a escribir no valida, sabotea.
+console.log('\n── H · guardrail contra formato obligatorio ──');
+const DOC = 'AVISO DE ESTADO DE CUENTA\nC. Angel Ubaldo\nPresente.\n\nSu credito con Banco Azteca registra un saldo vencido de $500 a la fecha.\nQuedo a la espera de que confirme hoy la cantidad que aplicara.\n\nAtentamente,\nAngel Ubaldo\n\nControla Mx | Gestor asignado\n8341600611';
+const CHAT = 'Buen dia, Angel Ubaldo. Soy Ubaldo de Controla Mx, gestor de su cuenta con Banco Azteca.\n\nSu cuenta trae $500 pendientes.\n\nAtentamente, digame con cuanto entra hoy.\n\nControla Mx | Gestor asignado\n8341600611';
+for (const ctx of ['mensajes','directos','negociacion']) {
+  const rd = G.validarSalidaIA(DOC,  { contexto: ctx, permitirCifras: true, cifrasEsperadas: [500] });
+  const rc = G.validarSalidaIA(CHAT, { contexto: ctx, permitirCifras: true, cifrasEsperadas: [500] });
+  const falla = r => (r.resultados || []).filter(x => !x.pasa).map(x => x.id);
+  if (falla(rd).includes('formulas'))
+    mal('guardrail/' + ctx, 'marca "atentamente" en un documento formal');
+  if (!falla(rc).includes('formulas'))
+    mal('guardrail/' + ctx, 'ya no marca "atentamente" en un chat — la excepción se pasó de ancha');
+  console.log('  ✓ ' + ctx);
+}
+if (!G.esDocumentoFormalIA(DOC)) mal('guardrail', 'no reconoce un documento');
+if (G.esDocumentoFormalIA(CHAT)) mal('guardrail', 'confunde un chat con un documento');
+
+// ── I · el guardrail no puede rechazar lo que el prompt enseña ──────
+// LA PRUEBA MÁS BARATA Y LA ÚLTIMA EN HACERSE. Los ejemplos few-shot son
+// literalmente lo que se le pide al modelo que imite: si el validador los
+// reprueba, reprueba también el mensaje bien hecho, dispara la segunda
+// pasada y COBRA DOS VECES la misma generación.
+//
+// Estaba rechazando 22 de 44 —el 100% de las notificaciones— por tres
+// causas: medía la despedida del documento como si fuera el cierre, su
+// vocabulario de petición se quedó en el registro viejo, y confundía
+// "a estas alturas" y "le toma" con tuteo.
+console.log('\n── I · el guardrail contra los propios ejemplos ──');
+const limpiarEj = e => String(e)
+  .replace(/^`?"/, '').replace(/"`?$/, '')
+  .replace(/\[número de cliente\]/g, '01-01-09305-1774743')
+  .replace(/\[monto\]/g, '$2,056')
+  .replace(/\[semanas\]/g, '3');
+const TODOS = [
+  ...Object.entries(N.EJEMPLOS_FEWSHOT_IA).flatMap(([k, v]) => v.map(e => [k, e])),
+  ...Object.entries(N.EJEMPLOS_FEWSHOT_LARGOS_IA).flatMap(([k, v]) => v.map(e => [k + '·largo', e])),
+  ...N.EJEMPLOS_NOTIF_SIN_MONTO_IA.map(e => ['notif·sinmonto', e]),
+];
+let rechazados = 0;
+for (const [grupo, ej] of TODOS) {
+  const r = G.validarSalidaIA(limpiarEj(ej), { contexto:'mensajes', permitirCifras:true, cifrasEsperadas:[2056, 3] });
+  const f = (r.resultados || []).filter(x => !x.pasa);
+  if (f.length) { rechazados++; mal('ejemplo/' + grupo, f.map(x => x.id + ': ' + (x.detalle || '')).join(' · ').slice(0, 90)); }
+}
+console.log('  ' + (TODOS.length - rechazados) + '/' + TODOS.length + ' ejemplos pasan el guardrail');
+
+// Y que la excepción no se haya pasado de ancha: el tuteo real se caza.
+const TUTEA = 'Buen dia Angel. Tu cuenta tiene saldo vencido. Puedes pagar hoy?\n\nControla Mx | Gestor asignado\n8341600611';
+if (!(G.validarSalidaIA(TUTEA, { contexto:'mensajes', permitirCifras:false }).resultados || [])
+      .some(x => x.id === 'tuteo' && !x.pasa))
+  mal('guardrail', 'dejó de cazar el tuteo real');
 
 console.log('\n════ combinaciones probadas: ' + n + ' · PROBLEMAS: ' + fallos + ' ════');
 process.exit(fallos ? 1 : 0);

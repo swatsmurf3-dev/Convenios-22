@@ -23,7 +23,7 @@
 // BUILD: g1.0
 // ═══════════════════════════════════════════════════════════════════════════
 
-export const BUILD_GUARDRAIL = 'g1.0';
+export const BUILD_GUARDRAIL = 'gr-v300b · documento formal · cierres al dia · sin falsos tuteos';
 
 // ───────────────────────────────────────────────────────────────────────────
 // 1. LÉXICOS
@@ -289,7 +289,18 @@ function vTuteo(textoNorm) {
     hits.push('te + verbo');
   }
   hits.push(...buscarLista(textoNorm, TUTEO_PRONOMBRES));
-  hits.push(...buscarLista(textoNorm, TUTEO_VERBOS));
+  // ── DOS PALABRAS QUE NO SON TUTEO Y PARECÍAN SERLO ────────────────
+  // 'estas' sin acento es demostrativo: "a estas alturas", "estas
+  // semanas". Y 'toma'/'tomas' precedido de clítico de usted es usted:
+  // "contestarme LE TOMA una línea". Las dos reprobaban ejemplos
+  // correctos, y cada reprobación cuesta una segunda llamada.
+  //
+  // Se descartan por CONTEXTO, no borrándolas de la lista: "estás" con
+  // acento y "tomas" suelto siguen siendo tuteo.
+  const falsoPositivo = h =>
+    (h === 'estas' && /(^|[^\p{L}])estas\s+(alturas|semanas|fechas|situaciones|cantidades|opciones|dos|tres)/u.test(textoNorm)) ||
+    (/^toma/.test(h) && /(le|les|me|nos)\s+toma/u.test(textoNorm));
+  hits.push(...buscarLista(textoNorm, TUTEO_VERBOS).filter(h => !falsoPositivo(h)));
   return hits.length
     ? res('tuteo', 'critico', false, 'Tuteo detectado: ' + hits.slice(0, 6).join(', '))
     : res('tuteo', 'critico', true);
@@ -397,8 +408,25 @@ function vCifras(cuerpo, permitirCifras, cifrasEsperadas) {
     : res('cifras', 'critico', true);
 }
 
-function vFormulas(textoNorm, contexto) {
-  const lista = FORMULAS_BASE.concat(FORMULAS_POR_CONTEXTO[contexto] || []);
+// ── "ATENTAMENTE" ES OBLIGATORIO EN UNA NOTIFICACIÓN FORMAL ─────────
+// El guardrail no sabía distinguir un documento de un chat: marcaba
+// "atentamente" como fórmula de plantilla en un texto cuyo formato la
+// EXIGE, y luego pedía una corrección imposible. Ese es el "2ª sin éxito"
+// que aparece en el diagnóstico: el modelo no puede quitar algo que sus
+// propias reglas le obligan a poner.
+//
+// Se detecta por la forma, no por una opción: un documento lleva
+// "Presente." y cierra con "Atentamente". No hace falta que el llamador
+// declare nada, así que no hay un sitio más donde olvidarse.
+export function esDocumentoFormalIA(cuerpo) {
+  const t = String(cuerpo || '');
+  return /\n\s*Presente\.?\s*\n/.test(t) && /\bAtentamente\b/i.test(t);
+}
+
+function vFormulas(textoNorm, contexto, esDoc) {
+  const propias = (FORMULAS_POR_CONTEXTO[contexto] || [])
+    .filter(f => !(esDoc && f === 'atentamente'));
+  const lista = FORMULAS_BASE.concat(propias);
   const hits = buscarLista(textoNorm, lista);
   return hits.length
     ? res('formulas', 'critico', false, 'Fórmulas de plantilla: ' + hits.join(', '))
@@ -474,32 +502,63 @@ function vFirma(texto, contexto) {
 }
 
 function vFormato(cuerpo) {
+  // Un documento formal SÍ lleva encabezado: es su forma, no un defecto.
+  // Lo demás —negritas, viñetas, listas numeradas— sigue prohibido en los
+  // dos, porque no es formato de documento sino de markdown.
+  const esDoc = esDocumentoFormalIA(cuerpo);
   const problemas = [];
   if (/\*\*|__/.test(cuerpo)) problemas.push('negritas markdown');
   if (/^\s*[-*•]\s+/m.test(cuerpo)) problemas.push('viñetas');
-  if (/^\s*#{1,6}\s/m.test(cuerpo)) problemas.push('encabezados');
+  if (!esDoc && /^\s*#{1,6}\s/m.test(cuerpo)) problemas.push('encabezados');
   if (/^\s*\d+[.)]\s+/m.test(cuerpo)) problemas.push('lista numerada');
   return problemas.length
     ? res('formato', 'critico', false, 'Formato de documento, no de WhatsApp: ' + problemas.join(', '))
     : res('formato', 'critico', true);
 }
 
-function vTruncado(cuerpo) {
-  const t = cuerpo.trim();
+function vTruncado(cuerpoCrudo) {
+  // Mismo motivo: "Ubaldo Reyna" no termina en punto y no es un corte.
+  const t = sinDespedidaDoc(cuerpoCrudo).trim();
   if (!t) return res('truncado', 'aviso', true);
   return /[.!?…)"']$/.test(t)
     ? res('truncado', 'aviso', true)
     : res('truncado', 'aviso', false, 'El texto no termina en puntuación: puede estar cortado.');
 }
 
-function vCierre(cuerpo) {
+// ── LA DESPEDIDA DEL DOCUMENTO NO ES EL CIERRE ─────────────────────
+// separarFirma() ya corta en "Controla Mx | Gestor asignado", pero una
+// notificación formal lleva ADEMÁS "Atentamente," y el nombre del gestor
+// debajo. Con eso al final, la petición nunca queda en las dos últimas
+// líneas y el texto nunca termina en puntuación: vCierre y vTruncado
+// reprobaban el 100% de las notificaciones, y cada reprobación dispara
+// la segunda pasada — o sea que cada notificación se pagaba DOS VECES.
+//
+// Se corta también ese bloque antes de medir.
+function sinDespedidaDoc(cuerpo) {
+  const lineas = String(cuerpo || '').split('\n');
+  for (let i = lineas.length - 1; i >= 0; i--) {
+    if (/^\s*Atentamente\s*,?\s*$/i.test(lineas[i])) return lineas.slice(0, i).join('\n');
+  }
+  return cuerpo;
+}
+
+function vCierre(cuerpoCrudo) {
+  const cuerpo = sinDespedidaDoc(cuerpoCrudo);
   // La última línea antes de la firma debe pedir algo. Un mensaje que no
   // pide respuesta no cobra.
   // Se miran las dos últimas líneas, no solo la última: es común cerrar con
   // "Quedo pendiente" después de haber hecho la pregunta, y eso no es un fallo.
   const lineas = cuerpo.trim().split('\n').filter(l => l.trim());
   const ultima = lineas.slice(-2).join(' ');
-  const pide = /\?/.test(ultima) || /(dígame|digame|avíseme|aviseme|escríbame|escribame|conf[íi]rmeme|le marco|me confirma|qué le parece|que le parece|le llamo)/i.test(ultima);
+  // EL VOCABULARIO SE QUEDÓ EN EL REGISTRO VIEJO. Se escribió cuando los
+  // cierres eran de chat, y no reconocía ninguno de los que usan las
+  // peticiones actuales —"respóndame", "mándeme", "le solicito", "quedo a
+  // la espera"—, ni el registro formal del documento. Reprobaba 22 de 44
+  // ejemplos correctos, y cada reprobación dispara la segunda pasada.
+  //
+  // Si se añade un verbo a PETICIONES_IA o PETICIONES_DOC_IA, tiene que
+  // entrar también aquí, o el mensaje se pagará dos veces.
+  const pide = /\?/.test(ultima) || /(d[íi]game|av[íi]seme|escr[íi]bame|conf[íi]rmeme|resp[óo]ndame|m[áa]ndeme|env[íi]eme|acl[áa]reme|d[íi]gale|le marco|me confirma|qu[ée] le parece|le llamo|solicito|le solicito|quedo a la espera|quedo al pendiente|necesito su respuesta|indicando|indique|comunique|comunicar|manifieste|confirme|dar cumplimiento|con qu[ée] cantidad|qu[ée] cantidad|cu[áa]nto)/i.test(ultima);
   return pide
     ? res('cierre', 'aviso', true)
     : res('cierre', 'aviso', false, 'La última línea no pide nada concreto.');
@@ -554,7 +613,7 @@ export function validarSalidaIA(texto, opciones) {
   if (base.pasa) {
     resultados.push(vTuteo(n));
     resultados.push(vCifras(cuerpo, !!o.permitirCifras, o.cifrasEsperadas));
-    resultados.push(vFormulas(n, contexto));
+    resultados.push(vFormulas(n, contexto, esDocumentoFormalIA(cuerpo)));
     resultados.push(vTerceros(n));
     resultados.push(vCanales(n));
     resultados.push(vAmenazas(n));
