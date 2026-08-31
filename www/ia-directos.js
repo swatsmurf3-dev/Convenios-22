@@ -730,7 +730,9 @@ function renderPanelDir2(){
   const cont=document.getElementById('dir2-panel'); if(!cont) return;
   cont.innerHTML =
     _v2Lbl('¿Qué está pasando?')+`<div style="display:flex;flex-wrap:wrap;gap:6px">${SITUACIONES_UNIFICADAS_V2.map(o=>`<button type="button" class="ia-tono-chip${o.v===V2D.escena?' active':''}" onclick="window.v2dSet('escena','${o.v}')">${o.l}</button>`).join('')}</div>`+
-    _v2Lbl('¿Qué buscas con este mensaje?')+`<div style="display:flex;flex-wrap:wrap;gap:6px">${(resolverSituacionV2({etapa:V2D.escena}).objetivosDisponibles).map(o=>`<button type="button" class="ia-tono-chip${o.v===V2D.resultado?' active':''}" onclick="window.v2dSet('resultado','${o.v}')">${o.l}</button>`).join('')}</div>`+
+    // v312: fila del objetivo retirada, igual que en la ficha. V2D.resultado
+    // se sigue escribiendo desde _msgLibre para que el árbitro reciba un
+    // valor válido; lo que se quita es el mando que no mandaba.
     _v2Lbl('¿Quién es?')+`<div style="display:flex;flex-wrap:wrap;gap:6px">${RELACIONES_DIR2.map(o=>`<button type="button" class="ia-tono-chip${o.v===V2D.relacion?' active':''}" onclick="window.v2dSet('relacion','${o.v}')">${o.l}</button>`).join('')}</div>`+
     _v2Lbl('Presión')+`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${PRESIONES_V2.map(o=>`<button type="button" class="ia-tono-chip${o.v===V2D.presion?' active':''}" onclick="window.v2dSet('presion','${o.v}')">${o.l}</button>`).join('')}</div>`+
     `<div style="font-size:11px;color:var(--muted);margin-bottom:8px">Panel v2 · diseño nuevo: la ESCENA reemplaza al motivo, el RESULTADO define el cierre, y la presión decide tono y advertencias. De arriba solo se usan: nombre, teléfono, monto/semanas (PAX), detalle y extensión.</div>`;

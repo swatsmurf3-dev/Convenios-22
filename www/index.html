@@ -2302,7 +2302,7 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
       <input id="ia-lineas-custom" type="text" inputmode="numeric" maxlength="2" placeholder="o número exacto de líneas (opcional)" style="width:100%;margin-bottom:10px;padding:9px 14px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-family:'Inter',sans-serif;outline:none;box-sizing:border-box">
       <input id="ia-telefono" type="text" placeholder="Teléfono(s) de contacto a incluir (opcional)" style="width:100%;margin-top:8px;padding:10px 14px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-family:'Inter',sans-serif;outline:none;box-sizing:border-box">
       <label style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;display:block;margin:10px 0 6px">Motor del prompt</label>
-      <div id="ia-objetivo-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px"></div>
+      <div id="ia-objetivo-chips" style="display:none"></div><!-- v312: el objetivo no llegaba al prompt; se oculta y se conserva el id porque renderObjetivoChips() lo busca -->
       <textarea id="ia-contexto" rows="2" placeholder="Qué te dijo el cliente (opcional)" oninput="window.setContextoIA(this.value)" style="display:none"></textarea>
       <textarea id="ia-oferta" rows="3" placeholder="Oferta autorizada en PAX (opcional)" oninput="window.setOfertaIA(this.value)" style="display:none"></textarea>
       <div id="ia-pv-hint" style="font-size:11px;color:var(--muted);margin-bottom:4px">v2 experimental: mismo contenido legal, prompt reestructurado. Compara resultados y quédate con el mejor. <span id="ia-build-tag" style="font-family:'DM Mono',monospace"></span></div>
@@ -7669,7 +7669,20 @@ function _msgCampos(){
            ayuda:'Con una plantilla, "Generar" solo sustituye los datos del cliente. Se editan en Ajustes → Plantillas de WhatsApp.'});
 
       add(_msgCampoChipsTabla('etapa','Situación', op('etapa'), va('etapa')));
-      add(_msgCampoChipsTabla('objetivo','Qué quieres lograr', op('objetivo'), va('objetivo')));
+      // ── EL CHIP DEL OBJETIVO SE RETIRÓ EN v312 ──────────────────────
+      // No se escondió por ruido: NO HACÍA NADA. El objetivo entraba al
+      // prompt por `cierreInstr`, y el constructor lo lee así:
+      //     const cierreObj = (peticion || cierreInstr)
+      // `peticion` se sortea de un pool que nunca devuelve vacío —160 000
+      // tiradas, cero vacías—, así que `cierreInstr` no se leía jamás.
+      // Medido: 270 pares "Que pague hoy" vs "Que acepte una salida",
+      // mismo azar congelado, todas las situaciones, tonos y extensiones
+      // → 0 renglones de diferencia.
+      // Lo que se ofrece ya lo decide el chip "Alternativa a ofrecer"
+      // (SOLUCIONES_IA), que sí mueve el prompt. Dos controles para lo
+      // mismo, y uno de ellos mudo.
+      // El valor se sigue mandando (`_iaObjetivo`, por omisión 'hoy') para
+      // que el árbitro reciba lo que espera; lo que se retira es el mando.
       add(_msgCampoChipsTabla('tono','Presión', op('tono'), va('tono')));
 
       add(_msgGrupo('grupoCifras','Cifras del mensaje', [
@@ -7741,8 +7754,7 @@ function _msgCampos(){
       const vaL = (k)=> ol ? ol.valores[k] : '';
 
       add(_msgCampoChipsTabla('etapa','Situación', opL('etapa'), _msgLibre.etapa));
-      add(_msgCampoChipsTabla('objetivo','Qué quieres lograr', opL('objetivo'),
-          window.iaObjetivoEncajado ? window.iaObjetivoEncajado(_msgLibre.etapa, _msgLibre.objetivo) : _msgLibre.objetivo));
+      // Retirado en v312 por lo mismo que en 'cliente:cobrar'. Ver la nota de allí.
       add(_msgCampoChipsTabla('tono','Presión', opL('tono'), _msgLibre.tono));
       add(_msgCampoChipsTabla('relacion','¿Quién es?', opL('relacion'), _msgLibre.relacion));
 

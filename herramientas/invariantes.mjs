@@ -303,9 +303,7 @@ console.log('\n── M · el ejemplo cambia con la banda pedida ──');
   // banda larga es probar algo que la app nunca hace.
   const COBX = N.EXTENSIONES_IA.map(e => ['cobranza·visita/' + e.v,
     'El mensaje debe tener ' + e.instr + '.',
-    (e.v === 'detallado' || e.v === 'largo')
-      ? N.EJEMPLOS_FEWSHOT_LARGOS_IA.visita
-      : N.EJEMPLOS_FEWSHOT_IA.visita]);
+    N.poolEjemplosIA('visita', e.v === 'detallado' || e.v === 'largo')]);
   for (const [etq, instr, pool] of [...NEGX, ...COBX]) {
     const m = instr.match(/(\d+)\s*a\s*(\d+)\s*l[ií]nea/i);
     if (!m) continue;
@@ -318,12 +316,49 @@ console.log('\n── M · el ejemplo cambia con la banda pedida ──');
         ' líneas; se enseña el más cercano (' + [...vistos].map(lineas).join(',') + ')');
       continue;
     }
-    const fuera = [...vistos].filter(t => lineas(t) < min || lineas(t) > max);
-    if (fuera.length)
-      mal('banda/' + etq, 'hay ejemplos en rango y aun así devuelve de ' +
-        fuera.map(lineas).join(',') + ' líneas para ' + min + '-' + max);
+    // ── LA REGLA CAMBIÓ EN v311, Y SE ESTRECHA DONDE IMPORTA ─────────
+    // Antes: si había UN solo ejemplo en rango, ése salía siempre. Eso
+    // hacía que `visita` en corto enseñara el mismo de sus nueve en cada
+    // mensaje, y de ahí los mensajes que ciclaban entre dos o tres formas.
+    //
+    // Ahora la longitud es preferencia, no puerta: cuando el grupo en
+    // rango no llega a MIN_VARIEDAD_EJEMPLO_IA se abre por distancia
+    // hasta juntarlo. Así que esta invariante ya no puede exigir "todos
+    // en rango" a secas — pero NO se afloja, se parte en dos:
+    //
+    //   · grupo en rango con variedad suficiente → sigue siendo estricta:
+    //     ni uno solo puede salir fuera de rango
+    //   · grupo en rango escaso → se permite abrir, pero SOLO hasta la
+    //     distancia mínima que hace falta para llegar al mínimo. Un
+    //     ejemplo más lejos que eso sigue siendo un fallo
+    //
+    // Eso conserva el diente original —pedir 8 a 12 y enseñar uno de 4 con
+    // otros en rango disponibles— y añade uno nuevo: abrir más de lo justo.
+    const dist = t => { const n = lineas(t); return n < min ? min - n : (n > max ? n - max : 0); };
+    const enRango = pool.filter(t => dist(t) === 0);
+    if (enRango.length >= N.MIN_VARIEDAD_EJEMPLO_IA) {
+      const fuera = [...vistos].filter(t => dist(t) > 0);
+      if (fuera.length)
+        mal('banda/' + etq, 'hay ' + enRango.length + ' ejemplos en rango y aun así devuelve de ' +
+          fuera.map(lineas).join(',') + ' líneas para ' + min + '-' + max);
+      else
+        console.log('  ✓ ' + etq + ' — ' + vistos.size + ' de ' + pool.length + ' ejemplos, todos en rango');
+      continue;
+    }
+    // Grupo escaso: la distancia de corte es la del que hace el número
+    // mínimo al ordenar por cercanía. Salirse de ahí es abrir de más.
+    const orden = [...pool].sort((a, b) => dist(a) - dist(b));
+    const tope = dist(orden[Math.min(N.MIN_VARIEDAD_EJEMPLO_IA, orden.length) - 1]);
+    const lejos = [...vistos].filter(t => dist(t) > tope);
+    if (lejos.length)
+      mal('banda/' + etq, 'solo ' + enRango.length + ' en rango, pero abre más de lo justo: ' +
+        'devuelve de ' + lejos.map(lineas).join(',') + ' líneas para ' + min + '-' + max +
+        ' (tope permitido: distancia ' + tope + ')');
+    else if (vistos.size < Math.min(N.MIN_VARIEDAD_EJEMPLO_IA, pool.length))
+      mal('banda/' + etq, 'sortea entre ' + vistos.size + ', por debajo del mínimo de variedad');
     else
-      console.log('  ✓ ' + etq + ' — ' + vistos.size + ' de ' + pool.length + ' ejemplos, todos en rango');
+      console.log('  ✓ ' + etq + ' — solo ' + enRango.length + ' en rango; abre a distancia ' +
+        tope + ' y sortea entre ' + vistos.size);
   }
 }
 

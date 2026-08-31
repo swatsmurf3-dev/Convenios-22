@@ -686,7 +686,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 29-ago-XX · v310 · la oferta llega a Directos y no se arrastra entre clientes';
+const BUILD_IA = 'build 30-ago · v312 · fuera el chip del objetivo (no llegaba al prompt)';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -851,7 +851,11 @@ function renderPanelV2(){
   ];
   cont.innerHTML =
     _v2Lbl('¿Qué está pasando?')+`<div style="display:flex;flex-wrap:wrap;gap:6px">${_v2ChipRow(SITUACIONES_V2.map(x=>({v:x.v,l:x.l})),'situacion',V2.situacion)}</div>`+
-    _v2Lbl('¿Qué buscas con este mensaje?')+`<div style="display:flex;flex-wrap:wrap;gap:6px">${_v2ChipRow(_v2ObjetivosDisponibles().map(x=>({v:x.v,l:x.l})),'objetivo',_v2ObjetivoEf())}</div>`+
+    // v312: la fila del OBJETIVO se retiró. No llegaba al prompt por
+    // ningún camino vivo: `cierreInstr` es inalcanzable tras el sorteo de
+    // peticiones, y `solInstr` solo se lee con variante:'v2', que ninguna
+    // pantalla manda. `_v2ObjetivosDisponibles` y `_v2ObjetivoEf` se
+    // conservan: los usa el aviso de veto de más abajo.
     _v2Lbl('Presión')+`<div style="display:flex;flex-wrap:wrap;gap:6px">${_v2ChipRow(PRESIONES_V2.map(x=>({v:x.v,l:x.l})),'presion',V2.presion)}</div>`+
     _v2Lbl('Extensión')+`<div style="display:flex;flex-wrap:wrap;gap:6px">${_v2ChipRow(EXTENSIONES_V2.map(x=>({v:x.v,l:x.l})),'extension',V2.extension)}</div>`+
     _v2Lbl('Cifras — ¿de dónde salen?')+`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">${_v2ChipRow(fuentes,'fuente',V2.fuente)}</div>`+

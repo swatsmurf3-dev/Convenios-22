@@ -525,6 +525,33 @@ function _medirEjemploIA(t){
   return t.trim().split('\n').filter(l=>l.trim()).length;
 }
 
+// ── EL POOL DE LARGO ERA DE TRES, Y TRES NO ALCANZA ──────────────────
+// `EJEMPLOS_FEWSHOT_LARGOS_IA` trae tres variantes por situación. Con el
+// piso de variedad en cuatro, la extensión detallada seguía ciclando
+// entre esas tres por más que el sorteo funcionara: no había de dónde
+// sacar la cuarta.
+//
+// Se UNEN los dos grupos en vez de elegir uno. El filtro por distancia
+// prefiere igual los largos —caen dentro del rango pedido— y solo baja al
+// grupo normal cuando hacen falta candidatos para llegar al mínimo. Los
+// que alcanza de ahí son los de 7 párrafos, que el propio código ya
+// consideraba dentro del margen (min-1 .. max+2 para 8–12 es 7 a 14).
+//
+// La alternativa era escribir más ejemplos largos. Vale la pena hacerlo,
+// pero es texto que sale firmado como Banco Azteca: se escribe con Angel
+// mirando el registro, no de madrugada dentro de un arreglo de sorteo.
+export function poolEjemplosIA(etapaValor, largo){
+  const normal = EJEMPLOS_FEWSHOT_IA[etapaValor] || EJEMPLOS_FEWSHOT_IA.seguimiento;
+  const largos = largo && EJEMPLOS_FEWSHOT_LARGOS_IA[etapaValor];
+  return largos ? [...largos, ...normal] : normal;
+}
+
+// Mínimo de candidatos entre los que sortear un ejemplo. Por debajo de
+// cuatro el sorteo es un adorno: con dos, el cliente de al lado recibe la
+// misma forma de mensaje una vez de cada dos.
+export const MIN_VARIEDAD_EJEMPLO_IA = 4;
+const _sortearEjemploIA = a => a[Math.floor(Math.random()*a.length)].t;
+
 export function elegirEjemploPorLongitudIA(pool, extensionInstr){
   if(!pool || !pool.length) return '';
   const m = String(extensionInstr||'').match(/(\d+)\s*a\s*(\d+)\s*l[ií]nea/i);
@@ -548,29 +575,38 @@ export function elegirEjemploPorLongitudIA(pool, extensionInstr){
   // diez veces. Ahora primero se busca lo que cae EXACTO en el rango, y
   // solo si no hay nada se abre el margen.
   const exacto = conLineas.filter(x => x.n >= min && x.n <= max);
-  if(exacto.length) return exacto[Math.floor(Math.random()*exacto.length)].t;
+  if(exacto.length >= MIN_VARIEDAD_EJEMPLO_IA) return _sortearEjemploIA(exacto);
   const dentro = conLineas.filter(x => x.n >= min-1 && x.n <= max+2);
-  if(dentro.length) return dentro[Math.floor(Math.random()*dentro.length)].t;
+  if(dentro.length >= MIN_VARIEDAD_EJEMPLO_IA) return _sortearEjemploIA(dentro);
 
-  // ── EL RESPALDO DEVOLVÍA UN ELEMENTO FIJO ─────────────────────────
-  // sort(...)[0] con un grupo donde TODOS miden lo mismo devuelve siempre
-  // el primero: el sorteo deja de sortear. No es hipotético — le pasaba a
-  // la NOTIFICACIÓN FORMAL en todos sus mensajes.
+  // ── TERCERA VEZ QUE ESTE SORTEO DEJA DE SORTEAR ───────────────────
+  // Las dos notas de arriba cuentan las dos primeras. Ésta es la tercera
+  // y por eso el arreglo ya no es puntual.
   //
-  // Un documento solo lleva línea en blanco después de "Presente." y antes
-  // de "Atentamente", así que los seis cuentan 4 párrafos por más que su
-  // cuerpo vaya de 3 a 5 renglones. Y como la notificación declara
-  // extensionMin:'largo', SIEMPRE pide de 8 a 12: ni el filtro exacto ni el
-  // de margen encuentran nada, cae aquí, y aquí salía siempre el mismo.
-  // Cinco de los seis ejemplos eran inalcanzables.
+  // El fallo no era el desempate: era que `exacto` MANDABA aunque
+  // trajera un solo elemento. Con `visita` en extensión corta —pool de
+  // nueve, un único ejemplo de 3 párrafos y el resto de 4 a 7— el filtro
+  // exacto devolvía ESE uno, siempre, y los otros ocho no se veían nunca.
   //
-  // Se sortea entre los que EMPATAN a la distancia mínima. Cuando de verdad
-  // hay uno solo más cercano, se comporta igual que antes.
-  const centro = (min+max)/2;
-  const dist = x => Math.abs(x.n - centro);
-  const menor = Math.min(...conLineas.map(dist));
-  const empatados = conLineas.filter(x => dist(x) === menor);
-  return empatados[Math.floor(Math.random()*empatados.length)].t;
+  // Medido sobre las ocho combinaciones que la app puede pedir:
+  //   33 de 57 ejemplos escritos eran INALCANZABLES (58%)
+  //   seis combinaciones sorteaban entre 1 o 2
+  // Que es exactamente el síntoma: los mensajes ciclan entre dos o tres
+  // formas por más que roten el ángulo y las palancas.
+  //
+  // LA LONGITUD PASA DE PUERTA A PREFERENCIA. Se sigue prefiriendo lo que
+  // cae en el rango, pero un grupo que no llega al mínimo de variedad no
+  // puede cerrar la puerta: se abre al margen, y si tampoco alcanza, se
+  // abre por distancia hasta juntar el mínimo. Un ejemplo un párrafo más
+  // largo empuja poco —la longitud la manda [EL ENCARGO], no el ejemplo—;
+  // un pool de uno la clava del todo.
+  const dist = x => x.n < min ? (min - x.n) : (x.n > max ? (x.n - max) : 0);
+  const ordenados = [...conLineas].sort((a,b) => dist(a) - dist(b));
+  const corte = dist(ordenados[Math.min(MIN_VARIEDAD_EJEMPLO_IA, ordenados.length) - 1]);
+  // Se incluyen TODOS los que empatan en la distancia de corte: cortar en
+  // seco por posición vuelve a hacer que el orden del array decida, que es
+  // la forma que tomó este mismo fallo la primera vez.
+  return _sortearEjemploIA(ordenados.filter(x => dist(x) <= corte));
 }
 
 /**
@@ -591,9 +627,7 @@ export function elegirEjemploPorLongitudIA(pool, extensionInstr){
  * que se le enseña, el modelo copia lo que se le enseña.
  */
 export function obtenerEjemploFewShotIA(etapaValor, largo, extensionInstr){
-  const variantes = (largo && EJEMPLOS_FEWSHOT_LARGOS_IA[etapaValor])
-    ? EJEMPLOS_FEWSHOT_LARGOS_IA[etapaValor]
-    : (EJEMPLOS_FEWSHOT_IA[etapaValor] || EJEMPLOS_FEWSHOT_IA.seguimiento);
+  const variantes = poolEjemplosIA(etapaValor, largo);
   const ejemplo = extensionInstr
     ? elegirEjemploPorLongitudIA(variantes, extensionInstr)
     : variantes[Math.floor(Math.random()*variantes.length)];
@@ -1580,11 +1614,11 @@ export function construirSystemPromptV2IA(ctx){
       { montoAutorizado: hayOferta });
 
   const esNotifSinCifra = (etapaObj.v === 'notificacion') && !incluirMonto;
-  const poolEj = esNotifSinCifra
-    ? EJEMPLOS_NOTIF_SIN_MONTO_IA
-    : ((esLargoEf && EJEMPLOS_FEWSHOT_LARGOS_IA[etapaObj.v])
-        ? EJEMPLOS_FEWSHOT_LARGOS_IA[etapaObj.v]
-        : (EJEMPLOS_FEWSHOT_IA[etapaObj.v] || EJEMPLOS_FEWSHOT_IA.seguimiento));
+  // El pool sin cifra NO se une con nada: sus tres ejemplos existen justo
+  // para no enseñar un monto, y unirlos con los normales reintroduciría el
+  // fallo que ese pool vino a cerrar. Se queda en tres a propósito.
+  const poolEj = esNotifSinCifra ? EJEMPLOS_NOTIF_SIN_MONTO_IA
+                                 : poolEjemplosIA(etapaObj.v, esLargoEf);
   let ejemplo = elegirEjemploPorLongitudIA(poolEj, extensionInstr);
   // ── EL EJEMPLO CONTRADECÍA LA INSTRUCCIÓN SIN CUENTA ──────────────
   // Con un cliente sin número de cuenta el prompt dice "NO tienes su
@@ -1683,10 +1717,25 @@ ${leyMonto}
   const anguloFrase = String(angulo).replace(/^Apóyate sobre todo en\s*/i, '');
   const cierreEstiloFrase = String(estiloCierre).replace(/^formula el cierre\s*/i, '');
   // ── LA PETICIÓN, SORTEADA ─────────────────────────────────────────
-  // cierreInstr viene del OBJETIVO, y objetivos hay dos: dos textos de
-  // cierre para toda la app. El del objetivo sigue mandando en QUÉ se
-  // persigue; el pool decide CÓMO se pide, que es lo que se notaba
-  // calcado. En el documento no entra: su cierre es de otro registro.
+  // El pool decide CÓMO se pide, que es lo que se notaba calcado. En el
+  // documento no entra: su cierre es de otro registro.
+  //
+  // OJO CON ESTA LÍNEA: `cierreInstr` ES INALCANZABLE, NO UN RESPALDO
+  // QUE A VECES ENTRA. Aquí decía que el objetivo «sigue mandando en QUÉ
+  // se persigue». No manda: `obtenerPeticionIA` sortea de pools que son
+  // constantes no vacías, así que nunca devuelve algo falso —160 000
+  // tiradas, cero vacías— y el `||` no cae nunca al segundo operando.
+  //
+  // Lo que eso significaba en pantalla: el chip «Qué quieres lograr»
+  // (Que pague hoy / Que acepte una salida) no cambiaba UN SOLO RENGLÓN
+  // del prompt. Medido con el azar congelado sobre 270 pares — las tres
+  // situaciones × tres presiones × tres extensiones × ficha y libre —:
+  // cero diferencia. El chip se retiró en v312.
+  //
+  // Se deja el parámetro como red por si algún día un pool queda vacío,
+  // pero NO se puede razonar sobre él como si el objetivo llegara al
+  // cierre. Si vuelve a hacer falta que el objetivo mande, hay que darle
+  // su propio pool de peticiones, no revivir este `||`.
   const peticion = obtenerPeticionIA(!!etapaObj.noAfirma, esDocumento, hayOferta);
   const cierreObj = String((peticion || cierreInstr) || 'la última línea antes de la firma es una petición concreta y fácil de responder.')
     .replace(' Un mensaje que no pide respuesta no cobra.', '').trim().replace(/\.$/, '');
