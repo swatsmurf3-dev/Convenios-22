@@ -51,9 +51,16 @@ class HoyAdapter(
         private const val TIPO_BARRA = 6
         private const val TIPO_CLIENTE = 7
         private const val TIPO_PANAL = 8
+        private const val TIPO_PANAL_ZONAS = 9
 
         /** Columnas del tablero de zonas. Ver spanDe() y HoySheet.kt. */
         const val COLUMNAS = 3
+
+        /**
+         * Caracteres que caben en el nombre de una celda del panal.
+         * Salen de medir: 62dp de ancho útil a 11sp. Ver nombreCortoDe().
+         */
+        private const val LARGO_CELDA = 11
 
         /**
          * Cómo se ve el segundo nivel: en panal de hexágonos, o en
@@ -68,6 +75,26 @@ class HoyAdapter(
          * recompilar devuelve el otro. No hay que revertir nada.
          */
         private const val MODO_PANAL = true
+
+        /**
+         * PRIMER NIVEL: panal de zonas, o mosaicos a 3 columnas.
+         *
+         * Mismo criterio que MODO_PANAL, un nivel arriba. Con 21 zonas
+         * la rejilla de mosaicos son siete renglones de tarjeta —tres
+         * pantallas de desplazamiento para ver el día completo—, y el
+         * gestor necesita el día completo de un vistazo para decidir por
+         * dónde empieza. La teselación mete las 21 en seis renglones de
+         * 442dp y cabe entera.
+         *
+         * Lo que se pierde al cambiar: los puntos de estado por cliente
+         * y el resumen en dinero de cada zona. Lo que se gana: verlas
+         * todas sin desplazar, y el tamaño de cada hexágono diciendo
+         * cuántos clientes tiene antes de leer una cifra.
+         *
+         * Los dos caminos siguen COMPLETOS: poner esto en false devuelve
+         * los mosaicos con su huella de puntos, sin revertir nada.
+         */
+        private const val MODO_PANAL_ZONAS = true
 
         /**
          * INTERRUPTOR DE EMERGENCIA. En true, Hoy abre con el tablero
@@ -116,6 +143,15 @@ class HoyAdapter(
 
         /** Panal completo de una zona — todas sus celdas en una fila. */
         data class Panal(val clientes: List<JSONObject>) : Fila()
+
+        /**
+         * Panal completo de ZONAS — primer nivel, todas en una fila.
+         *
+         * Viaja como una sola fila igual que el de clientes: con 21
+         * celdas el reciclado celda por celda no compra nada, y en
+         * cambio permite que PanalLayout tesele el conjunto entero.
+         */
+        data class PanalZonas(val zonas: List<ZonaPanalBinder.Zona>) : Fila()
     }
 
     private var secciones: JSONArray = JSONArray()
@@ -145,6 +181,20 @@ class HoyAdapter(
      * la misma y no aparece de golpe en otra.
      */
     private var zonaAbierta: String? = null
+
+    /**
+     * Se acaba de tocar una zona en el panal.
+     *
+     * Dura un solo enlace: la fila del panal de clientes la lee, hace
+     * crecer el panal desde dentro —el acercamiento de Material por el
+     * eje Z— y la apaga. Sin esto, el segundo nivel aparecería de golpe
+     * y se leería como otra pantalla cualquiera en vez de como el
+     * interior de la celda que se tocó.
+     *
+     * No se anima al volver ni en los repintados de Firebase: solo
+     * cuando el gestor entró él mismo.
+     */
+    private var acabaDeEntrar = false
 
     fun aplicar(seccionesJson: JSONArray, vacioJson: JSONObject?, mas: String) {
         secciones = seccionesJson
@@ -255,7 +305,117 @@ class HoyAdapter(
                 }
             }
         }
-        filas.addAll(vistas.values)
+
+        if (MODO_PANAL_ZONAS && vistas.isNotEmpty()) {
+            // La FUSIÓN de zonas entre secciones ya está hecha arriba:
+            // el panal se arma sobre el mismo mapa que alimentaba los
+            // mosaicos, así que una zona con pendientes y con vencidos
+            // sigue siendo UNA celda y no dos.
+            filas.add(Fila.PanalZonas(vistas.values.map { aZonaDePanal(it) }))
+        } else {
+            filas.addAll(vistas.values)
+        }
+    }
+
+    /**
+     * Del mosaico al hexágono. Traduce lo que ya venía resuelto de JS a
+     * lo que el panal necesita — no calcula nada nuevo, solo elige qué
+     * cabe en 84dp.
+     */
+    private fun aZonaDePanal(t: Fila.Tile): ZonaPanalBinder.Zona =
+        ZonaPanalBinder.Zona(
+            id = t.clave,
+            nombre = t.nombre,
+            nombreCorto = nombreCortoDe(t.nombre),
+            clientes = if (t.total > 0) t.total else t.estados.size,
+            estado = estadoDeZona(t)
+        )
+
+    /**
+     * EL ESTADO DOMINANTE DE UNA ZONA, en este orden:
+     *
+     *   1. Nada pendiente        → al día (verde, atenuada)
+     *   2. Queda algún vencido   → vencido (rojo)
+     *   3. Ya se cobró algo      → pendiente (ámbar: empezada)
+     *   4. Nada tocada todavía   → sin visitar (gris)
+     *
+     * El orden importa y no es arbitrario: una zona donde ya se cobró
+     * TODO —vencidos incluidos— es una zona terminada, no una zona
+     * roja. Y una zona sin tocar se distingue de una a medias porque a
+     * media mañana esa es justo la pregunta: ¿por dónde no he pasado?
+     *
+     * Kotlin no decide aquí quién está vencido: eso ya viene en el
+     * `estado` de cada boleto, calculado en JS. Esto solo resume.
+     */
+    private fun estadoDeZona(t: Fila.Tile): ZonaPanalBinder.Estado {
+        if (t.pendientes <= 0) return ZonaPanalBinder.Estado.AL_DIA
+
+        var vencidos = 0
+        var cobrados = 0
+        for (e in t.estados) {
+            if (e == "vencido") vencidos++
+            if (e == "cobrado") cobrados++
+        }
+
+        return when {
+            vencidos > 0 -> ZonaPanalBinder.Estado.VENCIDO
+            cobrados > 0 -> ZonaPanalBinder.Estado.PENDIENTE
+            else -> ZonaPanalBinder.Estado.SIN_VER
+        }
+    }
+
+    /**
+     * EL NOMBRE CORTO DE LA ZONA — el pendiente que dejó la entrega.
+     *
+     * El ancho útil del hexágono son 62dp: a 11sp caben unos diez
+     * caracteres, y dejar que el recorte decida convierte "Tierra
+     * Blanca" en "Tierra B…", que no identifica nada.
+     *
+     * Se resuelve aquí y no en los datos a propósito: las zonas las
+     * escribe el gestor a mano en Ajustes, y pedirle que además teclee
+     * una versión corta de cada una es trabajo que la app puede hacer
+     * sola. Si algún día conviene elegirlo a mano, este método es el
+     * único sitio que hay que cambiar.
+     *
+     * Tres pasos, en orden:
+     *   1. Fuera el tipo de asentamiento —Col., Fracc., U.H.— que se
+     *      repite en media cartera y no distingue una zona de otra.
+     *   2. Fuera los enlaces —de, del, la, los— que gastan letras.
+     *   3. Si sigue sin caber, las palabras de en medio se quedan en su
+     *      inicial: "Tierra Blanca" → "T. Blanca". Se conserva la
+     *      ÚLTIMA palabra entera, que es la que nombra el lugar.
+     *
+     * El nombre completo no se pierde: va en la barra al entrar.
+     */
+    private fun nombreCortoDe(nombre: String): String {
+        val limpio = nombre.trim()
+        if (limpio.isEmpty()) return "Sin zona"
+        if (limpio.length <= LARGO_CELDA) return limpio
+
+        val tipos = setOf(
+            "col", "col.", "colonia", "fracc", "fracc.", "fraccionamiento",
+            "u.h.", "uh", "unidad", "habitacional", "res.", "residencial",
+            "barrio", "ampl.", "ampliacion", "ampliación", "priv.", "privada"
+        )
+        val enlaces = setOf("de", "del", "la", "las", "el", "los", "y")
+
+        var palabras = limpio.split(Regex("\\s+"))
+            .filter { it.lowercase() !in tipos }
+        if (palabras.isEmpty()) palabras = limpio.split(Regex("\\s+"))
+
+        val sinEnlaces = palabras.filter { it.lowercase() !in enlaces }
+        if (sinEnlaces.isNotEmpty()) palabras = sinEnlaces
+
+        val unidas = palabras.joinToString(" ")
+        if (unidas.length <= LARGO_CELDA) return unidas
+        if (palabras.size == 1) return unidas.take(LARGO_CELDA)
+
+        // Iniciales para todas menos la última.
+        val abreviado = palabras.dropLast(1)
+            .joinToString(" ") { it.take(1).uppercase() + "." } +
+            " " + palabras.last()
+        return if (abreviado.length <= LARGO_CELDA) abreviado
+        else abreviado.take(LARGO_CELDA)
     }
 
     /** NIVEL 2 — barra de regreso y los clientes de una sola zona. */
@@ -346,6 +506,7 @@ class HoyAdapter(
         is Fila.Barra -> TIPO_BARRA
         is Fila.Cliente -> TIPO_CLIENTE
         is Fila.Panal -> TIPO_PANAL
+        is Fila.PanalZonas -> TIPO_PANAL_ZONAS
     }
 
     // ── ViewHolders ───────────────────────────────────────────────
@@ -417,6 +578,11 @@ class HoyAdapter(
         val panal: PanalLayout = v as PanalLayout
     }
 
+    /** El panal del primer nivel. Mismo PanalLayout, otra celda. */
+    class VhPanalZonas(v: View) : RecyclerView.ViewHolder(v) {
+        val panal: PanalLayout = v as PanalLayout
+    }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inf = LayoutInflater.from(parent.context)
         return when (viewType) {
@@ -428,6 +594,9 @@ class HoyAdapter(
             TIPO_BARRA -> VhBarra(inf.inflate(R.layout.hy_barra_zona, parent, false))
             TIPO_CLIENTE -> VhCliente(inf.inflate(R.layout.hy_fila_cliente, parent, false))
             TIPO_PANAL -> VhPanal(inf.inflate(R.layout.hy_fila_panal, parent, false))
+            TIPO_PANAL_ZONAS -> VhPanalZonas(
+                inf.inflate(R.layout.hy_fila_panal_zonas, parent, false)
+            )
             else -> VhBoleto(inf.inflate(R.layout.hy_fila_boleto, parent, false))
         }
     }
@@ -538,6 +707,15 @@ class HoyAdapter(
                 val h = holder as VhPanal
                 val p = h.panal
                 val inf = LayoutInflater.from(ctx)
+
+                // EL ACERCAMIENTO. Las celdas de zona y de cliente miden
+                // lo mismo (84x94dp), así que el panal que entra nace un
+                // poco chico y crece: se lee como el interior de la
+                // celda tocada. Solo en la entrada — ver acabaDeEntrar.
+                if (acabaDeEntrar) {
+                    acabaDeEntrar = false
+                    ZonaPanalBinder.crecerHacia(entra = p)
+                }
 
                 // Se reutilizan las celdas que ya estén puestas y solo
                 // se crean o quitan las que falten o sobren. Sin esto,
@@ -737,6 +915,21 @@ class HoyAdapter(
 
                 h.raiz.setOnClickListener {
                     zonaAbierta = fila.clave
+                    reconstruir()
+                }
+            }
+
+            is Fila.PanalZonas -> {
+                val h = holder as VhPanalZonas
+                ZonaPanalBinder.llenar(h.panal, fila.zonas) { zona ->
+                    // Entrar es cambiar de nivel: se guarda la CLAVE de
+                    // la zona y se reconstruye la lista plana. La
+                    // animación de acercamiento la dispara la fila del
+                    // panal de clientes al enlazarse, con la marca de
+                    // abajo — aquí no hay dos vistas vivas a la vez que
+                    // animar, porque el nivel anterior deja de existir.
+                    zonaAbierta = zona.id
+                    acabaDeEntrar = true
                     reconstruir()
                 }
             }

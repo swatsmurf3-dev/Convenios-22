@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  CELDA DEL PANAL — una zona.
+
+  Gemela de hy_celda_panal.xml, que es la celda de un cliente. Misma
+  silueta, mismo tamaño, misma estructura de tres renglones: la única
+  diferencia es lo que dice. Eso es deliberado — al entrar a una zona el
+  panal de zonas se convierte en el panal de clientes, y si las celdas
+  no midieran igual la transición se vería como un salto y no como un
+  acercamiento.
+
+  La silueta hexagonal la pone HexDrawable como fondo desde Kotlin
+  (ver ZonaPanalBinder). Aquí no hay nada exótico, y por eso el texto
+  conserva la tipografía real, el recorte con puntos suspensivos, el
+  TalkBack y la onda de pulsación.
+
+  ══════════════════════════════════════════════════════════════════
+  EL ANCHO ÚTIL SON 62dp
+  ══════════════════════════════════════════════════════════════════
+  El hexágono mide 84dp, pero a la altura del texto los costados ya se
+  están cerrando. A 11sp caben unos diez caracteres, así que los
+  nombres largos se recortan: "Tierra Blanca" sale "Tierra B…".
+
+  Conviene guardar en los datos un nombre corto de zona además del
+  completo, en vez de dejar que el recorte decida. El nombre entero va
+  en la barra superior al entrar.
+
+  El relleno horizontal de 8dp no es estético: sin él el texto se
+  saldría por los cortes diagonales de las esquinas.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/hyZonaHexRaiz"
+    android:layout_width="84dp"
+    android:layout_height="94dp"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:paddingHorizontal="8dp"
+    android:clickable="true"
+    android:focusable="true">
+
+    <TextView
+        android:id="@+id/hyZonaHexNombre"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textAppearance="@style/TextAppearance.ConvAU.TitleSmall"
+        android:textSize="11sp"
+        android:textColor="@color/cau_on_surface"
+        android:gravity="center"
+        android:maxLines="1"
+        android:ellipsize="end"
+        tools:text="Vergel" />
+
+    <TextView
+        android:id="@+id/hyZonaHexCuenta"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="1dp"
+        android:textAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
+        android:textSize="20sp"
+        android:textColor="@color/cau_primary"
+        android:maxLines="1"
+        android:includeFontPadding="false"
+        android:fontFeatureSettings="tnum"
+        tools:text="7" />
+
+    <TextView
+        android:id="@+id/hyZonaHexPie"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+        android:textSize="8sp"
+        android:textColor="@color/cau_on_surface_muted"
+        android:gravity="center"
+        android:maxLines="1"
+        android:ellipsize="end"
+        tools:text="clientes" />
+</LinearLayout>

@@ -7070,6 +7070,12 @@ function _hoyContratoNativo(){
     fechaCompleta: `${ahora.getDate()} de ${MESES_ES[ahora.getMonth()]} de ${ahora.getFullYear()}`,
     cobrados: cobrados.length,
     pendientes: porVisitar,
+    // VENCIDOS APARTE. La barra del día los enseña como cuarta cifra:
+    // van dentro de `pendientes` —hay que ir a verlos igual— pero
+    // saber CUÁNTOS de los que faltan ya se pasaron de fecha es lo que
+    // decide por dónde empezar la ruta. Se cuenta aquí, con todos, no
+    // con los cinco que se mandan a la lista.
+    vencidos: vencidos.length,
     recaudadoTxt: fmt(recaudado),
     pct, aviso
   };

@@ -90,89 +90,95 @@
 
                      Iniciar ruta SÍ se fue del todo, aquí y en Kotlin.
                 -->
+                <!-- Qué día se está viendo. Va fuera de la barra: la
+                     barra son cifras del marcador, y esto es el rótulo
+                     de la pantalla. -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:baselineAligned="false"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginBottom="8dp">
+
+                    <TextView
+                        android:id="@+id/hyDiaNombre"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium"
+                        android:textColor="@color/cau_on_surface"
+                        android:textAllCaps="true"
+                        android:maxLines="1"
+                        tools:text="Miércoles" />
+
+                    <TextView
+                        android:id="@+id/hyFechaCompleta"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="7dp"
+                        android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+                        android:textColor="@color/cau_on_surface_muted"
+                        android:maxLines="1"
+                        android:ellipsize="end"
+                        tools:text="12 de agosto de 2026" />
+                </LinearLayout>
+
+                <!-- LA BARRA DEL DÍA. Cuatro cifras con su rótulo:
+                     cobrados, faltan, vencidos y recaudado. Sustituye al
+                     talón de boleto que estaba aquí, que decía tres de
+                     ellas apretadas en un renglón de 46dp y no decía los
+                     vencidos — que es la que decide a dónde ir primero.
+
+                     El margen del archivo se anula aquí: la barra trae
+                     18dp propios y este contenedor ya pone 16dp, así que
+                     sumados la dejaban más adentro que el buscador y que
+                     el aviso. Se alinea con ellos. -->
+                <include
+                    layout="@layout/hy_barra_dia"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="0dp" />
+
+                <!-- OCULTOS, PERO PRESENTES: HoySheet los enlaza por id
+                     al arrancar y un findViewById que devuelve null es
+                     un cierre inesperado en la calle, no un hueco en la
+                     pantalla. Mismo criterio que ya se usaba aquí.
+
+                     Los tres KPI viejos siguen recibiendo su valor: la
+                     barra de arriba es quien lo enseña ahora. La barra
+                     de avance se retira de la vista —el porcentaje ya se
+                     lee restando dos de las cuatro cifras— pero el id
+                     sigue vivo para no tocar el arranque. -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:background="@drawable/hy_bg_boleto"
-                    android:paddingHorizontal="14dp"
-                    android:paddingVertical="8dp">
+                    android:visibility="gone">
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
+                    <TextView
+                        android:id="@+id/hyKpiCobrados"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:baselineAligned="false">
+                        tools:text="7" />
 
-                        <TextView
-                            android:id="@+id/hyDiaNombre"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium"
-                            android:textColor="@color/cau_on_surface"
-                            android:textAllCaps="true"
-                            android:maxLines="1"
-                            tools:text="Miércoles" />
+                    <TextView
+                        android:id="@+id/hyKpiPendientes"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        tools:text="13" />
 
-                        <TextView
-                            android:id="@+id/hyFechaCompleta"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:layout_marginStart="7dp"
-                            android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
-                            android:textColor="@color/cau_on_surface_muted"
-                            android:maxLines="1"
-                            android:ellipsize="end"
-                            tools:text="12 de agosto de 2026" />
-
-                        <!-- Cobrados / pendientes / dinero, en línea.
-                             Los rótulos COBRADOS · PENDIENTES ·
-                             RECAUDADO HOY se fueron: el color y la
-                             posición ya los distinguen, y ocupaban un
-                             renglón entero para decir lo que el número
-                             dice solo. -->
-                        <TextView
-                            android:id="@+id/hyKpiCobrados"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium"
-                            android:textColor="@color/cau_exito"
-                            tools:text="7" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginHorizontal="2dp"
-                            android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
-                            android:textColor="@color/cau_on_surface_muted"
-                            android:text="/" />
-
-                        <TextView
-                            android:id="@+id/hyKpiPendientes"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium"
-                            android:textColor="@color/cau_primary"
-                            tools:text="13" />
-
-                        <TextView
-                            android:id="@+id/hyKpiRecaudado"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="10dp"
-                            android:textAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
-                            android:textColor="@color/cau_info"
-                            android:maxLines="1"
-                            tools:text="$2,940" />
-                    </LinearLayout>
+                    <TextView
+                        android:id="@+id/hyKpiRecaudado"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        tools:text="$2,940" />
 
                     <com.google.android.material.progressindicator.LinearProgressIndicator
                         android:id="@+id/hyProgreso"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="7dp"
                         app:trackThickness="4dp"
                         app:trackCornerRadius="2dp"
                         app:indicatorColor="@color/cau_exito"
@@ -180,13 +186,11 @@
                         android:max="100"
                         android:progress="0" />
 
-                    <!-- Ocultos, pero presentes: HoySheet los enlaza. -->
                     <LinearLayout
                         android:id="@+id/hyPerforacion"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:visibility="gone" />
+                        android:orientation="horizontal" />
                 </LinearLayout>
 
                 <!-- ── AVISO DE RETRASO (en línea, no Snackbar) ── -->

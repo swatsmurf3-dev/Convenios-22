@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hy_cobrados">Cobrados</string>
+    <string name="hy_faltan">Faltan</string>
+    <string name="hy_vencidos">Vencidos</string>
+    <string name="hy_recaudado">Recaudado</string>
+    <string name="hy_zonas">Zonas</string>
+    <string name="hy_clientes">clientes</string>
+
+    <!-- TalkBack. La celda es un hexágono con tres cifras sueltas; sin
+         esto el lector las canta como texto suelto y no se entiende que
+         son una sola zona en la que se puede entrar. -->
+    <string name="hy_zona_a11y">Zona %1$s, %2$d clientes, %3$s</string>
+    <string name="hy_zona_estado_al_dia">al día</string>
+    <string name="hy_zona_estado_pendiente">pendiente</string>
+    <string name="hy_zona_estado_vencido">con vencidos</string>
+    <string name="hy_zona_estado_sin_ver">sin visitar</string>
+</resources>

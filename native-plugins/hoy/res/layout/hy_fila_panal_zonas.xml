@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  CONTENEDOR DEL PANAL DE ZONAS.
+
+  Mismo PanalLayout que ya teselaba los clientes, ahora un nivel arriba.
+  Todo el panal viaja como UNA sola fila del RecyclerView de Hoy, igual
+  que el de clientes: con 21 celdas el reciclaje celda por celda no
+  compra nada.
+
+  LA CUENTA, para que quede escrito por qué caben las 21 sin desplazar:
+  en un teléfono de 412dp, menos 10dp de relleno por lado, quedan 392dp
+  útiles. Con celdas de 84dp y 3dp de aire el paso es 87dp, así que
+  PanalLayout calcula 4 columnas. La teselación alterna 4 y 3, de modo
+  que 21 zonas son 4+3+4+3+4+3 = seis renglones, y como el paso vertical
+  es 0.74 del alto, esos seis renglones miden 442dp en vez de 564dp.
+
+  Con la barra del día y la barra inferior, el total cabe en un teléfono
+  de 800dp de alto. Ese era el punto: 21 zonas de un vistazo, sin lista.
+-->
+<mx.controla.convau.PanalLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/hyPanalZonas"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:paddingHorizontal="10dp"
+    android:paddingTop="6dp"
+    android:paddingBottom="10dp" />

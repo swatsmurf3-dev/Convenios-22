@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Añadido a la paleta "Boleto Nocturno" — contenedor de atención.
+
+  colors_convau.xml ya tenía contenedor tonal para primario, secundario,
+  terciario y error, pero no para cau_atencion (#FFB020), que es el color
+  de "pendiente". Sin él, el panal de zonas tendría que inventar una
+  opacidad a mano para el estado más común de todos — justo lo que los
+  contenedores existen para evitar.
+
+  Mismo criterio que los otros cuatro: el tono de la marca, apagado,
+  pensado para ir de FONDO con su texto encima. Y tinta OSCURA sobre el
+  ámbar pleno, como ya hacía cau_on_atencion, porque la clara no pasa
+  4.5:1.
+-->
+<resources>
+    <color name="cau_atencion_container">#4A3311</color>
+    <color name="cau_on_atencion_container">#FFE2B0</color>
+</resources>

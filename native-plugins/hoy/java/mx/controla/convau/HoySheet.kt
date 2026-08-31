@@ -125,6 +125,16 @@ class HoySheet : AppCompatActivity() {
     private lateinit var kpiPendientes: android.widget.TextView
     private lateinit var kpiRecaudado: android.widget.TextView
     private lateinit var progreso: LinearProgressIndicator
+
+    // ── LA BARRA DEL DÍA ──────────────────────────────────────────
+    // Las cuatro cifras del marcador nuevo. Los tres KPI de arriba
+    // siguen enlazados y siguen recibiendo su valor aunque ya no se
+    // vean: quitar un id del layout es un cierre inesperado en el
+    // arranque, y eso no se descubre hasta que el APK está en la calle.
+    private lateinit var diaCobrados: android.widget.TextView
+    private lateinit var diaFaltan: android.widget.TextView
+    private lateinit var diaVencidos: android.widget.TextView
+    private lateinit var diaRecaudado: android.widget.TextView
     private lateinit var aviso: View
     private lateinit var avisoTexto: android.widget.TextView
 
@@ -155,6 +165,10 @@ class HoySheet : AppCompatActivity() {
         kpiPendientes = findViewById(R.id.hyKpiPendientes)
         kpiRecaudado = findViewById(R.id.hyKpiRecaudado)
         progreso = findViewById(R.id.hyProgreso)
+        diaCobrados = findViewById(R.id.hyDiaCobrados)
+        diaFaltan = findViewById(R.id.hyDiaFaltan)
+        diaVencidos = findViewById(R.id.hyDiaVencidos)
+        diaRecaudado = findViewById(R.id.hyDiaRecaudado)
         aviso = findViewById(R.id.hyAviso)
         avisoTexto = findViewById(R.id.hyAvisoTexto)
         sinConexion = findViewById(R.id.hySinConexion)
@@ -300,6 +314,16 @@ class HoySheet : AppCompatActivity() {
         kpiPendientes.text = cab.optInt("pendientes", 0).toString()
         kpiRecaudado.text = cab.optString("recaudadoTxt", "$0")
         progreso.setProgressCompat(cab.optInt("pct", 0), true)
+
+        // LA BARRA DEL DÍA. Las mismas cifras que los KPI, más los
+        // vencidos, que antes no cabían en el talón y son justo los que
+        // deciden por dónde empezar. `vencidos` lo manda JS ya contado
+        // —Kotlin no sabe quién está vencido— y si un contrato viejo no
+        // lo trae, sale 0 en vez de romper la pantalla.
+        diaCobrados.text = cab.optInt("cobrados", 0).toString()
+        diaFaltan.text = cab.optInt("pendientes", 0).toString()
+        diaVencidos.text = cab.optInt("vencidos", 0).toString()
+        diaRecaudado.text = cab.optString("recaudadoTxt", "$0")
 
         val txtAviso = cab.optString("aviso", "")
         if (txtAviso.isBlank()) {

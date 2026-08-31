@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  BARRA DEL DÍA — el marcador.
+
+  Cuatro cifras en un renglón: cobrados, faltan, vencidos y recaudado.
+  Sustituye al talón del boleto en la cabecera de Hoy.
+
+  ══════════════════════════════════════════════════════════════════
+  POR QUÉ NO LLEVA BORDE
+  ══════════════════════════════════════════════════════════════════
+  Antes era una tarjeta con un stroke de 1dp. Un contorno de un píxel
+  alrededor de todo es un hábito de web: en Material 3 una superficie no
+  se delimita dibujando su borde, se separa SUBIENDO DE TONO. Así que
+  esta barra se apoya en cau_surface_container_high (#1F2422), que ya
+  está dos escalones por encima del fondo, y la sombra la da la
+  elevación real del sistema.
+
+  El color va con número y etiqueta en los cuatro casos, nunca solo:
+  regla dura de la paleta.
+-->
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/hyBarraDia"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="18dp"
+    app:cardBackgroundColor="@color/cau_surface_container_high"
+    app:cardCornerRadius="22dp"
+    app:cardElevation="6dp"
+    app:strokeWidth="0dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="17dp"
+        android:paddingVertical="14dp">
+
+        <!-- COBRADOS -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/hyDiaCobrados"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
+                android:textSize="30sp"
+                android:textColor="@color/cau_exito"
+                android:includeFontPadding="false"
+                android:fontFeatureSettings="tnum"
+                tools:text="10" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+                android:textSize="9sp"
+                android:textAllCaps="true"
+                android:letterSpacing="0.12"
+                android:textColor="@color/cau_on_surface_muted"
+                android:text="@string/hy_cobrados" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="30dp"
+            android:layout_marginHorizontal="16dp"
+            android:background="@color/cau_outline" />
+
+        <!-- FALTAN -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/hyDiaFaltan"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
+                android:textSize="30sp"
+                android:textColor="@color/cau_primary"
+                android:includeFontPadding="false"
+                android:fontFeatureSettings="tnum"
+                tools:text="7" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+                android:textSize="9sp"
+                android:textAllCaps="true"
+                android:letterSpacing="0.12"
+                android:textColor="@color/cau_on_surface_muted"
+                android:text="@string/hy_faltan" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="30dp"
+            android:layout_marginHorizontal="16dp"
+            android:background="@color/cau_outline" />
+
+        <!-- VENCIDOS -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/hyDiaVencidos"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
+                android:textSize="30sp"
+                android:textColor="@color/cau_peligro"
+                android:includeFontPadding="false"
+                android:fontFeatureSettings="tnum"
+                tools:text="6" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+                android:textSize="9sp"
+                android:textAllCaps="true"
+                android:letterSpacing="0.12"
+                android:textColor="@color/cau_on_surface_muted"
+                android:text="@string/hy_vencidos" />
+        </LinearLayout>
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <!-- RECAUDADO -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:gravity="end">
+
+            <TextView
+                android:id="@+id/hyDiaRecaudado"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
+                android:textSize="23sp"
+                android:textColor="@color/cau_on_surface"
+                android:includeFontPadding="false"
+                android:fontFeatureSettings="tnum"
+                tools:text="$18,450" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
+                android:textSize="9sp"
+                android:textAllCaps="true"
+                android:letterSpacing="0.12"
+                android:textColor="@color/cau_on_surface_muted"
+                android:text="@string/hy_recaudado" />
+        </LinearLayout>
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>
