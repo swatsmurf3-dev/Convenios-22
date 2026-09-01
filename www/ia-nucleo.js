@@ -364,7 +364,19 @@ export const EJEMPLOS_FEWSHOT_IA = {
     `"Buenas, Kenia Judith Ruvalcaba Hernández. Le escribe Ubaldo, de Controla Mx, encargado de su cuenta con Banco Azteca.\n\nLa ando buscando hoy. Dígame a qué hora le queda y ahí caigo."`,
     `"Jorge Alberto Yáñez Espinoza, buenas tardes. Soy Ubaldo, de Controla Mx, de su cuenta con Banco Azteca.\n\nHoy tengo su rumbo. ¿Está en su domicilio más tarde?"`,
     `"Buen día, Rafael Contreras González. Soy Ubaldo, de Controla Mx, gestor de su cuenta con Banco Azteca.\n\nAndo cerca. Si hoy no le queda, dígame qué día lo vemos."`,
-    `"Kenia Judith Ruvalcaba Hernández, le saluda Ubaldo, de Controla Mx, de su cuenta con Banco Azteca.\n\nPaso hoy por su calle. ¿Le queda bien hoy, o le caigo otro día?"`
+    `"Kenia Judith Ruvalcaba Hernández, le saluda Ubaldo, de Controla Mx, de su cuenta con Banco Azteca.\n\nPaso hoy por su calle. ¿Le queda bien hoy, o le caigo otro día?"`,
+    // ── LOS TRES ARRANQUES QUE EL POOL PEDÍA Y NADIE ENSEÑABA (v317) ──
+    // Los ocho de arriba abren por saludo o por nombre. Las aperturas
+    // piden además abrir por pregunta, por presentación y por el motivo
+    // de campo — el 57% de los sorteos. Sin ejemplo del que copiar, el
+    // modelo caía al registro por defecto, que es el de una carta de
+    // banco. Ver herramientas/arranques-huerfanos.mjs.
+    //
+    // Son los más cortos del pool a propósito: los de Romero, el gestor
+    // con mejor cobranza de la plaza, miden 9 y 17 palabras.
+    `"¿Lo encuentro hoy en su domicilio, Rafael Contreras González? Soy Ubaldo, de Controla Mx, gestor de su cuenta con Banco Azteca.\n\nDígame a qué hora."`,
+    `"Le escribe Ubaldo, de Controla Mx, encargado de su cuenta con Banco Azteca. Buen día, Kenia Judith Ruvalcaba Hernández.\n\nHoy me toca su calle. ¿A qué hora la veo?"`,
+    `"Hoy ando por su rumbo, Jorge Alberto Yáñez Espinoza. Soy Ubaldo, de Controla Mx, gestor de su cuenta con Banco Azteca.\n\n¿A qué hora lo encuentro?"`
   ],
   // ── NO SÉ SI YA PAGÓ ──────────────────────────────────────────────
   // Mismo criterio que visita: cortos, sin cifra, sin pedir cantidad. La
@@ -691,14 +703,36 @@ export const PERFILES_PAGO_IA = {
 // obligaban a comprobar el día contra [HOY] y salían mal cuando no
 // cuadraba. Lo que aportaban lo cubre la entrada de la pregunta corta
 // ligada a su día de pago.
+// ── LAS APERTURAS HUÉRFANAS (v317) ───────────────────────────────────
+// Cinco de las ocho pedían un arranque que NINGUNO de los ocho ejemplos
+// de 'visita' demuestra — medido con herramientas/arranques-huerfanos.mjs:
+// los ocho abren por saludo o por nombre, y el pool pedía además abrir
+// por pregunta, por presentación y por el dato de la cuenta. Sorteadas a
+// peso igual, eso es el 63% de los mensajes pidiéndole al modelo un
+// movimiento que no tiene de dónde copiar.
+//
+// Y cuando no tiene de dónde copiar cae al registro por defecto, que es
+// el burocrático. Es literalmente lo que salió el 1-sep con la entrada
+// del dato de la cuenta:
+//
+//   "Su cuenta con Banco Azteca mantiene un saldo pendiente,
+//    Ana Karen Tovar Guzman. Buenos días."
+//
+// Esa entrada además MANDABA el saludo desplazado ("salúdalo en la frase
+// siguiente"). Nadie dice buenos días después de recordarte que debes:
+// se retira, no se reescribe.
+//
+// Las dos que abrían "por el asunto" apuntan ahora al motivo de campo,
+// que es lo que ya exige [VOZ] — «el adeudo es el dato, no el motivo» —
+// y lo que los ejemplos sí enseñan. Antes se contradecían de frente con
+// esa regla y nada decía cuál mandaba.
 export const APERTURAS_ESTILO_IA = [
   'Arranca nombrando el día real que dice [HOY] junto a su nombre, sin ceremonia; redacta tú el saludo, no hay fórmula correcta.',
-  'Arranca con su nombre a secas y una frase directa del asunto; tu presentación va integrada en esa misma frase, no en una aparte.',
-  'Arranca con una pregunta corta ligada a su cuenta o a su día de pago; la identificación entra donde la coloque el recorrido, sin repetirla dos veces.',
+  'Arranca con su nombre a secas y de ahí al motivo de campo; tu presentación va integrada en esa misma frase, no en una aparte.',
+  'Arranca con una pregunta corta sobre si hoy lo encuentras; la identificación va inmediatamente después, sin repetirla dos veces.',
   'Arranca presentándote antes de saludar, en una frase corta que ya incluya el nombre del cliente — nunca dejes el nombre suelto ni como frase aparte después de la presentación.',
   'Arranca por el motivo de campo —que hoy andas por su rumbo, que lo has estado buscando— y cuelga de esa misma frase quién eres.',
-  'Arranca con un saludo tuyo y no con el genérico de plantilla, y pasa al asunto en la misma frase.',
-  'Arranca por el dato de su cuenta, sin saludo previo, y salúdalo en la frase siguiente.',
+  'Arranca con un saludo tuyo y no con el genérico de plantilla, y pasa al motivo en la misma frase.',
   'Arranca por lo que necesitas saber de él hoy, planteado como pregunta, y preséntate inmediatamente después.'
 ];
 
@@ -1927,7 +1961,20 @@ ${leyFirma}
 
   const recorrido = esDocumento
     ? `El documento recorre este orden: ${esqueleto}.`
-    : `Ábrelo así — es un movimiento, no una frase hecha, así que no reutilices las palabras de esta instrucción: ${estiloApertura} De ahí, el mensaje recorre estas partes, y CADA UNA VA EN SU PROPIO PÁRRAFO, con una línea en blanco entre una y la siguiente — ninguna se funde con otra ni se resuelve de pasada: ${esqueleto}.`;
+    // ── EL RECORRIDO ES ORDEN, NO MAQUETA (v317) ────────────────────
+    // Decía "CADA UNA VA EN SU PROPIO PÁRRAFO, con una línea en blanco
+    // entre una y la siguiente". Con un esqueleto de tres partes eso son
+    // tres bloques separados por líneas en blanco — y tres bloques en un
+    // WhatsApp es la forma de una circular, no la de una persona que te
+    // escribe desde la calle. Los ocho ejemplos de 'visita' tienen DOS.
+    //
+    // La orden venía de arreglar lo contrario: mensajes que fundían todo
+    // en un renglón-lista. La cura dejó su propia huella, y es la que
+    // Angel señaló en la captura del 1-sep.
+    //
+    // Ahora las partes son el ORDEN de las ideas. La forma la fija
+    // [CADENCIA], que es donde debía estar.
+    : `Ábrelo así — es un movimiento, no una frase hecha, así que no reutilices las palabras de esta instrucción: ${estiloApertura} De ahí, el mensaje recorre estas partes EN ESTE ORDEN, sin resolver ninguna de pasada: ${esqueleto}.`;
   // LA RAMA DEL DOCUMENTO TENÍA SU CIERRE ESCRITO A MANO y nunca miraba
   // cierreObj: una sola frase, "cierra ofreciendo el contacto", en el
   // 100% de las notificaciones. Por eso el documento pedía que llamaran
@@ -2005,10 +2052,22 @@ ${materia}`
 - Un hecho por renglón, uno tras otro, sin línea en blanco entre ellos. La línea en blanco solo va después de "Presente." y antes de la despedida.
 - Tantos renglones de cuerpo como partes tenga el recorrido del ENCARGO, uno por cada una. Como referencia deben salirte ${cadenciaEnParrafosIA(extensionInstr, nivel).replace(/párrafos/g,'renglones de cuerpo')}; si te salen menos, es que fundiste hechos y hay que separarlos.
 - El encabezado, "C. Nombre", "Presente.", la despedida y la firma NO entran en esa cuenta.`
+    // ── LA CADENCIA SE MEDÍA EN PÁRRAFOS Y SE PEDÍA EN LÍNEAS (v317) ──
+    // El chip dice "Corto: 2 a 3 líneas, directo al punto".
+    // cadenciaEnParrafosIA lo traducía 1 a 1 a "de 2 a 3 párrafos", y un
+    // párrafo separado por línea en blanco NO es una línea. Sumado a la
+    // palanca que "tiene que notarse en el mensaje entero" y al beneficio
+    // que hay que "desarrollar", el chip CORTO entregaba 81 palabras en
+    // tres bloques. Medido contra su propio pool de ejemplos: 2,8x.
+    //
+    // Lo que se cuenta ahora es el BLOQUE, que es lo que el cliente ve en
+    // la pantalla, y son dos casi siempre — como los ocho ejemplos. La
+    // banda decide cuánto cabe DENTRO del segundo, no cuántos hay.
     : `[CADENCIA] Cómo se ve esto en la pantalla del cliente:
-- Tantos párrafos como partes tenga el recorrido del ENCARGO, uno por cada una. Como referencia deben salirte ${cadenciaEnParrafosIA(extensionInstr, nivel)}; si te salen menos, es que fundiste partes y hay que separarlas.
-- Un párrafo = UNA idea, con una línea en blanco entre uno y el siguiente. Se cuentan PÁRRAFOS, no frases.
-- Dos ideas soldadas con "ya que", "para que", "además" o "lo cual" son dos párrafos haciendo el trabajo de uno: pártelas.
+- DOS bloques separados por una línea en blanco, como los ejemplos: en el primero quién eres y a quién le escribes; en el segundo el motivo y lo que le pides.${esLargoEf ? ' Con esta extensión caben TRES; nunca más.' : ' Nunca tres.'}
+- Las partes del recorrido del ENCARGO son el ORDEN de las ideas, no la cuenta de los bloques: varias caben en el mismo.
+- Dentro del segundo bloque, ${esCorto ? 'UNA o DOS frases. No más' : esLargoEf ? 'de cuatro a seis frases' : 'de dos a cuatro frases'}. Frases cortas, y ninguna con dos ideas soldadas por "ya que", "para que", "de modo que", "porque", "además" o "lo cual": esa soldadura es la que hace que suene a explicación y no a recado.
+- Un mensaje de tres o más bloques se lee como circular. El gestor escribe desde su teléfono entre una casa y la siguiente, no redacta un comunicado.
 - La firma y el teléfono al pie NO van. Esto le llega desde tu número, así que firmarlo no le dice nada que no sepa y lo convierte en circular. El mensaje termina en lo que le pides.`;
 
   // bloqueNoRepetir guarda UN mensaje, el último de esta misma situación.
@@ -2493,26 +2552,26 @@ export const PERSUASION_IA = [
       // por su rumbo, después me toca otro sector", y era medio falsa: la
       // ruta se la cambian a diario. Al revés SÍ es cierto y persuade
       // más, porque el que se compromete es él y tú das el viaje.
-      'Ofrécele el viaje a cambio de su palabra: si te confirma hoy, mañana tú vas a su zona. No es un plazo que se le vence, es un trato — y amarra el rango sin nombrarlo.',
-      'Hazle ver que si te dice la hora, tú te acomodas a esa zona. La ventana se entiende sola.',
+      'Movimiento: cambiar tu viaje por su palabra — él confirma, tú vas. Amarra el rango sin nombrarlo y sin plantearlo como plazo que vence. Tú lo redactas.',
+      'Movimiento: condicionar tu ruta a la hora que él diga. La ventana se entiende sola; no la expliques.',
       // ARITMÉTICA, NO CASTIGO
-      'Explica que la cantidad con la que esto se arregla es más grande cada semana que pasa: corre el moratorio sobre lo pendiente y se junta la cuota nueva. No es que alguien lo castigue — se suma solo.',
+      'Materia: moratorio sobre lo pendiente, más la cuota nueva de la semana. Ángulo — aritmética, no castigo: se suma solo, nadie lo decide. Sin cifras y sin anunciar consecuencias.',
       // EL ESCALÓN QUE CUESTA AVANCE — del catálogo oficial, y lo que
       // está en juego es SUYO, no del banco. La más fuerte de todas.
-      'Hazle ver que mientras esto se resuelva de este lado, su crédito sigue siendo el mismo, con las mismas condiciones y con el avance que ya lleva contando a su favor. Más adelante hay salidas que arrancan de cero, y ahí lo que ya pagó deja de pesar. No nombres ninguna salida por su nombre ni describas su mecánica.',
+      'Materia: el escalón que cuesta el avance ya pagado. Ángulo — resuelto de este lado conserva condiciones y avance; lo que está en juego es SUYO. PROHIBIDO nombrar ninguna salida por su nombre o describir su mecánica. Redáctalo tú.',
       // EL MARGEN — no dice qué pasa después, y por eso pesa
-      'Menciona, sin dramatizar y sin explicar qué sigue, que mientras la cuenta esté de tu lado hay forma de trabajarlo contigo, y que ese margen no lo decides tú. No digas qué ocurre cuando se acabe.',
+      'Materia: el margen que existe mientras la cuenta esté de tu lado. Ángulo — ese margen no lo decides tú. Sin dramatizar, y PROHIBIDO decir qué ocurre cuando se acabe.',
       // DE LA BITÁCORA REAL: cinco gestores distintos en tres semanas
-      'Hazle ver que hoy le escribe alguien que ya conoce su caso y con quien no tiene que empezar de cero. Habla SOLO de lo que tú ofreces: nunca de otros gestores, de cómo tratan ni de lo que harían.',
-      'Menciona que resolverlo ahora también le quita de encima que le sigan tocando cada semana. Sin reproche: es una molestia para los dos.'
+      'Movimiento: hacer valer que contigo no empieza de cero, porque ya conoces su caso. PROHIBIDO hablar de otros gestores, de cómo tratan o de lo que harían. Una frase tuya.',
+      'Movimiento: ofrecerle dejar de tocarle cada semana. Sin reproche — es molestia para los dos. En corto.'
     ]},
 
   // Solo con autorización capturada del PAX. Ver `requiere`.
   { v:'oferta_autorizada', evidencia:'alta', requiere:'montoAutorizado',
     mov:[
-      'Preséntale la cantidad autorizada como lo que es: un dato del sistema que aplica a su caso concreto, no algo que tú decidiste ni que puedas ofrecer cuando quieras.',
+      'Movimiento: presentar la cifra como dato del sistema, no como decisión tuya ni como algo que ofreces cuando quieres. Redáctalo tú.',
       'Hazle notar el tamaño de lo que no se paga, en una frase seca y sin adornarlo. La cifra sola pesa más que cualquier explicación.',
-      'Menciona que la autorización tiene vigencia y que si se cae hay que volver a solicitarla, sin garantía de que salga lo mismo. No inventes el plazo ni lo cuentes en horas.'
+      'Materia: la vigencia de la autorización. Ángulo — si se cae se vuelve a solicitar, sin garantía de que salga lo mismo. PROHIBIDO inventar el plazo o contarlo en horas.'
     ]},
 
   { v:'facilidad', evidencia:'criterio', requiere:null,
@@ -2532,21 +2591,21 @@ export const PERSUASION_IA = [
     mov:[
       'Pon primero lo que TÚ haces por él —darle la vuelta, esperarlo a la hora que diga, evitarle el traslado— y solo después pide lo suyo. El orden importa: primero das.',
       'Haz visible el esfuerzo que ya estás haciendo, sin cobrárselo ni volverlo reproche.',
-      'Ofrécele resolverlo de la forma que a él le cueste menos aunque a ti te cueste más, y díselo así.'
+      'Movimiento: cargar tú el costo de la comodidad de él, y hacerlo explícito. Tus palabras.'
     ]},
 
   { v:'prueba_social', evidencia:'alta', requiere:null,
     mov:[
-      'Sitúalo dentro del grupo que sí resuelve: la mayoría de la gente que llevas en su zona se mantiene al día. Dilo EN GENERAL y nada más. PROHIBIDO añadirle detalles que no recibiste: ni días de la semana, ni porcentajes, ni costumbres de la colonia, ni cuántos son. Si te descubres precisando algo, bórralo.',
-      'Trátalo como el caso normal y no como la excepción: esto se resuelve todos los días, no es un problema raro ni grave.',
-      'Habla de lo que sí sabes de tu ruta, sin atribuirle nada a él: que esto se acomoda seguido y que la gente lo resuelve sin complicarse.'
+      'Movimiento: situarlo dentro del grupo que sí resuelve. En GENERAL y nada más. PROHIBIDO añadir detalles que no recibiste: ni días de la semana, ni porcentajes, ni costumbres de la colonia, ni cuántos son. Si te descubres precisando algo, bórralo.',
+      'Movimiento: tratarlo como el caso normal y no como la excepción. Sin minimizar el adeudo. Redáctalo tú.',
+      'Movimiento: hablar de tu ruta en general, sin atribuirle nada a él. Una frase tuya.'
     ]},
 
   // SOLO CON CALIDAD DE PAGO BUENA. Ver `requiere`.
   { v:'consistencia', evidencia:'criterio', requiere:'perfilBueno',
     mov:[
-      'Apóyate en quién ha sido él: alguien que responde. Esto es un tropiezo y resolverlo es volver a lo normal, no un favor que te hace.',
-      'Toma lo que ya lleva recorrido de su crédito como algo suyo que no conviene frenar, y encadénalo con el paso que le pides.',
+      'Materia: su historial de respuesta. Ángulo — esto es un tropiezo, no un favor que te hace. En corto.',
+      'Movimiento: encadenar lo ya recorrido con el paso que le pides. Sin cifras. Tú lo redactas.',
       'Da por hecho que va a resolver, con naturalidad y sin condescendencia: escribe como quien no duda de él.'
     ]}
 ];
@@ -2598,62 +2657,89 @@ export const PERSUASION_CONDICIONAL_IA = `[DÓNDE VA LA PERSUASIÓN] En esta sit
 // `requiere` apaga por construcción las que necesitan un dato. Una
 // mecánica que se afirma sin sustento y el cliente detecta te quema para
 // todos los mensajes siguientes, no solo para ése.
+// ── LA FRASE DICTADA SIN COMILLAS (v317) ─────────────────────────────
+// El comentario de arriba dice que aquí se describe el movimiento. No era
+// verdad. Medido con herramientas/prosa-servida.mjs: 43 de las 62
+// entradas de este pool y de PERSUASION_IA dejaban una oración COMPLETA
+// de nueve palabras o más en cuanto se les quitaba el verbo de mando.
+// El modelo no redactaba: recortaba.
+//
+// El mensaje del 1-sep lo enseña sin margen de duda:
+//
+//   pool : 'Haz ver que el interés se calcula sobre lo que queda
+//           debiendo, de modo que reducir el saldo reduce también lo que
+//           se le sigue cargando.'
+//   sale : 'el interés se calcula directamente sobre lo que debe, de
+//           modo que al reducir el saldo disminuye también lo que se le
+//           sigue cargando.'
+//
+// Dos palabras de diferencia. Y la otra frase del mismo mensaje salió
+// igual de PERSUASION_IA/prueba_social. Ese párrafo entero era el prompt
+// hablando de sí mismo.
+//
+// frases-dictadas.mjs no lo veía porque solo mira lo que va ENTRE
+// COMILLAS, y aquí no había ninguna. Es la quinta vez que este mecanismo
+// muerde, así que se mide: prosa-servida.mjs.
+//
+// LA FORMA NUEVA: se nombra la MATERIA como sintagma —un dato, no una
+// oración— y el ÁNGULO en telegrama. Lo único que sigue yendo literal es
+// lo prohibido, que no hay riesgo de que copie.
 export const BENEFICIOS_IA = [
   {v:'base_intereses', mov:[
-    'Explica la mecánica del abono: lo que entre hoy baja el saldo sobre el que se calculan los intereses, así que cada peso trabaja dos veces.',
-    'Haz ver que el interés se calcula sobre lo que queda debiendo, de modo que reducir el saldo reduce también lo que se le sigue cargando.',
-    'Señala que no hace falta el completo para que el efecto empiece: en cuanto baja el saldo, baja la base del cálculo.',
-    'Aterriza por qué conviene hoy y no el lunes: el cálculo corre sobre el saldo actual, y ese saldo lo mueve él.'
+    'Materia: el interés corre sobre el saldo. Ángulo — el abono trabaja dos veces. Una frase tuya; sin fórmula, sin porcentajes.',
+    'Materia: el interés corre sobre el saldo. Ángulo — menos saldo, menos carga. Dilo corto y con tus palabras.',
+    'Materia: el interés corre sobre el saldo. Ángulo — no hace falta el completo para que empiece a bajar. Redáctalo tú.',
+    'Materia: el interés corre sobre el saldo. Ángulo — hoy y no el lunes, porque el cálculo va sobre el saldo de hoy.'
   ]},
   {v:'fin_gestiones', mov:[
-    'Ofrécele el fin del seguimiento: resuelto el pendiente, se acaban los mensajes y las visitas por este tema.',
-    'Ponle enfrente la tranquilidad de dejar de estar pendiente de que le busquen por la cuenta.',
-    'Hazle ver que lo que compra al ponerse al día es dejar de tener esto en la cabeza cada semana.',
-    'Plantéalo como cerrar el asunto: una vez al corriente, deja de aparecer en la lista de seguimiento.'
+    'Materia: al resolverse se cierra el seguimiento. Ángulo — se acaban los avisos. Una frase tuya.',
+    'Materia: al resolverse se cierra el seguimiento. Ángulo — la tranquilidad de no estar pendiente. Sin adornarlo.',
+    'Materia: al resolverse se cierra el seguimiento. Ángulo — se lo quita de la cabeza cada semana. Tus palabras.',
+    'Materia: al resolverse se cierra el seguimiento. Ángulo — sale de la lista. Dilo seco.'
   ]},
   {v:'historial', mov:[
-    'Señala que ponerse al día mantiene su historial crediticio sano para lo que necesite después.',
-    'Haz ver que el historial es suyo y lo acompaña: regularizar lo deja limpio para el siguiente crédito que pida.',
-    'Plantea el historial como un activo que hoy puede proteger, no como un castigo que se le viene encima.',
-    'Menciona que la cuenta al corriente lo mantiene como sujeto de crédito en la institución.'
+    'Materia: el historial crediticio. Ángulo — se conserva sano para el siguiente crédito. Redáctalo tú.',
+    'Materia: el historial crediticio. Ángulo — es suyo y lo acompaña. Sin sermón.',
+    'Materia: el historial crediticio. Ángulo — un activo que hoy protege, nunca un castigo. En corto.',
+    'Materia: el historial crediticio. Ángulo — sigue siendo sujeto de crédito en la institución. Una frase.'
   ]},
   {v:'no_acumular', mov:[
-    'Advierte sin dramatizar que la semana que viene llega igual: resolver hoy evita que se le junten dos.',
-    'Hazle ver que lo que hoy es una cantidad manejable se vuelve el doble si espera a la siguiente.',
-    'Plantea el abono de hoy como la forma de que la cuenta no se le venga encima de golpe más adelante.',
-    'Señala que emparejar ahora es más barato en esfuerzo que emparejar dos semanas juntas.'
+    'Materia: la semana que viene llega igual. Ángulo — hoy evita que se junten dos. Sin dramatizar y sin anunciar consecuencias.',
+    'Materia: la semana que viene llega igual. Ángulo — manejable hoy, el doble juntas. Dilo seco, sin advertir nada.',
+    'Materia: la semana que viene llega igual. Ángulo — que no se le venga encima de golpe. Tus palabras, sin alarma.',
+    'Materia: la semana que viene llega igual. Ángulo — emparejar ahora cuesta menos esfuerzo. Una frase.'
   ]},
   {v:'avance', mov:[
-    'Recuérdale lo que ya lleva pagado del plan: ese avance es suyo y hoy está en juego.',
-    'Sitúa el pendiente contra el camino ya recorrido: le falta menos de lo que ya hizo.',
-    'Haz ver que abandonar ahora desperdicia el esfuerzo de todas las semanas que sí cumplió.',
-    'Menciona en qué punto del plan va, para que vea que está más cerca del final que del principio.'
+    'Materia: lo que ya lleva pagado del plan. Ángulo — ese avance es suyo. Sin números de pagos ni montos.',
+    'Materia: lo que ya lleva pagado del plan. Ángulo — le falta menos de lo hecho. Sin cifras.',
+    'Materia: lo que ya lleva pagado del plan. Ángulo — las semanas que sí cumplió. Sin reproche y sin cifras.',
+    'Materia: lo que ya lleva pagado del plan. Ángulo — más cerca del final que del principio. Sin cifras.'
   ]},
   {v:'registro_inmediato', mov:[
-    'Ofrécele constancia inmediata: lo que abone hoy queda registrado en el momento y él lo ve reflejado.',
-    'Hazle ver que no queda en el aire: en cuanto pague, tú lo capturas y le confirmas.',
-    'Plantea el registro en el momento como la diferencia entre pagar y quedar tranquilo de que quedó.',
-    'Dile que con el comprobante lo deja asentado de una vez, sin que tenga que volver a explicarlo.'
+    'Materia: el abono se registra el mismo día. Ángulo — constancia inmediata. Una frase tuya.',
+    'Materia: el abono se registra el mismo día. Ángulo — tú capturas y confirmas, no queda en el aire. En corto.',
+    'Materia: el abono se registra el mismo día. Ángulo — pagar y quedar tranquilo de que quedó. Tus palabras.',
+    'Materia: el abono se registra el mismo día. Ángulo — con el comprobante no lo vuelve a explicar. Una frase.'
   ]},
   {v:'trato_directo', mov:[
-    'Pon en valor que lo resuelve contigo, sin trámites ni ventanillas ni explicarle el caso a nadie más.',
-    'Hazle ver que tiene a una persona concreta llevando su cuenta y que eso le ahorra vueltas.',
-    'Ofrécele que tú llegas a su domicilio: no tiene que desplazarse, formarse ni buscar dónde pagar.',
-    'Señala que sabe con quién trata y cómo localizarte: el mismo gestor esta semana y la que entra.'
+    'Materia: lo resuelve contigo. Ángulo — sin trámites, ventanillas ni contarle el caso a nadie más. Redáctalo tú.',
+    'Materia: lo resuelve contigo. Ángulo — una persona concreta lleva su cuenta. Una frase.',
+    'Materia: lo resuelve contigo. Ángulo — tú llegas, él no se mueve. Sin adornarlo.',
+    'Materia: lo resuelve contigo. Ángulo — el mismo gestor esta semana y la que entra. En corto.'
   ]},
   {v:'a_su_medida', mov:[
-    'Bájale la vara al TRÁMITE, nunca a la cantidad: que ponga él la cifra con la que sí puede entrar hoy.',
-    'Hazle ver que no hay una cantidad mínima que lo descalifique: lo que traiga sirve para empezar.',
-    'Ofrécele acomodar la hora de la visita a la que a él le sirva, sin condiciones adicionales.',
-    'Plantea que el tamaño del abono lo decide él; lo único que tú necesitas es que sea hoy.'
+    'Materia: la cantidad la pone él. Ángulo — que entre con la que sí pueda hoy. PROHIBIDO bajar la vara de la CIFRA: se baja la del trámite, nunca la del monto.',
+    'Materia: la cantidad la pone él. Ángulo — no hay mínimo que lo descalifique. Una frase tuya.',
+    'Materia: la hora de la visita se acomoda a él. Ángulo — sin condiciones adicionales. En corto.',
+    'Materia: la cantidad la pone él. Ángulo — el tamaño lo decide él; lo tuyo es que sea hoy.'
   ]},
   // Solo con oferta capturada del PAX. Sin ella no hay nada que venza y
   // mencionarlo sería inventar un plazo.
   {v:'oferta_vigente', requiere:'montoAutorizado', mov:[
-    'Preséntale la cantidad autorizada como lo que es: un dato del sistema que aplica a su caso hoy y que no depende de ti.',
-    'Señala que la autorización tiene fecha y que dejarla pasar obliga a solicitarla de nuevo, sin garantía de los mismos términos.',
-    'Haz ver que hoy tiene sobre la mesa una cifra que no siempre está disponible.',
-    'Explica que la cantidad no la fijaste tú y que por eso no la puedes sostener indefinidamente.'
+    'Materia: la cantidad autorizada. Ángulo — dato del sistema que aplica hoy a su caso, no decisión tuya. Redáctalo tú.',
+    'Materia: la vigencia de la autorización. Ángulo — si se cae, se vuelve a solicitar sin garantía de los mismos términos. PROHIBIDO inventar el plazo o contarlo en horas.',
+    'Materia: la cantidad autorizada. Ángulo — hoy hay sobre la mesa una cifra que no siempre está. En corto.',
+    'Materia: la cantidad autorizada. Ángulo — no la fijaste tú, por eso no la sostienes. Sin plazos ni horas.'
   ]}
 ];
 

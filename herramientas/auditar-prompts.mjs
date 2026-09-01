@@ -35,7 +35,16 @@ const BASE = { variante:'ficha', objetivo:'hoy', incluirMonto:true,
 // Cabeceras de sección y prohibiciones: fijas a propósito. Vetan o
 // enmarcan, no dictan contenido. Lo que NO puede ser fijo es una línea
 // que diga qué escribir.
-const LEGITIMA = /^\[|^\[[A-ZÁÉÍÓÚÑ ·—-]+\]|PROHIBID|Prohibid|^Hoy es |^- NO |^- No |^- Nada de|^- Ojo con|^- C[ií]ñete|^- Trata al cliente|^- El campo cliente|^- Sal[uú]dalo|^- Lo [uú]nico que cambias|^- Va completo|^- Los montos|^- Si .DATOS_CLIENTE. trae|^- La [uú]ltima l[ií]nea|^- Un p[aá]rrafo|^- Dos ideas|^- La firma|^- El encabezado|^- En el encabezado|^- Despu[eé]s, el nombre|^- Abre con un t[ií]tulo|^- Cuerpo en tercera|^- Las cifras van|^- El n[uú]mero de cliente|^- Puedes constatar|^- Las consecuencias que menciones|^- El [uú]nico plazo|^- LA PRUEBA|^- Casos t[ií]picos|^- L[eé]xico de constataci|^- El momento es HOY|^- El cierre |^- El documento existe|^- Un hecho por rengl|^- Si nombras|^- Si saludas|^- Los d[ií]as que|^- Si ofreces|^- Si el campo trae|^- Si DATOS|^- USTED siempre|^- EXPLICA EL MECANISMO|^- RITMO|^- ATRIBUYE|^- Verbos de gesti|^- Ortograf|^- PRUEBA FINAL|^No menciones ning|^- Aunque sea corto|^- El dato se atribuye|^- Plantea las dos ramas|^- Todo lo que en otra|^- La firmeza NO viene|^- Tono firme|^- Todo el mensaje debe ir|^- El verbo de la visita|^- La pregunta central|^- Que responderte sea|^- Objetivo: sonar|^- Y justo debajo|^- La visita se menciona|^- ERES ALGUIEN QUE LO EST|^- UNA SOLA PETICI|^- Tantos p[aá]rrafos como partes|^La palanca con la que lo mueves|^Y esto es lo que el cliente GANA|^Avance del cliente:/;
+// ── LA LISTA BLANCA CADUCA CON CADA REESCRITURA (v317) ──────────────
+// Llevaba `^- Un párrafo`, `^- Dos ideas` y `^- Tantos párrafos como
+// partes`, que eran las líneas de la CADENCIA vieja. Al reescribirla en
+// bloques, sus cuatro líneas nuevas —formato puro, igual que aquéllas—
+// salieron marcadas como contenido fijo. Ocho falsos positivos.
+//
+// Es la misma clase de fallo que esta herramienta persigue: un detector
+// escrito contra la redacción de hoy que se queda callado o gritando
+// cuando la redacción cambia. Se sustituyen por las nuevas.
+const LEGITIMA = /^\[|^\[[A-ZÁÉÍÓÚÑ ·—-]+\]|PROHIBID|Prohibid|^Hoy es |^- NO |^- No |^- Nada de|^- Ojo con|^- C[ií]ñete|^- Trata al cliente|^- El campo cliente|^- Sal[uú]dalo|^- Lo [uú]nico que cambias|^- Va completo|^- Los montos|^- Si .DATOS_CLIENTE. trae|^- La [uú]ltima l[ií]nea|^- DOS bloques|^- Las partes del recorrido|^- Dentro del segundo bloque|^- Un mensaje de tres|^- La firma|^- El encabezado|^- En el encabezado|^- Despu[eé]s, el nombre|^- Abre con un t[ií]tulo|^- Cuerpo en tercera|^- Las cifras van|^- El n[uú]mero de cliente|^- Puedes constatar|^- Las consecuencias que menciones|^- El [uú]nico plazo|^- LA PRUEBA|^- Casos t[ií]picos|^- L[eé]xico de constataci|^- El momento es HOY|^- El cierre |^- El documento existe|^- Un hecho por rengl|^- Si nombras|^- Si saludas|^- Los d[ií]as que|^- Si ofreces|^- Si el campo trae|^- Si DATOS|^- USTED siempre|^- EXPLICA EL MECANISMO|^- RITMO|^- ATRIBUYE|^- Verbos de gesti|^- Ortograf|^- PRUEBA FINAL|^No menciones ning|^- Aunque sea corto|^- El dato se atribuye|^- Plantea las dos ramas|^- Todo lo que en otra|^- La firmeza NO viene|^- Tono firme|^- Todo el mensaje debe ir|^- El verbo de la visita|^- La pregunta central|^- Que responderte sea|^- Objetivo: sonar|^- Y justo debajo|^- La visita se menciona|^- ERES ALGUIEN QUE LO EST|^- UNA SOLA PETICI|^- Tantos rengl[oa]nes de cuerpo|^La palanca con la que lo mueves|^Y esto es lo que el cliente GANA|^Avance del cliente:/;
 
 const casos = [];
 for (const etapa of ['visita','seguimiento','notificacion'])
@@ -137,20 +146,39 @@ for (const p of todos.slice(0, 60)) {
 if (!contras) console.log('  ✓ ninguna');
 
 // ── D · Variedad de los ejes rotativos ──────────────────────────────
+// EL EJE 'beneficio' SE MEDÍA POR EL VERBO (v317). La regla era una
+// lista de cabezas imperativas —Explica|Haz ver|Señala|…— y al
+// reescribir BENEFICIOS_IA en forma de «Materia: … Ángulo — …» dejó de
+// casar con todo: reportó UNA variante donde había 32, y CERO en
+// notificación. Un detector que se apaga en silencio al cambiar la
+// redacción es peor que no tenerlo.
+//
+// Ahora se localiza el BLOQUE por su encabezado —que sí es fijo, y por
+// eso está en LEGITIMA— y se cuentan sus viñetas. Reescribir el pool ya
+// no lo rompe.
 console.log('\n── D · variedad real por eje ──');
+const vinetasTras = enc => p => {
+  const bloque = p.split('[ASÍ SUENA]')[0].split(enc)[1];
+  if (!bloque) return [];
+  return bloque.split('\n').map(l => l.trim())
+    .filter(l => l.startsWith('·')).map(l => l.slice(0, 200));
+};
+const porRegex = rx => p => p.split('[ASÍ SUENA]')[0].split('\n')
+  .map(l => l.trim()).filter(l => rx.test(l)).map(l => l.slice(0, 200));
+
 const ejes = [
-  ['beneficio', /^· (Explica|Haz ver|Se[ñn]ala|Aterriza|Plant[eé]a|Ofr[eé]cele|Ponle|Recu[eé]rdale|Sit[uú]a|Menciona|Advierte|Baja|Pon en valor|Dile|D[ií]le)/],
-  ['petición',  /(Para cerrar,|Cierra (solicitando|pidiendo))/],
-  ['esqueleto', /(recorre est[eo]|recorre estas partes)/],
+  ['beneficio', vinetasTras('Y esto es lo que el cliente GANA')],
+  ['palanca',   vinetasTras('palanca')],
+  ['petición',  porRegex(/(Para cerrar,|Cierra (solicitando|pidiendo))/)],
+  ['esqueleto', porRegex(/(recorre est[eo]|recorre estas partes)/)],
 ];
 for (const [etapa, ps] of porEtapa) {
   const out = [];
-  for (const [nombre, rx] of ejes) {
+  for (const [nombre, saca] of ejes) {
     const v = new Set();
-    for (const p of ps)
-      p.split('[ASÍ SUENA]')[0].split('\n').map(l => l.trim())
-       .filter(l => rx.test(l)).forEach(l => v.add(l.slice(0, 200)));
+    for (const p of ps) saca(p).forEach(l => v.add(l));
     out.push(nombre + ': ' + v.size);
+    // Cero es legítimo: notificación no lleva palancas de conversación.
     if (v.size === 1) mal(etapa + ' — ' + nombre + ' tiene UNA sola variante');
   }
   console.log('  ' + etapa.padEnd(14) + out.join(' · '));
