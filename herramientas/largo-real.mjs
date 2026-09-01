@@ -35,13 +35,18 @@ console.log('\n== LO QUE EXIGE EL PROMPT, ADEMAS DEL EJEMPLO ==\n');
 const exige = [
   ['ENCARGO / apertura',   'un movimiento de APERTURAS_ESTILO_IA'],
   ['ENCARGO / recorrido',  'N partes, "CADA UNA VA EN SU PROPIO PARRAFO, con una linea en blanco"'],
-  ['ENCARGO / palanca',    '"tiene que notarse en el mensaje entero, no en una linea suelta"'],
-  ['ENCARGO / beneficio',  '"Desarrolla este punto con sus propias palabras"'],
+  // v318: palanca, beneficio, alternativa y DATO DE APOYO ya NO entran en
+  // banda corta, que es la unica que usa el chat desde BANDA_MAX_CHAT_IA.
+  // Se anotan igual porque esta cuenta vale para las bandas normal y larga
+  // y para el documento -- y porque el dia que se suba el techo del chat,
+  // vuelven a pesar sobre el mensaje corto exactamente igual que antes.
+  ['ENCARGO / palanca',    '"tiene que notarse en el mensaje entero" -- fuera del corto (v318)'],
+  ['ENCARGO / beneficio',  '"Desarrolla este punto con sus propias palabras" -- fuera del corto (v318)'],
   ['ENCARGO / cierre',     'peticion + estilo de cierre'],
   ['LEY / identidad',      'nombre completo + gestor + Controla Mx + Banco Azteca, ANTES de pedir nada'],
   ['VOZ',                  '"al menos una frase encadena lo que se hace con lo que produce"'],
   ['CADENCIA',             '"Un parrafo = UNA idea, con una linea en blanco entre uno y el siguiente"'],
-  ['DATO DE APOYO',        'avance del cliente'],
+  ['DATO DE APOYO',        'avance del cliente + alternativa -- fuera del corto (v318)'],
 ];
 for (const [d, q] of exige) console.log(`  · ${d.padEnd(22)} ${q}`);
 console.log(`\n  ${exige.length} fuerzas que suman texto contra 1 ejemplo de ~20 palabras.`);

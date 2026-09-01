@@ -42,14 +42,18 @@ for (const etapa of ['visita', 'seguimiento']) {
 }
 
 console.log('\n== LO QUE PIDEN LAS APERTURAS ==\n');
+// v318: las siete piden saludo. No es que el pool se haya vuelto uno
+// solo -- lo que rota ahora es DONDE cae la identificacion y como se
+// dice, no si el mensaje saluda. Esta lista sigue existiendo porque el
+// dia que alguien vuelva a meter un arranque raro, esto lo caza.
 const PIDE = [
-  'saludo primero',        // 1 dia + nombre
-  'nombre primero',        // 2 nombre a secas + motivo
-  'pregunta primero',      // 3 pregunta corta: si hoy lo encuentras
-  'presentacion primero',  // 4 presentarse antes de saludar
-  'motivo primero',        // 5 motivo de campo
-  'saludo primero',        // 6 saludo propio
-  'pregunta primero',      // 7 lo que necesitas saber, como pregunta
+  'saludo primero',        // 1 saludo + nombre, identificacion aparte
+  'saludo primero',        // 2 saludo + identificacion colgada
+  'saludo primero',        // 3 saludo, y la cuenta antes que el nombre
+  'saludo primero',        // 4 saludo corto, identificacion aparte
+  'saludo primero',        // 5 saludo, papel antes que nombre
+  'saludo primero',        // 6 saludo redactado, identificacion detras
+  'saludo primero',        // 7 saludo + de donde escribes
 ];
 const pool = N.EJEMPLOS_FEWSHOT_IA.visita.map(e => clasificar(primera(e)));
 N.APERTURAS_ESTILO_IA.forEach((a, i) => {
