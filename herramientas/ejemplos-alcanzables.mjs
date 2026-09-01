@@ -44,6 +44,10 @@ const CASOS = [
   ['visita · corto',            poolEjemplosIA('visita', false),       INSTR.corto],
   ['visita · normal',           poolEjemplosIA('visita', false),       INSTR.normal],
   ['visita · detallado',        poolEjemplosIA('visita', true),        INSTR.detallado],
+  // v319. Pool aparte de 'visita', como el de notificacion sin cifra y por
+  // el mismo motivo: existe PARA ensenar donde va el monto. Si no se mide
+  // aqui, el dia que se quede corto nadie se entera.
+  ['visita con cifra · corto',  poolEjemplosIA('visitaMonto', false),  INSTR.corto],
   ['seguimiento · corto',       poolEjemplosIA('seguimiento', false),  INSTR.corto],
   ['seguimiento · normal',      poolEjemplosIA('seguimiento', false),  INSTR.normal],
   ['seguimiento · detallado',   poolEjemplosIA('seguimiento', true),   INSTR.detallado],

@@ -201,9 +201,25 @@ for (const [grupo, ej] of TODOS) {
   // autorizado. Pasarles cifrasEsperadas hacía fallar ejemplos correctos.
   // v316: 'visita' se suma a los que NO llevan cifra. No es que se le
   // olvidara al ejemplo: es CIFRA_EN_CHAT — el monto viaja en la captura
-  // del PAX que el gestor adjunta, no en el texto. Si algún día vuelve la
-  // cifra al chat, esta línea vuelve con ella.
-  const llevaCifra = !/visita|seguimiento|sinmonto/.test(grupo);
+  // del PAX que el gestor adjunta, no en el texto.
+  //
+  // v319: ese día llegó, y la línea NO vuelve a escribirse a mano. Estaba
+  // puesta como un literal que había que acordarse de cambiar, y es
+  // exactamente la forma de fallo de MODELO_IA repartido en cuatro
+  // sitios: al encender CIFRA_EN_CHAT, este validador siguió midiendo
+  // contra la decisión vieja y reprobó tres ejemplos correctos. Ahora lee
+  // la constante.
+  //
+  // 'seguimiento' se queda fuera por su propia razón, que no es
+  // CIFRA_EN_CHAT: ahí no consta el impago, así que no hay cifra que
+  // afirmar aunque el chat las admita. Y 'sinmonto' es literalmente el
+  // pool de cuando no hay monto autorizado.
+  // 'visitaMonto' es el pool que existe PARA llevarla; 'visita' es el de
+  // cuando no hay monto capturado, y sigue sin llevarla aunque el chat
+  // las admita.
+  const llevaCifra = /visitaMonto/.test(grupo)          ? true
+                   : /visita|seguimiento|sinmonto/.test(grupo) ? false
+                   :                                      true;
   const r = G.validarSalidaIA(limpiarEj(ej), { contexto:'mensajes',
     permitirCifras: llevaCifra, cifrasEsperadas: llevaCifra ? [2056, 3] : [] });
   const f = (r.resultados || []).filter(x => !x.pasa);
@@ -297,9 +313,8 @@ console.log('\n── L · horario de contacto ──');
 // hacía nada. Esto lo mide en vez de creérselo.
 console.log('\n── M · el ejemplo cambia con la banda pedida ──');
 {
-  const lineas = t => String(t).trim().split(/\n\s*\n/).length > 1
-    ? String(t).trim().split(/\n\s*\n/).length
-    : String(t).trim().split('\n').filter(x => x.trim()).length;
+  // v321: se usa el medidor del núcleo, no una copia. Ver medirEjemploIA.
+  const lineas = t => N.medirEjemploIA(String(t));
   const NEGX = NG.EXTENSIONES_NEGOCIACION_IA.map(e => ['negociación/' + e.v,
     'El mensaje debe tener ' + e.instr + '.', NG.EJEMPLOS_FEWSHOT_NEGOCIACION_IA]);
   // El pool de cobranza depende de la banda: con 'detallado' el constructor

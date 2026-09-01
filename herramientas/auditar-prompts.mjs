@@ -35,7 +35,12 @@ const BASE = { variante:'ficha', objetivo:'hoy', incluirMonto:true,
 // Cabeceras de sección y prohibiciones: fijas a propósito. Vetan o
 // enmarcan, no dictan contenido. Lo que NO puede ser fijo es una línea
 // que diga qué escribir.
-// ── LA LISTA BLANCA CADUCA CON CADA REESCRITURA (v317) ──────────────
+// ── LA LISTA BLANCA CADUCA CON CADA REESCRITURA (v317, otra vez v321) ─
+// En v321 volvió a pasar exactamente lo que este comentario avisaba. La
+// cadencia de chat pasó de dos bloques a un párrafo corrido y la voz
+// estrenó tres directivas, así que ocho líneas legítimas empezaron a
+// contarse como contenido repetido. Fuera `- DOS bloques`, `- Dentro del
+// segundo bloque` y `- Un mensaje de tres`; dentro las suyas.
 // Llevaba `^- Un párrafo`, `^- Dos ideas` y `^- Tantos párrafos como
 // partes`, que eran las líneas de la CADENCIA vieja. Al reescribirla en
 // bloques, sus cuatro líneas nuevas —formato puro, igual que aquéllas—
@@ -44,7 +49,7 @@ const BASE = { variante:'ficha', objetivo:'hoy', incluirMonto:true,
 // Es la misma clase de fallo que esta herramienta persigue: un detector
 // escrito contra la redacción de hoy que se queda callado o gritando
 // cuando la redacción cambia. Se sustituyen por las nuevas.
-const LEGITIMA = /^\[|^\[[A-ZÁÉÍÓÚÑ ·—-]+\]|PROHIBID|Prohibid|^Hoy es |^- NO |^- No |^- Nada de|^- Ojo con|^- C[ií]ñete|^- Trata al cliente|^- El campo cliente|^- Sal[uú]dalo|^- Lo [uú]nico que cambias|^- Va completo|^- Los montos|^- Si .DATOS_CLIENTE. trae|^- La [uú]ltima l[ií]nea|^- DOS bloques|^- Las partes del recorrido|^- Dentro del segundo bloque|^- Un mensaje de tres|^- La firma|^- El encabezado|^- En el encabezado|^- Despu[eé]s, el nombre|^- Abre con un t[ií]tulo|^- Cuerpo en tercera|^- Las cifras van|^- El n[uú]mero de cliente|^- Puedes constatar|^- Las consecuencias que menciones|^- El [uú]nico plazo|^- LA PRUEBA|^- Casos t[ií]picos|^- L[eé]xico de constataci|^- El momento es HOY|^- El cierre |^- El documento existe|^- Un hecho por rengl|^- Si nombras|^- Si saludas|^- Los d[ií]as que|^- Si ofreces|^- Si el campo trae|^- Si DATOS|^- USTED siempre|^- EXPLICA EL MECANISMO|^- RITMO|^- ATRIBUYE|^- Verbos de gesti|^- Ortograf|^- PRUEBA FINAL|^No menciones ning|^- Aunque sea corto|^- El dato se atribuye|^- Plantea las dos ramas|^- Todo lo que en otra|^- La firmeza NO viene|^- Tono firme|^- Todo el mensaje debe ir|^- El verbo de la visita|^- La pregunta central|^- Que responderte sea|^- Objetivo: sonar|^- Y justo debajo|^- La visita se menciona|^- DI A QU[EÉ] VIENES|^- ERES ALGUIEN QUE LO EST|^- UNA SOLA PETICI|^- Tantos rengl[oa]nes de cuerpo|^La palanca con la que lo mueves|^Y esto es lo que el cliente GANA|^Avance del cliente:/;
+const LEGITIMA = /^\[|^\[[A-ZÁÉÍÓÚÑ ·—-]+\]|PROHIBID|Prohibid|^Hoy es |^- NO |^- No |^- Nada de|^- Ojo con|^- C[ií]ñete|^- Trata al cliente|^- Una frase para decir qui[eé]n eres|^- No repitas la presentaci|^- Sal[uú]dalo|^- Si trato_para_saludar|^- Si tampoco viene nombre|^- El nombre va UNA sola vez|^- Los montos|^- Si .DATOS_CLIENTE. trae|^- La [uú]ltima l[ií]nea|^- UN SOLO P[AÁ]RRAFO|^- Las partes del recorrido|^- De tres a cinco|^- De cuatro a siete|^- De siete a diez|^- Un mensaje maquetado|^- La firma|^- El encabezado|^- En el encabezado|^- Despu[eé]s, el nombre|^- Abre con un t[ií]tulo|^- Cuerpo en tercera|^- Las cifras van|^- El n[uú]mero de cliente|^- Puedes constatar|^- Las consecuencias que menciones|^- El [uú]nico plazo|^- LA PRUEBA|^- Casos t[ií]picos|^- L[eé]xico de constataci|^- El momento es HOY|^- El cierre |^- El documento existe|^- Un hecho por rengl|^- Si nombras|^- Si saludas|^- Los d[ií]as que|^- Si ofreces|^- Si el campo trae|^- Si DATOS|^- USTED siempre|^- EXPLICA EL MECANISMO|^- RITMO|^- ATRIBUYE|^- Verbos de gesti|^- Ortograf|^- PRUEBA FINAL|^No menciones ning|^- Aunque sea corto|^- El dato se atribuye|^- Plantea las dos ramas|^- Todo lo que en otra|^- La firmeza NO viene|^- Tono firme|^- Todo el mensaje debe ir|^- El verbo de la visita|^- La pregunta central|^- Que responderte sea|^- Objetivo: sonar|^- Y justo debajo|^- La visita se menciona|^- DI A QU[EÉ] VIENES|^- ERES ALGUIEN QUE LO EST|^- UNA SOLA COSA PEDIDA|^- DISC[UÚ]LPATE POR ESCRIBIRLE|^- PONTE A SUS [OÓ]RDENES|^- Tantos rengl[oa]nes de cuerpo|^La palanca con la que lo mueves|^Y esto es lo que el cliente GANA|^Avance del cliente:/;
 
 const casos = [];
 for (const etapa of ['visita','seguimiento','notificacion'])
@@ -221,12 +226,12 @@ if (leves.length) console.log('  ~ ' + leves.length + ' literales en pools rotat
 // Y al revés también importa: un ejemplo CORTO dentro del pool LARGO le
 // enseña al modelo a quedarse corto justo cuando se pidió desarrollo.
 console.log('\n── F · cobertura de bandas y pureza de los pools ──');
-const medir = t => {
-  const doc = /\nPresente\.?\n/.test(t) && /\nAtentamente/.test(t);
-  if (!doc) return t.trim().split(/\n\s*\n/).length;
-  const c = t.split(/\nPresente\.?\n/)[1] || '';
-  return c.split(/\nAtentamente/)[0].split('\n').filter(l => l.trim()).length;
-};
+// v321: TERCERA copia de esta medida que había en el repo. Las tres se
+// desincronizaron al pasar la cadencia de chat a un párrafo corrido —
+// el motor midió frases y las dos herramientas siguieron midiendo
+// párrafos, así que reportaban 0 ejemplos en banda con doce dentro.
+// Ahora se importa la del núcleo y no hay copia que se quede atrás.
+const medir = t => N.medirEjemploIA(String(t));
 const BANDAS = { corto: [2, 3], normal: [4, 6], detallado: [8, 12] };
 const GRUPOS = [
   ['visita',        N.EJEMPLOS_FEWSHOT_IA.visita,       N.EJEMPLOS_FEWSHOT_LARGOS_IA.visita],

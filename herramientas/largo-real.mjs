@@ -7,6 +7,8 @@
 // "tiene que notarse en el mensaje entero", un beneficio que hay que
 // "desarrollar", un esqueleto de N partes y una CADENCIA que exige un
 // parrafo por parte con linea en blanco. Cada uno empuja hacia arriba.
+// v321: la cadencia dejo de pedir un parrafo por parte. Las dos citas de
+// abajo se actualizaron; si vuelven a cambiar en el nucleo, cambian aqui.
 // ---------------------------------------------------------------------
 import * as N from '../www/ia-nucleo.js';
 
@@ -29,12 +31,13 @@ Le escribe Angel Ubaldo, gestor de Controla Mx. La mayoría de la gente que llev
 ¿A qué hora lo encuentro hoy en su domicilio?`;
 console.log(`  ${pals(real)} pal · ${parr(real)} párr`);
 console.log(`\n  ${(pals(real)/(medias.reduce((a,b)=>a+b,0)/medias.length)).toFixed(1)}x el ejemplo medio.`);
-console.log(`  Los mensajes de Romero, el gestor con mejor cobranza: 9 y 17 palabras.`);
+console.log(`  Referencia v321: el mensaje real de Angel mide 58 palabras en un parrafo.`);
+console.log(`  (Antes se comparaba contra los de Romero, de 9 y 17. Ese ya no es el patron.)`);
 
 console.log('\n== LO QUE EXIGE EL PROMPT, ADEMAS DEL EJEMPLO ==\n');
 const exige = [
   ['ENCARGO / apertura',   'un movimiento de APERTURAS_ESTILO_IA'],
-  ['ENCARGO / recorrido',  'N partes, "CADA UNA VA EN SU PROPIO PARRAFO, con una linea en blanco"'],
+  ['ENCARGO / recorrido',  'N partes, seguidas dentro del MISMO parrafo (v321)'],
   // v318: palanca, beneficio, alternativa y DATO DE APOYO ya NO entran en
   // banda corta, que es la unica que usa el chat desde BANDA_MAX_CHAT_IA.
   // Se anotan igual porque esta cuenta vale para las bandas normal y larga
@@ -45,7 +48,7 @@ const exige = [
   ['ENCARGO / cierre',     'peticion + estilo de cierre'],
   ['LEY / identidad',      'nombre completo + gestor + Controla Mx + Banco Azteca, ANTES de pedir nada'],
   ['VOZ',                  '"al menos una frase encadena lo que se hace con lo que produce"'],
-  ['CADENCIA',             '"Un parrafo = UNA idea, con una linea en blanco entre uno y el siguiente"'],
+  ['CADENCIA',             '"UN SOLO PARRAFO CORRIDO, sin lineas en blanco" (v321)'],
   ['DATO DE APOYO',        'avance del cliente + alternativa -- fuera del corto (v318)'],
 ];
 for (const [d, q] of exige) console.log(`  · ${d.padEnd(22)} ${q}`);

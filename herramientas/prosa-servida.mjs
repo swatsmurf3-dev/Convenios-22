@@ -31,6 +31,10 @@ const CABEZA = new RegExp(
     'menciona(?:le)?(?:,| que)?', 'pon(?:le)? (?:en valor|enfrente)(?: que)?',
     'aterriza', 'b[aá]jale', 'apunta(?: que)?', 'reconoce(?: que)?',
     'usa', 'apela a', 'hazlo ver(?: que)?', 'deja(?:le)? (?:claro|ver)(?: que)?',
+    // v319. La cabeza MAS USADA del archivo no estaba en esta lista, asi
+    // que los 37 angulos pasaban por 'ya describe, no dicta' sin mirarlos.
+    'ap[oó]yate(?: sobre todo)?(?: en)?', 'arranca(?: por| con)?', 'abre(?: por| con)?',
+
     'advierte(?: sin dramatizar)?(?: que)?', 'nombra', 'ancla',
   ].join('|') + ')\\b[:,]?\\s*', 'i');
 
@@ -46,9 +50,20 @@ function servida(txt) {
   return t;
 }
 
+// ── EL POOL QUE NO SE MIRABA (v319) ─────────────────────────────────
+// Solo estaban los dos que la v318 saco de la banda corta. ANGULOS_IA
+// —el unico que quedaba vivo en el chat— nunca se midio, y era el que
+// regalaba la frase: 14 de sus 16 entradas de chat dejan una oracion
+// terminada de 8+ palabras. Salio literal en el mensaje del 1-sep.
+//
+// La regla del proyecto es que cada clase de fallo estrena su validador.
+// Esta clase YA tenia el suyo: lo que fallo fue su alcance. Un validador
+// que mira dos de los tres pools da un OK que no vale nada.
 const POOLS = [
   ['BENEFICIOS_IA', N.BENEFICIOS_IA],
   ['PERSUASION_IA', N.PERSUASION_IA],
+  ['ANGULOS_IA', N.ANGULOS_IA],
+  ['ANGULOS_SEGUIMIENTO_IA', N.ANGULOS_SEGUIMIENTO_IA],
 ];
 
 let total = 0, servidas = 0;
@@ -65,7 +80,9 @@ for (const [nombre, pool] of POOLS) {
       const palabras = s.split(/\s+/).filter(Boolean).length;
       if (palabras >= 9) {
         servidas++;
-        filas.push({ pool: nombre, v: grupo.v, i, palabras, s });
+        // ANGULOS_IA no tiene `v`: sus entradas se identifican por etapa.
+        // Sin esto la fila salia como "ANGULOS_IA/undefined[0]".
+        filas.push({ pool: nombre, v: grupo.v || (grupo.etapas||[]).join('+') || '?', i, palabras, s });
       }
     }
   }
