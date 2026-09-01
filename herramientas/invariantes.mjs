@@ -199,7 +199,11 @@ for (const [grupo, ej] of TODOS) {
   // 'seguimiento' no la lleva por construcción —no consta el impago— y
   // 'notif·sinmonto' es literalmente el pool de cuando no hay monto
   // autorizado. Pasarles cifrasEsperadas hacía fallar ejemplos correctos.
-  const llevaCifra = !/seguimiento|sinmonto/.test(grupo);
+  // v316: 'visita' se suma a los que NO llevan cifra. No es que se le
+  // olvidara al ejemplo: es CIFRA_EN_CHAT — el monto viaja en la captura
+  // del PAX que el gestor adjunta, no en el texto. Si algún día vuelve la
+  // cifra al chat, esta línea vuelve con ella.
+  const llevaCifra = !/visita|seguimiento|sinmonto/.test(grupo);
   const r = G.validarSalidaIA(limpiarEj(ej), { contexto:'mensajes',
     permitirCifras: llevaCifra, cifrasEsperadas: llevaCifra ? [2056, 3] : [] });
   const f = (r.resultados || []).filter(x => !x.pasa);

@@ -9,7 +9,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import { validarSalidaIA, revisarYCorregirIA, cifrasAutorizadasIA } from './ia-guardrail.js';
-import { MODELOS_REDACCION, configGeneracionIA } from './ia-nucleo.js';
+import { MODELOS_REDACCION, configGeneracionIA, extensionEfectivaIA } from './ia-nucleo.js';
 import { segundaVueltaIA } from './ia-shared.js';
 import {
   TONOS_IA, ETAPAS_IA, EXTENSIONES_IA, GEMINI_PROXY_URL, ARMAR_PROMPT_URL,
@@ -293,10 +293,19 @@ function _smsRenderChips(){
   if(to) to.innerHTML = TONOS_IA.map(t=>
     `<button type="button" class="ia-tono-chip${t.v===_smsTono?' active':''}" onclick="window.smsSetTono('${t.v}')">${t.l}</button>`
   ).join('');
+  // ── EL CHIP DE EXTENSION SE RETIRA DE LA TANDA (v316) ─────────────
+  // Medido con variedad-real: movia el 0% del prompt en los cuatro
+  // valores de etapa. Con extensionEfectivaIA la notificacion tiene piso
+  // y el resto techo, asi que las tres bandas dan el mismo texto.
+  //
+  // Es el mismo caso que el chip de objetivo en la v312: pintado, se
+  // guarda, se restaura, y no hace nada. Un chip inerte no es neutro —
+  // ensena que las perillas de esta pantalla no sirven.
+  //
+  // _smsExtension SIGUE VIVO y se sigue guardando: es lo que devuelve el
+  // chip en una linea el dia que BANDA_MAX_CHAT_IA deje de ser 'corto'.
   const ex=document.getElementById('sms-ia-extension-chips');
-  if(ex) ex.innerHTML = EXTENSIONES_IA.map(e=>
-    `<button type="button" class="ia-tono-chip${e.v===_smsExtension?' active':''}" onclick="window.smsSetExtension('${e.v}')">${e.l}</button>`
-  ).join('');
+  if(ex) ex.innerHTML = '';
 }
 
 window.smsToggleSeleccion = function(k,checked){
@@ -351,7 +360,10 @@ async function _smsGenerarUnoIA(c){
   // firma) ya gasta cuatro renglones antes de decir nada. Aqui no estaba,
   // asi que Notificacion + Corto salia distinta segun contestara Netlify o
   // el telefono. Misma pantalla, dos mensajes.
-  const _extPedida = (_smsEtapa==='notificacion') ? 'detallado' : _smsExtension;
+  // Piso y techo en un solo sitio: extensionEfectivaIA en ia-nucleo.js.
+  // El piso de la notificacion vivia aqui y en armar-prompt.mjs por
+  // separado; el techo del chat (v316) habria sido una tercera copia.
+  const _extPedida = extensionEfectivaIA(_smsEtapa, _smsExtension);
   const extObj=EXTENSIONES_IA.find(e=>e.v===_extPedida) || EXTENSIONES_IA[0];
   const extensionInstr=`El mensaje debe tener ${extObj.instr}.`;
   const cuotaNum=Math.round(c.cuotaSemanal||0);
@@ -1174,16 +1186,14 @@ window._smsCamposNativos = function(){
       if(_smsFuente === 'ia'){
         const et = (SMS_ETAPAS.find(o=>o.v===_smsEtapa)||{}).l || '';
         const to = (SMS_TONOS.find(o=>o.v===_smsTono)||{}).l || '';
-        const ex = (SMS_EXTENSIONES.find(o=>o.v===_smsExtension)||{}).l || '';
         campos.push({tipo:'boton', clave:'smsComo', estilo:'secundario',
-          texto:'Cómo suena · ' + [et,to,ex].join(' · ') + (_smsComoAbierto ? '  ▴' : '  ▾')});
+          texto:'Cómo suena · ' + [et,to].join(' · ') + (_smsComoAbierto ? '  ▴' : '  ▾')});
         if(_smsComoAbierto){
           campos.push({tipo:'opciones', clave:'etapa', etiqueta:'Etapa', accion:'smsEtapa',
             valor:_smsEtapa, opciones:SMS_ETAPAS});
           campos.push({tipo:'opciones', clave:'tono', etiqueta:'Tono', accion:'smsTono',
             valor:_smsTono, opciones:SMS_TONOS});
-          campos.push({tipo:'opciones', clave:'extension', etiqueta:'Extensión',
-            accion:'smsExtension', valor:_smsExtension, opciones:SMS_EXTENSIONES});
+          // Extension retirada aqui por el mismo motivo que el chip web.
         }
       }
 

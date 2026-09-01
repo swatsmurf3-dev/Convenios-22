@@ -482,9 +482,45 @@ function vPromesas(textoNorm) {
     : res('promesas', 'critico', true);
 }
 
+// ── LA FIRMA ES DEL DOCUMENTO, NO DEL CHAT ─────────────────────────
+// Recorta la firma del pie y la línea de teléfonos de un mensaje de
+// CHAT. En una notificación formal no toca nada: ahí la firma es lo que
+// la convierte en documento.
+//
+// EXISTE PORQUE EL PROMPT ES UNA PREFERENCIA Y ESTO ES UN CONTROL. La
+// [LEY] ya le dice al modelo que no firme, pero los few-shot de meses
+// anteriores siguen viviendo en su cabeza y una instrucción negativa
+// nunca gana el 100% de las veces. Recortarlo aquí es determinista y
+// gratis; dejarlo en manos del guardrail costaría una segunda llamada
+// cada vez que se cuele.
+export function limpiarFirmaChatIA(texto, contexto) {
+  const t = String(texto || '');
+  if (!t.trim()) return t;
+  if (contexto === 'legal') return t;
+  const { cuerpo, tieneFirma } = separarFirma(t);
+  if (!tieneFirma) return t;
+  if (esDocumentoFormalIA(cuerpo)) return t;
+  return cuerpo.replace(/\s+$/, '');
+}
+
 function vFirma(texto, contexto) {
-  const { tieneFirma } = separarFirma(texto);
+  const { cuerpo, tieneFirma } = separarFirma(texto);
   const n = norm(texto);
+  // ── EN CHAT LA FIRMA SOBRA, Y ESO ES UN AVISO, NO UN CRÍTICO ─────
+  // Crítico dispararía la segunda pasada y cada segunda pasada se paga.
+  // No hace falta: limpiarFirmaChatIA ya la quitó antes de validar, así
+  // que si llega hasta aquí es que alguien saltó ese paso — se dice en
+  // el diagnóstico y ya.
+  if (contexto === 'mensajes' || contexto === 'directos') {
+    if (esDocumentoFormalIA(cuerpo)) {
+      return tieneFirma
+        ? res('firma', 'critico', true)
+        : res('firma', 'critico', false, `La notificación formal va sin la firma "${FIRMA_EXACTA}".`);
+    }
+    return tieneFirma
+      ? res('firma', 'aviso', false, 'Un WhatsApp no lleva firma al pie: le llega desde el número del gestor.')
+      : res('firma', 'aviso', true);
+  }
   if (contexto === 'negociacion') {
     // En negociación la firma delata bot: es continuación de un chat vivo.
     const delatores = [];
@@ -861,7 +897,12 @@ Escríbelo de nuevo COMPLETO, corrigiendo exactamente eso y respetando todo lo d
  *                              el texto nuevo (o null si no se pudo)
  * @returns {{texto, gr, seRepitio, mejoro}}
  */
-export async function revisarYCorregirIA(texto, opciones, regenerar) {
+export async function revisarYCorregirIA(textoCrudo, opciones, regenerar) {
+  // El recorte va ANTES de validar: así lo que se mide, lo que se corrige
+  // y lo que se entrega son el mismo texto. Validar el crudo y recortar
+  // al final dejaría el diagnóstico hablando de un mensaje que el gestor
+  // nunca vio.
+  const texto = limpiarFirmaChatIA(textoCrudo, (opciones || {}).contexto || 'mensajes');
   const gr = validarSalidaIA(texto, opciones);
   if (gr.ok || typeof regenerar !== 'function') {
     return { texto, gr, seRepitio: false, mejoro: false };
@@ -876,6 +917,10 @@ export async function revisarYCorregirIA(texto, opciones, regenerar) {
     // Sin señal o sin cuota: se entrega el primero, marcado.
     return { texto, gr, seRepitio: true, mejoro: false };
   }
+  // El mismo recorte que la primera. Sin esto, la segunda vuelta —que es
+  // justo la que se hace cuando algo salió mal— podía entregar el único
+  // mensaje del día con firma al pie.
+  segundo = limpiarFirmaChatIA(segundo, (opciones || {}).contexto || 'mensajes');
   const gr2 = validarSalidaIA(segundo, opciones);
   if (gr2.ok) return { texto: segundo, gr: gr2, seRepitio: true, mejoro: true };
   // Los dos fallaron. Se entrega el que tenga MENOS incumplimientos

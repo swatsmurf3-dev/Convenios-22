@@ -35,7 +35,7 @@ const BASE = { variante:'ficha', objetivo:'hoy', incluirMonto:true,
 // Cabeceras de sección y prohibiciones: fijas a propósito. Vetan o
 // enmarcan, no dictan contenido. Lo que NO puede ser fijo es una línea
 // que diga qué escribir.
-const LEGITIMA = /^\[|^\[[A-ZÁÉÍÓÚÑ ·—-]+\]|PROHIBID|Prohibid|^Hoy es |^- NO |^- No |^- Nada de|^- Ojo con|^- C[ií]ñete|^- Trata al cliente|^- El campo cliente|^- Sal[uú]dalo|^- Lo [uú]nico que cambias|^- Va completo|^- Los montos|^- Si .DATOS_CLIENTE. trae|^- La [uú]ltima l[ií]nea|^- Un p[aá]rrafo|^- Dos ideas|^- La firma|^- El encabezado|^- En el encabezado|^- Despu[eé]s, el nombre|^- Abre con un t[ií]tulo|^- Cuerpo en tercera|^- Las cifras van|^- El n[uú]mero de cliente|^- Puedes constatar|^- Las consecuencias que menciones|^- El [uú]nico plazo|^- LA PRUEBA|^- Casos t[ií]picos|^- L[eé]xico de constataci|^- El momento es HOY|^- El cierre |^- El documento existe|^- Un hecho por rengl|^- Si nombras|^- Si saludas|^- Los d[ií]as que|^- Si ofreces|^- Si el campo trae|^- Si DATOS|^- USTED siempre|^- EXPLICA EL MECANISMO|^- RITMO|^- ATRIBUYE|^- Verbos de gesti|^- Ortograf|^- PRUEBA FINAL|^No menciones ning|^- Aunque sea corto|^- El dato se atribuye|^- Plantea las dos ramas|^- Todo lo que en otra|^- La firmeza NO viene|^- Tono firme|^- Todo el mensaje debe ir|^- El verbo de la visita|^- La pregunta central|^- Que responderte sea|^- Objetivo: sonar|^- Y justo debajo|^- La visita se menciona/;
+const LEGITIMA = /^\[|^\[[A-ZÁÉÍÓÚÑ ·—-]+\]|PROHIBID|Prohibid|^Hoy es |^- NO |^- No |^- Nada de|^- Ojo con|^- C[ií]ñete|^- Trata al cliente|^- El campo cliente|^- Sal[uú]dalo|^- Lo [uú]nico que cambias|^- Va completo|^- Los montos|^- Si .DATOS_CLIENTE. trae|^- La [uú]ltima l[ií]nea|^- Un p[aá]rrafo|^- Dos ideas|^- La firma|^- El encabezado|^- En el encabezado|^- Despu[eé]s, el nombre|^- Abre con un t[ií]tulo|^- Cuerpo en tercera|^- Las cifras van|^- El n[uú]mero de cliente|^- Puedes constatar|^- Las consecuencias que menciones|^- El [uú]nico plazo|^- LA PRUEBA|^- Casos t[ií]picos|^- L[eé]xico de constataci|^- El momento es HOY|^- El cierre |^- El documento existe|^- Un hecho por rengl|^- Si nombras|^- Si saludas|^- Los d[ií]as que|^- Si ofreces|^- Si el campo trae|^- Si DATOS|^- USTED siempre|^- EXPLICA EL MECANISMO|^- RITMO|^- ATRIBUYE|^- Verbos de gesti|^- Ortograf|^- PRUEBA FINAL|^No menciones ning|^- Aunque sea corto|^- El dato se atribuye|^- Plantea las dos ramas|^- Todo lo que en otra|^- La firmeza NO viene|^- Tono firme|^- Todo el mensaje debe ir|^- El verbo de la visita|^- La pregunta central|^- Que responderte sea|^- Objetivo: sonar|^- Y justo debajo|^- La visita se menciona|^- ERES ALGUIEN QUE LO EST|^- UNA SOLA PETICI|^- Tantos p[aá]rrafos como partes|^La palanca con la que lo mueves|^Y esto es lo que el cliente GANA|^Avance del cliente:/;
 
 const casos = [];
 for (const etapa of ['visita','seguimiento','notificacion'])
@@ -94,7 +94,15 @@ const corpus = todos.join('\n');
 for (const [nombre, items] of POOLS) {
   if (!items || !items.length) { mal(nombre + ' — vacío o no exportado'); continue; }
   const vistos = items.filter(t => corpus.includes(String(t).slice(0, 45))).length;
-  if (vistos === 0) mal(nombre + ' — 0 de ' + items.length + ' llegan al prompt');
+  // DORMIDO NO ES MUERTO. ESQUELETOS_V2_IA es la estructura de banda
+  // media; con visita y seguimiento en extensionMax:'corto' no se pide,
+  // pero se conserva entero y vivo debajo porque quitar el techo tiene
+  // que ser UNA linea. Se avisa, no se falla. Si algun dia se retira el
+  // techo y sigue sin llegar, eso si es un fallo y volvera a serlo.
+  const DORMIDOS = ['ESQUELETOS_V2_IA'];
+  if (vistos === 0 && DORMIDOS.includes(nombre))
+    console.log('  ~ ' + nombre + ' — dormido: ninguna situacion alcanza su banda');
+  else if (vistos === 0) mal(nombre + ' — 0 de ' + items.length + ' llegan al prompt');
   else if (vistos < items.length)
     console.log('  ~ ' + nombre + ' — ' + vistos + '/' + items.length +
                 ' (normal si la situación filtra alguno)');
@@ -199,9 +207,23 @@ const GRUPOS = [
   ['ultima',        N.EJEMPLOS_FEWSHOT_IA.ultima,       N.EJEMPLOS_FEWSHOT_LARGOS_IA.ultima],
   ['notif·sinmonto',N.EJEMPLOS_NOTIF_SIN_MONTO_IA,      null],
 ];
+// ── QUE BANDAS PUEDE PEDIR CADA SITUACION (v316) ───────────────────
+// Antes se daban las tres por hechas. 'visita' y 'seguimiento' llevan
+// extensionMax:'corto', asi que normal y detallado ya no se les pueden
+// pedir: exigirles un ejemplo de 8-12 lineas era pedir texto que nadie
+// va a ver nunca. Se le pregunta al arbitro en vez de suponerlo, para
+// que el dia que se quite el techo esto vuelva solo.
+const bandasDe = etapa => Object.keys(BANDAS).filter(b => {
+  const eq = b === 'detallado' ? 'largo' : b;
+  const r = N.resolverSituacionV2({ etapa, extension: eq });
+  return r.extensionEf === eq;
+});
 for (const [nombre, corto, largo] of GRUPOS) {
   const partes = [];
+  const vivas = ['notificacion','ultima','notif\u00b7sinmonto'].includes(nombre)
+    ? Object.keys(BANDAS) : bandasDe(nombre);
   for (const [b, [mn, mx]] of Object.entries(BANDAS)) {
+    if (!vivas.includes(b)) continue;
     const pool = (b === 'detallado' && largo) ? largo : corto;
     const n = pool.filter(e => { const m = medir(e); return m >= mn && m <= mx; }).length;
     partes.push(b + ':' + n);

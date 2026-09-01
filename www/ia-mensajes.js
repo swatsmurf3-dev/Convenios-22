@@ -155,6 +155,7 @@ import {
   construirBloqueContextoIA, configGeneracionIA,
   LIMITES_V2_IA, FORMULAS_PROHIBIDAS_V2_IA, CONTRAEJEMPLO_V2_IA,
   construirSystemPromptSmsIA,
+  cifraPermitidaIA
 } from './ia-nucleo.js';
 
 let _iaEtapa = 'visita';
@@ -686,7 +687,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 30-ago · v312 · fuera el chip del objetivo (no llegaba al prompt)';
+const BUILD_IA = 'build 1-sep · v316 · sin cifra en el chat, la petición es la visita';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -730,7 +731,11 @@ function leerNumeroManualIA(id){
 // reusan EN VIVO las instrucciones verificadas de ETAPAS_IA (zona intocable); "pasé y no
 // estaba" y "promesa incumplida" son nuevas, con reglas legales propias.
 
-const V2_DEF = { situacion:'visita', objetivo:'hoy', presion:'media', extension:'normal', fuente:'sin', monto:'', dias:'', contexto:'', telefono:'' };
+// ── POR DEFECTO 'corto' DESDE v314 ────────────────────────────────
+// 'normal' le enseñaba al modelo ejemplos de 5 a 7 párrafos separados
+// por línea en blanco: en la pantalla del cliente eso no es un WhatsApp,
+// es un comunicado. El chip sigue ahí para subir cuando haga falta.
+const V2_DEF = { situacion:'visita', objetivo:'hoy', presion:'media', extension:'corto', fuente:'sin', monto:'', dias:'', contexto:'', telefono:'' };
 let V2 = {...V2_DEF};
 const _v2Dig = v => { const n=parseInt(String(v||'').replace(/[^\d]/g,''),10); return (isFinite(n)&&n>0)?n:0; };
 
@@ -1050,7 +1055,10 @@ window.generarMensajeIA = async function(){
   const atrasoManual=leerNumeroManualIA('ia-atraso-manual');
   const saldoNum = montoManual>0 ? montoManual : calcularSaldoConvenioIA(c);
   // Flag EFECTIVO: checkbox encendido Y monto real que mostrar. Ruta sin manual → nunca hay monto.
-  let incluirMontoEfectivo = _iaIncluirMonto; // gobierna TODAS las cifras; con saldo 0 el builder simplemente no emite monto
+  // El respaldo del teléfono usa el MISMO árbitro que el servidor. Si
+  // decidiera por su cuenta, un fallo de red devolvería la cifra sin que
+  // nadie lo notara — que es como los mensajes viejos volverían a salir.
+  let incluirMontoEfectivo = _iaIncluirMonto && cifraPermitidaIA(_iaEtapa); // gobierna TODAS las cifras; con saldo 0 el builder simplemente no emite monto
   // Semanas de atraso: solo del campo manual, y nunca en 'seguimiento' (esa etapa no afirma el impago).
   let semanasEfectivas = (_iaEtapa!=='seguimiento' && atrasoManual>0) ? atrasoManual : 0;
   const nombreGestor=(localStorage.getItem('nombreGestor')||'').trim();

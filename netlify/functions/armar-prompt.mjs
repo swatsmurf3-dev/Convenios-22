@@ -48,8 +48,8 @@ import {
   ETAPAS_IA, TONOS_IA, obtenerEjemploFewShotIA, obtenerArgumentosIA,
   obtenerSemillaVariabilidadIA, construirSystemPromptSmsIA,
   obtenerConsecuenciasIA, obtenerBloqueAvanceIA, obtenerBloquePerfilIA,
-  construirBloqueContextoIA, configGeneracionIA,
-} from '../../www/ia-nucleo.js';
+  construirBloqueContextoIA, configGeneracionIA, cifraPermitidaIA,
+  extensionEfectivaIA } from '../../www/ia-nucleo.js';
 
 // El motor de negociación, en su propio archivo puro. Mismo trato que
 // ia-nucleo.js: no es una copia, es el MISMO módulo que corre en el
@@ -183,7 +183,10 @@ export function armarCobranza(entrada) {
   const cuotaNum = Math.round(cliente.cuotaSemanal || 0);
   const montoManual = Number(o.montoManual) > 0 ? Math.round(Number(o.montoManual)) : 0;
   const saldoNum = montoManual > 0 ? montoManual : calcularSaldoConvenioIA(cliente);
-  const incluirMonto = !!o.incluirMonto;
+  // La cifra la decide la etapa, no el chip. Ver cifraPermitidaIA en
+  // ia-nucleo.js: fuera de la notificación formal el monto viaja en la
+  // captura del PAX que el gestor adjunta, no en el texto.
+  const incluirMonto = !!o.incluirMonto && cifraPermitidaIA(sit.v);
   // El atraso no aplica donde la situación no afirma el impago. Las dos
   // pantallas trazan esa línea en distinto lugar y AQUÍ SE RESPETA CADA
   // UNA en vez de unificarlas:
@@ -520,7 +523,7 @@ export function armarSms(entrada) {
   // formato obligatorio consume, y el ejemplo que se le enseña —el
   // documento entero— desmiente la instrucción. Se sube el piso, igual
   // que hace extensionMin en el panel v2.
-  const _extPedida = (o.etapa === 'notificacion') ? 'detallado' : o.extension;
+  const _extPedida = extensionEfectivaIA(o.etapa, o.extension);
   const ext = EXTENSIONES_IA.find(e => e.v === _extPedida) || EXTENSIONES_IA[0];
 
   const cuotaNum = Math.round(cliente.cuotaSemanal || 0);

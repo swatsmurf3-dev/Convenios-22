@@ -52,9 +52,9 @@ export const ESCENAS_DIR2 = [
 // El resultado que se busca con ESTE mensaje: define el cierre y qué se pide (y qué NO).
 export const RESULTADOS_DIR2 = [
   {v:'pago', l:'💰 Pago/abono hoy',
-   cierre:'Cierra pidiendo un compromiso concreto para HOY: qué cantidad puede abonar y a qué hora o por qué medio. Ofrece el abono parcial como puerta de entrada — cualquier cantidad sirve para empezar.'},
+   cierre:'Cierra pidiendo un compromiso concreto para HOY: qué cantidad puede abonar y a qué hora lo encuentras en su domicilio. Ofrece el abono parcial como puerta de entrada — cualquier cantidad sirve para empezar.'},
   {v:'conteste', l:'📞 Que me conteste',
-   cierre:'Cierra pidiendo ÚNICAMENTE una respuesta fácil (un sí, una hora, un "aquí ando"). En este mensaje NO exijas cantidades ni pago inmediato: el objetivo es que responda — pedir dinero aquí lo espanta. Puedes mencionar de pasada que hay opciones cómodas para resolver, sin desarrollarlas.'},
+   cierre:'Cierra pidiendo ÚNICAMENTE una respuesta fácil (un sí, una hora). En este mensaje NO exijas cantidades ni pago inmediato: el objetivo es que responda — pedir dinero aquí lo espanta. Puedes mencionar de pasada que hay opciones cómodas para resolver, sin desarrollarlas.'},
   {v:'agendar', l:'📍 Agendar visita/hora',
    cierre:'Cierra proponiendo concretar una hora o momento específico para verse o llamarse (ofrece tú dos opciones de horario para que solo elija). No pidas dinero en este mensaje: el objetivo es amarrar el encuentro.'}
 ];
@@ -101,7 +101,7 @@ export const MOTIVOS_DIR = [
 // carta original de la agencia.
 export const ANGULOS_DIR = [
   'Apóyate sobre todo en bajar el costo de contestar: que responder sea lo más fácil del día, no un trámite que hay que preparar.',
-  'Apóyate sobre todo en borrar la distancia de "usted allá, yo acá": háblale como quien ya está de su lado del problema. DEMUÉSTRALO con la forma de tratarlo, jamás con la palabra "juntos" ni frases de equipo.',
+  'Apóyate sobre todo en borrar la distancia entre los dos lados del asunto: háblale como quien ya está de su lado del problema. DEMUÉSTRALO con la forma de tratarlo, jamás con la palabra "juntos" ni frases de equipo.',
   'Apóyate sobre todo en reconocer que puede haber una razón detrás del atraso, sin asumir cuál, antes de pedir la acción.',
   'Apóyate sobre todo en ofrecer un paso pequeño y concreto hoy (una respuesta, un abono parcial) en vez de pedir la solución completa de una vez.',
   'Apóyate sobre todo en dejarle claro que hay más de un camino para resolverlo, y que él elige cuál le acomoda.',
@@ -212,7 +212,7 @@ export function obtenerBeneficiosDir(permitirConsecuencias){
 // de ser el default.
 export const CIERRES_DIR = [
   'Cierra con una pregunta de una sola palabra de respuesta (¿sí o no?, ¿hoy o mañana?, ¿mañana o tarde?). Que contestar cueste un toque.',
-  'Ofrece dos caminos claros entre los que elegir (ej. "¿lo vemos hoy o le marco mañana?"), nunca todo-o-nada, para que le sea fácil decir que sí a alguno.',
+  'Ofrece dos caminos claros entre los que elegir —redáctalos tú, sobre lo que ya le estás pidiendo—, nunca todo-o-nada, para que le sea fácil decir que sí a alguno.',
   'Busca un primer "sí" fácil: que confirme que recibió el mensaje o que un horario le acomoda, para abrir la puerta al compromiso de pago.',
   'Cierra pidiendo permiso para hacer TÚ algo por él (revisar su cuenta, consultar una opción, pasar a verlo). Es lo más fácil de conceder que existe.',
   'Deja clarísimo el siguiente paso y lo fácil que es darlo (a qué hora andas por ahí, qué necesita tener a la mano), para que no tenga que pensarlo.',
@@ -312,7 +312,7 @@ export const APERTURAS_DIR_V2 = [
   'RECONOCIMIENTO PRIMERO — Abre reconociendo algo concreto de su situación (sácalo del [DETALLE DEL GESTOR] si lo hay), y preséntate en la frase siguiente.',
   'SALUDO POR LA HORA — Abre con el saludo que corresponde a la hora real de [HOY] más su nombre, y preséntate al hilo, en la misma línea.',
   'DIRECTO AL BENEFICIO — Abre con lo que él gana si resuelve hoy, en una frase, y preséntate enseguida.',
-  'EL ASUNTO EN DOS PALABRAS — Abre con una frase mínima que nombre el tema, del tipo "Su cuenta," seguido de su nombre y dos puntos, y de inmediato saluda e identifícate.'
+  'EL ASUNTO EN DOS PALABRAS — Abre por el tema en una frase mínima, sin saludo previo, y salúdalo e identifícate en la frase siguiente. Redáctala tú: no hay una fórmula correcta.'
 ];
 
 // ── VETO A TERCEROS, CONDICIONAL ──

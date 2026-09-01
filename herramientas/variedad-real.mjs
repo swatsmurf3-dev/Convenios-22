@@ -106,9 +106,16 @@ const GEN = [
   },
   {
     nombre: 'tanda (sms)',
+    // SIN EJE DE EXTENSION (v316). No es que se le haya olvidado: la tanda
+    // ya no dibuja ese chip. extensionEfectivaIA le pone piso a la
+    // notificacion y techo al resto, asi que las tres bandas daban el
+    // mismo prompt — 0% medido aqui, que fue lo que lo delato. Declararlo
+    // como eje seguiria marcandolo mudo para siempre.
+    //
+    // El dia que BANDA_MAX_CHAT_IA deje de ser 'corto', esta linea vuelve
+    // con el chip.
     ejes: { etapa:['visita','seguimiento','ultima','notificacion'],
-            tono:['formal','cercano','firme','empatico'],
-            extension:['corto','normal','detallado'] },
+            tono:['formal','cercano','firme','empatico'] },
     arma: c => A.armarSms({ cliente: CLIENTE, opciones: { ...FIRMA, ...c } }),
   },
 ];
