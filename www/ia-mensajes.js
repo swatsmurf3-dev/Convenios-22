@@ -147,6 +147,7 @@ import {
   estiloAleatorioIA,
   obtenerArgumentosIA, obtenerBloquePerfilIA, obtenerBloqueAvanceIA, bloqueHoyIA,
   calcularSaldoConvenioIA, construirBloqueDatosIA, construirBloqueDatosRecadoIA,
+  revisarNombreRefIA,
   SITUACIONES_V2, OBJETIVOS_V2, PRESIONES_V2, EXTENSIONES_V2,
   RELACIONES_V2, SITUACIONES_UNIFICADAS_V2,
   construirSystemPromptV2IA, construirBloqueAcuerdoIA,
@@ -166,6 +167,65 @@ let _iaExtension = 'normal';
 // Deudor por omisión: es casi toda la cartera, y equivocarse hacia el
 // referencia metería el recado en un mensaje al titular.
 let _iaRelacion = 'deudor';
+
+// ══════════════════════════════════════════════════════════════════
+// LA REFERENCIA — un solo sitio que dice a quién le llega el recado
+// ══════════════════════════════════════════════════════════════════
+//
+// Hasta v324 el chip de Referencia cambiaba el TEXTO y no el DESTINO:
+// se generaba un recado impecable —"su número me aparece como
+// referencia de la señora Fulana"— y enviarMensajeIA lo mandaba al
+// teléfono del propio deudor, que es la única persona del mundo a la
+// que ese mensaje no tiene sentido mandarle.
+//
+// Estas dos funciones son la única puerta por la que se lee el dato.
+// Están aquí y no en cada llamador porque son tres —el prompt del
+// teléfono, el cuerpo que va al servidor y el envío— y basta con que
+// uno lea de otro sitio para que el mensaje se arme para una persona y
+// salga hacia otra.
+function _iaRefTel(){
+  return campoTexto('ia-ref-tel').replace(/\D/g,'').slice(-10);
+}
+function _iaRefNombre(){
+  return campoTexto('ia-ref-nombre').trim();
+}
+
+/**
+ * Por qué el saludo no va a llevar el nombre que se tecleó, si es el
+ * caso. Lo pregunta _msgValidar() antes de generar: rechazar el nombre
+ * y no decirlo sería un silencio, y el gestor vería salir el recado sin
+ * saludo sin nada que mirar.
+ */
+window._iaMotivoNombreRef = function(txt){
+  const r = revisarNombreRefIA(txt == null ? _iaRefNombre() : txt);
+  return r.motivo;
+};
+/** ¿Este mensaje es un recado a un tercero? Una sola pregunta, un solo lugar. */
+function _iaEsRecado(){ return _iaRelacion === 'referencia'; }
+
+/**
+ * A QUIÉN LE LLEGA EL MENSAJE DE LA FICHA, en un solo objeto.
+ *
+ * Lo consumen tres sitios: el envío de aquí abajo, la cabecera de la
+ * pantalla nativa (_msgContexto en index.html) y su validación antes de
+ * generar. Que la pantalla diga una cosa y el envío haga otra es
+ * exactamente el fallo que esta versión viene a cerrar, así que los
+ * tres preguntan aquí en vez de rearmar la regla cada uno.
+ */
+window._iaDestinoMensaje = function(){
+  const c = (window.DB||{})[window._wk];
+  const esRecado = _iaEsRecado();
+  const tel = esRecado ? _iaRefTel() : String((c && c.telefono) || '').replace(/\D/g,'').slice(-10);
+  return {
+    esRecado,
+    tel,
+    listo: tel.length === 10,
+    nombre: esRecado ? _iaRefNombre() : String((c && c.nombre) || ''),
+    // A quién se BUSCA. En un recado es el titular, y es el dato que
+    // hace entendible la cabecera: "recado para localizar a Fulana".
+    buscado: String((c && c.nombre) || '')
+  };
+};
 // MIGRACIÓN DE TONO A PRESIÓN. Los cuatro tonos viejos siguen guardados
 // en el teléfono de cada gestor; se traducen una sola vez al nivel de
 // presión equivalente para que nadie pierda su preferencia:
@@ -320,6 +380,18 @@ function resetPanelIA(){
   _iaOferta=''; const ofr=document.getElementById('ia-oferta'); if(ofr) ofr.value='';
   _iaExtension='normal'; renderExtensionChips();
   _iaSolucion='auto'; renderSolucionChips();
+  // ── LA RELACIÓN TAMBIÉN ES POR CLIENTE (v325) ─────────────────────
+  // Faltaba en esta lista, y desde que el chip cambia el DESTINO del
+  // mensaje deja de ser un descuido cosmético: dejarlo pegado en
+  // 'referencia' significa abrir al siguiente cliente con la pantalla
+  // preparada para escribirle a un tercero. El teléfono de la
+  // referencia sí está por cliente —ámbito `ia-` en ia-campos.js— así
+  // que lo peor que pasaba era quedarse sin poder enviar, pero el
+  // gestor no tenía cómo saber por qué.
+  //
+  // Es el mismo caso que la oferta de aquí arriba: lo que apunta a UNA
+  // persona no puede sobrevivir al cambio de persona.
+  _iaRelacion='deudor';
   V2={...V2_DEF}; resetPanelNegociacionIA(); renderPanelChips(); aplicarPanelUI(); // Panel v2: estados limpios por cliente (V2D de MD persiste: no es por cliente)
   // Modo negociación (panel separado)
   const resNeg=document.getElementById('ia-neg-resultado'); if(resNeg) resNeg.style.display='none';
@@ -687,7 +759,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 2-sep · v324 · detalles a saber (el que no contesta)';
+const BUILD_IA = 'build 2-sep · v325 · el recado va a la referencia';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -1092,7 +1164,23 @@ window.generarMensajeIA = async function(){
   const bloqueNoRepetir = obtenerBloqueNoRepetirIA(window._wk, _iaEtapa);
   // Los últimos cuatro mensajes a ESTA persona, de la situación que sean.
   // La ficha ni los calculaba: solo mandaba el último de esta situación.
-  const bloqueMisMensajes = obtenerBloqueMisMensajesIA(claveHistorialIA(window._wk));
+  //
+  // ── Y "ESTA PERSONA" NO SIEMPRE ES EL CLIENTE (v325) ─────────────
+  // En un recado el destinatario es la referencia, así que la memoria
+  // tiene que colgar de SU teléfono. Con la clave del deudor pasaban
+  // las dos cosas a la vez, y las dos mal:
+  //   · el recado veía los mensajes de cobranza del titular y se creía
+  //     un segundo contacto, así que se presentaba en menos palabras a
+  //     alguien que no lo había leído nunca;
+  //   · y al revés, el recado quedaba guardado en el expediente del
+  //     deudor, de donde sale el bloque de "lo que ya le escribiste".
+  // Sin teléfono de referencia todavía, va vacío: es el mismo fallo
+  // hacia el lado caro que ya declara el constructor —identificarse de
+  // más cuesta un renglón, identificarse de menos cuesta el recado.
+  const _claveRecado = _iaEsRecado()
+    ? (_iaRefTel().length===10 ? 'tel:'+_iaRefTel() : '')
+    : claveHistorialIA(window._wk);
+  const bloqueMisMensajes = _claveRecado ? obtenerBloqueMisMensajesIA(_claveRecado) : '';
   const palancasGastadas = leerPalancasGastadasIA(window._wk);
   const bloqueVariedadF = bloqueVariedadIA('ficha');
   // ── SE CALCULABAN Y SE TIRABAN ───────────────────────────────────
@@ -1120,9 +1208,10 @@ window.generarMensajeIA = async function(){
   // los cuatro, y un dato que viaja es un dato que el modelo puede
   // escribir por accidente. Se le da otro bloque, no el mismo con
   // prohibiciones encima.
-  const _esRecado = (_iaRelacion === 'referencia');
+  const _esRecado = _iaEsRecado();
+  const _refNombre = _iaRefNombre();
   const bloqueDatos = _esRecado
-    ? construirBloqueDatosRecadoIA(c, firmaTelLinea, nombreGestor)
+    ? construirBloqueDatosRecadoIA(c, firmaTelLinea, nombreGestor, _refNombre)
     : construirBloqueDatosIA(c, cuotaNum, saldoNum, telefono, nombreGestor, incluirMontoEfectivo, semanasEfectivas);
 
   const systemPrompt = construirSystemPromptV2IA({
@@ -1143,6 +1232,12 @@ window.generarMensajeIA = async function(){
     // constructor y nada de lo de arriba se usa. Ver
     // construirPromptRecadoRefIA.
     relacion:_iaRelacion,
+    // v325: quién recibe el recado. Vacío = el constructor mantiene su
+    // regla de "no sabes su nombre", que es lo correcto cuando de
+    // verdad no se sabe. Se manda SIEMPRE, no solo en recado: el
+    // constructor lo ignora en cualquier otro camino y así no hay una
+    // segunda condición que se pueda quedar atrás.
+    nombreRef:_refNombre,
     sinCuenta:!String(c.numCliente||'').trim()
   });
 
@@ -1191,6 +1286,14 @@ window.generarMensajeIA = async function(){
             etapa:_iaEtapa, objetivo:_arb.objetivoEf, tono:_arb.presionEf,
             solucion:_iaSolucion, extension:_arb.extensionEf,
             relacion:_iaRelacion, sinCuenta:!String(c.numCliente||'').trim(),
+            // EL SERVIDOR ES EL CAMINO NORMAL, no el respaldo. Sin esta
+            // línea el recado salía sin el nombre justo en el 99% de las
+            // veces —cuando el servidor contesta— y solo aparecía cuando
+            // fallaba la red. Y hay un segundo daño encima: la segunda
+            // vuelta del guardrail se pide con el prompt del servidor,
+            // así que corregiría el mensaje contra unas instrucciones y
+            // se habría escrito con otras.
+            nombreRef:_refNombre,
             lineas: (lineasCustom>0?lineasCustom:0),
             incluirMonto: incluirMontoEfectivo,
             montoManual, atraso: semanasEfectivas,
@@ -1264,8 +1367,17 @@ window.generarMensajeIA = async function(){
     if(data.candidates?.[0]?.finishReason==='MAX_TOKENS'){
       window._iaAvisar('⚠️ El mensaje se cortó por límite de tokens. Revísalo y complétalo antes de enviar, o genera de nuevo con una extensión más corta.');
     }
-    guardarPrevMsgIA(window._wk, _iaEtapa, texto); // memoria anti-repetición por cliente+etapa
-    variedadRegistrarIA('ficha', texto); // memoria GLOBAL de aperturas/cierres (entre clientes)
+    // ── EL RECADO NO ES UN MENSAJE DE ESTE CLIENTE (v325) ─────────
+    // guardarPrevMsgIA alimenta el bloque de "no repitas lo de la vez
+    // pasada" del deudor, y variedadRegistrarIA la memoria global de
+    // aperturas. Un recado en cualquiera de las dos ensucia mensajes
+    // que van a otra persona con frases que solo tienen sentido para
+    // un tercero — y el recado, que es fijo por diseño, no tiene
+    // variedad que administrar.
+    if(!_esRecado){
+      guardarPrevMsgIA(window._wk, _iaEtapa, texto); // memoria anti-repetición por cliente+etapa
+      variedadRegistrarIA('ficha', texto); // memoria GLOBAL de aperturas/cierres (entre clientes)
+    }
     // El guardrail ya no solo avisa: si hay fallo crítico se pide el
     // mensaje UNA vez más, diciéndole al modelo qué rompió. Si la
     // segunda tampoco pasa, se entrega igual y marcada — el gestor
@@ -1316,11 +1428,34 @@ window.enviarMensajeIA=function(){
   const c=window.DB[window._wk]; if(!c) return;
   const texto=document.getElementById('ia-preview').value.trim();
   if(!texto){window._iaAvisar('No hay mensaje para enviar.');return;}
+
+  // ── A QUIÉN LE LLEGA ESTO (v325) ────────────────────────────────
+  // Hasta v324 esta función mandaba SIEMPRE al teléfono del cliente,
+  // también cuando el mensaje era un recado. O sea: el texto que dice
+  // "su número me aparece como referencia de la señora Fulana" le
+  // llegaba a la propia señora Fulana.
+  //
+  // Y NO HAY RESPALDO AL TELÉFONO DEL DEUDOR. Si falta el número de la
+  // referencia, esto se para y lo dice. Caer al del cliente sería
+  // mandar un mensaje escrito para un tercero a la persona equivocada,
+  // que es peor que no mandar nada — y encima parecería que funcionó.
+  const esRecado = _iaEsRecado();
+  const destino = esRecado ? _iaRefTel() : String(c.telefono||'');
+  if(esRecado && destino.length<10){
+    window._iaAvisar('Falta el teléfono de la referencia. Escríbelo arriba, en "¿Quién es?": este mensaje NO se manda al cliente.');
+    return;
+  }
   // String() antes de replace: el teléfono PUEDE faltar, y c.telefono.replace()
   // sobre undefined reventaba. En la pantalla nativa ese error no lo atrapa
   // nadie: "Enviar" no hacía nada y no había ningún aviso de por qué.
-  window.abrirWhatsAppTexto(String(c.telefono||''), texto);
-  agregarTurnoHistorialIA(claveHistorialIA(window._wk), 'gestor', texto); // memoria de conversación
+  window.abrirWhatsAppTexto(destino, texto);
+  // La conversación se guarda con quien SE CONVERSA. Un recado guardado
+  // en el expediente del deudor le enseñaría al siguiente mensaje del
+  // titular frases escritas para un tercero, y dejaría al siguiente
+  // recado creyendo que es el primero.
+  agregarTurnoHistorialIA(
+    esRecado ? 'tel:'+destino : claveHistorialIA(window._wk),
+    'gestor', texto); // memoria de conversación
 };
 
 window.guardarMensajeIA=async function(){

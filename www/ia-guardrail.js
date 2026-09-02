@@ -23,7 +23,7 @@
 // BUILD: g1.0
 // ═══════════════════════════════════════════════════════════════════════════
 
-export const BUILD_GUARDRAIL = 'gr-v323 · vigila el recado a una referencia';
+export const BUILD_GUARDRAIL = 'gr-v325 · vigila el recado y el nombre de la referencia';
 
 // ───────────────────────────────────────────────────────────────────────────
 // 1. LÉXICOS
@@ -253,6 +253,33 @@ const RECADO_PROHIBIDO = [
 ];
 
 const FIRMA_EXACTA = 'Controla Mx | Gestor asignado';
+
+/**
+ * ¿ESTE NOMBRE DE REFERENCIA REVELA EL ASUNTO? (v325)
+ *
+ * Se pregunta ANTES de armar el prompt, no después de leer el mensaje.
+ * El campo "Nombre de la referencia" dice cómo saludar, y el gestor
+ * escribe lo que tiene delante: `la del crédito de Jorge`, `su aval`,
+ * `el que no ha pagado`. Ese texto entra al saludo TAL CUAL —el prompt
+ * lo ordena así— y sale hacia alguien que no debe nada.
+ *
+ * vRecado lo cazaría al volver, pero ahí ya no tiene arreglo: la
+ * segunda vuelta le pediría al modelo quitar una palabra que otra
+ * regla del mismo prompt le manda escribir. Dos llamadas, dos vueltas
+ * y el mensaje sale marcado igual.
+ *
+ * SE EXPORTA LA PREGUNTA Y NO LA LISTA. Si viajara RECADO_PROHIBIDO,
+ * ia-nucleo.js tendría que normalizar el texto por su cuenta y
+ * acabaríamos con dos formas de buscar la misma palabra — que es como
+ * empiezan las divergencias que luego nadie encuentra. Aquí la lista y
+ * la forma de buscarla no se separan nunca.
+ *
+ * @returns {string} la palabra que delata, o '' si el nombre es limpio.
+ */
+export function nombreRefRevelaAsuntoIA(nombre) {
+  const hits = buscarLista(norm(nombre), RECADO_PROHIBIDO);
+  return hits.length ? hits[0] : '';
+}
 
 // ───────────────────────────────────────────────────────────────────────────
 // 2. UTILIDADES

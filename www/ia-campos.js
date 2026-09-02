@@ -54,6 +54,18 @@ const CAMPOS = [
   // ficha del cliente (ámbito = cliente abierto)
   'ia-monto-manual', 'ia-atraso-manual', 'ia-lineas-custom', 'ia-telefono',
   'ia-neg-input',
+  // ── LA REFERENCIA DE ESTE CLIENTE (v325) ──────────────────────────
+  // Ámbito de cliente, con prefijo `ia-`, y es exactamente lo que hace
+  // falta: la referencia de Rafael es de Rafael. Sin ámbito, abrir al
+  // siguiente cliente y tocar Enviar mandaría el recado al teléfono de
+  // la referencia del anterior — y ese error no se ve, porque el
+  // mensaje sale completo y correcto, solo que a otra persona.
+  //
+  // NO tienen input en el HTML a propósito: el chip de Referencia solo
+  // existe en la pantalla nativa, así que estos campos viven en el
+  // almacén y de ahí los lee campoTexto(). Es el camino que ya se
+  // abrió para `dir-cuenta`.
+  'ia-ref-tel', 'ia-ref-nombre',
   // mensajes directos (ámbito fijo)
   'dir-nombre', 'dir-telefono', 'dir-cuenta', 'dir-monto', 'dir-dias', 'dir-detalle',
   // La oferta autorizada del PAX. Ámbito 'suelto' como el resto de los

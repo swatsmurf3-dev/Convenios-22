@@ -425,13 +425,35 @@ const RECADO_VETADO = [
 ];
 
 let nRec = 0;
+// ── EL EJE DEL NOMBRE DE LA REFERENCIA (v325) ─────────────────────
+// Hasta v324 los 108 recados de aquí se armaban todos SIN nombre,
+// porque no había de dónde sacarlo. Con la ficha capturándolo, la mitad
+// nueva del camino no la vigilaba nadie — y es la mitad con el riesgo
+// caro: una regla que ordena saludar por un nombre y un bloque de datos
+// que no lo trae obligan al modelo a inventarse uno, que es como se le
+// pone un nombre equivocado a un tercero ajeno al crédito.
+//
+// Cada forma trae lo que TIENE que salir, porque el resultado no se
+// adivina mirando la entrada — es justo el error que esta prueba cazó:
+// `Mari (la del crédito)` lleva la palabra dentro y aun así produce un
+// nombre válido, "Mari", porque el corte se la come antes.
+//   [lo que se teclea, el nombre que debe llegar al prompt]
+const NOMBRES_REF = [
+  ['',                                  ''],          // camino viejo, igual que siempre
+  ['Herlinda',                          'Herlinda'],  // el normal
+  ['Herlinda Sánchez Moreno',           'Herlinda Sánchez Moreno'], // copiado de la hoja
+  ['Mari (la del crédito), 8331234567', 'Mari'],      // renglón pegado: se corta y queda limpio
+  ['la del crédito de Jorge',           ''],          // sin un solo signo: solo lo para la lista
+];
 for (const etapa of ['visita','seguimiento','notificacion'])
 for (const tono of ['suave','media','alta'])
 for (const extension of ['corto','normal','detallado'])
 for (const incluirMonto of [true,false])
-for (const conCuenta of [true,false]) {
+for (const conCuenta of [true,false])
+for (const [nombreRef, refEsperado] of NOMBRES_REF) {
   const cliente = conCuenta ? CON_CUENTA : SIN_CUENTA;
-  const caso = ['recado',etapa,tono,extension,incluirMonto?'monto':'sin',conCuenta?'cta':'sincta'].join('/');
+  const caso = ['recado',etapa,tono,extension,incluirMonto?'monto':'sin',conCuenta?'cta':'sincta',
+                nombreRef ? 'ref:'+nombreRef.slice(0,12) : 'ref:—'].join('/');
   let r;
   try {
     r = A.armarCobranza({ cliente, opciones:{ variante:'ficha', etapa, objetivo:'hoy', tono,
@@ -439,6 +461,7 @@ for (const conCuenta of [true,false]) {
       montoManual: incluirMonto ? 2056 : 0, atraso:3, perfil:'batallozo',
       oferta:'liquida con 1,800 y se le condona el resto',
       nombreGestor:'Ubaldo', firmaTel:'8341600611', telefono:'8341600611',
+      nombreRef,
       sinCuenta: !conCuenta }, memoria:{} });
   } catch (e) { mal(caso, 'REVIENTA: ' + e.message); continue; }
   nRec++; n++;
@@ -462,8 +485,60 @@ for (const conCuenta of [true,false]) {
   if (!u.includes(CON_CUENTA.nombre)) mal(caso, 'no dice a quién se busca');
   // 6. La puerta de salida es obligatoria: el favor no puede ser una orden.
   if (!/no hay problema|no se preocupe|no puede/i.test(p)) mal(caso, 'sin puerta de salida para la referencia');
+
+  // ── 7. LA ORDEN Y EL DATO VIAJAN JUNTOS O NO VIAJAN (v325) ──────
+  // Es la comprobación que da sentido a este eje. El prompt tiene dos
+  // reglas incompatibles —"no sabes su nombre" y "salúdala por el
+  // nombre de [DATOS_RECADO]"— y el bloque de datos lleva el nombre o
+  // no lo lleva. Las cuatro esquinas se prueban aquí porque tres de
+  // ellas se ven bien por separado y solo fallan al cruzarse:
+  //
+  //   orden de saludar SIN dato  → el modelo tiene que inventarse un
+  //     nombre. Es la trampa conocida de esta casa: un prompt que pide
+  //     un dato que no llegó se lo inventa, y aquí el invento le pone
+  //     un nombre falso a alguien que ni siquiera es cliente.
+  //   dato SIN orden de saludar → el nombre está a la vista y la regla
+  //     dice que no lo saludes: el modelo resuelve el choque como
+  //     puede, y ninguna de las dos salidas es la pedida.
+  //   las DOS reglas a la vez    → nunca; se excluyen.
+  const ordenaSaludar = /El nombre de quien RECIBE/.test(p);
+  const reglaVieja    = /No sabes el nombre de quien recibe/.test(p);
+  const datoPresente  = /nombre_de_quien_recibe:/.test(u);
+  if (ordenaSaludar && reglaVieja) mal(caso, 'el prompt lleva LAS DOS reglas del nombre');
+  if (!ordenaSaludar && !reglaVieja) mal(caso, 'el prompt no lleva NINGUNA regla del nombre');
+  if (ordenaSaludar && !datoPresente) mal(caso, 'ordena saludar por un nombre que no está en los datos');
+  if (datoPresente && !ordenaSaludar) mal(caso, 'manda el nombre y le prohíbe usarlo');
+
+  // 8. Sale EXACTAMENTE el nombre declarado en el fixture. Comprobar
+  //    la salida y no la entrada no es un detalle: la primera versión
+  //    de esta prueba miraba lo tecleado y marcaba como fuga un caso
+  //    que el saneador ya había limpiado bien.
+  const _refSale = (u.match(/nombre_de_quien_recibe: "([^"]*)"/) || [])[1] || '';
+  if (_refSale !== refEsperado)
+    mal(caso, `el nombre que llegó al prompt es "${_refSale}" y debía ser "${refEsperado}"`);
+  // Y nada del sobrante: ni la palabra que cuenta el asunto, ni el
+  // teléfono que venía pegado detrás.
+  if (/crédito|credito|8331234567/i.test(u)) mal(caso, 'el sobrante del campo del nombre llegó a los datos');
+
+  // 9. El ejemplo enseña lo mismo que ordena la regla. Enseñar una
+  //    apertura sin nombre mientras se pide saludar por el nombre es
+  //    poner a pelear dos órdenes, y gana la que se enseña.
+  const abreConNombre = /Buenas tardes, Herlinda, le escribe/.test(p);
+  if (ordenaSaludar !== abreConNombre) mal(caso, 'el ejemplo y la regla del saludo no coinciden');
+
+  // 10. El nombre de la referencia NUNCA se confunde con el buscado.
+  //     Serían dos nombres de persona en el mismo bloque; cruzarlos es
+  //     saludar a la referencia con el nombre del deudor, o sea decirle
+  //     a un tercero de quién es la cuenta.
+  if (datoPresente) {
+    const linea = (u.match(/nombre_de_quien_recibe: "([^"]*)"/) || [])[1] || '';
+    if (linea.includes('YANEZ') || linea.includes(CON_CUENTA.nombre))
+      mal(caso, 'quien recibe salió con el nombre del deudor');
+    if (linea.length > 32) mal(caso, 'el nombre de la referencia pasó del tope');
+  }
 }
 console.log('  ' + nRec + ' recados: sin expediente, sin cifras y sin nombrar el asunto');
+console.log('     (5 formas del nombre: ausente, simple, con apellidos, renglón pegado y el que cuenta el asunto)');
 
 // El guardrail del recado, contra mensajes reales.
 {

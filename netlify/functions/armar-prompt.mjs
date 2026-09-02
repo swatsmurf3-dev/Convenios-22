@@ -279,6 +279,11 @@ export function armarCobranza(entrada) {
     cierreInstr: obj.cierre,
     esLargo,
     relacion: String(o.relacion || 'deudor'),
+    // v325: quién RECIBE el recado. Si no llegara —APK viejo— degrada a
+    // vacío y el constructor mantiene su regla de "no sabes su nombre",
+    // que es exactamente lo que hacía antes. Ningún camino se rompe por
+    // no mandarlo; lo que se rompía era mandarlo solo por el teléfono.
+    nombreRef: String(o.nombreRef || ''),
     sinCuenta: !!o.sinCuenta || !String((cliente && cliente.numCliente) || '').trim(),
   });
 
@@ -288,7 +293,8 @@ export function armarCobranza(entrada) {
   // suya o el servidor mandaría el número de cuenta y el monto por un
   // camino que el teléfono ya cerró. Los dos lados, o ninguno.
   const userPrompt = String(o.relacion || 'deudor') === 'referencia'
-    ? construirBloqueDatosRecadoIA(cliente, String(o.firmaTel || ''), String(o.nombreGestor || ''))
+    ? construirBloqueDatosRecadoIA(cliente, String(o.firmaTel || ''),
+        String(o.nombreGestor || ''), String(o.nombreRef || ''))
     : construirBloqueDatosIA(
         cliente, cuotaNum, saldoNum, String(o.telefono || ''),
         String(o.nombreGestor || ''), incluirMonto, atraso, unidadAtraso

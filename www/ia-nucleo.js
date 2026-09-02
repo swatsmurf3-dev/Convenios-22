@@ -31,7 +31,7 @@
 // La oferta del PAX la pega el gestor a mano y viaja dentro del prompt.
 // Se aísla igual que en ia-nucleo-neg.js: es texto que no escribió quien
 // redactó las instrucciones, y el modelo no debe leerlo como una orden.
-import { aislarContenidoNoConfiable } from './ia-guardrail.js';
+import { aislarContenidoNoConfiable, nombreRefRevelaAsuntoIA } from './ia-guardrail.js';
 
 // ── QUÉ MODELO HACE QUÉ ──────────────────────────────────────────────
 // Dos listas porque son dos trabajos distintos, y hasta ahora ambos
@@ -2179,6 +2179,85 @@ export function construirBloqueAcuerdoIA(cmp) {
 // construirSystemPromptV2IA, que es por donde pasan la ficha, el número
 // libre y el servidor. Así el caso nuevo lo heredan los tres sin que
 // nadie tenga que acordarse.
+/**
+ * EL NOMBRE DE LA REFERENCIA LO TECLEA EL GESTOR, ASÍ QUE SE SANEA.
+ *
+ * Va a parar dentro de `nombre_de_quien_recibe: "…"` en [DATOS_RECADO],
+ * o sea dentro de un prompt, y de ahí al saludo del mensaje. Tres cosas
+ * lo romperían y ninguna es rara en la calle:
+ *   · una comilla doble cierra el valor y lo de después queda suelto;
+ *   · un salto de línea parte el bloque en dos renglones y el segundo
+ *     se lee como un campo más;
+ *   · unos corchetes fabrican una sección falsa —[LEY], [SALIDA]— que
+ *     el modelo puede obedecer por encima de las de verdad.
+ *
+ * ── Y UNA CUARTA, QUE ES LA QUE DE VERDAD PASA ────────────────────
+ * El campo dice "como la vas a saludar", así que el gestor escribe lo
+ * que tiene delante: `Mari (la del crédito)`, `Herlinda - hermana,
+ * 8331234567`, `Chayo, vecina`. Eso no es un ataque, es un lunes. Y en
+ * un recado es la fuga más cara que hay: la palabra "crédito" METIDA EN
+ * EL SALUDO a alguien que no debe nada, que es exactamente la queja en
+ * REDECO que este camino existe para no provocar.
+ *
+ * El guardrail la cazaría después, pero cazarla ahí ya cuesta dos
+ * vueltas al modelo y no se arregla: el prompt ordena escribir el
+ * nombre TAL CUAL, así que la corrección le pide quitar lo que otra
+ * regla le manda poner. Es más barato que no entre.
+ *
+ * EL NOMBRE TERMINA DONDE EMPIEZA LA PUNTUACIÓN O UN NÚMERO. No es
+ * adivinar qué es un nombre —eso no se puede, llegan en dos órdenes—:
+ * es que un paréntesis, una coma o un teléfono nunca son parte de cómo
+ * saludas a alguien. Lo que va después se corta y no llega al mensaje.
+ *
+ * El tope de 4 palabras y 32 caracteres se queda detrás, para lo que
+ * llegue sin puntuación: cubre "María de los Ángeles" y corta un
+ * renglón entero pegado.
+ */
+export function _limpiarNombreRefIA(v){
+  return revisarNombreRefIA(v).limpio;
+}
+
+/**
+ * El nombre de la referencia, saneado, y el motivo si se rechazó.
+ *
+ * Devuelve las dos cosas porque las necesitan dos sitios distintos: el
+ * prompt solo quiere el texto limpio, y la pantalla necesita PODER
+ * DECIRLE AL GESTOR por qué el mensaje no va a saludar por el nombre
+ * que acaba de teclear. Sin el motivo, esto sería un silencio: teclea
+ * "la del crédito", el saludo sale sin nombre y no hay nada que mirar.
+ */
+export function revisarNombreRefIA(v){
+  const limpio = String(v == null ? '' : v)
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/["'`\\[\]{}<>]/g, ' ')
+    // Hasta la primera puntuación separadora o el primer dígito. El
+    // PUNTO se queda fuera de la lista a propósito: "Sra. Herlinda" y
+    // "J. Guadalupe" son saludos correctos, y cortar ahí devolvía
+    // "Sra". Lo que sí corta es el guion con espacio —`Herlinda -
+    // hermana`—, que nunca es parte de un nombre y sí es como se anota
+    // el parentesco.
+    .split(/[(),;:/|·—–@#*+=]|\s+-+\s*|\d/)[0]
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ').filter(Boolean).slice(0, 4).join(' ')
+    .slice(0, 32)
+    .trim();
+  if(!limpio) return { limpio:'', motivo:'' };
+  // ── LA ÚLTIMA PUERTA, Y LA QUE MÁS PESA ──────────────────────────
+  // Los cortes de arriba atrapan la forma habitual —paréntesis, coma,
+  // teléfono pegado— pero no `la del crédito de Jorge`, que no lleva
+  // ni un signo. Aquí se pregunta con la MISMA lista con la que el
+  // guardrail juzgará después el mensaje: lo que allá sería una fuga,
+  // aquí ni entra.
+  //
+  // Rechazado = vacío, y vacío hace que el prompt vuelva a su regla de
+  // "no sabes su nombre". No se rompe nada: sale el recado de siempre,
+  // sin saludo por nombre.
+  const delator = nombreRefRevelaAsuntoIA(limpio);
+  if(delator) return { limpio:'', motivo:delator };
+  return { limpio, motivo:'' };
+}
+
 export function construirPromptRecadoRefIA(ctx){
   const { nombreGestor = '', bloqueContexto = '', bloqueMisMensajes = '',
           firmaTelLinea = '' } = ctx || {};
@@ -2188,10 +2267,83 @@ export function construirPromptRecadoRefIA(ctx){
   // los tres se quede sin llenarla. Aquí no es firma: es a dónde llamar.
   const telContacto = String((ctx && ctx.telContacto) || firmaTelLinea || '').trim();
   const quien = nombreGestor ? `"${nombreGestor}"` : 'el gestor asignado';
+  // ── AHORA A VECES SÍ SE SABE A QUIÉN SE LE ESCRIBE (v325) ─────────
+  // La ficha captura nombre y teléfono de la referencia, así que el
+  // "no sabes su nombre" dejó de ser cierto SIEMPRE — pero sigue
+  // siéndolo cuando el campo viene vacío. La regla se elige aquí, en el
+  // único sitio que sabe si el dato llegó, y no en el llamador: si
+  // cada llamador decidiera, el número libre —que no captura nombre—
+  // acabaría con la regla del que sí lo captura.
+  //
+  // El nombre NO se escribe dentro de la instrucción: viaja por
+  // [DATOS_RECADO], igual que `persona_que_buscas`. Meter el dato entre
+  // comillas dentro de una orden es la trampa que este proyecto ya pagó
+  // varias veces — lo entrecomillado se copia tal cual al mensaje.
+  //
+  // ATENCIÓN AL PAR. Quien llame a esto con `nombreRef` TIENE que
+  // llamar a construirBloqueDatosRecadoIA con el MISMO valor. Si solo
+  // llega aquí, el prompt ordena saludar por un nombre que no está en
+  // ningún dato — y un modelo con la orden de escribir algo que no
+  // recibió se lo inventa. Los dos usan el mismo saneador justo para
+  // que, cuando lleguen iguales, no puedan diferir.
+  const nombreRef = _limpiarNombreRefIA(ctx && ctx.nombreRef);
+  const reglaNombre = nombreRef
+    ? '- El nombre de quien RECIBE este mensaje viene en [DATOS_RECADO]. Salúdala por él UNA sola vez y tal como está escrito ahí: no lo cambies, no lo acortes y no le agregues nada. Si ahí viene un trato, úsalo delante; si no viene ninguno, salúdala solo por el nombre — NO deduzcas si es señor o señora.'
+    : '- No sabes el nombre de quien recibe este mensaje. NO lo saludes por su nombre y NO te lo inventes: abre por el momento del día.';
+  const reglaSaludo = nombreRef
+    ? '- El saludo por el momento del día, con el nombre de quien recibe.'
+    : '- El saludo por el momento del día.';
+  // El ejemplo también cambia. Enseñar una apertura sin nombre mientras
+  // se ordena saludar por el nombre son dos órdenes peleándose, y este
+  // proyecto ya sabe cómo termina eso: el modelo copia lo que se le
+  // ENSEÑA, no lo que se le dice.
+  //
+  // EL NOMBRE DEL EJEMPLO ES FALSO Y SE QUEDA FALSO. Se probó ponerle
+  // el real —el ejemplo saludaría exactamente como debe salir el
+  // mensaje— y es la trampa vieja de esta casa con otra ropa: cuanto
+  // más se parece el ejemplo al mensaje final, más se copia entero, y
+  // lo que se copiaría con él son el gestor y la persona buscada del
+  // ejemplo, que son de otro caso.
+  //
+  // Y abre SIN trato aunque los datos a veces traigan uno. Es el lado
+  // barato de equivocarse: la regla de arriba dice que si viene trato
+  // se use, y un ejemplo sin él no contradice esa orden. Al revés —un
+  // ejemplo con "señora" cuando no hay trato en los datos— sí la
+  // contradice, porque ahí la regla prohíbe deducirlo.
+  const ejemploRecado = (nombreRef
+    ? 'Buenas tardes, Herlinda, le escribe'
+    : 'Buenas tardes, le escribe')
+    + ' Ramiro Salas, soy gestor de Controla Mx y atiendo cuentas de Banco Azteca. Una disculpa por escribirle sin conocerla, su número me aparece como referencia de la señora Marisol Aguilar y no he podido comunicarme con ella. Si usted tiene manera de contactarla, ¿me haría el favor de pedirle que se comunique conmigo a este mismo número? Se lo agradecería mucho, y si no tiene forma de localizarla no se preocupe.';
   // Segundo contacto: la referencia ya recibió un recado tuyo. Repetir
   // la presentación completa convierte el recado en insistencia, que es
   // justo lo que no se puede hacer con quien no debe nada.
   const yaEscrito = !!String(bloqueMisMensajes || '').trim();
+
+  // ── EL CONTEXTO DE CAMPO LLEGA AQUÍ ESCRITO PARA OTRO LECTOR (v324) ──
+  //
+  // `bloqueContexto` viene redactado para un mensaje AL DEUDOR, y en un
+  // recado cada una de sus líneas apunta a la persona equivocada:
+  // «el cliente tiene que ver que conoces su caso» —quien lee es la
+  // referencia—, «bájale el costo de contestar… no lo compromete a una
+  // cantidad ni a una fecha» —hablarle de dinero a quien no debe nada—,
+  // «da por hecho que no leyó los anteriores, lo imprescindible tiene
+  // que estar en éste» —o sea, explicarle el asunto—, y «MANDA SOBRE EL
+  // ÁNGULO Y LA APERTURA» cuando aquí la apertura está fijada.
+  //
+  // Es exactamente la trampa por la que este constructor existe: dos
+  // juegos de órdenes obligatorias peleando, y aquí «resolverlo como
+  // pueda» es contarle a un tercero que alguien debe dinero.
+  //
+  // NO SE TIRA EL DATO. La nota sigue llegando —el gestor la escribió y
+  // sirve para entender qué está pasando— pero entra como evidencia
+  // muda: se conserva el envoltorio de aislamiento tal cual y se le
+  // cambia la cabecera por una que dice que aquí no se usa para
+  // redactar. Un solo sitio, el mismo que ya decide que este camino es
+  // distinto.
+  const _iCont = String(bloqueContexto || '').indexOf('<CONTENIDO_NO_CONFIABLE');
+  const bloqueContextoRecado = _iCont < 0 ? '' :
+`[LO QUE EL GESTOR ANOTÓ DEL CASO] Está aquí para que entiendas por qué pides este favor, y para nada más. NO cambia este mensaje: no lo menciones, no lo parafrasees y no dejes que se asome ni de refilón. Si ahí se habla de pagos, de cuentas, de visitas, de atrasos o de que alguien no contesta, nada de eso puede aparecer en lo que escribes — quien recibe esto no debe nada y no tiene por qué enterarse de nada.
+${String(bloqueContexto).slice(_iCont)}`;
 
   return `[ROL] Eres ${quien}, gestor de "Controla Mx" para Banco Azteca. Escribes UN mensaje de WhatsApp en español, listo para enviar. No eres una IA ni te presentas como tal.
 
@@ -2200,7 +2352,7 @@ ${BLOQUE_REFERENCIA_V2}
 - Trata de USTED a quien recibe el mensaje, en todo el mensaje.
 - PROHIBIDA cualquier cifra: montos, saldos, cuotas, semanas, días, porcentajes. Y PROHIBIDO el número de cuenta o de cliente. No los recibiste y no se deducen.
 - Cíñete a los datos recibidos. Si un dato no viene, no lo menciones ni lo inventes.
-- No sabes el nombre de quien recibe este mensaje. NO lo saludes por su nombre y NO te lo inventes: abre por el momento del día.
+${reglaNombre}
 - El nombre de la persona que BUSCAS sí lo tienes en [DATOS_RECADO] y va UNA sola vez.
 
 ${bloqueHoyIA()}
@@ -2208,7 +2360,7 @@ ${bloqueHoyIA()}
 [EL ENCARGO] Estás intentando comunicarte con la persona que buscas y no lo has logrado. Le escribes a alguien que aparece como referencia suya para pedirle un favor: que le haga llegar el recado.
 
 Escríbelo como se lo escribirías a un desconocido al que le estás pidiendo algo, no como un aviso. En este orden de ideas:
-- El saludo por el momento del día.
+${reglaSaludo}
 - Quién eres: tu nombre, que eres gestor de Controla Mx y que atiendes cuentas de Banco Azteca. Una frase, sin cargo de cobranza y sin decir a qué vienes.
 - Una disculpa breve y sincera por escribirle sin conocerla, porque su número aparece como referencia de la persona que buscas.
 - El favor: que si tiene manera de contactarla, le pida que se comunique contigo.${telContacto ? `\n- El número al que puede comunicarse: ${telContacto}. Escríbelo tal cual.` : ''}
@@ -2224,14 +2376,14 @@ Escríbelo como se lo escribirías a un desconocido al que le estás pidiendo al
 - Nada de "el motivo de mi mensaje", "por medio del presente", "quedo a la espera" ni "espero que se encuentre bien".${yaEscrito ? '\n- YA LE ESCRIBISTE ANTES a esta persona. Preséntate en menos palabras que la vez pasada, no repitas la misma frase de disculpa, y no le hagas notar que ya le habías escrito: eso convierte el favor en insistencia.' : ''}
 
 [ASÍ SUENA] Un recado terminado de otro caso. Fíjate en el registro y en el largo, no copies su redacción:
-Buenas tardes, le escribe Ramiro Salas, soy gestor de Controla Mx y atiendo cuentas de Banco Azteca. Una disculpa por escribirle sin conocerla, su número me aparece como referencia de la señora Marisol Aguilar y no he podido comunicarme con ella. Si usted tiene manera de contactarla, ¿me haría el favor de pedirle que se comunique conmigo a este mismo número? Se lo agradecería mucho, y si no tiene forma de localizarla no se preocupe.
+${ejemploRecado}
 
 [ASÍ NO] Cuatro formas de arruinarlo, descritas y no citadas — no las escribas ni siquiera para negarlas:
 - Explicar por qué la buscas, aunque sea de refilón o con una palabra vaga.
 - Dar a entender que hay algo que resolver, algo que avanza, o algo que conviene atender pronto.
 - Pedirle a esta persona que haga algo más que pasar el recado.
 - Meter prisa o dejar caer que si no responde, pasa algo.
-${bloqueContexto ? '\n'+bloqueContexto+'\n' : ''}
+${bloqueContextoRecado ? '\n'+bloqueContextoRecado+'\n' : ''}
 [SALIDA] Solo el texto final que leerá la persona. Sin introducciones, sin notas, sin markdown, sin comillas envolviendo el texto.`;
 }
 
@@ -2239,7 +2391,7 @@ ${bloqueContexto ? '\n'+bloqueContexto+'\n' : ''}
 // manda numero_cliente, cuota_semanal, monto_en_atraso y dia_pago, y un
 // dato que viaja es un dato que el modelo puede escribir. Aquí no hay
 // nada que prohibirle porque no lo recibe.
-export function construirBloqueDatosRecadoIA(c, telContacto, nombreGestor){
+export function construirBloqueDatosRecadoIA(c, telContacto, nombreGestor, nombreRef){
   const l = [];
   const _nom = String((c && c.nombre) || '').trim();
   if(_nom){
@@ -2249,6 +2401,35 @@ export function construirBloqueDatosRecadoIA(c, telContacto, nombreGestor){
     // persona como la conoce, y de pila puede no identificarla.
     l.push(`persona_que_buscas: "${_nom}"`);
     if(_trato) l.push(`trato_para_nombrarla: "${_trato}"`);
+  }
+  // ── QUIÉN RECIBE, CUANDO SE SABE (v325) ──────────────────────────
+  // Cuarto parámetro y opcional: el número libre no captura este dato y
+  // tiene que seguir armando el bloque exactamente como antes. Ausente
+  // = el prompt mantiene su regla vieja ("no sabes su nombre"), que
+  // sigue siendo verdad ahí.
+  //
+  // Va DESPUÉS de persona_que_buscas y con nombres que no se parecen,
+  // porque los dos son nombres de persona y confundirlos es saludar a
+  // la referencia con el nombre del deudor — o sea, decirle a un
+  // tercero de quién es la cuenta sin nombrarla siquiera.
+  const _ref = _limpiarNombreRefIA(nombreRef);
+  if(_ref){
+    // ── SE MANDA TAL CUAL LO TECLEÓ EL GESTOR ──────────────────────
+    // Aquí NO se parte en pila y apellidos, al revés que arriba. El
+    // campo se llama "Nombre de la referencia" y su pista dice "como la
+    // vas a saludar": el gestor ya decidió. Y partirlo es justo lo que
+    // no se puede hacer con seguridad — los nombres llegan en los dos
+    // órdenes, así que "Herlinda Sánchez" y "Sánchez Herlinda" darían
+    // saludos opuestos con la misma regla. Cuando la máquina no puede
+    // acertar y la persona sí, decide la persona.
+    //
+    // El trato SÍ se deduce, porque tratoIA falla en silencio: con un
+    // nombre que no reconoce o que puede ser de los dos géneros
+    // devuelve vacío, y entonces no se saluda con señor ni señora en
+    // vez de adivinarlo.
+    const _tratoRef = tratoIA(_ref);
+    l.push(`nombre_de_quien_recibe: "${_ref}"`);
+    if(_tratoRef) l.push(`trato_para_saludarla: "${_tratoRef}"`);
   }
   if(telContacto) l.push(`telefonos_contacto: "${telContacto}"`);
   if(nombreGestor) l.push(`nombre_gestor: "${nombreGestor}"`);
@@ -2546,6 +2727,29 @@ export function construirSystemPromptV2IA(ctx){
 - Si tampoco viene nombre_para_saludar, usa el campo cliente completo, con mayúscula inicial en cada palabra y el resto en minúscula, y sin recortarlo.
 - El nombre va UNA sola vez, en el saludo. En el resto del mensaje no vuelvas a nombrarlo.`;
 
+  // ── LA MEMORIA VACÍA NO SIGNIFICA QUE NO LE HAYAS ESCRITO (v324) ──
+  //
+  // `primerContacto` sale de bloqueMisMensajes, que es la memoria del
+  // teléfono. Está vacía en más casos de los que parece: cliente recién
+  // importado, mensajes mandados desde otro sitio, o el número libre,
+  // cuyas claves de espacio no casan con las de la ficha.
+  //
+  // Y ahí la nota de campo y la [LEY] se contradecían de frente: la
+  // [LEY] afirmaba "es la primera vez que le escribes" mientras el
+  // bloque de contexto decía que ya le habías escrito y no contestó.
+  // Dos órdenes opuestas sobre el mismo hecho, y la [LEY] es la sección
+  // más tajante del prompt — o sea que ganaba la equivocada, justo en
+  // el caso para el que se hizo el campo.
+  //
+  // La nota gana porque es lo que el gestor SABE; la memoria es solo lo
+  // que la app alcanzó a guardar.
+  //
+  // EL NÚMERO DE CUENTA SE QUEDA. Deja de escribirse cuando consta que
+  // la persona ya recibió y leyó algo tuyo. Aquí consta lo contrario:
+  // que no ha contestado, y probablemente que no ha abierto ninguno. Lo
+  // que se cae es la afirmación de que es la primera vez, no el dato.
+  const notaDiceSilencio = notaDiceSilencioIA(bloqueContexto);
+
   // ── LEY ───────────────────────────────────────────────────────────
   const identidad = esDocumento
     ? `- El encabezado del documento (título, "C. Nombre", "Presente.") ES la apertura. No saludas ni te presentas: un documento no dice "le saluda". Tu nombre va UNA vez, en la firma.
@@ -2574,7 +2778,16 @@ ${primerContacto
   // eso basta la primera vez: quien ya lo recibió sabe de qué cuenta se
   // le habla. En la notificación formal sigue yendo siempre, porque un
   // documento se lee suelto, fuera de la conversación.
-  ? '- El número de cliente entre paréntesis, una sola vez, en la apertura: es la primera vez que le escribes y tiene que poder identificar de qué cuenta le hablas.'
+  // LA RAMA DEL SILENCIO VA ANIDADA AQUÍ DENTRO A PROPÓSITO. El choque
+  // que corrige solo existe cuando la memoria está vacía: ahí la [LEY]
+  // afirmaba "es la primera vez" contra una nota que decía lo
+  // contrario. Con memoria llena las dos ya coinciden —hubo mensajes
+  // anteriores— y meter la nota también ahí devolvería el número de
+  // cuenta a mensajes de los que se quitó con la cuenta hecha: 27 de
+  // 43 palabras de envoltorio en el ejemplo más corto del pool.
+  ? (notaDiceSilencio
+     ? '- El número de cliente entre paréntesis, una sola vez, en la apertura: ya le escribiste antes y no ha contestado, así que no puedes dar por hecho que haya abierto ninguno ni que sepa de qué cuenta le hablas. Lo que NO va es el envoltorio de quien llega por primera vez.'
+     : '- El número de cliente entre paréntesis, una sola vez, en la apertura: es la primera vez que le escribes y tiene que poder identificar de qué cuenta le hablas.')
   : '- El número de cliente NO se escribe en este mensaje. Esta persona ya ha recibido mensajes tuyos y sabe de qué cuenta se trata; repetírselo cada vez es lo que hace que parezcan generados.'}${esCorto ? '\n- Una frase para decir quién eres, y de ahí directo a lo que le vienes a decir.' : ''}`;
 
   const leyMonto = incluirMontoEf
@@ -3298,6 +3511,26 @@ const _RX_SILENCIO_CTX = new RegExp([
   'nunca\\s+(?:contesta|responde|lee)'
 ].join('|'), 'i');
 
+/**
+ * ¿La nota del gestor dice que ya escribió y no le contestaron?
+ *
+ * UNA SOLA REGLA, DOS LECTORES. La usan el bloque de contexto (para
+ * añadir el trato del silencio) y construirSystemPromptV2IA (para que la
+ * [LEY] no afirme "es la primera vez que le escribes" cuando la nota
+ * dice lo contrario). Si cada uno tuviera la suya, bastaría con que una
+ * se quedara atrás para que el prompt se contradijera solo — que es
+ * exactamente el fallo que esto vino a cerrar.
+ *
+ * Acepta el texto crudo o el bloque ya armado: el bloque lleva la nota
+ * dentro, así que el mismo regex sirve para los dos y el llamador no
+ * tiene que acordarse de cuál tiene a mano.
+ */
+export function notaDiceSilencioIA(textoOBloque){
+  const t = String(textoOBloque || '').trim();
+  if(!t) return false;
+  return _RX_SILENCIO_CTX.test(_sinAcentos(t));
+}
+
 export function construirBloqueContextoIA(texto){
   const t = String(texto == null ? '' : texto).trim();
   if(!t) return '';
@@ -3309,7 +3542,7 @@ export function construirBloqueContextoIA(texto){
   // traiga nota. Palabras vedadas en este texto: vecin·familiar·espos·
   // herman·madre·padre·hij·suegr·cuñad·trabajo·empleo·jefe·compañer·
   // referenc·recado. Hay una prueba que lo comprueba.
-  const silencio = _RX_SILENCIO_CTX.test(_sinAcentos(t));
+  const silencio = notaDiceSilencioIA(t);
 
   // NO ES UN PÁRRAFO MÁS. Si se le pide como añadido, en «corto» no cabe
   // y se cae; y en «detallado» sale como una cláusula suelta al final,
@@ -3317,11 +3550,12 @@ export function construirBloqueContextoIA(texto){
   // le da el sitio que de verdad ocupa: la entrada y el argumento.
   const bloque = `[LO QUE EL GESTOR SABE DE ESTE CASO] Lo vio o lo oyó él en la calle, y no está en ningún otro dato que hayas recibido. No es información de adorno: este mensaje tiene que salir escrito por alguien que sabe esto.
 - QUE SE NOTE, SIN ANUNCIARLO. Al terminar de leer, el cliente tiene que poder ver que quien escribe conoce su caso y no le está mandando lo mismo que a todos. Pero no lo cites, no lo resumas y no digas que lo tienes apuntado.
-- NO ES UN PÁRRAFO APARTE. Es lo que decide POR DÓNDE ENTRAS al asunto y en qué te apoyas para convencer. Si el mensaje es corto, es lo único que lo distingue de cualquier otro.
+- NO ES UN PÁRRAFO APARTE. Es lo que decide POR DÓNDE ENTRAS al asunto y en qué te apoyas para convencer. Cuando el mensaje es corto se nota en la primera frase, nunca en un renglón añadido al final.
 - PARAFRASEA SIEMPRE. Viene en la taquigrafía con que el gestor apunta de pie: abreviada, sin acentos, a veces a medias. El cliente no debe verla nunca así, ni entera ni por trozos.
 - NUNCA EN FORMA DE REPROCHE NI DE ACUSACIÓN, y nunca para nombrar a nadie más: lo que el gestor sepa por otra persona no se le enseña al cliente.
 - Si dice que el cliente afirma haber pagado, NO le pidas dinero: agradécele el dato y pídele el comprobante para verificarlo.
-- MANDA SOBRE EL ÁNGULO Y LA APERTURA. Si otra instrucción de este prompt te propone entrar por un sitio o apoyarte en un argumento que esto desmiente, gana esto: las demás se escribieron sin saberlo. Sobre la [LEY] no manda nada.`;
+- MANDA SOBRE EL ÁNGULO Y LA APERTURA. Si otra instrucción de este prompt te propone entrar por un sitio o apoyarte en un argumento que esto desmiente, gana esto: las demás se escribieron sin saberlo. Sobre la [LEY] no manda nada.
+- Y SI HAY UNA OFERTA AUTORIZADA POR PAX, ella manda sobre QUÉ se ofrece y con qué cifras; esto sigue mandando sobre POR DÓNDE entras y en qué te apoyas. Son dos cosas distintas y ninguna pisa a la otra.`;
 
   // ── EL CASO QUE MÁS SE USA, CON SU PROPIO TRATO ───────────────────
   // Todo lo de aquí está descrito como MOVIMIENTO, nunca como frase
@@ -3335,7 +3569,7 @@ export function construirBloqueContextoIA(texto){
 - NO LO ESCRIBAS COMO UN PRIMER ACERCAMIENTO. La identificación va completa, porque la exige la [LEY]. Lo que sobra es el envoltorio de quien llega por primera vez: la disculpa larga por interrumpirle el día y volver a plantearle el caso desde el principio como si nunca hubieras escrito.
 - NO CUENTES LOS MENSAJES. Ni cuántos van, ni desde cuándo, ni que no ha contestado, ni que estás insistiendo. A quien se le reprocha el silencio contesta menos, no más — y hacérselo notar es lo único que este mensaje no se puede permitir.
 - CAMBIA EL ÁNGULO. Los anteriores no lo movieron; el mismo argumento otra vez y más apretado tampoco lo va a mover. Entra por un lado distinto del que entrarías si fuera el primero.
-- BÁJALE EL COSTO DE CONTESTAR, y que eso se note en CÓMO PIDES. Que le baste una respuesta mínima, y que quede claro que contestarte no lo compromete a una cantidad, ni a una fecha, ni a nada firmado. Quien calla casi siempre calla por lo que cree que le van a exigir si abre la boca.
+- BÁJALE EL COSTO DE CONTESTAR, y que eso se note en CÓMO PIDES. Que le baste una respuesta mínima, y que quede claro que responderte todavía no es aceptar nada: puede decirte que hoy no puede, o cuándo sí, sin que eso lo ate. Quien calla casi siempre calla por lo que cree que le van a exigir si abre la boca.
 - DA POR HECHO QUE NO LEYÓ LOS ANTERIORES. Lo imprescindible tiene que estar en éste, dicho en una frase — no el mensaje entero otra vez.
 - PROHIBIDO anunciar que vas a seguir insistiendo, que es el último intento, que vas a buscarlo por otro medio, o que callar tiene alguna consecuencia.`;
 

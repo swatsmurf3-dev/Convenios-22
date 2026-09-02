@@ -7575,8 +7575,9 @@ function _msgCampoChips(clave, etiqueta, idCont, ayuda){
   return {tipo:'chips', clave, etiqueta, ayuda:ayuda||'', principal:false,
           opciones:d.opciones, valor:d.valor};
 }
-function _msgCampoNum(clave, etiqueta, idDom, ayuda){
-  return {tipo:'numero', clave, etiqueta, ayuda:ayuda||'', principal:false, valor:_msgVal(idDom)};
+function _msgCampoNum(clave, etiqueta, idDom, ayuda, pista){
+  return {tipo:'numero', clave, etiqueta, ayuda:ayuda||'', pista:pista||'',
+          principal:false, valor:_msgVal(idDom)};
 }
 function _msgCampoTexto(clave, etiqueta, idDom, opts){
   const o=opts||{};
@@ -7586,15 +7587,22 @@ function _msgCampoTexto(clave, etiqueta, idDom, opts){
 // Chips a partir de la TABLA, no del DOM. _msgCampoChips sigue existiendo
 // para los generadores que todavía no se migraron (negociación, directos,
 // respuesta); este es el camino nuevo, sin rodeo por el HTML.
-// `repinta` marca los campos que VETAN opciones de otro campo. 'etapa'
-// es el único hoy: con "No sé si ya pagó", objetivosOff descarta "Que
-// pague hoy". La pantalla nativa avisa al instante solo de éstos —
-// avisar de cada chip sería un repintado completo por toque. Ver
-// alCambiarChip() en MensajeSheet.kt.
+// `repinta` marca los campos que VETAN opciones de otro campo o que
+// HACEN APARECER otros. Son dos:
+//   · 'etapa'    — con "No sé si ya pagó", objetivosOff descarta "Que
+//                  pague hoy".
+//   · 'relacion' — con "Referencia" salen el teléfono y el nombre de la
+//                  referencia (v325). Sin repintar, el gestor tocaba el
+//                  chip y no aparecía dónde escribirlos: la pantalla se
+//                  quedaba idéntica y el mensaje se iba al cliente.
+// La pantalla nativa avisa al instante solo de éstos — avisar de cada
+// chip sería un repintado completo por toque. Ver alCambiarChip() en
+// MensajeSheet.kt, que ya lee esta bandera del JSON: no hace falta
+// tocar Kotlin para sumar el segundo.
 function _msgCampoChipsTabla(clave, etiqueta, opciones, valor, ayuda){
   if(!opciones || !opciones.length) return null;
   return {tipo:'chips', clave, etiqueta, ayuda:ayuda||'', principal:false,
-          repinta: clave==='etapa',
+          repinta: (clave==='etapa' || clave==='relacion'),
           opciones, valor: valor || opciones[0].v};
 }
 
@@ -7721,6 +7729,31 @@ function _msgCampos(){
       ]));
 
       add(_msgCampoChipsTabla('relacion','¿Quién es?', op('relacion'), va('relacion')));
+
+      // ── LOS DOS CAMPOS DE LA REFERENCIA (v325) ────────────────────
+      // Solo existen con el chip en "Referencia", y salen JUSTO debajo
+      // de él para que se vea de dónde vinieron: el chip está marcado
+      // repinta:true, así que tocarlo los hace aparecer en el momento.
+      //
+      // Van en la misma sección que el chip a propósito. Una sección
+      // nueva apareciendo y desapareciendo se siente como que la
+      // pantalla se reorganiza sola; dos campos debajo del control que
+      // los pidió se leen como su consecuencia.
+      //
+      // NO TIENEN INPUT EN EL HTML, y no es un olvido: el chip de
+      // Referencia solo existe en la pantalla nativa. campoEscribir()
+      // los guarda en el almacén de ia-campos.js y campoTexto() los lee
+      // de ahí — el camino que ya se abrió cuando `dir-cuenta` se
+      // perdía en silencio por no tener input.
+      if(va('relacion')==='referencia'){
+        add(_msgCampoNum('refTel','Teléfono de la referencia','ia-ref-tel',
+            'A ESTE número se manda el recado, no al del cliente. Sin él, Enviar se detiene.',
+            '55 1234 5678'));
+        add(_msgCampoTexto('refNombre','Nombre de la referencia','ia-ref-nombre',
+            {lineas:1,
+             pista:'Opcional. Como la vas a saludar',
+             ayuda:'Si lo escribes, el recado la saluda por su nombre. Si lo dejas vacío, abre solo por el momento del día.'}));
+      }
 
       // ── SUBE A LA PANTALLA, YA NO VIVE PLEGADO (v324) ─────────────
       // Estaba dentro de "Afinar el mensaje" cuando se llamaba "qué te
@@ -7882,6 +7915,12 @@ function _msgAplicar(v){
       // El chip ¿Quién es? se pintaba pero no se aplicaba: sin esto, un
       // referencia seguía recibiendo el mensaje escrito para el titular.
       if(v.relacion && window.setRelacionIA) window.setRelacionIA(v.relacion);
+      // AUSENTE NO ES VACÍO, también aquí: cuando el chip pasa de
+      // "Deudor" a "Referencia" estos dos campos todavía no existen en
+      // la pantalla, así que no vienen en el evento. Escribir '' los
+      // borraría del almacén en el mismo toque que los hace aparecer.
+      if(v.refTel    != null) _msgSet('ia-ref-tel',    num(v.refTel));
+      if(v.refNombre != null) _msgSet('ia-ref-nombre', v.refNombre);
       if(v.contexto != null && window.setContextoIA) window.setContextoIA(v.contexto);
       if(v.contexto  != null) _msgSet('ia-contexto', v.contexto);
       if(v.oferta != null && window.setOfertaIA) window.setOfertaIA(v.oferta);
@@ -7960,6 +7999,24 @@ function _msgValidar(v){
   }
   if(_msgCombo()==='cliente:negociar' && !(v.entrada||'').trim())
     return 'Pega lo que contestó el cliente: sin eso no hay nada que negociar.';
+  // ── EL RECADO NECESITA A DÓNDE IR, Y SE PIDE ANTES DE GENERAR ────
+  // Se podría dejar pasar y parar en Enviar —enviarMensajeIA también lo
+  // comprueba, porque es la puerta común y ahí no se negocia—, pero eso
+  // gastaría una llamada al modelo y dejaría al gestor con un mensaje
+  // en pantalla que no se puede mandar. Se pide aquí, que es donde el
+  // campo está a la vista.
+  if(_msgCombo()==='cliente:cobrar' && v.relacion==='referencia'
+     && (v.refTel||'').replace(/\D/g,'').slice(-10).length<10)
+    return 'Escribe el teléfono de la referencia: el recado se manda a ese número, no al del cliente.';
+  // ── EL NOMBRE NO PUEDE CONTAR EL ASUNTO ─────────────────────────
+  // "la del crédito de Jorge" entra al saludo tal cual, y quien lo lee
+  // no debe nada. Se para aquí y se dice cuál es la palabra: el motor
+  // lo rechazaría igual, pero en silencio — saldría un recado sin
+  // saludo y sin nada que explicara por qué.
+  if(_msgCombo()==='cliente:cobrar' && v.relacion==='referencia' && window._iaMotivoNombreRef){
+    const m = window._iaMotivoNombreRef(v.refNombre||'');
+    if(m) return 'Quita "'+m+'" del nombre de la referencia: esa palabra le contaría el asunto a alguien que no debe nada. Solo el nombre con el que la vas a saludar.';
+  }
   if(_msgProposito==='responder' && !(v.entradaResp||'').trim())
     return 'Pega el mensaje del cliente que vas a responder.';
   if(_msgCombo()==='libre:negociar' && !(v.entradaDirNeg||'').trim())
@@ -8016,6 +8073,26 @@ function _msgContexto(){
             detalle:'No se guarda como cliente. La conversación sí queda en la memoria del número.'};
   const c=window.DB[window._wk];
   if(!c) return {titulo:'Sin cliente seleccionado', detalle:'Ábrelo desde la ficha de un cliente.'};
+
+  // ── ESTA LÍNEA MENTÍA EN EL ÚNICO CASO EN QUE IMPORTABA (v325) ────
+  // Dice "a quién le va a llegar esto" y enseñaba SIEMPRE al titular,
+  // también cuando el mensaje era un recado a una referencia. Con el
+  // envío ya corregido, dejarla así sería peor todavía: la pantalla
+  // enseñaría un nombre y un teléfono y el mensaje saldría hacia otro.
+  //
+  // El número de cuenta NO aparece aquí. Es la cabecera de un mensaje
+  // que le llega a alguien ajeno al crédito, y el gestor puede estar
+  // enseñando la pantalla; no hay razón para tener el expediente del
+  // titular a la vista mientras se escribe a un tercero.
+  const d = window._iaDestinoMensaje ? window._iaDestinoMensaje() : null;
+  if(_msgProposito==='cobrar' && d && d.esRecado){
+    const partes=[
+      d.listo ? d.tel : 'falta el teléfono',
+      c.nombre ? ('recado para localizar a '+c.nombre) : 'recado'
+    ].filter(Boolean);
+    return {titulo: d.nombre || 'Referencia (sin nombre)', detalle:partes.join(' · ')};
+  }
+
   const partes=[
     c.numCliente?('#'+c.numCliente):'',
     c.tipo==='ruta'?'Ruta':'Convenio',
@@ -8270,6 +8347,18 @@ function _msgAbrirNativa(destino, proposito){
   if(destino) _msgDestino=destino;
   if(proposito) _msgProposito=proposito;
   _msgTexto=''; _msgAviso=''; _msgDebug=''; _msgGenerando=false;
+
+  // ── LA RELACIÓN NACE EN "DEUDOR" CADA VEZ (v325) ──────────────────
+  // resetPanelIA() ya la repone, pero en la app NO CORRE: openWaModal()
+  // se desvía a esta pantalla antes de llegar a esa línea, así que todo
+  // lo que resetea vive solo en la versión web. Da igual para un tono o
+  // una extensión; no da igual para el único chip que decide a qué
+  // teléfono sale el mensaje.
+  //
+  // Se repone al ABRIR y no al cerrar: cerrar puede no ocurrir nunca
+  // —la app se mata, el WebView se recicla— y entonces el chip
+  // amanecería en 'referencia' sobre el cliente siguiente.
+  if(_msgDestino==='cliente' && window.setRelacionIA) window.setRelacionIA('deudor');
 
   if(!_msgListenersListos){
     _msgListenersListos=true;
