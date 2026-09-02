@@ -284,6 +284,15 @@ export function armarCobranza(entrada) {
     // que es exactamente lo que hacía antes. Ningún camino se rompe por
     // no mandarlo; lo que se rompía era mandarlo solo por el teléfono.
     nombreRef: String(o.nombreRef || ''),
+    // v327: los detalles del recado, en crudo. Los clasifica el mismo
+    // ia-nucleo.js que corre en el teléfono —este archivo lo importa por
+    // included_files— así que las señales salen idénticas por los dos
+    // caminos. Clasificar en el teléfono y mandar el resultado sería la
+    // segunda copia de la regla, y la que se queda atrás.
+    //
+    // Si no llega —APK viejo— degrada a vacío y el recado sale como
+    // salía. Ningún camino se rompe por no mandarlo.
+    notaRecado: String(o.notaRecado || ''),
     sinCuenta: !!o.sinCuenta || !String((cliente && cliente.numCliente) || '').trim(),
   });
 

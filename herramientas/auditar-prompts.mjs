@@ -49,7 +49,7 @@ const BASE = { variante:'ficha', objetivo:'hoy', incluirMonto:true,
 // Es la misma clase de fallo que esta herramienta persigue: un detector
 // escrito contra la redacción de hoy que se queda callado o gritando
 // cuando la redacción cambia. Se sustituyen por las nuevas.
-const LEGITIMA = /^\[|^\[[A-ZÁÉÍÓÚÑ ·—-]+\]|PROHIBID|Prohibid|^Hoy es |^- NO |^- No |^- Nada de|^- Ojo con|^- C[ií]ñete|^- Trata al cliente|^- Una frase para decir qui[eé]n eres|^- No repitas la presentaci|^- Sal[uú]dalo|^- Si trato_para_saludar|^- Si tampoco viene nombre|^- El nombre va UNA sola vez|^- Los montos|^- LA CIFRA ES INFORMACI|^- Y NUNCA le pongas cifra|^- Si .DATOS_CLIENTE. trae|^- La [uú]ltima l[ií]nea|^- UN SOLO P[AÁ]RRAFO|^- Las partes del recorrido|^- De tres a cinco|^- De cuatro a siete|^- De siete a diez|^- Un mensaje maquetado|^- La firma|^- El encabezado|^- En el encabezado|^- Despu[eé]s, el nombre|^- Abre con un t[ií]tulo|^- Cuerpo en tercera|^- Las cifras van|^- El n[uú]mero de cliente|^- Puedes constatar|^- Las consecuencias que menciones|^- El [uú]nico plazo|^- LA PRUEBA|^- Casos t[ií]picos|^- L[eé]xico de constataci|^- El momento es HOY|^- El cierre |^- El documento existe|^- Un hecho por rengl|^- Si nombras|^- Si saludas|^- Los d[ií]as que|^- Si ofreces|^- Si el campo trae|^- Si DATOS|^- USTED siempre|^- EXPLICA EL MECANISMO|^- RITMO|^- ATRIBUYE|^- Verbos de gesti|^- Ortograf|^- PRUEBA FINAL|^No menciones ning|^- Aunque sea corto|^- El dato se atribuye|^- Plantea las dos ramas|^- Todo lo que en otra|^- La firmeza NO viene|^- Tono firme|^- Todo el mensaje debe ir|^- El verbo de la visita|^- La pregunta central|^- Que responderte sea|^- Objetivo: sonar|^- Y justo debajo|^- La visita se menciona|^- DI A QU[EÉ] VIENES|^- ERES ALGUIEN QUE LO EST|^- UNA SOLA COSA PEDIDA|^- DISC[UÚ]LPATE POR ESCRIBIRLE|^- PONTE A SUS [OÓ]RDENES|^- Tantos rengl[oa]nes de cuerpo|^La palanca con la que lo mueves|^Y esto es lo que el cliente GANA|^Avance del cliente:/;
+const LEGITIMA = /^\[|^\[[A-ZÁÉÍÓÚÑ ·—-]+\]|PROHIBID|Prohibid|^Hoy es |^- NO |^- No |^- Nada de|^- Ojo con|^- C[ií]ñete|^- Trata al cliente|^- Una frase para decir qui[eé]n eres|^- No repitas la presentaci|^- Sal[uú]dalo|^- Si trato_para_saludar|^- Si tampoco viene nombre|^- El nombre va UNA sola vez|^- Los montos|^- LA CIFRA ES INFORMACI|^- Y NUNCA le pongas cifra|^- Si .DATOS_CLIENTE. trae|^- La [uú]ltima l[ií]nea|^- UN SOLO P[AÁ]RRAFO|^- UN P[AÁ]RRAFO NO ES|^- Las partes del recorrido|^- De tres a cinco|^- De cuatro a siete|^- De siete a diez|^- Un mensaje maquetado|^- La firma|^- El encabezado|^- En el encabezado|^- Despu[eé]s, el nombre|^- Abre con un t[ií]tulo|^- Cuerpo en tercera|^- Las cifras van|^- El n[uú]mero de cliente|^- Puedes constatar|^- Las consecuencias que menciones|^- El [uú]nico plazo|^- LA PRUEBA|^- Casos t[ií]picos|^- L[eé]xico de constataci|^- El momento es HOY|^- El cierre |^- El documento existe|^- Un hecho por rengl|^- Si nombras|^- Si saludas|^- Los d[ií]as que|^- Si ofreces|^- Si el campo trae|^- Si DATOS|^- USTED siempre|^- EXPLICA EL MECANISMO|^- RITMO|^- ATRIBUYE|^- Verbos de gesti|^- Ortograf|^- PRUEBA FINAL|^No menciones ning|^- Aunque sea corto|^- El dato se atribuye|^- Plantea las dos ramas|^- Todo lo que en otra|^- La firmeza NO viene|^- Tono firme|^- Todo el mensaje debe ir|^- El verbo de la visita|^- La pregunta central|^- Que responderte sea|^- Objetivo: sonar|^- Y justo debajo|^- La visita se menciona|^- DI A QU[EÉ] VIENES|^- ERES ALGUIEN QUE LO EST|^- UNA SOLA COSA PEDIDA|^- DISC[UÚ]LPATE POR ESCRIBIRLE|^- PONTE A SUS [OÓ]RDENES|^- Tantos rengl[oa]nes de cuerpo|^La palanca con la que lo mueves|^Y esto es lo que el cliente GANA|^Avance del cliente:/;
 
 const casos = [];
 for (const etapa of ['visita','seguimiento','notificacion'])
@@ -252,6 +252,12 @@ const GRUPOS = [
   ['notificacion',  N.EJEMPLOS_FEWSHOT_IA.notificacion, null],
   ['ultima',        N.EJEMPLOS_FEWSHOT_IA.ultima,       N.EJEMPLOS_FEWSHOT_LARGOS_IA.ultima],
   ['notif·sinmonto',N.EJEMPLOS_NOTIF_SIN_MONTO_IA,      null],
+  // v328. Se miden como 'visita' porque es la misma banda de chat y el
+  // mismo techo de extensión: son el pool de esa situación cuando la
+  // nota dice que ya le escribiste. Sin esta línea eran los dos únicos
+  // pools del archivo que nadie medía por longitud.
+  ['silencio',      N.EJEMPLOS_FEWSHOT_IA.silencio,      N.EJEMPLOS_FEWSHOT_LARGOS_IA.silencio],
+  ['silencioMonto', N.EJEMPLOS_FEWSHOT_IA.silencioMonto, N.EJEMPLOS_FEWSHOT_LARGOS_IA.silencioMonto],
 ];
 // ── QUE BANDAS PUEDE PEDIR CADA SITUACION (v316) ───────────────────
 // Antes se daban las tres por hechas. 'visita' y 'seguimiento' llevan
@@ -266,8 +272,13 @@ const bandasDe = etapa => Object.keys(BANDAS).filter(b => {
 });
 for (const [nombre, corto, largo] of GRUPOS) {
   const partes = [];
+  // v328: los dos de silencio heredan las bandas vivas de 'visita'. No
+  // son una situación del árbitro —bandasDe() no los conoce y devolvería
+  // las tres, incluidas las que el techo de extensión no deja pedir
+  // nunca— así que se le pregunta por la situación a la que sustituyen.
+  const paraBandas = /^silencio/.test(nombre) ? 'visita' : nombre;
   const vivas = ['notificacion','ultima','notif\u00b7sinmonto'].includes(nombre)
-    ? Object.keys(BANDAS) : bandasDe(nombre);
+    ? Object.keys(BANDAS) : bandasDe(paraBandas);
   const escala = ES_DOC.includes(nombre) ? BANDAS_DOC : BANDAS_CHAT;
   for (const [b, [mn, mx]] of Object.entries(escala)) {
     if (!vivas.includes(b)) continue;

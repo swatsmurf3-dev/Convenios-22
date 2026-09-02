@@ -7753,6 +7753,21 @@ function _msgCampos(){
             {lineas:1,
              pista:'Opcional. Como la vas a saludar',
              ayuda:'Si lo escribes, el recado la saluda por su nombre. Si lo dejas vacío, abre solo por el momento del día.'}));
+        // ── LOS DETALLES DEL RECADO (v327) ────────────────────────
+        // Es el equivalente de "Detalles a saber", pero para el recado.
+        // Va aparte y no reusa aquel campo por una razón concreta:
+        // aquél está escrito para el deudor y en un recado entra MUDO
+        // —lo decidió v324 y sigue siendo correcto—, así que teclear
+        // ahí no cambiaba una coma del recado y no lo decía. Un campo
+        // que parece funcionar y no funciona es de los silencios más
+        // caros que hay.
+        //
+        // El texto NO se copia ni se parafrasea: se lee, se convierte
+        // en señales y viajan las señales. Ver leerNotaRecadoIA.
+        add(_msgCampoTexto('refContexto','Detalles del recado','ia-ref-contexto',
+            {lineas:3,
+             pista:'Ella no contestó el anterior · el cliente no responde · quedó de avisarle · ya no la trata…',
+             ayuda:'Escríbelo como te salga. No se copia al mensaje: cambia cómo se escribe. Si dice que ella no contestó, deja de presentarse desde cero; si dice que no la trata, el recado pasa a solo agradecer y no pide nada.'}));
       }
 
       // ── SUBE A LA PANTALLA, YA NO VIVE PLEGADO (v324) ─────────────
@@ -7765,6 +7780,12 @@ function _msgCampos(){
       // nace abierta; los campos de un mismo título se juntan aunque no
       // vengan seguidos (ver pintarSecciones en MensajeCampos.kt), así
       // que no hace falta tocar Kotlin ni moverlo de sitio en la lista.
+      // v327: con el chip en Referencia este campo NO se pinta. Sigue
+      // existiendo y su valor sigue viajando —el constructor del recado
+      // lo recibe como evidencia muda desde v324—, pero enseñarlo al
+      // lado del de detalles del recado serían dos cajas iguales de las
+      // que solo una mueve el mensaje. Vuelve sola al soltar el chip.
+      if(va('relacion')!=='referencia')
       add(_msgCampoTexto('contexto','Detalles a saber','ia-contexto',
           {lineas:3,
            pista:'Lo que sabes y el mensaje no: no contestó los de ayer, lleva 3 sin abrir, cobra los viernes…',
@@ -7921,6 +7942,10 @@ function _msgAplicar(v){
       // borraría del almacén en el mismo toque que los hace aparecer.
       if(v.refTel    != null) _msgSet('ia-ref-tel',    num(v.refTel));
       if(v.refNombre != null) _msgSet('ia-ref-nombre', v.refNombre);
+      // v327: mismo trato que los otros dos. Sin esta línea el campo se
+      // pinta, el gestor teclea y lo tecleado no llega a ningún sitio —
+      // que es el fallo que `dir-cuenta` tuvo durante meses.
+      if(v.refContexto != null) _msgSet('ia-ref-contexto', v.refContexto);
       if(v.contexto != null && window.setContextoIA) window.setContextoIA(v.contexto);
       if(v.contexto  != null) _msgSet('ia-contexto', v.contexto);
       if(v.oferta != null && window.setOfertaIA) window.setOfertaIA(v.oferta);
@@ -8016,6 +8041,16 @@ function _msgValidar(v){
   if(_msgCombo()==='cliente:cobrar' && v.relacion==='referencia' && window._iaMotivoNombreRef){
     const m = window._iaMotivoNombreRef(v.refNombre||'');
     if(m) return 'Quita "'+m+'" del nombre de la referencia: esa palabra le contaría el asunto a alguien que no debe nada. Solo el nombre con el que la vas a saludar.';
+  }
+  // ── UN RECADO QUE NO SE MANDA ───────────────────────────────────
+  // Si la nota dice que esta persona pidió que no le escriban, escribir
+  // otra vez es molestia a alguien que no debe nada — que es justo la
+  // queja que todo este camino existe para no provocar. Se para aquí y
+  // se dice por qué; el motor no lo puede parar solo, porque a él le
+  // llega un encargo perfectamente redactable.
+  if(_msgCombo()==='cliente:cobrar' && v.relacion==='referencia' && window.leerNotaRecadoIA){
+    const f = window.leerNotaRecadoIA(v.refContexto||'').freno;
+    if(f) return f;
   }
   if(_msgProposito==='responder' && !(v.entradaResp||'').trim())
     return 'Pega el mensaje del cliente que vas a responder.';

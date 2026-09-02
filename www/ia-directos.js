@@ -914,7 +914,18 @@ window.generarMensajeDirecto = async function(){
   //   Relación desvía el mensaje entero cuando el destinatario es una referencia ═
   // bloqueCierre salía de obtenerCierreDir() y tampoco llegaba: el cierre
   // lo manda el objetivo, vía _objD.cierre.
-  const bloqueVariedadD = bloqueVariedadIA('dir');
+  // ── EL RECADO TIENE SU PROPIO CAJÓN, TAMBIÉN AQUÍ (v327) ─────────
+  // v326 le dio uno a la ficha y este camino se quedó atrás. Con 'dir'
+  // pasaban las dos cosas, y las dos mal: al recado se le enseñaban
+  // como fórmulas quemadas las aperturas de los mensajes al DEUDOR —que
+  // abren por otro motivo y no le dicen nada— y sus propias aperturas
+  // quedaban guardadas encima de las del deudor.
+  //
+  // Es el mismo espacio 'recado' que usa la ficha, a propósito: los
+  // recados salen del mismo teléfono y quien los recibe no sabe por
+  // qué pantalla se escribieron. Una sola bolsa para todos.
+  const _esRecadoVar = (V2D.relacion === 'referencia');
+  const bloqueVariedadD = bloqueVariedadIA(_esRecadoVar ? 'recado' : 'dir');
   // Anti-repetición para contactos de campo recurrentes, con clave por teléfono (no hay
   // cliente en DB). Reusa los helpers genéricos de la ficha.
   const _dirTel10 = telefono.replace(/\D/g,'').slice(-10);
@@ -930,7 +941,10 @@ window.generarMensajeDirecto = async function(){
   // completa. Y las que sí se guardaban como gastadas eran las del
   // teléfono, que nadie había usado. Medido: con la memoria puesta, la
   // palanca repetida cae 57–60%; sin ella, no cae nada.
-  const _palancasGastadasDir = (window.leerPalancasGastadasIA ? window.leerPalancasGastadasIA(_claveHistDir) : []);
+  // Y las palancas igual: por teléfono para el deudor, en la bolsa común
+  // para el recado. Ver la nota de arriba y la de ia-mensajes.js.
+  const _claveVarD = _esRecadoVar ? 'recado' : _claveHistDir;
+  const _palancasGastadasDir = (window.leerPalancasGastadasIA ? window.leerPalancasGastadasIA(_claveVarD) : []);
 
   // ── AQUÍ VIVÍA EL BLOQUE DEL PANEL v2 DE DIRECTOS (v297: retirado) ──
   // Traducía V2D.escena con ESCENAS_DIR2 y V2D.resultado con
@@ -996,6 +1010,18 @@ window.generarMensajeDirecto = async function(){
     palancasGastadas: _palancasGastadasDir,
     bloqueVariedad: bloqueVariedadD,
     bloqueContexto: construirBloqueContextoIA(detalle),
+    // ── LA MISMA NOTA, LEÍDA COMO DETALLES DEL RECADO ────────────────
+    // Esta pantalla no tiene campo propio de referencia —tampoco captura
+    // su nombre— así que «Detalles a saber» es la única nota que hay. En
+    // un recado ese texto entra MUDO por bloqueContexto, o sea que hasta
+    // ahora no cambiaba nada y no lo decía.
+    //
+    // Se manda también como notaRecado para que el constructor le saque
+    // señales. El texto sigue sin viajar: leerNotaRecadoIA devuelve
+    // directivas, nunca palabras de la nota. Y va aquí y no solo en la
+    // ficha porque el mismo recado escrito desde dos pantallas tiene que
+    // salir igual: quien lo recibe no sabe por cuál se escribió.
+    notaRecado: _esRecadoVar ? detalle : '',
     // Texto crudo, no bloque armado: es el constructor quien conoce la
     // extensión efectiva y la situación, y por tanto cómo tiene que caer.
     oferta: _ofertaD,
@@ -1047,7 +1073,7 @@ window.generarMensajeDirecto = async function(){
       );
   const turnosFewShot = [{role:'user', parts:[{text:userPrompt}]}];
   if(window.guardarPalancasGastadasIA)
-    window.guardarPalancasGastadasIA(_claveHistDir, construirSystemPromptV2IA.ultimasPalancas || []);
+    window.guardarPalancasGastadasIA(_claveVarD, construirSystemPromptV2IA.ultimasPalancas || []);
 
   btn.disabled=true; const txtOriginal=btn.textContent; btn.textContent='⏳ Generando…';
   try{
@@ -1093,6 +1119,10 @@ window.generarMensajeDirecto = async function(){
               solucion:_dirSolucion, extension:_dirExtension,
               lineas:(lineasCustom>0?lineasCustom:0),
               contexto:detalle, incluirMonto:montoManual>0,
+              // v327: el servidor es el camino normal en las cuatro
+              // pantallas. Sin esta línea, los detalles del recado solo
+              // harían algo cuando fallara la red.
+              notaRecado: _esRecadoVar ? detalle : '',
               // Sin esto el servidor armaba el mensaje SIN la oferta y el
               // teléfono con ella: dos mensajes distintos según quién
               // contestara, y el que se enviaba casi siempre era el del
@@ -1160,7 +1190,7 @@ window.generarMensajeDirecto = async function(){
     const cortado = data.candidates?.[0]?.finishReason === 'MAX_TOKENS';
 
     guardarPrevMsgIA('dir:'+_dirTel10, 'directo', texto); // memoria anti-repetición por teléfono
-    variedadRegistrarIA('dir', texto);
+    variedadRegistrarIA(_esRecadoVar ? 'recado' : 'dir', texto);
     // Guardrail (ia-guardrail.js) — modo reporte: no bloquea, solo anota.
     // El guardrail ya no solo avisa: si hay fallo crítico se pide el
     // mensaje UNA vez más, diciéndole al modelo qué rompió. Si la

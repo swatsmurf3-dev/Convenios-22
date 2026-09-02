@@ -48,6 +48,15 @@ const CASOS = [
   // el mismo motivo: existe PARA ensenar donde va el monto. Si no se mide
   // aqui, el dia que se quede corto nadie se entera.
   ['visita con cifra · corto',  poolEjemplosIA('visitaMonto', false),  INSTR.corto],
+  // v328. Mismo motivo que la línea de arriba: existen PARA ensenar otra
+  // forma de mensaje, y si el sorteo no alcanza el minimo de variedad el
+  // cliente de al lado recibe la misma una vez de cada dos.
+  ['silencio · corto',          poolEjemplosIA('silencio', false),     INSTR.corto],
+  ['silencio · normal',         poolEjemplosIA('silencio', false),     INSTR.normal],
+  ['silencio · detallado',      poolEjemplosIA('silencio', true),      INSTR.detallado],
+  ['silencio con cifra · corto',poolEjemplosIA('silencioMonto', false),INSTR.corto],
+  ['silencio con cifra · normal',poolEjemplosIA('silencioMonto',false),INSTR.normal],
+  ['silencio con cifra · detallado',poolEjemplosIA('silencioMonto',true),INSTR.detallado],
   ['seguimiento · corto',       poolEjemplosIA('seguimiento', false),  INSTR.corto],
   ['seguimiento · normal',      poolEjemplosIA('seguimiento', false),  INSTR.normal],
   ['seguimiento · detallado',   poolEjemplosIA('seguimiento', true),   INSTR.detallado],

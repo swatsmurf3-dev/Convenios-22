@@ -230,9 +230,18 @@ for (const [grupo, ej] of TODOS) {
   //
   // El orden importa: 'seguimientoMonto' casa con /seguimiento/, así que
   // tiene que probarse ANTES que la rama sin cifra.
-  const llevaCifra = /visitaMonto|seguimientoMonto/.test(grupo) ? true
-                   : /visita|seguimiento|sinmonto/.test(grupo)  ? false
-                   :                                              true;
+  //
+  // ── v328 · Y LOS DOS POOLS DE SILENCIO SE NOMBRAN A MANO ──────────
+  // 'silencioMonto' NO casa con la primera rama y 'silencio' no casa con
+  // ninguna, así que los dos caían al `true` del final: los seis que
+  // existen justo para no llevar cifra se validaban exigiéndosela. Es
+  // literalmente el fallo del que avisa el comentario de v319 unas
+  // líneas más arriba —un literal que hay que acordarse de cambiar— y
+  // volvió a pasar por la puerta de al lado. Se nombran, en vez de
+  // confiar en que el nombre del pool case por accidente.
+  const llevaCifra = /visitaMonto|seguimientoMonto|silencioMonto/.test(grupo) ? true
+                   : /visita|seguimiento|sinmonto|silencio/.test(grupo)       ? false
+                   :                                                            true;
   const r = G.validarSalidaIA(limpiarEj(ej), { contexto:'mensajes',
     permitirCifras: llevaCifra, cifrasEsperadas: llevaCifra ? [2056, 3] : [] });
   const f = (r.resultados || []).filter(x => !x.pasa);
@@ -523,8 +532,17 @@ for (const [nombreRef, refEsperado] of NOMBRES_REF) {
   // 9. El ejemplo enseña lo mismo que ordena la regla. Enseñar una
   //    apertura sin nombre mientras se pide saludar por el nombre es
   //    poner a pelear dos órdenes, y gana la que se enseña.
-  const abreConNombre = /Buenas tardes, Herlinda, le escribe/.test(p);
+  //    Se mira SI el ejemplo abre con nombre, no CUÁL ejemplo es: los
+  //    ejemplos rotan, y atar la prueba a uno concreto la volvía a
+  //    romper cada vez que se añade otro. (Pasó: 176 rojos de golpe.)
+  const _lineaEj = (p.match(/\[ASÍ SUENA\][^\n]*\n([^\n]+)/) || [])[1] || '';
+  const abreConNombre = /^Buenas tardes, Herlinda,/.test(_lineaEj);
   if (ordenaSaludar !== abreConNombre) mal(caso, 'el ejemplo y la regla del saludo no coinciden');
+  if (!_lineaEj.startsWith('Buenas tardes')) mal(caso, 'el ejemplo del recado no abre por el momento del día');
+
+  // 9b. El ángulo sorteado llega SIEMPRE. Sin él el recado vuelve a ser
+  //     un prompt fijo, que es lo que lo hacía salir calcado.
+  if (!/\[POR DÓNDE ENTRAS ESTA VEZ\]/.test(p)) mal(caso, 'el recado salió sin ángulo sorteado');
 
   // 10. El nombre de la referencia NUNCA se confunde con el buscado.
   //     Serían dos nombres de persona en el mismo bloque; cruzarlos es
@@ -556,6 +574,95 @@ console.log('     (5 formas del nombre: ausente, simple, con apellidos, renglón
     mal('guardrail/recado', 'la regla del recado se enciende con relacion=deudor');
   else console.log('  ✓ apagada cuando el destinatario es el deudor');
   n += 3;
+}
+
+// ── O · LA NOTA DE SILENCIO NO PUEDE PELEAR CONTRA EL PROMPT ─────────
+//
+// EL FALLO QUE ESTA SECCIÓN VIENE A CERRAR (2-sep). El gestor escribió
+// «No me contesto el mensaje de ayer» y el mensaje salió con la disculpa
+// de primer contacto, la presentación entera y el «quedo a sus órdenes»:
+// exactamente el envoltorio que el bloque de contexto prohíbe.
+//
+// El cableado estaba bien —la nota viajaba y el bloque entraba al
+// prompt—, así que ninguna herramienta lo vio. Lo que fallaba era que en
+// ese mismo prompt había CINCO órdenes exigiendo ese envoltorio contra
+// UNA que lo prohibía, y las cinco eran concretas y con sitio asignado:
+// dos líneas de [VOZ], el recorrido de [CADENCIA] y dos viñetas del
+// contraejemplo. Más los ejemplos, que lo enseñaban en 30 de 40 sorteos.
+//
+// Es la trampa de siempre de este archivo —dos órdenes obligatorias
+// sobre lo mismo y nada que diga cuál manda— y no se caza leyendo: se
+// caza contando. Aquí se cuenta.
+console.log('\n── O · con nota de silencio, ninguna orden de primer contacto ──');
+{
+  // Las cinco órdenes, por su texto. Si alguien reescribe una de estas
+  // líneas y esta lista se queda atrás, el contador baja a cero solo y
+  // esta prueba pasaría en falso — por eso se comprueba PRIMERO que sin
+  // nota siguen apareciendo. Un detector que no detecta nada cuando debe
+  // detectar es peor que no tenerlo.
+  const RX_ENVOLTORIO = /DISCÚLPATE POR ESCRIBIRLE|PONTE A SUS ÓRDENES|la disculpa por escribirle|haberse disculpado|sin ponerse a sus órdenes/;
+  // ── EL DETECTOR SE ESTRECHÓ, Y ES PARTE DE LA MEDIDA (v328) ───────
+  // La primera versión buscaba también «molestia» e «interrump», y
+  // marcaba «le quita la visita semanal, que es molestia para los dos» —
+  // que no es una disculpa: es la palanca de dejar de tocarle cada
+  // semana, y ya estaba en el pool largo de 'visita' desde antes.
+  //
+  // Medido sobre los pools: /disculp|perdon/ caza 29 de 29 ejemplos de
+  // primer contacto y 0 de 24 de silencio. La fórmula de disculpa
+  // siempre empieza por una de esas dos raíces; lo demás son falsos.
+  const RX_EJ_ENVOLTORIO = /\b(disculp|perdon)/i;
+  const NOTA = 'No me contesto el mensaje de ayer';
+
+  const cuenta = (nota, opc) => {
+    const p = A.armarCobranza({ cliente: CON_CUENTA,
+      opciones: { variante:'ficha', etapa:'visita', objetivo:'hoy', tono:'suave',
+                  solucion:'abono', relacion:'deudor', incluirMonto:true,
+                  montoManual:2056, atraso:3, perfil:'regular',
+                  nombreGestor:'Ubaldo', firmaTel:'8341600611',
+                  telefono:'8341600611', contexto:nota, ...opc },
+      memoria: {} }).systemPrompt;
+    const ej = p.match(/\[ASÍ SUENA\][^\n]*\n"([^"]+)"/);
+    return { ordenes: p.split('\n').filter(l => RX_ENVOLTORIO.test(l)).length,
+             ejemploEnvuelto: !!(ej && RX_EJ_ENVOLTORIO.test(ej[1])) };
+  };
+
+  for (const ext of ['corto','normal','detallado']) {
+    // Control: SIN nota el prompt tiene que seguir pidiendo el envoltorio.
+    const sin = cuenta('', { extension: ext });
+    if (!sin.ordenes) mal('silencio/' + ext, 'sin nota ya no queda ninguna orden de disculparse — el detector se quedó atrás');
+    n++;
+
+    // Y CON nota no puede quedar ninguna, en ninguna de las tres bandas.
+    const con = cuenta(NOTA, { extension: ext });
+    if (con.ordenes) mal('silencio/' + ext, con.ordenes + ' orden(es) de primer contacto sobreviven a la nota');
+    n++;
+
+    // Los ejemplos son lo que más pesa: si enseñan el envoltorio, da
+    // igual lo que digan las instrucciones. Se sortean, así que se mide
+    // sobre 40 tiradas y no sobre una.
+    let sucios = 0;
+    for (let i = 0; i < 40; i++) if (cuenta(NOTA, { extension: ext }).ejemploEnvuelto) sucios++;
+    if (sucios) mal('silencio/' + ext, sucios + '/40 ejemplos sorteados abren con la disculpa de primer contacto');
+    n += 40;
+    console.log('  ' + (con.ordenes ? '✗' : '✓') + ' ' + ext.padEnd(10) +
+                ' sin nota: ' + sin.ordenes + ' órdenes · con nota: ' + con.ordenes +
+                ' · ejemplos envueltos: ' + sucios + '/40');
+  }
+
+  // La notificación formal NO se toca: no saluda ni se disculpa, así que
+  // no tiene envoltorio que quitarle, y su forma es obligatoria por otro
+  // lado. Si algún día el caso de silencio se colara ahí, el documento
+  // saldría sin encabezado.
+  const doc = A.armarCobranza({ cliente: CON_CUENTA,
+    opciones: { variante:'ficha', etapa:'notificacion', objetivo:'hoy', tono:'alta',
+                extension:'detallado', solucion:'abono', relacion:'deudor',
+                incluirMonto:true, montoManual:2056, atraso:3,
+                nombreGestor:'Ubaldo', firmaTel:'8341600611',
+                contexto:'No me contesto el mensaje de ayer' },
+    memoria: {} }).systemPrompt;
+  if (!/Presente\./.test(doc)) mal('silencio/notificacion', 'el documento perdió su encabezado obligatorio');
+  else console.log('  ✓ notificación formal: intacta, el silencio no entra ahí');
+  n++;
 }
 
 console.log('\n════ combinaciones probadas: ' + n + ' · PROBLEMAS: ' + fallos + ' ════');

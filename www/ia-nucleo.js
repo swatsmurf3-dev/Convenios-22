@@ -453,6 +453,65 @@ export const EJEMPLOS_FEWSHOT_IA = {
     `"Buenas tardes señorita Kenia Judith, mi nombre es Ubaldo y soy el gestor de cobranza de Controla Mx que lleva su cuenta con Banco Azteca. Disculpe lo inoportuno. Le informo el estado de su cuenta: el atraso va en [monto]. No me figura su pago de esta semana, ¿ya lo hizo? Si todavía no, con gusto paso hoy a su domicilio a la hora que me diga."`,
     `"Buenos días señor Jorge Alberto, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. Perdone que le tome el tiempo. Como referencia, su atraso registrado es de [monto]. Le escribo para saber si su pago de esta semana ya está hecho, ¿me lo confirma? Si requiere alguna información, estoy a su disposición."`
   ],
+  // ── CUANDO YA LE ESCRIBISTE Y NO CONTESTÓ (v328) ──────────────────
+  //
+  // POOL APARTE, por la misma razón exacta que existen 'visitaMonto' y
+  // EJEMPLOS_NOTIF_SIN_MONTO_IA: el prompt ordenaba una cosa y los
+  // ejemplos enseñaban la contraria, y gana el ejemplo. Aquí el bloque
+  // de contexto ordena NO escribirlo como primer acercamiento, y treinta
+  // de cada cuarenta sorteos le enseñaban un mensaje que abre con la
+  // disculpa de quien llega por primera vez y cierra poniéndose a sus
+  // órdenes. Medido sobre este mismo pool, antes de partirlo.
+  //
+  // LOS SEIS TIENEN LA MISMA FORMA, que es lo que vienen a enseñar:
+  //   · saludo y quién eres en pocas palabras, sin disculpa de entrada
+  //   · se entra por un ángulo que el mensaje anterior no usó
+  //   · una salida que abarata contestar: sirve un no, sirve una fecha
+  //   · cierran en la petición, no en la cortesía
+  //
+  // LO QUE NINGUNO HACE, porque es lo único que este mensaje no se puede
+  // permitir: contar los mensajes, reprochar el silencio, anunciar que
+  // vas a insistir. Si alguno lo hiciera se copiaría, como se copia todo
+  // lo que hay aquí dentro.
+  //
+  // El número de cliente va solo en dos: en este caso la [LEY] lo manda
+  // escribir —no consta que haya abierto ninguno— pero enseñarlo en los
+  // seis lo vuelve otra vez parte del envoltorio fijo.
+  silencio: [
+    `"Buenas tardes señorita Yesenia Marlen, soy Ubaldo y llevo su cuenta con Banco Azteca por Controla Mx. Hoy ando por su colonia y quise avisarle antes de pasar. No tiene que resolverme nada por mensaje: con que me diga si le queda bien la tarde o prefiere otro día, yo me acomodo. ¿Le paso a ver hoy?"`,
+    `"Buen día señor Rafael, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca ([número de cliente]). Le escribo directo: su cuenta se puede mover con lo que usted traiga, no hace falta el total ni que se desplace, yo paso. Dígame nada más a qué hora lo encuentro hoy."`,
+    `"Buenos días señorita Kenia Judith, soy Ubaldo, gestor de cobranza de Controla Mx para su cuenta con Banco Azteca. Prefiero preguntárselo yo antes que dejarlo correr una semana más. Contestarme no la compromete a nada: si hoy no se puede, dígamelo y lo vemos cuando le acomode. ¿Le sale hacer algo hoy?"`,
+    `"Buenas tardes señor Jorge Alberto, soy Ubaldo, gestor de cobranza de Controla Mx y llevo su cuenta con Banco Azteca. Su crédito ya lleva buena parte cubierta y sería una lástima frenarlo ahora. Lo que le pido es un movimiento, del tamaño que usted decida. ¿Le parece que pase hoy a su domicilio?"`,
+    `"Buen día señorita Yesenia Marlen, mi nombre es Ubaldo, gestor de cobranza de Controla Mx encargado de su cuenta con Banco Azteca. Conmigo no empieza de cero: ya conozco su caso y sé cómo ha venido pagando. Con una línea suya me basta para acomodarle el resto. ¿Cuándo le viene bien?"`,
+    `"Buenas tardes señor Rafael, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca ([número de cliente]). Le dejo la vía más fácil: usted pone la cantidad, yo paso a recogerla y queda aplicada el mismo día. Con un sí o un día me organizo. ¿Le sirve hoy?"`,
+    // Los dos de banda CORTA. Sin ellos el chip 'Corto' se enseñaba con
+    // uno de cuatro frases y salía largo, que es el fallo de longitud que
+    // ya ha vuelto por cuatro puertas distintas.
+    `"Buen día señorita Kenia Judith, soy Ubaldo, llevo su cuenta con Banco Azteca por Controla Mx. Hoy ando por su rumbo y paso por lo que traiga, usted pone la cantidad. ¿A qué hora la encuentro?"`,
+    `"Buenas tardes señor Jorge Alberto, soy Ubaldo, de Controla Mx, encargado de su cuenta con Banco Azteca. Contestarme no lo compromete a nada. ¿Le sale hacer algo hoy?"`
+  ],
+  // ── EL MISMO CASO, CON CIFRA CAPTURADA (v328) ─────────────────────
+  // La bifurcación de siempre: con CIFRA_EN_CHAT y monto leído del PAX,
+  // la [LEY] ordena ESCRIBIR la cantidad, y un pool que no la nombra le
+  // enseña a callarla — el fallo de v319 en el otro sentido, y encima el
+  // guardrail rebota el mensaje por monto ausente y se paga dos veces.
+  //
+  // La cifra va en frase propia, como dato del registro, y la petición
+  // viene después sin nombrarla: es la forma que Angel pidió en v322 y
+  // no cambia porque el cliente no haya contestado.
+  silencioMonto: [
+    `"Buenas tardes señorita Yesenia Marlen, soy Ubaldo y llevo su cuenta con Banco Azteca por Controla Mx ([número de cliente]). Le paso el dato tal como lo tengo: su atraso va en [monto]. Hoy ando por su colonia y no tiene que resolverme nada por mensaje, con que me diga a qué hora la encuentro me organizo. ¿Le paso a ver hoy?"`,
+    `"Buen día señor Rafael, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. Se lo pongo directo: mi registro marca [monto] de atraso. La cuenta se mueve con lo que usted traiga, no hace falta el total y yo paso a recogerlo. ¿A qué hora lo encuentro hoy?"`,
+    `"Buenos días señorita Kenia Judith, soy Ubaldo, gestor de cobranza de Controla Mx para su cuenta con Banco Azteca. Para su información, el atraso registrado es de [monto]. Contestarme no la compromete a nada: si hoy no se puede, dígamelo y lo acomodamos otro día. ¿Le sale abonar hoy?"`,
+    `"Buenas tardes señor Jorge Alberto, soy Ubaldo, gestor de cobranza de Controla Mx y llevo su cuenta con Banco Azteca. Su cuenta trae [monto] de atraso a la fecha. Ya lleva buena parte del crédito cubierta y sería una lástima frenarla ahora, así que le pido un movimiento del tamaño que usted decida. ¿Paso hoy a su domicilio?"`,
+    `"Buen día señorita Yesenia Marlen, mi nombre es Ubaldo, gestor de cobranza de Controla Mx encargado de su cuenta con Banco Azteca. Le informo cómo lo tengo: su atraso aparece en [monto]. Conmigo no empieza de cero, ya conozco su caso, y con una línea suya me basta para acomodarle el resto. ¿Cuándo le viene bien?"`,
+    `"Buenas tardes señor Rafael, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca ([número de cliente]). Como referencia, su atraso registrado va en [monto]. La vía más fácil es que usted ponga la cantidad, yo paso por ella y queda aplicada el mismo día. ¿Le sirve hoy?"`,
+    // Los dos de banda CORTA. La cifra sigue yendo en frase propia: en
+    // dos o tres frases es donde más tienta soldarla a la pregunta, que
+    // es justo lo que estos pools existen para no enseñar.
+    `"Buen día señorita Kenia Judith, soy Ubaldo, llevo su cuenta con Banco Azteca por Controla Mx. Mi registro marca [monto] de atraso. Paso por lo que traiga, ¿a qué hora la encuentro hoy?"`,
+    `"Buenas tardes señor Jorge Alberto, soy Ubaldo, de Controla Mx, encargado de su cuenta con Banco Azteca. Su atraso va en [monto]. ¿Le sale abonar algo hoy?"`
+  ],
   // ── v321 · MISMA VOZ QUE 'visita' ─────────────────────────────────
   // La premisa no cambia —no se afirma el impago, se PREGUNTA— y lo que
   // se reescribe es el registro: párrafo corrido, trato de cortesía,
@@ -569,7 +628,28 @@ export const EJEMPLOS_FEWSHOT_LARGOS_IA = {
     `"Buenos días señor Jorge Alberto, soy Ubaldo, gestor de cobranza de Controla Mx, encargado de su cuenta con Banco Azteca. Perdone que le tome el tiempo. El motivo de mi mensaje es el atraso que registra su cuenta y que hoy traigo su colonia en ruta. Le anticipo que esto se resuelve más fácil de lo que parece: usted decide con cuánto empieza y yo paso a recogerlo, sin trámite ni firma de por medio. También le sirve para dejar de recibir la visita cada semana, que es molestia para los dos. ¿Podría hacer un abono hoy? Estoy a su disposición para lo que requiera saber, ¿me hace el favor de confirmarme?"`,
     `"Buenas tardes señorita Kenia Judith, mi nombre es Ubaldo, gestor de cobranza de Controla Mx y llevo su cuenta con Banco Azteca. Disculpe la molestia de escribirle. Le comento el motivo: su cuenta trae atraso y hoy me corresponde su zona en ruta. Sé que no siempre se puede, por eso no le pido el total ni una fecha firmada; con que empiece hoy con lo que traiga, ya cambia. Yo me acomodo a su horario y paso a su domicilio. Si prefiere que antes le explique cómo va su cuenta y qué le queda por delante, con gusto se lo detallo aquí mismo. ¿Me haría el favor de confirmarme si hoy se puede?"`
   ],
-  // 'visita' y 'seguimiento' se retiraron en la v316. Sus dos situaciones
+  // ── SILENCIO, BANDA LARGA (v328) ──────────────────────────────────
+  // Si el chip Detallado cae en el caso de silencio y este pool no
+  // existe, el selector enseña uno de cuatro frases y el mensaje sale
+  // corto: es el fallo de longitud que ya volvió por cuatro puertas.
+  //
+  // LO QUE ESTIRAN es la salida y la facilidad de contestar. NO estiran
+  // el motivo ni lo repiten con otras palabras — a quien no contestó, el
+  // mismo argumento otra vez y más largo es exactamente lo que ya no lo
+  // movió. Ninguno cuenta mensajes, reprocha el silencio ni anuncia que
+  // se va a insistir.
+  silencio: [
+    `"Buenas tardes señorita Yesenia Marlen, soy Ubaldo y llevo su cuenta con Banco Azteca por Controla Mx. Hoy me toca andar por su colonia y quise avisarle antes de pasar. No hace falta que me resuelva nada por aquí ni que reúna una cantidad en particular: usted decide con cuánto empieza y yo paso a recogerlo. Si hoy no le queda, dígame qué día sí y lo apunto para entonces. Cualquiera de las dos respuestas me sirve y ninguna la compromete a nada. ¿Le paso a ver hoy o lo dejamos para otro día?"`,
+    `"Buen día señor Rafael, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca ([número de cliente]). Le escribo directo, sin rodeos. Su cuenta se puede mover con lo que usted traiga: no necesita el total, no hay trámite y no tiene que desplazarse a ningún lado, porque paso yo. Lo que se abone queda aplicado el mismo día y se lo confirmo en el momento. Conmigo tampoco empieza de cero, ya conozco cómo ha venido llevando su crédito. Con que me diga una hora me organizo el resto del día alrededor de eso. ¿A qué hora lo encuentro hoy?"`,
+    `"Buenos días señorita Kenia Judith, soy Ubaldo, gestor de cobranza de Controla Mx para su cuenta con Banco Azteca. Prefiero preguntárselo yo antes que dejar correr otra semana. Su crédito ya lleva buena parte cubierta y frenarlo ahora sería una lástima, cuando está más cerca de terminar que de empezar. Lo que le propongo es sencillo: usted pone la cantidad, del tamaño que le alcance, y yo me encargo de lo demás. Y si hoy no puede, con que me lo diga es suficiente y lo vemos cuando le acomode. ¿Le sale hacer algo hoy?"`,
+    `"Buenas tardes señor Jorge Alberto, soy Ubaldo, gestor de cobranza de Controla Mx, encargado de su cuenta con Banco Azteca. Le pongo la vía más fácil que tengo. Usted decide la cantidad, yo paso a su domicilio por ella y queda registrada el mismo día, sin que tenga que ir a ninguna sucursal ni hablar con nadie más. Eso además le quita la visita semanal, que es molestia para los dos. No le pido que se comprometa a nada por mensaje: con una hora o un día me basta para acomodarme. ¿Qué le queda mejor, hoy o mañana?"`
+  ],
+  silencioMonto: [
+    `"Buenas tardes señorita Yesenia Marlen, soy Ubaldo y llevo su cuenta con Banco Azteca por Controla Mx ([número de cliente]). Le paso el dato tal como lo tengo: su atraso va en [monto]. Hoy me toca andar por su colonia y quise avisarle antes de pasar. No tiene que resolverme nada por aquí ni reunir una cantidad en particular, usted decide con cuánto empieza y yo paso a recogerlo. Si hoy no le queda, dígame qué día sí y lo apunto. ¿Le paso a ver hoy?"`,
+    `"Buen día señor Rafael, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. Se lo pongo directo: mi registro marca [monto] de atraso a la fecha. La cuenta se mueve con lo que usted traiga, sin trámite y sin que se desplace, porque paso yo. Lo que abone queda aplicado el mismo día y se lo confirmo en el momento. Conmigo tampoco empieza de cero, ya conozco cómo ha venido llevando su crédito. ¿A qué hora lo encuentro hoy?"`,
+    `"Buenos días señorita Kenia Judith, soy Ubaldo, gestor de cobranza de Controla Mx para su cuenta con Banco Azteca. Para su información, el atraso registrado es de [monto]. Prefiero preguntárselo yo antes que dejar correr otra semana. Su crédito ya lleva buena parte cubierta y está más cerca de terminar que de empezar, así que frenarlo ahora sería una lástima. Lo que le propongo es sencillo: usted pone la cantidad y yo me encargo de lo demás. Y si hoy no puede, con que me lo diga es suficiente. ¿Le sale abonar hoy?"`,
+    `"Buenas tardes señor Jorge Alberto, soy Ubaldo, gestor de cobranza de Controla Mx, encargado de su cuenta con Banco Azteca. Le informo cómo lo tengo registrado: su cuenta trae [monto] de atraso. Le pongo la vía más fácil que hay: usted decide la cantidad, yo paso a su domicilio por ella y queda registrada el mismo día, sin sucursal y sin trámite. Eso además le quita la visita semanal, que es molestia para los dos. No le pido que se comprometa a nada por mensaje, con una hora me basta. ¿Qué le queda mejor, hoy o mañana?"`
+  ],
   // llevan extensionMax:'corto', así que la banda larga ya no se les puede
   // pedir: dejarlos aquí sería texto inalcanzable, y ejemplos-alcanzables
   // lo avisa. Además los seis nombraban monto y pedían cantidad, las dos
@@ -1736,7 +1816,26 @@ export function cifraPermitidaIA(etapa){
 // cierre de una pregunta seca— es justo lo que la v320 pedía, así que el
 // "así no" y el "así suena" enseñaban la misma maqueta y solo discutían
 // las palabras. Ahora el contraejemplo falla también por la forma.
-export const CONTRAEJEMPLO_V2_IA = `"Buenos días, Rafael Contreras González. Soy Ubaldo, de Controla Mx, con la cuenta (01-01-09305-1774743) de Banco Azteca.
+// ── DOS DE SUS SIETE DEFECTOS DEJAN DE SERLO (v328) ─────────────────
+//
+// «Entra a pedir sin haberse disculpado» y «sin ponerse a sus órdenes»
+// están escritos para el mensaje de presentación. Cuando la nota de
+// campo dice que ya le escribiste y no contestó, el prompt ordena
+// exactamente eso —entrar sin disculpa y cerrar en la petición— y este
+// bloque lo estaba señalando como marca de máquina, en la misma
+// petición y unas líneas más abajo.
+//
+// Y un contraejemplo pesa más que una prohibición: es la lección de este
+// archivo, dicha en su propio comentario. Así que era el que ganaba.
+//
+// De la segunda viñeta se conserva lo que SÍ sigue mal —la pregunta
+// cortada, sin pedir confirmación—: el defecto era doble y solo una de
+// sus mitades depende del caso.
+const CONTRA_DISCULPA_IA = `- Entra a pedir sin haberse disculpado por interrumpirle el día, que es lo primero que hace quien de verdad trata con esta gente.`;
+const CONTRA_CIERRE_IA = `- Cierra con una pregunta cortada, sin ponerse a sus órdenes y sin pedirle que confirme.`;
+const CONTRA_CIERRE_SILENCIO_IA = `- Cierra con una pregunta cortada y sin pedirle que confirme.`;
+
+const CONTRAEJEMPLO_BASE_IA = `"Buenos días, Rafael Contreras González. Soy Ubaldo, de Controla Mx, con la cuenta (01-01-09305-1774743) de Banco Azteca.
 
 Ando cerca de su zona para revisar su rezago y no necesita el total para que la visita le sirva de apoyo hoy. ¿Estará?"
 
@@ -1744,10 +1843,26 @@ Qué lo delata, que no es una palabra suelta:
 - Lo saluda con su nombre legal completo y sin trato, como lo escribiría un sistema leyendo una base de datos. Una persona dice "señor Rafael".
 - Está maquetado en dos bloques con una línea en blanco en medio. Nadie maqueta un WhatsApp: se teclea de corrido.
 - "revisar su rezago": palabra de oficina. Nadie la usa hablando.
-- Entra a pedir sin haberse disculpado por interrumpirle el día, que es lo primero que hace quien de verdad trata con esta gente.
+${CONTRA_DISCULPA_IA}
 - La segunda frase le explica un argumento que él no pidió, y encima ocupa el sitio donde debía decir a qué viene.
-- Cierra con una pregunta cortada, sin ponerse a sus órdenes y sin pedirle que confirme.
+${CONTRA_CIERRE_IA}
 - Y la mitad del mensaje —la presentación entera— es idéntica a la de los otros cuarenta clientes de hoy.`;
+
+/**
+ * El contraejemplo que le toca a ESTE mensaje.
+ *
+ * Se quita la viñeta que sobra en vez de añadirle una excepción debajo:
+ * un «salvo cuando…» colgado de un defecto enseñado es la clase de
+ * matiz que el modelo resuelve quedándose con el defecto.
+ */
+export function contraejemploIA(silencio = false){
+  if(!silencio) return CONTRAEJEMPLO_BASE_IA;
+  return CONTRAEJEMPLO_BASE_IA
+    .split('\n' + CONTRA_DISCULPA_IA).join('')
+    .split(CONTRA_CIERRE_IA).join(CONTRA_CIERRE_SILENCIO_IA);
+}
+
+export const CONTRAEJEMPLO_V2_IA = CONTRAEJEMPLO_BASE_IA;
 
 // ── LA VOZ ───────────────────────────────────────────────────────────
 // El hueco más grande que tenía el prompt. En 1.300 palabras no había
@@ -1762,6 +1877,38 @@ Qué lo delata, que no es una palabra suelta:
 // El léxico es del noreste (Tamaulipas) y está acotado: uno o dos
 // coloquialismos por mensaje. Pasado ese punto el mensaje deja de sonar
 // a gestor y suena a imitación de gestor, que es peor que el corporativo.
+//
+// ── LAS DOS LÍNEAS QUE SALEN CUANDO YA LE ESCRIBISTE (v328) ─────────
+//
+// Éstas son las dos únicas de [VOZ] que describen el envoltorio de quien
+// llega por primera vez: disculparse por interrumpir y ponerse a sus
+// órdenes. Con una nota de campo que dice que ya le escribiste y no
+// contestó, las dos pelean de frente contra el bloque de silencio, que
+// ordena justo lo contrario — y ganan ellas, porque están en imperativo
+// y con sitio asignado dentro del mensaje.
+//
+// SE SACAN A CONSTANTES EN VEZ DE PARCHEARLAS CON UN replace(). Una
+// expresión regular sobre el texto de la voz deja de casar en cuanto
+// alguien le cambia una coma a la línea, y no avisa: el prompt sale con
+// la orden vieja dentro y el fallo vuelve idéntico. Aquí el intercambio
+// es total o no compila.
+const VOZ_DISCULPA_IA = `- DISCÚLPATE POR ESCRIBIRLE, en la apertura y en pocas palabras. Es lo primero que hace el gestor y es lo que baja la guardia de quien recibe un mensaje de cobranza: reconocer que le estás interrumpiendo el día. Cambia la fórmula en cada mensaje. Lo que sigue prohibido es anunciar intenciones — "no busco presionarle", "sé que es molesto", "mi intención no es incomodarle" —: eso ya no es cortesía, es hablar de uno mismo.`;
+const VOZ_ORDENES_IA = `- PONTE A SUS ÓRDENES antes de cerrar. Una frase: que si necesita información se la das tú. Es lo que convierte el mensaje en una puerta abierta en vez de un requerimiento, y es gratis.`;
+const VOZ_DISCULPA_CORTA_IA = `- DISCÚLPATE POR ESCRIBIRLE en la apertura, en pocas palabras y con otra fórmula cada vez. Lo prohibido es anunciar intenciones ("no busco presionarle", "sé que es molesto"): eso es hablar de uno mismo.`;
+const VOZ_ORDENES_CORTA_IA = `- PONTE A SUS ÓRDENES antes de cerrar, en una frase: si necesita información, se la das tú.`;
+
+// Los reemplazos van EN POSITIVO, que es la regla de este bloque: una
+// prohibición sola no le dice al modelo qué poner en el hueco, y el
+// hueco de la apertura es justo donde se cuela otra vez la fórmula de
+// primer contacto.
+//
+// El cierre pasa a terminar en la petición. Es la forma del mensaje que
+// Angel escribe a mano cuando alguien lleva días sin contestar, y
+// coincide con lo que ordena el bloque de silencio: que lo último que
+// quede en pantalla sea lo que se le pide, no una cortesía.
+const VOZ_SILENCIO_APERTURA_IA = `- NADA DE DISCULPARTE POR ESCRIBIRLE. Esa disculpa es de quien llega por primera vez, y a esta persona ya le escribiste: repetirla le confirma que está recibiendo lo mismo de siempre. El sitio de la apertura lo ocupa aquello por lo que entras HOY, dicho en la misma frase del saludo. Sigue prohibido anunciar intenciones — "no busco presionarle", "sé que es molesto", "mi intención no es incomodarle" —: eso es hablar de uno mismo.`;
+const VOZ_SILENCIO_CIERRE_IA = `- NO CIERRES PONIÉNDOTE A SUS ÓRDENES. Esa frase pertenece al mensaje con que uno se presenta, y éste no lo es: aquí ocupa el sitio de lo único que tiene que quedarle al final, que es lo que le pides. El mensaje termina en la petición.`;
+
 export const VOZ_GESTOR_IA = `[VOZ] Escribes como el gestor que administra esta cuenta y que va a volver a tratar con esta persona: profesional y cercano a la vez. No como un banco anónimo, no como un abogado, y tampoco como un conocido de la calle.
 - USTED siempre. Es cortesía y es distancia profesional: quien escribe lleva su cuenta, no es su compadre.
 - EXPLICA EL MECANISMO, no solo el hecho. La frase que persuade es la que encadena lo que se hace con lo que produce, no la que enuncia el dato y lo deja ahí. El qué gana el cliente te lo dan los puntos del ENCARGO: desarrolla ésos y ninguno más.
@@ -1774,8 +1921,8 @@ export const VOZ_GESTOR_IA = `[VOZ] Escribes como el gestor que administra esta 
 - DI A QUÉ VIENES, en una línea y sin rodeos: llevas su cuenta en cobranza y hoy andas por su rumbo. Eso es el motivo y se dice tal cual — esconderlo detrás de un pretexto amable es lo que hace que el mensaje suene falso. CUÁNTO PUEDES AFIRMAR sobre su pago no lo decide esta línea: lo decide [LA SITUACIÓN], y ahí manda lo que diga.
 - ERES ALGUIEN QUE LO ESTÁ BUSCANDO, no alguien que le está reclamando. Decir cómo está su cuenta es informar; explicarle su situación, contar cuántas semanas lleva o hacerle ver lo que se le acumula es reclamar. Lo primero va; lo segundo no.
 - UNA SOLA COSA PEDIDA, y que se pueda contestar. Una hora, un día, un "hoy no puedo" son respuestas válidas y te sirven: lo que no sirve es que no conteste. Lo que no cabe es apilar la cifra, la hora, el medio y la urgencia — eso es un interrogatorio, y a un interrogatorio no se responde. Cerrar pidiéndole que te confirme NO es una segunda petición: es la misma, dicha con cortesía, y así la escribe el gestor.
-- DISCÚLPATE POR ESCRIBIRLE, en la apertura y en pocas palabras. Es lo primero que hace el gestor y es lo que baja la guardia de quien recibe un mensaje de cobranza: reconocer que le estás interrumpiendo el día. Cambia la fórmula en cada mensaje. Lo que sigue prohibido es anunciar intenciones — "no busco presionarle", "sé que es molesto", "mi intención no es incomodarle" —: eso ya no es cortesía, es hablar de uno mismo.
-- PONTE A SUS ÓRDENES antes de cerrar. Una frase: que si necesita información se la das tú. Es lo que convierte el mensaje en una puerta abierta en vez de un requerimiento, y es gratis.
+${VOZ_DISCULPA_IA}
+${VOZ_ORDENES_IA}
 - PRUEBA FINAL: ¿podría haberlo escrito la persona concreta que administra su cuenta y que va a volver a verlo? Si suena a plantilla de centro de llamadas, no es tu voz. Si suena a cuate, tampoco. Y si al leerlo el cliente siente que le están cobrando en vez de que lo están buscando, sobra algo.`;
 
 // En 2 o 3 líneas el bloque completo no cabe y se vuelve una directiva más
@@ -1787,9 +1934,30 @@ export const VOZ_GESTOR_CORTA_IA = `[VOZ] Escribes como el gestor que administra
 - DI A QUÉ VIENES, en una línea: llevas su cuenta en cobranza y hoy andas por su rumbo. Sin rodeos y sin adornos. Cuánto puedes afirmar sobre su pago lo dice [LA SITUACIÓN], no esta línea.
 - ERES ALGUIEN QUE LO ESTÁ BUSCANDO, no alguien que le está reclamando: decir cómo está su cuenta es informar; explicarle su situación o hacerle ver lo que se le acumula es reclamar.
 - UNA SOLA COSA PEDIDA y que se pueda contestar: elige la hora, el día o el sí/no, no las tres. Cerrar pidiéndole que te confirme no cuenta como otra petición — es la misma con cortesía.
-- DISCÚLPATE POR ESCRIBIRLE en la apertura, en pocas palabras y con otra fórmula cada vez. Lo prohibido es anunciar intenciones ("no busco presionarle", "sé que es molesto"): eso es hablar de uno mismo.
-- PONTE A SUS ÓRDENES antes de cerrar, en una frase: si necesita información, se la das tú.
+${VOZ_DISCULPA_CORTA_IA}
+${VOZ_ORDENES_CORTA_IA}
 - PRUEBA FINAL: si suena a plantilla de centro de llamadas no es tu voz; si suena a cuate, tampoco. Y si suena a que le cobran en vez de que lo buscan, sobra algo.`;
+
+/**
+ * La voz que le toca a ESTE mensaje.
+ *
+ * UN SOLO SITIO donde se decide. Las dos pantallas y el servidor arman
+ * el prompt por caminos distintos; elegir la voz en cada llamador serían
+ * tres sitios que se desincronizan — el fallo que ya costó `MODELO_IA`
+ * repartido en cuatro.
+ *
+ * Con `silencio` las dos líneas del envoltorio de primer contacto salen
+ * y entran las suyas. No se AÑADE una prohibición encima: se quita la
+ * orden que estaba mandando lo contrario, que es la única forma de que
+ * dos reglas dejen de pelearse.
+ */
+export function vozGestorIA({ corta = false, silencio = false } = {}){
+  const base = corta ? VOZ_GESTOR_CORTA_IA : VOZ_GESTOR_IA;
+  if(!silencio) return base;
+  return base
+    .split(corta ? VOZ_DISCULPA_CORTA_IA : VOZ_DISCULPA_IA).join(VOZ_SILENCIO_APERTURA_IA)
+    .split(corta ? VOZ_ORDENES_CORTA_IA  : VOZ_ORDENES_IA ).join(VOZ_SILENCIO_CIERRE_IA);
+}
 
 // La notificación formal es un documento: el léxico de arriba la desarma.
 // Se cambia la voz entera en vez de llenar la otra de excepciones.
@@ -2258,6 +2426,261 @@ export function revisarNombreRefIA(v){
   return { limpio, motivo:'' };
 }
 
+// ═══════════════════════════════════════════════════════════════════
+// LA VARIEDAD DEL RECADO (v326)
+// ═══════════════════════════════════════════════════════════════════
+//
+// EL RECADO NUNCA TUVO VARIEDAD. Medido: 20 tiradas seguidas del mismo
+// caso daban 1 prompt distinto; el mensaje al deudor daba 20 de 20. Lo
+// único que lo movía era `yaEscrito`, un booleano que añade una línea —
+// y hasta v325 se encendía leyendo el historial del DEUDOR, no el de la
+// referencia. O sea que la variedad que se veía era una lectura de la
+// persona equivocada. Al arreglar la clave, la moneda dejó de tirarse y
+// salieron todos iguales.
+//
+// La cabecera de este constructor dice «un recado tiene cuatro frases y
+// ninguna variabilidad que administrar», y era verdad para el ORDEN DE
+// LAS IDEAS —ése no se toca, es lo que lo hace legal— pero no para cómo
+// se dicen. Se le pone lo mismo que ya tiene el mensaje de cobranza,
+// que es de donde salió esta app: un ángulo sorteado, ejemplos que
+// rotan y la memoria de fórmulas quemadas.
+//
+// POOL DE MOVIMIENTOS, NO DE FRASES. Ninguna entrada trae texto
+// entrecomillado listo para pegar: es la trampa que este proyecto ya
+// pagó varias veces y que vigilan `frases-dictadas.mjs` y la sección E
+// de `auditar-prompts.mjs`. Cada entrada dice POR DÓNDE entrar, no con
+// qué palabras.
+export const ANGULOS_RECADO_IA = [
+  'Entra por el hecho de que no has logrado comunicarte, y que por eso estás pidiendo ayuda. La disculpa sale de ahí, no de una fórmula de cortesía.',
+  'Entra reconociendo que le escribes sin conocerla y que sabes que es una molestia. Nombra la molestia y sigue, sin extenderte en ella.',
+  'Entra por el favor concreto y déjalo pequeño desde la primera frase: lo único que pides es que le pase el recado si tiene manera.',
+  'Entra presentándote y di enseguida de dónde salió su número, sin rodeos. Que quede claro que no la buscabas a ella.',
+  'Entra por el lado de que quizá ni siquiera tenga contacto con la persona, y que si es así no pasa nada.',
+  'Entra por el tiempo que llevas intentándolo, dicho sin queja y sin dramatizar: es el motivo de que estés recurriendo a alguien más.',
+  'Entra por lo que NO le estás pidiendo: que no necesita hacer ninguna gestión ni darte ninguna explicación, solo pasar un mensaje si puede.',
+  'Entra por el sitio de donde salió su número y explica en una frase que así es como quedó anotado, sin dar por hecho qué relación tienen.',
+  'Entra directo por el nombre de la persona que buscas, preguntando si tiene forma de hacerle llegar un mensaje. Lo demás cuelga de ahí.',
+  'Entra pidiendo permiso para molestarla un momento, y que la frase siguiente ya diga a qué. Nada de rodeo largo antes del asunto.',
+];
+
+// ── EL ORDEN DE LAS IDEAS TAMBIÉN SE SORTEA (v327) ─────────────────
+//
+// Era la causa que quedaba. Con el ángulo y el ejemplo rotando, el
+// cuerpo seguía saliendo calcado porque [EL ENCARGO] dictaba SIEMPRE la
+// misma secuencia de seis ideas. Un mensaje de cuatro frases con las
+// mismas seis ideas en el mismo orden se lee igual aunque cambien las
+// palabras — que es exactamente lo que se reportó desde la calle.
+//
+// LO QUE NO SE MUEVE, Y POR QUÉ. Identificarse va temprano: es lo que
+// obliga la [LEY] y lo que hace que quien lee sepa desde el principio
+// quién le escribe. La puerta de salida tiene que ESTAR, con todas sus
+// palabras; dónde cae dejó de estar fijado, y de ahí sale la mitad de
+// la variedad nueva.
+//
+// Cada entrada nombra las piezas, no las redacta. Las piezas están
+// descritas una sola vez, en [LAS PIEZAS], y aquí solo se ordenan.
+export const ESQUELETOS_RECADO_IA = [
+  'saludo · quién eres · de dónde salió su número, con la disculpa · el favor · el agradecimiento junto con la salida',
+  'saludo · la disculpa por escribirle sin conocerla · quién eres · de dónde salió su número · el favor · la salida · el agradecimiento',
+  'saludo · quién eres · el favor, dicho pequeño · de dónde salió su número · la salida',
+  'saludo · de dónde salió su número · la salida, dicha ya aquí · quién eres · el favor · el agradecimiento',
+  'saludo · quién eres · de dónde salió su número · la salida · el favor · el agradecimiento',
+  'saludo · el favor, antes que nada · quién eres · de dónde salió su número, con la disculpa · la salida',
+];
+
+// La FORMA de la última frase. No las palabras: la forma. Dos cierres
+// con distinta redacción y el mismo ritmo se leen como el mismo cierre
+// —está medido en el mensaje al deudor y vale igual aquí.
+export const CIERRES_RECADO_IA = [
+  'Cierra con una pregunta corta y directa sobre si tiene manera de hacerle llegar el recado.',
+  'Cierra con una afirmación, sin pregunta: deja dicho el favor y agradece. Que no haya nada que contestar obligatoriamente.',
+  'Cierra agradeciendo de antemano y ahí termina. No repitas el favor en la última frase.',
+  'Cierra dejando la espera abierta, sin pedir respuesta: queda claro que puede contestar o no hacerlo.',
+  'Cierra reconociendo que quizá no sea el momento ni la persona indicada, y que eso está bien.',
+];
+
+// El largo exacto de ESTA tirada. Antes era un rango —de tres a cinco—
+// y un rango lo resuelve el modelo siempre por el mismo sitio: todas
+// salían de cuatro. Sorteado sale corto unas veces y no otras, que es
+// lo que se nota al leer dos seguidos.
+export const LARGOS_RECADO_IA = [
+  'TRES frases. Es el recado más corto posible: varias ideas de las de abajo van a tener que compartir frase, y eso está bien.',
+  'TRES frases. Es el recado más corto posible: varias ideas de las de abajo van a tener que compartir frase, y eso está bien.',
+  'CUATRO frases.',
+  'CUATRO frases.',
+  'CINCO frases, ni una más.',
+];
+
+// Recados terminados de otros casos. ROTAN: enseñar siempre el mismo es
+// la razón principal de que salieran calcados — el modelo copia lo que
+// se le enseña, no lo que se le dice.
+//
+// Cada uno lleva el saludo aparte para poder meterle el nombre cuando
+// lo hay. Sin eso habría que escribir cada ejemplo dos veces, y dos
+// copias de lo mismo es una que se queda vieja.
+//
+// v327: OCHO, Y DISTINTOS EN ESTRUCTURA. Los cuatro anteriores decían
+// lo mismo con otras palabras — mismo orden, mismo largo, misma frase
+// de salida al final. Enseñar cuatro veces el mismo esqueleto es
+// enseñar un esqueleto, y el modelo copia lo que se le enseña. Estos
+// ocho difieren en el ORDEN y en el LARGO, que es lo que se ve al
+// leerlos seguidos.
+export const EJEMPLOS_RECADO_IA = [
+  'le escribe Ramiro Salas, soy gestor de Controla Mx y atiendo cuentas de Banco Azteca. Una disculpa por escribirle sin conocerla, su número me aparece como referencia de la señora Marisol Aguilar y no he podido comunicarme con ella. Si usted tiene manera de contactarla, ¿me haría el favor de pedirle que se comunique conmigo a este mismo número? Se lo agradecería mucho, y si no tiene forma de localizarla no se preocupe.',
+  'soy Ramiro Salas, gestor de Controla Mx, atiendo cuentas de Banco Azteca. Perdone que la moleste sin conocerla. Llevo varios días intentando localizar a la señora Marisol Aguilar y su número viene anotado como referencia suya; si la ve o habla con ella, le agradecería que le dijera que me busque. Si no tiene cómo, no se apure, de todos modos gracias.',
+  'mi nombre es Ramiro Salas y soy gestor de Controla Mx, de cuentas de Banco Azteca. Disculpe que le llegue así, sin que usted me conozca. No he podido comunicarme con la señora Marisol Aguilar y su teléfono aparece como referencia de ella. ¿Tendría usted manera de pasarle el recado de que se comunique conmigo? Si no la trata o no tiene cómo avisarle, quede tranquila.',
+  'le escribe Ramiro Salas, gestor de Controla Mx, atiendo cuentas de Banco Azteca. Le pido una disculpa por buscarla sin conocerla: su número quedó como referencia de la señora Marisol Aguilar y no la he podido contactar. Le agradecería mucho que, si puede, le comente que me llame a este número. Y si no tiene trato con ella, no hay ningún problema.',
+  'una disculpa por escribirle de la nada. Soy Ramiro Salas, de Controla Mx, atiendo cuentas de Banco Azteca, y ando buscando a la señora Marisol Aguilar sin lograrlo; su número quedó anotado como referencia de ella. Puede que ni la trate, y si es así aquí queda. Si sí, le agradezco mucho que le diga que me marque.',
+  'quería pedirle un favor pequeño. Soy Ramiro Salas, gestor de Controla Mx, de cuentas de Banco Azteca: si tiene modo de avisarle a la señora Marisol Aguilar que me busque, se lo agradecería, su teléfono aparece como referencia de ella y no la he alcanzado. Usted no tiene que hacer nada más ni explicarme nada.',
+  'su número aparece anotado como referencia de la señora Marisol Aguilar. Le escribe Ramiro Salas, de Controla Mx, atiendo cuentas de Banco Azteca, y no he logrado comunicarme con ella. Si usted puede hacerle llegar el mensaje de que me marque, se lo voy a agradecer; y si no puede, quede tranquila, no hay problema.',
+  'perdón por interrumpirla. Soy Ramiro Salas, de Controla Mx, atiendo cuentas de Banco Azteca. ¿Tendría usted forma de hacerle llegar un mensaje a la señora Marisol Aguilar? Su número quedó como referencia suya y llevo días sin poder hablar con ella. Si no tiene manera, lo entiendo perfectamente y de todos modos le agradezco.',
+];
+
+/**
+ * Ángulo, esqueleto, cierre, largo y ejemplo, sorteados.
+ *
+ * LO SORTEADO SE DEVUELVE PARA PODER GASTARLO. La versión anterior
+ * sorteaba el ángulo filtrando por `gastados` y luego el constructor
+ * dejaba `ultimasPalancas` en vacío — o sea que el llamador guardaba
+ * una lista vacía como memoria y el filtro no filtraba nunca. Cinco
+ * ángulos con memoria muerta se sienten como uno cada cinco tiradas.
+ *
+ * Las cinco dimensiones se filtran con la MISMA bolsa de gastados. Son
+ * cadenas distintas entre sí, así que no hay forma de que un esqueleto
+ * gastado tape un ángulo — y una sola bolsa es una sola cosa que
+ * guardar, en vez de cinco claves que se desincronizan.
+ */
+function _sorteoRecadoIA(gastados){
+  const fuera = new Set((gastados || []).filter(Boolean));
+  const tomar = (lista) => {
+    const libres = lista.filter(x => !fuera.has(x));
+    const pool = libres.length ? libres : lista;
+    return pool[Math.floor(Math.random() * pool.length)];
+  };
+  return {
+    angulo:    tomar(ANGULOS_RECADO_IA),
+    esqueleto: tomar(ESQUELETOS_RECADO_IA),
+    cierre:    tomar(CIERRES_RECADO_IA),
+    largo:     tomar(LARGOS_RECADO_IA),
+    ejemplo:   tomar(EJEMPLOS_RECADO_IA),
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// LOS DETALLES DEL RECADO (v327)
+// ═══════════════════════════════════════════════════════════════════
+//
+// QUÉ PEDÍA ESTO. El mensaje al deudor tiene «Detalles a saber» y es lo
+// que más lo personaliza. El recado no tenía nada equivalente: la nota
+// del deudor le llega —desde v324— pero entra MUDA a propósito, porque
+// está redactada para otro lector y cada una de sus líneas apunta a la
+// persona equivocada. Así que en el recado el gestor no tenía forma de
+// decir lo que sabe, y lo que sabe casi siempre es una de dos cosas:
+// que ella ya recibió un recado y no contestó, o que el cliente lleva
+// días sin responder.
+//
+// EL TEXTO NO VIAJA. Ésta es la diferencia con el campo del deudor, y
+// es deliberada. Allá la nota entra aislada y el modelo la parafrasea;
+// aquí NO entra ni una palabra. Se lee en JavaScript, se convierte en
+// directivas, y al prompt viajan solo las directivas.
+//
+// El motivo es el peso del fallo. En un mensaje al deudor, una palabra
+// que se cuela de la nota es un mensaje feo. En un recado es contarle
+// a alguien que no debe nada que otro debe dinero — una queja en REDECO
+// puesta por quien ni siquiera es cliente. El guardrail lo cazaría al
+// volver, pero cazarlo ahí cuesta dos vueltas y a veces no se arregla.
+// Lo que no entra no puede salir.
+//
+// Y COMO NO VIAJA, TIENE QUE DECIRSE. Una nota que el gestor escribe y
+// que no cambia nada, sin avisar, es la clase de silencio que este
+// proyecto ya pagó caro. `senales` sale hacia la línea de diagnóstico:
+// si escribió algo y no se reconoció ninguna señal, se ve en pantalla.
+//
+// TODOS LOS PATRONES VAN SIN ACENTOS, y no es descuido. El texto se
+// compara con `_sinAcentos` aplicado antes —esto se teclea de pie, en
+// la calle, y la mitad de las veces sin acentos—, así que una alternativa
+// escrita `pidió` no puede casar NUNCA. Una rama que ninguna entrada
+// puede alcanzar es una comprobación que se perdió, y este proyecto ya
+// sabe lo que cuesta: la de la cámara vivió meses así.
+//
+// El silencio NO está aquí: lo contesta `notaDiceSilencioIA`, que vive
+// más abajo en este mismo archivo. Copiar su regex aquí sería la
+// segunda forma de preguntar lo mismo, y además `_RX_SILENCIO_CTX` se
+// declara después que este objeto — leerlo al construirlo reventaría
+// el módulo entero al importarlo.
+const _RX_REC = {
+  // A QUIÉN apunta el silencio. Sin marca de ella, manda el cliente:
+  // el recado existe PORQUE el titular no contesta, así que un «no
+  // contesta» a secas es de él en la abrumadora mayoría de los casos.
+  // Suponer lo contrario haría que el recado se escribiera como una
+  // segunda insistencia a alguien a quien es la primera vez que se le
+  // escribe, y presentarse a medias con un desconocido es justo lo que
+  // este camino existe para no hacer.
+  esElla:    /(\bella\b|la referencia|su referencia|le mande|le escribi|el recado|mi recado|los recados|el mensaje anterior|el anterior)/i,
+  // La otra mitad de la ficha: quedó de avisarle.
+  prometio:  /(quedo de|dijo que (?:si|le|va)|me dijo que|va a (?:avisar|decirle|pasarle)|prometio|quedamos en)/i,
+  // No la trata. Aquí el favor deja de tener sentido y el mensaje
+  // cambia de oficio: pasa a cerrar, no a pedir.
+  sinTrato:  /(no la trata|no lo trata|no tiene contacto|no la conoce|no lo conoce|no sabe (?:de|nada de)|ya no vive|se cambio|numero equivocado|no es su numero|no es familiar)/i,
+  // Pidió que no le escriban. No es un matiz del mensaje: es que no
+  // hay mensaje. Ver `freno`.
+  noEscribir:/(que no le escriba|no le vuelva a escribir|que no la moleste|no la vuelva a molestar|pidio que no|se molesto|me mando a volar|dijo que ya no|no quiere que le)/i,
+  // El teléfono del titular no sirve. Es un motivo real y decible del
+  // porqué del favor, y no dice a qué lo buscas.
+  telMuerto: /(apagado|fuera de servicio|no existe|buzon|dado de baja|no entra la llamada)/i,
+};
+
+/**
+ * Lee la nota del recado y devuelve QUÉ cambia, no el texto.
+ *
+ * @returns {{senales:string[], modo:'favor'|'cierre', freno:string, bloque:string}}
+ *   `freno` distinto de vacío = este recado no se manda. Lo lee la
+ *   pantalla antes de generar; aquí no se decide nada más.
+ */
+export function leerNotaRecadoIA(texto){
+  const t = _sinAcentos(String(texto == null ? '' : texto).trim().toLowerCase());
+  const vacio = { senales:[], modo:'favor', freno:'', bloque:'' };
+  if(!t) return vacio;
+
+  if(_RX_REC.noEscribir.test(t)){
+    return { senales:['pidio-no-escribir'], modo:'favor',
+             freno:'Esa nota dice que esta persona pidió que no se le escriba. No se genera el recado: escribirle otra vez es molestia a alguien que no debe nada.',
+             bloque:'' };
+  }
+
+  const senales = [];
+  if(_RX_REC.sinTrato.test(t))  senales.push('no-la-trata');
+  if(_RX_REC.prometio.test(t))  senales.push('quedo-de-avisarle');
+  if(_RX_REC.telMuerto.test(t)) senales.push('telefono-muerto');
+  if(notaDiceSilencioIA(t))     senales.push(_RX_REC.esElla.test(t) ? 'ella-no-contesto' : 'cliente-no-contesta');
+
+  if(!senales.length) return vacio;
+
+  // ── EL MODO ────────────────────────────────────────────────────────
+  // Si ya dijo que no la trata, el favor NO se le vuelve a pedir. Y no
+  // se le pide añadiendo una prohibición encima del ENCARGO que lo
+  // ordena: se le quita la pieza al ENCARGO. Dos órdenes obligatorias
+  // peleándose es la trampa que este constructor existe para evitar, y
+  // aquí «resolverlo como pueda» es insistirle a quien ya dijo que no
+  // puede ayudar.
+  const modo = senales.includes('no-la-trata') ? 'cierre' : 'favor';
+
+  const lineas = [];
+  if(senales.includes('ella-no-contesto')) lineas.push(
+    '- YA LE ESCRIBISTE A ELLA Y NO CONTESTÓ. Preséntate en menos palabras que la vez pasada y con otra forma. PROHIBIDO contar los mensajes, decir que no ha contestado, decir que estás insistiendo o dar a entender que esperabas respuesta: no te debe ninguna. Que la salida se note más que el favor.');
+  if(senales.includes('cliente-no-contesta')) lineas.push(
+    '- LLEVAS DÍAS SIN PODER COMUNICARTE CON LA PERSONA QUE BUSCAS. Puedes decirlo, y es el motivo natural de que estés pidiendo este favor. Dilo sin queja, sin dramatizarlo y sin decir para qué la buscas.');
+  if(senales.includes('quedo-de-avisarle')) lineas.push(
+    '- ELLA YA QUEDÓ EN AVISARLE. Agradece eso PRIMERO y no vuelvas a plantear el favor como si fuera nuevo. Pregunta con ligereza si tuvo oportunidad, y deja claro que si no la tuvo no pasa nada. PROHIBIDO recordárselo como un compromiso ni ponerle plazo.');
+  if(senales.includes('telefono-muerto')) lineas.push(
+    '- EL NÚMERO QUE TIENES DE ESA PERSONA YA NO FUNCIONA. Puedes decirlo tal cual, en una frase, como el porqué de que la estés buscando por otro lado. No le pidas a quien recibe ningún dato de contacto: eso es hacerle una gestión, y aquí solo se pide pasar un recado.');
+  if(modo === 'cierre') lineas.push(
+    '- ELLA YA TE DIJO QUE NO TIENE TRATO CON ESA PERSONA. Este mensaje NO pide ningún favor: agradece que te lo haya dicho, discúlpate una vez por la molestia y ciérralo. No preguntes por otro contacto, no le pidas que avise si se entera y no dejes ninguna puerta abierta para volver a escribirle.');
+
+  return { senales, modo, freno:'',
+    bloque:'[LO QUE YA PASÓ CON ESTE RECADO] Lo sabe el gestor porque estuvo ahí. Cambia cómo se escribe éste:\n' + lineas.join('\n') };
+}
+
 export function construirPromptRecadoRefIA(ctx){
   const { nombreGestor = '', bloqueContexto = '', bloqueMisMensajes = '',
           firmaTelLinea = '' } = ctx || {};
@@ -2310,14 +2733,45 @@ export function construirPromptRecadoRefIA(ctx){
   // se use, y un ejemplo sin él no contradice esa orden. Al revés —un
   // ejemplo con "señora" cuando no hay trato en los datos— sí la
   // contradice, porque ahí la regla prohíbe deducirlo.
-  const ejemploRecado = (nombreRef
-    ? 'Buenas tardes, Herlinda, le escribe'
-    : 'Buenas tardes, le escribe')
-    + ' Ramiro Salas, soy gestor de Controla Mx y atiendo cuentas de Banco Azteca. Una disculpa por escribirle sin conocerla, su número me aparece como referencia de la señora Marisol Aguilar y no he podido comunicarme con ella. Si usted tiene manera de contactarla, ¿me haría el favor de pedirle que se comunique conmigo a este mismo número? Se lo agradecería mucho, y si no tiene forma de localizarla no se preocupe.';
+  // ── EL EJEMPLO YA NO ES UNO SOLO ──────────────────────────────────
+  // Era la causa principal de que salieran calcados: un único recado
+  // terminado delante en cada generación, con un prompt sin nada más
+  // que lo moviera, y encima con un modelo que ignora `temperature`.
+  // Cuatro ejemplos rotando cambian la primera línea de verdad, que es
+  // lo que se nota al leerlos seguidos.
+  //
+  // El nombre del ejemplo sigue siendo FALSO. Poner el real haría que
+  // el ejemplo se parezca al mensaje que debe salir, y cuanto más se
+  // parece, más se copia entero — incluidos el gestor y la persona
+  // buscada del ejemplo, que son de otro caso.
+  const _sorteo = _sorteoRecadoIA(ctx && ctx.palancasGastadas);
+  // LO SORTEADO SE PUBLICA PARA QUE SE GASTE. Sin esta línea el
+  // llamador guarda una lista vacía y el filtro de _sorteoRecadoIA no
+  // filtra nunca: cinco pools grandes con memoria muerta se sienten
+  // como uno. Es exactamente el fallo que traía v326.
+  construirPromptRecadoRefIA.ultimasPalancas =
+    [_sorteo.angulo, _sorteo.esqueleto, _sorteo.cierre, _sorteo.largo, _sorteo.ejemplo];
+  const ejemploRecado = 'Buenas tardes, ' + (nombreRef ? 'Herlinda, ' : '') + _sorteo.ejemplo;
+  // Los detalles que tecleó el gestor, ya convertidos en directivas. El
+  // texto no llega hasta aquí: ver leerNotaRecadoIA.
+  const _nota = leerNotaRecadoIA(ctx && ctx.notaRecado);
+  const bloqueNota = _nota.bloque;
+  const esCierre = _nota.modo === 'cierre';
+  // Las fórmulas quemadas de recados RECIENTES a otras referencias. El
+  // constructor las ignoraba: llegaban en el ctx y se tiraban en la
+  // puerta temprana. Es la memoria que evita que dos recados seguidos,
+  // a personas distintas, abran igual.
+  const bloqueQuemadas = String((ctx && ctx.bloqueVariedad) || '').trim();
   // Segundo contacto: la referencia ya recibió un recado tuyo. Repetir
   // la presentación completa convierte el recado en insistencia, que es
   // justo lo que no se puede hacer con quien no debe nada.
-  const yaEscrito = !!String(bloqueMisMensajes || '').trim();
+  //
+  // v327: SE APAGA CUANDO LA NOTA YA LO DICE. La señal `ella-no-contesto`
+  // trae su propia directiva, más específica y más larga. Dejar las dos
+  // pone dos órdenes sobre lo mismo con distinta redacción, y el modelo
+  // cumple las dos: se presenta corto DOS veces y el mensaje sale roto.
+  const yaEscrito = !!String(bloqueMisMensajes || '').trim()
+                    && !_nota.senales.includes('ella-no-contesto');
 
   // ── EL CONTEXTO DE CAMPO LLEGA AQUÍ ESCRITO PARA OTRO LECTOR (v324) ──
   //
@@ -2357,20 +2811,29 @@ ${reglaNombre}
 
 ${bloqueHoyIA()}
 
-[EL ENCARGO] Estás intentando comunicarte con la persona que buscas y no lo has logrado. Le escribes a alguien que aparece como referencia suya para pedirle un favor: que le haga llegar el recado.
+[EL ENCARGO] ${esCierre
+  ? 'Le escribiste a alguien que aparece como referencia de la persona que buscas, y te contestó que no tiene trato con ella. Este mensaje cierra esa conversación: agradeces y te disculpas por la molestia. NO pides nada.'
+  : 'Estás intentando comunicarte con la persona que buscas y no lo has logrado. Le escribes a alguien que aparece como referencia suya para pedirle un favor: que le haga llegar el recado.'}
 
-Escríbelo como se lo escribirías a un desconocido al que le estás pidiendo algo, no como un aviso. En este orden de ideas:
+Escríbelo como se lo escribirías a un desconocido${esCierre ? ' que acaba de hacerte un favor contestándote' : ' al que le estás pidiendo algo'}, no como un aviso.
+
+[LAS PIEZAS] Esto es lo que el mensaje lleva. Cómo se dice cada una lo decides tú:
 ${reglaSaludo}
 - Quién eres: tu nombre, que eres gestor de Controla Mx y que atiendes cuentas de Banco Azteca. Una frase, sin cargo de cobranza y sin decir a qué vienes.
-- Una disculpa breve y sincera por escribirle sin conocerla, porque su número aparece como referencia de la persona que buscas.
-- El favor: que si tiene manera de contactarla, le pida que se comunique contigo.${telContacto ? `\n- El número al que puede comunicarse: ${telContacto}. Escríbelo tal cual.` : ''}
-- El agradecimiento, y que si no tiene manera de localizarla no hay problema.
+- De dónde salió su número: aparece como referencia de la persona que buscas. Va con una disculpa breve y sincera por escribirle sin conocerla.
+${esCierre
+  ? '- El agradecimiento por haberte contestado, y una disculpa por la molestia.'
+  : `- El favor: que si tiene manera de contactarla, le pida que se comunique contigo.${telContacto ? `\n- El número al que puede comunicarse: ${telContacto}. Escríbelo tal cual.` : ''}
+- El agradecimiento.`}
+- LA SALIDA: que si no puede o no tiene contacto con esa persona, no pasa nada. ${esCierre ? 'Aquí es la despedida: queda claro que no vas a volver a escribirle por esto.' : 'Sin esa idea el favor se lee como una obligación, y esta persona no tiene ninguna.'}
 
-[LA PUERTA DE SALIDA ES OBLIGATORIA] La última idea del mensaje es que si no puede o no tiene contacto con esa persona, no pasa nada. Sin esa frase el favor se lee como una obligación, y esta persona no tiene ninguna.
+[EL ORDEN DE ESTA VEZ] ${_sorteo.esqueleto}
+Es el orden real del mensaje y se respeta. No lo anuncies ni lo enumeres: se escribe corrido, como habla una persona.
 
 [CADENCIA]
 - UN SOLO PÁRRAFO corrido, sin líneas en blanco, sin viñetas, sin negritas y sin encabezados.
-- De tres a cinco frases. Ni una más.
+- LARGO DE ESTA VEZ: ${_sorteo.largo}
+- ${_sorteo.cierre}
 - Nada de firma al pie, ni "Controla Mx | Gestor asignado", ni despedida de carta. Esto le llega desde tu número.
 - Sin urgencia, sin plazos, sin "a la brevedad", sin "es importante" y sin "necesito con carácter urgente". Es un favor, y quien lo pide no apura.
 - Nada de "el motivo de mi mensaje", "por medio del presente", "quedo a la espera" ni "espero que se encuentre bien".${yaEscrito ? '\n- YA LE ESCRIBISTE ANTES a esta persona. Preséntate en menos palabras que la vez pasada, no repitas la misma frase de disculpa, y no le hagas notar que ya le habías escrito: eso convierte el favor en insistencia.' : ''}
@@ -2378,6 +2841,9 @@ ${reglaSaludo}
 [ASÍ SUENA] Un recado terminado de otro caso. Fíjate en el registro y en el largo, no copies su redacción:
 ${ejemploRecado}
 
+[POR DÓNDE ENTRAS ESTA VEZ] ${_sorteo.angulo}
+Manda sobre la apertura del ejemplo de arriba: EL ORDEN DE ESTA VEZ se respeta entero, pero el mensaje no puede empezar como empieza el ejemplo.
+${bloqueQuemadas ? '\n'+bloqueQuemadas+'\n' : ''}${bloqueNota ? '\n'+bloqueNota+'\n' : ''}
 [ASÍ NO] Cuatro formas de arruinarlo, descritas y no citadas — no las escribas ni siquiera para negarlas:
 - Explicar por qué la buscas, aunque sea de refilón o con una palabra vaga.
 - Dar a entender que hay algo que resolver, algo que avanza, o algo que conviene atender pronto.
@@ -2442,10 +2908,18 @@ export function construirSystemPromptV2IA(ctx){
   // y calcular palancas, esqueletos y ejemplos para tirarlos sería
   // dejar el camino abierto a que uno se cuele.
   if(ctx && ctx.relacion === 'referencia'){
-    // Sin palancas gastadas: no se sortearon. Si no se limpia, el
-    // llamador guarda como gastadas las de la vuelta anterior.
-    construirSystemPromptV2IA.ultimasPalancas = [];
-    return construirPromptRecadoRefIA(ctx);
+    // ── AQUÍ SE VACIABA LA MEMORIA DEL RECADO (corregido en v327) ────
+    // Decía «sin palancas gastadas: no se sortearon», y era verdad
+    // cuando el recado no sorteaba nada. Desde v326 sí sortea, y esta
+    // línea dejaba la lista en vacío DESPUÉS de haberlo hecho: el
+    // llamador guardaba vacío, `palancasGastadas` llegaba vacío a la
+    // vuelta siguiente, y el filtro que evita repetir no filtraba
+    // jamás. Los pools estaban puestos y la memoria muerta — que es
+    // por lo que dos recados seguidos salían iguales.
+    const p = construirPromptRecadoRefIA(ctx);
+    construirSystemPromptV2IA.ultimasPalancas =
+      construirPromptRecadoRefIA.ultimasPalancas || [];
+    return p;
   }
   const { etapaObj, tonoObj, solucionObj, extensionInstr, horaLimiteLinea,
           nombreGestor, firmaTelLinea, incluirMonto, perfilPago,
@@ -2476,6 +2950,20 @@ export function construirSystemPromptV2IA(ctx){
   // formal es un vistazo; presentarse a medias con alguien que no sabe
   // quién le escribe es una queja en REDECO.
   const primerContacto = !String(bloqueMisMensajes || '').trim();
+
+  // ── SE CALCULA AQUÍ ARRIBA PORQUE AHORA LO LEEN CUATRO SITIOS ─────
+  // Vivía junto a la [LEY], que es donde se usó primero. Desde v328 lo
+  // leen también el pool de ejemplos, la voz y la cadencia, y los tres
+  // se resuelven ANTES que la [LEY]: dejarlo abajo era una referencia
+  // usada antes de existir, que en un `const` no es un aviso sino un
+  // error en tiempo de ejecución con el mensaje ya a medio armar.
+  //
+  // La nota gana sobre la memoria del teléfono a propósito: `primerContacto`
+  // sale de bloqueMisMensajes, que está vacía en más casos de los que
+  // parece —cliente recién importado, mensajes mandados desde otro
+  // sitio, claves que no casan—, y lo que el gestor apuntó es lo que
+  // pasó de verdad.
+  const notaDiceSilencio = notaDiceSilencioIA(bloqueContexto);
 
   // ── POR QUÉ ESTE PROMPT TIENE RANGOS ──────────────────────────────
   // El anterior no estaba mal escrito: estaba PLANO. Unas treinta
@@ -2647,7 +3135,24 @@ export function construirSystemPromptV2IA(ctx){
   // El pool sin cifra NO se une con nada: sus tres ejemplos existen justo
   // para no enseñar un monto, y unirlos con los normales reintroduciría el
   // fallo que ese pool vino a cerrar. Se queda en tres a propósito.
+  // ── EL SILENCIO MANDA SOBRE LA ETAPA (v328) ──────────────────────
+  // Va ANTES de las ramas por situación y no después: lo que estos
+  // ejemplos enseñan es la FORMA del mensaje a quien no contestó —por
+  // dónde se entra, cómo se cierra—, y eso no cambia porque el chip diga
+  // visita o promesa. Lo que sí cambia dentro es la cifra, y por eso son
+  // dos pools y no uno.
+  //
+  // DOS PUERTAS CERRADAS, las dos a propósito:
+  //  · El DOCUMENTO no entra. Una notificación formal no saluda ni se
+  //    disculpa, así que no tiene envoltorio de primer contacto que
+  //    quitarle, y su forma es obligatoria por otro lado.
+  //  · 'No sé si ya pagó' (noAfirma) tampoco. Estos seis afirman el
+  //    adeudo, y ahí no consta: enseñarlos rompería la premisa del chip.
+  //    Ese caso se queda con su pool y mejora igual por la voz y la
+  //    cadencia, que sí lo cubren.
+  const esSilencio = notaDiceSilencio && !esDocumento && !etapaObj.noAfirma;
   const poolEj = esNotifSinCifra          ? EJEMPLOS_NOTIF_SIN_MONTO_IA
+               : esSilencio               ? poolEjemplosIA(incluirMontoEf ? 'silencioMonto' : 'silencio', esLargoEf)
                : esVisitaConCifra         ? poolEjemplosIA('visitaMonto', esLargoEf)
                : esSeguimientoConCifra    ? poolEjemplosIA('seguimientoMonto', esLargoEf)
                :                            poolEjemplosIA(etapaObj.v, esLargoEf);
@@ -2673,9 +3178,11 @@ export function construirSystemPromptV2IA(ctx){
         .join(', ')
     : FORMULAS_PROHIBIDAS_V2_IA;
 
+  // v328: la voz también sabe si ya le escribiste. Sus dos líneas de
+  // envoltorio —disculparse y ponerse a sus órdenes— eran dos de las
+  // cinco órdenes que estaban venciendo al bloque de contexto.
   const bloqueVoz = esDocumento ? VOZ_DOCUMENTO_IA
-                  : esCorto     ? VOZ_GESTOR_CORTA_IA
-                  :               VOZ_GESTOR_IA;
+                  : vozGestorIA({ corta: esCorto, silencio: esSilencio });
 
   // ── EL NOMBRE, QUE ARRUINABA LA APERTURA ──────────────────────────
   // [DATOS_CLIENTE] trae el nombre crudo de la base, en mayúsculas
@@ -2748,7 +3255,9 @@ export function construirSystemPromptV2IA(ctx){
   // la persona ya recibió y leyó algo tuyo. Aquí consta lo contrario:
   // que no ha contestado, y probablemente que no ha abierto ninguno. Lo
   // que se cae es la afirmación de que es la primera vez, no el dato.
-  const notaDiceSilencio = notaDiceSilencioIA(bloqueContexto);
+  //
+  // `notaDiceSilencio` se calcula arriba del todo desde v328: lo leen
+  // también el pool de ejemplos, la voz y la cadencia.
 
   // ── LEY ───────────────────────────────────────────────────────────
   const identidad = esDocumento
@@ -3022,8 +3531,22 @@ ${materia}`
     // encadenan con comas. El mensaje real de Angel —58 palabras, siete
     // movimientos— va en un solo párrafo, y los quince ejemplos de la
     // v320 iban todos en dos bloques. Ganaba el ejemplo, como siempre.
+    // ── EL RECORRIDO NOMBRABA LA DISCULPA (v328) ─────────────────────
+    // Ésta era la más fuerte de las cinco órdenes que vencían al bloque
+    // de contexto, porque es la única que además dice EN QUÉ ORDEN va
+    // cada parte. El mensaje del 2-sep salió con sus seis piezas en esta
+    // misma secuencia, una por una.
+    //
+    // ── Y "PÁRRAFO CORRIDO" SE LEÍA COMO "UNA SOLA ORACIÓN" ───────────
+    // "encadenando con comas" era la instrucción, y lo que llegó fue un
+    // mensaje entero de setenta palabras sin un solo punto, cosido con
+    // gerundios al final. La regla que se quería dar era sobre las
+    // LÍNEAS EN BLANCO, no sobre los puntos; se dice cuál es.
     : `[CADENCIA] Cómo se ve esto en la pantalla del cliente:
-- UN SOLO PÁRRAFO CORRIDO, sin líneas en blanco. Se teclea de un tirón, encadenando con comas: saludo, quién eres, la disculpa por escribirle, el motivo, lo que le pides, y que quedas a sus órdenes.${esLargoEf ? ' Con esta extensión puede partirse en DOS; nunca tres.' : ''}
+- UN SOLO PÁRRAFO, sin líneas en blanco: ${esSilencio
+      ? 'saludo, quién eres en pocas palabras, aquello por lo que entras hoy, y lo que le pides.'
+      : 'saludo, quién eres, la disculpa por escribirle, el motivo, lo que le pides, y que quedas a sus órdenes.'}${esLargoEf ? ' Con esta extensión puede partirse en DOS; nunca tres.' : ''}
+- UN PÁRRAFO NO ES UNA ORACIÓN. Lo de arriba es sobre la maqueta, no sobre la puntuación: dentro van varias frases y entre ellas va PUNTO. Un mensaje cosido entero con comas y gerundios encadenados (quedando, encargándole, comentándole) es una sola oración disfrazada de párrafo, y se lee peor que dos bloques.
 - Las partes del recorrido del ENCARGO son el ORDEN de las ideas, no bloques separados: van seguidas dentro del mismo párrafo.
 - ${esCorto ? 'De dos a tres frases' : esLargoEf ? 'De seis a ocho frases' : 'De cuatro a cinco frases'}, y ninguna que encadene tres ideas seguidas: cuando una frase explica y además pide y además argumenta, deja de sonar a recado.
 - Un mensaje maquetado en bloques se lee como circular. El gestor escribe desde su teléfono entre una casa y la siguiente, no redacta un comunicado.
@@ -3091,7 +3614,7 @@ ${esDocumento ? '' : '\n'+CIERRE_AMARRADO_IA+'\n'}${(!esDocumento && etapaObj.no
 [ASÍ SUENA] Un mensaje TERMINADO de otro cliente, resuelto en esta misma situación. Fíjate en la voz, en el ritmo y en el tipo de cierre. NO copies su arranque, su orden ni su longitud: el tuyo tiene que sonar a otra persona escribiendo el mismo día. Lo único entre corchetes son huecos de datos; el resto es prosa terminada, y así debe salir la tuya. El nombre y las cifras del ejemplo NO son de tu cliente.
 ${ejemplo}${gastado ? '\n\n'+gastado : ''}
 
-${esDocumento ? '' : '[ASÍ NO] Un mensaje que esta misma app produjo y que NO sirve. Está bien formado y aun así lo escribió una máquina:\n' + CONTRAEJEMPLO_V2_IA + '\n\n'}[SALIDA] Solo el texto final que leerá el cliente. Sin introducciones, sin notas, sin markdown, sin comillas envolviendo el texto.`;
+${esDocumento ? '' : '[ASÍ NO] Un mensaje que esta misma app produjo y que NO sirve. Está bien formado y aun así lo escribió una máquina:\n' + contraejemploIA(esSilencio) + '\n\n'}[SALIDA] Solo el texto final que leerá el cliente. Sin introducciones, sin notas, sin markdown, sin comillas envolviendo el texto.`;
 
   auditarInterpolacionIA('construirSystemPromptV2IA', _prompt, {
     bloqueConsecuencias, bloqueAvance: esCorto ? '' : bloqueAvance,

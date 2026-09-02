@@ -65,7 +65,13 @@ const CAMPOS = [
   // existe en la pantalla nativa, así que estos campos viven en el
   // almacén y de ahí los lee campoTexto(). Es el camino que ya se
   // abrió para `dir-cuenta`.
-  'ia-ref-tel', 'ia-ref-nombre',
+  //
+  // v327: 'ia-ref-contexto' entra por lo mismo. Faltó al añadirlo y lo
+  // cazó herramientas/conexiones-mensaje.py: _msgSet escribía en un id
+  // que no tiene input y que este módulo no vigilaba, o sea que lo
+  // tecleado se perdía en el camino sin que nada fallara. Es el fallo
+  // de `dir-cuenta` otra vez, y la lista es la única puerta.
+  'ia-ref-tel', 'ia-ref-nombre', 'ia-ref-contexto',
   // mensajes directos (ámbito fijo)
   'dir-nombre', 'dir-telefono', 'dir-cuenta', 'dir-monto', 'dir-dias', 'dir-detalle',
   // La oferta autorizada del PAX. Ámbito 'suelto' como el resto de los

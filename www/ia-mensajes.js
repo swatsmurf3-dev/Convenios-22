@@ -153,7 +153,7 @@ import {
   construirSystemPromptV2IA, construirBloqueAcuerdoIA,
   _sitInstr, ESQUELETOS_V2_IA, PERFILES_V2_IA,
   resolverSituacionV2, extensionDeV2, SIN_CONSECUENCIAS_V2, dentroDeHorarioIA,
-  construirBloqueContextoIA, configGeneracionIA,
+  construirBloqueContextoIA, configGeneracionIA, leerNotaRecadoIA,
   LIMITES_V2_IA, FORMULAS_PROHIBIDAS_V2_IA, CONTRAEJEMPLO_V2_IA,
   construirSystemPromptSmsIA,
   cifraPermitidaIA
@@ -188,6 +188,19 @@ function _iaRefTel(){
 }
 function _iaRefNombre(){
   return campoTexto('ia-ref-nombre').trim();
+}
+/**
+ * Los detalles del recado (v327). Tercer campo de la referencia y misma
+ * puerta única que los otros dos: lo leen el prompt del teléfono, el
+ * cuerpo que va al servidor y la validación de la pantalla.
+ *
+ * OJO: NO es `_iaContexto`. Aquél está escrito para el deudor y en un
+ * recado entra mudo a propósito (ver construirPromptRecadoRefIA). Éste
+ * habla de la referencia y sí cambia el mensaje — por eso son dos
+ * campos y no uno con dos usos.
+ */
+function _iaRefContexto(){
+  return campoTexto('ia-ref-contexto').trim();
 }
 
 /**
@@ -378,6 +391,11 @@ function resetPanelIA(){
   // hoja nativa arma el campo leyendo el DOM (_msgVal('ia-oferta')) y
   // dejar uno de los dos puesto reintroduce el arrastre por el otro lado.
   _iaOferta=''; const ofr=document.getElementById('ia-oferta'); if(ofr) ofr.value='';
+  // v327: los detalles del recado son de ESTA referencia y de este
+  // cliente. Sin limpiarlos, el siguiente recado sale escrito como si
+  // aquella persona ya te hubiera contestado — o peor, se frena por un
+  // «pidió que no le escriba» que era de otra.
+  campoEscribir('ia-ref-contexto','');
   _iaExtension='normal'; renderExtensionChips();
   _iaSolucion='auto'; renderSolucionChips();
   // ── LA RELACIÓN TAMBIÉN ES POR CLIENTE (v325) ─────────────────────
@@ -759,7 +777,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 2-sep · v325 · el recado va a la referencia';
+const BUILD_IA = 'build 2-sep · v328 · nota de silencio: manda sobre la disculpa';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -1181,8 +1199,28 @@ window.generarMensajeIA = async function(){
     ? (_iaRefTel().length===10 ? 'tel:'+_iaRefTel() : '')
     : claveHistorialIA(window._wk);
   const bloqueMisMensajes = _claveRecado ? obtenerBloqueMisMensajesIA(_claveRecado) : '';
-  const palancasGastadas = leerPalancasGastadasIA(window._wk);
-  const bloqueVariedadF = bloqueVariedadIA('ficha');
+  // ── EL RECADO ROTA EN SU PROPIO CAJÓN, Y ES GLOBAL (v327) ────────
+  // `window._wk` es la clave del CLIENTE. Para el recado eso está mal
+  // por los dos lados: lee ángulos gastados del deudor —que no son de
+  // este pool y nunca casan, o sea filtro muerto— y guarda los del
+  // recado encima de los del deudor.
+  //
+  // Y va sin clave de persona A PROPÓSITO. Lo que se reportó desde la
+  // calle no es que el mismo recado salga igual dos veces: es que los
+  // recados a personas DISTINTAS salen iguales entre sí. Una memoria
+  // por referencia no arregla eso; una sola bolsa para todos los
+  // recados, sí.
+  const _claveVarRecado = 'recado';
+  const palancasGastadas = leerPalancasGastadasIA(
+    _iaEsRecado() ? _claveVarRecado : window._wk);
+  // ── ESPACIO PROPIO PARA EL RECADO (v326) ─────────────────────────
+  // 'ficha' guarda las aperturas de los mensajes al DEUDOR. Un recado
+  // no puede leer de ahí —abre de otra manera y por otro motivo, así
+  // que esas fórmulas no le dicen nada— ni escribir ahí, que fue por
+  // lo que en v325 se apagó su registro del todo. Lo que faltaba no era
+  // apagarlo: era darle su propio cajón. La función ya lo admite, el
+  // primer parámetro ES el espacio.
+  const bloqueVariedadF = bloqueVariedadIA(_iaEsRecado() ? 'recado' : 'ficha');
   // ── SE CALCULABAN Y SE TIRABAN ───────────────────────────────────
   // semillaVariabilidad, bloqueFewShot, bloquePerfil, bloqueArgumentos y
   // los dos estilos se armaban aqui y NO se pasaban: construirSystemPromptV2IA
@@ -1210,6 +1248,7 @@ window.generarMensajeIA = async function(){
   // prohibiciones encima.
   const _esRecado = _iaEsRecado();
   const _refNombre = _iaRefNombre();
+  const _refContexto = _esRecado ? _iaRefContexto() : '';
   const bloqueDatos = _esRecado
     ? construirBloqueDatosRecadoIA(c, firmaTelLinea, nombreGestor, _refNombre)
     : construirBloqueDatosIA(c, cuotaNum, saldoNum, telefono, nombreGestor, incluirMontoEfectivo, semanasEfectivas);
@@ -1238,13 +1277,20 @@ window.generarMensajeIA = async function(){
     // constructor lo ignora en cualquier otro camino y así no hay una
     // segunda condición que se pueda quedar atrás.
     nombreRef:_refNombre,
+    // v327: los detalles del recado. Se manda el TEXTO CRUDO y lo
+    // clasifica el constructor, que es el mismo módulo que corre en el
+    // servidor: así el teléfono y Netlify sacan las mismas señales de
+    // la misma nota. Clasificar aquí y mandar el resultado sería la
+    // segunda copia de la regla esperando a desincronizarse.
+    notaRecado:_refContexto,
     sinCuenta:!String(c.numCliente||'').trim()
   });
 
   // Se guardan JUSTO después de armar, no al recibir la respuesta: si el
   // gestor cancela o el modelo falla, esas palancas ya se le enseñaron al
   // cliente en el intento y conviene que roten igual.
-  guardarPalancasGastadasIA(window._wk, construirSystemPromptV2IA.ultimasPalancas || []);
+  guardarPalancasGastadasIA(_esRecado ? _claveVarRecado : window._wk,
+                            construirSystemPromptV2IA.ultimasPalancas || []);
 
   const userPrompt = bloqueDatos;
   console.log('[ConvAU IA] situacion='+_iaEtapa+' presion='+_iaTono+' objetivo='+_iaObjetivo+' incluirMonto=', _iaIncluirMonto, 'efectivo=', incluirMontoEfectivo, 'saldo=', saldoNum, 'semanas=', semanasEfectivas); console.log('[ConvAU IA] systemPrompt:\n'+systemPrompt); console.log('[ConvAU IA] userPrompt:\n'+userPrompt); // diagnóstico: ver EXACTAMENTE qué se envió
@@ -1294,6 +1340,10 @@ window.generarMensajeIA = async function(){
             // así que corregiría el mensaje contra unas instrucciones y
             // se habría escrito con otras.
             nombreRef:_refNombre,
+            // EL SERVIDOR ES EL CAMINO NORMAL. Sin esta línea el campo
+            // nuevo solo haría algo cuando fallara la red, que es la
+            // forma más cara que hay de que una función parezca rota.
+            notaRecado:_refContexto,
             lineas: (lineasCustom>0?lineasCustom:0),
             incluirMonto: incluirMontoEfectivo,
             montoManual, atraso: semanasEfectivas,
@@ -1326,7 +1376,8 @@ window.generarMensajeIA = async function(){
         // El servidor es el camino normal. Si solo guardara las palancas el
         // respaldo del teléfono, la rotación no tendría memoria en
         // producción — justo el fallo que esto corrige.
-        if(Array.isArray(js.palancas)) guardarPalancasGastadasIA(window._wk, js.palancas);
+        if(Array.isArray(js.palancas))
+          guardarPalancasGastadasIA(_esRecado ? _claveVarRecado : window._wk, js.palancas);
       }
       else if(js && js.gemini && js.gemini.error) lastErr = js.gemini.error;
       else if(js && js.error) lastErr = js.error;
@@ -1367,14 +1418,19 @@ window.generarMensajeIA = async function(){
     if(data.candidates?.[0]?.finishReason==='MAX_TOKENS'){
       window._iaAvisar('⚠️ El mensaje se cortó por límite de tokens. Revísalo y complétalo antes de enviar, o genera de nuevo con una extensión más corta.');
     }
-    // ── EL RECADO NO ES UN MENSAJE DE ESTE CLIENTE (v325) ─────────
-    // guardarPrevMsgIA alimenta el bloque de "no repitas lo de la vez
-    // pasada" del deudor, y variedadRegistrarIA la memoria global de
-    // aperturas. Un recado en cualquiera de las dos ensucia mensajes
-    // que van a otra persona con frases que solo tienen sentido para
-    // un tercero — y el recado, que es fijo por diseño, no tiene
-    // variedad que administrar.
-    if(!_esRecado){
+    // ── CADA MENSAJE ALIMENTA SU PROPIA MEMORIA (v326) ────────────
+    // guardarPrevMsgIA alimenta el "no repitas lo de la vez pasada" del
+    // deudor: ahí un recado no pinta nada y sigue fuera. Pero la
+    // memoria de aperturas SÍ le hace falta —es lo que evita que dos
+    // recados seguidos a personas distintas abran igual—, solo que en
+    // su propio cajón.
+    //
+    // En v325 esto se apagó entero, y fue media corrección: sacarlo de
+    // 'ficha' era lo correcto, dejarlo sin espacio propio fue quitarle
+    // la única memoria que podía tener.
+    if(_esRecado){
+      variedadRegistrarIA('recado', texto);
+    } else {
       guardarPrevMsgIA(window._wk, _iaEtapa, texto); // memoria anti-repetición por cliente+etapa
       variedadRegistrarIA('ficha', texto); // memoria GLOBAL de aperturas/cierres (entre clientes)
     }
@@ -1412,7 +1468,7 @@ window.generarMensajeIA = async function(){
     texto = _rev.texto;
     const gr = _rev.gr;
     const dbgEl=document.getElementById('ia-debug-linea');
-    if(dbgEl) dbgEl.textContent = `${BUILD_IA} · ${viaServidor?'servidor':'teléfono'} · ${String(modeloUsado||'?').replace('gemini-','').replace('-preview','')}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª vuelta sin éxito'):''} · ${_iaEtapa}/${_arb.objetivoEf}${_arb.objetivoEf!==_iaObjetivo?'*':''}/${_arb.presionEf}${_arb.presionEf!==_iaTono?'*':''} · ext: ${lineasCustom>0?(lineasCustom+' lineas'):(_arb.extensionEf+(_arb.extensionEf!==_iaExtension?'*':''))}${esLargoFicha?' (largo)':''} · checkbox monto: ${_iaIncluirMonto?'✓':'✗'} · manual leído: ${montoManual>0?'$'+montoManual:'—'} · semanas: ${semanasEfectivas>0?semanasEfectivas:'—'} · enviado al modelo: ${incluirMontoEfectivo?'monto $'+saldoNum:'SIN monto'} · ${gr.resumen}`;
+    if(dbgEl) dbgEl.textContent = `${BUILD_IA} · ${viaServidor?'servidor':'teléfono'} · ${String(modeloUsado||'?').replace('gemini-','').replace('-preview','')}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª vuelta sin éxito'):''} · ${_iaEtapa}/${_arb.objetivoEf}${_arb.objetivoEf!==_iaObjetivo?'*':''}/${_arb.presionEf}${_arb.presionEf!==_iaTono?'*':''} · ext: ${lineasCustom>0?(lineasCustom+' lineas'):(_arb.extensionEf+(_arb.extensionEf!==_iaExtension?'*':''))}${esLargoFicha?' (largo)':''} · checkbox monto: ${_iaIncluirMonto?'✓':'✗'} · manual leído: ${montoManual>0?'$'+montoManual:'—'} · semanas: ${semanasEfectivas>0?semanasEfectivas:'—'} · enviado al modelo: ${incluirMontoEfectivo?'monto $'+saldoNum:'SIN monto'} · ${gr.resumen}${_esRecado?(' · recado: '+(leerNotaRecadoIA(_refContexto).senales.join('+')||(_refContexto?'nota SIN señal reconocida':'sin nota'))):''}`;
     document.getElementById('ia-preview').value=texto;
     document.getElementById('ia-resultado').style.display='block';
     document.getElementById('ia-guardar-msg').textContent='';
@@ -1511,6 +1567,12 @@ window.ETAPAS_IA_LABEL = ETAPAS_IA_LABEL;
 window.dentroDeHorarioIA = dentroDeHorarioIA;
 // Directos las usa con clave por teléfono. Van por window y no por import
 // porque el almacén vive junto al historial, que es de este archivo.
+window._iaRefContexto = _iaRefContexto;
+// La pantalla lo necesita para frenar el recado cuando la nota dice que
+// esa persona pidió que no le escriban. La pregunta se exporta, no la
+// lista de patrones: una segunda copia de la regla en index.html sería
+// la que se queda atrás.
+window.leerNotaRecadoIA = leerNotaRecadoIA;
 window.leerPalancasGastadasIA = leerPalancasGastadasIA;
 window.guardarPalancasGastadasIA = guardarPalancasGastadasIA;
 window.TONOS_IA_LABEL_LEGACY = TONOS_IA_LABEL_LEGACY;
