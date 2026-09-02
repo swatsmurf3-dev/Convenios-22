@@ -66,3 +66,31 @@ N.APERTURAS_ESTILO_IA.forEach((a, i) => {
 const huerfanas = PIDE.filter(q => !pool.includes(q));
 console.log(`\n  ${huerfanas.length} de ${PIDE.length} aperturas piden un arranque que el pool no enseña.`);
 console.log(`  Sorteadas con igual peso: ${Math.round(huerfanas.length/PIDE.length*100)}% de los mensajes.\n`);
+
+// ── EL CAMINO DE TRATO PREVIO (v330) ─────────────────────────────────
+// El clasificador de arriba mira los primeros 60 caracteres y solo
+// distingue QUE abre el mensaje. Aqui hace falta una pregunta mas fina,
+// porque las cinco aperturas de trato previo piden saludo IGUAL que las
+// otras siete: lo que cambia es si la presentacion se come la primera
+// frase entera o va colgada de la frase que ya trae el asunto.
+//
+// Es justo lo que la v329 no midio: quito la disculpa de los ejemplos y
+// dejo la forma, asi que el pool seguia enseñando una presentacion.
+const SOLO_PRESENTA = /^[^,]+,\s*(soy|le escribe|mi nombre es|le habla)\b[^.?!]*[.?!]?$/i;
+const primeraFrase = e => limpiar(e).split(/(?<=[.?!])\s/)[0];
+
+console.log('== EL CAMINO DE TRATO PREVIO ==\n');
+console.log(`  ${(N.APERTURAS_ESTILO_PREVIO || []).length} aperturas propias, todas piden que la primera frase`);
+console.log(`  traiga el asunto y la identificacion colgada de ella.\n`);
+for (const k of ['previo', 'previoMonto', 'previoSeg', 'previoSegMonto']) {
+  const p = [...N.poolEjemplosIA(k, false), ...N.poolEjemplosIA(k, true)];
+  const solo = p.filter(e => SOLO_PRESENTA.test(primeraFrase(e))).length;
+  console.log(`  ${solo ? 'X  ' : 'OK '} ${k.padEnd(15)} ${solo}/${p.length} lo desmienten abriendo con la presentacion sola`);
+}
+console.log('\n  Control — a quien NO te conoce si te presentas de entrada:');
+for (const k of ['visita', 'seguimiento']) {
+  const p = [...N.poolEjemplosIA(k, false), ...N.poolEjemplosIA(k, true)];
+  const solo = p.filter(e => SOLO_PRESENTA.test(primeraFrase(e))).length;
+  console.log(`  ${solo ? 'OK ' : 'X  '} ${k.padEnd(15)} ${solo}/${p.length} abren presentandose (aqui debe ser alto)`);
+}
+console.log('');

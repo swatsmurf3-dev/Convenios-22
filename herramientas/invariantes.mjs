@@ -655,6 +655,86 @@ console.log('\n── O · con nota de trato previo, ninguna orden de primer con
                 ' · ejemplos envueltos: ' + sucios + '/40');
   }
 
+  // ── LO QUE ESTA SECCIÓN NO MEDÍA (v330) ──────────────────────────
+  // La v329 quitó la disculpa y el «quedo a sus órdenes» de los cuatro
+  // pools —y se midió, 0/40— pero les dejó la FORMA: saludo, coma,
+  // identificación entera, punto. Es decir, la primera frase seguía
+  // siendo una presentación. El contador de arriba pasaba en verde y el
+  // mensaje del 2-sep a las 3:17 seguía arrancando como un primero.
+  //
+  // Se mide sobre el TEXTO de los pools, no sobre un sorteo: aquí no
+  // hay azar que promediar y así falla en el sitio donde se corrige.
+  //
+  // EL CONTROL VA JUNTO Y NO ES DECORATIVO: 'visita' y 'seguimiento'
+  // SÍ deben abrir presentándose —a quien no te conoce te presentas— y
+  // si algún día salen en cero es que este detector dejó de detectar,
+  // no que se arregló algo.
+  console.log('  ── la forma de la apertura, no solo la disculpa ──');
+  {
+    const SOLO_PRESENTA = /^[^,]+,\s*(soy|le escribe|mi nombre es|le habla)\b[^.?!]*[.?!]?$/i;
+    const primeraFrase = e => String(e).replace(/^"|"$/g, '').split(/(?<=[.?!])\s/)[0];
+    const cuentaPool = k => {
+      const todos = [...N.poolEjemplosIA(k, false), ...N.poolEjemplosIA(k, true)];
+      return { malos: todos.filter(e => SOLO_PRESENTA.test(primeraFrase(e))).length, total: todos.length };
+    };
+    for (const k of ['previo', 'previoMonto', 'previoSeg', 'previoSegMonto']) {
+      const r = cuentaPool(k); n++;
+      if (r.malos) mal('previo/' + k, r.malos + '/' + r.total + ' ejemplos abren con la presentación ocupando la primera frase entera');
+      console.log('  ' + (r.malos ? '✗' : '✓') + ' ' + k.padEnd(22) + ' ' + r.malos + '/' + r.total + ' con la apertura ocupada por la presentación');
+    }
+    for (const k of ['visita', 'seguimiento']) {
+      const r = cuentaPool(k); n++;
+      if (!r.malos) mal('control/' + k, 'los ejemplos de primer contacto ya no abren presentándose — el detector se quedó atrás');
+      console.log('  ' + (r.malos ? '✓' : '✗') + ' control ' + k.padEnd(14) + ' ' + r.malos + '/' + r.total + ' (aquí SÍ debe ser alto)');
+    }
+    // Y el recorrido, que es lo que el modelo obedece: ninguno de los
+    // once esqueletos de trato previo puede empezar por la presentación,
+    // y los de primer contacto tienen que seguir empezando por ella.
+    const ARRANCA_PRESENTANDO = /^\s*saludo e identificaci[óo]n\b/i;
+    const previos = [...N.ESQUELETOS_PREVIO_CORTOS_V2_IA, ...N.ESQUELETOS_PREVIO_V2_IA, ...N.ESQUELETOS_PREVIO_LARGOS_V2_IA];
+    const malEsq = previos.filter(e => ARRANCA_PRESENTANDO.test(e)).length; n++;
+    if (malEsq) mal('previo/esqueletos', malEsq + ' recorridos de trato previo empiezan por saludo e identificación');
+    const identEnTodos = previos.every(e => /identificaci[óo]n/i.test(e)); n++;
+    if (!identEnTodos) mal('previo/esqueletos', 'algún recorrido de trato previo se quedó sin identificación — la exige la [LEY]');
+    console.log('  ' + (malEsq || !identEnTodos ? '✗' : '✓') + ' ' + 'esqueletos previo'.padEnd(22) +
+                ' ' + previos.length + ' recorridos · ' + malEsq + ' abren presentando · identificación en todos: ' + (identEnTodos ? 'sí' : 'NO'));
+    // Y las cinco aperturas propias existen y ninguna dicta una frase.
+    const ap = N.APERTURAS_ESTILO_PREVIO || []; n++;
+    if (ap.length < 4) mal('previo/aperturas', 'el pool de aperturas de trato previo tiene ' + ap.length + ': por debajo de 4 el sorteo es adorno');
+    const dictadas = ap.filter(a => /[«"“][^»"”]{12,}[»"”]/.test(a)).length; n++;
+    if (dictadas) mal('previo/aperturas', dictadas + ' aperturas traen una frase entre comillas lista para copiar');
+    console.log('  ' + (ap.length < 4 || dictadas ? '✗' : '✓') + ' ' + 'aperturas previo'.padEnd(22) +
+                ' ' + ap.length + ' entradas · frases dictadas: ' + dictadas);
+
+    // ── Y LA CUENTA QUE DIAGNOSTICÓ ESTO ─────────────────────────────
+    // No se caza leyendo el prompt: se caza contando cuántas de sus
+    // órdenes ponen la presentación DELANTE del asunto. Con la nota
+    // puesta tienen que ser cero; sin ella, más de una — si baja a cero
+    // en las dos columnas es que esta lista se quedó atrás.
+    //
+    // La cuarta, `saludo, quién eres`, es la que sobrevivió a la v329:
+    // aquella rama quitó la disculpa y dejó el orden.
+    const RX_PRESENTA_1o = /saludo e identificaci[óo]n|de ah[íi] a la identificaci[óo]n|la identificaci[óo]n cae inmediatamente|saludo, qui[ée]n eres/i;
+    const cuentaOrdenes = (nota, ext) => {
+      const p = A.armarCobranza({ cliente: CON_CUENTA,
+        opciones: { variante:'ficha', etapa:'seguimiento', objetivo:'hoy', tono:'suave',
+                    solucion:'abono', relacion:'deudor', incluirMonto:true, montoManual:2056,
+                    atraso:3, perfil:'regular', extension:ext, nombreGestor:'Ubaldo',
+                    firmaTel:'8341600611', telefono:'8341600611', contexto:nota },
+        memoria: {} }).systemPrompt;
+      return p.split('\n').filter(l => RX_PRESENTA_1o.test(l)).length;
+    };
+    for (const ext of ['corto', 'normal', 'detallado']) {
+      let con = 0, sin = 0;
+      for (let i = 0; i < 25; i++) { con += cuentaOrdenes(NOTA, ext); sin += cuentaOrdenes('', ext); }
+      n += 50;
+      if (con) mal('previo/orden/' + ext, (con / 25).toFixed(2) + ' órdenes por prompt siguen poniendo la presentación delante del asunto');
+      if (!sin) mal('control/orden/' + ext, 'sin nota tampoco queda ninguna — el detector se quedó atrás');
+      console.log('  ' + (con || !sin ? '✗' : '✓') + ' ' + ('orden de ideas/' + ext).padEnd(22) +
+                  ' sin nota: ' + (sin / 25).toFixed(2) + ' · con nota: ' + (con / 25).toFixed(2) + ' órdenes por prompt');
+    }
+  }
+
   // ── LO QUE ESTA SECCIÓN NO MEDÍA (v329) ──────────────────────────
   // La v328 probaba con UNA nota, y una que casaba. Al día siguiente
   // llegó «Pidió que pasar hoy por la tarde a su casa Pero no me a
