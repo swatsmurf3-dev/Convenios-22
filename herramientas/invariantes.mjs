@@ -232,6 +232,8 @@ for (const [grupo, ej] of TODOS) {
   // tiene que probarse ANTES que la rama sin cifra.
   //
   // ── v328 · Y LOS DOS POOLS DE SILENCIO SE NOMBRAN A MANO ──────────
+  // v329: los pools de silencio se renombraron a 'previo*' cuando la
+  // bandera se partió en dos. La escalera se actualiza con ellos.
   // 'silencioMonto' NO casa con la primera rama y 'silencio' no casa con
   // ninguna, así que los dos caían al `true` del final: los seis que
   // existen justo para no llevar cifra se validaban exigiéndosela. Es
@@ -239,9 +241,9 @@ for (const [grupo, ej] of TODOS) {
   // líneas más arriba —un literal que hay que acordarse de cambiar— y
   // volvió a pasar por la puerta de al lado. Se nombran, en vez de
   // confiar en que el nombre del pool case por accidente.
-  const llevaCifra = /visitaMonto|seguimientoMonto|silencioMonto/.test(grupo) ? true
-                   : /visita|seguimiento|sinmonto|silencio/.test(grupo)       ? false
-                   :                                                            true;
+  const llevaCifra = /visitaMonto|seguimientoMonto|previoMonto|previoSegMonto/.test(grupo) ? true
+                   : /visita|seguimiento|sinmonto|previo/.test(grupo)                       ? false
+                   :                                                                          true;
   const r = G.validarSalidaIA(limpiarEj(ej), { contexto:'mensajes',
     permitirCifras: llevaCifra, cifrasEsperadas: llevaCifra ? [2056, 3] : [] });
   const f = (r.resultados || []).filter(x => !x.pasa);
@@ -593,7 +595,7 @@ console.log('     (5 formas del nombre: ausente, simple, con apellidos, renglón
 // Es la trampa de siempre de este archivo —dos órdenes obligatorias
 // sobre lo mismo y nada que diga cuál manda— y no se caza leyendo: se
 // caza contando. Aquí se cuenta.
-console.log('\n── O · con nota de silencio, ninguna orden de primer contacto ──');
+console.log('\n── O · con nota de trato previo, ninguna orden de primer contacto ──');
 {
   // Las cinco órdenes, por su texto. Si alguien reescribe una de estas
   // líneas y esta lista se queda atrás, el contador baja a cero solo y
@@ -611,7 +613,10 @@ console.log('\n── O · con nota de silencio, ninguna orden de primer contact
   // primer contacto y 0 de 24 de silencio. La fórmula de disculpa
   // siempre empieza por una de esas dos raíces; lo demás son falsos.
   const RX_EJ_ENVOLTORIO = /\b(disculp|perdon)/i;
-  const NOTA = 'No me contesto el mensaje de ayer';
+  // LA NOTA DE PRUEBA ES LA QUE REVENTÓ, no una que ya se sabe que casa:
+  // prueba trato previo SIN ser silencio, que es el caso que la v328 no
+  // cubría. Si algún día vuelve a fallar, falla aquí primero.
+  const NOTA = 'Pidió que pasar hoy por la tarde a su casa Pero no me a confirmado';
 
   const cuenta = (nota, opc) => {
     const p = A.armarCobranza({ cliente: CON_CUENTA,
@@ -626,28 +631,83 @@ console.log('\n── O · con nota de silencio, ninguna orden de primer contact
              ejemploEnvuelto: !!(ej && RX_EJ_ENVOLTORIO.test(ej[1])) };
   };
 
-  for (const ext of ['corto','normal','detallado']) {
+  for (const [ext, etapa] of [['corto','visita'],['normal','visita'],['detallado','visita'],
+                              ['corto','seguimiento'],['normal','seguimiento'],['detallado','seguimiento']]) {
     // Control: SIN nota el prompt tiene que seguir pidiendo el envoltorio.
-    const sin = cuenta('', { extension: ext });
-    if (!sin.ordenes) mal('silencio/' + ext, 'sin nota ya no queda ninguna orden de disculparse — el detector se quedó atrás');
+    const sin = cuenta('', { extension: ext, etapa });
+    if (!sin.ordenes) mal('previo/' + etapa + '/' + ext, 'sin nota ya no queda ninguna orden de disculparse — el detector se quedó atrás');
     n++;
 
     // Y CON nota no puede quedar ninguna, en ninguna de las tres bandas.
-    const con = cuenta(NOTA, { extension: ext });
-    if (con.ordenes) mal('silencio/' + ext, con.ordenes + ' orden(es) de primer contacto sobreviven a la nota');
+    const con = cuenta(NOTA, { extension: ext, etapa });
+    if (con.ordenes) mal('previo/' + etapa + '/' + ext, con.ordenes + ' orden(es) de primer contacto sobreviven a la nota');
     n++;
 
     // Los ejemplos son lo que más pesa: si enseñan el envoltorio, da
     // igual lo que digan las instrucciones. Se sortean, así que se mide
     // sobre 40 tiradas y no sobre una.
     let sucios = 0;
-    for (let i = 0; i < 40; i++) if (cuenta(NOTA, { extension: ext }).ejemploEnvuelto) sucios++;
-    if (sucios) mal('silencio/' + ext, sucios + '/40 ejemplos sorteados abren con la disculpa de primer contacto');
+    for (let i = 0; i < 40; i++) if (cuenta(NOTA, { extension: ext, etapa }).ejemploEnvuelto) sucios++;
+    if (sucios) mal('previo/' + etapa + '/' + ext, sucios + '/40 ejemplos sorteados abren con la disculpa de primer contacto');
     n += 40;
-    console.log('  ' + (con.ordenes ? '✗' : '✓') + ' ' + ext.padEnd(10) +
+    console.log('  ' + (con.ordenes ? '✗' : '✓') + ' ' + (etapa + '/' + ext).padEnd(22) +
                 ' sin nota: ' + sin.ordenes + ' órdenes · con nota: ' + con.ordenes +
                 ' · ejemplos envueltos: ' + sucios + '/40');
   }
+
+  // ── LO QUE ESTA SECCIÓN NO MEDÍA (v329) ──────────────────────────
+  // La v328 probaba con UNA nota, y una que casaba. Al día siguiente
+  // llegó «Pidió que pasar hoy por la tarde a su casa Pero no me a
+  // confirmado» y no casó ninguna: ni por el verbo —«confirmar» no
+  // estaba en la lista— ni por la hache que se cae al teclear de pie.
+  // Toda la sección pasaba en verde con el detector ciego.
+  //
+  // Se mide el DETECTOR contra notas reales, no solo el cableado contra
+  // una nota escogida. Y con controles de primer contacto de verdad: un
+  // detector que dice que sí a todo apaga la disculpa en el mensaje a
+  // alguien que nunca ha oído de ti.
+  console.log('  ── el detector, contra notas de campo ──');
+  const NOTAS = [
+    // Silencio: escribiste y no hubo nada.
+    ['silencio', 'no me a contestado'],
+    ['silencio', 'no me ha contestado'],
+    ['silencio', 'no contesta'],
+    ['silencio', 'en visto'],
+    ['silencio', 'sin respuesta'],
+    ['silencio', 'ni sus luces'],
+    ['silencio', 'ayer le escribi y nada'],
+    ['silencio', 'lleva 3 sin abrir'],
+    // Trato previo que NO es silencio: leyó, habló, y no cerró.
+    ['previo', 'Pidió que pasar hoy por la tarde a su casa Pero no me a confirmado'],
+    ['previo', 'no me confirmo'],
+    ['previo', 'quedo de avisarme y no lo hizo'],
+    ['previo', 'quedo de pagar el viernes y no paso'],
+    ['previo', 'dijo que pasaba al banco y no fue'],
+    ['previo', 'no me marco como quedamos'],
+    ['previo', 'me pidio que le hablara el lunes'],
+    ['previo', 'prometio pagar el sabado'],
+    ['previo', 'ya le escribi la semana pasada'],
+    // Primer contacto de verdad. Si alguna de éstas se cuela, el mensaje
+    // a alguien que nunca ha sabido de ti sale sin disculpa y sin número
+    // de cuenta.
+    ['ninguno', 'cobra los viernes'],
+    ['ninguno', 'vive atras de la tienda'],
+    ['ninguno', 'el cliente contesta que va a pagar'],
+    ['ninguno', 'nuevo, nunca lo he visitado'],
+  ];
+  let malDet = 0;
+  for (const [esperado, nota] of NOTAS) {
+    const s = N.notaDiceSilencioIA(nota);
+    const p = N.notaDiceTratoPrevioIA(nota);
+    const dio = s ? 'silencio' : p ? 'previo' : 'ninguno';
+    // Todo silencio TIENE que ser trato previo: son bandera y
+    // subconjunto, y si se separan el envoltorio se queda puesto en el
+    // caso para el que se hizo todo esto.
+    if (s && !p) { mal('detector', 'silencio sin trato previo: ' + nota); malDet++; }
+    if (dio !== esperado) { mal('detector', 'esperaba ' + esperado + ' y dio ' + dio + ': ' + nota); malDet++; }
+    n++;
+  }
+  if (!malDet) console.log('  ✓ ' + NOTAS.length + ' notas de campo clasificadas bien (silencio · previo · primer contacto)');
 
   // La notificación formal NO se toca: no saluda ni se disculpa, así que
   // no tiene envoltorio que quitarle, y su forma es obligatoria por otro

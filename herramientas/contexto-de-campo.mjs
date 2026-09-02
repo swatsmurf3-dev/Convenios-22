@@ -31,7 +31,16 @@ import { construirBloqueContextoIA, vetoTercerosV2,
 let problemas = 0;
 const marca = (ok, txt) => { if (!ok) problemas++; console.log((ok ? '  ✓ ' : '  ✗ ') + txt); };
 
-const MARCA_SILENCIO = 'YA LE ESCRIBISTE Y NO CONTESTÓ';
+// ── DOS MARCAS, PORQUE AHORA SON DOS BLOQUES (v329) ─────────────────
+// La bandera se partió: TRATO PREVIO enciende el bloque (y con él la
+// retirada del envoltorio de presentación) y SILENCIO añade encima sus
+// cinco líneas. Buscar una sola cabecera daba 19 falsos rojos.
+//
+// Y no se buscan por la CABECERA, que es lo que se quedó atrás cuando el
+// bloque se renombró: se buscan por una línea que solo existe en cada
+// rama. Es la misma lección que la lista blanca de auditar-prompts.
+const MARCA_PREVIO   = 'NO SE LO CUENTES DE VUELTA';
+const MARCA_SILENCIO = 'DA POR HECHO QUE NO LEYÓ LOS ANTERIORES';
 
 // Como lo teclea un gestor de pie en la calle: sin acentos, abreviado,
 // a medias. Ninguna de estas esta redactada para pasar la prueba.
@@ -68,12 +77,40 @@ const HABLO = [
 ];
 
 console.log('\n── A · se enciende con la familia del silencio ──');
-for (const n of SILENCIO)
-  marca(construirBloqueContextoIA(n).includes(MARCA_SILENCIO), n);
+for (const n of SILENCIO) {
+  const b = construirBloqueContextoIA(n);
+  // Todo silencio es trato previo. Si se separan, el envoltorio de
+  // presentación se queda puesto justo en el caso para el que se hizo.
+  marca(b.includes(MARCA_SILENCIO) && b.includes(MARCA_PREVIO), n);
+}
 
-console.log('\n── B · y NO se enciende cuando la persona sí habló ──');
+console.log('\n── B · y NO lleva el trato del silencio cuando la persona sí habló ──');
 for (const n of HABLO)
   marca(!construirBloqueContextoIA(n).includes(MARCA_SILENCIO), n);
+
+// ── B2 · PERO SÍ EL DE TRATO PREVIO (v329) ─────────────────────────
+// Quien te contestó, te pidió algo o quedó de hacerlo NO es silencio —
+// eso ya lo mide B— pero tampoco es un primer contacto, y escribirle
+// como si lo fuera es el fallo del 2-sep. Aquí se mide la otra mitad.
+console.log('\n── B2 · las notas de trato previo sí retiran la presentación ──');
+const PREVIO_NO_SILENCIO = [
+  'Pidió que pasar hoy por la tarde a su casa Pero no me a confirmado',
+  'quedo de avisarme y no lo hizo',
+  'me pidio que le hablara el lunes',
+  'dijo que pasaba al banco y no fue',
+  'prometio pagar el sabado',
+  'no me marco como quedamos',
+];
+for (const n of PREVIO_NO_SILENCIO) {
+  const b = construirBloqueContextoIA(n);
+  marca(b.includes(MARCA_PREVIO) && !b.includes(MARCA_SILENCIO),
+        n + ' — trato previo sin el trato del silencio');
+}
+
+// Y el control: una nota que NO prueba trato ninguno no puede encenderlo.
+console.log('\n── B3 · y una nota sin trato previo no enciende nada ──');
+for (const n of ['cobra los viernes', 'vive atras de la tienda', 'nuevo, nunca lo he visitado'])
+  marca(!construirBloqueContextoIA(n).includes(MARCA_PREVIO), n);
 
 console.log('\n── C · la prosa del bloque no enciende sola el veto de terceros ──');
 let falsos = 0;
@@ -135,7 +172,11 @@ console.log('\n── G · la nota y la [LEY] no se contradicen sobre si ya le e
 // la equivocada justo en el caso para el que se hizo el campo.
 const IDENT = [
   ['memoria vacía · sin nota', {}, /es la primera vez que le escribes/],
-  ['memoria vacía · nota que no es silencio', { nota: 'me dijo que cobra el viernes' }, /es la primera vez que le escribes/],
+  // v329: «me dijo» prueba trato previo, así que la [LEY] ya no puede
+  // afirmar que es la primera vez. El número de cuenta SÍ se conserva:
+  // pudo habérselo dicho en la puerta sin recibir nunca un mensaje.
+  ['memoria vacía · nota de trato previo', { nota: 'me dijo que cobra el viernes' }, /no consta que haya recibido antes un mensaje tuyo/],
+  ['memoria vacía · nota neutra', { nota: 'cobra los viernes' }, /es la primera vez que le escribes/],
   ['memoria vacía · nota de SILENCIO', { nota: 'no me ha contestado, van 3' }, /ya le escribiste antes y no ha contestado/],
   ['memoria llena · sin nota', { mem: '(anterior)' }, /El número de cliente NO se escribe/],
   ['memoria llena · nota de SILENCIO', { mem: '(anterior)', nota: 'no me ha contestado, van 3' }, /El número de cliente NO se escribe/],

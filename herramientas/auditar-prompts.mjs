@@ -256,8 +256,10 @@ const GRUPOS = [
   // mismo techo de extensión: son el pool de esa situación cuando la
   // nota dice que ya le escribiste. Sin esta línea eran los dos únicos
   // pools del archivo que nadie medía por longitud.
-  ['silencio',      N.EJEMPLOS_FEWSHOT_IA.silencio,      N.EJEMPLOS_FEWSHOT_LARGOS_IA.silencio],
-  ['silencioMonto', N.EJEMPLOS_FEWSHOT_IA.silencioMonto, N.EJEMPLOS_FEWSHOT_LARGOS_IA.silencioMonto],
+  ['previo',        N.EJEMPLOS_FEWSHOT_IA.previo,        N.EJEMPLOS_FEWSHOT_LARGOS_IA.previo],
+  ['previoMonto',   N.EJEMPLOS_FEWSHOT_IA.previoMonto,   N.EJEMPLOS_FEWSHOT_LARGOS_IA.previoMonto],
+  ['previoSeg',     N.EJEMPLOS_FEWSHOT_IA.previoSeg,     N.EJEMPLOS_FEWSHOT_LARGOS_IA.previoSeg],
+  ['previoSegMonto',N.EJEMPLOS_FEWSHOT_IA.previoSegMonto,N.EJEMPLOS_FEWSHOT_LARGOS_IA.previoSegMonto],
 ];
 // ── QUE BANDAS PUEDE PEDIR CADA SITUACION (v316) ───────────────────
 // Antes se daban las tres por hechas. 'visita' y 'seguimiento' llevan
@@ -272,11 +274,14 @@ const bandasDe = etapa => Object.keys(BANDAS).filter(b => {
 });
 for (const [nombre, corto, largo] of GRUPOS) {
   const partes = [];
-  // v328: los dos de silencio heredan las bandas vivas de 'visita'. No
+  // v328/v329: los cuatro de trato previo heredan las bandas vivas de la
+  // situación a la que sustituyen — 'seguimiento' los dos que no afirman
+  // el adeudo, 'visita' los otros dos. No
   // son una situación del árbitro —bandasDe() no los conoce y devolvería
   // las tres, incluidas las que el techo de extensión no deja pedir
   // nunca— así que se le pregunta por la situación a la que sustituyen.
-  const paraBandas = /^silencio/.test(nombre) ? 'visita' : nombre;
+  const paraBandas = /^previoSeg/.test(nombre) ? 'seguimiento'
+                   : /^previo/.test(nombre)    ? 'visita' : nombre;
   const vivas = ['notificacion','ultima','notif\u00b7sinmonto'].includes(nombre)
     ? Object.keys(BANDAS) : bandasDe(paraBandas);
   const escala = ES_DOC.includes(nombre) ? BANDAS_DOC : BANDAS_CHAT;
