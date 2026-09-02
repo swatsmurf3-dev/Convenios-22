@@ -217,9 +217,18 @@ for (const [grupo, ej] of TODOS) {
   // 'visitaMonto' es el pool que existe PARA llevarla; 'visita' es el de
   // cuando no hay monto capturado, y sigue sin llevarla aunque el chat
   // las admita.
-  const llevaCifra = /visitaMonto/.test(grupo)          ? true
-                   : /visita|seguimiento|sinmonto/.test(grupo) ? false
-                   :                                      true;
+  // v322: 'seguimientoMonto' es nuevo y SÍ lleva cifra. La nota de arriba
+  // decía que en seguimiento no hay cifra que afirmar porque no consta el
+  // impago, y sigue siendo cierto — por eso sus ejemplos NO la afirman:
+  // la atribuyen al registro ("según lo que tengo", "mi registro puede ir
+  // atrasado"). Informar de cuánto es el atraso no es afirmar que no pagó.
+  // Se pide por Angel: la cifra como dato, no dentro de la pregunta.
+  //
+  // El orden importa: 'seguimientoMonto' casa con /seguimiento/, así que
+  // tiene que probarse ANTES que la rama sin cifra.
+  const llevaCifra = /visitaMonto|seguimientoMonto/.test(grupo) ? true
+                   : /visita|seguimiento|sinmonto/.test(grupo)  ? false
+                   :                                              true;
   const r = G.validarSalidaIA(limpiarEj(ej), { contexto:'mensajes',
     permitirCifras: llevaCifra, cifrasEsperadas: llevaCifra ? [2056, 3] : [] });
   const f = (r.resultados || []).filter(x => !x.pasa);
@@ -320,11 +329,14 @@ console.log('\n── M · el ejemplo cambia con la banda pedida ──');
   // El pool de cobranza depende de la banda: con 'detallado' el constructor
   // usa EJEMPLOS_FEWSHOT_LARGOS_IA, no el normal. Probar el normal contra la
   // banda larga es probar algo que la app nunca hace.
+  // v322: en chat la banda que manda es `instrChat`, no `instr`. Medir
+  // contra `instr` decía "NINGÚN ejemplo mide 8-12 líneas" cuando el
+  // chip Detallado pide 6 a 8 frases y hay cuatro dentro.
   const COBX = N.EXTENSIONES_IA.map(e => ['cobranza·visita/' + e.v,
-    'El mensaje debe tener ' + e.instr + '.',
+    'El mensaje debe tener ' + (e.instrChat || e.instr) + '.',
     N.poolEjemplosIA('visita', e.v === 'detallado' || e.v === 'largo')]);
   for (const [etq, instr, pool] of [...NEGX, ...COBX]) {
-    const m = instr.match(/(\d+)\s*a\s*(\d+)\s*l[ií]nea/i);
+    const m = instr.match(/(\d+)\s*a\s*(\d+)\s*(?:l[ií]nea|frase)/i);
     if (!m) continue;
     const min = Number(m[1]), max = Number(m[2]);
     const vistos = new Set();

@@ -49,7 +49,7 @@ const BASE = { variante:'ficha', objetivo:'hoy', incluirMonto:true,
 // Es la misma clase de fallo que esta herramienta persigue: un detector
 // escrito contra la redacción de hoy que se queda callado o gritando
 // cuando la redacción cambia. Se sustituyen por las nuevas.
-const LEGITIMA = /^\[|^\[[A-ZÁÉÍÓÚÑ ·—-]+\]|PROHIBID|Prohibid|^Hoy es |^- NO |^- No |^- Nada de|^- Ojo con|^- C[ií]ñete|^- Trata al cliente|^- Una frase para decir qui[eé]n eres|^- No repitas la presentaci|^- Sal[uú]dalo|^- Si trato_para_saludar|^- Si tampoco viene nombre|^- El nombre va UNA sola vez|^- Los montos|^- Si .DATOS_CLIENTE. trae|^- La [uú]ltima l[ií]nea|^- UN SOLO P[AÁ]RRAFO|^- Las partes del recorrido|^- De tres a cinco|^- De cuatro a siete|^- De siete a diez|^- Un mensaje maquetado|^- La firma|^- El encabezado|^- En el encabezado|^- Despu[eé]s, el nombre|^- Abre con un t[ií]tulo|^- Cuerpo en tercera|^- Las cifras van|^- El n[uú]mero de cliente|^- Puedes constatar|^- Las consecuencias que menciones|^- El [uú]nico plazo|^- LA PRUEBA|^- Casos t[ií]picos|^- L[eé]xico de constataci|^- El momento es HOY|^- El cierre |^- El documento existe|^- Un hecho por rengl|^- Si nombras|^- Si saludas|^- Los d[ií]as que|^- Si ofreces|^- Si el campo trae|^- Si DATOS|^- USTED siempre|^- EXPLICA EL MECANISMO|^- RITMO|^- ATRIBUYE|^- Verbos de gesti|^- Ortograf|^- PRUEBA FINAL|^No menciones ning|^- Aunque sea corto|^- El dato se atribuye|^- Plantea las dos ramas|^- Todo lo que en otra|^- La firmeza NO viene|^- Tono firme|^- Todo el mensaje debe ir|^- El verbo de la visita|^- La pregunta central|^- Que responderte sea|^- Objetivo: sonar|^- Y justo debajo|^- La visita se menciona|^- DI A QU[EÉ] VIENES|^- ERES ALGUIEN QUE LO EST|^- UNA SOLA COSA PEDIDA|^- DISC[UÚ]LPATE POR ESCRIBIRLE|^- PONTE A SUS [OÓ]RDENES|^- Tantos rengl[oa]nes de cuerpo|^La palanca con la que lo mueves|^Y esto es lo que el cliente GANA|^Avance del cliente:/;
+const LEGITIMA = /^\[|^\[[A-ZÁÉÍÓÚÑ ·—-]+\]|PROHIBID|Prohibid|^Hoy es |^- NO |^- No |^- Nada de|^- Ojo con|^- C[ií]ñete|^- Trata al cliente|^- Una frase para decir qui[eé]n eres|^- No repitas la presentaci|^- Sal[uú]dalo|^- Si trato_para_saludar|^- Si tampoco viene nombre|^- El nombre va UNA sola vez|^- Los montos|^- LA CIFRA ES INFORMACI|^- Y NUNCA le pongas cifra|^- Si .DATOS_CLIENTE. trae|^- La [uú]ltima l[ií]nea|^- UN SOLO P[AÁ]RRAFO|^- Las partes del recorrido|^- De tres a cinco|^- De cuatro a siete|^- De siete a diez|^- Un mensaje maquetado|^- La firma|^- El encabezado|^- En el encabezado|^- Despu[eé]s, el nombre|^- Abre con un t[ií]tulo|^- Cuerpo en tercera|^- Las cifras van|^- El n[uú]mero de cliente|^- Puedes constatar|^- Las consecuencias que menciones|^- El [uú]nico plazo|^- LA PRUEBA|^- Casos t[ií]picos|^- L[eé]xico de constataci|^- El momento es HOY|^- El cierre |^- El documento existe|^- Un hecho por rengl|^- Si nombras|^- Si saludas|^- Los d[ií]as que|^- Si ofreces|^- Si el campo trae|^- Si DATOS|^- USTED siempre|^- EXPLICA EL MECANISMO|^- RITMO|^- ATRIBUYE|^- Verbos de gesti|^- Ortograf|^- PRUEBA FINAL|^No menciones ning|^- Aunque sea corto|^- El dato se atribuye|^- Plantea las dos ramas|^- Todo lo que en otra|^- La firmeza NO viene|^- Tono firme|^- Todo el mensaje debe ir|^- El verbo de la visita|^- La pregunta central|^- Que responderte sea|^- Objetivo: sonar|^- Y justo debajo|^- La visita se menciona|^- DI A QU[EÉ] VIENES|^- ERES ALGUIEN QUE LO EST|^- UNA SOLA COSA PEDIDA|^- DISC[UÚ]LPATE POR ESCRIBIRLE|^- PONTE A SUS [OÓ]RDENES|^- Tantos rengl[oa]nes de cuerpo|^La palanca con la que lo mueves|^Y esto es lo que el cliente GANA|^Avance del cliente:/;
 
 const casos = [];
 for (const etapa of ['visita','seguimiento','notificacion'])
@@ -232,7 +232,20 @@ console.log('\n── F · cobertura de bandas y pureza de los pools ──');
 // párrafos, así que reportaban 0 ejemplos en banda con doce dentro.
 // Ahora se importa la del núcleo y no hay copia que se quede atrás.
 const medir = t => N.medirEjemploIA(String(t));
-const BANDAS = { corto: [2, 3], normal: [4, 6], detallado: [8, 12] };
+// ── DOS ESCALAS, PORQUE HAY DOS MEDIOS (v322) ──────────────────────
+// Estas cifras estaban a mano y en unidades de DOCUMENTO. Desde que la
+// cadencia de chat es un párrafo corrido, el mensaje se mide en frases y
+// las bandas de chat viven en `instrChat`. Medir los pools de chat con
+// 8-12 decía "sin ejemplo en la banda detallado" habiendo cuatro dentro.
+// Se leen del catálogo para que no vuelvan a quedarse atrás.
+const _banda = txt => {
+  const m = String(txt).match(/(\d+)\s*a\s*(\d+)\s*(?:l[ií]nea|frase)/i);
+  return m ? [Number(m[1]), Number(m[2])] : [0, 0];
+};
+const BANDAS_DOC  = Object.fromEntries(N.EXTENSIONES_IA.map(e => [e.v, _banda(e.instr)]));
+const BANDAS_CHAT = Object.fromEntries(N.EXTENSIONES_IA.map(e => [e.v, _banda(e.instrChat || e.instr)]));
+const ES_DOC = ['notificacion', 'notif\u00b7sinmonto'];
+const BANDAS = BANDAS_DOC;
 const GRUPOS = [
   ['visita',        N.EJEMPLOS_FEWSHOT_IA.visita,       N.EJEMPLOS_FEWSHOT_LARGOS_IA.visita],
   ['seguimiento',   N.EJEMPLOS_FEWSHOT_IA.seguimiento,  N.EJEMPLOS_FEWSHOT_LARGOS_IA.seguimiento],
@@ -255,17 +268,20 @@ for (const [nombre, corto, largo] of GRUPOS) {
   const partes = [];
   const vivas = ['notificacion','ultima','notif\u00b7sinmonto'].includes(nombre)
     ? Object.keys(BANDAS) : bandasDe(nombre);
-  for (const [b, [mn, mx]] of Object.entries(BANDAS)) {
+  const escala = ES_DOC.includes(nombre) ? BANDAS_DOC : BANDAS_CHAT;
+  for (const [b, [mn, mx]] of Object.entries(escala)) {
     if (!vivas.includes(b)) continue;
     const pool = (b === 'detallado' && largo) ? largo : corto;
     const n = pool.filter(e => { const m = medir(e); return m >= mn && m <= mx; }).length;
     partes.push(b + ':' + n);
     if (!n) mal(nombre + ' — sin ejemplo en la banda ' + b + ' (' + mn + '-' + mx + ')');
   }
-  // Un corto colado en el pool largo enseña a quedarse corto.
+  // Un corto colado en el pool largo enseña a quedarse corto. El piso es
+  // el mínimo de la banda detallado de ESE medio, no un 7 escrito a mano.
   if (largo) {
-    const intrusos = largo.filter(e => medir(e) < 7).length;
-    if (intrusos) mal(nombre + ' — ' + intrusos + ' ejemplo(s) de menos de 7 párrafos en el pool LARGO');
+    const piso = escala.detallado[0];
+    const intrusos = largo.filter(e => medir(e) < piso).length;
+    if (intrusos) mal(nombre + ' — ' + intrusos + ' ejemplo(s) por debajo de ' + piso + ' en el pool LARGO');
   }
   const dup = corto.length - new Set(corto).size;
   if (dup) mal(nombre + ' — ' + dup + ' ejemplo(s) duplicado(s)');

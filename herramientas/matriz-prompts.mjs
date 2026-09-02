@@ -18,7 +18,7 @@
 import {
   SITUACIONES_V2, OBJETIVOS_V2, PRESIONES_V2, EXTENSIONES_V2,
   resolverSituacionV2,
-  EXTENSIONES_IA, SOLUCIONES_IA, TONOS_IA, ETAPAS_IA,
+  EXTENSIONES_IA, SOLUCIONES_IA, TONOS_IA, ETAPAS_IA, medirEjemploIA,
 } from '../www/ia-nucleo.js';
 import { RELACIONES_DIR2 } from '../www/ia-nucleo-dir.js';
 import { RESPUESTAS_NEG2, EXTENSIONES_NEGOCIACION_IA } from '../www/ia-nucleo-neg.js';
@@ -68,7 +68,9 @@ function revisar(caso, systemPrompt, userPrompt, ctx = {}) {
   }
 
   // 3. La longitud pedida contra la del ejemplo que se enseña.
-  const pedido = p.match(/(\d+)\s*a\s*(\d+)\s*l[ií]nea/);
+  // v322: acepta "frases" — es la unidad de la banda de chat desde que la
+  // cadencia es un párrafo corrido.
+  const pedido = p.match(/(\d+)\s*a\s*(\d+)\s*(?:l[ií]nea|frase)/);
   const bloqueEj = p.split(/\[EJEMPLO — ASÍ SÍ\]|\[PATRÓN DE REFERENCIA\]/)[1];
   if (pedido && bloqueEj) {
     const ej = bloqueEj.split(/\n\n\[|\n\[[A-ZÁÉÍÓÚÑ]/)[0].trim();
@@ -76,12 +78,11 @@ function revisar(caso, systemPrompt, userPrompt, ctx = {}) {
     // "Presente.", "Atentamente" y la firma son formato obligatorio y ya
     // suman seis renglones: contarlos hacía imposible que una
     // notificación pasara la banda corta, por breve que fuera su cuerpo.
-    // Se mide el CUERPO, igual que _medirEjemploIA en el núcleo.
-    const esDoc = /\nPresente\.?\n/.test(ej) && /\nAtentamente/.test(ej);
-    const medible = esDoc
-      ? (ej.split(/\nPresente\.?\n/)[1] || '').split(/\nAtentamente/)[0]
-      : ej;
-    const n = medible.split('\n').filter(Boolean).length;
+    // v322: CUARTA copia de esta medida que había en el repo. Se llama a
+    // la del núcleo, que ya distingue documento, párrafos, renglones y
+    // frases. Las otras tres se unificaron en v321 y ésta se quedó
+    // atrás — medía por renglones un ejemplo que ahora es un párrafo.
+    const n = medirEjemploIA(ej);
     const min = Number(pedido[1]), max = Number(pedido[2]);
     if (n < min - 1 || n > max + 3) {
       fallo(caso, `se piden ${min}-${max} líneas y el ejemplo tiene ${n}`);

@@ -229,9 +229,22 @@ export const EXTENSIONES_IA = [
   // nivel cae a 'normal' y el chip deja de significar nada. Lo que
   // cambió en v321 es la cola, que antes describía un telegrama de dos
   // frases y ahora describe el recado completo de Angel.
-  {v:'corto',     l:'✂️ Corto',     instr:'2 a 3 líneas, todo en un párrafo corrido: te presentas, dices a qué vienes, pides una cosa y te pones a sus órdenes'},
-  {v:'normal',    l:'📄 Normal',    instr:'4 a 6 líneas'},
-  {v:'detallado', l:'📚 Detallado', instr:'8 a 12 líneas, con espacio para explicar el contexto y las opciones de pago'}
+  // ── DOS BANDAS POR CHIP, UNA POR MEDIO (v322) ────────────────────
+  // `instr` sirve al DOCUMENTO, que se mide en renglones de cuerpo y
+  // donde 8 a 12 es lo correcto. `instrChat` sirve al mensaje, que desde
+  // la v321 se mide en FRASES dentro de un párrafo corrido — y 8 a 12
+  // frases ahí son 180 palabras, un comunicado.
+  //
+  // Compartir la misma cifra era lo que dejaba al chip Detallado sin un
+  // solo ejemplo en banda: los largos miden 6 y 7 frases y el rango
+  // pedía 8 a 12, así que el selector caía al respaldo del "más cercano"
+  // y enseñaba lo mismo que Normal.
+  {v:'corto',     l:'✂️ Corto',     instr:'2 a 3 líneas, todo en un párrafo corrido: te presentas, dices a qué vienes, pides una cosa y te pones a sus órdenes',
+                                    instrChat:'2 a 3 frases, todo en un párrafo corrido: te presentas, dices a qué vienes y pides una cosa'},
+  {v:'normal',    l:'📄 Normal',    instr:'4 a 6 líneas',
+                                    instrChat:'4 a 5 frases en un párrafo corrido: cabe además la disculpa por escribirle y ponerte a sus órdenes'},
+  {v:'detallado', l:'📚 Detallado', instr:'8 a 12 líneas, con espacio para explicar el contexto y las opciones de pago',
+                                    instrChat:'6 a 8 frases en un párrafo corrido, con espacio para explicarle cómo va su cuenta y por qué le conviene resolverlo hoy'}
 ];
 
 export const TONOS_IA = [
@@ -384,18 +397,18 @@ export const EJEMPLOS_FEWSHOT_IA = {
   // Es una decisión, no un descuido: enseñar puntuación incompleta se
   // contagia a todo lo demás. Se cambia quitándolos de estos doce.
   visita: [
-    `"Buenas tardes señorita Yesenia Marlen, mi nombre es Ubaldo, gestor de cobranza de Controla Mx para su cuenta con Banco Azteca. Disculpe lo inoportuno, el motivo de mi mensaje es respecto a su cuenta, que trae atraso, ¿tendría la disposición de un abono hoy? Para pasar a su domicilio o si requiere alguna información estoy a su disposición, ¿me haría el favor de confirmarme?"`,
-    `"Buen día señor Rafael, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca ([número de cliente]). Una disculpa por interrumpirle, le escribo respecto al atraso que trae su cuenta, ¿le sería posible un abono el día de hoy? Ando por su rumbo y con gusto paso a su domicilio, ¿sería tan amable de confirmarme?"`,
-    `"Buenos días señorita Kenia Judith, mi nombre es Ubaldo, gestor de cobranza de Controla Mx para Banco Azteca. Perdone la molestia. Hoy me toca su colonia y su cuenta aparece con atraso, ¿tendría manera de abonar algo hoy? Quedo a sus órdenes para cualquier información que necesite, ¿me confirma y ahí paso?"`,
-    `"Buenas tardes señor Jorge Alberto, soy Ubaldo, el gestor de cobranza de Controla Mx que lleva su cuenta con Banco Azteca. Disculpe que le tome el tiempo, el motivo de mi mensaje es el atraso de su cuenta, ¿a qué hora lo encuentro hoy en su domicilio? Si prefiere que le explique cómo va, con gusto se lo veo, le agradezco me confirme."`,
+    `"Buenas tardes señorita Yesenia Marlen, soy Ubaldo, gestor de cobranza de Controla Mx para su cuenta con Banco Azteca. Disculpe lo inoportuno, hoy traigo su zona y su cuenta trae atraso, ¿me confirma si puede abonar hoy?"`,
+    `"Buen día señor Rafael, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. Perdone la molestia, ¿tendría la disposición de un abono hoy y paso a su domicilio?"`,
+    `"Buenos días señorita Kenia Judith, mi nombre es Ubaldo, gestor de cobranza de Controla Mx para Banco Azteca. Disculpe que le escriba, su cuenta sigue en atraso, ¿a qué hora la encuentro hoy?"`,
+    `"Buenas tardes señor Jorge Alberto, soy Ubaldo y llevo su cuenta con Banco Azteca por Controla Mx. Una disculpa por interrumpirle, ¿le queda bien que pase hoy a su domicilio? Quedo a sus órdenes."`,
     `"Buen día señor Rafael, mi nombre es Ubaldo, gestor de cobranza de Controla Mx para su cuenta con Banco Azteca. Disculpe lo inoportuno, hoy ando por su rumbo y su cuenta sigue en atraso, ¿le queda bien que pase? ¿Me haría el favor de confirmarme?"`,
     `"Buenas tardes señorita Yesenia Marlen, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. Disculpe que le escriba a esta hora, es respecto al atraso de su cuenta, ¿tendría la disposición de un abono hoy para pasar a recogerlo? Cualquier duda que tenga me la puede preguntar, ¿me confirma por favor?"`,
     `"Buenos días señor Jorge Alberto, mi nombre es Ubaldo y soy el gestor de cobranza de Controla Mx para su cuenta con Banco Azteca. Una disculpa por la interrupción, el motivo de mi mensaje es el atraso que registra su cuenta, ¿podría hacer un abono hoy? Si necesita que le informe algo estoy a su disposición, ¿me hace el favor de confirmarme?"`,
     `"Buenas tardes señorita Kenia Judith, soy Ubaldo, gestor de cobranza de Controla Mx y llevo su cuenta con Banco Azteca. Disculpe la molestia, hoy traigo su zona y su cuenta continúa en atraso, ¿tendría posibilidad de abonar hoy? Con gusto paso a su domicilio o le informo lo que necesite, ¿me confirma?"`,
-    `"Buen día señor Rafael, mi nombre es Ubaldo, gestor de cobranza de Controla Mx para su cuenta con Banco Azteca. El motivo de mi mensaje es el atraso de su cuenta, ¿a qué hora puedo pasar hoy a su domicilio? Estoy a sus órdenes para lo que requiera."`,
-    `"Buenas tardes señor Jorge Alberto, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. Disculpe lo inoportuno de mi mensaje, es respecto a su cuenta, que trae atraso y hoy me corresponde su sector, ¿tendría la disposición de un abono el día de hoy? Yo paso a su domicilio a la hora que usted me indique, y si requiere que le detalle cómo va su cuenta con gusto se lo explico, ¿me haría el favor de confirmarme?"`,
-    `"Buenos días señorita Yesenia Marlen, soy Ubaldo, gestor de cobranza de Controla Mx, encargado de su cuenta con Banco Azteca. Perdone que le interrumpa, le escribo por el atraso que trae su cuenta, ¿le sería posible que pase hoy a su domicilio? Cualquier información que necesite se la doy yo mismo, ¿me confirma la hora?"`,
-    `"Buen día señorita Kenia Judith, mi nombre es Ubaldo y soy gestor de cobranza de Controla Mx para Banco Azteca ([número de cliente]). Disculpe que le escriba sin conocerla, el motivo es su cuenta, que aparece con atraso, ¿tendría la disposición de abonar hoy? Estoy a su disposición para lo que requiera saber, ¿sería tan amable de confirmarme?"`
+    `"Buen día señor Rafael, mi nombre es Ubaldo, gestor de cobranza de Controla Mx para su cuenta con Banco Azteca. Disculpe lo inoportuno. El motivo de mi mensaje es el atraso de su cuenta y que hoy me toca su rumbo. La cantidad la decide usted, no necesita el total. ¿A qué hora puedo pasar hoy a su domicilio?"`,
+    `"Buenas tardes señor Jorge Alberto, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. Una disculpa por interrumpirle. Le escribo respecto a su cuenta, que trae atraso. ¿Tendría la disposición de un abono el día de hoy? Estoy a sus órdenes para lo que requiera saber."`,
+    `"Buenos días señorita Yesenia Marlen, soy Ubaldo, gestor de cobranza de Controla Mx, encargado de su cuenta con Banco Azteca. Perdone que le interrumpa. Le escribo por el atraso que trae su cuenta y porque hoy ando por su colonia. ¿Le sería posible que pase hoy a su domicilio? Cualquier información que necesite se la doy yo mismo."`,
+    `"Buen día señorita Kenia Judith, mi nombre es Ubaldo y soy gestor de cobranza de Controla Mx para Banco Azteca ([número de cliente]). Disculpe que le escriba sin conocerla. El motivo es su cuenta, que aparece con atraso. ¿Tendría la disposición de abonar hoy? Quedo a su disposición para lo que requiera."`
   ],
   // ── VISITA CON CIFRA CAPTURADA (v319) ─────────────────────────────
   // POOL APARTE, y por la misma razón exacta que EJEMPLOS_NOTIF_SIN_MONTO_IA
@@ -417,8 +430,28 @@ export const EJEMPLOS_FEWSHOT_IA = {
     `"Buen día señor Rafael, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. Una disculpa por interrumpirle, su cuenta registra [monto] en atraso y hoy me corresponde su rumbo, ¿le sería posible abonar algo el día de hoy? Quedo a sus órdenes para cualquier información, ¿me confirma?"`,
     `"Buenos días señorita Kenia Judith, soy Ubaldo, gestor de cobranza de Controla Mx y llevo su cuenta con Banco Azteca. Perdone la molestia, le escribo respecto al atraso de su cuenta, que va en [monto], ¿tendría manera de abonar hoy? Con gusto paso a su domicilio o le explico cómo está, ¿sería tan amable de confirmarme?"`,
     `"Buenas tardes señor Jorge Alberto, mi nombre es Ubaldo y soy el gestor de cobranza de Controla Mx para su cuenta con Banco Azteca. Disculpe que le tome el tiempo, su atraso es de [monto], ¿a qué hora lo encuentro hoy en su domicilio? Estoy a su disposición para lo que requiera saber."`,
-    `"Buen día señorita Yesenia Marlen, soy Ubaldo, gestor de cobranza de Controla Mx, encargado de su cuenta con Banco Azteca. Disculpe la interrupción, el motivo de mi mensaje es que su cuenta marca [monto] pendientes, ¿podría hacer un abono hoy? Yo paso a recogerlo y cualquier duda se la aclaro, ¿me confirma la hora?"`,
-    `"Buenas tardes señor Rafael, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca ([número de cliente]). Disculpe que le escriba, su cuenta trae [monto] de atraso, ¿tendría la disposición de abonar hoy? Si prefiere que primero le detalle cómo va, con gusto se lo explico, ¿me hace el favor de confirmarme?"`
+    `"Buen día señorita Yesenia Marlen, soy Ubaldo, gestor de cobranza de Controla Mx, encargado de su cuenta con Banco Azteca. Disculpe la interrupción. Le informo cómo lo tengo registrado: su cuenta marca [monto] pendientes a la fecha. ¿Podría hacer un abono hoy? Yo paso a recogerlo y cualquier duda se la aclaro."`,
+    `"Buenas tardes señor Rafael, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca ([número de cliente]). Disculpe que le escriba. Para su información, su atraso registrado va en [monto]. ¿Tendría la disposición de abonar hoy? Si prefiere que primero le detalle cómo se formó, con gusto se lo explico."`
+  ],
+  // ── v322 · SEGUIMIENTO CON CIFRA ──────────────────────────────────
+  // No existía. Con monto capturado, 'seguimiento' se enseñaba con el
+  // pool sin cifra y el modelo tenía que inventar dónde meterla — la
+  // soldaba a la pregunta: "su pago de 500 ¿ya quedó registrado?".
+  // Angel: "al usar una cifra no me gusta que sea muy directo... si no
+  // como información, informarle al cliente el monto de atraso actual".
+  //
+  // LA FORMA QUE ENSEÑAN ESTOS SIETE: la cifra va en frase propia y es un
+  // dato del registro —de cuánto es el atraso—, cerrada con punto. La
+  // pregunta viene DESPUÉS y no la menciona. Ninguno pone cifra a lo que
+  // el cliente va a dar.
+  seguimientoMonto: [
+    `"Buenas tardes señor Rafael, mi nombre es Ubaldo, gestor de cobranza de Controla Mx para su cuenta con Banco Azteca. Disculpe lo inoportuno. Le comento cómo lo tengo registrado: su cuenta trae [monto] de atraso a la fecha. No me aparece su pago de esta semana, ¿ya lo realizó? Si ya quedó, me manda el comprobante y con gusto se lo reviso."`,
+    `"Buen día señorita Kenia Judith, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. Una disculpa por interrumpirle. Para su información, en mi registro su atraso va en [monto]. Prefiero preguntárselo antes que darlo por hecho, ¿ya hizo su pago? Estoy a sus órdenes para cualquier aclaración."`,
+    `"Buenos días señor Jorge Alberto, soy Ubaldo, gestor de cobranza de Controla Mx y llevo su cuenta con Banco Azteca. Perdone la molestia. Le paso el dato de cómo está: hoy su cuenta registra [monto] en atraso. ¿Su pago de esta semana ya quedó? Con un sí o un no me basta."`,
+    `"Buenas tardes señorita Yesenia Marlen, mi nombre es Ubaldo, gestor de cobranza de Controla Mx para Banco Azteca. Disculpe que le escriba. Mi registro puede ir atrasado, pero se lo informo tal como lo veo: su atraso aparece en [monto]. ¿Ya realizó su pago? Si necesita que le explique cómo se formó esa cantidad, con gusto se lo detallo."`,
+    `"Buen día señor Rafael, soy Ubaldo, gestor de cobranza de Controla Mx, encargado de su cuenta con Banco Azteca. Disculpe la interrupción. Su cuenta trae [monto] de atraso según lo que tengo. ¿Ya quedó su pago de esta semana? Quedo a sus órdenes."`,
+    `"Buenas tardes señorita Kenia Judith, mi nombre es Ubaldo y soy el gestor de cobranza de Controla Mx que lleva su cuenta con Banco Azteca. Disculpe lo inoportuno. Le informo el estado de su cuenta: el atraso va en [monto]. No me figura su pago de esta semana, ¿ya lo hizo? Si todavía no, con gusto paso hoy a su domicilio a la hora que me diga."`,
+    `"Buenos días señor Jorge Alberto, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. Perdone que le tome el tiempo. Como referencia, su atraso registrado es de [monto]. Le escribo para saber si su pago de esta semana ya está hecho, ¿me lo confirma? Si requiere alguna información, estoy a su disposición."`
   ],
   // ── v321 · MISMA VOZ QUE 'visita' ─────────────────────────────────
   // La premisa no cambia —no se afirma el impago, se PREGUNTA— y lo que
@@ -433,8 +466,8 @@ export const EJEMPLOS_FEWSHOT_IA = {
     `"Buenos días señor Jorge Alberto, soy Ubaldo, gestor de cobranza de Controla Mx y llevo su cuenta con Banco Azteca. Perdone la molestia, es respecto a su pago de esta semana, ¿ya lo hizo? Con un sí o un no me basta, y si aún no, dígame a qué hora paso hoy a su domicilio."`,
     `"Buenas tardes señorita Yesenia Marlen, mi nombre es Ubaldo, gestor de cobranza de Controla Mx para Banco Azteca. Disculpe que le escriba, mi registro puede ir atrasado así que prefiero preguntarle, ¿ya realizó su pago de esta semana? Si necesita alguna información estoy a su disposición, ¿sería tan amable de confirmarme?"`,
     `"Buen día señor Rafael, soy Ubaldo, gestor de cobranza de Controla Mx, encargado de su cuenta con Banco Azteca. Disculpe la interrupción, ¿su pago de esta semana ya quedó? Quedo a sus órdenes, ¿me confirma?"`,
-    `"Buenas tardes señorita Kenia Judith, mi nombre es Ubaldo y soy el gestor de cobranza de Controla Mx que lleva su cuenta con Banco Azteca. Disculpe lo inoportuno, el motivo de mi mensaje es su pago de esta semana, que no me aparece registrado, ¿ya lo realizó? Si todavía no, con gusto paso hoy a su domicilio a la hora que me diga, ¿me confirma?"`,
-    `"Buenos días señor Jorge Alberto, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. Perdone que le tome el tiempo, le escribo para saber si su pago de esta semana ya está hecho, ¿me lo confirma? Si requiere que le explique cómo va su cuenta, estoy a su disposición."`
+    `"Buenas tardes señorita Kenia Judith, mi nombre es Ubaldo y soy el gestor de cobranza de Controla Mx que lleva su cuenta con Banco Azteca. Disculpe lo inoportuno. El motivo de mi mensaje es su pago de esta semana, que no me aparece registrado. ¿Ya lo realizó? Si todavía no, con gusto paso hoy a su domicilio a la hora que me diga."`,
+    `"Buenos días señor Jorge Alberto, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. Perdone que le tome el tiempo. Le escribo para saber si su pago de esta semana ya está hecho. ¿Me lo confirma? Si requiere que le explique cómo va su cuenta, estoy a su disposición."`
   ],
   // ── NOTIFICACIÓN FORMAL ───────────────────────────────────────────
   // Registro de documento. Cada una expone un beneficio distinto de
@@ -508,6 +541,34 @@ export const EJEMPLOS_NOTIF_SIN_MONTO_IA = [
 // palabras sobre lo mismo. Lo que un mensaje largo NO puede ser es un
 // mensaje corto estirado.
 export const EJEMPLOS_FEWSHOT_LARGOS_IA = {
+  // ── v322 · SEGUIMIENTO TAMBIÉN VUELVE AL POOL LARGO ───────────────
+  // Mismo motivo que 'visita': al subir el techo a 'detallado' la banda
+  // volvió a existir y estaba vacía, así que el chip enseñaba un ejemplo
+  // de 3 frases. Estos cuatro NO afirman el impago —siguen preguntando— y
+  // lo que estiran es la salida que se le ofrece, no la sospecha.
+  seguimiento: [
+    `"Buenas tardes señor Rafael, mi nombre es Ubaldo y soy el gestor de cobranza de Controla Mx que lleva su cuenta con Banco Azteca. Disculpe lo inoportuno de mi mensaje. Le escribo respecto a su pago de esta semana, que no me aparece registrado. Le aclaro que mi registro puede ir un día o dos atrasado, por eso prefiero preguntárselo a usted antes que darlo por hecho. ¿Ya lo realizó? Si ya quedó, me manda el comprobante y yo lo aplico de mi lado sin que usted tenga que hacer nada más. Y si todavía no, con gusto paso hoy a su domicilio a la hora que me diga. ¿Me haría el favor de confirmarme?"`,
+    `"Buen día señorita Kenia Judith, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. Una disculpa por interrumpirle su día. El motivo de mi mensaje es saber si su pago de esta semana ya está hecho. Se lo pregunto porque no me figura, no porque dé por sentado que no lo hizo. Con un sí o un no me basta y no le quito más tiempo. Si resulta que aún no, no necesita reunir el total: usted pone la cantidad y yo paso a recogerla. Estoy a sus órdenes para cualquier aclaración, ¿me confirma?"`,
+    `"Buenos días señor Jorge Alberto, soy Ubaldo, gestor de cobranza de Controla Mx, encargado de su cuenta con Banco Azteca. Perdone que le tome el tiempo. Le escribo para preguntarle por su pago de esta semana, que no me aparece capturado todavía. Puede ser que ya lo haya hecho y que a mí no me haya bajado, pasa seguido. ¿Ya quedó? Si lo tiene, con la foto del comprobante lo dejo aclarado hoy mismo. Si aún no, dígame a qué hora paso y ahí lo vemos. Quedo pendiente de lo que me diga."`,
+    `"Buenas tardes señorita Yesenia Marlen, mi nombre es Ubaldo, gestor de cobranza de Controla Mx para su cuenta con Banco Azteca. Disculpe que le escriba a esta hora. Es respecto a su pago de esta semana: no me consta si ya lo hizo, y prefiero preguntárselo directo. ¿Ya lo realizó? Si ya está, no tiene que hacer nada más que avisarme y yo lo verifico. Si no ha podido, aquí estoy para acomodarlo hoy con lo que usted pueda, sin trámite de por medio. ¿Sería tan amable de confirmarme?"`
+  ],
+  // ── v322 · VISITA VUELVE AL POOL LARGO ────────────────────────────
+  // Se habían retirado en v316 porque la banda larga era inalcanzable y
+  // porque "los seis nombraban monto y pedían cantidad". Al subir el
+  // techo a 'detallado' la banda vuelve a existir, y sin ejemplos largos
+  // el chip Detallado enseñaría un ejemplo de 3 frases — que es justo el
+  // fallo que Angel reportó.
+  //
+  // Estos tres NO nombran monto ni piden cantidad: lo que estiran son los
+  // movimientos que su registro ya tiene —la disponibilidad, la
+  // explicación de cómo va la cuenta, la facilidad de que él ponga la
+  // cantidad—, no la misma idea repetida.
+  visita: [
+    `"Buenas tardes señorita Yesenia Marlen, mi nombre es Ubaldo y soy el gestor de cobranza de Controla Mx que lleva su cuenta con Banco Azteca. Disculpe lo inoportuno de mi mensaje, el motivo es respecto a su cuenta, que trae atraso, y hoy me corresponde andar por su sector. Le comento que no necesita reunir el total para que la visita le sirva: la cantidad la pone usted, según lo que le alcance hoy. ¿Tendría la disposición de un abono el día de hoy? Yo paso a su domicilio a la hora que usted me indique, y si prefiere que primero le explique cómo va su cuenta, con gusto se lo detallo por aquí mismo. ¿Me haría el favor de confirmarme?"`,
+    `"Buen día señor Rafael, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. Una disculpa por interrumpirle su día. Le escribo porque su cuenta continúa en atraso y prefiero tratarlo directo con usted antes que dejar pasar más semanas. Conmigo no empieza de cero: ya conozco su caso y sé cómo ha venido pagando. Lo que le pido hoy es un movimiento, del tamaño que usted pueda, no la totalidad. ¿Le sería posible que pase hoy a su domicilio? Cualquier información que necesite sobre su cuenta se la doy yo mismo, ¿sería tan amable de confirmarme la hora?"`,
+    `"Buenos días señor Jorge Alberto, soy Ubaldo, gestor de cobranza de Controla Mx, encargado de su cuenta con Banco Azteca. Perdone que le tome el tiempo. El motivo de mi mensaje es el atraso que registra su cuenta y que hoy traigo su colonia en ruta. Le anticipo que esto se resuelve más fácil de lo que parece: usted decide con cuánto empieza y yo paso a recogerlo, sin trámite ni firma de por medio. También le sirve para dejar de recibir la visita cada semana, que es molestia para los dos. ¿Podría hacer un abono hoy? Estoy a su disposición para lo que requiera saber, ¿me hace el favor de confirmarme?"`,
+    `"Buenas tardes señorita Kenia Judith, mi nombre es Ubaldo, gestor de cobranza de Controla Mx y llevo su cuenta con Banco Azteca. Disculpe la molestia de escribirle. Le comento el motivo: su cuenta trae atraso y hoy me corresponde su zona en ruta. Sé que no siempre se puede, por eso no le pido el total ni una fecha firmada; con que empiece hoy con lo que traiga, ya cambia. Yo me acomodo a su horario y paso a su domicilio. Si prefiere que antes le explique cómo va su cuenta y qué le queda por delante, con gusto se lo detallo aquí mismo. ¿Me haría el favor de confirmarme si hoy se puede?"`
+  ],
   // 'visita' y 'seguimiento' se retiraron en la v316. Sus dos situaciones
   // llevan extensionMax:'corto', así que la banda larga ya no se les puede
   // pedir: dejarlos aquí sería texto inalcanzable, y ejemplos-alcanzables
@@ -627,7 +688,13 @@ const _sortearEjemploIA = a => a[Math.floor(Math.random()*a.length)].t;
 
 export function elegirEjemploPorLongitudIA(pool, extensionInstr){
   if(!pool || !pool.length) return '';
-  const m = String(extensionInstr||'').match(/(\d+)\s*a\s*(\d+)\s*l[ií]nea/i);
+  // v322: acepta "frases" además de "líneas". La banda de chat pasó a
+  // hablar en frases —es lo que se mide desde que la cadencia es un
+  // párrafo corrido— y esta expresión seguía buscando solo "línea", así
+  // que devolvía null y la función se iba al sorteo plano: los tres chips
+  // veían el pool entero. Ese era el segundo motivo de que corto, normal
+  // y detallado dieran el mismo largo.
+  const m = String(extensionInstr||'').match(/(\d+)\s*a\s*(\d+)\s*(?:l[ií]nea|frase)/i);
   const azar = () => pool[Math.floor(Math.random()*pool.length)];
   if(!m) return azar();
 
@@ -1770,7 +1837,24 @@ export function _sitInstr(v){ const e=ETAPAS_IA.find(x=>x.v===v); return e?e.ins
 // nada del panel ni del teléfono, por eso puede correr en el
 // servidor sin cambiarle una coma.
 
-export const BANDA_MAX_CHAT_IA = 'corto';
+// ── EL CHIP DE EXTENSIÓN ERA DECORATIVO (v322) ──────────────────────
+// Angel: "ya sea que seleccione corto, normal, detallado, es el mismo
+// largo siempre". Cierto, y ésta era la causa principal: las dos
+// situaciones de chat llevaban el techo en 'corto', así que el árbitro
+// devolvía 'corto' para los tres chips. Elegir no hacía nada.
+//
+// El motivo original (v316) era real: "sin cifra y sin petición de
+// dinero, un mensaje de diez renglones no tiene qué decir; se rellena
+// repitiendo la misma idea con otras palabras". Pero ese motivo se
+// escribió cuando el registro era el telegrama de Romero, donde de
+// verdad no había nada más que decir. El registro de la v321 tiene siete
+// movimientos y sí admite tres tamaños: el corto funde presentación y
+// motivo, el detallado desarrolla la disponibilidad y la explicación.
+//
+// El techo sube a 'detallado'. Lo que impide el mensaje inflado ya no es
+// un tope al chip, sino el pool: hay ejemplos CORTOS, NORMALES y LARGOS
+// de verdad, y el selector enseña el que mide lo que se pidió.
+export const BANDA_MAX_CHAT_IA = 'detallado';
 
 export const SITUACIONES_V2 = [
   // VISITA HOY — sin límites a propósito. Es la única situación donde el
@@ -2120,6 +2204,12 @@ export function construirSystemPromptV2IA(ctx){
   const esLargoEf = nivel === 'largo';
   const esCorto   = nivel === 'corto';
   const esDocumento = etapaObj.voz === 'documento' || etapaObj.v === 'notificacion';
+  // v322: en chat manda instrChat; en documento, instr. Se resuelve aquí
+  // una vez y todo lo de abajo —la cadencia, el selector de ejemplo y la
+  // línea de LONGITUD— lee la misma variable.
+  const _extCat = EXTENSIONES_IA.find(e => e.instr === extensionInstr);
+  const extensionInstrEf = (!esDocumento && _extCat && _extCat.instrChat)
+    ? _extCat.instrChat : extensionInstr;
   // El bloque de oferta se arma AQUÍ y no en quien llama: su redacción
   // depende de la extensión, del registro y de si la situación permite
   // afirmar el adeudo. Armado fuera, chocaba con los chips.
@@ -2256,13 +2346,19 @@ export function construirSystemPromptV2IA(ctx){
   // Sin ella, con el de siempre. Es la misma bifurcación que arriba y
   // por el mismo motivo: entre la [LEY] y el ejemplo, manda el ejemplo.
   const esVisitaConCifra = (etapaObj.v === 'visita') && incluirMontoEf;
+  // ── Y LO MISMO PARA SEGUIMIENTO (v322) ───────────────────────────
+  // Faltaba la rama. Con cifra capturada, 'seguimiento' caía al pool sin
+  // monto y el modelo pegaba la cantidad a la pregunta. Mismo remedio
+  // que 'visita' y por el mismo motivo: manda el ejemplo.
+  const esSeguimientoConCifra = (etapaObj.v === 'seguimiento') && incluirMontoEf;
   // El pool sin cifra NO se une con nada: sus tres ejemplos existen justo
   // para no enseñar un monto, y unirlos con los normales reintroduciría el
   // fallo que ese pool vino a cerrar. Se queda en tres a propósito.
-  const poolEj = esNotifSinCifra   ? EJEMPLOS_NOTIF_SIN_MONTO_IA
-               : esVisitaConCifra  ? poolEjemplosIA('visitaMonto', esLargoEf)
-               :                     poolEjemplosIA(etapaObj.v, esLargoEf);
-  let ejemplo = elegirEjemploPorLongitudIA(poolEj, extensionInstr);
+  const poolEj = esNotifSinCifra          ? EJEMPLOS_NOTIF_SIN_MONTO_IA
+               : esVisitaConCifra         ? poolEjemplosIA('visitaMonto', esLargoEf)
+               : esSeguimientoConCifra    ? poolEjemplosIA('seguimientoMonto', esLargoEf)
+               :                            poolEjemplosIA(etapaObj.v, esLargoEf);
+  let ejemplo = elegirEjemploPorLongitudIA(poolEj, extensionInstrEf);
   // ── EL EJEMPLO CONTRADECÍA LA INSTRUCCIÓN SIN CUENTA ──────────────
   // Con un cliente sin número de cuenta el prompt dice "NO tienes su
   // número de cliente y NO debes inventarlo ni pedirlo entre paréntesis"
@@ -2374,7 +2470,7 @@ ${primerContacto
     // usaba, pero nada obligaba a usarlo: salían mensajes hablando de
     // "saldo pendiente" en abstracto con la cifra capturada sin aparecer,
     // y el trabajo de leerla del PAX se perdía en silencio.
-    ? '- Los montos de [DATOS_CLIENTE] se copian carácter por carácter: no los recalcules, no los redondees, no les cambies el formato. Preséntalos como lo que muestra tu registro, nunca como cifra absoluta e indiscutible.\n- Si [DATOS_CLIENTE] trae monto_en_atraso, ESCRÍBELO en el mensaje, tal cual viene. No basta con aludir al adeudo en abstracto, sin decir de cuánto: esa cifra la leyó el gestor del PAX para que el cliente la vea, y un mensaje de cobranza sin cantidad no le dice cuánto tiene que reunir.'
+    ? '- Los montos de [DATOS_CLIENTE] se copian carácter por carácter: no los recalcules, no los redondees, no les cambies el formato. Preséntalos como lo que muestra tu registro, nunca como cifra absoluta e indiscutible.\n- Si [DATOS_CLIENTE] trae monto_en_atraso, ESCRÍBELO en el mensaje, tal cual viene. No basta con aludir al adeudo en abstracto, sin decir de cuánto: esa cifra la leyó el gestor del PAX para que el cliente la vea, y un mensaje de cobranza sin cantidad no le dice cuánto tiene que reunir.\n- LA CIFRA ES INFORMACIÓN, NO ES LA PETICIÓN. Va en su propia frase, como un dato de tu registro que le estás pasando —de cuánto es el atraso que trae hoy—, y esa frase termina ahí. PROHIBIDO pegarla a lo que le pides y PROHIBIDO convertirla en la pregunta: nada de "¿su pago de <cifra> ya quedó?", "¿va a cubrir los <cifra>?" ni "¿me deposita <cifra>?". Primero le informas cuánto trae, y después, aparte, le pides lo que le ibas a pedir.\n- Y NUNCA le pongas cifra a lo que él va a dar. Tú informas el atraso; la cantidad que abone la decide él.'
     : '- PROHIBIDA cualquier cifra monetaria: monto de atraso, saldo, total, cuota semanal. No la recibiste y no se deduce de otros datos. Ancla lo concreto en su día de pago.';
 
   // ── LA FIRMA ES DEL DOCUMENTO, NO DEL CHAT ────────────────────────
@@ -2604,7 +2700,7 @@ ${materia}`
     : `[CADENCIA] Cómo se ve esto en la pantalla del cliente:
 - UN SOLO PÁRRAFO CORRIDO, sin líneas en blanco. Se teclea de un tirón, encadenando con comas: saludo, quién eres, la disculpa por escribirle, el motivo, lo que le pides, y que quedas a sus órdenes.${esLargoEf ? ' Con esta extensión puede partirse en DOS; nunca tres.' : ''}
 - Las partes del recorrido del ENCARGO son el ORDEN de las ideas, no bloques separados: van seguidas dentro del mismo párrafo.
-- ${esCorto ? 'De tres a cinco frases cortas' : esLargoEf ? 'De siete a diez frases' : 'De cuatro a siete frases'}, y ninguna que encadene tres ideas seguidas: cuando una frase explica y además pide y además argumenta, deja de sonar a recado.
+- ${esCorto ? 'De dos a tres frases' : esLargoEf ? 'De seis a ocho frases' : 'De cuatro a cinco frases'}, y ninguna que encadene tres ideas seguidas: cuando una frase explica y además pide y además argumenta, deja de sonar a recado.
 - Un mensaje maquetado en bloques se lee como circular. El gestor escribe desde su teléfono entre una casa y la siguiente, no redacta un comunicado.
 - La firma y el teléfono al pie NO van. Esto le llega desde tu número, así que firmarlo no le dice nada que no sepa y lo convierte en circular. El mensaje termina en lo que le pides.`;
 
