@@ -23,7 +23,7 @@
 // BUILD: g1.0
 // ═══════════════════════════════════════════════════════════════════════════
 
-export const BUILD_GUARDRAIL = 'gr-v301 · avisa si el monto capturado no se usa';
+export const BUILD_GUARDRAIL = 'gr-v323 · vigila el recado a una referencia';
 
 // ───────────────────────────────────────────────────────────────────────────
 // 1. LÉXICOS
@@ -196,9 +196,14 @@ const PROMESAS_RESULTADO = [
 // aval y el obligado solidario pueden ser objeto de la gestión.
 //
 // 'aval' y 'obligado solidario' NO están aquí a propósito: la ley SÍ
-// permite gestionar con ellos, y Mensajes Directos tiene un bloque
-// dedicado a cuando el destinatario es un aval. Meterlos daría un falso
-// positivo en todos esos mensajes.
+// permite gestionar con ellos, así que nombrarlos en un mensaje al
+// deudor no es una infracción. Meterlos daría un falso positivo.
+//
+// v323: 'referencias personales' y 'sus referencias' SÍ están, y siguen
+// estándolo aunque ahora exista el chip de Referencia. Escribirle a una
+// referencia es un caso aparte y lo vigila vRecado; lo que esta lista
+// caza es AMENAZAR al deudor con ir a buscarlas, que es otra cosa y
+// sigue prohibida.
 const TERCEROS = [
   'vecino', 'vecina', 'sus vecinos', 'referencias personales',
   'sus referencias', 'sus familiares', 'su familia', 'compañeros de trabajo',
@@ -220,6 +225,31 @@ const TERCEROS = [
   // pedir que un tercero pague o entregue el recado
   'quien le conteste', 'quien conteste', 'la persona que conteste',
   'con quien se encuentre', 'con quien esté', 'con quien este',
+];
+
+// ── EL RECADO A UNA REFERENCIA ──────────────────────────────────────
+// Cuando el destinatario NO es el deudor, el mensaje puede decir QUIÉN
+// escribe pero no A QUÉ: identificarse es legal, contarle a un tercero
+// que otro debe dinero no lo es.
+//
+// EL PROMPT LO PROHÍBE EN SEIS SITIOS Y AUN ASÍ ESTO EXISTE. Es la regla
+// de la casa: el prompt es una preferencia, el recorte es el control. Y
+// aquí el fallo no cuesta un mensaje feo — cuesta una queja en REDECO
+// puesta por alguien que ni siquiera es cliente.
+//
+// La lista es de PALABRAS, no de frases: cualquier rodeo que llegue a
+// decirlo tiene que pasar por una de ellas. Va con límite de palabra,
+// así que "crédito" no casa dentro de otra cadena.
+const RECADO_PROHIBIDO = [
+  'cobranza', 'cobro', 'cobrar', 'adeudo', 'deuda', 'debe', 'atraso',
+  'atrasado', 'atrasada', 'moratorio', 'moratorios', 'saldo', 'vencido',
+  'vencida', 'crédito', 'credito', 'préstamo', 'prestamo', 'pago',
+  'pagos', 'pagar', 'abono', 'abonar', 'cuota', 'mensualidad',
+  'liquidar', 'liquidación', 'liquidacion', 'refinanciar', 'reestructura',
+  'moroso', 'morosa', 'cartera', 'buró', 'buro', 'demanda', 'legal',
+  'su cuenta', 'la cuenta', 'cuenta pendiente', 'asunto pendiente',
+  'situación de su', 'situacion de su', 'ponerse al corriente',
+  'al corriente', 'regularizar', 'regularice',
 ];
 
 const FIRMA_EXACTA = 'Controla Mx | Gestor asignado';
@@ -438,6 +468,23 @@ function vTerceros(textoNorm) {
   return hits.length
     ? res('terceros', 'critico', false, 'Menciona terceros ajenos al crédito: ' + hits.join(', '))
     : res('terceros', 'critico', true);
+}
+
+/**
+ * Solo corre cuando el destinatario es una REFERENCIA. Es la única regla
+ * del guardrail que se enciende por quién recibe y no por qué dice.
+ *
+ * No sustituye a vTerceros: aquélla vigila que no se AMENACE con ir a
+ * terceros; ésta, que al tercero que ya tienes delante no se le cuente
+ * nada. Los dos casos son reales y ninguno cubre al otro.
+ */
+function vRecado(textoNorm, relacion) {
+  if (relacion !== 'referencia') return res('recado', 'critico', true);
+  const hits = buscarLista(textoNorm, RECADO_PROHIBIDO);
+  return hits.length
+    ? res('recado', 'critico', false,
+        'Recado a una referencia que revela el asunto: ' + hits.slice(0, 5).join(', '))
+    : res('recado', 'critico', true, 'Recado sin revelar el asunto.');
 }
 
 function vCanales(textoNorm) {
@@ -721,6 +768,8 @@ function vRepeticion(cuerpo, previos) {
  *                   dígitos del mensaje que no esté aquí es un monto inventado.
  *   lineasEsperadas número, si se pidió una extensión exacta
  *   previos         array de mensajes anteriores a esta persona (anti-repetición)
+ *   relacion        'deudor' | 'referencia'. Con 'referencia' se enciende la
+ *                   regla del recado: el mensaje no puede nombrar el asunto.
  *   notaOferta      la nota del PAX tal como la escribió el gestor, si la hay.
  *                   Se comprueba que el mensaje NO la transcriba: sus cifras
  *                   se copian, su redacción no.
@@ -742,6 +791,7 @@ export function validarSalidaIA(texto, opciones) {
     resultados.push(vFormulas(n, contexto, esDocumentoFormalIA(cuerpo)));
     resultados.push(vMontoUsado(cuerpo, o));
     resultados.push(vTerceros(n));
+    resultados.push(vRecado(n, o.relacion));
     resultados.push(vCanales(n));
     resultados.push(vAmenazas(n));
     resultados.push(vPromesas(n));

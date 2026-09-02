@@ -43,7 +43,8 @@ import {
   SITUACIONES_V2, OBJETIVOS_V2, PRESIONES_V2, SOLUCIONES_IA, EXTENSIONES_IA,
   EXTENSIONES_V2,
   resolverSituacionV2, extensionDeV2, SIN_CONSECUENCIAS_V2, MODELOS_REDACCION,
-  construirSystemPromptV2IA, construirBloqueAcuerdoIA, construirBloqueDatosIA, calcularSaldoConvenioIA,
+  construirSystemPromptV2IA, construirBloqueAcuerdoIA, construirBloqueDatosIA,
+  construirBloqueDatosRecadoIA, calcularSaldoConvenioIA,
   APERTURAS_ESTILO_NEG, CIERRES_ESTILO_NEG, estiloAleatorioIA, bloqueHoyIA,
   ETAPAS_IA, TONOS_IA, obtenerEjemploFewShotIA, obtenerArgumentosIA,
   obtenerSemillaVariabilidadIA, construirSystemPromptSmsIA,
@@ -65,7 +66,7 @@ import {
 
 // Y el de Mensajes Directos, tercero de la familia. Mismo trato.
 import {
-  ESCENAS_DIR2, RESULTADOS_DIR2, MOTIVOS_DIR, ESQUELETOS_DIR, BLOQUE_AVAL_DIR,
+  ESCENAS_DIR2, RESULTADOS_DIR2, MOTIVOS_DIR, ESQUELETOS_DIR, BLOQUE_REFERENCIA_DIR,
   construirSystemPromptDirV2, construirTurnosFewShotDir, construirBloqueDatosNegDir,
   obtenerAnguloDir, obtenerAlternativaDir, obtenerObjecionesDir, obtenerBeneficiosDir,
   APERTURAS_DIR_V2,
@@ -281,10 +282,17 @@ export function armarCobranza(entrada) {
     sinCuenta: !!o.sinCuenta || !String((cliente && cliente.numCliente) || '').trim(),
   });
 
-  const userPrompt = construirBloqueDatosIA(
-    cliente, cuotaNum, saldoNum, String(o.telefono || ''),
-    String(o.nombreGestor || ''), incluirMonto, atraso, unidadAtraso
-  );
+  // ── EL RECADO A UNA REFERENCIA NO RECIBE EL EXPEDIENTE ─────────
+  // El systemPrompt ya salió por la salida temprana de
+  // construirSystemPromptV2IA; el userPrompt tiene que salir por la
+  // suya o el servidor mandaría el número de cuenta y el monto por un
+  // camino que el teléfono ya cerró. Los dos lados, o ninguno.
+  const userPrompt = String(o.relacion || 'deudor') === 'referencia'
+    ? construirBloqueDatosRecadoIA(cliente, String(o.firmaTel || ''), String(o.nombreGestor || ''))
+    : construirBloqueDatosIA(
+        cliente, cuotaNum, saldoNum, String(o.telefono || ''),
+        String(o.nombreGestor || ''), incluirMonto, atraso, unidadAtraso
+      );
 
   // Las palancas que ESTE prompt acabó usando. El teléfono las guarda como
   // gastadas para que la siguiente vuelta se apoye en otras: sin devolverlas,
@@ -407,7 +415,7 @@ export function armarDirecto(entrada) {
     nombre, nombreGestor,
     firmaTelLinea: String(o.firmaTel || ''),
     escenaInstr: motivoObj.instr,
-    bloqueDestinatario: o.relacion === 'aval' ? BLOQUE_AVAL_DIR : '',
+    bloqueDestinatario: o.relacion === 'referencia' ? BLOQUE_REFERENCIA_DIR : '',
     detalle: String(o.detalle || '').trim(),
     bloqueDatosPax: datosPax.length ? ('[DATOS DEL PAX]\n' + datosPax.join('\n')) : '',
     cierreResultado: res.cierre,

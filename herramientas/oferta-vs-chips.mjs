@@ -46,7 +46,11 @@ const EJES = {
   tono:      ['suave','media','alta'],
   extension: ['corto','normal','detallado'],
   solucion:  ['auto','abono','plan','liquidacion','reestructura'],
-  relacion:  ['deudor','aval'],
+  // Solo 'deudor': con 'referencia' el prompt es un recado y NO lleva
+  // oferta del PAX a propósito. Meterlo aquí reportaba el 50% de
+  // "la oferta no produce bloque" midiendo un motor que no es éste.
+  // Las invariantes del recado viven en invariantes.mjs, sección N.
+  relacion:  ['deudor'],
   monto:     [true,false],
 };
 

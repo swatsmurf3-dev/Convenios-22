@@ -2153,7 +2153,119 @@ export function construirBloqueAcuerdoIA(cmp) {
 - Una sola mención en todo el mensaje. Si vuelve a aparecer más adelante, deja de ser un dato y se vuelve un reclamo.`;
 }
 
+// ═══════════════════════════════════════════════════════════════════
+// EL RECADO A UNA REFERENCIA — constructor propio, no un parche
+// ═══════════════════════════════════════════════════════════════════
+//
+// POR QUÉ NO SE PARCHEA EL PROMPT DE COBRANZA. Ese prompt está armado
+// entero alrededor de persuadir a un deudor: la [LEY] obliga a decir
+// "encargado de SU CUENTA con Banco Azteca" en todos los mensajes, [LA
+// SITUACIÓN] describe una gestión de cobro, las PALANCAS y los
+// BENEFICIOS argumentan sobre el adeudo, el ENCARGO ordena un recorrido
+// que termina pidiendo movimiento, y CIERRE_AMARRADO exige compromiso
+// para hoy. Ninguna de esas seis cosas vale aquí, y todas son
+// obligatorias allá.
+//
+// Apagarlas una por una habría dejado media docena de órdenes
+// obligatorias peleando contra media docena de prohibiciones nuevas —
+// la trampa que este proyecto ya conoce: cuando dos reglas obligatorias
+// se contradicen, el modelo resuelve el conflicto como puede, y aquí
+// "como puede" es contarle a un tercero que alguien debe dinero.
+//
+// Un recado tiene cuatro frases y ninguna variabilidad que administrar.
+// Sale más corto escribirlo entero que desactivar el otro.
+//
+// UNA SOLA PUERTA. La salida temprana vive dentro de
+// construirSystemPromptV2IA, que es por donde pasan la ficha, el número
+// libre y el servidor. Así el caso nuevo lo heredan los tres sin que
+// nadie tenga que acordarse.
+export function construirPromptRecadoRefIA(ctx){
+  const { nombreGestor = '', bloqueContexto = '', bloqueMisMensajes = '',
+          firmaTelLinea = '' } = ctx || {};
+  // Los tres llamadores ya mandan la línea de teléfonos en `firmaTelLinea`
+  // —es la misma cadena que iría al pie de un documento— así que no hace
+  // falta abrir una ranura nueva en la firma y arriesgarse a que uno de
+  // los tres se quede sin llenarla. Aquí no es firma: es a dónde llamar.
+  const telContacto = String((ctx && ctx.telContacto) || firmaTelLinea || '').trim();
+  const quien = nombreGestor ? `"${nombreGestor}"` : 'el gestor asignado';
+  // Segundo contacto: la referencia ya recibió un recado tuyo. Repetir
+  // la presentación completa convierte el recado en insistencia, que es
+  // justo lo que no se puede hacer con quien no debe nada.
+  const yaEscrito = !!String(bloqueMisMensajes || '').trim();
+
+  return `[ROL] Eres ${quien}, gestor de "Controla Mx" para Banco Azteca. Escribes UN mensaje de WhatsApp en español, listo para enviar. No eres una IA ni te presentas como tal.
+
+[LEY] Nada de lo que sigue levanta una sola de estas. Si algo posterior las contradice, mandan éstas.
+${BLOQUE_REFERENCIA_V2}
+- Trata de USTED a quien recibe el mensaje, en todo el mensaje.
+- PROHIBIDA cualquier cifra: montos, saldos, cuotas, semanas, días, porcentajes. Y PROHIBIDO el número de cuenta o de cliente. No los recibiste y no se deducen.
+- Cíñete a los datos recibidos. Si un dato no viene, no lo menciones ni lo inventes.
+- No sabes el nombre de quien recibe este mensaje. NO lo saludes por su nombre y NO te lo inventes: abre por el momento del día.
+- El nombre de la persona que BUSCAS sí lo tienes en [DATOS_RECADO] y va UNA sola vez.
+
+${bloqueHoyIA()}
+
+[EL ENCARGO] Estás intentando comunicarte con la persona que buscas y no lo has logrado. Le escribes a alguien que aparece como referencia suya para pedirle un favor: que le haga llegar el recado.
+
+Escríbelo como se lo escribirías a un desconocido al que le estás pidiendo algo, no como un aviso. En este orden de ideas:
+- El saludo por el momento del día.
+- Quién eres: tu nombre, que eres gestor de Controla Mx y que atiendes cuentas de Banco Azteca. Una frase, sin cargo de cobranza y sin decir a qué vienes.
+- Una disculpa breve y sincera por escribirle sin conocerla, porque su número aparece como referencia de la persona que buscas.
+- El favor: que si tiene manera de contactarla, le pida que se comunique contigo.${telContacto ? `\n- El número al que puede comunicarse: ${telContacto}. Escríbelo tal cual.` : ''}
+- El agradecimiento, y que si no tiene manera de localizarla no hay problema.
+
+[LA PUERTA DE SALIDA ES OBLIGATORIA] La última idea del mensaje es que si no puede o no tiene contacto con esa persona, no pasa nada. Sin esa frase el favor se lee como una obligación, y esta persona no tiene ninguna.
+
+[CADENCIA]
+- UN SOLO PÁRRAFO corrido, sin líneas en blanco, sin viñetas, sin negritas y sin encabezados.
+- De tres a cinco frases. Ni una más.
+- Nada de firma al pie, ni "Controla Mx | Gestor asignado", ni despedida de carta. Esto le llega desde tu número.
+- Sin urgencia, sin plazos, sin "a la brevedad", sin "es importante" y sin "necesito con carácter urgente". Es un favor, y quien lo pide no apura.
+- Nada de "el motivo de mi mensaje", "por medio del presente", "quedo a la espera" ni "espero que se encuentre bien".${yaEscrito ? '\n- YA LE ESCRIBISTE ANTES a esta persona. Preséntate en menos palabras que la vez pasada, no repitas la misma frase de disculpa, y no le hagas notar que ya le habías escrito: eso convierte el favor en insistencia.' : ''}
+
+[ASÍ SUENA] Un recado terminado de otro caso. Fíjate en el registro y en el largo, no copies su redacción:
+Buenas tardes, le escribe Ramiro Salas, soy gestor de Controla Mx y atiendo cuentas de Banco Azteca. Una disculpa por escribirle sin conocerla, su número me aparece como referencia de la señora Marisol Aguilar y no he podido comunicarme con ella. Si usted tiene manera de contactarla, ¿me haría el favor de pedirle que se comunique conmigo a este mismo número? Se lo agradecería mucho, y si no tiene forma de localizarla no se preocupe.
+
+[ASÍ NO] Cuatro formas de arruinarlo, descritas y no citadas — no las escribas ni siquiera para negarlas:
+- Explicar por qué la buscas, aunque sea de refilón o con una palabra vaga.
+- Dar a entender que hay algo que resolver, algo que avanza, o algo que conviene atender pronto.
+- Pedirle a esta persona que haga algo más que pasar el recado.
+- Meter prisa o dejar caer que si no responde, pasa algo.
+${bloqueContexto ? '\n'+bloqueContexto+'\n' : ''}
+[SALIDA] Solo el texto final que leerá la persona. Sin introducciones, sin notas, sin markdown, sin comillas envolviendo el texto.`;
+}
+
+// El userPrompt del recado. NO se reusa construirBloqueDatosIA: ése
+// manda numero_cliente, cuota_semanal, monto_en_atraso y dia_pago, y un
+// dato que viaja es un dato que el modelo puede escribir. Aquí no hay
+// nada que prohibirle porque no lo recibe.
+export function construirBloqueDatosRecadoIA(c, telContacto, nombreGestor){
+  const l = [];
+  const _nom = String((c && c.nombre) || '').trim();
+  if(_nom){
+    const _pila = nombrePilaIA(_nom);
+    const _trato = (_pila.seguro && _pila.pila) ? tratoIA(_pila.pila) : '';
+    // El nombre completo, no el de pila: a un tercero se le nombra a la
+    // persona como la conoce, y de pila puede no identificarla.
+    l.push(`persona_que_buscas: "${_nom}"`);
+    if(_trato) l.push(`trato_para_nombrarla: "${_trato}"`);
+  }
+  if(telContacto) l.push(`telefonos_contacto: "${telContacto}"`);
+  if(nombreGestor) l.push(`nombre_gestor: "${nombreGestor}"`);
+  return `[DATOS_RECADO]\n${l.join('\n')}`;
+}
+
 export function construirSystemPromptV2IA(ctx){
+  // ── SALIDA TEMPRANA · EL DESTINATARIO NO ES EL DEUDOR ─────────────
+  // Va lo PRIMERO, antes de desestructurar: nada de lo de abajo aplica
+  // y calcular palancas, esqueletos y ejemplos para tirarlos sería
+  // dejar el camino abierto a que uno se cuele.
+  if(ctx && ctx.relacion === 'referencia'){
+    // Sin palancas gastadas: no se sortearon. Si no se limpia, el
+    // llamador guarda como gastadas las de la vuelta anterior.
+    construirSystemPromptV2IA.ultimasPalancas = [];
+    return construirPromptRecadoRefIA(ctx);
+  }
   const { etapaObj, tonoObj, solucionObj, extensionInstr, horaLimiteLinea,
           nombreGestor, firmaTelLinea, incluirMonto, perfilPago,
           bloqueConsecuencias, bloqueAvance, bloqueNoRepetir, bloqueVariedad = '',
@@ -2918,8 +3030,9 @@ ${aislarContenidoNoConfiable(oferta, 'oferta copiada del PAX')}`;
 // saber cuál estaba usando, y ése es el fallo — no la duplicación.
 //
 // SE UNIFICA POR UNIÓN. Fusionar hacia la ficha habría perdido lo único
-// del proyecto con mandato CONDUSEF explícito: la distinción entre
-// deudor y aval. La ficha nunca la tuvo, y eso es un HUECO de la ficha.
+// del proyecto con mandato CONDUSEF explícito: la distinción entre el
+// deudor y quien no lo es. La ficha nunca la tuvo, y eso era un HUECO
+// de la ficha.
 // ═══════════════════════════════════════════════════════════════
 
 // ── 1. UN SOLO CATÁLOGO DE SITUACIONES ──────────────────────────────
@@ -2928,7 +3041,7 @@ ${aislarContenidoNoConfiable(oferta, 'oferta copiada del PAX')}`;
 // confirmar domicilio, me atendió otra persona) traídas de MOTIVOS_DIR.
 // Se retiraron en v297: no se usaban. Lo que traían de valor —el veto de
 // terceros— NO se fue con ellas: sigue vivo en vetoTercerosV2, que lo
-// enciende por el texto del contexto de campo y por el chip de aval.
+// enciende por el texto del contexto de campo y por el chip de Referencia.
 //
 // La bandera `terceroEnJuego` se conserva en la firma del árbitro aunque
 // hoy ninguna situación la levante: es el gancho por el que una escena
@@ -2981,20 +3094,49 @@ export function situacionesDisponiblesV2({ hayCuenta = true } = {}){
 //
 // Esto ya existía en directos y la ficha no lo tenía. Es el control con
 // el mandato legal más claro del proyecto: CONDUSEF permite gestionar
-// con el deudor, el aval y el obligado solidario, y con nadie más. Que
-// la ficha no lo expusiera significa que un aval en cartera recibía un
-// mensaje redactado como si fuera el titular.
+// el cobro con el deudor, el aval y el obligado solidario, y con nadie
+// más.
+//
+// ── v323 · SALE AVAL, ENTRA REFERENCIA ──────────────────────────────
+// Angel no ha usado el chip de aval una sola vez: su cartera no los
+// trae en la ficha. Lo que sí hace todas las semanas es escribirle a
+// una REFERENCIA para localizar a alguien que no contesta.
+//
+// Y NO ES EL MISMO CHIP CON OTRO RÓTULO — ES EL CASO CONTRARIO.
+// Al aval se le PUEDE cobrar; a la referencia NO. Renombrar la etiqueta
+// habría dejado encendido un bloque que le dice al destinatario que
+// "respondió por el crédito y su responsabilidad es solidaria": dicho a
+// una referencia, eso es una queja en REDECO, no un fallo de estilo.
+//
+// Por eso 'referencia' no es un valor más del mismo motor: tiene
+// constructor propio (construirPromptRecadoRefIA). Ver ahí el porqué.
 export const RELACIONES_V2 = [
-  {v:'deudor', l:'👤 Deudor'},
-  {v:'aval',   l:'🤝 Aval / Obligado solidario'}
+  {v:'deudor',     l:'👤 Deudor'},
+  {v:'referencia', l:'📇 Referencia'}
 ];
 
-// Copiado carácter por carácter de BLOQUE_AVAL_DIR.
-export const BLOQUE_AVAL_V2 = `[DESTINATARIO] La persona a la que escribes es AVAL u OBLIGADO SOLIDARIO del crédito, no el deudor principal — y por ley SÍ puede ser contactada para la gestión de cobro. Dirígete a ella con ese respeto: reconoce en una frase, con neutralidad y sin dramatizar, que respondió por el crédito de otra persona y que su responsabilidad es solidaria; nunca la trates como "el moroso" ni le reproches la situación del titular. Encamina igual a resolver: puede cubrir o abonar ella misma, o ayudar a coordinar la solución. PROHIBIDO pedirle que presione al titular, que lo localice por ti o que te dé información de terceros.`;
+// ── EL BLOQUE DE LA REFERENCIA ──────────────────────────────────────
+// Viaja dentro de [LEY], que es la sección que manda sobre todo lo que
+// venga después. Es lo único de la relación que sigue entrando por la
+// puerta de siempre; el resto del mensaje lo arma otro constructor.
+//
+// LA LÍNEA QUE SEPARA IDENTIFICARSE DE REVELAR. Angel decidió que el
+// recado diga quién escribe —su nombre, Controla Mx y Banco Azteca—
+// porque sin eso la referencia no sabe a quién le está pasando el
+// recado y no lo pasa. Lo que NO puede aparecer es que haya algo
+// pendiente: ni la palabra cobranza, ni adeudo, ni atraso, ni cifras,
+// ni el número de cuenta. Decir de dónde vienes es identificarte;
+// decir a qué vienes es revelarle a un tercero la deuda de otro.
+export const BLOQUE_REFERENCIA_V2 = `[DESTINATARIO — NO ES EL DEUDOR] La persona a la que escribes NO es el titular del crédito: aparece como REFERENCIA suya. Por ley NO se le puede gestionar el cobro, y este mensaje no lo intenta.
+- PROHIBIDO pedirle dinero, un abono, un pago o un comprobante. PROHIBIDO insinuar que ella responde por nada.
+- PROHIBIDO decirle que el titular debe algo, que va atrasado, que tiene un pendiente, un saldo o un problema con su cuenta. No lo digas, no lo insinúes y no lo dejes deducir de un rodeo.
+- PROHIBIDAS estas palabras y sus variantes: cobranza, cobro, adeudo, deuda, atraso, moratorio, saldo, vencido, pendiente de pago, crédito.
+- PROHIBIDO pedirle que presione al titular, que lo convenza, que te diga dónde vive, dónde trabaja, con quién anda o cualquier dato suyo.
+- LO ÚNICO QUE PIDES es que, si tiene manera, le haga llegar el recado de que se comunique contigo. Nada más.`;
 
-/** Vacío para el deudor; el bloque completo para el aval. */
+/** Vacío para el deudor; el bloque completo para la referencia. */
 export function bloqueDestinatarioV2(relacion){
-  return relacion === 'aval' ? BLOQUE_AVAL_V2 : '';
+  return relacion === 'referencia' ? BLOQUE_REFERENCIA_V2 : '';
 }
 
 // ── 4. EL VETO DE TERCEROS ──────────────────────────────────────────
@@ -3007,10 +3149,13 @@ export function bloqueDestinatarioV2(relacion){
 const _RX_TERCERO_V2 = /vecin|familiar|espos|herman|madre|padre|hij|suegr|cuñad|trabajo|empleo|jefe|compañer|referenc|recado|me atendió|atendio otra/i;
 
 export function vetoTercerosV2({ situacion, contexto, relacion } = {}){
-  const porSituacion = !!(situacion && situacion.terceroEnJuego);
-  const porTexto     = !!(contexto && _RX_TERCERO_V2.test(String(contexto)));
-  const porAval      = relacion === 'aval';
-  if(!porSituacion && !porTexto && !porAval) return '';
+  const porSituacion  = !!(situacion && situacion.terceroEnJuego);
+  const porTexto      = !!(contexto && _RX_TERCERO_V2.test(String(contexto)));
+  // v323: era `relacion === 'aval'`. Con el aval el veto era una
+  // precaución —él sí puede recibir gestión—; con la referencia es el
+  // núcleo del caso, así que el gatillo se queda y aprieta más.
+  const porReferencia = relacion === 'referencia';
+  if(!porSituacion && !porTexto && !porReferencia) return '';
   return `[LÍMITE ADICIONAL — HAY UN TERCERO EN JUEGO]
 No menciones contactar, visitar ni presionar a referencias, familiares, compañeros de trabajo o su empleo, ni lo insinúes como consecuencia. Tampoco reveles a ninguna otra persona que existe una deuda: la cuenta solo se habla con quien la tiene a su nombre.`;
 }
@@ -3105,10 +3250,96 @@ ${cierre}
 ${aislarContenidoNoConfiable(t, 'oferta copiada del PAX por el gestor')}`;
 }
 
+// ── POR QUÉ ESTE BLOQUE SE REESCRIBIÓ (v324) ────────────────────────
+//
+// El campo se llenaba y el mensaje salía igual. No era el cableado: la
+// nota viaja bien por los tres caminos —ficha, número libre y servidor—
+// y entra al prompt justo después de [LA SITUACIÓN]. Lo que fallaba era
+// el bloque.
+//
+// Decía «Úsala para personalizar el mensaje». Eso es un permiso, no un
+// encargo, y compite con [ENCARGO], con la situación, con las palancas
+// y con el esqueleto de apertura — todos ellos escritos en imperativo y
+// con un sitio asignado dentro del mensaje. Ante un permiso y seis
+// órdenes, el modelo cumple las seis.
+//
+// Se copia lo que SÍ funciona en este mismo archivo: el bloque de la
+// oferta del PAX manda porque dice tres cosas que éste no decía — que
+// es obligatorio, DÓNDE cae dentro del mensaje, y a QUIÉN le gana
+// cuando choca con otra instrucción.
+//
+// Y se le quita el supuesto que traía de nacimiento. Se llamaba «qué te
+// dijo el cliente» y su única regla concreta era para cuando el cliente
+// afirma haber pagado. Lo que el gestor apunta casi siempre no es lo
+// que el cliente dijo: es lo que PASÓ. Y el caso más frecuente es el
+// contrario de que dijera algo — que no contestó.
+
+// ── LA FAMILIA DEL SILENCIO ─────────────────────────────────────────
+//
+// Un mensaje a quien lleva tres sin contestar no se escribe como el
+// primero, y el prompt no tenía forma de saberlo: `primerContacto` se
+// deduce de bloqueMisMensajes, que es la memoria del teléfono. Cuando
+// esa memoria está vacía —cliente importado, mensajes mandados desde
+// otro sitio, claves que no casan— el prompt cree que es el primer
+// contacto aunque el gestor sepa que no. La nota es el único canal por
+// el que ese hecho puede entrar.
+//
+// SE DETECTA POR LA FORMA NEGATIVA, no por el verbo. «contesta» aparece
+// en «el cliente contesta que va a pagar», que es lo contrario. Todos
+// los patrones exigen la negación o el «sin».
+//
+// Se compara sin acentos porque esto se teclea de pie en la calle.
+const _RX_SILENCIO_CTX = new RegExp([
+  'no\\s+(?:me\\s+|nos\\s+|le\\s+|lo\\s+|los\\s+|las\\s+)*(?:ha\\s+|han\\s+|habia\\s+|quiere\\s+|quiso\\s+|suele\\s+)*(?:contest|respond|leid|lee\\b|leyo\\b|abre\\b|abrio\\b|vio\\b|visto\\b|atiend|atendio\\b)',
+  'sin\\s+(?:contestar|responder|respuesta|leer|abrir|senales)',
+  '\\ben\\s+visto\\b',
+  'no\\s+(?:da|dio|hay)\\s+(?:respuesta|senales)',
+  'ignora\\w*\\s+(?:los\\s+)?(?:mensaje|whats)',
+  'nunca\\s+(?:contesta|responde|lee)'
+].join('|'), 'i');
+
 export function construirBloqueContextoIA(texto){
   const t = String(texto == null ? '' : texto).trim();
   if(!t) return '';
-  return `[CONTEXTO DE CAMPO] Información que el gestor anotó sobre este caso. Úsala para personalizar el mensaje; PARAFRASEA, nunca cites textual. Si dice que el cliente afirma haber pagado, NO pidas dinero: agradece el dato y pide el comprobante para verificarlo. Nunca la conviertas en reproche, acusación ni mención de terceros:
+
+  // ── OJO AL ESCRIBIR AQUÍ ──────────────────────────────────────────
+  // vetoTercerosV2 pasa un regex sobre TODO este bloque, instrucciones
+  // incluidas, para encender el límite de terceros. Si en esta prosa se
+  // cuela una de sus palabras, el veto se enciende en cada mensaje que
+  // traiga nota. Palabras vedadas en este texto: vecin·familiar·espos·
+  // herman·madre·padre·hij·suegr·cuñad·trabajo·empleo·jefe·compañer·
+  // referenc·recado. Hay una prueba que lo comprueba.
+  const silencio = _RX_SILENCIO_CTX.test(_sinAcentos(t));
+
+  // NO ES UN PÁRRAFO MÁS. Si se le pide como añadido, en «corto» no cabe
+  // y se cae; y en «detallado» sale como una cláusula suelta al final,
+  // que es justo la voz de formulario que el prompt entero combate. Se
+  // le da el sitio que de verdad ocupa: la entrada y el argumento.
+  const bloque = `[LO QUE EL GESTOR SABE DE ESTE CASO] Lo vio o lo oyó él en la calle, y no está en ningún otro dato que hayas recibido. No es información de adorno: este mensaje tiene que salir escrito por alguien que sabe esto.
+- QUE SE NOTE, SIN ANUNCIARLO. Al terminar de leer, el cliente tiene que poder ver que quien escribe conoce su caso y no le está mandando lo mismo que a todos. Pero no lo cites, no lo resumas y no digas que lo tienes apuntado.
+- NO ES UN PÁRRAFO APARTE. Es lo que decide POR DÓNDE ENTRAS al asunto y en qué te apoyas para convencer. Si el mensaje es corto, es lo único que lo distingue de cualquier otro.
+- PARAFRASEA SIEMPRE. Viene en la taquigrafía con que el gestor apunta de pie: abreviada, sin acentos, a veces a medias. El cliente no debe verla nunca así, ni entera ni por trozos.
+- NUNCA EN FORMA DE REPROCHE NI DE ACUSACIÓN, y nunca para nombrar a nadie más: lo que el gestor sepa por otra persona no se le enseña al cliente.
+- Si dice que el cliente afirma haber pagado, NO le pidas dinero: agradécele el dato y pídele el comprobante para verificarlo.
+- MANDA SOBRE EL ÁNGULO Y LA APERTURA. Si otra instrucción de este prompt te propone entrar por un sitio o apoyarte en un argumento que esto desmiente, gana esto: las demás se escribieron sin saberlo. Sobre la [LEY] no manda nada.`;
+
+  // ── EL CASO QUE MÁS SE USA, CON SU PROPIO TRATO ───────────────────
+  // Todo lo de aquí está descrito como MOVIMIENTO, nunca como frase
+  // lista. Una frase redactada dentro de una instrucción sale copiada
+  // palabra por palabra — es la lección más cara del proyecto y aquí
+  // valdría el doble, porque este bloque entra en cada mensaje a quien
+  // no contesta, o sea en los mismos ojos una y otra vez.
+  const bloqueSilencio = !silencio ? '' : `
+
+[Y ADEMÁS: A ESTA PERSONA YA LE ESCRIBISTE Y NO CONTESTÓ] Lo dice la nota de arriba. Eso cambia cómo se escribe éste:
+- NO LO ESCRIBAS COMO UN PRIMER ACERCAMIENTO. La identificación va completa, porque la exige la [LEY]. Lo que sobra es el envoltorio de quien llega por primera vez: la disculpa larga por interrumpirle el día y volver a plantearle el caso desde el principio como si nunca hubieras escrito.
+- NO CUENTES LOS MENSAJES. Ni cuántos van, ni desde cuándo, ni que no ha contestado, ni que estás insistiendo. A quien se le reprocha el silencio contesta menos, no más — y hacérselo notar es lo único que este mensaje no se puede permitir.
+- CAMBIA EL ÁNGULO. Los anteriores no lo movieron; el mismo argumento otra vez y más apretado tampoco lo va a mover. Entra por un lado distinto del que entrarías si fuera el primero.
+- BÁJALE EL COSTO DE CONTESTAR, y que eso se note en CÓMO PIDES. Que le baste una respuesta mínima, y que quede claro que contestarte no lo compromete a una cantidad, ni a una fecha, ni a nada firmado. Quien calla casi siempre calla por lo que cree que le van a exigir si abre la boca.
+- DA POR HECHO QUE NO LEYÓ LOS ANTERIORES. Lo imprescindible tiene que estar en éste, dicho en una frase — no el mensaje entero otra vez.
+- PROHIBIDO anunciar que vas a seguir insistiendo, que es el último intento, que vas a buscarlo por otro medio, o que callar tiene alguna consecuencia.`;
+
+  return `${bloque}${bloqueSilencio}
 ${aislarContenidoNoConfiable(t, 'nota de campo del gestor')}`;
 }
 

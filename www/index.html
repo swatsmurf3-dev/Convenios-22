@@ -2303,7 +2303,7 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
       <input id="ia-telefono" type="text" placeholder="Teléfono(s) de contacto a incluir (opcional)" style="width:100%;margin-top:8px;padding:10px 14px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-family:'Inter',sans-serif;outline:none;box-sizing:border-box">
       <label style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;display:block;margin:10px 0 6px">Motor del prompt</label>
       <div id="ia-objetivo-chips" style="display:none"></div><!-- v312: el objetivo no llegaba al prompt; se oculta y se conserva el id porque renderObjetivoChips() lo busca -->
-      <textarea id="ia-contexto" rows="2" placeholder="Qué te dijo el cliente (opcional)" oninput="window.setContextoIA(this.value)" style="display:none"></textarea>
+      <textarea id="ia-contexto" rows="2" placeholder="Detalles a saber (opcional)" oninput="window.setContextoIA(this.value)" style="display:none"></textarea>
       <textarea id="ia-oferta" rows="3" placeholder="Oferta autorizada en PAX (opcional)" oninput="window.setOfertaIA(this.value)" style="display:none"></textarea>
       <div id="ia-pv-hint" style="font-size:11px;color:var(--muted);margin-bottom:4px">v2 experimental: mismo contenido legal, prompt reestructurado. Compara resultados y quédate con el mejor. <span id="ia-build-tag" style="font-family:'DM Mono',monospace"></span></div>
       </div><!-- /ia1-panel -->
@@ -7648,9 +7648,21 @@ function _msgCampos(){
   const add=c=>{ if(c) campos.push(c); };
 
   if(_msgDestino==='libre'){
-    add(_msgCampoTexto('nombre','Nombre de la persona','dir-nombre',
-        {principal:true, lineas:1, pista:'Como se le va a saludar'}));
-    add(_msgCampoTexto('telefono','Teléfono (10 dígitos)','dir-telefono',
+    // ── EL NOMBRE CAMBIA DE DUEÑO SEGÚN LA RELACIÓN (v323) ────────
+    // Con 'deudor' el nombre es de quien RECIBE el mensaje. Con
+    // 'referencia' es de la persona a la que BUSCAS — el que recibe es
+    // la referencia, y su nombre no lo tenemos ni hace falta: el recado
+    // abre por el momento del día.
+    //
+    // Se dice en la pista y no en un campo nuevo porque así la ficha y
+    // el número libre mandan lo mismo: en los dos, el nombre que viaja
+    // es el de la persona buscada. Dos mapeos distintos para el mismo
+    // dato es como se entra a un fallo que nadie reproduce.
+    const _refLibre = (_msgLibre.relacion === 'referencia');
+    add(_msgCampoTexto('nombre', _refLibre?'A quién buscas':'Nombre de la persona','dir-nombre',
+        {principal:true, lineas:1,
+         pista: _refLibre?'El cliente, no la referencia':'Como se le va a saludar'}));
+    add(_msgCampoTexto('telefono', _refLibre?'Teléfono de la referencia':'Teléfono (10 dígitos)','dir-telefono',
         {principal:true, lineas:1, pista:'55 1234 5678'}));
   }
 
@@ -7710,13 +7722,26 @@ function _msgCampos(){
 
       add(_msgCampoChipsTabla('relacion','¿Quién es?', op('relacion'), va('relacion')));
 
+      // ── SUBE A LA PANTALLA, YA NO VIVE PLEGADO (v324) ─────────────
+      // Estaba dentro de "Afinar el mensaje" cuando se llamaba "qué te
+      // dijo el cliente": un caso raro, porque casi nadie dice nada. Al
+      // pasar a ser el sitio donde entra lo que el motor NO puede saber
+      // —empezando por "no ha contestado", que es lo más frecuente que
+      // hay— pasa a tocarse casi siempre, y el orden de esta pantalla es
+      // por frecuencia. Sin clave propia cae en "Cómo se escribe", que
+      // nace abierta; los campos de un mismo título se juntan aunque no
+      // vengan seguidos (ver pintarSecciones en MensajeCampos.kt), así
+      // que no hace falta tocar Kotlin ni moverlo de sitio en la lista.
+      add(_msgCampoTexto('contexto','Detalles a saber','ia-contexto',
+          {lineas:3,
+           pista:'Lo que sabes y el mensaje no: no contestó los de ayer, lleva 3 sin abrir, cobra los viernes…',
+           ayuda:'Escríbelo como te salga, no se copia al mensaje: cambia por dónde entra y en qué se apoya. Si dice que no ha contestado, deja de escribirse como un primer contacto.'}));
+
       add(_msgGrupo('grupoAfinar','Afinar el mensaje', [
         _msgCampoChipsTabla('solucion','Alternativa a ofrecer', op('solucion'), va('solucion')),
         _msgCampoChipsTabla('extension','Extensión', op('extension'), va('extension')),
         _msgCampoNum('lineas','Líneas exactas','ia-lineas-custom',
             'Vacío = usar la extensión de arriba.'),
-        _msgCampoTexto('contexto','Qué te dijo el cliente','ia-contexto',
-            {lineas:2, pista:'Opcional. Se parafrasea, nunca se cita textual.'}),
         _msgCampoTexto('telContacto','Teléfonos a incluir en el mensaje','ia-telefono',
             {lineas:1, pista:'Opcional'})
       ]));
@@ -7789,11 +7814,18 @@ function _msgCampos(){
              ayuda:'Copia lo que leíste en PAX, sin cuidar la redacción. Las cifras salen exactas al mensaje; el texto no se pega, se usa para redactarlo. Sin esto, el mensaje no habla de ninguna oferta.'})
       ]));
 
+      // Mismo campo, mismo nombre y mismo sitio que en la ficha: las dos
+      // pantallas dicen ser el mismo motor desde v253, y dos etiquetas
+      // distintas para el mismo dato es como se acaba creyendo que son
+      // dos cosas. Ver la nota de 'cliente:cobrar'.
+      add(_msgCampoTexto('contexto','Detalles a saber','dir-detalle',
+          {lineas:3,
+           pista:'Lo que sabes y el mensaje no: no contestó los de ayer, lleva 3 sin abrir, cobra los viernes…',
+           ayuda:'Escríbelo como te salga, no se copia al mensaje: cambia por dónde entra y en qué se apoya. Si dice que no ha contestado, deja de escribirse como un primer contacto.'}));
+
       add(_msgGrupo('grupoAfinar','Afinar el mensaje', [
         _msgCampoChipsTabla('solucion','Alternativa a ofrecer', opL('solucion'), _msgLibre.solucion),
-        _msgCampoChipsTabla('extension','Extensión', opL('extension'), _msgLibre.extension),
-        _msgCampoTexto('contexto','Detalle del caso','dir-detalle',
-            {lineas:2, pista:'Lo que quieras que el mensaje tome en cuenta.'})
+        _msgCampoChipsTabla('extension','Extensión', opL('extension'), _msgLibre.extension)
       ]));
       break;
     }
@@ -7848,7 +7880,7 @@ function _msgAplicar(v){
       if(v.tono) window.setTonoIA(v.tono);
       if(v.solucion) window.setSolucionIA(v.solucion);
       // El chip ¿Quién es? se pintaba pero no se aplicaba: sin esto, un
-      // aval seguía recibiendo el mensaje escrito para el titular.
+      // referencia seguía recibiendo el mensaje escrito para el titular.
       if(v.relacion && window.setRelacionIA) window.setRelacionIA(v.relacion);
       if(v.contexto != null && window.setContextoIA) window.setContextoIA(v.contexto);
       if(v.contexto  != null) _msgSet('ia-contexto', v.contexto);

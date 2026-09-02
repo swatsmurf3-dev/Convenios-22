@@ -68,7 +68,7 @@ const GEN = [
     ejes: { etapa:['visita','seguimiento','notificacion'],
             tono:['suave','media','alta'], extension:['corto','normal','detallado'],
             solucion:['auto','abono','plan','liquidacion','reestructura'],
-            relacion:['deudor','aval'], perfil:['buena','regular','batallozo'] },
+            relacion:['deudor'], perfil:['buena','regular','batallozo'] },  // el recado no tiene pools que medir
     arma: c => A.armarCobranza({ cliente: CLIENTE, memoria: {},
       opciones: { variante:'ficha', incluirMonto:true, montoManual:2056, atraso:3, ...FIRMA, ...c } }),
   },
@@ -86,7 +86,7 @@ const GEN = [
     ejes: { etapa:['visita','seguimiento','notificacion'],
             tono:['suave','media','alta'], extension:['corto','normal','detallado'],
             solucion:['auto','abono','plan','liquidacion','reestructura'],
-            relacion:['deudor','aval'] },
+            relacion:['deudor'] },  // idem: ver invariantes.mjs · N
     arma: c => A.armarCobranza({ cliente: { ...CLIENTE, numCliente:'' }, memoria: {},
       opciones: { variante:'libre', sinCuenta:true, incluirMonto:true, montoManual:2056,
                   atraso:14, perfil:null, ...FIRMA, ...c } }),

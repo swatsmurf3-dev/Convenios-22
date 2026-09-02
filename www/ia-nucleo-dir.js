@@ -58,9 +58,17 @@ export const RESULTADOS_DIR2 = [
   {v:'agendar', l:'📍 Agendar visita/hora',
    cierre:'Cierra proponiendo concretar una hora o momento específico para verse o llamarse (ofrece tú dos opciones de horario para que solo elija). No pidas dinero en este mensaje: el objetivo es amarrar el encuentro.'}
 ];
+// v323: aval fuera, referencia dentro. Ver la nota larga en
+// RELACIONES_V2 (ia-nucleo.js) — no es el mismo chip con otro rótulo,
+// es el caso contrario: al aval se le puede cobrar, a la referencia no.
+//
+// Se deja como copia y no como re-exportación por lo mismo que el resto
+// de este archivo: `matriz-prompts.mjs` lo importa de aquí. Los VALORES
+// tienen que ser idénticos a los del núcleo o el chip pinta uno y el
+// motor recibe otro.
 export const RELACIONES_DIR2 = [
-  {v:'deudor', l:'👤 Deudor'},
-  {v:'aval',   l:'🤝 Aval / Obligado solidario'}
+  {v:'deudor',     l:'👤 Deudor'},
+  {v:'referencia', l:'📇 Referencia'}
 ];
 
 export const MOTIVOS_DIR = [
@@ -323,7 +331,7 @@ export const APERTURAS_DIR_V2 = [
 //   · el gestor escribió un tercero en el detalle (le atendió la esposa, se lo dijo un vecino)
 //   · hay consecuencias permitidas: al escalar la presión es donde el modelo puede derivar
 //     hacia "voy a tener que hablar con..."
-//   · el destinatario es aval u obligado solidario, que ya es una relación con terceros de por medio
+//   · el destinatario no es el deudor, que ya es una relación con terceros de por medio
 export const _RX_TERCERO = /vecin|esposa|esposo|se[ñn]ora|se[ñn]or de la casa|hij[oa]|madre|padre|mam[áa]|pap[áa]|herman[oa]|suegr|comadre|compadre|familiar|pariente|patr[óo]n|jefe|trabajo|empleo|nuera|yerno|cu[ñn]ad|me atendi[óo]|le dijeron|me dijeron|referencia/i;
 export function vetoTercerosDirV2(detalle, bloqueConsecuencias, bloqueDestinatario){
   const hayTercero = (detalle && _RX_TERCERO.test(detalle)) || !!bloqueConsecuencias || !!bloqueDestinatario;
@@ -585,7 +593,7 @@ ${repaso}
 
 
 // ── Lo que estaba suelto dentro del generador ────────────────────────
-// El esqueleto y el bloque de aval vivían como literales dentro de
+// El esqueleto y el bloque de destinatario vivían como literales dentro de
 // window.generarMensajeDirecto, así que solo existían en el teléfono.
 // Salen aquí sin cambiar una palabra.
 
@@ -596,7 +604,15 @@ export const ESQUELETOS_DIR = [
   'saludo y presentación → motivo del contacto → beneficio de resolver → salida u oferta → cierre'
 ];
 
-export const BLOQUE_AVAL_DIR = `[DESTINATARIO] La persona a la que escribes es AVAL u OBLIGADO SOLIDARIO del crédito, no el deudor principal — y por ley SÍ puede ser contactada para la gestión de cobro. Dirígete a ella con ese respeto: reconoce en una frase, con neutralidad y sin dramatizar, que respondió por el crédito de otra persona y que su responsabilidad es solidaria; nunca la trates como "el moroso" ni le reproches la situación del titular. Encamina igual a resolver: puede cubrir o abonar ella misma, o ayudar a coordinar la solución. PROHIBIDO pedirle que presione al titular, que lo localice por ti o que te dé información de terceros.`;
+// ── v323 · ERA BLOQUE_AVAL_DIR, CON EL TEXTO DUPLICADO ──────────
+// El bloque vivía copiado carácter por carácter aquí y en ia-nucleo.js,
+// y era texto legal: exactamente la clase de duplicado que este archivo
+// se creó para evitar. Ahora se re-exporta el del núcleo, que es el
+// único sitio donde se edita.
+//
+// El nombre cambia a propósito. Un `BLOQUE_AVAL_DIR` que por dentro
+// hablara de referencias es la trampa peor: compila, importa y miente.
+export { BLOQUE_REFERENCIA_V2 as BLOQUE_REFERENCIA_DIR } from './ia-nucleo.js';
 
 // Datos del cliente para la negociación directa (contacto que no está
 // en la base): salió de ia-directos.js igual que el resto.

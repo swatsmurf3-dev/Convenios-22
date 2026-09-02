@@ -104,7 +104,7 @@ import {
 } from './ia-nucleo-dir.js';
 import { construirSystemPromptV2IA, resolverSituacionV2, extensionDeV2,
          OBJETIVOS_V2, SITUACIONES_UNIFICADAS_V2, SIN_CONSECUENCIAS_V2,
-         construirBloqueDatosIA,
+         construirBloqueDatosIA, construirBloqueDatosRecadoIA,
          construirBloqueContextoIA, configGeneracionIA } from './ia-nucleo.js';
 import { renderPanelNeg2, construirSystemPromptNegV2, construirBloqueExcusaNegociacionIA,
          construirBloqueAlternativasNegociacionIA, obtenerEjemploFewShotNegociacionIA,
@@ -911,7 +911,7 @@ window.generarMensajeDirecto = async function(){
   // ella. Se deja el estado y su interruptor intactos, y fuera el cálculo
   // que engañaba al que leyera esto.
   // ═ PANEL v2: Presión decide tono+advertencias; alternativa fija en abono (abridor universal);
-  //   Relación adapta el mensaje cuando el destinatario es aval/obligado solidario ═
+  //   Relación desvía el mensaje entero cuando el destinatario es una referencia ═
   // bloqueCierre salía de obtenerCierreDir() y tampoco llegaba: el cierre
   // lo manda el objetivo, vía _objD.cierre.
   const bloqueVariedadD = bloqueVariedadIA('dir');
@@ -941,8 +941,8 @@ window.generarMensajeDirecto = async function(){
   // después el camino unificado de abajo. La única salida que sobrevivía
   // era motivoObj, y por ahí se colaba al turno de ejemplo.
   //
-  // `bloqueDestinatario` se calculaba y no se usaba: el bloque del aval
-  // lo pone el constructor a partir de `relacion`.
+  // `bloqueDestinatario` se calculaba y no se usaba: el bloque del
+  // destinatario lo pone el constructor a partir de `relacion`.
   // ── v253: UN SOLO MOTOR ────────────────────────────────────────
   // Hasta v252 esto tenía constructor propio (construirSystemPromptDirV2)
   // y vocabulario propio (Motivo/Tono) para el MISMO trabajo que la
@@ -1033,10 +1033,18 @@ window.generarMensajeDirecto = async function(){
   // Ahora el respaldo manda exactamente lo que manda el servidor: el
   // bloque de datos, con el atraso en DIAS, que es lo que pide el campo.
   const _cliLibre = { nombre, numCliente:_cuentaD };
-  const userPrompt = construirBloqueDatosIA(
-    _cliLibre, 0, montoManual, telefono, nombreGestor,
-    montoManual > 0, diasEfectivos, 'dias'
-  );
+  // ── EL RECADO A UNA REFERENCIA NO RECIBE EL EXPEDIENTE ─────────
+  // Mismo motivo que en la ficha: numero_cliente, monto_en_atraso y
+  // dias_de_atraso no pueden salir hacia un tercero, y la forma de que
+  // no salgan es no mandárselos. Aquí `nombre` es la persona a la que
+  // BUSCAS, no quien recibe — ver la pista del campo en index.html.
+  const _esRecadoD = (V2D.relacion === 'referencia');
+  const userPrompt = _esRecadoD
+    ? construirBloqueDatosRecadoIA(_cliLibre, firmaTelLinea, nombreGestor)
+    : construirBloqueDatosIA(
+        _cliLibre, 0, montoManual, telefono, nombreGestor,
+        montoManual > 0, diasEfectivos, 'dias'
+      );
   const turnosFewShot = [{role:'user', parts:[{text:userPrompt}]}];
   if(window.guardarPalancasGastadasIA)
     window.guardarPalancasGastadasIA(_claveHistDir, construirSystemPromptV2IA.ultimasPalancas || []);
@@ -1158,22 +1166,23 @@ window.generarMensajeDirecto = async function(){
     // mensaje UNA vez más, diciéndole al modelo qué rompió. Si la
     // segunda tampoco pasa, se entrega igual y marcada — el gestor
     // está en la calle y sin mensaje es peor que con observación.
-    const _rev = await revisarYCorregirIA(texto, {contexto:'directos',
+    const _cifrasRecadoD = cifrasAutorizadasIA(firmaTelLinea, telefono);
+    const _rev = await revisarYCorregirIA(texto, {contexto:'directos', relacion:V2D.relacion,
                                        // La oferta capturada AUTORIZA cifras por sí sola, igual que
                                        // en la ficha: el interruptor de monto habla del atraso, no
                                        // de lo que aprobó el dispositivo.
-                                       permitirCifras:(montoManual>0 || !!_ofertaD),
+                                       permitirCifras: _esRecadoD ? _cifrasRecadoD.length>0 : (montoManual>0 || !!_ofertaD),
                                        // Y el control de pegado, que sin la nota no se puede hacer:
                                        // el prompt le prohíbe transcribirla, pero una prohibición en
                                        // el prompt es una preferencia, no un control.
-                                       notaOferta:_ofertaD,
+                                       notaOferta:_esRecadoD?'':_ofertaD,
                                        // Iba solo el monto. Faltaban el número de cuenta —que el
                                        // prompt ORDENA escribir cuando existe— y los días. La ficha
                                        // y el Centro de envío ya pasaban los suyos; ésta no, y el
                                        // guardrail marcaba como inventada una cifra que él mismo pidió.
                                        // Las de la oferta, por el mismo motivo: el prompt le ORDENA
                                        // citarlas tal cual.
-                                       cifrasEsperadas:cifrasAutorizadasIA(montoManual, diasEfectivos, _cuentaD, _ofertaD)}, (bloqueCorreccion) =>
+                                       cifrasEsperadas: _esRecadoD ? _cifrasRecadoD : cifrasAutorizadasIA(montoManual, diasEfectivos, _cuentaD, _ofertaD)}, (bloqueCorreccion) =>
       segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:(_srvSys||systemPrompt),
                        contents:(_srvUser?[{role:'user',parts:[{text:_srvUser}]}]:turnosFewShot),
                        genCfg:configGeneracionIA('cobranza', MODELOS_REDACCION[0]),
@@ -1181,7 +1190,7 @@ window.generarMensajeDirecto = async function(){
     texto = _rev.texto;
     const gr = _rev.gr;
     const dbgDir=document.getElementById('dir-debug-linea');
-    if(dbgDir) dbgDir.textContent = `${gr.resumen} · ${BUILD_IA} · ${viaServidor?'servidor':'teléfono'}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª sin éxito'):''} · ${_iaPanelV2?('panel v2 · '+V2D.escena+'→'+V2D.resultado+' · '+(V2D.relacion==='aval'?'AVAL · ':'')+V2D.presion+' · '):''}manual leído: ${montoManual>0?'$'+montoManual:'—'} · días: ${diasManual>0?diasManual:'—'}`;
+    if(dbgDir) dbgDir.textContent = `${gr.resumen} · ${BUILD_IA} · ${viaServidor?'servidor':'teléfono'}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª sin éxito'):''} · ${_iaPanelV2?('panel v2 · '+V2D.escena+'→'+V2D.resultado+' · '+(V2D.relacion==='referencia'?'RECADO · ':'')+V2D.presion+' · '):''}manual leído: ${montoManual>0?'$'+montoManual:'—'} · días: ${diasManual>0?diasManual:'—'}`;
     document.getElementById('dir-preview').value=texto;
     document.getElementById('dir-resultado').style.display='block';
     if(msgEl){

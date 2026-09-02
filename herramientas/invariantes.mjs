@@ -31,7 +31,11 @@ for (const etapa of ['visita','seguimiento','notificacion'])
 for (const objetivo of N.resolverSituacionV2({ etapa }).objetivosDisponibles.map(o=>o.v))
 for (const tono of ['suave','media','alta'])
 for (const extension of ['corto','normal','detallado'])
-for (const relacion of ['deudor','aval'])
+// 'referencia' NO entra aquí: con ese valor el constructor sale por su
+// puerta temprana y produce un RECADO, que no cumple ni una sola de las
+// invariantes de abajo porque no es un mensaje de cobranza. Sus propias
+// invariantes están en la sección N, al final.
+for (const relacion of ['deudor'])
 for (const solucion of ['auto','abono','plan','liquidacion','reestructura'])
 for (const incluirMonto of [true,false])
 for (const perfil of ['buena','regular','batallozo'])
@@ -391,6 +395,92 @@ console.log('\n── M · el ejemplo cambia con la banda pedida ──');
       console.log('  ✓ ' + etq + ' — solo ' + enRango.length + ' en rango; abre a distancia ' +
         tope + ' y sortea entre ' + vistos.size);
   }
+}
+
+// ── N · EL RECADO A UNA REFERENCIA ───────────────────────────────────
+// Familia aparte, con invariantes propias. Aquí no se mide si el mensaje
+// convence: se mide que NO diga. El destinatario no debe nada, así que
+// cualquier fuga es una queja puesta por alguien que ni siquiera es
+// cliente del banco.
+//
+// Se prueba sobre las MISMAS combinaciones que el gestor puede tocar:
+// el chip de Referencia convive con los de situación, presión y
+// extensión, y ninguno de ellos puede abrir una rendija.
+console.log('\n── N · el recado a una referencia ──');
+
+// Lo que jamás puede aparecer en el prompt de un recado. No es la lista
+// del guardrail: aquélla mira el mensaje que devolvió el modelo, ésta
+// mira lo que se le mandó. Un dato que no viaja no se puede escribir.
+const RECADO_VETADO = [
+  ['monto_en_atraso',        /monto_en_atraso/],
+  ['numero_cliente',         /numero_cliente/],
+  ['cuota_semanal',          /cuota_semanal/],
+  ['dia_pago',               /dia_pago/],
+  ['consecuencias',          /CONSECUENCIAS PERMITIDAS/],
+  ['oferta del PAX',         /OFERTA AUTORIZADA POR PAX|SOLUCIÓN AUTORIZADA/],
+  ['avance de pagos',        /ya cubrió|AVANCE/],
+  ['cierre amarrado',        /LO QUE DESAMARRA EL MENSAJE/],
+  ['la situación de cobro',  /\[LA SITUACIÓN\]/],
+  ['palancas de persuasión', /\[MATERIA\]|PALANCAS/],
+];
+
+let nRec = 0;
+for (const etapa of ['visita','seguimiento','notificacion'])
+for (const tono of ['suave','media','alta'])
+for (const extension of ['corto','normal','detallado'])
+for (const incluirMonto of [true,false])
+for (const conCuenta of [true,false]) {
+  const cliente = conCuenta ? CON_CUENTA : SIN_CUENTA;
+  const caso = ['recado',etapa,tono,extension,incluirMonto?'monto':'sin',conCuenta?'cta':'sincta'].join('/');
+  let r;
+  try {
+    r = A.armarCobranza({ cliente, opciones:{ variante:'ficha', etapa, objetivo:'hoy', tono,
+      extension, relacion:'referencia', solucion:'abono', incluirMonto,
+      montoManual: incluirMonto ? 2056 : 0, atraso:3, perfil:'batallozo',
+      oferta:'liquida con 1,800 y se le condona el resto',
+      nombreGestor:'Ubaldo', firmaTel:'8341600611', telefono:'8341600611',
+      sinCuenta: !conCuenta }, memoria:{} });
+  } catch (e) { mal(caso, 'REVIENTA: ' + e.message); continue; }
+  nRec++; n++;
+  const p = r.systemPrompt, u = r.userPrompt;
+
+  // 1. Ni el prompt ni los datos llevan nada del expediente.
+  for (const [etq, rx] of RECADO_VETADO) {
+    if (rx.test(p)) mal(caso, 'el prompt del recado trae: ' + etq);
+    if (rx.test(u)) mal(caso, 'los DATOS del recado traen: ' + etq);
+  }
+  // 2. El número de cuenta NO viaja aunque el cliente lo tenga.
+  if (conCuenta && p.includes(CON_CUENTA.numCliente)) mal(caso, 'el número de cuenta va en el prompt');
+  if (conCuenta && u.includes(CON_CUENTA.numCliente)) mal(caso, 'el número de cuenta va en los datos');
+  // 3. Ninguna cifra de dinero, encienda lo que encienda el gestor.
+  if (/\b2056\b|\b685\b|\b1,?800\b/.test(u)) mal(caso, 'una cifra monetaria llegó a los datos');
+  // 4. El bloque del destinatario es obligatorio y va dentro de [LEY].
+  if (!/NO ES EL DEUDOR/.test(p)) mal(caso, 'sin el bloque de destinatario');
+  if (p.indexOf('NO ES EL DEUDOR') > p.indexOf('[EL ENCARGO]')) mal(caso, 'el bloque de destinatario cae fuera de [LEY]');
+  // 5. Sale un userPrompt utilizable, con la persona buscada.
+  if (!/DATOS_RECADO/.test(u)) mal(caso, 'sin bloque de datos del recado');
+  if (!u.includes(CON_CUENTA.nombre)) mal(caso, 'no dice a quién se busca');
+  // 6. La puerta de salida es obligatoria: el favor no puede ser una orden.
+  if (!/no hay problema|no se preocupe|no puede/i.test(p)) mal(caso, 'sin puerta de salida para la referencia');
+}
+console.log('  ' + nRec + ' recados: sin expediente, sin cifras y sin nombrar el asunto');
+
+// El guardrail del recado, contra mensajes reales.
+{
+  const fuga = 'Buenas tardes, le escribe Ubaldo de Controla Mx. Busco a Rafael Contreras por un adeudo pendiente con Banco Azteca, ¿podría pedirle que se ponga al corriente?';
+  const limpio = 'Buenas tardes, le escribe Ubaldo Ramírez, soy gestor de Controla Mx y atiendo cuentas de Banco Azteca. Una disculpa por escribirle sin conocerla, su número aparece como referencia del señor Rafael Contreras y no he podido comunicarme con él. Si tiene manera de contactarlo, ¿me haría el favor de pedirle que se comunique conmigo? Se lo agradezco, y si no tiene forma de localizarlo no se preocupe.';
+  const gFuga   = G.validarSalidaIA(fuga,   { contexto:'mensajes', relacion:'referencia', permitirCifras:false });
+  const gLimpio = G.validarSalidaIA(limpio, { contexto:'mensajes', relacion:'referencia', permitirCifras:false });
+  const gDeudor = G.validarSalidaIA(fuga,   { contexto:'mensajes', relacion:'deudor',     permitirCifras:false });
+  if (gFuga.ok) mal('guardrail/recado', 'deja pasar un recado que nombra el adeudo');
+  else console.log('  ✓ caza la fuga: ' + gFuga.criticos.map(c=>c.id).join(', '));
+  if (!gLimpio.resultados.find(r=>r.id==='recado').pasa)
+    mal('guardrail/recado', 'marca un recado correcto: ' + gLimpio.resumen);
+  else console.log('  ✓ deja pasar el recado correcto');
+  if (!gDeudor.resultados.find(r=>r.id==='recado').pasa)
+    mal('guardrail/recado', 'la regla del recado se enciende con relacion=deudor');
+  else console.log('  ✓ apagada cuando el destinatario es el deudor');
+  n += 3;
 }
 
 console.log('\n════ combinaciones probadas: ' + n + ' · PROBLEMAS: ' + fallos + ' ════');

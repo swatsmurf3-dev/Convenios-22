@@ -146,7 +146,7 @@ import {
   obtenerSemillaVariabilidadIA, obtenerEjemploFewShotIA, obtenerConsecuenciasIA,
   estiloAleatorioIA,
   obtenerArgumentosIA, obtenerBloquePerfilIA, obtenerBloqueAvanceIA, bloqueHoyIA,
-  calcularSaldoConvenioIA, construirBloqueDatosIA,
+  calcularSaldoConvenioIA, construirBloqueDatosIA, construirBloqueDatosRecadoIA,
   SITUACIONES_V2, OBJETIVOS_V2, PRESIONES_V2, EXTENSIONES_V2,
   RELACIONES_V2, SITUACIONES_UNIFICADAS_V2,
   construirSystemPromptV2IA, construirBloqueAcuerdoIA,
@@ -164,7 +164,7 @@ ETAPAS_IA_LABEL.negociacion = '🤝 Negociación'; // etiqueta para plantillas g
 // Compatibilidad con plantillas guardadas antes de este cambio, que usaban "tono" en vez de "etapa"
 let _iaExtension = 'normal';
 // Deudor por omisión: es casi toda la cartera, y equivocarse hacia el
-// aval metería el bloque de destinatario en un mensaje al titular.
+// referencia metería el recado en un mensaje al titular.
 let _iaRelacion = 'deudor';
 // MIGRACIÓN DE TONO A PRESIÓN. Los cuatro tonos viejos siguen guardados
 // en el teléfono de cada gestor; se traducen una sola vez al nivel de
@@ -687,7 +687,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 2-sep · v322 · el chip de largo ya hace algo; la cifra informa';
+const BUILD_IA = 'build 2-sep · v324 · detalles a saber (el que no contesta)';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -1114,7 +1114,16 @@ window.generarMensajeIA = async function(){
   const bloqueAcuerdoF = (_acuerdo && _acuerdo.fechaTxt)
     ? construirBloqueAcuerdoIA({fechaTxt:String(_acuerdo.fechaTxt), montoTxt:String(_acuerdo.montoTxt||'')})
     : '';
-  const bloqueDatos = construirBloqueDatosIA(c, cuotaNum, saldoNum, telefono, nombreGestor, incluirMontoEfectivo, semanasEfectivas);
+  // ── EL RECADO NO RECIBE EL EXPEDIENTE ──────────────────────
+  // construirBloqueDatosIA manda numero_cliente, dia_pago, cuota_semanal
+  // y monto_en_atraso. A una referencia no se le puede decir ninguno de
+  // los cuatro, y un dato que viaja es un dato que el modelo puede
+  // escribir por accidente. Se le da otro bloque, no el mismo con
+  // prohibiciones encima.
+  const _esRecado = (_iaRelacion === 'referencia');
+  const bloqueDatos = _esRecado
+    ? construirBloqueDatosRecadoIA(c, firmaTelLinea, nombreGestor)
+    : construirBloqueDatosIA(c, cuotaNum, saldoNum, telefono, nombreGestor, incluirMontoEfectivo, semanasEfectivas);
 
   const systemPrompt = construirSystemPromptV2IA({
     etapaObj, tonoObj, solucionObj, extensionInstr, horaLimiteLinea,
@@ -1130,8 +1139,9 @@ window.generarMensajeIA = async function(){
     // no aquí.
     cierreInstr:obj.cierre,
     esLargo:esLargoFicha,
-    // Un cliente de cartera también puede tener aval: hasta v253 la ficha
-    // no lo distinguía y le escribía como si fuera el titular.
+    // v323: con 'referencia' esto sale por la puerta temprana del
+    // constructor y nada de lo de arriba se usa. Ver
+    // construirPromptRecadoRefIA.
     relacion:_iaRelacion,
     sinCuenta:!String(c.numCliente||'').trim()
   });
@@ -1260,8 +1270,16 @@ window.generarMensajeIA = async function(){
     // mensaje UNA vez más, diciéndole al modelo qué rompió. Si la
     // segunda tampoco pasa, se entrega igual y marcada — el gestor
     // está en la calle y sin mensaje es peor que con observación.
-    const _rev = await revisarYCorregirIA(texto, {contexto:'mensajes', permitirCifras:(incluirMontoEfectivo || !!String(_iaOferta||'').trim()), notaOferta:_iaOferta, lineasEsperadas:(lineasCustom&&lineasCustom>0)?lineasCustom:0,
-                                       cifrasEsperadas:cifrasAutorizadasIA(saldoNum, cuotaNum, montoManual, semanasEfectivas, c && c.numCliente,
+    // relacion: enciende la regla del recado. Y en recado las ÚNICAS
+    // cifras admitidas son los teléfonos de contacto — se declaran para
+    // que el propio vCifras marque cualquier otra, que es más estricto
+    // que apagarlo y más barato que una lista nueva.
+    const _cifrasRecado = cifrasAutorizadasIA(firmaTelLinea, telefono);
+    const _rev = await revisarYCorregirIA(texto, {contexto:'mensajes', relacion:_iaRelacion,
+                                       permitirCifras: _esRecado ? _cifrasRecado.length>0
+                                                                 : (incluirMontoEfectivo || !!String(_iaOferta||'').trim()),
+                                       notaOferta:_esRecado?'':_iaOferta, lineasEsperadas:(lineasCustom&&lineasCustom>0)?lineasCustom:0,
+                                       cifrasEsperadas: _esRecado ? _cifrasRecado : cifrasAutorizadasIA(saldoNum, cuotaNum, montoManual, semanasEfectivas, c && c.numCliente,
                                        // El monto del acuerdo previo. Lo dice la propia
                                        // acuerdoIncumplidoIA: sin el, el guardrail marca como
                                        // inventada la cifra que el prompt le ORDENO escribir, y
