@@ -735,38 +735,12 @@ jobs:
           echo "Menú de Hoy copiado:"
           ls android/app/src/main/res/menu/hy_*.xml
 
-      # Quinta pieza nativa de la migración: Cartera, fusión de
-      # Dashboard + Clientes. 4 archivos Kotlin (CarteraSheet, el
-      # plugin, y los 2 Adapters — lista con acordeón/tarjeta rica, y
-      # mosaico de zonas), 4 layouts, 5 drawables. Sin carpeta menu
-      # propia — Cartera no tiene menú de barra superior como Ruta.
-      - name: Copiar Cartera nativa (fusión Dashboard+Clientes, 2 modos, 1 plugin)
-        run: |
-          cp native-plugins/cartera/java/mx/controla/convau/CarteraSheet.kt \
-             native-plugins/cartera/java/mx/controla/convau/CarteraSheetPlugin.kt \
-             native-plugins/cartera/java/mx/controla/convau/CarteraListaAdapter.kt \
-             native-plugins/cartera/java/mx/controla/convau/CarteraMosaicoAdapter.kt \
-             android/app/src/main/java/mx/controla/convau/
-          mkdir -p android/app/src/main/res/layout android/app/src/main/res/drawable
-          cp native-plugins/cartera/res/layout/cr_cartera.xml \
-             native-plugins/cartera/res/layout/cr_fila_cliente.xml \
-             native-plugins/cartera/res/layout/cr_fila_zona_acordeon.xml \
-             native-plugins/cartera/res/layout/cr_tile_zona.xml \
-             android/app/src/main/res/layout/
-          cp native-plugins/cartera/res/drawable/cr_bg_conteo_zona.xml \
-             native-plugins/cartera/res/drawable/cr_dot_zona.xml \
-             native-plugins/cartera/res/drawable/cr_ic_buscar.xml \
-             native-plugins/cartera/res/drawable/cr_ic_chevron.xml \
-             native-plugins/cartera/res/drawable/cr_ic_whatsapp.xml \
-             android/app/src/main/res/drawable/
-          echo "Archivos Kotlin de Cartera copiados:"
-          ls android/app/src/main/java/mx/controla/convau/Cartera*.kt
-          echo "Layouts de Cartera copiados:"
-          ls android/app/src/main/res/layout/cr_*.xml
-          echo "Drawables de Cartera copiados:"
-          ls android/app/src/main/res/drawable/cr_*.xml
-
-          done
+      # Cartera nativa ya NO tiene paso propio. La copiaba una lista a
+      # mano que el paso genérico de arriba ya cubre entera, y que se
+      # había quedado atrás: no mencionaba MapaZonasView, ResumenCarteraSheet,
+      # cr_resumen ni cr_menu_cartera. Bajo `bash -e` una lista a mano solo
+      # puede hacer una cosa: tumbar la build el día que un archivo cambie
+      # de nombre. Si hace falta ver qué llegó, el paso genérico ya lo lista.
 
       # Conecta Kotlin al proyecto (que hasta ahora era 100% Java/JS) y
       # registra el plugin en MainActivity. Es la parte de más riesgo de
