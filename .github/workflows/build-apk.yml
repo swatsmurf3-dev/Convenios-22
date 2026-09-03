@@ -1435,8 +1435,6 @@ jobs:
                   print('CameraX: dependencias agregadas (' + CAMERAX + ')')
           PYEOF
 
-          PYEOF
-
       # WorkManager trae su propio receptor de arranque para reprogramar
       # el trabajo pendiente después de un reinicio, y declara este
       # permiso en el manifest de su propia librería. En teoría se
