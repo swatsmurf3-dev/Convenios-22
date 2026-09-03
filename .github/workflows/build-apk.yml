@@ -807,11 +807,39 @@ jobs:
           chmod +x "$MATC"
           echo "matc: $MATC ($FILAMENT)"
 
+          # Las opciones que acepta ESTA version, en el log siempre.
+          # Cuesta veinte lineas y evita adivinar la sintaxis de una
+          # herramienta que no se puede probar antes: la primera vez se
+          # escribio "--optimize size" y en matc --optimize es un
+          # interruptor sin valor, asi que "size" entro como segundo
+          # archivo de entrada. Un ciclo entero por eso.
+          echo "--- opciones de matc ---"
+          "$MATC" --help || true
+          echo "------------------------"
+
+          # Sin bandera de optimizacion: la de tamano se llama distinto
+          # y no vale otra compilacion a ciegas por unos KB. Son dos
+          # materiales diminutos al lado de las .so de Filament.
+          #
+          # Y si la version no aceptara las opciones de familia, se
+          # compila con las de por defecto en vez de tumbar la build:
+          # sale un .filamat mas grande y el mapa funciona igual.
+          compilar_material() {
+            dst="android/app/src/main/assets/${1}.filamat"
+            src="native-plugins/cartera/material/${1}.mat"
+            if "$MATC" --api=opengl --platform=mobile -o "$dst" "$src"; then
+              echo "  $1: opengl/mobile"
+            elif "$MATC" -o "$dst" "$src"; then
+              echo "  $1: por defecto (no acepto --api/--platform)"
+            else
+              echo "matc no pudo compilar $1 ni con las opciones por defecto."
+              exit 1
+            fi
+            ls -lh "$dst"
+          }
+
           for m in cr_maqueta cr_rotulo; do
-            "$MATC" --api opengl --platform mobile --optimize size \
-              -o "android/app/src/main/assets/${m}.filamat" \
-              "native-plugins/cartera/material/${m}.mat"
-            ls -lh "android/app/src/main/assets/${m}.filamat"
+            compilar_material "$m"
           done
 
       # Conecta Kotlin al proyecto (que hasta ahora era 100% Java/JS) y
