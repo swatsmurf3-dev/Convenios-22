@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  HOJA "RESUMEN DE CARTERA".
+
+  Es un contenedor casi vacío a propósito: las seis cifras y los dos
+  filtros NO están escritos aquí. Viven en cr_cartera.xml, dentro de
+  crResumenBloque, y esta hoja los recibe prestados mientras está
+  abierta (ResumenCarteraSheet los mueve al abrir y los devuelve al
+  cerrar).
+
+  Escribirlos otra vez aquí habría duplicado seis ids: CarteraSheet
+  tendría que pintar las dos copias, y el día que una se olvidara la
+  hoja mostraría cifras viejas sin que nada avisara. Con un préstamo
+  hay un solo juego de vistas y da igual dónde estén colgadas.
+-->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@color/cau_surface"
+    android:paddingBottom="20dp">
+
+    <!-- Asa: la hoja se arrastra para cerrarse y esto es lo que lo
+         dice sin escribirlo. -->
+    <View
+        android:layout_width="36dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="10dp"
+        android:layout_marginBottom="14dp"
+        android:background="@drawable/cr_bg_pildora"
+        android:backgroundTint="@color/cau_outline" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="20dp"
+        android:paddingBottom="4dp"
+        android:text="Resumen de cartera"
+        android:textAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
+        android:textColor="@color/cau_on_surface" />
+
+    <!-- Aquí se cuelga crResumenBloque. Vacío en el XML: si tuviera
+         contenido propio, ese contenido y el prestado se pisarían. -->
+    <FrameLayout
+        android:id="@+id/crResumenHueco"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="4dp"
+        android:paddingTop="6dp" />
+</LinearLayout>

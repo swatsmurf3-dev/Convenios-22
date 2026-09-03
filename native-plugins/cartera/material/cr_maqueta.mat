@@ -1,0 +1,43 @@
+// MATERIAL DE LOS BLOQUES Y DEL PISO — maqueta de arquitecto.
+//
+// Un solo material para bloques y piso: se distinguen por parámetros,
+// no por material. Cambiar de material en Filament significa otro
+// shader compilado; lo único que cambia entre un bloque y otro es el
+// color y lo rugosa que es su superficie.
+//
+// LOS BLOQUES SON NEUTROS a propósito. La altura ya dice cuántos
+// clientes tiene la colonia. Si el color dijera además los vencidos,
+// el mapa contaría dos cosas a la vez y se leería como manchas. Aquí
+// el color solo separa "tiene clientes con el filtro puesto" de "no
+// tiene", y el realce de búsqueda.
+//
+// Se compila con matc contra la MISMA versión de Filament que el AAR
+// (1.71.6). Un .filamat de otra versión no carga: el engine lo
+// rechaza y la vista sale en negro.
+
+material {
+    name : crMaqueta,
+    shadingModel : lit,
+    blending : opaque,
+    culling : back,
+    parameters : [
+        { type : float3, name : baseColor },
+        { type : float,  name : roughness },
+        { type : float,  name : metallic },
+        // Sube el brillo propio del bloque sin tocar la luz de la
+        // escena: es lo que enciende la zona que coincide con la
+        // búsqueda mientras las demás se quedan apagadas.
+        { type : float,  name : emisivo }
+    ],
+    requires : [ tangents ]
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        material.baseColor.rgb = materialParams.baseColor;
+        material.roughness = materialParams.roughness;
+        material.metallic = materialParams.metallic;
+        material.emissive = vec4(materialParams.baseColor * materialParams.emisivo, 0.0);
+    }
+}

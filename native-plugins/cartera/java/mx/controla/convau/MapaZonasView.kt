@@ -2,66 +2,105 @@ package mx.controla.convau
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
+import android.graphics.Typeface
 import android.util.AttributeSet
-import android.view.HapticFeedbackConstants
+import android.view.Choreographer
 import android.view.MotionEvent
-import android.view.View
-import android.view.animation.DecelerateInterpolator
+import android.view.TextureView
 import android.view.animation.PathInterpolator
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.ColorUtils
+import com.google.android.filament.Box
+import com.google.android.filament.Camera
+import com.google.android.filament.Engine
+import com.google.android.filament.EntityManager
+import com.google.android.filament.Filament
+import com.google.android.filament.IndexBuffer
+import com.google.android.filament.IndirectLight
+import com.google.android.filament.LightManager
+import com.google.android.filament.Material
+import com.google.android.filament.MaterialInstance
+import com.google.android.filament.MathUtils
+import com.google.android.filament.RenderableManager
+import com.google.android.filament.Renderer
+import com.google.android.filament.Scene
+import com.google.android.filament.SwapChain
+import com.google.android.filament.Texture
+import com.google.android.filament.TextureSampler
+import com.google.android.filament.VertexBuffer
+import com.google.android.filament.View as FilamentView
+import com.google.android.filament.Viewport
+import com.google.android.filament.android.TextureHelper
+import com.google.android.filament.android.UiHelper
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.abs
+import kotlin.math.sqrt
 
 /**
- * ═══════════════════════════════════════════════════════════════════
- * MapaZonasView — el mapa de zonas de Cartera
- * ═══════════════════════════════════════════════════════════════════
+ * MAPA DE ZONAS — maqueta en tres dimensiones.
  *
- * No es una ilustración: es un CONTROL. Tocar una zona la abre.
+ * Cada colonia es un bloque biselado apoyado en un piso. Lo que se ve
+ * es un volumen, no un color: la ALTURA dice cuántos clientes tiene la
+ * zona, y un bloque más alto que otro se compara de un vistazo aunque
+ * el teléfono esté al sol.
  *
- * El mapa no está dibujado, se calcula. Entra un punto por colonia y
- * Voronoi.kt devuelve los polígonos que reparten el plano. Por eso una
- * zona nueva aparece sola y cada gestor obtiene el suyo del mismo
- * código. Sin SDK de mapas: quince polígonos y un Path.
+ * POR QUÉ LA ALTURA Y NO EL COLOR. El mapa plano codificaba los
+ * vencidos como intensidad de rojo, y quince manchas rojas de distinta
+ * fuerza no se comparan: se confunden. Los vencidos salieron del mapa
+ * a propósito —se ven al entrar a la colonia—, porque lo primero que
+ * se hace al abrir Cartera no es cazar urgencias, es ubicar la zona en
+ * la que se está gestionando hoy.
  *
- * ─────────────────────────────────────────────────────────────────
- * UN SOLO COLOR, Y QUE LA INTENSIDAD HABLE
- * ─────────────────────────────────────────────────────────────────
- * Antes el color decía el NIVEL (verde/ámbar/rojo) y la transparencia
- * decía la CARGA. Son el mismo dato codificado dos veces, y el
- * resultado se leía como manchas: tres tonos peleando en un plano de
- * quince piezas.
+ * LA GEOMETRÍA SE GENERA, NO SE MODELA. No hay un solo archivo 3D en
+ * el proyecto: los bloques se extruyen de los polígonos que devuelve
+ * Voronoi. Crear o borrar una zona rehace el reparto completo sin que
+ * nada se solape, porque la forma del mapa es una consecuencia de los
+ * datos y no un modelo dibujado a mano que habría que mantener.
  *
- * Ahora todo el calor es rojo y lo único que varía es cuánto: una
- * colonia con veinte vencidos pesa más que una con dos, y eso se ve
- * sin leer una cifra. La que está al día pierde el relleno y se queda
- * en contorno — desaparece del calor, que es justo lo que significa.
+ * LA CÁMARA NO SE TOCA. Isométrica fija. Se usa caminando y con una
+ * mano: un mapa que gira es un mapa donde hay que recolocarse cada
+ * vez. Solo se mueve para volar a la zona tocada, y en 200 ms, porque
+ * ese vuelo se ve cuarenta veces al día.
  *
- * ─────────────────────────────────────────────────────────────────
- * HUECO ENTRE CELDAS
- * ─────────────────────────────────────────────────────────────────
- * Los polígonos compartían arista, así que el reparto se leía como un
- * diagrama de sectores. Separadas ~2dp se leen como PIEZAS, que es lo
- * que son: cada una se puede tocar.
- *
- * ─────────────────────────────────────────────────────────────────
- * EL RÓTULO SIEMPRE LEGIBLE
- * ─────────────────────────────────────────────────────────────────
- * El nombre iba directo sobre el relleno: en una celda cargada, texto
- * claro sobre rojo intenso. Ahora lleva detrás una cápsula del color
- * del fondo, que es lo que garantiza el contraste sin bajarle el color
- * a la celda.
+ * QUÉ SIGUE IGUAL: el contrato con JS entero. Zona con los mismos
+ * campos, aplicar() con la misma firma, onZonaTocada, reiniciarZoom().
+ * Kotlin no calcula un solo dato de negocio, igual que antes.
  */
 class MapaZonasView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
-) : View(context, attrs) {
+) : TextureView(context, attrs) {
+
+    companion object {
+        init {
+            Filament.init()
+        }
+
+        /** Lado del plano en unidades de escena. El resto se mide contra esto. */
+        private const val LADO = 10f
+
+        /** Alto del bloque más poblado y del más flaco, en las mismas unidades. */
+        private const val ALTO_MAX = 2.6f
+        private const val ALTO_MIN = 0.34f
+
+        /** Bloque de una zona sin clientes con el filtro puesto. */
+        private const val ALTO_APAGADO = 0.12f
+
+        /** Cuánto se mete la cara superior respecto a la base: el chaflán. */
+        private const val BISEL = 0.055f
+        private const val BISEL_ALTO = 0.10f
+
+        /** Hueco entre bloques, para que se lean como piezas y no como sectores. */
+        private const val HUECO = 0.035f
+    }
 
     /**
-     * Una zona, ya resuelta por JS. Kotlin no calcula nada de esto:
-     * ni cuántos faltan, ni cuánto dinero, ni dónde va el punto.
+     * Una zona, ya resuelta por JS. Kotlin no calcula nada de esto: ni
+     * cuántos faltan, ni cuánto dinero, ni dónde va el bloque.
      */
     data class Zona(
         val clave: String,
@@ -71,468 +110,1032 @@ class MapaZonasView @JvmOverloads constructor(
         val y: Double,
         val pendientes: Int,
         val total: Int,
-        /**
-         * Nivel de urgencia, ya decidido por JS: "bad", "warn" u "ok".
-         *
-         * Antes la vista lo deducía de pendientes/total, y desde que
-         * `pendientes` pasó a significar VENCIDOS esa cuenta dejó de
-         * tener sentido: con 318 clientes de ruta sobre 341, un vencido
-         * entre veintitrés daba una carga de 0.04 y la zona salía casi
-         * transparente. El denominador bueno son los COBRABLES, y ése
-         * solo lo conoce JS.
-         */
+        /** Nivel de urgencia ya decidido por JS: "bad", "warn" u "ok". */
         val nivel: String,
         /** Texto del renglón chico, ya redactado por JS. */
         val pie: String,
-        /**
-         * El color del calor. Hoy CarteraSheet manda el mismo para
-         * todas (rojo de peligro) y la intensidad hace el resto; el
-         * campo se queda porque es el punto donde se decide, y ahí
-         * tiene que seguir si algún día vuelve a haber más de uno.
-         */
+        /** Color del calor. Lo manda CarteraSheet; el bloque es neutro. */
         val color: Int,
         /**
          * ¿Tiene clientes con el filtro puesto? El mapa dibuja SIEMPRE
-         * todas las zonas para no cambiar de forma al filtrar, pero una
-         * zona vacía no se puede abrir: se dibuja apagada y no responde
-         * al toque, igual que un botón deshabilitado.
+         * todas las zonas para no cambiar de forma al filtrar. Una zona
+         * vacía se queda como bloque bajo y apagado: sigue estando y
+         * sigue respondiendo al dedo, pero no se puede abrir.
          */
         val activa: Boolean = true,
     )
 
-    private val relleno = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    private val borde = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeJoin = Paint.Join.ROUND
-    }
-    private val capsula = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    private val tinta = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val tintaChica = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val camino = Path()
+    // ── MOTOR ────────────────────────────────────────────────────────
+    private val engine: Engine = Engine.create()
+    private val renderer: Renderer = engine.createRenderer()
+    private val escena: Scene = engine.createScene()
+    private val vista: FilamentView = engine.createView()
+    private val camaraEntidad = EntityManager.get().create()
+    private val camara: Camera = engine.createCamera(camaraEntidad)
+    private var swapChain: SwapChain? = null
+    private val uiHelper = UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK)
+    private val choreographer = Choreographer.getInstance()
 
-    /** 0..1 — avance de la entrada. Cada celda arranca escalonada. */
-    private var entrada = 0f
-    private var animEntrada: ValueAnimator? = null
-
-    /** Acercamiento al tocar: escala y punto sobre el que se acerca. */
-    private var zoom = 1f
-    private var zoomPivotX = 0.5f
-    private var zoomPivotY = 0.5f
-    private var animZoom: ValueAnimator? = null
-
-    private val curva = PathInterpolator(0.2f, 0.85f, 0.15f, 1f)
-    private val pinturaCalle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-    }
-
-    /** Qué zonas se dibujaron la última vez. Ver aplicar(). */
-    private var huellaZonas: String = ""
+    private var matBloque: Material? = null
+    private var matRotulo: Material? = null
+    private var luzIndirecta: IndirectLight? = null
+    private val solEntidad = EntityManager.get().create()
+    private val rellenoEntidad = EntityManager.get().create()
 
     /**
-     * Los tres colores del tema, resueltos UNA vez.
+     * El engine está destruido y esta vista ya no dibuja nunca más.
      *
-     * Venían clavados en hexadecimal (0xFF0C0E0D y compañía), y con eso
-     * el Modo Sol —que sube el contraste para leer bajo el sol de
-     * mediodía— no podía tocarlos: justo el momento en que el mapa más
-     * necesita leerse.
-     *
-     * Se leen aquí y no en onDraw porque onDraw corre sesenta veces por
-     * segundo durante las animaciones, y buscar un color en el tema es
-     * trabajo que no cambia entre fotogramas.
+     * Existe porque destruir el Engine y volver a postear el fotograma
+     * son dos caminos distintos que se cruzan: onDetachedFromWindow
+     * suelta la superficie, onAttachedToWindow vuelve a pedir
+     * fotogramas, y un beginFrame sobre un engine muerto NO lanza una
+     * excepción de Kotlin — cierra el proceso desde la capa nativa, sin
+     * traza que leer. Así que el engine ya no se destruye al
+     * desprenderse: lo destruye destruir(), que llama CarteraSheet en
+     * su onDestroy, y esta bandera cierra la puerta para siempre.
      */
-    private val colFondo = ContextCompat.getColor(context, R.color.cau_background)
-    private val colTexto = ContextCompat.getColor(context, R.color.cau_on_surface)
-    private val colApagado = ContextCompat.getColor(context, R.color.cau_on_surface_muted)
+    private var destruido = false
 
+    /** Todo lo que hay que destruir cuando el mapa se va de pantalla. */
+    private val entidades = ArrayList<Int>()
+    private val buffersVertices = ArrayList<VertexBuffer>()
+    private val buffersIndices = ArrayList<IndexBuffer>()
+    private val instancias = ArrayList<MaterialInstance>()
+    private val texturas = ArrayList<Texture>()
+
+    // ── DATOS ────────────────────────────────────────────────────────
     private var zonas: List<Zona> = emptyList()
     private var celdas: List<Voronoi.Celda> = emptyList()
-    private var porClave: Map<String, Zona> = emptyMap()
+    private var huellaZonas: String = ""
+    private var huellaClaves: String = ""
 
-    /** La celda bajo el dedo ahora mismo. Solo para el realce. */
-    private var tocada: String? = null
+    /** Alto final de cada bloque y su silueta en pantalla, para el dedo. */
+    private val altos = HashMap<String, Float>()
+    private val siluetaEnPantalla = HashMap<String, List<Voronoi.Punto>>()
+    private val instanciaPorClave = HashMap<String, MaterialInstance>()
+
+    /** Claves que coinciden con la búsqueda; null = sin búsqueda activa. */
+    private var resaltadas: Set<String>? = null
 
     var onZonaTocada: ((String) -> Unit)? = null
 
-    private fun dp(v: Float) = v * resources.displayMetrics.density
+    // ── CÁMARA ───────────────────────────────────────────────────────
+    // Isométrica de manual: 45° en planta y 35.264° de altura, que es
+    // el ángulo con el que las tres aristas de un cubo miden igual.
+    private val dirOjo = floatArrayOf(0.7071f, 0.8165f, 0.7071f)
+    private var centroX = 0f
+    private var centroZ = 0f
+    /** Mitad del ancho que abarca la cámara ortográfica. El zoom es esto. */
+    private var medioAncho = LADO * 0.62f
+    private var animCamara: ValueAnimator? = null
+    private val curva = PathInterpolator(0.2f, 0.85f, 0.15f, 1f)
 
-    init {
-        borde.strokeWidth = dp(1.5f)
-        tinta.textSize = dp(10.5f)
-        tinta.textAlign = Paint.Align.CENTER
-        tinta.isFakeBoldText = true
-        tintaChica.textSize = dp(8.5f)
-        tintaChica.textAlign = Paint.Align.CENTER
+    /** 0..1 — avance de la entrada. Los bloques crecen desde el piso. */
+    private var entrada = 1f
+    private var animEntrada: ValueAnimator? = null
+
+    private val colFondo = ContextCompat.getColor(context, R.color.cau_background)
+    private val colTexto = ContextCompat.getColor(context, R.color.cau_on_surface)
+    private val colApagado = ContextCompat.getColor(context, R.color.cau_on_surface_muted)
+    private val colBloque = ContextCompat.getColor(context, R.color.cau_surface_container_high)
+    private val colRealce = ContextCompat.getColor(context, R.color.cau_primary)
+
+    private val fotograma = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (destruido) return
+            choreographer.postFrameCallback(this)
+            val sc = swapChain ?: return
+            if (!uiHelper.isReadyToRender) return
+            if (renderer.beginFrame(sc, frameTimeNanos)) {
+                renderer.render(vista)
+                renderer.endFrame()
+            }
+        }
     }
 
-    fun aplicar(nuevas: List<Zona>) {
-        zonas = nuevas
-        porClave = nuevas.associateBy { it.clave }
-        celdas = if (nuevas.isEmpty()) {
-            emptyList()
-        } else {
-            Voronoi.celdas(nuevas.map { Voronoi.Sitio(it.clave, it.x, it.y) })
+    init {
+        isOpaque = false
+        vista.camera = camara
+        vista.scene = escena
+        vista.blendMode = FilamentView.BlendMode.TRANSLUCENT
+        // El fondo lo pinta el drawable del layout (cr_bg_mapa), que es
+        // quien redondea las esquinas. Aquí se limpia a transparente.
+        renderer.clearOptions = renderer.clearOptions.apply {
+            clear = true
+            clearColor = floatArrayOf(0f, 0f, 0f, 0f)
         }
+        // Sombras nítidas: es una maqueta bajo luz de estudio, no una
+        // foto de exteriores.
+        vista.isShadowingEnabled = true
+
+        uiHelper.renderCallback = object : UiHelper.RendererCallback {
+            override fun onNativeWindowChanged(surface: android.view.Surface) {
+                swapChain?.let { engine.destroySwapChain(it) }
+                swapChain = engine.createSwapChain(surface)
+            }
+
+            override fun onDetachedFromSurface() {
+                swapChain?.let {
+                    engine.destroySwapChain(it)
+                    engine.flushAndWait()
+                    swapChain = null
+                }
+            }
+
+            override fun onResized(width: Int, height: Int) {
+                vista.viewport = Viewport(0, 0, width, height)
+                encuadrar(width, height)
+            }
+        }
+        uiHelper.attachTo(this)
+
+        cargarMateriales()
+        encenderLuces()
+        construirPiso()
+    }
+
+    /**
+     * Los materiales llegan compilados como .filamat desde assets. Se
+     * compilan en el workflow con matc, contra la misma versión de
+     * Filament que el AAR: un .filamat de otra versión no carga.
+     */
+    private fun cargarMateriales() {
+        matBloque = leerMaterial("cr_maqueta.filamat")
+        matRotulo = leerMaterial("cr_rotulo.filamat")
+        luzIndirecta = luzDeEstudio()
+        luzIndirecta?.let { escena.indirectLight = it }
+    }
+
+    private fun leerMaterial(nombre: String): Material? = try {
+        val bytes = context.assets.open(nombre).use { it.readBytes() }
+        val buf = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder())
+        buf.put(bytes).flip()
+        Material.Builder().payload(buf, buf.remaining()).build(engine)
+    } catch (e: Exception) {
+        null
+    }
+
+    /**
+     * La luz de ambiente, escrita a mano en vez de sacada de una HDR.
+     *
+     * El paquete original la generaba con cmgen a partir de una imagen
+     * HDR descargada en el CI, y la cargaba con KTX1Loader. Eso metía
+     * tres cosas que se pueden romper solas: una descarga que puede
+     * caerse, un nombre de archivo que elige cmgen y nadie controla, y
+     * la dependencia filament-utils entera —que arrastra gltfio— para
+     * usar un solo cargador.
+     *
+     * Un cielo de estudio no necesita nada de eso: es gris, claro
+     * arriba y oscuro abajo. Eso son DOS términos de armónicos
+     * esféricos, y se escriben aquí. Banda 2 = 4 coeficientes por 3
+     * canales: el constante y el de la vertical; los otros dos, en
+     * cero, que es lo que hace que la luz no venga de ningún lado en
+     * particular.
+     *
+     * Si el engine lo rechazara, devuelve null y la escena se queda
+     * con el sol y el relleno: más contrastada, nunca negra.
+     */
+    private fun luzDeEstudio(): IndirectLight? = try {
+        IndirectLight.Builder()
+            .irradiance(
+                2,
+                floatArrayOf(
+                    // L00 — el gris de fondo, igual en los tres canales.
+                    0.62f, 0.62f, 0.64f,
+                    // L1-1 — la vertical. Positivo = más luz desde arriba.
+                    0.34f, 0.34f, 0.36f,
+                    // L10 y L11 — sin dirección horizontal preferida.
+                    0f, 0f, 0f,
+                    0f, 0f, 0f,
+                ),
+            )
+            .intensity(26_000f)
+            .build(engine)
+    } catch (e: Exception) {
+        null
+    }
+
+    /**
+     * Una sola luz direccional, blanca y dura, tirando sombra. Es lo
+     * que hace que un bloque alto se distinga de uno bajo: sin sombra
+     * propia, la maqueta se aplana y volvemos al mapa de antes.
+     */
+    private fun encenderLuces() {
+        LightManager.Builder(LightManager.Type.SUN)
+            .color(1f, 1f, 1f)
+            .intensity(90_000f)
+            .direction(-0.5f, -1f, -0.4f)
+            .castShadows(true)
+            .sunAngularRadius(0.6f)
+            .build(engine, solEntidad)
+        escena.addEntity(solEntidad)
+
+        // RELLENO desde el lado contrario, sin sombra y a un quinto de
+        // fuerza. Existe porque el ambiente ya no viene de una imagen:
+        // si los armónicos de luzDeEstudio() fallaran, la cara que
+        // queda de espaldas al sol se iría a negro y el bloque se
+        // leería como un agujero. Con esto, lo peor que pasa es que la
+        // maqueta salga más contrastada de la cuenta.
+        LightManager.Builder(LightManager.Type.DIRECTIONAL)
+            .color(1f, 1f, 1f)
+            .intensity(18_000f)
+            .direction(0.6f, -0.45f, 0.55f)
+            .castShadows(false)
+            .build(engine, rellenoEntidad)
+        escena.addEntity(rellenoEntidad)
+    }
+
+    // ── MALLAS ───────────────────────────────────────────────────────
+    /**
+     * Acumula triángulos con normal por cara. Sin compartir vértices a
+     * propósito: el bisel solo se ve si cada cara tiene su propia
+     * normal, y compartirlas redondearía justo el canto que atrapa la
+     * luz.
+     */
+    private class Malla {
+        val pos = ArrayList<Float>()
+        val tan = ArrayList<Float>()
+        val idx = ArrayList<Int>()
+        private val q = FloatArray(4)
+
+        fun triangulo(a: FloatArray, b: FloatArray, c: FloatArray) {
+            var nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1])
+            var ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2])
+            var nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+            val n = sqrt(nx * nx + ny * ny + nz * nz)
+            if (n < 1e-8f) return
+            nx /= n; ny /= n; nz /= n
+
+            // Una tangente cualquiera perpendicular a la normal: el
+            // material no usa mapas, solo necesita el marco completo.
+            var tx = -nz; var ty = 0f; var tz = nx
+            val t = sqrt(tx * tx + ty * ty + tz * tz)
+            if (t < 1e-6f) { tx = 1f; ty = 0f; tz = 0f } else { tx /= t; tz /= t }
+            val bx = ny * tz - nz * ty
+            val by = nz * tx - nx * tz
+            val bz = nx * ty - ny * tx
+            MathUtils.packTangentFrame(tx, ty, tz, bx, by, bz, nx, ny, nz, q)
+
+            val base = pos.size / 3
+            for (p in arrayOf(a, b, c)) {
+                pos.add(p[0]); pos.add(p[1]); pos.add(p[2])
+                tan.add(q[0]); tan.add(q[1]); tan.add(q[2]); tan.add(q[3])
+            }
+            idx.add(base); idx.add(base + 1); idx.add(base + 2)
+        }
+    }
+
+    private fun subirMalla(m: Malla, color: Int, rugosidad: Float, sombra: Boolean): Int {
+        val mat = matBloque ?: return 0
+        val n = m.pos.size / 3
+        val vtx = ByteBuffer.allocateDirect(n * 28).order(ByteOrder.nativeOrder())
+        for (i in 0 until n) {
+            vtx.putFloat(m.pos[i * 3]); vtx.putFloat(m.pos[i * 3 + 1]); vtx.putFloat(m.pos[i * 3 + 2])
+            vtx.putFloat(m.tan[i * 4]); vtx.putFloat(m.tan[i * 4 + 1])
+            vtx.putFloat(m.tan[i * 4 + 2]); vtx.putFloat(m.tan[i * 4 + 3])
+        }
+        vtx.flip()
+        val ind = ByteBuffer.allocateDirect(m.idx.size * 4).order(ByteOrder.nativeOrder())
+        for (v in m.idx) ind.putInt(v)
+        ind.flip()
+
+        val vb = VertexBuffer.Builder()
+            .bufferCount(1)
+            .vertexCount(n)
+            .attribute(VertexBuffer.VertexAttribute.POSITION, 0, VertexBuffer.AttributeType.FLOAT3, 0, 28)
+            .attribute(VertexBuffer.VertexAttribute.TANGENTS, 0, VertexBuffer.AttributeType.FLOAT4, 12, 28)
+            .build(engine)
+        vb.setBufferAt(engine, 0, vtx)
+        val ib = IndexBuffer.Builder()
+            .indexCount(m.idx.size)
+            .bufferType(IndexBuffer.Builder.IndexType.UINT)
+            .build(engine)
+        ib.setBuffer(engine, ind)
+
+        val mi = mat.createInstance()
+        val lin = FloatArray(3)
+        aLineal(color, lin)
+        mi.setParameter("baseColor", lin[0], lin[1], lin[2])
+        mi.setParameter("roughness", rugosidad)
+        mi.setParameter("metallic", 0f)
+        mi.setParameter("emisivo", 0f)
+
+        val ent = EntityManager.get().create()
+        // Componente de transformación explícito: sin él no se puede
+        // animar la altura del bloque, y RenderableManager no lo crea.
+        engine.transformManager.create(ent)
+        RenderableManager.Builder(1)
+            .boundingBox(Box(0f, ALTO_MAX * 0.5f, 0f, LADO, ALTO_MAX, LADO))
+            .geometry(0, RenderableManager.PrimitiveType.TRIANGLES, vb, ib, 0, m.idx.size)
+            .material(0, mi)
+            .castShadows(sombra)
+            .receiveShadows(true)
+            .build(engine, ent)
+
+        escena.addEntity(ent)
+        entidades.add(ent)
+        buffersVertices.add(vb)
+        buffersIndices.add(ib)
+        instancias.add(mi)
+        return ent
+    }
+
+    /** sRGB de los recursos a lineal, que es lo que el shader espera. */
+    private fun aLineal(c: Int, salida: FloatArray) {
+        val canal = intArrayOf(Color.red(c), Color.green(c), Color.blue(c))
+        for (i in 0..2) {
+            val v = canal[i] / 255f
+            salida[i] = if (v <= 0.04045f) {
+                v / 12.92f
+            } else {
+                Math.pow(((v + 0.055f) / 1.055f).toDouble(), 2.4).toFloat()
+            }
+        }
+    }
+
+    /**
+     * El piso. Recibe la sombra de los bloques y no la proyecta: es lo
+     * que da el asiento, sin lo cual los bloques flotan.
+     */
+    private fun construirPiso() {
+        val m = Malla()
+        val h = LADO / 2f
+        val a = floatArrayOf(-h, 0f, -h)
+        val b = floatArrayOf(-h, 0f, h)
+        val c = floatArrayOf(h, 0f, h)
+        val d = floatArrayOf(h, 0f, -h)
+        m.triangulo(a, b, c)
+        m.triangulo(a, c, d)
+        subirMalla(m, colFondo, 0.95f, sombra = false)
+    }
+
+    /**
+     * Un bloque: paredes rectas desde el piso, chaflán arriba y cara
+     * superior plana. El chaflán es lo que separa una cara de otra
+     * cuando la luz les llega casi igual.
+     */
+    private fun extruir(m: Malla, poli: List<Voronoi.Punto>, alto: Float) {
+        if (poli.size < 3) return
+        var cx = 0.0; var cz = 0.0
+        for (p in poli) { cx += p.x; cz += p.y }
+        cx /= poli.size; cz /= poli.size
+
+        val altoPared = (alto - BISEL_ALTO).coerceAtLeast(alto * 0.35f)
+        val n = poli.size
+        val bajo = Array(n) { floatArrayOf(poli[it].x.toFloat(), 0f, poli[it].y.toFloat()) }
+        val medio = Array(n) { floatArrayOf(poli[it].x.toFloat(), altoPared, poli[it].y.toFloat()) }
+        val arriba = Array(n) {
+            floatArrayOf(
+                (cx + (poli[it].x - cx) * (1.0 - BISEL)).toFloat(),
+                alto,
+                (cz + (poli[it].y - cz) * (1.0 - BISEL)).toFloat(),
+            )
+        }
+
+        for (i in 0 until n) {
+            val j = (i + 1) % n
+            m.triangulo(bajo[i], medio[i], medio[j])
+            m.triangulo(bajo[i], medio[j], bajo[j])
+            m.triangulo(medio[i], arriba[i], arriba[j])
+            m.triangulo(medio[i], arriba[j], medio[j])
+        }
+        val centro = floatArrayOf(cx.toFloat(), alto, cz.toFloat())
+        for (i in 0 until n) {
+            m.triangulo(centro, arriba[i], arriba[(i + 1) % n])
+        }
+    }
+
+    private val bloqueEntidad = HashMap<String, Int>()
+    private val rotuloEntidad = HashMap<String, Int>()
+    private val rotuloInstancia = HashMap<String, MaterialInstance>()
+    private val topPorClave = HashMap<String, List<FloatArray>>()
+
+    private val tintaRotulo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 64f
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        color = Color.WHITE
+    }
+
+    /**
+     * El renglón chico. Blanco al 62%: se dibuja en el canal alfa de la
+     * misma textura, así que la diferencia con el nombre tiene que
+     * venir de aquí — el material solo tiene una tinta.
+     */
+    private val tintaPie = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 44f
+        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        color = Color.argb(158, 255, 255, 255)
+    }
+
+    /**
+     * El nombre de la colonia, grabado en la cara superior.
+     *
+     * Va acostado en el plano y sin iluminar: un rótulo que se apaga
+     * cuando el bloque queda de espaldas a la luz es un rótulo que no
+     * se lee, y el nombre es lo único que este mapa dice siempre.
+     */
+    private fun rotular(
+        clave: String,
+        nombre: String,
+        pie: String,
+        cx: Float,
+        cz: Float,
+        alto: Float,
+        cupo: Float,
+    ) {
+        val mat = matRotulo ?: return
+        val ancho = tintaRotulo.measureText(nombre)
+        if (ancho <= 0f) return
+        val fm = tintaRotulo.fontMetrics
+        val altoTexto = fm.descent - fm.ascent
+
+        // EL PIE VUELVE AL RÓTULO. Lo manda JS ya redactado: "3
+        // vencidos", o el total de clientes cuando no hay ninguno. Va
+        // aquí y no en otro sitio por la regla de la app: el color
+        // nunca va solo. Si el bloque se tiñe de rojo, tiene que haber
+        // una letra al lado que diga cuántos son — bajo el sol de
+        // mediodía, y para quien no distingue rojo de naranja.
+        val hayPie = pie.isNotBlank()
+        val fmPie = tintaPie.fontMetrics
+        val altoPie = if (hayPie) fmPie.descent - fmPie.ascent else 0f
+        val anchoPie = if (hayPie) tintaPie.measureText(pie) else 0f
+
+        val bmp = Bitmap.createBitmap(
+            (maxOf(ancho, anchoPie) + 16f).toInt().coerceAtLeast(2),
+            (altoTexto + altoPie + 10f).toInt().coerceAtLeast(2),
+            Bitmap.Config.ARGB_8888,
+        )
+        val lienzo = Canvas(bmp)
+        lienzo.drawText(nombre, 8f, -fm.ascent + 4f, tintaRotulo)
+        if (hayPie) {
+            lienzo.drawText(pie, 8f, altoTexto - fmPie.ascent + 4f, tintaPie)
+        }
+
+        val tex = Texture.Builder()
+            .width(bmp.width).height(bmp.height).levels(1)
+            .sampler(Texture.Sampler.SAMPLER_2D)
+            .format(Texture.InternalFormat.RGBA8)
+            .build(engine)
+        TextureHelper.setBitmap(engine, tex, 0, bmp)
+        texturas.add(tex)
+
+        // Se mide contra el hueco de la celda: en una colonia estrecha
+        // el rótulo se encoge en vez de desbordarse a la vecina.
+        // La altura del cartel se mide contra UN renglón, no contra el
+        // bitmap entero: si no, añadir el pie repartía los mismos 0.62
+        // entre dos líneas y el nombre de la colonia salía un 40% más
+        // chico. El pie hace crecer el cartel hacia abajo; el nombre
+        // mide siempre lo mismo, lleve pie o no.
+        val altoUnRenglon = altoTexto + 8f
+        var h = 0.62f * bmp.height / altoUnRenglon
+        var w = h * bmp.width / bmp.height
+        if (w > cupo) { val k = cupo / w; w *= k; h *= k }
+
+        val rx = 0.7071f; val rz = -0.7071f
+        val sx = -0.7071f; val sz = -0.7071f
+        val y = alto + 0.012f
+        val esq = arrayOf(
+            floatArrayOf(cx - rx * w / 2 - sx * h / 2, y, cz - rz * w / 2 - sz * h / 2, 0f, 0f),
+            floatArrayOf(cx + rx * w / 2 - sx * h / 2, y, cz + rz * w / 2 - sz * h / 2, 1f, 0f),
+            floatArrayOf(cx + rx * w / 2 + sx * h / 2, y, cz + rz * w / 2 + sz * h / 2, 1f, 1f),
+            floatArrayOf(cx - rx * w / 2 + sx * h / 2, y, cz - rz * w / 2 + sz * h / 2, 0f, 1f),
+        )
+
+        val vtx = ByteBuffer.allocateDirect(4 * 20).order(ByteOrder.nativeOrder())
+        for (e in esq) {
+            vtx.putFloat(e[0]); vtx.putFloat(e[1]); vtx.putFloat(e[2])
+            vtx.putFloat(e[3]); vtx.putFloat(e[4])
+        }
+        vtx.flip()
+        val ind = ByteBuffer.allocateDirect(6 * 4).order(ByteOrder.nativeOrder())
+        for (v in intArrayOf(0, 2, 1, 0, 3, 2)) ind.putInt(v)
+        ind.flip()
+
+        val vb = VertexBuffer.Builder()
+            .bufferCount(1).vertexCount(4)
+            .attribute(VertexBuffer.VertexAttribute.POSITION, 0, VertexBuffer.AttributeType.FLOAT3, 0, 20)
+            .attribute(VertexBuffer.VertexAttribute.UV0, 0, VertexBuffer.AttributeType.FLOAT2, 12, 20)
+            .build(engine)
+        vb.setBufferAt(engine, 0, vtx)
+        val ib = IndexBuffer.Builder().indexCount(6)
+            .bufferType(IndexBuffer.Builder.IndexType.UINT).build(engine)
+        ib.setBuffer(engine, ind)
+
+        val mi = mat.createInstance()
+        val lin = FloatArray(3)
+        aLineal(colTexto, lin)
+        mi.setParameter("tinta", lin[0], lin[1], lin[2])
+        mi.setParameter("opacidad", 1f)
+        mi.setParameter(
+            "rotulo", tex,
+            TextureSampler(
+                TextureSampler.MinFilter.LINEAR,
+                TextureSampler.MagFilter.LINEAR,
+                TextureSampler.WrapMode.CLAMP_TO_EDGE,
+            ),
+        )
+
+        val ent = EntityManager.get().create()
+        engine.transformManager.create(ent)
+        RenderableManager.Builder(1)
+            .boundingBox(Box(cx, y, cz, w, 0.05f, h))
+            .geometry(0, RenderableManager.PrimitiveType.TRIANGLES, vb, ib, 0, 6)
+            .material(0, mi)
+            .castShadows(false)
+            .receiveShadows(false)
+            .priority(6)
+            .build(engine, ent)
+
+        escena.addEntity(ent)
+        entidades.add(ent)
+        buffersVertices.add(vb)
+        buffersIndices.add(ib)
+        instancias.add(mi)
+        rotuloEntidad[clave] = ent
+        rotuloInstancia[clave] = mi
+    }
+
+    // ── DATOS ENTRANDO ───────────────────────────────────────────────
+    fun aplicar(nuevas: List<Zona>) {
+        if (destruido) return
+        zonas = nuevas
+        celdas = if (nuevas.isEmpty()) emptyList()
+        else Voronoi.celdas(nuevas.map { Voronoi.Sitio(it.clave, it.x, it.y) })
         reiniciarZoom()
 
-        // La entrada SOLO se anima cuando cambia el reparto de zonas.
-        // aplicar() corre en cada actualización de datos —cada cobro,
-        // cada cambio de filtro—, y relanzarla ahí haría parpadear el
-        // mapa entero: parecería que se recarga solo.
-        val huella = nuevas.joinToString("|") { it.clave }
-        if (huella != huellaZonas) {
-            huellaZonas = huella
-            animarEntrada()
+        // Se rehace la maqueta cuando cambia algo que tiene forma: qué
+        // zonas hay, cuántos clientes tienen —que es la altura— o si el
+        // filtro las dejó vacías. Un cobro que no mueve ninguna de las
+        // tres no reconstruye nada.
+        val forma = nuevas.joinToString("|") { it.clave + ":" + it.total + ":" + it.activa }
+        val soloClaves = nuevas.joinToString("|") { it.clave }
+        if (forma != huellaZonas) {
+            val eranOtras = soloClaves != huellaClaves
+            huellaZonas = forma
+            huellaClaves = soloClaves
+            reconstruir()
+            // La entrada solo se anima cuando cambia el reparto. Correrla
+            // en cada actualización haría parpadear el mapa entero:
+            // parecería que se recarga solo.
+            if (eranOtras) animarEntrada()
         }
-        invalidate()
+    }
+
+    private fun reconstruir() {
+        limpiarEscena()
+        construirPiso()
+        bloqueEntidad.clear(); rotuloEntidad.clear()
+        rotuloInstancia.clear(); instanciaPorClave.clear()
+        altos.clear(); topPorClave.clear()
+        if (celdas.isEmpty()) return
+
+        val porClave = zonas.associateBy { it.clave }
+        val techo = zonas.maxOfOrNull { it.total } ?: 1
+
+        for (celda in celdas) {
+            val z = porClave[celda.clave] ?: continue
+            if (celda.poligono.size < 3) continue
+
+            var cx = 0.0; var cz = 0.0
+            for (p in celda.poligono) { cx += p.x; cz += p.y }
+            cx /= celda.poligono.size; cz /= celda.poligono.size
+
+            // A unidades de escena, con el hueco que separa una pieza de
+            // la vecina: compartiendo arista se leería como un diagrama
+            // de sectores y no como quince piezas que se pueden tocar.
+            val poli = celda.poligono.map {
+                Voronoi.Punto(
+                    ((cx + (it.x - cx) * (1.0 - HUECO)) - 0.5) * LADO,
+                    ((cz + (it.y - cz) * (1.0 - HUECO)) - 0.5) * LADO,
+                )
+            }
+
+            // Raíz cuadrada y no proporción directa: con 341 clientes en
+            // una colonia y 14 en otra, la proporción directa dejaría a
+            // la chica pegada al piso y sin nombre legible.
+            val alto = if (!z.activa || z.total <= 0) ALTO_APAGADO
+            else ALTO_MIN + (ALTO_MAX - ALTO_MIN) * sqrt(z.total.toFloat() / techo)
+            altos[z.clave] = alto
+
+            val m = Malla()
+            extruir(m, poli, alto)
+            val ent = subirBloque(m, colorDeBloque(z), z.clave)
+            bloqueEntidad[z.clave] = ent
+
+            val wcx = poli.sumOf { it.x }.toFloat() / poli.size
+            val wcz = poli.sumOf { it.y }.toFloat() / poli.size
+            topPorClave[z.clave] = poli.map {
+                floatArrayOf(it.x.toFloat(), alto, it.y.toFloat())
+            }
+
+            // Cupo del rótulo: lo que mide la celda en la dirección en
+            // que el texto corre en pantalla.
+            var min = Float.MAX_VALUE; var max = -Float.MAX_VALUE
+            for (p in poli) {
+                val proy = (p.x * 0.7071 - p.y * 0.7071).toFloat()
+                if (proy < min) min = proy
+                if (proy > max) max = proy
+            }
+            if (z.activa) rotular(z.clave, z.nombre, z.pie, wcx, wcz, alto, (max - min) * 0.82f)
+        }
+        proyectarSiluetas()
+
+        // EL RESALTE SE REPONE AQUÍ. reconstruir() acaba de recrear
+        // todas las MaterialInstance con su color de origen y todas las
+        // transformaciones en identidad, así que sin esta línea el
+        // resalte se perdía en CADA tecla: buscar cambia `activa`,
+        // `activa` entra en la huella, la huella dispara reconstruir, y
+        // el hundido de las colonias sin coincidencia desaparecía justo
+        // después de aparecer.
+        if (resaltadas != null) resaltar(resaltadas) else aplicarAlturas()
+    }
+
+    /**
+     * DE QUÉ COLOR VA UN BLOQUE.
+     *
+     * El paquete original los dejaba todos neutros y sacaba los
+     * vencidos del mapa, con este argumento: quince manchas rojas de
+     * distinta fuerza no se comparan, se confunden. El argumento es
+     * bueno y va contra una RAMPA continua — pero `nivel` no es una
+     * rampa: son tres cubetas que decide JS (bad ≥35% de cobrables
+     * vencidos, warn ≥15%, ok el resto). Tres colores discretos sí se
+     * comparan.
+     *
+     * Y hacía falta devolverlos, porque la altura dice `total`, que es
+     * un dato FIJO de la colonia: no se mueve al cobrar, no se mueve
+     * en toda la semana. Sin color, el mapa se vería igual el lunes a
+     * las ocho que el viernes a las siete.
+     *
+     * El tinte va MEZCLADO sobre el gris del bloque, no puesto encima:
+     * un bloque de rojo pleno bajo luz de estudio deja de leerse como
+     * maqueta. Y `ok` no se tiñe nada — así lo que resalta es el
+     * trabajo pendiente, no el mapa entero.
+     */
+    private fun colorDeBloque(z: Zona): Int {
+        if (!z.activa) return colApagado
+        val fuerza = when (z.nivel) {
+            "bad" -> 0.55f
+            "warn" -> 0.38f
+            else -> 0f
+        }
+        return mezclar(colBloque, z.color, fuerza)
+    }
+
+    private fun mezclar(base: Int, tinte: Int, k: Float): Int {
+        if (k <= 0f) return base
+        val j = 1f - k
+        return Color.rgb(
+            (Color.red(base) * j + Color.red(tinte) * k).toInt().coerceIn(0, 255),
+            (Color.green(base) * j + Color.green(tinte) * k).toInt().coerceIn(0, 255),
+            (Color.blue(base) * j + Color.blue(tinte) * k).toInt().coerceIn(0, 255),
+        )
+    }
+
+    private fun subirBloque(m: Malla, color: Int, clave: String): Int {
+        val antes = instancias.size
+        val ent = subirMalla(m, color, 0.62f, sombra = true)
+        if (instancias.size > antes) instanciaPorClave[clave] = instancias.last()
+        return ent
     }
 
     private fun animarEntrada() {
         animEntrada?.cancel()
         entrada = 0f
         animEntrada = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 620
-            interpolator = DecelerateInterpolator()
-            addUpdateListener { entrada = it.animatedValue as Float; invalidate() }
+            duration = 520
+            interpolator = curva
+            addUpdateListener {
+                entrada = it.animatedValue as Float
+                aplicarAlturas()
+            }
             start()
         }
     }
 
-    /** Vuelve el mapa a su escala normal. Lo llama CarteraSheet al volver. */
-    fun reiniciarZoom() {
-        animZoom?.cancel()
-        zoom = 1f
-        // La opacidad también: si no, al volver de una zona el mapa
-        // seguiría casi transparente del acercamiento anterior.
-        alpha = 1f
-        invalidate()
+    /**
+     * Los bloques crecen desde el piso escalando su transformación, no
+     * regenerando la malla: rehacer quince geometrías por fotograma
+     * costaría más que todo lo que dibuja esta vista junta.
+     */
+    private fun aplicarAlturas() {
+        val tm = engine.transformManager
+        for ((clave, ent) in bloqueEntidad) {
+            val objetivo = factorDe(clave)
+            val s = (entrada * objetivo).coerceAtLeast(0.001f)
+            val ti = tm.getInstance(ent)
+            if (ti != 0) tm.setTransform(ti, escalaY(s))
+        }
+        for ((clave, ent) in rotuloEntidad) {
+            val alto = altos[clave] ?: continue
+            val s = (entrada * factorDe(clave)).coerceAtLeast(0.001f)
+            val ti = tm.getInstance(ent)
+            if (ti != 0) tm.setTransform(ti, subirY(-(1f - s) * alto))
+        }
+    }
+
+    /** 1 si la zona cuenta ahora mismo; hundida si la búsqueda la excluye. */
+    private fun factorDe(clave: String): Float {
+        val r = resaltadas ?: return 1f
+        return if (r.contains(clave)) 1f else 0.22f
+    }
+
+    private fun escalaY(s: Float) = floatArrayOf(
+        1f, 0f, 0f, 0f,
+        0f, s, 0f, 0f,
+        0f, 0f, 1f, 0f,
+        0f, 0f, 0f, 1f,
+    )
+
+    private fun subirY(dy: Float) = floatArrayOf(
+        1f, 0f, 0f, 0f,
+        0f, 1f, 0f, 0f,
+        0f, 0f, 1f, 0f,
+        0f, dy, 0f, 1f,
+    )
+
+    // ── BÚSQUEDA ─────────────────────────────────────────────────────
+    /**
+     * Resalta las colonias donde hay coincidencias.
+     *
+     * El buscador es lo único que quedó encima del mapa, así que tiene
+     * que valer su espacio: al escribir, las zonas sin coincidencia se
+     * hunden y se apagan, y las que sí quedan altas y encendidas. Lo
+     * que se busca deja de ser una lista que hay que leer y pasa a ser
+     * una forma que se ve.
+     *
+     * @param claves null para volver al mapa completo.
+     */
+    fun resaltar(claves: Set<String>?) {
+        if (destruido) return
+        resaltadas = claves
+        val lin = FloatArray(3)
+        for ((clave, mi) in instanciaPorClave) {
+            val dentro = claves == null || claves.contains(clave)
+            val z = zonas.firstOrNull { it.clave == clave }
+            // El color de coincidencia se MEZCLA con el del nivel, no lo
+            // sustituye: si al buscar una colonia perdiera su rojo, el
+            // buscador estaría escondiendo justo el dato por el que se
+            // busca esa colonia.
+            val base = when {
+                !dentro -> colApagado
+                z == null -> if (claves != null) colRealce else colBloque
+                claves != null -> mezclar(colorDeBloque(z), colRealce, 0.35f)
+                else -> colorDeBloque(z)
+            }
+            aLineal(base, lin)
+            mi.setParameter("baseColor", lin[0], lin[1], lin[2])
+            mi.setParameter("emisivo", if (dentro && claves != null) 0.35f else 0f)
+        }
+        for ((clave, mi) in rotuloInstancia) {
+            val dentro = claves == null || claves.contains(clave)
+            mi.setParameter("opacidad", if (dentro) 1f else 0.18f)
+        }
+        aplicarAlturas()
+    }
+
+    // ── CÁMARA ───────────────────────────────────────────────────────
+    private fun encuadrar(ancho: Int, altoPx: Int) {
+        if (ancho <= 0 || altoPx <= 0) return
+        val aspecto = ancho.toDouble() / altoPx.toDouble()
+        camara.setProjection(
+            Camera.Projection.ORTHO,
+            -medioAncho.toDouble(), medioAncho.toDouble(),
+            -(medioAncho / aspecto), (medioAncho / aspecto),
+            0.5, 60.0,
+        )
+        colocarCamara()
+    }
+
+    private fun colocarCamara() {
+        val d = 18f
+        camara.lookAt(
+            (centroX + dirOjo[0] * d).toDouble(),
+            (dirOjo[1] * d).toDouble(),
+            (centroZ + dirOjo[2] * d).toDouble(),
+            centroX.toDouble(), 0.0, centroZ.toDouble(),
+            0.0, 1.0, 0.0,
+        )
+        proyectarSiluetas()
     }
 
     /**
-     * Se acerca a una celda. El acercamiento ocurre ANTES de abrir la
-     * zona, no después: así el dedo ve a dónde va, y el desvanecido
-     * cose las dos pantallas.
+     * Dónde cae cada cara superior en la pantalla.
+     *
+     * El dedo se prueba contra la cara de ARRIBA y no contra la huella
+     * en el piso: con bloques de alturas distintas, el píxel que se
+     * toca de un bloque alto está por encima de su propia huella, y
+     * probar contra el piso abriría la colonia de atrás.
      */
-    private fun acercarA(celda: Voronoi.Celda, alTerminar: () -> Unit) {
-        val c = celda.centro
-        zoomPivotX = c.x.toFloat()
-        zoomPivotY = c.y.toFloat()
-        animZoom?.cancel()
-        animZoom = ValueAnimator.ofFloat(1f, 3f).apply {
-            duration = 340
+    private fun proyectarSiluetas() {
+        siluetaEnPantalla.clear()
+        val w = width; val h = height
+        if (w <= 0 || h <= 0) return
+        val aspecto = w.toDouble() / h.toDouble()
+        val mAncho = medioAncho
+        val mAlto = (medioAncho / aspecto).toFloat()
+
+        // Base de la cámara: la misma que arma lookAt con up mundial.
+        val n = sqrt(dirOjo[0] * dirOjo[0] + dirOjo[1] * dirOjo[1] + dirOjo[2] * dirOjo[2])
+        val fx = -dirOjo[0] / n; val fy = -dirOjo[1] / n; val fz = -dirOjo[2] / n
+        var rx = fz; val ry = 0f; var rz = -fx
+        val rn = sqrt(rx * rx + rz * rz)
+        rx /= rn; rz /= rn
+        // u = r × f, que es la vertical de la pantalla en el mundo.
+        val ux = ry * fz - rz * fy
+        val uy = rz * fx - rx * fz
+        val uz = rx * fy - ry * fx
+
+        for ((clave, poli) in topPorClave) {
+            val s = ArrayList<Voronoi.Punto>(poli.size)
+            val k = factorDe(clave) * entrada
+            for (p in poli) {
+                val px = p[0] - centroX
+                val py = p[1] * k
+                val pz = p[2] - centroZ
+                val vx = px * rx + py * ry + pz * rz
+                val vy = px * ux + py * uy + pz * uz
+                s.add(
+                    Voronoi.Punto(
+                        ((vx / mAncho) * 0.5 + 0.5) * w,
+                        (0.5 - (vy / mAlto) * 0.5) * h,
+                    )
+                )
+            }
+            siluetaEnPantalla[clave] = s
+        }
+    }
+
+    /** Vuelve el mapa a su encuadre normal. Lo llama CarteraSheet al volver. */
+    fun reiniciarZoom() {
+        if (destruido) return
+        animCamara?.cancel()
+        centroX = 0f
+        centroZ = 0f
+        medioAncho = LADO * 0.62f
+        alpha = 1f
+        encuadrar(width, height)
+    }
+
+    /**
+     * Vuela a la zona y entra. 200 ms: este vuelo se ve cuarenta veces
+     * al día, y lo que la primera vez se disfruta, la décima estorba.
+     */
+    private fun volarA(clave: String, luego: () -> Unit) {
+        val poli = topPorClave[clave]
+        if (poli == null) { luego(); return }
+        var dx = 0f; var dz = 0f
+        for (p in poli) { dx += p[0]; dz += p[2] }
+        dx /= poli.size; dz /= poli.size
+
+        val x0 = centroX; val z0 = centroZ; val m0 = medioAncho
+        animCamara?.cancel()
+        animCamara = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 200
             interpolator = curva
             addUpdateListener {
-                zoom = it.animatedValue as Float
-                // El desvanecido arranca a mitad del acercamiento:
-                // primero se ve a dónde vas, luego se va.
-                val t = ((zoom - 1f) / 2f).coerceIn(0f, 1f)
-                alpha = 1f - (t - 0.45f).coerceAtLeast(0f) / 0.55f * 0.85f
-                invalidate()
+                val t = it.animatedValue as Float
+                centroX = x0 + (dx - x0) * t
+                centroZ = z0 + (dz - z0) * t
+                medioAncho = m0 + (LADO * 0.30f - m0) * t
+                encuadrar(width, height)
+                alpha = 1f - 0.35f * t
             }
             addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(a: android.animation.Animator) { alTerminar() }
+                override fun onAnimationEnd(a: android.animation.Animator) = luego()
             })
             start()
         }
     }
 
-    // Las animaciones se sueltan al salir de pantalla: un ValueAnimator
-    // vivo sobre una vista desprendida sigue pidiendo repintados que ya
-    // no se ven.
-    override fun onDetachedFromWindow() {
-        animEntrada?.cancel()
-        animZoom?.cancel()
-        super.onDetachedFromWindow()
-    }
-
-    /**
-     * Alto proporcional al ancho, PERO si el contenedor le da un alto
-     * concreto, lo toma. Un mapa que no cabe entero deja de ser un
-     * mapa: el punto es ver el reparto completo de un vistazo.
-     */
-    /**
-     * ═══ EL MAPA NUNCA PIDE MÁS DE LO QUE CABE EN PANTALLA ═══
-     *
-     * Iba con layout_height="0dp" y peso, o sea que tomaba EXACTAMENTE
-     * lo que el contenedor le diera. Y dentro de un CoordinatorLayout
-     * con appbar_scrolling_view_behavior, ese contenedor puede medir más
-     * que la pantalla: el mapa heredaba el exceso y se salía por abajo,
-     * cortando colonias enteras bajo el menú.
-     *
-     * Ahora se mide él, y con dos topes:
-     *
-     *   · la proporción 1.15, para que no se estire en pantallas largas;
-     *   · y el alto REAL de la ventana menos donde empieza el mapa, que
-     *     es la única medida que no miente sin importar qué haga el
-     *     layout por encima.
-     *
-     * El segundo tope es el que arregla el desbordamiento: aunque le
-     * ofrezcan mil píxeles, no toma más de los que quedan hasta el borde
-     * de la pantalla, menos el hueco del menú.
-     */
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val ancho = MeasureSpec.getSize(widthMeasureSpec)
-        val porProporcion = (ancho * 1.15f).toInt()
-
-        // Cuánto queda de verdad desde donde arranca el mapa hasta abajo.
-        val sitio = IntArray(2)
-        getLocationInWindow(sitio)
-        val altoVentana = resources.displayMetrics.heightPixels
-        val huecoMenu = (86 * resources.displayMetrics.density).toInt()
-        val disponible = altoVentana - sitio[1] - huecoMenu
-
-        val modo = MeasureSpec.getMode(heightMeasureSpec)
-        val ofrecido = MeasureSpec.getSize(heightMeasureSpec)
-
-        var alto = porProporcion
-        if (modo != MeasureSpec.UNSPECIFIED && ofrecido > 0) {
-            alto = minOf(alto, ofrecido)
-        }
-        // sitio[1] vale 0 en la primera medición, antes de que la vista
-        // tenga posición: en ese caso no se aplica este tope o daría el
-        // alto de la pantalla entera.
-        if (sitio[1] > 0 && disponible > 0) {
-            alto = minOf(alto, disponible)
-        }
-        setMeasuredDimension(ancho, maxOf(alto, (120 * resources.displayMetrics.density).toInt()))
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        if (celdas.isEmpty()) return
-        // Margen interior: sin él, el rótulo de una zona pegada al
-        // borde se corta a la mitad contra el marco redondeado.
-        val margen = dp(8f)
-        val an = width - margen * 2
-        val al = height - margen * 2
-        val hueco = dp(1.2f)
-
-        // El acercamiento se aplica al lienzo entero, desde el punto de
-        // la zona tocada. El recorte redondeado lo pone el layout
-        // (clipToOutline sobre cr_bg_mapa).
-        val guardado = canvas.save()
-        if (zoom != 1f) {
-            canvas.scale(zoom, zoom, margen + zoomPivotX * an, margen + zoomPivotY * al)
-        }
-
-        dibujarCalles(canvas, margen, an, al)
-
-        for ((indice, celda) in celdas.withIndex()) {
-            val z = porClave[celda.clave] ?: continue
-            if (celda.poligono.size < 3) continue
-            // Sin vencidos: el rótulo baja de intensidad, pero la celda
-            // se sigue viendo. Ver una zona en verde es información.
-            val listo = z.pendientes == 0
-            val resaltada = celda.clave == tocada
-
-            // ENTRADA ESCALONADA. Cada celda arranca un poco después que
-            // la anterior; el tope evita que con veinte colonias la
-            // última tarde un segundo en aparecer.
-            val arranque = (indice * 0.045f).coerceAtMost(0.55f)
-            val avance = ((entrada - arranque) / (1f - arranque)).coerceIn(0f, 1f)
-            if (avance <= 0f) continue
-
-            // El polígono se encoge hacia su centro para dejar hueco con
-            // los vecinos: dos aristas compartidas se leen como una
-            // línea de diagrama, dos aristas separadas como dos piezas.
-            val c = celda.centro
-            val cx = margen + (c.x * an).toFloat()
-            val cy = margen + (c.y * al).toFloat()
-            camino.reset()
-            celda.poligono.forEachIndexed { i, p ->
-                val px = margen + (p.x * an).toFloat()
-                val py = margen + (p.y * al).toFloat()
-                val dx = px - cx
-                val dy = py - cy
-                val d = kotlin.math.hypot(dx, dy)
-                val f = if (d > hueco) (d - hueco) / d else 0f
-                val qx = cx + dx * f
-                val qy = cy + dy * f
-                if (i == 0) camino.moveTo(qx, qy) else camino.lineTo(qx, qy)
-            }
-            camino.close()
-
-            // LA INTENSIDAD ES EL DATO. Sube con la proporción de
-            // vencidos, no con un nivel de tres escalones: así una
-            // colonia con 9 de 18 se distingue de una con 3 de 18.
-            // UNA ZONA SANA SE VE. Antes se dibujaba con opacidad CERO y
-            // el mapa parecía tener solo vencidos: doce colonias
-            // desaparecían de la vista por el mérito de estar al día.
-            //
-            // Un mapa donde solo aparece lo malo no es un mapa, es una
-            // alarma — y encima deja sin tocar las zonas que sí están
-            // bien, porque el dedo no ve dónde caer.
-            // ═══ EL VERDE TIENE QUE LEERSE COMO VERDE ═══
-            //
-            // Con alfa 58 sobre el fondo casi negro, el verde salía
-            // #133924: un gris verdoso. Al lado de un rojo a 165 (#A73535)
-            // el ojo lo leía como "apagado", no como "sano" — y el mapa
-            // seguía pareciendo que solo tenía vencidos.
-            //
-            // Los tres niveles se acercan en intensidad. Lo que distingue
-            // una zona de otra pasa a ser el TONO, que es lo que se
-            // pretendía; la intensidad solo separa lo urgente de lo que
-            // no lo es.
-            val alfa = when {
-                !z.activa -> 8
-                resaltada -> 215
-                z.nivel == "bad" -> 175
-                z.nivel == "warn" -> 150
-                else -> 120
-            }
-            relleno.color = ColorUtils.setAlphaComponent(z.color, (alfa * avance).toInt())
-            canvas.drawPath(camino, relleno)
-
-            val alfaBorde = when {
-                !z.activa -> 38
-                resaltada -> 255
-                z.nivel == "bad" -> 230
-                z.nivel == "warn" -> 190
-                else -> 150
-            }
-            borde.color = ColorUtils.setAlphaComponent(z.color, (alfaBorde * avance).toInt())
-            canvas.drawPath(camino, borde)
-
-            // ── El rótulo ──
-            // Va al centro de la CELDA, no al punto de la zona: con una
-            // celda alargada el punto queda pegado a un borde y el
-            // nombre se saldría de su propia región.
-            val anchoUtil = anchoDeCelda(celda, an) * 0.86f - hueco * 2
-            val nombre = recortar(z.nombre, tinta, anchoUtil)
-            if (nombre.isEmpty()) continue
-            val pie = if (!z.activa) "—" else recortar(z.pie, tintaChica, anchoUtil)
-            val cyLim = cy.coerceIn(margen + dp(12f), height - margen - dp(14f))
-
-            // Cápsula del color del fondo detrás del texto: es lo que
-            // mantiene legible el nombre sobre una celda cargada sin
-            // tener que apagarle el color a la celda.
-            val anchoTexto = maxOf(tinta.measureText(nombre), tintaChica.measureText(pie))
-            val alfaCapsula = (if (z.activa) 200 else 120) * avance
-            capsula.color = ColorUtils.setAlphaComponent(colFondo, alfaCapsula.toInt())
-            canvas.drawRoundRect(
-                cx - anchoTexto / 2 - dp(5f), cyLim - dp(10f),
-                cx + anchoTexto / 2 + dp(5f), cyLim + dp(15f),
-                dp(6f), dp(6f), capsula
-            )
-
-            val alfaTexto = (if (!z.activa) 90 else if (listo) 150 else 255) * avance
-            tinta.color = ColorUtils.setAlphaComponent(colTexto, alfaTexto.toInt())
-            canvas.drawText(nombre, cx, cyLim, tinta)
-
-            tintaChica.color = ColorUtils.setAlphaComponent(
-                if (listo || !z.activa) colApagado else z.color,
-                alfaTexto.toInt()
-            )
-            canvas.drawText(pie, cx, cyLim + dp(11f), tintaChica)
-        }
-        canvas.restoreToCount(guardado)
-    }
-
-    /**
-     * LAS CALLES. Una trama tenue debajo de las celdas: no son calles
-     * reales, son la textura que hace que el reparto se lea como un
-     * plano y no como un gráfico de sectores. Posiciones fijas, no al
-     * azar: un trazado que cambia en cada repintado se nota y marea.
-     */
-    private fun dibujarCalles(canvas: Canvas, margen: Float, an: Float, al: Float) {
-        if (entrada <= 0f) return
-        pinturaCalle.strokeWidth = dp(1f)
-        val vert = floatArrayOf(0.14f, 0.31f, 0.47f, 0.63f, 0.79f, 0.93f)
-        val horz = floatArrayOf(0.18f, 0.38f, 0.56f, 0.74f, 0.89f)
-        val alfa = (24 * entrada).toInt()
-        pinturaCalle.color = ColorUtils.setAlphaComponent(colTexto, alfa)
-        for ((i, f) in vert.withIndex()) {
-            val desvio = if (i % 2 == 0) dp(9f) else -dp(7f)
-            canvas.drawLine(
-                margen + f * an, margen,
-                margen + f * an + desvio, margen + al, pinturaCalle,
-            )
-        }
-        for ((i, f) in horz.withIndex()) {
-            val desvio = if (i % 2 == 0) -dp(6f) else dp(8f)
-            canvas.drawLine(
-                margen, margen + f * al,
-                margen + an, margen + f * al + desvio, pinturaCalle,
-            )
-        }
-    }
-
-    /** Ancho aproximado de la celda a la altura de su centro. */
-    private fun anchoDeCelda(celda: Voronoi.Celda, an: Float): Float {
-        var min = Double.MAX_VALUE
-        var max = -Double.MAX_VALUE
-        for (p in celda.poligono) {
-            if (p.x < min) min = p.x
-            if (p.x > max) max = p.x
-        }
-        return ((max - min) * an).toFloat()
-    }
-
-    private fun recortar(txt: String, p: Paint, ancho: Float): String {
-        if (ancho <= 0f) return ""
-        if (p.measureText(txt) <= ancho) return txt
-        var n = txt.length
-        while (n > 1 && p.measureText(txt.substring(0, n) + "…") > ancho) n--
-        return if (n <= 1) "" else txt.substring(0, n) + "…"
-    }
+    // ── EL DEDO ──────────────────────────────────────────────────────
+    private var abajoX = 0f
+    private var abajoY = 0f
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (celdas.isEmpty()) return false
-        val margen = dp(8f)
-        val an = width - margen * 2
-        val al = height - margen * 2
-        // Se deshace el acercamiento antes de preguntar qué celda es:
-        // con el lienzo escalado, el dedo cae sobre un punto distinto
-        // del que la vista tiene guardado.
-        val px = ((event.x - margen) / an - zoomPivotX) / zoom + zoomPivotX
-        val py = ((event.y - margen) / al - zoomPivotY) / zoom + zoomPivotY
-        val p = Voronoi.Punto(px.toDouble(), py.toDouble())
+        if (destruido) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                val bajo = Voronoi.celdaEn(p, celdas)?.clave
-                // Una zona que el filtro dejó vacía no se resalta ni se
-                // abre: tocarla no lleva a ningún sitio útil.
-                tocada = if (porClave[bajo]?.activa == true) bajo else null
-                invalidate()
-                // true SIEMPRE en el DOWN, o no llegan el resto de los
-                // eventos y el mapa se queda sin poder responder.
-                return true
-            }
-            MotionEvent.ACTION_MOVE -> {
-                // El dedo se salió de la celda que empezó: se cancela,
-                // como haría cualquier botón.
-                val ahora = Voronoi.celdaEn(p, celdas)?.clave
-                if (ahora != tocada) { tocada = null; invalidate() }
+                abajoX = event.x; abajoY = event.y
                 return true
             }
             MotionEvent.ACTION_UP -> {
-                val clave = tocada
-                tocada = null
-                invalidate()
-                if (clave != null) {
-                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                    // performClick() para no romper TalkBack: sin él, la
-                    // vista sería intocable con lector de pantalla.
-                    performClick()
-                    val celda = celdas.firstOrNull { it.clave == clave }
-                    if (celda != null) {
-                        acercarA(celda) { onZonaTocada?.invoke(clave) }
-                    } else {
-                        onZonaTocada?.invoke(clave)
-                    }
+                if (abs(event.x - abajoX) > 24f || abs(event.y - abajoY) > 24f) return true
+                val clave = zonaEn(event.x, event.y) ?: return true
+                val z = zonas.firstOrNull { it.clave == clave } ?: return true
+                if (!z.activa) {
+                    // Una zona que el filtro dejó vacía sigue estando y
+                    // sigue respondiendo: se enciende y dice su nombre,
+                    // pero no se puede abrir. Igual que un botón
+                    // deshabilitado que no finge no existir.
+                    parpadear(clave)
+                    return true
                 }
-                return true
-            }
-            MotionEvent.ACTION_CANCEL -> {
-                tocada = null
-                invalidate()
+                volarA(clave) { onZonaTocada?.invoke(clave) }
                 return true
             }
         }
         return super.onTouchEvent(event)
     }
 
-    override fun performClick(): Boolean {
-        super.performClick()
-        return true
+    /**
+     * Qué zona hay bajo el dedo. De adelante hacia atrás: en isométrica
+     * el bloque que tapa a otro es el que está más cerca de la cámara,
+     * y ése es el que se tocó.
+     */
+    private fun zonaEn(px: Float, py: Float): String? {
+        proyectarSiluetas()
+        val p = Voronoi.Punto(px.toDouble(), py.toDouble())
+        return siluetaEnPantalla.entries
+            .sortedByDescending { e ->
+                val poli = topPorClave[e.key] ?: return@sortedByDescending -1.0
+                poli.sumOf { (it[0] + it[2]).toDouble() } / poli.size
+            }
+            .firstOrNull { Voronoi.dentro(p, it.value) }
+            ?.key
+    }
+
+    private fun parpadear(clave: String) {
+        val mi = instanciaPorClave[clave] ?: return
+        ValueAnimator.ofFloat(0.45f, 0f).apply {
+            duration = 520
+            addUpdateListener { mi.setParameter("emisivo", it.animatedValue as Float) }
+            start()
+        }
+    }
+
+    // ── CICLO DE VIDA ────────────────────────────────────────────────
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (destruido) return
+        choreographer.postFrameCallback(fotograma)
+    }
+
+    /**
+     * Desprenderse NO destruye nada.
+     *
+     * Se suelta el fotograma y la superficie, que es lo único que deja
+     * de tener sentido fuera de la ventana, y se para lo que estuviera
+     * animando. Todo lo demás —engine, escena, mallas, texturas— sigue
+     * en pie, porque una vista se puede desprender y volver a
+     * engancharse, y la versión anterior destruía el engine al salir y
+     * volvía a pedir fotogramas al entrar. Eso no da un error: cierra
+     * la app desde la capa nativa.
+     */
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        choreographer.removeFrameCallback(fotograma)
+        animEntrada?.cancel()
+        animCamara?.cancel()
+        if (!destruido) uiHelper.detach()
+    }
+
+    /**
+     * Aquí sí se destruye todo. Lo llama CarteraSheet en su onDestroy,
+     * que es el único momento en que se sabe que esta vista no vuelve.
+     *
+     * Es idempotente a propósito: onDestroy de una Activity puede
+     * llegar más de una vez en el camino de recreación, y destruir el
+     * mismo engine dos veces es otro cierre nativo.
+     */
+    fun destruir() {
+        if (destruido) return
+        destruido = true
+        choreographer.removeFrameCallback(fotograma)
+        animEntrada?.cancel()
+        animCamara?.cancel()
+        uiHelper.detach()
+        limpiarEscena()
+        matBloque?.let { engine.destroyMaterial(it) }
+        matRotulo?.let { engine.destroyMaterial(it) }
+        luzIndirecta?.let { engine.destroyIndirectLight(it) }
+        escena.removeEntity(solEntidad)
+        engine.lightManager.destroy(solEntidad)
+        EntityManager.get().destroy(solEntidad)
+        escena.removeEntity(rellenoEntidad)
+        engine.lightManager.destroy(rellenoEntidad)
+        EntityManager.get().destroy(rellenoEntidad)
+        engine.destroyCameraComponent(camaraEntidad)
+        EntityManager.get().destroy(camaraEntidad)
+        engine.destroyView(vista)
+        engine.destroyScene(escena)
+        engine.destroyRenderer(renderer)
+        engine.destroy()
+    }
+
+    private fun limpiarEscena() {
+        for (e in entidades) {
+            escena.removeEntity(e)
+            engine.renderableManager.destroy(e)
+            EntityManager.get().destroy(e)
+        }
+        entidades.clear()
+        for (v in buffersVertices) engine.destroyVertexBuffer(v)
+        buffersVertices.clear()
+        for (i in buffersIndices) engine.destroyIndexBuffer(i)
+        buffersIndices.clear()
+        for (m in instancias) engine.destroyMaterialInstance(m)
+        instancias.clear()
+        for (t in texturas) engine.destroyTexture(t)
+        texturas.clear()
     }
 }

@@ -180,6 +180,13 @@ class CarteraSheet : AppCompatActivity() {
                     CarteraSheetPlugin.notificar("nuevoCliente", JSObject())
                     return@setOnMenuItemClickListener true
                 }
+                // El resumen no sale de JS: son las vistas que ya están
+                // en pantalla, colgadas de otro padre mientras la hoja
+                // está abierta. No hay evento que mandar.
+                if (item.itemId == R.id.crAccResumen) {
+                    abrirResumen()
+                    return@setOnMenuItemClickListener true
+                }
                 val clave = when (item.itemId) {
                     R.id.crAccImportar -> "importar"
                     else -> ""
@@ -200,6 +207,7 @@ class CarteraSheet : AppCompatActivity() {
         toolbar = findViewById(R.id.crToolbar)
         toolbar.setNavigationOnClickListener { finish() }
 
+        configurarKpis()
         configurarBusqueda()
         configurarFiltros()
         configurarListaUrgencia()
@@ -270,6 +278,11 @@ class CarteraSheet : AppCompatActivity() {
 
     override fun onDestroy() {
         if (instanciaAbierta === this) instanciaAbierta = null
+        // El mapa lleva un Engine de Filament con memoria nativa detrás.
+        // Se suelta aquí y no en su onDetachedFromWindow: una vista se
+        // puede desprender y volver a engancharse, y un beginFrame
+        // sobre un engine destruido cierra el proceso sin traza.
+        if (::mapaZonas.isInitialized) mapaZonas.destruir()
         super.onDestroy()
     }
 
@@ -311,6 +324,37 @@ class CarteraSheet : AppCompatActivity() {
     private lateinit var btnTipo: MaterialButton
     private lateinit var btnLimpiar: MaterialButton
     private lateinit var contenedorFiltros: android.widget.LinearLayout
+
+    /**
+     * Abre el resumen prestándole el bloque que ya vive en el layout.
+     */
+    private fun abrirResumen() {
+        val bloque = findViewById<View>(R.id.crResumenBloque) ?: return
+        ResumenCarteraSheet(this, bloque).show()
+    }
+
+    /**
+     * LAS SEIS CIFRAS SE GUARDAN, NO SE BUSCAN CADA VEZ.
+     *
+     * Mientras la hoja del resumen está abierta, crResumenBloque cuelga
+     * del diálogo y NO del árbol de la Activity — así que el
+     * findViewById de aquí dejaría de encontrarlas y animarCifra se
+     * saldría por su rama nula. No revienta, pero la hoja enseñaría
+     * cifras congeladas mientras se mira: justo el fallo que el
+     * préstamo de vistas venía a evitar.
+     *
+     * Guardadas en el mapa, da igual de qué padre cuelguen.
+     */
+    private val vistasKpi = HashMap<Int, android.widget.TextView>()
+
+    private fun configurarKpis() {
+        for (id in intArrayOf(
+            R.id.crKpiVencidos, R.id.crKpiPorCobrar, R.id.crKpiTotal,
+            R.id.crKpiActivos, R.id.crKpiLiquidados, R.id.crKpiRutas,
+        )) {
+            findViewById<android.widget.TextView>(id)?.let { vistasKpi[id] = it }
+        }
+    }
 
     private fun configurarFiltros() {
         contenedorFiltros = findViewById(R.id.crFiltrosChips)
@@ -577,7 +621,7 @@ class CarteraSheet : AppCompatActivity() {
     }
 
     private fun animarCifra(id: Int, nuevo: Double, pinta: (Double) -> CharSequence) {
-        val tv = findViewById<android.widget.TextView>(id) ?: return
+        val tv = vistasKpi[id] ?: findViewById<android.widget.TextView>(id) ?: return
         val anterior = valoresKpi[id]
         valoresKpi[id] = nuevo
         animadoresKpi.remove(id)?.cancel()
@@ -707,6 +751,26 @@ class CarteraSheet : AppCompatActivity() {
         val hayActivas = ubicadas.any { it.activa }
         mapaZonas.visibility = if (ubicadas.isEmpty() || !hayActivas) View.GONE else View.VISIBLE
         mapaZonas.aplicar(ubicadas)
+
+        // ═══ EL RESALTE NO SE CALCULA AQUÍ ═══
+        //
+        // El paquete traía un paso que recorría los clientes con un
+        // predicado coincide() del lado de Kotlin. Ese predicado NO
+        // existe: la búsqueda se delega entera a JS por cambioFiltro, y
+        // escribirlo habría puesto el criterio de búsqueda en dos
+        // sitios que divergen el día que uno cambie.
+        //
+        // No hace falta. Cuando hay texto en el campo, JS ya devuelve
+        // los grupos con los clientes no coincidentes fuera, así que
+        // `activa` YA dice qué colonia coincide. Se resalta con eso.
+        // Va después de aplicar() a propósito: aplicar puede
+        // reconstruir la maqueta, y reconstruir repone los colores de
+        // origen.
+        val hayBusqueda = findViewById<TextInputEditText>(R.id.crBusqueda)
+            .text?.isNotBlank() == true
+        mapaZonas.resaltar(
+            if (hayBusqueda) ubicadas.filter { it.activa }.map { it.clave }.toSet() else null
+        )
 
         val fila = findViewById<android.widget.LinearLayout>(R.id.crSinUbicar)
         val scroll = findViewById<View>(R.id.crSinUbicarScroll)

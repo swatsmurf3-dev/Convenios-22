@@ -27,6 +27,21 @@
   cr_bg_mapa + clipToOutline: las celdas dejan de flotar sobre el
   fondo de la pantalla y se leen como una pieza.
 
+  ── LA CABECERA SE REDUJO AL BUSCADOR ────────────────────────────
+  Las seis cifras y los dos filtros ocupaban ~200dp encima del mapa,
+  y no son lo que se mira al llegar: lo primero que se hace al abrir
+  Cartera es ubicar la colonia en la que se está gestionando hoy. Se
+  fueron a la hoja "Resumen de cartera" (ítem del menú de la barra) y
+  el mapa se quedó con el espacio. Los ids no se duplicaron: el
+  contenedor crResumenBloque se MUEVE a la hoja y vuelve al cerrarla,
+  así que Kotlin sigue pintando los mismos seis TextView y no hay dos
+  copias que puedan divergir.
+
+  ── EL MAPA ES UNA MAQUETA 3D ────────────────────────────────────
+  MapaZonasView pasó de Canvas a Filament sobre TextureView. Sigue
+  con cr_bg_mapa + clipToOutline: el TextureView sí se deja recortar
+  por su padre, un SurfaceView no.
+
   Todo el color sigue saliendo de Theme.ConvAU: ni un literal aquí.
 -->
 <androidx.coordinatorlayout.widget.CoordinatorLayout
@@ -89,6 +104,50 @@
                 android:orientation="vertical"
                 android:paddingHorizontal="16dp"
                 android:paddingTop="2dp">
+
+                <!-- EL BUSCADOR SUBE. Es lo único que queda encima del
+                     mapa: al abrir Cartera lo primero que se hace es
+                     ubicar la colonia del día, y las seis cifras no
+                     ayudaban a eso mientras se comían 200dp. Escribir
+                     aquí resalta las colonias con coincidencias en el
+                     mapa (MapaZonasView.resaltar). -->
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.ConvAU.TextInputLayout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    app:startIconDrawable="@drawable/cr_ic_buscar"
+                    app:startIconTint="@color/cau_on_surface_muted"
+                    app:hintEnabled="false">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/crBusqueda"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:hint="Buscar nombre o número…"
+                        android:inputType="text"
+                        android:maxLines="1"
+                        android:textAppearance="@style/TextAppearance.ConvAU.BodyMedium" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <!-- ── EL RESUMEN, EN UN SOLO SUBÁRBOL ────────────────
+                     Las seis cifras, los filtros y el conteo viven aquí
+                     dentro y arrancan ocultos. "Resumen de cartera", en
+                     el menú de la barra, MUEVE este mismo contenedor a
+                     la hoja y lo devuelve al cerrarla.
+
+                     Se mueve en vez de duplicarse a propósito: dos
+                     copias de los mismos seis ids obligarían a Kotlin a
+                     pintar las dos, y el día que una se olvide, la hoja
+                     mostraría cifras viejas sin que nada avise. Con un
+                     solo subárbol, CarteraSheet sigue actualizando los
+                     mismos ids y da igual dónde estén colgados. -->
+                <LinearLayout
+                    android:id="@+id/crResumenBloque"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
 
                 <!-- Las dos que mandan, en un renglón: número grande y
                      su rótulo pegado, no encima. -->
@@ -194,25 +253,6 @@
                         tools:text="318 rutas" />
                 </LinearLayout>
 
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Widget.ConvAU.TextInputLayout"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    app:startIconDrawable="@drawable/cr_ic_buscar"
-                    app:startIconTint="@color/cau_on_surface_muted"
-                    app:hintEnabled="false">
-
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/crBusqueda"
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:hint="Buscar nombre o número…"
-                        android:inputType="text"
-                        android:maxLines="1"
-                        android:textAppearance="@style/TextAppearance.ConvAU.BodyMedium" />
-                </com.google.android.material.textfield.TextInputLayout>
-
                 <HorizontalScrollView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -236,6 +276,7 @@
                     android:textColor="@color/cau_on_surface_muted"
                     android:visibility="gone"
                     tools:text="Mostrando 12 de 42 clientes · Zona: Norte" />
+                </LinearLayout>
 
                 <Space
                     android:layout_width="match_parent"
@@ -336,14 +377,25 @@
                 android:orientation="vertical">
 
                 <!-- EL MAPA. No es ilustración: tocar una zona la abre.
-                     clipToOutline recorta también su dibujo y el
-                     acercamiento a las esquinas del marco. -->
+                     Ahora es una maqueta en tres dimensiones dibujada
+                     con Filament sobre un TextureView, así que el
+                     recorte de esquinas del layout sí lo alcanza (un
+                     SurfaceView no se deja recortar por su padre).
+
+                     Con height=0dp y weight=1 se queda con todo el
+                     espacio que dejaron las cifras, y termina donde
+                     empieza la barra de abajo: el paddingBottom de
+                     crContenido es lo que garantiza que la barra no
+                     tape ninguna colonia. -->
                 <mx.controla.convau.MapaZonasView
                     android:id="@+id/crMapaZonas"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:minHeight="260dp"
                     android:layout_marginHorizontal="16dp"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="6dp"
+                    android:layout_marginBottom="4dp"
                     android:background="@drawable/cr_bg_mapa"
                     android:clipToOutline="true"
                     android:outlineProvider="background" />

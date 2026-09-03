@@ -34,4 +34,15 @@
         android:id="@+id/crAccImportar"
         android:title="Importar clientes (Excel)"
         app:showAsAction="never" />
+
+    <!-- Las seis cifras y los dos filtros vivían en la cabecera, encima
+         del mapa: unos 200dp de pantalla gastados en datos que no se
+         miran al llegar. El mapa es lo que se usa en los primeros cinco
+         segundos —ubicar la zona del día—, así que se queda con el
+         espacio y el resumen pasa a una hoja que se abre cuando de
+         verdad se quiere leer. -->
+    <item
+        android:id="@+id/crAccResumen"
+        android:title="Resumen de cartera"
+        app:showAsAction="never" />
 </menu>
