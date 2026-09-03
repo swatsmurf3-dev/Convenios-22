@@ -37,10 +37,17 @@
   así que Kotlin sigue pintando los mismos seis TextView y no hay dos
   copias que puedan divergir.
 
-  ── EL MAPA ES UNA MAQUETA 3D ────────────────────────────────────
-  MapaZonasView pasó de Canvas a Filament sobre TextureView. Sigue
-  con cr_bg_mapa + clipToOutline: el TextureView sí se deja recortar
-  por su padre, un SurfaceView no.
+  ── EL MAPA ES UN RELIEVE BAJO, DIBUJADO CON CANVAS ──────────────
+  MapaZonasView volvió a ser un View corriente. La versión con
+  Filament pedía un motor 3D, dos materiales compilados con matc y
+  pasos propios del CI para generarlos: cuatro piezas que solo se
+  podían probar compilando, y quince megas de APK. El mismo dibujo
+  sale de la API que Android ya trae.
+
+  Sigue con cr_bg_mapa + clipToOutline en el ENVOLTORIO, no en la
+  vista: no porque no pueda tener fondo —ya puede— sino porque lo que
+  se oculta cuando el filtro deja el mapa sin zonas tocables es el
+  marco entero, y un fondo dentro de la vista se iría con ella.
 
   Todo el color sigue saliendo de Theme.ConvAU: ni un literal aquí.
 -->
@@ -389,31 +396,39 @@
                      tape ninguna colonia. -->
                 <!-- EL MARCO VA APARTE, Y NO ES UN CAPRICHO.
 
-                     TextureView PROHIBE tener fondo: setBackgroundDrawable
-                     lanza UnsupportedOperationException. Y lo lanza al
-                     aplicar el atributo dentro del constructor de View,
-                     o sea en la llamada a super() — antes de que corra
-                     una sola línea de MapaZonasView. No hay try/catch
-                     que lo alcance: el inflador lo convierte en
-                     InflateException y se lleva Cartera entera.
+                     Nació porque TextureView PROHIBE tener fondo, y se
+                     queda ahora que el mapa volvió a ser un View: lo que
+                     Kotlin oculta cuando el filtro deja el mapa sin
+                     zonas tocables es ESTE contenedor. Un fondo pintado
+                     dentro de la vista se iría con ella y dejaría el
+                     hueco; puesto aquí, plano y recorte son del marco.
 
-                     Así que el fondo y el recorte redondeado suben al
-                     envoltorio. La objeción que había escrita —"un
-                     envoltorio se quedaría visible y vacío cuando el
-                     filtro deja el mapa sin zonas"— sigue siendo cierta,
-                     y por eso Kotlin oculta ESTE contenedor y no el
-                     TextureView de dentro.
+                     Y por lo mismo MapaZonasView no pinta fondo en su
+                     onDraw: taparía este plano y las manzanas volverían
+                     a ser manchas sueltas sobre la pantalla. -->
+                <!-- EL MARCO SE AJUSTA AL MAPA, NO AL REVÉS.
 
-                     El recorte funciona igual: TextureView se dibuja
-                     dentro de la jerarquía normal, así que clipToOutline
-                     del padre le aplica. Un SurfaceView no, y por eso el
-                     mapa es TextureView. -->
+                     Tenía height=0dp con weight=1, quedándose todo el
+                     espacio que dejaron las cifras al mudarse a la hoja
+                     de Resumen. El dibujo es cuadrado —estirarlo deforma
+                     las manzanas y no da ni un píxel de ancho, que es lo
+                     único que limita al rótulo— así que el marco
+                     reservaba ~1620px para pintar en 990: 630px de plano
+                     vacío con su borde alrededor.
+
+                     Ahora el alto lo declara MapaZonasView.onMeasure a
+                     partir de su propio ancho, y el marco lo envuelve con
+                     wrap_content. El mapa NO se hizo más chico: se
+                     dibuja en los mismos píxeles. Lo que desapareció es
+                     el marco vacío.
+
+                     Debajo queda espacio libre a propósito, sin nada
+                     inventado para rellenarlo. Ahí aparece el renglón de
+                     "Sin ubicar en el mapa" cuando hace falta. -->
                 <FrameLayout
                     android:id="@+id/crMapaMarco"
                     android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
-                    android:minHeight="260dp"
+                    android:layout_height="wrap_content"
                     android:layout_marginHorizontal="16dp"
                     android:layout_marginTop="6dp"
                     android:layout_marginBottom="4dp"
@@ -424,7 +439,7 @@
                     <mx.controla.convau.MapaZonasView
                         android:id="@+id/crMapaZonas"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent" />
+                        android:layout_height="wrap_content" />
                 </FrameLayout>
 
                 <!-- ZONAS SIN UBICAR — obligatorio, no adorno. En un

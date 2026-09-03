@@ -16,14 +16,6 @@ on:
 permissions:
   contents: write
 
-# La versión de Filament vive AQUÍ y en ningún otro sitio. El .filamat
-# que compila matc y el AAR que resuelve Gradle tienen que ser la MISMA
-# versión: si no coinciden, el engine rechaza el material, compila todo
-# sin una queja y el mapa sale en negro. Ese síntoma es siempre esto.
-# Misma regla que MODELO_IA en ia-nucleo.js, y por el mismo motivo.
-env:
-  FILAMENT: 1.71.6
-
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -774,72 +766,6 @@ jobs:
           echo "Drawables de Cartera copiados:"
           ls android/app/src/main/res/drawable/cr_*.xml
 
-      # ── MATERIALES DE FILAMENT ───────────────────────────────────────
-      # Filament no acepta materiales en texto: pide un .filamat
-      # compilado con matc, su propia herramienta, y de la misma versión
-      # que el AAR (ver env.FILAMENT arriba).
-      #
-      # NO hay descarga de HDR ni paso de cmgen. El paquete original
-      # sacaba la luz de ambiente de una imagen HDR remota convertida a
-      # .ktx, y eso metía tres cosas que se rompen solas: un enlace que
-      # puede caerse, un nombre de archivo que elige cmgen y nadie
-      # controla, y la dependencia filament-utils entera para usar un
-      # único cargador. La luz de estudio se escribe a mano en
-      # MapaZonasView.luzDeEstudio() con cuatro armónicos esféricos.
-      - name: Compilar los materiales de Filament (mapa de zonas)
-        run: |
-          set -e
-          mkdir -p android/app/src/main/assets herramientas/filament
-
-          # -f para que un 404 falle AQUI. Sin el -f, curl guarda la
-          # pagina de error y quien revienta es tar, con un mensaje que
-          # no dice nada de la version.
-          curl -fsSL --retry 3 -o /tmp/filament.tgz \
-            "https://github.com/google/filament/releases/download/v${FILAMENT}/filament-v${FILAMENT}-linux.tgz"
-          tar -xzf /tmp/filament.tgz -C herramientas/filament
-
-          MATC=$(find herramientas/filament -name matc -type f | head -n1)
-          if [ -z "$MATC" ]; then
-            echo "No aparecio matc en el tarball. Esto es lo que trae:"
-            find herramientas/filament -maxdepth 3 -type d
-            exit 1
-          fi
-          chmod +x "$MATC"
-          echo "matc: $MATC ($FILAMENT)"
-
-          # Las opciones que acepta ESTA version, en el log siempre.
-          # Cuesta veinte lineas y evita adivinar la sintaxis de una
-          # herramienta que no se puede probar antes: la primera vez se
-          # escribio "--optimize size" y en matc --optimize es un
-          # interruptor sin valor, asi que "size" entro como segundo
-          # archivo de entrada. Un ciclo entero por eso.
-          echo "--- opciones de matc ---"
-          "$MATC" --help || true
-          echo "------------------------"
-
-          # Sin bandera de optimizacion: la de tamano se llama distinto
-          # y no vale otra compilacion a ciegas por unos KB. Son dos
-          # materiales diminutos al lado de las .so de Filament.
-          #
-          # Y si la version no aceptara las opciones de familia, se
-          # compila con las de por defecto en vez de tumbar la build:
-          # sale un .filamat mas grande y el mapa funciona igual.
-          compilar_material() {
-            dst="android/app/src/main/assets/${1}.filamat"
-            src="native-plugins/cartera/material/${1}.mat"
-            if "$MATC" --api=opengl --platform=mobile -o "$dst" "$src"; then
-              echo "  $1: opengl/mobile"
-            elif "$MATC" -o "$dst" "$src"; then
-              echo "  $1: por defecto (no acepto --api/--platform)"
-            else
-              echo "matc no pudo compilar $1 ni con las opciones por defecto."
-              exit 1
-            fi
-            ls -lh "$dst"
-          }
-
-          for m in cr_maqueta cr_rotulo; do
-            compilar_material "$m"
           done
 
       # Conecta Kotlin al proyecto (que hasta ahora era 100% Java/JS) y
@@ -1535,51 +1461,6 @@ jobs:
                   print('CameraX: dependencias agregadas (' + CAMERAX + ')')
           PYEOF
 
-      # ── FILAMENT — el motor del mapa de zonas ────────────────────────
-      # Paso propio, no fundido con CameraX, por la regla del archivo:
-      # si falla, el log dice cual fallo.
-      #
-      # UN solo artefacto. filament-utils-android no entra: solo se
-      # usaba para KTX1Loader, arrastra gltfio detras y son varios MB de
-      # librerias nativas por un cargador que ya no hace falta.
-      #
-      # abiFilters va aqui y no en otro sitio porque es Filament quien
-      # trae las .so: sin recorte son cuatro arquitecturas, y el APK se
-      # instala por enlace desde el celular. arm64 cubre todo lo que se
-      # vende desde 2016 y armeabi-v7a es la red por si algun equipo del
-      # equipo es mas viejo. x86 y x86_64 son emulador: aqui no hay.
-      - name: Agregar Filament (Gradle)
-        run: |
-          python3 << 'PYEOF'
-          import os
-
-          FILAMENT = os.environ['FILAMENT']
-          MARCA = '// [ConvAU] Filament - mapa de zonas 3D, ver build-apk.yml'
-
-          p = 'android/app/build.gradle'
-          try:
-              s = open(p, encoding='utf-8').read()
-          except Exception as e:
-              print('Filament: omitido, no se pudo leer ' + p + ' ->', str(e))
-          else:
-              if MARCA in s:
-                  print('Filament: ya estaba agregado')
-              else:
-                  bloque = (
-                      '\n' + MARCA + '\n'
-                      'dependencies {\n'
-                      "    implementation 'com.google.android.filament:filament-android:" + FILAMENT + "'\n"
-                      '}\n'
-                      'android {\n'
-                      '    defaultConfig {\n'
-                      '        ndk {\n'
-                      "            abiFilters 'arm64-v8a', 'armeabi-v7a'\n"
-                      '        }\n'
-                      '    }\n'
-                      '}\n'
-                  )
-                  open(p, 'w', encoding='utf-8').write(s + bloque)
-                  print('Filament: dependencia agregada (' + FILAMENT + ') + abiFilters')
           PYEOF
 
       # WorkManager trae su propio receptor de arranque para reprogramar
@@ -2095,28 +1976,16 @@ jobs:
           TAM=$(stat -c%s "$ARCHIVO")
           echo "Tamaño: $TAM bytes"
 
-          # ── QUE LAS .SO VIAJEN DE VERDAD ──────────────────────────
-          # Filament es una libreria nativa: si su .so no entra en el
-          # APK para el ABI del telefono, System.loadLibrary lanza un
-          # UnsatisfiedLinkError EN EL CONSTRUCTOR de la vista, el
-          # inflador lo convierte en InflateException y la pantalla no
-          # abre. Ese fallo se ve en el telefono; la causa se ve aqui.
-          #
-          # abiFilters recorta a arm64-v8a y armeabi-v7a. Si en esta
-          # lista no aparece arm64-v8a con su libfilament-jni.so, el
-          # recorte se paso de listo y hay que mirar ese paso, no el
-          # Kotlin.
+          # ── QUE NO SE CUELE UNA LIBRERIA NATIVA SIN QUERER ────────
+          # El mapa de zonas dejo de necesitar motor 3D, asi que el APK
+          # no deberia traer ninguna .so propia. Se sigue listando: el
+          # dia que una entre con una libreria nueva, se ve aqui y no en
+          # el telefono. Y sin .so tampoco hace falta recortar ABIs, que
+          # era lo unico que ataba este proyecto a arm64/armeabi-v7a.
           echo "--- Arquitecturas y librerias nativas dentro del APK ---"
           unzip -l "$ARCHIVO" | grep " lib/" | awk '{print $4, $1"B"}' | sort || \
             echo "(el APK no trae ninguna libreria nativa)"
           echo "--------------------------------------------------------"
-
-          # Y que los materiales de Filament esten donde el Kotlin los
-          # busca: context.assets.open("cr_maqueta.filamat").
-          echo "--- Materiales de Filament dentro del APK ---"
-          unzip -l "$ARCHIVO" | grep "filamat" || \
-            echo "(NO hay .filamat en el APK: el mapa saldria vacio)"
-          echo "---------------------------------------------"
 
           # ── HUELLA DE LA FIRMA ────────────────────────────────────
           # Existe por un problema real y recurrente: Android rechaza

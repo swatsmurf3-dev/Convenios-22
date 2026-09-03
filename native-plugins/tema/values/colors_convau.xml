@@ -104,4 +104,23 @@
     <color name="cau_error_container">#4A1717</color>
     <color name="cau_on_error_container">#FFD4D4</color>
 
+    <!-- ═══ TINTAS DEL MAPA DE ZONAS ═══
+         Ocho tonos de atlas para separar una manzana de su vecina. NO
+         dicen urgencia: el color es CATEGÓRICO, y si dijera vencidos
+         volveríamos a quince manchas rojas compitiendo. El naranja de
+         marca no está aquí a propósito — se reserva para el dato.
+
+         Todas van igualadas en LUMINANCIA a propósito, para que ninguna
+         pese más que otra: se distinguen por matiz. Medido contra el
+         plano del mapa (cau_surface_container_lowest) y contra el nombre
+         blanco que va encima. -->
+    <color name="cau_mapa_tinta_1">#286A5C</color><!-- verde     · 3.14:1 plano · 6.35:1 blanco -->
+    <color name="cau_mapa_tinta_2">#7A5922</color><!-- ámbar     · 3.12:1 plano · 6.40:1 blanco -->
+    <color name="cau_mapa_tinta_3">#924C3A</color><!-- terracota · 3.15:1 plano · 6.33:1 blanco -->
+    <color name="cau_mapa_tinta_4">#445E98</color><!-- azul      · 3.14:1 plano · 6.36:1 blanco -->
+    <color name="cau_mapa_tinta_5">#4F6627</color><!-- oliva     · 3.10:1 plano · 6.44:1 blanco -->
+    <color name="cau_mapa_tinta_6">#854A80</color><!-- ciruela   · 3.13:1 plano · 6.39:1 blanco -->
+    <color name="cau_mapa_tinta_7">#2A677C</color><!-- cian      · 3.17:1 plano · 6.31:1 blanco -->
+    <color name="cau_mapa_tinta_8">#6F5D24</color><!-- ocre      · 3.11:1 plano · 6.43:1 blanco -->
+
 </resources>

@@ -287,10 +287,11 @@ class CarteraSheet : AppCompatActivity() {
 
     override fun onDestroy() {
         if (instanciaAbierta === this) instanciaAbierta = null
-        // El mapa lleva un Engine de Filament con memoria nativa detrás.
-        // Se suelta aquí y no en su onDetachedFromWindow: una vista se
-        // puede desprender y volver a engancharse, y un beginFrame
-        // sobre un engine destruido cierra el proceso sin traza.
+        // El mapa ya no lleva motor nativo detrás —se dibuja con Canvas—
+        // así que destruir() solo para sus animaciones. Se sigue llamando
+        // aquí y no en su onDetachedFromWindow: una vista se puede
+        // desprender y volver a engancharse, y este es el único momento
+        // en que se sabe que no vuelve.
         if (::mapaZonas.isInitialized) mapaZonas.destruir()
         super.onDestroy()
     }

@@ -93,4 +93,21 @@
     <color name="cau_error_container">#5C1C1C</color>
     <color name="cau_on_error_container">#FFE0E0</color>
 
+    <!-- ═══ TINTAS DEL MAPA DE ZONAS — MODO SOL ═══
+         Mismos ocho matices, subidos de luminancia porque aquí el plano
+         es NEGRO PURO: con las tintas de la paleta de siempre la manzana
+         se despega poco del fondo.
+
+         El punto de equilibrio está medido por los dos lados: subir más
+         la tinta le quita contraste al nombre blanco que va encima. Como
+         quedan: ~4.5:1 contra el plano y ~4.7:1 contra el blanco. -->
+    <color name="cau_mapa_tinta_1">#318071</color><!-- verde     · 4.46:1 plano · 4.71:1 blanco -->
+    <color name="cau_mapa_tinta_2">#956D2A</color><!-- ámbar     · 4.50:1 plano · 4.67:1 blanco -->
+    <color name="cau_mapa_tinta_3">#B25C47</color><!-- terracota · 4.51:1 plano · 4.65:1 blanco -->
+    <color name="cau_mapa_tinta_4">#5473BA</color><!-- azul      · 4.54:1 plano · 4.63:1 blanco -->
+    <color name="cau_mapa_tinta_5">#617D30</color><!-- oliva     · 4.48:1 plano · 4.68:1 blanco -->
+    <color name="cau_mapa_tinta_6">#A25A9C</color><!-- ciruela   · 4.48:1 plano · 4.69:1 blanco -->
+    <color name="cau_mapa_tinta_7">#337C97</color><!-- cian      · 4.47:1 plano · 4.70:1 blanco -->
+    <color name="cau_mapa_tinta_8">#88732C</color><!-- ocre      · 4.54:1 plano · 4.63:1 blanco -->
+
 </resources>
