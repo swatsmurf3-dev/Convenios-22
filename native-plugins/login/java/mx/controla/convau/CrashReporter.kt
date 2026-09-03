@@ -74,6 +74,33 @@ object CrashReporter {
                         append("Momento: ${java.util.Date()}\n")
                         append("Android: ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})\n")
                         append("Modelo: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\n")
+                        // ═══ LA CAUSA RAÍZ VA PRIMERO ═══
+                        //
+                        // printStackTrace escribe la cadena completa y
+                        // pone los "Caused by" AL FINAL. Un volcado que
+                        // se corta al copiarlo pierde justo lo único
+                        // que importa: se leía
+                        // "Caused by: InvocationTargetException" y ahí
+                        // se acababa, sin llegar a la excepción que de
+                        // verdad falló. Media tarde adivinando.
+                        //
+                        // Puesta arriba, la respuesta sobrevive a
+                        // cualquier recorte.
+                        var raiz: Throwable = error
+                        val cadena = StringBuilder(raiz.javaClass.simpleName)
+                        var vueltas = 0
+                        while (raiz.cause != null && raiz.cause !== raiz && vueltas < 12) {
+                            raiz = raiz.cause!!
+                            cadena.append(" -> ").append(raiz.javaClass.simpleName)
+                            vueltas++
+                        }
+                        append("\n--- Causa raíz ---\n")
+                        append(raiz.javaClass.name)
+                        raiz.message?.let { append(": ").append(it) }
+                        append("\n")
+                        raiz.stackTrace.firstOrNull()?.let { append("  en $it\n") }
+                        append("  cadena: ").append(cadena).append("\n")
+
                         append("\n--- Stack trace ---\n")
                         append(sw.toString())
                     }

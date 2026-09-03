@@ -495,6 +495,22 @@ class CarteraSheet : AppCompatActivity() {
             gruposZonaActuales.firstOrNull { it.zonaKey == clave }?.let { abrirZona(it) }
         }
 
+        // ═══ SI EL MOTOR 3D NO ARRANCÓ ═══
+        //
+        // El mapa se retira y el mosaico de zonas —que sigue debajo,
+        // completo y vivo— se queda con la pantalla. Es el interruptor
+        // de emergencia de siempre, solo que aquí lo acciona el propio
+        // fallo en vez de una constante.
+        //
+        // Y SE DICE, con el paso dentro del texto. Un hueco silencioso
+        // donde debería estar el mapa es media tarde adivinando; un
+        // renglón que dice "cargar la librería nativa · UnsatisfiedLink"
+        // cierra la investigación de una vez.
+        mapaZonas.problema()?.let { motivo ->
+            mapaZonas.visibility = View.GONE
+            Traza.avisa("MapaZonasView", "El mapa 3D no arrancó: " + motivo)
+        }
+
         // ATRÁS DENTRO DE UNA ZONA VUELVE AL MAPA, no cierra Cartera. El
         // botón físico es el que se aprieta por instinto; sin esto
         // cerraba la pantalla entera.
@@ -748,8 +764,14 @@ class CarteraSheet : AppCompatActivity() {
         // Si el filtro no dejó NINGUNA zona con clientes, el mapa entero
         // sería quince celdas apagadas encima del cartel de "no hay
         // nada". Un mapa donde no se puede tocar nada no es un control.
+        // El motivo se vuelve a preguntar aquí y no se guarda en una
+        // bandera: esta función corre en cada actualización y sería el
+        // sitio exacto donde una visibilidad puesta en onCreate se
+        // deshace sola.
         val hayActivas = ubicadas.any { it.activa }
-        mapaZonas.visibility = if (ubicadas.isEmpty() || !hayActivas) View.GONE else View.VISIBLE
+        mapaZonas.visibility =
+            if (ubicadas.isEmpty() || !hayActivas || mapaZonas.problema() != null) View.GONE
+            else View.VISIBLE
         mapaZonas.aplicar(ubicadas)
 
         // ═══ EL RESALTE NO SE CALCULA AQUÍ ═══

@@ -2087,6 +2087,29 @@ jobs:
           TAM=$(stat -c%s "$ARCHIVO")
           echo "Tamaño: $TAM bytes"
 
+          # ── QUE LAS .SO VIAJEN DE VERDAD ──────────────────────────
+          # Filament es una libreria nativa: si su .so no entra en el
+          # APK para el ABI del telefono, System.loadLibrary lanza un
+          # UnsatisfiedLinkError EN EL CONSTRUCTOR de la vista, el
+          # inflador lo convierte en InflateException y la pantalla no
+          # abre. Ese fallo se ve en el telefono; la causa se ve aqui.
+          #
+          # abiFilters recorta a arm64-v8a y armeabi-v7a. Si en esta
+          # lista no aparece arm64-v8a con su libfilament-jni.so, el
+          # recorte se paso de listo y hay que mirar ese paso, no el
+          # Kotlin.
+          echo "--- Arquitecturas y librerias nativas dentro del APK ---"
+          unzip -l "$ARCHIVO" | grep " lib/" | awk '{print $4, $1"B"}' | sort || \
+            echo "(el APK no trae ninguna libreria nativa)"
+          echo "--------------------------------------------------------"
+
+          # Y que los materiales de Filament esten donde el Kotlin los
+          # busca: context.assets.open("cr_maqueta.filamat").
+          echo "--- Materiales de Filament dentro del APK ---"
+          unzip -l "$ARCHIVO" | grep "filamat" || \
+            echo "(NO hay .filamat en el APK: el mapa saldria vacio)"
+          echo "---------------------------------------------"
+
           # ── HUELLA DE LA FIRMA ────────────────────────────────────
           # Existe por un problema real y recurrente: Android rechaza
           # instalar el APK nuevo encima del viejo ("conflicto con un

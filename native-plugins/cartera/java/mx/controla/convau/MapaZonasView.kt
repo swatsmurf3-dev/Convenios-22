@@ -76,8 +76,32 @@ class MapaZonasView @JvmOverloads constructor(
 ) : TextureView(context, attrs) {
 
     companion object {
+        /**
+         * ¿Cargó la librería nativa de Filament?
+         *
+         * Filament.init() hace System.loadLibrary, y eso lanza
+         * UnsatisfiedLinkError —un Error, no una Exception— cuando la
+         * .so no está en el APK para el ABI del equipo. Al estar en el
+         * init del companion, ese fallo ocurre al INICIALIZAR LA CLASE:
+         * sale como ExceptionInInitializerError desde el constructor,
+         * el inflador lo envuelve en InflateException y se lleva la
+         * Activity entera por delante. Una pantalla de cobro muerta por
+         * una librería de dibujo.
+         *
+         * Así que se pregunta en vez de suponer, y el motivo se guarda
+         * para poder decirlo.
+         */
+        private var libFallo: String? = null
+        private var libOk = false
+
         init {
-            Filament.init()
+            try {
+                Filament.init()
+                libOk = true
+            } catch (t: Throwable) {
+                libOk = false
+                libFallo = t.javaClass.simpleName + (t.message?.let { ": $it" } ?: "")
+            }
         }
 
         /** Lado del plano en unidades de escena. El resto se mide contra esto. */
@@ -126,12 +150,66 @@ class MapaZonasView @JvmOverloads constructor(
     )
 
     // ── MOTOR ────────────────────────────────────────────────────────
-    private val engine: Engine = Engine.create()
-    private val renderer: Renderer = engine.createRenderer()
-    private val escena: Scene = engine.createScene()
-    private val vista: FilamentView = engine.createView()
-    private val camaraEntidad = EntityManager.get().create()
-    private val camara: Camera = engine.createCamera(camaraEntidad)
+    /**
+     * TODO LO DE FILAMENT QUE SE CREA DE GOLPE, EN UN SOLO SITIO.
+     *
+     * Antes eran seis propiedades sueltas con `Engine.create()` en la
+     * primera. Un inicializador de propiedad que lanza hace que lance
+     * el CONSTRUCTOR, y el constructor de una vista lo llama el
+     * inflador: eso sale como `InflateException` en `setContentView` y
+     * mata la Activity. Cartera entera no abría por el mapa.
+     *
+     * Metidas aquí, las seis se crean dentro de un try/catch y lo peor
+     * que puede pasar es que el mapa no salga.
+     */
+    private class Nucleo {
+        val engine: Engine = Engine.create()
+        val renderer: Renderer = engine.createRenderer()
+        val escena: Scene = engine.createScene()
+        val vista: FilamentView = engine.createView()
+        val camaraEntidad: Int = EntityManager.get().create()
+        val camara: Camera = engine.createCamera(camaraEntidad)
+        val solEntidad: Int = EntityManager.get().create()
+        val rellenoEntidad: Int = EntityManager.get().create()
+    }
+
+    /**
+     * Qué salió mal al arrancar el motor, con el PASO dentro.
+     *
+     * Se declara ANTES que `nucleo` a propósito: en Kotlin las
+     * propiedades se inicializan en orden de declaración, y ponerla
+     * debajo la dejaría en null justo después de que el catch la
+     * escribiera.
+     */
+    private var fallo: String? = null
+
+    private val nucleo: Nucleo? = when {
+        !libOk -> {
+            fallo = "cargar la librería nativa · " + (libFallo ?: "sin motivo")
+            null
+        }
+        else -> try {
+            Nucleo()
+        } catch (t: Throwable) {
+            fallo = "crear el motor · " + t.javaClass.simpleName +
+                (t.message?.let { ": $it" } ?: "")
+            null
+        }
+    }
+
+    // Los cincuenta usos de `engine` repartidos por el archivo siguen
+    // escritos igual: lo que cambia es de dónde sale. Si `nucleo` fuera
+    // null, `destruido` ya está puesto y ninguna de estas líneas llega
+    // a ejecutarse.
+    private val engine: Engine get() = nucleo!!.engine
+    private val renderer: Renderer get() = nucleo!!.renderer
+    private val escena: Scene get() = nucleo!!.escena
+    private val vista: FilamentView get() = nucleo!!.vista
+    private val camaraEntidad: Int get() = nucleo!!.camaraEntidad
+    private val camara: Camera get() = nucleo!!.camara
+    private val solEntidad: Int get() = nucleo!!.solEntidad
+    private val rellenoEntidad: Int get() = nucleo!!.rellenoEntidad
+
     private var swapChain: SwapChain? = null
     private val uiHelper = UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK)
     private val choreographer = Choreographer.getInstance()
@@ -139,8 +217,12 @@ class MapaZonasView @JvmOverloads constructor(
     private var matBloque: Material? = null
     private var matRotulo: Material? = null
     private var luzIndirecta: IndirectLight? = null
-    private val solEntidad = EntityManager.get().create()
-    private val rellenoEntidad = EntityManager.get().create()
+
+    /**
+     * Lo que hay que enseñarle al gestor si el mapa no pudo arrancar.
+     * null = arrancó bien. Lo lee CarteraSheet.
+     */
+    fun problema(): String? = fallo
 
     /**
      * El engine está destruido y esta vista ya no dibuja nunca más.
@@ -215,6 +297,13 @@ class MapaZonasView @JvmOverloads constructor(
 
     init {
         isOpaque = false
+        if (nucleo == null) {
+            // Sin motor no hay nada que arrancar. `destruido` cierra de
+            // una vez todas las puertas de entrada: aplicar, resaltar,
+            // el fotograma, el dedo. La vista se queda transparente y el
+            // fondo del layout es lo que se ve. Cartera abre igual.
+            destruido = true
+        } else {
         vista.camera = camara
         vista.scene = escena
         vista.blendMode = FilamentView.BlendMode.TRANSLUCENT
@@ -257,9 +346,22 @@ class MapaZonasView @JvmOverloads constructor(
         }
         uiHelper.attachTo(this)
 
-        cargarMateriales()
-        encenderLuces()
-        construirPiso()
+        // Cargar materiales y montar la escena también va dentro del
+        // try: un .filamat de otra version, un asset que no viajo en el
+        // APK o una malla mal armada NO pueden costar la pantalla.
+        try {
+            cargarMateriales()
+            encenderLuces()
+            construirPiso()
+            if (matBloque == null) {
+                fallo = "leer los materiales · no cargo cr_maqueta.filamat"
+            }
+        } catch (t: Throwable) {
+            fallo = "montar la escena · " + t.javaClass.simpleName +
+                (t.message?.let { ": $it" } ?: "")
+            destruido = true
+        }
+        }
     }
 
     /**
@@ -1106,6 +1208,8 @@ class MapaZonasView @JvmOverloads constructor(
      * mismo engine dos veces es otro cierre nativo.
      */
     fun destruir() {
+        val n = nucleo
+        if (n == null) { destruido = true; return }
         if (destruido) return
         destruido = true
         choreographer.removeFrameCallback(fotograma)
