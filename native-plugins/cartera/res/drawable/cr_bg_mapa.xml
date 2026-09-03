@@ -8,11 +8,19 @@
   el reparto queda contenido y el resto de la pantalla deja de pelear
   con él.
 
-  Va como android:background de MapaZonasView, no en un envoltorio: la
-  vista se oculta sola cuando el filtro deja el mapa sin zonas
-  tocables, y un envoltorio se quedaría visible y vacío. Con
-  clipToOutline="true" en el layout, el recorte redondeado también
-  aplica al dibujo de las celdas y al acercamiento.
+  VA EN EL ENVOLTORIO crMapaMarco, no en MapaZonasView. Aquí decía lo
+  contrario y era correcto mientras el mapa fue un View de Canvas; con
+  Filament pasó a TextureView, y TextureView PROHIBE tener fondo —
+  setBackgroundDrawable lanza, dentro del constructor de View, y el
+  inflador se lleva la Activity por delante.
+
+  La objeción que había escrita sigue siendo válida: un envoltorio se
+  quedaría visible y vacío cuando el filtro deja el mapa sin zonas
+  tocables. Por eso CarteraSheet oculta el MARCO y no el TextureView.
+
+  El recorte redondeado sigue aplicando al dibujo 3D: TextureView se
+  dibuja dentro de la jerarquía normal y hereda el clipToOutline del
+  padre. Un SurfaceView no, y por eso el mapa no es SurfaceView.
 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="@color/cau_surface_container_lowest" />

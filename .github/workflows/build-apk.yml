@@ -2052,7 +2052,7 @@ jobs:
           # desde hacía tiempo — pero el workflow desplegado solo tenía
           # ese paso, y ni siquiera llegó a correr.
           #
-          # Se corren las cinco de golpe y con `set -e`: si alguna falla,
+          # Se corren las seis de golpe y con `set -e`: si alguna falla,
           # el build para AQUÍ, en segundos, en vez de gastar una
           # compilación entera para descubrirlo.
           set -e
@@ -2061,6 +2061,14 @@ jobs:
           python3 herramientas/balance-kotlin.py
           python3 herramientas/referencias-xml.py
           python3 herramientas/ciclo-de-vida.py
+          # La sexta. Nació de un ciclo perdido: MapaZonasView pasó a
+          # heredar de TextureView y conservó su android:background, que
+          # llevaba meses ahí y era correcto. TextureView lo RECHAZA
+          # lanzando, dentro del constructor de View — antes de que corra
+          # una línea de la subclase. XML válido, drawable existente,
+          # referencia resuelta, Kotlin compilado: nada de lo anterior lo
+          # veía, y Cartera no abría.
+          python3 herramientas/vistas-de-textura.py
 
       - name: Compilar
         run: |

@@ -387,8 +387,29 @@
                      empieza la barra de abajo: el paddingBottom de
                      crContenido es lo que garantiza que la barra no
                      tape ninguna colonia. -->
-                <mx.controla.convau.MapaZonasView
-                    android:id="@+id/crMapaZonas"
+                <!-- EL MARCO VA APARTE, Y NO ES UN CAPRICHO.
+
+                     TextureView PROHIBE tener fondo: setBackgroundDrawable
+                     lanza UnsupportedOperationException. Y lo lanza al
+                     aplicar el atributo dentro del constructor de View,
+                     o sea en la llamada a super() — antes de que corra
+                     una sola línea de MapaZonasView. No hay try/catch
+                     que lo alcance: el inflador lo convierte en
+                     InflateException y se lleva Cartera entera.
+
+                     Así que el fondo y el recorte redondeado suben al
+                     envoltorio. La objeción que había escrita —"un
+                     envoltorio se quedaría visible y vacío cuando el
+                     filtro deja el mapa sin zonas"— sigue siendo cierta,
+                     y por eso Kotlin oculta ESTE contenedor y no el
+                     TextureView de dentro.
+
+                     El recorte funciona igual: TextureView se dibuja
+                     dentro de la jerarquía normal, así que clipToOutline
+                     del padre le aplica. Un SurfaceView no, y por eso el
+                     mapa es TextureView. -->
+                <FrameLayout
+                    android:id="@+id/crMapaMarco"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:layout_weight="1"
@@ -398,7 +419,13 @@
                     android:layout_marginBottom="4dp"
                     android:background="@drawable/cr_bg_mapa"
                     android:clipToOutline="true"
-                    android:outlineProvider="background" />
+                    android:outlineProvider="background">
+
+                    <mx.controla.convau.MapaZonasView
+                        android:id="@+id/crMapaZonas"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent" />
+                </FrameLayout>
 
                 <!-- ZONAS SIN UBICAR — obligatorio, no adorno. En un
                      mapa que además es control, una zona que no está

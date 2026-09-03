@@ -125,6 +125,15 @@ class CarteraSheet : AppCompatActivity() {
     private lateinit var mosaicoZonas: RecyclerView
     private lateinit var adaptadorMosaico: CarteraMosaicoAdapter
     private lateinit var mapaZonas: MapaZonasView
+
+    /**
+     * El marco del mapa: fondo redondeado y recorte.
+     *
+     * Se oculta ESTE y no el TextureView de dentro, porque el fondo
+     * vive aquí — ocultar solo el mapa dejaría un recuadro vacío con
+     * borde donde no hay nada que ver.
+     */
+    private lateinit var mapaMarco: View
     private lateinit var listaZona: RecyclerView
     private lateinit var adaptadorZona: CarteraListaAdapter
 
@@ -490,6 +499,7 @@ class CarteraSheet : AppCompatActivity() {
         // tocar su mosaico. Se delega en abrirZona(), el mismo camino que
         // ya existía — así el mapa no inventa una segunda forma de
         // navegar que pueda divergir.
+        mapaMarco = findViewById(R.id.crMapaMarco)
         mapaZonas = findViewById(R.id.crMapaZonas)
         mapaZonas.onZonaTocada = { clave ->
             gruposZonaActuales.firstOrNull { it.zonaKey == clave }?.let { abrirZona(it) }
@@ -507,7 +517,7 @@ class CarteraSheet : AppCompatActivity() {
         // renglón que dice "cargar la librería nativa · UnsatisfiedLink"
         // cierra la investigación de una vez.
         mapaZonas.problema()?.let { motivo ->
-            mapaZonas.visibility = View.GONE
+            mapaMarco.visibility = View.GONE
             Traza.avisa("MapaZonasView", "El mapa 3D no arrancó: " + motivo)
         }
 
@@ -769,7 +779,7 @@ class CarteraSheet : AppCompatActivity() {
         // sitio exacto donde una visibilidad puesta en onCreate se
         // deshace sola.
         val hayActivas = ubicadas.any { it.activa }
-        mapaZonas.visibility =
+        mapaMarco.visibility =
             if (ubicadas.isEmpty() || !hayActivas || mapaZonas.problema() != null) View.GONE
             else View.VISIBLE
         mapaZonas.aplicar(ubicadas)
