@@ -220,13 +220,21 @@ class MapaZonasView @JvmOverloads constructor(
         vista.blendMode = FilamentView.BlendMode.TRANSLUCENT
         // El fondo lo pinta el drawable del layout (cr_bg_mapa), que es
         // quien redondea las esquinas. Aquí se limpia a transparente.
+        //
+        // clearColor es un double[], no un float[]: lo dijo el
+        // compilador, no la documentación. Es de las pocas cosas de esta
+        // API que no siguen el patrón del resto.
         renderer.clearOptions = renderer.clearOptions.apply {
             clear = true
-            clearColor = floatArrayOf(0f, 0f, 0f, 0f)
+            clearColor = doubleArrayOf(0.0, 0.0, 0.0, 0.0)
         }
-        // Sombras nítidas: es una maqueta bajo luz de estudio, no una
-        // foto de exteriores.
-        vista.isShadowingEnabled = true
+
+        // LAS SOMBRAS NO SE ENCIENDEN A MANO. Aquí había un
+        // `vista.isShadowingEnabled = true` y no compila: en 1.71.6 el
+        // setter es de paquete, no público. Da igual — vienen
+        // encendidas de fábrica, así que la línea solo declaraba una
+        // intención que ya estaba cumplida. La maqueta sigue con su
+        // sombra; si algún día dejaran de verse, se mira aquí primero.
 
         uiHelper.renderCallback = object : UiHelper.RendererCallback {
             override fun onNativeWindowChanged(surface: android.view.Surface) {
