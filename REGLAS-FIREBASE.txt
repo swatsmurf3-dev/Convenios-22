@@ -1,0 +1,94 @@
+REGLAS DE FIREBASE — el bloque completo
+Convenios · Controla Mx
+
+═══════════════════════════════════════════════════════════════════════
+HAY QUE HACERLO EN CADA PROYECTO, UNO POR GESTOR.
+Hoy son cuatro: Angel, García, Romero y Camacho. Es fácil actualizar
+tres y olvidar el cuarto — y el que se olvide NO ve ningún error: ve
+la pantalla vacía, que es lo que hace difícil encontrarlo.
+
+El número de gestores no se repite aquí a propósito. La lista buena
+está en GESTORES, dentro de www/index.html.
+═══════════════════════════════════════════════════════════════════════
+
+DÓNDE
+  Firebase Console → el proyecto → Realtime Database → pestaña "Reglas"
+
+QUÉ PEGAR
+  El bloque completo. Estos ocho nodos son TODOS los que toca la app —
+  se sacaron recorriendo cada llamada a ref() del código, no de memoria.
+
+    {
+      "rules": {
+        "clientes": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "compromisos": {
+          ".read": "auth != null",
+          ".write": "auth != null",
+          ".indexOn": ["fecha", "clienteKey"]
+        },
+        "zonas": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "plantillasMensajes": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "fotosClientes": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "fotosMini": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "importRecibo": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "rutas": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        }
+      }
+    }
+
+Después de pegar, toca "Publicar". Es inmediato, no hay que compilar
+nada ni reinstalar la app.
+
+QUÉ SE VE SI FALTA UNO
+  El nodo que quede fuera falla con permission_denied y su pantalla sale
+  VACÍA, sin aviso. Pendientes sin compromisos. Ajustes sin zonas. La
+  ficha sin fotos. "Deshacer última importación" que no encuentra nada.
+  Todo lo demás sigue funcionando, y por eso cuesta encontrarlo.
+
+  RUTAS NO ES CÓDIGO MUERTO. La pantalla se retiró en la v187, pero
+  _gemRutaSet, _gemRutaParadaUpdate y _gemRutaListen siguen vivos y son
+  funciones protegidas. Sin esa regla fallan.
+
+  auth != null BASTA CON UNA CONDICIÓN: que Correo/contraseña sea el
+  único método de inicio de sesión del proyecto. Si se habilita Anónimo
+  o Google, cualquiera con el APK entra sin contraseña — y el APK lo
+  tienen los cuatro.
+
+═══════════════════════════════════════════════════════════════════════
+POR QUÉ EL ÍNDICE
+La app de hoy trae todos los compromisos de una vez, porque a volumen de
+un gestor son decenas de registros y así la ficha muestra el historial
+completo sin una segunda lectura.
+
+El índice se declara igual, ahora y no después, por dos razones:
+  · En el paso 5 la notificación va a consultar por fecha. Sin índice,
+    Firebase responde igual pero filtrando del lado del cliente y deja
+    una advertencia en el log — funciona hasta que deja de funcionar.
+  · Publicar reglas es gratis y toma un minuto. Volver a entrar a tres
+    consolas dentro de un mes, cuando ya se olvidó por qué, no.
+
+QUÉ PASA SI NO SE HACE
+La app no truena. El listener falla con error de permisos, queda anotado
+en la consola, y la pantalla de Pendientes se ve vacía. Todo lo demás
+—cobrar, cartera, mensajes— sigue igual.
+═══════════════════════════════════════════════════════════════════════

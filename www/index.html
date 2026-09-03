@@ -801,9 +801,11 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
 #sel-gestor .sg-titulo{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:40px;line-height:.95;text-transform:uppercase;color:#f1f2ee}
 #sel-gestor .sg-sub{margin:10px 0 26px;font-size:13px;line-height:1.5;color:#8a93a0}
 #sel-gestor .sel-gestor-boleto{display:flex;align-items:stretch;width:100%;background:#161a18;border:1px solid #262b29;border-radius:12px;overflow:hidden;margin-bottom:12px;padding:0;text-align:left;cursor:pointer;transition:transform .12s,border-color .15s;-webkit-tap-highlight-color:transparent;animation:boletoIn .4s cubic-bezier(.2,.7,.3,1) backwards}
-#sel-gestor .sel-gestor-boleto:nth-child(1){animation-delay:.05s}
-#sel-gestor .sel-gestor-boleto:nth-child(2){animation-delay:.12s}
-#sel-gestor .sel-gestor-boleto:nth-child(3){animation-delay:.19s}
+/* El retardo de cada boleto lo pone JS al pintar la lista (--sgb-orden),
+   NO reglas :nth-child. Estaban escritas a mano para 1, 2 y 3: el cuarto
+   gestor entraba SIN retardo y aparecia antes que los tres anteriores.
+   Es la misma trampa de escribir el numero de gestores en un sitio fijo. */
+#sel-gestor .sel-gestor-boleto{animation-delay:calc(.05s + var(--sgb-orden,0) * .07s)}
 @keyframes boletoIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 #sel-gestor .sel-gestor-boleto:active{transform:scale(.97)}
 #sel-gestor .sel-gestor-boleto:hover{border-color:#ff7845}
@@ -2382,9 +2384,19 @@ const firebaseConfig = {
 // ═══════════════════════════════════════════════════════════════════════
 // SELECCIÓN DE GESTOR
 // Cada gestor tiene su propio proyecto de Firebase, con su propio usuario y
-// contraseña. Las tres configuraciones viajan en el APK, pero eso no expone
+// contraseña. TODAS las configuraciones viajan en el APK, pero eso no expone
 // nada: las reglas exigen auth != null, así que sin la contraseña de ese
 // proyecto no se lee ni un dato.
+//
+// AGREGAR UN GESTOR SON TRES ARCHIVOS, NO UNO. Este arreglo, el mapa
+// CONFIGS de FirebaseNativeBridge.kt y las tres tablas de LoginSheet.kt.
+// Los valores están duplicados a propósito: el boleto del login se pinta
+// ANTES de que exista el WebView, así que Kotlin no puede leerlos de aquí.
+// Si uno se queda atrás, el gestor entra pero el boleto sale con el
+// nombre y el talón de otro — y eso solo se ve compilando.
+//
+// El número de gestores NO se escribe en ningún comentario. Ya pasó:
+// decía "las tres configuraciones" cuando ya eran cuatro.
 // ═══════════════════════════════════════════════════════════════════════
 // ── LA MARCA, EN UN SOLO LUGAR ───────────────────────────────────
 // Antes el nombre estaba escrito a mano en catorce sitios: título de la
@@ -2430,6 +2442,19 @@ const GESTORES = [
       storageBucket:"cobrador-2-90e02.firebasestorage.app",
       messagingSenderId:"261777075334",
       appId:"1:261777075334:web:579d3b2dbbde57ec567507"
+    }
+  },
+  {
+    id:'camacho', nombre:'Carlos Camacho', apellido:'Camacho', inicial:'CC', num:'04',
+    config: {
+      apiKey:"AIzaSyBx2yFF6it0Ph862rWdRws0h7tE6Th3BYU",
+      authDomain:"camacho-6356f.firebaseapp.com",
+      databaseURL:"https://camacho-6356f-default-rtdb.firebaseio.com",
+      projectId:"camacho-6356f",
+      storageBucket:"camacho-6356f.firebasestorage.app",
+      messagingSenderId:"448841820205",
+      appId:"1:448841820205:web:b6b5e4566623de4d1070a4",
+      measurementId:"G-4V43VN3XD5"
     }
   }
 ];
@@ -2526,9 +2551,13 @@ window._cerrarTodoLoNativo = function(){
 function _pintarSelectorGestor(){
   const cont = document.getElementById('sel-gestor-lista');
   if(!cont) return;
-  cont.innerHTML = GESTORES.map(g => {
+  cont.innerHTML = GESTORES.map((g, i) => {
     const listo = !!g.config;
+    // --sgb-orden lleva el retardo de entrada. Va aqui y no en el CSS
+    // porque el CSS tendria que enumerar un :nth-child por gestor, y esa
+    // lista ya se quedo corta una vez al llegar el cuarto.
     return `<button type="button" class="sel-gestor-boleto${listo?'':' sin-config'}"
+              style="--sgb-orden:${i}"
               ${listo?`onclick="window.elegirGestor('${g.id}')"`:'disabled'}>
       <span class="sgb-talon">${g.num}</span>
       <span class="sgb-perf"></span>

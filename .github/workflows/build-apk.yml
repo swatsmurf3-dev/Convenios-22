@@ -1922,6 +1922,14 @@ jobs:
           # referencia resuelta, Kotlin compilado: nada de lo anterior lo
           # veía, y Cartera no abría.
           python3 herramientas/vistas-de-textura.py
+          # La septima. Un gestor vive en TRES archivos —GESTORES en
+          # index.html, CONFIGS en FirebaseNativeBridge.kt y las tres
+          # tablas de LoginSheet.kt— y si uno se queda atras NADA falla
+          # al compilar: el APK sale, el gestor entra, y el boleto del
+          # login le muestra el talon y el apellido de otro. Se compara
+          # ademas la databaseUrl de los dos lados: si difieren, JS y
+          # Kotlin escuchan bases distintas y el espejo compara mal.
+          node herramientas/gestores-de-acuerdo.mjs
 
       - name: Compilar
         run: |

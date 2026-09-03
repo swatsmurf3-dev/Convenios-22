@@ -46,10 +46,11 @@ import com.google.firebase.database.ValueEventListener
  * existe para cámara y ubicación, con el mismo botón de "Compartir
  * diagnóstico completo" que Angel ya conoce. No hace falta ADB.
  *
- * TRES PROYECTOS, NO UNO: cada gestor tiene su propio proyecto de
- * Firebase (ver GESTORES en index.html). El SDK nativo replica eso con
- * un FirebaseApp CON NOMBRE por gestor ("nativo-angel", "nativo-
- * garcia", "nativo-romero"), construido a mano con FirebaseOptions —
+ * UN PROYECTO POR GESTOR, NO UNO SOLO: cada gestor tiene el suyo (ver
+ * GESTORES en index.html). El SDK nativo replica eso con un FirebaseApp
+ * CON NOMBRE por gestor ("nativo-angel", "nativo-garcia",
+ * "nativo-romero", "nativo-camacho"), construido a mano con
+ * FirebaseOptions —
  * NO con google-services.json ni el plugin de Gradle asociado, que
  * asumen un solo proyecto por app y que Angel no podría generar ni
  * subir sin computadora. Los valores de cada proyecto son los MISMOS
@@ -97,6 +98,14 @@ object FirebaseNativeBridge {
             projectId = "cobrador-2-90e02",
             storageBucket = "cobrador-2-90e02.firebasestorage.app",
             messagingSenderId = "261777075334"
+        ),
+        "camacho" to ConfigGestor(
+            apiKey = "AIzaSyBx2yFF6it0Ph862rWdRws0h7tE6Th3BYU",
+            appId = "1:448841820205:web:b6b5e4566623de4d1070a4",
+            databaseUrl = "https://camacho-6356f-default-rtdb.firebaseio.com",
+            projectId = "camacho-6356f",
+            storageBucket = "camacho-6356f.firebasestorage.app",
+            messagingSenderId = "448841820205"
         )
     )
 

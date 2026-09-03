@@ -93,19 +93,22 @@ class LoginSheet : BottomSheetDialogFragment() {
         private val NUMERO_GESTOR = mapOf(
             "angel" to "01",
             "garcia" to "02",
-            "romero" to "03"
+            "romero" to "03",
+            "camacho" to "04"
         )
         private val NOMBRE_GESTOR = mapOf(
             "angel" to "Angel Ubaldo",
             "garcia" to "García",
-            "romero" to "Romero"
+            "romero" to "Romero",
+            "camacho" to "Carlos Camacho"
         )
 
         /** Lo que va en el logotipo del login: "Cobranza Ubaldo". */
         private val APELLIDO_GESTOR = mapOf(
             "angel" to "Ubaldo",
             "garcia" to "García",
-            "romero" to "Romero"
+            "romero" to "Romero",
+            "camacho" to "Camacho"
         )
 
         fun nuevaInstancia(webView: WebView, gestorId: String): LoginSheet {
