@@ -1094,7 +1094,19 @@ export const APERTURAS_ESTILO_NEG = [
 // Todas describen un MOVIMIENTO. Ninguna trae la frase escrita, porque
 // una frase redactada dentro de una instrucción sale copiada palabra por
 // palabra y aquí saldría en cada mensaje a un cliente conocido.
-export const APERTURAS_ESTILO_PREVIO = [
+// ── LA QUE AFIRMA HABERLE ESCRITO VA APARTE (v352) ──────────────────
+// Desde la v352 esta bolsa también sale cuando la memoria del teléfono
+// está vacía (ver `hayTratoPrevio`). Nueve de las diez siguen siendo
+// verdad en ese caso: hablan del punto en que está la CUENTA, que
+// existe desde que se firmó el convenio, no de mensajes anteriores.
+//
+// La décima no: «reconociendo que le has venido escribiendo» afirma un
+// hecho sobre los MENSAJES, y con memoria vacía ese hecho no consta.
+// Va en su propia bolsa y solo se suma cuando la memoria lo respalda.
+// Un mensaje que le dice a alguien que lleva días escribiéndole cuando
+// no es cierto es exactamente la clase de detalle que le quita
+// credibilidad a todo lo demás.
+export const APERTURAS_PREVIO_BASE = [
   'Abre saludando por el momento del día que dice [HOY], con el trato y su nombre, y mete en esa MISMA frase aquello por lo que escribes hoy; la identificación va colgada de ella o entera en la frase siguiente.',
   'Abre con el saludo y su nombre y sigue, sin punto de por medio, con el punto en que está esto entre ustedes; quién eres y de qué cuenta cae inmediatamente después, antes de cualquier dato.',
   'Abre con el saludo y su nombre pegados a lo que hoy le facilita el paso, de forma que la primera frase ya diga a qué vas; la identificación cierra esa misma frase.',
@@ -1119,9 +1131,19 @@ export const APERTURAS_ESTILO_PREVIO = [
   // para decir lo correcto: el detector no puede leer la intención.
   'Abre saludando con su nombre y sigue con que hoy vuelves a traer su rumbo; quién eres y de qué cuenta se cuelgan de esa misma frase.',
   'Abre por lo que hoy te trae a escribirle, con su nombre dentro de la frase y no encabezándola; quién eres y de qué cuenta van justo detrás.',
-  'Abre con el saludo y su nombre y sigue reconociendo que le has venido escribiendo, sin reprochárselo ni contar cuántas veces; la identificación se cuelga de esa frase.',
   'Abre con el saludo y su nombre y entra por lo que hoy sí puedes hacer por su cuenta, con la identificación colgada de la misma frase.',
   'Abre con el saludo y su nombre seguidos de que su cuenta la sigues llevando tú, y que eso mismo sirva de identificación sin dedicarle frase aparte.'
+];
+
+// Solo se suma cuando la memoria PRUEBA que ya se le escribió.
+export const APERTURAS_PREVIO_CON_MEMORIA = [
+  'Abre con el saludo y su nombre y sigue reconociendo que le has venido escribiendo, sin reprochárselo ni contar cuántas veces; la identificación se cuelga de esa frase.'
+];
+
+// Se conserva el nombre de siempre: lo leen los validadores y el
+// espejo. Es la bolsa COMPLETA, la de quien sí tiene memoria detrás.
+export const APERTURAS_ESTILO_PREVIO = [
+  ...APERTURAS_PREVIO_BASE, ...APERTURAS_PREVIO_CON_MEMORIA
 ];
 
 export const CIERRES_ESTILO_NEG = [
@@ -2072,7 +2094,23 @@ const VOZ_ORDENES_CORTA_IA = `- PONTE A SUS ÓRDENES antes de cerrar, en una fra
 // Angel escribe a mano cuando alguien lleva días sin contestar, y
 // coincide con lo que ordena el bloque de silencio: que lo último que
 // quede en pantalla sea lo que se le pide, no una cortesía.
-const VOZ_PREVIO_APERTURA_IA = `- NADA DE DISCULPARTE POR ESCRIBIRLE. Esa disculpa es de quien llega por primera vez, y a esta persona ya le escribiste: repetirla le confirma que está recibiendo lo mismo de siempre. El sitio de la apertura lo ocupa aquello por lo que entras HOY, dicho en la misma frase del saludo. Sigue prohibido anunciar intenciones — "no busco presionarle", "sé que es molesto", "mi intención no es incomodarle" —: eso es hablar de uno mismo.`;
+// ── LA JUSTIFICACIÓN AFIRMABA UN HECHO QUE NO CONSTA (v352) ─────────
+// Decía «y a esta persona ya le escribiste». Mientras la rama dependía
+// de la memoria eso era cierto por construcción. Desde que se sortea
+// también con memoria vacía, dejaba dentro del MISMO prompt dos órdenes
+// sobre el mismo hecho y una de ellas falsa: la línea del número de
+// cuenta, tres renglones más arriba, dice «no consta que haya recibido
+// antes un mensaje tuyo».
+//
+// Es el choque que la v324 ya cerró por la otra puerta, reapareciendo
+// aquí. Y encima empuja al modelo justo hacia lo que se acaba de sacar
+// del pool de aperturas: escribirle a alguien que lleva días
+// recibiendo mensajes que nunca recibió.
+//
+// La orden es POSICIONAL y esa parte no cambia. Lo que se va es el
+// motivo que afirmaba algo: la apertura se ocupa igual, y ahora la
+// frase vale con memoria y sin ella.
+const VOZ_PREVIO_APERTURA_IA = `- NADA DE DISCULPARTE POR ESCRIBIRLE. Esa disculpa es el envoltorio de quien llega por primera vez y en este mensaje no toca. El sitio de la apertura lo ocupa aquello por lo que entras HOY, dicho en la misma frase del saludo. Sigue prohibido anunciar intenciones — "no busco presionarle", "sé que es molesto", "mi intención no es incomodarle" —: eso es hablar de uno mismo.`;
 // ── CADA CUÁNTO ENTRA LA VOZ DE TRATO PREVIO (v349) ──────────────────
 // Solo se consulta cuando la memoria PRUEBA que ya se le escribió antes
 // (ver `hayTratoPrevio`). Con nota explícita del gestor no interviene:
@@ -3181,8 +3219,33 @@ export function construirSystemPromptV2IA(ctx){
   // Y falla hacia el lado caro igual que antes: si la memoria no llega
   // —cliente recién importado, claves que no casan—, `primerContacto` es
   // true, el sorteo ni se consulta y sale la identificación completa.
+  // ── LA RAMA QUE SEGUÍA SIN ENCENDERSE (v352) ──────────────────────
+  // La v349 colgó el sorteo de `!primerContacto`, o sea de que la
+  // memoria del teléfono tuviera mensajes anteriores a este cliente.
+  // Esa memoria SOLO se escribe al tocar «Enviar» (`agregarTurnoHistorialIA`
+  // se llama desde `enviarMensajeIA` y de ningún otro sitio), y el
+  // gestor genera tres o cuatro mensajes seguidos para elegir uno.
+  // Dentro de esa tanda la memoria no puede llenarse: los tres o cuatro
+  // que compara salen con la memoria en el mismo estado.
+  //
+  // Medido sobre 400 corridas del constructor con memoria vacía:
+  // disculpa por escribirle 400/400, ponerse a sus órdenes 400/400,
+  // apertura de trato previo 0/400. Con memoria llena: 52% / 52% / 49%.
+  // O sea que la v349 funciona y nunca llegó a correr.
+  //
+  // EL SORTEO SE DESENGANCHA DE LA MEMORIA, Y EL NÚMERO DE CUENTA NO.
+  // Son dos hechos distintos: el envoltorio —disculparse por
+  // interrumpir, cerrar poniéndose a sus órdenes— es REGISTRO, y un
+  // gestor de campo no se disculpa en los cuarenta mensajes del día.
+  // El número de cliente es IDENTIFICACIÓN del crédito, y quitárselo a
+  // quien puede no saber de qué cuenta le hablan es de las cosas que
+  // este archivo no hace: sigue colgado de `primerContacto`, intacto.
+  //
+  // Lo que la ley pide —quién escribe, de qué empresa, por cuenta de
+  // qué banco— va en TODOS los mensajes por las dos ramas y no lo toca
+  // este cambio. La disculpa es cortesía, no requisito.
   const hayTratoPrevio = notaDiceTratoPrevioIA(bloqueContexto)
-                      || (!primerContacto && Math.random() < PROB_VOZ_PREVIO_IA);
+                      || (Math.random() < PROB_VOZ_PREVIO_IA);
 
   // ── POR QUÉ ESTE PROMPT TIENE RANGOS ──────────────────────────────
   // El anterior no estaba mal escrito: estaba PLANO. Unas treinta
@@ -3279,7 +3342,13 @@ export function construirSystemPromptV2IA(ctx){
       })()
     : _esqLimpio;
   const angulo         = obtenerSemillaVariabilidadIA(etapaObj.v);
-  const estiloApertura = estiloAleatorioIA(esPrevio ? APERTURAS_ESTILO_PREVIO : APERTURAS_ESTILO_IA);
+  // Sin memoria detrás no se puede afirmar que ya se le escribió: sale
+  // la bolsa base, que habla del punto en que está la CUENTA y no de
+  // mensajes anteriores. Ver el comentario de APERTURAS_PREVIO_BASE.
+  const poolApertura = !esPrevio          ? APERTURAS_ESTILO_IA
+                     : primerContacto     ? APERTURAS_PREVIO_BASE
+                     :                      APERTURAS_ESTILO_PREVIO;
+  const estiloApertura = estiloAleatorioIA(poolApertura);
   const estiloCierre   = estiloAleatorioIA(esDocumento ? CIERRES_ESTILO_DOC_IA : CIERRES_ESTILO_IA);
   // El documento no lo lleva: `perfilOff` de la notificación ya lo dice,
   // y el registro expositivo no cambia según cómo pague el cliente.

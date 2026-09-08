@@ -172,6 +172,29 @@ let problemas = 0;
 const UMBRAL = 0.30;   // 30% de calca = uno de cada tres mensajes repite pieza
 const SERIE  = 6;      // mensajes que llega a recibir un mismo cliente
 
+// ── UNA RAMA DE DOS NO ES UNA BOLSA PEQUEÑA (v352) ───────────────────
+// EL PUNTO CIEGO QUE ESTO CIERRA. La herramienta salta las secciones
+// que NO cambian (`distintos === 1 → continue`) y suspende a las que
+// cambian por encima del 30% de calca. Entre las dos reglas queda un
+// hueco: una sección con UN solo texto pasa invisible, y esa misma
+// sección, el día que gana un segundo texto, suspende — porque dos
+// valores al 50/50 dan 50% de calca por aritmética, no por diseño.
+// O sea que la herramienta premiaba lo estático y castigaba la mejora.
+// Salió a la luz en la v352 y las cuatro secciones de abajo pasaron de
+// invisibles a cuatro suspensos, habiendo mejorado.
+//
+// LAS CUATRO SE DECLARAN POR NOMBRE, no se deduce «dos valores = rama».
+// Deducirlo dejaría pasar una bolsa de once aperturas que se hubiera
+// desplomado a dos, que es justo el fallo que esta herramienta existe
+// para cazar. Declaradas, cualquier OTRA sección que caiga a dos sigue
+// suspendiendo.
+//
+// Y no se dejan sin vigilar: para una rama la pregunta no es la calca
+// —dos caminos no bajan del 50%— sino si los DOS se recorren. Si el
+// sorteo se rompe y uno se lleva el 100%, el equilibrio lo caza.
+const RAMAS_BINARIAS = new Set(['LÍMITES INQUEBRANTABLES', 'VOZ', 'CADENCIA', 'ASÍ NO']);
+const RAMA_MIN = 0.25, RAMA_MAX = 0.75;   // reparto admisible de la rama
+
 console.log(`\nvariedad real · ${REP} tiradas × hasta ${MAX_COMBOS} combinaciones por generador`);
 if (REP < 20) console.log('  ⚠ con menos de 20 tiradas el reparto es ruido: sirve para ver que corre, no para concluir.');
 console.log('');
@@ -221,11 +244,12 @@ for (const g of GEN) {
     problemas++;
   }
   for (const [n, m, mx, veces] of filas) {
-    const mal = m > UMBRAL;
+    const esRama = RAMAS_BINARIAS.has(n);
+    const mal = !esRama && m > UMBRAL;
     const enSerie = Math.min(SERIE, 1/m);
-    console.log(`      ${mal?'✗':'·'} ${n.padEnd(26)} calca ${pct(m).padStart(4)}` +
+    console.log(`      ${mal?'✗':esRama?'⑂':'·'} ${n.padEnd(26)} calca ${pct(m).padStart(4)}` +
                 `  peor ${pct(mx).padStart(4)}  ≈${enSerie.toFixed(1)}/${SERIE}` +
-                `  (rota en ${veces}/${cs.length})`);
+                `  (rota en ${veces}/${cs.length})` + (esRama ? '  [rama de dos]' : ''));
     if (mal) problemas++;
   }
   if (peor.sec) {
@@ -303,6 +327,24 @@ for (const g of GEN) {
   filas.sort((a,b) => b[2]-a[2]);
   console.log(`  ${g.nombre}`);
   for (const [n, k, top] of filas) {
+    // ── AQUÍ LA RAMA SOLO MANDA SI DE VERDAD HAY DOS (v352) ────────
+    // La sección A congela los chips, así que lo único que mueve estas
+    // cuatro secciones es el sorteo: dos valores. La sección C agrega
+    // por ENCIMA de los chips, y ahí la misma sección tiene cinco o
+    // nueve textos porque la extensión y la etapa también la cambian.
+    // Tratarla como rama en ese caso la suspendía por no tener dos
+    // valores, que es lo contrario de lo que se quiere vigilar.
+    //
+    // Con dos valores se le mira el equilibrio del sorteo; con más,
+    // vuelve a mandar la regla normal de reparto, que es la que sabe
+    // leer una bolsa.
+    if (RAMAS_BINARIAS.has(n) && k === 2) {
+      const desequilibrada = top < RAMA_MIN || top > RAMA_MAX;
+      console.log(`      ${desequilibrada?'✗':'⑂'} ${n.padEnd(26)} ${String(k).padStart(3)} textos distintos · el más frecuente ${pct(top)}` +
+                  (desequilibrada ? '  ← rama desequilibrada' : '  [rama de dos, repartida]'));
+      if (desequilibrada) problemas++;
+      continue;
+    }
     const marca = top > 0.5 ? '✗' : top > 0.35 ? '~' : '·';
     console.log(`      ${marca} ${n.padEnd(26)} ${String(k).padStart(3)} textos distintos · el más frecuente ${pct(top)}`);
     if (top > 0.5) problemas++;

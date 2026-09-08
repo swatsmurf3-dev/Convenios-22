@@ -633,10 +633,23 @@ console.log('\n── O · con nota de trato previo, ninguna orden de primer con
 
   for (const [ext, etapa] of [['corto','visita'],['normal','visita'],['detallado','visita'],
                               ['corto','seguimiento'],['normal','seguimiento'],['detallado','seguimiento']]) {
-    // Control: SIN nota el prompt tiene que seguir pidiendo el envoltorio.
-    const sin = cuenta('', { extension: ext, etapa });
-    if (!sin.ordenes) mal('previo/' + etapa + '/' + ext, 'sin nota ya no queda ninguna orden de disculparse — el detector se quedó atrás');
-    n++;
+    // ── EL CONTROL SE MIDE SOBRE 40 TIRADAS (v352) ────────────────
+    // Control: SIN nota el envoltorio tiene que seguir siendo posible.
+    // Hasta la v351 bastaba UNA tirada, porque sin nota el envoltorio
+    // salía en el 100% de los prompts — que es justo el fallo que la
+    // v352 vino a corregir: ahora se sortea al 50%. Con una sola tirada
+    // este control fallaba una vez de cada dos, y un validador que falla
+    // por azar se deja de leer, que es peor que no tenerlo.
+    //
+    // LO QUE SE VIGILA SIGUE SIENDO LO MISMO Y ES MÁS FUERTE: que el
+    // detector encuentre el envoltorio cuando lo hay (si sale 0/40, la
+    // regex dejó de detectar) y que el sorteo de verdad sortee (si sale
+    // 40/40, el desenganche de la v352 se perdió por el camino).
+    let conEnvoltorio = 0;
+    for (let i = 0; i < 40; i++) if (cuenta('', { extension: ext, etapa }).ordenes) conEnvoltorio++;
+    if (!conEnvoltorio) mal('previo/' + etapa + '/' + ext, 'sin nota no queda ninguna orden de disculparse en 40 tiradas — el detector se quedó atrás');
+    if (conEnvoltorio === 40) mal('previo/' + etapa + '/' + ext, 'sin nota el envoltorio sale en 40/40 — el sorteo de la v352 no está entrando');
+    n += 40;
 
     // Y CON nota no puede quedar ninguna, en ninguna de las tres bandas.
     const con = cuenta(NOTA, { extension: ext, etapa });
@@ -651,7 +664,7 @@ console.log('\n── O · con nota de trato previo, ninguna orden de primer con
     if (sucios) mal('previo/' + etapa + '/' + ext, sucios + '/40 ejemplos sorteados abren con la disculpa de primer contacto');
     n += 40;
     console.log('  ' + (con.ordenes ? '✗' : '✓') + ' ' + (etapa + '/' + ext).padEnd(22) +
-                ' sin nota: ' + sin.ordenes + ' órdenes · con nota: ' + con.ordenes +
+                ' sin nota: ' + conEnvoltorio + '/40 con envoltorio · con nota: ' + con.ordenes +
                 ' · ejemplos envueltos: ' + sucios + '/40');
   }
 

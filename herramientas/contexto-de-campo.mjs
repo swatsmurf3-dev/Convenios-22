@@ -171,12 +171,18 @@ console.log('\n── G · la nota y la [LEY] no se contradicen sobre si ya le e
 // -- y la [LEY] es la seccion mas tajante del prompt, o sea que ganaba
 // la equivocada justo en el caso para el que se hizo el campo.
 const IDENT = [
-  ['memoria vacía · sin nota', {}, /es la primera vez que le escribes/],
+  // v352: con memoria vacía y sin nota, el envoltorio se sortea, así que
+  // la justificación del número de cuenta cae en una de sus dos ramas
+  // honestas. LA INVARIANTE NO ES CUÁL: es que el número se escriba en
+  // las dos, que es lo que protege a quien no sabe de qué cuenta le
+  // hablan. Fijar una sola rama aquí volvería a hacer fallar el
+  // validador cada vez que el sorteo caiga del otro lado.
+  ['memoria vacía · sin nota', {}, /es la primera vez que le escribes|no consta que haya recibido antes un mensaje tuyo/],
   // v329: «me dijo» prueba trato previo, así que la [LEY] ya no puede
   // afirmar que es la primera vez. El número de cuenta SÍ se conserva:
   // pudo habérselo dicho en la puerta sin recibir nunca un mensaje.
   ['memoria vacía · nota de trato previo', { nota: 'me dijo que cobra el viernes' }, /no consta que haya recibido antes un mensaje tuyo/],
-  ['memoria vacía · nota neutra', { nota: 'cobra los viernes' }, /es la primera vez que le escribes/],
+  ['memoria vacía · nota neutra', { nota: 'cobra los viernes' }, /es la primera vez que le escribes|no consta que haya recibido antes un mensaje tuyo/],
   ['memoria vacía · nota de SILENCIO', { nota: 'no me ha contestado, van 3' }, /ya le escribiste antes y no ha contestado/],
   ['memoria llena · sin nota', { mem: '(anterior)' }, /El número de cliente NO se escribe/],
   ['memoria llena · nota de SILENCIO', { mem: '(anterior)', nota: 'no me ha contestado, van 3' }, /El número de cliente NO se escribe/],
