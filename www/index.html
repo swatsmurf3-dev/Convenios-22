@@ -2634,6 +2634,19 @@ window.elegirGestor = function(id){
 // llama a esta función (ver LoginSheet.kt), y el confirm() del
 // navegador nace debajo de la hoja — tocarlo no hacía nada visible.
 window.cambiarDeGestor = async function(){
+  // MISMO FALLO QUE EL DESEMPATE, OTRO SITIO. En la hoja nativa de
+  // login el rotulo es tocable y llama aqui; _confirmar() se pinta en
+  // el WebView, o sea DEBAJO de la hoja. El gestor tocaba y no pasaba
+  // nada, porque el si/no estaba tapado. Se cierra la hoja primero.
+  // Llamado desde Ajustes no hay ninguna hoja de login abierta y
+  // cerrarLogin() resuelve sin hacer nada.
+  try{
+    const LS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LoginSheetPlugin;
+    if(LS && typeof LS.cerrarLogin === 'function'){
+      const p = LS.cerrarLogin();
+      if(p && typeof p.catch === 'function') p.catch(()=>{});
+    }
+  }catch(err){ window._traza && window._traza("index/cambiarDeGestor(cerrarHoja)", err); }
   const ok = await window._confirmar(
     'Se cierra la sesión actual y se limpia el historial de conversaciones y el avance de envío de esta cartera. Los clientes no se tocan.',
     '¿Cambiar de gestor?');
@@ -2785,16 +2798,27 @@ let _credencialesSondeo = null;
 async function _sondearGestores(ids, correo, pass){
   const cuales = GESTORES.filter(g => ids.includes(g.id) && g.config && g.config.apiKey);
   const partes = await Promise.all(cuales.map(async g => {
+    // RELOJ PROPIO EN CADA PETICION. `fetch` no tiene tope de tiempo:
+    // una peticion que no contesta se queda esperando minutos, y como
+    // esto es un Promise.all, UNA sola basta para colgar las cinco. Ese
+    // cuelgue es mudo — ni escribe error ni abre sesion — y la hoja
+    // nativa acaba diciendo "Tardo demasiado" 15 s despues sin decir
+    // por que. Con el aborto, un servidor que no contesta cae en el
+    // mismo catch que ya distingue "no hay red" de "no eres tu".
+    const freno = new AbortController();
+    const reloj = setTimeout(() => freno.abort(), 8000);
     try{
       const r = await fetch(
         'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + g.config.apiKey,
-        { method:'POST', headers:{'Content-Type':'application/json'},
+        { method:'POST', headers:{'Content-Type':'application/json'}, signal: freno.signal,
           body: JSON.stringify({ email: correo, password: pass, returnSecureToken: true }) }
       );
       return { id: g.id, acepto: r.ok, hubloRed: true };
     }catch(err){
       window._traza && window._traza("index/_sondearGestores", err);
       return { id: g.id, acepto: false, hubloRed: false };
+    }finally{
+      clearTimeout(reloj);
     }
   }));
   return {
@@ -2891,11 +2915,70 @@ function _entrarSinSelector(){
       if(el) el.textContent = txt || '';
     };
 
+    // ═══ NOMBRAR EL PASO, NO SOLO EL FALLO ═════════════════════════
+    //
+    // La hoja nativa sondea #login-error y __convauSesion cada 400 ms y,
+    // a los 15 s sin ninguna de las dos, dice "Tardo demasiado. Intenta
+    // de nuevo.". Ese mensaje no distingue "no contestaron las
+    // carteras" de "se esta esperando a que elijas cual" de "la sesion
+    // de Firebase no abrio" — y cada uno se arregla en otro sitio. Es
+    // exactamente el silencio que la regla de las trampas de Android
+    // viene a impedir.
+    //
+    // #login-error es el UNICO canal que la hoja lee, asi que el paso
+    // viaja por ahi. Escribir en el detiene el sondeo, o sea que el
+    // fallo llega nombrado y antes que el generico.
+    let _relojPaso = 0;
+    const _soltarPaso = () => { clearTimeout(_relojPaso); _relojPaso = 0; };
+    const _vigilarPaso = (paso, ms) => {
+      _soltarPaso();
+      _relojPaso = setTimeout(() => {
+        ponerError('Se quedo en: ' + paso + '. Sin respuesta en ' + Math.round(ms/1000) + ' s.');
+      }, ms);
+    };
+    // onAuthStateChanged lo suelta al confirmar sesion: para entonces
+    // este ambito ya no es alcanzable desde ningun otro sitio.
+    window.__soltarPasoLogin = _soltarPaso;
+
     // El desempate: cuando dos proyectos aceptan la misma cuenta. Pasa
     // cuando alguien tiene cuenta en dos carteras. Se pregunta UNA vez,
     // solo entre los que aceptaron, y se recuerda.
     const desempatar = (ids) => new Promise(elegido => {
       window._resolverEmpate = (id) => { delete window._resolverEmpate; elegido(id); };
+
+      // ═══ ESTA PREGUNTA SE DIBUJABA DONDE NADIE PODIA VERLA ═══════
+      //
+      // FALLO REAL, medido en campo: la hoja nativa de login es un
+      // BottomSheetDialogFragment a pantalla completa ENCIMA del
+      // WebView. #sel-gestor vive DENTRO del WebView. Al empatar dos
+      // carteras, esta funcion pintaba el selector debajo de la hoja y
+      // se quedaba esperando un toque que era imposible dar: la promesa
+      // no se resolvia nunca, #login-error seguia vacio, __convauSesion
+      // seguia en false, y 15 s despues la hoja decia "Tardo
+      // demasiado". Sin salida: cada toque a Entrar repetia el ciclo y
+      // dejaba otra promesa colgada.
+      //
+      // Y el empate no es raro: pasa con cualquier cuenta que exista en
+      // mas de un proyecto —las del propio Angel, que creo varios— y
+      // como `ultimoGestor` solo se escribe DESPUES de un sondeo
+      // bueno, el primer inicio de sesion de un aparato siempre abre el
+      // abanico a las cinco carteras. O sea que el empate cae justo en
+      // el estreno, que es donde mas caro sale.
+      //
+      // La hoja se cierra ANTES de pintar. cerrarLogin() ya existe en
+      // LoginSheetPlugin.kt desde antes — no hace falta tocar Kotlin, y
+      // esa es la razon de resolverlo asi: una correccion que se puede
+      // verificar entera con `node --check` en vez de a ciegas en el
+      // CI. Al cerrarse, onDestroyView apaga el sondeo, asi que tampoco
+      // sale ya el "Tardo demasiado" por detras.
+      try{
+        const LS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LoginSheetPlugin;
+        if(LS && typeof LS.cerrarLogin === 'function'){
+          const p = LS.cerrarLogin();
+          if(p && typeof p.catch === 'function') p.catch(()=>{});
+        }
+      }catch(err){ window._traza && window._traza("index/desempatar(cerrarHoja)", err); }
+
       const sub = document.querySelector('#sel-gestor .sg-sub');
       if(sub) sub.textContent = 'Esa cuenta existe en mas de una cartera. ¿A cual entras?';
       _pintarSelectorGestor(GESTORES.filter(g => ids.includes(g.id)), 'window._resolverEmpate');
@@ -2906,6 +2989,7 @@ function _entrarSinSelector(){
       const pass   =  document.getElementById('login-pass')?.value || '';
       if(!correo || !pass){ ponerError('Escribe tu correo y contrasena.'); return; }
       ponerError('');
+      _vigilarPaso('preguntando a las carteras', 12000);
 
       try{
         // CAMINO NORMAL: UNA SOLA PETICION. Si el aparato recuerda quien
@@ -2923,23 +3007,42 @@ function _entrarSinSelector(){
         }
 
         if(!res.aceptaron.length){
+          _soltarPaso();
           ponerError(res.hubloRed
             ? 'Correo o contrasena incorrectos.'
             : 'Sin conexion. No se pudo verificar la cuenta.');
           return;
         }
 
-        const id = res.aceptaron.length === 1
-          ? res.aceptaron[0]
-          : await desempatar(res.aceptaron);
-        if(!id) return;
+        let id;
+        if(res.aceptaron.length === 1){
+          id = res.aceptaron[0];
+        }else{
+          // Elegir cartera a mano no tiene prisa: el reloj se suelta o
+          // el vigilante escribiria un fallo mientras el gestor lee.
+          _soltarPaso();
+          id = await desempatar(res.aceptaron);
+        }
+        if(!id){ _soltarPaso(); return; }
 
-        if(!_fijarGestor(id)){ ponerError('Esa cartera no esta configurada.'); return; }
+        if(!_fijarGestor(id)){ _soltarPaso(); ponerError('Esa cartera no esta configurada.'); return; }
         localStorage.setItem('ultimoGestor', id);
         _credencialesSondeo = { correo, pass };
         document.getElementById('sel-gestor')?.classList.add('hidden');
+        // De aqui en adelante manda el modulo: reanuda, inicializa
+        // Firebase y llama a signInWithEmailAndPassword. Si ESO se
+        // cuelga, el sintoma era el mismo "Tardo demasiado" mudo. El
+        // reloj sigue puesto hasta que onAuthStateChanged confirme.
+        //
+        // 8 s Y NO MAS. El sondeo de la hoja expira a los ~14,8 s
+        // contados desde el toque a Entrar. Como este reloj arranca ya
+        // consumidos los segundos del sondeo, cualquier valor holgado
+        // llegaria DESPUES del generico y el paso no se veria nunca.
+        // Un inicio de sesion que pasa de 8 s ya esta roto.
+        _vigilarPaso('abriendo la sesion de Firebase', 8000);
         resolve(GESTORES.find(g => g.id === id));
       }catch(err){
+        _soltarPaso();
         window._traza && window._traza("index/doLogin(sondeo)", err);
         ponerError('No se pudo verificar la cuenta. Intenta de nuevo.');
       }
@@ -3451,6 +3554,11 @@ onAuthStateChanged(auth, user=>{
     // respondido con error. Ahora la única fuente de verdad es esta
     // bandera, escrita por el propio onAuthStateChanged de Firebase.
     window.__convauSesion = true;
+    // El vigilante de pasos del sondeo ya no tiene nada que vigilar.
+    // Sin esto escribiria "Se quedo en: abriendo la sesion de Firebase"
+    // sobre un login que acaba de funcionar.
+    try{ if(window.__soltarPasoLogin){ window.__soltarPasoLogin(); window.__soltarPasoLogin = null; } }
+    catch(err){ window._traza && window._traza("index/soltarPasoLogin", err); }
     // ANTES QUE NADA de lo que abre pantallas: si la hoja nativa de
     // login está puesta, va a arrancar el revelado en cuanto vea la
     // bandera de arriba. Hoy espera a que termine. Ver el bloque EL
