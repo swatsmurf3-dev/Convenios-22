@@ -777,7 +777,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 3-sep-II · v335 · cuarto gestor: Carlos Camacho';
+const BUILD_IA = 'build 8-sep · v336 · quinto gestor: Josue Garza';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

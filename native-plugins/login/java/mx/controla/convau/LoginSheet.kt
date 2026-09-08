@@ -94,13 +94,15 @@ class LoginSheet : BottomSheetDialogFragment() {
             "angel" to "01",
             "garcia" to "02",
             "romero" to "03",
-            "camacho" to "04"
+            "camacho" to "04",
+            "josue" to "05"
         )
         private val NOMBRE_GESTOR = mapOf(
             "angel" to "Angel Ubaldo",
             "garcia" to "García",
             "romero" to "Romero",
-            "camacho" to "Carlos Camacho"
+            "camacho" to "Carlos Camacho",
+            "josue" to "Josue Garza"
         )
 
         /** Lo que va en el logotipo del login: "Cobranza Ubaldo". */
@@ -108,7 +110,8 @@ class LoginSheet : BottomSheetDialogFragment() {
             "angel" to "Ubaldo",
             "garcia" to "García",
             "romero" to "Romero",
-            "camacho" to "Camacho"
+            "camacho" to "Camacho",
+            "josue" to "Garza"
         )
 
         fun nuevaInstancia(webView: WebView, gestorId: String): LoginSheet {
@@ -302,7 +305,7 @@ class LoginSheet : BottomSheetDialogFragment() {
             // Antes decía "Vuelta · 02": el nombre del producto y un
             // número. Pero esta es la única pantalla que se ve ANTES de
             // tener sesión — la única donde todavía cabe la duda de a qué
-            // cuenta se está entrando. Con cuatro gestores compartiendo un
+            // cuenta se está entrando. Con todo el equipo compartiendo un
             // mismo APK, equivocarse de cartera es un error caro, y el
             // número del talón por sí solo no lo evita: hay que leerlo y
             // saber cuál te tocó. Un apellido no hay que traducirlo.

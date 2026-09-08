@@ -37,14 +37,14 @@
 //
 //   CMB_ANGEL_PHONE    5218341600611     (tal como lo devolvió el bot)
 //   CMB_ANGEL_KEY      (la apikey que mandó el bot por WhatsApp)
-//   CMB_GARCIA_PHONE   …
-//   CMB_GARCIA_KEY     …
-//   CMB_ROMERO_PHONE   …
-//   CMB_ROMERO_KEY     …
+//   CMB_GARCIA_PHONE   …   CMB_GARCIA_KEY    …
+//   CMB_ROMERO_PHONE   …   CMB_ROMERO_KEY    …
+//   CMB_CAMACHO_PHONE  …   CMB_CAMACHO_KEY   …
+//   CMB_JOSUE_PHONE    …   CMB_JOSUE_KEY     …
 //
 // Los que no estén configurados se saltan sin error: puedes empezar
-// solo con el tuyo y añadir a García y Romero después SIN tocar código
-// ni volver a desplegar la función.
+// solo con el tuyo y añadir a los demás después SIN tocar código ni
+// volver a desplegar la función.
 //
 // EL TELÉFONO VA TAL CUAL LO DIO EL BOT, con el 1 después del 52
 // (5218341600611). No "corregirlo" a formato normal: la apikey está
@@ -55,9 +55,15 @@
 // el mismo problema que la key de Gemini todavía arrastra. Aquí se
 // empieza bien desde el primer día.
 
-/** Los tres gestores, en orden. Añadir uno es añadir un renglón aquí
- *  y sus dos variables de entorno. */
-const GESTORES = ['ANGEL', 'GARCIA', 'ROMERO'];
+/** Los gestores, en orden. Añadir uno es añadir un renglón aquí y sus
+ *  dos variables de entorno.
+ *
+ *  ESTA LISTA SE QUEDÓ ATRÁS UNA VEZ. Camacho entró a la app en la v335
+ *  —a los tres archivos que vigila gestores-de-acuerdo.mjs— y NO entró
+ *  aquí. No falló nada: simplemente nunca le llegó un aviso, que es
+ *  justo lo que no se nota. Desde la v336 el validador también compara
+ *  esta lista contra GESTORES de index.html. */
+const GESTORES = ['ANGEL', 'GARCIA', 'ROMERO', 'CAMACHO', 'JOSUE'];
 
 /** CallMeBot es un proyecto casero: puede tardar o no responder. Sin
  *  tope, la función se quedaría colgada hasta que Netlify la corte, y
@@ -82,7 +88,7 @@ export function destinosConfigurados(env = process.env) {
  * Manda UN aviso a UN destino.
  *
  * No lanza excepción nunca: devuelve el resultado. Si un gestor falla,
- * los otros dos tienen que recibir su aviso igual — un fallo de red no
+ * los demás tienen que recibir su aviso igual — un fallo de red no
  * puede dejar a todo el equipo sin avisar.
  */
 export async function enviarUno(destino, texto) {

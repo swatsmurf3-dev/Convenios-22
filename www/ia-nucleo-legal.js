@@ -8,7 +8,7 @@
 // una redacción mal puesta aquí sale en una respuesta a un cliente que
 // ya está discutiendo — y por eso es el que más gana con estar del lado
 // del servidor: corregir un punto pasa a ser un despliegue, no un APK
-// que los tres gestores tienen que instalar.
+// que todos los gestores tienen que instalar.
 //
 // Dos límites regulatorios no negociables viven en este texto y nunca
 // deben removerse: la prohibición de contacto a terceros y la de

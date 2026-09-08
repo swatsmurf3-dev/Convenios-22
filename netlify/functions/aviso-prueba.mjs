@@ -68,7 +68,7 @@ export const handler = async (event) => {
   if (!destinos.length) {
     return json(500, {
       ok: false,
-      error: 'No hay destinos configurados. Falta CMB_ANGEL_PHONE y CMB_ANGEL_KEY (y los de García y Romero si aplica).',
+      error: 'No hay destinos configurados. Hace falta al menos un par CMB_<GESTOR>_PHONE + CMB_<GESTOR>_KEY en las variables de entorno de Netlify (la lista de gestores está en netlify/lib/callmebot.mjs).',
     });
   }
 

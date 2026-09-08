@@ -258,7 +258,7 @@ ${CONTRAEJEMPLO_NEG_IA}
     // Mismo camino que la ficha y el panel de envío. Lo que se gana:
     // corregir la redacción del triaje A/B/C —donde vive lo que está
     // PROHIBIDO decirle a alguien que afirma que ya pagó— pasa a ser un
-    // despliegue de Netlify en vez de un APK que los tres gestores
+    // despliegue de Netlify en vez de un APK que todos los gestores
     // tienen que instalar.
     //
     // SOLO PARA EL PANEL v2. El camino v1 arma su prompt aquí abajo con

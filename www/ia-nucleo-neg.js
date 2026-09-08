@@ -495,8 +495,8 @@ export function construirBloqueMargenNeg(margen, ofertaPax){
 // ── Las 5 respuestas clásicas del panel ──────────────────────────────
 // Vive aquí y no en ia-negociacion.js porque el campo `txt` de cada una
 // ENTRA AL PROMPT: es la descripción de la situación que lee el modelo.
-// Corregir esa redacción tiene que ser un despliegue, no un APK que los
-// tres gestores instalen. El campo `l` es la etiqueta del chip y solo
+// Corregir esa redacción tiene que ser un despliegue, no un APK que
+// TODOS los gestores instalen. El campo `l` es la etiqueta del chip y solo
 // la usa el teléfono; viaja junto por no partir la tabla en dos.
 export const RESPUESTAS_NEG2 = [
   {v:'nodinero', l:'💸 No tiene dinero', rama:'C', txt:'Dice que no tiene dinero, que no le alcanza en este momento.'},

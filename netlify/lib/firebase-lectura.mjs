@@ -39,12 +39,14 @@
 // ─────────────────────────────────────────────────────────────────
 //   FB_ANGEL_EMAIL       el correo con el que entra a Convenios
 //   FB_ANGEL_PASSWORD    su contraseña   ← márcala como secreta
-//   FB_GARCIA_EMAIL / FB_GARCIA_PASSWORD
-//   FB_ROMERO_EMAIL / FB_ROMERO_PASSWORD
+//   FB_GARCIA_EMAIL  / FB_GARCIA_PASSWORD
+//   FB_ROMERO_EMAIL  / FB_ROMERO_PASSWORD
+//   FB_CAMACHO_EMAIL / FB_CAMACHO_PASSWORD
+//   FB_JOSUE_EMAIL   / FB_JOSUE_PASSWORD
 //
 // El que no esté configurado recibe el aviso corto, sin detalle, en vez
 // de fallar. Un gestor sin configurar no puede romperle el aviso a los
-// otros dos.
+// demás.
 //
 // RECOMENDACIÓN: en vez de la contraseña personal, crea en cada proyecto
 // un usuario aparte solo para esto (Firebase Console → Authentication →
@@ -68,6 +70,14 @@ const PROYECTOS = {
   ROMERO: {
     apiKey: 'AIzaSyC_hswlJboeitnCbv8i4c7HPlg3u1FZarI',
     db: 'https://cobrador-2-90e02-default-rtdb.firebaseio.com',
+  },
+  CAMACHO: {
+    apiKey: 'AIzaSyBx2yFF6it0Ph862rWdRws0h7tE6Th3BYU',
+    db: 'https://camacho-6356f-default-rtdb.firebaseio.com',
+  },
+  JOSUE: {
+    apiKey: 'AIzaSyA7ep6GaIs0p17MpUdAwUwL6bdlRwg9MyU',
+    db: 'https://josue-garza-default-rtdb.firebaseio.com',
   },
 };
 

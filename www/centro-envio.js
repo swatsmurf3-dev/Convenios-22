@@ -131,7 +131,7 @@ function _smsCargarProgreso(){
  *
  *  · 119 llamadas seguidas a la IA son diez o veinte minutos de pantalla
  *    y una parte choca con el límite por minuto, que además es
- *    compartido entre los tres gestores.
+ *    compartido entre todos los gestores.
  *  · Mandar 119 mensajes de cobro de un jalón no es trabajar una ruta.
  *    El día de pago es la razón legítima para escribirle a alguien; un
  *    barrido de todo el que deba algo, no.
@@ -1526,7 +1526,7 @@ async function _smsGenerarNativo(){
   // El panel NO se repinta durante la tanda (ver EXTRA_SOLO_MENSAJE), así
   // que el botón sigue vivo y tocable todo el rato. Dos toques eran dos
   // bucles corriendo a la vez, escribiendo los mismos mensajes y gastando
-  // el doble de cuota diaria — que es compartida entre los tres gestores.
+  // el doble de cuota diaria — que es compartida entre todos los gestores.
   // La versión HTML se protegía con btn.disabled; ésta no tenía nada.
   if(_smsGenerando){
     window._ajAvisoRapido('Ya se están generando los mensajes. Espera a que termine.', 'aviso');

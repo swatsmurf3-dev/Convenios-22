@@ -1,15 +1,23 @@
 /**
- * ¿Dicen lo mismo los TRES sitios donde vive un gestor?
+ * ¿Dicen lo mismo los SEIS sitios donde vive un gestor?
  *
- * POR QUÉ EXISTE. Agregar un gestor son tres archivos:
+ * POR QUÉ EXISTE. Agregar un gestor son seis archivos. Tres viajan en
+ * el APK:
  *
  *   www/index.html                      -> const GESTORES
  *   native-plugins/firebase/…Bridge.kt  -> val CONFIGS
  *   native-plugins/login/…LoginSheet.kt -> NUMERO_ / NOMBRE_ / APELLIDO_GESTOR
  *
- * Los valores están duplicados a propósito y no hay forma de quitarlos:
- * el boleto del login se pinta ANTES de que exista el WebView, así que
- * Kotlin no puede leerlos de JS.
+ * Y tres viven en el servidor, en el subsistema del aviso de WhatsApp:
+ *
+ *   netlify/lib/callmebot.mjs        -> const GESTORES    (a quién avisar)
+ *   netlify/lib/firebase-lectura.mjs -> const PROYECTOS   (qué base leer)
+ *   netlify/lib/texto-aviso.mjs      -> const APELLIDOS   (cómo encabezar)
+ *
+ * Los valores están duplicados a propósito y no hay forma de quitarlos.
+ * En el APK, porque el boleto del login se pinta ANTES de que exista el
+ * WebView, así que Kotlin no puede leerlos de JS. En el servidor, porque
+ * la función corre sin teléfono delante: nadie le va a pasar GESTORES.
  *
  * Y ahí está la trampa. Si uno se queda atrás, NADA falla al compilar:
  *
@@ -19,6 +27,13 @@
  *     de OTRO gestor, o en blanco. Es lo primero que ve el gestor nuevo.
  *   · databaseUrl distinto entre JS y Kotlin -> cada lado escucha una
  *     base distinta y el espejo compara peras con manzanas.
+ *   · Falta en las tres del servidor -> el gestor NO recibe el aviso de
+ *     la mañana. Y esto no se parece a un fallo: se parece a un día sin
+ *     compromisos. Es el más caro de los cinco por eso mismo.
+ *
+ * LA TERCERA VIÑETA NO ES TEÓRICA. Camacho entró a la app en la v335 y
+ * no entró a ninguna de las tres del servidor. El validador de entonces
+ * daba OK con las tres del APK cuadradas. Por eso ahora son seis.
  *
  * Todo eso cuesta una compilación a ciegas. Esto cuesta un segundo.
  */
@@ -138,9 +153,62 @@ for (const id of ids) {
   console.log(`  ${ok ? 'OK ' : '✗  '} ${id.padEnd(9)} talón ${g.num} · ${g.nombre} · ${g.projectId}`);
 }
 
+// ── 4. Las tres listas del servidor (aviso de WhatsApp) ──────────────
+// La llave allá es el id en MAYÚSCULAS: 'josue' -> 'JOSUE'. Los ids son
+// solo a-z, así que toUpperCase() basta y no hay acentos que traducir.
+const cmb = leer('netlify/lib/callmebot.mjs');
+const avisados = new Set(
+  [...((cmb.match(/const GESTORES = \[([^\]]*)\]/) || [, ''])[1]).matchAll(/'([A-Z]+)'/g)].map(m => m[1])
+);
+
+const lec = leer('netlify/lib/firebase-lectura.mjs');
+const proyectosSrv = {};
+for (const [, k, apiKey, db] of (lec.match(/const PROYECTOS = \{([\s\S]*?)\n\};/) || [, ''])[1]
+    .matchAll(/([A-Z]+):\s*\{\s*apiKey:\s*'([^']*)',\s*db:\s*'([^']*)',?\s*\}/g))
+  proyectosSrv[k] = { apiKey, db };
+
+const txt = leer('netlify/lib/texto-aviso.mjs');
+const apellidosSrv = {};
+for (const [, k, v] of (txt.match(/const APELLIDOS = \{([\s\S]*?)\n\};/) || [, ''])[1]
+    .matchAll(/([A-Z]+):\s*'([^']*)'/g))
+  apellidosSrv[k] = v;
+
+if (!avisados.size)             fallo('no se pudo leer GESTORES de netlify/lib/callmebot.mjs');
+if (!Object.keys(proyectosSrv).length) fallo('no se pudo leer PROYECTOS de netlify/lib/firebase-lectura.mjs');
+if (!Object.keys(apellidosSrv).length) fallo('no se pudo leer APELLIDOS de netlify/lib/texto-aviso.mjs');
+
+console.log('\n  Aviso de WhatsApp (servidor):\n');
+for (const id of ids) {
+  const K = id.toUpperCase();
+  const g = js[id];
+
+  if (!avisados.has(K)) fallo(`${id}: falta en GESTORES de callmebot.mjs — NO recibiría el aviso de la mañana`);
+
+  const pr = proyectosSrv[K];
+  if (!pr) fallo(`${id}: falta en PROYECTOS de firebase-lectura.mjs — su aviso saldría corto, sin detalle`);
+  else {
+    if (pr.apiKey !== g.apiKey) fallo(`${id}: apiKey distinta — JS "${g.apiKey}" vs firebase-lectura "${pr.apiKey}"`);
+    if (pr.db !== g.dbUrl)      fallo(`${id}: db distinta — JS "${g.dbUrl}" vs firebase-lectura "${pr.db}"`);
+  }
+
+  if (!apellidosSrv[K]) fallo(`${id}: falta en APELLIDOS de texto-aviso.mjs — el aviso saldría encabezado "Gestor ${K}"`);
+  else if (apellidosSrv[K] !== g.apellido)
+    fallo(`${id}: apellido distinto — JS "${g.apellido}" vs texto-aviso "${apellidosSrv[K]}"`);
+
+  const okSrv = avisados.has(K) && pr && pr.db === g.dbUrl && apellidosSrv[K] === g.apellido;
+  console.log(`  ${okSrv ? 'OK ' : '✗  '} ${id.padEnd(9)} avisa · lee · encabeza`);
+}
+
 // Sobrantes: un gestor que quedó en Kotlin y ya no está en JS.
 for (const id of Object.keys(nativo)) if (!js[id]) fallo(`${id}: está en CONFIGS pero ya no en GESTORES`);
 for (const id of Object.keys(numero)) if (!js[id]) fallo(`${id}: está en LoginSheet pero ya no en GESTORES`);
+
+// Y lo mismo del lado del servidor: un gestor retirado que siguiera en
+// callmebot recibiría avisos de una cartera que ya no trabaja.
+const idsAlto = new Set(ids.map(i => i.toUpperCase()));
+for (const K of avisados)                    if (!idsAlto.has(K)) fallo(`${K}: está en callmebot.mjs pero ya no en GESTORES`);
+for (const K of Object.keys(proyectosSrv))   if (!idsAlto.has(K)) fallo(`${K}: está en firebase-lectura.mjs pero ya no en GESTORES`);
+for (const K of Object.keys(apellidosSrv))   if (!idsAlto.has(K)) fallo(`${K}: está en texto-aviso.mjs pero ya no en GESTORES`);
 
 // Talones y proyectos irrepetibles.
 const vistos = {};
@@ -158,5 +226,5 @@ for (const id of ids) {
 if (/sel-gestor-boleto:nth-child\(\d+\)\{animation-delay/.test(html))
   fallo('el selector volvió a tener retardos :nth-child fijos — se quedan cortos al llegar otro gestor');
 
-console.log(`\n════ gestores: ${ids.length} · PROBLEMAS: ${problemas.length} ════\n`);
+console.log(`\n════ gestores: ${ids.length} · sitios: 6 · PROBLEMAS: ${problemas.length} ════\n`);
 if (problemas.length) { problemas.forEach(p => console.log('  ✗ ' + p)); console.log(); process.exit(1); }

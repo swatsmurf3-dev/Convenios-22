@@ -213,12 +213,15 @@ function _bloque(c, hoy) {
  * encabezado "Convenios" y con una sección "PAGAN HOY · CONVENIO"
  * dentro se leía como si todo fuera lo mismo.
  *
- * Y hay una razón que pesa más que la claridad: los tres gestores
+ * Y hay una razón que pesa más que la claridad: todos los gestores
  * reciben el mismo formato desde el mismo servidor. Con el nombre
  * puesto, un mensaje que llegara al teléfono equivocado se detecta al
  * instante en vez de pasar por bueno.
  */
-const APELLIDOS = { ANGEL: 'Ubaldo', GARCIA: 'García', ROMERO: 'Romero' };
+const APELLIDOS = {
+  ANGEL: 'Ubaldo', GARCIA: 'García', ROMERO: 'Romero',
+  CAMACHO: 'Camacho', JOSUE: 'Garza',
+};
 
 export function encabezado(hoy, gestor, prefijo = '') {
   const quien = APELLIDOS[gestor] || gestor || '';
@@ -399,7 +402,8 @@ export function bloqueConvenios(convenios, espacio) {
  * @param {Array|null} p.pendientes  compromisos sin avisar. null = no se pudo leer.
  * @param {Array|null} p.convenios   clientes que pagan hoy. null = no se pudo leer.
  * @param {string} p.hoy             'YYYY-MM-DD' en hora de México.
- * @param {string} p.gestor          'ANGEL' | 'GARCIA' | 'ROMERO'.
+ * @param {string} p.gestor          la llave del gestor en mayúsculas
+ *                                  (ver GESTORES en callmebot.mjs).
  * @param {string} [p.prefijo]       se añade al nombre (para la prueba).
  * @returns {{texto:string, conveniosIncluidos:Array}}
  */

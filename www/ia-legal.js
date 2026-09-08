@@ -69,7 +69,7 @@ window.generarRespuestaLegal = async function(){
     // ── SERVIDOR PRIMERO, TELÉFONO COMO RESPALDO ──────────────────
     // De los cinco generadores este es el que más gana con el cambio:
     // el contexto legal del contrato y de la normativa se corrige con
-    // un despliegue de Netlify, no con un APK que los tres gestores
+    // un despliegue de Netlify, no con un APK que todos los gestores
     // tienen que instalar. Si el servidor no contesta, el prompt de
     // aquí arriba —el mismo, del mismo archivo— sigue funcionando.
     let data=null, lastErr=null, viaServidor=false;

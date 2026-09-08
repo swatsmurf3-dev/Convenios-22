@@ -3,12 +3,13 @@ Convenios · Controla Mx
 
 ═══════════════════════════════════════════════════════════════════════
 HAY QUE HACERLO EN CADA PROYECTO, UNO POR GESTOR.
-Hoy son cuatro: Angel, García, Romero y Camacho. Es fácil actualizar
-tres y olvidar el cuarto — y el que se olvide NO ve ningún error: ve
-la pantalla vacía, que es lo que hace difícil encontrarlo.
+Es fácil actualizar todos menos el último — y el que se olvide NO ve
+ningún error: ve la pantalla vacía, que es lo que hace difícil
+encontrarlo.
 
-El número de gestores no se repite aquí a propósito. La lista buena
-está en GESTORES, dentro de www/index.html.
+Ni el número de gestores ni sus nombres se escriben aquí. La lista
+buena está en GESTORES, dentro de www/index.html; cualquier copia de
+esa lista en otro archivo se queda atrás, y ya pasó.
 ═══════════════════════════════════════════════════════════════════════
 
 DÓNDE
@@ -71,8 +72,8 @@ QUÉ SE VE SI FALTA UNO
 
   auth != null BASTA CON UNA CONDICIÓN: que Correo/contraseña sea el
   único método de inicio de sesión del proyecto. Si se habilita Anónimo
-  o Google, cualquiera con el APK entra sin contraseña — y el APK lo
-  tienen los cuatro.
+  o Google, cualquiera con el APK entra sin contraseña — y el APK es el
+  mismo para todos los gestores.
 
 ═══════════════════════════════════════════════════════════════════════
 POR QUÉ EL ÍNDICE
@@ -84,8 +85,8 @@ El índice se declara igual, ahora y no después, por dos razones:
   · En el paso 5 la notificación va a consultar por fecha. Sin índice,
     Firebase responde igual pero filtrando del lado del cliente y deja
     una advertencia en el log — funciona hasta que deja de funcionar.
-  · Publicar reglas es gratis y toma un minuto. Volver a entrar a tres
-    consolas dentro de un mes, cuando ya se olvidó por qué, no.
+  · Publicar reglas es gratis y toma un minuto. Volver a entrar a una
+    consola por gestor dentro de un mes, cuando ya se olvidó por qué, no.
 
 QUÉ PASA SI NO SE HACE
 La app no truena. El listener falla con error de permisos, queda anotado

@@ -19,7 +19,7 @@
 // Hoy las ~4,500 líneas de construcción de prompt viven en el teléfono;
 // aquí empiezan a vivir en el servidor. Y trae un beneficio que se nota
 // desde el primer día: corregir una redacción legal pasa a ser un
-// despliegue de Netlify, no un APK que los tres gestores tienen que
+// despliegue de Netlify, no un APK que todos los gestores tienen que
 // instalar.
 //
 // ─────────────────────────────────────────────────────────────────

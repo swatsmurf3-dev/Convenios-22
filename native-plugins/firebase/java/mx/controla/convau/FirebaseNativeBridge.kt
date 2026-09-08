@@ -48,9 +48,10 @@ import com.google.firebase.database.ValueEventListener
  *
  * UN PROYECTO POR GESTOR, NO UNO SOLO: cada gestor tiene el suyo (ver
  * GESTORES en index.html). El SDK nativo replica eso con un FirebaseApp
- * CON NOMBRE por gestor ("nativo-angel", "nativo-garcia",
- * "nativo-romero", "nativo-camacho"), construido a mano con
- * FirebaseOptions —
+ * CON NOMBRE por gestor ("nativo-" + el id del gestor; la lista buena
+ * es CONFIGS, aquí abajo, y NO se repite en esta nota: la que estaba
+ * escrita a mano se quedó corta al llegar el quinto), construido a mano
+ * con FirebaseOptions —
  * NO con google-services.json ni el plugin de Gradle asociado, que
  * asumen un solo proyecto por app y que Angel no podría generar ni
  * subir sin computadora. Los valores de cada proyecto son los MISMOS
@@ -106,6 +107,14 @@ object FirebaseNativeBridge {
             projectId = "camacho-6356f",
             storageBucket = "camacho-6356f.firebasestorage.app",
             messagingSenderId = "448841820205"
+        ),
+        "josue" to ConfigGestor(
+            apiKey = "AIzaSyA7ep6GaIs0p17MpUdAwUwL6bdlRwg9MyU",
+            appId = "1:804914133909:web:b3cb83098c0fbe9792149c",
+            databaseUrl = "https://josue-garza-default-rtdb.firebaseio.com",
+            projectId = "josue-garza",
+            storageBucket = "josue-garza.firebasestorage.app",
+            messagingSenderId = "804914133909"
         )
     )
 

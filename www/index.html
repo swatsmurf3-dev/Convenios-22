@@ -792,11 +792,17 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
 /* ── SELECTOR DE GESTOR — la primera pantalla del APK ───────────
    Cada gestor es un boleto: talón naranja con su número de ruta,
    perforación troquelada y su nombre en condensada. ───────────── */
-#sel-gestor{position:fixed;inset:0;z-index:10000;background:#0c0e0d;display:flex;align-items:center;justify-content:center;padding:24px calc(24px + env(safe-area-inset-right,0)) calc(24px + env(safe-area-inset-bottom,0)) calc(24px + env(safe-area-inset-left,0))}
-#sel-gestor::before{content:'';position:absolute;inset:0;background:
+/* EL SELECTOR TIENE QUE PODER CRECER. Con align-items:center y sin
+   overflow, el quinto boleto empujaba la caja fuera por ARRIBA — y lo
+   que se sale por arriba de un contenedor centrado NO se puede
+   alcanzar con scroll: el titulo desaparece y no vuelve. Por eso
+   flex-start + margin:auto en .sg-caja, que centra cuando sobra sitio
+   y deja scroll cuando falta, en vez de recortar. */
+#sel-gestor{position:fixed;inset:0;z-index:10000;background:#0c0e0d;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:24px calc(24px + env(safe-area-inset-right,0)) calc(24px + env(safe-area-inset-bottom,0)) calc(24px + env(safe-area-inset-left,0))}
+#sel-gestor::before{content:'';position:fixed;inset:0;background:
   radial-gradient(circle at 82% 12%,rgba(255,120,69,.09),transparent 42%),
   radial-gradient(circle at 12% 88%,rgba(255,120,69,.05),transparent 40%);pointer-events:none}
-#sel-gestor .sg-caja{width:100%;max-width:400px;position:relative}
+#sel-gestor .sg-caja{width:100%;max-width:400px;position:relative;margin:auto}
 #sel-gestor .sg-eyebrow{font-family:'DM Mono',monospace;font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:#ff7845;margin-bottom:8px}
 #sel-gestor .sg-titulo{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:40px;line-height:.95;text-transform:uppercase;color:#f1f2ee}
 #sel-gestor .sg-sub{margin:10px 0 26px;font-size:13px;line-height:1.5;color:#8a93a0}
@@ -2407,8 +2413,8 @@ const firebaseConfig = {
 //
 // POR QUÉ DEJÓ DE SER "Conv·AU": esas eran las iniciales de Angel
 // Ubaldo, y tenía sentido cuando la app era de una sola persona. Con
-// tres gestores, el nombre de uno de ellos en la pantalla de los otros
-// dos es sencillamente incorrecto — y peor si la app se renta a más.
+// un equipo, el nombre de uno de ellos en la pantalla de los demás es
+// sencillamente incorrecto — y peor si la app se renta a más.
 // La identidad personal ya no vive en el nombre: vive en el TALÓN, el
 // número del boleto, que es distinto para cada gestor y que este
 // sistema ya calculaba sin usarlo para esto.
@@ -2455,6 +2461,19 @@ const GESTORES = [
       messagingSenderId:"448841820205",
       appId:"1:448841820205:web:b6b5e4566623de4d1070a4",
       measurementId:"G-4V43VN3XD5"
+    }
+  },
+  {
+    id:'josue', nombre:'Josue Garza', apellido:'Garza', inicial:'JG', num:'05',
+    config: {
+      apiKey:"AIzaSyA7ep6GaIs0p17MpUdAwUwL6bdlRwg9MyU",
+      authDomain:"josue-garza.firebaseapp.com",
+      databaseURL:"https://josue-garza-default-rtdb.firebaseio.com",
+      projectId:"josue-garza",
+      storageBucket:"josue-garza.firebasestorage.app",
+      messagingSenderId:"804914133909",
+      appId:"1:804914133909:web:b3cb83098c0fbe9792149c",
+      measurementId:"G-0BL0J8W9VX"
     }
   }
 ];
@@ -2622,7 +2641,7 @@ function _pintarIdentidadGestor(){
   //
   // Es la única pantalla que se ve ANTES de tener sesión, o sea la única
   // donde todavía puede haber duda de a qué cuenta se está entrando —
-  // y con cuatro gestores compartiendo un mismo APK esa duda es real y
+  // y con todo el equipo compartiendo un mismo APK esa duda es real y
   // cara: entrar a la cartera equivocada. Dentro de la app el logotipo
   // sigue siendo el del producto; aquí manda la persona.
   //
