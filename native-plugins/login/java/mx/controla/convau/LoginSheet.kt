@@ -440,7 +440,28 @@ class LoginSheet : BottomSheetDialogFragment() {
                     anim.revelar(nombreGestor) {
                         enviando = false
                         onExito?.invoke()
-                        dismiss()
+                        // ═══ AQUI SE TIRABA LA APP ═══════════════════
+                        //
+                        // dismiss() a secas, 4,45 s despues de que
+                        // empezara la animacion. En ese rato Hoy ya se
+                        // habia puesto delante, MainActivity habia
+                        // guardado su estado, y commit() sobre un
+                        // FragmentManager en ese punto lanza
+                        // IllegalStateException: "Can not perform this
+                        // action after onSaveInstanceState".
+                        //
+                        // dismissAllowingStateLoss() esta hecha
+                        // exactamente para esto y es lo que usa el resto
+                        // del proyecto (ver la nota en ShellNav.kt). Lo
+                        // que se pierde es el estado de una hoja que se
+                        // esta cerrando: nada.
+                        //
+                        // REGLA. Un dismiss() que sale de una animacion,
+                        // de un post o de un sondeo NUNCA es dismiss():
+                        // entre que se programo y que corre, la pantalla
+                        // de debajo pudo cambiar.
+                        try { dismissAllowingStateLoss() }
+                        catch (err: Throwable) { Traza.anota("LoginSheet.revelado", err) }
                     }
                 },
                 onError = { msg ->
@@ -635,7 +656,11 @@ class LoginSheet : BottomSheetDialogFragment() {
                 onExito = { _ ->
                     ponerCargando(false)
                     onExito?.invoke()
-                    dismiss()
+                    // Mismo motivo que en cablearNuevo(): esto sale de un
+                    // sondeo diferido, no de un toque. Ver la nota larga
+                    // de alla.
+                    try { dismissAllowingStateLoss() }
+                    catch (err: Throwable) { Traza.anota("LoginSheet.boleto", err) }
                 },
                 onError = { msg ->
                     ponerCargando(false)

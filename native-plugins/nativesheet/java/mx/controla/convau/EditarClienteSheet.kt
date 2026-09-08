@@ -244,7 +244,13 @@ class EditarClienteSheet : BottomSheetDialogFragment() {
             (boton as? TextView)?.text = "Guardando…"
             boton.postDelayed({
                 onGuardar?.invoke(datos)
-                dismiss()
+                // Diferido 260 ms: en ese rato la pantalla de debajo pudo
+                // cambiar y un dismiss() sobre un FragmentManager que ya
+                // guardo estado lanza IllegalStateException. Lo cazo
+                // `herramientas/cierre-diferido.py` despues de que el mismo
+                // fallo tirara la app al terminar el revelado del login.
+                try { dismissAllowingStateLoss() }
+                catch (err: Throwable) { Traza.anota("EditarClienteSheet.guardar", err) }
             }, 260)
         }
         view.findViewById<View>(R.id.btnCancelarEditar).setOnClickListener {

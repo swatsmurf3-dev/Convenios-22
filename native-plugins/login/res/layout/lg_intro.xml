@@ -54,7 +54,8 @@
         android:id="@+id/lgIntroCamara"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_gravity="center">
+        android:layout_gravity="center"
+        android:clipChildren="false">
 
         <View
             android:id="@+id/lgIntroHalo"
@@ -153,13 +154,31 @@
 
           Cuestan dos atributos y quitan la única forma que le queda a
           este bloque de repetir el mismo fallo.
+
+          ══ Y clipChildren="false" EN TODA LA CADENA ═════════════════
+
+          FALLO REAL: VICTORIA salía cortada por la derecha.
+
+          apretarLetras() separa las letras con translationX —una
+          propiedad de DIBUJO, elegida a propósito para no disparar un
+          layout por fotograma—, pero el contenedor se midió con las
+          letras en su sitio final, sin separación. Mientras el
+          interletrado se cierra, las letras de los extremos se dibujan
+          FUERA de lo que su contenedor mide, y un ViewGroup recorta a
+          sus hijos en sus propios límites por omisión.
+
+          En CSS esto no pasa porque letter-spacing ensancha la caja. En
+          Android la caja no se entera, así que hay que dejar de
+          recortar. Va en toda la cadena hasta la cámara: basta con que
+          UN nivel recorte para que se vea el corte.
         -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
             android:orientation="horizontal"
-            android:gravity="center">
+            android:gravity="center"
+            android:clipChildren="false">
 
             <View android:id="@+id/lgIntroTroquelIzq" android:layout_width="1.5dp" android:layout_height="match_parent" android:background="@color/lg_naranja" android:alpha="0" />
 
@@ -167,7 +186,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:gravity="center_horizontal">
+                android:gravity="center_horizontal"
+                android:clipChildren="false">
 
                 <View android:id="@+id/lgIntroTroquelArriba" android:layout_width="match_parent" android:layout_height="1.5dp" android:background="@color/lg_naranja" android:alpha="0" />
 
@@ -177,13 +197,16 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:gravity="center_horizontal"
-                    android:padding="26dp">
+                    android:padding="26dp"
+                    android:clipChildren="false"
+                    android:clipToPadding="false">
 
                     <LinearLayout
                         android:id="@+id/lgIntroVictoria"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal"
+                        android:clipChildren="false"
                         android:contentDescription="Victoria" />
 
                     <LinearLayout
@@ -191,6 +214,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal"
+                        android:clipChildren="false"
                         android:contentDescription="Centro" />
                 </LinearLayout>
 

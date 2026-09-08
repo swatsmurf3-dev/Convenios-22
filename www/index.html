@@ -7825,6 +7825,30 @@ function _abrirHoyNativaSiCorresponde(){
   const HS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.HoySheetPlugin;
   if(!HS) return;
 
+  // ═══ LA GUARDIA DEL REVELADO VA AQUÍ, NO ARRIBA ═══════════════════
+  //
+  // Estaba solo en _abrirHoyNativaAlArrancar(), y showView('hoy') llama
+  // AQUÍ directo, saltándosela. Resultado medido en campo: la animación
+  // del gestor se veía menos de medio segundo y la app entraba a la
+  // cartera; los 4,45 s restantes transcurrían debajo de una Activity
+  // de pantalla completa. Y al terminar, el dismiss() de la hoja
+  // reventaba con "Can not perform this action after
+  // onSaveInstanceState", porque MainActivity ya había guardado estado.
+  //
+  // Es exactamente el fallo que ya estaba documentado —«no era que no
+  // corriera: corría DEBAJO»— reapareciendo por la puerta de al lado.
+  // Una guardia puesta en el envoltorio protege a quien pasa por el
+  // envoltorio; esta función es la ÚNICA que llama a mostrarHoy(), así
+  // que es el único sitio donde una guardia no se puede rodear.
+  //
+  // No se pierde la apertura: _terminarRevelado() vuelve a pedirla en
+  // cuanto la animación acaba o se agota su tope de 7 s.
+  if(_reveladoEnCurso){
+    try{ _trazaLogin('Hoy pedida durante el revelado: se aplaza'); }
+    catch(err){ window._traza && window._traza("index/_abrirHoyNativaSiCorresponde", err); }
+    return;
+  }
+
   if(!_hoyListenersNativosListos){
     _hoyListenersNativosListos=true;
     // Kotlin nunca escribe a Firebase: delega al mismo camino que el

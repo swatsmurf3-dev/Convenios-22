@@ -1986,6 +1986,15 @@ jobs:
           # Es lo que mandaba VICTORIA CENTRO a la esquina superior
           # izquierda, y se buscó dos entregas en el sitio equivocado.
           python3 herramientas/marco-que-crece.py
+          # La once. Un dismiss() que sale de una animacion, de un post o
+          # de un sondeo llega TARDE: entre que se programa y que corre,
+          # la pantalla de debajo pudo cambiar, y commit() sobre un
+          # FragmentManager que ya guardo estado lanza
+          # IllegalStateException. Tiro la app al terminar el revelado
+          # del login, con crash capturado en campo. Va
+          # dismissAllowingStateLoss(), que es lo que usa el resto del
+          # proyecto.
+          python3 herramientas/cierre-diferido.py
 
       - name: Compilar
         run: |
