@@ -407,7 +407,7 @@ export const EJEMPLOS_FEWSHOT_IA = {
     `"Buenas tardes señorita Kenia Judith, soy Ubaldo, gestor de cobranza de Controla Mx y llevo su cuenta con Banco Azteca. Disculpe la molestia, hoy traigo su zona y su cuenta continúa en atraso, ¿tendría posibilidad de abonar hoy? Con gusto paso a su domicilio o le informo lo que necesite, ¿me confirma?"`,
     `"Buen día señor Rafael, mi nombre es Ubaldo, gestor de cobranza de Controla Mx para su cuenta con Banco Azteca. Disculpe lo inoportuno. El motivo de mi mensaje es el atraso de su cuenta y que hoy me toca su rumbo. La cantidad la decide usted, no necesita el total. ¿A qué hora puedo pasar hoy a su domicilio?"`,
     `"Buenas tardes señor Jorge Alberto, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. Una disculpa por interrumpirle. Le escribo respecto a su cuenta, que trae atraso. ¿Tendría la disposición de un abono el día de hoy? Estoy a sus órdenes para lo que requiera saber."`,
-    `"Buenos días señorita Yesenia Marlen, soy Ubaldo, gestor de cobranza de Controla Mx, encargado de su cuenta con Banco Azteca. Perdone que le interrumpa. Le escribo por el atraso que trae su cuenta y porque hoy ando por su colonia. ¿Le sería posible que pase hoy a su domicilio? Cualquier información que necesite se la doy yo mismo."`,
+    `"Buenos días señorita Yesenia Marlen, soy Ubaldo, gestor de cobranza de Controla Mx, asignado a su cuenta con Banco Azteca. Perdone que le interrumpa. Le escribo por el atraso que trae su cuenta y porque hoy ando por su colonia. ¿Le sería posible que pase hoy a su domicilio? Cualquier información que necesite se la doy yo mismo."`,
     `"Buen día señorita Kenia Judith, mi nombre es Ubaldo y soy gestor de cobranza de Controla Mx para Banco Azteca ([número de cliente]). Disculpe que le escriba sin conocerla. El motivo es su cuenta, que aparece con atraso. ¿Tendría la disposición de abonar hoy? Quedo a su disposición para lo que requiera."`
   ],
   // ── VISITA CON CIFRA CAPTURADA (v319) ─────────────────────────────
@@ -430,7 +430,7 @@ export const EJEMPLOS_FEWSHOT_IA = {
     `"Buen día señor Rafael, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. Una disculpa por interrumpirle, su cuenta registra [monto] en atraso y hoy me corresponde su rumbo, ¿le sería posible abonar algo el día de hoy? Quedo a sus órdenes para cualquier información, ¿me confirma?"`,
     `"Buenos días señorita Kenia Judith, soy Ubaldo, gestor de cobranza de Controla Mx y llevo su cuenta con Banco Azteca. Perdone la molestia, le escribo respecto al atraso de su cuenta, que va en [monto], ¿tendría manera de abonar hoy? Con gusto paso a su domicilio o le explico cómo está, ¿sería tan amable de confirmarme?"`,
     `"Buenas tardes señor Jorge Alberto, mi nombre es Ubaldo y soy el gestor de cobranza de Controla Mx para su cuenta con Banco Azteca. Disculpe que le tome el tiempo, su atraso es de [monto], ¿a qué hora lo encuentro hoy en su domicilio? Estoy a su disposición para lo que requiera saber."`,
-    `"Buen día señorita Yesenia Marlen, soy Ubaldo, gestor de cobranza de Controla Mx, encargado de su cuenta con Banco Azteca. Disculpe la interrupción. Le informo cómo lo tengo registrado: su cuenta marca [monto] pendientes a la fecha. ¿Podría hacer un abono hoy? Yo paso a recogerlo y cualquier duda se la aclaro."`,
+    `"Buen día señorita Yesenia Marlen, soy Ubaldo, gestor de cobranza de Controla Mx, asignado a su cuenta con Banco Azteca. Disculpe la interrupción. Le informo cómo lo tengo registrado: su cuenta marca [monto] pendientes a la fecha. ¿Podría hacer un abono hoy? Yo paso a recogerlo y cualquier duda se la aclaro."`,
     `"Buenas tardes señor Rafael, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca ([número de cliente]). Disculpe que le escriba. Para su información, su atraso registrado va en [monto]. ¿Tendría la disposición de abonar hoy? Si prefiere que primero le detalle cómo se formó, con gusto se lo explico."`
   ],
   // ── v322 · SEGUIMIENTO CON CIFRA ──────────────────────────────────
@@ -449,7 +449,7 @@ export const EJEMPLOS_FEWSHOT_IA = {
     `"Buen día señorita Kenia Judith, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. Una disculpa por interrumpirle. Para su información, en mi registro su atraso va en [monto]. Prefiero preguntárselo antes que darlo por hecho, ¿ya hizo su pago? Estoy a sus órdenes para cualquier aclaración."`,
     `"Buenos días señor Jorge Alberto, soy Ubaldo, gestor de cobranza de Controla Mx y llevo su cuenta con Banco Azteca. Perdone la molestia. Le paso el dato de cómo está: hoy su cuenta registra [monto] en atraso. ¿Su pago de esta semana ya quedó? Con un sí o un no me basta."`,
     `"Buenas tardes señorita Yesenia Marlen, mi nombre es Ubaldo, gestor de cobranza de Controla Mx para Banco Azteca. Disculpe que le escriba. Mi registro puede ir atrasado, pero se lo informo tal como lo veo: su atraso aparece en [monto]. ¿Ya realizó su pago? Si necesita que le explique cómo se formó esa cantidad, con gusto se lo detallo."`,
-    `"Buen día señor Rafael, soy Ubaldo, gestor de cobranza de Controla Mx, encargado de su cuenta con Banco Azteca. Disculpe la interrupción. Su cuenta trae [monto] de atraso según lo que tengo. ¿Ya quedó su pago de esta semana? Quedo a sus órdenes."`,
+    `"Buen día señor Rafael, soy Ubaldo, gestor de cobranza de Controla Mx, asignado a su cuenta con Banco Azteca. Disculpe la interrupción. Su cuenta trae [monto] de atraso según lo que tengo. ¿Ya quedó su pago de esta semana? Quedo a sus órdenes."`,
     `"Buenas tardes señorita Kenia Judith, mi nombre es Ubaldo y soy el gestor de cobranza de Controla Mx que lleva su cuenta con Banco Azteca. Disculpe lo inoportuno. Le informo el estado de su cuenta: el atraso va en [monto]. No me figura su pago de esta semana, ¿ya lo hizo? Si todavía no, con gusto paso hoy a su domicilio a la hora que me diga."`,
     `"Buenos días señor Jorge Alberto, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. Perdone que le tome el tiempo. Como referencia, su atraso registrado es de [monto]. Le escribo para saber si su pago de esta semana ya está hecho, ¿me lo confirma? Si requiere alguna información, estoy a su disposición."`
   ],
@@ -482,13 +482,13 @@ export const EJEMPLOS_FEWSHOT_IA = {
     `"Buen día señor Rafael, su cuenta se puede mover hoy con lo que usted traiga; le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de ese crédito con Banco Azteca ([número de cliente]). No hace falta el total ni que se desplace, yo paso. Dígame nada más a qué hora lo encuentro hoy."`,
     `"Buenos días señorita Kenia Judith, prefiero preguntárselo yo antes que dejarlo correr una semana más. Soy Ubaldo, gestor de cobranza de Controla Mx para su cuenta con Banco Azteca. Contestarme no la compromete a nada: si hoy no se puede, dígamelo y lo vemos cuando le acomode. ¿Le sale hacer algo hoy?"`,
     `"Buenas tardes señor Jorge Alberto, su crédito ya lleva buena parte cubierta y sería una lástima frenarlo ahora. Soy Ubaldo, gestor de cobranza de Controla Mx y llevo esa cuenta con Banco Azteca. Lo que le pido es un movimiento, del tamaño que usted decida. ¿Le parece que pase hoy a su domicilio?"`,
-    `"Buen día señorita Yesenia Marlen, conmigo no empieza de cero, ya conozco su caso y cómo ha venido pagando. Mi nombre es Ubaldo, gestor de cobranza de Controla Mx encargado de su cuenta con Banco Azteca. Con una línea suya me basta para acomodarle el resto. ¿Cuándo le viene bien?"`,
+    `"Buen día señorita Yesenia Marlen, conmigo no empieza de cero, ya conozco su caso y cómo ha venido pagando. Mi nombre es Ubaldo, gestor de cobranza de Controla Mx asignado a su cuenta con Banco Azteca. Con una línea suya me basta para acomodarle el resto. ¿Cuándo le viene bien?"`,
     `"Buenas tardes señor Rafael, le dejo la vía más fácil que tengo: usted pone la cantidad y yo paso a recogerla; le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca ([número de cliente]). Queda aplicada el mismo día. Con un sí o un día me organizo. ¿Le sirve hoy?"`,
     // Los dos de banda CORTA. Sin ellos el chip 'Corto' se enseñaba con
     // uno de cuatro frases y salía largo, que es el fallo de longitud que
     // ya ha vuelto por cuatro puertas distintas.
     `"Buen día señorita Kenia Judith, hoy ando por su rumbo y paso por lo que traiga; soy Ubaldo, llevo su cuenta con Banco Azteca por Controla Mx. Usted pone la cantidad. ¿A qué hora la encuentro?"`,
-    `"Buenas tardes señor Jorge Alberto, contestarme no lo compromete a nada. Soy Ubaldo, de Controla Mx, encargado de su cuenta con Banco Azteca. ¿Le sale hacer algo hoy?"`
+    `"Buenas tardes señor Jorge Alberto, contestarme no lo compromete a nada. Soy Ubaldo, de Controla Mx, asignado a su cuenta con Banco Azteca. ¿Le sale hacer algo hoy?"`
   ],
   // ── EL MISMO CASO, CON CIFRA CAPTURADA (v328) ─────────────────────
   // La bifurcación de siempre: con CIFRA_EN_CHAT y monto leído del PAX,
@@ -504,7 +504,7 @@ export const EJEMPLOS_FEWSHOT_IA = {
     `"Buen día señor Rafael, la cuenta se puede mover hoy con lo que usted traiga; le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de ese crédito con Banco Azteca. Se lo pongo con el dato: mi registro marca [monto] de atraso. No hace falta el total y yo paso a recogerlo. ¿A qué hora lo encuentro hoy?"`,
     `"Buenos días señorita Kenia Judith, le paso cómo va su cuenta antes de organizar el día; soy Ubaldo, gestor de cobranza de Controla Mx para ese crédito con Banco Azteca. El atraso registrado es de [monto]. Contestarme no la compromete a nada: si hoy no se puede, dígamelo y lo acomodamos otro día. ¿Le sale abonar hoy?"`,
     `"Buenas tardes señor Jorge Alberto, ya lleva buena parte del crédito cubierta y sería una lástima frenarlo ahora; soy Ubaldo, gestor de cobranza de Controla Mx y llevo esa cuenta con Banco Azteca. A la fecha trae [monto] de atraso. Le pido un movimiento del tamaño que usted decida. ¿Paso hoy a su domicilio?"`,
-    `"Buen día señorita Yesenia Marlen, conmigo no empieza de cero, ya conozco su caso; mi nombre es Ubaldo, gestor de cobranza de Controla Mx encargado de su cuenta con Banco Azteca. Le informo cómo lo tengo: su atraso aparece en [monto]. Con una línea suya me basta para acomodarle el resto. ¿Cuándo le viene bien?"`,
+    `"Buen día señorita Yesenia Marlen, conmigo no empieza de cero, ya conozco su caso; mi nombre es Ubaldo, gestor de cobranza de Controla Mx asignado a su cuenta con Banco Azteca. Le informo cómo lo tengo: su atraso aparece en [monto]. Con una línea suya me basta para acomodarle el resto. ¿Cuándo le viene bien?"`,
     `"Buenas tardes señor Rafael, la vía más fácil es que usted ponga la cantidad y yo pase por ella; le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca ([número de cliente]). Como referencia, su atraso registrado va en [monto]. Lo que abone queda aplicado el mismo día. ¿Le sirve hoy?"`,
     // Los dos de banda CORTA. La cifra sigue yendo en frase propia: en
     // dos o tres frases es donde más tienta soldarla a la pregunta, que
@@ -532,11 +532,11 @@ export const EJEMPLOS_FEWSHOT_IA = {
     `"Buen día señor Rafael, le pregunto directo para no darlo por hecho; le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. ¿Ya realizó su pago? Si ya está, con que me avise lo verifico de mi lado y no le quito más tiempo. Y si todavía no, dígame a qué hora paso y ahí lo vemos."`,
     `"Buenos días señorita Kenia Judith, mi registro puede ir un día atrasado y prefiero preguntárselo a usted. Soy Ubaldo, gestor de cobranza de Controla Mx para su cuenta con Banco Azteca. ¿Ya hizo su pago de esta semana? Con un sí o un no me organizo el resto del día."`,
     `"Buenas tardes señor Jorge Alberto, antes de salir a su rumbo quiero confirmarlo con usted. Soy Ubaldo, gestor de cobranza de Controla Mx y llevo su cuenta con Banco Azteca. ¿Su pago ya quedó hecho? Si no ha podido, no necesita el total: usted pone la cantidad y yo paso por ella."`,
-    `"Buen día señorita Yesenia Marlen, le escribo solo para dejarlo claro entre los dos. Mi nombre es Ubaldo, gestor de cobranza de Controla Mx encargado de su cuenta con Banco Azteca. ¿Ya pagó esta semana o todavía le falta? Contestarme no la compromete a nada, y si hoy no se puede lo acomodamos otro día."`,
+    `"Buen día señorita Yesenia Marlen, le escribo solo para dejarlo claro entre los dos. Mi nombre es Ubaldo, gestor de cobranza de Controla Mx asignado a su cuenta con Banco Azteca. ¿Ya pagó esta semana o todavía le falta? Contestarme no la compromete a nada, y si hoy no se puede lo acomodamos otro día."`,
     `"Buenas tardes señor Rafael, prefiero cerrarlo hoy y no dejarlo abierto una semana más. Le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. ¿Ya quedó su pago? Si aún no, con lo que traiga se mueve y yo paso a recogerlo, sin que se desplace."`,
     // Los dos de banda CORTA.
     `"Buen día señorita Kenia Judith, le escribo por el pago de esta semana; soy Ubaldo, llevo su cuenta con Banco Azteca por Controla Mx. ¿Ya quedó o paso hoy por él?"`,
-    `"Buenas tardes señor Jorge Alberto, se lo pregunto sin darlo por hecho. Soy Ubaldo, de Controla Mx, encargado de su cuenta con Banco Azteca. ¿Ya pagó esta semana?"`
+    `"Buenas tardes señor Jorge Alberto, se lo pregunto sin darlo por hecho. Soy Ubaldo, de Controla Mx, asignado a su cuenta con Banco Azteca. ¿Ya pagó esta semana?"`
   ],
   // La misma premisa con cifra capturada. La cantidad va como dato del
   // registro y en frase propia, nunca dentro de la pregunta: informar de
@@ -565,7 +565,7 @@ export const EJEMPLOS_FEWSHOT_IA = {
     `"Buen día señorita Kenia Judith, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. Una disculpa por interrumpirle, no me aparece su pago de esta semana y prefiero preguntárselo antes que darlo por hecho, ¿ya quedó? Estoy a sus órdenes para cualquier aclaración, ¿me confirma?"`,
     `"Buenos días señor Jorge Alberto, soy Ubaldo, gestor de cobranza de Controla Mx y llevo su cuenta con Banco Azteca. Perdone la molestia, es respecto a su pago de esta semana, ¿ya lo hizo? Con un sí o un no me basta, y si aún no, dígame a qué hora paso hoy a su domicilio."`,
     `"Buenas tardes señorita Yesenia Marlen, mi nombre es Ubaldo, gestor de cobranza de Controla Mx para Banco Azteca. Disculpe que le escriba, mi registro puede ir atrasado así que prefiero preguntarle, ¿ya realizó su pago de esta semana? Si necesita alguna información estoy a su disposición, ¿sería tan amable de confirmarme?"`,
-    `"Buen día señor Rafael, soy Ubaldo, gestor de cobranza de Controla Mx, encargado de su cuenta con Banco Azteca. Disculpe la interrupción, ¿su pago de esta semana ya quedó? Quedo a sus órdenes, ¿me confirma?"`,
+    `"Buen día señor Rafael, soy Ubaldo, gestor de cobranza de Controla Mx, asignado a su cuenta con Banco Azteca. Disculpe la interrupción, ¿su pago de esta semana ya quedó? Quedo a sus órdenes, ¿me confirma?"`,
     `"Buenas tardes señorita Kenia Judith, mi nombre es Ubaldo y soy el gestor de cobranza de Controla Mx que lleva su cuenta con Banco Azteca. Disculpe lo inoportuno. El motivo de mi mensaje es su pago de esta semana, que no me aparece registrado. ¿Ya lo realizó? Si todavía no, con gusto paso hoy a su domicilio a la hora que me diga."`,
     `"Buenos días señor Jorge Alberto, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. Perdone que le tome el tiempo. Le escribo para saber si su pago de esta semana ya está hecho. ¿Me lo confirma? Si requiere que le explique cómo va su cuenta, estoy a su disposición."`
   ],
@@ -576,7 +576,7 @@ export const EJEMPLOS_FEWSHOT_IA = {
   notificacion: [
     `"NOTIFICACIÓN DE ADEUDO VENCIDO\nC. Kenia Judith Ruvalcaba Hernández\nPresente.\n\nPor este medio le informo que su crédito con Banco Azteca ([número de cliente]) registra un saldo vencido y exigible de [monto].\nLa cantidad señalada cuenta con autorización para cubrirse dentro de las próximas 24 horas; concluido ese término la autorización se pierde y tendría que solicitarse nuevamente, sin garantía de los mismos términos.\nCubrirla deja su cuenta al corriente y concluye el seguimiento por este asunto.\nSolicito su respuesta el día de hoy, indicando la cantidad con la que cubrirá el adeudo.\n\nAtentamente,\nUbaldo Reyna\n\nControla Mx | Gestor asignado"`,
     `"AVISO DE SALDO VENCIDO Y EXIGIBLE\nC. Jorge Alberto Yáñez Espinoza\nPresente.\n\nSu cuenta con Banco Azteca ([número de cliente]) mantiene a la fecha un saldo vencido de [monto], sin que se haya recibido el pago correspondiente.\nEl interés se calcula sobre el saldo insoluto, por lo que cualquier cantidad que cubra reduce la base sobre la cual se sigue generando.\nUna vez cubierto el adeudo, la cuenta deja de figurar en gestión de cobranza.\nQuedo a la espera de su indicación el día de hoy sobre el monto a cubrir.\n\nAtentamente,\nUbaldo Reyna\n\nControla Mx | Gestor asignado"`,
-    `"NOTIFICACIÓN DE CUENTA EN ATRASO\nC. Rafael Contreras González\nPresente.\n\nLe comunico que su crédito con Banco Azteca ([número de cliente]) se encuentra vencido y exigible por [monto], correspondiente a [semanas] parcialidades no cubiertas.\nEl adeudo puede resolverse directamente conmigo, sin necesidad de acudir a sucursal ni realizar trámite adicional.\nEl abono que realice queda registrado el mismo día y se le confirma su aplicación.\nLe solicito comunicar hoy la cantidad con la que dará cumplimiento.\n\nAtentamente,\nUbaldo Reyna\n\nControla Mx | Gestor asignado"`,
+    `"NOTIFICACIÓN DE CUENTA EN ATRASO\nC. Rafael Contreras González\nPresente.\n\nLe comunico que su crédito con Banco Azteca ([número de cliente]) se encuentra vencido y exigible por [monto], correspondiente a [semanas] parcialidades no cubiertas.\nSu cuenta se encuentra asignada al suscrito para su atención y seguimiento, y en esa calidad quedo a sus órdenes para apoyarle a regularizarla.\nEl abono que realice queda registrado el mismo día y se le confirma su aplicación.\nLe solicito comunicar hoy la cantidad con la que dará cumplimiento.\n\nAtentamente,\nUbaldo Reyna\n\nControla Mx | Gestor asignado"`,
     `"AVISO DE ADEUDO PENDIENTE\nC. Kenia Judith Ruvalcaba Hernández\nPresente.\n\nSu crédito con Banco Azteca ([número de cliente]) presenta un adeudo vencido de [monto] a la fecha del presente.\nNo se requiere cubrir la totalidad para iniciar la regularización; la cantidad la determina usted conforme a su posibilidad.\nA mayor abono, menor el saldo sobre el que continúan calculándose los intereses ordinarios y moratorios.\nSolicito su respuesta el día de hoy con el importe correspondiente y el horario en que puede recibir la visita.\n\nAtentamente,\nUbaldo Reyna\n\nControla Mx | Gestor asignado"`,
     `"NOTIFICACIÓN DE SALDO EN MORA\nC. Jorge Alberto Yáñez Espinoza\nPresente.\n\nLe informo que su crédito con Banco Azteca ([número de cliente]) presenta un saldo vencido de [monto] a la fecha.\nDe acuerdo con mi registro, el plan pactado se encuentra avanzado en su mayor parte; regularizar lo pendiente permite concluirlo conforme a lo convenido.\nUna vez cubierto el adeudo, la cuenta deja de figurar en gestión de cobranza.\nQuedo al pendiente de su respuesta el día de hoy.\n\nAtentamente,\nUbaldo Reyna\n\nControla Mx | Gestor asignado"`,
     `"NOTIFICACIÓN DE CUENTA VENCIDA\nC. Rafael Contreras González\nPresente.\n\nPor este conducto le comunico que su crédito con Banco Azteca ([número de cliente]) se encuentra vencido y exigible por la cantidad de [monto].\nEl adeudo se mantiene reportado ante las Sociedades de Información Crediticia mientras no se regularice; cubrirlo restituye su historial de pagos.\nMe encuentro disponible en el teléfono que aparece al pie para su aplicación inmediata.\nLe solicito indicar hoy el importe con el que cubrirá el adeudo.\n\nAtentamente,\nUbaldo Reyna\n\nControla Mx | Gestor asignado"`,
@@ -585,15 +585,15 @@ export const EJEMPLOS_FEWSHOT_IA = {
     `"AVISO DE CUENTA VENCIDA\nC. Kenia Judith Ruvalcaba Hernández\nPresente.\n\nSu crédito con Banco Azteca ([número de cliente]) presenta un adeudo vencido de [monto], correspondiente a [semanas] parcialidades no cubiertas.\nQuedo a la espera de su indicación hoy sobre la cantidad y el medio.\n\nAtentamente,\nUbaldo Reyna\n\nControla Mx | Gestor asignado"`,
     // ── BANDA LARGA — 8 a 12 renglones de cuerpo ─────────────────────
     `"NOTIFICACIÓN DE ADEUDO VENCIDO Y EXIGIBLE\nC. Jorge Alberto Yáñez Espinoza\nPresente.\n\nPor este conducto le comunico que su crédito con Banco Azteca ([número de cliente]) se encuentra vencido y exigible por la cantidad de [monto].\nDicho importe corresponde a [semanas] parcialidades no cubiertas conforme al plan de pagos convenido.\nDe acuerdo con mi registro, el plan se encuentra avanzado en su mayor parte, por lo que lo pendiente representa una fracción de lo ya cumplido.\nRegularizar la cuenta permite concluirlo en los términos originalmente pactados.\nUna vez cubierto el adeudo, su cuenta deja de figurar en gestión de cobranza y concluye el seguimiento por este asunto.\nNo se requiere cubrir la totalidad para iniciar la regularización: la cantidad la determina usted conforme a su posibilidad.\nEl abono que realice queda registrado el mismo día y se le confirma su aplicación, sin necesidad de acudir a sucursal.\nMe encuentro disponible en el teléfono que aparece al pie para atenderlo directamente.\nLe solicito indicar hoy el importe con el que dará cumplimiento y el horario en que puede recibir la visita.\n\nAtentamente,\nUbaldo Reyna\n\nControla Mx | Gestor asignado"`,
-    `"NOTIFICACIÓN DE CUENTA EN ATRASO\nC. Rafael Contreras González\nPresente.\n\nLe comunico que su crédito con Banco Azteca ([número de cliente]) se encuentra vencido y exigible por [monto].\nEl importe corresponde a las parcialidades pendientes a la fecha del presente, sin que se haya recibido el pago respectivo.\nEl adeudo se mantiene reportado ante las Sociedades de Información Crediticia mientras no se regularice.\nCubrirlo restituye su historial de pagos y lo mantiene como sujeto de crédito ante la institución.\nExiste la posibilidad de resolverlo directamente conmigo, sin trámite adicional ni desplazamiento de su parte.\nLa cantidad con la que inicie la regularización queda a su determinación.\nLo que abone se aplica el mismo día y se le confirma en el momento.\nQuedo a sus órdenes en el teléfono señalado al pie de este aviso.\nSolicito su respuesta el día de hoy, indicando la cantidad con la que cubrirá el adeudo.\n\nAtentamente,\nUbaldo Reyna\n\nControla Mx | Gestor asignado"`
+    `"NOTIFICACIÓN DE CUENTA EN ATRASO\nC. Rafael Contreras González\nPresente.\n\nLe comunico que su crédito con Banco Azteca ([número de cliente]) se encuentra vencido y exigible por [monto].\nEl importe corresponde a las parcialidades pendientes a la fecha del presente, sin que se haya recibido el pago respectivo.\nEl adeudo se mantiene reportado ante las Sociedades de Información Crediticia mientras no se regularice.\nCubrirlo restituye su historial de pagos y lo mantiene como sujeto de crédito ante la institución.\nSu cuenta permanece asignada al suscrito, quien acude a su domicilio a recibir el abono que usted determine.\nLa cantidad con la que inicie la regularización queda a su determinación.\nLo que abone se aplica el mismo día y se le confirma en el momento.\nQuedo a sus órdenes en el teléfono señalado al pie de este aviso.\nSolicito su respuesta el día de hoy, indicando la cantidad con la que cubrirá el adeudo.\n\nAtentamente,\nUbaldo Reyna\n\nControla Mx | Gestor asignado"`
   ],
   // 'ultima' NO la ofrece la pantalla Mensaje desde v297, pero el CENTRO
   // DE ENVÍO sí: su selector recorre ETAPAS_IA, que la conserva. Quitar
   // estos ejemplos dejó a la tanda enseñando los de 'seguimiento' —lo cazó
   // el arnés—. Se quedan mientras esa pantalla la siga ofreciendo.
   ultima: [
-    `"Buen día, Kenia Judith Ruvalcaba Hernández. Le escribe Ubaldo, de Controla Mx, gestor asignado a su cuenta con Banco Azteca ([número de cliente]).\n\nSu cuenta continúa sin regularizarse: [semanas] semanas, [monto].\n\nTodavía se puede resolver directamente conmigo. Dígame hoy con qué cantidad entra."`,
-    `"Jorge Alberto Yáñez Espinoza, buenas tardes. Soy Ubaldo, de Controla Mx, y llevo su cuenta con Banco Azteca ([número de cliente]).\n\nMi registro sigue marcando su cuenta como vencida, por [monto].\n\nTodavía se puede resolver directamente conmigo, sin que tenga que acudir a ninguna ventanilla.\n\nNecesito su respuesta hoy: ¿de qué cantidad hablamos?"`,
+    `"Buen día, Kenia Judith Ruvalcaba Hernández. Le escribe Ubaldo, de Controla Mx, gestor asignado a su cuenta con Banco Azteca ([número de cliente]).\n\nSu cuenta continúa sin regularizarse: [semanas] semanas, [monto].\n\nSu cuenta la sigo llevando yo, y es a lo que estoy. Dígame hoy con qué cantidad entra."`,
+    `"Jorge Alberto Yáñez Espinoza, buenas tardes. Soy Ubaldo, de Controla Mx, y llevo su cuenta con Banco Azteca ([número de cliente]).\n\nMi registro sigue marcando su cuenta como vencida, por [monto].\n\nSigo siendo el gestor asignado a su cuenta y hoy ando por su rumbo.\n\nNecesito su respuesta hoy: ¿de qué cantidad hablamos?"`,
     `"Le escribe Ubaldo, de Controla Mx, Rafael Contreras González: soy el gestor asignado a su cuenta con Banco Azteca ([número de cliente]).\n\nSu cuenta permanece vencida por [monto], correspondiente a [semanas] semanas.\n\nUsted lleva recorrida la mayor parte del plan; concluirlo conforme a lo pactado depende de regularizar lo pendiente.\n\nCubierto el adeudo, su cuenta deja de figurar en gestión y se terminan las notificaciones.\n\nDígame hoy qué cantidad puede cubrir y a qué hora lo encuentro."`,
     // Banda corta: la tanda la pide y no había ninguno de 3 párrafos.
     `"Jorge Alberto Yáñez Espinoza, soy Ubaldo de Controla Mx, gestor de su cuenta con Banco Azteca ([número de cliente]): su cuenta continúa sin regularizarse, [monto].\n\nNecesito su respuesta hoy con la cantidad que va a cubrir."`,
@@ -602,7 +602,7 @@ export const EJEMPLOS_FEWSHOT_IA = {
     // más seria de las tres, así que la puerta de salida es más estrecha
     // que en 'visita' — pero sigue existiendo: se pide una respuesta,
     // no se apila urgencia.
-    `"Rafael Contreras González, soy Ubaldo, de Controla Mx, el gestor de su cuenta con Banco Azteca ([número de cliente]).\n\nSu cuenta sigue sin regularizarse: [monto]. Lo he estado buscando porque esto todavía se resuelve directamente conmigo.\n\n¿Qué día lo vemos?"`,
+    `"Rafael Contreras González, soy Ubaldo, de Controla Mx, el gestor de su cuenta con Banco Azteca ([número de cliente]).\n\nSu cuenta sigue sin regularizarse: [monto]. Lo he estado buscando porque su cuenta la llevo yo y quiero ayudarle a darle salida.\n\n¿Qué día lo vemos?"`,
     `"Buen día, Jorge Alberto Yáñez Espinoza. Le escribe Ubaldo, de Controla Mx, de su cuenta con Banco Azteca ([número de cliente]).\n\nSu cuenta continúa vencida por [monto] y sigo sin poder localizarlo. Dígame hoy con qué cantidad entra y lo dejamos andando."`
   ]
 };
@@ -649,7 +649,7 @@ export const EJEMPLOS_FEWSHOT_LARGOS_IA = {
   seguimiento: [
     `"Buenas tardes señor Rafael, mi nombre es Ubaldo y soy el gestor de cobranza de Controla Mx que lleva su cuenta con Banco Azteca. Disculpe lo inoportuno de mi mensaje. Le escribo respecto a su pago de esta semana, que no me aparece registrado. Le aclaro que mi registro puede ir un día o dos atrasado, por eso prefiero preguntárselo a usted antes que darlo por hecho. ¿Ya lo realizó? Si ya quedó, me manda el comprobante y yo lo aplico de mi lado sin que usted tenga que hacer nada más. Y si todavía no, con gusto paso hoy a su domicilio a la hora que me diga. ¿Me haría el favor de confirmarme?"`,
     `"Buen día señorita Kenia Judith, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. Una disculpa por interrumpirle su día. El motivo de mi mensaje es saber si su pago de esta semana ya está hecho. Se lo pregunto porque no me figura, no porque dé por sentado que no lo hizo. Con un sí o un no me basta y no le quito más tiempo. Si resulta que aún no, no necesita reunir el total: usted pone la cantidad y yo paso a recogerla. Estoy a sus órdenes para cualquier aclaración, ¿me confirma?"`,
-    `"Buenos días señor Jorge Alberto, soy Ubaldo, gestor de cobranza de Controla Mx, encargado de su cuenta con Banco Azteca. Perdone que le tome el tiempo. Le escribo para preguntarle por su pago de esta semana, que no me aparece capturado todavía. Puede ser que ya lo haya hecho y que a mí no me haya bajado, pasa seguido. ¿Ya quedó? Si lo tiene, con la foto del comprobante lo dejo aclarado hoy mismo. Si aún no, dígame a qué hora paso y ahí lo vemos. Quedo pendiente de lo que me diga."`,
+    `"Buenos días señor Jorge Alberto, soy Ubaldo, gestor de cobranza de Controla Mx, asignado a su cuenta con Banco Azteca. Perdone que le tome el tiempo. Le escribo para preguntarle por su pago de esta semana, que no me aparece capturado todavía. Puede ser que ya lo haya hecho y que a mí no me haya bajado, pasa seguido. ¿Ya quedó? Si lo tiene, con la foto del comprobante lo dejo aclarado hoy mismo. Si aún no, dígame a qué hora paso y ahí lo vemos. Quedo pendiente de lo que me diga."`,
     `"Buenas tardes señorita Yesenia Marlen, mi nombre es Ubaldo, gestor de cobranza de Controla Mx para su cuenta con Banco Azteca. Disculpe que le escriba a esta hora. Es respecto a su pago de esta semana: no me consta si ya lo hizo, y prefiero preguntárselo directo. ¿Ya lo realizó? Si ya está, no tiene que hacer nada más que avisarme y yo lo verifico. Si no ha podido, aquí estoy para acomodarlo hoy con lo que usted pueda, sin trámite de por medio. ¿Sería tan amable de confirmarme?"`
   ],
   // ── v322 · VISITA VUELVE AL POOL LARGO ────────────────────────────
@@ -666,7 +666,7 @@ export const EJEMPLOS_FEWSHOT_LARGOS_IA = {
   visita: [
     `"Buenas tardes señorita Yesenia Marlen, mi nombre es Ubaldo y soy el gestor de cobranza de Controla Mx que lleva su cuenta con Banco Azteca. Disculpe lo inoportuno de mi mensaje, el motivo es respecto a su cuenta, que trae atraso, y hoy me corresponde andar por su sector. Le comento que no necesita reunir el total para que la visita le sirva: la cantidad la pone usted, según lo que le alcance hoy. ¿Tendría la disposición de un abono el día de hoy? Yo paso a su domicilio a la hora que usted me indique, y si prefiere que primero le explique cómo va su cuenta, con gusto se lo detallo por aquí mismo. ¿Me haría el favor de confirmarme?"`,
     `"Buen día señor Rafael, le escribe Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. Una disculpa por interrumpirle su día. Le escribo porque su cuenta continúa en atraso y prefiero tratarlo directo con usted antes que dejar pasar más semanas. Conmigo no empieza de cero: ya conozco su caso y sé cómo ha venido pagando. Lo que le pido hoy es un movimiento, del tamaño que usted pueda, no la totalidad. ¿Le sería posible que pase hoy a su domicilio? Cualquier información que necesite sobre su cuenta se la doy yo mismo, ¿sería tan amable de confirmarme la hora?"`,
-    `"Buenos días señor Jorge Alberto, soy Ubaldo, gestor de cobranza de Controla Mx, encargado de su cuenta con Banco Azteca. Perdone que le tome el tiempo. El motivo de mi mensaje es el atraso que registra su cuenta y que hoy traigo su colonia en ruta. Le anticipo que esto se resuelve más fácil de lo que parece: usted decide con cuánto empieza y yo paso a recogerlo, sin trámite ni firma de por medio. También le sirve para dejar de recibir la visita cada semana, que es molestia para los dos. ¿Podría hacer un abono hoy? Estoy a su disposición para lo que requiera saber, ¿me hace el favor de confirmarme?"`,
+    `"Buenos días señor Jorge Alberto, soy Ubaldo, gestor de cobranza de Controla Mx, asignado a su cuenta con Banco Azteca. Perdone que le tome el tiempo. El motivo de mi mensaje es el atraso que registra su cuenta y que hoy traigo su colonia en ruta. Le anticipo que esto se resuelve más fácil de lo que parece: usted decide con cuánto empieza y yo paso a recogerlo, sin trámite ni firma de por medio. También le sirve para dejar de recibir la visita cada semana, que es molestia para los dos. ¿Podría hacer un abono hoy? Estoy a su disposición para lo que requiera saber, ¿me hace el favor de confirmarme?"`,
     `"Buenas tardes señorita Kenia Judith, mi nombre es Ubaldo, gestor de cobranza de Controla Mx y llevo su cuenta con Banco Azteca. Disculpe la molestia de escribirle. Le comento el motivo: su cuenta trae atraso y hoy me corresponde su zona en ruta. Sé que no siempre se puede, por eso no le pido el total ni una fecha firmada; con que empiece hoy con lo que traiga, ya cambia. Yo me acomodo a su horario y paso a su domicilio. Si prefiere que antes le explique cómo va su cuenta y qué le queda por delante, con gusto se lo detallo aquí mismo. ¿Me haría el favor de confirmarme si hoy se puede?"`
   ],
   // ── TRATO PREVIO, BANDA LARGA (v328) ──────────────────────────────
@@ -683,13 +683,13 @@ export const EJEMPLOS_FEWSHOT_LARGOS_IA = {
     `"Buenas tardes señorita Yesenia Marlen, hoy me toca andar por su colonia y quise avisarle antes de pasar. Soy Ubaldo y llevo su cuenta con Banco Azteca por Controla Mx. No hace falta que me resuelva nada por aquí ni que reúna una cantidad en particular: usted decide con cuánto empieza y yo paso a recogerlo. Si hoy no le queda, dígame qué día sí y lo apunto para entonces. Cualquiera de las dos respuestas me sirve y ninguna la compromete a nada. ¿Le paso a ver hoy o lo dejamos para otro día?"`,
     `"Buen día señor Rafael, su cuenta se puede mover con lo que usted traiga y por eso le escribo directo. Soy Ubaldo, gestor de cobranza de Controla Mx a cargo de ese crédito con Banco Azteca ([número de cliente]). No necesita el total, no hay trámite y no tiene que desplazarse a ningún lado, porque paso yo. Lo que se abone queda aplicado el mismo día y se lo confirmo en el momento. Conmigo tampoco empieza de cero, ya conozco cómo ha venido llevando su crédito. Con que me diga una hora me organizo el resto del día alrededor de eso. ¿A qué hora lo encuentro hoy?"`,
     `"Buenos días señorita Kenia Judith, prefiero preguntárselo yo antes que dejar correr otra semana. Soy Ubaldo, gestor de cobranza de Controla Mx para su cuenta con Banco Azteca. Su crédito ya lleva buena parte cubierta y frenarlo ahora sería una lástima, cuando está más cerca de terminar que de empezar. Lo que le propongo es sencillo: usted pone la cantidad, del tamaño que le alcance, y yo me encargo de lo demás. Y si hoy no puede, con que me lo diga es suficiente y lo vemos cuando le acomode. ¿Le sale hacer algo hoy?"`,
-    `"Buenas tardes señor Jorge Alberto, le pongo la vía más fácil que tengo. Soy Ubaldo, gestor de cobranza de Controla Mx, encargado de su cuenta con Banco Azteca. Usted decide la cantidad, yo paso a su domicilio por ella y queda registrada el mismo día, sin que tenga que ir a ninguna sucursal ni hablar con nadie más. Eso además le quita la visita semanal, que es molestia para los dos. No le pido que se comprometa a nada por mensaje: con una hora o un día me basta para acomodarme. ¿Qué le queda mejor, hoy o mañana?"`
+    `"Buenas tardes señor Jorge Alberto, le pongo la vía más fácil que tengo. Soy Ubaldo, gestor de cobranza de Controla Mx, asignado a su cuenta con Banco Azteca. Usted decide la cantidad, yo paso a su domicilio por ella y queda registrada el mismo día, y usted no tiene que moverse de su casa. Eso además le quita la visita semanal, que es molestia para los dos. No le pido que se comprometa a nada por mensaje: con una hora o un día me basta para acomodarme. ¿Qué le queda mejor, hoy o mañana?"`
   ],
   previoMonto: [
     `"Buenas tardes señorita Yesenia Marlen, hoy me toca andar por su colonia y quise avisarle antes de pasar. Soy Ubaldo y llevo su cuenta con Banco Azteca por Controla Mx ([número de cliente]). Le paso el dato tal como lo tengo: su atraso va en [monto]. No tiene que resolverme nada por aquí ni reunir una cantidad en particular, usted decide con cuánto empieza y yo paso a recogerlo. Si hoy no le queda, dígame qué día sí y lo apunto. ¿Le paso a ver hoy?"`,
     `"Buen día señor Rafael, la cuenta se mueve con lo que usted traiga y por eso le escribo directo; soy Ubaldo, gestor de cobranza de Controla Mx a cargo de ese crédito con Banco Azteca. Mi registro marca [monto] de atraso a la fecha. Es sin trámite y sin que se desplace, porque paso yo. Lo que abone queda aplicado el mismo día y se lo confirmo en el momento. Conmigo tampoco empieza de cero, ya conozco cómo ha venido llevando su crédito. ¿A qué hora lo encuentro hoy?"`,
     `"Buenos días señorita Kenia Judith, prefiero preguntárselo yo antes que dejar correr otra semana. Soy Ubaldo, gestor de cobranza de Controla Mx para su cuenta con Banco Azteca. Para su información, el atraso registrado es de [monto]. Su crédito ya lleva buena parte cubierta y está más cerca de terminar que de empezar, así que frenarlo ahora sería una lástima. Lo que le propongo es sencillo: usted pone la cantidad y yo me encargo de lo demás. Y si hoy no puede, con que me lo diga es suficiente. ¿Le sale abonar hoy?"`,
-    `"Buenas tardes señor Jorge Alberto, le pongo la vía más fácil que hay; soy Ubaldo, gestor de cobranza de Controla Mx, encargado de su cuenta con Banco Azteca. Le informo cómo lo tengo registrado: su cuenta trae [monto] de atraso. Usted decide la cantidad, yo paso a su domicilio por ella y queda registrada el mismo día, sin sucursal y sin trámite. Eso además le quita la visita semanal, que es molestia para los dos. No le pido que se comprometa a nada por mensaje, con una hora me basta. ¿Qué le queda mejor, hoy o mañana?"`
+    `"Buenas tardes señor Jorge Alberto, le pongo la vía más fácil que hay; soy Ubaldo, gestor de cobranza de Controla Mx, asignado a su cuenta con Banco Azteca. Le informo cómo lo tengo registrado: su cuenta trae [monto] de atraso. Usted decide la cantidad, yo paso a su domicilio por ella y queda registrada el mismo día, sin que usted se mueva de su domicilio. Eso además le quita la visita semanal, que es molestia para los dos. No le pido que se comprometa a nada por mensaje, con una hora me basta. ¿Qué le queda mejor, hoy o mañana?"`
   ],
   // La banda larga de la premisa que NO afirma. Lo que estiran es la
   // salida y la facilidad de contestar; la pregunta sigue siendo una y
@@ -698,13 +698,13 @@ export const EJEMPLOS_FEWSHOT_LARGOS_IA = {
     `"Buenas tardes señorita Yesenia Marlen, le escribo para cerrar lo de hoy antes de organizar mi tarde. Soy Ubaldo y llevo su cuenta con Banco Azteca por Controla Mx. ¿Su pago de esta semana ya quedó hecho? Se lo pregunto porque no me figura todavía, y mi registro puede ir un día o dos atrasado, así que prefiero oírlo de usted. Si ya está, con que me avise lo verifico yo y no le quito más tiempo. Y si no ha podido, no necesita reunir el total: usted pone la cantidad y yo paso por ella. ¿Qué me dice?"`,
     `"Buen día señor Rafael, se lo pregunto directo para no darlo por hecho. Soy Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. ¿Ya realizó su pago? Puede ser que lo haya hecho y a mí no me haya bajado todavía, pasa seguido. Si lo tiene, con la foto del comprobante lo dejo aclarado hoy mismo y de mi lado. Si aún no, dígame a qué hora paso y ahí lo vemos, sin que tenga que ir a ningún lado. Quedo pendiente de lo que me diga."`,
     `"Buenos días señorita Kenia Judith, prefiero cerrarlo hoy y no dejarlo abierto otra semana. Soy Ubaldo, gestor de cobranza de Controla Mx para su cuenta con Banco Azteca. ¿Ya hizo su pago de esta semana o todavía le falta? Con un sí o un no me basta para organizar el resto del día. Si resulta que aún no, la cantidad la decide usted, del tamaño que le alcance, y yo me encargo de lo demás. Contestarme no la compromete a nada. ¿Cómo lo dejamos?"`,
-    `"Buenas tardes señor Jorge Alberto, antes de salir a su rumbo quiero confirmarlo con usted y no suponerlo. Soy Ubaldo, gestor de cobranza de Controla Mx, encargado de su cuenta con Banco Azteca. ¿Su pago ya quedó realizado? Si ya está, me avisa y lo verifico de mi lado sin que usted haga nada más. Y si no ha podido, con lo que traiga se mueve la cuenta y queda aplicado el mismo día. Yo me acomodo a la hora que me diga. ¿A qué hora lo encuentro?"`
+    `"Buenas tardes señor Jorge Alberto, antes de salir a su rumbo quiero confirmarlo con usted y no suponerlo. Soy Ubaldo, gestor de cobranza de Controla Mx, asignado a su cuenta con Banco Azteca. ¿Su pago ya quedó realizado? Si ya está, me avisa y lo verifico de mi lado sin que usted haga nada más. Y si no ha podido, con lo que traiga se mueve la cuenta y queda aplicado el mismo día. Yo me acomodo a la hora que me diga. ¿A qué hora lo encuentro?"`
   ],
   previoSegMonto: [
     `"Buenas tardes señorita Yesenia Marlen, le escribo para cerrar lo de hoy antes de organizar mi tarde. Soy Ubaldo y llevo su cuenta con Banco Azteca por Controla Mx. Le paso cómo lo tengo registrado: el atraso aparece en [monto] a la fecha. ¿Su pago ya quedó hecho? Se lo pregunto porque no me figura y mi registro puede ir un día atrasado. Si no ha podido, no necesita el total: usted pone la cantidad y yo paso por ella. ¿Qué me dice?"`,
     `"Buen día señor Rafael, se lo pregunto directo para no darlo por hecho; soy Ubaldo, gestor de cobranza de Controla Mx a cargo de su cuenta con Banco Azteca. Según lo que tengo, su atraso va en [monto]. ¿Ya realizó su pago? Puede ser que lo haya hecho y a mí no me haya bajado, pasa seguido. Si lo tiene, con la foto del comprobante lo dejo aclarado hoy mismo. Si aún no, dígame a qué hora paso y ahí lo vemos."`,
     `"Buenos días señorita Kenia Judith, prefiero cerrarlo hoy y no dejarlo abierto otra semana. Soy Ubaldo, gestor de cobranza de Controla Mx para su cuenta con Banco Azteca. Para su información, mi registro marca [monto] de atraso. ¿Ya hizo su pago de esta semana o todavía le falta? Con un sí o un no me organizo el resto del día. Y si aún no, la cantidad la decide usted y yo me encargo de lo demás. Contestarme no la compromete a nada."`,
-    `"Buenas tardes señor Jorge Alberto, antes de salir a su rumbo quiero confirmarlo con usted y no suponerlo. Soy Ubaldo, gestor de cobranza de Controla Mx, encargado de su cuenta con Banco Azteca. Le comento el dato tal como lo veo: el atraso registrado es de [monto]. ¿Su pago ya quedó realizado? Si ya está, me avisa y lo verifico de mi lado. Y si no ha podido, con lo que traiga se mueve y queda aplicado el mismo día. ¿A qué hora lo encuentro?"`
+    `"Buenas tardes señor Jorge Alberto, antes de salir a su rumbo quiero confirmarlo con usted y no suponerlo. Soy Ubaldo, gestor de cobranza de Controla Mx, asignado a su cuenta con Banco Azteca. Le comento el dato tal como lo veo: el atraso registrado es de [monto]. ¿Su pago ya quedó realizado? Si ya está, me avisa y lo verifico de mi lado. Y si no ha podido, con lo que traiga se mueve y queda aplicado el mismo día. ¿A qué hora lo encuentro?"`
   ],
   // pedir: dejarlos aquí sería texto inalcanzable, y ejemplos-alcanzables
   // lo avisa. Además los seis nombraban monto y pedían cantidad, las dos
@@ -718,7 +718,7 @@ export const EJEMPLOS_FEWSHOT_LARGOS_IA = {
   // 'ultima' se queda: la sirve el centro de envío por ETAPAS_IA, que no
   // pasa por el árbitro de situaciones y conserva sus bandas.
   ultima: [
-    `"Rafael Contreras González, le escribe Ubaldo, de Controla Mx, gestor asignado a su cuenta con Banco Azteca ([número de cliente]).\n\nSu cuenta continúa sin regularizarse: [semanas] semanas, [monto].\n\nSe lo planteo tal cual está, sin adornos y sin alarmarlo: es la situación de hoy.\n\nY se lo planteo porque todavía se puede resolver directamente conmigo.\n\nUsted lleva recorrida la mayor parte del plan; ese avance es lo que no conviene perder a estas alturas.\n\nNo hace falta el total: con un abono se detiene el crecimiento del adeudo.\n\nLo que aplique hoy queda registrado el mismo día y se lo confirmo.\n\nNecesito su respuesta el día de hoy: dígame con qué cantidad entra."`
+    `"Rafael Contreras González, le escribe Ubaldo, de Controla Mx, gestor asignado a su cuenta con Banco Azteca ([número de cliente]).\n\nSu cuenta continúa sin regularizarse: [semanas] semanas, [monto].\n\nSe lo planteo tal cual está, sin adornos y sin alarmarlo: es la situación de hoy.\n\nY se lo planteo porque su cuenta sigue asignada a mí, que soy a quien le toca ayudarle a resolverla.\n\nUsted lleva recorrida la mayor parte del plan; ese avance es lo que no conviene perder a estas alturas.\n\nNo hace falta el total: con un abono se detiene el crecimiento del adeudo.\n\nLo que aplique hoy queda registrado el mismo día y se lo confirmo.\n\nNecesito su respuesta el día de hoy: dígame con qué cantidad entra."`
   ]
 };
 
@@ -1017,7 +1017,15 @@ export const APERTURAS_ESTILO_IA = [
   'Abre con el saludo y su nombre en una frase de tres o cuatro palabras, y de ahí a la identificación en frase aparte.',
   'Abre saludando y, al presentarte, nombra antes tu papel —el gestor que lleva esa cuenta— que tu propio nombre.',
   'Abre con el saludo y su nombre, redactado a tu manera y no con la fórmula de ayer; la identificación cae inmediatamente después.',
-  'Abre saludando por el momento del día y di de dónde escribes en esa misma frase; tu nombre va justo detrás.'
+  'Abre saludando por el momento del día y di de dónde escribes en esa misma frase; tu nombre va justo detrás.',
+  // v349: cuatro más. La bolsa llevaba siete y era la que más se nota,
+  // porque es lo primero que el cliente lee. Las cuatro nuevas siguen la
+  // misma regla que las siete: abren saludando y lo que rota es dónde
+  // cae la identificación y de qué se cuelga.
+  'Abre con el saludo y su nombre, y en la identificación di antes que su cuenta la tienes asignada tú que tu propio nombre.',
+  'Abre saludando por el momento del día con su nombre, y en la frase siguiente identifícate empezando por el nombre a secas y cerrando con de dónde escribes.',
+  'Abre con el saludo y su nombre, y que la identificación venga en la frase siguiente pero repartida en dos tiempos: quién eres primero, de qué cuenta después, separados por una coma y sin punto.',
+  'Abre saludando con su nombre e identifícate a continuación diciendo desde cuándo llevas su cuenta, si eso se desprende de los datos; si no, preséntate a secas.'
 ];
 
 // ── EL ESTILO DE CIERRE DA LA FORMA, NO UNA PETICIÓN MÁS ─────────────
@@ -1043,7 +1051,19 @@ export const CIERRES_ESTILO_IA = [
   // cierre, sin dictar la frase.
   'formula el cierre como un mini-sí de una sola palabra de respuesta, justo después de plantear el paso concreto; sin suavizantes ni fórmulas de cortesía.',
   'formula el cierre apoyándote en su día de pago para situar lo que pides, si viene en los datos.',
-  'formula el cierre en una sola frase corta y directa, sin suavizantes.'
+  'formula el cierre en una sola frase corta y directa, sin suavizantes.',
+  // ── v349: CINCO MÁS, Y CUATRO SON DEL LADO CÁLIDO ──────────────────
+  // Las seis de arriba describen bien la FORMA pero todas la describen
+  // seca: pregunta directa, sin preámbulo, sin suavizantes. Con el pool
+  // de peticiones ya reescrito hacia el enmarque de ayuda, un cierre que
+  // solo sabe salir seco le quita al último renglón justo lo que se le
+  // acaba de poner. Siguen sin añadir un dato que reclamar: describen
+  // cómo se formula lo que ya se pidió, no piden otra cosa.
+  'formula el cierre poniéndote tú del lado del cliente al preguntar: lo que pides es para poder ayudarle, y eso se nota en la frase sin que haga falta decirlo.',
+  'formula el cierre dejando explícito que una respuesta negativa también te sirve, para que contestar no le cueste nada.',
+  'formula el cierre como pregunta corta precedida de media frase que le quite peso a contestar.',
+  'formula el cierre ofreciéndote tú a acomodarte a lo que él diga, y que la pregunta salga de ahí.',
+  'formula el cierre nombrando primero lo que tú haces de tu lado y terminando con lo que necesitas de él.'
 ];
 
 export const APERTURAS_ESTILO_NEG = [
@@ -1079,14 +1099,43 @@ export const APERTURAS_ESTILO_PREVIO = [
   'Abre con el saludo y su nombre y sigue, sin punto de por medio, con el punto en que está esto entre ustedes; quién eres y de qué cuenta cae inmediatamente después, antes de cualquier dato.',
   'Abre con el saludo y su nombre pegados a lo que hoy le facilita el paso, de forma que la primera frase ya diga a qué vas; la identificación cierra esa misma frase.',
   'Abre con el saludo y su nombre seguidos del motivo de hoy en pocas palabras, y pon la identificación completa justo detrás, sin dedicarle una frase entera.',
-  'Abre saludando y entra de inmediato por lo que quedó pendiente de resolver, con la identificación colgada de esa frase; nada de dedicar la apertura a presentarte.'
+  'Abre saludando y entra de inmediato por lo que quedó pendiente de resolver, con la identificación colgada de esa frase; nada de dedicar la apertura a presentarte.',
+  // ── v349: CINCO MÁS, PORQUE AHORA ESTA BOLSA SÍ SALE ───────────────
+  // Nacieron cinco en la v330 y hasta hoy no se habían usado casi nunca:
+  // `hayTratoPrevio` dependía de una nota escrita a mano. Desde v349 la
+  // rama entra sorteada cada vez que hay memoria de mensajes anteriores,
+  // o sea a diario. Cinco aperturas para una persona a la que se le
+  // escribe todos los días es una rotación de semana.
+  //
+  // Las cinco nuevas respetan las dos reglas del bloque: la
+  // identificación va en todas y va antes de pedir nada, y ninguna trae
+  // frase escrita —solo el movimiento— porque una frase redactada dentro
+  // de la instrucción sale copiada palabra por palabra.
+  // OJO AL REDACTAR AQUÍ: invariantes.mjs cuenta las órdenes que ponen
+  // la presentación DELANTE del asunto buscando cuatro giros literales,
+  // y uno es «de ahí a la identificación». Esta entrada lo llevaba y
+  // hacía saltar el control aunque el movimiento que describe sea el
+  // contrario. En este pool esos cuatro giros no se usan, ni siquiera
+  // para decir lo correcto: el detector no puede leer la intención.
+  'Abre saludando con su nombre y sigue con que hoy vuelves a traer su rumbo; quién eres y de qué cuenta se cuelgan de esa misma frase.',
+  'Abre por lo que hoy te trae a escribirle, con su nombre dentro de la frase y no encabezándola; quién eres y de qué cuenta van justo detrás.',
+  'Abre con el saludo y su nombre y sigue reconociendo que le has venido escribiendo, sin reprochárselo ni contar cuántas veces; la identificación se cuelga de esa frase.',
+  'Abre con el saludo y su nombre y entra por lo que hoy sí puedes hacer por su cuenta, con la identificación colgada de la misma frase.',
+  'Abre con el saludo y su nombre seguidos de que su cuenta la sigues llevando tú, y que eso mismo sirva de identificación sin dedicarle frase aparte.'
 ];
 
 export const CIERRES_ESTILO_NEG = [
   'formula el cierre como dos caminos a elegir, en tono de invitación.',
   'formula el cierre como pregunta abierta y suave, sobre lo que sí le sale hoy.',
   'formula el cierre proponiendo tú el siguiente paso mínimo y pidiendo solo su "va".',
-  'formula el cierre corto, de una frase, cálido y sin presión.'
+  'formula el cierre corto, de una frase, cálido y sin presión.',
+  // v349: cuatro más. Cuatro cierres para la pantalla de negociación,
+  // que es donde más veces seguidas se le escribe a la misma persona en
+  // el mismo día, era la bolsa más chica del archivo.
+  'formula el cierre reconociendo en media frase lo que él acaba de poner de su parte, y pregunta desde ahí.',
+  'formula el cierre dejando la puerta abierta a que él proponga otra cosa, sin retirar lo que pides.',
+  'formula el cierre en dos tiempos cortos: lo que tú haces de tu lado, y la pregunta.',
+  'formula el cierre como una pregunta que se pueda contestar con una palabra, sin que parezca un requisito.'
 ];
 
 export function estiloAleatorioIA(pool){ return pool[Math.floor(Math.random()*pool.length)]; }
@@ -1716,7 +1765,7 @@ export const ESQUELETOS_DOC_V2_IA = [
 
 export const ESQUELETOS_DOC_LARGOS_V2_IA = [
   'encabezado → constatación del adeudo y desde cuándo → desglose de a qué corresponde (parcialidades, periodo) → lo que sigue corriendo mientras no se resuelva → lo que el cliente recupera al regularizar → la vía concreta que existe para hacerlo → que no requiere cubrir la totalidad para empezar → ofrecimiento de contacto y petición de respuesta hoy → firma',
-  'encabezado → constatación del adeudo → a qué parcialidades corresponde y desde cuándo → la vía concreta para resolverlo sin acudir a sucursal → que el abono queda registrado el mismo día → lo que gana al ponerse al corriente → una sola consecuencia, dicha sin dramatizar → petición de respuesta hoy con importe → firma',
+  'encabezado → constatación del adeudo → a qué parcialidades corresponde y desde cuándo → quién tiene asignada la cuenta y queda a sus órdenes para atenderla → que el abono queda registrado el mismo día → lo que gana al ponerse al corriente → una sola consecuencia, dicha sin dramatizar → petición de respuesta hoy con importe → firma',
   'encabezado → constatación del adeudo anclada a su día de pago → el estado del plan y lo que ya lleva cubierto → lo que resta y en qué condición está → lo que recupera al regularizar → que la cantidad la determina él conforme a su posibilidad → ofrecimiento de contacto → petición de respuesta hoy → firma'
 ];
 
@@ -2024,6 +2073,21 @@ const VOZ_ORDENES_CORTA_IA = `- PONTE A SUS ÓRDENES antes de cerrar, en una fra
 // coincide con lo que ordena el bloque de silencio: que lo último que
 // quede en pantalla sea lo que se le pide, no una cortesía.
 const VOZ_PREVIO_APERTURA_IA = `- NADA DE DISCULPARTE POR ESCRIBIRLE. Esa disculpa es de quien llega por primera vez, y a esta persona ya le escribiste: repetirla le confirma que está recibiendo lo mismo de siempre. El sitio de la apertura lo ocupa aquello por lo que entras HOY, dicho en la misma frase del saludo. Sigue prohibido anunciar intenciones — "no busco presionarle", "sé que es molesto", "mi intención no es incomodarle" —: eso es hablar de uno mismo.`;
+// ── CADA CUÁNTO ENTRA LA VOZ DE TRATO PREVIO (v349) ──────────────────
+// Solo se consulta cuando la memoria PRUEBA que ya se le escribió antes
+// (ver `hayTratoPrevio`). Con nota explícita del gestor no interviene:
+// la nota es un hecho y manda entera.
+//
+// 0.5 y no 1 a propósito. La disculpa por interrumpir y el ponerse a sus
+// órdenes son el registro que Angel quiere conservar; el problema nunca
+// fue que existieran, sino que salían en el 100% de los mensajes. A la
+// mitad, el mismo cliente recibe unos días una apertura y otros la otra.
+//
+// Es la única palanca que hay que mover si el reparto queda mal: subirla
+// da más mensajes que entran directo al asunto, bajarla más mensajes de
+// presentación. No hace falta tocar ningún pool para ajustar esto.
+export const PROB_VOZ_PREVIO_IA = 0.5;
+
 const VOZ_PREVIO_CIERRE_IA = `- NO CIERRES PONIÉNDOTE A SUS ÓRDENES. Esa frase pertenece al mensaje con que uno se presenta, y éste no lo es: aquí ocupa el sitio de lo único que tiene que quedarle al final, que es lo que le pides. El mensaje termina en la petición.`;
 
 export const VOZ_GESTOR_IA = `[VOZ] Escribes como el gestor que administra esta cuenta y que va a volver a tratar con esta persona: profesional y cercano a la vez. No como un banco anónimo, no como un abogado, y tampoco como un conocido de la calle.
@@ -3089,7 +3153,36 @@ export function construirSystemPromptV2IA(ctx){
   // presentación. Lo que decide el envoltorio es si hubo trato antes;
   // lo que el silencio decide es el trato ADICIONAL de quien no
   // contesta. Son dos preguntas y ahora son dos banderas.
-  const hayTratoPrevio = notaDiceTratoPrevioIA(bloqueContexto);
+  // ── LA RAMA QUE NUNCA SE ENCENDÍA (v349) ──────────────────────────
+  // `hayTratoPrevio` salía SOLO de la nota que el gestor escribe a mano.
+  // Angel le escribe a la misma gente todos los días y casi nunca anota
+  // nada, así que la rama de trato previo —pool propio de aperturas, sin
+  // disculpa por interrumpir, cierre que termina en la petición— llevaba
+  // meses muerta: TODOS los mensajes salían con el envoltorio de quien
+  // se presenta por primera vez.
+  //
+  // Se ve en tres mensajes seguidos del 8-sep a la misma clienta: los
+  // tres abrieron disculpándose por interrumpirle el día y los tres
+  // cerraron con «quedo a sus órdenes». No era el pool agotado —siete
+  // aperturas dan para más—: era la mitad del motor apagada.
+  //
+  // `primerContacto` (arriba, de bloqueMisMensajes) ya sabe la verdad:
+  // es la memoria de los últimos cuatro mensajes REALES a este cliente.
+  // Se declara 23 líneas más arriba y no alimentaba la voz.
+  //
+  // NO SE ENCIENDE AL 100% A PROPÓSITO. La disculpa y el ponerse a sus
+  // órdenes son registro que Angel quiere conservar; lo que sobra es que
+  // salgan SIEMPRE. Sorteado, unos días entra por una apertura y otros
+  // por la otra, y las bolsas visibles pasan de 7 a 12.
+  //
+  // La nota sigue mandando por encima del sorteo: si el gestor escribió
+  // que ya habló con el cliente, eso es un hecho, no una probabilidad.
+  //
+  // Y falla hacia el lado caro igual que antes: si la memoria no llega
+  // —cliente recién importado, claves que no casan—, `primerContacto` es
+  // true, el sorteo ni se consulta y sale la identificación completa.
+  const hayTratoPrevio = notaDiceTratoPrevioIA(bloqueContexto)
+                      || (!primerContacto && Math.random() < PROB_VOZ_PREVIO_IA);
 
   // ── POR QUÉ ESTE PROMPT TIENE RANGOS ──────────────────────────────
   // El anterior no estaba mal escrito: estaba PLANO. Unas treinta
@@ -3418,11 +3511,12 @@ ${sinCuenta
   : '- El número de cliente entre paréntesis, una sola vez, en la primera frase del cuerpo.'}`
     : sinCuenta
     ? `${REGLA_NOMBRE}
-- Preséntate${nombreGestor ? ` como "${nombreGestor}"` : ' como su gestor'} de Controla Mx, encargado de su cuenta con Banco Azteca.
+- Preséntate${nombreGestor ? ` como "${nombreGestor}"` : ' como su gestor'} de Controla Mx, asignado a su cuenta con Banco Azteca.
 - NO tienes su número de cliente y NO debes inventarlo, deducirlo ni pedirlo entre paréntesis: preséntate sin él.`
     : `${REGLA_NOMBRE}
 - Ojo con la identificación: al terminar de leer la apertura, el cliente tiene que saber tres cosas — que quien escribe es ${nombreGestor || 'su gestor'}, que es de Controla Mx, y que la cuenta es de Banco Azteca. Va en TODOS los mensajes, sin excepción, y va ANTES de pedir nada.
-- No repitas la presentación de ayer palabra por palabra: esta persona te lee cada semana.
+- TE PRESENTAS COMO EL GESTOR ASIGNADO A SU CUENTA, no como una vía para resolver el adeudo. La diferencia importa: lo primero dice que hay una persona concreta a cargo y disponible; lo segundo suena a atajo, y a atajo se le desconfía. PROHIBIDO por tanto plantear el mensaje como que el asunto "se resuelve directamente contigo", "sin pasar por nadie más", "sin trámites con nadie", "sin acudir a sucursal ni ventanilla" o cualquier variante que ponga el acento en saltarse un canal. Lo que se dice es que su cuenta la lleva usted y que hoy está disponible para ella.
+- No repitas la presentación de ayer palabra por palabra: esta persona te lee cada semana. La fórmula con que dices que llevas su cuenta cámbiala en cada mensaje.
 ${primerContacto
   // ── EL NÚMERO DE CUENTA DEJA DE REPETIRSE ────────────────────────
   // Iba en los 4 de cada 4 mensajes. Medido sobre el ejemplo más corto
@@ -3888,7 +3982,7 @@ ${bloqueArgumentos}
 ${bloqueFewShot}
 
 [REGLAS DE FORMATO]
-- Abre saludando al cliente por su nombre y preséntate${nombreGestor ? ` como "${nombreGestor}"` : ' como su gestor'} de Controla Mx, encargado de su cuenta con Banco Azteca. El saludo y la presentación van SIEMPRE primero, antes del atraso, el monto o cualquier dato del crédito.
+- Abre saludando al cliente por su nombre y preséntate${nombreGestor ? ` como "${nombreGestor}"` : ' como su gestor'} de Controla Mx, asignado a su cuenta con Banco Azteca. El saludo y la presentación van SIEMPRE primero, antes del atraso, el monto o cualquier dato del crédito.
 - Menciona de forma natural que es sobre su crédito con Banco Azteca.
 - Número de cliente entre paréntesis, una sola vez, cerca del inicio (ej: "seguimiento a su cuenta (número de cliente)").
 ${FIRMA_EN_CHAT
@@ -4586,49 +4680,78 @@ export const BENEFICIOS_IA = [
     'Materia: el interés corre sobre el saldo. Ángulo — el abono trabaja dos veces. Una frase tuya; sin fórmula, sin porcentajes.',
     'Materia: el interés corre sobre el saldo. Ángulo — menos saldo, menos carga. Dilo corto y con tus palabras.',
     'Materia: el interés corre sobre el saldo. Ángulo — no hace falta el completo para que empiece a bajar. Redáctalo tú.',
-    'Materia: el interés corre sobre el saldo. Ángulo — hoy y no el lunes, porque el cálculo va sobre el saldo de hoy.'
+    'Materia: el interés corre sobre el saldo. Ángulo — hoy y no el lunes, porque el cálculo va sobre el saldo de hoy.',
+    'Materia: el interés corre sobre el saldo. Ángulo — lo que abone deja de generar carga desde ese momento. Una frase, sin porcentajes.',
+    'Materia: el interés corre sobre el saldo. Ángulo — el saldo es la base, y esa base la mueve él. Tus palabras; nada de fórmula.'
   ]},
   {v:'fin_gestiones', mov:[
     'Materia: al resolverse se cierra el seguimiento. Ángulo — se acaban los avisos. Una frase tuya.',
     'Materia: al resolverse se cierra el seguimiento. Ángulo — la tranquilidad de no estar pendiente. Sin adornarlo.',
     'Materia: al resolverse se cierra el seguimiento. Ángulo — se lo quita de la cabeza cada semana. Tus palabras.',
-    'Materia: al resolverse se cierra el seguimiento. Ángulo — sale de la lista. Dilo seco.'
+    'Materia: al resolverse se cierra el seguimiento. Ángulo — sale de la lista. Dilo seco.',
+    'Materia: al resolverse se cierra el seguimiento. Ángulo — dejas de buscarlo y él deja de esperarte. En corto.',
+    'Materia: al resolverse se cierra el seguimiento. Ángulo — su cuenta vuelve a andar sola, sin nadie encima. Redáctalo tú.'
   ]},
   {v:'historial', mov:[
     'Materia: el historial crediticio. Ángulo — se conserva sano para el siguiente crédito. Redáctalo tú.',
     'Materia: el historial crediticio. Ángulo — es suyo y lo acompaña. Sin sermón.',
     'Materia: el historial crediticio. Ángulo — un activo que hoy protege, nunca un castigo. En corto.',
-    'Materia: el historial crediticio. Ángulo — sigue siendo sujeto de crédito en la institución. Una frase.'
+    'Materia: el historial crediticio. Ángulo — sigue siendo sujeto de crédito en la institución. Una frase.',
+    'Materia: el historial crediticio. Ángulo — el que le abre la puerta el día que necesite otro crédito. Sin sermón.',
+    'Materia: el historial crediticio. Ángulo — se construye con lo que hace hoy, no con lo que promete. Una frase tuya.'
   ]},
   {v:'no_acumular', mov:[
     'Materia: la semana que viene llega igual. Ángulo — hoy evita que se junten dos. Sin dramatizar y sin anunciar consecuencias.',
     'Materia: la semana que viene llega igual. Ángulo — manejable hoy, el doble juntas. Dilo seco, sin advertir nada.',
     'Materia: la semana que viene llega igual. Ángulo — que no se le venga encima de golpe. Tus palabras, sin alarma.',
-    'Materia: la semana que viene llega igual. Ángulo — emparejar ahora cuesta menos esfuerzo. Una frase.'
+    'Materia: la semana que viene llega igual. Ángulo — emparejar ahora cuesta menos esfuerzo. Una frase.',
+    'Materia: la semana que viene llega igual. Ángulo — llegar a ella con esto ya movido. Sin alarma y sin contar semanas.',
+    'Materia: la semana que viene llega igual. Ángulo — el calendario no espera, y por eso conviene hoy. Dilo sereno.'
   ]},
   {v:'avance', mov:[
     'Materia: lo que ya lleva pagado del plan. Ángulo — ese avance es suyo. Sin números de pagos ni montos.',
     'Materia: lo que ya lleva pagado del plan. Ángulo — le falta menos de lo hecho. Sin cifras.',
     'Materia: lo que ya lleva pagado del plan. Ángulo — las semanas que sí cumplió. Sin reproche y sin cifras.',
-    'Materia: lo que ya lleva pagado del plan. Ángulo — más cerca del final que del principio. Sin cifras.'
+    'Materia: lo que ya lleva pagado del plan. Ángulo — más cerca del final que del principio. Sin cifras.',
+    'Materia: lo que ya lleva pagado del plan. Ángulo — ese esfuerzo ya está hecho y no conviene desaprovecharlo. Sin cifras ni reproche.',
+    'Materia: lo que ya lleva pagado del plan. Ángulo — el tramo difícil quedó atrás. Una frase tuya, sin números.'
   ]},
   {v:'registro_inmediato', mov:[
     'Materia: el abono se registra el mismo día. Ángulo — constancia inmediata. Una frase tuya.',
     'Materia: el abono se registra el mismo día. Ángulo — tú capturas y confirmas, no queda en el aire. En corto.',
     'Materia: el abono se registra el mismo día. Ángulo — pagar y quedar tranquilo de que quedó. Tus palabras.',
-    'Materia: el abono se registra el mismo día. Ángulo — con el comprobante no lo vuelve a explicar. Una frase.'
+    'Materia: el abono se registra el mismo día. Ángulo — con el comprobante no lo vuelve a explicar. Una frase.',
+    'Materia: el abono se registra el mismo día. Ángulo — de eso te encargas tú, no le queda pendiente ningún trámite. En corto.',
+    'Materia: el abono se registra el mismo día. Ángulo — al momento sabe que quedó aplicado. Tus palabras.'
   ]},
-  {v:'trato_directo', mov:[
-    'Materia: lo resuelve contigo. Ángulo — sin trámites, ventanillas ni contarle el caso a nadie más. Redáctalo tú.',
-    'Materia: lo resuelve contigo. Ángulo — una persona concreta lleva su cuenta. Una frase.',
-    'Materia: lo resuelve contigo. Ángulo — tú llegas, él no se mueve. Sin adornarlo.',
-    'Materia: lo resuelve contigo. Ángulo — el mismo gestor esta semana y la que entra. En corto.'
+  // ── ERA 'trato_directo' Y VENDÍA UN ATAJO (v349) ────────────────────
+  // Las cuatro entradas decían «lo resuelve contigo» y la primera lo
+  // remataba con «sin trámites, ventanillas ni contarle el caso a nadie
+  // más». Eso sale del prompt convertido en «se resuelve directamente
+  // conmigo», que es exactamente lo que Angel no quiere decir: le pone
+  // el acento a saltarse un canal, y un atajo levanta sospecha en vez de
+  // bajarla. Salió literal en el mensaje del 8-sep: «de manera directa y
+  // sin trámites complicados con nadie más».
+  //
+  // El eje se mueve del CANAL a la ASIGNACIÓN: su cuenta tiene un gestor
+  // con nombre, ese gestor es él, y hoy está disponible para ella. Dice
+  // lo mismo de bueno —no tiene que ir a ningún lado— sin prometer que
+  // se brinca un procedimiento.
+  {v:'gestor_asignado', mov:[
+    'Materia: su cuenta tiene un gestor asignado y hoy eres tú. Ángulo — hay una persona concreta a cargo, con nombre. Una frase tuya.',
+    'Materia: su cuenta tiene un gestor asignado y hoy eres tú. Ángulo — hoy traes su zona, por eso estás disponible para ella. Sin adornarlo.',
+    'Materia: acompañarla mientras la cuenta esté a tu cargo. Ángulo — estás para ayudarle a resolverla, no nada más para cobrarle. En corto.',
+    'Materia: eres el mismo gestor esta semana y la que entra. Ángulo — no tiene que volver a explicar su caso desde el principio. Redáctalo tú.',
+    'Materia: tú llegas hasta su domicilio. Ángulo — ella no se mueve ni pierde el día. Una frase.',
+    'Materia: las dudas de su cuenta se las contestas tú mismo. Ángulo — tiene a quién preguntarle y sabe su nombre. Tus palabras.'
   ]},
   {v:'a_su_medida', mov:[
     'Materia: la cantidad la pone él. Ángulo — que entre con la que sí pueda hoy. PROHIBIDO bajar la vara de la CIFRA: se baja la del trámite, nunca la del monto.',
     'Materia: la cantidad la pone él. Ángulo — no hay mínimo que lo descalifique. Una frase tuya.',
     'Materia: la hora de la visita se acomoda a él. Ángulo — sin condiciones adicionales. En corto.',
-    'Materia: la cantidad la pone él. Ángulo — el tamaño lo decide él; lo tuyo es que sea hoy.'
+    'Materia: la cantidad la pone él. Ángulo — el tamaño lo decide él; lo tuyo es que sea hoy.',
+    'Materia: la cantidad la pone él. Ángulo — entra con lo que traiga y sin justificar por qué es esa. Una frase.',
+    'Materia: la hora de la visita se acomoda a él. Ángulo — tú te ajustas a su día, no al revés. Redáctalo tú.'
   ]},
   // Solo con oferta capturada del PAX. Sin ella no hay nada que venza y
   // mencionarlo sería inventar un plazo.
@@ -4714,7 +4837,38 @@ export function obtenerBeneficiosIA(cuantos, gastados, datos){
 // último renglón, que es justo lo que el filtro CEDE de
 // obtenerPeticionIA existe para evitar. Van escritas con las palabras
 // que ese filtro reconoce.
+// ── EL ABONO ERA MINORÍA EN SU PROPIA BOLSA (v349) ───────────────────
+// De las doce entradas, OCHO pedían logística —hora, día, lugar,
+// confirmación de que va a estar— y solo cuatro preguntaban por el abono.
+// 4 de 12 es una de cada tres, y eso es exactamente lo que se midió en
+// tres mensajes seguidos del 8-sep a la misma clienta: uno preguntó por
+// el abono y los otros dos cerraron pidiendo hora. No fallaba el modelo:
+// fallaba el reparto de la bolsa.
+//
+// Ahora son veinte y doce llevan el abono de hoy como eje. La logística
+// se queda entera —las ocho de siempre, sin tocar una coma— porque
+// sigue siendo verdad que un cliente que contesta una hora se cobra, y
+// uno que no contesta nada, no.
+//
+// Y CAMBIA EL ENMARQUE, que era la otra mitad de la queja. Las cuatro
+// viejas pedían el abono correctamente y en seco: preguntaban si le sale
+// y ahí terminaban. Las nuevas piden lo mismo poniendo al gestor del
+// lado del cliente — si está en su capacidad, que se lo comente para
+// poder apoyarle. Misma pregunta y misma exigencia de HOY; lo que cambia
+// es de qué lado parece estar quien la hace.
+//
+// LO DE ESCALAR A OTRA INSTANCIA VA EN DOS DE VEINTE, a propósito. Es
+// una consecuencia real y por eso se puede decir, pero repetida cada
+// semana se gasta y pasa de aviso a muletilla. Van sin dramatizar y sin
+// plazo inventado, que es lo que la separa de una amenaza vacía.
+//
+// SIGUEN PIDIENDO UNA SOLA COSA. Ninguna apila cantidad + hora + medio:
+// ese era el interrogatorio de tres preguntas que la v317 vino a quitar.
+// Y NINGUNA PIDE CIFRA: la cifra la pone el PAX, no el chat. Las doce
+// nuevas están escritas con verbos que el filtro CEDE reconoce, para
+// que salgan de la bolsa solas cuando hay un monto autorizado encima.
 export const PETICIONES_IA = [
+  // ── Logística (8) ──────────────────────────────────────
   'Pide una hora aproximada a la que lo encuentras hoy en su domicilio.',
   'Pide \u00fanicamente que te confirme si hoy se puede; un s\u00ed o un no te sirve igual.',
   'Pide que te confirme que va a estar, y cierra diciendo que t\u00fa pasas.',
@@ -4723,10 +4877,19 @@ export const PETICIONES_IA = [
   'Pide la hora, dando por hecho que lo del pago lo resuelven cuando pases.',
   'Pide que te avise si prefiere que pases m\u00e1s tarde.',
   'Pide que te diga d\u00f3nde lo encuentras, si hoy no va a estar en su domicilio.',
+  // ── El abono de hoy (12) ───────────────────────────────
   'Preg\u00fantale si hoy le sale hacer un abono, para pasar a recogerlo. Un s\u00ed o un no te basta: NO le pidas cantidad.',
   'Preg\u00fantale si puede abonar hoy algo a su cuenta y, si s\u00ed, a qu\u00e9 hora pasas. Sin pedirle cifra.',
   'Pide que te confirme si le sale algo hoy; con eso organizas por d\u00f3nde pasar. Nada de cantidades.',
-  'Preg\u00fantale si hoy puede abonar, y d\u00e9jale claro que si no le sale hoy tambi\u00e9n quieres saberlo.'
+  'Preg\u00fantale si hoy puede abonar, y d\u00e9jale claro que si no le sale hoy tambi\u00e9n quieres saberlo.',
+  'Preg\u00fantale si hoy est\u00e1 en su capacidad de hacer un abono, y que te lo comente para que t\u00fa puedas apoyarle con su cuenta desde tu lado. Un s\u00ed o un no te basta; sin cantidades.',
+  'P\u00eddele que te comente si hoy le sale abonar, presentado como lo que te permite atender t\u00fa mismo su cuenta esta semana. Sin pedirle cifra.',
+  'Preg\u00fantale si dentro de sus posibilidades cabe un abono hoy, ofreci\u00e9ndote a acomodarte t\u00fa a lo que ella pueda. Nada de cifras.',
+  'Preg\u00fantale si est\u00e1 en su capacidad de abonar hoy, y que si la respuesta es no tambi\u00e9n te lo diga, para ver por d\u00f3nde le ayudas. Sin cantidades.',
+  'Preg\u00fantale si hoy puede abonar aunque sea una parte, y ofr\u00e9cele que del registro te encargas t\u00fa el mismo d\u00eda. Sin decirle cu\u00e1nto.',
+  'P\u00eddele que te avise si hoy le sale un abono, dejando claro que est\u00e1s para ayudarle a darle salida y no nada m\u00e1s para cobrarle. Sin cifras.',
+  'Preg\u00fantale si hoy le alcanza para un abono, y que con el movimiento hecho la cuenta la sigues atendiendo t\u00fa, sin que tenga que escalar a otra instancia. Una sola menci\u00f3n, sin dramatizar y sin cifras.',
+  'P\u00eddele que te comente si le sale un abono hoy, y h\u00e1zle ver que con eso puedes sostenerla t\u00fa sin que su cuenta pase a otro departamento. Dicho una vez, sin amenaza, sin plazo y sin cantidades.'
 ];
 
 // Cuando la situación no permite exigir el pago —porque no consta el
@@ -4775,7 +4938,17 @@ export function obtenerPeticionIA(soloRespuesta, esDocumento, hayOferta){
     // hoy?»— también ceden cuando hay cifra autorizada, aunque no
     // nombren ninguna: preguntar si le sale ALGO reabre lo que el PAX ya
     // cerró. Se reconocen por su verbo, no por la palabra "cantidad".
-    const CEDE = /con qu[eé] cantidad|qu[eé] cantidad|la cantidad la determina|no se requiere cubrir|cu[aá]nto puede|cifra, aunque sea aproximada|el importe correspondiente|le sale (?:hacer un abono|algo)|puede abonar/i;
+    // v349: las doce peticiones nuevas del eje abono ceden igual, y seis
+    // de ellas no usaban ninguno de los verbos que este filtro conocía
+    // —«está en su capacidad», «le alcanza para un abono», «cabe un
+    // abono», «le sale abonar»—, así que habrían pasado el filtro y
+    // abierto una segunda negociación en el último renglón. Se añaden por
+    // su verbo, que es como se reconocen las demás.
+    //
+    // También entra 'la cantidad que aplicar', del pool de documento: esa
+    // entrada deja el importe a criterio del cliente y no casaba con
+    // 'qué cantidad' porque el orden de las palabras es el contrario.
+    const CEDE = /con qu[eé] cantidad|qu[eé] cantidad|la cantidad (?:la determina|que aplicar)|no se requiere cubrir|cu[aá]nto puede|cifra, aunque sea aproximada|el importe correspondiente|le sale (?:hacer un abono|un abono|abonar|algo)|puede abonar|est[aá] en su capacidad|le alcanza para un abono|cabe un abono/i;
     const libres = pool.filter(x => !CEDE.test(String(x)));
     if(libres.length) return libres[Math.floor(Math.random()*libres.length)];
   }

@@ -1995,6 +1995,20 @@ jobs:
           # dismissAllowingStateLoss(), que es lo que usa el resto del
           # proyecto.
           python3 herramientas/cierre-diferido.py
+          # La doce. La hoja de login la abren DOS caminos de
+          # index.html, y el oyente de 'loginExitoso' vivia solo en uno
+          # de ellos, ~700 lineas por DEBAJO del await de nivel superior
+          # que el OTRO camino mantiene pausado. Ahi no esta "mas
+          # abajo": esta SIN EXISTIR. notifyListeners no encontraba a
+          # nadie —Kotlin lo anota SIN_OYENTE y saca la franja "La
+          # sesion no se pudo entregar a la app"— y la bandera que
+          # retiene a Hoy tampoco se ponia, asi que los 4,45 s del
+          # revelado corrian DEBAJO de Hoy. Compilaba limpio y ningun
+          # validador lo veia: el codigo estaba bien, en el sitio
+          # equivocado. Comprueba dos cosas mecanicas: que todo evento
+          # que Kotlin emite tenga addListener en JS, y que lo que se
+          # abre arriba del await se escuche arriba.
+          node herramientas/oyentes-de-hoja.mjs
 
       - name: Compilar
         run: |

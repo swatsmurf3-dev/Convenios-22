@@ -2761,6 +2761,134 @@ function _cerrarIntro(motivo){
   }
 })();
 
+// ══════════════════════════════════════════════════════════════════
+// EL PUENTE DEL REVELADO — vive ARRIBA DEL await, a propósito
+// ══════════════════════════════════════════════════════════════════
+// FALLO REAL, el que se llevó varias entregas: el revelado del gestor
+// no aparecía NUNCA, y al entrar salía la franja "La sesión no se pudo
+// entregar a la app. La app no estaba lista para esa acción."
+//
+// Las dos cosas eran el MISMO fallo. La hoja nativa de login la abren
+// dos caminos distintos:
+//
+//   1. _abrirLoginNativoAlArrancar() → abrirLoginNativoOWeb()
+//      — hay gestor guardado y solo falta la sesión (cerrar sesión).
+//   2. _entrarSinSelector() → _pedirHoja()
+//      — primer arranque, tras "Cambiar de gestor", tras reinstalar.
+//
+// El oyente de 'loginExitoso' y la bandera _loginHojaAbierta vivían
+// SOLO en el camino 1, ~700 líneas por DEBAJO del `await` que el
+// camino 2 mantiene pausado. En el camino 2 —que es el que se usa casi
+// siempre— no existían todavía, y salían los dos síntomas de una sola
+// causa:
+//
+//   · Sin _loginHojaAbierta, onAuthStateChanged no llamaba a
+//     _esperarRevelado(). Hoy se abría en cuanto Firebase confirmaba y
+//     los 4,45 s de animación corrían DEBAJO de una Activity a
+//     pantalla completa. No es que no corriera: corría tapada — el
+//     mismo bug que _esperarRevelado vino a arreglar, entrando por la
+//     puerta que ese arreglo no cubría.
+//   · Sin el oyente, notifyListeners("loginExitoso") no encontraba a
+//     nadie: Kotlin lo anota como SIN_OYENTE y saca la franja.
+//
+// Por eso esto se muda aquí arriba, donde los DOS caminos lo alcanzan.
+// Es la regla que ya estaba escrita para _entrarSinSelector —"quien
+// espera, enseña"— aplicada a lo que escucha.
+//
+// REGLA. Quien abre una hoja nativa registra sus oyentes. No se hereda
+// el oyente de otro camino, y menos de uno que se define debajo de un
+// await de nivel superior: ahí no está "más abajo", está SIN EXISTIR.
+
+/** PEDIDA no es ABIERTA: solo se pone en true cuando mostrarLogin() resuelve. */
+let _loginHojaAbierta = false;
+let _reveladoEnCurso = false, _reveladoReloj = 0;
+
+function _esperarRevelado(){
+  if(_reveladoEnCurso) return;
+  _reveladoEnCurso = true;
+  // _trazaLogin toca _loginTraza, que se declara debajo del await.
+  // Aqui no se llega antes de que el modulo reanude, pero un fallo de
+  // la traza nunca puede tumbar el revelado — ni quedarse mudo.
+  try{ _trazaLogin('revelado en curso: Hoy espera'); }
+  catch(err){ window._traza && window._traza("index/_esperarRevelado", err); }
+  // El telón tapa lo que queda detrás. Entre el dismiss() de la hoja y
+  // la apertura de Hoy el WebView queda al frente con su HTML, que es
+  // exactamente el hueco que el telón viene a cubrir.
+  window.subirTelon && window.subirTelon();
+  clearTimeout(_reveladoReloj);
+  // TOPE DURO. Si 'loginExitoso' no llegara —la hoja destruida, el
+  // oyente perdido— el gestor se quedaría mirando una pantalla sin
+  // cartera. 7 s son los 4,45 del revelado con margen de sobra.
+  _reveladoReloj = setTimeout(()=>{ _terminarRevelado('tope de 7 s'); }, 7000);
+}
+
+function _terminarRevelado(porque){
+  if(!_reveladoEnCurso) return;
+  clearTimeout(_reveladoReloj); _reveladoReloj = 0;
+  _reveladoEnCurso = false;
+  try{ _trazaLogin('revelado terminado (' + porque + '): se abre Hoy'); }
+  catch(err){ window._traza && window._traza("index/_terminarRevelado", err); }
+  // Solo se llega aquí desde onAuthStateChanged, o sea con el módulo ya
+  // reanudado: _abrirHoyNativaAlArrancar existe seguro.
+  _abrirHoyNativaAlArrancar();
+}
+
+/**
+ * Revela el login HTML sin depender de una función de más abajo.
+ *
+ * window._revelarLoginHTML se define DEBAJO del await. Llamarla desde
+ * el camino 2 sería un ReferenceError dentro de un oyente, o sea otro
+ * silencio. Esta hace lo mismo con lo que hay a mano.
+ */
+function _revelarLoginHTMLSiempre(motivo){
+  if(typeof window._revelarLoginHTML === 'function'){
+    window._revelarLoginHTML(motivo);
+    return;
+  }
+  const el = document.getElementById('login-screen');
+  if(el) el.classList.remove('hidden');
+  if(window._arranqueQuitar) window._arranqueQuitar();
+}
+
+let _oyentesLoginListos = false;
+
+/**
+ * Cablea los dos oyentes de la hoja de login. Idempotente: los dos
+ * caminos la llaman y el segundo no acumula nada.
+ *
+ * Se registraban en cada llamada a abrirLoginNativoOWeb(), así que
+ * tocar "Entrar" dos veces sin lograr sesión dejaba dos oyentes.
+ */
+function _cablearOyentesLogin(LS){
+  if(_oyentesLoginListos || !LS) return;
+  _oyentesLoginListos = true;
+  // ESTE EVENTO SE EMITE AL FINAL DE revelar(), no al confirmar la
+  // sesión. Por eso es el punto exacto donde soltar a Hoy: antes la
+  // abriría encima de la animación.
+  LS.addListener('loginExitoso', ()=>{ _terminarRevelado('avisó la hoja'); });
+  // Sin esto, deslizar la hoja hacia abajo o tocar fuera la cerraba y
+  // dejaba la app en NEGRO — #app-root oculto (no hay sesión) y
+  // #login-screen también oculto. El gestor se quedaba sin ninguna
+  // pantalla y sin forma de entrar.
+  LS.addListener('loginCancelado', ()=>{
+    if(window.__convauSesion === true) return;
+    _loginHojaAbierta = false;
+    _terminarRevelado('la hoja se cerró sin sesión');
+    // ARRIBA DEL AWAIT EL HTML NO SIRVE DE RESPALDO: su botón "Entrar"
+    // llama a abrirLoginNativoOWeb(), que ahí todavía no existe — el
+    // toque lanza ReferenceError y no pasa nada (fallo real de v342).
+    // Mientras el módulo siga pausado, el único login que funciona es
+    // la hoja nativa, así que lo correcto es volver a pedirla.
+    if(typeof window.abrirLoginNativoOWeb === 'function'){
+      _revelarLoginHTMLSiempre('la hoja nativa se cerró sin sesión');
+    }else if(typeof window.__reabrirHojaLogin === 'function'){
+      window.__reabrirHojaLogin();
+    }else{
+      _revelarLoginHTMLSiempre('la hoja se cerró y no hay a quién pedírsela');
+    }
+  });
+}
+
 // ═══ ARRANQUE SIN SELECTOR ══════════════════════════════════════════
 //
 // EL PROBLEMA QUE RESUELVE. Cada gestor tiene su PROPIO proyecto de
@@ -2880,11 +3008,23 @@ function _entrarSinSelector(){
       if(window._arranqueQuitar) window._arranqueQuitar();
     };
 
+    // Para el oyente de 'loginCancelado': aquí arriba el HTML no es un
+    // respaldo real, así que cerrar la hoja tiene que poder volver a
+    // pedirla. Ver _cablearOyentesLogin.
+    window.__reabrirHojaLogin = () => {
+      _hojaPedida = false; _hojaAbierta = false; _pedirHoja();
+    };
+
     const _pedirHoja = () => {
       if(_hojaAbierta) return;
       const LS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LoginSheetPlugin;
       if(LS && !_hojaPedida){
         _hojaPedida = true;
+        // ANTES DE ABRIRLA, ESCUCHARLA. Sin esto la hoja se abre muda:
+        // 'loginExitoso' llega y no hay nadie, Kotlin lo anota como
+        // SIN_OYENTE y saca la franja "La sesión no se pudo entregar a
+        // la app". Ver EL PUENTE DEL REVELADO.
+        _cablearOyentesLogin(LS);
         // Pudo revelarse el HTML por el tope: se vuelve a tapar antes
         // de abrir la hoja, para no dejar el boleto viejo debajo.
         document.getElementById('login-screen')?.classList.add('hidden');
@@ -2892,7 +3032,10 @@ function _entrarSinSelector(){
           // gestorId sirve solo para teñir el boleto; vacío es válido.
           const p = LS.mostrarLogin({ gestorId: localStorage.getItem('ultimoGestor') || '' });
           if(p && typeof p.then === 'function'){
-            p.then(()  => { _hojaAbierta = true; })
+            // _loginHojaAbierta es la que lee onAuthStateChanged para
+            // retener a Hoy mientras corre el revelado. Marcarla SOLO en
+            // el otro camino es lo que dejaba la animación debajo de Hoy.
+            p.then(()  => { _hojaAbierta = true; _loginHojaAbierta = true; })
              .catch(() => { _hojaPedida  = false; });   // que el vigilante reintente
           }
         }catch(err){ _hojaPedida = false; }
@@ -3497,49 +3640,9 @@ function _leerCacheCartera(){
   }catch(e){ return null; }
 }
 
-// ══════════════════════════════════════════════════════════════════
-// EL REVELADO NO SE TAPA
-// ══════════════════════════════════════════════════════════════════
-// FALLO REAL: al entrar, la animación del nombre del gestor no se veía.
-//
-// No era que no corriera: corría DEBAJO. La hoja de login es un
-// BottomSheetDialogFragment sobre el MainActivity, y Hoy es una
-// Activity de pantalla completa. En cuanto Firebase confirmaba sesión,
-// esta misma rama abría Hoy — y con caché de cartera lo hacía de forma
-// SÍNCRONA, o sea antes de que la hoja alcanzara siquiera a empezar los
-// 4,45 s del revelado. La animación entera transcurría tapada.
-//
-// Es el mismo fallo de siempre del proyecto —algo que nace debajo de
-// una Activity nativa— pero al revés de como se ha visto hasta ahora:
-// aquí lo tapado no es un overlay del HTML, es otra pieza nativa.
-//
-// Se resuelve reteniendo la apertura de Hoy hasta que la hoja avise que
-// terminó. El aviso ya existía y no se usaba para esto: 'loginExitoso'
-// se emite justo al final de revelar(), antes del dismiss().
-let _reveladoEnCurso = false, _reveladoReloj = 0;
-
-function _esperarRevelado(){
-  if(_reveladoEnCurso) return;
-  _reveladoEnCurso = true;
-  _trazaLogin('revelado en curso: Hoy espera');
-  // El telón tapa lo que queda detrás. Entre el dismiss() de la hoja y
-  // la apertura de Hoy el WebView queda al frente con su HTML, que es
-  // exactamente el hueco que el telón viene a cubrir.
-  window.subirTelon && window.subirTelon();
-  clearTimeout(_reveladoReloj);
-  // TOPE DURO. Si 'loginExitoso' no llegara —la hoja destruida, el
-  // oyente perdido— el gestor se quedaría mirando una pantalla sin
-  // cartera. 7 s son los 4,45 del revelado con margen de sobra.
-  _reveladoReloj = setTimeout(()=>{ _terminarRevelado('tope de 7 s'); }, 7000);
-}
-
-function _terminarRevelado(porque){
-  if(!_reveladoEnCurso) return;
-  clearTimeout(_reveladoReloj); _reveladoReloj = 0;
-  _reveladoEnCurso = false;
-  _trazaLogin('revelado terminado (' + porque + '): se abre Hoy');
-  _abrirHoyNativaAlArrancar();
-}
+// El revelado y sus dos funciones viven ARRIBA DEL await, junto a los
+// oyentes de la hoja: ver EL PUENTE DEL REVELADO. Estaban aquí, y aquí
+// el camino sin selector no podía alcanzarlos.
 
 // ── AUTH STATE ──────────────────────────
 onAuthStateChanged(auth, user=>{
@@ -3752,8 +3855,6 @@ window._trazaLoginLeer = function(){
   try{ return JSON.parse(localStorage.getItem(_LOGIN_TRAZA_KEY)||'null'); }catch(e){ return null; }
 };
 
-let _listenerLoginExitosoListo = false;
-
 // ── ÚNICO punto que revela el login HTML ─────────────────────────
 // Existe para que revelar el respaldo y retirar la portada de arranque
 // nunca puedan quedar descoordinados: si el HTML se revelara con la
@@ -3770,38 +3871,10 @@ window._revelarLoginHTML = function(motivo){
 window.abrirLoginNativoOWeb = function(){
   const LS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LoginSheetPlugin;
   if(LS){
-    // Se registra una sola vez, no en cada llamada -- riesgo
-    // preexistente (se acumulaban listeners si el botón "Entrar" se
-    // tocaba más de una vez sin loguearse) que se vuelve más visible
-    // ahora que esta función también se dispara sola al arrancar.
-    if(!_listenerLoginExitosoListo){
-      _listenerLoginExitosoListo = true;
-      LS.addListener('loginExitoso', ()=>{
-        // El propio window.doLogin() ya oculta #login-screen al confirmar
-        // sesión (ver más abajo) — la hoja nativa se cierra sola
-        // (dismiss() dentro de LoginSheet.kt tras onExito).
-        //
-        // ESTE EVENTO SE EMITE AL FINAL DE revelar(), no al confirmar la
-        // sesión. Por eso es el punto exacto donde soltar a Hoy: antes
-        // la abriría encima de la animación. Ver EL REVELADO NO SE TAPA.
-        _terminarRevelado('avisó la hoja');
-      });
-      // FALTABA: sin esto, deslizar la hoja hacia abajo o tocar fuera la
-      // cerraba y dejaba la app en NEGRO — #app-root oculto (no hay
-      // sesión) y #login-screen también oculto (lo oculta la rama else
-      // de onAuthStateChanged cuando el login nativo está activo). El
-      // gestor se quedaba sin ninguna pantalla y sin forma de entrar.
-      // Ahora, al cerrar la hoja sin sesión, se revela el login HTML de
-      // siempre como respaldo real.
-      LS.addListener('loginCancelado', ()=>{
-        if(window.__convauSesion === true) return;
-        // Aquí el HTML sí corresponde: el gestor cerró la hoja a
-        // propósito y necesita alguna forma de entrar.
-        _loginHojaAbierta = false;
-        _terminarRevelado('la hoja se cerró sin sesión');
-        window._revelarLoginHTML('la hoja nativa se cerró sin sesión');
-      });
-    }
+    // MISMO cableado que usa _entrarSinSelector(): una sola definición
+    // de los oyentes para los dos caminos que abren la hoja. Tenerlos
+    // duplicados aquí fue justo lo que dejó al otro camino sin ninguno.
+    _cablearOyentesLogin(LS);
     // mostrarLogin() puede RECHAZAR (WebView no listo, isStateSaved,
     // etc. — ver LoginSheetPlugin.kt). Antes ese rechazo quedaba como
     // promesa no atrapada y la app se quedaba en negro. Ahora se cae al
@@ -3898,7 +3971,8 @@ let _loginNativoYaPedido = false;
 // en el login, el HTML aparecía por debajo de una hoja nativa que
 // estaba perfectamente abierta. Se notaba solo si el gestor tardaba en
 // escribir — por eso parecía intermitente.
-let _loginHojaAbierta = false;
+// Se declara ARRIBA DEL await, junto al puente del revelado: los dos
+// caminos que abren la hoja tienen que poder ponerla.
 
 function _abrirLoginNativoAlArrancar(){
   _loginNativoYaPedido = false;
