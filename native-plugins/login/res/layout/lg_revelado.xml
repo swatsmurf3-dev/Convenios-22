@@ -98,31 +98,60 @@
                 android:text="Identidad verificada" />
         </LinearLayout>
 
-        <!-- Nombre del gestor + marco de troquel -->
-        <FrameLayout
-            android:layout_width="match_parent"
+        <!--
+          Nombre del gestor + marco de troquel.
+
+          MISMA ESTRUCTURA QUE lg_intro.xml, y por la misma razón: un
+          FrameLayout wrap_content con hijos match_parent dentro crece
+          hasta lo que le ofrezcan, porque FrameLayout mide a todos en
+          la primera pasada y una View suelta con AT_MOST devuelve el
+          tamaño completo. Aquí eso se comía el resto de la columna y
+          empujaba «Tu cartera» fuera de la pantalla.
+
+          LinearLayout no cae en eso en su eje transversal: un hijo
+          match_parent aporta solo sus márgenes al wrap_content y
+          después se remide contra el tamaño ya resuelto. La nota larga
+          está en lg_intro.xml.
+
+          El cuerpo del nombre lo ajusta LoginAnimador.revelar() según
+          su largo —de 40sp a 23sp— para que quepa en una línea, así
+          que wrap_content no se desborda ni con el nombre más largo.
+        -->
+        <LinearLayout
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp">
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="20dp"
+            android:orientation="horizontal"
+            android:gravity="center">
 
-            <!--
-              Las letras se inflan por código, una TextView por letra,
-              para poder escalonar su entrada. LoginAnimador reduce el
-              cuerpo cuando el nombre es largo, así que no hace falta
-              envolver en varias líneas.
-            -->
+            <View android:id="@+id/lgRevTroquelIzq" android:layout_width="1.5dp" android:layout_height="match_parent" android:background="@color/lg_naranja" android:alpha="0" />
+
             <LinearLayout
-                android:id="@+id/lgRevNombre"
-                android:layout_width="match_parent"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center"
-                android:padding="22dp" />
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
 
-            <View android:id="@+id/lgRevTroquelArriba" android:layout_width="match_parent" android:layout_height="1.5dp" android:layout_gravity="top" android:background="@color/lg_naranja" android:alpha="0" />
-            <View android:id="@+id/lgRevTroquelAbajo" android:layout_width="match_parent" android:layout_height="1.5dp" android:layout_gravity="bottom" android:background="@color/lg_naranja" android:alpha="0" />
-            <View android:id="@+id/lgRevTroquelIzq" android:layout_width="1.5dp" android:layout_height="match_parent" android:layout_gravity="start" android:background="@color/lg_naranja" android:alpha="0" />
-            <View android:id="@+id/lgRevTroquelDer" android:layout_width="1.5dp" android:layout_height="match_parent" android:layout_gravity="end" android:background="@color/lg_naranja" android:alpha="0" />
-        </FrameLayout>
+                <View android:id="@+id/lgRevTroquelArriba" android:layout_width="match_parent" android:layout_height="1.5dp" android:background="@color/lg_naranja" android:alpha="0" />
+
+                <!--
+                  Las letras se inflan por código, una TextView por letra,
+                  para poder escalonar su entrada.
+                -->
+                <LinearLayout
+                    android:id="@+id/lgRevNombre"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center"
+                    android:padding="22dp" />
+
+                <View android:id="@+id/lgRevTroquelAbajo" android:layout_width="match_parent" android:layout_height="1.5dp" android:background="@color/lg_naranja" android:alpha="0" />
+            </LinearLayout>
+
+            <View android:id="@+id/lgRevTroquelDer" android:layout_width="1.5dp" android:layout_height="match_parent" android:background="@color/lg_naranja" android:alpha="0" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/lgRevRotulo"

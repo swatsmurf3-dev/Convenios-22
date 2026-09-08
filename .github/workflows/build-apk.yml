@@ -1978,6 +1978,14 @@ jobs:
           #    catch del sondeo.
           python3 herramientas/raiz-de-hoja.py
           python3 herramientas/include-pisa-id.py
+          # La decima. Un FrameLayout en wrap_content con hijos
+          # match_parent NO envuelve nada: los mide en la primera pasada
+          # y una View con AT_MOST devuelve el tamano completo, asi que
+          # el padre crece hasta lo que le ofrezcan. Su layout_gravity
+          # deja de significar algo y lo de dentro se va al TOP|START.
+          # Es lo que mandaba VICTORIA CENTRO a la esquina superior
+          # izquierda, y se buscó dos entregas en el sitio equivocado.
+          python3 herramientas/marco-que-crece.py
 
       - name: Compilar
         run: |

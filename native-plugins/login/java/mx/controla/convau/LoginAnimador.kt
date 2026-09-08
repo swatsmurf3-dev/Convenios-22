@@ -573,10 +573,20 @@ a += troquel(
     private fun troquel(
         arriba: View, abajo: View, izq: View, der: View, retardo: Long
     ): Animator {
+        // ═══ LOS PIVOTES SE LEEN DESPUES DEL LAYOUT ════════════════
+        //
+        // Esto era `abajo.pivotX = abajo.width.toFloat()` a secas, y
+        // aqui `width` todavia vale CERO: el animador se construye antes
+        // de que la vista se haya medido. O sea que las dos lineas que
+        // el diseno abre desde la derecha y desde abajo se abrian desde
+        // la izquierda y desde arriba, como las otras dos.
+        //
+        // No se veia porque el marco nunca llego a dibujarse donde
+        // debia. Con el bloque del nombre ya bien medido, si se ve.
         arriba.pivotX = 0f
-        abajo.pivotX = abajo.width.toFloat()
         izq.pivotY = 0f
-        der.pivotY = der.height.toFloat()
+        abajo.post { abajo.pivotX = abajo.width.toFloat() }
+        der.post { der.pivotY = der.height.toFloat() }
 
         val partes = mutableListOf<Animator>()
         listOf(arriba, abajo).forEach { v ->

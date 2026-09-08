@@ -101,40 +101,104 @@
             android:alpha="0"
             android:importantForAccessibility="no" />
 
-        <!-- Nombre + marco de troquel -->
-        <FrameLayout
+        <!--
+          ══ NOMBRE Y MARCO — POR QUÉ SON DOS LinearLayout ANIDADOS ══
+
+          FALLO REAL, medido en una captura: VICTORIA y CENTRO salían
+          pegados a la esquina superior izquierda mientras el halo, la
+          línea de horizonte y las barras estaban perfectamente
+          centrados. O sea: el contenedor SÍ ocupaba la pantalla entera
+          y el problema era solo de este bloque.
+
+          LA CAUSA. Esto era un FrameLayout wrap_content con las cuatro
+          líneas del troquel en match_parent dentro. FrameLayout mide a
+          TODOS sus hijos en la primera pasada y se queda con el mayor
+          —incluidos los match_parent—, y una View suelta con una
+          medida AT_MOST devuelve el tamaño COMPLETO que le ofrecen.
+          Así que el marco crecía hasta la pantalla entera, su
+          layout_gravity="center" dejaba de significar nada, y el
+          nombre —que no llevaba gravity propio— se iba al TOP|START
+          del marco: la esquina superior izquierda.
+
+          Y el troquel se dibujaba en los bordes de la pantalla en vez
+          de alrededor del nombre, que es lo que pide el diseño
+          (top:-26px; left:-6px; right:-6px sobre el bloque del nombre).
+
+          LA CORRECCIÓN. LinearLayout sí sabe hacer esto y FrameLayout
+          no: en el EJE TRANSVERSAL, un hijo match_parent aporta solo
+          sus márgenes al wrap_content —es el alternativeMaxWidth /
+          alternativeMaxHeight de measureVertical y measureHorizontal—
+          y después forceUniformWidth / forceUniformHeight lo vuelven a
+          medir contra el tamaño ya resuelto.
+
+          Así que:
+            · el LinearLayout HORIZONTAL de fuera saca su ALTO del
+              bloque del centro, y las dos líneas verticales se estiran
+              a ese alto sin haberlo inflado;
+            · el LinearLayout VERTICAL de dentro saca su ANCHO del
+              nombre, y las dos líneas horizontales igual.
+
+          El marco queda del tamaño del nombre y se centra de verdad.
+
+          ══ Y UNA SEGUNDA RED, PORQUE LA PRIMERA YA FALLÓ DOS VECES ══
+
+          Los dos `android:gravity` no hacen NADA si la medida sale
+          bien: un contenedor que ya envuelve a su contenido no tiene
+          espacio sobrante que repartir.
+
+          Están para el caso de que la medida saliera mal igual. Sin
+          ellos, un LinearLayout coloca a sus hijos en START|TOP, que es
+          precisamente la esquina de la que venimos. Con ellos, el peor
+          caso deja el nombre CENTRADO en vez de en la esquina.
+
+          Cuestan dos atributos y quitan la única forma que le queda a
+          este bloque de repetir el mismo fallo.
+        -->
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="center">
+            android:layout_gravity="center"
+            android:orientation="horizontal"
+            android:gravity="center">
+
+            <View android:id="@+id/lgIntroTroquelIzq" android:layout_width="1.5dp" android:layout_height="match_parent" android:background="@color/lg_naranja" android:alpha="0" />
 
             <LinearLayout
-                android:id="@+id/lgIntroNombre"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:gravity="center_horizontal"
-                android:padding="26dp">
+                android:gravity="center_horizontal">
+
+                <View android:id="@+id/lgIntroTroquelArriba" android:layout_width="match_parent" android:layout_height="1.5dp" android:background="@color/lg_naranja" android:alpha="0" />
 
                 <LinearLayout
-                    android:id="@+id/lgIntroVictoria"
+                    android:id="@+id/lgIntroNombre"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:contentDescription="Victoria" />
+                    android:orientation="vertical"
+                    android:gravity="center_horizontal"
+                    android:padding="26dp">
 
-                <LinearLayout
-                    android:id="@+id/lgIntroCentro"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:contentDescription="Centro" />
+                    <LinearLayout
+                        android:id="@+id/lgIntroVictoria"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:contentDescription="Victoria" />
+
+                    <LinearLayout
+                        android:id="@+id/lgIntroCentro"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:contentDescription="Centro" />
+                </LinearLayout>
+
+                <View android:id="@+id/lgIntroTroquelAbajo" android:layout_width="match_parent" android:layout_height="1.5dp" android:background="@color/lg_naranja" android:alpha="0" />
             </LinearLayout>
 
-            <View android:id="@+id/lgIntroTroquelArriba" android:layout_width="match_parent" android:layout_height="1.5dp" android:layout_gravity="top" android:layout_marginTop="1dp" android:background="@color/lg_naranja" android:alpha="0" />
-            <View android:id="@+id/lgIntroTroquelAbajo" android:layout_width="match_parent" android:layout_height="1.5dp" android:layout_gravity="bottom" android:layout_marginBottom="1dp" android:background="@color/lg_naranja" android:alpha="0" />
-            <View android:id="@+id/lgIntroTroquelIzq" android:layout_width="1.5dp" android:layout_height="match_parent" android:layout_gravity="start" android:layout_marginStart="1dp" android:background="@color/lg_naranja" android:alpha="0" />
-            <View android:id="@+id/lgIntroTroquelDer" android:layout_width="1.5dp" android:layout_height="match_parent" android:layout_gravity="end" android:layout_marginEnd="1dp" android:background="@color/lg_naranja" android:alpha="0" />
-        </FrameLayout>
+            <View android:id="@+id/lgIntroTroquelDer" android:layout_width="1.5dp" android:layout_height="match_parent" android:background="@color/lg_naranja" android:alpha="0" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/lgIntroPie"

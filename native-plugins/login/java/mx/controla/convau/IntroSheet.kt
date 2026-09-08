@@ -124,16 +124,30 @@ class IntroSheet : BottomSheetDialogFragment() {
             v.requestLayout()
 
             // SI VUELVE A SALIR MAL, QUE NO CUESTE OTRO CICLO A CIEGAS.
-            // Una linea con las tres medidas reales, en Ajustes ->
-            // diagnostico. Es lo unico que distingue "la hoja se quedo
-            // corta" de "la hoja esta bien y el contenido no se centra".
+            //
+            // La primera version de esto media la hoja, la raiz y la
+            // camara — y con esas tres se llego a la conclusion
+            // equivocada de que el problema era el tamano de la hoja.
+            // Lo que faltaba era el DONDE del bloque del nombre, que es
+            // lo unico que el gestor ve mal.
+            //
+            // Se anota su posicion EN PANTALLA. Si sale 0,0 el bloque
+            // esta en la esquina; si sale cerca de la mitad, esta
+            // centrado y el fallo es otro. Un renglon cierra la
+            // pregunta.
             v.post {
+                val camara = v.findViewById<View>(R.id.lgIntroCamara)
+                val nombre = v.findViewById<View>(R.id.lgIntroNombre)
+                val punto = IntArray(2)
+                nombre?.getLocationOnScreen(punto)
                 Traza.anota(
                     "IntroSheet.medidas",
                     "hoja=" + hoja.width + "x" + hoja.height +
                         " raiz=" + v.width + "x" + v.height +
-                        " camara=" + (v.findViewById<View>(R.id.lgIntroCamara)?.let {
-                            it.width.toString() + "x" + it.height
+                        " camara=" + (camara?.let { it.width.toString() + "x" + it.height } ?: "no está") +
+                        " nombre=" + (nombre?.let {
+                            it.width.toString() + "x" + it.height +
+                                " en " + punto[0] + "," + punto[1]
                         } ?: "no está")
                 )
             }
