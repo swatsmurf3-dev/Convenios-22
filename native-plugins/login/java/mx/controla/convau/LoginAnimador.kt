@@ -52,11 +52,42 @@ class LoginAnimador(private val raiz: View) {
 
     private var enCurso: AnimatorSet? = null
 
+    /** Vistas a las que se les puso capa de hardware para la animacion. */
+    private val conCapa = mutableListOf<View>()
+
     private fun dp(v: Float) = v * res.displayMetrics.density
+
+    /**
+     * CAPA DE HARDWARE MIENTRAS DURA LA ANIMACION.
+     *
+     * Animar alpha sobre un ViewGroup sin capa obliga a Android a
+     * recomponer sus hijos uno a uno en cada fotograma para que las
+     * transparencias no se sumen entre si. Con la capa, el grupo se
+     * dibuja UNA vez en una textura y despues solo se le cambia la
+     * opacidad a esa textura.
+     *
+     * Se QUITA al terminar, sin excepcion: una capa de hardware
+     * permanente es memoria de video retenida por una pantalla que ya
+     * nadie mira.
+     */
+    private fun conCapaDurante(vararg vistas: View) {
+        vistas.forEach { v ->
+            if (v.layerType != View.LAYER_TYPE_HARDWARE) {
+                v.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                conCapa += v
+            }
+        }
+    }
+
+    private fun soltarCapas() {
+        conCapa.forEach { it.setLayerType(View.LAYER_TYPE_NONE, null) }
+        conCapa.clear()
+    }
 
     fun cancelar() {
         enCurso?.cancel()
         enCurso = null
+        soltarCapas()
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -79,6 +110,11 @@ class LoginAnimador(private val raiz: View) {
         val skyline = raiz.findViewById<ViewGroup>(R.id.lgSkyline)
 
         val animaciones = mutableListOf<Animator>()
+
+        // Los grupos que animan opacidad van con capa mientras dura la
+        // coreografia: sin ella Android recompone sus hijos en cada
+        // fotograma para que las transparencias no se sumen.
+        conCapaDurante(campos, skyline, pie, titular)
 
         // Barras del horizonte: crecen desde abajo, escalonadas
         for (i in 0 until skyline.childCount) {
@@ -109,6 +145,9 @@ class LoginAnimador(private val raiz: View) {
 
         enCurso = AnimatorSet().apply {
             playTogether(animaciones)
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) { soltarCapas() }
+            })
             start()
         }
 
@@ -241,10 +280,16 @@ a += troquel(
             duration = 700; startDelay = 5150; interpolator = LinearInterpolator()
         }
 
+        // La sobrecapa entera se desvanece al final: con capa de
+        // hardware eso es una textura cambiando de opacidad, sin ella es
+        // recomponer todos sus hijos en cada fotograma.
+        conCapaDurante(capa)
+
         enCurso = AnimatorSet().apply {
             playTogether(a)
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
+                    soltarCapas()
                     capa.isVisible = false
                     alTerminar()
                 }
@@ -357,10 +402,15 @@ a += troquel(
         a += subir(abriendo, 18f, 700, 2900)
         a += cortinaSalida(cortina, 3350)
 
+        conCapaDurante(capa, contNombre)
+
         enCurso = AnimatorSet().apply {
             playTogether(a)
             addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) = alTerminar()
+                override fun onAnimationEnd(animation: Animator) {
+                    soltarCapas()
+                    alTerminar()
+                }
             })
             start()
         }
@@ -456,16 +506,35 @@ a += troquel(
         val cuerpoPx = cuerpoSp * res.displayMetrics.scaledDensity
         val desde = cuerpoPx * 0.46f / 2f
         val hasta = cuerpoPx * 0.04f / 2f
+
+        // ═══ AQUI ESTABAN LOS TIRONES ═══
+        //
+        // Esto movia los MARGENES de cada letra en cada fotograma:
+        //
+        //     lp.setMargins(m, 0, m, 0)
+        //     letra.layoutParams = lp        // <-- requestLayout()
+        //
+        // Asignar layoutParams dispara requestLayout(), y eso obliga a
+        // MEDIR Y COLOCAR el arbol de vistas entero. Con catorce letras,
+        // las doce barras del horizonte, los puntos y las capas de
+        // degradado encima, eran sesenta pasadas de layout por segundo
+        // sobre toda la pantalla. En CSS letter-spacing es barato porque
+        // el navegador solo reordena un renglon de texto; en Android no
+        // existe ese atajo.
+        //
+        // translationX da el MISMO movimiento y no toca el layout: es
+        // propiedad de dibujo, se resuelve en el hilo de render. La
+        // letra i se corre por el hueco acumulado de las i anteriores,
+        // menos la mitad del total para que el conjunto siga centrado.
+        val centro = (letras.size - 1) / 2f
         return ValueAnimator.ofFloat(desde, hasta).apply {
             this.duration = duracion
             this.startDelay = retardo
             interpolator = entrada
             addUpdateListener { anim ->
-                val m = (anim.animatedValue as Float).toInt()
-                letras.forEach { letra ->
-                    val lp = letra.layoutParams as? LinearLayout.LayoutParams ?: return@forEach
-                    lp.setMargins(m, 0, m, 0)
-                    letra.layoutParams = lp
+                val hueco = (anim.animatedValue as Float) * 2f
+                letras.forEachIndexed { i, letra ->
+                    letra.translationX = (i - centro) * hueco
                 }
             }
         }

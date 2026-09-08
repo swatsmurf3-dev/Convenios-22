@@ -104,6 +104,156 @@ object ShellNav {
     /** Ya se enganchó el seguimiento a la Application. */
     private var siguiendo = false
 
+    // ═══════════════════════════════════════════════════════════════
+    // CERRAR LA QUE SALE CUANDO LA QUE ENTRA YA ESTÁ ENCIMA
+    // ═══════════════════════════════════════════════════════════════
+    //
+    // EL FALLO, REPORTADO EN CAMPO: al saltar entre pestañas se veía un
+    // instante la pantalla HTML de debajo.
+    //
+    // No era un parpadeo de dibujo: era estructural. El menú hacía esto
+    // en dos líneas seguidas —
+    //
+    //     ShellPlugin.emitirNavegar(destino)   // avisa a JS, ASÍNCRONO
+    //     activity.finish()                    // se cierra YA
+    //
+    // — así que la pantalla de salida se cerraba ANTES de que JS
+    // hubiera empezado siquiera a pedir la de entrada. En ese hueco
+    // —dos animaciones, 300 a 500 ms— el MainActivity queda al frente
+    // con su `.view.active` puesta. El WebView es la base de toda la
+    // pila: TODA navegación entre pantallas nativas pasaba por encima
+    // de él.
+    //
+    // LA CORRECCIÓN es no cerrar todavía. La pantalla de salida se
+    // queda en pantalla —tapando el WebView, que es justo lo que hace
+    // falta— y se cierra cuando otra ya está encima. Cerrar una
+    // Activity que está detrás de otra no se ve ni se anima.
+    //
+    // CUATRO SALIDAS, y ninguna puede faltar:
+    //
+    //   1. Llegó otra pantalla   -> se cierra ahora (onActivityResumed).
+    //   2. Volvió al frente ELLA -> se cancela. Ajustes y Mensajes son
+    //      la MISMA Activity con otra pestaña: el plugin la repinta en
+    //      sitio en vez de lanzarla, así que sin esto se apagaría sola
+    //      1,2 s después de navegar.
+    //   3. La repintaron         -> se cancela, por lo mismo, desde
+    //      instalar(), que es por donde pasa toda repintada.
+    //   4. No llegó nadie        -> a los 1,2 s se cierra igual. Es
+    //      exactamente lo que hacía antes, así que el peor caso de este
+    //      mecanismo es el comportamiento de ayer con retraso, nunca
+    //      una pantalla que no se va.
+    private val manoPrincipal = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** Más que arrancar una Activity, menos que la paciencia de nadie. */
+    private const val ESPERA_MAX_CIERRE = 1200L
+
+    private var refPorCerrar: java.lang.ref.WeakReference<Activity>? = null
+    private var relojDeCierre: Runnable? = null
+
+    /**
+     * ¿Esta pantalla ya está esperando su turno para cerrarse?
+     *
+     * Sigue viéndose y sigue respondiendo al tacto —a propósito, es lo
+     * que tapa el WebView— pero su menú ya no debe navegar otra vez.
+     * Sin esta guardia, un segundo toque en la barra durante esos
+     * milisegundos manda a abrir DOS pantallas.
+     */
+    fun yaSeVa(act: Activity): Boolean = refPorCerrar?.get() === act
+
+    private fun olvidarCierre() {
+        val reloj = relojDeCierre
+        if (reloj != null) manoPrincipal.removeCallbacks(reloj)
+        relojDeCierre = null
+        refPorCerrar = null
+    }
+
+    private fun cerrarPendiente(motivo: String) {
+        val act = refPorCerrar?.get()
+        olvidarCierre()
+        if (act == null || act.isFinishing || act.isDestroyed) return
+        Traza.anota("ShellNav.cierreDiferido", motivo)
+        try {
+            act.finish()
+        } catch (err: Throwable) {
+            Traza.anota("ShellNav.cerrarPendiente", err)
+        }
+    }
+
+    /**
+     * ═══ SALIDA 5 — EL DESTINO YA ESTABA ABIERTO DEBAJO ═══
+     *
+     * La llaman los plugins cuando `yaEstaAbierta()` sale true y la
+     * pantalla se REPINTA en sitio en vez de lanzarse. Ahí no hay
+     * startActivity, así que no hay onResume, así que la salida 1 nunca
+     * dispara y la saliente se quedaba puesta los 1,2 s del reloj.
+     *
+     * Cuándo pasa de verdad: dos pantallas nuestras vivas a la vez,
+     * cosa que ocurre cuando la navegación la inicia el HTML y no el
+     * menú. «Ver los vencidos» desde Hoy abre Cartera ENCIMA de Hoy sin
+     * cerrarla; al tocar después «Hoy» en la barra, el plugin ve que
+     * sigue viva y la repinta. El destino ya está abajo, listo para
+     * verse en cuanto la de encima se vaya — así que se va ahora.
+     *
+     * Un menú que tarda un segundo en responder se siente roto, y este
+     * es el único camino donde el cierre diferido lo haría.
+     *
+     * NO se pone dentro de instalar(): Hoy y Cartera solo lo llaman en
+     * su onCreate, nunca al repintar. Habría sido código muerto en el
+     * único caso para el que existe.
+     *
+     * Y es seguro llamarla siempre. En Ajustes→Mensajes el destino es
+     * la MISMA Activity, y para cuando esto corre la salida 3 ya
+     * canceló el cierre desde pintar() — no queda nada pendiente que
+     * cerrar.
+     */
+    fun destinoRepintadoEnSitio() {
+        if (refPorCerrar?.get() == null) return
+        cerrarPendiente("el destino ya estaba abierto y se repintó")
+    }
+
+    /** La llama el menú en vez de `finish()`. Ver el bloque de arriba. */
+    fun cerrarCuandoLlegueLaSiguiente(saliente: Activity) {
+        val previa = refPorCerrar?.get()
+        // Dos pantallas esperando turno serían una pila que nadie pidió.
+        if (previa != null && previa !== saliente) cerrarPendiente("otra tomó el turno")
+        olvidarCierre()
+        refPorCerrar = java.lang.ref.WeakReference(saliente)
+        val reloj = Runnable { cerrarPendiente("nadie llegó en " + ESPERA_MAX_CIERRE + " ms") }
+        relojDeCierre = reloj
+        manoPrincipal.postDelayed(reloj, ESPERA_MAX_CIERRE)
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // EL TELÓN
+    // ═══════════════════════════════════════════════════════════════
+    //
+    // El cierre diferido quita el hueco de la navegación por el menú,
+    // pero no todos los caminos pasan por ahí: el botón atrás, una
+    // pantalla que se abre desde otro sitio, un arranque en frío. En
+    // todos ellos el WebView vuelve a quedar al frente con su HTML.
+    //
+    // Así que el WebView lleva su propio telón: un div opaco del color
+    // del fondo que se pone cuando la pantalla de delante NO es la que
+    // aloja el puente. El DOM no se toca —sigue vivo, JS sigue
+    // calculando—, simplemente no se ve. Que es lo que se pidió.
+    //
+    // POR QUÉ SE MANDA DESDE AQUÍ y no desde cada pantalla: esto ya
+    // escucha el ciclo de vida de la Application, o sea que se entera
+    // de CADA Activity que se reanuda —instale menú o no, exista hoy o
+    // se escriba mañana. Cartera, por ejemplo, no emite ningún evento
+    // de cierre: apoyar el telón en los eventos de cada pantalla lo
+    // habría dejado puesto para siempre al salir de ella.
+    //
+    // Se manda en cada reanudación, no solo cuando cambia: cuesta un
+    // JSObject y deja el estado del telón reparándose solo.
+    private fun avisarTelon(a: Activity) {
+        try {
+            ShellPlugin.emitirTelon(!ShellPlugin.esElContenedorDelWebView(a))
+        } catch (err: Throwable) {
+            Traza.anota("ShellNav.avisarTelon", err)
+        }
+    }
+
     /**
      * ═══════════════════════════════════════════════════════════════
      * QUIÉN ESTÁ DE VERDAD ENCIMA
@@ -575,12 +725,26 @@ object ShellNav {
                     // cuando alguien note que nada responde.
                     despertarWebView()
                     refActividadVisible = java.lang.ref.WeakReference(a)
+
+                    // Salidas 1 y 2 del cierre diferido. Ver el bloque
+                    // CERRAR LA QUE SALE, arriba.
+                    val pendiente = refPorCerrar?.get()
+                    if (pendiente != null) {
+                        if (pendiente === a) olvidarCierre()
+                        else cerrarPendiente("ya hay otra encima")
+                    }
+
+                    avisarTelon(a)
                 }
 
                 override fun onActivityDestroyed(a: Activity) {
                     synchronized(pantallasVivas) {
                         pantallasVivas.removeAll { it.get() == null || it.get() === a }
                     }
+                    // Se fue por su cuenta: ya no hay nada que cerrar, y
+                    // dejar el reloj armado sería tener apuntada una
+                    // pantalla muerta durante segundo y medio.
+                    if (refPorCerrar?.get() === a) olvidarCierre()
                     // Si la que muere era la marcada, se suelta: dejar
                     // apuntando a una pantalla destruida haría que
                     // activityVisible() devolviera null y todo cayera al
@@ -635,9 +799,34 @@ object ShellNav {
         // aquí Android ya avisa de cada Activity que se reanuda.
         seguirActividades(activity)
 
+        // Salida 3 del cierre diferido: esta pantalla se está pintando
+        // como la actual, así que resultó ser el destino. Pasa cada vez
+        // que se va de Ajustes a Mensajes —misma Activity, otra
+        // pestaña—, donde el plugin repinta en sitio y NO lanza nada:
+        // sin esto, el reloj la apagaría 1,2 s después de llegar.
+        //
+        // Va antes del findViewById a propósito: si algún día una
+        // pantalla sin menú llamara a instalar(), el `return` de abajo
+        // no debe dejarla condenada.
+        // Salida 3 del cierre diferido: esta pantalla se está pintando
+        // como la actual, así que resultó ser el destino. Pasa cada vez
+        // que se va de Ajustes a Mensajes —misma Activity, otra
+        // pestaña—, donde el plugin repinta en sitio y NO lanza nada:
+        // sin esto, el reloj la apagaría 1,2 s después de llegar.
+        if (yaSeVa(activity)) olvidarCierre()
+
         val nav = activity.findViewById<View>(R.id.shellNav) as? BottomNavigationView ?: return
 
-        refActividadVisible = java.lang.ref.WeakReference(activity)
+        // Mientras una pantalla espera su turno para cerrarse, la que
+        // de verdad se ve es ELLA — no se cerró todavía. Y a esta
+        // función la llama también el MainActivity en cada showView
+        // (marcarPestana). Dejarle reclamar la visibilidad en ese
+        // hueco mandaría cualquier hoja a una pantalla tapada, que es
+        // el fallo de "ver ficha no responde" otra vez.
+        val esperandoTurno = refPorCerrar?.get()
+        if (esperandoTurno == null || esperandoTurno === activity) {
+            refActividadVisible = java.lang.ref.WeakReference(activity)
+        }
 
         // La campana de pendientes se cuelga aquí y no en cada pantalla:
         // esta función ya la llaman las seis Activities del shell, así
@@ -683,9 +872,16 @@ object ShellNav {
 
             if (destino == tabPropia) return@setOnItemSelectedListener true
 
+            // Esta pantalla ya está esperando su turno para cerrarse.
+            // Sigue viéndose —es lo que tapa el WebView— pero ya no
+            // manda: un segundo toque aquí abriría DOS pantallas.
+            if (yaSeVa(activity)) return@setOnItemSelectedListener false
+
             tabActual = destino
             ShellPlugin.emitirNavegar(destino)
-            if (cerrarAlNavegar) activity.finish()
+            // NO `activity.finish()`. Ver el bloque CERRAR LA QUE SALE,
+            // arriba: cerrarla aquí es lo que dejaba asomar el HTML.
+            if (cerrarAlNavegar) cerrarCuandoLlegueLaSiguiente(activity)
             true
         }
 

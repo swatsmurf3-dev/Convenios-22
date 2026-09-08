@@ -1957,6 +1957,7 @@ jobs:
           # ademas la databaseUrl de los dos lados: si difieren, JS y
           # Kotlin escuchan bases distintas y el espejo compara mal.
           node herramientas/gestores-de-acuerdo.mjs
+          node herramientas/sondeo-de-gestor.mjs
 
       - name: Compilar
         run: |

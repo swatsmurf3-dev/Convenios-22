@@ -150,6 +150,10 @@ class HoySheetPlugin : Plugin() {
                 call.getString("textoMas") ?: "",
                 call.getString("franjaJson") ?: "[]"
             )
+            // El destino no se lanza: ya estaba vivo y se repinta.
+            // Sin esto, la pantalla que iba saliendo se quedaria
+            // puesta los 1,2 s del reloj. Ver salida 5 en ShellNav.
+            ShellNav.destinoRepintadoEnSitio()
             call.resolve()
             return
         }

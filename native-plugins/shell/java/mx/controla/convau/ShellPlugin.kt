@@ -48,6 +48,44 @@ class ShellPlugin : Plugin() {
             }
             return estado
         }
+
+        /**
+         * ¿Esta Activity es la que aloja el WebView?
+         *
+         * Se pregunta por IDENTIDAD, no por nombre: `activity` de
+         * cualquier plugin apunta siempre al MainActivity que aloja el
+         * puente —ver la nota larga de ShellNav— así que aquí esa
+         * propiedad, que en otros sitios es una trampa, es justo la
+         * respuesta.
+         *
+         * El nombre queda de respaldo para el hueco de antes de que el
+         * plugin cargue. MainActivity lo genera Capacitor y hay
+         * exactamente uno, pero comparar cadenas es lo segundo mejor y
+         * por eso va segundo.
+         */
+        fun esElContenedorDelWebView(a: android.app.Activity): Boolean {
+            val puente = instanciaActiva?.actividadPuente()
+            if (puente != null) return puente === a
+            return a.javaClass.name.endsWith("MainActivity")
+        }
+
+        /**
+         * Sube o baja el telón del WebView. Ver el bloque EL TELÓN en
+         * ShellNav.
+         *
+         * Silencioso a propósito, al revés que emitirNavegar: si JS no
+         * registró el evento —un navegador, una sesión sin menú— lo que
+         * toca es no tapar nada, no dar un aviso. Traza.emitir lo anota
+         * igual, que es donde se mira si un día no sube.
+         */
+        fun emitirTelon(tapar: Boolean) {
+            val datos = JSObject()
+            datos.put("tapar", tapar)
+            val inst = instanciaActiva
+            Traza.emitir("telon", inst != null, inst?.tieneOyentes("telon") == true) {
+                inst?.notifyListeners("telon", datos)
+            }
+        }
     }
 
     override fun load() {
@@ -302,5 +340,9 @@ class ShellPlugin : Plugin() {
     /** hasListeners() es protegido: esto lo deja usable desde el
      *  companion de arriba y desde Traza. */
     fun tieneOyentes(evento: String): Boolean = hasListeners(evento)
+
+    /** Mismo motivo que tieneOyentes(): dejar `activity` —la del
+     *  puente, siempre el MainActivity— al alcance del companion. */
+    fun actividadPuente(): android.app.Activity? = activity
 
 }

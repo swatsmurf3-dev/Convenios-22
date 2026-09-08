@@ -426,7 +426,14 @@ class LoginSheet : BottomSheetDialogFragment() {
             ejecutarEnJs(webView, js, null)
 
             iniciarSondeoDeResultado(
-                onExito = {
+                onExito = { idGestor ->
+                    // El nombre que se revela es el del gestor que ACABA
+                    // de entrar, leido en el mismo sondeo que confirmo la
+                    // sesion. Ver la nota larga en iniciarSondeoDeResultado.
+                    val nombreEntrante = NOMBRE_GESTOR[idGestor] ?: ""
+                    if (nombreEntrante.isNotBlank()) nombreGestor = nombreEntrante
+                    if (nombreGestor.isBlank()) nombreGestor = MARCA_APP
+
                     // La hoja NO se cierra aqui: se cierra cuando el
                     // revelado termina. Cerrarla antes dejaria la
                     // animacion a medias sobre una pantalla que ya no
@@ -622,7 +629,11 @@ class LoginSheet : BottomSheetDialogFragment() {
             ejecutarEnJs(webView, js, null)
 
             iniciarSondeoDeResultado(
-                onExito = {
+                // El boleto no revela nombre, así que ignora el gestor
+                // que ahora trae el sondeo. Explícito y no `it` a secas:
+                // un parámetro invisible en un camino de reversión es
+                // justo lo que se lee mal cuando hay que volver a él.
+                onExito = { _ ->
                     ponerCargando(false)
                     onExito?.invoke()
                     dismiss()
@@ -657,7 +668,7 @@ class LoginSheet : BottomSheetDialogFragment() {
     }
 
     private fun iniciarSondeoDeResultado(
-        onExito: () -> Unit,
+        onExito: (String) -> Unit,
         onError: (String) -> Unit,
         onSinConexion: () -> Unit
     ) {
@@ -685,7 +696,8 @@ class LoginSheet : BottomSheetDialogFragment() {
                 val js = """
                     (function(){
                         var err = document.getElementById('login-error');
-                        return JSON.stringify({oculto: window.__convauSesion === true, error: err ? err.textContent : ''});
+                        var g = ''; try { g = localStorage.getItem('gestorActivo')||''; } catch(e){ g = ''; }
+                        return JSON.stringify({oculto: window.__convauSesion === true, error: err ? err.textContent : '', gestor: g});
                     })();
                 """.trimIndent()
                 ejecutarEnJs(webView, js, ValueCallback { resultado ->
@@ -695,8 +707,25 @@ class LoginSheet : BottomSheetDialogFragment() {
                         val json = JSONObject(limpio)
                         val oculto = json.optBoolean("oculto", false)
                         val err = json.optString("error", "")
+                        // QUIEN ENTRO SE SABE AQUI, NO ANTES.
+                        //
+                        // El nombre del revelado se leia al CREAR la hoja,
+                        // o sea antes de teclear una sola letra: en una
+                        // instalacion nueva 'gestorActivo' todavia esta
+                        // vacio y la animacion revelaba la marca en vez del
+                        // gestor. Y si en el mismo telefono entra otro, el
+                        // nombre revelado era el del anterior.
+                        //
+                        // Viaja en ESTE json y no en una lectura aparte a
+                        // proposito: el sondeo ya cruza el puente cada 400
+                        // ms, asi que el dato llega sin una sola llamada
+                        // nueva y sin una forma nueva de fallar. El diseno
+                        // pide justo esto — "el gestor se identifica con
+                        // sus credenciales y su nombre aparece en la
+                        // animacion posterior".
+                        val gestor = json.optString("gestor", "")
                         when {
-                            oculto -> { sondeoActivo = false; onExito() }
+                            oculto -> { sondeoActivo = false; onExito(gestor) }
                             err.isNotBlank() -> { sondeoActivo = false; onError(err) }
                             intentos >= 37 -> { sondeoActivo = false; onError("Tardó demasiado. Intenta de nuevo.") }
                             else -> manejador.postDelayed(this, 400)

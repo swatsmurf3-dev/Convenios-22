@@ -586,6 +586,32 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--ink);min-he
 /* ── PANTALLA DE CARGA (post-login, mientras responde Firebase) ── */
 #loading-screen{position:fixed;inset:0;background:#0c0e0d;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;gap:18px;transition:opacity .3s}
 #loading-screen.fade-out{opacity:0;pointer-events:none}
+
+/* ── EL TELÓN ─────────────────────────────────────────────────────
+   El WebView es la BASE de toda la pila: cada pantalla nativa es una
+   Activity encima del MainActivity, así que en cada hueco entre una y
+   otra el HTML de debajo queda al frente. Este telón lo tapa sin
+   tocar el DOM: las vistas siguen ahí, montadas y vivas, JS sigue
+   calculando — simplemente no se ven.
+
+   Nada de display:none a las .view: eso tira el layout de 300
+   renglones y obliga a rehacerlo entero cada vez que se vuelve.
+
+   var(--bg) es #0c0e0d, el mismo cau_background del tema nativo. Lo
+   que se ve durante el salto no es "otra pantalla": es una pantalla
+   de la app todavía sin contenido.
+
+   9997 A PROPÓSITO, no 99999: por debajo de #login-screen (9998),
+   #loading-screen (9999) y #sel-gestor (10000). Si algún día se
+   quedara puesto, las tres pantallas que sacan del problema siguen
+   viéndose por encima.
+
+   Y no tapa el menú: el bridge_layout_main.xml que escribe el CI pone
+   el WebView con weight=1 y el sh_nav DEBAJO, fuera de él. El peor
+   caso de un telón atascado es un área de contenido vacía con la
+   barra de abajo funcionando, no un gestor atrapado. */
+#telon-nativo{position:fixed;inset:0;background:var(--bg);z-index:9997;display:none}
+#telon-nativo.puesto{display:block}
 .loading-logo{font-family:'Barlow Condensed',sans-serif;font-size:34px;font-weight:800;letter-spacing:.01em;text-transform:uppercase;color:#f1f2ee}
 .loading-logo span,.loading-logo em{font-style:normal;color:#ff7845}
 .loading-sub{font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8a93a0}
@@ -1435,6 +1461,10 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
   <div class="loading-sub" id="loading-gestor">Cargando cartera…</div>
   <div class="loading-sub" id="loading-msg">Conectando con Firebase…</div>
 </div>
+
+<!-- Ver el bloque EL TELÓN en el CSS. Vacío a propósito: no es una
+     pantalla de carga, es la ausencia de pantalla. -->
+<div id="telon-nativo"></div>
 
 <div id="sync-badge"></div>
 
@@ -2489,9 +2519,18 @@ function _gestorActivo(){
   return GESTORES.find(g => g.id === id) || null;
 }
 
-window.elegirGestor = function(id){
+/**
+ * Fija el gestor activo y mueve la bolsa de ajustes de uno a otro.
+ *
+ * SE SEPARO DE elegirGestor PORQUE AHORA HAY DOS CAMINOS. El selector
+ * recarga la pagina —no tiene credenciales que perder—. El arranque sin
+ * selector NO puede recargar: lleva la contrasena en memoria y solo en
+ * memoria, y una recarga la tiraria y obligaria a escribirla otra vez.
+ * La parte que ambos comparten es esta.
+ */
+function _fijarGestor(id){
   const g = GESTORES.find(x => x.id === id);
-  if(!g || !g.config) return;
+  if(!g || !g.config) return false;
   const previo = localStorage.getItem('gestorActivo');
   if(previo && previo !== id){
     // Guardar los ajustes del gestor que sale
@@ -2509,7 +2548,12 @@ window.elegirGestor = function(id){
   try{
     const bolsa = JSON.parse(localStorage.getItem('ajustes:'+id) || '{}');
     Object.entries(bolsa).forEach(([k,v]) => localStorage.setItem(k,v));
-  }catch(err){ window._traza && window._traza("index/elegirGestor", err); }
+  }catch(err){ window._traza && window._traza("index/_fijarGestor", err); }
+  return true;
+}
+
+window.elegirGestor = function(id){
+  if(!_fijarGestor(id)) return;
   // Con catch: si cerrar lo nativo falla, se recarga IGUAL. Quedarse sin
   // recargar deja la sesión a medias — gestor viejo en pantalla, gestor
   // nuevo en localStorage — que es peor que una pantalla colgada.
@@ -2567,17 +2611,19 @@ window._cerrarTodoLoNativo = function(){
   return Promise.race([todos, new Promise(r => setTimeout(r, 1200))]);
 };
 
-function _pintarSelectorGestor(){
+function _pintarSelectorGestor(lista, alElegir){
   const cont = document.getElementById('sel-gestor-lista');
   if(!cont) return;
-  cont.innerHTML = GESTORES.map((g, i) => {
+  const cuales = (lista && lista.length) ? lista : GESTORES;
+  const accion = alElegir || 'window.elegirGestor';
+  cont.innerHTML = cuales.map((g, i) => {
     const listo = !!g.config;
     // --sgb-orden lleva el retardo de entrada. Va aqui y no en el CSS
     // porque el CSS tendria que enumerar un :nth-child por gestor, y esa
     // lista ya se quedo corta una vez al llegar el cuarto.
     return `<button type="button" class="sel-gestor-boleto${listo?'':' sin-config'}"
               style="--sgb-orden:${i}"
-              ${listo?`onclick="window.elegirGestor('${g.id}')"`:'disabled'}>
+              ${listo?`onclick="${accion}('${g.id}')"`:'disabled'}>
       <span class="sgb-talon">${g.num}</span>
       <span class="sgb-perf"></span>
       <span class="sgb-cuerpo">
@@ -2632,13 +2678,144 @@ function _cerrarIntro(motivo){
   }
 })();
 
-const _gsel = _gestorActivo();
+// ═══ ARRANQUE SIN SELECTOR ══════════════════════════════════════════
+//
+// EL PROBLEMA QUE RESUELVE. Cada gestor tiene su PROPIO proyecto de
+// Firebase, y Firebase Auth es por proyecto: no se puede validar una
+// contrasena sin haber decidido antes contra que proyecto preguntar.
+// De ahi salio el selector. Pero el APK lleva las cinco configuraciones
+// dentro, asi que se les puede preguntar A TODAS a la vez cual reconoce
+// la cuenta — y la que conteste ES el gestor. El selector sobra.
+//
+// POR QUE ESTO NO OBLIGA A REESCRIBIR NADA. Debajo de esta linea hay
+// ~8.700 lineas de codigo de modulo, 330 declaraciones de nivel
+// superior y 94 funciones que el HTML llama por onclick. Envolverlas en
+// una funcion para poder decidir el gestor mas tarde romperia esos 94
+// onclick, porque dejarian de ser globales. Como el modulo es
+// type="module", `await` de nivel superior PAUSA la evaluacion aqui
+// mismo y la reanuda en el mismo ambito: nada de abajo se entera.
+//
+// EL PRECIO. `await` de nivel superior necesita un WebView moderno
+// (Chromium 89+). De ahi el interruptor.
+const USAR_SELECTOR_DE_GESTOR = false;   // true devuelve el selector de siempre
+
+/** Contrasena en memoria y SOLO en memoria, para la sesion real de abajo. */
+let _credencialesSondeo = null;
+
+/**
+ * Pregunta a los proyectos indicados cual reconoce esta cuenta.
+ *
+ * EN PARALELO, NO EN FILA. Cinco preguntas seguidas tardan cinco veces
+ * mas y en la calle eso se nota; juntas tardan lo que la mas lenta.
+ *
+ * DISTINGUE "no eres tu" DE "no hay red". Un fetch que revienta es red;
+ * uno que contesta 400 es credencial. Confundirlos manda al gestor a
+ * revisar su contrasena cuando lo que pasa es que no hay senal.
+ */
+async function _sondearGestores(ids, correo, pass){
+  const cuales = GESTORES.filter(g => ids.includes(g.id) && g.config && g.config.apiKey);
+  const partes = await Promise.all(cuales.map(async g => {
+    try{
+      const r = await fetch(
+        'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + g.config.apiKey,
+        { method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ email: correo, password: pass, returnSecureToken: true }) }
+      );
+      return { id: g.id, acepto: r.ok, hubloRed: true };
+    }catch(err){
+      window._traza && window._traza("index/_sondearGestores", err);
+      return { id: g.id, acepto: false, hubloRed: false };
+    }
+  }));
+  return {
+    aceptaron: partes.filter(x => x.acepto).map(x => x.id),
+    hubloRed:  partes.some(x => x.hubloRed)
+  };
+}
+
+/**
+ * Muestra la pantalla de credenciales y devuelve el gestor que resulte.
+ *
+ * NO TOCA KOTLIN. La hoja nativa ya escribe en #login-email y
+ * #login-pass y llama a window.doLogin(); y para saber si entro consulta
+ * window.__convauSesion, que escribe onAuthStateChanged mas abajo. Aqui
+ * solo se sustituye doLogin mientras dura esta fase. Cuando el modulo
+ * siga, el doLogin de verdad lo reemplaza.
+ */
+function _entrarSinSelector(){
+  return new Promise(resolve => {
+    const ponerError = (txt) => {
+      const el = document.getElementById('login-error');
+      if(el) el.textContent = txt || '';
+    };
+
+    // El desempate: cuando dos proyectos aceptan la misma cuenta. Pasa
+    // cuando alguien tiene cuenta en dos carteras. Se pregunta UNA vez,
+    // solo entre los que aceptaron, y se recuerda.
+    const desempatar = (ids) => new Promise(elegido => {
+      window._resolverEmpate = (id) => { delete window._resolverEmpate; elegido(id); };
+      const sub = document.querySelector('#sel-gestor .sg-sub');
+      if(sub) sub.textContent = 'Esa cuenta existe en mas de una cartera. ¿A cual entras?';
+      _pintarSelectorGestor(GESTORES.filter(g => ids.includes(g.id)), 'window._resolverEmpate');
+    });
+
+    window.doLogin = async function(){
+      const correo = (document.getElementById('login-email')?.value || '').trim();
+      const pass   =  document.getElementById('login-pass')?.value || '';
+      if(!correo || !pass){ ponerError('Escribe tu correo y contrasena.'); return; }
+      ponerError('');
+
+      try{
+        // CAMINO NORMAL: UNA SOLA PETICION. Si el aparato recuerda quien
+        // entro la ultima vez se le pregunta a ese y a nadie mas. El
+        // abanico solo se abre si eso falla — importa porque Firebase
+        // bloquea temporalmente tras varios intentos fallidos, y
+        // preguntar a cinco gastaria ese margen cinco veces mas rapido.
+        const ultimo = localStorage.getItem('ultimoGestor');
+        let res = { aceptaron: [], hubloRed: true };
+        if(ultimo && GESTORES.some(g => g.id === ultimo)){
+          res = await _sondearGestores([ultimo], correo, pass);
+        }
+        if(!res.aceptaron.length){
+          res = await _sondearGestores(GESTORES.map(g => g.id), correo, pass);
+        }
+
+        if(!res.aceptaron.length){
+          ponerError(res.hubloRed
+            ? 'Correo o contrasena incorrectos.'
+            : 'Sin conexion. No se pudo verificar la cuenta.');
+          return;
+        }
+
+        const id = res.aceptaron.length === 1
+          ? res.aceptaron[0]
+          : await desempatar(res.aceptaron);
+        if(!id) return;
+
+        if(!_fijarGestor(id)){ ponerError('Esa cartera no esta configurada.'); return; }
+        localStorage.setItem('ultimoGestor', id);
+        _credencialesSondeo = { correo, pass };
+        document.getElementById('sel-gestor')?.classList.add('hidden');
+        resolve(GESTORES.find(g => g.id === id));
+      }catch(err){
+        window._traza && window._traza("index/doLogin(sondeo)", err);
+        ponerError('No se pudo verificar la cuenta. Intenta de nuevo.');
+      }
+    };
+  });
+}
+
+let _gsel = _gestorActivo();
 if(!_gsel){
-  // Sin gestor elegido no se inicializa Firebase: se muestra el selector y se
-  // detiene todo aquí. El reload posterior ya entra con configuración.
-  document.addEventListener('DOMContentLoaded', _pintarSelectorGestor);
-  if(document.readyState !== 'loading') _pintarSelectorGestor();
-  throw new Error('[ConvAU] Esperando selección de gestor.');
+  if(USAR_SELECTOR_DE_GESTOR){
+    // CAMINO ANTERIOR, entero y vivo. Sin gestor elegido no se
+    // inicializa Firebase: se muestra el selector y se detiene todo
+    // aqui. El reload posterior ya entra con configuracion.
+    document.addEventListener('DOMContentLoaded', () => _pintarSelectorGestor());
+    if(document.readyState !== 'loading') _pintarSelectorGestor();
+    throw new Error('[ConvAU] Esperando selección de gestor.');
+  }
+  _gsel = await _entrarSinSelector();
 }
 
 const app = initializeApp(_gsel.config);
@@ -2821,6 +2998,33 @@ document.addEventListener('DOMContentLoaded', _pintarPermisosAjustes);
 if(document.readyState !== 'loading') _pintarPermisosAjustes();
 const db  = getDatabase(app);
 const auth = getAuth(app);
+
+// ── LA SESION DE VERDAD, CUANDO SE ENTRO SIN SELECTOR ───────────────
+//
+// El sondeo de arriba fue por REST y sirvio SOLO para averiguar de quien
+// es la cuenta: no deja sesion en el SDK Web, que es el que usa toda la
+// app. Asi que aqui se inicia la sesion de verdad, ya con el proyecto
+// correcto, y la contrasena se suelta en el acto.
+//
+// No hay recarga de por medio a proposito: recargar tirararia la
+// contrasena —vive en memoria y solo en memoria— y obligaria a
+// escribirla dos veces.
+//
+// Sin await: onAuthStateChanged mas abajo es quien recoge el resultado,
+// como con cualquier otro inicio de sesion. Esperar aqui detendria el
+// arranque de la app por una llamada de red.
+if(_credencialesSondeo){
+  const _cred = _credencialesSondeo;
+  _credencialesSondeo = null;
+  signInWithEmailAndPassword(auth, _cred.correo, _cred.pass).catch(err => {
+    // Aceptaron el sondeo y falla el SDK: no es la contrasena. Es red,
+    // reloj del telefono o el proyecto. Se dice lo que se sabe en vez de
+    // mandar a revisar una contrasena que acaba de funcionar.
+    window._traza && window._traza("index/sesionTrasSondeo", err);
+    const el = document.getElementById('login-error');
+    if(el) el.textContent = 'La cuenta es correcta pero no se pudo abrir la sesion. Revisa la conexion.';
+  });
+}
 const CREF = ref(db,'clientes');
 const ZREF = ref(db,'zonas');
 const PLREF = ref(db,'plantillasMensajes');
@@ -3048,6 +3252,50 @@ function _leerCacheCartera(){
   }catch(e){ return null; }
 }
 
+// ══════════════════════════════════════════════════════════════════
+// EL REVELADO NO SE TAPA
+// ══════════════════════════════════════════════════════════════════
+// FALLO REAL: al entrar, la animación del nombre del gestor no se veía.
+//
+// No era que no corriera: corría DEBAJO. La hoja de login es un
+// BottomSheetDialogFragment sobre el MainActivity, y Hoy es una
+// Activity de pantalla completa. En cuanto Firebase confirmaba sesión,
+// esta misma rama abría Hoy — y con caché de cartera lo hacía de forma
+// SÍNCRONA, o sea antes de que la hoja alcanzara siquiera a empezar los
+// 4,45 s del revelado. La animación entera transcurría tapada.
+//
+// Es el mismo fallo de siempre del proyecto —algo que nace debajo de
+// una Activity nativa— pero al revés de como se ha visto hasta ahora:
+// aquí lo tapado no es un overlay del HTML, es otra pieza nativa.
+//
+// Se resuelve reteniendo la apertura de Hoy hasta que la hoja avise que
+// terminó. El aviso ya existía y no se usaba para esto: 'loginExitoso'
+// se emite justo al final de revelar(), antes del dismiss().
+let _reveladoEnCurso = false, _reveladoReloj = 0;
+
+function _esperarRevelado(){
+  if(_reveladoEnCurso) return;
+  _reveladoEnCurso = true;
+  _trazaLogin('revelado en curso: Hoy espera');
+  // El telón tapa lo que queda detrás. Entre el dismiss() de la hoja y
+  // la apertura de Hoy el WebView queda al frente con su HTML, que es
+  // exactamente el hueco que el telón viene a cubrir.
+  window.subirTelon && window.subirTelon();
+  clearTimeout(_reveladoReloj);
+  // TOPE DURO. Si 'loginExitoso' no llegara —la hoja destruida, el
+  // oyente perdido— el gestor se quedaría mirando una pantalla sin
+  // cartera. 7 s son los 4,45 del revelado con margen de sobra.
+  _reveladoReloj = setTimeout(()=>{ _terminarRevelado('tope de 7 s'); }, 7000);
+}
+
+function _terminarRevelado(porque){
+  if(!_reveladoEnCurso) return;
+  clearTimeout(_reveladoReloj); _reveladoReloj = 0;
+  _reveladoEnCurso = false;
+  _trazaLogin('revelado terminado (' + porque + '): se abre Hoy');
+  _abrirHoyNativaAlArrancar();
+}
+
 // ── AUTH STATE ──────────────────────────
 onAuthStateChanged(auth, user=>{
   if(user){
@@ -3061,6 +3309,11 @@ onAuthStateChanged(auth, user=>{
     // respondido con error. Ahora la única fuente de verdad es esta
     // bandera, escrita por el propio onAuthStateChanged de Firebase.
     window.__convauSesion = true;
+    // ANTES QUE NADA de lo que abre pantallas: si la hoja nativa de
+    // login está puesta, va a arrancar el revelado en cuanto vea la
+    // bandera de arriba. Hoy espera a que termine. Ver el bloque EL
+    // REVELADO NO SE TAPA.
+    if(_loginHojaAbierta) _esperarRevelado();
     _activarMenuNativo('hoy');
     // Usuario autenticado — mostrar app
     document.getElementById('login-screen').classList.add('hidden');
@@ -3275,9 +3528,13 @@ window.abrirLoginNativoOWeb = function(){
       _listenerLoginExitosoListo = true;
       LS.addListener('loginExitoso', ()=>{
         // El propio window.doLogin() ya oculta #login-screen al confirmar
-        // sesión (ver más abajo) — la hoja nativa solo necesita cerrarse
-        // a sí misma, lo cual ya hace sola (dismiss() dentro de
-        // LoginSheet.kt tras onExito). No hay nada más que hacer aquí.
+        // sesión (ver más abajo) — la hoja nativa se cierra sola
+        // (dismiss() dentro de LoginSheet.kt tras onExito).
+        //
+        // ESTE EVENTO SE EMITE AL FINAL DE revelar(), no al confirmar la
+        // sesión. Por eso es el punto exacto donde soltar a Hoy: antes
+        // la abriría encima de la animación. Ver EL REVELADO NO SE TAPA.
+        _terminarRevelado('avisó la hoja');
       });
       // FALTABA: sin esto, deslizar la hoja hacia abajo o tocar fuera la
       // cerraba y dejaba la app en NEGRO — #app-root oculto (no hay
@@ -3291,6 +3548,7 @@ window.abrirLoginNativoOWeb = function(){
         // Aquí el HTML sí corresponde: el gestor cerró la hoja a
         // propósito y necesita alguna forma de entrar.
         _loginHojaAbierta = false;
+        _terminarRevelado('la hoja se cerró sin sesión');
         window._revelarLoginHTML('la hoja nativa se cerró sin sesión');
       });
     }
@@ -6901,6 +7159,46 @@ window._confirmar = async function(mensaje, titulo){
   return confirm(mensaje);
 };
 
+// ══════════════════════════════════════════════════════════════════
+// EL TELÓN — el HTML sigue ahí, pero no se ve
+// ══════════════════════════════════════════════════════════════════
+// Ver el bloque largo del CSS para el porqué. Aquí solo el mando.
+//
+// LO QUE MANDA DE VERDAD es Kotlin: ShellNav avisa en CADA reanudación
+// de Activity si la que está delante es o no el contenedor del
+// WebView. Se apoya en el ciclo de vida de la Application, así que se
+// entera de todas — incluidas las que no emiten evento de cierre
+// (Cartera no emite ninguno) y las que se escriban mañana.
+//
+// Las llamadas de este lado son el cinturón: suben el telón un
+// instante ANTES de pedir la pantalla nativa, que es cuando el HTML
+// todavía está al frente, y lo bajan si la pantalla no llegó a abrir.
+let _telonReloj = 0, _telonVigilante = 0;
+
+window.subirTelon = function(){
+  const el = document.getElementById('telon-nativo');
+  if(!el) return;
+  // Si había una bajada en camino se cancela: navegar entre pestañas
+  // manda una bajada y una subida con milisegundos de diferencia, y
+  // sin esto el telón parpadearía justo en el hueco que viene a tapar.
+  clearTimeout(_telonReloj); _telonReloj = 0;
+  el.classList.add('puesto');
+  // VIGILANTE. Si por lo que sea dejaran de llegar avisos, el telón se
+  // baja solo. Bajarlo de más no cuesta nada —si hay una pantalla
+  // nativa encima, nadie ve el WebView de todos modos—; dejarlo puesto
+  // para siempre sí. Se rearma en cada subida, y llega una por cada
+  // reanudación.
+  clearTimeout(_telonVigilante);
+  _telonVigilante = setTimeout(()=>{ el.classList.remove('puesto'); }, 25000);
+};
+
+window.bajarTelon = function(){
+  const el = document.getElementById('telon-nativo');
+  if(!el) return;
+  clearTimeout(_telonReloj);
+  _telonReloj = setTimeout(()=>{ el.classList.remove('puesto'); _telonReloj = 0; }, 250);
+};
+
 function _activarMenuNativo(tab){
   const SP = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ShellPlugin;
   if(!SP) return;
@@ -6909,6 +7207,9 @@ function _activarMenuNativo(tab){
   if(!_menuNativoListo){
     _menuNativoListo = true;
     SP.addListener('navegar', d=>{ window.navegarA(d && d.tab); });
+    SP.addListener('telon', d=>{
+      if(d && d.tapar) window.subirTelon(); else window.bajarTelon();
+    });
   }
   SP.activarMenuNativo({tab: tab||'hoy'});
 }
@@ -7341,6 +7642,7 @@ function _abrirHoyNativaSiCorresponde(){
   }
 
   _hoyNativaPedida=true;
+  window.subirTelon && window.subirTelon();
   // Si la Activity ya está abierta, mostrarHoy() del lado Kotlin
   // repinta en vez de apilar otra encima — ver HoySheetPlugin.kt.
   _siNoAbre(HS.mostrarHoy(_hoyContratoNativo()), 'la pantalla de Hoy');
@@ -7369,6 +7671,9 @@ function _abrirHoyNativaAlArrancar(){
   // Si quedó algún modal HTML abierto detrás, se cierra ahora.
   try{ window._cerrarModalesHtmlColgados(); }catch(err){ window._traza && window._traza("index/_abrirHoyNativaAlArrancar", err); }
 
+  // La animación del login está corriendo debajo: abrir Hoy ahora la
+  // taparía entera. _terminarRevelado() vuelve a llamar aquí.
+  if(_reveladoEnCurso) return;
   if(_hoyArranqueHecho) return;
   if(!_hoyEsNativa()) return;
   const activa = document.querySelector('.view.active');
@@ -8570,6 +8875,7 @@ function _msgAbrirNativa(destino, proposito){
   }
 
   _msgAbierta=true;
+  window.subirTelon && window.subirTelon();
   _siNoAbre(MS.mostrarMensaje(_msgContrato()), 'la pantalla de Mensajes');
   return true;
 }
@@ -10111,6 +10417,7 @@ function _abrirListaNativa(contrato){
   // la bandera evita duplicarlos.
   _ajRegistrarListeners();
   _ajAbierta=true;
+  window.subirTelon && window.subirTelon();
   // Con red: si Ajustes no abre, hasta ahora era silencio total.
   _siNoAbre(AJ.mostrarAjustes(contrato), 'Ajustes');
 }
@@ -10864,6 +11171,9 @@ window._actualizarCarteraNativa = function(){
 function _siNoAbre(promesa, queEs){
   if(promesa && typeof promesa.catch === 'function'){
     promesa.catch(e=>{
+      // No llegó a abrir: si el telón subió, aquí se baja. Un telón
+      // puesto sin pantalla nativa detrás es un area vacia.
+      window.bajarTelon && window.bajarTelon();
       console.error('[ConvAU] no abrió: ' + queEs, e);
       alert('No se pudo abrir ' + queEs + '. Inténtalo otra vez.');
     });
@@ -10934,6 +11244,7 @@ function _abrirCarteraNativaSiCorresponde(modoInicial){
   const gruposUrgencia = _agruparZona(listaFiltradaInicial).map(_grupoUrgenciaAJson);
   const gruposZona = _gruposZonaConMapa(_cli2PorZonaFiltrada(listaFiltradaInicial));
 
+  window.subirTelon && window.subirTelon();
   _siNoAbre(CS.mostrarCartera({
     kpisJson: JSON.stringify(_kpisCarteraAJson()),
     gruposUrgenciaJson: JSON.stringify(gruposUrgencia),
