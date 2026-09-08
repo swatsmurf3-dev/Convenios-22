@@ -6,22 +6,61 @@
 
   Las letras del nombre se inflan por código (una TextView por letra
   dentro de lgIntroVictoria / lgIntroCentro) para poder escalonarlas.
+
+  ══ POR QUÉ LA RAÍZ ES wrap_content Y NO match_parent ══════════════
+
+  FALLO REAL: la intro salía en la esquina superior izquierda y casi no
+  se veía.
+
+  Este layout se diseñó como SOBRECAPA dentro de lg_login.xml, donde su
+  raíz es hija de lgRoot y match_parent funciona. Pero la intro se mudó
+  a IntroSheet, que lo infla como vista raíz de un
+  BottomSheetDialogFragment — y ahí no.
+
+  Es la misma causa que dejó el login en negro en su día, medida en
+  campo y anotada en LoginSheet.kt: BottomSheetBehavior sobrescribe
+  onMeasureChild() para su hijo directo. No es un ViewGroup que
+  propague MATCH_PARENT hacia abajo, sino un Behavior con su propia
+  lógica de medición pensada para medir el CONTENIDO real del sheet. El
+  diagnóstico de entonces dio el contenedor en 2102px y la raíz en 0px
+  a pesar del match_parent.
+
+  Con la raíz en 0 de alto, todo lo que lleva layout_gravity="center"
+  se centra dentro de una caja de nada — o sea arriba a la izquierda —
+  y el resto se recorta. Exactamente el síntoma.
+
+  wrap_content deja que el árbol se mida por su contenido real, y
+  IntroSheet.onViewCreated() sube el suelo con
+  `view.minimumHeight = alturaPantalla`. Los cuatro hijos directos son
+  match_parent, así que la segunda pasada de FrameLayout los vuelve a
+  medir contra el alto ya resuelto y todos llenan la pantalla.
+  (Esa segunda pasada solo corre si hay MÁS DE UN hijo match_parent —
+  rareza real de FrameLayout en AOSP. Aquí hay cuatro; si algún día
+  quedara uno solo, este layout deja de centrarse.)
+
+  El <include> de lg_intro que sigue en lg_login.xml está en `gone` y
+  ya no se usa: la intro corre en IntroSheet desde que se movió al
+  arranque de la app.
 -->
 <FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/lgIntroRoot"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
+    android:layout_height="wrap_content"
     android:background="@color/lg_fondo"
     android:clickable="true"
     android:focusable="true"
     android:visibility="gone">
 
-    <!-- Empuje de cámara: todo lo de dentro escala en conjunto -->
+    <!-- Empuje de cámara: todo lo de dentro escala en conjunto.
+         layout_gravity="center" es red, no adorno: si esto llenara la
+         raíz no hace nada, y si algún día no la llenara, el contenido
+         se queda centrado en vez de irse arriba a la izquierda. -->
     <FrameLayout
         android:id="@+id/lgIntroCamara"
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:layout_height="match_parent"
+        android:layout_gravity="center">
 
         <View
             android:id="@+id/lgIntroHalo"

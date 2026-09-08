@@ -6,6 +6,43 @@
 <title>Convenios — Cobranza</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0c0e0d">
+<script>
+/* ══ EL TEMA NO PUEDE DEPENDER DE QUE EL MÓDULO LLEGUE HASTA ABAJO ══
+   native.css carga al final y redefine :root con la paleta CLARA
+   (--bg:#e8ebe7). Lo oscuro solo vuelve con [data-theme="dark"], y quien
+   ponía ese atributo era un IIFE de la línea ~6200 — o sea DENTRO del
+   <script type="module">.
+
+   FALLO REAL (v341): el módulo se detuvo antes de esa línea y la app
+   quedó gris claro con todo oculto. Se leyó como "una ventana vacía de
+   Android" y se fue a buscar el fallo al lado equivocado. Lo que se veía
+   era el propio --bg de la app.
+
+   Puesto aquí, cualquier parada futura del módulo se ve NEGRO-VERDE: la
+   pantalla sigue rota, pero rota como esta app, no como otra. El IIFE de
+   abajo se queda y no estorba: lee la misma clave y da lo mismo. */
+(function(){
+  try{
+    var m = (localStorage.getItem('theme') === 'light') ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', m);
+  }catch(e){ document.documentElement.setAttribute('data-theme','dark'); }
+})();
+/* ══ RESPALDO DE REVELADO, POR SI EL MÓDULO NO LLEGA A DEFINIRLO ══
+   El tope duro de 12 s de la portada llama a window._revelarLoginHTML().
+   La versión de verdad se define en la línea ~3513, DEBAJO del `await` de
+   nivel superior: si el arranque se para en ese await, el tope encuentra
+   undefined, no revela nada, y la app se queda sin ninguna pantalla y sin
+   forma de entrar. Este mínimo existe desde el primer milisegundo; el de
+   verdad lo reemplaza en cuanto el módulo pasa por ahí. */
+window._revelarLoginHTML = function(motivo){
+  try{
+    var el = document.getElementById('login-screen');
+    if(el) el.classList.remove('hidden');
+    if(window._arranqueQuitar) window._arranqueQuitar();
+    if(window._trazaLoginTemprana) window._trazaLoginTemprana(motivo);
+  }catch(e){ /* SILENCIOS-OK: corre antes de que exista _traza */ }
+};
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Convenios">
@@ -2744,6 +2781,35 @@ async function _sondearGestores(ids, correo, pass){
  */
 function _entrarSinSelector(){
   return new Promise(resolve => {
+    // ═══ QUIEN ESPERA, ENSEÑA ═══════════════════════════════════════
+    //
+    // FALLO REAL (v341, medido en la captura de campo): esta función
+    // montaba window.doLogin y se quedaba esperando SIN MOSTRAR NADA.
+    // Quien abría el login —hoja nativa o HTML— era
+    // _abrirLoginNativoAlArrancar(), llamada desde la rama else de
+    // onAuthStateChanged... que se registra CIENTOS DE LÍNEAS MÁS ABAJO,
+    // debajo del `await` que espera a esta promesa.
+    //
+    // O sea: sin gestor guardado, el módulo se paraba aquí aguardando un
+    // login que nada iba a enseñar nunca. La intro corría (está arriba
+    // del await), terminaba, y la app se quedaba en el --bg de
+    // native.css con todas las capas ocultas. Bloqueo perfecto y mudo.
+    //
+    // La hoja nativa no se puede pedir desde aquí: abrirLoginNativoOWeb
+    // tampoco existe todavía. El login HTML sí, y es el respaldo que ya
+    // está probado — sus campos son los mismos que la hoja nativa
+    // rellena, y window.doLogin ya quedó sustituido por el del sondeo.
+    //
+    // Se espera a la intro por la misma razón que el resto: dos cosas
+    // encimadas al arrancar es el bug de las pantallas apiladas.
+    const _ensenarCredenciales = () => {
+      const el = document.getElementById('login-screen');
+      if(el) el.classList.remove('hidden');
+      if(window._arranqueQuitar) window._arranqueQuitar();
+    };
+    if(window._cuandoTermineIntro) window._cuandoTermineIntro(_ensenarCredenciales);
+    else _ensenarCredenciales();
+
     const ponerError = (txt) => {
       const el = document.getElementById('login-error');
       if(el) el.textContent = txt || '';
@@ -7678,8 +7744,18 @@ function _abrirHoyNativaAlArrancar(){
   if(!_hoyEsNativa()) return;
   const activa = document.querySelector('.view.active');
   if(!activa || activa.id !== 'view-hoy') return;
+  // La bandera se pone AQUÍ y no dentro del diferido: es "una vez por
+  // sesión", y dejarla para después encolaría una llamada por cada
+  // actualización de Firebase que llegue mientras corre la intro.
   _hoyArranqueHecho=true;
-  _abrirHoyNativaSiCorresponde();
+  // DOS HOJAS NATIVAS A LA VEZ ES EL BUG DE LAS PANTALLAS APILADAS.
+  // Con sesión guardada —el caso de todos los días— onAuthStateChanged
+  // resuelve mientras la intro sigue puesta, así que Hoy se lanzaba
+  // ENCIMA de ella. El login ya esperaba por esto mismo; Hoy no.
+  // Si no hubo intro, _cuandoTermineIntro corre en el acto y esto no
+  // cambia nada respecto a como estaba.
+  if(window._cuandoTermineIntro) window._cuandoTermineIntro(_abrirHoyNativaSiCorresponde);
+  else _abrirHoyNativaSiCorresponde();
 }
 
 window._actualizarHoyNativa=function(){
