@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Casilla "Recordar equipo" marcada. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="3dp" />
+            <gradient
+                android:type="linear"
+                android:angle="270"
+                android:startColor="#FF9463"
+                android:endColor="@color/lg_naranja_hondo" />
+        </shape>
+    </item>
+    <item
+        android:drawable="@drawable/lg_ic_check"
+        android:gravity="center"
+        android:width="11dp"
+        android:height="11dp" />
+</layer-list>

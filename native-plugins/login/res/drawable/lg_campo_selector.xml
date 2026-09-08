@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cambia el fondo del campo cuando toma el foco. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true" android:drawable="@drawable/lg_campo_fondo_activo" />
+    <item android:drawable="@drawable/lg_campo_fondo" />
+</selector>

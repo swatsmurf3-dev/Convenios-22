@@ -449,6 +449,23 @@ jobs:
             "https://github.com/google/fonts/raw/main/apache/robotomono/RobotoMono%5Bwght%5D.ttf" \
             || echo "::warning::DM Mono y su alterna fallaron — se usará una fuente del sistema del runner."
 
+          # ── ARCHIVO — la del login rediseñado ────────────────────────
+          # Los layouts del login piden @font/archivo. No existía en el
+          # proyecto: sin esto, aapt2 falla y no compila. Se baja el peso
+          # variable; la alterna es Archivo Narrow, de la misma familia.
+          bajar_con_resguardo native-plugins/tema/font/archivo.ttf \
+            "https://github.com/google/fonts/raw/main/ofl/archivo/Archivo%5Bwdth,wght%5D.ttf" \
+            "https://github.com/google/fonts/raw/main/ofl/archivonarrow/ArchivoNarrow%5Bwght%5D.ttf" \
+            || echo "::warning::Archivo y su alterna fallaron — se usará una fuente del sistema del runner."
+
+          # ── dm_mono, EL MISMO ARCHIVO CON EL NOMBRE QUE PIDE EL DISEÑO ─
+          # El proyecto lo tiene como dm_mono_regular; los layouts del
+          # login lo citan como @font/dm_mono. Se duplica en vez de
+          # editar veinte referencias: es la MISMA DM Mono, y así el
+          # layout entregado no se toca ni en una línea.
+          cp native-plugins/tema/font/dm_mono_regular.ttf \
+             native-plugins/tema/font/dm_mono.ttf 2>/dev/null
+
           # NIVEL 3 — red de seguridad final. Si a estas alturas alguna de
           # las rutas sigue sin archivo, se copia una fuente del propio
           # runner (ubuntu-latest trae DejaVu y Liberation). Se ve
@@ -485,6 +502,16 @@ jobs:
             /usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf \
             /usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf
 
+          asegurar_con_sistema native-plugins/tema/font/archivo.ttf \
+            /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf \
+            /usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf
+
+          # dm_mono se copia DESPUES de la red de seguridad: si el
+          # original acabo siendo una fuente del sistema, el alias tiene
+          # que salir de ese mismo archivo y no quedarse vacio.
+          cp native-plugins/tema/font/dm_mono_regular.ttf \
+             native-plugins/tema/font/dm_mono.ttf 2>/dev/null
+
           set -e
           echo "--- Fuentes finales (siempre deben ser 4 archivos) ---"
           ls -lh native-plugins/tema/font/
@@ -495,7 +522,7 @@ jobs:
           cp native-plugins/tema/values/*.xml android/app/src/main/res/values/
           cp native-plugins/tema/font/*.ttf android/app/src/main/res/font/
 
-          for f in barlow_condensed_semibold inter_regular inter_semibold dm_mono_regular; do
+          for f in barlow_condensed_semibold inter_regular inter_semibold dm_mono_regular dm_mono archivo; do
             if [ ! -s "android/app/src/main/res/font/$f.ttf" ]; then
               echo "::error::Falta android/app/src/main/res/font/$f.ttf — el paso de descarga debió garantizar esto."
               exit 1

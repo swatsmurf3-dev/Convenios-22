@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Botón Entrar: naranja con volumen y brillo interior arriba. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="5dp" />
+            <gradient
+                android:type="linear"
+                android:angle="270"
+                android:startColor="#FF9463"
+                android:endColor="@color/lg_naranja_hondo" />
+        </shape>
+    </item>
+    <!-- Línea de luz en el filo superior -->
+    <item android:bottom="1dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="5dp" />
+            <stroke android:width="1dp" android:color="#6BFFFFFF" />
+        </shape>
+    </item>
+</layer-list>

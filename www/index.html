@@ -2591,6 +2591,47 @@ function _pintarSelectorGestor(){
   document.getElementById('login-screen')?.classList.add('hidden');  // ni con el login
 }
 
+// ── INTRO DE ARRANQUE ────────────────────────────────────────────
+// "Victoria Centro", 5.85 s, en cada apertura de la app.
+//
+// SE PIDE Y SE SIGUE. La intro es una hoja nativa que se dibuja ENCIMA
+// del WebView: no hay nada que esperar para construir la app debajo, y
+// esperarla convertiría un adorno en un punto de fallo. Si el plugin no
+// está, si rechaza, o si el aparato va lento, esto no se entera.
+//
+// Lo único que sí espera es la hoja de login, más abajo: dos hojas
+// nativas encimadas fue exactamente el bug de las pantallas apiladas.
+let _introTerminada = false;
+const _introEspera = [];
+window._cuandoTermineIntro = function(fn){
+  if(_introTerminada){ fn(); return; }
+  _introEspera.push(fn);
+};
+function _cerrarIntro(motivo){
+  if(_introTerminada) return;
+  _introTerminada = true;
+  try{ _trazaLogin && _trazaLogin('intro terminada — ' + (motivo||'')); }catch(e){ window._traza && window._traza("index/_cerrarIntro", e); }
+  while(_introEspera.length){ try{ _introEspera.shift()(); }catch(e){ window._traza && window._traza("index/intro", e); } }
+}
+(function(){
+  const IP = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.IntroPlugin;
+  if(!IP){ _cerrarIntro('sin plugin'); return; }
+  // TOPE PROPIO, SIEMPRE. La intro dura 5.85 s; si a los 9 no ha
+  // avisado, algo se atoró y la app sigue sin ella. Un arranque que
+  // depende de que una animación conteste es un arranque que un día
+  // no arranca.
+  const reloj = setTimeout(()=>_cerrarIntro('se acabó el tiempo'), 9000);
+  try{
+    IP.addListener('introTerminada', ()=>{ clearTimeout(reloj); _cerrarIntro('avisó la hoja'); });
+    const p = IP.mostrarIntro();
+    if(p && typeof p.catch === 'function') p.catch(()=>{ clearTimeout(reloj); _cerrarIntro('la hoja rechazó'); });
+  }catch(err){
+    clearTimeout(reloj);
+    _cerrarIntro('excepción');
+    window._traza && window._traza("index/mostrarIntro", err);
+  }
+})();
+
 const _gsel = _gestorActivo();
 if(!_gsel){
   // Sin gestor elegido no se inicializa Firebase: se muestra el selector y se
@@ -3388,7 +3429,11 @@ function _abrirLoginNativoAlArrancar(){
       // El plugin pudo aparecer DESPUÉS de que el respaldo revelara el
       // HTML: se vuelve a ocultar antes de abrir la hoja.
       document.getElementById('login-screen').classList.add('hidden');
-      window.abrirLoginNativoOWeb();
+      // DOS HOJAS NATIVAS A LA VEZ ES EL BUG DE LAS PANTALLAS APILADAS.
+      // La de login se pide cuando la intro ya se quitó. Si no hubo
+      // intro, _cuandoTermineIntro corre en el acto y esto no cambia
+      // nada respecto a como estaba.
+      window._cuandoTermineIntro(function(){ window.abrirLoginNativoOWeb(); });
       // La portada se retira DESPUÉS de pedir la hoja, no antes: así el
       // gestor pasa del boleto de arranque a la hoja nativa sin ver el
       // login HTML de por medio. El retardo cubre el tiempo que Android

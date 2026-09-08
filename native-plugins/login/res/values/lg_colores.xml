@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Paleta de la pantalla de login. Los valores salen del diseño
+  aprobado; si tu tema ya define equivalentes (colors_convau.xml),
+  borra este archivo y apunta los layouts a los tuyos.
+-->
+<resources>
+    <color name="lg_naranja">#FF7845</color>
+    <color name="lg_naranja_claro">#FFA07A</color>
+    <color name="lg_naranja_hondo">#F2632C</color>
+
+    <color name="lg_fondo">#07100E</color>
+    <color name="lg_fondo_alto">#0A1412</color>
+    <color name="lg_fondo_medio">#06100E</color>
+    <color name="lg_fondo_bajo">#050C0A</color>
+    <color name="lg_campo">#0B100E</color>
+    <color name="lg_campo_alto">#0F1513</color>
+
+    <color name="lg_tinta_fuerte">#FAF8F4</color>
+    <color name="lg_tinta">#F5F3EF</color>
+    <color name="lg_tinta_media">#8A93A0</color>
+    <color name="lg_tinta_suave">#7D8792</color>
+    <color name="lg_tinta_tenue">#5D6670</color>
+    <color name="lg_marcador">#66707B</color>
+
+    <color name="lg_linea">#1A201D</color>
+    <color name="lg_borde">#26FFFFFF</color>
+    <color name="lg_borde_alto">#2BFFFFFF</color>
+    <color name="lg_pie_linea">#0FFFFFFF</color>
+
+    <color name="lg_verde">#4ADE80</color>
+    <color name="lg_error">#FF5C4D</color>
+    <color name="lg_negro">#0C0E0D</color>
+</resources>

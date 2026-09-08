@@ -4,8 +4,14 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.text.method.PasswordTransformationMethod
 import android.webkit.ValueCallback
 import android.webkit.WebView
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.LinearLayout
+import android.widget.TextView
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
@@ -60,6 +66,20 @@ import org.json.JSONObject
  */
 class LoginSheet : BottomSheetDialogFragment() {
 
+    /**
+     * ═══ INTERRUPTOR DE REVERSIÓN ═══
+     *
+     * true  -> pantalla nueva (lg_login.xml, con intro y revelado)
+     * false -> boleto de siempre (lg_login_boleto.xml)
+     *
+     * El camino viejo NO se borró: vive entero en cablearBoleto() y en
+     * su layout. Volver es cambiar esta línea y compilar, en vez de
+     * revertir cinco archivos desde la calle. Es la regla del proyecto
+     * para cambios grandes de pantalla y aquí pesa el doble: son cinco
+     * archivos nativos que se compilan a ciegas.
+     */
+    private val usarLoginNuevo = true
+
     var onExito: (() -> Unit)? = null
     var onCancelar: (() -> Unit)? = null
 
@@ -74,6 +94,17 @@ class LoginSheet : BottomSheetDialogFragment() {
 
     private var sondeoActivo = false
     private val manejador = android.os.Handler(android.os.Looper.getMainLooper())
+
+    // ── Estado de la pantalla nueva ──
+    // Vive en el fragmento y no en cablearNuevo() porque tiene que
+    // sobrevivir entre toques: una variable local dentro de la funcion
+    // de cableado se pierde en cuanto la funcion termina.
+    private var animador: LoginAnimador? = null
+    private var passVisible = false
+    private var recordar = false
+    private var enviando = false
+    /** Como quiere verse el gestor en el revelado. Se lee de JS al abrir. */
+    private var nombreGestor = ""
 
     companion object {
         /**
@@ -178,7 +209,8 @@ class LoginSheet : BottomSheetDialogFragment() {
     ): View {
         val contextoConTema = android.view.ContextThemeWrapper(requireContext(), R.style.Theme_ConvAU)
         val inflaterConTema = inflater.cloneInContext(contextoConTema)
-        return inflaterConTema.inflate(R.layout.lg_login, container, false)
+        val cual = if (usarLoginNuevo) R.layout.lg_login else R.layout.lg_login_boleto
+        return inflaterConTema.inflate(cual, container, false)
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -242,6 +274,203 @@ class LoginSheet : BottomSheetDialogFragment() {
             }
         }
 
+        if (usarLoginNuevo) cablearNuevo(view) else cablearBoleto(view)
+    }
+
+    /**
+     * PANTALLA NUEVA — el diseno con revelado del gestor.
+     *
+     * No reimplementa autenticacion: escribe en los campos de siempre
+     * y llama a window.doLogin(), igual que el boleto. Lo unico que
+     * cambia es lo que se ve y que el exito pasa por revelar().
+     *
+     * La INTRO no vive aqui: se movio al arranque de la app
+     * (IntroSheet + IntroPlugin), porque esta pantalla solo aparece
+     * cuando no hay sesion y Firebase la guarda. El <include> de
+     * lg_intro sigue en el layout, apagado (lgIntroRoot nace en gone),
+     * por si algun dia vuelve a querer verse aqui.
+     */
+    private fun cablearNuevo(view: View) {
+        // ALTO MINIMO REAL. Las sobrecapas de intro y revelado son
+        // match_parent; con la raiz en wrap_content —obligatorio dentro
+        // de BottomSheetBehavior, ver arriba— cubririan solo hasta donde
+        // llegue el contenido y dejarian franja descubierta abajo.
+        view.minimumHeight = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            requireActivity().windowManager.currentWindowMetrics.bounds.height()
+        } else {
+            @Suppress("DEPRECATION")
+            resources.displayMetrics.heightPixels
+        }
+
+        val anim = LoginAnimador(view)
+        animador = anim
+
+        val usuario = view.findViewById<EditText>(R.id.lgUsuario)
+        val pass = view.findViewById<EditText>(R.id.lgPass)
+        val ojo = view.findViewById<ImageButton>(R.id.lgOjo)
+        val entrar = view.findViewById<FrameLayout>(R.id.lgEntrar)
+        val entrarTexto = view.findViewById<TextView>(R.id.lgEntrarTexto)
+        val error = view.findViewById<TextView>(R.id.lgError)
+        val recordarFila = view.findViewById<LinearLayout>(R.id.lgRecordarFila)
+        val recordarCaja = view.findViewById<View>(R.id.lgRecordarCaja)
+        val olvide = view.findViewById<TextView>(R.id.lgOlvide)
+        val rotulo = view.findViewById<TextView>(R.id.lgRotulo)
+        val version = view.findViewById<TextView>(R.id.lgVersion)
+        val sinConexion = view.findViewById<View>(R.id.lgSinConexion)
+
+        fun mostrarError(msg: String?) {
+            if (msg.isNullOrBlank()) {
+                error.visibility = View.GONE
+            } else {
+                error.text = msg
+                error.visibility = View.VISIBLE
+            }
+        }
+
+        // El error se borra en cuanto el gestor corrige.
+        val limpiaError = object : android.text.TextWatcher {
+            override fun afterTextChanged(s: android.text.Editable?) {
+                if (error.visibility == View.VISIBLE) error.visibility = View.GONE
+            }
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        }
+        usuario.addTextChangedListener(limpiaError)
+        pass.addTextChangedListener(limpiaError)
+
+        fun pintarRecordar() {
+            recordarCaja.setBackgroundResource(
+                if (recordar) R.drawable.lg_check_on else R.drawable.lg_check_off
+            )
+        }
+        pintarRecordar()
+        recordarFila.setOnClickListener { recordar = !recordar; pintarRecordar() }
+
+        ojo.setOnClickListener {
+            passVisible = !passVisible
+            pass.transformationMethod =
+                if (passVisible) null else PasswordTransformationMethod.getInstance()
+            pass.setSelection(pass.text?.length ?: 0)
+            ojo.setColorFilter(
+                androidx.core.content.ContextCompat.getColor(
+                    requireContext(),
+                    if (passVisible) R.color.lg_naranja else R.color.lg_marcador
+                )
+            )
+        }
+
+        // QUIEN ES EL GESTOR YA SE SABE ANTES DE ENTRAR.
+        //
+        // El selector lo eligio y su Firebase es el que esta cargado, asi
+        // que el nombre del revelado no necesita venir de ningun backend:
+        // sale de las mismas tablas que ya alimentan el boleto.
+        leerGestorActivoDeJs { id ->
+            val nombre = NOMBRE_GESTOR[id] ?: ""
+            val num = NUMERO_GESTOR[id] ?: ""
+            nombreGestor = if (nombre.isNotBlank()) nombre else MARCA_APP
+            if (nombre.isNotBlank()) rotulo.text = "Cartera de $nombre"
+            if (num.isNotBlank()) version.text = "Conv\u00b7AU \u00b7 tal\u00f3n $num"
+        }
+
+        // CAMBIAR DE GESTOR NO TIENE BOTON EN ESTE DISENO.
+        //
+        // Va sobre el rotulo, que es justo el renglon que dice de quien
+        // es la cartera. No cambia un pixel: solo lo hace tocable. Sin
+        // esto, la unica salida es cerrar la hoja y caer al login HTML.
+        rotulo.setOnClickListener { ejecutarEnJs(webView, "window.cambiarDeGestor();", null) }
+
+        olvide.setOnClickListener {
+            val correoVal = usuario.text?.toString()?.trim().orEmpty()
+            val js = """
+                (function(){
+                    document.getElementById('login-email').value = ${JSONObject.quote(correoVal)};
+                    window.recuperarContrasena();
+                })();
+            """.trimIndent()
+            ejecutarEnJs(webView, js, null)
+        }
+
+        fun intentarEntrar() {
+            if (enviando) return
+            val correoVal = usuario.text?.toString()?.trim().orEmpty()
+            val passVal = pass.text?.toString().orEmpty()
+
+            if (correoVal.isEmpty() || passVal.isEmpty()) {
+                mostrarError("Escribe tu correo y contrase\u00f1a.")
+                return
+            }
+
+            enviando = true
+            mostrarError(null)
+            entrar.isEnabled = false
+            entrarTexto.text = "Verificando"
+
+            // Sesion nativa de Firebase en paralelo — puro diagnostico,
+            // no decide nada de esta pantalla. Igual que en el boleto.
+            try {
+                FirebaseNativeBridge.iniciarSesionSilenciosa(
+                    requireContext().applicationContext, gestorId, correoVal, passVal
+                )
+            } catch (err: Throwable) {
+                Traza.anota("LoginSheet.cablearNuevo", err)
+            }
+
+            val js = """
+                (function(){
+                    document.getElementById('login-error').textContent = '';
+                    document.getElementById('login-email').value = ${JSONObject.quote(correoVal)};
+                    document.getElementById('login-pass').value = ${JSONObject.quote(passVal)};
+                    window.doLogin();
+                })();
+            """.trimIndent()
+            ejecutarEnJs(webView, js, null)
+
+            iniciarSondeoDeResultado(
+                onExito = {
+                    // La hoja NO se cierra aqui: se cierra cuando el
+                    // revelado termina. Cerrarla antes dejaria la
+                    // animacion a medias sobre una pantalla que ya no
+                    // existe, que es como se tira la app.
+                    anim.revelar(nombreGestor) {
+                        enviando = false
+                        onExito?.invoke()
+                        dismiss()
+                    }
+                },
+                onError = { msg ->
+                    enviando = false
+                    entrar.isEnabled = true
+                    entrarTexto.text = "Entrar"
+                    mostrarError(msg)
+                },
+                onSinConexion = {
+                    enviando = false
+                    entrar.isEnabled = true
+                    entrarTexto.text = "Entrar"
+                    sinConexion.visibility = View.VISIBLE
+                }
+            )
+        }
+
+        entrar.setOnClickListener { intentarEntrar() }
+        pass.setOnEditorActionListener { _, accion, _ ->
+            if (accion == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
+                intentarEntrar(); true
+            } else false
+        }
+
+        anim.entradaLogin()
+    }
+
+    /**
+     * CAMINO ANTERIOR — el boleto nocturno, entero y vivo.
+     *
+     * No es código muerto: es a donde vuelve usarLoginNuevo = false.
+     * Sus ids viven en lg_login_boleto.xml. Nada de aquí se tocó al
+     * entrar la pantalla nueva, a propósito: un camino de vuelta que
+     * se retoca deja de ser un camino de vuelta.
+     */
+    private fun cablearBoleto(view: View) {
         // A diferencia del intento anterior, aquí NO se busca el WebView
         // por (activity as? MainActivity)?.getBridge()?.getWebView() —
         // ya llega como propiedad puesta por LoginSheetPlugin, que es
@@ -495,6 +724,10 @@ class LoginSheet : BottomSheetDialogFragment() {
 
     override fun onDestroyView() {
         sondeoActivo = false
+        // Un AnimatorSet vivo sobre vistas que ya no existen es la forma
+        // barata de tirar la app al girar el telefono a media intro.
+        animador?.cancelar()
+        animador = null
         super.onDestroyView()
     }
 

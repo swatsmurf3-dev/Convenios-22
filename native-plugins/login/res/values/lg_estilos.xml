@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Estilos de texto y campos de la pantalla de login.
+  Si tu tema ya define TextAppearance.ConvAU.*, borra los que
+  se repitan y deja solo los propios del login.
+-->
+<resources>
+
+    <style name="Lg.Rotulo" parent="">
+        <item name="android:fontFamily">@font/dm_mono</item>
+        <item name="android:textSize">10sp</item>
+        <item name="android:letterSpacing">0.24</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/lg_tinta_media</item>
+    </style>
+
+    <style name="Lg.Etiqueta" parent="Lg.Rotulo">
+        <item name="android:textSize">9.5sp</item>
+        <item name="android:letterSpacing">0.2</item>
+    </style>
+
+    <style name="Lg.Pie" parent="Lg.Rotulo">
+        <item name="android:textSize">9sp</item>
+        <item name="android:letterSpacing">0.16</item>
+        <item name="android:textColor">@color/lg_tinta_suave</item>
+    </style>
+
+    <style name="Lg.Marca" parent="">
+        <item name="android:fontFamily">@font/archivo</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">12.5sp</item>
+        <item name="android:letterSpacing">0.2</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/lg_tinta</item>
+    </style>
+
+    <style name="Lg.Titular" parent="">
+        <item name="android:fontFamily">@font/archivo</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">42sp</item>
+        <item name="android:letterSpacing">-0.018</item>
+        <item name="android:lineSpacingMultiplier">0.98</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/lg_tinta_fuerte</item>
+    </style>
+
+    <style name="Lg.NombreGestor" parent="Lg.Titular">
+        <item name="android:textSize">40sp</item>
+        <item name="android:letterSpacing">0.02</item>
+        <item name="android:lineSpacingMultiplier">1.02</item>
+        <item name="android:gravity">center</item>
+    </style>
+
+    <style name="Lg.Boton" parent="">
+        <item name="android:fontFamily">@font/archivo</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">12.5sp</item>
+        <item name="android:letterSpacing">0.22</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/lg_negro</item>
+    </style>
+
+    <style name="Lg.Campo" parent="Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+        <item name="boxCornerRadiusTopStart">5dp</item>
+        <item name="boxCornerRadiusTopEnd">5dp</item>
+        <item name="boxCornerRadiusBottomStart">5dp</item>
+        <item name="boxCornerRadiusBottomEnd">5dp</item>
+        <item name="boxStrokeWidth">1dp</item>
+        <item name="boxStrokeWidthFocused">1dp</item>
+        <item name="boxStrokeColor">@color/lg_campo_borde</item>
+        <item name="boxBackgroundColor">@color/lg_campo</item>
+        <item name="hintEnabled">false</item>
+    </style>
+
+</resources>

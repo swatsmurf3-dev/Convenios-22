@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Revelado del gestor — sobrecapa que aparece tras validar las
+  credenciales y antes de entrar a la cartera. Dura 4.45 s.
+  La coreografía está en LoginAnimador.revelar(nombre).
+
+  Sigue el mismo lenguaje que la intro: anillos, escáner, nombre
+  letra por letra, marco de troquel y cortina naranja de salida.
+-->
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/lgRevReveladoRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/lg_fondo_bajo"
+    android:clickable="true"
+    android:focusable="true"
+    android:visibility="gone">
+
+    <View
+        android:id="@+id/lgRevHalo"
+        android:layout_width="440dp"
+        android:layout_height="440dp"
+        android:layout_gravity="center"
+        android:background="@drawable/lg_halo"
+        android:alpha="0"
+        android:importantForAccessibility="no" />
+
+    <!-- Dos anillos que se expanden con desfase -->
+    <View
+        android:id="@+id/lgRevAnillo1"
+        android:layout_width="280dp"
+        android:layout_height="280dp"
+        android:layout_gravity="center"
+        android:background="@drawable/lg_anillo"
+        android:alpha="0"
+        android:importantForAccessibility="no" />
+
+    <View
+        android:id="@+id/lgRevAnillo2"
+        android:layout_width="280dp"
+        android:layout_height="280dp"
+        android:layout_gravity="center"
+        android:background="@drawable/lg_anillo"
+        android:alpha="0"
+        android:importantForAccessibility="no" />
+
+    <!-- Banda que barre de arriba a abajo -->
+    <View
+        android:id="@+id/lgRevEscaner"
+        android:layout_width="match_parent"
+        android:layout_height="130dp"
+        android:background="@drawable/lg_escaner"
+        android:alpha="0"
+        android:importantForAccessibility="no" />
+
+    <View
+        android:id="@+id/lgRevChispa"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_gravity="center_vertical"
+        android:background="@drawable/lg_chispa"
+        android:alpha="0"
+        android:importantForAccessibility="no" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:orientation="vertical"
+        android:gravity="center_horizontal"
+        android:paddingHorizontal="32dp">
+
+        <!-- Identidad verificada -->
+        <LinearLayout
+            android:id="@+id/lgRevVerificada"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:alpha="0">
+
+            <View
+                android:layout_width="6dp"
+                android:layout_height="6dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/lg_punto_verde" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/dm_mono"
+                android:textSize="9.5sp"
+                android:letterSpacing="0.3"
+                android:textAllCaps="true"
+                android:includeFontPadding="false"
+                android:textColor="@color/lg_tinta_media"
+                android:text="Identidad verificada" />
+        </LinearLayout>
+
+        <!-- Nombre del gestor + marco de troquel -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp">
+
+            <!--
+              Las letras se inflan por código, una TextView por letra,
+              para poder escalonar su entrada. LoginAnimador reduce el
+              cuerpo cuando el nombre es largo, así que no hace falta
+              envolver en varias líneas.
+            -->
+            <LinearLayout
+                android:id="@+id/lgRevNombre"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center"
+                android:padding="22dp" />
+
+            <View android:id="@+id/lgRevTroquelArriba" android:layout_width="match_parent" android:layout_height="1.5dp" android:layout_gravity="top" android:background="@color/lg_naranja" android:alpha="0" />
+            <View android:id="@+id/lgRevTroquelAbajo" android:layout_width="match_parent" android:layout_height="1.5dp" android:layout_gravity="bottom" android:background="@color/lg_naranja" android:alpha="0" />
+            <View android:id="@+id/lgRevTroquelIzq" android:layout_width="1.5dp" android:layout_height="match_parent" android:layout_gravity="start" android:background="@color/lg_naranja" android:alpha="0" />
+            <View android:id="@+id/lgRevTroquelDer" android:layout_width="1.5dp" android:layout_height="match_parent" android:layout_gravity="end" android:background="@color/lg_naranja" android:alpha="0" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/lgRevRotulo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="44dp"
+            android:fontFamily="@font/dm_mono"
+            android:textSize="10sp"
+            android:letterSpacing="0.24"
+            android:textAllCaps="true"
+            android:includeFontPadding="false"
+            android:textColor="@color/lg_tinta_suave"
+            android:alpha="0"
+            android:text="Tu cartera" />
+
+        <LinearLayout
+            android:id="@+id/lgRevAbriendo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:alpha="0">
+
+            <View
+                android:layout_width="44dp"
+                android:layout_height="1dp"
+                android:layout_marginEnd="9dp"
+                android:background="@drawable/lg_regla_naranja" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/dm_mono"
+                android:textSize="11sp"
+                android:letterSpacing="0.18"
+                android:textAllCaps="true"
+                android:includeFontPadding="false"
+                android:textColor="@color/lg_naranja"
+                android:text="Abriendo tu ruta" />
+
+            <View
+                android:layout_width="44dp"
+                android:layout_height="1dp"
+                android:layout_marginStart="9dp"
+                android:background="@drawable/lg_regla_naranja" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/lg_vineta"
+        android:importantForAccessibility="no" />
+
+    <View
+        android:id="@+id/lgRevCortina"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/lg_cortina"
+        android:alpha="0"
+        android:importantForAccessibility="no" />
+</FrameLayout>

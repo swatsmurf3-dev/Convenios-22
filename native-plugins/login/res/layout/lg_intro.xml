@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Intro "Victoria Centro" — sobrecapa que cubre el login al arrancar.
+  Dura 5.85 s y se puede saltar tocando la pantalla.
+  La coreografía completa está en LoginAnimador.intro().
+
+  Las letras del nombre se inflan por código (una TextView por letra
+  dentro de lgIntroVictoria / lgIntroCentro) para poder escalonarlas.
+-->
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/lgIntroRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/lg_fondo"
+    android:clickable="true"
+    android:focusable="true"
+    android:visibility="gone">
+
+    <!-- Empuje de cámara: todo lo de dentro escala en conjunto -->
+    <FrameLayout
+        android:id="@+id/lgIntroCamara"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <View
+            android:id="@+id/lgIntroHalo"
+            android:layout_width="520dp"
+            android:layout_height="520dp"
+            android:layout_gravity="center"
+            android:background="@drawable/lg_halo"
+            android:alpha="0"
+            android:importantForAccessibility="no" />
+
+        <!-- Barras de luz que suben escalonadas -->
+        <LinearLayout
+            android:id="@+id/lgIntroBarras"
+            android:layout_width="wrap_content"
+            android:layout_height="150dp"
+            android:layout_gravity="center_horizontal|bottom"
+            android:layout_marginBottom="186dp"
+            android:orientation="horizontal"
+            android:gravity="bottom"
+            android:alpha="0.85"
+            android:importantForAccessibility="no">
+
+            <View android:layout_width="9dp" android:layout_height="57dp" android:layout_marginHorizontal="3.5dp" android:background="@drawable/lg_barra_luz" />
+            <View android:layout_width="9dp" android:layout_height="96dp" android:layout_marginHorizontal="3.5dp" android:background="@drawable/lg_barra_luz" />
+            <View android:layout_width="9dp" android:layout_height="39dp" android:layout_marginHorizontal="3.5dp" android:background="@drawable/lg_barra_luz" />
+            <View android:layout_width="9dp" android:layout_height="123dp" android:layout_marginHorizontal="3.5dp" android:background="@drawable/lg_barra_luz" />
+            <View android:layout_width="9dp" android:layout_height="72dp" android:layout_marginHorizontal="3.5dp" android:background="@drawable/lg_barra_luz" />
+            <View android:layout_width="9dp" android:layout_height="150dp" android:layout_marginHorizontal="3.5dp" android:background="@drawable/lg_barra_luz" />
+            <View android:layout_width="9dp" android:layout_height="87dp" android:layout_marginHorizontal="3.5dp" android:background="@drawable/lg_barra_luz" />
+            <View android:layout_width="9dp" android:layout_height="111dp" android:layout_marginHorizontal="3.5dp" android:background="@drawable/lg_barra_luz" />
+            <View android:layout_width="9dp" android:layout_height="48dp" android:layout_marginHorizontal="3.5dp" android:background="@drawable/lg_barra_luz" />
+            <View android:layout_width="9dp" android:layout_height="84dp" android:layout_marginHorizontal="3.5dp" android:background="@drawable/lg_barra_luz" />
+            <View android:layout_width="9dp" android:layout_height="33dp" android:layout_marginHorizontal="3.5dp" android:background="@drawable/lg_barra_luz" />
+            <View android:layout_width="9dp" android:layout_height="66dp" android:layout_marginHorizontal="3.5dp" android:background="@drawable/lg_barra_luz" />
+        </LinearLayout>
+
+        <!-- Chispa: línea de horizonte que se abre -->
+        <View
+            android:id="@+id/lgIntroChispa"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_gravity="center_vertical"
+            android:background="@drawable/lg_chispa"
+            android:alpha="0"
+            android:importantForAccessibility="no" />
+
+        <!-- Nombre + marco de troquel -->
+        <FrameLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center">
+
+            <LinearLayout
+                android:id="@+id/lgIntroNombre"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center_horizontal"
+                android:padding="26dp">
+
+                <LinearLayout
+                    android:id="@+id/lgIntroVictoria"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:contentDescription="Victoria" />
+
+                <LinearLayout
+                    android:id="@+id/lgIntroCentro"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:contentDescription="Centro" />
+            </LinearLayout>
+
+            <View android:id="@+id/lgIntroTroquelArriba" android:layout_width="match_parent" android:layout_height="1.5dp" android:layout_gravity="top" android:layout_marginTop="1dp" android:background="@color/lg_naranja" android:alpha="0" />
+            <View android:id="@+id/lgIntroTroquelAbajo" android:layout_width="match_parent" android:layout_height="1.5dp" android:layout_gravity="bottom" android:layout_marginBottom="1dp" android:background="@color/lg_naranja" android:alpha="0" />
+            <View android:id="@+id/lgIntroTroquelIzq" android:layout_width="1.5dp" android:layout_height="match_parent" android:layout_gravity="start" android:layout_marginStart="1dp" android:background="@color/lg_naranja" android:alpha="0" />
+            <View android:id="@+id/lgIntroTroquelDer" android:layout_width="1.5dp" android:layout_height="match_parent" android:layout_gravity="end" android:layout_marginEnd="1dp" android:background="@color/lg_naranja" android:alpha="0" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/lgIntroPie"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:layout_marginBottom="118dp"
+            android:gravity="center"
+            android:fontFamily="@font/dm_mono"
+            android:textSize="10.5sp"
+            android:letterSpacing="0.3"
+            android:textAllCaps="true"
+            android:includeFontPadding="false"
+            android:textColor="@color/lg_tinta_media"
+            android:alpha="0"
+            android:text="Controla Mx · Cobranza" />
+
+        <LinearLayout
+            android:id="@+id/lgIntroPuntos"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal|bottom"
+            android:layout_marginBottom="74dp"
+            android:orientation="horizontal"
+            android:alpha="0"
+            android:importantForAccessibility="no" />
+    </FrameLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/lg_vineta"
+        android:importantForAccessibility="no" />
+
+    <View
+        android:id="@+id/lgIntroFlash"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@android:color/white"
+        android:alpha="0"
+        android:importantForAccessibility="no" />
+
+    <View
+        android:id="@+id/lgIntroCortina"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/lg_cortina"
+        android:alpha="0"
+        android:importantForAccessibility="no" />
+</FrameLayout>

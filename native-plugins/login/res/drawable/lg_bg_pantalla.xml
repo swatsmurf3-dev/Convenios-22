@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Degradado base de la pantalla: verde-negro que se hunde hacia abajo. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="linear"
+                android:angle="270"
+                android:startColor="@color/lg_fondo_alto"
+                android:centerColor="@color/lg_fondo_medio"
+                android:endColor="@color/lg_fondo_bajo" />
+        </shape>
+    </item>
+    <!-- Florón naranja arriba a la derecha -->
+    <item>
+        <shape android:shape="oval">
+            <gradient
+                android:type="radial"
+                android:gradientRadius="330dp"
+                android:centerX="0.88"
+                android:centerY="-0.08"
+                android:startColor="#26FF7845"
+                android:endColor="#00FF7845" />
+        </shape>
+    </item>
+    <!-- Florón naranja abajo a la izquierda -->
+    <item>
+        <shape android:shape="oval">
+            <gradient
+                android:type="radial"
+                android:gradientRadius="260dp"
+                android:centerX="0.06"
+                android:centerY="1.04"
+                android:startColor="#14FF7845"
+                android:endColor="#00FF7845" />
+        </shape>
+    </item>
+</layer-list>

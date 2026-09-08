@@ -1,302 +1,417 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Pantalla de Login — "Boleto Nocturno". Primera pantalla nativa completa
-  de la migración (orden §6: Login antes que Hoy, por ser la más barata
-  de probar el sistema de diseño completo).
+  Login Conv·AU — pantalla única, sin selector de gestor.
+  El gestor se identifica con sus credenciales y su nombre se
+  revela en la animación posterior (lg_revelado.xml).
 
-  Componentes §4 de la propuesta:
-    TextInputLayout outlined x2, MaterialButton filled (Entrar),
-    2x MaterialButton texto (contraseña, cambiar gestor), boleto como
-    fondo de MaterialCardView.
+  Capas del FrameLayout raíz, de abajo a arriba:
+    1. fondo      — degradado, barras de luz, viñeta
+    2. contenido  — marca, titular, credenciales, pie de estado
+    3. sobrecapas — intro "Victoria Centro" y revelado del gestor
 
-  Todo el color/tipografía viene del tema (Theme.ConvAU) — este layout
-  no fija ningún color a mano, solo usa @color/cau_* y los estilos
-  Widget.ConvAU.* / TextAppearance.ConvAU.* del archivo de tema.
+  Todo el movimiento lo maneja LoginAnimador.kt; aquí solo va la
+  estructura y el estado de reposo.
 -->
-<androidx.constraintlayout.widget.ConstraintLayout
+<FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/lgRoot"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/cau_background"
+    android:background="@drawable/lg_bg_pantalla"
     android:fitsSystemWindows="true">
 
-    <!-- Indicador de conexión — franja fija, no toast (§5: estados de error) -->
-    <TextView
-        android:id="@+id/lgSinConexion"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:background="@color/cau_atencion"
-        android:textColor="@color/cau_on_atencion"
-        android:textAppearance="@style/TextAppearance.ConvAU.LabelLarge"
-        android:gravity="center"
-        android:padding="8dp"
-        android:text="Sin conexión · reintentando…"
-        android:visibility="gone"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
+    <!-- ══════════ 1 · FONDO ══════════ -->
 
-    <androidx.core.widget.NestedScrollView
+    <LinearLayout
+        android:id="@+id/lgSkyline"
+        android:layout_width="match_parent"
+        android:layout_height="122dp"
+        android:layout_gravity="bottom"
+        android:orientation="horizontal"
+        android:gravity="bottom"
+        android:paddingHorizontal="5dp"
+        android:alpha="0.13"
+        android:importantForAccessibility="no">
+
+        <View android:layout_width="0dp" android:layout_height="41dp" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="@drawable/lg_barra_luz" />
+        <View android:layout_width="0dp" android:layout_height="76dp" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="@drawable/lg_barra_luz" />
+        <View android:layout_width="0dp" android:layout_height="29dp" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="@drawable/lg_barra_luz" />
+        <View android:layout_width="0dp" android:layout_height="102dp" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="@drawable/lg_barra_luz" />
+        <View android:layout_width="0dp" android:layout_height="56dp" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="@drawable/lg_barra_luz" />
+        <View android:layout_width="0dp" android:layout_height="122dp" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="@drawable/lg_barra_luz" />
+        <View android:layout_width="0dp" android:layout_height="68dp" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="@drawable/lg_barra_luz" />
+        <View android:layout_width="0dp" android:layout_height="88dp" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="@drawable/lg_barra_luz" />
+        <View android:layout_width="0dp" android:layout_height="37dp" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="@drawable/lg_barra_luz" />
+        <View android:layout_width="0dp" android:layout_height="66dp" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="@drawable/lg_barra_luz" />
+        <View android:layout_width="0dp" android:layout_height="24dp" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="@drawable/lg_barra_luz" />
+        <View android:layout_width="0dp" android:layout_height="51dp" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="@drawable/lg_barra_luz" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/lg_vineta"
+        android:importantForAccessibility="no" />
+
+    <!-- ══════════ 2 · CONTENIDO ══════════ -->
+
+    <ScrollView
+        android:id="@+id/lgScroll"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:fillViewport="true"
-        app:layout_constraintTop_toBottomOf="@id/lgSinConexion"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
+        android:overScrollMode="never"
+        android:scrollbars="none">
 
-        <androidx.constraintlayout.widget.ConstraintLayout
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingHorizontal="28dp"
-            android:paddingVertical="32dp">
+            android:orientation="vertical">
 
-            <!-- ═══ EL BOLETO ═══ -->
-            <androidx.constraintlayout.widget.ConstraintLayout
-                android:id="@+id/lgBoleto"
-                android:layout_width="0dp"
+            <TextView
+                android:id="@+id/lgSinConexion"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/lg_bg_boleto"
-                app:layout_constraintTop_toTopOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintWidth_max="420dp">
+                android:background="@color/lg_naranja"
+                android:textColor="@color/lg_negro"
+                android:fontFamily="@font/dm_mono"
+                android:textSize="10sp"
+                android:letterSpacing="0.16"
+                android:textAllCaps="true"
+                android:gravity="center"
+                android:padding="9dp"
+                android:text="Sin conexión · reintentando"
+                android:visibility="gone" />
 
-                <!-- ═══ TALÓN VERTICAL ═══
-                     El folio arriba y "ABORDAR" girado 90° leyendo de
-                     abajo hacia arriba, como en un boleto de verdad.
-
-                     El TextView girado lleva un ancho FIJO de 220dp a
-                     propósito: la rotación es solo visual, el layout se
-                     mide antes de girar. Con wrap_content dentro de un
-                     talón de 60dp, Android mediría el texto a 60dp y lo
-                     cortaría ANTES de rotarlo. Con la medida explícita
-                     se mide completo y luego gira; lo que se dibuja
-                     cabe de sobra en los 60dp de ancho. -->
-                <FrameLayout
-                    android:id="@+id/lgTalon"
-                    android:layout_width="60dp"
-                    android:layout_height="0dp"
-                    android:background="@drawable/lg_bg_talon"
-                    app:layout_constraintTop_toTopOf="parent"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintStart_toStartOf="parent">
-
-                    <TextView
-                        android:id="@+id/lgTalonNum"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="center_horizontal|top"
-                        android:layout_marginTop="26dp"
-                        android:textAppearance="@style/TextAppearance.ConvAU.HeadlineSmall"
-                        android:textColor="@color/cau_on_primary"
-                        android:includeFontPadding="false"
-                        android:text="—" />
-
-                    <TextView
-                        android:layout_width="220dp"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="center"
-                        android:gravity="center"
-                        android:rotation="-90"
-                        android:maxLines="1"
-                        android:includeFontPadding="false"
-                        android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
-                        android:textColor="@color/cau_on_primary"
-                        android:letterSpacing="0.28"
-                        android:alpha="0.85"
-                        android:text="ABORDAR" />
-                </FrameLayout>
-
-                <!-- ═══ TROQUEL ═══
-                     Columna de puntos entre talón y cuerpo. Los puntos
-                     los agrega LoginSheet.kt con weight, porque un
-                     layout estático no puede repetir un drawable N
-                     veces. Las dos muescas de los extremos son las que
-                     hacen que se lea como algo que se arranca. -->
-                <LinearLayout
-                    android:id="@+id/lgPerforacion"
-                    android:layout_width="6dp"
-                    android:layout_height="0dp"
-                    android:orientation="vertical"
-                    android:weightSum="20"
-                    app:layout_constraintTop_toTopOf="parent"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintStart_toEndOf="@id/lgTalon" />
+            <!-- ─── Barra de marca ─── -->
+            <LinearLayout
+                android:id="@+id/lgBarraMarca"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingHorizontal="26dp"
+                android:paddingTop="22dp">
 
                 <View
-                    android:layout_width="14dp"
-                    android:layout_height="14dp"
-                    android:background="@drawable/lg_muesca"
-                    app:layout_constraintTop_toTopOf="@id/lgPerforacion"
-                    app:layout_constraintStart_toStartOf="@id/lgPerforacion"
-                    app:layout_constraintEnd_toEndOf="@id/lgPerforacion"
-                    app:layout_constraintVertical_bias="0"
-                    android:translationY="-7dp" />
+                    android:layout_width="9dp"
+                    android:layout_height="9dp"
+                    android:layout_marginEnd="9dp"
+                    android:background="@color/lg_naranja" />
 
-                <View
-                    android:layout_width="14dp"
-                    android:layout_height="14dp"
-                    android:background="@drawable/lg_muesca"
-                    app:layout_constraintBottom_toBottomOf="@id/lgPerforacion"
-                    app:layout_constraintStart_toStartOf="@id/lgPerforacion"
-                    app:layout_constraintEnd_toEndOf="@id/lgPerforacion"
-                    android:translationY="7dp" />
-
-                <!-- Cuerpo del boleto -->
-                <LinearLayout
-                    android:id="@+id/lgCuerpo"
+                <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:paddingHorizontal="22dp"
-                    android:paddingVertical="26dp"
-                    app:layout_constraintTop_toTopOf="parent"
-                    app:layout_constraintStart_toEndOf="@id/lgPerforacion"
-                    app:layout_constraintEnd_toEndOf="parent">
+                    android:layout_weight="1"
+                    android:fontFamily="@font/archivo"
+                    android:textStyle="bold"
+                    android:textSize="12.5sp"
+                    android:letterSpacing="0.2"
+                    android:textAllCaps="true"
+                    android:includeFontPadding="false"
+                    android:textColor="@color/lg_tinta"
+                    android:text="Victoria Centro" />
 
-                    <!-- El logotipo del login lo escribe LoginSheet.kt con el
-                         nombre del gestor: "Cobranza Ubaldo", "Cobranza
-                         García". El texto de aquí solo es lo que se ve en el
-                         editor de diseño; en el teléfono siempre lo pisa
-                         Kotlin. -->
-                    <TextView
-                        android:id="@+id/lgMarca"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textAppearance="@style/TextAppearance.ConvAU.HeadlineMedium"
-                        android:textColor="@color/cau_on_surface"
-                        android:textAllCaps="true"
-                        android:includeFontPadding="false"
-                        android:text="Cobranza" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/dm_mono"
+                    android:textSize="9.5sp"
+                    android:letterSpacing="0.14"
+                    android:textAllCaps="true"
+                    android:includeFontPadding="false"
+                    android:textColor="@color/lg_tinta_tenue"
+                    android:text="Controla Mx" />
+            </LinearLayout>
 
-                    <TextView
-                        android:id="@+id/lgGestor"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:layout_marginBottom="22dp"
-                        android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
-                        android:textColor="@color/cau_on_surface_muted"
-                        android:textAllCaps="true"
-                        android:letterSpacing="0.14"
-                        android:text="Acceso privado" />
+            <View
+                android:id="@+id/lgReglaMarca"
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginHorizontal="26dp"
+                android:layout_marginTop="16dp"
+                android:background="@color/lg_linea" />
 
-                    <!-- La etiqueta va ENCIMA del campo, como en la versión
-                         HTML, en vez de flotar dentro. Un campo con la
-                         etiqueta arriba y un ejemplo adentro dice dos cosas
-                         a la vez; el hint flotante solo dice una. -->
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="6dp"
-                        android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
-                        android:textColor="@color/cau_on_surface"
-                        android:textAllCaps="true"
-                        android:letterSpacing="0.1"
-                        android:text="Correo" />
+            <!-- ─── Titular ─── -->
+            <LinearLayout
+                android:id="@+id/lgHero"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="26dp"
+                android:paddingTop="34dp">
 
-                    <com.google.android.material.textfield.TextInputLayout
-                        android:id="@+id/lgCorreoWrap"
-                        style="@style/Widget.ConvAU.TextInputLayout"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="14dp"
-                        app:hintEnabled="false">
+                <TextView
+                    android:id="@+id/lgRotulo"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/dm_mono"
+                    android:textSize="10sp"
+                    android:letterSpacing="0.24"
+                    android:textAllCaps="true"
+                    android:includeFontPadding="false"
+                    android:textColor="@color/lg_tinta_media"
+                    android:text="Acceso de gestores" />
 
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/lgCorreo"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:inputType="textEmailAddress"
-                            android:hint="tu@correo.com"
-                            android:textAppearance="@style/TextAppearance.ConvAU.BodyLarge"
-                            android:textColor="@color/cau_on_surface"
-                            android:autofillHints="emailAddress" />
-                    </com.google.android.material.textfield.TextInputLayout>
+                <TextView
+                    android:id="@+id/lgTitular"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:fontFamily="@font/archivo"
+                    android:textStyle="bold"
+                    android:textSize="42sp"
+                    android:lineSpacingMultiplier="0.98"
+                    android:letterSpacing="-0.018"
+                    android:textAllCaps="true"
+                    android:includeFontPadding="false"
+                    android:textColor="@color/lg_tinta_fuerte"
+                    android:text="Inicia\ntu jornada" />
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="6dp"
-                        android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
-                        android:textColor="@color/cau_on_surface"
-                        android:textAllCaps="true"
-                        android:letterSpacing="0.1"
-                        android:text="Contraseña" />
+                <View
+                    android:id="@+id/lgReglaHero"
+                    android:layout_width="78dp"
+                    android:layout_height="2dp"
+                    android:layout_marginTop="18dp"
+                    android:background="@drawable/lg_regla_naranja" />
+            </LinearLayout>
 
-                    <com.google.android.material.textfield.TextInputLayout
-                        android:id="@+id/lgPassWrap"
-                        style="@style/Widget.ConvAU.TextInputLayout"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="22dp"
-                        app:endIconMode="password_toggle"
-                        app:endIconTint="@color/cau_on_surface_muted"
-                        app:hintEnabled="false">
+            <!-- ─── Credenciales ─── -->
+            <LinearLayout
+                android:id="@+id/lgCredenciales"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="26dp"
+                android:paddingTop="26dp">
 
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/lgPass"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:inputType="textPassword"
-                            android:hint="••••••••"
-                            android:textAppearance="@style/TextAppearance.ConvAU.BodyLarge"
-                            android:textColor="@color/cau_on_surface"
-                            android:autofillHints="password" />
-                    </com.google.android.material.textfield.TextInputLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="7dp"
+                    android:fontFamily="@font/dm_mono"
+                    android:textSize="9.5sp"
+                    android:letterSpacing="0.2"
+                    android:textAllCaps="true"
+                    android:includeFontPadding="false"
+                    android:textColor="@color/lg_tinta_media"
+                    android:labelFor="@+id/lgUsuario"
+                    android:text="Usuario" />
 
-                    <!-- Filled: única acción que avanza el trabajo en esta pantalla -->
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/lgBtnEntrar"
-                        style="@style/Widget.ConvAU.Button.Filled"
+                <EditText
+                    android:id="@+id/lgUsuario"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:background="@drawable/lg_campo_selector"
+                    android:paddingHorizontal="15dp"
+                    android:inputType="textEmailAddress"
+                    android:imeOptions="actionNext"
+                    android:textSize="16sp"
+                    android:textColor="@color/lg_tinta"
+                    android:textColorHint="@color/lg_marcador"
+                    android:hint="tu@correo.com"
+                    android:autofillHints="emailAddress" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:layout_marginBottom="7dp"
+                    android:fontFamily="@font/dm_mono"
+                    android:textSize="9.5sp"
+                    android:letterSpacing="0.2"
+                    android:textAllCaps="true"
+                    android:includeFontPadding="false"
+                    android:textColor="@color/lg_tinta_media"
+                    android:labelFor="@+id/lgPass"
+                    android:text="Contraseña" />
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                    <EditText
+                        android:id="@+id/lgPass"
                         android:layout_width="match_parent"
                         android:layout_height="52dp"
-                        android:text="Entrar" />
+                        android:background="@drawable/lg_campo_selector"
+                        android:paddingStart="15dp"
+                        android:paddingEnd="48dp"
+                        android:inputType="textPassword"
+                        android:imeOptions="actionDone"
+                        android:textSize="16sp"
+                        android:textColor="@color/lg_tinta"
+                        android:textColorHint="@color/lg_marcador"
+                        android:hint="••••••••"
+                        android:autofillHints="password" />
 
-                    <ProgressBar
-                        android:id="@+id/lgProgreso"
-                        style="?android:attr/progressBarStyleSmall"
-                        android:layout_width="wrap_content"
+                    <ImageButton
+                        android:id="@+id/lgOjo"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:layout_gravity="end|center_vertical"
+                        android:layout_marginEnd="4dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:src="@drawable/lg_ic_ojo"
+                        app:tint="@color/lg_marcador"
+                        android:contentDescription="Ver contraseña" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layout_marginTop="10dp">
+
+                    <LinearLayout
+                        android:id="@+id/lgRecordarFila"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="center_horizontal"
-                        android:layout_marginTop="14dp"
-                        android:indeterminateTint="@color/cau_primary"
-                        android:visibility="gone" />
+                        android:layout_weight="1"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:minHeight="44dp"
+                        android:background="?attr/selectableItemBackground">
+
+                        <View
+                            android:id="@+id/lgRecordarCaja"
+                            android:layout_width="17dp"
+                            android:layout_height="17dp"
+                            android:layout_marginEnd="9dp"
+                            android:background="@drawable/lg_check_off" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/dm_mono"
+                            android:textSize="9.5sp"
+                            android:letterSpacing="0.14"
+                            android:textAllCaps="true"
+                            android:includeFontPadding="false"
+                            android:textColor="@color/lg_tinta_media"
+                            android:text="Recordar equipo" />
+                    </LinearLayout>
 
                     <TextView
-                        android:id="@+id/lgError"
-                        android:layout_width="match_parent"
+                        android:id="@+id/lgOlvide"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:gravity="center"
-                        android:textAppearance="@style/TextAppearance.ConvAU.BodyMedium"
-                        android:textColor="@color/cau_peligro"
-                        android:visibility="gone"
-                        tools:text="Correo o contraseña incorrectos" />
-
-                    <!-- Texto: terciarias, sin consecuencia -->
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/lgBtnRecuperar"
-                        style="@style/Widget.ConvAU.Button.Texto"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="¿Olvidaste tu contraseña?" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/lgBtnCambiarGestor"
-                        style="@style/Widget.ConvAU.Button.Texto"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="⇄  Cambiar de gestor" />
-
+                        android:minHeight="44dp"
+                        android:gravity="center_vertical"
+                        android:background="?attr/selectableItemBackground"
+                        android:fontFamily="@font/dm_mono"
+                        android:textSize="9.5sp"
+                        android:letterSpacing="0.14"
+                        android:textAllCaps="true"
+                        android:includeFontPadding="false"
+                        android:textColor="@color/lg_naranja"
+                        android:text="Olvidé mi clave" />
                 </LinearLayout>
-            </androidx.constraintlayout.widget.ConstraintLayout>
 
-        </androidx.constraintlayout.widget.ConstraintLayout>
-    </androidx.core.widget.NestedScrollView>
+                <!-- Botón Entrar -->
+                <FrameLayout
+                    android:id="@+id/lgEntrar"
+                    android:layout_width="match_parent"
+                    android:layout_height="54dp"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/lg_boton_ripple"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:elevation="8dp">
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+                    <View
+                        android:id="@+id/lgBrilloBoton"
+                        android:layout_width="64dp"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/lg_brillo_boton"
+                        android:importantForAccessibility="no" />
+
+                    <TextView
+                        android:id="@+id/lgEntrarTexto"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center"
+                        android:fontFamily="@font/archivo"
+                        android:textStyle="bold"
+                        android:textSize="12.5sp"
+                        android:letterSpacing="0.22"
+                        android:textAllCaps="true"
+                        android:includeFontPadding="false"
+                        android:textColor="@color/lg_negro"
+                        android:text="Entrar" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/lgError"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:gravity="center"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/lg_error"
+                    android:visibility="gone"
+                    android:text="Escribe tu usuario y contraseña." />
+            </LinearLayout>
+
+            <Space
+                android:layout_width="match_parent"
+                android:layout_height="26dp" />
+
+            <!-- ─── Pie de estado ─── -->
+            <LinearLayout
+                android:id="@+id/lgPie"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginHorizontal="26dp"
+                android:layout_marginBottom="24dp"
+                android:paddingTop="15dp">
+
+                <View
+                    android:layout_width="6dp"
+                    android:layout_height="6dp"
+                    android:layout_marginEnd="7dp"
+                    android:background="@drawable/lg_punto_verde" />
+
+                <TextView
+                    android:id="@+id/lgEstadoServidor"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/dm_mono"
+                    android:textSize="9sp"
+                    android:letterSpacing="0.16"
+                    android:textAllCaps="true"
+                    android:includeFontPadding="false"
+                    android:textColor="@color/lg_tinta_suave"
+                    android:text="Servidor en línea" />
+
+                <TextView
+                    android:id="@+id/lgVersion"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/dm_mono"
+                    android:textSize="9sp"
+                    android:letterSpacing="0.16"
+                    android:textAllCaps="true"
+                    android:includeFontPadding="false"
+                    android:textColor="@color/lg_tinta_tenue"
+                    android:text="Conv·AU 2.4" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- ══════════ 3 · SOBRECAPAS ══════════ -->
+
+    <include
+        android:id="@+id/lgRevelado"
+        layout="@layout/lg_revelado" />
+
+    <include
+        android:id="@+id/lgIntro"
+        layout="@layout/lg_intro" />
+</FrameLayout>

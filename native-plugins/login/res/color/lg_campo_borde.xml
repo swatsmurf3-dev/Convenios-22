@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Borde del campo: naranja al enfocar, vidrio en reposo. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true" android:color="#BFFF7845" />
+    <item android:color="#26FFFFFF" />
+</selector>
