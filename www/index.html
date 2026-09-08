@@ -42,6 +42,39 @@ window._revelarLoginHTML = function(motivo){
     if(window._trazaLoginTemprana) window._trazaLoginTemprana(motivo);
   }catch(e){ /* SILENCIOS-OK: corre antes de que exista _traza */ }
 };
+/* ══ LOS TRES BOTONES DEL LOGIN HTML, VIVOS DESDE EL PRIMER FRAME ══
+   FALLO REAL (v342): se reveló el #login-screen mientras el módulo
+   estaba parado en su `await` de nivel superior, y NO SE PODÍA ENTRAR.
+   Los tres botones del boleto llaman por onclick a funciones que se
+   definen MUY ABAJO en ese mismo módulo:
+
+     Entrar                    -> abrirLoginNativoOWeb()   (~3524)
+     ¿Olvidaste tu contraseña? -> recuperarContrasena()    (~3740)
+     Cambiar de gestor         -> cambiarDeGestor()
+
+   Con el módulo detenido, esos nombres no existen: el toque lanza
+   ReferenceError y la pantalla no se mueve. Un botón que no hace nada
+   es un silencio, y este costó una entrega.
+
+   Estos mínimos existen desde el <head>. Los de verdad los reemplazan
+   en cuanto el módulo pasa por ellos — asignan sin condición, así que
+   nunca compiten. */
+function _avisoLoginTemprano(txt){
+  var e = document.getElementById('login-error');
+  if(e) e.textContent = txt;
+}
+window.abrirLoginNativoOWeb = function(){
+  // Arriba del await, doLogin() ya es el del sondeo: reconoce solo la
+  // cartera a la que pertenece la cuenta.
+  if(typeof window.doLogin === 'function') window.doLogin();
+  else _avisoLoginTemprano('La app todavía está abriendo. Espera un momento y vuelve a tocar Entrar.');
+};
+window.recuperarContrasena = function(){
+  _avisoLoginTemprano('La recuperación de contraseña aún no está lista. Entra primero, o cierra y vuelve a abrir la app.');
+};
+window.cambiarDeGestor = function(){
+  _avisoLoginTemprano('Ya no hace falta elegir cartera: escribe tu correo y contraseña y la app reconoce sola cuál es la tuya.');
+};
 </script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -2795,20 +2828,63 @@ function _entrarSinSelector(){
     // del await), terminaba, y la app se quedaba en el --bg de
     // native.css con todas las capas ocultas. Bloqueo perfecto y mudo.
     //
-    // La hoja nativa no se puede pedir desde aquí: abrirLoginNativoOWeb
-    // tampoco existe todavía. El login HTML sí, y es el respaldo que ya
-    // está probado — sus campos son los mismos que la hoja nativa
-    // rellena, y window.doLogin ya quedó sustituido por el del sondeo.
+    // ═══ Y ENSEÑA LA NATIVA, NO EL HTML ═════════════════════════════
     //
-    // Se espera a la intro por la misma razón que el resto: dos cosas
-    // encimadas al arrancar es el bug de las pantallas apiladas.
-    const _ensenarCredenciales = () => {
+    // La v342 reveló aquí el #login-screen de siempre. Arregló el
+    // bloqueo pero salió el boleto viejo Y NO SE PODÍA ENTRAR: su botón
+    // "Entrar" llama a abrirLoginNativoOWeb(), que se define en la
+    // ~3524 — DEBAJO de este mismo await. Con el módulo parado aquí ese
+    // nombre no existe: el toque lanzaba ReferenceError y no pasaba
+    // nada. Igual "¿Olvidaste tu contraseña?" y "Cambiar de gestor".
+    //
+    // Al plugin sí se le puede hablar: window.Capacitor.Plugins existe
+    // desde antes que este módulo. La hoja nativa escribe en
+    // #login-email / #login-pass y llama a window.doLogin(), que en este
+    // punto YA es el del sondeo. Y sondea window.__convauSesion, que
+    // queda en true cuando el módulo sigue y Firebase confirma.
+    //
+    // No se reusa _abrirLoginNativoAlArrancar() porque también vive
+    // debajo del await. Esto es su versión mínima, y la única que puede
+    // correr aquí arriba.
+    let _hojaPedida = false, _hojaAbierta = false, _vueltas = 0;
+    const TOPE_HTML  = 100;   // ~15 s — último recurso, no primera reacción
+    const TOPE_TOTAL = 200;   // ~30 s de vigilancia
+
+    const _ensenarHTML = () => {
       const el = document.getElementById('login-screen');
       if(el) el.classList.remove('hidden');
       if(window._arranqueQuitar) window._arranqueQuitar();
     };
-    if(window._cuandoTermineIntro) window._cuandoTermineIntro(_ensenarCredenciales);
-    else _ensenarCredenciales();
+
+    const _pedirHoja = () => {
+      if(_hojaAbierta) return;
+      const LS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LoginSheetPlugin;
+      if(LS && !_hojaPedida){
+        _hojaPedida = true;
+        // Pudo revelarse el HTML por el tope: se vuelve a tapar antes
+        // de abrir la hoja, para no dejar el boleto viejo debajo.
+        document.getElementById('login-screen')?.classList.add('hidden');
+        try{
+          // gestorId sirve solo para teñir el boleto; vacío es válido.
+          const p = LS.mostrarLogin({ gestorId: localStorage.getItem('ultimoGestor') || '' });
+          if(p && typeof p.then === 'function'){
+            p.then(()  => { _hojaAbierta = true; })
+             .catch(() => { _hojaPedida  = false; });   // que el vigilante reintente
+          }
+        }catch(err){ _hojaPedida = false; }
+        // La portada se retira DESPUÉS de pedir la hoja: así se pasa del
+        // boleto de arranque a la hoja nativa sin HTML de por medio.
+        setTimeout(()=>{ if(window._arranqueQuitar) window._arranqueQuitar(); }, 450);
+      }
+      _vueltas++;
+      if(_vueltas === TOPE_HTML) _ensenarHTML();
+      if(_vueltas <  TOPE_TOTAL) setTimeout(_pedirHoja, 150);
+    };
+
+    // Fuera del APK no hay ningún plugin que esperar.
+    if(!document.body.classList.contains('is-nativo')) _ensenarHTML();
+    else if(window._cuandoTermineIntro) window._cuandoTermineIntro(_pedirHoja);
+    else _pedirHoja();
 
     const ponerError = (txt) => {
       const el = document.getElementById('login-error');
