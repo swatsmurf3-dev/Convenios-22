@@ -128,12 +128,17 @@ class LoginSheet : BottomSheetDialogFragment() {
             "camacho" to "04",
             "josue" to "05"
         )
+        // La llave "josue" es el id interno del talón 05 y NO se renombra:
+        // está atada al proyecto de Firebase `josue-garza` y a las variables
+        // de entorno CMB_JOSUE_* / FB_JOSUE_* de Netlify. El gestor se llama
+        // Guillermo Garza y eso es lo único que se pinta. Ver el comentario
+        // largo en GESTORES de www/index.html.
         private val NOMBRE_GESTOR = mapOf(
             "angel" to "Angel Ubaldo",
             "garcia" to "García",
             "romero" to "Romero",
             "camacho" to "Carlos Camacho",
-            "josue" to "Josue Garza"
+            "josue" to "Guillermo Garza"
         )
 
         /** Lo que va en el logotipo del login: "Cobranza Ubaldo". */

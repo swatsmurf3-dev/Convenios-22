@@ -42,6 +42,14 @@
 //   CMB_CAMACHO_PHONE  …   CMB_CAMACHO_KEY   …
 //   CMB_JOSUE_PHONE    …   CMB_JOSUE_KEY     …
 //
+// OJO CON EL TALÓN 05: la llave es JOSUE y el gestor se llama Guillermo
+// Garza. No es un descuido. El id interno quedó atado al proyecto de
+// Firebase `josue-garza`, que Google no deja renombrar, y renombrarlo
+// aquí sin renombrar las variables del panel de Netlify NO da error:
+// simplemente deja de llegarle el aviso. Es el fallo de Camacho otra vez.
+// Si algún día se renombra, se renombra en los seis sitios Y en el panel,
+// el mismo día.
+//
 // Los que no estén configurados se saltan sin error: puedes empezar
 // solo con el tuyo y añadir a los demás después SIN tocar código ni
 // volver a desplegar la función.

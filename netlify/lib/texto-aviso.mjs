@@ -218,6 +218,9 @@ function _bloque(c, hoy) {
  * puesto, un mensaje que llegara al teléfono equivocado se detecta al
  * instante en vez de pasar por bueno.
  */
+// La llave del talon 05 es JOSUE y el gestor es Guillermo Garza. El
+// apellido no cambio, asi que el encabezado sigue diciendo "Gestor Garza"
+// y es correcto. Ver el comentario de callmebot.mjs.
 const APELLIDOS = {
   ANGEL: 'Ubaldo', GARCIA: 'García', ROMERO: 'Romero',
   CAMACHO: 'Camacho', JOSUE: 'Garza',

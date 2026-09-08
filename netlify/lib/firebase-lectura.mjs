@@ -42,7 +42,10 @@
 //   FB_GARCIA_EMAIL  / FB_GARCIA_PASSWORD
 //   FB_ROMERO_EMAIL  / FB_ROMERO_PASSWORD
 //   FB_CAMACHO_EMAIL / FB_CAMACHO_PASSWORD
-//   FB_JOSUE_EMAIL   / FB_JOSUE_PASSWORD
+//   FB_JOSUE_EMAIL   / FB_JOSUE_PASSWORD   <- talon 05, Guillermo Garza:
+//                                            la llave es JOSUE porque el
+//                                            proyecto se llama josue-garza
+//                                            y eso Google no lo renombra.
 //
 // El que no esté configurado recibe el aviso corto, sin detalle, en vez
 // de fallar. Un gestor sin configurar no puede romperle el aviso a los

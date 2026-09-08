@@ -2564,7 +2564,24 @@ const GESTORES = [
     }
   },
   {
-    id:'josue', nombre:'Josue Garza', apellido:'Garza', inicial:'JG', num:'05',
+    // EL ID SIGUE SIENDO 'josue' A PROPÓSITO. El gestor del talón 05 se
+    // llama Guillermo Garza; el id NO se renombró y no se debe renombrar.
+    //
+    // Razón 1: el id es la llave del proyecto de Firebase, y ese proyecto
+    // se llama `josue-garza` en Google. Un projectId no se puede cambiar
+    // nunca. Renombrar el id dejaría una llave «guillermo» apuntando al
+    // proyecto `josue-garza`: la misma incoherencia, movida de sitio.
+    //
+    // Razón 2, la cara: el id en MAYÚSCULAS es lo que arma los nombres de
+    // las variables de entorno de Netlify — CMB_JOSUE_PHONE, CMB_JOSUE_KEY,
+    // FB_JOSUE_EMAIL, FB_JOSUE_PASSWORD. Esas viven en el panel de Netlify,
+    // no en el código. Renombrar aquí y olvidarlas allá no da error: el
+    // gestor simplemente deja de recibir el aviso de la mañana. Es
+    // exactamente el fallo de Camacho de la v335, otra vez.
+    //
+    // El id es interno y no se pinta en ninguna pantalla. Lo que se ve es
+    // `nombre`, `apellido` y `num`.
+    id:'josue', nombre:'Guillermo Garza', apellido:'Garza', inicial:'GG', num:'05',
     config: {
       apiKey:"AIzaSyA7ep6GaIs0p17MpUdAwUwL6bdlRwg9MyU",
       authDomain:"josue-garza.firebaseapp.com",
