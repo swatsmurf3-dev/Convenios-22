@@ -3,50 +3,62 @@
 """
 RAÍZ DE HOJA — la altura que no se propaga.
 
-POR QUÉ EXISTE
-==============
-Ha pasado DOS veces, que es el umbral de este proyecto para encodar algo.
+═══ LO QUE ESTE VALIDADOR CREÍA, Y ERA FALSO ═══════════════════════════
 
-  1. El login salía en NEGRO. Diagnosticado en campo con instrumentación:
-     el contenedor (design_bottom_sheet) medía 2102px reales mientras
-     lgRoot seguía en 0px con layout_height="match_parent".
-  2. La intro «Victoria Centro» salía en la esquina superior izquierda y
-     casi no se veía. Misma causa, otro layout.
+La primera versión de este archivo exigía que la raíz de todo layout
+inflado por un BottomSheetDialogFragment fuera wrap_content, nunca
+match_parent. Esa regla salió de dos fallos reales:
 
-LA CAUSA
-========
-BottomSheetBehavior sobrescribe onMeasureChild() para su hijo directo.
-No es un ViewGroup que propague MATCH_PARENT hacia abajo: es un Behavior
-de CoordinatorLayout con su propia lógica de medición, pensada para medir
-el CONTENIDO real del sheet (peek height, arrastre). «Dame toda la altura
-disponible» no es una pregunta que sepa contestar.
+  1. El login salía en NEGRO.
+  2. La intro «Victoria Centro» salía en la esquina superior izquierda.
 
-Con la raíz en 0 de alto, todo lo que lleva layout_gravity="center" se
-centra dentro de una caja de nada —o sea arriba a la izquierda— y el
-resto se recorta. Compila perfecto y no se ve en ninguna vista previa.
+Se corrigió lg_intro.xml a wrap_content siguiendo la regla — y el
+síntoma salió IDÉNTICO, sin mover un pixel. Ese ciclo perdido es lo que
+enseñó por qué:
 
-LA CORRECCIÓN, que es la misma en los dos casos
-===============================================
-La raíz va en wrap_content y la hoja sube el suelo con
-`view.minimumHeight = alturaPantalla` en onViewCreated(). Así el árbol se
-mide por su contenido real y el mínimo lo estira a pantalla completa.
+  EL ANCHO Y EL ALTO DE LA RAÍZ DEL XML NO LLEGAN VIVOS A LA PANTALLA.
 
-QUÉ COMPRUEBA
-=============
-Para cada BottomSheetDialogFragment, el layout que infla en
-onCreateView():
+    1. Un DialogFragment infla con `container == null`.
+    2. LayoutInflater solo llama a setLayoutParams() cuando hay root.
+       Sin root, la vista sale con layoutParams EN NULL y los
+       layout_width / layout_height del XML se pierden ahí mismo.
+    3. BottomSheetDialog.setContentView(view) hace
+       `bottomSheet.addView(view)`, y ViewGroup.addView con params nulos
+       usa generateDefaultLayoutParams() — que en FrameLayout es
+       MATCH_PARENT × MATCH_PARENT.
 
-Que la raíz no sea un contenedor normal con layout_height="match_parent".
+O sea que la raíz acaba en match_parent SIEMPRE. Escribir wrap_content
+ahí no arregla nada y escribir match_parent no rompe nada: es una línea
+inerte. Un validador que exige algo inerte hace perder ciclos, que es
+justo lo que pasó.
 
-No comprueba el minimumHeight de la otra mitad de la receta: ClienteSheet
-es una hoja de media pantalla a propósito y no lo quiere. Sin una frontera
-limpia entre «debe llenar» y «no debe», ese aviso solo sería ruido sobre
-código que funciona — y un validador que grita en falso deja de leerse.
+═══ DÓNDE ESTÁ LA PALANCA DE VERDAD ════════════════════════════════════
 
-CONTENEDORES DE SCROLL EXENTOS, y por qué: NuevoClienteSheet y
-EditarClienteSheet inflan un NestedScrollView con match_parent y llevan
-tiempo funcionando en campo. Miden por otro camino. Marcar código que
-funciona es la forma más rápida de que un validador deje de leerse.
+En `design_bottom_sheet`, el hijo directo del CoordinatorLayout, que
+nace en wrap_content. Mientras siga en wrap_content, su medida es
+AT_MOST y lo que baja a la raíz es AT_MOST. Puesto en MATCH_PARENT desde
+onStart(), su medida pasa a EXACTLY y esa sí baja entera.
+
+Y no vale con `minimumHeight`: un mínimo lo recorta después el
+resolveSizeAndState() del padre si el padre midió corto. Es un suelo,
+no una medida.
+
+═══ QUÉ COMPRUEBA AHORA ════════════════════════════════════════════════
+
+FALLO — una hoja cuyo layout NO TIENE ALTURA PROPIA y que no fija el
+tamaño en código. Un layout sin altura propia es aquel cuyos hijos
+directos son todos match_parent: no hay nada dentro que mida, así que
+depende por completo de lo que le dé el padre. Ésa es exactamente la
+forma de lg_intro.xml y exactamente el fallo que se pagó dos veces.
+
+AVISO — una hoja que fija `minimumHeight` y no toca design_bottom_sheet.
+Funciona mientras su contenido sea alto; el día que no lo sea, se queda
+corta sin decirlo.
+
+LO QUE NO SE MARCA. Las hojas con contenido real —ClienteSheet, HoySheet,
+NuevoClienteSheet, AjustesZonasSheet— miden por su contenido y llevan
+tiempo funcionando en campo. Marcar código que funciona es la forma más
+rápida de que un validador deje de leerse.
 """
 import io
 import os
@@ -55,37 +67,53 @@ import sys
 from glob import glob
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 fallos = []
 avisos = []
 revisadas = []
-
-# Raíces que miden por su cuenta y no caen en la trampa.
-SCROLL = ('ScrollView', 'NestedScrollView', 'RecyclerView', 'ViewPager2')
 
 
 def rel(p):
     return p.replace(RAIZ + '/', '')
 
 
-def raiz_de(layout):
-    """(archivo, etiqueta, ancho, alto) del primer elemento del layout."""
-    for x in glob(os.path.join(RAIZ, 'native-plugins/*/res/layout/%s.xml' % layout)):
-        t = io.open(x, encoding='utf-8').read()
-        cuerpo = re.sub(r'<!--.*?-->', '', t, flags=re.S)
-        cuerpo = re.sub(r'<\?xml.*?\?>', '', cuerpo, flags=re.S)
-        m = re.search(r'<([A-Za-z][\w.]*)([^>]*?)/?>', cuerpo, re.S)
-        if not m:
-            continue
-        attrs = m.group(2)
-        w = re.search(r'layout_width="([^"]+)"', attrs)
-        h = re.search(r'layout_height="([^"]+)"', attrs)
-        return (x, m.group(1),
-                w.group(1) if w else '?',
-                h.group(1) if h else '?')
-    return None
+def sin_comentarios(t):
+    t = re.sub(r'<!--.*?-->', '', t, flags=re.S)
+    return re.sub(r'<\?xml.*?\?>', '', t, flags=re.S)
 
 
-for f in sorted(glob(os.path.join(RAIZ, 'native-plugins/*/java/mx/controla/convau/*.kt'))):
+ETIQUETA = re.compile(r'<(/?)([A-Za-z][\w.]*)((?:[^>"]|"[^"]*")*?)(/?)>', re.S)
+
+
+def analiza(nombre_layout):
+    """(archivo, etiqueta_raiz, alto_raiz, [(tag, alto) de hijos directos])."""
+    for x in glob(os.path.join(RAIZ,
+                               'native-plugins/*/res/layout/%s.xml' % nombre_layout)):
+        cuerpo = sin_comentarios(io.open(x, encoding='utf-8').read())
+        prof = 0
+        etiqueta_raiz = None
+        alto_raiz = '?'
+        hijos = []
+        for m in ETIQUETA.finditer(cuerpo):
+            cierre, tag, attrs, auto = m.groups()
+            if cierre:
+                prof -= 1
+                continue
+            alto = re.search(r'layout_height="([^"]+)"', attrs)
+            alto = alto.group(1) if alto else '?'
+            if prof == 0 and etiqueta_raiz is None:
+                etiqueta_raiz = tag
+                alto_raiz = alto
+            elif prof == 1:
+                hijos.append((tag, alto))
+            if not auto:
+                prof += 1
+        return (x, etiqueta_raiz, alto_raiz, hijos)
+    return (None, None, None, None)
+
+
+for f in sorted(glob(os.path.join(RAIZ,
+                                  'native-plugins/*/java/mx/controla/convau/*.kt'))):
     src = io.open(f, encoding='utf-8').read()
     if 'BottomSheetDialogFragment' not in src:
         continue
@@ -93,24 +121,50 @@ for f in sorted(glob(os.path.join(RAIZ, 'native-plugins/*/java/mx/controla/conva
     if not m:
         continue
     layout = m.group(1)
-    datos = raiz_de(layout)
-    if datos is None:
+
+    xml, etiqueta, alto_raiz, hijos = analiza(layout)
+    if xml is None:
         avisos.append('%s: infla R.layout.%s y no se encontró el XML'
                       % (rel(f), layout))
         continue
 
-    xml, etiqueta, ancho, alto = datos
-    revisadas.append('%-24s %-18s %s x %s'
-                     % (os.path.basename(f), etiqueta.split('.')[-1], ancho, alto))
+    # ¿Fija el tamaño donde de verdad se puede fijar?
+    toca_hoja = 'design_bottom_sheet' in src
+    fija_alto = bool(re.search(
+        r'\.height\s*=\s*(ViewGroup\.LayoutParams\.)?MATCH_PARENT', src))
+    solo_minimo = ('minimumHeight' in src) and not (toca_hoja and fija_alto)
 
-    es_scroll = etiqueta.split('.')[-1] in SCROLL
-    if alto == 'match_parent' and not es_scroll:
+    # Un layout sin altura propia: todos sus hijos directos son
+    # match_parent, así que no hay nada dentro que mida.
+    sin_altura_propia = bool(hijos) and all(h == 'match_parent' for _, h in hijos)
+
+    revisadas.append(
+        '%-24s %-16s raíz=%-13s hijos=%-2d %s'
+        % (os.path.basename(f), layout, alto_raiz, len(hijos),
+           'SIN altura propia' if sin_altura_propia else 'mide por su contenido'))
+
+    if sin_altura_propia and not (toca_hoja and fija_alto):
         fallos.append(
-            '%s: la raíz de %s es %s con layout_height="match_parent".\n'
-            '      BottomSheetBehavior no propaga esa altura: la raíz se mide en 0\n'
-            '      y lo centrado se va a la esquina superior izquierda.\n'
-            '      Corrección: wrap_content + view.minimumHeight en onViewCreated().'
-            % (rel(f), os.path.basename(xml), etiqueta))
+            '%s infla %s, que NO TIENE ALTURA PROPIA\n'
+            '      (sus %d hijos directos son todos match_parent), y no fija\n'
+            '      el tamaño en código. Se mide por lo que le dé el padre, y\n'
+            '      el padre —design_bottom_sheet— nace en wrap_content: la\n'
+            '      hoja se queda corta y lo centrado se va a una esquina.\n'
+            '      Corrección: en onStart(), poner el alto de\n'
+            '      design_bottom_sheet en MATCH_PARENT. Ver IntroSheet.kt.'
+            % (rel(f), os.path.basename(xml), len(hijos)))
+    elif solo_minimo:
+        avisos.append(
+            '%s fija minimumHeight y no toca design_bottom_sheet. Un mínimo '
+            'es un suelo, no una medida: si el padre mide corto, '
+            'resolveSizeAndState lo recorta igual.' % rel(f))
+
+    if alto_raiz == 'wrap_content':
+        avisos.append(
+            '%s: la raíz de %s está en wrap_content. No hace daño —esa línea '
+            'es inerte cuando la infla una hoja— pero tampoco protege de '
+            'nada. Ver la cabecera de este validador.'
+            % (rel(f), os.path.basename(xml)))
 
 
 print('')
@@ -118,16 +172,20 @@ print('  ── raíz de cada hoja ──')
 for r in revisadas:
     print('  ' + r)
 print('')
+
 if avisos:
     print('AVISOS (revisar, no bloquean):')
     for a in avisos:
         print('  · ' + a)
     print('')
+
 if fallos:
-    print('✗ %d raíz(ces) que no se van a medir:' % len(fallos))
+    print('✗ %d hoja(s) que no se van a medir:' % len(fallos))
     for x in fallos:
         print('  · ' + x)
     print('')
     sys.exit(1)
-print('✓ %d hojas · todas con una raíz que sí se mide' % len(revisadas))
+
+print('✓ %d hojas · ninguna depende de una medida que no le va a llegar'
+      % len(revisadas))
 print('')

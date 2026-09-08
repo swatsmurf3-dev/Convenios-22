@@ -7,55 +7,49 @@
   Las letras del nombre se inflan por código (una TextView por letra
   dentro de lgIntroVictoria / lgIntroCentro) para poder escalonarlas.
 
-  ══ POR QUÉ LA RAÍZ ES wrap_content Y NO match_parent ══════════════
+  ══ LA RAÍZ VA EN match_parent, Y AQUÍ NO DECIDE NADA ════════
 
-  FALLO REAL: la intro salía en la esquina superior izquierda y casi no
-  se veía.
+  FALLO REAL: la intro salía en la esquina superior izquierda. Un
+  intento anterior cambió esta raíz a wrap_content y el síntoma salió
+  IDÉNTICO. La razón es que este atributo NO LLEGA VIVO a la pantalla
+  cuando el layout lo infla una hoja:
 
-  Este layout se diseñó como SOBRECAPA dentro de lg_login.xml, donde su
-  raíz es hija de lgRoot y match_parent funciona. Pero la intro se mudó
-  a IntroSheet, que lo infla como vista raíz de un
-  BottomSheetDialogFragment — y ahí no.
+    1. Un DialogFragment infla con `container == null`.
+    2. LayoutInflater solo llama a setLayoutParams() si hay root. Sin
+       root, la vista sale con layoutParams EN NULL y el ancho y el
+       alto escritos aquí se pierden ahí mismo.
+    3. BottomSheetDialog.setContentView(view) hace
+       `bottomSheet.addView(view)`, y addView con params nulos usa
+       generateDefaultLayoutParams() — match_parent en los dos ejes.
 
-  Es la misma causa que dejó el login en negro en su día, medida en
-  campo y anotada en LoginSheet.kt: BottomSheetBehavior sobrescribe
-  onMeasureChild() para su hijo directo. No es un ViewGroup que
-  propague MATCH_PARENT hacia abajo, sino un Behavior con su propia
-  lógica de medición pensada para medir el CONTENIDO real del sheet. El
-  diagnóstico de entonces dio el contenedor en 2102px y la raíz en 0px
-  a pesar del match_parent.
+  O sea que dentro de IntroSheet la raíz acaba en match_parent siempre,
+  diga lo que diga esta línea. El tamaño real lo fija IntroSheet.onStart()
+  poniendo design_bottom_sheet en MATCH_PARENT: esa sí es una medida
+  EXACTLY y esa sí baja hasta aquí. Encodado en
+  `herramientas/raiz-de-hoja.py`.
 
-  Con la raíz en 0 de alto, todo lo que lleva layout_gravity="center"
-  se centra dentro de una caja de nada — o sea arriba a la izquierda —
-  y el resto se recorta. Exactamente el síntoma.
+  DÓNDE SÍ IMPORTA. Cuando el layout entra por `<include>` —sigue
+  incluido en lg_login.xml, apagado— LayoutInflater sí lee estos
+  atributos, porque el `<include>` no trae los suyos. Ahí match_parent
+  es lo correcto y wrap_content dejaría la sobrecapa corta.
 
-  wrap_content deja que el árbol se mida por su contenido real, y
-  IntroSheet.onViewCreated() sube el suelo con
-  `view.minimumHeight = alturaPantalla`. Los cuatro hijos directos son
-  match_parent, así que la segunda pasada de FrameLayout los vuelve a
-  medir contra el alto ya resuelto y todos llenan la pantalla.
-  (Esa segunda pasada solo corre si hay MÁS DE UN hijo match_parent —
-  rareza real de FrameLayout en AOSP. Aquí hay cuatro; si algún día
-  quedara uno solo, este layout deja de centrarse.)
-
-  El <include> de lg_intro que sigue en lg_login.xml está en `gone` y
-  ya no se usa: la intro corre en IntroSheet desde que se movió al
-  arranque de la app.
+  layout_gravity="center" en lgIntroCamara se queda: no hace nada
+  cuando la raíz está bien medida, y si algún día no lo está, el
+  contenido se queda centrado en vez de irse a una esquina.
 -->
 <FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/lgIntroRoot"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    android:layout_height="match_parent"
     android:background="@color/lg_fondo"
     android:clickable="true"
     android:focusable="true"
     android:visibility="gone">
 
     <!-- Empuje de cámara: todo lo de dentro escala en conjunto.
-         layout_gravity="center" es red, no adorno: si esto llenara la
-         raíz no hace nada, y si algún día no la llenara, el contenido
-         se queda centrado en vez de irse arriba a la izquierda. -->
+         layout_gravity="center" es red, no adorno — ver la nota de
+         arriba. -->
     <FrameLayout
         android:id="@+id/lgIntroCamara"
         android:layout_width="match_parent"

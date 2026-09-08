@@ -47,35 +47,101 @@ class IntroSheet : BottomSheetDialogFragment() {
         return inflaterConTema.inflate(R.layout.lg_intro, container, false)
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
+    /**
+     * ═══ POR QUE EL TAMANO SE FIJA AQUI Y NO EN EL XML ═══════════════
+     *
+     * FALLO REAL, dos intentos perdidos: la intro salia arriba a la
+     * izquierda y casi no se veia. El primer arreglo cambio la raiz de
+     * lg_intro.xml de match_parent a wrap_content — y el sintoma salio
+     * IDENTICO, sin mover un pixel.
+     *
+     * LA RAZON: ese atributo del XML no llega vivo a la pantalla.
+     *
+     *   1. Un DialogFragment infla con `container == null`.
+     *   2. LayoutInflater solo llama a setLayoutParams() cuando hay
+     *      root: sin root, la vista sale con layoutParams EN NULL y los
+     *      layout_width/layout_height del XML se pierden ahi.
+     *   3. BottomSheetDialog.setContentView(view) hace
+     *      `bottomSheet.addView(view)`, y ViewGroup.addView con params
+     *      nulos usa generateDefaultLayoutParams() — que en FrameLayout
+     *      es MATCH_PARENT x MATCH_PARENT.
+     *
+     * O sea que la raiz acaba en match_parent SIEMPRE, diga lo que diga
+     * el XML. Corregir el XML no podia funcionar, y tampoco romperlo.
+     *
+     * LO QUE SI MANDA es el alto de `design_bottom_sheet`, que nace en
+     * wrap_content. Puesto en MATCH_PARENT, su medida pasa a ser EXACTLY
+     * contra el CoordinatorLayout, y esa medida exacta si baja a la raiz
+     * en la primera pasada. Sin depender de minimos, ni de la rareza de
+     * FrameLayout de remedir los hijos match_parent solo cuando hay mas
+     * de uno.
+     *
+     * Va en onStart() y despues de super.onStart(), que es cuando
+     * DialogFragment ya llamo a dialog.show() y design_bottom_sheet
+     * existe. En onViewCreated todavia no hay hoja que medir.
+     */
+    override fun onStart() {
+        super.onStart()
 
-        val alturaPantalla = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-            requireActivity().windowManager.currentWindowMetrics.bounds.height()
-        } else {
-            @Suppress("DEPRECATION")
-            resources.displayMetrics.heightPixels
+        val hoja = dialog?.findViewById<View>(
+            com.google.android.material.R.id.design_bottom_sheet
+        )
+        if (hoja == null) {
+            Traza.anota("IntroSheet.onStart", "no se encontro design_bottom_sheet")
+            return
         }
 
-        // La raiz de lg_intro.xml es match_parent y BottomSheetBehavior
-        // no lo propaga — la misma trampa que dejo el login en negro en
-        // su dia. El alto minimo lo resuelve sin tocar el layout.
-        view.minimumHeight = alturaPantalla
+        // OJO: se MODIFICA el alto de los layoutParams que ya tiene, no
+        // se sustituyen. Esos params son los que llevan el
+        // layout_behavior; cambiarlos por unos nuevos deja la hoja sin
+        // BottomSheetBehavior y sin nada que la expanda.
+        val paramsHoja = hoja.layoutParams
+        if (paramsHoja != null) {
+            paramsHoja.height = ViewGroup.LayoutParams.MATCH_PARENT
+            hoja.layoutParams = paramsHoja
+        }
+        com.google.android.material.bottomsheet.BottomSheetBehavior.from(hoja).apply {
+            state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+            skipCollapsed = true
+            isDraggable = false
+        }
 
-        dialog?.setOnShowListener { dialogInterface ->
-            val sheetDialog = dialogInterface as? com.google.android.material.bottomsheet.BottomSheetDialog
-            val bottomSheet = sheetDialog?.findViewById<View>(
-                com.google.android.material.R.id.design_bottom_sheet
-            )
-            bottomSheet?.let {
-                it.minimumHeight = alturaPantalla
-                com.google.android.material.bottomsheet.BottomSheetBehavior.from(it).apply {
-                    state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
-                    skipCollapsed = true
-                    isDraggable = false
-                }
+        // Y la raiz, explicita. Sus params venian de
+        // generateDefaultLayoutParams(): dejarlos al azar de una version
+        // de Material es como se llego hasta aqui.
+        view?.let { v ->
+            val paramsRaiz = v.layoutParams
+            if (paramsRaiz != null) {
+                paramsRaiz.width = ViewGroup.LayoutParams.MATCH_PARENT
+                paramsRaiz.height = ViewGroup.LayoutParams.MATCH_PARENT
+                v.layoutParams = paramsRaiz
+            } else {
+                v.layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            }
+            v.requestLayout()
+
+            // SI VUELVE A SALIR MAL, QUE NO CUESTE OTRO CICLO A CIEGAS.
+            // Una linea con las tres medidas reales, en Ajustes ->
+            // diagnostico. Es lo unico que distingue "la hoja se quedo
+            // corta" de "la hoja esta bien y el contenido no se centra".
+            v.post {
+                Traza.anota(
+                    "IntroSheet.medidas",
+                    "hoja=" + hoja.width + "x" + hoja.height +
+                        " raiz=" + v.width + "x" + v.height +
+                        " camara=" + (v.findViewById<View>(R.id.lgIntroCamara)?.let {
+                            it.width.toString() + "x" + it.height
+                        } ?: "no está")
+                )
             }
         }
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
 
         val anim = LoginAnimador(view)
         animador = anim

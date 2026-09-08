@@ -213,66 +213,72 @@ class LoginSheet : BottomSheetDialogFragment() {
         return inflaterConTema.inflate(cual, container, false)
     }
 
+    /**
+     * ═══ EL TAMANO DE LA HOJA SE FIJA AQUI ═══════════════════════════
+     *
+     * Mismo trato que IntroSheet, y por la misma razon larga que esta
+     * anotada alli: los layout_width/layout_height de la RAIZ del XML no
+     * llegan vivos a la pantalla. Un DialogFragment infla con
+     * `container == null`, LayoutInflater no le pone layoutParams, y
+     * BottomSheetDialog acaba dandole los de
+     * FrameLayout.generateDefaultLayoutParams() — match_parent en los
+     * dos ejes, diga lo que diga el XML.
+     *
+     * Lo que si manda es el alto de design_bottom_sheet, que nace en
+     * wrap_content. En MATCH_PARENT su medida es EXACTLY contra el
+     * CoordinatorLayout y esa medida baja entera a lgRoot.
+     *
+     * AQUI NO ES COSMETICA. El revelado del gestor es una sobrecapa
+     * match_parent DENTRO de lgRoot: cubre exactamente lo que mida
+     * lgRoot y ni un pixel mas. Con la hoja medida por su contenido, la
+     * animacion se dibujaba dentro de una caja mas corta que la
+     * pantalla.
+     *
+     * El minimumHeight de cablearNuevo() se retiro: con una medida
+     * EXACTLY encima no hace nada, y un parametro que parece trabajar y
+     * no trabaja es como se perdieron los dos ciclos de la intro.
+     */
+    override fun onStart() {
+        super.onStart()
+
+        val hoja = dialog?.findViewById<View>(
+            com.google.android.material.R.id.design_bottom_sheet
+        )
+        if (hoja == null) {
+            Traza.anota("LoginSheet.onStart", "no se encontro design_bottom_sheet")
+            return
+        }
+
+        // Se MODIFICA el alto de los params que ya tiene, no se
+        // sustituyen: son los que llevan el layout_behavior.
+        val paramsHoja = hoja.layoutParams
+        if (paramsHoja != null) {
+            paramsHoja.height = ViewGroup.LayoutParams.MATCH_PARENT
+            hoja.layoutParams = paramsHoja
+        }
+        com.google.android.material.bottomsheet.BottomSheetBehavior.from(hoja).apply {
+            state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+            skipCollapsed = true
+        }
+
+        view?.let { v ->
+            val paramsRaiz = v.layoutParams
+            if (paramsRaiz != null) {
+                paramsRaiz.width = ViewGroup.LayoutParams.MATCH_PARENT
+                paramsRaiz.height = ViewGroup.LayoutParams.MATCH_PARENT
+                v.layoutParams = paramsRaiz
+            } else {
+                v.layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            }
+            v.requestLayout()
+        }
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-
-        /**
-         * CAUSA REAL DE LA "PANTALLA NEGRA" — confirmada en campo con
-         * instrumentación de diagnóstico (Toast midiendo tamaño real en
-         * dos puntos de la jerarquía): BottomSheetBehavior sobrescribe
-         * onMeasureChild() para su hijo directo (design_bottom_sheet) —
-         * no es un ViewGroup normal que simplemente propaga MATCH_PARENT
-         * hacia abajo, sino un Behavior de CoordinatorLayout con su
-         * propia lógica de medición, pensada para medir el CONTENIDO
-         * real del sheet (necesario para calcular peek height, arrastre,
-         * etc.), no para resolver "dame toda la altura disponible" como
-         * pedía lgRoot con layout_height=match_parent en el primer
-         * intento. El diagnóstico confirmó el contenedor externo
-         * (design_bottom_sheet) medía 2102px reales, mientras lgRoot
-         * seguía en 0px a pesar de tener match_parent — la altura nunca
-         * se propagaba porque BottomSheetBehavior no la resuelve como un
-         * ViewGroup estándar.
-         *
-         * CORRECCIÓN en lg_login.xml: lgRoot cambia de match_parent a
-         * wrap_content, y el NestedScrollView interno de 0dp a
-         * wrap_content — dejando que TODO el árbol se mida por su
-         * contenido real de arriba hacia abajo, sin que ningún nivel
-         * dependa de que un ancestro ya tenga una altura resuelta de
-         * antemano. Confirmado visualmente en campo: 1080x1773px reales,
-         * boleto completo visible con tema y colores correctos.
-         *
-         * El minimumHeight + STATE_EXPANDED de abajo siguen siendo
-         * necesarios para que el sheet en sí (no solo el contenido) se
-         * expanda a pantalla completa en vez de quedarse en su peek
-         * height por defecto.
-         */
-        dialog?.setOnShowListener { dialogInterface ->
-            val sheetDialog = dialogInterface as? com.google.android.material.bottomsheet.BottomSheetDialog
-            val bottomSheet = sheetDialog?.findViewById<View>(
-                com.google.android.material.R.id.design_bottom_sheet
-            )
-            bottomSheet?.let {
-                // Altura real de pantalla para forzar minimumHeight.
-                // WindowMetrics es la vía recomendada por la documentación
-                // oficial desde API 30 (Resources.getDisplayMetrics()
-                // advierte que "el valor puede ser incorrecto si el
-                // contexto no es un UiContext"); se usa aquí con
-                // respaldo a displayMetrics en versiones anteriores, sin
-                // depender de una sola vía en un dispositivo tan reciente
-                // como el que reportó el crash (Android 16 / API 36).
-                val alturaPantalla = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                    requireActivity().windowManager.currentWindowMetrics.bounds.height()
-                } else {
-                    @Suppress("DEPRECATION")
-                    resources.displayMetrics.heightPixels
-                }
-                it.minimumHeight = alturaPantalla
-                com.google.android.material.bottomsheet.BottomSheetBehavior.from(it).apply {
-                    state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
-                    skipCollapsed = true
-                }
-            }
-        }
 
         if (usarLoginNuevo) cablearNuevo(view) else cablearBoleto(view)
     }
@@ -291,16 +297,9 @@ class LoginSheet : BottomSheetDialogFragment() {
      * por si algun dia vuelve a querer verse aqui.
      */
     private fun cablearNuevo(view: View) {
-        // ALTO MINIMO REAL. Las sobrecapas de intro y revelado son
-        // match_parent; con la raiz en wrap_content —obligatorio dentro
-        // de BottomSheetBehavior, ver arriba— cubririan solo hasta donde
-        // llegue el contenido y dejarian franja descubierta abajo.
-        view.minimumHeight = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-            requireActivity().windowManager.currentWindowMetrics.bounds.height()
-        } else {
-            @Suppress("DEPRECATION")
-            resources.displayMetrics.heightPixels
-        }
+        // El tamano de la hoja lo fija onStart() con los layoutParams de
+        // design_bottom_sheet. Aqui habia un minimumHeight que dejo de
+        // hacer falta: bajo una medida EXACTLY no participa.
 
         val anim = LoginAnimador(view)
         animador = anim
@@ -730,7 +729,21 @@ class LoginSheet : BottomSheetDialogFragment() {
                             intentos >= 37 -> { sondeoActivo = false; onError("Tardó demasiado. Intenta de nuevo.") }
                             else -> manejador.postDelayed(this, 400)
                         }
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        // ═══ ESTE CATCH SE TRAGO EL REVELADO ═══════════
+                        //
+                        // Esta puesto para los JSON malformados que a
+                        // veces vuelven del puente, y para eso reintentar
+                        // es correcto. Pero onExito() se llama DENTRO, asi
+                        // que durante meses tambien se comio el
+                        // NullPointerException de revelar() —la raiz
+                        // renombrada por el <include>— sin dejar rastro:
+                        // ni animacion, ni error, ni cierre de la hoja.
+                        //
+                        // Sigue reintentando igual, pero ahora deja el
+                        // motivo escrito. Es la regla del proyecto: un
+                        // silencio cuesta la tarde.
+                        Traza.anota("LoginSheet.sondeo", e)
                         if (intentos >= 37) { sondeoActivo = false; onSinConexion() }
                         else manejador.postDelayed(this, 400)
                     }

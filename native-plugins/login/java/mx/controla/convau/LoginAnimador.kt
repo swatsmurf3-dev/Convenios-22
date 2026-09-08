@@ -188,7 +188,21 @@ class LoginAnimador(private val raiz: View) {
      * @param alTerminar se llama al ocultarse la sobrecapa.
      */
     fun intro(alTerminar: () -> Unit) {
-        val capa = raiz.findViewById<View>(R.id.lgIntroRoot)
+        // ═══ LA SOBRECAPA PUEDE NO ESTAR ═══════════════════════════
+        //
+        // Un android:id en un <include> PISA el id de la raíz incluida,
+        // y entonces esta búsqueda devuelve null. Pasó de verdad con el
+        // revelado: el NullPointerException caía en un catch del sondeo
+        // y se perdía entero — ni animación, ni error, ni cierre.
+        //
+        // Aquí no se deja morir en silencio: se anota y se avisa a quien
+        // esperaba, porque el arranque de JS depende de ese aviso.
+        val capa: View? = raiz.findViewById(R.id.lgIntroRoot)
+        if (capa == null) {
+            Traza.anota("LoginAnimador.intro", "lgIntroRoot no está en el layout inflado")
+            alTerminar()
+            return
+        }
         val camara = raiz.findViewById<View>(R.id.lgIntroCamara)
         val halo = raiz.findViewById<View>(R.id.lgIntroHalo)
         val barras = raiz.findViewById<ViewGroup>(R.id.lgIntroBarras)
@@ -322,7 +336,22 @@ a += troquel(
      * @param alTerminar se llama al acabar; ahí se navega a la cartera.
      */
     fun revelar(nombre: String, alTerminar: () -> Unit) {
-        val capa = raiz.findViewById<View>(R.id.lgRevReveladoRoot)
+        // ═══ AQUÍ SE PERDÍA EL REVELADO ════════════════════════════
+        //
+        // `<include android:id="@+id/lgRevelado">` en lg_login.xml
+        // renombraba esta raíz, así que esto era null y la línea
+        // siguiente lanzaba NullPointerException. El catch del sondeo
+        // se lo tragaba: la hoja no cerraba, la animación no corría, y
+        // el gestor entraba 7 s después por el tope de JS sin ver nada.
+        //
+        // El id ya se quitó del <include>. La guardia se queda porque
+        // el fallo fue mudo, y un fallo mudo cuesta la tarde.
+        val capa: View? = raiz.findViewById(R.id.lgRevReveladoRoot)
+        if (capa == null) {
+            Traza.anota("LoginAnimador.revelar", "lgRevReveladoRoot no está en el layout inflado")
+            alTerminar()
+            return
+        }
         val halo = raiz.findViewById<View>(R.id.lgRevHalo)
         val anillo1 = raiz.findViewById<View>(R.id.lgRevAnillo1)
         val anillo2 = raiz.findViewById<View>(R.id.lgRevAnillo2)

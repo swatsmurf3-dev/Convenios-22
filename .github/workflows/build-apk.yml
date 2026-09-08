@@ -1958,6 +1958,26 @@ jobs:
           # Kotlin escuchan bases distintas y el espejo compara mal.
           node herramientas/gestores-de-acuerdo.mjs
           node herramientas/sondeo-de-gestor.mjs
+          # La octava y la novena. Las dos salieron de la pantalla de
+          # login nueva, y las dos son fallos que COMPILAN LIMPIO:
+          #
+          #  · raiz-de-hoja.py — un layout sin altura propia (todos sus
+          #    hijos directos en match_parent) dentro de un
+          #    BottomSheetDialogFragment se mide por lo que le da
+          #    design_bottom_sheet, que nace en wrap_content. La intro
+          #    salia en la esquina superior izquierda. OJO: el
+          #    layout_height de la RAIZ del XML no participa — un
+          #    DialogFragment infla con container null y esos params se
+          #    pierden. Se corrigio el XML una vez y el sintoma no se
+          #    movio; ese ciclo perdido esta escrito en la cabecera.
+          #
+          #  · include-pisa-id.py — un android:id en un <include> NO
+          #    anade un id: PISA el de la raiz incluida. El revelado del
+          #    gestor no aparecio nunca porque findViewById de la raiz
+          #    devolvia null y el NullPointerException moria dentro de un
+          #    catch del sondeo.
+          python3 herramientas/raiz-de-hoja.py
+          python3 herramientas/include-pisa-id.py
 
       - name: Compilar
         run: |
