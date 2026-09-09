@@ -1,0 +1,188 @@
+#!/usr/bin/env node
+/**
+ * ejemplos-vs-ley.mjs — ¿los ejemplos enseñan lo que las órdenes prohíben?
+ *
+ * POR QUÉ EXISTE
+ * --------------
+ * El 8-sep salieron cinco mensajes seguidos con tres defectos, y los tres
+ * eran la misma avería: una orden del prompt prohibía algo y los ejemplos
+ * few-shot de esa misma situación lo enseñaban.
+ *
+ *   · «Nada de plazos vagos … esta semana, como le acomode»  ← la orden
+ *     …y 9 ejemplos cerraban ofreciendo otro día.
+ *   · «NADA DE LÉXICO DE CALLE … con lo que traiga, sale»    ← la orden
+ *     …y 12 ejemplos lo escribían.
+ *
+ * El archivo ya tenía escrita la regla que explica el resultado:
+ *
+ *   «Entre lo que se le dice y lo que se le enseña, el modelo copia lo
+ *    que se le enseña.»
+ *
+ * Cada arreglo se hacía añadiendo OTRA orden encima de las ~4.000
+ * palabras, sin tocar nunca los ejemplos. Así el prompt acumula
+ * contradicciones, y una contradicción el modelo la resuelve
+ * improvisando — que es exactamente lo que es una frase deforme.
+ *
+ * QUÉ COMPRUEBA
+ * -------------
+ * 1. Léxico de calle: lo que la [VOZ] prohíbe POR SU NOMBRE no puede
+ *    aparecer en ningún ejemplo.
+ * 2. Plazos vagos: ningún ejemplo puede cerrar mandando el asunto a
+ *    otro día. La visita es HOY.
+ * 3. Persona: ningún ejemplo puede presentar al gestor en tercera
+ *    persona ni hablar de «las cuentas» en plural.
+ *
+ * Las dos primeras listas se LEEN DEL PROPIO PROMPT, no se copian aquí:
+ * si alguien edita la prohibición, el validador la sigue. Si el ancla
+ * desaparece, el validador falla en vez de pasar callado — un validador
+ * que no encuentra qué comprobar y dice OK es peor que no tenerlo.
+ */
+
+import fs from 'fs';
+import path from 'path';
+
+const RAIZ = process.argv[2] || '.';
+const ARCHIVO = path.join(RAIZ, 'www', 'ia-nucleo.js');
+
+if (!fs.existsSync(ARCHIVO)) {
+  console.error('✗ no encuentro ' + ARCHIVO);
+  process.exit(1);
+}
+const src = fs.readFileSync(ARCHIVO, 'utf8');
+const lineas = src.split('\n');
+
+let fallos = 0;
+const mal = (linea, clase, detalle) => {
+  fallos++;
+  console.log(`  ✗ L${linea}  [${clase}]  ${detalle}`);
+};
+
+// ── 1 · leer las prohibiciones DEL PROMPT ────────────────────────────
+
+function anclar(rx, nombre) {
+  const m = src.match(rx);
+  if (!m) {
+    console.error(`✗ ANCLA PERDIDA: no encuentro la orden de «${nombre}» en ia-nucleo.js.`);
+    console.error('  Alguien la reescribió o la borró. Este validador no puede comprobar');
+    console.error('  nada hasta que se actualice el ancla — no pasa por omisión.');
+    process.exit(2);
+  }
+  return m[1];
+}
+
+// «NADA DE LÉXICO DE CALLE POR ESCRITO. Prohibidos: a, b, c. Eso se dice…»
+const crudoLexico = anclar(
+  /NADA DE LÉXICO DE CALLE POR ESCRITO\. Prohibidos:\s*([^.]+)\./,
+  'léxico de calle'
+);
+
+// «Nada de plazos vagos EN TODO EL MENSAJE, no solo en el cierre: a, b, c.»
+const crudoPlazos = anclar(
+  /Nada de plazos vagos EN TODO EL MENSAJE[^:]*:\s*([^.]+)\./,
+  'plazos vagos'
+);
+
+const trocear = s => s.split(',').map(x => x.trim()).filter(Boolean);
+
+// «va» y «sale» sueltas son verbos corrientes en español («su atraso va
+// en $912»), así que se buscan sólo en la forma en que son léxico de
+// calle: como núcleo de la pregunta o del ofrecimiento.
+const AFINADO = {
+  'va':    /\bva,|\bva\.|¿va\?/i,
+  'sale':  /¿[^?]{0,25}le sale\b|\bsi\s+(?:hoy\s+)?(?:no\s+)?le sale\b|¿sale\?/i,
+  'ahí nos vemos': /ahí nos vemos/i
+};
+
+const lexico = trocear(crudoLexico).map(t => ({
+  termino: t,
+  rx: AFINADO[t] || new RegExp(t.replace(/\s+/g, '\\s+(?:usted\\s+)?'), 'i')
+}));
+
+// «esta semana» es plazo vago cuando enmarca la ACCIÓN («nos vemos esta
+// semana») y es el nombre de la cuota cuando enmarca el PAGO («su pago de
+// esta semana», «¿ya pagó esta semana?»). El crédito se cobra por semanas:
+// prohibir el segundo sentido dejaría a los ejemplos sin poder nombrar la
+// parcialidad, que es de lo que trata el mensaje entero.
+const SENTIDO_CUOTA = /(pago|cuota|parcialidad|abono)\s+de\s+esta\s+semana|pag[óo]\s+esta\s+semana|pag[óa]r?\s+lo\s+de\s+esta\s+semana/i;
+
+const plazos = trocear(crudoPlazos)
+  .filter(t => t.length > 3)                 // «hoy» no, es lo que se quiere
+  .map(t => ({
+    termino: t,
+    rx: new RegExp(t.replace(/\s+/g, '\\s+'), 'i'),
+    salvo: /esta semana/i.test(t) ? SENTIDO_CUOTA : null
+  }));
+
+// Formas de mandar el asunto a otro día que la orden no nombra pero son
+// lo mismo. Éstas sí van a mano: son construcciones, no palabras.
+const OTRO_DIA = [
+  { termino: 'otro día',           rx: /otro d[íi]a/i },
+  { termino: '¿cuándo le viene?',  rx: /cu[áa]ndo le viene/i },
+  { termino: 'qué día sí',         rx: /qu[ée] d[íi]a s[íi]/i },
+  { termino: 'cuando le acomode',  rx: /cuando le acomode/i },
+  { termino: 'lo acomodamos',      rx: /lo acomodamos(?! el)/i },
+  { termino: 'qué día … vernos',   rx: /qu[ée] d[íi]a .{0,25}(vernos|podemos)/i }
+];
+
+const TERCERA_PERSONA = [
+  { termino: 'gestor en 3ª persona', rx: /(?:cuentas?|cr[ée]dito) que (?:le )?(?:lleva|administra|maneja) [A-ZÁÉÍÓÚ]/ },
+  { termino: '"las cuentas" (es UNA)', rx: /\blas cuentas\b/i }
+];
+
+// ── 2 · recorrer los ejemplos ────────────────────────────────────────
+
+let obj = null, pool = null, total = 0;
+const porPool = {};
+
+lineas.forEach((l, i) => {
+  const decl = l.match(/^export const (EJEMPLOS_[A-Z_0-9]+_IA)\s*=\s*[{[]/);
+  if (decl) { obj = decl[1]; pool = decl[1]; return; }
+  const clave = l.match(/^\s{2}([a-zA-Z]+):\s*\[/);
+  if (clave && obj) { pool = clave[1]; return; }
+
+  const ej = l.match(/^\s*`"(.+)"`,?\s*$/);
+  if (!ej || !pool) return;
+
+  const texto = ej[1];
+  const n = i + 1;
+  total++;
+  porPool[pool] = (porPool[pool] || 0) + 1;
+
+  for (const { termino, rx } of lexico)
+    if (rx.test(texto)) mal(n, pool, `léxico de calle que la [VOZ] prohíbe: «${termino}»`);
+
+  for (const { termino, rx, salvo } of plazos) {
+    if (!rx.test(texto)) continue;
+    // Si TODA aparición es en el sentido de la cuota semanal, no es plazo.
+    if (salvo && salvo.test(texto) && !texto.replace(salvo, '').match(rx)) continue;
+    mal(n, pool, `plazo vago que la orden de cierre prohíbe: «${termino}»`);
+  }
+
+  for (const { termino, rx } of OTRO_DIA)
+    if (rx.test(texto)) mal(n, pool, `manda el asunto a otro día: «${termino}» — la visita es HOY`);
+
+  for (const { termino, rx } of TERCERA_PERSONA)
+    if (rx.test(texto)) mal(n, pool, `${termino}`);
+});
+
+// ── 3 · el informe ───────────────────────────────────────────────────
+
+console.log(`ejemplos-vs-ley · ${total} ejemplos en ${Object.keys(porPool).length} pools`);
+console.log(`  léxico vigilado: ${lexico.map(x => x.termino).join(', ')}`);
+console.log(`  plazos vigilados: ${plazos.map(x => x.termino).join(', ')}`);
+console.log('');
+
+if (!total) {
+  console.error('✗ no reconocí ni un solo ejemplo — cambió el formato del pool.');
+  process.exit(2);
+}
+
+if (fallos) {
+  console.log('');
+  console.log(`✗ ${fallos} ejemplo(s) enseñan lo que el prompt prohíbe.`);
+  console.log('  Corregir el EJEMPLO, no añadir otra orden: el modelo copia lo que se');
+  console.log('  le enseña, y una orden más sobre una contradicción sólo la agrava.');
+  process.exit(1);
+}
+
+console.log('✓ ningún ejemplo contradice las órdenes del prompt');

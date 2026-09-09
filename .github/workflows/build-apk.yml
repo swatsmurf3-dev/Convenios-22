@@ -2009,6 +2009,43 @@ jobs:
           # que Kotlin emite tenga addListener en JS, y que lo que se
           # abre arriba del await se escuche arriba.
           node herramientas/oyentes-de-hoja.mjs
+          # La trece. Los cinco mensajes del 8-sep traian tres defectos y
+          # los tres eran la misma averia: una orden del prompt prohibia
+          # algo y los ejemplos few-shot de esa misma situacion lo
+          # ensenaban. La [VOZ] prohibe "con lo que traiga" y "sale" por
+          # su nombre; doce ejemplos los escribian. La orden de cierre
+          # prohibe los plazos vagos; nueve ejemplos cerraban ofreciendo
+          # otro dia. El propio archivo ya tenia escrita la regla que
+          # explica el resultado: entre lo que se le dice y lo que se le
+          # ensena, el modelo copia lo que se le ensena. Este paso cruza
+          # los 109 ejemplos contra las prohibiciones que el prompt
+          # declara, y LEE esas listas del prompt en vez de copiarlas:
+          # si alguien edita la prohibicion, el validador la sigue.
+          node herramientas/ejemplos-vs-ley.mjs .
+          # La catorce. El anterior mira los pools en reposo; este mira el
+          # prompt YA ARMADO, con el ejemplo y el angulo sorteados. Hace
+          # falta porque los tres defectos del 8-sep no estaban todos en
+          # los ejemplos: la peticion "pide que te diga que dia lo ven" y
+          # seis del eje abono con "si hoy le sale abonar" vivian en
+          # PETICIONES_IA, y un pool limpio puede rendir un prompt sucio
+          # si otro eje mete la frase por su lado. Barre situacion x
+          # objetivo x presion x extension x perfil x monto x variante x
+          # memoria = 3888 combinaciones, seis tiradas cada una, ~8 s.
+          node herramientas/barrido-de-chips.mjs .
+          # La quince, y la que contesta "por que tengo que generar seis
+          # mensajes hasta encontrar uno decente". Los dos anteriores
+          # comprueban que el prompt no se contradiga; este comprueba que
+          # QUEPA. [EL ENCARGO] pedia 7,7 frases en la banda normal y 12,2
+          # en la larga; [CADENCIA] permitia 4-5 y 6-8, y encima prohibe
+          # encadenar tres ideas en una frase, que era la unica salida.
+          # Ante un presupuesto imposible el modelo tira lo abstracto
+          # —las palancas y los beneficios, escritos como "Movimiento:" y
+          # "Materia/Angulo"— y conserva lo que va en imperativo. De ahi
+          # los mensajes de saludo + identificacion + monto + peticion sin
+          # un solo argumento. Comprueba recorrido + palancas +
+          # beneficios <= tope de frases, en las dos direcciones: que
+          # quepa, y que el chip Largo siga pidiendo mas que el Normal.
+          node herramientas/presupuesto-del-mensaje.mjs .
 
       - name: Compilar
         run: |
