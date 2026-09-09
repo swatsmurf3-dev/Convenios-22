@@ -366,7 +366,7 @@ export const ESQUELETOS_NEG_IA = [
 ];
 // Contraejemplo: exhibe justo los tics que este modo prohíbe (re-presentarse, firmar,
 // acusar de no responder, guion de call center, todo-o-nada).
-export const CONTRAEJEMPLO_NEG_IA = `"Hola, soy su gestor de Controla Mx, de su crédito con Banco Azteca. Entiendo perfectamente su situación, pero le he enviado varios mensajes sin respuesta. Necesito que realice el pago total de su adeudo. Quedo a la espera de su respuesta. Atentamente, Controla Mx | Gestor asignado"`;
+export const CONTRAEJEMPLO_NEG_IA = `"Hola, le escribo de Controla Mx, por su crédito con Banco Azteca. Entiendo perfectamente su situación, pero le he enviado varios mensajes sin respuesta. Necesito que realice el pago total de su adeudo. Quedo a la espera de su respuesta. Atentamente, Controla Mx | Gestor asignado"`;
 
 // ═══ CONSTRUCTOR DE PROMPT — NEGOCIACIÓN v2 (arquitectura completamente nueva) ═══
 // Nada del cuerpo del prompt v1 se reutiliza: secciones, orden y redacción son nuevos.

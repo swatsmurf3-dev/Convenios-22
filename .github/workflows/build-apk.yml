@@ -2047,6 +2047,31 @@ jobs:
           # quepa, y que el chip Largo siga pidiendo mas que el Normal.
           node herramientas/presupuesto-del-mensaje.mjs .
 
+      - name: Validar identidad del gestor (identidad-varia)
+        run: |
+          # ESTE DEFECTO HA VUELTO CUATRO VECES. 27-jul los cinco ejemplos
+          # de Directos compartian esqueleto; 29-ago "llevo su cuenta"
+          # estaba en 33 sitios; 1-sep los 46 ejemplos llevaban la
+          # identificacion completa; 8-sep siete mensajes reales con la
+          # MISMA frase en los siete y cinco diciendole a la clienta que
+          # su cuenta la lleva el gestor.
+          #
+          # Las cuatro veces se corrigio la instruccion y se dejaron los
+          # ejemplos, o al reves. Entre lo que se le dice y lo que se le
+          # ENSENA, el modelo copia lo que se le ensena.
+          #
+          # Y variedad-real no lo veia: mide secciones enteras, y la
+          # identificacion vive dentro de [EL ENCARGO], que ya marcaba 1%
+          # de calca. Por eso hace falta una herramienta que mire ESE
+          # renglon: cero lexico de adjudicacion en prompts reales de los
+          # tres motores, y la forma de identificarse rotando de verdad
+          # (ninguna se lleva mas del 30%).
+          #
+          # No mira la firma "Controla Mx | Gestor asignado" de la
+          # notificacion formal: ahi no es una presentacion, es lo que la
+          # convierte en documento, y el guardrail corta por esa cadena.
+          node herramientas/identidad-varia.mjs .
+
       - name: Compilar
         run: |
           chmod +x android/gradlew

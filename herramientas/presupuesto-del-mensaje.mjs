@@ -65,7 +65,15 @@ function topeFrases(prompt) {
 }
 
 function pideEncargo(prompt) {
-  const enc = (prompt.match(/\[EL ENCARGO\]([\s\S]*?)\n\[/) || [, ''])[1];
+  // ── LA REGEX POR NOMBRE VOLVIÓ A MORDER (v356) ────────────────────
+  // Sin anclar a principio de línea, esto casaba con la MENCIÓN de
+  // [EL ENCARGO] dentro de la [LEY] —que es una referencia, no la
+  // sección— y medía un recorrido de cero partes en las seis bandas.
+  // Es el mismo fallo que documenta variedad-real: una pieza buscada
+  // por su nombre deja de encontrarse en cuanto ese nombre aparece en
+  // otro sitio. La sección empieza en su propio renglón; la mención,
+  // nunca.
+  const enc = (prompt.match(/^\[EL ENCARGO\]([\s\S]*?)\n\[/m) || [, ''])[1];
   // partes del recorrido: separadas por flecha
   const rec = (enc.match(/EN ESTE ORDEN[^:]*:([^\n]*)/) || [, ''])[1];
   const partes = rec ? rec.split('→').length : 0;

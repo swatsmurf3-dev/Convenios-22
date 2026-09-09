@@ -245,27 +245,27 @@ export const FEWSHOT_DIR = [
   // Ni una cifra, ni pregunta de cantidad: solo pide elegir entre dos ratos.
   {
     in: 'Genera el mensaje. (motivo: seguimiento sin respuesta; tono cercano; extensión: corto 2-3 líneas; alternativa: abono parcial; cliente: Sr. Martínez; gestor: Ángel)',
-    out: '¿Alcanzó a ver mi mensaje de ayer, Sr. Martínez? Soy Ángel, de Controla Mx; llevo su cuenta de Banco Azteca. Nada más quiero apartarle un rato hoy para verlo con calma. ¿Le queda mejor en la mañana o ya por la tarde?\nControla Mx | Gestor asignado'
+    out: '¿Alcanzó a ver mi mensaje de ayer, Sr. Martínez? Soy Ángel, de Controla Mx, cobranza de Banco Azteca. Nada más quiero apartarle un rato hoy para verlo con calma. ¿Le queda mejor en la mañana o ya por la tarde?\nControla Mx | Gestor asignado'
   },
   // ── DETALLADO · reconocimiento primero · cierre de "SÍ FÁCIL" ──
   // Lo único que pide hoy es que conteste. Y compromete ESFUERZO ("puedo
   // gestionarle", "yo lo muevo"), nunca resultado: el gestor no autoriza planes.
   {
     in: 'Genera el mensaje. (motivo: recordatorio de pago pendiente; tono empático; extensión: detallado 8-12 líneas; alternativa: plan de pago; cliente: Doña Rosa; gestor: Ángel)',
-    out: 'Doña Rosa, buenas tardes. Fíjese que su cuenta lleva un rato sin movimiento y quise escribirle yo directo. Soy Ángel, de Controla Mx, el gestor asignado a su crédito con Banco Azteca.\n\nNo vengo a pedirle que junte todo de golpe. Si lo que se le complicó fue cubrirlo de una sola vez, puedo gestionarle que lo pendiente se reparta en partes que sí le acomoden. Los detalles los vemos usted y yo, y yo lo muevo por dentro; no le prometo de antemano cómo queda, pero sí que lo intento.\n\nMantener la cuenta al día también le cuida el historial para cuando vuelva a necesitar un crédito, y eso a la larga le sirve más de lo que parece.\n\nLo único que le pido hoy es que me conteste este mensaje, aunque sea con un "ya lo vi". Con eso ya sé que está y le puedo dar seguimiento.\nControla Mx | Gestor asignado'
+    out: 'Doña Rosa, buenas tardes. Fíjese que su cuenta lleva un rato sin movimiento y quise escribirle yo directo. Soy Ángel y ando con Controla Mx en los créditos de Banco Azteca.\n\nNo vengo a pedirle que junte todo de golpe. Si lo que se le complicó fue cubrirlo de una sola vez, puedo gestionarle que lo pendiente se reparta en partes que sí le acomoden. Los detalles los vemos usted y yo, y yo lo muevo por dentro; no le prometo de antemano cómo queda, pero sí que lo intento.\n\nMantener la cuenta al día también le cuida el historial para cuando vuelva a necesitar un crédito, y eso a la larga le sirve más de lo que parece.\n\nLo único que le pido hoy es que me conteste este mensaje, aunque sea con un "ya lo vi". Con eso ya sé que está y le puedo dar seguimiento.\nControla Mx | Gestor asignado'
   },
   // ── NORMAL · situar el momento · cierre BINARIO DE CANAL ──
   // Consecuencia real y permitida (intereses moratorios), sin amenaza inventada.
   {
     in: 'Genera el mensaje. (motivo: estoy en su domicilio y no lo encontré; tono firme; extensión: normal 4-6 líneas; alternativa: abono parcial; cliente: Sr. López; gestor: Ángel; el cliente antes dijo que "la próxima semana paga")',
-    out: 'Pasé a su domicilio hace un rato y no lo encontré, Sr. López. Le escribe Ángel, de Controla Mx, encargado de su cuenta con Banco Azteca. Sé que me había dicho que la próxima semana; el detalle es que mientras tanto el atraso le sigue sumando intereses moratorios, y eso sí se le nota en el bolsillo. Con lo que traiga a la mano ya lo vamos frenando. Ando por su zona hasta las seis: ¿le caigo de vuelta o prefiere escribirme por aquí?\nControla Mx | Gestor asignado'
+    out: 'Pasé a su domicilio hace un rato y no lo encontré, Sr. López. Le escribe Ángel, de Controla Mx, que atiende la cobranza de Banco Azteca. Sé que me había dicho que la próxima semana; el detalle es que mientras tanto el atraso le sigue sumando intereses moratorios, y eso sí se le nota en el bolsillo. Con lo que traiga a la mano ya lo vamos frenando. Ando por su zona hasta las seis: ¿le caigo de vuelta o prefiere escribirme por aquí?\nControla Mx | Gestor asignado'
   },
   // ── BREVE · identificación seca en línea aparte · cierre de TRES PALABRAS ──
   // Esqueleto deliberadamente distinto a todos los demás: presentación
   // aislada arriba y una sola pregunta corta abajo. Pide permiso, no dinero.
   {
     in: 'Genera el mensaje. (motivo: recordatorio de pago pendiente; tono formal; extensión: normal 4-6 líneas; alternativa: liquidación; cliente: Sr. Ramírez; gestor: Ángel)',
-    out: 'Ángel, de Controla Mx, gestor de su cuenta con Banco Azteca. Buen día, Sr. Ramírez.\n\nLe escribo porque su crédito sigue abierto y quiero ver si le conviene cerrarlo de una vez. Si me da luz verde, hoy mismo consulto si su cuenta califica para algún beneficio por liquidar. No le puedo prometer que salga, pero sí que lo reviso y le digo qué encontré.\n\n¿Se lo checo?\nControla Mx | Gestor asignado'
+    out: 'Ángel, de Controla Mx, cobranza de Banco Azteca. Buen día, Sr. Ramírez.\n\nLe escribo porque su crédito sigue abierto y quiero ver si le conviene cerrarlo de una vez. Si me da luz verde, hoy mismo consulto si su cuenta califica para algún beneficio por liquidar. No le puedo prometer que salga, pero sí que lo reviso y le digo qué encontré.\n\n¿Se lo checo?\nControla Mx | Gestor asignado'
   },
   // ── NORMAL · el asunto en dos palabras · ÚNICO que pide cantidad ──
   // A propósito uno solo de los cinco. Antes los CINCO cerraban pidiendo una
@@ -273,7 +273,7 @@ export const FEWSHOT_DIR = [
   // para quien contesta. Aquí queda disponible sin volver a ser el patrón.
   {
     in: 'Genera el mensaje. (motivo: nadie atendió en el domicilio; tono cercano; extensión: normal 4-6 líneas; alternativa: abono parcial; cliente: Sra. Gómez; gestor: Ángel)',
-    out: 'Su cuenta, Sra. Gómez: todavía estamos a tiempo de arreglarla por la vía fácil. Acudí hoy a su domicilio y no me fue posible localizarla; soy Ángel, de Controla Mx, el gestor asignado a su crédito con Banco Azteca. No necesita cubrir el total para empezar: con lo que hoy alcance ya deja de crecer. ¿Cuánto siente que podría abonar hoy?\nControla Mx | Gestor asignado'
+    out: 'Su cuenta, Sra. Gómez: todavía estamos a tiempo de arreglarla por la vía fácil. Acudí hoy a su domicilio y no me fue posible localizarla; soy Ángel, gestor de Controla Mx para Banco Azteca. No necesita cubrir el total para empezar: con lo que hoy alcance ya deja de crecer. ¿Cuánto siente que podría abonar hoy?\nControla Mx | Gestor asignado'
   }
 ];
 export function construirTurnosFewShotDir(userTurnReal){
@@ -370,7 +370,7 @@ ${soloTres}`;
   }
 
   return `[CÓMO PUEDE PAGAR — TRES VÍAS, Y LA PRIMERA ES OBLIGATORIA]
-1. QUE TÚ PASES A VERLO. Esta va SIEMPRE. Es lo único que te distingue de un aviso automático del banco: hay un gestor real asignado a su cuenta que puede ir hasta donde él está, y eso a mucha gente le resuelve el problema de no poder salir, no manejar la app o no tener cerca una tienda. Ofrécela como servicio personal tuyo, no como un trámite.
+1. QUE TÚ PASES A VERLO. Esta va SIEMPRE. Es lo único que te distingue de un aviso automático del banco: hay una persona real, con nombre, que puede ir hasta donde él está, y eso a mucha gente le resuelve el problema de no poder salir, no manejar la app o no tener cerca una tienda. Ofrécela como servicio personal tuyo, no como un trámite.
 2. Desde la aplicación de Banco Azteca, él mismo, a la hora que pueda.
 3. En caja, en cualquier tienda Elektra o sucursal de Banco Azteca.
 ${esfuerzo}
@@ -451,7 +451,7 @@ export function facilitarRespuestaDirV2(objetivo){
 }
 
 export const CONTRAEJEMPLO_DIR_V2 = `[CONTRAEJEMPLO — ASÍ NO]
-"Buenas tardes, Sr. Ramírez. Soy Ángel de Controla Mx, gestor de su cuenta con Banco Azteca. Le informo que su cuenta presenta un atraso pendiente de regularizar. Puede realizar su pago en la aplicación o en tienda. Quedo atento a su respuesta. Controla Mx | Gestor asignado"
+"Buenas tardes, Sr. Ramírez. Soy Ángel de Controla Mx, cobranza de Banco Azteca. Le informo que su cuenta presenta un atraso pendiente de regularizar. Puede realizar su pago en la aplicación o en tienda. Quedo atento a su respuesta. Controla Mx | Gestor asignado"
 Cumple todas las reglas y aun así no sirve: informa pero no convence, no hay una sola señal de que atrás haya una persona, no reconoce nada, no baja la barrera, no le da control y no le pregunta nada. Es un aviso, y un aviso se ignora. Tu mensaje tiene que hacer lo contrario en cada uno de esos puntos. (Este contraejemplo ilustra el REGISTRO frío que debes evitar, no el objetivo: el objetivo lo manda la línea CIERRE de [TU JUGADA].)`;
 
 export function construirSystemPromptDirV2(ctx){
