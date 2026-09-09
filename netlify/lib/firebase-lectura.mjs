@@ -46,6 +46,11 @@
 //                                            la llave es JOSUE porque el
 //                                            proyecto se llama josue-garza
 //                                            y eso Google no lo renombra.
+//   FB_ANGELDOS_EMAIL / FB_ANGELDOS_PASSWORD  <- talon 06, la cartera de
+//                                            pruebas de Angel. Sin
+//                                            configurar a proposito: no
+//                                            hay aviso de pruebas que
+//                                            mandar.
 //
 // El que no esté configurado recibe el aviso corto, sin detalle, en vez
 // de fallar. Un gestor sin configurar no puede romperle el aviso a los
@@ -81,6 +86,13 @@ const PROYECTOS = {
   JOSUE: {
     apiKey: 'AIzaSyA7ep6GaIs0p17MpUdAwUwL6bdlRwg9MyU',
     db: 'https://josue-garza-default-rtdb.firebaseio.com',
+  },
+  // Talón 06: la cartera de pruebas de Angel, sobre otra base. Está aquí
+  // para que los seis sitios cuadren; sin FB_ANGELDOS_EMAIL/PASSWORD no
+  // se lee nada y no pasa nada.
+  ANGELDOS: {
+    apiKey: 'AIzaSyCnuCHt9ALE-pbbes1qiz4XZFyfW2DeMho',
+    db: 'https://angel-2-94735-default-rtdb.firebaseio.com',
   },
 };
 

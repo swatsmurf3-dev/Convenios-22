@@ -380,7 +380,13 @@ async function _smsGenerarUnoIA(c){
   const incluirMonto = etapaObj.montoDefault;
 
   const bloqueConsecuencias = obtenerConsecuenciasIA(_smsEtapa);
-  const bloqueArgumentos = obtenerArgumentosIA();
+  // ── v357: ESTA LLAMADA IBA SIN PERFIL ────────────────────────────
+  // Sin perfil, obtenerArgumentosIA cae a su rama legacy: devuelve los
+  // CINCO grupos en orden fijo y el primero es el del moratorio. La
+  // v353 sorteó esa bolsa para la ficha y esta llamada se quedó atrás,
+  // así que en el Centro de envío el moratorio salía en el 100%.
+  // Es el mismo perfil que ya calcula la app para el resto del panel.
+  const bloqueArgumentos = obtenerArgumentosIA(null, (window.calidadPago ? window.calidadPago(c) : null), '', false, []);
   // Mismo criterio que la ficha: con extensión larga, ejemplo largo. El
   // Centro de envío usaba siempre el corto y por eso "detallado" no se
   // notaba tampoco aquí.

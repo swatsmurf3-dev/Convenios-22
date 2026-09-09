@@ -2072,6 +2072,65 @@ jobs:
           # convierte en documento, y el guardrail corta por esa cadena.
           node herramientas/identidad-varia.mjs .
 
+      - name: Validar la memoria entre clientes (memoria-entre-clientes)
+        run: |
+          # La unica memoria que evita que dos mensajes seguidos a
+          # clientes DISTINTOS abran y cierren igual. Con cuarenta o
+          # sesenta mensajes por jornada es la que mas pesa.
+          #
+          # Estuvo rota meses sin que nadie la viera: variedadRegistrarIA
+          # partia el mensaje por SALTOS DE LINEA, y desde que la
+          # cadencia es de un solo parrafo el mensaje entero es una sola
+          # linea que contiene "Controla Mx" -- justo lo que el filtro de
+          # la firma se salta. El cierre nunca se guardaba.
+          #
+          # Ninguna otra herramienta lo cubria porque todas miran los
+          # POOLS de ia-nucleo.js y esto vive en ia-mensajes.js, del lado
+          # del telefono. Este paso extrae las funciones REALES del
+          # archivo y les pasa mensajes de un parrafo, que es lo que
+          # produce la app hoy.
+          node herramientas/memoria-entre-clientes.mjs .
+
+      - name: Validar la cifra del mensaje (cifra-del-mensaje)
+        run: |
+          # Con el pago sugerido (v359) la cifra cambia de oficio: deja
+          # de informar el atraso y pasa a ser la cantidad que se pide.
+          # Eso choca con instrucciones que ya estaban puestas, y las
+          # dos que chocaban no se veian leyendo el codigo -- salieron
+          # de generar mil prompts y contar.
+          #
+          # Cinco secciones. A: ninguna instruccion cede la cantidad
+          # cuando ya viene fijada. B: sin fijar, el sorteo la sigue
+          # cediendo, que es la postura de siempre. C: una sola cifra de
+          # dinero en [DATOS_CLIENTE]. D: la notificacion formal la
+          # veta. E: ningun export separado de su declaracion -- ese
+          # nacio de perder el export de PERSUASION_IA por un
+          # comentario mal puesto, que compila y deja ciegas a todas
+          # las herramientas que auditan pools.
+          node herramientas/cifra-del-mensaje.mjs .
+
+      # PASO PROPIO, NO FUNDIDO CON LOS DE ARRIBA. Es la regla de siempre
+      # y aqui pesa doble: www/lector-sqlite.js recorre el formato binario
+      # de SQLite a mano, y un fallo ahi NO levanta ninguna excepcion. Se
+      # ve como un domicilio cortado, una tabla con la mitad de las filas
+      # o un monto distinto. Si esto se rompe, el log tiene que decir que
+      # se rompio ESTO.
+      #
+      # Las bases de prueba las genera el propio SQLite del runner, y la
+      # verdad contra la que se comparan es lo que ese mismo SQLite
+      # devuelve al leerlas. No es una prueba contra lo que creemos que
+      # dice el formato: es contra la implementacion de referencia.
+      - name: Validar el lector de SQLite y el importador del MIC
+        run: |
+          python3 herramientas/pruebas-mic/generar.py /tmp/pruebas-mic
+          node herramientas/lector-sqlite.mjs /tmp/pruebas-mic
+          node herramientas/importar-mic.mjs /tmp/pruebas-mic
+          # Y el camino entero con import-clientes.js cargado de verdad:
+          # llega el archivo, se olfatea, se cruza, se aplica y se deshace.
+          # Es lo unico que caza una funcion declarada y nunca conectada,
+          # o una escritura que sale del sitio que le toca.
+          node herramientas/humo-importador-mic.mjs /tmp/pruebas-mic
+
       - name: Compilar
         run: |
           chmod +x android/gradlew

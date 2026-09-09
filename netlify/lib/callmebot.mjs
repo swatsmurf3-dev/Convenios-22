@@ -41,6 +41,16 @@
 //   CMB_ROMERO_PHONE   …   CMB_ROMERO_KEY    …
 //   CMB_CAMACHO_PHONE  …   CMB_CAMACHO_KEY   …
 //   CMB_JOSUE_PHONE    …   CMB_JOSUE_KEY     …
+//   CMB_ANGELDOS_PHONE …   CMB_ANGELDOS_KEY  …
+//
+// EL TALÓN 06 ESTÁ EN LA LISTA Y SIN VARIABLES, A PROPÓSITO. Es la
+// cartera de pruebas de Angel: mismo teléfono que el talón 01, así que
+// configurarlo le mandaría DOS avisos cada mañana al mismo aparato y el
+// segundo sería de una cartera de ensayo. Va en la lista porque el
+// validador exige que los seis sitios digan lo mismo, y porque el día
+// que sí haga falta el aviso de pruebas son dos variables en el panel
+// de Netlify y ni una línea de código. Sin ellas se salta en silencio,
+// que es exactamente lo que se quiere aquí.
 //
 // OJO CON EL TALÓN 05: la llave es JOSUE y el gestor se llama Guillermo
 // Garza. No es un descuido. El id interno quedó atado al proyecto de
@@ -71,7 +81,7 @@
  *  aquí. No falló nada: simplemente nunca le llegó un aviso, que es
  *  justo lo que no se nota. Desde la v336 el validador también compara
  *  esta lista contra GESTORES de index.html. */
-const GESTORES = ['ANGEL', 'GARCIA', 'ROMERO', 'CAMACHO', 'JOSUE'];
+const GESTORES = ['ANGEL', 'GARCIA', 'ROMERO', 'CAMACHO', 'JOSUE', 'ANGELDOS'];
 
 /** CallMeBot es un proyecto casero: puede tardar o no responder. Sin
  *  tope, la función se quedaría colgada hasta que Netlify la corte, y

@@ -126,28 +126,40 @@ class LoginSheet : BottomSheetDialogFragment() {
             "garcia" to "02",
             "romero" to "03",
             "camacho" to "04",
-            "josue" to "05"
+            "josue" to "05",
+            "angeldos" to "06"
         )
         // La llave "josue" es el id interno del talón 05 y NO se renombra:
         // está atada al proyecto de Firebase `josue-garza` y a las variables
         // de entorno CMB_JOSUE_* / FB_JOSUE_* de Netlify. El gestor se llama
         // Guillermo Garza y eso es lo único que se pinta. Ver el comentario
         // largo en GESTORES de www/index.html.
+        // El talón 06 es la cartera de PRUEBAS de Angel: mismo nombre que
+        // el 01 porque es la misma persona, otra base. Lo que las
+        // distingue en pantalla es el talón y el apellido de abajo.
         private val NOMBRE_GESTOR = mapOf(
             "angel" to "Angel Ubaldo",
             "garcia" to "García",
             "romero" to "Romero",
             "camacho" to "Carlos Camacho",
-            "josue" to "Guillermo Garza"
+            "josue" to "Guillermo Garza",
+            "angeldos" to "Angel Ubaldo"
         )
 
-        /** Lo que va en el logotipo del login: "Cobranza Ubaldo". */
+        /** Lo que va en el logotipo del login: "Cobranza Ubaldo".
+         *
+         *  EL 06 DICE "Pruebas" Y NO "Ubaldo". Es la cartera de ensayo de
+         *  Angel, sobre otra base. Esta pantalla es la única que se ve
+         *  antes de tener sesión, o sea la única donde todavía cabe
+         *  equivocarse de cartera; con las dos diciendo "Cobranza Ubaldo"
+         *  no habría forma de notarlo hasta estar dentro. */
         private val APELLIDO_GESTOR = mapOf(
             "angel" to "Ubaldo",
             "garcia" to "García",
             "romero" to "Romero",
             "camacho" to "Camacho",
-            "josue" to "Garza"
+            "josue" to "Garza",
+            "angeldos" to "Pruebas"
         )
 
         fun nuevaInstancia(webView: WebView, gestorId: String): LoginSheet {

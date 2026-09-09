@@ -49,7 +49,7 @@ import {
   ETAPAS_IA, TONOS_IA, obtenerEjemploFewShotIA, obtenerArgumentosIA,
   obtenerSemillaVariabilidadIA, construirSystemPromptSmsIA,
   obtenerConsecuenciasIA, obtenerBloqueAvanceIA, obtenerBloquePerfilIA,
-  construirBloqueContextoIA, configGeneracionIA, cifraPermitidaIA,
+  construirBloqueContextoIA, configGeneracionIA, cifraPermitidaIA, propuestaPermitidaIA,
   extensionEfectivaIA } from '../../www/ia-nucleo.js';
 
 // El motor de negociación, en su propio archivo puro. Mismo trato que
@@ -184,6 +184,12 @@ export function armarCobranza(entrada) {
   const cuotaNum = Math.round(cliente.cuotaSemanal || 0);
   const montoManual = Number(o.montoManual) > 0 ? Math.round(Number(o.montoManual)) : 0;
   const saldoNum = montoManual > 0 ? montoManual : calcularSaldoConvenioIA(cliente);
+  // v359: el pago sugerido llega YA RESUELTO desde el teléfono — en 0
+  // cuando el chip está en 'requerido'. Decidirlo aquí otra vez sería la
+  // segunda copia de la regla, y la que se queda atrás. Si no llega
+  // —APK viejo— degrada a 0 y el prompt sale exactamente como salía.
+  const montoPropuesto = (Number(o.montoPropuesto) > 0 && propuestaPermitidaIA(sit.v))
+    ? Math.round(Number(o.montoPropuesto)) : 0;
   // La cifra la decide la etapa, no el chip. Ver cifraPermitidaIA en
   // ia-nucleo.js: fuera de la notificación formal el monto viaja en la
   // captura del PAX que el gestor adjunta, no en el texto.
@@ -274,6 +280,7 @@ export function armarCobranza(entrada) {
     // Texto crudo: el bloque lo arma el constructor, que es quien sabe
     // si el mensaje es corto, si es documento y si puede afirmar el adeudo.
     oferta: String(o.oferta || ''),
+    montoPropuesto,
     bloqueAcuerdo,
     bloqueVariedad: String(mem.variedad || ''),
     cierreInstr: obj.cierre,
@@ -306,7 +313,8 @@ export function armarCobranza(entrada) {
         String(o.nombreGestor || ''), String(o.nombreRef || ''))
     : construirBloqueDatosIA(
         cliente, cuotaNum, saldoNum, String(o.telefono || ''),
-        String(o.nombreGestor || ''), incluirMonto, atraso, unidadAtraso
+        String(o.nombreGestor || ''), incluirMonto, atraso, unidadAtraso,
+        montoPropuesto
       );
 
   // Las palancas que ESTE prompt acabó usando. El teléfono las guarda como

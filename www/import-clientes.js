@@ -30,6 +30,17 @@
 // patrón que centro-envio.js ya usa.
 // ═══════════════════════════════════════════════════════════════
 
+// ── EL RESPALDO DEL MIC ENTRA POR AQUÍ, COMO UN MODO MÁS ────────
+// No es un módulo nuevo ni una pantalla nueva: es el mismo botón de
+// elegir archivo, el mismo panel y el mismo "aplicar / deshacer". Lo
+// único que cambia es de dónde salen los datos, y eso lo decide
+// olfatear() mirando los bytes — no la extensión, que es una opinión.
+import {
+  olfatear, base64ABytes, extraerCarteraJSON, extraerMIC,
+  fusionarMIC, planDeEscritura, planDeDeshacer, formatoLlave, zonasQueFaltan,
+} from './import-mic.js';
+import { abrirSQLite } from './lector-sqlite.js';
+
 // ── Estado del módulo ──────────────────────────────────────────
 const IMP_LS_KEY = 'convau_import_prueba_v1';
 // Recibo de la ÚLTIMA tanda aplicada a Firebase — SOLO claves reales de
@@ -565,6 +576,14 @@ window._impArchivoRecibido = async function(base64, nombre, error){
   if(error){ return {ok:false, mensaje:error}; }
   if(!base64){ return {ok:false, mensaje:'No se eligió ningún archivo.'}; }
 
+  // OLFATEAR PRIMERO. Hasta v359 esto asumía Excel y le daba cualquier
+  // cosa a XLSX.read(); un .txt del MIC salía como "¿es un .xlsx
+  // válido?", que manda a buscar donde no es.
+  const olf = olfatear(base64);
+  if(olf.formato === 'sqlite' || olf.formato === 'cartera-json'){
+    return await _micArchivo(base64, nombre, olf);
+  }
+
   // Cada etapa se anuncia ANTES de empezarla, y se suelta el hilo para
   // que alcance a pintarse. Sin esto, elegir el archivo dejaba la
   // pantalla muda varios segundos: no había forma de saber si estaba
@@ -598,7 +617,10 @@ window._impArchivoRecibido = async function(base64, nombre, error){
     return {ok:true, mensaje:`Leído: ${clientes.length} cliente(s) en el archivo.`};
   }catch(e){
     console.error('[ConvAU import] error leyendo Excel', e);
-    return {ok:false, mensaje:'No se pudo leer el archivo. ¿Es un .xlsx válido?'};
+    // El motivo va DENTRO del mensaje. "¿Es un .xlsx válido?" a secas
+    // manda a revisar el archivo cuando el problema puede ser otro.
+    return {ok:false, mensaje:'No se pudo leer el archivo como Excel: ' + (e && e.message ? e.message : 'error desconocido') +
+      '. Si es el respaldo del MIC, tiene que empezar por el texto base64 de un SQLite.'};
   }
 };
 
@@ -931,3 +953,262 @@ window._impAplicarDomicilios = async function(cambios){
     return {ok:false, mensaje:'No se pudo guardar: '+String((e && (e.code||e.message))||'error')};
   }
 };
+
+// ═══════════════════════════════════════════════════════════════
+// MODO MIC — el respaldo del banco sobre la cartera
+//
+// TRES MONTONES Y NINGUNA SORPRESA. Leer el archivo NO escribe nada:
+// deja a la vista cuántos se actualizan, cuántos se crearían y cuántos
+// hay que mirar a mano. Solo "Aplicar" escribe, y lleva su recibo para
+// poder deshacerlo entero.
+//
+// LO QUE NO SE TOCA DE UN CLIENTE QUE YA EXISTE: nombre, teléfono,
+// domicilio, zona, día de pago, tipo, notas, fotos, pagos y convenios.
+// Seis campos y nada más — y hay un validador que lo comprueba campo
+// por campo sobre la cartera real, no de palabra.
+// ═══════════════════════════════════════════════════════════════
+
+const MIC_RECIBO_LS_KEY = 'convau_mic_recibo_v1';
+
+let _micNombre = '';
+let _micLectura = null;    // {clientes, avisos, formato, meta}
+let _micFusion = null;
+let _micPlan = null;
+// ENCENDIDO. Venía apagado por precaución mía, no porque se pidiera: la
+// razón era que actualizar una cifra se deshace reponiendo la anterior y
+// crear se deshace borrando. El interruptor se queda para poder apagarlo,
+// y el deshacer cubre las altas igual que las cifras — incluidas las
+// zonas que se hayan dado de alta con ellas.
+let _micCrearNuevos = true;
+
+async function _micArchivo(base64, nombre, olf){
+  _micNombre = nombre || 'archivo';
+  _micLectura = _micFusion = _micPlan = null;
+
+  try{
+    if(olf.formato === 'cartera-json'){
+      _impAvance('Leyendo la cartera…');
+      await _impRespirar();
+      _micLectura = extraerCarteraJSON(olf.texto);
+    }else{
+      _impAvance('Abriendo la base del MIC…');
+      await _impRespirar();
+      const bytes = base64ABytes(base64, olf.doble);
+      const db = abrirSQLite(bytes);
+      _impAvance('Leyendo clientes y créditos…');
+      await _impRespirar();
+      _micLectura = extraerMIC(db);
+      if(!_micLectura.ok){
+        // El reconocimiento ya dice QUÉ tabla o QUÉ columna falta y qué
+        // columnas sí trae. Eso es lo que cierra la investigación.
+        const r = _micLectura.reconocimiento;
+        return {ok:false, mensaje:'No se reconoció el respaldo. ' +
+          [...(r.faltan||[]), ...(r.columnasFaltan||[])].join(' · ')};
+      }
+    }
+  }catch(e){
+    console.error('[ConvAU MIC] error leyendo', e);
+    return {ok:false, mensaje:'No se pudo leer el archivo: ' + (e && e.message ? e.message : 'error desconocido')};
+  }
+
+  if(!_micLectura.ok) return {ok:false, mensaje: _micLectura.error || 'No se pudo leer el archivo.'};
+  if(!_micLectura.clientes.length) return {ok:false, mensaje:'El archivo no trae ningún cliente.'};
+
+  _impAvance('Cruzando con tu cartera…');
+  await _impRespirar();
+  const cartera = window.getList ? window.getList() : [];
+  _micRecalcular(cartera);
+
+  const e = _micFusion.empate;
+  if(e.empataron === 0){
+    // ESTO ES LO QUE HAY QUE VER ANTES DE NADA. Si la llave del archivo
+    // no es la de la cartera, ninguna cifra tiene dueño y no hay nada
+    // que aplicar. Se dice con las dos muestras al lado para que se vea
+    // en qué se diferencian.
+    const delArchivo = _micLectura.clientes[0] ? _micLectura.clientes[0].numCliente : '—';
+    const deLaCartera = cartera.find(c => c.numCliente) ;
+    return {ok:false, mensaje:
+      `Ninguno de los ${e.total} clientes del archivo empata con tu cartera. ` +
+      `El archivo dice "${delArchivo}" y tu cartera "${deLaCartera ? deLaCartera.numCliente : '(vacía)'}". ` +
+      `No se escribió nada.`};
+  }
+  return {ok:true, mensaje:`Leído: ${e.total} cliente(s), ${e.empataron} empatan con tu cartera.`};
+}
+
+window._micEstado = function(){
+  if(!_micLectura) return null;
+  return {
+    nombre: _micNombre,
+    formato: _micLectura.formato || 'mic',
+    avisos: _micLectura.avisos || [],
+    empate: _micFusion ? _micFusion.empate : null,
+    resumen: _micPlan ? _micPlan.resumen : null,
+    crearNuevos: _micCrearNuevos,
+    zonasNuevas: _micPlan ? (_micPlan.zonasNuevas || []) : [],
+    actualizar: _micFusion ? _micFusion.actualizar : [],
+    nuevos: _micFusion ? _micFusion.nuevos : [],
+    revisar: _micFusion ? _micFusion.revisar : [],
+    sinCambio: _micFusion ? _micFusion.sinCambio : [],
+    recibo: _micLeerRecibo(),
+  };
+};
+
+window._micCancelar = function(){
+  _micLectura = _micFusion = _micPlan = null; _micNombre = '';
+};
+
+window._micSetCrearNuevos = function(v){
+  _micCrearNuevos = !!v;
+  if(!_micLectura) return;
+  _micRecalcular(window.getList ? window.getList() : []);
+};
+
+/**
+ * Cruce y plan, en un solo sitio.
+ *
+ * LAS ZONAS SE CALCULAN AQUÍ Y NO AL APLICAR, a propósito: así el panel
+ * puede decir CUÁNTAS zonas nuevas van a aparecer antes de escribir
+ * nada. Una zona de más en el catálogo no rompe nada, pero enterarse
+ * después de que la cartera ganó once nombres de colonia es justo el
+ * tipo de sorpresa que hace desconfiar de un botón.
+ */
+function _micRecalcular(cartera){
+  _micFusion = fusionarMIC(_micLectura.clientes, cartera, {crearNuevos:_micCrearNuevos});
+  _micPlan = planDeEscritura(_micFusion, {incluirNuevos:_micCrearNuevos, formatoLlave:formatoLlave(cartera)});
+  const catalogo = window.getZonas ? window.getZonas() : [];
+  _micPlan.zonasNuevas = zonasQueFaltan(_micPlan.creaciones, catalogo);
+  _micPlan.resumen.zonasNuevas = _micPlan.zonasNuevas.length;
+}
+
+/**
+ * ESCRIBIR EN TANDAS, no de uno en uno. Es la misma razón por la que
+ * _impGuardarLote existe: cada escritura suelta dispara el escucha
+ * onValue de index.html, que descarga la cartera entera y repinta todo.
+ * Con 150 actualizaciones eso son 150 descargas completas y el teléfono
+ * se arrastra. update() con muchas rutas a la vez son 2 viajes.
+ */
+window._micAplicar = async function(){
+  if(!_micPlan) return {ok:false, mensaje:'No hay nada leído.'};
+  if(!window.ref || !window.db || !window.update){
+    return {ok:false, mensaje:'No hay conexión con Firebase.'};
+  }
+  const {actualizaciones, creaciones} = _micPlan;
+  const zonasNuevas = _micPlan.zonasNuevas || [];
+  if(!actualizaciones.length && !creaciones.length){
+    return {ok:false, mensaje:'No hay nada que escribir.'};
+  }
+
+  const hechas = [], creadas = [], zonasPuestas = [];
+  const TANDA = 100;
+
+  try{
+    for(let i = 0; i < actualizaciones.length; i += TANDA){
+      const tanda = actualizaciones.slice(i, i + TANDA);
+      _impAvance(`Actualizando ${Math.min(i + tanda.length, actualizaciones.length)} de ${actualizaciones.length}…`);
+      await _impRespirar();
+      const rutas = {};
+      for(const a of tanda){
+        for(const [k, v] of Object.entries(a.datos)) rutas[`clientes/${a.clave}/${k}`] = v;
+      }
+      await window.update(window.ref(window.db), rutas);
+      hechas.push(...tanda);
+    }
+
+    for(let i = 0; i < creaciones.length; i += TANDA){
+      const tanda = creaciones.slice(i, i + TANDA);
+      _impAvance(`Creando ${Math.min(i + tanda.length, creaciones.length)} de ${creaciones.length}…`);
+      await _impRespirar();
+      const rutas = {};
+      const conClave = [];
+      for(const c of tanda){
+        // push(ref) sin valor devuelve una clave SIN escribir nada: así
+        // la tanda entera entra de una vez y es atómica.
+        const clave = window.push(window.ref(window.db, 'clientes')).key;
+        rutas[`clientes/${clave}`] = c;
+        conClave.push({...c, clave});
+      }
+      await window.update(window.ref(window.db), rutas);
+      creadas.push(...conClave);
+    }
+
+    // ── LAS ZONAS, DESPUÉS DE LOS CLIENTES Y NO ANTES ──────────────
+    // Si fallara a la mitad, una zona de más en el catálogo no le hace
+    // nada a nadie —es un nombre elegible— mientras que un cliente con
+    // una zona que no está en el catálogo se ve raro en el tablero. Así
+    // que primero la gente y luego el catálogo.
+    //
+    // De una sola escritura y con las claves generadas en el teléfono,
+    // por la misma carrera que ya mordió en «recuperar zonas»: entre el
+    // primer push y que Firebase avise pasan segundos, y en esa ventana
+    // una segunda pasada vuelve a ver las mismas como faltantes y las
+    // escribe otra vez.
+    if(zonasNuevas.length){
+      _impAvance(`Dando de alta ${zonasNuevas.length} zona(s)…`);
+      await _impRespirar();
+      const rutas = {};
+      for(const z of zonasNuevas){
+        const clave = window.push(window.ref(window.db, 'zonas')).key;
+        rutas[`zonas/${clave}`] = z;
+        zonasPuestas.push({clave, nombre:z});
+      }
+      await window.update(window.ref(window.db), rutas);
+    }
+  }catch(err){
+    console.error('[ConvAU MIC] error aplicando', err);
+    // Lo aplicado hasta aquí SE GUARDA en el recibo igualmente: si no,
+    // lo escrito a medias se quedaría sin forma de deshacerse.
+    _micGuardarRecibo({actualizaciones:hechas, creaciones:creadas, zonas:zonasPuestas, fecha:new Date().toISOString(), aMedias:true});
+    return {ok:false, mensaje:`Falló a la mitad: se escribieron ${hechas.length} actualización(es) y ${creadas.length} alta(s). ` +
+      `Quedaron en el recibo, se pueden deshacer. Motivo: ${err && err.message ? err.message : 'error desconocido'}`};
+  }
+
+  _micGuardarRecibo({actualizaciones:hechas, creaciones:creadas, zonas:zonasPuestas, fecha:new Date().toISOString(), aMedias:false});
+  _micLectura = _micFusion = _micPlan = null;
+  return {ok:true, mensaje:`Listo: ${hechas.length} cliente(s) actualizado(s)` +
+    (creadas.length ? `, ${creadas.length} creado(s)` : '') +
+    (zonasPuestas.length ? ` y ${zonasPuestas.length} zona(s) dadas de alta` : '') + '.'};
+};
+
+window._micDeshacer = async function(){
+  const recibo = _micLeerRecibo();
+  if(!recibo) return {ok:false, mensaje:'No hay ninguna importación que deshacer.'};
+  if(!window.ref || !window.db || !window.update) return {ok:false, mensaje:'No hay conexión con Firebase.'};
+
+  const plan = planDeDeshacer(recibo);
+  try{
+    const rutas = {};
+    for(const r of plan.reponer){
+      for(const [k, v] of Object.entries(r.datos)) rutas[`clientes/${r.clave}/${k}`] = v;
+    }
+    for(const clave of plan.borrar) rutas[`clientes/${clave}`] = null;
+    // Solo las zonas que dio de alta ESTA importación, por su clave. No
+    // por nombre: si el gestor ya tenía esa colonia, su entrada es otra
+    // y no se toca.
+    for(const z of (recibo.zonas || [])) if(z.clave) rutas[`zonas/${z.clave}`] = null;
+    _impAvance(`Deshaciendo ${plan.reponer.length + plan.borrar.length}…`);
+    await _impRespirar();
+    await window.update(window.ref(window.db), rutas);
+  }catch(err){
+    return {ok:false, mensaje:'No se pudo deshacer: ' + (err && err.message ? err.message : 'error desconocido')};
+  }
+  _micBorrarRecibo();
+  const nz = (recibo.zonas || []).length;
+  return {ok:true, mensaje:`Deshecho: ${plan.reponer.length} cifra(s) repuesta(s)` +
+    (plan.borrar.length ? `, ${plan.borrar.length} cliente(s) eliminado(s)` : '') +
+    (nz ? ` y ${nz} zona(s) retiradas del catálogo` : '') + '.'};
+};
+
+function _micLeerRecibo(){
+  try{
+    const t = localStorage.getItem(MIC_RECIBO_LS_KEY);
+    return t ? JSON.parse(t) : null;
+  }catch(err){ window._traza && window._traza('import-clientes/_micLeerRecibo', err); return null; }
+}
+function _micGuardarRecibo(r){
+  try{ localStorage.setItem(MIC_RECIBO_LS_KEY, JSON.stringify(r)); }
+  catch(err){ window._traza && window._traza('import-clientes/_micGuardarRecibo', err); }
+}
+function _micBorrarRecibo(){
+  try{ localStorage.removeItem(MIC_RECIBO_LS_KEY); }
+  catch(err){ window._traza && window._traza('import-clientes/_micBorrarRecibo', err); }
+}

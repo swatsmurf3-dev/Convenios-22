@@ -156,11 +156,22 @@ import {
   construirBloqueContextoIA, configGeneracionIA, leerNotaRecadoIA,
   LIMITES_V2_IA, FORMULAS_PROHIBIDAS_V2_IA, CONTRAEJEMPLO_V2_IA,
   construirSystemPromptSmsIA,
-  cifraPermitidaIA
+  cifraPermitidaIA,
+  propuestaPermitidaIA
 } from './ia-nucleo.js';
 
 let _iaEtapa = 'visita';
 let _iaIncluirMonto = true;
+// ── CUÁL DE LAS DOS CIFRAS ENTRA AL MENSAJE (v359) ──────────────────
+// 'requerido' es el camino de siempre: el atraso, como información.
+// 'sugerido' cambia el oficio de la cifra — pasa a ser la cantidad que
+// se le pide. Nunca las dos: ver construirBloqueDatosIA.
+//
+// Arranca en 'requerido' y se repone al abrir cada cliente. Si se
+// quedara pegado, el siguiente mensaje pediría una cantidad concreta a
+// alguien con quien no se acordó ninguna, y eso no se ve: el mensaje
+// sale completo y correcto.
+let _iaCifra = 'requerido';
 ETAPAS_IA_LABEL.negociacion = '🤝 Negociación'; // etiqueta para plantillas guardadas del modo negociación (no agrega chip al selector de ETAPAS_IA)
 // Compatibilidad con plantillas guardadas antes de este cambio, que usaban "tono" en vez de "etapa"
 let _iaExtension = 'normal';
@@ -312,6 +323,10 @@ function renderMontoCheck(){
   </label>`;
 }
 window.setIncluirMontoIA = function(checked){ _iaIncluirMonto = checked; };
+// Solo dos valores. Cualquier otra cosa cae a 'requerido', que es el
+// camino que no cambia el oficio de la cifra: ante la duda, informar el
+// atraso es lo que la app lleva haciendo desde siempre.
+window.setCifraIA = function(v){ _iaCifra = (v === 'sugerido') ? 'sugerido' : 'requerido'; };
 renderEtapaChips();
 
 // Chips del OBJETIVO: qué quieres que pase con este mensaje. Define el
@@ -372,6 +387,8 @@ function resetPanelIA(){
   const li=document.getElementById('ia-lineas-custom'); if(li) li.value='';
   const mm=document.getElementById('ia-monto-manual'); if(mm) mm.value='';
   const am=document.getElementById('ia-atraso-manual'); if(am) am.value='';
+  const ps=document.getElementById('ia-pago-sugerido'); if(ps) ps.value='';
+  _iaCifra='requerido';
   const res=document.getElementById('ia-resultado'); if(res) res.style.display='none';
   const prev=document.getElementById('ia-preview'); if(prev) prev.value='';
   const msg=document.getElementById('ia-guardar-msg'); if(msg) msg.textContent='';
@@ -452,21 +469,68 @@ function resetPanelIA(){
 function variedadLeerIA(tool){
   try{ return JSON.parse(localStorage.getItem('iaVar:'+tool))||{a:[],c:[]}; }catch(e){ return {a:[],c:[]}; }
 }
+// ── LA MEMORIA ENTRE CLIENTES ESTABA ROTA POR DOS SITIOS (v358) ──────
+// Esta es la única memoria que importa cuando se mandan cientos de
+// mensajes al día: guarda cómo abrieron y cerraron los últimos mensajes
+// a OTROS clientes para que el siguiente no salga calcado.
+//
+// FALLO 1 · EL CIERRE NO SE GUARDABA NUNCA. Partía por SALTOS DE LÍNEA,
+// y desde que la cadencia es «UN SOLO PÁRRAFO, sin líneas en blanco» el
+// mensaje entero es UNA línea. El bucle que busca la última se saltaba
+// toda línea con «Controla Mx» —puesto para ignorar la firma— y eso es
+// ahora el mensaje completo: `ultima` salía vacía y `v.c` se quedaba
+// permanentemente en cero. Comprobado sobre los seis mensajes reales del
+// 8-sep: 3 aperturas guardadas, 0 cierres. O sea que la petición final
+// —lo más repetitivo del mensaje— nunca ha estado en la lista de
+// prohibidas.
+//
+// FALLO 2 · GUARDABA LA INSTANCIA, NO LA FÓRMULA. Los 90 primeros
+// caracteres incluyen el trato, el nombre y el número de cuenta, así que
+// tres mensajes con el MISMO molde se le enseñan al modelo como tres
+// textos distintos y no puede ver qué tiene que evitar. Además metía
+// nombres y cuentas de otros clientes dentro del prompt sin necesidad.
+//
+// Ahora se parte por FRASES, se normaliza lo que cambia de cliente a
+// cliente, y la ventana sube de 6 a 10: con cuarenta mensajes por
+// jornada, seis es media hora de memoria.
+const VAR_VENTANA_IA = 10;
+function variedadNormalizarIA(t){
+  return String(t)
+    .replace(/\([^)]*\d[^)]*\)/g, '(cuenta)')             // (01-01-07604-44859523)
+    .replace(/\$\s?[\d.,]+/g, '$monto')                    // $456 · $1,250
+    .replace(/\b(señor|señorita)\s+[^\s,.;:]+(\s+[^\s,.;:]+)?/gi, '$1 NOMBRE')
+    .replace(/\s+/g, ' ').trim();
+}
 function variedadRegistrarIA(tool, texto){
   try{
-    const lineas=String(texto).split('\n').map(x=>x.trim()).filter(Boolean);
-    if(!lineas.length) return;
-    const primera=lineas[0].slice(0,90);
-    let ultima='';
-    for(let i=lineas.length-1;i>=0;i--){
-      const L=lineas[i];
-      if(/Controla Mx|Gestor asignado/i.test(L)) continue;   // firma
-      if(/^[\d\s\-+()·|]+$/.test(L)) continue;            // línea de teléfonos
-      ultima=L.slice(0,90); break;
-    }
+    // Frases, no líneas: el mensaje es un párrafo corrido.
+    const frases=String(texto)
+      .replace(/\n+/g,' ')
+      .split(/(?<=[.!?¿?])\s+/)
+      .map(x=>x.trim())
+      .filter(x=>x.length>12);
+    if(!frases.length) return;
+    const esFirma = L => /^[\d\s\-+()·|]+$/.test(L)
+                      || /^(Controla Mx|Gestor asignado)/i.test(L);
+    // La CORTESÍA DE CIERRE no entra en la lista de quemadas: desde la
+    // v357 va en el 100% de los mensajes por instrucción, y meterla aquí
+    // sería prohibir lo que otra regla manda — la contradicción que este
+    // motor viene arrastrando. Lo que interesa es la PETICIÓN, que es la
+    // frase anterior.
+    const esCortesia = L => /^(quedo|estoy|me pongo|quedamos)\s+(a sus [oó]rdenes|atento|pendiente)/i.test(L)
+                         || /^(gracias|muchas gracias)\b/i.test(L);
+    const utiles = frases.filter(x=>!esFirma(x) && !esCortesia(x));
+    if(!utiles.length) return;
+    // LA APERTURA NO ES LA PRIMERA FRASE, SON LOS PRIMEROS CARACTERES.
+    // Unos mensajes ponen punto tras el saludo y otros coma, así que por
+    // frases se guardaba a veces «Buenas noches señorita NOMBRE.» a
+    // secas — y prohibir eso es prohibir el saludo, que es obligatorio.
+    // Por caracteres, lo que queda guardado es siempre el MOLDE.
+    const primera=variedadNormalizarIA(utiles.join(' ')).slice(0,110);
+    const ultima =variedadNormalizarIA(utiles[utiles.length-1]).slice(0,110);
     const v=variedadLeerIA(tool);
-    v.a=[primera, ...v.a.filter(x=>x!==primera)].slice(0,6);
-    if(ultima) v.c=[ultima, ...v.c.filter(x=>x!==ultima)].slice(0,6);
+    v.a=[primera, ...v.a.filter(x=>x!==primera)].slice(0,VAR_VENTANA_IA);
+    if(ultima && ultima!==primera) v.c=[ultima, ...v.c.filter(x=>x!==ultima)].slice(0,VAR_VENTANA_IA);
     localStorage.setItem('iaVar:'+tool, JSON.stringify(v));
   }catch(err){ window._traza && window._traza("ia-mensajes/variedadRegistrarIA", err); }
 }
@@ -475,7 +539,7 @@ function bloqueVariedadIA(tool){
   if(!v.a.length && !v.c.length) return '';
   const A=v.a.length?('Aperturas recientes — tu PRIMERA línea debe sonar distinta a TODAS estas:\n'+v.a.map(x=>'· "'+x+'"').join('\n')):'';
   const C=v.c.length?('Cierres recientes — tu petición final debe formularse distinto a TODOS estos:\n'+v.c.map(x=>'· "'+x+'"').join('\n')):'';
-  return '[FÓRMULAS QUEMADAS — PROHIBIDO REPETIRLAS] Son de mensajes recientes a OTROS clientes; reusarlas delata plantilla:\n'+[A,C].filter(Boolean).join('\n');
+  return '[FÓRMULAS QUEMADAS] Así abrieron y cerraron los últimos mensajes a OTROS clientes. Lo que está prohibido es repetir la FÓRMULA — el giro, el orden de las palabras, la manera de pedir —, no las partes obligatorias: el saludo, la identificación y la cortesía van igual siempre y no cuentan como repetición. NOMBRE, (cuenta) y $monto son huecos, no texto.\n'+[A,C].filter(Boolean).join('\n');
 }
 
 // ── Anti-repetición con memoria real: el modelo ve el último mensaje que ESTE cliente recibió
@@ -777,7 +841,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 8-sep-ZB · v356 · la identificación deja de adjudicarse la cuenta';
+const BUILD_IA = 'build 9-sep-ZI · v363 · talón 06: segunda cartera de Angel para pruebas';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -802,6 +866,52 @@ const BUILD_IA = 'build 8-sep-ZB · v356 · la identificación deja de adjudicar
 // ── Lector robusto de los campos manuales: extrae solo dígitos, así "1,500", "$1500" o
 // "1.500" se leen como 1500. Con type=number, Android devolvía value='' ante una coma y el
 // manual se ignoraba en silencio.
+// ── LAS DOS CIFRAS SE QUEDAN EN EL CLIENTE (v359) ────────────────────
+// Hasta aquí el monto vivía SOLO en el almacén de ia-campos.js, que se
+// vacía al recargar. La cabecera de aquel archivo dice que no se
+// persiste a propósito, «para que un monto tecleado ayer no reaparezca
+// mañana en el crédito de otra persona». Guardarlo EN EL REGISTRO DEL
+// CLIENTE quita ese riesgo por construcción: la cifra de Rafael cuelga
+// de Rafael y no puede migrar a nadie.
+//
+// Lo que sí sobrevive del riesgo es el tiempo: al cruzar su corte, el
+// requerido salta —medido en la cartera real, de $760 a $1,696 en seis
+// días— y una cifra vieja en un mensaje le dice al cliente una cantidad
+// que ya no es la suya. Por eso viaja `pagoFecha` y por eso la pantalla
+// no las repone solas cuando ya cruzó el corte (ver _msgPagosDelCliente
+// en index.html). Sin fecha, esto sería una trampa con memoria.
+//
+// LA FECHA SE ARMA A MANO. `toLocaleDateString` da formatos distintos
+// en JS y en Android para el mismo locale, y esta cadena se compara.
+function _iaHoyISO(){
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+}
+
+function guardarPagosDelClienteIA(wk, requerido, sugerido){
+  if(!wk) return;
+  const c = window.DB && window.DB[wk];
+  if(!c) return;
+  const req = Math.round(Number(requerido)||0);
+  const sug = Math.round(Number(sugerido)||0);
+  if(req <= 0 && sug <= 0) return;              // nada que guardar
+  const hoy = _iaHoyISO();
+  // Sin cambio no se escribe: generar cuatro veces al mismo cliente no
+  // tiene por qué costar cuatro escrituras a Firebase.
+  if(Math.round(Number(c.pagoRequerido)||0) === req &&
+     Math.round(Number(c.pagoSugerido)||0)  === sug &&
+     String(c.pagoFecha||'') === hoy) return;
+  const datos = { pagoRequerido: req, pagoSugerido: sug, pagoFecha: hoy };
+  Object.assign(c, datos);                      // optimista: la ficha ya lo enseña
+  if(!window.ref || !window.db || !window.update) return;
+  // Sin await y con catch propio: el gestor está en la calle y un fallo
+  // de red no puede detener el mensaje que ya se está escribiendo.
+  Promise.resolve()
+    .then(() => window.update(window.ref(window.db, 'clientes/' + wk), datos))
+    .catch(err => { window._traza && window._traza('ia-mensajes/guardarPagos', err); });
+}
+
 function leerNumeroManualIA(id){
   // Delega en ia-campos.js. Antes leía el input directo, y ahí es donde
   // Android devuelve cadena vacía en silencio si se tecleó "1,500":
@@ -1075,14 +1185,17 @@ window._iaOpcionesCobrar = function(etapa){
       tono:      par(PRESIONES_V2),
       solucion:  par(SOLUCIONES_IA),
       extension: par(EXTENSIONES_IA),
-      relacion:  par(RELACIONES_V2)
+      relacion:  par(RELACIONES_V2),
+      // Tabla corta y local: no sale de un pool del motor porque no es
+      // una opción de redacción, es qué dato se manda.
+      cifra:     [{v:'requerido', l:'Requerido'}, {v:'sugerido', l:'Sugerido'}]
     },
     valores: {
       // El objetivo va YA encajado: si el guardado no aplica a la situación
       // actual, la pantalla debe enseñar el que de verdad se va a usar.
       etapa:_et, objetivo:resolverSituacionV2({etapa:_et, objetivo:_iaObjetivo}).objetivoEf, tono:_iaTono,
       solucion:_iaSolucion, extension:_iaExtension, monto:_iaIncluirMonto,
-      relacion:_iaRelacion
+      relacion:_iaRelacion, cifra:_iaCifra
     }
   };
 };
@@ -1143,7 +1256,22 @@ window.generarMensajeIA = async function(){
   // Saldo blindado: 0 para ruta o datos incompletos (nunca NaN). El manual manda si viene.
   const montoManual=leerNumeroManualIA('ia-monto-manual');
   const atrasoManual=leerNumeroManualIA('ia-atraso-manual');
+  const sugeridoManual=leerNumeroManualIA('ia-pago-sugerido');
   const saldoNum = montoManual>0 ? montoManual : calcularSaldoConvenioIA(c);
+  // ── LA PROPUESTA EXIGE LAS DOS COSAS ──────────────────────────────
+  // El chip en 'sugerido' Y una cifra capturada. Con el chip puesto y el
+  // campo vacío NO se cae al atraso en silencio: eso mandaría el mensaje
+  // de siempre mientras la pantalla dice que va la propuesta. Se avisa
+  // abajo, en las precondiciones.
+  // Y la situacion tiene que permitirlo: la notificacion formal esta
+  // escrita entera —ejemplos incluidos— alrededor de que la cantidad la
+  // determina el deudor. Lo decide propuestaPermitidaIA, en ia-nucleo.js,
+  // para que el servidor y el telefono no tengan dos copias de la regla.
+  const montoPropuesto = (_iaCifra==='sugerido' && sugeridoManual>0
+                          && propuestaPermitidaIA(_iaEtapa)) ? sugeridoManual : 0;
+  // Se guarda lo CAPTURADO, no lo que acabó viajando: el requerido sigue
+  // siendo el requerido aunque hoy se haya mandado la propuesta.
+  guardarPagosDelClienteIA(window._wk, montoManual, sugeridoManual);
   // Flag EFECTIVO: checkbox encendido Y monto real que mostrar. Ruta sin manual → nunca hay monto.
   // El respaldo del teléfono usa el MISMO árbitro que el servidor. Si
   // decidiera por su cuenta, un fallo de red devolvería la cifra sin que
@@ -1251,14 +1379,14 @@ window.generarMensajeIA = async function(){
   const _refContexto = _esRecado ? _iaRefContexto() : '';
   const bloqueDatos = _esRecado
     ? construirBloqueDatosRecadoIA(c, firmaTelLinea, nombreGestor, _refNombre)
-    : construirBloqueDatosIA(c, cuotaNum, saldoNum, telefono, nombreGestor, incluirMontoEfectivo, semanasEfectivas);
+    : construirBloqueDatosIA(c, cuotaNum, saldoNum, telefono, nombreGestor, incluirMontoEfectivo, semanasEfectivas, undefined, montoPropuesto);
 
   const systemPrompt = construirSystemPromptV2IA({
     etapaObj, tonoObj, solucionObj, extensionInstr, horaLimiteLinea,
     nombreGestor, firmaTelLinea, incluirMonto:incluirMontoEfectivo,
     perfilPago: _arb.perfilOff ? null : perfilPago,
     bloqueConsecuencias, bloqueAvance, bloqueNoRepetir,
-    bloqueContexto:_iaContextoBloque(), oferta:_iaOferta,
+    bloqueContexto:_iaContextoBloque(), oferta:_iaOferta, montoPropuesto,
     bloqueVariedad:bloqueVariedadF,
     bloqueAcuerdo:bloqueAcuerdoF,
     bloqueMisMensajes, palancasGastadas,
@@ -1347,6 +1475,11 @@ window.generarMensajeIA = async function(){
             lineas: (lineasCustom>0?lineasCustom:0),
             incluirMonto: incluirMontoEfectivo,
             montoManual, atraso: semanasEfectivas,
+            // EL SERVIDOR ES EL CAMINO NORMAL, no el respaldo. Sin esta
+            // línea el chip solo haría algo cuando fallara la red — y el
+            // gestor vería la propuesta puesta en pantalla mientras al
+            // cliente le llega el mensaje del atraso.
+            montoPropuesto,
             perfil: perfilPago, contexto: _iaContexto, oferta: _iaOferta,
             // Ya resuelto desde aqui: el servidor no lee /compromisos, y
             // decidir alli que acuerdo cuenta seria una segunda copia de la
@@ -1448,6 +1581,12 @@ window.generarMensajeIA = async function(){
                                                                  : (incluirMontoEfectivo || !!String(_iaOferta||'').trim()),
                                        notaOferta:_esRecado?'':_iaOferta, lineasEsperadas:(lineasCustom&&lineasCustom>0)?lineasCustom:0,
                                        cifrasEsperadas: _esRecado ? _cifrasRecado : cifrasAutorizadasIA(saldoNum, cuotaNum, montoManual, semanasEfectivas, c && c.numCliente,
+                                       // La propuesta la ORDENA escribir la [LEY] de montos.
+                                       // Sin declararla aquí, el guardrail marca como inventada
+                                       // justo la cifra que el prompt mandó poner y se paga una
+                                       // segunda vuelta por un mensaje correcto — el mismo caso
+                                       // que ya arreglaron el monto del acuerdo y el avance.
+                                       montoPropuesto,
                                        // El monto del acuerdo previo. Lo dice la propia
                                        // acuerdoIncumplidoIA: sin el, el guardrail marca como
                                        // inventada la cifra que el prompt le ORDENO escribir, y
@@ -1468,7 +1607,7 @@ window.generarMensajeIA = async function(){
     texto = _rev.texto;
     const gr = _rev.gr;
     const dbgEl=document.getElementById('ia-debug-linea');
-    if(dbgEl) dbgEl.textContent = `${BUILD_IA} · ${viaServidor?'servidor':'teléfono'} · ${String(modeloUsado||'?').replace('gemini-','').replace('-preview','')}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª vuelta sin éxito'):''} · ${_iaEtapa}/${_arb.objetivoEf}${_arb.objetivoEf!==_iaObjetivo?'*':''}/${_arb.presionEf}${_arb.presionEf!==_iaTono?'*':''} · ext: ${lineasCustom>0?(lineasCustom+' lineas'):(_arb.extensionEf+(_arb.extensionEf!==_iaExtension?'*':''))}${esLargoFicha?' (largo)':''} · checkbox monto: ${_iaIncluirMonto?'✓':'✗'} · manual leído: ${montoManual>0?'$'+montoManual:'—'} · semanas: ${semanasEfectivas>0?semanasEfectivas:'—'} · enviado al modelo: ${incluirMontoEfectivo?'monto $'+saldoNum:'SIN monto'} · ${gr.resumen}${_esRecado?(' · recado: '+(leerNotaRecadoIA(_refContexto).senales.join('+')||(_refContexto?'nota SIN señal reconocida':'sin nota'))):''}`;
+    if(dbgEl) dbgEl.textContent = `${BUILD_IA} · ${viaServidor?'servidor':'teléfono'} · ${String(modeloUsado||'?').replace('gemini-','').replace('-preview','')}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª vuelta sin éxito'):''} · ${_iaEtapa}/${_arb.objetivoEf}${_arb.objetivoEf!==_iaObjetivo?'*':''}/${_arb.presionEf}${_arb.presionEf!==_iaTono?'*':''} · ext: ${lineasCustom>0?(lineasCustom+' lineas'):(_arb.extensionEf+(_arb.extensionEf!==_iaExtension?'*':''))}${esLargoFicha?' (largo)':''} · checkbox monto: ${_iaIncluirMonto?'✓':'✗'} · manual leído: ${montoManual>0?'$'+montoManual:'—'} · semanas: ${semanasEfectivas>0?semanasEfectivas:'—'} · cifra: ${_iaCifra}${sugeridoManual>0?(' $'+sugeridoManual):''} · enviado al modelo: ${!incluirMontoEfectivo?'SIN monto':(montoPropuesto>0?('propuesta $'+montoPropuesto):('monto $'+saldoNum))} · ${gr.resumen}${_esRecado?(' · recado: '+(leerNotaRecadoIA(_refContexto).senales.join('+')||(_refContexto?'nota SIN señal reconocida':'sin nota'))):''}`;
     document.getElementById('ia-preview').value=texto;
     document.getElementById('ia-resultado').style.display='block';
     document.getElementById('ia-guardar-msg').textContent='';

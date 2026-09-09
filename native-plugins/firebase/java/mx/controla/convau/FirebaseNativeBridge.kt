@@ -115,6 +115,14 @@ object FirebaseNativeBridge {
             projectId = "josue-garza",
             storageBucket = "josue-garza.firebasestorage.app",
             messagingSenderId = "804914133909"
+        ),
+        "angeldos" to ConfigGestor(
+            apiKey = "AIzaSyCnuCHt9ALE-pbbes1qiz4XZFyfW2DeMho",
+            appId = "1:318062429274:web:472f2bd1fee40c84c50463",
+            databaseUrl = "https://angel-2-94735-default-rtdb.firebaseio.com",
+            projectId = "angel-2-94735",
+            storageBucket = "angel-2-94735.firebasestorage.app",
+            messagingSenderId = "318062429274"
         )
     )
 

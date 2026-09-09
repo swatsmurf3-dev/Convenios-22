@@ -221,9 +221,13 @@ function _bloque(c, hoy) {
 // La llave del talon 05 es JOSUE y el gestor es Guillermo Garza. El
 // apellido no cambio, asi que el encabezado sigue diciendo "Gestor Garza"
 // y es correcto. Ver el comentario de callmebot.mjs.
+// El talon 06 encabeza "Gestor Pruebas" y no "Gestor Ubaldo": es la
+// cartera de ensayo de Angel y va al mismo telefono que el talon 01. Dos
+// avisos identicos en el mismo WhatsApp no se distinguirian, que es justo
+// lo que este encabezado existe para evitar.
 const APELLIDOS = {
   ANGEL: 'Ubaldo', GARCIA: 'García', ROMERO: 'Romero',
-  CAMACHO: 'Camacho', JOSUE: 'Garza',
+  CAMACHO: 'Camacho', JOSUE: 'Garza', ANGELDOS: 'Pruebas',
 };
 
 export function encabezado(hoy, gestor, prefijo = '') {

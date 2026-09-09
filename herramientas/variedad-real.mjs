@@ -412,8 +412,20 @@ const ALIAS = { situacion:'etapa', escena:'etapa', presion:'tono', resultado:'ob
 //   fuente        de dónde salen las cifras
 //   zonas         a quién se le manda en la tanda
 //   impDomPrevia  pantalla del importador, otro asunto
+//   micZonasNuevas  las zonas que el importador del MIC dara de alta;
+//                   se dibujan como chips solo para poder LEERLAS antes
+//                   de escribir. No son una opcion: no se elige ninguna.
 //   contexto      texto libre del gestor, no es un eje sorteable
-const FUERA_DEL_PROMPT = new Set(['plantilla','fuente','zonas','impDomPrevia','contexto']);
+//   cifra         cual de las dos cantidades viaja (requerido o sugerido)
+//
+// 'cifra' merece su renglon. SI llega al prompt —cambia la [LEY] de
+// montos entera— pero NO es un eje de redaccion: no hay variedad que
+// medir en elegir cual de dos numeros se manda, igual que no la hay en
+// el interruptor de incluir cifras. Lo que sí hay que vigilar de ese
+// chip es que no aparezcan las dos cantidades a la vez y que ninguna
+// instruccion contradiga a la elegida, y de eso se encarga
+// herramientas/cifra-del-mensaje.mjs, que corre como paso propio.
+const FUERA_DEL_PROMPT = new Set(['plantilla','fuente','zonas','impDomPrevia','micZonasNuevas','contexto','cifra']);
 const ejesDe = new Map(GEN.map(g => [g.nombre, new Set(Object.keys(g.ejes))]));
 
 let mudos = 0;

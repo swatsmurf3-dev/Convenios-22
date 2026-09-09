@@ -54,6 +54,13 @@ const CAMPOS = [
   // ficha del cliente (ámbito = cliente abierto)
   'ia-monto-manual', 'ia-atraso-manual', 'ia-lineas-custom', 'ia-telefono',
   'ia-neg-input',
+  // ── EL PAGO SUGERIDO (v359) ───────────────────────────────────────
+  // Prefijo `ia-` a propósito: es del cliente abierto, como el monto.
+  // Sin ámbito, abrir al siguiente cliente dejaría en pantalla la cifra
+  // del anterior y el mensaje saldría completo, coherente y pidiéndole
+  // a esta persona la cantidad de otra — el mismo fallo invisible que
+  // ya describe la cabecera de este archivo para `ia-monto-manual`.
+  'ia-pago-sugerido',
   // ── LA REFERENCIA DE ESTE CLIENTE (v325) ──────────────────────────
   // Ámbito de cliente, con prefijo `ia-`, y es exactamente lo que hace
   // falta: la referencia de Rafael es de Rafael. Sin ámbito, abrir al

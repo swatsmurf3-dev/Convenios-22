@@ -633,39 +633,44 @@ console.log('\n── O · con nota de trato previo, ninguna orden de primer con
 
   for (const [ext, etapa] of [['corto','visita'],['normal','visita'],['detallado','visita'],
                               ['corto','seguimiento'],['normal','seguimiento'],['detallado','seguimiento']]) {
-    // ── EL CONTROL SE MIDE SOBRE 40 TIRADAS (v352) ────────────────
-    // Control: SIN nota el envoltorio tiene que seguir siendo posible.
-    // Hasta la v351 bastaba UNA tirada, porque sin nota el envoltorio
-    // salía en el 100% de los prompts — que es justo el fallo que la
-    // v352 vino a corregir: ahora se sortea al 50%. Con una sola tirada
-    // este control fallaba una vez de cada dos, y un validador que falla
-    // por azar se deja de leer, que es peor que no tenerlo.
+    // ── EL CONTRATO CAMBIÓ EN LA v357 ─────────────────────────────
+    // Hasta la v356 esta sección afirmaba: la disculpa y el «a sus
+    // órdenes» se sortean al 50% sin nota, y con nota desaparecen. Esa
+    // era la corrección de la v352 contra «los seis salen idénticos», y
+    // produjo la queja opuesta: «rara vez es cortés», medida en 54%.
     //
-    // LO QUE SE VIGILA SIGUE SIENDO LO MISMO Y ES MÁS FUERTE: que el
-    // detector encuentre el envoltorio cuando lo hay (si sale 0/40, la
-    // regex dejó de detectar) y que el sorteo de verdad sortee (si sale
-    // 40/40, el desenganche de la v352 se perdió por el camino).
+    // La cortesía no era la causa de que salieran idénticos. La causa
+    // era la línea de [CADENCIA], que enumeraba el orden de las ideas y
+    // anulaba los 349 recorridos del ENCARGO. Quitada esa enumeración,
+    // la disculpa ya no ata la apertura y puede ir en las DOS ramas.
+    //
+    // AHORA SE VIGILA LO CONTRARIO: que la cortesía esté siempre, y que
+    // lo que se reparta sea la FORMA — de eso se ocupan las dos
+    // secciones siguientes (apertura ocupada por la presentación, y
+    // órdenes que ponen la presentación delante del asunto).
     let conEnvoltorio = 0;
     for (let i = 0; i < 40; i++) if (cuenta('', { extension: ext, etapa }).ordenes) conEnvoltorio++;
-    if (!conEnvoltorio) mal('previo/' + etapa + '/' + ext, 'sin nota no queda ninguna orden de disculparse en 40 tiradas — el detector se quedó atrás');
-    if (conEnvoltorio === 40) mal('previo/' + etapa + '/' + ext, 'sin nota el envoltorio sale en 40/40 — el sorteo de la v352 no está entrando');
+    if (conEnvoltorio < 40) mal('previo/' + etapa + '/' + ext, 'sin nota la cortesía solo sale en ' + conEnvoltorio + '/40 — desde la v357 va en todos');
     n += 40;
 
-    // Y CON nota no puede quedar ninguna, en ninguna de las tres bandas.
+    // Y CON nota tiene que seguir estando: la rama de trato previo cambia
+    // DÓNDE cae la disculpa, no si la lleva.
     const con = cuenta(NOTA, { extension: ext, etapa });
-    if (con.ordenes) mal('previo/' + etapa + '/' + ext, con.ordenes + ' orden(es) de primer contacto sobreviven a la nota');
+    if (!con.ordenes) mal('previo/' + etapa + '/' + ext, 'con nota no queda ninguna orden de cortesía — la rama previo volvió a quitarla');
     n++;
 
-    // Los ejemplos son lo que más pesa: si enseñan el envoltorio, da
-    // igual lo que digan las instrucciones. Se sortean, así que se mide
-    // sobre 40 tiradas y no sobre una.
-    let sucios = 0;
-    for (let i = 0; i < 40; i++) if (cuenta(NOTA, { extension: ext, etapa }).ejemploEnvuelto) sucios++;
-    if (sucios) mal('previo/' + etapa + '/' + ext, sucios + '/40 ejemplos sorteados abren con la disculpa de primer contacto');
+    // Los ejemplos son lo que más pesa: si NO enseñan la cortesía, da
+    // igual lo que digan las instrucciones — está escrito tres veces en
+    // los comentarios de ia-nucleo.js. Los 48 ejemplos de las cuatro
+    // bolsas `previo` la llevan desde la v357, así que aquí se exige
+    // presencia, no ausencia.
+    let limpios = 0;
+    for (let i = 0; i < 40; i++) if (cuenta(NOTA, { extension: ext, etapa }).ejemploEnvuelto) limpios++;
+    if (limpios < 40) mal('previo/' + etapa + '/' + ext, 'solo ' + limpios + '/40 ejemplos sorteados llevan la cortesía — quedan bolsas sin parchear');
     n += 40;
-    console.log('  ' + (con.ordenes ? '✗' : '✓') + ' ' + (etapa + '/' + ext).padEnd(22) +
-                ' sin nota: ' + conEnvoltorio + '/40 con envoltorio · con nota: ' + con.ordenes +
-                ' · ejemplos envueltos: ' + sucios + '/40');
+    console.log('  ' + (conEnvoltorio === 40 && con.ordenes && limpios === 40 ? '✓' : '✗') + ' ' + (etapa + '/' + ext).padEnd(22) +
+                ' sin nota: ' + conEnvoltorio + '/40 · con nota: ' + con.ordenes +
+                ' orden(es) · ejemplos con cortesía: ' + limpios + '/40');
   }
 
   // ── LO QUE ESTA SECCIÓN NO MEDÍA (v330) ──────────────────────────
@@ -727,7 +732,10 @@ console.log('\n── O · con nota de trato previo, ninguna orden de primer con
     //
     // La cuarta, `saludo, quién eres`, es la que sobrevivió a la v329:
     // aquella rama quitó la disculpa y dejó el orden.
-    const RX_PRESENTA_1o = /saludo e identificaci[óo]n|de ah[íi] a la identificaci[óo]n|la identificaci[óo]n cae inmediatamente|saludo, qui[ée]n eres/i;
+    // v357: fuera `saludo, quién eres` — era la enumeración de
+    // [CADENCIA] y ya no se emite. Entra en su lugar la forma que sí
+    // usan los esqueletos cortos, que es donde el control daba cero.
+    const RX_PRESENTA_1o = /saludo e identificaci[óo]n|de ah[íi] a la identificaci[óo]n|la identificaci[óo]n cae inmediatamente|saludo con su nombre → identificaci[óo]n/i;
     const cuentaOrdenes = (nota, ext) => {
       const p = A.armarCobranza({ cliente: CON_CUENTA,
         opciones: { variante:'ficha', etapa:'seguimiento', objetivo:'hoy', tono:'suave',

@@ -2402,7 +2402,12 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
         <input id="ia-monto-manual" type="text" inputmode="numeric" placeholder="Monto en atraso $ (manual)" style="flex:1;min-width:0;padding:9px 12px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-family:'Inter',sans-serif;outline:none;box-sizing:border-box">
         <input id="ia-atraso-manual" type="text" inputmode="numeric" placeholder="Semanas de atraso (manual)" style="flex:1;min-width:0;padding:9px 12px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-family:'Inter',sans-serif;outline:none;box-sizing:border-box">
       </div>
-      <div style="font-size:11px;color:var(--muted);margin-bottom:10px">Ruta: el monto y atraso SOLO salen de aquí (no hay convenio que calcular). Convenio: si los llenas, mandan sobre lo calculado. El modo negociación también usa el monto manual.</div>
+      <!-- v359: el pago sugerido va en su propio renglón y no en la fila de
+           arriba. Tres campos a peso en una fila dejan cada uno por debajo
+           del ancho donde cabe "$1,696" sin recortarse, y un monto recortado
+           en el campo desde el que se cobra no es un detalle estético. -->
+      <input id="ia-pago-sugerido" type="text" inputmode="numeric" placeholder="Pago sugerido $ (opcional)" style="width:100%;margin-bottom:6px;padding:9px 12px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-family:'Inter',sans-serif;outline:none;box-sizing:border-box">
+      <div style="font-size:11px;color:var(--muted);margin-bottom:10px">Ruta: el monto y atraso SOLO salen de aquí (no hay convenio que calcular). Convenio: si los llenas, mandan sobre lo calculado. El modo negociación también usa el monto manual. El pago sugerido solo entra si el chip "Cifra del mensaje" está en Sugerido.</div>
       <div id="ia-estilo-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"></div>
       <div id="ia-extension-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px"></div>
       <label style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:8px">Alternativa a ofrecer</label>
@@ -2591,6 +2596,35 @@ const GESTORES = [
       messagingSenderId:"804914133909",
       appId:"1:804914133909:web:b3cb83098c0fbe9792149c",
       measurementId:"G-0BL0J8W9VX"
+    }
+  },
+  {
+    // TALÓN 06 — CARTERA DE PRUEBAS DE ANGEL. Misma persona que el 01,
+    // base distinta. Existe para poder importar, borrar y romper cosas
+    // sin tocar la cartera con la que se cobra de verdad.
+    //
+    // EL ID ES 'angeldos' Y NO SE RENOMBRA, por lo mismo que 'josue': va
+    // atado al proyecto `angel-2-94735` de Google —que no se puede
+    // renombrar— y en MAYÚSCULAS arma los nombres de las variables de
+    // entorno de Netlify: CMB_ANGELDOS_*, FB_ANGELDOS_*. No se llamó
+    // 'pruebas' a propósito: el propósito de una cartera cambia, el
+    // proyecto de Firebase no.
+    //
+    // EL APELLIDO DICE 'Pruebas' A PROPÓSITO. Es lo que se pinta en el
+    // logotipo del login —"Cobranza Pruebas", en naranja— y en el
+    // encabezado del aviso de WhatsApp —"Gestor Pruebas"—. Si dijera
+    // 'Ubaldo', las dos carteras se verían idénticas justo en la única
+    // pantalla que se ve ANTES de tener sesión, que es donde equivocarse
+    // sale caro. El nombre sí queda igual: la persona es la misma.
+    id:'angeldos', nombre:'Angel Ubaldo', apellido:'Pruebas', inicial:'AP', num:'06',
+    config: {
+      apiKey:"AIzaSyCnuCHt9ALE-pbbes1qiz4XZFyfW2DeMho",
+      authDomain:"angel-2-94735.firebaseapp.com",
+      databaseURL:"https://angel-2-94735-default-rtdb.firebaseio.com",
+      projectId:"angel-2-94735",
+      storageBucket:"angel-2-94735.firebasestorage.app",
+      messagingSenderId:"318062429274",
+      appId:"1:318062429274:web:472f2bd1fee40c84c50463"
     }
   }
 ];
@@ -6860,6 +6894,12 @@ window.estadoCliente = estadoCliente;
 window.fmt = fmt;
 window.getHist = getHist;
 window.getList = getList;
+// EL CATÁLOGO DE ZONAS, PARA LOS MÓDULOS. Va como función y no como
+// copia: `ZONAS` se reasigna entera cada vez que Firebase avisa, y una
+// copia tomada al cargar el módulo se quedaría congelada en la primera
+// lectura — el importador vería el catálogo vacío y daría de alta zonas
+// que ya existen.
+window.getZonas = () => ZONAS.slice();
 window.refreshZonaSelects = refreshZonaSelects;
 window.db = db;
 window.ref = ref;
@@ -8487,8 +8527,21 @@ function _msgCampos(){
       add(_msgGrupo('grupoCifras','Cifras del mensaje', [
         _msgCampoSwitchValor('monto','Incluir cifras en el mensaje', !!va('monto'),
             'Sin monto autorizado abajo, el mensaje sale sin ninguna cifra.'),
-        _msgCampoNum('montoManual','Monto de atraso autorizado','ia-monto-manual',
-            'Solo lo que leíste en PAX. Nunca se calcula.'),
+        // ── LAS DOS CIFRAS Y EL CHIP QUE ELIGE (v359) ────────────────
+        // Un chip y no dos interruptores. Con dos, las dos cifras pueden
+        // entrar a la vez y el mensaje sale diciendo "traes $760 de
+        // atraso, abona $1,050": el cliente lo lee como que hay margen.
+        // Es el mismo fallo ya medido con la oferta del PAX.
+        //
+        // Apagar del todo las cifras sigue siendo el interruptor de
+        // arriba. Aquí no hay opción "ninguna" a propósito: dos mandos
+        // para lo mismo es como se llegó al chip de objetivo mudo.
+        _msgCampoChipsTabla('cifra','Cifra del mensaje', op('cifra'), va('cifra'),
+            'Requerido: el mensaje INFORMA cuánto trae de atraso y la cantidad la decide él. Sugerido: el mensaje PIDE esa cantidad exacta. Nunca salen las dos.'),
+        _msgCampoNum('montoManual','Pago requerido','ia-monto-manual',
+            'Lo que trae de atraso. Solo lo que leíste en PAX. Nunca se calcula.'),
+        _msgCampoNum('pagoSugerido','Pago sugerido','ia-pago-sugerido',
+            'La cantidad que le vas a pedir. Solo entra con el chip en Sugerido.'),
         _msgCampoNum('atraso','Semanas de atraso','ia-atraso-manual',
             'Solo si viene en PAX. No aplica en seguimiento.'),
         // TEXTO LIBRE, NO UN CATÁLOGO DE TIPOS. Lo que el PAX autoriza
@@ -8726,6 +8779,11 @@ function _msgAplicar(v){
       if(v.extension) window.setExtensionIA(v.extension);
       window.setIncluirMontoIA(!!v.monto);
       if(v.montoManual != null) _msgSet('ia-monto-manual', num(v.montoManual));
+      // AUSENTE NO ES VACÍO, igual que los de arriba: un evento parcial
+      // que escribiera '' aquí borraría la cifra en el mismo toque en
+      // que se está eligiendo con qué mandarla.
+      if(v.cifra && window.setCifraIA) window.setCifraIA(v.cifra);
+      if(v.pagoSugerido != null) _msgSet('ia-pago-sugerido', num(v.pagoSugerido));
       if(v.atraso    != null) _msgSet('ia-atraso-manual', num(v.atraso));
       if(v.lineas    != null) _msgSet('ia-lineas-custom', num(v.lineas));
       if(v.telContacto != null) _msgSet('ia-telefono', v.telContacto);
@@ -8797,6 +8855,23 @@ function _msgValidar(v){
   }
   if(_msgCombo()==='cliente:negociar' && !(v.entrada||'').trim())
     return 'Pega lo que contestó el cliente: sin eso no hay nada que negociar.';
+  // ── EL CHIP EN SUGERIDO SIN CIFRA NO SE DEJA PASAR ───────────────
+  // Caer al requerido en silencio sería lo peor de los dos mundos: la
+  // pantalla diciendo que va la propuesta y al cliente llegándole el
+  // mensaje de siempre. Un mensaje de cobranza que no dice lo que la
+  // pantalla dice que dice es exactamente lo que no se puede tener.
+  if(_msgCombo()==='cliente:cobrar' && v.cifra==='sugerido' && v.monto
+     && !String(v.pagoSugerido==null?'':v.pagoSugerido).replace(/[^\d]/g,''))
+    return 'Escribe el pago sugerido, o cambia el chip a Requerido. Con Sugerido y el campo vacío el mensaje saldría con el atraso, no con lo que querías pedir.';
+  // ── LA NOTIFICACIÓN FORMAL NO ADMITE CANTIDAD FIJADA ─────────────
+  // No es un capricho del generador: el documento está escrito entero
+  // —ejemplos incluidos— sobre que el importe lo determina el deudor, y
+  // eso es lo que lo mantiene siendo un aviso de adeudo y no una
+  // exigencia de cantidad. Dejarlo pasar mandaría el documento de
+  // siempre con el chip diciendo otra cosa, que es el silencio que este
+  // cambio vino a evitar.
+  if(_msgCombo()==='cliente:cobrar' && v.cifra==='sugerido' && v.etapa==='notificacion')
+    return 'La notificación formal no lleva cantidad fijada: el documento informa el adeudo y el importe lo decide el cliente. Cambia el chip a Requerido, o la situación a visita o seguimiento.';
   // ── EL RECADO NECESITA A DÓNDE IR, Y SE PIDE ANTES DE GENERAR ────
   // Se podría dejar pasar y parar en Enviar —enviarMensajeIA también lo
   // comprueba, porque es la puerta común y ahí no se negocia—, pero eso
@@ -9148,6 +9223,59 @@ async function _msgGenerar(valores){
   }
 }
 
+// ── LAS CIFRAS GUARDADAS SE REPONEN, PERO CADUCAN ────────────────────
+// `pagoRequerido` y `pagoSugerido` viven en el registro del cliente
+// desde la v359. Reponerlos sin más sería una trampa con memoria: al
+// cruzar su corte semanal el requerido salta —medido en la cartera
+// real, $760 → $1,696 en seis días— y el mensaje le diría al cliente
+// una cantidad que ya no es la suya. Eso no es un detalle de interfaz:
+// informar mal un adeudo es justo lo que separa una consecuencia real
+// de una afirmación falsa.
+//
+// La regla: si la cifra se capturó ANTES del último día de pago del
+// cliente, ya cruzó corte y NO se repone. El campo sale vacío y se
+// vuelve a teclear, que es lo que se hacía hasta ahora.
+//
+// LAS FECHAS SE COMPARAN COMO TEXTO 'AAAA-MM-DD' ARMADO A MANO. Con
+// `new Date('2026-09-09')` la fecha nace a medianoche UTC —seis horas
+// antes en Tampico— y la comparación se equivoca de día en el filo.
+function _msgUltimoCorteISO(diaPago){
+  const DIAS_MAP={'Domingo':0,'Lunes':1,'Martes':2,'Miércoles':3,'Jueves':4,'Viernes':5,'Sábado':6};
+  const d = new Date();
+  const objetivo = DIAS_MAP[String(diaPago||'').trim()];
+  if(objetivo == null) {
+    // Sin día de pago no hay corte que calcular. Se cae a siete días,
+    // que es el periodo real de todos modos: más vale pedir que se
+    // reteclee de más que mandar una cifra vieja.
+    d.setDate(d.getDate() - 7);
+  } else {
+    let atras = (d.getDay() - objetivo + 7) % 7;
+    d.setDate(d.getDate() - atras);
+  }
+  const p = n => String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+}
+
+function _msgReponerPagos(){
+  const c = window.DB && window.DB[window._wk];
+  if(!c) return '';
+  const req = Math.round(Number(c.pagoRequerido)||0);
+  const sug = Math.round(Number(c.pagoSugerido)||0);
+  if(req<=0 && sug<=0) return '';
+  const fecha = String(c.pagoFecha||'').trim();
+  if(!fecha) return '';
+  if(fecha < _msgUltimoCorteISO(c.diaPago)){
+    // Se dice, no se calla. Un campo que aparece vacío sin explicación
+    // es indistinguible de un campo que nunca se llenó, y el gestor
+    // acabaría creyendo que el guardado no funciona.
+    const [a,m,dd] = fecha.split('-');
+    return `Las cifras guardadas son del ${dd}/${m} y ya cruzó el día de pago. Vuelve a leerlas del PAX.`;
+  }
+  if(req>0) _msgSet('ia-monto-manual', req);
+  if(sug>0) _msgSet('ia-pago-sugerido', sug);
+  return '';
+}
+
 function _msgAbrirNativa(destino, proposito){
   const MS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.MensajeSheetPlugin;
   if(!MS) return false;
@@ -9167,6 +9295,14 @@ function _msgAbrirNativa(destino, proposito){
   // —la app se mata, el WebView se recicla— y entonces el chip
   // amanecería en 'referencia' sobre el cliente siguiente.
   if(_msgDestino==='cliente' && window.setRelacionIA) window.setRelacionIA('deudor');
+
+  // Va DESPUÉS de reponer la relación y ANTES de armar el esquema: los
+  // campos se leen con _msgVal() al construir los controles, así que si
+  // esto corriera después la hoja se pintaría con ellos vacíos.
+  if(_msgDestino==='cliente'){
+    const avisoPagos = _msgReponerPagos();
+    if(avisoPagos) _msgAviso = avisoPagos;
+  }
 
   if(!_msgListenersListos){
     _msgListenersListos=true;
@@ -10196,17 +10332,43 @@ function _ajCamposImportar(v){
       revisar:   {titulo:'Nombre parecido — revisar', lista:(st.resultado&&st.resultado.revisar)||[],   vacio:'Ninguno quedó ambiguo.'},
       pruebaGuardada: {titulo:'Guardados en modo prueba', lista:st.pruebaLista||[], vacio:'Aún no hay nada guardado en modo prueba.'},
       recibo: {titulo:'Última importación aplicada', lista:st.reciboClientes||[], vacio:'No hay ninguna importación reciente.'},
+      micActualizar: {titulo:'Cifras que cambian', lista:(_ajMic()&&_ajMic().actualizar)||[], vacio:'Ninguna cifra cambia.'},
+      micRevisar:    {titulo:'Del banco — revisar a mano', lista:(_ajMic()&&_ajMic().revisar)||[], vacio:'Nada que revisar.'},
     };
     const g = grupos[_ajImpGrupo];
     const filas = (g.lista||[]).map(c=>{
       if(_ajImpGrupo==='yaExisten') return _ajImpFilaDeCliente(c, 'ya registrado como "'+c.existenteNombre+'"');
       if(_ajImpGrupo==='revisar')   return _ajImpFilaDeCliente(c, 'parecido a "'+c.parecidoA+'" (#'+c.parecidoNum+')');
       if(_ajImpGrupo==='recibo')    return {clave:c.clave, tocable:false, titulo:c.nombre, sub:'#'+c.numCliente};
+      if(_ajImpGrupo==='micActualizar'){
+        // EL ANTES Y EL DESPUÉS, no solo el después. Un número solo no
+        // deja ver si el cambio tiene sentido; con el anterior al lado,
+        // un salto raro se nota de un vistazo.
+        const a = c.antes||{}, d = c.datos||{};
+        const par = (et,k,pre) => (d[k]==null?null:et+': '+(a[k]==null?'—':(pre||'')+a[k])+' → '+(pre||'')+d[k]);
+        const sub = [par('Requerido','pagoRequerido','$'), par('Sugerido','pagoSugerido','$'),
+                     par('Días','diasAtraso'), par('Últ. abono','fechaUltAbono')]
+                    .filter(Boolean).join(' · ');
+        return {clave:c.clave, tocable:false, titulo:c.nombre,
+                sub:(sub||'sin cambios')+(c.criterio==='folio'?' · empató por folio':'')};
+      }
+      if(_ajImpGrupo==='micRevisar'){
+        return {clave:c.numCliente, tocable:false, titulo:c.nombre,
+                sub:(c.motivo||'')+(c.pagoRequerido!=null?' · requerido $'+c.pagoRequerido:'')};
+      }
       return _ajImpFilaDeCliente(c);
     });
     return [
       {tipo:'filas', clave:'impDetalle', etiqueta:g.titulo, vacio:g.vacio, filas}
     ];
+  }
+
+  // ── El respaldo del MIC manda sobre el panel mientras esté cargado ──
+  // Es un modo, no una pantalla: cuando hay un archivo del banco leído,
+  // el panel enseña ESO y nada más. Se sale con Cancelar.
+  const mic = window._micEstado ? window._micEstado() : null;
+  if(mic && mic.empate){
+    return _ajCamposMIC(mic);
   }
 
   // ── Nivel 1: panel principal ──
@@ -10306,6 +10468,120 @@ function _ajCamposImportar(v){
       confirmar:'¿Eliminar los '+st.reciboConteo+' cliente(s) de tu última importación aplicada? Esto SÍ escribe a Firebase y no se puede deshacer. Solo se tocan esos '+st.reciboConteo+' — el resto de tu cartera queda intacta.'});
   }
 
+  return campos;
+}
+
+/**
+ * EL PANEL DEL RESPALDO DEL BANCO.
+ *
+ * PRIMERO EL EMPATE, ANTES QUE CUALQUIER CIFRA. Si la llave del archivo
+ * no es la de la cartera, todo lo demás sobra: ninguna cifra tendría
+ * dueño. Por eso el empate va arriba y dice por qué criterio entró cada
+ * uno — un empate por folio no vale lo mismo que uno exacto.
+ *
+ * DESPUÉS LO QUE VA A PASAR, EN NÚMEROS, ANTES DE ESCRIBIR NADA. Y los
+ * avisos completos: el requerido en cero, los abonos de cero, los
+ * sugeridos por debajo del requerido. Nada de eso se corrige solo —
+ * decidirlo es del gestor, enseñarlo es de la app.
+ */
+function _ajMic(){ return window._micEstado ? window._micEstado() : null; }
+
+async function _ajMicAplicar(){
+  _ajDecir('Aplicando…','aviso');
+  const r = await window._micAplicar();
+  _ajDecir(r.mensaje, r.ok ? 'ok' : 'error');
+  _ajImpGrupo = null;
+  _ajActualizarPanel(null);
+}
+
+async function _ajMicDeshacer(){
+  _ajDecir('Deshaciendo…','aviso');
+  const r = await window._micDeshacer();
+  _ajDecir(r.mensaje, r.ok ? 'ok' : 'error');
+  _ajImpGrupo = null;
+  _ajActualizarPanel(null);
+}
+
+function _ajCamposMIC(mic){
+  const e = mic.empate, r = mic.resumen || {};
+  const campos = [
+    {tipo:'nota', texto:'Respaldo del banco: ' + mic.nombre + '. Nada se ha escrito todavía.'},
+    {tipo:'dato', etiqueta:'Clientes en el archivo', valor:String(e.total)},
+    {tipo:'dato', etiqueta:'Empatan con tu cartera', valor:
+      e.empataron + ' de ' + e.total +
+      (e.folio ? ' (' + e.folio + ' por número de folio)' : '')},
+  ];
+
+  if(e.folio){
+    campos.push({tipo:'nota', texto:
+      e.folio + ' empataron solo por la cola del número, no por el número completo. ' +
+      'Revísalos si algo se ve raro después de aplicar.'});
+  }
+
+  for(const a of (mic.avisos || [])) campos.push({tipo:'nota', texto: a});
+
+  campos.push({tipo:'dato', etiqueta:'Se actualizan', valor:String(r.seActualizan || 0)});
+  campos.push({tipo:'dato', etiqueta:'Ya estaban igual', valor:String(r.sinCambio || 0)});
+  campos.push({tipo:'dato', etiqueta:'Para revisar a mano', valor:String(r.aRevisar || 0)});
+
+  if((mic.actualizar || []).length){
+    campos.push({tipo:'boton', clave:'micVerActualizar', estilo:'secundario',
+      texto:'Ver los ' + mic.actualizar.length + ' que cambian'});
+  }
+  if((mic.revisar || []).length){
+    campos.push({tipo:'boton', clave:'micVerRevisar', estilo:'secundario',
+      texto:'Ver los ' + mic.revisar.length + ' para revisar'});
+  }
+
+  // CREAR CLIENTES VA APAGADO. Actualizar una cifra se deshace reponiendo
+  // la anterior; crear clientes se deshace borrándolos, y borrar es lo
+  // único de aquí que puede llevarse por delante trabajo hecho después.
+  campos.push({tipo:'switch', clave:'micCrearNuevos', etiqueta:'Crear también los que no tienes', activo:true,
+    valor: !!mic.crearNuevos,
+    ayuda:'Apagado: solo se actualizan las cifras de los clientes que ya están en tu cartera. Encendido: los que el banco tiene y tú no entran como clientes de ruta.'});
+  if(mic.crearNuevos){
+    campos.push({tipo:'dato', etiqueta:'Se crearían', valor:String(r.seCrean || 0)});
+    const zn = mic.zonasNuevas || [];
+    if(zn.length){
+      // A LA VISTA ANTES DE ESCRIBIR. Once nombres de colonia nuevos en
+      // el tablero de Hoy se notan, y enterarse después es justo lo que
+      // hace desconfiar de un botón.
+      campos.push({tipo:'dato', etiqueta:'Zonas que se dan de alta', valor:String(zn.length)});
+      campos.push({tipo:'chips', clave:'micZonasNuevas', etiqueta:'Zonas nuevas',
+        opciones: zn.slice(0, 50).map(z => ({v:z, l:z}))});
+    }else if(r.seCrean){
+      campos.push({tipo:'nota', texto:'Sus zonas ya están todas en tu catálogo.'});
+    }
+  }
+
+  const total = (r.seActualizan || 0) + (mic.crearNuevos ? (r.seCrean || 0) : 0);
+  if(total){
+    campos.push({tipo:'boton', clave:'micAplicar', estilo:'primario',
+      texto:'Aplicar a ' + total + ' cliente(s)',
+      confirmar:'¿Escribir las cifras del banco en ' + total + ' cliente(s)? ' +
+        'De los que ya existen solo se tocan pago requerido, pago sugerido, días de atraso, ' +
+        'último abono y la fecha del dato. Nombre, teléfono, domicilio, notas y pagos NO se tocan. ' +
+        (mic.crearNuevos && (mic.zonasNuevas || []).length
+          ? 'Se darán de alta ' + mic.zonasNuevas.length + ' zona(s) en el catálogo. ' : '') +
+        'Se puede deshacer.'});
+  }
+  campos.push({tipo:'boton', clave:'micCancelar', texto:'Cancelar', estilo:'secundario'});
+
+  if(mic.recibo){
+    const n = (mic.recibo.actualizaciones || []).length;
+    const c = (mic.recibo.creaciones || []).length;
+    const nz = (mic.recibo.zonas || []).length;
+    campos.push({tipo:'nota', texto:'Última aplicación del respaldo: ' +
+      n + ' actualizado(s)' + (c ? ', ' + c + ' creado(s)' : '') +
+      (nz ? ' y ' + nz + ' zona(s) dadas de alta' : '') +
+      (mic.recibo.aMedias ? ' — quedó a medias.' : '.')});
+    campos.push({tipo:'boton', clave:'micDeshacer', estilo:'peligro',
+      texto:'Deshacer la última aplicación',
+      confirmar:'¿Devolver las cifras de ' + n + ' cliente(s) a como estaban' +
+        (c ? ', eliminar los ' + c + ' que se crearon' : '') +
+        (nz ? ' y quitar las ' + nz + ' zona(s) que se dieron de alta' : '') +
+        '? Esto SÍ escribe a Firebase.'});
+  }
   return campos;
 }
 
@@ -11094,6 +11370,18 @@ function _ajAccion(clave, valor, v){
     // antes de mandarla a JS y abre el selector él mismo, igual que hace
     // con 'impElegirArchivo'. Lo único que hace JS es marcar el modo, y
     // eso pasa en el propio botón (ver _ajCamposImportar).
+
+    case 'micCrearNuevos':
+      if(window._micSetCrearNuevos) window._micSetCrearNuevos(valor==='true');
+      _ajActualizarPanel(null); return;
+    case 'micCancelar':
+      if(window._micCancelar) window._micCancelar();
+      _ajDecir('','');
+      _ajActualizarPanel(null); return;
+    case 'micVerActualizar': _ajImpVerGrupo('micActualizar'); return;
+    case 'micVerRevisar':    _ajImpVerGrupo('micRevisar'); return;
+    case 'micAplicar':       _ajMicAplicar(); return;
+    case 'micDeshacer':      _ajMicDeshacer(); return;
 
     case 'impDomiciliosAplicar': _ajImpDomiciliosAplicar(); return;
     case 'impDomiciliosCancelar':
