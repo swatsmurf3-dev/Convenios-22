@@ -2032,6 +2032,29 @@ jobs:
           # objetivo x presion x extension x perfil x monto x variante x
           # memoria = 3888 combinaciones, seis tiradas cada una, ~8 s.
           node herramientas/barrido-de-chips.mjs .
+          # La catorce y media (v370), y la que contesta "por que cuatro
+          # mensajes seguidos abrieron con las mismas palabras". Los dos
+          # anteriores miran los pools y el prompt armado, pero desde UNA
+          # pantalla. Este barre las 900 combinaciones que la pantalla
+          # puede producir -situacion x objetivo x presion x alternativa x
+          # extension x relacion x cifra- y comprueba cuatro cosas que solo
+          # se ven mirandolas todas:
+          #   A. que ninguna linea FIJA le nombre la salida a un pool que
+          #      ya sortea. Era el fallo: GESTOS_CORTESIA_IA tiene once
+          #      entradas y otras cuatro lineas del mismo prompt decian
+          #      cual era la disculpa correcta, asi que las once salian
+          #      siempre igual.
+          #   B. que cada pool visible llegue de verdad, medido sobre los
+          #      ejes que lo gobiernan y no sobre las 900 (solucion y
+          #      cifra no abren ni cierran estos pools: dividian las
+          #      tiradas y la peor casilla salia baja por muestreo).
+          #   B2. que el documento formal y el recado -que van por caminos
+          #      propios y NO llevan esos pools- varien por su cuenta.
+          #   C. que la orden de apertura no quede clavada en ninguna.
+          #   D. que las 900 construyan prompt y ninguna reviente.
+          # Paso propio a proposito: si falla, el log dice que fallo esto
+          # y no "el motor de mensajes".
+          node herramientas/coherencia-chips.mjs .
           # La quince, y la que contesta "por que tengo que generar seis
           # mensajes hasta encontrar uno decente". Los dos anteriores
           # comprueban que el prompt no se contradiga; este comprueba que

@@ -602,7 +602,12 @@ console.log('\n── O · con nota de trato previo, ninguna orden de primer con
   // esta prueba pasaría en falso — por eso se comprueba PRIMERO que sin
   // nota siguen apareciendo. Un detector que no detecta nada cuando debe
   // detectar es peor que no tenerlo.
-  const RX_ENVOLTORIO = /DISCÚLPATE POR ESCRIBIRLE|PONTE A SUS ÓRDENES|la disculpa por escribirle|haberse disculpado|sin ponerse a sus órdenes/;
+  // v370: el encabezado dejó de llamarse «DISCÚLPATE POR ESCRIBIRLE» —nombraba
+// una disculpa concreta y anulaba las once entradas de GESTOS_CORTESIA_IA—.
+// La sonda se quedó atrás del texto que vigila y este validador pasó de
+// verde a rojo sin que la conducta cambiara. Se conservan los nombres
+// viejos: si algún día se vuelve atrás, la sonda los sigue reconociendo.
+const RX_ENVOLTORIO = /LA CORTESÍA DE ENTRADA|DISCÚLPATE POR ESCRIBIRLE|PONTE A SUS ÓRDENES|la cortesía entra|la disculpa por escribirle|haberse disculpado|sin ponerse a sus órdenes/;
   // ── EL DETECTOR SE ESTRECHÓ, Y ES PARTE DE LA MEDIDA (v328) ───────
   // La primera versión buscaba también «molestia» e «interrump», y
   // marcaba «le quita la visita semanal, que es molestia para los dos» —

@@ -124,6 +124,56 @@ const OTRO_DIA = [
   { termino: 'qué día … vernos',   rx: /qu[ée] d[íi]a .{0,25}(vernos|podemos)/i }
 ];
 
+// ── LA LISTA QUE ESTE VALIDADOR NO MIRABA (v370) ─────────────────────
+// FORMULAS_QUEMADAS_PROHIBIDAS_IA llegó después de que se escribiera este
+// archivo, y trae TRECE prohibiciones en un solo renglón. Nunca se leyó
+// desde aquí, así que el validador daba ✓ mientras dieciséis ejemplos
+// enseñaban lo que esa línea prohíbe. Los cuatro mensajes calcados del
+// 9-sep salieron de ahí.
+//
+// La prosa de esa línea no se puede trocear como las otras dos —no es una
+// lista de términos separados por comas, son cláusulas—, así que cada regla
+// va escrita a mano PERO ANCLADA a su cláusula: si alguien reescribe la ley,
+// el ancla se pierde y el validador se cae en vez de pasar callado.
+//
+// Sólo se aplica a los pools que de verdad reciben esa línea: el documento
+// formal y el recado a una referencia salen por otros caminos y no la
+// llevan (comprobado generando los tres). Vigilarlos aquí sería inventar
+// fallos que el modelo nunca ve.
+const leyQuemadas = anclar(
+  /export const FORMULAS_QUEMADAS_PROHIBIDAS_IA = `([\s\S]*?)`/,
+  'fórmulas prohibidas por gastadas'
+);
+
+const POOLS_SIN_LEY_QUEMADAS = /^(EJEMPLOS_RECADO_IA|EJEMPLOS_NOTIF)/;
+
+const QUEMADAS = [
+  { clausula: 'dígame si le es posible',
+    termino: 'la familia «tendría manera de»',
+    rx: /tendr[íi]a\s+manera\s+de|d[íi]game\s+si\s+le\s+es\s+posible|destinar\s+un\s+abono|dentro\s+de\s+sus\s+posibilidades/i },
+  { clausula: 'darle de antemano la salida',
+    termino: 'le da de antemano la salida de que avise si no puede',
+    rx: /si\s+hoy\s+no\s+(?:le\s+queda|puede|se\s+puede)|d[íi]game(?:lo)?\s+(?:tambi[ée]n|igual)|no\s+(?:la|lo)\s+compromete\s+a\s+nada/i },
+  { clausula: 'la juntura «al hacer X gana Y»',
+    termino: 'la juntura «al hacer X gana Y»',
+    rx: /\bal\s+(?:abonar|pagar|cubrir|ponerse)\b[^.]{0,45}\b(?:le\s+)?(?:evita|sostiene|cuida|mantiene|conserva|baja)\b/i },
+  { clausula: 'el historial crediticio, el buró',
+    termino: 'el historial crediticio o el buró como razón',
+    rx: /historial\s+crediticio|bur[óo]\s+de\s+cr[ée]dito/i },
+  { clausula: 'contar el atraso en semanas',
+    termino: 'cuenta el atraso en semanas',
+    rx: /\b\d+\s+semanas?\s+(?:de\s+)?(?:atraso|atrasad)/i },
+];
+
+for (const q of QUEMADAS) {
+  if (!leyQuemadas.includes(q.clausula)) {
+    console.error(`✗ ANCLA PERDIDA: la cláusula «${q.clausula}» ya no está en`);
+    console.error('  FORMULAS_QUEMADAS_PROHIBIDAS_IA. O se levantó la prohibición —y hay');
+    console.error('  que quitar la regla de aquí— o se reescribió y hay que reanclarla.');
+    process.exit(2);
+  }
+}
+
 const TERCERA_PERSONA = [
   { termino: 'gestor en 3ª persona', rx: /(?:cuentas?|cr[ée]dito) que (?:le )?(?:lleva|administra|maneja) [A-ZÁÉÍÓÚ]/ },
   { termino: '"las cuentas" (es UNA)', rx: /\blas cuentas\b/i }
@@ -163,6 +213,10 @@ lineas.forEach((l, i) => {
 
   for (const { termino, rx } of TERCERA_PERSONA)
     if (rx.test(texto)) mal(n, pool, `${termino}`);
+
+  if (!POOLS_SIN_LEY_QUEMADAS.test(obj || ''))
+    for (const { termino, rx } of QUEMADAS)
+      if (rx.test(texto)) mal(n, pool, `fórmula quemada que la [LEY] prohíbe: ${termino}`);
 });
 
 // ── 3 · el informe ───────────────────────────────────────────────────
@@ -170,6 +224,7 @@ lineas.forEach((l, i) => {
 console.log(`ejemplos-vs-ley · ${total} ejemplos en ${Object.keys(porPool).length} pools`);
 console.log(`  léxico vigilado: ${lexico.map(x => x.termino).join(', ')}`);
 console.log(`  plazos vigilados: ${plazos.map(x => x.termino).join(', ')}`);
+console.log(`  fórmulas quemadas vigiladas: ${QUEMADAS.length} cláusulas, leídas de la propia ley`);
 console.log('');
 
 if (!total) {
