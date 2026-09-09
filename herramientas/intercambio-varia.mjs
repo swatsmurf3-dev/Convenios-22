@@ -82,8 +82,14 @@ console.log(`  ${distintos} capacidades distintas · la más frecuente ${Math.ro
 if (distintos < Math.min(6, INTERCAMBIO_PUEDO_IA.length)) mal(`solo ${distintos} capacidades distintas en 600 tiradas`);
 if (top > 0.30) mal(`una sola capacidad se lleva el ${Math.round(top*100)}% de las tiradas`);
 
-// ── 4 · Está en el prompt de chat y NO en el documento ────────────────
-console.log('\n-- 4 · presencia en el prompt real --');
+// ── 4 · La postura está, y NO se convierte en contenido ───────────────
+// v367. Angel: «no quería que textualmente dijera que tuviera ofertas,
+// sino el tono, que fuera amable, cordial, conectara con los clientes».
+// Las v365 y v366 metieron el intercambio como bloque de contenido
+// obligatorio y los mensajes salieron anunciando revisiones y salidas
+// que nadie había autorizado. Aquí se vigila que eso no vuelva: la
+// postura viaja, el catálogo no.
+console.log('\n-- presencia de la postura, y ni una oferta sin PAX --');
 const cli = { nombre:'Pablo Cesar Martinez', numCliente:'#01-01-09305-4076239',
   cuotaSemanal:156, numeroPagos:52, pagosRealizados:3, diaPago:'Domingo', tipo:'convenio' };
 const armar = etapa => construirSystemPromptV2IA({
@@ -96,15 +102,38 @@ const armar = etapa => construirSystemPromptV2IA({
   bloqueAvance: obtenerBloqueAvanceIA(cli, true),
   bloqueNoRepetir:'', bloqueVariedad:'', bloqueContexto:'', cierreInstr:'', esLargo:false
 });
+
+// Cualquier renglón que MANDE nombrar un producto de cobranza. Los que
+// lo prohiben no cuentan, y `[SALIDA]` es la cabecera de la sección de
+// salida del modelo, no una oferta.
+const RX_OFERTA = /\b(oferta|descuento|reestructura|liquidaci[oó]n|regularizaci[oó]n|plan de pago)\b/i;
+const RX_VETO   = /PROHIBID|Prohibid|NUNCA|SOLO existen|SIN BLOQUE|Sin ese bloque|no se nombran/i;
+
 for (const etapa of ['seguimiento','visita','recordatorio']) {
-  let faltan = 0;
-  for (let i = 0; i < 60; i++) if (!/COLUMNA del mensaje/.test(armar(etapa))) faltan++;
-  if (faltan) mal(`${etapa}: la columna faltó en ${faltan}/60 prompts`);
-  else console.log(`  ${etapa}: la columna está en 60/60`);
+  let sinPostura = 0, conOferta = 0;
+  for (let i = 0; i < 60; i++) {
+    const p = armar(etapa);
+    if (!/DESDE D[OÓ]NDE ESCRIBES/.test(p)) sinPostura++;
+    const manda = p.split('\n').filter(l => RX_OFERTA.test(l) && !RX_VETO.test(l));
+    if (manda.length) { conOferta++; if (conOferta === 1) console.log('      ->', manda[0].trim().slice(0,100)); }
+  }
+  if (sinPostura) mal(`${etapa}: la postura faltó en ${sinPostura}/60 prompts`);
+  else if (conOferta) mal(`${etapa}: algo manda nombrar una oferta sin PAX en ${conOferta}/60`);
+  else console.log(`  ✓ ${etapa}: postura en 60/60 · ninguna oferta mandada sin PAX`);
 }
 const doc = armar('notificacion');
-if (/COLUMNA del mensaje/.test(doc)) mal('la columna se coló en la notificación formal (es un documento, no un trato)');
-else console.log('  notificacion: la columna NO entra, correcto');
+if (/DESDE D[OÓ]NDE ESCRIBES/.test(doc)) mal('la postura se coló en la notificación formal');
+else console.log('  ✓ notificacion: sin postura de chat, correcto');
+
+// Y que el bloque de postura NUNCA lleve dentro la capacidad concreta:
+// nombrarla y prohibirla en el mismo renglón es la receta para que salga.
+{
+  const p = armar('seguimiento');
+  const bloque = (p.match(/DESDE D[OÓ]NDE ESCRIBES[\s\S]*?\n\n/) || [''])[0];
+  const fuga = INTERCAMBIO_PUEDO_IA.filter(t => bloque.includes(t));
+  if (fuga.length) mal(`la postura filtra la capacidad concreta: ${fuga[0].slice(0,60)}`);
+  else console.log('  ✓ la postura no nombra la capacidad concreta del día');
+}
 
 // ── 5 · Las consecuencias están apagadas donde toca ───────────────────
 console.log('\n-- 5 · advertencia solo en las etapas que advierten --');
