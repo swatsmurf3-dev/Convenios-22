@@ -177,12 +177,12 @@ const IDENT = [
   // las dos, que es lo que protege a quien no sabe de qué cuenta le
   // hablan. Fijar una sola rama aquí volvería a hacer fallar el
   // validador cada vez que el sorteo caiga del otro lado.
-  ['memoria vacía · sin nota', {}, /es la primera vez que le escribes|no consta que haya recibido antes un mensaje tuyo/],
+  ['memoria vacía · sin nota', {}, /es la primera vez que le escribes|no consta que haya recibido antes un mensaje tuyo|pueda identificar de qué crédito le hablas/],
   // v329: «me dijo» prueba trato previo, así que la [LEY] ya no puede
   // afirmar que es la primera vez. El número de cuenta SÍ se conserva:
   // pudo habérselo dicho en la puerta sin recibir nunca un mensaje.
-  ['memoria vacía · nota de trato previo', { nota: 'me dijo que cobra el viernes' }, /no consta que haya recibido antes un mensaje tuyo/],
-  ['memoria vacía · nota neutra', { nota: 'cobra los viernes' }, /es la primera vez que le escribes|no consta que haya recibido antes un mensaje tuyo/],
+  ['memoria vacía · nota de trato previo', { nota: 'me dijo que cobra el viernes' }, /no consta que haya recibido antes un mensaje tuyo|pueda identificar de qué crédito le hablas/],
+  ['memoria vacía · nota neutra', { nota: 'cobra los viernes' }, /es la primera vez que le escribes|no consta que haya recibido antes un mensaje tuyo|pueda identificar de qué crédito le hablas/],
   ['memoria vacía · nota de SILENCIO', { nota: 'no me ha contestado, van 3' }, /ya le escribiste antes y no ha contestado/],
   ['memoria llena · sin nota', { mem: '(anterior)' }, /El número de cliente NO se escribe/],
   ['memoria llena · nota de SILENCIO', { mem: '(anterior)', nota: 'no me ha contestado, van 3' }, /El número de cliente NO se escribe/],
@@ -191,7 +191,16 @@ const IDENT = [
 for (const [t, o, esperado] of IDENT) {
   const p = P(o);
   const choque = /es la primera vez que le escribes/.test(p) && p.includes(MARCA_SILENCIO);
-  marca(esperado.test(p) && !choque, t + (choque ? ' — ¡CHOQUE! afirma primera vez y que ya escribiste' : ''));
+  // v365: el segundo choque, medido en 200 de 400 prompts de seguimiento.
+  // La [LEY] afirmaba que no consta mensaje previo y la [VOZ], DOS
+  // párrafos más abajo y en el mismo prompt, que ya le has escrito antes.
+  // Son `primerContacto` (un hecho) y `hayTratoPrevio` (una decisión de
+  // voz que además se sortea) mal fundidos sobre el mismo renglón.
+  const choqueVoz = /no consta que haya recibido antes un mensaje tuyo/.test(p)
+                 && /ya le has escrito antes/.test(p);
+  marca(esperado.test(p) && !choque && !choqueVoz,
+    t + (choque ? ' — ¡CHOQUE! afirma primera vez y que ya escribiste'
+       : choqueVoz ? ' — ¡CHOQUE! la [LEY] dice que no consta mensaje previo y la [VOZ] que ya le escribiste' : ''));
 }
 marca(!/El número de cliente/.test(P({ sinCuenta: true, nota: 'no contesta nunca' })),
   'sinCuenta · nota de SILENCIO — no nombra un número que no tiene');

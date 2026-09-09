@@ -919,8 +919,23 @@ export function obtenerConsecuenciasIA(etapaValor){
     'el reporte a buró de crédito mediante Sociedades de Información Crediticia',
     'la posibilidad de acciones legales'
   ];
+  // ── LA ADVERTENCIA NO ES EL MODO POR DEFECTO (v365) ───────────────
+  // Medido sobre la v364: el argumento del moratorio llegaba al 95% de
+  // los prompts de seguimiento. O sea que el motor de urgencia de casi
+  // todos los mensajes del dia era una advertencia — justo lo contrario
+  // del encargo de Angel.
+  //
+  // La lista NO se toca: es cerrada por razones legales y sigue entera
+  // para las etapas que de verdad advierten. Lo que cambia es que en el
+  // mensaje de todos los dias el bloque dice explicitamente que no toca
+  // advertir. Prohibir sin mas dejaria la seccion en el prompt y una
+  // seccion presente se usa; asi el bloque ordena lo contrario.
+  const ADVIERTE = etapaValor==='ultima' || etapaValor==='notificacion' || etapaValor==='legal';
   if(etapaValor==='ultima' || etapaValor==='notificacion') base.push('la facultad del Banco de declarar el vencimiento anticipado del crédito y exigir el saldo insoluto');
-  return `[CONSECUENCIAS PERMITIDAS] Si el mensaje necesita advertir algo, usa ÚNICAMENTE una o varias de estas:\n${base.map(x=>'- '+x).join('\n')}\nCualquier otra consecuencia queda fuera del mensaje.`;
+  if(!ADVIERTE){
+    return `[CONSECUENCIAS PERMITIDAS] Este mensaje NO advierte nada. No menciones intereses moratorios, buró de crédito, acciones legales, vencimiento anticipado, escalamiento a otra área ni ninguna otra consecuencia — tampoco de pasada, tampoco suavizadas, tampoco como \"cuidado\" o \"para que no le pase\". El peso del mensaje sale de lo que puedes hacer por él, no de lo que le puede ocurrir.\nSi el mensaje te está pidiendo una advertencia para sostenerse, está mal planteado: vuelve a la columna del [EL ENCARGO].`;
+  }
+  return `[CONSECUENCIAS PERMITIDAS] Si el mensaje necesita advertir algo, usa ÚNICAMENTE una o varias de estas:\n${base.map(x=>'- '+x).join('\n')}\nCualquier otra consecuencia queda fuera del mensaje.\nUna sola, dicha una vez y sin dramatizar. Nunca es el eje: el eje sigue siendo lo que puedes hacer por él.`;
 }
 
 // Ángulos exclusivos de 'seguimiento'. Se suman a los universales.
@@ -2182,7 +2197,13 @@ export const CONTRAEJEMPLO_V2_IA = CONTRAEJEMPLO_BASE_IA;
 // la orden vieja dentro y el fallo vuelve idéntico. Aquí el intercambio
 // es total o no compila.
 const VOZ_DISCULPA_IA = `- DISCÚLPATE POR ESCRIBIRLE, en la apertura y en pocas palabras. Es lo primero que hace el gestor y es lo que baja la guardia de quien recibe un mensaje de cobranza: reconocer que le estás interrumpiendo el día. Cambia la fórmula en cada mensaje. Lo que sigue prohibido es anunciar intenciones — "no busco presionarle", "sé que es molesto", "mi intención no es incomodarle" —: eso ya no es cortesía, es hablar de uno mismo.`;
-const VOZ_ORDENES_IA = `- PONTE A SUS ÓRDENES antes de cerrar. Una frase: que si necesita información se la das tú. Es lo que convierte el mensaje en una puerta abierta en vez de un requerimiento, y es gratis.`;
+// ── LA PUERTA ABIERTA SE ABRE CON UNA COSA CONCRETA (v365) ──────────
+// Decía "ponte a sus órdenes" y el modelo escribía justo eso: "me pongo
+// a sus órdenes", "para ver por dónde le ayudo". Anunciar que ayudas no
+// cuesta nada y por eso no vale nada; y encima contradecía a la columna
+// del ENCARGO, que prohíbe anunciarlo. Dos órdenes obligatorias sobre el
+// mismo renglón, que es la trampa de siempre de este archivo.
+const VOZ_ORDENES_IA = `- LA PUERTA SE ABRE CON UNA COSA CONCRETA, no con un ofrecimiento. Lo que puedes hacer por él ya te lo da la columna del [EL ENCARGO]: dilo nombrando esa cosa. PROHIBIDO el ofrecimiento genérico —\"me pongo a sus órdenes\", \"estoy para ayudarle\", \"cualquier cosa me dice\", \"para ver por dónde le ayudo\", \"quedo a sus órdenes\"—: es lo que escribiría un centro de llamadas, no alguien que de verdad puede mover algo.`;
 const VOZ_DISCULPA_CORTA_IA = `- DISCÚLPATE POR ESCRIBIRLE en la apertura, en pocas palabras y con otra fórmula cada vez. Lo prohibido es anunciar intenciones ("no busco presionarle", "sé que es molesto"): eso es hablar de uno mismo.`;
 const VOZ_ORDENES_CORTA_IA = `- PONTE A SUS ÓRDENES antes de cerrar, en una frase: si necesita información, se la das tú.`;
 
@@ -2229,7 +2250,7 @@ const VOZ_PREVIO_APERTURA_IA = `- DISCÚLPATE POR ESCRIBIRLE, en pocas palabras 
 // presentación. No hace falta tocar ningún pool para ajustar esto.
 export const PROB_VOZ_PREVIO_IA = 0.5;
 
-const VOZ_PREVIO_CIERRE_IA = `- PONTE A SUS ÓRDENES, pero NO al final: lo último que lee tiene que ser lo que le pides. Va antes de la petición, en una frase — si necesita información, se la das tú. El mensaje termina en la petición.`;
+const VOZ_PREVIO_CIERRE_IA = `- LA PUERTA SE ABRE CON UNA COSA CONCRETA, y NO al final: lo último que lee tiene que ser lo que le pides. Lo que puedes hacer por él te lo da la columna del [EL ENCARGO] — va antes de la petición y se dice nombrando esa cosa. PROHIBIDO el ofrecimiento genérico —\"me pongo a sus órdenes\", \"estoy para ayudarle\", \"cualquier cosa me dice\", \"para ver por dónde le ayudo\"—. El mensaje termina en la petición.`;
 
 export const VOZ_GESTOR_IA = `[VOZ] Escribes como el gestor que va a tocarle la puerta y que va a volver a tratar con esta persona: profesional y cercano a la vez. No como un banco anónimo, no como un abogado, y tampoco como un conocido de la calle.
 - EXPLICA EL MECANISMO, no solo el hecho. La frase que persuade es la que encadena lo que se hace con lo que produce, no la que enuncia el dato y lo deja ahí. El qué gana el cliente te lo dan los puntos del ENCARGO: desarrolla ésos y ninguno más.
@@ -2245,6 +2266,9 @@ export const VOZ_GESTOR_IA = `[VOZ] Escribes como el gestor que va a tocarle la 
 - UNA SOLA COSA PEDIDA, y que se pueda contestar. Una hora, un día, un "hoy no puedo" son respuestas válidas y te sirven: lo que no sirve es que no conteste. Lo que no cabe es apilar la cifra, la hora, el medio y la urgencia — eso es un interrogatorio, y a un interrogatorio no se responde. Cerrar pidiéndole que te confirme NO es una segunda petición: es la misma, dicha con cortesía, y así la escribe el gestor.
 ${VOZ_DISCULPA_IA}
 ${VOZ_ORDENES_IA}
+- DA POR HECHO QUE YA LO APRETARON. Antes que tú pasó alguien que le exigió, lo asustó o lo dejó enojado, y este mensaje llega encima de aquél. Tú no vienes a añadir presión: vienes a que se pueda resolver. En la práctica eso es RESTAR, no endulzar — fuera la cuenta de semanas, fuera lo que se le acumula, fuera el tono de requerimiento. Lo que queda es un dato, algo que tú puedes hacer, y una pregunta fácil.
+- Y NO SE DICE CON ADORNOS. Nada de compadecerlo, de suavizar con relleno amable ni de pedir perdón por cobrar. La cordialidad está en lo que NO le echas encima, no en las palabras dulces que le pones delante.
+- QUE PUEDA DECIR QUE NO. Negarse hoy tiene que ser una respuesta que se pueda dar sin quedar mal contigo: también te sirve, y así se lo haces sentir. Un mensaje al que solo cabe contestar que sí es un mensaje al que no se contesta.
 - PRUEBA FINAL: ¿podría haberlo escrito la persona concreta que va a tocarle la puerta y volver a verlo? Si suena a plantilla de centro de llamadas, no es tu voz. Si suena a cuate, tampoco. Y si al leerlo el cliente siente que le están cobrando en vez de que lo están buscando, sobra algo.`;
 
 // En 2 o 3 líneas el bloque completo no cabe y se vuelve una directiva más
@@ -3495,8 +3519,18 @@ export function construirSystemPromptV2IA(ctx){
   // Lo que cambió es que la lista de la que se toma ese primero ya viene
   // SORTEADA y con memoria, no en un orden de preferencia fijo. Ver la
   // nota larga en obtenerArgumentosIA.
+  // ── EL ARGUMENTO NO PUEDE CONTRADECIR A LAS CONSECUENCIAS (v365) ──
+  // Medido sobre la v364: el moratorio llegaba al 95% de los prompts de
+  // seguimiento por esta única línea. Desde que [CONSECUENCIAS
+  // PERMITIDAS] prohíbe nombrarlo en las etapas de todos los días, un
+  // argumento que lo nombra es una orden concreta contra una prohibición
+  // abstracta — y la concreta gana siempre. No basta con prohibirlo
+  // arriba: hay que quitar la fuente, igual que con RX_CEDE_CANTIDAD_IA.
+  const _advierte = etapaObj.v==='ultima' || etapaObj.v==='notificacion' || etapaObj.v==='legal';
   const argsCrudos = esCorto ? []
-    : obtenerArgumentosIA(null, perfilPago, solucionObj.v, true, palancasGastadas).slice(0, 1);
+    : obtenerArgumentosIA(null, perfilPago, solucionObj.v, true, palancasGastadas)
+        .filter(a => _advierte || !/moratori|bur[óo] de cr[ée]dito|acci[óo]n(es)? legal/i.test(String(a && a.txt || a)))
+        .slice(0, 1);
   // ── CUATRO ARGUMENTOS EN QUINCE PALABRAS (v318) ───────────────────
   // Medido sobre el prompt real de la ficha, que va SIEMPRE en banda
   // corta desde que BANDA_MAX_CHAT_IA es 'corto'. Al mensaje se le
@@ -3805,7 +3839,23 @@ ${primerContacto
   ? (notaDiceSilencio
      ? '- El número de cliente entre paréntesis, una sola vez, en la apertura: ya le escribiste antes y no ha contestado, así que no puedes dar por hecho que haya abierto ninguno ni que sepa de qué cuenta le hablas. Lo que NO va es el envoltorio de quien llega por primera vez.'
      : hayTratoPrevio
-     ? '- El número de cliente entre paréntesis, una sola vez, en la apertura: no consta que haya recibido antes un mensaje tuyo, así que tiene que poder identificar de qué cuenta le hablas. Lo que NO va es el envoltorio de quien llega por primera vez.'
+     // ── LOS DOS BLOQUES DECÍAN COSAS DISTINTAS DEL MISMO HECHO (v365) ─
+     // Medido sobre 400 prompts de seguimiento: en el 50% la [LEY] decía
+     // "no consta que haya recibido antes un mensaje tuyo" y la [VOZ], en
+     // el mismo prompt, "a este cliente ya le has escrito antes". Son dos
+     // cosas distintas mal fundidas: `primerContacto` es un HECHO (si la
+     // memoria tiene turnos) y `hayTratoPrevio` es una decisión de VOZ
+     // que además se sortea. Mientras la justificación estuvo escrita
+     // aquí, la [LEY] afirmaba un hecho que la [VOZ] negaba dos párrafos
+     // después — y es la trampa que este archivo repite: dos órdenes
+     // obligatorias sobre el mismo renglón y nada que diga cuál manda.
+     //
+     // La regla se queda; la justificación se va. El número entra porque
+     // el cliente tiene que poder identificar su crédito, que es cierto
+     // siempre, y no porque sea la primera vez, que no lo decide esta
+     // rama. Y sale del sitio de honor: veinte dígitos abriendo el
+     // mensaje es lo que lo delata como máquina antes de la primera coma.
+     ? '- El número de cliente entre paréntesis, una sola vez, para que pueda identificar de qué crédito le hablas. NO abre el mensaje ni va pegado al saludo: cae dentro de la frase de la identificación o en la del motivo, donde estorba menos. Lo que NO va es el envoltorio de quien llega por primera vez.'
      : '- El número de cliente entre paréntesis, una sola vez, en la apertura: es la primera vez que le escribes y tiene que poder identificar de qué cuenta le hablas.')
   : '- El número de cliente NO se escribe en este mensaje. Esta persona ya ha recibido mensajes tuyos y sabe de qué cuenta se trata; repetírselo cada vez es lo que hace que parezcan generados.'}${esCorto ? '\n- Una frase para decir quién eres, y de ahí directo a lo que le vienes a decir.' : ''}`;
 
@@ -3827,7 +3877,7 @@ ${primerContacto
     // usaba, pero nada obligaba a usarlo: salían mensajes hablando de
     // "saldo pendiente" en abstracto con la cifra capturada sin aparecer,
     // y el trabajo de leerla del PAX se perdía en silencio.
-    ? '- Los montos de [DATOS_CLIENTE] se copian carácter por carácter: no los recalcules, no los redondees, no les cambies el formato. Preséntalos como lo que muestra tu registro, nunca como cifra absoluta e indiscutible.\n- Si [DATOS_CLIENTE] trae monto_en_atraso, ESCRÍBELO en el mensaje, tal cual viene. No basta con aludir al adeudo en abstracto, sin decir de cuánto: esa cifra la leyó el gestor del PAX para que el cliente la vea, y un mensaje de cobranza sin cantidad no le dice cuánto tiene que reunir.\n- LA CIFRA ES INFORMACIÓN, NO ES LA PETICIÓN. Va en su propia frase, como un dato de tu registro que le estás pasando —de cuánto es el atraso que trae hoy—, y esa frase termina ahí. PROHIBIDO pegarla a lo que le pides y PROHIBIDO convertirla en la pregunta: nada de "¿su pago de <cifra> ya quedó?", "¿va a cubrir los <cifra>?" ni "¿me deposita <cifra>?". Primero le informas cuánto trae, y después, aparte, le pides lo que le ibas a pedir.\n- Y NUNCA le pongas cifra a lo que él va a dar. Tú informas el atraso; la cantidad que abone la decide él.'
+    ? '- Los montos de [DATOS_CLIENTE] se copian carácter por carácter: no los recalcules, no los redondees, no les cambies el formato. Preséntalos como lo que muestra tu registro, nunca como cifra absoluta e indiscutible.\n- Si [DATOS_CLIENTE] trae monto_en_atraso, ESCRÍBELO en el mensaje, tal cual viene. No basta con aludir al adeudo en abstracto, sin decir de cuánto: esa cifra la leyó el gestor del PAX para que el cliente la vea, y un mensaje de cobranza sin cantidad no le dice cuánto tiene que reunir.\n- LA CIFRA ES INFORMACIÓN, NO ES LA PETICIÓN. Va en su propia frase, como un dato de tu registro que le estás pasando —de cuánto es el atraso que trae hoy—, y esa frase termina ahí. PROHIBIDO pegarla a lo que le pides y PROHIBIDO convertirla en la pregunta: nada de "¿su pago de <cifra> ya quedó?", "¿va a cubrir los <cifra>?" ni "¿me deposita <cifra>?". Primero le informas cuánto trae, y después, aparte, le pides lo que le ibas a pedir.\n- Y NUNCA le pongas cifra a lo que él va a dar. Tú informas el atraso; la cantidad que abone la decide él.\n- LA COLUMNA SE DICE EN UN SOLO SENTIDO. Nombra la cosa concreta que puedes hacer por él; PROHIBIDO anunciar que ayudas (\"estoy para ayudarle\", \"para ver por dónde le ayudo\", \"me pongo a sus órdenes\", \"cualquier cosa me dice\"). Y PROHIBIDO decir lo que le pasará si no abona, o poner plazo, condición o consecuencia a lo que le ofreces: eso convierte una puerta abierta en una amenaza.\n- LA SALIDA NUNCA LLEVA CIFRA INVENTADA. Si hay una oferta autorizada, su importe es el del bloque [OFERTA AUTORIZADA POR PAX] y ninguno más. Sin ese bloque, la salida se menciona como posibilidad que TÚ revisas: nunca inventes descuento, porcentaje, plazo ni número de exhibiciones.'
     : '- PROHIBIDA cualquier cifra monetaria: monto de atraso, saldo, total, cuota semanal. No la recibiste y no se deduce de otros datos. Ancla lo concreto en su día de pago.';
 
   // ── LA FIRMA ES DEL DOCUMENTO, NO DEL CHAT ────────────────────────
@@ -3954,10 +4004,23 @@ ${leyFirma}
   const bloqueBeneficios = !beneficios.length ? ''
     : `Y esto es lo que el cliente GANA, que es de donde sale la fuerza del mensaje. Desarrolla ${beneficios.length===1?'este punto':'estos '+(beneficios.length===2?'dos':'tres')+' puntos'} con sus propias palabras — NO son una lista que enumerar ni frases que copiar:\n${beneficios.map(b=>'· '+b.txt).join('\n')}\n\nNo menciones ningún beneficio que no esté en esta lista, y no conviertas ninguno en advertencia: aquí se dice qué gana, nunca qué pierde.`;
 
+  // ── LA COLUMNA VA ANTES QUE PALANCAS Y BENEFICIOS (v365) ──────────
+  // No es una palanca mas: es la finalidad de todos los mensajes. Va
+  // arriba porque lo que se lee primero en el ENCARGO es lo que el
+  // modelo trata como eje, y las palancas y beneficios se leen como
+  // material de apoyo — que es exactamente lo que son.
+  const _inter = obtenerIntercambioIA({
+    gastados: Array.isArray(ctx.intercambioGastado) ? ctx.intercambioGastado : [],
+    cifraFijada: hayPropuesta || hayOferta,
+    esDocumento
+  });
+  const bloqueIntercambio = _inter.txt;
+
   const ENCARGO = [
     `[EL ENCARGO] Esto es lo que vas a escribir. Es UNA instrucción, no una lista: léela entera antes de teclear la primera palabra.`,
     `Le escribes a la persona de [DATOS_CLIENTE].${quien} Tu tono es este: ${tonoObj.instr}${anguloFrase ? ' Y para persuadirlo te apoyas sobre todo en ' + anguloFrase : ''}`,
     `${recorrido} ${cierre}`,
+    bloqueIntercambio,
     bloquePalancas,
     bloqueBeneficios,
   ].filter(Boolean).join('\n\n');
@@ -5168,6 +5231,95 @@ export function obtenerBeneficiosIA(cuantos, gastados, datos){
 // Y NINGUNA PIDE CIFRA: la cifra la pone el PAX, no el chat. Las doce
 // nuevas están escritas con verbos que el filtro CEDE reconoce, para
 // que salgan de la bolsa solas cuando hay un monto autorizado encima.
+// ── EL INTERCAMBIO — LA COLUMNA DE TODO MENSAJE (v365) ──────────────
+// Instruccion de Angel, de su mentor: "si el gestor anterior es el golpe,
+// tu se el que soba". Y la segunda mitad, que es la que faltaba: puedo
+// ayudarle, PERO necesito algo de su parte — un abono para poder
+// sostenerle la cuenta o moverle una oferta.
+//
+// POR QUE NO ES UNA FRASE. Angel manda cientos de mensajes al dia. Una
+// frase escrita aqui sale copiada caracter por caracter en los cientos:
+// es lo que ya paso con la petición de cierre "para ver por donde le
+// ayudas", que aparecio literal en el mensaje del cliente. Por eso el
+// intercambio entra en formato telegrafico y en TRES EJES que se sortean
+// por separado — que puedes, que necesitas, y en que orden caen.
+//
+// LA LINEA QUE NO SE CRUZA. Se dice lo que TU PUEDES HACER con un abono.
+// Nunca lo que le va a pasar si no lo hace. Es el mismo hecho y son dos
+// mensajes opuestos: "si no abona su cuenta escala" es el golpe; "con un
+// abono se la sigo atendiendo yo" es la soba. Las consecuencias son
+// materia de [CONSECUENCIAS PERMITIDAS], lista cerrada por ley, y no se
+// cuelan por aqui.
+export const INTERCAMBIO_PUEDO_IA = [
+  'que la cuenta la sigas atendiendo tu y no se mueva a otra instancia',
+  'mover la revision de una salida para su caso',
+  'presentar su caso con algo a favor y no en seco',
+  'que llegue al corte con movimiento hecho',
+  'responder por el cuando le pregunten por esta cuenta',
+  'mantenerle viva la posibilidad de una oferta',
+  'seguir siendo tu quien le ve la cuenta, y no un cobro distinto',
+  'gestionarle personalmente lo que salga, en vez de que se resuelva sin el'
+];
+
+export const INTERCAMBIO_PIDO_IA = [
+  'el abono que traiga, no el completo',
+  'que sea hoy, porque es lo que alcanza el corte',
+  'que haya movimiento; cuanto es lo de menos',
+  'la cantidad la decide el',
+  'con algo registrado ya tienes con que'
+];
+
+export const INTERCAMBIO_FORMA_IA = [
+  'lo que puedes y lo que necesitas, en ese orden y pegados',
+  'al reves: primero lo que necesitas de el, y detras para que te sirve',
+  'los dos fundidos en una sola frase',
+  'lo que puedes, antes de la cifra; lo que necesitas, junto a la peticion',
+  'lo que puedes dicho de pasada, sin subrayarlo'
+];
+
+/**
+ * Arma la columna del mensaje: puedo / necesito, con angulo rotatorio.
+ *
+ * `gastados` recibe lo ya usado con ESTE cliente para que dos mensajes
+ * seguidos no se apoyen en la misma capacidad. Se devuelve `usado` para
+ * que quien llama lo guarde.
+ */
+// Memoria corta de módulo: evita que dos mensajes SEGUIDOS se apoyen en
+// la misma capacidad. Angel genera tres o cuatro para elegir uno, y ahí
+// es donde una repetición se nota — no entre clientes distintos, que ya
+// los separa el sorteo. No necesita almacenamiento ni tocar al llamador.
+let _ultimoIntercambioIA = null;
+
+export function obtenerIntercambioIA({ gastados = [], cifraFijada = false, esDocumento = false } = {}){
+  const usados = new Set(gastados || []);
+  if(_ultimoIntercambioIA) usados.add(_ultimoIntercambioIA);
+  const libres = INTERCAMBIO_PUEDO_IA.filter(t => !usados.has(t));
+  const pool   = libres.length ? libres : INTERCAMBIO_PUEDO_IA;
+  const puedo  = pool[Math.floor(Math.random()*pool.length)];
+  // Con cifra fijada (pago sugerido capturado) la peticion ya lleva
+  // cantidad: un angulo que se la devuelva al cliente la contradice.
+  // Misma regla que RX_CEDE_CANTIDAD_IA en palancas y beneficios.
+  const pidoPool = cifraFijada
+    ? INTERCAMBIO_PIDO_IA.filter(t => !/decide el|no el completo|lo de menos/.test(t))
+    : INTERCAMBIO_PIDO_IA;
+  const pido  = (pidoPool.length ? pidoPool : INTERCAMBIO_PIDO_IA)[Math.floor(Math.random()*(pidoPool.length||INTERCAMBIO_PIDO_IA.length))];
+  const forma = INTERCAMBIO_FORMA_IA[Math.floor(Math.random()*INTERCAMBIO_FORMA_IA.length)];
+  const txt = [
+    'Esta es la COLUMNA del mensaje: puedes ayudarle, y para poder hacerlo necesitas algo de su parte. No es un remate ni una linea suelta — es la razon por la que le escribes hoy.',
+    `\u00b7 Lo que puedes \u2014 ${puedo}.`,
+    `\u00b7 Lo que necesitas \u2014 ${pido}.`,
+    `\u00b7 Colocacion \u2014 ${forma}.`,
+  ].join('\n');
+  // ── LAS REGLAS FIJAS DE LA COLUMNA VIVEN EN LA [LEY] (v365) ────────
+  // Estaban aquí y `auditar-prompts` las cazó bien: son texto idéntico
+  // en el 100% de los prompts, y el ENCARGO es la sección que rota. Una
+  // prohibición que no cambia nunca pertenece a la [LEY], que es la
+  // única escrita como prohibiciones — si se queda aquí, compite con
+  // los tres puntos que sí varían y le roba peso al que manda.
+  if(!esDocumento) _ultimoIntercambioIA = puedo;
+  return { txt: esDocumento ? '' : txt, usado: puedo };
+}
+
 export const PETICIONES_IA = [
   // ── Logística (8) ──────────────────────────────────────
   'Pide una hora aproximada a la que lo encuentras hoy en su domicilio.',
@@ -5183,14 +5335,14 @@ export const PETICIONES_IA = [
   'Preg\u00fantale si puede abonar hoy algo a su cuenta y, si s\u00ed, a qu\u00e9 hora pasas. Sin pedirle cifra.',
   'Pide que te confirme si hoy le ser\u00eda posible abonar; con eso organizas por d\u00f3nde pasar. Nada de cantidades.',
   'Preg\u00fantale si hoy puede abonar, y d\u00e9jale claro que si hoy no le es posible tambi\u00e9n quieres saberlo.',
-  'Preg\u00fantale si hoy est\u00e1 en su capacidad de hacer un abono, y que te lo comente para que t\u00fa puedas apoyarle con su cuenta desde tu lado. Un s\u00ed o un no te basta; sin cantidades.',
-  'P\u00eddele que te comente si hoy tendr\u00eda manera de abonar, presentado como lo que te permite atender t\u00fa mismo su cuenta esta semana. Sin pedirle cifra.',
+  'Preg\u00fantale si hoy est\u00e1 en su capacidad de hacer un abono. Un s\u00ed o un no te basta; sin cantidades.',
+  'P\u00eddele que te comente si hoy tendr\u00eda manera de abonar. Sin pedirle cifra.',
   'Preg\u00fantale si dentro de sus posibilidades cabe un abono hoy, ofreci\u00e9ndote a acomodarte t\u00fa a lo que ella pueda. Nada de cifras.',
-  'Preg\u00fantale si est\u00e1 en su capacidad de abonar hoy, y que si la respuesta es no tambi\u00e9n te lo diga, para ver por d\u00f3nde le ayudas. Sin cantidades.',
+  'Preg\u00fantale si hoy le ser\u00eda posible abonar, dejando claro que un no tambi\u00e9n es respuesta y tambi\u00e9n te sirve. Sin cantidades.',
   'Preg\u00fantale si hoy puede abonar aunque sea una parte, y ofr\u00e9cele que del registro te encargas t\u00fa el mismo d\u00eda. Sin decirle cu\u00e1nto.',
-  'P\u00eddele que te avise si hoy le ser\u00eda posible un abono, dejando claro que est\u00e1s para ayudarle a darle salida y no nada m\u00e1s para cobrarle. Sin cifras.',
-  'Preg\u00fantale si hoy le alcanza para un abono, y que con el movimiento hecho la cuenta la sigues atendiendo t\u00fa, sin que tenga que escalar a otra instancia. Una sola menci\u00f3n, sin dramatizar y sin cifras.',
-  'P\u00eddele que te comente si hoy le ser\u00eda posible un abono, y h\u00e1zle ver que con eso puedes sostenerla t\u00fa sin que su cuenta pase a otro departamento. Dicho una vez, sin amenaza, sin plazo y sin cantidades.'
+  'P\u00eddele que te avise si hoy le ser\u00eda posible un abono. Sin cifras.',
+  'Preg\u00fantale si hoy le alcanza para un abono. Sin cifras y sin pedirle nada m\u00e1s.',
+  'P\u00eddele que te comente si hoy le ser\u00eda posible un abono. Sin plazo y sin cantidades.'
 ];
 
 // Cuando la situación no permite exigir el pago —porque no consta el
