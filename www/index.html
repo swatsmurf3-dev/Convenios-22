@@ -10163,6 +10163,7 @@ function _ajCamposZonas(v){
   return [
     {tipo:'nota', texto:'Define las zonas disponibles al registrar o editar clientes. Borrar una zona no borra clientes: los que ya la tenían la conservan.'},
     ...extra,
+    ..._ajCamposGrupos(),
     {tipo:'texto', clave:'nuevaZona', etiqueta:'Nueva zona', valor:(v&&v.nuevaZona)||'',
      pista:'Ej: Zona Norte, Colonia Centro…'},
     {tipo:'boton', clave:'zonaAgregar', texto:'Agregar zona', estilo:'primario'},
@@ -10172,6 +10173,150 @@ function _ajCamposZonas(v){
      vacio:'Aún no hay zonas. Escribe un nombre arriba y toca Agregar.',
      opciones: ZONAS.map(z=>({v:z, l:z}))}
   ];
+}
+
+/**
+ * AGRUPAR ZONAS — la parte del panel.
+ *
+ * NADA SE ESCRIBE HASTA QUE SE TOCA APLICAR, y la propuesta completa
+ * está a la vista antes: cuántas zonas quedan, cuántos clientes se
+ * mueven, y qué colonia cae en qué grupo. Enterarse después de que la
+ * cartera cambió de nombres es justo lo que hace desconfiar de un botón.
+ *
+ * LA CORRECCIÓN ES QUITAR CHIPS. Cada grupo enseña las colonias que
+ * absorbe; tocar la ✕ de una la saca y recalcula el resto. Es el mismo
+ * gesto que ya se usa para borrar una zona del catálogo, y la exclusión
+ * se guarda: si el gestor dijo que dos colonias no van juntas, no tiene
+ * que volver a decirlo en la siguiente importación.
+ */
+function _ajCamposGrupos(){
+  const st = window._grpEstado ? window._grpEstado() : null;
+  if(!st) return [];
+  const campos = [];
+  const p = st.propuesta;
+
+  if(!p){
+    // Cuántos clientes traen punto. Sin eso no hay nada que agrupar, y
+    // decirlo es más útil que un botón que no hace nada al tocarlo.
+    let conPunto = 0;
+    for(const c of getList()) if(c.domLat != null && c.domLng != null && !(c.domLat === 0 && c.domLng === 0)) conPunto++;
+    if(conPunto >= 10){
+      campos.push({tipo:'nota', texto:
+        'El respaldo del banco trae la colonia tal como se dio de alta el crédito, y salen muchas zonas de pocos clientes. ' +
+        conPunto + ' de tus clientes traen coordenada medida: con ellas se pueden juntar las colonias vecinas en zonas de trabajo.'});
+      campos.push({tipo:'boton', clave:'grpCalcular', estilo:'secundario',
+        texto:'Proponer agrupamiento por cercanía'});
+    }
+    if(st.recibo) campos.push(..._ajCamposGrupoRecibo(st.recibo));
+    return campos;
+  }
+
+  campos.push({tipo:'nota', texto:'Propuesta calculada sobre ' + p.cartera + ' cliente(s). Todavía no se ha escrito nada.'});
+  campos.push({tipo:'dato', etiqueta:'Zonas ahora', valor:String(p.zonasAntes)});
+  campos.push({tipo:'dato', etiqueta:'Zonas después', valor:String(p.zonasDespues)});
+  campos.push({tipo:'dato', etiqueta:'Clientes que cambian de zona', valor:String((p.cambios||[]).length)});
+
+  // ── EL DESGLOSE VA EN TEXTO, LA CORRECCIÓN EN UNA SOLA FILA ────
+  // Una fila de chips por grupo obligaba a construir la clave del campo
+  // con el nombre de la colonia, y un nombre con apóstrofo —o dos
+  // colonias que normalizan igual— dejaba dos campos con la misma clave.
+  // El desglose se lee igual de bien en texto, y para sacar una colonia
+  // basta una sola fila con todas las absorbidas.
+  const absorbidas = [];
+  for(const g of (p.grupos || [])){
+    if(!g.absorbe.length){ continue; }
+    campos.push({tipo:'nota', texto:
+      g.nombre + ' — ' + g.n + ' cliente(s), ' + g.radio + ' m de radio. ' +
+      'Se le juntan: ' + g.absorbe.join(', ') + '.'});
+    for(const z of g.absorbe) absorbidas.push(z);
+  }
+  if(absorbidas.length){
+    campos.push({tipo:'chips', clave:'grpAbsorbidas', borrable:true, claveBorrar:'grpSacar',
+      etiqueta:'Toca la ✕ de la que no encaje: se queda sola y se recalcula el resto',
+      opciones: absorbidas.map(z => ({v:z, l:z}))});
+  }
+
+  const solas = (p.grupos || []).filter(g => !g.absorbe.length).map(g => g.nombre);
+  if(solas.length){
+    campos.push({tipo:'nota', texto:'Se quedan solas: ' + solas.join(', ') + '.'});
+  }
+  if((p.sinCoordenada || []).length){
+    campos.push({tipo:'nota', texto:
+      'Sin ninguna coordenada, así que no se pueden ubicar: ' +
+      p.sinCoordenada.map(f => f.zona + ' (' + f.n + ')').join(', ') +
+      '. Se quedan como están — no se inventa dónde caen.'});
+  }
+  if((st.excluidas || []).length){
+    campos.push({tipo:'nota', texto:
+      'Sacaste ' + st.excluidas.length + ' colonia(s) a mano: ' + st.excluidas.join(', ') +
+      '. Se quedan solas y no reciben a nadie, también en las próximas propuestas.'});
+    campos.push({tipo:'boton', clave:'grpOlvidar', estilo:'secundario',
+      texto:'Olvidar mis exclusiones y recalcular'});
+  }
+
+  if((p.cambios || []).length){
+    campos.push({tipo:'boton', clave:'grpAplicar', estilo:'primario',
+      texto:'Aplicar: mover ' + p.cambios.length + ' cliente(s)',
+      confirmar:'¿Cambiar de zona a ' + p.cambios.length + ' cliente(s)? Solo se toca el campo de zona — ' +
+        'nombre, teléfono, domicilio, notas, pagos y convenios NO se tocan. ' +
+        'El catálogo se ajusta a las ' + p.zonasDespues + ' zonas resultantes. Se puede deshacer.'});
+  }else{
+    campos.push({tipo:'nota', texto:'No hay nada que mover: cada colonia ya está en su sitio.'});
+  }
+  campos.push({tipo:'boton', clave:'grpCerrar', texto:'Cancelar', estilo:'secundario'});
+  if(st.recibo) campos.push(..._ajCamposGrupoRecibo(st.recibo));
+  return campos;
+}
+
+function _ajCamposGrupoRecibo(recibo){
+  const n = (recibo.cambios || []).length;
+  return [
+    {tipo:'nota', texto:'Último reagrupamiento: ' + n + ' cliente(s) movido(s)' +
+      (recibo.aMedias ? ' — quedó a medias.' : '.')},
+    {tipo:'boton', clave:'grpDeshacer', estilo:'peligro',
+      texto:'Deshacer el reagrupamiento (' + n + ')',
+      confirmar:'¿Devolver a esos ' + n + ' cliente(s) a la colonia que traían? Esto SÍ escribe a Firebase.'},
+  ];
+}
+
+function _ajGrupoCalcular(){
+  if(!window._grpCalcular){ _ajDecir('El módulo de agrupar no cargó.','error'); return; }
+  try{
+    const p = window._grpCalcular();
+    _ajDecir(p.zonasAntes + ' zonas quedarían en ' + p.zonasDespues + '. Revísalo antes de aplicar.','ok');
+  }catch(err){
+    console.error('[ConvAU grupos]', err);
+    _ajDecir('No se pudo calcular: ' + String((err && err.message) || 'error'),'error');
+  }
+  _ajActualizarPanel(null);
+}
+
+function _ajGrupoSacar(zona){
+  if(!window._grpExcluir) return;
+  window._grpExcluir(zona);
+  _ajDecir('"' + zona + '" se queda sola. Recalculado.','ok');
+  _ajActualizarPanel(null);
+}
+
+function _ajGrupoOlvidar(){
+  if(!window._grpOlvidarExclusiones) return;
+  window._grpOlvidarExclusiones();
+  _ajDecir('Exclusiones olvidadas. Propuesta recalculada desde cero.','ok');
+  _ajActualizarPanel(null);
+}
+
+async function _ajGrupoAplicar(){
+  _ajDecir('Reagrupando…','aviso');
+  const r = await window._grpAplicar();
+  _ajDecir(r.mensaje, r.ok ? 'ok' : 'error');
+  _ajActualizarPanel(null);
+}
+
+async function _ajGrupoDeshacer(){
+  _ajDecir('Deshaciendo…','aviso');
+  const r = await window._grpDeshacer();
+  _ajDecir(r.mensaje, r.ok ? 'ok' : 'error');
+  _ajActualizarPanel(null);
 }
 
 function _ajCamposPlantillas(v){
@@ -11328,6 +11473,16 @@ function _ajAccion(clave, valor, v){
     case 'zonasRecuperar':     _ajZonasRecuperar(v); return;
     case 'zonasDeduplicar':   _ajZonasDeduplicar(v); return;
     case 'zonaBorrar':         _ajZonaBorrar(valor, v); return;
+    case 'grpCalcular':        _ajGrupoCalcular(); return;
+    case 'grpSacar':           _ajGrupoSacar(valor); return;
+    case 'grpOlvidar':         _ajGrupoOlvidar(); return;
+    case 'grpAplicar':         _ajGrupoAplicar(); return;
+    case 'grpDeshacer':        _ajGrupoDeshacer(); return;
+    case 'grpCerrar':
+      if(window._grpCerrar) window._grpCerrar();
+      _ajDecir('','');
+      _ajActualizarPanel(null);
+      return;
     case 'plantillasGuardar':  _ajPlantillasGuardar(v); return;
     case 'plantillaRestaurar': {
       // `valor` trae la clave del campo cuyo botón se tocó. Se repinta

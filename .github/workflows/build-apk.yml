@@ -2131,6 +2131,24 @@ jobs:
           # o una escritura que sale del sitio que le toca.
           node herramientas/humo-importador-mic.mjs /tmp/pruebas-mic
 
+      # Paso propio, no fundido con el anterior: agrupar zonas reescribe
+      # el campo `zona` de decenas de clientes de una vez. Si algo se
+      # rompe ahi, el log tiene que decir ESO y no "fallo el importador".
+      #
+      # El espejo corre con una cartera sintetica que reproduce la forma
+      # real —colonias grandes, cola larga de colonias de un cliente, una
+      # poblacion a 37 km y clientes sin coordenada— y comprueba lo que
+      # el agrupador puede romper sin dar error: perder un cliente al
+      # fundir, pasarse del diametro, inventar un nombre, mover a quien
+      # no tocaba, o dar dos propuestas distintas para la misma cartera.
+      - name: Validar el agrupador de zonas
+        run: |
+          node herramientas/espejo-agrupar-zonas.mjs
+          # Y la clave de cada campo del panel, literal: una construida
+          # con el nombre de una colonia revienta con un apostrofo y deja
+          # dos campos con la misma clave, sin dar error.
+          node herramientas/claves-de-campo.mjs
+
       - name: Compilar
         run: |
           chmod +x android/gradlew
