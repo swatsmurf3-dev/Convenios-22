@@ -35,7 +35,7 @@
 // ─────────────────────────────────────────────────────────────────
 // Site settings → Environment variables. Un par por gestor:
 //
-//   CMB_ANGEL_PHONE    5218341600611     (tal como lo devolvió el bot)
+//   CMB_ANGEL_PHONE    (el número tal como lo devolvió el bot)
 //   CMB_ANGEL_KEY      (la apikey que mandó el bot por WhatsApp)
 //   CMB_GARCIA_PHONE   …   CMB_GARCIA_KEY    …
 //   CMB_ROMERO_PHONE   …   CMB_ROMERO_KEY    …
@@ -64,9 +64,21 @@
 // solo con el tuyo y añadir a los demás después SIN tocar código ni
 // volver a desplegar la función.
 //
-// EL TELÉFONO VA TAL CUAL LO DIO EL BOT, con el 1 después del 52
-// (5218341600611). No "corregirlo" a formato normal: la apikey está
+// EL TELÉFONO VA TAL CUAL LO DIO EL BOT, con el 1 después del 52 y sin
+// espacios ni guiones. No "corregirlo" a formato normal: la apikey está
 // atada a esa cadena exacta y con otra el envío falla.
+//
+// AQUÍ NO SE ESCRIBE NINGÚN NÚMERO DE EJEMPLO, y no es por estética. El
+// escáner de secretos de Netlify compara el VALOR de cada variable de
+// entorno contra todo el repo y FALLA LA COMPILACIÓN si lo encuentra —
+// aunque sea dentro de un comentario. Pasó el 9-sep-2026 al montar el
+// sitio nuevo: el número de ejemplo de estas dos líneas tumbó el deploy.
+//
+// Y hay una segunda mina esperando: los validadores de `herramientas/`
+// usan el número de diez dígitos como dato de prueba en veinte sitios.
+// Mientras la variable lleve el formato de trece (con el 521 delante) no
+// casan y no pasa nada. Si algún día se guarda en diez, el deploy vuelve
+// a fallar y el log señalará los validadores, no esta nota.
 //
 // LA APIKEY NUNCA VA EN www/ NI EN EL APK. Todo lo que vive en www/
 // viaja dentro del APK, y un APK es un .zip que cualquiera abre — es

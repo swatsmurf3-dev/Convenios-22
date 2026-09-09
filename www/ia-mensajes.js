@@ -59,17 +59,24 @@ window.campoTexto = campoTexto;
 //   2. NO borres el sitio viejo. Los gestores que aún no hayan
 //      instalado el APK nuevo lo siguen llamando; un sitio pausado por
 //      créditos revive el día 1 del mes, uno borrado no vuelve nunca.
-// SITIO NUEVO desde el 12-ago-2026. El anterior (jade-toffee-d2238c)
-// se quedó sin créditos del plan gratuito a media sesión. NO se borró a
-// propósito: un sitio pausado revive el día 1 del mes, uno borrado no
-// vuelve nunca — y los APK que aún no se han actualizado siguen
-// apuntando ahí. Cuando todos los gestores tengan un APK posterior a
-// esta versión, el viejo se puede dar de baja.
+// SITIO NUEVO desde el 9-sep-2026 (v369). Es el TERCERO: jade-toffee
+// se quedó sin créditos el 12-ago y magenta-chaja el 9-sep, los dos a
+// media sesión. NINGUNO SE BORRA: un sitio pausado por créditos revive
+// el día 1 del mes, uno borrado no vuelve nunca — y los APK que aún no
+// se han actualizado siguen apuntando ahí. Cuando todos los gestores
+// tengan un APK posterior a esta versión, los viejos se dan de baja.
+//
+// QUE ESTO YA VAYA POR EL TERCERO ES EL DATO. Cada mudanza cuesta una
+// compilación, porque esta cadena viaja DENTRO del APK: mientras no se
+// recompile, el teléfono llama al sitio muerto, no obtiene respuesta y
+// cae al motor local SIN AVISAR. Todo parece funcionar y los mensajes
+// salen de la versión vieja. La línea de diagnóstico bajo el mensaje
+// —«servidor» o «teléfono»— es lo único que lo delata.
 //
 // Se exporta para que compromisos.js dispare el aviso inmediato sin
 // repetir el dominio: dos copias del sitio en dos archivos es una que
 // se queda vieja el día que cambie.
-export const SITIO_FUNCIONES = 'https://magenta-chaja-f4a2b0.netlify.app/.netlify/functions';
+export const SITIO_FUNCIONES = 'https://conveniosuva.netlify.app/.netlify/functions';
 
 // Se expone en window en vez de que compromisos.js lo importe.
 //
@@ -841,7 +848,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 9-sep-ZN · v368 · tono cortés: fuera la cláusula de beneficio';
+const BUILD_IA = 'build 9-sep-ZO · v369 · tono cortés + sitio conveniosuva';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
