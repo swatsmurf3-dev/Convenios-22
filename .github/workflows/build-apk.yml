@@ -2149,6 +2149,19 @@ jobs:
           # dos campos con la misma clave, sin dar error.
           node herramientas/claves-de-campo.mjs
 
+      # El tono cortes es la unica parte del motor que no se puede
+      # comprobar leyendo el codigo: hay que sortear y mirar lo que sale.
+      # Vigila las tres clases de fallo de la v368 —la clausula de
+      # beneficio, las afirmaciones que el cliente puede desmentir y la
+      # salida regalada— y ademas que los ejes ROTEN, con semilla propia:
+      # con Math.random suelto no se puede afirmar nada.
+      # Lleva prueba negativa dentro: se le da codigo roto a proposito y
+      # confirma que lo caza. Un validador que nunca se ha visto fallar
+      # no es un validador.
+      - name: Validar el tono cortes del generador
+        run: |
+          node herramientas/espejo-tono-cortes.mjs
+
       - name: Compilar
         run: |
           chmod +x android/gradlew
