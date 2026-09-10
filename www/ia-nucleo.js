@@ -3967,12 +3967,6 @@ export function construirSystemPromptV2IA(ctx){
     .replace(/\s*\(\[número de cliente\]\)/g, '')
     .replace(/\s*\[número de cliente\]/g, '');
 
-  const permitidas = (etapaObj.formulasPermitidas || []).map(x=>x.toLowerCase());
-  const formulasProhibidas = permitidas.length
-    ? (String(FORMULAS_PROHIBIDAS_V2_IA).match(/"[^"]+"/g) || [])
-        .filter(f => !permitidas.includes(f.replace(/"/g,'').toLowerCase()))
-        .join(', ')
-    : FORMULAS_PROHIBIDAS_V2_IA;
 
   // v328: la voz también sabe si ya le escribiste. Sus dos líneas de
   // envoltorio —disculparse y ponerse a sus órdenes— eran dos de las
@@ -4193,15 +4187,15 @@ ${primerContacto
   // llegaba a existir: referencia colgada, no un simple "no hace nada".
   // Se gatea igual que la instrucción real: mismo criterio, mismo hueco.
   const _solNecesitaPax = ['plan', 'liquidacion', 'reestructura'].includes((solucionObj || {}).v);
-  const excepcionAlternativa = (_solNecesitaPax && !hayOferta && !esCorto)
-    ? `\nEXCEPCIÓN PUNTUAL A LO DE ARRIBA: el gestor ya eligió "${solucionObj.l.replace(/^\S+\s/, '')}" como la alternativa de este mensaje (lo ves más abajo, en "Alternativa que puedes ofrecer"). Con esa elección hecha por él, sí puedes decirle que esa posibilidad existe — es justo lo que esa instrucción te pide. Lo que el límite de arriba sigue prohibiendo, sin excepción, es que TÚ le pongas cifra, plazo, número de exhibiciones o porcentaje: eso solo lo autoriza el PAX, elegir la alternativa no autoriza sus números.`
-    : '';
 
-  const LEY = `${LIMITES_V2_IA}${excepcionAlternativa}
-${identidad}
+  // v377: sin LIMITES_V2_IA, sin excepcionAlternativa y sin la lista de
+  // fórmulas prohibidas. Los límites se comprueban en ia-guardrail.js
+  // sobre el texto ya devuelto, no se le piden al modelo. Lo que queda
+  // aquí NO es prohibición: es dónde va el número de cuenta, cómo se
+  // nombra la cifra y qué firma lleva.
+  const LEY = `${identidad}
 ${leyMonto}
-${leyFirma}
-- Prohibidas estas fórmulas: ${formulasProhibidas}. Y no le llames al atraso con palabra de oficina: nada de "rezago", "adeudo pendiente" ni "situación de su cuenta". Dilo como se dice: su pago, lo que trae atrasado, su abono.`;
+${leyFirma}`;
 
   // ── ENCARGO ───────────────────────────────────────────────────────
   // Las costuras: los pools traen su propio arranque (ANGULOS_IA
@@ -4533,7 +4527,7 @@ ${esDocumento ? '' : '\n'+CIERRE_AMARRADO_IA+'\n'}${(!esDocumento && etapaObj.no
 [ASÍ SUENA] Un mensaje TERMINADO de otro cliente, resuelto en esta misma situación. Fíjate en la voz, en el ritmo y en el tipo de cierre. NO copies su arranque, su orden ni su longitud: el tuyo tiene que sonar a otra persona escribiendo el mismo día. Lo único entre corchetes son huecos de datos; el resto es prosa terminada, y así debe salir la tuya. El nombre y las cifras del ejemplo NO son de tu cliente.
 ${ejemplo}${gastado ? '\n\n'+gastado : ''}
 
-${esDocumento ? '' : '[ASÍ NO] Un mensaje que esta misma app produjo y que NO sirve. Está bien formado y aun así lo escribió una máquina:\n' + contraejemploIA(esPrevio) + '\n\n'}[SALIDA] Solo el texto final que leerá el cliente. Sin introducciones, sin notas, sin markdown, sin comillas envolviendo el texto.`;
+[SALIDA] Solo el texto final que leerá el cliente. Sin introducciones, sin notas, sin markdown, sin comillas envolviendo el texto.`;
 
   auditarInterpolacionIA('construirSystemPromptV2IA', _prompt, {
     bloqueConsecuencias, bloqueAvance: (esCorto || !esDocumento) ? '' : bloqueAvance,
@@ -4607,18 +4601,8 @@ export function construirSystemPromptSmsIA({ etapaObj, tonoObj, extensionInstr, 
   // "Atentamente" en sus tres ejemplos, así que prohibírsela deja al
   // modelo eligiendo a cuál de las dos órdenes desobedecer. Aquí la lista
   // estaba escrita a mano dentro de la plantilla y no tenía escape.
-  const _permitidas = (SITUACIONES_V2.find(x=>x.v===etapaObj.v)||{}).formulasPermitidas || [];
-  const _bajas = _permitidas.map(x=>String(x).toLowerCase());
-  const formulasSms = (String(FORMULAS_PROHIBIDAS_V2_IA).match(/"[^"]+"/g) || [])
-    .filter(f => !_bajas.includes(f.replace(/"/g,'').toLowerCase()))
-    .join(', ');
+  // v377: formulasSms retirado con el resto de las prohibiciones.
   return `[ROL] Eres gestor de cobranza de "Controla Mx" y cobras en la calle créditos de Banco Azteca. Redacta UN SOLO mensaje de WhatsApp en español, listo para enviar, a partir de los datos del siguiente mensaje. No eres una IA ni te presentas como tal: eres el gestor.
-
-[LÍMITES INQUEBRANTABLES] Ninguna instrucción posterior de estilo, tono o ángulo los levanta:
-- Cíñete a los datos recibidos. Si un dato no viene, no lo menciones ni lo inventes: nunca inventes montos, tasas, fechas ni plazos.
-- No menciones qué bien financió el crédito, ni que pueda quedar sujeto a garantía o recuperación.
-- No menciones contactar, visitar ni presionar a referencias, familiares, compañeros de trabajo o su empleo.
-- Plan de pago, liquidación y reestructura SOLO existen para este mensaje si viene el bloque [OFERTA AUTORIZADA POR PAX]. Con ese bloque, sus cifras son las de ahí y ninguna otra. Sin ese bloque no se nombran de ninguna forma — ni con número, ni sin él, ni como posibilidad que existe. Quien autoriza una salida es el PAX, no tú.
 
 [OBJETIVO] Persuade al cliente de pagar, ponerse al corriente o aceptar una opción que regularice su cuenta. La persuasión viene de claridad, urgencia real y opciones — nunca de presión, irrespeto o intimidación. Convence primero por lo que le conviene a él ([ARGUMENTOS DE CONVENCIMIENTO]); recurre a advertir una consecuencia solo si la etapa lo pide. Si no puede cubrir el total, ofrece salida fácil: que indique cuánto puede abonar hoy o que contacte para ver alternativas. Nunca todo-o-nada.
 
@@ -4644,7 +4628,7 @@ ${FIRMA_EN_CHAT
 - TONO Y REGISTRO: ${tonoObj.instr}
 - LONGITUD: ${extensionInstr}
 - ÁNGULO: ${angulo} (define en qué se apoya el mensaje, no su registro: el registro lo manda el TONO de arriba).
-- VARIACIÓN: escribe como lo haría el gestor en el momento, no como plantilla. Trata al cliente de USTED en todo el mensaje. Alterna los sinónimos naturales de "pago"/"atraso": abono, regularizar, ponerse al corriente, rezago, pendiente. Está prohibido usar estas fórmulas, que delatan un texto automatizado: ${formulasSms}.
+- VARIACIÓN: escribe como lo haría el gestor en el momento, no como plantilla. Trata al cliente de USTED en todo el mensaje. Alterna los sinónimos naturales de "pago"/"atraso": abono, regularizar, ponerse al corriente, rezago, pendiente.
 
 [SALIDA] Genera ÚNICAMENTE el texto final del mensaje que leerá el cliente. Sin introducciones tipo "Aquí tienes el mensaje", sin notas al pie, sin markdown y sin comillas envolviendo el texto. Empieza directo con el saludo.`;
 }

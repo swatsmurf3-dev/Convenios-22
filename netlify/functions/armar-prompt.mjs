@@ -407,7 +407,16 @@ export function armarDirecto(entrada) {
 
   const esc = ESCENAS_DIR2.find(x => x.v === o.escena) || ESCENAS_DIR2[0];
   const res = RESULTADOS_DIR2.find(x => x.v === o.resultado) || RESULTADOS_DIR2[0];
-  const pres = PRESIONES_V2.find(x => x.v === o.presion) || PRESIONES_V2[1];
+  // v377 · EL CHIP DE PRESIÓN ESTABA MUERTO EN ESTE CAMINO.
+  // ia-directos.js lo manda como `tono` (su línea 1118: `tono:V2D.presion`),
+  // igual que armarCobranza, que ya lo traduce en su línea 138. Aquí se
+  // leía `o.presion`, que el teléfono nunca envía: caía siempre en el
+  // respaldo PRESIONES_V2[1] = 'media'. Y 'media' trae consecOn:true,
+  // así que elegir 'suave' —el default, puesto justamente para que NO
+  // advirtiera nada— salía del servidor advirtiendo. El respaldo local
+  // del teléfono sí lo leía bien, de ahí que los dos caminos dieran
+  // mensajes distintos.
+  const pres = PRESIONES_V2.find(x => x.v === (o.tono || o.presion)) || PRESIONES_V2[1];
   const motivoObj = { v: 'escena-' + esc.v, l: esc.l, instr: esc.instr };
   const tonoObj = { v: 'presion-' + pres.v, l: pres.l, instr: pres.tono };
 

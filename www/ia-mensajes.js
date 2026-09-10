@@ -790,6 +790,95 @@ function obtenerBloqueMisMensajesIA(clave){
 
 // ── Diagnóstico de ocupación en el dispositivo (fila informativa en Ajustes) ──
 // Chrome/Android contabilizan localStorage en UTF-16: 2 bytes por carácter, clave incluida.
+// ── DIAGNÓSTICO COPIABLE (v379) ─────────────────────────────────────
+// POR QUÉ. La línea de una fila ya decía los chips, el monto y el
+// guardrail. Lo que NO decía es qué sacó el SORTEO ni si el prompt
+// cambió de verdad. Dos generaciones con chips distintos pueden producir
+// el mismo prompt y desde fuera se ven iguales: se cambia el chip, sale
+// otro mensaje por puro azar del pool, y parece que el chip funcionó.
+//
+// La HUELLA lo zanja. Es un hash del prompt que de verdad se mandó. Dos
+// generaciones con la misma huella recibieron instrucciones idénticas:
+// si moviste un chip entre las dos, ese chip no movió nada. Es la única
+// forma de distinguir "la opción no sirve" de "la opción no llega".
+function _huellaIA(t){
+  let h = 5381; const x = String(t || '');
+  for (let i = 0; i < x.length; i++) h = ((h * 33) ^ x.charCodeAt(i)) >>> 0;
+  return h.toString(36).toUpperCase().padStart(6, '0').slice(0, 6);
+}
+
+// Marca el chip cuyo valor efectivo NO es el que se eligió. El árbitro
+// aplica topes por situación y eso era invisible: elegías 'corto' en
+// notificación y salía 'detallado' sin que nada lo dijera.
+function _chipIA(etiqueta, pedido, efectivo){
+  const p = String(pedido == null ? '—' : pedido), e = String(efectivo == null ? '—' : efectivo);
+  return '  ' + etiqueta.padEnd(11) + (p === e ? p : p + ' → ' + e + '   <-- SOBRESCRITO');
+}
+
+export function armarDiagnosticoIA(d){
+  const prompt = String(d.prompt || '');
+  // {2,} y no {3,}: con {3,} se perdían [ROL] y [LEY], que son
+  // justamente los dos que hay que ver de un vistazo.
+  const bloques = prompt.match(/\[[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ,ÍÓ\/·-]{2,}\]/g) || [];
+  // El ángulo va en prosa dentro del encargo; se recorta para verlo sin
+  // pegar el prompt entero.
+  // El ángulo se escribe de dos formas según el camino, y en extensión
+  // corta el motor lo OMITE a propósito. Se distingue "no lo hay" de "no
+  // lo encontré": si no casa ninguna forma pero el prompt es corto, es lo
+  // primero, y decirlo mal manda a buscar un fallo que no existe.
+  const mAng = prompt.match(/te apoyas sobre todo en ([^\n.]{10,150})/i)
+            || prompt.match(/Apóyate sobre todo en ([^\n.]{10,150})/i)
+            || prompt.match(/\[POR DÓNDE ENTRAS ESTA VEZ\]\s*([^\n]{10,150})/);
+  const mEj  = prompt.match(/\[ASÍ SUENA\][^\n]*\n(.{0,90})/);
+  return [
+    'CONV·AU · DIAGNÓSTICO DEL MENSAJE',
+    String(d.build || '?'),
+    'pantalla: ' + (d.pantalla || 'ficha') + '  ·  vía: ' + (d.via || '?') +
+      '  ·  modelo: ' + String(d.modelo || '?').replace('gemini-', '').replace('-preview', ''),
+    '2ª vuelta: ' + (d.seRepitio ? (d.mejoro ? 'sí, corrigió' : 'sí, SIN éxito') : 'no'),
+    '',
+    'CHIPS  (elegido → efectivo)',
+    _chipIA('situación', d.etapa, d.etapaEf),
+    _chipIA('objetivo', d.objetivo, d.objetivoEf),
+    _chipIA('tono', d.tono, d.tonoEf),
+    _chipIA('extensión', d.extension, d.extensionEf),
+    '',
+    'DATOS',
+    '  checkbox monto: ' + (d.checkboxMonto ? 'sí' : 'no') +
+      '  ·  manual leído: ' + (d.montoManual > 0 ? '$' + d.montoManual : '—') +
+      '  ·  semanas: ' + (d.semanas > 0 ? d.semanas : '—'),
+    '  al modelo: ' + (d.montoAlModelo || '—'),
+    '',
+    'PROMPT  (el que se mandó)',
+    '  HUELLA: ' + _huellaIA(prompt) + '   <-- si dos generaciones la comparten, el chip no cambió nada',
+    '  ' + prompt.length + ' caracteres · ' + prompt.split('\n').length + ' líneas · ' +
+      bloques.length + ' bloques (' + new Set(bloques).size + ' distintos)',
+    '  ' + [...new Set(bloques)].join(' '),
+    '',
+    'SORTEO  (lo que rotó esta vez)',
+    '  ángulo:   ' + (mAng ? mAng[1].trim()
+                   : (/ANGULO|ÁNGULO|apóyate/i.test(prompt) ? '(no reconocido — avisar)' : '(sin ángulo: extensión corta lo omite)')),
+    '  palancas: ' + ((d.palancas || []).join(', ') || '—'),
+    '  ejemplo:  ' + (mEj ? mEj[1].trim().slice(0, 70) + '…' : '—'),
+    '',
+    'GUARDRAIL',
+    '  ' + (d.guardrail || '—'),
+    '',
+    'MENSAJE QUE SALIÓ',
+    String(d.texto || '').trim(),
+  ].join('\n');
+}
+
+// Copia o comparte. Mismo camino que el diagnóstico general de Ajustes.
+window._ultimoDiagIA = '';
+window.copiarDiagIA = async function(){
+  const t = window._ultimoDiagIA;
+  if(!t){ alert('Genera un mensaje primero: el diagnóstico se arma con él.'); return; }
+  if(window.compartirTexto){ window.compartirTexto(t, 'Diagnóstico del mensaje'); return; }
+  try{ await navigator.clipboard.writeText(t); alert('Diagnóstico copiado. Pégalo donde le escribas a Claude.'); }
+  catch(e){ alert(t); }
+};
+
 function diagnosticoHistorialIA(){
   const r={conversaciones:0, turnos:0, contactos:0, kb:0};
   let chars=0;
@@ -848,7 +937,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 9-sep-ZV · v376 · la alternativa avisa cuándo no entra';
+const BUILD_IA = 'build 10-sep-C · v379 · diagnóstico copiable bajo el mensaje';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -1614,6 +1703,28 @@ window.generarMensajeIA = async function(){
     texto = _rev.texto;
     const gr = _rev.gr;
     const dbgEl=document.getElementById('ia-debug-linea');
+    // v379: además de la línea compacta se arma el bloque copiable. Se
+    // guarda en window para que el botón lo lea sin recalcular nada: si
+    // se rearmara al tocar el botón, el sorteo ya habría rotado y el
+    // diagnóstico describiría un prompt distinto del que produjo ESTE
+    // mensaje — que es justo el error que viene a cerrar.
+    try{
+      window._ultimoDiagIA = armarDiagnosticoIA({
+        build: BUILD_IA, pantalla: 'ficha', via: viaServidor ? 'servidor' : 'teléfono',
+        modelo: modeloUsado, seRepitio: _rev.seRepitio, mejoro: _rev.mejoro,
+        etapa: _iaEtapa,     etapaEf:     _iaEtapa,
+        objetivo: _iaObjetivo, objetivoEf: _arb.objetivoEf,
+        tono: _iaTono,       tonoEf:      _arb.presionEf,
+        extension: lineasCustom > 0 ? (lineasCustom + ' líneas') : _iaExtension,
+        extensionEf: lineasCustom > 0 ? (lineasCustom + ' líneas') : _arb.extensionEf,
+        checkboxMonto: _iaIncluirMonto, montoManual, semanas: semanasEfectivas,
+        montoAlModelo: !incluirMontoEfectivo ? 'SIN monto'
+                     : (montoPropuesto > 0 ? 'propuesta $' + montoPropuesto : 'monto $' + saldoNum),
+        prompt: (_srvSys || systemPrompt),
+        palancas: construirSystemPromptV2IA.ultimasPalancas || [],
+        guardrail: gr.resumen, texto,
+      });
+    }catch(err){ window._traza && window._traza('ia-mensajes/diagIA', err); }
     if(dbgEl) dbgEl.textContent = `${BUILD_IA} · ${viaServidor?'servidor':'teléfono'} · ${String(modeloUsado||'?').replace('gemini-','').replace('-preview','')}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª vuelta sin éxito'):''} · ${_iaEtapa}/${_arb.objetivoEf}${_arb.objetivoEf!==_iaObjetivo?'*':''}/${_arb.presionEf}${_arb.presionEf!==_iaTono?'*':''} · ext: ${lineasCustom>0?(lineasCustom+' lineas'):(_arb.extensionEf+(_arb.extensionEf!==_iaExtension?'*':''))}${esLargoFicha?' (largo)':''} · checkbox monto: ${_iaIncluirMonto?'✓':'✗'} · manual leído: ${montoManual>0?'$'+montoManual:'—'} · semanas: ${semanasEfectivas>0?semanasEfectivas:'—'} · cifra: ${_iaCifra}${sugeridoManual>0?(' $'+sugeridoManual):''} · enviado al modelo: ${!incluirMontoEfectivo?'SIN monto':(montoPropuesto>0?('propuesta $'+montoPropuesto):('monto $'+saldoNum))} · ${gr.resumen}${_esRecado?(' · recado: '+(leerNotaRecadoIA(_refContexto).senales.join('+')||(_refContexto?'nota SIN señal reconocida':'sin nota'))):''}`;
     document.getElementById('ia-preview').value=texto;
     document.getElementById('ia-resultado').style.display='block';
