@@ -23,7 +23,7 @@
 // BUILD: g1.0
 // ═══════════════════════════════════════════════════════════════════════════
 
-export const BUILD_GUARDRAIL = 'gr-v325 · vigila el recado y el nombre de la referencia';
+export const BUILD_GUARDRAIL = 'gr-v384 · las muletillas quemadas se cazan en la salida, no en el prompt';
 
 // ───────────────────────────────────────────────────────────────────────────
 // 1. LÉXICOS
@@ -193,6 +193,43 @@ const REPROCHE_ACUERDO = [
 const LEXICO_CALLE = [
   'ahorita', 'ándele', 'andele', 'no hay bronca', 'al ratito', 'le caigo',
   'con lo que traiga', 'ahí nos vemos', 'ahi nos vemos', "pa'",
+];
+
+// ── MULETILLAS QUEMADAS · VIVEN AQUÍ Y NO EN EL PROMPT (v384) ────────
+// Angel marcó estas cinco una por una leyendo mensajes reales: en cuanto
+// aparece una, el mensaje vuelve a sonar a generador.
+//
+// Hasta v383 se vetaban DENTRO del prompt, citadas textualmente. Ese es
+// el peor sitio posible para una frase que no quieres leer: escribirla
+// en el contexto sube su probabilidad, y la negación pesa mucho menos
+// que la presencia. Es la misma regla que este proyecto ya tenía escrita
+// para las instrucciones —la frase literal se copia— y vale igual
+// detrás de un PROHIBIDO.
+//
+// Aquí no contamina nada: se miden sobre el texto YA devuelto, y solo la
+// que de verdad salió viaja de vuelta en el bloque de corrección. El
+// modelo nunca las lee antes de escribir.
+//
+// Son 'critico' a propósito: eso es lo que dispara la segunda vuelta.
+// El DOCUMENTO FORMAL está exento —en una notificación que se lee suelta,
+// ponerse a disposición en el pie es lo normal—, igual que en
+// herramientas/muletillas.mjs.
+const MULETILLAS_QUEMADAS = [
+  { rx: /(qued|est|pon|ponerse|ponerte)\w*\s+a\s+sus\s+[oó]rdenes|a\s+sus\s+[oó]rdenes/i,
+    nombre: 'quedo a sus órdenes',
+    porque: 'ofrecimiento genérico: no cuesta nada y por eso no vale nada' },
+  { rx: /para\s+ver\s+por\s+d[oó]nde\s+le\s+ayud/i,
+    nombre: 'para ver por dónde le ayudo',
+    porque: 'anuncia la ayuda en vez de nombrar la cosa concreta' },
+  { rx: /est(oy|amos)\s+para\s+ayudarle/i,
+    nombre: 'estoy para ayudarle',
+    porque: 'anuncia la ayuda en vez de nombrar la cosa concreta' },
+  { rx: /\bmi\s+(labor|trabajo)\s+(es|principal)/i,
+    nombre: 'mi labor es…',
+    porque: 'el gestor hablando de su puesto: al cliente no le resuelve nada' },
+  { rx: /(siga|sigue|quede|queda|permanece)\s+(a\s+mi\s+cargo|en\s+mis\s+manos|bajo\s+mi\s+seguimiento)/i,
+    nombre: 'sigue a mi cargo',
+    porque: 'adjudicarse la cuenta; el crédito es de Banco Azteca' },
 ];
 
 const PROMESAS_RESULTADO = [
@@ -568,6 +605,17 @@ function vLexicoCalle(textoNorm) {
     : res('lexico_calle', 'aviso', true);
 }
 
+function vMuletillas(texto, esDoc) {
+  if (esDoc) return res('muletillas', 'critico', true);
+  const hits = MULETILLAS_QUEMADAS.filter(m => m.rx.test(texto));
+  return hits.length
+    ? res('muletillas', 'critico', false,
+        'Fórmula gastada que delata al generador: '
+        + hits.map(h => `«${h.nombre}» (${h.porque})`).join(' | ')
+        + '. Reescribe esa parte diciendo la cosa concreta que puedes mover por él, o quítala.')
+    : res('muletillas', 'critico', true);
+}
+
 function vReproche(textoNorm) {
   const hits = buscarLista(textoNorm, REPROCHE_ACUERDO);
   return hits.length
@@ -859,6 +907,7 @@ export function validarSalidaIA(texto, opciones) {
     resultados.push(vPromesas(n));
     resultados.push(vReproche(n));
     resultados.push(vLexicoCalle(n));
+    resultados.push(vMuletillas(cuerpo, esDocumentoFormalIA(cuerpo)));
     resultados.push(vFirma(texto, contexto));
     resultados.push(vFormato(cuerpo));
     resultados.push(vTruncado(cuerpo));

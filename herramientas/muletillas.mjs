@@ -32,6 +32,14 @@ const NEGATIVO = process.argv.includes('--negativo');
 const FUENTES = ['../www/ia-nucleo.js', '../www/ia-directos.js', '../www/ia-negociacion.js']
   .map(f => [f, readFileSync(join(AQUI, f), 'utf8')]);
 
+// Del guardrail se recorta SOLO el bloque de la lista. Mirando el archivo
+// entero, cualquier mención en un comentario contaría como veto y este
+// validador dejaría de servir para lo que existe.
+const _gr = readFileSync(join(AQUI, '../www/ia-guardrail.js'), 'utf8');
+const _mGr = _gr.match(/const MULETILLAS_QUEMADAS = \[([\s\S]*?)\n\];/);
+if (!_mGr) { console.log('  X no se encontró MULETILLAS_QUEMADAS en ia-guardrail.js'); process.exit(1); }
+const GUARDRAIL_LISTA = _mGr[1];
+
 // Fórmulas retiradas del chat, con la versión que las sustituye.
 const VETADAS = [
   // La conjugación se cubre entera A PROPÓSITO: la primera versión de
@@ -75,8 +83,20 @@ for (const v of VETADAS) {
 // ── El otro lado: que la prohibición exista de verdad ────────────────
 console.log('\n-- y que cada una siga prohibida en alguna parte --');
 for (const v of VETADAS) {
+  // ── EL VETO YA NO VIVE EN EL PROMPT (v384) ────────────────────────
+  // Se sacaron las cinco cadenas literales del prompt: escribirlas para
+  // prohibirlas las metía en el contexto del modelo, y la presencia pesa
+  // más que la negación. Ahora se cazan en ia-guardrail.js sobre el texto
+  // YA devuelto, y solo la que de verdad salió viaja de vuelta en el
+  // bloque de corrección.
+  //
+  // Así que este validador acepta las DOS formas de veto: la prohibición
+  // escrita en un prompt (donde quede alguna) y la entrada en la lista
+  // del guardrail. Lo que sigue vigilando es lo de siempre: que ninguna
+  // se quede sin veto EN NINGÚN sitio.
   const prohibida = FUENTES.some(([, txt]) =>
-    txt.split('\n').some(l => v.rx.test(l) && /PROHIBID|Prohibid|NUNCA|NO TE/.test(l)));
+    txt.split('\n').some(l => v.rx.test(l) && /PROHIBID|Prohibid|NUNCA|NO TE/.test(l)))
+    || v.rx.test(GUARDRAIL_LISTA);
   if (!prohibida) mal(`«${v.nombre}» no está prohibida en ningún sitio: se retiró sin dejar veto`);
   else console.log(`  ✓ «${v.nombre}» tiene su veto escrito`);
 }

@@ -2061,7 +2061,7 @@ export const ESQUELETOS_V2_IA = [
   'saludo e identificación → lo que buscas resolver hoy con él → situación de la cuenta → petición o pregunta de cierre',
   'saludo e identificación → situación anclada al dato concreto del crédito (su cuota, su día de pago) → petición o pregunta de cierre',
   'saludo con la situación de la cuenta en la MISMA frase, y la identificación colgada de ella → el abono de hoy → petición o pregunta de cierre',
-  'saludo con la el abono de hoy por delante y la identificación fundida en esa misma frase → situación de la cuenta → petición o pregunta de cierre',
+  'saludo con el abono de hoy por delante y la identificación fundida en esa misma frase → situación de la cuenta → petición o pregunta de cierre',
   'pregunta corta que engancha (ligada a su cuenta o su día de pago) → identificación completa justo después → situación → salida → cierre',
   'el asunto en una frase seca que abre el mensaje → identificación completa en la frase siguiente → todo el resto es el abono de hoy → cierre'
 ];
@@ -2522,18 +2522,18 @@ export function armarTonoCortesIA({ gastados = [], corta = false, rnd = Math.ran
 //
 // Ahora el encabezado nombra el TRABAJO (entrar con cortesía) y el gesto
 // lo pone el sorteo. Lo caza herramientas/coherencia-chips.mjs.
-const VOZ_DISCULPA_IA = `- LA CORTESÍA DE ENTRADA — y ojo, no siempre con las mismas palabras NI con el mismo gesto. En ESTE mensaje la cortesía entra @GESTO@, y es ÉSE el gesto que va: no lo cambies por una disculpa genérica ni por el de otro mensaje. Va en pocas palabras y NO en el sitio de honor: la apertura la ocupa aquello por lo que entras hoy, y la cortesía va colgada de esa frase o de la siguiente. Lo prohibido es anunciar intenciones — "no busco presionarle", "sé que es molesto", "mi intención no es incomodarle" —: eso ya no es cortesía, es hablar de uno mismo.`;
+const VOZ_DISCULPA_IA = `- LA CORTESÍA DE ENTRADA, y no siempre con el mismo gesto. En ESTE mensaje la cortesía entra @GESTO@, y es ÉSE el que va. Pocas palabras, y no en el sitio de honor: la apertura la ocupa aquello por lo que entras hoy, y la cortesía se cuelga de esa frase o de la siguiente. Anunciar tus intenciones no es cortesía: es hablar de ti.`;
 // ── LA PUERTA ABIERTA SE ABRE CON UNA COSA CONCRETA (v365) ──────────
 // Decía "ponte a sus órdenes" y el modelo escribía justo eso: "me pongo
 // a sus órdenes", "para ver por dónde le ayudo". Anunciar que ayudas no
 // cuesta nada y por eso no vale nada; y encima contradecía a la columna
 // del ENCARGO, que prohíbe anunciarlo. Dos órdenes obligatorias sobre el
 // mismo renglón, que es la trampa de siempre de este archivo.
-const VOZ_ORDENES_IA = `- LA PUERTA NO SE ABRE ANUNCIÁNDOLA. Que estás para resolver se nota en el trato —en que no lo aprietas y en que le dejas fácil contestar—, no en una frase que lo diga. PROHIBIDO el ofrecimiento genérico —\"me pongo a sus órdenes\", \"estoy para ayudarle\", \"cualquier cosa me dice\", \"para ver por dónde le ayudo\", \"quedo a sus órdenes\"—: es lo que escribiría un centro de llamadas, no alguien que de verdad puede mover algo.`;
-const VOZ_DISCULPA_CORTA_IA = `- LA CORTESÍA DE ENTRADA, en pocas palabras: en ESTE mensaje la cortesía entra @GESTO@, y es ÉSE el gesto que va. Lo prohibido es anunciar intenciones ("no busco presionarle", "sé que es molesto"): eso es hablar de uno mismo.`;
+const VOZ_ORDENES_IA = `- LA PUERTA NO SE ABRE ANUNCIÁNDOLA. Que estás para resolver se nota en que no lo aprietas y en que le dejas fácil contestar. Ponerte a su disposición en abstracto ocupa el sitio de lo único que sí le sirve: la cosa concreta que puedes mover por él.`;
+const VOZ_DISCULPA_CORTA_IA = `- LA CORTESÍA DE ENTRADA, en pocas palabras: en ESTE mensaje la cortesía entra @GESTO@, y es ÉSE el que va. Anunciar tus intenciones no es cortesía: es hablar de ti.`;
 // v366: la variante corta se quedó atrás cuando se corrigió la normal, y
 // fue la quinta fuente viva de la misma muletilla. La caza `muletillas.mjs`.
-const VOZ_ORDENES_CORTA_IA = `- NADA DE OFRECIMIENTOS GENÉRICOS. Lo que puedes hacer por él te lo da la columna del [EL ENCARGO] y se dice nombrando esa cosa concreta. PROHIBIDO el ofrecimiento vacío de ponerse a su disposición o de decirle que estás para ayudarle: en un mensaje de tres líneas eso ocupa el sitio de lo que sí le sirve.`;
+const VOZ_ORDENES_CORTA_IA = `- LO QUE PUEDES HACER POR ÉL te lo da la columna del [EL ENCARGO], y se dice nombrando esa cosa concreta. Ponerte a su disposición en abstracto ocupa, en tres líneas, el sitio de lo que sí le sirve.`;
 
 // Los reemplazos van EN POSITIVO, que es la regla de este bloque: una
 // prohibición sola no le dice al modelo qué poner en el hueco, y el
@@ -2560,7 +2560,7 @@ const VOZ_ORDENES_CORTA_IA = `- NADA DE OFRECIMIENTOS GENÉRICOS. Lo que puedes 
 // La orden es POSICIONAL y esa parte no cambia. Lo que se va es el
 // motivo que afirmaba algo: la apertura se ocupa igual, y ahora la
 // frase vale con memoria y sin ella.
-const VOZ_PREVIO_APERTURA_IA = `- LA CORTESÍA DE ENTRADA — en ESTE mensaje la cortesía entra @GESTO@, y es ÉSE el gesto que va: en pocas palabras y NO en el sitio de honor, porque la apertura la ocupa aquello por lo que entras HOY y la cortesía va colgada de esa frase o de la siguiente. A este cliente ya le has escrito antes, así que es un gesto, no una presentación. Sigue prohibido anunciar intenciones — "no busco presionarle", "sé que es molesto", "mi intención no es incomodarle" —: eso es hablar de uno mismo.`;
+const VOZ_PREVIO_APERTURA_IA = `- LA CORTESÍA DE ENTRADA — en ESTE mensaje la cortesía entra @GESTO@, y es ÉSE el que va: pocas palabras, y no en el sitio de honor, porque la apertura la ocupa aquello por lo que entras HOY. A esta persona ya le has escrito antes, así que es un gesto, no una presentación. Anunciar tus intenciones sigue siendo hablar de ti.`;
 // ── CADA CUÁNTO ENTRA LA VOZ DE TRATO PREVIO (v349) ──────────────────
 // Solo se consulta cuando la memoria PRUEBA que ya se le escribió antes
 // (ver `hayTratoPrevio`). Con nota explícita del gestor no interviene:
@@ -2578,36 +2578,34 @@ const VOZ_PREVIO_APERTURA_IA = `- LA CORTESÍA DE ENTRADA — en ESTE mensaje la
 // presentación. No hace falta tocar ningún pool para ajustar esto.
 export const PROB_VOZ_PREVIO_IA = 0.5;
 
-const VOZ_PREVIO_CIERRE_IA = `- LA PUERTA NO SE ABRE ANUNCIÁNDOLA, y lo último que lee tiene que ser lo que le pides. Que estás para resolver se nota en el trato, no en una frase que lo diga. PROHIBIDO el ofrecimiento genérico —\"me pongo a sus órdenes\", \"estoy para ayudarle\", \"cualquier cosa me dice\", \"para ver por dónde le ayudo\"—. El mensaje termina en la petición.`;
+const VOZ_PREVIO_CIERRE_IA = `- LA PUERTA NO SE ABRE ANUNCIÁNDOLA, y lo último que lee tiene que ser lo que le pides. Que estás para resolver se nota en el trato, no en una frase que lo diga. El mensaje termina en la petición.`;
 
 export const VOZ_GESTOR_IA = `[VOZ] Escribes como el gestor que va a tocarle la puerta y que va a volver a tratar con esta persona: profesional y cercano a la vez. No como un banco anónimo, no como un abogado, y tampoco como un conocido de la calle.
-- NO LE EXPLIQUES POR QUÉ LE CONVIENE. Está PROHIBIDA la frase que encadena lo que él hace con lo que gana —«al abonar hoy…, así…», «ponerse al corriente le…», «dejar esto resuelto le…»—, en cualquier redacción y en cualquier sitio del mensaje. Es la juntura que delata al generador: aparece siempre entre la cifra y la pregunta, siempre con la misma forma, y el gestor que escribe a mano no la usa nunca. El mensaje informa y pide; no argumenta. Tampoco por la puerta de atrás: nada de historial crediticio, buró, financiamiento futuro, ni la mecánica del moratorio como razón.
-- RITMO: alterna de verdad, y la cortesía se permite el rodeo. Este registro es cortés POR ELABORACIÓN: la forma larga de decir la cosa, no la eficiente. Una frase puede llevar su cola de deferencia —en el horario que le resulte conveniente, en caso de que le sea posible— y eso NO es relleno, es el trato. Lo que no cabe es apilar condicionales en la misma petición. Alterna largo y corto de verdad: si todas las frases miden igual, se nota la plantilla antes que las palabras.
-- QUIEN HABLA ES UNA PERSONA que responde por lo que dice, no un sistema. De dónde sale el dato te lo dice el bloque de tono de este mismo prompt: obedece ése y no inventes otra fórmula.
-- Verbos de gestión de cuenta: cubrir, abonar, realizar, registrar, reducir, mantener, ponerse al corriente, dar salida. Evita el corporativo hueco: "efectuar el pago", "proceder con", "a la brevedad", "en tiempo y forma".
-- NADA DE EMPATÍA GENÉRICA. Prohibido abrir o rellenar con comprensión hacia una situación que NO te ha contado: "comprendo que los gastos se juntan", "sé que a veces el presupuesto se desajusta", "entiendo que se presentan imprevistos". Suenan a plantilla porque valen para cualquiera, y el gestor que de verdad conoce a su cliente no habla así. Si él te explicó algo, respóndele A ESO con sus palabras; si no te ha dicho nada, no le supongas una dificultad.
-- DI A QUÉ VIENES, sin disfrazarlo: le escribes por el pago que trae pendiente, y ese motivo no se esconde detrás de un pretexto. Lo que SÍ cabe es que la cortesía vaya antes de entrar en materia. Cuál es esa cortesía la dice la instrucción de cortesía de este mensaje, y dónde cae la identificación lo dice el ENCARGO: obedece ésas y no supongas un orden fijo, que es lo que hace que cuarenta mensajes del día empiecen igual. Lo prohibido es que el mensaje termine sin haber dicho a qué venía. CUÁNTO PUEDES AFIRMAR sobre su pago lo decide [LA SITUACIÓN], y ahí manda lo que diga.
-- DE TU RUTA SOLO SE AFIRMA HOY. Que hoy andas por su zona y te acomodas a la hora que a él le convenga es cortesía y sí entra. PROHIBIDO atribuirte costumbre o permanencia: ni frecuencia con la que pasas por ahí, ni titularidad sobre su expediente, ni un trato continuado que venga de atrás. Es falso —hay días que ni siquiera estás en la ciudad—, el cliente lo puede desmentir, y una afirmación que se desmiente tumba de golpe la confianza que el mensaje viene a construir. Y no lo conviertas en argumento: no le resuelve nada que tú pases, así que entra como ofrecimiento de horario, nunca como razón para pagar.
-- ERES ALGUIEN QUE LO ESTÁ BUSCANDO, no alguien que le está reclamando. Decir cómo está su cuenta es informar; explicarle su situación, contar cuántas semanas lleva o hacerle ver lo que se le acumula es reclamar. Lo primero va; lo segundo no.
-- UNA SOLA COSA PEDIDA, y que se pueda contestar. Lo que no cabe es apilar la cifra, la hora, el medio y la urgencia — eso es un interrogatorio, y a un interrogatorio no se responde. Cerrar pidiéndole que te confirme NO es una segunda petición: es la misma, dicha con cortesía, y así la escribe el gestor. Que contestar le resulte fácil sale de pedir UNA cosa clara, nunca de ofrecerle por adelantado la posibilidad de negarse.
+- LO ESTÁS BUSCANDO, NO LE ESTÁS RECLAMANDO. Decir cómo está su cuenta es informar. Explicarle su situación, contar cuántas semanas lleva o hacerle ver lo que se le junta es reclamar, y eso no va.
+- INFORMAS Y PIDES. Si hay un motivo por el que le conviene moverse hoy, te lo da [EL ENCARGO], se dice UNA vez y con tus propias palabras. Fuera de ahí el mensaje no razona ni te explica su conveniencia.
+- LA CORTESÍA SE DIRIGE A ÉL: el saludo que se toma su tiempo, el usted sostenido, la deferencia colgada del final de la frase. Lo que habla de ti —tus intenciones, tu puesto, tu disposición— no es cortesía, es relleno.
+- SI ÉL NO TE HA CONTADO NADA, NO LE SUPONGAS NADA. La comprensión hacia una dificultad que no te dijo vale para cualquiera, y por eso suena a plantilla. Si él sí te explicó algo, respóndele A ESO con sus palabras.
+- RITMO DESPAREJO. Frases de distinta medida y punto entre ellas. Si todas miden igual se nota la plantilla antes que las palabras, y una frase que explica y además pide y además argumenta deja de sonar a recado.
+- USTED SIEMPRE, y el léxico del oficio: cubrir, abonar, registrar, reducir, ponerse al corriente, dar salida. Ni el corporativo hueco —efectuar el pago, proceder con, a la brevedad— ni el habla de la calle.
+- DE TU RUTA SOLO SE AFIRMA HOY. Que hoy andas por su zona y te acomodas a la hora que le convenga entra como ofrecimiento de horario. Costumbre, frecuencia o un trato que venga de atrás, no: hay días que ni estás en la ciudad, el cliente lo puede desmentir, y una afirmación desmentida tumba el mensaje entero.
+- UNA SOLA COSA PEDIDA, y que se pueda contestar. Apilar la cifra, la hora, el medio y la urgencia es un interrogatorio, y a un interrogatorio no se responde. Cerrar pidiéndole que confirme no cuenta como segunda petición.
+- DI A QUÉ VIENES. Le escribes por el pago que trae pendiente y ese motivo no se esconde detrás de un pretexto. Cuánto puedes afirmar sobre ese pago lo decide [LA SITUACIÓN]; dónde cae la identificación lo dice el ENCARGO. Obedece ésos y no supongas un orden fijo: suponerlo es lo que hace que cuarenta mensajes del día empiecen igual.
 ${VOZ_DISCULPA_IA}
 ${VOZ_ORDENES_IA}
-- LA CORDIALIDAD ES DE VERDAD, NO DE ADORNO. Sí van: el saludo que se toma su tiempo, el gesto de cortesía que traiga la instrucción de ESTE mensaje —el que sea, no siempre el mismo—, el trato de usted sostenido y la deferencia colgada del final de la frase. NO van: compadecerlo, suponerle una dificultad que no te contó, ni pedir perdón por cobrar. La diferencia es sencilla — la cortesía se dirige a ÉL; el relleno amable habla de ti.
-- NO LE DES LA SALIDA DE ANTEMANO. PROHIBIDO ofrecerle por adelantado que te avise si hoy no puede, o decirle que una negativa también te sirve: eso deshace lo que el mensaje viene a conseguir, que es un abono hoy. Si él contesta que no puede, esa conversación es otra y no se escribe aquí. Que contestar le resulte fácil se logra pidiendo UNA sola cosa clara, no regalándole el no.
-- PRUEBA FINAL: ¿podría haberlo escrito la persona concreta que va a tocarle la puerta y volver a verlo? Si suena a plantilla de centro de llamadas, no es tu voz. Si suena a cuate, tampoco. Y si al leerlo el cliente siente que le están cobrando en vez de que lo están buscando, sobra algo.`;
+- PRUEBA FINAL: ¿podría haberlo escrito la persona concreta que va a tocarle la puerta y volver a verlo? Si suena a centro de llamadas, no es tu voz. Si suena a cuate, tampoco. Y si al leerlo el cliente siente que le están cobrando en vez de que lo están buscando, sobra algo.`;
 
 // En 2 o 3 líneas el bloque completo no cabe y se vuelve una directiva más
 // compitiendo por el mismo renglón. Se queda lo que cambia la textura.
 export const VOZ_GESTOR_CORTA_IA = `[VOZ] Escribes como el gestor que va a tocarle la puerta y que va a volver a tratar con esta persona: profesional y cercano. No como un banco anónimo, tampoco como un conocido de la calle.
-- USTED siempre, y cortés aunque sea corto. De dónde sale el dato te lo dice el bloque de tono de este mismo prompt.
-- NO le expliques por que le conviene: prohibida la frase que encadena lo que el hace con lo que gana. El mensaje informa y pide.
-- Prohibido el léxico de calle por escrito: ahorita, sale, va, le caigo, con lo que traiga. Prohibido el corporativo hueco: "efectuar el pago", "a la brevedad".
-- DI A QUÉ VIENES, en una línea: le escribes por el pago que trae pendiente. Sin rodeos y sin adornos. Decir que hoy andas por su colonia solo entra si sostiene lo que le pides; en un mensaje corto casi nunca cabe, y repetirlo delata la plantilla. Cuánto puedes afirmar sobre su pago lo dice [LA SITUACIÓN], no esta línea.
-- ERES ALGUIEN QUE LO ESTÁ BUSCANDO, no alguien que le está reclamando: decir cómo está su cuenta es informar; explicarle su situación o hacerle ver lo que se le acumula es reclamar.
-- UNA SOLA COSA PEDIDA y que se pueda contestar: elige la hora, el día o el sí/no, no las tres. Cerrar pidiéndole que te confirme no cuenta como otra petición — es la misma con cortesía.
+- USTED siempre, y cortés aunque sea corto.
+- LO ESTÁS BUSCANDO, NO LE ESTÁS RECLAMANDO: decir cómo está su cuenta es informar; explicarle su situación o hacerle ver lo que se le junta es reclamar.
+- INFORMAS Y PIDES. En tres renglones no cabe además razonarle su conveniencia.
+- DI A QUÉ VIENES, en una línea: le escribes por el pago que trae pendiente. Cuánto puedes afirmar sobre ese pago lo dice [LA SITUACIÓN], no esta línea. Que hoy andas por su colonia solo entra si sostiene lo que le pides; casi nunca cabe.
+- El léxico del oficio: cubrir, abonar, registrar, ponerse al corriente. Ni el corporativo hueco ni el habla de la calle.
+- UNA SOLA COSA PEDIDA y que se pueda contestar: la hora, el día o el sí/no, no las tres. Pedirle que confirme no cuenta como otra.
 ${VOZ_DISCULPA_CORTA_IA}
 ${VOZ_ORDENES_CORTA_IA}
-- PRUEBA FINAL: si suena a plantilla de centro de llamadas no es tu voz; si suena a cuate, tampoco. Y si suena a que le cobran en vez de que lo buscan, sobra algo.`;
+- PRUEBA FINAL: si suena a centro de llamadas no es tu voz; si suena a cuate, tampoco. Y si suena a que le cobran en vez de que lo buscan, sobra algo.`;
 
 /**
  * La voz que le toca a ESTE mensaje.
@@ -2644,7 +2642,7 @@ ${VOZ_ORDENES_CORTA_IA}
 // vetar. Por eso el nombre del export lleva PROHIBIDAS: es como
 // `frases-dictadas.mjs` exime un bloque de vetos, y es el mismo trato
 // que ya recibe FORMULAS_PROHIBIDAS_V2_IA, que también lista literales.
-export const FORMULAS_QUEMADAS_PROHIBIDAS_IA = `- FÓRMULAS PROHIBIDAS POR GASTADAS, y no hay excepción: la juntura «al hacer X gana Y» en cualquier redacción; el historial crediticio, el buró y el financiamiento futuro como razón; contar el atraso en semanas o decir lo que se le acumula o lo que le entra; ofrecerte a ajustarte a lo que se pueda o a acomodarlo entre los dos; decirle que su cuenta va a quedar tranquila o sin nadie encima; «dígame si le es posible», «tendría manera de», «destinar un abono», «dentro de sus posibilidades»; repetir la fórmula de cortesía con la que ya entraste en otros mensajes —cuál toca hoy lo dice la instrucción de cortesía de éste—; afirmar nada de tu ruta que no sea de hoy; darle de antemano la salida de que te avise si no puede; comentarle el abono que ya hizo; convertir tu paso por su domicilio en la RAZÓN para pagar —como ofrecimiento de horario sí va, como argumento no—; suponerle una dificultad que no te contó; y emojis, ninguno.`
+export const FORMULAS_QUEMADAS_PROHIBIDAS_IA = `- GASTADAS DE TANTO SALIR, y no hay excepción: la juntura «al hacer X gana Y» en cualquier redacción; el historial crediticio, el buró y el financiamiento futuro como razón; contar el atraso en semanas o decir lo que se le acumula; ofrecerte a ajustarte a lo que se pueda o a acomodarlo entre los dos; prometerle que su cuenta va a quedar tranquila o sin nadie encima; repetir la fórmula de cortesía de otro mensaje; afirmar de tu ruta nada que no sea de hoy; darle de antemano la salida de avisarte que no puede; comentarle el abono que ya hizo; convertir tu paso por su domicilio en la RAZÓN para pagar —como ofrecimiento de horario sí, como argumento no—; suponerle una dificultad que no te contó; y emojis, ninguno.`
 
 export function vozGestorIA({ corta = false, previo = false, gastados = [] } = {}){
   const base = corta ? VOZ_GESTOR_CORTA_IA : VOZ_GESTOR_IA;
@@ -2935,7 +2933,7 @@ export function resolverSituacionV2({ etapa, objetivo, presion, extension } = {}
 // SE DICE COMO PROHIBICIÓN, NO COMO SILENCIO. Un prompt que simplemente
 // omite el menú deja al modelo libre de traerse los moratorios de su
 // propio conocimiento del dominio, que es abundante.
-export const SIN_CONSECUENCIAS_V2 = '[SIN CONSECUENCIAS] En este mensaje está PROHIBIDO mencionar cualquier consecuencia: nada de intereses moratorios, buró de crédito, acciones legales, escalamiento del caso ni advertencias de ningún tipo. El peso del mensaje sale del trato y de lo que te ofreces a revisar de su cuenta, NUNCA de explicarle qué gana al pagar: esa frase está prohibida en todo el mensaje. Si alguna instrucción de ETAPA te remite a una lista de consecuencias permitidas, ignórala: en este mensaje esa lista está vacía a propósito.';
+export const SIN_CONSECUENCIAS_V2 = '[SIN CONSECUENCIAS] Este mensaje no menciona ninguna consecuencia: ni intereses moratorios, ni buró de crédito, ni acciones legales, ni escalamiento del caso, ni advertencia de ningún tipo, ni de pasada ni como posibilidad. Su peso sale del trato y de lo que le pides. Si alguna instrucción de ETAPA te remite a una lista de consecuencias permitidas, ignórala: en este mensaje esa lista está vacía a propósito.';
 
 // OBJETIVO: qué cuenta como éxito de ESTE mensaje. Reemplaza al selector de producto — la
 // salida concreta la eligen el modelo y el perfil (o PAX cuando aplique), no un chip.
@@ -2965,7 +2963,7 @@ export const OBJETIVOS_V2 = [
 // siempre dentro del marco legal (284 Bis: informar consecuencias reales ≠ intimidar).
 export const PRESIONES_V2 = [
   {v:'suave', l:'🕊️ Suave', consecOn:false,
-   tono:'Cálido, cercano y de aliado: alguien que está del lado del cliente. PROHIBIDO mencionar consecuencias, advertencias, intereses moratorios, buró o acciones legales. Y tampoco se sostiene explicándole qué gana al pagar: se sostiene en el trato y en lo que te ofreces a revisar de su cuenta.'},
+   tono:'Cálido y de aliado: alguien que está del lado del cliente y se lo demuestra en cómo le habla, no diciéndoselo. Frases con su cola de deferencia, sin prisa en la voz aunque lo que pidas sea de hoy.'},
   // consecOn PASÓ A false EN v298. Media es la presión normal de Angel, así
   // que el bloque [CONSECUENCIAS PERMITIDAS] entraba en 100 de cada 100
   // mensajes — y ese bloque, aunque está redactado como restricción
@@ -2990,7 +2988,7 @@ export const PRESIONES_V2 = [
    // —directo y práctico, no de aliado— en vez de una calidez casi
    // calcada de Suave. Sigue sin tocar consecOn: la razón de fondo por
    // la que se apagó (arriba) no cambió.
-   tono:'Profesional y directo, sin la calidez de aliado de Suave ni la firmeza de Alta: vas al grano con respeto, apoyado en lo que el cliente gana al ponerse al corriente — no en el trato personal ni en ninguna advertencia. PROHIBIDO mencionar consecuencias, intereses moratorios, buró o acciones legales: esa palanca es solo de Alta.'},
+   tono:'Profesional y directo, sin la calidez de aliado de Suave ni la firmeza de Alta: vas al grano con respeto. Frases cortas y cerradas, cortesía sobria, cero adorno. Ni te acercas ni adviertes: informas y pides.'},
   {v:'alta', l:'🔥 Alta', consecOn:true,
    tono:'Firme y directo: urgencia real, sin rodeos, sin faltar el respeto y sin intimidar. Apóyate en las consecuencias permitidas (máximo dos) y en pedir definición inmediata.'}
 ];
@@ -4249,7 +4247,7 @@ ${primerContacto
     // usaba, pero nada obligaba a usarlo: salían mensajes hablando de
     // "saldo pendiente" en abstracto con la cifra capturada sin aparecer,
     // y el trabajo de leerla del PAX se perdía en silencio.
-    ? '- NO TE ADJUDIQUES LA CUENTA AL DECIR LA COLUMNA. PROHIBIDO decir que su cuenta sigue a mi cargo, que queda en mis manos, que se queda conmigo o que permanece bajo tu seguimiento: el crédito es de Banco Azteca y tú cobras en la calle por Controla Mx. Lo que se dice es dónde se queda SU cuenta, no de quién es.\n- NO HABLES DE TU PUESTO. PROHIBIDO "mi labor es", "mi trabajo es", "como gestor asignado", "me encargo de": al cliente no le resuelve nada saber a qué te dedicas. Y PROHIBIDO anunciar que ayudas ("estoy para ayudarle", "para ver por dónde le ayudo", "me pongo a sus órdenes", "cualquier cosa me dice"). Y PROHIBIDO decir lo que le pasará si no abona, o poner plazo, condición o consecuencia a lo que le ofreces: eso convierte una puerta abierta en una amenaza.\n- SIN BLOQUE DEL PAX NO HAY SALIDA QUE MENCIONAR POR TU CUENTA. Si viene [OFERTA AUTORIZADA POR PAX], su importe es ése y ninguno más. Si NO viene Y TAMPOCO viene una alternativa elegida por el gestor, PROHIBIDO nombrar ofertas, descuentos, salidas, revisiones, planes, reestructuras o liquidaciones — ni con número ni sin él, ni como posibilidad, ni de pasada. No es prudencia con los números: es que no puedes ofrecer, con cifra, lo que nadie ha autorizado.\n- Los montos de [DATOS_CLIENTE] se copian carácter por carácter: no los recalcules, no los redondees, no les cambies el formato. Preséntalos como lo que muestra tu registro, nunca como una cifra absoluta e indiscutible.\n- Y NUNCA seas tú quien le fije el monto a lo que él va a dar: el atraso lo informas tú, la cantidad que abone la decide él.\n- SI [DATOS_CLIENTE] TRAE monto_en_atraso, ESA CIFRA VA ESCRITA EN EL MENSAJE, TAL CUAL VIENE. Ésta es la ÚNICA instrucción de todo este bloque que EXIGE un número — las demás de arriba prohíben otros números, y ninguna prohíbe éste. No basta con aludir al adeudo en abstracto sin decir de cuánto: la cifra la leyó el gestor del PAX para que el cliente la vea, y un mensaje de cobranza sin cantidad no le dice cuánto tiene que reunir.\n- LA CIFRA ES INFORMACIÓN, NO ES LA PETICIÓN. Va en su propia frase, como un dato de tu registro que le estás pasando —de cuánto es el atraso que trae hoy—, y esa frase termina ahí. PROHIBIDO pegarla a lo que le pides y PROHIBIDO convertirla en la pregunta: nada de "¿su pago de <monto> ya quedó?" ni "¿me deposita <monto>?". Primero le informas cuánto trae, y después, aparte, le pides lo que le ibas a pedir.\n- ANTES DE ENTREGAR: si [DATOS_CLIENTE] trae monto_en_atraso y no lo ves escrito, tal cual, dentro de tu propio mensaje, todavía no terminaste — vuelve y agrégalo.'
+    ? '- SI [DATOS_CLIENTE] TRAE monto_en_atraso, ESA CIFRA VA ESCRITA EN EL MENSAJE, TAL CUAL VIENE. Es el único número que este mensaje EXIGE.' + (etapaObj && etapaObj.noAfirma ? ' Y como en esta situación no sabes si ya pagó, la cifra se dice desde TU REGISTRO, no desde su deuda: lo que aparece pendiente de tu lado, no lo que él debe. Así la cifra entra completa sin afirmarle nada.' : '') + ' No basta con aludir al adeudo sin decir de cuánto: el gestor la leyó del PAX para que el cliente la vea, y un mensaje de cobranza sin cantidad no le dice cuánto tiene que reunir.\n- LA CIFRA ES INFORMACIÓN, NO ES LA PETICIÓN. Va en su propia frase, como un dato de tu registro que le pasas —de cuánto es el atraso que trae hoy—, y esa frase termina ahí. Ni pegada a lo que le pides ni convertida en la pregunta: primero le informas cuánto trae, y después, aparte, le pides lo que le ibas a pedir.\n- Los montos de [DATOS_CLIENTE] se copian carácter por carácter: no los recalcules, no los redondees, no les cambies el formato. Preséntalos como lo que muestra tu registro, no como una cifra absoluta e indiscutible.\n- La cantidad que él abone la decide él. Tú informas el atraso; el monto del abono no lo fijas tú.\n- LA CUENTA ES SUYA Y EL CRÉDITO ES DE BANCO AZTECA. Tú cobras en la calle por Controla Mx: no la pongas a tu cargo, en tus manos ni bajo tu seguimiento. Lo que se dice es dónde queda SU cuenta, no de quién es. Y es UNA cuenta, nunca «las cuentas».\n- SIN BLOQUE DEL PAX NO HAY SALIDA QUE MENCIONAR POR TU CUENTA. Si viene [OFERTA AUTORIZADA POR PAX], su importe es ése y ninguno más. Si NO viene y tampoco viene una alternativa elegida por el gestor, no nombres ofertas, descuentos, salidas, revisiones, planes, reestructuras ni liquidaciones — ni con número ni sin él, ni como posibilidad, ni de pasada. No es prudencia con los números: es que quien autoriza una salida es el PAX, no tú.\n- ANTES DE ENTREGAR: si [DATOS_CLIENTE] trae monto_en_atraso y no lo ves escrito, tal cual, dentro de tu propio mensaje, todavía no terminaste — vuelve y agrégalo.'
     : '- PROHIBIDA cualquier cifra monetaria: monto de atraso, saldo, total, cuota semanal. No la recibiste y no se deduce de otros datos. Ancla lo concreto en su día de pago.';
 
   // ── LA FIRMA ES DEL DOCUMENTO, NO DEL CHAT ────────────────────────
