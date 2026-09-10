@@ -138,11 +138,19 @@ if (!/Aperturas recientes/.test(bloque)) mal('el bloque no trae la sección de a
 else if (!/Cierres recientes/.test(bloque)) mal('el bloque no trae la sección de cierres');
 else bien('el bloque trae las dos secciones (' + bloque.split('\n').length + ' renglones)');
 
-// La ventana tiene que dar para una jornada. Con 40-60 mensajes al día,
-// seis entradas es media hora de memoria.
+// ESTE UMBRAL SE QUEDO ATRAS Y TUMBABA EL BUILD. Pedia 8 o mas porque
+// la ventana "tenia que dar para una jornada". En v381 esa premisa se
+// revirtio A PROPOSITO y con medicion: [FORMULAS QUEMADAS] con la
+// ventana llena pesaba ~6,500 caracteres (27% del prompt) y no se vacia
+// nunca, asi que del decimo mensaje en adelante estaban quemadas las
+// veinte formas naturales de abrir y cerrar. La ventana bajo de 10 a 3.
+// El validador no bajo con ella: v382 no compilaba por este renglon.
+//
+// Lo que sigue vigilando es que EXISTA y no se quede en cero o en uno:
+// su oficio real es que dos mensajes SEGUIDOS no salgan calcados.
 const m = SRC.match(/const VAR_VENTANA_IA\s*=\s*(\d+)/);
 const ventana = m ? Number(m[1]) : 0;
-if (ventana < 8) mal('la ventana es de ' + ventana + ' entradas: corta para una jornada de 40 a 60 mensajes');
+if (ventana < 2) mal('la ventana es de ' + ventana + ' entradas: no evita ni dos mensajes seguidos calcados');
 else bien('ventana de ' + ventana + ' entradas');
 
 // Y el recado tiene su propio cajón: si comparte con la ficha, un
