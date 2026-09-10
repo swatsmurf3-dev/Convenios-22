@@ -203,5 +203,70 @@ console.log('\n-- E · exports pegados a lo que exportan --');
   if (!sueltos) bien('6 modulos · ningun export separado de su declaracion');
 }
 
+// ── F · EL MANDATO DE monto_en_atraso NO SE AHOGA EN PROHIBICIONES ───
+// Encontrado el 9-sep sobre mensajes reales de Norma Elizabeth: 3 de 4
+// mensajes omitieron la cifra del atraso por completo, aunque
+// `construirBloqueDatosIA` SÍ la entregaba bien formada — el dato
+// llegaba, y la instrucción de escribirlo se perdía entre otras cinco
+// menciones de "cifra" en PROHIBIDO/NUNCA sobre temas distintos
+// (preguntas fundidas, lo que él va a dar, ofertas del PAX). El modelo
+// no distingue de cuál "cifra" habla cada veto tan bien como una
+// persona: entre más veces ve la palabra junto a un PROHIBIDO ajeno,
+// más fácil se le olvida que aquí sí va.
+//
+// Ninguno de los 31 validadores existentes lo veía: todos comprueban
+// PRESENCIA de reglas, no la DENSIDAD de prohibiciones alrededor de una
+// que manda. Se vigilan dos cosas: que el mandato exista, y que no
+// queden prohibiciones de "cifra" ajenas al atraso.
+// Guardia de REGRESIÓN, no barrido genérico: la primera versión buscaba
+// cualquier renglón con "cifra" junto a PROHIBIDO/NUNCA, y eso también
+// cazaba prosa legítima que solo usa "cifra" como referencia de lugar
+// ("aparece siempre entre la cifra y la pregunta"). Aquí se comprueba
+// contra las frases EXACTAS que causaron el problema real, no contra el
+// patrón general — así sobrevive a que el resto del archivo cambie.
+const FRASES_ROTAS = [
+  /ni con cifra ni sin ella/i,
+  /le pongas cifra a lo que [ée]l va a dar/i,
+  /<cifra>/,
+];
+function contarFrasesRotas(txt) {
+  return FRASES_ROTAS.filter(rx => rx.test(txt)).length;
+}
+
+console.log('\n-- F · el mandato de la cifra del atraso no se ahoga --');
+{
+  let sinMandato = 0, rotas = 0;
+  for (const etapa of ['seguimiento', 'visita', 'notificacion']) {
+    const p = prompt(0, etapa);
+    if (!/ESA CIFRA VA ESCRITA EN EL MENSAJE|ESCR[IÍ]BELO en el mensaje/.test(p)) {
+      sinMandato++; fallo('F', `${etapa}: no se encontró el mandato de escribir monto_en_atraso`);
+    }
+    const n = contarFrasesRotas(p);
+    if (n) { rotas += n; fallo('F', `${etapa}: reapareció una frase que ahoga la cifra entre otras prohibiciones (${n})`); }
+  }
+  // Y en el archivo entero, no solo en lo que arma `prompt()`: las dos
+  // copias de "Plan de pago, liquidación..." viven fuera de esta rama.
+  const fuenteCompleta = ['www/ia-nucleo.js'].map(f => readFileSync(join(RAIZ, f), 'utf8')).join('\n');
+  const rotasArchivo = contarFrasesRotas(fuenteCompleta);
+  if (rotasArchivo) { rotas += rotasArchivo; fallo('F', `ia-nucleo.js: ${rotasArchivo} frase(s) rota(s) en el archivo completo`); }
+
+  if (!sinMandato && !rotas)
+    bien('3 etapas + archivo completo · mandato presente · ninguna de las 3 frases que diluían la cifra reapareció');
+
+  // El mandato de arriba no sirve de nada si el dato nunca llega: que
+  // construirBloqueDatosIA de verdad entregue el número.
+  const datos = N.construirBloqueDatosIA(CLIENTE, 420, 1696, '8341234567', 'Angel Ubaldo', true, 2, undefined, 0);
+  if (!/monto_en_atraso:\s*"[^"]*1,?696/.test(datos))
+    fallo('F', 'construirBloqueDatosIA no entregó monto_en_atraso con el número esperado');
+  else bien('construirBloqueDatosIA entrega monto_en_atraso con el número');
+
+  if (process.argv.includes('--negativo')) {
+    const roto = 'PROHIBIDO ofrecer nada — ni con cifra ni sin ella. Y nunca le pongas cifra a lo que él va a dar. Tampoco <cifra> suelta.';
+    const n = contarFrasesRotas(roto);
+    if (n === 3) console.log('  Prueba negativa OK: las 3 frases rotas fueron detectadas.');
+    else console.log(`  !! PRUEBA NEGATIVA FALLIDA: se esperaban 3 hallazgos, hubo ${n}`);
+  }
+}
+
 console.log(`\n════ PROBLEMAS: ${problemas} ════`);
 process.exit(problemas ? 1 : 0);

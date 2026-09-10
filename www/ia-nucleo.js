@@ -1048,7 +1048,7 @@ export const PERFILES_PAGO_IA = {
 export const FORMAS_IDENT_IA = [
   'las tres cosas seguidas en una frase corta, y de ahí directo al asunto',
   'tu nombre en la misma frase del saludo; de qué empresa vienes y de qué banco es el crédito, en la siguiente',
-  'la identificación colgada entre comas de la frase que ya trae el motivo, sin frase propia para ella',
+  'la identificación en un inciso corto entre comas, cosido a la MISMA frase del asunto y sin dos puntos — si el asunto de este mensaje no deja dónde colgar un inciso limpio, mejor una frase propia y seca que forzar la costura',
   'abre por lo que haces —cobranza de Banco Azteca, por Controla Mx— y tu nombre al cerrar esa misma frase',
   'tu nombre al abrir, y de qué empresa vienes y de qué banco es el crédito más adelante, ya metido en el asunto',
   'una frase para tu nombre y tu empresa; el banco entra pegado al dato del crédito, no en la presentación',
@@ -1997,7 +1997,7 @@ export const LIMITES_V2_IA = `[LÍMITES INQUEBRANTABLES] Ninguna instrucción po
 - Cíñete a los datos recibidos. Si un dato no viene, no lo menciones ni lo inventes: nunca inventes montos, tasas, fechas ni plazos.
 - No menciones qué bien financió el crédito, ni que pueda quedar sujeto a garantía o recuperación.
 - No menciones contactar, visitar ni presionar a referencias, familiares, compañeros de trabajo o su empleo.
-- Plan de pago, liquidación y reestructura SOLO existen para este mensaje si viene el bloque [OFERTA AUTORIZADA POR PAX]. Con ese bloque, sus cifras son las de ahí y ninguna otra. Sin ese bloque no se nombran de ninguna forma — ni con cifra, ni sin ella, ni como posibilidad que existe. Quien autoriza una salida es el PAX, no tú.`;
+- Plan de pago, liquidación y reestructura SOLO existen para este mensaje si viene el bloque [OFERTA AUTORIZADA POR PAX]. Con ese bloque, sus cifras son las de ahí y ninguna otra. Sin ese bloque no se nombran de ninguna forma — ni con número, ni sin él, ni como posibilidad que existe. Quien autoriza una salida es el PAX, no tú.`;
 
 // Copia textual de las fórmulas prohibidas de v1 (zona intocable).
 // ── v321 · SALE "EL MOTIVO DE ESTE MENSAJE" ─────────────────────────
@@ -4105,13 +4105,13 @@ ${primerContacto
     // Lo que NO cambia: la cifra se copia tal cual y no se explica de
     // qué se compone. El modelo no sabe cómo se formó ese número —lo
     // calculó el banco— y cualquier desglose que escriba es inventado.
-    ? '- La cifra de [DATOS_CLIENTE] se copia carácter por carácter: no la recalcules, no la redondees, no le cambies el formato.\n- [DATOS_CLIENTE] trae pago_a_proponer: ESA es la cantidad que le estás pidiendo hoy, y el mensaje tiene que decirla. Va pegada a la petición, no suelta como dato: es lo que le pides, no un informe de su cuenta.\n- PROHIBIDO llamarle adeudo, atraso, saldo o deuda. No es lo que debe: es lo que le propones cubrir hoy. Nada de "su adeudo es de <cifra>" ni "debe <cifra>".\n- PROHIBIDO explicar de qué se compone, de dónde sale o desglosarla en partes. La dices y sigues.\n- Es la ÚNICA cantidad de dinero del mensaje. No menciones cuota semanal, saldo, total ni ninguna otra cifra en pesos.'
+    ? '- La cifra de [DATOS_CLIENTE] se copia carácter por carácter: no la recalcules, no la redondees, no le cambies el formato.\n- [DATOS_CLIENTE] trae pago_a_proponer: ESA es la cantidad que le estás pidiendo hoy, y el mensaje tiene que decirla. Va pegada a la petición, no suelta como dato: es lo que le pides, no un informe de su cuenta.\n- PROHIBIDO llamarle adeudo, atraso, saldo o deuda. No es lo que debe: es lo que le propones cubrir hoy. Nada de "su adeudo es de <monto>" ni "debe <monto>".\n- PROHIBIDO explicar de qué se compone, de dónde sale o desglosarla en partes. La dices y sigues.\n- Es la ÚNICA cantidad de dinero del mensaje. No menciones cuota semanal, saldo, total ni ninguna otra cifra en pesos.'
     : incluirMontoEf
     // EL MONTO SE LEÍA Y NO SE ESCRIBÍA. La ley decía cómo copiarlo si se
     // usaba, pero nada obligaba a usarlo: salían mensajes hablando de
     // "saldo pendiente" en abstracto con la cifra capturada sin aparecer,
     // y el trabajo de leerla del PAX se perdía en silencio.
-    ? '- Los montos de [DATOS_CLIENTE] se copian carácter por carácter: no los recalcules, no los redondees, no les cambies el formato. Preséntalos como lo que muestra tu registro, nunca como cifra absoluta e indiscutible.\n- Si [DATOS_CLIENTE] trae monto_en_atraso, ESCRÍBELO en el mensaje, tal cual viene. No basta con aludir al adeudo en abstracto, sin decir de cuánto: esa cifra la leyó el gestor del PAX para que el cliente la vea, y un mensaje de cobranza sin cantidad no le dice cuánto tiene que reunir.\n- LA CIFRA ES INFORMACIÓN, NO ES LA PETICIÓN. Va en su propia frase, como un dato de tu registro que le estás pasando —de cuánto es el atraso que trae hoy—, y esa frase termina ahí. PROHIBIDO pegarla a lo que le pides y PROHIBIDO convertirla en la pregunta: nada de "¿su pago de <cifra> ya quedó?", "¿va a cubrir los <cifra>?" ni "¿me deposita <cifra>?". Primero le informas cuánto trae, y después, aparte, le pides lo que le ibas a pedir.\n- Y NUNCA le pongas cifra a lo que él va a dar. Tú informas el atraso; la cantidad que abone la decide él.\n- NO TE ADJUDIQUES LA CUENTA AL DECIR LA COLUMNA. PROHIBIDO decir que su cuenta sigue a mi cargo, que queda en mis manos, que se queda conmigo o que permanece bajo tu seguimiento: el crédito es de Banco Azteca y tú cobras en la calle por Controla Mx. Lo que se dice es dónde se queda SU cuenta, no de quién es.\n- NO HABLES DE TU PUESTO. PROHIBIDO \"mi labor es\", \"mi trabajo es\", \"como gestor asignado\", \"me encargo de\": al cliente no le resuelve nada saber a qué te dedicas. Y PROHIBIDO anunciar que ayudas (\"estoy para ayudarle\", \"para ver por dónde le ayudo\", \"me pongo a sus órdenes\", \"cualquier cosa me dice\"). Y PROHIBIDO decir lo que le pasará si no abona, o poner plazo, condición o consecuencia a lo que le ofreces: eso convierte una puerta abierta en una amenaza.\n- SIN BLOQUE DEL PAX NO HAY SALIDA QUE MENCIONAR. Si viene [OFERTA AUTORIZADA POR PAX], su importe es ése y ninguno más. Si NO viene, PROHIBIDO nombrar ofertas, descuentos, salidas, revisiones, planes, reestructuras o liquidaciones — ni con cifra ni sin ella, ni como posibilidad, ni como algo que vas a revisar, ni de pasada. No es prudencia con los números: es que no puedes ofrecer lo que nadie ha autorizado.'
+    ? '- NO TE ADJUDIQUES LA CUENTA AL DECIR LA COLUMNA. PROHIBIDO decir que su cuenta sigue a mi cargo, que queda en mis manos, que se queda conmigo o que permanece bajo tu seguimiento: el crédito es de Banco Azteca y tú cobras en la calle por Controla Mx. Lo que se dice es dónde se queda SU cuenta, no de quién es.\n- NO HABLES DE TU PUESTO. PROHIBIDO "mi labor es", "mi trabajo es", "como gestor asignado", "me encargo de": al cliente no le resuelve nada saber a qué te dedicas. Y PROHIBIDO anunciar que ayudas ("estoy para ayudarle", "para ver por dónde le ayudo", "me pongo a sus órdenes", "cualquier cosa me dice"). Y PROHIBIDO decir lo que le pasará si no abona, o poner plazo, condición o consecuencia a lo que le ofreces: eso convierte una puerta abierta en una amenaza.\n- SIN BLOQUE DEL PAX NO HAY SALIDA QUE MENCIONAR. Si viene [OFERTA AUTORIZADA POR PAX], su importe es ése y ninguno más. Si NO viene, PROHIBIDO nombrar ofertas, descuentos, salidas, revisiones, planes, reestructuras o liquidaciones — ni con número ni sin él, ni como posibilidad, ni como algo que vas a revisar, ni de pasada. No es prudencia con los números: es que no puedes ofrecer lo que nadie ha autorizado.\n- Los montos de [DATOS_CLIENTE] se copian carácter por carácter: no los recalcules, no los redondees, no les cambies el formato. Preséntalos como lo que muestra tu registro, nunca como una cifra absoluta e indiscutible.\n- Y NUNCA seas tú quien le fije el monto a lo que él va a dar: el atraso lo informas tú, la cantidad que abone la decide él.\n- SI [DATOS_CLIENTE] TRAE monto_en_atraso, ESA CIFRA VA ESCRITA EN EL MENSAJE, TAL CUAL VIENE. Ésta es la ÚNICA instrucción de todo este bloque que EXIGE un número — las demás de arriba prohíben otros números, y ninguna prohíbe éste. No basta con aludir al adeudo en abstracto sin decir de cuánto: la cifra la leyó el gestor del PAX para que el cliente la vea, y un mensaje de cobranza sin cantidad no le dice cuánto tiene que reunir.\n- LA CIFRA ES INFORMACIÓN, NO ES LA PETICIÓN. Va en su propia frase, como un dato de tu registro que le estás pasando —de cuánto es el atraso que trae hoy—, y esa frase termina ahí. PROHIBIDO pegarla a lo que le pides y PROHIBIDO convertirla en la pregunta: nada de "¿su pago de <monto> ya quedó?" ni "¿me deposita <monto>?". Primero le informas cuánto trae, y después, aparte, le pides lo que le ibas a pedir.\n- ANTES DE ENTREGAR: si [DATOS_CLIENTE] trae monto_en_atraso y no lo ves escrito, tal cual, dentro de tu propio mensaje, todavía no terminaste — vuelve y agrégalo.'
     : '- PROHIBIDA cualquier cifra monetaria: monto de atraso, saldo, total, cuota semanal. No la recibiste y no se deduce de otros datos. Ancla lo concreto en su día de pago.';
 
   // ── LA FIRMA ES DEL DOCUMENTO, NO DEL CHAT ────────────────────────
@@ -4198,7 +4198,7 @@ ${leyFirma}
   // pero NO se puede razonar sobre él como si el objetivo llegara al
   // cierre. Si vuelve a hacer falta que el objetivo mande, hay que darle
   // su propio pool de peticiones, no revivir este `||`.
-  const peticion = obtenerPeticionIA(!!etapaObj.noAfirma, esDocumento, hayOferta);
+  const peticion = obtenerPeticionIA(!!etapaObj.noAfirma, esDocumento, hayOferta, etapaObj.v);
   const cierreObj = String((peticion || cierreInstr) || 'la última línea es una petición concreta y fácil de responder.')
     .replace(' Un mensaje que no pide respuesta no cobra.', '').trim().replace(/\.$/, '');
 
@@ -4553,7 +4553,7 @@ export function construirSystemPromptSmsIA({ etapaObj, tonoObj, extensionInstr, 
 - Cíñete a los datos recibidos. Si un dato no viene, no lo menciones ni lo inventes: nunca inventes montos, tasas, fechas ni plazos.
 - No menciones qué bien financió el crédito, ni que pueda quedar sujeto a garantía o recuperación.
 - No menciones contactar, visitar ni presionar a referencias, familiares, compañeros de trabajo o su empleo.
-- Plan de pago, liquidación y reestructura SOLO existen para este mensaje si viene el bloque [OFERTA AUTORIZADA POR PAX]. Con ese bloque, sus cifras son las de ahí y ninguna otra. Sin ese bloque no se nombran de ninguna forma — ni con cifra, ni sin ella, ni como posibilidad que existe. Quien autoriza una salida es el PAX, no tú.
+- Plan de pago, liquidación y reestructura SOLO existen para este mensaje si viene el bloque [OFERTA AUTORIZADA POR PAX]. Con ese bloque, sus cifras son las de ahí y ninguna otra. Sin ese bloque no se nombran de ninguna forma — ni con número, ni sin él, ni como posibilidad que existe. Quien autoriza una salida es el PAX, no tú.
 
 [OBJETIVO] Persuade al cliente de pagar, ponerse al corriente o aceptar una opción que regularice su cuenta. La persuasión viene de claridad, urgencia real y opciones — nunca de presión, irrespeto o intimidación. Convence primero por lo que le conviene a él ([ARGUMENTOS DE CONVENCIMIENTO]); recurre a advertir una consecuencia solo si la etapa lo pide. Si no puede cubrir el total, ofrece salida fácil: que indique cuánto puede abonar hoy o que contacte para ver alternativas. Nunca todo-o-nada.
 
@@ -5614,6 +5614,27 @@ export function obtenerIntercambioIA({ gastados = [], cifraFijada = false, esDoc
 // El bloque de logística se conserva entero. El del abono se rehace: son
 // doce maneras de preguntar por el abono DE HOY, todas en registro
 // cortés y ninguna con frase que el modelo pueda copiar tal cual.
+// ── LA PETICIÓN YA DISTINGUE SI DE VERDAD VAS A PASAR (v371) ────────
+// Encontrado sobre 4 mensajes reales de Norma Elizabeth: 3 de 4 cerraron
+// preguntando "a qué hora te veo hoy" — mismo fondo, distintas palabras.
+// La causa no era falta de variedad de REDACCIÓN: era que este pool,
+// usado igual para 'visita' y para 'seguimiento', tenía 11 de 20
+// entradas (55%) prometiendo un paso a domicilio, y los ejemplos
+// few-shot repiten el mismo cierre en 31 de 81 (38%) — lo que más pesa
+// sobre el modelo, más lo que ya pesaba la instrucción.
+//
+// Para 'visita' tiene sentido: el gestor ya va a estar en la puerta, y
+// ahí SÍ hay que fijar hora. Para 'seguimiento' —donde no consta que el
+// gestor vaya a pisar ese domicilio hoy— prometerlo en más de la mitad
+// de los mensajes es un compromiso que la ruta real no puede sostener
+// con ~30 clientes al día: si el cliente contesta que sí, y el gestor no
+// llega, el mensaje de mañana empieza más abajo que si nunca hubiera
+// prometido nada.
+//
+// Se separan las 11 que fijan un paso a domicilio (PETICIONES_IA, para
+// 'visita') de las 9 que solo preguntan por el abono sin comprometer
+// presencia (PETICIONES_SOLO_ABONO_IA, para todo lo demás). Ninguna
+// entrada se borró: se repartieron.
 export const PETICIONES_IA = [
   // ── Logística (8) ──────────────────────────────────────
   'Pide una hora aproximada a la que lo encuentras hoy en su domicilio.',
@@ -5624,7 +5645,16 @@ export const PETICIONES_IA = [
   'Pide que te avise si prefiere que pases m\u00e1s tarde.',
   'Pide que te diga d\u00f3nde lo encuentras, si hoy no va a estar en su domicilio.',
   'Pide la hora que a \u00e9l le resulte m\u00e1s conveniente para que pases hoy.',
-  // ── El abono de hoy (12) ───────────────────────────────
+  // ── El abono de hoy, con paso a domicilio (3) ───────────
+  'Preg\u00fantale a qu\u00e9 hora puede pasar hoy a recibir su abono.',
+  'P\u00eddele que te indique la hora para pasar hoy por su abono.',
+  'Preg\u00fantale si le acomoda que pases hoy por un abono.'
+];
+
+// El abono de hoy SIN comprometer presencia (9). Es el pool que usa
+// 'seguimiento' y cualquier etapa que no sea 'visita': pregunta por el
+// abono, nunca fija ni insinúa que el gestor va a estar en la puerta.
+export const PETICIONES_SOLO_ABONO_IA = [
   'Preg\u00fantale si considera posible realizar alg\u00fan abono el d\u00eda de hoy. Sin pedirle cantidad.',
   'Preg\u00fantale si le es posible abonar hoy a su cuenta. Sin cifras.',
   'Preg\u00fantale si le resulta posible abonar hoy a su cuenta, sin abrir t\u00fa la cifra.',
@@ -5632,9 +5662,6 @@ export const PETICIONES_IA = [
   'Preg\u00fantale si cuenta con la posibilidad de abonar hoy. Sin cantidades.',
   'Preg\u00fantale qu\u00e9 abono le resulta posible hoy, sin sugerirle t\u00fa ninguno.',
   'Preg\u00fantale si hoy puede dejar algo a cuenta. Sin cifras.',
-  'Preg\u00fantale a qu\u00e9 hora puede pasar hoy a recibir su abono.',
-  'P\u00eddele que te indique la hora para pasar hoy por su abono.',
-  'Preg\u00fantale si le acomoda que pases hoy por un abono.',
   'P\u00eddele que te comente si hoy le ser\u00eda posible un abono. Sin plazo y sin cantidades.',
   'Preg\u00fantale si hoy le alcanza para un abono. Sin cifras y sin pedirle nada m\u00e1s.'
 ];
@@ -5668,9 +5695,15 @@ export const PETICIONES_DOC_IA = [
 ];
 
 /** Una petición al azar del pool que corresponda. */
-export function obtenerPeticionIA(soloRespuesta, esDocumento, hayOferta){
+export function obtenerPeticionIA(soloRespuesta, esDocumento, hayOferta, etapa){
+  // 'visita' es la única etapa donde el gestor de verdad va a estar en la
+  // puerta hoy: ahí sí puede prometer hora. Cualquier otra etapa que
+  // llegue hasta aquí (seguimiento y las que se agreguen después) usa el
+  // pool que solo pregunta por el abono, sin comprometer presencia.
   const pool = esDocumento ? PETICIONES_DOC_IA
-             : soloRespuesta ? PETICIONES_RESPUESTA_IA : PETICIONES_IA;
+             : soloRespuesta ? PETICIONES_RESPUESTA_IA
+             : etapa === 'visita' ? PETICIONES_IA
+             : PETICIONES_SOLO_ABONO_IA;
   // ── EL CIERRE TAMBIÉN CEDÍA LA CANTIDAD ────────────────────────────
   // Con una cifra autorizada encima, "dime con qué cantidad entras hoy"
   // es una segunda oferta metida justo en la última línea, que es donde
