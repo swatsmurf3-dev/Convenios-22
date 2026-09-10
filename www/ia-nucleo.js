@@ -266,22 +266,32 @@ export const ANGULOS_IA = [
   // UNIVERSALES (visita + seguimiento). `todas:true` en vez de contar la
   // longitud: cuántas etapas existen es un número que cambia, y usarlo como
   // sinónimo de "universal" ya rompió el respaldo una vez.
+  //
+  // v374/375: se etiquetan con presionMin/presionMax los ángulos donde
+  // el texto YA trae, por sí solo, una urgencia o una calidez que no
+  // tiene sentido mezclar con el extremo contrario de Presión — 3
+  // urgentes que solo entran en Alta, 4 de acomodo/calidez que solo
+  // entran en Suave. Media queda como el terreno neutro: todo lo que no
+  // es ni urgente ni de trato personal, que es justo lo que pide su
+  // frase de tono nueva ("no en el trato personal ni en ninguna
+  // advertencia"). El resto, sin etiqueta, sigue disponible para las
+  // tres: no se tocan por no tener una razón tan clara como éstas.
   {todas:true, etapas:['visita','seguimiento'], txt:'Apóyate sobre todo en el dato concreto de su crédito (su cuota, su día de pago).'},
   {todas:true, etapas:['visita','seguimiento'], txt:'Apóyate sobre todo en el beneficio de quedar al corriente y dejar el pendiente atrás.'},
   {todas:true, etapas:['visita','seguimiento'], txt:'Apóyate sobre todo en facilitarle el paso: que responderte le tome un segundo.'},
   {todas:true, etapas:['visita','seguimiento'], txt:'Apóyate sobre todo en el trato directo: que sabe con quién está tratando y que no lo van a andar pasando de un lado a otro.'},
   {todas:true, etapas:['visita','seguimiento'], txt:'Apóyate sobre todo en el avance que ya lleva del plan, que es suyo y no conviene desperdiciar.'},
-  {todas:true, etapas:['visita','seguimiento'], txt:'Apóyate sobre todo en quitarle el peso de encima: dejarlo resuelto es dejar de pensarlo cada semana.'},
-  {todas:true, etapas:['visita','seguimiento'], txt:'Apóyate sobre todo en que tú te acomodas a él —horario, forma, cantidad— y no al revés.'},
+  {todas:true, etapas:['visita','seguimiento'], presionMax:'media', txt:'Apóyate sobre todo en quitarle el peso de encima: dejarlo resuelto es dejar de pensarlo cada semana.'},
+  {todas:true, etapas:['visita','seguimiento'], presionMax:'suave', txt:'Apóyate sobre todo en que tú te acomodas a él —horario, forma, cantidad— y no al revés.'},
 
   // VISITA HOY — hay un pendiente constatado y el gestor va a estar ahí.
   // Es la única que puede empujar a resolver hoy sin condicionales.
   {etapas:['visita'], txt:'Apóyate sobre todo en lo fácil que es resolverlo hoy mismo.'},
-  {etapas:['visita'], txt:'Apóyate sobre todo en pedir una respuesta concreta: cuánto y cuándo.'},
-  {etapas:['visita'], txt:'Apóyate sobre todo en que el tiempo corre y conviene no dejarlo pasar más.'},
+  {etapas:['visita'], presionMin:'alta', txt:'Apóyate sobre todo en pedir una respuesta concreta: cuánto y cuándo.'},
+  {etapas:['visita'], presionMin:'alta', txt:'Apóyate sobre todo en que el tiempo corre y conviene no dejarlo pasar más.'},
   {etapas:['visita'], txt:'Apóyate sobre todo en la claridad: que quede clarísimo qué sigue después de este mensaje.'},
   {etapas:['visita'], txt:'Apóyate sobre todo en que ya andas por su rumbo: el esfuerzo del viaje ya está hecho y aprovecharlo no le cuesta nada.'},
-  {etapas:['visita'], txt:'Apóyate sobre todo en evitarle la espera: si contesta ahora, no tiene que estar pendiente de a qué hora le tocan.'},
+  {etapas:['visita'], presionMin:'alta', txt:'Apóyate sobre todo en evitarle la espera: si contesta ahora, no tiene que estar pendiente de a qué hora le tocan.'},
   {etapas:['visita'], txt:'Apóyate sobre todo en la parcialidad: que no necesita traer el total para que la visita sirva de algo.'},
   {etapas:['visita'], txt:'Apóyate sobre todo en darle el control de la cita: que elija él la hora en vez de que se la impongas.'},
   {etapas:['visita'], txt:'Apóyate sobre todo en la continuidad: eres el mismo gestor que va a seguir pasando, no un número distinto cada semana.'},
@@ -308,7 +318,17 @@ export const ANGULOS_IA = [
   {etapas:['ultima'], txt:'Apóyate sobre todo en que un abono parcial ya frena lo que va corriendo, aunque no sea el total.'}
 ];
 
-export function obtenerSemillaVariabilidadIA(etapaValor){
+const _ORDEN_PRESION_ANGULO = ['suave', 'media', 'alta'];
+function _entraPorPresion(a, presionValor){
+  if (!presionValor) return true; // llamador sin noción de presión (p.ej. centro de envío): no se filtra
+  const i = _ORDEN_PRESION_ANGULO.indexOf(presionValor);
+  if (i < 0) return true; // valor que no reconocemos: no se filtra, mejor pasarlo todo que vaciar la bolsa
+  if (a.presionMin && i < _ORDEN_PRESION_ANGULO.indexOf(a.presionMin)) return false;
+  if (a.presionMax && i > _ORDEN_PRESION_ANGULO.indexOf(a.presionMax)) return false;
+  return true;
+}
+
+export function obtenerSemillaVariabilidadIA(etapaValor, presionValor){
   // Los ángulos propios de una situación se SUMAN a los del catálogo
   // general. Sustituirlos habría dejado a seguimiento con cuatro en vez
   // de diez, que es menos variedad, no más.
@@ -320,7 +340,13 @@ export function obtenerSemillaVariabilidadIA(etapaValor){
   // una situación nueva ese número deja de significar "universal" y el
   // respaldo se queda vacío.
   const universales = ANGULOS_IA.filter(a=>a.todas);
-  const pool = permitidos.length ? permitidos : (universales.length ? universales : ANGULOS_IA);
+  const base = permitidos.length ? permitidos : (universales.length ? universales : ANGULOS_IA);
+  // v374: filtro de presión SOBRE ese resultado, con el mismo criterio que
+  // ya usaba obtenerPeticionIA para su propio filtro de oferta: si el
+  // filtro dejara la bolsa sin nada, se sortea de `base` entero — vaciar
+  // la bolsa es peor que ignorar la presión por esta vez.
+  const filtrados = base.filter(a => _entraPorPresion(a, presionValor));
+  const pool = filtrados.length ? filtrados : base;
   return pool[Math.floor(Math.random()*pool.length)].txt;
 }
 
@@ -949,10 +975,10 @@ export const ANGULOS_SEGUIMIENTO_IA = [
   {etapas:['seguimiento'], txt:'Apóyate sobre todo en ofrecerle alternativas por si le quedó pendiente.'},
   {etapas:['seguimiento'], txt:'Apóyate sobre todo en confirmar cómo va, sin dar nada por hecho.'},
   {etapas:['seguimiento'], txt:'Apóyate sobre todo en que tu registro puede ir atrasado y prefieres oírlo de él antes que de un sistema.'},
-  {etapas:['seguimiento'], txt:'Apóyate sobre todo en lo barato que le sale contestar: una palabra y ya, sin explicaciones ni justificaciones.'},
+  {etapas:['seguimiento'], presionMax:'suave', txt:'Apóyate sobre todo en lo barato que le sale contestar: una palabra y ya, sin explicaciones ni justificaciones.'},
   {etapas:['seguimiento'], txt:'Apóyate sobre todo en la puerta del comprobante: si ya lo hizo, que te lo mande y queda cerrado en el momento.'},
   {etapas:['seguimiento'], txt:'Apóyate sobre todo en no dejar que se le empalme con la semana siguiente, dicho como cuidado y no como advertencia.'},
-  {etapas:['seguimiento'], txt:'Apóyate sobre todo en que cualquiera de las dos respuestas te sirve y ninguna lo compromete a nada.'},
+  {etapas:['seguimiento'], presionMax:'suave', txt:'Apóyate sobre todo en que cualquiera de las dos respuestas te sirve y ninguna lo compromete a nada.'},
   {etapas:['seguimiento'], txt:'Apóyate sobre todo en la normalidad de la pregunta: la haces con todos, no es que le estés reclamando a él.'},
   {etapas:['seguimiento'], txt:'Apóyate sobre todo en que resolverlo contigo le ahorra vueltas: no tiene que ir a ningún lado ni hablarle a nadie más.'}
 ];
@@ -2847,7 +2873,17 @@ export const PRESIONES_V2 = [
   //
   // Advertir sigue siendo posible: es lo que distingue a la presión Alta.
   {v:'media', l:'⚖️ Media', consecOn:false,
-   tono:'Profesional y claro, cordial sin frialdad. Convence primero por lo que el cliente gana; si adviertes algo, MÁXIMO UNA consecuencia de las permitidas, mencionada con serenidad y solo si la situación lo amerita.'},
+   // v373: reescrito. Encontrado sobre la queja de Angel de que "el tono
+   // no viene nada": con semilla fija, Suave y Media daban EL MISMO
+   // prompt salvo 1 de 112 líneas — la propia frase de tono, y esa frase
+   // encima prometía algo que no se cumplía ("si adviertes algo, MÁXIMO
+   // UNA consecuencia de las permitidas") cuando consecOn:false deja
+   // bloqueConsecuencias vacío: no hay ninguna permitida que advertir.
+   // Se quita la promesa que no se sostiene y se le da un ángulo propio
+   // —directo y práctico, no de aliado— en vez de una calidez casi
+   // calcada de Suave. Sigue sin tocar consecOn: la razón de fondo por
+   // la que se apagó (arriba) no cambió.
+   tono:'Profesional y directo, sin la calidez de aliado de Suave ni la firmeza de Alta: vas al grano con respeto, apoyado en lo que el cliente gana al ponerse al corriente — no en el trato personal ni en ninguna advertencia. PROHIBIDO mencionar consecuencias, intereses moratorios, buró o acciones legales: esa palanca es solo de Alta.'},
   {v:'alta', l:'🔥 Alta', consecOn:true,
    tono:'Firme y directo: urgencia real, sin rodeos, sin faltar el respeto y sin intimidar. Apóyate en las consecuencias permitidas (máximo dos) y en pedir definición inmediata.'}
 ];
@@ -3715,7 +3751,8 @@ export function construirSystemPromptV2IA(ctx){
         return partes.join(' → ');
       })()
     : _esqLimpio;
-  const angulo         = obtenerSemillaVariabilidadIA(etapaObj.v);
+  const _presionActual = String((tonoObj && tonoObj.v) || '').replace(/^presion-/, '') || null;
+  const angulo         = obtenerSemillaVariabilidadIA(etapaObj.v, _presionActual);
   // Sin memoria detrás no se puede afirmar que ya se le escribió: sale
   // la bolsa base, que habla del punto en que está la CUENTA y no de
   // mensajes anteriores. Ver el comentario de APERTURAS_PREVIO_BASE.
@@ -4111,7 +4148,7 @@ ${primerContacto
     // usaba, pero nada obligaba a usarlo: salían mensajes hablando de
     // "saldo pendiente" en abstracto con la cifra capturada sin aparecer,
     // y el trabajo de leerla del PAX se perdía en silencio.
-    ? '- NO TE ADJUDIQUES LA CUENTA AL DECIR LA COLUMNA. PROHIBIDO decir que su cuenta sigue a mi cargo, que queda en mis manos, que se queda conmigo o que permanece bajo tu seguimiento: el crédito es de Banco Azteca y tú cobras en la calle por Controla Mx. Lo que se dice es dónde se queda SU cuenta, no de quién es.\n- NO HABLES DE TU PUESTO. PROHIBIDO "mi labor es", "mi trabajo es", "como gestor asignado", "me encargo de": al cliente no le resuelve nada saber a qué te dedicas. Y PROHIBIDO anunciar que ayudas ("estoy para ayudarle", "para ver por dónde le ayudo", "me pongo a sus órdenes", "cualquier cosa me dice"). Y PROHIBIDO decir lo que le pasará si no abona, o poner plazo, condición o consecuencia a lo que le ofreces: eso convierte una puerta abierta en una amenaza.\n- SIN BLOQUE DEL PAX NO HAY SALIDA QUE MENCIONAR. Si viene [OFERTA AUTORIZADA POR PAX], su importe es ése y ninguno más. Si NO viene, PROHIBIDO nombrar ofertas, descuentos, salidas, revisiones, planes, reestructuras o liquidaciones — ni con número ni sin él, ni como posibilidad, ni como algo que vas a revisar, ni de pasada. No es prudencia con los números: es que no puedes ofrecer lo que nadie ha autorizado.\n- Los montos de [DATOS_CLIENTE] se copian carácter por carácter: no los recalcules, no los redondees, no les cambies el formato. Preséntalos como lo que muestra tu registro, nunca como una cifra absoluta e indiscutible.\n- Y NUNCA seas tú quien le fije el monto a lo que él va a dar: el atraso lo informas tú, la cantidad que abone la decide él.\n- SI [DATOS_CLIENTE] TRAE monto_en_atraso, ESA CIFRA VA ESCRITA EN EL MENSAJE, TAL CUAL VIENE. Ésta es la ÚNICA instrucción de todo este bloque que EXIGE un número — las demás de arriba prohíben otros números, y ninguna prohíbe éste. No basta con aludir al adeudo en abstracto sin decir de cuánto: la cifra la leyó el gestor del PAX para que el cliente la vea, y un mensaje de cobranza sin cantidad no le dice cuánto tiene que reunir.\n- LA CIFRA ES INFORMACIÓN, NO ES LA PETICIÓN. Va en su propia frase, como un dato de tu registro que le estás pasando —de cuánto es el atraso que trae hoy—, y esa frase termina ahí. PROHIBIDO pegarla a lo que le pides y PROHIBIDO convertirla en la pregunta: nada de "¿su pago de <monto> ya quedó?" ni "¿me deposita <monto>?". Primero le informas cuánto trae, y después, aparte, le pides lo que le ibas a pedir.\n- ANTES DE ENTREGAR: si [DATOS_CLIENTE] trae monto_en_atraso y no lo ves escrito, tal cual, dentro de tu propio mensaje, todavía no terminaste — vuelve y agrégalo.'
+    ? '- NO TE ADJUDIQUES LA CUENTA AL DECIR LA COLUMNA. PROHIBIDO decir que su cuenta sigue a mi cargo, que queda en mis manos, que se queda conmigo o que permanece bajo tu seguimiento: el crédito es de Banco Azteca y tú cobras en la calle por Controla Mx. Lo que se dice es dónde se queda SU cuenta, no de quién es.\n- NO HABLES DE TU PUESTO. PROHIBIDO "mi labor es", "mi trabajo es", "como gestor asignado", "me encargo de": al cliente no le resuelve nada saber a qué te dedicas. Y PROHIBIDO anunciar que ayudas ("estoy para ayudarle", "para ver por dónde le ayudo", "me pongo a sus órdenes", "cualquier cosa me dice"). Y PROHIBIDO decir lo que le pasará si no abona, o poner plazo, condición o consecuencia a lo que le ofreces: eso convierte una puerta abierta en una amenaza.\n- SIN BLOQUE DEL PAX NO HAY SALIDA QUE MENCIONAR POR TU CUENTA. Si viene [OFERTA AUTORIZADA POR PAX], su importe es ése y ninguno más. Si NO viene Y TAMPOCO viene una alternativa elegida por el gestor, PROHIBIDO nombrar ofertas, descuentos, salidas, revisiones, planes, reestructuras o liquidaciones — ni con número ni sin él, ni como posibilidad, ni de pasada. No es prudencia con los números: es que no puedes ofrecer, con cifra, lo que nadie ha autorizado.\n- Los montos de [DATOS_CLIENTE] se copian carácter por carácter: no los recalcules, no los redondees, no les cambies el formato. Preséntalos como lo que muestra tu registro, nunca como una cifra absoluta e indiscutible.\n- Y NUNCA seas tú quien le fije el monto a lo que él va a dar: el atraso lo informas tú, la cantidad que abone la decide él.\n- SI [DATOS_CLIENTE] TRAE monto_en_atraso, ESA CIFRA VA ESCRITA EN EL MENSAJE, TAL CUAL VIENE. Ésta es la ÚNICA instrucción de todo este bloque que EXIGE un número — las demás de arriba prohíben otros números, y ninguna prohíbe éste. No basta con aludir al adeudo en abstracto sin decir de cuánto: la cifra la leyó el gestor del PAX para que el cliente la vea, y un mensaje de cobranza sin cantidad no le dice cuánto tiene que reunir.\n- LA CIFRA ES INFORMACIÓN, NO ES LA PETICIÓN. Va en su propia frase, como un dato de tu registro que le estás pasando —de cuánto es el atraso que trae hoy—, y esa frase termina ahí. PROHIBIDO pegarla a lo que le pides y PROHIBIDO convertirla en la pregunta: nada de "¿su pago de <monto> ya quedó?" ni "¿me deposita <monto>?". Primero le informas cuánto trae, y después, aparte, le pides lo que le ibas a pedir.\n- ANTES DE ENTREGAR: si [DATOS_CLIENTE] trae monto_en_atraso y no lo ves escrito, tal cual, dentro de tu propio mensaje, todavía no terminaste — vuelve y agrégalo.'
     : '- PROHIBIDA cualquier cifra monetaria: monto de atraso, saldo, total, cuota semanal. No la recibiste y no se deduce de otros datos. Ancla lo concreto en su día de pago.';
 
   // ── LA FIRMA ES DEL DOCUMENTO, NO DEL CHAT ────────────────────────
@@ -4132,7 +4169,35 @@ ${primerContacto
     ? `- La última línea es EXACTAMENTE esta cadena, carácter por carácter y sin invertir sus dos mitades: "Controla Mx | Gestor asignado"${firmaTelLinea ? `\n- Y justo debajo, en línea aparte, exactamente: "${firmaTelLinea}"` : ''}`
     : '- NO firmes. Ni pie de empresa, ni cargo, ni teléfonos al final, ni despedida de carta: esto es un WhatsApp que le llega desde tu número. El mensaje termina en lo que le pides.';
 
-  const LEY = `${LIMITES_V2_IA}
+  // v375: LIMITES_V2_IA (arriba, zona intocable) y la SIN BLOQUE DEL PAX
+  // de leyMonto (abajo) prohíben nombrar plan/liquidación/reestructura
+  // sin oferta del PAX — correcto contra que el MODELO se los invente
+  // solo. Pero SOLUCIONES_IA usa esas mismas tres palabras para la
+  // alternativa que el GESTOR elige a mano en "Afinar el mensaje", y esa
+  // instrucción entraba (línea de abajo, 'Alternativa que puedes
+  // ofrecer') exactamente en el mismo mensaje que el límite prohibía.
+  // Chocaban las dos, siempre, en el caso más común (sin oferta), y en
+  // esa pelea gana el límite —está escrito para ganar— así que estos
+  // tres chips no hacían nada: el gestor los marcaba y el mensaje salía
+  // igual que con 'Automático'.
+  //
+  // No se toca el límite: se aclara, una vez, que la prohibición es
+  // sobre que el MODELO se lo invente, no sobre que el GESTOR ya lo haya
+  // elegido. Sigue sin poder inventar cifras, plazos ni porcentajes para
+  // ella — de eso el límite de arriba manda exactamente igual que antes.
+  // v375: la excepción decía "lo ves más abajo, en Alternativa que puedes
+  // ofrecer" sin comprobar esCorto — y esa instrucción de abajo (línea
+  // ~4359) SÍ se excluye del corto, a propósito, por la misma razón que
+  // las otras tres cosas que no caben en dos renglones. Con extensión
+  // Corto, el modelo recibía permiso citando una instrucción que nunca
+  // llegaba a existir: referencia colgada, no un simple "no hace nada".
+  // Se gatea igual que la instrucción real: mismo criterio, mismo hueco.
+  const _solNecesitaPax = ['plan', 'liquidacion', 'reestructura'].includes((solucionObj || {}).v);
+  const excepcionAlternativa = (_solNecesitaPax && !hayOferta && !esCorto)
+    ? `\nEXCEPCIÓN PUNTUAL A LO DE ARRIBA: el gestor ya eligió "${solucionObj.l.replace(/^\S+\s/, '')}" como la alternativa de este mensaje (lo ves más abajo, en "Alternativa que puedes ofrecer"). Con esa elección hecha por él, sí puedes decirle que esa posibilidad existe — es justo lo que esa instrucción te pide. Lo que el límite de arriba sigue prohibiendo, sin excepción, es que TÚ le pongas cifra, plazo, número de exhibiciones o porcentaje: eso solo lo autoriza el PAX, elegir la alternativa no autoriza sus números.`
+    : '';
+
+  const LEY = `${LIMITES_V2_IA}${excepcionAlternativa}
 ${identidad}
 ${leyMonto}
 ${leyFirma}

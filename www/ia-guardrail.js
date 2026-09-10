@@ -687,7 +687,14 @@ function vCierre(cuerpoCrudo) {
   //
   // Si se añade un verbo a PETICIONES_IA o PETICIONES_DOC_IA, tiene que
   // entrar también aquí, o el mensaje se pagará dos veces.
-  const pide = /\?/.test(ultima) || /(d[íi]game|av[íi]seme|escr[íi]bame|conf[íi]rmeme|resp[óo]ndame|m[áa]ndeme|env[íi]eme|acl[áa]reme|d[íi]gale|le marco|me confirma|qu[ée] le parece|le llamo|solicito|le solicito|quedo a la espera|quedo al pendiente|necesito su respuesta|indicando|indique|comunique|comunicar|manifieste|confirme|dar cumplimiento|con qu[ée] cantidad|qu[ée] cantidad|cu[áa]nto)/i.test(ultima);
+  // v372: mismo hueco que ya se documentó arriba, encontrado sobre un
+  // mensaje real (Raciel Alonso) que SÍ seguía 'Pide que te avise si
+  // prefiere que pases más tarde' al pie de la letra y aun así reprobaba
+  // — "avise" solo estaba reconocido fusionado ("avíseme"), no suelto
+  // ("me avise"). Se revisaron los 4 pools completos contra este mismo
+  // hueco: comente, conteste y diga (usado 4 veces) tenían la misma
+  // grieta, así que entran los cuatro, no solo el que se vio primero.
+  const pide = /\?/.test(ultima) || /(d[íi]game|\bdiga\b|av[íi]seme|\bavise\b|escr[íi]bame|conf[íi]rmeme|resp[óo]ndame|m[áa]ndeme|env[íi]eme|acl[áa]reme|\baclare\b|d[íi]gale|le marco|me confirma|qu[ée] le parece|le llamo|solicito|le solicito|quedo a la espera|quedo al pendiente|necesito su respuesta|indicando|indique|comunique|comunicar|manifieste|confirme|\bcomente\b|\bconteste\b|dar cumplimiento|con qu[ée] cantidad|qu[ée] cantidad|cu[áa]nto)/i.test(ultima);
   return pide
     ? res('cierre', 'aviso', true)
     : res('cierre', 'aviso', false, 'La última línea no pide nada concreto.');

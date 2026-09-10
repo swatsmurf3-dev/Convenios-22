@@ -8618,7 +8618,8 @@ function _msgCampos(){
            ayuda:'Escríbelo como te salga, no se copia al mensaje: cambia por dónde entra y en qué se apoya. Si dice que no ha contestado, deja de escribirse como un primer contacto.'}));
 
       add(_msgGrupo('grupoAfinar','Afinar el mensaje', [
-        _msgCampoChipsTabla('solucion','Alternativa a ofrecer', op('solucion'), va('solucion')),
+        _msgCampoChipsTabla('solucion','Alternativa a ofrecer', op('solucion'), va('solucion'),
+            'No entra al mensaje si eligen Extensión Corto, ni si hay oferta capturada en Cifras del mensaje: en ambos casos no hay espacio o ya hay una cifra que manda.'),
         _msgCampoChipsTabla('extension','Extensión', op('extension'), va('extension')),
         _msgCampoNum('lineas','Líneas exactas','ia-lineas-custom',
             'Vacío = usar la extensión de arriba.'),
@@ -8704,7 +8705,8 @@ function _msgCampos(){
            ayuda:'Escríbelo como te salga, no se copia al mensaje: cambia por dónde entra y en qué se apoya. Si dice que no ha contestado, deja de escribirse como un primer contacto.'}));
 
       add(_msgGrupo('grupoAfinar','Afinar el mensaje', [
-        _msgCampoChipsTabla('solucion','Alternativa a ofrecer', opL('solucion'), _msgLibre.solucion),
+        _msgCampoChipsTabla('solucion','Alternativa a ofrecer', opL('solucion'), _msgLibre.solucion,
+            'No entra al mensaje si eligen Extensión Corto: no hay espacio para explicarla.'),
         _msgCampoChipsTabla('extension','Extensión', opL('extension'), _msgLibre.extension)
       ]));
       break;
