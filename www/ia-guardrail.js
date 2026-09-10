@@ -230,6 +230,13 @@ const MULETILLAS_QUEMADAS = [
   { rx: /(siga|sigue|quede|queda|permanece)\s+(a\s+mi\s+cargo|en\s+mis\s+manos|bajo\s+mi\s+seguimiento)/i,
     nombre: 'sigue a mi cargo',
     porque: 'adjudicarse la cuenta; el crédito es de Banco Azteca' },
+  // La familia de la petición pedigüeña. Iba escrita en el prompt con sus
+  // cuatro cadenas exactas —el peor sitio— y baja aquí entera. El veto es
+  // el mismo; lo que cambia es que el modelo ya no las lee antes de
+  // escribir. Anclada desde herramientas/ejemplos-vs-ley.mjs.
+  { rx: /tendr[íi]a\s+manera\s+de|d[íi]game\s+si\s+le\s+es\s+posible|destinar\s+un\s+abono|dentro\s+de\s+sus\s+posibilidades/i,
+    nombre: 'dígame si le es posible',
+    porque: 'pide permiso para pedir: deshace la petición en el mismo renglón' },
 ];
 
 const PROMESAS_RESULTADO = [

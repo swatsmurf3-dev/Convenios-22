@@ -157,6 +157,23 @@ const leyQuemadas = anclar(
 
 const POOLS_SIN_LEY_QUEMADAS = /^(EJEMPLOS_RECADO_IA|EJEMPLOS_NOTIF)/;
 
+// ── EL VETO PUEDE VIVIR EN DOS SITIOS (v385) ─────────────────────────
+// Hasta v383 toda fórmula quemada se prohibía DENTRO del prompt, citada
+// letra por letra. Ese es el peor sitio posible: escribir una cadena para
+// vetarla la mete en el contexto del modelo, y la presencia pesa más que
+// la negación. Las que eran cadenas exactas bajaron a MULETILLAS_QUEMADAS
+// en ia-guardrail.js, donde se miden sobre el texto YA devuelto.
+//
+// El ancla resuelve ahora contra las dos leyes. Lo que sigue vigilando es
+// lo mismo: que ninguna cláusula se quede sin veto en NINGUNA de las dos,
+// y que ningún ejemplo enseñe lo que alguna prohíbe.
+const _mGr = srcGuardrail.match(/const MULETILLAS_QUEMADAS = \[([\s\S]*?)\n\];/);
+if (!_mGr) {
+  console.error('✗ no se encontró MULETILLAS_QUEMADAS en ia-guardrail.js');
+  process.exit(2);
+}
+const leyGuardrail = _mGr[1];
+
 const QUEMADAS = [
   { clausula: 'dígame si le es posible',
     termino: 'la familia «tendría manera de»',
@@ -176,10 +193,12 @@ const QUEMADAS = [
 ];
 
 for (const q of QUEMADAS) {
-  if (!leyQuemadas.includes(q.clausula)) {
+  if (!leyQuemadas.includes(q.clausula) && !leyGuardrail.includes(q.clausula)) {
     console.error(`✗ ANCLA PERDIDA: la cláusula «${q.clausula}» ya no está en`);
-    console.error('  FORMULAS_QUEMADAS_PROHIBIDAS_IA. O se levantó la prohibición —y hay');
-    console.error('  que quitar la regla de aquí— o se reescribió y hay que reanclarla.');
+    console.error('  FORMULAS_QUEMADAS_PROHIBIDAS_IA (www/ia-nucleo.js) ni en');
+    console.error('  MULETILLAS_QUEMADAS (www/ia-guardrail.js). O se levantó la');
+    console.error('  prohibición —y hay que quitar la regla de aquí— o se reescribió');
+    console.error('  y hay que reanclarla a la ley donde haya quedado.');
     process.exit(2);
   }
 }
