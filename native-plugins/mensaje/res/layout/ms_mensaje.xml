@@ -305,9 +305,14 @@
                     android:text="Guardar como plantilla" />
             </LinearLayout>
 
-            <!-- Línea de diagnóstico: build, motor y avisos del
-                 guardrail. Se lee en campo para saber exactamente qué
-                 se le mandó al modelo. -->
+            <!-- Diagnóstico completo: build, motor, chips elegidos y
+                 efectivos, huella del prompt, sorteo y guardrail. Se lee
+                 en campo para saber exactamente qué se le mandó al modelo.
+
+                 textIsSelectable: para copiarlo con mantener pulsado y
+                 "seleccionar todo". Es un atributo de XML a propósito —
+                 un botón de copiar pedía Kotlin, y Kotlin aquí se
+                 compila a ciegas. Esto se verifica antes de entregar. -->
             <TextView
                 android:id="@+id/msDebug"
                 android:layout_width="match_parent"
@@ -315,6 +320,7 @@
                 android:layout_marginTop="14dp"
                 android:textAppearance="@style/TextAppearance.ConvAU.LabelSmall"
                 android:textColor="@color/cau_on_surface_muted"
+                android:textIsSelectable="true"
                 android:visibility="gone"
                 android:text="" />
         </LinearLayout>

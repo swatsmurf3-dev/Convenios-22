@@ -9144,6 +9144,12 @@ async function _msgGenerar(valores){
     const d=document.getElementById(salida.debug); if(d) d.textContent='';
   }
   _msgTexto=''; _msgDebug='';
+  // SE BORRA AQUÍ, NO AL ESCRIBIRLO. Solo el generador de cobranza arma
+  // el bloque; negociación, directos y legal no. Sin este borrado, pedir
+  // una negociación mostraba el diagnóstico del mensaje ANTERIOR —
+  // datos correctos de un mensaje que no es el que tienes delante, que
+  // es peor que no tener diagnóstico.
+  window._ultimoDiagIA = '';
 
   // Plantilla elegida: no hay nada que generar, solo que sustituir. Se
   // deja el texto donde lo dejaría la IA, así enviar y guardar siguen
@@ -9207,7 +9213,13 @@ async function _msgGenerar(valores){
     if(nuevo) _msgTexto=nuevo;
     else if(!_msgAviso) _msgAviso='El generador no devolvió texto. Revisa la señal y vuelve a intentar.';
     const dbg=salida.debug?document.getElementById(salida.debug):null;
-    _msgDebug=dbg?(dbg.textContent||''):'';
+    // v380: LA HOJA NATIVA RECIBÍA SOLO LA LÍNEA CORTA.
+    // El bloque completo se armaba en ia-mensajes.js y se quedaba en
+    // window._ultimoDiagIA, que solo leía un botón del WebView — y el
+    // WebView no es la pantalla que se usa. Esta línea es el único punto
+    // por el que el diagnóstico cruza a la nativa, así que es aquí donde
+    // tiene que entrar el bloque, con la línea corta de respaldo.
+    _msgDebug = (window._ultimoDiagIA || '') || (dbg?(dbg.textContent||''):'');
   }catch(e){
     console.error('[ConvAU mensaje]', e);
     _msgAviso='No se pudo generar: '+(e&&e.message?e.message:'error desconocido');
