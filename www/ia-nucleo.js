@@ -158,6 +158,116 @@ export function configGeneracionIA(tipo, modelo){
   return cfg;
 }
 
+// ═══════════════════════════════════════════════════════════════════════
+// LO QUE VUELVE DEL MODELO SE NOMBRA
+// ═══════════════════════════════════════════════════════════════════════
+//
+// SÍNTOMA. «Respuesta vacía, intenta de nuevo.» Y volver a intentar no
+// arregla ninguna de las causas que producen esa frase.
+//
+// CAUSA. Los cuatro generadores tenían escrito, en este orden:
+//
+//     if(!texto) throw new Error('Respuesta vacía, intenta de nuevo.');
+//     if(finishReason === 'MAX_TOKENS') avisar('se cortó por tokens');
+//
+// El aviso de MAX_TOKENS está bien escrito y es correcto — pero va
+// DESPUÉS del throw. Cuando el corte por tokens deja el texto vacío, que
+// es el caso documentado y el más grave, la línea que explicaría lo que
+// pasó NO SE EJECUTA NUNCA. Solo se alcanza en el caso leve, con texto
+// parcial. Y un bloqueo del filtro de seguridad llegaba igual: sin
+// texto, sin nombre, y con una instrucción —«intenta de nuevo»— que es
+// justo lo único que no lo arregla.
+//
+// Es la misma lección de mensajeErrorFoto() devolviendo cadena vacía:
+// una rama que se calla cuesta más que una que grita, y el dato que hace
+// falta para no volver a adivinar va DENTRO del mensaje.
+//
+// REGLA. `motivo` nunca vuelve vacío cuando no hay texto. Si no se sabe
+// la causa, lo dice — pero no manda a repetir.
+export function leerRespuestaIA(data){
+  const cand    = (data && data.candidates && data.candidates[0]) || null;
+  const fin     = (cand && cand.finishReason) || '';
+  const bloqueo = (data && data.promptFeedback && data.promptFeedback.blockReason) || '';
+
+  // Concatenar TODOS los parts que no sean 'thought': con gemini-3 el
+  // pensamiento puede ocupar parts[0] y dejar el texto visible después.
+  let texto = ((cand && cand.content && cand.content.parts) || [])
+    .filter(pt => pt && !pt.thought && typeof pt.text === 'string' && pt.text)
+    .map(pt => pt.text).join('').trim();
+  texto = texto.replace(/^["'“]|["'”]$/g, '').trim();
+
+  // Los riesgos solo se nombran cuando dicen algo: NEGLIGIBLE en las
+  // cuatro categorías es el caso normal y no le aporta nada al gestor.
+  const riesgos = ((cand && cand.safetyRatings) || [])
+    .filter(r => r && (r.blocked || (r.probability && r.probability !== 'NEGLIGIBLE')))
+    .map(r => String(r.category || '').replace('HARM_CATEGORY_', '') + '=' + r.probability)
+    .join(' · ');
+
+  let motivo = '';
+  if (!texto) {
+    if (bloqueo) {
+      motivo = 'El filtro de seguridad bloqueó la petición antes de escribir (' + bloqueo + ')'
+             + (riesgos ? ' · ' + riesgos : '')
+             + '. Repetir da lo mismo: cambia el enfoque o quita el dato que lo dispara.';
+    } else if (fin === 'MAX_TOKENS') {
+      motivo = 'Se acabó el límite de tokens antes de escribir una sola línea. '
+             + 'Pide el mensaje más corto o quita contexto.';
+    } else if (fin === 'SAFETY' || fin === 'PROHIBITED_CONTENT') {
+      motivo = 'El filtro de seguridad detuvo la redacción (' + fin + ')'
+             + (riesgos ? ' · ' + riesgos : '') + '. Repetir da lo mismo.';
+    } else if (fin === 'RECITATION') {
+      motivo = 'El modelo se detuvo por recitación (RECITATION): estaba copiando texto que reconoce.';
+    } else if (fin) {
+      motivo = 'El modelo no devolvió texto (finishReason=' + fin + ').';
+    } else {
+      // El «no sé qué pasó» honesto. No sugiere ninguna acción, a
+      // propósito: es preferible a mandar a repetir la generación.
+      motivo = 'El modelo no devolvió texto y no dijo por qué.';
+    }
+  }
+
+  // `cortado` es el caso LEVE: sí hay texto, pero está a medias.
+  return { texto, motivo, fin, bloqueo, riesgos, cortado: fin === 'MAX_TOKENS' && !!texto };
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// UNA CUOTA LLENA NO ES UN FALLO DEFINITIVO: ES UN FALLO CON HORA
+// ═══════════════════════════════════════════════════════════════════════
+//
+// CAUSA. Los generadores llevan todos la misma línea:
+//
+//     if(json.error && (code===429 || code===503)){ lastErr=json.error; continue; }
+//
+// Ese `continue` avanza al siguiente modelo de la lista. Desde que
+// MODELOS_REDACCION tiene UN SOLO elemento no hay siguiente: el bucle
+// termina y el error se lanza en el mismo milisegundo. La estructura de
+// reintento quedó vacía cuando se quitó el respaldo, y no se notó porque
+// en el generador el 429 sale de uno en uno.
+//
+// centro-envio.js ya sabía esperar —Math.min(2000*n, 10000)— porque ahí
+// el problema se ve de golpe, en cadena. Esto es lo mismo, para uno.
+//
+// La espera es corta a propósito: el gestor está parado en una puerta.
+// Un 429 vuelve en menos de un segundo, así que reintentar cuesta poco
+// más que la espera; el tope de fetchConTope sigue mandando sobre el
+// tiempo total de cada intento.
+export async function pedirConEsperaIA(intento, opciones){
+  const o = opciones || {};
+  const max  = o.intentos || 3;
+  const base = o.esperaMs || 1500;
+  const tope = o.topeMs   || 6000;
+  let ultimo = null;
+  for (let i = 1; i <= max; i++){
+    ultimo = await intento(i);
+    const code = ultimo && ultimo.error && ultimo.error.code;
+    if (!(code === 429 || code === 503) || i === max) return ultimo;
+    const espera = Math.min(base * i, tope);
+    if (typeof o.avisar === 'function') o.avisar(espera, i, code);
+    await new Promise(r => setTimeout(r, espera));
+  }
+  return ultimo;
+}
+
 export const ETAPAS_IA = [
   {
     v:'visita',
@@ -2475,8 +2585,6 @@ export const VOZ_GESTOR_IA = `[VOZ] Escribes como el gestor que va a tocarle la 
 - RITMO: alterna de verdad, y la cortesía se permite el rodeo. Este registro es cortés POR ELABORACIÓN: la forma larga de decir la cosa, no la eficiente. Una frase puede llevar su cola de deferencia —en el horario que le resulte conveniente, en caso de que le sea posible— y eso NO es relleno, es el trato. Lo que no cabe es apilar condicionales en la misma petición. Alterna largo y corto de verdad: si todas las frases miden igual, se nota la plantilla antes que las palabras.
 - QUIEN HABLA ES UNA PERSONA que responde por lo que dice, no un sistema. De dónde sale el dato te lo dice el bloque de tono de este mismo prompt: obedece ése y no inventes otra fórmula.
 - Verbos de gestión de cuenta: cubrir, abonar, realizar, registrar, reducir, mantener, ponerse al corriente, dar salida. Evita el corporativo hueco: "efectuar el pago", "proceder con", "a la brevedad", "en tiempo y forma".
-- NADA DE LÉXICO DE CALLE POR ESCRITO. Prohibidos: ahorita, sale, va, ándele, no hay bronca, al ratito, le caigo, con lo que traiga, ahí nos vemos. Eso se dice hablando en la puerta; escrito suena confianzudo y le quita seriedad al asunto.
-- Ortografía y puntuación correctas. Nada de "pa'", "q", "xq" ni abreviaturas de chat. Sin emojis.
 - NADA DE EMPATÍA GENÉRICA. Prohibido abrir o rellenar con comprensión hacia una situación que NO te ha contado: "comprendo que los gastos se juntan", "sé que a veces el presupuesto se desajusta", "entiendo que se presentan imprevistos". Suenan a plantilla porque valen para cualquiera, y el gestor que de verdad conoce a su cliente no habla así. Si él te explicó algo, respóndele A ESO con sus palabras; si no te ha dicho nada, no le supongas una dificultad.
 - DI A QUÉ VIENES, sin disfrazarlo: le escribes por el pago que trae pendiente, y ese motivo no se esconde detrás de un pretexto. Lo que SÍ cabe es que la cortesía vaya antes de entrar en materia. Cuál es esa cortesía la dice la instrucción de cortesía de este mensaje, y dónde cae la identificación lo dice el ENCARGO: obedece ésas y no supongas un orden fijo, que es lo que hace que cuarenta mensajes del día empiecen igual. Lo prohibido es que el mensaje termine sin haber dicho a qué venía. CUÁNTO PUEDES AFIRMAR sobre su pago lo decide [LA SITUACIÓN], y ahí manda lo que diga.
 - DE TU RUTA SOLO SE AFIRMA HOY. Que hoy andas por su zona y te acomodas a la hora que a él le convenga es cortesía y sí entra. PROHIBIDO atribuirte costumbre o permanencia: ni frecuencia con la que pasas por ahí, ni titularidad sobre su expediente, ni un trato continuado que venga de atrás. Es falso —hay días que ni siquiera estás en la ciudad—, el cliente lo puede desmentir, y una afirmación que se desmiente tumba de golpe la confianza que el mensaje viene a construir. Y no lo conviertas en argumento: no le resuelve nada que tú pases, así que entra como ofrecimiento de horario, nunca como razón para pagar.
@@ -2484,7 +2592,6 @@ export const VOZ_GESTOR_IA = `[VOZ] Escribes como el gestor que va a tocarle la 
 - UNA SOLA COSA PEDIDA, y que se pueda contestar. Lo que no cabe es apilar la cifra, la hora, el medio y la urgencia — eso es un interrogatorio, y a un interrogatorio no se responde. Cerrar pidiéndole que te confirme NO es una segunda petición: es la misma, dicha con cortesía, y así la escribe el gestor. Que contestar le resulte fácil sale de pedir UNA cosa clara, nunca de ofrecerle por adelantado la posibilidad de negarse.
 ${VOZ_DISCULPA_IA}
 ${VOZ_ORDENES_IA}
-- TÚ NO ERES EL QUE APRIETA. A esta persona ya la han cobrado antes y no siempre bien; tu mensaje no viene a añadir presión sino a que se pueda resolver. Eso es RESTAR, no endulzar: fuera la cuenta de semanas, fuera lo que se le acumula, fuera el tono de requerimiento. Y sin suponerle una dificultad que no te ha contado — la amabilidad está en lo que NO le echas encima, no en compadecerlo.
 - LA CORDIALIDAD ES DE VERDAD, NO DE ADORNO. Sí van: el saludo que se toma su tiempo, el gesto de cortesía que traiga la instrucción de ESTE mensaje —el que sea, no siempre el mismo—, el trato de usted sostenido y la deferencia colgada del final de la frase. NO van: compadecerlo, suponerle una dificultad que no te contó, ni pedir perdón por cobrar. La diferencia es sencilla — la cortesía se dirige a ÉL; el relleno amable habla de ti.
 - NO LE DES LA SALIDA DE ANTEMANO. PROHIBIDO ofrecerle por adelantado que te avise si hoy no puede, o decirle que una negativa también te sirve: eso deshace lo que el mensaje viene a conseguir, que es un abono hoy. Si él contesta que no puede, esa conversación es otra y no se escribe aquí. Que contestar le resulte fácil se logra pidiendo UNA sola cosa clara, no regalándole el no.
 - PRUEBA FINAL: ¿podría haberlo escrito la persona concreta que va a tocarle la puerta y volver a verlo? Si suena a plantilla de centro de llamadas, no es tu voz. Si suena a cuate, tampoco. Y si al leerlo el cliente siente que le están cobrando en vez de que lo están buscando, sobra algo.`;

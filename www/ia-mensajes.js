@@ -161,7 +161,7 @@ import {
   _sitInstr, ESQUELETOS_V2_IA, PERFILES_V2_IA,
   resolverSituacionV2, extensionDeV2, SIN_CONSECUENCIAS_V2, dentroDeHorarioIA,
   construirBloqueContextoIA, configGeneracionIA, leerNotaRecadoIA,
-  LIMITES_V2_IA, FORMULAS_PROHIBIDAS_V2_IA, CONTRAEJEMPLO_V2_IA,
+  leerRespuestaIA, pedirConEsperaIA,
   construirSystemPromptSmsIA,
   cifraPermitidaIA,
   propuestaPermitidaIA
@@ -500,7 +500,14 @@ function variedadLeerIA(tool){
 // Ahora se parte por FRASES, se normaliza lo que cambia de cliente a
 // cliente, y la ventana sube de 6 a 10: con cuarenta mensajes por
 // jornada, seis es media hora de memoria.
-const VAR_VENTANA_IA = 10;
+// v381 · DE 10 A 3. Medido sobre un prompt real: [FÓRMULAS QUEMADAS] con
+// la ventana llena pesaba ~6,500 caracteres, el 27% del prompt, y no se
+// vacía nunca (vive en localStorage). Del décimo mensaje en adelante
+// estaban quemadas las veinte formas naturales de abrir y cerrar un
+// cobro, y el modelo tenía que retorcerse: ahí nacía el "poco a poco van
+// perdiendo naturalidad". Su motivo real es que dos mensajes SEGUIDOS no
+// salgan calcados, y para eso 3 sirve igual que 10.
+const VAR_VENTANA_IA = 3;
 function variedadNormalizarIA(t){
   return String(t)
     .replace(/\([^)]*\d[^)]*\)/g, '(cuenta)')             // (01-01-07604-44859523)
@@ -937,7 +944,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 10-sep-D · v380 · el diagnóstico llega a la hoja nativa';
+const BUILD_IA = 'build 10-sep-F · v382 · el silencio se nombra: finishReason, bloqueo del filtro y espera ante 429';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -1622,13 +1629,20 @@ window.generarMensajeIA = async function(){
         // pueden separarse. Ver PERFILES_GENERACION_IA para el porqué de
         // cada valor (y por qué topK sigue fuera desde v245).
         const genCfg = configGeneracionIA('cobranza', modelo);
-        const res=await fetchConTope(
-          GEMINI_PROXY_URL,
-          {method:'POST', headers:{'Content-Type':'application/json'},
-           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{parts:[{text:userPrompt}]}], generationConfig:genCfg})},
-          30000
-        );
-        const json=await res.json();
+        // Una cuota llena no es un fallo definitivo: es un fallo con hora.
+        // El 429 no lo provoca el contenido sino el reloj, asi que el
+        // reintento repite la MISMA peticion. Ver pedirConEsperaIA en
+        // ia-nucleo.js: antes, el `continue` de abajo avanzaba al
+        // siguiente modelo de una lista de UNO y se rendia al instante.
+        const _cuerpoIA=JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{parts:[{text:userPrompt}]}], generationConfig:genCfg});
+        const json=await pedirConEsperaIA(async ()=>{
+          const res=await fetchConTope(
+            GEMINI_PROXY_URL,
+            {method:'POST', headers:{'Content-Type':'application/json'}, body:_cuerpoIA},
+            30000
+          );
+          return await res.json();
+        }, {avisar:(ms,i)=>{ window._iaAvisar && window._iaAvisar('Cuota del modelo llena · reintento '+i+' en '+(ms/1000)+' s'); }});
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }
         data=json; modeloUsado=modelo; break;
       }catch(e){ lastErr={message:String(e)}; continue; }
@@ -1639,12 +1653,18 @@ window.generarMensajeIA = async function(){
     // Concatenar TODOS los parts que no sean 'thought': con gemini-3 el pensamiento puede
     // ocupar parts[0] y dejar el texto visible en posiciones posteriores (lección ya
     // aplicada en Mensajes Directos; aquí faltaba portarla).
-    let texto=(data.candidates?.[0]?.content?.parts||[]).filter(pt=>!pt.thought&&pt.text).map(pt=>pt.text).join('').trim();
-    texto=texto.replace(/^["'“]|["'”]$/g,'').trim();
-    if(!texto) throw new Error('Respuesta vacía, intenta de nuevo.');
+    // El orden importa, y estaba al reves: el throw por texto vacio iba
+    // ANTES de mirar finishReason, asi que el aviso de corte por tokens
+    // no se ejecutaba NUNCA en el caso grave (sin texto) y solo salia en
+    // el leve (texto a medias). leerRespuestaIA mira primero POR QUE no
+    // hay texto. Y un bloqueo del filtro, que antes llegaba como
+    // "Respuesta vacia, intenta de nuevo", ahora se llama por su nombre.
+    const _r=leerRespuestaIA(data);
+    let texto=_r.texto;
+    if(!texto) throw new Error(_r.motivo);
 
     // Si el modelo se queda sin presupuesto, el texto llega cortado a media frase.
-    if(data.candidates?.[0]?.finishReason==='MAX_TOKENS'){
+    if(_r.cortado){
       window._iaAvisar('⚠️ El mensaje se cortó por límite de tokens. Revísalo y complétalo antes de enviar, o genera de nuevo con una extensión más corta.');
     }
     // ── CADA MENSAJE ALIMENTA SU PROPIA MEMORIA (v326) ────────────
@@ -1718,8 +1738,13 @@ window.generarMensajeIA = async function(){
         extension: lineasCustom > 0 ? (lineasCustom + ' líneas') : _iaExtension,
         extensionEf: lineasCustom > 0 ? (lineasCustom + ' líneas') : _arb.extensionEf,
         checkboxMonto: _iaIncluirMonto, montoManual, semanas: semanasEfectivas,
-        montoAlModelo: !incluirMontoEfectivo ? 'SIN monto'
-                     : (montoPropuesto > 0 ? 'propuesta $' + montoPropuesto : 'monto $' + saldoNum),
+        // "monto $0" era mentira: con saldo 0 el builder NO emite cifra
+        // (comprobado armando el prompt). Decirlo mal manda a buscar un
+        // fallo del motor cuando el dato a revisar es la ficha del cliente.
+        montoAlModelo: !incluirMontoEfectivo ? 'SIN monto (checkbox apagado o situación sin cifra)'
+                     : (montoPropuesto > 0 ? 'propuesta $' + montoPropuesto
+                     : (saldoNum > 0 ? 'monto $' + saldoNum
+                     : 'SIN monto: el saldo calculado da 0 — revisar la ficha del cliente')),
         prompt: (_srvSys || systemPrompt),
         palancas: construirSystemPromptV2IA.ultimasPalancas || [],
         guardrail: gr.resumen, texto,

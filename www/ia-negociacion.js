@@ -8,7 +8,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import { _iaPanelV2 , segundaVueltaIA } from './ia-shared.js';
-import { MODELOS_REDACCION, configGeneracionIA } from './ia-nucleo.js';
+import { MODELOS_REDACCION, configGeneracionIA, leerRespuestaIA, pedirConEsperaIA } from './ia-nucleo.js';
 import { validarSalidaIA, revisarYCorregirIA, cifrasAutorizadasIA } from './ia-guardrail.js';
 import { campoTexto, campoNum, camposRestaurar } from './ia-campos.js';
 import {
@@ -312,13 +312,20 @@ ${CONTRAEJEMPLO_NEG_IA}
         // En gemini-3, el thinking (aunque sea LOW) consume del mismo presupuesto
         // ANTES de escribir texto visible, por eso su margen es mayor.
         const genCfg = configGeneracionIA('negociacion', modelo);
-        const res=await fetchConTope(
-          GEMINI_PROXY_URL,
-          {method:'POST', headers:{'Content-Type':'application/json'},
-           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{parts:[{text:userPrompt}]}], generationConfig:genCfg})},
-          30000
-        );
-        const json=await res.json();
+        // Una cuota llena no es un fallo definitivo: es un fallo con hora.
+        // El 429 no lo provoca el contenido sino el reloj, asi que el
+        // reintento repite la MISMA peticion. Ver pedirConEsperaIA en
+        // ia-nucleo.js: antes, el `continue` de abajo avanzaba al
+        // siguiente modelo de una lista de UNO y se rendia al instante.
+        const _cuerpoIA=JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{parts:[{text:userPrompt}]}], generationConfig:genCfg});
+        const json=await pedirConEsperaIA(async ()=>{
+          const res=await fetchConTope(
+            GEMINI_PROXY_URL,
+            {method:'POST', headers:{'Content-Type':'application/json'}, body:_cuerpoIA},
+            30000
+          );
+          return await res.json();
+        }, {avisar:(ms,i)=>{ window._iaAvisar && window._iaAvisar('Cuota del modelo llena · reintento '+i+' en '+(ms/1000)+' s'); }});
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }
         data=json; break;
       }catch(e){ lastErr={message:String(e)}; continue; }
@@ -328,13 +335,19 @@ ${CONTRAEJEMPLO_NEG_IA}
 
     // Concatenar TODOS los parts que no sean 'thought' (mismo fix que en generarMensajeIA:
     // con gemini-3 el pensamiento puede ocupar parts[0]).
-    let texto=(data.candidates?.[0]?.content?.parts||[]).filter(pt=>!pt.thought&&pt.text).map(pt=>pt.text).join('').trim();
-    texto=texto.replace(/^["'“]|["'”]$/g,'').trim();
-    if(!texto) throw new Error('Respuesta vacía, intenta de nuevo.');
+    // El orden importa, y estaba al reves: el throw por texto vacio iba
+    // ANTES de mirar finishReason, asi que el aviso de corte por tokens
+    // no se ejecutaba NUNCA en el caso grave (sin texto) y solo salia en
+    // el leve (texto a medias). leerRespuestaIA mira primero POR QUE no
+    // hay texto. Y un bloqueo del filtro, que antes llegaba como
+    // "Respuesta vacia, intenta de nuevo", ahora se llama por su nombre.
+    const _r=leerRespuestaIA(data);
+    let texto=_r.texto;
+    if(!texto) throw new Error(_r.motivo);
 
     // Si el modelo se queda sin presupuesto, el texto llega cortado a media
     // frase. Sin este aviso el corte pasa desapercibido y se envía así al cliente.
-    if(data.candidates?.[0]?.finishReason==='MAX_TOKENS'){
+    if(_r.cortado){
       window._iaAvisar('⚠️ El mensaje se cortó por límite de tokens. Revísalo y complétalo antes de enviar, o genera de nuevo con una extensión más corta.');
     }
 

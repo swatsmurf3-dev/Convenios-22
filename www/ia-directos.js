@@ -105,7 +105,8 @@ import {
 import { construirSystemPromptV2IA, resolverSituacionV2, extensionDeV2,
          OBJETIVOS_V2, SITUACIONES_UNIFICADAS_V2, SIN_CONSECUENCIAS_V2,
          construirBloqueDatosIA, construirBloqueDatosRecadoIA,
-         construirBloqueContextoIA, configGeneracionIA } from './ia-nucleo.js';
+         construirBloqueContextoIA, configGeneracionIA,
+         leerRespuestaIA, pedirConEsperaIA } from './ia-nucleo.js';
 import { renderPanelNeg2, construirSystemPromptNegV2, construirBloqueExcusaNegociacionIA,
          construirBloqueAlternativasNegociacionIA, obtenerEjemploFewShotNegociacionIA,
          EXTENSIONES_NEGOCIACION_IA, ESQUELETOS_NEG_IA } from './ia-negociacion.js';
@@ -1168,13 +1169,20 @@ window.generarMensajeDirecto = async function(){
         // mismo mensaje. Esta pantalla genera notificaciones formales de doce
         // renglones: por el respaldo del teléfono se cortaban antes.
         const genCfg = configGeneracionIA('cobranza', modelo);
-        const res=await fetchConTope(
-          GEMINI_PROXY_URL,
-          {method:'POST', headers:{'Content-Type':'application/json'},
-           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:turnosFewShot, generationConfig:genCfg})},
-          30000
-        );
-        const json=await res.json();
+        // Una cuota llena no es un fallo definitivo: es un fallo con hora.
+        // El 429 no lo provoca el contenido sino el reloj, asi que el
+        // reintento repite la MISMA peticion. Ver pedirConEsperaIA en
+        // ia-nucleo.js: antes, el `continue` de abajo avanzaba al
+        // siguiente modelo de una lista de UNO y se rendia al instante.
+        const _cuerpoIA=JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:turnosFewShot, generationConfig:genCfg});
+        const json=await pedirConEsperaIA(async ()=>{
+          const res=await fetchConTope(
+            GEMINI_PROXY_URL,
+            {method:'POST', headers:{'Content-Type':'application/json'}, body:_cuerpoIA},
+            30000
+          );
+          return await res.json();
+        }, {avisar:(ms,i)=>{ window._iaAvisar && window._iaAvisar('Cuota del modelo llena · reintento '+i+' en '+(ms/1000)+' s'); }});
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }
         data=json; break;
       }catch(e){ lastErr={message:String(e)}; continue; }
@@ -1182,12 +1190,16 @@ window.generarMensajeDirecto = async function(){
     if(!data) throw new Error((lastErr&&lastErr.message)||'Todos los modelos fallaron.');
     if(data.error) throw new Error(data.error.message||'Error de la API.');
 
-    let texto=(data.candidates?.[0]?.content?.parts||[])
-      .filter(p=>p && typeof p.text==='string' && !p.thought)
-      .map(p=>p.text).join('').trim();
-    texto=texto.replace(/^["'“]|["'”]$/g,'').trim();
-    if(!texto) throw new Error('Respuesta vacía, intenta de nuevo.');
-    const cortado = data.candidates?.[0]?.finishReason === 'MAX_TOKENS';
+    // El orden importa, y estaba al reves: el throw por texto vacio iba
+    // ANTES de mirar finishReason, asi que el aviso de corte por tokens
+    // no se ejecutaba NUNCA en el caso grave (sin texto) y solo salia en
+    // el leve (texto a medias). leerRespuestaIA mira primero POR QUE no
+    // hay texto. Y un bloqueo del filtro, que antes llegaba como
+    // "Respuesta vacia, intenta de nuevo", ahora se llama por su nombre.
+    const _r=leerRespuestaIA(data);
+    let texto=_r.texto;
+    if(!texto) throw new Error(_r.motivo);
+    const cortado = _r.cortado;
 
     guardarPrevMsgIA('dir:'+_dirTel10, 'directo', texto); // memoria anti-repetición por teléfono
     variedadRegistrarIA(_esRecadoVar ? 'recado' : 'dir', texto);
@@ -1431,13 +1443,20 @@ window.generarNegociacionDirecto = async function(){
     for(const modelo of (data ? [] : MODELOS)){
       try{
         const genCfg = configGeneracionIA('negociacionDirecta', modelo);
-        const res=await fetchConTope(
-          GEMINI_PROXY_URL,
-          {method:'POST', headers:{'Content-Type':'application/json'},
-           body:JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{role:'user',parts:[{text:userPrompt}]}], generationConfig:genCfg})},
-          30000
-        );
-        const json=await res.json();
+        // Una cuota llena no es un fallo definitivo: es un fallo con hora.
+        // El 429 no lo provoca el contenido sino el reloj, asi que el
+        // reintento repite la MISMA peticion. Ver pedirConEsperaIA en
+        // ia-nucleo.js: antes, el `continue` de abajo avanzaba al
+        // siguiente modelo de una lista de UNO y se rendia al instante.
+        const _cuerpoIA=JSON.stringify({modelo, systemInstruction:{parts:[{text:systemPrompt}]}, contents:[{role:'user',parts:[{text:userPrompt}]}], generationConfig:genCfg});
+        const json=await pedirConEsperaIA(async ()=>{
+          const res=await fetchConTope(
+            GEMINI_PROXY_URL,
+            {method:'POST', headers:{'Content-Type':'application/json'}, body:_cuerpoIA},
+            30000
+          );
+          return await res.json();
+        }, {avisar:(ms,i)=>{ window._iaAvisar && window._iaAvisar('Cuota del modelo llena · reintento '+i+' en '+(ms/1000)+' s'); }});
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }
         data=json; modeloUsado=modelo; break;
       }catch(e){ lastErr={message:String(e)}; continue; }
@@ -1445,11 +1464,15 @@ window.generarNegociacionDirecto = async function(){
     if(!data) throw new Error((lastErr&&lastErr.message)||'Todos los modelos fallaron.');
     if(data.error) throw new Error(data.error.message||'Error de la API.');
 
-    let texto=(data.candidates?.[0]?.content?.parts||[])
-      .filter(p=>p && typeof p.text==='string' && !p.thought)
-      .map(p=>p.text).join('').trim();
-    texto=texto.replace(/^["'“]|["'”]$/g,'').trim();
-    if(!texto) throw new Error('Respuesta vacía, intenta de nuevo.');
+    // El orden importa, y estaba al reves: el throw por texto vacio iba
+    // ANTES de mirar finishReason, asi que el aviso de corte por tokens
+    // no se ejecutaba NUNCA en el caso grave (sin texto) y solo salia en
+    // el leve (texto a medias). leerRespuestaIA mira primero POR QUE no
+    // hay texto. Y un bloqueo del filtro, que antes llegaba como
+    // "Respuesta vacia, intenta de nuevo", ahora se llama por su nombre.
+    const _r=leerRespuestaIA(data);
+    let texto=_r.texto;
+    if(!texto) throw new Error(_r.motivo);
 
     guardarPrevMsgIA('dir:'+tel10, 'negociacion', texto);
     variedadRegistrarIA('neg', texto);
@@ -1468,7 +1491,7 @@ window.generarNegociacionDirecto = async function(){
     if(dbg) dbg.textContent = `${gr.resumen} · ${BUILD_IA} · negociación directa${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª sin éxito'):''} · ${modeloUsado.replace('-preview','')} · ${incluirMonto?('monto $'+Math.round(montoNum)):'SIN cifras'} · historial: ${contarTurnosHistorialIA(clave)} turno(s)`;
     document.getElementById('dir-neg-preview').value=texto;
     document.getElementById('dir-neg-resultado').style.display='block';
-    if(msgEl && data.candidates?.[0]?.finishReason==='MAX_TOKENS'){
+    if(msgEl && _r.cortado){
       msgEl.style.color='var(--amber)'; msgEl.textContent='⚠️ El mensaje pudo cortarse. Revísalo o vuelve a generar.';
     }
   }catch(e){

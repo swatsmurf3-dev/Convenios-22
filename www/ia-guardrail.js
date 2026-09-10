@@ -179,6 +179,22 @@ const REPROCHE_ACUERDO = [
 ];
 
 // El gestor compromete ESFUERZO, nunca RESULTADOS.
+// v381 · LÉXICO DE CALLE. Estaba como dos viñetas del bloque VOZ del
+// prompt. Una LISTA DE PALABRAS es justo lo que un comprobador hace
+// perfecto y una instrucción hace mal: el modelo la lee entre otras 55
+// órdenes, el validador la aplica siempre y no gasta atención.
+// Es EXACTAMENTE la lista que traía la viñeta del prompt, sin añadidos.
+//
+// Salvo dos: 'sale' y 'va'. En una instrucción funcionan porque el modelo
+// lee el contexto; en un comprobador por texto no, casan con «sale» de
+// salir y con «va a pasar». Un comprobador no distingue, y un aviso que
+// salta siempre se aprende a ignorar. Ésas dos se quedan sin vigilar a
+// propósito, no por olvido.
+const LEXICO_CALLE = [
+  'ahorita', 'ándele', 'andele', 'no hay bronca', 'al ratito', 'le caigo',
+  'con lo que traiga', 'ahí nos vemos', 'ahi nos vemos', "pa'",
+];
+
 const PROMESAS_RESULTADO = [
   'le garantizo', 'se lo garantizo', 'le aseguro', 'se lo aseguro',
   'le prometo', 'se lo prometo', 'queda cancelado', 'ya quedó arreglado',
@@ -540,6 +556,18 @@ function vAmenazas(textoNorm) {
  * que se quería abrir, y si el compromiso se marcó mal —cosa que pasa,
  * y por eso existe el botón Reabrir— acusa a alguien que sí pagó.
  */
+function vLexicoCalle(textoNorm) {
+  // buscarLista devuelve un ARRAY, y un array vacío es truthy: `!h` daba
+  // false siempre y marcaba cazado todo mensaje limpio, con el detalle en
+  // blanco. Se mira .length, como hacen los demás validadores.
+  const hits = buscarLista(textoNorm, LEXICO_CALLE);
+  return hits.length
+    ? res('lexico_calle', 'aviso', false,
+        'Léxico de calle por escrito: ' + hits.join(', ')
+        + '. Eso se dice hablando en la puerta; escrito suena confianzudo.')
+    : res('lexico_calle', 'aviso', true);
+}
+
 function vReproche(textoNorm) {
   const hits = buscarLista(textoNorm, REPROCHE_ACUERDO);
   return hits.length
@@ -830,6 +858,7 @@ export function validarSalidaIA(texto, opciones) {
     resultados.push(vAmenazas(n));
     resultados.push(vPromesas(n));
     resultados.push(vReproche(n));
+    resultados.push(vLexicoCalle(n));
     resultados.push(vFirma(texto, contexto));
     resultados.push(vFormato(cuerpo));
     resultados.push(vTruncado(cuerpo));

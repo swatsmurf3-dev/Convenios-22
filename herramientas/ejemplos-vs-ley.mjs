@@ -70,11 +70,21 @@ function anclar(rx, nombre) {
   return m[1];
 }
 
-// «NADA DE LÉXICO DE CALLE POR ESCRITO. Prohibidos: a, b, c. Eso se dice…»
-const crudoLexico = anclar(
-  /NADA DE LÉXICO DE CALLE POR ESCRITO\. Prohibidos:\s*([^.]+)\./,
-  'léxico de calle'
-);
+// v381 · EL ANCLA SE MUDÓ AL GUARDRAIL.
+// La orden vivía como viñeta del bloque [VOZ] del prompt y ahora es la
+// lista LEXICO_CALLE de ia-guardrail.js: una lista de palabras la aplica
+// mejor un comprobador que una instrucción entre otras cincuenta. El
+// validador sigue haciendo LO MISMO —que ningún ejemplo del few-shot use
+// ese léxico—, solo que lee la lista de donde ahora vive.
+const srcGuardrail = fs.readFileSync(ARCHIVO.replace('ia-nucleo.js','ia-guardrail.js'), 'utf8');
+const mLexico = srcGuardrail.match(/const LEXICO_CALLE = \[([\s\S]*?)\];/);
+if (!mLexico) {
+  console.error('✗ ANCLA PERDIDA: no encuentro LEXICO_CALLE en ia-guardrail.js.');
+  console.error('  Este validador no puede comprobar nada — no pasa por omisión.');
+  process.exit(2);
+}
+const crudoLexico = [...mLexico[1].matchAll(/'([^']+)'|"([^"]+)"/g)]
+  .map(m => m[1] || m[2]).join(', ');
 
 // «Nada de plazos vagos EN TODO EL MENSAJE, no solo en el cierre: a, b, c.»
 const crudoPlazos = anclar(
