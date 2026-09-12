@@ -115,6 +115,12 @@ class HoySheet : AppCompatActivity() {
 
     private lateinit var lista: RecyclerView
     private lateinit var adaptador: HoyAdapter
+
+    // QUE SIGNIFICA TOCAR EL RENGLON "MAS". Lo decide JS y llega en la
+    // cabecera. Por omision es lo de siempre: ir a los vencidos. En
+    // modo ruta pasa a ser volver al tablero, y en el tablero con ruta
+    // cargada, entrar a la ruta. Kotlin no elige: reenvia el nombre.
+    private var eventoMas = "verVencidos"
     // La franja de 14 días, heredada de Agenda. Se reutiliza su
     // adaptador tal cual: es el mismo dato y la misma fila.
     private lateinit var sinConexion: View
@@ -211,7 +217,7 @@ class HoySheet : AppCompatActivity() {
             onCobrar = { id -> emitir("cobrarCliente", id) },
             onFicha = { id -> emitir("verFichaCliente", id) },
             onLlamar = { tel -> llamar(tel) },
-            onVerMas = { emitirSimple("verVencidos") }
+            onVerMas = { emitirSimple(eventoMas) }
         )
         lista = findViewById(R.id.hyLista)
 
@@ -338,7 +344,8 @@ class HoySheet : AppCompatActivity() {
             JSONObject(vacioJson)
         } catch (_: Throwable) { null }
 
-        adaptador.aplicar(secciones, vacio, textoMas)
+        eventoMas = cab.optString("eventoMas", "verVencidos")
+        adaptador.aplicar(secciones, vacio, textoMas, cab.optBoolean("modoRuta", false))
 
         // (franjaJson sigue llegando en el contrato con JS y se ignora:
         //  quitarlo del otro lado es una limpieza aparte, y un campo de
