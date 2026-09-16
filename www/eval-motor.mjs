@@ -164,8 +164,19 @@ const COMBOS = [
   { etapa:'visita',       objetivo:'auto',         tono:'cercano',  monto:false, extension:'normal'    },
   { etapa:'seguimiento',  objetivo:'abono',        tono:'firme',    monto:true,  extension:'normal'    },
   { etapa:'seguimiento',  objetivo:'plan',         tono:'empatico', monto:true,  extension:'detallado' },
-  { etapa:'notificacion', objetivo:'auto',         tono:'formal',   monto:false, extension:'corto'     },
-  { etapa:'notificacion', objetivo:'liquidacion',  tono:'firme',    monto:true,  extension:'corto'     },   // v297: era 'ultima'; sirve además para ver el piso de extension
+  // v387 escalona 'notificacion' por diasAtraso (ver UMBRAL_ATRASO_*_DIAS
+  // en ia-nucleo.js), pero hasta esta versión el arnés nunca lo mandaba:
+  // obtenerConsecuenciasIA(etapaObj.v) se llamaba sin segundo argumento, así
+  // que TODO caso de 'notificacion' caía en diasAtraso=undefined → nivel
+  // 'alto' por diseño (nunca se oculta por falta de dato) — el arnés jamás
+  // pudo ejercitar 'bajo' ni 'medio', y una corrida "verificada" contra 60
+  // días no distinguía "respeta el dato" de "siempre cae a alto". Los
+  // cuatro casos de abajo cubren los tres niveles reales más el caso sin
+  // dato, que es el que ya cubrían los dos de antes.
+  { etapa:'notificacion', objetivo:'auto',         tono:'formal',   monto:false, extension:'corto', diasAtraso:10 },  // bajo
+  { etapa:'notificacion', objetivo:'liquidacion',  tono:'firme',    monto:true,  extension:'corto', diasAtraso:30 },  // medio
+  { etapa:'notificacion', objetivo:'auto',         tono:'formal',   monto:false, extension:'corto', diasAtraso:60 },  // alto
+  { etapa:'notificacion', objetivo:'liquidacion',  tono:'firme',    monto:true,  extension:'corto'                },   // sin dato (v297: era 'ultima'; sirve además para ver el piso de extension)
   { etapa:'seguimiento',  objetivo:'reestructura', tono:'cercano',  monto:false, extension:'normal'    },
 ];
 
@@ -218,6 +229,12 @@ function construirCaso(c, combo) {
   const saldoNum = calcularSaldoConvenioIA(c);
   const cuotaNum = c.cuotaSemanal || 0;
   const incluirMonto = combo.monto && saldoNum > 0;
+  // combo.diasAtraso solo lo traen los casos de 'notificacion' de arriba;
+  // sin ese campo queda en 0, que nivelRiesgoAtrasoIA ya trata como "sin
+  // dato" (cae a 'alto'), igual que hacía el 0 fijo de antes en las otras
+  // etapas — no cambia nada para ellas, solo deja de forzarlo también
+  // aquí.
+  const diasAtraso = combo.diasAtraso || 0;
 
   const promptCompleto = construirSystemPromptV2IA({
     etapaObj, tonoObj, solucionObj,
@@ -227,7 +244,7 @@ function construirCaso(c, combo) {
     firmaTelLinea: '',
     incluirMonto,
     perfilPago: (c.pagosRealizados > 20 ? 'bueno' : 'irregular'),
-    bloqueConsecuencias: obtenerConsecuenciasIA(etapaObj.v),
+    bloqueConsecuencias: obtenerConsecuenciasIA(etapaObj.v, diasAtraso),
     bloqueAvance: obtenerBloqueAvanceIA(c, incluirMonto),
     bloqueNoRepetir: '',
     bloqueVariedad: '',
@@ -242,11 +259,14 @@ function construirCaso(c, combo) {
   const { prompt: systemPrompt, cortadas } = recortarBloques(promptCompleto, PALANCAS);
 
   const userPrompt = construirBloqueDatosIA(
-    c, cuotaNum, saldoNum, '', 'Ángel', incluirMonto, 0, 'semanas'
+    c, cuotaNum, saldoNum, '', 'Ángel', incluirMonto, diasAtraso, 'dias'
   );
 
+  const etiquetaAtraso = combo.etapa === 'notificacion'
+    ? ` · ${diasAtraso > 0 ? diasAtraso + 'd' : 'sin dato'}`
+    : '';
   return {
-    etiqueta: `${c.nombre.split(' ')[0]} · ${combo.etapa} · ${combo.monto ? 'con monto' : 'sin monto'}`,
+    etiqueta: `${c.nombre.split(' ')[0]} · ${combo.etapa}${etiquetaAtraso} · ${combo.monto ? 'con monto' : 'sin monto'}`,
     systemPrompt, userPrompt, cortadas,
     etiquetasDisponibles: etiquetasDe(promptCompleto),
     opciones: {

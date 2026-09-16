@@ -185,6 +185,25 @@ window.abrirWhatsAppTexto = function(telefono, texto){
   const AJ = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AjustesSheetPlugin;
   if(AJ && AJ.abrirWhatsapp){
     AJ.abrirWhatsapp({telefono:'52'+tel, texto:texto||''})
+      .then(()=>{
+        // ── MENSAJE SE CIERRA SOLA AL ENVIAR (v388) ───────────────
+        // Enviar nunca cerraba la pantalla nativa de Mensaje: era
+        // correcto mientras el gestor podía querer editar o guardar
+        // después de mandar, pero dejaba la pantalla viva detrás de
+        // Cartera hasta que él mismo diera "atrás" — y si no lo hacía
+        // (volver de WhatsApp y tocar otro cliente directo), Mensaje
+        // seguía ahí tapando todo: la ficha siguiente no abría o
+        // generaba sobre el cliente equivocado.
+        //
+        // abrirWhatsAppTexto es la puerta común de TODAS las vías de
+        // envío (ficha, Directos, negociación, Centro de Envío), así
+        // que esto se resuelve en un solo sitio. cerrarMensaje() no
+        // hace nada si la pantalla no estaba abierta —la tanda manda
+        // decenas de estos sin que Mensaje exista nunca—, así que es
+        // seguro llamarlo siempre y no solo desde la ficha.
+        const MS2 = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.MensajeSheetPlugin;
+        if(MS2 && MS2.cerrarMensaje) MS2.cerrarMensaje().catch(()=>{});
+      })
       .catch(e=>window._iaAvisar('No se pudo abrir WhatsApp: '+((e&&(e.message||e.errorMessage))||'error')));
     return;
   }
@@ -5996,12 +6015,25 @@ function _prepararListenersHojaNativa(NS){
     //
     // Solo para las acciones que ABREN otra pantalla. Llamar y compartir
     // no tapan nada, así que la ficha se queda donde está.
-    const cerrarFicha = () => { try { NS.cerrarCliente(); } catch(err){ window._traza && window._traza('index/cerrarFicha', err); } };
+    //
+    // ── SE ESPERA A QUE CIERRE, NO SE DISPARA Y YA (v388) ───────────
+    // NS.cerrarCliente() es una llamada async al puente: cerrarFicha()
+    // la mandaba y seguía de inmediato a openWaModal/openEditModal sin
+    // esperar respuesta. La mayoría de las veces el cierre gana la
+    // carrera por el trabajo síncrono de JS de por medio, pero no
+    // siempre — y cuando pierde, Mensaje se abre con la ficha todavía
+    // viva detrás: exactamente el síntoma de arriba, "ventana pegada
+    // al fondo". Encadenar con .then() hace que la pantalla siguiente
+    // solo se abra cuando la ficha ya confirmó que se cerró.
+    const cerrarFicha = () => {
+      try { return NS.cerrarCliente(); }
+      catch(err){ window._traza && window._traza('index/cerrarFicha', err); return Promise.resolve(); }
+    };
 
     if(ev.accion==='llamar' && c.telefono) window.location.href = 'tel:'+c.telefono;
-    else if(ev.accion==='whatsapp'){ cerrarFicha(); window.openWaModal(k); }
+    else if(ev.accion==='whatsapp'){ cerrarFicha().then(()=>window.openWaModal(k)); }
     else if(ev.accion==='compartir') window.compartirFichaCliente && window.compartirFichaCliente(k);
-    else if(ev.accion==='editar'){ cerrarFicha(); window.openEditModal(k); }
+    else if(ev.accion==='editar'){ cerrarFicha().then(()=>window.openEditModal(k)); }
     else if(ev.accion==='eliminar'){
       // YA VIENE CONFIRMADO desde la hoja nativa, con un diálogo de
       // Android. No se vuelve a preguntar aquí: confirm() sale dentro
