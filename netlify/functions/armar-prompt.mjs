@@ -226,8 +226,14 @@ export function armarCobranza(entrada) {
   // puede, se DECLARA la ausencia en vez de dejar el hueco: la
   // instrucción de "último aviso" remite a la lista de consecuencias, y
   // sin este bloque el modelo recibiría dos órdenes contrarias.
+  // v386: obtenerConsecuenciasIA escalona 'notificacion'/'ultima' por días
+  // de atraso (ver ia-nucleo.js). `atraso` y `unidadAtraso` ya están
+  // resueltos arriba; la función solo entiende días, así que se convierte
+  // aquí — mismo criterio que ya usa construirBloqueDatosIA para la
+  // etiqueta del campo.
+  const diasParaRiesgo = unidadAtraso==='dias' ? atraso : atraso*7;
   const bloqueConsecuencias = pres.consecOn
-    ? obtenerConsecuenciasIA(sit.consec)
+    ? obtenerConsecuenciasIA(sit.consec, diasParaRiesgo)
     : SIN_CONSECUENCIAS_V2;
 
   // El texto y el aislamiento salen de ia-nucleo.js, no de aquí. Este era
@@ -571,6 +577,12 @@ export function armarSms(entrada) {
   // La etapa manda sobre las cifras: 'seguimiento' y 'ultima' no
   // afirman el impago, así que tampoco reciben el monto.
   const incluirMonto = etapaObj.montoDefault;
+  // v386: mismo criterio que su espejo en centro-envio.js. La tanda no
+  // tiene campo de atraso por gestor; la única fuente es lo que trajo la
+  // importación del cliente. 'seguimiento' queda fuera por no afirmar
+  // el impago.
+  const diasAtrasoTanda = (o.etapa!=='seguimiento' && Number(cliente.diasAtraso)>0)
+    ? Math.round(Number(cliente.diasAtraso)) : 0;
 
   const systemPrompt = construirSystemPromptSmsIA({
     etapaObj, tonoObj,
@@ -578,7 +590,7 @@ export function armarSms(entrada) {
     angulo: obtenerSemillaVariabilidadIA(o.etapa),
     nombreGestor: String(o.nombreGestor || ''),
     firmaTelLinea: String(o.firmaTel || ''),
-    bloqueConsecuencias: obtenerConsecuenciasIA(o.etapa),
+    bloqueConsecuencias: obtenerConsecuenciasIA(o.etapa, diasAtrasoTanda),
     bloqueArgumentos: obtenerArgumentosIA(),
     // El segundo argumento faltaba. El teléfono sí lo mandaba
     // (centro-envio.js), pero el servidor contesta PRIMERO y el teléfono
@@ -592,7 +604,8 @@ export function armarSms(entrada) {
   });
 
   const userPrompt = construirBloqueDatosIA(
-    cliente, cuotaNum, saldoNum, '', String(o.nombreGestor || ''), incluirMonto
+    cliente, cuotaNum, saldoNum, '', String(o.nombreGestor || ''), incluirMonto,
+    diasAtrasoTanda, 'dias'
   );
   return { systemPrompt, userPrompt };
 }

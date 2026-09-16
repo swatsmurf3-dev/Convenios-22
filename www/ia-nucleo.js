@@ -1045,31 +1045,111 @@ export function obtenerEjemploFewShotIA(etapaValor, largo, extensionInstr){
   return `[PATRÓN DE REFERENCIA] Una de varias formas válidas de resolver esta etapa. Tómalo solo como muestra del registro y del tipo de cierre — no copies su saludo, su orden de ideas ni su longitud (la longitud la manda la INSTRUCCIÓN DE REDACCIÓN). Tu mensaje debe sonar distinto a este:\n${ejemplo}`;
 }
 
+// ── ESCALÓN POR DÍAS DE ATRASO (v386) ─────────────────────────────────
+// Hasta esta versión 'ultima' y 'notificacion' advertían LO MISMO sin
+// importar si el cliente traía tres días de atraso o noventa: la lista
+// era una sola, plana. Eso es sobre-advertir a quien apenas se atrasó
+// —amenazar buró y vencimiento anticipado al primer aviso formal no es
+// prudencia, es una desproporción que además puede espantar a alguien
+// que muy probablemente sí va a pagar— y es quedarse corto con quien de
+// verdad lleva mucho tiempo sin regularizar.
+//
+// Angel subió el contrato real de Banco Azteca (Credimax) el 15-sep-2026
+// y de ahí salen los dos cortes. Uno viene del documento, el otro no:
+//
+//   · UMBRAL_ATRASO_MEDIO_DIAS (14): la Cláusula SÉPTIMA (Consolidación)
+//     consolida una disposición que no se haya liquidado "antes del
+//     segundo día de pago pactado". Con cuota semanal (la cartera de
+//     Angel), eso son dos semanas: antes de ese punto el propio contrato
+//     todavía trata el atraso como aislado, no como saldo ya consolidado
+//     y renovado (Cláusula SEXTA).
+//   · UMBRAL_ATRASO_ALTO_DIAS (45): NO sale de una cláusula con número
+//     exacto —la Cláusula TRIGÉSIMA SEGUNDA autoriza el vencimiento
+//     anticipado desde la primera amortización no pagada, sin plazo de
+//     gracia propio—, así que este corte es una decisión operativa: mes
+//     y medio para separar "ya se atrasó" de "lleva bastante sin
+//     regularizar". Es la única de las dos constantes que no sale del
+//     documento firmado; si el negocio maneja otro punto de corte, se
+//     ajusta aquí y nada más.
+//
+// Sin dato de días (0, null, undefined) se degrada al comportamiento de
+// siempre: la lista completa. Esta función nunca OCULTA una consecuencia
+// por falta de dato — solo puede RECORTARLA cuando el dato confirma que
+// el atraso es corto. Ver nivelRiesgoAtrasoIA.
+export const UMBRAL_ATRASO_MEDIO_DIAS = 14;
+export const UMBRAL_ATRASO_ALTO_DIAS  = 45;
+
+/**
+ * 'bajo' | 'medio' | 'alto' | null (sin dato confiable) según los días
+ * de atraso. Los llamadores mandan el atraso YA CONVERTIDO A DÍAS —esta
+ * función no sabe de semanas, igual que construirBloqueDatosIA no sabe
+ * de días cuando le mandan semanas: la conversión la hace quien conoce
+ * la unidad de su propio campo.
+ */
+export function nivelRiesgoAtrasoIA(diasAtraso){
+  const d = Number(diasAtraso);
+  if(!isFinite(d) || d<=0) return null;
+  if(d < UMBRAL_ATRASO_MEDIO_DIAS) return 'bajo';
+  if(d < UMBRAL_ATRASO_ALTO_DIAS) return 'medio';
+  return 'alto';
+}
+
 // ── Consecuencias que el mensaje puede mencionar. Lista cerrada: definir lo permitido en positivo
-// evita el "rebote irónico" de enumerar lo prohibido. Solo hechos con respaldo verificado —
-// 'vencimiento anticipado' está corroborado en el manual del gestor; cualquier otra consecuencia
-// del contrato queda fuera hasta verificarse contra el documento firmado.
-export function obtenerConsecuenciasIA(etapaValor){
-  const base = [
-    'los intereses moratorios que se acumulan sobre el saldo vencido (sin calcular ni dar cifra alguna)',
-    'el reporte a buró de crédito mediante Sociedades de Información Crediticia',
-    'la posibilidad de acciones legales'
-  ];
+// evita el "rebote irónico" de enumerar lo prohibido. Solo hechos con respaldo verificado contra
+// el contrato real de Banco Azteca (Credimax): 'reporte a buró' lo confirma la Cláusula VIGÉSIMA
+// TERCERA inciso g (el Banco reporta como vencidas las cantidades salvo que estén en aclaración);
+// 'gastos de cobranza' la Cláusula TRIGÉSIMA OCTAVA; 'vencimiento anticipado' la Cláusula TRIGÉSIMA
+// SEGUNDA; 'acciones legales' la Cláusula TRIGÉSIMA SÉPTIMA (el contrato y el estado de cuenta
+// certificado dan fuerza legal para el cobro por la vía judicial — no se nombra la cláusula ni el
+// término "título ejecutivo" porque el documento de 'notificacion' prohíbe sonar a abogado).
+//
+// diasAtraso es OPCIONAL y solo lo usan 'ultima' y 'notificacion' (ver nivelRiesgoAtrasoIA arriba).
+// 'legal' —la respuesta a un cliente que ya escribió algo combativo, en ia-legal.js— no lo recibe
+// de ningún llamador y conserva exactamente su lista de siempre: ahí lo que filtra no es cuántos
+// días de atraso trae, sino qué planteó el cliente, y eso ya lo decide CONTEXTO_LEGAL_CREDITO en
+// ia-nucleo-legal.js.
+export function obtenerConsecuenciasIA(etapaValor, diasAtraso){
   // ── LA ADVERTENCIA NO ES EL MODO POR DEFECTO (v365) ───────────────
   // Medido sobre la v364: el argumento del moratorio llegaba al 95% de
   // los prompts de seguimiento. O sea que el motor de urgencia de casi
   // todos los mensajes del dia era una advertencia — justo lo contrario
   // del encargo de Angel.
   //
-  // La lista NO se toca: es cerrada por razones legales y sigue entera
-  // para las etapas que de verdad advierten. Lo que cambia es que en el
-  // mensaje de todos los dias el bloque dice explicitamente que no toca
-  // advertir. Prohibir sin mas dejaria la seccion en el prompt y una
-  // seccion presente se usa; asi el bloque ordena lo contrario.
+  // La lista NO se toca por presión: es cerrada por razones legales y
+  // sigue entera para las etapas que de verdad advierten. Lo que cambia
+  // con la presión es que en el mensaje de todos los dias el bloque dice
+  // explicitamente que no toca advertir. Prohibir sin mas dejaria la
+  // seccion en el prompt y una seccion presente se usa; asi el bloque
+  // ordena lo contrario.
   const ADVIERTE = etapaValor==='ultima' || etapaValor==='notificacion' || etapaValor==='legal';
-  if(etapaValor==='ultima' || etapaValor==='notificacion') base.push('la facultad del Banco de declarar el vencimiento anticipado del crédito y exigir el saldo insoluto');
   if(!ADVIERTE){
     return `[CONSECUENCIAS PERMITIDAS] Este mensaje NO advierte nada. No menciones intereses moratorios, buró de crédito, acciones legales, vencimiento anticipado, escalamiento a otra área ni ninguna otra consecuencia — tampoco de pasada, tampoco suavizadas, tampoco como \"cuidado\" o \"para que no le pase\". El peso del mensaje sale de lo que puedes hacer por él, no de lo que le puede ocurrir.\nSi el mensaje te está pidiendo una advertencia para sostenerse, está mal planteado: vuelve a la columna del [EL ENCARGO].`;
+  }
+
+  const base = ['los intereses moratorios que se acumulan sobre el saldo vencido (sin calcular ni dar cifra alguna)'];
+  if(etapaValor==='legal'){
+    // Sin cambios respecto de versiones anteriores a esta.
+    base.push('el reporte a buró de crédito mediante Sociedades de Información Crediticia');
+    base.push('la posibilidad de acciones legales');
+  } else {
+    // 'ultima' o 'notificacion': aquí sí se escalona por días de atraso.
+    const nivel = nivelRiesgoAtrasoIA(diasAtraso);
+    // 'bajo' (menos de UMBRAL_ATRASO_MEDIO_DIAS confirmados): se queda
+    // solo con el hecho más elemental y menos discutible. Buró o
+    // vencimiento anticipado no entran aquí — no por prudencia de
+    // estilo, sino porque a esos días de atraso el contrato mismo
+    // todavía no ha consolidado nada (ver Cláusula SÉPTIMA arriba).
+    if(nivel !== 'bajo'){
+      base.push('el reporte a buró de crédito mediante Sociedades de Información Crediticia');
+      base.push('los gastos de las gestiones de cobranza, incluidas las extrajudiciales, que corren a cargo del cliente');
+    }
+    // 'alto' o sin dato (null): sin dato se trata igual que antes de esta
+    // versión —la lista completa—, nunca se recorta por falta de
+    // información, solo se recorta cuando el dato SÍ confirma bajo riesgo.
+    if(nivel==='alto' || nivel===null){
+      base.push('la facultad del Banco de declarar el vencimiento anticipado del crédito y exigir el saldo insoluto');
+      base.push('la posibilidad de acciones legales, respaldada por el contrato firmado y el estado de cuenta');
+    }
   }
   return `[CONSECUENCIAS PERMITIDAS] Si el mensaje necesita advertir algo, usa ÚNICAMENTE una o varias de estas:\n${base.map(x=>'- '+x).join('\n')}\nCualquier otra consecuencia queda fuera del mensaje.\nUna sola, dicha una vez y sin dramatizar. Nunca es el eje: el eje sigue siendo lo que puedes hacer por él.`;
 }

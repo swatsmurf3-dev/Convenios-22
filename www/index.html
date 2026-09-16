@@ -7764,140 +7764,7 @@ function _hoyZonasAJson(arr, hacerBoleto){
 }
 
 /** Contrato completo de Hoy. Mismos filtros y mismo orden que renderHoy(). */
-// ═══ LA LISTA DE RUTA ═══════════════════════════════════════════════
-//
-// Las paradas que el gestor trae cargadas en el handheld, EN EL ORDEN
-// QUE DA EL BANCO (TARutaDinamica.fiOrden), sin pasar por zonas.
-//
-// No es Hoy con otro filtro: son dos preguntas distintas. Medido el
-// 10-sep con los dos AdnPock7 del dia — Hoy ensenaba 9 clientes, la
-// ruta real fueron 50, coincidian 2. Los 50 se repartian en seis dias
-// de pago distintos: 20 domingo, 14 sabado, 6 lunes, 4 viernes,
-// 4 martes y 2 jueves.
-//
-// ESTO NO ES REVIVIR "INICIAR RUTA". Aquella murio porque la app
-// intentaba CALCULAR el orden con coordenadas que no tenia. Aqui el
-// orden viene dado y la app no decide nada.
-let _rutaModo=false;
-
-/** Las paradas con orden, ordenadas. Sin orden no hay ruta. */
-function _rutaClientes(){
-  return getList()
-    .filter(c=>c && c.ordenRuta!=null && c.ordenRuta!=='')
-    .sort((a,b)=>(Number(a.ordenRuta)||0)-(Number(b.ordenRuta)||0));
-}
-
-function _rutaHay(){ return _rutaClientes().length>0; }
-
-/** La hora de corte del archivo, para que se vea de donde viene esto. */
-function _rutaSello(){
-  const c=_rutaClientes()[0];
-  return (c && c.rutaFecha) ? String(c.rutaFecha) : '';
-}
-
-/**
- * UN RENGLON DE RUTA — armador PROPIO, no el compartido.
- *
- * _hoyBoletoAJson fuerza montoTxt a vacio cuando el cliente es de
- * tipo ruta, y con razon: un cliente de ruta no tiene cuotaSemanal y
- * calcularle un monto daria NaN.
- *
- * Pero los 270 clientes de esta cartera SON tipo ruta, y desde la
- * importacion del MIC si traen pagoRequerido. Con el armador
- * compartido el renglon saldria HUECO justo donde la vista busca
- * primero — el fallo ya documentado dos veces. Por eso hay dos
- * armadores y el compartido no se toca.
- *
- * El numero de orden va PEGADO AL NOMBRE, no en el segundo renglon:
- * caminando se busca el numero primero, y abajo competiria con la
- * zona y los dias. Cuesta ancho de nombre y se acepta.
- */
-function _rutaBoletoAJson(c){
-  const orden=Number(c.ordenRuta)||0;
-  const req=(c.pagoRequerido!=null && c.pagoRequerido!=='')?Number(c.pagoRequerido):null;
-  const hayReq=(req!=null && !isNaN(req) && req>0);
-  const montoTxt=hayReq?fmt(req):'';
-  const dias=(c.diasAtraso!=null && c.diasAtraso!=='')?(c.diasAtraso+' dias'):'';
-  // El segundo renglon deja de traer el numero de cliente: veinte
-  // digitos que no sirven de nada caminando.
-  const meta=[c.zona||'Sin zona', dias].filter(Boolean).join(' \u00b7 ');
-  return {
-    clienteId: c._k,
-    numero: String(orden),
-    iniciales: _hoyIniciales(c.nombre),
-    nombre: orden+' \u00b7 '+(c.nombre||'Sin nombre'),
-    apellido: _hoyApellido(c.nombre),
-    estado: 'pendiente',
-    // EL ANCLA NUNCA QUEDA VACIA. Si falta la cifra va el chip, que es
-    // la regla del renglon: monto o chip, nunca ninguno de los dos.
-    estadoTexto: hayReq?'':'Sin cifra',
-    montoTxt,
-    montoNum: 0,
-    domicilio: c.domicilio||'',
-    telefono: c.telefono||'',
-    meta,
-    puedeCobrar: false
-  };
-}
-
-/**
- * El contrato de la pantalla en modo ruta.
- *
- * Sin franja de contadores: la ruta es una lista de paradas, no un
- * tablero. Cobrados, recaudado y avance ya estan en Hoy y aqui solo
- * gastarian alto.
- *
- * Y una lista vacia NO significa que se termino: el bloque puede
- * cerrarse por una solicitud de credito con paradas sin visitar. Paso
- * el 10-sep — solicitud a las 16:40, cluster nuevo a las 17:39, dos
- * paradas sin tocar.
- */
-function _rutaContratoNativo(){
-  const arr=_rutaClientes();
-  const sello=_rutaSello();
-  const cabecera={
-    diaNombre: 'RUTA',
-    fechaCompleta: sello?('Cargada '+sello):'',
-    cobrados: 0,
-    pendientes: arr.length,
-    vencidos: 0,
-    recaudadoTxt: '',
-    pct: 0,
-    aviso: '',
-    modoRuta: true,
-    eventoMas: 'verTablero'
-  };
-  const secciones=[{
-    tipo:'ruta',
-    titulo:'Ruta \u00b7 '+arr.length+' paradas',
-    conteo:String(arr.length),
-    zonas:[{
-      zonaKey:'__ruta', zona:'Ruta',
-      pendientes:arr.length, totalClientes:arr.length,
-      montoPendienteTxt:'',
-      clientes:arr.map(_rutaBoletoAJson)
-    }]
-  }];
-  return {
-    cabeceraJson: JSON.stringify(cabecera),
-    seccionesJson: JSON.stringify(secciones),
-    vacioJson: arr.length?'':JSON.stringify({
-      icono:'\ud83e\udded', titulo:'Sin ruta cargada',
-      detalle:'La ruta llega al actualizar la base.'}),
-    textoMas: 'Ver el tablero de zonas',
-    franjaJson: JSON.stringify([])
-  };
-}
-
 function _hoyContratoNativo(){
-  // LA RUTA SE DESVIA ARRIBA, ANTES DE TODO.
-  //
-  // renderHoy y el resto de este contrato son camino protegido: el
-  // modo ruta entra AL LADO, no dentro. Si algo sale mal en la calle,
-  // esta linea es el interruptor — se quita y la pantalla vuelve a ser
-  // exactamente la de hoy.
-  if(_rutaModo && _rutaHay()) return _rutaContratoNativo();
-
   // AGENDA SE FUSIONÓ EN HOY. Antes esta función miraba siempre el día
   // de hoy; ahora mira el día SELECCIONADO en la franja de 14 días.
   //
@@ -7989,12 +7856,7 @@ function _hoyContratoNativo(){
     // con los cinco que se mandan a la lista.
     vencidos: vencidos.length,
     recaudadoTxt: fmt(recaudado),
-    pct, aviso,
-    // La entrada a la ruta. Si hay paradas cargadas, el renglon "mas"
-    // deja de llevar a los vencidos y lleva a la ruta: es la
-    // herramienta que se usa de pie, y gana. Con ruta cargada, los
-    // vencidos se siguen viendo en Cartera.
-    eventoMas: _rutaHay()?'verRuta':'verVencidos'
+    pct, aviso
   };
 
   // Estado vacío: icono + un renglón + la acción que lo llena.
@@ -8043,11 +7905,6 @@ function _hoyContratoNativo(){
     });
     if(venShow.length>5) textoMas=`Ver los ${venShow.length-5} vencidos restantes en Cartera`;
   }
-
-  // La ruta pisa el renglon: solo hay uno y esta es la puerta que se
-  // usa dos veces al dia.
-  const _nRuta=_rutaClientes().length;
-  if(_nRuta) textoMas=`Ruta · ${_nRuta} paradas`;
 
   // La franja de 14 días se arma con la MISMA función que ya la armaba
   // para Agenda. No se copia el cálculo: si algún día cambia la regla
@@ -8103,10 +7960,6 @@ function _abrirHoyNativaSiCorresponde(){
   const HS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.HoySheetPlugin;
   if(!HS) return;
 
-  // Hoy SIEMPRE abre en el tablero. Si el modo ruta sobreviviera a un
-  // cierre, el gestor volveria a una lista de ayer sin haberla pedido.
-  _rutaModo=false;
-
   // ═══ LA GUARDIA DEL REVELADO VA AQUÍ, NO ARRIBA ═══════════════════
   //
   // Estaba solo en _abrirHoyNativaAlArrancar(), y showView('hoy') llama
@@ -8145,10 +7998,6 @@ function _abrirHoyNativaSiCorresponde(){
     // El botón flotante que reemplazó a la pestaña "Nuevo".
     HS.addListener('nuevoCliente', ()=>{ window.abrirNuevoCliente(); });
     HS.addListener('verVencidos', ()=>{ window.showView('dashboard'); window.filtrarVencidosDash(); });
-    // El mismo renglon, dos destinos. Kotlin solo reenvia el nombre que
-    // le mando la cabecera; quien decide que significa es JS.
-    HS.addListener('verRuta', ()=>{ _rutaModo=true; window._actualizarHoyNativa(); });
-    HS.addListener('verTablero', ()=>{ _rutaModo=false; window._actualizarHoyNativa(); });
     HS.addListener('buscarHoy', d=>{
       hoyBusqueda=(d&&d.texto||'').trim().toLowerCase();
       window._actualizarHoyNativa();

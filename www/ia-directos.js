@@ -1000,8 +1000,12 @@ window.generarMensajeDirecto = async function(){
     // Sin expediente no hay historial del que sacar perfil de pago, y la
     // notificación formal lo veta aunque lo hubiera (_arbD.perfilOff).
     perfilPago: null,
+    // v386: diasEfectivos ya está en DÍAS (este campo, a diferencia del de
+    // la ficha, siempre pide días — ver la nota junto a su declaración),
+    // así que viaja tal cual: es lo que obtenerConsecuenciasIA usa para
+    // escalonar 'notificacion'/'ultima' por días de atraso.
     bloqueConsecuencias: _presD.consecOn
-      ? obtenerConsecuenciasIA(_arbD.sit.consec || _arbD.sit.v)
+      ? obtenerConsecuenciasIA(_arbD.sit.consec || _arbD.sit.v, diasEfectivos)
       : SIN_CONSECUENCIAS_V2,
     bloqueAvance: '',
     bloqueNoRepetir: bloqueNoRepetirDir,

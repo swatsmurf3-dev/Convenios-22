@@ -947,7 +947,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 11-sep-I · v386 · lista de ruta';
+const BUILD_IA = 'build 10-sep-I · v385 · prompt limpio + anclas reparadas';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -1408,8 +1408,14 @@ window.generarMensajeIA = async function(){
   // presión suave esa sección no existe, así que el modelo recibía dos
   // órdenes contrarias y una referencia a una sección ausente. En vez
   // de dejar el hueco, se declara la ausencia y se dice qué gana.
+  // v386: obtenerConsecuenciasIA ahora escalona 'notificacion'/'ultima' por
+  // días de atraso (ver la constante y el comentario en ia-nucleo.js).
+  // semanasEfectivas ya está resuelto arriba y viene en SEMANAS —esta
+  // pantalla es la única de las tres que captura el atraso así—, así que
+  // se convierte aquí mismo antes de pasarlo: la función solo entiende días.
+  const _diasParaRiesgo = semanasEfectivas>0 ? semanasEfectivas*7 : 0;
   const bloqueConsecuencias = pres.consecOn
-    ? obtenerConsecuenciasIA(sit.consec)
+    ? obtenerConsecuenciasIA(sit.consec, _diasParaRiesgo)
     : SIN_CONSECUENCIAS_V2;   // era una copia literal de la constante; dos copias es una que se queda vieja
   const perfilPago = window.calidadPago(c); // solo calibra comunicación — nunca montos ni condiciones
   const bloqueAvance = obtenerBloqueAvanceIA(c, incluirMontoEfectivo);

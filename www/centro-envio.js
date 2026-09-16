@@ -379,7 +379,16 @@ async function _smsGenerarUnoIA(c){
   // 'seguimiento' y 'ultima' no afirman el impago, así que tampoco deben recibir el monto.
   const incluirMonto = etapaObj.montoDefault;
 
-  const bloqueConsecuencias = obtenerConsecuenciasIA(_smsEtapa);
+  // v386: 'notificacion'/'ultima' ahora escalonan por días de atraso (ver
+  // ia-nucleo.js). El Centro de Envío es tanda: no hay campo donde el
+  // gestor teclee el atraso de cada quien, así que la única fuente es
+  // c.diasAtraso —lo que trajo la importación del Sistema/PAX—. Antes
+  // este dato se guardaba al importar y no lo leía nadie más: quedaba
+  // capturado y muerto. 'seguimiento' se excluye porque esa situación no
+  // afirma el impago, mismo criterio que ya usan la ficha y Directos.
+  const _diasAtrasoTanda = (_smsEtapa!=='seguimiento' && Number(c.diasAtraso)>0)
+    ? Math.round(Number(c.diasAtraso)) : 0;
+  const bloqueConsecuencias = obtenerConsecuenciasIA(_smsEtapa, _diasAtrasoTanda);
   // ── v357: ESTA LLAMADA IBA SIN PERFIL ────────────────────────────
   // Sin perfil, obtenerArgumentosIA cae a su rama legacy: devuelve los
   // CINCO grupos en orden fijo y el primero es el del moratorio. La
@@ -393,7 +402,12 @@ async function _smsGenerarUnoIA(c){
   // Tercer argumento: sin el, el ejemplo se sorteaba a ciegas y podia
   // ensenar siete parrafos para un mensaje de dos. El servidor si lo pasa.
   const bloqueFewShot = obtenerEjemploFewShotIA(_smsEtapa, _extPedida==='detallado', extensionInstr);
-  const bloqueDatos = construirBloqueDatosIA(c, cuotaNum, saldoNum, '', nombreGestor, incluirMonto);
+  // Mismo _diasAtrasoTanda de arriba, ahora hacia [DATOS_CLIENTE]: las
+  // otras dos pantallas (ficha, Directos) ya mandaban el atraso al bloque
+  // de datos desde antes; en la tanda faltaba, así que la notificación
+  // formal enviada en lote nunca decía desde cuándo, aunque el dato
+  // existiera en la cartera importada.
+  const bloqueDatos = construirBloqueDatosIA(c, cuotaNum, saldoNum, '', nombreGestor, incluirMonto, _diasAtrasoTanda, 'dias');
   const angulo = obtenerSemillaVariabilidadIA(_smsEtapa);
 
   const systemPrompt = construirSystemPromptSmsIA({etapaObj, tonoObj, extensionInstr, angulo, nombreGestor, firmaTelLinea, bloqueConsecuencias, bloqueArgumentos, bloqueFewShot});

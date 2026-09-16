@@ -196,29 +196,10 @@ class HoyAdapter(
      */
     private var acabaDeEntrar = false
 
-    /**
-     * MODO RUTA — lista plana, en el orden que mandó JS.
-     *
-     * No es un filtro del tablero: son dos preguntas distintas. El
-     * tablero contesta "a quien le toca pagar hoy"; la ruta contesta
-     * "a quien traigo cargado ahora". Medido el 10-sep: Hoy ensenaba
-     * 9 clientes y la ruta real fueron 50, de los que coincidian 2.
-     *
-     * Kotlin no decide cuando esta activo ni que entra: llega en la
-     * cabecera, resuelto desde JS.
-     */
-    private var modoRuta = false
-
-    fun aplicar(
-        seccionesJson: JSONArray,
-        vacioJson: JSONObject?,
-        mas: String,
-        ruta: Boolean = false
-    ) {
+    fun aplicar(seccionesJson: JSONArray, vacioJson: JSONObject?, mas: String) {
         secciones = seccionesJson
         vacio = vacioJson
         textoMas = mas
-        modoRuta = ruta
         reconstruir()
     }
 
@@ -255,13 +236,6 @@ class HoyAdapter(
                     v.optString("detalle", "")
                 )
             )
-            notifyDataSetChanged()
-            return
-        }
-
-        if (modoRuta) {
-            construirRuta()
-            if (textoMas.isNotBlank()) filas.add(Fila.Mas(textoMas))
             notifyDataSetChanged()
             return
         }
@@ -445,35 +419,6 @@ class HoyAdapter(
     }
 
     /** NIVEL 2 — barra de regreso y los clientes de una sola zona. */
-    /**
-     * LA RUTA — seccion + renglones densos, sin nivel de zona.
-     *
-     * El orden lo pone JS con ordenRuta (fiOrden del banco) y aqui NO
-     * se reordena, ni se agrupa, ni se saltan huecos: si el gestor se
-     * brinco la 4 y va en la 8, la 4 sigue donde estaba.
-     */
-    private fun construirRuta() {
-        for (i in 0 until secciones.length()) {
-            val sec = secciones.optJSONObject(i) ?: continue
-            val zonas = sec.optJSONArray("zonas") ?: JSONArray()
-            filas.add(
-                Fila.Seccion(
-                    sec.optString("titulo", ""),
-                    sec.optString("conteo", ""),
-                    sec.optString("tipo", "pendiente")
-                )
-            )
-            for (z in 0 until zonas.length()) {
-                val zona = zonas.optJSONObject(z) ?: continue
-                val clientes = zona.optJSONArray("clientes") ?: JSONArray()
-                for (c in 0 until clientes.length()) {
-                    val cli = clientes.optJSONObject(c) ?: continue
-                    filas.add(Fila.Cliente(cli))
-                }
-            }
-        }
-    }
-
     private fun construirZona(clave: String) {
         var nombre = ""
         var pend = 0
