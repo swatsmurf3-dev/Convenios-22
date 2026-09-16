@@ -1054,29 +1054,30 @@ export function obtenerEjemploFewShotIA(etapaValor, largo, extensionInstr){
 // que muy probablemente sí va a pagar— y es quedarse corto con quien de
 // verdad lleva mucho tiempo sin regularizar.
 //
-// Angel subió el contrato real de Banco Azteca (Credimax) el 15-sep-2026
-// y de ahí salen los dos cortes. Uno viene del documento, el otro no:
+// Angel subió el contrato real de Banco Azteca (Credimax) el 15-sep-2026,
+// de ahí sale la base del primer corte. Ninguno de los dos números es
+// arbitrario, pero solo uno viene tal cual del documento:
 //
-//   · UMBRAL_ATRASO_MEDIO_DIAS (14): la Cláusula SÉPTIMA (Consolidación)
-//     consolida una disposición que no se haya liquidado "antes del
-//     segundo día de pago pactado". Con cuota semanal (la cartera de
-//     Angel), eso son dos semanas: antes de ese punto el propio contrato
-//     todavía trata el atraso como aislado, no como saldo ya consolidado
-//     y renovado (Cláusula SEXTA).
+//   · UMBRAL_ATRASO_MEDIO_DIAS (20): la base contractual es la Cláusula
+//     SÉPTIMA (Consolidación), que consolida una disposición que no se
+//     haya liquidado "antes del segundo día de pago pactado" — con
+//     cuota semanal (la cartera de Angel), 14 días. Angel decidió correr
+//     el corte a 20 —una semana de margen después de ese punto—, así
+//     que 20 es una decisión operativa suya sobre una base del contrato,
+//     no una cifra que el contrato fije en 20 exactos.
 //   · UMBRAL_ATRASO_ALTO_DIAS (45): NO sale de una cláusula con número
 //     exacto —la Cláusula TRIGÉSIMA SEGUNDA autoriza el vencimiento
 //     anticipado desde la primera amortización no pagada, sin plazo de
 //     gracia propio—, así que este corte es una decisión operativa: mes
 //     y medio para separar "ya se atrasó" de "lleva bastante sin
-//     regularizar". Es la única de las dos constantes que no sale del
-//     documento firmado; si el negocio maneja otro punto de corte, se
-//     ajusta aquí y nada más.
+//     regularizar". Si el negocio maneja otro punto de corte para
+//     cualquiera de los dos umbrales, se ajusta aquí y nada más.
 //
 // Sin dato de días (0, null, undefined) se degrada al comportamiento de
 // siempre: la lista completa. Esta función nunca OCULTA una consecuencia
 // por falta de dato — solo puede RECORTARLA cuando el dato confirma que
 // el atraso es corto. Ver nivelRiesgoAtrasoIA.
-export const UMBRAL_ATRASO_MEDIO_DIAS = 14;
+export const UMBRAL_ATRASO_MEDIO_DIAS = 20;
 export const UMBRAL_ATRASO_ALTO_DIAS  = 45;
 
 /**
@@ -1101,13 +1102,36 @@ export function nivelRiesgoAtrasoIA(diasAtraso){
 // 'gastos de cobranza' la Cláusula TRIGÉSIMA OCTAVA; 'vencimiento anticipado' la Cláusula TRIGÉSIMA
 // SEGUNDA; 'acciones legales' la Cláusula TRIGÉSIMA SÉPTIMA (el contrato y el estado de cuenta
 // certificado dan fuerza legal para el cobro por la vía judicial — no se nombra la cláusula ni el
-// término "título ejecutivo" porque el documento de 'notificacion' prohíbe sonar a abogado).
+// término "título ejecutivo" porque el documento de 'notificacion' prohíbe sonar a abogado);
+// 'prelación de pagos' la Cláusula DÉCIMA CUARTA (los abonos cubren intereses y accesorios antes
+// que capital); 'turno a gestión externa' la Cláusula VIGÉSIMA SEXTA inciso a (el Banco puede
+// compartir la cuenta con quien preste el servicio de cobranza judicial o extrajudicial).
 //
 // diasAtraso es OPCIONAL y solo lo usan 'ultima' y 'notificacion' (ver nivelRiesgoAtrasoIA arriba).
 // 'legal' —la respuesta a un cliente que ya escribió algo combativo, en ia-legal.js— no lo recibe
 // de ningún llamador y conserva exactamente su lista de siempre: ahí lo que filtra no es cuántos
 // días de atraso trae, sino qué planteó el cliente, y eso ya lo decide CONTEXTO_LEGAL_CREDITO en
 // ia-nucleo-legal.js.
+//
+// ── POR QUÉ HAY UNA "OBLIGATORIA" Y NO SOLO UN MENÚ (v387) ────────────
+// Con todo el nivel puesto como "usa cualquiera de estas", medido sobre
+// los mensajes que Angel mandó de ejemplo: el modelo casi siempre se
+// quedaba con moratorios + gastos de cobranza —las dos de tono más
+// plano— y dejaba buró, vencimiento anticipado y acciones legales sin
+// tocar aunque estuvieran disponibles. Que una frase esté "permitida" no
+// la pone en el mensaje: el modelo no explora el menú solo, converge a
+// lo más neutro. Contra quince hojas de contrato, esa convergencia se
+// siente exactamente como se lo describió Angel: como si solo hubiera
+// dos palabras.
+//
+// La corrección no es pedirle al modelo "usa más variedad" — sin
+// memoria entre mensajes, esa instrucción no tiene con qué sostenerse
+// de una generación a la siguiente. La corrección es la MISMA que ya
+// usa obtenerSemillaVariabilidadIA con los ángulos: sortear aquí, en
+// código, cuál hecho nuevo del nivel le toca a este mensaje, y
+// entregárselo como obligatorio en vez de opcional. El azar vive en la
+// función, no en el modelo — así la rotación no depende de que el
+// modelo decida explorar el menú por su cuenta.
 export function obtenerConsecuenciasIA(etapaValor, diasAtraso){
   // ── LA ADVERTENCIA NO ES EL MODO POR DEFECTO (v365) ───────────────
   // Medido sobre la v364: el argumento del moratorio llegaba al 95% de
@@ -1126,32 +1150,60 @@ export function obtenerConsecuenciasIA(etapaValor, diasAtraso){
     return `[CONSECUENCIAS PERMITIDAS] Este mensaje NO advierte nada. No menciones intereses moratorios, buró de crédito, acciones legales, vencimiento anticipado, escalamiento a otra área ni ninguna otra consecuencia — tampoco de pasada, tampoco suavizadas, tampoco como \"cuidado\" o \"para que no le pase\". El peso del mensaje sale de lo que puedes hacer por él, no de lo que le puede ocurrir.\nSi el mensaje te está pidiendo una advertencia para sostenerse, está mal planteado: vuelve a la columna del [EL ENCARGO].`;
   }
 
-  const base = ['los intereses moratorios que se acumulan sobre el saldo vencido (sin calcular ni dar cifra alguna)'];
   if(etapaValor==='legal'){
     // Sin cambios respecto de versiones anteriores a esta.
-    base.push('el reporte a buró de crédito mediante Sociedades de Información Crediticia');
-    base.push('la posibilidad de acciones legales');
-  } else {
-    // 'ultima' o 'notificacion': aquí sí se escalona por días de atraso.
-    const nivel = nivelRiesgoAtrasoIA(diasAtraso);
-    // 'bajo' (menos de UMBRAL_ATRASO_MEDIO_DIAS confirmados): se queda
-    // solo con el hecho más elemental y menos discutible. Buró o
-    // vencimiento anticipado no entran aquí — no por prudencia de
-    // estilo, sino porque a esos días de atraso el contrato mismo
-    // todavía no ha consolidado nada (ver Cláusula SÉPTIMA arriba).
-    if(nivel !== 'bajo'){
-      base.push('el reporte a buró de crédito mediante Sociedades de Información Crediticia');
-      base.push('los gastos de las gestiones de cobranza, incluidas las extrajudiciales, que corren a cargo del cliente');
-    }
-    // 'alto' o sin dato (null): sin dato se trata igual que antes de esta
-    // versión —la lista completa—, nunca se recorta por falta de
-    // información, solo se recorta cuando el dato SÍ confirma bajo riesgo.
-    if(nivel==='alto' || nivel===null){
-      base.push('la facultad del Banco de declarar el vencimiento anticipado del crédito y exigir el saldo insoluto');
-      base.push('la posibilidad de acciones legales, respaldada por el contrato firmado y el estado de cuenta');
-    }
+    const base = [
+      'los intereses moratorios que se acumulan sobre el saldo vencido (sin calcular ni dar cifra alguna)',
+      'el reporte a buró de crédito mediante Sociedades de Información Crediticia',
+      'la posibilidad de acciones legales'
+    ];
+    return `[CONSECUENCIAS PERMITIDAS] Si el mensaje necesita advertir algo, usa ÚNICAMENTE una o varias de estas:\n${base.map(x=>'- '+x).join('\n')}\nCualquier otra consecuencia queda fuera del mensaje.\nUna sola, dicha una vez y sin dramatizar. Nunca es el eje: el eje sigue siendo lo que puedes hacer por él.`;
   }
-  return `[CONSECUENCIAS PERMITIDAS] Si el mensaje necesita advertir algo, usa ÚNICAMENTE una o varias de estas:\n${base.map(x=>'- '+x).join('\n')}\nCualquier otra consecuencia queda fuera del mensaje.\nUna sola, dicha una vez y sin dramatizar. Nunca es el eje: el eje sigue siendo lo que puedes hacer por él.`;
+
+  // 'ultima' o 'notificacion': aquí sí se escalona por días de atraso.
+  const nivel = nivelRiesgoAtrasoIA(diasAtraso);
+
+  // SIEMPRE disponibles, en cualquier nivel — incluido 'bajo'. Antes
+  // 'bajo' tenía una sola frase fija; con una sola opción, cualquier
+  // notificación de bajo riesgo iba a leerse igual a la anterior. La
+  // prelación de pagos (Cláusula DÉCIMA CUARTA) es un hecho neutro —no
+  // sube el tono— que además explica por qué conviene abonar antes de
+  // que se acumule más.
+  const SIEMPRE = [
+    'los intereses moratorios que se acumulan sobre el saldo vencido (sin calcular ni dar cifra alguna)',
+    'que los abonos que reciba se aplican primero a intereses y accesorios, y solo después bajan el saldo de capital'
+  ];
+  // Nuevo desde 'medio' (Cláusulas 23-g y 38).
+  const NUEVO_MEDIO = [
+    'el reporte a buró de crédito mediante Sociedades de Información Crediticia',
+    'los gastos de las gestiones de cobranza, incluidas las extrajudiciales, que corren a cargo del cliente'
+  ];
+  // Nuevo desde 'alto' (Cláusulas 32, 37 y 26-a).
+  const NUEVO_ALTO = [
+    'la facultad del Banco de declarar el vencimiento anticipado del crédito y exigir el saldo insoluto',
+    'la posibilidad de acciones legales, respaldada por el contrato firmado y el estado de cuenta',
+    'que la cuenta puede turnarse a gestión de cobranza externa, judicial o extrajudicial'
+  ];
+
+  // 'bajo' (menos de UMBRAL_ATRASO_MEDIO_DIAS confirmados): nada
+  // obligatorio, el modelo elige libremente entre SIEMPRE. Buró,
+  // vencimiento anticipado o el turno a gestión externa no entran aquí
+  // — no por prudencia de estilo, sino porque a esos días de atraso el
+  // contrato mismo todavía no ha consolidado nada (ver Cláusula SÉPTIMA
+  // más arriba).
+  if(nivel==='bajo'){
+    return `[CONSECUENCIAS PERMITIDAS] Si el mensaje necesita mencionar algo de esto, usa ÚNICAMENTE una o varias de estas:\n${SIEMPRE.map(x=>'- '+x).join('\n')}\nCualquier otra consecuencia queda fuera del mensaje.\nUna sola, dicha una vez y sin dramatizar. Nunca es el eje: el eje sigue siendo lo que puedes hacer por él.`;
+  }
+
+  // 'medio', 'alto' o sin dato (null: se trata igual que 'alto', nunca se
+  // recorta por falta de información). El pool de "lo nuevo" crece con el
+  // nivel, y de ahí se sortea UNA frase obligatoria — el resto queda
+  // disponible pero opcional.
+  const nuevoDelNivel = (nivel==='medio') ? NUEVO_MEDIO : NUEVO_MEDIO.concat(NUEVO_ALTO);
+  const obligatoria = nuevoDelNivel[Math.floor(Math.random()*nuevoDelNivel.length)];
+  const opcionales = SIEMPRE.concat(nuevoDelNivel.filter(x=>x!==obligatoria));
+
+  return `[CONSECUENCIAS PERMITIDAS] Este mensaje SÍ debe mencionar, una vez y sin dramatizar:\n- ${obligatoria}\nAdemás, si te sirve, puedes apoyarte también en cualquiera de estas (opcional, nunca obligatorio):\n${opcionales.map(x=>'- '+x).join('\n')}\nCualquier otra consecuencia fuera de esta lista queda fuera del mensaje. No la conviertas en el eje del mensaje: el eje sigue siendo lo que puedes hacer por él.`;
 }
 
 // Ángulos exclusivos de 'seguimiento'. Se suman a los universales.
