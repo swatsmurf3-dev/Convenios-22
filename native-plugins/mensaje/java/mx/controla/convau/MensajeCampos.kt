@@ -734,12 +734,21 @@ object MensajeCampos {
         // MISMO EditText como un borrador — se revisa y se corrige aquí
         // antes de tocar Enviar, igual que si se hubiera tecleado.
         if (campo.optBoolean("conFoto", false)) {
+            // ── EL ESTADO SE VE EN EL PROPIO RENGLÓN (v391b) ──────────
+            // Antes el único aviso de "leyendo" / "falló" vivía en la
+            // franja de estado, lejos de donde el gestor está mirando —
+            // con la sección scrolleada, se sentía como que no pasó
+            // nada. `fotoTexto` trae el paso actual; vacío es el rótulo
+            // de siempre.
+            val fotoTexto = campo.optString("fotoTexto", "")
+            val leyendo = fotoTexto.startsWith("🔄")
             val filaFoto = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(ctx, 48f)
-                isClickable = true
-                isFocusable = true
+                isClickable = !leyendo
+                isFocusable = !leyendo
+                alpha = if (leyendo) 0.6f else 1f
                 val fondo = TypedValue()
                 ctx.theme.resolveAttribute(android.R.attr.selectableItemBackground, fondo, true)
                 setBackgroundResource(fondo.resourceId)
@@ -749,7 +758,7 @@ object MensajeCampos {
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
             val textoFoto = TextView(ctx).apply {
-                text = "Escanear plan de pago (PAX)"
+                text = fotoTexto.ifBlank { "Escanear plan de pago (PAX)" }
                 TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_LabelMedium)
                 setTextColor(color(ctx, R.color.cau_atencion))
             }
@@ -764,7 +773,7 @@ object MensajeCampos {
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 )
             )
-            filaFoto.setOnClickListener { alPedirFoto(clave) }
+            if (!leyendo) filaFoto.setOnClickListener { alPedirFoto(clave) }
             val lpFoto = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT

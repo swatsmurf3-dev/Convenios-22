@@ -81,17 +81,31 @@ const SONDAS = {
   unicaSalida:   'Esta es la ÚNICA salida que ofrece el mensaje',
   override:      'ESTE BLOQUE MANDA SOBRE CUALQUIER PROHIBICIÓN DE CIFRAS',
   noPegar:       'PROHIBIDO reproducir la nota',
-  // Las prohibiciones REALES que conviven con la oferta y que la
-  // excepción del bloque tiene que nombrar para no dejar orden y
-  // contraorden sobre la misma cifra.
+  // La única prohibición de esta familia que SÍ puede convivir con el
+  // bloque de oferta. Ver la nota larga debajo de DEBE_EXCEPTUAR.
   prohCifras:    'PROHIBIDA cualquier cifra monetaria',
-  prohDefinir:   'no definas exhibiciones, montos, fechas ni porcentaje de descuento',
 };
 
-// Lo que la excepción del bloque debe nombrar por cada prohibición viva.
+// ── RETIRADO (v391): prohDefinir ────────────────────────────────────
+// Investigado a fondo, no solo reescrito a ciegas. La sonda apuntaba a
+// «no definas exhibiciones, montos, fechas ni porcentaje de
+// descuento», que no lo dice ningún generador — sonda muerta. Antes de
+// corregir el texto, se buscó de dónde salía de verdad: hay TRES frases
+// vivas de esta familia (SOLUCIONES_IA 'plan' y 'liquidacion' en
+// ficha/libre, OBJETIVOS_V2 'salida' en v2) — pero las tres viven
+// dentro de `solucionObj.instr`, y ia-nucleo.js:4597 la condiciona a
+// `!hayOferta`: CON oferta capturada —que es como este archivo arma
+// los 1620 casos, siempre— esa instrucción no se emite nunca. El choque
+// que esta revisión perseguía no puede ocurrir: no es un texto que la
+// excepción del bloque deba nombrar, es una instrucción que el propio
+// código ya apaga cuando hay oferta. Perseguir el texto exacto de las
+// tres frases habría hecho que la sonda volviera a "vivir" sin vigilar
+// nada real — el mismo fallo que este archivo existe para evitar.
+//
+// Lo que la excepción del bloque debe nombrar por cada prohibición que
+// SÍ puede convivir con la oferta.
 const DEBE_EXCEPTUAR = [
   ['prohCifras',  'PROHIBIDA cualquier cifra monetaria'],
-  ['prohDefinir', 'no definas exhibiciones, montos, fechas ni plazos'],
 ];
 
 const sondasMuertas = Object.entries(SONDAS)

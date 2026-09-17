@@ -3,12 +3,15 @@ package mx.controla.convau
 import android.app.Dialog
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
@@ -17,6 +20,7 @@ import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.DialogFragment
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 /**
  * La cámara de la app, porque la del teléfono no coopera.
@@ -63,6 +67,9 @@ class CamaraSheet : DialogFragment() {
 
     private var imageCapture: ImageCapture? = null
     private var proveedor: ProcessCameraProvider? = null
+    // Referencia a la cámara YA ENLAZADA — sin esto no hay dónde pedir
+    // enfoque. bindToLifecycle() la devuelve y antes se tiraba.
+    private var camara: Camera? = null
     private var yaEntregado = false
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
@@ -123,7 +130,7 @@ class CamaraSheet : DialogFragment() {
                     .build()
                 imageCapture = captura
                 p.unbindAll()
-                p.bindToLifecycle(
+                camara = p.bindToLifecycle(
                     viewLifecycleOwner,
                     CameraSelector.DEFAULT_BACK_CAMERA,
                     previa,
@@ -132,6 +139,46 @@ class CamaraSheet : DialogFragment() {
                 disparador.isEnabled = true
                 disparador.alpha = 1f
                 estado.text = "Encuadra la pantalla completa y toca el círculo."
+
+                // ── ENFOQUE, NO ADIVINADO ─────────────────────────────
+                // Sin esto la app nunca pidió enfoque a propósito: vivía
+                // de lo que el enfoque continuo de fábrica decidiera solo,
+                // y en pantallas de teléfono muy de cerca —que es
+                // exactamente para lo que existe esta cámara— eso sale
+                // borroso con cualquier lente. Se enfoca al centro en
+                // cuanto enlaza, y cada toque en la vista previa vuelve a
+                // enfocar ahí — así el gestor corrige sin adivinar qué
+                // lente está usando el teléfono.
+                fun enfocarEn(x: Float, y: Float, decirlo: Boolean) {
+                    val cam = camara ?: return
+                    val punto = vistaPrevia.meteringPointFactory.createPoint(x, y)
+                    val accion = FocusMeteringAction.Builder(punto)
+                        .setAutoCancelDuration(3, TimeUnit.SECONDS)
+                        .build()
+                    if (decirlo) estado.text = "Enfocando…"
+                    try {
+                        val futuroEnfoque = cam.cameraControl.startFocusAndMetering(accion)
+                        if (decirlo) {
+                            futuroEnfoque.addListener({
+                                if (isAdded) estado.text = "Encuadra la pantalla completa y toca el círculo."
+                            }, ContextCompat.getMainExecutor(requireContext()))
+                        }
+                    } catch (e: Throwable) {
+                        Traza.anota("CamaraSheet.enfocar", e)
+                    }
+                }
+
+                // Al centro del recuadro, sin que nadie toque nada —el
+                // punto de partida ya enfocado, no solo lo que se corrige.
+                enfocarEn(vistaPrevia.width / 2f, vistaPrevia.height / 2f, decirlo = false)
+
+                vistaPrevia.setOnTouchListener { v, ev ->
+                    if (ev.action == MotionEvent.ACTION_UP) {
+                        enfocarEn(ev.x, ev.y, decirlo = true)
+                        v.performClick()
+                    }
+                    true
+                }
             } catch (e: Throwable) {
                 Traza.anota("CamaraSheet.enlazar", e)
                 entregar(null, "camarax: " + (e.message ?: "no se pudo abrir la cámara"))

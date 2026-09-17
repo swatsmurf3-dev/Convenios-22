@@ -8490,11 +8490,18 @@ function _msgCampoNum(clave, etiqueta, idDom, ayuda, pista){
 // despliega en el momento, no del que necesita un ciclo de CI.
 const MOSTRAR_FOTO_OFERTA = true;
 
+// ── ESTADO DEL RENGLÓN DE CÁMARA (v391b) ──────────────────────────────
+// Por qué existe: el primer intento solo avisaba por `_msgAviso`, que
+// vive lejos del botón que se tocó — con la sección plegada o scrolleada,
+// un aviso ahí se siente como que "no pasó nada". Esto cambia el TEXTO
+// DEL PROPIO RENGLÓN que se tocó, que es donde el gestor ya está mirando.
+let _msgOfertaEstadoFoto = '';
+
 function _msgCampoTexto(clave, etiqueta, idDom, opts){
   const o=opts||{};
   return {tipo:'texto', clave, etiqueta, ayuda:o.ayuda||'', pista:o.pista||'',
           principal:!!o.principal, lineas:o.lineas||3, valor:_msgVal(idDom),
-          conFoto:!!o.conFoto};
+          conFoto:!!o.conFoto, fotoTexto:o.fotoTexto||''};
 }
 // Chips a partir de la TABLA, no del DOM. _msgCampoChips sigue existiendo
 // para los generadores que todavía no se migraron (negociación, directos,
@@ -8648,7 +8655,7 @@ function _msgCampos(){
         // iría siempre por detrás del dispositivo y habría que
         // mantenerla. El gestor copia lo que ve y la app no interpreta.
         _msgCampoTexto('oferta','Oferta autorizada en PAX','ia-oferta',
-            {lineas:3, conFoto:MOSTRAR_FOTO_OFERTA,
+            {lineas:3, conFoto:MOSTRAR_FOTO_OFERTA, fotoTexto:_msgOfertaEstadoFoto,
              pista:'Cantidad a pagar, descuento y condiciones. Escríbelo como te salga',
              ayuda:'Copia lo que leíste en PAX, sin cuidar la redacción. Las cifras salen exactas al mensaje; el texto no se pega, se usa para redactarlo. Sin esto, el mensaje no habla de ninguna oferta.'})
       ]));
@@ -8789,7 +8796,7 @@ function _msgCampos(){
         // autorizada. Y como no se declaraban al guardrail, las marcaba
         // como inventadas y la segunda vuelta se las quitaba.
         _msgCampoTexto('oferta','Oferta autorizada en PAX','dir-oferta',
-            {lineas:3, conFoto:MOSTRAR_FOTO_OFERTA,
+            {lineas:3, conFoto:MOSTRAR_FOTO_OFERTA, fotoTexto:_msgOfertaEstadoFoto,
              pista:'Cantidad a pagar, descuento y condiciones. Escríbelo como te salga',
              ayuda:'Copia lo que leíste en PAX, sin cuidar la redacción. Las cifras salen exactas al mensaje; el texto no se pega, se usa para redactarlo. Sin esto, el mensaje no habla de ninguna oferta.'})
       ]));
@@ -9504,24 +9511,34 @@ function _msgAbrirNativa(destino, proposito){
 
     MS.addListener('msgCerrada', ()=>{ _msgAbierta=false; });
 
-    // ── FOTO DE UN CAMPO (v391) — hoy solo 'oferta' la pide ──────────
+    // ── FOTO DE UN CAMPO (v391b) — hoy solo 'oferta' la pide ──────────
     // Kotlin ya tomó la foto (CamaraSheet) y ya la convirtió a data URL
     // (leerComoDataUrl, con su propia reducción a 1600px): aquí solo
     // falta leerla con Gemini y devolver el texto al MISMO campo del
     // que salió el toque. _msgAplicar(v) es la función de siempre —la
     // que ya sabe mandar 'oferta' a ia-oferta o a dir-oferta según el
     // combo abierto— así que no hace falta reinventar ese mapeo aquí.
+    //
+    // EL TEXTO DEL PROPIO RENGLÓN cambia con cada paso (_msgOfertaEstadoFoto),
+    // no solo el aviso general: es lo que el gestor está mirando en el
+    // momento, así que ahí es donde tiene que verse que algo pasó.
     MS.addListener('msgFoto', async d=>{
+      window._traza && window._traza('index/msgFoto', 'recibido: clave='+((d&&d.clave)||'')+' dataUrl='+(d&&d.dataUrl?d.dataUrl.length+' chars':'vacío'));
       const clave=(d&&d.clave)||'';
       const dataUrl=(d&&d.dataUrl)||'';
       if(clave!=='oferta' || !dataUrl) return; // hoy solo este campo trae cámara
-      _msgAviso='🔄 Leyendo el plan de pago…';
+      _msgOfertaEstadoFoto='🔄 Leyendo…';
       window._msgActualizar();
       try{
         const texto = await window.escanearOfertaPaxMensaje(dataUrl);
+        window._traza && window._traza('index/msgFoto', 'leído: '+texto.slice(0,60));
         _msgAplicar({oferta:texto});
-        _msgAviso='';
+        _msgOfertaEstadoFoto='';
       }catch(e){
+        window._traza && window._traza('index/msgFoto', 'error: '+(e&&e.message));
+        _msgOfertaEstadoFoto='❌ '+(e&&e.message?e.message:'No se pudo leer la imagen')+' — toca para reintentar';
+        // El aviso general queda de respaldo: si el renglón no se
+        // repinta por algo del lado nativo, esto sigue avisando.
         _msgAviso='❌ '+(e&&e.message?e.message:'No se pudo leer la imagen.');
       }
       window._msgActualizar();

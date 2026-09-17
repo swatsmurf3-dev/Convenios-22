@@ -258,12 +258,23 @@ if (!(G.validarSalidaIA(TUTEA, { contexto:'mensajes', permitirCifras:false }).re
   mal('guardrail', 'dejó de cazar el tuteo real');
 
 // ── J · la unidad del atraso ────────────────────────────────────────
-// La ficha pide SEMANAS y el número libre pide DÍAS. Si el bloque de
-// datos nombra la unidad equivocada, el modelo infla el atraso ~7x y
-// escribe un dato falso al cliente. Se decidía por una variante que la
-// pantalla ya no manda, así que 'libre' caía en semanas.
+// Las DOS pantallas piden DÍAS. Si el bloque de datos nombra la unidad
+// equivocada, el modelo infla el atraso ~7x y escribe un dato falso al
+// cliente.
+//
+// CORREGIDO (v391): esta tabla esperaba 'semanas_de_atraso' para
+// 'ficha' — cierto hasta que Angel cambió esa pantalla a días (v390,
+// "Atraso en días, no semanas, en la ficha"). Verificado por dos lados
+// antes de tocar esta línea, no solo por el mensaje de build:
+//   · armar-prompt.mjs:225 fija `unidadAtraso = 'dias'` SIN condicionar
+//     a `variante` — nunca fue 'semanas' para nadie desde ese cambio.
+//   · index.html: los dos campos de atraso ('ia-atraso-manual' de la
+//     ficha y 'dir-dias' del número libre) llevan la MISMA etiqueta,
+//     "Días de atraso".
+// La tabla decía la verdad de una versión vieja; se actualiza a la de
+// hoy, no se le da por buena la de antes.
 console.log('\n── J · unidad del atraso por pantalla ──');
-for (const [variante, esperada] of [['ficha','semanas_de_atraso'], ['libre','dias_de_atraso']]) {
+for (const [variante, esperada] of [['ficha','dias_de_atraso'], ['libre','dias_de_atraso']]) {
   const r = A.armarCobranza({ cliente: CON_CUENTA, opciones: { variante, etapa:'visita',
     objetivo:'hoy', tono:'media', extension:'normal', incluirMonto:true, montoManual:986,
     atraso:12, perfil:'regular', nombreGestor:'Ubaldo', firmaTel:'8341600611', telefono:'8341600611' },
