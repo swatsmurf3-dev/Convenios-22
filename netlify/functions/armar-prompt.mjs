@@ -112,11 +112,9 @@ export function armarCobranza(entrada) {
   // LAS DOS PANTALLAS QUE ESCRIBEN AL CLIENTE COMPARTEN ESTE CAMINO.
   //
   //   'ficha' — el mensaje desde la ficha del cliente. La solución sale
-  //             del catálogo SOLUCIONES_IA que el gestor elige aparte,
-  //             el atraso viene en SEMANAS (dato de la app).
+  //             del catálogo SOLUCIONES_IA que el gestor elige aparte.
   //   'v2'    — el panel de envío. Ahí no hay catálogo de soluciones: la
-  //             instrucción sale del OBJETIVO, y el atraso viene en DÍAS
-  //             porque el gestor lo lee de la pantalla del PAX.
+  //             instrucción sale del OBJETIVO.
   //
   // Se distinguen con un campo explícito y no adivinando por los datos
   // que llegan: confundir días con semanas multiplica por siete el
@@ -204,20 +202,27 @@ export function armarCobranza(entrada) {
   //
   // Unificarlas bajo diasOk se veía más limpio y era un cambio de
   // conducta encubierto: los mensajes de promesa incumplida desde la
-  // ficha habrían dejado de decir las semanas de atraso, sin que nadie
-  // lo pidiera y sin aparecer en ninguna pantalla.
-  // ── LA UNIDAD LA DECIDE LA PANTALLA QUE PIDIÓ EL DATO ─────────────
-  // Se decidía por `variante === 'v2'`, una variante que la pantalla nativa
-  // ya no manda desde v253: 'libre' caía en 'semanas' y SU CAMPO PIDE DÍAS.
-  // El gestor tecleaba 12 días y el modelo leía 12 semanas — tres meses de
-  // atraso inventados en un mensaje de cobranza, que es un dato falso ante
-  // el cliente.
+  // ficha habrían dejado de decir el atraso, sin que nadie lo pidiera y
+  // sin aparecer en ninguna pantalla.
   //
-  // El aviso ya estaba escrito en construirBloqueDatosIA: "confundir días
-  // con semanas infla el atraso percibido ~7x". Faltaba pasarle la unidad.
+  // ── LA UNIDAD ES SIEMPRE DÍAS (v389) ──────────────────────────────
+  // Hasta v388 'ficha' era la excepción: mandaba semanas, tecleadas a
+  // mano, mientras 'v2' y 'libre' ya mandaban días —lo que el gestor
+  // lee directo de la pantalla del PAX, según decía el propio
+  // comentario que tenían esas dos—. No había una razón de negocio
+  // para la diferencia, solo que 'ficha' nunca se actualizó. Con
+  // clientes de ruta ahora trayendo `diasAtraso` del banco (ver
+  // 7-los-archivos-del-MIC.md), esa pantalla se quedaba con el campo
+  // vacío: no hay "semanas" que convertirle a un cliente de ruta, que
+  // no tiene calendario de cuotas.
   //
-  //   ficha → "Semanas de atraso"   ·   libre y v2 → "Días de atraso"
-  const unidadAtraso = (variante === 'libre' || variante === 'v2') ? 'dias' : 'semanas';
+  // La unidad ya NO se decide por variante — las tres son días — pero
+  // se deja la constante (no un literal repetido) porque el aviso de
+  // construirBloqueDatosIA sigue aplicando: "confundir días con
+  // semanas infla el atraso percibido ~7x". Si el día de mañana una
+  // pantalla nueva vuelve a mandar semanas, este es el único lugar que
+  // hay que tocar, y con un nombre que lo diga.
+  const unidadAtraso = 'dias';
   const aplicaAtraso = variante === 'v2' ? sit.diasOk !== false : o.etapa !== 'seguimiento';
   const atraso = (aplicaAtraso && Number(o.atraso) > 0)
     ? Math.round(Number(o.atraso)) : 0;

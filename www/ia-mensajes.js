@@ -856,7 +856,7 @@ export function armarDiagnosticoIA(d){
     'DATOS',
     '  checkbox monto: ' + (d.checkboxMonto ? 'sí' : 'no') +
       '  ·  manual leído: ' + (d.montoManual > 0 ? '$' + d.montoManual : '—') +
-      '  ·  semanas: ' + (d.semanas > 0 ? d.semanas : '—'),
+      '  ·  dias: ' + (d.dias > 0 ? d.dias : '—'),
     '  al modelo: ' + (d.montoAlModelo || '—'),
     '',
     'PROMPT  (el que se mandó)',
@@ -947,7 +947,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 17-sep-A · v389 · Vuelve la lista de ruta del banco';
+const BUILD_IA = 'build 17-sep-B · v390 · Atraso en días, no semanas, en la ficha';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -1383,8 +1383,13 @@ window.generarMensajeIA = async function(){
   // decidiera por su cuenta, un fallo de red devolvería la cifra sin que
   // nadie lo notara — que es como los mensajes viejos volverían a salir.
   let incluirMontoEfectivo = _iaIncluirMonto && cifraPermitidaIA(_iaEtapa); // gobierna TODAS las cifras; con saldo 0 el builder simplemente no emite monto
-  // Semanas de atraso: solo del campo manual, y nunca en 'seguimiento' (esa etapa no afirma el impago).
-  let semanasEfectivas = (_iaEtapa!=='seguimiento' && atrasoManual>0) ? atrasoManual : 0;
+  // Días de atraso: solo del campo manual (lo que trae el PAX), y nunca
+  // en 'seguimiento' (esa etapa no afirma el impago). Hasta v388 este
+  // campo se llamaba "semanas" y se convertía ×7 más abajo; ya viene en
+  // DÍAS, igual que el de Directos (ia-directos.js) y el del panel de
+  // envío — los tres leen la misma pantalla del PAX. Ver el comentario
+  // largo en armar-prompt.mjs.
+  let diasEfectivos = (_iaEtapa!=='seguimiento' && atrasoManual>0) ? atrasoManual : 0;
   const nombreGestor=(localStorage.getItem('nombreGestor')||'').trim();
   const telControlaMx=(localStorage.getItem('telControlaMx')||'').trim();
   const telGestorFirma=(localStorage.getItem('telGestor')||'').trim();
@@ -1410,10 +1415,12 @@ window.generarMensajeIA = async function(){
   // de dejar el hueco, se declara la ausencia y se dice qué gana.
   // v386: obtenerConsecuenciasIA ahora escalona 'notificacion'/'ultima' por
   // días de atraso (ver la constante y el comentario en ia-nucleo.js).
-  // semanasEfectivas ya está resuelto arriba y viene en SEMANAS —esta
-  // pantalla es la única de las tres que captura el atraso así—, así que
-  // se convierte aquí mismo antes de pasarlo: la función solo entiende días.
-  const _diasParaRiesgo = semanasEfectivas>0 ? semanasEfectivas*7 : 0;
+  // diasEfectivos ya está en DÍAS —ver el comentario de arriba—, así que
+  // esta vez es directo, sin ×7. Antes de v389 aquí se convertía de
+  // semanas; convertir una segunda vez habría vuelto a inflar el atraso
+  // que el modelo le describe al cliente, el mismo error ya documentado
+  // en construirBloqueDatosIA y en armar-prompt.mjs.
+  const _diasParaRiesgo = diasEfectivos>0 ? diasEfectivos : 0;
   const bloqueConsecuencias = pres.consecOn
     ? obtenerConsecuenciasIA(sit.consec, _diasParaRiesgo)
     : SIN_CONSECUENCIAS_V2;   // era una copia literal de la constante; dos copias es una que se queda vieja
@@ -1491,7 +1498,7 @@ window.generarMensajeIA = async function(){
   const _refContexto = _esRecado ? _iaRefContexto() : '';
   const bloqueDatos = _esRecado
     ? construirBloqueDatosRecadoIA(c, firmaTelLinea, nombreGestor, _refNombre)
-    : construirBloqueDatosIA(c, cuotaNum, saldoNum, telefono, nombreGestor, incluirMontoEfectivo, semanasEfectivas, undefined, montoPropuesto);
+    : construirBloqueDatosIA(c, cuotaNum, saldoNum, telefono, nombreGestor, incluirMontoEfectivo, diasEfectivos, 'dias', montoPropuesto);
 
   const systemPrompt = construirSystemPromptV2IA({
     etapaObj, tonoObj, solucionObj, extensionInstr, horaLimiteLinea,
@@ -1533,7 +1540,7 @@ window.generarMensajeIA = async function(){
                             construirSystemPromptV2IA.ultimasPalancas || []);
 
   const userPrompt = bloqueDatos;
-  console.log('[ConvAU IA] situacion='+_iaEtapa+' presion='+_iaTono+' objetivo='+_iaObjetivo+' incluirMonto=', _iaIncluirMonto, 'efectivo=', incluirMontoEfectivo, 'saldo=', saldoNum, 'semanas=', semanasEfectivas); console.log('[ConvAU IA] systemPrompt:\n'+systemPrompt); console.log('[ConvAU IA] userPrompt:\n'+userPrompt); // diagnóstico: ver EXACTAMENTE qué se envió
+  console.log('[ConvAU IA] situacion='+_iaEtapa+' presion='+_iaTono+' objetivo='+_iaObjetivo+' incluirMonto=', _iaIncluirMonto, 'efectivo=', incluirMontoEfectivo, 'saldo=', saldoNum, 'dias=', diasEfectivos); console.log('[ConvAU IA] systemPrompt:\n'+systemPrompt); console.log('[ConvAU IA] userPrompt:\n'+userPrompt); // diagnóstico: ver EXACTAMENTE qué se envió
 
   btn.disabled=true; const txtOriginal=btn.textContent; btn.textContent='⏳ Generando…';
   try{
@@ -1586,7 +1593,7 @@ window.generarMensajeIA = async function(){
             notaRecado:_refContexto,
             lineas: (lineasCustom>0?lineasCustom:0),
             incluirMonto: incluirMontoEfectivo,
-            montoManual, atraso: semanasEfectivas,
+            montoManual, atraso: diasEfectivos,
             // EL SERVIDOR ES EL CAMINO NORMAL, no el respaldo. Sin esta
             // línea el chip solo haría algo cuando fallara la red — y el
             // gestor vería la propuesta puesta en pantalla mientras al
@@ -1705,7 +1712,7 @@ window.generarMensajeIA = async function(){
                                        permitirCifras: _esRecado ? _cifrasRecado.length>0
                                                                  : (incluirMontoEfectivo || !!String(_iaOferta||'').trim()),
                                        notaOferta:_esRecado?'':_iaOferta, lineasEsperadas:(lineasCustom&&lineasCustom>0)?lineasCustom:0,
-                                       cifrasEsperadas: _esRecado ? _cifrasRecado : cifrasAutorizadasIA(saldoNum, cuotaNum, montoManual, semanasEfectivas, c && c.numCliente,
+                                       cifrasEsperadas: _esRecado ? _cifrasRecado : cifrasAutorizadasIA(saldoNum, cuotaNum, montoManual, diasEfectivos, c && c.numCliente,
                                        // La propuesta la ORDENA escribir la [LEY] de montos.
                                        // Sin declararla aquí, el guardrail marca como inventada
                                        // justo la cifra que el prompt mandó poner y se paga una
@@ -1746,7 +1753,7 @@ window.generarMensajeIA = async function(){
         tono: _iaTono,       tonoEf:      _arb.presionEf,
         extension: lineasCustom > 0 ? (lineasCustom + ' líneas') : _iaExtension,
         extensionEf: lineasCustom > 0 ? (lineasCustom + ' líneas') : _arb.extensionEf,
-        checkboxMonto: _iaIncluirMonto, montoManual, semanas: semanasEfectivas,
+        checkboxMonto: _iaIncluirMonto, montoManual, dias: diasEfectivos,
         // "monto $0" era mentira: con saldo 0 el builder NO emite cifra
         // (comprobado armando el prompt). Decirlo mal manda a buscar un
         // fallo del motor cuando el dato a revisar es la ficha del cliente.
@@ -1759,7 +1766,7 @@ window.generarMensajeIA = async function(){
         guardrail: gr.resumen, texto,
       });
     }catch(err){ window._traza && window._traza('ia-mensajes/diagIA', err); }
-    if(dbgEl) dbgEl.textContent = `${BUILD_IA} · ${viaServidor?'servidor':'teléfono'} · ${String(modeloUsado||'?').replace('gemini-','').replace('-preview','')}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª vuelta sin éxito'):''} · ${_iaEtapa}/${_arb.objetivoEf}${_arb.objetivoEf!==_iaObjetivo?'*':''}/${_arb.presionEf}${_arb.presionEf!==_iaTono?'*':''} · ext: ${lineasCustom>0?(lineasCustom+' lineas'):(_arb.extensionEf+(_arb.extensionEf!==_iaExtension?'*':''))}${esLargoFicha?' (largo)':''} · checkbox monto: ${_iaIncluirMonto?'✓':'✗'} · manual leído: ${montoManual>0?'$'+montoManual:'—'} · semanas: ${semanasEfectivas>0?semanasEfectivas:'—'} · cifra: ${_iaCifra}${sugeridoManual>0?(' $'+sugeridoManual):''} · enviado al modelo: ${!incluirMontoEfectivo?'SIN monto':(montoPropuesto>0?('propuesta $'+montoPropuesto):('monto $'+saldoNum))} · ${gr.resumen}${_esRecado?(' · recado: '+(leerNotaRecadoIA(_refContexto).senales.join('+')||(_refContexto?'nota SIN señal reconocida':'sin nota'))):''}`;
+    if(dbgEl) dbgEl.textContent = `${BUILD_IA} · ${viaServidor?'servidor':'teléfono'} · ${String(modeloUsado||'?').replace('gemini-','').replace('-preview','')}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª vuelta sin éxito'):''} · ${_iaEtapa}/${_arb.objetivoEf}${_arb.objetivoEf!==_iaObjetivo?'*':''}/${_arb.presionEf}${_arb.presionEf!==_iaTono?'*':''} · ext: ${lineasCustom>0?(lineasCustom+' lineas'):(_arb.extensionEf+(_arb.extensionEf!==_iaExtension?'*':''))}${esLargoFicha?' (largo)':''} · checkbox monto: ${_iaIncluirMonto?'✓':'✗'} · manual leído: ${montoManual>0?'$'+montoManual:'—'} · dias: ${diasEfectivos>0?diasEfectivos:'—'} · cifra: ${_iaCifra}${sugeridoManual>0?(' $'+sugeridoManual):''} · enviado al modelo: ${!incluirMontoEfectivo?'SIN monto':(montoPropuesto>0?('propuesta $'+montoPropuesto):('monto $'+saldoNum))} · ${gr.resumen}${_esRecado?(' · recado: '+(leerNotaRecadoIA(_refContexto).senales.join('+')||(_refContexto?'nota SIN señal reconocida':'sin nota'))):''}`;
     document.getElementById('ia-preview').value=texto;
     document.getElementById('ia-resultado').style.display='block';
     document.getElementById('ia-guardar-msg').textContent='';

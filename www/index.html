@@ -2419,7 +2419,7 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
       <div id="ia-monto-check" style="margin-bottom:6px"></div>
       <div style="display:flex;gap:8px;margin-bottom:4px">
         <input id="ia-monto-manual" type="text" inputmode="numeric" placeholder="Monto en atraso $ (manual)" style="flex:1;min-width:0;padding:9px 12px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-family:'Inter',sans-serif;outline:none;box-sizing:border-box">
-        <input id="ia-atraso-manual" type="text" inputmode="numeric" placeholder="Semanas de atraso (manual)" style="flex:1;min-width:0;padding:9px 12px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-family:'Inter',sans-serif;outline:none;box-sizing:border-box">
+        <input id="ia-atraso-manual" type="text" inputmode="numeric" placeholder="Días de atraso (manual)" style="flex:1;min-width:0;padding:9px 12px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-family:'Inter',sans-serif;outline:none;box-sizing:border-box">
       </div>
       <!-- v359: el pago sugerido va en su propio renglón y no en la fila de
            arriba. Tres campos a peso en una fila dejan cada uno por debajo
@@ -8631,8 +8631,8 @@ function _msgCampos(){
             'Lo que trae de atraso. Solo lo que leíste en PAX. Nunca se calcula.'),
         _msgCampoNum('pagoSugerido','Pago sugerido','ia-pago-sugerido',
             'La cantidad que le vas a pedir. Solo entra con el chip en Sugerido.'),
-        _msgCampoNum('atraso','Semanas de atraso','ia-atraso-manual',
-            'Solo si viene en PAX. No aplica en seguimiento.'),
+        _msgCampoNum('atraso','Días de atraso','ia-atraso-manual',
+            'Se llena solo si lo trajiste importado; corrígelo si el PAX marca otro. No aplica en seguimiento.'),
         // TEXTO LIBRE, NO UN CATÁLOGO DE TIPOS. Lo que el PAX autoriza
         // cambia por campaña y por cliente; una tabla de opciones aquí
         // iría siempre por detrás del dispositivo y habría que
@@ -9364,7 +9364,13 @@ function _msgReponerPagos(){
   if(!c) return '';
   const req = Math.round(Number(c.pagoRequerido)||0);
   const sug = Math.round(Number(c.pagoSugerido)||0);
-  if(req<=0 && sug<=0) return '';
+  // v389: mismo candado de vigencia para diasAtraso — lo escribe la
+  // MISMA importación que pagoRequerido/pagoSugerido/pagoFecha (ver
+  // 7-los-archivos-del-MIC.md), así que si las cifras ya cruzaron
+  // corte y no se reponen, el atraso tampoco: sería la misma cifra
+  // vieja con otro nombre.
+  const dias = Math.round(Number(c.diasAtraso)||0);
+  if(req<=0 && sug<=0 && dias<=0) return '';
   const fecha = String(c.pagoFecha||'').trim();
   if(!fecha) return '';
   if(fecha < _msgUltimoCorteISO(c.diaPago)){
@@ -9376,6 +9382,7 @@ function _msgReponerPagos(){
   }
   if(req>0) _msgSet('ia-monto-manual', req);
   if(sug>0) _msgSet('ia-pago-sugerido', sug);
+  if(dias>0) _msgSet('ia-atraso-manual', dias);
   return '';
 }
 
