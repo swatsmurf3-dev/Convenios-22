@@ -170,6 +170,41 @@ object Traza {
      * Los demás emitían a ciegas: si el evento no llegaba, el botón
      * simplemente no hacía nada. Ocho de esas emisiones eran de la ficha
      * de cliente — cobrar, editar, eliminar, WhatsApp.
+     *
+     * ═══ Y LE FALTABA DESPERTAR EL WEBVIEW (17-sep-2026) ═══
+     * Reportado en campo: desde Hoy, entrar a "Ruta de hoy", abrir una
+     * ficha y tocar WhatsApp para generar el mensaje — la ficha se
+     * quedaba pegada, Mensaje no aparecía, y no dejaba abrir nada más.
+     * La misma "ventana pegada al fondo" que ya se había perseguido
+     * antes, en otro sitio.
+     *
+     * Cartera, Hoy, Mensaje y Ajustes llaman ShellNav.despertarWebView()
+     * a mano ANTES de este emitir() — está en sus propios notificar()/
+     * emitirEvento(). Pero este método es "el contrato igual para los
+     * ocho plugins" y nunca lo hacía él mismo: dependía de que cada
+     * plugin se acordara de llamarlo aparte. NativeSheetPlugin —la
+     * ficha— nunca lo hizo, en ninguno de sus ocho notifyListeners
+     * (accionCliente, cerradoCliente, continuar/cancelarNuevoCliente,
+     * guardarEdicionCliente, masOpcionesEdicion,
+     * cancelarEdicionCliente, confirmarDuplicado). Y CampanaPlugin,
+     * IntroPlugin, LoginSheetPlugin y ShellPlugin tampoco, en ninguna
+     * de las suyas.
+     *
+     * La ficha vive DENTRO de la Activity que la aloja (Hoy, Cartera):
+     * abrirla no dispara onActivityResumed, así que no hay wake-up
+     * automático como el que sí ocurre al cambiar de pantalla completa.
+     * El WebView puede llevar rato dormido cuando el gestor por fin
+     * toca un botón ahí dentro — y notifyListeners() a un WebView
+     * dormido no falla, se ENCOLA: el bloque _prepararListenersHojaNativa
+     * de index.html no corre hasta que algo más despierte el puente, que
+     * antes solo pasaba al cerrar todo y volver.
+     *
+     * Se despierta AQUÍ, una sola vez, para los ocho plugins de golpe —
+     * en vez de confiar en que cada notifyListeners nuevo se acuerde de
+     * llamarlo aparte, que es exactamente como se perdió en la ficha.
+     * Llamar de más no cuesta (ver el comentario de despertarWebView en
+     * ShellNav.kt), así que repetirlo en los cuatro que ya lo hacían a
+     * mano no rompe nada.
      */
     const val SIN_PUENTE = "SIN_PUENTE"
     const val SIN_OYENTE = "SIN_OYENTE"
@@ -187,6 +222,10 @@ object Traza {
         hayOyente: Boolean,
         emitir: () -> Unit
     ): String {
+        // Antes de mirar si hay puente u oyente: si el WebView está
+        // dormido, da igual que los dos sean true — lo que se emita
+        // ahora se encola y no corre hasta que alguien más lo despierte.
+        try { ShellNav.despertarWebView() } catch (e: Throwable) { anota("emitir/$evento.despertar", e) }
         if (!hayPuente) { anota("emitir/$evento", SIN_PUENTE); return SIN_PUENTE }
         if (!hayOyente) { anota("emitir/$evento", SIN_OYENTE); return SIN_OYENTE }
         return try {
