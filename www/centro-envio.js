@@ -68,6 +68,21 @@ const SMS_REVISAR_MAX = 4;
 // de envío. "Sin zona" es una zona más — lo dice el diccionario de datos.
 const SMS_SIN_ZONA = '\u0000sinzona';
 
+// El mismo mosaico fantasma de Hoy (ver `_rutaListaAJson()` del lado
+// nativo): quien trae `ordenRuta` está en la ruta del banco de HOY,
+// tenga o no una `zona` real. Manda por encima de la zona para filtrar
+// y contar — igual que en Hoy, donde ese cliente sale del hexágono de
+// su colonia y entra solo al de "Ruta de hoy" — porque mezclarlo con
+// una zona real de mismo nombre lo haría fusionable con ella.
+const SMS_RUTA_HOY = '\u0000rutahoy';
+
+/** La zona con la que se filtra y se cuenta, no la que se guarda: un
+ *  cliente con `ordenRuta` puesto cae en el mosaico fantasma aunque
+ *  tenga una `zona` real de sobra. */
+function _smsZonaEfectiva(c){
+  return c.ordenRuta!=null ? SMS_RUTA_HOY : (c.zona || SMS_SIN_ZONA);
+}
+
 // ── Persistencia del avance ──
 // Va a localStorage y no a memoria porque al abrir WhatsApp, Android puede matar la pestaña:
 // el gestor regresa y, sin esto, perdería los mensajes ya generados y el avance del envío.
@@ -190,16 +205,32 @@ function _smsPendientesHoyCalcular(){
     return hist.some(h=>h.fecha===fechaHoyStr);
   }
   const lista=window.getList();
+
+  // RUTA DE HOY primero y aparte, igual que en Hoy: `ordenRuta` es la
+  // ruta que el banco armó para HOY (la pone quien procesa el
+  // AdnPock7, nunca la app) y manda por encima del calendario semanal.
+  // Antes esto pasaba por el mismo filtro de `diaPago` que un convenio,
+  // y un cliente de ruta "no tiene calendario de cuotas" (diccionario
+  // de datos): ese campo no es su costumbre de pago, así que casi
+  // nunca coincidía con hoy y la ruta salía vacía aquí aunque el
+  // mosaico de Hoy sí la mostrara completa.
+  const rutas=lista.filter(c=>c.ordenRuta!=null&&!cobradoHoy(c))
+    .sort((a,b)=>(a.ordenRuta||0)-(b.ordenRuta||0))
+    .map(c=>({...c,_smsOrigen:'ruta'}));
+  const enRutaHoy=new Set(rutas.map(c=>c._k));
+
+  // El resto: calendario semanal de siempre. Que ya haya salido por la
+  // ruta de hoy lo saca de aquí para no mandarlo dos veces.
   const clientesHoy=lista.filter(c=>{
+    if(enRutaHoy.has(c._k)) return false;
     const e=window.estadoCliente(c);
-    if(e==='liquidado') return false;
+    if(e==='liquidado'||e==='ruta') return false;
     return DIAS_MAP[c.diaPago]===dowHoy;
   });
 
   // El !cobradoHoy: a quien te pagó en la mano esta mañana no se le
   // manda "tiene un pago pendiente" tres horas después.
-  const pendientes=clientesHoy.filter(c=>!cobradoHoy(c)&&window.estadoCliente(c)!=='ruta').map(c=>({...c,_smsOrigen:'pendiente'}));
-  const rutas=clientesHoy.filter(c=>window.estadoCliente(c)==='ruta'&&!cobradoHoy(c)).map(c=>({...c,_smsOrigen:'ruta'}));
+  const pendientes=clientesHoy.filter(c=>!cobradoHoy(c)).map(c=>({...c,_smsOrigen:'pendiente'}));
 
   return [...pendientes, ...rutas];
 }
@@ -789,7 +820,7 @@ function _smsPlug(){
 function _smsVisibles(){
   const todos = _smsPendientesHoy();
   if(!_smsFiltroZonas.length) return todos;
-  return todos.filter(c => _smsFiltroZonas.indexOf(c.zona || SMS_SIN_ZONA) >= 0);
+  return todos.filter(c => _smsFiltroZonas.indexOf(_smsZonaEfectiva(c)) >= 0);
 }
 
 /** Catálogo de colonias con cuántos pendientes trae cada una. Es el dato
@@ -798,12 +829,13 @@ function _smsVisibles(){
 function _smsCatalogoZonas(){
   const cuenta = {};
   for(const c of _smsPendientesHoy()){
-    const z = c.zona || SMS_SIN_ZONA;
+    const z = _smsZonaEfectiva(c);
     cuenta[z] = (cuenta[z] || 0) + 1;
   }
-  const nombres = Object.keys(cuenta).filter(z=>z!==SMS_SIN_ZONA)
+  const nombres = Object.keys(cuenta).filter(z=>z!==SMS_SIN_ZONA&&z!==SMS_RUTA_HOY)
                     .sort((a,b)=>a.localeCompare(b,'es'));
   const lista = [];
+  if(cuenta[SMS_RUTA_HOY]) lista.push({v:SMS_RUTA_HOY, l:'Ruta de hoy', n:cuenta[SMS_RUTA_HOY]});
   if(cuenta[SMS_SIN_ZONA]) lista.push({v:SMS_SIN_ZONA, l:'Sin zona', n:cuenta[SMS_SIN_ZONA]});
   for(const z of nombres) lista.push({v:z, l:z, n:cuenta[z]});
   return lista;
@@ -1159,7 +1191,7 @@ window._smsCamposNativos = function(){
         opciones:catalogo, valor:_smsFiltroZonas,
         resumen: _smsFiltroZonas.length
           ? (_smsFiltroZonas.length === 1
-              ? (_smsFiltroZonas[0] === SMS_SIN_ZONA ? 'Sin zona' : _smsFiltroZonas[0])
+              ? (_smsFiltroZonas[0] === SMS_RUTA_HOY ? 'Ruta de hoy' : _smsFiltroZonas[0] === SMS_SIN_ZONA ? 'Sin zona' : _smsFiltroZonas[0])
               : _smsFiltroZonas.length + ' zonas')
           : 'Todas'});
     }
