@@ -108,6 +108,25 @@ class HoyAdapter(
          * revert de cinco archivos.
          */
         private const val MODO_TABLERO = true
+
+        /**
+         * INTERRUPTOR DE EMERGENCIA — lista de ruta del banco (MIC vía
+         * AdnPock7, ver 9-la-lista-de-ruta.md). En true, si hay clientes
+         * con `ordenRuta` puesto aparece un hexágono más — "Ruta de
+         * hoy" — en el mismo panal de zonas, que al tocarlo entra a esos
+         * clientes en el orden exacto del banco, renglón denso, sin
+         * agrupar por zona.
+         *
+         * En false: cero cambio de conducta. El hexágono no se agrega y
+         * construirZona(CLAVE_RUTA_MIC) nunca se alcanza — una línea y
+         * una compilación, no un revert.
+         */
+        private const val MODO_LISTA_RUTA_MIC = true
+
+        /** Clave sintética de la zona-fantasma de la ruta del banco. No
+         *  puede chocar con una zonaKey real: esas las escribe el gestor
+         *  a mano en Ajustes y nunca llevan guiones bajos dobles. */
+        private const val CLAVE_RUTA_MIC = "__ruta__"
     }
 
     // ── Modelo aplanado ───────────────────────────────────────────
@@ -157,6 +176,8 @@ class HoyAdapter(
     private var secciones: JSONArray = JSONArray()
     private var vacio: JSONObject? = null
     private var textoMas: String = ""
+    /** La ruta del banco, ya ordenada por JS. Ver MODO_LISTA_RUTA_MIC. */
+    private var rutaLista: JSONArray = JSONArray()
     private val filas = mutableListOf<Fila>()
 
     /**
@@ -196,10 +217,11 @@ class HoyAdapter(
      */
     private var acabaDeEntrar = false
 
-    fun aplicar(seccionesJson: JSONArray, vacioJson: JSONObject?, mas: String) {
+    fun aplicar(seccionesJson: JSONArray, vacioJson: JSONObject?, mas: String, rutaJson: JSONArray) {
         secciones = seccionesJson
         vacio = vacioJson
         textoMas = mas
+        rutaLista = rutaJson
         reconstruir()
     }
 
@@ -306,14 +328,33 @@ class HoyAdapter(
             }
         }
 
-        if (MODO_PANAL_ZONAS && vistas.isNotEmpty()) {
+        // LA RUTA DEL BANCO, PRIMERO. Es un hexágono más, no un mosaico
+        // de zona: no sale de `secciones` (esa es la única fuente de
+        // `vistas`) sino de `rutaLista`, que JS llena aparte leyendo
+        // `ordenRuta`. Por eso se prepende aquí y no se mete en el mapa
+        // de arriba — mezclarlo ahí lo dejaría fusionable con una zona
+        // real del mismo nombre, y "Ruta de hoy" no es una zona.
+        val zonasFinal: Collection<Fila.Tile> =
+            if (MODO_LISTA_RUTA_MIC && rutaLista.length() > 0) {
+                val n = rutaLista.length()
+                val tileRuta = Fila.Tile(
+                    CLAVE_RUTA_MIC, "Ruta de hoy", n, n, "",
+                    "$n parada${if (n == 1) "" else "s"}",
+                    List(n) { "ruta" }
+                )
+                listOf(tileRuta) + vistas.values
+            } else {
+                vistas.values
+            }
+
+        if (MODO_PANAL_ZONAS && zonasFinal.isNotEmpty()) {
             // La FUSIÓN de zonas entre secciones ya está hecha arriba:
             // el panal se arma sobre el mismo mapa que alimentaba los
             // mosaicos, así que una zona con pendientes y con vencidos
             // sigue siendo UNA celda y no dos.
-            filas.add(Fila.PanalZonas(vistas.values.map { aZonaDePanal(it) }))
+            filas.add(Fila.PanalZonas(zonasFinal.map { aZonaDePanal(it) }))
         } else {
-            filas.addAll(vistas.values)
+            filas.addAll(zonasFinal)
         }
     }
 
@@ -420,6 +461,28 @@ class HoyAdapter(
 
     /** NIVEL 2 — barra de regreso y los clientes de una sola zona. */
     private fun construirZona(clave: String) {
+        // LA RUTA DEL BANCO ES UNA ZONA-FANTASMA: no vive en `secciones`
+        // (ver construirTablero), así que se resuelve aparte y se sale
+        // antes de tocar la búsqueda normal de abajo. SIEMPRE renglón
+        // denso, nunca Panal — MODO_PANAL no aplica aquí: en el panal se
+        // pierde el número de orden y el orden es justo el dato que esta
+        // lista existe para enseñar.
+        if (MODO_LISTA_RUTA_MIC && clave == CLAVE_RUTA_MIC) {
+            if (rutaLista.length() == 0) {
+                // Se vació mientras se estaba dentro. Mismo criterio que
+                // una zona real: se sale al tablero, no una lista vacía.
+                zonaAbierta = null
+                construirTablero()
+                return
+            }
+            val n = rutaLista.length()
+            filas.add(Fila.Barra("Ruta de hoy", "$n parada${if (n == 1) "" else "s"}"))
+            for (i in 0 until n) {
+                rutaLista.optJSONObject(i)?.let { filas.add(Fila.Cliente(it)) }
+            }
+            return
+        }
+
         var nombre = ""
         var pend = 0
         var tot = 0

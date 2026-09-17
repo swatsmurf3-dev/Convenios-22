@@ -51,6 +51,14 @@ import com.getcapacitor.annotation.CapacitorPlugin
  *   textoMas: string o "" — botón al pie ("Ver los 8 vencidos
  *     restantes en Cartera"). Vacío = no se muestra.
  *
+ *   rutaJson: string (JSON) — array en el orden exacto del banco (ver
+ *     9-la-lista-de-ruta.md): [BoletoJson, ...], SIEMPRE presente
+ *     ("[]" cuando no hay ruta cargada). Arma un hexágono más —"Ruta
+ *     de hoy"— en el mismo panal de zonas; JS ya decidió el orden
+ *     leyendo `ordenRuta` de cada cliente, Kotlin solo pinta la lista
+ *     tal cual llega, sin agrupar por zona. Ver
+ *     HoyAdapter.MODO_LISTA_RUTA_MIC.
+ *
  * actualizarHoy() — mismo contrato completo, reenviado cada vez que JS
  *   recalcula tras un cambio de Firebase o de búsqueda. Kotlin nunca
  *   recalcula, solo repinta.
@@ -148,7 +156,8 @@ class HoySheetPlugin : Plugin() {
                 call.getString("seccionesJson") ?: "[]",
                 call.getString("vacioJson") ?: "",
                 call.getString("textoMas") ?: "",
-                call.getString("franjaJson") ?: "[]"
+                call.getString("franjaJson") ?: "[]",
+                call.getString("rutaJson") ?: "[]"
             )
             // El destino no se lanza: ya estaba vivo y se repinta.
             // Sin esto, la pantalla que iba saliendo se quedaria
@@ -166,7 +175,8 @@ class HoySheetPlugin : Plugin() {
             textoMas = call.getString("textoMas") ?: "",
             // "[]" y no null: una franja ausente debe pintar vacío, no
             // reventar. Un APK que aún no mande el campo sigue abriendo.
-            franjaJson = call.getString("franjaJson") ?: "[]"
+            franjaJson = call.getString("franjaJson") ?: "[]",
+            rutaJson = call.getString("rutaJson") ?: "[]"
         )
         val intent = Intent(act, HoySheet::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -200,7 +210,8 @@ class HoySheetPlugin : Plugin() {
             call.getString("seccionesJson") ?: "[]",
             call.getString("vacioJson") ?: "",
             call.getString("textoMas") ?: "",
-            call.getString("franjaJson") ?: "[]"
+            call.getString("franjaJson") ?: "[]",
+            call.getString("rutaJson") ?: "[]"
         )
         call.resolve()
     }

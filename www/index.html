@@ -7795,6 +7795,58 @@ function _hoyZonasAJson(arr, hacerBoleto){
   });
 }
 
+/**
+ * Un renglón de la LISTA DE RUTA DEL BANCO — no confundir con el chip
+ * "Ruta" de estadoCliente(), que es el TIPO de cliente. Arma su propio
+ * boleto y no llama a _hoyBoletoAJson(): esa función fuerza montoTxt
+ * vacío para tipo:'ruta' (los 270 lo son), y aquí SÍ hay cifra —
+ * pagoRequerido, que llega del banco y no es cuotaSemanal. Es la
+ * trampa ya documentada dos veces; ver 9-la-lista-de-ruta.md.
+ */
+function _rutaListaBoletoAJson(c, orden){
+  const req = c.pagoRequerido;
+  const hayReq = req!=null && req>0;
+  const dias = c.diasAtraso;
+  const metaTxt = [c.zona||'', (dias!=null?`${dias} días`:'')].filter(Boolean).join(' · ');
+  return {
+    clienteId: c._k,
+    numero: String(orden),
+    iniciales: _hoyIniciales(c.nombre),
+    // El número de orden va pegado al nombre, no en un campo aparte:
+    // caminando se busca el número primero, y en el segundo renglón
+    // competiría con zona y días. Decidido en la sesión que cerró esta
+    // lista.
+    nombre: `${orden} · ${c.nombre||'Sin nombre'}`,
+    apellido: _hoyApellido(c.nombre),
+    estado: 'ruta',
+    // El ancla del renglón nunca queda vacía: si no hay cifra del
+    // banco todavía, el chip "Sin cifra" la reemplaza en vez de dejar
+    // el hueco que ya costó una tarde una vez.
+    estadoTexto: hayReq ? '' : 'Sin cifra',
+    montoTxt: hayReq ? fmt(req) : '',
+    montoNum: hayReq ? req : 0,
+    domicilio: c.domicilio||'',
+    telefono: c.telefono||'',
+    meta: metaTxt,
+    puedeCobrar: false
+  };
+}
+
+/**
+ * La ruta del banco, en su propio orden. Lee `ordenRuta` de cada
+ * cliente —lo escribe este chat al procesar el AdnPock7, nunca la
+ * app— y no toca `rutaBloque`: Kotlin no filtra por bloque, así que
+ * dejar viejos ordenRuta sin limpiar los mezclaría con los de hoy. La
+ * limpieza del bloque anterior va en la misma escritura que pone los
+ * nuevos, del lado de quien procesa el archivo.
+ */
+function _rutaListaAJson(){
+  const lista=getList();
+  const conOrden=lista.filter(c=>c.ordenRuta!=null)
+    .sort((a,b)=>(a.ordenRuta||0)-(b.ordenRuta||0));
+  return conOrden.map(c=>_rutaListaBoletoAJson(c, c.ordenRuta));
+}
+
 /** Contrato completo de Hoy. Mismos filtros y mismo orden que renderHoy(). */
 function _hoyContratoNativo(){
   // AGENDA SE FUSIONÓ EN HOY. Antes esta función miraba siempre el día
@@ -7948,7 +8000,8 @@ function _hoyContratoNativo(){
     seccionesJson: JSON.stringify(secciones),
     vacioJson: vacio?JSON.stringify(vacio):'',
     textoMas,
-    franjaJson: JSON.stringify(franja)
+    franjaJson: JSON.stringify(franja),
+    rutaJson: JSON.stringify(_rutaListaAJson())
   };
 }
 

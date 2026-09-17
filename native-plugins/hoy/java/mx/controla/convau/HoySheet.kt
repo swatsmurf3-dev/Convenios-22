@@ -54,7 +54,12 @@ class HoySheet : AppCompatActivity() {
         // para ver hoy. La franja llega igual que todo lo demás: ya
         // resuelta desde JS, con el día marcado y el conteo de cada
         // uno. Kotlin no sabe qué día es hoy.
-        val franjaJson: String
+        val franjaJson: String,
+        // LISTA DE RUTA DEL BANCO — ver 9-la-lista-de-ruta.md y
+        // HoyAdapter.MODO_LISTA_RUTA_MIC. "[]" cuando no hay ruta
+        // cargada: no es un campo opcional que pueda faltar, JS
+        // siempre lo manda, vacío o lleno.
+        val rutaJson: String
     )
 
     companion object {
@@ -83,12 +88,13 @@ class HoySheet : AppCompatActivity() {
             seccionesJson: String,
             vacioJson: String,
             textoMas: String,
-            franjaJson: String
+            franjaJson: String,
+            rutaJson: String
         ) {
             val inst = instanciaAbierta ?: return
             inst.runOnUiThread {
                 try {
-                    inst.pintar(cabeceraJson, seccionesJson, vacioJson, textoMas, franjaJson)
+                    inst.pintar(cabeceraJson, seccionesJson, vacioJson, textoMas, franjaJson, rutaJson)
                 } catch (err: Throwable) {
                     // Un JSON mal formado nunca debe tumbar la pantalla
                     // que el gestor tiene abierta a media calle.
@@ -280,7 +286,8 @@ class HoySheet : AppCompatActivity() {
             datosPendientes?.seccionesJson ?: "[]",
             datosPendientes?.vacioJson ?: "",
             datosPendientes?.textoMas ?: "",
-            (datosPendientes?.franjaJson ?: "[]").also { datosPendientes = null }
+            datosPendientes?.franjaJson ?: "[]",
+            (datosPendientes?.rutaJson ?: "[]").also { datosPendientes = null }
         )
     }
 
@@ -304,7 +311,8 @@ class HoySheet : AppCompatActivity() {
         seccionesJson: String,
         vacioJson: String,
         textoMas: String,
-        franjaJson: String
+        franjaJson: String,
+        rutaJson: String
     ) {
         val cab = try { JSONObject(cabeceraJson) } catch (_: Throwable) { JSONObject() }
 
@@ -338,7 +346,8 @@ class HoySheet : AppCompatActivity() {
             JSONObject(vacioJson)
         } catch (_: Throwable) { null }
 
-        adaptador.aplicar(secciones, vacio, textoMas)
+        val ruta = try { JSONArray(rutaJson) } catch (_: Throwable) { JSONArray() }
+        adaptador.aplicar(secciones, vacio, textoMas, ruta)
 
         // (franjaJson sigue llegando en el contrato con JS y se ignora:
         //  quitarlo del otro lado es una limpieza aparte, y un campo de
