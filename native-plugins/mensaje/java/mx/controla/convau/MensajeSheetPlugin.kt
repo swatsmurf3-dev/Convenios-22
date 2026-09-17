@@ -61,11 +61,21 @@ import com.getcapacitor.annotation.CapacitorPlugin
  * cerrarMensaje() — la cierra desde fuera.
  *
  * Eventos Kotlin -> JS:
+ *   "msgOpciones" {valoresJson} — un chip marcado repinta:true cambió
+ *                 (hoy solo 'etapa'); JS filtra opciones y responde con
+ *                 actualizar. (Faltaba en este comentario; el código
+ *                 siempre la emitió — ver alCambiarChip en MensajeSheet.)
  *   "msgCombo"   {destino, proposito, valoresJson} — cambió un selector;
  *                 JS arma el esquema nuevo y responde con actualizar
  *   "msgGenerar" {destino, proposito, valoresJson}
  *   "msgEnviar"  {texto, destino, proposito} — texto YA editado a mano
  *   "msgGuardar" {texto, destino, proposito}
+ *   "msgFoto"    {clave, dataUrl} — se tocó el renglón de cámara de un
+ *                 campo con conFoto:true en su esquema (hoy solo
+ *                 'oferta'); dataUrl ya viene reducida y lista para
+ *                 Gemini. JS lee, arma el texto y responde con
+ *                 actualizar — igual que si el gestor lo hubiera
+ *                 tecleado.
  *   "msgCerrada" {}
  */
 @CapacitorPlugin(name = "MensajeSheetPlugin")

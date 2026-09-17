@@ -1,10 +1,17 @@
 package mx.controla.convau
 
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.net.Uri
 import android.os.Bundle
+import android.util.Base64
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -12,16 +19,21 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.widget.NestedScrollView
 import androidx.core.widget.TextViewCompat
+import androidx.exifinterface.media.ExifInterface
 import com.getcapacitor.JSObject
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.snackbar.Snackbar
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.File
 import kotlin.math.max
 
 /**
@@ -203,6 +215,17 @@ class MensajeSheet : AppCompatActivity() {
      *  llegar la respuesta y al morir la pantalla. */
     private var guardianGenerar: Runnable? = null
 
+    // ── CÁMARA PROPIA PARA EL CAMPO CON conFoto (v391) ────────────────
+    // Mismo criterio que NuevoClienteSheet: CameraX dentro de la app,
+    // sin intent ni resultCode ajeno del que fiarse. El lanzador se
+    // registra en onCreate y nunca después — registrarlo más tarde
+    // lanza IllegalStateException.
+    private lateinit var lanzadorPermisoCamara: ActivityResultLauncher<String>
+
+    /** Qué campo pidió la foto, mientras se espera la respuesta del
+     *  diálogo de permiso del sistema. Null = nadie está esperando. */
+    private var claveFotoPendiente: String? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Esta pantalla no pasa por ShellNav.instalar(), así que
         // engancha aquí el seguimiento de actividades. Sin saber qué
@@ -215,6 +238,16 @@ class MensajeSheet : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.ms_mensaje)
         instanciaAbierta = this
+
+        lanzadorPermisoCamara = registerForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { concedido ->
+            val clave = claveFotoPendiente
+            claveFotoPendiente = null
+            if (clave == null) return@registerForActivityResult
+            if (concedido) abrirCamaraPara(clave)
+            else avisoLocal("Sin permiso de cámara no se puede escanear.")
+        }
 
         toolbar = findViewById(R.id.msToolbar)
         scroll = findViewById(R.id.msScroll)
@@ -306,7 +339,8 @@ class MensajeSheet : AppCompatActivity() {
             campos,
             abiertoPorSeccion,
             plantillaFija(),
-            ::alCambiarChip
+            ::alCambiarChip,
+            ::alPedirFoto
         )
         vivos = secciones.flatMap { it.vivos }
         for (s in secciones) {
@@ -422,6 +456,130 @@ class MensajeSheet : AppCompatActivity() {
             if (campo.optString("clave", "") == clave) return campo.optBoolean("repinta", false)
         }
         return false
+    }
+
+    // ══ FOTO DE UN CAMPO (v391) ═══════════════════════════════════════
+    //
+    // Se tocó el renglón de cámara de un campo con `conFoto`. Kotlin no
+    // sabe qué es una oferta ni qué hacer con la foto —eso lo decide
+    // JS, que es quien la manda a leer con Gemini—; aquí solo se
+    // consigue el permiso, se toma la foto con la cámara propia y se
+    // entrega como data URL por el mismo evento que ya usa el resto de
+    // la pantalla.
+
+    private fun alPedirFoto(clave: String) {
+        val permiso = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+        if (permiso != PackageManager.PERMISSION_GRANTED) {
+            claveFotoPendiente = clave
+            lanzadorPermisoCamara.launch(Manifest.permission.CAMERA)
+            return
+        }
+        abrirCamaraPara(clave)
+    }
+
+    private fun abrirCamaraPara(clave: String) {
+        try {
+            val hoja = CamaraSheet()
+            hoja.carpetaDestino = File(cacheDir, "camara")
+            hoja.alTomar = { archivo, error ->
+                if (archivo == null) {
+                    // "cancelado" es el gestor cerrando la cámara a
+                    // propósito: no hace falta gritarlo en la franja.
+                    if (error != "cancelado") {
+                        avisoLocal("No se pudo tomar la foto" + (error?.let { " ($it)" } ?: "") + ".")
+                    }
+                } else {
+                    try {
+                        val dataUrl = leerComoDataUrl(Uri.fromFile(archivo))
+                        if (dataUrl == null) {
+                            avisoLocal("No se pudo leer la foto, intenta otra vez.")
+                        } else {
+                            val datos = JSObject()
+                            datos.put("clave", clave)
+                            datos.put("dataUrl", dataUrl)
+                            val envio = MensajeSheetPlugin.emitirEvento("msgFoto", datos)
+                            if (envio != MensajeSheetPlugin.ENVIADO) {
+                                avisoLocal("La app no recibió la foto ($envio). Vuelve a intentar.")
+                            }
+                        }
+                    } catch (e: Throwable) {
+                        Traza.anota("MensajeSheet.procesarFoto", e)
+                        avisoLocal("Error al procesar la foto.")
+                    } finally {
+                        try { archivo.delete() } catch (e2: Throwable) { Traza.anota("MensajeSheet.borrarCx", e2) }
+                    }
+                }
+            }
+            if (!ShellNav.mostrarUnaSola(supportFragmentManager, "camaraSheet", hoja)) {
+                hoja.alTomar = null
+                avisoLocal("No se pudo abrir la cámara.")
+            }
+        } catch (e: Throwable) {
+            Traza.anota("MensajeSheet.abrirCamaraPara", e)
+            avisoLocal("No se pudo abrir la cámara.")
+        }
+    }
+
+    /**
+     * Lee la foto, la reduce a 1600px de lado mayor y la devuelve como
+     * data URL. Copia deliberada de la de NuevoClienteSheet —no una
+     * extracción a utilidad compartida— para no tocar esa pantalla al
+     * construir ésta. Mismo umbral, misma razón: por debajo, el OCR del
+     * ticket de PAX empieza a perder dígitos; por encima, el base64
+     * tarda más en cruzar el puente que lo que tardó la foto.
+     */
+    private fun leerComoDataUrl(uri: Uri): String? {
+        val cr = contentResolver
+
+        val medidas = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, medidas) }
+        val mayor = maxOf(medidas.outWidth, medidas.outHeight)
+        if (mayor <= 0) return null
+
+        var muestra = 1
+        while (mayor / muestra > 1600 * 2) muestra *= 2
+
+        val opciones = BitmapFactory.Options().apply { inSampleSize = muestra }
+        var bmp = cr.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, opciones)
+        } ?: return null
+
+        val lado = maxOf(bmp.width, bmp.height)
+        if (lado > 1600) {
+            val f = 1600f / lado
+            val escalado = Bitmap.createScaledBitmap(
+                bmp, (bmp.width * f).toInt(), (bmp.height * f).toInt(), true
+            )
+            if (escalado !== bmp) { bmp.recycle(); bmp = escalado }
+        }
+
+        // La orientación vive en los metadatos EXIF, no en los píxeles:
+        // sin esto, una foto tomada en vertical llega acostada y el OCR
+        // no reconoce una sola línea.
+        val giro = try {
+            cr.openInputStream(uri)?.use { entrada ->
+                when (ExifInterface(entrada).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL
+                )) {
+                    ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                    ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                    ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                    else -> 0f
+                }
+            } ?: 0f
+        } catch (_: Throwable) { 0f }
+
+        if (giro != 0f) {
+            val m = Matrix().apply { postRotate(giro) }
+            val girado = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+            if (girado !== bmp) { bmp.recycle(); bmp = girado }
+        }
+
+        val salida = ByteArrayOutputStream()
+        bmp.compress(Bitmap.CompressFormat.JPEG, 80, salida)
+        bmp.recycle()
+        return "data:image/jpeg;base64," +
+            Base64.encodeToString(salida.toByteArray(), Base64.NO_WRAP)
     }
 
     private fun alternar(s: MensajeCampos.SeccionViva) {

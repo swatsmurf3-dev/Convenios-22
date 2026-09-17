@@ -24,7 +24,7 @@ import { campoTexto, campoNum, camposRestaurar, camposLimpiar, campoEscribir } f
 // Los prompts de lectura por foto viven en ia-nucleo-escaneo.js: son
 // puros y el servidor los sirve, para poder corregirlos con un
 // despliegue el día que el PAX cambie una pantalla.
-import { PAX_SCAN_PROMPT, SISTEMA_SCAN_PROMPT, WA_SCAN_PROMPT } from './ia-nucleo-escaneo.js';
+import { PAX_SCAN_PROMPT, SISTEMA_SCAN_PROMPT, WA_SCAN_PROMPT, PAX_PLAN_SCAN_PROMPT } from './ia-nucleo-escaneo.js';
 
 // ── El prompt de escaneo, del servidor si se puede ───────────────────
 // Pide el texto a Netlify; si no contesta en 6 segundos —o no contesta
@@ -179,7 +179,16 @@ window.escanearPaxDir = async function(inputEl){
       dias: dig(ex.diasAtraso),
       ultimoPagoMonto: dig(ex.ultimoPagoMonto),
       ultimoPagoFecha: (ex.ultimoPagoFecha||'').trim(),
-      calidadContacto: (ex.calidadContacto||'').trim()
+      calidadContacto: (ex.calidadContacto||'').trim(),
+      // ── BUG REAL, NO TEÓRICO (encontrado v391) ─────────────────────
+      // PAX_SCAN_PROMPT ya pide estos dos campos, y aplicarPaxDir() más
+      // abajo ya tiene el código que los escribe en dir-oferta — pero
+      // aquí nunca se copiaban de `ex`, así que ese bloque nunca se
+      // disparaba. Una rama que nadie alcanza, del mismo tipo que ya
+      // documenta este proyecto para permisos que se pierden en una
+      // migración.
+      ofertaLiteral: (ex.ofertaLiteral||'').trim() || null,
+      solucionAutorizada: (ex.solucionAutorizada||'').trim() || null
     };
 
     if(estadoEl){ estadoEl.style.color='var(--muted)'; estadoEl.textContent='Revisa antes de aplicar 👇'; }
@@ -264,6 +273,90 @@ window.aplicarPaxDir = function(){
   guardarContactoDesdeFormulario(_dirTelActual()); // ficha recuperable por teléfono
   window.dirTelefonoCambio();
   _dirPaxPendiente=null;
+};
+
+// ── ESCANEO de "Planes de pago" (PAX) para el campo OFERTA de la hoja
+// nativa Mensaje — sirve tanto a ia-oferta (cliente de la base) como a
+// dir-oferta (Mensajes Directos), porque las dos comparten la MISMA
+// clave de esquema ('oferta') y la MISMA pantalla nativa. Ver el evento
+// 'msgFoto' en index.html: Kotlin ya compone el dataUrl (CamaraSheet +
+// leerComoDataUrl), así que aquí no hace falta archivoADataUrl().
+//
+// Cinco campos planos → un texto legible, sin mencionar lo que esté en
+// 0: un plan de una sola exhibición no tiene "semanal" que citar.
+function _formatearOfertaPax(p){
+  const partes=[];
+  if(p.inicial) partes.push(`inicial $${p.inicial}`);
+  if(p.semanal && p.plazo) partes.push(`$${p.semanal} semanales por ${p.plazo} semanas`);
+  if(p.promocion) partes.push(`promoción $${p.promocion}`);
+  if(p.total) partes.push(`total a pagar $${p.total}`);
+  const nombre = p.nombrePlan ? String(p.nombrePlan)+': ' : '';
+  return nombre + partes.join(', ');
+}
+
+/**
+ * Lee una foto de "Planes de pago" (PAX) YA COMO DATA URL —la manda
+ * Kotlin, ver alPedirFoto() en MensajeSheet.kt— y devuelve el texto
+ * armado para el campo oferta, o lanza con un mensaje que el gestor
+ * pueda leer.
+ *
+ * CRÍTICO igual que escanearPaxDir: si Gemini no está seguro de una
+ * cifra, el prompt le pide null, y aquí un campo null simplemente no
+ * entra en el texto — nunca se completa a mano ni se adivina del lado
+ * de JS. Lo que sale de aquí es un BORRADOR: cae en el campo de texto
+ * de la hoja nativa, editable, y el gestor lo revisa antes de tocar
+ * Enviar — igual que si lo hubiera tecleado él.
+ */
+window.escanearOfertaPaxMensaje = async function(dataUrl){
+  if(!dataUrl) throw new Error('sin imagen');
+  const img = await prepararImagen(dataUrl, ESCANEO_NORMAL);
+
+  const MODELOS=MODELOS_EXTRACCION;
+  let data=null, lastErr=null;
+  for(const modelo of MODELOS){
+    try{
+      const res=await fetchConTope(
+        GEMINI_PROXY_URL,
+        {method:'POST', headers:{'Content-Type':'application/json'},
+         body:JSON.stringify({
+           modelo,
+           contents:[{parts:[
+             {inline_data:{mime_type:img.mime, data:img.b64}},
+             {text: await _promptEscaneo('paxPlan', PAX_PLAN_SCAN_PROMPT)}
+           ]}],
+           generationConfig:_cfgEscaneo(modelo, 300)
+         })},
+        60000
+      );
+      const json=await res.json();
+      if(json.error){ lastErr=json.error; continue; }
+      data=json; break;
+    }catch(e){ lastErr={message:String(e)}; continue; }
+  }
+  if(!data) throw new Error((lastErr&&lastErr.message)||'No se pudo leer la imagen (revisa tu conexión).');
+  if(data.error) throw new Error(data.error.message||'Error de la API.');
+
+  let texto=(data.candidates?.[0]?.content?.parts||[]).filter(pt=>!pt.thought&&pt.text).map(pt=>pt.text).join('').trim();
+  texto=texto.replace(/^```(?:json)?\s*|\s*```$/g,'').trim();
+  let ex=null;
+  try{ ex=JSON.parse(texto); }catch(e){
+    const m=texto.match(/\{[\s\S]*\}/);
+    if(m){ try{ ex=JSON.parse(m[0]); }catch(err){ window._traza && window._traza("ia-directos/ofertaPax", err); } }
+  }
+  if(!ex) throw new Error('La respuesta no vino en JSON válido, intenta con otra foto.');
+
+  const dig=v=>{ const n=parseFloat(String(v==null?'':v).replace(/[^\d.]/g,'')); return (isFinite(n)&&n>=0)?Math.round(n):null; };
+  const p = {
+    nombrePlan: (ex.nombrePlan||'').trim() || null,
+    inicial: dig(ex.inicial),
+    semanal: dig(ex.semanal),
+    promocion: dig(ex.promocion),
+    plazo: dig(ex.plazo),
+    total: dig(ex.total)
+  };
+  const formateada = _formatearOfertaPax(p);
+  if(!formateada.trim()) throw new Error('No se leyó ningún dato del plan, intenta con otra foto.');
+  return formateada;
 };
 
 window.descartarPaxDir = function(){

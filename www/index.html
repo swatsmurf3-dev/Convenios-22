@@ -8481,10 +8481,20 @@ function _msgCampoNum(clave, etiqueta, idDom, ayuda, pista){
   return {tipo:'numero', clave, etiqueta, ayuda:ayuda||'', pista:pista||'',
           principal:false, valor:_msgVal(idDom)};
 }
+// ── INTERRUPTOR DE EMERGENCIA (v391) ──────────────────────────────────
+// El ícono de cámara del campo "Oferta autorizada en PAX" se apaga
+// desde AQUÍ, sin tocar Kotlin ni compilar nada: en false, _msgCampoTexto
+// deja de mandar conFoto y MensajeCampos.kt vuelve exactamente al campo
+// de solo texto de hoy. Es el mismo criterio que USAR_CAMERAX en
+// NuevoClienteSheet, pero el camino de vuelta vive del lado que se
+// despliega en el momento, no del que necesita un ciclo de CI.
+const MOSTRAR_FOTO_OFERTA = true;
+
 function _msgCampoTexto(clave, etiqueta, idDom, opts){
   const o=opts||{};
   return {tipo:'texto', clave, etiqueta, ayuda:o.ayuda||'', pista:o.pista||'',
-          principal:!!o.principal, lineas:o.lineas||3, valor:_msgVal(idDom)};
+          principal:!!o.principal, lineas:o.lineas||3, valor:_msgVal(idDom),
+          conFoto:!!o.conFoto};
 }
 // Chips a partir de la TABLA, no del DOM. _msgCampoChips sigue existiendo
 // para los generadores que todavía no se migraron (negociación, directos,
@@ -8638,7 +8648,7 @@ function _msgCampos(){
         // iría siempre por detrás del dispositivo y habría que
         // mantenerla. El gestor copia lo que ve y la app no interpreta.
         _msgCampoTexto('oferta','Oferta autorizada en PAX','ia-oferta',
-            {lineas:3,
+            {lineas:3, conFoto:MOSTRAR_FOTO_OFERTA,
              pista:'Cantidad a pagar, descuento y condiciones. Escríbelo como te salga',
              ayuda:'Copia lo que leíste en PAX, sin cuidar la redacción. Las cifras salen exactas al mensaje; el texto no se pega, se usa para redactarlo. Sin esto, el mensaje no habla de ninguna oferta.'})
       ]));
@@ -8779,7 +8789,7 @@ function _msgCampos(){
         // autorizada. Y como no se declaraban al guardrail, las marcaba
         // como inventadas y la segunda vuelta se las quitaba.
         _msgCampoTexto('oferta','Oferta autorizada en PAX','dir-oferta',
-            {lineas:3,
+            {lineas:3, conFoto:MOSTRAR_FOTO_OFERTA,
              pista:'Cantidad a pagar, descuento y condiciones. Escríbelo como te salga',
              ayuda:'Copia lo que leíste en PAX, sin cuidar la redacción. Las cifras salen exactas al mensaje; el texto no se pega, se usa para redactarlo. Sin esto, el mensaje no habla de ninguna oferta.'})
       ]));
@@ -9493,6 +9503,29 @@ function _msgAbrirNativa(destino, proposito){
     });
 
     MS.addListener('msgCerrada', ()=>{ _msgAbierta=false; });
+
+    // ── FOTO DE UN CAMPO (v391) — hoy solo 'oferta' la pide ──────────
+    // Kotlin ya tomó la foto (CamaraSheet) y ya la convirtió a data URL
+    // (leerComoDataUrl, con su propia reducción a 1600px): aquí solo
+    // falta leerla con Gemini y devolver el texto al MISMO campo del
+    // que salió el toque. _msgAplicar(v) es la función de siempre —la
+    // que ya sabe mandar 'oferta' a ia-oferta o a dir-oferta según el
+    // combo abierto— así que no hace falta reinventar ese mapeo aquí.
+    MS.addListener('msgFoto', async d=>{
+      const clave=(d&&d.clave)||'';
+      const dataUrl=(d&&d.dataUrl)||'';
+      if(clave!=='oferta' || !dataUrl) return; // hoy solo este campo trae cámara
+      _msgAviso='🔄 Leyendo el plan de pago…';
+      window._msgActualizar();
+      try{
+        const texto = await window.escanearOfertaPaxMensaje(dataUrl);
+        _msgAplicar({oferta:texto});
+        _msgAviso='';
+      }catch(e){
+        _msgAviso='❌ '+(e&&e.message?e.message:'No se pudo leer la imagen.');
+      }
+      window._msgActualizar();
+    });
   }
 
   _msgAbierta=true;

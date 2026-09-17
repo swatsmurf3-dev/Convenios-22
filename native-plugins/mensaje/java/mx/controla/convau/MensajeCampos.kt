@@ -5,6 +5,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
 import android.text.InputType
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -223,7 +224,8 @@ object MensajeCampos {
         campos: JSONArray,
         abiertoPrevio: Map<String, Boolean>,
         plantillaFija: Boolean,
-        alCambiarChip: (String) -> Unit
+        alCambiarChip: (String) -> Unit,
+        alPedirFoto: (String) -> Unit
     ): List<SeccionViva> {
         contenedor.removeAllViews()
 
@@ -351,7 +353,7 @@ object MensajeCampos {
             contenedor.addView(tarjeta, lpTarjeta)
 
             val resumenes = mutableListOf<() -> String>()
-            val vivos = pintarCampos(ctx, cuerpo, lista, titulo, resumenes, alCambiarChip)
+            val vivos = pintarCampos(ctx, cuerpo, lista, titulo, resumenes, alCambiarChip, alPedirFoto)
 
             val cuantos = lista.count { traeDato(it) }
             if (cuantos > 0) {
@@ -446,7 +448,8 @@ object MensajeCampos {
         lista: List<JSONObject>,
         seccion: String,
         resumenes: MutableList<() -> String>,
-        alCambiarChip: (String) -> Unit
+        alCambiarChip: (String) -> Unit,
+        alPedirFoto: (String) -> Unit
     ): List<CampoVivo> {
         val vivos = mutableListOf<CampoVivo>()
         for (campo in lista) {
@@ -458,10 +461,10 @@ object MensajeCampos {
                 )
                 "switch" -> vivos.add(pintarSwitch(ctx, cuerpo, campo, clave, seccion, resumenes))
                 "numero" -> vivos.add(
-                    pintarEntrada(ctx, cuerpo, campo, clave, seccion, resumenes, true)
+                    pintarEntrada(ctx, cuerpo, campo, clave, seccion, resumenes, true, alPedirFoto)
                 )
                 "texto" -> vivos.add(
-                    pintarEntrada(ctx, cuerpo, campo, clave, seccion, resumenes, false)
+                    pintarEntrada(ctx, cuerpo, campo, clave, seccion, resumenes, false, alPedirFoto)
                 )
             }
         }
@@ -682,7 +685,8 @@ object MensajeCampos {
         clave: String,
         seccion: String,
         resumenes: MutableList<() -> String>,
-        numerico: Boolean
+        numerico: Boolean,
+        alPedirFoto: (String) -> Unit
     ): CampoVivo {
         etiqueta(ctx, contenedor, campo.optString("etiqueta", ""), campo.optString("ayuda", ""))
 
@@ -720,6 +724,54 @@ object MensajeCampos {
         )
         lp.topMargin = dp(ctx, 8f)
         contenedor.addView(et, lp)
+
+        // ── ESCANEAR EN VEZ DE TECLEAR (v391) ─────────────────────────
+        // Solo el campo que trae `conFoto` en su esquema pinta esto —
+        // hoy nada más "oferta" (ver MOSTRAR_FOTO_OFERTA en index.html).
+        // Lo que suelta la foto es CamaraSheet, la misma cámara propia
+        // que ya usa Nuevo cliente: sin intent, sin app ajena, sin
+        // resultCode del que fiarse. El texto que vuelve cae en este
+        // MISMO EditText como un borrador — se revisa y se corrige aquí
+        // antes de tocar Enviar, igual que si se hubiera tecleado.
+        if (campo.optBoolean("conFoto", false)) {
+            val filaFoto = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(ctx, 48f)
+                isClickable = true
+                isFocusable = true
+                val fondo = TypedValue()
+                ctx.theme.resolveAttribute(android.R.attr.selectableItemBackground, fondo, true)
+                setBackgroundResource(fondo.resourceId)
+            }
+            val iconoFoto = ImageView(ctx).apply {
+                setImageResource(R.drawable.ms_ic_camara)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            val textoFoto = TextView(ctx).apply {
+                text = "Escanear plan de pago (PAX)"
+                TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_LabelMedium)
+                setTextColor(color(ctx, R.color.cau_atencion))
+            }
+            filaFoto.addView(
+                iconoFoto,
+                LinearLayout.LayoutParams(dp(ctx, 20f), dp(ctx, 20f)).apply { marginEnd = dp(ctx, 10f) }
+            )
+            filaFoto.addView(
+                textoFoto,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+            filaFoto.setOnClickListener { alPedirFoto(clave) }
+            val lpFoto = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            lpFoto.topMargin = dp(ctx, 2f)
+            contenedor.addView(filaFoto, lpFoto)
+        }
 
         val esDinero = clave.contains("monto", true)
         resumenes.add {

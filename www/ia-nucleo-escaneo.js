@@ -86,11 +86,40 @@ ADEMÁS, en "contacto": el nombre que aparece en el encabezado del chat (arriba,
 Responde ÚNICAMENTE con este JSON, sin texto extra, sin explicación, sin markdown ni comillas triples:
 {"contacto":null,"mensajes":[{"quien":"cliente","texto":"..."},{"quien":"gestor","texto":"..."}]}`;
 
+// ── Prompt de escaneo PAX "Planes de pago" (v391) ────────────────────
+// Pantalla DISTINTA de "Resumen del cliente" (esa es PAX_SCAN_PROMPT):
+// aquí PAX muestra una tarjeta con UN plan ya calculado — Inicial,
+// Semanal, Promoción, Plazo, Total — no un resumen de cuenta.
+//
+// Cinco campos planos, sin clasificar el plan por sus cifras: el
+// nombre lo dice la pantalla ("Regularización Legendaria"), y ahí se
+// queda. Un plan de una sola exhibición sale con Semanal y Plazo en 0
+// —es un valor real, no un campo que no se pudo leer— y es tarea de
+// quien arme el texto final (ver _formatearOfertaPax en ia-directos.js)
+// no mencionar lo que esté en 0, no de este prompt.
+export const PAX_PLAN_SCAN_PROMPT = `Esta imagen es una foto de la pantalla de un celular mostrando la app PAX, pantalla "Planes de pago", que usa un gestor de cobranza en campo. Muestra una tarjeta con el plan de pago que el sistema ya autorizó para un cliente. Puede tener reflejos, brillo o estar tomada en ángulo — lee a través de eso.
+
+Extrae ÚNICAMENTE la tarjeta de plan que esté visible en este momento (si la pantalla trae varias, toma solo la que se vea completa, no las que estén cortadas por el borde). Sin inventar, sin calcular, sin redondear:
+- nombrePlan: el nombre del plan tal como aparece (ej. "Regularización Legendaria"). Cópialo literal, no lo claves a una lista de opciones.
+- inicial: el número junto a "Inicial" (solo dígitos, sin $ ni comas).
+- semanal: el número junto a "Semanal" (solo dígitos, sin $ ni comas).
+- promocion: el número junto a "Promoción" (solo dígitos, sin $ ni comas).
+- plazo: el número de semanas junto a "Plazo" (solo dígitos).
+- total: el número junto a "Total a pagar con el plan" (solo dígitos, sin $ ni comas).
+
+Un valor en 0 (por ejemplo Semanal o Plazo en 0, cuando el Inicial ya cubre el total) es un dato real y se reporta tal cual — no es lo mismo que no poder leerlo. Si un campo no aparece en la pantalla o no se alcanza a leer, usa null. NUNCA lo adivines.
+
+CRÍTICO: lo que pongas aquí se le va a citar al cliente como algo que el banco ya autorizó. Ante cualquier duda de lo que dice la pantalla, pon null en ese campo. Un null hace que el gestor lo escriba a mano; una cifra mal leída se convierte en una promesa falsa a un deudor.
+
+Responde ÚNICAMENTE con este JSON, sin texto extra, sin explicación, sin markdown ni comillas triples:
+{"nombrePlan":null,"inicial":null,"semanal":null,"promocion":null,"plazo":null,"total":null}`;
+
 // Tabla para pedirlos por nombre, que es como viajan en la petición.
 export const PROMPTS_ESCANEO = {
   pax: PAX_SCAN_PROMPT,
   sistema: SISTEMA_SCAN_PROMPT,
   chat: WA_SCAN_PROMPT,
+  paxPlan: PAX_PLAN_SCAN_PROMPT,
 };
 
 
