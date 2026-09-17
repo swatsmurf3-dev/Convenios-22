@@ -170,6 +170,7 @@ class MensajeSheetPlugin : Plugin() {
         // Ya abierta: se repinta en vez de apilar otra Activity — mismo
         // caso ya corregido en Hoy, Cartera y Agenda.
         if (MensajeSheet.yaEstaAbierta()) {
+            Traza.anota("mensaje.mostrar", "repinta act=${System.identityHashCode(act)}")
             MensajeSheet.actualizarSiEstaAbierta(datos)
             call.resolve()
             return
@@ -177,8 +178,12 @@ class MensajeSheetPlugin : Plugin() {
 
         // Doble toque: la misma pantalla no se lanza dos veces
         // seguidas mientras la primera todavía arranca.
-        if (!ShellNav.puedeLanzar("MensajeSheet")) { call.resolve(); return }
+        if (!ShellNav.puedeLanzar("MensajeSheet")) {
+            Traza.anota("mensaje.mostrar", "bloqueado por puedeLanzar (doble toque)")
+            call.resolve(); return
+        }
 
+        Traza.anota("mensaje.mostrar", "lanza nueva, desde act=${System.identityHashCode(act)}")
         try {
             act.startActivity(Intent(act, MensajeSheet::class.java).putExtras(datos).apply {
                 // ═══ SIN ESTO SE APILAN ═══

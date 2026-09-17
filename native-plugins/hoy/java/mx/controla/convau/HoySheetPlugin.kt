@@ -151,6 +151,7 @@ class HoySheetPlugin : Plugin() {
         // se acumularía una pantalla más en la pila y el botón atrás
         // tendría que recorrerlas todas.
         if (HoySheet.yaEstaAbierta()) {
+            Traza.anota("hoy.mostrar", "repinta act=${System.identityHashCode(act)}")
             HoySheet.actualizarSiEstaAbierta(
                 cabeceraJson,
                 call.getString("seccionesJson") ?: "[]",
@@ -184,8 +185,12 @@ class HoySheetPlugin : Plugin() {
 
         // Doble toque: la misma pantalla no se lanza dos veces
         // seguidas mientras la primera todavía arranca.
-        if (!ShellNav.puedeLanzar("HoySheet")) { call.resolve(); return }
+        if (!ShellNav.puedeLanzar("HoySheet")) {
+            Traza.anota("hoy.mostrar", "bloqueado por puedeLanzar (doble toque)")
+            call.resolve(); return
+        }
 
+        Traza.anota("hoy.mostrar", "lanza nueva, desde act=${System.identityHashCode(act)}")
         try {
             act.startActivity(intent)
             call.resolve()

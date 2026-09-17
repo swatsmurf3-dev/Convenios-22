@@ -155,6 +155,7 @@ class HoySheet : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.hy_hoy)
         instanciaAbierta = this
+        Traza.anota("hoy.onCreate", "act=${System.identityHashCode(this)}")
 
         // ═══ EL BUZÓN SE VACÍA AL LEERLO ═══
         // datosPendientes se llena una vez al abrir. Si Android recreó
@@ -393,6 +394,7 @@ class HoySheet : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        Traza.anota("hoy.onDestroy", "act=${System.identityHashCode(this)} eraLaAbierta=${instanciaAbierta === this}")
         if (instanciaAbierta === this) {
             instanciaAbierta = null
             // Avisa a JS que esta pantalla ya no está: sin esto, JS

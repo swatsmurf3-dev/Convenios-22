@@ -212,6 +212,9 @@ class NativeSheetPlugin : Plugin() {
         hoja.fotoDomicilioBase64 = call.getString("fotoDomicilio") ?: ""
 
         hoja.onAccion = { accion, clienteId, extra ->
+            // SIEMPRE se anota, no solo si falla — para poder ver, sin
+            // adivinar, si el toque de verdad llegó hasta aquí.
+            Traza.anota("ficha.onAccion", "$accion clienteId=$clienteId act=${System.identityHashCode(act)}")
             val data = JSObject()
             data.put("accion", accion)
             data.put("clienteId", clienteId)
@@ -232,6 +235,14 @@ class NativeSheetPlugin : Plugin() {
             }
         }
 
+        // SIEMPRE, no solo en el reject de abajo — para saber en QUÉ
+        // Activity y QUÉ FragmentManager quedó colgada esta ficha, y
+        // poder comparar ese número más tarde contra el que use
+        // cerrarCliente() para buscarla.
+        Traza.anota(
+            "ficha.mostrar",
+            "act=${System.identityHashCode(act)}(${act.javaClass.simpleName}) fm=${System.identityHashCode(act.supportFragmentManager)}"
+        )
         if (!ShellNav.mostrarUnaSola(act.supportFragmentManager, "clienteSheet", hoja)) {
             call.reject("La ficha no se pudo mostrar. Toca el cliente otra vez.")
             return
@@ -294,7 +305,15 @@ class NativeSheetPlugin : Plugin() {
         // buscarla en una sola dejaba abiertas las demás.
         val act = actividadDestino()
         val fm = (act as? FragmentActivity)?.supportFragmentManager
+        // SIEMPRE, para poder comparar estos números contra los que
+        // dejó anotados ficha.mostrar — si no coinciden, ya no hay que
+        // adivinar POR QUÉ no la encontró.
+        Traza.anota(
+            "ficha.cerrar.buscando",
+            "act=${act?.let{System.identityHashCode(it)}}(${act?.javaClass?.simpleName}) fm=${fm?.let{System.identityHashCode(it)}}"
+        )
         val cerrada = ShellNav.descartarHoja("clienteSheet", fm)
+        Traza.anota("ficha.cerrar.resultado", "cerrada=$cerrada")
         // SE CONTESTA LA VERDAD, no un resolve() ciego. Antes esto
         // resolvía siempre, aunque descartarHoja no hubiera encontrado
         // nada — así que si por lo que sea no la encontraba, JS se

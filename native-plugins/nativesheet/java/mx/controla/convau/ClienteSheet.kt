@@ -643,6 +643,7 @@ class ClienteSheet : BottomSheetDialogFragment() {
     }
 
     override fun onDismiss(dialog: DialogInterface) {
+        Traza.anota("ficha.onDismiss", "hoja=${System.identityHashCode(this)}")
         super.onDismiss(dialog)
         onCerrar?.invoke()
     }
@@ -677,7 +678,10 @@ class ClienteSheet : BottomSheetDialogFragment() {
         // Se cierra sola. Reabrirla cuesta un toque; una hoja muerta
         // encima cuesta la jornada.
         if (savedInstanceState != null) {
+            Traza.anota("ficha.zombi", "hoja=${System.identityHashCode(this)} — restaurada por Android, se autocierra")
             try { dismissAllowingStateLoss() } catch (err: Throwable) { Traza.anota("ClienteSheet.restaurada", err) }
+        } else {
+            Traza.anota("ficha.onCreate", "hoja=${System.identityHashCode(this)}")
         }
     }
 

@@ -238,6 +238,7 @@ class MensajeSheet : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.ms_mensaje)
         instanciaAbierta = this
+        Traza.anota("mensaje.onCreate", "act=${System.identityHashCode(this)}")
 
         lanzadorPermisoCamara = registerForActivityResult(
             ActivityResultContracts.RequestPermission()
@@ -943,6 +944,7 @@ class MensajeSheet : AppCompatActivity() {
         try { JSONObject(s ?: "{}") } catch (_: Throwable) { JSONObject() }
 
     override fun onDestroy() {
+        Traza.anota("mensaje.onDestroy", "act=${System.identityHashCode(this)} eraLaAbierta=${instanciaAbierta === this}")
         // btnGenerar es lateinit: si Android mata la pantalla mientras
         // todavía arranca, onDestroy puede correr ANTES de que se le
         // asigne, y tocarlo aquí lanzaría UninitializedPropertyAccess.
