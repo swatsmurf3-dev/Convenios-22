@@ -6027,13 +6027,30 @@ function _prepararListenersHojaNativa(NS){
     // solo se abra cuando la ficha ya confirmó que se cerró.
     const cerrarFicha = () => {
       try { return NS.cerrarCliente(); }
-      catch(err){ window._traza && window._traza('index/cerrarFicha', err); return Promise.resolve(); }
+      catch(err){ window._traza && window._traza('index/cerrarFicha', err); return Promise.resolve({cerrada:false}); }
+    };
+
+    // ── NO SE SIGUE SOBRE UN CIERRE QUE NO SE CONFIRMÓ (v393b) ──────
+    // cerrarCliente() ahora contesta {cerrada:true|false} en vez de
+    // resolver siempre. Antes, si por lo que sea no la encontraba, JS
+    // se enteraba igual de "listo" y abría la pantalla siguiente
+    // ENCIMA de la ficha que seguía viva — la "ventana pegada al
+    // fondo" reportada dos veces. r.cerrada es undefined con un APK
+    // viejo que todavía no manda ese campo: ahí se sigue igual que
+    // siempre, sin bloquear a nadie por instalar tarde.
+    const siCerro = (siguiente) => (r) => {
+      if(r && r.cerrada===false){
+        window._traza && window._traza('index/cerrarFicha', 'no confirmó el cierre; no se abre lo siguiente');
+        window._aviso && window._aviso('No se pudo cerrar la ficha. Tócalo otra vez.');
+        return;
+      }
+      siguiente();
     };
 
     if(ev.accion==='llamar' && c.telefono) window.location.href = 'tel:'+c.telefono;
-    else if(ev.accion==='whatsapp'){ cerrarFicha().then(()=>window.openWaModal(k)); }
+    else if(ev.accion==='whatsapp'){ cerrarFicha().then(siCerro(()=>window.openWaModal(k))); }
     else if(ev.accion==='compartir') window.compartirFichaCliente && window.compartirFichaCliente(k);
-    else if(ev.accion==='editar'){ cerrarFicha().then(()=>window.openEditModal(k)); }
+    else if(ev.accion==='editar'){ cerrarFicha().then(siCerro(()=>window.openEditModal(k))); }
     else if(ev.accion==='eliminar'){
       // YA VIENE CONFIRMADO desde la hoja nativa, con un diálogo de
       // Android. No se vuelve a preguntar aquí: confirm() sale dentro

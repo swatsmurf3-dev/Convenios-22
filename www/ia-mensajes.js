@@ -947,7 +947,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 17-sep-E · v393 · la ficha ya despierta el WebView antes de avisar a JS';
+const BUILD_IA = 'build 17-sep-F · v394 · cerrarCliente ya confirma, y barre todas las pantallas vivas';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

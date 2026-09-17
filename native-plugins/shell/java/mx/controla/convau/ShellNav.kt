@@ -632,6 +632,26 @@ object ShellNav {
      * viva. Desde fuera: la ficha se queda pegada al fondo y hay que
      * cerrar la app entera.
      *
+     * ═══ Y gestoresDe() PODÍA NO ALCANZAR (17-sep-2026) ═══
+     * Reportado otra vez, con las tres defensas de aquí ya puestas: la
+     * ficha seguía quedándose pegada, sin verse, bloqueando hasta que se
+     * daba atrás a todo y se cerraba a mano.
+     *
+     * Las dos primeras defensas —por referencia (`ultimaHoja`) y por los
+     * FragmentManager que `recordarGestor` fue anotando— dependen de que
+     * ALGUIEN haya anotado bien el sitio en el momento de mostrarla. Si
+     * por lo que sea esa anotación no cuadra con la Activity real donde
+     * quedó la hoja —dos aperturas casi seguidas, un `actividadDestino()`
+     * que resolvió distinto al mostrar y al cerrar—, las dos fallan
+     * calladas y esta función devuelve `false` sin haber mirado en el
+     * único sitio que de verdad importa: las pantallas que SIGUEN VIVAS
+     * ahora mismo.
+     *
+     * TERCERA RED: se barren TODAS —`pantallasVivas` ya las trae, es la
+     * misma lista que usa esLaDeArriba()— sin depender de que quedara
+     * anotado nada de antes. Es más barato de lo que sueña: nunca hay
+     * más de un puñado de Activities nuestras vivas a la vez.
+     *
      * @return true si encontró y descartó alguna.
      */
     fun descartarHoja(etiqueta: String, fmActual: androidx.fragment.app.FragmentManager?): Boolean {
@@ -651,8 +671,21 @@ object ShellNav {
         }
         ultimaHojaPorEtiqueta.remove(etiqueta)
 
-        val candidatos = listOfNotNull(fmActual) + gestoresDe(etiqueta)
-        for (fm in candidatos.distinct()) {
+        val fragmentManagers = ArrayList<androidx.fragment.app.FragmentManager>()
+        fmActual?.let { fragmentManagers.add(it) }
+        fragmentManagers.addAll(gestoresDe(etiqueta))
+        // TERCERA RED — ver el comentario largo de arriba. Se añaden al
+        // final, después de las dos que ya sabían dónde buscar: si esas
+        // dos ya la encontraron, esto solo repite el mismo hallazgo.
+        synchronized(pantallasVivas) {
+            for (ref in pantallasVivas) {
+                val a = ref.get() ?: continue
+                if (a.isFinishing || a.isDestroyed) continue
+                (a as? androidx.fragment.app.FragmentActivity)?.let { fragmentManagers.add(it.supportFragmentManager) }
+            }
+        }
+
+        for (fm in fragmentManagers.distinct()) {
             if (fm.isDestroyed) continue
             (fm.findFragmentByTag(etiqueta) as? androidx.fragment.app.DialogFragment)?.let { hoja ->
                 try {
@@ -670,6 +703,7 @@ object ShellNav {
             }
         }
         if (cerrada) gestoresPorEtiqueta.remove(etiqueta)
+        else Traza.anota("ShellNav.descartarHoja.nada", "$etiqueta — ${fragmentManagers.size} FragmentManager revisados, ninguno la tenía")
         return cerrada
     }
 

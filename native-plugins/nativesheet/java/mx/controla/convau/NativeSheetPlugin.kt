@@ -294,8 +294,15 @@ class NativeSheetPlugin : Plugin() {
         // buscarla en una sola dejaba abiertas las demás.
         val act = actividadDestino()
         val fm = (act as? FragmentActivity)?.supportFragmentManager
-        ShellNav.descartarHoja("clienteSheet", fm)
-        call.resolve()
+        val cerrada = ShellNav.descartarHoja("clienteSheet", fm)
+        // SE CONTESTA LA VERDAD, no un resolve() ciego. Antes esto
+        // resolvía siempre, aunque descartarHoja no hubiera encontrado
+        // nada — así que si por lo que sea no la encontraba, JS se
+        // enteraba igual de "listo" y seguía adelante a abrir la
+        // siguiente pantalla ENCIMA de la ficha que seguía viva. Con
+        // "cerrada" JS puede decidir no seguir en vez de apilar sobre
+        // un cierre que nunca pasó.
+        call.resolve(JSObject().apply { put("cerrada", cerrada) })
     }
 
     /**
