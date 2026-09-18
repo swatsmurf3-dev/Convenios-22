@@ -95,10 +95,50 @@ object ShellNav {
      * frío) o si la última registrada ya se cerró. NativeSheetPlugin.kt
      * la usa con "?: activity" — si esto da null, cae de vuelta al
      * comportamiento de siempre.
+     *
+     * ═══ NO SE CREE A CIEGAS EN refActividadVisible (17-sep-2026) ═══
+     * Reportado en campo: un aluvión de toques rápidos —tocar varias
+     * veces seguidas un cliente que "no abría"— dejó seis fichas
+     * seguidas colgadas del MainActivity en vez de Hoy, mientras Hoy
+     * seguía viva (su onDestroy llegó después, no antes). Algo hizo
+     * que onActivityResumed(MainActivity) se disparara con Hoy todavía
+     * en pantalla, y refActividadVisible se lo creyó sin contrastarlo.
+     *
+     * Si lo marcado es justo el contenedor del WebView pero
+     * pantallasVivas (que lleva onActivityStarted, no onResume) dice
+     * que otra pantalla nuestra sigue viva y sin cerrarse, se prefiere
+     * esa otra — adjuntar una hoja al MainActivity mientras algo
+     * nuestro sigue encima la deja invisible detrás de él, que es
+     * exactamente el síntoma.
      */
     fun activityVisible(): Activity? {
-        val act = refActividadVisible?.get() ?: return null
-        return if (act.isFinishing || act.isDestroyed) null else act
+        val marcada = refActividadVisible?.get()
+        val marcadaValida = marcada != null && !marcada.isFinishing && !marcada.isDestroyed
+
+        if (marcadaValida && ShellPlugin.esElContenedorDelWebView(marcada!!)) {
+            val otraViva = pantallaVivaDistintaDe(marcada)
+            if (otraViva != null) {
+                Traza.anota(
+                    "ShellNav.activityVisible.corregido",
+                    "marcada=MainActivity, prefiere ${otraViva.javaClass.simpleName}"
+                )
+                return otraViva
+            }
+        }
+        if (marcadaValida) return marcada
+        return pantallaVivaDistintaDe(null)
+    }
+
+    /** La pantalla nuestra viva más reciente que no sea `distintaDe`,
+     *  según pantallasVivas (onActivityStarted la mantiene). */
+    private fun pantallaVivaDistintaDe(distintaDe: Activity?): Activity? {
+        synchronized(pantallasVivas) {
+            for (ref in pantallasVivas.asReversed()) {
+                val a = ref.get() ?: continue
+                if (a !== distintaDe && !a.isFinishing && !a.isDestroyed) return a
+            }
+        }
+        return null
     }
 
     /** Ya se enganchó el seguimiento a la Application. */
