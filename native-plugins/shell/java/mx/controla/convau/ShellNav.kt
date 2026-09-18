@@ -263,8 +263,34 @@ object ShellNav {
         manoPrincipal.postDelayed(reloj, ESPERA_MAX_CIERRE)
     }
 
-    // ═══════════════════════════════════════════════════════════════
-    // EL TELÓN
+    /**
+     * ═══ SALIDA 6 — SE LE SIGUE USANDO, NO SE LE ARRANCA LA PANTALLA (17-sep-2026) ═══
+     *
+     * Reportado en campo: se tocó una pestaña del menú (arma el cierre
+     * diferido de Hoy) pero el destino esperado nunca llegó a
+     * confirmarlo — en vez de eso, el gestor abrió una ficha DENTRO de
+     * Hoy, que sigue siendo territorio válido: la pantalla nunca dejó
+     * de estar en uso. Como abrir una hoja no es un Activity nuevo, no
+     * hay onActivityResumed que dispare la salida 2, y a los 1200 ms el
+     * reloj la cerró de todos modos — con la ficha recién abierta
+     * colgando de ella. Eso es justo cuando aterriza en MainActivity:
+     * activityVisible() ya no la cuenta como viva.
+     *
+     * Las salidas 1-4 asumen que "nadie llegó" significa que la
+     * pantalla quedó abandonada. Pero hay una tercera posibilidad que
+     * no es ni "llegó otra" ni "no llegó nadie": el gestor se quedó
+     * AQUÍ. mostrarClienteEnPrincipal la llama justo después de colgar
+     * la ficha con éxito — la evidencia más directa posible de que la
+     * pantalla sigue en uso.
+     */
+    fun avisarEnUso(act: Activity) {
+        if (refPorCerrar?.get() === act) {
+            Traza.anota("ShellNav.cierreDiferido", "cancelado: se le abrió una hoja, sigue en uso")
+            olvidarCierre()
+        }
+    }
+
+
     // ═══════════════════════════════════════════════════════════════
     //
     // El cierre diferido quita el hueco de la navegación por el menú,

@@ -247,6 +247,12 @@ class NativeSheetPlugin : Plugin() {
             call.reject("La ficha no se pudo mostrar. Toca el cliente otra vez.")
             return
         }
+        // Prueba directa de que act sigue en uso — ver SALIDA 6 en
+        // ShellNav.kt. Sin esto, un cierre diferido armado por la
+        // barra de menú (una pestaña tocada sin que su destino llegara
+        // a confirmarlo) puede arrancarle la pantalla a esta ficha
+        // recién abierta a los 1200 ms.
+        ShellNav.avisarEnUso(act)
         call.resolve()
     }
 
