@@ -116,6 +116,20 @@ class NativeSheetPlugin : Plugin() {
             return
         }
 
+        // LA CARRERA CONTRA EL RELOJ DE 1200 MS — ver
+        // huboCierreForzadoReciente() en ShellNav.kt. Si lo que se acaba
+        // de resolver es el contenedor del WebView Y algo nuestro se
+        // cerró hacía apenas un instante, esto casi seguro es ese hueco
+        // y no una sesión que de verdad nace en el WebView: mejor
+        // rechazar con un mensaje claro que colgar la ficha donde nadie
+        // la ve. Toca el cliente otra vez y, para entonces, el hueco ya
+        // pasó.
+        if (ShellPlugin.esElContenedorDelWebView(act) && ShellNav.huboCierreForzadoReciente()) {
+            Traza.anota("ficha.mostrar.rechazada", "MainActivity justo tras un cierre forzado")
+            call.reject("La pantalla se cerró justo en ese momento. Toca el cliente otra vez.")
+            return
+        }
+
         // CORRECCIÓN de un crash real confirmado en campo (OPPO
         // CPH2791, Android 16): IllegalStateException "Can not
         // perform this action after onSaveInstanceState". Ocurre

@@ -218,6 +218,7 @@ class HoySheet : AppCompatActivity() {
             onCobrar = { id -> emitir("cobrarCliente", id) },
             onFicha = { id -> emitir("verFichaCliente", id) },
             onLlamar = { tel -> llamar(tel) },
+            onWhatsapp = { tel -> whatsapp(tel) },
             onVerMas = { emitirSimple("verVencidos") }
         )
         lista = findViewById(R.id.hyLista)
@@ -379,6 +380,22 @@ class HoySheet : AppCompatActivity() {
             startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$telefono")))
         } catch (err: Throwable) {
             Traza.anota("HoySheet.llamar", err)
+        }
+    }
+
+    /**
+     * WhatsApp directo — misma acción de sistema pura que llamar(),
+     * mismo criterio ya aplicado en Cartera (notificarWhatsapp). Solo
+     * la usa el botón de llamar de "Ruta de hoy" (ver Fila.Cliente en
+     * HoyAdapter); el resto de la app sigue marcando por teléfono.
+     */
+    private fun whatsapp(telefono: String) {
+        if (telefono.isBlank()) return
+        try {
+            val soloDigitos = telefono.filter { it.isDigit() }
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/52$soloDigitos")))
+        } catch (err: Throwable) {
+            Traza.anota("HoySheet.whatsapp", err)
         }
     }
 

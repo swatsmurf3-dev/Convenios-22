@@ -212,12 +212,38 @@ object ShellNav {
         olvidarCierre()
         if (act == null || act.isFinishing || act.isDestroyed) return
         Traza.anota("ShellNav.cierreDiferido", motivo)
+        // Se marca el instante: ver huboCierreForzadoReciente() más
+        // abajo — sirve para que una hoja no aterrice en MainActivity
+        // justo en el hueco de esta transición.
+        ultimoCierreMs = System.currentTimeMillis()
         try {
             act.finish()
         } catch (err: Throwable) {
             Traza.anota("ShellNav.cerrarPendiente", err)
         }
     }
+
+    private var ultimoCierreMs: Long = 0
+
+    /**
+     * ═══ ¿SE ACABA DE CERRAR ALGO NUESTRO? (17-sep-2026) ═══
+     *
+     * Reportado en campo, tres veces seguidas con causas distintas cada
+     * vez: una ficha termina colgada de MainActivity justo en el hueco
+     * de milisegundos entre que el reloj de 1200 ms cierra una pantalla
+     * y que el siguiente toque del gestor llega a procesarse. Las dos
+     * cosas se disparan casi al mismo tiempo en el hilo principal, y
+     * cuál gana la carrera no es determinista.
+     *
+     * No hay forma de ganar esa carrera con certeza. Pero SÍ se puede
+     * reconocer cuándo se perdió: si algo nuestro se cerró hace apenas
+     * un instante, aterrizar en MainActivity ahora casi seguro es ese
+     * hueco, no una sesión que de verdad nace en el WebView. Mejor
+     * rechazar con un mensaje claro que el gestor entiende — "otra vez"
+     * cuesta un toque — que colgar la ficha donde no se ve.
+     */
+    fun huboCierreForzadoReciente(ventanaMs: Long = 1500): Boolean =
+        (System.currentTimeMillis() - ultimoCierreMs) < ventanaMs
 
     /**
      * ═══ SALIDA 5 — EL DESTINO YA ESTABA ABIERTO DEBAJO ═══

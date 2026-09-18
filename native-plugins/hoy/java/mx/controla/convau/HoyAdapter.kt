@@ -38,6 +38,7 @@ class HoyAdapter(
     private val onCobrar: (String) -> Unit,
     private val onFicha: (String) -> Unit,
     private val onLlamar: (String) -> Unit,
+    private val onWhatsapp: (String) -> Unit,
     private val onVerMas: () -> Unit
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
@@ -157,8 +158,16 @@ class HoyAdapter(
         /** Barra de regreso — encabezado del segundo nivel. */
         data class Barra(val zona: String, val resumen: String) : Fila()
 
-        /** Renglón denso de cliente — segundo nivel. */
-        data class Cliente(val datos: JSONObject) : Fila()
+        /**
+         * Renglón denso de cliente — segundo nivel.
+         *
+         * `whatsapp` distingue el renglón de "Ruta de hoy" (ver
+         * construirZona, clave == CLAVE_RUTA_MIC) del renglón de zona
+         * normal: mismo layout, mismo ViewHolder, pero el botón de
+         * llamar de Ruta abre WhatsApp en vez del marcador. Default
+         * false para no tocar el sitio donde ya se crea sin esto.
+         */
+        data class Cliente(val datos: JSONObject, val whatsapp: Boolean = false) : Fila()
 
         /** Panal completo de una zona — todas sus celdas en una fila. */
         data class Panal(val clientes: List<JSONObject>) : Fila()
@@ -478,7 +487,7 @@ class HoyAdapter(
             val n = rutaLista.length()
             filas.add(Fila.Barra("Ruta de hoy", "$n parada${if (n == 1) "" else "s"}"))
             for (i in 0 until n) {
-                rutaLista.optJSONObject(i)?.let { filas.add(Fila.Cliente(it)) }
+                rutaLista.optJSONObject(i)?.let { filas.add(Fila.Cliente(it, whatsapp = true)) }
             }
             return
         }
@@ -1065,9 +1074,12 @@ class HoyAdapter(
 
                 val tel = d.optString("telefono", "")
                 h.llamar.visibility = if (tel.isBlank()) View.GONE else View.VISIBLE
-                // onLlamar espera el TELÉFONO, no el id del cliente:
-                // HoySheet arma con él un Intent de marcado directo.
-                h.llamar.setOnClickListener { onLlamar(tel) }
+                // onLlamar/onWhatsapp esperan el TELÉFONO, no el id del
+                // cliente: HoySheet arma con él el Intent directo. Solo
+                // "Ruta de hoy" trae whatsapp=true (ver Fila.Cliente).
+                h.llamar.setOnClickListener {
+                    if (fila.whatsapp) onWhatsapp(tel) else onLlamar(tel)
+                }
 
                 h.cobrar.visibility =
                     if (d.optBoolean("puedeCobrar", false)) View.VISIBLE else View.GONE
