@@ -159,7 +159,13 @@ class MensajeSheetPlugin : Plugin() {
     }
 
     private fun mostrarMensajeEnPrincipal(call: PluginCall) {
-        val act = activity
+        // `activity` a secas es SIEMPRE MainActivity (Plugin.activity de
+        // Capacitor), sin importar qué pantalla nativa esté de verdad
+        // encima — el mismo bug ya documentado y corregido en
+        // NativeSheetPlugin.kt (actividadDestino()). Aquí se había
+        // quedado sin corregir (reportado en campo 18-sep-2026: "mismo
+        // problema al abrir... mensajes").
+        val act = ShellNav.activityVisible() ?: activity
         if (act !is FragmentActivity) {
             call.reject("No se pudo abrir Mensaje: actividad no compatible.")
             return

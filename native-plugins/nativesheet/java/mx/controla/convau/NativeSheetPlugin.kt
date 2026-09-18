@@ -365,6 +365,18 @@ class NativeSheetPlugin : Plugin() {
             call.reject("No se pudo abrir el formulario nativo: actividad no compatible.")
             return
         }
+
+        // MISMO GUARDIA QUE mostrarCliente() — ver huboCierreForzadoReciente()
+        // en ShellNav.kt. Se le había puesto solo a la ficha; "Nuevo
+        // cliente" pasa por la misma carrera contra el reloj de 1200ms
+        // y se le había quedado sin esto (reportado en campo 18-sep-2026:
+        // "mismo problema, en todas las ventanas al abrir clientes").
+        if (ShellPlugin.esElContenedorDelWebView(act) && ShellNav.huboCierreForzadoReciente()) {
+            Traza.anota("nuevoCliente.mostrar.rechazada", "MainActivity justo tras un cierre forzado")
+            call.reject("La pantalla se cerró justo en ese momento. Toca Nuevo otra vez.")
+            return
+        }
+
         mostrarNuevoClienteIntento(act, call, 0)
     }
 
@@ -442,6 +454,11 @@ class NativeSheetPlugin : Plugin() {
             call.reject("El formulario no se pudo mostrar. Inténtalo otra vez.")
             return
         }
+        // Prueba directa de que act sigue en uso — ver SALIDA 6 en
+        // ShellNav.kt y el mismo llamado en mostrarCliente(). Sin esto
+        // un cierre diferido armado por la barra de menú puede
+        // arrancarle la pantalla a este formulario recién abierto.
+        ShellNav.avisarEnUso(act)
         call.resolve()
     }
 
@@ -473,6 +490,15 @@ class NativeSheetPlugin : Plugin() {
         // completo ahí sobre el crash real confirmado en campo.
         if (act.supportFragmentManager.isStateSaved) {
             call.reject("No se pudo abrir el editor: la app estaba guardando su estado en ese instante. Intenta de nuevo.")
+            return
+        }
+
+        // MISMO GUARDIA QUE mostrarCliente() — ver huboCierreForzadoReciente()
+        // en ShellNav.kt. Editar pasaba por la misma carrera contra el
+        // reloj de 1200ms sin este aviso.
+        if (ShellPlugin.esElContenedorDelWebView(act) && ShellNav.huboCierreForzadoReciente()) {
+            Traza.anota("editarCliente.mostrar.rechazada", "MainActivity justo tras un cierre forzado")
+            call.reject("La pantalla se cerró justo en ese momento. Toca Editar otra vez.")
             return
         }
 
@@ -530,6 +556,9 @@ class NativeSheetPlugin : Plugin() {
             call.reject("La pantalla de edición no se pudo mostrar. Inténtalo otra vez.")
             return
         }
+        // Prueba directa de que act sigue en uso — ver SALIDA 6 en
+        // ShellNav.kt y el mismo llamado en mostrarCliente().
+        ShellNav.avisarEnUso(act)
         call.resolve()
     }
 
