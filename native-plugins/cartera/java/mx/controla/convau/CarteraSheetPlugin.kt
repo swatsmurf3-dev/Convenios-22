@@ -109,6 +109,7 @@ class CarteraSheetPlugin : Plugin() {
         // a entrar a Cartera estando ya en Cartera para tener dos.
         if (CarteraSheet.yaEstaAbierta()) {
             val d = CarteraSheet.datosPendientes
+            Traza.anota("cartera.mostrar", "repinta act=${System.identityHashCode(act)}")
             if (d != null) {
                 CarteraSheet.actualizarSiEstaAbierta(
                     d.kpisJson, d.gruposUrgenciaJson, d.gruposZonaJson, d.zonasDisponiblesJson
@@ -134,8 +135,12 @@ class CarteraSheetPlugin : Plugin() {
 
         // Doble toque: la misma pantalla no se lanza dos veces
         // seguidas mientras la primera todavía arranca.
-        if (!ShellNav.puedeLanzar("CarteraSheet")) { call.resolve(); return }
+        if (!ShellNav.puedeLanzar("CarteraSheet")) {
+            Traza.anota("cartera.mostrar", "bloqueado por puedeLanzar (doble toque)")
+            call.resolve(); return
+        }
 
+        Traza.anota("cartera.mostrar", "lanza nueva, desde act=${System.identityHashCode(act)}")
         try {
             act.startActivity(intent)
             call.resolve()

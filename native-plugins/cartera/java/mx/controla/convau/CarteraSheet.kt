@@ -257,6 +257,7 @@ class CarteraSheet : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         instanciaAbierta = this
+        Traza.anota("cartera.onStart", "act=${System.identityHashCode(this)}")
     }
 
     override fun onStop() {
@@ -286,6 +287,7 @@ class CarteraSheet : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        Traza.anota("cartera.onDestroy", "act=${System.identityHashCode(this)} eraLaAbierta=${instanciaAbierta === this}")
         if (instanciaAbierta === this) instanciaAbierta = null
         // El mapa ya no lleva motor nativo detrás —se dibuja con Canvas—
         // así que destruir() solo para sus animaciones. Se sigue llamando
