@@ -184,27 +184,35 @@ window.abrirWhatsAppTexto = function(telefono, texto){
   }
   const AJ = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AjustesSheetPlugin;
   if(AJ && AJ.abrirWhatsapp){
-    AJ.abrirWhatsapp({telefono:'52'+tel, texto:texto||''})
-      .then(()=>{
-        // ── MENSAJE SE CIERRA SOLA AL ENVIAR (v388) ───────────────
-        // Enviar nunca cerraba la pantalla nativa de Mensaje: era
-        // correcto mientras el gestor podía querer editar o guardar
-        // después de mandar, pero dejaba la pantalla viva detrás de
-        // Cartera hasta que él mismo diera "atrás" — y si no lo hacía
-        // (volver de WhatsApp y tocar otro cliente directo), Mensaje
-        // seguía ahí tapando todo: la ficha siguiente no abría o
-        // generaba sobre el cliente equivocado.
-        //
-        // abrirWhatsAppTexto es la puerta común de TODAS las vías de
-        // envío (ficha, Directos, negociación, Centro de Envío), así
-        // que esto se resuelve en un solo sitio. cerrarMensaje() no
-        // hace nada si la pantalla no estaba abierta —la tanda manda
-        // decenas de estos sin que Mensaje exista nunca—, así que es
-        // seguro llamarlo siempre y no solo desde la ficha.
-        const MS2 = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.MensajeSheetPlugin;
-        if(MS2 && MS2.cerrarMensaje) MS2.cerrarMensaje().catch(()=>{});
-      })
-      .catch(e=>window._iaAvisar('No se pudo abrir WhatsApp: '+((e&&(e.message||e.errorMessage))||'error')));
+    // ── MENSAJE SE CIERRA ANTES DE SALIR, NO DESPUÉS (18-sep-2026) ──
+    // Hasta ahora: se abría WhatsApp y, en el .then(), se cerraba
+    // Mensaje. Pero abrir WhatsApp manda la app a segundo plano, y un
+    // WebView en segundo plano pausa su JS — ese .then() se quedaba
+    // en cola SIN EJECUTAR hasta que el gestor volvía de WhatsApp. O
+    // sea: Mensaje seguía siendo "la pantalla visible" justo en el
+    // instante de regresar, y el primer toque en un cliente llegaba a
+    // competir contra ese cierre atrasado — a veces enganchándose a
+    // Mensaje un instante antes de que se cerrara sola debajo de él.
+    // Reportado en campo, reproducible cada vez que se manda un
+    // mensaje: "ya no puedo abrir ninguna otra ficha hasta dar para
+    // atrás y cerrar todo".
+    //
+    // Cerrar Mensaje AQUÍ, antes de abrir WhatsApp — con la app
+    // todavía en primer plano y su JS corriendo normal — deja a Hoy o
+    // Cartera ya asentada como la pantalla visible ANTES de irse a
+    // segundo plano. Nada que competir al volver.
+    const MS2 = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.MensajeSheetPlugin;
+    const _abrirWA = () => {
+      AJ.abrirWhatsapp({telefono:'52'+tel, texto:texto||''})
+        .catch(e=>window._iaAvisar('No se pudo abrir WhatsApp: '+((e&&(e.message||e.errorMessage))||'error')));
+    };
+    // cerrarMensaje() no hace nada si la pantalla no estaba abierta
+    // —la tanda del Centro de Envío manda decenas de estos sin que
+    // Mensaje exista nunca—, así que es seguro llamarlo siempre y no
+    // solo desde la ficha. .catch(()=>{}) antes del .then() para que
+    // un cierre fallido tampoco bloquee el envío.
+    if(MS2 && MS2.cerrarMensaje) MS2.cerrarMensaje().catch(()=>{}).then(_abrirWA);
+    else _abrirWA();
     return;
   }
   // SILENCIOS-OK: éste ES el respaldo. Solo se llega aquí sin puente
