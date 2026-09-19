@@ -241,6 +241,13 @@ object ShellNav {
      * hueco, no una sesión que de verdad nace en el WebView. Mejor
      * rechazar con un mensaje claro que el gestor entiende — "otra vez"
      * cuesta un toque — que colgar la ficha donde no se ve.
+     *
+     * AMPLIADO (18-sep-2026): "se cerró" ya no significa solo "lo
+     * cerramos nosotros con el reloj de 1.2s" — significa CUALQUIER
+     * pantalla nuestra que se destruya, onActivityDestroyed abajo lo
+     * marca siempre. Hacía falta: una pantalla también puede morir
+     * porque Android la mató en segundo plano (típico al volver de
+     * WhatsApp), y ese caso deja exactamente el mismo síntoma.
      */
     fun huboCierreForzadoReciente(ventanaMs: Long = 1500): Boolean =
         (System.currentTimeMillis() - ultimoCierreMs) < ventanaMs
@@ -866,6 +873,24 @@ object ShellNav {
                 override fun onActivityDestroyed(a: Activity) {
                     synchronized(pantallasVivas) {
                         pantallasVivas.removeAll { it.get() == null || it.get() === a }
+                    }
+                    // ═══ AMPLIADO (18-sep-2026) ═══
+                    // Antes esto solo se marcaba dentro de cerrarPendiente()
+                    // — el cierre forzado por NUESTRO propio reloj de
+                    // 1.2s. Pero una pantalla nativa también puede morir
+                    // por fuera de ese mecanismo: Android la recrea "en
+                    // segundo plano" (ver el comentario de
+                    // HoySheet.onCreate sobre savedInstanceState) y en
+                    // equipos que matan procesos en segundo plano de forma
+                    // agresiva puede llegar a destruirla del todo mientras
+                    // el gestor estaba fuera — reportado en campo, justo
+                    // al volver de WhatsApp de mandar un mensaje. El
+                    // síntoma es idéntico: la siguiente ficha aterriza en
+                    // MainActivity, invisible. Así que la señal tiene que
+                    // ser la misma — cualquier pantalla nuestra que muera
+                    // cuenta, no solo la que cerramos nosotros a propósito.
+                    if (!ShellPlugin.esElContenedorDelWebView(a)) {
+                        ultimoCierreMs = System.currentTimeMillis()
                     }
                     // Se fue por su cuenta: ya no hay nada que cerrar, y
                     // dejar el reloj armado sería tener apuntada una
