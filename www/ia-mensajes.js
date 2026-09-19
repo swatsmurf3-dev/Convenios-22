@@ -947,7 +947,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 18-sep-C · v402 · "se cerró algo" ahora cuenta cualquier pantalla nuestra que muera, no solo el cierre diferido';
+const BUILD_IA = 'build 18-sep-D · v403 · solo diagnóstico: si activityVisible() aterriza en MainActivity, ahora anota por qué';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

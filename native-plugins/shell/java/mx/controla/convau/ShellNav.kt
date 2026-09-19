@@ -115,6 +115,7 @@ object ShellNav {
         val marcada = refActividadVisible?.get()
         val marcadaValida = marcada != null && !marcada.isFinishing && !marcada.isDestroyed
 
+        val resultado: Activity?
         if (marcadaValida && ShellPlugin.esElContenedorDelWebView(marcada!!)) {
             val otraViva = pantallaVivaDistintaDe(marcada)
             if (otraViva != null) {
@@ -124,9 +125,44 @@ object ShellNav {
                 )
                 return otraViva
             }
+            resultado = marcada
+        } else if (marcadaValida) {
+            resultado = marcada
+        } else {
+            resultado = pantallaVivaDistintaDe(null)
         }
-        if (marcadaValida) return marcada
-        return pantallaVivaDistintaDe(null)
+
+        // ═══ DIAGNÓSTICO (18-sep-2026) ═══
+        // Reportado en campo MÁS de una vez, incluso después de la
+        // corrección de arriba: esto aterriza en MainActivity con Hoy
+        // (o Cartera) todavía viva por lo que el gestor ve, y la
+        // corrección no la encuentra — su propio onDestroy llega
+        // segundos DESPUÉS de este resultado, no antes. No se ha
+        // podido reproducir a voluntad para ver el porqué exacto. En
+        // vez de seguir adivinando causas, esto deja anotado, justo en
+        // el caso sospechoso, el estado completo que activityVisible()
+        // tenía enfrente — refActividadVisible, y cada pantalla en
+        // pantallasVivas con su isFinishing/isDestroyed — para que la
+        // próxima vez que pase, la traza diga cuál de las tres
+        // condiciones falló en vez de tener que reconstruirlo a ciegas.
+        if (resultado != null && ShellPlugin.esElContenedorDelWebView(resultado)) {
+            Traza.anota("ShellNav.activityVisible.aMainActivity", volcarPantallasVivas())
+        }
+        return resultado
+    }
+
+    /** Volcado de diagnóstico: qué tenía activityVisible() enfrente al
+     *  resolver — para ShellNav.activityVisible.aMainActivity. */
+    private fun volcarPantallasVivas(): String {
+        val marcada = refActividadVisible?.get()
+        val estadoMarcada = if (marcada == null) "null" else
+            "${marcada.javaClass.simpleName}(fin=${marcada.isFinishing},dest=${marcada.isDestroyed})"
+        val vivas = synchronized(pantallasVivas) {
+            pantallasVivas.mapNotNull { it.get() }.map {
+                "${it.javaClass.simpleName}(fin=${it.isFinishing},dest=${it.isDestroyed})"
+            }
+        }
+        return "marcada=$estadoMarcada vivas=$vivas"
     }
 
     /** La pantalla nuestra viva más reciente que no sea `distintaDe`,
