@@ -226,6 +226,15 @@ object ShellNav {
     private var refPorCerrar: java.lang.ref.WeakReference<Activity>? = null
     private var relojDeCierre: Runnable? = null
 
+    // ═══ ¿LA APP ESTÁ EN PRIMER PLANO? (18-sep-2026) ═══
+    // Conteo de Activities nuestras arrancadas: onActivityStarted suma,
+    // onActivityStopped resta. En 0, ninguna está visible — la app está
+    // en segundo plano, sea porque el gestor cambió a otra app o porque
+    // WhatsApp tomó el frente. maxOf(0, …) por si algún onStop llega
+    // sin su onStart pareja durante el arranque en frío.
+    private var actividadesEnPrimerPlano = 0
+    private fun appEnPrimerPlano(): Boolean = actividadesEnPrimerPlano > 0
+
     /**
      * ¿Esta pantalla ya está esperando su turno para cerrarse?
      *
@@ -327,7 +336,39 @@ object ShellNav {
         if (previa != null && previa !== saliente) cerrarPendiente("otra tomó el turno")
         olvidarCierre()
         refPorCerrar = java.lang.ref.WeakReference(saliente)
-        val reloj = Runnable { cerrarPendiente("nadie llegó en " + ESPERA_MAX_CIERRE + " ms") }
+        val reloj = Runnable {
+            // ═══ EL RELOJ NO SABE QUE LA APP SE FUE (18-sep-2026) ═══
+            // Reportado en campo, reproducible: cambiar a otra app (o
+            // mandar un mensaje, que abre WhatsApp) justo después de
+            // armar este reloj, y volver, dejaba la siguiente ficha
+            // colgada de MainActivity. La traza de
+            // ShellNav.activityVisible.aMainActivity lo confirmó:
+            // HoySheet con fin=true, onDestroy todavía sin llegar,
+            // justo cuando algo intentó usarla.
+            //
+            // La causa: postDelayed NO se pausa porque el WebView no
+            // se vea — sigue corriendo en segundo plano. "Nadie llegó
+            // en 1200 ms" cierra la pantalla creyendo que la
+            // navegación se abandonó, pero si la app entera está en
+            // segundo plano, nadie PUDO llegar — no es abandono, es
+            // que el gestor está en otro lado. Cerrar ahí mismo deja a
+            // Hoy a medio morir (fin=true) esperando su turno de
+            // verdad, y el primer toque al volver aterriza en ese
+            // hueco.
+            //
+            // La corrección: si no hay ninguna Activity nuestra en
+            // primer plano, no se cierra nada todavía. refPorCerrar se
+            // queda armado tal cual, y onActivityResumed —arriba, las
+            // salidas 1 y 2— lo resuelve solo en cuanto algo nuestro
+            // vuelva a arrancar: si es la misma saliente, se cancela;
+            // si es otra, se cierra entonces, ya en primer plano de
+            // verdad, sin la carrera contra el próximo toque.
+            if (!appEnPrimerPlano()) {
+                Traza.anota("ShellNav.cierreDiferido", "reloj cumplido en segundo plano, se deja pendiente")
+            } else {
+                cerrarPendiente("nadie llegó en " + ESPERA_MAX_CIERRE + " ms")
+            }
+        }
         relojDeCierre = reloj
         manoPrincipal.postDelayed(reloj, ESPERA_MAX_CIERRE)
     }
@@ -947,9 +988,12 @@ object ShellNav {
                         pantallasVivas.removeAll { it.get() == null || it.get() === a }
                         pantallasVivas.add(java.lang.ref.WeakReference(a))
                     }
+                    actividadesEnPrimerPlano++
                 }
                 override fun onActivityPaused(a: Activity) {}
-                override fun onActivityStopped(a: Activity) {}
+                override fun onActivityStopped(a: Activity) {
+                    actividadesEnPrimerPlano = maxOf(0, actividadesEnPrimerPlano - 1)
+                }
                 override fun onActivitySaveInstanceState(a: Activity, o: android.os.Bundle) {}
             }
         )

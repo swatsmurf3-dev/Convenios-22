@@ -33,6 +33,9 @@
  *   5. La pendiente muere por su lado -> el reloj no dispara sobre ella.
  *   6. Atrás desde una nativa         -> el telón baja.
  *   7. Quién se ve durante el turno   -> la saliente, no el contenedor.
+ *   8. El destino no llega porque la  -> el reloj no cierra nada en
+ *      app se fue a segundo plano        segundo plano; se resuelve solo
+ *                                        al volver (18-sep-2026).
  *
  * Si esto pasa y aun así falla en el teléfono, el fallo está en el
  * puente o en el ciclo de vida de Android, no en estas ramas.
@@ -88,6 +91,7 @@ class ShellNav {
     this.telon = null;        // última orden mandada a JS
     this.cerradas = [];
     this.emisiones = [];
+    this.primerPlano = true;  // por defecto, como en las pruebas viejas
   }
 
   yaSeVa(act) { return this.porCerrar === act; }
@@ -111,8 +115,13 @@ class ShellNav {
     if (previa !== null && previa !== saliente) this.cerrarPendiente();
     this.olvidarCierre();
     this.porCerrar = saliente;
-    this.relojDeCierre = this.reloj.postDelayed(
-      () => this.cerrarPendiente(), ESPERA_MAX_CIERRE);
+    this.relojDeCierre = this.reloj.postDelayed(() => {
+      // Ver ShellNav.kt: el reloj no se pausa en segundo plano, así
+      // que "nadie llegó" no significa abandono si la app entera está
+      // fuera — significa que nadie PUDO llegar. Se deja pendiente.
+      if (!this.primerPlano) return;
+      this.cerrarPendiente();
+    }, ESPERA_MAX_CIERRE);
   }
 
   alReanudarse(a) {
@@ -255,6 +264,51 @@ class ShellNav {
   nav.reloj.avanzar(2);
   comprueba('si nadie llega, la saliente se cierra igual',
     !cartera.viva && nav.cerradas[0] === 'CarteraSheet');
+}
+
+// ── 4 bis · EL DESTINO NO LLEGA PORQUE LA APP SE FUE (18-sep-2026) ───
+// Reportado en campo: cambiar a otra app (o mandar un mensaje, que
+// abre WhatsApp) justo tras armar el reloj. postDelayed no se pausa
+// solo porque nada se vea, así que el reloj cumplía IGUAL en segundo
+// plano y cerraba la saliente sin que nadie hubiera podido llegar —
+// dejándola a medio morir (finish llamado, onDestroy todavía no)
+// justo cuando el gestor volvía y tocaba algo.
+{
+  const nav = new ShellNav();
+  const hoy = new Pantalla('HoySheet');
+  const mensaje = new Pantalla('MensajeSheet');
+  nav.alReanudarse(hoy);
+  nav.tocarPestana(hoy, 'hoy', 'cartera', true);   // arma el reloj sobre Hoy
+
+  nav.primerPlano = false;                         // se fue a otra app
+  nav.reloj.avanzar(ESPERA_MAX_CIERRE + 100);
+  comprueba('el reloj cumplido en segundo plano NO cierra nada',
+    hoy.viva && nav.cerradas.length === 0,
+    'cerradas: ' + JSON.stringify(nav.cerradas));
+  comprueba('la pantalla se queda pendiente para resolverse al volver',
+    nav.porCerrar === hoy);
+
+  // Vuelve — y lo que resume no es Hoy (viene de mandar un mensaje):
+  // la salida 1 de siempre resuelve lo que el reloj dejó pendiente.
+  nav.primerPlano = true;
+  nav.alReanudarse(mensaje);
+  comprueba('al volver, la salida normal cierra lo pendiente — no el reloj',
+    !hoy.viva && nav.cerradas[0] === 'HoySheet');
+}
+
+// ── 4 ter · LA MISMA SALIENTE VUELVE AL FRENTE TRAS EL SEGUNDO PLANO ─
+{
+  const nav = new ShellNav();
+  const hoy = new Pantalla('HoySheet');
+  nav.alReanudarse(hoy);
+  nav.tocarPestana(hoy, 'hoy', 'cartera', true);
+
+  nav.primerPlano = false;
+  nav.reloj.avanzar(ESPERA_MAX_CIERRE + 100);
+  nav.primerPlano = true;
+  nav.alReanudarse(hoy);                            // la misma, no otra
+  comprueba('si vuelve la misma pantalla, se cancela el cierre sin cerrarla',
+    hoy.viva && nav.cerradas.length === 0 && nav.porCerrar === null);
 }
 
 // ── 5 · LA PENDIENTE MUERE POR SU CUENTA ─────────────────────────────

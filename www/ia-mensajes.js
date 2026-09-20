@@ -947,7 +947,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 18-sep-E · v404 · Mensaje se cierra ANTES de abrir WhatsApp, no en un .then() que se quedaba en cola en segundo plano';
+const BUILD_IA = 'build 18-sep-F · v405 · el reloj de 1.2s ya no cierra pantallas mientras la app está en segundo plano';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
