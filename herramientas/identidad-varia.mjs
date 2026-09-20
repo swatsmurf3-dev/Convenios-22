@@ -76,7 +76,7 @@ const pega = m => { console.log('✗ ' + m); fallos++; };
 // ── A · el léxico, en prompts reales de los tres motores ─────────────
 const encontrados = new Map();
 let revisados = 0;
-for (const situacion of ['cobranza', 'visita', 'seguimiento', 'notificacion', 'recordatorio']) {
+for (const situacion of ['cobranza', 'visita', 'seguimiento', 'notificacion', 'recordatorio', 'dialogo']) {   // v406: 'dialogo' entra a la vigilancia de identidad
   for (const extension of ['corto', 'normal', 'largo']) {
     for (let i = 0; i < 10; i++) {
       let p;

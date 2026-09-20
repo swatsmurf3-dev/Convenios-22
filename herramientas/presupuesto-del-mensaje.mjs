@@ -87,7 +87,7 @@ function pideEncargo(prompt) {
 }
 
 const BANDAS = ['corto', 'normal', 'largo'];
-const SITUACIONES = ['visita', 'seguimiento'];
+const SITUACIONES = ['visita', 'seguimiento', 'dialogo'];   // v406: 'dialogo' entra al presupuesto
 const TIRADAS = 30;
 
 let fallos = 0;

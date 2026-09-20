@@ -67,7 +67,7 @@ const CLIENTE = {
 const SIN_CUENTA = { ...CLIENTE, numCliente: '' };
 
 const EJES = {
-  situacion: ['visita', 'seguimiento', 'notificacion'],
+  situacion: ['visita', 'seguimiento', 'notificacion', 'dialogo'],   // v406: 'dialogo' entra al barrido
   objetivo:  ['hoy', 'salida'],
   presion:   ['suave', 'media', 'alta'],
   extension: ['corto', 'normal', 'largo'],

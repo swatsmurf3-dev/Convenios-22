@@ -9005,6 +9005,19 @@ function _msgValidar(v){
   // cambio vino a evitar.
   if(_msgCombo()==='cliente:cobrar' && v.cifra==='sugerido' && v.etapa==='notificacion')
     return 'La notificación formal no lleva cantidad fijada: el documento informa el adeudo y el importe lo decide el cliente. Cambia el chip a Requerido, o la situación a visita o seguimiento.';
+  // ── «SABER QUÉ PASÓ» NO PIDE CANTIDAD, ASÍ QUE TRES COSAS NO ENTRAN (v406) ──
+  // El pago sugerido, la oferta del PAX y una alternativa concreta piden cerrar
+  // con una cantidad, y este mensaje solo pide que el cliente cuente. Dejarlas
+  // pasar sería el mismo silencio de siempre: la pantalla con el dato puesto y
+  // el mensaje saliendo sin él. Se avisa ANTES de gastar la llamada.
+  if((_msgCombo()==='cliente:cobrar' || _msgCombo()==='libre:cobrar') && v.etapa==='dialogo'){
+    if(v.cifra==='sugerido')
+      return '«Saber qué pasó» no pide ninguna cantidad, así que no lleva pago sugerido. Cambia el chip a Requerido, o la situación a Visita hoy.';
+    if(String(v.oferta==null?'':v.oferta).trim())
+      return '«Saber qué pasó» no comunica ofertas del PAX. Borra la oferta de abajo, o cambia la situación a Visita hoy o Notificación formal.';
+    if(v.solucion && v.solucion!=='auto')
+      return '«Saber qué pasó» no ofrece una alternativa concreta. Deja «Alternativa a ofrecer» en Automático, o cambia la situación.';
+  }
   // ── EL RECADO NECESITA A DÓNDE IR, Y SE PIDE ANTES DE GENERAR ────
   // Se podría dejar pasar y parar en Enviar —enviarMensajeIA también lo
   // comprueba, porque es la puerta común y ahí no se negocia—, pero eso

@@ -182,6 +182,7 @@ let _iaIncluirMonto = true;
 // alguien con quien no se acordó ninguna, y eso no se ve: el mensaje
 // sale completo y correcto.
 let _iaCifra = 'requerido';
+ETAPAS_IA_LABEL.dialogo = '🗣️ Saber qué pasó'; // v406: etiqueta de plantillas guardadas con esta situación (no está en ETAPAS_IA a propósito: el SMS de la tanda no la ofrece)
 ETAPAS_IA_LABEL.negociacion = '🤝 Negociación'; // etiqueta para plantillas guardadas del modo negociación (no agrega chip al selector de ETAPAS_IA)
 // Compatibilidad con plantillas guardadas antes de este cambio, que usaban "tono" en vez de "etapa"
 let _iaExtension = 'normal';
@@ -947,7 +948,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 18-sep-F · v405 · el reloj de 1.2s ya no cierra pantallas mientras la app está en segundo plano';
+const BUILD_IA = 'build 20-sep-A · v406 · nueva situación «Saber qué pasó»: abre la plática con el cliente';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -1389,7 +1390,7 @@ window.generarMensajeIA = async function(){
   // DÍAS, igual que el de Directos (ia-directos.js) y el del panel de
   // envío — los tres leen la misma pantalla del PAX. Ver el comentario
   // largo en armar-prompt.mjs.
-  let diasEfectivos = (_iaEtapa!=='seguimiento' && atrasoManual>0) ? atrasoManual : 0;
+  let diasEfectivos = (_iaEtapa!=='seguimiento' && !_arb.sit.sinDias && atrasoManual>0) ? atrasoManual : 0;
   const nombreGestor=(localStorage.getItem('nombreGestor')||'').trim();
   const telControlaMx=(localStorage.getItem('telControlaMx')||'').trim();
   const telGestorFirma=(localStorage.getItem('telGestor')||'').trim();
@@ -1708,7 +1709,7 @@ window.generarMensajeIA = async function(){
     // que el propio vCifras marque cualquier otra, que es más estricto
     // que apagarlo y más barato que una lista nueva.
     const _cifrasRecado = cifrasAutorizadasIA(firmaTelLinea, telefono);
-    const _rev = await revisarYCorregirIA(texto, {contexto:'mensajes', relacion:_iaRelacion,
+    const _rev = await revisarYCorregirIA(texto, {contexto:'mensajes', relacion:_iaRelacion, situacion:_iaEtapa,
                                        permitirCifras: _esRecado ? _cifrasRecado.length>0
                                                                  : (incluirMontoEfectivo || !!String(_iaOferta||'').trim()),
                                        notaOferta:_esRecado?'':_iaOferta, lineasEsperadas:(lineasCustom&&lineasCustom>0)?lineasCustom:0,

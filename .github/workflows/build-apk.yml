@@ -2069,6 +2069,17 @@ jobs:
           # beneficios <= tope de frases, en las dos direcciones: que
           # quepa, y que el chip Largo siga pidiendo mas que el Normal.
           node herramientas/presupuesto-del-mensaje.mjs .
+          # La quince y media (v406), y la que vigila la situacion nueva
+          # "Saber que paso". Esa situacion relaja TRES reglas del motor y solo
+          # ahi: habla de si misma en primera persona, dice en general que
+          # buscara opciones y cierra con una despedida cordial. Un relajo que
+          # se escapa a las otras situaciones es un cobro diciendo "mi trabajo
+          # es"; uno que se cierra solo es un cobro de hoy disfrazado de
+          # plática. Cruza sus 28 ejemplos con el guardrail, el prompt armado
+          # en todas las combinaciones de chips (nada del cierre amarrado, la
+          # oferta ni el pago sugerido) y que las otras tres situaciones no
+          # lleven ni una linea de esta.
+          node herramientas/dialogo.mjs .
 
       - name: Validar identidad del gestor (identidad-varia)
         run: |

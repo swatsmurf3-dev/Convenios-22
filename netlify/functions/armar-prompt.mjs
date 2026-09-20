@@ -223,7 +223,8 @@ export function armarCobranza(entrada) {
   // pantalla nueva vuelve a mandar semanas, este es el único lugar que
   // hay que tocar, y con un nombre que lo diga.
   const unidadAtraso = 'dias';
-  const aplicaAtraso = variante === 'v2' ? sit.diasOk !== false : o.etapa !== 'seguimiento';
+  // v406: `sinDias` (Saber qué pasó) apaga los días en las tres variantes: su dato es el monto.
+  const aplicaAtraso = !sit.sinDias && (variante === 'v2' ? sit.diasOk !== false : o.etapa !== 'seguimiento');
   const atraso = (aplicaAtraso && Number(o.atraso) > 0)
     ? Math.round(Number(o.atraso)) : 0;
 

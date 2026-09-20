@@ -612,9 +612,12 @@ function vLexicoCalle(textoNorm) {
     : res('lexico_calle', 'aviso', true);
 }
 
-function vMuletillas(texto, esDoc) {
+// v406: «Saber qué pasó» SÍ puede hablar del propio trabajo del gestor (es el
+// registro que Angel pidió). Solo esa muletilla se relaja, y solo con
+// situacion:'dialogo': en cualquier otra situación sigue siendo crítica.
+function vMuletillas(texto, esDoc, situacion) {
   if (esDoc) return res('muletillas', 'critico', true);
-  const hits = MULETILLAS_QUEMADAS.filter(m => m.rx.test(texto));
+  const hits = MULETILLAS_QUEMADAS.filter(m => !(situacion === 'dialogo' && m.nombre === 'mi labor es…') && m.rx.test(texto));
   return hits.length
     ? res('muletillas', 'critico', false,
         'Fórmula gastada que delata al generador: '
@@ -777,7 +780,7 @@ function vCierre(cuerpoCrudo) {
   // ("me avise"). Se revisaron los 4 pools completos contra este mismo
   // hueco: comente, conteste y diga (usado 4 veces) tenían la misma
   // grieta, así que entran los cuatro, no solo el que se vio primero.
-  const pide = /\?/.test(ultima) || /(d[íi]game|\bdiga\b|av[íi]seme|\bavise\b|escr[íi]bame|conf[íi]rmeme|resp[óo]ndame|m[áa]ndeme|env[íi]eme|acl[áa]reme|\baclare\b|d[íi]gale|le marco|me confirma|qu[ée] le parece|le llamo|solicito|le solicito|quedo a la espera|quedo al pendiente|necesito su respuesta|indicando|indique|comunique|comunicar|manifieste|confirme|\bcomente\b|\bconteste\b|dar cumplimiento|con qu[ée] cantidad|qu[ée] cantidad|cu[áa]nto)/i.test(ultima);
+  const pide = /\?/.test(ultima) || /(d[íi]game|\bdiga\b|av[íi]seme|\bavise\b|escr[íi]bame|conf[íi]rmeme|resp[óo]ndame|m[áa]ndeme|env[íi]eme|acl[áa]reme|\baclare\b|d[íi]gale|le marco|me confirma|qu[ée] le parece|le llamo|solicito|le solicito|quedo a la espera|quedo al pendiente|necesito su respuesta|indicando|indique|comunique|comunicar|manifieste|confirme|\bcomente\b|\bconteste\b|dar cumplimiento|con qu[ée] cantidad|qu[ée] cantidad|cu[áa]nto|plat[ií](?:c|qu)|cu[ée]nt(?:e|ame)|h[áa]game\s+saber|(?:saber|entender|conocer|escuchar)\s+(?:de\s+usted\s+)?(?:qu[ée]|c[óo]mo))/i.test(ultima);
   return pide
     ? res('cierre', 'aviso', true)
     : res('cierre', 'aviso', false, 'La última línea no pide nada concreto.');
@@ -879,6 +882,8 @@ function vRepeticion(cuerpo, previos) {
  * @param {string} texto
  * @param {object} opciones
  *   contexto        'mensajes' | 'directos' | 'negociacion' | 'legal'
+ *   situacion       la situación del chip ('visita', 'dialogo'…). Hoy solo 'dialogo'
+ *                   la usa: relaja «mi trabajo es…», que ahí SÍ se permite.
  *   permitirCifras  true si el mensaje SÍ debe llevar montos (checkbox de monto)
  *   cifrasEsperadas array con TODAS las cifras que se le dieron al modelo
  *                   (saldo, cuota, número de cliente…). Cualquier número de 3+
@@ -914,7 +919,7 @@ export function validarSalidaIA(texto, opciones) {
     resultados.push(vPromesas(n));
     resultados.push(vReproche(n));
     resultados.push(vLexicoCalle(n));
-    resultados.push(vMuletillas(cuerpo, esDocumentoFormalIA(cuerpo)));
+    resultados.push(vMuletillas(cuerpo, esDocumentoFormalIA(cuerpo), o.situacion));
     resultados.push(vFirma(texto, contexto));
     resultados.push(vFormato(cuerpo));
     resultados.push(vTruncado(cuerpo));

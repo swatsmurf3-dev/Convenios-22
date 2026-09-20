@@ -166,7 +166,11 @@ console.log('\n── B · cada pool llega al prompt en cada combinación ──
 // documento el encabezado ES la identificación, con sitio fijo por ser
 // documento. Exigirles estos pools sería inventar un fallo. Que ellos
 // varíen se comprueba aparte, en el bloque B2.
-const soloChat = c => c.relacion === 'referencia' || c.etapa === 'notificacion';
+// v406: 'dialogo' («Saber qué pasó») tampoco lleva estos tres pools: tiene los
+// suyos (APERTURAS_DIALOGO_IA, FORMAS_IDENT_DIALOGO_IA…), que vigila
+// herramientas/dialogo.mjs. Exigirle GESTOS_CORTESIA_IA sería pedirle la
+// disculpa por escribir que su [VOZ] prohíbe.
+const soloChat = c => c.relacion === 'referencia' || c.etapa === 'notificacion' || c.etapa === 'dialogo';
 const POOLS_VISIBLES = [
   { nom: 'GESTOS_CORTESIA_IA',  min: 6, salta: soloChat },
   { nom: 'FORMAS_IDENT_IA',     min: 5, salta: soloChat },

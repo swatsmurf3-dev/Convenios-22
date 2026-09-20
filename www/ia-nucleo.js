@@ -2362,7 +2362,8 @@ export function cifraPermitidaIA(etapa){
 // y el servidor la llaman los dos. Decidirlo en cada uno serian dos
 // copias de la regla y una que se queda atras.
 export function propuestaPermitidaIA(etapa){
-  return String(etapa) !== 'notificacion';
+  // v406: 'dialogo' tampoco: no pide ninguna cantidad, y el pago sugerido ES una cantidad pedida.
+  return String(etapa) !== 'notificacion' && String(etapa) !== 'dialogo';
 }
 
 // Contraejemplo etiquetado: marca la frontera por contraste, no solo por lista.
@@ -2860,6 +2861,311 @@ export function _sitInstr(v){ const e=ETAPAS_IA.find(x=>x.v===v); return e?e.ins
 // de verdad, y el selector enseña el que mide lo que se pidió.
 export const BANDA_MAX_CHAT_IA = 'detallado';
 
+// ═══════════════════════════════════════════════════════════════════
+// SABER QUÉ PASÓ — la cuarta situación (v406)
+// ═══════════════════════════════════════════════════════════════════
+//
+// QUÉ ES. Un mensaje cuya meta NO es cobrar hoy: es que el cliente cuente
+// qué pasó. Angel dictó tres versiones que le gustaron (apertura de
+// diálogo, enfoque en evitar acumulado, corta y directa) y ninguna cabía
+// en el motor de siempre: su [VOZ] prohíbe hablar de ti, su cierre
+// amarrado exige pedir la cantidad de HOY, el bloque de intercambio
+// prohíbe nombrar opciones sin oferta del PAX y la [CADENCIA] obliga a
+// un solo párrafo. Contradecirlo todo desde dentro de la visita habría
+// dado un prompt que se pelea consigo mismo.
+//
+// POR QUÉ ES UNA SITUACIÓN Y NO UN OBJETIVO. El chip de objetivo se
+// retiró en v312 porque no cambiaba ni un renglón del prompt, y
+// «Que responda» se retiró en v297 por la misma causa: su cierre no
+// pedía nada. La situación SÍ manda: trae su premisa, sus pools y su
+// cierre propio (PETICIONES_DIALOGO_IA), y por eso aquí el chip hace algo.
+//
+// QUÉ SE RELAJA, Y SOLO AQUÍ.
+//   · Puede hablar de sí mismo en primera persona (lo que busca, lo que
+//     le toca hacer como gestor). El guardrail deja pasar «mi trabajo
+//     es…» cuando llega situacion:'dialogo'; en cualquier otra situación
+//     sigue siendo un crítico.
+//   · Puede decir, EN GENERAL, que con lo que el cliente cuente verá qué
+//     opciones presentarle o brindarle para ajustarlo a su situación.
+//     Nunca nombra una (plan, descuento, liquidación, reestructura), ni
+//     con cifra ni con plazo, ni promete que exista: quien autoriza una
+//     salida sigue siendo el PAX. Las instrucciones describen el
+//     MOVIMIENTO y no traen la frase escrita: las frases viven en los
+//     ejemplos, que es donde el modelo las toma como muestra.
+//   · Puede hablar de evitar que el atraso siga acumulándose, dicho como
+//     razón para platicar y sin cifra. Es una palanca que ROTA entre
+//     nueve ángulos, no una frase fija.
+//
+// QUÉ NO ENTRA. La oferta del PAX, el pago sugerido y el chip
+// «Alternativa a ofrecer»: los tres piden cerrar con una cantidad y este
+// mensaje no pide ninguna. Para comunicar una oferta se usa Visita o
+// Notificación. Los días de atraso tampoco se dicen: el dato es el monto.
+//
+// INTERRUPTOR DE EMERGENCIA. DIALOGO_ACTIVO = false retira el chip y el
+// constructor deja de tomar esta rama: una línea y una compilación.
+export const DIALOGO_ACTIVO = true;
+
+export const INSTR_DIALOGO_IA = `Hoy el gestor le escribe a este cliente para ABRIR LA CONVERSACIÓN: en su reporte la cuenta aparece en atraso, pero NO sabe por qué ni qué se le ha complicado. No es un cobro de hoy ni un aviso de visita: es preguntar y escuchar.
+- El atraso se afirma como dato de su reporte —no se pregunta si ya pagó—, y la cifra, si viene, va en su propia frase.
+- Lo que se busca es que el cliente cuente qué pasó o cómo está su situación. Se pregunta con apertura: sin suponerle una causa, sin ponerle la respuesta en la boca y sin darle a elegir entre motivos.
+- NO pidas pago, cantidad, hora ni fecha, y no menciones visita: todo eso viene después de que responda.
+- Puedes decir que con lo que te cuente quieres ver qué opciones podrías presentarle o brindarle para ajustarlo a su situación actual. Es una intención en general: no nombres ninguna opción concreta (ni plan, ni descuento, ni liquidación, ni reestructura), no le pongas cifra ni plazo y no prometas que exista una ni que se la vayan a autorizar.
+- Puedes hablar de ti en primera persona para decir qué buscas con el mensaje o qué te toca hacer como gestor (entender su caso, escucharlo), con distinta redacción cada vez.
+- NO menciones contactar o visitar referencias, familiares, compañeros de trabajo o su empleo: el contrato no autoriza ni respalda gestionar el cobro con terceros ajenos al crédito.
+- Este mensaje no comunica ninguna oferta del PAX aunque el gestor haya capturado una: abre la conversación y nada más.
+- El cierre lo pone la petición del ENCARGO. No agregues otra petición además de ésa.`;
+
+// La presión llega hasta Media: una firmeza que apura no cabe en un mensaje
+// que pregunta. El árbitro recorta Alta a Media (presionMax).
+export const TONO_DIALOGO_IA = {
+  suave: 'Cálido y cercano: alguien que se sienta a platicar con calma y se lo demuestra en cómo pregunta, no diciéndoselo. Frases con su cola de deferencia y sin apuro en la voz.',
+  media: 'Amable y profesional: trato cordial y directo, con tono de plática y sin adorno. Preguntas y escuchas; no adviertes ni presionas.'
+};
+export function tonoDialogoIA(tonoObj){
+  const v = String((tonoObj && tonoObj.v) || '').replace(/^presion-/, '');
+  return TONO_DIALOGO_IA[v] || TONO_DIALOGO_IA.media;
+}
+
+// El perfil de pago de siempre empuja al abono («la salida alcanzable, el
+// abono que sí pueda hoy»), que es justo lo que este mensaje no pide. Aquí
+// solo dice CÓMO preguntar.
+export const PERFILES_DIALOGO_IA = {
+  buena:     'Cliente cumplido: este atraso es la excepción en él. Pregunta desde la confianza y sin sermón.',
+  regular:   'Cliente con altibajos: pregunta con naturalidad, como quien quiere entender y no como quien sospecha.',
+  batallozo: 'Cliente que batalla: escúchalo primero. Cero sermón y ninguna advertencia.'
+};
+
+// Sin comillas ni frases escritas: herramientas/frases-dictadas.mjs vigila
+// que ninguna instrucción dicte lo que el modelo va a copiar.
+export const VOZ_DIALOGO_IA = `[VOZ] Escribes como el gestor que quiere entender a esta persona antes de proponerle nada: cercano, tranquilo y profesional a la vez. No como un banco anónimo, no como un abogado y tampoco como un conocido de la calle.
+- LO ESTÁS BUSCANDO PARA ESCUCHARLO, NO PARA RECLAMARLE. Informas el dato y preguntas. Explicarle su situación, contarle semanas o días de atraso, o hacerle ver lo que se le junta es reclamar, y eso no va: del atraso solo dices el monto.
+- AQUÍ SÍ HABLAS DE TI, pero de lo que buscas y de lo que te toca hacer: entender su caso, oírlo de él antes que suponer, ver con él qué se puede presentar. Una sola frase de propósito por mensaje, con redacción distinta a la de otros días. No prometas que estás para servirle ni te ofrezcas de manera genérica: la disposición se nota en cómo preguntas.
+- LA PREGUNTA ES ABIERTA. Preguntas qué pasó o cómo está su situación, sin decirle tú qué le pasó, sin listarle motivos posibles y sin lamentar una dificultad que no te contó.
+- LA CORTESÍA SE DIRIGE A ÉL: el saludo que se toma su tiempo, el usted sostenido y la invitación a platicar con confianza. Sin disculparte por escribirle.
+- OPCIONES, SOLO EN GENERAL. Puedes decir que con lo que te cuente ves qué se le puede presentar o brindar para ajustarlo a su situación actual, con tus propias palabras cada vez. Nunca nombras cuál, ni con cifra, ni con plazo.
+- RITMO DESPAREJO. Frases de distinta medida y punto entre ellas. Si todas miden igual se nota la plantilla antes que las palabras.
+- USTED SIEMPRE, y el léxico del oficio: cubrir, abonar, registrar, ponerse al corriente, opciones, alternativas. Ni el corporativo hueco —efectuar el pago, proceder con, a la brevedad— ni el habla de la calle.
+- DE TU RUTA NO AFIRMES NADA: este mensaje no habla de visitas, de horarios ni de dónde andas.
+- UNA SOLA COSA PEDIDA: que te cuente. Nada de hora, cantidad ni comprobante.
+- CONCORDANCIA. El trato que te den los datos manda sobre TODO el mensaje: si es señorita, cada pronombre, adjetivo y participio que se refiera a ella va en femenino, y si es señor, en masculino. Si no te dan trato, escribe sin él y evita el género en vez de suponerlo.
+- GASTADAS DE TANTO SALIR, y no hay excepción: el historial crediticio, el buró y el financiamiento futuro como razón; prometerle que su cuenta va a quedar tranquila o sin nadie encima; comentarle el abono que ya hizo; suponerle una dificultad que no te contó; y emojis, ninguno.
+- PRUEBA FINAL: si al leerlo el cliente siente que le están cobrando en vez de que lo están escuchando, sobra algo. Si suena a centro de llamadas o a cuate, tampoco es tu voz.`;
+
+// Sustituye a CIERRE_AMARRADO_IA, que exige pedir la cantidad de hoy.
+export const CIERRE_DIALOGO_IA = `[LO QUE ABRE LA CONVERSACIÓN]
+- Lo único que le pides es que te cuente su situación. No pidas cantidad, hora, fecha ni comprobante, y no agendes nada: ni visita, ni día, ni llamada.
+- La petición es una invitación a contar, no un trámite: que responder le cueste una línea.
+- Pide la respuesta sin plazo y sin meter una urgencia que el mensaje no sostenga.
+- Después de la petición solo cabe una despedida cordial breve, y nunca un ofrecimiento genérico de servicio.`;
+
+// La única salvedad al bloque [SIN CONSECUENCIAS]: evitar que el atraso siga
+// acumulándose, dicho en positivo. Es el motivo de platicar, no una advertencia.
+export const DIALOGO_EXCEPCION_CONSEC_IA = `
+- Una sola salvedad: puedes decir, en positivo y en una frase, que la idea es buscar cómo evitar que el atraso siga acumulándose. Es el motivo de platicar y no una advertencia: sin cifra, sin decir por qué se acumula y sin ninguna consecuencia.`;
+
+// ── LOS POOLS ────────────────────────────────────────────────────────
+// Todos describen el MOVIMIENTO. Ninguno trae la frase entre comillas.
+export const APERTURAS_DIALOGO_IA = [
+  'Abre con el saludo por el momento del día que dice [HOY], con el trato y su nombre en esa misma frase, y una frase corta de gusto por saludarlo.',
+  'Abre con el saludo y su nombre en una frase corta, y de ahí a presentarte en la frase siguiente.',
+  'Abre con su nombre por delante y el saludo detrás, y la presentación en la frase que sigue.',
+  'Abre con un saludo de plática —de los que se usan al empezar a hablar con alguien— y su nombre en la misma frase.',
+  'Abre saludando por el momento del día y presentándote en esa misma frase, sin frase aparte de cortesía.',
+  'Abre con el saludo, su nombre y, pegado a esa frase, quién eres y de qué banco es el crédito.',
+  'Abre con el saludo y una pregunta breve de cómo ha estado, y después te presentas.',
+  'Abre con el saludo sostenido y su nombre, sin nada más en esa frase; la presentación va sola en la siguiente.',
+  'Abre con el saludo por el momento del día y di enseguida que hoy eres tú quien le escribe, con tu nombre.',
+  'Abre con el saludo de plática y su nombre, y deja el gusto de saludarlo para cerrar esa misma frase.'
+];
+
+export const FORMAS_IDENT_DIALOGO_IA = [
+  'las tres cosas —tu nombre, Controla Mx y el banco del crédito— en una sola frase corta, diciendo que hoy eres su gestor asignado',
+  'tu nombre y tu empresa en una frase; en la siguiente, de qué banco es el crédito y que hoy eres el gestor que le corresponde',
+  'tu nombre al abrir; a qué te dedicas —gestor de Controla Mx— y por cuenta de qué banco escribes, en la misma frase',
+  'una frase corta con tu nombre y Controla Mx; el banco entra pegado al dato de la cuenta, más adelante',
+  'di que hoy eres su gestor asignado para atender su cuenta, con tu nombre y tu empresa, y nombra al banco en esa misma frase',
+  'presentación en dos tiempos: tu nombre y tu empresa primero; el banco y tu papel de gestor asignado de hoy, en la frase del dato de su cuenta'
+];
+
+export const ESQUELETOS_DIALOGO_CORTOS_IA = [
+  'saludo con su nombre → identificación completa → el dato de su registro → lo que buscas entender, con la petición de que te cuente en la misma frase',
+  'saludo con su nombre e identificación en la MISMA frase → el dato de su registro → lo que buscas entender y qué podrías presentarle a partir de eso, con la petición incluida',
+  'saludo → identificación con tu papel de gestor asignado hoy → el dato de su registro → petición de que te cuente qué pasó, con lo que buscas dicho en la misma frase',
+  'saludo e identificación fundidos → el dato de su registro → tu propósito de escucharlo → pregunta de cierre'
+];
+
+export const ESQUELETOS_DIALOGO_IA = [
+  'saludo e identificación → el dato de su registro → lo que buscas entender de su situación → qué podrías presentarle a partir de eso → petición de que te platique',
+  'saludo → identificación con tu papel de hoy → lo que buscas entender → el dato de su registro en su propia frase → qué podrías presentarle según lo que cuente → pregunta de cierre',
+  'saludo con la identificación fundida → el dato de su registro → una pregunta abierta sobre qué se le ha complicado → lo que harías con esa información → invitación a platicar',
+  'saludo → identificación → el motivo por el que escribes, dicho en primera persona → el dato de su registro → lo que buscas presentarle → petición de cierre',
+  'saludo e identificación → el dato de su registro → petición abierta de que te cuente cómo va su caso → para qué lo quieres saber → cierre cordial breve'
+];
+
+export const ESQUELETOS_DIALOGO_LARGOS_IA = [
+  'saludo e identificación → el dato de su registro → lo que buscas entender de su situación → por qué prefieres oírlo de él antes que suponer → qué podrías presentarle a partir de lo que cuente → petición de que te platique → cierre cordial breve',
+  'saludo → identificación con tu papel de hoy → el dato de su registro → una pregunta abierta sobre qué pasó → lo que te toca hacer como gestor en esta conversación → qué opciones podrías presentarle para ajustarlas a su situación actual → petición de cierre',
+  'saludo e identificación fundidos → lo que buscas entender → el dato de su registro en su propia frase → lo que el número solo no te dice → que con su respuesta revisas qué se le puede presentar → invitación a platicar con confianza → cierre cordial breve',
+  'saludo → identificación → el dato de su registro → el motivo por el que escribes, en primera persona → cómo evitarías que el atraso siga acumulándose, dicho en positivo → qué opciones podrías presentarle → petición de que te cuente → despedida cordial'
+];
+
+// Cada una termina pidiendo que cuente. Si se añade un verbo aquí, tiene que
+// entrar también en vCierre (ia-guardrail.js) o el mensaje se pagará dos veces.
+export const PETICIONES_DIALOGO_IA = [
+  'Pídele que te platique con confianza cómo va su situación con la cuenta.',
+  'Pídele que te cuente qué fue lo que se le presentó con sus pagos.',
+  'Pregúntale qué inconveniente ha tenido para ponerse al corriente.',
+  'Pregúntale qué ha pasado con su cuenta, sin suponerle la causa.',
+  'Pídele que te haga saber cómo está su situación para poder revisar contigo qué se puede presentar.',
+  'Invítalo a contarte su caso con sus propias palabras, en una línea si quiere.',
+  'Pregúntale directamente qué pasó con su cuenta y dile que con esa respuesta ves qué sigue.',
+  'Pídele que te responda por este medio lo que quiera contarte de su situación.',
+  'Pregúntale cómo lo ve él: qué ha complicado que se ponga al corriente.',
+  'Pídele que te diga en qué punto está su caso desde su lado.'
+];
+
+export const CIERRES_ESTILO_DIALOGO_IA = [
+  'formula el cierre como una invitación directa a platicar, en una sola frase.',
+  'formula el cierre como una pregunta abierta sobre qué pasó.',
+  'formula el cierre pidiendo que te cuente, con la promesa de revisar juntos lo que salga de ahí sin adelantar nada.',
+  'formula el cierre como una sola pregunta corta, sin preámbulo.',
+  'formula el cierre pidiendo que te haga saber cómo está, seguido de una despedida cordial breve.',
+  'formula el cierre invitando a que te escriba con confianza y sin formalidades, en una frase.'
+];
+
+// CONTENIDO, no frase servida: cada uno es un eje distinto del mensaje.
+export const ANGULOS_DIALOGO_IA = [
+  'Apóyate sobre todo en entender su caso: lo que buscas es escucharlo antes de proponer nada.',
+  'Apóyate sobre todo en ver qué opciones podrían presentársele a partir de lo que cuente, dicho en general y sin nombrar ninguna.',
+  'Apóyate sobre todo en evitar que el atraso siga acumulándose, dicho como razón para platicar y no como advertencia.',
+  'Apóyate sobre todo en la sencillez de la petición: contarte cómo está le cuesta una línea.',
+  'Apóyate sobre todo en que prefieres oírlo de él antes que suponer algo por lo que dice tu reporte.',
+  'Apóyate sobre todo en ajustar lo que se pueda plantear a su situación actual, sin adelantar nada concreto.',
+  'Apóyate sobre todo en que lo que te sirve saber es lo que hay detrás del dato, más allá del número.',
+  'Apóyate sobre todo en ponerse al corriente como meta de los dos: entender qué pasó es el primer paso.',
+  'Apóyate sobre todo en el trato directo con la persona que le escribe hoy, sin intermediarios.'
+];
+
+// ── LOS EJEMPLOS ─────────────────────────────────────────────────────
+// Tres bandas, elegidas por el chip: corto (3-4 frases, 2 bloques), normal
+// (5-6, 3 bloques) y detallado (7-9, 3 bloques). Cada una trae [monto] en
+// la frase del dato y siempre como « de [monto]»: la versión SIN cifra se
+// deriva quitando « de [monto]», así que no hay dos pools que se
+// queden viejos por separado. herramientas/dialogo.mjs lo comprueba.
+//
+// «mi trabajo es» aparece en dos de los veintiocho a propósito: es del
+// registro que Angel pidió y el guardrail lo deja pasar SOLO aquí.
+// Ninguno nombra un plan, un descuento ni una cifra distinta del monto.
+export const EJEMPLOS_DIALOGO_IA = {
+  corto: [
+    `"Buenas tardes señor Rafael, le escribe Ubaldo de Controla Mx por parte de Banco Azteca, soy su gestor asignado el día de hoy.\n\nEn mi reporte tengo registrado un saldo en atraso de [monto]. Más allá del número, me gustaría saber qué se le presentó con la cuenta para ver qué opciones podemos plantearle y encontrar una solución juntos."`,
+    `"Buen día señorita Kenia Judith, mi nombre es Ubaldo y soy gestor de Controla Mx para los créditos de Banco Azteca.\n\nEn mi lista su cuenta aparece con un atraso de [monto]. Prefiero preguntarle a usted qué ocurrió antes que suponerlo, ¿me cuenta cómo va su situación?"`,
+    `"Señor Jorge Alberto, buenas tardes. Le habla Ubaldo, de Controla Mx, por la cuenta que tiene con Banco Azteca ([número de cliente]).\n\nMi registro marca un atraso de [monto]. Quisiera entender qué inconveniente ha tenido con sus pagos y, con eso, ver qué se le puede plantear según su situación actual."`,
+    `"Qué tal señorita Yesenia Marlen, buenas tardes. Soy Ubaldo, gestor de Controla Mx, y hoy me tocó atender su cuenta de Banco Azteca.\n\nEn mi reporte figura un atraso de [monto]. Cuénteme qué pasó con sus pagos, que con lo que me diga reviso qué opciones le puedo presentar."`,
+    `"Buenos días señor Rafael, le escribe Ubaldo de Controla Mx, cobranza de Banco Azteca, asignado hoy a su cuenta.\n\nTengo en lista un atraso de [monto], y lo que me interesa es conocer su caso: ¿qué fue lo que se le complicó? Con eso veo qué puedo presentarle para ajustarlo a su momento."`,
+    `"Buenas tardes señorita Kenia Judith, gusto en saludarle. Soy Ubaldo, gestor de Controla Mx por parte de Banco Azteca.\n\nSu cuenta figura en mi reporte con un saldo en atraso de [monto]. Me gustaría escuchar de usted qué pasó, para buscar juntos una alternativa que le funcione."`,
+    `"Buen día señorita Yesenia Marlen, le saluda Ubaldo de Controla Mx ([número de cliente]), asignado hoy para atender su cuenta de Banco Azteca.\n\nEn mi registro aparece un atraso de [monto]. Más que el dato me importa saber cómo está usted con este pendiente, ¿qué ha pasado?"`,
+    `"Señor Jorge Alberto, buenos días. Le escribe Ubaldo, de Controla Mx, gestor asignado hoy por su crédito con Banco Azteca.\n\nTraigo en lista un atraso de [monto]. Le escribo para entender qué le ha impedido ponerse al corriente y ver con usted qué opciones le podemos brindar."`,
+    `"Buen día señor Rafael, soy Ubaldo, de Controla Mx, y hoy le escribo como gestor asignado de su cuenta con Banco Azteca.\n\nLe informo que en mi reporte tiene un saldo en atraso de [monto]. ¿Me puede contar qué ocurrió con sus pagos? Me sirve saberlo para ver qué opciones le podemos presentar."`,
+    `"Señorita Kenia Judith, buenas tardes. Le escribe Ubaldo de Controla Mx, cobranza de Banco Azteca.\n\nSu cuenta aparece en mi reporte con un atraso de [monto]. Lo que busco es platicar con usted y entender qué pasó, para plantearle opciones que le funcionen."`
+  ],
+  normal: [
+    `"Buenas tardes señorita Yesenia Marlen, gusto en saludarle. Le habla Ubaldo de Controla Mx, soy su gestor asignado el día de hoy por su cuenta de Banco Azteca.\n\nTraigo en lista su cuenta con un saldo en atraso de [monto]. Le mando este mensaje porque me interesa saber qué se le ha estado complicando con la cuenta.\n\nPlatíqueme con confianza cómo anda su caso y vemos qué opciones podemos brindarle para ajustarlo a su situación actual."`,
+    `"Qué tal señor Rafael, buenas tardes. Le saluda Ubaldo de Controla Mx, asignado el día de hoy para la atención de su cuenta en Banco Azteca.\n\nLe escribo porque en mi reporte figura un saldo en atraso de [monto]. La idea es platicar con usted y saber qué inconveniente ha tenido con sus pagos, para buscar alternativas que se ajusten a su situación y evitar que la cuenta se le siga acumulando.\n\nHágame saber cómo está su caso y con gusto lo revisamos."`,
+    `"Buen día señor Jorge Alberto, le escribe Ubaldo, gestor de Controla Mx; el crédito es de Banco Azteca y hoy soy el gestor que le corresponde.\n\nMi reporte marca un atraso de [monto]. Antes de proponerle cualquier cosa prefiero oírlo de usted.\n\n¿Qué fue lo que pasó con sus pagos? Con lo que me cuente reviso qué le puedo presentar para que se ajuste a su situación."`,
+    `"Buenas tardes señorita Kenia Judith. Soy Ubaldo, de Controla Mx, y le escribo por su crédito con Banco Azteca ([número de cliente]).\n\nEn mi lista aparece un saldo en atraso de [monto]. Como gestor, mi trabajo es conocer su situación antes de plantear nada, así que quisiera saber cómo ha estado la cuenta de su lado y qué se le presentó.\n\nCuénteme con confianza, que a partir de eso vemos qué opciones le podemos brindar para ponerse al corriente."`,
+    `"Señorita Yesenia Marlen, buen día. Le escribe Ubaldo de Controla Mx, cobranza de Banco Azteca, y hoy soy el gestor que le corresponde.\n\nLe comento cómo lo tengo en mi reporte: un saldo en atraso de [monto]. Más allá de esa cifra, lo que quiero entender es qué pasó, porque el número solo no me lo dice.\n\nSi me lo platica, con gusto busco qué alternativas le puedo presentar a su medida."`,
+    `"Qué tal señor Rafael, buenas tardes, gusto en saludarle. Le habla Ubaldo, gestor de Controla Mx por parte de Banco Azteca.\n\nLe escribo porque su cuenta aparece en mi reporte con un saldo en atraso de [monto], y me gustaría conocer su caso. La intención es platicar con usted y ver qué facilidades se le pueden plantear según su situación actual.\n\nHágame saber qué se le complicó y con eso lo revisamos."`,
+    `"Buenos días señorita Kenia Judith, soy Ubaldo, de Controla Mx, gestor asignado hoy para su crédito con Banco Azteca.\n\nQuiero saber cómo va su situación con la cuenta. Aparece en mi reporte con un saldo en atraso de [monto], pero eso solo es un dato y lo importante es lo que hay detrás.\n\n¿Me platica qué ha pasado? A partir de lo que me diga reviso qué opciones le puedo brindar."`,
+    `"Señor Jorge Alberto, muy buenos días. Le escribe Ubaldo de Controla Mx, del área de cobranza de Banco Azteca.\n\nTengo registrado en mi reporte un atraso de [monto] en su cuenta. Me interesa entender qué pasó con sus pagos y, a partir de ahí, ver qué se le puede presentar para ajustarlo a su situación de este momento.\n\nPlatíqueme cómo lo ve usted, con confianza. Saludos cordiales."`,
+    `"Buenos días señor Jorge Alberto, soy Ubaldo, gestor de Controla Mx, y le escribo por su crédito con Banco Azteca.\n\nSegún mi reporte de hoy hay un saldo en atraso de [monto]. ¿Qué fue lo que pasó? Se lo pregunto porque para mí es más útil entender su situación que insistirle con el dato.\n\nSi me lo cuenta, reviso con usted qué alternativas podemos plantear a su medida. Quedo atento a lo que me diga."`,
+    `"Buenas tardes señorita Yesenia Marlen, le saluda Ubaldo de Controla Mx; soy el gestor asignado hoy por su cuenta de Banco Azteca ([número de cliente]).\n\nEn mi lista tengo un saldo en atraso de [monto]. Me gustaría saber cómo ha estado su situación y qué le ha impedido ponerse al corriente.\n\nCon esa información puedo ver qué opciones o facilidades le podemos brindar. Hágame saber con confianza y lo platicamos."`
+  ],
+  largo: [
+    `"Buenas tardes señor Rafael, gusto en saludarle. Le habla Ubaldo de Controla Mx, soy su gestor asignado el día de hoy por su cuenta de Banco Azteca ([número de cliente]).\n\nTraigo en lista su cuenta con un saldo en atraso de [monto]. Le mando este mensaje porque me interesa saber qué se le ha estado complicando o qué inconveniente se le presentó con los pagos. No lo pregunto por curiosidad: cada caso es distinto y no quiero plantearle nada que no le sirva.\n\nComo gestor, mi trabajo es conocer su situación para ver qué opciones podemos presentarle y ajustarlas a lo que está viviendo. Platíqueme con confianza cómo anda su caso y vemos qué podemos hacer juntos. Quedo atento a su mensaje."`,
+    `"Qué tal señorita Kenia Judith, buenas tardes. Le saluda Ubaldo de Controla Mx, asignado el día de hoy para la atención de su cuenta en Banco Azteca.\n\nLe escribo porque en mi reporte figura un saldo en atraso de [monto]. La intención de este mensaje es platicar con usted y saber qué inconveniente ha tenido con sus pagos. Prefiero preguntárselo directamente que suponer algo por lo que dice un sistema.\n\nCon lo que me cuente busco alternativas que se ajusten a su situación, y de paso evitar que la cuenta se le siga acumulando. Hágame saber cómo está su caso y con gusto revisamos qué opciones podemos manejar para apoyarle. Saludos cordiales."`,
+    `"Señor Jorge Alberto, buenas tardes. Le escribe Ubaldo de Controla Mx por parte de Banco Azteca, soy su gestor asignado el día de hoy.\n\nEn mi reporte tengo registrado un saldo en atraso de [monto]. Más allá del número, me gustaría saber qué problema se le presentó con la cuenta. La idea es entender su caso.\n\nUna vez que lo conozca, veo qué opciones o facilidades le podemos plantear y buscamos una solución juntos. ¿Me puede platicar cómo va su situación? Le agradezco su respuesta."`,
+    `"Buenas tardes señorita Yesenia Marlen. Le escribe Ubaldo, gestor de Controla Mx, y el crédito que le menciono es de Banco Azteca.\n\nMi reporte de hoy trae su cuenta con un saldo en atraso de [monto]. Lo que quiero es entender cómo está usted con esto. Cada situación tiene su historia y prefiero conocer la suya antes de sugerir un camino.\n\nSi me la cuenta, veo qué alternativas le puedo presentar para ajustarlas a su situación actual. ¿Qué ha pasado con sus pagos? Quedo atento a lo que me diga."`,
+    `"Qué tal señor Rafael, buenos días. Le habla Ubaldo de Controla Mx, cobranza de Banco Azteca, asignado hoy a su cuenta.\n\nEn mi lista aparece un saldo en atraso de [monto]. Le escribo para conocer su situación: qué ocurrió, cómo lo está viendo y qué se le ha dificultado. Lo pregunto porque la cifra sola no cuenta la historia.\n\nCon esa información puedo revisar qué opciones presentarle y así ajustarlas a su momento, sin que tenga que decidir nada ahora. Cuénteme con confianza cómo está su caso."`,
+    `"Señorita Kenia Judith, muy buenas tardes. Le saluda Ubaldo, de Controla Mx, por parte de Banco Azteca; hoy soy el gestor que le corresponde.\n\nRevisando mi reporte veo un saldo en atraso de [monto] en su cuenta. Me gustaría platicar con usted para saber qué pasó, sin darlo por hecho ni suponer nada. Puede que haya algo que yo no sepa y que cambie por completo la conversación.\n\nA partir de lo que me diga, veo qué opciones le podemos brindar para ajustarlas a su situación de ahora. ¿Cómo lo ve usted? Quedo atento a su mensaje."`,
+    `"Buenas tardes señor Jorge Alberto, le escribe Ubaldo de Controla Mx, gestor asignado el día de hoy para atender su cuenta de Banco Azteca ([número de cliente]).\n\nLe cuento cómo aparece en mi reporte: un saldo en atraso de [monto]. Mi interés es que me platique qué inconveniente tuvo, porque de eso depende lo que se le pueda ofrecer. Sin conocer su caso, cualquier propuesta sería a ciegas.\n\nPor eso le pido que me escriba con confianza cómo va todo por su lado. Con esa respuesta reviso qué opciones podemos presentarle y ajustarlas a su situación actual. Gracias de antemano por su tiempo."`,
+    `"Buenos días señorita Yesenia Marlen. Le escribe Ubaldo de Controla Mx por su crédito con Banco Azteca, del que hoy soy su gestor asignado.\n\nEn mi reporte aparece un saldo en atraso de [monto]. Quiero conocer su caso antes de proponerle cualquier cosa, porque solo así puedo plantear algo que sí le sirva. Prefiero escucharlo de usted que quedarme con lo que dice el sistema.\n\nPor eso le pido que me platique qué ha pasado. Con lo que me diga reviso qué opciones le podemos presentar, ajustadas a su situación de este momento. Quedo atento a su respuesta."`
+  ]
+};
+
+/**
+ * Un ejemplo de la banda pedida, ya listo para ir al prompt.
+ *
+ * @param {object} o
+ * @param {'corto'|'normal'|'largo'} o.banda
+ * @param {boolean} o.conCifra        false = se deriva la versión sin cifra
+ * @param {boolean} o.pideNumero      true solo si el mensaje DEBE llevar el
+ *        número de cuenta (primer contacto y hay cuenta): el ejemplo lo lleva
+ *        SIEMPRE, para que lo que se le dice y lo que se le enseña vayan
+ *        juntos. Si es false se quita de donde salga.
+ * @param {function} [azar]           por defecto Math.random
+ */
+export function elegirEjemploDialogoIA({ banda, conCifra = true, pideNumero = false, azar } = {}){
+  const rnd = azar || Math.random;
+  const pool = EJEMPLOS_DIALOGO_IA[banda] || EJEMPLOS_DIALOGO_IA.normal;
+  let t = pool[Math.floor(rnd() * pool.length)];
+  if(!conCifra) t = t.replace(/ de \[monto\]/g, '');
+  if(!pideNumero) t = t.replace(/\s*\(\[número de cliente\]\)/g, '');
+  // Filtrar el pool a los que ya traen el número dejaba dos por banda, y dos
+  // es una plantilla. Se INSERTA donde falta —pegado al banco, que es donde
+  // la [LEY] lo pide— y los veintiocho siguen disponibles.
+  else if(!t.includes('[número de cliente]')) t = t.replace('Banco Azteca', 'Banco Azteca ([número de cliente])');
+  return t;
+}
+
+/** Cómo se ve el mensaje en pantalla, por banda. Sustituye a [CADENCIA] de chat. */
+export function cadenciaDialogoIA(nivel){
+  const corto = nivel === 'corto', largo = nivel === 'largo';
+  const bloques = corto
+    ? 'DOS BLOQUES separados por una línea en blanco: el primero con el saludo y quién eres; el segundo con el dato y lo que buscas.'
+    : 'TRES BLOQUES separados por una línea en blanco: el primero con el saludo y quién eres; el segundo con el dato y lo que buscas entender; el tercero con la petición y el cierre.';
+  const frases = corto ? 'De tres a cuatro frases' : largo ? 'De siete a nueve frases' : 'De cinco a seis frases';
+  return `[CADENCIA] Cómo se ve esto en la pantalla del cliente:
+- ${bloques}
+- UN BLOQUE NO ES UNA ORACIÓN: dentro de cada bloque van una o varias frases con punto entre ellas. Un bloque cosido con comas y gerundios encadenados es una sola oración disfrazada.
+- ${frases} en total, y ninguna que encadene tres ideas seguidas.
+- Las partes del recorrido del ENCARGO son el ORDEN de las ideas: repártelas entre los bloques, sin numerarlas ni titularlas.
+- La firma y el teléfono al pie NO van. Esto le llega desde tu número.`;
+}
+
+/**
+ * La [LEY] de siempre, con DOS viñetas cambiadas y solo para esta situación.
+ * Se sustituyen por su arranque y no se reescribe la LEY entera: así la
+ * identificación, el número de cuenta, la cifra y la firma siguen siendo UNA
+ * sola fuente, la de construirSystemPromptV2IA.
+ */
+export function ajustarLeyDialogoIA(ley){
+  const IDENT = '- Y SE DICE ASÍ: en primera persona —soy X, le escribe X— y diciendo a qué te dedicas. Puedes decir que hoy eres su gestor asignado, con distinta redacción cada vez. Queda fuera poner esa cuenta bajo tu cargo o tu seguimiento, decir que tú la llevas, hablar de ti en tercera persona y presentarte como el atajo que evita al banco. El crédito es de Banco Azteca y el cliente le debe al banco, no a ti: tú cobras en la calle por Controla Mx. Es UNA cuenta, nunca las cuentas.';
+  const PAX = '- ESTE MENSAJE NO COMUNICA OFERTAS. No nombres descuentos, planes, liquidaciones, reestructuras ni porcentajes, ni con número ni sin él. Lo único que puedes decir es la intención en general: que con lo que el cliente te cuente quieres ver qué opciones podrías presentarle o brindarle para ajustarlo a su situación actual, sin nombrar ninguna y sin prometer que exista una. No es prudencia con los números: quien autoriza una salida es el PAX, no tú.';
+  // La LEY de siempre cierra con «el mensaje termina en lo que le pides». Aquí
+  // los ejemplos de Angel cierran con una despedida cordial de una frase, y
+  // entre lo que se le dice y lo que se le enseña el modelo copia lo segundo:
+  // se corrige la orden, no el ejemplo. La firma al pie sigue prohibida.
+  const FIRMA = '- NO firmes. Ni pie de empresa, ni cargo, ni teléfonos al final: esto es un WhatsApp que le llega desde tu número. Tras lo que le pides solo cabe una despedida cordial de una frase.';
+  // La [LEY] de la cifra explica POR QUÉ va el monto con «un mensaje de cobranza
+  // sin cantidad no le dice cuánto tiene que reunir»: es el argumento de pedir
+  // dinero, y aquí no se pide. Se conserva la orden (la cifra va) y se quita el
+  // porqué que contradice a [LA SITUACIÓN].
+  const CLAUSULA_REUNIR = ', y un mensaje de cobranza sin cantidad no le dice cuánto tiene que reunir.';
+  // Sin cifra, la [LEY] manda «ancla lo concreto en su día de pago»: aquí no hay
+  // nada que anclar en el día, el dato es que la cuenta aparece en atraso.
+  const ANCLA_DIA = ' Ancla lo concreto en su día de pago.';
+  return String(ley).split(CLAUSULA_REUNIR).join('.')
+    .split(ANCLA_DIA).join(' El único dato que das es que la cuenta aparece en atraso en tu reporte.')
+    .split('\n').map(l =>
+      l.startsWith('- Y SE DICE ASÍ:') ? IDENT
+    : l.startsWith('- SIN BLOQUE DEL PAX NO HAY SALIDA') ? PAX
+    : l.startsWith('- NO firmes.') ? FIRMA
+    : l
+  ).join('\n');
+}
+
+
 export const SITUACIONES_V2 = [
   // VISITA HOY — sin límites a propósito. Es la única situación donde el
   // gestor constató el atraso él mismo y va a estar en la puerta: cualquier
@@ -2922,7 +3228,20 @@ export const SITUACIONES_V2 = [
    // la lista de fórmulas prohibidas porque delatan plantilla — pero en un
    // documento formal son parte de la forma, y sus propios ejemplos las
    // usan. Sin esta excepción el prompt se contradecía a sí mismo.
-   formulasPermitidas:['Atentamente','Por medio del presente']}
+   formulasPermitidas:['Atentamente','Por medio del presente']},
+  // SABER QUÉ PASÓ (v406) — ver el bloque «SABER QUÉ PASÓ» más arriba.
+  // presionMax 'media': una firmeza que apura no cabe en un mensaje que
+  // pregunta. diasOk queda en true a propósito: `noAfirma` se deriva de
+  // diasOk === false, y esta situación SÍ afirma el atraso (lo lee de su
+  // reporte). Los días no se mandan al modelo: ver `sinDias` abajo.
+  // objetivosOff 'hoy': su cierre pide la cantidad de hoy y aquí no se pide.
+  ...(DIALOGO_ACTIVO ? [
+  {v:'dialogo', l:'🗣️ Saber qué pasó', instr:()=>INSTR_DIALOGO_IA, consec:'visita', diasOk:true, hora:false,
+   presionMax:'media', objetivosOff:['hoy'], extensionMax:BANDA_MAX_CHAT_IA,
+   // Los días de atraso ni siquiera se mandan al modelo: el dato de esta situación es el
+   // monto, y contar días o semanas es reclamar. Lo leen armar-prompt.mjs y ia-mensajes.js.
+   sinDias:true}
+  ] : [])
 ];
 
 export const ORDEN_PRESION_V2   = ['suave','media','alta'];
@@ -3776,7 +4095,9 @@ export function construirSystemPromptV2IA(ctx){
           montoPropuesto = 0 } = ctx;
   // Hay oferta cuando el gestor la CAPTURÓ, no cuando el interruptor de
   // cifras está encendido. Ver la nota en construirBloqueOfertaIA.
-  const hayOferta = !!String(oferta || '').trim();
+  // v406: «Saber qué pasó» no comunica la oferta del PAX (ver su bloque).
+  const esDialogo = !!(etapaObj && etapaObj.v === 'dialogo' && DIALOGO_ACTIVO);
+  const hayOferta = !esDialogo && !!String(oferta || '').trim();
 
   // ── LA CIFRA SE APAGA AQUÍ, NO EN EL LLAMADOR ─────────────────────
   // Las dos pantallas y el servidor arman este prompt por caminos
@@ -3919,7 +4240,7 @@ export function construirSystemPromptV2IA(ctx){
   // LA NOTIFICACIÓN QUEDA FUERA a propósito: un documento no saluda ni
   // se presenta, así que no tiene apertura que reordenarle, y su forma
   // es obligatoria por otro lado.
-  const esPrevio = hayTratoPrevio && !esDocumento;
+  const esPrevio = hayTratoPrevio && !esDocumento && !esDialogo;
   // v322: en chat manda instrChat; en documento, instr. Se resuelve aquí
   // una vez y todo lo de abajo —la cadencia, el selector de ejemplo y la
   // línea de LONGITUD— lee la misma variable.
@@ -3929,10 +4250,13 @@ export function construirSystemPromptV2IA(ctx){
   // El bloque de oferta se arma AQUÍ y no en quien llama: su redacción
   // depende de la extensión, del registro y de si la situación permite
   // afirmar el adeudo. Armado fuera, chocaba con los chips.
-  const bloqueOferta = construirBloqueOfertaIA(oferta,
+  const bloqueOferta = construirBloqueOfertaIA(esDialogo ? '' : oferta,
     { corto: esCorto, documento: esDocumento, noAfirma: !!etapaObj.noAfirma });
 
-  const poolEsq = esDocumento ? (esLargoEf ? ESQUELETOS_DOC_LARGOS_V2_IA
+  const poolEsq = esDialogo ? (esLargoEf ? ESQUELETOS_DIALOGO_LARGOS_IA
+                               : esCorto   ? ESQUELETOS_DIALOGO_CORTOS_IA
+                               :             ESQUELETOS_DIALOGO_IA)
+                : esDocumento ? (esLargoEf ? ESQUELETOS_DOC_LARGOS_V2_IA
                                : esCorto   ? ESQUELETOS_DOC_CORTOS_V2_IA
                                :             ESQUELETOS_DOC_V2_IA)
                 // v330: el recorrido manda sobre el orden de las ideas,
@@ -3989,22 +4313,24 @@ export function construirSystemPromptV2IA(ctx){
       })()
     : _esqLimpio;
   const _presionActual = String((tonoObj && tonoObj.v) || '').replace(/^presion-/, '') || null;
-  const angulo         = obtenerSemillaVariabilidadIA(etapaObj.v, _presionActual);
+  const angulo         = esDialogo ? estiloAleatorioIA(ANGULOS_DIALOGO_IA)
+                                   : obtenerSemillaVariabilidadIA(etapaObj.v, _presionActual);
   // Sin memoria detrás no se puede afirmar que ya se le escribió: sale
   // la bolsa base, que habla del punto en que está la CUENTA y no de
   // mensajes anteriores. Ver el comentario de APERTURAS_PREVIO_BASE.
-  const poolApertura = !esPrevio          ? APERTURAS_ESTILO_IA
+  const poolApertura = esDialogo          ? APERTURAS_DIALOGO_IA
+                     : !esPrevio          ? APERTURAS_ESTILO_IA
                      : primerContacto     ? APERTURAS_PREVIO_BASE
                      :                      APERTURAS_ESTILO_PREVIO;
   const estiloApertura = estiloAleatorioIA(poolApertura);
   // LA FORMA DE IDENTIFICARSE SE SORTEA COMO LA APERTURA (v356). En el
   // documento no: ahí el encabezado ES la identificación y su sitio es
   // fijo por ser documento.
-  const formaIdent = estiloAleatorioIA(FORMAS_IDENT_IA);
-  const estiloCierre   = estiloAleatorioIA(esDocumento ? CIERRES_ESTILO_DOC_IA : CIERRES_ESTILO_IA);
+  const formaIdent = estiloAleatorioIA(esDialogo ? FORMAS_IDENT_DIALOGO_IA : FORMAS_IDENT_IA);
+  const estiloCierre   = estiloAleatorioIA(esDocumento ? CIERRES_ESTILO_DOC_IA : esDialogo ? CIERRES_ESTILO_DIALOGO_IA : CIERRES_ESTILO_IA);
   // El documento no lo lleva: `perfilOff` de la notificación ya lo dice,
   // y el registro expositivo no cambia según cómo pague el cliente.
-  const _tablaPerfil = esCorto ? PERFILES_CORTOS_V2_IA : PERFILES_V2_IA;
+  const _tablaPerfil = esDialogo ? PERFILES_DIALOGO_IA : esCorto ? PERFILES_CORTOS_V2_IA : PERFILES_V2_IA;
   const perfilLinea    = (!esDocumento && perfilPago && _tablaPerfil[perfilPago]) ? _tablaPerfil[perfilPago] : '';
 
   // ── EXPLICAR NO ES PERSUADIR ──────────────────────────────────────
@@ -4139,6 +4465,8 @@ export function construirSystemPromptV2IA(ctx){
   let beneficios = _palancaEsInteres
     ? _beneficiosCrudos.filter(b => !_ID_INTERES.has(b.v))
     : _beneficiosCrudos;
+  // v406: las palancas y los beneficios empujan a pagar; este mensaje pregunta.
+  if(esDialogo){ palancas = []; beneficios = []; }
   const _beneficioEsInteres = beneficios.some(b => _ID_INTERES.has(b.v));
   // El argumento de apoyo cede si ya hay interés arriba. Cae a lista
   // vacía y no a otro argumento: sustituirlo por el siguiente del sorteo
@@ -4189,7 +4517,10 @@ export function construirSystemPromptV2IA(ctx){
                : esVisitaConCifra         ? poolEjemplosIA('visitaMonto', esLargoEf)
                : esSeguimientoConCifra    ? poolEjemplosIA('seguimientoMonto', esLargoEf)
                :                            poolEjemplosIA(etapaObj.v, esLargoEf);
-  let ejemplo = elegirEjemploPorLongitudIA(poolEj, extensionInstrEf);
+  let ejemplo = esDialogo
+    ? elegirEjemploDialogoIA({ banda: esCorto ? 'corto' : esLargoEf ? 'largo' : 'normal',
+                               conCifra: incluirMontoEf, pideNumero: primerContacto && !sinCuenta })
+    : elegirEjemploPorLongitudIA(poolEj, extensionInstrEf);
   // ── EL EJEMPLO CONTRADECÍA LA INSTRUCCIÓN SIN CUENTA ──────────────
   // Con un cliente sin número de cuenta el prompt dice "NO tienes su
   // número de cliente y NO debes inventarlo ni pedirlo entre paréntesis"
@@ -4209,6 +4540,7 @@ export function construirSystemPromptV2IA(ctx){
   // envoltorio —disculparse y ponerse a sus órdenes— eran dos de las
   // cinco órdenes que estaban venciendo al bloque de contexto.
   const bloqueVoz = esDocumento ? VOZ_DOCUMENTO_IA
+                  : esDialogo ? VOZ_DIALOGO_IA
                   : vozGestorIA({ corta: esCorto, previo: esPrevio, gastados: palancasGastadas });
 
   // ── EL NOMBRE, QUE ARRUINABA LA APERTURA ──────────────────────────
@@ -4430,9 +4762,10 @@ ${primerContacto
   // sobre el texto ya devuelto, no se le piden al modelo. Lo que queda
   // aquí NO es prohibición: es dónde va el número de cuenta, cómo se
   // nombra la cifra y qué firma lleva.
-  const LEY = `${identidad}
+  const _LEY_BASE = `${identidad}
 ${leyMonto}
 ${leyFirma}`;
+  const LEY = esDialogo ? ajustarLeyDialogoIA(_LEY_BASE) : _LEY_BASE;
 
   // ── ENCARGO ───────────────────────────────────────────────────────
   // Las costuras: los pools traen su propio arranque (ANGULOS_IA
@@ -4472,7 +4805,7 @@ ${leyFirma}`;
   // El pool queda parado detrás de BANDA_MAX_CHAT_IA, igual que la
   // palanca, el beneficio, el avance y la alternativa. Es la quinta y
   // última de la misma familia.
-  const anguloFrase = esCorto ? '' : String(angulo).replace(/^Apóyate sobre todo en\s*/i, '');
+  const anguloFrase = (esCorto && !esDialogo) ? '' : String(angulo).replace(/^Apóyate sobre todo en\s*/i, '');
   const cierreEstiloFrase = String(estiloCierre).replace(/^formula el cierre\s*/i, '');
   // ── LA PETICIÓN, SORTEADA ─────────────────────────────────────────
   // El pool decide CÓMO se pide, que es lo que se notaba calcado. En el
@@ -4559,11 +4892,11 @@ ${leyFirma}`;
     cifraFijada: hayPropuesta || hayOferta,
     esDocumento
   });
-  const bloqueIntercambio = _inter.txt;
+  const bloqueIntercambio = esDialogo ? '' : _inter.txt;
 
   const ENCARGO = [
     `[EL ENCARGO] Esto es lo que vas a escribir. Es UNA instrucción, no una lista: léela entera antes de teclear la primera palabra.`,
-    `Le escribes a la persona de [DATOS_CLIENTE].${quien} Tu tono es este: ${tonoObj.instr}${anguloFrase ? ' Y para persuadirlo te apoyas sobre todo en ' + anguloFrase : ''}`,
+    `Le escribes a la persona de [DATOS_CLIENTE].${quien} Tu tono es este: ${esDialogo ? tonoDialogoIA(tonoObj) : tonoObj.instr}${anguloFrase ? (esDialogo ? ' Y lo que pones por delante es ' : ' Y para persuadirlo te apoyas sobre todo en ') + anguloFrase : ''}`,
     `${recorrido} ${cierre}`,
     bloqueIntercambio,
     bloquePalancas,
@@ -4594,7 +4927,7 @@ ${leyFirma}`;
     // renglones es exactamente el mismo fallo que las otras tres: una
     // obligación más para el mismo espacio. Fuera del corto por la misma
     // razón y con la misma línea.
-    (solucionObj.instr && !hayOferta && !esCorto) ? `Alternativa que puedes ofrecer: ${solucionObj.instr}\n  ${ALTERNATIVAS_IA[Math.floor(Math.random()*ALTERNATIVAS_IA.length)]}` : '',
+    (!esDialogo && solucionObj.instr && !hayOferta && !esCorto) ? `Alternativa que puedes ofrecer: ${solucionObj.instr}\n  ${ALTERNATIVAS_IA[Math.floor(Math.random()*ALTERNATIVAS_IA.length)]}` : '',
     // EL AVANCE VUELVE AL CORTO (v316). Estaba excluido porque en dos o
     // tres renglones no cabía un dato de apoyo además del dinero. Al
     // quedarse toda la cobranza en banda corta, esa exclusión lo dejaba
@@ -4644,7 +4977,7 @@ ${materia}`
   // El documento tiene su propio formato: encabezado, y luego un hecho
   // por renglón sin línea en blanco entre ellos. Pedirle párrafos
   // separados contradice a VOZ_DOCUMENTO_IA y a sus tres ejemplos.
-  const CADENCIA = esDocumento
+  const CADENCIA = esDialogo ? cadenciaDialogoIA(nivel) : esDocumento
     ? `[CADENCIA] Cómo se ve el documento:
 - Un hecho por renglón, uno tras otro, sin línea en blanco entre ellos. La línea en blanco solo va después de "Presente." y antes de la despedida.
 - Tantos renglones de cuerpo como partes tenga el recorrido del ENCARGO, uno por cada una. Como referencia deben salirte ${cadenciaEnParrafosIA(extensionInstr, nivel).replace(/párrafos/g,'renglones de cuerpo')}; si te salen menos, es que fundiste hechos y hay que separarlos.
@@ -4741,6 +5074,8 @@ ${materia}`
     : '';
   const gastado = [bloqueNoRepetir, bloqueMisMensajes, aclaracionDoc, aclaracionChat, bloqueVariedad].filter(Boolean).join('\n\n');
   const bloqueAval = bloqueDestinatarioV2(relacion);
+  // v406: en «Saber qué pasó» nunca se advierte, y la única salvedad se dice aquí.
+  const bloqueConsecuenciasEf = esDialogo ? (SIN_CONSECUENCIAS_V2 + DIALOGO_EXCEPCION_CONSEC_IA) : bloqueConsecuencias;
   const vetoTerceros = vetoTercerosV2({ situacion: etapaObj, contexto: bloqueContexto, relacion });
 
   const _prompt = `[ROL] Eres gestor de cobranza de "Controla Mx" y cobras en la calle créditos de Banco Azteca. Escribes UN mensaje de WhatsApp en español, listo para enviar. No eres una IA ni te presentas como tal: eres el gestor.
@@ -4752,7 +5087,7 @@ ${bloqueVoz}
 
 ${bloqueHoyIA()}
 
-${bloqueConsecuencias}
+${bloqueConsecuenciasEf}
 
 [LA SITUACIÓN] ${etapaObj.instr}
 ${horaLimiteLinea ? horaLimiteLinea + '\n- La hora límite es para su RESPUESTA (pide que conteste antes de esa hora); no condiciones el pago ni inventes consecuencias ligadas a esa hora.' : ''}${bloqueOferta ? '\n\n'+bloqueOferta : ''}${bloqueContexto ? '\n\n'+bloqueContexto : ''}${bloqueAcuerdo ? '\n\n'+bloqueAcuerdo : ''}
@@ -4760,14 +5095,14 @@ ${horaLimiteLinea ? horaLimiteLinea + '\n- La hora límite es para su RESPUESTA 
 ${ENCARGO}
 
 ${CADENCIA}
-${esDocumento ? '' : '\n'+CIERRE_AMARRADO_IA+'\n'}${(!esDocumento && etapaObj.noAfirma) ? '\n'+PERSUASION_CONDICIONAL_IA+'\n' : ''}${MATERIA ? '\n'+MATERIA+'\n' : ''}
+${esDocumento ? '' : '\n'+(esDialogo ? CIERRE_DIALOGO_IA : CIERRE_AMARRADO_IA)+'\n'}${(!esDocumento && etapaObj.noAfirma) ? '\n'+PERSUASION_CONDICIONAL_IA+'\n' : ''}${MATERIA ? '\n'+MATERIA+'\n' : ''}
 [ASÍ SUENA] Un mensaje TERMINADO de otro cliente, resuelto en esta misma situación. Fíjate en la voz, en el ritmo y en el tipo de cierre. NO copies su arranque, su orden ni su longitud: el tuyo tiene que sonar a otra persona escribiendo el mismo día. Lo único entre corchetes son huecos de datos; el resto es prosa terminada, y así debe salir la tuya. El nombre y las cifras del ejemplo NO son de tu cliente.
 ${ejemplo}${gastado ? '\n\n'+gastado : ''}
 
 [SALIDA] Solo el texto final que leerá el cliente. Sin introducciones, sin notas, sin markdown, sin comillas envolviendo el texto.`;
 
   auditarInterpolacionIA('construirSystemPromptV2IA', _prompt, {
-    bloqueConsecuencias, bloqueAvance: (esCorto || !esDocumento) ? '' : bloqueAvance,
+    bloqueConsecuencias: bloqueConsecuenciasEf, bloqueAvance: (esCorto || !esDocumento) ? '' : bloqueAvance,
     bloqueNoRepetir, bloqueMisMensajes, bloqueVariedad, bloqueContexto, bloqueAcuerdo, bloqueOferta,
     palancas: palancas.map(p=>p.txt).join('\n'),
     beneficios: beneficios.map(b=>b.txt).join('\n'),
@@ -5982,6 +6317,8 @@ export const PETICIONES_DOC_IA = [
 
 /** Una petición al azar del pool que corresponda. */
 export function obtenerPeticionIA(soloRespuesta, esDocumento, hayOferta, etapa){
+  // v406: «Saber qué pasó» pide que cuente, no una cantidad: pool propio.
+  if(etapa === 'dialogo' && DIALOGO_ACTIVO) return PETICIONES_DIALOGO_IA[Math.floor(Math.random()*PETICIONES_DIALOGO_IA.length)];
   // 'visita' es la única etapa donde el gestor de verdad va a estar en la
   // puerta hoy: ahí sí puede prometer hora. Cualquier otra etapa que
   // llegue hasta aquí (seguimiento y las que se agreguen después) usa el
