@@ -392,7 +392,7 @@ export const ANGULOS_IA = [
   {todas:true, etapas:['visita','seguimiento'], txt:'Apóyate sobre todo en el trato directo: que sabe con quién está tratando y que no lo van a andar pasando de un lado a otro.'},
   {todas:true, etapas:['visita','seguimiento'], txt:'Apóyate sobre todo en el avance que ya lleva del plan, que es suyo y no conviene desperdiciar.'},
   {todas:true, etapas:['visita','seguimiento'], presionMax:'media', txt:'Apóyate sobre todo en quitarle el peso de encima: dejarlo resuelto es dejar de pensarlo cada semana.'},
-  {todas:true, etapas:['visita','seguimiento'], presionMax:'suave', txt:'Apóyate sobre todo en que tú te acomodas a él —horario, forma, cantidad— y no al revés.'},
+  {todas:true, etapas:['visita','seguimiento'], presionMax:'suave', txt:'Apóyate sobre todo en que te ajustas tú a él —horario, forma, cantidad— y no al revés.'},
 
   // VISITA HOY — hay un pendiente constatado y el gestor va a estar ahí.
   // Es la única que puede empujar a resolver hoy sin condicionales.
@@ -1147,7 +1147,13 @@ export function obtenerConsecuenciasIA(etapaValor, diasAtraso){
   // ordena lo contrario.
   const ADVIERTE = etapaValor==='ultima' || etapaValor==='notificacion' || etapaValor==='legal';
   if(!ADVIERTE){
-    return `[CONSECUENCIAS PERMITIDAS] Este mensaje NO advierte nada. No menciones intereses moratorios, buró de crédito, acciones legales, vencimiento anticipado, escalamiento a otra área ni ninguna otra consecuencia — tampoco de pasada, tampoco suavizadas, tampoco como \"cuidado\" o \"para que no le pase\". El peso del mensaje sale de lo que puedes hacer por él, no de lo que le puede ocurrir.\nSi el mensaje te está pidiendo una advertencia para sostenerse, está mal planteado: vuelve a la columna del [EL ENCARGO].`;
+    // v388: "mientras el expediente no pase a otra instancia, aquí
+    // todavía podemos resolverlo" NO usa ninguna de las palabras de
+    // arriba y dice exactamente lo mismo que "si no paga, escala" — la
+    // misma advertencia, con la gramática invertida para esquivar la
+    // lista. Se nombra la forma, no solo el contenido, porque es la
+    // forma la que se estaba colando.
+    return `[CONSECUENCIAS PERMITIDAS] Este mensaje NO advierte nada. No menciones intereses moratorios, buró de crédito, acciones legales, vencimiento anticipado, escalamiento a otra área ni ninguna otra consecuencia — tampoco de pasada, tampoco suavizadas, tampoco como \"cuidado\" o \"para que no le pase\", y tampoco invertida en oportunidad con una fecha límite detrás: ofrecer seguir ayudando SOLO MIENTRAS algo no ocurra dice exactamente lo mismo que advertir que va a ocurrir, nomás con la gramática al revés, y cuenta igual de prohibido aunque no aparezca ninguna de las palabras de arriba. El peso del mensaje sale de lo que puedes hacer por él, no de lo que le puede ocurrir si no responde.\nSi el mensaje te está pidiendo una advertencia para sostenerse, está mal planteado: vuelve a la columna del [EL ENCARGO].`;
   }
 
   if(etapaValor==='legal'){
@@ -1376,6 +1382,36 @@ export const CIERRES_ESTILO_IA = [
   // solo sabe salir seco le quita al último renglón justo lo que se le
   // acaba de poner. Siguen sin añadir un dato que reclamar: describen
   // cómo se formula lo que ya se pidió, no piden otra cosa.
+  'formula el cierre poniéndote tú del lado del cliente al preguntar: lo que pides es para poder ayudarle, y eso se nota en la frase sin que haga falta decirlo.',
+  'formula el cierre como pregunta corta precedida de media frase que le quite peso a contestar.',
+  'formula el cierre ofreciéndote tú a acomodarte a lo que él diga, y que la pregunta salga de ahí.',
+  'formula el cierre nombrando primero lo que tú haces de tu lado y terminando con lo que necesitas de él.'
+];
+
+// ── EL MISMO POOL SERVÍA AL CIERRE MÁS FIRME Y AL MÁS DELICADO (v388) ──
+// CIERRES_ESTILO_IA no se filtraba por situación: 'visita' —donde el
+// gestor SÍ va a tocar la puerta y sonar seco no rompe nada— y
+// 'seguimiento' —donde el propio [LA SITUACIÓN] prohíbe sonar a reclamo—
+// sorteaban del mismo sombrero. Le tocaban por igual "sin preámbulo ni
+// antesala", "sin suavizantes" y el mini-sí "sin fórmulas de cortesía", y
+// entonces el chip más cuidado del catálogo cerraba tan seco como el más
+// directo — verificado sobre los dos mensajes que señaló Angel el
+// 21-sep, ninguno de los dos con un solo estilo prohibido en 'seguimiento'
+// (no se puede saber cuál le tocó a cada uno sin guardar la semilla, pero
+// los dos leen exactamente como si les hubiera tocado uno de estos tres).
+//
+// También sale "DOS opciones concretas a elegir": bien para 'visita',
+// donde ofrecer dos horas es una cita real. En 'seguimiento' el gestor no
+// tiene agenda que ofrecer — construirlo igual empuja al modelo a
+// inventarse horarios ("a las 4 o a las 7") y cerrar dando la cita por
+// hecha, que es el segundo mensaje que Angel señaló.
+//
+// Quedan las seis que ya describían un registro cálido (v349) más "pregunta
+// abierta calibrada" y "apoyándote en el día de pago", que no piden nada
+// que 'seguimiento' no pueda pedir.
+export const CIERRES_ESTILO_SUAVE_IA = [
+  'formula el cierre como pregunta abierta calibrada.',
+  'formula el cierre apoyándote en su día de pago para situar lo que pides, si viene en los datos.',
   'formula el cierre poniéndote tú del lado del cliente al preguntar: lo que pides es para poder ayudarle, y eso se nota en la frase sin que haga falta decirlo.',
   'formula el cierre como pregunta corta precedida de media frase que le quite peso a contestar.',
   'formula el cierre ofreciéndote tú a acomodarte a lo que él diga, y que la pregunta salga de ahí.',
@@ -2720,7 +2756,7 @@ export const VOZ_GESTOR_IA = `[VOZ] Escribes como el gestor que va a tocarle la 
 - SI ÉL NO TE HA CONTADO NADA, NO LE SUPONGAS NADA. La comprensión hacia una dificultad que no te dijo vale para cualquiera, y por eso suena a plantilla. Si él sí te explicó algo, respóndele A ESO con sus palabras.
 - RITMO DESPAREJO. Frases de distinta medida y punto entre ellas. Si todas miden igual se nota la plantilla antes que las palabras, y una frase que explica y además pide y además argumenta deja de sonar a recado.
 - USTED SIEMPRE, y el léxico del oficio: cubrir, abonar, registrar, reducir, ponerse al corriente, dar salida. Ni el corporativo hueco —efectuar el pago, proceder con, a la brevedad— ni el habla de la calle.
-- DE TU RUTA SOLO SE AFIRMA HOY. Que hoy andas por su zona y te acomodas a la hora que le convenga entra como ofrecimiento de horario. Costumbre, frecuencia o un trato que venga de atrás, no: hay días que ni estás en la ciudad, el cliente lo puede desmentir, y una afirmación desmentida tumba el mensaje entero.
+- DE TU RUTA SOLO SE AFIRMA HOY. Que hoy andas por su zona y te ajustas tú a la hora que le convenga entra como ofrecimiento de horario. Costumbre, frecuencia o un trato que venga de atrás, no: hay días que ni estás en la ciudad, el cliente lo puede desmentir, y una afirmación desmentida tumba el mensaje entero.
 - UNA SOLA COSA PEDIDA, y que se pueda contestar. Apilar la cifra, la hora, el medio y la urgencia es un interrogatorio, y a un interrogatorio no se responde. Cerrar pidiéndole que confirme no cuenta como segunda petición.
 - DI A QUÉ VIENES. Le escribes por el pago que trae pendiente y ese motivo no se esconde detrás de un pretexto. Cuánto puedes afirmar sobre ese pago lo decide [LA SITUACIÓN]; dónde cae la identificación lo dice el ENCARGO. Obedece ésos y no supongas un orden fijo: suponerlo es lo que hace que cuarenta mensajes del día empiecen igual.
 ${VOZ_DISCULPA_IA}
@@ -3384,7 +3420,12 @@ export function resolverSituacionV2({ etapa, objetivo, presion, extension } = {}
 // SE DICE COMO PROHIBICIÓN, NO COMO SILENCIO. Un prompt que simplemente
 // omite el menú deja al modelo libre de traerse los moratorios de su
 // propio conocimiento del dominio, que es abundante.
-export const SIN_CONSECUENCIAS_V2 = '[SIN CONSECUENCIAS] Este mensaje no menciona ninguna consecuencia: ni intereses moratorios, ni buró de crédito, ni acciones legales, ni escalamiento del caso, ni advertencia de ningún tipo, ni de pasada ni como posibilidad. Su peso sale del trato y de lo que le pides. Si alguna instrucción de ETAPA te remite a una lista de consecuencias permitidas, ignórala: en este mensaje esa lista está vacía a propósito.';
+// v388: mismo hueco que en obtenerConsecuenciasIA, y éste es el bloque
+// que de verdad viaja en 'seguimiento' con presión suave o media —la
+// presión normal de Angel—, no aquél: "mientras el expediente no pase a
+// otra instancia, aquí todavía podemos resolverlo" no usa ninguna de las
+// palabras de abajo y dice lo mismo que advertir, solo que al revés.
+export const SIN_CONSECUENCIAS_V2 = '[SIN CONSECUENCIAS] Este mensaje no menciona ninguna consecuencia: ni intereses moratorios, ni buró de crédito, ni acciones legales, ni escalamiento del caso, ni advertencia de ningún tipo, ni de pasada ni como posibilidad, y tampoco invertida en oportunidad con una fecha límite detrás: ofrecer seguir ayudando SOLO MIENTRAS algo no ocurra dice exactamente lo mismo que advertir que va a ocurrir, nomás con la gramática al revés, y cuenta igual de prohibido aunque no aparezca ninguna de las palabras de arriba. Su peso sale del trato y de lo que le pides. Si alguna instrucción de ETAPA te remite a una lista de consecuencias permitidas, ignórala: en este mensaje esa lista está vacía a propósito.';
 
 // OBJETIVO: qué cuenta como éxito de ESTE mensaje. Reemplaza al selector de producto — la
 // salida concreta la eligen el modelo y el perfil (o PAX cuando aplique), no un chip.
@@ -4327,7 +4368,7 @@ export function construirSystemPromptV2IA(ctx){
   // documento no: ahí el encabezado ES la identificación y su sitio es
   // fijo por ser documento.
   const formaIdent = estiloAleatorioIA(esDialogo ? FORMAS_IDENT_DIALOGO_IA : FORMAS_IDENT_IA);
-  const estiloCierre   = estiloAleatorioIA(esDocumento ? CIERRES_ESTILO_DOC_IA : esDialogo ? CIERRES_ESTILO_DIALOGO_IA : CIERRES_ESTILO_IA);
+  const estiloCierre   = estiloAleatorioIA(esDocumento ? CIERRES_ESTILO_DOC_IA : esDialogo ? CIERRES_ESTILO_DIALOGO_IA : etapaObj.noAfirma ? CIERRES_ESTILO_SUAVE_IA : CIERRES_ESTILO_IA);
   // El documento no lo lleva: `perfilOff` de la notificación ya lo dice,
   // y el registro expositivo no cambia según cómo pague el cliente.
   const _tablaPerfil = esDialogo ? PERFILES_DIALOGO_IA : esCorto ? PERFILES_CORTOS_V2_IA : PERFILES_V2_IA;
@@ -5095,7 +5136,7 @@ ${horaLimiteLinea ? horaLimiteLinea + '\n- La hora límite es para su RESPUESTA 
 ${ENCARGO}
 
 ${CADENCIA}
-${esDocumento ? '' : '\n'+(esDialogo ? CIERRE_DIALOGO_IA : CIERRE_AMARRADO_IA)+'\n'}${(!esDocumento && etapaObj.noAfirma) ? '\n'+PERSUASION_CONDICIONAL_IA+'\n' : ''}${MATERIA ? '\n'+MATERIA+'\n' : ''}
+${esDocumento ? '' : '\n'+(esDialogo ? CIERRE_DIALOGO_IA : (etapaObj.noAfirma ? CIERRE_AMARRADO_SUAVE_IA : CIERRE_AMARRADO_IA))+'\n'}${(!esDocumento && etapaObj.noAfirma) ? '\n'+PERSUASION_CONDICIONAL_IA+'\n' : ''}${MATERIA ? '\n'+MATERIA+'\n' : ''}
 [ASÍ SUENA] Un mensaje TERMINADO de otro cliente, resuelto en esta misma situación. Fíjate en la voz, en el ritmo y en el tipo de cierre. NO copies su arranque, su orden ni su longitud: el tuyo tiene que sonar a otra persona escribiendo el mismo día. Lo único entre corchetes son huecos de datos; el resto es prosa terminada, y así debe salir la tuya. El nombre y las cifras del ejemplo NO son de tu cliente.
 ${ejemplo}${gastado ? '\n\n'+gastado : ''}
 
@@ -5834,6 +5875,28 @@ export const CIERRE_AMARRADO_IA = `[LO QUE DESAMARRA EL MENSAJE]
 - El cierre pide MOVIMIENTO, no el total: la cantidad que sí pueda hoy.
 - No expliques plazos ni cuentes horas. Nada de "tiene hasta".`;
 
+// ── LA MISMA AMARRA, SIN PROHIBIR SONAR AMABLE (v388) ────────────────
+// CIERRE_AMARRADO_IA se inyectaba entero también en 'seguimiento', y su
+// segunda línea ordena "nada de plazos vagos EN TODO EL MENSAJE... suenan
+// amables y deshacen el compromiso" — una prohibición general de sonar
+// cordial, en el mismo prompt donde [LA SITUACIÓN] pide "sonar a que se
+// le está dando seguimiento u ofreciendo apoyo, NUNCA a una acusación",
+// dos bloques abajo se agrega PERSUASION_CONDICIONAL_IA pidiendo lo
+// mismo. Tres órdenes en el mismo prompt, dos pidiendo cordialidad y una
+// prohibiéndola, y ganaba la única de las tres escrita como lista de
+// prohibiciones — el registro que más pesa en todo este archivo.
+//
+// Esta versión pide lo mismo de fondo —hoy, no mañana, nada vago— y
+// quita solo la prohibición de sonar amable. Angel no pidió bajarle a la
+// urgencia del día: pidió que dejara de sonar a reclamo.
+export const CIERRE_AMARRADO_SUAVE_IA = `[LO QUE DESAMARRA EL MENSAJE]
+- El momento sigue siendo HOY: lo que ofreces —pasar por el abono, o platicar opciones— es para hoy, no "cuando pueda" ni "en estos días". Eso no se negocia.
+- Pero aquí no hay nada que exigir todavía, porque no consta el impago: el cierre es una OFERTA, no una orden. Que sepa que hoy puedes pasar o platicar con él, sin obligarlo a contestarte con una hora fija ni con un comprobante.
+- Ofrecer que pases es distinto de exigirle que te fije cuándo: lo primero es tuyo —tú tienes el tiempo hoy—, lo segundo sería suyo, y aquí no se le pide.
+- No inventes horarios ni des a elegir entre horas concretas (nunca "a las 4 o a las 7"): si llega a hacer falta una hora, la pone él cuando responda — tú no la propones de antemano.
+- Para dejarle la puerta abierta usa "si le parece", "si gusta puedo…" o algo por el estilo. NUNCA "si le acomoda" / "lo que le acomode": esa palabra no se usa por acá.
+- No expliques plazos ni cuentes horas. Nada de "tiene hasta".`;
+
 // ── PERSUADIR SIN AFIRMAR ───────────────────────────────────────────
 // Vale para 'seguimiento', que es la situación más usada y la que tiene
 // prohibido afirmar el impago. La persuasión no se pierde: se muda a la
@@ -6288,16 +6351,34 @@ export const PETICIONES_SOLO_ABONO_IA = [
 ];
 
 // Cuando la situación no permite exigir el pago —porque no consta el
-// impago— la petición va sobre la RESPUESTA, no sobre el dinero. Siguen
-// siendo de hoy: lo que se relaja es qué se exige, nunca cuándo.
+// impago— el cierre no exige nada: OFRECE. Angel lo pidió así el 21-sep:
+// "como el día de hoy me tocó en esta zona, puedo pasar por un abono o
+// brindarle información y ver alternativas" — la idea, no la frase fija.
+// Encaja con lo que [LA SITUACIÓN] de 'seguimiento' ya permitía y nadie
+// usaba: "se ofrece pasar, nunca se anuncia que se va a pasar".
+//
+// v388→v389: primero se probó puro "pídele que confirme sí/no" —Angel lo
+// señaló igual de directo, porque sigue siendo una exigencia aunque sea
+// pequeña. Una OFERTA no obliga a responder de una forma concreta, y por
+// eso se siente distinto aunque el contenido sea parecido.
+//
+// LO QUE NO CAMBIA: sigue sin comprometer una hora fija (eso quedó en
+// CIERRE_AMARRADO_SUAVE_IA, que prohíbe inventar horarios) y sigue sin
+// pedir comprobante como condición. La oferta es de HOY, no de "cuando
+// pueda" — eso lo pone el bloque de arriba, no cada entrada.
 export const PETICIONES_RESPUESTA_IA = [
-  'Pide solamente que te conteste si ya lo hizo o todav\u00eda no. Una palabra te basta.',
-  'Pide que te lo confirme hoy en una l\u00ednea.',
-  'Pide el comprobante si ya pag\u00f3, y una hora para pasar si no.',
-  'Pide que te diga en cu\u00e1l de los dos casos est\u00e1, sin pedirle nada m\u00e1s.',
-  'Pide que te aclare hoy si el pago ya qued\u00f3; si no, que te diga cu\u00e1ndo lo ves.',
-  'Pide que te conteste aunque sea con un no, para no volver a molestarlo por lo mismo.',
-  'Pide que te confirme el movimiento hoy, y si no est\u00e1 hecho, a qu\u00e9 hora lo encuentras.'
+  'Ofrécele que, ya que hoy andas por su zona, puedes pasar por su abono si le sirve, o platicar qué opciones hay si algo se le complicó — que decida él y te avise.',
+  'Dile que hoy puedes pasarle a recibir el abono o a explicarle alternativas, lo que le parezca mejor; que te haga saber cuál.',
+  'Ofrécele tu tiempo de hoy para lo que necesite —un abono, dudas de su cuenta, ver opciones— y pídele que te diga si le sirve.',
+  'Cuéntale que, si hoy le conviene, puedes pasar a recibirle el pago o a platicar su situación; que te avise qué prefiere.',
+  'Preséntate como quien hoy anda cerca y puede ayudarle con lo que haga falta —abono, información, opciones—; ciérralo preguntándole si le parece bien.',
+  'Ofrécele pasar hoy mismo, sea para el abono o para revisar juntos qué se puede hacer si algo se atravesó; y pregúntale si le queda bien.',
+  'Dile que con gusto pasas hoy, a cobrar o a platicar opciones según lo que necesite; que te lo haga saber.',
+  'Ofrécele que hoy tienes tiempo para pasar por su abono o para explicarle qué alternativas hay, y cierra preguntándole cuál prefiere.',
+  'Dile que si hoy le funciona, te tiene disponible para el abono o para resolverle dudas de su cuenta; que decida y te lo diga.',
+  'Ofrécele acompañarlo hoy con lo que necesite de su cuenta —abono, dudas, opciones—; que sea él quien elija.',
+  'Hazle saber que, si hoy es buen momento, puedes pasar por el abono o platicar alternativas; sin presionarlo a que elija de inmediato.',
+  'Cuéntale que hoy sí tienes tiempo para verlo, ya sea por el abono o para explicarle qué opciones hay; que te diga si le sirve.'
 ];
 
 // EL DOCUMENTO TENÍA PROHIBIDO PEDIR CANTIDAD. Su cierre era una línea
@@ -6320,9 +6401,10 @@ export function obtenerPeticionIA(soloRespuesta, esDocumento, hayOferta, etapa){
   // v406: «Saber qué pasó» pide que cuente, no una cantidad: pool propio.
   if(etapa === 'dialogo' && DIALOGO_ACTIVO) return PETICIONES_DIALOGO_IA[Math.floor(Math.random()*PETICIONES_DIALOGO_IA.length)];
   // 'visita' es la única etapa donde el gestor de verdad va a estar en la
-  // puerta hoy: ahí sí puede prometer hora. Cualquier otra etapa que
-  // llegue hasta aquí (seguimiento y las que se agreguen después) usa el
-  // pool que solo pregunta por el abono, sin comprometer presencia.
+  // puerta hoy: ahí sí puede prometer hora y cerrar fijándola. 'seguimiento'
+  // también puede OFRECER pasar (PETICIONES_RESPUESTA_IA ya lo hace desde
+  // v389), pero como oferta condicionada, nunca como cita puesta por él —
+  // la hora, si hace falta, la propone el cliente al contestar.
   const pool = esDocumento ? PETICIONES_DOC_IA
              : soloRespuesta ? PETICIONES_RESPUESTA_IA
              : etapa === 'visita' ? PETICIONES_IA
