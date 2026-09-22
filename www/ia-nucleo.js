@@ -3115,7 +3115,7 @@ export const EJEMPLOS_DIALOGO_IA = {
     `"Buenos días señorita Kenia Judith, soy Ubaldo, de Controla Mx, gestor asignado hoy para su crédito con Banco Azteca.\n\nQuiero saber cómo va su situación con la cuenta. Aparece en mi reporte con un saldo en atraso de [monto], pero eso solo es un dato y lo importante es lo que hay detrás.\n\n¿Me platica qué ha pasado? A partir de lo que me diga reviso qué opciones le puedo brindar."`,
     `"Señor Jorge Alberto, muy buenos días. Le escribe Ubaldo de Controla Mx, del área de cobranza de Banco Azteca.\n\nTengo registrado en mi reporte un atraso de [monto] en su cuenta. Me interesa entender qué pasó con sus pagos y, a partir de ahí, ver qué se le puede presentar para ajustarlo a su situación de este momento.\n\nPlatíqueme cómo lo ve usted, con confianza. Saludos cordiales."`,
     `"Buenos días señor Jorge Alberto, soy Ubaldo, gestor de Controla Mx, y le escribo por su crédito con Banco Azteca.\n\nSegún mi reporte de hoy hay un saldo en atraso de [monto]. ¿Qué fue lo que pasó? Se lo pregunto porque para mí es más útil entender su situación que insistirle con el dato.\n\nSi me lo cuenta, reviso con usted qué alternativas podemos plantear a su medida. Quedo atento a lo que me diga."`,
-    `"Buenas tardes señorita Yesenia Marlen, le saluda Ubaldo de Controla Mx; soy el gestor asignado hoy por su cuenta de Banco Azteca ([número de cliente]).\n\nEn mi lista tengo un saldo en atraso de [monto]. Me gustaría saber cómo ha estado su situación y qué le ha impedido ponerse al corriente.\n\nCon esa información puedo ver qué opciones o facilidades le podemos brindar. Hágame saber con confianza y lo platicamos."`
+    `"Buenas tardes señorita Yesenia Marlen, le saluda Ubaldo de Controla Mx; soy su gestor asignado hoy por su cuenta de Banco Azteca ([número de cliente]).\n\nEn mi lista tengo un saldo en atraso de [monto]. Me gustaría saber cómo ha estado su situación y qué le ha impedido ponerse al corriente.\n\nCon esa información puedo ver qué opciones o facilidades le podemos brindar. Hágame saber con confianza y lo platicamos."`
   ],
   largo: [
     `"Buenas tardes señor Rafael, gusto en saludarle. Le habla Ubaldo de Controla Mx, soy su gestor asignado el día de hoy por su cuenta de Banco Azteca ([número de cliente]).\n\nTraigo en lista su cuenta con un saldo en atraso de [monto]. Le mando este mensaje porque me interesa saber qué se le ha estado complicando o qué inconveniente se le presentó con los pagos. No lo pregunto por curiosidad: cada caso es distinto y no quiero plantearle nada que no le sirva.\n\nComo gestor, mi trabajo es conocer su situación para ver qué opciones podemos presentarle y ajustarlas a lo que está viviendo. Platíqueme con confianza cómo anda su caso y vemos qué podemos hacer juntos. Quedo atento a su mensaje."`,
@@ -3895,7 +3895,7 @@ export function construirPromptRecadoRefIA(ctx){
   // falta abrir una ranura nueva en la firma y arriesgarse a que uno de
   // los tres se quede sin llenarla. Aquí no es firma: es a dónde llamar.
   const telContacto = String((ctx && ctx.telContacto) || firmaTelLinea || '').trim();
-  const quien = nombreGestor ? `"${nombreGestor}"` : 'el gestor asignado';
+  const quien = nombreGestor ? `"${nombreGestor}", ` : '';
   // ── AHORA A VECES SÍ SE SABE A QUIÉN SE LE ESCRIBE (v325) ─────────
   // La ficha captura nombre y teléfono de la referencia, así que el
   // "no sabes su nombre" dejó de ser cierto SIEMPRE — pero sigue
@@ -4005,7 +4005,7 @@ export function construirPromptRecadoRefIA(ctx){
 `[LO QUE EL GESTOR ANOTÓ DEL CASO] Está aquí para que entiendas por qué pides este favor, y para nada más. NO cambia este mensaje: no lo menciones, no lo parafrasees y no dejes que se asome ni de refilón. Si ahí se habla de pagos, de cuentas, de visitas, de atrasos o de que alguien no contesta, nada de eso puede aparecer en lo que escribes — quien recibe esto no debe nada y no tiene por qué enterarse de nada.
 ${String(bloqueContexto).slice(_iCont)}`;
 
-  return `[ROL] Eres ${quien}, gestor de "Controla Mx" para Banco Azteca. Escribes UN mensaje de WhatsApp en español, listo para enviar. No eres una IA ni te presentas como tal.
+  return `[ROL] Eres ${quien}gestor de "Controla Mx" para Banco Azteca. Escribes UN mensaje de WhatsApp en español, listo para enviar. No eres una IA ni te presentas como tal.
 
 [LEY] Nada de lo que sigue levanta una sola de estas. Si algo posterior las contradice, mandan éstas.
 ${BLOQUE_REFERENCIA_V2}
