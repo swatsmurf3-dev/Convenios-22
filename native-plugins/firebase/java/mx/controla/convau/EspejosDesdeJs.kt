@@ -27,6 +27,34 @@ object EspejosDesdeJs {
             // "ejemplo" -> Espejos.comparar(nombre, "Título en Permisos", deJs, confirmar = false) {
             //     MiCalculo.armar(entrada)
             // }
+
+            // Los dos avisos locales del día (AvisosContrato.kt). JS manda
+            // {cual, ahoraMs} desde programarResumenManana y
+            // programarRecordatorioNoche.
+            //
+            // UN CONTADOR POR AVISO, no uno para los dos: renderHoy llama
+            // a los dos seguidos, y Espejos descarta una comparación que
+            // ya tiene otra más nueva detrás en el mismo contador. Con uno
+            // solo, el de la noche dejaría sin medir al de la mañana (y
+            // sin confirmar sus diferencias).
+            //
+            // confirmar = true aunque el reloj venga de JS: la cartera
+            // nativa sí puede llegar tarde tras un cobro.
+            "avisos" -> {
+                val cual = entrada.optString("cual", "")
+                val ahoraMs = entrada.optLong("ahoraMs", 0L)
+                val clave = "avisos." + cual
+                val titulo = if (cual == "noche") "Avisos del día · 20:00" else "Avisos del día · 8:00"
+                if (!AvisosContrato.comparable(cual, ahoraMs)) {
+                    Espejos.sinComparar(nombre, "Avisos del día")
+                } else if (!AvisosContrato.ACTIVO) {
+                    Espejos.de(clave, titulo).activo = false
+                } else {
+                    Espejos.comparar(clave, titulo, deJs, confirmar = true) {
+                        AvisosContrato.armar(FirebaseNativeBridge.clientesCrudosParaEspejo() ?: return@comparar null, cual, ahoraMs)
+                    }
+                }
+            }
             else -> {
                 Traza.anota("EspejosDesdeJs", "espejo desconocido: $nombre")
                 Espejos.sinComparar(nombre, nombre)

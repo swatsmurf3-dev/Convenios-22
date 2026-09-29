@@ -514,6 +514,38 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
     window.avisoActivo = (clave) => localStorage.getItem('aviso:' + clave) === '1';
 
     window.programarResumenManana = async function (pendientesManana, vencidosTotal) {
+      // ── Espejo nativo de este aviso (v417) ─────────────────────────
+      // Kotlin (AvisosContrato.kt) vuelve a contar estos dos números
+      // desde SU cartera, arma la hora y el texto de este aviso y los
+      // compara con los de aquí SIN USARLOS (Ajustes → Permisos, «Avisos
+      // del día»). Es lo que prepara el paso de los avisos a WorkManager.
+      //
+      // Va antes de todo y aunque el aviso esté apagado o sin permiso: lo
+      // que se compara es el cálculo, no el estado del teléfono. Repite a
+      // propósito las cuentas de abajo, sin tocarlas;
+      // herramientas/espejo-avisos.mjs comprueba que dan lo mismo que lo
+      // que de verdad se programa, y que sin este bloque la conducta es
+      // idéntica. Sin await y en su propio try: nunca retrasa ni tumba el
+      // aviso. El reloj viaja en ahoraMs para que Kotlin cuente el mismo día.
+      try {
+        if (window._espejoNativo) {
+          const ahoraE = new Date();
+          const proximaE = new Date(ahoraE);
+          proximaE.setHours(8, 0, 0, 0);
+          if (proximaE <= ahoraE) proximaE.setDate(proximaE.getDate() + 1);
+          const partesE = [];
+          if (pendientesManana > 0) partesE.push(`${pendientesManana} cobro${pendientesManana === 1 ? '' : 's'} programado${pendientesManana === 1 ? '' : 's'}`);
+          if (vencidosTotal > 0) partesE.push(`${vencidosTotal} vencido${vencidosTotal === 1 ? '' : 's'} en cartera`);
+          window._espejoNativo('avisos', { cual: 'manana', ahoraMs: ahoraE.getTime() }, {
+            pendientesManana, vencidosTotal,
+            hora: proximaE.getDate() + '/' + (proximaE.getMonth() + 1) + '/' + proximaE.getFullYear() + ' ' +
+                  proximaE.getHours() + ':' + String(proximaE.getMinutes()).padStart(2, '0'),
+            horaMs: proximaE.getTime(),
+            body: partesE.length ? `Mañana: ${partesE.join(' · ')}.` : 'Mañana no tienes cobros programados.',
+          });
+        }
+      } catch (e) { window._traza && window._traza('avisos/espejo', e); }
+      // ── fin del espejo ──
       try {
         await LocalNotifications.cancel({ notifications: [{ id: 9001 }] });
         if (!window.avisoActivo('manana')) return;
@@ -534,6 +566,26 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
     // registrado como visitado al final del día. A las 8pm — dentro del
     // horario permitido de contacto (8:00–21:00), nunca fuera de él.
     window.programarRecordatorioNoche = async function (pendientesHoy) {
+      // ── Espejo nativo de este aviso (v417) ─────────────────────────
+      // El mismo que el de la mañana (ver arriba). `seProgramaria` es lo
+      // que decide este aviso además del interruptor y del permiso: que
+      // haya pendientes y que todavía no sean las 20:00.
+      try {
+        if (window._espejoNativo) {
+          const ahoraE = new Date();
+          const hoyA20E = new Date(ahoraE);
+          hoyA20E.setHours(20, 0, 0, 0);
+          window._espejoNativo('avisos', { cual: 'noche', ahoraMs: ahoraE.getTime() }, {
+            pendientesHoy,
+            seProgramaria: pendientesHoy > 0 && hoyA20E > ahoraE,
+            hora: hoyA20E.getDate() + '/' + (hoyA20E.getMonth() + 1) + '/' + hoyA20E.getFullYear() + ' ' +
+                  hoyA20E.getHours() + ':' + String(hoyA20E.getMinutes()).padStart(2, '0'),
+            horaMs: hoyA20E.getTime(),
+            body: `Aún tienes ${pendientesHoy} cliente${pendientesHoy === 1 ? '' : 's'} de hoy sin marcar como visitado.`,
+          });
+        }
+      } catch (e) { window._traza && window._traza('avisos/espejo', e); }
+      // ── fin del espejo ──
       try {
         await LocalNotifications.cancel({ notifications: [{ id: 9002 }] });
         if (!window.avisoActivo('noche')) return;
