@@ -358,6 +358,7 @@ import {
   leerRespuestaIA, pedirConEsperaIA,
   construirSystemPromptSmsIA
 } from './ia-nucleo.js';
+import { ALTA_SCAN_PROMPT } from './ia-nucleo-escaneo.js';
 
 let _iaEtapa = 'visita';
 let _iaIncluirMonto = true;
@@ -1788,55 +1789,10 @@ export {
 // silencio a todo lo demás. Por eso el prompt prohíbe calcular, inferir o completar: solo
 // transcribe lo que se ve, y lo que no aparezca se queda en null para que Angel lo capture.
 // La tarjeta de confirmación muestra TODO lo leído antes de tocar un solo campo.
-const ALTA_SCAN_PROMPT = `Esta imagen es UNA de estas tres cosas, y primero tienes que decidir cuál:
-(A) un convenio de pago impreso de Banco Azteca,
-(B) la pantalla de la app PAX con datos de un cliente,
-(C) la pantalla "Cobranza y Préstamo" del Sistema Regional (SRCyC), con las secciones "Datos del Cliente", "Domicilio del Cliente", "Información del Crédito" e "Historial de Pedidos",
-(D) la pantalla "Estado de Cuenta Operativo" del mismo SRCyC, con las secciones "Información del Pedido", "Información del Cliente", "Información del Crédito" e "Información de Gestión". Este es el formato MÁS COMPLETO: si la imagen es esta, prioriza sus campos.
-Puede tener reflejos, brillo, estar en ángulo o fotografiada de una pantalla — lee a través de eso.
-
-Extrae ÚNICAMENTE lo que aparezca LITERALMENTE. Sin inventar, sin calcular, sin deducir, sin redondear:
-- numCliente: "ID del cliente" en el SRCyC (formato tipo 0101-08757-5796-62), o el folio de cliente/contrato en los otros formatos.
-- nombre: nombre completo del titular.
-- telefono: el "Telefono Celular" a 10 dígitos (solo dígitos). Si solo hay teléfono fijo, usa ese. Si el campo trae un guion o está vacío, null.
-- domicilio: en el SRCyC arma UNA sola línea juntando Calle, Número Exterior, Número Interior, Colonia, Municipio, Estado y C.P., en ese orden y separados por comas. Omite las partes que digan "SN" o estén vacías. En los otros formatos, el domicilio tal como venga.
-- tipo: "convenio" SOLO si el documento define explícitamente un plan con número de pagos; "ruta" solo si lo dice explícitamente. En el SRCyC, si "Plan de Pago" dice "SIN PLAN", devuelve null — no lo adivines.
-- diaPago: día de la semana de pago, con inicial mayúscula: Lunes, Martes, Miércoles, Jueves, Viernes, Sábado o Domingo. Si no aparece, null.
-- deudaTotal: en el SRCyC es el "Saldo Total". En un convenio impreso, el importe total del convenio. Solo dígitos.
-- pagoInicial: enganche o pago inicial, solo si aparece con ese nombre. En el SRCyC normalmente NO existe: null.
-- numeroPagos: cantidad de pagos pactados, solo si está impresa. En el SRCyC normalmente NO existe: null.
-- cuotaSemanal: importe de CADA pago semanal pactado, solo si el documento lo dice con ese sentido. ATENCIÓN: en el SRCyC, "Pago Requerido", "Pago Sugerido", "Pago para Liquidar" y "Pago en App" NO son la cuota semanal — son otra cosa. Si solo ves esos, devuelve null.
-
-SI LA IMAGEN ES EL "ESTADO DE CUENTA OPERATIVO" (formato D), usa exactamente estas equivalencias:
-- nombre: "Cliente Titular".
-- numCliente: "Cliente Único".
-- telefono: "Teléfono Movil".
-- diaPago: el valor de "Día de Pago" (aparece en Información del Pedido).
-- numeroPagos: el valor de "Plazo" (es el número de recibos del crédito).
-- cuotaSemanal: el importe de "Pago Normal". NO uses "Pago en Sucursal" ni "Pago en la App", que son variantes con descuento.
-- deudaTotal: el importe de "= Saldo Original". Es el total del crédito y debe cuadrar con Plazo × Pago Normal. NO uses "Saldo Actual", "Saldo Total" ni "Saldo capital": esos son lo que resta hoy, no el total pactado.
-- pagoInicial: el importe de "Enganche" (en Información de Gestión). Si trae un guion o está vacío, null.
-- tipo: si "Periodo de Crédito" dice "Semanal" y hay un "Plazo" numérico, es "convenio".
-- fechaInicio: la "Fecha del Primer Recibo de Crédito", en formato AAAA-MM-DD. Si viene "27/06/2026 $250.00", toma solo la fecha.
-
-ADEMÁS, solo si la imagen es de cualquiera de los dos formatos del SRCyC, llena también estos (si no, déjalos en null):
-- srcSaldoTotal, srcPagoRequerido, srcPagoSugerido, srcPagoLiquidar: los importes junto a "Saldo Total", "Pago Requerido", "Pago Sugerido" y "Pago para Liquidar" (solo dígitos, ignora la parte de "se le bonifica").
-- srcPeriodoAtraso: el número de la columna "Periodo Atraso" del renglón con saldo pendiente.
-- srcImporteAtraso, srcMoratorio: los importes de "Importe Atraso" y "Moratorio" del total o del renglón vigente.
-- srcPlanPago: el texto junto a "Plan de Pago" (por ejemplo "SIN PLAN"), o el "Segmento de Cartera" si es el formato D.
-- srcSaldoActual: el importe de "=Saldo Actual" o "= Saldo Total" (lo que resta hoy).
-- srcProximoRecibo: el texto de "Fecha de Pago de su Próximo Recibo".
-- srcRecibosAtrasados: el número de "Recibos Atrasados".
-
-REGLAS ESTRICTAS:
-- Si un dato NO aparece, devuélvelo null. NUNCA lo calcules a partir de los otros.
-- PROHIBIDO dividir deuda entre pagos para obtener la cuota, o deuda entre cuota para obtener los pagos. Solo se transcribe lo impreso.
-- Si un número está borroso y dudas de un dígito, devuelve null en vez de adivinar. Es preferible que falte a que esté mal.
-- Importes sin símbolo de moneda, sin comas y sin decimales si son enteros.
-- Si la imagen no es ninguno de los tres formatos, devuelve todo en null.
-
-Responde ÚNICAMENTE con este JSON, sin texto extra, sin explicación, sin markdown ni comillas triples:
-{"formato":null,"numCliente":null,"nombre":null,"telefono":null,"domicilio":null,"tipo":null,"diaPago":null,"deudaTotal":null,"pagoInicial":null,"numeroPagos":null,"cuotaSemanal":null,"srcSaldoTotal":null,"srcPagoRequerido":null,"srcPagoSugerido":null,"srcPagoLiquidar":null,"srcPeriodoAtraso":null,"srcImporteAtraso":null,"srcMoratorio":null,"srcPlanPago":null,"srcSaldoActual":null,"srcProximoRecibo":null,"srcRecibosAtrasados":null,"fechaInicio":null}`;
+// v419: ALTA_SCAN_PROMPT vive en ia-nucleo-escaneo.js (importado arriba),
+// con los demás prompts de lectura por foto: así lo sirve armar-prompt
+// (`{tipo:'escaneo', cual:'alta'}`) a la hoja nativa de Nuevo cliente, que
+// lee la foto sin JS (EscaneoAltaNativo). Una sola copia del prompt.
 
 let _altaScanPendiente = null;
 

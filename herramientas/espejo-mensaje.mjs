@@ -1383,10 +1383,11 @@ async function principal(args) {
       ['BUILD_IA', (men.match(re('RE_BUILD')) || [])[1], buildDeVerdad],
       ['MODELO_IA', (readFileSync(join(www, 'ia-nucleo.js'), 'utf8').match(re('RE_MODELO')) || [])[1], NU.MODELO_IA],
       ['PAX_PLAN_SCAN_PROMPT', (readFileSync(join(www, 'ia-nucleo-escaneo.js'), 'utf8').match(re('RE_PROMPT_OFERTA')) || [])[1], ES.PAX_PLAN_SCAN_PROMPT],
+      ['ALTA_SCAN_PROMPT', (readFileSync(join(www, 'ia-nucleo-escaneo.js'), 'utf8').match(re('RE_PROMPT_ALTA')) || [])[1], ES.ALTA_SCAN_PROMPT],
     ];
     const malos = casos.filter(([, a, b]) => !a || a !== b);
     if (malos.length) for (const [n, a, b] of malos) mal(`WwwDelApk.${n}: la expresión da ${JSON.stringify(a).slice(0, 80)} y el valor es ${JSON.stringify(b).slice(0, 80)}`);
-    else bien('WwwDelApk encuentra BUILD_IA, MODELO_IA y PAX_PLAN_SCAN_PROMPT tal cual en el JS del APK');
+    else bien('WwwDelApk encuentra BUILD_IA, MODELO_IA, PAX_PLAN_SCAN_PROMPT y ALTA_SCAN_PROMPT tal cual en el JS del APK');
   } catch (e) { mal('WwwDelApk: ' + e.message); }
 
   console.log('F · negociación directa y respuesta legal: el crudo de Kotlin arma en el servidor la entrada del teléfono');

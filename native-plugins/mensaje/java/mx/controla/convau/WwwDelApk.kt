@@ -16,6 +16,8 @@ import java.util.concurrent.ConcurrentHashMap
  *   MODELO_IA            (ia-nucleo.js)          el modelo de la foto de la oferta
  *   PAX_PLAN_SCAN_PROMPT (ia-nucleo-escaneo.js)  el prompt de la foto si el
  *                                                servidor no contesta
+ *   ALTA_SCAN_PROMPT     (ia-nucleo-escaneo.js)  lo mismo para el escaneo del
+ *                                                alta (EscaneoAltaNativo, v419)
  *
  * SE LEEN, NO SE COPIAN. CLAUDE.md §9 pide el nombre del modelo en UNA sola
  * línea (MODELO_IA), y BUILD_IA sube en cada entrega: una copia en Kotlin se
@@ -32,6 +34,7 @@ object WwwDelApk {
     const val RE_BUILD = "const BUILD_IA = '([^'\\\\\\n]*)'"
     const val RE_MODELO = "export const MODELO_IA = '([\\w.-]+)'"
     const val RE_PROMPT_OFERTA = "export const PAX_PLAN_SCAN_PROMPT = `([^`\\\\]*)`"
+    const val RE_PROMPT_ALTA = "export const ALTA_SCAN_PROMPT = `([^`\\\\]*)`"
     // ESPEJO-FIN
 
     private val guardado = ConcurrentHashMap<String, String>()
@@ -60,4 +63,6 @@ object WwwDelApk {
     fun build(ctx: Context): String? = buscar(ctx, "ia-mensajes.js", RE_BUILD)
     fun modelo(ctx: Context): String? = buscar(ctx, "ia-nucleo.js", RE_MODELO)
     fun promptOferta(ctx: Context): String? = buscar(ctx, "ia-nucleo-escaneo.js", RE_PROMPT_OFERTA)
+    /** v419: el del escaneo del alta (Nuevo cliente), si el servidor no contesta. */
+    fun promptAlta(ctx: Context): String? = buscar(ctx, "ia-nucleo-escaneo.js", RE_PROMPT_ALTA)
 }

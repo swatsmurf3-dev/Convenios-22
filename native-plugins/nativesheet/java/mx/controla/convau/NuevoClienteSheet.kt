@@ -459,6 +459,87 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
             CampoEscaneo("notas", "Notas", { campoNotas.text.toString().trim().isNotBlank() }, { campoNotas.setText(it) })
         )
 
+        // v419: la tarjeta de revisión, para los dos caminos: el resultado de
+        // JS (sondearEscaneo) y el de Kotlin (EscaneoAltaNativo). Mismo código
+        // que antes vivía dentro del sondeo.
+        fun mostrarRevision(estado: TextView, contenedor: ViewGroup, campos: List<CampoEscaneo>, lim: JSONObject?, avisoCuadre: String) {
+            if (!isAdded) return
+            if (lim == null) {
+                decirEscaneo("No se leyó ningún dato. Acerca más la cámara o mejora la luz.", tambienSnackbar = true)
+                return
+            }
+            decirEscaneo("✅ Listo. Revisa antes de aplicar 👇", tambienSnackbar = true)
+            contenedor.removeAllViews()
+            val leidos = campos.count { !lim.isNull(it.clave) }
+            if (avisoCuadre.isNotBlank()) {
+                val avisoView = TextView(requireContext()).apply {
+                    text = avisoCuadre
+                    setTextColor(Color.parseColor("#FF7845"))
+                    textSize = 11f
+                    setPadding(10, 8, 10, 8)
+                    setBackgroundColor(Color.parseColor("#332A1F"))
+                }
+                contenedor.addView(avisoView)
+            }
+            val resumenView = TextView(requireContext()).apply {
+                text = "Se leyeron $leidos de ${campos.size} datos. Verifícalos antes de aplicar."
+                setTextColor(Color.parseColor("#8A93A0"))
+                textSize = 11f
+                setPadding(4, 6, 4, 8)
+            }
+            contenedor.addView(resumenView)
+            for (c in campos) {
+                if (lim.isNull(c.clave)) continue
+                val valor = lim.optString(c.clave, "")
+                val ocupado = c.yaLleno()
+                val fila = TextView(requireContext()).apply {
+                    text = if (ocupado) "${c.etiqueta}: $valor (ya tiene valor, no se toca)" else "${c.etiqueta}: $valor"
+                    setTextColor(if (ocupado) Color.parseColor("#8A93A0") else Color.parseColor("#F5F3EF"))
+                    textSize = 12f
+                    setPadding(4, 3, 4, 3)
+                }
+                contenedor.addView(fila)
+            }
+
+            val filaBotones = android.widget.LinearLayout(requireContext()).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+            }
+            val btnAplicar = Button(requireContext()).apply {
+                text = "✅ Aplicar"
+                setBackgroundResource(R.drawable.ns_bg_btn_primario)
+                setTextColor(Color.parseColor("#0C0E0D"))
+                isAllCaps = false
+                layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                setOnClickListener {
+                    // Mismo principio que aplicarAltaScan(): SOLO campos
+                    // vacíos, lo que Angel ya escribió manda siempre.
+                    var aplicados = 0
+                    for (c in campos) {
+                        if (lim.isNull(c.clave)) continue
+                        if (c.yaLleno()) continue
+                        c.aplicar(lim.optString(c.clave, ""))
+                        aplicados++
+                    }
+                    contenedor.removeAllViews()
+                    decirEscaneo(if (aplicados > 0) "✅ Se llenaron $aplicados campos." else "Sin cambios: todos esos campos ya tenían valor.", tambienSnackbar = true)
+                }
+            }
+            val btnDescartar = Button(requireContext()).apply {
+                text = "✖ Descartar"
+                setBackgroundResource(R.drawable.ns_bg_btn_secundario)
+                setTextColor(Color.parseColor("#F5F3EF"))
+                isAllCaps = false
+                layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = 8 }
+                setOnClickListener {
+                    contenedor.removeAllViews()
+                    estado.text = ""
+                }
+            }
+            filaBotones.addView(btnAplicar)
+            filaBotones.addView(btnDescartar)
+            contenedor.addView(filaBotones)
+        }
+
         // Sondea el resultado de analizarEscaneoNativo() y construye la
         // tarjeta de revisión nativa — función LOCAL porque referencia
         // CampoEscaneo, un tipo local a este mismo onViewCreated.
@@ -477,84 +558,8 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                     val resultado = json.optJSONObject("resultado")
                     val err = json.optString("error", "null")
                     when {
-                        resultado != null -> {
-                            val lim = resultado.optJSONObject("lim")
-                            val avisoCuadre = resultado.optString("avisoCuadre", "")
-                            if (lim == null) {
-                                decirEscaneo("No se leyó ningún dato. Acerca más la cámara o mejora la luz.", tambienSnackbar = true)
-                                return@ValueCallback
-                            }
-                            decirEscaneo("✅ Listo. Revisa antes de aplicar 👇", tambienSnackbar = true)
-                            contenedor.removeAllViews()
-                            val leidos = campos.count { !lim.isNull(it.clave) }
-                            if (avisoCuadre.isNotBlank()) {
-                                val avisoView = TextView(requireContext()).apply {
-                                    text = avisoCuadre
-                                    setTextColor(Color.parseColor("#FF7845"))
-                                    textSize = 11f
-                                    setPadding(10, 8, 10, 8)
-                                    setBackgroundColor(Color.parseColor("#332A1F"))
-                                }
-                                contenedor.addView(avisoView)
-                            }
-                            val resumenView = TextView(requireContext()).apply {
-                                text = "Se leyeron $leidos de ${campos.size} datos. Verifícalos antes de aplicar."
-                                setTextColor(Color.parseColor("#8A93A0"))
-                                textSize = 11f
-                                setPadding(4, 6, 4, 8)
-                            }
-                            contenedor.addView(resumenView)
-                            for (c in campos) {
-                                if (lim.isNull(c.clave)) continue
-                                val valor = lim.optString(c.clave, "")
-                                val ocupado = c.yaLleno()
-                                val fila = TextView(requireContext()).apply {
-                                    text = if (ocupado) "${c.etiqueta}: $valor (ya tiene valor, no se toca)" else "${c.etiqueta}: $valor"
-                                    setTextColor(if (ocupado) Color.parseColor("#8A93A0") else Color.parseColor("#F5F3EF"))
-                                    textSize = 12f
-                                    setPadding(4, 3, 4, 3)
-                                }
-                                contenedor.addView(fila)
-                            }
-
-                            val filaBotones = android.widget.LinearLayout(requireContext()).apply {
-                                orientation = android.widget.LinearLayout.HORIZONTAL
-                            }
-                            val btnAplicar = Button(requireContext()).apply {
-                                text = "✅ Aplicar"
-                                setBackgroundResource(R.drawable.ns_bg_btn_primario)
-                                setTextColor(Color.parseColor("#0C0E0D"))
-                                isAllCaps = false
-                                layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                                setOnClickListener {
-                                    // Mismo principio que aplicarAltaScan(): SOLO campos
-                                    // vacíos, lo que Angel ya escribió manda siempre.
-                                    var aplicados = 0
-                                    for (c in campos) {
-                                        if (lim.isNull(c.clave)) continue
-                                        if (c.yaLleno()) continue
-                                        c.aplicar(lim.optString(c.clave, ""))
-                                        aplicados++
-                                    }
-                                    contenedor.removeAllViews()
-                                    decirEscaneo(if (aplicados > 0) "✅ Se llenaron $aplicados campos." else "Sin cambios: todos esos campos ya tenían valor.", tambienSnackbar = true)
-                                }
-                            }
-                            val btnDescartar = Button(requireContext()).apply {
-                                text = "✖ Descartar"
-                                setBackgroundResource(R.drawable.ns_bg_btn_secundario)
-                                setTextColor(Color.parseColor("#F5F3EF"))
-                                isAllCaps = false
-                                layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = 8 }
-                                setOnClickListener {
-                                    contenedor.removeAllViews()
-                                    estado.text = ""
-                                }
-                            }
-                            filaBotones.addView(btnAplicar)
-                            filaBotones.addView(btnDescartar)
-                            contenedor.addView(filaBotones)
-                        }
+                        resultado != null -> mostrarRevision(estado, contenedor, campos,
+                            resultado.optJSONObject("lim"), resultado.optString("avisoCuadre", ""))
                         err != "null" && err.isNotBlank() -> decirEscaneo("❌ $err", tambienSnackbar = true)
                         // ── 70 s, NO 20 ─────────────────────────────────
                         // Este sondeo tiene que durar MÁS que la llamada que
@@ -613,6 +618,23 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                 ofrecerGaleria { d, e -> alLlegarFotoEscaneo(d, e) }
                 return
             }
+            // v419: la foto la lee Kotlin (EscaneoAltaNativo), con o sin JS. El
+            // camino de abajo (JS) queda entero para el interruptor apagado.
+            if (EscaneoAltaNativo.ACTIVO) {
+                decirEscaneo("🔄 Leyendo la imagen…", tambienSnackbar = true)
+                EscaneoAltaNativo.leer(requireContext(), dataUrlFoto, { /* el paso viaja en el error */ }) { fin ->
+                    if (!isAdded) return@leer
+                    when (fin) {
+                        is EscaneoAltaNativo.Final.Listo -> {
+                            val lim = JSONObject()
+                            for ((k, v) in fin.lim) lim.put(k, v ?: JSONObject.NULL)
+                            mostrarRevision(estadoEscaneo, contenedorRevision, camposEscaneo, lim, fin.avisoCuadre)
+                        }
+                        is EscaneoAltaNativo.Final.Fallo -> decirEscaneo("❌ " + fin.motivo, tambienSnackbar = true)
+                    }
+                }
+                return
+            }
             // ── LOS DOS FALLOS ERAN MUDOS ────────────────────────────
             // evaluateJavascript sobre un webView null NO truena:
             // simplemente no hace nada. Y si window.analizarEscaneoNativo
@@ -643,9 +665,10 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         }
 
         btnEscanear.setOnClickListener {
-            // v419: la lectura de la foto (Gemini) sigue en JS. Sin JS no hay
-            // quién la lea: se dice antes de abrir la cámara, no a los 70 s.
-            if (nativo != null && (ArranqueNativo.sinJs() || webView == null)) {
+            // v419: la foto la lee Kotlin (EscaneoAltaNativo). Solo con su
+            // interruptor apagado sigue en JS, y sin JS no hay quién la lea: se
+            // dice antes de abrir la cámara, no a los 70 s.
+            if (!EscaneoAltaNativo.ACTIVO && nativo != null && (ArranqueNativo.sinJs() || webView == null)) {
                 decirEscaneo("El escaneo no está disponible: la app arrancó sin su parte web (JS), que es la que lee la foto.", tambienSnackbar = true)
                 return@setOnClickListener
             }

@@ -185,6 +185,10 @@ function comprobar(kt, www, yml) {
   ok('Hoy abre al tener la cartera nativa (HoyDirecto.intentar) y la ruta del banco sale de RutaBanco sin JS',
     /HoyDirecto\.intentar\(act\)/.test(arr) && /if \(!ArranqueNativo\.sinJs\(\)\) return ultimaRutaJson/.test(de('HoyDirecto.kt')));
 
+  ok('el escaneo del alta lee la foto en Kotlin (EscaneoAltaNativo) antes del camino de JS',
+    /const val ACTIVO = true/.test(de('EscaneoAltaNativo.kt')) &&
+    /if \(EscaneoAltaNativo\.ACTIVO\) \{[\s\S]{0,300}EscaneoAltaNativo\.leer\(/.test(de('NuevoClienteSheet.kt')));
+
   // 3. Compuertas
   const compuertas = [
     ['EspejoHoy.kt', /fun compuertaCerrada\(\): String\? = when \{[\s\S]{0,300}ArranqueNativo\.sinJs\(\) -> null/],
