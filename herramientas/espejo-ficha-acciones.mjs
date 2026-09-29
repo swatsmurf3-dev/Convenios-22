@@ -732,9 +732,9 @@ function conexiones() {
     /NS\.olvidarFotoFicha\(\{ clienteId:/.test(html) && /fun olvidarFotoFicha\(call: PluginCall\)/.test(plugin));
   comprueba('fotos: JS dice de dónde salieron las suyas (fotosOrigen), y está en FichaContrato.EXCLUIDOS',
     /fotosOrigen: _fichaFotos,/.test(html) && /"fichaDirecta", "fotosOrigen"\)/.test(KT_CONTRATO));
-  comprueba('Permisos: _ajFbFichaNativaTexto al FINAL de _ajFirebaseDetalle y "fichaNativa" al final del diagnóstico',
-    /_ajFbFichaDirectaTexto\(\) \+\s*_ajFbFichaNativaTexto\(\);\s*\}/.test(html) && /function _ajFbFichaNativaTexto\(\)/.test(html) &&
-    /o\.put\("fichaNativa", [^\n]*\n\s*return o/.test(puente));
+  comprueba('Permisos: _ajFbFichaNativaTexto tras la ficha directa en _ajFirebaseDetalle (solo otros bloques _ajFb detrás) y "fichaNativa" en el tramo final del diagnóstico',
+    /_ajFbFichaDirectaTexto\(\) \+\s*_ajFbFichaNativaTexto\(\)(\s*\+\s*_ajFb\w+\(\))*;\s*\}/.test(html) && /function _ajFbFichaNativaTexto\(\)/.test(html) &&
+    /o\.put\("fichaNativa", [^\n]*\n(\s*\/\/[^\n]*\n|\s*try \{ o\.put\([^\n]*\n)*\s*return o/.test(puente));
   return { hechos, malos };
 }
 
