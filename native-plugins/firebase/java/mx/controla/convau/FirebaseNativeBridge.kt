@@ -709,6 +709,8 @@ object FirebaseNativeBridge {
         try { o.put("fichaNativa", JSObject().apply { put("completa", FichaCompleta.resumen()); put("acciones", AccionesFicha.resumen()) }) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         // La campana, los paneles y los avisos de compromisos desde Kotlin (v418).
         try { o.put("pendientes", PendientesDirectos.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
+        // La hoja Mensaje sin JS (v419): aperturas, generaciones, envíos.
+        try { o.put("mensajeNativo", MensajeNativo.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         return o
     }
 

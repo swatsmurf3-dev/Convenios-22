@@ -146,6 +146,13 @@ class LoginSheet : BottomSheetDialogFragment() {
             "angeldos" to "Angel Ubaldo"
         )
 
+        /**
+         * v419: GESTOR_ACTIVO.nombre de JS, para la hoja Mensaje de Kotlin
+         * (el {gestor} de las plantillas cuando no hay nombreGestor
+         * guardado). null si el id no es de un gestor conocido.
+         */
+        fun nombreDelGestor(id: String): String? = NOMBRE_GESTOR[id]
+
         /** Lo que va en el logotipo del login: "Cobranza Ubaldo".
          *
          *  EL 06 DICE "Pruebas" Y NO "Ubaldo". Es la cartera de ensayo de

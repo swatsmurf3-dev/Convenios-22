@@ -122,8 +122,13 @@ def main():
 
     # ── 3 · el contrato del puente ─────────────────────────────────────
     manda = set(re.findall(r"^\s*(\w+):", cuerpo(html, "_msgContrato"), re.M)) - {"return"}
+    # v419: _msgAbrirNativa manda además, junto al contrato, de qué cliente
+    # se trata ({..._msgContrato(), claveCliente}): la hoja de Kotlin lo lee.
+    manda |= set(re.findall(r"mostrarMensaje\(\{\s*\.\.\._msgContrato\(\),\s*(\w+)\s*:", html))
     extras = dict(re.findall(r'val (EXTRA_\w+)\s*=\s*"(\w+)"', plugin + sheet))
-    lee_kt = {extras[e] for e in re.findall(r"\b(EXTRA_\w+)\b", sheet + plugin) if e in extras}
+    # v419: EXTRA_DE_KOTLIN la pone MensajeNativo al pintar su hoja; no viaja desde JS.
+    INTERNAS = {"deKotlin"}
+    lee_kt = {extras[e] for e in re.findall(r"\b(EXTRA_\w+)\b", sheet + plugin) if e in extras} - INTERNAS
     lee_kt |= set(re.findall(r'call\.getString\("(\w+)"', plugin))
     anidadas = set(re.findall(r"^\s*(\w+):", cuerpo(html, "_msgContrato"), re.M)) & {
         "enviar", "guardar", "generando", "aviso", "debug"}

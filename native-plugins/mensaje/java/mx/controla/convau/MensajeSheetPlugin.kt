@@ -77,6 +77,15 @@ import com.getcapacitor.annotation.CapacitorPlugin
  *                 actualizar — igual que si el gestor lo hubiera
  *                 tecleado.
  *   "msgCerrada" {}
+ *
+ * ═══ v419: LA HOJA DE KOTLIN (MensajeNativo.DESDE_KOTLIN) ═══
+ * Con el interruptor encendido, mostrarMensaje NO pinta el contrato de JS:
+ * lee qué pidió abrir (seleccionJson y claveCliente) y se lo pasa a
+ * MensajeNativo.abrirDesdeJs, que abre la hoja con su propio esquema y ya
+ * no le manda a JS ningún evento (salvo msgCerrada). Si Kotlin no puede
+ * (el cliente no está en la cartera nativa), se pinta lo de JS como en la
+ * v418. actualizarMensaje sobre una hoja de Kotlin contesta abierta:false
+ * sin pintar nada: así JS apaga su bandera y sus avisos no la pisan.
  */
 @CapacitorPlugin(name = "MensajeSheetPlugin")
 class MensajeSheetPlugin : Plugin() {
@@ -132,6 +141,9 @@ class MensajeSheetPlugin : Plugin() {
         // el WebView en cada cambio de pantalla, y sin él la app se
         // queda muda en cuanto una Activity nativa toma el frente.
         activity?.let { ShellNav.seguirActividades(it) }
+        // v419: «Mensajes Directos» y «Asistente de respuesta» de Ajustes y de
+        // la pestaña Mensajes abren la hoja de Kotlin (AjustesNativos).
+        AjustesNativos.abrirMensajeLibre = { act, proposito -> MensajeNativo.abrirLibre(act, proposito) }
         super.load()
         instanciaActiva = this
     }
@@ -169,6 +181,16 @@ class MensajeSheetPlugin : Plugin() {
         if (act !is FragmentActivity) {
             call.reject("No se pudo abrir Mensaje: actividad no compatible.")
             return
+        }
+
+        // v419: la hoja de Kotlin abre lo que JS pidió, con su propio esquema.
+        if (MensajeNativo.DESDE_KOTLIN) {
+            val sel = try { org.json.JSONObject(call.getString("seleccionJson") ?: "{}") } catch (err: Throwable) { org.json.JSONObject() }
+            if (MensajeNativo.abrirDesdeJs(act, sel.optString("destino", ""), sel.optString("proposito", ""), call.getString("claveCliente"))) {
+                call.resolve()
+                return
+            }
+            Traza.anota("mensaje.mostrar", "la hoja de Kotlin no abrió (" + MensajeNativo.ultimoMotivo() + "): se pinta la de JS")
         }
 
         val datos = aBundle(call)
@@ -221,6 +243,11 @@ class MensajeSheetPlugin : Plugin() {
         // cierre no llega nunca. A partir de ahí JS manda avisos a una
         // pantalla que no existe y el gestor no ve ninguno. Con esta
         // respuesta la bandera se corrige sola.
+        // v419: una hoja de Kotlin no se repinta con lo de JS.
+        if (MensajeSheet.esDeKotlin()) {
+            call.resolve(JSObject().apply { put("abierta", false) })
+            return
+        }
         val habia = MensajeSheet.actualizarSiEstaAbierta(aBundle(call))
         call.resolve(JSObject().apply { put("abierta", habia) })
     }

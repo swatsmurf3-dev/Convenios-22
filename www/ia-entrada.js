@@ -48,6 +48,9 @@ import {
   construirBloqueAcuerdoIA, construirBloqueDatosIA, construirBloqueDatosRecadoIA,
   construirSystemPromptV2IA, construirBloqueContextoIA,
   estiloAleatorioIA, APERTURAS_ESTILO_NEG, CIERRES_ESTILO_NEG, ZONA_GESTOR,
+  // v419: la respuesta legal de la hoja y las dos preguntas del recado
+  // que la hoja hacía antes de generar (ver precondicionCrudoIA).
+  TONOS_IA, revisarNombreRefIA, leerNotaRecadoIA,
 } from './ia-nucleo.js';
 import {
   EXTENSIONES_NEGOCIACION_IA, obtenerSemillaVariabilidadNegociacionIA,
@@ -1121,6 +1124,111 @@ export function libreIA(p) {
 }
 
 // ══════════════════════════════════════════════════════════════════
+// LA NEGOCIACIÓN DIRECTA (libre:negociar) — v419
+// ══════════════════════════════════════════════════════════════════
+// Lo que generarNegociacionDirecto (ia-directos.js) calcula antes de pedir
+// el mensaje, en su orden. El teléfono manda al servidor la entrada YA
+// armada (tipo 'negociacionDirecta', con los bloques de memoria hechos);
+// la hoja de Kotlin manda lo crudo y esto arma la misma entrada. El
+// prompt lo arma armarNegociacionDirecta, el mismo que ya servía al
+// teléfono (legal-negdir-servidor.mjs lo compara con el del teléfono).
+/**
+ *   hoja: nombre, telefono, entrada (lo que contestó), extension, monto
+ *         (la casilla), montoTexto (el campo de monto), dias (solo para la
+ *         ficha del número, que es una escritura)
+ */
+export function negociacionDirectaIA(p) {
+  const h = p.hoja || {};
+  const leer = p.leer;
+  const reloj = p.reloj;
+  const txt = x => String(x == null ? '' : x);
+  const nombre = txt(h.nombre).trim();
+  const telefono = txt(h.telefono).trim();
+  // Los avisos de generarNegociacionDirecto: la hoja los pide antes, así
+  // que aquí solo llegan con un crudo mal armado.
+  if (!nombre) throw new Error('Escribe el nombre de la persona.');
+  const tel10 = telefono.replace(/\D/g, '').slice(-10);
+  if (tel10.length < 10) throw new Error('Escribe un teléfono válido (10 dígitos).');
+  const turnos = () => turnosVigentesIA(turnosDesdeIA(leer(claveMemoriaIA.historial('tel:' + tel10))), reloj.ahora);
+  let dijo = txt(h.entrada).trim();
+  // Último recurso: lo último que dijo la persona, si hay conversación guardada.
+  const dijoDelHistorial = !dijo;
+  if (!dijo) {
+    const t = turnos().filter(x => x && x.quien === 'cliente');
+    dijo = t.length ? t[t.length - 1].texto : '';
+  }
+  if (!dijo) throw new Error('No hay nada que responder: escanea la conversación o pega lo que te contestó.');
+  // Cifras: solo lo capturado a mano o por escaneo PAX. Nunca calculadas.
+  const montoNum = numeroDeCampoIA(h.montoTexto);
+  const incluirMonto = !!h.monto && montoNum > 0;
+  // Historial ANTES de registrar el turno de este mensaje (eso es una escritura).
+  const bloqueHistorial = bloqueHistorialDesdeIA(turnos());
+  const noRepetir = bloqueNoRepetirDesdeIA(leer(claveMemoriaIA.previo('dir:' + tel10, 'negociacion')));
+  const variedad = bloqueVariedadDesdeIA(variedadDesdeIA(leer(claveMemoriaIA.variedad('neg'))));
+  return {
+    entrada: {
+      tipo: 'negociacionDirecta', cliente: {},
+      opciones: { nombre, dijo, extension: h.extension, incluirMonto, monto: montoNum },
+      memoria: { noRepetir, variedad, historial: bloqueHistorial },
+    },
+    calc: { nombre, tel10, dijo, dijoDelHistorial, incluirMonto, montoNum },
+  };
+}
+
+// ══════════════════════════════════════════════════════════════════
+// LA RESPUESTA LEGAL (responder) — v419
+// ══════════════════════════════════════════════════════════════════
+// Lo que generarRespuestaLegal (ia-legal.js) arma antes de pedir: el tono,
+// la extensión (o las líneas exactas) y la firma. El prompt lo arma
+// armarLegal con construirPromptLegal, el mismo del teléfono.
+/**
+ *   hoja: entrada (el mensaje del cliente), tono, extension, lineas (texto)
+ *   gestor: telControlaMx, telGestor tal como se guardaron
+ */
+export function legalIA(p) {
+  const h = p.hoja || {};
+  const g = p.gestor || {};
+  const mensajeCliente = String(h.entrada == null ? '' : h.entrada).trim();
+  if (!mensajeCliente) throw new Error('Pega primero el mensaje del cliente.');
+  const tonoObj = TONOS_IA.find(t => t.v === h.tono) || TONOS_IA[0];
+  const lineasCustom = numeroDeCampoIA(h.lineas);
+  let extensionInstr;
+  if (lineasCustom && lineasCustom > 0) {
+    extensionInstr = `El mensaje debe tener exactamente ${lineasCustom} línea${lineasCustom === 1 ? '' : 's'} (ni más ni menos).`;
+  } else {
+    const extObj = EXTENSIONES_IA.find(e => e.v === h.extension);
+    extensionInstr = `El mensaje debe tener ${extObj ? extObj.instr : '4 a 6 líneas'}.`;
+  }
+  const telControlaMx = String(g.telControlaMx || '').trim();
+  const telGestorFirma = String(g.telGestor || '').trim();
+  const firmaTelLinea = [telControlaMx, telGestorFirma].filter(Boolean).join(' - ');
+  return {
+    entrada: { tipo: 'legal', cliente: {}, opciones: { mensajeCliente, tonoInstr: tonoObj.instr, extensionInstr, firmaTelLinea } },
+    calc: { mensajeCliente, lineasCustom, extensionInstr, firmaTelLinea },
+  };
+}
+
+// ══════════════════════════════════════════════════════════════════
+// LAS DOS PREGUNTAS DEL RECADO ANTES DE GENERAR — v419
+// ══════════════════════════════════════════════════════════════════
+// _msgValidar (index.html) paraba el recado en dos casos que solo el
+// motor sabe reconocer: un nombre de referencia que le contaría el asunto
+// a un tercero (revisarNombreRefIA) y una nota que dice que esa persona
+// pidió que no se le escriba (leerNotaRecadoIA). Kotlin valida todo lo
+// demás él mismo; estas dos las pide al servidor en el mismo viaje
+// (`validar` en el crudo) para no llevar una segunda copia de las listas
+// del motor. Si alguna para, armar-prompt contesta el aviso SIN llamar a
+// Gemini, con el mismo texto que la hoja de JS.
+export function precondicionCrudoIA(validar) {
+  if (!validar || typeof validar !== 'object') return '';
+  const m = revisarNombreRefIA(validar.refNombre == null ? '' : validar.refNombre).motivo;
+  if (m) return 'Quita "' + m + '" del nombre de la referencia: esa palabra le contaría el asunto a alguien que no debe nada. Solo el nombre con el que la vas a saludar.';
+  const f = leerNotaRecadoIA(validar.refContexto == null ? '' : validar.refContexto).freno;
+  if (f) return f;
+  return '';
+}
+
+// ══════════════════════════════════════════════════════════════════
 // EL MODO CRUDO: DE LOS DATOS TAL CUAL A LA ENTRADA
 // ══════════════════════════════════════════════════════════════════
 // Lo que manda el teléfono (y mandará Kotlin):
@@ -1140,6 +1248,22 @@ export function libreIA(p) {
 //             en 'negociacion' y 'libre', los prompts del teléfono.
 // Un crudo que no se entiende LANZA: armar-prompt contesta 400 con el
 // motivo y el teléfono arma el suyo, que es el respaldo de siempre.
+//
+// v419 · LA HOJA DE KOTLIN MANDA TODO CRUDO. Dos tipos más —los que el
+// teléfono sigue mandando ya armados—:
+//   'negociacionDirecta'  el número libre que negocia (negociacionDirectaIA)
+//   'legal'               la respuesta legal (legalIA)
+// y tres campos opcionales del crudo que solo manda Kotlin:
+//   validar  { refNombre, refContexto }  las dos preguntas del recado
+//            (precondicionCrudoIA); si una para, `aviso` trae el texto
+//   build    el BUILD_IA del APK, para la línea de diagnóstico
+// Y devuelve además, para que el servidor diga qué escribir y qué pintar:
+//   calc            lo que calculó la entrada (las llaves de la memoria,
+//                   las cifras que enseña el diagnóstico)
+//   clienteEscrito  las cifras que la ficha guarda en el cliente
+//                   (pagosAGuardarIA), o null: el teléfono las escribe al
+//                   generar; con Kotlin, las escribe Kotlin con esto
+//   aviso           '' o por qué no se genera
 export function desdeCrudoIA(crudo) {
   if (!crudo || typeof crudo !== 'object' || Array.isArray(crudo)) throw new Error('el crudo no es un objeto');
   if (crudo.v !== 1) throw new Error('versión de crudo desconocida (' + String(crudo.v) + ')');
@@ -1154,12 +1278,15 @@ export function desdeCrudoIA(crudo) {
   }
 
   if (crudo.tipo === 'cobranza') {
+    let clienteEscrito = null;
     const e = entradaCobranzaIA({
       cliente: crudo.cliente, clave: crudo.clave, hoja, gestor: g, reloj, leer,
       perfil: c => calidadPagoIA(c, reloj),
       acuerdo: () => acuerdoIncumplidoIA(crudo.compromisos, crudo.clave, reloj),
+      alGuardarPagos: datos => { clienteEscrito = { ...datos }; },
     });
-    return { entrada: { tipo: 'cobranza', ...e.cuerpo }, prompts: null };
+    return { entrada: { tipo: 'cobranza', ...e.cuerpo }, prompts: null, calc: e.calc, clienteEscrito,
+             aviso: precondicionCrudoIA(crudo.validar) };
   }
 
   if (crudo.tipo === 'negociacion') {
@@ -1180,6 +1307,7 @@ export function desdeCrudoIA(crudo) {
         revision: { montoManualFicha: k.montoManualNeg },
       },
       prompts: { systemPrompt: n.systemPrompt, userPrompt: n.userPrompt },
+      calc: k, clienteEscrito: null, aviso: '',
     };
   }
 
@@ -1204,7 +1332,20 @@ export function desdeCrudoIA(crudo) {
       },
       // `contents` con role:'user', como el respaldo del teléfono.
       prompts: { systemPrompt: l.systemPrompt, userPrompt: l.userPrompt, contents: l.turnosFewShot, palancas: l.palancas },
+      calc: k, clienteEscrito: null, aviso: '',
     };
+  }
+
+  // v419: la hoja de Kotlin. El prompt lo arma el armador de siempre del
+  // tipo (armarNegociacionDirecta, armarLegal) con esta entrada.
+  if (crudo.tipo === 'negociacionDirecta') {
+    const d = negociacionDirectaIA({ hoja, reloj, leer });
+    return { entrada: d.entrada, prompts: null, calc: d.calc, clienteEscrito: null, aviso: '' };
+  }
+
+  if (crudo.tipo === 'legal') {
+    const d = legalIA({ hoja, gestor: g });
+    return { entrada: d.entrada, prompts: null, calc: d.calc, clienteEscrito: null, aviso: '' };
   }
 
   throw new Error('tipo de crudo desconocido (' + String(crudo.tipo) + ')');

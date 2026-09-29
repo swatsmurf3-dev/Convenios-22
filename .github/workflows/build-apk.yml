@@ -2319,11 +2319,29 @@ jobs:
       # Con --sin-historia comparan contra el telefono de hoy con el
       # interruptor apagado; la comparacion contra la version anterior
       # necesita git y se corre en local.
+      #   memoria-escrita    (v419) lo que el servidor devuelve para la hoja
+      #                      de Kotlin —memoriaEscrita, clienteEscrito,
+      #                      diagnostico— es lo que escribe y pinta el
+      #                      telefono, con los cuatro generadores reales
       - name: Validar la entrada cruda del servidor (entrada-cruda)
         run: |
           node herramientas/entrada-cruda.mjs . --sin-historia
           node herramientas/neg-libre-servidor.mjs . --sin-historia
           node herramientas/memoria-nativa.mjs .
+          node herramientas/memoria-escrita.mjs .
+
+      # Paso propio (v419): la hoja Mensaje la lleva Kotlin
+      # (MensajeNativo.DESDE_KOTLIN) con MensajeHoja y MensajeCrudo, y
+      # MensajeHojaTest (JUnit, corre con las demas pruebas) la compara con
+      # la hoja de JS por huellas. Esto comprueba que esas huellas son las
+      # de la hoja de JS de HOY: si alguien cambia _msgCampos, _msgAplicar,
+      # _msgValidar o los modulos IA y no regenera la prueba, falla aqui y
+      # dice como regenerarla. Ademas: las tablas de los chips son las del
+      # motor, el crudo de la negociacion directa y de la respuesta legal
+      # arma la misma entrada que el telefono, y negativos plantados.
+      - name: Validar la hoja Mensaje de Kotlin (espejo-mensaje)
+        run: |
+          node herramientas/espejo-mensaje.mjs
 
       - name: Compilar
         run: |
