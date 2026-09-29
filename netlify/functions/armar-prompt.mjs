@@ -33,11 +33,44 @@
 // ─────────────────────────────────────────────────────────────────
 // LO QUE ESTA FUNCIÓN NO DECIDE
 // ─────────────────────────────────────────────────────────────────
-// No lee nada del gestor ni de su teléfono. El historial de
-// conversación, la memoria de variedad y el perfil de pago viven en el
-// dispositivo y VIAJAN en la petición, ya calculados. Aquí solo se
-// arma texto con lo que llega — si un dato no viene, el bloque
-// correspondiente simplemente no aparece, igual que en el teléfono.
+// No lee nada del gestor ni de su teléfono: ni Firebase ni la memoria
+// de mensajes. El historial de conversación, la memoria de variedad y
+// el perfil de pago viven en el dispositivo y VIAJAN en la petición. En
+// el camino de siempre llegan ya calculados; en el modo `crudo` (abajo)
+// llegan tal cual y se calculan aquí, con el mismo módulo que el
+// teléfono. Si un dato no viene, el bloque correspondiente simplemente
+// no aparece, igual que en el teléfono.
+//
+// ─────────────────────────────────────────────────────────────────
+// EL MODO CRUDO (v418): LA ENTRADA LA ARMA EL SERVIDOR
+// ─────────────────────────────────────────────────────────────────
+// Paso 5 de MIGRACION.md: que la hoja Mensaje (hoy JS, mañana Kotlin)
+// mande solo datos crudos y reciba el texto final. Hasta la v417 el
+// teléfono calculaba `opciones` y `memoria` —situación arbitrada,
+// cifras, perfil, acuerdo, los bloques de memoria— y aquí se obedecía.
+//
+//   { crudo: { v: 1, tipo, cliente, clave, hoja, gestor, memoria, compromisos },
+//     final?, solo_prompt?, modelo? }
+//
+// desdeCrudoIA (www/ia-entrada.js) arma con eso la entrada que el
+// teléfono habría mandado, con el MISMO código que usa el teléfono, y a
+// partir de ahí todo sigue igual: el armador, `final`, la receta de la
+// revisión. Los tipos del crudo:
+//   'cobranza'     la ficha del cliente → armarCobranza, como siempre
+//   'negociacion'  la negociación de la hoja, con su plantilla v1 (el
+//                  armador de aquí es el del panel v2: la v1 la arma
+//                  ia-entrada.js tal como la arma el teléfono)
+//   'libre'        el número libre de la hoja → libreIA, el prompt del
+//                  teléfono (no el camino 'libre' de armarCobranza, que es
+//                  el del panel v2 y difiere en «Saber qué pasó»)
+// Las fechas del cliente (perfil de pago, acuerdo de los últimos 30
+// días, el día de las cifras guardadas) se calculan en la zona que manda
+// el teléfono y con su "ahora", no con el reloj de Lambda (UTC).
+//
+// herramientas/entrada-cruda.mjs comprueba que la entrada sale idéntica
+// a la del teléfono, y neg-libre-servidor.mjs, los prompts de la
+// negociación v1 y del número libre. Un crudo que no se entiende contesta
+// 400 con el motivo y el teléfono arma el suyo: el respaldo de siempre.
 //
 // ─────────────────────────────────────────────────────────────────
 // EL MODO FINAL (v417): EL TEXTO YA REVISADO, NO SOLO LA RESPUESTA CRUDA
@@ -179,6 +212,11 @@ import {
 // servidor: el contexto del contrato y de la normativa se corrige con
 // un despliegue en vez de con un APK.
 import { construirPromptLegal } from '../../www/ia-nucleo-legal.js';
+
+// La entrada desde los datos crudos (modo `crudo`, v418). Es el mismo
+// archivo que usa el teléfono, así que tiene que viajar: ver
+// included_files en netlify.toml.
+import { desdeCrudoIA } from '../../www/ia-entrada.js';
 
 // Y los prompts de lectura por foto. Este es el único que NO llama a
 // Gemini: devuelve solo el texto del prompt y el teléfono hace la
@@ -1213,6 +1251,21 @@ export const handler = async (event) => {
     return await responderCorreccion(entrada.correccion, t0);
   }
 
+  // El modo crudo: la entrada se arma aquí y la petición sigue como si
+  // el teléfono la hubiera mandado ya armada. En 'negociacion' y 'libre'
+  // también salen los prompts (los del teléfono, no los del panel v2).
+  let promptsDelCrudo = null;
+  if (entrada && entrada.crudo !== undefined) {
+    let d;
+    try {
+      d = desdeCrudoIA(entrada.crudo);
+    } catch (e) {
+      return responder(400, { error: { message: 'No se pudo armar la entrada desde los datos crudos: ' + (e && e.message ? e.message : 'error desconocido') } });
+    }
+    entrada = { ...d.entrada, final: entrada.final, solo_prompt: entrada.solo_prompt, modelo: entrada.modelo };
+    promptsDelCrudo = d.prompts;
+  }
+
   if (!entrada.cliente || typeof entrada.cliente !== 'object') {
     return responder(400, { error: { message: 'Falta el cliente.' } });
   }
@@ -1232,7 +1285,7 @@ export const handler = async (event) => {
 
   let prompts;
   try {
-    prompts = armador(entrada);
+    prompts = promptsDelCrudo || armador(entrada);
   } catch (e) {
     // Un fallo aquí NO debe dejar al gestor sin mensaje: el teléfono
     // conserva su propio camino y puede armarlo él mismo. Por eso se
