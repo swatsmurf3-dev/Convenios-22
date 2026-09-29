@@ -585,6 +585,8 @@ object FirebaseNativeBridge {
                         // Hoy se repinta desde aquí si su compuerta está
                         // abierta (v417, ver HoyDirecto.REPINTAR_NATIVO).
                         try { HoyDirecto.alCambiarLaCarteraNativa() } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.hoy", t) }
+                        // Y Cartera, con la suya (v417, ver CarteraDirecto.REPINTAR_NATIVO).
+                        try { CarteraDirecto.alCambiarLaCarteraNativa() } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.cartera", t) }
                     }
                     override fun onCancelled(error: DatabaseError) {
                         errorAuth = "lectura de clientes: " + error.message
@@ -673,6 +675,8 @@ object FirebaseNativeBridge {
         try { o.put("espejoHoy", EspejoHoy.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         // Y lo que se hizo con él: cuántas veces la barra abrió Hoy sin JS.
         try { o.put("hoyDirecto", HoyDirecto.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
+        // Lo mismo para Cartera (v417): aperturas y repintados desde Kotlin.
+        try { o.put("carteraDirecto", CarteraDirecto.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         // Los espejos de la v417 en adelante, todos con el mismo resumen.
         try { o.put("espejos", Espejos.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         return o

@@ -676,11 +676,12 @@ if (process.argv.includes('--junit')) {
   const menu = nav.slice(nav.indexOf('nav.setOnItemSelectedListener { item ->'));
   const iEmit = menu.indexOf('ShellPlugin.emitirNavegar(destino)');
   const iCierre = menu.indexOf('cerrarCuandoLlegueLaSiguiente(activity, tabPropia)');
-  const iAtajo = menu.indexOf('atajo(activity, destino)');
+  // v417: un atajo por pestaña (registrarAbrirSinEsperar); el menú llama el del destino.
+  const iAtajo = menu.indexOf('abrirSinEsperar[destino]');
   comprueba('ShellNav: el atajo va DESPUÉS de avisar a JS y de armar el cierre',
     iEmit > 0 && iCierre > iEmit && iAtajo > iCierre, `emitir@${iEmit} cierre@${iCierre} atajo@${iAtajo}`);
   comprueba('HoySheetPlugin registra el atajo solo para la pestaña de Hoy y guarda la lista de ruta',
-    /ShellNav\.abrirSinEsperar = \{ act, tab -> tab == ShellNav\.TAB_HOY && HoyDirecto\.intentar\(act\) \}/.test(plugin) &&
+    /ShellNav\.registrarAbrirSinEsperar\(ShellNav\.TAB_HOY\) \{ act -> HoyDirecto\.intentar\(act\) \}/.test(plugin) &&
     /HoyDirecto\.ultimaRutaJson = call\.getString\("rutaJson"\)/.test(plugin));
   comprueba('HoyDirecto: compuerta primero, candado de doble toque, buzón y salida 5',
     directo.indexOf('EspejoHoy.compuertaCerrada()') > 0 &&

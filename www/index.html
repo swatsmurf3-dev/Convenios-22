@@ -9835,6 +9835,33 @@ function _ajFbHoyDirectoTexto(){
   return t;
 }
 
+/**
+ * CARTERA DIRECTO (v417). Lo mismo que «Hoy directo», para Cartera:
+ * cuántas veces la barra la abrió desde Kotlin sin esperar a JS, cuántas
+ * la repintó Kotlin al cambiar la cartera nativa, y por qué no cuando fue
+ * por JS (el motivo de la compuerta). Ver CarteraDirecto.kt.
+ */
+function _ajFbCarteraDirectoTexto(){
+  const d = _ajFirebaseDiag && _ajFirebaseDiag.carteraDirecto;
+  if(!d) return '';
+  let t = '\nCartera directo: ';
+  if(!d.activo) t += 'apertura apagada (CarteraDirecto.CARTERA_DIRECTO)';
+  else {
+    t += d.directas + ' apertura' + (d.directas===1?'':'s') + ' desde Kotlin · ' + d.porJs + ' por JS';
+    if(d.msArmado >= 0) t += ' · armado ' + d.msArmado + ' ms';
+  }
+  if(d.repintarNativo === false) t += '\n  Repintado desde Kotlin: apagado';
+  else {
+    t += '\n  Repintada desde Kotlin ' + d.repintados + (d.repintados===1?' vez':' veces');
+    if(d.repintesPorJs) t += ' · ' + d.repintesPorJs + ' por JS (último: ' + (d.ultimoMotivoRepintado||'—') + ')';
+  }
+  t += d.compuerta ? '\n  Compuerta cerrada: ' + d.compuerta
+                   : '\n  Compuerta abierta: la próxima vez la barra abre Cartera sin esperar a JS';
+  if(d.porJs && d.ultimoMotivo) t += '\n  Última apertura por JS: ' + d.ultimoMotivo;
+  if(d.devueltasAJs) t += '\n  ⚠️ ' + d.devueltasAJs + (d.devueltasAJs===1?' vez':' veces') + ' se le devolvió la pantalla a JS tras una diferencia';
+  return t;
+}
+
 function _ajFirebaseDetalle(){
   const d=_ajFirebaseDiag;
   if(!d) return 'Firebase nativo: cargando…';
@@ -9852,7 +9879,8 @@ function _ajFirebaseDetalle(){
     _ajFbComparacionTexto() +
     _ajFbCalculoTexto() +
     _ajFbEspejoHoyTexto() +
-    _ajFbEspejosTexto();
+    _ajFbEspejosTexto() +
+    _ajFbCarteraDirectoTexto();
 }
 
 /**

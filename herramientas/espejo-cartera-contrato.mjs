@@ -27,6 +27,13 @@
  *   4. Y pieza por pieza contra el motor de verdad: Math.hypot, _mapaHash,
  *      _mapaSepararPuntos, Number(), `<`, `new Date(x)`, el orden de
  *      Object.keys y el orden de snap.val() del SDK Web.
+ *   5. CARTERA DESDE KOTLIN (v417, sección 13): que lo que CarteraDirecto
+ *      le da a la pantalla (armar + las miniaturas de JS) sea lo que le da
+ *      JS; la compuerta, el registro por pestaña de la barra y el
+ *      repintado transcritos y paseados por un día (arranque sin
+ *      confirmar, idéntico, doble toque, ya viva, filtro, búsqueda,
+ *      pasajera, diferencia, devolver a JS, interruptores); el orden de
+ *      los pasos en el Kotlin; y el texto de Permisos con la función real.
  *
  * Todo en CUATRO zonas horarias, cada una en su propio proceso (TZ se lee
  * al arrancar node): Monterrey (Victoria), Matamoros (Tamaulipas con
@@ -559,6 +566,57 @@ function k_dejaClientesFuera(arbol) {
   return n !== total;
 }
 
+// ── CarteraContrato.kt: lo de CarteraDirecto (v417) ────────────────
+function k_miniaturasNuevas(previas, arbolJs, completo) {
+  const out = completo ? new Map() : new Map(previas);
+  for (const clave of ['gruposUrgencia', 'gruposZona']) {
+    const grupos = arbolJs[clave];
+    if (!Array.isArray(grupos)) continue;
+    for (const g of grupos) {
+      const clientes = (g != null && typeof g === 'object' && !Array.isArray(g)) ? g.clientes : null;
+      if (!Array.isArray(clientes)) continue;
+      for (const c of clientes) {
+        if (c == null || typeof c !== 'object' || Array.isArray(c)) continue;
+        const id = c.clienteId;
+        if (typeof id !== 'string') continue;
+        const foto = typeof c[K_CAMPO_MINIATURA] === 'string' ? c[K_CAMPO_MINIATURA] : null;
+        if (!foto) out.delete(id); else out.set(id, foto);
+      }
+    }
+  }
+  return out;
+}
+function k_conMiniaturas(arbol, miniaturas) {
+  const out = { ...arbol };
+  for (const clave of ['gruposUrgencia', 'gruposZona']) {
+    const grupos = arbol[clave];
+    if (!Array.isArray(grupos)) continue;
+    out[clave] = grupos.map(g => {
+      if (g == null || typeof g !== 'object' || Array.isArray(g)) return g;
+      const copia = { ...g };
+      if (Array.isArray(g.clientes)) {
+        copia.clientes = g.clientes.map(c => {
+          if (c == null || typeof c !== 'object' || Array.isArray(c)) return c;
+          const id = typeof c.clienteId === 'string' ? c.clienteId : '';
+          return { ...c, [K_CAMPO_MINIATURA]: miniaturas.has(id) ? miniaturas.get(id) : '' };
+        });
+      }
+      return copia;
+    });
+  }
+  return out;
+}
+function k_motivoCompuertaCerrada(activo, identicas, difieren, errores, ultimoComparable, ultimoIdentico, filtroEnPantalla) {
+  if (!activo) return 'espejo apagado';
+  if (difieren > 0) return 'el espejo encontró una diferencia en esta sesión';
+  if (errores > 0) return 'el espejo tuvo un error en esta sesión';
+  if (identicas === 0) return 'el espejo aún no confirma ninguna comparación en esta sesión';
+  if (!ultimoComparable) return 'la última Cartera de JS tenía un filtro o búsqueda que dejaba clientes fuera';
+  if (filtroEnPantalla) return 'hay un filtro o una búsqueda puestos en Cartera';
+  if (!ultimoIdentico) return 'la última comparación está por confirmarse';
+  return null;
+}
+
 // ── EspejoCartera.kt: lo que hace el teléfono con lo que llegó ──────
 function k_espejoRecibe(payload, crudos, ahora) {
   const arbol = {
@@ -1034,6 +1092,10 @@ import java.util.GregorianCalendar
  * miniaturas, y claves que Firebase y V8 ordenan distinto ("7", "12",
  * "-5", "007").
  *
+ * También fija lo de CarteraDirecto (v417): que armar + las miniaturas de
+ * JS sea exactamente lo que JS le dio a la pantalla, y la compuerta en
+ * sus 128 combinaciones.
+ *
  * LA HORA ESTÁ CONGELADA: lunes 28-sep-2026 a mediodía, hora local.
  *
  * Si falla, el mensaje dice la ruta exacta de la primera diferencia
@@ -1109,6 +1171,37 @@ class CarteraContratoTest {
         assertTrue(CarteraContrato.dejaClientesFuera(emptyMap()))
     }
 `);
+  // v417 · CarteraDirecto: lo que pinta Kotlin y la compuerta.
+  const mini = k_miniaturasNuevas(new Map(), d.deJs, true);
+  p(`    @Test
+    fun loQuePintaKotlinEsLoQueMandaJsConFotos() {
+        // CarteraDirecto le da a la pantalla armar() con las miniaturas que
+        // mandó JS: tiene que ser, campo por campo, lo que JS le dio.
+        val mini = CarteraContrato.miniaturasNuevas(emptyMap(), deJs(), true)
+        assertEquals(${mini.size}, mini.size)
+        assertNull(EspejoArbol.primeraDiferencia(deJs(), CarteraContrato.conMiniaturas(CarteraContrato.armar(crudos(), ahora), mini)))
+        // Una lista de JS con filtro no le borra la foto a los que dejó fuera…
+        assertEquals(mini, CarteraContrato.miniaturasNuevas(mini, filtroVencidos(), false))
+        // …y una completa reemplaza todo.
+        assertEquals(${k_miniaturasNuevas(mini, d.centro, true).size}, CarteraContrato.miniaturasNuevas(mini, filtroCentro(), true).size)
+    }
+`);
+  const casosCompuerta = [];
+  for (const activo of [false, true]) for (const identicas of [0, 3]) for (const difieren of [0, 1]) for (const errores of [0, 1])
+    for (const comparable of [false, true]) for (const identico of [false, true]) for (const filtro of [false, true])
+      casosCompuerta.push([activo, identicas, difieren, errores, comparable, identico, filtro]);
+  p('    private fun compuerta(esperado: String?, activo: Boolean, identicas: Int, difieren: Int, errores: Int, comparable: Boolean, identico: Boolean, filtro: Boolean) =');
+  p('        assertEquals(esperado, CarteraContrato.motivoCompuertaCerrada(activo, identicas, difieren, errores, comparable, identico, filtro))');
+  p('');
+  p('    @Test');
+  p('    fun laCompuertaDeCarteraDirecto() {');
+  p(`${S}// Las ${casosCompuerta.length} combinaciones; solo una abre.`);
+  for (const k of casosCompuerta) {
+    const m = k_motivoCompuertaCerrada(...k);
+    p(`${S}compuerta(${m === null ? 'null' : ktCadena(m)}, ${k.join(', ')})`);
+  }
+  p('    }');
+  p('');
   p('    private fun hypot(a: Double, b: Double, v8: Double) = assertEquals("hypot($a, $b)", v8, CarteraContrato.hypotV8(a, b), 0.0)');
   p('');
   p('    @Test');
@@ -1453,6 +1546,227 @@ function corrida(nCarteras, alTerminar) {
     ['kpis', 'gruposUrgencia', 'gruposZona', 'zonasDisponibles'].every(k => espejo.includes('arbol["' + k + '"]') && KT.includes('contrato["' + k + '"]')));
   comprueba('CarteraContrato.kt es Kotlin puro: sin Android, sin Capacitor y sin org.json (en JUnit es un esqueleto)',
     !/^import (android|com\.getcapacitor|org\.json)/m.test(KT));
+}
+
+// ════════════════════════════════════════════════════════════════════
+// 13 · CARTERA DESDE KOTLIN (v417): lo que pinta, la compuerta, la barra
+// ════════════════════════════════════════════════════════════════════
+// 13a · Lo que Kotlin le da a la pantalla es lo que le da JS, fotos incluidas.
+{
+  let n = 0, malos = 0, ej = '', conFoto = 0, mezclas = 0, malosMezcla = 0;
+  for (let i = 0; i < 600; i++) {
+    const ahora = ahoraAlAzar();
+    const { hijos, fotos } = carteraAlAzar(ahora, uno([0, 1, 5, 12, 40, 90]));
+    const db = valDeFirebaseWeb(hijos), crudos = crudosDeAndroid(hijos);
+    const r = payloadDeJs(db, ahora, fotos, null, uno(['urgencia', 'actualizar']));
+    if (r.lanzo) continue;
+    const deJs = arbolDe(r.payload);
+    n++;
+    const mini = k_miniaturasNuevas(new Map(), deJs, true);
+    conFoto += mini.size;
+    const pinta = k_conMiniaturas(k_armar(crudos, ahora), mini);
+    const d = k_primeraDiferencia(deJs, pinta);
+    if (d) { malos++; if (!ej) ej = d; }
+    // Y un filtro que deja clientes fuera no le borra la foto a los de fuera.
+    const f = payloadDeJs(db, ahora, fotos, ['vencido', '', '', ''], 'actualizar');
+    if (!f.lanzo && f.filtrados < f.todos) {
+      mezclas++;
+      const tras = k_miniaturasNuevas(mini, arbolDe(f.payload), false);
+      if (tras.size !== mini.size || [...mini].some(([k, v]) => tras.get(k) !== v)) malosMezcla++;
+    }
+  }
+  comprueba(`lo que pinta Kotlin (armar + las miniaturas de JS) = lo que manda JS, campo por campo: ${n} carteras, ${miles(conFoto)} fotos`, malos === 0 && conFoto > 500, ej);
+  comprueba(`…y una lista filtrada de JS no le borra la foto a los que dejó fuera (${mezclas} filtros)`, malosMezcla === 0 && mezclas > 50);
+}
+
+// 13b · El teléfono, transcrito: EspejoCartera (compuerta, filtros),
+// CarteraDirecto (abrir, repintar, devolver a JS), el registro por
+// pestaña de ShellNav y lo que hace el plugin cuando JS manda.
+function telefono() {
+  const t = {
+    ACTIVO: true, CARTERA_DIRECTO: true, REPINTAR_NATIVO: true,
+    c: { activo: true, identicas: 0, difieren: 0, errores: 0, pasajeras: 0, sinComparar: 0 },
+    ultimoComparable: false, ultimoIdentico: false,
+    filtros: { estado: '', tipo: '', zona: '', busqueda: '' },
+    abierta: false, pintor: '', pintadas: [], eventos: [], ultimoPintorKotlin: false,
+    reloj: 0, ultimoLanzamiento: -1e9, crudos: null, registro: new Map(),
+    directas: 0, porJs: 0, ultimoMotivo: '', repintados: 0, repintesPorJs: 0, devueltasAJs: 0, destinoRepintado: 0,
+  };
+  t.compuertaCerrada = () => !t.ACTIVO ? 'espejo apagado' : k_motivoCompuertaCerrada(t.c.activo, t.c.identicas, t.c.difieren, t.c.errores,
+    t.ultimoComparable, t.ultimoIdentico, Object.values(t.filtros).some(Boolean));
+  t.anotarFiltro = datos => { for (const k of ['estado', 'tipo', 'zona', 'busqueda']) if (k in datos) t.filtros[k] = datos[k]; };
+  t.puedeLanzar = () => { if (t.reloj - t.ultimoLanzamiento < 800) return false; t.ultimoLanzamiento = t.reloj; return true; };
+  const pintar = quien => { t.pintor = quien; t.pintadas.push(quien); };
+  t.dejarAJs = m => { t.porJs++; t.ultimoMotivo = m; return false; };
+  // CarteraDirecto.intentar
+  t.intentar = () => {
+    if (!t.CARTERA_DIRECTO) return t.dejarAJs('interruptor apagado');
+    const cerrada = t.compuertaCerrada(); if (cerrada) return t.dejarAJs(cerrada);
+    if (!t.crudos) return t.dejarAJs('sin cartera nativa');
+    if (t.abierta) { pintar('kotlin'); t.ultimoPintorKotlin = true; t.destinoRepintado++; t.directas++; return true; }
+    if (!t.puedeLanzar()) return t.dejarAJs('doble toque');
+    t.abierta = true; pintar('kotlin'); t.ultimoPintorKotlin = true; t.directas++; return true;
+  };
+  // ShellNav: el toque en la barra. El aviso a JS sale siempre; luego el atajo de ESA pestaña.
+  t.tocar = destino => { t.eventos.push('navegar:' + destino); const a = t.registro.get(destino); return a ? a() : false; };
+  // CarteraDirecto.alCambiarLaCarteraNativa (el hilo propio, en línea)
+  t.cambioNativo = () => {
+    if (!t.REPINTAR_NATIVO || !t.abierta) return;
+    const cerrada = t.compuertaCerrada();
+    if (cerrada) { t.repintesPorJs++; return; }
+    if (!t.crudos) return;
+    pintar('kotlin'); t.ultimoPintorKotlin = true; t.repintados++;
+  };
+  t.diferenciaConfirmada = () => {
+    if (!t.ultimoPintorKotlin || !t.abierta) return;
+    t.ultimoPintorKotlin = false; t.devueltasAJs++; t.eventos.push('carteraPideDatos');
+  };
+  // JS manda (mostrarCartera o actualizarCartera): EspejoCartera + el plugin.
+  //   comparable: sin filtro que deje fuera · igual: la 1.ª comparación · igualA3s: la confirmación
+  t.js = (comparable, igual = true, igualA3s = igual, como = 'actualizar') => {
+    t.ultimoPintorKotlin = false;                                      // pintoJs()
+    if (como === 'mostrar') { if (t.abierta) pintar('js'); else if (t.puedeLanzar()) { t.abierta = true; pintar('js'); } }
+    else if (t.abierta) pintar('js');
+    t.ultimoComparable = comparable;
+    if (!comparable) { t.c.sinComparar++; return; }
+    if (!t.crudos) return;
+    t.ultimoIdentico = igual;
+    if (igual) { t.c.identicas++; return; }
+    t.ultimoIdentico = igualA3s;                                        // a los 3 s
+    if (igualA3s) { t.c.identicas++; t.c.pasajeras++; return; }
+    t.diferenciaConfirmada(); t.c.difieren++;
+  };
+  t.registro.set('hoy', () => false);                                  // HoyDirecto.intentar (fuera de este modelo)
+  t.registro.set('cartera', () => t.intentar());
+  return t;
+}
+{
+  const pasos = [];
+  const paso = (que, ok) => pasos.push([que, !!ok]);
+  let t = telefono();
+  t.crudos = [];
+  paso('al arrancar, cerrada: el espejo aún no confirma', t.compuertaCerrada() === 'el espejo aún no confirma ninguna comparación en esta sesión');
+  paso('…y el toque va por JS con ese motivo', t.tocar('cartera') === false && t.porJs === 1 && /aún no confirma/.test(t.ultimoMotivo) && t.eventos[0] === 'navegar:cartera');
+  t.js(true, true);
+  paso('JS manda algo idéntico: se abre', t.compuertaCerrada() === null);
+  t.reloj = 10000;
+  paso('toque en Cartera: la abre Kotlin en ese mismo toque', t.tocar('cartera') === true && t.abierta && t.pintor === 'kotlin' && t.directas === 1);
+  t.reloj = 10300;
+  t.js(true, true, true, 'mostrar');
+  paso('JS llega 300 ms después: repinta encima, no lanza otra', t.pintor === 'js' && t.pintadas.filter(x => x === 'kotlin').length === 1);
+  t.abierta = false; t.reloj = 10500;
+  paso('doble toque dentro de 800 ms: se deja a JS', t.tocar('cartera') === false && t.ultimoMotivo === 'doble toque');
+  t.abierta = true; t.reloj = 20000;
+  paso('Cartera viva debajo de otra pantalla: se repinta en sitio y cierra la de encima', t.tocar('cartera') === true && t.destinoRepintado === 1);
+  t.cambioNativo();
+  paso('cambia la cartera nativa con Cartera abierta: repinta Kotlin', t.repintados === 1 && t.pintor === 'kotlin');
+  t.anotarFiltro({ estado: 'vencido', tipo: '', zona: '' });
+  paso('el gestor pone un filtro: cerrada en ese mismo toque', t.compuertaCerrada() === 'hay un filtro o una búsqueda puestos en Cartera');
+  t.cambioNativo();
+  paso('…y un cambio nativo ya no repinta (lo hace JS, filtrado)', t.repintados === 1 && t.repintesPorJs === 1);
+  t.js(false);
+  paso('JS manda la lista filtrada: cerrada por lo último de JS', t.compuertaCerrada() === 'la última Cartera de JS tenía un filtro o búsqueda que dejaba clientes fuera');
+  t.anotarFiltro({ estado: '', tipo: '', zona: '' }); t.anotarFiltro({ busqueda: 'ana' });
+  t.js(true, true);
+  paso('quita el filtro pero escribe una búsqueda que no deja a nadie fuera: sigue cerrada', t.compuertaCerrada() === 'hay un filtro o una búsqueda puestos en Cartera');
+  t.anotarFiltro({ busqueda: '' }); t.js(true, true);
+  paso('borra la búsqueda: abierta otra vez', t.compuertaCerrada() === null);
+  t.js(true, false, true);
+  paso('una diferencia que a los 3 s se iguala (pasajera): abierta', t.compuertaCerrada() === null && t.c.pasajeras === 1);
+  t.cambioNativo();
+  const antes = t.eventos.length;
+  t.js(true, false, false);
+  paso('una diferencia confirmada: cerrada para toda la sesión', t.compuertaCerrada() === 'el espejo encontró una diferencia en esta sesión');
+  paso('…y como lo último en pantalla lo había pintado… JS, no se le pide nada', t.eventos.length === antes && t.devueltasAJs === 0);
+  t.js(true, true);
+  paso('…aunque después iguale, sigue cerrada hasta reiniciar', t.compuertaCerrada() === 'el espejo encontró una diferencia en esta sesión');
+  // La devolución a JS: Kotlin pintó y luego se confirma una diferencia.
+  t = telefono(); t.crudos = []; t.js(true, true); t.reloj = 5000; t.tocar('cartera'); t.cambioNativo();
+  t.ultimoIdentico = false;   // la comparación pendiente de un JS que llegó mientras tanto…
+  t.diferenciaConfirmada(); t.c.difieren++;
+  paso('Kotlin pintó y se confirma una diferencia: se le piden los datos a JS, una vez', t.eventos.filter(e => e === 'carteraPideDatos').length === 1 && t.devueltasAJs === 1);
+  t.js(true, false, false);
+  paso('…JS repinta y vuelve a diferir: NO se le vuelve a pedir (sin bucle)', t.eventos.filter(e => e === 'carteraPideDatos').length === 1);
+  // Interruptores
+  t = telefono(); t.crudos = []; t.js(true, true); t.CARTERA_DIRECTO = false; t.reloj = 5000;
+  paso('CARTERA_DIRECTO en false: la barra va por JS', t.tocar('cartera') === false && t.ultimoMotivo === 'interruptor apagado');
+  t.abierta = true; t.cambioNativo();
+  paso('…pero REPINTAR_NATIVO sigue por su lado', t.repintados === 1);
+  t.REPINTAR_NATIVO = false; t.cambioNativo();
+  paso('REPINTAR_NATIVO en false: no repinta', t.repintados === 1);
+  t = telefono(); t.crudos = []; t.js(true, true); t.ACTIVO = false;
+  paso('espejo apagado: cerrada', t.compuertaCerrada() === 'espejo apagado');
+  t = telefono(); t.js(true, true);
+  paso('sin cartera nativa todavía: nada se confirma y el toque va por JS', t.tocar('cartera') === false && t.c.identicas === 0);
+  t = telefono(); t.crudos = []; t.js(true, true); t.c.errores = 1;
+  paso('un error del espejo: cerrada', t.compuertaCerrada() === 'el espejo tuvo un error en esta sesión');
+  // El registro por pestaña
+  t = telefono(); t.crudos = []; t.js(true, true); t.reloj = 5000;
+  let llamadasHoy = 0; t.registro.set('hoy', () => { llamadasHoy++; return false; });
+  t.tocar('ajustes'); t.tocar('mensajes'); t.tocar('hoy');
+  paso('registro por pestaña: tocar Ajustes o Mensajes no llama a nadie; Hoy llama solo a la suya', llamadasHoy === 1 && t.directas === 0);
+  const malos = pasos.filter(p => !p[1]).map(p => p[0]);
+  comprueba(`compuerta y barra: ${pasos.length} pasos (arranque, idéntico, doble toque, ya viva, filtro, búsqueda, pasajera, diferencia, devolver a JS, interruptores)`, malos.length === 0, malos.join(' | '));
+}
+
+// 13c · La transcripción corresponde al Kotlin (orden de las condiciones y de los pasos).
+{
+  const directo = leerKt('cartera/java/mx/controla/convau/CarteraDirecto.kt');
+  const espejo = leerKt('cartera/java/mx/controla/convau/EspejoCartera.kt');
+  const plugin = leerKt('cartera/java/mx/controla/convau/CarteraSheetPlugin.kt');
+  const hoyPlugin = leerKt('hoy/java/mx/controla/convau/HoySheetPlugin.kt');
+  const nav = leerKt('shell/java/mx/controla/convau/ShellNav.kt');
+  const puente = leerKt('firebase/java/mx/controla/convau/FirebaseNativeBridge.kt');
+  // Cada trozo se busca DESPUÉS del anterior (un trozo puede repetirse).
+  const enOrden = (txt, trozos) => { let desde = 0; for (const x of trozos) { const i = txt.indexOf(x, desde); if (i < 0) return false; desde = i + x.length; } return true; };
+  const fnCompuerta = KT.slice(KT.indexOf('fun motivoCompuertaCerrada('));
+  comprueba('motivoCompuertaCerrada: las condiciones del Kotlin en el mismo orden que la transcripción',
+    enOrden(fnCompuerta, ['!activo ->', 'difieren > 0 ->', 'errores > 0 ->', 'identicas == 0 ->', '!ultimoComparable ->', 'filtroEnPantalla ->', '!ultimoIdentico ->', 'else -> null']));
+  const fnIntentar = directo.slice(directo.indexOf('fun intentar('), directo.indexOf('fun alCambiarLaCarteraNativa('));
+  comprueba('CarteraDirecto.intentar: interruptor, compuerta, cartera nativa, armar, ya viva (repinta en sitio), doble toque, buzón, lanzar',
+    enOrden(fnIntentar, ['!CARTERA_DIRECTO', 'EspejoCartera.compuertaCerrada()', 'clientesCrudosParaEspejo()', 'datosNativos(crudos)', 'CarteraSheet.yaEstaAbierta()',
+      'ShellNav.destinoRepintadoEnSitio()', 'ShellNav.puedeLanzar("CarteraSheet")', 'CarteraSheet.datosPendientes = datos', 'saliente.startActivity(intent)']));
+  const fnRepintar = directo.slice(directo.indexOf('fun alCambiarLaCarteraNativa('), directo.indexOf('fun pintoJs('));
+  comprueba('CarteraDirecto.alCambiarLaCarteraNativa: REPINTAR_NATIVO, abierta, compuerta, hilo propio, compuerta otra vez, pinta por actualizarSiEstaAbierta',
+    enOrden(fnRepintar, ['!REPINTAR_NATIVO', 'CarteraSheet.yaEstaAbierta()', 'EspejoCartera.compuertaCerrada()', 'hiloRepintado.execute', 'EspejoCartera.compuertaCerrada()',
+      'CarteraSheet.actualizarSiEstaAbierta(']) && !/CARTERA_DIRECTO/.test(fnRepintar));
+  const jsVista = html.match(/const _TAB_A_VISTA = \{[^}]*\}/)[0];
+  comprueba('CarteraDirecto abre en el modo que usa JS al tocar la pestaña (cartera → dashboard → «urgencia»)',
+    /private const val MODO_INICIAL = "urgencia"/.test(directo) && /cartera:'dashboard'/.test(jsVista) && /_abrirCarteraNativaSiCorresponde\('urgencia'\)/.test(html));
+  comprueba('diferenciaConfirmada pide datos a JS solo si lo último lo pintó Kotlin, lo apaga antes de pedir y pide desde el hilo principal',
+    enOrden(directo.slice(directo.indexOf('fun diferenciaConfirmada(')), ['!ultimoPintorKotlin', 'ultimoPintorKotlin = false', 'ShellNav.enPrincipal { CarteraSheetPlugin.notificar("carteraPideDatos"']) &&
+    /CarteraDirecto\.pintoJs\(\)/.test(espejo) && /if \(!igual && intentos > 1\) CarteraDirecto\.diferenciaConfirmada\(\)/.test(espejo));
+  comprueba('EspejoCartera guarda miniaturas y «comparable» ANTES de decidir si compara; la compuerta no crea la línea si está apagado',
+    enOrden(espejo.slice(espejo.indexOf('private fun preparar(')), ['CarteraContrato.miniaturasNuevas(miniaturas, arbol, comparable)', 'ultimoComparable = comparable', 'Espejos.sinComparar(']) &&
+    enOrden(espejo.slice(espejo.indexOf('fun compuertaCerrada(')), ['if (!ACTIVO) return "espejo apagado"', 'Espejos.de(NOMBRE, TITULO)']));
+  const oyente = html.slice(html.indexOf("CS.addListener('cambioFiltro'"), html.indexOf("CS.addListener('cambioFiltro'") + 900);
+  comprueba('los filtros que anota Kotlin son los cuatro que mezcla el oyente de cambioFiltro de JS, con la misma regla',
+    ['busqueda', 'estado', 'tipo', 'zona'].every(k => new RegExp(`typeof datos\\.${k} === 'string'`).test(oyente) && espejo.includes(`if (datos.has("${k}"))`)) &&
+    /if \(evento == "cambioFiltro"\) EspejoCartera\.anotarFiltro\(datos\)/.test(plugin));
+  comprueba('ShellNav: un atajo por pestaña, llamado DESPUÉS de avisar a JS y de armar el cierre; Hoy y Cartera registran el suyo',
+    /fun registrarAbrirSinEsperar\(tab: String, abrir: \(Activity\) -> Boolean\)/.test(nav) && !/var abrirSinEsperar/.test(nav) &&
+    enOrden(nav.slice(nav.indexOf('nav.setOnItemSelectedListener { item ->')), ['ShellPlugin.emitirNavegar(destino)', 'cerrarCuandoLlegueLaSiguiente(activity, tabPropia)', 'abrirSinEsperar[destino]']) &&
+    /ShellNav\.registrarAbrirSinEsperar\(ShellNav\.TAB_HOY\) \{ act -> HoyDirecto\.intentar\(act\) \}/.test(hoyPlugin) &&
+    /ShellNav\.registrarAbrirSinEsperar\(ShellNav\.TAB_CARTERA\) \{ act -> CarteraDirecto\.intentar\(act\) \}/.test(plugin));
+  const iCrudos = puente.indexOf('clientesCrudos = crudos');
+  const tramo = puente.slice(iCrudos, puente.indexOf('override fun onCancelled', iCrudos));
+  comprueba('FirebaseNativeBridge: el repintado de Cartera va justo después del de Hoy, en su propio try, y el diagnóstico trae carteraDirecto',
+    iCrudos > 0 && enOrden(tramo, ['HoyDirecto.alCambiarLaCarteraNativa()', 'try { CarteraDirecto.alCambiarLaCarteraNativa() } catch']) &&
+    /o\.put\("carteraDirecto", CarteraDirecto\.resumen\(\)\)/.test(puente));
+  comprueba('CarteraDirecto.aJson nunca le pasa null a org.json (put(k, null) BORRA la clave)', /null -> JSONObject\.NULL/.test(directo));
+  // El texto de Permisos, con la función REAL de index.html.
+  const codigo = recortar('function _ajFbCarteraDirectoTexto()');
+  const pinta = diag => { const c2 = vm.createContext({ _ajFirebaseDiag: diag }); vm.runInContext(codigo + '\nglobalThis.__t = _ajFbCarteraDirectoTexto();', c2); return c2.__t; };
+  const base = { activo: true, repintarNativo: true, directas: 0, porJs: 0, ultimoMotivo: '', msArmado: -1, repintados: 0, repintesPorJs: 0, ultimoMotivoRepintado: '', devueltasAJs: 0, compuerta: '' };
+  const t1 = pinta({ carteraDirecto: { ...base, directas: 5, porJs: 1, ultimoMotivo: 'doble toque', msArmado: 34, repintados: 7 } });
+  const t2 = pinta({ carteraDirecto: { ...base, activo: false, repintarNativo: false, compuerta: 'hay un filtro o una búsqueda puestos en Cartera', repintesPorJs: 2, ultimoMotivoRepintado: 'x' } });
+  const t3 = pinta({ carteraDirecto: { ...base, devueltasAJs: 1, compuerta: 'el espejo encontró una diferencia en esta sesión' } });
+  comprueba('Permisos: «Cartera directo» con aperturas, repintados, compuerta y motivos; un APK sin el bloque no pinta nada',
+    /Cartera directo: 5 aperturas desde Kotlin · 1 por JS · armado 34 ms/.test(t1) && /Repintada desde Kotlin 7 veces/.test(t1) && /Compuerta abierta/.test(t1) &&
+    /Última apertura por JS: doble toque/.test(t1) && /apertura apagada/.test(t2) && /Repintado desde Kotlin: apagado/.test(t2) &&
+    /Compuerta cerrada: hay un filtro/.test(t2) && /se le devolvió la pantalla a JS/.test(t3) && pinta({}) === '', [t1, t2, t3].join(' ¦ '));
+  comprueba('los nombres del resumen de CarteraDirecto son los que lee Permisos, y el bloque está en el detalle de Firebase',
+    Object.keys(base).every(k => directo.includes('o.put("' + k + '"') && codigo.includes('d.' + k)) && /_ajFbEspejosTexto\(\) \+\s*_ajFbCarteraDirectoTexto\(\)/.test(html));
 }
 
 process.stdout.write(JSON.stringify({ hechos, fallos }));
