@@ -293,6 +293,27 @@ object ShellNav {
      */
     @Volatile var abrirSinEsperar: ((Activity, String) -> Boolean)? = null
 
+    /**
+     * LA FICHA DIRECTA (v417). La registra NativeSheetPlugin al cargar;
+     * Hoy y Cartera la llaman con fichaDirecta() al tocar un cliente,
+     * ANTES de avisar a JS. Devuelve el turno de la ficha que se abrió
+     * desde Kotlin (va en el aviso), o null si se deja todo a JS. Por
+     * aquí y no directo para que Hoy y Cartera no dependan de la carpeta
+     * de la ficha. Ver FichaDirecta.kt.
+     */
+    @Volatile var abrirFichaDirecta: ((Activity, String) -> Long?)? = null
+
+    /** Nunca lanza: si algo falla, el aviso sale sin turno y JS la abre. */
+    fun fichaDirecta(act: Activity, clienteId: String): Long? {
+        val abrir = abrirFichaDirecta ?: return null
+        return try {
+            abrir(act, clienteId)
+        } catch (err: Throwable) {
+            Traza.anota("ShellNav.fichaDirecta", err)
+            null
+        }
+    }
+
     private var refPorCerrar: java.lang.ref.WeakReference<Activity>? = null
     private var relojDeCierre: Runnable? = null
 

@@ -216,7 +216,7 @@ class HoySheet : AppCompatActivity() {
 
         adaptador = HoyAdapter(
             onCobrar = { id -> emitir("cobrarCliente", id) },
-            onFicha = { id -> emitir("verFichaCliente", id) },
+            onFicha = { id -> emitirFicha(id) },
             onLlamar = { tel -> llamar(tel) },
             onWhatsapp = { tel -> whatsapp(tel) },
             onVerMas = { emitirSimple("verVencidos") }
@@ -404,6 +404,20 @@ class HoySheet : AppCompatActivity() {
         val datos = JSObject()
         datos.put("clienteId", clienteId)
         HoySheetPlugin.emitirEvento(evento, datos)
+    }
+
+    /**
+     * El toque en un cliente (v417): con la compuerta abierta, Kotlin
+     * abre la ficha aquí mismo y el aviso a JS lleva su turno, para que
+     * JS la complete en sitio en vez de abrir otra. Sin turno, todo como
+     * en la v416. Ver FichaDirecta.kt.
+     */
+    private fun emitirFicha(clienteId: String) {
+        if (clienteId.isBlank()) return
+        val datos = JSObject()
+        datos.put("clienteId", clienteId)
+        ShellNav.fichaDirecta(this, clienteId)?.let { datos.put("fichaDirecta", it) }
+        HoySheetPlugin.emitirEvento("verFichaCliente", datos)
     }
 
     private fun emitirSimple(evento: String) {

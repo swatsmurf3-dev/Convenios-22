@@ -674,6 +674,8 @@ object FirebaseNativeBridge {
         try { o.put("espejoHoy", EspejoHoy.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         // Y lo que se hizo con él: cuántas veces la barra abrió Hoy sin JS.
         try { o.put("hoyDirecto", HoyDirecto.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
+        // Y la ficha abierta desde Kotlin (v417).
+        try { o.put("fichaDirecta", FichaDirecta.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         // Los espejos de la v417 en adelante, todos con el mismo resumen.
         try { o.put("espejos", Espejos.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         return o

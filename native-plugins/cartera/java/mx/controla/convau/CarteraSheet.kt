@@ -938,6 +938,9 @@ class CarteraSheet : AppCompatActivity() {
     private fun notificarVerFicha(cliente: ClienteCartera) {
         val datos = JSObject()
         datos.put("clienteId", cliente.clienteId)
+        // v417: la ficha directa. Con la compuerta abierta Kotlin ya la
+        // abrió y el aviso lleva su turno (JS la completa en sitio).
+        ShellNav.fichaDirecta(this, cliente.clienteId)?.let { datos.put("fichaDirecta", it) }
         CarteraSheetPlugin.notificar("verFichaCliente", datos)
     }
 
