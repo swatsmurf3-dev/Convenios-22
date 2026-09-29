@@ -13,6 +13,8 @@ const ASSETS = [
   './icon-512.png',
   './ia-shared.js',
   './ia-mensajes.js',
+  './ia-entrada.js',
+  './ia-memoria.js',
   './ia-nucleo.js',
   './ia-nucleo-neg.js',
   './ia-nucleo-dir.js',

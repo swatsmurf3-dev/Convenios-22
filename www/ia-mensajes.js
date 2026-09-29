@@ -16,6 +16,15 @@ import { instalarCampos, campoTexto, campoNum, camposRestaurar, camposLimpiar,
 // función de Netlify no admite más de 6 MB y la cámara da 3–8.
 // Ver la cabecera de ia-imagen.js.
 import { prepararImagen, archivoADataUrl, ESCANEO_NORMAL, ESCANEO_DEGRADADO } from './ia-imagen.js';
+// La entrada del mensaje (v418): lo que se calcula antes de armar el
+// prompt, sin navegador, para que el servidor lo pueda calcular igual.
+import {
+  entradaCobranzaIA, relojLocalIA, lectorQueAnotaIA, claveMemoriaIA, claveHistorialDeIA,
+  variedadDesdeIA, variedadConTextoIA, bloqueVariedadDesdeIA, bloqueNoRepetirDesdeIA,
+  turnosDesdeIA, turnosVigentesIA, bloqueHistorialDesdeIA, bloqueMisMensajesDesdeIA,
+  palancasDesdeIA, palancasConVueltaIA, HISTORIAL_IA_MAX_DIAS,
+} from './ia-entrada.js';
+import { crearMemoriaIA } from './ia-memoria.js';
 instalarCampos();   // un solo escucha para todos los campos, sobrevive a los re-render
 
 // La pantalla nativa vive en index.html, que NO es un módulo y no puede
@@ -163,6 +172,80 @@ export async function fetchConTope(url, opciones, ms){
 // comprueba corriendo los generadores de verdad).
 export const MENSAJE_FINAL_SERVIDOR = true;
 
+// ══════════════════════════════════════════════════════════════════
+// LA ENTRADA LA ARMA EL SERVIDOR DESDE LOS DATOS CRUDOS (v418 · paso 5)
+// ══════════════════════════════════════════════════════════════════
+//
+// Hasta la v417 el teléfono calculaba TODO lo que va en `opciones` y en
+// `memoria` (situación arbitrada, cifras, perfil de pago, acuerdo, los
+// bloques de no-repetir y variedad, las palancas) y armar-prompt lo
+// recibía hecho. Kotlin no podía ocupar su lugar sin reescribir eso.
+//
+// Con esto encendido el teléfono manda los datos TAL CUAL —el cliente
+// de Firebase, lo elegido en la hoja, la memoria guardada que se lee, lo
+// del gestor y su reloj— y el servidor arma la entrada con ia-entrada.js,
+// el mismo módulo que usa aquí (herramientas/entrada-cruda.mjs comprueba
+// que salga idéntica). Es lo que mandará Kotlin.
+//
+// Y pasa al servidor lo que la hoja armaba solo en el teléfono: la
+// negociación con su plantilla v1 y el número libre. El servidor arma el
+// MISMO prompt que armaba el teléfono (herramientas/neg-libre-servidor.mjs)
+// y lo revisa con las mismas opciones.
+//
+// EL RESPALDO ES EL DE SIEMPRE: el teléfono sigue armando su prompt y, si
+// el servidor no contesta, lo usa y revisa aquí.
+//
+// INTERRUPTOR: en false se manda byte por byte lo de la v417 (la ficha,
+// su cuerpo de siempre; negociación y número libre, sin servidor).
+export const MENSAJE_CRUDO_SERVIDOR = true;
+
+// ══════════════════════════════════════════════════════════════════
+// LA MEMORIA DE LOS MENSAJES, EN SharedPreferences (v418)
+// ══════════════════════════════════════════════════════════════════
+// Ver ia-memoria.js: Kotlin no puede leer localStorage, así que la
+// memoria (previo, variedad, historial, contacto, palancas) pasa al
+// plugin MemoriaIA, con una copia en memoria para leer sin esperar y
+// localStorage al día como respaldo.
+//
+// INTERRUPTOR: en false, localStorage y nada más, como en la v417.
+export const MEMORIA_NATIVA = true;
+
+// La purga del historial vencido corre al cargar (abajo) y otra vez
+// cuando llega la copia nativa, que puede traer claves que localStorage
+// no tenga.
+const memoriaIA = crearMemoriaIA({ nativa: MEMORIA_NATIVA, alCargar: () => limpiarHistorialesViejosIA() });
+// index.html no importa de aquí: _fijarGestor lo llama por window.
+window._memoriaIABorrarPrefijos = (prefijos, gestor) => memoriaIA.borrarPrefijos(prefijos, gestor);
+
+/**
+ * El lector de memoria que usan las entradas en el teléfono: la memoria
+ * de siempre, y el historial pasa antes por leerHistorialIA, que purga
+ * lo vencido — como hacían los generadores al leerlo.
+ */
+export function leerMemoriaParaEntradaIA(k){
+  const p = 'iaHistorial:';
+  if(String(k).indexOf(p) === 0) leerHistorialIA(String(k).slice(p.length));
+  return memoriaIA.leer(k);
+}
+
+/** La zona del teléfono, para que el servidor calcule las fechas en ella. */
+export function zonaDelTelefonoIA(){
+  try{ return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; }catch(e){ return ''; }
+}
+
+/**
+ * Los compromisos de este cliente, crudos, para que el servidor saque el
+ * acuerdo incumplido. Si compromisos.js no cargó, el teléfono no tiene
+ * acuerdo (window.acuerdoIncumplidoIA no existe) y el servidor tampoco.
+ */
+function _compromisosDelClienteIA(clienteKey){
+  const o = {};
+  if(!window.acuerdoIncumplidoIA) return o;
+  const t = window._COMPROMISOS || {};
+  for(const k of Object.keys(t)) if(t[k] && t[k].clienteKey === clienteKey) o[k] = t[k];
+  return o;
+}
+
 /**
  * Lo que se agrega al cuerpo de la petición a armar-prompt. Apagado no
  * agrega nada, así que el JSON sale idéntico al de antes.
@@ -252,19 +335,17 @@ import {
   APERTURAS_ESTILO_IA, CIERRES_ESTILO_IA, APERTURAS_ESTILO_NEG, CIERRES_ESTILO_NEG,
   obtenerSemillaVariabilidadIA, obtenerEjemploFewShotIA, obtenerConsecuenciasIA,
   estiloAleatorioIA,
-  obtenerArgumentosIA, obtenerBloquePerfilIA, obtenerBloqueAvanceIA, bloqueHoyIA,
-  calcularSaldoConvenioIA, construirBloqueDatosIA, construirBloqueDatosRecadoIA,
+  obtenerArgumentosIA, obtenerBloquePerfilIA, bloqueHoyIA,
+  calcularSaldoConvenioIA, construirBloqueDatosIA,
   revisarNombreRefIA,
   SITUACIONES_V2, OBJETIVOS_V2, PRESIONES_V2, EXTENSIONES_V2,
   RELACIONES_V2, SITUACIONES_UNIFICADAS_V2,
-  construirSystemPromptV2IA, construirBloqueAcuerdoIA,
+  construirSystemPromptV2IA,
   _sitInstr, ESQUELETOS_V2_IA, PERFILES_V2_IA,
-  resolverSituacionV2, extensionDeV2, SIN_CONSECUENCIAS_V2, dentroDeHorarioIA,
+  resolverSituacionV2, SIN_CONSECUENCIAS_V2, dentroDeHorarioIA,
   construirBloqueContextoIA, configGeneracionIA, leerNotaRecadoIA,
   leerRespuestaIA, pedirConEsperaIA,
-  construirSystemPromptSmsIA,
-  cifraPermitidaIA,
-  propuestaPermitidaIA
+  construirSystemPromptSmsIA
 } from './ia-nucleo.js';
 
 let _iaEtapa = 'visita';
@@ -575,7 +656,7 @@ function resetPanelIA(){
 
 // Versión negociación: sin presentación ni saludo protocolar (ese modo continúa una conversación).
 function variedadLeerIA(tool){
-  try{ return JSON.parse(localStorage.getItem('iaVar:'+tool))||{a:[],c:[]}; }catch(e){ return {a:[],c:[]}; }
+  return variedadDesdeIA(memoriaIA.leer(claveMemoriaIA.variedad(tool)));
 }
 // ── LA MEMORIA ENTRE CLIENTES ESTABA ROTA POR DOS SITIOS (v358) ──────
 // Esta es la única memoria que importa cuando se mandan cientos de
@@ -608,76 +689,41 @@ function variedadLeerIA(tool){
 // cobro, y el modelo tenía que retorcerse: ahí nacía el "poco a poco van
 // perdiendo naturalidad". Su motivo real es que dos mensajes SEGUIDOS no
 // salgan calcados, y para eso 3 sirve igual que 10.
-const VAR_VENTANA_IA = 3;
-function variedadNormalizarIA(t){
-  return String(t)
-    .replace(/\([^)]*\d[^)]*\)/g, '(cuenta)')             // (01-01-07604-44859523)
-    .replace(/\$\s?[\d.,]+/g, '$monto')                    // $456 · $1,250
-    .replace(/\b(señor|señorita)\s+[^\s,.;:]+(\s+[^\s,.;:]+)?/gi, '$1 NOMBRE')
-    .replace(/\s+/g, ' ').trim();
-}
+//
+// v418 · El corte en frases, la normalización y la ventana (VAR_VENTANA_IA)
+// se mudaron a ia-entrada.js, sin cambios: también los necesita quien
+// escriba esta memoria sin WebView. Aquí queda leer y guardar.
 function variedadRegistrarIA(tool, texto){
   try{
-    // Frases, no líneas: el mensaje es un párrafo corrido.
-    const frases=String(texto)
-      .replace(/\n+/g,' ')
-      .split(/(?<=[.!?¿?])\s+/)
-      .map(x=>x.trim())
-      .filter(x=>x.length>12);
-    if(!frases.length) return;
-    const esFirma = L => /^[\d\s\-+()·|]+$/.test(L)
-                      || /^(Controla Mx|Gestor asignado)/i.test(L);
-    // La CORTESÍA DE CIERRE no entra en la lista de quemadas: desde la
-    // v357 va en el 100% de los mensajes por instrucción, y meterla aquí
-    // sería prohibir lo que otra regla manda — la contradicción que este
-    // motor viene arrastrando. Lo que interesa es la PETICIÓN, que es la
-    // frase anterior.
-    const esCortesia = L => /^(quedo|estoy|me pongo|quedamos)\s+(a sus [oó]rdenes|atento|pendiente)/i.test(L)
-                         || /^(gracias|muchas gracias)\b/i.test(L);
-    const utiles = frases.filter(x=>!esFirma(x) && !esCortesia(x));
-    if(!utiles.length) return;
-    // LA APERTURA NO ES LA PRIMERA FRASE, SON LOS PRIMEROS CARACTERES.
-    // Unos mensajes ponen punto tras el saludo y otros coma, así que por
-    // frases se guardaba a veces «Buenas noches señorita NOMBRE.» a
-    // secas — y prohibir eso es prohibir el saludo, que es obligatorio.
-    // Por caracteres, lo que queda guardado es siempre el MOLDE.
-    const primera=variedadNormalizarIA(utiles.join(' ')).slice(0,110);
-    const ultima =variedadNormalizarIA(utiles[utiles.length-1]).slice(0,110);
-    const v=variedadLeerIA(tool);
-    v.a=[primera, ...v.a.filter(x=>x!==primera)].slice(0,VAR_VENTANA_IA);
-    if(ultima && ultima!==primera) v.c=[ultima, ...v.c.filter(x=>x!==ultima)].slice(0,VAR_VENTANA_IA);
-    localStorage.setItem('iaVar:'+tool, JSON.stringify(v));
+    const v=variedadConTextoIA(variedadLeerIA(tool), texto);
+    if(!v) return;
+    memoriaIA.escribir(claveMemoriaIA.variedad(tool), JSON.stringify(v));
   }catch(err){ window._traza && window._traza("ia-mensajes/variedadRegistrarIA", err); }
 }
 function bloqueVariedadIA(tool){
-  const v=variedadLeerIA(tool);
-  if(!v.a.length && !v.c.length) return '';
-  const A=v.a.length?('Aperturas recientes — tu PRIMERA línea debe sonar distinta a TODAS estas:\n'+v.a.map(x=>'· "'+x+'"').join('\n')):'';
-  const C=v.c.length?('Cierres recientes — tu petición final debe formularse distinto a TODOS estos:\n'+v.c.map(x=>'· "'+x+'"').join('\n')):'';
-  return '[FÓRMULAS QUEMADAS] Así abrieron y cerraron los últimos mensajes a OTROS clientes. Lo que está prohibido es repetir la FÓRMULA — el giro, el orden de las palabras, la manera de pedir —, no las partes obligatorias: el saludo, la identificación y la cortesía van igual siempre y no cuentan como repetición. NOMBRE, (cuenta) y $monto son huecos, no texto.\n'+[A,C].filter(Boolean).join('\n');
+  return bloqueVariedadDesdeIA(variedadLeerIA(tool));
 }
 
 // ── Anti-repetición con memoria real: el modelo ve el último mensaje que ESTE cliente recibió
 // en ESTA etapa y se le exige abrir y argumentar distinto. Complementa (no sustituye) la
 // rotación aleatoria de ángulos/few-shot: los dados varían la estadística, esto varía lo que
-// el cliente efectivamente percibe. Clave por cliente+etapa en localStorage; se guarda solo
-// tras generación exitosa. try/catch por si localStorage no está disponible.
+// el cliente efectivamente percibe. Clave por cliente+etapa en la memoria; se guarda solo
+// tras generación exitosa. try/catch por si la memoria no está disponible.
 function obtenerBloqueNoRepetirIA(clave, etapa){
   try{
-    const prev = localStorage.getItem(`iaPrevMsg:${clave}:${etapa}`);
-    if(!prev) return '';
-    return `[NO REPETIR] Este cliente ya recibió antes el siguiente mensaje en esta misma situación. Tu nuevo mensaje tiene que apoyarse en otro argumento y no reciclar sus frases. Cambia también por dónde empiezas, salvo que el formato del mensaje te obligue a un arranque fijo:\n"${prev}"`;
+    return bloqueNoRepetirDesdeIA(memoriaIA.leer(claveMemoriaIA.previo(clave, etapa)));
   }catch(e){ return ''; }
 }
 function guardarPrevMsgIA(clave, etapa, texto){
-  try{ localStorage.setItem(`iaPrevMsg:${clave}:${etapa}`, String(texto).slice(0,500)); }catch(err){ window._traza && window._traza("ia-mensajes/guardarPrevMsgIA", err); }
+  try{ memoriaIA.escribir(claveMemoriaIA.previo(clave, etapa), String(texto).slice(0,500)); }catch(err){ window._traza && window._traza("ia-mensajes/guardarPrevMsgIA", err); }
 }
 
 // ── MEMORIA DE CONVERSACIÓN para negociación (solo panel v1, por decisión de Angel) ──
 // Independiente del anti-repetición de arriba: aquello evita repetir estilo, esto guarda el
 // ida-y-vuelta real (lo que dijo el cliente / lo que se le mandó) para que el siguiente mensaje
 // de negociación tenga coherencia con TODO el hilo, no solo con la última excusa pegada.
-// Vive únicamente en localStorage del dispositivo — nunca sube a Firebase ni crea un cliente.
+// Vive únicamente en el dispositivo (la memoria de ia-memoria.js; hasta la v417, localStorage)
+// — nunca sube a Firebase ni crea un cliente.
 // Se autolimpia: cualquier turno vencido se descarta solo, sin que Angel tenga que
 // borrar nada a mano (aunque también puede hacerlo con el botón 🗑 del panel).
 //
@@ -689,7 +735,8 @@ function guardarPrevMsgIA(clave, etapa, texto){
 // se juntarían cientos de claves huérfanas y el modo de falla es feo: QuotaExceededError que los
 // try/catch de abajo se tragan en silencio, y el historial deja de guardarse sin aviso.
 const HISTORIAL_IA_MAX_TURNOS = 20;
-const HISTORIAL_IA_MAX_DIAS = 30;
+// HISTORIAL_IA_MAX_DIAS (30) vive en ia-entrada.js desde la v418: el servidor
+// purga con el mismo plazo. Se reexporta abajo, como siempre.
 const HISTORIAL_IA_MAX_CLAVES = 200;
 
 // ── Llave única de conversación ──
@@ -699,30 +746,28 @@ const HISTORIAL_IA_MAX_CLAVES = 200;
 // Fallback a la key cruda del cliente cuando no hay teléfono capturado — así los historiales ya
 // guardados bajo la key vieja no quedan huérfanos.
 function claveHistorialIA(clienteKey){
+  // La regla vive en ia-entrada.js (claveHistorialDeIA): el servidor la
+  // necesita igual. Aquí solo se busca al cliente.
   try{
-    const c = (window.DB||{})[clienteKey];
-    const tel = (c && c.telefono) ? String(c.telefono).replace(/\D/g,'').slice(-10) : '';
-    if(tel.length===10) return 'tel:'+tel;
+    return claveHistorialDeIA((window.DB||{})[clienteKey], clienteKey);
   }catch(err){ window._traza && window._traza("ia-mensajes/tel", err); }
   return clienteKey || '';
 }
 
 function _historialIALeerCrudo(clave){
-  try{ const raw=localStorage.getItem(`iaHistorial:${clave}`); return raw?JSON.parse(raw):[]; }
-  catch(e){ return []; }
+  return turnosDesdeIA(memoriaIA.leer(claveMemoriaIA.historial(clave)));
 }
 function _historialIAEscribir(clave, turnos){
   try{
-    if(turnos.length) localStorage.setItem(`iaHistorial:${clave}`, JSON.stringify(turnos));
-    else localStorage.removeItem(`iaHistorial:${clave}`);
+    if(turnos.length) memoriaIA.escribir(claveMemoriaIA.historial(clave), JSON.stringify(turnos));
+    else memoriaIA.borrar(claveMemoriaIA.historial(clave));
   }catch(err){ window._traza && window._traza("ia-mensajes/_historialIAEscribir", err); }
 }
 // Lee y purga en el mismo paso: cualquier turno vencido se descarta y, si algo cambió, se
 // reescribe de inmediato para que el dispositivo no siga cargando datos viejos en memoria.
 function leerHistorialIA(clave){
   const turnos=_historialIALeerCrudo(clave);
-  const limite=Date.now()-HISTORIAL_IA_MAX_DIAS*24*60*60*1000;
-  const vigentes=turnos.filter(t=>t&&t.fecha&&t.fecha>=limite);
+  const vigentes=turnosVigentesIA(turnos, Date.now());
   if(vigentes.length!==turnos.length) _historialIAEscribir(clave, vigentes);
   return vigentes;
 }
@@ -737,12 +782,11 @@ function agregarTurnoHistorialIA(clave, quien, texto){
   _historialIAEscribir(clave, turnos);
 }
 function obtenerBloqueHistorialIA(clave){
-  const turnos=leerHistorialIA(clave);
-  if(!turnos.length) return '';
-  const lineas=turnos.map(t=>`${t.quien==='cliente'?'Cliente':'Gestor'}: ${t.texto}`).join('\n');
-  return `[HISTORIAL DE LA CONVERSACIÓN — últimos ${HISTORIAL_IA_MAX_DIAS} días, más antiguo primero] Esto ya se dijo antes de este mensaje nuevo. Mantén coherencia con esto: no repitas una oferta ya hecha como si fuera nueva, no ignores lo que el cliente ya aclaró, no contradigas lo que ya se le dijo.\n${lineas}`;
+  // El texto del bloque vive en ia-entrada.js: la negociación v1 lo arma
+  // también el servidor.
+  return bloqueHistorialDesdeIA(leerHistorialIA(clave));
 }
-function borrarHistorialIA(clave){ try{ localStorage.removeItem(`iaHistorial:${clave}`); }catch(err){ window._traza && window._traza("ia-mensajes/borrarHistorialIA", err); } }
+function borrarHistorialIA(clave){ try{ memoriaIA.borrar(claveMemoriaIA.historial(clave)); }catch(err){ window._traza && window._traza("ia-mensajes/borrarHistorialIA", err); } }
 function contarTurnosHistorialIA(clave){ return leerHistorialIA(clave).length; }
 // Limpieza global al abrir la app: purga por completo cualquier historial cuyo último turno ya
 // venció, para que el dispositivo no acumule datos de clientes/contactos sin actividad reciente.
@@ -756,11 +800,11 @@ const CONTACTO_IA_PREFIJO='iaContacto:';
 function leerContactoIA(clave){
   if(!clave) return null;
   try{
-    const raw=localStorage.getItem(CONTACTO_IA_PREFIJO+clave);
+    const raw=memoriaIA.leer(CONTACTO_IA_PREFIJO+clave);
     if(!raw) return null;
     const d=JSON.parse(raw);
     const limite=Date.now()-HISTORIAL_IA_MAX_DIAS*24*60*60*1000;
-    if(!d || !d.actualizado || d.actualizado<limite){ localStorage.removeItem(CONTACTO_IA_PREFIJO+clave); return null; }
+    if(!d || !d.actualizado || d.actualizado<limite){ memoriaIA.borrar(CONTACTO_IA_PREFIJO+clave); return null; }
     return d;
   }catch(e){ return null; }
 }
@@ -774,10 +818,10 @@ function guardarContactoIA(clave, datos){
       if(v!==undefined && v!==null && String(v).trim()!=='') out[k]=String(v).trim().slice(0,120);
     }
     out.actualizado=Date.now();
-    localStorage.setItem(CONTACTO_IA_PREFIJO+clave, JSON.stringify(out));
+    memoriaIA.escribir(CONTACTO_IA_PREFIJO+clave, JSON.stringify(out));
   }catch(err){ window._traza && window._traza("ia-mensajes/guardarContactoIA", err); }
 }
-function borrarContactoIA(clave){ try{ localStorage.removeItem(CONTACTO_IA_PREFIJO+clave); }catch(err){ window._traza && window._traza("ia-mensajes/borrarContactoIA", err); } }
+function borrarContactoIA(clave){ try{ memoriaIA.borrar(CONTACTO_IA_PREFIJO+clave); }catch(err){ window._traza && window._traza("ia-mensajes/borrarContactoIA", err); } }
 // Último turno del cliente: es lo que la negociación necesita como disparador, y evita que
 // Angel vuelva a pegar a mano algo que la app ya leyó de la captura.
 function ultimoMensajeClienteIA(clave){
@@ -788,17 +832,17 @@ function ultimoMensajeClienteIA(clave){
 function limpiarHistorialesViejosIA(){
   try{
     const limite=Date.now()-HISTORIAL_IA_MAX_DIAS*24*60*60*1000;
-    const claves=Object.keys(localStorage).filter(k=>k.startsWith('iaHistorial:'));
+    const claves=memoriaIA.claves().filter(k=>k.startsWith('iaHistorial:'));
     const vivas=[];
     for(const k of claves){
       try{
-        const turnos=JSON.parse(localStorage.getItem(k)||'[]');
+        const turnos=JSON.parse(memoriaIA.leer(k)||'[]');
         const vigentes=turnos.filter(t=>t&&t.fecha&&t.fecha>=limite);
         if(vigentes.length){
-          localStorage.setItem(k, JSON.stringify(vigentes));
+          memoriaIA.escribir(k, JSON.stringify(vigentes));
           vivas.push({k, ultima:(vigentes[vigentes.length-1].fecha||0)});
-        } else localStorage.removeItem(k);
-      }catch(e){ localStorage.removeItem(k); }
+        } else memoriaIA.borrar(k);
+      }catch(e){ memoriaIA.borrar(k); }
     }
     // Tope global: si se pasa de HISTORIAL_IA_MAX_CLAVES, se tiran las conversaciones de
     // actividad más vieja primero. Es la red de seguridad contra el QuotaExceededError silencioso.
@@ -807,19 +851,19 @@ function limpiarHistorialesViejosIA(){
       const sobran = vivas.length - HISTORIAL_IA_MAX_CLAVES;
       for(let i=0;i<sobran;i++){
         try{
-          localStorage.removeItem(vivas[i].k);
-          localStorage.removeItem(CONTACTO_IA_PREFIJO+vivas[i].k.replace('iaHistorial:',''));
+          memoriaIA.borrar(vivas[i].k);
+          memoriaIA.borrar(CONTACTO_IA_PREFIJO+vivas[i].k.replace('iaHistorial:',''));
         }catch(err){ window._traza && window._traza("ia-mensajes/limpiarHistorialesViejosIA", err); }
       }
     }
     // Fichas de contacto vencidas: mismo plazo que el historial. Se purgan aparte porque una
     // ficha puede existir sin conversación (se capturó el dato pero nunca se escaneó el chat).
-    for(const k of Object.keys(localStorage)){
+    for(const k of memoriaIA.claves()){
       if(!k.startsWith(CONTACTO_IA_PREFIJO)) continue;
       try{
-        const d=JSON.parse(localStorage.getItem(k)||'{}');
-        if(!d.actualizado || d.actualizado<limite) localStorage.removeItem(k);
-      }catch(e){ localStorage.removeItem(k); }
+        const d=JSON.parse(memoriaIA.leer(k)||'{}');
+        if(!d.actualizado || d.actualizado<limite) memoriaIA.borrar(k);
+      }catch(e){ memoriaIA.borrar(k); }
     }
   }catch(err){ window._traza && window._traza("ia-mensajes/limpiarHistorialesViejosIA", err); }
 }
@@ -863,37 +907,28 @@ function importarTurnosHistorialIA(clave, nuevos){
 // Y no son una exclusión: obtenerPersuasionIA las manda al fondo de la
 // bolsa (peso 1), nunca fuera. Una palanca que de verdad le funciona a
 // este cliente puede volver a salir.
-const _PAL_MAX = 2;
+// Las DOS últimas vueltas (PALANCAS_VUELTAS_IA en ia-entrada.js, antes
+// _PAL_MAX aquí): la lectura y el recorte viven allá desde la v418.
 
 function leerPalancasGastadasIA(clave){
   try{
-    const j = localStorage.getItem('iaPalancas:'+clave);
-    const a = j ? JSON.parse(j) : [];
-    return Array.isArray(a) ? a.flat().filter(x=>typeof x==='string') : [];
+    return palancasDesdeIA(memoriaIA.leer(claveMemoriaIA.palancas(clave)));
   }catch(err){ window._traza && window._traza('ia-mensajes/leerPalancas', err); return []; }
 }
 
 function guardarPalancasGastadasIA(clave, usadas){
   if(!clave || !Array.isArray(usadas) || !usadas.length) return;
   try{
-    const j = localStorage.getItem('iaPalancas:'+clave);
-    const prev = j ? JSON.parse(j) : [];
-    const vueltas = (Array.isArray(prev) ? prev : []).concat([usadas]).slice(-_PAL_MAX);
-    localStorage.setItem('iaPalancas:'+clave, JSON.stringify(vueltas));
+    const vueltas = palancasConVueltaIA(memoriaIA.leer(claveMemoriaIA.palancas(clave)), usadas);
+    memoriaIA.escribir(claveMemoriaIA.palancas(clave), JSON.stringify(vueltas));
   }catch(err){ window._traza && window._traza('ia-mensajes/guardarPalancas', err); }
 }
 
 function obtenerBloqueMisMensajesIA(clave){
-  const mios=leerHistorialIA(clave).filter(t=>t && t.quien==='gestor');
-  if(!mios.length) return '';
-  const lista=mios.slice(-4).map(t=>'· "'+String(t.texto).slice(0,220)+'"').join('\n');
-  // "ni su estructura" se retiró: valía para un chat, pero este mismo
-  // bloque lo recibe también la NOTIFICACIÓN FORMAL, cuya estructura es
-  // obligatoria. Pedirle que no la recicle lo ponía a pelear contra su
-  // propio formato y degradaba el documento del segundo mensaje en
-  // adelante. Lo que no debe repetirse son las FRASES y el ARGUMENTO;
-  // qué cuenta como repetirse en un documento se aclara en el núcleo.
-  return `[MENSAJES QUE ESTA MISMA PERSONA YA TE LEYÓ — NO SUENES IGUAL] Tu mensaje nuevo tiene que apoyarse en otro argumento y no reciclar sus frases. Cambia también por dónde empiezas, salvo que el formato del mensaje te obligue a un arranque fijo:\n${lista}`;
+  // "ni su estructura" se retiró del texto: este mismo bloque lo recibe
+  // también la NOTIFICACIÓN FORMAL, cuya estructura es obligatoria. El
+  // texto vive en ia-entrada.js: el servidor lo arma igual.
+  return bloqueMisMensajesDesdeIA(leerHistorialIA(clave));
 }
 
 // ── Diagnóstico de ocupación en el dispositivo (fila informativa en Ajustes) ──
@@ -994,10 +1029,10 @@ function diagnosticoHistorialIA(){
   const r={conversaciones:0, turnos:0, contactos:0, kb:0};
   let chars=0;
   try{
-    for(const k of Object.keys(localStorage)){
+    for(const k of memoriaIA.claves()){
       const esHist=k.startsWith('iaHistorial:'), esCont=k.startsWith(CONTACTO_IA_PREFIJO);
       if(!esHist && !esCont) continue;
-      const raw=localStorage.getItem(k)||'';
+      const raw=memoriaIA.leer(k)||'';
       chars += k.length + raw.length;
       if(esCont){ r.contactos++; continue; }
       r.conversaciones++;
@@ -1020,7 +1055,7 @@ window.renderDiagnosticoHistorialIA = function(){
 // Activity, y dejaría la pantalla esperando una respuesta invisible.
 window._iaVaciarHistoriales = function(){
   try{
-    for(const k of Object.keys(localStorage)) if(k.startsWith('iaHistorial:')||k.startsWith(CONTACTO_IA_PREFIJO)) localStorage.removeItem(k);
+    for(const k of memoriaIA.claves()) if(k.startsWith('iaHistorial:')||k.startsWith(CONTACTO_IA_PREFIJO)) memoriaIA.borrar(k);
   }catch(err){ window._traza && window._traza("ia-mensajes/_iaVaciarHistoriales", err); }
   window.renderDiagnosticoHistorialIA();
   if(window.renderHistorialDirInfo) window.renderHistorialDirInfo();
@@ -1090,27 +1125,13 @@ const BUILD_IA = 'build 29-sep-E · v417 · Hoy, Cartera, la ficha, los avisos y
 //
 // LA FECHA SE ARMA A MANO. `toLocaleDateString` da formatos distintos
 // en JS y en Android para el mismo locale, y esta cadena se compara.
-function _iaHoyISO(){
-  const d = new Date();
-  const p = n => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
-}
-
-function guardarPagosDelClienteIA(wk, requerido, sugerido){
-  if(!wk) return;
-  const c = window.DB && window.DB[wk];
-  if(!c) return;
-  const req = Math.round(Number(requerido)||0);
-  const sug = Math.round(Number(sugerido)||0);
-  if(req <= 0 && sug <= 0) return;              // nada que guardar
-  const hoy = _iaHoyISO();
-  // Sin cambio no se escribe: generar cuatro veces al mismo cliente no
-  // tiene por qué costar cuatro escrituras a Firebase.
-  if(Math.round(Number(c.pagoRequerido)||0) === req &&
-     Math.round(Number(c.pagoSugerido)||0)  === sug &&
-     String(c.pagoFecha||'') === hoy) return;
-  const datos = { pagoRequerido: req, pagoSugerido: sug, pagoFecha: hoy };
-  Object.assign(c, datos);                      // optimista: la ficha ya lo enseña
+//
+// v418 · QUÉ se guarda y cuándo lo decide ia-entrada.js (pagosAGuardarIA
+// y hoyISOIA, con el reloj del teléfono), porque el servidor tiene que
+// saber igual qué cifras lleva ya el cliente. Aquí queda la escritura:
+// entradaCobranzaIA pone las cifras en el cliente —optimista: la ficha
+// ya lo enseña— y llama a esto para Firebase.
+function _escribirPagosDelClienteIA(wk, datos){
   if(!window.ref || !window.db || !window.update) return;
   // Sin await y con catch propio: el gestor está en la calle y un fallo
   // de red no puede detener el mensaje que ya se está escribiendo.
@@ -1410,99 +1431,43 @@ window._iaOpcionesCobrar = function(etapa){
 window.generarMensajeIA = async function(){
   const c=window.DB[window._wk]; if(!c) return;
   const btn=document.getElementById('ia-generar-btn');
-  const telefono=campoTexto('ia-telefono').trim();
-
-  // ── LOS TOPES DE LA SITUACIÓN, TAMBIÉN AQUÍ ─────────────────────
-  // Este camino NO pasaba por el árbitro. Lo aplicaban el servidor y
-  // Mensajes Directos, pero no la ficha — que es la pantalla más usada.
-  // El resultado era que el MISMO mensaje salía distinto según quién
-  // hubiera contestado: por el servidor con la presión corregida, por el
-  // teléfono con la presión cruda. Un fallo invisible, porque los dos
-  // caminos producen un mensaje plausible.
+  // ── LA ENTRADA SALE DE ia-entrada.js (v418) ──────────────────────
+  // Todo lo que se calculaba aquí antes de armar el prompt —la situación
+  // arbitrada, las cifras, el perfil, el acuerdo, la memoria— vive ahora
+  // en entradaCobranzaIA, sin navegador, porque el servidor lo calcula
+  // igual desde los datos crudos (MENSAJE_CRUDO_SERVIDOR). Aquí solo se
+  // juntan esos datos: el estado de la hoja, los campos tal como se
+  // teclearon, lo del gestor, el reloj y quién lee la memoria.
   //
-  // Con diez situaciones era un fallo repartido. Con tres, dos de ellas
-  // declaran topes ("No sé si ya pagó" techo de presión y veto de
-  // objetivo; "Notificación formal" piso de presión y de extensión), así
-  // que era la mayoría de la pantalla.
-  //
-  // El etapaObj sale del árbitro y no se arma a mano: armado a mano se
-  // quedaba sin `formulasPermitidas` ni `voz`, que son las que dejan a la
-  // notificación usar "Atentamente" sin pelearse con las fórmulas
-  // prohibidas.
-  const _arb = resolverSituacionV2({
-    etapa:_iaEtapa, objetivo:_iaObjetivo, presion:_iaTono, extension:_iaExtension
+  // `perfil` y `acuerdo` siguen siendo los de index.html y compromisos.js:
+  // el teléfono calcula exactamente lo de antes. El servidor usa las
+  // copias de ia-entrada.js, vigiladas por entrada-cruda.mjs.
+  const _ahora = Date.now();
+  const _hoja = {
+    etapa:_iaEtapa, objetivo:_iaObjetivo, tono:_iaTono, solucion:_iaSolucion, extension:_iaExtension,
+    monto:_iaIncluirMonto, relacion:_iaRelacion, cifra:_iaCifra, contexto:_iaContexto, oferta:_iaOferta,
+    telContacto:campoTexto('ia-telefono'), lineas:campoTexto('ia-lineas-custom'),
+    montoManual:campoTexto('ia-monto-manual'), atraso:campoTexto('ia-atraso-manual'),
+    pagoSugerido:campoTexto('ia-pago-sugerido'),
+    refTel:campoTexto('ia-ref-tel'), refNombre:campoTexto('ia-ref-nombre'), refContexto:campoTexto('ia-ref-contexto')
+  };
+  const _gestor = { nombre:localStorage.getItem('nombreGestor'),
+                    telControlaMx:localStorage.getItem('telControlaMx'),
+                    telGestor:localStorage.getItem('telGestor') };
+  // Lo que se lee de la memoria queda apuntado: es lo que viaja crudo.
+  const _leer = lectorQueAnotaIA(leerMemoriaParaEntradaIA);
+  const _E = entradaCobranzaIA({
+    cliente:c, clave:window._wk, hoja:_hoja, gestor:_gestor, reloj:relojLocalIA(_ahora), leer:_leer,
+    perfil: x => window.calidadPago(x),
+    acuerdo: () => (window.acuerdoIncumplidoIA ? window.acuerdoIncumplidoIA(window._wk) : null),
+    alGuardarPagos: datos => _escribirPagosDelClienteIA(window._wk, datos)
   });
+  const { _arb, pres, obj, etapaObj, tonoObj, solucionObj, lineasCustom, extensionInstr, esLargoFicha,
+          cuotaNum, montoManual, sugeridoManual, saldoNum, montoPropuesto, incluirMontoEfectivo, diasEfectivos,
+          nombreGestor, firmaTelLinea, horaLimiteLinea, perfilPago, bloqueAvance,
+          bloqueNoRepetir, bloqueMisMensajes, _claveVarRecado, palancasGastadas, bloqueVariedadF,
+          _acuerdo, bloqueAcuerdoF, _esRecado, _refNombre, _refContexto, bloqueDatos, telefono } = _E.calc;
   const sit = _arb.sit;
-  const pres = PRESIONES_V2.find(x=>x.v===_arb.presionEf) || PRESIONES_V2[1];
-  const obj = OBJETIVOS_V2.find(x=>x.v===_arb.objetivoEf) || OBJETIVOS_V2[0];
-
-  const etapaObj=_arb.etapaObj;
-  const tonoObj={v:'presion-'+pres.v, l:pres.l, instr:pres.tono};
-  let solucionObj=SOLUCIONES_IA.find(s=>s.v===_iaSolucion) || SOLUCIONES_IA[0];
-  let solucionEf=_iaSolucion;
-
-  const lineasCustom=campoNum('ia-lineas-custom');
-  let extensionInstr;
-  if(lineasCustom && lineasCustom>0){
-    extensionInstr=`El mensaje debe tener exactamente ${lineasCustom} línea${lineasCustom===1?'':'s'} (ni más ni menos).`;
-  } else {
-    // La extensión EFECTIVA, no la elegida: la notificación formal declara
-    // piso 'largo' y su formato obligatorio (título, "C. Nombre",
-    // "Presente.", firma) se come cuatro líneas antes de decir nada.
-    // extensionDeV2 traduce entre los dos nombres del mismo escalón.
-    const extObj=extensionDeV2(EXTENSIONES_IA, _arb.extensionEf);
-    extensionInstr=`El mensaje debe tener ${extObj ? extObj.instr : '4 a 6 líneas'}.`;
-  }
-  // Misma omisión que tenía el servidor: sin esto, 'detallado' pedía de 8 a
-  // 12 líneas y se le enseñaba un ejemplo de 4.
-  const esLargoFicha = (lineasCustom>0) ? (lineasCustom>=7)
-    : (_arb.extensionEf==='detallado' || _arb.extensionEf==='largo');
-
-  const cuotaNum=Math.round(c.cuotaSemanal||0);
-  const pagosHechos=c.pagosRealizados||0;
-  // Saldo blindado: 0 para ruta o datos incompletos (nunca NaN). El manual manda si viene.
-  const montoManual=leerNumeroManualIA('ia-monto-manual');
-  const atrasoManual=leerNumeroManualIA('ia-atraso-manual');
-  const sugeridoManual=leerNumeroManualIA('ia-pago-sugerido');
-  const saldoNum = montoManual>0 ? montoManual : calcularSaldoConvenioIA(c);
-  // ── LA PROPUESTA EXIGE LAS DOS COSAS ──────────────────────────────
-  // El chip en 'sugerido' Y una cifra capturada. Con el chip puesto y el
-  // campo vacío NO se cae al atraso en silencio: eso mandaría el mensaje
-  // de siempre mientras la pantalla dice que va la propuesta. Se avisa
-  // abajo, en las precondiciones.
-  // Y la situacion tiene que permitirlo: la notificacion formal esta
-  // escrita entera —ejemplos incluidos— alrededor de que la cantidad la
-  // determina el deudor. Lo decide propuestaPermitidaIA, en ia-nucleo.js,
-  // para que el servidor y el telefono no tengan dos copias de la regla.
-  const montoPropuesto = (_iaCifra==='sugerido' && sugeridoManual>0
-                          && propuestaPermitidaIA(_iaEtapa)) ? sugeridoManual : 0;
-  // Se guarda lo CAPTURADO, no lo que acabó viajando: el requerido sigue
-  // siendo el requerido aunque hoy se haya mandado la propuesta.
-  guardarPagosDelClienteIA(window._wk, montoManual, sugeridoManual);
-  // Flag EFECTIVO: checkbox encendido Y monto real que mostrar. Ruta sin manual → nunca hay monto.
-  // El respaldo del teléfono usa el MISMO árbitro que el servidor. Si
-  // decidiera por su cuenta, un fallo de red devolvería la cifra sin que
-  // nadie lo notara — que es como los mensajes viejos volverían a salir.
-  let incluirMontoEfectivo = _iaIncluirMonto && cifraPermitidaIA(_iaEtapa); // gobierna TODAS las cifras; con saldo 0 el builder simplemente no emite monto
-  // Días de atraso: solo del campo manual (lo que trae el PAX), y nunca
-  // en 'seguimiento' (esa etapa no afirma el impago). Hasta v388 este
-  // campo se llamaba "semanas" y se convertía ×7 más abajo; ya viene en
-  // DÍAS, igual que el de Directos (ia-directos.js) y el del panel de
-  // envío — los tres leen la misma pantalla del PAX. Ver el comentario
-  // largo en armar-prompt.mjs.
-  let diasEfectivos = (_iaEtapa!=='seguimiento' && !_arb.sit.sinDias && atrasoManual>0) ? atrasoManual : 0;
-  const nombreGestor=(localStorage.getItem('nombreGestor')||'').trim();
-  const telControlaMx=(localStorage.getItem('telControlaMx')||'').trim();
-  const telGestorFirma=(localStorage.getItem('telGestor')||'').trim();
-  const firmaTelLinea=[telControlaMx,telGestorFirma].filter(Boolean).join(' - ');
-
-  // La hora límite la pedía ÚNICAMENTE "último aviso" (sit.hora), la única
-  // situación que la declaraba. Retirada esa situación en v297, ninguna la
-  // pide: ni visita, ni seguimiento, ni la notificación formal —cuyo único
-  // plazo legítimo es el vencimiento de la oferta del PAX, que no es una
-  // hora del día. Se deja la variable, vacía, porque el constructor la
-  // recibe y una situación futura puede volver a levantar sit.hora.
-  const horaLimiteLinea = '';
 
   // Quien decide si el mensaje puede advertir algo es la PRESIÓN, no la
   // situación: en 'suave' está prohibido mencionar moratorios, buró o
@@ -1516,7 +1481,7 @@ window.generarMensajeIA = async function(){
   // de dejar el hueco, se declara la ausencia y se dice qué gana.
   // v386: obtenerConsecuenciasIA ahora escalona 'notificacion'/'ultima' por
   // días de atraso (ver la constante y el comentario en ia-nucleo.js).
-  // diasEfectivos ya está en DÍAS —ver el comentario de arriba—, así que
+  // diasEfectivos ya está en DÍAS —ver el comentario en ia-entrada.js—, así que
   // esta vez es directo, sin ×7. Antes de v389 aquí se convertía de
   // semanas; convertir una segunda vez habría vuelto a inflar el atraso
   // que el modelo le describe al cliente, el mismo error ya documentado
@@ -1525,81 +1490,6 @@ window.generarMensajeIA = async function(){
   const bloqueConsecuencias = pres.consecOn
     ? obtenerConsecuenciasIA(sit.consec, _diasParaRiesgo)
     : SIN_CONSECUENCIAS_V2;   // era una copia literal de la constante; dos copias es una que se queda vieja
-  const perfilPago = window.calidadPago(c); // solo calibra comunicación — nunca montos ni condiciones
-  const bloqueAvance = obtenerBloqueAvanceIA(c, incluirMontoEfectivo);
-  const bloqueNoRepetir = obtenerBloqueNoRepetirIA(window._wk, _iaEtapa);
-  // Los últimos cuatro mensajes a ESTA persona, de la situación que sean.
-  // La ficha ni los calculaba: solo mandaba el último de esta situación.
-  //
-  // ── Y "ESTA PERSONA" NO SIEMPRE ES EL CLIENTE (v325) ─────────────
-  // En un recado el destinatario es la referencia, así que la memoria
-  // tiene que colgar de SU teléfono. Con la clave del deudor pasaban
-  // las dos cosas a la vez, y las dos mal:
-  //   · el recado veía los mensajes de cobranza del titular y se creía
-  //     un segundo contacto, así que se presentaba en menos palabras a
-  //     alguien que no lo había leído nunca;
-  //   · y al revés, el recado quedaba guardado en el expediente del
-  //     deudor, de donde sale el bloque de "lo que ya le escribiste".
-  // Sin teléfono de referencia todavía, va vacío: es el mismo fallo
-  // hacia el lado caro que ya declara el constructor —identificarse de
-  // más cuesta un renglón, identificarse de menos cuesta el recado.
-  const _claveRecado = _iaEsRecado()
-    ? (_iaRefTel().length===10 ? 'tel:'+_iaRefTel() : '')
-    : claveHistorialIA(window._wk);
-  const bloqueMisMensajes = _claveRecado ? obtenerBloqueMisMensajesIA(_claveRecado) : '';
-  // ── EL RECADO ROTA EN SU PROPIO CAJÓN, Y ES GLOBAL (v327) ────────
-  // `window._wk` es la clave del CLIENTE. Para el recado eso está mal
-  // por los dos lados: lee ángulos gastados del deudor —que no son de
-  // este pool y nunca casan, o sea filtro muerto— y guarda los del
-  // recado encima de los del deudor.
-  //
-  // Y va sin clave de persona A PROPÓSITO. Lo que se reportó desde la
-  // calle no es que el mismo recado salga igual dos veces: es que los
-  // recados a personas DISTINTAS salen iguales entre sí. Una memoria
-  // por referencia no arregla eso; una sola bolsa para todos los
-  // recados, sí.
-  const _claveVarRecado = 'recado';
-  const palancasGastadas = leerPalancasGastadasIA(
-    _iaEsRecado() ? _claveVarRecado : window._wk);
-  // ── ESPACIO PROPIO PARA EL RECADO (v326) ─────────────────────────
-  // 'ficha' guarda las aperturas de los mensajes al DEUDOR. Un recado
-  // no puede leer de ahí —abre de otra manera y por otro motivo, así
-  // que esas fórmulas no le dicen nada— ni escribir ahí, que fue por
-  // lo que en v325 se apagó su registro del todo. Lo que faltaba no era
-  // apagarlo: era darle su propio cajón. La función ya lo admite, el
-  // primer parámetro ES el espacio.
-  const bloqueVariedadF = bloqueVariedadIA(_iaEsRecado() ? 'recado' : 'ficha');
-  // ── SE CALCULABAN Y SE TIRABAN ───────────────────────────────────
-  // semillaVariabilidad, bloqueFewShot, bloquePerfil, bloqueArgumentos y
-  // los dos estilos se armaban aqui y NO se pasaban: construirSystemPromptV2IA
-  // los sortea por dentro desde que se unifico el motor. Se quitan porque
-  // leer el codigo y creer que esas lineas hacen algo es lo que hizo perder
-  // una semana ampliando pools que no llegaban al prompt.
-  //
-  // ── EL ACUERDO PREVIO ESTABA CABLEADO A LOS DOS EXTREMOS Y SIN CABLE ──
-  // acuerdoIncumplidoIA existia, construirBloqueAcuerdoIA existia, el
-  // servidor tenia su ranura (`opciones.acuerdo`) y el constructor su
-  // parametro. Nadie los unia: ni la ficha lo calculaba ni lo mandaba, asi
-  // que `bloqueAcuerdo` era '' en el 100% de los mensajes. Un compromiso
-  // incumplido de los ultimos 30 dias es el mejor motivo que hay para pedir
-  // fecha nueva, y no se estaba usando.
-  const _acuerdo = (incluirMontoEfectivo && window.acuerdoIncumplidoIA)
-    ? window.acuerdoIncumplidoIA(window._wk) : null;
-  const bloqueAcuerdoF = (_acuerdo && _acuerdo.fechaTxt)
-    ? construirBloqueAcuerdoIA({fechaTxt:String(_acuerdo.fechaTxt), montoTxt:String(_acuerdo.montoTxt||'')})
-    : '';
-  // ── EL RECADO NO RECIBE EL EXPEDIENTE ──────────────────────
-  // construirBloqueDatosIA manda numero_cliente, dia_pago, cuota_semanal
-  // y monto_en_atraso. A una referencia no se le puede decir ninguno de
-  // los cuatro, y un dato que viaja es un dato que el modelo puede
-  // escribir por accidente. Se le da otro bloque, no el mismo con
-  // prohibiciones encima.
-  const _esRecado = _iaEsRecado();
-  const _refNombre = _iaRefNombre();
-  const _refContexto = _esRecado ? _iaRefContexto() : '';
-  const bloqueDatos = _esRecado
-    ? construirBloqueDatosRecadoIA(c, firmaTelLinea, nombreGestor, _refNombre)
-    : construirBloqueDatosIA(c, cuotaNum, saldoNum, telefono, nombreGestor, incluirMontoEfectivo, diasEfectivos, 'dias', montoPropuesto);
 
   const systemPrompt = construirSystemPromptV2IA({
     etapaObj, tonoObj, solucionObj, extensionInstr, horaLimiteLinea,
@@ -1673,47 +1563,17 @@ window.generarMensajeIA = async function(){
       const reloj = setTimeout(()=>ctrl.abort(), 12000);   // 12 s y se arma aquí
       const resS = await fetch(ARMAR_PROMPT_URL, {
         method:'POST', headers:{'Content-Type':'application/json'}, signal:ctrl.signal,
-        body: JSON.stringify({
-          cliente: c,
-          opciones: {
-            // Ya arbitrado. El servidor lo vuelve a arbitrar —encajar dos
-            // veces da lo mismo— pero así los dos caminos parten del mismo
-            // sitio y el diagnóstico de abajo no miente sobre lo enviado.
-            etapa:_iaEtapa, objetivo:_arb.objetivoEf, tono:_arb.presionEf,
-            solucion:_iaSolucion, extension:_arb.extensionEf,
-            relacion:_iaRelacion, sinCuenta:!String(c.numCliente||'').trim(),
-            // EL SERVIDOR ES EL CAMINO NORMAL, no el respaldo. Sin esta
-            // línea el recado salía sin el nombre justo en el 99% de las
-            // veces —cuando el servidor contesta— y solo aparecía cuando
-            // fallaba la red. Y hay un segundo daño encima: la segunda
-            // vuelta del guardrail se pide con el prompt del servidor,
-            // así que corregiría el mensaje contra unas instrucciones y
-            // se habría escrito con otras.
-            nombreRef:_refNombre,
-            // EL SERVIDOR ES EL CAMINO NORMAL. Sin esta línea el campo
-            // nuevo solo haría algo cuando fallara la red, que es la
-            // forma más cara que hay de que una función parezca rota.
-            notaRecado:_refContexto,
-            lineas: (lineasCustom>0?lineasCustom:0),
-            incluirMonto: incluirMontoEfectivo,
-            montoManual, atraso: diasEfectivos,
-            // EL SERVIDOR ES EL CAMINO NORMAL, no el respaldo. Sin esta
-            // línea el chip solo haría algo cuando fallara la red — y el
-            // gestor vería la propuesta puesta en pantalla mientras al
-            // cliente le llega el mensaje del atraso.
-            montoPropuesto,
-            perfil: perfilPago, contexto: _iaContexto, oferta: _iaOferta,
-            // Ya resuelto desde aqui: el servidor no lee /compromisos, y
-            // decidir alli que acuerdo cuenta seria una segunda copia de la
-            // regla esperando a desincronizarse.
-            acuerdo: _acuerdo || null,
-            telefono, nombreGestor, firmaTel: firmaTelLinea,
-            horaLimite: horaLimiteLinea
-          },
-          memoria: { noRepetir: bloqueNoRepetir, variedad: bloqueVariedadF,
-                     misMensajes: bloqueMisMensajes, palancasGastadas },
-          ...pedirFinalIA()
-        })
+        body: JSON.stringify(MENSAJE_CRUDO_SERVIDOR
+          // Los datos TAL CUAL (v418): el servidor arma la entrada con
+          // ia-entrada.js, el mismo módulo de aquí arriba, y da la misma
+          // (entrada-cruda.mjs). Es lo que va a mandar Kotlin.
+          ? { crudo: { v:1, tipo:'cobranza', cliente:c, clave:window._wk, hoja:_hoja,
+                       gestor:{ ..._gestor, ahora:_ahora, zona:zonaDelTelefonoIA() },
+                       memoria:_leer.leidas, compromisos:_compromisosDelClienteIA(window._wk) },
+              ...pedirFinalIA() }
+          // La entrada ya armada aquí, campo por campo como en la v417 (ver
+          // `cuerpo` en entradaCobranzaIA).
+          : { ..._E.cuerpo, ...pedirFinalIA() })
       });
       clearTimeout(reloj);
       const js = await resS.json();

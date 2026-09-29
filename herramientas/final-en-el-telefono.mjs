@@ -404,13 +404,21 @@ const canon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !A
 function copiaWww(nombre, cambio) {
   const d = join(tmp, nombre);
   cpSync(join(RAIZ, 'www'), d, { recursive: true });
+  const f = join(d, 'ia-mensajes.js');
+  let s = readFileSync(f, 'utf8');
   if (cambio) {
-    const f = join(d, 'ia-mensajes.js');
-    const s = readFileSync(f, 'utf8');
     const a = 'export const MENSAJE_FINAL_SERVIDOR = true;';
     if (s.split(a).length !== 2) throw new Error('no se encontró una sola vez «' + a + '» en ia-mensajes.js');
-    writeFileSync(f, s.replace(a, 'export const MENSAJE_FINAL_SERVIDOR = false;'));
+    s = s.replace(a, 'export const MENSAJE_FINAL_SERVIDOR = false;');
   }
+  // v418: el modo crudo (MENSAJE_CRUDO_SERVIDOR) se apaga en TODOS los
+  // montajes. Esta herramienta prueba el modo final contra el teléfono de
+  // antes y contra un servidor de antes, y ninguno de los dos conoce el
+  // crudo. El crudo tiene las suyas: entrada-cruda.mjs y
+  // neg-libre-servidor.mjs.
+  const c = 'export const MENSAJE_CRUDO_SERVIDOR = true;';
+  if (s.includes(c)) s = s.replace(c, 'export const MENSAJE_CRUDO_SERVIDOR = false;');
+  writeFileSync(f, s);
   return d;
 }
 // La última versión de www/ sin el interruptor, y el armar-prompt

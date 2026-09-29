@@ -38,6 +38,8 @@ const mal = (donde, m) => { console.log('  ✗ ' + donde + ' — ' + m); fallos+
 const PRIMER_NIVEL_VALIDO = new Set([
   'tipo', 'cliente', 'opciones', 'memoria', 'cual', 'modelo', 'solo_prompt',
   'final', 'correccion', 'revision',
+  // v418: el modo crudo (los datos tal cual; ver desdeCrudoIA en ia-entrada.js).
+  'crudo',
 ]);
 
 /**

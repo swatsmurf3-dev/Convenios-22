@@ -2760,6 +2760,11 @@ function _fijarGestor(id){
     Object.keys(localStorage).forEach(k => {
       if(k.startsWith('iaHistorial:')||k.startsWith('iaPrevMsg:')||k.startsWith('iaVar:')||k.startsWith('sms:')||k.startsWith('contacto')) localStorage.removeItem(k);
     });
+    // v418: la memoria de los mensajes vive también en el almacén nativo
+    // (ia-memoria.js). Se borra ahí lo mismo; si el módulo aún no cargó,
+    // lo hace él al cargar, comparando con el gestor que tenía anotado.
+    try{ window._memoriaIABorrarPrefijos && window._memoriaIABorrarPrefijos(['iaHistorial:','iaPrevMsg:','iaVar:'], id); }
+    catch(err){ window._traza && window._traza("index/_fijarGestor/memoria", err); }
     AJUSTES_POR_GESTOR.forEach(k => localStorage.removeItem(k));
   }
   localStorage.setItem('gestorActivo', id);
@@ -9000,16 +9005,14 @@ async function _msgGenerar(valores){
   try{ panelPrevio = localStorage.getItem('iaPanelV2')==='1'; }catch(err){ window._traza && window._traza("index/elegida", err); }
   try{
     // ── LA HOJA NATIVA GENERA SIEMPRE CON EL PANEL v1 (anotado en la v417) ──
-    // Esto deja `_iaPanelV2` en false mientras corre el generador, y dos
-    // generadores solo van al servidor con el panel v2: negociación
-    // (ia-negociacion.js) y el mensaje a número libre (ia-directos.js).
-    // Desde esta hoja, los dos se arman en el teléfono —negociación además
-    // con la plantilla v1— y los revisa el teléfono, nunca armar-prompt ni
-    // su modo `final`. La ficha, la negociación directa, la respuesta legal
-    // y el Centro de envío sí pasan por el servidor.
-    // Se deja así A PROPÓSITO por ahora: cambiarlo cambia qué mensaje sale
-    // (negociación pasaría a la plantilla v2). Se decide con el paso 5 de
-    // MIGRACION.md, cuando Kotlin pida el texto al servidor directamente.
+    // Esto deja `_iaPanelV2` en false mientras corre el generador. Hasta la
+    // v417, negociación (ia-negociacion.js) y número libre (ia-directos.js)
+    // solo iban al servidor con el panel v2, así que desde esta hoja se
+    // armaban y revisaban en el teléfono. Desde la v418, con
+    // MENSAJE_CRUDO_SERVIDOR, van con los datos crudos y el servidor arma
+    // EL MISMO prompt v1 que el teléfono (la plantilla vive en
+    // ia-entrada.js) y lo revisa con las mismas opciones. Seguir en v1 es
+    // A PROPÓSITO: pasar a v2 cambiaría qué mensaje sale.
     if(panelPrevio && window.setPanelIAv2) window.setPanelIAv2(false);
     // ── RED DE SEGURIDAD ─────────────────────────────────────────────
     // Los fetch ya llevan su propio tope, pero este await es la única

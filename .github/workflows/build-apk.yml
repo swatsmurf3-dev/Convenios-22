@@ -2253,6 +2253,30 @@ jobs:
         run: |
           node herramientas/armar-final.mjs . --sin-historia
 
+      # Paso propio (v418): el modo crudo de armar-prompt. La ficha, la
+      # negociacion v1 y el numero libre de la hoja mandan los datos tal
+      # cual y el servidor arma la entrada con www/ia-entrada.js, el mismo
+      # modulo que usa el telefono. Si las dos entradas se separan, el
+      # mensaje cambia sin que nada lo delate. Comprueba, con el
+      # ia-mensajes.js real y Gemini simulado:
+      #   entrada-cruda      miles de clientes al azar en tres zonas
+      #                      horarias: el servidor (TZ=UTC) arma la misma
+      #                      entrada que el telefono, y las copias de
+      #                      calidadPago y del acuerdo dan lo mismo
+      #   neg-libre-servidor la negociacion v1 y el numero libre: el
+      #                      servidor arma el MISMO prompt que el telefono
+      #                      (plantilla v1 sin cambios) y revisa igual
+      #   memoria-nativa     la memoria de los mensajes en SharedPreferences
+      #                      (plugin MemoriaIA): migracion, copia, gestor
+      # Con --sin-historia comparan contra el telefono de hoy con el
+      # interruptor apagado; la comparacion contra la version anterior
+      # necesita git y se corre en local.
+      - name: Validar la entrada cruda del servidor (entrada-cruda)
+        run: |
+          node herramientas/entrada-cruda.mjs . --sin-historia
+          node herramientas/neg-libre-servidor.mjs . --sin-historia
+          node herramientas/memoria-nativa.mjs .
+
       - name: Compilar
         run: |
           chmod +x android/gradlew

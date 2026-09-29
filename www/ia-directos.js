@@ -20,7 +20,7 @@ import {
 // escáner se escribe desde aquí, y colgarla del global obligaría a que
 // ia-mensajes.js ya se hubiera cargado. Un escritor que a veces no existe
 // es un dato que a veces se pierde en silencio.
-import { campoTexto, campoNum, camposRestaurar, camposLimpiar, campoEscribir } from './ia-campos.js';
+import { campoTexto, camposRestaurar, camposLimpiar, campoEscribir } from './ia-campos.js';
 // Los prompts de lectura por foto viven en ia-nucleo-escaneo.js: son
 // puros y el servidor los sirve, para poder corregirlos con un
 // despliegue el día que el PAX cambie una pantalla.
@@ -85,17 +85,20 @@ async function _promptEscaneo(cual, respaldo){
 import {
   BUILD_IA, TONOS_IA, SOLUCIONES_IA,
   EXTENSIONES_IA, GEMINI_PROXY_URL, ARMAR_PROMPT_URL,
-  PRESIONES_V2, APERTURAS_ESTILO_NEG, CIERRES_ESTILO_NEG,
-  obtenerConsecuenciasIA, obtenerBloqueNoRepetirIA, leerNumeroManualIA,
+  PRESIONES_V2, APERTURAS_ESTILO_NEG, CIERRES_ESTILO_NEG, obtenerBloqueNoRepetirIA, leerNumeroManualIA,
   estiloAleatorioIA, bloqueVariedadIA, variedadRegistrarIA,
   guardarPrevMsgIA, _v2Lbl, bloqueHoyIA,
-  agregarTurnoHistorialIA, obtenerBloqueHistorialIA, obtenerBloqueMisMensajesIA,
+  agregarTurnoHistorialIA, obtenerBloqueHistorialIA,
   importarTurnosHistorialIA, contarTurnosHistorialIA,
   borrarHistorialIA, leerContactoIA, guardarContactoIA,
   borrarContactoIA, ultimoMensajeClienteIA, calcularSaldoConvenioIA,
   fetchConTope,
   pedirFinalIA, finalDelServidorIA, revisionDelServidorIA, etiquetaRevisionIA,
+  MENSAJE_CRUDO_SERVIDOR, leerMemoriaParaEntradaIA, zonaDelTelefonoIA,
 } from './ia-mensajes.js';
+// Lo que el número libre arma antes de pedir el mensaje vive en
+// ia-entrada.js (v418): el servidor lo arma igual desde la hoja.
+import { libreIA, relojLocalIA, lectorQueAnotaIA } from './ia-entrada.js';
 // El motor de Mensajes Directos vive en ia-nucleo-dir.js: es puro y el
 // servidor lo importa igual que el teléfono. Aquí queda solo lo que
 // necesita navegador — los chips, el escaneo por foto y el envío.
@@ -103,10 +106,7 @@ import {
   RELACIONES_DIR2, MOTIVOS_DIR, obtenerCierreDir,
   construirTurnosFewShotDir, construirSystemPromptDirV2, construirBloqueDatosNegDir,
 } from './ia-nucleo-dir.js';
-import { construirSystemPromptV2IA, resolverSituacionV2, extensionDeV2,
-         OBJETIVOS_V2, SITUACIONES_UNIFICADAS_V2, SIN_CONSECUENCIAS_V2,
-         construirBloqueDatosIA, construirBloqueDatosRecadoIA,
-         construirBloqueContextoIA, configGeneracionIA,
+import { resolverSituacionV2, SITUACIONES_UNIFICADAS_V2, configGeneracionIA,
          leerRespuestaIA, pedirConEsperaIA } from './ia-nucleo.js';
 import { renderPanelNeg2, construirSystemPromptNegV2, construirBloqueExcusaNegociacionIA,
          construirBloqueAlternativasNegociacionIA, obtenerEjemploFewShotNegociacionIA,
@@ -951,235 +951,43 @@ window.generarMensajeDirecto = async function(){
   if(!telefono || telefono.replace(/\D/g,'').length<10){ window._iaAvisar('Escribe un teléfono válido (10 dígitos).'); return; }
 
   const btn=document.getElementById('dir-generar-btn');
-  // Aquí se calculaban motivoObj, tonoObj y alternativaInstr. Ninguna
-  // llegaba al prompt desde v253: el constructor unificado recibe _arbD,
-  // _presD y _solD. motivoObj sí llegaba al TURNO DE EJEMPLO, y como venía
-  // de _dirMotivo —que la pantalla nativa no escribe— le enseñaba al modelo
-  // una situación distinta de la que le ordenaba el prompt.
-
-  // ── EL CAMPO DE LÍNEAS EXACTAS NO LLEGABA AL PROMPT ──────────────
-  // Aquí se armaba `extensionInstr` con lo que el gestor tecleó y NADIE lo
-  // leía: el constructor de abajo se armaba su propia cadena a partir de
-  // _extD. Tecleabas 5 y el prompt seguía pidiendo "4 a 6 líneas".
-  //
-  // Y la cadena de aquí usaba además la extensión CRUDA (_dirExtension) en
-  // vez de la efectiva del árbitro, así que de haberse usado se habría
-  // saltado el piso de la notificación formal.
-  //
-  // Se arma junto a _extD, que es donde está el dato bueno, y con la misma
-  // regla que la ficha: las líneas exactas ganan sobre la extensión.
-  const lineasCustom=campoNum('dir-lineas-custom');
-
-  const nombreGestor=(localStorage.getItem('nombreGestor')||'').trim();
-  const telControlaMx=(localStorage.getItem('telControlaMx')||'').trim();
-  const telGestorFirma=(localStorage.getItem('telGestor')||'').trim();
-  const firmaTelLinea=[telControlaMx,telGestorFirma].filter(Boolean).join(' - ');
-
-  // Monto y días de atraso: opcionales y disponibles para cualquier motivo. Solo se pasan
-  // al modelo si el usuario los llenó (a mano o por el escaneo PAX). Nunca se inventan ni se calculan.
-  const montoManual=leerNumeroManualIA('dir-monto');   // lector robusto: "1,500"/"$800" → número
-  const diasManual=leerNumeroManualIA('dir-dias');
-  // ── EL ATRASO NO ENTRA DONDE NO SE AFIRMA EL IMPAGO ──────────────
-  // El servidor ya lo filtraba (`o.etapa !== 'seguimiento'`) y el respaldo
-  // del teléfono no: escribía `dias_de_atraso: 12` en "No sé si ya pagó",
-  // que es LA situación cuya premisa es que no sabes si el cliente pagó.
-  // Medido en el diferencial: mismo caso, dos mensajes, y el del teléfono
-  // afirmaba un impago que el del servidor no afirmaba.
-  const diasEfectivos = (V2D.escena!=='seguimiento' && diasManual>0) ? diasManual : 0;
-  // Los dos numeros viajan en el bloque de datos que se arma mas abajo,
-  // con construirBloqueDatosIA y unidad 'dias' — el mismo que arma el
-  // servidor. Aqui habia un [DATOS ADICIONALES] hecho a mano que no se
-  // usaba en ninguna parte.
-
-  // Toda la herramienta es de negociación/convencimiento: todos los clientes son deudores y en
-  // todos se busca que quieran pagar. El motivo solo aporta CONTEXTO (por qué se contacta), no
-  // decide si el mensaje negocia — siempre negocia.
-  // ── LA CASILLA "INCLUIR ADVERTENCIAS" NO ESTÁ CONECTADA ──────────
-  // Aquí se leía `_dirIncluirConsecuencias` para armar un bloque que el
-  // constructor nunca recibía: quien decide si el mensaje puede advertir
-  // algo es `_presD.consecOn`, o sea el chip de PRESIÓN del panel v2 (ver
-  // el objeto de abajo). La casilla existe, se pinta y se puede marcar —
-  // y no cambia una sola palabra del mensaje.
-  //
-  // No se arregla aquí porque no es un fallo de código sino una decisión
-  // pendiente: o la casilla se retira, o la presión deja de mandar sobre
-  // ella. Se deja el estado y su interruptor intactos, y fuera el cálculo
-  // que engañaba al que leyera esto.
-  // ═ PANEL v2: Presión decide tono+advertencias; alternativa fija en abono (abridor universal);
-  //   Relación desvía el mensaje entero cuando el destinatario es una referencia ═
-  // bloqueCierre salía de obtenerCierreDir() y tampoco llegaba: el cierre
-  // lo manda el objetivo, vía _objD.cierre.
-  // ── EL RECADO TIENE SU PROPIO CAJÓN, TAMBIÉN AQUÍ (v327) ─────────
-  // v326 le dio uno a la ficha y este camino se quedó atrás. Con 'dir'
-  // pasaban las dos cosas, y las dos mal: al recado se le enseñaban
-  // como fórmulas quemadas las aperturas de los mensajes al DEUDOR —que
-  // abren por otro motivo y no le dicen nada— y sus propias aperturas
-  // quedaban guardadas encima de las del deudor.
-  //
-  // Es el mismo espacio 'recado' que usa la ficha, a propósito: los
-  // recados salen del mismo teléfono y quien los recibe no sabe por
-  // qué pantalla se escribieron. Una sola bolsa para todos.
-  const _esRecadoVar = (V2D.relacion === 'referencia');
-  const bloqueVariedadD = bloqueVariedadIA(_esRecadoVar ? 'recado' : 'dir');
-  // Anti-repetición para contactos de campo recurrentes, con clave por teléfono (no hay
-  // cliente en DB). Reusa los helpers genéricos de la ficha.
-  const _dirTel10 = telefono.replace(/\D/g,'').slice(-10);
-  const bloqueNoRepetirDir = obtenerBloqueNoRepetirIA('dir:'+_dirTel10, 'directo');
-  // Memoria de conversación por número (misma llave que la ficha de cliente, ver claveHistorialIA):
-  // el ida-y-vuelta real da coherencia, y los mensajes ya enviados se prohíben como fórmulas quemadas.
-  guardarContactoDesdeFormulario(_dirTel10); // lo capturado queda recuperable por teléfono
-  const _claveHistDir = 'tel:'+_dirTel10;
-  const bloqueMisMensajesDir = obtenerBloqueMisMensajesIA(_claveHistDir);
-  // ── LA ROTACIÓN DE PALANCAS ESTABA MUERTA POR EL CAMINO NORMAL ───
-  // Se leían para el respaldo y NO se mandaban en `memoria`, así que el
-  // servidor —que es quien contesta casi siempre— sorteaba con la bolsa
-  // completa. Y las que sí se guardaban como gastadas eran las del
-  // teléfono, que nadie había usado. Medido: con la memoria puesta, la
-  // palanca repetida cae 57–60%; sin ella, no cae nada.
-  // Y las palancas igual: por teléfono para el deudor, en la bolsa común
-  // para el recado. Ver la nota de arriba y la de ia-mensajes.js.
-  const _claveVarD = _esRecadoVar ? 'recado' : _claveHistDir;
-  const _palancasGastadasDir = (window.leerPalancasGastadasIA ? window.leerPalancasGastadasIA(_claveVarD) : []);
-
-  // ── AQUÍ VIVÍA EL BLOQUE DEL PANEL v2 DE DIRECTOS (v297: retirado) ──
-  // Traducía V2D.escena con ESCENAS_DIR2 y V2D.resultado con
-  // RESULTADOS_DIR2. Desde v253 la pantalla escribe en V2D.escena los
-  // valores de SITUACIONES_V2 ('visita', 'seguimiento', 'notificacion'),
-  // que esa tabla no contiene: el `find` caía SIEMPRE al respaldo
-  // —'Estoy en su puerta y no abren'— y todo lo que calculaba lo pisaba
-  // después el camino unificado de abajo. La única salida que sobrevivía
-  // era motivoObj, y por ahí se colaba al turno de ejemplo.
-  //
-  // `bloqueDestinatario` se calculaba y no se usaba: el bloque del
-  // destinatario lo pone el constructor a partir de `relacion`.
-  // ── v253: UN SOLO MOTOR ────────────────────────────────────────
-  // Hasta v252 esto tenía constructor propio (construirSystemPromptDirV2)
-  // y vocabulario propio (Motivo/Tono) para el MISMO trabajo que la
-  // ficha: escribirle a un deudor. El gestor no podía saber cuál de los
-  // dos estaba usando, y los mensajes salían distintos sin motivo.
-  //
-  // Ahora pasa por construirSystemPromptV2IA, igual que la ficha. Lo
-  // único que cambia es que aquí no hay expediente: sinCuenta declara
-  // que no hay número de cliente, y el constructor deja de pedir un dato
-  // que no existe en vez de dejar que el modelo lo invente.
-  const _arbD = resolverSituacionV2({
-    etapa: V2D.escena, objetivo: V2D.resultado,
-    presion: V2D.presion, extension: _dirExtension
-  });
-  const _presD = PRESIONES_V2.find(x=>x.v===_arbD.presionEf) || PRESIONES_V2[1];
-  const _objD  = OBJETIVOS_V2.find(x=>x.v===_arbD.objetivoEf) || OBJETIVOS_V2[0];
-  const _solD  = SOLUCIONES_IA.find(x=>x.v===_dirSolucion) || SOLUCIONES_IA[0];
-  // La EFECTIVA, no la elegida: la notificación formal declara piso de
-  // extensión y este camino lo ignoraba, igual que lo ignoraba la ficha.
-  const _extD  = extensionDeV2(EXTENSIONES_IA, _arbD.extensionEf) || EXTENSIONES_IA[1];
-  const _extInstrD = (lineasCustom>0)
-    ? `El mensaje debe tener exactamente ${lineasCustom} línea${lineasCustom===1?'':'s'} (ni más ni menos).`
-    : `El mensaje debe tener ${_extD.instr}.`;
-  const _cuentaD = String(campoTexto('dir-cuenta')||'').trim();
-  // La oferta autorizada del PAX. El constructor la convierte en
-  // [OFERTA AUTORIZADA POR PAX] y decide su forma según si el mensaje es
-  // corto, si es documento y si puede afirmar el adeudo — igual que en la
-  // ficha. Aquí solo se lee y se pasa: quien sabe cómo se escribe es el
-  // constructor, no la pantalla.
-  const _ofertaD = String(campoTexto('dir-oferta')||'').trim();
-
-  const systemPrompt = construirSystemPromptV2IA({
-    etapaObj: _arbD.etapaObj,
-    tonoObj: {v:'presion-'+_presD.v, l:_presD.l, instr:_presD.tono},
-    solucionObj: _solD,
-    extensionInstr: _extInstrD,   // líneas exactas si las hay; si no, la del árbitro
-    horaLimiteLinea: '',
-    nombreGestor, firmaTelLinea,
-    incluirMonto: montoManual>0,
-    // Sin expediente no hay historial del que sacar perfil de pago, y la
-    // notificación formal lo veta aunque lo hubiera (_arbD.perfilOff).
-    perfilPago: null,
-    // v386: diasEfectivos ya está en DÍAS (este campo, a diferencia del de
-    // la ficha, siempre pide días — ver la nota junto a su declaración),
-    // así que viaja tal cual: es lo que obtenerConsecuenciasIA usa para
-    // escalonar 'notificacion'/'ultima' por días de atraso.
-    bloqueConsecuencias: _presD.consecOn
-      ? obtenerConsecuenciasIA(_arbD.sit.consec || _arbD.sit.v, diasEfectivos)
-      : SIN_CONSECUENCIAS_V2,
-    bloqueAvance: '',
-    bloqueNoRepetir: bloqueNoRepetirDir,
-    // Se calculaban y se tiraban desde v253: el constructor no tenía
-    // ranura. La clave es el teléfono, que aquí es el único identificador.
-    bloqueMisMensajes: bloqueMisMensajesDir,
-    palancasGastadas: _palancasGastadasDir,
-    bloqueVariedad: bloqueVariedadD,
-    bloqueContexto: construirBloqueContextoIA(detalle),
-    // ── LA MISMA NOTA, LEÍDA COMO DETALLES DEL RECADO ────────────────
-    // Esta pantalla no tiene campo propio de referencia —tampoco captura
-    // su nombre— así que «Detalles a saber» es la única nota que hay. En
-    // un recado ese texto entra MUDO por bloqueContexto, o sea que hasta
-    // ahora no cambiaba nada y no lo decía.
-    //
-    // Se manda también como notaRecado para que el constructor le saque
-    // señales. El texto sigue sin viajar: leerNotaRecadoIA devuelve
-    // directivas, nunca palabras de la nota. Y va aquí y no solo en la
-    // ficha porque el mismo recado escrito desde dos pantallas tiene que
-    // salir igual: quien lo recibe no sabe por cuál se escribió.
-    notaRecado: _esRecadoVar ? detalle : '',
-    // Texto crudo, no bloque armado: es el constructor quien conoce la
-    // extensión efectiva y la situación, y por tanto cómo tiene que caer.
-    oferta: _ofertaD,
-    cierreInstr: _objD.cierre,
-    esLargo: (lineasCustom>0) ? (lineasCustom>=7)
-           : (_arbD.extensionEf==='detallado' || _arbD.extensionEf==='largo'),
-    relacion: V2D.relacion,
-    sinCuenta: !_cuentaD
-  });
-
-  // ── EL RESUMEN DE CASO SE FUE CON LOS TURNOS ─────────────────────
-  // `resumenCaso` existía para encabezar los ejemplos few-shot de Directos
-  // ("Genera el mensaje. (situación: …; presión: …)"). Sin esos turnos ya
-  // no tiene destino, y sus dos etiquetas —extLabelCaso, altLabelCaso—
-  // tampoco. Se quitan enteras: una variable calculada que nadie lee es
-  // exactamente lo que hizo perder una semana ampliando pools que no
-  // llegaban al prompt.
-  // ── EL RESPALDO NO ARMABA EL MISMO PROMPT QUE EL SERVIDOR ────────
-  // Iba `construirTurnosFewShotDir(resumenCaso)`: los ejemplos de la epoca
-  // v1 de Directos, en el registro descartado ("le caigo", "se lo checo",
-  // "que le queda mejor, manana o tarde", "ando por su zona hasta las
-  // seis"), y con el vocabulario `motivo:`/`tono formal` que se retiro en
-  // v253. El system prompt de esta misma peticion dice "el momento es HOY,
-  // el dia no se negocia" y ahi al lado le ensenaba lo contrario. Entre lo
-  // que se le dice y lo que se le ensena, copia lo que se le ensena.
-  //
-  // Y peor: los turnos NO llevaban ningun dato. `bloqueDatosAdicionales`
-  // —el monto y los dias que tecleo el gestor, o que leyo el escaner del
-  // PAX— se calculaba veinte lineas mas arriba y no se usaba en ningun
-  // sitio. Mientras tanto el prompt ordena "si [DATOS_CLIENTE] trae
-  // monto_en_atraso, ESCRIBELO tal cual". No habia [DATOS_CLIENTE]: el
-  // modelo tenia la orden de escribir una cifra y ninguna cifra que
-  // escribir, que es la puerta por la que se inventa uno.
-  //
-  // Ahora el respaldo manda exactamente lo que manda el servidor: el
-  // bloque de datos, con el atraso en DIAS, que es lo que pide el campo.
-  const _cliLibre = { nombre, numCliente:_cuentaD };
-  // ── EL RECADO A UNA REFERENCIA NO RECIBE EL EXPEDIENTE ─────────
-  // Mismo motivo que en la ficha: numero_cliente, monto_en_atraso y
-  // dias_de_atraso no pueden salir hacia un tercero, y la forma de que
-  // no salgan es no mandárselos. Aquí `nombre` es la persona a la que
-  // BUSCAS, no quien recibe — ver la pista del campo en index.html.
-  const _esRecadoD = (V2D.relacion === 'referencia');
-  const userPrompt = _esRecadoD
-    ? construirBloqueDatosRecadoIA(_cliLibre, firmaTelLinea, nombreGestor)
-    : construirBloqueDatosIA(
-        _cliLibre, 0, montoManual, telefono, nombreGestor,
-        montoManual > 0, diasEfectivos, 'dias'
-      );
-  const turnosFewShot = [{role:'user', parts:[{text:userPrompt}]}];
+  // ── LO QUE SE ARMA ANTES DE PEDIR EL MENSAJE: ia-entrada.js (v418) ──
+  // Las líneas exactas, el monto y los días, el árbitro, la memoria por
+  // teléfono y el prompt —el mismo constructor que la ficha— salen de
+  // libreIA, sin navegador: con MENSAJE_CRUDO_SERVIDOR el servidor arma
+  // exactamente esto desde la hoja. Aquí quedan las lecturas de la
+  // pantalla y lo que se escribe (la ficha del contacto y las palancas).
+  const _ahora = Date.now();
+  const _hojaDir = {
+    nombre:campoTexto('dir-nombre'), telefono:campoTexto('dir-telefono'), detalle:campoTexto('dir-detalle'),
+    lineas:campoTexto('dir-lineas-custom'), monto:campoTexto('dir-monto'), dias:campoTexto('dir-dias'),
+    cuenta:campoTexto('dir-cuenta'), oferta:campoTexto('dir-oferta'),
+    escena:V2D.escena, resultado:V2D.resultado, presion:V2D.presion, relacion:V2D.relacion,
+    solucion:_dirSolucion, extension:_dirExtension
+  };
+  const _gestorDir = { nombre:localStorage.getItem('nombreGestor'),
+                       telControlaMx:localStorage.getItem('telControlaMx'),
+                       telGestor:localStorage.getItem('telGestor') };
+  // Lo capturado queda recuperable por teléfono.
+  guardarContactoDesdeFormulario(telefono.replace(/\D/g,'').slice(-10));
+  const _leerDir = lectorQueAnotaIA(leerMemoriaParaEntradaIA);
+  const _L = libreIA({ hoja:_hojaDir, gestor:_gestorDir, reloj:relojLocalIA(_ahora), leer:_leerDir });
+  const { systemPrompt, userPrompt, turnosFewShot } = _L;
+  const { lineasCustom, firmaTelLinea, nombreGestor, montoManual, diasManual, diasEfectivos, _esRecadoVar,
+          _esRecadoD, _dirTel10, _claveHistDir, _claveVarD, _cuentaD, _ofertaD, bloqueVariedadD,
+          bloqueNoRepetirDir, bloqueMisMensajesDir, _palancasGastadasDir } = _L.calc;
   if(window.guardarPalancasGastadasIA)
-    window.guardarPalancasGastadasIA(_claveVarD, construirSystemPromptV2IA.ultimasPalancas || []);
+    window.guardarPalancasGastadasIA(_claveVarD, _L.palancas);
 
   btn.disabled=true; const txtOriginal=btn.textContent; btn.textContent='⏳ Generando…';
   try{
     // ── SERVIDOR PRIMERO, TELÉFONO COMO RESPALDO ──────────────────
-    // Mismo camino que la ficha, el panel de envío y negociación. Solo
-    // para el panel v2: el camino v1 arma su prompt con una plantilla
-    // propia que no vive en ia-nucleo-dir.js.
+    // Mismo camino que la ficha, el panel de envío y negociación. Hasta
+    // la v417, solo para el panel v2 —y la hoja nativa fuerza el v1—, así
+    // que desde la hoja el número libre nunca pasaba por el servidor.
+    // Desde la v418, con MENSAJE_CRUDO_SERVIDOR, también va: con los datos
+    // crudos, y el servidor arma libreIA, el MISMO prompt de aquí arriba
+    // (no el camino 'libre' de armarCobranza, que es el del panel v2).
     //
     // Este es el único de los cuatro que manda `contents` de varios
     // turnos en vez de un bloque de datos: los ejemplos few-shot van
@@ -1188,13 +996,19 @@ window.generarMensajeDirecto = async function(){
     let data=null, lastErr=null, viaServidor=false;
     let _srvSys='', _srvUser='';   // los prompts reales, si contesto el servidor
     let _srvFinal=null;            // v417: el texto ya revisado por el servidor
-    if(_iaPanelV2){
+    if(_iaPanelV2 || MENSAJE_CRUDO_SERVIDOR){
       try{
         const ctrl=new AbortController();
         const reloj=setTimeout(()=>ctrl.abort(), 12000);
         const resS=await fetchConTope(ARMAR_PROMPT_URL, {
           method:'POST', headers:{'Content-Type':'application/json'}, signal:ctrl.signal,
-          body: JSON.stringify({
+          body: JSON.stringify(!_iaPanelV2
+          // v1 (la hoja): los datos tal cual; la memoria, la que se leyó arriba.
+          ? { crudo:{ v:1, tipo:'libre', hoja:_hojaDir,
+                      gestor:{ ..._gestorDir, ahora:_ahora, zona:zonaDelTelefonoIA() },
+                      memoria:_leerDir.leidas },
+              ...pedirFinalIA() }
+          : {
             tipo:'cobranza',
             cliente:{ nombre, numCliente:(campoTexto('dir-cuenta')||'').trim() },
             opciones:{
@@ -1252,6 +1066,11 @@ window.generarMensajeDirecto = async function(){
           // Las que de verdad usó el prompt que escribió el mensaje. Sin
           // esto se guardaban las del respaldo, que no llegó a usarse.
           // Mismo arreglo que ya tenía la ficha.
+          // OJO (v418, sin corregir): en un recado esto guarda con la llave
+          // del teléfono (_claveHistDir) y no en la bolsa 'recado'
+          // (_claveVarD), que es de donde se leyeron. La ficha usa la misma
+          // llave para leer y guardar. Hasta la v417 solo pasaba con el panel
+          // v2; con MENSAJE_CRUDO_SERVIDOR pasa también desde la hoja.
           if(Array.isArray(js.palancas) && window.guardarPalancasGastadasIA)
             window.guardarPalancasGastadasIA(_claveHistDir, js.palancas);
           _srvFinal = await finalDelServidorIA(js);
