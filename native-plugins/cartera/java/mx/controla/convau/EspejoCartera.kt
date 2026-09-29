@@ -1,5 +1,6 @@
 package mx.controla.convau
 
+import com.getcapacitor.JSObject
 import com.getcapacitor.PluginCall
 import org.json.JSONTokener
 import java.util.concurrent.Executors
@@ -52,7 +53,16 @@ import java.util.concurrent.atomic.AtomicLong
  * diferencia sin serlo.
  *
  * Interruptor: ACTIVO. En false no se lee, no se arma y no se compara
- * nada; Cartera no se entera.
+ * nada; Cartera no se entera (y CarteraDirecto no abre ni repinta: su
+ * compuerta dice «espejo apagado»).
+ *
+ * ═══ LA COMPUERTA DE CarteraDirecto (v417) ═══
+ * De aquí sale lo que CarteraDirecto necesita para abrir o repintar
+ * Cartera sin JS: si en ESTE arranque el espejo ya confirmó una
+ * comparación idéntica y ninguna diferencia, si lo último de JS era
+ * comparable y si no hay filtro puesto (compuertaCerrada). También
+ * guarda las últimas miniaturas que mandó JS, que Kotlin no sabe leer
+ * de Firebase y sin las que la lista saldría sin fotos.
  */
 object EspejoCartera {
 
@@ -67,6 +77,58 @@ object EspejoCartera {
 
     /** El último contrato recibido: si llega otro antes de leer éste, éste ya no dice nada. */
     private val ultimo = AtomicLong(0)
+
+    // La compuerta. Los escribe el hilo de este espejo (ultimoComparable)
+    // y el de Espejos (ultimoIdentico); los lee el principal.
+    @Volatile private var ultimoComparable = false
+    @Volatile private var ultimoIdentico = false
+
+    // Los filtros que la pantalla le pidió a JS, con la MISMA mezcla que
+    // hace el oyente de 'cambioFiltro' en index.html: cada llave que
+    // viene reemplaza la suya; la que no viene se queda como estaba.
+    @Volatile private var filtroEstado = ""
+    @Volatile private var filtroTipo = ""
+    @Volatile private var filtroZona = ""
+    @Volatile private var busqueda = ""
+
+    /** Las últimas miniaturas que mandó JS, por clienteId. Ver CarteraContrato.miniaturasNuevas. */
+    @Volatile var miniaturas: Map<String, String> = emptyMap()
+        private set
+
+    /**
+     * ¿Puede Kotlin abrir o repintar Cartera sin esperar a JS? null = sí.
+     * Si no, el motivo, que sale en Permisos. Ver
+     * CarteraContrato.motivoCompuertaCerrada.
+     */
+    fun compuertaCerrada(): String? {
+        // Sin preguntarle a Espejos: de() crearía una línea «Cartera
+        // nativa» vacía en Permisos para un espejo apagado.
+        if (!ACTIVO) return "espejo apagado"
+        val c = Espejos.de(NOMBRE, TITULO)
+        return CarteraContrato.motivoCompuertaCerrada(
+            c.activo, c.identicas, c.difieren, c.errores,
+            ultimoComparable, ultimoIdentico, hayFiltroEnPantalla()
+        )
+    }
+
+    private fun hayFiltroEnPantalla(): Boolean =
+        filtroEstado.isNotEmpty() || filtroTipo.isNotEmpty() || filtroZona.isNotEmpty() || busqueda.isNotEmpty()
+
+    /**
+     * Lo llama CarteraSheetPlugin.notificar con cada 'cambioFiltro' que
+     * la pantalla le manda a JS. Así la compuerta se cierra en el MISMO
+     * toque del filtro, sin esperar a que JS devuelva la lista filtrada.
+     */
+    fun anotarFiltro(datos: JSObject) {
+        try {
+            if (datos.has("estado")) filtroEstado = datos.optString("estado", "")
+            if (datos.has("tipo")) filtroTipo = datos.optString("tipo", "")
+            if (datos.has("zona")) filtroZona = datos.optString("zona", "")
+            if (datos.has("busqueda")) busqueda = datos.optString("busqueda", "")
+        } catch (err: Throwable) {
+            Traza.anota("EspejoCartera.anotarFiltro", err)
+        }
+    }
 
     /**
      * Lo llaman mostrarCartera y actualizarCartera con la misma llamada
@@ -83,6 +145,8 @@ object EspejoCartera {
             val urgencia = call.getString("gruposUrgenciaJson") ?: "[]"
             val zona = call.getString("gruposZonaJson") ?: "[]"
             val disponibles = call.getString("zonasDisponiblesJson") ?: "[]"
+            // Lo que está en pantalla ahora lo pintó JS (ver CarteraDirecto).
+            CarteraDirecto.pintoJs()
             val gen = ultimo.incrementAndGet()
             hilo.execute { preparar(gen, ahora, kpis, urgencia, zona, disponibles) }
         } catch (err: Throwable) {
@@ -100,13 +164,28 @@ object EspejoCartera {
             arbol["gruposZona"] = Espejos.aArbol(JSONTokener(zona).nextValue())
             arbol["zonasDisponibles"] = Espejos.aArbol(JSONTokener(disponibles).nextValue())
             val js = CarteraContrato.sinMiniaturas(arbol)
-            if (CarteraContrato.dejaClientesFuera(js)) {
+            val comparable = !CarteraContrato.dejaClientesFuera(js)
+            miniaturas = CarteraContrato.miniaturasNuevas(miniaturas, arbol, comparable)
+            ultimoComparable = comparable
+            if (!comparable) {
                 Espejos.sinComparar(NOMBRE, TITULO)
                 return
             }
+            // La compuerta necesita saber cómo salió ESTA comparación, y
+            // Espejos solo cuenta. Así que aquí también se compara (es
+            // barato junto a armar): la primera vez que difiere, la
+            // compuerta se cierra mientras se confirma; si a los 3 s sigue
+            // igual de distinta, Espejos la cuenta y se cierra ya para
+            // toda la sesión.
+            var intentos = 0
             Espejos.comparar(NOMBRE, TITULO, js, confirmar = true) {
                 val crudos = FirebaseNativeBridge.clientesCrudosParaEspejo() ?: return@comparar null
-                CarteraContrato.armar(crudos, ahora)
+                val nativo = CarteraContrato.armar(crudos, ahora)
+                intentos++
+                val igual = EspejoArbol.primeraDiferencia(js, nativo) == null
+                ultimoIdentico = igual
+                if (!igual && intentos > 1) CarteraDirecto.diferenciaConfirmada()
+                nativo
             }
         } catch (err: Throwable) {
             // Un JSON de JS que no se deja leer es un error del espejo, no

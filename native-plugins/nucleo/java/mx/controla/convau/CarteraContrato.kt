@@ -743,4 +743,101 @@ object CarteraContrato {
         for (g in grupos) n += ((g as? Map<*, *>)?.get("clientes") as? List<*>)?.size ?: 0
         return n.toDouble() != total.toDouble()
     }
+
+    // ── Lo que CarteraDirecto necesita para pintar (v417) ──────────
+
+    /**
+     * Las miniaturas que mandó JS, por cliente (solo las que traen algo).
+     *
+     * Kotlin no lee fotosMini/, así que para pintar Cartera él solo se
+     * queda con las últimas que mandó JS. `completo`: la lista de JS
+     * traía a TODOS los clientes (sin filtro que excluya) y reemplaza lo
+     * anterior; si no, solo se actualizan los que venían, para que un
+     * filtro no le borre la foto a los que dejó fuera.
+     */
+    fun miniaturasNuevas(previas: Map<String, String>, arbolJs: Map<String, Any?>, completo: Boolean): Map<String, String> {
+        val out: HashMap<String, String> = if (completo) HashMap() else HashMap(previas)
+        for (clave in listOf("gruposUrgencia", "gruposZona")) {
+            val grupos = arbolJs[clave] as? List<*> ?: continue
+            for (g in grupos) {
+                val clientes = (g as? Map<*, *>)?.get("clientes") as? List<*> ?: continue
+                for (c in clientes) {
+                    val m = c as? Map<*, *> ?: continue
+                    val id = m["clienteId"] as? String ?: continue
+                    val foto = m[CAMPO_MINIATURA] as? String
+                    if (foto.isNullOrEmpty()) out.remove(id) else out[id] = foto
+                }
+            }
+        }
+        return out
+    }
+
+    /**
+     * El árbol de armar() con la miniatura de cada cliente, como la pone
+     * _clienteCarteraAJson: la que haya, o '' si no hay. Es lo que
+     * CarteraDirecto le da a la pantalla; sin esto, abrir o repintar
+     * desde Kotlin dejaría a todos sin foto.
+     */
+    fun conMiniaturas(arbol: Map<String, Any?>, miniaturas: Map<String, String>): Map<String, Any?> {
+        val out = LinkedHashMap<String, Any?>(arbol)
+        for (clave in listOf("gruposUrgencia", "gruposZona")) {
+            val grupos = arbol[clave] as? List<*> ?: continue
+            val nuevos = ArrayList<Any?>(grupos.size)
+            for (g in grupos) {
+                if (g !is Map<*, *>) { nuevos.add(g); continue }
+                val copia = LinkedHashMap<String, Any?>()
+                for ((k, x) in g) copia[k.toString()] = x
+                val clientes = g["clientes"] as? List<*>
+                if (clientes != null) {
+                    val conFoto = ArrayList<Any?>(clientes.size)
+                    for (c in clientes) {
+                        if (c is Map<*, *>) {
+                            val m = LinkedHashMap<String, Any?>()
+                            for ((k, x) in c) m[k.toString()] = x
+                            m[CAMPO_MINIATURA] = miniaturas[c["clienteId"] as? String ?: ""] ?: ""
+                            conFoto.add(m)
+                        } else {
+                            conFoto.add(c)
+                        }
+                    }
+                    copia["clientes"] = conFoto
+                }
+                nuevos.add(copia)
+            }
+            out[clave] = nuevos
+        }
+        return out
+    }
+
+    /**
+     * La compuerta de CarteraDirecto: ¿puede Kotlin abrir o repintar
+     * Cartera sin esperar a JS? null = sí; si no, el motivo, que sale en
+     * Ajustes → Permisos. Pura, para que la prueben CarteraContratoTest y
+     * espejo-cartera-contrato.mjs; el estado lo pone EspejoCartera.
+     *
+     * Todo se mide en ESTE arranque: un «idéntico» de ayer no dice nada
+     * de la cartera ni del SDK de hoy. Una sola diferencia confirmada (o
+     * un error del espejo) la cierra hasta reiniciar la app.
+     *
+     * Y con un filtro o una búsqueda puestos, cerrada: Kotlin arma la
+     * cartera SIN filtrar, y pintarla encima de una filtrada le enseñaría
+     * al gestor clientes que acaba de esconder. Se mira dos veces: lo
+     * último que mandó JS (¿dejaba clientes fuera?) y lo último que la
+     * pantalla le pidió a JS (`filtroEnPantalla`), porque un filtro que
+     * hoy no deja a nadie fuera puede dejar a alguien con el cobro de
+     * mañana.
+     */
+    fun motivoCompuertaCerrada(
+        activo: Boolean, identicas: Int, difieren: Int, errores: Int,
+        ultimoComparable: Boolean, ultimoIdentico: Boolean, filtroEnPantalla: Boolean
+    ): String? = when {
+        !activo -> "espejo apagado"
+        difieren > 0 -> "el espejo encontró una diferencia en esta sesión"
+        errores > 0 -> "el espejo tuvo un error en esta sesión"
+        identicas == 0 -> "el espejo aún no confirma ninguna comparación en esta sesión"
+        !ultimoComparable -> "la última Cartera de JS tenía un filtro o búsqueda que dejaba clientes fuera"
+        filtroEnPantalla -> "hay un filtro o una búsqueda puestos en Cartera"
+        !ultimoIdentico -> "la última comparación está por confirmarse"
+        else -> null
+    }
 }

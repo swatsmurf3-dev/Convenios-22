@@ -596,6 +596,8 @@ object FirebaseNativeBridge {
                         } catch (t: Throwable) {
                             Traza.anota("FirebaseNativeBridge.avisos", t)
                         }
+                        // Y Cartera, con la suya (v417, ver CarteraDirecto.REPINTAR_NATIVO).
+                        try { CarteraDirecto.alCambiarLaCarteraNativa() } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.cartera", t) }
                     }
                     override fun onCancelled(error: DatabaseError) {
                         errorAuth = "lectura de clientes: " + error.message
@@ -686,6 +688,8 @@ object FirebaseNativeBridge {
         try { o.put("hoyDirecto", HoyDirecto.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         // Y la ficha abierta desde Kotlin (v417).
         try { o.put("fichaDirecta", FichaDirecta.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
+        // Lo mismo para Cartera (v417): aperturas y repintados desde Kotlin.
+        try { o.put("carteraDirecto", CarteraDirecto.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         // Los espejos de la v417 en adelante, todos con el mismo resumen.
         try { o.put("espejos", Espejos.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         // Quién programa hoy los avisos de las 8:00 y las 20:00 (v417).
