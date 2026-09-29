@@ -71,6 +71,78 @@ import org.json.JSONArray
 @CapacitorPlugin(name = "NativeSheet")
 class NativeSheetPlugin : Plugin() {
 
+    companion object {
+        /**
+         * El plugin que cargó Capacitor. FichaDirecta (v417) lo usa para
+         * abrir la ficha desde Kotlin con LOS MISMOS enlaces a JS
+         * (accionCliente, cerradoCliente) que la que abre JS.
+         */
+        @Volatile var instancia: NativeSheetPlugin? = null
+
+        /**
+         * datosFicha → el Bundle de ClienteSheet. Lo usan las dos puertas:
+         * lo que llega de JS (call.data) y lo que arma FichaDirecta con la
+         * misma forma. Mismas reglas que PluginCall.getString/getBoolean/
+         * getInt: un valor que no es del tipo esperado vale lo de omisión.
+         *
+         * SALVO EL TELÉFONO (v417). Guardado como número en Firebase, JS lo
+         * manda como número (`c.telefono || ''`) y getString lo tiraba: la
+         * ficha salía sin la fila del teléfono aunque el botón de WhatsApp
+         * sí aparecía. Ahora un número se escribe como lo escribe JS.
+         * Llamar y WhatsApp no cambian: esos los resuelve JS con su dato.
+         */
+        fun datosDeLaHoja(d: org.json.JSONObject): android.os.Bundle {
+            fun txt(k: String, def: String = ""): String = (d.opt(k) as? String) ?: def
+            fun sino(k: String, def: Boolean): Boolean = (d.opt(k) as? Boolean) ?: def
+            fun ent(k: String): Int = (d.opt(k) as? Int) ?: 0
+            val tel = d.opt("telefono")
+            return bundleOf(
+                "clienteId" to txt("clienteId"),
+                "nombre" to txt("nombre"),
+                "telefono" to (if (tel is Number) FichaContrato.texto(tel) else txt("telefono")),
+                "domicilio" to txt("domicilio"),
+                "estado" to txt("estado"),
+                "estadoTexto" to txt("estadoTexto"),
+                "cuota" to txt("cuota"),
+                "diaPago" to txt("diaPago"),
+                "saldoTexto" to txt("saldoTexto"),
+                "mostrarWhatsapp" to sino("mostrarWhatsapp", true),
+                "mostrarSaldo" to sino("mostrarSaldo", true),
+                "mostrarProgreso" to sino("mostrarProgreso", true),
+                "pagosHechos" to ent("pagosHechos"),
+                "pagosTotal" to ent("pagosTotal"),
+                "pagosPct" to ent("pagosPct"),
+                "esNoContactable" to sino("esNoContactable", false),
+                "zonaOriginal" to txt("zonaOriginal"),
+                "puedeCobrar" to sino("puedeCobrar", false),
+                "historialJson" to txt("historialJson", "[]"),
+                // Campos nuevos de la ficha de tres pestañas — ver el comentario
+                // de la clase. Sin valor: su fila no se pinta.
+                "numCliente" to txt("numCliente"),
+                "zona" to txt("zona"),
+                "tipo" to txt("tipo", "convenio"),
+                "deudaTotal" to txt("deudaTotal"),
+                "inicial" to txt("inicial"),
+                "totalAbonado" to txt("totalAbonado"),
+                "saldo" to txt("saldo"),
+                "fechaInicio" to txt("fechaInicio"),
+                "proximoPago" to txt("proximoPago"),
+                "semanasAtraso" to ent("semanasAtraso"),
+                "montoAtraso" to txt("montoAtraso"),
+                "notas" to txt("notas"),
+                "pendientesJson" to txt("pendientesJson", "[]"),
+            )
+        }
+    }
+
+    override fun load() {
+        super.load()
+        instancia = this
+        // La ficha directa (v417): Hoy y Cartera la piden por ShellNav al
+        // tocar un cliente, para no depender de esta carpeta.
+        ShellNav.abrirFichaDirecta = { act, clave -> FichaDirecta.alTocar(act, clave) }
+    }
+
     /**
      * La Activity donde debe abrirse cualquier hoja nueva. Ver el
      * comentario largo de la clase y el de ShellNav.kt para el porqué.
@@ -106,10 +178,49 @@ class NativeSheetPlugin : Plugin() {
 
     @PluginMethod
     fun mostrarCliente(call: PluginCall) {
+        // El espejo va PRIMERO y aquí, en el hilo de Capacitor: así lee
+        // call.data antes de que el principal la use y no le quita nada
+        // al hilo que pinta la hoja. Ver EspejoFicha.kt.
+        compararFichaEnEspejo(call)
         ShellNav.enPrincipal { mostrarClienteEnPrincipal(call) }
     }
 
+    /**
+     * El espejo de la ficha (v417): FichaContrato arma lo mismo que
+     * `datosFicha` desde la cartera nativa y se compara SIN USARLO. Nunca
+     * lanza: un fallo del espejo se anota y la hoja se abre igual.
+     *
+     * La hora se toma al llegar la llamada, que es lo más cerca del
+     * `new Date()` con el que JS calculó el atraso; la confirmación de
+     * los 3 s vuelve a armar con esa misma hora y los datos nuevos.
+     */
+    private fun compararFichaEnEspejo(call: PluginCall) {
+        if (!EspejoFicha.ACTIVO) return
+        try {
+            val clave = call.getString("clienteId") ?: ""
+            val arbolDeJs = EspejoFicha.arbolDeJs(call.data)
+            val ahora = System.currentTimeMillis()
+            Espejos.comparar("ficha", "Ficha del cliente", arbolDeJs, confirmar = true) {
+                EspejoFicha.armarNativo(clave, ahora)
+            }
+        } catch (t: Throwable) {
+            Traza.anota("NativeSheetPlugin.espejoFicha", t)
+        }
+    }
+
     private fun mostrarClienteEnPrincipal(call: PluginCall) {
+        // ═══ LA FICHA DIRECTA (v417): SI YA LA ABRIÓ KOTLIN, SE COMPLETA ═══
+        // Si esta llamada contesta a un toque con el que Kotlin ya abrió la
+        // ficha, no se abre otra: se completa la que está (o no se hace
+        // nada si el gestor ya la cerró o ya tocó a otro). Todo lo demás
+        // —sin turno, o si completar no se pudo— sigue el camino de
+        // siempre, sin un solo cambio. Ver FichaDirecta.kt y FichaTurnos.kt.
+        val directa = FichaDirecta.alLlegarDeJs(call)
+        if (directa != null) {
+            call.resolve(JSObject().apply { put("fichaDirecta", directa) })
+            return
+        }
+
         val act = actividadDestino()
         if (act !is FragmentActivity) {
             call.reject("No se pudo abrir la hoja nativa: actividad no compatible.")
@@ -177,43 +288,34 @@ class NativeSheetPlugin : Plugin() {
             return
         }
 
-        val datos = bundleOf(
-            "clienteId" to (call.getString("clienteId") ?: ""),
-            "nombre" to (call.getString("nombre") ?: ""),
-            "telefono" to (call.getString("telefono") ?: ""),
-            "domicilio" to (call.getString("domicilio") ?: ""),
-            "estado" to (call.getString("estado") ?: ""),
-            "estadoTexto" to (call.getString("estadoTexto") ?: ""),
-            "cuota" to (call.getString("cuota") ?: ""),
-            "diaPago" to (call.getString("diaPago") ?: ""),
-            "saldoTexto" to (call.getString("saldoTexto") ?: ""),
-            "mostrarWhatsapp" to (call.getBoolean("mostrarWhatsapp") ?: true),
-            "mostrarSaldo" to (call.getBoolean("mostrarSaldo") ?: true),
-            "mostrarProgreso" to (call.getBoolean("mostrarProgreso") ?: true),
-            "pagosHechos" to (call.getInt("pagosHechos") ?: 0),
-            "pagosTotal" to (call.getInt("pagosTotal") ?: 0),
-            "pagosPct" to (call.getInt("pagosPct") ?: 0),
-            "esNoContactable" to (call.getBoolean("esNoContactable") ?: false),
-            "zonaOriginal" to (call.getString("zonaOriginal") ?: ""),
-            "puedeCobrar" to (call.getBoolean("puedeCobrar") ?: false),
-            "historialJson" to (call.getString("historialJson") ?: "[]"),
-            // Campos nuevos de la ficha de tres pestañas — ver el comentario
-            // de la clase. Sin valor: su fila no se pinta.
-            "numCliente" to (call.getString("numCliente") ?: ""),
-            "zona" to (call.getString("zona") ?: ""),
-            "tipo" to (call.getString("tipo") ?: "convenio"),
-            "deudaTotal" to (call.getString("deudaTotal") ?: ""),
-            "inicial" to (call.getString("inicial") ?: ""),
-            "totalAbonado" to (call.getString("totalAbonado") ?: ""),
-            "saldo" to (call.getString("saldo") ?: ""),
-            "fechaInicio" to (call.getString("fechaInicio") ?: ""),
-            "proximoPago" to (call.getString("proximoPago") ?: ""),
-            "semanasAtraso" to (call.getInt("semanasAtraso") ?: 0),
-            "montoAtraso" to (call.getString("montoAtraso") ?: ""),
-            "notas" to (call.getString("notas") ?: ""),
-            "pendientesJson" to (call.getString("pendientesJson") ?: "[]"),
-        )
+        val hoja = crearHoja(act, datosDeLaHoja(call.data), call.getString("fotoPersona") ?: "", call.getString("fotoDomicilio") ?: "")
 
+        // SIEMPRE, no solo en el reject de abajo — para saber en QUÉ
+        // Activity y QUÉ FragmentManager quedó colgada esta ficha, y
+        // poder comparar ese número más tarde contra el que use
+        // cerrarCliente() para buscarla.
+        Traza.anota(
+            "ficha.mostrar",
+            "act=${System.identityHashCode(act)}(${act.javaClass.simpleName}) fm=${System.identityHashCode(act.supportFragmentManager)}"
+        )
+        if (!ShellNav.mostrarUnaSola(act.supportFragmentManager, "clienteSheet", hoja)) {
+            call.reject("La ficha no se pudo mostrar. Toca el cliente otra vez.")
+            return
+        }
+        // Prueba directa de que act sigue en uso — ver SALIDA 6 en
+        // ShellNav.kt. Sin esto, un cierre diferido armado por la
+        // barra de menú (una pestaña tocada sin que su destino llegara
+        // a confirmarlo) puede arrancarle la pantalla a esta ficha
+        // recién abierta a los 1200 ms.
+        ShellNav.avisarEnUso(act)
+        call.resolve()
+    }
+
+    /**
+     * La ficha con sus enlaces a JS. La usan las dos puertas: la de JS
+     * (mostrarClienteIntento) y la de Kotlin (abrirDesdeKotlin).
+     */
+    private fun crearHoja(act: FragmentActivity, datos: android.os.Bundle, fotoPersona: String, fotoDomicilio: String): ClienteSheet {
         val hoja = ClienteSheet.nuevaInstancia(datos)
 
         // Las fotos NO van en el Bundle de argumentos a propósito: pueden
@@ -222,8 +324,8 @@ class NativeSheetPlugin : Plugin() {
         // por transacción) si el sistema llega a recrear la actividad. Se
         // pasan como propiedad directa del objeto, igual que los callbacks
         // de abajo — el mismo trato que ya se le da a onAccion/onCerrar.
-        hoja.fotoPersonaBase64 = call.getString("fotoPersona") ?: ""
-        hoja.fotoDomicilioBase64 = call.getString("fotoDomicilio") ?: ""
+        hoja.fotoPersonaBase64 = fotoPersona
+        hoja.fotoDomicilioBase64 = fotoDomicilio
 
         hoja.onAccion = { accion, clienteId, extra ->
             // SIEMPRE se anota, no solo si falla — para poder ver, sin
@@ -248,26 +350,29 @@ class NativeSheetPlugin : Plugin() {
                 notifyListeners("cerradoCliente", JSObject())
             }
         }
+        return hoja
+    }
 
-        // SIEMPRE, no solo en el reject de abajo — para saber en QUÉ
-        // Activity y QUÉ FragmentManager quedó colgada esta ficha, y
-        // poder comparar ese número más tarde contra el que use
-        // cerrarCliente() para buscarla.
+    /**
+     * La ficha abierta DESDE KOTLIN al tocar un cliente (v417), con los
+     * mismos enlaces y el mismo mostrarUnaSola que la de JS: misma
+     * etiqueta, así cerrarCliente y descartarHoja la encuentran igual
+     * (los arreglos de la v388 y la v393b siguen valiendo tal cual).
+     *
+     * Se llama en el hilo principal, desde la pantalla que el gestor
+     * acaba de tocar. null = no se pudo; FichaDirecta lo deja entonces a
+     * JS, que ya recibió el aviso.
+     */
+    fun abrirDesdeKotlin(act: FragmentActivity, datos: android.os.Bundle): ClienteSheet? {
+        if (act.isFinishing || act.isDestroyed || act.supportFragmentManager.isStateSaved) return null
+        val hoja = crearHoja(act, datos, "", "")
         Traza.anota(
-            "ficha.mostrar",
+            "ficha.directa.mostrar",
             "act=${System.identityHashCode(act)}(${act.javaClass.simpleName}) fm=${System.identityHashCode(act.supportFragmentManager)}"
         )
-        if (!ShellNav.mostrarUnaSola(act.supportFragmentManager, "clienteSheet", hoja)) {
-            call.reject("La ficha no se pudo mostrar. Toca el cliente otra vez.")
-            return
-        }
-        // Prueba directa de que act sigue en uso — ver SALIDA 6 en
-        // ShellNav.kt. Sin esto, un cierre diferido armado por la
-        // barra de menú (una pestaña tocada sin que su destino llegara
-        // a confirmarlo) puede arrancarle la pantalla a esta ficha
-        // recién abierta a los 1200 ms.
+        if (!ShellNav.mostrarUnaSola(act.supportFragmentManager, "clienteSheet", hoja)) return null
         ShellNav.avisarEnUso(act)
-        call.resolve()
+        return hoja
     }
 
     /**

@@ -2,7 +2,7 @@
 
 > Para ubicarse rápido en el código. Complementa a `CLAUDE.md` (las
 > reglas); esto dice **dónde está cada cosa y cómo se conecta**.
-> Levantado sobre la v414 y actualizado en la v416. Los números de línea son aproximados: busca
+> Levantado sobre la v414 y actualizado en la v417. Los números de línea son aproximados: busca
 > por el nombre de la función.
 
 ---
@@ -72,32 +72,32 @@ calculan `estadoCliente()` y `pagoIdx()` (~3566). Ver `CLAUDE.md` §10.
 
 ## 4. `www/index.html` por secciones
 
-Unas 11 000 líneas en un solo `<script type="module">` (2438–11159) más
-CSS (614–1410). Busca estos rótulos (`// ── NOMBRE ──`):
+Unas 11 000 líneas en un solo `<script type="module">` (2571–11666) más
+CSS (747–1543). Busca estos rótulos (`// ── NOMBRE ──`):
 
 | Rótulo | Línea | Funciones clave |
 |---|---|---|
-| SELECCIÓN DE GESTOR · MARCA | 2455 | `GESTORES`, `_fijarGestor`, `cambiarDeGestor`, `_cerrarTodoLoNativo` |
-| INTRO DE ARRANQUE | 2739 | `_cerrarIntro`, `_esperarRevelado` |
-| HELPERS · CALIDAD DE PAGO | 3476 | `fmt`, `estadoCliente`, `pagoIdx`, `getList`, `getHist`, `calidadPago` |
-| CACHÉ LOCAL DE LA CARTERA | 3584 | `_guardarCacheCartera`, `_leerCacheCartera` |
-| AUTH STATE · LOGIN | 3663 | `onAuthStateChanged`, `doLogin`, `doLogout`, `_abrirLoginNativoAlArrancar` |
-| VISTA HOY | 4219 | `renderHoy` 🔒, `cobroRapido`, `_agruparZona` |
-| DASHBOARD · CLIENTES | 4593 · 4955 | `renderDash`, `renderClientes` 🔒, `cli2*` |
-| MAPAS | 4708 | Leaflet: `abrirSelectorMapa`, `obtenerUbicacionActualDirecta` |
-| Puentes a Firebase para módulos | 5503 | `_fotoSet/_fotoGet/_fotoFicha`, `_fotoMini*` |
-| GUARDAR · ELIMINAR · MODAL | 5721 | `guardarCliente` 🔒, `limpiarForm` 🔒, `actualizarCamposPago` 🔒, `openModal` (ficha) |
-| Piloto nativo (ficha, nuevo, editar) | 5918 · 6945 | `_prepararListenersHojaNativa`, `abrirNuevoCliente`, `_fechaDeCalendario` |
-| CALENDARIO · WHATSAPP MODAL | 6571 · 6761 | `renderCalendar`, `openWaModal` |
-| Puente a los módulos IA | 6827 | expone a `window` lo que los `.js` de IA necesitan |
-| AVISO · `alert` reemplazado | 7147 | `_aviso`, `window.alert`, `_confirmar`, telón (`subirTelon`) |
-| HOY NATIVA (contrato) | ~7319 | `_hoyContratoNativo`, `_hoyZonasAJson`, `_hoyBoletoAJson`, `_abrirHoyNativaSiCorresponde` |
-| Franja de 14 días de Hoy | ~7865 | `_agendaCargaPorDow` (queda de la Agenda, fusionada en Hoy) |
-| MENSAJE NATIVA | ~7903 | `_msgCampos` (esquema), `_msgValidar`, `_msgGenerar`, `_msgAbrirNativa` |
-| AJUSTES NATIVA | ~9162 | `_ajElementos`, `_ajCampos*` (un esquema por panel), `_ajAccion` |
-| Espejos Firebase JS↔nativo | 9274 | `_fbHuellaCliente` (FNV-1a, igual que Kotlin), `_fbCompararCalculo` |
-| CARTERA NATIVA | 10699 | `_clienteCarteraAJson`, `_grupoZonaAJson`, `_abrirCarteraNativaSiCorresponde` |
-| SERVICE WORKER · INIT | 11129–11159 | registro del service worker |
+| SELECCIÓN DE GESTOR · MARCA | 2588 | `GESTORES`, `_fijarGestor`, `cambiarDeGestor`, `_cerrarTodoLoNativo` |
+| INTRO DE ARRANQUE | 2872 | `_cerrarIntro`, `_esperarRevelado` |
+| HELPERS · CALIDAD DE PAGO | 3611 | `fmt`, `estadoCliente`, `pagoIdx`, `getList`, `getHist`, `calidadPago` |
+| CACHÉ LOCAL DE LA CARTERA | 3723 | `_guardarCacheCartera`, `_leerCacheCartera` |
+| AUTH STATE · LOGIN | 3802 | `onAuthStateChanged`, `doLogin`, `doLogout`, `_abrirLoginNativoAlArrancar` |
+| VISTA HOY | 4358 | `renderHoy` 🔒, `cobroRapido`, `_agruparZona` |
+| DASHBOARD · CLIENTES | 4734 · 5096 | `renderDash`, `renderClientes` 🔒, `cli2*` |
+| MAPAS | 4849 | Leaflet: `abrirSelectorMapa`, `obtenerUbicacionActualDirecta` |
+| Puentes a Firebase para módulos | 5644 | `_fotoSet/_fotoGet/_fotoFicha`, `_fotoMini*` |
+| GUARDAR · ELIMINAR · MODAL | 5862 | `guardarCliente` 🔒, `limpiarForm` 🔒, `actualizarCamposPago` 🔒, `openModal` (ficha) |
+| Piloto nativo (ficha, nuevo, editar) | 6059 · 7100 | `_prepararListenersHojaNativa`, `abrirNuevoCliente`, `_fechaDeCalendario` |
+| CALENDARIO · WHATSAPP MODAL | 6726 · 6916 | `renderCalendar`, `openWaModal` |
+| Puente a los módulos IA | 6982 | expone a `window` lo que los `.js` de IA necesitan |
+| AVISO · `alert` reemplazado | 7302 | `_aviso`, `window.alert`, `_confirmar`, telón (`subirTelon`) |
+| HOY NATIVA (contrato) | ~7474 | `_hoyContratoNativo`, `_hoyZonasAJson`, `_hoyBoletoAJson`, `_abrirHoyNativaSiCorresponde` |
+| Franja de 14 días de Hoy | ~8020 | `_agendaCargaPorDow` (queda de la Agenda, fusionada en Hoy) |
+| MENSAJE NATIVA | ~8058 | `_msgCampos` (esquema), `_msgValidar`, `_msgGenerar`, `_msgAbrirNativa` |
+| AJUSTES NATIVA | ~9328 | `_ajElementos`, `_ajCampos*` (un esquema por panel), `_ajAccion` |
+| Espejos Firebase JS↔nativo | 9440 | `_fbHuellaCliente` (FNV-1a, igual que Kotlin), `_fbCompararCalculo` |
+| CARTERA NATIVA | 11206 | `_clienteCarteraAJson`, `_grupoZonaAJson`, `_abrirCarteraNativaSiCorresponde` |
+| SERVICE WORKER · INIT | 11636–11666 | registro del service worker |
 
 🔒 = función protegida (`CLAUDE.md` §2).
 
@@ -172,19 +172,33 @@ los `.kt` y `res/` de `native-plugins/*/`.
 | `nativesheet/` | `NativeSheet` (ficha, nuevo, editar, cámara) | `mostrarCliente`, `mostrarNuevoCliente`, `mostrarEditarCliente`, `mostrarDuplicados` | `accionCliente`, `guardarEdicionCliente`, `continuarNuevoCliente`… |
 | `login/` | `LoginSheetPlugin`, `IntroPlugin`, `CrashReporter` | `mostrarLogin`, `cerrarLogin`, `mostrarIntro` | `loginExitoso`, `loginCancelado`, `introTerminada` |
 | `campana/` · `panel/` | `Campana` (+ hojas en **Compose**) | `setPendientes`, `abrirPanel`, `abrirPendientesCliente` | `campanaTocada`, `panelAccion` (los escucha `compromisos.js`) |
-| `firebase/` | `FirebaseNativePlugin` | `activarGestor`, `iniciarSesion`, `diagnostico`, `huellas` | — |
-| `nucleo/` | (sin plugin) `Cartera.kt`, `HoyContrato.kt`, `Voronoi.kt`, `EspejoArbol.kt` | cálculo puro con **pruebas JUnit** en `nucleo/test/` | — |
+| `firebase/` | `FirebaseNativePlugin` (+ `Espejos`, `EspejosDesdeJs`, `EscrituraNativa`) | `activarGestor`, `iniciarSesion`, `diagnostico`, `huellas`, `espejo`, `escribir`, `confirmacion` | — |
+| `avisos/` | `AvisosPlugin` (+ `AvisosNativos`, `AvisoAlarma`, `AvisosReinicio`) | `configurar`, `estado` | `avisosTomados` |
+| `nucleo/` | (sin plugin) `Cartera.kt`, `HoyContrato.kt`, `CarteraContrato.kt`, `FichaContrato.kt`, `FichaTurnos.kt`, `Escrituras.kt`, `AvisosContrato.kt`, `Voronoi.kt`, `EspejoArbol.kt` | cálculo puro con **pruebas JUnit** en `nucleo/test/` | — |
 | `tema/` | colores y tipografía Material 3 (`values`, `values-night`) | — | — |
 
-### La migración nativa, en curso
+### La migración nativa (ver `MIGRACION.md`)
 
-- **Espejos**: Kotlin arma lo mismo que JS y lo compara sin usarlo. Resultado
-  en Ajustes → Permisos. `HoyContrato.kt` es el port de `_hoyContratoNativo`;
-  `EspejoHoy.kt` compara; `_fbHuellaCliente` (JS) = huella de `FirebaseNativeBridge`.
-- **HoyDirecto** (v413): la barra abre Hoy desde Kotlin sin esperar a JS, solo
-  si el espejo ya confirmó que da idéntico en esta sesión.
-- Si cambias la lógica de Hoy en JS, **cambia también `HoyContrato.kt`** o el
-  espejo cierra la compuerta (y `herramientas/espejo-hoy.mjs` lo detecta).
+- **Espejos** (`firebase/Espejos.kt`): Kotlin arma lo mismo que JS y lo
+  compara. Los de la v417 comparten contador, hilo y reporte; JS manda los
+  que no pasan por una pantalla con `window._espejoNativo(nombre, entrada,
+  resultado)` → `EspejosDesdeJs`. Todo sale en Ajustes → Permisos.
+- **Compuertas** (v413 Hoy; v417 Cartera y ficha): Kotlin abre o repinta una
+  pantalla solo si su espejo ya confirmó en este arranque que da idéntico.
+  `HoyDirecto`, `CarteraDirecto` y `FichaDirecta` las aplican;
+  `ShellNav.registrarAbrirSinEsperar(tab, fn)` es el registro por pestaña.
+- **Repintado nativo** (v417): `FirebaseNativeBridge.onDataChange` llama, en
+  este orden y cada uno en su try, a Hoy, Cartera y los avisos.
+- **Escrituras** (v417): cobros y compromisos pasan por
+  `_escribirNativoOWeb` → `FirebaseNativePlugin.escribir`; Kotlin escribe
+  solo si su cálculo es idéntico al de JS, si no, el Web SDK.
+- **La ficha** que abre Kotlin lleva un turno; JS la completa en sitio
+  (fotos y pendientes) con `openModal(k, fichaDirecta)`.
+- **Avisos** (v417): Kotlin los toma solo con la cartera nativa leída; si
+  no, JS los programa como antes.
+- Si cambias en JS cualquier lógica con port (tabla de abajo), **cambia
+  también el Kotlin** o su espejo cierra la compuerta — y su herramienta lo
+  detecta antes.
 
 ---
 
@@ -195,6 +209,11 @@ los `.kt` y `res/` de `native-plugins/*/`.
 | Un gestor | `index.html` `GESTORES` · `FirebaseNativeBridge.kt` `CONFIGS` · `LoginSheet.kt` (3 tablas) · `netlify/lib/callmebot.mjs` · `firebase-lectura.mjs` · `texto-aviso.mjs` + variables de Netlify | `gestores-de-acuerdo.mjs` (CI) |
 | Contrato de Hoy | `_hoyContratoNativo` (JS) · `HoyContrato.kt` | `espejo-hoy.mjs`, `HoyContratoTest.kt` |
 | Cálculos de Cartera | JS · `nucleo/Cartera.kt` | `espejo-cartera.mjs`, `CarteraTest.kt` |
+| Contrato de Cartera | `_kpisCarteraAJson`, `_grupo*AJson`, `_mapa*` (JS) · `CarteraContrato.kt` | `espejo-cartera-contrato.mjs`, `CarteraContratoTest.kt` |
+| Ficha | `openModal` → `datosFicha` (JS) · `FichaContrato.kt` | `espejo-ficha.mjs`, `FichaContratoTest.kt`, `FichaTurnosTest.kt` |
+| Escrituras | `cobroRapido`, `togglePago`, `registrarPago`, `compromisos.js` · `Escrituras.kt` | `espejo-escrituras.mjs`, `EscriturasTest.kt` |
+| Avisos del día | `renderHoy` + `programarResumenManana/RecordatorioNoche` · `AvisosContrato.kt` | `espejo-avisos.mjs`, `AvisosContratoTest.kt` |
+| Revisión de mensajes | cada generador del teléfono · `armar-prompt.mjs` (modo final) | `armar-final.mjs` (CI), `final-en-el-telefono.mjs` |
 | Formato de dinero | `fmt()` · `CarteraFormato.kt` | — |
 | Módulos que usa `armar-prompt` | imports · `included_files` de `netlify.toml` | nadie: se revisa a mano |
 | Versión | `BUILD_IA` (`ia-mensajes.js`) · `CACHE` (`sw.js`) | — |
@@ -210,7 +229,13 @@ los `.kt` y `res/` de `native-plugins/*/`.
 | `FIRMA_EN_CHAT` · `CIFRA_EN_CHAT` · `DIALOGO_ACTIVO` | `ia-nucleo.js` | `false` · `true` · `true` |
 | `USAR_CAMERAX` | `NuevoClienteSheet.kt` | `true` |
 | `MODO_PANAL`, `MODO_PANAL_ZONAS`, `MODO_TABLERO`, `MODO_LISTA_RUTA_MIC` | `HoyAdapter.kt` | `true` |
-| `ABRIR_DIRECTO` | `HoyDirecto.kt` | `true` |
+| `ABRIR_DIRECTO` · `REPINTAR_NATIVO` | `HoyDirecto.kt` | `true` · `true` |
+| `CARTERA_DIRECTO` · `REPINTAR_NATIVO` | `CarteraDirecto.kt` | `true` · `true` |
+| `FICHA_DIRECTA` | `FichaDirecta.kt` | `true` |
+| `ESCRIBIR_NATIVO` | `Escrituras.kt` y `index.html` | `true` |
+| `ACTIVO` (avisos nativos) | `AvisosNativos.kt` | `true` |
+| `MENSAJE_FINAL_SERVIDOR` | `ia-mensajes.js` | `true` |
+| `ACTIVO` de cada espejo | `EspejoCartera.kt`, `EspejoFicha.kt`, `Escrituras.kt`, `AvisosContrato.kt` | `true` |
 | `ACTIVO` | `EspejoHoy.kt` | `true` |
 | `CERRAR_AL_VENCER` | `ShellNav.kt` | `false` |
 
@@ -235,13 +260,18 @@ minutos con la caché de Gradle llena.
   `sondeo-de-gestor`, `oyentes-de-hoja`, las del generador (`ejemplos-vs-ley`,
   `barrido-de-chips`, `coherencia-chips`, `presupuesto-del-mensaje`, `dialogo`,
   `identidad-varia`, `memoria-entre-clientes`, `cifra-del-mensaje`), `espejo-agrupar-zonas`,
-  `claves-de-campo`, `espejo-tono-cortes`, y las pruebas JUnit.
+  `claves-de-campo`, `espejo-tono-cortes`, `armar-final` (con
+  `--sin-historia`), y las pruebas JUnit.
 - **Fuera del CI**: los espejos (`espejo-hoy`, `espejo-cartera`,
-  `espejo-voronoi`, `espejo-cierre-diferido`), `ficha-fechas`,
+  `espejo-cartera-contrato`, `espejo-ficha`, `espejo-escrituras`,
+  `espejo-avisos`, `espejo-voronoi`, `espejo-cierre-diferido`),
+  `final-en-el-telefono` (compara contra la última versión de `www/` sin
+  `MENSAJE_FINAL_SERVIDOR`: tras fusionar ramas en paralelo esa referencia
+  ya no es justa), `ficha-fechas`,
   `viaje-navegacion`, `reloj-armar-prompt`, `hoja-mensaje-bandera`,
   `importar-www`, `pasos-del-ci` y las de calidad del texto.
 
-**Estado en la v416** (corrida completa): todo en verde salvo tres fallos
+**Estado en la v417** (corrida completa): todo en verde salvo tres fallos
 conocidos. `matriz-prompts` (50–61 según el sorteo, siempre en negociación) y
 `variedad-real` (3) siguen como en la v406; `frases-dictadas` da **9** (en
 la v406 eran 5).

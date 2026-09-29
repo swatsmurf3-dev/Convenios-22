@@ -138,6 +138,103 @@ export async function fetchConTope(url, opciones, ms){
   }
 }
 
+// ══════════════════════════════════════════════════════════════════
+// EL TEXTO FINAL LO REVISA EL SERVIDOR (v417 · MIGRACION.md, paso 5)
+// ══════════════════════════════════════════════════════════════════
+//
+// armar-prompt ya sabe devolver el mensaje revisado (`final: true`):
+// corre ahí el MISMO ia-guardrail.js con las mismas opciones que cada
+// pantalla de aquí, y pide la segunda vuelta si hace falta. Así una
+// corrección del guardrail llega con un despliegue de Netlify, no con un
+// APK para seis gestores — y es el paso que deja listo el camino de
+// Kotlin, que va a pedir el texto final y nada más.
+//
+// Lo que NO cambia: qué pantallas pasan por el servidor. Solo los
+// caminos que ya llamaban a armar-prompt piden `final`.
+//
+// EL RESPALDO ES EL CAMINO DE SIEMPRE, entero. Si el servidor no
+// contesta, si contesta sin `final` (un despliegue viejo de Netlify), si
+// `final.ok` no es true o si la corrección aparte no llega, cada
+// generador sigue exactamente como antes: revisa aquí, con
+// revisarYCorregirIA y segundaVueltaIA. Nunca se queda sin mensaje.
+//
+// INTERRUPTOR: en false, lo que se manda y lo que se hace vuelve a ser
+// byte por byte lo de antes (herramientas/final-en-el-telefono.mjs lo
+// comprueba corriendo los generadores de verdad).
+export const MENSAJE_FINAL_SERVIDOR = true;
+
+/**
+ * Lo que se agrega al cuerpo de la petición a armar-prompt. Apagado no
+ * agrega nada, así que el JSON sale idéntico al de antes.
+ * `revision` lleva lo que la revisión del servidor necesita y no viajaba
+ * (hoy solo negociación: el monto manual de la ficha).
+ */
+export function pedirFinalIA(revision){
+  if(!MENSAJE_FINAL_SERVIDOR) return {};
+  return revision ? {final:true, revision} : {final:true};
+}
+
+// Un bloque `final` se usa solo si trae todo lo que el generador va a
+// leer. Uno a medias no se completa con lo de aquí: se descarta entero y
+// se revisa en el teléfono.
+function _finalUsableIA(f){
+  return !!(f && f.ok === true
+    && typeof f.texto === 'string' && f.texto.trim()
+    && typeof f.textoPrimero === 'string' && f.textoPrimero.trim()
+    && f.revision && typeof f.revision === 'object'
+    && typeof f.revision.resumen === 'string' && Array.isArray(f.revision.criticos));
+}
+
+/**
+ * El bloque `final` de la respuesta de armar-prompt, listo para usar, o
+ * null — y con null el generador revisa aquí como siempre.
+ *
+ * Si la segunda vuelta no cupo en los 10 s del servidor, la respuesta
+ * trae `pendiente:'correccion'` y un paquete: se pide en OTRA petición,
+ * corta, en vez de una larga que Netlify cortaría. Si esa segunda
+ * petición falla, también null: revisar aquí vuelve a pedir la segunda
+ * vuelta por gemini-proxy, que es lo que se hacía antes.
+ */
+export async function finalDelServidorIA(js){
+  if(!MENSAJE_FINAL_SERVIDOR) return null;
+  const f = js && js.final;
+  if(!_finalUsableIA(f)) return null;
+  if(f.pendiente !== 'correccion') return f;
+  if(!f.correccion) return null;
+  try{
+    const res = await fetchConTope(ARMAR_PROMPT_URL, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({final:true, correccion:f.correccion})
+    }, 12000);
+    if(!res.ok){
+      window._traza && window._traza('ia-mensajes/correccion', 'el servidor contestó '+res.status+': se revisa en el teléfono');
+      return null;
+    }
+    const js2 = await res.json();
+    const g = js2 && js2.final;
+    if(_finalUsableIA(g) && g.pendiente !== 'correccion') return g;
+    window._traza && window._traza('ia-mensajes/correccion', 'la corrección llegó sin texto final: se revisa en el teléfono');
+  }catch(e){
+    window._traza && window._traza('ia-mensajes/correccion', e);
+  }
+  return null;
+}
+
+/** Lo mismo que devuelve revisarYCorregirIA, sacado del bloque `final`. */
+export function revisionDelServidorIA(f){
+  return { texto: f.texto, gr: f.revision, seRepitio: !!f.seRepitio, mejoro: !!f.mejoro };
+}
+
+/**
+ * Para la línea de diagnóstico: quién revisó el texto. «servidor» en esa
+ * línea siempre quiso decir "el prompt lo armó Netlify"; desde que la
+ * revisión también puede ser de allá, hay que decir cuál fue. Con el
+ * interruptor apagado no dice nada, igual que antes.
+ */
+export function etiquetaRevisionIA(delServidor){
+  return MENSAJE_FINAL_SERVIDOR ? (' · revisión en ' + (delServidor ? 'servidor' : 'teléfono')) : '';
+}
+
 // Etapa de seguimiento: define cuánta certeza tiene el cobrador sobre si el cliente ya pagó,
 // lo cual determina si el mensaje puede afirmar el impago o debe sonar a pregunta/recordatorio.
 // ── NÚCLEO PURO ──────────────────────────────────────────────────
@@ -845,6 +942,9 @@ export function armarDiagnosticoIA(d){
     'CONV·AU · DIAGNÓSTICO DEL MENSAJE',
     String(d.build || '?'),
     'pantalla: ' + (d.pantalla || 'ficha') + '  ·  vía: ' + (d.via || '?') +
+      // Quién revisó el texto (v417). Sin el dato —interruptor apagado—
+      // la línea queda como antes.
+      (d.revision ? '  ·  revisión: ' + d.revision : '') +
       '  ·  modelo: ' + String(d.modelo || '?').replace('gemini-', '').replace('-preview', ''),
     '2ª vuelta: ' + (d.seRepitio ? (d.mejoro ? 'sí, corrigió' : 'sí, SIN éxito') : 'no'),
     '',
@@ -948,7 +1048,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 29-sep-D · v416 · fuera la ruta de cobro, el historial de rutas y los restos que ya nadie alcanzaba';
+const BUILD_IA = 'build 29-sep-E · v417 · Hoy, Cartera, la ficha, los avisos y los cobros pasan a Kotlin; los mensajes se revisan en el servidor';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -1566,6 +1666,8 @@ window.generarMensajeIA = async function(){
     let data=null, lastErr=null, viaServidor=false, modeloUsado='';
     // Los prompts REALES con los que se genero, cuando contesto el servidor.
     let _srvSys='', _srvUser='';
+    // El texto ya revisado por el servidor (v417). null = se revisa aquí.
+    let _srvFinal=null;
     try{
       const ctrl = new AbortController();
       const reloj = setTimeout(()=>ctrl.abort(), 12000);   // 12 s y se arma aquí
@@ -1609,7 +1711,8 @@ window.generarMensajeIA = async function(){
             horaLimite: horaLimiteLinea
           },
           memoria: { noRepetir: bloqueNoRepetir, variedad: bloqueVariedadF,
-                     misMensajes: bloqueMisMensajes, palancasGastadas }
+                     misMensajes: bloqueMisMensajes, palancasGastadas },
+          ...pedirFinalIA()
         })
       });
       clearTimeout(reloj);
@@ -1631,6 +1734,7 @@ window.generarMensajeIA = async function(){
         // producción — justo el fallo que esto corrige.
         if(Array.isArray(js.palancas))
           guardarPalancasGastadasIA(_esRecado ? _claveVarRecado : window._wk, js.palancas);
+        _srvFinal = await finalDelServidorIA(js);
       }
       else if(js && js.gemini && js.gemini.error) lastErr = js.gemini.error;
       else if(js && js.error) lastErr = js.error;
@@ -1677,11 +1781,14 @@ window.generarMensajeIA = async function(){
     // hay texto. Y un bloqueo del filtro, que antes llegaba como
     // "Respuesta vacia, intenta de nuevo", ahora se llama por su nombre.
     const _r=leerRespuestaIA(data);
-    let texto=_r.texto;
+    // Con el texto del servidor, la memoria se alimenta con lo que escribió
+    // la PRIMERA vuelta (textoPrimero), igual que aquí: se guarda el crudo,
+    // no el corregido.
+    let texto=_srvFinal ? _srvFinal.textoPrimero : _r.texto;
     if(!texto) throw new Error(_r.motivo);
 
     // Si el modelo se queda sin presupuesto, el texto llega cortado a media frase.
-    if(_r.cortado){
+    if(_srvFinal ? _srvFinal.cortado : _r.cortado){
       window._iaAvisar('⚠️ El mensaje se cortó por límite de tokens. Revísalo y complétalo antes de enviar, o genera de nuevo con una extensión más corta.');
     }
     // ── CADA MENSAJE ALIMENTA SU PROPIA MEMORIA (v326) ────────────
@@ -1709,7 +1816,10 @@ window.generarMensajeIA = async function(){
     // que el propio vCifras marque cualquier otra, que es más estricto
     // que apagarlo y más barato que una lista nueva.
     const _cifrasRecado = cifrasAutorizadasIA(firmaTelLinea, telefono);
-    const _rev = await revisarYCorregirIA(texto, {contexto:'mensajes', relacion:_iaRelacion, situacion:_iaEtapa,
+    // v417: si el servidor ya revisó —con estas mismas opciones, ver
+    // recetaDelTelefono en armar-prompt.mjs—, se usa su resultado. Si no,
+    // la revisión de siempre, aquí.
+    const _rev = _srvFinal ? revisionDelServidorIA(_srvFinal) : await revisarYCorregirIA(texto, {contexto:'mensajes', relacion:_iaRelacion, situacion:_iaEtapa,
                                        permitirCifras: _esRecado ? _cifrasRecado.length>0
                                                                  : (incluirMontoEfectivo || !!String(_iaOferta||'').trim()),
                                        notaOferta:_esRecado?'':_iaOferta, lineasEsperadas:(lineasCustom&&lineasCustom>0)?lineasCustom:0,
@@ -1748,6 +1858,7 @@ window.generarMensajeIA = async function(){
     try{
       window._ultimoDiagIA = armarDiagnosticoIA({
         build: BUILD_IA, pantalla: 'ficha', via: viaServidor ? 'servidor' : 'teléfono',
+        revision: MENSAJE_FINAL_SERVIDOR ? (_srvFinal ? 'servidor' : 'teléfono') : undefined,
         modelo: modeloUsado, seRepitio: _rev.seRepitio, mejoro: _rev.mejoro,
         etapa: _iaEtapa,     etapaEf:     _iaEtapa,
         objetivo: _iaObjetivo, objetivoEf: _arb.objetivoEf,
@@ -1767,7 +1878,7 @@ window.generarMensajeIA = async function(){
         guardrail: gr.resumen, texto,
       });
     }catch(err){ window._traza && window._traza('ia-mensajes/diagIA', err); }
-    if(dbgEl) dbgEl.textContent = `${BUILD_IA} · ${viaServidor?'servidor':'teléfono'} · ${String(modeloUsado||'?').replace('gemini-','').replace('-preview','')}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª vuelta sin éxito'):''} · ${_iaEtapa}/${_arb.objetivoEf}${_arb.objetivoEf!==_iaObjetivo?'*':''}/${_arb.presionEf}${_arb.presionEf!==_iaTono?'*':''} · ext: ${lineasCustom>0?(lineasCustom+' lineas'):(_arb.extensionEf+(_arb.extensionEf!==_iaExtension?'*':''))}${esLargoFicha?' (largo)':''} · checkbox monto: ${_iaIncluirMonto?'✓':'✗'} · manual leído: ${montoManual>0?'$'+montoManual:'—'} · dias: ${diasEfectivos>0?diasEfectivos:'—'} · cifra: ${_iaCifra}${sugeridoManual>0?(' $'+sugeridoManual):''} · enviado al modelo: ${!incluirMontoEfectivo?'SIN monto':(montoPropuesto>0?('propuesta $'+montoPropuesto):('monto $'+saldoNum))} · ${gr.resumen}${_esRecado?(' · recado: '+(leerNotaRecadoIA(_refContexto).senales.join('+')||(_refContexto?'nota SIN señal reconocida':'sin nota'))):''}`;
+    if(dbgEl) dbgEl.textContent = `${BUILD_IA} · ${viaServidor?'servidor':'teléfono'}${etiquetaRevisionIA(!!_srvFinal)} · ${String(modeloUsado||'?').replace('gemini-','').replace('-preview','')}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª vuelta sin éxito'):''} · ${_iaEtapa}/${_arb.objetivoEf}${_arb.objetivoEf!==_iaObjetivo?'*':''}/${_arb.presionEf}${_arb.presionEf!==_iaTono?'*':''} · ext: ${lineasCustom>0?(lineasCustom+' lineas'):(_arb.extensionEf+(_arb.extensionEf!==_iaExtension?'*':''))}${esLargoFicha?' (largo)':''} · checkbox monto: ${_iaIncluirMonto?'✓':'✗'} · manual leído: ${montoManual>0?'$'+montoManual:'—'} · dias: ${diasEfectivos>0?diasEfectivos:'—'} · cifra: ${_iaCifra}${sugeridoManual>0?(' $'+sugeridoManual):''} · enviado al modelo: ${!incluirMontoEfectivo?'SIN monto':(montoPropuesto>0?('propuesta $'+montoPropuesto):('monto $'+saldoNum))} · ${gr.resumen}${_esRecado?(' · recado: '+(leerNotaRecadoIA(_refContexto).senales.join('+')||(_refContexto?'nota SIN señal reconocida':'sin nota'))):''}`;
     document.getElementById('ia-preview').value=texto;
     document.getElementById('ia-resultado').style.display='block';
     document.getElementById('ia-guardar-msg').textContent='';

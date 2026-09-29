@@ -26,6 +26,13 @@ import com.getcapacitor.annotation.CapacitorPlugin
  * resultado ya armado como JSON y lo pasa a la Activity — exactamente
  * el mismo principio que RutaSheetPlugin ya usa.
  *
+ * ESPEJO (v417): además, mostrarCartera y actualizarCartera le pasan lo
+ * recibido a EspejoCartera, que arma lo mismo con CarteraContrato desde
+ * la cartera nativa y lo compara en su propio hilo. Cuando el espejo ya
+ * confirmó en esta sesión que da idéntico, CarteraDirecto abre y repinta
+ * Cartera desde Kotlin sin esperar a JS (ver CarteraDirecto.kt); JS
+ * sigue repintando encima con lo suyo.
+ *
  * mostrarCartera() — abre la pantalla con los 3 bloques de datos ya
  *   armados. Parámetros esperados desde JS:
  *     kpisJson: string (JSON) —
@@ -77,6 +84,10 @@ class CarteraSheetPlugin : Plugin() {
 
     @PluginMethod
     fun mostrarCartera(call: PluginCall) {
+        // El espejo (v417) solo lee lo que llegó y lo encola en su hilo:
+        // la pantalla se abre con lo de JS igual que siempre. Ver
+        // EspejoCartera.kt.
+        EspejoCartera.recibir(call)
         ShellNav.enPrincipal { mostrarCarteraEnPrincipal(call) }
     }
 
@@ -152,6 +163,9 @@ class CarteraSheetPlugin : Plugin() {
 
     @PluginMethod
     fun actualizarCartera(call: PluginCall) {
+        // Llega en cada cambio de Firebase, esté Cartera abierta o no: el
+        // espejo compara todas. Ver EspejoCartera.kt.
+        EspejoCartera.recibir(call)
         ShellNav.enPrincipal { actualizarCarteraEnPrincipal(call) }
     }
 
@@ -247,6 +261,9 @@ class CarteraSheetPlugin : Plugin() {
         /** Ver el comentario de Traza: emitir sin comprobar es cómo se
          *  quedan mudos los botones de una pantalla entera. */
         fun notificar(evento: String, datos: JSObject): String {
+            // v417: la compuerta de CarteraDirecto se cierra en el mismo
+            // toque del filtro o de la búsqueda (ver EspejoCartera.anotarFiltro).
+            if (evento == "cambioFiltro") EspejoCartera.anotarFiltro(datos)
             // Todo lo que se emite espera que JS conteste, y JS no corre
             // con el WebView dormido — que es justo el estado en que lo
             // deja Capacitor cuando una pantalla nativa está al frente.
@@ -269,6 +286,10 @@ class CarteraSheetPlugin : Plugin() {
         // el WebView en cada cambio de pantalla, y sin él la app se
         // queda muda en cuanto una Activity nativa toma el frente.
         activity?.let { ShellNav.seguirActividades(it) }
+        // v417: la barra puede abrir Cartera sin esperar a JS.
+        // CarteraDirecto decide si toca (la compuerta del espejo); si no,
+        // devuelve false y todo sigue por JS como siempre.
+        ShellNav.registrarAbrirSinEsperar(ShellNav.TAB_CARTERA) { act -> CarteraDirecto.intentar(act) }
         super.load()
         instanciaActiva = this
     }

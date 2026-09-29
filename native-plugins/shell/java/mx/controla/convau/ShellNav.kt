@@ -284,14 +284,53 @@ object ShellNav {
      *
      * Hoy la registra HoySheetPlugin (ver HoyDirecto). ShellNav no sabe
      * nada de Hoy a propósito: la barra no depende de ninguna pantalla
-     * concreta, y si mañana Cartera aprende a armarse sola, se registra
-     * igual sin tocar este archivo.
+     * concreta.
+     *
+     * UNA POR PESTAÑA (v417). Era una sola función, que ponía Hoy y que
+     * se llamaba en cada toque con el destino para que ella decidiera.
+     * Con Cartera aprendiendo a armarse sola (CarteraDirecto) habrían
+     * sido dos plugins escribiendo la misma variable: el último en
+     * cargar borraba al otro, en silencio. Ahora cada plugin registra la
+     * suya bajo su pestaña y el menú llama solo la del destino. Para Hoy
+     * es lo mismo que antes: su función ya contestaba false a todo lo
+     * que no fuera TAB_HOY.
      *
      * El aviso a JS sale SIEMPRE, antes que esto: JS repinta encima con
      * su propio contrato y su estado (vista activa, telón) queda igual
      * que si la hubiera abierto él.
      */
-    @Volatile var abrirSinEsperar: ((Activity, String) -> Boolean)? = null
+    private val abrirSinEsperar = java.util.concurrent.ConcurrentHashMap<String, (Activity) -> Boolean>()
+
+    /**
+     * La pantalla de `tab` sabe abrirse sola. `abrir` recibe la pantalla
+     * que sale y devuelve true si abrió (o repintó) la suya; false para
+     * dejársela a JS. Registrar otra vez la misma pestaña la reemplaza
+     * (Capacitor vuelve a cargar los plugins al recrear el puente).
+     */
+    fun registrarAbrirSinEsperar(tab: String, abrir: (Activity) -> Boolean) {
+        abrirSinEsperar[tab] = abrir
+    }
+
+    /**
+     * LA FICHA DIRECTA (v417). La registra NativeSheetPlugin al cargar;
+     * Hoy y Cartera la llaman con fichaDirecta() al tocar un cliente,
+     * ANTES de avisar a JS. Devuelve el turno de la ficha que se abrió
+     * desde Kotlin (va en el aviso), o null si se deja todo a JS. Por
+     * aquí y no directo para que Hoy y Cartera no dependan de la carpeta
+     * de la ficha. Ver FichaDirecta.kt.
+     */
+    @Volatile var abrirFichaDirecta: ((Activity, String) -> Long?)? = null
+
+    /** Nunca lanza: si algo falla, el aviso sale sin turno y JS la abre. */
+    fun fichaDirecta(act: Activity, clienteId: String): Long? {
+        val abrir = abrirFichaDirecta ?: return null
+        return try {
+            abrir(act, clienteId)
+        } catch (err: Throwable) {
+            Traza.anota("ShellNav.fichaDirecta", err)
+            null
+        }
+    }
 
     private var refPorCerrar: java.lang.ref.WeakReference<Activity>? = null
     private var relojDeCierre: Runnable? = null
@@ -1247,10 +1286,10 @@ object ShellNav {
             // v413: DESPUÉS de armar el cierre, no antes — si el destino
             // ya estaba vivo y se repinta en sitio, esa salida cierra la
             // pendiente, y tiene que haber una pendiente que cerrar.
-            val atajo = abrirSinEsperar
+            val atajo = abrirSinEsperar[destino]
             if (atajo != null) {
                 try {
-                    atajo(activity, destino)
+                    atajo(activity)
                 } catch (err: Throwable) {
                     Traza.anota("ShellNav.abrirSinEsperar", err)
                 }

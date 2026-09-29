@@ -121,7 +121,7 @@ class HoySheetPlugin : Plugin() {
         // v413: la barra puede abrir Hoy sin esperar a JS. HoyDirecto
         // decide si hoy toca (la compuerta del espejo); si no, devuelve
         // false y todo sigue por JS como siempre.
-        ShellNav.abrirSinEsperar = { act, tab -> tab == ShellNav.TAB_HOY && HoyDirecto.intentar(act) }
+        ShellNav.registrarAbrirSinEsperar(ShellNav.TAB_HOY) { act -> HoyDirecto.intentar(act) }
         super.load()
         instanciaActiva = this
     }

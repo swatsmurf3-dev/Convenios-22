@@ -17,6 +17,13 @@
   zonas se queda.**
 - **Se compila aquí antes de subir**: `herramientas/preparar-android.sh` y
   `herramientas/compilar-local.py`.
+- **Sin fase de campo (v417).** El dueño decidió pasar directo a Kotlin sin
+  una versión intermedia de solo espejos. El espejo sigue corriendo, pero
+  como **compuerta automática**: Kotlin toma una pantalla solo si su espejo
+  ya confirmó en ese arranque que da idéntico, y la devuelve a JS ante la
+  primera diferencia o si no tiene datos. Cobros y compromisos (que hoy
+  nadie usa) se escriben desde Kotlin solo si su cálculo coincide con el de
+  JS.
 
 ## El método (el mismo que ya funcionó con Hoy en v412–v413)
 
@@ -35,40 +42,40 @@ Cada paso deja algo que se puede probar en campo antes de seguir.
 | # | Paso | Estado |
 |---|---|---|
 | 0 | Quitar lo muerto | **Hecho** (v415, v416) |
-| 1 | Hoy lee sus datos de Firebase nativo | Espejo activo desde la v412; falta confirmarlo en campo |
-| 2 | Cobro rápido y compromisos escriben desde Kotlin | Pendiente |
-| 3 | Cartera y ficha del cliente | `Cartera.kt` ya existe con pruebas; falta la ficha |
+| 1 | Hoy lee sus datos de Firebase nativo | **Hecho** (v412–v413 abrir; v417 repintar), con compuerta |
+| 2 | Cobro rápido y compromisos escriben desde Kotlin | **Hecho** (v417), si coincide con JS; si no, Web SDK |
+| 3 | Cartera y ficha del cliente | **Hecho** (v417): Cartera abre y repinta; la ficha abre y JS completa fotos y pendientes |
 | 4 | Login nativo puro | Pendiente |
-| 5 | Mensajes: Kotlin → servidor → texto final | Pendiente |
+| 5 | Mensajes: Kotlin → servidor → texto final | **A medias** (v417): el servidor revisa; JS todavía arma la entrada |
 | 6 | Nuevo y editar cliente con GPS, cámara y mapa nativos | CameraX ya existe; falta GPS y mapa (osmdroid) |
-| 7 | Ajustes, avisos locales (WorkManager) y Centro de envío | Pendiente |
+| 7 | Ajustes, avisos locales y Centro de envío | Avisos **hechos** (v417, AlarmManager); Ajustes y Centro pendientes |
 | 8 | Apagar el WebView | Al final |
 
-### Paso 1 · Hoy lee sus datos de Firebase nativo
+### Lo que queda en JS después de la v417
 
-- **Qué hay:** `FirebaseNativeBridge` lee la cartera en paralelo;
-  `HoyContrato.kt` arma el contrato de Hoy; `EspejoHoy.kt` lo compara con
-  el de JS; `HoyDirecto` abre Hoy desde Kotlin cuando la compuerta está
-  abierta.
-- **Qué falta:** que al repintar (no solo al abrir) Hoy use el contrato
-  nativo, y luego retirar `_hoyContratoNativo` de JS.
-- **Qué hace falta del gestor:** mirar en **Ajustes → Permisos** las líneas
-  «Hoy nativo» y «Hoy directo». Se puede avanzar cuando digan «idéntico» en
-  todas las comparaciones de varios días, incluidos días con cobros y un
-  arranque sin señal.
+- **Datos:** el SDK Web sigue escuchando todo y JS sigue armando los
+  contratos (el espejo los compara). Las pantallas ya no lo esperan.
+- **La ficha:** fotos (`fotosClientes`) y pendientes (`/compromisos`) los
+  completa JS; Kotlin aún no lee esos nodos.
+- **Botones de las pantallas:** la mayoría viajan a JS (WhatsApp, llamar,
+  editar, menú del cliente…). Los cobros ya escriben por Kotlin, pero el
+  flujo (confirmación, mensajes) sigue en JS.
+- **Login** (paso 4), **formularios** (paso 6), **Ajustes y Centro de
+  envío** (paso 7) y **la entrada de los mensajes** (paso 5).
 
-### Paso 2 · Escrituras desde Kotlin
-
-- Cobro rápido primero (es la escritura más frecuente), luego compromisos.
-- Con espejo de escritura: Kotlin escribe y JS confirma que lee lo mismo
-  que habría escrito él. `_FB_OPERACIONES` ya marca «cobrar» y «editar».
-- **Riesgo:** es la primera vez que Kotlin escribe en la cartera real.
-  Probar primero con la cartera de pruebas (talón 06, `angeldos`).
+Siguiente tanda propuesta: Kotlin lee `fotosClientes` y `/compromisos` (la
+ficha deja de necesitar a JS), los botones de Hoy/Cartera/ficha se
+resuelven en Kotlin, y la hoja Mensaje arma la entrada y llama al servidor.
 
 ### Paso 5 · Mensajes vía servidor
 
-- `armar-prompt` ya arma los seis tipos con los mismos núcleos. Falta que
-  devuelva el **texto final**: guardrail y segunda vuelta en el servidor.
+- **Hecho en la v417:** `armar-prompt` devuelve el texto final (modo
+  `final`: guardrail y segunda vuelta en el servidor, con corrección en una
+  segunda petición si no alcanzan los 10 s) y el teléfono lo usa en la
+  ficha, la negociación directa, la respuesta legal y el Centro de envío.
+- **Pendiente:** negociación y número libre desde la hoja Mensaje (la hoja
+  fuerza el panel v1; pasarlos cambia la plantilla de negociación: decisión
+  del dueño), y que Kotlin arme la entrada.
 - El historial de conversación y la memoria de variedad viven hoy en el
   `localStorage` del teléfono y viajan en la petición: pasan a
   `SharedPreferences` de Kotlin (o a Firebase).

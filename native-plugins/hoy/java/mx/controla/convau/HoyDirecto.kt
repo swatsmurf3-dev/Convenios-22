@@ -45,6 +45,29 @@ object HoyDirecto {
 
     private const val ABRIR_DIRECTO = true
 
+    /**
+     * REPINTAR DESDE LO NATIVO (v417). Con Hoy abierta, cada lectura
+     * nueva de la cartera nativa la repinta desde Kotlin, sin esperar a
+     * que JS reciba el cambio por su propio SDK y mande su contrato.
+     *
+     * Misma compuerta que abrir directo: solo si el espejo ya confirmó
+     * en esta sesión que HoyContrato da idéntico a JS, y la última vista
+     * de JS era el día de hoy sin búsqueda. Cualquier diferencia la
+     * cierra y Hoy vuelve a pintarse solo con lo de JS.
+     *
+     * Lo que gana, además de rapidez: una escritura nativa (v417) y lo
+     * que llega sin señal desde el caché en disco se ven en Hoy al
+     * instante, aunque el WebView no se entere todavía.
+     *
+     * Interruptor: en false, Hoy solo se repinta por JS, como en la v416.
+     */
+    private const val REPINTAR_NATIVO = true
+
+    private val hiloRepintado = java.util.concurrent.Executors.newSingleThreadExecutor(java.util.concurrent.ThreadFactory { r ->
+        Thread(r, "HoyRepintado").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }
+    })
+    @Volatile private var repintados = 0
+
     /** La última lista de ruta que mandó JS. La pone HoySheetPlugin. */
     @Volatile var ultimaRutaJson: String = "[]"
 
@@ -68,16 +91,7 @@ object HoyDirecto {
             val clientes = FirebaseNativeBridge.clientesParaEspejo() ?: return dejarAJs("sin cartera nativa")
 
             val t0 = System.nanoTime()
-            val contrato = HoyContrato.armar(clientes, System.currentTimeMillis())
-            val vacio = contrato["vacio"]
-            val datos = HoySheet.Datos(
-                cabeceraJson = aJson(contrato["cabecera"]).toString(),
-                seccionesJson = aJson(contrato["secciones"]).toString(),
-                vacioJson = if (vacio == null) "" else aJson(vacio).toString(),
-                textoMas = (contrato["textoMas"] as? String) ?: "",
-                franjaJson = "[]",
-                rutaJson = ultimaRutaJson
-            )
+            val datos = datosNativos(clientes)
             msArmado = (System.nanoTime() - t0) / 1_000_000L
 
             // Hoy ya vive (quedó debajo de otra pantalla): se repinta y se
@@ -114,6 +128,51 @@ object HoyDirecto {
         }
     }
 
+    /** El contrato de Hoy armado en Kotlin, en la forma del buzón de HoySheet. */
+    private fun datosNativos(clientes: List<HoyContrato.Cliente>): HoySheet.Datos {
+        val contrato = HoyContrato.armar(clientes, System.currentTimeMillis())
+        val vacio = contrato["vacio"]
+        return HoySheet.Datos(
+            cabeceraJson = aJson(contrato["cabecera"]).toString(),
+            seccionesJson = aJson(contrato["secciones"]).toString(),
+            vacioJson = if (vacio == null) "" else aJson(vacio).toString(),
+            textoMas = (contrato["textoMas"] as? String) ?: "",
+            franjaJson = "[]",
+            rutaJson = ultimaRutaJson
+        )
+    }
+
+    /**
+     * Lo llama FirebaseNativeBridge cada vez que llega una lectura nueva
+     * de clientes. Nunca lanza ni bloquea: arma en su propio hilo y
+     * HoySheet pinta en el principal. Ver REPINTAR_NATIVO.
+     */
+    fun alCambiarLaCarteraNativa() {
+        try {
+            if (!ABRIR_DIRECTO || !REPINTAR_NATIVO) return
+            if (!HoySheet.yaEstaAbierta()) return
+            if (EspejoHoy.compuertaCerrada() != null) return
+            hiloRepintado.execute {
+                try {
+                    val clientes = FirebaseNativeBridge.clientesParaEspejo() ?: return@execute
+                    // La compuerta se vuelve a mirar ya con los datos en
+                    // la mano: pudo cerrarse mientras esto esperaba turno.
+                    if (EspejoHoy.compuertaCerrada() != null) return@execute
+                    val d = datosNativos(clientes)
+                    HoySheet.actualizarSiEstaAbierta(
+                        d.cabeceraJson, d.seccionesJson, d.vacioJson,
+                        d.textoMas, d.franjaJson, d.rutaJson
+                    )
+                    repintados++
+                } catch (err: Throwable) {
+                    Traza.anota("hoy.repintado", err)
+                }
+            }
+        } catch (err: Throwable) {
+            Traza.anota("hoy.repintado", err)
+        }
+    }
+
     private fun dejarAJs(motivo: String): Boolean {
         porJs++
         ultimoMotivo = motivo
@@ -145,6 +204,8 @@ object HoyDirecto {
         o.put("porJs", porJs)
         o.put("ultimoMotivo", ultimoMotivo)
         o.put("msArmado", msArmado)
+        o.put("repintados", repintados)
+        o.put("repintarNativo", REPINTAR_NATIVO)
         return o
     }
 }

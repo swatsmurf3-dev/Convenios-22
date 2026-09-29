@@ -85,6 +85,45 @@ function _refCompromisos() {
 }
 
 /**
+ * El espejo de las escrituras (v417): justo después de que Firebase
+ * aceptó una escritura, le manda a Kotlin (Escrituras.kt) los
+ * parámetros, el instante y lo que se escribió, y Kotlin lo recalcula y
+ * lo compara SIN USARLO. La puerta es window._espejoEscritura de
+ * index.html; ver su comentario.
+ *
+ * El instante sale del propio registro (Date.parse de creadoEn o
+ * cerradoEn): es el milisegundo exacto que usó el `new Date()` de la
+ * escritura. Un Date.now() aparte podría caer un milisegundo después.
+ *
+ * NUNCA estorba: sin await, en try/catch, y si index.html no lo expone
+ * no hace nada. Va dentro del try de cada escritura, así que no puede
+ * lanzar: si lanzara, el catch diría que no se guardó algo que sí.
+ */
+function _espejoCmp(op, params, ahoraMs, tipo, ruta, valor) {
+  try {
+    if (typeof window._espejoEscritura !== 'function') return;
+    window._espejoEscritura(op, { antes: null, params, ahoraMs }, tipo, ruta, valor);
+  } catch (e) { /* el espejo mira; nunca tumba una escritura */ }
+}
+
+/**
+ * La escritura en sí (v417, segundo tramo): va por
+ * window._escribirNativoOWeb de index.html, que se la da a Kotlin y, si
+ * Kotlin no la escribe (difiere, sin sesión nativa, sin plugin), la
+ * hace con `web` —el push/update de siempre— y la manda al espejo.
+ * Devuelve lo mismo que `web`. Si index.html todavía no lo expone, es
+ * el camino de siempre más el espejo.
+ */
+async function _escribirCmp(op, params, ahoraMs, tipo, ruta, valor, web) {
+  if (typeof window._escribirNativoOWeb === 'function') {
+    return window._escribirNativoOWeb(op, { antes: null, params, ahoraMs }, tipo, ruta, valor, web);
+  }
+  const r = await web();
+  _espejoCmp(op, params, ahoraMs, tipo, ruta, valor);
+  return r;
+}
+
+/**
  * Guarda un pendiente nuevo.
  * @returns {Promise<string|null>} la clave de Firebase, o null si falló.
  */
@@ -120,7 +159,7 @@ export async function crearCompromiso(datos) {
   };
 
   try {
-    const nuevo = await window.push(R, registro);
+    const nuevo = await _escribirCmp('crearCompromiso', datos, Date.parse(registro.creadoEn), 'push', 'compromisos', registro, () => window.push(R, registro));
     return nuevo && nuevo.key ? nuevo.key : null;
   } catch (e) {
     console.warn('[compromisos] no se pudo guardar:', e);
@@ -134,9 +173,8 @@ export async function cerrarCompromiso(key, estado) {
   if (!window.ref || !window.db || !window.update) return false;
   if (!ESTADOS.includes(estado)) return false;
   try {
-    await window.update(window.ref(window.db, 'compromisos/' + key), {
-      estado, cerradoEn: new Date().toISOString(),
-    });
+    const escrito = { estado, cerradoEn: new Date().toISOString() };
+    await _escribirCmp('cerrarCompromiso', { key, estado }, Date.parse(escrito.cerradoEn), 'update', 'compromisos/' + key, escrito, () => window.update(window.ref(window.db, 'compromisos/' + key), escrito));
     return true;
   } catch (e) {
     console.warn('[compromisos] no se pudo cerrar:', e);
@@ -159,9 +197,8 @@ export async function cerrarCompromiso(key, estado) {
 export async function reabrirCompromiso(key) {
   if (!window.ref || !window.db || !window.update) return false;
   try {
-    await window.update(window.ref(window.db, 'compromisos/' + key), {
-      estado: 'pendiente', cerradoEn: null,
-    });
+    const escrito = { estado: 'pendiente', cerradoEn: null };
+    await _escribirCmp('reabrirCompromiso', { key }, Date.now(), 'update', 'compromisos/' + key, escrito, () => window.update(window.ref(window.db, 'compromisos/' + key), escrito));
     return true;
   } catch (e) {
     console.warn('[compromisos] no se pudo reabrir:', e);
