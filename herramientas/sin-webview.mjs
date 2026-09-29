@@ -176,6 +176,9 @@ function comprobar(kt, www, yml) {
   ok('respaldo automático: un crash sin WebView deja el siguiente arranque con WebView, hasta otro APK',
     /crash && p\.getBoolean\(K_ULTIMO_SIN_JS, false\)/.test(arr) && /lastUpdateTime/.test(arr) && /respaldo -> "respaldo automático: "/.test(arr));
   ok('sin la pieza de sesión el WebView no se apaga', /sesion == null -> "falta la pieza de sesión nativa/.test(arr));
+  ok('el primer arranque (datos del teléfono o memoria sin copiar) y un gestor sin sesión nativa guardada van con WebView: nadie pierde su firma ni escribe la contraseña en la calle',
+    /!PrefsNativas\.migrado\(ctx\) -> /.test(arr) && /!MemoriaIA\.migrado\(ctx\) -> /.test(arr) && /sinSesionNativa\(ctx\) -> /.test(arr) &&
+    /FirebaseNativeBridge\.tieneSesion\(ctx, g\)/.test(arr));
   ok('la pieza de login llena ArranqueNativo.sesion al cargar', /ArranqueNativo\.sesion = \{ act, alEntrar -> LoginNativo\.alArrancar\(act, alEntrar\) \}/.test(de('LoginSheetPlugin.kt')));
   ok('sin WebView, el modo sol se aplica al arrancar desde PrefsNativas', /PrefsNativas\.leer\("modoSol"\) == "1"/.test(arr));
   ok('Hoy abre al tener la cartera nativa (HoyDirecto.intentar) y la ruta del banco sale de RutaBanco sin JS',

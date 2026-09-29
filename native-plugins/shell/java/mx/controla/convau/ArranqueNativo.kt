@@ -148,6 +148,18 @@ object ArranqueNativo {
                 crash -> "hay un crash por reportar"
                 act !is FragmentActivity -> "MainActivity no admite hojas nativas"
                 sesion == null -> "falta la pieza de sesión nativa (LoginNativo)"
+                // Lo que JS guardaba en localStorage (firma, gestor activo,
+                // avisos, avance del Centro de envío) todavía no se copió a
+                // Kotlin: lo copia www/prefs-nativas.js en ESTE arranque con
+                // WebView. Sin esto el gestor perdería su firma y su sesión.
+                !PrefsNativas.migrado(ctx) -> "primer arranque: se copian a Kotlin los datos del teléfono"
+                !MemoriaIA.migrado(ctx) -> "primer arranque: se copia a Kotlin la memoria de los mensajes"
+                // Con gestor pero sin sesión nativa guardada (entró por última
+                // vez antes de la v355): sin WebView habría que escribir la
+                // contraseña en la calle. Se sigue con WebView —la sesión del SDK
+                // Web sigue viva— y la próxima vez que entre con su contraseña
+                // queda la nativa y se apaga solo.
+                sinSesionNativa(ctx) -> "sin sesión nativa guardada: se apaga el WebView la próxima vez que entres con tu contraseña"
                 else -> null
             }
             activo = motivo == null
@@ -168,6 +180,15 @@ object ArranqueNativo {
             // sigue su curso. Si falla después, el siguiente arranque cae
             // al respaldo por el crash — pero aquí no hubo crash: se anota.
             Traza.anota("arranque.alCrearMain", err)
+        }
+    }
+
+    /** Hay gestor activo y FirebaseAuth nativo no tiene su sesión. */
+    private fun sinSesionNativa(ctx: Context): Boolean {
+        val g = PrefsNativas.leer(ctx, "gestorActivo")?.trim().orEmpty()
+        if (g.isEmpty()) return false
+        return try { !FirebaseNativeBridge.tieneSesion(ctx, g) } catch (e: Throwable) {
+            Traza.anota("arranque.sesionNativa", e); true
         }
     }
 
