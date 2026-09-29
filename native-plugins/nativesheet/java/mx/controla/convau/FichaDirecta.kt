@@ -27,6 +27,10 @@ import java.lang.ref.WeakReference
  * pendientes y sus datos). Ver FichaTurnos.kt para las reglas y
  * ClienteSheet.completar para el repintado.
  *
+ * DESDE LA v418 fotos y pendientes los pone Kotlin (FichaCompleta.kt)
+ * en cuanto sus dos espejos confirmaron en este arranque; entonces el
+ * mostrarCliente de JS ya no repinta: solo se compara.
+ *
  * ═══ LA COMPUERTA ═══
  * Abierta solo si en ESTE arranque el espejo de la ficha ya confirmó al
  * menos una comparación idéntica, sin ninguna diferencia confirmada ni
@@ -85,7 +89,12 @@ object FichaDirecta {
             val crudo = cartera.firstOrNull { it.first == clave } ?: return dejarAJs("el cliente no está en la cartera nativa")
 
             val t0 = System.nanoTime()
-            val datos = NativeSheetPlugin.datosDeLaHoja(comoLlegaDeJs(FichaContrato.armar(crudo, System.currentTimeMillis())))
+            val json = comoLlegaDeJs(FichaContrato.armar(crudo, System.currentTimeMillis()))
+            // v418: los pendientes los pone Kotlin si su espejo ya confirmó
+            // en este arranque (FichaCompleta); si no, llegan con JS.
+            val pendientes = FichaCompleta.pendientesAlAbrir(clave)
+            if (pendientes != null) json.put("pendientesJson", FichaCompleta.pendientesJson(pendientes))
+            val datos = NativeSheetPlugin.datosDeLaHoja(json)
             msArmado = (System.nanoTime() - t0) / 1_000_000L
 
             val nueva = plugin.abrirDesdeKotlin(fa, datos) ?: return dejarAJs("la hoja no se pudo mostrar")
@@ -93,6 +102,8 @@ object FichaDirecta {
             directas++
             val t = turnos.abierta(clave, SystemClock.elapsedRealtime())
             Traza.anota("ficha.directa", "$clave · turno $t · armada en $msArmado ms")
+            // v418: y sus fotos (y, con la compuerta abierta, las pinta).
+            FichaCompleta.abierta(t, clave, nueva, datos, crudo.second, pendientes)
             return t
         } catch (err: Throwable) {
             // El aviso a JS sale igual, sin turno: su camino la abre.
@@ -115,6 +126,13 @@ object FichaDirecta {
             val viva = h != null && h.viva() && h.clave() == clave
             return when (turnos.alLlegarDeJs(turnoJs, clave, viva)) {
                 FichaTurnos.AlLlegar.COMPLETAR -> {
+                    // v418: si fotos y pendientes los puso Kotlin, lo de JS
+                    // solo se compara (FichaCompleta); si difiere, o si aún
+                    // no los pone Kotlin, JS la completa como en la v417.
+                    if (h != null && FichaCompleta.alLlegarDeJs(turnoJs, h, call)) {
+                        h.activity?.let { ShellNav.avisarEnUso(it) }
+                        return "comparada sin repintar"
+                    }
                     val lista = h != null && h.completar(
                         NativeSheetPlugin.datosDeLaHoja(call.data),
                         call.getString("fotoPersona") ?: "",

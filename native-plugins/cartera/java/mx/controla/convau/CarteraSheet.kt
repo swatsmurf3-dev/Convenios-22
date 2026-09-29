@@ -964,6 +964,12 @@ class CarteraSheet : AppCompatActivity() {
     }
 
     private fun notificarMenu(cliente: ClienteCartera) {
+        // ═══ v418 (ficha): el menú del cliente es nativo ═══
+        // El de JS era HTML dentro del WebView, debajo de esta pantalla.
+        // Si Kotlin no puede armarlo igual (AccionesFicha.menuCliente),
+        // sale el aviso de siempre.
+        if (ShellNav.menuCliente(this, cliente.clienteId) { notificarVerFicha(cliente) }) return
+        // ═══ fin v418 (ficha) ═══
         val datos = JSObject()
         datos.put("clienteId", cliente.clienteId)
         CarteraSheetPlugin.notificar("menuCliente", datos)

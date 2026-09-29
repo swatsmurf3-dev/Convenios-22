@@ -96,7 +96,7 @@ class FichaContratoTest {
     @Test
     fun losCamposSonLosDeDatosFicha() {
         // Todo campo de datosFicha está portado o excluido a propósito.
-        val deJs = listOf("clienteId", "nombre", "telefono", "domicilio", "estado", "estadoTexto", "cuota", "diaPago", "saldoTexto", "mostrarWhatsapp", "mostrarSaldo", "fotoPersona", "fotoDomicilio", "mostrarProgreso", "pagosHechos", "pagosTotal", "pagosPct", "esNoContactable", "zonaOriginal", "puedeCobrar", "historialJson", "numCliente", "zona", "tipo", "deudaTotal", "inicial", "totalAbonado", "saldo", "fechaInicio", "proximoPago", "semanasAtraso", "montoAtraso", "notas", "pendientesJson", "fichaDirecta")
+        val deJs = listOf("clienteId", "nombre", "telefono", "domicilio", "estado", "estadoTexto", "cuota", "diaPago", "saldoTexto", "mostrarWhatsapp", "mostrarSaldo", "fotoPersona", "fotoDomicilio", "fotosOrigen", "mostrarProgreso", "pagosHechos", "pagosTotal", "pagosPct", "esNoContactable", "zonaOriginal", "puedeCobrar", "historialJson", "numCliente", "zona", "tipo", "deudaTotal", "inicial", "totalAbonado", "saldo", "fechaInicio", "proximoPago", "semanasAtraso", "montoAtraso", "notas", "pendientesJson", "fichaDirecta")
         assertEquals(deJs.sorted(), (FichaContrato.CAMPOS + FichaContrato.EXCLUIDOS).sorted())
     }
 

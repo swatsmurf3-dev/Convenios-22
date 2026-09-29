@@ -38,6 +38,9 @@ import java.util.regex.Pattern
  *   · fichaDirecta — el turno con el que Kotlin ya abrió esta ficha al
  *     tocar el cliente (v417, FichaDirecta.kt). Es del viaje, no del
  *     cliente.
+ *   · fotosOrigen — de dónde salieron las fotos de JS ('memoria', 'red',
+ *     'se agotó'…), para que el espejo de las fotos (v418,
+ *     FichaCompleta.kt) no cuente un reloj agotado como diferencia.
  * Ningún otro campo depende de la interfaz: puedeCobrar, mostrarSaldo y
  * los demás son cálculo puro sobre el cliente.
  *
@@ -114,7 +117,7 @@ object FichaContrato {
     )
 
     /** Los de datosFicha que NO salen del registro del cliente. Ver la cabecera. */
-    val EXCLUIDOS: List<String> = listOf("fotoPersona", "fotoDomicilio", "pendientesJson", "fichaDirecta")
+    val EXCLUIDOS: List<String> = listOf("fotoPersona", "fotoDomicilio", "pendientesJson", "fichaDirecta", "fotosOrigen")
 
     private const val ZONA_NC = "Cambio de domicilio"
     private const val SIN_DIRECCION = "Sin dirección escrita · solo ubicación"
@@ -191,6 +194,9 @@ object FichaContrato {
         m["notas"] = o(c["notas"], "")
         return m
     }
+
+    /** `({liquidado:'Liquidado',…})[e] || e` — la etiqueta del estado (v418: también la usa compartir). */
+    internal fun estadoTexto(e: String): String = ESTADO_TEXTO[e] ?: e
 
     /** index.html — estadoCliente(c), con las comparaciones de JS. */
     fun estado(c: Map<String, Any?>, hoy: Double): String {
@@ -275,7 +281,8 @@ object FichaContrato {
         }
     }
 
-    private val ORDEN_OBJECT_VALUES = Comparator<String> { a, b ->
+    // internal (v418): FichaPendientes recorre /compromisos en este mismo orden.
+    internal val ORDEN_OBJECT_VALUES = Comparator<String> { a, b ->
         val ia = indiceDeArreglo(a)
         val ib = indiceDeArreglo(b)
         when {
@@ -582,7 +589,8 @@ object FichaContrato {
      * -0 sí sale en la ficha: 0 semanas de atraso por una cuota negativa
      * da -0, y JS escribe "$0", no "$-0".
      */
-    private fun verdadero(v: Any?): Boolean = when (v) {
+    // internal (v418): FichaPendientes y FichaAcciones usan las mismas verdades de JS.
+    internal fun verdadero(v: Any?): Boolean = when (v) {
         null -> false
         is Boolean -> v
         is Double -> !v.isNaN() && Math.abs(v) > 0.0
@@ -593,7 +601,7 @@ object FichaContrato {
     }
 
     /** `v || def`. */
-    private fun o(v: Any?, def: Any): Any = if (verdadero(v)) v!! else def
+    internal fun o(v: Any?, def: Any): Any = if (verdadero(v)) v!! else def
 
     /** Lo que pasa por JSON.stringify: NaN e Infinity llegan como null. */
     private fun json(d: Double): Any? = if (d.isNaN() || d.isInfinite()) null else d
@@ -622,7 +630,7 @@ object FichaContrato {
     }
 
     /** `a + b` con b número: si a es texto, PEGA. */
-    private fun sumar(a: Any?, b: Double): Any {
+    internal fun sumar(a: Any?, b: Double): Any {
         val p = primitivo(a)
         if (p is String) return p + numeroJs(b)
         return numero(p) + b
