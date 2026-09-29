@@ -4552,9 +4552,12 @@ window.cobroRapido=async function(k){
   const hist=getHist(c);
   const monto=c.cuotaSemanal;
   hist.push({fecha:new Date().toLocaleDateString('es-MX'),monto,nota:''});
+  const _espejo=_espejoEscFoto(c,{k});   // v417: lo de antes, para el espejo de escrituras
   syncBadge('sync','Registrando…');
   try{
-    await update(ref(db,`clientes/${k}`),{pagosRealizados:p+1,historialPagos:hist});
+    const escrito={pagosRealizados:p+1,historialPagos:hist};
+    await update(ref(db,`clientes/${k}`),escrito);
+    _espejoEscritura('cobroRapido',_espejo,'update',`clientes/${k}`,escrito);
     syncBadge('ok',`¡${fmt(monto)} cobrado a ${c.nombre.split(' ')[0]}!`);
     renderHoy();
   }catch(e){
@@ -6469,9 +6472,12 @@ window.togglePago=async function(k,num){
   }else{
     alert('Registra los pagos en orden.');return;
   }
+  const _espejo=_espejoEscFoto(c,{k,num});   // v417: lo de antes, para el espejo de escrituras
   syncBadge('sync','Actualizando…');
   try{
-    await update(ref(db,`clientes/${k}`),{pagosRealizados:np,historialPagos:nh});
+    const escrito={pagosRealizados:np,historialPagos:nh};
+    await update(ref(db,`clientes/${k}`),escrito);
+    _espejoEscritura('togglePago',_espejo,'update',`clientes/${k}`,escrito);
     syncBadge('ok','¡Guardado!');
     window.vibrarExito && window.vibrarExito();
   // Espejo de Firebase: se acaba de escribir, así que la siguiente
@@ -6496,9 +6502,12 @@ window.registrarPago=async function(k, montoParam, notaParam){
   const esDiferente=monto!==c.cuotaSemanal;
   const notaFinal=nota+(esDiferente&&nota?' · ':(esDiferente?`${monto<c.cuotaSemanal?'Abono parcial':'Pago extra'}`:''));
   hist.push({fecha:new Date().toLocaleDateString('es-MX'),monto,nota:notaFinal});
+  const _espejo=_espejoEscFoto(c,{k,montoParam,notaParam,montoCampo:montoInput?.value,notaCampo:document.getElementById('pago-nota')?.value});   // v417: lo de antes, para el espejo de escrituras
   syncBadge('sync','Registrando…');
   try{
-    await update(ref(db,`clientes/${k}`),{pagosRealizados:p+1,historialPagos:hist});
+    const escrito={pagosRealizados:p+1,historialPagos:hist};
+    await update(ref(db,`clientes/${k}`),escrito);
+    _espejoEscritura('registrarPago',_espejo,'update',`clientes/${k}`,escrito);
     syncBadge('ok',`¡Pago de $${monto.toLocaleString('es-MX')} registrado!`);
     window.vibrarExito && window.vibrarExito();
   // Espejo de Firebase: se acaba de escribir, así que la siguiente
@@ -9513,6 +9522,49 @@ window._espejoNativo = function(nombre, entrada, resultado){
     if(p && typeof p.catch === 'function') p.catch(err => { window._traza && window._traza('espejo/' + nombre, err); });
   }catch(err){ window._traza && window._traza('espejo/' + nombre, err); }
 };
+
+/**
+ * EL ESPEJO DE LAS ESCRITURAS (v417). Cobro rápido, togglePago,
+ * registrarPago y los tres de compromisos.js mandan aquí, JUSTO DESPUÉS
+ * de que Firebase aceptó su escritura, lo que escribieron. Kotlin
+ * (Escrituras.kt) calcula lo mismo con lo que JS tenía antes y lo
+ * compara SIN USARLO. Es el paso previo a que Kotlin escriba él
+ * (paso 2 de MIGRACION.md).
+ *
+ * _espejoEscFoto(c, params) — lo que había ANTES, tomado de memoria
+ * (el cliente de DB, nunca una lectura nueva a la red) antes del
+ * `await`: durante la espera Firebase avisa del cambio y DB ya trae lo
+ * nuevo. Se copia por JSON en ese momento para que nada lo mueva
+ * después. Solo los cuatro campos que usan los cobros. `ahoraMs` es el
+ * instante: se toma en la línea siguiente al `new Date()` del cobro;
+ * para que la fecha D/M/AAAA saliera distinta tendría que dar la
+ * medianoche justo entre las dos.
+ *
+ * _espejoEscritura(op, foto, tipo, ruta, valor) — manda {op, antes,
+ * params, ahoraMs} y lo que se escribió, {tipo, ruta, valor}, con
+ * `valor` el MISMO objeto que recibió update/push. De una clave de push
+ * no se manda nada: es al azar.
+ *
+ * Las dos NUNCA estorban: sin await, todo en try/catch, y si algo falla
+ * se anota en la traza y se sigue. El espejo mira; no puede ser la razón
+ * de que un cobro no se guarde. herramientas/espejo-escrituras.mjs
+ * comprueba que con y sin ellas se escribe exactamente lo mismo.
+ */
+function _espejoEscFoto(c, params){
+  try{
+    const antes = c ? { pagosRealizados: c.pagosRealizados, numeroPagos: c.numeroPagos,
+                        cuotaSemanal: c.cuotaSemanal, historialPagos: c.historialPagos } : null;
+    return JSON.parse(JSON.stringify({ antes, params: params || {}, ahoraMs: Date.now() }));
+  }catch(err){ window._traza && window._traza('espejo/escrituras', err); return null; }
+}
+function _espejoEscritura(op, foto, tipo, ruta, valor){
+  try{
+    if(!foto || typeof window._espejoNativo !== 'function') return;
+    window._espejoNativo('escrituras', { op, antes: foto.antes, params: foto.params, ahoraMs: foto.ahoraMs },
+                         { tipo, ruta, valor });
+  }catch(err){ window._traza && window._traza('espejo/escrituras', err); }
+}
+window._espejoEscritura = _espejoEscritura;   // compromisos.js
 
 const _FB_BITACORA_KEY = 'convau_espejo_bitacora_v1';
 

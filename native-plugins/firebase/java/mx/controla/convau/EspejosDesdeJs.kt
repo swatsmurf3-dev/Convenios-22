@@ -27,6 +27,16 @@ object EspejosDesdeJs {
             // "ejemplo" -> Espejos.comparar(nombre, "Título en Permisos", deJs, confirmar = false) {
             //     MiCalculo.armar(entrada)
             // }
+            // v417 · lo que JS escribe al cobrar y con los compromisos
+            // (Escrituras.kt). Cálculo puro sobre lo que manda JS: la misma
+            // entrada da lo mismo, no hace falta la confirmación a los 3 s.
+            // Escrituras.ACTIVO en false lo deja «apagado» en Permisos.
+            "escrituras" -> {
+                Espejos.de(nombre, Escrituras.TITULO).activo = Escrituras.ACTIVO
+                Espejos.comparar(nombre, Escrituras.TITULO, deJs, confirmar = false) {
+                    Escrituras.calcular(Espejos.aArbol(entrada))
+                }
+            }
             else -> {
                 Traza.anota("EspejosDesdeJs", "espejo desconocido: $nombre")
                 Espejos.sinComparar(nombre, nombre)
