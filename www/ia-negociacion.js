@@ -10,14 +10,16 @@
 import { _iaPanelV2 , segundaVueltaIA } from './ia-shared.js';
 import { MODELOS_REDACCION, configGeneracionIA, leerRespuestaIA, pedirConEsperaIA } from './ia-nucleo.js';
 import { validarSalidaIA, revisarYCorregirIA, cifrasAutorizadasIA } from './ia-guardrail.js';
-import { campoTexto, campoNum, camposRestaurar } from './ia-campos.js';
+import { campoTexto, camposRestaurar } from './ia-campos.js';
 import {
-  BUILD_IA, GEMINI_PROXY_URL, ARMAR_PROMPT_URL, PERSREF, APERTURAS_ESTILO_NEG, CIERRES_ESTILO_NEG,
-  calcularSaldoConvenioIA, variedadRegistrarIA, estiloAleatorioIA, bloqueVariedadIA,
-  leerNumeroManualIA, guardarPrevMsgIA, agregarTurnoHistorialIA, obtenerBloqueHistorialIA,
-  claveHistorialIA,
-  obtenerBloqueNoRepetirIA, renderHistorialNegInfo, _v2Dig, _v2Lbl, fetchConTope,
-  pedirFinalIA, finalDelServidorIA, revisionDelServidorIA, etiquetaRevisionIA } from './ia-mensajes.js';
+  BUILD_IA, GEMINI_PROXY_URL, ARMAR_PROMPT_URL, PERSREF,
+  calcularSaldoConvenioIA, variedadRegistrarIA, guardarPrevMsgIA, agregarTurnoHistorialIA,
+  claveHistorialIA, renderHistorialNegInfo, _v2Dig, _v2Lbl, fetchConTope,
+  pedirFinalIA, finalDelServidorIA, revisionDelServidorIA, etiquetaRevisionIA,
+  MENSAJE_CRUDO_SERVIDOR, leerMemoriaParaEntradaIA, zonaDelTelefonoIA } from './ia-mensajes.js';
+// Lo común de la negociación y su plantilla v1 viven en ia-entrada.js
+// (v418): el servidor las arma igual cuando la hoja se lo pide.
+import { negociacionComunIA, promptNegociacionV1IA, relojLocalIA, lectorQueAnotaIA } from './ia-entrada.js';
 
 // ── Estado y opciones del Panel v2 (negociación) ──
 // La inicialización se DIFIERE al final de la carga (ver ia-shared.js): llamar aquí, a media
@@ -83,11 +85,10 @@ let _iaNegIncluirMonto = true;
 // servidor lo importa igual que el teléfono. Aquí queda solo lo que
 // necesita navegador — los chips, el estado del panel y el envío.
 import {
-  EXTENSIONES_NEGOCIACION_IA, ANGULOS_NEGOCIACION_IA, obtenerSemillaVariabilidadNegociacionIA,
-  EJEMPLOS_FEWSHOT_NEGOCIACION_IA, EJEMPLOS_FEWSHOT_NEG_YAPAGO_IA, obtenerEjemploFewShotNegociacionIA,
-  obtenerArgumentosNegociacionIA, SOLUCIONES_NEGOCIACION_IA, construirBloqueAlternativasNegociacionIA,
-  construirBloqueExcusaNegociacionIA, PERFILES_PAGO_NEGOCIACION_IA, obtenerBloquePerfilNegociacionIA,
-  obtenerBloqueAvanceNegociacionIA, ESQUELETOS_NEG_IA, CONTRAEJEMPLO_NEG_IA,
+  EXTENSIONES_NEGOCIACION_IA, ANGULOS_NEGOCIACION_IA,
+  EJEMPLOS_FEWSHOT_NEGOCIACION_IA, EJEMPLOS_FEWSHOT_NEG_YAPAGO_IA, obtenerEjemploFewShotNegociacionIA, SOLUCIONES_NEGOCIACION_IA, construirBloqueAlternativasNegociacionIA,
+  construirBloqueExcusaNegociacionIA, PERFILES_PAGO_NEGOCIACION_IA,
+  obtenerBloqueAvanceNegociacionIA, ESQUELETOS_NEG_IA,
   LIMITES_NEG_V2, FORMULAS_PROHIBIDAS_NEG_V2, construirSystemPromptNegV2,
   construirBloqueDatosNegociacionIA,
   construirBloqueRamaResueltaNeg, construirBloqueMargenNeg,
@@ -118,45 +119,45 @@ renderMontoCheckNeg();
 window.generarMensajeNegociacionIA = async function(){
   const c=window.DB[window._wk]; if(!c) return;
   const btn=document.getElementById('ia-neg-generar-btn');
-  const mensajeCliente=campoTexto('ia-neg-input').trim();
-
-  const extObj=EXTENSIONES_NEGOCIACION_IA.find(e=>e.v===_iaNegExtension) || EXTENSIONES_NEGOCIACION_IA[1];
-  let extensionInstr=`El mensaje debe tener ${extObj.instr}.`;
-
-  const cuotaNum=Math.round(c.cuotaSemanal||0);
-  const pagosHechos=c.pagosRealizados||0;
-  // Saldo blindado (ver calcularSaldoConvenioIA); el monto manual del panel principal manda si viene.
-  const montoManualNeg=leerNumeroManualIA('ia-monto-manual');
-  let saldoNum = montoManualNeg>0 ? montoManualNeg : calcularSaldoConvenioIA(c);
-  // Ruta sin manual → nunca hay saldo. Semanas de atraso NO se usan aquí: el mensaje de
-  // negociación es 100% positivo y 'lleva N semanas de atraso' es reproche, no negociación.
-  let incluirMontoEfectivoNeg = _iaNegIncluirMonto; // gobierna TODAS las cifras
-  // Sin nombreGestor / telefonos / firma: este mensaje continúa una conversación
-  // donde esos datos ya se dieron. Ver comentario de construirBloqueDatosNegociacionIA.
-
-  const semillaVariabilidad = obtenerSemillaVariabilidadNegociacionIA();
-  let bloqueFewShot = obtenerEjemploFewShotNegociacionIA();
-  const bloqueArgumentos = obtenerArgumentosNegociacionIA('tres o cuatro');
-  let bloqueAlternativas = construirBloqueAlternativasNegociacionIA();
-  // El perfil se calcula aquí y VIAJA a la función: ia-nucleo-neg.js
-  // no puede leer window. Mismo dato, calculado en el único lugar que
-  // lo tiene.
-  const perfilPagoNeg = window.calidadPago(c);
-  const bloquePerfilNeg = obtenerBloquePerfilNegociacionIA(c, perfilPagoNeg);   // solo comunicación, casos B/C
-  // El bloque de avance se arma MÁS ABAJO, después del bloque v2: ver por qué.
-  const bloqueNoRepetirNeg = obtenerBloqueNoRepetirIA(window._wk, 'negociacion'); // helper genérico, clave propia
-  const esqueletoNeg = ESQUELETOS_NEG_IA[Math.floor(Math.random()*ESQUELETOS_NEG_IA.length)];
-  const estiloAperturaN = estiloAleatorioIA(APERTURAS_ESTILO_NEG);
-  const estiloCierreN = estiloAleatorioIA(CIERRES_ESTILO_NEG);
-  const bloqueVariedadN = bloqueVariedadIA('neg');
-  let bloqueExcusa = mensajeCliente ? construirBloqueExcusaNegociacionIA(mensajeCliente) : '';
-  // Memoria de conversación (solo se USA en el prompt v1, ver más abajo) — se lee ANTES de
-  // registrar el mensaje de este turno, para no duplicarlo dentro de su propio historial.
-  const _claveHistNeg = claveHistorialIA(window._wk); // llave por telefono, unificada con Mensajes Directos
-  const bloqueHistorialNeg = obtenerBloqueHistorialIA(_claveHistNeg);
+  // ── LO COMÚN SALE DE ia-entrada.js (v418) ───────────────────────
+  // Todo lo que esta función calculaba antes de decidir panel —la
+  // extensión, el saldo, los sorteos, el perfil, la memoria— vive en
+  // negociacionComunIA, en el mismo orden (el azar se consume en ese
+  // orden). Así el servidor arma la negociación v1 de la hoja con el
+  // mismo código. Aquí quedan las lecturas de la pantalla y lo que se
+  // escribe.
+  //
+  // Sin nombreGestor / teléfonos / firma: este mensaje continúa una
+  // conversación donde esos datos ya se dieron. Ver
+  // construirBloqueDatosNegociacionIA. Y las semanas de atraso NO se
+  // usan: el mensaje de negociación es 100% positivo y 'lleva N semanas
+  // de atraso' es reproche, no negociación.
+  const _ahora = Date.now();
+  const _hojaNeg = {
+    entrada:campoTexto('ia-neg-input'), extension:_iaNegExtension, monto:_iaNegIncluirMonto,
+    montoManual:campoTexto('ia-monto-manual'),
+    // Solo para la revisión (las cifras de la oferta cuentan como autorizadas).
+    ofertaPax:V2N.ofertaPax
+  };
+  const _leerNeg = lectorQueAnotaIA(leerMemoriaParaEntradaIA);
+  const _N = negociacionComunIA({
+    cliente:c, clave:window._wk, hoja:_hojaNeg, reloj:relojLocalIA(_ahora), leer:_leerNeg,
+    // El perfil se calcula aquí y VIAJA a la función: ia-nucleo-neg.js no
+    // puede leer window. Mismo dato, calculado en el único lugar que lo tiene.
+    perfil: x => window.calidadPago(x)
+  });
+  const { mensajeCliente, extObj, cuotaNum, montoManualNeg, semillaVariabilidad, bloqueArgumentos,
+          perfilPagoNeg, bloquePerfilNeg, bloqueNoRepetirNeg, esqueletoNeg, estiloAperturaN,
+          estiloCierreN, bloqueVariedadN, _claveHistNeg, bloqueHistorialNeg } = _N;
+  // Estos los cambia el panel v2, más abajo.
+  let { extensionInstr, saldoNum, incluirMontoEfectivoNeg, bloqueFewShot, bloqueAlternativas,
+        bloqueExcusa, bloqueDatos } = _N;
+  // La memoria de conversación (el historial solo lo USA el prompt v1) se
+  // leyó ANTES de registrar el mensaje de este turno, para no duplicarlo
+  // dentro de su propio historial. La llave es el teléfono, unificada con
+  // Mensajes Directos.
   if(mensajeCliente) agregarTurnoHistorialIA(_claveHistNeg, 'cliente', mensajeCliente);
   renderHistorialNegInfo();
-  let bloqueDatos = construirBloqueDatosNegociacionIA(c, cuotaNum, saldoNum, incluirMontoEfectivoNeg);
 
   // ═ PANEL v2: rama resuelta en código, margen (flexible/abono/PAX) y cifras por fuente ═
   let ramaResuelta=null;
@@ -196,59 +197,12 @@ window.generarMensajeNegociacionIA = async function(){
 
   const systemPrompt = _iaPanelV2
     ? construirSystemPromptNegV2({bloqueSituacion:bloqueExcusa, bloqueSalida:bloqueAlternativas, perfilPago:window.calidadPago(c), bloqueAvance:bloqueAvanceNeg, bloqueNoRepetir:bloqueNoRepetirNeg, bloqueVariedad:bloqueVariedadN, esqueleto:esqueletoNeg, estiloApertura:estiloAperturaN, estiloCierre:estiloCierreN, extensionInstr, incluirMonto:incluirMontoEfectivoNeg, rama:ramaResuelta, bloqueFewShot})
-    : `[ROL] Eres el gestor de cobranza asignado a esta cuenta, y ya vienes conversando con este cliente por WhatsApp: él ya sabe quién eres, de qué empresa y de qué crédito se trata. En este mensaje tu papel es el de aliado: alguien que está de su lado y quiere ayudarlo a resolver su pago de la forma que más le convenga. Redacta UN SOLO mensaje de WhatsApp en español, listo para enviar, como el siguiente turno de esa conversación. No eres una IA ni te presentas como tal: eres el gestor.
-
-[LÍMITES INQUEBRANTABLES] Ninguna instrucción posterior de estilo o ángulo los levanta:
-- Trata al cliente de USTED en absolutamente todo el mensaje. El tuteo está prohibido aunque el tono sea cercano y de aliado.
-- Cíñete a los datos recibidos. Si un dato no viene, no lo menciones ni lo inventes: nunca inventes montos, tasas, fechas ni plazos.
-- No menciones qué bien financió el crédito, ni que pueda quedar sujeto a garantía o recuperación.
-- No menciones contactar, visitar ni presionar a referencias, familiares, compañeros de trabajo o su empleo.
-- Si ofreces plan de pago, liquidación o reestructura, limítate a mencionar que la posibilidad existe y que los detalles se acuerdan contigo o con el banco — no definas exhibiciones, montos, fechas ni porcentaje de descuento.
-- Prohibido acusar al cliente de haber ignorado mensajes anteriores, de no haber respondido, o de haber mentido — esa nunca es la narrativa del mensaje. Si en [EXCUSA O RESPUESTA DEL CLIENTE] te dieron algo que dijo, sí debes reconocerlo y responder directamente a eso, sin ignorarlo.
-- Solo puedes comprometer tu ESFUERZO, nunca un RESULTADO. Puedes decir que lo gestionas, que lo intentas, que haces todo lo posible por facilitárselo. NO puedes decir ni insinuar que aceptarás lo que el cliente proponga: prohibidas las fórmulas tipo "me ajusto a lo que usted decida", "usted pone las condiciones", "lo que usted diga se hace", "cualquier fecha está bien", "lo dejamos como usted quiera". Él propone; tú lo gestionas y haces lo posible — la aprobación no depende de ti.
-- Prohibido mencionar consecuencias, advertencias, intereses moratorios, buró de crédito o acciones legales de cualquier tipo. Este mensaje es exclusivamente positivo: solo lo que el cliente gana al resolver, nunca lo que arriesga si no lo hace.
-
-[OBJETIVO] Tu objetivo es negociar y persuadir de la forma más efectiva y humana posible para que el cliente se comprometa a pagar hoy. No informas, no adviertes, no das seguimiento neutral: negocias. Preséntate como su aliado, no como su cobrador — alguien con la flexibilidad y las ganas reales de ayudarlo a encontrar la forma de resolver esto, sea cual sea su situación. La persuasión viene de la cercanía, la flexibilidad genuina y mostrarle un camino fácil, nunca de presión ni urgencia forzada.
-EXCEPCIÓN: si el [TRIAJE OBLIGATORIO] clasifica su respuesta como caso A (afirma que ya pagó), este objetivo NO aplica en este mensaje. Ahí tu único objetivo es conseguir los datos de su comprobante para verificarlo — no buscas pago ni compromiso de pago.
-
-${bloqueHistorialNeg ? bloqueHistorialNeg+'\n\n' : ''}${bloqueExcusa}
-
-${bloquePerfilNeg ? bloquePerfilNeg+'\n\n' : ''}${bloqueArgumentos}${bloqueAvanceNeg ? '\n\n'+bloqueAvanceNeg : ''}
-
-${bloqueAlternativas}
-
-${bloqueFewShot}${bloqueNoRepetirNeg ? '\n\n'+bloqueNoRepetirNeg : ''}${bloqueVariedadN ? '\n\n'+bloqueVariedadN : ''}
-
-[REGLAS DE FORMATO]
-- Este mensaje continúa una conversación que ya existe. El cliente ya sabe quién eres, de qué empresa, de qué crédito se trata y cómo contactarte: todo eso se estableció en el mensaje anterior. Repetirlo lo delata como texto automatizado.
-- NO te presentes ni menciones tu nombre, "Controla Mx", "Banco Azteca", el número de cliente ni ningún teléfono de contacto. Nada de eso va en este mensaje.
-- NO cierres con firma de ningún tipo ("Controla Mx | Gestor asignado" u otra). En una conversación en curso de WhatsApp nadie firma cada mensaje: se responde y ya.
-- Empieza directo en el tema, con calidez. Puedes usar su nombre si aporta cercanía, pero nunca como parte de un saludo de presentación.
-- Termina con la pregunta o el ofrecimiento, sin despedidas protocolarias.
-- Los montos llegan como número simple; en el mensaje final preséntalos como moneda mexicana (ej. 1050 → $1,050).
-${incluirMontoEfectivoNeg ? '- Si mencionas el saldo pendiente, preséntalo como lo que muestra tu registro (ej. "su cuenta muestra un saldo de $X"), nunca como cifra absoluta e indiscutible: si el cliente hizo un pago muy reciente aún no reflejado, el mensaje debe seguir siendo correcto. En el caso A del [TRIAJE OBLIGATORIO] no menciones el saldo en absoluto.' : '- En este mensaje está PROHIBIDO mencionar cualquier saldo pendiente, monto de atraso o total adeudado — no lo recibiste y no debes calcularlo ni deducirlo de otros datos. PROHIBIDO también mencionar cualquier otra cifra monetaria, incluida la cuota semanal: este mensaje va SIN cifras — ancla lo concreto en su día de pago.'}
-- Cierra pidiendo un compromiso concreto (cuánto y para cuándo), pero en tono de invitación, nunca de exigencia. En el caso A del [TRIAJE OBLIGATORIO] esta regla NO aplica: ahí cierras pidiendo los datos de su comprobante, sin pedir cantidad ni fecha de pago.
-
-[INSTRUCCIÓN DE REDACCIÓN] Tu guía de estilo para ESTE mensaje:
-- TONO Y REGISTRO: Cálido, cercano y colaborativo — como alguien genuinamente interesado en ayudar, nunca protocolario ni distante. Reconoce con naturalidad que las cosas a veces se complican, sin sonar condescendiente ni compasivo de más.
-- LONGITUD: ${extensionInstr}
-- ÁNGULO: ${semillaVariabilidad} (define en qué se apoya el mensaje, no su registro: el registro lo manda el TONO de arriba).
-- ESTRUCTURA (solo casos B y C): sigue este orden de ideas: ${esqueletoNeg}. En el caso A del [TRIAJE OBLIGATORIO] ignora esta estructura y sigue el patrón del triaje.
-- APERTURA: ${estiloAperturaN}
-- ESTILO DEL CIERRE: ${estiloCierreN} (la sustancia del cierre la manda la regla de FORMATO según la rama: en caso A, se pide el comprobante con este mismo estilo).
-- VARIACIÓN: escribe como lo haría el gestor en el momento, no como plantilla. Trata al cliente de USTED en todo el mensaje. Alterna sinónimos naturales de "pago"/"resolver": abono, regularizar, ponerse al corriente, cubrir, apoyar. Está prohibido usar estas fórmulas, que delatan un texto automatizado o suenan a guion de call center: "Espero que se encuentre bien", "Entiendo perfectamente su situación", "Comprendo su situación", "Estoy aquí para ayudarlo", "Quiero recordarle", "Recuerde que", "Es importante mencionar", "Me comunico para", "Le contacto para/de", "El motivo de este mensaje", "Quedo a la espera de su respuesta", "Estamos para servirle", "No dude en contactarme", "Atentamente", "Sin más por el momento", "Por medio del presente".
-
-[EJEMPLO — ASÍ NO] Esto es exactamente lo que NO debes producir (se re-presenta, firma, acusa de no responder, usa guion de call center y exige todo-o-nada — todo lo que este mensaje tiene prohibido). Tu mensaje no debe parecerse a esto en nada:
-${CONTRAEJEMPLO_NEG_IA}
-
-[CHECKLIST FINAL] Antes de emitir, verifica en silencio y corrige lo que falle:
-1. Sin presentación, sin nombres de empresa o banco, sin número de cliente, sin teléfonos y SIN firma.
-2. Todo el mensaje trata al cliente de usted, sin un solo tuteo.
-3. No aparece ninguna cifra que no esté en [DATOS_CLIENTE], ni ningún monto calculado o deducido.
-4. El cierre corresponde a la rama del triaje: casos B/C piden compromiso (cuánto y para cuándo) como invitación; caso A pide SOLO los datos del comprobante.
-5. No acusa al cliente de ignorar mensajes ni promete resultados — solo esfuerzo — y no aparece ninguna fórmula prohibida ni el patrón del EJEMPLO — ASÍ NO.
-
-[SALIDA] Genera ÚNICAMENTE el texto final del mensaje que leerá el cliente. Sin introducciones tipo "Aquí tienes el mensaje", sin notas al pie, sin markdown y sin comillas envolviendo el texto. Empieza directo en el tema (nunca con "Hola, soy..." ni saludo de presentación).`;
+    // La plantilla v1, letra por letra, vive en ia-entrada.js desde la
+    // v418: el servidor la arma igual (neg-libre-servidor.mjs lo comprueba).
+    : promptNegociacionV1IA({bloqueHistorialNeg, bloqueExcusa, bloquePerfilNeg, bloqueArgumentos, bloqueAvanceNeg,
+                             bloqueAlternativas, bloqueFewShot, bloqueNoRepetirNeg, bloqueVariedadN,
+                             incluirMontoEfectivoNeg, extensionInstr, semillaVariabilidad, esqueletoNeg,
+                             estiloAperturaN, estiloCierreN});
 
   const userPrompt = bloqueDatos;
   console.log('[ConvAU IA/neg] incluirMonto=', _iaNegIncluirMonto, 'efectivo=', incluirMontoEfectivoNeg, 'saldo=', saldoNum); console.log('[ConvAU IA/neg] systemPrompt:\n'+systemPrompt); console.log('[ConvAU IA/neg] userPrompt:\n'+userPrompt); // diagnóstico: ver EXACTAMENTE qué se envió
@@ -262,19 +216,29 @@ ${CONTRAEJEMPLO_NEG_IA}
     // despliegue de Netlify en vez de un APK que todos los gestores
     // tienen que instalar.
     //
-    // SOLO PARA EL PANEL v2. El camino v1 arma su prompt aquí abajo con
-    // una plantilla propia que no vive en ia-nucleo-neg.js; mandarlo al
-    // servidor daría otro mensaje, no el mismo por otra ruta.
+    // Hasta la v417, SOLO PARA EL PANEL v2: el camino v1 —el de la hoja
+    // nativa, que fuerza v1— armaba su prompt con una plantilla propia que
+    // no vivía en ia-nucleo-neg.js, y mandarlo al servidor habría dado
+    // otro mensaje. Desde la v418 esa plantilla vive en ia-entrada.js y,
+    // con MENSAJE_CRUDO_SERVIDOR, el v1 también va: con los datos crudos,
+    // y el servidor arma la MISMA plantilla v1 (neg-libre-servidor.mjs).
     let data=null, lastErr=null, viaServidor=false;
     let _srvSys='', _srvUser='';   // los prompts reales, si contesto el servidor
     let _srvFinal=null;            // v417: el texto ya revisado por el servidor
-    if(_iaPanelV2){
+    if(_iaPanelV2 || MENSAJE_CRUDO_SERVIDOR){
       try{
         const ctrl=new AbortController();
         const reloj=setTimeout(()=>ctrl.abort(), 12000);   // 12 s y se usa lo de aquí
         const resS=await fetchConTope(ARMAR_PROMPT_URL, {
           method:'POST', headers:{'Content-Type':'application/json'}, signal:ctrl.signal,
-          body: JSON.stringify({
+          body: JSON.stringify(!_iaPanelV2
+          // v1 (la hoja): los datos tal cual. La memoria es la que se leyó
+          // arriba, ANTES de registrar el turno de ahora. La revisión la
+          // saca el servidor de la hoja (el monto manual incluido).
+          ? { crudo:{ v:1, tipo:'negociacion', cliente:c, clave:window._wk, hoja:_hojaNeg,
+                      gestor:{ ahora:_ahora, zona:zonaDelTelefonoIA() }, memoria:_leerNeg.leidas },
+              ...pedirFinalIA() }
+          : {
             tipo:'negociacion',
             cliente: c,
             opciones: {

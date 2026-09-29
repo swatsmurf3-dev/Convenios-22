@@ -689,6 +689,10 @@ function _itemPanel(cmp) {
   else if (cmp.estado === 'cumplido') estadoTxt = 'Cumplió';
   else if (cmp.estado === 'incumplido') estadoTxt = 'No cumplió';
   else estadoTxt = 'Venció';
+  // OJO (v418, sin corregir; PendientesContrato.kt lo copia igual): un
+  // compromiso con un campo propio `key` lo TAPA, porque el spread de
+  // `{ key: k, ...t[k] }` va después; sus botones escriben entonces en
+  // compromisos/<esa key> y no en el suyo.
   return {
     key: cmp.key,
     clienteKey: cmp.clienteKey,
@@ -710,6 +714,66 @@ function _itemPanel(cmp) {
   };
 }
 
+// ── Pendientes nativos (v418) ──────────────────────────────────────
+// Kotlin (PendientesContrato.kt) arma la campana, el panel del día y los
+// pendientes de un cliente con los compromisos y la cartera que lee el
+// SDK nativo, y compara cada setPendientes / abrirPendientesCliente /
+// actualizarPendientesCliente de aquí con lo suyo (EspejoPendientes).
+// Con su compuerta abierta pinta él y resuelve las acciones; JS sigue
+// mandando lo suyo, que se compara y no se repinta encima si es igual.
+//
+//   · datosListos: si lo que manda setPendientes ya sale de datos de
+//     verdad. Antes del primer onValue de /compromisos, o sin cartera en
+//     memoria, JS pinta cero o «Cliente», y Kotlin no debe tomarlo por
+//     una diferencia.
+//   · 'pendientesPideDatos': Kotlin vio una diferencia que no se fue a
+//     los 3 s y pide que JS vuelva a mandar lo suyo UNA vez antes de
+//     contarla (JS no repinta al cambiar la cartera, solo al cambiar
+//     /compromisos).
+//   · Los avisos por compromiso: JS le pregunta a Kotlin (Campana.
+//     configurarAvisos, que de paso le pasa el interruptor) ANTES de
+//     programar. Si Kotlin los tiene, JS solo cancela los suyos; si no
+//     contesta en 1 s, JS programa como siempre. 'avisosCompromisosTomados'
+//     es Kotlin tomándolos con sus primeros datos: JS cancela los suyos.
+let _cmpRecibidos = false;
+
+function _datosListos() {
+  return _cmpRecibidos && Object.keys(window.DB || {}).length > 0;
+}
+
+/** ¿Tiene Kotlin AHORA los avisos de compromisos? Nunca lanza ni espera más de 1 s. */
+function _avisosEnKotlin(encendido) {
+  return new Promise(resolve => {
+    let hecho = false;
+    const fin = (v, motivo) => {
+      if (hecho) return;
+      hecho = true;
+      clearTimeout(reloj);
+      window.__avisosCmpUltimo = { quien: v ? 'kotlin' : 'js', motivo: motivo || '', ms: Date.now() };
+      resolve(v);
+    };
+    const reloj = setTimeout(() => fin(false, 'el puente no contestó en 1 s'), 1000);
+    Promise.resolve()
+      .then(() => {
+        const P = _plugCampana();
+        if (!P || typeof P.configurarAvisos !== 'function') return { activo: false, motivo: 'este APK no trae los avisos nativos de compromisos' };
+        return P.configurarAvisos({ encendido: !!encendido });
+      })
+      .then(r => fin(!!(r && r.activo), (r && r.motivo) || ''),
+            e => fin(false, 'el puente falló: ' + ((e && e.message) || e)));
+  });
+}
+
+/** Cancela los avisos de compromisos que programó JS (ids desde 10000). */
+async function _cancelarAvisosPropios() {
+  const LN = _plugNotif();
+  if (!LN || !LN.getPending) return;
+  const p = await LN.getPending();
+  const mios = ((p && p.notifications) || []).filter(n => Number(n.id) >= 10000);
+  if (mios.length) await LN.cancel({ notifications: mios.map(n => ({ id: n.id })) });
+}
+// ── fin de los pendientes nativos ──
+
 /** Empuja el conteo a la campana nativa y el contenido completo al
  *  panel en Compose. Si no hay plugin (versión web), no hace nada y
  *  tampoco estorba. Un APK anterior al paso 4 ignora panelJson sin
@@ -730,7 +794,7 @@ export function refrescarCampana() {
         resueltos: resueltosDeHoy().map(_itemPanel),
       });
     } catch (e) { console.warn('[campana] no se pudo armar el panel:', e); }
-    P.setPendientes({ n, panelJson }).catch(e => console.warn('[campana] setPendientes:', e));
+    P.setPendientes({ n, panelJson, datosListos: _datosListos() }).catch(e => console.warn('[campana] setPendientes:', e));
   }
   return n;
 }
@@ -933,6 +997,8 @@ function _cuandoAvisar(cmp) {
 function _textoAviso(cmp) {
   const c = (window.DB || {})[cmp.clienteKey] || {};
   const nombre = c.nombre || 'Cliente';
+  // OJO (v418, sin corregir): un monto que no es número (p. ej. "1,050")
+  // deja «Se comprometió a pagar hoy · . Verifica si entró.».
   if (cmp.tipo === 'pago') {
     const m = cmp.monto ? ' · ' + money(cmp.monto) : '';
     return { title: nombre, body: `Se comprometió a pagar hoy${m}. Verifica si entró.` };
@@ -957,6 +1023,31 @@ export async function reprogramarAvisos() {
   const LN = _plugNotif();
   if (!LN || !LN.getPending) return;
 
+  // ── Espejo nativo de los avisos de compromisos (v418) ──────────────
+  // Kotlin (PendientesContrato.avisos) arma con SUS compromisos y SU
+  // cartera los mismos avisos que abajo van a debenExistir y los compara
+  // SIN USARLOS (Ajustes → Permisos, «Avisos de compromisos»). Repite a
+  // propósito el cálculo de abajo sin tocarlo: espejo-pendientes.mjs
+  // comprueba que da lo que de verdad se programa y que sin este bloque
+  // la conducta es idéntica. Va aunque el aviso esté apagado (se compara
+  // el cálculo, no el teléfono), pero solo con datos de verdad: sin la
+  // cartera en memoria los nombres serían «Cliente» y la diferencia,
+  // falsa. Sin await y en su propio try: nunca retrasa ni tumba nada.
+  try {
+    if (window._espejoNativo && _datosListos()) {
+      const ahoraE = Date.now();
+      const avisosE = {};
+      for (const cmp of pendientesDeHoy().concat(_futuros())) {
+        const atE = _cuandoAvisar(cmp);
+        if (!atE || atE.getTime() <= ahoraE) continue;
+        const tE = _textoAviso(cmp);
+        avisosE[_idAviso(cmp.key)] = { id: _idAviso(cmp.key), title: tE.title, body: tE.body, at: atE.getTime(), cmpKey: cmp.key };
+      }
+      window._espejoNativo('avisosCompromisos', { ahoraMs: ahoraE }, avisosE);
+    }
+  } catch (e) { window._traza && window._traza('avisos/espejoCompromisos', e); }
+  // ── fin del espejo ──
+
   try {
     const pendientes = await LN.getPending();
     const yaEnAndroid = (pendientes && pendientes.notifications) || [];
@@ -964,6 +1055,11 @@ export async function reprogramarAvisos() {
     const mios = yaEnAndroid.filter(n => Number(n.id) >= 10000);
 
     const encendido = window.avisoActivo && window.avisoActivo(AVISO_CLAVE);
+    // Si Kotlin los tiene AHORA (AvisosCompromisos), JS solo cancela lo suyo y sale.   // ← pendientes nativos (v418)
+    if (await _avisosEnKotlin(encendido)) {   // ← pendientes nativos (v418)
+      if (mios.length) await LN.cancel({ notifications: mios.map(n => ({ id: n.id })) });   // ← pendientes nativos (v418)
+      return;   // ← pendientes nativos (v418)
+    }   // ← pendientes nativos (v418)
     const permiso = encendido && window.__permisoNotifConcedido
       ? await window.__permisoNotifConcedido() : false;
 
@@ -976,6 +1072,11 @@ export async function reprogramarAvisos() {
     }
 
     const ahora = Date.now();
+    // OJO (v418, sin corregir): una fecha que Date no alcanza (año
+    // 300000) da una fecha INVÁLIDA y `NaN <= ahora` es false: llega a
+    // LocalNotifications sin hora. Y lo que ya estaba programado no se
+    // vuelve a programar aunque cambie su texto (el nombre del cliente):
+    // solo se compara el id.
     const debenExistir = new Map();
     for (const cmp of pendientesDeHoy().concat(_futuros())) {
       const at = _cuandoAvisar(cmp);
@@ -1090,7 +1191,13 @@ async function _tocarTimbre(fecha) {
 // si el pendiente se cerró desde otro lado. Aquí también se refresca la
 // campana: es el único punto por el que pasan TODOS los cambios del
 // nodo, vengan de este teléfono o de otro.
+// OJO (v418, sin corregir): si _refrescarFicha() lanza —un pendiente del
+// cliente abierto con una fecha que no es texto hace que fechaLegible
+// llame .split sobre un número—, reprogramarAvisos() ya no corre en ese
+// cambio. Y window._cmpCliente no se limpia al cerrar la pantalla de
+// pendientes: se sigue mandando la de ese cliente en cada cambio.
 window.__compromisosCambiaron = function () {
+  _cmpRecibidos = true;   // ← pendientes nativos (v418)
   refrescarCampana();
   _refrescarFicha();
   // Los avisos se recalculan aquí y no en cada crear/cerrar/borrar por
@@ -1133,6 +1240,19 @@ window.__compromisosCambiaron = function () {
     P.addListener('fichaPendientesFallo', () => {
       if (window._cmpCliente) _abrirCompromisosHtml(window._cmpCliente);
     });
+    // ── Pendientes nativos (v418): lo que Kotlin le pide a JS ──────────
+    // Que vuelva a mandar lo suyo: el espejo vio una diferencia que no se
+    // fue sola (ver la cabecera de los pendientes nativos, arriba).
+    P.addListener('pendientesPideDatos', () => {
+      refrescarCampana();
+      try { _refrescarFicha(); } catch (e) { console.warn('[campana] pendientesPideDatos:', e); }
+    });
+    // Kotlin tomó los avisos de compromisos: se cancelan los de JS.
+    P.addListener('avisosCompromisosTomados', () => {
+      window.__avisosCmpUltimo = { quien: 'kotlin', motivo: 'Kotlin los tomó al leer compromisos y cartera', ms: Date.now() };
+      _cancelarAvisosPropios().catch(e => console.warn('[avisos] no se pudieron cancelar los de JS:', e));
+    });
+    // ── fin de los pendientes nativos ──
     // Al enganchar se empuja el conteo vigente: si el espejo ya se llenó
     // antes de que el plugin estuviera listo, la campana nacería en cero.
     refrescarCampana();

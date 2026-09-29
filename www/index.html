@@ -2760,6 +2760,11 @@ function _fijarGestor(id){
     Object.keys(localStorage).forEach(k => {
       if(k.startsWith('iaHistorial:')||k.startsWith('iaPrevMsg:')||k.startsWith('iaVar:')||k.startsWith('sms:')||k.startsWith('contacto')) localStorage.removeItem(k);
     });
+    // v418: la memoria de los mensajes vive también en el almacén nativo
+    // (ia-memoria.js). Se borra ahí lo mismo; si el módulo aún no cargó,
+    // lo hace él al cargar, comparando con el gestor que tenía anotado.
+    try{ window._memoriaIABorrarPrefijos && window._memoriaIABorrarPrefijos(['iaHistorial:','iaPrevMsg:','iaVar:'], id); }
+    catch(err){ window._traza && window._traza("index/_fijarGestor/memoria", err); }
     AJUSTES_POR_GESTOR.forEach(k => localStorage.removeItem(k));
   }
   localStorage.setItem('gestorActivo', id);
@@ -5672,7 +5677,16 @@ window._fotoGet = async function(cid){ const snap = await get(ref(db,`fotosClien
 const _FOTO_FICHA_MAX = 40;
 const _FOTO_FICHA_TTL = 30 * 60 * 1000;
 const _fotoFichaMemoria = new Map();
-window._fotoFichaOlvidar = function(cid){ _fotoFichaMemoria.delete(cid); };
+window._fotoFichaOlvidar = function(cid){
+  _fotoFichaMemoria.delete(cid);
+  // v418: y la memoria de Kotlin (FichaCompleta.kt), que desde que pone
+  // él las fotos de la ficha tiene la suya. Sin esto, una foto nueva se
+  // vería vieja hasta media hora en la ficha que abre Kotlin.
+  try{
+    const NS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NativeSheet;
+    if(NS && NS.olvidarFotoFicha) NS.olvidarFotoFicha({ clienteId: String(cid == null ? '' : cid) }).catch(()=>{});
+  }catch(err){ window._traza && window._traza('ficha/olvidarFoto', err); }
+};
 window._fotoFicha = async function(cid, esperaMaxMs){
   const e = _fotoFichaMemoria.get(cid);
   if(e && (Date.now() - e.t) < _FOTO_FICHA_TTL){
@@ -6052,9 +6066,47 @@ function _prepararListenersHojaNativa(NS){
       window.abrirCompromisosCliente && window.abrirCompromisosCliente(k);
     }
     else if(ev.accion==='verMapa') window.verEnMapa && window.verEnMapa(c.domLat!=null&&c.domLng!=null ? `${c.domLat},${c.domLng}` : (c.domicilio||''));
+    // v418: «Editar cliente» del menú nativo de Cartera (AccionesFicha).
+    // Sin ficha abierta que cerrar: es el openEditModal del menú HTML.
+    else if(ev.accion==='editarDesdeMenu') window.openEditModal && window.openEditModal(k);
   });
   NS.addListener('cerradoCliente', ()=>{ window._mk = null; });
+
+  // ═══ v418 · LO QUE KOTLIN ESCRIBE SIN PASAR POR JS ═══
+  // No contactable, reactivar, eliminar y registrar cobro desde la ficha
+  // (y el menú de Cartera) los escribe Kotlin con el SDK nativo
+  // (AccionesFicha.kt). El SDK Web no los ve hasta el eco del servidor —
+  // sin señal, hasta que vuelve—, y mientras tanto un cobro rápido de
+  // Hoy calcularía con el cliente de antes. Así que Kotlin avisa y aquí
+  // se aplica en DB igual que una escritura nativa de la v417
+  // (_escAplicarLocal): 'emitida' la pone, 'rechazada' la deshace,
+  // 'confirmada' marca la operación del espejo de huellas.
+  const _deshacerFicha = new Map();
+  NS.addListener('escrituraFicha', (ev)=>{
+    try{
+      if(!ev || !ev.id) return;
+      if(ev.fase === 'emitida'){
+        const d = _escAplicarLocal(ev.tipo, ev.ruta, JSON.parse(ev.valorJson || 'null'), null);
+        if(d) _deshacerFicha.set(ev.id, d);
+      } else if(ev.fase === 'confirmada'){
+        _deshacerFicha.delete(ev.id);
+        if(ev.marca && window._fbMarcarOperacion) window._fbMarcarOperacion(ev.marca);
+      } else if(ev.fase === 'rechazada'){
+        const d = _deshacerFicha.get(ev.id);
+        _deshacerFicha.delete(ev.id);
+        if(d) d();
+      }
+    }catch(err){ window._traza && window._traza('ficha/escrituraNativa', err); }
+  });
 }
+// v418: los oyentes de la hoja se enganchan también al arrancar, no solo
+// en el primer openModal: el menú nativo de Cartera y las escrituras que
+// Kotlin hace sin JS avisan por aquí aunque no se haya abierto ninguna
+// ficha todavía. _hojaNativaLista evita engancharlos dos veces.
+try{
+  const _NS0 = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NativeSheet;
+  if(_NS0) _prepararListenersHojaNativa(_NS0);
+}catch(err){ window._traza && window._traza('ficha/oyentes', err); }
 
 // ── SEGUNDA PIEZA DEL PILOTO: formulario nativo de Nuevo Cliente ────
 // Cubre número/nombre/teléfono/tipo/condiciones/día/zona/notas — lo que
@@ -6364,6 +6416,10 @@ window.openModal=async function(k, fichaDirecta){
       mostrarSaldo: !esRuta,
       fotoPersona,
       fotoDomicilio,
+      // v418: de dónde salieron ('memoria', 'red', 'se agotó'…). El espejo
+      // de las fotos (FichaCompleta.kt) no cuenta un reloj agotado como
+      // diferencia. No sale del cliente: FichaContrato.EXCLUIDOS.
+      fotosOrigen: _fichaFotos,
       mostrarProgreso: !esRuta,
       pagosHechos: p,
       pagosTotal: c.numeroPagos || 0,
@@ -7820,8 +7876,32 @@ function _hoyContratoNativo(){
     // pantalla. Solo sabe armar el día de HOY y sin búsqueda, que es
     // como se usa en la calle; en los demás casos se le avisa que no
     // compare, en vez de dejar que acuse diferencias que no son.
-    espejoComparable: esDiaDeHoy && !hoyBusqueda
+    espejoComparable: esDiaDeHoy && !hoyBusqueda,
+    // v418: el estado de Hoy que tiene JS (día, franja y búsqueda) y el
+    // último toque de Kotlin que ya procesó. Con esto Kotlin arma el mismo
+    // contrato en CUALQUIER estado (el espejo ya no deja nada «sin
+    // comparar») y sabe si su copia del estado va al día. Ver
+    // HoyNavegacion.kt.
+    estadoJson: _hoyEstadoJson(sel)
   };
+}
+
+// v418 · El número del último toque de Hoy que mandó Kotlin (cada evento
+// de la pantalla lo trae en `n`). Vuelve a Kotlin en estadoJson.
+let _hoyNativoN = null;
+// v418 · La marca de ESTA carga de la página: va en los estadoJson de Hoy y
+// de Cartera. Si el WebView se recarga (al cambiar de gestor), cambia, y
+// Kotlin sabe que JS volvió a empezar con su estado de arranque.
+const _SESION_JS = Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e9).toString(36);
+// Cómo deshacer en la memoria de JS cada cobro que escribió Kotlin, hasta que Firebase conteste.
+const _cobrosNativos = {};
+function _hoyAnotarN(d){ if(d && typeof d.n === 'number') _hoyNativoN = d.n; }
+
+/** estadoJson de Hoy. Nunca lanza: si algo falla, '' y Kotlin no compara ese contrato. */
+function _hoyEstadoJson(sel){
+  try{
+    return JSON.stringify({ dia:_calKey(sel), franja:_calKey(calStripStart), busqueda:hoyBusqueda, n:_hoyNativoN, s:_SESION_JS });
+  }catch(err){ window._traza && window._traza('index/_hoyEstadoJson', err); return ''; }
 }
 
 /**
@@ -7896,6 +7976,25 @@ function _abrirHoyNativaSiCorresponde(){
     // recreación deja la pantalla Hoy sin una sola línea.
     HS.addListener('hoyPideDatos', ()=>{ window._actualizarHoyNativa && window._actualizarHoyNativa(); });
     HS.addListener('cobrarCliente', d=>{ window.cobroRapido(d.clienteId); });
+    // v418 · COBRO RÁPIDO DESDE KOTLIN. Con su compuerta abierta, Kotlin
+    // cobra él mismo (CobroNativo.kt) con el SDK nativo y avisa aquí lo que
+    // escribió, para que la memoria de JS lo tenga ya — igual que una
+    // escritura nativa de la v417 (_escAplicarLocal). Si Firebase la
+    // rechaza, se deshace.
+    HS.addListener('cobroNativo', d=>{
+      try{
+        if(!d || !d.ruta || !d.valorJson) return;
+        const deshacer = _escAplicarLocal('update', d.ruta, JSON.parse(d.valorJson), null);
+        if(deshacer && d.id) _cobrosNativos[d.id] = deshacer;
+      }catch(err){ window._traza && window._traza('index/cobroNativo', err); }
+    });
+    HS.addListener('cobroNativoFin', d=>{
+      try{
+        const deshacer = d && d.id ? _cobrosNativos[d.id] : null;
+        if(d && d.id) delete _cobrosNativos[d.id];
+        if(deshacer && d.ok === false) deshacer();
+      }catch(err){ window._traza && window._traza('index/cobroNativoFin', err); }
+    });
     HS.addListener('verFichaCliente', d=>{ window.openModal(d.clienteId, d.fichaDirecta); });
     // 'iniciarRuta' ya no se escucha: el botón que lo emitía se fue de
     // hy_hoy.xml en la v178 y la pantalla entera en la v187.
@@ -7903,6 +8002,7 @@ function _abrirHoyNativaSiCorresponde(){
     HS.addListener('nuevoCliente', ()=>{ window.abrirNuevoCliente(); });
     HS.addListener('verVencidos', ()=>{ window.showView('dashboard'); window.filtrarVencidosDash(); });
     HS.addListener('buscarHoy', d=>{
+      _hoyAnotarN(d);
       hoyBusqueda=(d&&d.texto||'').trim().toLowerCase();
       window._actualizarHoyNativa();
     });
@@ -7912,12 +8012,14 @@ function _abrirHoyNativaSiCorresponde(){
     // ── La franja de 14 días (llegó con la fusión de Agenda) ──
     // Kotlin solo avisa qué se tocó; el calendario vive aquí.
     HS.addListener('hoyDia', d=>{
+      _hoyAnotarN(d);
       if(!d||!d.fechaKey) return;
       calSelectedDate=_calFromKey(d.fechaKey);
       window._actualizarHoyNativa();
     });
 
     HS.addListener('hoySemana', d=>{
+      _hoyAnotarN(d);
       const dias=(d&&d.dias)||0;
       calStripStart=new Date(calStripStart.getFullYear(),calStripStart.getMonth(),calStripStart.getDate()+dias);
       window._actualizarHoyNativa();
@@ -7925,7 +8027,8 @@ function _abrirHoyNativaSiCorresponde(){
 
     // "Hoy" regresa el día Y la franja. Mover solo el día dejaría la
     // franja en otra semana y el día elegido fuera de pantalla.
-    HS.addListener('hoyVolverHoy', ()=>{
+    HS.addListener('hoyVolverHoy', d=>{
+      _hoyAnotarN(d);
       calSelectedDate=_calNormalizar(new Date());
       calStripStart=_calNormalizar(new Date());
       calYear=calSelectedDate.getFullYear();
@@ -7933,7 +8036,8 @@ function _abrirHoyNativaSiCorresponde(){
       window._actualizarHoyNativa();
     });
 
-    HS.addListener('hoyCerrada', ()=>{
+    HS.addListener('hoyCerrada', d=>{
+      _hoyAnotarN(d);
       _hoyNativaPedida=false;
       hoyBusqueda='';
       renderHoy();
@@ -9000,16 +9104,14 @@ async function _msgGenerar(valores){
   try{ panelPrevio = localStorage.getItem('iaPanelV2')==='1'; }catch(err){ window._traza && window._traza("index/elegida", err); }
   try{
     // ── LA HOJA NATIVA GENERA SIEMPRE CON EL PANEL v1 (anotado en la v417) ──
-    // Esto deja `_iaPanelV2` en false mientras corre el generador, y dos
-    // generadores solo van al servidor con el panel v2: negociación
-    // (ia-negociacion.js) y el mensaje a número libre (ia-directos.js).
-    // Desde esta hoja, los dos se arman en el teléfono —negociación además
-    // con la plantilla v1— y los revisa el teléfono, nunca armar-prompt ni
-    // su modo `final`. La ficha, la negociación directa, la respuesta legal
-    // y el Centro de envío sí pasan por el servidor.
-    // Se deja así A PROPÓSITO por ahora: cambiarlo cambia qué mensaje sale
-    // (negociación pasaría a la plantilla v2). Se decide con el paso 5 de
-    // MIGRACION.md, cuando Kotlin pida el texto al servidor directamente.
+    // Esto deja `_iaPanelV2` en false mientras corre el generador. Hasta la
+    // v417, negociación (ia-negociacion.js) y número libre (ia-directos.js)
+    // solo iban al servidor con el panel v2, así que desde esta hoja se
+    // armaban y revisaban en el teléfono. Desde la v418, con
+    // MENSAJE_CRUDO_SERVIDOR, van con los datos crudos y el servidor arma
+    // EL MISMO prompt v1 que el teléfono (la plantilla vive en
+    // ia-entrada.js) y lo revisa con las mismas opciones. Seguir en v1 es
+    // A PROPÓSITO: pasar a v2 cambiaría qué mensaje sale.
     if(panelPrevio && window.setPanelIAv2) window.setPanelIAv2(false);
     // ── RED DE SEGURIDAD ─────────────────────────────────────────────
     // Los fetch ya llevan su propio tope, pero este await es la única
@@ -10062,7 +10164,10 @@ function _ajFbEspejoHoyTexto(){
          '\n  → No abrir Hoy desde Kotlin hasta entender esa diferencia.';
   }
   if(e.pasajeras) t += '\n  ' + e.pasajeras + ' diferencia' + (e.pasajeras===1?'':'s') + ' pasajera' + (e.pasajeras===1?'':'s') + ' (se igualaron a los 3 s: el SDK nativo aún no veía el cambio)';
-  if(e.sinComparar) t += '\n  ' + e.sinComparar + ' sin comparar (otro día del calendario o búsqueda activa)';
+  // v418: con el estado que manda JS se compara cualquier día y búsqueda;
+  // «sin comparar» queda para un contrato sin estado (interruptor
+  // HoyNavegacion.NAVEGAR_DIRECTO apagado, o un estado que no se pudo leer).
+  if(e.sinComparar) t += '\n  ' + e.sinComparar + ' sin comparar (otro día o búsqueda sin el estado de JS)';
   if(e.msArmado >= 0) t += '\n  Kotlin arma Hoy en ' + e.msArmado + ' ms';
   if(e.errores) t += '\n  ⚠️ ' + e.errores + ' error' + (e.errores===1?'':'es') + ': ' + e.ultimoError;
   return t + _ajFbHoyDirectoTexto();
@@ -10089,6 +10194,34 @@ function _ajFbHoyDirectoTexto(){
   const compuerta = e && e.compuerta;
   t += compuerta ? '\n  Compuerta cerrada: ' + compuerta : '\n  Compuerta abierta: la próxima vez la barra abre Hoy sin esperar a JS';
   if(d.porJs && d.ultimoMotivo) t += '\n  Última vez por JS: ' + d.ultimoMotivo;
+  return t + _ajFbHoyNavegacionTexto(d.navegacion) + _ajFbCobroNativoTexto(d.cobro);
+}
+
+/**
+ * v418 · Lo que Kotlin hace él solo en Hoy: repintar al buscar (o al mover
+ * la franja) sin esperar a JS, y el cobro rápido. Ver HoyNavegacion.kt y
+ * CobroNativo.kt. Un APK sin estos bloques no pinta nada.
+ */
+function _ajFbHoyNavegacionTexto(n){
+  if(!n) return '';
+  if(!n.activo) return '\n  Búsqueda desde Kotlin: apagada (HoyNavegacion.NAVEGAR_DIRECTO)';
+  let t = '\n  Búsqueda desde Kotlin: ' + n.pintados + ' toque' + (n.pintados===1?'':'s') + ' repintado' + (n.pintados===1?'':'s') +
+          ' sin esperar a JS · ' + n.porJs + ' por JS';
+  if(n.porJs && n.ultimoMotivo) t += ' (último: ' + n.ultimoMotivo + ')';
+  if(n.atrasados) t += '\n    ' + n.atrasados + ' contrato' + (n.atrasados===1?'':'s') + ' de JS atrasado' + (n.atrasados===1?'':'s') + ' sin pintar (el gestor iba más rápido)';
+  if(n.lanzan) t += '\n    ' + n.lanzan + ' búsqueda' + (n.lanzan===1?'':'s') + ' que JS no puede pintar (un número de cliente guardado como número)';
+  if(n.adoptados) t += '\n    ' + n.adoptados + ' vez' + (n.adoptados===1?'':'es') + ' se tomó el estado de JS (se recargó o no contestó)';
+  if(n.desfases) t += '\n    ⚠️ ' + n.desfases + ' desfase' + (n.desfases===1?'':'s') + ' de estado con JS: ' + (n.ultimoDesfase||'—');
+  return t;
+}
+
+function _ajFbCobroNativoTexto(c){
+  if(!c) return '';
+  if(!c.activo) return '\n  Cobro rápido desde Kotlin: apagado (CobroNativo.COBRO_NATIVO)';
+  let t = '\n  Cobro rápido desde Kotlin: ' + c.nativos + ' cobro' + (c.nativos===1?'':'s') + ' · ' + c.porJs + ' por JS';
+  if(c.porJs && c.ultimoMotivo) t += ' (último: ' + c.ultimoMotivo + ')';
+  if(c.avisos) t += '\n    ' + c.avisos + ' «Ya liquidó todos sus pagos.»';
+  if(c.errores) t += '\n    ⚠️ ' + c.errores + ' «Error al guardar»: ' + (c.ultimoError||'—');
   return t;
 }
 
@@ -10116,6 +10249,24 @@ function _ajFbCarteraDirectoTexto(){
                    : '\n  Compuerta abierta: la próxima vez la barra abre Cartera sin esperar a JS';
   if(d.porJs && d.ultimoMotivo) t += '\n  Última apertura por JS: ' + d.ultimoMotivo;
   if(d.devueltasAJs) t += '\n  ⚠️ ' + d.devueltasAJs + (d.devueltasAJs===1?' vez':' veces') + ' se le devolvió la pantalla a JS tras una diferencia';
+  return t + _ajFbCarteraFiltrosTexto(d.filtros);
+}
+
+/**
+ * v418 · Filtros y búsqueda de Cartera repintados desde Kotlin, y «Ver los
+ * vencidos» de Hoy. Ver CarteraNavegacion.kt.
+ */
+function _ajFbCarteraFiltrosTexto(f){
+  if(!f) return '';
+  if(!f.activo) return '\n  Filtros desde Kotlin: apagados (CarteraNavegacion.FILTROS_DIRECTOS)';
+  let t = '\n  Filtros desde Kotlin: ' + f.pintados + ' toque' + (f.pintados===1?'':'s') + ' repintado' + (f.pintados===1?'':'s') +
+          ' sin esperar a JS · ' + f.porJs + ' por JS';
+  if(f.porJs && f.ultimoMotivo) t += ' (último: ' + f.ultimoMotivo + ')';
+  if(f.vencidosKotlin || f.vencidosJs) t += '\n    «Ver los vencidos»: ' + (f.vencidosKotlin||0) + ' desde Kotlin · ' + (f.vencidosJs||0) + ' por JS';
+  if(f.atrasados) t += '\n    ' + f.atrasados + ' contrato' + (f.atrasados===1?'':'s') + ' de JS atrasado' + (f.atrasados===1?'':'s') + ' sin pintar';
+  if(f.lanzan) t += '\n    ' + f.lanzan + ' búsqueda' + (f.lanzan===1?'':'s') + ' que JS no puede pintar (un cliente sin nombre o sin número de cliente)';
+  if(f.adoptados) t += '\n    ' + f.adoptados + ' vez' + (f.adoptados===1?'':'es') + ' se tomó el estado de JS (se recargó o no contestó)';
+  if(f.desfases) t += '\n    ⚠️ ' + f.desfases + ' desfase' + (f.desfases===1?'':'s') + ' de filtros con JS: ' + (f.ultimoDesfase||'—');
   return t;
 }
 
@@ -10133,12 +10284,33 @@ function _ajFirebaseDetalle(){
     '\nSesión nativa: ' + (d.autenticado?'iniciada':'no iniciada' + (d.errorAuth?' — '+d.errorAuth:'')) +
     '\nCaché en disco: ' + (d.persistencia || '—') +
     '\nClientes leídos: ' + (conteoNativo!=null?conteoNativo:'—') + coincide +
+    _ajFbNodosTexto() +
     _ajFbComparacionTexto() +
     _ajFbCalculoTexto() +
     _ajFbEspejoHoyTexto() +
     _ajFbEspejosTexto() +
     _ajFbCarteraDirectoTexto() +
-    _ajFbFichaDirectaTexto();
+    _ajFbFichaDirectaTexto() +
+    _ajFbFichaNativaTexto() +
+    _ajFbPendientesTexto();
+}
+
+/**
+ * LOS DEMÁS NODOS (v418). Lo que el lado nativo ya lee además de la
+ * cartera: compromisos, plantillas, zonas y miniaturas. Sin ellos, la
+ * ficha, los pendientes y la hoja Mensaje siguen esperando a JS.
+ */
+function _ajFbNodosTexto(){
+  const n = _ajFirebaseDiag && _ajFirebaseDiag.nodos;
+  if(!n) return '';
+  const nombres = {compromisos:'compromisos', plantillasMensajes:'plantillas', zonas:'zonas', fotosMini:'miniaturas'};
+  const partes = Object.keys(nombres).filter(k => n[k]).map(k => {
+    const x = n[k];
+    if(x.error) return nombres[k] + ' ⚠️ ' + x.error;
+    if(!x.leido) return nombres[k] + ' —';
+    return nombres[k] + ' ' + (x.hijos >= 0 ? x.hijos : 0);
+  });
+  return partes.length ? '\nOtros nodos leídos: ' + partes.join(' · ') : '';
 }
 
 /**
@@ -10158,6 +10330,91 @@ function _ajFbFichaDirectaTexto(){
   if(d.ignoradas) t += ' · ' + d.ignoradas + ' pedido' + (d.ignoradas===1?'':'s') + ' de JS sin reabrir (ya cerrada o de un toque anterior)';
   t += d.compuerta ? '\n  Compuerta cerrada: ' + d.compuerta : '\n  Compuerta abierta: el próximo toque abre la ficha sin esperar a JS';
   if(d.porJs && d.ultimoMotivo) t += '\n  Última vez por JS: ' + d.ultimoMotivo;
+  return t;
+}
+
+/**
+ * LA FICHA SIN JS (v418). Fotos y pendientes los pone Kotlin cuando sus
+ * dos espejos ya confirmaron en esta sesión (FichaCompleta.kt); y los
+ * botones (llamar, compartir, mapa, no contactable, reactivar, eliminar,
+ * cobrar) y el menú del cliente de Cartera los resuelve Kotlin con la
+ * cartera nativa leída y sesión nativa (AccionesFicha.kt). Aquí: cuántas
+ * veces lo hizo Kotlin, cuántas JS y por qué.
+ */
+function _ajFbFichaNativaTexto(){
+  const f = _ajFirebaseDiag && _ajFirebaseDiag.fichaNativa;
+  if(!f) return '';
+  const c = f.completa || {}, a = f.acciones || {};
+  let t = '\n\nFicha sin JS: ';
+  if(c.activo === false) t += 'fotos y pendientes apagados (FichaCompleta.FOTOS_Y_PENDIENTES_DIRECTOS)';
+  else {
+    t += 'pendientes puestos por Kotlin ' + (c.pendientesPuestos||0) + ' · fotos ' + (c.fotosPuestas||0);
+    const o = c.origenes || {};
+    const orig = Object.keys(o).map(k => k + ' ' + o[k]).join(' · ');
+    if(orig) t += '\n  Fotos leídas por Kotlin: ' + orig;
+    t += '\n  JS comparó sin repintar: ' + (c.soloEspejo||0) + ' · corregidas con lo de JS: ' + (c.corregidas||0) +
+         ' · completadas por JS: ' + (c.completadasPorJs||0);
+    if(c.ultimoMotivo) t += '\n  Última vez por JS: ' + c.ultimoMotivo;
+    t += c.compuertaPendientes ? '\n  Pendientes · compuerta cerrada: ' + c.compuertaPendientes : '\n  Pendientes · compuerta abierta';
+    t += c.compuertaFotos ? '\n  Fotos · compuerta cerrada: ' + c.compuertaFotos : '\n  Fotos · compuerta abierta';
+  }
+  if(a.activo === false) return t + '\nBotones de la ficha: apagados (AccionesFicha.ACCIONES_NATIVAS)';
+  const n = a.nativas || {};
+  const hechas = Object.keys(n).map(k => k + ' ' + n[k]).join(' · ');
+  t += '\nBotones de la ficha en Kotlin: ' + (hechas || 'ninguno todavía') + ' · por JS ' + (a.porJs||0);
+  if(a.porJs && a.ultimoMotivo) t += '\n  Último por JS: ' + a.ultimoMotivo;
+  t += '\n  Escrituras nativas: ' + (a.escriturasOk||0) + ' confirmadas';
+  if(a.escriturasFallidas) t += ' · ⚠️ ' + a.escriturasFallidas + ' fallidas (última: ' + (a.ultimoFallo||'—') + ')';
+  t += '\n  Menú del cliente: nativo ' + (a.menuNativo||0) + ' · por JS ' + (a.menuPorJs||0);
+  if(a.menuPorJs && a.ultimoMotivoMenu) t += ' (último: ' + a.ultimoMotivoMenu + ')';
+  t += a.compuerta ? '\n  Compuerta de las escrituras cerrada: ' + a.compuerta : '\n  Compuerta de las escrituras abierta';
+  return t;
+}
+
+/**
+ * PENDIENTES Y CAMPANA (v418). Con la compuerta de su espejo abierta,
+ * Kotlin pinta la campana, el panel del día y los pendientes de un
+ * cliente, resuelve sus botones y programa los avisos de compromisos
+ * (PendientesDirectos.kt, AvisosCompromisos.kt). Aquí: quién pinta cada
+ * pieza y por qué, cuántas acciones hizo Kotlin, y quién tiene los avisos.
+ */
+function _ajFbPendientesTexto(){
+  const d = _ajFirebaseDiag && _ajFirebaseDiag.pendientes;
+  if(!d) return '';
+  const pieza = (x, nombre) => {
+    x = x || {};
+    let s = '\n  ' + nombre + ': ' + (x.compuerta ? 'los pinta JS — ' + x.compuerta : 'los pinta Kotlin (compuerta abierta)');
+    const cifras = [];
+    if(x.abiertos) cifras.push(x.abiertos + ' abierto' + (x.abiertos===1?'':'s') + ' desde Kotlin');
+    cifras.push((x.repintados||0) + ' repintado' + (x.repintados===1?'':'s') + ' desde Kotlin');
+    cifras.push((x.deJsPintados||0) + ' de JS pintado' + (x.deJsPintados===1?'':'s'));
+    if(x.deJsOmitidos) cifras.push(x.deJsOmitidos + ' de JS sin repintar encima');
+    s += '\n    ' + cifras.join(' · ');
+    if(x.devueltas) s += '\n    ⚠️ ' + x.devueltas + (x.devueltas===1?' vez':' veces') + ' se le devolvió la pantalla a JS tras una diferencia';
+    if(x.pedidos) s += '\n    Se le pidió a JS que volviera a mandar lo suyo ' + x.pedidos + (x.pedidos===1?' vez':' veces');
+    if(x.incierto) s += '\n    Última vez sin comparar: ' + x.incierto;
+    return s;
+  };
+  let t = '\n\nPendientes y campana:';
+  if(!d.directo) t += ' los pinta JS (PendientesDirectos.DIRECTO apagado)';
+  else t += pieza(d.panel, 'Campana y panel del día') + pieza(d.cliente, 'Pendientes del cliente');
+  t += '\n  Botones: ' + (!d.acciones ? 'los resuelve JS (PendientesDirectos.ACCIONES_NATIVAS apagado)'
+    : (d.accionesNativas||0) + ' en Kotlin · ' + (d.accionesAJs||0) + ' por JS' + (d.accionesAJs && d.ultimoMotivoAccion ? ' (último: ' + d.ultimoMotivoAccion + ')' : ''));
+  if(d.ultimoFalloAccion) t += '\n  ⚠️ Último fallo al guardar desde Kotlin: ' + d.ultimoFalloAccion;
+  if(d.timbres || d.ultimoTimbre) t += '\n  Aviso inmediato por WhatsApp desde Kotlin: ' + (d.timbres||0) + (d.ultimoTimbre ? ' (último: ' + d.ultimoTimbre + ')' : '');
+  const a = d.avisos;
+  if(a){
+    if(!a.activo) t += '\n  Avisos de compromisos: los programa JS (AvisosCompromisos.ACTIVO apagado)';
+    else if(a.aCargo){
+      t += '\n  Avisos de compromisos: los programa Kotlin (AlarmManager) — ';
+      if(a.encendido === false) t += 'apagados en Ajustes → Avisos';
+      else t += (a.programados||0) + ' programado' + (a.programados===1?'':'s') + (a.proximo ? ', el próximo ' + a.proximo : '');
+      if(a.sinPublicar) t += '\n    ⚠️ ' + a.sinPublicar + ' sin publicar (último: ' + a.ultimoSinPublicar + ')';
+    } else t += '\n  Avisos de compromisos: los programa JS (LocalNotifications) — ' + (a.motivo || 'Kotlin no los tomó');
+  }
+  const u = window.__avisosCmpUltimo;
+  if(u) t += '\n  Última vez que JS preguntó (' + new Date(u.ms).toTimeString().slice(0,5) + '): ' +
+    (u.quien === 'kotlin' ? 'los dejó a Kotlin' : 'los programó JS' + (u.motivo ? ' — ' + u.motivo : ''));
   return t;
 }
 
@@ -11454,6 +11711,21 @@ let _carteraListenersNativosListos = false;
 let _carteraFiltroEstado = '';
 let _carteraFiltroTipo = '';
 let _carteraFiltroZona = '';
+// v418 · El último toque de Cartera que mandó Kotlin (`n` en cambioFiltro).
+let _carteraNativoN = null;
+
+/**
+ * estadoJson de Cartera (v418): los filtros que tiene JS y el último toque
+ * de Kotlin que ya procesó. Con esto Kotlin arma Cartera con los MISMOS
+ * filtros (el espejo compara también con filtro) y sabe si su copia va al
+ * día. Ver CarteraNavegacion.kt. Nunca lanza.
+ */
+function _carteraEstadoJson(){
+  try{
+    return JSON.stringify({ estado:_carteraFiltroEstado, tipo:_carteraFiltroTipo, zona:_carteraFiltroZona,
+                            busqueda:dashBusqueda, n:_carteraNativoN, s:_SESION_JS });
+  }catch(err){ window._traza && window._traza('index/_carteraEstadoJson', err); return ''; }
+}
 
 /** Mismo criterio de filtrado que renderDash() ya aplica — replicado
  *  aquí en vez de reutilizar esa función porque renderDash() también
@@ -11522,7 +11794,8 @@ window._actualizarCarteraNativa = function(){
     // contrario, filtrar por estado/tipo ocultaría zonas del propio
     // selector, y el gestor no podría cambiar a otra zona sin antes
     // quitar el filtro activo.
-    zonasDisponiblesJson: JSON.stringify(Object.keys(_cli2PorZona()))
+    zonasDisponiblesJson: JSON.stringify(Object.keys(_cli2PorZona())),
+    estadoJson: _carteraEstadoJson()
   });
 };
 
@@ -11603,6 +11876,7 @@ function _abrirCarteraNativaSiCorresponde(modoInicial){
       window._abrirMenuCliente && window._abrirMenuCliente(datos.clienteId);
     });
     CS.addListener('cambioFiltro', (datos)=>{
+      if(datos && typeof datos.n === 'number') _carteraNativoN = datos.n;
       // El campo de búsqueda nativo comparte el mismo estado que
       // dashBusqueda — así, si el gestor vuelve al HTML sin cerrar la
       // app, encuentra la búsqueda ya aplicada también ahí.
@@ -11628,7 +11902,8 @@ function _abrirCarteraNativaSiCorresponde(modoInicial){
     // Misma razón que en actualizarCartera(): SIEMPRE la lista
     // completa de zonas para el selector, sin filtrar.
     zonasDisponiblesJson: JSON.stringify(Object.keys(_cli2PorZona())),
-    modoInicial: modoInicial||'urgencia'
+    modoInicial: modoInicial||'urgencia',
+    estadoJson: _carteraEstadoJson()
   }), 'la Cartera');
 }
 

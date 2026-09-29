@@ -1753,7 +1753,9 @@ export function obtenerBloqueAvanceIA(c, incluirMonto){
 // Es el mismo fallo que ya costó una investigación con fechaAMs() y la
 // medianoche UTC contra la local. Aquí se cierra fijando la zona: el mismo
 // código da el mismo día y la misma hora lo ejecute el teléfono o Lambda.
-const ZONA_GESTOR = 'America/Monterrey';   // Tampico, Tamaulipas · UTC−6 todo el año
+// Se exporta (v418) para ia-entrada.js: el modo crudo calcula las fechas
+// del cliente en la zona del teléfono, y ésta es la de respaldo.
+export const ZONA_GESTOR = 'America/Monterrey';   // Tampico, Tamaulipas · UTC−6 todo el año
 
 /** Partes de la fecha en la zona del gestor, corra donde corra. */
 function _ahoraEnZona(){

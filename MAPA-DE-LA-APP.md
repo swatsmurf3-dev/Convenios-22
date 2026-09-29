@@ -2,7 +2,7 @@
 
 > Para ubicarse rápido en el código. Complementa a `CLAUDE.md` (las
 > reglas); esto dice **dónde está cada cosa y cómo se conecta**.
-> Levantado sobre la v414 y actualizado en la v417. Los números de línea son aproximados: busca
+> Levantado sobre la v414 y actualizado en la v418. Los números de línea son aproximados: busca
 > por el nombre de la función.
 
 ---
@@ -173,7 +173,8 @@ los `.kt` y `res/` de `native-plugins/*/`.
 | `login/` | `LoginSheetPlugin`, `IntroPlugin`, `CrashReporter` | `mostrarLogin`, `cerrarLogin`, `mostrarIntro` | `loginExitoso`, `loginCancelado`, `introTerminada` |
 | `campana/` · `panel/` | `Campana` (+ hojas en **Compose**) | `setPendientes`, `abrirPanel`, `abrirPendientesCliente` | `campanaTocada`, `panelAccion` (los escucha `compromisos.js`) |
 | `firebase/` | `FirebaseNativePlugin` (+ `Espejos`, `EspejosDesdeJs`, `EscrituraNativa`) | `activarGestor`, `iniciarSesion`, `diagnostico`, `huellas`, `espejo`, `escribir`, `confirmacion` | — |
-| `avisos/` | `AvisosPlugin` (+ `AvisosNativos`, `AvisoAlarma`, `AvisosReinicio`) | `configurar`, `estado` | `avisosTomados` |
+| `avisos/` | `AvisosPlugin` (+ `AvisosNativos`, `AvisosCompromisos`, `AvisoAlarma`, `AvisosReinicio`) | `configurar`, `estado` | `avisosTomados` |
+| `memoria/` | `MemoriaIAPlugin` (+ `MemoriaIA`, SharedPreferences) | la memoria de los mensajes | — |
 | `nucleo/` | (sin plugin) `Cartera.kt`, `HoyContrato.kt`, `CarteraContrato.kt`, `FichaContrato.kt`, `FichaTurnos.kt`, `Escrituras.kt`, `AvisosContrato.kt`, `Voronoi.kt`, `EspejoArbol.kt` | cálculo puro con **pruebas JUnit** en `nucleo/test/` | — |
 | `tema/` | colores y tipografía Material 3 (`values`, `values-night`) | — | — |
 
@@ -195,7 +196,15 @@ los `.kt` y `res/` de `native-plugins/*/`.
 - **La ficha** que abre Kotlin lleva un turno; JS la completa en sitio
   (fotos y pendientes) con `openModal(k, fichaDirecta)`.
 - **Avisos** (v417): Kotlin los toma solo con la cartera nativa leída; si
-  no, JS los programa como antes.
+  no, JS los programa como antes. Los de compromisos, igual (v418).
+- **Los demás nodos** (v418): `FirebaseNativeBridge.nodo()` da
+  compromisos, plantillas, zonas y miniaturas; `alCambiarNodo(nodo, quien)`
+  engancha una pieza sin tocar el puente; `leerUnaVez` pide rutas sueltas.
+- **v418:** la ficha pone sus fotos y pendientes y resuelve sus botones
+  (`FichaCompleta`, `AccionesFicha`); campana y pendientes (`PendientesDirectos`);
+  navegación de Hoy, filtros de Cartera y cobro rápido (`HoyNavegacion`,
+  `CarteraNavegacion`, `CobroNativo`); el servidor arma la entrada de los
+  mensajes (`ia-entrada.js`, modo `crudo`).
 - Si cambias en JS cualquier lógica con port (tabla de abajo), **cambia
   también el Kotlin** o su espejo cierra la compuerta — y su herramienta lo
   detecta antes.
@@ -214,6 +223,11 @@ los `.kt` y `res/` de `native-plugins/*/`.
 | Escrituras | `cobroRapido`, `togglePago`, `registrarPago`, `compromisos.js` · `Escrituras.kt` | `espejo-escrituras.mjs`, `EscriturasTest.kt` |
 | Avisos del día | `renderHoy` + `programarResumenManana/RecordatorioNoche` · `AvisosContrato.kt` | `espejo-avisos.mjs`, `AvisosContratoTest.kt` |
 | Revisión de mensajes | cada generador del teléfono · `armar-prompt.mjs` (modo final) | `armar-final.mjs` (CI), `final-en-el-telefono.mjs` |
+| Entrada de los mensajes | `www/ia-entrada.js` (teléfono y servidor) · copias de `calidadPago` (index.html) y `acuerdoIncumplidoIA` (compromisos.js) | `entrada-cruda.mjs` (CI), `neg-libre-servidor.mjs` |
+| Pendientes y campana | `compromisos.js` (`_itemPanel`, `_datosFicha`, avisos) · `PendientesContrato.kt`, `AvisosCompromisos.kt` · `SITIO_FUNCIONES` en `PendientesDirectos.kt` | `espejo-pendientes.mjs`, `PendientesContratoTest.kt` |
+| Ficha: fotos, pendientes, botones y menú | `_fichaPendientes`, `_fotoFicha`, `accionCliente`, `_abrirMenuCliente` · `FichaCompleta.kt`, `AccionesFicha.kt` | `espejo-ficha-acciones.mjs`, `FichaAccionesTest.kt` |
+| Navegación de Hoy y filtros de Cartera | `_hoyContratoNativo` con día/búsqueda · `_listaFiltradaCartera` · `HoyContrato.armarEn`, `CarteraContrato` | `espejo-hoy.mjs`, `espejo-cartera-contrato.mjs` |
+| Cobro rápido | `cobroRapido` · `CobroRapido.kt` | `espejo-cobro-rapido.mjs`, `CobroRapidoTest.kt` |
 | Formato de dinero | `fmt()` · `CarteraFormato.kt` | — |
 | Módulos que usa `armar-prompt` | imports · `included_files` de `netlify.toml` | nadie: se revisa a mano |
 | Versión | `BUILD_IA` (`ia-mensajes.js`) · `CACHE` (`sw.js`) | — |
@@ -235,6 +249,12 @@ los `.kt` y `res/` de `native-plugins/*/`.
 | `ESCRIBIR_NATIVO` | `Escrituras.kt` y `index.html` | `true` |
 | `ACTIVO` (avisos nativos) | `AvisosNativos.kt` | `true` |
 | `MENSAJE_FINAL_SERVIDOR` | `ia-mensajes.js` | `true` |
+| `MENSAJE_CRUDO_SERVIDOR` · `MEMORIA_NATIVA` | `ia-mensajes.js` | `true` · `true` |
+| `FOTOS_Y_PENDIENTES_DIRECTOS` · `ACCIONES_NATIVAS` | `FichaCompleta.kt` · `AccionesFicha.kt` | `true` |
+| `DIRECTO` · `ACCIONES_NATIVAS` | `PendientesDirectos.kt` | `true` |
+| `ACTIVO` | `EspejoPendientes.kt`, `AvisosCompromisos.kt` | `true` |
+| `NAVEGAR_DIRECTO` · `COBRO_NATIVO` | `HoyNavegacion.kt` · `CobroNativo.kt` | `true` |
+| `FILTROS_DIRECTOS` | `CarteraNavegacion.kt` | `true` |
 | `ACTIVO` de cada espejo | `EspejoCartera.kt`, `EspejoFicha.kt`, `Escrituras.kt`, `AvisosContrato.kt` | `true` |
 | `ACTIVO` | `EspejoHoy.kt` | `true` |
 | `CERRAR_AL_VENCER` | `ShellNav.kt` | `false` |
@@ -261,17 +281,19 @@ minutos con la caché de Gradle llena.
   `barrido-de-chips`, `coherencia-chips`, `presupuesto-del-mensaje`, `dialogo`,
   `identidad-varia`, `memoria-entre-clientes`, `cifra-del-mensaje`), `espejo-agrupar-zonas`,
   `claves-de-campo`, `espejo-tono-cortes`, `armar-final` (con
-  `--sin-historia`), y las pruebas JUnit.
+  `--sin-historia`), `entrada-cruda` (v418), y las pruebas JUnit.
 - **Fuera del CI**: los espejos (`espejo-hoy`, `espejo-cartera`,
   `espejo-cartera-contrato`, `espejo-ficha`, `espejo-escrituras`,
-  `espejo-avisos`, `espejo-voronoi`, `espejo-cierre-diferido`),
+  `espejo-avisos`, `espejo-voronoi`, `espejo-cierre-diferido`, y de la v418
+  `espejo-ficha-acciones`, `espejo-pendientes`, `espejo-cobro-rapido`,
+  `neg-libre-servidor`, `memoria-nativa`),
   `final-en-el-telefono` (compara contra la última versión de `www/` sin
   `MENSAJE_FINAL_SERVIDOR`: tras fusionar ramas en paralelo esa referencia
   ya no es justa), `ficha-fechas`,
   `viaje-navegacion`, `reloj-armar-prompt`, `hoja-mensaje-bandera`,
   `importar-www`, `pasos-del-ci` y las de calidad del texto.
 
-**Estado en la v417** (corrida completa): todo en verde salvo tres fallos
+**Estado en la v418** (corrida completa): todo en verde salvo tres fallos
 conocidos. `matriz-prompts` (50–61 según el sorteo, siempre en negociación) y
 `variedad-real` (3) siguen como en la v406; `frases-dictadas` da **9** (en
 la v406 eran 5).

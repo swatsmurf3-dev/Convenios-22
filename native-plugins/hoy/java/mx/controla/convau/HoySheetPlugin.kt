@@ -78,6 +78,13 @@ import com.getcapacitor.annotation.CapacitorPlugin
  *                                   responde con actualizarHoy()
  *   "verVencidos"     {}          — abre Cartera filtrada por vencidos
  *
+ * v418: 'buscarHoy', 'hoyDia', 'hoySemana', 'hoyVolverHoy' y 'hoyCerrada'
+ * llevan además `n` (HoyNavegacion), que JS devuelve en estadoJson junto
+ * con su estado; con la compuerta abierta Kotlin ya pintó el toque. Y con
+ * el cobro rápido nativo (CobroNativo): "cobroNativo" {id, ruta,
+ * valorJson} para que JS ponga en su memoria lo que Kotlin escribió, y
+ * "cobroNativoFin" {id, ok} cuando Firebase contesta.
+ *
  * Llamar NO pasa por JS: es un Intent de marcado puro, sin lógica de
  * negocio en medio — mismo criterio ya aplicado en Cartera.
  */
@@ -148,7 +155,7 @@ class HoySheetPlugin : Plugin() {
             call.reject("No se pudo abrir Hoy: falta la cabecera ya calculada.")
             return
         }
-        compararEnEspejo(call, cabeceraJson)
+        val pintar = compararEnEspejo(call, cabeceraJson)
 
         // Si la pantalla ya está abierta, se REPINTA en vez de apilar
         // otra Activity encima. Sin esto, cada vez que se tocara "Hoy"
@@ -156,7 +163,9 @@ class HoySheetPlugin : Plugin() {
         // tendría que recorrerlas todas.
         if (HoySheet.yaEstaAbierta()) {
             Traza.anota("hoy.mostrar", "repinta act=${System.identityHashCode(act)}")
-            HoySheet.actualizarSiEstaAbierta(
+            // v418: un contrato de JS atrasado respecto a lo que ya pintó
+            // Kotlin no se pinta (ver HoyNavegacion); lo demás sigue igual.
+            if (pintar) HoySheet.actualizarSiEstaAbierta(
                 cabeceraJson,
                 call.getString("seccionesJson") ?: "[]",
                 call.getString("vacioJson") ?: "",
@@ -218,8 +227,10 @@ class HoySheetPlugin : Plugin() {
             call.reject("Falta la cabecera actualizada.")
             return
         }
-        compararEnEspejo(call, cabeceraJson)
-        HoySheet.actualizarSiEstaAbierta(
+        val pintar = compararEnEspejo(call, cabeceraJson)
+        // v418: un contrato de JS atrasado respecto a lo que ya pintó Kotlin
+        // no se pinta (ver HoyNavegacion).
+        if (pintar) HoySheet.actualizarSiEstaAbierta(
             cabeceraJson,
             call.getString("seccionesJson") ?: "[]",
             call.getString("vacioJson") ?: "",
@@ -253,24 +264,33 @@ class HoySheetPlugin : Plugin() {
     /**
      * El tercer espejo (v412): se le pasa a EspejoHoy lo mismo que se va
      * a pintar, para que lo compare en su hilo contra lo que arma
-     * HoyContrato. No cambia nada de lo que se pinta, no bloquea y no
-     * puede tumbar la pantalla: cualquier fallo se queda en la traza.
+     * HoyContrato. No bloquea y no puede tumbar la pantalla: cualquier
+     * fallo se queda en la traza.
+     *
+     * v418: también se lee el estado que manda JS (estadoJson) para el
+     * espejo y para HoyNavegacion, que devuelve si esto se pinta: false
+     * solo con un contrato atrasado de JS cuando Kotlin ya pintó un toque
+     * más nuevo. Corre en el hilo principal.
      */
-    private fun compararEnEspejo(call: PluginCall, cabeceraJson: String) {
+    private fun compararEnEspejo(call: PluginCall, cabeceraJson: String): Boolean {
         // La lista de ruta del banco no la arma Kotlin todavía: HoyDirecto
         // usa la última que mandó JS.
         HoyDirecto.ultimaRutaJson = call.getString("rutaJson") ?: "[]"
+        val deJs = HoyNavegacion.leer(call.getString("estadoJson"))
         try {
             EspejoHoy.comparar(
                 call.getBoolean("espejoComparable", false) == true,
+                deJs.estado,
                 cabeceraJson,
                 call.getString("seccionesJson") ?: "[]",
                 call.getString("vacioJson") ?: "",
-                call.getString("textoMas") ?: ""
+                call.getString("textoMas") ?: "",
+                call.getString("franjaJson") ?: "[]"
             )
         } catch (err: Throwable) {
             Traza.anota("hoy.espejo", err)
         }
+        return HoyNavegacion.alLlegarDeJs(deJs)
     }
 
     /** hasListeners() es protegido: esto lo deja usable desde el

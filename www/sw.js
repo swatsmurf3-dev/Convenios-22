@@ -1,4 +1,4 @@
-const CACHE = 'convau-v417';
+const CACHE = 'convau-v418';
 // OJO: cache.addAll() es ATÓMICO. Si UN solo recurso devuelve 404, rechaza toda la promesa,
 // el service worker NO se instala y, sin service worker, Chrome no ofrece "Instalar aplicación"
 // sino solo "Agregar a pantalla de inicio" (un acceso directo).
@@ -13,6 +13,8 @@ const ASSETS = [
   './icon-512.png',
   './ia-shared.js',
   './ia-mensajes.js',
+  './ia-entrada.js',
+  './ia-memoria.js',
   './ia-nucleo.js',
   './ia-nucleo-neg.js',
   './ia-nucleo-dir.js',

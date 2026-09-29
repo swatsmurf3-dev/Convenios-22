@@ -1,6 +1,7 @@
 package mx.controla.convau
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
@@ -75,6 +76,24 @@ import com.getcapacitor.annotation.CapacitorPlugin
  * La campana se queda en cero y por lo tanto oculta, y el panel sin
  * datos pinta "Nada pendiente hoy". Es el modo correcto de fallar: sin
  * datos no se inventa una alerta.
+ *
+ * DESDE LA v418 (PendientesDirectos, EspejoPendientes, AvisosCompromisos)
+ * Kotlin arma lo mismo que JS con los compromisos y la cartera que lee el
+ * SDK nativo (PendientesContrato) y lo compara con cada setPendientes y
+ * abrir/actualizarPendientesCliente. Con la compuerta abierta pinta él,
+ * resuelve los botones y programa los avisos; lo de JS se compara y no
+ * se pinta encima. Con la compuerta cerrada, todo lo de arriba sigue
+ * igual. Lo nuevo del contrato:
+ *   JS → Kotlin   setPendientes({ …, datosListos })  si lo de JS ya sale
+ *                   de datos de verdad (si no, no se compara).
+ *                 configurarAvisos({ encendido }) → { activo, motivo }
+ *                   JS pregunta antes de programar los avisos de
+ *                   compromisos (y le pasa el interruptor de Ajustes).
+ *   Kotlin → JS   "pendientesPideDatos"  que JS vuelva a mandar lo suyo.
+ *                 "avisosCompromisosTomados"  Kotlin tomó los avisos:
+ *                   JS cancela los suyos.
+ * Y el toque de un aviso que publicó Kotlin llega en el Intent del
+ * MainActivity (load y handleOnNewIntent).
  */
 @CapacitorPlugin(name = "Campana")
 class CampanaPlugin : Plugin() {
@@ -138,6 +157,16 @@ class CampanaPlugin : Plugin() {
                 }
             }
         }
+        // v418: la campana, los paneles y los avisos de compromisos desde
+        // Kotlin, y el toque de un aviso que abrió la app.
+        try { PendientesDirectos.iniciar(context) } catch (e: Throwable) { Traza.anota("CampanaPlugin.load", e) }
+        try { PendientesDirectos.alTocarAviso(activity?.intent, activity) } catch (e: Throwable) { Traza.anota("CampanaPlugin.load", e) }
+    }
+
+    /** La app ya estaba viva y se tocó un aviso de compromiso de Kotlin (v418). */
+    override fun handleOnNewIntent(intent: Intent) {
+        super.handleOnNewIntent(intent)
+        try { PendientesDirectos.alTocarAviso(intent, activity) } catch (e: Throwable) { Traza.anota("CampanaPlugin.nuevoIntent", e) }
     }
 
     /**
@@ -178,14 +207,25 @@ class CampanaPlugin : Plugin() {
 
     private fun setPendientesEnPrincipal(call: PluginCall) {
         val n = call.getInt("n") ?: 0
-        CampanaNav.actualizar(n)
         // panelJson es opcional a propósito: un JS viejo que solo mande
         // n sigue moviendo la campana, y un APK viejo que reciba
         // panelJson simplemente lo ignora. Las dos mitades pueden
         // desfasarse una versión sin romperse.
         val panelJson = call.getString("panelJson")
-        if (!panelJson.isNullOrBlank()) {
-            PanelPendientesSheet.recibirDatos(panelJson)
+        // v418: PendientesDirectos lo compara y decide quién pinta; con su
+        // interruptor apagado devuelve false y se pinta como siempre.
+        val datosListos = if (call.data.has("datosListos")) call.getBoolean("datosListos", true) else null
+        val tomado = try {
+            PendientesDirectos.deJsPanel(n, panelJson, datosListos)
+        } catch (e: Throwable) {
+            Traza.anota("CampanaPlugin.setPendientes", e)
+            false
+        }
+        if (!tomado) {
+            CampanaNav.actualizar(n)
+            if (!panelJson.isNullOrBlank()) {
+                PanelPendientesSheet.recibirDatos(panelJson)
+            }
         }
         call.resolve()
     }
@@ -240,7 +280,9 @@ class CampanaPlugin : Plugin() {
         if (act == null) { call.reject("sin actividad"); return }
         act.runOnUiThread {
             try {
-                PendientesClienteSheet.abrir(act, json)
+                // v418: con la compuerta abierta abre con lo que arma
+                // Kotlin; si no, con lo de JS. Compara siempre.
+                PendientesDirectos.abrirClienteDeJs(act, json)
                 call.resolve()
             } catch (e: Throwable) {
                 call.reject("no se pudo abrir la pantalla de pendientes")
@@ -257,8 +299,40 @@ class CampanaPlugin : Plugin() {
 
     private fun actualizarPendientesClienteEnPrincipal(call: PluginCall) {
         val json = call.getString("datosJson") ?: ""
-        if (json.isNotBlank()) PendientesClienteSheet.recibirDatos(json)
+        if (json.isNotBlank()) {
+            // v418: PendientesDirectos lo compara y, si la pantalla es de
+            // Kotlin, no lo pinta encima. Si truena, el camino de siempre.
+            try {
+                PendientesDirectos.deJsCliente(json)
+            } catch (e: Throwable) {
+                Traza.anota("CampanaPlugin.actualizarPendientesCliente", e)
+                PendientesClienteSheet.recibirDatos(json)
+            }
+        }
         call.resolve()
+    }
+
+    /**
+     * v418 · JS pregunta ANTES de programar los avisos de compromisos, y
+     * de paso le pasa el interruptor de Ajustes → Avisos. {activo:true}:
+     * los tiene Kotlin (AvisosCompromisos) y JS solo cancela los suyos.
+     * No toca pantalla: no hace falta el hilo principal. Resuelve siempre;
+     * si algo falla contesta activo:false y JS programa como antes.
+     */
+    @PluginMethod
+    fun configurarAvisos(call: PluginCall) {
+        val o = JSObject()
+        try {
+            val e = AvisosCompromisos.configurar(context, call.getBoolean("encendido", false) ?: false)
+            o.put("activo", e.aCargo)
+            o.put("motivo", e.motivo)
+        } catch (t: Throwable) {
+            Traza.anota("CampanaPlugin.configurarAvisos", t)
+            o.put("activo", false)
+            o.put("motivo", "error en Kotlin")
+            o.put("error", t.javaClass.simpleName + ": " + (t.message ?: ""))
+        }
+        call.resolve(o)
     }
 
     @PluginMethod

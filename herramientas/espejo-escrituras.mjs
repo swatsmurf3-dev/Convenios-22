@@ -1580,7 +1580,7 @@ function cableado() {
     /Escrituras\.decidir\(entrada, deJs\)/.test(en) && /ESPEJO = "escrituras"/.test(en) && /Espejos\.comparar\(ESPEJO, Escrituras\.TITULO, deJs, confirmar = false\) \{ arbol \}/.test(en) &&
     /FirebaseNativeBridge\.escribir\(tipo, ruta, valor\)/.test(en));
   comprueba('Kotlin: el puente escribe con el SDK nativo del gestor activo (updateChildren / push().setValue con CompletionListener) y sin sesión devuelve el motivo',
-    /ref\.updateChildren\(valor, listo\)/.test(puente) && /nuevo\.setValue\(valor, listo\)/.test(puente) && /CompletionListener/.test(puente) &&
+    /ref\.updateChildren\((valor|mapa), listo\)/.test(puente) && /nuevo\.setValue\(valor, listo\)/.test(puente) && /CompletionListener/.test(puente) &&
     /currentUser/.test(puente.slice(puente.indexOf('fun escribir('))) && /Emision\("sin sesión nativa", true, null\)/.test(puente));
   // Los nombres de lo que responde Kotlin son los que lee JS.
   const nat = nativa + puerta;

@@ -30,13 +30,19 @@
 // ─────────────────────────────────────────────────────────────────
 // CÓMO LO PRUEBA
 // ─────────────────────────────────────────────────────────────────
-// Extrae las funciones REALES de `www/ia-mensajes.js` y las corre con
-// mensajes de un solo párrafo, que es lo que produce la app hoy. No
-// reimplementa nada: una copia aquí se desincronizaría y volveríamos a
-// tener un validador que aprueba código muerto.
+// Corre las funciones REALES con mensajes de un solo párrafo, que es lo
+// que produce la app hoy. No reimplementa nada: una copia aquí se
+// desincronizaría y volveríamos a tener un validador que aprueba código
+// muerto.
+//
+// v418: el corte en frases, la normalización, la ventana y el bloque se
+// mudaron a `www/ia-entrada.js` (los usa también el servidor). Se
+// importan de ahí; de `ia-mensajes.js` se comprueba que sus envolturas
+// —leer y guardar en la memoria— sigan llamándolas.
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const RAIZ = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const SRC = fs.readFileSync(path.join(RAIZ, 'www/ia-mensajes.js'), 'utf8');
@@ -45,51 +51,31 @@ let fallos = 0;
 const mal = m => { console.log('  ✗ ' + m); fallos++; };
 const bien = m => console.log('  ✓ ' + m);
 
-// ── Extracción de las funciones reales ──────────────────────────────
-// El corte va al cierre de la función NOMBRADA, no al primer `\n}` que
-// aparezca: entre VAR_VENTANA_IA y variedadRegistrarIA hay otra función
-// entera (variedadNormalizarIA), y cortar en el primero se llevaba media
-// pieza sin avisar — el arnés compilaba y el export salía indefinido.
-function desdeHastaFin(desde, funcion) {
-  const i = SRC.indexOf(desde);
-  const f = SRC.indexOf(funcion, i);
-  if (i < 0 || f < 0) return null;
-  const j = SRC.indexOf('\n}', f);
-  return j < 0 ? null : SRC.slice(i, j + 2);
-}
-// El ancla es la FUNCIÓN, no la constante que la acompaña hoy. Anclar en
-// `VAR_VENTANA_IA` hacía que sobre una versión anterior —donde esa
-// constante no existe— el validador dijera «no encontré las funciones»
-// en vez de decir cuál es el fallo. Un mensaje de error que apunta al
-// sitio equivocado cuesta más que uno que se calla.
-// La constante viaja aparte: `variedadRegistrarIA` la usa y el arnés se
-// quedaba sin ella al anclar en la función. Si no está (versión
-// anterior), se define un valor cualquiera y la comprobación de la
-// ventana falla más abajo, que es donde debe fallar.
-const _vent = (SRC.match(/const VAR_VENTANA_IA\s*=\s*\d+;/) || ['const VAR_VENTANA_IA = 6;'])[0] + '\n';
-const _norm = SRC.includes('function variedadNormalizarIA')
-  ? desdeHastaFin('function variedadNormalizarIA', 'function variedadNormalizarIA') + '\n'
-  : 'function variedadNormalizarIA(t){ return String(t); }\n';
-const bloqueA = _vent + _norm + desdeHastaFin('function variedadRegistrarIA', 'function variedadRegistrarIA');
-const bloqueB = desdeHastaFin('function bloqueVariedadIA', 'function bloqueVariedadIA');
-if (!bloqueA || !bloqueB) {
-  console.log('  ✗ no se encontraron variedadRegistrarIA / bloqueVariedadIA en ia-mensajes.js');
+const E = await import(pathToFileURL(path.join(RAIZ, 'www/ia-entrada.js')).href);
+if (!E.variedadConTextoIA || !E.bloqueVariedadDesdeIA || !E.variedadDesdeIA) {
+  console.log('  ✗ no se encontraron variedadConTextoIA / bloqueVariedadDesdeIA / variedadDesdeIA en ia-entrada.js');
   console.log('\n════ PROBLEMAS: 1 ════');
   process.exit(1);
 }
-const arnes = `
-let _db={};
-const localStorage={getItem:k=>_db[k]||null,setItem:(k,v)=>{_db[k]=v;}};
-const window={};
-function variedadLeerIA(tool){try{return JSON.parse(localStorage.getItem('iaVar:'+tool))||{a:[],c:[]};}catch(e){return{a:[],c:[]};}}
-${bloqueA}
-${bloqueB}
-export { variedadRegistrarIA, bloqueVariedadIA, variedadLeerIA, variedadNormalizarIA };
-`;
-const tmp = path.join('/tmp', 'memoria-entre-clientes-' + process.pid + '.mjs');
-fs.writeFileSync(tmp, arnes, 'utf8');
-const V = await import(tmp);
-fs.unlinkSync(tmp);
+// Las envolturas del teléfono, como en ia-mensajes.js: leer, calcular con
+// ia-entrada.js y guardar. Aquí la memoria es un objeto.
+const _db = {};
+const V = {
+  variedadLeerIA: tool => E.variedadDesdeIA(Object.prototype.hasOwnProperty.call(_db, 'iaVar:' + tool) ? _db['iaVar:' + tool] : null),
+  variedadRegistrarIA: (tool, texto) => {
+    const v = E.variedadConTextoIA(V.variedadLeerIA(tool), texto);
+    if (v) _db['iaVar:' + tool] = JSON.stringify(v);
+  },
+  bloqueVariedadIA: tool => E.bloqueVariedadDesdeIA(V.variedadLeerIA(tool)),
+};
+const colapsa = t => t.replace(/\s+/g, ' ');
+for (const [que, ancla] of [
+  ['variedadRegistrarIA calcula con variedadConTextoIA', 'const v=variedadConTextoIA(variedadLeerIA(tool), texto);'],
+  ['bloqueVariedadIA arma con bloqueVariedadDesdeIA', 'return bloqueVariedadDesdeIA(variedadLeerIA(tool));'],
+  ['variedadLeerIA lee con variedadDesdeIA', 'return variedadDesdeIA(memoriaIA.leer(claveMemoriaIA.variedad(tool)));'],
+]) {
+  if (!colapsa(SRC).includes(colapsa(ancla))) mal('ia-mensajes.js: ' + que + ' — ya no dice «' + ancla + '»');
+}
 
 // ── Mensajes de UN SOLO PÁRRAFO, que es lo que produce la app ───────
 // Son mensajes reales del 8-sep, a tres clientes distintos.
@@ -148,8 +134,7 @@ else bien('el bloque trae las dos secciones (' + bloque.split('\n').length + ' r
 //
 // Lo que sigue vigilando es que EXISTA y no se quede en cero o en uno:
 // su oficio real es que dos mensajes SEGUIDOS no salgan calcados.
-const m = SRC.match(/const VAR_VENTANA_IA\s*=\s*(\d+)/);
-const ventana = m ? Number(m[1]) : 0;
+const ventana = Number(E.VAR_VENTANA_IA) || 0;
 if (ventana < 2) mal('la ventana es de ' + ventana + ' entradas: no evita ni dos mensajes seguidos calcados');
 else bien('ventana de ' + ventana + ' entradas');
 

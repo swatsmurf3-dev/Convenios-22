@@ -116,6 +116,21 @@ class CarteraSheet : AppCompatActivity() {
                 instanciaAbierta?.finish()
             }
         }
+
+        /**
+         * v418 · Los botones de filtro dicen lo que tiene JS («Ver los
+         * vencidos» desde Hoy lo cambia con Cartera viva debajo). Solo
+         * pinta los botones: no avisa a nadie.
+         */
+        fun ponerFiltrosSiEstaAbierta(f: CarteraContrato.Filtros) {
+            instanciaAbierta?.runOnUiThread {
+                try {
+                    instanciaAbierta?.ponerFiltros(f)
+                } catch (err: Throwable) {
+                    Traza.anota("CarteraSheet.ponerFiltros", err)
+                }
+            }
+        }
     }
 
     private lateinit var toolbar: MaterialToolbar
@@ -205,6 +220,9 @@ class CarteraSheet : AppCompatActivity() {
         toolbar.setNavigationOnClickListener { finish() }
 
         configurarKpis()
+        // v418: ANTES de enganchar el buscador y pintar los botones, para
+        // que arranquen con los filtros que tiene JS sin volver a avisarle.
+        restaurarFiltros()
         configurarBusqueda()
         configurarFiltros()
         configurarListaUrgencia()
@@ -293,9 +311,36 @@ class CarteraSheet : AppCompatActivity() {
         campo.addTextChangedListener(SimpleTextWatcher { texto ->
             val datos = JSObject()
             datos.put("busqueda", texto)
-            CarteraSheetPlugin.notificar("cambioFiltro", datos)
+            // v418: Kotlin repinta con la búsqueda si su compuerta deja; el
+            // aviso a JS sale igual (CarteraNavegacion).
+            CarteraNavegacion.cambioFiltro(datos)
         })
     }
+
+    // ═══ v418 · LA PANTALLA ARRANCA CON LOS FILTROS DE JS ═══
+    // JS conserva filtros y búsqueda al cerrar Cartera; la pantalla nueva
+    // arrancaba en «Todos» y con la búsqueda vacía mientras la lista venía
+    // filtrada. Ver CarteraNavegacion. Con su interruptor apagado no hay
+    // filtros que restaurar y todo queda como en la v417.
+
+    private fun restaurarFiltros() {
+        try {
+            val f = CarteraNavegacion.filtrosParaMostrar() ?: return
+            filtroEstado = f.estado.ifEmpty { null }
+            filtroTipo = f.tipo.ifEmpty { null }
+            if (f.busqueda.isNotEmpty()) findViewById<TextInputEditText>(R.id.crBusqueda).setText(f.busqueda)
+        } catch (err: Throwable) {
+            Traza.anota("CarteraSheet.restaurarFiltros", err)
+        }
+    }
+
+    private fun ponerFiltros(f: CarteraContrato.Filtros) {
+        if (!::btnEstado.isInitialized) return
+        filtroEstado = f.estado.ifEmpty { null }
+        filtroTipo = f.tipo.ifEmpty { null }
+        pintarFiltros()
+    }
+    // ═══ fin de LOS FILTROS DE JS (v418) ═══
 
     /**
      * ═══════════════════════════════════════════════════════════════
@@ -460,7 +505,9 @@ class CarteraSheet : AppCompatActivity() {
         datos.put("estado", filtroEstado ?: "")
         datos.put("tipo", filtroTipo ?: "")
         datos.put("zona", filtroZona ?: "")
-        CarteraSheetPlugin.notificar("cambioFiltro", datos)
+        // v418: Kotlin repinta con el filtro si su compuerta deja; el aviso
+        // a JS sale igual (CarteraNavegacion).
+        CarteraNavegacion.cambioFiltro(datos)
     }
 
     private fun configurarListaUrgencia() {
@@ -964,6 +1011,12 @@ class CarteraSheet : AppCompatActivity() {
     }
 
     private fun notificarMenu(cliente: ClienteCartera) {
+        // ═══ v418 (ficha): el menú del cliente es nativo ═══
+        // El de JS era HTML dentro del WebView, debajo de esta pantalla.
+        // Si Kotlin no puede armarlo igual (AccionesFicha.menuCliente),
+        // sale el aviso de siempre.
+        if (ShellNav.menuCliente(this, cliente.clienteId) { notificarVerFicha(cliente) }) return
+        // ═══ fin v418 (ficha) ═══
         val datos = JSObject()
         datos.put("clienteId", cliente.clienteId)
         CarteraSheetPlugin.notificar("menuCliente", datos)
