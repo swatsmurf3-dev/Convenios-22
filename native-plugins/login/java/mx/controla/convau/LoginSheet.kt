@@ -186,7 +186,7 @@ class LoginSheet : BottomSheetDialogFragment() {
 
         fun yaEstaAbierta(): Boolean {
             val h = instanciaAbierta ?: return false
-            return h.isAdded && h.dialog?.isShowing == true
+            return h.isAdded && h.dialog?.isShowing == true && !h.restaurada
         }
 
         /** Vuelve a leer de quién es la cartera (tras «Cambiar de gestor»). */
@@ -199,8 +199,18 @@ class LoginSheet : BottomSheetDialogFragment() {
     /** Pinta el rótulo/talón con el gestor fijo; lo pone cada pantalla al cablearse. */
     private var pintarGestor: (() -> Unit)? = null
 
+    /**
+     * La recreó Android sola (volvió el proceso con la hoja en su
+     * FragmentManager): sin WebView ni oyentes, así que se ve pero no
+     * entrega nada. No cuenta como abierta: quien abra la hoja pone una
+     * nueva, que la sustituye (misma etiqueta).
+     */
+    var restaurada = false
+        private set
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        restaurada = savedInstanceState != null
         instanciaAbierta = this
     }
 

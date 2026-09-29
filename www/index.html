@@ -3076,7 +3076,9 @@ function _cablearOyentesLogin(LS){
 // la de abajo del await. Las dos se llaman window._loginNativoEntrega.
 function _alSesionNativa(d){
   try{
-    if(typeof window._loginNativoEntrega === 'function') window._loginNativoEntrega(d || {});
+    if(typeof window._loginNativoEntrega === 'function'){
+      Promise.resolve(window._loginNativoEntrega(d || {})).catch(err => { window._traza && window._traza("index/sesionNativa", err); });
+    }
     else window._traza && window._traza("index/sesionNativa", 'sin quien la reciba');
   }catch(err){ window._traza && window._traza("index/sesionNativa", err); }
 }

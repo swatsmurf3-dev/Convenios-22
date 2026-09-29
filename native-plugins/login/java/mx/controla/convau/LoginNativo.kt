@@ -397,7 +397,7 @@ object LoginNativo {
     private fun mostrar(act: FragmentActivity, wv: android.webkit.WebView?, desdeJs: Boolean): String? {
         if (LoginSheet.yaEstaAbierta()) return null
         val existente = act.supportFragmentManager.findFragmentByTag("loginSheet") as? LoginSheet
-        if (existente != null && existente.isAdded && existente.dialog?.isShowing == true) return null
+        if (existente != null && existente.isAdded && existente.dialog?.isShowing == true && !existente.restaurada) return null
         if (desdeJs && wv == null) return "No se pudo abrir el login nativo: WebView no disponible todavía."
         if (act.supportFragmentManager.isStateSaved) {
             return "No se pudo abrir el login: la app estaba guardando su estado en ese instante. Intenta de nuevo."

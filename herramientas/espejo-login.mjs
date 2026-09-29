@@ -1092,8 +1092,9 @@ for (const [clave, que] of [
     enOrden(KT_NATIVO.slice(KT_NATIVO.indexOf('private fun cambiarConfirmado(')), ['PrefsNativas.escribir(app, "gestorActivo", null)', 'FirebaseNativeBridge.cerrarSesion()', 'cerrarPantallasNativas()', 'emitirGestorCambiado(d)', 'mostrarLogin(base)']) &&
     enOrden(KT_PUENTE.slice(KT_PUENTE.indexOf('fun cerrarSesion()')), ['soltarVigilancia()', 'soltarEscuchas()', '.signOut()']) &&
     ['MensajeSheet', 'CarteraSheet', 'HoySheet', 'AjustesSheet'].every(x => KT_NATIVO.includes(x + '.cerrarSiEstaAbierta()')) && KT_NATIVO.includes('ShellNav.descartarHoja("clienteSheet", null)'));
-  comprueba('mostrarLogin idempotente: pregunta a LoginSheet.yaEstaAbierta() y a la etiqueta antes de crear otra hoja',
-    enOrden(KT_NATIVO.slice(KT_NATIVO.indexOf('private fun mostrar(')), ['LoginSheet.yaEstaAbierta()', 'return null', 'findFragmentByTag("loginSheet")', 'dialog?.isShowing == true) return null', 'ShellNav.mostrarUnaSola(']));
+  comprueba('mostrarLogin idempotente: pregunta a LoginSheet.yaEstaAbierta() y a la etiqueta antes de crear otra hoja; una hoja que Android recreó sola (sin oyentes) no cuenta como abierta',
+    /return h\.isAdded && h\.dialog\?\.isShowing == true && !h\.restaurada/.test(KT_HOJA) && /restaurada = savedInstanceState != null/.test(KT_HOJA) &&
+    enOrden(KT_NATIVO.slice(KT_NATIVO.indexOf('private fun mostrar(')), ['LoginSheet.yaEstaAbierta()', 'return null', 'findFragmentByTag("loginSheet")', 'dialog?.isShowing == true && !existente.restaurada) return null', 'ShellNav.mostrarUnaSola(']));
 }
 
 {
