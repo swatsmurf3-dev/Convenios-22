@@ -29,12 +29,16 @@ import kotlin.math.truncate
  * → exactamente lo que se escribe (ruta relativa y valor), o `Nada` con
  * el motivo cuando JS no escribiría.
  *
- * SIGUE SIN ESCRIBIR NADA. En la v417 esto solo lo usa el espejo:
- * justo después de cada escritura, JS manda a EspejosDesdeJs lo que
- * tenía antes, los parámetros, el instante y lo que escribió; aquí se
- * vuelve a calcular y Espejos lo compara. El paso 2 de MIGRACION.md
- * (Kotlin escribe) se da con ESTAS funciones cuando el espejo lleve
- * días de campo diciendo «idéntico».
+ * DOS USOS, LOS DOS DE LA v417:
+ *  · El espejo: justo después de una escritura del Web SDK, JS manda a
+ *    EspejosDesdeJs lo que tenía antes, los parámetros, el instante y lo
+ *    que escribió; aquí se vuelve a calcular y Espejos lo compara.
+ *  · La escritura (segundo tramo, paso 2 de MIGRACION.md): en vez de
+ *    escribir, JS le pasa lo mismo a FirebaseNativePlugin.escribir();
+ *    decidir() lo calcula aquí y, SOLO si da idéntico a lo que JS iba a
+ *    escribir, EscrituraNativa lo escribe con el SDK nativo. Si no,
+ *    JS escribe con el Web SDK exactamente como antes. Lo que se
+ *    escribe es lo de Kotlin; la igualdad con JS es el permiso.
  *
  * ─────────────────────────────────────────────────────────────────
  * LA VERDAD DE JS, NO LA DE KOTLIN
@@ -98,6 +102,16 @@ object Escrituras {
      */
     const val ACTIVO = true
 
+    /**
+     * Interruptor de la ESCRITURA nativa (v417, segundo tramo). En true,
+     * FirebaseNativePlugin.escribir() escribe con el SDK nativo lo que
+     * calcula aquí cuando da idéntico a lo que calculó JS. En false
+     * responde {ok:false, apagado:true} y JS escribe con el Web SDK como
+     * siempre. El espejo sigue comparando igual con uno u otro.
+     * JS tiene su propio interruptor, ESCRIBIR_NATIVO en index.html.
+     */
+    const val ESCRIBIR_NATIVO = true
+
     /** El nombre en Ajustes → Permisos. */
     const val TITULO = "Escrituras (cobro y compromisos)"
 
@@ -114,8 +128,13 @@ object Escrituras {
         /** push(ref(db, ruta), valor): un hijo nuevo. La clave es al azar y no se compara. */
         data class Agrega(val ruta: String, val valor: Map<String, Any?>) : Resultado()
 
-        /** JS no escribiría nada. El motivo sale en la diferencia si JS sí escribió. */
-        data class Nada(val motivo: String) : Resultado()
+        /**
+         * JS no escribiría nada. El motivo sale en la diferencia si JS sí
+         * escribió. `rechazoFirebase`: no es una regla del cobro sino el
+         * SDK, que lanzaría antes de tocar la red (undefined, NaN, una
+         * ruta con . # $ [ ]). Ver decidir().
+         */
+        data class Nada(val motivo: String, val rechazoFirebase: Boolean = false) : Resultado()
     }
 
     // ── La puerta del espejo ────────────────────────────────────────
@@ -153,6 +172,47 @@ object Escrituras {
         is Resultado.Actualiza -> linkedMapOf<String, Any?>("tipo" to "update", "ruta" to r.ruta, "valor" to r.valor)
         is Resultado.Agrega -> linkedMapOf<String, Any?>("tipo" to "push", "ruta" to r.ruta, "valor" to r.valor)
         is Resultado.Nada -> linkedMapOf<String, Any?>("tipo" to "nada: " + r.motivo)
+    }
+
+    // ── La decisión de escribir desde Kotlin (v417, segundo tramo) ──
+
+    /** Qué hace FirebaseNativePlugin.escribir() con lo que manda JS. */
+    sealed class Decision {
+        /** ESCRIBIR_NATIVO en false: JS escribe como siempre. */
+        object Apagado : Decision()
+
+        /**
+         * El SDK rechazaría la escritura (Kotlin lo calcula así). No se
+         * escribe desde aquí ni se cuenta: JS lo intenta con el Web SDK,
+         * que lanza como hoy. Si el Web SDK sí la aceptara, el espejo de
+         * después la compara y la diferencia se ve en Permisos.
+         */
+        data class Rechazada(val motivo: String) : Decision()
+
+        /** Kotlin no da lo mismo que JS: no se escribe desde aquí y se cuenta en el espejo. */
+        data class Difiere(val detalle: String, val arbol: Map<String, Any?>) : Decision()
+
+        /** Idéntico a lo que JS iba a escribir: se escribe ESTO (lo de Kotlin) con el SDK nativo. */
+        data class Escribir(val escritura: Resultado, val arbol: Map<String, Any?>) : Decision()
+    }
+
+    /**
+     * La regla del segundo tramo: Kotlin escribe SOLO lo que calcula él
+     * y SOLO si es idéntico (EspejoArbol) a lo que JS iba a escribir.
+     * `deJs` es {tipo, ruta, valor} tal como lo manda JS (JSON: un
+     * undefined de JS no viaja). Puro: lo prueba EscriturasTest.
+     */
+    fun decidir(entrada: Any?, deJs: Any?, zona: TimeZone = TimeZone.getDefault()): Decision {
+        if (!ESCRIBIR_NATIVO) return Decision.Apagado
+        val r = resolver(entrada, zona)
+        if (r is Resultado.Nada && r.rechazoFirebase) return Decision.Rechazada(r.motivo)
+        val arbol = aArbol(r)
+        val dif = EspejoArbol.primeraDiferencia(deJs, arbol)
+        return when (r) {
+            is Resultado.Actualiza, is Resultado.Agrega ->
+                if (dif == null) Decision.Escribir(r, arbol) else Decision.Difiere(dif, arbol)
+            is Resultado.Nada -> Decision.Difiere(dif ?: ("Kotlin no escribe: " + r.motivo), arbol)
+        }
     }
 
     // ── Cobros (www/index.html) ─────────────────────────────────────
@@ -235,9 +295,9 @@ object Escrituras {
     /** update(ref(db, `clientes/${k}`), valor), con lo que el SDK rechaza antes de escribir. */
     private fun escribirCliente(k: Any?, valor: Map<String, Any?>): Resultado {
         val ruta = "clientes/" + textoJs(k)
-        if (!rutaValida(ruta)) return Resultado.Nada("Firebase rechaza la ruta «$ruta»")
+        if (!rutaValida(ruta)) return Resultado.Nada("Firebase rechaza la ruta «$ruta»", rechazoFirebase = true)
         val malo = valorRechazado(valor, "")
-        if (malo != null) return Resultado.Nada("Firebase rechaza el valor: $malo")
+        if (malo != null) return Resultado.Nada("Firebase rechaza el valor: $malo", rechazoFirebase = true)
         return Resultado.Actualiza(ruta, valor)
     }
 
@@ -340,14 +400,14 @@ object Escrituras {
     fun cerrarCompromiso(key: Any?, estado: Any?, ahoraMs: Long): Resultado {
         if (estado !is String || estado !in ESTADOS) return Resultado.Nada("estado no válido: " + textoJs(estado))
         val ruta = "compromisos/" + textoJs(key)
-        if (!rutaValida(ruta)) return Resultado.Nada("Firebase rechaza la ruta «$ruta»")
+        if (!rutaValida(ruta)) return Resultado.Nada("Firebase rechaza la ruta «$ruta»", rechazoFirebase = true)
         return Resultado.Actualiza(ruta, linkedMapOf("estado" to estado, "cerradoEn" to isoUtc(ahoraMs)))
     }
 
     /** reabrirCompromiso(key). No depende del instante ni de lo que había. */
     fun reabrirCompromiso(key: Any?): Resultado {
         val ruta = "compromisos/" + textoJs(key)
-        if (!rutaValida(ruta)) return Resultado.Nada("Firebase rechaza la ruta «$ruta»")
+        if (!rutaValida(ruta)) return Resultado.Nada("Firebase rechaza la ruta «$ruta»", rechazoFirebase = true)
         return Resultado.Actualiza(ruta, linkedMapOf("estado" to "pendiente", "cerradoEn" to null))
     }
 

@@ -27,7 +27,8 @@ import com.google.firebase.database.ValueEventListener
  * `clientes/` COMPLETO — pero en modo SOMBRA: el resultado no se le
  * entrega a nadie, se reduce a huellas y solo sirve para compararlo
  * contra lo que JS ya tiene. NO escribe en Firebase — todo
- * `push`/`update`/`remove` sigue siendo 100% JS. NO reemplaza el
+ * `push`/`update`/`remove` sigue siendo 100% JS (salvo, desde la v417,
+ * los cobros y los compromisos: ver ESCRITURAS NATIVAS al final). NO reemplaza el
  * listener de JS sobre `clientes/`, que sigue siendo la única fuente
  * real que alimenta `DB`, `renderHoy`, `renderClientes` y todo lo
  * demás. NO toca `_gemRutaSet`, `_gemRutaParadaUpdate` ni
@@ -709,4 +710,76 @@ object FirebaseNativeBridge {
         o.put("huellas", datos)
         return o
     }
+
+    // ═══════════════════════════════════════════════════════════════
+    // ESCRITURAS NATIVAS (v417, segundo tramo) — bloque propio
+    // ═══════════════════════════════════════════════════════════════
+    //
+    // La primera vez que el lado nativo ESCRIBE en la base del gestor.
+    // Solo lo llama EscrituraNativa, y solo con lo que Escrituras.kt
+    // calculó y dio idéntico a lo que JS iba a escribir. Nada aquí decide
+    // QUÉ se escribe: esto solo sabe CÓMO, con el SDK nativo.
+    //
+    // SIN SEÑAL ES DISTINTO QUE EN EL WEB SDK, Y MEJOR. Con la
+    // persistencia en disco (prepararBase) la escritura se aplica al
+    // caché local en el acto, queda en una cola EN DISCO y se manda sola
+    // al volver la red, aunque Android mate el proceso entretanto. El
+    // CompletionListener solo avisa cuando el servidor la confirma — o
+    // nunca, si la app se cerró antes: la escritura igual llega. El Web
+    // SDK, sin disco, perdía la cola al recargar.
+
+    /**
+     * Lo que pasó al pedir una escritura. `motivo` != null: NO se
+     * escribió nada (y `sinSesion` dice si fue por falta de sesión
+     * nativa). `clave`: la del hijo nuevo de un push.
+     */
+    class Emision(val motivo: String?, val sinSesion: Boolean, val clave: String?)
+
+    /**
+     * Escribe con el SDK nativo del gestor activo:
+     *   "update" → ref(ruta).updateChildren(valor)   (como update() del Web SDK)
+     *   "push"   → ref(ruta).push().setValue(valor)  (como push() del Web SDK)
+     * `alTerminar(error)` corre cuando Firebase confirma (error null) o
+     * rechaza (el mensaje de Firebase). Si no hay gestor activo, app
+     * nativa o sesión nativa, devuelve el motivo SIN escribir y
+     * alTerminar no se llama nunca.
+     */
+    fun escribir(tipo: String, ruta: String, valor: Map<String, Any?>, alTerminar: (String?) -> Unit): Emision {
+        val gestor = gestorPreparado
+        if (gestor.isBlank()) return Emision("sin gestor activo del lado nativo", true, null)
+        val appLocal = try {
+            FirebaseApp.getInstance("nativo-$gestor")
+        } catch (_: IllegalStateException) {
+            null
+        } ?: return Emision("sin app nativa del gestor $gestor", true, null)
+        val usuario = try { FirebaseAuth.getInstance(appLocal).currentUser } catch (_: Throwable) { null }
+        if (usuario == null) return Emision("sin sesión nativa", true, null)
+        return try {
+            val ref = FirebaseDatabase.getInstance(appLocal).getReference(ruta)
+            val listo = com.google.firebase.database.DatabaseReference.CompletionListener { error, _ ->
+                try {
+                    alTerminar(if (error == null) null else "Firebase: " + error.message + " (" + error.code + ")")
+                } catch (t: Throwable) {
+                    Traza.anota("FirebaseNativeBridge.escribir", t)
+                }
+            }
+            when (tipo) {
+                "update" -> {
+                    ref.updateChildren(valor, listo)
+                    Emision(null, false, null)
+                }
+                "push" -> {
+                    val nuevo = ref.push()
+                    nuevo.setValue(valor, listo)
+                    Emision(null, false, nuevo.key)
+                }
+                else -> Emision("tipo de escritura desconocido: $tipo", false, null)
+            }
+        } catch (t: Throwable) {
+            // El SDK valida antes de encolar: si lanza, no se escribió nada.
+            Traza.anota("FirebaseNativeBridge.escribir", t)
+            Emision("el SDK nativo no la aceptó: " + t.javaClass.simpleName + ": " + (t.message ?: ""), false, null)
+        }
+    }
+    // ═══ fin de ESCRITURAS NATIVAS ═══
 }

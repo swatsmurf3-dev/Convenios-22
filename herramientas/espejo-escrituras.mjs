@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * espejo-escrituras.mjs — lo que JS escribe al cobrar y con los
- * compromisos, sin compilar (v417)
+ * compromisos, y Kotlin escribiéndolo, sin compilar (v417)
  * =====================================================================
  *
  * QUÉ COMPRUEBA
@@ -9,37 +9,53 @@
  * Escrituras.kt calcula del lado nativo lo que escriben en Firebase
  * window.cobroRapido, window.togglePago y window.registrarPago
  * (www/index.html) y crearCompromiso, cerrarCompromiso y
- * reabrirCompromiso (www/compromisos.js). Kotlin no se puede ejecutar
- * aquí, así que este archivo:
+ * reabrirCompromiso (www/compromisos.js). En el primer tramo solo se
+ * comparaba (el espejo); en el segundo, Kotlin ESCRIBE lo suyo cuando
+ * da idéntico (FirebaseNativePlugin.escribir) y JS cae al Web SDK si no.
+ * Kotlin no se puede ejecutar aquí, así que este archivo:
  *
- *   1. TRANSCRIBE Escrituras.kt y EspejoArbol.kt a JS, línea por línea
- *      (funciones k_*).
- *   2. EJECUTA las seis funciones REALES —recortadas de los archivos,
- *      no copiadas— en un `vm` con el reloj fijo y un Firebase simulado
- *      que rechaza lo mismo que el SDK Web (undefined, NaN, Infinity,
- *      rutas con . # $ [ ]) y anota lo que se escribiría.
- *   3. Compara, sobre miles de casos al azar y en DOS zonas horarias
- *      (Monterrey y UTC, cada una en su propio proceso):
- *        · CONDUCTA: las mismas escrituras, avisos, botones y valores
- *          de regreso CON el enganche del espejo, SIN él (el código tal
- *          como era antes de la v417, reconstruido quitando las líneas
- *          del espejo) y con un plugin que falla. El espejo no puede
- *          cambiar un cobro.
- *        · ESPEJO: lo que JS le manda a Kotlin es exactamente lo que
- *          escribió, y el Kotlin transcrito, con la entrada que de
- *          verdad cruza el puente (JSON), da lo mismo según EspejoArbol.
- *          Cuando JS no escribe, Kotlin dice «nada».
+ *   1. TRANSCRIBE Escrituras.kt (con decidir) y EspejoArbol.kt a JS,
+ *      línea por línea (funciones k_*).
+ *   2. EJECUTA el código REAL —recortado de los archivos, no copiado—:
+ *      las seis funciones, la puerta _escribirNativoOWeb, la memoria
+ *      optimista y los DOS onValue de index.html, en un `vm` con el
+ *      reloj fijo y
+ *        · un Firebase Web simulado: un árbol como el de Firebase que
+ *          rechaza lo mismo que el SDK 10.12.2, avisa EN EL ACTO a los
+ *          onValue con val() (orden de claves y regla de arreglos) y
+ *          contesta según la red: ok, el servidor rechaza, sin señal;
+ *        · un plugin simulado cuyo escribir() decide con el Kotlin
+ *          transcrito, en todos sus casos: escribe, difiere, sin sesión
+ *          nativa, apagado, el puente lanza o rechaza, falla al
+ *          confirmar, no hay plugin, APK solo con espejo.
+ *   3. Compara contra HEAD —el código de antes de la v417, reconstruido
+ *      quitando la foto y la puerta— sobre miles de casos al azar y en
+ *      DOS zonas horarias (Monterrey y UTC, cada una en su proceso):
+ *        · RESPALDO: cuando Kotlin no escribe, el Web SDK recibe
+ *          exactamente lo de HEAD, con los mismos mensajes, botones,
+ *          valores de regreso y memoria de JS.
+ *        · NATIVA: cuando Kotlin escribe, el Web SDK no recibe nada, lo
+ *          escrito es lo que HEAD habría escrito, y mensajes, valores de
+ *          regreso y memoria quedan como con el Web SDK (con red, con
+ *          servidor que rechaza y sin señal).
+ *        · DECISIÓN: Kotlin escribe en TODAS las que el Web SDK escribió
+ *          y dice «rechazada» en las que el Web SDK rechaza.
+ *        · ESPEJO: cada escritura se cuenta una sola vez; y con un APK
+ *          sin escribir() el espejo del primer tramo sigue igual.
  *        · PIEZAS: cada verdad de JS del port (String(n), parseFloat,
  *          Number, trim, <, <=, >=, ===, +, slice, Object.values, las
- *          dos fechas) contra el operador real.
- *   4. Revisa el cableado: un enganche por función, justo después del
- *      `await` de la escritura y sin await propio; la rama "escrituras"
- *      de EspejosDesdeJs; ESTADOS igual en los dos lados; y que
- *      EscriturasTest.kt esté al día.
+ *          dos fechas) y la memoria optimista contra val() del SDK.
+ *        · PRUEBAS NEGATIVAS: un enganche que lanza, no poner el cambio
+ *          en memoria, dar por guardado sin confirmación y la fecha con
+ *          ceros de Android se ven en todos los casos.
+ *   4. Revisa el cableado de JS y de Kotlin, y que EscriturasTest.kt
+ *      esté al día.
  *
- * Si esto pasa, EscriturasTest va a pasar en el CI y el espejo del
- * teléfono solo debería encontrar lo que ningún banco de pruebas ve: la
- * tabla de zonas horarias de ESE teléfono frente a la del WebView.
+ * LO QUE NO VE
+ * ------------
+ * El Kotlin en sí (tipos, API del SDK nativo): eso lo dicen
+ * EscriturasTest y la compilación. Y la red de verdad: el orden en que
+ * llega el eco del servidor al Web SDK frente a otras escrituras.
  *
  * LO QUE SE DEJA FUERA A PROPÓSITO (y por qué el teléfono no lo ve)
  * ----------------------------------------------------------------
@@ -50,7 +66,7 @@
  *    se leyó del caché local y trae un hueco): Kotlin lo toma como
  *    undefined, que es lo que el cliente trae cuando llega de Firebase.
  *
- * Uso:  node herramientas/espejo-escrituras.mjs           (10,000 casos por zona)
+ * Uso:  node herramientas/espejo-escrituras.mjs           (5,000 casos × 11 escenarios por zona)
  *       node herramientas/espejo-escrituras.mjs --junit   (imprime EscriturasTest.kt)
  */
 import { readFileSync, existsSync } from 'node:fs';
@@ -71,7 +87,6 @@ const HIJA = process.env.ESPEJO_ESCRITURAS_ZONA || '';
 const JUNIT = process.argv.includes('--junit');
 const REAL_DATE = Date;
 const DIA = 86400000;
-
 // ════════════════════════════════════════════════════════════════════
 // LADO KOTLIN — transcripción de Escrituras.kt
 // ════════════════════════════════════════════════════════════════════
@@ -89,7 +104,7 @@ const K_ESTADOS = (() => {
 
 const esMapa = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 const g = (m, k) => (m != null && Object.prototype.hasOwnProperty.call(m, k)) ? m[k] : null;
-const nada = motivo => ({ que: 'Nada', motivo });
+const nada = (motivo, rechazo) => ({ que: 'Nada', motivo, rechazo: !!rechazo });
 
 // HoyContrato.kt (lo que reutiliza Escrituras)
 const k_verdadero = v => v != null && v !== false && v !== 0 && v !== '' && !(typeof v === 'number' && isNaN(v));
@@ -115,6 +130,21 @@ function k_resolver(entrada, off) {
     case 'cerrarCompromiso': return k_cerrarCompromiso(g(p, 'key'), g(p, 'estado'), ahora);
     default: return nada('operación desconocida: ' + k_textoJs(op));
   }
+}
+// Escrituras.decidir (segundo tramo): Kotlin escribe solo si da idéntico.
+const K_ESCRIBIR_NATIVO = (() => {
+  const m = KT.match(/const val ESCRIBIR_NATIVO = (true|false)/);
+  if (!m) throw new Error('no se encontró ESCRIBIR_NATIVO en Escrituras.kt');
+  return m[1] === 'true';
+})();
+function k_decidir(entrada, deJs, off) {
+  if (!K_ESCRIBIR_NATIVO) return { que: 'Apagado' };
+  const r = k_resolver(entrada, off);
+  if (r.que === 'Nada' && r.rechazo) return { que: 'Rechazada', motivo: r.motivo };
+  const arbol = k_aArbol(r);
+  const dif = k_primeraDiferencia(deJs, arbol);
+  if (r.que === 'Actualiza' || r.que === 'Agrega') return dif == null ? { que: 'Escribir', escritura: r, arbol } : { que: 'Difiere', detalle: dif, arbol };
+  return { que: 'Difiere', detalle: dif != null ? dif : 'Kotlin no escribe: ' + r.motivo, arbol };
 }
 function k_aArbol(r) {
   if (r.que === 'Actualiza') return { tipo: 'update', ruta: r.ruta, valor: r.valor };
@@ -167,9 +197,9 @@ function k_registrarPago(k, antes, montoParam, notaParam, montoCampo, notaCampo,
 const k_pago = (fecha, monto, nota) => ({ fecha, monto, nota });
 function k_escribirCliente(k, valor) {
   const ruta = 'clientes/' + k_textoJs(k);
-  if (!k_rutaValida(ruta)) return nada('Firebase rechaza la ruta «' + ruta + '»');
+  if (!k_rutaValida(ruta)) return nada('Firebase rechaza la ruta «' + ruta + '»', true);
   const malo = k_valorRechazado(valor, '');
-  if (malo != null) return nada('Firebase rechaza el valor: ' + malo);
+  if (malo != null) return nada('Firebase rechaza el valor: ' + malo, true);
   return { que: 'Actualiza', ruta, valor };
 }
 function k_valorRechazado(v, ruta) {
@@ -221,12 +251,12 @@ function k_crearCompromiso(datos, ahora) {
 function k_cerrarCompromiso(key, estado, ahora) {
   if (typeof estado !== 'string' || !K_ESTADOS.includes(estado)) return nada('estado no válido: ' + k_textoJs(estado));
   const ruta = 'compromisos/' + k_textoJs(key);
-  if (!k_rutaValida(ruta)) return nada('Firebase rechaza la ruta «' + ruta + '»');
+  if (!k_rutaValida(ruta)) return nada('Firebase rechaza la ruta «' + ruta + '»', true);
   return { que: 'Actualiza', ruta, valor: { estado, cerradoEn: k_isoUtc(ahora) } };
 }
 function k_reabrirCompromiso(key) {
   const ruta = 'compromisos/' + k_textoJs(key);
-  if (!k_rutaValida(ruta)) return nada('Firebase rechaza la ruta «' + ruta + '»');
+  if (!k_rutaValida(ruta)) return nada('Firebase rechaza la ruta «' + ruta + '»', true);
   return { que: 'Actualiza', ruta, valor: { estado: 'pendiente', cerradoEn: null } };
 }
 function k_rutaValida(ruta) {
@@ -404,7 +434,6 @@ function k_diferencia(a, b, ruta) {
   return nombre(ruta) + ': JS ' + k_muestra(a) + ' · nativo ' + k_muestra(b);
 }
 const k_primeraDiferencia = (js, nat) => k_diferencia(js, nat, '');
-
 // ════════════════════════════════════════════════════════════════════
 // LADO JS — el código de producción, recortado de los archivos
 // ════════════════════════════════════════════════════════════════════
@@ -435,6 +464,7 @@ function recortar(fuente, inicio) {
 }
 const linea = (fuente, re) => { const m = fuente.match(re); if (!m) throw new Error('no se encontró ' + re); return m[0]; };
 
+
 // Las seis funciones que escriben, tal cual están hoy.
 const FUN = {
   cobroRapido: recortar(html, 'window.cobroRapido=async function(k)') + ';',
@@ -447,64 +477,92 @@ const FUN = {
 const OPS = Object.keys(FUN);
 
 /**
- * SIN ENGANCHE: el código de antes de la v417, reconstruido del de hoy.
- * Se quitan las líneas del espejo y se vuelve a meter el objeto escrito
- * en la llamada: `const escrito=X; await update(R, escrito)` → `await
- * update(R, X)`. Si una edición futura rompe la forma, esto lo dice en
- * vez de comparar contra algo que no es el original.
+ * HEAD: el código de antes de la v417, reconstruido del de hoy. Se
+ * quita la foto del espejo, la puerta vuelve a ser la llamada de
+ * siempre (`await _escribir…(…, () => LLAMADA)` → `await LLAMADA`) y el
+ * objeto escrito vuelve a la llamada (`const escrito=X; await f(R,
+ * escrito)` → `await f(R, X)`). Se comprobó una vez contra el commit de
+ * la v416 (igual salvo espacios); si una edición futura rompe la forma,
+ * la revisión de abajo lo dice en vez de comparar contra otra cosa.
  */
-const ES_ENGANCHE = /_espejoEscFoto\(|_espejoEscritura\(|_espejoCmp\(/;
 function sinEnganche(txt) {
   const lineas = txt.split('\n');
-  const quitadas = lineas.filter(l => ES_ENGANCHE.test(l)).length;
-  let t = lineas.filter(l => !ES_ENGANCHE.test(l)).join('\n');
-  let metidas = 0;
+  const fotos = lineas.filter(l => /_espejoEscFoto\(/.test(l)).length;
+  let t = lineas.filter(l => !/_espejoEscFoto\(/.test(l)).join('\n');
+  let puertas = 0, metidas = 0;
+  t = t.replace(/await _escribir(?:NativoOWeb|Cmp)\([^\n]*?\(\) ?=> ?([^\n]*)\);/g, (_, llamada) => { puertas++; return 'await ' + llamada + ';'; });
   t = t.replace(/const escrito ?= ?(\{.*\});\n(\s*)(await [^\n]*?), ?escrito\);/g, (_, obj, sangria, llamada) => {
     metidas++; return sangria + llamada + ', ' + obj + ');';
   });
-  return { t, quitadas, metidas };
+  return { t, fotos, puertas, metidas };
 }
 const SIN = {};
 for (const op of OPS) SIN[op] = sinEnganche(FUN[op]);
 
+// Los dos onValue de index.html, recortados: el Firebase simulado los
+// llama al escribir (como el evento local del Web SDK) y la escritura
+// nativa los reusa por window._escOyente*. Así las dos rutas pasan por
+// el MISMO código de repintado.
+const OYENTES = [
+  recortar(html, 'window._escOyenteClientes = snap=>') + ';',
+  recortar(html, 'window._escOyenteCompromisos = snap=>') + ';',
+].join('\n');
 const CODIGO_COMUN = [
   recortar(html, 'function fmt(n)'),
   recortar(html, 'function getHist(c)'),
   linea(cmpJs, /export const ESTADOS = \[[^\]]*\];/).replace(/^export /, ''),
   recortar(cmpJs, 'function _refCompromisos()'),
+  OYENTES,
 ].join('\n');
-const CODIGO_ESPEJO = [
+const CODIGO_NUEVO = [
+  // El espejo (primer tramo)
   recortar(html, 'window._espejoNativo = function(nombre, entrada, resultado)') + ';',
   recortar(html, 'function _espejoEscFoto(c, params)'),
   recortar(html, 'function _espejoEscritura(op, foto, tipo, ruta, valor)'),
   linea(html, /window\._espejoEscritura = _espejoEscritura;/),
   recortar(cmpJs, 'function _espejoCmp('),
+  recortar(cmpJs, 'async function _escribirCmp('),
+  // Kotlin escribe (segundo tramo)
+  linea(html, /const ESCRIBIR_NATIVO = (true|false);/),
+  recortar(html, 'function _fbOrdenClaves(a, b)'),
+  recortar(html, 'function _fbComoQueda(v)'),
+  recortar(html, 'function _escAplicarLocal(tipo, ruta, valor, clave)'),
+  recortar(html, 'async function _escNativa(op, foto, tipo, ruta, valor)'),
+  recortar(html, 'async function _escribirNativoOWeb(op, foto, tipo, ruta, valor, web)'),
+  linea(html, /window\._escribirNativoOWeb = _escribirNativoOWeb;/),
 ].join('\n');
 const EXPONER = 'globalThis.__ops = { cobroRapido: window.cobroRapido, togglePago: window.togglePago, registrarPago: window.registrarPago, crearCompromiso, cerrarCompromiso, reabrirCompromiso };';
+const conCambio = (texto, a, b) => { if (!texto.includes(a)) throw new Error('no se pudo armar una variante: falta ' + a); return texto.replace(a, b); };
 const CODIGO = {
-  con: [CODIGO_COMUN, CODIGO_ESPEJO, ...OPS.map(op => FUN[op]), EXPONER].join('\n'),
-  sin: [CODIGO_COMUN, ...OPS.map(op => SIN[op].t), EXPONER].join('\n'),
-  // Prueba negativa: un enganche que lanza DENTRO del try de la escritura.
-  // La comparación de conducta tiene que verlo (el cobro sale como fallido).
-  roto: [CODIGO_COMUN, CODIGO_ESPEJO
-    .replace('function _espejoEscritura(op, foto, tipo, ruta, valor){', '$& throw new Error("roto a propósito");')
-    .replace('function _espejoCmp(op, params, ahoraMs, tipo, ruta, valor) {', '$& throw new Error("roto a propósito");'),
+  head: [CODIGO_COMUN, ...OPS.map(op => SIN[op].t), EXPONER].join('\n'),
+  hoy: [CODIGO_COMUN, CODIGO_NUEVO, ...OPS.map(op => FUN[op]), EXPONER].join('\n'),
+  // Pruebas negativas: cada una rompe UNA cosa y la comparación tiene que verla.
+  espejoLanza: [CODIGO_COMUN, conCambio(conCambio(CODIGO_NUEVO,
+    'function _espejoEscritura(op, foto, tipo, ruta, valor){', '$& throw new Error("roto a propósito");'),
+    'function _espejoCmp(op, params, ahoraMs, tipo, ruta, valor) {', '$& throw new Error("roto a propósito");'),
     ...OPS.map(op => FUN[op]), EXPONER].join('\n'),
+  sinOptimista: [CODIGO_COMUN, conCambio(CODIGO_NUEVO,
+    'const deshacer = _escAplicarLocal(tipo, ruta, valor, nat.clave);', 'const deshacer = null;'), ...OPS.map(op => FUN[op]), EXPONER].join('\n'),
+  sinEsperar: [CODIGO_COMUN, conCambio(CODIGO_NUEVO,
+    'try{ fin = await nat.FN.confirmacion({ id: nat.id }); }', 'try{ fin = { ok: true }; }'), ...OPS.map(op => FUN[op]), EXPONER].join('\n'),
 };
-if ((CODIGO.roto.match(/roto a propósito/g) || []).length !== 2) throw new Error('no se pudo armar la versión rota de los enganches');
 
-/**
- * EL FIREBASE SIMULADO. Lo que rechaza sale del SDK Web 10.12.2 (el que
- * importa index.html): ref() lanza con una ruta vacía o con . # $ [ ] o
- * caracteres de control; update() y push() lanzan si el valor trae
- * undefined, una función, NaN o ±Infinity, o una clave con . # $ / [ ].
- * Lanzan ANTES de tocar la red, y el catch del cobro lo cuenta como
- * «Error al guardar».
- *
- * Como el de verdad, al escribir avisa en el acto: DB se REEMPLAZA con
- * lo nuevo (el onValue de index.html). Así, si el espejo tomara «lo de
- * antes» después del await, vería lo nuevo y la prueba fallaría.
- */
+// ════════════════════════════════════════════════════════════════════
+// EL FIREBASE WEB SIMULADO
+// ════════════════════════════════════════════════════════════════════
+// Lo que rechaza sale del SDK Web 10.12.2 (el que importa index.html):
+// ref() lanza con una ruta vacía o con . # $ [ ] o caracteres de
+// control; update() y push() lanzan si el valor trae undefined, una
+// función, NaN o ±Infinity, o una clave con . # $ / [ ]. Lanzan ANTES de
+// tocar la red, y el catch del cobro lo cuenta como «Error al guardar».
+//
+// Guarda un árbol como el de Firebase (sin null ni vacíos, sin
+// arreglos) y al escribir avisa EN EL ACTO a los onValue reales con
+// val() — orden de claves de Firebase y la regla de arreglos —, solo si
+// el valor cambió. Con la red:
+//   ok        la promesa se cumple;
+//   rechaza   el servidor la rechaza: se deshace, avisa y la promesa falla;
+//   sinSenal  la promesa no termina nunca.
 const RUTA_MALA = /[\[\].#$\u0000-\u001F\u007F]/;
 const CLAVE_MALA = /[\[\].#$\/\u0000-\u001F\u007F]/;
 function validarDato(v, donde) {
@@ -520,16 +578,101 @@ function validarDato(v, donde) {
   }
 }
 const clonar = v => JSON.parse(JSON.stringify(v));
+function aNodo(v) {
+  if (v === null || v === undefined) return undefined;
+  if (typeof v !== 'object') return v;
+  const o = {}; let n = 0;
+  for (const k of Object.keys(v)) { const x = aNodo(v[k]); if (x !== undefined) { o[k] = x; n++; } }
+  return n ? o : undefined;
+}
+function enteroFb(k) { if (/^-?(0*)\d{1,10}$/.test(k)) { const n = Number(k); if (n >= -2147483648 && n <= 2147483647) return n; } return null; }
+function ordenFb(a, b) {
+  if (a === b) return 0;
+  const x = enteroFb(a), y = enteroFb(b);
+  if (x !== null) return y !== null ? (x - y === 0 ? a.length - b.length : x - y) : -1;
+  if (y !== null) return 1;
+  return a < b ? -1 : 1;
+}
+/** val() del SDK Web, transcrito de ChildrenNode.val. */
+function valDe(n) {
+  if (n === undefined) return null;
+  if (typeof n !== 'object') return n;
+  const obj = {}; let num = 0, max = 0, todos = true;
+  for (const k of Object.keys(n).sort(ordenFb)) {
+    obj[k] = valDe(n[k]); num++;
+    if (todos && /^(0|[1-9]\d*)$/.test(k)) max = Math.max(max, Number(k)); else todos = false;
+  }
+  if (todos && max < 2 * num) { const a = []; for (const k in obj) a[k] = obj[k]; return a; }
+  return obj;
+}
+function ponerEn(n, seg, i, nuevo) {
+  if (i === seg.length) return nuevo;
+  // LeafNode.updateChild: un vacío bajo una hoja la deja como estaba.
+  if (n !== undefined && typeof n !== 'object' && nuevo === undefined) return n;
+  const base = (n !== undefined && typeof n === 'object') ? { ...n } : {};
+  const h = ponerEn(base[seg[i]], seg, i + 1, nuevo);
+  if (h === undefined) delete base[seg[i]]; else base[seg[i]] = h;
+  return Object.keys(base).length ? base : undefined;
+}
 
+/** Una forma canónica para comparar memorias: claves ordenadas, arreglos en su orden (un hueco sale null). */
+function canonico(v) {
+  if (v === undefined) return '(nada)';
+  return JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x))
+    ? Object.fromEntries(Object.keys(x).sort().map(c => [c, x[c]])) : x);
+}
+
+/** TimeZone.getOffset(ms) del proceso. */
+const OFF = ms => -new REAL_DATE(ms).getTimezoneOffset() * 60000;
+
+/**
+ * EL PLUGIN SIMULADO. `modo`:
+ *   soloEspejo         un APK sin escribir(): solo el espejo (primer tramo)
+ *   kotlin             escribir() decide con el Kotlin transcrito (k_decidir)
+ *   sinSesion          decide igual, pero sin sesión nativa
+ *   difiere            dice «difiere» aunque Kotlin coincida
+ *   apagado            Escrituras.ESCRIBIR_NATIVO = false
+ *   lanza · rechazaPromesa   el puente falla al pedir
+ *   confirmacionLanza  emite, pero el puente falla al confirmar
+ *   ausente            sin Capacitor (el navegador)
+ * La red la comparte con el Firebase Web simulado: ok · rechaza · sinSenal.
+ */
 function contexto(version) {
-  const e = { ahora: 0, db: {}, cmp: {}, dom: {}, plugin: null, log: [], trazas: [], escrituras: [], espejos: [], nPush: 0 };
+  const e = { ahora: 0, arbol: {}, dom: {}, log: [], trazas: [], web: [], nativas: [], espejos: [], pedidos: [],
+    decisiones: [], comparadas: 0, confirmaciones: {}, nClave: 0, nId: 0, badge: [], red: 'ok', modo: 'kotlin' };
   class FakeDate extends REAL_DATE {
     constructor(...a) { if (a.length === 0) super(e.ahora); else super(...a); }
     static now() { return e.ahora; }
   }
-  const sandbox = {
+  const siguienteClave = () => '-Nclave' + (e.nClave++);
+  let sandbox = null;
+  const avisar = (antes) => {
+    for (const raiz of ['clientes', 'compromisos']) {
+      const a = antes[raiz], b = e.arbol[raiz];
+      if (JSON.stringify(valDe(a)) === JSON.stringify(valDe(b))) continue;   // sin cambio, Firebase no avisa
+      const oyente = raiz === 'clientes' ? sandbox._escOyenteClientes : sandbox._escOyenteCompromisos;
+      oyente({ val: () => valDe(e.arbol[raiz]) });
+    }
+  };
+  const alServidor = (antes, resultado) => {
+    if (e.red === 'sinSenal') return new Promise(() => {});
+    if (e.red === 'rechaza') return new Promise((_, rechazar) => setImmediate(() => {
+      const ahora = e.arbol; e.arbol = antes; avisar(ahora);
+      rechazar(new Error('PERMISSION_DENIED: Permission denied'));
+    }));
+    return Promise.resolve(resultado);
+  };
+  const escribirWeb = (tipo, seg, cambios, ruta, valor) => {
+    const antes = e.arbol;
+    for (const [s, v] of cambios) e.arbol = ponerEn(e.arbol, s, 0, aNodo(v)) || {};
+    const w = { tipo, ruta, valor: clonar(valor) };
+    e.web.push(w); e.log.push(['escribe', JSON.stringify(w)]);
+    avisar(antes);
+    return antes;
+  };
+  sandbox = {
     Date: FakeDate, JSON, Math, Object, Array, String, Number, Promise, Error, isNaN, isFinite, parseFloat,
-    console: { warn: (...a) => e.log.push(['warn', String(a[0])]), log() {} },
+    console: { warn: (...a) => e.log.push(['warn', String(a[0])]), log() {}, error() {} },
     db: { raiz: true },
     ref(db, ruta) {
       if (typeof ruta !== 'string' || !ruta.length || RUTA_MALA.test(ruta)) throw new Error('invalid path = "' + ruta + '"');
@@ -541,19 +684,19 @@ function contexto(version) {
         if (!k.length || CLAVE_MALA.test(k)) throw new Error('invalid key ' + k);
         validarDato(valores[k], r.ruta + '/' + k);
       }
-      const w = { tipo: 'update', ruta: r.ruta, valor: clonar(valores) };
-      e.escrituras.push(w); e.log.push(['escribe', JSON.stringify(w)]);
-      const m = r.ruta.match(/^clientes\/(.+)$/);
-      if (m && sandbox.DB[m[1]]) sandbox.DB = { ...sandbox.DB, [m[1]]: { ...sandbox.DB[m[1]], ...clonar(valores) } };
-      return Promise.resolve();
+      const seg = r.ruta.split('/').filter(Boolean);
+      const antes = escribirWeb('update', seg, Object.keys(valores).map(k => [seg.concat(k.split('/').filter(Boolean)), valores[k]]), r.ruta, valores);
+      return alServidor(antes, undefined);
     },
     push(r, valor) {
       if (valor !== undefined) validarDato(valor, r.ruta);
-      const w = { tipo: 'push', ruta: r.ruta, valor: clonar(valor) };
-      e.escrituras.push(w); e.log.push(['escribe', JSON.stringify(w)]);
-      return Promise.resolve({ key: '-Nsim' + (e.nPush++) });
+      const key = siguienteClave();
+      const seg = r.ruta.split('/').filter(Boolean).concat(key);
+      const antes = escribirWeb('push', seg, [[seg, valor]], r.ruta, valor);
+      return alServidor(antes, { key });
     },
-    syncBadge: (t, m) => e.log.push(['badge', t, m]),
+    // Lo que usan las funciones y los onValue
+    syncBadge: (t, m) => { e.log.push(['badge', t, m]); e.badge = ['visible', t]; },
     renderHoy: () => e.log.push(['renderHoy']),
     _aviso: m => e.log.push(['aviso', m]),
     _confirmar: async m => { e.log.push(['confirmar', m]); return true; },
@@ -562,37 +705,104 @@ function contexto(version) {
     vibrarError: () => e.log.push(['vibrarError']),
     _fbMarcarOperacion: k => e.log.push(['operacion', k]),
     _traza: (donde) => e.trazas.push(donde),
-    document: { getElementById: id => e.dom[id] || null },
+    _guardarCacheCartera: () => e.log.push(['cache']),
+    setTimeout: () => 0,
+    _hoyEsNativa: () => true,
+    _carteraEsNativa: () => true,
+    _actualizarHoyNativa: () => e.log.push(['hoyNativa']),
+    _abrirHoyNativaAlArrancar: () => e.log.push(['abrirHoy']),
+    _actualizarCarteraNativa: () => e.log.push(['carteraNativa']),
+    renderDash: () => e.log.push(['renderDash']),
+    renderClientes: () => e.log.push(['renderClientes']),
+    renderCalendar: () => e.log.push(['renderCalendar']),
+    openModal: () => e.log.push(['openModal']),
+    __compromisosCambiaron: () => e.log.push(['compromisosCambiaron']),
+    _mk: null,
+    document: {
+      getElementById: id => {
+        if (e.dom[id]) return e.dom[id];
+        if (id === 'firebase-dot') return { classList: { add() {} } };
+        if (id === 'sync-badge') return { classList: { contains: c => e.badge.includes(c) } };
+        if (id === 'loading-screen') return { classList: { add() {} }, style: {} };
+        if (id === 'modal-overlay') return { classList: { contains: () => true } };
+        return null;
+      },
+      querySelector: () => ({ id: 'view-hoy' }),
+    },
   };
   sandbox.window = sandbox;
   const ctx = vm.createContext(sandbox);
   vm.runInContext(CODIGO[version], ctx);
+
+  const plugin = () => {
+    if (e.modo === 'ausente') return undefined;
+    const FN = {
+      espejo(x) { e.espejos.push(x); return Promise.resolve(); },
+    };
+    if (e.modo !== 'soloEspejo') {
+      FN.escribir = (pedido) => {
+        e.pedidos.push(pedido);
+        if (e.modo === 'lanza') throw new Error('plugin roto');
+        if (e.modo === 'rechazaPromesa') return Promise.reject(new Error('puente caído'));
+        if (e.modo === 'apagado') return Promise.resolve({ ok: false, apagado: true });
+        const d = k_decidir(JSON.parse(pedido.entradaJson), JSON.parse(pedido.jsJson), OFF);
+        e.decisiones.push(d);
+        if (d.que === 'Rechazada') return Promise.resolve({ ok: false, rechazada: true, detalle: d.motivo });
+        e.comparadas++;
+        if (d.que === 'Difiere' || e.modo === 'difiere') return Promise.resolve({ ok: false, difiere: true, comparado: true, detalle: d.detalle || '' });
+        if (e.modo === 'sinSesion') return Promise.resolve({ ok: false, sinSesion: true, comparado: true });
+        const r = d.escritura;
+        const clave = r.que === 'Agrega' ? siguienteClave() : undefined;
+        e.nativas.push({ tipo: r.que === 'Agrega' ? 'push' : 'update', ruta: r.ruta, valor: clonar(r.valor) });
+        const id = 'e' + (++e.nId);
+        e.confirmaciones[id] = e.red === 'sinSenal' ? null
+          : e.red === 'rechaza' ? { ok: false, error: 'Firebase: Permission denied (-3)' }
+          : Object.assign({ ok: true, via: 'nativo' }, clave ? { clave } : {});
+        return Promise.resolve(Object.assign({ emitida: true, id, comparado: true }, clave ? { clave } : {}));
+      };
+      FN.confirmacion = ({ id }) => {
+        if (e.modo === 'confirmacionLanza') return Promise.reject(new Error('puente caído al confirmar'));
+        const f = e.confirmaciones[id];
+        if (f === null) return new Promise(() => {});
+        return Promise.resolve(f || { ok: false, error: 'desconocida' });
+      };
+    }
+    return { Plugins: { FirebaseNativePlugin: FN } };
+  };
+
   return {
     e, ctx,
-    async correr(caso, plugin) {
-      e.ahora = caso.ahora; e.log = []; e.trazas = []; e.escrituras = []; e.espejos = []; e.nPush = 0;
+    async correr(caso, modo, red) {
+      Object.assign(e, { ahora: caso.ahora, log: [], trazas: [], web: [], nativas: [], espejos: [], pedidos: [], decisiones: [],
+        comparadas: 0, confirmaciones: {}, nClave: 0, nId: 0, badge: [], red: red || 'ok', modo });
       e.dom = structuredClone(caso.dom || {});
-      ctx.DB = structuredClone(caso.db || {});
-      ctx._COMPROMISOS = {};
-      ctx.Capacitor = plugin === 'ausente' ? undefined : { Plugins: { FirebaseNativePlugin: { espejo(x) {
-        if (plugin === 'lanza') throw new Error('plugin roto');
-        e.espejos.push(x);
-        return plugin === 'rechaza' ? Promise.reject(new Error('plugin rechaza')) : Promise.resolve();
-      } } } };
+      e.arbol = aNodo({ clientes: caso.db || {}, compromisos: caso.cmp || {} }) || {};
+      ctx.DB = valDe(e.arbol.clientes) || {};
+      ctx._COMPROMISOS = valDe(e.arbol.compromisos) || {};
+      ctx.Capacitor = plugin();
       const ops = ctx.__ops;
-      let ret;
+      let p;
       switch (caso.op) {
-        case 'cobroRapido': ret = await ops.cobroRapido(caso.k); break;
-        case 'togglePago': ret = await ops.togglePago(caso.k, caso.num); break;
-        case 'registrarPago': ret = await ops.registrarPago(caso.k, caso.montoParam, caso.notaParam); break;
-        case 'crearCompromiso': ret = await ops.crearCompromiso(caso.datos); break;
-        case 'cerrarCompromiso': ret = await ops.cerrarCompromiso(caso.key, caso.estado); break;
-        case 'reabrirCompromiso': ret = await ops.reabrirCompromiso(caso.key); break;
+        case 'cobroRapido': p = ops.cobroRapido(caso.k); break;
+        case 'togglePago': p = ops.togglePago(caso.k, caso.num); break;
+        case 'registrarPago': p = ops.registrarPago(caso.k, caso.montoParam, caso.notaParam); break;
+        case 'crearCompromiso': p = ops.crearCompromiso(caso.datos); break;
+        case 'cerrarCompromiso': p = ops.cerrarCompromiso(caso.key, caso.estado); break;
+        case 'reabrirCompromiso': p = ops.reabrirCompromiso(caso.key); break;
       }
-      await new Promise(r => setImmediate(r));   // que se asienten los .catch del plugin
+      // Sin señal la función se queda esperando: se mira cómo va tras
+      // unas vueltas del bucle, como la vería el gestor.
+      let ret = '(esperando)';
+      p.then(v => { ret = v === undefined ? '(undefined)' : v; }, err => { ret = '(lanzó) ' + err; });
+      for (let i = 0; i < 6; i++) await new Promise(r => setImmediate(r));
+      const sinEscribe = e.log.filter(x => x[0] !== 'escribe');
       return {
-        conducta: JSON.stringify({ ret: ret === undefined ? '(undefined)' : ret, log: e.log, dom: e.dom }),
-        escrituras: e.escrituras.slice(), espejos: e.espejos.slice(), trazas: e.trazas.slice(),
+        ret, log: e.log.slice(), sinEscribe, dom: JSON.stringify(e.dom),
+        conducta: JSON.stringify({ ret, log: e.log, dom: e.dom }),
+        conductaSinEscribe: JSON.stringify({ ret: typeof ret === 'string' && ret.startsWith('-Nclave') ? '(clave)' : ret, log: sinEscribe, dom: e.dom }),
+        memoria: canonico({ DB: ctx.DB, COMPROMISOS: ctx._COMPROMISOS }),
+        web: e.web.slice(), nativas: e.nativas.slice(), espejos: e.espejos.slice(), pedidos: e.pedidos.slice(),
+        decisiones: e.decisiones.slice(), comparadas: e.comparadas, trazas: e.trazas.slice(),
       };
     },
     /** La entrada que Kotlin habría recibido si JS hubiera escrito (para los casos en que no escribe). */
@@ -602,7 +812,7 @@ function contexto(version) {
         return clonar({ op: caso.op, antes: null, params, ahoraMs: caso.ahora });
       }
       e.ahora = caso.ahora;
-      const db = structuredClone(caso.db || {});
+      const db = valDe(aNodo(caso.db || {})) || {};
       const params = caso.op === 'cobroRapido' ? { k: caso.k } : caso.op === 'togglePago' ? { k: caso.k, num: caso.num }
         : { k: caso.k, montoParam: caso.montoParam, notaParam: caso.notaParam,
             montoCampo: caso.dom && caso.dom['pago-monto'] ? caso.dom['pago-monto'].value : undefined,
@@ -612,15 +822,14 @@ function contexto(version) {
     },
   };
 }
-
-/** TimeZone.getOffset(ms) del proceso. */
-const OFF = ms => -new REAL_DATE(ms).getTimezoneOffset() * 60000;
-
 // ════════════════════════════════════════════════════════════════════
 // DATOS AL AZAR — con la forma y las trampas de la cartera real
 // ════════════════════════════════════════════════════════════════════
 let semilla = 20260929;
-const azar = () => { semilla = (semilla * 1103515245 + 12345) % 2147483648; return semilla / 2147483648; };
+// mulberry32: el congruencial de espejo-hoy encadena sorteos seguidos
+// (tras elegir «reabrir», la clave nunca salía inválida).
+const azar = () => { semilla = (semilla + 0x6D2B79F5) | 0; let t = Math.imul(semilla ^ (semilla >>> 15), 1 | semilla);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const uno = arr => arr[Math.floor(azar() * arr.length)];
 const entre = (a, b) => a + Math.floor(azar() * (b - a + 1));
 const barajar = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(azar() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -702,6 +911,7 @@ function casoAlAzar() {
       caso.num = uno([p - 2, p - 1, p, p + 1, p + 1, p + 2, 0, -1, 1, 2.5, String(p + 1), p + 1]);
     }
   } else if (op === 'crearCompromiso') {
+    caso.cmp = azar() < 0.5 ? {} : { '-Nviejo': { clienteKey: '-Nzz', tipo: 'nota', fecha: '2026-10-02', estado: 'pendiente', creadoEn: '2026-09-29T15:00:00.000Z' } };
     const d = {};
     const pon = (k, v) => { if (v !== undefined) d[k] = v; };
     pon('clienteKey', uno(['-Nabc123', '-Nabc123', ' -Nxyz ', '', undefined, 12345]));
@@ -713,6 +923,16 @@ function casoAlAzar() {
     caso.datos = d;
   } else {
     caso.key = uno(['-Nabc123', '-Nq9', 'a.b', 'x/y', '', undefined, 5, 'con#gato', ' espacio ']);
+    // Lo que ya había en compromisos/: a veces el mismo que se cierra, a
+    // veces ya cerrado (reabrir lo cambia) o ya pendiente (reabrir no
+    // cambia nada y Firebase no avisa).
+    caso.cmp = {};
+    if (azar() < 0.6 && typeof caso.key === 'string' && caso.key) caso.cmp[caso.key] = uno([
+      { clienteKey: '-Nabc123', tipo: 'pago', fecha: '2026-09-30', monto: 500, nota: '', estado: 'pendiente', creadoEn: '2026-09-29T15:00:00.000Z' },
+      { clienteKey: '-Nabc123', tipo: 'nota', fecha: '2026-09-30', nota: 'x', estado: 'cumplido', creadoEn: '2026-09-29T15:00:00.000Z', cerradoEn: '2026-09-30T15:00:00.000Z' },
+      { estado: 'pendiente' },
+    ]);
+    if (azar() < 0.5) caso.cmp['-Notro'] = { clienteKey: '-Nzz', tipo: 'pago', fecha: '2026-10-02', estado: 'pendiente', creadoEn: '2026-09-29T15:00:00.000Z' };
     if (op === 'cerrarCompromiso') caso.estado = uno(['cumplido', 'incumplido', 'vencido', 'pendiente', 'otro', undefined, 1, 'cumplido']);
   }
   return caso;
@@ -788,21 +1008,47 @@ const PIEZAS = {
 // ════════════════════════════════════════════════════════════════════
 // PROCESO HIJO: una zona horaria
 // ════════════════════════════════════════════════════════════════════
+const ESCENARIOS = [
+  { modo: 'kotlin', red: 'ok' },
+  { modo: 'kotlin', red: 'rechaza' },
+  { modo: 'kotlin', red: 'sinSenal' },
+  { modo: 'sinSesion', red: 'ok' },
+  { modo: 'difiere', red: 'ok' },
+  { modo: 'apagado', red: 'ok' },
+  { modo: 'lanza', red: 'ok' },
+  { modo: 'rechazaPromesa', red: 'ok' },
+  { modo: 'confirmacionLanza', red: 'ok' },
+  { modo: 'ausente', red: 'ok' },
+  { modo: 'soloEspejo', red: 'ok' },
+];
+
 async function hija() {
   const hechos = [], fallos = [];
   const comprueba = (que, ok, detalle) => (ok ? hechos : fallos).push((ok ? '  ✓ ' : '  ✗ ') + que + (!ok && detalle ? '\n      ' + detalle : ''));
-  const CON = contexto('con'), SINC = contexto('sin'), ROTO = contexto('roto');
+  const Z = `[${HIJA}]`;
+  const HEAD = contexto('head'), HOY = contexto('hoy');
 
   // ── Los casos fijos (salen también para EscriturasTest) ──
-  const fijos = [];
+  const fijos = [], decisiones = [];
   for (const caso of casosFijos()) {
-    const r = await CON.correr(caso, 'anota');
+    const r = await HOY.correr(caso, 'soloEspejo', 'ok');
     const esp = r.espejos[0];
-    const entrada = esp ? JSON.parse(esp.entradaJson) : CON.entradaSupuesta(caso);
+    const entrada = esp ? JSON.parse(esp.entradaJson) : HOY.entradaSupuesta(caso);
     const esperado = esp ? JSON.parse(esp.resultadoJson) : null;
     const port = k_calcular(clonar(entrada), OFF);
     const dif = esperado ? k_primeraDiferencia(esperado, port) : (String(port.tipo).startsWith('nada') ? null : 'JS no escribe y el port sí: ' + JSON.stringify(port));
     fijos.push({ nombre: caso.nombre, entrada, esperado, port, dif });
+    // Lo que JS le pide a escribir() y lo que Kotlin tiene que decidir:
+    // escribir si el Web SDK escribió; «rechazada» si el Web SDK lanzó.
+    const h = await HEAD.correr(caso, 'ausente', 'ok');
+    const k = await HOY.correr(caso, 'kotlin', 'ok');
+    if (k.pedidos.length) {
+      const espera = h.web.length ? 'Escribir' : 'Rechazada';
+      const js = JSON.parse(k.pedidos[0].jsJson);
+      const ent = JSON.parse(k.pedidos[0].entradaJson);
+      const d = k_decidir(ent, js, OFF);
+      decisiones.push({ nombre: caso.nombre, entrada: ent, js, espera, dio: d.que });
+    }
   }
   if (JUNIT) {
     const piezas = {
@@ -815,97 +1061,144 @@ async function hija() {
       isoRaros: PIEZAS.isoRaros.map(ms => [ms, new REAL_DATE(ms).toISOString()]),
       objeto: (() => { const pares = [['2', 'c'], ['b', 'x'], ['0', 'a'], ['10', 'd'], ['01', 'y'], ['1', 'b']]; return { pares, valores: Object.values(Object.fromEntries(pares)) }; })(),
     };
-    console.log(JSON.stringify({ zona: HIJA, fijos, piezas }));
+    console.log(JSON.stringify({ zona: HIJA, fijos, decisiones, piezas }));
     return;
   }
   const malosFijos = fijos.filter(f => f.dif);
-  comprueba(`[${HIJA}] casos fijos de EscriturasTest: ${fijos.length}, el port igual a JS en todos`, malosFijos.length === 0,
+  comprueba(`${Z} casos fijos de EscriturasTest: ${fijos.length}, el port igual a JS en todos`, malosFijos.length === 0,
     malosFijos.slice(0, 3).map(f => f.nombre + ': ' + f.dif).join(' | '));
   const nadaFijos = fijos.filter(f => !f.esperado).length;
-  comprueba(`[${HIJA}] …con ${fijos.length - nadaFijos} escrituras y ${nadaFijos} en que JS no escribe`, nadaFijos >= 8 && fijos.length - nadaFijos >= 20);
+  comprueba(`${Z} …con ${fijos.length - nadaFijos} escrituras y ${nadaFijos} en que JS no escribe`, nadaFijos >= 8 && fijos.length - nadaFijos >= 20);
+  const malasDec = decisiones.filter(d => d.dio !== d.espera);
+  comprueba(`${Z} …y decidir() da lo que toca en los ${decisiones.length} que llegan a escribir() (` +
+    decisiones.filter(d => d.espera === 'Escribir').length + ' escribir, ' + decisiones.filter(d => d.espera === 'Rechazada').length + ' rechazadas)',
+    !malasDec.length && decisiones.length >= 20, malasDec.map(d => `${d.nombre}: da ${d.dio}, toca ${d.espera}`).join(' | '));
 
-  // ── La reconstrucción SIN enganche es limpia ──
+  // ── La reconstrucción de HEAD es limpia ──
   {
-    const malos = OPS.filter(op => SIN[op].quitadas !== (op === 'crearCompromiso' ? 1 : (op === 'cobroRapido' || op === 'togglePago' || op === 'registrarPago') ? 2 : 1)
-      || SIN[op].metidas !== (op === 'crearCompromiso' ? 0 : 1) || /escrito|_espejo/.test(SIN[op].t));
-    comprueba(`[${HIJA}] sin enganche: se quitan las líneas del espejo y el objeto vuelve a la llamada, en las seis`, malos.length === 0,
-      malos.map(op => `${op}: ${SIN[op].quitadas} quitadas, ${SIN[op].metidas} metidas`).join(' | '));
+    const esperado = op => ({ fotos: /Compromiso/.test(op) ? 0 : 1, puertas: 1, metidas: op === 'crearCompromiso' ? 0 : 1 });
+    const malos = OPS.filter(op => { const x = SIN[op], y = esperado(op); return x.fotos !== y.fotos || x.puertas !== y.puertas || x.metidas !== y.metidas || /escrito|_espejo|_escribir/.test(x.t); });
+    comprueba(`${Z} HEAD reconstruido: sin foto, la puerta vuelve a ser la llamada de siempre y el objeto vuelve a ella, en las seis`,
+      !malos.length, malos.map(op => `${op}: ${JSON.stringify({ fotos: SIN[op].fotos, puertas: SIN[op].puertas, metidas: SIN[op].metidas })}`).join(' | '));
   }
 
   // ── Miles de casos al azar ──
-  const N = 10000;
-  const cuenta = { casos: 0, escriben: 0, nada: 0, porOp: {} };
+  const N = 5000;
+  const cuenta = { porOp: {}, porEscenario: {} };
   const primero = {};
   const anota = (clave, texto) => { if (!primero[clave]) primero[clave] = texto; cuenta[clave] = (cuenta[clave] || 0) + 1; };
-  const PLUGIN_ROTO = ['lanza', 'rechaza', 'ausente'];
   for (let i = 0; i < N; i++) {
     const caso = casoAlAzar();
-    cuenta.casos++;
-    const sin = await SINC.correr(caso, 'anota');
-    const con = await CON.correr(caso, 'anota');
-    const roto = await CON.correr(caso, PLUGIN_ROTO[i % 3]);
     const desc = () => JSON.stringify({ op: caso.op, k: caso.k, num: caso.num, montoParam: caso.montoParam, datos: caso.datos, key: caso.key, estado: caso.estado, ahora: caso.ahora });
-    // 1 · conducta
-    if (sin.conducta !== con.conducta) anota('conductaDistinta', desc() + '\n      sin: ' + sin.conducta.slice(0, 300) + '\n      con: ' + con.conducta.slice(0, 300));
-    if (roto.conducta !== con.conducta) anota('conductaConPluginRoto', desc() + ' plugin ' + PLUGIN_ROTO[i % 3]);
-    if (con.trazas.length) anota('trazasSinFallo', desc() + ' ' + con.trazas.join(','));
-    // 2 · espejo
-    const escribe = con.escrituras.length > 0;
-    cuenta.porOp[caso.op] = cuenta.porOp[caso.op] || { escriben: 0, nada: 0 };
-    if (escribe) {
-      cuenta.escriben++; cuenta.porOp[caso.op].escriben++;
-      if (con.escrituras.length !== 1 || con.espejos.length !== 1 || con.espejos[0].nombre !== 'escrituras') {
-        anota('espejoNoLlega', desc() + ` escrituras ${con.escrituras.length} · espejos ${con.espejos.length}`);
-        continue;
+    const head = {};
+    for (const red of ['ok', 'rechaza', 'sinSenal']) head[red] = await HEAD.correr(caso, 'ausente', red);
+    const hOk = head.ok;
+    const escribeHead = hOk.web.length > 0;
+    cuenta.porOp[caso.op] = cuenta.porOp[caso.op] || { escriben: 0, nada: 0, nativas: 0 };
+    cuenta.porOp[caso.op][escribeHead ? 'escriben' : 'nada']++;
+
+    for (const s of ESCENARIOS) {
+      const c = await HOY.correr(caso, s.modo, s.red);
+      const nombre = s.modo + '/' + s.red;
+      const ce = cuenta.porEscenario[nombre] = cuenta.porEscenario[nombre] || { nativas: 0, respaldo: 0 };
+      const nativa = c.nativas.length > 0;
+      ce[nativa ? 'nativas' : 'respaldo']++;
+      if (nativa && s.modo === 'kotlin' && s.red === 'ok') cuenta.porOp[caso.op].nativas++;
+      if (!nativa) {
+        // RESPALDO: el Web SDK recibe exactamente lo de HEAD, y todo lo demás igual.
+        const h = head[s.red];
+        if (JSON.stringify(c.web) !== JSON.stringify(h.web)) anota('respaldoWebDistinto', nombre + ' ' + desc() + '\n      HEAD: ' + JSON.stringify(h.web).slice(0, 200) + '\n      hoy : ' + JSON.stringify(c.web).slice(0, 200));
+        if (c.conducta !== h.conducta) anota('respaldoConducta', nombre + ' ' + desc() + '\n      HEAD: ' + h.conducta.slice(0, 300) + '\n      hoy : ' + c.conducta.slice(0, 300));
+        if (c.memoria !== h.memoria) anota('respaldoMemoria', nombre + ' ' + desc());
+      } else {
+        // NATIVA: el Web SDK no recibe nada; Kotlin escribió lo que HEAD habría escrito;
+        // mensajes, valores de regreso y memoria de JS como con el Web SDK.
+        const h = head[s.modo === 'confirmacionLanza' ? 'rechaza' : s.red];
+        if (c.web.length) anota('nativaYWeb', nombre + ' ' + desc());
+        if (c.nativas.length !== 1 || !hOk.web.length || canonico(c.nativas[0]) !== canonico(hOk.web[0]))
+          anota('nativaDistintaDeHead', nombre + ' ' + desc() + '\n      HEAD: ' + canonico(hOk.web[0]).slice(0, 250) + '\n      Kotlin: ' + canonico(c.nativas[0]).slice(0, 250));
+        if (c.conductaSinEscribe !== h.conductaSinEscribe) anota('nativaConducta', nombre + ' ' + desc() + '\n      HEAD: ' + h.conductaSinEscribe.slice(0, 350) + '\n      hoy : ' + c.conductaSinEscribe.slice(0, 350));
+        if (c.memoria !== h.memoria) anota('nativaMemoria', nombre + ' ' + desc() + '\n      HEAD: ' + h.memoria.slice(0, 250) + '\n      hoy : ' + c.memoria.slice(0, 250));
       }
-      const js = JSON.parse(con.espejos[0].resultadoJson);
-      const entrada = JSON.parse(con.espejos[0].entradaJson);
-      if (JSON.stringify(js) !== JSON.stringify(con.escrituras[0])) anota('espejoNoEsLoEscrito', desc() + '\n      escrito: ' + JSON.stringify(con.escrituras[0]).slice(0, 200) + '\n      espejo: ' + con.espejos[0].resultadoJson.slice(0, 200));
-      if (entrada.op !== caso.op || entrada.ahoraMs !== caso.ahora) anota('entradaMal', desc() + ' ' + con.espejos[0].entradaJson.slice(0, 200));
-      const d = k_primeraDiferencia(js, k_calcular(entrada, OFF));
-      if (d) anota('portDifiere', desc() + '\n      ' + d);
-    } else {
-      cuenta.nada++; cuenta.porOp[caso.op].nada++;
-      if (con.espejos.length) anota('espejoSinEscritura', desc());
-      const port = k_calcular(CON.entradaSupuesta(caso), OFF);
-      if (!String(port.tipo).startsWith('nada')) anota('portEscribeDeMas', desc() + '\n      port: ' + JSON.stringify(port).slice(0, 300));
+      // El espejo cuenta cada escritura UNA vez: en escribir() o después del Web SDK.
+      const vistas = c.comparadas + c.espejos.length;
+      if (vistas > 1) anota('contadaDosVeces', nombre + ' ' + desc());
+      if (s.red === 'ok' && s.modo !== 'ausente' && escribeHead && vistas !== 1) anota('noContada', nombre + ' ' + desc() + ` (comparadas ${c.comparadas}, espejo ${c.espejos.length})`);
+      if ((s.modo === 'kotlin' || s.modo === 'soloEspejo') && s.red === 'ok' && c.trazas.length) anota('trazasSinFallo', nombre + ' ' + desc() + ' ' + c.trazas.join(','));
+      // Kotlin decide lo que toca: escribir si el Web SDK escribió, «rechazada» si lanzó.
+      if (s.modo === 'kotlin' && s.red === 'ok') {
+        if (escribeHead && (c.decisiones.length !== 1 || c.decisiones[0].que !== 'Escribir'))
+          anota('portDifiere', desc() + '\n      ' + (c.decisiones[0] ? c.decisiones[0].que + ': ' + (c.decisiones[0].detalle || c.decisiones[0].motivo || '') : 'sin decisión'));
+        if (!escribeHead && c.decisiones.some(d => d.que !== 'Rechazada'))
+          anota('portEscribeDeMas', desc() + '\n      ' + c.decisiones.map(d => d.que + ' ' + (d.detalle || '')).join(' | '));
+      }
+      // El espejo del primer tramo (APK sin escribir()): lo mismo que antes.
+      if (s.modo === 'soloEspejo') {
+        if (escribeHead) {
+          if (c.espejos.length !== 1 || c.espejos[0].nombre !== 'escrituras') anota('espejoNoLlega', desc());
+          else {
+            const js = JSON.parse(c.espejos[0].resultadoJson), entrada = JSON.parse(c.espejos[0].entradaJson);
+            if (JSON.stringify(js) !== JSON.stringify(c.web[0])) anota('espejoNoEsLoEscrito', desc());
+            if (entrada.op !== caso.op || entrada.ahoraMs !== caso.ahora) anota('entradaMal', desc());
+            const d = k_primeraDiferencia(js, k_calcular(entrada, OFF));
+            if (d) anota('espejoPortDifiere', desc() + '\n      ' + d);
+          }
+        } else {
+          if (c.espejos.length) anota('espejoSinEscritura', desc());
+          const port = k_calcular(HOY.entradaSupuesta(caso), OFF);
+          if (!String(port.tipo).startsWith('nada')) anota('espejoPortEscribeDeMas', desc() + '\n      ' + JSON.stringify(port).slice(0, 300));
+        }
+      }
     }
   }
-  const zona = `[${HIJA}]`;
-  comprueba(`${zona} conducta: ${N} casos, mismas escrituras, avisos y botones con el enganche y sin él`, !cuenta.conductaDistinta,
-    `${cuenta.conductaDistinta} distintos · ${primero.conductaDistinta}`);
-  comprueba(`${zona} …y con el plugin que lanza, que rechaza o que no está`, !cuenta.conductaConPluginRoto,
-    `${cuenta.conductaConPluginRoto} distintos · ${primero.conductaConPluginRoto}`);
-  comprueba(`${zona} …y el espejo no dejó nada en la traza cuando nada falló`, !cuenta.trazasSinFallo, primero.trazasSinFallo);
-  comprueba(`${zona} espejo: una llamada por escritura, con exactamente lo escrito y el instante del caso`,
-    !cuenta.espejoNoLlega && !cuenta.espejoNoEsLoEscrito && !cuenta.entradaMal && !cuenta.espejoSinEscritura,
-    [primero.espejoNoLlega, primero.espejoNoEsLoEscrito, primero.entradaMal, primero.espejoSinEscritura].filter(Boolean).join(' | '));
-  comprueba(`${zona} port: ${cuenta.escriben} escrituras idénticas a JS según EspejoArbol`, !cuenta.portDifiere,
-    `${cuenta.portDifiere} distintas · ${primero.portDifiere}`);
-  comprueba(`${zona} port: en los ${cuenta.nada} casos en que JS no escribe, Kotlin dice «nada»`, !cuenta.portEscribeDeMas,
-    `${cuenta.portEscribeDeMas} · ${primero.portEscribeDeMas}`);
-  const flojas = Object.entries(cuenta.porOp).filter(([, v]) => v.escriben < 150 || v.nada < 40);
-  comprueba(`${zona} …y la prueba ejerce las seis operaciones por los dos caminos: ` +
-    Object.entries(cuenta.porOp).map(([op, v]) => `${op} ${v.escriben}/${v.nada}`).join(', '), flojas.length === 0 && Object.keys(cuenta.porOp).length === 6,
-    JSON.stringify(flojas));
+  const ok = k => !cuenta[k];
+  const det = (...ks) => ks.filter(k => cuenta[k]).map(k => `${k} ×${cuenta[k]}: ${primero[k]}`).join('\n      ');
+  const nEsc = ESCENARIOS.length;
+  comprueba(`${Z} respaldo: en ${N} casos × ${nEsc} escenarios, cuando Kotlin no escribe, el Web SDK recibe exactamente lo de HEAD, con los mismos mensajes, botones, valores de regreso y memoria`,
+    ok('respaldoWebDistinto') && ok('respaldoConducta') && ok('respaldoMemoria'), det('respaldoWebDistinto', 'respaldoConducta', 'respaldoMemoria'));
+  comprueba(`${Z} nativa: cuando Kotlin escribe, el Web SDK no recibe nada, lo escrito es lo de HEAD, y mensajes, valores de regreso y memoria de JS quedan como con el Web SDK (con red, servidor que rechaza y sin señal)`,
+    ok('nativaYWeb') && ok('nativaDistintaDeHead') && ok('nativaConducta') && ok('nativaMemoria'), det('nativaYWeb', 'nativaDistintaDeHead', 'nativaConducta', 'nativaMemoria'));
+  comprueba(`${Z} Kotlin decide escribir en TODAS las que el Web SDK escribió, y «rechazada» en las que el Web SDK rechaza`,
+    ok('portDifiere') && ok('portEscribeDeMas'), det('portDifiere', 'portEscribeDeMas'));
+  comprueba(`${Z} el espejo cuenta cada escritura una sola vez (en escribir() o tras el Web SDK), y nada va a la traza cuando nada falla`,
+    ok('contadaDosVeces') && ok('noContada') && ok('trazasSinFallo'), det('contadaDosVeces', 'noContada', 'trazasSinFallo'));
+  comprueba(`${Z} espejo del primer tramo (APK sin escribir()): una llamada por escritura, con lo escrito, y el port idéntico o «nada»`,
+    ok('espejoNoLlega') && ok('espejoNoEsLoEscrito') && ok('entradaMal') && ok('espejoPortDifiere') && ok('espejoSinEscritura') && ok('espejoPortEscribeDeMas'),
+    det('espejoNoLlega', 'espejoNoEsLoEscrito', 'entradaMal', 'espejoPortDifiere', 'espejoSinEscritura', 'espejoPortEscribeDeMas'));
+  const flojas = Object.entries(cuenta.porOp).filter(([, v]) => v.escriben < 100 || v.nada < 30 || v.nativas < 100);
+  comprueba(`${Z} …y la prueba ejerce las seis operaciones (escriben/no/nativas): ` +
+    Object.entries(cuenta.porOp).map(([op, v]) => `${op} ${v.escriben}/${v.nada}/${v.nativas}`).join(', '),
+    !flojas.length && Object.keys(cuenta.porOp).length === 6, JSON.stringify(flojas));
+  const esc = cuenta.porEscenario;
+  comprueba(`${Z} …y cada escenario por su camino (nativas/respaldo): ` + Object.entries(esc).map(([k, v]) => `${k} ${v.nativas}/${v.respaldo}`).join(', '),
+    esc['kotlin/ok'].nativas > 1000 && esc['kotlin/rechaza'].nativas > 1000 && esc['kotlin/sinSenal'].nativas > 1000 && esc['confirmacionLanza/ok'].nativas > 1000 &&
+    ['sinSesion/ok', 'difiere/ok', 'apagado/ok', 'lanza/ok', 'rechazaPromesa/ok', 'ausente/ok', 'soloEspejo/ok'].every(k => esc[k].nativas === 0 && esc[k].respaldo === N));
 
-  // ── Prueba negativa: un enganche que lanza SÍ cambia la conducta ──
+  // ── Pruebas negativas: cada una rompe UNA cosa y tiene que verse ──
   {
-    let vistos = 0, total = 0;
-    for (const caso of casosFijos()) {
-      const a = await CON.correr(caso, 'anota');
-      if (!a.escrituras.length) continue;
-      total++;
-      const b = await ROTO.correr(caso, 'anota');
-      if (a.conducta !== b.conducta) vistos++;
+    const variantes = [
+      ['espejoLanza', 'soloEspejo', 'ok', 'un enganche del espejo que lanza'],
+      ['sinOptimista', 'kotlin', 'ok', 'no poner el cambio en la memoria de JS'],
+      ['sinEsperar', 'kotlin', 'sinSenal', 'dar por guardado sin la confirmación de Firebase'],
+    ];
+    for (const [v, modo, red, que] of variantes) {
+      const X = contexto(v);
+      let total = 0, vistos = 0;
+      for (const caso of casosFijos()) {
+        const h = await HEAD.correr(caso, 'ausente', red);
+        const c = await HOY.correr(caso, modo, red);
+        const x = await X.correr(caso, modo, red);
+        if (!(modo === 'soloEspejo' ? c.web.length : c.nativas.length)) continue;
+        total++;
+        if (x.conducta !== c.conducta || x.memoria !== c.memoria || x.memoria !== h.memoria) vistos++;
+      }
+      comprueba(`${Z} prueba negativa: ${que} se ve en ${vistos} de ${total} escrituras`, total > 10 && vistos === total);
     }
-    comprueba(`${zona} prueba negativa: un enganche que lanza dentro del try se ve en ${vistos} de ${total} escrituras`, total > 0 && vistos === total);
   }
   // ── Prueba negativa: una fecha con ceros (12/08/2026) no pasa ──
   {
     let vistos = 0, total = 0;
     for (const f of fijos) {
-      // Solo los cobros que agregan un renglón con la fecha de hoy.
       const h0 = f.esperado && f.esperado.valor && f.esperado.valor.historialPagos;
       if (!Array.isArray(h0) || !h0.length || h0[h0.length - 1].fecha !== k_fechaLocal(f.entrada.ahoraMs, OFF)) continue;
       total++;
@@ -914,7 +1207,7 @@ async function hija() {
       const h = nat.valor.historialPagos; h[h.length - 1].fecha = conCeros(f.entrada.ahoraMs);
       if (k_primeraDiferencia(f.esperado, nat)) vistos++;
     }
-    comprueba(`${zona} prueba negativa: la fecha con ceros de Android se detecta en ${vistos} de ${total} cobros`, total > 5 && vistos === total);
+    comprueba(`${Z} prueba negativa: la fecha con ceros de Android se detecta en ${vistos} de ${total} cobros`, total > 5 && vistos === total);
   }
 
   // ── Las piezas, una por una, contra el operador real ──
@@ -923,7 +1216,7 @@ async function hija() {
     const nums = [...PIEZAS.numeros, NaN, Infinity, -Infinity, -0, 5e-324, 1.7976931348623157e308];
     for (let i = 0; i < 20000; i++) nums.push(uno([1, -1]) * Math.round(azar() * 1e7) / uno([1, 10, 100, 1000, 1e6, 1e9, 1e15, 1e-3, 1e-12]) * uno([1, 1, 1e20, 1e-20]));
     for (const n of nums) if (k_numeroJs(n) !== String(n)) malos.push(`${n}: JS ${String(n)} · port ${k_numeroJs(n)}`);
-    comprueba(`${zona} String(número): ${nums.length} números iguales`, !malos.length, malos.slice(0, 4).join(' | '));
+    comprueba(`${Z} String(número): ${nums.length} números iguales`, !malos.length, malos.slice(0, 4).join(' | '));
   }
   const alfabeto = [...'  \t　﻿ \u0085​0123456789.eE+-xXobInfinityacz,$'];
   const cadena = () => Array.from({ length: entre(0, 8) }, () => uno(alfabeto)).join('');
@@ -940,7 +1233,7 @@ async function hija() {
       if (!iguales(k_textoANumero(s), Number(s))) malos.push(`Number(${JSON.stringify(s)})`);
       if (k_recortarJs(s) !== s.trim()) malos.push(`trim(${JSON.stringify(s)})`);
     }
-    comprueba(`${zona} parseFloat, Number y trim: 30,000 cadenas raras iguales`, !malos.length, malos.slice(0, 4).join(' | '));
+    comprueba(`${Z} parseFloat, Number y trim: 30,000 cadenas raras iguales`, !malos.length, malos.slice(0, 4).join(' | '));
   }
   {
     // Operadores sobre los tipos que llegan de Firebase y de la pantalla.
@@ -964,7 +1257,7 @@ async function hija() {
     const lista = ['a', 'b', 'c', 'd', 'e'];
     for (const fin of [-7, -5, -2, -1, -0.5, 0, 0.5, 1, 2.9, 5, 9, NaN, Infinity, -Infinity])
       if (JSON.stringify(k_rebanada(lista, fin)) !== JSON.stringify(lista.slice(0, fin))) malos.push(`slice(0, ${fin})`);
-    comprueba(`${zona} <, <=, >=, ===, +, -, ||, Number y slice: ${valores.length ** 2} pares iguales a JS`, !malos.length, malos.slice(0, 5).join(' | '));
+    comprueba(`${Z} <, <=, >=, ===, +, -, ||, Number y slice: ${valores.length ** 2} pares iguales a JS`, !malos.length, malos.slice(0, 5).join(' | '));
   }
   {
     // getHist real contra k_historial, con lo que cruza el puente (JSON).
@@ -976,7 +1269,25 @@ async function hija() {
       const port = JSON.stringify(k_historial(clonar({ h: c.historialPagos }).h ?? null));
       if (js !== port) malos.push(js.slice(0, 80) + ' · ' + port.slice(0, 80));
     }
-    comprueba(`${zona} getHist: 3,000 historiales (arreglo, objeto con índices, con hueco, texto) iguales`, !malos.length, malos.slice(0, 3).join(' | '));
+    comprueba(`${Z} getHist: 3,000 historiales (arreglo, objeto con índices, con hueco, texto) iguales`, !malos.length, malos.slice(0, 3).join(' | '));
+  }
+  {
+    // _fbComoQueda (index.html) contra el val() transcrito del SDK, sobre árboles al azar.
+    const X = HOY.ctx;
+    const malos = [];
+    const hoja = () => uno([0, 1, 304, 'a', '', true, false, 2.5, null, undefined]);
+    const arbol = (p) => {
+      if (p > 3 || azar() < 0.3) return hoja();
+      if (azar() < 0.5) { const a = []; const n = entre(0, 6); for (let i = 0; i < n; i++) if (azar() < 0.8) a[i] = arbol(p + 1); return a; }
+      const o = {}; for (const k of barajar(['0', '1', '2', '5', '10', '-1', '01', 'a', 'B', '-Nx', 'fecha', 'monto']).slice(0, entre(0, 6))) o[k] = arbol(p + 1);
+      return o;
+    };
+    for (let i = 0; i < 20000; i++) {
+      const v = arbol(0);
+      const a = X._fbComoQueda(v), b = aNodo(v);
+      if (JSON.stringify(a === undefined ? null : a) !== JSON.stringify(valDe(b))) malos.push(JSON.stringify(v).slice(0, 120));
+    }
+    comprueba(`${Z} _fbComoQueda (la memoria optimista) igual a val() del SDK en 20,000 árboles (huecos, índices, orden de claves)`, !malos.length, malos.slice(0, 3).join(' | '));
   }
   {
     // Las dos fechas, contra el Date de verdad EN ESTA ZONA.
@@ -989,22 +1300,21 @@ async function hija() {
       if (k_fechaLocal(t, OFF) !== d.toLocaleDateString('es-MX')) malos.push(`${t}: JS ${d.toLocaleDateString('es-MX')} · port ${k_fechaLocal(t, OFF)}`);
       if (k_isoUtc(t) !== d.toISOString()) malos.push(`${t}: JS ${d.toISOString()} · port ${k_isoUtc(t)}`);
     }
-    comprueba(`${zona} fechas: ${ms.length} instantes, D/M/AAAA local e ISO en UTC iguales (cerca de medianoche, 2021 con verano, años raros)`,
+    comprueba(`${Z} fechas: ${ms.length} instantes, D/M/AAAA local e ISO en UTC iguales (cerca de medianoche, 2021 con verano, años raros)`,
       !malos.length, malos.slice(0, 4).join(' | '));
   }
   // ── El comparador ve una diferencia plantada ──
   {
     const js = { tipo: 'update', ruta: 'clientes/-N1', valor: { pagosRealizados: 21, historialPagos: [{ fecha: '28/9/2026', monto: 304, nota: '' }] } };
     const nat = clonar(js); nat.valor.historialPagos[0].fecha = '28/09/2026';
-    comprueba(`${zona} el comparador dice dónde: historialPagos[0].fecha`,
+    comprueba(`${Z} el comparador dice dónde: historialPagos[0].fecha`,
       k_primeraDiferencia(js, nat) === 'valor.historialPagos[0].fecha: JS «28/9/2026» · nativo «28/09/2026»', k_primeraDiferencia(js, nat));
-    comprueba(`${zona} …y «nada» contra una escritura se lee con el motivo`,
+    comprueba(`${Z} …y «nada» contra una escritura se lee con el motivo`,
       /^tipo: JS «update» · nativo «nada: ya liquidó/.test(k_primeraDiferencia(js, { tipo: 'nada: ya liquidó todos sus pagos' }) || ''));
-    comprueba(`${zona} …y 21 contra 21.0 no es diferencia`, k_primeraDiferencia({ a: 21 }, { a: 21.0 }) === null);
+    comprueba(`${Z} …y 21 contra 21.0 no es diferencia`, k_primeraDiferencia({ a: 21 }, { a: 21.0 }) === null);
   }
   console.log(JSON.stringify({ zona: HIJA, hechos, fallos }));
 }
-
 // ════════════════════════════════════════════════════════════════════
 // EscriturasTest.kt, generado con lo que devolvió el JS de producción
 // ════════════════════════════════════════════════════════════════════
@@ -1044,14 +1354,14 @@ function ktTexto(s) {
 }
 function generarTest(porZona) {
   const [mty, utc] = ZONAS.map(z => porZona[z]);
+  const nombreKt = (prefijo, i, n) => prefijo + String(i + 1).padStart(2, '0') + '_' + n.normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^A-Za-z0-9]+(.)?/g, (_, c) => c ? c.toUpperCase() : '');
   const casos = mty.fijos.map((f, i) => {
     const u = utc.fijos[i];
     if (JSON.stringify(f.entrada) !== JSON.stringify(u.entrada)) throw new Error('la entrada de «' + f.nombre + '» cambia con la zona');
-    const nombre = 'caso' + String(i + 1).padStart(2, '0') + '_' + f.nombre.normalize('NFD').replace(/[̀-ͯ]/g, '')
-      .replace(/[^A-Za-z0-9]+(.)?/g, (_, c) => c ? c.toUpperCase() : '');
     return `
     /** ${f.nombre} */
-    @Test fun ${nombre}() = revisar(
+    @Test fun ${nombreKt('caso', i, f.nombre)}() = revisar(
         ${ktTexto(f.nombre)},
         ${kt(f.entrada)},
         mty = ${kt(f.esperado)},
@@ -1059,6 +1369,30 @@ function generarTest(porZona) {
     )
 `;
   }).join('');
+  // decidir(): los pedidos que JS le hace a escribir() en los casos fijos,
+  // más dos que tienen que salir «difiere»: una ruta cambiada y un cobro
+  // a un cliente ya liquidado (Kotlin dice «nada» y JS sí escribe).
+  const dec = mty.decisiones.map((d, i) => {
+    const u = utc.decisiones[i];
+    if (!u || u.nombre !== d.nombre || JSON.stringify(u.entrada) !== JSON.stringify(d.entrada)) throw new Error('los pedidos de «' + d.nombre + '» cambian con la zona');
+    return { nombre: d.nombre, entrada: d.entrada, mty: d.js, utc: u.js, espera: d.espera };
+  });
+  const base = dec.find(d => d.espera === 'Escribir' && d.entrada.op === 'cobroRapido');
+  const liquidado = mty.fijos.find(f => f.nombre === 'cobroRapido ya liquidado');
+  if (!base || !liquidado) throw new Error('faltan los casos base de decidir()');
+  const cambiada = js => Object.assign({}, js, { ruta: js.ruta + 'X' });
+  dec.push({ nombre: base.nombre + ', con la ruta cambiada', entrada: base.entrada, mty: cambiada(base.mty), utc: cambiada(base.utc), espera: 'Difiere' });
+  dec.push({ nombre: 'cobroRapido a un liquidado que JS sí escribe', entrada: liquidado.entrada, mty: base.mty, utc: base.utc, espera: 'Difiere' });
+  const decisiones = dec.map((d, i) => `
+    /** decidir(): ${d.nombre} → ${d.espera} */
+    @Test fun ${nombreKt('decidir', i, d.nombre)}() = decide(
+        ${ktTexto(d.nombre)},
+        ${kt(d.entrada)},
+        mty = ${kt(d.mty)},
+        utc = ${kt(d.utc)},
+        espera = ${ktTexto(d.espera)},
+    )
+`).join('');
   const p = mty.piezas, pu = utc.piezas;
   return `package mx.controla.convau
 
@@ -1088,6 +1422,11 @@ import java.util.TimeZone
  * \`null\` como esperado = JS no escribe nada (y Kotlin tiene que decir
  * «nada»).
  *
+ * Las pruebas decidir…() son el permiso para escribir desde Kotlin: con
+ * lo que JS le pide a FirebaseNativePlugin.escribir(), Kotlin tiene que
+ * decidir «Escribir» cuando el Web SDK escribió, «Rechazada» cuando el
+ * Web SDK la habría rechazado, y «Difiere» si lo de JS no es lo suyo.
+ *
  * Los instantes están a salvo de la tabla de zonas del CI: casi
  * medianoche en enero de 2026 (sin horario de verano en ninguna tabla)
  * y en junio de 2021 (con horario de verano en todas).
@@ -1116,7 +1455,18 @@ class EscriturasTest {
             }
         }
     }
-${casos}
+
+    private fun decide(nombre: String, entrada: Map<String, Any?>, mty: Map<String, Any?>, utc: Map<String, Any?>, espera: String) {
+        for ((id, js) in listOf("America/Monterrey" to mty, "UTC" to utc)) {
+            val d = Escrituras.decidir(entrada, js, zona(id))
+            assertEquals("$nombre [$id]: \$d", espera, d.javaClass.simpleName)
+            if (d is Escrituras.Decision.Escribir) {
+                assertNull("$nombre [$id]", EspejoArbol.primeraDiferencia(js, d.arbol))
+                assertNull("$nombre [$id]: lo que se escribe", EspejoArbol.primeraDiferencia(js, Escrituras.aArbol(d.escritura)))
+            }
+        }
+    }
+${casos}${decisiones}
     /** String(n) de JS. */
     @Test fun numeroComoTextoDeJs() {
 ${p.numeros.map(([n, s]) => `        assertEquals(${ktTexto(s)}, Escrituras.numeroJs(${ktDoble(String(n))}))`).join('\n')}
@@ -1151,9 +1501,10 @@ ${p.isoRaros.map(([ms, iso]) => `        assertEquals(${ktTexto(iso)}, Escritura
         assertEquals(${kt(p.objeto.valores)}, Escrituras.historial(revuelto))
     }
 
-    /** El interruptor y los estados que comparte con compromisos.js. */
-    @Test fun interruptorYEstados() {
+    /** Los interruptores y los estados que comparte con compromisos.js. */
+    @Test fun interruptoresYEstados() {
         assertTrue("el espejo de escrituras está apagado", Escrituras.ACTIVO)
+        assertTrue("la escritura nativa está apagada", Escrituras.ESCRIBIR_NATIVO)
         assertEquals(listOf("pendiente", "cumplido", "incumplido", "vencido"), Escrituras.ESTADOS)
     }
 }
@@ -1176,41 +1527,70 @@ function correrHija(zona, junit) {
 function cableado() {
   const hechos = [], fallos = [];
   const comprueba = (que, ok, detalle) => (ok ? hechos : fallos).push((ok ? '  ✓ ' : '  ✗ ') + que + (!ok && detalle ? '\n      ' + detalle : ''));
-  const ESCRITURA = {
-    cobroRapido: /await update\(ref\(db,`clientes\/\$\{k\}`\),escrito\);/, togglePago: /await update\(ref\(db,`clientes\/\$\{k\}`\),escrito\);/,
-    registrarPago: /await update\(ref\(db,`clientes\/\$\{k\}`\),escrito\);/, crearCompromiso: /const nuevo = await window\.push\(R, registro\);/,
-    cerrarCompromiso: /await window\.update\(window\.ref\(window\.db, 'compromisos\/' \+ key\), escrito\);/,
-    reabrirCompromiso: /await window\.update\(window\.ref\(window\.db, 'compromisos\/' \+ key\), escrito\);/,
+  const PUERTA = {
+    cobroRapido: /await _escribirNativoOWeb\('cobroRapido',_espejo,'update',`clientes\/\$\{k\}`,escrito,\(\)=>update\(ref\(db,`clientes\/\$\{k\}`\),escrito\)\);/,
+    togglePago: /await _escribirNativoOWeb\('togglePago',_espejo,'update',`clientes\/\$\{k\}`,escrito,\(\)=>update\(ref\(db,`clientes\/\$\{k\}`\),escrito\)\);/,
+    registrarPago: /await _escribirNativoOWeb\('registrarPago',_espejo,'update',`clientes\/\$\{k\}`,escrito,\(\)=>update\(ref\(db,`clientes\/\$\{k\}`\),escrito\)\);/,
+    crearCompromiso: /const nuevo = await _escribirCmp\('crearCompromiso', datos, Date\.parse\(registro\.creadoEn\), 'push', 'compromisos', registro, \(\) => window\.push\(R, registro\)\);/,
+    cerrarCompromiso: /await _escribirCmp\('cerrarCompromiso', \{ key, estado \}, Date\.parse\(escrito\.cerradoEn\), 'update', 'compromisos\/' \+ key, escrito, \(\) => window\.update\(window\.ref\(window\.db, 'compromisos\/' \+ key\), escrito\)\);/,
+    reabrirCompromiso: /await _escribirCmp\('reabrirCompromiso', \{ key \}, Date\.now\(\), 'update', 'compromisos\/' \+ key, escrito, \(\) => window\.update\(window\.ref\(window\.db, 'compromisos\/' \+ key\), escrito\)\);/,
   };
   const malos = [];
   for (const op of OPS) {
     const l = FUN[op].split('\n');
-    const iEsc = l.findIndex(x => ESCRITURA[op].test(x));
-    const ganchos = l.map((x, i) => [x, i]).filter(([x]) => /_espejoEscritura\(|_espejoCmp\(/.test(x));
-    if (iEsc < 0) { malos.push(op + ': no encuentro la escritura'); continue; }
-    if (ganchos.length !== 1) { malos.push(op + ': ' + ganchos.length + ' enganches'); continue; }
-    const [g, iG] = ganchos[0];
-    if (iG !== iEsc + 1) malos.push(op + ': el enganche no va justo después del await de la escritura');
-    if (/await|\.then/.test(g)) malos.push(op + ': el enganche se espera');
-    if (!g.includes(`'${op}'`)) malos.push(op + ': el enganche no dice su operación');
-    if (/Pago|Rapido/.test(op)) {
+    const puertas = l.filter(x => /_escribir(NativoOWeb|Cmp)\(/.test(x));
+    if (puertas.length !== 1 || !PUERTA[op].test(puertas[0])) malos.push(op + ': la escritura no pasa (una vez) por la puerta con la llamada de siempre');
+    if (/_espejoEscritura\(|_espejoCmp\(|await update\(|await window\.(update|push)\(/.test(FUN[op])) malos.push(op + ': queda una escritura o un espejo fuera de la puerta');
+    if (!/Compromiso/.test(op)) {
+      const iP = l.findIndex(x => /_escribirNativoOWeb\(/.test(x));
       const fotos = l.map((x, i) => [x, i]).filter(([x]) => /_espejoEscFoto\(/.test(x));
-      if (fotos.length !== 1 || fotos[0][1] > iEsc || !/syncBadge\('sync'/.test(l[fotos[0][1] + 1])) malos.push(op + ': la foto de antes no va justo antes del syncBadge previo a la escritura');
+      if (fotos.length !== 1 || fotos[0][1] > iP || !/syncBadge\('sync'/.test(l[fotos[0][1] + 1])) malos.push(op + ': la foto de antes no va justo antes del syncBadge previo a la escritura');
     }
-    if (!(op === 'crearCompromiso' ? /, registro\);$/ : /, ?escrito\);$/).test(g.trim())) malos.push(op + ': el enganche no manda el mismo objeto que se escribió');
   }
-  comprueba('JS: un enganche por función, justo después del await de la escritura, sin await propio, con el objeto escrito', !malos.length, malos.join(' | '));
+  comprueba('JS: las seis escrituras pasan una vez por la puerta, con la llamada de siempre como respaldo y la foto antes del await', !malos.length, malos.join(' | '));
+  const puerta = recortar(html, 'async function _escribirNativoOWeb(op, foto, tipo, ruta, valor, web)');
+  const nativa = recortar(html, 'async function _escNativa(op, foto, tipo, ruta, valor)');
+  const local = recortar(html, 'function _escAplicarLocal(tipo, ruta, valor, clave)');
+  comprueba('JS: el optimista va al EMITIR (antes de esperar la confirmación), el éxito solo con ella, y un fallo nativo deshace y lanza',
+    puerta.indexOf('_escAplicarLocal(') > 0 && puerta.indexOf('_escAplicarLocal(') < puerta.indexOf('confirmacion(') &&
+    /if\(fin && fin\.ok\) return/.test(puerta) && puerta.indexOf('deshacer()') > puerta.indexOf('fin.ok') && /throw new Error/.test(puerta));
+  comprueba('JS: el respaldo es la llamada de siempre y solo va al espejo si Kotlin no lo comparó',
+    /const r = await web\(\);\s*if\(!nat\.comparado\) _espejoEscritura\(op, foto, tipo, ruta, valor\);/.test(puerta));
+  comprueba('JS: pedirle a Kotlin nunca lanza (todo en try) y respeta el interruptor ESCRIBIR_NATIVO',
+    (nativa.match(/try\s*\{/g) || []).length === 2 && /!ESCRIBIR_NATIVO/.test(nativa) && /catch\(err\)/.test(local));
+  comprueba('JS: la memoria optimista pasa por los MISMOS onValue de clientes y compromisos',
+    /unsubDB = onValue\(CREF, window\._escOyenteClientes = snap=>\{/.test(html) &&
+    /unsubCOMPROMISOS = onValue\(ref\(db,'compromisos'\), window\._escOyenteCompromisos = snap=>\{/.test(html) &&
+    /window\._escOyenteClientes : window\._escOyenteCompromisos/.test(local));
   const helper = recortar(html, 'function _espejoEscritura(op, foto, tipo, ruta, valor)') + recortar(html, 'function _espejoEscFoto(c, params)') + recortar(cmpJs, 'function _espejoCmp(');
-  comprueba('JS: los dos ayudantes y el de compromisos.js van enteros en try/catch', (helper.match(/try\s*\{/g) || []).length === 3 && (helper.match(/catch\s*\(/g) || []).length === 3);
-  const puerta = leer('native-plugins', 'firebase', 'java', 'mx', 'controla', 'convau', 'EspejosDesdeJs.kt');
-  const rama = puerta.slice(puerta.indexOf('"escrituras" ->'));
+  comprueba('JS: los ayudantes del espejo van enteros en try/catch', (helper.match(/try\s*\{/g) || []).length === 3 && (helper.match(/catch\s*\(/g) || []).length === 3);
+  const leerKt = (...r) => leer('native-plugins', ...r);
+  const pdj = leerKt('firebase', 'java', 'mx', 'controla', 'convau', 'EspejosDesdeJs.kt');
+  const rama = pdj.slice(pdj.indexOf('"escrituras" ->'));
   comprueba('EspejosDesdeJs: la rama "escrituras" compara con Escrituras.calcular, sin confirmar a los 3 s y con el interruptor',
-    puerta.includes('"escrituras" ->') && /confirmar = false/.test(rama.slice(0, 600)) && /Escrituras\.calcular\(Espejos\.aArbol\(entrada\)\)/.test(rama.slice(0, 600)) &&
+    pdj.includes('"escrituras" ->') && /confirmar = false/.test(rama.slice(0, 600)) && /Escrituras\.calcular\(Espejos\.aArbol\(entrada\)\)/.test(rama.slice(0, 600)) &&
     /\.activo = Escrituras\.ACTIVO/.test(rama.slice(0, 600)));
+  const plugin = leerKt('firebase', 'java', 'mx', 'controla', 'convau', 'FirebaseNativePlugin.kt');
+  const en = leerKt('firebase', 'java', 'mx', 'controla', 'convau', 'EscrituraNativa.kt');
+  const puente = leerKt('firebase', 'java', 'mx', 'controla', 'convau', 'FirebaseNativeBridge.kt');
+  comprueba('Kotlin: el plugin tiene escribir() y confirmacion(), y escribir() nunca rechaza',
+    /@PluginMethod\s+fun escribir\(call: PluginCall\)/.test(plugin) && /@PluginMethod\s+fun confirmacion\(call: PluginCall\)/.test(plugin) &&
+    !/call\.reject/.test(plugin.slice(plugin.indexOf('fun escribir('))));
+  comprueba('Kotlin: EscrituraNativa decide con Escrituras.decidir, cuenta en el espejo "escrituras" y escribe lo de Kotlin',
+    /Escrituras\.decidir\(entrada, deJs\)/.test(en) && /ESPEJO = "escrituras"/.test(en) && /Espejos\.comparar\(ESPEJO, Escrituras\.TITULO, deJs, confirmar = false\) \{ arbol \}/.test(en) &&
+    /FirebaseNativeBridge\.escribir\(tipo, ruta, valor\)/.test(en));
+  comprueba('Kotlin: el puente escribe con el SDK nativo del gestor activo (updateChildren / push().setValue con CompletionListener) y sin sesión devuelve el motivo',
+    /ref\.updateChildren\(valor, listo\)/.test(puente) && /nuevo\.setValue\(valor, listo\)/.test(puente) && /CompletionListener/.test(puente) &&
+    /currentUser/.test(puente.slice(puente.indexOf('fun escribir('))) && /Emision\("sin sesión nativa", true, null\)/.test(puente));
+  // Los nombres de lo que responde Kotlin son los que lee JS.
+  const nat = nativa + puerta;
+  comprueba('los nombres de la respuesta de Kotlin (emitida, id, clave, comparado, ok, error) son los que lee JS',
+    ['emitida', 'id', 'clave', 'comparado'].every(k => en.includes('o.put("' + k + '"') && nat.includes('r.' + k)) &&
+    /fin\.put\("ok"/.test(en) && /fin\.put\("error"/.test(en) && /fin\.ok/.test(puerta) && /fin\.error/.test(puerta));
   const estadosJs = JSON.parse(linea(cmpJs, /export const ESTADOS = \[[^\]]*\];/).replace(/^.*= /, '').replace(/;$/, '').replace(/'/g, '"'));
   comprueba('ESTADOS: los mismos en compromisos.js y en Escrituras.kt', JSON.stringify(estadosJs) === JSON.stringify(K_ESTADOS), estadosJs + ' · ' + K_ESTADOS);
-  const activo = /const val ACTIVO = true/.test(KT);
-  comprueba('Escrituras.ACTIVO = ' + activo + (activo ? ' (el espejo compara)' : ' — ¡APAGADO!'), true);
+  const activo = /const val ACTIVO = true/.test(KT), escribe = K_ESCRIBIR_NATIVO, escribeJs = /const ESCRIBIR_NATIVO = true;/.test(html);
+  comprueba(`interruptores: espejo ${activo ? 'encendido' : 'APAGADO'} · Kotlin escribe ${escribe ? 'sí' : 'NO'} · JS le pide ${escribeJs ? 'sí' : 'NO'}`, true);
   return { hechos, fallos };
 }
 
@@ -1219,7 +1599,8 @@ if (HIJA) {
 } else if (JUNIT) {
   const porZona = {};
   for (const z of ZONAS) porZona[z] = correrHija(z, true);
-  const malos = ZONAS.flatMap(z => porZona[z].fijos.filter(f => f.dif).map(f => `[${z}] ${f.nombre}: ${f.dif}`));
+  const malos = ZONAS.flatMap(z => porZona[z].fijos.filter(f => f.dif).map(f => `[${z}] ${f.nombre}: ${f.dif}`)
+    .concat(porZona[z].decisiones.filter(d => d.dio !== d.espera).map(d => `[${z}] decidir ${d.nombre}: da ${d.dio}, toca ${d.espera}`)));
   if (malos.length) { console.error('El port difiere de JS en casos fijos; no se genera la prueba:\n' + malos.join('\n')); process.exit(1); }
   process.stdout.write(generarTest(porZona));
 } else {
@@ -1242,7 +1623,7 @@ if (HIJA) {
       (ok ? '' : '\n      regenerar: node herramientas/espejo-escrituras.mjs --junit > ' + RUTA_TEST.join('/')));
   }
   console.log('');
-  console.log('  ── espejo de las escrituras (cobro y compromisos) ──');
+  console.log('  ── espejo y escritura nativa de los cobros y compromisos ──');
   for (const h of hechos) console.log(h);
   for (const f of fallos) console.log(f);
   console.log('');

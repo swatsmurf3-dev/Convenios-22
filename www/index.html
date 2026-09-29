@@ -3724,7 +3724,7 @@ onAuthStateChanged(auth, user=>{
     // verdad en v143.
     _arrancarCompromisos();
     if(unsubDB) unsubDB();
-    unsubDB = onValue(CREF, snap=>{
+    unsubDB = onValue(CREF, window._escOyenteClientes = snap=>{   // v417: _escAplicarLocal lo reusa
       DB = snap.val()||{};
       window.DB = DB; // puente hacia los módulos IA
       _guardarCacheCartera(DB);
@@ -4556,8 +4556,7 @@ window.cobroRapido=async function(k){
   syncBadge('sync','Registrando…');
   try{
     const escrito={pagosRealizados:p+1,historialPagos:hist};
-    await update(ref(db,`clientes/${k}`),escrito);
-    _espejoEscritura('cobroRapido',_espejo,'update',`clientes/${k}`,escrito);
+    await _escribirNativoOWeb('cobroRapido',_espejo,'update',`clientes/${k}`,escrito,()=>update(ref(db,`clientes/${k}`),escrito));
     syncBadge('ok',`¡${fmt(monto)} cobrado a ${c.nombre.split(' ')[0]}!`);
     renderHoy();
   }catch(e){
@@ -6476,8 +6475,7 @@ window.togglePago=async function(k,num){
   syncBadge('sync','Actualizando…');
   try{
     const escrito={pagosRealizados:np,historialPagos:nh};
-    await update(ref(db,`clientes/${k}`),escrito);
-    _espejoEscritura('togglePago',_espejo,'update',`clientes/${k}`,escrito);
+    await _escribirNativoOWeb('togglePago',_espejo,'update',`clientes/${k}`,escrito,()=>update(ref(db,`clientes/${k}`),escrito));
     syncBadge('ok','¡Guardado!');
     window.vibrarExito && window.vibrarExito();
   // Espejo de Firebase: se acaba de escribir, así que la siguiente
@@ -6506,8 +6504,7 @@ window.registrarPago=async function(k, montoParam, notaParam){
   syncBadge('sync','Registrando…');
   try{
     const escrito={pagosRealizados:p+1,historialPagos:hist};
-    await update(ref(db,`clientes/${k}`),escrito);
-    _espejoEscritura('registrarPago',_espejo,'update',`clientes/${k}`,escrito);
+    await _escribirNativoOWeb('registrarPago',_espejo,'update',`clientes/${k}`,escrito,()=>update(ref(db,`clientes/${k}`),escrito));
     syncBadge('ok',`¡Pago de $${monto.toLocaleString('es-MX')} registrado!`);
     window.vibrarExito && window.vibrarExito();
   // Espejo de Firebase: se acaba de escribir, así que la siguiente
@@ -6875,7 +6872,7 @@ window.renderHoy = renderHoy;
 window._COMPROMISOS = {};
 function _arrancarCompromisos(){
   if(unsubCOMPROMISOS) return;
-  unsubCOMPROMISOS = onValue(ref(db,'compromisos'), snap=>{
+  unsubCOMPROMISOS = onValue(ref(db,'compromisos'), window._escOyenteCompromisos = snap=>{   // v417: _escAplicarLocal lo reusa
     window._COMPROMISOS = snap.val() || {};
     // Repinta si el modal está abierto — por ejemplo si el pendiente se
     // cerró desde otro teléfono con la misma cuenta.
@@ -9565,6 +9562,158 @@ function _espejoEscritura(op, foto, tipo, ruta, valor){
   }catch(err){ window._traza && window._traza('espejo/escrituras', err); }
 }
 window._espejoEscritura = _espejoEscritura;   // compromisos.js
+
+// ═══════════════════════════════════════════════════════════════════
+// KOTLIN ESCRIBE LOS COBROS Y LOS COMPROMISOS (v417, segundo tramo)
+// ═══════════════════════════════════════════════════════════════════
+// Las seis escrituras (cobroRapido, togglePago, registrarPago y las tres
+// de compromisos.js) pasan por _escribirNativoOWeb(). Con el plugin y
+// el interruptor encendido, le da a Kotlin la MISMA entrada del espejo
+// y lo que iba a escribir; Kotlin lo calcula por su cuenta
+// (Escrituras.kt) y, SOLO si da idéntico, lo escribe con el SDK nativo
+// (EscrituraNativa.kt). En cualquier otro caso —difiere, no hay sesión
+// nativa, no hay plugin, el puente falla— se escribe con el Web SDK
+// EXACTAMENTE como antes: `web` es la misma llamada de siempre.
+//
+// COMO EL WEB SDK, EN DOS TIEMPOS. update() del Web SDK aplica el
+// cambio en su caché y dispara el onValue EN EL ACTO; su promesa termina
+// cuando el servidor confirma (sin señal, nunca). Aquí igual: Kotlin
+// contesta en cuanto la escritura queda emitida, y en ese momento
+// _escAplicarLocal() pone el cambio en DB / window._COMPROMISOS pasando
+// por el MISMO onValue (las vistas, el caché local y el generador de
+// mensajes lo ven ya); luego se espera la confirmación de Firebase, y
+// solo con ella sigue el flujo («¡cobrado!»). Si Firebase la rechaza,
+// se deshace y se lanza, que es lo que hace hoy el catch con un fallo
+// del Web SDK. Sin señal no se inventa un «guardado»: se queda
+// esperando, como hoy — pero la escritura ya está en la cola EN DISCO
+// del SDK nativo y llega sola aunque se cierre la app.
+//
+// EL PARPADEO POSIBLE, Y POR QUÉ SE ACEPTA. El Web SDK no ve la
+// escritura nativa hasta que da la vuelta por el servidor. Si en ese
+// hueco (décimas de segundo con señal) llega un onValue del servidor por
+// otra razón, trae la cartera SIN el cobro y la vista lo pierde hasta
+// que llega el eco con él. Nada se pierde (la escritura ya está en la
+// cola nativa) y se corrige solo. Volver a cobrar en ese hueco no
+// duplica: el cobro pone valores absolutos (pagosRealizados = p+1 y el
+// historial completo), no suma. Volver a CREAR el mismo compromiso sí
+// dejaría dos: es la única escritura que agrega. Sin señal el Web SDK
+// no recibe nada del servidor; solo otra escritura del propio Web SDK
+// (editar un cliente) podría repintar sin el cobro hasta que vuelva la
+// red. El caché local (_guardarCacheCartera) sí lo guarda: pasa por el
+// mismo onValue.
+const ESCRIBIR_NATIVO = true;   // en false, todo escribe con el Web SDK como antes
+
+/** nameCompare del SDK Web: el orden en que Firebase entrega las claves. */
+function _fbOrdenClaves(a, b){
+  if(a === b) return 0;
+  const entero = k => { if(/^-?(0*)\d{1,10}$/.test(k)){ const n = Number(k); if(n >= -2147483648 && n <= 2147483647) return n; } return null; };
+  const x = entero(a), y = entero(b);
+  if(x !== null) return y !== null ? (x - y === 0 ? a.length - b.length : x - y) : -1;
+  if(y !== null) return 1;
+  return a < b ? -1 : 1;
+}
+/**
+ * Lo que deja snap.val() tras guardar `v` en Firebase: null y vacíos
+ * desaparecen, las claves salen en el orden de Firebase, y un nodo con
+ * claves 0,1,2… vuelve como arreglo (con huecos) si su clave mayor es
+ * menor que el doble de sus hijos — la regla de val() del SDK Web.
+ */
+function _fbComoQueda(v){
+  if(v === null || v === undefined) return undefined;
+  if(typeof v !== 'object') return v;
+  const hijos = [];
+  for(const k of Object.keys(v)){ const x = _fbComoQueda(v[k]); if(x !== undefined) hijos.push([k, x]); }
+  if(!hijos.length) return undefined;
+  hijos.sort((a, b) => _fbOrdenClaves(a[0], b[0]));
+  let mayor = 0, enteros = true;
+  for(const [k] of hijos){ if(enteros && /^(0|[1-9]\d*)$/.test(k)) mayor = Math.max(mayor, Number(k)); else enteros = false; }
+  if(enteros && mayor < 2 * hijos.length){ const a = []; for(const [k, x] of hijos) a[k] = x; return a; }
+  const o = {}; for(const [k, x] of hijos) o[k] = x; return o;
+}
+/**
+ * Pone en la memoria de JS una escritura que hizo Kotlin, como el caché
+ * local del Web SDK: la raíz (clientes o compromisos) con el cambio,
+ * normalizada como la daría val(), y entregada por el MISMO onValue
+ * (window._escOyenteClientes / _escOyenteCompromisos), que repinta y
+ * guarda el caché. Si no cambia nada, no se avisa (Firebase tampoco).
+ * Devuelve cómo deshacerlo; deshacer no pisa una cartera que ya llegó
+ * del servidor después.
+ */
+function _escAplicarLocal(tipo, ruta, valor, clave){
+  try{
+    const seg = String(ruta).split('/').filter(Boolean);
+    if(tipo === 'push'){ if(clave == null) return null; seg.push(String(clave)); }
+    const esCli = seg[0] === 'clientes';
+    if(!esCli && seg[0] !== 'compromisos') return null;
+    const antes = esCli ? DB : (window._COMPROMISOS || {});
+    // Como updateChild del SDK: escribir solo vacíos bajo una hoja (un
+    // número, un texto) la deja como estaba; algo no vacío la reemplaza.
+    const vacio = tipo === 'push' ? _fbComoQueda(valor) === undefined
+      : Object.keys(valor).every(k => _fbComoQueda(valor[k]) === undefined);
+    const poner = (nodo, i) => {
+      if(i === seg.length && tipo === 'push') return valor;
+      const hoja = nodo !== null && nodo !== undefined && typeof nodo !== 'object';
+      if(hoja && vacio) return nodo;
+      const base = (!hoja && nodo) ? Object.assign({}, nodo) : {};
+      if(i === seg.length){ for(const k of Object.keys(valor)) base[k] = valor[k]; return base; }
+      base[seg[i]] = poner(base[seg[i]], i + 1);
+      return base;
+    };
+    const nuevo = _fbComoQueda(poner(antes, 1));
+    const comoTexto = v => JSON.stringify(v === undefined ? null : v);
+    if(comoTexto(nuevo) === comoTexto(_fbComoQueda(antes))) return () => {};
+    const oyente = esCli ? window._escOyenteClientes : window._escOyenteCompromisos;
+    const entregar = v => {
+      if(typeof oyente === 'function') oyente({ val: () => (v === undefined ? null : v) });
+      else if(esCli){ DB = v || {}; window.DB = DB; }
+      else window._COMPROMISOS = v || {};
+    };
+    entregar(nuevo);
+    const puesto = esCli ? DB : window._COMPROMISOS;
+    return () => {
+      try{ if((esCli ? DB : window._COMPROMISOS) === puesto) entregar(antes); }
+      catch(err){ window._traza && window._traza('escrituras/deshacer', err); }
+    };
+  }catch(err){ window._traza && window._traza('escrituras/local', err); return null; }
+}
+/** Pide a Kotlin que escriba. Nunca lanza: lo que no sea {emitida} es «escribe tú con el Web SDK». */
+async function _escNativa(op, foto, tipo, ruta, valor){
+  let FN, pedido;
+  try{
+    if(!ESCRIBIR_NATIVO || !foto) return { emitida: false };
+    FN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.FirebaseNativePlugin;
+    if(!FN || typeof FN.escribir !== 'function' || typeof FN.confirmacion !== 'function') return { emitida: false };
+    pedido = { entradaJson: JSON.stringify({ op, antes: foto.antes, params: foto.params, ahoraMs: foto.ahoraMs }),
+               jsJson: JSON.stringify({ tipo, ruta, valor }) };
+  }catch(err){ window._traza && window._traza('escrituras/nativa', err); return { emitida: false }; }
+  try{
+    const r = await FN.escribir(pedido);
+    if(r && r.emitida && r.id != null) return { emitida: true, id: r.id, clave: r.clave, FN };
+    return { emitida: false, comparado: !!(r && r.comparado) };
+  }catch(err){ window._traza && window._traza('escrituras/nativa', err); return { emitida: false }; }
+}
+/**
+ * La puerta de las seis escrituras. `web` es la escritura de siempre
+ * con el Web SDK (update(...) o push(...)). Devuelve lo mismo que ella:
+ * nada en un update, {key} en un push.
+ */
+async function _escribirNativoOWeb(op, foto, tipo, ruta, valor, web){
+  const nat = await _escNativa(op, foto, tipo, ruta, valor);
+  if(nat.emitida){
+    const deshacer = _escAplicarLocal(tipo, ruta, valor, nat.clave);
+    let fin;
+    try{ fin = await nat.FN.confirmacion({ id: nat.id }); }
+    catch(err){ fin = { ok: false, error: 'sin confirmación del puente: ' + ((err && err.message) || err) }; }
+    if(fin && fin.ok) return tipo === 'push' ? { key: nat.clave } : undefined;
+    if(deshacer) deshacer();
+    throw new Error((fin && fin.error) || 'la escritura nativa no se confirmó');
+  }
+  const r = await web();
+  if(!nat.comparado) _espejoEscritura(op, foto, tipo, ruta, valor);
+  return r;
+}
+window._escribirNativoOWeb = _escribirNativoOWeb;   // compromisos.js
+// ═══ fin de KOTLIN ESCRIBE (v417) ═══
 
 const _FB_BITACORA_KEY = 'convau_espejo_bitacora_v1';
 
