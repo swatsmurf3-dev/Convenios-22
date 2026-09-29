@@ -176,7 +176,9 @@ function comprobar(kt, www, yml) {
     /super\.onCreate\(savedInstanceState\);\\n"[\s\S]{0,600}ArranqueNativo\.INSTANCE\.alCrearMain\(this\)[\s\S]{0,900}hayCrashPendiente/.test(yml));
   ok('respaldo automático: un crash sin WebView deja el siguiente arranque con WebView, hasta otro APK',
     /crash && p\.getBoolean\(K_ULTIMO_SIN_JS, false\)/.test(arr) && /lastUpdateTime/.test(arr) && /respaldo -> "respaldo automático: "/.test(arr));
-  ok('sin la pieza de sesión el WebView no se apaga', /sesion == null -> "falta la pieza de sesión nativa/.test(arr));
+  ok('Ajustes → Permisos dice si la app arrancó sin WebView y, si no, por qué',
+    /ArranqueNativo\.lineaDiagnostico\(\)/.test(de('DiagnosticoNativo.kt')));
+  ok('sin la pieza de sesión el WebView no se apaga',/sesion == null -> "falta la pieza de sesión nativa/.test(arr));
   ok('el primer arranque (datos del teléfono o memoria sin copiar) y un gestor sin sesión nativa guardada van con WebView: nadie pierde su firma ni escribe la contraseña en la calle',
     /!PrefsNativas\.migrado\(ctx\) -> /.test(arr) && /!MemoriaIA\.migrado\(ctx\) -> /.test(arr) && /sinSesionNativa\(ctx\) -> /.test(arr) &&
     /FirebaseNativeBridge\.tieneSesion\(ctx, g\)/.test(arr));

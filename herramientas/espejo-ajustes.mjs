@@ -503,8 +503,10 @@ function cargarAjustes(g, fuenteHtml, fuenteGrupos, agrupar) {
     ['_AJ_VARIABLES', '_AJ_PLANTILLAS'].map(n => recortar(fuenteHtml, 'const ' + n + ' = [', '[') + ';').join('\n');
   const memoria = recortar(MENSAJES_JS, 'function diagnosticoHistorialIA(){') + '\n' +
     recortar(MENSAJES_JS, 'window.renderDiagnosticoHistorialIA = function(){') + ';';
-  const contactos = (MENSAJES_JS.match(/const CONTACTO_IA_PREFIJO\s*=\s*'[^']*';/) || [])[0];
-  if (!contactos) throw new Error('ia-mensajes.js ya no define CONTACTO_IA_PREFIJO');
+  // v419: CONTACTO_IA_PREFIJO se mudó a ia-salida.js (ia-mensajes.js lo importa).
+  const contactos = (MENSAJES_JS.match(/const CONTACTO_IA_PREFIJO\s*=\s*'[^']*';/) ||
+    leer('www/ia-salida.js').match(/const CONTACTO_IA_PREFIJO\s*=\s*'[^']*';/) || [])[0];
+  if (!contactos) throw new Error('ni ia-mensajes.js ni ia-salida.js definen CONTACTO_IA_PREFIJO');
   g.proponerGrupos = agrupar.proponerGrupos; g.planDeAgrupar = agrupar.planDeAgrupar; g.planDeDesagrupar = agrupar.planDeDesagrupar;
   g.__MAXD = HISTORIAL_IA_MAX_DIAS;
   vm.runInContext(`

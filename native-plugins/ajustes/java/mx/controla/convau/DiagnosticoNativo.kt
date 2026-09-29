@@ -213,7 +213,9 @@ object DiagnosticoNativo {
             puente = js("puente") ?: faltaDeJs("Puente de JS (Capacitor)"),
             firebase = js("firebase") ?: firebaseNativo(),
             avisos = js("avisos") ?: avisosNativos(),
-            login = js("login") ?: faltaDeJs("Arranque del login"),
+            // v419: primero si la app arrancó sin WebView y, si no, por qué.
+            login = "Arranque de la app: " + ArranqueNativo.lineaDiagnostico() + "\n\n" +
+                (js("login") ?: faltaDeJs("Arranque del login")),
             traza = traza(),
         )
     }

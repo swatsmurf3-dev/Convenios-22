@@ -2343,6 +2343,19 @@ jobs:
         run: |
           node herramientas/espejo-mensaje.mjs
 
+      # Paso propio (v419): la app arranca sin WebView (ArranqueNativo).
+      # sin-webview revisa que todo lo que JS hacía al oír un evento tenga
+      # dueño nativo, que las compuertas se abran sin JS, el enganche de
+      # MainActivity y el candado de index.html (con pruebas negativas).
+      # Los dos espejos comprueban contra el JS real lo que Kotlin arma
+      # solo sin WebView: la lista «Ruta de hoy» y la lectura de la foto del
+      # alta. Sus JUnit (RutaBancoTest, EscaneoAltaTest) corren con las demás.
+      - name: Validar la app sin WebView (sin-webview)
+        run: |
+          node herramientas/sin-webview.mjs
+          node herramientas/espejo-ruta-banco.mjs
+          node herramientas/espejo-escaneo-alta.mjs
+
       - name: Compilar
         run: |
           chmod +x android/gradlew

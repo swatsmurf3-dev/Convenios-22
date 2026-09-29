@@ -2,7 +2,7 @@
 
 > Para ubicarse rápido en el código. Complementa a `CLAUDE.md` (las
 > reglas); esto dice **dónde está cada cosa y cómo se conecta**.
-> Levantado sobre la v414 y actualizado en la v418. Los números de línea son aproximados: busca
+> Levantado sobre la v414 y actualizado en la v419. Los números de línea son aproximados: busca
 > por el nombre de la función.
 
 ---
@@ -20,6 +20,11 @@
   por gestor)                        Gemini con la key, y manda avisos por WhatsApp
 ```
 
+- **Desde la v419 la app arranca SIN WebView** (`ArranqueNativo`, §2): Kotlin
+  pinta Y decide, lee y escribe Firebase con el SDK nativo, y el servidor arma
+  los mensajes. El diagrama de arriba sigue valiendo para cuando el WebView
+  carga (primer arranque de la v419, gestor sin sesión nativa, respaldo tras
+  un crash o `SIN_WEBVIEW` en false): ahí JS queda de testigo.
 - El APK lleva `www/` dentro (`webDir: "www"`, sin `server.url`). **Desplegar
   Netlify no actualiza el teléfono**: solo la web y las funciones.
 - Firebase también tiene una segunda conexión **nativa** en paralelo
@@ -40,6 +45,19 @@
 
 Cambiar de gestor recarga el WebView, pero **primero cierra toda pantalla
 nativa** (`_cerrarTodoLoNativo`): el proceso Android sigue vivo.
+
+### Sin WebView (v419) — `native-plugins/shell/ArranqueNativo.kt`
+
+| Paso | Dónde | Qué pasa |
+|---|---|---|
+| 1 | `MainActivity.onCreate` (lo engancha `build-apk.yml`) | Tras `super.onCreate` (plugins ya cargados), `ArranqueNativo.alCrearMain` decide el modo |
+| 2 | `alCrearMain` | Con WebView si: `SIN_WEBVIEW` en false, respaldo por crash (hasta otro APK), crash por reportar, sin pieza de sesión, PrefsNativas o MemoriaIA sin copiar (primer arranque), o gestor sin sesión nativa guardada. Si no: página en blanco + `window.ConvauArranque` (candado) |
+| 3 | intro | `IntroSheet` sobre MainActivity; tope de 9 s |
+| 4 | sesión | `LoginNativo.alArrancar`: sesión nativa guardada → entra; si no, la hoja de login |
+| 5 | Hoy | `ArranqueNativo.entrar` → `HoyDirecto.intentar` en cuanto hay cartera nativa (mientras, «Cargando tu cartera…») |
+| — | atajos del ícono | `alNuevoIntent` / `aplicarAtajo` (hoy, nuevo, clientes) |
+| — | salir | MainActivity al frente sin pantallas y con sesión → se cierra la app |
+| — | pantalla restaurada sin MainActivity | `relanzarSiRestauradaSinApp`: se relanza la app |
 
 ---
 
@@ -116,6 +134,8 @@ los puentes `window._gem*`. No pueden importar de `index.html`.
 | `ia-mensajes.js` | Generador de cobranza. `BUILD_IA`, `SITIO_FUNCIONES` (cobros2), pide el prompt al servidor y cae al del teléfono |
 | `ia-negociacion.js` · `ia-directos.js` · `ia-legal.js` | Generadores de negociación, mensajes directos (con escaneo PAX/SRCyC/WhatsApp) y respuesta legal |
 | `ia-shared.js` · `ia-campos.js` · `ia-imagen.js` | Segunda vuelta común; almacén de lo tecleado (sobrevive re-render); compresión de foto antes de la red |
+| `ia-entrada.js` · `ia-salida.js` · `ia-memoria.js` | Módulos puros que usan teléfono y servidor: la entrada desde los datos crudos (v418) y lo que se escribe en la memoria y el diagnóstico (v419); la memoria en `MemoriaIA` |
+| `prefs-nativas.js` | (v419) copia a `PrefsNativas` las claves de localStorage que Kotlin lee, sin tocar index.html. Primer `<script>` después del candado |
 | `centro-envio.js` | Envío en serie a la cartera del día (avance en localStorage) |
 | `compromisos.js` | Promesas y notas con fecha; llama a `aviso-ahora` al guardar algo de hoy |
 | `fotos-cliente.js` | Fotos de persona/domicilio (30–90 KB) |
@@ -174,9 +194,27 @@ los `.kt` y `res/` de `native-plugins/*/`.
 | `campana/` · `panel/` | `Campana` (+ hojas en **Compose**) | `setPendientes`, `abrirPanel`, `abrirPendientesCliente` | `campanaTocada`, `panelAccion` (los escucha `compromisos.js`) |
 | `firebase/` | `FirebaseNativePlugin` (+ `Espejos`, `EspejosDesdeJs`, `EscrituraNativa`) | `activarGestor`, `iniciarSesion`, `diagnostico`, `huellas`, `espejo`, `escribir`, `confirmacion` | — |
 | `avisos/` | `AvisosPlugin` (+ `AvisosNativos`, `AvisosCompromisos`, `AvisoAlarma`, `AvisosReinicio`) | `configurar`, `estado` | `avisosTomados` |
-| `memoria/` | `MemoriaIAPlugin` (+ `MemoriaIA`, SharedPreferences) | la memoria de los mensajes | — |
-| `nucleo/` | (sin plugin) `Cartera.kt`, `HoyContrato.kt`, `CarteraContrato.kt`, `FichaContrato.kt`, `FichaTurnos.kt`, `Escrituras.kt`, `AvisosContrato.kt`, `Voronoi.kt`, `EspejoArbol.kt` | cálculo puro con **pruebas JUnit** en `nucleo/test/` | — |
+| `memoria/` | `MemoriaIAPlugin` (+ `MemoriaIA`, SharedPreferences) | la memoria de los mensajes | `memoriaCambio` (v419) |
+| `prefs/` | `PrefsNativasPlugin` (+ `PrefsNativas`) | (v419) `leerTodo`, `escribir` | `prefsCambio` |
+| `nucleo/` | (sin plugin) `Cartera.kt`, `HoyContrato.kt`, `CarteraContrato.kt`, `FichaContrato.kt`, `FichaTurnos.kt`, `Escrituras.kt`, `AvisosContrato.kt`, `Voronoi.kt`, `EspejoArbol.kt`; v419: `RutaBanco`, `LoginReglas`, `FormularioCliente`, `UbicacionReglas`, `EscaneoAlta`, `MensajeHoja`, `MensajeCrudo`, `JsonJs`, `AgruparZonas`, `CentroEnvio`, `AjustesContrato`, `JsonPuro` | cálculo puro con **pruebas JUnit** en `nucleo/test/` | — |
 | `tema/` | colores y tipografía Material 3 (`values`, `values-night`) | — | — |
+
+### Las piezas de la v419 (quién hace qué sin JS)
+
+| Pieza | Archivos | Interruptor |
+|---|---|---|
+| Arranque sin WebView | `shell/ArranqueNativo.kt` (+ enganche en MainActivity y candado en index.html) | `SIN_WEBVIEW` |
+| Login | `login/LoginNativo.kt`, `nucleo/LoginReglas.kt`; eventos nuevos `sesionNativa`, `sesionCerrada`, `gestorCambiado` | `LoginNativo.PURO` |
+| Formularios | `nativesheet/FormularioNativo.kt`, `MapaSelectorSheet.kt` (osmdroid), `UbicacionNativa.kt`, `EscaneoAltaNativo.kt`; `nucleo/FormularioCliente.kt`, `UbicacionReglas.kt`, `EscaneoAlta.kt` | `FormularioNativo.ACTIVO`, `EscaneoAltaNativo.ACTIVO` |
+| Ajustes y Centro de envío | `ajustes/AjustesNativos.kt`, `CentroEnvioNativo.kt`, `DiagnosticoNativo.kt`; `nucleo/AjustesContrato.kt`, `CentroEnvio.kt`, `AgruparZonas.kt` | `AjustesNativos.ACTIVO`, `CentroEnvioNativo.ACTIVO` |
+| Hoja Mensaje | `mensaje/MensajeNativo.kt`, `WwwDelApk.kt`; `nucleo/MensajeHoja.kt`, `MensajeCrudo.kt`; servidor `www/ia-salida.js` | `MensajeNativo.DESDE_KOTLIN` |
+| Ficha: «Pendientes», editar, WhatsApp | `AccionesFicha.kt` → `PendientesDirectos`, `FormularioNativo`, `MensajeNativo` | `PENDIENTES_NATIVOS`, `FormularioNativo.ACTIVO`, `MensajeNativo.DESDE_KOTLIN` |
+| Ruta del banco | `nucleo/RutaBanco.kt` (con JS se compara, sin JS se pinta) | — |
+
+Enganches entre piezas (se llenan al cargar cada plugin): `ArranqueNativo.sesion`
+(LoginSheetPlugin), `ArranqueNativo.abrirNuevoCliente` (NativeSheetPlugin),
+`AjustesNativos.cambiarMiContrasena` / `correoDeLaSesion` / `cambiarDeGestor`
+(LoginSheetPlugin) y `AjustesNativos.abrirMensajeLibre` (MensajeSheetPlugin).
 
 ### La migración nativa (ver `MIGRACION.md`)
 
@@ -215,7 +253,7 @@ los `.kt` y `res/` de `native-plugins/*/`.
 
 | Qué | Dónde | Lo vigila |
 |---|---|---|
-| Un gestor | `index.html` `GESTORES` · `FirebaseNativeBridge.kt` `CONFIGS` · `LoginSheet.kt` (3 tablas) · `netlify/lib/callmebot.mjs` · `firebase-lectura.mjs` · `texto-aviso.mjs` + variables de Netlify | `gestores-de-acuerdo.mjs` (CI) |
+| Un gestor | `index.html` `GESTORES` · `FirebaseNativeBridge.kt` `CONFIGS` (**en el orden de GESTORES**: decide el desempate nativo) · `LoginSheet.kt` (3 tablas) · `AjustesContrato.NOMBRE_GESTOR` · `netlify/lib/callmebot.mjs` · `firebase-lectura.mjs` · `texto-aviso.mjs` + variables de Netlify | `gestores-de-acuerdo.mjs` (CI) |
 | Contrato de Hoy | `_hoyContratoNativo` (JS) · `HoyContrato.kt` | `espejo-hoy.mjs`, `HoyContratoTest.kt` |
 | Cálculos de Cartera | JS · `nucleo/Cartera.kt` | `espejo-cartera.mjs`, `CarteraTest.kt` |
 | Contrato de Cartera | `_kpisCarteraAJson`, `_grupo*AJson`, `_mapa*` (JS) · `CarteraContrato.kt` | `espejo-cartera-contrato.mjs`, `CarteraContratoTest.kt` |
@@ -228,6 +266,14 @@ los `.kt` y `res/` de `native-plugins/*/`.
 | Ficha: fotos, pendientes, botones y menú | `_fichaPendientes`, `_fotoFicha`, `accionCliente`, `_abrirMenuCliente` · `FichaCompleta.kt`, `AccionesFicha.kt` | `espejo-ficha-acciones.mjs`, `FichaAccionesTest.kt` |
 | Navegación de Hoy y filtros de Cartera | `_hoyContratoNativo` con día/búsqueda · `_listaFiltradaCartera` · `HoyContrato.armarEn`, `CarteraContrato` | `espejo-hoy.mjs`, `espejo-cartera-contrato.mjs` |
 | Cobro rápido | `cobroRapido` · `CobroRapido.kt` | `espejo-cobro-rapido.mjs`, `CobroRapidoTest.kt` |
+| Ruta del banco | `_rutaListaAJson` · `RutaBanco.kt` | `espejo-ruta-banco.mjs` (CI), `RutaBancoTest.kt` |
+| Login (sondeo, desempate, fijar gestor, textos) | `_entrarSinSelector`, `_fijarGestor`, `recuperarContrasena`, `_ajPasswordCambiar` · `LoginReglas.kt` | `espejo-login.mjs`, `LoginReglasTest.kt`, `sondeo-de-gestor.mjs` |
+| Alta y edición de cliente | `guardarCliente` 🔒, `guardarEdicion`, duplicados, resumen, fotos · `FormularioCliente.kt`, `UbicacionReglas.kt` | `espejo-formularios.mjs`, `FormularioClienteTest.kt` |
+| Lectura de la foto del alta | `_analizarImagenAlta` · `EscaneoAlta.kt` (el prompt, uno solo, en `ia-nucleo-escaneo.js`) | `espejo-escaneo-alta.mjs` (CI), `EscaneoAltaTest.kt` |
+| Hoja Mensaje (esquema, reglas, validación, plantillas, crudo) | sección «MENSAJE NATIVA» y generadores · `MensajeHoja.kt`, `MensajeCrudo.kt` | `espejo-mensaje.mjs` (CI), `MensajeHojaTest.kt`, `memoria-escrita.mjs` (CI) |
+| Ajustes, Centro de envío y agrupar zonas | «AJUSTES NATIVA», `centro-envio.js`, `agrupar-zonas.js` · `AjustesContrato.kt`, `CentroEnvio.kt`, `AgruparZonas.kt` | `espejo-ajustes.mjs`, sus tres `*Test.kt` |
+| Claves de localStorage que lee Kotlin | `www/prefs-nativas.js` · `PrefsNativas.EXACTAS/PREFIJOS` | — (cambiarlas juntas) |
+| Qué oyentes de JS tienen dueño nativo | `addListener` de `www/` · la tabla de `sin-webview.mjs` | `sin-webview.mjs` (CI) |
 | Formato de dinero | `fmt()` · `CarteraFormato.kt` | — |
 | Módulos que usa `armar-prompt` | imports · `included_files` de `netlify.toml` | nadie: se revisa a mano |
 | Versión | `BUILD_IA` (`ia-mensajes.js`) · `CACHE` (`sw.js`) | — |
@@ -258,6 +304,12 @@ los `.kt` y `res/` de `native-plugins/*/`.
 | `ACTIVO` de cada espejo | `EspejoCartera.kt`, `EspejoFicha.kt`, `Escrituras.kt`, `AvisosContrato.kt` | `true` |
 | `ACTIVO` | `EspejoHoy.kt` | `true` |
 | `CERRAR_AL_VENCER` | `ShellNav.kt` | `false` |
+| `SIN_WEBVIEW` | `ArranqueNativo.kt` | `true` (con el WebView apagado, apagar el interruptor de otra pieza exige apagar este) |
+| `PURO` | `LoginNativo.kt` | `true` |
+| `ACTIVO` | `FormularioNativo.kt`, `EscaneoAltaNativo.kt` | `true` |
+| `ACTIVO` | `AjustesNativos.kt`, `CentroEnvioNativo.kt` | `true` |
+| `DESDE_KOTLIN` | `MensajeNativo.kt` | `true` |
+| `PENDIENTES_NATIVOS` | `AccionesFicha.kt` | `true` |
 
 ---
 
@@ -281,12 +333,15 @@ minutos con la caché de Gradle llena.
   `barrido-de-chips`, `coherencia-chips`, `presupuesto-del-mensaje`, `dialogo`,
   `identidad-varia`, `memoria-entre-clientes`, `cifra-del-mensaje`), `espejo-agrupar-zonas`,
   `claves-de-campo`, `espejo-tono-cortes`, `armar-final` (con
-  `--sin-historia`), `entrada-cruda` (v418), y las pruebas JUnit.
+  `--sin-historia`), `entrada-cruda` (v418), `memoria-escrita` y
+  `espejo-mensaje` (v419), `sin-webview`, `espejo-ruta-banco` y
+  `espejo-escaneo-alta` (v419), y las pruebas JUnit.
 - **Fuera del CI**: los espejos (`espejo-hoy`, `espejo-cartera`,
   `espejo-cartera-contrato`, `espejo-ficha`, `espejo-escrituras`,
   `espejo-avisos`, `espejo-voronoi`, `espejo-cierre-diferido`, y de la v418
   `espejo-ficha-acciones`, `espejo-pendientes`, `espejo-cobro-rapido`,
-  `neg-libre-servidor`, `memoria-nativa`),
+  `neg-libre-servidor`, `memoria-nativa`; de la v419 `espejo-login`,
+  `espejo-formularios`, `espejo-ajustes`),
   `final-en-el-telefono` (compara contra la última versión de `www/` sin
   `MENSAJE_FINAL_SERVIDOR`: tras fusionar ramas en paralelo esa referencia
   ya no es justa), `ficha-fechas`,
