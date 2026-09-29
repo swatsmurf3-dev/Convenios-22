@@ -459,6 +459,16 @@ object ShellNav {
      * cerrar.
      */
     fun destinoRepintadoEnSitio() {
+        // v420: el viaje terminó aquí (la pantalla ya vivía y se repintó).
+        // Sin esto el reloj se lo cobraba a la siguiente pantalla que se
+        // abriera: «ajustes: llegó AjustesPanelSheet en 2359 ms» era un
+        // panel abierto después, no un viaje lento.
+        val t0 = toqueMenuMs
+        if (t0 > 0L) {
+            toqueMenuMs = 0L
+            val ms = android.os.SystemClock.uptimeMillis() - t0
+            if (ms < 15000L) Traza.anota("ShellNav.viaje", toqueMenuTab + ": repintada en sitio en " + ms + " ms")
+        }
         if (refPorCerrar?.get() == null) return
         cerrarPendiente("el destino ya estaba abierto y se repintó")
     }
@@ -1191,6 +1201,14 @@ object ShellNav {
         else -> R.id.shTabHoy
     }
 
+    /** El rótulo de la pestaña, como en res/menu/sh_nav.xml. */
+    private fun nombreDeTab(tab: String): String = when (tab) {
+        TAB_CARTERA -> "Cartera"
+        TAB_MENSAJES -> "Mensajes"
+        TAB_AJUSTES -> "Ajustes"
+        else -> "Hoy"
+    }
+
     private fun tabDeId(id: Int): String = when (id) {
         R.id.shTabCartera -> TAB_CARTERA
         R.id.shTabMensajes -> TAB_MENSAJES
@@ -1304,7 +1322,12 @@ object ShellNav {
             despertarWebView()
             toqueMenuMs = android.os.SystemClock.uptimeMillis()
             toqueMenuTab = destino
-            ShellPlugin.emitirNavegar(destino)
+            // v420 · SIN WEBVIEW NADIE OYE «navegar». En la v419 el aviso
+            // salía igual y cada toque de la barra enseñaba «No se pudo
+            // cambiar de pantalla… Ciérrala y vuelve a abrirla» aunque la
+            // pantalla sí abría (la abre el atajo de abajo).
+            val sinJs = ArranqueNativo.sinJs()
+            if (!sinJs) ShellPlugin.emitirNavegar(destino)
             // NO `activity.finish()`. Ver el bloque CERRAR LA QUE SALE,
             // arriba: cerrarla aquí es lo que dejaba asomar el HTML.
             if (cerrarAlNavegar) cerrarCuandoLlegueLaSiguiente(activity, tabPropia)
@@ -1312,12 +1335,25 @@ object ShellNav {
             // ya estaba vivo y se repinta en sitio, esa salida cierra la
             // pendiente, y tiene que haber una pendiente que cerrar.
             val atajo = abrirSinEsperar[destino]
+            var abrio = false
             if (atajo != null) {
                 try {
-                    atajo(activity)
+                    abrio = atajo(activity)
                 } catch (err: Throwable) {
                     Traza.anota("ShellNav.abrirSinEsperar", err)
                 }
+            }
+            // Sin WebView el atajo es el único camino: si no abrió, la que
+            // sale se queda (sin cierre pendiente), la barra no se mueve y
+            // se dice. El motivo lo anota cada pantalla en la traza.
+            if (sinJs && !abrio) {
+                if (yaSeVa(activity)) olvidarCierre()
+                tabActual = tabPropia
+                toqueMenuMs = 0L
+                Traza.avisa("navegar", "No se pudo abrir " + nombreDeTab(destino) + ". " +
+                    (if (atajo == null) "Esa pantalla todavía no sabe abrirse sin el WebView."
+                    else "El motivo quedó en la traza (Ajustes → Permisos)."))
+                return@setOnItemSelectedListener false
             }
             true
         }

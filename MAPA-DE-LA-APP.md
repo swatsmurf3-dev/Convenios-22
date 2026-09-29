@@ -41,7 +41,7 @@
 | 3 | `_entrarSinSelector` / `_sondearGestores` (~3008) | Login sin selector: prueba correo+contraseña por REST contra **todos** los proyectos en paralelo (8 s por petición) y se queda con el que acepta |
 | 4 | `initializeApp(_gsel.config)` (~3290) | Firebase Web del gestor; `FirebaseNativePlugin.activarGestor` en paralelo |
 | 5 | `onAuthStateChanged` (~3730) | Con sesión: caché local → `onValue` de `clientes`, `zonas`, `plantillasMensajes`, `compromisos`; abre Hoy nativa. Sin sesión: suelta todo y abre el login nativo |
-| 6 | `showView` / `navegarA` (~4211, ~7607) | Navegación. Kotlin emite `navegar` y JS decide qué pantalla abrir |
+| 6 | `showView` / `navegarA` (~4211, ~7607) | Navegación. Con WebView, Kotlin emite `navegar` y JS decide qué pantalla abrir (sin WebView no se emite: ver abajo) |
 
 Cambiar de gestor recarga el WebView, pero **primero cierra toda pantalla
 nativa** (`_cerrarTodoLoNativo`): el proceso Android sigue vivo.
@@ -58,6 +58,7 @@ nativa** (`_cerrarTodoLoNativo`): el proceso Android sigue vivo.
 | — | atajos del ícono | `alNuevoIntent` / `aplicarAtajo` (hoy, nuevo, clientes) |
 | — | salir | MainActivity al frente sin pantallas y con sesión → se cierra la app |
 | — | pantalla restaurada sin MainActivity | `relanzarSiRestauradaSinApp`: se relanza la app |
+| — | barra de abajo | Sin `navegar` a JS (v420): abre el atajo de cada pestaña (`registrarAbrirSinEsperar`); si no abre, la que sale se queda y lo dice. Sin telón. `Traza.explicar` dice «dependía del WebView» en vez de «Ciérrala y vuelve a abrirla» |
 
 ---
 

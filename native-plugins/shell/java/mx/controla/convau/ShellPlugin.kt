@@ -82,6 +82,9 @@ class ShellPlugin : Plugin() {
          * igual, que es donde se mira si un día no sube.
          */
         fun emitirTelon(tapar: Boolean) {
+            // v420: sin WebView no hay telón que subir ni bajar; solo
+            // llenaba la traza de «sinJs/telon».
+            if (ArranqueNativo.sinJs()) return
             val datos = JSObject()
             datos.put("tapar", tapar)
             val inst = instanciaActiva

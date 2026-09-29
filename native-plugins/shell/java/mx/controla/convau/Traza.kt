@@ -247,9 +247,14 @@ object Traza {
     }
 
     /** El mensaje que se le enseña al gestor cuando una acción no salió. */
-    fun explicar(estado: String): String = when (estado) {
-        SIN_PUENTE -> "La app no recibió la acción. Cierra esta pantalla y vuelve a abrirla."
-        SIN_OYENTE -> "La app no estaba lista para esa acción. Ciérrala y vuelve a abrirla."
+    fun explicar(estado: String): String = when {
+        // v420: sin WebView la causa se sabe, y cerrar la app no la
+        // arregla: esa parte todavía le tocaba a JS. Ver sinJs/… en la traza.
+        estado == SIN_OYENTE && ArranqueNativo.sinJs() -> SIN_WEBVIEW_TEXTO
+        estado == SIN_PUENTE -> "La app no recibió la acción. Cierra esta pantalla y vuelve a abrirla."
+        estado == SIN_OYENTE -> "La app no estaba lista para esa acción. Ciérrala y vuelve a abrirla."
         else -> ""
     }
+
+    const val SIN_WEBVIEW_TEXTO = "Esa parte todavía dependía del WebView, que en esta versión va apagado. Quedó anotado en la traza."
 }
