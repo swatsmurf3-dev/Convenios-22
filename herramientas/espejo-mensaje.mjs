@@ -1365,6 +1365,29 @@ async function principal(args) {
   const distintas = Object.keys(tj).filter(k => canon(tj[k]) !== canon(tk[k]));
   if (distintas.length) for (const k of distintas) mal(`${k}: JS ${canon(tj[k])} · Kotlin ${canon(tk[k])}`);
   else bien(Object.keys(tj).length + ' tablas iguales (' + Object.keys(tj).join(', ') + ')');
+  // Lo que WwwDelApk lee del JS del APK, con SUS expresiones, contra el valor de verdad.
+  try {
+    const kt = readFileSync(join(RAIZ, 'native-plugins', 'mensaje', 'java', 'mx', 'controla', 'convau', 'WwwDelApk.kt'), 'utf8');
+    const bloque = kt.slice(kt.indexOf('// ESPEJO-INICIO'), kt.indexOf('// ESPEJO-FIN'));
+    const re = n => {
+      const m = bloque.match(new RegExp('const val ' + n + ' = "((?:[^"\\\\]|\\\\.)*)"'));
+      if (!m) throw new Error('WwwDelApk.kt no trae ' + n);
+      return new RegExp(m[1].replace(/\\u([0-9a-fA-F]{4})|\\(.)/g, (x, h, c) => (h ? String.fromCharCode(parseInt(h, 16)) : ({ n: '\n', t: '\t', r: '\r' }[c] || c))));
+    };
+    const NU = await import(pathToFileURL(join(www, 'ia-nucleo.js')).href);
+    const ES = await import(pathToFileURL(join(www, 'ia-nucleo-escaneo.js')).href);
+    const men = readFileSync(join(www, 'ia-mensajes.js'), 'utf8');
+    const lineaBuild = men.match(/const BUILD_IA = ([^\n]*);/);
+    const buildDeVerdad = lineaBuild ? new Function('return ' + lineaBuild[1])() : null;
+    const casos = [
+      ['BUILD_IA', (men.match(re('RE_BUILD')) || [])[1], buildDeVerdad],
+      ['MODELO_IA', (readFileSync(join(www, 'ia-nucleo.js'), 'utf8').match(re('RE_MODELO')) || [])[1], NU.MODELO_IA],
+      ['PAX_PLAN_SCAN_PROMPT', (readFileSync(join(www, 'ia-nucleo-escaneo.js'), 'utf8').match(re('RE_PROMPT_OFERTA')) || [])[1], ES.PAX_PLAN_SCAN_PROMPT],
+    ];
+    const malos = casos.filter(([, a, b]) => !a || a !== b);
+    if (malos.length) for (const [n, a, b] of malos) mal(`WwwDelApk.${n}: la expresión da ${JSON.stringify(a).slice(0, 80)} y el valor es ${JSON.stringify(b).slice(0, 80)}`);
+    else bien('WwwDelApk encuentra BUILD_IA, MODELO_IA y PAX_PLAN_SCAN_PROMPT tal cual en el JS del APK');
+  } catch (e) { mal('WwwDelApk: ' + e.message); }
 
   console.log('F · negociación directa y respuesta legal: el crudo de Kotlin arma en el servidor la entrada del teléfono');
   if (c.negDirLegal > 0 && c.negDirLegalIgual === c.negDirLegal) bien(`${c.negDirLegalIgual}/${c.negDirLegal} iguales (opciones y memoria)`);

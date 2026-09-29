@@ -38,11 +38,14 @@
  *       local (que no se mandó); el servidor gira solo las que usó, y se
  *       comprueba que son ésas.
  *   B · las cifras que la ficha escribe en el cliente = clienteEscrito.
+ *   E · la negociación directa y la respuesta legal (que el teléfono manda
+ *       armadas): con el crudo de Kotlin, la primera llamada a Gemini es la
+ *       del teléfono —mismo prompt de sistema, turnos, parámetros y modelo—.
  *   D · el `diagnostico` que devuelve el servidor (con el `build` que manda
  *       Kotlin) = lo que la hoja de JS pinta: el bloque de la ficha o la
  *       línea de las demás, letra por letra.
- *   C · negativos: una escritura quitada o cambiada de orden en
- *       ia-salida.js TIENE que verse.
+ *   C · negativos: una escritura quitada en ia-salida.js, o la firma de la
+ *       respuesta legal armada distinto en ia-entrada.js, TIENE que verse.
  *
  *     node herramientas/memoria-escrita.mjs .
  *     node herramientas/memoria-escrita.mjs . --casos 200     (por generador; 120 si no se dice)
@@ -56,7 +59,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ESTE = fileURLToPath(import.meta.url);
 const RAIZ = join(dirname(ESTE), '..');
 const DIA = 864e5;
-const GENS = ['cobranza', 'negociacion', 'libre', 'negociacionDirecta'];
+const GENS = ['cobranza', 'negociacion', 'libre', 'negociacionDirecta', 'legal'];
+/** Los que el teléfono manda armados (no crudo): se piden además con el crudo de Kotlin. */
+const SIN_CRUDO = ['negociacionDirecta', 'legal'];
 const PREFIJOS = ['iaHistorial:', 'iaVar:', 'iaPrevMsg:', 'iaPalancas:', 'iaContacto:'];
 
 function sembrado(n) {                                     // mulberry32
@@ -95,6 +100,11 @@ const T = {
     limpia: 'Buenas tardes, don Juan. Hoy paso por su domicilio para recibir su abono. ¿A qué hora lo encuentro?',
     rechazada: 'Qué tal Juan, te escribo porque tienes un atraso de $850 en tu cuenta. ¿Me dices cuándo pasas?',
     corregida: 'Buenas tardes, don Juan. Hoy paso por su domicilio para recibir el abono que tiene pendiente. ¿A qué hora lo encuentro?',
+  },
+  legal: {
+    limpia: 'Entiendo su molestia. Su cuenta tiene un saldo pendiente registrado y con gusto le explico las opciones para regularizarla. ¿Le parece si lo revisamos?',
+    rechazada: 'Si no paga lo vamos a demandar y le embargamos.' + FIRMA,
+    corregida: 'Entiendo su molestia. Su cuenta tiene un saldo pendiente registrado y con gusto le explico las opciones para ponerla al corriente. ¿Le parece si lo revisamos?',
   },
   negociacionDirecta: {
     limpia: 'Entiendo, don Juan. Si hoy puede adelantar una parte, lo demás lo vemos para la otra semana. ¿Con cuánto se apoya hoy?',
@@ -177,6 +187,9 @@ function generarCasos(n, semilla) {
       if (quiza(0.5)) memoria['iaPalancas:tel:' + t10] = palancas();
       if (quiza(0.4)) memoria['iaPalancas:recado'] = palancas();
       if (quiza(0.5)) memoria['iaContacto:tel:' + t10] = contacto();
+    } else if (gen === 'legal') {
+      hoja = { entrada: uno(['eso es un robo, no debo eso', 'quién es usted', 'ya pagué y me siguen molestando, los voy a demandar']),
+               tono: uno(['formal', 'cercano', 'firme', 'empatico']), extension: uno(['corto', 'normal', 'detallado']), lineas: uno(['', '', '4']) };
     } else {
       hoja = { nombre: uno(['JUAN PEREZ LOPEZ', 'Rosa']), telefono: uno(['8341234567', '834 123 4567']),
                entrada: uno(['ahorita no tengo, le pago la otra semana', 'le pago el viernes', '']),
@@ -278,7 +291,12 @@ async function hijo(raiz, archivoCasos, archivoSalida) {
   poner('calidadPago', new Function(html.slice(i0, i1 + 2) + '\nreturn calidadPago;')());
 
   const resp = (status, obj) => ({ ok: status >= 200 && status < 300, status, json: async () => obj });
-  const gemini = () => {
+  const gemini = (url, cuerpo) => {
+    // Lo que recibe Gemini, para comparar el prompt (sección E).
+    let b = {};
+    try { b = JSON.parse(cuerpo); } catch { /* sin cuerpo */ }
+    esc.llamadas.push({ modelo: b.modelo || (String(url).match(/models\/([^:]+):/) || [])[1] || null,
+                        sistema: b.systemInstruction || null, contents: b.contents || null, generationConfig: b.generationConfig || null });
     const paso = esc.pasos.shift();
     if (!paso) return resp(500, { error: { code: 500, message: 'llamada de más a Gemini' } });
     return resp(paso.error ? paso.error.code : 200, paso);
@@ -310,13 +328,16 @@ async function hijo(raiz, archivoCasos, archivoSalida) {
     const cuerpo = typeof opciones.body === 'string' ? opciones.body : '';
     if (u.endsWith('/armar-prompt')) {
       let b = JSON.parse(cuerpo);
+      // Los que el teléfono manda armados: el servidor sortea (el ÁNGULO…)
+      // desde la misma semilla que cuando se le pide con el crudo de Kotlin.
+      if (SIN_CRUDO.includes(esc.gen) && !b.correccion) Math.random = sembrado(esc.semilla + 1);
       if (b.crudo) { b = { ...b, crudo: comoKotlin(b.crudo, Object.keys(b.crudo.memoria || {})) }; esc.crudos++; }
       const { status, js } = await llamar(JSON.stringify(b));
       if (js && js.diagnostico !== undefined) esc.diag = js.diagnostico;
       if (b.crudo) esc.servidor = { memoriaEscrita: js.memoriaEscrita, clienteEscrito: js.clienteEscrito, palancas: js.palancas, memoriaError: js.memoriaError, geminiOk: !!(js.gemini && !js.gemini.error) };
       return resp(status, js);
     }
-    if (u.endsWith('/gemini-proxy') || u.startsWith('https://generativelanguage.googleapis.com/')) return gemini();
+    if (u.endsWith('/gemini-proxy') || u.startsWith('https://generativelanguage.googleapis.com/')) return gemini(u, cuerpo);
     throw new Error('fetch inesperado: ' + u);
   };
 
@@ -330,6 +351,7 @@ async function hijo(raiz, archivoCasos, archivoSalida) {
   await import(U('ia-mensajes.js'));
   await import(U('ia-negociacion.js'));
   await import(U('ia-directos.js'));
+  await import(U('ia-legal.js'));
   await import(U('compromisos.js'));
   await new Promise(r => setTimeout(r, 20));
   const campos = o => { for (const [id, v] of Object.entries(o)) { el(id).value = v; if (window.campoEscribir) window.campoEscribir(id, v); } };
@@ -347,7 +369,7 @@ async function hijo(raiz, archivoCasos, archivoSalida) {
     globalThis.DB = { [k.clave]: JSON.parse(JSON.stringify(k.cliente)) };
     globalThis._wk = k.clave;
     globalThis._ultimoDiagIA = '';
-    esc = { antes: new Map(almacen), pasos: JSON.parse(JSON.stringify(k.pasos)), updates: [], servidor: null, crudos: 0, avisos: [], cliente: k.cliente, diag: undefined };
+    esc = { antes: new Map(almacen), pasos: JSON.parse(JSON.stringify(k.pasos)), updates: [], servidor: null, crudos: 0, avisos: [], cliente: k.cliente, diag: undefined, llamadas: [], gen: k.gen, semilla: k.semilla };
     globalThis._iaAvisar = m => esc.avisos.push(String(m));
     const h = k.hoja;
     let error = '', texto = '', dbgId = '';
@@ -377,6 +399,11 @@ async function hijo(raiz, archivoCasos, archivoSalida) {
                  'dir-monto': h.monto, 'dir-dias': h.dias, 'dir-cuenta': h.cuenta, 'dir-oferta': h.oferta });
         await window.generarMensajeDirecto();
         texto = el('dir-preview').value; dbgId = 'dir-debug-linea';
+      } else if (k.gen === 'legal') {
+        window.setRespTonoIA(h.tono); window.setRespExtensionIA(h.extension);
+        campos({ 'resp-input': h.entrada, 'resp-lineas-custom': h.lineas });
+        await window.generarRespuestaLegal();
+        texto = el('resp-preview').value;
       } else {
         campos({ 'dir-nombre': h.nombre, 'dir-telefono': h.telefono, 'dir-neg-input': h.entrada, 'dir-monto': h.montoTexto, 'dir-dias': h.dias });
         window.setDirNegIncluirMonto(h.monto); window.setDirNegExtension(h.extension);
@@ -393,18 +420,26 @@ async function hijo(raiz, archivoCasos, archivoSalida) {
       if (a !== d) telefono[c] = d;
     }
     // La negociación directa no manda crudo: se le pide al handler con el de Kotlin.
-    if (k.gen === 'negociacionDirecta') {
-      const crudo = { v: 1, tipo: 'negociacionDirecta',
-        hoja: { nombre: h.nombre, telefono: h.telefono, entrada: h.entrada, extension: h.extension, monto: h.monto, montoTexto: h.montoTexto, dias: h.dias },
-        gestor: { ahora: k.ahora, zona: 'America/Monterrey' }, memoria: {} };
+    const llamadaTel = esc.llamadas[0] || null;
+    let llamadaKotlin = null;
+    if (SIN_CRUDO.includes(k.gen)) {
+      const crudo = k.gen === 'legal'
+        ? { v: 1, tipo: 'legal', hoja: { entrada: h.entrada, tono: h.tono, extension: h.extension, lineas: h.lineas },
+            gestor: { nombre: almacen.get('nombreGestor'), telControlaMx: almacen.get('telControlaMx'), telGestor: almacen.get('telGestor'), ahora: k.ahora, zona: 'America/Monterrey' },
+            memoria: {} }
+        : { v: 1, tipo: 'negociacionDirecta',
+            hoja: { nombre: h.nombre, telefono: h.telefono, entrada: h.entrada, extension: h.extension, monto: h.monto, montoTexto: h.montoTexto, dias: h.dias },
+            gestor: { ahora: k.ahora, zona: 'America/Monterrey' }, memoria: {} };
       const leidas = [];
       try {
         E.desdeCrudoIA({ ...crudo, memoria: new Proxy({}, {
           getOwnPropertyDescriptor: (_, c) => { leidas.push(c); return { value: esc.antes.has(c) ? esc.antes.get(c) : null, configurable: true, enumerable: true, writable: true }; },
           get: (_, c) => (esc.antes.has(c) ? esc.antes.get(c) : null) }) });
         esc.pasos = JSON.parse(JSON.stringify(k.pasos));
-        Math.random = sembrado(k.semilla);
+        esc.llamadas = [];
+        Math.random = sembrado(k.semilla + 1);
         const { js } = await llamar(JSON.stringify({ crudo: comoKotlin(crudo, leidas.filter(c => typeof c === 'string')), final: true }));
+        llamadaKotlin = esc.llamadas[0] || null;
         esc.servidor = { memoriaEscrita: js.memoriaEscrita, clienteEscrito: js.clienteEscrito, palancas: js.palancas, memoriaError: js.memoriaError,
                          aviso: js.aviso, error: js.error && js.error.message, geminiOk: !!(js.gemini && !js.gemini.error), texto: js.final && js.final.texto,
                          diagnostico: js.diagnostico };
@@ -413,8 +448,9 @@ async function hijo(raiz, archivoCasos, archivoSalida) {
     const pagos = esc.updates.filter(x => x.ruta === 'clientes/' + k.clave).map(x => x.datos);
     // Lo que la hoja de JS pinta como diagnóstico (_msgGenerar): el bloque de la ficha o la línea.
     const debugHoja = String(globalThis._ultimoDiagIA || '') || (dbgId ? String(el(dbgId).textContent || '') : '');
-    const diagServidor = k.gen === 'negociacionDirecta' ? (esc.servidor && esc.servidor.diagnostico) : esc.diag;
+    const diagServidor = SIN_CRUDO.includes(k.gen) ? (esc.servidor && esc.servidor.diagnostico) : esc.diag;
     salida.push({ i: k.i, gen: k.gen, error, texto, telefono, servidor: esc.servidor, pagos, crudos: esc.crudos, avisos: esc.avisos, debugHoja, diagServidor,
+                  llamadaTel, llamadaKotlin,
                   antes: Object.fromEntries([...esc.antes].filter(([c]) => esMemoria(c))) });
   }
   writeFileSync(archivoSalida, JSON.stringify(salida));
@@ -478,8 +514,11 @@ async function comparar(x, E) {
     const b = Object.prototype.hasOwnProperty.call(srv, c) ? srv[c] : undefined;
     if (a !== b) return { ok: false, motivo: `${c}: el teléfono escribió ${a === undefined ? '(nada)' : JSON.stringify(a).slice(0, 300)} y el servidor ${b === undefined ? '(nada)' : JSON.stringify(b).slice(0, 300)}` };
   }
-  // La negociación directa se pidió dos veces: el texto tiene que ser el mismo.
-  if (x.gen === 'negociacionDirecta' && (x.texto || s.texto) && x.texto !== s.texto)
+  // La negociación directa y la respuesta legal se pidieron dos veces: el
+  // prompt (sección E) y el texto tienen que ser los mismos.
+  if (SIN_CRUDO.includes(x.gen) && x.llamadaTel && canon(x.llamadaTel) !== canon(x.llamadaKotlin))
+    return { ok: false, motivo: 'la primera llamada a Gemini con el crudo de Kotlin no es la del teléfono (ver E)' };
+  if (SIN_CRUDO.includes(x.gen) && (x.texto || s.texto) && x.texto !== s.texto)
     return { ok: false, motivo: `el texto: el teléfono «${x.texto}» · con el crudo de Kotlin «${s.texto}»` };
   if (x.gen === 'cobranza') {
     const p = x.pagos.length ? x.pagos[x.pagos.length - 1] : null;
@@ -524,7 +563,7 @@ async function principal() {
     else mal(`${g}: ${p.ok}/${p.n} iguales · ${p.primero || 'sin casos'}`);
   }
   bien(`${conEscrituras} casos con escrituras, ${fallasGemini} con Gemini caído (solo purga y ficha del número), ${sinGenerar} sin nada que responder (ninguno generó), ${rotas} con la memoria rota (el teléfono revienta antes de pedir); en ${palancas} el teléfono giró además las palancas de su prompt local`);
-  const sinCrudo = res.filter(x => x.gen !== 'negociacionDirecta' && !x.crudos && !x.error).length;
+  const sinCrudo = res.filter(x => !SIN_CRUDO.includes(x.gen) && !x.crudos && !x.error).length;
   if (sinCrudo) mal(`${sinCrudo} generaciones de ficha, negociación o número libre no mandaron crudo`);
 
   console.log('B · las cifras que la ficha guarda en el cliente = clienteEscrito');
@@ -545,20 +584,37 @@ async function principal() {
     }
   }
 
-  console.log('C · negativos: un cambio en ia-salida.js TIENE que verse');
+  console.log('E · negociación directa y respuesta legal: con el crudo de Kotlin, Gemini recibe EL MISMO prompt que con el teléfono');
+  for (const g of SIN_CRUDO) {
+    const xs = res.filter(x => x.gen === g && x.llamadaTel);
+    const dist = xs.filter(x => canon(x.llamadaTel) !== canon(x.llamadaKotlin));
+    if (xs.length && !dist.length) bien(`${g}: ${xs.length}/${xs.length} primeras llamadas iguales (prompt de sistema, turnos, parámetros y modelo)`);
+    else if (!xs.length) mal(`${g}: ningún caso llegó a Gemini`);
+    else {
+      const x = dist[0];
+      const a = JSON.stringify(x.llamadaTel), b = JSON.stringify(x.llamadaKotlin);
+      let j = 0; while (j < a.length && a[j] === b[j]) j++;
+      mal(`${g}: ${xs.length - dist.length}/${xs.length} iguales · caso ${x.i}: teléfono «…${a.slice(Math.max(0, j - 60), j + 80)}» · Kotlin «…${String(b).slice(Math.max(0, j - 60), j + 80)}»`);
+    }
+  }
+
+  console.log('C · negativos: un cambio plantado en ia-salida.js o ia-entrada.js TIENE que verse');
   const NEG = [
-    ['sin la variedad de la negociación', "    if (texto) { guardarPrevIA(m, p.clave, 'negociacion', texto); registrarVariedadIA(m, 'neg', texto); }\n",
+    ['ia-salida.js', 'sin la variedad de la negociación', "    if (texto) { guardarPrevIA(m, p.clave, 'negociacion', texto); registrarVariedadIA(m, 'neg', texto); }\n",
       "    if (texto) { guardarPrevIA(m, p.clave, 'negociacion', texto); }\n"],
-    ['sin la ficha del número del número libre', '    guardarContactoDelFormularioIA(m, k._dirTel10, h.nombre, h.monto, h.dias, ahora);\n', ''],
-    ['sin el turno del cliente de la negociación directa', "    agregarTurnoIA(m, clave, 'cliente', k.dijo, ahora);\n", ''],
+    ['ia-salida.js', 'sin la ficha del número del número libre', '    guardarContactoDelFormularioIA(m, k._dirTel10, h.nombre, h.monto, h.dias, ahora);\n', ''],
+    ['ia-salida.js', 'sin el turno del cliente de la negociación directa', "    agregarTurnoIA(m, clave, 'cliente', k.dijo, ahora);\n", ''],
+    ['ia-entrada.js', 'la firma de la respuesta legal del crudo con otro separador',
+      "  const firmaTelLinea = [telControlaMx, telGestorFirma].filter(Boolean).join(' - ');\n  return {\n    entrada: { tipo: 'legal'",
+      "  const firmaTelLinea = [telControlaMx, telGestorFirma].filter(Boolean).join(' / ');\n  return {\n    entrada: { tipo: 'legal'"],
   ];
   const chicos = generarCasos(Math.min(N, 60), 419419);
-  for (const [nombre, buscar, poner] of NEG) {
+  for (const [archivo, nombre, buscar, poner] of NEG) {
     const tmp = mkdtempSync(join(tmpdir(), 'memoria-escrita-neg-'));
     try {
       cpSync(join(raiz, 'www'), join(tmp, 'www'), { recursive: true, filter: f => !/\.(png|jpe?g|webp|woff2?|ttf|ico)$/i.test(f) });
       cpSync(join(raiz, 'netlify'), join(tmp, 'netlify'), { recursive: true });
-      const ruta = join(tmp, 'www', 'ia-salida.js');
+      const ruta = join(tmp, 'www', archivo);
       const s = readFileSync(ruta, 'utf8');
       if (s.split(buscar).length !== 2) throw new Error('el ancla del negativo no aparece una sola vez');
       writeFileSync(ruta, s.replace(buscar, () => poner));
