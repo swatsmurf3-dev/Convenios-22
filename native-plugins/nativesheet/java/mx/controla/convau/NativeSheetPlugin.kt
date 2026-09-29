@@ -143,6 +143,8 @@ class NativeSheetPlugin : Plugin() {
         ShellNav.abrirFichaDirecta = { act, clave -> FichaDirecta.alTocar(act, clave) }
         // v418: el menú del cliente de Cartera, nativo (AccionesFicha).
         ShellNav.abrirMenuCliente = { act, clave, verFicha -> AccionesFicha.menuCliente(act, clave, verFicha) }
+        // v419: el atajo convau://nuevo de la app sin WebView (ArranqueNativo).
+        ArranqueNativo.abrirNuevoCliente = { act -> FormularioNativo.abrirNuevo(act) }
     }
 
     /**
