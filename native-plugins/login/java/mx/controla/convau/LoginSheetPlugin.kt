@@ -81,6 +81,10 @@ class LoginSheetPlugin : Plugin() {
         super.load()
         instancia = this
         PrefsNativas.iniciar(context)
+        // v419: la sesión de la app sin WebView. Carga dentro de super.onCreate
+        // de MainActivity, ANTES de que ArranqueNativo decida el modo: sin
+        // esto, el arranque no apaga el WebView (no habría cómo entrar).
+        ArranqueNativo.sesion = { act, alEntrar -> LoginNativo.alArrancar(act, alEntrar) }
     }
 
     override fun handleOnDestroy() {

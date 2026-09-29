@@ -486,6 +486,7 @@ object LoginNativo {
         FirebaseNativeBridge.vigilarSesion(app, id) {
             principal.post {
                 if (hayJs()) return@post
+                ArranqueNativo.fueraDeSesion()
                 val base = (ShellNav.activityVisible() as? FragmentActivity)
                     ?: (LoginSheetPlugin.actividadPuente() as? FragmentActivity)
                 if (base != null && !base.isFinishing && !base.isDestroyed) mostrarLogin(base)
@@ -513,6 +514,8 @@ object LoginNativo {
             if (estado != Traza.ENVIADO) Traza.avisa("sesionCerrada", "No se pudo cerrar la sesión de la app. " + Traza.explicar(estado))
             return
         }
+        // v419: fuera de sesión, «atrás» sobre MainActivity ya no cierra la app.
+        ArranqueNativo.fueraDeSesion()
         val base = (LoginSheetPlugin.actividadPuente() as? FragmentActivity) ?: (act as? FragmentActivity)
         if (base != null) mostrarLogin(base)
     }
@@ -551,6 +554,7 @@ object LoginNativo {
             if (estado != Traza.ENVIADO) Traza.avisa("gestorCambiado", "No se pudo cambiar de gestor. " + Traza.explicar(estado))
             return
         }
+        ArranqueNativo.fueraDeSesion()
         val base = (LoginSheetPlugin.actividadPuente() as? FragmentActivity) ?: (act as? FragmentActivity)
         if (base != null) mostrarLogin(base)
     }
