@@ -6,6 +6,11 @@
 <title>Convenios — Cobranza</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0c0e0d">
+<!-- v419: copia al almacén nativo las claves de localStorage que Kotlin lee
+     (firma del gestor, gestor activo, avisos, avance del Centro de envío).
+     Va antes que nada: tiene que envolver localStorage antes de que se
+     escriba. Ver www/prefs-nativas.js. -->
+<script src="prefs-nativas.js"></script>
 <script>
 /* ══ EL TEMA NO PUEDE DEPENDER DE QUE EL MÓDULO LLEGUE HASTA ABAJO ══
    native.css carga al final y redefine :root con la paleta CLARA
@@ -6063,7 +6068,11 @@ function _prepararListenersHojaNativa(NS){
       //
       // El respaldo HTML sigue subiendo el WebView, pero lo hace dentro
       // de _abrirCompromisosHtml() — solo cuando de verdad se usa.
-      window.abrirCompromisosCliente && window.abrirCompromisosCliente(k);
+      //
+      // v419: con `yaAbierto` los abrió Kotlin (AccionesFicha →
+      // PendientesDirectos). Solo se apunta el cliente y se manda lo de JS.
+      if(ev.yaAbierto) window.pendientesYaAbiertos && window.pendientesYaAbiertos(k);
+      else window.abrirCompromisosCliente && window.abrirCompromisosCliente(k);
     }
     else if(ev.accion==='verMapa') window.verEnMapa && window.verEnMapa(c.domLat!=null&&c.domLng!=null ? `${c.domLat},${c.domLng}` : (c.domicilio||''));
     // v418: «Editar cliente» del menú nativo de Cartera (AccionesFicha).
@@ -6325,6 +6334,37 @@ let _ultimaFichaT = 0;
 // tocar el cliente en Hoy o Cartera (FichaDirecta.kt). Viaja de vuelta en
 // datosFicha para que mostrarCliente complete esa hoja en sitio en vez de
 // abrir otra encima. Sin turno (0), todo como siempre.
+// ── LA FICHA QUE SE PIDE DESDE HOY O CARTERA NO PUEDE FALLAR CALLADA (v419) ──
+// Reportado en campo con la v418: en «Ruta de hoy» tocar un cliente no
+// abría su ficha ni decía nada. openModal es async y los oyentes la
+// llamaban sin esperar ni atrapar: cualquier error antes de llegar a la
+// hoja nativa se perdía como una promesa rechazada que nadie mira, y un
+// cliente que no está en DB salía por un `return` mudo. Aquí se atrapa y
+// se dice, con el dato para no adivinar (CLAUDE.md §8).
+window._abrirFichaDesdeNativo = function(k, fichaDirecta, desde){
+  const clave = String(k||'');
+  if(!clave){
+    window._traza && window._traza('ficha/desdeNativo', (desde||'')+': toque sin clave de cliente');
+    window._aviso && window._aviso('No se pudo abrir la ficha: el toque llegó sin cliente. Tócalo otra vez.');
+    return;
+  }
+  if(!DB[clave]){
+    window._traza && window._traza('ficha/desdeNativo', (desde||'')+': '+clave+' no está en la cartera de JS');
+    // Si Kotlin ya la abrió (turno), no hace falta decir nada.
+    if(!(Number(fichaDirecta) > 0))
+      window._aviso && window._aviso('Ese cliente no está en la cartera cargada (clave '+clave+'). Si acaba de llegar, espera un momento y vuelve a tocarlo.');
+    return;
+  }
+  Promise.resolve()
+    .then(()=>window.openModal(clave, fichaDirecta))
+    .catch(e=>{
+      const motivo = String((e && (e.message || e)) || 'error desconocido');
+      window._traza && window._traza('ficha/desdeNativo', (desde||'')+': '+clave+' · '+motivo);
+      if(!(Number(fichaDirecta) > 0))
+        window._aviso && window._aviso('No se pudo abrir la ficha de '+(DB[clave].nombre||clave)+'. ('+motivo.slice(0,120)+')');
+    });
+};
+
 window.openModal=async function(k, fichaDirecta){
   const c=DB[k]; if(!c) return;
   window._mk=k;
@@ -7995,7 +8035,7 @@ function _abrirHoyNativaSiCorresponde(){
         if(deshacer && d.ok === false) deshacer();
       }catch(err){ window._traza && window._traza('index/cobroNativoFin', err); }
     });
-    HS.addListener('verFichaCliente', d=>{ window.openModal(d.clienteId, d.fichaDirecta); });
+    HS.addListener('verFichaCliente', d=>{ window._abrirFichaDesdeNativo(d && d.clienteId, d && d.fichaDirecta, 'Hoy'); });
     // 'iniciarRuta' ya no se escucha: el botón que lo emitía se fue de
     // hy_hoy.xml en la v178 y la pantalla entera en la v187.
     // El botón flotante que reemplazó a la pestaña "Nuevo".
@@ -11870,7 +11910,7 @@ function _abrirCarteraNativaSiCorresponde(modoInicial){
     CS.addListener('carteraPideDatos', ()=>{ window._actualizarCarteraNativa && window._actualizarCarteraNativa(); });
     CS.addListener('nuevoCliente', ()=>{ window.abrirNuevoCliente(); });
     CS.addListener('verFichaCliente', (datos)=>{
-      window.openModal(datos.clienteId, datos.fichaDirecta);
+      window._abrirFichaDesdeNativo(datos && datos.clienteId, datos && datos.fichaDirecta, 'Cartera');
     });
     CS.addListener('menuCliente', (datos)=>{
       window._abrirMenuCliente && window._abrirMenuCliente(datos.clienteId);

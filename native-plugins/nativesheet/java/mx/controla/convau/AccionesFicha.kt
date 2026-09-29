@@ -29,7 +29,17 @@ import java.util.concurrent.atomic.AtomicLong
  *
  * QUÉ se hace lo decide FichaAcciones (nucleo/, comprobado contra el JS
  * real por herramientas/espejo-ficha-acciones.mjs); aquí solo el CÓMO.
- * WhatsApp, editar y compromiso siguen yendo a JS.
+ * WhatsApp y editar siguen yendo a JS.
+ *
+ * ═══ «PENDIENTES» (v419) ═══
+ * El botón (acción 'compromiso') abre los pendientes del cliente con
+ * PendientesDirectos.abrirCliente, sin esperar a JS. JS se entera igual
+ * con un aviso callado: abre los suyos sobre la misma pantalla (que solo
+ * se repinta) y así el espejo de pendientes sigue comparando y JS sabe
+ * qué cliente está abierto. Sin JS (WebView apagado) el aviso no llega y
+ * no pasa nada. Si Kotlin no puede abrirlos (compuerta cerrada, cliente
+ * que no está en la cartera nativa), el botón viaja a JS como antes.
+ * Interruptor propio: PENDIENTES_NATIVOS.
  *
  * ═══ LA COMPUERTA ═══
  * Para estas escrituras no hay «JS calculó lo mismo» en ese momento: la
@@ -60,8 +70,11 @@ object AccionesFicha {
 
     private const val ACCIONES_NATIVAS = true
 
+    /** v419: en false, «Pendientes» de la ficha vuelve a abrirse desde JS. */
+    private const val PENDIENTES_NATIVOS = true
+
     /** Las que Kotlin sabe hacer; las demás van a JS siempre. */
-    private val NATIVAS = setOf("llamar", "compartir", "verMapa", "noContactable", "reactivar", "eliminar", "registrarCobro")
+    private val NATIVAS = setOf("llamar", "compartir", "verMapa", "noContactable", "reactivar", "eliminar", "registrarCobro", "compromiso")
 
     private val nativas = ConcurrentHashMap<String, Int>()
     @Volatile private var porJs = 0
@@ -145,6 +158,18 @@ object AccionesFicha {
                 "eliminar" -> ejecutar(destino, accion, FichaAcciones.eliminar(clave, null))
                 "registrarCobro" -> ejecutar(destino, accion,
                     FichaAcciones.cobro(clave, c, extra["monto"], extra["nota"], System.currentTimeMillis(), TimeZone.getDefault()))
+                // v419: los pendientes del cliente, sin esperar a JS. JS los
+                // abría solo si el cliente estaba en su cartera; aquí, si está
+                // en la nativa (cliente(clave) de arriba).
+                "compromiso" -> {
+                    if (!PENDIENTES_NATIVOS) return aJs(accion, "interruptor apagado (PENDIENTES_NATIVOS)")
+                    if (!PendientesDirectos.abrirCliente(destino, clave)) return aJs(accion, "PendientesDirectos no los abrió (compuerta o sin datos)")
+                    contar(accion)
+                    // Callado: JS los vuelve a pedir sobre la misma pantalla,
+                    // que solo se repinta, y el espejo compara.
+                    NativeSheetPlugin.instancia?.avisarJsCallado(accion, clave)
+                    true
+                }
                 else -> false
             }
         } catch (err: Throwable) {

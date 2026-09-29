@@ -774,6 +774,21 @@ class NativeSheetPlugin : Plugin() {
         }
     }
 
+    /**
+     * v419: el mismo 'accionCliente' pero CALLADO — para lo que Kotlin ya
+     * hizo y JS solo tiene que saber (hoy: «Pendientes», que abre
+     * PendientesDirectos). Sin JS no se avisa al gestor: no le falta nada.
+     */
+    fun avisarJsCallado(accion: String, clienteId: String) {
+        val data = JSObject()
+        data.put("accion", accion)
+        data.put("clienteId", clienteId)
+        data.put("yaAbierto", true)
+        Traza.emitir("accionCliente", instanciaViva(), tieneOyentes("accionCliente")) {
+            notifyListeners("accionCliente", data)
+        }
+    }
+
     // ═══ v418 · LA FICHA SIN JS (bloque propio) ═══
 
     /**

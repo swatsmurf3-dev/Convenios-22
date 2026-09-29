@@ -8,6 +8,7 @@ const CACHE = 'convau-v418';
 const ASSETS = [
   './',
   './index.html',
+  './prefs-nativas.js',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',

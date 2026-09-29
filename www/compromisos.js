@@ -610,6 +610,19 @@ window.abrirCompromisosCliente = function (clienteKey) {
   _abrirCompromisosHtml(clienteKey);
 };
 
+/**
+ * v419: la ficha ya abrió los pendientes desde Kotlin (PendientesDirectos,
+ * botón «Pendientes»). No se vuelven a abrir: solo se apunta qué cliente
+ * está en pantalla y se manda lo de JS, para que el espejo compare y los
+ * repintados de siempre (_refrescarFicha) sigan llegando.
+ */
+window.pendientesYaAbiertos = function (clienteKey) {
+  if (!clienteKey || !(window.DB || {})[clienteKey]) return;
+  window._cmpCliente = clienteKey;
+  window._cmpTipo = 'pago';
+  _refrescarFicha();
+};
+
 function _abrirCompromisosHtml(clienteKey) {
   const ov = document.getElementById('modal-overlay');
   if (ov) ov.classList.remove('hidden');
