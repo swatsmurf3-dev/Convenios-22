@@ -38,6 +38,9 @@ class ShellPlugin : Plugin() {
         fun emitirNavegar(tab: String): String {
             val datos = JSObject()
             datos.put("tab", tab)
+            // v411: la hora del toque, para que JS mida cuánto tardó en
+            // recibirlo. Mismo reloj de pared en los dos lados del puente.
+            datos.put("t", System.currentTimeMillis())
             val inst = instanciaActiva
             val estado = Traza.emitir("navegar", inst != null,
                 inst?.tieneOyentes("navegar") == true) {

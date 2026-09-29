@@ -119,6 +119,10 @@ class HoySheetPlugin : Plugin() {
         // el WebView en cada cambio de pantalla, y sin él la app se
         // queda muda en cuanto una Activity nativa toma el frente.
         activity?.let { ShellNav.seguirActividades(it) }
+        // v413: la barra puede abrir Hoy sin esperar a JS. HoyDirecto
+        // decide si hoy toca (la compuerta del espejo); si no, devuelve
+        // false y todo sigue por JS como siempre.
+        ShellNav.abrirSinEsperar = { act, tab -> tab == ShellNav.TAB_HOY && HoyDirecto.intentar(act) }
         super.load()
         instanciaActiva = this
     }
@@ -145,6 +149,7 @@ class HoySheetPlugin : Plugin() {
             call.reject("No se pudo abrir Hoy: falta la cabecera ya calculada.")
             return
         }
+        compararEnEspejo(call, cabeceraJson)
 
         // Si la pantalla ya está abierta, se REPINTA en vez de apilar
         // otra Activity encima. Sin esto, cada vez que se tocara "Hoy"
@@ -186,7 +191,11 @@ class HoySheetPlugin : Plugin() {
         // Doble toque: la misma pantalla no se lanza dos veces
         // seguidas mientras la primera todavía arranca.
         if (!ShellNav.puedeLanzar("HoySheet")) {
-            Traza.anota("hoy.mostrar", "bloqueado por puedeLanzar (doble toque)")
+            // Desde la v413 esto también pasa cuando la barra abrió Hoy
+            // directo (HoyDirecto) y JS llega mientras todavía arranca:
+            // sus datos ya quedaron en el buzón de arriba y Hoy los lee al
+            // crearse. No es un toque perdido.
+            Traza.anota("hoy.mostrar", "no lanza otra (doble toque o Hoy abierta directo): sus datos quedan en el buzón")
             call.resolve(); return
         }
 
@@ -210,6 +219,7 @@ class HoySheetPlugin : Plugin() {
             call.reject("Falta la cabecera actualizada.")
             return
         }
+        compararEnEspejo(call, cabeceraJson)
         HoySheet.actualizarSiEstaAbierta(
             cabeceraJson,
             call.getString("seccionesJson") ?: "[]",
@@ -239,6 +249,29 @@ class HoySheetPlugin : Plugin() {
     private fun cerrarHoyEnPrincipal(call: PluginCall) {
         HoySheet.cerrarSiEstaAbierta()
         call.resolve()
+    }
+
+    /**
+     * El tercer espejo (v412): se le pasa a EspejoHoy lo mismo que se va
+     * a pintar, para que lo compare en su hilo contra lo que arma
+     * HoyContrato. No cambia nada de lo que se pinta, no bloquea y no
+     * puede tumbar la pantalla: cualquier fallo se queda en la traza.
+     */
+    private fun compararEnEspejo(call: PluginCall, cabeceraJson: String) {
+        // La lista de ruta del banco no la arma Kotlin todavía: HoyDirecto
+        // usa la última que mandó JS.
+        HoyDirecto.ultimaRutaJson = call.getString("rutaJson") ?: "[]"
+        try {
+            EspejoHoy.comparar(
+                call.getBoolean("espejoComparable", false) == true,
+                cabeceraJson,
+                call.getString("seccionesJson") ?: "[]",
+                call.getString("vacioJson") ?: "",
+                call.getString("textoMas") ?: ""
+            )
+        } catch (err: Throwable) {
+            Traza.anota("hoy.espejo", err)
+        }
     }
 
     /** hasListeners() es protegido: esto lo deja usable desde el

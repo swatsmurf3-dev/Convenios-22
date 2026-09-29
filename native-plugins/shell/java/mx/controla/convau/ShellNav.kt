@@ -214,14 +214,84 @@ object ShellNav {
     //      1,2 s después de navegar.
     //   3. La repintaron         -> se cancela, por lo mismo, desde
     //      instalar(), que es por donde pasa toda repintada.
-    //   4. No llegó nadie        -> a los 1,2 s se cierra igual. Es
-    //      exactamente lo que hacía antes, así que el peor caso de este
-    //      mecanismo es el comportamiento de ayer con retraso, nunca
-    //      una pantalla que no se va.
+    //   4. No llegó nadie        -> ANTES: a los 1,2 s se cerraba igual.
+    //      AHORA (23-sep-2026): se queda, se suelta el cierre y el menú
+    //      vuelve a marcar su pestaña. Ver CERRAR_AL_VENCER abajo — la
+    //      traza de campo demostró que ese cierre podía matar la
+    //      pantalla que el gestor estaba usando.
     private val manoPrincipal = android.os.Handler(android.os.Looper.getMainLooper())
 
     /** Más que arrancar una Activity, menos que la paciencia de nadie. */
     private const val ESPERA_MAX_CIERRE = 1200L
+
+    /**
+     * ═══ INTERRUPTOR DE EMERGENCIA — LA SALIDA 4 (23-sep-2026) ═══
+     *
+     * false (lo de hoy): si a los 1,2 s no llegó nadie y la app está al
+     * frente, la pantalla saliente NO se cierra. Se suelta el cierre y
+     * el menú vuelve a marcar su pestaña; tocarla otra vez reintenta.
+     *
+     * true (lo de antes): a los 1,2 s se le hace finish() aunque nadie
+     * haya llegado. Ese camino sigue completo abajo, en el reloj.
+     *
+     * POR QUÉ SE APAGÓ. La traza de campo del 23-sep lo dejó escrito:
+     *
+     *     cierreDiferido — nadie llegó en 1200 ms
+     *     ficha.mostrar.rechazada — MainActivity justo tras un cierre  ×7
+     *     activityVisible.aMainActivity — vivas=[HoySheet(fin=true) …]
+     *
+     * Un toque en la barra armó el reloj, el destino no llegó en 1,2 s
+     * y el reloj le hizo finish() a Hoy MIENTRAS SE USABA. Hoy queda
+     * fin=true —se sigue viendo unos cientos de ms— y Android reanuda
+     * MainActivity debajo; cada ficha que se toca resuelve a
+     * MainActivity y la guardia la rechaza. Para el gestor: una
+     * pantalla viva que no responde. La corrección del 18-sep solo
+     * cubría el reloj vencido en segundo plano; aquí la app estaba al
+     * frente.
+     *
+     * Las cuatro pestañas abren siempre una pantalla nativa, así que
+     * "nadie llegó" solo puede significar que tardó o que falló — y en
+     * ninguno de los dos casos conviene cerrar la que sí funciona.
+     *
+     * Si el destino llega tarde, se abre ENCIMA y la saliente queda
+     * debajo: el mismo apilado que ya existe con «Ver los vencidos».
+     *
+     * (v411: esta corrección se escribió para la v410, que nunca llegó
+     * al repositorio. Se repuso tal cual sobre la v409.)
+     */
+    private const val CERRAR_AL_VENCER = false
+
+    /**
+     * ═══ EL RELOJ DEL VIAJE (v411) ═══
+     *
+     * Cuánto tarda un toque en la barra en convertirse en la pantalla
+     * nueva. Si pasa de 1,2 s, el reloj de cierre vence antes de que
+     * llegue nadie — y eso es la raíz de todo lo de arriba. Se mide
+     * aquí el total (toque -> onResume del destino); JS mide y anota
+     * sus dos tramos (toque -> JS, y lo que tarda showView). Con las
+     * tres cifras en el diagnóstico se sabe en qué tramo se va el
+     * tiempo, en vez de adivinarlo.
+     */
+    @Volatile private var toqueMenuMs = 0L
+    @Volatile private var toqueMenuTab = ""
+
+    /**
+     * ═══ ABRIR SIN ESPERAR A JS (v413) ═══
+     *
+     * Una pantalla que Kotlin ya sabe armar sola se registra aquí, y el
+     * menú la abre EN EL MISMO TOQUE, sin esperar el viaje por el
+     * WebView. Devuelve true si la abrió; false si se la deja a JS.
+     *
+     * Hoy la registra HoySheetPlugin (ver HoyDirecto). ShellNav no sabe
+     * nada de Hoy a propósito: la barra no depende de ninguna pantalla
+     * concreta, y si mañana Cartera aprende a armarse sola, se registra
+     * igual sin tocar este archivo.
+     *
+     * El aviso a JS sale SIEMPRE, antes que esto: JS repinta encima con
+     * su propio contrato y su estado (vista activa, telón) queda igual
+     * que si la hubiera abierto él.
+     */
+    @Volatile var abrirSinEsperar: ((Activity, String) -> Boolean)? = null
 
     private var refPorCerrar: java.lang.ref.WeakReference<Activity>? = null
     private var relojDeCierre: Runnable? = null
@@ -329,8 +399,10 @@ object ShellNav {
         cerrarPendiente("el destino ya estaba abierto y se repintó")
     }
 
-    /** La llama el menú en vez de `finish()`. Ver el bloque de arriba. */
-    fun cerrarCuandoLlegueLaSiguiente(saliente: Activity) {
+    /** La llama el menú en vez de `finish()`. Ver el bloque de arriba.
+     *  `tabPropia` es la pestaña de la saliente: si al vencer el reloj
+     *  se queda, el menú tiene que volver a marcarla. */
+    fun cerrarCuandoLlegueLaSiguiente(saliente: Activity, tabPropia: String) {
         val previa = refPorCerrar?.get()
         // Dos pantallas esperando turno serían una pila que nadie pidió.
         if (previa != null && previa !== saliente) cerrarPendiente("otra tomó el turno")
@@ -363,14 +435,48 @@ object ShellNav {
             // vuelva a arrancar: si es la misma saliente, se cancela;
             // si es otra, se cierra entonces, ya en primer plano de
             // verdad, sin la carrera contra el próximo toque.
+            //
+            // ═══ Y AUN CON LA APP AL FRENTE, NO SE CIERRA (23-sep-2026) ═══
+            // Ver CERRAR_AL_VENCER: matar la saliente a los 1,2 s podía
+            // dejar a Hoy fin=true justo cuando el gestor tocaba un
+            // cliente. Con el interruptor en true vuelve el camino de
+            // antes, intacto.
             if (!appEnPrimerPlano()) {
                 Traza.anota("ShellNav.cierreDiferido", "reloj cumplido en segundo plano, se deja pendiente")
-            } else {
+            } else if (CERRAR_AL_VENCER) {
                 cerrarPendiente("nadie llegó en " + ESPERA_MAX_CIERRE + " ms")
+            } else {
+                soltarSinCerrar(saliente, tabPropia)
             }
         }
         relojDeCierre = reloj
         manoPrincipal.postDelayed(reloj, ESPERA_MAX_CIERRE)
+    }
+
+    /**
+     * Vence el reloj con la app al frente y nadie llegó: la saliente se
+     * queda. Se suelta el cierre (refPorCerrar y reloj) y se reinstala
+     * su menú, que es lo que devuelve la marca a su pestaña — el toque
+     * la había movido a la del destino que nunca llegó, y sin esto
+     * quedaría resaltada una pestaña que no es la que se ve, y volver a
+     * tocarla no haría nada (el menú ignora la pestaña ya marcada).
+     *
+     * instalar() es idempotente y apaga el oyente antes de mover la
+     * selección, así que reinstalar no navega. Va en try/catch: un
+     * fallo aquí no puede tumbar una pantalla que estaba bien.
+     */
+    private fun soltarSinCerrar(saliente: Activity, tabPropia: String) {
+        olvidarCierre()
+        Traza.anota(
+            "ShellNav.cierreDiferido",
+            "nadie llegó en " + ESPERA_MAX_CIERRE + " ms: la pantalla se queda, no se cierra"
+        )
+        if (saliente.isFinishing || saliente.isDestroyed) return
+        try {
+            instalar(saliente, tabPropia, true)
+        } catch (err: Throwable) {
+            Traza.anota("ShellNav.soltarSinCerrar", err)
+        }
     }
 
     /**
@@ -936,6 +1042,21 @@ object ShellNav {
                     despertarWebView()
                     refActividadVisible = java.lang.ref.WeakReference(a)
 
+                    // Reloj del viaje: la primera pantalla que se reanuda
+                    // tras un toque en la barra, y que no es la que se iba,
+                    // es el destino. Más de 15 s ya no es este viaje.
+                    val t0 = toqueMenuMs
+                    if (t0 > 0L && refPorCerrar?.get() !== a) {
+                        toqueMenuMs = 0L
+                        val ms = android.os.SystemClock.uptimeMillis() - t0
+                        if (ms < 15000L) {
+                            Traza.anota(
+                                "ShellNav.viaje",
+                                toqueMenuTab + ": llegó " + a.javaClass.simpleName + " en " + ms + " ms"
+                            )
+                        }
+                    }
+
                     // Salidas 1 y 2 del cierre diferido. Ver el bloque
                     // CERRAR LA QUE SALE, arriba.
                     val pendiente = refPorCerrar?.get()
@@ -1109,10 +1230,31 @@ object ShellNav {
             if (yaSeVa(activity)) return@setOnItemSelectedListener false
 
             tabActual = destino
+            // ═══ DESPERTAR ANTES DE HABLARLE (v411) ═══
+            // El WebView se despertaba solo en onActivityResumed. Pero al
+            // abrir una pantalla nativa Android reanuda la nueva ANTES de
+            // detener MainActivity: si Capacitor o Chromium duermen el
+            // WebView en ese onStop, se queda dormido justo cuando el
+            // gestor toca la barra, y el evento espera. Llamarlo de más
+            // no cuesta nada (ver despertarWebView).
+            despertarWebView()
+            toqueMenuMs = android.os.SystemClock.uptimeMillis()
+            toqueMenuTab = destino
             ShellPlugin.emitirNavegar(destino)
             // NO `activity.finish()`. Ver el bloque CERRAR LA QUE SALE,
             // arriba: cerrarla aquí es lo que dejaba asomar el HTML.
-            if (cerrarAlNavegar) cerrarCuandoLlegueLaSiguiente(activity)
+            if (cerrarAlNavegar) cerrarCuandoLlegueLaSiguiente(activity, tabPropia)
+            // v413: DESPUÉS de armar el cierre, no antes — si el destino
+            // ya estaba vivo y se repinta en sitio, esa salida cierra la
+            // pendiente, y tiene que haber una pendiente que cerrar.
+            val atajo = abrirSinEsperar
+            if (atajo != null) {
+                try {
+                    atajo(activity, destino)
+                } catch (err: Throwable) {
+                    Traza.anota("ShellNav.abrirSinEsperar", err)
+                }
+            }
             true
         }
 
