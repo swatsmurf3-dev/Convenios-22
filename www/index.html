@@ -8844,6 +8844,17 @@ async function _msgGenerar(valores){
   let panelPrevio=false;
   try{ panelPrevio = localStorage.getItem('iaPanelV2')==='1'; }catch(err){ window._traza && window._traza("index/elegida", err); }
   try{
+    // ── LA HOJA NATIVA GENERA SIEMPRE CON EL PANEL v1 (anotado en la v417) ──
+    // Esto deja `_iaPanelV2` en false mientras corre el generador, y dos
+    // generadores solo van al servidor con el panel v2: negociación
+    // (ia-negociacion.js) y el mensaje a número libre (ia-directos.js).
+    // Desde esta hoja, los dos se arman en el teléfono —negociación además
+    // con la plantilla v1— y los revisa el teléfono, nunca armar-prompt ni
+    // su modo `final`. La ficha, la negociación directa, la respuesta legal
+    // y el Centro de envío sí pasan por el servidor.
+    // Se deja así A PROPÓSITO por ahora: cambiarlo cambia qué mensaje sale
+    // (negociación pasaría a la plantilla v2). Se decide con el paso 5 de
+    // MIGRACION.md, cuando Kotlin pida el texto al servidor directamente.
     if(panelPrevio && window.setPanelIAv2) window.setPanelIAv2(false);
     // ── RED DE SEGURIDAD ─────────────────────────────────────────────
     // Los fetch ya llevan su propio tope, pero este await es la única

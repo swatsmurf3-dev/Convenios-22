@@ -94,6 +94,7 @@ import {
   borrarHistorialIA, leerContactoIA, guardarContactoIA,
   borrarContactoIA, ultimoMensajeClienteIA, calcularSaldoConvenioIA,
   fetchConTope,
+  pedirFinalIA, finalDelServidorIA, revisionDelServidorIA, etiquetaRevisionIA,
 } from './ia-mensajes.js';
 // El motor de Mensajes Directos vive en ia-nucleo-dir.js: es puro y el
 // servidor lo importa igual que el teléfono. Aquí queda solo lo que
@@ -1186,6 +1187,7 @@ window.generarMensajeDirecto = async function(){
     // lo que le enseña el registro.
     let data=null, lastErr=null, viaServidor=false;
     let _srvSys='', _srvUser='';   // los prompts reales, si contesto el servidor
+    let _srvFinal=null;            // v417: el texto ya revisado por el servidor
     if(_iaPanelV2){
       try{
         const ctrl=new AbortController();
@@ -1237,7 +1239,8 @@ window.generarMensajeDirecto = async function(){
               // contra la repetición es misMensajes.
               misMensajes:bloqueMisMensajesDir,
               palancasGastadas:_palancasGastadasDir
-            }
+            },
+            ...pedirFinalIA()
           })
         }, 30000);
         clearTimeout(reloj);
@@ -1251,6 +1254,7 @@ window.generarMensajeDirecto = async function(){
           // Mismo arreglo que ya tenía la ficha.
           if(Array.isArray(js.palancas) && window.guardarPalancasGastadasIA)
             window.guardarPalancasGastadasIA(_claveHistDir, js.palancas);
+          _srvFinal = await finalDelServidorIA(js);
         }
         else if(js && js.gemini && js.gemini.error) lastErr=js.gemini.error;
         else if(js && js.error) lastErr=js.error;
@@ -1294,9 +1298,10 @@ window.generarMensajeDirecto = async function(){
     // hay texto. Y un bloqueo del filtro, que antes llegaba como
     // "Respuesta vacia, intenta de nuevo", ahora se llama por su nombre.
     const _r=leerRespuestaIA(data);
-    let texto=_r.texto;
+    // Con el texto del servidor, la memoria recibe la PRIMERA vuelta, como aquí.
+    let texto=_srvFinal ? _srvFinal.textoPrimero : _r.texto;
     if(!texto) throw new Error(_r.motivo);
-    const cortado = _r.cortado;
+    const cortado = _srvFinal ? _srvFinal.cortado : _r.cortado;
 
     guardarPrevMsgIA('dir:'+_dirTel10, 'directo', texto); // memoria anti-repetición por teléfono
     variedadRegistrarIA(_esRecadoVar ? 'recado' : 'dir', texto);
@@ -1306,7 +1311,8 @@ window.generarMensajeDirecto = async function(){
     // segunda tampoco pasa, se entrega igual y marcada — el gestor
     // está en la calle y sin mensaje es peor que con observación.
     const _cifrasRecadoD = cifrasAutorizadasIA(firmaTelLinea, telefono);
-    const _rev = await revisarYCorregirIA(texto, {contexto:'directos', relacion:V2D.relacion,
+    // v417: la revisión del servidor, si llegó completa; si no, la de aquí.
+    const _rev = _srvFinal ? revisionDelServidorIA(_srvFinal) : await revisarYCorregirIA(texto, {contexto:'directos', relacion:V2D.relacion,
                                        // La oferta capturada AUTORIZA cifras por sí sola, igual que
                                        // en la ficha: el interruptor de monto habla del atraso, no
                                        // de lo que aprobó el dispositivo.
@@ -1329,7 +1335,7 @@ window.generarMensajeDirecto = async function(){
     texto = _rev.texto;
     const gr = _rev.gr;
     const dbgDir=document.getElementById('dir-debug-linea');
-    if(dbgDir) dbgDir.textContent = `${gr.resumen} · ${BUILD_IA} · ${viaServidor?'servidor':'teléfono'}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª sin éxito'):''} · ${_iaPanelV2?('panel v2 · '+V2D.escena+'→'+V2D.resultado+' · '+(V2D.relacion==='referencia'?'RECADO · ':'')+V2D.presion+' · '):''}manual leído: ${montoManual>0?'$'+montoManual:'—'} · días: ${diasManual>0?diasManual:'—'}`;
+    if(dbgDir) dbgDir.textContent = `${gr.resumen} · ${BUILD_IA} · ${viaServidor?'servidor':'teléfono'}${etiquetaRevisionIA(!!_srvFinal)}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª sin éxito'):''} · ${_iaPanelV2?('panel v2 · '+V2D.escena+'→'+V2D.resultado+' · '+(V2D.relacion==='referencia'?'RECADO · ':'')+V2D.presion+' · '):''}manual leído: ${montoManual>0?'$'+montoManual:'—'} · días: ${diasManual>0?diasManual:'—'}`;
     document.getElementById('dir-preview').value=texto;
     document.getElementById('dir-resultado').style.display='block';
     if(msgEl){
@@ -1511,6 +1517,7 @@ window.generarNegociacionDirecto = async function(){
     // siempre arma el mismo prompt, así que va siempre por servidor con
     // el respaldo de abajo.
     let data=null, lastErr=null, modeloUsado='', viaServidor=false;
+    let _srvFinal=null;            // v417: el texto ya revisado por el servidor
     try{
       const ctrl=new AbortController();
       const reloj=setTimeout(()=>ctrl.abort(), 12000);
@@ -1524,12 +1531,16 @@ window.generarNegociacionDirecto = async function(){
             noRepetir:obtenerBloqueNoRepetirIA('dir:'+tel10, 'negociacion'),
             variedad:bloqueVariedadIA('neg'),
             historial:bloqueHistorial
-          }
+          },
+          ...pedirFinalIA()
         })
       }, 30000);
       clearTimeout(reloj);
       const js=await resS.json();
-      if(js && js.gemini && !js.gemini.error){ data=js.gemini; viaServidor=true; modeloUsado='servidor'; }
+      if(js && js.gemini && !js.gemini.error){
+        data=js.gemini; viaServidor=true; modeloUsado='servidor';
+        _srvFinal = await finalDelServidorIA(js);
+      }
       else if(js && js.gemini && js.gemini.error) lastErr=js.gemini.error;
       else if(js && js.error) lastErr=js.error;
     }catch(e){
@@ -1568,7 +1579,8 @@ window.generarNegociacionDirecto = async function(){
     // hay texto. Y un bloqueo del filtro, que antes llegaba como
     // "Respuesta vacia, intenta de nuevo", ahora se llama por su nombre.
     const _r=leerRespuestaIA(data);
-    let texto=_r.texto;
+    // Con el texto del servidor, la memoria recibe la PRIMERA vuelta, como aquí.
+    let texto=_srvFinal ? _srvFinal.textoPrimero : _r.texto;
     if(!texto) throw new Error(_r.motivo);
 
     guardarPrevMsgIA('dir:'+tel10, 'negociacion', texto);
@@ -1578,17 +1590,20 @@ window.generarNegociacionDirecto = async function(){
     // mensaje UNA vez más, diciéndole al modelo qué rompió. Si la
     // segunda tampoco pasa, se entrega igual y marcada — el gestor
     // está en la calle y sin mensaje es peor que con observación.
-    const _rev = await revisarYCorregirIA(texto, {contexto:'negociacion', permitirCifras:incluirMonto}, (bloqueCorreccion) =>
+    // v417: la revisión del servidor, si llegó completa; si no, la de aquí.
+    // Ojo: la de aquí corrige con SU prompt de sistema (otro sorteo); la del
+    // servidor, con el que escribió el texto. Ver recetaDelTelefono.
+    const _rev = _srvFinal ? revisionDelServidorIA(_srvFinal) : await revisarYCorregirIA(texto, {contexto:'negociacion', permitirCifras:incluirMonto}, (bloqueCorreccion) =>
       segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:systemPrompt, contents:[{parts:[{text:userPrompt}]}],
                        genCfg:configGeneracionIA('negociacionDirecta', MODELOS_REDACCION[0]),
                        bloqueCorreccion}));
     texto = _rev.texto;
     const gr = _rev.gr;
     const dbg=document.getElementById('dir-neg-debug-linea');
-    if(dbg) dbg.textContent = `${gr.resumen} · ${BUILD_IA} · negociación directa${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª sin éxito'):''} · ${modeloUsado.replace('-preview','')} · ${incluirMonto?('monto $'+Math.round(montoNum)):'SIN cifras'} · historial: ${contarTurnosHistorialIA(clave)} turno(s)`;
+    if(dbg) dbg.textContent = `${gr.resumen} · ${BUILD_IA} · negociación directa${etiquetaRevisionIA(!!_srvFinal)}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª sin éxito'):''} · ${modeloUsado.replace('-preview','')} · ${incluirMonto?('monto $'+Math.round(montoNum)):'SIN cifras'} · historial: ${contarTurnosHistorialIA(clave)} turno(s)`;
     document.getElementById('dir-neg-preview').value=texto;
     document.getElementById('dir-neg-resultado').style.display='block';
-    if(msgEl && _r.cortado){
+    if(msgEl && (_srvFinal ? _srvFinal.cortado : _r.cortado)){
       msgEl.style.color='var(--amber)'; msgEl.textContent='⚠️ El mensaje pudo cortarse. Revísalo o vuelve a generar.';
     }
   }catch(e){
