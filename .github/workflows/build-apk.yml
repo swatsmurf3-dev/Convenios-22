@@ -2275,6 +2275,14 @@ jobs:
 
       # Copia de respaldo, por si la publicación falla.
       - name: Guardar como artefacto
+        # Es solo un respaldo: si falla, NO debe tumbar la publicación.
+        #
+        # En la v414 la cuota de artefactos de GitHub se llenó otra vez
+        # ("Artifact storage quota has been hit"): el APK compiló, pasó
+        # todas las pruebas y la verificación, y aun así no se publicó
+        # porque este paso falló y el de Releases quedó saltado. Releases
+        # no cuenta contra esa cuota, así que el APK sí puede llegar.
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: ConvAU-apk
