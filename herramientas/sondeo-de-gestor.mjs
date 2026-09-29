@@ -1,11 +1,16 @@
 // Espejo del sondeo: se comprueba la LOGICA, no la red.
-const GESTORES = [
-  {id:'angel',   config:{apiKey:'K-ANGEL'}},
-  {id:'garcia',  config:{apiKey:'K-GARCIA'}},
-  {id:'romero',  config:{apiKey:'K-ROMERO'}},
-  {id:'camacho', config:{apiKey:'K-CAMACHO'}},
-  {id:'josue',   config:{apiKey:'K-JOSUE'}},
-];
+import { readFileSync } from 'node:fs';
+const RAIZ = new URL('..', import.meta.url).pathname;
+const html = readFileSync(RAIZ + 'www/index.html', 'utf8');
+const kt = readFileSync(RAIZ + 'native-plugins/nucleo/java/mx/controla/convau/LoginReglas.kt', 'utf8');
+
+// LOS GESTORES SALEN DE index.html (v419). La lista escrita a mano aquí
+// se quedó en cinco cuando ya eran seis: el abanico que se comprobaba no
+// era el de la app. Las llaves son de mentira; los ids y el orden, los de
+// GESTORES.
+const IDS = [...((html.match(/const GESTORES = \[([\s\S]*?)\n\];/) || [, ''])[1]).matchAll(/\bid:\s*'([a-z]+)'/g)].map(m => m[1]);
+const GESTORES = IDS.map(id => ({ id, config: { apiKey: 'K-' + id.toUpperCase() } }));
+const N = IDS.length;
 let CUENTAS = {};      // apiKey -> {correo, pass}
 let RED = true;
 let peticiones = [];
@@ -92,28 +97,28 @@ CUENTAS = {
 };
 
 console.log('\nSONDEO DE GESTOR\n');
-afirmar('Josue sin memoria: abanico de 5, gana uno',
-  await entrar('josue@x.com','zzzz',null), {ids:['josue'], n:5});
+afirmar(`Josue sin memoria: abanico de ${N}, gana uno`,
+  await entrar('josue@x.com','zzzz',null), {ids:['josue'], n:N});
 afirmar('Josue recordado: UNA sola peticion',
   await entrar('josue@x.com','zzzz','josue'), {ids:['josue'], n:1});
-afirmar('recordado equivocado: 1 fallida + abanico de 5',
-  await entrar('romero@x.com','abcd','josue'), {ids:['romero'], n:6});
+afirmar(`recordado equivocado: 1 fallida + abanico de ${N}`,
+  await entrar('romero@x.com','abcd','josue'), {ids:['romero'], n:N + 1});
 afirmar('Angel: contestan dos, hay que desempatar',
-  await entrar('angel@x.com','1234',null), {ids:['angel','garcia'], n:5});
+  await entrar('angel@x.com','1234',null), {ids:['angel','garcia'], n:N});
 afirmar('Angel recordado en garcia: una peticion, sin empate',
   await entrar('angel@x.com','1234','garcia'), {ids:['garcia'], n:1});
 afirmar('contrasena mal: dice credencial',
-  await entrar('josue@x.com','mala',null), {error:'credencial', n:5});
+  await entrar('josue@x.com','mala',null), {error:'credencial', n:N});
 afirmar('gestor sin cuenta creada: dice credencial',
-  await entrar('camacho@x.com','x',null), {error:'credencial', n:5});
+  await entrar('camacho@x.com','x',null), {error:'credencial', n:N});
 
 // ── UN PROYECTO QUE NO CONTESTA NO PUEDE COLGAR A LOS CINCO ────────
 MUDOS = new Set(['K-ROMERO']);
 afirmar('un proyecto mudo no cuelga el sondeo: los demas contestan',
-  await entrar('josue@x.com','zzzz',null), {ids:['josue'], n:5});
-MUDOS = new Set(['K-ANGEL','K-GARCIA','K-ROMERO','K-CAMACHO','K-JOSUE']);
+  await entrar('josue@x.com','zzzz',null), {ids:['josue'], n:N});
+MUDOS = new Set(GESTORES.map(g => g.config.apiKey));
 afirmar('todos mudos: dice sin red, NO que la contrasena este mal',
-  await entrar('josue@x.com','zzzz',null), {error:'sin red', n:5});
+  await entrar('josue@x.com','zzzz',null), {error:'sin red', n:N});
 MUDOS = new Set();
 
 // ── ORDEN DEL DESEMPATE ───────────────────────────────────────────
@@ -125,5 +130,23 @@ afirmar('empate: se CIERRA la hoja antes de pintar el selector',
 
 RED = false;
 afirmar('sin red: NO dice que la contrasena este mal',
-  await entrar('josue@x.com','zzzz',null), {error:'sin red', n:5});
+  await entrar('josue@x.com','zzzz',null), {error:'sin red', n:N});
+RED = true;
+
+// ── EL PORT DE KOTLIN (v419, LoginNativo.PURO) ─────────────────────
+// Con el login nativo el sondeo lo hace Kotlin (nucleo/LoginReglas.kt).
+// La lógica la prueban LoginReglasTest (en el CI) y espejo-login.mjs, que
+// corre el doLogin REAL. Aquí va lo que se rompe callado si se cambia en
+// JS y no en Kotlin: la URL, los topes y los textos. Y el desempate NO
+// cierra la hoja en Kotlin: pregunta encima de ella (un diálogo nativo).
+const url = (html.match(/await fetch\(\s*'([^']+)' \+ g\.config\.apiKey/) || [])[1];
+afirmar('Kotlin pregunta a la misma URL que JS', !!url && kt.includes('"' + url + '" + apiKey'), true);
+afirmar('mismo tope por petición (8 s)', [/setTimeout\(\(\) => freno\.abort\(\), 8000\)/.test(html), /TOPE_PETICION_MS = 8000L/.test(kt)], [true, true]);
+afirmar('mismos vigilantes (12 s preguntando, 8 s abriendo la sesión)',
+  [/_vigilarPaso\('preguntando a las carteras', 12000\)/.test(html), /VIGILA_SONDEO_MS = 12000L/.test(kt), /_vigilarPaso\('abriendo la sesion de Firebase', 8000\)/.test(html), /VIGILA_SESION_MS = 8000L/.test(kt)], [true, true, true, true]);
+afirmar('mismos textos de credencial y sin red',
+  ['Correo o contrasena incorrectos.', 'Sin conexion. No se pudo verificar la cuenta.'].map(t => html.includes("'" + t + "'") && kt.includes('"' + t + '"')), [true, true]);
+afirmar('Kotlin: primero ultimoGestor, luego el abanico; «hubo red» si contestó alguna',
+  [/primeraRonda\(ultimo: String\?, gestores: List<Gestor>\): List<String>\? =\s*if \(!ultimo\.isNullOrEmpty\(\) && gestores\.any \{ it\.id == ultimo \}\) listOf\(ultimo\) else null/.test(kt),
+   /partes\.any \{ it\.hubloRed \}/.test(kt)], [true, true]);
 console.log('');

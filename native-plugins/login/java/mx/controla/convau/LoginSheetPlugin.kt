@@ -42,6 +42,51 @@ import com.getcapacitor.annotation.CapacitorPlugin
 @CapacitorPlugin(name = "LoginSheetPlugin")
 class LoginSheetPlugin : Plugin() {
 
+    /**
+     * v419 · LOGIN NATIVO PURO — lo que LoginNativo necesita del puente:
+     * la Activity que aloja el WebView, el propio WebView y los eventos a
+     * JS. Cada evento va con su notifyListeners literal (así
+     * herramientas/oyentes-de-hoja.mjs comprueba que JS lo escucha).
+     */
+    companion object {
+        @Volatile private var instancia: LoginSheetPlugin? = null
+
+        /** Siempre el MainActivity (Plugin.activity), o null sin plugin. */
+        fun actividadPuente(): android.app.Activity? = instancia?.activity
+
+        fun webView(): android.webkit.WebView? = instancia?.bridge?.getWebView()
+
+        private fun emitir(evento: String, enviar: (LoginSheetPlugin) -> Unit): String {
+            val inst = instancia
+            return Traza.emitir(evento, inst?.bridge != null, inst?.tieneOyentes(evento) == true) {
+                if (inst != null) enviar(inst)
+            }
+        }
+
+        fun emitirLoginExitoso(): String = emitir("loginExitoso") { it.notifyListeners("loginExitoso", JSObject()) }
+
+        fun emitirLoginCancelado(): String = emitir("loginCancelado") { it.notifyListeners("loginCancelado", JSObject()) }
+
+        /** Kotlin abrió LA sesión: JS inicia su SDK Web (ver LoginNativo.entregarAJs). */
+        fun emitirSesionNativa(d: JSObject): String = emitir("sesionNativa") { it.notifyListeners("sesionNativa", d) }
+
+        /** Kotlin cerró la sesión: JS cierra la de su SDK Web. */
+        fun emitirSesionCerrada(): String = emitir("sesionCerrada") { it.notifyListeners("sesionCerrada", JSObject()) }
+
+        /** Kotlin olvidó el gestor: JS recarga (su SDK Web es de la cartera anterior). */
+        fun emitirGestorCambiado(d: JSObject): String = emitir("gestorCambiado") { it.notifyListeners("gestorCambiado", d) }
+    }
+
+    override fun load() {
+        super.load()
+        instancia = this
+        PrefsNativas.iniciar(context)
+    }
+
+    override fun handleOnDestroy() {
+        if (instancia === this) instancia = null
+        super.handleOnDestroy()
+    }
 
     @PluginMethod
     fun mostrarLogin(call: PluginCall) {
@@ -52,6 +97,15 @@ class LoginSheetPlugin : Plugin() {
         val act = activity
         if (act !is FragmentActivity) {
             call.reject("No se pudo abrir el login nativo: actividad no compatible.")
+            return
+        }
+
+        // v419: con LoginNativo.PURO la hoja la arma LoginNativo (mismos
+        // rechazos, misma idempotencia). Con el interruptor apagado sigue
+        // todo lo de abajo, sin tocar.
+        if (LoginNativo.PURO) {
+            val motivo = LoginNativo.mostrarDesdeJs(act, bridge?.getWebView())
+            if (motivo == null) call.resolve() else call.reject(motivo)
             return
         }
 
@@ -149,6 +203,51 @@ class LoginSheetPlugin : Plugin() {
             existente?.dismiss()
         }
         call.resolve()
+    }
+
+    /**
+     * v419 · tomarEntrega({gestorId}) → {gestorId, correo, pass} o {}. Las
+     * credenciales con que Kotlin acaba de abrir la sesión nativa, para que
+     * JS inicie su SDK Web sin volver a sondear. Se sueltan al leerlas.
+     */
+    @PluginMethod
+    fun tomarEntrega(call: PluginCall) {
+        val gestorId = call.getString("gestorId") ?: ""
+        // En el principal, como la entrega: leerla y soltarla no se cruza con otra.
+        ShellNav.enPrincipal {
+            val o = JSObject()
+            try {
+                val e = LoginNativo.tomarEntrega(gestorId)
+                if (e != null) {
+                    o.put("gestorId", e.first)
+                    o.put("correo", e.second)
+                    o.put("pass", e.third)
+                }
+            } catch (t: Throwable) {
+                Traza.anota("LoginSheetPlugin.tomarEntrega", t)
+            }
+            call.resolve(o)
+        }
+    }
+
+    /** v419 · doLogout de JS: con PURO se cierra también la sesión nativa. */
+    @PluginMethod
+    fun cerrarSesionNativa(call: PluginCall) {
+        ShellNav.enPrincipal {
+            try { LoginNativo.alCerrarSesionDesdeJs() } catch (t: Throwable) { Traza.anota("LoginSheetPlugin.cerrarSesionNativa", t) }
+            call.resolve()
+        }
+    }
+
+    /** v419 · JS cambió la contraseña: con PURO la sesión nativa vuelve a entrar con la nueva. */
+    @PluginMethod
+    fun contrasenaCambiada(call: PluginCall) {
+        val correo = call.getString("correo") ?: ""
+        val nueva = call.getString("nueva") ?: ""
+        ShellNav.enPrincipal {
+            try { LoginNativo.alCambiarContrasenaDesdeJs(context, correo, nueva) } catch (t: Throwable) { Traza.anota("LoginSheetPlugin.contrasenaCambiada", t) }
+            call.resolve()
+        }
     }
 
     /** hasListeners() es protegido: esto lo deja usable desde Traza. */
