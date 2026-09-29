@@ -550,8 +550,9 @@ jobs:
       # daño, y así ninguna pieza ya probada cambia de comportamiento.
       #
       # EXCLUSIONES a propósito: NativeScreenGate.kt y LoginFragment.kt
-      # pertenecen al primer diseño de Login, el que crasheaba. Siguen
-      # en el repositorio como referencia histórica y no deben compilarse.
+      # pertenecían al primer diseño de Login, el que crasheaba. Se
+      # borraron del repositorio en la v416; la exclusión se queda como
+      # guarda por si alguien los vuelve a subir desde un zip viejo.
       - name: Copiar todas las piezas nativas (genérico, sin lista que mantener)
         run: |
           set -e
@@ -610,9 +611,8 @@ jobs:
       # ── LOGIN NATIVO — REDISEÑADO ──────────────────────────────────────
       # Solo se copian 2 .kt: LoginSheet.kt (el BottomSheetDialogFragment)
       # y LoginSheetPlugin.kt (el @CapacitorPlugin que lo invoca desde
-      # JS). NativeScreenGate.kt y el LoginFragment.kt anteriores NO se
-      # copian — pertenecían al diseño que crasheaba y ya no se usan; se
-      # quedan sin tocar en el repositorio como referencia histórica.
+      # JS). NativeScreenGate.kt y el LoginFragment.kt anteriores
+      # pertenecían al diseño que crasheaba; se borraron en la v416.
       #
       # A diferencia del intento anterior, aquí NO se toca MainActivity
       # más que con una línea de registerPlugin() — el mismo patrón

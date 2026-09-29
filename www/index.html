@@ -400,8 +400,6 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
       if (visible('modal-overlay'))      { window.closeModal && window.closeModal(); return; }
       // 3) Hojas/paneles de Ajustes
       if (visible('dash-filter-sheet'))  { window.closeDashFilterSheet && window.closeDashFilterSheet(); return; }
-      const detalleRutas = document.getElementById('hr-detalle-dia');
-      if (detalleRutas && !detalleRutas.classList.contains('hidden')) { window.hrVolver && window.hrVolver(); return; }
       const panelAbierto = document.querySelector('.ajustes-panel:not(.hidden)');
       if (panelAbierto) { panelAbierto.classList.add('hidden'); return; }
       // 4) Si no estás en Hoy, regresa a Hoy (como cualquier app con pestañas)
@@ -594,7 +592,7 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
 // cuando el navegador ya confirmó que fue un toque real, así que nunca
 // compite con el gesto de scroll.
 (function(){
-  const SEL = 'button, a.cli2-wa-btn, .ticket, .dash-row, .cli2-tile, .rz-tile, .sel-gestor-boleto, .zona-acc-head';
+  const SEL = 'button, a.cli2-wa-btn, .ticket, .dash-row, .cli2-tile, .sel-gestor-boleto, .zona-acc-head';
   document.addEventListener('click', function(e){
     const el = e.target.closest(SEL);
     if(!el || el.disabled) return;
@@ -1229,49 +1227,6 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
 .ap-title{font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ap-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:20px 16px calc(28px + env(safe-area-inset-bottom,0))}
 
-/* ── RUTA NATIVA ── */
-.btn-ruta{background:var(--blue);color:#fff;border:none;border-radius:11px;padding:10px 16px;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:all .15s;font-family:'Inter',sans-serif;-webkit-tap-highlight-color:transparent}
-.btn-ruta:hover:not(:disabled){background:#e8600f}
-.btn-ruta:disabled{opacity:.5;cursor:not-allowed}
-.btn-ruta.activa{background:var(--red-bg);color:var(--red);border:1.5px solid var(--red)}
-.ruta-toggle-row{display:flex;gap:6px;margin-bottom:16px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:4px}
-.ruta-toggle-btn{flex:1;border:none;background:transparent;border-radius:9px;padding:9px 0;font-size:13px;font-weight:700;cursor:pointer;color:var(--muted);transition:all .15s;font-family:'Inter',sans-serif}
-.ruta-toggle-btn.active-toggle{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.25);border:1px solid var(--line)}
-#hoy-mapa-ruta{margin-bottom:16px}
-#hoy-mapa-canvas{width:100%;height:340px;border-radius:14px;overflow:hidden;background:var(--card2)}
-.ruta-sin-gps{background:var(--amber-bg);border:1.5px solid var(--amber);border-radius:var(--radius);padding:12px 14px;margin-bottom:10px;display:flex;align-items:center;gap:10px}
-.ruta-sin-gps-icon{color:var(--amber);flex-shrink:0;display:flex}
-.ruta-sin-gps-info{flex:1}
-.ruta-sin-gps-info strong{font-size:13px;font-weight:700;color:var(--ink);display:block}
-.ruta-sin-gps-info span{font-size:12px;color:var(--ink2)}
-.ruta-resumen-bar{background:var(--card);border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow);padding:14px 16px;margin-bottom:16px}
-.ruta-resumen-stats{display:flex;gap:16px;margin-bottom:10px;flex-wrap:wrap}
-.ruta-stat{display:flex;flex-direction:column;gap:2px}
-.ruta-stat .rv{font-size:20px;font-weight:600;font-family:'DM Mono',monospace}
-.ruta-stat .rl{font-family:'DM Mono',monospace;font-size:9.5px;font-weight:500;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
-
-/* ── SELECTOR DE ZONA AL INICIAR RUTA ── */
-.rz-modal{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 70px rgba(0,0,0,.5);width:100%;max-width:520px;max-height:90vh;overflow-y:auto;padding:22px 18px 26px}
-.rz-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:4px}
-.rz-title{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:24px;text-transform:uppercase;letter-spacing:.01em;line-height:1.05;color:var(--ink)}
-.rz-sub{font-size:12.5px;color:var(--muted);margin-bottom:16px}
-.rz-close{background:var(--card2);border:none;border-radius:9px;width:34px;height:34px;cursor:pointer;color:var(--muted);display:flex;align-items:center;justify-content:center;flex-shrink:0;-webkit-tap-highlight-color:transparent}
-.rz-all{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--blue);color:#fff;border:none;border-radius:13px;padding:14px 16px;margin-bottom:12px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s}
-.rz-all:active{transform:scale(.97)}
-.rz-all-name{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:18px;text-transform:uppercase;letter-spacing:.02em}
-.rz-all-count{font-family:'DM Mono',monospace;font-size:12px;opacity:.9}
-.rz-masonry{column-count:2;column-gap:10px}
-.rz-tile{break-inside:avoid;-webkit-column-break-inside:avoid;margin-bottom:10px;border-radius:13px;padding:13px 12px;cursor:pointer;border:1.5px solid var(--line);background:var(--card);display:flex;flex-direction:column;gap:6px;min-height:64px;-webkit-tap-highlight-color:transparent;position:relative;clip-path:inset(0 round 13px);transition:transform .12s;touch-action:pan-y}
-.rz-tile:active{transform:scale(.96)}
-.rz-tile-name{font-family:'Barlow Condensed',sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:.01em;line-height:1.05;word-break:break-word;font-size:clamp(14px,4vw,18px);color:var(--ink);display:flex;align-items:center;gap:5px}
-.rz-tile-count{font-family:'DM Mono',monospace;font-size:11px;font-weight:500;color:var(--ink2)}
-.rz-tile-gps{font-size:10.5px;color:var(--amber);font-weight:700;display:inline-flex;align-items:center;gap:3px}
-.ruta-scope{display:inline-flex;align-items:center;gap:6px;background:var(--blue-bg);color:var(--blue);border:1.5px solid var(--blue);border-radius:99px;padding:6px 12px;font-size:12px;font-weight:700;font-family:'Inter',sans-serif;margin-bottom:12px}
-@media(max-width:700px){
-  #hoy-mapa-canvas{height:280px}
-  .btn-ruta{padding:10px 12px;font-size:12px}
-}
-
 /* ── LOGIN — el boleto de abordar ─────────────────────────────
    La misma pieza del arranque, ahora con el talón del gestor
    elegido y los campos dentro del cuerpo del boleto. ────────── */
@@ -1618,17 +1573,6 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
       <input type="text" id="hoy-busqueda" placeholder="🔍 Buscar cliente de hoy…" oninput="window.setHoyBusqueda(this.value)" style="flex:1">
     </div>
 
-    <!-- Toggle lista/mapa — solo visible en modo ruta -->
-    <div class="ruta-toggle-row hidden" id="hoy-ruta-toggle">
-      <button class="ruta-toggle-btn active-toggle" id="ruta-btn-lista" onclick="window.alternarVistaRuta('lista')">📋 Lista</button>
-      <button class="ruta-toggle-btn" id="ruta-btn-mapa" onclick="window.alternarVistaRuta('mapa')">🗺️ Mapa</button>
-    </div>
-
-    <!-- Mapa de ruta — oculto por defecto -->
-    <div id="hoy-mapa-ruta" class="hidden">
-      <div id="hoy-mapa-canvas"></div>
-    </div>
-
     <!-- Lista normal / lista de ruta — comparten el mismo contenedor -->
     <div id="hoy-lista-normal">
       <div id="hoy-lista"></div>
@@ -1885,11 +1829,6 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
       <button type="button" class="ajustes-row" onclick="window.abrirPanelAjustes('cuenta')">
         <span class="ar-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 018 0v3.5"/></svg></span>
         <span class="ar-main"><span class="ar-title">Mi cuenta</span><span class="ar-sub">Cambia tu propia contraseña</span></span>
-        <span class="ar-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span>
-      </button>
-      <button type="button" class="ajustes-row" onclick="window.abrirPanelAjustes('historial-rutas')">
-        <span class="ar-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></svg></span>
-        <span class="ar-main"><span class="ar-title">Historial de rutas</span><span class="ar-sub">Revisa cómo hiciste tu ruta en días anteriores</span></span>
         <span class="ar-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span>
       </button>
       <button type="button" class="ajustes-row" onclick="window.abrirPanelAjustes('zonas')">
@@ -2226,18 +2165,6 @@ tr.row-venc td:first-child{border-left:3px solid var(--red)}
         <button class="btn btn-primary" id="pwd-btn" onclick="window.cambiarMiContrasena()">Cambiar contraseña</button>
         <div id="pwd-msg" style="margin-top:12px;font-size:13px;font-weight:600"></div>
       </div>
-    </div>
-  </div>
-
-  <!-- Panel: Historial de rutas (idea #46 del MD) -->
-  <div class="ajustes-panel hidden" id="ajustes-panel-historial-rutas">
-    <div class="ap-header">
-      <button type="button" class="ap-back" onclick="window.hrVolver()" aria-label="Volver"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
-      <div class="ap-title" id="hr-titulo">Historial de rutas</div>
-    </div>
-    <div class="ap-body">
-      <div id="hr-lista-dias"><p style="font-size:13px;color:var(--muted);text-align:center;padding:20px 0">Cargando…</p></div>
-      <div id="hr-detalle-dia" class="hidden"></div>
     </div>
   </div>
 
@@ -3810,16 +3737,7 @@ onAuthStateChanged(auth, user=>{
       ls.classList.add('fade-out');
       setTimeout(()=>ls.style.display='none',350);
       const av=document.querySelector('.view.active')?.id?.replace('view-','');
-      if(av==='hoy'){
-        // Si hay una ruta activa (modo mapa o lista de ruta), no pisar ese HTML con
-        // la vista normal de "Hoy" — solo refrescar la sub-vista de ruta que corresponda.
-        if(_rutaActiva){
-          if(_rutaVista==='mapa') _renderRutaMapa(_rutaOrden,_rutaUltimoSnap||{});
-          else _renderRutaLista(_rutaOrden,_rutaSinUbic,_rutaUltimoSnap||{});
-        } else if(!_hoyEsNativa()){
-          renderHoy();
-        }
-      }
+      if(av==='hoy' && !_hoyEsNativa()) renderHoy();
       if(window._actualizarHoyNativa) window._actualizarHoyNativa();
       _abrirHoyNativaAlArrancar();
       // Si Cartera nativa está activa, no se re-pinta el HTML viejo en
@@ -3828,10 +3746,7 @@ onAuthStateChanged(auth, user=>{
       if(av==='dashboard' && !_carteraEsNativa()) renderDash();
       if(av==='clientes'  && !_carteraEsNativa()) window.renderClientes();
       if(window._actualizarCarteraNativa) window._actualizarCarteraNativa();
-      if(av==='calendario' && !_agendaEsNativa()) renderCalendar();
-      // Si Agenda nativa está abierta, se le reenvían los datos nuevos
-      // en vez de re-pintar el HTML que nadie está viendo.
-      if(window._actualizarAgendaNativa) window._actualizarAgendaNativa();
+      if(av==='calendario') renderCalendar();
       if(window._mk && !document.getElementById('modal-overlay').classList.contains('hidden'))
         window.openModal(window._mk);
     }, err=>{
@@ -4253,10 +4168,9 @@ window.showView=function(v){
   // Mismo criterio ya confirmado en Login, Cartera y Hoy: si la
   // pantalla nativa existe NO se pinta primero el HTML para taparlo un
   // instante después.
-  if(v==='calendario'){
-    if(!_agendaEsNativa()) renderCalendar();
-    _abrirAgendaNativaSiCorresponde();
-  }
+  // Agenda se fusionó en Hoy y su pantalla nativa se retiró: el
+  // calendario HTML solo se ve en el navegador.
+  if(v==='calendario') renderCalendar();
   // Mismo criterio ya confirmado en Login, Cartera, Hoy y Agenda: si la
   // pantalla nativa existe NO se pinta primero el HTML para taparlo un
   // instante después. renderDiagnosticoHistorialIA() sí se llama en los
@@ -5473,7 +5387,6 @@ window.abrirPanelAjustes=function(nombre){
     const m=document.getElementById('pwd-msg'); if(m) m.textContent='';
   }
   if(nombre==='avisos') window.pintarPanelAvisos();
-  if(nombre==='historial-rutas') window.hrAbrir();
   if(nombre==='permisos') _pintarPermisosAjustes();
 };
 
@@ -5582,110 +5495,10 @@ window.guardarPlantillas = async function(){
   }
 };
 
-// Helpers de Firebase de uso general — el comentario original decía
-// "para el agente Gemini" (ya borrado), pero estas 4 funciones son la
-// base real de marcarVisitado(), el historial de rutas, y
-// _construirRuta() (la ruta activa de Hoy) — no son código muerto.
+// La cartera para los módulos aparte (ver también el puente de la
+// línea «Puente hacia los módulos IA», que expone lo mismo).
 window.getList = getList;
-window._gemFirebasePush = async function(datos){ await push(CREF, datos); };
-window._gemFirebaseUpdate = async function(key, datos){ await update(ref(db,`clientes/${key}`), datos); };
 
-// ── RUTAS DE COBRO (persistencia + ejecución en campo) ──────
-window._gemRutaGet = async function(fechaKey){
-  const snap = await get(ref(db,`rutas/${fechaKey}`));
-  return snap.exists() ? snap.val() : null;
-};
-window._gemRutaSet = async function(fechaKey, datos){ await update(ref(db,`rutas/${fechaKey}`), datos); };
-
-// ── HISTORIAL DE RUTAS (idea #46 del MD) ────────────────────────────
-// El nodo rutas/{fechaKey} ya existe desde que se arma cada ruta del día
-// y nunca se borra — así que el "historial" ya estaba ahí, solo faltaba
-// una pantalla para verlo. Se lee una sola vez al abrir el panel (no es
-// un listener en vivo: son datos de días pasados, no cambian solos).
-window.hrAbrir = async function(){
-  const cont = document.getElementById('hr-lista-dias');
-  const detalle = document.getElementById('hr-detalle-dia');
-  detalle.classList.add('hidden');
-  detalle.innerHTML = '';
-  cont.classList.remove('hidden');
-  cont.innerHTML = '<p style="font-size:13px;color:var(--muted);text-align:center;padding:20px 0">Cargando…</p>';
-  document.getElementById('hr-titulo').textContent = 'Historial de rutas';
-  try{
-    const snap = await get(ref(db,'rutas'));
-    const datos = snap.exists() ? snap.val() : {};
-    // Más recientes primero. fechaKey es YYYYMMDD, ordena bien como texto.
-    const dias = Object.keys(datos).sort().reverse().slice(0, 60);
-    if(!dias.length){
-      cont.innerHTML = '<p style="font-size:13px;color:var(--muted);text-align:center;padding:20px 0">Todavía no hay ninguna ruta guardada.</p>';
-      return;
-    }
-    cont.innerHTML = dias.map(fk=>{
-      const paradas = Object.values(datos[fk].paradas||{});
-      const total = paradas.length;
-      const visitadas = paradas.filter(p=>p.visitado).length;
-      const f = `${fk.slice(6,8)}/${fk.slice(4,6)}/${fk.slice(0,4)}`;
-      return `<button type="button" class="ajustes-row" style="margin-bottom:8px" onclick="window.hrVerDia('${fk}')">
-        <span class="ar-main"><span class="ar-title">${f}</span><span class="ar-sub">${visitadas} de ${total} visitadas</span></span>
-        <span class="ar-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span>
-      </button>`;
-    }).join('');
-  }catch(e){
-    console.error(e);
-    cont.innerHTML = '<p style="font-size:13px;color:var(--red);text-align:center;padding:20px 0">No se pudo cargar el historial. Revisa tu conexión.</p>';
-  }
-};
-
-window.hrVerDia = async function(fechaKey){
-  const cont = document.getElementById('hr-lista-dias');
-  const detalle = document.getElementById('hr-detalle-dia');
-  const f = `${fechaKey.slice(6,8)}/${fechaKey.slice(4,6)}/${fechaKey.slice(0,4)}`;
-  document.getElementById('hr-titulo').textContent = f;
-  cont.classList.add('hidden');
-  detalle.classList.remove('hidden');
-  detalle.innerHTML = '<p style="font-size:13px;color:var(--muted);text-align:center;padding:20px 0">Cargando…</p>';
-  try{
-    const rutaData = await window._gemRutaGet(fechaKey);
-    const paradas = Object.entries((rutaData && rutaData.paradas) || {})
-      .map(([k,p])=>({k, ...p}))
-      .sort((a,b)=>(a.orden||0)-(b.orden||0));
-    if(!paradas.length){
-      detalle.innerHTML = '<p style="font-size:13px;color:var(--muted);text-align:center;padding:20px 0">Ese día no quedó ninguna parada guardada.</p>';
-      return;
-    }
-    detalle.innerHTML = paradas.map((p,i)=>{
-      const c = DB[p.k];
-      const nombre = c ? c.nombre : '(cliente ya no está en la cartera)';
-      const domicilio = c && c.domicilio ? c.domicilio : '';
-      const notas = c && c.notas ? c.notas : '';
-      const estado = p.excluido ? '⏭️ Saltada ese día' : p.visitado ? '✅ Visitada' : '⬜ No visitada';
-      return `<div class="ajustes-row" style="cursor:default;align-items:flex-start;margin-bottom:8px">
-        <span class="ar-icon" style="font-family:'DM Mono',monospace;font-size:12px">${i+1}</span>
-        <span class="ar-main">
-          <span class="ar-title">${nombre}</span>
-          <span class="ar-sub">${estado}</span>
-          ${domicilio?`<span class="ar-sub" style="opacity:.8">📍 ${domicilio}</span>`:''}
-          ${notas?`<span class="ar-sub" style="opacity:.8">📝 ${notas}</span>`:''}
-        </span>
-      </div>`;
-    }).join('');
-  }catch(e){
-    console.error(e);
-    detalle.innerHTML = '<p style="font-size:13px;color:var(--red);text-align:center;padding:20px 0">No se pudo cargar ese día.</p>';
-  }
-};
-
-// Atrás dentro del panel: si estás viendo el detalle de un día, regresa a
-// la lista de días; si ya estás en la lista, cierra el panel completo.
-window.hrVolver = function(){
-  const detalle = document.getElementById('hr-detalle-dia');
-  if(detalle && !detalle.classList.contains('hidden')){
-    detalle.classList.add('hidden');
-    document.getElementById('hr-lista-dias').classList.remove('hidden');
-    document.getElementById('hr-titulo').textContent = 'Historial de rutas';
-  } else {
-    window.cerrarPanelAjustes('historial-rutas');
-  }
-};
 
 // ── Puentes para fotos-cliente.js. Nodo APARTE de `clientes` a propósito: así las
 // fotos no entran al onValue(CREF) que sincroniza la cartera completa en vivo. ──
@@ -5768,54 +5581,7 @@ window._fotoMiniSet = async function(cid, mini){
   else     await remove(ref(db,`fotosMini/${cid}`));
 };
 window._fotoMiniListen = function(cb){ return onValue(ref(db,'fotosMini'), snap=>cb(snap.val())); };
-window._gemRutaParadaUpdate = async function(fechaKey, clienteId, datos){
-  await update(ref(db,`rutas/${fechaKey}/paradas/${clienteId}`), datos);
-};
-window._gemRutaListen = function(fechaKey, cb){
-  return onValue(ref(db,`rutas/${fechaKey}`), snap => cb(snap.val() || {paradas:{}}));
-};
 
-window.irACliente = function(lat,lng){
-  window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,'_blank');
-};
-
-window.marcarVisitado = async function(fechaKey, clienteId){
-  await window._gemRutaParadaUpdate(fechaKey, clienteId, {visitado:true, visitadoEn:Date.now()});
-  const c = window.getList().find(x=>x._k===clienteId);
-  if(!c) return;
-  const sugerido = c.cuotaSemanal ? String(c.cuotaSemanal) : '';
-  // prompt() bloquea el hilo de JS igual que alert() y confirm(), y con
-  // una pantalla nativa encima nadie puede contestarlo: la app entera se
-  // queda muda. No hay puente nativo para pedir un número, así que esta
-  // función —que quedó sin llamadores al retirarse Ruta en la v187— se
-  // niega a correr en vez de arriesgarse. Si alguna vez se revive, hay
-  // que darle un diálogo de Android antes.
-  if(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ShellPlugin){
-    window._aviso('Esta función quedó sin pantalla al retirarse Ruta.');
-    return;
-  }
-  // SILENCIOS-OK: en modo nativo esta función ya salió por el return
-  // de arriba; esto solo corre en navegador, donde prompt() sí se ve.
-  const montoStr = prompt(`¿Cobraste algo a ${c.nombre}? Ingresa el monto (déjalo vacío si no cobraste):`, sugerido);
-  if(montoStr){
-    const monto = parseFloat(montoStr);
-    if(!isNaN(monto) && monto>0){
-      const p = c.pagosRealizados||0;
-      const hist = Array.isArray(c.historialPagos)?[...c.historialPagos]:Object.values(c.historialPagos||{});
-      hist.push({fecha:new Date().toLocaleDateString('es-MX'), monto, nota:'Registrado desde ruta del día'});
-      await window._gemFirebaseUpdate(clienteId, {pagosRealizados:p+1, historialPagos:hist});
-    }
-  }
-};
-
-window.desmarcarVisitado = async function(fechaKey, clienteId){
-  await window._gemRutaParadaUpdate(fechaKey, clienteId, {visitado:false, visitadoEn:null});
-};
-
-window.excluirDeRutaUI = async function(fechaKey, clienteId){
-  if(!(await window._confirmar('¿Saltarte a este cliente en la ruta de hoy? Solo aplica para hoy, no se edita su información.'))) return;
-  await window._gemRutaParadaUpdate(fechaKey, clienteId, {excluido:true});
-};
 
 window.agregarZona = async function(){
   const inp = document.getElementById('nueva-zona-input');
@@ -7320,258 +7086,6 @@ window.guardarEdicion=async function(){
 };
 
 
-// ── RUTA NATIVA ─────────────────────────────────────────────
-let _rutaMap     = null;   // instancia Leaflet
-let _rutaVista   = 'lista';// 'lista' | 'mapa'
-let _rutaActiva  = false;
-let _rutaOrden   = [];     // [{cliente, dist}] ordenado
-let _rutaSinUbic = [];     // clientes de hoy sin domLat/domLng
-let _rutaFKey    = null;   // clave Firebase yyyymmdd
-let _rutaLoc     = null;   // {lat, lng} del cobrador
-let _rutaUnsub2  = null;   // listener Firebase
-let _rutaUltimoSnap = null; // {paradas:{...}} más reciente recibido de _gemRutaListen — permite re-renderizar sin ir a red
-let _rutaZona    = null;   // etiqueta de la zona a la que está limitada la ruta activa (null = todas)
-
-// distancia haversine en km
-function _distKm(lat1,lng1,lat2,lng2){
-  const R=6371, dLat=(lat2-lat1)*Math.PI/180, dLng=(lng2-lng1)*Math.PI/180;
-  const a=Math.sin(dLat/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
-  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
-}
-
-// vecino más cercano desde un punto de partida
-function _ordenarPorProximidad(clientes, locInicio){
-  const rest=[...clientes]; const orden=[];
-  let actual={lat:locInicio.lat,lng:locInicio.lng};
-  while(rest.length){
-    let idxMin=0,distMin=Infinity;
-    rest.forEach((c,i)=>{const d=_distKm(actual.lat,actual.lng,c.domLat,c.domLng);if(d<distMin){distMin=d;idxMin=i;}});
-    const elegido=rest.splice(idxMin,1)[0];
-    orden.push({cliente:elegido,dist:distMin});
-    actual={lat:elegido.domLat,lng:elegido.domLng};
-  }
-  return orden;
-}
-
-function _fmtDist(km){ return km<1?`${Math.round(km*1000)} m`:`${km.toFixed(1)} km`; }
-
-// ── INICIAR RUTA ────────────────────────
-window.iniciarRutaNativa = async function(){
-  if(_rutaActiva){ _cerrarRutaNativa(); return; }
-
-  // clientes pendientes de hoy
-  const DIAS_MAP={'Domingo':0,'Lunes':1,'Martes':2,'Miércoles':3,'Jueves':4,'Viernes':5,'Sábado':6};
-  const ahora=new Date(), dowHoy=ahora.getDay(), fechaHoyStr=ahora.toLocaleDateString('es-MX');
-  const clientesHoy=getList().filter(c=>{
-    const e=estadoCliente(c); if(e==='liquidado') return false;
-    return DIAS_MAP[c.diaPago]===dowHoy;
-  });
-  function cobradoHoy(c){ return getHist(c).some(h=>h.fecha===fechaHoyStr); }
-  const pendientesHoy=clientesHoy.filter(c=>!cobradoHoy(c));
-
-  if(!pendientesHoy.length){
-    // alert() del navegador NO se ve desde una pantalla nativa: nace
-    // debajo de la Activity. Mismo motivo que el selector de zona.
-    window._aviso('No hay cobros pendientes para hoy.');
-    return;
-  }
-
-  // ¿en cuántas zonas se reparten los pendientes de hoy?
-  const zonasDistintas=[...new Set(pendientesHoy.map(c=>c.zona||'__sin_zona__'))];
-  if(zonasDistintas.length>=2){
-    // el usuario elige zona; la construcción sigue en _elegirZonaRuta()
-    _mostrarSelectorZonaRuta(pendientesHoy);
-    return;
-  }
-  // una sola zona (o todos sin zona): construir directo, sin fricción
-  _construirRuta(pendientesHoy, null);
-};
-
-// ── SELECTOR DE ZONA (mosaico de tiles, sólo si hay 2+ zonas) ──
-function _mostrarSelectorZonaRuta(pendientesHoy){
-  // agrupar por zona: A-Z, "sin zona" al final (mismo criterio que la vista Hoy)
-  const grupos={};
-  pendientesHoy.forEach(c=>{ const z=c.zona||'__sin_zona__'; (grupos[z]=grupos[z]||[]).push(c); });
-  const keys=Object.keys(grupos).sort((a,b)=>{
-    if(a==='__sin_zona__') return 1;
-    if(b==='__sin_zona__') return -1;
-    return a.localeCompare(b,'es');
-  });
-
-  window.__rutaZonaGrupos={grupos, pendientesHoy};
-
-  // DENTRO DEL APK la pregunta se hace en nativo. El overlay de abajo
-  // es un elemento del WebView, y Hoy es una Activity ENCIMA del
-  // WebView: el selector nacía invisible y "Iniciar ruta" parecía no
-  // hacer nada. Ver elegirOpcion() en ShellPlugin.kt.
-  const SPz = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ShellPlugin;
-  if(SPz && SPz.elegirOpcion){
-    const opciones = [{v:'__todas__', l:'Todas las zonas',
-                       sub:`${pendientesHoy.length} parada${pendientesHoy.length!==1?'s':''}`}];
-    keys.forEach(k=>{
-      const arr=grupos[k];
-      const sinGps=arr.filter(c=>c.domLat==null||c.domLng==null).length;
-      opciones.push({
-        v:k,
-        l:(k==='__sin_zona__'?'Sin zona':k),
-        sub:`${arr.length} parada${arr.length!==1?'s':''}` + (sinGps?` · ${sinGps} sin GPS`:'')
-      });
-    });
-    SPz.elegirOpcion({titulo:'¿Por qué zona empiezas?', opcionesJson:JSON.stringify(opciones)})
-      .then(r=>{
-        const v=(r&&r.valor)||'';
-        if(!v) return;                       // canceló: no se arma ruta
-        window._elegirZonaRuta(encodeURIComponent(v));
-      })
-      .catch(()=>{ /* si el diálogo falla, queda el overlay HTML de abajo */
-        document.getElementById('ruta-zona-overlay').classList.remove('hidden');
-      });
-    return;
-  }
-
-  const sub=document.getElementById('ruta-zona-sub');
-  if(sub) sub.textContent=`${pendientesHoy.length} cobro${pendientesHoy.length!==1?'s':''} pendiente${pendientesHoy.length!==1?'s':''} repartido${pendientesHoy.length!==1?'s':''} en ${keys.length} zonas.`;
-
-  let html=`<button type="button" class="rz-all" onclick="window._elegirZonaRuta('__todas__')">
-    <span class="rz-all-name">Todas las zonas</span>
-    <span class="rz-all-count">${pendientesHoy.length} parada${pendientesHoy.length!==1?'s':''}</span>
-  </button><div class="rz-masonry">`;
-  keys.forEach(k=>{
-    const arr=grupos[k];
-    const sinGps=arr.filter(c=>c.domLat==null||c.domLng==null).length;
-    const nombre=k==='__sin_zona__'?'Sin zona':k;
-    html+=`<button type="button" class="rz-tile" onclick="window._elegirZonaRuta('${encodeURIComponent(k)}')">
-      <div class="rz-tile-name">${ICONS.pin} ${nombre}</div>
-      <div class="rz-tile-count">${arr.length} parada${arr.length!==1?'s':''}</div>
-      ${sinGps?`<div class="rz-tile-gps">${ICONS.warn} ${sinGps} sin GPS</div>`:''}
-    </button>`;
-  });
-  html+='</div>';
-  document.getElementById('ruta-zona-tiles').innerHTML=html;
-  document.getElementById('ruta-zona-overlay').classList.remove('hidden');
-}
-
-window._cerrarSelectorZonaRuta=function(){
-  document.getElementById('ruta-zona-overlay').classList.add('hidden');
-};
-
-window._elegirZonaRuta=function(encoded){
-  const store=window.__rutaZonaGrupos; if(!store) return;
-  document.getElementById('ruta-zona-overlay').classList.add('hidden');
-  if(encoded==='__todas__'){
-    _construirRuta(store.pendientesHoy, null);
-    return;
-  }
-  const k=decodeURIComponent(encoded);
-  const arr=store.grupos[k]||[];
-  if(!arr.length){ _construirRuta(store.pendientesHoy, null); return; }
-  const label=k==='__sin_zona__'?'Sin zona':k;
-  _construirRuta(arr, label);
-};
-
-// ── CONSTRUIR RUTA (GPS → orden → Firebase → render) ──
-// pendientes: subconjunto ya filtrado (por zona o completo). zonaLabel: null = todas.
-async function _construirRuta(pendientes, zonaLabel){
-  const btn=document.getElementById('btn-iniciar-ruta');
-  if(btn){btn.disabled=true; btn.textContent='📍 Ubicando…';}
-
-  const ahora=new Date(), dowHoy=ahora.getDay(), fechaHoyStr=ahora.toLocaleDateString('es-MX');
-
-  // pedir GPS
-  let loc;
-  try{
-    loc=await new Promise((res,rej)=>{
-      if(!navigator.geolocation){rej('no_gps');return;}
-      navigator.geolocation.getCurrentPosition(
-        p=>res({lat:p.coords.latitude,lng:p.coords.longitude}),
-        ()=>rej('denied'),
-        {timeout:10000,maximumAge:60000}
-      );
-    });
-  }catch{
-    if(btn){btn.disabled=false; btn.textContent='Iniciar ruta';}
-    const d = window.__DIAG;
-    let detalle = 'Activa el GPS del dispositivo y permite el acceso cuando se te pida.';
-    if(d && d.esNativo){
-      if(!d.pluginsRegistrados.includes('Geolocation')){
-        detalle = 'El plugin nativo de ubicación no cargó (revisa Ajustes → Permisos → Copiar diagnóstico y mándalo para corregirlo).';
-      } else {
-        detalle = 'El permiso de ubicación no quedó concedido, o el GPS del teléfono está apagado. Revisa Ajustes → Permisos.';
-      }
-    }
-    window._aviso('No se pudo obtener tu ubicación. ' + detalle);
-    return;
-  }
-  _rutaLoc=loc;
-
-  // separar con/sin coordenadas
-  const conUbic=pendientes.filter(c=>c.domLat!=null&&c.domLng!=null);
-  const sinUbic=pendientes.filter(c=>c.domLat==null||c.domLng==null);
-
-  // ordenar
-  const ordenados=conUbic.length ? _ordenarPorProximidad(conUbic,loc) : [];
-  _rutaOrden=ordenados;
-  _rutaSinUbic=sinUbic;
-  _rutaActiva=true;
-  _rutaVista='lista';
-  _rutaZona=zonaLabel;
-
-  // clave Firebase
-  const fechaKey=ahora.toISOString().split('T')[0].replace(/-/g,'');
-  _rutaFKey=fechaKey;
-
-  // guardar en Firebase
-  try{
-    await window._gemRutaSet(fechaKey,{
-      fecha:ahora.toISOString().split('T')[0],
-      dia:['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][dowHoy],
-      generadaEn:Date.now(), total:ordenados.length, zona:zonaLabel||'Todas'
-    });
-    for(let i=0;i<ordenados.length;i++){
-      const {cliente,dist}=ordenados[i];
-      await window._gemRutaParadaUpdate(fechaKey,cliente._k,{orden:i,dist,visitado:false,visitadoEn:null,excluido:false});
-    }
-  }catch(e){console.warn('Firebase ruta:',e);}
-
-  // activar UI
-  document.getElementById('hoy-ruta-toggle').classList.remove('hidden');
-  document.getElementById('hoy-lista-normal').style.display='block';
-  if(btn){btn.classList.add('activa'); btn.textContent='✕ Cerrar ruta'; btn.disabled=false; btn.onclick=_cerrarRutaNativa;}
-
-  // suscribir cambios en tiempo real
-  if(_rutaUnsub2) _rutaUnsub2();
-  _rutaUnsub2=window._gemRutaListen(fechaKey,(rutaData)=>{
-    const snaps=rutaData?.paradas||{};
-    _rutaUltimoSnap=snaps;
-    // Los render re-derivan la membresía en vivo y actualizan _rutaOrden/_rutaSinUbic.
-    if(_rutaVista==='lista') _renderRutaLista(_rutaOrden,_rutaSinUbic,snaps);
-    else _renderRutaMapa(_rutaOrden,snaps);
-    _actualizarKpisRuta(_rutaOrden,_rutaSinUbic,snaps,fechaHoyStr);
-    // Aditivo, mismo principio que _abrirRutaNativaSiCorresponde(): si
-    // la pantalla nativa está abierta, se le reenvía el mismo
-    // _rutaOrden/_rutaSinUbic ya recalculado arriba — nunca un cálculo
-    // aparte. Si no está abierta o el plugin no existe, no hace nada.
-    _actualizarRutaNativaSiCorresponde(snaps);
-  });
-
-  // render inicial
-  _rutaUltimoSnap={};
-  _renderRutaLista(_rutaOrden,_rutaSinUbic,{});
-  _actualizarKpisRuta(_rutaOrden,_rutaSinUbic,{},fechaHoyStr);
-
-  // ── RUTA NATIVA — aditivo, nunca reemplaza el flujo de arriba ──
-  // A diferencia del enganche de Login (que decide entre nativo O web),
-  // aquí el render HTML de arriba SIEMPRE corre igual que antes — este
-  // bloque solo decide si, ADEMÁS, se abre la pantalla nativa encima.
-  // Si el gestor la cierra (o si el plugin no existe), el HTML de Hoy
-  // ya estaba renderizado por debajo, sin haber perdido nada. Mismo
-  // principio que Login: JS sigue siendo dueño del cálculo
-  // (_ordenarPorProximidad, Firebase) — Kotlin solo presenta.
-  _abrirRutaNativaSiCorresponde(fechaKey, zonaLabel, loc);
-}
-
-
-
 // ══════════════════════════════════════════════════════════════════
 // MENÚ NATIVO — el menú deja de vivir en el HTML
 // ══════════════════════════════════════════════════════════════════
@@ -8264,17 +7778,6 @@ function _abrirHoyNativaSiCorresponde(){
       window._actualizarHoyNativa();
     });
 
-    // Ver el mes abre la pantalla de Agenda como TAREA, no como
-    // destino: se mira una fecha lejana y se cierra. Por eso ya no
-    // tiene pestaña propia.
-    HS.addListener('hoyVerMes', ()=>{ _abrirAgendaNativaSiCorresponde(); });
-    // 'hoyHistorialRutas' ya no se emite: la opción se retiró del menú de
-    // Hoy con la pantalla de Ruta. El oyente se queda porque el panel de
-    // rutas sigue existiendo y aún se alcanza desde Ajustes — si algún
-    // día se decide enterrar también ese archivo, este es el hilo del
-    // que tirar.
-    HS.addListener('hoyHistorialRutas', ()=>{ _ajAbrirPanel('rutas'); });
-
     HS.addListener('hoyCerrada', ()=>{
       _hoyNativaPedida=false;
       hoyBusqueda='';
@@ -8357,9 +7860,6 @@ window._actualizarHoyNativa=function(){
 // dos pantallas, y la regla de los clientes de tipo ruta (sin monto
 // calculado, porque daría NaN) queda respetada en un solo lugar.
 
-function _agendaEsNativa(){
-  return !!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AgendaSheetPlugin);
-}
 
 /** Carga por día de la semana — mismo criterio que _renderCalStrip(). */
 function _agendaCargaPorDow(){
@@ -8375,178 +7875,6 @@ function _agendaCargaPorDow(){
   return porDow;
 }
 
-/** Contrato completo de Agenda — ver AgendaSheetPlugin.kt. */
-function _agendaContratoNativo(){
-  const hoy=_calNormalizar(new Date());
-  const porDow=_agendaCargaPorDow();
-
-  // Franja de 14 días: la MISMA que usa Hoy desde la fusión.
-  const franja=_franja14Dias();
-
-  // ── Agenda del día seleccionado ──
-  // Se llama diaSel y no d a propósito: arriba, dentro del bucle de la
-  // franja, ya hay un d de bloque. Dos variables con el mismo nombre en
-  // ámbitos anidados compilan, pero se leen mal a los seis meses.
-  const diaSel=calSelectedDate;
-  const esHoy=diaSel.getTime()===hoy.getTime();
-  const dow=diaSel.getDay();
-  const fechaStr=diaSel.toLocaleDateString('es-MX');
-  const clientesDia=getList().filter(c=>estadoCliente(c)!=='liquidado' && DIAS[c.diaPago]===dow);
-
-  // Vencidos primero dentro de cada zona — mismo orden que la vista de
-  // siempre. _agruparZona() conserva el orden de entrada.
-  const ORDEN_URG={vencido:0,activo:1};
-  const ordenados=[...clientesDia].sort((a,b)=>
-    (ORDEN_URG[estadoCliente(a)]??2)-(ORDEN_URG[estadoCliente(b)]??2));
-
-  // Un día pasado o futuro NO se cobra desde aquí: solo se consulta.
-  // Cobrar de un toque queda para Hoy y para la Ruta, que es donde el
-  // cobro ocurre de verdad.
-  const hacerBoleto=(c,i)=>{
-    const e=estadoCliente(c);
-    const pago=getHist(c).find(h=>h.fecha===fechaStr);
-    if(pago) return _hoyBoletoAJson(c,{estado:'cobrado',estadoTexto:'Cobrado',
-      monto:pago.monto,puedeCobrar:false});
-    if(esHoy && e==='vencido') return _hoyBoletoAJson(c,{numero:i,estado:'vencido',
-      estadoTexto:'Vencido',puedeCobrar:false});
-    if(esHoy) return _hoyBoletoAJson(c,{numero:i,estado:'pendiente',puedeCobrar:true});
-    return _hoyBoletoAJson(c,{numero:i,estado:e==='vencido'?'vencido':'pendiente',
-      estadoTexto:e==='vencido'?'Vencido':'',puedeCobrar:false});
-  };
-
-  const mNomDia=MESES_ES[diaSel.getMonth()];
-  const secciones=[];
-  let vacio=null;
-  if(clientesDia.length){
-    secciones.push({
-      tipo: esHoy?'pendiente':'ruta',
-      titulo: `${esHoy?'Hoy':DIAS_ES[dow]} · ${diaSel.getDate()} de ${mNomDia}`,
-      conteo: String(clientesDia.length),
-      zonas: _hoyZonasAJson(ordenados,hacerBoleto)
-    });
-  } else {
-    vacio={icono:'📭', titulo:'Sin cobros programados',
-           detalle:`No hay clientes con día de pago en ${DIAS_ES[dow].toLowerCase()}.`};
-  }
-
-  // ── Rejilla del mes: 6 semanas, conteo y nunca nombres ──
-  const mes=[];
-  const primerDia=new Date(calYear,calMonth,1).getDay();
-  const diasEnMes=new Date(calYear,calMonth+1,0).getDate();
-  const diasPrevMes=new Date(calYear,calMonth,0).getDate();
-  for(let i=primerDia-1;i>=0;i--)
-    mes.push({fechaKey:'',num:String(diasPrevMes-i),otroMes:true,esHoy:false,conteo:0,vencido:false});
-  for(let dd=1;dd<=diasEnMes;dd++){
-    const fecha=new Date(calYear,calMonth,dd);
-    const info=porDow[fecha.getDay()];
-    mes.push({fechaKey:_calKey(fecha), num:String(dd), otroMes:false,
-      esHoy:fecha.getTime()===hoy.getTime(),
-      conteo:info?info.count:0, vencido:info?info.vencido:false});
-  }
-  const restantes=(7-(primerDia+diasEnMes)%7)%7;
-  for(let dd=1;dd<=restantes;dd++)
-    mes.push({fechaKey:'',num:String(dd),otroMes:true,esHoy:false,conteo:0,vencido:false});
-
-  const capitalizar=t=>t.charAt(0).toUpperCase()+t.slice(1);
-  const cabecera={
-    tituloFranja:`${capitalizar(MESES_ES[calStripStart.getMonth()])} ${calStripStart.getFullYear()}`,
-    mesTitulo:`${capitalizar(MESES_ES[calMonth])} ${calYear}`
-  };
-
-  return {
-    cabeceraJson:JSON.stringify(cabecera),
-    franjaJson:JSON.stringify(franja),
-    seccionesJson:JSON.stringify(secciones),
-    vacioJson:vacio?JSON.stringify(vacio):'',
-    mesJson:JSON.stringify(mes)
-  };
-}
-
-let _agendaListenersNativosListos=false;
-let _agendaNativaAbierta=false;
-
-function _abrirAgendaNativaSiCorresponde(){
-  const AS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AgendaSheetPlugin;
-  if(!AS) return;
-
-  if(!_agendaListenersNativosListos){
-    _agendaListenersNativosListos=true;
-
-    // Menú de la barra superior de Agenda.
-    AS.addListener('accionAgenda', d=>{
-      if(((d&&d.clave)||'')!=='rutas') return;
-      _ajAbrirPanel('rutas');
-    });
-    AS.addListener('agendaDia', d=>{
-      if(!d||!d.fechaKey) return;
-      calSelectedDate=_calFromKey(d.fechaKey);
-      window._actualizarAgendaNativa();
-    });
-
-    // Desde la rejilla del mes: además de seleccionar el día, se mueve
-    // la franja hasta él. Si no, al plegar el mes la franja seguiría
-    // mostrando otra semana y el día elegido no se vería por ningún lado.
-    AS.addListener('agendaSaltarDia', d=>{
-      if(!d||!d.fechaKey) return;
-      calSelectedDate=_calFromKey(d.fechaKey);
-      calStripStart=_calFromKey(d.fechaKey);
-      window._actualizarAgendaNativa();
-    });
-
-    AS.addListener('agendaSemana', d=>{
-      const dias=(d&&d.dias)||0;
-      calStripStart=new Date(calStripStart.getFullYear(),calStripStart.getMonth(),calStripStart.getDate()+dias);
-      window._actualizarAgendaNativa();
-    });
-
-    AS.addListener('agendaHoy', ()=>{
-      calSelectedDate=_calNormalizar(new Date());
-      calStripStart=_calNormalizar(new Date());
-      calYear=calSelectedDate.getFullYear();
-      calMonth=calSelectedDate.getMonth();
-      window._actualizarAgendaNativa();
-    });
-
-    AS.addListener('agendaMes', d=>{
-      const delta=(d&&d.delta)||0;
-      calMonth+=delta;
-      if(calMonth>11){calMonth=0;calYear++;}
-      if(calMonth<0){calMonth=11;calYear--;}
-      window._actualizarAgendaNativa();
-    });
-
-    // Kotlin nunca escribe a Firebase: delega al mismo camino que el
-    // HTML ya usaba.
-    AS.addListener('cobrarCliente', d=>{ window.cobroRapido(d.clienteId); });
-    AS.addListener('verFichaCliente', d=>{ window.openModal(d.clienteId); });
-
-    AS.addListener('agendaCerrada', ()=>{
-      _agendaNativaAbierta=false;
-      // Se repinta el HTML que queda debajo para que no quede viejo.
-      renderCalendar();
-      // Y Hoy, que queda debajo: si en el mes se eligió otro día, la
-      // franja y la lista de Hoy tienen que reflejarlo al volver. Sin
-      // esto, elegir el 20 en el mes no se notaría en ningún lado.
-      if(window._actualizarHoyNativa) window._actualizarHoyNativa();
-    });
-  }
-
-  _agendaNativaAbierta=true;
-  // Si ya está abierta, mostrarAgenda() repinta en vez de apilar otra
-  // Activity encima — ver AgendaSheetPlugin.kt.
-  AS.mostrarAgenda(_agendaContratoNativo());
-}
-
-window._actualizarAgendaNativa=function(){
-  const AS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AgendaSheetPlugin;
-  if(!AS || !_agendaNativaAbierta) return;
-  // Si la llamada falla, la pantalla ya no está: la bandera se apaga en
-  // vez de quedarse pegada. Con ella encendida, los repintados y los
-  // avisos se van a una pantalla que no existe y el gestor no ve nada —
-  // el mismo fallo que ya se corrigió en Mensaje.
-  Promise.resolve(AS.actualizarAgenda(_agendaContratoNativo()))
-    .catch(() => { _agendaNativaAbierta = false; });
-};
 
 // ══════════════════════════════════════════════════════════════════
 // MENSAJE NATIVA — puente JS. Pieza #5 del orden de migración.
@@ -9838,7 +9166,6 @@ function _ajEsNativa(){ return !!_ajPlug(); }
 
 let _ajAbierta=false, _ajListenersListos=false;
 let _ajPanelActivo='', _ajMensaje={texto:'',tono:''};
-let _ajHrDia='', _ajHrLista=[], _ajHrParadas=[];
 
 // ── SUBTÍTULOS VIVOS ──────────────────────────────────────────────
 // Cada uno lee de donde ya vive el dato. Ninguno guarda una copia.
@@ -10170,8 +9497,19 @@ const _FB_BITACORA_KEY = 'convau_espejo_bitacora_v1';
 
 function _fbBitacoraLeer(){
   try{
-    const gestor = (typeof gestorActivo!=='undefined' && gestorActivo) ? String(gestorActivo) : 'sin-gestor';
+    // Hasta la v415 esto preguntaba por `gestorActivo`, que no existe (el
+    // gestor vive en GESTOR_ACTIVO): todo se guardaba bajo 'sin-gestor'.
+    const id = window.GESTOR_ACTIVO && window.GESTOR_ACTIVO.id;
+    const gestor = id ? String(id) : 'sin-gestor';
     const todo = JSON.parse(localStorage.getItem(_FB_BITACORA_KEY) || '{}');
+    // Lo acumulado bajo 'sin-gestor' lo hereda el primer gestor que abre
+    // tras actualizar — en cada teléfono suele haber uno solo —, para no
+    // tirar los días y las operaciones que ya llevaba el espejo.
+    if(id && !todo[gestor] && todo['sin-gestor']){
+      todo[gestor] = todo['sin-gestor'];
+      delete todo['sin-gestor'];
+      localStorage.setItem(_FB_BITACORA_KEY, JSON.stringify(todo));
+    }
     return {gestor, todo, b: todo[gestor] || null};
   }catch(e){ return {gestor:'sin-gestor', todo:{}, b:null}; }
 }
@@ -10550,7 +9888,7 @@ window._ajRefrescarPanelZonas = function(){
 const _AJ_TITULOS = {
   zonas:'Gestionar zonas', plantillas:'Plantillas de WhatsApp',
   firma:'Firma y contacto', avisos:'Avisos', permisos:'Permisos',
-  cuenta:'Mi cuenta', rutas:'Historial de rutas',
+  cuenta:'Mi cuenta',
   envio:'Centro de envío'
 };
 
@@ -10854,27 +10192,6 @@ function _ajCamposCuenta(v){
   ];
 }
 
-/**
- * Historial de rutas. Dos niveles en un solo panel: la lista de días y
- * el detalle de uno. No hacen falta dos pantallas — es otro esquema,
- * no otra Activity, que es justo la ventaja de tener el panel dirigido
- * por esquema.
- */
-function _ajCamposRutas(){
-  if(_ajHrDia){
-    return [
-      {tipo:'filas', clave:'paradas', etiqueta:'Paradas de ese día',
-       vacio:'Ese día no quedó ninguna parada guardada.',
-       filas:_ajHrParadas}
-    ];
-  }
-  return [
-    {tipo:'nota', texto:'Cada ruta que armas queda guardada. Aquí puedes revisar los últimos 60 días: a quién visitaste, a quién te saltaste y a quién no alcanzaste.'},
-    {tipo:'filas', clave:'dias', claveFila:'hrDia',
-     vacio:'Todavía no hay ninguna ruta guardada.',
-     filas:_ajHrLista}
-  ];
-}
 
 function _ajCampos(panel, v){
   switch(panel){
@@ -10884,7 +10201,6 @@ function _ajCampos(panel, v){
     case 'avisos':     return _ajCamposAvisos();
     case 'permisos':   return _ajCamposPermisos();
     case 'cuenta':     return _ajCamposCuenta(v);
-    case 'rutas':      return _ajCamposRutas();
     // El Centro de envío arma su propio esquema en centro-envio.js: es
     // el único panel cuyos campos dependen de la cartera del día y del
     // avance de envío, no de una preferencia guardada.
@@ -10894,7 +10210,6 @@ function _ajCampos(panel, v){
 }
 
 function _ajTituloPanel(panel){
-  if(panel==='rutas' && _ajHrDia) return _ajFechaLegible(_ajHrDia);
   return _AJ_TITULOS[panel] || 'Ajustes';
 }
 
@@ -10907,9 +10222,9 @@ function _ajContratoPanel(panel, v){
     // "1" solo cuando de verdad hay un nivel arriba dentro del mismo
     // panel. Con "" la flecha y el botón de atrás cierran sin
     // consultarnos, que es lo que evita que un puente dormido deje al
-    // gestor encerrado. Un caso con nivel: el detalle de un día del
-    // historial de rutas.
-    subirNivel: (panel==='rutas' && _ajHrDia) ? '1' : ''
+    // gestor encerrado. Hoy ningún panel tiene nivel intermedio (el
+    // último fue el historial de rutas, retirado en la v416).
+    subirNivel: ''
   };
 }
 
@@ -10917,10 +10232,8 @@ function _ajAbrirPanel(panel){
   const AJ=_ajPlug(); if(!AJ) return;
   _ajPanelActivo=panel;
   _ajMensaje={texto:'',tono:''};
-  if(panel==='rutas'){ _ajHrDia=''; _ajHrLista=[]; _ajHrParadas=[]; }
   if(panel==='envio' && window._smsPrepararNativo) window._smsPrepararNativo();
   _siNoAbre(AJ.mostrarPanel(_ajContratoPanel(panel, null)), 'ese panel de Ajustes');
-  if(panel==='rutas') _ajCargarRutas();
   if(panel==='permisos'){ _ajCargarFirebaseDiag(); _ajCargarTrazaKotlin(); }
 }
 
@@ -10955,65 +10268,6 @@ window._ajAvisoRapido = function(texto, tono){
   });
 };
 
-function _ajFechaLegible(fk){
-  return fk.slice(6,8) + '/' + fk.slice(4,6) + '/' + fk.slice(0,4);
-}
-
-// ── HISTORIAL DE RUTAS ────────────────────────────────────────────
-// Lectura de una sola vez, no un listener en vivo: son días pasados,
-// no cambian solos. Mismo criterio que ya tenía window.hrAbrir().
-
-async function _ajCargarRutas(){
-  _ajDecir('Cargando…','');
-  _ajActualizarPanel(null);
-  try{
-    const snap = await get(ref(db,'rutas'));
-    const datos = snap.exists() ? snap.val() : {};
-    // fechaKey es YYYYMMDD: ordena bien como texto. Más recientes primero.
-    const dias = Object.keys(datos).sort().reverse().slice(0,60);
-    _ajHrLista = dias.map(fk=>{
-      const paradas = Object.values((datos[fk]&&datos[fk].paradas)||{});
-      const visitadas = paradas.filter(p=>p.visitado).length;
-      return {clave:fk, tocable:true, titulo:_ajFechaLegible(fk),
-              sub: visitadas + ' de ' + paradas.length + ' visitadas'};
-    });
-    _ajDecir('','');
-  }catch(e){
-    console.error('[ConvAU ajustes rutas]', e);
-    _ajHrLista=[];
-    _ajDecir('No se pudo cargar el historial. Revisa tu conexión.','error');
-  }
-  _ajActualizarPanel(null);
-}
-
-async function _ajCargarRutaDia(fechaKey){
-  _ajHrDia=fechaKey; _ajHrParadas=[];
-  _ajDecir('Cargando…','');
-  _ajActualizarPanel(null);
-  try{
-    const rutaData = await window._gemRutaGet(fechaKey);
-    const paradas = Object.entries((rutaData && rutaData.paradas) || {})
-      .map(([k,p])=>Object.assign({k}, p))
-      .sort((a,b)=>(a.orden||0)-(b.orden||0));
-    _ajHrParadas = paradas.map((p,i)=>{
-      const c = DB[p.k];
-      const partes=[];
-      if(c && c.domicilio) partes.push(c.domicilio);
-      if(c && c.notas) partes.push(c.notas);
-      return {
-        clave:p.k, orden:String(i+1),
-        titulo: c ? c.nombre : '(cliente ya no está en la cartera)',
-        sub: p.excluido ? 'Saltada ese día' : p.visitado ? 'Visitada' : 'No visitada',
-        extra: partes.join(' · ')
-      };
-    });
-    _ajDecir('','');
-  }catch(e){
-    console.error('[ConvAU ajustes ruta día]', e);
-    _ajDecir('No se pudo cargar ese día.','error');
-  }
-  _ajActualizarPanel(null);
-}
 
 // ── ACCIONES DE PANEL ─────────────────────────────────────────────
 // Cada una llama a lo que ya existía. Las que en el HTML preguntaban
@@ -11293,19 +10547,12 @@ function _ajRegistrarListeners(){
       _ajAccion((d&&d.clave)||'', (d&&d.valor)||'', v);
     });
 
-  // "Volver" en el historial de rutas significa subir un nivel, no
-  // cerrar. Quien sabe en qué nivel va es este lado, no Kotlin.
-  AJ.addListener('ajVolver', ()=>{
-      if(_ajPanelActivo==='rutas' && _ajHrDia){
-        _ajHrDia=''; _ajHrParadas=[]; _ajDecir('','');
-        _ajActualizarPanel(null);
-        return;
-      }
-      AJ.cerrarPanel();
-    });
+  // "Volver" solo llega de un panel con nivel intermedio (subirNivel).
+  // Hoy no hay ninguno; si vuelve a haberlo, aquí se sube el nivel.
+  AJ.addListener('ajVolver', ()=>{ AJ.cerrarPanel(); });
 
   AJ.addListener('ajPanelCerrado', ()=>{
-      _ajPanelActivo=''; _ajHrDia=''; _ajMensaje={texto:'',tono:''};
+      _ajPanelActivo=''; _ajMensaje={texto:'',tono:''};
       // Al volver del panel, la lista puede haber cambiado (zonas,
       // permisos, firma): se repinta para que el subtítulo no mienta.
       window._ajRefrescar();
@@ -11371,7 +10618,7 @@ function _ajFilaTocada(clave){
       return;
 
     // ── Paneles nativos ──
-    case 'rutas': case 'zonas': case 'plantillas':
+    case 'zonas': case 'plantillas':
     case 'firma': case 'avisos': case 'permisos': case 'cuenta':
       _ajAbrirPanel(clave);
       return;
@@ -11431,7 +10678,6 @@ function _ajAccion(clave, valor, v){
     case 'permisosCopiar':
       if(window.copiarDiagnosticoPermisos) window.copiarDiagnosticoPermisos();
       return;
-    case 'hrDia':          _ajCargarRutaDia(valor); return;
     case 'aviso:manana':
     case 'aviso:noche':
     case 'aviso:compromisos': _ajAvisoCambiar(clave, valor==='true', v); return;
@@ -11449,90 +10695,6 @@ function _ajAccion(clave, valor, v){
  * intacta, que es lo único que este bloque protegía.
  */
 
-
-// ── Contrato de datos hacia RutaSheetPlugin — ver el comentario largo
-// en RutaSheetPlugin.kt para el detalle completo de cada campo. ──
-function _paradaAJson(cliente, dist, snap){
-  return {
-    clienteId: cliente._k,
-    nombre: cliente.nombre||'',
-    domicilio: cliente.domicilio||'',
-    cuotaSemanal: cliente.cuotaSemanal||0,
-    domLat: cliente.domLat,
-    domLng: cliente.domLng,
-    tipo: cliente.tipo||'',
-    numCliente: cliente.numCliente||'',
-    zona: cliente.zona||'',
-    dist: dist||0,
-    visitado: !!(snap&&snap.visitado),
-    excluido: !!(snap&&snap.excluido)
-  };
-}
-
-// Confirmado en campo: mapa carga en la posición correcta, la hoja
-// arrastra entre sus 3 estados, y el cobro de un toque llega a
-// Firebase (confirmado con un cliente de prueba real: tachado, check,
-// y "Cobrados" subió a 1 tras tocar el botón nativo). Default pasa a
-// true, mismo criterio que ya se aplicó a login tras su propia
-// confirmación en campo.
-// Sin bandera ni interruptor: si el plugin nativo está ahí (siempre lo
-// está dentro del APK), Ruta es nativa. Fuera del APK no hay plugin y
-// el HTML sigue siendo el camino, no por preferencia sino porque no hay
-// Android debajo.
-function _rutaEsNativa(){
-  return !!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.RutaSheetPlugin);
-}
-
-let _rutaListenersNativosListos = false;
-
-function _abrirRutaNativaSiCorresponde(fechaKey, zonaLabel, loc){
-  const RS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.RutaSheetPlugin;
-  if(!RS || !_rutaEsNativa()) return;
-
-  if(!_rutaListenersNativosListos){
-    _rutaListenersNativosListos = true;
-    // "cobroRegistrado" — Kotlin nunca escribe a Firebase directamente
-    // (ver RutaSheetPlugin.kt): siempre delega aquí, al mismo camino
-    // que _cobroRapidoRuta() ya usa desde el HTML.
-    RS.addListener('cobroRegistrado', (datos)=>{
-      window._cobroRapidoRuta(datos.clienteId);
-    });
-    RS.addListener('rutaCerrada', ()=>{
-      _cerrarRutaNativa();
-    });
-    RS.addListener('verFichaCliente', (datos)=>{
-      window.openModal(datos.clienteId);
-    });
-    RS.addListener('verHistorialRutas', ()=>{
-      window.hrAbrir && window.hrAbrir();
-    });
-  }
-
-  const paradasJson = JSON.stringify(
-    _rutaOrden.map(({cliente,dist})=>_paradaAJson(cliente,dist,{}))
-  );
-  const sinUbicacionJson = JSON.stringify(
-    _rutaSinUbic.map(c=>_paradaAJson(c,0,{}))
-  );
-
-  RS.mostrarRuta({
-    paradasJson, sinUbicacionJson, fechaKey,
-    zonaLabel: zonaLabel||'',
-    latCobrador: loc.lat, lngCobrador: loc.lng
-  });
-}
-
-function _actualizarRutaNativaSiCorresponde(snaps){
-  const RS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.RutaSheetPlugin;
-  if(!RS || !_rutaEsNativa()) return;
-  const paradasJson = JSON.stringify(
-    _rutaOrden.map(({cliente,dist})=>_paradaAJson(cliente,dist,snaps[cliente._k]))
-  );
-  const sinUbicacionJson = JSON.stringify(
-    _rutaSinUbic.map(c=>_paradaAJson(c,0,snaps[c._k]))
-  );
-  RS.actualizarRuta({paradasJson, sinUbicacionJson});
-}
 
 // ── CARTERA NATIVA — fusión de Dashboard + Clientes ──
 // Mismo principio aditivo que Ruta: el HTML de dashboard/clientes
@@ -11897,7 +11059,7 @@ window._cerrarModalesHtmlColgados = function(){
   // Los ids salen del HTML, comprobados uno a uno: inventé
   // 'edit-modal-overlay' de memoria y no existe — es 'edit-overlay'.
   const ids = ['modal-overlay','wa-modal-overlay','edit-overlay',
-               'map-picker-overlay','dup-overlay','ruta-zona-overlay'];
+               'map-picker-overlay','dup-overlay'];
   let n = 0;
   for(const id of ids){
     const el = document.getElementById(id);
@@ -11963,282 +11125,6 @@ function _abrirCarteraNativaSiCorresponde(modoInicial){
   }), 'la Cartera');
 }
 
-function _cerrarRutaNativa(){
-  _rutaActiva=false; _rutaOrden=[]; _rutaSinUbic=[]; _rutaLoc=null; _rutaFKey=null; _rutaUltimoSnap=null; _rutaZona=null;
-  if(_rutaUnsub2){_rutaUnsub2(); _rutaUnsub2=null;}
-  if(_rutaMap){_rutaMap.remove(); _rutaMap=null;}
-  document.getElementById('hoy-ruta-toggle').classList.add('hidden');
-  document.getElementById('hoy-mapa-ruta').classList.add('hidden');
-  const btn=document.getElementById('btn-iniciar-ruta');
-  if(btn){btn.classList.remove('activa'); btn.textContent='Iniciar ruta'; btn.disabled=false; btn.onclick=window.iniciarRutaNativa;}
-  // reset toggle
-  document.getElementById('ruta-btn-lista').classList.add('active-toggle');
-  document.getElementById('ruta-btn-mapa').classList.remove('active-toggle');
-  // Si la pantalla nativa seguía abierta (el gestor cerró desde el
-  // botón del HTML, no desde el propio "Terminar ruta" de allá), se
-  // cierra aquí. Si nunca se abrió o el plugin no existe, cerrarRuta()
-  // del lado Kotlin ya es un no-op seguro (instanciaAbierta es null).
-  const RS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.RutaSheetPlugin;
-  if(RS) RS.cerrarRuta();
-  renderHoy();
-}
-window._cerrarRutaNativa=_cerrarRutaNativa;
-
-// ── ACTUALIZAR KPIs mientras hay ruta activa ────
-function _actualizarKpisRuta(ordenados,sinUbic,snaps,fechaHoyStr){
-  const visitados=ordenados.filter(({cliente})=>!!snaps[cliente._k]?.visitado).length;
-  const total=ordenados.length+sinUbic.length;
-  const pendientes=total-visitados;
-  const totalCobradoHoy=ordenados.reduce((s,{cliente})=>{
-    if(!snaps[cliente._k]?.visitado) return s;
-    return s+(cliente.cuotaSemanal||0);
-  },0);
-  const pct=total>0?Math.round(visitados/total*100):0;
-  animarNumero(document.getElementById('hoy-kpi-cobrados'), visitados);
-  animarNumero(document.getElementById('hoy-kpi-pendientes'), pendientes);
-  animarNumero(document.getElementById('hoy-kpi-total'), totalCobradoHoy, fmt);
-  document.getElementById('hoy-progress').style.width=pct+'%';
-}
-
-// Recalcula la membresía de la ruta ACTIVA desde el DB en vivo, respetando el alcance
-// de zona (_rutaZona) y la ubicación guardada (_rutaLoc). Así, marcar/reactivar "No
-// contactable" con la ruta abierta agrega/quita al cliente sin tener que reconstruirla.
-// Se conservan las paradas ya registradas en Firebase (snaps) para no perder visitados.
-function _rutaDerivar(snaps){
-  const DIAS_MAP={'Domingo':0,'Lunes':1,'Martes':2,'Miércoles':3,'Jueves':4,'Viernes':5,'Sábado':6};
-  const dow=new Date().getDay();
-  const fechaHoyStr=new Date().toLocaleDateString('es-MX');
-  const paradaKeys=new Set(Object.keys(snaps||{}));
-  const enScope=c=>{
-    if(_rutaZona==null) return true;
-    if(_rutaZona==='Sin zona') return !c.zona;
-    return (c.zona||'')===_rutaZona;
-  };
-  const cand=getList().filter(c=>{
-    if(estadoCliente(c)==='liquidado') return false;
-    const dueHoy = DIAS_MAP[c.diaPago]===dow && !getHist(c).some(h=>h.fecha===fechaHoyStr);
-    // pendiente de hoy dentro del alcance, o ya presente en la ruta (para conservar visitados)
-    return (dueHoy && enScope(c)) || paradaKeys.has(c._k);
-  });
-  const conUbic=cand.filter(c=>c.domLat!=null&&c.domLng!=null);
-  const sinUbic=cand.filter(c=>c.domLat==null||c.domLng==null);
-  const ordenados = (conUbic.length && _rutaLoc) ? _ordenarPorProximidad(conUbic,_rutaLoc) : conUbic.map(c=>({cliente:c,dist:0}));
-  return {ordenados, sinUbic};
-}
-
-// ── RENDER LISTA DE RUTA ────────────────
-function _renderRutaLista(ordenados,sinUbic,snaps){
-  const el=document.getElementById('hoy-lista');
-  if(_rutaVista!=='lista'||!_rutaActiva) return; // sin ruta activa, esta función no debe pisar la vista normal de Hoy
-  // Refrescar membresía en vivo (refleja No contactables marcados/reactivados con la ruta abierta)
-  ({ordenados, sinUbic} = _rutaDerivar(snaps||{}));
-  _rutaOrden=ordenados; _rutaSinUbic=sinUbic;
-
-  const visitados=ordenados.filter(({cliente})=>!!snaps[cliente._k]?.visitado).length;
-  const total=ordenados.length;
-  const pct=total>0?Math.round(visitados/total*100):0;
-  const totalMonto=ordenados.reduce((s,{cliente})=>{
-    if(!snaps[cliente._k]?.visitado) return s;
-    return s+(cliente.cuotaSemanal||0);
-  },0);
-
-  const scopePill = _rutaZona ? `<div class="ruta-scope">${ICONS.pin} Ruta limitada a: ${_rutaZona}</div>` : '';
-
-  let html=`
-    ${scopePill}
-    <div class="ruta-resumen-bar">
-      <div class="ruta-resumen-stats">
-        <div class="ruta-stat"><div class="rv green">${visitados}</div><div class="rl">Cobrados</div></div>
-        <div class="ruta-stat"><div class="rv neutral">${total-visitados}</div><div class="rl">Pendientes</div></div>
-        <div class="ruta-stat"><div class="rv blue">${fmt(totalMonto)}</div><div class="rl">Recaudado</div></div>
-      </div>
-      <div class="progress-bar" style="height:8px"><div class="progress-fill green" style="width:${pct}%"></div></div>
-    </div>`;
-
-  if(ordenados.length){
-    // La "siguiente parada" es la primera no visitada/no saltada del orden por
-    // distancia — es la única lectura de "siguiente" que tiene sentido real,
-    // porque depende de dónde está el cobrador ahora mismo, no del orden de la lista.
-    const idxSiguiente=ordenados.findIndex(({cliente})=>{
-      const s=snaps[cliente._k]||{};
-      return !s.visitado&&!s.excluido;
-    });
-
-    if(idxSiguiente>-1){
-      const {cliente,dist}=ordenados[idxSiguiente];
-      html+=`<div class="hero-parada" onclick="openModal('${cliente._k}')">
-        <div class="hp-num">${idxSiguiente+1}</div>
-        <div class="hp-content">
-          <div class="hp-eyebrow">Siguiente parada</div>
-          <div class="hp-name">${cliente.nombre}</div>
-          <div class="hp-meta">${cliente.domicilio?cliente.domicilio+' · ':''}${_fmtDist(dist)}</div>
-          <div class="hp-amount">${fmt(cliente.cuotaSemanal)}</div>
-          <div class="hp-actions">
-            ${cliente.domLat!=null?`<button class="btn btn-outline btn-icon" onclick="event.stopPropagation();window.irACliente(${cliente.domLat},${cliente.domLng})" aria-label="Ir">${ICONS.ir}</button>`:''}
-            <button class="btn btn-success" onclick="event.stopPropagation();window._cobroRapidoRuta('${cliente._k}')">${ICONS.cobrar} Cobrar</button>
-          </div>
-        </div>
-      </div>`;
-    }
-
-    html+=`<div class="hoy-section-label">${idxSiguiente>-1?'Después':'Ruta optimizada'} · ${ordenados.length-(idxSiguiente>-1?1:0)} parada${ordenados.length!==1?'s':''}</div>`;
-    html+='<div class="ticket-list">';
-    ordenados.forEach(({cliente,dist},i)=>{
-      if(i===idxSiguiente) return; // ya se muestra como hero arriba
-      const snap=snaps[cliente._k]||{};
-      const visitado=!!snap.visitado;
-      const excluido=!!snap.excluido;
-      const e=estadoCliente(cliente);
-      const estado=visitado?'cobrado':excluido?'excluido':e==='vencido'?'vencido':'pendiente';
-      const metaExtra=` · ${_fmtDist(dist)}${cliente.tipo?' · '+(cliente.tipo==='convenio'?'Convenio':'Ruta'):''}`;
-      let action='';
-      if(!excluido&&!visitado){
-        action=`${cliente.domLat!=null?`<button class="btn btn-outline btn-icon" onclick="window.irACliente(${cliente.domLat},${cliente.domLng})" aria-label="Ir">${ICONS.ir}</button>`:''}
-          <button class="btn btn-success" onclick="window._cobroRapidoRuta('${cliente._k}')">${ICONS.cobrar} Cobrar</button>`;
-      }
-      html+=_ticketHtml(cliente,{numero:i+1, estado, metaExtra, monto:cliente.cuotaSemanal, action});
-    });
-    html+='</div>';
-  }
-
-  if(sinUbic.length){
-    html+=`<div class="hoy-section-label" style="margin-top:20px">Sin ubicación guardada (${sinUbic.length})</div>`;
-    sinUbic.forEach(c=>{
-      html+=`<div class="ruta-sin-gps">
-        <div class="ruta-sin-gps-icon">${ICONS.warn}</div>
-        <div class="ruta-sin-gps-info">
-          <strong>${c.nombre}</strong>
-          <span>${c.numCliente}${c.zona?' · '+c.zona:''} · ${c.diaPago}</span>
-          ${c.tipo?`<span class="chip chip-ruta" style="margin-top:3px">${c.tipo==='convenio'?'Convenio':'Ruta'}</span>`:''}
-        </div>
-        <div style="display:flex;flex-direction:column;gap:5px">
-          <button class="btn btn-ghost" style="font-size:11px;padding:5px 10px" onclick="window.openModal('${c._k}')">Ver</button>
-          <button class="btn btn-primary" style="font-size:11px;padding:5px 10px" onclick="window.abrirSelectorMapa('e-domicilio');window._abrirEditModalHTML('${c._k}')">${ICONS.pin} Ubicar</button>
-        </div>
-      </div>`;
-    });
-  }
-
-  if(!ordenados.length&&!sinUbic.length){
-    html+=`<div class="hoy-empty"><div class="he-icon">🎉</div><p>¡Todos los cobros del día completados!</p></div>`;
-  }
-
-  el.innerHTML=html;
-}
-
-// ── RENDER MAPA DE RUTA ──────────────────
-function _renderRutaMapa(ordenados,snaps){
-  if(_rutaVista!=='mapa'||!_rutaActiva) return; // sin ruta activa o si la vista cambió antes de llegar aquí, no tocar el DOM
-  const loc=_rutaLoc; if(!loc) return; // sin ubicación del cobrador aún, no mostrar un contenedor de mapa vacío
-  // Refrescar membresía en vivo (misma lógica que la lista)
-  { const _d=_rutaDerivar(snaps||{}); ordenados=_d.ordenados; _rutaOrden=ordenados; _rutaSinUbic=_d.sinUbic; }
-  const container=document.getElementById('hoy-mapa-ruta');
-  container.classList.remove('hidden');
-
-  setTimeout(()=>{
-    if(_rutaVista!=='mapa') return; // la vista volvió a cambiar mientras esperábamos
-    const canvas=document.getElementById('hoy-mapa-canvas');
-    if(!_rutaMap){
-      _rutaMap=L.map(canvas).setView([loc.lat,loc.lng],14);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap',maxZoom:19}).addTo(_rutaMap);
-    } else {
-      _rutaMap.invalidateSize();
-      const capasAQuitar=[];
-      _rutaMap.eachLayer(l=>{ if(l instanceof L.Marker||l instanceof L.Polyline) capasAQuitar.push(l); });
-      capasAQuitar.forEach(l=>_rutaMap.removeLayer(l));
-    }
-
-    // marcador del cobrador
-    L.marker([loc.lat,loc.lng],{icon:L.divIcon({
-      className:'',
-      html:`<div style="width:20px;height:20px;border-radius:50%;background:#ff5a1f;border:3px solid #fff;box-shadow:0 0 0 2px #ff5a1f"></div>`,
-      iconSize:[20,20],iconAnchor:[10,10]
-    })}).addTo(_rutaMap).bindPopup('📍 <strong>Tú estás aquí</strong>');
-
-    const bounds=[[loc.lat,loc.lng]];
-    const latlngs=[[loc.lat,loc.lng]];
-
-    ordenados.forEach(({cliente,dist},i)=>{
-      if(cliente.domLat==null) return;
-      const snap=snaps[cliente._k]||{};
-      const visitado=!!snap.visitado;
-      const excluido=!!snap.excluido;
-      const e=estadoCliente(cliente);
-      const color=visitado?'#0e8f5c':excluido?'#9aa0a6':e==='vencido'?'#d6293c':'#14171c';
-      const zonaCol=_colorZona(cliente.zona);
-      const numLabel=visitado?'✓':excluido?'—':String(i+1);
-
-      bounds.push([cliente.domLat,cliente.domLng]);
-      latlngs.push([cliente.domLat,cliente.domLng]);
-
-      const tipoCol=cliente.tipo==='convenio'?'#7c3aed':cliente.tipo==='ruta'?'#0d9488':null;
-      const marker=L.marker([cliente.domLat,cliente.domLng],{icon:L.divIcon({
-        className:'',
-        html:`<div style="position:relative;width:32px;height:32px">
-          <div style="width:32px;height:32px;border-radius:50%;background:${color};border:3px solid ${zonaCol};box-shadow:0 2px 8px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#fff">${numLabel}</div>
-          ${tipoCol?`<div style="position:absolute;top:-2px;right:-2px;width:12px;height:12px;border-radius:50%;background:${tipoCol};border:2px solid #fff"></div>`:''}
-        </div>`,
-        iconSize:[32,32],iconAnchor:[16,16]
-      })}).addTo(_rutaMap);
-
-      const km=_fmtDist(dist);
-      marker.bindPopup(`
-        <div style="min-width:160px">
-          <strong style="font-size:14px">${cliente.nombre}</strong><br>
-          <span style="font-size:12px;color:#666">${cliente.numCliente}${cliente.zona?` · <span style="color:${zonaCol};font-weight:700">${cliente.zona}</span>`:''}${cliente.tipo?` · <span style="color:${tipoCol};font-weight:700">${cliente.tipo==='convenio'?'Convenio':'Ruta'}</span>`:''}</span><br>
-          <span style="font-size:12px">📞 ${cliente.telefono||'—'}</span><br>
-          <span style="font-size:13px;font-weight:700;color:#0e8f5c">💰 ${fmt(cliente.cuotaSemanal)}</span>
-          &nbsp;<span style="font-size:12px;color:#888">· 📏 ${km}</span><br>
-          ${visitado?'<span style="color:#0e8f5c;font-weight:700">✅ Ya cobrado</span>':''}
-          ${!visitado&&!excluido&&cliente.domLat!=null?`<br><a href="https://www.google.com/maps/dir/?api=1&destination=${cliente.domLat},${cliente.domLng}" target="_blank" style="color:#ff5a1f;font-weight:700;font-size:13px">🧭 Cómo llegar</a>`:''}
-          ${!visitado&&!excluido?`<br><button onclick="window._cobroRapidoRuta('${cliente._k}')" style="margin-top:6px;width:100%;background:#0e8f5c;color:#fff;border:none;border-radius:8px;padding:7px 0;font-size:13px;font-weight:700;cursor:pointer">💰 Cobrar aquí</button>`:''}
-        </div>`);
-    });
-
-    // línea de ruta punteada
-    L.polyline(latlngs,{color:'#ff5a1f',weight:2.5,opacity:.65,dashArray:'10,7'}).addTo(_rutaMap);
-    if(bounds.length>1) _rutaMap.fitBounds(bounds,{padding:[30,30]});
-  },180);
-}
-
-// ── ALTERNAR LISTA / MAPA ────────────────
-window.alternarVistaRuta=function(vista){
-  if(!_rutaActiva) return; // sin ruta activa, este toggle no debe tocar el DOM (ver bug: se veía visible sin haber iniciado ruta)
-  _rutaVista=vista;
-  document.getElementById('ruta-btn-lista').classList.toggle('active-toggle',vista==='lista');
-  document.getElementById('ruta-btn-mapa').classList.toggle('active-toggle',vista==='mapa');
-
-  // Usamos el snapshot que el listener en tiempo real ya mantiene actualizado (_rutaUltimoSnap)
-  // en vez de ir a red cada vez que se alterna — esto evita el "se borra todo" cuando la
-  // llamada de red se demoraba o fallaba silenciosamente al volver de mapa a lista.
-  const snaps=_rutaUltimoSnap||{};
-  if(vista==='lista'){
-    document.getElementById('hoy-mapa-ruta').classList.add('hidden');
-    document.getElementById('hoy-lista-normal').style.display='block';
-    _renderRutaLista(_rutaOrden,_rutaSinUbic,snaps);
-  } else {
-    document.getElementById('hoy-lista-normal').style.display='none';
-    _renderRutaMapa(_rutaOrden,snaps);
-  }
-};
-
-// ── COBRO RÁPIDO DESDE RUTA ──────────────
-window._cobroRapidoRuta=async function(k){
-  const c=DB[k]; if(!c) return;
-  const p=c.pagosRealizados||0;
-  if(p>=c.numeroPagos){ window._aviso('Ya liquidó todos sus pagos.'); return; }
-  const monto=c.cuotaSemanal;
-  const hist=getHist(c);
-  hist.push({fecha:new Date().toLocaleDateString('es-MX'),monto,nota:'Cobrado en ruta'});
-  syncBadge('sync',`Registrando cobro a ${c.nombre.split(' ')[0]}…`);
-  try{
-    await update(ref(db,`clientes/${k}`),{pagosRealizados:p+1,historialPagos:hist});
-    if(_rutaFKey) await window._gemRutaParadaUpdate(_rutaFKey,k,{visitado:true,visitadoEn:Date.now()});
-    syncBadge('ok',`¡${fmt(monto)} cobrado a ${c.nombre.split(' ')[0]}!`);
-  }catch(e){
-    syncBadge('err','Error al guardar');
-  }
-};
 
 // ── SERVICE WORKER ───────────────────────
 // Dentro del APK, Capacitor ya empaqueta los archivos frescos en cada
@@ -12354,18 +11240,6 @@ actualizarCamposPago('f');
       <button type="button" class="btn btn-success" onclick="window.confirmarUbicacionMapa()">Usar esta dirección</button>
       <button type="button" class="btn btn-ghost" onclick="window.cerrarSelectorMapa()">Cancelar</button>
     </div>
-  </div>
-</div>
-
-<!-- SELECTOR DE ZONA AL INICIAR RUTA -->
-<div class="overlay hidden" id="ruta-zona-overlay">
-  <div class="rz-modal">
-    <div class="rz-head">
-      <div class="rz-title">¿Qué zona vas a cobrar?</div>
-      <button type="button" class="rz-close" onclick="window._cerrarSelectorZonaRuta()" aria-label="Cancelar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    </div>
-    <div class="rz-sub" id="ruta-zona-sub"></div>
-    <div id="ruta-zona-tiles"></div>
   </div>
 </div>
 

@@ -61,7 +61,6 @@ No se modifican sin una razón escrita y explícita:
 | `actualizarCamposPago` | Cálculo de cuotas y saldos visibles |
 | `renderHoy` | La pantalla de todo el día |
 | `renderClientes` | El listado de la cartera |
-| `_gemRutaSet` · `_gemRutaParadaUpdate` · `_gemRutaListen` | Envoltorios de Firebase |
 
 ---
 
@@ -306,7 +305,8 @@ atraso  = pagoIdx - pagosRealizados
   La llave es el número completo.
 - `zona` vacía = "Sin zona". Nombres hasta 26 caracteres.
 - `domLat`/`domLng` casi siempre ausentes. **Nunca `0.0` por defecto.**
-- Nodo `rutas` está **muerto** (pantalla retirada en v187).
+- Nodo `rutas` está **muerto** (pantalla retirada en v187; el código que
+  lo leía y escribía, incluidos los `_gemRuta*`, se borró en la v416).
 - Texto → coordenadas es peligroso (un pin malo no se ve).
   Coordenadas → texto es seguro (borrador que el gestor corrige).
 
@@ -428,6 +428,9 @@ secciones de `index.html`, módulos, pantallas nativas con sus eventos,
 lo que está duplicado a propósito y el estado de las herramientas.
 Si un cambio mueve algo de lo que ahí se describe, actualizar el mapa.
 
+**El plan de la migración a Kotlin y en qué paso va: `MIGRACION.md`.**
+Cada versión que mueva un paso lo actualiza.
+
 - **La entrega es un commit, no un zip.** Se trabaja en una rama, se abre
   un PR a `main` y se hace merge cuando lo pida Angel. Mensaje de commit de
   versión: `convau-vNNN`.
@@ -446,8 +449,9 @@ Si un cambio mueve algo de lo que ahí se describe, actualizar el mapa.
   un APK que había compilado bien.
 - **Antes de subir cualquier cambio de Kotlin, XML o del workflow:**
   `python3 herramientas/compilar-local.py`. Corre aquí los mismos pasos que
-  el CI. Necesita Java 17 y el SDK de Android (instrucciones en su
-  cabecera), y que el entorno permita `dl.google.com`.
+  el CI. Necesita Java 17 y el SDK de Android: en una sesión nueva, antes
+  `bash herramientas/preparar-android.sh` (unos 2 minutos). El entorno
+  tiene que permitir `dl.google.com`.
 - Al tocar `build-apk.yml`: `python3 herramientas/pasos-del-ci.py`.
 - Si `armar-prompt.mjs` gana un import de `www/` o `netlify/lib/`,
   agregarlo a `included_files` en `netlify.toml`. Si falta, los

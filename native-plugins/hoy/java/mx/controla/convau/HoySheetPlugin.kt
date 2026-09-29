@@ -74,7 +74,6 @@ import com.getcapacitor.annotation.CapacitorPlugin
  * Eventos Kotlin -> JS:
  *   "cobrarCliente"   {clienteId} — mismo camino que window.cobroRapido()
  *   "verFichaCliente" {clienteId} — abre la ficha (ClienteSheet)
- *   "iniciarRuta"     {}          — window.iniciarRutaNativa()
  *   "buscarHoy"       {texto}     — JS re-filtra con su propia lógica y
  *                                   responde con actualizarHoy()
  *   "verVencidos"     {}          — abre Cartera filtrada por vencidos

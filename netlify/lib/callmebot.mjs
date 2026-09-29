@@ -7,10 +7,10 @@
 // de WhatsApp a los gestores configurados, desde el servidor, sin que
 // nadie tenga que abrir la app.
 //
-// Vive en netlify/lib/ y no dentro de una función porque lo usan DOS:
-// aviso-prueba (a mano, para comprobar la cadena) y aviso-diario (el
-// cron). Una sola copia del envío significa que arreglar un problema
-// de entrega se arregla una vez.
+// Vive en netlify/lib/ y no dentro de una función porque lo usan
+// aviso-prueba (a mano, con token) y repartir.mjs (el reloj y el timbre).
+// Una sola copia del envío significa que arreglar un problema de
+// entrega se arregla una vez.
 //
 // ─────────────────────────────────────────────────────────────────
 // QUÉ VIAJA POR AQUÍ, Y CON QUÉ CRITERIO
@@ -145,29 +145,6 @@ export async function enviarUno(destino, texto) {
       detalle: abortado ? `sin respuesta en ${TIMEOUT_MS / 1000}s` : String((e && e.message) || e),
     };
   }
-}
-
-/**
- * Manda el MISMO aviso a todos los destinos configurados.
- *
- * En serie y no en paralelo, a propósito: son tres llamadas al día a un
- * servicio gratuito de una sola persona. Llegar de tres en tres no gana
- * nada medible y es justo la forma de que te tomen por abuso.
- */
-export async function avisarATodos(texto) {
-  const destinos = destinosConfigurados();
-  if (!destinos.length) {
-    return { enviados: 0, total: 0, resultados: [], aviso: 'No hay ningún CMB_*_PHONE/CMB_*_KEY configurado en Netlify.' };
-  }
-  const resultados = [];
-  for (const d of destinos) {
-    resultados.push(await enviarUno(d, texto));
-  }
-  return {
-    enviados: resultados.filter(r => r.ok).length,
-    total: resultados.length,
-    resultados,
-  };
 }
 
 /**
