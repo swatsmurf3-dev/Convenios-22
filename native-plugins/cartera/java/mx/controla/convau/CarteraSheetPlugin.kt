@@ -26,6 +26,11 @@ import com.getcapacitor.annotation.CapacitorPlugin
  * resultado ya armado como JSON y lo pasa a la Activity — exactamente
  * el mismo principio que RutaSheetPlugin ya usa.
  *
+ * ESPEJO (v417): además, mostrarCartera y actualizarCartera le pasan lo
+ * recibido a EspejoCartera, que arma lo mismo con CarteraContrato desde
+ * la cartera nativa y lo compara SIN USARLO, en su propio hilo. La
+ * pantalla se sigue pintando con lo de JS.
+ *
  * mostrarCartera() — abre la pantalla con los 3 bloques de datos ya
  *   armados. Parámetros esperados desde JS:
  *     kpisJson: string (JSON) —
@@ -77,6 +82,10 @@ class CarteraSheetPlugin : Plugin() {
 
     @PluginMethod
     fun mostrarCartera(call: PluginCall) {
+        // El espejo (v417) solo lee lo que llegó y lo encola en su hilo:
+        // la pantalla se abre con lo de JS igual que siempre. Ver
+        // EspejoCartera.kt.
+        EspejoCartera.recibir(call)
         ShellNav.enPrincipal { mostrarCarteraEnPrincipal(call) }
     }
 
@@ -152,6 +161,9 @@ class CarteraSheetPlugin : Plugin() {
 
     @PluginMethod
     fun actualizarCartera(call: PluginCall) {
+        // Llega en cada cambio de Firebase, esté Cartera abierta o no: el
+        // espejo compara todas. Ver EspejoCartera.kt.
+        EspejoCartera.recibir(call)
         ShellNav.enPrincipal { actualizarCarteraEnPrincipal(call) }
     }
 
