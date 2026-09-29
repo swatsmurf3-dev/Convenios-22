@@ -106,7 +106,34 @@ class NativeSheetPlugin : Plugin() {
 
     @PluginMethod
     fun mostrarCliente(call: PluginCall) {
+        // El espejo va PRIMERO y aquí, en el hilo de Capacitor: así lee
+        // call.data antes de que el principal la use y no le quita nada
+        // al hilo que pinta la hoja. Ver EspejoFicha.kt.
+        compararFichaEnEspejo(call)
         ShellNav.enPrincipal { mostrarClienteEnPrincipal(call) }
+    }
+
+    /**
+     * El espejo de la ficha (v417): FichaContrato arma lo mismo que
+     * `datosFicha` desde la cartera nativa y se compara SIN USARLO. Nunca
+     * lanza: un fallo del espejo se anota y la hoja se abre igual.
+     *
+     * La hora se toma al llegar la llamada, que es lo más cerca del
+     * `new Date()` con el que JS calculó el atraso; la confirmación de
+     * los 3 s vuelve a armar con esa misma hora y los datos nuevos.
+     */
+    private fun compararFichaEnEspejo(call: PluginCall) {
+        if (!EspejoFicha.ACTIVO) return
+        try {
+            val clave = call.getString("clienteId") ?: ""
+            val arbolDeJs = EspejoFicha.arbolDeJs(call.data)
+            val ahora = System.currentTimeMillis()
+            Espejos.comparar("ficha", "Ficha del cliente", arbolDeJs, confirmar = true) {
+                EspejoFicha.armarNativo(clave, ahora)
+            }
+        } catch (t: Throwable) {
+            Traza.anota("NativeSheetPlugin.espejoFicha", t)
+        }
     }
 
     private fun mostrarClienteEnPrincipal(call: PluginCall) {
