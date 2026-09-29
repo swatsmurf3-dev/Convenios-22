@@ -582,6 +582,9 @@ object FirebaseNativeBridge {
                         } catch (t: Throwable) {
                             Traza.anota("FirebaseNativeBridge.clientesCrudos", t)
                         }
+                        // Hoy se repinta desde aquí si su compuerta está
+                        // abierta (v417, ver HoyDirecto.REPINTAR_NATIVO).
+                        try { HoyDirecto.alCambiarLaCarteraNativa() } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.hoy", t) }
                     }
                     override fun onCancelled(error: DatabaseError) {
                         errorAuth = "lectura de clientes: " + error.message

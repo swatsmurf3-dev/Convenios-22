@@ -9825,6 +9825,10 @@ function _ajFbHoyDirectoTexto(){
   let t = '\nHoy directo: ' + d.directas + ' apertura' + (d.directas===1?'':'s') + ' desde Kotlin · ' +
           d.porJs + ' por JS';
   if(d.msArmado >= 0) t += ' · armado ' + d.msArmado + ' ms';
+  // v417: con la compuerta abierta, Hoy también se repinta desde Kotlin
+  // cada vez que cambia la cartera nativa (HoyDirecto.REPINTAR_NATIVO).
+  if(d.repintarNativo === false) t += '\n  Repintado desde Kotlin: apagado';
+  else if(d.repintados != null) t += '\n  Repintada desde Kotlin ' + d.repintados + ' vez' + (d.repintados===1?'':'es');
   const compuerta = e && e.compuerta;
   t += compuerta ? '\n  Compuerta cerrada: ' + compuerta : '\n  Compuerta abierta: la próxima vez la barra abre Hoy sin esperar a JS';
   if(d.porJs && d.ultimoMotivo) t += '\n  Última vez por JS: ' + d.ultimoMotivo;
