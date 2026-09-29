@@ -948,7 +948,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 29-sep-B · v414 · la ficha: fechas en hora de México, fotos en memoria y reloj de apertura · incluye v411 a v413';
+const BUILD_IA = 'build 29-sep-C · v415 · fuera los importadores de Excel y del MIC · los avisos de la mañana y la noche vuelven a programarse';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

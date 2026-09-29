@@ -123,7 +123,9 @@ Sobre el **zip descomprimido**, en este orden, ninguno se salta:
    primero. JS dentro de `index.html` → extraer los `<script>` aparte.
 6. **Importar cada módulo de verdad** (incluidas las funciones de Netlify).
 
-Lo que ninguna alcanza: que Kotlin compile. Eso solo lo dice el CI.
+Lo que ninguna alcanza: que Kotlin compile. Desde la v415 eso lo dice
+`herramientas/compilar-local.py` antes de subir (ver §14); si no se puede
+correr, solo lo dice el CI.
 
 **Bug nuevo recurrente = validador nuevo** en `herramientas/`, con prueba
 negativa que confirme que falla sobre el código roto.
@@ -308,8 +310,11 @@ atraso  = pagoIdx - pagosRealizados
 - Texto → coordenadas es peligroso (un pin malo no se ve).
   Coordenadas → texto es seguro (borrador que el gestor corrige).
 
-**Importación MIC (Backup_sqlite)**
-- SQLite en Base64 dentro de `.txt`. Se lee con `lector-sqlite.js`.
+**Importación MIC (Backup_sqlite)** — el importador de la app se retiró en
+la v415. Estas reglas siguen valiendo al procesar archivos del banco fuera
+de la app.
+- SQLite en Base64 dentro de `.txt`. Se abre con cualquier lector de SQLite
+  (`lector-sqlite.js` se retiró con el importador en la v415).
 - `fiDiaPago`: 1=Domingo … 7=Sábado.
 - Zonas: normalizar, quitar prefijos (`FRACC`, `AMPL`, `EJ`, `BARR`,
   `COL`…), equivalencias manuales, Jaumave zona única, lo desconocido a
@@ -439,6 +444,10 @@ Si un cambio mueve algo de lo que ahí se describe, actualizar el mapa.
 - El paso «Guardar como artefacto» es `continue-on-error`: la cuota de
   artefactos de GitHub ya se llenó dos veces y tumbaba la publicación de
   un APK que había compilado bien.
+- **Antes de subir cualquier cambio de Kotlin, XML o del workflow:**
+  `python3 herramientas/compilar-local.py`. Corre aquí los mismos pasos que
+  el CI. Necesita Java 17 y el SDK de Android (instrucciones en su
+  cabecera), y que el entorno permita `dl.google.com`.
 - Al tocar `build-apk.yml`: `python3 herramientas/pasos-del-ci.py`.
 - Si `armar-prompt.mjs` gana un import de `www/` o `netlify/lib/`,
   agregarlo a `included_files` en `netlify.toml`. Si falta, los

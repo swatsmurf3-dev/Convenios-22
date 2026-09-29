@@ -2,15 +2,9 @@
 <!--
   ACCIONES DE CARTERA.
 
-  Estas dos vivían dentro de Ajustes por falta de lugar: no había menú
-  en la barra superior de ninguna pantalla salvo Ruta, así que toda
-  accion que no cupiera en el cuerpo terminaba exiliada en la lista de
-  configuracion. Ese fue el mecanismo exacto por el que Ajustes se
-  volvio un cajon de sastre.
-
-  Importar es una operacion SOBRE la cartera, asi que su lugar es la
-  barra de la cartera. Va en el desbordamiento y no como icono suelto
-  porque no es de uso diario.
+  Las acciones que no caben en el cuerpo van aqui y no en Ajustes: asi
+  fue como Ajustes se volvio un cajon de sastre. "Importar clientes
+  (Excel)" vivio aqui hasta la v415, cuando se retiro el importador.
 
   "Reportes y tabla completa" estuvo aqui un momento y se quito: esa
   fila existia en Ajustes para poder LLEGAR al tablero, y el tablero
@@ -28,11 +22,6 @@
     <item
         android:id="@+id/crAccNuevo"
         android:title="Nuevo cliente"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/crAccImportar"
-        android:title="Importar clientes (Excel)"
         app:showAsAction="never" />
 
     <!-- Las seis cifras y los dos filtros vivían en la cabecera, encima

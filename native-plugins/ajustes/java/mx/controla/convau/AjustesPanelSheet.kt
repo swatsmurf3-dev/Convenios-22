@@ -1,14 +1,11 @@
 package mx.controla.convau
 
 import android.app.AlertDialog
-import android.net.Uri
 import android.os.Bundle
-import android.util.Base64
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.google.android.material.button.MaterialButton
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.getcapacitor.JSObject
 import com.google.android.material.appbar.MaterialToolbar
@@ -112,26 +109,6 @@ class AjustesPanelSheet : AppCompatActivity() {
     /** El último esquema pintado. La hoja de zonas saca de aquí su
      *  catálogo en vez de pedírselo a JS con otro viaje por el puente. */
     private var camposActuales: JSONArray = JSONArray()
-
-    /**
-     * SELECTOR DE ARCHIVO NATIVO — primer uso de ActivityResultContracts en
-     * el proyecto, y a propósito NO se resuelve con un <input type="file">
-     * de HTML: cuando este panel está abierto, Ajustes cerró MainActivity
-     * (ShellNav.instalar(..., cerrarAlNavegar = true)), así que el WebView
-     * donde viviría ese input no existe en ese momento — document.getElementById
-     * desde JS no tiene nada que encontrar. ACTION_OPEN_DOCUMENT es el
-     * mecanismo de Android para "el usuario elige un archivo cualquiera",
-     * y no depende de que exista ningún WebView: abre el selector de
-     * sistema (Descargas incluido) directo desde esta Activity.
-     *
-     * Debe registrarse ANTES de STARTED (aquí, como propiedad, antes de
-     * onCreate) — registrarlo después del ciclo de vida revienta en
-     * tiempo de ejecución, no en compilación, así que este orden importa
-     * aunque el compilador no lo exija.
-     */
-    private val selectorArchivo = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) leerArchivoYEmitir(uri) else emitirArchivoElegido(null, "", "")
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(R.style.Theme_ConvAU)
@@ -377,34 +354,6 @@ class AjustesPanelSheet : AppCompatActivity() {
     private fun confirmarYEmitir(clave: String, valor: String, confirmar: String) {
         if (clave.isBlank()) return
         if (clave == "ajAbrirZonas") { abrirHojaZonas(); return }
-        // Interceptado aquí, no como ajAccion genérico: este botón no le
-        // pide nada a JS, abre el selector nativo directo. JS se entera del
-        // resultado por el evento nuevo "impArchivoLeido", ver
-        // leerArchivoYEmitir() más abajo.
-        // Dos claves, el mismo selector: importar clientes nuevos y
-        // rellenar domicilios de los que YA existen usan el mismo archivo.
-        // Cuál de las dos cosas se hace lo decide JS con una bandera; aquí
-        // solo se abre el selector.
-        if (clave == "impElegirArchivo" || clave == "impDomiciliosElegir") {
-            if (clave == "impDomiciliosElegir") {
-                // Se avisa a JS ANTES de abrir, para que marque el modo:
-                // cuando el archivo vuelva, ya sabrá qué hacer con él.
-                AjustesSheetPlugin.emitirEvento("ajAccion", JSObject().apply {
-                    put("clave", "impDomiciliosModo")
-                    put("valor", "")
-                })
-            }
-            selectorArchivo.launch(arrayOf(
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", // .xlsx
-                "application/vnd.ms-excel",                                          // .xls
-                "*/*" // Algunos administradores de archivos de Android no anotan el mime type
-                      // correcto para .xlsx y lo reportan como octet-stream; sin este
-                      // comodín, ACTION_OPEN_DOCUMENT los oculta del selector aunque el
-                      // archivo sí sea un Excel válido. El filtrado real por contenido ya
-                      // lo hace XLSX.read() del lado JS al intentar parsearlo.
-            ))
-            return
-        }
         if (confirmar.isBlank()) {
             emitir("ajAccion", clave, valor)
             return
@@ -416,54 +365,6 @@ class AjustesPanelSheet : AppCompatActivity() {
             .show()
     }
 
-    /**
-     * Lee el Uri elegido con el ContentResolver de la propia Activity (no
-     * hace falta ningún permiso de almacenamiento adicional: el sistema ya
-     * concedió acceso de lectura a ESTE archivo específico al elegirlo en
-     * el selector — es la garantía que da ACTION_OPEN_DOCUMENT). Se manda
-     * a JS como base64, mismo formato que ya usa toda la lectura de fotos
-     * (FileReader + readAsDataURL en el lado JS): así XLSX.read() del
-     * módulo import-clientes.js no necesita saber si el archivo vino de
-     * un <input> de HTML o de aquí, es el mismo tipo de dato en ambos casos.
-     */
-    private fun leerArchivoYEmitir(uri: Uri) {
-        // El primer aviso lo pinta KOTLIN, no JS, y a propósito: es el
-        // único que no depende del puente. Entre que el selector se cierra
-        // y JS termina de clasificar pasan varios segundos, y hasta ahora
-        // la pantalla se quedaba exactamente igual que antes de elegir el
-        // archivo — sin forma de distinguir "está trabajando" de "no pasó
-        // nada". Si el puente fallara, al menos esto se ve.
-        avisoLocal("Leyendo el archivo…")
-        try {
-            val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            if (bytes == null) {
-                emitirArchivoElegido(null, "", "No se pudo abrir el archivo elegido.")
-                return
-            }
-            val base64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
-            val nombre = nombreDesdeUri(uri)
-            emitirArchivoElegido(base64, nombre, "")
-        } catch (e: Throwable) {
-            emitirArchivoElegido(null, "", "Error al leer el archivo: ${e.message}")
-        }
-    }
-
-    /** El Uri de ACTION_OPEN_DOCUMENT no trae el nombre de archivo como
-     *  string directo — hay que consultarlo por la columna DISPLAY_NAME
-     *  del propio content provider. Si esa consulta falla por cualquier
-     *  motivo, un nombre genérico no bloquea el resto del flujo: JS solo
-     *  lo usa para mostrarlo en pantalla, no para decidir nada. */
-    private fun nombreDesdeUri(uri: Uri): String {
-        return try {
-            contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-                val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-                if (idx != -1 && cursor.moveToFirst()) cursor.getString(idx) else "archivo.xlsx"
-            } ?: "archivo.xlsx"
-        } catch (_: Throwable) {
-            "archivo.xlsx"
-        }
-    }
-
     /** Escribe en la franja del panel sin pasar por JS. */
     private fun avisoLocal(texto: String) {
         try {
@@ -473,39 +374,6 @@ class AjustesPanelSheet : AppCompatActivity() {
             AjustesCampos.pintarMensaje(this, mensaje, aviso)
         } catch (err: Throwable) {
             Traza.anota("AjustesPanelSheet.avisoLocal", err)
-        }
-    }
-
-    private fun emitirArchivoElegido(base64: String?, nombre: String, error: String) {
-        val datos = JSObject()
-        datos.put("panel", panel)
-        datos.put("base64", base64 ?: "")
-        datos.put("nombre", nombre)
-        datos.put("error", error)
-
-        val kb = (base64?.length ?: 0) / 1024
-        when (AjustesSheetPlugin.emitirEvento("impArchivoLeido", datos)) {
-            AjustesSheetPlugin.SIN_PUENTE ->
-                avisoLocal("El archivo se leyó ($kb KB) pero la app no está disponible para procesarlo. Cierra el panel y vuelve a abrirlo.")
-            AjustesSheetPlugin.SIN_OYENTE ->
-                avisoLocal("El archivo se leyó ($kb KB) pero la app no está escuchando. Cierra el panel y vuelve a abrirlo.")
-            else -> {
-                // Salió. Si JS no repinta nada en un buen rato, el problema
-                // está del otro lado y hay que decirlo — quedarse en
-                // "Leyendo el archivo…" para siempre no informa de nada.
-                //
-                // 12 segundos, no 4. Clasificar 347 clientes suelta el hilo
-                // media docena de veces, y con el WebView DETRÁS de esta
-                // Activity el navegador estrangula los temporizadores a uno
-                // por segundo. Con 4s el aviso saltaba sobre una importación
-                // que iba bien, y mandaba a cerrar el panel a media faena.
-                val antes = ultimoPintado
-                mensaje.postDelayed({
-                    if (!isFinishing && !isDestroyed && ultimoPintado == antes) {
-                        avisoLocal("El archivo se leyó ($kb KB) y la app no ha contestado. Si acabas de instalar, ábrela una vez con internet; si no, cierra el panel y vuelve a intentar.")
-                    }
-                }, 12000L)
-            }
         }
     }
 
