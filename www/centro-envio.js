@@ -19,10 +19,8 @@ import {
 } from './ia-mensajes.js';
 
 // ── CENTRO DE ENVÍO SMS (Ajustes) ──────────
-// El envío directo por Worker/gateway quedó reemplazado por exportación a CSV
-// (botón "Exportar CSV"), a petición del usuario. Esta URL ya NO se usa en ningún
-// flujo activo — se deja aquí solo por si se reactiva el envío directo más adelante.
-const SMS_PROXY_URL = 'https://purple-king-ffce.spacingangel-12.workers.dev/'; // inactivo
+// El envío directo por un Worker se reemplazó por la exportación; la URL
+// del Worker se retiró del código en la v416.
 
 let _smsSeleccion = new Set();   // fbKeys seleccionados
 let _smsFuente = 'ia';           // 'ia' | 'plantilla'
