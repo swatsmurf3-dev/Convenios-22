@@ -85,6 +85,14 @@ class LoginSheetPlugin : Plugin() {
         // de MainActivity, ANTES de que ArranqueNativo decida el modo: sin
         // esto, el arranque no apaga el WebView (no habría cómo entrar).
         ArranqueNativo.sesion = { act, alEntrar -> LoginNativo.alArrancar(act, alEntrar) }
+        // v419: lo que Ajustes (AjustesNativos) le pide a esta pieza.
+        AjustesNativos.cambiarMiContrasena = { actual, nueva, repetir, fin ->
+            LoginNativo.cambiarMiContrasena(actual, nueva, repetir) { av ->
+                fin(AjustesNativos.AvisoCuenta(av.texto, av.tono, av.vibrar, av.limpiar))
+            }
+        }
+        AjustesNativos.correoDeLaSesion = { LoginNativo.correoDeLaSesion() }
+        AjustesNativos.cambiarDeGestor = { act, ya -> LoginNativo.cambiarDeGestor(act, ya) }
     }
 
     override fun handleOnDestroy() {
