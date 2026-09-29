@@ -6,6 +6,27 @@
 <title>Convenios — Cobranza</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0c0e0d">
+<script>
+/* ══ v419 · CON EL WEBVIEW APAGADO, ESTA PÁGINA NO CORRE ══
+   La app arranca sin WebView (ArranqueNativo.kt): Kotlin cambia la carga
+   de esta página por una en blanco. Si aun así se llegara a cargar —un
+   «atrás» al historial del WebView, una recarga de Capacitor—, correrían
+   el SDK Web, el login de JS y la apertura de pantallas a la par de las
+   nativas. ArranqueNativo pone window.ConvauArranque (síncrono) y aquí se
+   detiene todo antes de la primera línea de la app: window.stop() aborta
+   el análisis del documento, así que ningún <script> de abajo llega a
+   existir. Sin ese objeto (navegador, WebView encendido) no hace nada. */
+(function(){
+  try{
+    var a = window.ConvauArranque;
+    if(a && typeof a.sinWebView === 'function' && a.sinWebView()){
+      window.__SIN_WEBVIEW__ = true;
+      document.documentElement.style.background = '#0C0E0D';
+      window.stop();
+    }
+  }catch(e){ /* SILENCIOS-OK: sin puente no hay nada que detener */ }
+})();
+</script>
 <!-- v419: copia al almacén nativo las claves de localStorage que Kotlin lee
      (firma del gestor, gestor activo, avisos, avance del Centro de envío).
      Va antes que nada: tiene que envolver localStorage antes de que se

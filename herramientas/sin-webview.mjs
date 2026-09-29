@@ -194,6 +194,12 @@ function comprobar(kt, www, yml) {
   ok(`las ${pantallas.length} pantallas de nivel superior relanzan la app si Android las restaura sin MainActivity (sin plugins ni sesión)`,
     sinRelanzar.length === 0 && /mainNacio = true/.test(arr), 'sin el enganche: ' + sinRelanzar.join(', '));
 
+  const html = www['index.html'] || '';
+  const primerScript = (html.match(/<script>([\s\S]*?)<\/script>/) || [])[1] || '';
+  ok('el candado: si index.html llegara a cargarse sin WebView, su PRIMER <script> se detiene (window.ConvauArranque → window.stop)',
+    /wv\.addJavascriptInterface\(CandadoSinWebView\(\), "ConvauArranque"\)/.test(arr) &&
+    /window\.ConvauArranque[\s\S]{0,200}sinWebView\(\)[\s\S]{0,200}window\.stop\(\)/.test(primerScript));
+
   // 3. Compuertas
   const compuertas = [
     ['EspejoHoy.kt', /fun compuertaCerrada\(\): String\? = when \{[\s\S]{0,300}ArranqueNativo\.sinJs\(\) -> null/],

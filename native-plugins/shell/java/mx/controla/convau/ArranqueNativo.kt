@@ -205,12 +205,24 @@ object ArranqueNativo {
                 Traza.anota("arranque.webView", "no se encontró el WebView del puente")
                 return
             }
+            // EL CANDADO DEL OTRO LADO: si index.html llegara a cargarse otra
+            // vez en este WebView (un «atrás» a su historial, una recarga de
+            // Capacitor), su primer <script> pregunta esto y se detiene antes
+            // de que corra nada. addJavascriptInterface vale desde la
+            // siguiente carga: la página en blanco de abajo ya lo trae.
+            wv.addJavascriptInterface(CandadoSinWebView(), "ConvauArranque")
             wv.stopLoading()
             wv.loadUrl("about:blank")
             wv.setBackgroundColor(Color.parseColor("#0C0E0D"))
         } catch (err: Throwable) {
             Traza.anota("arranque.webView", err)
         }
+    }
+
+    /** Lo que ve index.html como window.ConvauArranque (síncrono). */
+    private class CandadoSinWebView {
+        @android.webkit.JavascriptInterface
+        fun sinWebView(): Boolean = activo
     }
 
     /** El modo sol que JS le aplicaba al arrancar (localStorage 'modoSol'). */
