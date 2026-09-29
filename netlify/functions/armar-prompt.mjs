@@ -38,6 +38,102 @@
 // dispositivo y VIAJAN en la petición, ya calculados. Aquí solo se
 // arma texto con lo que llega — si un dato no viene, el bloque
 // correspondiente simplemente no aparece, igual que en el teléfono.
+//
+// ─────────────────────────────────────────────────────────────────
+// EL MODO FINAL (v417): EL TEXTO YA REVISADO, NO SOLO LA RESPUESTA CRUDA
+// ─────────────────────────────────────────────────────────────────
+// Hasta la v416 esta función devolvía lo que contestó Gemini y el
+// teléfono hacía el resto: leerlo, pasarlo por ia-guardrail.js y, si
+// había un fallo crítico, pedir la segunda vuelta. El paso 5 de
+// MIGRACION.md decidió que el mensaje se arma en el servidor —Kotlin no
+// va a llevar el motor—, así que la revisión tiene que poder correr
+// AQUÍ. Y corre con el MISMO archivo: revisarYCorregirIA es la función
+// real de ia-guardrail.js, no una copia. Lo único que se copia es lo que
+// cada pantalla del teléfono le pasa (las opciones y la forma de la
+// segunda vuelta), y eso está en recetaDelTelefono, abajo, con la línea
+// del teléfono de la que sale cada cosa.
+//
+// SIN `final` NADA CAMBIA. Los APK instalados llaman sin él y reciben la
+// respuesta de siempre, byte por byte. Lo comprueba
+// herramientas/armar-final.mjs contra la versión anterior de este
+// archivo, con Gemini simulado.
+//
+// ── LA PETICIÓN ──────────────────────────────────────────────────
+//   { final: true,
+//     tipo, cliente, opciones, memoria,   ← IGUAL que hoy, con los valores
+//                                            ya resueltos como los manda el
+//                                            teléfono (incluirMonto efectivo,
+//                                            atraso efectivo, líneas…)
+//     revision: { … } }                   ← solo lo que la revisión necesita
+//                                            y hoy no viaja
+//
+//   `revision` tiene hoy UN campo:
+//     montoManualFicha  (tipo 'negociacion') — el campo «monto manual» de
+//        la ficha (ia-monto-manual). ia-negociacion.js lo suma a las
+//        cifras autorizadas APARTE del saldo del panel y nunca lo mandó
+//        al servidor. Si falta cuenta como vacío: un mensaje que escriba
+//        esa cifra saldrá marcado como monto inventado.
+//   Todo lo demás que usa la revisión del teléfono ya viaja en
+//   `opciones` o en `cliente` (la tabla está en recetaDelTelefono).
+//
+//   `solo_prompt` y `tipo: 'escaneo'` mandan sobre `final`: no hay texto
+//   que revisar. Los tipos 'directo' y la variante 'v2' de cobranza
+//   contestan 400: ninguna pantalla del teléfono los usa, así que no hay
+//   revisión que copiar (ver recetaDelTelefono).
+//
+// ── LA RESPUESTA (200) ───────────────────────────────────────────
+// La de siempre —prompts, `modelo`, `gemini` con lo que contestó la
+// primera vuelta— MÁS el bloque `final`:
+//   final: {
+//     ok            true si hay mensaje que mostrar
+//     texto         el mensaje final, tal como lo dejaría el teléfono
+//                   (en 'sms' con sus marcas ⚠️ [CORTADO…] y ⛔ [REVISAR…],
+//                   que en la tanda son la única forma de verlo)
+//     textoPrimero  lo que escribió la primera vuelta, antes de revisarlo.
+//                   Es lo que el teléfono guarda en su memoria de variedad
+//                   y de no-repetir: guarda ese, no el corregido
+//     cortado       la primera vuelta se cortó por tokens (el teléfono avisa)
+//     motivo        si ok es false, por qué no hay mensaje (el mismo texto
+//                   que el teléfono pondría en su aviso de error)
+//     revision      { ok, resumen, criticos, avisos, resultados } del texto
+//                   entregado, tal cual lo devuelve validarSalidaIA
+//     seRepitio, mejoro   como revisarYCorregirIA
+//     pendiente     '' | 'correccion' (ver abajo)
+//     correccion    el paquete para pedir la segunda vuelta aparte, o null
+//     receta        qué pantalla del teléfono se copió ('ficha', 'libre',
+//                   'negociacion', 'negociacionDirecta', 'legal', 'sms')
+//     opcionesRevision  las opciones con las que se revisó (diagnóstico)
+//     tiempos       { primeraMs, segundaMs, totalMs } (en la petición de
+//                   corrección primeraMs es 0: ahí no hay primera vuelta)
+//     segundaError  solo si la segunda vuelta falló y se entregó la primera
+//   }
+// Los errores ANTES de llamar a Gemini (405, 400, sin llave) son los de
+// siempre y no traen `final`: el motivo está en `error.message`.
+//
+// ── EL TOPE DE 10 s: DOS PETICIONES CORTAS, NO UNA QUE SE CORTE ──
+// El teléfono le da a la segunda vuelta su propio viaje. Aquí las dos
+// tienen que caber en los mismos 8,5 s del reloj propio (ver
+// llamarGemini). La segunda lleva el mismo prompt más el bloque de
+// corrección, así que se espera que tarde lo que tardó la primera: se
+// hace AQUÍ solo si lo que queda del presupuesto alcanza para eso más un
+// segundo de margen. Si no alcanza —o si empezó y el reloj la cortó—, no
+// se pierde nada: se devuelve el texto de la primera (revisado y marcado,
+// igual que lo entregaría el teléfono si su segunda vuelta fallara) con
+//     pendiente: 'correccion',  correccion: { … }
+// y el cliente pide la segunda vuelta en OTRA petición, que tiene sus
+// 8,5 s enteros —lo mismo que le da hoy gemini-proxy al teléfono—:
+//     { final: true, correccion: <el paquete tal cual llegó> }
+//   → 200 { modelo, final: { …el mismo bloque… } }
+// Esa segunda petición no vuelve a aplazar: si también se queda sin
+// tiempo, entrega la primera marcada, que es lo que hace el teléfono
+// cuando su segunda vuelta no contesta. Una sola repetición, siempre.
+//
+// El paquete lleva el texto crudo de la primera, las opciones de la
+// revisión y los prompts que la escribieron: la corrección se pide contra
+// las instrucciones que produjeron el texto, no contra otras sorteadas de
+// nuevo (el mismo arreglo que ya hace el teléfono con _srvSys/_srvUser).
+// No abre nada que no estuviera abierto: gemini-proxy ya acepta cualquier
+// prompt con la misma llave.
 
 import {
   SITUACIONES_V2, OBJETIVOS_V2, PRESIONES_V2, SOLUCIONES_IA, EXTENSIONES_IA,
@@ -50,7 +146,14 @@ import {
   obtenerSemillaVariabilidadIA, construirSystemPromptSmsIA,
   obtenerConsecuenciasIA, obtenerBloqueAvanceIA, obtenerBloquePerfilIA,
   construirBloqueContextoIA, configGeneracionIA, cifraPermitidaIA, propuestaPermitidaIA,
-  extensionEfectivaIA } from '../../www/ia-nucleo.js';
+  extensionEfectivaIA, leerRespuestaIA } from '../../www/ia-nucleo.js';
+
+// El guardrail, para el modo final. Ya viajaba (ia-nucleo.js lo importa
+// y está en included_files); ahora además lo usa este archivo directo.
+// Son las funciones REALES: revisarYCorregirIA hace el recorte de la
+// firma, la validación, la segunda vuelta y la elección del mejor de los
+// dos exactamente como en el teléfono, porque es el mismo código.
+import { revisarYCorregirIA, cifrasAutorizadasIA } from '../../www/ia-guardrail.js';
 
 // El motor de negociación, en su propio archivo puro. Mismo trato que
 // ia-nucleo.js: no es una copia, es el MISMO módulo que corre en el
@@ -632,8 +735,19 @@ export function armarSms(entrada) {
  *
  * El modelo se puede fijar desde la petición para poder probar otro sin
  * desplegar; si no viene, se usa el rápido.
+ *
+ * EL MODO FINAL SÍ PUEDE HACER DOS LLAMADAS en una invocación —la
+ * primera y la segunda vuelta del guardrail—, pero nunca pasándose del
+ * mismo reloj: la segunda recibe en `relojMs` solo lo que queda de los
+ * 8,5 s, y si no le alcanza se pide en otra invocación (ver la cabecera
+ * y responderFinal). Sin `relojMs` el reloj es el de siempre.
  */
-async function llamarGemini(systemPrompt, contenidos, apiKey, modeloPedido, tipo) {
+// Un solo número para el reloj propio y para el presupuesto del modo
+// final: si uno cambiara sin el otro, la segunda vuelta calcularía lo que
+// le queda contra un tope que ya no es el de la función.
+const RELOJ_GEMINI_MS = 8500;
+
+async function llamarGemini(systemPrompt, contenidos, apiKey, modeloPedido, tipo, relojMs) {
   // El servidor solo hace redacción: los escaneos y las extracciones no
   // pasan por aquí. Así que su omisión es el modelo grande, no el Lite.
   const modelo = modeloPedido || MODELOS_REDACCION[0];
@@ -646,7 +760,7 @@ async function llamarGemini(systemPrompt, contenidos, apiKey, modeloPedido, tipo
   // error de Lambda, no un JSON. Con 8,5 s la función se rinde ELLA
   // MISMA y devuelve el error con la forma de siempre. El reloj se
   // apaga DESPUÉS de res.json(): cubre también un cuerpo a medias.
-  const RELOJ_MS = 8500;
+  const RELOJ_MS = relojMs > 0 ? relojMs : RELOJ_GEMINI_MS;
   const ctrl = new AbortController();
   const reloj = setTimeout(() => ctrl.abort(), RELOJ_MS);
   try {
@@ -694,13 +808,392 @@ async function llamarGemini(systemPrompt, contenidos, apiKey, modeloPedido, tipo
           },
         },
         modelo,
+        // Solo lo lee el modo final, para distinguir "se acabó el tiempo"
+        // (se pide aparte) de "Gemini contestó con error" (se entrega la
+        // primera, como el teléfono). El camino de siempre no lo manda.
+        abortado: true,
       };
     }
     return { json: { error: { message: String(e) } }, modelo };
   }
 }
 
+
+// ═════════════════════════════════════════════════════════════════
+// EL MODO FINAL — LA REVISIÓN DEL TELÉFONO, CORRIENDO AQUÍ
+// ═════════════════════════════════════════════════════════════════
+
+// Cuánto margen se le pide a la segunda vuelta por encima de lo que
+// tardó la primera para intentarla en la misma invocación. Lleva el
+// mismo prompt más el bloque de corrección: tardar parecido es lo
+// esperable, y un segundo de holgura cubre armar la respuesta y la red.
+const MARGEN_SEGUNDA_MS = 1000;
+
+// La forma de la segunda vuelta en cada pantalla del teléfono. No es
+// igual en las seis, y no por descuido de aquí: es lo que cada una le
+// pasa a segundaVueltaIA (ia-shared.js).
+//   tipoGeneracion  el `tipo` de configGeneracionIA que usa esa pantalla
+//   rolUsuario      el turno del usuario lleva role:'user' (solo Directos)
+//   correccionEn    dónde va el bloque de corrección: al final del prompt
+//                   de sistema, o —respuesta legal, que no tiene sistema—
+//                   pegado al texto del usuario
+const SEGUNDA_VUELTA_POR_RECETA = {
+  ficha:              { tipoGeneracion: 'cobranza',           rolUsuario: false, correccionEn: 'sistema' },
+  libre:              { tipoGeneracion: 'cobranza',           rolUsuario: true,  correccionEn: 'sistema' },
+  negociacion:        { tipoGeneracion: 'negociacion',        rolUsuario: false, correccionEn: 'sistema' },
+  negociacionDirecta: { tipoGeneracion: 'negociacionDirecta', rolUsuario: false, correccionEn: 'sistema' },
+  legal:              { tipoGeneracion: 'legal',              rolUsuario: false, correccionEn: 'usuario' },
+  sms:                { tipoGeneracion: 'sms',                rolUsuario: false, correccionEn: 'sistema' },
+};
+
+// Los campos numéricos del teléfono salen de campoNum (ia-campos.js):
+// entero positivo o 0. Aquí llegan ya así; Number() solo evita que un
+// "12" en texto se compare como cadena.
+const numPositivo = v => (Number(v) > 0 ? Number(v) : 0);
+
+/**
+ * LAS OPCIONES DEL GUARDRAIL, PANTALLA POR PANTALLA — copiadas del teléfono.
+ *
+ * Cada pantalla llama a revisarYCorregirIA con opciones distintas, y la
+ * diferencia importa: el contexto decide qué fórmulas están prohibidas y
+ * si la firma es un crítico; las cifras autorizadas deciden qué número
+ * cuenta como inventado. Revisar un mensaje de Directos con las opciones
+ * de la ficha lo reprobaría por cosas que el teléfono deja pasar, y al
+ * revés.
+ *
+ * Aquí se aplican LAS FÓRMULAS DEL TELÉFONO a lo que viaja en la
+ * petición. Cada variable del teléfono tiene su campo, y el teléfono lo
+ * manda ya resuelto, así que con un cuerpo como el suyo las opciones
+ * salen idénticas (herramientas/armar-final.mjs lo comprueba llamando al
+ * guardrail real con las opciones armadas como en el teléfono):
+ *
+ *  'ficha'  (tipo cobranza, variante ficha/omisión) · ia-mensajes.js, generarMensajeIA
+ *     _iaRelacion→relacion · _iaEtapa→etapa · incluirMontoEfectivo→incluirMonto
+ *     _iaOferta→oferta · lineasCustom→lineas · montoManual→montoManual
+ *     diasEfectivos→atraso · montoPropuesto→montoPropuesto · _acuerdo→acuerdo
+ *     telefono→telefono · firmaTelLinea→firmaTel · c→cliente
+ *  'libre'  (tipo cobranza, variante libre) · ia-directos.js, generarMensajeDirecto
+ *     V2D.relacion→relacion · montoManual→montoManual · diasEfectivos→atraso
+ *     _cuentaD→cliente.numCliente · _ofertaD→oferta · telefono · firmaTel
+ *     (sin situación ni líneas esperadas: el teléfono no las pasa aquí)
+ *  'negociacion' · ia-negociacion.js, generarMensajeNegociacionIA (panel v2,
+ *     el único que pasa por el servidor)
+ *     incluirMontoEfectivoNeg→incluirMonto · saldoNum→montoManual
+ *     V2N.ofertaPax→ofertaPax · montoManualNeg→revision.montoManualFicha (NUEVO)
+ *  'negociacionDirecta' · ia-directos.js, generarNegociacionDirecto
+ *     incluirMonto→incluirMonto (sin lista de cifras: el teléfono no la da)
+ *  'legal' · ia-legal.js · siempre { contexto:'legal', permitirCifras:true }
+ *  'sms' · centro-envio.js, _smsGenerarUnoIA · todo sale del cliente y la etapa
+ *
+ * LO QUE NO SE COPIA:
+ *  · tipo 'directo' y variante 'v2': ninguna pantalla los manda (Directos
+ *    pasó a 'cobranza'+'libre' en la v253 y 'v2' no la llama nadie), así
+ *    que no hay revisión del teléfono que copiar. Inventarle una sería
+ *    una regla nueva sin dueño; se contesta 400 y se dice.
+ *
+ * @returns {{nombre:string, opciones:object} | {error:string}}
+ */
+export function recetaDelTelefono(entrada) {
+  const c = (entrada.cliente && typeof entrada.cliente === 'object') ? entrada.cliente : {};
+  const o = entrada.opciones || {};
+  const rev = (entrada.revision && typeof entrada.revision === 'object') ? entrada.revision : {};
+
+  if (entrada.tipo === 'directo') {
+    return { error: "El modo final no sabe revisar el tipo 'directo': ninguna pantalla del teléfono lo usa (Mensajes Directos manda tipo 'cobranza' con variante 'libre' desde la v253), así que no hay revisión que copiar. Pide con variante 'libre' o sin `final`." };
+  }
+
+  if (entrada.tipo === 'negociacion') {
+    return { nombre: 'negociacion', opciones: {
+      contexto: 'negociacion',
+      permitirCifras: !!o.incluirMonto,
+      // Mismo orden que ia-negociacion.js: el orden decide cuál es "el
+      // monto" que vMontoUsado busca y cómo sale la lista en el detalle.
+      cifrasEsperadas: cifrasAutorizadasIA(numPositivo(o.montoManual), Math.round(c.cuotaSemanal || 0),
+                                           numPositivo(rev.montoManualFicha), o.ofertaPax,
+                                           c.numCliente, c.pagosRealizados, c.numeroPagos),
+    } };
+  }
+
+  if (entrada.tipo === 'negociacionDirecta') {
+    // Sin cifrasEsperadas A PROPÓSITO: el teléfono no las pasa, y con
+    // monto el guardrail lo marca como aviso ("sin lista de cifras
+    // autorizadas"). Agregarlas aquí sería una revisión más estricta que
+    // la del teléfono, o sea otra regla.
+    return { nombre: 'negociacionDirecta', opciones: {
+      contexto: 'negociacion', permitirCifras: !!o.incluirMonto,
+    } };
+  }
+
+  if (entrada.tipo === 'legal') {
+    return { nombre: 'legal', opciones: { contexto: 'legal', permitirCifras: true } };
+  }
+
+  if (entrada.tipo === 'sms') {
+    // Lo mismo que calcula armarSms, porque es lo mismo que calcula
+    // centro-envio.js: la etapa decide si hay monto y el saldo sale del
+    // convenio del propio cliente.
+    const etapaObj = ETAPAS_IA.find(e => e.v === o.etapa) || ETAPAS_IA[0];
+    return { nombre: 'sms', opciones: {
+      contexto: 'mensajes', permitirCifras: etapaObj.montoDefault,
+      cifrasEsperadas: cifrasAutorizadasIA(calcularSaldoConvenioIA(c), Math.round(c.cuotaSemanal || 0),
+                                           c.numCliente, c.pagosRealizados, c.numeroPagos),
+    } };
+  }
+
+  // Cobranza —y todo tipo desconocido, que armarCobranza atiende igual—.
+  if (o.variante === 'v2') {
+    return { error: "El modo final no sabe revisar la variante 'v2' de cobranza: ninguna pantalla del teléfono la manda, así que no hay revisión que copiar. Pide con variante 'ficha' o 'libre', o sin `final`." };
+  }
+
+  const esRecado = o.relacion === 'referencia';
+  // En un recado las ÚNICAS cifras admitidas son los teléfonos de
+  // contacto (las dos pantallas lo hacen igual).
+  const cifrasRecado = cifrasAutorizadasIA(o.firmaTel, o.telefono);
+  const montoManual = numPositivo(o.montoManual);
+  const dias = numPositivo(o.atraso);
+
+  if (o.variante === 'libre') {
+    // _ofertaD y _cuentaD llegan recortados desde el teléfono; recortar
+    // otra vez no cambia nada y protege de un cliente que no lo haga.
+    const oferta = String(o.oferta || '').trim();
+    return { nombre: 'libre', opciones: {
+      contexto: 'directos', relacion: o.relacion,
+      permitirCifras: esRecado ? cifrasRecado.length > 0 : (montoManual > 0 || !!oferta),
+      notaOferta: esRecado ? '' : oferta,
+      cifrasEsperadas: esRecado ? cifrasRecado
+        : cifrasAutorizadasIA(montoManual, dias, String(c.numCliente || '').trim(), oferta),
+    } };
+  }
+
+  // 'ficha' (o sin variante, que armarCobranza también trata como ficha).
+  const saldoNum = montoManual > 0 ? montoManual : calcularSaldoConvenioIA(c);
+  return { nombre: 'ficha', opciones: {
+    contexto: 'mensajes', relacion: o.relacion, situacion: o.etapa,
+    permitirCifras: esRecado ? cifrasRecado.length > 0
+                             : (!!o.incluirMonto || !!String(o.oferta || '').trim()),
+    notaOferta: esRecado ? '' : o.oferta,
+    lineasEsperadas: numPositivo(o.lineas),
+    // El orden es el de ia-mensajes.js, cifra por cifra.
+    cifrasEsperadas: esRecado ? cifrasRecado
+      : cifrasAutorizadasIA(saldoNum, Math.round(c.cuotaSemanal || 0), montoManual, dias, c.numCliente,
+                            numPositivo(o.montoPropuesto), o.acuerdo && o.acuerdo.monto,
+                            c.pagosRealizados, c.numeroPagos, o.oferta),
+  } };
+}
+
+/**
+ * Lee la PRIMERA vuelta como la lee la pantalla del teléfono.
+ *
+ * Cinco pantallas usan leerRespuestaIA. El Centro de envío no: lee a
+ * mano, dice "Respuesta vacía." y, como en la tanda no hay aviso por
+ * mensaje, marca el corte DENTRO del texto — y esa marca entra al
+ * guardrail con todo lo demás. Se copia tal cual, marca incluida.
+ */
+function leerPrimeraVuelta(receta, json) {
+  if (json && json.error) {
+    return { texto: '', cortado: false, motivo: json.error.message || 'Error de la API.' };
+  }
+  if (receta === 'sms') {
+    try {
+      let texto = (json.candidates?.[0]?.content?.parts || [])
+        .filter(pt => !pt.thought && pt.text).map(pt => pt.text).join('').trim();
+      texto = texto.replace(/^["'“]|["'”]$/g, '').trim();
+      if (!texto) return { texto: '', cortado: false, motivo: 'Respuesta vacía.' };
+      const cortado = json.candidates?.[0]?.finishReason === 'MAX_TOKENS';
+      if (cortado) texto = '⚠️ [CORTADO — revisar antes de enviar] ' + texto;
+      return { texto, cortado, motivo: '' };
+    } catch (e) {
+      return { texto: '', cortado: false, motivo: String((e && e.message) || e) };
+    }
+  }
+  const r = leerRespuestaIA(json);
+  return { texto: r.texto, cortado: r.cortado, motivo: r.texto ? '' : r.motivo };
+}
+
+/**
+ * Lee la SEGUNDA vuelta como segundaVueltaIA (ia-shared.js): con error o
+ * sin texto devuelve null, y el guardrail entiende null como "quédate con
+ * la primera, marcada". ia-shared.js no se puede importar aquí —arrastra
+ * ia-mensajes.js, que toca window al cargarse—, por eso la copia; la ancla
+ * herramientas/armar-final.mjs.
+ */
+function leerSegundaVuelta(json) {
+  try {
+    if (json.error) return null;
+    const t = (json.candidates?.[0]?.content?.parts || [])
+      .filter(p => !p.thought && p.text).map(p => p.text).join('').trim();
+    return t ? t.replace(/^["'“]|["'”]$/g, '').trim() : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/**
+ * Lo que la pantalla le mandaría a segundaVueltaIA, con los prompts que
+ * escribieron el texto. El bloque de corrección va detrás del prompt de
+ * sistema; si no hay sistema, segundaVueltaIA no lo pone en ningún lado,
+ * y respuesta legal —que no tiene— lo pega ella misma al texto del
+ * usuario.
+ */
+function cuerpoSegundaVuelta(receta, systemPrompt, userPrompt, bloqueCorreccion) {
+  const d = SEGUNDA_VUELTA_POR_RECETA[receta];
+  if (d.correccionEn === 'usuario') {
+    return { sistema: '', contenidos: [{ parts: [{ text: userPrompt + bloqueCorreccion }] }] };
+  }
+  const turno = d.rolUsuario
+    ? { role: 'user', parts: [{ text: userPrompt }] }
+    : { parts: [{ text: userPrompt }] };
+  return { sistema: systemPrompt ? systemPrompt + bloqueCorreccion : '', contenidos: [turno] };
+}
+
+/**
+ * Revisa el texto con revisarYCorregirIA —la del teléfono— y arma el
+ * bloque `final`.
+ *
+ * `aparte` dice si esta invocación ES la segunda petición (la de
+ * `correccion`): ahí la segunda vuelta tiene el reloj entero y ya no se
+ * aplaza. Si no, solo se intenta con lo que queda del presupuesto, y
+ * cuando no alcanza —o el reloj la corta— se devuelve la primera con el
+ * paquete para pedirla aparte.
+ *
+ * Aplazar se hace devolviendo null desde `regenerar`: para
+ * revisarYCorregirIA es "no se pudo", así que entrega la primera ya
+ * recortada, validada y con su diagnóstico — exactamente lo que el
+ * teléfono mostraría si su segunda vuelta fallara. Lo único que cambia es
+ * que aquí se sabe que falta una vuelta y se dice.
+ */
+async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, systemPrompt, userPrompt,
+                                       apiKey, modelo, t0, primeraMs, aparte }) {
+  let aplazada = false, segundaError = '', segundaMs = 0;
+
+  const regenerar = async (bloqueCorreccion) => {
+    let reloj = RELOJ_GEMINI_MS;
+    if (!aparte) {
+      const queda = RELOJ_GEMINI_MS - (Date.now() - t0);
+      if (queda < primeraMs + MARGEN_SEGUNDA_MS) { aplazada = true; return null; }
+      reloj = queda;
+    }
+    const { sistema, contenidos } = cuerpoSegundaVuelta(receta, systemPrompt, userPrompt, bloqueCorreccion);
+    const t1 = Date.now();
+    const r = await llamarGemini(sistema, contenidos, apiKey, modelo,
+                                 SEGUNDA_VUELTA_POR_RECETA[receta].tipoGeneracion, reloj);
+    segundaMs = Date.now() - t1;
+    if (r.abortado && !aparte) { aplazada = true; return null; }
+    const texto = leerSegundaVuelta(r.json);
+    if (texto == null) {
+      segundaError = (r.json && r.json.error && r.json.error.message) || 'La segunda vuelta no devolvió texto.';
+    }
+    return texto;
+  };
+
+  const rev = await revisarYCorregirIA(textoCrudo, opciones, regenerar);
+
+  // En la tanda no hay línea de diagnóstico por cliente: el teléfono
+  // antepone la marca al propio texto para que sea imposible no verla.
+  let texto = rev.texto;
+  if (receta === 'sms' && !rev.gr.ok) {
+    texto = '⛔ [REVISAR — ' + rev.gr.criticos.map(x => x.id).join(', ') + '] ' + texto;
+  }
+
+  return {
+    ok: true,
+    texto,
+    textoPrimero: textoCrudo,
+    cortado: !!cortado,
+    motivo: '',
+    revision: rev.gr,
+    seRepitio: aplazada ? false : rev.seRepitio,
+    mejoro: aplazada ? false : rev.mejoro,
+    pendiente: aplazada ? 'correccion' : '',
+    correccion: aplazada
+      ? { v: 1, receta, textoCrudo, cortado: !!cortado, opciones, modelo,
+          systemPrompt: systemPrompt || '', userPrompt: userPrompt || '' }
+      : null,
+    receta,
+    opcionesRevision: opciones,
+    tiempos: { primeraMs, segundaMs, totalMs: Date.now() - t0 },
+    ...(segundaError ? { segundaError } : {}),
+  };
+}
+
+/** Primera petición del modo final: arma, genera y revisa. */
+async function responderFinal(entrada, prompts, apiKey, t0) {
+  const receta = recetaDelTelefono(entrada);
+  if (receta.error) return responder(400, { error: { message: receta.error } });
+
+  // La primera vuelta es EXACTAMENTE la llamada de siempre.
+  const contenidos = prompts.contents || [{ parts: [{ text: prompts.userPrompt }] }];
+  const tG = Date.now();
+  const { json, modelo } = await llamarGemini(prompts.systemPrompt, contenidos, apiKey, entrada.modelo, entrada.tipo || 'cobranza');
+  const primeraMs = Date.now() - tG;
+
+  const lectura = leerPrimeraVuelta(receta.nombre, json);
+  let final;
+  if (!lectura.texto) {
+    // Sin texto no hay nada que revisar: el teléfono aquí lanza el error
+    // con este mismo motivo y el gestor lo ve en su aviso.
+    final = {
+      ok: false, texto: '', textoPrimero: '', cortado: false, motivo: lectura.motivo,
+      revision: null, seRepitio: false, mejoro: false, pendiente: '', correccion: null,
+      receta: receta.nombre, opcionesRevision: receta.opciones,
+      tiempos: { primeraMs, segundaMs: 0, totalMs: Date.now() - t0 },
+    };
+  } else {
+    final = await revisarComoElTelefono({
+      receta: receta.nombre, opciones: receta.opciones,
+      textoCrudo: lectura.texto, cortado: lectura.cortado,
+      systemPrompt: prompts.systemPrompt, userPrompt: prompts.userPrompt,
+      apiKey, modelo, t0, primeraMs, aparte: false,
+    });
+  }
+  // Lo de siempre (prompts, modelo, gemini) más el bloque final: un
+  // cliente que solo entienda la respuesta vieja la sigue entendiendo.
+  return responder(200, { ...prompts, modelo, gemini: json, final });
+}
+
+/**
+ * ¿El paquete de `correccion` es el que devolvió el servidor? Se
+ * comprueba la forma, no la procedencia: quien lo manda solo puede
+ * estropear la revisión de su propio mensaje, y gemini-proxy ya acepta
+ * cualquier prompt. Devuelve qué tiene mal, o '' si se puede usar.
+ */
+function problemaDelPaquete(p) {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return 'no es un objeto';
+  if (p.v !== 1) return 'versión desconocida (' + String(p.v) + ')';
+  if (!Object.prototype.hasOwnProperty.call(SEGUNDA_VUELTA_POR_RECETA, p.receta)) return 'receta desconocida (' + String(p.receta) + ')';
+  if (typeof p.textoCrudo !== 'string' || !p.textoCrudo.trim()) return 'falta el texto de la primera vuelta';
+  if (!p.opciones || typeof p.opciones !== 'object' || Array.isArray(p.opciones)) return 'faltan las opciones de la revisión';
+  if (typeof p.systemPrompt !== 'string') return 'falta el prompt de sistema';
+  if (typeof p.userPrompt !== 'string' || !p.userPrompt) return 'falta el prompt del usuario';
+  // El modelo va dentro de la URL de Gemini: solo un nombre, nada más.
+  if (p.modelo != null && !/^[\w.-]+$/.test(String(p.modelo))) return 'el modelo no es un nombre válido (' + String(p.modelo) + ')';
+  return '';
+}
+
+/** Segunda petición del modo final: solo la segunda vuelta, con el reloj entero. */
+async function responderCorreccion(paquete, t0) {
+  const problema = problemaDelPaquete(paquete);
+  if (problema) {
+    return responder(400, { error: { message: 'No se pudo usar el paquete de corrección: ' + problema + '. Se manda tal cual lo devolvió el servidor en final.correccion.' } });
+  }
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return responder(500, { error: { message: 'Falta configurar GEMINI_API_KEY en las variables de entorno de Netlify.' } });
+  }
+  const modelo = paquete.modelo || MODELOS_REDACCION[0];
+  const final = await revisarComoElTelefono({
+    receta: paquete.receta, opciones: paquete.opciones,
+    textoCrudo: paquete.textoCrudo, cortado: paquete.cortado,
+    systemPrompt: paquete.systemPrompt, userPrompt: paquete.userPrompt,
+    apiKey, modelo, t0, primeraMs: 0, aparte: true,
+  });
+  return responder(200, { modelo, final });
+}
+
 export const handler = async (event) => {
+  // Solo lo usa el modo final, para repartir los 8,5 s entre las dos
+  // vueltas. El camino de siempre no lo lee.
+  const t0 = Date.now();
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers: CORS, body: '' };
   if (event.httpMethod !== 'POST') {
     return responder(405, { error: { message: 'Método no permitido.' } });
@@ -711,6 +1204,13 @@ export const handler = async (event) => {
     entrada = JSON.parse(event.body || '{}');
   } catch (e) {
     return responder(400, { error: { message: 'El cuerpo no es JSON válido.' } });
+  }
+
+  // La segunda petición del modo final no trae cliente: trae el paquete
+  // que devolvió la primera. Va antes de la comprobación del cliente, y
+  // solo con `final: true` — sin él, esto no existe.
+  if (entrada && entrada.final === true && entrada.correccion !== undefined) {
+    return await responderCorreccion(entrada.correccion, t0);
   }
 
   if (!entrada.cliente || typeof entrada.cliente !== 'object') {
@@ -761,6 +1261,10 @@ export const handler = async (event) => {
       ...prompts,
     });
   }
+
+  // El modo final se desvía AQUÍ y no antes: todo lo de arriba (errores,
+  // escaneo, solo_prompt, la llave) le aplica igual que al de siempre.
+  if (entrada.final === true) return await responderFinal(entrada, prompts, apiKey, t0);
 
   // Mensajes Directos manda una conversación de varios turnos; los otros
   // tres, un solo bloque de datos. Se respeta la forma que traiga cada uno.
