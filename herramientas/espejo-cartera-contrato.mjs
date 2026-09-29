@@ -1,0 +1,1459 @@
+#!/usr/bin/env node
+/**
+ * espejo-cartera-contrato.mjs — el contenido de Cartera, sin compilar (v417)
+ * =====================================================================
+ *
+ * QUÉ COMPRUEBA
+ * -------------
+ * CarteraContrato.kt arma del lado nativo los cuatro JSON que JS le
+ * manda a Cartera (kpisJson, gruposUrgenciaJson, gruposZonaJson,
+ * zonasDisponiblesJson) a partir de la cartera CRUDA de Firebase, y
+ * EspejoCartera.kt los compara en el teléfono. Kotlin no se puede
+ * ejecutar aquí, así que este archivo:
+ *
+ *   1. TRANSCRIBE CarteraContrato.kt (y lo que usa de HoyContrato.kt y
+ *      EspejoArbol.kt) a JS, línea por línea: funciones k_*.
+ *   2. EJECUTA las funciones REALES de www/index.html —recortadas del
+ *      archivo, no copiadas— en un `vm`: `_abrirCarteraNativaSiCorresponde`
+ *      y `window._actualizarCarteraNativa`, con un CarteraSheetPlugin de
+ *      mentira que se queda con lo que JS le habría mandado al teléfono.
+ *   3. Hace con eso lo mismo que EspejoCartera (leer, quitar miniaturas,
+ *      ver si un filtro dejó clientes fuera) y lo compara contra k_armar
+ *      sobre miles de carteras al azar con las trampas de la cartera real:
+ *      números guardados como texto, ruta sin monto, No contactables con
+ *      su «eco», colonias con acento, con nombre de número ("10", 5) o
+ *      vacías, claves que V8 reordena, fechas sin ceros, con hora o como
+ *      número, miniaturas y filtros puestos.
+ *   4. Y pieza por pieza contra el motor de verdad: Math.hypot, _mapaHash,
+ *      _mapaSepararPuntos, Number(), `<`, `new Date(x)`, el orden de
+ *      Object.keys y el orden de snap.val() del SDK Web.
+ *
+ * Todo en CUATRO zonas horarias, cada una en su propio proceso (TZ se lee
+ * al arrancar node): Monterrey (Victoria), Matamoros (Tamaulipas con
+ * horario de verano), UTC (donde corre el CI) y Tokio.
+ *
+ * PRUEBA NEGATIVA: se descompone a propósito la transcripción en seis
+ * sitios (el estado de Cartera.kt, el orden de las claves, el hypot de
+ * Java, las miniaturas, la fecha en UTC, el orden de las zonas-número) y
+ * cada vez las carteras al azar TIENEN que encontrar la diferencia. Si
+ * no, las trampas no se están ejercitando y un verde no valdría nada.
+ *
+ * LO QUE NO VE
+ * ------------
+ * El Kotlin en sí (tipos, imports, API): eso lo dice el compilador. La
+ * conversión de hora local de Java (GregorianCalendar) frente a la de V8:
+ * aquí la hora local la pone el propio V8. Y lo que el SDK de Android
+ * entrega de verdad: eso solo lo dice el espejo del teléfono.
+ *
+ * Uso:  node herramientas/espejo-cartera-contrato.mjs
+ *       node herramientas/espejo-cartera-contrato.mjs --junit          (el caso fijo, en JSON)
+ *       node herramientas/espejo-cartera-contrato.mjs --junit-kotlin   (CarteraContratoTest.kt completo)
+ *
+ * CarteraContratoTest.kt NO se escribe a mano: sale de --junit-kotlin, y
+ * esta herramienta falla si el archivo del repo no es idéntico a lo que
+ * genera (en las cuatro zonas horarias).
+ */
+import { readFileSync, existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawn, spawnSync } from 'node:child_process';
+import vm from 'node:vm';
+
+const ESTE = fileURLToPath(import.meta.url);
+const RAIZ = join(dirname(ESTE), '..');
+const ARGS = process.argv.slice(2);
+const ZONAS_HORARIAS = ['America/Monterrey', 'America/Matamoros', 'UTC', 'Asia/Tokyo'];
+const TZ_JUNIT = 'America/Monterrey';
+const RUTA_TEST = join(RAIZ, 'native-plugins', 'nucleo', 'test', 'mx', 'controla', 'convau', 'CarteraContratoTest.kt');
+
+// ════════════════════════════════════════════════════════════════════
+// EL PROCESO PADRE: una corrida por zona horaria
+// ════════════════════════════════════════════════════════════════════
+const modoZona = ARGS[0] === '--zona';
+const modoJunit = ARGS.includes('--junit') || ARGS.includes('--junit-kotlin');
+if (modoJunit && process.env.TZ !== TZ_JUNIT) {
+  // El caso fijo se genera siempre en hora de Monterrey. Las otras tres
+  // zonas comprueban después que el esperado no cambia con la zona.
+  const r = spawnSync(process.execPath, [ESTE, ...ARGS], { env: { ...process.env, TZ: TZ_JUNIT }, stdio: 'inherit' });
+  process.exit(r.status ?? 1);
+}
+if (!modoZona && !modoJunit) {
+  // Las cuatro zonas a la vez, cada una en su proceso: se imprimen en orden.
+  const correr = z => new Promise(listo => {
+    const h = spawn(process.execPath, [ESTE, '--zona', z], { env: { ...process.env, TZ: z } });
+    let out = '', err = '';
+    h.stdout.on('data', d => { out += d; });
+    h.stderr.on('data', d => { err += d; });
+    h.on('close', () => {
+      try { listo(JSON.parse(out)); }
+      catch { listo({ hechos: [], fallos: ['no corrió: ' + String(err || out).slice(0, 600)] }); }
+    });
+  });
+  const salidas = await Promise.all(ZONAS_HORARIAS.map(correr));
+  let fallos = 0, total = 0;
+  console.log('\n  ── espejo del contenido de Cartera ──');
+  ZONAS_HORARIAS.forEach((z, i) => {
+    const salida = salidas[i];
+    total += salida.hechos.length + salida.fallos.length;
+    fallos += salida.fallos.length;
+    console.log('\n  ' + z);
+    for (const h of salida.hechos) console.log('  ✓ ' + h);
+    for (const f of salida.fallos) console.log('  ✗ ' + f);
+  });
+  console.log('\n════ comprobaciones: ' + total + ' · PROBLEMAS: ' + fallos + ' ════\n');
+  process.exit(fallos ? 1 : 0);
+}
+
+// ════════════════════════════════════════════════════════════════════
+// LO QUE SE LEE DEL REPO
+// ════════════════════════════════════════════════════════════════════
+const html = readFileSync(join(RAIZ, 'www', 'index.html'), 'utf8');
+const leerKt = r => readFileSync(join(RAIZ, 'native-plugins', r), 'utf8');
+const KT_HOY = leerKt('nucleo/java/mx/controla/convau/HoyContrato.kt');
+const KT = leerKt('nucleo/java/mx/controla/convau/CarteraContrato.kt');
+
+// La tabla de colación se lee de HoyContrato.kt, no se copia (igual que espejo-hoy).
+const TABLA_ES = (() => {
+  const i = KT_HOY.indexOf('private val TABLA_ES');
+  const j = KT_HOY.indexOf('\n    )\n', i);
+  return [...KT_HOY.slice(i, j).matchAll(/listOf\(([^)]*)\)/g)].slice(1).map(m =>
+    [...m[1].matchAll(/"((?:\\u[0-9A-Fa-f]{4}|[A-Za-z0-9])*)"/g)].map(s =>
+      s[1].replace(/\\u([0-9A-Fa-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))));
+})();
+
+const REAL_DATE = Date;
+
+// ════════════════════════════════════════════════════════════════════
+// LADO KOTLIN — transcripción
+// ════════════════════════════════════════════════════════════════════
+// MUT: las descomposturas a propósito de la prueba negativa. En la
+// corrida normal están todas en false y la transcripción es la del .kt.
+const MUT = { estadoCartera: false, sinOrdenClaves: false, hypotJava: false, sinQuitarMini: false, fechaUtc: false, zonasSinIndices: false };
+
+// ── HoyContrato.kt (lo que se reutiliza) ────────────────────────────
+const k_verdadero = v => v != null && v !== false && v !== 0 && v !== '' && !(typeof v === 'number' && isNaN(v));
+function k_numeroATexto(d) {
+  if (isNaN(d)) return 'NaN';
+  if (!isFinite(d)) return d > 0 ? 'Infinity' : '-Infinity';
+  if (d === Math.floor(d) && Math.abs(d) < 1e21) return BigInt(d).toString();
+  return String(d);
+}
+function k_texto(v) {
+  if (v == null) return 'null';
+  if (typeof v === 'string') return v;
+  if (typeof v === 'number') return Number.isInteger(v) && Math.abs(v) < 2 ** 53 ? String(v) : k_numeroATexto(v);
+  if (typeof v === 'boolean') return String(v);
+  if (Array.isArray(v)) return v.map(x => x == null ? '' : k_texto(x)).join(',');
+  if (typeof v === 'object') return '[object Object]';
+  return String(v);
+}
+const ESP = new Set(['\u0009', '\u000A', '\u000B', '\u000C', '\u000D', '\u0020', '\u00A0', '\u1680', '\u2028', '\u2029', '\u202F', '\u205F', '\u3000', '\uFEFF']);
+const k_esEspacioJs = c => ESP.has(c) || (c >= '\u2000' && c <= '\u200A');
+const PESOS = new Map();
+TABLA_ES.forEach((grupo, p) => grupo.forEach((variante, s) => variante.split('').forEach((c, t) => PESOS.set(c, [p, s, t]))));
+function k_peso(c, nivel) { const w = PESOS.get(c); if (!w) return nivel === 0 ? 1000000 + c.charCodeAt(0) : 0; return w[nivel]; }
+function k_compararEs(a, b) {
+  for (let nivel = 0; nivel <= 2; nivel++) {
+    const n = Math.min(a.length, b.length);
+    for (let i = 0; i < n; i++) { const x = k_peso(a[i], nivel), y = k_peso(b[i], nivel); if (x !== y) return x < y ? -1 : 1; }
+    if (a.length !== b.length) return a.length < b.length ? -1 : 1;
+  }
+  return 0;
+}
+
+// ── EspejoArbol.kt ──────────────────────────────────────────────────
+function k_muestra(v) {
+  if (v == null) return 'nada';
+  if (typeof v === 'string') return '«' + (v.length > 60 ? v.slice(0, 60) + '…' : v) + '»';
+  if (Array.isArray(v)) return '[' + v.length + ']';
+  if (typeof v === 'object') return '{' + Object.keys(v).length + ' campos}';
+  return String(v);
+}
+function k_diferencia(a, b, ruta) {
+  const esMapa = x => x != null && typeof x === 'object' && !Array.isArray(x);
+  const unir = (r, k) => r ? r + '.' + k : k;
+  const nombre = r => r || '(raíz)';
+  if (esMapa(a) && esMapa(b)) {
+    const aqui = a.clienteId != null ? ruta + '{' + a.clienteId + '}' : ruta;
+    for (const k of Object.keys(a)) {
+      const sub = unir(aqui, k);
+      if (!Object.prototype.hasOwnProperty.call(b, k)) return sub + ': falta del lado nativo';
+      const d = k_diferencia(a[k], b[k], sub); if (d) return d;
+    }
+    for (const k of Object.keys(b)) if (!Object.prototype.hasOwnProperty.call(a, k)) return unir(aqui, k) + ': sobra del lado nativo';
+    return null;
+  }
+  if (Array.isArray(a) && Array.isArray(b)) {
+    const n = Math.min(a.length, b.length);
+    for (let i = 0; i < n; i++) { const d = k_diferencia(a[i], b[i], `${ruta}[${i}]`); if (d) return d; }
+    if (a.length !== b.length) return nombre(ruta) + ': JS trae ' + a.length + ' · nativo ' + b.length;
+    return null;
+  }
+  if (typeof a === 'number' && typeof b === 'number') {
+    if (a === b || (isNaN(a) && isNaN(b))) return null;
+    return nombre(ruta) + ': JS ' + k_muestra(a) + ' · nativo ' + k_muestra(b);
+  }
+  if (a === b) return null;
+  return nombre(ruta) + ': JS ' + k_muestra(a) + ' · nativo ' + k_muestra(b);
+}
+const k_primeraDiferencia = (js, nat) => k_diferencia(js, nat, '');
+
+// ── CarteraContrato.kt ──────────────────────────────────────────────
+const K_SIN_ZONA = '__sin_zona__';
+const K_ZONA_NC = 'Cambio de domicilio';
+const K_CAMPO_MINIATURA = 'fotoMiniDataUrl';
+const K_MS_SEMANA = 7 * 864e5;
+const K_ORDEN_URG = { vencido: 0, activo: 1, ruta: 2, liquidado: 3 };
+const k_rango = (u, k) => Object.prototype.hasOwnProperty.call(K_ORDEN_URG, k) ? K_ORDEN_URG[k] : u;
+
+class K_Cli {
+  constructor(clave, v, marcadoEco = false) { this.clave = clave; this.v = v; this.eco = marcadoEco || k_verdadero(k_campo(v, '_ecoZona')); }
+}
+const k_oJs = (a, b) => k_verdadero(a) ? a : b;
+const k_campo = (v, k) => Object.prototype.hasOwnProperty.call(v, k) ? v[k] : null;   // Map.get: lo que falta es null
+
+function k_numeroJs(v) {
+  if (v == null) return NaN;
+  if (typeof v === 'boolean') return v ? 1 : 0;
+  if (typeof v === 'number') return v;
+  if (typeof v === 'string') return k_textoANumero(v);
+  if (Array.isArray(v)) return k_textoANumero(k_texto(v));
+  return NaN;
+}
+const K_DECIMAL_JS = /^[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)$/;
+function k_textoANumero(s) {
+  const t = k_recortar(s, false);
+  if (t.length === 0) return 0;
+  if (t.length > 2 && t[0] === '0') {
+    const base = (t[1] === 'x' || t[1] === 'X') ? 16 : (t[1] === 'o' || t[1] === 'O') ? 8 : (t[1] === 'b' || t[1] === 'B') ? 2 : 0;
+    if (base !== 0) {
+      const cuerpo = t.substring(2);
+      for (const c of cuerpo) { const d = k_digitoAscii(c); if (!(d >= 0 && d < base)) return NaN; }
+      const pref = base === 16 ? '0x' : base === 8 ? '0o' : '0b';
+      return Number(BigInt(pref + cuerpo));   // BigInteger(cuerpo, base).toDouble(): al más cercano, empate al par
+    }
+  }
+  if (!K_DECIMAL_JS.test(t)) return NaN;
+  if (t === 'Infinity' || t === '+Infinity') return Infinity;
+  if (t === '-Infinity') return -Infinity;
+  return parseFloat(t);   // t.toDouble(): el mismo decimal, redondeado igual
+}
+function k_digitoAscii(c) {
+  if (c >= '0' && c <= '9') return c.charCodeAt(0) - 48;
+  if (c >= 'a' && c <= 'z') return c.charCodeAt(0) - 97 + 10;
+  if (c >= 'A' && c <= 'Z') return c.charCodeAt(0) - 65 + 10;
+  return 99;
+}
+function k_recortar(s, deFecha) {
+  const espacio = c => k_esEspacioJs(c) && !(deFecha && (c === '\u2028' || c === '\u2029'));
+  let i = 0, j = s.length;
+  while (i < j && espacio(s[i])) i++;
+  while (j > i && espacio(s[j - 1])) j--;
+  return s.substring(i, j);
+}
+function k_primitivo(v) {
+  if (v != null && typeof v === 'object' && !Array.isArray(v)) return '[object Object]';
+  if (Array.isArray(v)) return k_texto(v);
+  return v;
+}
+function k_menorJs(a, b) {
+  const x = k_primitivo(a), y = k_primitivo(b);
+  if (typeof x === 'string' && typeof y === 'string') return x < y;
+  const p = k_numeroJs(x), q = k_numeroJs(y);
+  if (isNaN(p) || isNaN(q)) return null;
+  return p < q;
+}
+const k_mayorOIgualJs = (a, b) => k_menorJs(a, b) === false;
+const k_mayorJs = (a, b) => k_menorJs(b, a) === true;
+function k_igualEstrictoJs(a, b) {
+  if (a == null || b == null) return a == null && b == null;
+  if (typeof a === 'number' && typeof b === 'number') return a === b;
+  if (typeof a === 'string' && typeof b === 'string') return a === b;
+  if (typeof a === 'boolean' && typeof b === 'boolean') return a === b;
+  return false;
+}
+
+const K_ISO_FECHA = /^(\d{4})-(\d{2})-(\d{2})$/;
+const K_ISO_FECHA_HORA = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(Z|[+-]\d{2}:\d{2})?$/;
+const K_FECHA_SUELTA = /^([1-9]\d{3})[-/](\d{1,2})[-/](\d{1,2})$/;
+function k_fechaJs(v) {
+  if (v == null) return NaN;
+  if (typeof v === 'string') return k_recorteDeTiempo(k_fechaTextoAMs(v));
+  if (Array.isArray(v)) return k_recorteDeTiempo(k_fechaTextoAMs(k_texto(v)));
+  if (typeof v === 'object') return NaN;
+  return k_recorteDeTiempo(k_numeroJs(v));
+}
+function k_fechaTextoAMs(s) {
+  const iso = s.match(K_ISO_FECHA);
+  if (iso) return k_msDe(+iso[1], +iso[2], +iso[3], 0, 0, 0, 0, false, 0);
+  const g = s.match(K_ISO_FECHA_HORA);
+  if (g) {
+    const seg = g[6] === undefined ? 0 : +g[6];
+    const ms = g[7] === undefined ? 0 : +(g[7] + '00').substring(0, 3);
+    const zona = g[8] === undefined ? '' : g[8];
+    let desfase = 0;
+    if (zona.length === 6) {
+      const hh = +zona.substring(1, 3), mm = +zona.substring(4, 6);
+      if (hh > 23 || mm > 59) return NaN;
+      desfase = (hh * 60 + mm) * (zona[0] === '-' ? -1 : 1);
+    }
+    return k_msDe(+g[1], +g[2], +g[3], +g[4], +g[5], seg, ms, zona.length === 0, desfase);
+  }
+  const suelta = k_recortar(s, true).match(K_FECHA_SUELTA);
+  if (suelta) return k_msDe(+suelta[1], +suelta[2], +suelta[3], 0, 0, 0, 0, !MUT.fechaUtc, 0);
+  return NaN;
+}
+function k_msDe(a, mes, dia, h, mi, s, ms, local, desfaseMin) {
+  if (mes < 1 || mes > 12 || dia < 1 || dia > 31 || h < 0 || h > 24 || mi < 0 || mi > 59 || s < 0 || s > 59) return NaN;
+  if (h === 24 && (mi !== 0 || s !== 0 || ms !== 0)) return NaN;
+  if (local) {
+    // GregorianCalendar(TimeZone.getDefault()), lenient: aquí la hora local la pone V8.
+    const d = new REAL_DATE(0);
+    d.setFullYear(a, mes - 1, dia);
+    d.setHours(h, mi, s, ms);
+    return d.getTime();
+  }
+  const dias = k_diasDesdeEpoca(a, mes, 1) + (dia - 1);
+  return dias * 86400000 + h * 3600000 + mi * 60000 + s * 1000 + ms - desfaseMin * 60000;
+}
+function k_diasDesdeEpoca(a0, m, d) {
+  const a = m <= 2 ? a0 - 1 : a0;
+  const era = Math.trunc((a >= 0 ? a : a - 399) / 400);
+  const yoe = a - era * 400;
+  const mp = (m + 9) % 12;
+  const doy = Math.trunc((153 * mp + 2) / 5) + d - 1;
+  const doe = yoe * 365 + Math.trunc(yoe / 4) - Math.trunc(yoe / 100) + doy;
+  return era * 146097 + doe - 719468;
+}
+function k_recorteDeTiempo(t) {
+  if (isNaN(t) || !isFinite(t) || Math.abs(t) > 8.64e15) return NaN;
+  return (t < 0 ? Math.ceil(t) : Math.floor(t)) + 0;
+}
+
+function k_pagoIdxJs(v, ahora) {
+  const ini = k_fechaJs(k_campo(v, 'fechaInicio'));
+  const semanas = Math.floor((ahora - ini) / K_MS_SEMANA) + 1;
+  return Math.min(semanas, k_numeroJs(k_campo(v, 'numeroPagos')));
+}
+function k_estadoJs(v, ahora) {
+  if (MUT.estadoCartera) return k_estadoComoCarteraKt(v, ahora);
+  if (k_campo(v, 'tipo') === 'ruta') return k_verdadero(k_campo(v, 'liquidadoManual')) ? 'liquidado' : 'ruta';
+  const hechos = k_oJs(k_campo(v, 'pagosRealizados'), 0);
+  if (k_mayorOIgualJs(hechos, k_campo(v, 'numeroPagos'))) return 'liquidado';
+  if (k_mayorJs(k_pagoIdxJs(v, ahora), hechos)) return 'vencido';
+  return 'activo';
+}
+const k_esNoContactable = v => k_verdadero(k_campo(v, 'noContactable')) || k_campo(v, 'zona') === K_ZONA_NC;
+
+const K_ENTERO_FIREBASE = /^-?(0*)\d{1,10}$/;
+function k_enteroFirebase(k) {
+  if (!K_ENTERO_FIREBASE.test(k)) return null;
+  const n = Number(k) + 0;   // k.toLong(): "-0" es 0
+  return (n >= -2147483648 && n <= 2147483647) ? n : null;
+}
+function k_compararClavesFirebase(a, b) {
+  if (a === b) return 0;
+  const x = k_enteroFirebase(a), y = k_enteroFirebase(b);
+  if (x !== null && y !== null) return x === y ? a.length - b.length : (x < y ? -1 : 1);
+  if (x !== null) return -1;
+  if (y !== null) return 1;
+  return a < b ? -1 : 1;
+}
+function k_esIndiceJs(k) {
+  if (k.length === 0 || k.length > 10) return false;
+  if (k === '0') return true;
+  if (!(k[0] >= '1' && k[0] <= '9')) return false;
+  for (const c of k) if (!(c >= '0' && c <= '9')) return false;
+  return Number(k) <= 4294967294;
+}
+function k_ordenDeObjetoJs(claves) {
+  const todas = [...claves];
+  if (MUT.zonasSinIndices) return todas;
+  const indices = todas.filter(k_esIndiceJs).sort((a, b) => Number(a) - Number(b));
+  return indices.concat(todas.filter(k => !k_esIndiceJs(k)));
+}
+function k_enOrdenDeJs(crudos) {
+  if (MUT.sinOrdenClaves) return [...crudos];
+  const porFirebase = [...crudos].sort((a, b) => k_compararClavesFirebase(a[0], b[0]));
+  const indices = porFirebase.filter(p => k_esIndiceJs(p[0])).sort((a, b) => Number(a[0]) - Number(b[0]));
+  return indices.concat(porFirebase.filter(p => !k_esIndiceJs(p[0])));
+}
+
+function k_hypotV8(a, b) {
+  if (MUT.hypotJava) return Math.sqrt(a * a + b * b);
+  const valores = [a, b];
+  const abs = [0, 0];
+  let hayNaN = false, max = 0;
+  for (let i = 0; i <= 1; i++) {
+    const v = valores[i];
+    if (isNaN(v)) hayNaN = true;
+    else { const x = Math.abs(v); abs[i] = x; if (x > max) max = x; }
+  }
+  if (max === Infinity) return Infinity;
+  if (hayNaN) return NaN;
+  if (max === 0) return 0;
+  let suma = 0, compensacion = 0;
+  for (let i = 0; i <= 1; i++) {
+    const n = abs[i] / max;
+    const sumando = n * n - compensacion;
+    const preliminar = suma + sumando;
+    compensacion = (preliminar - suma) - sumando;
+    suma = preliminar;
+  }
+  return Math.sqrt(suma) * max;
+}
+function k_mapaHash(txt) {
+  let h = -2128831035;
+  for (let i = 0; i < txt.length; i++) {
+    h = (h ^ txt.charCodeAt(i)) | 0;
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+function k_mapaPuntoDe(nombre) {
+  const h = k_mapaHash(nombre);
+  const h2 = Math.imul(h | 0, -1640531535) >>> 0;
+  return { n: nombre, x: 0.08 + (h % 10000) / 10000 * 0.84, y: 0.08 + (h2 % 10000) / 10000 * 0.84 };
+}
+function k_separarPuntos(pts) {
+  const n = pts.length;
+  if (n < 2) return pts;
+  const min = 0.78 / Math.sqrt(n);
+  const p = pts.map(o => ({ n: o.n, x: o.x, y: o.y }));
+  for (let vuelta = 0; vuelta < 200; vuelta++) {
+    let movio = false;
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        let dx = p[j].x - p[i].x;
+        let dy = p[j].y - p[i].y;
+        let d = k_hypotV8(dx, dy);
+        if (d >= min) continue;
+        if (d < 1e-9) { dx = 1e-3; dy = (i % 2 !== 0) ? 1e-3 : -1e-3; d = k_hypotV8(dx, dy); }
+        const empuje = (min - d) / 2 / d;
+        p[i].x -= dx * empuje; p[i].y -= dy * empuje;
+        p[j].x += dx * empuje; p[j].y += dy * empuje;
+        movio = true;
+      }
+    }
+    for (const o of p) { o.x = Math.min(0.94, Math.max(0.06, o.x)); o.y = Math.min(0.94, Math.max(0.06, o.y)); }
+    if (!movio) break;
+  }
+  return p;
+}
+function k_mapaPosiciones(nombres) {
+  const m = new Map();
+  for (const p of k_separarPuntos(nombres.map(k_mapaPuntoDe))) m.set(p.n, p);
+  return m;
+}
+
+const k_numeroAJson = d => (isNaN(d) || !isFinite(d)) ? null : d;
+const k_claveZona = zona => k_verdadero(zona) ? k_texto(zona) : K_SIN_ZONA;
+function k_clienteAJson(c, esEcoZona, estado) {
+  const v = c.v;
+  const hechos = k_oJs(k_campo(v, 'pagosRealizados'), 0);
+  return {
+    clienteId: c.clave,
+    nombre: k_oJs(k_campo(v, 'nombre'), ''),
+    domicilio: k_oJs(k_campo(v, 'domicilio'), ''),
+    telefono: k_oJs(k_campo(v, 'telefono'), ''),
+    numCliente: k_oJs(k_campo(v, 'numCliente'), ''),
+    zona: k_oJs(k_campo(v, 'zona'), ''),
+    tipo: k_oJs(k_campo(v, 'tipo'), ''),
+    diaPago: k_oJs(k_campo(v, 'diaPago'), ''),
+    estado,
+    deudaTotal: k_numeroAJson(Math.max(0, k_numeroJs(k_campo(v, 'numeroPagos')) - k_numeroJs(hechos)) * k_numeroJs(k_oJs(k_campo(v, 'cuotaSemanal'), 0))),
+    pagosRealizados: hechos,
+    numeroPagos: k_oJs(k_campo(v, 'numeroPagos'), 1),
+    esNoContactable: k_esNoContactable(v),
+    esEcoZona,
+    sinGps: !(k_verdadero(k_campo(v, 'domLat')) && k_verdadero(k_campo(v, 'domLng'))),
+  };
+}
+const k_porUrgencia = (clientes, estado) => [...clientes].sort((a, b) => k_rango(9, estado(a)) - k_rango(9, estado(b)));
+function k_gruposUrgencia(lista, estado) {
+  const g = new Map();
+  for (const c of lista) { const z = k_claveZona(k_campo(c.v, 'zona')); if (!g.has(z)) g.set(z, []); g.get(z).push(c); }
+  const claves = k_ordenDeObjetoJs(g.keys()).sort((a, b) => a === b ? 0 : a === K_SIN_ZONA ? 1 : b === K_SIN_ZONA ? -1 : k_compararEs(a, b));
+  const out = [];
+  for (const k of claves) {
+    const clientes = g.get(k);
+    const ord = k_porUrgencia(clientes, estado);
+    out.push({ zonaKey: k, zonaTitulo: k === K_SIN_ZONA ? 'Sin zona' : k, hasVencidos: ord.some(c => estado(c) === 'vencido'),
+      total: clientes.length, clientes: ord.map(c => k_clienteAJson(c, false, estado(c))) });
+  }
+  return out;
+}
+function k_porZona(lista) {
+  const grupos = new Map();
+  const poner = (z, c) => { if (!grupos.has(z)) grupos.set(z, []); grupos.get(z).push(c); };
+  for (const c of lista) poner(k_claveZona(k_campo(c.v, 'zona')), c);
+  for (const c of lista) {
+    const original = k_campo(c.v, 'zonaOriginal');
+    if (k_esNoContactable(c.v) && k_verdadero(original) && !k_igualEstrictoJs(original, k_campo(c.v, 'zona'))) {
+      poner(k_texto(original), new K_Cli(c.clave, c.v, true));
+    }
+  }
+  return grupos;
+}
+const k_nivel = pct => pct >= 35 ? 'bad' : pct >= 15 ? 'warn' : 'ok';
+function k_grupoZona(zona, clientes, pos, estado) {
+  const ord = k_porUrgencia(clientes, estado);
+  const cobrables = clientes.filter(c => !c.eco && estado(c) !== 'ruta');
+  const vencidos = cobrables.filter(c => estado(c) === 'vencido').length;
+  const pct = cobrables.length ? Math.round(vencidos / cobrables.length * 100) : 0;   // Math.round de Java = el de JS para valores ≥ 0
+  const total = clientes.length;
+  return {
+    zonaKey: zona, zonaTitulo: zona === K_SIN_ZONA ? 'Sin zona' : zona, hasVencidos: vencidos > 0, total, pct, nivel: k_nivel(pct),
+    mapaX: pos ? pos.x : null, mapaY: pos ? pos.y : null, pendientes: vencidos,
+    mapaPie: vencidos > 0 ? vencidos + (vencidos === 1 ? ' vencido' : ' vencidos') : total + (total === 1 ? ' cliente' : ' clientes'),
+    clientes: ord.map(c => k_clienteAJson(c, c.eco, estado(c))),
+  };
+}
+function k_armar(crudos, ahora) {
+  const lista = k_enOrdenDeJs(crudos).map(p => new K_Cli(p[0], p[1]));
+  const estados = new Map();
+  const estado = c => { if (!estados.has(c.clave)) estados.set(c.clave, k_estadoJs(c.v, ahora)); return estados.get(c.clave); };
+  let porCobrar = 0;
+  for (const c of lista) porCobrar += Math.max(0, k_numeroJs(k_campo(c.v, 'numeroPagos')) - k_numeroJs(k_oJs(k_campo(c.v, 'pagosRealizados'), 0))) * k_numeroJs(k_campo(c.v, 'cuotaSemanal'));
+  const kpis = {
+    vencidos: lista.filter(c => estado(c) === 'vencido').length, porCobrar: k_numeroAJson(porCobrar), total: lista.length,
+    activos: lista.filter(c => estado(c) === 'activo').length, liquidados: lista.filter(c => estado(c) === 'liquidado').length,
+    rutas: lista.filter(c => estado(c) === 'ruta').length,
+  };
+  const catalogo = k_porZona(lista);
+  const grupos = k_porZona(lista);
+  const nombres = new Set();
+  for (const z of k_ordenDeObjetoJs(catalogo.keys())) nombres.add(z);
+  for (const z of k_ordenDeObjetoJs(grupos.keys())) nombres.add(z);
+  const pos = k_mapaPosiciones([...nombres]);
+  const gruposZona = [...nombres].map(z => k_grupoZona(z, grupos.get(z) || [], pos.get(z), estado));
+  return { kpis, gruposUrgencia: k_gruposUrgencia(lista, estado), gruposZona, zonasDisponibles: k_ordenDeObjetoJs(catalogo.keys()) };
+}
+function k_sinMiniaturas(arbol) {
+  if (MUT.sinQuitarMini) return arbol;
+  const out = { ...arbol };
+  for (const clave of ['gruposUrgencia', 'gruposZona']) {
+    const grupos = arbol[clave];
+    if (!Array.isArray(grupos)) continue;
+    out[clave] = grupos.map(g => {
+      if (g == null || typeof g !== 'object' || Array.isArray(g)) return g;
+      const copia = { ...g };
+      if (!Array.isArray(g.clientes)) return copia;
+      copia.clientes = g.clientes.map(c => {
+        if (c == null || typeof c !== 'object' || Array.isArray(c)) return c;
+        const m = {}; for (const k of Object.keys(c)) if (k !== K_CAMPO_MINIATURA) m[k] = c[k]; return m;
+      });
+      return copia;
+    });
+  }
+  return out;
+}
+function k_dejaClientesFuera(arbol) {
+  const kpis = arbol.kpis;
+  const total = (kpis != null && typeof kpis === 'object' && !Array.isArray(kpis)) ? kpis.total : undefined;
+  if (typeof total !== 'number') return true;
+  const grupos = arbol.gruposUrgencia;
+  if (!Array.isArray(grupos)) return true;
+  let n = 0;
+  for (const g of grupos) n += (g != null && typeof g === 'object' && Array.isArray(g.clientes)) ? g.clientes.length : 0;
+  return n !== total;
+}
+
+// ── EspejoCartera.kt: lo que hace el teléfono con lo que llegó ──────
+function k_espejoRecibe(payload, crudos, ahora) {
+  const arbol = {
+    kpis: JSON.parse(payload.kpisJson), gruposUrgencia: JSON.parse(payload.gruposUrgenciaJson ?? '[]'),
+    gruposZona: JSON.parse(payload.gruposZonaJson ?? '[]'), zonasDisponibles: JSON.parse(payload.zonasDisponiblesJson ?? '[]'),
+  };
+  const js = k_sinMiniaturas(arbol);
+  if (k_dejaClientesFuera(js)) return { sinComparar: true, js };
+  const nat = k_armar(crudos, ahora);
+  return { sinComparar: false, js, nat, dif: k_primeraDiferencia(js, nat) };
+}
+
+// La descompostura «estado de Cartera.kt»: campos a Int (truncados, lo
+// que falta o no se lee vale 0), comparación numérica y fechaInicio en UTC.
+function k_estadoComoCarteraKt(v, ahora) {
+  const num = x => { if (x == null) return 0; if (typeof x === 'number') return Math.trunc(x); const d = parseFloat(String(x).trim()); return isNaN(d) ? 0 : Math.trunc(d); };
+  const tipo = v.tipo == null ? null : String(v.tipo);
+  if (tipo === 'ruta') return v.liquidadoManual === true ? 'liquidado' : 'ruta';
+  const np = num(v.numeroPagos), pr = num(v.pagosRealizados);
+  if (pr >= np) return 'liquidado';
+  const p = v.fechaInicio == null ? [] : String(v.fechaInicio).trim().split('-');
+  let idx = null;
+  if (p.length === 3 && /^[+-]?\d+$/.test(p[0]) && /^[+-]?\d+$/.test(p[1]) && /^[+-]?\d+$/.test(p[2].split('T')[0])) {
+    const ini = REAL_DATE.UTC(+p[0], +p[1] - 1, +p[2].split('T')[0]);
+    idx = Math.min(Math.floor((ahora - ini) / K_MS_SEMANA) + 1, np);
+  }
+  if (idx != null && idx > pr) return 'vencido';
+  return 'activo';
+}
+
+// ════════════════════════════════════════════════════════════════════
+// LADO JS — el código de producción, recortado de index.html
+// ════════════════════════════════════════════════════════════════════
+/** Recorta desde `inicio` hasta la llave que cierra el cuerpo, saltando
+ *  la lista de parámetros (`function f({a, b})` abre una llave antes) y
+ *  respetando cadenas, plantillas y comentarios. */
+function recortar(inicio) {
+  const i = html.indexOf(inicio);
+  if (i < 0) throw new Error('no se encontró en index.html: ' + inicio);
+  let k = html.indexOf('(', i), par = 0;
+  for (; k < html.length; k++) { if (html[k] === '(') par++; else if (html[k] === ')') { par--; if (par === 0) break; } }
+  k = html.indexOf('{', k);
+  let prof = 0; const pila = [];
+  for (; k < html.length; k++) {
+    const c = html[k], s = html[k + 1];
+    if (pila.length && pila[pila.length - 1] !== '{') {
+      const q = pila[pila.length - 1];
+      if (c === '\\') { k++; continue; }
+      if (q === '`' && c === '$' && s === '{') { pila.push('{'); prof++; k++; continue; }
+      if (c === q) pila.pop();
+      continue;
+    }
+    if (c === '/' && s === '/') { k = html.indexOf('\n', k); continue; }
+    if (c === '/' && s === '*') { k = html.indexOf('*/', k) + 1; continue; }
+    if (c === '"' || c === "'" || c === '`') { pila.push(c); continue; }
+    if (c === '{') { prof++; pila.push('{'); }
+    else if (c === '}') { prof--; pila.pop(); if (prof === 0) break; }
+  }
+  return html.slice(i, k + 1);
+}
+const linea = re => { const m = html.match(re); if (!m) throw new Error('no se encontró en index.html: ' + re); return m[0]; };
+const CODIGO = [
+  linea(/const ZONA_NC = '[^']*';/),
+  recortar('function estadoCliente(c)'), recortar('function pagoIdx(c)'), recortar('function getList()'),
+  recortar('function esNoContactable(c)'), recortar('function _agruparZona(arr)'),
+  recortar('function _cli2ZonaStats(zona, clientes)'), recortar('function _cli2Nivel(pct)'), recortar('function _cli2PorZona()'),
+  recortar('function _clienteCarteraAJson(c, esEcoZona)'), linea(/const _ORDEN_URG_CARTERA = \{[^}]*\};/),
+  recortar('function _grupoUrgenciaAJson('), recortar('function _mapaHash(txt)'), recortar('function _mapaPuntoDe(nombre)'),
+  recortar('function _mapaSepararPuntos(pts)'), recortar('function _mapaPosiciones(nombres)'),
+  recortar('function _gruposZonaConMapa(porZona)'), recortar('function _grupoZonaAJson(zona, clientes, pos)'),
+  recortar('function _kpisCarteraAJson()'), recortar('function _carteraEsNativa()'),
+  linea(/let _carteraListenersNativosListos = false;/), linea(/let _carteraFiltroEstado = '';/),
+  linea(/let _carteraFiltroTipo = '';/), linea(/let _carteraFiltroZona = '';/), linea(/let dashBusqueda = '';/),
+  recortar('function _listaFiltradaCartera()'), recortar('function _cli2PorZonaFiltrada(listaFiltrada)'),
+  recortar('window._actualizarCarteraNativa = function()'), recortar('function _siNoAbre(promesa, queEs)'),
+  recortar('function _abrirCarteraNativaSiCorresponde(modoInicial)'),
+].join('\n');
+
+let ahoraActual = 0;
+class FakeDate extends REAL_DATE {
+  constructor(...a) { if (a.length === 0) super(ahoraActual); else super(...a); }
+  static now() { return ahoraActual; }
+}
+let ultimoPayload = null;
+let fotosActuales = new Map();
+const sandbox = {
+  Date: FakeDate, console,
+  Capacitor: { Plugins: { CarteraSheetPlugin: {
+    mostrarCartera: p => { ultimoPayload = { metodo: 'mostrarCartera', ...p }; return Promise.resolve(); },
+    actualizarCartera: p => { ultimoPayload = { metodo: 'actualizarCartera', ...p }; return Promise.resolve(); },
+    addListener: () => {},
+  } } },
+  fotoMini: k => fotosActuales.get(k) || null,
+  _cerrarModalesHtmlColgados: () => 0, subirTelon: () => {}, bajarTelon: () => {}, _traza: () => {},
+};
+sandbox.window = sandbox;
+const ctx = vm.createContext(sandbox);
+vm.runInContext(`var DB = {};
+${CODIGO}
+globalThis.__poner = db => { DB = db; };
+globalThis.__filtros = (e, t, z, q) => { _carteraFiltroEstado = e; _carteraFiltroTipo = t; _carteraFiltroZona = z; dashBusqueda = q; };
+globalThis.__abrir = _abrirCarteraNativaSiCorresponde;
+globalThis.__cuantos = () => [_listaFiltradaCartera().length, getList().length];
+globalThis.__hash = _mapaHash; globalThis.__punto = _mapaPuntoDe; globalThis.__separar = _mapaSepararPuntos;
+`, ctx);
+
+/**
+ * Lo que JS le manda al teléfono para esta cartera, a esta hora, con
+ * estos filtros: el payload de mostrarCartera o de actualizarCartera.
+ * null si el JS de producción lanzó (la búsqueda con un nombre que no es
+ * texto lo hace: `c.nombre.toLowerCase()`).
+ */
+function payloadDeJs(db, ahora, fotos, filtros, como) {
+  ctx.__poner(db);
+  ctx.__filtros(...(filtros || ['', '', '', '']));
+  ahoraActual = ahora;
+  fotosActuales = fotos || new Map();
+  ultimoPayload = null;
+  try {
+    if (como === 'actualizar') sandbox._actualizarCarteraNativa();
+    else ctx.__abrir(como === 'zona' ? 'zona' : 'urgencia');
+  } catch (err) { return { lanzo: err }; }
+  const [filtrados, todos] = ctx.__cuantos();
+  return { payload: ultimoPayload, filtrados, todos };
+}
+
+// ════════════════════════════════════════════════════════════════════
+// FIREBASE: lo que ve cada SDK
+// ════════════════════════════════════════════════════════════════════
+// snap.val() del SDK Web, transcrito de firebase-database 10.12.2 (el que
+// carga index.html): recorre los hijos en el orden de nameCompare y, si
+// todas las claves son índices y la mayor es < 2n, devuelve un arreglo.
+const FB_ENTERO = /^-?(0*)\d{1,10}$/;
+function fbTryParseInt(e) { if (FB_ENTERO.test(e)) { const t = Number(e); if (t >= -2147483648 && t <= 2147483647) return t; } return null; }
+function fbNameCompare(e, t) {
+  if (e === t) return 0;
+  const n = fbTryParseInt(e), r = fbTryParseInt(t);
+  return n !== null ? (r !== null ? (n - r == 0 ? e.length - t.length : n - r) : -1) : (r !== null ? 1 : (e < t ? -1 : 1));
+}
+const FB_INDICE = /^(0|[1-9]\d*)$/;
+function valDeFirebaseWeb(hijos) {
+  const orden = [...hijos].sort((a, b) => fbNameCompare(a[0], b[0]));
+  const t = {}; let n = 0, r = 0, i = true;
+  for (const [o, s] of orden) { t[o] = s; n++; if (i && FB_INDICE.test(o)) r = Math.max(r, Number(o)); else i = false; }
+  if (i && r < 2 * n) { const e = []; for (const k in t) e[k] = t[k]; return e; }
+  return t;
+}
+/** Lo que da clientesCrudosParaEspejo(): cada hijo como mapa (lo que no es mapa, vacío), las listas con null en los huecos, y en cualquier orden. */
+function crudosDeAndroid(hijos) {
+  const out = hijos.map(([k, v]) => [k, (v != null && typeof v === 'object' && !Array.isArray(v)) ? JSON.parse(JSON.stringify(v)) : {}]);
+  return barajar(out);
+}
+
+// ════════════════════════════════════════════════════════════════════
+// DATOS AL AZAR — con la forma y las trampas de la cartera real
+// ════════════════════════════════════════════════════════════════════
+let semilla = 20260929;
+const azar = () => { semilla = (semilla * 1103515245 + 12345) % 2147483648; return semilla / 2147483648; };
+const uno = arr => arr[Math.floor(azar() * arr.length)];
+const entre = (a, b) => a + Math.floor(azar() * (b - a + 1));
+function barajar(arr) { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(azar() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const MS_DIA = 864e5, MS_SEMANA = 7 * MS_DIA;
+const p2 = n => String(n).padStart(2, '0');
+const isoUtc = ms => { const d = new REAL_DATE(ms); return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()); };
+
+const NOMBRES = ['Kenia Judith Ruvalcaba Hernández', 'YANEZ ESPINOZA JORGE ALBERTO', 'ZUÑIGA LOPEZ MARIA', 'Ana', '  Luis  Pérez ',
+  'josé  ángel\u00A0garcía', 'ÑANDÚ RAMOS', '', 'Él Único', 'o\'connor ruiz'];
+const ZONAS_TXT = ['Centro', 'centro', 'Álamos', 'Alamos', 'Ampliación Unidad Nacional', 'Obrera', 'Ñandú', 'Nogal', 'Zona 2', 'Zona 10',
+  '2 de Abril', 'Élite', 'eje', 'Lomas', 'Lomas Norte', 'Mi Ranchito', '10', '2', '0', '007'];
+const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo', 'Miercoles', ''];
+
+function zonaAlAzar() {
+  const r = azar();
+  if (r < 0.80) return uno(ZONAS_TXT);
+  if (r < 0.84) return undefined;
+  if (r < 0.87) return '';
+  if (r < 0.90) return uno([5, 7.5, 12]);          // guardada como número
+  if (r < 0.92) return 0;                          // número falso: «Sin zona»
+  if (r < 0.94) return '__sin_zona__';
+  if (r < 0.96) return ['Obrera'];                 // lista: su texto es la clave
+  if (r < 0.97) return { a: 1 };                   // mapa: "[object Object]"
+  return 'Cambio de domicilio';
+}
+function fechaAlAzar(ahora) {
+  const ms = ahora - entre(0, 70 * 7) * MS_DIA - entre(0, 23) * 3600000 - entre(0, 59) * 60000;
+  const d = new REAL_DATE(ms);
+  const a = d.getFullYear(), m = d.getMonth() + 1, dd = d.getDate();
+  const hora = `${p2(entre(0, 23))}:${p2(entre(0, 59))}` + uno(['', ':00', ':30', ':30.5', ':59.9999', ':07.25']);
+  const r = azar();
+  if (r < 0.50) return `${a}-${p2(m)}-${p2(dd)}`;                                   // <input type="date">: UTC
+  if (r < 0.58) return `${a}-${m}-${dd}`;                                           // sin ceros: LOCAL
+  if (r < 0.61) return uno([' ', '\t', '\u00A0', '\n', '\u3000', '\uFEFF']) + `${a}-${p2(m)}-${p2(dd)}` + uno(['', ' ', '\r\n']);
+  if (r < 0.64) return `${a}/${m}/${dd}`;
+  if (r < 0.67) return `${a}-${p2(m)}-${p2(dd)}T${hora}`;                           // con hora, sin zona: LOCAL
+  if (r < 0.70) return `${a}-${p2(m)}-${p2(dd)}T${hora}` + uno(['Z', '+05:30', '-06:00', '+00:00', '-11:45']);
+  if (r < 0.73) return ms;                                                          // milisegundos
+  if (r < 0.75) return uno(['', 'pronto', '2026-13-01', '2026-3-32', '20260305', '2026-02-32', '2026-00-10', '2026-03-05T25:00', true, false, {}, [`${a}-${p2(m)}-${p2(dd)}`]]);
+  if (r < 0.77) return `${a}-${p2(m)}-${p2(Math.min(31, dd + 3))}`;                  // puede desbordar el mes: 30 de febrero
+  return undefined;
+}
+function numeroAlAzar(n) {
+  const r = azar();
+  if (r < 0.75) return n;
+  if (r < 0.87) return uno([String(n), ' ' + n + ' ', n + '.0', '0' + n]);   // guardado como texto
+  if (r < 0.90) return '';
+  if (r < 0.92) return uno(['abc', '12abc', '0x1F', '1e1', [n], [String(n)], true]);
+  return undefined;
+}
+function clienteAlAzar(ahora) {
+  const r = azar();
+  if (r < 0.01) return uno(['basura', 42, [1, 2], true]);                     // un nodo que no es cliente
+  const esRuta = r < 0.36;
+  const c = { nombre: azar() < 0.95 ? uno(NOMBRES) : uno([undefined, 12345, true]), diaPago: uno(DIAS), zona: zonaAlAzar() };
+  if (esRuta) {
+    c.tipo = 'ruta';
+    const f = azar();
+    if (f < 0.3) { c.numeroPagos = 1; c.cuotaSemanal = 0; c.pagosRealizados = 0; c.fechaInicio = fechaAlAzar(ahora); }   // del formulario
+    else if (f < 0.4) { c.numeroPagos = numeroAlAzar(entre(1, 40)); c.cuotaSemanal = uno([0, 300, '250']); }
+    if (azar() < 0.15) c.liquidadoManual = uno([true, true, 'true', 1, 0, false]);
+  } else {
+    c.tipo = uno(['convenio', 'convenio', '', undefined, 'Ruta', 5]);
+    const np = entre(0, 1) ? entre(4, 60) : entre(1, 12);
+    c.numeroPagos = azar() < 0.05 ? undefined : numeroAlAzar(np);
+    c.pagosRealizados = azar() < 0.1 ? undefined : numeroAlAzar(entre(0, np + 3));
+    c.cuotaSemanal = uno([304, 420, 150, 1250, 304.5, 99.995, '304', '', 0, undefined, 2000]);
+    c.fechaInicio = fechaAlAzar(ahora);
+  }
+  const nc = azar();
+  if (nc < 0.07) { c.noContactable = true; c.zonaOriginal = c.zona === undefined ? uno(ZONAS_TXT) : c.zona; c.zona = 'Cambio de domicilio'; }
+  else if (nc < 0.09) { c.zona = 'Cambio de domicilio'; c.zonaOriginal = uno(ZONAS_TXT); }
+  else if (nc < 0.11) { c.noContactable = uno([true, 'si', 1]); c.zonaOriginal = uno([c.zona, 5, '5', 'Nogal', '', ['Nogal']]); }
+  else if (nc < 0.12) { c.noContactable = uno([false, 0, '']); c.zonaOriginal = 'Nogal'; }
+  const g = azar();
+  if (g < 0.4) { c.domLat = 23.7 + azar() / 10; c.domLng = -99.1 - azar() / 10; }
+  else if (g < 0.5) c.domLat = 23.73;
+  else if (g < 0.55) { c.domLat = 0; c.domLng = -99.1; }
+  else if (g < 0.58) { c.domLat = '23.7'; c.domLng = '-99.1'; }
+  const t = azar();
+  if (t < 0.6) c.telefono = '834' + entre(1000000, 9999999);
+  else if (t < 0.75) c.telefono = 8340000000 + entre(0, 999999);
+  if (azar() < 0.7) c.numCliente = uno(['01-01-0', '01-01-1']) + entre(1000, 9999) + '-' + entre(1000000, 9999999);
+  else if (azar() < 0.3) c.numCliente = entre(1, 1e7);
+  if (azar() < 0.8) c.domicilio = uno(['C. 5 DE MAYO "B" 214', 'Privada Álamos 3', 'CALLE 16 Y 17 HIDALGO', '', 'Calle $uno \\ dos']);
+  if (azar() < 0.2) { const h = [{ fecha: '21/9/2026', monto: 304 }]; h[3] = { fecha: '28/9/2026' }; c.historialPagos = h; }   // con hueco
+  if (azar() < 0.01) c._ecoZona = true;
+  for (const k of Object.keys(c)) if (c[k] === undefined) delete c[k];
+  return c;
+}
+function claveAlAzar(i) {
+  const r = azar();
+  if (r < 0.80) return '-N' + (1000000 + Math.floor(azar() * 8999999)).toString(36) + i.toString(36);
+  if (r < 0.87) return String(entre(0, 60));                                      // índice: V8 la pone al frente
+  if (r < 0.90) return '-' + entre(1, 99);                                        // entero negativo: Firebase primero, V8 no
+  if (r < 0.93) return '0' + entre(0, 99);                                        // con ceros: entero para Firebase, texto para V8
+  if (r < 0.95) return String(uno([4294967294, 4294967295, 3000000000, 2147483647, 2147483648]));
+  return '01' + entre(100000000, 999999999) + entre(1000000000, 9999999999);     // un numCliente de 20 dígitos
+}
+/** Una cartera: los hijos del nodo clientes, las miniaturas y el payload de JS. */
+function carteraAlAzar(ahora, n) {
+  const hijos = [], usadas = new Set();
+  const soloIndices = azar() < 0.04;   // a veces el nodo entero parece arreglo y snap.val() da uno
+  for (let i = 0; i < n; i++) {
+    let k; do { k = soloIndices ? String(entre(0, Math.max(1, Math.floor(n * 1.5)))) : claveAlAzar(i); } while (usadas.has(k));
+    usadas.add(k);
+    hijos.push([k, clienteAlAzar(ahora)]);
+  }
+  const fotos = new Map();
+  for (const [k] of hijos) if (azar() < 0.3) fotos.set(k, 'data:image/jpeg;base64,/9j/' + k.length + 'AAQSkZJRgABAQ==');
+  return { hijos, fotos };
+}
+const AHORAS = [
+  new REAL_DATE(2026, 8, 28, 12, 0, 0).getTime(),   // lunes, mediodía
+  new REAL_DATE(2026, 8, 28, 23, 58, 0).getTime(),  // casi medianoche: la ventana que ya mordió a Cartera.kt
+  new REAL_DATE(2026, 9, 3, 7, 30, 0).getTime(),    // sábado temprano
+  new REAL_DATE(2026, 11, 31, 18, 0, 0).getTime(),  // cambio de año
+  new REAL_DATE(2026, 2, 8, 2, 30, 0).getTime(),    // cambio de horario en Matamoros
+];
+const ahoraAlAzar = () => uno(AHORAS) + entre(-10, 10) * MS_DIA + entre(-720, 720) * 60000;
+
+// ════════════════════════════════════════════════════════════════════
+// EL CASO FIJO DE CarteraContratoTest
+// ════════════════════════════════════════════════════════════════════
+// Lunes 28-sep-2026 a mediodía. Las fechas caen a media semana (jueves)
+// para que ninguna quede cerca del corte de semana en ninguna zona
+// horaria: el esperado tiene que ser el mismo en Monterrey, en UTC (el
+// CI) y en Tokio. Cada cliente está por una razón, anotada al lado.
+function casoJunit() {
+  const ahora = new REAL_DATE(2026, 8, 28, 12, 0, 0).getTime();
+  const jue = s => isoUtc(REAL_DATE.UTC(2026, 8, 24) - s * MS_SEMANA);   // un jueves, s semanas antes del 24-sep
+  const conv = extra => Object.assign({ tipo: 'convenio', numeroPagos: 30, pagosRealizados: 20, cuotaSemanal: 304, fechaInicio: jue(10), diaPago: 'Lunes' }, extra);
+  const venc = extra => conv(Object.assign({ fechaInicio: jue(20), pagosRealizados: 10 }, extra));
+  const hijos = [
+    ['-J01', conv({ nombre: 'Kenia Judith Ruvalcaba Hernández', zona: 'Centro', numCliente: '01-01-09305-1774743', domicilio: 'C. 5 DE MAYO "B" 214', telefono: '8341600611', domLat: 23.7361, domLng: -99.1462 })],
+    ['-J02', venc({ nombre: 'YANEZ ESPINOZA JORGE ALBERTO', zona: 'Álamos', cuotaSemanal: 1250, telefono: 8341600611 })],        // teléfono como número
+    ['-J03', { tipo: 'ruta', nombre: 'ZUÑIGA LOPEZ MARIA', zona: 'Obrera', diaPago: 'Lunes', numCliente: '01-01-08624-0077643' }], // ruta del banco: sin plazo ni cuota (deuda null, porCobrar null)
+    ['-J04', { tipo: 'ruta', nombre: 'Ruta Cerrada', zona: 'Obrera', diaPago: 'Martes', liquidadoManual: true }],
+    ['-J05', { tipo: 'ruta', nombre: 'Ruta Del Formulario', zona: 'Centro', numeroPagos: 1, cuotaSemanal: 0, pagosRealizados: 0, fechaInicio: jue(3), diaPago: 'Lunes' }],
+    ['-J06', conv({ nombre: 'Ya Liquidado', zona: 'Centro', pagosRealizados: 30 })],
+    ['-J07', conv({ nombre: 'Texto Contra Texto', zona: 'Nogal', numeroPagos: '30', pagosRealizados: '9', cuotaSemanal: '304' })], // "9" >= "30": liquidado
+    ['-J08', conv({ nombre: 'Texto Con Espacios', zona: 'Nogal', numeroPagos: ' 12 ', pagosRealizados: '', fechaInicio: jue(20) })],
+    ['-J09', { tipo: 'convenio', nombre: 'Sin Fecha De Inicio', zona: 'Ñandú', numeroPagos: 30, pagosRealizados: 3, cuotaSemanal: 304, diaPago: 'Lunes' }],
+    ['-J10', { tipo: 'convenio', nombre: 'Sin Numero De Pagos', zona: 'Ñandú', pagosRealizados: 3, cuotaSemanal: 304, fechaInicio: jue(10), diaPago: 'Lunes' }],
+    ['-J11', conv({ nombre: 'Fecha Sin Ceros', zona: 'Élite', fechaInicio: '2026-3-5', pagosRealizados: 10 })],                    // medianoche LOCAL
+    ['-J12', conv({ nombre: 'Fecha Con Hora', zona: 'Élite', fechaInicio: jue(15) + 'T10:00', pagosRealizados: 16 })],
+    ['-J13', conv({ nombre: 'Fecha En UTC', zona: 'eje', fechaInicio: jue(15) + 'T23:30:00Z', pagosRealizados: 15 })],
+    ['-J14', conv({ nombre: 'Fecha Como Numero', zona: 'eje', fechaInicio: REAL_DATE.UTC(2026, 6, 16, 10), pagosRealizados: 5 })],
+    ['-J15', venc({ nombre: 'No Contactable', zona: 'Cambio de domicilio', noContactable: true, zonaOriginal: 'Álamos' })],        // eco en Álamos
+    ['-J16', conv({ nombre: 'No Contactable Misma Zona', zona: 'Cambio de domicilio', zonaOriginal: 'Cambio de domicilio' })],    // sin eco
+    ['-J17', conv({ nombre: 'Eco A Zona Nueva', zona: 'Obrera', noContactable: 'si', zonaOriginal: 'Lomas Norte' })],             // eco que crea zona
+    ['-J18', venc({ nombre: 'Colonia Diez', zona: '10' })],                                                                        // zona índice: al frente
+    ['-J19', conv({ nombre: 'Colonia Dos', zona: '2' })],
+    ['-J20', conv({ nombre: 'Colonia Cinco Numero', zona: 5, cuotaSemanal: 304.5 })],                                             // zona como número
+    ['-J21', conv({ nombre: 'Sin Zona', zona: '', domLat: 23.7, domLng: 0 })],                                                     // lng 0: sin GPS
+    ['-J22', conv({ nombre: 'centro minúscula', zona: 'centro' })],
+    ['7', venc({ nombre: 'Clave Siete', zona: 'Centro' })],                                                                         // índice: primera en getList
+    ['12', conv({ nombre: 'Clave Doce', zona: 'Centro' })],
+    ['-5', venc({ nombre: 'Clave Menos Cinco', zona: 'Centro' })],                                                                  // Firebase la pone primero; V8 después de 7 y 12
+    ['007', conv({ nombre: 'Clave Con Ceros', zona: 'Centro' })],
+  ];
+  const fotos = new Map([['-J01', 'data:image/jpeg;base64,/9j/4AAQSkZJRg=='], ['-J15', 'data:image/jpeg;base64,/9j/2wBDAAg=']]);
+  return { ahora, hijos, fotos };
+}
+// El caso chico de los filtros: los cuatro en Centro. Filtrar por Centro
+// no deja a nadie fuera (se compara); filtrar por vencidos, sí (no).
+function casoFiltros() {
+  const ahora = new REAL_DATE(2026, 8, 28, 12, 0, 0).getTime();
+  const jue = s => isoUtc(REAL_DATE.UTC(2026, 8, 24) - s * MS_SEMANA);
+  const hijos = [
+    ['-F1', { tipo: 'convenio', nombre: 'Vencido', zona: 'Centro', numeroPagos: 30, pagosRealizados: 10, cuotaSemanal: 304, fechaInicio: jue(20), diaPago: 'Lunes' }],
+    ['-F2', { tipo: 'convenio', nombre: 'Al Corriente', zona: 'Centro', numeroPagos: 30, pagosRealizados: 20, cuotaSemanal: 304, fechaInicio: jue(10), diaPago: 'Martes' }],
+    ['-F3', { tipo: 'ruta', nombre: 'De Ruta', zona: 'Centro', diaPago: 'Lunes' }],
+    ['-F4', { tipo: 'convenio', nombre: 'Con Foto', zona: 'Centro', numeroPagos: 12, pagosRealizados: 12, cuotaSemanal: 150, fechaInicio: jue(30), diaPago: 'Lunes' }],
+  ];
+  const fotos = new Map([['-F4', 'data:image/jpeg;base64,/9j/AAAA']]);
+  return { ahora, hijos, fotos };
+}
+const arbolDe = p => ({ kpis: JSON.parse(p.kpisJson), gruposUrgencia: JSON.parse(p.gruposUrgenciaJson),
+  gruposZona: JSON.parse(p.gruposZonaJson), zonasDisponibles: JSON.parse(p.zonasDisponiblesJson) });
+
+// Las piezas sueltas que la prueba también fija, con lo que dice V8.
+function piezasJunit() {
+  const hypot = [[3, 4], [1e-3, -1e-3], [0.123456789, 0.987654321], [0.3, 0.1], [1e-9, 2e-9], [0.07, -0.0501], [0.2, 0.2], [0, 0]]
+    .map(([a, b]) => [a, b, Math.hypot(a, b)]);
+  const nombres = ['Centro', 'Álamos', 'Obrera', 'Ñandú', '__sin_zona__', '10', '', 'Ampliación Unidad Nacional', '🏠 Casa'];
+  const puntos = nombres.map(n => { const p = ctx.__punto(n); return [n, ctx.__hash(n), p.x, p.y]; });
+  const juntos = ['Centro', 'centro', 'Obrera', 'Nogal', 'Ñandú', 'Élite', 'eje', '10', '2', '5', '__sin_zona__', 'Lomas Norte', 'Álamos'];
+  const separados = ctx.__separar(juntos.map(n => ({ n, ...ctx.__punto(n) }))).map(p => [p.n, p.x, p.y]);
+  const numeros = ['12', ' 12 ', '', '  ', '12.50', '1e3', '0x1F', '0b101', '0o17', '-0x10', '12abc', '1_000', 'Infinity', '-Infinity', 'infinity',
+    '.5', '5.', '+7', '\u00A012\u3000', '\uFEFF3', '\u200B3', '\u0663', 'abc', 'NaN']
+    .map(s => [s, Number(s)]);
+  const vals = ['9', '30', 9, 30, '', 0, ' 12 ', 12, true, 'abc', null, '10', '2'];
+  const comparaciones = [];
+  for (const a of vals) for (const b of vals) {
+    const A = a === null ? undefined : a, B = b === null ? undefined : b;
+    comparaciones.push([a, b, A < B, A >= B, A > B]);
+  }
+  const fechas = ['2026-07-20', '2026-07-20T10:00:00Z', '2026-07-20T10:00:00.5+05:30', '2026-07-20T24:00Z', '2026-02-30', '2026-02-32',
+    '2026-13-01', '2026-00-10', '', 'pronto', '20260305', '2026-3-32', '2026-03-05T25:00', '0000-01-01', '1500-06-15', '2026-07-20T10:00+24:00',
+    '2026-07-20T10:00:00.Z', 1784541600000, true, false, { a: 1 }, ['2026-07-20'], [], 1.7, -1.7, 8.64e15 + 1]
+    .map(s => [s, new REAL_DATE(s).getTime()]);
+  const claves = ['-J01', '12', '7', '-5', '007', '-J02', '0', '4294967294', '4294967295', '01010930500017747430', '3000000000', '-0x', 'a', 'B', '-N1', '2147483648'];
+  const ordenClaves = Object.keys(valDeFirebaseWeb(claves.map(k => [k, 1])));
+  return { hypot, puntos, separados, numeros, comparaciones, fechas, claves, ordenClaves };
+}
+
+// ════════════════════════════════════════════════════════════════════
+// CarteraContratoTest.kt, GENERADO
+// ════════════════════════════════════════════════════════════════════
+function ktCadena(s) {
+  let o = '"';
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c === 0x22) o += '\\"';
+    else if (c === 0x5C) o += '\\\\';
+    else if (c === 0x24) o += '\\$';
+    else if (c >= 0x20 && c < 0x7F) o += s[i];
+    else o += '\\u' + c.toString(16).toUpperCase().padStart(4, '0');
+  }
+  return o + '"';
+}
+function ktDouble(x) {
+  if (isNaN(x)) return 'Double.NaN';
+  if (x === Infinity) return 'Double.POSITIVE_INFINITY';
+  if (x === -Infinity) return 'Double.NEGATIVE_INFINITY';
+  if (Object.is(x, -0)) return '-0.0';
+  const t = String(x);
+  return /[.eE]/.test(t) ? t : t + '.0';
+}
+/** `crudo`: como lo da Firebase Android (entero → Long). Si no, como lo da org.json (Int si cabe). */
+function ktNumero(x, crudo) {
+  if (Number.isInteger(x) && Math.abs(x) <= Number.MAX_SAFE_INTEGER) {
+    if (crudo) return String(x) + 'L';
+    return (x >= -2147483648 && x <= 2147483647) ? String(x) : String(x) + 'L';
+  }
+  return ktDouble(x);
+}
+function kt(v, crudo, sangria) {
+  const s1 = sangria + '    ';
+  if (v === null || v === undefined) return 'null';
+  if (typeof v === 'string') return ktCadena(v);
+  if (typeof v === 'boolean') return String(v);
+  if (typeof v === 'number') return ktNumero(v, crudo);
+  if (Array.isArray(v)) {
+    if (!v.length) return 'emptyList<Any?>()';
+    return 'listOf<Any?>(\n' + v.map(x => s1 + kt(x, crudo, s1)).join(',\n') + '\n' + sangria + ')';
+  }
+  const ks = Object.keys(v);
+  if (!ks.length) return 'emptyMap<String, Any?>()';
+  return 'mapOf<String, Any?>(\n' + ks.map(k => s1 + ktCadena(k) + ' to ' + kt(v[k], crudo, s1)).join(',\n') + '\n' + sangria + ')';
+}
+function ktCrudos(crudos, sangria) {
+  const s1 = sangria + '    ';
+  return 'listOf<Pair<String, Map<String, Any?>>>(\n' + crudos.map(([k, v]) => s1 + ktCadena(k) + ' to ' + kt(v, true, s1)).join(',\n') + '\n' + sangria + ')';
+}
+
+/** Todo lo que el archivo de prueba necesita, sacado del JS de producción y de V8. */
+function datosJunit() {
+  const caso = casoJunit();
+  // El orden en que se escriben los crudos en la prueba es el de los
+  // nombres, a propósito: ni el de Firebase ni el de JS.
+  const crudos = crudosDeAndroid(caso.hijos).sort((a, b) => String(a[1].nombre).localeCompare(String(b[1].nombre), 'en'));
+  const r = payloadDeJs(valDeFirebaseWeb(caso.hijos), caso.ahora, caso.fotos, null, 'urgencia');
+  const deJs = arbolDe(r.payload);
+  const f = casoFiltros();
+  const crudosF = crudosDeAndroid(f.hijos).sort((a, b) => a[0] < b[0] ? -1 : 1);
+  const centro = arbolDe(payloadDeJs(valDeFirebaseWeb(f.hijos), f.ahora, f.fotos, ['', '', 'Centro', ''], 'actualizar').payload);
+  const vencidos = arbolDe(payloadDeJs(valDeFirebaseWeb(f.hijos), f.ahora, f.fotos, ['vencido', '', '', ''], 'actualizar').payload);
+  return { caso, crudos, deJs, crudosF, centro, vencidos, piezas: piezasJunit() };
+}
+
+function kotlinDeLaPrueba() {
+  const d = datosJunit();
+  const S = '        ';
+  const L = [];
+  const p = x => L.push(x);
+  p(`package mx.controla.convau
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Calendar
+import java.util.GregorianCalendar
+
+/**
+ * ═══════════════════════════════════════════════════════════════════
+ * CarteraContratoTest — el contenido de Cartera, igual que el de JS (v417)
+ * ═══════════════════════════════════════════════════════════════════
+ *
+ * ESTE ARCHIVO LO GENERA UNA HERRAMIENTA Y NO SE EDITA A MANO:
+ *
+ *     node herramientas/espejo-cartera-contrato.mjs --junit-kotlin \\
+ *         > native-plugins/nucleo/test/mx/controla/convau/CarteraContratoTest.kt
+ *
+ * Los esperados salen de EJECUTAR el JS de producción de www/index.html
+ * (_abrirCarteraNativaSiCorresponde y _actualizarCarteraNativa, con todo
+ * lo que llaman) sobre las carteras fijas de abajo, y las piezas sueltas
+ * de preguntarle a V8: Math.hypot, _mapaHash, _mapaSepararPuntos,
+ * Number(), \`<\`, new Date() y el orden de Object.keys. La herramienta
+ * falla si este archivo no es idéntico a lo que genera, y lo genera en
+ * cuatro zonas horarias: el CI no depende de la suya.
+ *
+ * La cartera fija tiene un cliente por trampa conocida: números
+ * guardados como texto ("9" >= "30" es liquidado), ruta del banco sin
+ * plazo ni cuota (deuda y porCobrar en null), ruta del formulario, ruta
+ * cerrada a mano, convenio sin fecha y sin plazo, fecha sin ceros (hora
+ * local), con hora, con Z y como número, No contactable con su «eco» en
+ * la zona original (y uno que crea una zona nueva al final), colonias
+ * con acento, en minúscula, vacías y con nombre de número ("10", "2" y
+ * 5, que V8 pone al frente), teléfono como número, coordenada en 0, dos
+ * miniaturas, y claves que Firebase y V8 ordenan distinto ("7", "12",
+ * "-5", "007").
+ *
+ * LA HORA ESTÁ CONGELADA: lunes 28-sep-2026 a mediodía, hora local.
+ *
+ * Si falla, el mensaje dice la ruta exacta de la primera diferencia
+ * (EspejoArbol), no un "expected true but was false".
+ */
+class CarteraContratoTest {
+
+    private val ahora: Long = Calendar.getInstance().apply {
+        clear(); set(2026, Calendar.SEPTEMBER, 28, 12, 0, 0)
+    }.timeInMillis
+`);
+  p('    /** La cartera como la da FirebaseNativeBridge.clientesCrudosParaEspejo(), en un orden cualquiera. */');
+  p('    private fun crudos(): List<Pair<String, Map<String, Any?>>> = ' + ktCrudos(d.crudos, '    '));
+  p('');
+  p('    /** Lo que JS le mandó a Cartera (mostrarCartera), ya leído: CON las miniaturas. */');
+  p('    private fun deJs(): Map<String, Any?> = mapOf(');
+  p('        "kpis" to kpisDeJs(),');
+  p('        "gruposUrgencia" to urgenciaDeJs(),');
+  p('        "gruposZona" to zonaDeJs(),');
+  p('        "zonasDisponibles" to disponiblesDeJs()');
+  p('    )');
+  p('');
+  p('    private fun kpisDeJs(): Any? = ' + kt(d.deJs.kpis, false, '    '));
+  p('');
+  p('    private fun urgenciaDeJs(): Any? = ' + kt(d.deJs.gruposUrgencia, false, '    '));
+  p('');
+  p('    private fun zonaDeJs(): Any? = ' + kt(d.deJs.gruposZona, false, '    '));
+  p('');
+  p('    private fun disponiblesDeJs(): Any? = ' + kt(d.deJs.zonasDisponibles, false, '    '));
+  p('');
+  p('    /** El caso chico de los filtros: cuatro clientes, todos en Centro. */');
+  p('    private fun crudosFiltros(): List<Pair<String, Map<String, Any?>>> = ' + ktCrudos(d.crudosF, '    '));
+  p('');
+  p('    /** actualizarCartera con el filtro de zona en Centro: no deja a nadie fuera. */');
+  p('    private fun filtroCentro(): Map<String, Any?> = ' + kt(d.centro, false, '    '));
+  p('');
+  p('    /** actualizarCartera con el filtro de estado en «vencido»: deja fuera a tres. */');
+  p('    private fun filtroVencidos(): Map<String, Any?> = ' + kt(d.vencidos, false, '    '));
+  p(`
+    @Test
+    fun contratoIgualAlDeJs() {
+        val js = CarteraContrato.sinMiniaturas(deJs())
+        assertFalse("sin filtros no falta nadie", CarteraContrato.dejaClientesFuera(js))
+        assertNull(EspejoArbol.primeraDiferencia(js, CarteraContrato.armar(crudos(), ahora)))
+    }
+
+    @Test
+    fun elOrdenEnQueLlegaLaCarteraNoImporta() {
+        // Android entrega los hijos en SU orden; CarteraContrato los pone en el de JS.
+        val js = CarteraContrato.sinMiniaturas(deJs())
+        assertNull(EspejoArbol.primeraDiferencia(js, CarteraContrato.armar(crudos().reversed(), ahora)))
+        assertNull(EspejoArbol.primeraDiferencia(js, CarteraContrato.armar(crudos().sortedBy { it.first }, ahora)))
+    }
+
+    @Test
+    fun laMiniaturaEsLoUnicoQueSeQuita() {
+        val dif = EspejoArbol.primeraDiferencia(deJs(), CarteraContrato.armar(crudos(), ahora))
+        assertNotNull(dif)
+        assertTrue(dif!!, dif.endsWith("." + CarteraContrato.CAMPO_MINIATURA + ": falta del lado nativo"))
+    }
+
+    @Test
+    fun unFiltroQueNoDejaANadieFueraSeCompara() {
+        val js = CarteraContrato.sinMiniaturas(filtroCentro())
+        assertFalse(CarteraContrato.dejaClientesFuera(js))
+        assertNull(EspejoArbol.primeraDiferencia(js, CarteraContrato.armar(crudosFiltros(), ahora)))
+    }
+
+    @Test
+    fun unFiltroQueDejaClientesFueraNoSeCompara() {
+        assertTrue(CarteraContrato.dejaClientesFuera(CarteraContrato.sinMiniaturas(filtroVencidos())))
+        // Y sin kpis o sin grupos tampoco: no hay con qué saberlo.
+        assertTrue(CarteraContrato.dejaClientesFuera(emptyMap()))
+    }
+`);
+  p('    private fun hypot(a: Double, b: Double, v8: Double) = assertEquals("hypot($a, $b)", v8, CarteraContrato.hypotV8(a, b), 0.0)');
+  p('');
+  p('    @Test');
+  p('    fun hypotComoElDeV8() {');
+  for (const [a, b, h] of d.piezas.hypot) p(`${S}hypot(${ktDouble(a)}, ${ktDouble(b)}, ${ktDouble(h)})`);
+  p('    }');
+  p('');
+  p('    private fun punto(n: String, hash: Long, x: Double, y: Double) {');
+  p('        assertEquals("hash de «$n»", hash, CarteraContrato.mapaHash(n))');
+  p('        val p = CarteraContrato.mapaPuntoDe(n)');
+  p('        assertEquals("x de «$n»", x, p.x, 0.0)');
+  p('        assertEquals("y de «$n»", y, p.y, 0.0)');
+  p('    }');
+  p('');
+  p('    @Test');
+  p('    fun elMapaComoElDeJs() {');
+  for (const [n, h, x, y] of d.piezas.puntos) p(`${S}punto(${ktCadena(n)}, ${h}L, ${ktDouble(x)}, ${ktDouble(y)})`);
+  p(`${S}// _mapaSepararPuntos: 200 vueltas de empujones, bit por bit.`);
+  p(`${S}val nombres = listOf(${d.piezas.separados.map(s => ktCadena(s[0])).join(', ')})`);
+  p(`${S}val p = CarteraContrato.separarPuntos(nombres.map { CarteraContrato.mapaPuntoDe(it) })`);
+  d.piezas.separados.forEach(([n, x, y], i) => {
+    p(`${S}assertEquals(${ktCadena(n)}, p[${i}].n)`);
+    p(`${S}assertEquals(${ktDouble(x)}, p[${i}].x, 0.0)`);
+    p(`${S}assertEquals(${ktDouble(y)}, p[${i}].y, 0.0)`);
+  });
+  p('    }');
+  p('');
+  p('    private fun numero(s: String, js: Double) = assertEquals("Number(«$s»)", js, CarteraContrato.numeroJs(s), 0.0)');
+  p('');
+  p('    @Test');
+  p('    fun numerosComoLosLeeJs() {');
+  for (const [s, n] of d.piezas.numeros) p(`${S}numero(${ktCadena(s)}, ${ktDouble(n)})`);
+  p(`${S}assertEquals(12.0, CarteraContrato.numeroJs(listOf("12")), 0.0)`);
+  p(`${S}assertEquals(0.0, CarteraContrato.numeroJs(emptyList<Any?>()), 0.0)`);
+  p(`${S}assertEquals(Double.NaN, CarteraContrato.numeroJs(mapOf("a" to 1)), 0.0)`);
+  p(`${S}assertEquals(Double.NaN, CarteraContrato.numeroJs(null), 0.0)`);
+  p('    }');
+  p('');
+  p('    private fun compara(a: Any?, b: Any?, menor: Boolean, mayorOIgual: Boolean, mayor: Boolean) {');
+  p('        assertEquals("$a < $b", menor, CarteraContrato.menorJs(a, b) == true)');
+  p('        assertEquals("$a >= $b", mayorOIgual, CarteraContrato.mayorOIgualJs(a, b))');
+  p('        assertEquals("$a > $b", mayor, CarteraContrato.mayorJs(a, b))');
+  p('    }');
+  p('');
+  p('    @Test');
+  p('    fun comparacionesComoLasHaceJs() {');
+  p(`${S}// null es undefined: un campo que falta.`);
+  for (const [a, b, m, mi, ma] of d.piezas.comparaciones) p(`${S}compara(${kt(a, true, S)}, ${kt(b, true, S)}, ${m}, ${mi}, ${ma})`);
+  p('    }');
+  p('');
+  p('    private fun fecha(v: Any?, v8: Double) = assertEquals("new Date($v)", v8, CarteraContrato.fechaJs(v), 0.0)');
+  p('');
+  p('    private fun local(a: Int, m: Int, d: Int, h: Int = 0, mi: Int = 0): Double =');
+  p('        GregorianCalendar(a, m - 1, d, h, mi).timeInMillis.toDouble()');
+  p('');
+  p('    @Test');
+  p('    fun fechasComoLasLeeV8() {');
+  p(`${S}// Las que no dependen de la zona horaria, con lo que dijo V8.`);
+  for (const [s, t] of d.piezas.fechas) p(`${S}fecha(${kt(s, true, S)}, ${ktDouble(t)})`);
+  p(`${S}// Las LOCALES: V8 las lee en la zona del teléfono (la herramienta lo`);
+  p(`${S}// mide en cuatro zonas). Aquí basta con que caigan en la rama local.`);
+  p(`${S}fecha("2026-3-5", local(2026, 3, 5))`);
+  p(`${S}fecha(" 2026-03-05\\n", local(2026, 3, 5))`);
+  p(`${S}fecha("2026/3/5", local(2026, 3, 5))`);
+  p(`${S}fecha("2026-07-20T10:00", local(2026, 7, 20, 10, 0))`);
+  p(`${S}fecha("2026-3-5\\u2028", Double.NaN)`);
+  p('    }');
+  p('');
+  p('    @Test');
+  p('    fun clavesEnElOrdenDeGetList() {');
+  p(`${S}// El orden de Object.entries(snap.val()) en V8 con el SDK Web.`);
+  p(`${S}val claves = listOf(${d.piezas.claves.map(ktCadena).join(', ')})`);
+  p(`${S}val esperado = listOf(${d.piezas.ordenClaves.map(ktCadena).join(', ')})`);
+  p(`${S}assertEquals(esperado, CarteraContrato.enOrdenDeJs(claves.map { it to emptyMap<String, Any?>() }).map { it.first })`);
+  p(`${S}assertEquals(esperado, CarteraContrato.enOrdenDeJs(claves.reversed().map { it to emptyMap<String, Any?>() }).map { it.first })`);
+  p('    }');
+  p('}');
+  return L.join('\n') + '\n';
+}
+
+if (ARGS.includes('--junit-kotlin')) {
+  process.stdout.write(kotlinDeLaPrueba());
+  process.exit(0);
+}
+if (ARGS.includes('--junit')) {
+  const d = datosJunit();
+  const nat = k_armar(d.crudos, d.caso.ahora);
+  console.log(JSON.stringify({ ahora: d.caso.ahora, crudos: d.crudos, deJs: d.deJs, diferenciaDelPort: k_primeraDiferencia(k_sinMiniaturas(d.deJs), nat),
+    filtros: { crudos: d.crudosF, centro: d.centro, vencidos: d.vencidos }, piezas: d.piezas }, null, 1));
+  process.exit(0);
+}
+
+// ════════════════════════════════════════════════════════════════════
+// LAS COMPROBACIONES, en la zona horaria de este proceso
+// ════════════════════════════════════════════════════════════════════
+const hechos = [], fallos = [];
+const comprueba = (que, ok, detalle) => (ok ? hechos : fallos).push(que + (!ok && detalle ? '\n      ' + detalle : ''));
+const conDesfase = [new REAL_DATE(2026, 2, 5), new REAL_DATE(2026, 8, 28)].some(d => d.getTimezoneOffset() !== 0);
+const miles = n => n.toLocaleString('en-US');
+
+// 1 · Math.hypot, bit por bit
+{
+  const mags = [1, 0.5, 1e-3, 1e-9, 1e-160, 1e-300, 5e-324, 1e150, 1e300, 1.7976931348623157e308];
+  const especiales = [0, -0, NaN, Infinity, -Infinity, 5e-324, -5e-324, 1.7976931348623157e308, 1e-3, -1e-3];
+  let n = 0, malos = 0, ej = '';
+  const probar = (a, b) => { n++; if (!Object.is(Math.hypot(a, b), k_hypotV8(a, b))) { malos++; if (!ej) ej = `(${a}, ${b}): V8 ${Math.hypot(a, b)} · port ${k_hypotV8(a, b)}`; } };
+  for (let i = 0; i < 400000; i++) probar((azar() - 0.5) * uno(mags), (azar() - 0.5) * uno(mags));
+  for (let i = 0; i < 100000; i++) probar(azar() - azar(), azar() - azar());
+  for (const a of especiales) for (const b of especiales) probar(a, b);
+  comprueba(`hypotV8: ${miles(n)} pares idénticos al Math.hypot de V8, bit por bit`, malos === 0, ej);
+  let distintos = 0;
+  for (let i = 0; i < 20000; i++) { const a = azar() - 0.5, b = azar() - 0.5; if (Math.sqrt(a * a + b * b) !== Math.hypot(a, b)) distintos++; }
+  comprueba(`…y el algoritmo importa: √(a²+b²) difiere del de V8 en ${miles(distintos)} de 20,000 pares`, distintos > 0);
+}
+// 2 · _mapaHash y _mapaPuntoDe
+{
+  const alf = [...'abcñÑáÉ 0129_-.,Zz'].concat(['\uD83C\uDFE0', '\u0000', '\uFFFF', '\uD800', '\u00A0']);
+  let malos = 0, ej = '';
+  for (let i = 0; i < 50000; i++) {
+    const s = Array.from({ length: entre(0, 30) }, () => uno(alf)).join('');
+    const p = ctx.__punto(s), k = k_mapaPuntoDe(s);
+    if (ctx.__hash(s) !== k_mapaHash(s) || !Object.is(p.x, k.x) || !Object.is(p.y, k.y)) { malos++; if (!ej) ej = JSON.stringify(s); }
+  }
+  comprueba('mapaHash y mapaPuntoDe: 50,000 nombres idénticos a los de JS (con emoji, NBSP y surrogados sueltos)', malos === 0, ej);
+}
+// 3 · _mapaSepararPuntos, bit por bit
+{
+  let malos = 0, ej = '', encimados = 0, puntos = 0;
+  for (let i = 0; i < 700; i++) {
+    const n = uno([0, 1, 2, 3, 5, 12, 25, 40, 60]);
+    const pts = [];
+    for (let j = 0; j < n; j++) {
+      if (j > 0 && azar() < 0.1) { const o = uno(pts); pts.push({ n: 'z' + j, x: o.x, y: o.y }); encimados++; }
+      else pts.push({ n: 'z' + j, x: 0.08 + azar() * 0.84, y: 0.08 + azar() * 0.84 });
+    }
+    puntos += n;
+    const js = ctx.__separar(pts.map(p => ({ ...p }))), k = k_separarPuntos(pts.map(p => ({ ...p })));
+    const mal = js.length !== k.length || js.some((p, t) => p.n !== k[t].n || !Object.is(p.x, k[t].x) || !Object.is(p.y, k[t].y));
+    if (mal) { malos++; if (!ej) ej = 'con ' + n + ' puntos'; }
+  }
+  comprueba(`separarPuntos: 700 mapas (${miles(puntos)} puntos, ${encimados} encimados) idénticos a _mapaSepararPuntos`, malos === 0, ej);
+}
+// 4 · ToNumber
+{
+  const piezas = ['', ' ', '\u00A0', '\u3000', '\uFEFF', '\u200B', '\n', '\u2028', '12', '0', '00', '-', '+', '.', '5', '1e3', 'e', 'E-2', '0x', '0X',
+    'x', '1F', 'ff', '0b', '0o', '7', '_', 'Infinity', 'NaN', '\u0663', '9.', '.5', '1_0', 'abc', ',', '2'];
+  let n = 0, malos = 0, ej = '';
+  const probar = v => { n++; const r = Number(v), k = k_numeroJs(v === undefined ? null : v); if (!Object.is(r, k)) { malos++; if (!ej) ej = JSON.stringify(v) + `: JS ${r} · port ${k}`; } };
+  for (let i = 0; i < 200000; i++) probar(Array.from({ length: entre(1, 4) }, () => uno(piezas)).join(''));
+  for (const v of [[5], ['5'], [1, 2], [], [[]], [null], [' 7 '], [[3]], {}, true, false, undefined, 0, -0, 3.5, 12, 'Infinity', '-Infinity', '0x1f', '0B11', '0o7', '1e400', '-0', '4.9e-324'])
+    probar(v);
+  comprueba(`numeroJs: ${miles(n)} valores idénticos a Number() (espacios de JS, hex, octal, binario, exponentes, listas)`, malos === 0, ej);
+}
+// 5 · <, >= y >
+{
+  const vals = ['9', '30', '', ' ', '10', '2', 'abc', '1e1', '0x10', ' 12 ', '12', '-0', 9, 30, 0, -0, 2.5, 12, true, false, null, [5], ['9'], [], {}, [1, 2]];
+  let n = 0, malos = 0, ej = '';
+  for (const a of vals) for (const b of vals) {
+    const A = a === null ? undefined : a, B = b === null ? undefined : b;
+    n++;
+    if ((A < B) !== (k_menorJs(a, b) === true) || (A >= B) !== k_mayorOIgualJs(a, b) || (A > B) !== k_mayorJs(a, b)) { malos++; if (!ej) ej = JSON.stringify([a, b]); }
+  }
+  comprueba(`menorJs / mayorOIgualJs / mayorJs: ${n} pares iguales a los operadores de JS ("9" >= "30" incluido)`, malos === 0, ej);
+}
+// 6 · new Date(x)
+{
+  let n = 0, malos = 0, ej = '';
+  const probar = v => { n++; const r = new REAL_DATE(v).getTime(), k = k_fechaJs(v === undefined ? null : v); if (!Object.is(r, k) && !(isNaN(r) && isNaN(k))) { malos++; if (!ej) ej = JSON.stringify(v) + `: V8 ${r} · port ${k}`; } };
+  for (let i = 0; i < 60000; i++) probar(fechaAlAzar(ahoraAlAzar()));
+  // Años de todo el rango, horas y zonas en y fuera de rango, espacios de JS alrededor de la forma suelta.
+  for (let i = 0; i < 60000; i++) {
+    const a = String(entre(0, 9999)).padStart(4, '0'), m = entre(0, 13), d = entre(0, 32);
+    const r = azar();
+    if (r < 0.3) probar(`${a}-${p2(m)}-${p2(d)}`);
+    else if (r < 0.55) probar(`${a}-${p2(m)}-${p2(d)}T${p2(entre(0, 25))}:${p2(entre(0, 60))}` + uno(['', `:${p2(entre(0, 60))}`, `:${p2(entre(0, 60))}.${entre(0, 99999)}`]) +
+      uno(['', 'Z', `${uno(['+', '-'])}${p2(entre(0, 24))}:${p2(entre(0, 60))}`]));
+    else if (r < 0.8) probar(uno(['', ...ESP, '\u2000', '\u200A']) + `${entre(1000, 2999)}${uno(['-', '/'])}${m}${uno(['-', '/'])}${d}` + uno(['', ...ESP]));
+    else probar(entre(-9e15, 9e15) / uno([1, 7, 1000]));
+  }
+  // Sin null: Firebase no guarda null (un campo que falta es undefined, y así lo lee el port).
+  for (const v of [undefined, '', true, false, {}, [], ['2026-07-20'], ['2026-3-5'], [' 2026-3-5'], 8.64e15, -8.64e15, 8.64e15 + 1, 1.5, -1.5, '2026-07-20T24:00', '2026-07-20T24:00:01'])
+    probar(v);
+  comprueba(`fechaJs: ${miles(n)} valores iguales a new Date(x) de V8 (ISO en UTC, con hora local, con zona, sueltas en local, números)`, malos === 0, ej);
+  // Las que V8 adivina y el port NO: quedan fuera a propósito (ver fechaTextoAMs).
+  const noReplicadas = ['5/3/2026', '12', '2026-3', '2026', '2026-03', 'Jul 20 2026', '2026-03-05Z', '+002026-03-05', '2026-3-5-', '0050-3-5',
+    '2026-03-05t10:00', '2026-03-05T10:00z', '2026-03-05T10:00:00+0500', '2026-3-5 10:00', '2026-03-05 10:00'];
+  const raras = noReplicadas.filter(s => !(isNaN(k_fechaJs(s)) && !isNaN(new REAL_DATE(s).getTime())));
+  comprueba(`…y las ${noReplicadas.length} formas que V8 adivina («5/3/2026» = 3 de mayo) dan NaN en el port, no otra fecha`, raras.length === 0, JSON.stringify(raras));
+  // Descompostura: la forma suelta leída en UTC, como Cartera.fechaAMs.
+  if (conDesfase) {
+    MUT.fechaUtc = true;
+    let vistos = 0;
+    for (const s of ['2026-3-5', ' 2026-03-05', '2026/03/05', '2026-7-20']) if (new REAL_DATE(s).getTime() !== k_fechaJs(s)) vistos++;
+    MUT.fechaUtc = false;
+    comprueba('prueba negativa: si la fecha suelta se leyera en UTC (como Cartera.kt), esta comprobación lo vería', vistos === 4, vistos + ' de 4');
+  }
+}
+// 7 · el orden de getList() y de Object.keys
+{
+  let malos = 0, ej = '', arreglos = 0;
+  for (let i = 0; i < 20000; i++) {
+    const n = entre(0, 30), usadas = new Set(), pares = [];
+    const soloIndices = azar() < 0.1;
+    for (let j = 0; j < n; j++) { let k; do { k = soloIndices ? String(entre(0, n * 2)) : claveAlAzar(j); } while (usadas.has(k)); usadas.add(k); pares.push([k, j]); }
+    const val = valDeFirebaseWeb(pares);
+    if (Array.isArray(val)) arreglos++;
+    const js = Object.keys(val), k = k_enOrdenDeJs(barajar(pares)).map(p => p[0]);
+    if (js.join('|') !== k.join('|')) { malos++; if (!ej) ej = js.join(',') + '  ·  ' + k.join(','); }
+  }
+  comprueba(`enOrdenDeJs: 20,000 carteras en el orden de Object.entries(snap.val()) (${arreglos} que el SDK Web vuelve arreglo)`, malos === 0, ej);
+  let malosZ = 0, ejZ = '';
+  for (let i = 0; i < 20000; i++) {
+    const nombres = [...new Set(Array.from({ length: entre(0, 20) }, () => azar() < 0.5 ? uno(ZONAS_TXT) : String(entre(0, 20)) + uno(['', '', 'a', '.5'])))];
+    const o = {}; for (const z of nombres) o[z] = 1;
+    const js = Object.keys(o).join('|'), k = k_ordenDeObjetoJs(nombres).join('|');
+    if (js !== k) { malosZ++; if (!ejZ) ejZ = js + '  ·  ' + k; }
+  }
+  comprueba('ordenDeObjetoJs: 20,000 juegos de zonas en el orden de Object.keys ("10" y "2" al frente, "007" no)', malosZ === 0, ejZ);
+}
+// 8 · compararEs contra localeCompare con las claves de zona que aparecen aquí
+{
+  const nombres = [...ZONAS_TXT, '__sin_zona__', '[object Object]', '7.5', '5', '12', 'Obrera', 'Cambio de domicilio', 'Sin zona'];
+  let malos = 0, ej = '';
+  for (const a of nombres) for (const b of nombres) if (Math.sign(a.localeCompare(b, 'es')) !== Math.sign(k_compararEs(a, b))) { malos++; if (!ej) ej = JSON.stringify([a, b]); }
+  comprueba(`compararEs: ${nombres.length}² pares de claves de zona en el orden de localeCompare(es)`, malos === 0, ej);
+}
+
+// 9 · EL CONTRATO COMPLETO, miles de carteras
+const stats = { carteras: 0, comparadas: 0, identicas: 0, sinComparar: 0, conFiltroSinExcluir: 0, jsLanzo: 0, clientes: 0, zonas: 0,
+  ecos: 0, fotos: 0, deudaNull: 0, porCobrarNull: 0, textoContraTexto: 0, zonasIndice: 0, clavesReordenadas: 0, fechasLocales: 0, arreglos: 0 };
+function corrida(nCarteras, alTerminar) {
+  let malos = 0, primera = '';
+  for (let i = 0; i < nCarteras; i++) {
+    const ahora = ahoraAlAzar();
+    const { hijos, fotos } = carteraAlAzar(ahora, uno([0, 1, 2, 5, 12, 12, 40, 40, 90]));
+    const db = valDeFirebaseWeb(hijos);
+    const crudos = crudosDeAndroid(hijos);
+    const filtros = azar() < 0.7 ? null : [uno(['', '', 'vencido', 'activo', 'ruta', 'liquidado']), uno(['', '', 'ruta', 'convenio']),
+      uno(['', '', 'Centro', 'Obrera', '10']), uno(['', '', '', 'a', 'zz'])];
+    const r = payloadDeJs(db, ahora, fotos, filtros, uno(['urgencia', 'zona', 'actualizar']));
+    if (alTerminar) alTerminar.carteras++;
+    if (r.lanzo) {
+      if (alTerminar) alTerminar.jsLanzo++;
+      if (!filtros || !filtros[3]) { malos++; if (!primera) primera = 'el JS de producción lanzó sin búsqueda: ' + r.lanzo; }
+      continue;
+    }
+    const e = k_espejoRecibe(r.payload, crudos, ahora);
+    if (e.sinComparar !== (r.filtrados < r.todos)) {
+      malos++; if (!primera) primera = `dejaClientesFuera dijo ${e.sinComparar} con ${r.filtrados} de ${r.todos} clientes`;
+      continue;
+    }
+    if (e.sinComparar) { if (alTerminar) alTerminar.sinComparar++; continue; }
+    if (alTerminar) {
+      alTerminar.comparadas++;
+      if (filtros && filtros.some(Boolean)) alTerminar.conFiltroSinExcluir++;
+      alTerminar.clientes += hijos.length;
+      alTerminar.zonas += e.js.gruposZona.length;
+      alTerminar.ecos += e.js.gruposZona.reduce((s, g) => s + g.clientes.filter(c => c.esEcoZona).length, 0);
+      alTerminar.fotos += fotos.size;
+      alTerminar.deudaNull += e.js.gruposUrgencia.reduce((s, g) => s + g.clientes.filter(c => c.deudaTotal === null).length, 0);
+      if (e.js.kpis.porCobrar === null) alTerminar.porCobrarNull++;
+      alTerminar.zonasIndice += e.js.zonasDisponibles.filter(k_esIndiceJs).length;
+      if (Array.isArray(db)) alTerminar.arreglos++;
+      const ordenFb = [...hijos].sort((a, b) => fbNameCompare(a[0], b[0])).map(p => p[0]).join('|');
+      if (ordenFb !== Object.keys(db).join('|')) alTerminar.clavesReordenadas++;
+      for (const [, v] of crudos) {
+        if (typeof v.numeroPagos === 'string' && typeof v.pagosRealizados === 'string' && v.pagosRealizados &&
+          (v.pagosRealizados >= v.numeroPagos) !== (Number(v.pagosRealizados) >= Number(v.numeroPagos))) alTerminar.textoContraTexto++;
+        if (typeof v.fechaInicio === 'string' && !K_ISO_FECHA.test(v.fechaInicio) && !isNaN(k_fechaJs(v.fechaInicio)) && !/[Z+]|-\d\d:\d\d$/.test(v.fechaInicio)) alTerminar.fechasLocales++;
+      }
+    }
+    if (e.dif) { malos++; if (!primera) primera = e.dif; } else if (alTerminar) alTerminar.identicas++;
+  }
+  return { malos, primera };
+}
+{
+  const t0 = Date.now();
+  const { malos, primera } = corrida(1500, stats);
+  comprueba(`contrato completo: ${miles(stats.carteras)} carteras al azar · ${miles(stats.comparadas)} comparadas, idénticas ${miles(stats.identicas)} · ` +
+    `${miles(stats.sinComparar)} con filtro que dejó fuera (sin comparar) · ${miles(stats.conFiltroSinExcluir)} con filtro que no dejó a nadie (comparadas) · ` +
+    `${stats.jsLanzo} con búsqueda que hace lanzar a JS · ${((Date.now() - t0) / 1000).toFixed(1)} s`, malos === 0, primera);
+  comprueba(`…y las trampas se ejercitan: ${miles(stats.clientes)} clientes, ${miles(stats.zonas)} zonas (${stats.zonasIndice} con nombre de índice), ` +
+    `${stats.ecos} ecos, ${miles(stats.fotos)} miniaturas, ${stats.deudaNull} deudas null, porCobrar null en ${stats.porCobrarNull}, ` +
+    `${stats.textoContraTexto} "9" >= "30", ${stats.fechasLocales} fechas locales, ${stats.clavesReordenadas} carteras que V8 reordena, ${stats.arreglos} arreglos`,
+    stats.zonasIndice > 50 && stats.ecos > 50 && stats.fotos > 500 && stats.deudaNull > 100 && stats.porCobrarNull > 50 && stats.textoContraTexto > 10 &&
+    stats.fechasLocales > 100 && stats.clavesReordenadas > 50 && stats.arreglos > 5 && stats.sinComparar > 50 && stats.conFiltroSinExcluir > 5);
+}
+
+// 10 · PRUEBA NEGATIVA: con cada descompostura, las carteras al azar la ven
+{
+  const casos = [['estadoCartera', 'el estado de Cartera.kt (campos a Int, sin NaN)'], ['sinOrdenClaves', 'la cartera en el orden en que llega'],
+    ['hypotJava', 'un hypot que no es el de V8'], ['sinQuitarMini', 'sin quitar las miniaturas'], ['zonasSinIndices', 'las zonas-número sin ir al frente']];
+  for (const [clave, que] of casos) {
+    MUT[clave] = true;
+    const { malos } = corrida(300, null);
+    MUT[clave] = false;
+    comprueba(`prueba negativa: con ${que}, ${malos} de 300 carteras difieren`, malos > 0);
+  }
+}
+
+// 11 · el caso fijo de CarteraContratoTest
+{
+  const d = datosJunit();
+  const nat = k_armar(d.crudos, d.caso.ahora);
+  const dif = k_primeraDiferencia(k_sinMiniaturas(d.deJs), nat);
+  const secc = d.deJs.gruposUrgencia.map(g => g.zonaKey).join(',');
+  comprueba('caso fijo: el port da idéntico a lo que manda JS', dif === null, dif);
+  comprueba('caso fijo: tiene ruta sin monto, eco, zonas-número al frente y miniaturas',
+    d.deJs.kpis.porCobrar === null && d.deJs.gruposZona.some(g => g.clientes.some(c => c.esEcoZona)) &&
+    d.deJs.zonasDisponibles.slice(0, 3).join(',') === '2,5,10' && JSON.stringify(d.deJs).includes('data:image'), secc + ' · ' + d.deJs.zonasDisponibles.join(','));
+  const filtrosOk = !k_dejaClientesFuera(k_sinMiniaturas(d.centro)) && k_primeraDiferencia(k_sinMiniaturas(d.centro), k_armar(d.crudosF, d.caso.ahora)) === null &&
+    k_dejaClientesFuera(k_sinMiniaturas(d.vencidos));
+  comprueba('caso de filtros: Centro se compara idéntico; «vencido» deja fuera y no se compara', filtrosOk);
+  const kt = kotlinDeLaPrueba();
+  const enRepo = existsSync(RUTA_TEST) ? readFileSync(RUTA_TEST, 'utf8') : '';
+  let linea1 = -1;
+  if (kt !== enRepo) { const a = kt.split('\n'), b = enRepo.split('\n'); linea1 = a.findIndex((x, i) => x !== b[i]) + 1; }
+  comprueba('CarteraContratoTest.kt es idéntico a lo que genera --junit-kotlin en esta zona horaria', kt === enRepo,
+    enRepo ? 'primera línea distinta: ' + linea1 : 'no existe el archivo');
+}
+
+// 12 · las piezas del teléfono están conectadas (lectura del Kotlin)
+{
+  const plugin = leerKt('cartera/java/mx/controla/convau/CarteraSheetPlugin.kt');
+  const espejo = leerKt('cartera/java/mx/controla/convau/EspejoCartera.kt');
+  const espejos = leerKt('firebase/java/mx/controla/convau/Espejos.kt');
+  const puente = leerKt('firebase/java/mx/controla/convau/FirebaseNativeBridge.kt');
+  const metodo = n => { const i = plugin.indexOf('fun ' + n + '(call: PluginCall)'); return plugin.slice(i, plugin.indexOf('\n    }', i)); };
+  comprueba('CarteraSheetPlugin le pasa la llamada al espejo en mostrarCartera Y en actualizarCartera, antes de ir al hilo principal',
+    ['mostrarCartera', 'actualizarCartera'].every(n => { const m = metodo(n); const a = m.indexOf('EspejoCartera.recibir(call)'), b = m.indexOf('ShellNav.enPrincipal'); return a > 0 && b > a; }));
+  comprueba('EspejoCartera: interruptor ACTIVO, hilo propio y descarta lo viejo',
+    /const val ACTIVO = (true|false)/.test(espejo) && /if \(!ACTIVO\) return/.test(espejo) && /newSingleThreadExecutor/.test(espejo) && /if \(gen != ultimo\.get\(\)\) return/.test(espejo));
+  comprueba('EspejoCartera: quita miniaturas, no compara con filtro, y compara con confirmación contra la cartera cruda',
+    /CarteraContrato\.sinMiniaturas\(arbol\)/.test(espejo) && /CarteraContrato\.dejaClientesFuera\(js\)/.test(espejo) && /Espejos\.sinComparar\(NOMBRE, TITULO\)/.test(espejo) &&
+    /Espejos\.comparar\(NOMBRE, TITULO, js, confirmar = true\)/.test(espejo) && /FirebaseNativeBridge\.clientesCrudosParaEspejo\(\) \?: return@comparar null/.test(espejo) &&
+    /CarteraContrato\.armar\(crudos, ahora\)/.test(espejo) && /fun clientesCrudosParaEspejo\(\)/.test(puente) && /fun comparar\(/.test(espejos));
+  const nombresJs = ['kpisJson', 'gruposUrgenciaJson', 'gruposZonaJson', 'zonasDisponiblesJson'];
+  const js1 = recortar('window._actualizarCarteraNativa = function()'), js2 = recortar('function _abrirCarteraNativaSiCorresponde(modoInicial)');
+  comprueba('los cuatro JSON que lee EspejoCartera son los que manda JS en los dos caminos',
+    nombresJs.every(n => espejo.includes('call.getString("' + n + '")') && js1.includes(n + ':') && js2.includes(n + ':')));
+  comprueba('las cuatro llaves del árbol son las mismas en EspejoCartera y en CarteraContrato.armar',
+    ['kpis', 'gruposUrgencia', 'gruposZona', 'zonasDisponibles'].every(k => espejo.includes('arbol["' + k + '"]') && KT.includes('contrato["' + k + '"]')));
+  comprueba('CarteraContrato.kt es Kotlin puro: sin Android, sin Capacitor y sin org.json (en JUnit es un esqueleto)',
+    !/^import (android|com\.getcapacitor|org\.json)/m.test(KT));
+}
+
+process.stdout.write(JSON.stringify({ hechos, fallos }));
+process.exit(0);
