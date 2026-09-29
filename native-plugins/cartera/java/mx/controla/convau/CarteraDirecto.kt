@@ -92,7 +92,8 @@ object CarteraDirecto {
      */
     fun intentar(saliente: Activity): Boolean {
         try {
-            if (!CARTERA_DIRECTO) return dejarAJs("interruptor apagado")
+            // v419: sin WebView no hay camino de JS al que dejarlo (ArranqueNativo).
+            if (!CARTERA_DIRECTO && !ArranqueNativo.sinJs()) return dejarAJs("interruptor apagado")
             val cerrada = EspejoCartera.compuertaCerrada()
             if (cerrada != null) return dejarAJs(cerrada)
             val crudos = FirebaseNativeBridge.clientesCrudosParaEspejo() ?: return dejarAJs("sin cartera nativa")
@@ -151,7 +152,7 @@ object CarteraDirecto {
      */
     fun alCambiarLaCarteraNativa() {
         try {
-            if (!REPINTAR_NATIVO) return
+            if (!REPINTAR_NATIVO && !ArranqueNativo.sinJs()) return
             if (!CarteraSheet.yaEstaAbierta()) return
             val cerrada = EspejoCartera.compuertaCerrada()
             if (cerrada != null) {
@@ -287,7 +288,7 @@ object CarteraDirecto {
 
     /** ¿Puede Kotlin repintar un filtro? null = sí; si no, el motivo. */
     fun motivoParaPintarFiltros(): String? = when {
-        !REPINTAR_NATIVO -> "repintado nativo apagado"
+        !REPINTAR_NATIVO && !ArranqueNativo.sinJs() -> "repintado nativo apagado"
         !CarteraSheet.yaEstaAbierta() -> "Cartera no está abierta"
         FirebaseNativeBridge.clientesCrudosParaEspejo() == null -> "sin cartera nativa"
         else -> EspejoCartera.compuertaCerrada()
@@ -329,7 +330,7 @@ object CarteraDirecto {
 
     /** ¿Puede Kotlin abrir Cartera con filtros («Ver los vencidos»)? null = sí. */
     fun motivoParaAbrirConFiltros(): String? = when {
-        !CARTERA_DIRECTO -> "interruptor apagado"
+        !CARTERA_DIRECTO && !ArranqueNativo.sinJs() -> "interruptor apagado"
         FirebaseNativeBridge.clientesCrudosParaEspejo() == null -> "sin cartera nativa"
         else -> EspejoCartera.compuertaCerrada()
     }

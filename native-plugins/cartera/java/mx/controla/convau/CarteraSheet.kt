@@ -249,7 +249,7 @@ class CarteraSheet : AppCompatActivity() {
         val datos = datosPendientes
         datosPendientes = null
         if (datos == null && savedInstanceState != null) {
-            CarteraSheetPlugin.notificar("carteraPideDatos", JSObject())
+            pedirDatos()
         }
         aplicarActualizacion(
             datos?.kpisJson ?: "{}",
@@ -1034,6 +1034,17 @@ class CarteraSheet : AppCompatActivity() {
      * setIntent() además actualiza el intent que verá el resto de la
      * clase, no solo esta llamada.
      */
+    /**
+     * Sin datos en el buzón (Android la recreó, o se reusó desde la barra):
+     * se piden a JS como siempre, o —sin WebView— los repinta Kotlin con la
+     * cartera nativa (v419, ArranqueNativo).
+     */
+    private fun pedirDatos() {
+        // Después de onCreate: repintar pide la pantalla ya registrada como abierta.
+        if (ArranqueNativo.sinJs()) android.os.Handler(android.os.Looper.getMainLooper()).post { CarteraDirecto.alCambiarLaCarteraNativa() }
+        else CarteraSheetPlugin.notificar("carteraPideDatos", JSObject())
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -1043,7 +1054,7 @@ class CarteraSheet : AppCompatActivity() {
             // hace falta es pedir los datos: el buzón estático se vació
             // al abrir la primera vez, y al reusar la pantalla no queda
             // nada que pintar.
-            CarteraSheetPlugin.notificar("carteraPideDatos", JSObject())
+            pedirDatos()
         } catch (err: Throwable) {
             Traza.anota("CarteraSheet.onNewIntent", err)
         }

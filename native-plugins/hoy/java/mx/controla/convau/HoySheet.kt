@@ -163,7 +163,7 @@ class HoySheet : AppCompatActivity() {
         // sin una sola línea — y nadie le pedía nada a JS, así que se
         // quedaba en blanco hasta salir y volver a entrar.
         if (savedInstanceState != null) {
-            HoySheetPlugin.emitirEvento("hoyPideDatos", JSObject())
+            pedirDatos()
         }
 
         diaNombre = findViewById(R.id.hyDiaNombre)
@@ -305,7 +305,7 @@ class HoySheet : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         try {
-            HoySheetPlugin.emitirEvento("hoyPideDatos", JSObject())
+            pedirDatos()
         } catch (err: Throwable) {
             Traza.anota("HoySheet.onNewIntent", err)
         }
@@ -446,6 +446,17 @@ class HoySheet : AppCompatActivity() {
         datos.put("clienteId", clienteId)
         ShellNav.fichaDirecta(this, clienteId)?.let { datos.put("fichaDirecta", it) }
         HoySheetPlugin.emitirEvento("verFichaCliente", datos)
+    }
+
+    /**
+     * La pantalla quedó sin datos (Android la recreó, o se reusó desde la
+     * barra): se piden a JS como siempre, o —sin WebView— los repinta
+     * Kotlin con la cartera nativa (v419, ArranqueNativo).
+     */
+    private fun pedirDatos() {
+        // Después de onCreate: repintar pide la pantalla ya registrada como abierta.
+        if (ArranqueNativo.sinJs()) android.os.Handler(android.os.Looper.getMainLooper()).post { HoyDirecto.alCambiarLaCarteraNativa() }
+        else HoySheetPlugin.emitirEvento("hoyPideDatos", JSObject())
     }
 
     private fun emitirSimple(evento: String) {

@@ -56,7 +56,16 @@ object HoyNavegacion {
      * todavía no llega ninguno. Con el interruptor apagado, siempre null
      * (HoyDirecto arma entonces el día de hoy sin búsqueda, como la v417).
      */
-    fun estadoParaPintar(): HoyContrato.Estado? = if (NAVEGAR_DIRECTO) seguimiento.actual() else null
+    fun estadoParaPintar(): HoyContrato.Estado? {
+        if (!NAVEGAR_DIRECTO) return null
+        // v419: sin WebView nadie manda el estado de JS. Se arranca en el
+        // mismo con que arranca JS (hoy, la franja desde hoy, sin búsqueda)
+        // y desde ahí lo mueven los toques, como siempre.
+        if (ArranqueNativo.sinJs() && seguimiento.actual() == null) {
+            seguimiento.tocar(HoyContrato.estadoDeHoy(System.currentTimeMillis()), reloj(), false)
+        }
+        return seguimiento.actual()
+    }
 
     // ── Los toques de HoySheet (hilo principal) ─────────────────────
 
@@ -99,7 +108,7 @@ object HoyNavegacion {
         }
         var emitido = false
         try {
-            val nuevo = seguimiento.actual()?.let(cambio)
+            val nuevo = estadoParaPintar()?.let(cambio)
             val motivo = when {
                 !pintable -> null
                 nuevo == null -> "sin el estado de Hoy de JS"

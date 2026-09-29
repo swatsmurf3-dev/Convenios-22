@@ -64,10 +64,21 @@ object CarteraNavegacion {
      * (la v417: la compuerta ya no deja pintar con uno puesto).
      */
     fun filtrosParaPintar(): CarteraContrato.Filtros? =
-        if (FILTROS_DIRECTOS) seguimiento.actual() else CarteraContrato.Filtros()
+        if (FILTROS_DIRECTOS) actualOSinJs() else CarteraContrato.Filtros()
 
     /** Con qué arranca la pantalla: los filtros de JS, o null (interruptor apagado o aún sin saberlos). */
-    fun filtrosParaMostrar(): CarteraContrato.Filtros? = if (FILTROS_DIRECTOS) seguimiento.actual() else null
+    fun filtrosParaMostrar(): CarteraContrato.Filtros? = if (FILTROS_DIRECTOS) actualOSinJs() else null
+
+    /**
+     * v419: sin WebView nadie manda los filtros de JS. Se arranca sin
+     * filtros ni búsqueda (como arranca JS) y desde ahí los mueven los toques.
+     */
+    private fun actualOSinJs(): CarteraContrato.Filtros? {
+        if (ArranqueNativo.sinJs() && seguimiento.actual() == null) {
+            seguimiento.tocar(CarteraContrato.Filtros(), reloj(), false)
+        }
+        return seguimiento.actual()
+    }
 
     // ── Los toques de CarteraSheet (hilo principal) ─────────────────
 
@@ -84,7 +95,7 @@ object CarteraNavegacion {
         }
         var emitido = false
         try {
-            val nuevo = seguimiento.actual()?.let {
+            val nuevo = actualOSinJs()?.let {
                 CarteraContrato.conCambio(it, datos.opt("estado"), datos.opt("tipo"), datos.opt("zona"), datos.opt("busqueda"))
             }
             val motivo = if (nuevo == null) "sin el estado de los filtros de JS" else CarteraDirecto.motivoParaPintarFiltros()
@@ -116,7 +127,7 @@ object CarteraNavegacion {
         val datos = JSObject()
         datos.put("estado", "vencido")
         try {
-            val nuevo = seguimiento.actual()?.let { CarteraContrato.conCambio(it, "vencido", null, null, null) }
+            val nuevo = actualOSinJs()?.let { CarteraContrato.conCambio(it, "vencido", null, null, null) }
             val motivo = if (nuevo == null) "sin el estado de los filtros de JS" else CarteraDirecto.motivoParaAbrirConFiltros()
             val n = seguimiento.tocar(nuevo, reloj(), motivo == null)
             datos.put("n", n)

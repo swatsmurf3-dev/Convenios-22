@@ -690,6 +690,8 @@ object FirebaseNativeBridge {
         try { o.put("espejoHoy", EspejoHoy.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         // Y lo que se hizo con él: cuántas veces la barra abrió Hoy sin JS.
         try { o.put("hoyDirecto", HoyDirecto.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
+        // v419: si este arranque fue sin WebView, y si no, por qué.
+        try { o.put("arranque", ArranqueNativo.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         // Y la ficha abierta desde Kotlin (v417).
         try { o.put("fichaDirecta", FichaDirecta.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         // Lo mismo para Cartera (v417): aperturas y repintados desde Kotlin.

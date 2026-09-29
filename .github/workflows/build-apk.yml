@@ -960,6 +960,11 @@ jobs:
                           + registros +
                           "        super.onCreate(savedInstanceState);\n"
                           "\n"
+                          "        // v419: la app sin WebView (ArranqueNativo.kt). Va antes del\n"
+                          "        // reporte de crash: si hay uno pendiente, ArranqueNativo deja\n"
+                          "        // el WebView (y activa su respaldo si el crash fue sin él).\n"
+                          "        try { mx.controla.convau.ArranqueNativo.INSTANCE.alCrearMain(this); } catch (Throwable t) {}\n"
+                          "\n"
                           "        // Si el arranque anterior murió, mostrar el reporte antes\n"
                           "        // de seguir. Envuelto en try/catch: el diagnóstico jamás\n"
                           "        // debe ser la causa de que la app no abra.\n"

@@ -106,11 +106,14 @@ object FichaCompleta {
     private val origenes = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
     fun compuertaPendientes(): String? {
+        // v419: sin WebView no llegan los de JS: los pone Kotlin (ArranqueNativo).
+        if (ArranqueNativo.sinJs()) return null
         val c = Espejos.de(ESPEJO_PENDIENTES, TITULO_PENDIENTES)
         return FichaCompletaReglas.compuerta(FOTOS_Y_PENDIENTES_DIRECTOS, c.activo, c.identicas, c.difieren, c.errores, "los pendientes")
     }
 
     fun compuertaFotos(): String? {
+        if (ArranqueNativo.sinJs()) return null
         val c = Espejos.de(ESPEJO_FOTOS, TITULO_FOTOS)
         return FichaCompletaReglas.compuerta(FOTOS_Y_PENDIENTES_DIRECTOS, c.activo, c.identicas, c.difieren, c.errores, "las fotos")
     }

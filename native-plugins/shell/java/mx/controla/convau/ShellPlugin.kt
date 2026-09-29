@@ -101,6 +101,12 @@ class ShellPlugin : Plugin() {
         super.handleOnDestroy()
     }
 
+    /** v419: un atajo del ícono con la app ya abierta y sin WebView (ArranqueNativo). */
+    override fun handleOnNewIntent(intent: android.content.Intent) {
+        super.handleOnNewIntent(intent)
+        try { ArranqueNativo.alNuevoIntent(intent) } catch (e: Throwable) { Traza.anota("ShellPlugin.nuevoIntent", e) }
+    }
+
     /**
      * Muestra y engancha el menú de la pantalla que aloja el WebView.
      * Es la pantalla base: nunca se cierra al navegar (cerrarAlNavegar

@@ -77,6 +77,36 @@ object HoyDirecto {
     /** La última lista de ruta que mandó JS. La pone HoySheetPlugin. */
     @Volatile var ultimaRutaJson: String = "[]"
 
+    // ═══ v419 · LA RUTA DEL BANCO, TAMBIÉN EN KOTLIN ═══
+    // Con JS encendido se pinta la de JS (ultimaRutaJson) y la de Kotlin
+    // (RutaBanco) solo se compara: espejo «rutaBanco» en Permisos. Con el
+    // WebView apagado no llega ninguna de JS y se pinta la de Kotlin.
+    private const val ESPEJO_RUTA = "rutaBanco"
+    private const val TITULO_RUTA = "Ruta del banco (Hoy)"
+
+    /** HoySheetPlugin, con cada rutaJson que manda JS. Nunca lanza. */
+    fun compararRuta(rutaJs: String) {
+        try {
+            Espejos.comparar(ESPEJO_RUTA, TITULO_RUTA, rutaJs) {
+                FirebaseNativeBridge.clientesCrudosParaEspejo()?.let { RutaBanco.lista(it) }
+            }
+        } catch (err: Throwable) {
+            Traza.anota("hoy.rutaBanco.espejo", err)
+        }
+    }
+
+    /** La lista de ruta que se pinta: la de JS o, sin JS, la de Kotlin. */
+    private fun rutaParaPintar(): String {
+        if (!ArranqueNativo.sinJs()) return ultimaRutaJson
+        val crudos = FirebaseNativeBridge.clientesCrudosParaEspejo() ?: return "[]"
+        return try {
+            aJson(RutaBanco.lista(crudos)).toString()
+        } catch (err: Throwable) {
+            Traza.anota("hoy.rutaBanco", err)
+            "[]"
+        }
+    }
+
     // Solo los escribe el hilo principal (el toque en la barra).
     @Volatile private var directas = 0
     @Volatile private var porJs = 0
@@ -91,7 +121,9 @@ object HoyDirecto {
      */
     fun intentar(saliente: Activity): Boolean {
         try {
-            if (!ABRIR_DIRECTO) return dejarAJs("interruptor apagado")
+            // v419: sin WebView no hay «camino de JS» al que dejarlo: los
+            // interruptores de esta pieza no aplican (ArranqueNativo).
+            if (!ABRIR_DIRECTO && !ArranqueNativo.sinJs()) return dejarAJs("interruptor apagado")
             val cerrada = EspejoHoy.compuertaCerrada()
             if (cerrada != null) return dejarAJs(cerrada)
             val clientes = FirebaseNativeBridge.clientesParaEspejo() ?: return dejarAJs("sin cartera nativa")
@@ -158,7 +190,7 @@ object HoyDirecto {
             vacioJson = if (vacio == null) "" else aJson(vacio).toString(),
             textoMas = (contrato["textoMas"] as? String) ?: "",
             franjaJson = if (franja == null) "[]" else aJson(franja).toString(),
-            rutaJson = ultimaRutaJson
+            rutaJson = rutaParaPintar()
         )
     }
 
@@ -171,7 +203,7 @@ object HoyDirecto {
 
     /** ¿Puede Kotlin pintar el toque? null = sí; si no, el motivo (sale en Permisos). */
     fun motivoParaPintarNavegacion(): String? = when {
-        !ABRIR_DIRECTO -> "interruptor de Hoy directo apagado"
+        !ABRIR_DIRECTO && !ArranqueNativo.sinJs() -> "interruptor de Hoy directo apagado"
         !HoySheet.yaEstaAbierta() -> "Hoy no está abierta"
         FirebaseNativeBridge.clientesParaEspejo() == null -> "sin cartera nativa"
         else -> EspejoHoy.compuertaCerrada()
@@ -219,7 +251,7 @@ object HoyDirecto {
      */
     fun alCambiarLaCarteraNativa() {
         try {
-            if (!ABRIR_DIRECTO || !REPINTAR_NATIVO) return
+            if ((!ABRIR_DIRECTO || !REPINTAR_NATIVO) && !ArranqueNativo.sinJs()) return
             if (!HoySheet.yaEstaAbierta()) return
             if (EspejoHoy.compuertaCerrada() != null) return
             hiloRepintado.execute {
