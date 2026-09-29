@@ -72,6 +72,9 @@ import com.getcapacitor.annotation.CapacitorPlugin
  *   "cambioFiltro" {zona?, estado?, tipo?, busqueda?} — el gestor tocó
  *     un filtro o escribió en la búsqueda; JS re-filtra con la misma
  *     lógica de renderDash()/cli2*() y responde con actualizarCartera().
+ *     v418: lleva además `n` (CarteraNavegacion), que JS devuelve en
+ *     estadoJson junto con sus filtros; con la compuerta abierta Kotlin
+ *     ya repintó el toque él mismo.
  *
  * Llamar y WhatsApp NO pasan por JS: en el HTML son enlaces <a href=
  * "tel:..."> / <a href="https://wa.me/..."> puros, sin ninguna función
@@ -103,6 +106,9 @@ class CarteraSheetPlugin : Plugin() {
             call.reject("No se pudo abrir Cartera: faltan los KPIs ya calculados.")
             return
         }
+        // v418: los filtros que dice tener JS; false solo con una lista de JS
+        // atrasada respecto a lo que Kotlin ya pintó (ver CarteraNavegacion).
+        val pintar = CarteraNavegacion.alLlegarDeJs(CarteraNavegacion.leer(call.getString("estadoJson")))
 
         // Los JSON grandes NO van en el Intent: con carteras grandes se pasa
         // el límite de ~1MB del Binder y Android mata la app (ver
@@ -121,10 +127,12 @@ class CarteraSheetPlugin : Plugin() {
         if (CarteraSheet.yaEstaAbierta()) {
             val d = CarteraSheet.datosPendientes
             Traza.anota("cartera.mostrar", "repinta act=${System.identityHashCode(act)}")
-            if (d != null) {
+            if (d != null && pintar) {
                 CarteraSheet.actualizarSiEstaAbierta(
                     d.kpisJson, d.gruposUrgenciaJson, d.gruposZonaJson, d.zonasDisponiblesJson
                 )
+                // Lo que está en pantalla ahora lo pintó JS (ver CarteraDirecto).
+                CarteraDirecto.pintoJs()
             }
             // El holder se suelta SIEMPRE: si se quedara lleno, la
             // siguiente apertura de verdad leería datos viejos y
@@ -154,6 +162,7 @@ class CarteraSheetPlugin : Plugin() {
         Traza.anota("cartera.mostrar", "lanza nueva, desde act=${System.identityHashCode(act)}")
         try {
             act.startActivity(intent)
+            CarteraDirecto.pintoJs()
             call.resolve()
         } catch (e: Throwable) {
             CarteraSheet.datosPendientes = null
@@ -175,12 +184,18 @@ class CarteraSheetPlugin : Plugin() {
             call.reject("Faltan los KPIs actualizados.")
             return
         }
-        CarteraSheet.actualizarSiEstaAbierta(
-            kpisJson,
-            call.getString("gruposUrgenciaJson") ?: "[]",
-            call.getString("gruposZonaJson") ?: "[]",
-            call.getString("zonasDisponiblesJson") ?: "[]"
-        )
+        // v418: una lista de JS atrasada respecto a lo que Kotlin ya pintó
+        // no se pinta (ver CarteraNavegacion); el espejo la compara igual.
+        if (CarteraNavegacion.alLlegarDeJs(CarteraNavegacion.leer(call.getString("estadoJson")))) {
+            CarteraSheet.actualizarSiEstaAbierta(
+                kpisJson,
+                call.getString("gruposUrgenciaJson") ?: "[]",
+                call.getString("gruposZonaJson") ?: "[]",
+                call.getString("zonasDisponiblesJson") ?: "[]"
+            )
+            // Lo que está en pantalla ahora lo pintó JS (ver CarteraDirecto).
+            CarteraDirecto.pintoJs()
+        }
         call.resolve()
     }
 

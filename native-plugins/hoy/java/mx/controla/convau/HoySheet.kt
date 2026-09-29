@@ -215,11 +215,13 @@ class HoySheet : AppCompatActivity() {
         }
 
         adaptador = HoyAdapter(
-            onCobrar = { id -> emitir("cobrarCliente", id) },
+            // v418: el cobro y «ver los vencidos» pueden resolverse en
+            // Kotlin (con su compuerta); si no, salen a JS como siempre.
+            onCobrar = { id -> cobrar(id) },
             onFicha = { id -> emitirFicha(id) },
             onLlamar = { tel -> llamar(tel) },
             onWhatsapp = { tel -> whatsapp(tel) },
-            onVerMas = { emitirSimple("verVencidos") }
+            onVerMas = { verVencidos() }
         )
         lista = findViewById(R.id.hyLista)
 
@@ -260,7 +262,8 @@ class HoySheet : AppCompatActivity() {
 
         findViewById<MaterialButton>(R.id.hySemanaAnterior).setOnClickListener { emitirSemana(-7) }
         findViewById<MaterialButton>(R.id.hySemanaSiguiente).setOnClickListener { emitirSemana(7) }
-        findViewById<MaterialButton>(R.id.hyBtnHoy).setOnClickListener { emitirSimple("hoyVolverHoy") }
+        // v418: por HoyNavegacion, que avisa a JS con el mismo evento.
+        findViewById<MaterialButton>(R.id.hyBtnHoy).setOnClickListener { HoyNavegacion.volverHoy() }
 
         // INICIAR RUTA SE FUE. Con 53 de 57 clientes sin coordenadas, la
         // ruta solo podía ordenar cuatro casas: la función no estaba
@@ -276,9 +279,9 @@ class HoySheet : AppCompatActivity() {
                 val txt = s?.toString()?.trim().orEmpty()
                 if (txt == ultimaBusqueda) return
                 ultimaBusqueda = txt
-                val datos = JSObject()
-                datos.put("texto", txt)
-                HoySheetPlugin.emitirEvento("buscarHoy", datos)
+                // v418: Kotlin repinta con la búsqueda nueva si su compuerta
+                // deja, y el aviso 'buscarHoy' a JS sale igual (HoyNavegacion).
+                HoyNavegacion.buscar(txt)
             }
         })
 
@@ -357,15 +360,40 @@ class HoySheet : AppCompatActivity() {
     }
 
     private fun emitirFecha(evento: String, fechaKey: String) {
+        // v418: 'hoyDia' pasa por HoyNavegacion (mismo evento, más `n`).
+        if (evento == "hoyDia") {
+            HoyNavegacion.dia(fechaKey)
+            return
+        }
         val datos = JSObject()
         datos.put("fechaKey", fechaKey)
         HoySheetPlugin.emitirEvento(evento, datos)
     }
 
     private fun emitirSemana(dias: Int) {
-        val datos = JSObject()
-        datos.put("dias", dias)
-        HoySheetPlugin.emitirEvento("hoySemana", datos)
+        // v418: por HoyNavegacion (mismo evento 'hoySemana', más `n`).
+        HoyNavegacion.semana(dias)
+    }
+
+    /** v418: el cobro rápido; CobroNativo decide si lo hace Kotlin o se lo pasa a JS. */
+    private fun cobrar(clienteId: String) {
+        if (clienteId.isBlank()) return
+        CobroNativo.cobrar(clienteId) { emitir("cobrarCliente", clienteId) }
+    }
+
+    /**
+     * v418: «Ver los vencidos restantes en Cartera». Con los filtros
+     * directos, Kotlin pone el filtro de vencidos en Cartera (y se lo dice a
+     * JS) y, si su compuerta deja, la abre él mismo; el aviso a JS sale
+     * igual que siempre. Ver CarteraNavegacion.antesDeVerVencidos.
+     */
+    private fun verVencidos() {
+        try {
+            CarteraNavegacion.antesDeVerVencidos(this)
+        } catch (err: Throwable) {
+            Traza.anota("HoySheet.verVencidos", err)
+        }
+        emitirSimple("verVencidos")
     }
 
     /**
@@ -430,8 +458,9 @@ class HoySheet : AppCompatActivity() {
             instanciaAbierta = null
             // Avisa a JS que esta pantalla ya no está: sin esto, JS
             // seguiría creyendo que sigue abierta y volver a tocar
-            // "Hoy" no la reabriría.
-            HoySheetPlugin.emitirEvento("hoyCerrada", JSObject())
+            // "Hoy" no la reabriría. v418: por HoyNavegacion, que borra
+            // también la búsqueda de su copia (como hace JS al oírlo).
+            HoyNavegacion.cerrada()
         }
         super.onDestroy()
     }

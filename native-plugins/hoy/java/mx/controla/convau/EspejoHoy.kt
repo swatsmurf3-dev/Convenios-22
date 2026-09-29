@@ -90,27 +90,55 @@ object EspejoHoy {
     /**
      * Lo llaman mostrarHoy y actualizarHoy con lo mismo que reciben.
      * Nunca lanza y nunca bloquea: se encola y vuelve.
+     *
+     * v418: `estado` es el que JS mandó en estadoJson (día, franja y
+     * búsqueda). Con él, HoyContrato arma CUALQUIER estado y se compara
+     * también la franja; `comparable` (el espejoComparable de JS) solo
+     * cuenta cuando no llegó estado (interruptor de HoyNavegacion apagado).
      */
-    fun comparar(comparable: Boolean, cabeceraJson: String, seccionesJson: String, vacioJson: String, textoMas: String) {
+    fun comparar(
+        comparable: Boolean, estado: HoyContrato.Estado?, cabeceraJson: String, seccionesJson: String,
+        vacioJson: String, textoMas: String, franjaJson: String
+    ) {
         if (!ACTIVO) return
-        ultimoComparable = comparable
-        if (!comparable) {
-            // Otro día del calendario o una búsqueda activa: HoyContrato
-            // solo arma el día de hoy sin búsqueda.
+        ultimoComparable = estado != null || comparable
+        if (!ultimoComparable) {
+            // Otro día del calendario o una búsqueda activa, sin el estado
+            // de JS: sin él, HoyContrato solo arma el día de hoy sin búsqueda.
             sinComparar++
             return
         }
         try {
             val gen = generacion.incrementAndGet()
-            hilo.execute { intentar(gen, cabeceraJson, seccionesJson, vacioJson, textoMas, false) }
+            hilo.execute { intentar(gen, estado, cabeceraJson, seccionesJson, vacioJson, textoMas, franjaJson, false) }
         } catch (err: Throwable) {
             Traza.anota("EspejoHoy.comparar", err)
         }
     }
 
+    /**
+     * v418 · JS ya procesó el último toque de Kotlin y quedó en OTRO estado
+     * (HoyNavegacion): la regla portada no es la de JS. Cuenta como una
+     * diferencia confirmada, así que la compuerta se cierra en esta sesión.
+     */
+    fun desfaseDeEstado(detalle: String) {
+        if (!ACTIVO) return
+        try {
+            hilo.execute {
+                ultimoIdentico = false
+                difieren++
+                ultimaDiferencia = "estado de Hoy: $detalle"
+                ultimaDiferenciaMs = System.currentTimeMillis()
+                Traza.anota("EspejoHoy", ultimaDiferencia)
+            }
+        } catch (err: Throwable) {
+            Traza.anota("EspejoHoy.desfase", err)
+        }
+    }
+
     private fun intentar(
-        gen: Long, cabeceraJson: String, seccionesJson: String, vacioJson: String, textoMas: String,
-        esConfirmacion: Boolean
+        gen: Long, estado: HoyContrato.Estado?, cabeceraJson: String, seccionesJson: String, vacioJson: String,
+        textoMas: String, franjaJson: String, esConfirmacion: Boolean
     ) {
         try {
             // Llegó un contrato más nuevo: éste ya no dice nada.
@@ -121,7 +149,15 @@ object EspejoHoy {
                 return
             }
             val t0 = System.nanoTime()
-            val nativo = HoyContrato.armar(clientes, System.currentTimeMillis())
+            var lanza: String? = null
+            val nativo: Map<String, Any?> = try {
+                if (estado != null) HoyContrato.armarEn(clientes, System.currentTimeMillis(), estado)
+                else HoyContrato.armar(clientes, System.currentTimeMillis())
+            } catch (e: HoyContrato.JsLanza) {
+                // JS armó su contrato y Kotlin dice que JS lanzaría: diferencia.
+                lanza = e.message ?: "JsLanza"
+                emptyMap()
+            }
             msArmado = (System.nanoTime() - t0) / 1_000_000L
 
             val js = LinkedHashMap<String, Any?>()
@@ -129,8 +165,10 @@ object EspejoHoy {
             js["secciones"] = aArbol(JSONArray(seccionesJson))
             js["vacio"] = if (vacioJson.isBlank()) null else aArbol(JSONObject(vacioJson))
             js["textoMas"] = textoMas
+            // La franja solo se compara con el estado de JS (sin él, la v417 no la armaba).
+            if (estado != null) js["franja"] = aArbol(JSONArray(franjaJson))
 
-            val dif = EspejoArbol.primeraDiferencia(js, nativo)
+            val dif = if (lanza != null) "Kotlin lanzaría ($lanza) y JS armó su contrato" else EspejoArbol.primeraDiferencia(js, nativo)
             if (dif == null) {
                 ultimoIdentico = true
                 identicas++
@@ -146,7 +184,7 @@ object EspejoHoy {
                 // Runnable explícito: schedule() también acepta Callable,
                 // y una lambda que devuelve Unit encaja en los dos.
                 hilo.schedule(Runnable {
-                    intentar(gen, cabeceraJson, seccionesJson, vacioJson, textoMas, true)
+                    intentar(gen, estado, cabeceraJson, seccionesJson, vacioJson, textoMas, franjaJson, true)
                 }, ESPERA_CONFIRMAR_S, TimeUnit.SECONDS)
                 return
             }
