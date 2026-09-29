@@ -2143,28 +2143,6 @@ jobs:
           # las herramientas que auditan pools.
           node herramientas/cifra-del-mensaje.mjs .
 
-      # PASO PROPIO, NO FUNDIDO CON LOS DE ARRIBA. Es la regla de siempre
-      # y aqui pesa doble: www/lector-sqlite.js recorre el formato binario
-      # de SQLite a mano, y un fallo ahi NO levanta ninguna excepcion. Se
-      # ve como un domicilio cortado, una tabla con la mitad de las filas
-      # o un monto distinto. Si esto se rompe, el log tiene que decir que
-      # se rompio ESTO.
-      #
-      # Las bases de prueba las genera el propio SQLite del runner, y la
-      # verdad contra la que se comparan es lo que ese mismo SQLite
-      # devuelve al leerlas. No es una prueba contra lo que creemos que
-      # dice el formato: es contra la implementacion de referencia.
-      - name: Validar el lector de SQLite y el importador del MIC
-        run: |
-          python3 herramientas/pruebas-mic/generar.py /tmp/pruebas-mic
-          node herramientas/lector-sqlite.mjs /tmp/pruebas-mic
-          node herramientas/importar-mic.mjs /tmp/pruebas-mic
-          # Y el camino entero con import-clientes.js cargado de verdad:
-          # llega el archivo, se olfatea, se cruza, se aplica y se deshace.
-          # Es lo unico que caza una funcion declarada y nunca conectada,
-          # o una escritura que sale del sitio que le toca.
-          node herramientas/humo-importador-mic.mjs /tmp/pruebas-mic
-
       # Paso propio, no fundido con el anterior: agrupar zonas reescribe
       # el campo `zona` de decenas de clientes de una vez. Si algo se
       # rompe ahi, el log tiene que decir ESO y no "fallo el importador".

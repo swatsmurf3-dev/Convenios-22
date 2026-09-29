@@ -35,7 +35,7 @@
 //   · No toca a los clientes con la zona vacía.
 //
 // ES module puro, sin DOM y sin window: se prueba entero en node.
-// El puente con Firebase vive en import-clientes.js.
+// El puente con Firebase vive en zonas-grupos.js.
 // ═══════════════════════════════════════════════════════════════
 
 // ── Los dos únicos parámetros, y por qué no son ajustables ──────

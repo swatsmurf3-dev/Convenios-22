@@ -181,8 +181,7 @@ class CarteraSheet : AppCompatActivity() {
             CarteraSheetPlugin.notificar("nuevoCliente", JSObject())
         }
 
-        // Acciones del desbordamiento. Kotlin no sabe qué es importar ni
-        // qué es un reporte: manda la clave y JS abre lo que ya existía.
+        // Acciones del desbordamiento.
         findViewById<MaterialToolbar>(R.id.crToolbar)
             .setOnMenuItemClickListener { item ->
                 if (item.itemId == R.id.crAccNuevo) {
@@ -196,18 +195,7 @@ class CarteraSheet : AppCompatActivity() {
                     abrirResumen()
                     return@setOnMenuItemClickListener true
                 }
-                val clave = when (item.itemId) {
-                    R.id.crAccImportar -> "importar"
-                    else -> ""
-                }
-                if (clave.isBlank()) {
-                    false
-                } else {
-                    val datos = JSObject()
-                    datos.put("clave", clave)
-                    CarteraSheetPlugin.notificar("accionCartera", datos)
-                    true
-                }
+                false
             }
 
         ShellNav.instalar(this, ShellNav.TAB_CARTERA, true)

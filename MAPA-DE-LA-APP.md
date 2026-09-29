@@ -2,7 +2,7 @@
 
 > Para ubicarse rápido en el código. Complementa a `CLAUDE.md` (las
 > reglas); esto dice **dónde está cada cosa y cómo se conecta**.
-> Levantado sobre la v414. Los números de línea son aproximados: busca
+> Levantado sobre la v414 y actualizado en la v415. Los números de línea son aproximados: busca
 > por el nombre de la función.
 
 ---
@@ -52,7 +52,7 @@ nativa** (`_cerrarTodoLoNativo`): el proceso Android sigue vivo.
 | `plantillasMensajes` (+ `/personalizadas`) | Plantillas de WhatsApp | Ajustes, modal de WhatsApp |
 | `compromisos/{key}` | Promesas de pago y notas con fecha; `avisadoWa` lo escribe el servidor | `compromisos.js`, campana, Netlify |
 | `fotosClientes/{id}` · `fotosMini/{id}` | Fotos aparte para no bajarlas con la cartera | `fotos-cliente.js` |
-| `importRecibo` | Recibo para deshacer una importación | `import-clientes.js` |
+| `importRecibo` | Recibo de la última importación (el importador se retiró en v415) | Nadie |
 | `rutas/{fecha}` | Rutas de días pasados (la pantalla de ruta se retiró en v187) | Solo lectura: Ajustes → Historial de rutas (ver §11) |
 
 Reglas: `REGLAS-FIREBASE.txt` (todo exige `auth != null`).
@@ -72,33 +72,32 @@ calculan `estadoCliente()` y `pagoIdx()` (~3566). Ver `CLAUDE.md` §10.
 
 ## 4. `www/index.html` por secciones
 
-Unas 13 000 líneas en un solo `<script type="module">` (2510–12850) más
-CSS (615–1454). Busca estos rótulos (`// ── NOMBRE ──`):
+Unas 12 000 líneas en un solo `<script type="module">` (2511–12273) más
+CSS (616–1455). Busca estos rótulos (`// ── NOMBRE ──`):
 
 | Rótulo | Línea | Funciones clave |
 |---|---|---|
-| SELECCIÓN DE GESTOR · MARCA | 2526 | `GESTORES`, `_fijarGestor`, `cambiarDeGestor`, `_cerrarTodoLoNativo` |
-| INTRO DE ARRANQUE | 2805 | `_cerrarIntro`, `_esperarRevelado` |
-| HELPERS · CALIDAD DE PAGO | 3542 | `fmt`, `estadoCliente`, `pagoIdx`, `getList`, `getHist`, `calidadPago` |
-| CACHÉ LOCAL DE LA CARTERA | 3650 | `_guardarCacheCartera`, `_leerCacheCartera` |
-| AUTH STATE · LOGIN | 3729 | `onAuthStateChanged`, `doLogin`, `doLogout`, `_abrirLoginNativoAlArrancar` |
-| VISTA HOY | 4298 | `renderHoy` 🔒, `cobroRapido`, `_agruparZona` |
-| DASHBOARD · CLIENTES | 4672 · 5034 | `renderDash`, `renderClientes` 🔒, `cli2*` |
-| MAPAS | 4787 | Leaflet: `abrirSelectorMapa`, `obtenerUbicacionActualDirecta` |
-| Puentes a Firebase para módulos | 5583 | `_gemFirebasePush/Update`, `_gemRuta*` 🔒, `_fotoSet/_fotoGet/_fotoFicha` |
-| GUARDAR · ELIMINAR · MODAL | 5948 | `guardarCliente` 🔒, `limpiarForm` 🔒, `actualizarCamposPago` 🔒, `openModal` (ficha) |
-| Piloto nativo (ficha, nuevo, editar) | 6145 · 7182 | `_prepararListenersHojaNativa`, `abrirNuevoCliente`, `_fechaDeCalendario` |
-| CALENDARIO · WHATSAPP MODAL | 6798 · 6988 | `renderCalendar`, `openWaModal` |
-| Puente a los módulos IA | 7054 | expone a `window` lo que los `.js` de IA necesitan |
-| AVISO · `alert` reemplazado | 7636 | `_aviso`, `window.alert`, `_confirmar`, telón (`subirTelon`) |
-| HOY NATIVA (contrato) | ~7800 | `_hoyContratoNativo`, `_hoyZonasAJson`, `_hoyBoletoAJson`, `_abrirHoyNativaSiCorresponde` |
-| AGENDA (fusionada en Hoy) | ~8363 | `_agendaContratoNativo` |
-| MENSAJE NATIVA | ~8578 | `_msgCampos` (esquema), `_msgValidar`, `_msgGenerar`, `_msgAbrirNativa` |
-| AJUSTES NATIVA | ~9837 | `_ajElementos`, `_ajCampos*` (un esquema por panel), `_ajAccion` |
-| Espejos Firebase JS↔nativo | 9926 | `_fbHuellaCliente` (FNV-1a, igual que Kotlin), `_fbCompararCalculo` |
-| IMPORTAR CLIENTES / MIC | 11743 | `_ajImpArchivoLeido`, `_ajMicAplicar`, `_ajImpDeshacerUltima` |
-| CARTERA NATIVA | 12109 | `_clienteCarteraAJson`, `_grupoZonaAJson`, `_abrirCarteraNativaSiCorresponde` |
-| RUTA (mapa/lista) · SW · INIT | 12564–12850 | registro del service worker |
+| SELECCIÓN DE GESTOR · MARCA | 2528 | `GESTORES`, `_fijarGestor`, `cambiarDeGestor`, `_cerrarTodoLoNativo` |
+| INTRO DE ARRANQUE | 2812 | `_cerrarIntro`, `_esperarRevelado` |
+| HELPERS · CALIDAD DE PAGO | 3549 | `fmt`, `estadoCliente`, `pagoIdx`, `getList`, `getHist`, `calidadPago` |
+| CACHÉ LOCAL DE LA CARTERA | 3657 | `_guardarCacheCartera`, `_leerCacheCartera` |
+| AUTH STATE · LOGIN | 3736 | `onAuthStateChanged`, `doLogin`, `doLogout`, `_abrirLoginNativoAlArrancar` |
+| VISTA HOY | 4305 | `renderHoy` 🔒, `cobroRapido`, `_agruparZona` |
+| DASHBOARD · CLIENTES | 4679 · 5041 | `renderDash`, `renderClientes` 🔒, `cli2*` |
+| MAPAS | 4794 | Leaflet: `abrirSelectorMapa`, `obtenerUbicacionActualDirecta` |
+| Puentes a Firebase para módulos | 5590 | `_gemFirebasePush/Update`, `_gemRuta*` 🔒, `_fotoSet/_fotoGet/_fotoFicha` |
+| GUARDAR · ELIMINAR · MODAL | 5955 | `guardarCliente` 🔒, `limpiarForm` 🔒, `actualizarCamposPago` 🔒, `openModal` (ficha) |
+| Piloto nativo (ficha, nuevo, editar) | 6152 · 7179 | `_prepararListenersHojaNativa`, `abrirNuevoCliente`, `_fechaDeCalendario` |
+| CALENDARIO · WHATSAPP MODAL | 6805 · 6995 | `renderCalendar`, `openWaModal` |
+| Puente a los módulos IA | 7061 | expone a `window` lo que los `.js` de IA necesitan |
+| AVISO · `alert` reemplazado | 7633 | `_aviso`, `window.alert`, `_confirmar`, telón (`subirTelon`) |
+| HOY NATIVA (contrato) | ~7805 | `_hoyContratoNativo`, `_hoyZonasAJson`, `_hoyBoletoAJson`, `_abrirHoyNativaSiCorresponde` |
+| AGENDA (fusionada en Hoy) | ~8360 | `_agendaContratoNativo` |
+| MENSAJE NATIVA | ~8575 | `_msgCampos` (esquema), `_msgValidar`, `_msgGenerar`, `_msgAbrirNativa` |
+| AJUSTES NATIVA | ~9834 | `_ajElementos`, `_ajCampos*` (un esquema por panel), `_ajAccion` |
+| Espejos Firebase JS↔nativo | 9947 | `_fbHuellaCliente` (FNV-1a, igual que Kotlin), `_fbCompararCalculo` |
+| CARTERA NATIVA | 11537 | `_clienteCarteraAJson`, `_grupoZonaAJson`, `_abrirCarteraNativaSiCorresponde` |
+| RUTA (mapa/lista) · SW · INIT | 11966–12273 | registro del service worker |
 
 🔒 = función protegida (`CLAUDE.md` §2).
 
@@ -120,9 +119,7 @@ los puentes `window._gem*`. No pueden importar de `index.html`.
 | `centro-envio.js` | Envío en serie a la cartera del día (avance en localStorage) |
 | `compromisos.js` | Promesas y notas con fecha; llama a `aviso-ahora` al guardar algo de hoy |
 | `fotos-cliente.js` | Fotos de persona/domicilio (30–90 KB) |
-| `import-clientes.js` | Excel semanal → clientes `ruta`, con **modo prueba** en localStorage |
-| `import-mic.js` · `lector-sqlite.js` | Respaldo del handheld (SQLite en base64) → 8 campos. Lector SQLite propio, sin WASM. Nunca lee `RefPersoCobza` |
-| `agrupar-zonas.js` | Agrupa colonias en zonas de trabajo con coordenadas medidas |
+| `agrupar-zonas.js` · `zonas-grupos.js` | Agrupa colonias en zonas de trabajo con coordenadas medidas (cálculo puro) · su puente con Firebase y el panel de Ajustes → Zonas |
 | `eval-motor.mjs` · `auditoria-legal.mjs` | Bancos de prueba en node (no se cargan en la app) |
 | `sw.js` | Service worker; `CACHE = 'convau-vNNN'` |
 | `native.css` | Ajustes del APK (notch, splash) |
@@ -173,7 +170,7 @@ viejo del login, solo referencia).
 | `hoy/` | `HoySheetPlugin` (+ `HoySheet`, `HoyAdapter`, panal) | `mostrarHoy`, `actualizarHoy`, `marcarSinConexion`, `cerrarHoy` | `hoyDia`, `hoySemana`, `hoyVerMes`, `hoyPideDatos`, `verFichaCliente`, `cobrarCliente`, `verVencidos`, `hoyCerrada`… |
 | `cartera/` | `CarteraSheetPlugin` (+ `MapaZonasView` Voronoi) | `mostrarCartera`, `actualizarCartera`, `cerrarCartera` | `carteraPideDatos`, `verFichaCliente`… |
 | `mensaje/` | `MensajeSheetPlugin` (+ `MensajeCampos` por esquema) | `mostrarMensaje`, `actualizarMensaje`, `cerrarMensaje` | `msgGenerar`, `msgEnviar`, `msgGuardar`, `msgCombo`, `msgFoto`, `msgCerrada` |
-| `ajustes/` | `AjustesSheetPlugin` (+ `AjustesCampos` por esquema) | `mostrarAjustes`, `mostrarPanel`, `actualizarPanel`, `avisar` | `ajFila`, `ajAccion`, `ajVolver`, `ajCerrada`, `ajPanelCerrado`, `impArchivoLeido` |
+| `ajustes/` | `AjustesSheetPlugin` (+ `AjustesCampos` por esquema) | `mostrarAjustes`, `mostrarPanel`, `actualizarPanel`, `avisar` | `ajFila`, `ajAccion`, `ajVolver`, `ajCerrada`, `ajPanelCerrado` |
 | `nativesheet/` | `NativeSheet` (ficha, nuevo, editar, cámara) | `mostrarCliente`, `mostrarNuevoCliente`, `mostrarEditarCliente`, `mostrarDuplicados` | `accionCliente`, `guardarEdicionCliente`, `continuarNuevoCliente`… |
 | `login/` | `LoginSheetPlugin`, `IntroPlugin`, `CrashReporter` | `mostrarLogin`, `cerrarLogin`, `mostrarIntro` | `loginExitoso`, `loginCancelado`, `introTerminada` |
 | `campana/` · `panel/` | `Campana` (+ hojas en **Compose**) | `setPendientes`, `abrirPanel`, `abrirPendientesCliente` | `campanaTocada`, `panelAccion` (los escucha `compromisos.js`) |
@@ -224,9 +221,14 @@ viejo del login, solo referencia).
 ## 10. Herramientas (`herramientas/`)
 
 Se corren desde la raíz del repo. La mayoría: `node herramientas/X.mjs .`
-o `python3 herramientas/X.py`. Algunas toman otro argumento; mira cómo las
-llama `build-apk.yml`. Las de MIC necesitan antes
-`python3 herramientas/pruebas-mic/generar.py /tmp/pruebas-mic`.
+o `python3 herramientas/X.py`. Algunas van sin argumento; mira cómo las
+llama `build-apk.yml`.
+
+**`compilar-local.py`** corre aquí los pasos de `build-apk.yml` (pruebas
+JUnit, validaciones, compilación y verificación del APK) sin subir nada.
+Necesita Java 17 y el SDK de Android (ver su cabecera); en esta sesión
+están en `/usr/lib/jvm/java-17-openjdk-amd64` y `/opt/android-sdk`. Tarda
+unos 4 minutos con la caché de Gradle llena.
 
 - **En el CI** (si fallan, no hay APK): las de Kotlin/XML
   (`balance-kotlin`, `override-en-clase`, `miembros-fuera`, `referencias-xml`,
@@ -234,17 +236,17 @@ llama `build-apk.yml`. Las de MIC necesitan antes
   `marco-que-crece`, `cierre-diferido`), `gestores-de-acuerdo`,
   `sondeo-de-gestor`, `oyentes-de-hoja`, las del generador (`ejemplos-vs-ley`,
   `barrido-de-chips`, `coherencia-chips`, `presupuesto-del-mensaje`, `dialogo`,
-  `identidad-varia`, `memoria-entre-clientes`, `cifra-del-mensaje`), MIC
-  (`lector-sqlite`, `importar-mic`, `humo-importador-mic`), `espejo-agrupar-zonas`,
+  `identidad-varia`, `memoria-entre-clientes`, `cifra-del-mensaje`), `espejo-agrupar-zonas`,
   `claves-de-campo`, `espejo-tono-cortes`, y las pruebas JUnit.
 - **Fuera del CI**: los espejos (`espejo-hoy`, `espejo-cartera`,
   `espejo-voronoi`, `espejo-cierre-diferido`), `ficha-fechas`,
   `viaje-navegacion`, `reloj-armar-prompt`, `hoja-mensaje-bandera`,
   `importar-www`, `pasos-del-ci` y las de calidad del texto.
 
-**Estado en la v414** (corrida completa): todo en verde salvo tres fallos
-conocidos. `matriz-prompts` (61, en negociación) y `variedad-real` (3) siguen
-como en la v406; `frases-dictadas` da **9** (en la v406 eran 5).
+**Estado en la v415** (corrida completa): todo en verde salvo tres fallos
+conocidos. `matriz-prompts` (50–61 según el sorteo, siempre en negociación) y
+`variedad-real` (3) siguen como en la v406; `frases-dictadas` da **9** (en
+la v406 eran 5).
 
 ---
 
@@ -252,7 +254,8 @@ como en la v406; `frases-dictadas` da **9** (en la v406 eran 5).
 
 - `NativeScreenGate.kt`, `LoginFragment.kt`: primer diseño del login; el CI no los compila.
 - `RutaSheetPlugin` y `AgendaSheetPlugin`: JS todavía los busca (`_rutaEsNativa`, `_agendaEsNativa`), pero ya no existen en `native-plugins/`, así que esas ramas dan `false` y no corren en el APK. Agenda se fusionó en Hoy. Muchos comentarios de Kotlin citan `RutaSheetPlugin` como modelo del patrón.
-- **Ruta de cobro**: el código (`iniciarRutaNativa`, `_construirRuta`, `_gemRutaSet`, `marcarVisitado`) sigue en `index.html`, pero nada lo alcanza. El botón `btn-iniciar-ruta` ya no existe en el HTML y Hoy dejó de escuchar `iniciarRuta` (v178/v187). La cabecera de `HoySheetPlugin.kt` todavía documenta ese evento. Del nodo `rutas/` solo se usa la lectura del historial.
+- **Ruta de cobro e historial de rutas**: el código (`iniciarRutaNativa`, `_construirRuta`, `_gemRutaSet`, `marcarVisitado`, `_ajCamposRutas`, `hrAbrir`…) sigue en `index.html`, pero nada lo alcanza. El botón `btn-iniciar-ruta` ya no existe en el HTML, Hoy dejó de escuchar `iniciarRuta` (v178/v187) y el historial ya no tiene fila en Ajustes ni opción en Hoy. La cabecera de `HoySheetPlugin.kt` todavía documenta `iniciarRuta`. Se retira en la v416.
+- `gestorActivo` en `_fbBitacoraLeer` (~10171) nunca está definido (el gestor vive en `GESTOR_ACTIVO`), así que la bitácora del espejo se guarda siempre bajo `sin-gestor`.
 - `SMS_PROXY_URL` en `centro-envio.js`: inactivo.
 - `aviso-diario.mjs`: reemplazado por `aviso-pendientes.mjs`.
 - `README.md` menciona `jade-toffee-d2238c.netlify.app` y el nombre Conv·AU: son de antes.

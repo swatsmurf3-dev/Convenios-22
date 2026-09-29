@@ -82,9 +82,10 @@ window.cambiarDeGestor = function(){
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<!-- SheetJS desde el propio APK, no desde un CDN: sin esto, abrir el
-     importador sin señal dejaba XLSX sin definir y el panel decía "la app
-     no contestó". El onerror cae al CDN por si el build no pudo bajarlo. -->
+<!-- SheetJS desde el propio APK, no desde un CDN: sin señal, XLSX quedaba
+     sin definir. Hoy solo lo usa el Centro de envío para exportar los
+     enlaces de WhatsApp (el importador de Excel se retiró en la v415).
+     El onerror cae al CDN por si el build no pudo bajarlo. -->
 <script src="vendor/xlsx.full.min.js"
         onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';document.head.appendChild(s);"></script>
 
@@ -2555,6 +2556,12 @@ const firebaseConfig = {
 // número del boleto, que es distinto para cada gestor y que este
 // sistema ya calculaba sin usarlo para esto.
 const MARCA = 'Convenios';
+// TAMBIÉN EN window, y no por comodidad. Un `const` de este módulo NO es
+// global: el primer <script> clásico (notificaciones y compartir, ~línea
+// 450) lo nombraba a secas y lanzaba ReferenceError. El `try` se lo
+// tragaba, así que los avisos locales de la mañana (9001) y de la noche
+// (9002) no se programaban nunca, sin un solo error visible (v415).
+window.MARCA = MARCA;
 
 const GESTORES = [
   {
@@ -7063,27 +7070,17 @@ window.getList = getList;
 // EL CATÁLOGO DE ZONAS, PARA LOS MÓDULOS. Va como función y no como
 // copia: `ZONAS` se reasigna entera cada vez que Firebase avisa, y una
 // copia tomada al cargar el módulo se quedaría congelada en la primera
-// lectura — el importador vería el catálogo vacío y daría de alta zonas
-// que ya existen.
+// lectura, y un módulo vería el catálogo vacío.
 window.getZonas = () => ZONAS.slice();
 window.refreshZonaSelects = refreshZonaSelects;
 window.db = db;
 window.ref = ref;
 window.push = push;
-// CREF (ref(db,'clientes')) — puente para import-clientes.js, que necesita
-// escribir clientes nuevos con el mismo push(CREF,{…}) que guardarCliente()
-// usa, sin duplicar la referencia por su cuenta.
-window.CREF = CREF;
-window.nombreSimilar = nombreSimilar;
-// remove — puente para "Deshacer última importación": borra por clave real
-// de Firebase (el mismo mecanismo que eliminarCliente() ya usa), nunca por
-// coincidencia de campos.
+// remove/get/update — puentes para los módulos que escriben por su
+// cuenta: compromisos.js (borrar un compromiso), zonas-grupos.js (el
+// catálogo de zonas y el lote de reagrupar) e ia-mensajes.js (las cifras
+// del PAX en el cliente). Siempre por clave real de Firebase.
 window.remove = remove;
-// get/update — puente para el recibo de importación, que vive en Firebase
-// (nodo importRecibo) y no en localStorage: así "Deshacer última
-// importación" funciona desde CUALQUIER teléfono con esa cuenta. Con el
-// recibo en localStorage no se podía deshacer desde otro dispositivo lo que
-// se había aplicado desde uno distinto (pasó de verdad el 10-ago-2026).
 window.get = get;
 window.update = update;
 // Solo se expone la referencia (no se modifica la función): el panel de
@@ -9883,13 +9880,6 @@ function _ajSubZonas(){
   return ZONAS.length + ' zona' + (ZONAS.length!==1?'s':'') + ' activa' + (ZONAS.length!==1?'s':'');
 }
 
-function _ajSubImportar(){
-  const st = window._impEstadoPanel ? window._impEstadoPanel() : null;
-  if(!st) return 'Cargar un listado de Excel';
-  if(st.pruebaConteo>0) return st.pruebaConteo + ' cliente(s) en modo prueba';
-  return 'Cargar un listado de Excel';
-}
-
 function _ajSubVersion(){
   const el = document.getElementById('ar-version-sub');
   const t = el ? (el.textContent||'').trim() : '';
@@ -10200,15 +10190,14 @@ function _fbBitacoraLeer(){
  *
  * SUSTITUYEN AL CONTADOR DE DÍAS, y no por prisa: medían lo que no era.
  * Seis días con la app en reposo no prueban nada — el espejo solo puede
- * romperse cuando algo ESCRIBE. Una tarde importando, cobrando y
- * editando prueba más que una semana esperando.
+ * romperse cuando algo ESCRIBE. Una tarde cobrando y editando prueba
+ * más que una semana esperando.
  *
  * La clave de cada una es el evento que la marca; se anota desde el
  * mismo sitio donde ya se registra la operación, para que no dependa de
  * acordarse de hacerlo.
  */
 const _FB_OPERACIONES = {
-  importar: 'Importar clientes desde Excel',
   cobrar:   'Registrar un cobro',
   editar:   'Crear o editar un cliente',
   sinRed:   'Abrir la app sin señal',
@@ -10282,7 +10271,7 @@ function _fbBitacoraTexto(){
     t += '\n  Falta probar: ' + faltan.map(k=>_FB_OPERACIONES[k]).join(' · ') +
          '\n  → Haz esa operación y vuelve a abrir esta pantalla.';
   } else {
-    t += '\n  ✓ El espejo aguantó las cuatro operaciones que pueden desincronizarlo.';
+    t += '\n  ✓ El espejo aguantó todas las operaciones que pueden desincronizarlo.';
   }
   return t;
 }
@@ -10561,7 +10550,7 @@ window._ajRefrescarPanelZonas = function(){
 const _AJ_TITULOS = {
   zonas:'Gestionar zonas', plantillas:'Plantillas de WhatsApp',
   firma:'Firma y contacto', avisos:'Avisos', permisos:'Permisos',
-  cuenta:'Mi cuenta', rutas:'Historial de rutas', importar:'Importar clientes (Excel)',
+  cuenta:'Mi cuenta', rutas:'Historial de rutas',
   envio:'Centro de envío'
 };
 
@@ -10887,315 +10876,6 @@ function _ajCamposRutas(){
   ];
 }
 
-/**
- * Importar clientes vía Excel. Dos niveles como el historial de rutas:
- * el panel principal (elegir archivo, modo prueba, resultado resumido) y,
- * si se toca uno de los tres grupos, el detalle de esos clientes uno por
- * uno — _ajImpGrupo guarda cuál está abierto.
- *
- * MODO PRUEBA POR DEFAULT: el interruptor nace encendido cada vez que se
- * abre el panel (no se recuerda apagado entre sesiones) — a propósito,
- * para que jamás sea posible escribir a Firebase por descuido con el
- * interruptor en el estado en que se quedó la última vez.
- */
-let _ajImpGrupo = ''; // '', 'nuevos', 'yaExisten', 'revisar', 'pruebaGuardada', 'recibo'
-
-/** El recibo guarda new Date().toISOString() (fecha completa), a diferencia
- *  de las claves YYYYMMDD del historial de rutas — formato distinto,
- *  función distinta, no reutiliza _ajFechaLegible(). */
-function _ajImpFechaLegibleRecibo(iso){
-  if(!iso) return '';
-  const d = new Date(iso);
-  if(isNaN(d.getTime())) return iso;
-  const dd = String(d.getDate()).padStart(2,'0');
-  const mm = String(d.getMonth()+1).padStart(2,'0');
-  const hh = String(d.getHours()).padStart(2,'0');
-  const mi = String(d.getMinutes()).padStart(2,'0');
-  return `${dd}/${mm} ${hh}:${mi}`;
-}
-
-function _ajImpFilaDeCliente(c, extra){
-  const partes = [c.diaPago||'sin día'];
-  // El teléfono se lee de dos formas según de dónde venga la fila: del
-  // resultado recién leído (arreglo telefonos) o de un cliente ya armado
-  // (campo telefono, con el relleno falso cuando no traía).
-  const tel = (c.telefonos && c.telefonos[0])
-    || (c.telefono && c.telefono!=='0000000000' ? c.telefono : '');
-  if(tel) partes.push(tel);
-  if(c.domicilio) partes.push(c.domicilio);
-  // traiaPlan viene del resultado de clasificación recién leído; notas viene
-  // de un cliente YA ARMADO (guardado en prueba o real) — formas distintas
-  // del mismo dato, según de dónde se esté pintando esta fila.
-  if(c.traiaPlan) partes.push('traía plan');
-  else if(c.notas) partes.push(String(c.notas).replace(/\n/g,' · '));
-  if(extra) partes.push(extra);
-  return {clave:c.numCliente, tocable:false, titulo:c.nombre, sub:partes.join(' · ')};
-}
-
-function _ajCamposImportar(v){
-  const st = window._impEstadoPanel ? window._impEstadoPanel() : {archivoNombre:'', modoPrueba:true, resultado:null, pruebaConteo:0};
-
-  // ── Nivel 2: detalle de un grupo ──
-  if(_ajImpGrupo && (st.resultado || _ajImpGrupo==='pruebaGuardada' || _ajImpGrupo==='recibo')){
-    const grupos = {
-      nuevos:    {titulo:'Nuevos por importar',      lista:(st.resultado&&st.resultado.nuevos)||[],    vacio:'No hay clientes nuevos.'},
-      yaExisten: {titulo:'Ya existen en tu cartera',  lista:(st.resultado&&st.resultado.yaExisten)||[], vacio:'Ninguno coincide con tu cartera actual.'},
-      revisar:   {titulo:'Nombre parecido — revisar', lista:(st.resultado&&st.resultado.revisar)||[],   vacio:'Ninguno quedó ambiguo.'},
-      pruebaGuardada: {titulo:'Guardados en modo prueba', lista:st.pruebaLista||[], vacio:'Aún no hay nada guardado en modo prueba.'},
-      recibo: {titulo:'Última importación aplicada', lista:st.reciboClientes||[], vacio:'No hay ninguna importación reciente.'},
-      micActualizar: {titulo:'Cifras que cambian', lista:(_ajMic()&&_ajMic().actualizar)||[], vacio:'Ninguna cifra cambia.'},
-      micRevisar:    {titulo:'Del banco — revisar a mano', lista:(_ajMic()&&_ajMic().revisar)||[], vacio:'Nada que revisar.'},
-    };
-    const g = grupos[_ajImpGrupo];
-    const filas = (g.lista||[]).map(c=>{
-      if(_ajImpGrupo==='yaExisten') return _ajImpFilaDeCliente(c, 'ya registrado como "'+c.existenteNombre+'"');
-      if(_ajImpGrupo==='revisar')   return _ajImpFilaDeCliente(c, 'parecido a "'+c.parecidoA+'" (#'+c.parecidoNum+')');
-      if(_ajImpGrupo==='recibo')    return {clave:c.clave, tocable:false, titulo:c.nombre, sub:'#'+c.numCliente};
-      if(_ajImpGrupo==='micActualizar'){
-        // EL ANTES Y EL DESPUÉS, no solo el después. Un número solo no
-        // deja ver si el cambio tiene sentido; con el anterior al lado,
-        // un salto raro se nota de un vistazo.
-        const a = c.antes||{}, d = c.datos||{};
-        const par = (et,k,pre) => (d[k]==null?null:et+': '+(a[k]==null?'—':(pre||'')+a[k])+' → '+(pre||'')+d[k]);
-        const sub = [par('Requerido','pagoRequerido','$'), par('Sugerido','pagoSugerido','$'),
-                     par('Días','diasAtraso'), par('Últ. abono','fechaUltAbono')]
-                    .filter(Boolean).join(' · ');
-        return {clave:c.clave, tocable:false, titulo:c.nombre,
-                sub:(sub||'sin cambios')+(c.criterio==='folio'?' · empató por folio':'')};
-      }
-      if(_ajImpGrupo==='micRevisar'){
-        return {clave:c.numCliente, tocable:false, titulo:c.nombre,
-                sub:(c.motivo||'')+(c.pagoRequerido!=null?' · requerido $'+c.pagoRequerido:'')};
-      }
-      return _ajImpFilaDeCliente(c);
-    });
-    return [
-      {tipo:'filas', clave:'impDetalle', etiqueta:g.titulo, vacio:g.vacio, filas}
-    ];
-  }
-
-  // ── El respaldo del MIC manda sobre el panel mientras esté cargado ──
-  // Es un modo, no una pantalla: cuando hay un archivo del banco leído,
-  // el panel enseña ESO y nada más. Se sale con Cancelar.
-  const mic = window._micEstado ? window._micEstado() : null;
-  if(mic && mic.empate){
-    return _ajCamposMIC(mic);
-  }
-
-  // ── Nivel 1: panel principal ──
-  const campos = [
-    {tipo:'nota', texto:'Lee el listado semanal (Cliente Único, Nombre, Día de pago, Planes) y arma clientes de ruta listos para tu cartera. Los que traían "Activo" quedan igual como ruta, pero con su saldo anotado en Notas para que decidas si los pasas a convenio.'},
-    {tipo:'switch', clave:'impModoPrueba', etiqueta:'Modo prueba', activo:true,
-     valor: st.modoPrueba,
-     ayuda:'Encendido: nada toca tu cartera real, todo queda en este teléfono para revisar. Apagado: "Importar" escribe directo a Firebase.'},
-  ];
-
-  if(st.pruebaConteo>0){
-    campos.push({tipo:'dato', etiqueta:'Guardado en modo prueba', valor: st.pruebaConteo+' cliente(s)'});
-    campos.push({tipo:'boton', clave:'impVerPrueba', texto:'Ver los '+st.pruebaConteo+' guardados', estilo:'secundario'});
-  }
-
-  campos.push({tipo:'boton', clave:'impElegirArchivo', texto: st.archivoNombre ? ('Archivo: '+st.archivoNombre) : 'Elegir archivo Excel', estilo:'secundario'});
-
-  // QUÉ COLUMNA SE LEYÓ COMO QUÉ. La detección de encabezados tolera
-  // cambios de nombre, y eso solo es seguro si se puede ver: aquí queda
-  // a la vista antes de importar nada.
-  if(st.mapeo && st.mapeo.length){
-    campos.push({tipo:'nota', texto:'Columnas detectadas — ' +
-      st.mapeo.map(m => m.etiqueta + ' ← "' + m.columna + '"' + (m.exacta ? '' : ' (por parecido)')).join('; ')});
-  }
-  if(st.ambiguas && st.ambiguas.length){
-    campos.push({tipo:'nota', texto:'No se pudo decidir sola: ' +
-      st.ambiguas.map(a => a.etiqueta + ' podría ser "' + a.columnas.join('" o "') + '"').join('; ') +
-      '. Esos datos NO se importan; renombra la columna en el Excel y vuelve a cargarlo.'});
-  }
-
-  if(st.resultado){
-    const r = st.resultado;
-    if(st.contacto && st.contacto.total){
-      campos.push({tipo:'dato', etiqueta:'Traen teléfono', valor: st.contacto.conTel + ' de ' + st.contacto.total});
-      campos.push({tipo:'dato', etiqueta:'Traen domicilio', valor: st.contacto.conDom + ' de ' + st.contacto.total});
-    }
-    campos.push({tipo:'dato', etiqueta:'Nuevos por importar', valor:String(r.nuevos.length)});
-    campos.push({tipo:'boton', clave:'impVerNuevos', texto:'Ver '+r.nuevos.length+' nuevo(s)', estilo:'secundario'});
-    campos.push({tipo:'dato', etiqueta:'Ya existen en tu cartera', valor:String(r.yaExisten.length)});
-    campos.push({tipo:'boton', clave:'impVerYaExisten', texto:'Ver '+r.yaExisten.length+' que ya exist(en)', estilo:'secundario'});
-    campos.push({tipo:'dato', etiqueta:'Nombre parecido — revisar', valor:String(r.revisar.length)});
-    campos.push({tipo:'boton', clave:'impVerRevisar', texto:'Ver '+r.revisar.length+' para revisar', estilo:'secundario'});
-
-    if(r.nuevos.length){
-      campos.push({tipo:'boton', clave:'impImportar',
-        texto: st.modoPrueba ? ('Guardar '+r.nuevos.length+' en modo prueba') : ('Importar '+r.nuevos.length+' a mi cartera real'),
-        estilo:'primario',
-        confirmar: st.modoPrueba ? '' : ('¿Agregar '+r.nuevos.length+' cliente(s) directo a tu cartera real? Esto SÍ escribe a Firebase.')});
-    }
-  }
-
-  // ── RELLENAR DOMICILIOS DE LOS YA IMPORTADOS ──────────────────
-  const sinDom = (window.getList ? window.getList() : [])
-    .filter(c => !String(c.domicilio||'').trim()).length;
-
-  if(_impDomiciliosPrevia && _impDomiciliosPrevia.ok){
-    // Nada se ha escrito todavía: esto enseña QUÉ cambiaría y espera.
-    const pr = _impDomiciliosPrevia, rs = pr.resumen;
-    if(pr.cambios.length){
-      campos.push({tipo:'nota', texto:
-        'Listos para rellenar: '+rs.seRellenan+' domicilio(s). Se respetan los '+
-        rs.yaTenian+' que ya tenían uno escrito, y '+rs.sinDatoEnExcel+
-        ' cliente(s) no vienen en este Excel.'});
-      campos.push({tipo:'chips', clave:'impDomPrevia', etiqueta:'Se rellenarán',
-        opciones: pr.cambios.slice(0,40).map(c=>({v:c.clave, l:c.nombre}))});
-      campos.push({tipo:'boton', clave:'impDomiciliosAplicar', estilo:'primario',
-        texto:'Rellenar '+rs.seRellenan+' domicilio(s)',
-        confirmar:'¿Escribir el domicilio de '+rs.seRellenan+' cliente(s)? Solo se toca ese campo, y solo en los que lo tienen vacío.'});
-    }else{
-      campos.push({tipo:'nota', texto:
-        'No hay nada que rellenar: de los '+rs.enExcel+' domicilios del Excel, ninguno corresponde a un cliente tuyo que lo tenga vacío.'});
-    }
-    campos.push({tipo:'boton', clave:'impDomiciliosCancelar', texto:'Cancelar', estilo:'secundario'});
-  }else if(sinDom > 0){
-    campos.push({tipo:'nota', texto:
-      'Tienes '+sinDom+' cliente(s) sin domicilio. Si el Excel lo trae, se puede rellenar desde ahí — solo los que estén VACÍOS, nunca se pisa lo que escribiste tú.'});
-    campos.push({tipo:'boton', clave:'impDomiciliosElegir', estilo:'secundario',
-      texto:'Rellenar domicilios desde un Excel'});
-  }
-
-  if(st.pruebaConteo>0){
-    campos.push({tipo:'nota', texto:'Ya tienes clientes en modo prueba. Puedes exportarlos para revisar, borrarlos, o aplicarlos a tu cartera real cuando confíes en el resultado.'});
-    campos.push({tipo:'boton', clave:'impExportar', texto:'Exportar prueba a Excel', estilo:'secundario'});
-    campos.push({tipo:'boton', clave:'impAplicarReal', texto:'Aplicar '+st.pruebaConteo+' a mi cartera real', estilo:'primario',
-      confirmar:'¿Aplicar los '+st.pruebaConteo+' cliente(s) de prueba a tu cartera real? Esto SÍ escribe a Firebase.'});
-    campos.push({tipo:'boton', clave:'impBorrarPrueba', texto:'Borrar prueba', estilo:'secundario',
-      confirmar:'¿Borrar los '+st.pruebaConteo+' cliente(s) de prueba? Solo se borra lo local — tu cartera real no se toca.'});
-  }
-
-  // Deshacer última importación — SOLO existe si hay un recibo de una
-  // aplicación reciente. Desaparece solo en cuanto se deshace o se aplica
-  // una tanda nueva (el recibo se reemplaza, nunca se acumula).
-  if(st.reciboConteo>0){
-    campos.push({tipo:'nota', texto:'Última importación aplicada el '+_ajImpFechaLegibleRecibo(st.reciboFecha)+'. Si algo salió mal, puedes deshacer SOLO esos '+st.reciboConteo+' clientes — el resto de tu cartera no se toca.'});
-    campos.push({tipo:'boton', clave:'impVerRecibo', texto:'Ver los '+st.reciboConteo+' de la última importación', estilo:'secundario'});
-    campos.push({tipo:'boton', clave:'impDeshacerUltima', texto:'Deshacer última importación ('+st.reciboConteo+')', estilo:'peligro',
-      confirmar:'¿Eliminar los '+st.reciboConteo+' cliente(s) de tu última importación aplicada? Esto SÍ escribe a Firebase y no se puede deshacer. Solo se tocan esos '+st.reciboConteo+' — el resto de tu cartera queda intacta.'});
-  }
-
-  return campos;
-}
-
-/**
- * EL PANEL DEL RESPALDO DEL BANCO.
- *
- * PRIMERO EL EMPATE, ANTES QUE CUALQUIER CIFRA. Si la llave del archivo
- * no es la de la cartera, todo lo demás sobra: ninguna cifra tendría
- * dueño. Por eso el empate va arriba y dice por qué criterio entró cada
- * uno — un empate por folio no vale lo mismo que uno exacto.
- *
- * DESPUÉS LO QUE VA A PASAR, EN NÚMEROS, ANTES DE ESCRIBIR NADA. Y los
- * avisos completos: el requerido en cero, los abonos de cero, los
- * sugeridos por debajo del requerido. Nada de eso se corrige solo —
- * decidirlo es del gestor, enseñarlo es de la app.
- */
-function _ajMic(){ return window._micEstado ? window._micEstado() : null; }
-
-async function _ajMicAplicar(){
-  _ajDecir('Aplicando…','aviso');
-  const r = await window._micAplicar();
-  _ajDecir(r.mensaje, r.ok ? 'ok' : 'error');
-  _ajImpGrupo = null;
-  _ajActualizarPanel(null);
-}
-
-async function _ajMicDeshacer(){
-  _ajDecir('Deshaciendo…','aviso');
-  const r = await window._micDeshacer();
-  _ajDecir(r.mensaje, r.ok ? 'ok' : 'error');
-  _ajImpGrupo = null;
-  _ajActualizarPanel(null);
-}
-
-function _ajCamposMIC(mic){
-  const e = mic.empate, r = mic.resumen || {};
-  const campos = [
-    {tipo:'nota', texto:'Respaldo del banco: ' + mic.nombre + '. Nada se ha escrito todavía.'},
-    {tipo:'dato', etiqueta:'Clientes en el archivo', valor:String(e.total)},
-    {tipo:'dato', etiqueta:'Empatan con tu cartera', valor:
-      e.empataron + ' de ' + e.total +
-      (e.folio ? ' (' + e.folio + ' por número de folio)' : '')},
-  ];
-
-  if(e.folio){
-    campos.push({tipo:'nota', texto:
-      e.folio + ' empataron solo por la cola del número, no por el número completo. ' +
-      'Revísalos si algo se ve raro después de aplicar.'});
-  }
-
-  for(const a of (mic.avisos || [])) campos.push({tipo:'nota', texto: a});
-
-  campos.push({tipo:'dato', etiqueta:'Se actualizan', valor:String(r.seActualizan || 0)});
-  campos.push({tipo:'dato', etiqueta:'Ya estaban igual', valor:String(r.sinCambio || 0)});
-  campos.push({tipo:'dato', etiqueta:'Para revisar a mano', valor:String(r.aRevisar || 0)});
-
-  if((mic.actualizar || []).length){
-    campos.push({tipo:'boton', clave:'micVerActualizar', estilo:'secundario',
-      texto:'Ver los ' + mic.actualizar.length + ' que cambian'});
-  }
-  if((mic.revisar || []).length){
-    campos.push({tipo:'boton', clave:'micVerRevisar', estilo:'secundario',
-      texto:'Ver los ' + mic.revisar.length + ' para revisar'});
-  }
-
-  // CREAR CLIENTES VA APAGADO. Actualizar una cifra se deshace reponiendo
-  // la anterior; crear clientes se deshace borrándolos, y borrar es lo
-  // único de aquí que puede llevarse por delante trabajo hecho después.
-  campos.push({tipo:'switch', clave:'micCrearNuevos', etiqueta:'Crear también los que no tienes', activo:true,
-    valor: !!mic.crearNuevos,
-    ayuda:'Apagado: solo se actualizan las cifras de los clientes que ya están en tu cartera. Encendido: los que el banco tiene y tú no entran como clientes de ruta.'});
-  if(mic.crearNuevos){
-    campos.push({tipo:'dato', etiqueta:'Se crearían', valor:String(r.seCrean || 0)});
-    const zn = mic.zonasNuevas || [];
-    if(zn.length){
-      // A LA VISTA ANTES DE ESCRIBIR. Once nombres de colonia nuevos en
-      // el tablero de Hoy se notan, y enterarse después es justo lo que
-      // hace desconfiar de un botón.
-      campos.push({tipo:'dato', etiqueta:'Zonas que se dan de alta', valor:String(zn.length)});
-      campos.push({tipo:'chips', clave:'micZonasNuevas', etiqueta:'Zonas nuevas',
-        opciones: zn.slice(0, 50).map(z => ({v:z, l:z}))});
-    }else if(r.seCrean){
-      campos.push({tipo:'nota', texto:'Sus zonas ya están todas en tu catálogo.'});
-    }
-  }
-
-  const total = (r.seActualizan || 0) + (mic.crearNuevos ? (r.seCrean || 0) : 0);
-  if(total){
-    campos.push({tipo:'boton', clave:'micAplicar', estilo:'primario',
-      texto:'Aplicar a ' + total + ' cliente(s)',
-      confirmar:'¿Escribir las cifras del banco en ' + total + ' cliente(s)? ' +
-        'De los que ya existen solo se tocan pago requerido, pago sugerido, días de atraso, ' +
-        'último abono y la fecha del dato. Nombre, teléfono, domicilio, notas y pagos NO se tocan. ' +
-        (mic.crearNuevos && (mic.zonasNuevas || []).length
-          ? 'Se darán de alta ' + mic.zonasNuevas.length + ' zona(s) en el catálogo. ' : '') +
-        'Se puede deshacer.'});
-  }
-  campos.push({tipo:'boton', clave:'micCancelar', texto:'Cancelar', estilo:'secundario'});
-
-  if(mic.recibo){
-    const n = (mic.recibo.actualizaciones || []).length;
-    const c = (mic.recibo.creaciones || []).length;
-    const nz = (mic.recibo.zonas || []).length;
-    campos.push({tipo:'nota', texto:'Última aplicación del respaldo: ' +
-      n + ' actualizado(s)' + (c ? ', ' + c + ' creado(s)' : '') +
-      (nz ? ' y ' + nz + ' zona(s) dadas de alta' : '') +
-      (mic.recibo.aMedias ? ' — quedó a medias.' : '.')});
-    campos.push({tipo:'boton', clave:'micDeshacer', estilo:'peligro',
-      texto:'Deshacer la última aplicación',
-      confirmar:'¿Devolver las cifras de ' + n + ' cliente(s) a como estaban' +
-        (c ? ', eliminar los ' + c + ' que se crearon' : '') +
-        (nz ? ' y quitar las ' + nz + ' zona(s) que se dieron de alta' : '') +
-        '? Esto SÍ escribe a Firebase.'});
-  }
-  return campos;
-}
-
 function _ajCampos(panel, v){
   switch(panel){
     case 'zonas':      return _ajCamposZonas(v);
@@ -11205,7 +10885,6 @@ function _ajCampos(panel, v){
     case 'permisos':   return _ajCamposPermisos();
     case 'cuenta':     return _ajCamposCuenta(v);
     case 'rutas':      return _ajCamposRutas();
-    case 'importar':   return _ajCamposImportar(v);
     // El Centro de envío arma su propio esquema en centro-envio.js: es
     // el único panel cuyos campos dependen de la cartera del día y del
     // avance de envío, no de una preferencia guardada.
@@ -11214,11 +10893,8 @@ function _ajCampos(panel, v){
   }
 }
 
-const _AJ_IMP_TITULOS_GRUPO = {nuevos:'Nuevos por importar', yaExisten:'Ya existen en tu cartera', revisar:'Nombre parecido — revisar', pruebaGuardada:'Guardados en modo prueba', recibo:'Última importación aplicada'};
-
 function _ajTituloPanel(panel){
   if(panel==='rutas' && _ajHrDia) return _ajFechaLegible(_ajHrDia);
-  if(panel==='importar' && _ajImpGrupo) return _AJ_IMP_TITULOS_GRUPO[_ajImpGrupo] || 'Detalle';
   return _AJ_TITULOS[panel] || 'Ajustes';
 }
 
@@ -11231,9 +10907,9 @@ function _ajContratoPanel(panel, v){
     // "1" solo cuando de verdad hay un nivel arriba dentro del mismo
     // panel. Con "" la flecha y el botón de atrás cierran sin
     // consultarnos, que es lo que evita que un puente dormido deje al
-    // gestor encerrado. Dos casos con nivel: el detalle de un día del
-    // historial de rutas, y el detalle de un grupo en Importar.
-    subirNivel: ((panel==='rutas' && _ajHrDia) || (panel==='importar' && _ajImpGrupo)) ? '1' : ''
+    // gestor encerrado. Un caso con nivel: el detalle de un día del
+    // historial de rutas.
+    subirNivel: (panel==='rutas' && _ajHrDia) ? '1' : ''
   };
 }
 
@@ -11242,17 +10918,6 @@ function _ajAbrirPanel(panel){
   _ajPanelActivo=panel;
   _ajMensaje={texto:'',tono:''};
   if(panel==='rutas'){ _ajHrDia=''; _ajHrLista=[]; _ajHrParadas=[]; }
-  if(panel==='importar'){
-    _ajImpGrupo='';
-    if(window._impSetModoPrueba) window._impSetModoPrueba(true);
-    // El recibo vive en Firebase, así que llega asíncrono: se pide aquí y el
-    // panel se repinta solo cuando llega, igual que hace Historial de rutas.
-    if(window._impCargarRecibo){
-      window._impCargarRecibo().then(()=>{
-        if(_ajPanelActivo==='importar') _ajActualizarPanel(null);
-      });
-    }
-  }
   if(panel==='envio' && window._smsPrepararNativo) window._smsPrepararNativo();
   _siNoAbre(AJ.mostrarPanel(_ajContratoPanel(panel, null)), 'ese panel de Ajustes');
   if(panel==='rutas') _ajCargarRutas();
@@ -11628,24 +11293,11 @@ function _ajRegistrarListeners(){
       _ajAccion((d&&d.clave)||'', (d&&d.valor)||'', v);
     });
 
-  // Resultado del selector nativo de archivo (ver leerArchivoYEmitir en
-  // AjustesPanelSheet.kt). Aparte de ajAccion porque no lo dispara un
-  // botón del esquema — lo dispara Android tras cerrar el selector.
-  AJ.addListener('impArchivoLeido', d=>{
-      _ajImpArchivoLeido((d&&d.base64)||'', (d&&d.nombre)||'', (d&&d.error)||'');
-    });
-
-  // "Volver" en el historial de rutas y en el detalle de un grupo de
-  // Importar significa subir un nivel, no cerrar. Quien sabe en qué
-  // nivel va es este lado, no Kotlin.
+  // "Volver" en el historial de rutas significa subir un nivel, no
+  // cerrar. Quien sabe en qué nivel va es este lado, no Kotlin.
   AJ.addListener('ajVolver', ()=>{
       if(_ajPanelActivo==='rutas' && _ajHrDia){
         _ajHrDia=''; _ajHrParadas=[]; _ajDecir('','');
-        _ajActualizarPanel(null);
-        return;
-      }
-      if(_ajPanelActivo==='importar' && _ajImpGrupo){
-        _ajImpGrupo=''; _ajDecir('','');
         _ajActualizarPanel(null);
         return;
       }
@@ -11653,9 +11305,9 @@ function _ajRegistrarListeners(){
     });
 
   AJ.addListener('ajPanelCerrado', ()=>{
-      _ajPanelActivo=''; _ajHrDia=''; _ajImpGrupo=''; _ajMensaje={texto:'',tono:''};
+      _ajPanelActivo=''; _ajHrDia=''; _ajMensaje={texto:'',tono:''};
       // Al volver del panel, la lista puede haber cambiado (zonas,
-      // permisos, firma, importar): se repinta para que el subtítulo no mienta.
+      // permisos, firma): se repinta para que el subtítulo no mienta.
       window._ajRefrescar();
     });
 
@@ -11721,7 +11373,6 @@ function _ajFilaTocada(clave){
     // ── Paneles nativos ──
     case 'rutas': case 'zonas': case 'plantillas':
     case 'firma': case 'avisos': case 'permisos': case 'cuenta':
-    case 'importar':
       _ajAbrirPanel(clave);
       return;
 
@@ -11738,192 +11389,6 @@ function _ajFilaTocada(clave){
       window._ajRefrescar();
       return;
   }
-}
-
-// ── IMPORTAR CLIENTES (Excel) — puente entre el panel nativo y
-// import-clientes.js. Cada función aquí solo traduce: llama al módulo,
-// traduce el {ok,mensaje} de vuelta a _ajDecir()+_ajActualizarPanel(), y
-// para las de "ver grupo" cambia de nivel dentro del mismo panel.
-//
-// "Elegir archivo Excel" NO pasa por _ajAccion: AjustesPanelSheet.kt
-// intercepta esa clave y abre el selector nativo directo (ver
-// confirmarYEmitir en AjustesPanelSheet.kt) — el resultado llega aparte,
-// por el evento "impArchivoLeido" que se conecta más abajo junto a
-// ajFila/ajAccion/ajVolver. ──
-
-/**
- * ═══ RELLENAR DOMICILIOS DE CLIENTES QUE YA EXISTEN ═══
- *
- * El mismo botón "Elegir archivo Excel" sirve para dos cosas: importar
- * clientes nuevos o rellenar domicilios. Lo que decide cuál es esta
- * bandera, puesta justo antes de abrir el selector.
- *
- * Se reutiliza el selector que ya existe en vez de añadir otro: es el
- * mismo archivo y el mismo camino, y un segundo selector sería un
- * segundo sitio donde equivocarse.
- */
-let _impModoDomicilios = false;
-let _impDomiciliosPrevia = null;
-
-/** Escribe lo previsualizado. No recalcula: usa exactamente lo que se enseñó. */
-async function _ajImpDomiciliosAplicar(){
-  const pr = _impDomiciliosPrevia;
-  if(!pr || !pr.ok || !pr.cambios.length){
-    _ajDecir('No hay nada previsualizado. Vuelve a elegir el Excel.','aviso');
-    _ajActualizarPanel(null); return;
-  }
-  _ajDecir('Rellenando '+pr.cambios.length+' domicilio(s)…','');
-  let r;
-  try{
-    r = window._impAplicarDomicilios
-      ? await window._impAplicarDomicilios(pr.cambios)
-      : {ok:false, mensaje:'El módulo del importador no cargó.'};
-  }catch(e){
-    console.error('[ConvAU domicilios]', e);
-    r = {ok:false, mensaje:'Falló al guardar: '+((e&&e.message)||'error')};
-  }
-  // La previsualización se descarta pase lo que pase: si salió bien ya no
-  // aplica, y si falló hay que releer el Excel — la cartera pudo cambiar
-  // entre medias y escribir sobre una lista vieja sería peor.
-  _impDomiciliosPrevia = null;
-  _ajDecir(r.mensaje, r.ok ? 'ok' : 'error');
-  _ajActualizarPanel(null);
-}
-
-async function _ajImpArchivoLeido(base64, nombre, error){
-  // ═══ EL PANEL SIEMPRE RECIBE UNA RESPUESTA ═══
-  //
-  // Kotlin avisa "se leyó el archivo y la app no contestó" si en cuatro
-  // segundos nadie repinta. Y no contestaba por dos motivos que aquí no
-  // se comprobaban:
-  //
-  //   · XLSX viene de un CDN (cdnjs). Sin red no carga, y llamar a
-  //     XLSX.read revienta.
-  //   · import-clientes.js es un <script type="module">: si no llegó a
-  //     cargar, window._impArchivoRecibido no existe y la llamada lanza
-  //     un TypeError que nadie atrapa.
-  //
-  // Las dos fallaban en SILENCIO. El gestor veía "no contestó" sin una
-  // sola pista, y el consejo —"cierra el panel y vuelve a intentar"— no
-  // arreglaba nada porque el problema no era el panel.
-  //
-  // Ahora se comprueba antes, se atrapa después, y pase lo que pase el
-  // panel recibe un mensaje que dice qué falta.
-  // Si veníamos a rellenar domicilios, el archivo no se importa: se
-  // previsualiza. Y la bandera se baja SIEMPRE, pase lo que pase, o el
-  // siguiente Excel que elija el gestor tampoco se importaría.
-  if(_impModoDomicilios){
-    _impModoDomicilios = false;
-    if(error){ _ajDecir(error,'error'); _ajActualizarPanel(null); return; }
-    if(!base64){ _ajDecir('No se eligió ningún archivo.','aviso'); _ajActualizarPanel(null); return; }
-    let p;
-    try{
-      p = window._impPrevisualizarDomicilios
-        ? window._impPrevisualizarDomicilios(base64)
-        : {ok:false, mensaje:'El módulo del importador no cargó.'};
-    }catch(e){
-      console.error('[ConvAU domicilios]', e);
-      p = {ok:false, mensaje:'Falló al leer el archivo: '+((e&&e.message)||'error')};
-    }
-    if(!p.ok){ _impDomiciliosPrevia=null; _ajDecir(p.mensaje,'error'); _ajActualizarPanel(null); return; }
-    _impDomiciliosPrevia = p;
-    const rs = p.resumen;
-    _ajDecir(
-      'Del Excel: '+rs.enExcel+' con domicilio. Se rellenarían '+rs.seRellenan+
-      '. Ya tenían: '+rs.yaTenian+' (no se tocan). Sin dato: '+rs.sinDatoEnExcel+'.',
-      rs.seRellenan ? 'ok' : 'aviso');
-    _ajActualizarPanel(null);
-    return;
-  }
-
-  let r;
-  try{
-    if(typeof XLSX === 'undefined'){
-      r = {ok:false, mensaje:'Falta la librería de Excel. Conéctate a internet una vez y vuelve a abrir la app.'};
-    }else if(typeof window._impArchivoRecibido !== 'function'){
-      r = {ok:false, mensaje:'El módulo del importador no cargó. Cierra la app por completo y ábrela otra vez.'};
-    }else{
-      r = await window._impArchivoRecibido(base64, nombre, error);
-    }
-  }catch(e){
-    console.error('[ConvAU import] falló el proceso', e);
-    r = {ok:false, mensaje:'Falló al procesar el archivo: ' + ((e && e.message) || 'error desconocido')};
-  }
-  if(!r || typeof r !== 'object') r = {ok:false, mensaje:'El importador no devolvió resultado.'};
-  _ajDecir(r.mensaje, r.ok?'ok':'error');
-  _ajActualizarPanel(null);
-}
-
-function _ajImpVerGrupo(grupo){
-  _ajImpGrupo = grupo;
-  _ajDecir('','');
-  _ajActualizarPanel(null);
-}
-
-async function _ajImpImportar(){
-  _ajDecir('Guardando…',''); _ajActualizarPanel(null);
-  const r = await window._impImportarNuevos();
-  _ajDecir(r.mensaje, r.ok?'ok':'error');
-  _ajActualizarPanel(null);
-  window._ajRefrescar();
-}
-
-async function _ajImpExportar(){
-  _ajDecir('Exportando…',''); _ajActualizarPanel(null);
-  const r = await window._impExportarPrueba();
-  _ajDecir(r.mensaje, r.ok?'ok':'error');
-  _ajActualizarPanel(null);
-}
-
-async function _ajImpAplicarReal(){
-  _ajDecir('Aplicando a tu cartera real…',''); _ajActualizarPanel(null);
-  const r = await window._impAplicarPruebaAFirebase();
-  // Espejo de Firebase: la importación es la operación que más escribe
-  // de golpe, y por eso la que más puede desincronizarlo.
-  if(r && window._fbMarcarOperacion) window._fbMarcarOperacion('importar');
-  _ajDecir(r.mensaje, r.ok?'ok':'error');
-  _ajActualizarPanel(null);
-  window._ajRefrescar();
-  // El momento de deshacer una importación es JUSTO al terminarla, que
-  // es cuando uno se da cuenta de que se equivocó de archivo. Hasta
-  // ahora eso vivía únicamente como una fila permanente del panel, y
-  // había que ir a buscarla. La fila SE QUEDA — es la red de seguridad
-  // para más tarde, y ya salvó una importación de García desde otro
-  // teléfono — pero ahora además hay un aviso con la acción a la mano.
-  if(r.ok) _ajAvisar('Importación aplicada.', 'Deshacer', 'impDeshacerUltima');
-}
-
-// Franja de aviso de Android, con una sola acción. Ver avisar() en
-// AjustesSheetPlugin.kt.
-function _ajAvisar(texto, accion, claveAccion){
-  const AJ=_ajPlug(); if(!AJ || !AJ.avisar) return;
-  AJ.avisar({texto:texto||'', accion:accion||'', claveAccion:claveAccion||'',
-             panel:_ajPanelActivo||'', largo:!!accion});
-}
-
-function _ajImpBorrarPrueba(){
-  const r = window._impBorrarPruebaAccion();
-  _ajDecir(r.mensaje, 'ok');
-  _ajActualizarPanel(null);
-  window._ajRefrescar();
-  _ajAvisar('Prueba borrada. Tu cartera real no se tocó.', '', '');
-}
-
-async function _ajImpDeshacerUltima(){
-  _ajDecir('Deshaciendo última importación…',''); _ajActualizarPanel(null);
-  const r = await window._impDeshacerUltimaImportacion();
-  _ajDecir(r.mensaje, r.ok?'ok':'error');
-  // Si quedó en el nivel de detalle del recibo y ya no queda nada que ver
-  // (se deshizo completo), regresa sola al panel principal.
-  if(r.ok && _ajImpGrupo==='recibo') _ajImpGrupo='';
-  _ajActualizarPanel(null);
-  window._ajRefrescar();
-}
-
-function _ajImpModoPruebaCambiar(encender){
-  window._impSetModoPrueba(encender);
-  _ajDecir(encender ? 'Modo prueba encendido: nada toca tu cartera real.' : '⚠️ Modo prueba apagado: "Importar" va a escribir directo a Firebase.', encender?'ok':'aviso');
-  _ajActualizarPanel(null);
 }
 
 function _ajAccion(clave, valor, v){
@@ -11971,43 +11436,6 @@ function _ajAccion(clave, valor, v){
     case 'aviso:noche':
     case 'aviso:compromisos': _ajAvisoCambiar(clave, valor==='true', v); return;
 
-    case 'impModoPrueba':    _ajImpModoPruebaCambiar(valor==='true'); return;
-    case 'impVerNuevos':     _ajImpVerGrupo('nuevos'); return;
-    case 'impVerYaExisten':  _ajImpVerGrupo('yaExisten'); return;
-    case 'impVerRevisar':    _ajImpVerGrupo('revisar'); return;
-    case 'impVerPrueba':     _ajImpVerGrupo('pruebaGuardada'); return;
-    case 'impVerRecibo':     _ajImpVerGrupo('recibo'); return;
-    case 'impImportar':      _ajImpImportar(); return;
-    case 'impExportar':      _ajImpExportar(); return;
-    case 'impAplicarReal':   _ajImpAplicarReal(); return;
-    case 'impBorrarPrueba':  _ajImpBorrarPrueba(); return;
-    case 'impDeshacerUltima': _ajImpDeshacerUltima(); return;
-    case 'impDomiciliosModo':
-      // Kotlin avisa que va a abrir el selector para rellenar domicilios.
-      _impModoDomicilios = true;
-      _impDomiciliosPrevia = null;
-      return;
-    // 'impDomiciliosElegir' NO llega aquí: Kotlin intercepta esa clave
-    // antes de mandarla a JS y abre el selector él mismo, igual que hace
-    // con 'impElegirArchivo'. Lo único que hace JS es marcar el modo, y
-    // eso pasa en el propio botón (ver _ajCamposImportar).
-
-    case 'micCrearNuevos':
-      if(window._micSetCrearNuevos) window._micSetCrearNuevos(valor==='true');
-      _ajActualizarPanel(null); return;
-    case 'micCancelar':
-      if(window._micCancelar) window._micCancelar();
-      _ajDecir('','');
-      _ajActualizarPanel(null); return;
-    case 'micVerActualizar': _ajImpVerGrupo('micActualizar'); return;
-    case 'micVerRevisar':    _ajImpVerGrupo('micRevisar'); return;
-    case 'micAplicar':       _ajMicAplicar(); return;
-    case 'micDeshacer':      _ajMicDeshacer(); return;
-
-    case 'impDomiciliosAplicar': _ajImpDomiciliosAplicar(); return;
-    case 'impDomiciliosCancelar':
-      _impDomiciliosPrevia = null; _ajDecir('','');
-      _ajActualizarPanel(null); return;
   }
 }
 
@@ -12499,11 +11927,6 @@ function _abrirCarteraNativaSiCorresponde(modoInicial){
     // hasta salir y volver a entrar.
     CS.addListener('carteraPideDatos', ()=>{ window._actualizarCarteraNativa && window._actualizarCarteraNativa(); });
     CS.addListener('nuevoCliente', ()=>{ window.abrirNuevoCliente(); });
-    // Menú de la barra superior de Cartera.
-    CS.addListener('accionCartera', d=>{
-      const clave=(d&&d.clave)||'';
-      if(clave==='importar'){ _ajAbrirPanel('importar'); return; }
-    });
     CS.addListener('verFichaCliente', (datos)=>{
       window.openModal(datos.clienteId);
     });
@@ -12857,7 +12280,7 @@ actualizarCamposPago('f');
 <script type="module" src="ia-directos.js"></script>
 <script type="module" src="centro-envio.js"></script>
 <script type="module" src="fotos-cliente.js"></script>
-<script type="module" src="import-clientes.js"></script>
+<script type="module" src="zonas-grupos.js"></script>
 <script type="module" src="compromisos.js"></script>
 <!-- MODAL EDITAR -->
 <div class="overlay hidden" id="edit-overlay" onclick="closeEditModal(event)">
