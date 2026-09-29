@@ -19,12 +19,14 @@ import java.util.TimeZone
  * clásico de index.html. Aquí sale todo junto desde la cartera CRUDA que
  * lee FirebaseNativeBridge (clientesCrudosParaEspejo), sin el WebView.
  *
- * NO PROGRAMA NADA. Solo lo usa el espejo (EspejosDesdeJs, rama
- * "avisos"): cada vez que JS va a programar uno de los dos avisos, manda
- * lo que calculó y Kotlin lo compara con esto. Es la preparación del
- * paso 7 de MIGRACION.md: cuando el espejo lleve días diciendo
- * «idéntico», WorkManager podrá programar los avisos sin que el WebView
- * tenga que estar vivo. Hasta entonces, nada de aquí llega al gestor.
+ * DOS USOS, EL MISMO CÁLCULO:
+ *
+ *   · AvisosNativos.kt PROGRAMA los dos avisos con esto (decidir(), al
+ *     final del archivo) desde la v417: con AlarmManager, en cada
+ *     lectura nativa de la cartera, sin esperar al WebView.
+ *   · El espejo (EspejosDesdeJs, rama "avisos") sigue comparándolo con
+ *     lo que calcula JS cada vez que renderHoy pasa por los avisos.
+ *     Una diferencia ahí es una diferencia en lo que de verdad suena.
  *
  * ─────────────────────────────────────────────────────────────────
  * QUÉ SE COMPARA Y QUÉ NO
@@ -34,10 +36,11 @@ import java.util.TimeZone
  * milisegundos) y su texto. Para el de la noche, además, si se
  * programaría (hay pendientes y aún no son las 20:00).
  *
- * Queda FUERA si el aviso está encendido (vive en el localStorage del
- * WebView) y si Android dio el permiso. No son cálculo: son estado del
- * teléfono, y cuando los avisos pasen a Kotlin se leerán de ahí mismo.
- * Por eso JS manda su parte del espejo aunque el aviso esté apagado.
+ * Queda FUERA del espejo si el aviso está encendido y si Android dio el
+ * permiso. No son cálculo: son estado del teléfono. Por eso JS manda su
+ * parte del espejo aunque el aviso esté apagado. Para programar, los
+ * interruptores llegan por AvisosPlugin.configurar() y el permiso lo
+ * consulta AvisosNativos al publicar.
  *
  * ─────────────────────────────────────────────────────────────────
  * EL RELOJ Y LA ZONA
@@ -113,6 +116,13 @@ object AvisosContrato {
      * guardada como número nunca son un cobro de hoy. El historial llega
      * como List (índices 0, 1, 2…) o como Map (claves de push): JS los
      * lee igual (getHist), y aquí también.
+     *
+     * OJO (anotado en la v417, sin corregir): un historial con HUECOS
+     * (un pago borrado de en medio: índices 0 y 2 sin el 1) aquí llega
+     * como una lista con un null, que se salta. En JS, getHist() lo copia
+     * con `[...arr]`, el hueco se vuelve undefined y `h.fecha` revienta:
+     * renderHoy se cae antes de llegar a los avisos. Ver getHist en
+     * index.html.
      */
     fun desdeCrudo(clave: String, v: Map<String, Any?>): Cliente {
         fun txt(k: String): String? = v[k]?.toString()
@@ -226,6 +236,15 @@ object AvisosContrato {
      * `<=` es de JS: a las 8:00:00.000 en punto ya es mañana), si no las
      * de mañana. `add(DAY_OF_MONTH, 1)` conserva la hora de reloj igual
      * que `setDate(getDate() + 1)`, también el día que cambia el horario.
+     *
+     * OJO (anotado en la v417, SIN CORREGIR a propósito): el texto dice
+     * «Mañana:» y cuenta los clientes cuyo día de pago es el de DESPUÉS
+     * del momento en que se calcula. Si se calcula antes de las 8:00, el
+     * aviso suena hoy a las 8:00 y «Mañana» es de verdad mañana. Si se
+     * calcula después (lo normal: la app se usa de día), suena MAÑANA a
+     * las 8:00 hablando de ese mismo día, pero lo llama «Mañana». Los
+     * números son los correctos para el día en que suena; la palabra no.
+     * Se corrige en JS y aquí a la vez, con el espejo en verde.
      */
     fun manana(pendientesManana: Int, vencidosTotal: Int, ahoraMs: Long, zona: TimeZone): Map<String, Any?> {
         val proxima = aLas(ahoraMs, HORA_MANANA, zona)
@@ -283,5 +302,125 @@ object AvisosContrato {
             "noche" -> noche(n.pendientesHoy, ahoraMs, zona)
             else -> throw IllegalArgumentException("aviso desconocido: $cual")
         }
+    }
+
+    // ── Qué programar: la decisión de AvisosNativos ─────────────────
+    //
+    // Desde la v417 los avisos 9001 y 9002 los programa Kotlin
+    // (AvisosNativos.kt). Lo que se decide aquí es puro —sin Android— y
+    // lo prueba AvisosContratoTest contra los mismos esperados que salen
+    // del JS de producción. AvisosNativos solo ejecuta: AlarmManager,
+    // SharedPreferences y la notificación.
+
+    const val ID_MANANA = 9001
+    const val ID_NOCHE = 9002
+
+    /**
+     * Lo más que Android atrasa una alarma que ya debía sonar: una hora
+     * (el tope que Android 12+ pone a las inexactas; las exactas llegan
+     * a tiempo). Ver `decidir`, «por entregar».
+     */
+    const val VENTANA_ENTREGA_MS = 60L * 60L * 1000L
+
+    /**
+     * ¿Quién tiene los avisos? null = Kotlin; si no, por qué los sigue
+     * programando JS. Kotlin los toma SOLO con la cartera nativa de este
+     * gestor ya leída en este arranque: sin ella no puede calcular nada,
+     * y si JS se hiciera a un lado igual, el día que la conexión nativa
+     * no lea (sesión nativa caída, sin señal desde el arranque) no
+     * sonaría ningún aviso y nadie se enteraría. Mejor duplicado que mudo.
+     */
+    fun motivoSinKotlin(activo: Boolean, hayCartera: Boolean): String? = when {
+        !activo -> "AvisosNativos.ACTIVO apagado"
+        !hayCartera -> "sin cartera nativa"
+        else -> null
+    }
+
+    /**
+     * Qué hacer con un aviso: "programar" (a `horaMs`, con `body`),
+     * "cancelar" o "dejar" (no tocar lo que ya haya). `motivo` es para
+     * leerlo en la traza.
+     */
+    data class Decision(
+        val id: Int,
+        val accion: String,
+        val motivo: String,
+        val horaMs: Long = 0L,
+        val hora: String = "",
+        val body: String = "",
+    )
+
+    /**
+     * El MISMO criterio que el script clásico de hoy, con la hora y el
+     * texto de manana()/noche() (los que compara el espejo):
+     *
+     *   · 9001: se programa siempre que el interruptor esté encendido.
+     *   · 9002: encendido, con pendientes de hoy, y antes de las 20:00.
+     *   · Lo que no toca (apagado, sin pendientes, ya pasó la hora), se
+     *     cancela.
+     *
+     * El permiso de Android NO entra aquí: JS lo consultaba al programar
+     * y AvisosNativos lo consulta al PUBLICAR, que es cuando importa (se
+     * puede dar o quitar entre una cosa y la otra).
+     *
+     * Dos casos en que se DEJA lo que haya, sin cancelar ni reprogramar:
+     *
+     *   · Sin datos (`crudos` null: el lado nativo aún no leyó la cartera
+     *     de este gestor). Sin datos no se sabe más que antes. Salvo con
+     *     el interruptor apagado: eso no depende de la cartera, y un
+     *     aviso apagado no puede sonar.
+     *   · «Por entregar»: su hora ya pasó hace menos de VENTANA_ENTREGA_MS
+     *     y todavía no sonó (`porEntregar` son los programados que aún no
+     *     se publican). Android puede atrasar una alarma; si en ese rato
+     *     llega una lectura de la cartera, reprogramar la pisaría con la
+     *     de mañana y el aviso de hoy no sonaría nunca. Kotlin reprograma
+     *     en CADA lectura, así que esto pasaría mucho más que con JS. Más
+     *     de una hora tarde se da por perdida (un cierre forzado borra las
+     *     alarmas) y se reprograma normal.
+     */
+    fun decidir(
+        crudos: List<Pair<String, Map<String, Any?>>>?,
+        mananaEncendido: Boolean, nocheEncendido: Boolean,
+        porEntregar: Map<Int, Long>, ahoraMs: Long,
+        zona: TimeZone = TimeZone.getDefault()
+    ): List<Decision> {
+        val out = ArrayList<Decision>()
+        fun esperando(id: Int): Boolean {
+            val at = porEntregar[id] ?: return false
+            return at <= ahoraMs && ahoraMs - at < VENTANA_ENTREGA_MS
+        }
+        var n: Conteos? = null
+        fun cuentas(): Conteos? {
+            if (n == null && crudos != null) n = conteos(crudos.map { desdeCrudo(it.first, it.second) }, ahoraMs, zona)
+            return n
+        }
+
+        if (!mananaEncendido) out.add(Decision(ID_MANANA, "cancelar", "apagado"))
+        else if (esperando(ID_MANANA)) out.add(Decision(ID_MANANA, "dejar", "por entregar"))
+        else {
+            val c = cuentas()
+            if (c == null) out.add(Decision(ID_MANANA, "dejar", "sin datos"))
+            else {
+                val m = manana(c.pendientesManana, c.vencidosTotal, ahoraMs, zona)
+                out.add(Decision(ID_MANANA, "programar", "encendido", m["horaMs"] as Long, m["hora"] as String, m["body"] as String))
+            }
+        }
+
+        if (!nocheEncendido) out.add(Decision(ID_NOCHE, "cancelar", "apagado"))
+        else if (esperando(ID_NOCHE)) out.add(Decision(ID_NOCHE, "dejar", "por entregar"))
+        else {
+            val c = cuentas()
+            if (c == null) out.add(Decision(ID_NOCHE, "dejar", "sin datos"))
+            else {
+                val m = noche(c.pendientesHoy, ahoraMs, zona)
+                if (m["seProgramaria"] == true) {
+                    out.add(Decision(ID_NOCHE, "programar", "encendido", m["horaMs"] as Long, m["hora"] as String, m["body"] as String))
+                } else {
+                    val motivo = if (c.pendientesHoy > 0) "ya pasaron las 20:00" else "sin pendientes"
+                    out.add(Decision(ID_NOCHE, "cancelar", motivo))
+                }
+            }
+        }
+        return out
     }
 }

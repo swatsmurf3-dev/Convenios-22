@@ -44,6 +44,11 @@ import java.util.TimeZone
  *
  * Si falla, el mensaje dice el caso y la ruta de la primera diferencia
  * (EspejoArbol), no un "expected true but was false".
+ *
+ * DESDE LA v417 LOS AVISOS LOS PROGRAMA KOTLIN (AvisosNativos) con
+ * AvisosContrato.decidir(). Sus pruebas usan los MISMOS esperados: con
+ * el interruptor encendido tiene que programar a esa hora y con ese
+ * texto (la noche, solo si JS la habría programado); apagado, cancelar.
  */
 class AvisosContratoTest {
 
@@ -259,6 +264,62 @@ class AvisosContratoTest {
         assertEquals("con ceros no es de hoy", 1, pendientes(listOf(mapOf("fecha" to "28/09/2026"))))
         assertEquals("texto suelto no es un pago", 1, pendientes(listOf("28/9/2026")))
         assertEquals("fecha como n\u00FAmero no es de hoy", 1, pendientes(listOf(mapOf("fecha" to 2892026L))))
+    }
+
+    @Test
+    fun decidirProgramaLoMismoQueProgramabaJs() {
+        val fallos = ArrayList<String>()
+        for (c in casos) {
+            val zona = TimeZone.getTimeZone(c.zona)
+            val id = if (c.cual == "manana") AvisosContrato.ID_MANANA else AvisosContrato.ID_NOCHE
+            for (encendido in listOf(true, false)) {
+                val d = AvisosContrato.decidir(cartera, encendido, encendido, emptyMap(), c.ahoraMs, zona).single { it.id == id }
+                val debe = encendido && (c.cual == "manana" || c.esperado["seProgramaria"] == true)
+                val bien = if (debe) {
+                    d.accion == "programar" && d.horaMs == c.esperado["horaMs"] &&
+                        d.hora == c.esperado["hora"] && d.body == c.esperado["body"]
+                } else {
+                    d.accion == "cancelar"
+                }
+                if (!bien) fallos.add(c.zona + " · " + c.cuando + " · " + c.cual + " · encendido=" + encendido + " · " + d)
+            }
+        }
+        assertEquals("", fallos.joinToString("\n"))
+    }
+
+    @Test
+    fun sinDatosSeDejaLoEncendidoYSeCancelaLoApagado() {
+        val mty = TimeZone.getTimeZone("America/Monterrey")
+        val ahora = GregorianCalendar(mty).apply { clear(); set(2026, 8, 28, 12, 0, 0) }.timeInMillis
+        val dec = AvisosContrato.decidir(null, true, false, emptyMap(), ahora, mty)
+        assertEquals("dejar", dec.single { it.id == AvisosContrato.ID_MANANA }.accion)
+        assertEquals("cancelar", dec.single { it.id == AvisosContrato.ID_NOCHE }.accion)
+    }
+
+    @Test
+    fun unaAlarmaAtrasadaMenosDeUnaHoraNoSePisa() {
+        val mty = TimeZone.getTimeZone("America/Monterrey")
+        fun a(h: Int, m: Int) = GregorianCalendar(mty).apply { clear(); set(2026, 8, 28, h, m, 0) }.timeInMillis
+        val porEntregar = mapOf(AvisosContrato.ID_MANANA to a(8, 0))
+        // 8:20 y la de las 8:00 no ha sonado (Android la atrasó): se deja.
+        val a820 = AvisosContrato.decidir(cartera, true, true, porEntregar, a(8, 20), mty)
+        assertEquals("dejar", a820.single { it.id == AvisosContrato.ID_MANANA }.accion)
+        // 9:00: una hora tarde se da por perdida y va la de mañana.
+        val a900 = AvisosContrato.decidir(cartera, true, true, porEntregar, a(9, 0), mty).single { it.id == AvisosContrato.ID_MANANA }
+        assertEquals("programar", a900.accion)
+        assertEquals("29/9/2026 8:00", a900.hora)
+        // Apagarlo gana: un aviso apagado no puede sonar.
+        val apagado = AvisosContrato.decidir(cartera, false, true, porEntregar, a(8, 20), mty)
+        assertEquals("cancelar", apagado.single { it.id == AvisosContrato.ID_MANANA }.accion)
+    }
+
+    @Test
+    fun kotlinSoloTomaLosAvisosConLaCarteraNativa() {
+        // Sin cartera, JS sigue programando: mejor duplicado que mudo.
+        assertEquals(null, AvisosContrato.motivoSinKotlin(activo = true, hayCartera = true))
+        assertEquals("sin cartera nativa", AvisosContrato.motivoSinKotlin(activo = true, hayCartera = false))
+        assertEquals("AvisosNativos.ACTIVO apagado", AvisosContrato.motivoSinKotlin(activo = false, hayCartera = true))
+        assertEquals("AvisosNativos.ACTIVO apagado", AvisosContrato.motivoSinKotlin(activo = false, hayCartera = false))
     }
 
     @Test

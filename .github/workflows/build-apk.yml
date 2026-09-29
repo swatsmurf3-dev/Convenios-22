@@ -1874,6 +1874,67 @@ jobs:
                           print('PendientesClienteSheet: declarada')
           PYEOF
 
+      # ── LOS AVISOS DEL DÍA LOS PROGRAMA KOTLIN (v417) ───────────────
+      # native-plugins/avisos/: AvisosNativos programa el aviso de las
+      # 8:00 y el de las 20:00 con AlarmManager. Hacen falta dos
+      # receptores en el manifest:
+      #  · AvisoAlarma: la alarma sonó, publica la notificación. Sin
+      #    exportar: solo la dispara el PendingIntent de la propia app.
+      #  · AvisosReinicio: BOOT_COMPLETED, vuelve a programar lo que se
+      #    borró al apagar. Sin exportar tambien: el sistema entrega
+      #    BOOT_COMPLETED igual (asi lo declara el
+      #    LocalNotificationRestoreReceiver de Capacitor). El permiso
+      #    RECEIVE_BOOT_COMPLETED ya lo declara el paso de WorkManager.
+      #
+      # A DIFERENCIA de los otros parches, este NO se omite callado: un
+      # receptor sin declarar compila, la alarma suena y nadie publica
+      # nada, y JS ya no programa estos avisos. Cero avisos sin un solo
+      # error. Si no quedan declarados, el build para aqui.
+      - name: Declarar el receptor de los avisos en el manifest
+        run: |
+          python3 << 'PYEOF'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          MANIFEST = 'android/app/src/main/AndroidManifest.xml'
+          MARCA = '<!-- [ConvAU] receptores de los avisos del dia, ver build-apk.yml -->'
+          CLASES = ('mx.controla.convau.AvisoAlarma', 'mx.controla.convau.AvisosReinicio')
+          s = open(MANIFEST, encoding='utf-8').read()
+          if MARCA in s:
+              print('Receptores de los avisos: ya estaban declarados')
+          else:
+              bloque = (
+                  '        ' + MARCA + '\n'
+                  '        <receiver\n'
+                  '            android:name="mx.controla.convau.AvisoAlarma"\n'
+                  '            android:exported="false" />\n'
+                  '        <receiver\n'
+                  '            android:name="mx.controla.convau.AvisosReinicio"\n'
+                  '            android:exported="false">\n'
+                  '            <intent-filter>\n'
+                  '                <action android:name="android.intent.action.BOOT_COMPLETED" />\n'
+                  '            </intent-filter>\n'
+                  '        </receiver>\n'
+              )
+              idx = s.rfind('</application>')
+              if idx == -1:
+                  print('::error::Receptores de los avisos: no se encontro </application> en el manifest')
+                  sys.exit(1)
+              nuevo = s[:idx] + bloque + s[idx:]
+              try:
+                  ET.fromstring(nuevo)
+              except Exception as e:
+                  print('::error::Receptores de los avisos: el parche habria roto el XML ->', e)
+                  sys.exit(1)
+              open(MANIFEST, 'w', encoding='utf-8').write(nuevo)
+              print('Receptores de los avisos: declarados')
+          s = open(MANIFEST, encoding='utf-8').read()
+          faltan = [c for c in CLASES if 'android:name="' + c + '"' not in s]
+          if faltan:
+              print('::error::Receptores de los avisos sin declarar:', ', '.join(faltan))
+              sys.exit(1)
+          PYEOF
+
       # ── LA RED QUE FALTABA ──────────────────────────────────────────
       # Kotlin es el único tipo de archivo del proyecto que no se puede
       # verificar antes de entregarlo: del JS se ejecuta todo, del

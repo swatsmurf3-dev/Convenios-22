@@ -586,6 +586,16 @@ object FirebaseNativeBridge {
                         // Hoy se repinta desde aquí si su compuerta está
                         // abierta (v417, ver HoyDirecto.REPINTAR_NATIVO).
                         try { HoyDirecto.alCambiarLaCarteraNativa() } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.hoy", t) }
+                        // Los avisos de las 8:00 y las 20:00 los programa
+                        // Kotlin desde la v417 (AvisosNativos): cada
+                        // lectura nueva los recalcula con la cartera de
+                        // ahora. En su propio try: un fallo de los avisos
+                        // no puede tocar la lectura.
+                        try {
+                            AvisosNativos.alLeerClientes()
+                        } catch (t: Throwable) {
+                            Traza.anota("FirebaseNativeBridge.avisos", t)
+                        }
                     }
                     override fun onCancelled(error: DatabaseError) {
                         errorAuth = "lectura de clientes: " + error.message
@@ -678,6 +688,8 @@ object FirebaseNativeBridge {
         try { o.put("fichaDirecta", FichaDirecta.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         // Los espejos de la v417 en adelante, todos con el mismo resumen.
         try { o.put("espejos", Espejos.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
+        // Quién programa hoy los avisos de las 8:00 y las 20:00 (v417).
+        try { o.put("avisos", AvisosNativos.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         return o
     }
 

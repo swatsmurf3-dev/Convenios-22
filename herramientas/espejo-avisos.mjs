@@ -37,6 +37,21 @@
  *     las llamadas a LocalNotifications son idénticas, incluso si
  *     _espejoNativo no existe o revienta.
  *
+ * DESDE QUE LOS PROGRAMA KOTLIN (AvisosNativos, v417), también:
+ *
+ *   · AvisosContrato.decidir() (transcrito) programa EXACTAMENTE lo que
+ *     programaba JS —mismos avisos, mismo texto, mismo instante— y no
+ *     programa lo que JS no programaba;
+ *   · con AvisosPlugin contestando {activo:true}, JS ya no programa nada:
+ *     solo cancela 9001 y 9002 de LocalNotifications (al cargar y en cada
+ *     renderHoy), y el espejo se sigue mandando;
+ *   · sin el plugin, o con {activo:false}, con un error o con la llamada
+ *     rota, la conducta es IDÉNTICA a la de antes de la v417 (el código
+ *     sin los bloques del espejo ni las líneas de los avisos nativos,
+ *     que también van rotuladas);
+ *   · cambiarAviso le pasa a Kotlin los interruptores nuevos ANTES de
+ *     que renderHoy reprograme.
+ *
  * Y que el caso fijo de AvisosContratoTest.kt es el que imprime --junit:
  * si alguien cambia el texto de un aviso en JS, esto lo dice aquí antes
  * de que lo diga el CI o el teléfono.
@@ -192,6 +207,34 @@ function k_armar(crudos, cual, ahora) {
   throw new Error('aviso desconocido: ' + cual);
 }
 
+// AvisosContrato.decidir(): qué programa AvisosNativos
+const K_ID_MANANA = 9001, K_ID_NOCHE = 9002, K_VENTANA_ENTREGA_MS = 60 * 60 * 1000;
+function k_decidir(crudos, mananaEncendido, nocheEncendido, porEntregar, ahora) {
+  const out = [];
+  const esperando = id => { const at = porEntregar[id]; if (at == null) return false; return at <= ahora && ahora - at < K_VENTANA_ENTREGA_MS; };
+  let n = null;
+  const cuentas = () => { if (n == null && crudos != null) n = k_conteos(crudos.map(([k, v]) => k_desdeCrudo(k, v)), ahora); return n; };
+  if (!mananaEncendido) out.push({ id: K_ID_MANANA, accion: 'cancelar', motivo: 'apagado' });
+  else if (esperando(K_ID_MANANA)) out.push({ id: K_ID_MANANA, accion: 'dejar', motivo: 'por entregar' });
+  else {
+    const c = cuentas();
+    if (c == null) out.push({ id: K_ID_MANANA, accion: 'dejar', motivo: 'sin datos' });
+    else { const m = k_manana(c.pendientesManana, c.vencidosTotal, ahora); out.push({ id: K_ID_MANANA, accion: 'programar', motivo: 'encendido', horaMs: m.horaMs, hora: m.hora, body: m.body }); }
+  }
+  if (!nocheEncendido) out.push({ id: K_ID_NOCHE, accion: 'cancelar', motivo: 'apagado' });
+  else if (esperando(K_ID_NOCHE)) out.push({ id: K_ID_NOCHE, accion: 'dejar', motivo: 'por entregar' });
+  else {
+    const c = cuentas();
+    if (c == null) out.push({ id: K_ID_NOCHE, accion: 'dejar', motivo: 'sin datos' });
+    else {
+      const m = k_noche(c.pendientesHoy, ahora);
+      if (m.seProgramaria === true) out.push({ id: K_ID_NOCHE, accion: 'programar', motivo: 'encendido', horaMs: m.horaMs, hora: m.hora, body: m.body });
+      else out.push({ id: K_ID_NOCHE, accion: 'cancelar', motivo: c.pendientesHoy > 0 ? 'ya pasaron las 20:00' : 'sin pendientes' });
+    }
+  }
+  return out;
+}
+
 // EspejoArbol.kt
 function k_muestra(v) {
   if (v == null) return 'nada';
@@ -276,18 +319,31 @@ const BLOQUE_AVISOS = (() => {
   if (i < 0 || j < 0) throw new Error('no se encontró el bloque de LocalNotifications');
   return html.slice(i, j);
 })();
-const INICIO_ESPEJO = '// ── Espejo nativo de este aviso (v417)';
-const FIN_ESPEJO = '// ── fin del espejo ──';
-/** El mismo bloque sin el espejo: lo que había antes de la v417. */
-function sinEspejo(bloque) {
-  let s = bloque, n = 0;
-  for (;;) {
-    const i = s.indexOf(INICIO_ESPEJO); if (i < 0) break;
-    const j = s.indexOf(FIN_ESPEJO, i); if (j < 0) throw new Error('espejo sin rótulo de cierre');
-    const ini = s.lastIndexOf('\n', i) + 1;
-    const fin = s.indexOf('\n', j) + 1;
-    s = s.slice(0, ini) + s.slice(fin); n++;
-  }
+/**
+ * Lo que la v417 agregó al script de los avisos va ROTULADO, para poder
+ * quitarlo y volver a tener lo de antes:
+ *   · los bloques del espejo, entre sus dos rótulos (uno por aviso);
+ *   · el bloque de los avisos nativos, entre sus dos rótulos;
+ *   · las líneas sueltas de los avisos nativos, con su marca al final.
+ */
+const ROTULOS = [
+  ['// ── Espejo nativo de este aviso (v417)', '// ── fin del espejo ──'],
+  ['// ── Avisos nativos (v417)', '// ── fin de los avisos nativos ──'],
+];
+const MARCA_LINEA = '// ← avisos nativos (v417)';
+/** El mismo bloque sin nada de la v417: lo que había antes. */
+function antesDeLaV417(bloque) {
+  let s = bloque;
+  const n = { espejo: 0, nativos: 0, lineas: 0 };
+  ROTULOS.forEach(([ini, fin], r) => {
+    for (;;) {
+      const i = s.indexOf(ini); if (i < 0) break;
+      const j = s.indexOf(fin, i); if (j < 0) throw new Error('bloque sin rótulo de cierre: ' + ini);
+      s = s.slice(0, s.lastIndexOf('\n', i) + 1) + s.slice(s.indexOf('\n', j) + 1);
+      if (r === 0) n.espejo++; else n.nativos++;
+    }
+  });
+  s = s.split('\n').filter(l => { const f = l.includes(MARCA_LINEA); if (f) n.lineas++; return !f; }).join('\n');
   return { s, n };
 }
 
@@ -305,18 +361,20 @@ const CODIGO_MODULO = [
  * FirebaseNativePlugin). `bloque` es el script de los avisos, con o sin
  * espejo.
  */
-function telefono(bloque) {
-  const t = { ahora: 0, permiso: true, avisos: {}, espejos: [], log: [], modoEspejo: 'normal' };
+function telefono(bloque, plugin = 'ausente', { kotlin = false } = {}) {
+  // t.kotlin: si Kotlin tiene ya la cartera nativa (y por tanto los avisos).
+  const t = { ahora: 0, permiso: true, avisos: {}, espejos: [], log: [], modoEspejo: 'normal', configuraciones: [],
+    kotlin, oyentes: {}, estados: 0 };
   class FakeDate extends REAL_DATE {
     constructor(...a) { if (a.length === 0) super(t.ahora); else super(...a); }
     static now() { return t.ahora; }
   }
   const elemento = () => ({ textContent: '', innerHTML: '', style: {}, classList: { add() {}, remove() {}, toggle() {} } });
   const ctx = vm.createContext({
-    Date: FakeDate, Number, Object, Array, Math, String, JSON, isFinite, isNaN,
+    Date: FakeDate, Number, Object, Array, Math, String, JSON, isFinite, isNaN, setTimeout, clearTimeout,
     console: { warn() {}, log() {} },
     document: { getElementById: elemento },
-    localStorage: { getItem: k => (k in t.avisos ? t.avisos[k] : null), setItem() {} },
+    localStorage: { getItem: k => (k in t.avisos ? t.avisos[k] : null), setItem: (k, v) => { t.avisos[k] = String(v); } },
     alert() {},
   });
   ctx.Capacitor = { Plugins: {
@@ -332,6 +390,44 @@ function telefono(bloque) {
       espejo: o => { t.espejos.push(o); return Promise.resolve(); },
     },
   } };
+  // AvisosPlugin (Kotlin) en sus modos:
+  //   ausente  APK viejo, sin el plugin;
+  //   kotlin   el de verdad: los tiene si y solo si t.kotlin (cartera nativa leída);
+  //   inactivo AvisosNativos.ACTIVO = false;
+  //   error    Kotlin falló y lo dice (activo:false con error);
+  //   rota     el puente lanza al llamar, sin promesa;
+  //   falla    estado() rechaza;
+  //   lenta    estado() tarda 1.5 s (y diría que sí).
+  const respuesta = () => plugin === 'kotlin' ? { activo: t.kotlin, motivo: t.kotlin ? '' : 'sin cartera nativa' }
+    : plugin === 'inactivo' ? { activo: false, motivo: 'AvisosNativos.ACTIVO apagado' }
+    : plugin === 'error' ? { activo: false, motivo: 'error en Kotlin', error: 'IllegalStateException: x' }
+    : { activo: plugin === 'lenta' && t.kotlin, motivo: '' };
+  if (plugin !== 'ausente') ctx.Capacitor.Plugins.AvisosPlugin = {
+    configurar: o => {
+      t.configuraciones.push({ manana: o.manana, noche: o.noche, espejosAntes: t.espejos.length });
+      if (plugin === 'rota') throw new Error('puente roto');
+      return Promise.resolve(respuesta());
+    },
+    estado: () => {
+      t.estados++;
+      if (plugin === 'rota') throw new Error('puente roto');
+      if (plugin === 'falla') return Promise.reject(new Error('sin respuesta del plugin'));
+      if (plugin === 'lenta') return new Promise(r => setTimeout(() => r(respuesta()), 1500));
+      return Promise.resolve(respuesta());
+    },
+    addListener: (evento, fn) => {
+      if (plugin === 'rota') throw new Error('puente roto');
+      (t.oyentes[evento] = t.oyentes[evento] || []).push(fn);
+      return Promise.resolve({ remove() {} });
+    },
+  };
+  /** Kotlin emite un evento (notifyListeners). Devuelve cuántos lo oyeron. */
+  t.emitir = async evento => {
+    const fs = t.oyentes[evento] || [];
+    for (const f of fs) f({});
+    await new Promise(r => setImmediate(r));
+    return fs.length;
+  };
   vm.runInContext(`
     var window = globalThis; var MARCA = 'Convenios';
     var DB = {}; var hoyBusqueda = ''; var ICONS = {};
@@ -343,12 +439,33 @@ function telefono(bloque) {
     })();
     var __espejoReal = window._espejoNativo;
     var __promesas = [];
+    // cambiarAviso llama a window.renderHoy(): aquí la parte de dibujo
+    // truena (no está cargada), en el teléfono no. Solo en la simulación.
+    var __renderHoyReal = renderHoy;
+    window.renderHoy = function () { try { __renderHoyReal(); } catch (e) { /* dibujo ausente en la simulación */ } };
     for (const f of ['programarResumenManana', 'programarRecordatorioNoche']) {
       const orig = window[f];
       window[f] = function () { const p = orig.apply(this, arguments); __promesas.push(p); return p; };
     }
   `, ctx);
 
+  t.ctx = ctx;
+  /** Espera la primera configuración (la de al cargar) y aparta lo que hizo. */
+  t.listo = async () => {
+    if (ctx.__avisosNativosListo) await ctx.__avisosNativosListo;
+    await new Promise(r => setImmediate(r));
+    t.logCarga = t.log.slice(); t.log = [];
+    return t;
+  };
+  /** El gestor toca un interruptor en Ajustes (cambiarAviso), con permiso. */
+  t.cambiar = async (db, ahora, clave, encender) => {
+    t.ahora = ahora; t.permiso = true; t.espejos = []; t.log = []; t.configuraciones = [];
+    ctx.DB = db; ctx.__promesas = []; ctx._espejoNativo = ctx.__espejoReal;
+    const ok = await ctx.cambiarAviso(clave, encender);
+    await Promise.all(ctx.__promesas);
+    await new Promise(r => setImmediate(r));
+    return { ok, espejos: t.espejos.slice(), log: t.log.slice(), configuraciones: t.configuraciones.slice() };
+  };
   /** Un renderHoy completo: devuelve lo que se mandó al espejo y lo que se programó. */
   t.render = async (db, ahora, { manana = true, noche = true, permiso = true, modoEspejo = 'normal' } = {}) => {
     t.ahora = ahora; t.permiso = permiso; t.espejos = []; t.log = [];
@@ -359,7 +476,7 @@ function telefono(bloque) {
     let error = null;
     // renderHoy sigue pintando después de programar los avisos, y aquí no
     // están las funciones de dibujo: lo que truene DESPUÉS no importa.
-    try { ctx.renderHoy(); } catch (e) { error = e; }
+    try { ctx.__renderHoyReal(); } catch (e) { error = e; }
     if (ctx.__promesas.length !== 2) throw new Error('renderHoy no llegó a los avisos: ' + (error && error.message));
     await Promise.all(ctx.__promesas);
     return { espejos: t.espejos.slice(), log: t.log.slice() };
@@ -549,15 +666,29 @@ async function unaZona() {
   const zona = process.env.TZ;
   const hechos = [], fallos = [];
   const comprueba = (que, ok, detalle) => (ok ? hechos : fallos).push((ok ? '  ✓ ' : '  ✗ ') + que + (!ok && detalle ? '\n      ' + detalle : ''));
-  const tel = telefono(BLOQUE_AVISOS);
-  const { s: bloqueViejo, n: quitados } = sinEspejo(BLOQUE_AVISOS);
-  const telViejo = telefono(bloqueViejo);
+  // tel: el APK sin AvisosPlugin (JS programa, como siempre).
+  // telViejo: el código de ANTES de la v417, recortado del actual.
+  // telNativo: el plugin de verdad. Arranca SIN cartera nativa, como en
+  //   el teléfono; telNativo.kotlin = true es «ya llegó la cartera».
+  // telCargada: el plugin con la cartera nativa ya leída al cargar JS.
+  // telOtros: el plugin está pero no puede tener los avisos.
+  const tel = await telefono(BLOQUE_AVISOS).listo();
+  const { s: bloqueViejo, n: quitados } = antesDeLaV417(BLOQUE_AVISOS);
+  const telViejo = await telefono(bloqueViejo).listo();
+  const telNativo = await telefono(BLOQUE_AVISOS, 'kotlin', { kotlin: false }).listo();
+  const telCargada = await telefono(BLOQUE_AVISOS, 'kotlin', { kotlin: true }).listo();
+  const telOtros = {};
+  for (const m of ['inactivo', 'error', 'rota', 'falla']) telOtros[m] = await telefono(BLOQUE_AVISOS, m).listo();
 
   // 1 · miles de carteras: el espejo de JS contra el port
   let n = 0, malos = 0, primera = '', sinComparar = 0;
   const vistos = { hoyUno: 0, hoyVarios: 0, hoyCero: 0, mananaVacio: 0, mananaDos: 0, vencUno: 0, noche: 0, nocheNo: 0, hoyA8: 0, manA8: 0, cobradosHoy: 0 };
   const conducta = { casos: 0, malos: 0, primera: '' };
   const fijo = { casos: 0, malos: 0, primera: '' };
+  const decide = { casos: 0, malos: 0, primera: '', programados: 0, cancelados: 0 };
+  const nativo = { casos: 0, malos: 0, primera: '' };
+  const otros = { casos: 0, malos: 0, primera: '' };
+  const sinCartera = { casos: 0, malos: 0, primera: '' };
   const tam = [0, 1, 3, 12, 40, 120, 300];
   const momentos = [];
   for (let i = 0; i < 2000; i++) momentos.push(instante());
@@ -600,8 +731,25 @@ async function unaZona() {
       if (!conducta.primera) conducta.primera = 'programado ' + orden(r.log) + '\n      espejo     ' + orden(esperado);
     }
 
-    // 3 · sin los bloques del espejo, la conducta es la misma (y si el
-    //     espejo falta o revienta, también)
+    // 2b · Kotlin (AvisosContrato.decidir) programa lo mismo que JS
+    //      programaba: con permiso, los mismos avisos con el mismo texto y
+    //      el mismo instante, y ninguno que JS no programara. (Sin permiso
+    //      JS no programaba y Kotlin sí: el permiso lo mira al publicar.)
+    if (opciones.permiso) {
+      decide.casos++;
+      const dec = k_decidir(lista, opciones.manana, opciones.noche, {}, ahora);
+      const deKotlin = dec.filter(d => d.accion === 'programar').map(d => ({ id: d.id, title: 'Convenios', body: d.body, at: d.horaMs }));
+      const deJs = r.log.filter(x => typeof x === 'object');
+      decide.programados += deKotlin.length;
+      decide.cancelados += dec.filter(d => d.accion === 'cancelar').length;
+      if (orden(deKotlin) !== orden(deJs) || dec.some(d => d.accion === 'dejar') || dec.length !== 2) {
+        decide.malos++;
+        if (!decide.primera) decide.primera = 'JS ' + orden(deJs) + '\n      Kotlin ' + JSON.stringify(dec);
+      }
+    }
+
+    // 3 · sin nada de la v417, la conducta es la misma (y si el espejo
+    //     falta o revienta, también)
     if (i % 4 === 0) {
       const modo = uno(['normal', 'revienta', 'ausente']);
       const antes = await telViejo.render(JSON.parse(JSON.stringify(db)), ahora, opciones);
@@ -609,8 +757,36 @@ async function unaZona() {
       fijo.casos++;
       if (JSON.stringify(antes.log) !== JSON.stringify(ahoraSi.log)) {
         fijo.malos++;
-        if (!fijo.primera) fijo.primera = modo + ': sin espejo ' + JSON.stringify(antes.log) + '\n      con espejo ' + JSON.stringify(ahoraSi.log);
+        if (!fijo.primera) fijo.primera = modo + ': antes ' + JSON.stringify(antes.log) + '\n      ahora ' + JSON.stringify(ahoraSi.log);
       }
+      // …y con el plugin presente pero sin poder tener los avisos
+      //    (ACTIVO apagado, error, puente roto, estado() que falla), también.
+      const m = uno(['inactivo', 'error', 'rota', 'falla']);
+      const otro = await telOtros[m].render(JSON.parse(JSON.stringify(db)), ahora, opciones);
+      otros.casos++;
+      if (JSON.stringify(antes.log) !== JSON.stringify(otro.log)) {
+        otros.malos++;
+        if (!otros.primera) otros.primera = m + ': antes ' + JSON.stringify(antes.log) + '\n      ahora ' + JSON.stringify(otro.log);
+      }
+      // …y con el plugin de verdad SIN cartera nativa todavía: JS programa como antes.
+      const sc = await telNativo.render(JSON.parse(JSON.stringify(db)), ahora, opciones);
+      sinCartera.casos++;
+      if (JSON.stringify(antes.log) !== JSON.stringify(sc.log)) {
+        sinCartera.malos++;
+        if (!sinCartera.primera) sinCartera.primera = 'antes ' + JSON.stringify(antes.log) + '\n      ahora ' + JSON.stringify(sc.log);
+      }
+    }
+
+    // 3b · con la cartera nativa (Kotlin a cargo), JS no programa nada:
+    //      solo cancela lo suyo, y el espejo se manda igual, con lo mismo.
+    if (i % 4 === 1) {
+      telNativo.kotlin = true;
+      const k = await telNativo.render(JSON.parse(JSON.stringify(db)), ahora, opciones);
+      telNativo.kotlin = false;
+      nativo.casos++;
+      const bien = JSON.stringify(k.log.slice().sort()) === JSON.stringify(['cancel 9001', 'cancel 9002']) &&
+        JSON.stringify(k.espejos) === JSON.stringify(r.espejos);
+      if (!bien) { nativo.malos++; if (!nativo.primera) nativo.primera = JSON.stringify(k.log) + ' · espejos ' + k.espejos.length; }
     }
   }
   comprueba(`${n} avisos de ${momentos.length} carteras al azar: el port da lo mismo que JS`, malos === 0 && sinComparar === 0 && n === momentos.length * 2,
@@ -621,8 +797,144 @@ async function unaZona() {
     Object.values(vistos).every(v => v >= 20), JSON.stringify(vistos));
   comprueba(`${conducta.casos} renderHoy: lo que se programa (o no) es lo que dice el espejo, encendido o apagado, con permiso o sin él`,
     conducta.malos === 0, conducta.primera);
-  comprueba(`sin los ${quitados} bloques del espejo, las llamadas a LocalNotifications son idénticas (${fijo.casos} casos, con el espejo sano, reventado o ausente)`,
-    quitados === 2 && fijo.malos === 0, fijo.primera || 'bloques quitados: ' + quitados);
+  comprueba(`${decide.casos} renderHoy con permiso: Kotlin (decidir) programa lo mismo que JS, mismo texto y mismo instante ` +
+    `(${decide.programados} programados, ${decide.cancelados} cancelados)`,
+    decide.malos === 0 && decide.programados > 500 && decide.cancelados > 500, decide.primera);
+  comprueba(`sin AvisosPlugin (APK viejo): conducta idéntica a la de antes de la v417 (${fijo.casos} casos, con el espejo sano, reventado o ausente; ` +
+    `quitados ${quitados.espejo} bloques del espejo, ${quitados.nativos} de avisos nativos y ${quitados.lineas} líneas)`,
+    quitados.espejo === 2 && quitados.nativos === 1 && quitados.lineas === 4 && fijo.malos === 0, fijo.primera || JSON.stringify(quitados));
+  comprueba(`con AvisosPlugin pero sin poder tener los avisos (ACTIVO apagado, error, puente roto, estado() que falla): idéntica a antes (${otros.casos} casos)`,
+    otros.malos === 0 && otros.casos > 100, otros.primera);
+  comprueba(`con AvisosPlugin SIN cartera nativa todavía: JS programa exactamente como antes (${sinCartera.casos} casos)`,
+    sinCartera.malos === 0 && sinCartera.casos > 100, sinCartera.primera);
+  comprueba(`con la cartera nativa (Kotlin a cargo): JS solo cancela 9001 y 9002, no programa nada, y el espejo sale igual (${nativo.casos} casos)`,
+    nativo.malos === 0 && nativo.casos > 100, nativo.primera);
+
+  // 3c · al cargar: quién llama a configurar, con qué, y qué se limpia
+  {
+    const cfg = telNativo.configuraciones[0];
+    comprueba('al cargar sin cartera nativa: JS le pasa los interruptores a Kotlin, escucha «avisosTomados» y NO cancela lo suyo',
+      telNativo.configuraciones.length === 1 && cfg.manana === false && cfg.noche === false &&
+      telNativo.logCarga.length === 0 && (telNativo.oyentes.avisosTomados || []).length === 1,
+      JSON.stringify(telNativo.configuraciones) + ' · ' + JSON.stringify(telNativo.logCarga));
+    comprueba('…con la cartera nativa ya leída al cargar, limpia 9001 y 9002 de LocalNotifications en ese momento',
+      JSON.stringify(telCargada.logCarga) === JSON.stringify(['cancel 9001,9002']), JSON.stringify(telCargada.logCarga));
+    comprueba('…sin poder tenerlos no limpia nada, y sin plugin ni lo llama',
+      Object.values(telOtros).every(t => t.configuraciones.length === 1 && t.logCarga.length === 0) &&
+      tel.configuraciones.length === 0 && tel.logCarga.length === 0);
+  }
+
+  // 3c' · el traspaso: sin cartera JS programa; llega la cartera, Kotlin
+  //       emite «avisosTomados» y JS cancela en ese momento los suyos.
+  {
+    const ahora = new REAL_DATE(2026, 8, 28, 12).getTime();
+    const db = JSON.parse(JSON.stringify(CARTERA_FIJA));
+    telNativo.kotlin = false;
+    const antes = await telNativo.render(db, ahora, { manana: true, noche: true });
+    const programados = antes.log.filter(x => typeof x === 'object').map(x => x.id).sort().join(',');
+    telNativo.log = [];
+    telNativo.kotlin = true;
+    const oyeron = await telNativo.emitir('avisosTomados');
+    const alOir = telNativo.log.slice();
+    const despues = await telNativo.render(db, ahora, { manana: true, noche: true });
+    const ultimo = telNativo.ctx.__avisosUltimo;
+    telNativo.kotlin = false;
+    comprueba('traspaso: sin cartera JS programa 9001 y 9002; llega la cartera → «avisosTomados» → JS los cancela ahí mismo y ya no programa',
+      programados === '9001,9002' && oyeron === 1 && JSON.stringify(alOir) === JSON.stringify(['cancel 9001,9002']) &&
+      despues.log.every(x => typeof x === 'string') && ultimo && ultimo.quien === 'kotlin',
+      `programados ${programados} · oyeron ${oyeron} · al oír ${JSON.stringify(alOir)} · después ${JSON.stringify(despues.log)}`);
+  }
+
+  // 3c'' · un puente que tarda más de 1 s o que falla: JS programa como antes.
+  {
+    const lenta = await telefono(BLOQUE_AVISOS, 'lenta', { kotlin: true }).listo();
+    let igual = true, lento = true, motivoL = '', det = '';
+    for (const h of [9, 13, 19]) {
+      const ahora = new REAL_DATE(2026, 8, 28, h, 30).getTime();
+      const db = JSON.parse(JSON.stringify(CARTERA_FIJA));
+      const a = await telViejo.render(db, ahora, { manana: true, noche: true });
+      const t0 = REAL_DATE.now();
+      const b = await lenta.render(db, ahora, { manana: true, noche: true });
+      const ms = REAL_DATE.now() - t0;
+      if (JSON.stringify(a.log) !== JSON.stringify(b.log)) { igual = false; det = JSON.stringify(a.log) + ' / ' + JSON.stringify(b.log); }
+      if (ms < 1000 || ms > 2500) { lento = false; det += ' ms=' + ms; }
+      motivoL = (lenta.ctx.__avisosUltimo || {}).motivo;
+    }
+    const f = telOtros.falla.ctx.__avisosUltimo || {};
+    comprueba('puente que tarda más de 1 s: JS no espera más y programa igual que antes (y lo dice)',
+      igual && lento && motivoL === 'el puente no contestó en 1 s', det + ' · ' + motivoL);
+    comprueba('puente que falla: JS programa igual que antes (y lo dice)',
+      f.quien === 'js' && /^el puente falló/.test(f.motivo || ''), JSON.stringify(f));
+  }
+
+  // 3d · cambiarAviso: Kotlin se entera ANTES de que renderHoy reprograme
+  {
+    const ahora = new REAL_DATE(2026, 8, 28, 12).getTime();
+    const db = cartera(ahora, 40);
+    telNativo.kotlin = true;
+    await telNativo.render(db, ahora, { manana: false, noche: false });
+    const enc = await telNativo.cambiar(db, ahora, 'noche', true);
+    const apa = await telNativo.cambiar(db, ahora, 'noche', false);
+    comprueba('cambiarAviso con Kotlin a cargo: configurar con el valor nuevo, antes del renderHoy, y JS no programa',
+      enc.ok === true && enc.configuraciones.length === 1 && enc.configuraciones[0].noche === true && enc.configuraciones[0].manana === false &&
+      enc.configuraciones[0].espejosAntes === 0 && enc.espejos.length === 2 && enc.log.every(x => typeof x === 'string') &&
+      apa.configuraciones.length === 1 && apa.configuraciones[0].noche === false,
+      JSON.stringify(enc) + ' / ' + JSON.stringify(apa.configuraciones));
+    telNativo.kotlin = false;
+    await telNativo.render(db, ahora, { manana: false, noche: false });
+    await telViejo.render(db, ahora, { manana: false, noche: false });
+    const sc = await telNativo.cambiar(db, ahora, 'manana', true);
+    const vj = await telViejo.cambiar(db, ahora, 'manana', true);
+    comprueba('cambiarAviso SIN cartera nativa: configura, y JS programa igual que antes de la v417',
+      sc.ok === true && sc.configuraciones.length === 1 && sc.configuraciones[0].manana === true &&
+      JSON.stringify(sc.log) === JSON.stringify(vj.log) && sc.log.some(x => typeof x === 'object' && x.id === 9001),
+      JSON.stringify(sc.log) + ' / ' + JSON.stringify(vj.log));
+    await tel.render(db, ahora, { manana: false, noche: false });
+    await telViejo.render(db, ahora, { manana: false, noche: false });
+    const a = await tel.cambiar(db, ahora, 'manana', true);
+    const b = await telViejo.cambiar(db, ahora, 'manana', true);
+    comprueba('cambiarAviso sin AvisosPlugin: igual que antes de la v417 (y programa JS)',
+      a.ok === true && a.configuraciones.length === 0 && JSON.stringify(a.log) === JSON.stringify(b.log) && a.log.some(x => typeof x === 'object' && x.id === 9001),
+      JSON.stringify(a.log) + ' / ' + JSON.stringify(b.log));
+  }
+
+  // 3f · Ajustes → Permisos dice quién los tiene, con la función REAL
+  {
+    const codigo = recortar(html, 'function _ajAvisosTexto()');
+    const pinta = (diag, ultimo) => {
+      const c = vm.createContext({ Date: REAL_DATE, _ajFirebaseDiag: diag, window: { __avisosUltimo: ultimo } });
+      vm.runInContext(codigo + '\nglobalThis.__t = _ajAvisosTexto();', c);
+      return c.__t;
+    };
+    const k = pinta({ avisos: { activo: true, aCargo: true, motivo: '', avisos: [
+      { id: 9001, nombre: '8:00', encendido: true, hora: '29/9/2026 8:00', ultimaAccion: 'programar', ultimoMotivo: 'encendido' },
+      { id: 9002, nombre: '20:00', encendido: true, hora: '', ultimaAccion: 'cancelar', ultimoMotivo: 'sin pendientes' }] } }, null);
+    const j = pinta({ avisos: { activo: true, aCargo: false, motivo: 'sin cartera nativa', avisos: [
+      { id: 9001, nombre: '8:00', encendido: true, hora: '29/9/2026 8:00' }, { id: 9002, nombre: '20:00', encendido: false, hora: '' }] } },
+      { quien: 'js', motivo: 'sin cartera nativa', ms: new REAL_DATE(2026, 8, 28, 12, 5).getTime() });
+    const v = pinta({ conectado: true }, null);
+    comprueba('Permisos: con Kotlin a cargo dice «Kotlin» y la hora de cada aviso (o por qué no)',
+      /los programa Kotlin/.test(k) && /8:00: programado para 29\/9\/2026 8:00/.test(k) && /20:00: sin programar — sin pendientes/.test(k), k);
+    comprueba('Permisos: sin cartera dice «JS» y por qué, lo que Kotlin conserva de antes y la última decisión de JS',
+      /los programa JS \(LocalNotifications\) — sin cartera nativa/.test(j) && /Kotlin conserva de antes: 8:00 → 29\/9\/2026 8:00/.test(j) &&
+      /\(12:05\): los programó JS — sin cartera nativa/.test(j), j);
+    comprueba('Permisos: un build sin avisos nativos lo dice, no revienta', /los programa JS .*no trae los avisos nativos/.test(v), v);
+  }
+
+  // 3e · decidir(): sin datos y «por entregar»
+  {
+    const ahora = new REAL_DATE(2026, 8, 28, 8, 20).getTime();
+    const lista = crudos(CARTERA_FIJA);
+    const acc = d => d.map(x => x.id + ':' + x.accion + ':' + x.motivo).join(' ');
+    const sinDatos = acc(k_decidir(null, true, false, {}, ahora));
+    const porEntregar = acc(k_decidir(lista, true, true, { 9001: new REAL_DATE(2026, 8, 28, 8, 0).getTime() }, ahora));
+    const perdida = k_decidir(lista, true, true, { 9001: new REAL_DATE(2026, 8, 28, 8, 0).getTime() }, ahora + 60 * 60 * 1000);
+    comprueba('decidir: sin datos deja lo encendido y cancela lo apagado; una alarma atrasada menos de 1 h no se pisa',
+      sinDatos === '9001:dejar:sin datos 9002:cancelar:apagado' &&
+      porEntregar === '9001:dejar:por entregar 9002:programar:encendido' &&
+      perdida[0].accion === 'programar' && new REAL_DATE(perdida[0].horaMs).getDate() === 29,
+      sinDatos + ' | ' + porEntregar + ' | ' + JSON.stringify(perdida[0]));
+  }
 
   // 4 · el caso fijo, idéntico
   {
@@ -686,6 +998,59 @@ function estaticas() {
   comprueba('las horas del Kotlin son las del script (8 y 20)',
     /const val HORA_MANANA = 8/.test(kt) && /const val HORA_NOCHE = 20/.test(kt) &&
     /proxima\.setHours\(8, 0, 0, 0\)/.test(BLOQUE_AVISOS) && /hoyA20\.setHours\(20, 0, 0, 0\)/.test(BLOQUE_AVISOS));
+
+  // ── Los avisos los programa Kotlin (v417) ──
+  const AV = (f) => leer('native-plugins', 'avisos', 'java', 'mx', 'controla', 'convau', f);
+  const plugin = AV('AvisosPlugin.kt'), nativos = AV('AvisosNativos.kt'), alarma = AV('AvisoAlarma.kt'), reinicio = AV('AvisosReinicio.kt');
+  const puente = leer('native-plugins', 'firebase', 'java', 'mx', 'controla', 'convau', 'FirebaseNativeBridge.kt');
+  const flujo = leer('.github', 'workflows', 'build-apk.yml');
+  comprueba('AvisosPlugin: el nombre, el método y los campos son los que usa JS (manana, noche → activo)',
+    /@CapacitorPlugin\(name = "AvisosPlugin"\)\s*\nclass AvisosPlugin : Plugin\(\)/.test(plugin) && /fun configurar\(call: PluginCall\)/.test(plugin) &&
+    /call\.getBoolean\("manana"/.test(plugin) && /call\.getBoolean\("noche"/.test(plugin) && /o\.put\("activo"/.test(plugin) &&
+    /const AvisosPlugin = P\.AvisosPlugin;/.test(BLOQUE_AVISOS) &&
+    /AvisosPlugin\.configurar\(\{ manana: window\.avisoActivo\('manana'\), noche: window\.avisoActivo\('noche'\) \}\)/.test(BLOQUE_AVISOS) &&
+    /window\.__avisosNativos = !!\(r && r\.activo\)/.test(BLOQUE_AVISOS));
+  comprueba('AvisosPlugin: configurar y estado resuelven siempre, con activo y motivo (activo:false si Kotlin falla)',
+    (plugin.match(/call\.resolve\(o\)/g) || []).length === 2 && (plugin.match(/o\.put\("activo", false\)/g) || []).length === 2 &&
+    /fun estado\(call: PluginCall\)/.test(plugin) && (plugin.match(/o\.put\("motivo", e\.motivo\)/g) || []).length === 2 &&
+    /AvisosPlugin\.estado\(\)/.test(BLOQUE_AVISOS));
+  const nombres = ['aCargo', 'motivo', 'avisos'].every(k => nativos.includes('o.put("' + k + '"')) &&
+    ['nombre', 'encendido', 'hora', 'ultimaAccion', 'ultimoMotivo'].every(k => nativos.includes('a.put("' + k + '"'));
+  const textoAvisos = recortar(html, 'function _ajAvisosTexto()');
+  comprueba('Kotlin toma los avisos SOLO con la cartera nativa, y avisa el traspaso una vez con «avisosTomados», el nombre que escucha JS',
+    /!hayCartera -> "sin cartera nativa"/.test(kt) &&
+    /AvisosContrato\.motivoSinKotlin\(ACTIVO, FirebaseNativeBridge\.clientesCrudosParaEspejo\(\) != null\)/.test(nativos) &&
+    /traspaso = e\.aCargo && !ultimoACargo/.test(nativos) && /AvisosPlugin\.emitirTomados\(\)/.test(nativos) &&
+    /const val EVENTO_TOMADOS = "avisosTomados"/.test(plugin) && /hasListeners\(evento\)/.test(plugin) &&
+    /AvisosPlugin\.addListener\('avisosTomados'/.test(BLOQUE_AVISOS));
+  comprueba('Permisos: el resumen de Kotlin viaja en el diagnóstico y sus campos son los que lee _ajAvisosTexto, en su propio bloque',
+    /o\.put\("avisos", AvisosNativos\.resumen\(\)\)/.test(puente) && nombres &&
+    ['a.aCargo', 'a.motivo', 'a.avisos', 'x.nombre', 'x.encendido', 'x.hora', 'x.ultimaAccion', 'x.ultimoMotivo'].every(k => textoAvisos.includes(k)) &&
+    /campos\.push\(\{tipo:'mono', texto:_ajAvisosTexto\(\)\}\)/.test(html) && /\$\{avisosTxt\}/.test(html));
+  comprueba('AvisosPlugin.load guarda el contexto y reprograma al arrancar',
+    /override fun load\(\)[\s\S]*AvisosNativos\.iniciar\(context\)/.test(plugin));
+  const iCrudos = puente.indexOf('clientesCrudos = crudos'), iAvisos = puente.indexOf('AvisosNativos.alLeerClientes()');
+  comprueba('FirebaseNativeBridge reprograma los avisos en cada lectura, después de la cartera cruda y en su propio try',
+    iCrudos > 0 && iAvisos > iCrudos && /try \{\s*AvisosNativos\.alLeerClientes\(\)\s*\} catch/.test(puente));
+  comprueba('AvisosNativos decide con AvisosContrato.decidir sobre la cartera cruda, con los interruptores guardados',
+    /AvisosContrato\.decidir\(\s*FirebaseNativeBridge\.clientesCrudosParaEspejo\(\)/.test(nativos) &&
+    /"aviso:manana"/.test(nativos) && /"aviso:noche"/.test(nativos) && /const val ACTIVO = true/.test(nativos));
+  comprueba('AvisosNativos programa con AlarmManager …AndAllowWhileIdle (exacta si Android la permite) y no con WorkManager',
+    /setAndAllowWhileIdle\(AlarmManager\.RTC_WAKEUP/.test(nativos) && /setExactAndAllowWhileIdle\(AlarmManager\.RTC_WAKEUP/.test(nativos) &&
+    /canScheduleExactAlarms\(\)/.test(nativos) && !/^import androidx\.work/m.test(nativos));
+  comprueba('al publicar: permiso POST_NOTIFICATIONS consultado, canal propio, título «Convenios», abre la app al tocar',
+    /Manifest\.permission\.POST_NOTIFICATIONS/.test(nativos) && /createNotificationChannel/.test(nativos) &&
+    /TITULO = "Convenios"/.test(nativos) && /getLaunchIntentForPackage/.test(nativos) && /nm\.notify\(ETIQUETA, id, n\)/.test(nativos));
+  comprueba('la alarma lleva la misma acción que espera el receptor, y el reinicio escucha BOOT_COMPLETED',
+    /setAction\(ACCION\)/.test(nativos) && /intent\.action != AvisosNativos\.ACCION/.test(alarma) &&
+    /class AvisoAlarma : BroadcastReceiver\(\)/.test(alarma) && /class AvisosReinicio : BroadcastReceiver\(\)/.test(reinicio) &&
+    /Intent\.ACTION_BOOT_COMPLETED/.test(reinicio) && /AvisosNativos\.restaurar\(context\)/.test(reinicio));
+  const iPaso = flujo.indexOf('- name: Declarar el receptor de los avisos en el manifest');
+  const paso = iPaso > 0 ? flujo.slice(iPaso, flujo.indexOf('\n      - name:', iPaso + 10)) : '';
+  comprueba('build-apk.yml declara los dos receptores (no exportados, BOOT_COMPLETED) antes de compilar, y los permisos están',
+    paso.includes('android:name="mx.controla.convau.AvisoAlarma"') && paso.includes('android:name="mx.controla.convau.AvisosReinicio"') &&
+    paso.includes('android.intent.action.BOOT_COMPLETED') && !paso.includes('exported="true"') && paso.includes('sys.exit(1)') &&
+    iPaso < flujo.indexOf('- name: Compilar') && /android\.permission\.RECEIVE_BOOT_COMPLETED/.test(flujo) && /android\.permission\.POST_NOTIFICATIONS/.test(flujo));
   return { hechos, fallos };
 }
 
@@ -699,7 +1064,7 @@ function hijo(zona, flag) {
 if (process.argv.includes('--zona-hija')) {
   process.exit(await unaZona() ? 1 : 0);
 } else if (process.argv.includes('--junit-hija')) {
-  console.log(JSON.stringify(await casosFijos(telefono(BLOQUE_AVISOS))));
+  console.log(JSON.stringify(await casosFijos(await telefono(BLOQUE_AVISOS).listo())));
   process.exit(0);
 } else {
   // El caso fijo en las tres zonas, con los esperados del JS de producción.
