@@ -14,10 +14,18 @@ import android.content.Intent
  * Se declara en el manifest en el paso «Declarar el receptor de los
  * avisos en el manifest» de build-apk.yml, sin exportar: solo la dispara
  * el PendingIntent de esta misma app.
+ *
+ * Desde la v418 también recibe el aviso de cada compromiso
+ * (AvisosCompromisos, con su propia acción): el mismo receptor, sin otra
+ * declaración en el manifest.
  */
 class AvisoAlarma : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         try {
+            if (intent.action == AvisosCompromisos.ACCION) {
+                AvisosCompromisos.publicar(context, intent)
+                return
+            }
             if (intent.action != AvisosNativos.ACCION) return
             AvisosNativos.publicar(
                 context,

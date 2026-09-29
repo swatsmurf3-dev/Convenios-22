@@ -121,6 +121,11 @@ import java.util.Locale
  * reabrir, borrar) se emiten a JS como evento "fichaAccion" y JS hace
  * el trabajo real y devuelve la lista nueva.
  *
+ * DESDE LA v418, con la compuerta de PendientesDirectos abierta, la lista
+ * la arma Kotlin (PendientesContrato, comparada contra la de JS) y las
+ * cuatro acciones las escribe Kotlin: emitir() se las pasa primero a
+ * PendientesDirectos.accionCliente. La pantalla no cambia.
+ *
  * La única cuenta que sí se hace aquí es la fecha del formulario, y
  * porque no hay alternativa: el selector devuelve año, mes y día, y hay
  * que armar 'YYYY-MM-DD' con ellos.
@@ -337,6 +342,9 @@ class PendientesClienteSheet : AppCompatActivity() {
     }
 
     private fun emitir(accion: String, extras: Map<String, String>) {
+        // v418: con la compuerta abierta, guardar, cerrar, reabrir y
+        // borrar los escribe Kotlin (PendientesDirectos) y JS no se entera.
+        if (PendientesDirectos.accionCliente(accion, extras)) return
         CampanaPlugin.emitirEvento("fichaAccion", JSObject().apply {
             put("accion", accion)
             for ((k, v) in extras) put(k, v)

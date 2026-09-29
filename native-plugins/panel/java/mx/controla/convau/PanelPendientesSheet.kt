@@ -74,6 +74,12 @@ import org.json.JSONObject
  * qué cuenta como "de hoy". Las cuatro acciones que cambian datos o
  * abren otra pantalla se emiten a JS como evento "panelAccion".
  *
+ * DESDE LA v418, con la compuerta de PendientesDirectos abierta, el
+ * contenido lo arma Kotlin (PendientesContrato, comparado contra el de
+ * JS) y Cumplió / No cumplió / Reabrir los escribe Kotlin: emitir() se
+ * los pasa primero a PendientesDirectos.accionPanel. Esta pantalla no
+ * cambia: recibe el mismo JSON por recibirDatos, venga de quien venga.
+ *
  * La ÚNICA que no pasa por JS es Llamar: es un Intent de marcado puro,
  * sin lógica de negocio en medio — el mismo criterio que ya siguen Hoy
  * y Cartera. Y es ACTION_DIAL, no ACTION_CALL: el marcador prellenado
@@ -155,6 +161,9 @@ class PanelPendientesSheet : AppCompatActivity() {
         @Volatile private var keyPendienteDeAbrir: String = ""
 
         fun abrir(desde: Activity, key: String = "") {
+            // v418: con la compuerta abierta, el contenido lo arma Kotlin
+            // en este momento (PendientesDirectos), no el último de JS.
+            PendientesDirectos.antesDeAbrirPanel()
             if (yaEstaAbierta()) {
                 // Ya abierto: no se lanza otra Activity, solo se mueve
                 // la selección a donde pidió JS.
@@ -298,6 +307,9 @@ class PanelPendientesSheet : AppCompatActivity() {
     // ── Salida hacia JS ─────────────────────────────────────────────
 
     private fun emitir(accion: String, item: Item, estado: String = "") {
+        // v418: con la compuerta abierta, Cumplió / No cumplió / Reabrir
+        // los escribe Kotlin (PendientesDirectos) y JS no se entera.
+        if (PendientesDirectos.accionPanel(accion, item.key, estado)) return
         CampanaPlugin.emitirEvento("panelAccion", JSObject().apply {
             put("accion", accion)
             put("key", item.key)

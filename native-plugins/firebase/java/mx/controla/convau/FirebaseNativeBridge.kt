@@ -702,6 +702,8 @@ object FirebaseNativeBridge {
         try { o.put("nodos", resumenNodos()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         // La ficha sin JS (v418): fotos, pendientes, botones y menú del cliente.
         try { o.put("fichaNativa", JSObject().apply { put("completa", FichaCompleta.resumen()); put("acciones", AccionesFicha.resumen()) }) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
+        // La campana, los paneles y los avisos de compromisos desde Kotlin (v418).
+        try { o.put("pendientes", PendientesDirectos.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         return o
     }
 
@@ -878,6 +880,13 @@ object FirebaseNativeBridge {
             responder(null, t.javaClass.simpleName + ": " + (t.message ?: ""))
         }
     }
+
+    /**
+     * El gestor activo del lado nativo ("" si ninguno). Lo usa
+     * EspejoPendientes (v418) para no abrir una compuerta con una
+     * comparación hecha con otro gestor en el mismo proceso.
+     */
+    fun gestorActivo(): String = gestorPreparado
 
     /** Para el diagnóstico: qué nodos leyó el lado nativo y cuándo. */
     private fun resumenNodos(): JSObject {
