@@ -418,6 +418,11 @@ muerto. El código actual es el del repo.
 Además del zip, ahora se trabaja directo sobre el repo desde Claude Code.
 Lo de las secciones 4 y 5 sigue valiendo; esto es lo que cambia.
 
+**Para ubicarse en el código, leer primero `MAPA-DE-LA-APP.md`**: capas,
+secciones de `index.html`, módulos, pantallas nativas con sus eventos,
+lo que está duplicado a propósito y el estado de las herramientas.
+Si un cambio mueve algo de lo que ahí se describe, actualizar el mapa.
+
 - **La entrega es un commit, no un zip.** Se trabaja en una rama, se abre
   un PR a `main` y se hace merge cuando lo pida Angel. Mensaje de commit de
   versión: `convau-vNNN`.
