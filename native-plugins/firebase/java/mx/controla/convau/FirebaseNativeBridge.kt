@@ -273,15 +273,18 @@ object FirebaseNativeBridge {
 
     private fun observarConectividad(database: FirebaseDatabase) {
         try {
-            database.getReference(".info/connected")
-                .addValueEventListener(object : ValueEventListener {
+            val ref = database.getReference(".info/connected")
+            val escucha = object : ValueEventListener {
                     override fun onDataChange(snapshot: DataSnapshot) {
                         conectado = snapshot.getValue(Boolean::class.java) == true
                     }
                     override fun onCancelled(error: DatabaseError) {
                         conectado = false
                     }
-                })
+                }
+            ref.addValueEventListener(escucha)
+            // v419: se anota para poder soltarla al cerrar sesión (soltarEscuchas).
+            escuchasConexion.add(ref to escucha)
         } catch (err: Throwable) {
             // Solo diagnóstico: una falla aquí nunca debe propagarse.
             Traza.anota("FirebaseNativeBridge.onCancelled", err)
@@ -1044,4 +1047,214 @@ object FirebaseNativeBridge {
         }
     }
     // ═══ fin de LA FICHA SIN JS ═══
+
+    // ═══════════════════════════════════════════════════════════════
+    // LOGIN NATIVO (v419, login) — bloque propio
+    // ═══════════════════════════════════════════════════════════════
+    //
+    // Con LoginNativo.PURO la sesión nativa deja de ser «silenciosa»: ES la
+    // sesión. LoginNativo decide (sondeo, desempate, gestor); esto solo
+    // sabe hablar con el SDK nativo: entrar contestando, saber si hay
+    // sesión guardada, cerrarla soltando todo lo que escucha, vigilarla y
+    // cambiar la contraseña. Nada de aquí lo usa el camino de la v418.
+
+    /** Las escuchas de .info/connected (observarConectividad pone una por llamada). */
+    private val escuchasConexion = java.util.Collections.synchronizedList(
+        mutableListOf<Pair<com.google.firebase.database.DatabaseReference, ValueEventListener>>()
+    )
+
+    /** La vigilancia de la sesión nativa (sin JS): el FirebaseAuth y su oyente. */
+    @Volatile private var vigilancia: Pair<FirebaseAuth, FirebaseAuth.AuthStateListener>? = null
+
+    /** Los gestores de CONFIGS, en su orden —el de GESTORES—: id → apiKey. */
+    fun gestoresConfigurados(): List<Pair<String, String>> = CONFIGS.map { (id, c) -> id to c.apiKey }
+
+    /**
+     * ¿El FirebaseAuth nativo de ese gestor tiene usuario? En Android la
+     * sesión persistida se carga al crear la instancia: no hay que esperar
+     * a un aviso como en el SDK Web.
+     */
+    fun tieneSesion(context: Context, gestorId: String): Boolean {
+        val appLocal = appPara(context, gestorId) ?: return false
+        return try {
+            FirebaseAuth.getInstance(appLocal).currentUser != null
+        } catch (t: Throwable) {
+            Traza.anota("FirebaseNativeBridge.tieneSesion", t)
+            false
+        }
+    }
+
+    /**
+     * Como iniciarSesionSilenciosa, pero CONTESTA: `alTerminar(null)` con la
+     * sesión abierta (y las escuchas puestas), o la excepción del SDK. Se
+     * llama exactamente una vez, en el hilo principal.
+     */
+    fun iniciarSesion(context: Context, gestorId: String, email: String, password: String, alTerminar: (Throwable?) -> Unit) {
+        val hecho = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun responder(e: Throwable?) {
+            if (!hecho.compareAndSet(false, true)) return
+            try { alTerminar(e) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.iniciarSesion", t) }
+        }
+        val appLocal = appPara(context, gestorId)
+        if (appLocal == null) {
+            responder(IllegalStateException("sin app nativa para $gestorId ($errorAuth)"))
+            return
+        }
+        gestorPreparado = gestorId
+        try {
+            val auth = FirebaseAuth.getInstance(appLocal)
+            observarConectividad(FirebaseDatabase.getInstance(appLocal))
+            auth.signInWithEmailAndPassword(email, password)
+                .addOnCompleteListener { tarea ->
+                    if (tarea.isSuccessful) {
+                        autenticado = true
+                        errorAuth = ""
+                        observarClientes(gestorId, appLocal)
+                        observarNodos(gestorId, appLocal)
+                        responder(null)
+                    } else {
+                        autenticado = false
+                        errorAuth = tarea.exception?.message ?: "fallo desconocido al autenticar"
+                        responder(tarea.exception ?: IllegalStateException(errorAuth))
+                    }
+                }
+        } catch (t: Throwable) {
+            autenticado = false
+            errorAuth = t.message ?: "excepción al iniciar sesión nativa"
+            responder(t)
+        }
+    }
+
+    /**
+     * Suelta TODO lo que escucha el lado nativo y olvida lo leído
+     * (CLAUDE.md §7: al cambiar de gestor el proceso sigue vivo). Después
+     * de esto, observarClientes/observarNodos vuelven a instalarse aunque
+     * sea el mismo gestor.
+     */
+    fun soltarEscuchas() {
+        val refVieja = refClientes
+        val escuchaVieja = escuchaClientes
+        if (refVieja != null && escuchaVieja != null) {
+            try { refVieja.removeEventListener(escuchaVieja) } catch (err: Throwable) { Traza.anota("FirebaseNativeBridge.soltarEscuchas", err) }
+            try { refVieja.keepSynced(false) } catch (err: Throwable) { Traza.anota("FirebaseNativeBridge.soltarEscuchas", err) }
+        }
+        refClientes = null
+        escuchaClientes = null
+        listenerClientesInstalado = ""
+        clientesHoy = null
+        clientesCrudos = null
+        huellas.clear()
+        huellaGlobal = ""
+        resumenCalculo = null
+        conteoClientes = -1
+        ultimaLecturaClientes = 0L
+        for ((_, par) in escuchasNodo) {
+            try { par.first.removeEventListener(par.second) } catch (err: Throwable) { Traza.anota("FirebaseNativeBridge.soltarEscuchas", err) }
+            try { par.first.keepSynced(false) } catch (err: Throwable) { Traza.anota("FirebaseNativeBridge.soltarEscuchas", err) }
+        }
+        escuchasNodo.clear()
+        lecturas.clear()
+        erroresNodo.clear()
+        nodosInstalados = ""
+        val conexiones = synchronized(escuchasConexion) { ArrayList(escuchasConexion).also { escuchasConexion.clear() } }
+        for ((ref, escucha) in conexiones) {
+            try { ref.removeEventListener(escucha) } catch (err: Throwable) { Traza.anota("FirebaseNativeBridge.soltarEscuchas", err) }
+        }
+        conectado = false
+    }
+
+    /** Cierra la sesión nativa del gestor activo, suelta sus escuchas y lo olvida. */
+    fun cerrarSesion() {
+        val gestor = gestorPreparado
+        soltarVigilancia()
+        soltarEscuchas()
+        if (gestor.isNotBlank()) {
+            try {
+                FirebaseAuth.getInstance(FirebaseApp.getInstance("nativo-$gestor")).signOut()
+            } catch (t: Throwable) {
+                Traza.anota("FirebaseNativeBridge.cerrarSesion", t)
+            }
+        }
+        autenticado = false
+        gestorPreparado = ""
+    }
+
+    /**
+     * Avisa si la sesión nativa de ese gestor se pierde (el SDK la cierra
+     * cuando el servidor revoca el token: contraseña cambiada en otro
+     * lado, usuario deshabilitado). El oyente de Firebase avisa también al
+     * ponerse y puede avisar «sin sesión» más de una vez: quien reciba
+     * `alPerder` tiene que ser idempotente.
+     */
+    fun vigilarSesion(context: Context, gestorId: String, alPerder: () -> Unit) {
+        soltarVigilancia()
+        val appLocal = appPara(context, gestorId) ?: return
+        try {
+            val auth = FirebaseAuth.getInstance(appLocal)
+            val oyente = FirebaseAuth.AuthStateListener { a ->
+                if (a.currentUser == null) {
+                    try { alPerder() } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.vigilarSesion", t) }
+                }
+            }
+            auth.addAuthStateListener(oyente)
+            vigilancia = auth to oyente
+        } catch (t: Throwable) {
+            Traza.anota("FirebaseNativeBridge.vigilarSesion", t)
+        }
+    }
+
+    fun soltarVigilancia() {
+        val v = vigilancia ?: return
+        vigilancia = null
+        try { v.first.removeAuthStateListener(v.second) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.soltarVigilancia", t) }
+    }
+
+    private fun usuarioActivo(): com.google.firebase.auth.FirebaseUser? {
+        val gestor = gestorPreparado
+        if (gestor.isBlank()) return null
+        return try {
+            FirebaseAuth.getInstance(FirebaseApp.getInstance("nativo-$gestor")).currentUser
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /** El correo de la sesión nativa ("" si no hay): el «Sesión iniciada como» de Ajustes. */
+    fun correoDeLaSesion(): String = usuarioActivo()?.email ?: ""
+
+    /**
+     * Reautentica con la contraseña actual y pone la nueva, como
+     * _ajPasswordCambiar. `alTerminar(null)` si quedó, o la excepción del
+     * SDK (la primera que falle). Una vez, en el hilo principal.
+     */
+    fun cambiarContrasena(actual: String, nueva: String, alTerminar: (Throwable?) -> Unit) {
+        val hecho = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun responder(e: Throwable?) {
+            if (!hecho.compareAndSet(false, true)) return
+            try { alTerminar(e) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.cambiarContrasena", t) }
+        }
+        val usuario = usuarioActivo()
+        if (usuario == null) { responder(IllegalStateException("sin sesión nativa")); return }
+        val correo = usuario.email
+        if (correo.isNullOrBlank()) { responder(IllegalStateException("la sesión nativa no trae correo")); return }
+        try {
+            usuario.reauthenticate(com.google.firebase.auth.EmailAuthProvider.getCredential(correo, actual))
+                .addOnCompleteListener { t1 ->
+                    if (!t1.isSuccessful) {
+                        responder(t1.exception ?: IllegalStateException("no se pudo reautenticar"))
+                        return@addOnCompleteListener
+                    }
+                    try {
+                        usuario.updatePassword(nueva).addOnCompleteListener { t2 ->
+                            responder(if (t2.isSuccessful) null else (t2.exception ?: IllegalStateException("no se pudo cambiar")))
+                        }
+                    } catch (t: Throwable) {
+                        responder(t)
+                    }
+                }
+        } catch (t: Throwable) {
+            responder(t)
+        }
+    }
+    // ═══ fin de LOGIN NATIVO ═══
 }

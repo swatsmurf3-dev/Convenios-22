@@ -3046,7 +3046,86 @@ function _cablearOyentesLogin(LS){
       _revelarLoginHTMLSiempre('la hoja se cerró y no hay a quién pedírsela');
     }
   });
+  // v419 · LOGIN NATIVO PURO — ver el bloque de abajo. Kotlin solo emite
+  // estos tres con LoginNativo.PURO encendido.
+  LS.addListener('sesionNativa', d=>{ _alSesionNativa(d); });
+  LS.addListener('sesionCerrada', ()=>{
+    if(typeof window._loginNativoCerrada === 'function') window._loginNativoCerrada();
+    else window._traza && window._traza("index/sesionCerrada", 'sin SDK Web todavía');
+  });
+  LS.addListener('gestorCambiado', d=>{
+    _adoptarPrefsNativas(d && d.prefs);
+    // Mismo cierre que cambiarDeGestor: el SDK Web es de la cartera anterior.
+    window._cerrarTodoLoNativo().then(()=>location.reload()).catch(()=>location.reload());
+  });
 }
+
+// ═══ v419 · LOGIN NATIVO PURO (LoginNativo.PURO en Kotlin) ═══════════
+//
+// Con el interruptor encendido el login lo hace Kotlin entero: el sondeo
+// contra las carteras, el desempate, fija el gestor en PrefsNativas (como
+// _fijarGestor), borra la memoria nativa de la cartera anterior y abre LA
+// sesión nativa. JS se entera por 'sesionNativa' y solo inicia su SDK Web
+// con las mismas credenciales, sin volver a sondear. Las credenciales NO
+// vienen en el evento: se piden a Kotlin (tomarEntrega), que las suelta al
+// darlas. Con el interruptor apagado Kotlin no emite nada de esto y todo
+// sigue por doLogin, como en la v418.
+//
+// Quién la recibe depende de en qué punto va el módulo: mientras
+// _entrarSinSelector espera (sin gestor), la suya; con el módulo andando,
+// la de abajo del await. Las dos se llaman window._loginNativoEntrega.
+function _alSesionNativa(d){
+  try{
+    if(typeof window._loginNativoEntrega === 'function'){
+      Promise.resolve(window._loginNativoEntrega(d || {})).catch(err => { window._traza && window._traza("index/sesionNativa", err); });
+    }
+    else window._traza && window._traza("index/sesionNativa", 'sin quien la reciba');
+  }catch(err){ window._traza && window._traza("index/sesionNativa", err); }
+}
+
+/** Pone en localStorage lo que Kotlin escribió en PrefsNativas, en su orden. */
+function _adoptarPrefsNativas(lista){
+  if(!Array.isArray(lista)) return;
+  for(const par of lista){
+    if(!Array.isArray(par) || typeof par[0] !== 'string') continue;
+    try{
+      if(par[1] == null) localStorage.removeItem(par[0]);
+      else localStorage.setItem(par[0], String(par[1]));
+    }catch(err){ window._traza && window._traza("index/_adoptarPrefsNativas", err); }
+  }
+}
+
+/**
+ * La mitad de _fijarGestor que Kotlin no alcanza: lo que solo vive en
+ * localStorage y en la copia de ia-memoria.js. Mismos prefijos y misma
+ * condición que _fijarGestor (espejo-login.mjs lo comprueba). Va ANTES de
+ * _adoptarPrefsNativas: en _fijarGestor el borrado va antes de restaurar.
+ */
+function _limpiarCarteraAnterior(previo, id){
+  if(!(previo && previo !== id)) return;
+  try{
+    Object.keys(localStorage).forEach(k => {
+      if(k.startsWith('iaHistorial:')||k.startsWith('iaPrevMsg:')||k.startsWith('iaVar:')||k.startsWith('sms:')||k.startsWith('contacto')) localStorage.removeItem(k);
+    });
+  }catch(err){ window._traza && window._traza("index/_limpiarCarteraAnterior", err); }
+  try{ window._memoriaIABorrarPrefijos && window._memoriaIABorrarPrefijos(['iaHistorial:','iaPrevMsg:','iaVar:'], id); }
+  catch(err){ window._traza && window._traza("index/_limpiarCarteraAnterior/memoria", err); }
+}
+
+/** Las credenciales con que Kotlin abrió la sesión de ese gestor, o null. */
+async function _credencialesNativas(id){
+  try{
+    const LS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LoginSheetPlugin;
+    if(!LS || typeof LS.tomarEntrega !== 'function') return null;
+    const r = await LS.tomarEntrega({gestorId: id});
+    if(r && r.gestorId === id && typeof r.correo === 'string' && typeof r.pass === 'string') return {correo: r.correo, pass: r.pass};
+    return null;
+  }catch(err){
+    window._traza && window._traza("index/_credencialesNativas", err);
+    return null;
+  }
+}
+const _LOGIN_NATIVO_SIN_CREDENCIALES = 'La sesion nativa abrio pero las credenciales no llegaron a la app. Toca Entrar otra vez.';
 
 // ═══ ARRANQUE SIN SELECTOR ══════════════════════════════════════════
 //
@@ -3349,6 +3428,23 @@ function _entrarSinSelector(){
         ponerError('No se pudo verificar la cuenta. Intenta de nuevo.');
       }
     };
+
+    // v419 · LOGIN NATIVO PURO — ver _alSesionNativa. Kotlin ya hizo lo
+    // de doLogin (sondeo, desempate, _fijarGestor, ultimoGestor): aquí solo
+    // se recogen las credenciales y se deja seguir al módulo, igual que al
+    // final de doLogin.
+    window._loginNativoEntrega = async function(d){
+      const g = GESTORES.find(x => x.id === d.gestorId);
+      if(!g || !g.config){ ponerError('Esa cartera no esta configurada.'); return; }
+      const cred = await _credencialesNativas(g.id);
+      if(!cred){ ponerError(_LOGIN_NATIVO_SIN_CREDENCIALES); return; }
+      _limpiarCarteraAnterior(d.previo, g.id);
+      _adoptarPrefsNativas(d.prefs);
+      _credencialesSondeo = cred;
+      document.getElementById('sel-gestor')?.classList.add('hidden');
+      _vigilarPaso('abriendo la sesion de Firebase', 8000);
+      resolve(g);
+    };
   });
 }
 
@@ -3574,6 +3670,42 @@ if(_credencialesSondeo){
     if(el) el.textContent = 'La cuenta es correcta pero no se pudo abrir la sesion. Revisa la conexion.';
   });
 }
+
+// ── v419 · LOGIN NATIVO PURO, CON EL MÓDULO YA ANDANDO ──────────────
+// Con gestor fijo (cerrar sesión, sesión vencida) la hoja nativa entra a
+// ESTE gestor y avisa con 'sesionNativa'; también avisa cuando Kotlin
+// cambió la contraseña (el SDK Web necesita la nueva: cambiarla revoca las
+// demás sesiones). Aquí el SDK Web entra con esas credenciales, como hacía
+// doLogin; onAuthStateChanged sigue como siempre. Ver _alSesionNativa.
+window._loginNativoEntrega = async function(d){
+  const errEl = document.getElementById('login-error');
+  const decir = t => { if(errEl) errEl.textContent = t; };
+  if(d.gestorId !== _gsel.id){
+    // No pasa: con gestor fijo Kotlin solo entra a ese. Si pasara, el SDK
+    // Web de esta página es de otra cartera y hay que recargar.
+    window._traza && window._traza("index/sesionNativa", 'otra cartera: ' + d.gestorId + ' en vez de ' + _gsel.id);
+    _limpiarCarteraAnterior(d.previo, d.gestorId);
+    _adoptarPrefsNativas(d.prefs);
+    window._cerrarTodoLoNativo().then(()=>location.reload()).catch(()=>location.reload());
+    return;
+  }
+  const cred = await _credencialesNativas(d.gestorId);
+  if(!cred){ decir(_LOGIN_NATIVO_SIN_CREDENCIALES); return; }
+  _limpiarCarteraAnterior(d.previo, d.gestorId);
+  _adoptarPrefsNativas(d.prefs);
+  signInWithEmailAndPassword(auth, cred.correo, cred.pass).catch(err => {
+    window._traza && window._traza("index/sesionNativa(" + (d.motivo||'') + ")", err);
+    decir('La cuenta es correcta pero no se pudo abrir la sesion. Revisa la conexion.');
+  });
+};
+// Kotlin cerró LA sesión (LoginNativo.cerrarSesion): el SDK Web también.
+// onAuthStateChanged enseña el login como con doLogout.
+window._loginNativoCerrada = function(){
+  signOut(auth).catch(err => { window._traza && window._traza("index/sesionCerrada", err); });
+};
+// Los oyentes de la hoja, también sin hoja abierta: 'sesionNativa' llega
+// al cambiar la contraseña y 'sesionCerrada' desde Ajustes. Idempotente.
+_cablearOyentesLogin(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LoginSheetPlugin);
 const CREF = ref(db,'clientes');
 const ZREF = ref(db,'zonas');
 const PLREF = ref(db,'plantillasMensajes');
@@ -4208,6 +4340,12 @@ window.doLogin=async function(){
 window.doLogout=async function(){
   if(!(await window._confirmar('¿Cerrar sesión?'))) return;
   await signOut(auth);
+  // v419: con LoginNativo.PURO la sesión nativa es LA sesión y se cierra
+  // también. Con el interruptor apagado Kotlin no hace nada.
+  try{
+    const LS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LoginSheetPlugin;
+    if(LS && typeof LS.cerrarSesionNativa === 'function') await LS.cerrarSesionNativa();
+  }catch(err){ window._traza && window._traza("index/doLogout(nativa)", err); }
 };
 
 // ── RECUPERAR CONTRASEÑA (desde el login) ────────────────────────
@@ -11270,6 +11408,12 @@ async function _ajPasswordCambiar(v){
     const u=auth.currentUser;
     await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, actual));
     await updatePassword(u, nueva);
+    // v419: cambiarla revoca las demás sesiones de la cuenta, la nativa
+    // incluida. Con LoginNativo.PURO, Kotlin vuelve a entrar con la nueva.
+    try{
+      const LS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LoginSheetPlugin;
+      if(LS && typeof LS.contrasenaCambiada === 'function') LS.contrasenaCambiada({correo: u.email||'', nueva}).catch(e=>{ window._traza && window._traza("index/_ajPasswordCambiar(nativa)", e); });
+    }catch(err){ window._traza && window._traza("index/_ajPasswordCambiar(nativa)", err); }
     _ajDecir('Contraseña cambiada. Úsala la próxima vez que entres.','ok');
     if(window.vibrarExito) window.vibrarExito();
     _ajActualizarPanel({pwdActual:'', pwdNueva:'', pwdRepetir:''});

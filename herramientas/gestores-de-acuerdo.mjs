@@ -105,6 +105,16 @@ for (const b of mCfg[1].split(/"(?=[a-z]+" to ConfigGestor)/).slice(1)) {
   };
 }
 
+// EL ORDEN TAMBIÉN (v419). Con el login nativo (LoginNativo) Kotlin arma
+// su lista de gestores desde CONFIGS, y ese orden decide el de las
+// respuestas del sondeo y el de las opciones cuando una cuenta existe en
+// dos carteras. JS usa el de GESTORES: si difieren, el desempate nativo
+// ofrece las carteras en otro orden que el selector de JS.
+const ordenKt = Object.keys(nativo);
+const ordenIds = [...ids];
+if (JSON.stringify(ordenKt.filter(i => js[i])) !== JSON.stringify(ordenIds.filter(i => nativo[i])))
+  problemas.push('CONFIGS de FirebaseNativeBridge.kt no va en el orden de GESTORES: ' + ordenKt.join(', ') + ' vs ' + ordenIds.join(', '));
+
 // ── 3. Las tres tablas de LoginSheet.kt ──────────────────────────────
 const login = leer('native-plugins/login/java/mx/controla/convau/LoginSheet.kt');
 const tabla = nombre => {
