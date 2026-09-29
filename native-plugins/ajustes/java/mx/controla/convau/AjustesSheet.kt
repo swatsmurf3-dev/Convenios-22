@@ -62,6 +62,13 @@ class AjustesSheet : AppCompatActivity() {
         const val EXTRA_TITULO = "titulo"
         const val EXTRA_TAB = "tab"
 
+        /**
+         * v419: quién pintó la lista y a quién van sus toques.
+         * "kotlin" = AjustesNativos (la arma y la atiende Kotlin);
+         * "js" o nada = la v418 (evento ajFila a JS).
+         */
+        const val EXTRA_DUENO = "dueno"
+
         @Volatile
         private var instanciaAbierta: AjustesSheet? = null
 
@@ -87,6 +94,9 @@ class AjustesSheet : AppCompatActivity() {
     private lateinit var lista: RecyclerView
     private lateinit var adaptador: AjustesAdapter
 
+    /** Ver EXTRA_DUENO. Se fija en cada pintada. */
+    private var dueno = AjustesNativos.DUENO_JS
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // setTheme() ANTES de super.onCreate() — mismo orden ya
         // verificado en las cinco pantallas anteriores.
@@ -109,7 +119,21 @@ class AjustesSheet : AppCompatActivity() {
         lista.layoutManager = LinearLayoutManager(this)
         lista.adapter = adaptador
 
-        pintar(intent.extras ?: Bundle())
+        val extras = intent.extras ?: Bundle()
+        // v419: una lista de Kotlin se vuelve a armar al crearse. Android la
+        // recrea al cambiar el modo sol (y al volver de memoria), y los
+        // extras del Intent son los de la primera vez: «Encender» seguiría
+        // diciendo «Encender» con el modo ya encendido.
+        if (AjustesNativos.ACTIVO && extras.getString(EXTRA_DUENO) == AjustesNativos.DUENO_KOTLIN) {
+            pintar(try {
+                AjustesNativos.bundleLista(extras.getString(EXTRA_TAB) ?: ShellNav.TAB_AJUSTES)
+            } catch (err: Throwable) {
+                Traza.anota("AjustesSheet.onCreate", err)
+                extras
+            })
+        } else {
+            pintar(extras)
+        }
     }
 
     /**
@@ -141,6 +165,7 @@ class AjustesSheet : AppCompatActivity() {
         // instancia (ver yaEstaAbierta en el plugin), así que si esto
         // viviera en onCreate el rótulo se quedaría en el destino
         // anterior mientras la lista ya mostraría el nuevo.
+        dueno = datos.getString(EXTRA_DUENO).takeUnless { it.isNullOrBlank() } ?: AjustesNativos.DUENO_JS
         val tab = datos.getString(EXTRA_TAB).takeUnless { it.isNullOrBlank() }
             ?: ShellNav.TAB_AJUSTES
         findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.ajToolbar)
@@ -175,6 +200,15 @@ class AjustesSheet : AppCompatActivity() {
     }
 
     private fun emitir(evento: String, clave: String, valor: String) {
+        // v419: la lista de Kotlin la atiende Kotlin (AjustesNativos).
+        if (dueno == AjustesNativos.DUENO_KOTLIN) {
+            try {
+                AjustesNativos.alTocarFila(this, clave)
+            } catch (err: Throwable) {
+                Traza.anota("AjustesSheet.alTocarFila", err)
+            }
+            return
+        }
         val datos = JSObject()
         datos.put("clave", clave)
         datos.put("valor", valor)
@@ -184,7 +218,8 @@ class AjustesSheet : AppCompatActivity() {
     override fun onDestroy() {
         if (instanciaAbierta === this) {
             instanciaAbierta = null
-            AjustesSheetPlugin.emitirEvento("ajCerrada", JSObject())
+            // La de Kotlin no le avisa a JS: JS no la abrió ni lleva su bandera.
+            if (dueno != AjustesNativos.DUENO_KOTLIN) AjustesSheetPlugin.emitirEvento("ajCerrada", JSObject())
         }
         super.onDestroy()
     }

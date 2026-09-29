@@ -350,34 +350,39 @@ const TEXTOS_IA = ['Buen día, le escribo por su pago de hoy.', '⛔ [REVISAR �
 const MOTIVOS = ['Resource has been exhausted (e.g. check quota). 429', 'servidor: falló la red (network: UnknownHostException)',
   'Respuesta vacía.', 'el servidor contestó 502: Bad Gateway'];
 
-/** Elige qué toca el gestor, con el esquema que tiene delante. */
+/**
+ * Elige qué toca el gestor, con el esquema que tiene delante. Con pesos:
+ * mandar y generar son lo que más se hace en la jornada, y es donde están
+ * las trampas (sin teléfono, la marca de revisar, WhatsApp que no abre).
+ */
 function elegirAccion(campos) {
   const opciones = [];
+  const poner = (peso, o) => { for (let i = 0; i < peso; i++) opciones.push(o); };
   for (const c of campos) {
-    if (c.tipo === 'boton') opciones.push({ clave: c.clave, valor: '' });
-    if (c.tipo === 'dato' && c.accion) opciones.push({ clave: c.accion, valor: '' });
-    if (c.tipo === 'opciones') for (const o of c.opciones) opciones.push({ clave: c.accion, valor: o.v, cambio: v => { v[c.clave] = o.v; } });
+    if (c.tipo === 'boton') poner(c.clave === 'smsGenerar' ? 6 : c.clave === 'smsReiniciar' ? 1 : 2, { clave: c.clave, valor: '' });
+    if (c.tipo === 'dato' && c.accion) poner(1, { clave: c.accion, valor: '' });
+    if (c.tipo === 'opciones') for (const o of c.opciones) poner(1, { clave: c.accion, valor: o.v, cambio: v => { v[c.clave] = o.v; } });
     if (c.tipo === 'zonas') {
       const sub = c.opciones.filter(() => quizas(0.35)).map(o => o.v);
-      opciones.push({ clave: 'smsZonas', valor: JSON.stringify(sub) });
+      poner(2, { clave: 'smsZonas', valor: JSON.stringify(sub) });
     }
     if (c.tipo === 'casillas' && c.items.length) {
-      opciones.push({ clave: 'smsQuien', valor: '', cambio: v => { v.clientes = c.items.filter(() => quizas(0.7)).map(x => x.v); } });
-      opciones.push({ clave: 'smsGenerar', valor: '', cambio: v => { v.clientes = c.items.filter(() => quizas(0.75)).map(x => x.v); } });
+      poner(1, { clave: 'smsQuien', valor: '', cambio: v => { v.clientes = c.items.filter(() => quizas(0.7)).map(x => x.v); } });
+      poner(5, { clave: 'smsGenerar', valor: '', cambio: v => { v.clientes = c.items.filter(() => quizas(0.75)).map(x => x.v); } });
     }
     if (c.tipo === 'texto' && c.clave === 'plantilla') {
-      opciones.push({ clave: 'smsGenerar', valor: '', cambio: v => { v.plantilla = uno(['Hola {nombre}, tu pago de {cuota} es hoy ({diaPago}). Saldo {saldoPend}, {pagosHechos}/{numeroPagos} {gestor}', '   ', 'Pago $& de {nombre}', '']); } });
+      poner(3, { clave: 'smsGenerar', valor: '', cambio: v => { v.plantilla = uno(['Hola {nombre}, tu pago de {cuota} es hoy ({diaPago}). Saldo {saldoPend}, {pagosHechos}/{numeroPagos} {gestor}', '   ', 'Pago $& de {nombre}', '']); } });
     }
     if (c.tipo === 'mensajes') for (const it of c.items) {
-      opciones.push({ clave: 'smsMarcar', valor: it.v, cambio: v => { v[c.clave + 'Enviados'] = [it.v]; } });
-      opciones.push({ clave: 'smsGuardar', valor: it.v, cambio: v => {
+      poner(3, { clave: 'smsMarcar', valor: it.v, cambio: v => { v[c.clave + 'Enviados'] = [it.v]; } });
+      poner(3, { clave: 'smsGuardar', valor: it.v, cambio: v => {
         v[c.clave][it.v] = uno(['Texto corregido a mano.', '', '⛔ [REVISAR — y] sigue mal', 'Otro texto, ya sin marca.']);
       } });
-      for (const a of it.acciones || []) opciones.push({ clave: a.clave, valor: it.v });
+      for (const a of it.acciones || []) poner(a.clave === 'smsEnviar' ? 10 : 2, { clave: a.clave, valor: it.v });
     }
-    if (c.tipo === 'relevo') opciones.push({ clave: c.clave, valor: '' });
+    if (c.tipo === 'relevo') poner(6, { clave: c.clave, valor: '' });
   }
-  opciones.push({ clave: 'smsInexistente', valor: '' });
+  poner(1, { clave: 'smsInexistente', valor: '' });
   return uno(opciones);
 }
 
@@ -408,7 +413,7 @@ async function correrEscenario(fuenteCentro, semilla) {
   sembrar(semilla);
   const hoy = new Date(2026, 8, entero(27, 30) + 0, entero(8, 20), entero(0, 59), 0);
   const ahora = hoy.getTime();
-  const cartera = carteraAlAzar(entero(2, 13), hoy, { conZonaNumero: true, conCoordenadas: 0 });
+  const cartera = carteraAlAzar(entero(2, 11), hoy, { conZonaNumero: true, conCoordenadas: 0 });
   const g = contexto(ahora);
   const DB = Object.fromEntries(cartera.map(([k, v]) => [k, JSON.parse(JSON.stringify(v))]));
   g.__DBJSON = JSON.stringify(cartera);
@@ -420,6 +425,9 @@ async function correrEscenario(fuenteCentro, semilla) {
 
   let log = [];
   let generaciones = [], wa = null;
+  // El sabor del escenario: un día con la cuota de la IA agotada, o con
+  // WhatsApp que no abre.
+  const sabor = { cuota: quizas(0.25), waFalla: quizas(0.25) };
   g._ajRepintarPanel = (t, tono) => log.push(['repintar', String(t ?? ''), String(tono ?? '')]);
   g._ajAvisoRapido = (t, tono) => log.push(['rapido', String(t ?? ''), String(tono ?? '')]);
   g.__generarUno = async () => {
@@ -438,7 +446,7 @@ async function correrEscenario(fuenteCentro, semilla) {
   const campos0 = leerCampos();
   const pasos = [];
   let campos = campos0;
-  const nPasos = entero(3, 8);
+  const nPasos = entero(4, 10);
   for (let i = 0; i < nPasos; i++) {
     const acc = elegirAccion(campos);
     const v = valoresDePantalla(campos, acc.cambio);
@@ -446,13 +454,13 @@ async function correrEscenario(fuenteCentro, semilla) {
     const planGen = [];
     for (let j = entero(1, 12); j > 0; j--) {
       const r = azar();
-      const o = r < 0.62 ? { t: 'ok', texto: uno(TEXTOS_IA) }
-        : r < 0.9 ? { t: 'error', motivo: uno(MOTIVOS) }
+      const o = r < (sabor.cuota ? 0.4 : 0.62) ? { t: 'ok', texto: uno(TEXTOS_IA) }
+        : r < 0.9 ? { t: 'error', motivo: sabor.cuota ? MOTIVOS[0] : uno(MOTIVOS) }
         : r < 0.95 ? { t: 'reabrir', texto: 'Después de reabrir.' } : { t: 'ok', texto: '' };
       planGen.push(o);
     }
     generaciones = planGen.slice();
-    wa = quizas(0.2) ? 'No hay ninguna app para abrir el enlace' : null;
+    wa = quizas(sabor.waFalla ? 0.7 : 0.1) ? 'No hay ninguna app para abrir el enlace' : null;
     log = [];
     vm.runInContext('__sueños.length = 0', g);
     g.__accion = acc; g.__valores = JSON.stringify(v);
@@ -481,6 +489,7 @@ const PIEZAS_AJUSTES = [
   'function _ajElementos()', 'function _msgHubElementos()',
   'function _zonasSinRegistrar()', 'function _zonasDuplicadas()', 'function _ajCamposZonas(v)', 'function _ajCamposGrupos()',
   'function _ajCamposGrupoRecibo(recibo)', 'function _ajCamposPlantillas(v)', 'function _ajCamposFirma(v)', 'function _ajCamposAvisos()',
+  'function _ajCamposCuenta(v)',
   'async function _ajZonaAgregar(v)', 'async function _ajPlantillasGuardar(v)',
 ];
 const MENSAJES_JS = leer('www/ia-mensajes.js');
@@ -500,6 +509,7 @@ function cargarAjustes(g, fuenteHtml, fuenteGrupos, agrupar) {
   g.__MAXD = HISTORIAL_IA_MAX_DIAS;
   vm.runInContext(`
     let ZONAS = [], PLANTILLAS = {}, __textoMemoria = '', __el = {textContent:''}, __build = '';
+    var auth = { currentUser: null };
     const HISTORIAL_IA_MAX_DIAS = __MAXD;
     ${contactos}
     var __mem = {};
@@ -529,7 +539,7 @@ async function casosAjustes(fuenteHtml, fuenteGrupos, agrupar, n) {
   for (let i = 0; i < n; i++) {
     const hoy = new Date(2026, 8, entero(27, 30), 12, 0, 0);
     const g = contexto(hoy.getTime());
-    const cartera = carteraAlAzar(entero(0, 22), hoy, { conCoordenadas: quizas(0.5) ? 0.9 : 0.1 });
+    const cartera = carteraAlAzar(entero(0, 18), hoy, { conCoordenadas: quizas(0.5) ? 0.9 : 0.1 });
     g.__DBJSON = JSON.stringify(cartera);
     vm.runInContext('var DB = Object.fromEntries(JSON.parse(__DBJSON)); window.DB = DB;', g);
     cargarAjustes(g, fuenteHtml, fuenteGrupos, agrupar);
@@ -565,8 +575,10 @@ async function casosAjustes(fuenteHtml, fuenteGrupos, agrupar, n) {
     const vZonas = quizas(0.5) ? { nuevaZona: uno(['Nueva', '  centro ', '', 'Framboyanes']) } : null;
     const vPlantillas = quizas(0.5) ? { bienvenida: uno(['Otro {nombre}', '   ']), vencido: 'V' } : null;
     const vFirma = quizas(0.5) ? { nombreGestor: '  Beto  ', telGestor: '8341112233' } : null;
+    const correo = uno([null, 'angel@controla.mx', '', 'garcia.cobros@gmail.com']);
+    const vCuenta = quizas(0.5) ? { pwdActual: 'vieja1', pwdNueva: uno(['nueva12', '']), pwdRepetir: 'nueva12' } : null;
 
-    g.__entrada = JSON.stringify({ nodoZonas, nodoPlantillas, prefs, excluidas, recibo, memoria, permisos, gestor, build, avance, GESTORES });
+    g.__entrada = JSON.stringify({ nodoZonas, nodoPlantillas, prefs, excluidas, recibo, memoria, permisos, gestor, build, avance, GESTORES, correo });
     const salida = vm.runInContext(`(async () => {
       const E = JSON.parse(__entrada);
       const data = E.nodoZonas;
@@ -580,6 +592,7 @@ async function casosAjustes(fuenteHtml, fuenteGrupos, agrupar, n) {
       window.__PERMISOS_ESTADO = E.permisos;
       window.GESTOR_ACTIVO = E.GESTORES.find(x => x.id === E.gestor) || null;
       window.cambiarAviso = function(){};
+      auth.currentUser = E.correo == null ? null : { email: E.correo };
       window.avisoActivo = (k) => localStorage.getItem('aviso:' + k) === '1';
       const out = { elementos: _ajElementos(), hub: _msgHubElementos(), zonas: [] };
       out.zonas.push(_ajCamposZonas(${JSON.stringify(vZonas)}));
@@ -597,6 +610,7 @@ async function casosAjustes(fuenteHtml, fuenteGrupos, agrupar, n) {
       out.plantillas = _ajCamposPlantillas(${JSON.stringify(vPlantillas)});
       out.firma = _ajCamposFirma(${JSON.stringify(vFirma)});
       out.avisos = _ajCamposAvisos();
+      out.cuenta = _ajCamposCuenta(${JSON.stringify(vCuenta)});
       __decir.length = 0; __escrito.length = 0;
       await _ajZonaAgregar(${JSON.stringify(vZonas)});
       out.zonaAgregar = { decir: __decir.slice(), escrito: __escrito.slice() };
@@ -608,7 +622,7 @@ async function casosAjustes(fuenteHtml, fuenteGrupos, agrupar, n) {
     })()`, g);
     const esperado = JSON.parse(await salida);
     casos.push({ cartera, nodoZonas, nodoPlantillas, prefs, excluidas, recibo, memoria, permisos, gestor, build, avance,
-      pasosGrupos, vZonas, vPlantillas, vFirma, esperado });
+      pasosGrupos, vZonas, vPlantillas, vFirma, correo, vCuenta, esperado });
   }
   return casos;
 }
@@ -872,6 +886,7 @@ function junitAjustes(casos) {
         igual("plantillas", esperado["plantillas"], AjustesContrato.camposPlantillas(e["nodoPlantillas"], e["vPlantillas"] as Map<String, Any?>?))
         igual("firma", esperado["firma"], AjustesContrato.camposFirma(pref, e["vFirma"] as Map<String, Any?>?))
         igual("avisos", esperado["avisos"], AjustesContrato.camposAvisos(true) { pref("aviso:" + it) == "1" })
+        igual("mi cuenta", esperado["cuenta"], AjustesContrato.camposCuenta(e["correo"] as String?, e["vCuenta"] as Map<String, Any?>?))
 
         val za = esperado["zonaAgregar"] as Map<String, Any?>
         val (nombre, aviso) = AjustesContrato.validarZonaNueva(e["vZonas"] as Map<String, Any?>?, zonas)
@@ -902,7 +917,7 @@ function junitAjustes(casos) {
 // ════════════════════════════════════════════════════════════════════
 // --muchos N: N veces más casos (para buscar diferencias raras; no se guarda así).
 const MUCHOS = ARGS.includes('--muchos') ? Number(ARGS[ARGS.indexOf('--muchos') + 1]) || 10 : 1;
-const N_AGRUPAR = 12 * MUCHOS, N_CENTRO = 22 * MUCHOS, N_AJUSTES = 14 * MUCHOS;
+const N_AGRUPAR = 12 * MUCHOS, N_CENTRO = 18 * MUCHOS, N_AJUSTES = 14 * MUCHOS;
 
 async function generarTodo({ fuenteAgrupar, fuenteCentro, fuenteHtml, fuenteGrupos }) {
   const agrupar = await cargarAgrupar(fuenteAgrupar);
@@ -967,16 +982,16 @@ const comprueba = (que, ok, detalle) => { (ok ? hechos : fallos).push(que + (!ok
   const resumen = pasos.filter(p => Array.isArray(p.campos) && p.campos.some(c => c.clave === 'smsCerrarResumen')).length;
   comprueba(`${e.length} escenarios del Centro de envío, ${pasos.length} toques: ${claves.size} acciones distintas, ` +
     `${cuenta(/mensajes listos/)} tandas, ${cuenta(/Generando/)} avisos de avance, ${cuenta(/Se abrió WhatsApp/)} WhatsApp abiertos, ` +
-    `${cuenta(/No se pudo abrir WhatsApp/)} que no abrieron, ${cuenta(/no tiene teléfono/)} sin teléfono, ${cuenta(/marcado para revisar/)} bloqueados por la marca, ` +
+    `${cuenta(/No se pudo abrir WhatsApp/)} que no abrieron, ${cuenta(/no tiene teléfono/)} sin teléfono, ` +
     `${pasos.filter(p => p.dormidas.length).length} con espera por cuota, ${mandando} pasos mandando, ${resumen} en el resumen`,
-    claves.size >= 14 && cuenta(/mensajes listos/) >= 8 && cuenta(/Se abrió WhatsApp/) >= 3 && mandando >= 20 &&
-    pasos.some(p => p.dormidas.length) && resumen >= 1,
+    claves.size >= 14 && cuenta(/mensajes listos/) >= 8 && cuenta(/Se abrió WhatsApp/) >= 3 && cuenta(/No se pudo abrir WhatsApp/) >= 1 &&
+    cuenta(/no tiene teléfono/) >= 1 && mandando >= 20 && pasos.some(p => p.dormidas.length) && resumen >= 1,
     'la cobertura bajó: cambia la semilla o el número de escenarios');
   const a = gen.stats.cAgrupar;
   const fundidos = a.filter(c => c.esperado.propuesta.grupos.some(g => g.absorbe.length)).length;
   comprueba(`${a.length} carteras para agrupar: ${fundidos} con colonias fundidas, ` +
     `${a.filter(c => c.esperado.propuesta.sinCoordenada.length).length} con colonias sin coordenada, ` +
-    `${a.filter(c => c.excluidas.length).length} con exclusiones`, fundidos >= 8);
+    `${a.filter(c => c.excluidas.length).length} con exclusiones`, fundidos >= a.length / 2);
   const j = gen.stats.cAjustes;
   comprueba(`${j.length} casos de Ajustes: ${j.filter(c => c.esperado.zonas.length > 1).length} con agrupar en el panel, ` +
     `${j.filter(c => JSON.stringify(c.esperado.zonas).includes('zonasRecuperar')).length} con zonas sin registrar, ` +
@@ -1015,9 +1030,18 @@ for (const [k, f] of Object.entries(ARCH)) {
   const bloque = HTML.slice(HTML.indexOf('// AJUSTES NATIVA'), HTML.indexOf('// ── CARTERA NATIVA'));
   const literales = new Set();
   for (const m of (bloque + FUENTES.fuenteGrupos).matchAll(/(?:_ajDecir\(|mensaje:)\s*'([^'\\]{6,})'\s*[,)}]/g)) literales.add(m[1]);
-  const faltan = [...literales].filter(t => !kt.includes(t));
-  comprueba(`los ${literales.size} avisos literales de Ajustes y de agrupar (_ajDecir / mensaje:) están tal cual en el Kotlin`,
-    faltan.length === 0, 'faltan: ' + faltan.join(' | '));
+  // Los que no aplican en Kotlin, cada uno con su motivo.
+  const NO_APLICA = {
+    'Contraseña cambiada. Úsala la próxima vez que entres.': 'el texto del resultado lo da LoginNativo.cambiarMiContrasena (AvisoCuenta)',
+    'El módulo de agrupar no cargó.': 'en Kotlin agrupar es parte del APK, no un módulo que pueda no cargar',
+    'Los avisos solo funcionan dentro del APK.': 'Kotlin siempre corre dentro del APK',
+    'No hay conexión con Firebase.': 'en Kotlin el motivo concreto lo da FirebaseNativeBridge.escribir (sin sesión nativa…)',
+  };
+  const faltan = [...literales].filter(t => !kt.includes(t) && !NO_APLICA[t]);
+  comprueba(`los ${literales.size} avisos literales de Ajustes y de agrupar (_ajDecir / mensaje:) están tal cual en el Kotlin ` +
+    `(${Object.keys(NO_APLICA).length} no aplican, con motivo)`, faltan.length === 0, 'faltan: ' + faltan.join(' | '));
+  const sobran = Object.keys(NO_APLICA).filter(t => !literales.has(t));
+  comprueba('la lista de avisos que no aplican no guarda ninguno que JS ya no diga', sobran.length === 0, 'sobran: ' + sobran.join(' | '));
 }
 
 // ── El Kotlin de verdad: compilar, correr y plantar mutaciones ──────

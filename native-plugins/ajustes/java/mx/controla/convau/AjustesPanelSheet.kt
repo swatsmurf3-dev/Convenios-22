@@ -60,6 +60,16 @@ class AjustesPanelSheet : AppCompatActivity() {
          */
         const val EXTRA_SOLO_MENSAJE = "soloMensaje"
 
+        /**
+         * v419: quién armó el panel y a quién van sus acciones.
+         * "kotlin" = AjustesNativos (o CentroEnvioNativo); "js" o nada =
+         * la v418 (evento ajAccion a JS). Así un panel que todavía arma JS
+         * (Mi cuenta mientras no llegue LoginNativo) sigue hablando con JS.
+         */
+        const val EXTRA_DUENO = "dueno"
+
+        private const val PEDIR_PERMISOS = 4190
+
         @Volatile
         private var instanciaAbierta: AjustesPanelSheet? = null
 
@@ -104,6 +114,7 @@ class AjustesPanelSheet : AppCompatActivity() {
     internal lateinit var mensaje: TextView
 
     private var panel = ""
+    private var dueno = AjustesNativos.DUENO_JS
     private var subirNivel = false
     private var vivos: List<AjustesCampos.CampoVivo> = emptyList()
     /** El último esquema pintado. La hoja de zonas saca de aquí su
@@ -160,6 +171,16 @@ class AjustesPanelSheet : AppCompatActivity() {
         toolbar.setNavigationOnClickListener { volver() }
 
         pintar(intent.extras ?: Bundle())
+
+        // v419: Android reconstruyó el panel (modo sol, memoria): sus extras
+        // son de la primera vez. El de Kotlin se vuelve a pintar con lo de ahora.
+        if (savedInstanceState != null && dueno == AjustesNativos.DUENO_KOTLIN) {
+            try {
+                AjustesNativos.alRecrearPanel(this, panel)
+            } catch (err: Throwable) {
+                Traza.anota("AjustesPanelSheet.recrear", err)
+            }
+        }
     }
 
 
@@ -226,6 +247,7 @@ class AjustesPanelSheet : AppCompatActivity() {
         }
 
         panel = datos.getString(EXTRA_PANEL) ?: ""
+        dueno = datos.getString(EXTRA_DUENO).takeUnless { it.isNullOrBlank() } ?: AjustesNativos.DUENO_JS
         subirNivel = (datos.getString(EXTRA_SUBIR) ?: "") == "1"
         toolbar.title = datos.getString(EXTRA_TITULO) ?: ""
 
@@ -329,7 +351,11 @@ class AjustesPanelSheet : AppCompatActivity() {
         hoja.alAplicar = { elegidas ->
             val arr = JSONArray()
             for (z in elegidas) arr.put(z)
-            val estado = AjustesSheetPlugin.emitirEvento("ajAccion", JSObject().apply {
+            val accion = cfg?.optString("accion", "smsZonas") ?: "smsZonas"
+            val estado = if (dueno == AjustesNativos.DUENO_KOTLIN) {
+                alKotlin(accion, arr.toString())
+                AjustesSheetPlugin.ENVIADO
+            } else AjustesSheetPlugin.emitirEvento("ajAccion", JSObject().apply {
                 put("clave", cfg?.optString("accion", "smsZonas") ?: "smsZonas")
                 put("valor", arr.toString())
                 put("valoresJson", AjustesCampos.valores(vivos).toString())
@@ -384,6 +410,11 @@ class AjustesPanelSheet : AppCompatActivity() {
      * perder los tres campos por no mandarlos junto con la acción.
      */
     private fun emitir(evento: String, clave: String, valor: String) {
+        // v419: el panel de Kotlin lo atiende Kotlin, con lo capturado.
+        if (dueno == AjustesNativos.DUENO_KOTLIN) {
+            alKotlin(clave, valor)
+            return
+        }
         val datos = JSObject()
         datos.put("panel", panel)
         datos.put("clave", clave)
@@ -421,12 +452,64 @@ class AjustesPanelSheet : AppCompatActivity() {
         }
     }
 
+    /**
+     * La acción, a AjustesNativos, con TODO lo capturado (valoresJson hecho
+     * mapa). Si algo revienta se dice en la franja: un botón que no hace
+     * nada es el peor de los errores.
+     */
+    private fun alKotlin(clave: String, valor: String) {
+        try {
+            @Suppress("UNCHECKED_CAST")
+            val valores = (JsonPuro.leerONulo(AjustesCampos.valores(vivos).toString()) as? Map<String, Any?>) ?: emptyMap()
+            AjustesNativos.alAccionar(this, panel, clave, valor, valores)
+        } catch (err: Throwable) {
+            Traza.anota("AjustesPanelSheet.alKotlin", err)
+            avisoLocal("No se pudo: " + (err.message ?: err.javaClass.simpleName) + " ($clave)")
+        }
+    }
+
+    // ── Permisos de Android (v419) ─────────────────────────────────
+    // CLAUDE.md §7: el permiso se pide en la pantalla nativa. Cámara y
+    // ubicación (Permisos) y notificaciones (Avisos) los pide este panel.
+    private var alTerminarPermisos: (() -> Unit)? = null
+
+    /** Pide los permisos y llama `alTerminar` con la respuesta ya en el sistema. */
+    fun pedirPermisos(permisos: Array<String>, alTerminar: () -> Unit) {
+        alTerminarPermisos = alTerminar
+        try {
+            androidx.core.app.ActivityCompat.requestPermissions(this, permisos, PEDIR_PERMISOS)
+        } catch (err: Throwable) {
+            Traza.anota("AjustesPanelSheet.pedirPermisos", err)
+            alTerminarPermisos = null
+            alTerminar()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != PEDIR_PERMISOS) return
+        val f = alTerminarPermisos
+        alTerminarPermisos = null
+        try {
+            f?.invoke()
+        } catch (err: Throwable) {
+            Traza.anota("AjustesPanelSheet.permisos", err)
+        }
+    }
+
     override fun onDestroy() {
         if (instanciaAbierta === this) {
             instanciaAbierta = null
-            val datos = JSObject()
-            datos.put("panel", panel)
-            AjustesSheetPlugin.emitirEvento("ajPanelCerrado", datos)  // sin vigilar: la pantalla ya se va
+            if (dueno == AjustesNativos.DUENO_KOTLIN) {
+                AjustesNativos.alCerrarPanel(panel)
+            } else {
+                val datos = JSObject()
+                datos.put("panel", panel)
+                AjustesSheetPlugin.emitirEvento("ajPanelCerrado", datos)  // sin vigilar: la pantalla ya se va
+                // Un panel que todavía arma JS (Mi cuenta) cuelga de la lista de Kotlin.
+                if (AjustesNativos.ACTIVO) AjustesNativos.repintarLista()
+            }
         }
         super.onDestroy()
     }

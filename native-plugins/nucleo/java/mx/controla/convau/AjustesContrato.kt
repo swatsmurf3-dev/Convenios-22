@@ -525,6 +525,25 @@ object AjustesContrato {
         return campos
     }
 
+    /**
+     * _ajCamposCuenta(v). `correo` es el de la sesión (LoginNativo.correoDeLaSesion;
+     * en JS, auth.currentUser.email); null = «—».
+     */
+    fun camposCuenta(correo: String?, v: Map<String, Any?>?): List<Map<String, Any?>> {
+        fun leer(c: String): Any? = deV(v, c, "")
+        return listOf(
+            nota("Cambia tu propia contraseña sin pedírsela a nadie. Se te pide la actual por seguridad: si alguien toma tu teléfono desbloqueado, no puede cambiarla sin conocerla."),
+            linkedMapOf("tipo" to "dato", "etiqueta" to "Sesión iniciada como", "valor" to (if (correo.isNullOrEmpty()) "—" else correo)),
+            linkedMapOf("tipo" to "texto", "clave" to "pwdActual", "etiqueta" to "Contraseña actual", "teclado" to "clave",
+                "valor" to leer("pwdActual"), "pista" to "La que usas hoy"),
+            linkedMapOf("tipo" to "texto", "clave" to "pwdNueva", "etiqueta" to "Contraseña nueva", "teclado" to "clave",
+                "valor" to leer("pwdNueva"), "pista" to "Mínimo 6 caracteres"),
+            linkedMapOf("tipo" to "texto", "clave" to "pwdRepetir", "etiqueta" to "Repite la contraseña nueva", "teclado" to "clave",
+                "valor" to leer("pwdRepetir"), "pista" to "Otra vez, para confirmar"),
+            linkedMapOf("tipo" to "boton", "clave" to "pwdCambiar", "texto" to "Cambiar contraseña", "estilo" to "primario"),
+        )
+    }
+
     /** Los textos de cada sección del diagnóstico. Los que solo sabe JS vienen de JS o dicen que no aplican. */
     class Diagnostico(
         val detallePermisos: String,
