@@ -9493,6 +9493,27 @@ async function _ajCargarFirebaseDiag(){
 // ESTE dispositivo: el punto es saber si el espejo aguanta el uso real
 // de un teléfono concreto, con su señal y su caché. Juntar los tres
 // gestores en un solo contador escondería justo lo que interesa ver.
+/**
+ * Manda a un espejo nativo lo que JS acaba de calcular (v417): la
+ * entrada con la que lo calculó y el resultado. Kotlin lo recalcula por
+ * su cuenta y lo compara (ver EspejosDesdeJs.kt). Para lo que no pasa
+ * por ninguna pantalla: una escritura, un aviso.
+ *
+ * NUNCA estorba: sin plugin no hace nada, no se espera, y cualquier
+ * fallo se anota y se traga. El espejo mira; no puede ser la razón de
+ * que un cobro no se guarde.
+ */
+window._espejoNativo = function(nombre, entrada, resultado){
+  try{
+    const FN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.FirebaseNativePlugin;
+    if(!FN || typeof FN.espejo !== 'function') return;
+    const p = FN.espejo({ nombre: String(nombre||''),
+                          entradaJson: JSON.stringify(entrada==null ? {} : entrada),
+                          resultadoJson: JSON.stringify(resultado==null ? null : resultado) });
+    if(p && typeof p.catch === 'function') p.catch(err => { window._traza && window._traza('espejo/' + nombre, err); });
+  }catch(err){ window._traza && window._traza('espejo/' + nombre, err); }
+};
+
 const _FB_BITACORA_KEY = 'convau_espejo_bitacora_v1';
 
 function _fbBitacoraLeer(){
@@ -9722,7 +9743,38 @@ function _ajFirebaseDetalle(){
     '\nClientes leídos: ' + (conteoNativo!=null?conteoNativo:'—') + coincide +
     _ajFbComparacionTexto() +
     _ajFbCalculoTexto() +
-    _ajFbEspejoHoyTexto();
+    _ajFbEspejoHoyTexto() +
+    _ajFbEspejosTexto();
+}
+
+/**
+ * LOS ESPEJOS DE LA MIGRACIÓN (v417). Uno por pieza que Kotlin aprende
+ * a hacer sin JS, todos con el mismo resumen (ver Espejos.kt). Arriba
+ * va la cuenta de cuántos ya dicen «idéntico»: es la línea que decide
+ * qué pieza puede pasar a Kotlin (ver MIGRACION.md).
+ */
+function _ajFbEspejosTexto(){
+  const todos = _ajFirebaseDiag && _ajFirebaseDiag.espejos;
+  if(!todos) return '';
+  const nombres = Object.keys(todos);
+  if(!nombres.length) return '\nEspejos de la migración: ninguno ha comparado todavía';
+  const hora = ms => ms ? new Date(ms).toTimeString().slice(0,5) : '—';
+  const listas = nombres.filter(n => { const e = todos[n]; return e.identicas>0 && !e.difieren && !e.errores; });
+  let t = '\n\nEspejos de la migración: ' + listas.length + ' de ' + nombres.length + ' idénticos a JS';
+  for(const n of nombres){
+    const e = todos[n];
+    const total = e.identicas + e.difieren;
+    t += '\n' + (e.titulo || n) + ': ';
+    if(!e.activo)          t += 'apagado';
+    else if(!total)        t += e.sinDatos ? 'esperando la cartera nativa (' + e.sinDatos + ')' : 'todavía sin comparar';
+    else if(!e.difieren)   t += '✓ idéntico en ' + e.identicas + ' de ' + total + ' (último ' + hora(e.ultimaIdenticaMs) + ')';
+    else                   t += '⚠️ difiere en ' + e.difieren + ' de ' + total +
+                                '\n  última (' + hora(e.ultimaDiferenciaMs) + '): ' + e.ultimaDiferencia;
+    if(e.pasajeras)   t += '\n  ' + e.pasajeras + ' pasajera' + (e.pasajeras===1?'':'s') + ' (se igualaron a los 3 s)';
+    if(e.sinComparar) t += '\n  ' + e.sinComparar + ' sin comparar';
+    if(e.errores)     t += '\n  ⚠️ ' + e.errores + ' error' + (e.errores===1?'':'es') + ': ' + e.ultimoError;
+  }
+  return t;
 }
 
 // Traza del arranque del login — ver _trazaLogin(). Se pinta aquí

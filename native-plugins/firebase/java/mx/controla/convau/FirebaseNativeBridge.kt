@@ -195,6 +195,20 @@ object FirebaseNativeBridge {
 
     /** Para EspejoHoy. null si el lado nativo todavía no leyó nada. */
     fun clientesParaEspejo(): List<HoyContrato.Cliente>? = clientesHoy
+
+    // ── LA CARTERA CRUDA, PARA LOS DEMÁS ESPEJOS (v417) ─────────────
+    //
+    // Cada cliente tal como lo guarda Firebase (clave + el mapa que da
+    // DataSnapshot.value: String, Long, Double, Boolean, List, Map), en
+    // el orden de las claves. Cada espejo arma su propio modelo desde
+    // aquí en vez de pedirle a este archivo uno a medida: así un espejo
+    // nuevo no toca el puente. Misma disciplina que clientesHoy: lista
+    // inmutable que se reemplaza entera; null = aún no hay lectura de
+    // ESTE gestor.
+    @Volatile private var clientesCrudos: List<Pair<String, Map<String, Any?>>>? = null
+
+    /** Para Espejos. null si el lado nativo todavía no leyó nada. */
+    fun clientesCrudosParaEspejo(): List<Pair<String, Map<String, Any?>>>? = clientesCrudos
     // Huella por cliente. Se guarda para poder señalar CUÁL difiere
     // cuando la huella global no coincide: sin esto, un "no coincide"
     // no se puede investigar sin computadora, que es justo lo que este
@@ -516,6 +530,7 @@ object FirebaseNativeBridge {
         // La cartera del gestor anterior no puede compararse contra la
         // del nuevo: se suelta hasta que llegue la primera lectura.
         clientesHoy = null
+        clientesCrudos = null
 
         try {
             val ref = FirebaseDatabase.getInstance(appLocal).getReference("clientes")
@@ -553,6 +568,19 @@ object FirebaseNativeBridge {
                             clientesHoy = lista
                         } catch (t: Throwable) {
                             Traza.anota("FirebaseNativeBridge.clientesHoy", t)
+                        }
+                        // La cartera cruda, para los espejos de la v417.
+                        try {
+                            val crudos = ArrayList<Pair<String, Map<String, Any?>>>(snapshot.childrenCount.toInt())
+                            for (nodo in snapshot.children) {
+                                val clave = nodo.key ?: continue
+                                @Suppress("UNCHECKED_CAST")
+                                val valor = (nodo.value as? Map<String, Any?>) ?: emptyMap()
+                                crudos.add(clave to valor)
+                            }
+                            clientesCrudos = crudos
+                        } catch (t: Throwable) {
+                            Traza.anota("FirebaseNativeBridge.clientesCrudos", t)
                         }
                     }
                     override fun onCancelled(error: DatabaseError) {
@@ -642,6 +670,8 @@ object FirebaseNativeBridge {
         try { o.put("espejoHoy", EspejoHoy.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         // Y lo que se hizo con él: cuántas veces la barra abrió Hoy sin JS.
         try { o.put("hoyDirecto", HoyDirecto.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
+        // Los espejos de la v417 en adelante, todos con el mismo resumen.
+        try { o.put("espejos", Espejos.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         return o
     }
 

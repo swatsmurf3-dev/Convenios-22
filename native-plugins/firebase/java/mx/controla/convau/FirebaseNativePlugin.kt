@@ -126,4 +126,28 @@ class FirebaseNativePlugin : Plugin() {
             call.resolve(o)
         }
     }
+
+    /**
+     * espejo({ nombre, entradaJson, resultadoJson }) — la puerta de los
+     * espejos que no pasan por ninguna pantalla (v417): una escritura,
+     * un aviso. JS manda la entrada con la que calculó y lo que le salió;
+     * EspejosDesdeJs lo vuelve a calcular en Kotlin y lo compara. Ver
+     * Espejos.kt.
+     *
+     * Resuelve siempre y enseguida: la comparación corre en el hilo de
+     * los espejos, y JS no espera nada de aquí.
+     */
+    @PluginMethod
+    fun espejo(call: PluginCall) {
+        try {
+            EspejosDesdeJs.recibir(
+                call.getString("nombre") ?: "",
+                call.getString("entradaJson") ?: "{}",
+                call.getString("resultadoJson") ?: "null"
+            )
+        } catch (t: Throwable) {
+            Traza.anota("FirebaseNativePlugin.espejo", t)
+        }
+        call.resolve()
+    }
 }
