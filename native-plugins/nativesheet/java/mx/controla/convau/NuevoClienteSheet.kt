@@ -38,6 +38,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.text.HtmlCompat
 import androidx.exifinterface.media.ExifInterface
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
@@ -102,6 +103,27 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
     private var fotoPersonaDataUrl: String? = null
     private var fotoDomicilioDataUrl: String? = null
 
+    // ═══ v419 · EL FORMULARIO SIN JS (FormularioNativo) ═══════════════
+    // null = el camino de siempre: GPS, fotos y guardado por el WebView.
+    // Sale de los argumentos (FormularioNativo.argumentos), así sobrevive
+    // a que Android recree la hoja. Con sesión, el GPS es UbicacionNativa,
+    // el mapa MapaSelectorSheet, y guardar lo hace FormularioNativo; en
+    // modo editar la hoja se titula «Editar cliente» y trae lo del cliente.
+    private var nativo: FormularioNativo.Sesion? = null
+    /**
+     * Si se sabe qué foto hay: en el alta, sí; al editar, cuando se
+     * leyeron de Firebase o el gestor tomó o quitó una. Lo que no se sabe
+     * no se toca al guardar (FormularioCliente.planFotos).
+     */
+    private var fotoPersonaConocida = true
+    private var fotoDomicilioConocida = true
+    /** La tomó el gestor en esta hoja: se reduce antes de guardar (fotosSetDesdeNativo). */
+    private var fotoPersonaNueva = false
+    private var fotoDomicilioNueva = false
+    private var cancelarGps: (() -> Unit)? = null
+    private var lanzadorPermisoUbicacion: ActivityResultLauncher<Array<String>>? = null
+    private val PERMISO_UBICACION = "Permiso de ubicación denegado. Actívalo en Ajustes → Aplicaciones → Convenios → Permisos."
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -141,6 +163,10 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         // forma de escribir una nueva, y el alta quedaba trabada. Ahora las
         // zonas existentes son SUGERENCIAS sobre un campo escribible: se
         // eligen con un toque si ya existen, y si no, se escriben.
+        // v419: al recrearse la hoja, zonasJson (una propiedad) se pierde;
+        // en modo nativo se vuelve a sacar del /zonas nativo.
+        val sesZonas = nativo
+        if (sesZonas != null && savedInstanceState != null) zonasJson = FormularioNativo.zonasJson(sesZonas.alAbrir?.zona)
         val zonasList = mutableListOf<String>()
         try {
             val arr = JSONArray(zonasJson)
@@ -180,6 +206,20 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                     padreResumen?.let { TransitionManager.beginDelayedTransition(it, AutoTransition().setDuration(180)) }
                 }
                 tvResumen.visibility = View.GONE
+            }
+            // v419: en modo nativo el resumen es el de JS (actualizarResumenNuevo,
+            // portado en FormularioCliente.resumen): mismas cifras con fmt y la
+            // misma fecha de término. El de abajo queda para el camino de siempre.
+            if (nativo != null) {
+                val html = FormularioCliente.resumen(tipoActual, campoDeuda.text.toString(), campoInicial.text.toString(),
+                    campoNpagos.text.toString(), campoCuota.text.toString(), fechaSeleccionada)
+                if (html == null) { ocultarResumen(); return }
+                if (tvResumen.visibility != View.VISIBLE) {
+                    padreResumen?.let { TransitionManager.beginDelayedTransition(it, AutoTransition().setDuration(180)) }
+                }
+                tvResumen.visibility = View.VISIBLE
+                tvResumen.text = HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_LEGACY)
+                return
             }
             if (tipoActual == "ruta") { ocultarResumen(); return }
             val deuda = campoDeuda.text.toString().toDoubleOrNull() ?: 0.0
@@ -243,6 +283,8 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         val btnVerEnMapa = view.findViewById<Button>(R.id.btnVerEnMapa)
         val estadoUbicacion = view.findViewById<TextView>(R.id.estadoUbicacion)
         btnObtenerUbicacion.setOnClickListener {
+            // v419: en modo nativo, el GPS de Android y Nominatim desde Kotlin.
+            if (nativo != null) { ubicarNativo(); return@setOnClickListener }
             estadoUbicacion.text = "📡 Ubicando…"
             ejecutarEnJs("window.obtenerUbicacionActualDirecta('f-domicilio', null);", null)
             sondearUbicacion(campoDomicilio, estadoUbicacion, btnVerEnMapa)
@@ -333,6 +375,8 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
             dispararFotoNativa { dataUrl, error ->
                 if (dataUrl != null) {
                     fotoPersonaDataUrl = dataUrl
+                    fotoPersonaConocida = true
+                    fotoPersonaNueva = true
                     pintarFoto(dataUrl, fotoPersonaPreview, fotoPersonaPlaceholder, quitarFotoPersona, btnFotoPersona)
                     estadoFotos.text = "Foto de persona lista."
                 } else {
@@ -345,6 +389,8 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
             dispararFotoNativa { dataUrl, error ->
                 if (dataUrl != null) {
                     fotoDomicilioDataUrl = dataUrl
+                    fotoDomicilioConocida = true
+                    fotoDomicilioNueva = true
                     pintarFoto(dataUrl, fotoDomicilioPreview, fotoDomicilioPlaceholder, quitarFotoDomicilio, btnFotoDomicilio)
                     estadoFotos.text = "Foto de domicilio lista."
                 } else {
@@ -354,10 +400,14 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         }
         quitarFotoPersona.setOnClickListener {
             fotoPersonaDataUrl = null
+            fotoPersonaConocida = true
+            fotoPersonaNueva = false
             pintarFoto(null, fotoPersonaPreview, fotoPersonaPlaceholder, quitarFotoPersona, btnFotoPersona)
         }
         quitarFotoDomicilio.setOnClickListener {
             fotoDomicilioDataUrl = null
+            fotoDomicilioConocida = true
+            fotoDomicilioNueva = false
             pintarFoto(null, fotoDomicilioPreview, fotoDomicilioPlaceholder, quitarFotoDomicilio, btnFotoDomicilio)
         }
 
@@ -593,18 +643,110 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         }
 
         btnEscanear.setOnClickListener {
+            // v419: la lectura de la foto (Gemini) sigue en JS. Sin JS no hay
+            // quién la lea: se dice antes de abrir la cámara, no a los 70 s.
+            if (nativo != null && (ArranqueNativo.sinJs() || webView == null)) {
+                decirEscaneo("El escaneo no está disponible: la app arrancó sin su parte web (JS), que es la que lee la foto.", tambienSnackbar = true)
+                return@setOnClickListener
+            }
             decirEscaneo("📷 Abriendo cámara…")
             contenedorRevision.removeAllViews()
             dispararFotoNativa { d, e -> alLlegarFotoEscaneo(d, e) }
         }
 
         val btnGuardar = view.findViewById<Button>(R.id.btnContinuar)
+
+        // ═══ v419 · MODO NATIVO (FormularioNativo) ═══════════════════════
+        // En el camino de siempre (nativo == null) nada de esto corre.
+        val sesion = nativo
+        if (sesion != null) {
+            if (savedInstanceState != null && fechaSeleccionada.isNotBlank()) {
+                try {
+                    val partes = fechaSeleccionada.split("-").map { it.toInt() }
+                    campoFecha.text = String.format(Locale.US, "%02d/%02d/%04d", partes[2], partes[1], partes[0])
+                    campoFecha.setTextColor(Color.parseColor("#F5F3EF"))
+                } catch (e: Exception) { /* fecha en formato inesperado: se deja el texto de siempre */ }
+            }
+            val btnElegirEnMapa = view.findViewById<Button>(R.id.btnElegirEnMapa)
+            btnElegirEnMapa.visibility = View.VISIBLE
+            btnElegirEnMapa.setOnClickListener { abrirMapaNativo() }
+            if (sesion.esEdicion) {
+                // Lo mismo que enseñaba EditarClienteSheet: sin número (no se
+                // edita) ni escaneo; «Editar cliente» y «Guardar cambios».
+                view.findViewById<TextView>(R.id.tvTituloFormulario)?.text = "Editar cliente"
+                view.findViewById<View>(R.id.tvSubtituloFormulario)?.visibility = View.GONE
+                view.findViewById<View>(R.id.etiquetaNum)?.visibility = View.GONE
+                campoNum.visibility = View.GONE
+                for (id in listOf(R.id.etiquetaEscaneo, R.id.btnEscanear, R.id.estadoEscaneo, R.id.contenedorRevisionEscaneo)) {
+                    view.findViewById<View>(id)?.visibility = View.GONE
+                }
+                btnGuardar.text = "Guardar cambios"
+                val a = sesion.alAbrir
+                if (a != null && savedInstanceState == null) {
+                    // Como EditarClienteSheet con lo que armaba openEditModal
+                    // (FormularioCliente.alAbrirEdicion, probado contra JS).
+                    campoNum.setText(a.num)
+                    campoNombre.setText(a.nombre)
+                    campoTelefono.setText(a.telefono)
+                    tipoActual = a.tipo
+                    campoDeuda.setText(a.deuda.ifBlank { null })
+                    campoInicial.setText(a.inicial)
+                    campoNpagos.setText(a.npagos.ifBlank { null })
+                    campoCuota.setText(a.cuota.ifBlank { null })
+                    spinnerDia.setSelection(FormularioCliente.DIAS.indexOf(a.diaPago).coerceAtLeast(0))
+                    campoZona.setText(a.zona, false)
+                    campoNotas.setText(a.notas)
+                    campoDomicilio.setText(a.domicilio)
+                    domLatCapturada = a.domLat
+                    domLngCapturada = a.domLng
+                    fechaSeleccionada = a.fecha
+                    if (a.fecha.isNotBlank()) {
+                        try {
+                            val partes = a.fecha.split("-").map { it.toInt() }
+                            campoFecha.text = String.format(Locale.US, "%02d/%02d/%04d", partes[2], partes[1], partes[0])
+                            campoFecha.setTextColor(Color.parseColor("#F5F3EF"))
+                        } catch (e: Exception) { /* fecha guardada en formato inesperado, se deja el placeholder */ }
+                    }
+                    actualizarTipoUI()
+                    actualizarResumen()
+                }
+                // Las fotos que ya tiene (fotosCargar). Mientras no lleguen,
+                // guardar no las toca; si el gestor toma o quita una antes,
+                // manda lo suyo.
+                val clave = sesion.clave
+                if (clave != null && savedInstanceState == null) {
+                    FirebaseNativeBridge.leerDelServidor("fotosClientes/$clave", 8000L) { valor, error ->
+                        if (!isAdded) return@leerDelServidor
+                        if (error != null) {
+                            Traza.anota("NuevoClienteSheet.fotosGuardadas", error)
+                            estadoFotos.text = "No se pudieron cargar las fotos guardadas."
+                            return@leerDelServidor
+                        }
+                        if (!fotoPersonaConocida) {
+                            fotoPersonaDataUrl = FichaFotosMemoria.foto(valor, "persona").ifEmpty { null }
+                            fotoPersonaConocida = true
+                            fotoPersonaNueva = false
+                            pintarFoto(fotoPersonaDataUrl, fotoPersonaPreview, fotoPersonaPlaceholder, quitarFotoPersona, btnFotoPersona)
+                        }
+                        if (!fotoDomicilioConocida) {
+                            fotoDomicilioDataUrl = FichaFotosMemoria.foto(valor, "domicilio").ifEmpty { null }
+                            fotoDomicilioConocida = true
+                            fotoDomicilioNueva = false
+                            pintarFoto(fotoDomicilioDataUrl, fotoDomicilioPreview, fotoDomicilioPlaceholder, quitarFotoDomicilio, btnFotoDomicilio)
+                        }
+                    }
+                }
+            }
+        }
+
         btnGuardar.setOnClickListener {
+            // v419: al editar no hay número (no se edita), como en EditarClienteSheet.
+            val esEdicion = nativo?.esEdicion == true
             val num = campoNum.text.toString().trim()
             val nombre = campoNombre.text.toString().trim()
             val tel = campoTelefono.text.toString().trim()
-            if (num.isBlank() || nombre.isBlank() || tel.isBlank()) {
-                Snackbar.make(view, "Completa número, nombre y teléfono.", Snackbar.LENGTH_SHORT).show()
+            if ((!esEdicion && num.isBlank()) || nombre.isBlank() || tel.isBlank()) {
+                Snackbar.make(view, if (esEdicion) "Completa nombre y teléfono." else "Completa número, nombre y teléfono.", Snackbar.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             if (tipoActual == "convenio") {
@@ -624,7 +766,13 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
             // se cuela una diferencia entre las dos ramas.
             val hacerGuardado = {
                 btnGuardar.isEnabled = false
-                guardarClienteCompleto(
+                val ses = nativo
+                if (ses != null) {
+                    guardarNativo(ses, view, btnGuardar, num, nombre, tel, zonaSeleccionada,
+                        campoDeuda.text.toString(), campoInicial.text.toString(), campoNpagos.text.toString(), campoCuota.text.toString(),
+                        spinnerDia.selectedItem?.toString() ?: "Lunes", campoNotas.text.toString(),
+                        if (ses.esEdicion) campoDomicilio.text.toString().trim() else campoDomicilio.text.toString())
+                } else guardarClienteCompleto(
                     num = num, nombre = nombre, tel = tel, tipo = tipoActual,
                     deuda = campoDeuda.text.toString(), inicial = campoInicial.text.toString(),
                     npagos = campoNpagos.text.toString(), cuota = campoCuota.text.toString(),
@@ -658,7 +806,8 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
             // con el formulario lleno. Perderlo sería peor que un
             // cliente sin coordenadas. Se le dice la consecuencia con
             // todas sus letras y él decide.
-            if (domLatCapturada.isBlank() || domLngCapturada.isBlank()) {
+            // Al editar no se pregunta: EditarClienteSheet nunca lo hizo.
+            if (!esEdicion && (domLatCapturada.isBlank() || domLngCapturada.isBlank())) {
                 // android.app.AlertDialog y no el de appcompat: es el que
                 // ya usan NativeSheetPlugin.kt y ClienteSheet.kt en este
                 // mismo proyecto, y por lo tanto el que está probado
@@ -687,6 +836,117 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
     override fun onDismiss(dialog: DialogInterface) {
         super.onDismiss(dialog)
         onCancelar?.invoke()
+    }
+
+    // ═══ v419 · MODO NATIVO: GPS, MAPA Y GUARDAR SIN WEBVIEW ═══════════
+
+    /**
+     * obtenerUbicacionActualDirecta, en Kotlin: GPS fresco, las
+     * coordenadas a domLat/domLng y la dirección de Nominatim al domicilio
+     * (o sus dos avisos, sin pisar lo escrito). El permiso se pide aquí.
+     */
+    private fun ubicarNativo() {
+        val ctx = context ?: return
+        if (!UbicacionNativa.permisoConcedido(ctx)) {
+            val lanzador = lanzadorPermisoUbicacion
+            if (lanzador == null) {
+                decirEscaneo(PERMISO_UBICACION, tambienSnackbar = true, destino = R.id.estadoUbicacion)
+                return
+            }
+            try { lanzador.launch(UbicacionNativa.PERMISOS) } catch (e: Throwable) {
+                Traza.anota("NuevoClienteSheet.permisoUbicacion", e)
+                decirEscaneo(PERMISO_UBICACION, tambienSnackbar = true, destino = R.id.estadoUbicacion)
+            }
+            return
+        }
+        decirEscaneo("📡 Ubicando…", destino = R.id.estadoUbicacion)
+        cancelarGps?.invoke()
+        cancelarGps = UbicacionNativa.leer(ctx) { l, error ->
+            if (!isAdded) return@leer
+            if (l == null) {
+                Traza.anota("NuevoClienteSheet.gps", error ?: "sin lectura")
+                decirEscaneo(if (error == UbicacionNativa.ERROR_PERMISO) PERMISO_UBICACION else UbicacionReglas.ERROR_GPS,
+                    tambienSnackbar = true, destino = R.id.estadoUbicacion)
+                return@leer
+            }
+            domLatCapturada = Escrituras.numeroJs(l.latitude)
+            domLngCapturada = Escrituras.numeroJs(l.longitude)
+            decirEscaneo("🌐 Buscando dirección…", destino = R.id.estadoUbicacion)
+            UbicacionNativa.direccion(l.latitude, l.longitude) { respuesta, fallo ->
+                if (!isAdded) return@direccion
+                val campo = view?.findViewById<EditText>(R.id.campoDomicilio)
+                val dir = if (fallo) "" else UbicacionReglas.domicilioDesdeNominatim(respuesta)
+                when {
+                    fallo -> { decirEscaneo(UbicacionReglas.AVISO_SIN_RED, tambienSnackbar = true, destino = R.id.estadoUbicacion); campo?.requestFocus() }
+                    dir.isEmpty() -> { decirEscaneo(UbicacionReglas.AVISO_SIN_DIRECCION, tambienSnackbar = true, destino = R.id.estadoUbicacion); campo?.requestFocus() }
+                    else -> { campo?.setText(dir); decirEscaneo("✅ Ubicación obtenida.", tambienSnackbar = true, destino = R.id.estadoUbicacion) }
+                }
+            }
+        }
+    }
+
+    /** abrirSelectorMapa, en Kotlin (MapaSelectorSheet): abre donde ya hay coordenadas, o con el GPS. */
+    private fun abrirMapaNativo() {
+        val hoja = MapaSelectorSheet.nueva(domLatCapturada.trim().toDoubleOrNull(), domLngCapturada.trim().toDoubleOrNull())
+        hoja.alConfirmar = { c ->
+            if (isAdded) {
+                view?.findViewById<EditText>(R.id.campoDomicilio)?.setText(c.domicilio)
+                domLatCapturada = c.lat
+                domLngCapturada = c.lng
+                decirEscaneo(if (c.lat.isNotBlank()) "✅ Ubicación obtenida." else "Sin ubicación en el mapa.", destino = R.id.estadoUbicacion)
+            }
+        }
+        if (!ShellNav.mostrarUnaSola(parentFragmentManager, "mapaSelector", hoja)) {
+            decirEscaneo("El mapa no se pudo abrir. Toca otra vez.", tambienSnackbar = true, destino = R.id.estadoUbicacion)
+        }
+    }
+
+    /**
+     * «Guardar» en modo nativo: FormularioNativo reduce las fotos, decide
+     * con FormularioCliente (lo de guardarCliente/guardarEdicion) y escribe
+     * con el SDK nativo. Mismos avisos que JS en la hoja.
+     */
+    private fun guardarNativo(
+        ses: FormularioNativo.Sesion, raiz: View, btnGuardar: Button,
+        num: String, nombre: String, tel: String, zona: String,
+        deuda: String, inicial: String, npagos: String, cuota: String,
+        diaPago: String, notas: String, domicilio: String
+    ) {
+        val rotulo = btnGuardar.text
+        if (ses.esEdicion) btnGuardar.text = "Guardando…"
+        val campos = FormularioCliente.Campos(
+            num = num, nombre = nombre, telefono = tel, tipo = tipoActual,
+            deuda = deuda, inicial = inicial, npagos = npagos, cuota = cuota,
+            fecha = fechaSeleccionada, diaPago = diaPago, zona = zona, notas = notas,
+            domicilio = domicilio, domLat = domLatCapturada, domLng = domLngCapturada
+        )
+        fun devolverBoton() {
+            btnGuardar.isEnabled = true
+            btnGuardar.text = rotulo
+        }
+        FormularioNativo.guardar(
+            this, ses, campos,
+            FormularioNativo.FotoHoja(fotoPersonaConocida, fotoPersonaDataUrl, fotoPersonaNueva),
+            FormularioNativo.FotoHoja(fotoDomicilioConocida, fotoDomicilioDataUrl, fotoDomicilioNueva),
+            alListo = {
+                if (isAdded) {
+                    try { dismissAllowingStateLoss() } catch (err: Throwable) { Traza.anota("NuevoClienteSheet.guardado", err) }
+                }
+            },
+            alFallar = { texto ->
+                if (isAdded) {
+                    devolverBoton()
+                    Snackbar.make(raiz, texto, Snackbar.LENGTH_LONG).show()
+                }
+            },
+            alCancelar = { if (isAdded) devolverBoton() }
+        )
+    }
+
+    override fun onDestroyView() {
+        cancelarGps?.invoke()
+        cancelarGps = null
+        super.onDestroyView()
     }
 
     // Sin esto, Material abre la hoja "a medias" (peekHeight calculado
@@ -881,6 +1141,14 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         outState.putString("uriFotoPendiente", uriFotoPendiente?.toString())
         outState.putString("archivoFotoPendiente", archivoFotoPendiente?.absolutePath)
         outState.putBoolean("fotoEnMediaStore", fotoEnMediaStore)
+        // v419: en modo nativo, lo que no vive en una vista (al editar, perder
+        // la fecha la dejaría vacía en Firebase).
+        if (nativo != null) {
+            outState.putString("ns_tipo", tipoActual)
+            outState.putString("ns_fecha", fechaSeleccionada)
+            outState.putString("ns_lat", domLatCapturada)
+            outState.putString("ns_lng", domLngCapturada)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -896,7 +1164,33 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         //
         // Lo que sí se hace es recuperar el WebView, que es lo único que
         // se pierde al restaurarse. Ver recuperarWebView().
-        if (savedInstanceState != null) recuperarWebView()
+        // v419: el modo nativo viaja en los argumentos. Al editar, las fotos
+        // no se saben hasta leerlas; si la hoja se recreó, ya no se leen y
+        // se quedan sin saber (guardar no las toca). El permiso de ubicación
+        // se pide en la hoja (CLAUDE.md §7) y el lanzador solo se registra aquí.
+        // Editar en modo nativo no usa el WebView (ni escaneo): no se busca.
+        val ses = FormularioNativo.sesionDe(arguments)
+        nativo = ses
+        if (savedInstanceState != null && ses?.esEdicion != true) recuperarWebView()
+        if (ses != null && savedInstanceState != null) {
+            tipoActual = savedInstanceState.getString("ns_tipo") ?: tipoActual
+            fechaSeleccionada = savedInstanceState.getString("ns_fecha") ?: fechaSeleccionada
+            domLatCapturada = savedInstanceState.getString("ns_lat") ?: domLatCapturada
+            domLngCapturada = savedInstanceState.getString("ns_lng") ?: domLngCapturada
+        }
+        if (ses != null) {
+            if (ses.esEdicion) {
+                fotoPersonaConocida = false
+                fotoDomicilioConocida = false
+            }
+            lanzadorPermisoUbicacion = registerForActivityResult(
+                ActivityResultContracts.RequestMultiplePermissions()
+            ) { r ->
+                if (!isAdded) return@registerForActivityResult
+                if (r.values.any { it }) ubicarNativo()
+                else decirEscaneo(PERMISO_UBICACION, tambienSnackbar = true, destino = R.id.estadoUbicacion)
+            }
+        }
         savedInstanceState?.getString("uriFotoPendiente")?.let {
             uriFotoPendiente = try { Uri.parse(it) } catch (_: Throwable) { null }
         }

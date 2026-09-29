@@ -661,8 +661,10 @@ function edicionKotlin(caso) {
   const paso = k_edicion(campos, crudo, plan.banderas);
   if (paso.tipo === 'Aviso') return { msg: paso.texto, log: [], escrito: [], paso, plan };
   if (paso.tipo === 'Rechazada') return { msg: paso.texto, log: ['sync:' + K_TXT.GUARDANDO, 'err:' + paso.badge], escrito: [], paso, plan };
-  const escrito = [...escriturasDeFotos(caso.clave, plan), { tipo: 'update', ruta: 'clientes/' + caso.clave, valor: JSON.parse(JSON.stringify(paso.valor)) }];
   const ok = caso.red !== 'rechaza';
+  // Con el servidor rechazando, el _fotoSet de JS falla y ya no llega a la
+  // miniatura; Kotlin encola todo de una vez (y el servidor lo rechaza igual).
+  const escrito = [...escriturasDeFotos(caso.clave, plan).filter(w => ok || !w.ruta.startsWith('fotosMini')), { tipo: 'update', ruta: 'clientes/' + caso.clave, valor: JSON.parse(JSON.stringify(paso.valor)) }];
   return { msg: ok ? paso.exito : K_TXT.ERROR_EDICION, log: ['sync:' + K_TXT.GUARDANDO, ok ? 'ok:' + paso.badge : 'err:' + K_TXT.BADGE_ERROR_EDICION], escrito, paso, plan };
 }
 /** Lo que la hoja de editar de la v418 ponía con los argumentos de openEditModal (getString + EditarClienteSheet). */

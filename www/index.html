@@ -6094,6 +6094,9 @@ function _prepararListenersHojaNativa(NS){
   NS.addListener('escrituraFicha', (ev)=>{
     try{
       if(!ev || !ev.id) return;
+      // v419: los formularios nativos (FormularioNativo.kt) escriben fotos
+      // de ese cliente: su memoria de fotos de la ficha se olvida de él.
+      if(ev.fotoDe && window._fotoFichaOlvidar) window._fotoFichaOlvidar(String(ev.fotoDe));
       if(ev.fase === 'emitida'){
         const d = _escAplicarLocal(ev.tipo, ev.ruta, JSON.parse(ev.valorJson || 'null'), null);
         if(d) _deshacerFicha.set(ev.id, d);
