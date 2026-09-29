@@ -513,6 +513,53 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
     // quiere. Apagados por defecto — nada se programa sin que lo encienda.
     window.avisoActivo = (clave) => localStorage.getItem('aviso:' + clave) === '1';
 
+    // ── Avisos nativos (v417) ──────────────────────────────────────
+    // Los avisos 9001 (8:00) y 9002 (20:00) los programa Kotlin
+    // (AvisosNativos.kt) con la cartera que lee el lado nativo, en cada
+    // lectura y sin esperar a que renderHoy pase por aquí. JS le pasa los
+    // dos interruptores de Ajustes (siguen viviendo en localStorage):
+    // aquí al cargar y en cambiarAviso. Si Kotlin contesta {activo:true},
+    // JS deja de programarlos: programarResumenManana y
+    // programarRecordatorioNoche solo cancelan lo que LocalNotifications
+    // tuviera con esos ids (y aquí mismo, de una vez, lo que dejó
+    // programado la versión anterior), para que no suenen dos veces.
+    //
+    // Se llama al cargar y no al entrar con sesión: los interruptores son
+    // del teléfono, no del gestor, y la bandera tiene que estar puesta
+    // antes del primer renderHoy. Los avisos que dependen de la cartera
+    // los recalcula Kotlin solo, cuando llega la del gestor.
+    //
+    // Sin el plugin, o con AvisosNativos.ACTIVO en false ({activo:false}),
+    // o si configurar falla, todo sigue exactamente como antes. El permiso
+    // lo sigue pidiendo JS (cambiarAviso); Kotlin solo lo consulta al
+    // publicar.
+    const AvisosPlugin = P.AvisosPlugin;
+    window.__avisosNativos = false;
+    window.__configurarAvisosNativos = null;
+    if (AvisosPlugin && typeof AvisosPlugin.configurar === 'function') {
+      window.__configurarAvisosNativos = function () {
+        // Dentro de la cadena, no antes: si el puente lanzara al llamar,
+        // sería un rechazo más (JS sigue como antes) y no un error que
+        // corte este bloque y deje sin definir los avisos de abajo.
+        const p = Promise.resolve()
+          .then(() => AvisosPlugin.configurar({ manana: window.avisoActivo('manana'), noche: window.avisoActivo('noche') }))
+          .then(r => {
+            window.__avisosNativos = !!(r && r.activo);
+            if (r && r.error) window._traza && window._traza('avisos/configurar', r.error);
+            if (window.__avisosNativos) {
+              LocalNotifications.cancel({ notifications: [{ id: 9001 }, { id: 9002 }] })
+                .catch(e => { window._traza && window._traza('avisos/cancelar', e); });
+            }
+            return window.__avisosNativos;
+          })
+          .catch(e => { window.__avisosNativos = false; window._traza && window._traza('avisos/configurar', e); return false; });
+        window.__avisosNativosListo = p;
+        return p;
+      };
+      window.__configurarAvisosNativos();
+    }
+    // ── fin de los avisos nativos ──
+
     window.programarResumenManana = async function (pendientesManana, vencidosTotal) {
       // ── Espejo nativo de este aviso (v417) ─────────────────────────
       // Kotlin (AvisosContrato.kt) vuelve a contar estos dos números
@@ -548,6 +595,9 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
       // ── fin del espejo ──
       try {
         await LocalNotifications.cancel({ notifications: [{ id: 9001 }] });
+        // ← avisos nativos (v417): con Kotlin a cargo, JS solo cancela lo suyo (arriba) y sale.
+        if (window.__avisosNativosListo) await window.__avisosNativosListo;   // ← avisos nativos (v417)
+        if (window.__avisosNativos) return;                                   // ← avisos nativos (v417)
         if (!window.avisoActivo('manana')) return;
         if (!await window.__permisoNotifConcedido()) return;
         const ahora = new Date();
@@ -557,6 +607,8 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
         const partes = [];
         if (pendientesManana > 0) partes.push(`${pendientesManana} cobro${pendientesManana === 1 ? '' : 's'} programado${pendientesManana === 1 ? '' : 's'}`);
         if (vencidosTotal > 0) partes.push(`${vencidosTotal} vencido${vencidosTotal === 1 ? '' : 's'} en cartera`);
+        // OJO (v417, sin corregir): calculado después de las 8:00, suena mañana y llama
+        // «Mañana» a ese mismo día. Ver AvisosContrato.manana().
         const body = partes.length ? `Mañana: ${partes.join(' · ')}.` : 'Mañana no tienes cobros programados.';
         await LocalNotifications.schedule({ notifications: [{ id: 9001, title: MARCA, body, schedule: { at: proxima } }] });
       } catch (e) { console.warn('[notificaciones] no se pudo programar el resumen:', e); }
@@ -588,6 +640,8 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
       // ── fin del espejo ──
       try {
         await LocalNotifications.cancel({ notifications: [{ id: 9002 }] });
+        if (window.__avisosNativosListo) await window.__avisosNativosListo;   // ← avisos nativos (v417)
+        if (window.__avisosNativos) return;                                   // ← avisos nativos (v417)
         if (!window.avisoActivo('noche')) return;
         if (!(pendientesHoy > 0)) return;              // nada pendiente que recordar
         if (!await window.__permisoNotifConcedido()) return;
@@ -611,6 +665,7 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
         }
       }
       localStorage.setItem('aviso:' + clave, encender ? '1' : '0');
+      if (window.__configurarAvisosNativos) await window.__configurarAvisosNativos();   // ← avisos nativos (v417)
       if (window.renderHoy) window.renderHoy();   // reprograma con el estado nuevo
       // Los avisos de compromisos los programa compromisos.js, que no
       // pasa por renderHoy. Sin esta línea, apagar el interruptor
@@ -3566,6 +3621,10 @@ function badge(e){
   return `<span class="badge ${m[e]||'badge-blue'}">${s[e]||''}${l[e]||e}</span>`;
 }
 function pcolor(p){ return p>=100?'green':p>=50?'amber':'red'; }
+// OJO (v417, sin corregir): un historial con HUECOS (un pago borrado de en medio)
+// llega del SDK como arreglo disperso; `[...arr]` vuelve el hueco undefined y
+// quien haga `h.fecha` revienta (renderHoy, y con él los avisos de ese día).
+// Kotlin se lo salta (AvisosContrato.desdeCrudo).
 function getHist(c){ return Array.isArray(c.historialPagos)?[...c.historialPagos]:Object.values(c.historialPagos||{}); }
 function getList(){ return Object.entries(DB).map(([k,v])=>({...v,_k:k})); }
 

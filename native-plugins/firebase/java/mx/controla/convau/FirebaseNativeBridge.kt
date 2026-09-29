@@ -582,6 +582,16 @@ object FirebaseNativeBridge {
                         } catch (t: Throwable) {
                             Traza.anota("FirebaseNativeBridge.clientesCrudos", t)
                         }
+                        // Los avisos de las 8:00 y las 20:00 los programa
+                        // Kotlin desde la v417 (AvisosNativos): cada
+                        // lectura nueva los recalcula con la cartera de
+                        // ahora. En su propio try: un fallo de los avisos
+                        // no puede tocar la lectura.
+                        try {
+                            AvisosNativos.alLeerClientes()
+                        } catch (t: Throwable) {
+                            Traza.anota("FirebaseNativeBridge.avisos", t)
+                        }
                     }
                     override fun onCancelled(error: DatabaseError) {
                         errorAuth = "lectura de clientes: " + error.message
