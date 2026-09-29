@@ -107,6 +107,23 @@ function _espejoCmp(op, params, ahoraMs, tipo, ruta, valor) {
 }
 
 /**
+ * La escritura en sí (v417, segundo tramo): va por
+ * window._escribirNativoOWeb de index.html, que se la da a Kotlin y, si
+ * Kotlin no la escribe (difiere, sin sesión nativa, sin plugin), la
+ * hace con `web` —el push/update de siempre— y la manda al espejo.
+ * Devuelve lo mismo que `web`. Si index.html todavía no lo expone, es
+ * el camino de siempre más el espejo.
+ */
+async function _escribirCmp(op, params, ahoraMs, tipo, ruta, valor, web) {
+  if (typeof window._escribirNativoOWeb === 'function') {
+    return window._escribirNativoOWeb(op, { antes: null, params, ahoraMs }, tipo, ruta, valor, web);
+  }
+  const r = await web();
+  _espejoCmp(op, params, ahoraMs, tipo, ruta, valor);
+  return r;
+}
+
+/**
  * Guarda un pendiente nuevo.
  * @returns {Promise<string|null>} la clave de Firebase, o null si falló.
  */
@@ -142,8 +159,7 @@ export async function crearCompromiso(datos) {
   };
 
   try {
-    const nuevo = await window.push(R, registro);
-    _espejoCmp('crearCompromiso', datos, Date.parse(registro.creadoEn), 'push', 'compromisos', registro);
+    const nuevo = await _escribirCmp('crearCompromiso', datos, Date.parse(registro.creadoEn), 'push', 'compromisos', registro, () => window.push(R, registro));
     return nuevo && nuevo.key ? nuevo.key : null;
   } catch (e) {
     console.warn('[compromisos] no se pudo guardar:', e);
@@ -158,8 +174,7 @@ export async function cerrarCompromiso(key, estado) {
   if (!ESTADOS.includes(estado)) return false;
   try {
     const escrito = { estado, cerradoEn: new Date().toISOString() };
-    await window.update(window.ref(window.db, 'compromisos/' + key), escrito);
-    _espejoCmp('cerrarCompromiso', { key, estado }, Date.parse(escrito.cerradoEn), 'update', 'compromisos/' + key, escrito);
+    await _escribirCmp('cerrarCompromiso', { key, estado }, Date.parse(escrito.cerradoEn), 'update', 'compromisos/' + key, escrito, () => window.update(window.ref(window.db, 'compromisos/' + key), escrito));
     return true;
   } catch (e) {
     console.warn('[compromisos] no se pudo cerrar:', e);
@@ -183,8 +198,7 @@ export async function reabrirCompromiso(key) {
   if (!window.ref || !window.db || !window.update) return false;
   try {
     const escrito = { estado: 'pendiente', cerradoEn: null };
-    await window.update(window.ref(window.db, 'compromisos/' + key), escrito);
-    _espejoCmp('reabrirCompromiso', { key }, Date.now(), 'update', 'compromisos/' + key, escrito);
+    await _escribirCmp('reabrirCompromiso', { key }, Date.now(), 'update', 'compromisos/' + key, escrito, () => window.update(window.ref(window.db, 'compromisos/' + key), escrito));
     return true;
   } catch (e) {
     console.warn('[compromisos] no se pudo reabrir:', e);

@@ -13,7 +13,8 @@ import com.getcapacitor.annotation.CapacitorPlugin
  * completo. En resumen: activa una segunda conexión nativa a Firebase,
  * EN PARALELO a la que ya usa el WebView, y hace una lectura de
  * solo-conteo sobre `clientes/` para probar que el tubo completo llega
- * de punta a punta. No escribe nada. No reemplaza ningún listener de
+ * de punta a punta. No escribe nada (salvo, desde la v417, escribir()
+ * y confirmacion() al final: cobros y compromisos). No reemplaza ningún listener de
  * JS. No decide nada de negocio — JS sigue siendo la única fuente que
  * alimenta la pantalla.
  *
@@ -150,4 +151,49 @@ class FirebaseNativePlugin : Plugin() {
         }
         call.resolve()
     }
+
+    // ═══ v417 · KOTLIN ESCRIBE LOS COBROS Y LOS COMPROMISOS (bloque propio) ═══
+
+    /**
+     * escribir({ entradaJson, jsJson }) — ver EscrituraNativa.kt. Resuelve
+     * en cuanto la escritura quedó emitida con el SDK nativo
+     * ({emitida:true, id, clave?}) o se decidió no hacerla ({ok:false, …}).
+     * Nunca rechaza: un fallo aquí dentro sale como {ok:false,
+     * errorPuente} y JS escribe con el Web SDK como siempre.
+     */
+    @PluginMethod
+    fun escribir(call: PluginCall) {
+        val respuesta = try {
+            val entrada = Espejos.aArbol(org.json.JSONTokener(call.getString("entradaJson") ?: "{}").nextValue())
+            val deJs = Espejos.aArbol(org.json.JSONTokener(call.getString("jsJson") ?: "null").nextValue())
+            EscrituraNativa.escribir(entrada, deJs)
+        } catch (t: Throwable) {
+            Traza.anota("FirebaseNativePlugin.escribir", t)
+            val o = JSObject()
+            o.put("ok", false)
+            o.put("errorPuente", t.javaClass.simpleName + ": " + (t.message ?: ""))
+            o
+        }
+        call.resolve(respuesta)
+    }
+
+    /**
+     * confirmacion({ id }) — el `await` de una escritura emitida: resuelve
+     * {ok:true, via:'nativo', clave?} cuando Firebase la confirma, o
+     * {ok:false, error} si la rechaza. Sin señal no resuelve hasta que
+     * vuelve la red, igual que la promesa del Web SDK.
+     */
+    @PluginMethod
+    fun confirmacion(call: PluginCall) {
+        try {
+            EscrituraNativa.confirmacion(call.getString("id") ?: "", call)
+        } catch (t: Throwable) {
+            Traza.anota("FirebaseNativePlugin.confirmacion", t)
+            val o = JSObject()
+            o.put("ok", false)
+            o.put("error", "confirmación: " + t.javaClass.simpleName + ": " + (t.message ?: ""))
+            call.resolve(o)
+        }
+    }
+    // ═══ fin del bloque v417 ═══
 }
