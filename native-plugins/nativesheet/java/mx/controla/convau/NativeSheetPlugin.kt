@@ -143,6 +143,8 @@ class NativeSheetPlugin : Plugin() {
         ShellNav.abrirFichaDirecta = { act, clave -> FichaDirecta.alTocar(act, clave) }
         // v418: el menú del cliente de Cartera, nativo (AccionesFicha).
         ShellNav.abrirMenuCliente = { act, clave, verFicha -> AccionesFicha.menuCliente(act, clave, verFicha) }
+        // v419: el atajo convau://nuevo de la app sin WebView (ArranqueNativo).
+        ArranqueNativo.abrirNuevoCliente = { act -> FormularioNativo.abrirNuevo(act) }
     }
 
     /**
@@ -774,6 +776,21 @@ class NativeSheetPlugin : Plugin() {
         }
     }
 
+    /**
+     * v419: el mismo 'accionCliente' pero CALLADO — para lo que Kotlin ya
+     * hizo y JS solo tiene que saber (hoy: «Pendientes», que abre
+     * PendientesDirectos). Sin JS no se avisa al gestor: no le falta nada.
+     */
+    fun avisarJsCallado(accion: String, clienteId: String) {
+        val data = JSObject()
+        data.put("accion", accion)
+        data.put("clienteId", clienteId)
+        data.put("yaAbierto", true)
+        Traza.emitir("accionCliente", instanciaViva(), tieneOyentes("accionCliente")) {
+            notifyListeners("accionCliente", data)
+        }
+    }
+
     // ═══ v418 · LA FICHA SIN JS (bloque propio) ═══
 
     /**
@@ -801,6 +818,13 @@ class NativeSheetPlugin : Plugin() {
         }
     }
     // ═══ fin del bloque v418 ═══
+
+    /**
+     * v419: el WebView del puente, para la hoja de Nuevo cliente que abre
+     * Kotlin (FormularioNativo): el escaneo todavía lee la foto con el
+     * análisis de JS. bridge es protegido; esto lo deja usable desde fuera.
+     */
+    fun webViewDelPuente(): android.webkit.WebView? = bridge?.webView
 
     /** hasListeners() es protegido: esto lo deja usable desde Traza. */
     fun tieneOyentes(evento: String): Boolean = hasListeners(evento)

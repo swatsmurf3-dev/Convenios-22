@@ -25,6 +25,10 @@
   nadie usa) se escriben desde Kotlin solo si su cálculo coincide con el de
   JS.
 
+- **Sin WebView desde la v419.** Se pidió cerrar de una vez los pasos 4 a 8.
+  Seguro principal: el respaldo automático al WebView (hasta el siguiente
+  APK) si un arranque sin él termina en crash.
+
 ## El método (el mismo que ya funcionó con Hoy en v412–v413)
 
 1. **Espejo.** Kotlin calcula lo mismo que JS, sin usarlo, y lo compara en
@@ -44,28 +48,39 @@ Cada paso deja algo que se puede probar en campo antes de seguir.
 | 0 | Quitar lo muerto | **Hecho** (v415, v416) |
 | 1 | Hoy lee sus datos de Firebase nativo | **Hecho** (v412–v413 abrir; v417 repintar), con compuerta |
 | 2 | Cobro rápido y compromisos escriben desde Kotlin | **Hecho** (v417 si coincide con JS; v418 el cobro rápido y los botones de la ficha y de pendientes los decide Kotlin) |
-| 3 | Cartera y ficha del cliente | **Hecho** (v417 abrir; v418 filtros, búsqueda, fotos, pendientes, botones y menú del cliente) |
-| 4 | Login nativo puro | Pendiente |
-| 5 | Mensajes: Kotlin → servidor → texto final | **A medias** (v417 revisión; v418 el servidor arma la entrada desde lo crudo y la memoria es nativa). Falta que la hoja llame al servidor desde Kotlin |
-| 6 | Nuevo y editar cliente con GPS, cámara y mapa nativos | CameraX ya existe; falta GPS y mapa (osmdroid) |
-| 7 | Ajustes, avisos locales y Centro de envío | Avisos **hechos** (v417 del día, v418 de compromisos); campana y pendientes **hechos** (v418); Ajustes y Centro pendientes |
-| 8 | Apagar el WebView | Al final |
+| 3 | Cartera y ficha del cliente | **Hecho** (v417 abrir; v418 filtros, búsqueda, fotos, pendientes, botones y menú del cliente; v419 «Pendientes», editar y WhatsApp de la ficha) |
+| 4 | Login nativo puro | **Hecho** (v419, `LoginNativo.PURO`): Kotlin sondea las 6 carteras, fija el gestor y abre LA sesión |
+| 5 | Mensajes: Kotlin → servidor → texto final | **Hecho** (v419, `MensajeNativo.DESDE_KOTLIN`): la hoja Mensaje la lleva Kotlin; el servidor arma, revisa y devuelve también la memoria |
+| 6 | Nuevo y editar cliente con GPS, cámara y mapa nativos | **Hecho** (v419, `FormularioNativo.ACTIVO`): osmdroid 6.1.18, GPS con LocationManager, escaneo del alta en Kotlin |
+| 7 | Ajustes, avisos locales y Centro de envío | **Hecho** (avisos v417–v418; v419 `AjustesNativos.ACTIVO` y `CentroEnvioNativo.ACTIVO`) |
+| 8 | Apagar el WebView | **Hecho** (v419, `ArranqueNativo.SIN_WEBVIEW`), con respaldo automático al WebView si un arranque sin él termina en crash |
 
-### Lo que queda en JS después de la v418
+### Cómo quedó después de la v419
 
-- **Datos:** el SDK Web sigue escuchando todo y JS sigue armando los
-  contratos (los espejos los comparan). Las pantallas ya no lo esperan.
-- **Botones que abren otra pantalla:** WhatsApp (hoja Mensaje), editar y
-  nuevo cliente (formularios), «Pendientes» de la ficha (ya existe
-  `PendientesDirectos.abrirCliente`, falta llamarlo).
-- **La hoja Mensaje** sigue generando desde JS, aunque ya manda lo crudo y
-  la memoria vive en Kotlin.
-- **Login** (paso 4), **formularios** (paso 6), **Ajustes y Centro de
-  envío** (paso 7) y la **lista de ruta del banco** en Hoy.
+- **El WebView ya no carga la app** (salvo el primer arranque de la v419, un
+  gestor sin sesión nativa guardada, o el respaldo tras un crash: ver
+  `ArranqueNativo`). La app de la v418 sigue entera debajo para esos casos y
+  para el interruptor.
+- **Con el WebView encendido** cada pieza nativa toma el control y JS queda
+  de testigo (espejos, su memoria, su localStorage). Ninguna pantalla lo
+  espera.
+- **Lo que sigue en JS, a propósito:** el motor de mensajes, en el servidor
+  (`ia-*.js` en Netlify, con los mismos archivos de `www/`).
+- **Qué vigila que nada vuelva a depender de JS:** `herramientas/sin-webview.mjs`
+  (en el CI): cada oyente de eventos de `www/` tiene que ser de testigo o
+  tener su dueño nativo demostrado en el Kotlin.
+- **Con el WebView apagado no hay camino de JS al que volver:** apagar el
+  interruptor de una pieza exige apagar también `SIN_WEBVIEW`.
 
-Siguiente tanda propuesta: la hoja Mensaje llama al servidor desde Kotlin
-(con el mismo `crudo` y `MemoriaIA`), «Pendientes» de la ficha abre sin
-JS, login nativo puro, y los formularios de nuevo/editar cliente.
+### Lo que falta decidir
+
+- **Retirar el JS de las pantallas** (paso 4 del método): cuando la v419
+  lleve días en campo sin respaldos por crash. Hasta entonces la app de la
+  v418 es el respaldo.
+- **Si la app deja Capacitor** y pasa a Android puro: los plugins son clases
+  de Kotlin y siguen cargando por el puente; el WebView en blanco cuesta poco.
+- **`CLAUDE.md` §1 («JS calcula, Kotlin presenta»)** ya no describe la app:
+  lo decide Angel.
 
 ### Paso 5 · Mensajes vía servidor
 
@@ -77,19 +92,29 @@ JS, login nativo puro, y los formularios de nuevo/editar cliente.
   `final`: guardrail y segunda vuelta en el servidor, con corrección en una
   segunda petición si no alcanzan los 10 s) y el teléfono lo usa en la
   ficha, la negociación directa, la respuesta legal y el Centro de envío.
-- **Pendiente:** que la hoja Mensaje (Kotlin) mande el `crudo` y lea
-  `MemoriaIA` ella misma, y que el servidor devuelva las escrituras de
-  memoria para que Kotlin solo las guarde.
+- **Hecho en la v419:** la hoja Mensaje (Kotlin, `MensajeNativo`) arma el
+  `crudo` de los cinco tipos (cobranza, negociación, número libre,
+  negociación directa y legal), lee `MemoriaIA` y el servidor devuelve la
+  memoria escrita (`www/ia-salida.js`), las cifras del cliente y el
+  diagnóstico; Kotlin solo los guarda.
 - **Riesgo:** el tope de 10 s de Netlify (plan gratuito) con generación +
   segunda vuelta. Si no alcanza, la segunda vuelta va en otra petición.
 - Se pierde el «respaldo del teléfono» cuando Netlify no contesta; con la
   llave de Gemini en Netlify, sin Netlify tampoco había mensaje.
 
-### Paso 8 · Apagar el WebView
+### Paso 8 · Apagar el WebView (v419)
 
-Cuando ninguna pantalla necesite JS. Capacitor sigue siendo el contenedor
-mientras haga falta alguno de sus plugins; al final se decide si la app
-pasa a ser Android puro.
+`ArranqueNativo` (shell/), enganchado en `MainActivity` justo después de
+`super.onCreate`: cambia la carga de index.html por una página en blanco y
+sigue en Kotlin (intro → `LoginNativo.alArrancar` → Hoy al tener la cartera
+nativa). Las compuertas de espejo se abren sin JS; `Traza.emitir` ni intenta
+avisar a JS (lo anota como `sinJs/…`). El primer `<script>` de index.html
+se detiene si la página llegara a cargarse (`window.ConvauArranque`).
+
+Va con WebView: el primer arranque de la v419 (copia a Kotlin lo de
+localStorage y la memoria), un gestor con cartera pero sin sesión nativa
+guardada, y el arranque siguiente a un crash sin WebView (hasta otro APK).
+Permisos dice cuál fue.
 
 ## Lo que no se migra
 

@@ -188,19 +188,22 @@ class CarteraSheet : AppCompatActivity() {
         // ANTES de super.onCreate(), o no tiene efecto.
         setTheme(R.style.Theme_ConvAU)
         super.onCreate(savedInstanceState)
+        // v419: restaurada por Android sin la app detrás → se relanza la app (ArranqueNativo).
+        if (ArranqueNativo.relanzarSiRestauradaSinApp(this, savedInstanceState)) return
         setContentView(R.layout.cr_cartera)
 
         findViewById<com.google.android.material.floatingactionbutton.FloatingActionButton>(
             R.id.crFabNuevo
         ).setOnClickListener {
-            CarteraSheetPlugin.notificar("nuevoCliente", JSObject())
+            // v419: el formulario lo abre Kotlin (FormularioNativo); si no puede, el aviso a JS de siempre.
+            if (!FormularioNativo.abrirNuevo(this)) CarteraSheetPlugin.notificar("nuevoCliente", JSObject())
         }
 
         // Acciones del desbordamiento.
         findViewById<MaterialToolbar>(R.id.crToolbar)
             .setOnMenuItemClickListener { item ->
                 if (item.itemId == R.id.crAccNuevo) {
-                    CarteraSheetPlugin.notificar("nuevoCliente", JSObject())
+                    if (!FormularioNativo.abrirNuevo(this)) CarteraSheetPlugin.notificar("nuevoCliente", JSObject())
                     return@setOnMenuItemClickListener true
                 }
                 // El resumen no sale de JS: son las vistas que ya están
@@ -249,7 +252,7 @@ class CarteraSheet : AppCompatActivity() {
         val datos = datosPendientes
         datosPendientes = null
         if (datos == null && savedInstanceState != null) {
-            CarteraSheetPlugin.notificar("carteraPideDatos", JSObject())
+            pedirDatos()
         }
         aplicarActualizacion(
             datos?.kpisJson ?: "{}",
@@ -1034,6 +1037,17 @@ class CarteraSheet : AppCompatActivity() {
      * setIntent() además actualiza el intent que verá el resto de la
      * clase, no solo esta llamada.
      */
+    /**
+     * Sin datos en el buzón (Android la recreó, o se reusó desde la barra):
+     * se piden a JS como siempre, o —sin WebView— los repinta Kotlin con la
+     * cartera nativa (v419, ArranqueNativo).
+     */
+    private fun pedirDatos() {
+        // Después de onCreate: repintar pide la pantalla ya registrada como abierta.
+        if (ArranqueNativo.sinJs()) android.os.Handler(android.os.Looper.getMainLooper()).post { CarteraDirecto.alCambiarLaCarteraNativa() }
+        else CarteraSheetPlugin.notificar("carteraPideDatos", JSObject())
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -1043,7 +1057,7 @@ class CarteraSheet : AppCompatActivity() {
             // hace falta es pedir los datos: el buzón estático se vació
             // al abrir la primera vez, y al reusar la pantalla no queda
             // nada que pintar.
-            CarteraSheetPlugin.notificar("carteraPideDatos", JSObject())
+            pedirDatos()
         } catch (err: Throwable) {
             Traza.anota("CarteraSheet.onNewIntent", err)
         }

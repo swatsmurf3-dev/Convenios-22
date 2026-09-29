@@ -63,6 +63,9 @@ object CobroNativo {
 
     /** ¿Puede Kotlin cobrar él solo? null = sí; si no, el motivo. */
     private fun motivoCerrada(): String? {
+        // v419: sin WebView solo cobra Kotlin; lo único que lo detiene es no
+        // poder escribir (ArranqueNativo).
+        if (ArranqueNativo.sinJs()) return if (!Escrituras.ESCRIBIR_NATIVO) "escritura nativa apagada (Escrituras.ESCRIBIR_NATIVO)" else null
         if (!COBRO_NATIVO) return "interruptor apagado"
         if (!Escrituras.ESCRIBIR_NATIVO) return "escritura nativa apagada (Escrituras.ESCRIBIR_NATIVO)"
         if (!Escrituras.ACTIVO) return "espejo de escrituras apagado"

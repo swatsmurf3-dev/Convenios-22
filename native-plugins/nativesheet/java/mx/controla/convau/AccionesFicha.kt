@@ -29,7 +29,27 @@ import java.util.concurrent.atomic.AtomicLong
  *
  * QUÉ se hace lo decide FichaAcciones (nucleo/, comprobado contra el JS
  * real por herramientas/espejo-ficha-acciones.mjs); aquí solo el CÓMO.
- * WhatsApp, editar y compromiso siguen yendo a JS.
+ * v419: Editar lo abre FormularioNativo y WhatsApp la hoja Mensaje de
+ * Kotlin (MensajeNativo); si no pueden, el botón viaja a JS como antes.
+ *
+ * ═══ «PENDIENTES» (v419) ═══
+ * El botón (acción 'compromiso') abre los pendientes del cliente con
+ * PendientesDirectos.abrirCliente, sin esperar a JS. JS se entera igual
+ * con un aviso callado: abre los suyos sobre la misma pantalla (que solo
+ * se repinta) y así el espejo de pendientes sigue comparando y JS sabe
+ * qué cliente está abierto. Sin JS (WebView apagado) el aviso no llega y
+ * no pasa nada. Si Kotlin no puede abrirlos (compuerta cerrada, cliente
+ * que no está en la cartera nativa), el botón viaja a JS como antes.
+ * Interruptor propio: PENDIENTES_NATIVOS.
+ *
+ * ═══ «WHATSAPP» (v419) ═══
+ * Abre la hoja Mensaje de Kotlin (MensajeNativo) sin pasar por JS: primero
+ * cierra la ficha, como hacía JS (cerrarFicha → openWaModal), y si el cierre
+ * no se confirma no abre nada encima y lo dice con el mismo texto. JS se
+ * entera con un aviso callado (yaAbierto) y solo apunta el cliente activo.
+ * Si la hoja de Kotlin no puede (interruptor MensajeNativo.DESDE_KOTLIN
+ * apagado, o el cliente no está en la cartera nativa) se sabe ANTES de
+ * cerrar la ficha, y el botón viaja a JS como en la v418.
  *
  * ═══ LA COMPUERTA ═══
  * Para estas escrituras no hay «JS calculó lo mismo» en ese momento: la
@@ -60,8 +80,11 @@ object AccionesFicha {
 
     private const val ACCIONES_NATIVAS = true
 
-    /** Las que Kotlin sabe hacer; las demás van a JS siempre. */
-    private val NATIVAS = setOf("llamar", "compartir", "verMapa", "noContactable", "reactivar", "eliminar", "registrarCobro")
+    /** v419: en false, «Pendientes» de la ficha vuelve a abrirse desde JS. */
+    private const val PENDIENTES_NATIVOS = true
+
+    /** Las que Kotlin sabe hacer; las demás van a JS siempre. v419: «editar» (FormularioNativo) y «whatsapp» (MensajeNativo). */
+    private val NATIVAS = setOf("llamar", "compartir", "verMapa", "noContactable", "reactivar", "eliminar", "registrarCobro", "compromiso", "editar", "whatsapp")
 
     private val nativas = ConcurrentHashMap<String, Int>()
     @Volatile private var porJs = 0
@@ -145,6 +168,51 @@ object AccionesFicha {
                 "eliminar" -> ejecutar(destino, accion, FichaAcciones.eliminar(clave, null))
                 "registrarCobro" -> ejecutar(destino, accion,
                     FichaAcciones.cobro(clave, c, extra["monto"], extra["nota"], System.currentTimeMillis(), TimeZone.getDefault()))
+                // v419: los pendientes del cliente, sin esperar a JS. JS los
+                // abría solo si el cliente estaba en su cartera; aquí, si está
+                // en la nativa (cliente(clave) de arriba).
+                "compromiso" -> {
+                    if (!PENDIENTES_NATIVOS) return aJs(accion, "interruptor apagado (PENDIENTES_NATIVOS)")
+                    if (!PendientesDirectos.abrirCliente(destino, clave)) return aJs(accion, "PendientesDirectos no los abrió (compuerta o sin datos)")
+                    contar(accion)
+                    // Callado: JS los vuelve a pedir sobre la misma pantalla,
+                    // que solo se repinta, y el espejo compara.
+                    NativeSheetPlugin.instancia?.avisarJsCallado(accion, clave)
+                    true
+                }
+                // v419: el formulario de editar lo abre Kotlin (FormularioNativo),
+                // sin esperar a JS. La ficha se cierra sola al tocar (ClienteSheet);
+                // se abre en el siguiente cuadro, cuando ya no está. Si Kotlin no
+                // puede (compuerta), el botón viaja a JS como antes.
+                "editar" -> {
+                    val cerrada = FormularioNativo.compuerta()
+                    if (cerrada != null && !ArranqueNativo.sinJs()) return aJs(accion, cerrada)
+                    contar(accion)
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        val donde = ShellNav.activityVisible() ?: destino
+                        if (!FormularioNativo.abrirEditar(donde, clave)) NativeSheetPlugin.instancia?.emitirAccionCliente("editarDesdeMenu", clave, emptyMap())
+                    }
+                    true
+                }
+                // v419: la hoja Mensaje de Kotlin, con la ficha cerrada antes.
+                "whatsapp" -> {
+                    if (!MensajeNativo.puedeAbrirCliente(clave)) return aJs(accion, "la hoja Mensaje de Kotlin no puede abrirlo (" +
+                        (if (!MensajeNativo.DESDE_KOTLIN) "interruptor apagado" else "el cliente no está en la cartera nativa") + ")")
+                    val fm = (destino as? androidx.fragment.app.FragmentActivity)?.supportFragmentManager
+                    if (!ShellNav.descartarHoja("clienteSheet", fm)) {
+                        // El mismo aviso de JS (siCerro): sin cierre confirmado no se abre nada encima.
+                        avisar("No se pudo cerrar la ficha. Tócalo otra vez.", null, largo = false)
+                        contar(accion)
+                        return true
+                    }
+                    if (!MensajeNativo.abrirCliente(ShellNav.activityVisible() ?: destino, clave)) {
+                        avisar("No se pudo abrir Mensaje: " + MensajeNativo.ultimoMotivo(), null, largo = false)
+                    }
+                    contar(accion)
+                    // Callado: JS solo apunta el cliente activo (index.html, yaAbierto).
+                    NativeSheetPlugin.instancia?.avisarJsCallado(accion, clave)
+                    true
+                }
                 else -> false
             }
         } catch (err: Throwable) {
@@ -366,8 +434,8 @@ object AccionesFicha {
         val plugin = NativeSheetPlugin.instancia
         when (valor) {
             "ficha" -> verFicha()
-            // openEditModal(k) sigue en JS; sin ficha abierta que cerrar.
-            "editar" -> plugin?.emitirAccionCliente("editarDesdeMenu", clave, emptyMap())
+            // v419: el formulario nativo (FormularioNativo); si no puede, openEditModal(k) de JS como antes.
+            "editar" -> if (!FormularioNativo.abrirEditar(act, clave)) plugin?.emitirAccionCliente("editarDesdeMenu", clave, emptyMap())
             "noContactable", "reactivar" ->
                 if (!intentar(act, valor, clave, emptyMap())) plugin?.emitirAccionCliente(valor, clave, emptyMap())
             "eliminar" -> {

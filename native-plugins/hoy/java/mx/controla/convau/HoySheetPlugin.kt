@@ -276,6 +276,9 @@ class HoySheetPlugin : Plugin() {
         // La lista de ruta del banco no la arma Kotlin todavía: HoyDirecto
         // usa la última que mandó JS.
         HoyDirecto.ultimaRutaJson = call.getString("rutaJson") ?: "[]"
+        // v419: la de Kotlin (RutaBanco) se compara contra la de JS; es la
+        // que se pinta con el WebView apagado.
+        HoyDirecto.compararRuta(HoyDirecto.ultimaRutaJson)
         val deJs = HoyNavegacion.leer(call.getString("estadoJson"))
         try {
             EspejoHoy.comparar(

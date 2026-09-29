@@ -894,9 +894,12 @@ if (!modoZona && !modoJunitZona) {
     const completar = hoja.slice(hoja.indexOf('fun completar('), hoja.indexOf('private fun pintar('));
     comprueba('ficha directa · completar en sitio no toca arguments ni cambia la pestaña',
       completar.length > 0 && !/arguments\s*=/.test(completar) && /if \(primeraVez\) activarTab\(view, 0, animar = false\)/.test(hoja));
+    // v419: los dos avisos pasan por _abrirFichaDesdeNativo (que ya no calla
+    // si la ficha no abre) y ése le pasa el turno a openModal.
     comprueba('ficha directa · JS pasa el turno: los dos avisos, openModal y datosFicha',
-      /HS\.addListener\('verFichaCliente', d=>\{ window\.openModal\(d\.clienteId, d\.fichaDirecta\); \}\)/.test(html) &&
-      /window\.openModal\(datos\.clienteId, datos\.fichaDirecta\)/.test(html) &&
+      /HS\.addListener\('verFichaCliente', d=>\{ window\._abrirFichaDesdeNativo\(d && d\.clienteId, d && d\.fichaDirecta, 'Hoy'\); \}\)/.test(html) &&
+      /window\._abrirFichaDesdeNativo\(datos && datos\.clienteId, datos && datos\.fichaDirecta, 'Cartera'\)/.test(html) &&
+      /window\._abrirFichaDesdeNativo = function\(k, fichaDirecta, desde\)\{[\s\S]*?\.then\(\(\)=>window\.openModal\(clave, fichaDirecta\)\)/.test(html) &&
       /window\.openModal=async function\(k, fichaDirecta\)\{/.test(html) && /fichaDirecta: Number\(fichaDirecta\) \|\| 0,/.test(html));
     comprueba('ficha directa · Permisos la pinta', /function _ajFbFichaDirectaTexto\(\)/.test(html) && /"fichaDirecta", FichaDirecta\.resumen\(\)/.test(puente));
     total += hechos.length + malos.length; fallos += malos.length;

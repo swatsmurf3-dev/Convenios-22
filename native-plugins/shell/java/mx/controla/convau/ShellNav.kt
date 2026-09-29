@@ -165,6 +165,9 @@ object ShellNav {
         return "marcada=$estadoMarcada vivas=$vivas"
     }
 
+    /** v419: ¿hay otra pantalla nuestra viva además de `distintaDe`? (ArranqueNativo). */
+    fun hayOtraPantallaViva(distintaDe: Activity): Boolean = pantallaVivaDistintaDe(distintaDe) != null
+
     /** La pantalla nuestra viva más reciente que no sea `distintaDe`,
      *  según pantallasVivas (onActivityStarted la mantiene). */
     private fun pantallaVivaDistintaDe(distintaDe: Activity?): Activity? {

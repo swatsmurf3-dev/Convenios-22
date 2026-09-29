@@ -65,6 +65,8 @@ object FichaDirecta {
 
     /** null = abierta. El motivo, si no, para el diagnóstico. */
     fun compuertaCerrada(): String? {
+        // v419: sin WebView la ficha solo la puede abrir Kotlin (ArranqueNativo).
+        if (ArranqueNativo.sinJs()) return null
         val c = Espejos.de("ficha", "Ficha del cliente")
         return FichaTurnos.compuerta(FICHA_DIRECTA, EspejoFicha.ACTIVO && c.activo, c.identicas, c.difieren, c.errores)
     }

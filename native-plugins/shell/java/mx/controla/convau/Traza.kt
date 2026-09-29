@@ -222,6 +222,15 @@ object Traza {
         hayOyente: Boolean,
         emitir: () -> Unit
     ): String {
+        // v419 · SIN WEBVIEW NO HAY A QUIÉN AVISAR. Se anota aparte, con
+        // su propio rótulo: la lista de «sinJs/…» en la traza dice qué
+        // eventos siguen saliendo hacia JS con el WebView apagado. Los
+        // que solo informan dan igual; uno que esperaba respuesta es una
+        // pieza que todavía depende de JS.
+        if (ArranqueNativo.sinJs()) {
+            anota("sinJs/$evento", SIN_OYENTE)
+            return SIN_OYENTE
+        }
         // Antes de mirar si hay puente u oyente: si el WebView está
         // dormido, da igual que los dos sean true — lo que se emita
         // ahora se encola y no corre hasta que alguien más lo despierte.

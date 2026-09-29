@@ -79,6 +79,9 @@ object EspejoHoy {
      * forma de saber desde aquí si la causa ya pasó.
      */
     fun compuertaCerrada(): String? = when {
+        // v419: sin WebView no hay JS contra qué comparar; Kotlin es el único
+        // que arma Hoy (ArranqueNativo). El interruptor de ese modo es suyo.
+        ArranqueNativo.sinJs() -> null
         !ACTIVO -> "espejo apagado"
         difieren > 0 -> "el espejo encontró una diferencia en esta sesión"
         identicas == 0 -> "el espejo aún no confirma ninguna comparación en esta sesión"

@@ -101,6 +101,8 @@ object EspejoCartera {
      * CarteraContrato.motivoCompuertaCerrada.
      */
     fun compuertaCerrada(): String? {
+        // v419: sin WebView no hay JS contra qué comparar (ArranqueNativo).
+        if (ArranqueNativo.sinJs()) return null
         // Sin preguntarle a Espejos: de() crearía una línea «Cartera
         // nativa» vacía en Permisos para un espejo apagado.
         if (!ACTIVO) return "espejo apagado"

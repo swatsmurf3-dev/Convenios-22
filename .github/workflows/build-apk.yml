@@ -960,6 +960,11 @@ jobs:
                           + registros +
                           "        super.onCreate(savedInstanceState);\n"
                           "\n"
+                          "        // v419: la app sin WebView (ArranqueNativo.kt). Va antes del\n"
+                          "        // reporte de crash: si hay uno pendiente, ArranqueNativo deja\n"
+                          "        // el WebView (y activa su respaldo si el crash fue sin él).\n"
+                          "        try { mx.controla.convau.ArranqueNativo.INSTANCE.alCrearMain(this); } catch (Throwable t) {}\n"
+                          "\n"
                           "        // Si el arranque anterior murió, mostrar el reporte antes\n"
                           "        // de seguir. Envuelto en try/catch: el diagnóstico jamás\n"
                           "        // debe ser la causa de que la app no abra.\n"
@@ -1460,6 +1465,49 @@ jobs:
                   )
                   open(p, 'w', encoding='utf-8').write(s + bloque)
                   print('CameraX: dependencias agregadas (' + CAMERAX + ')')
+          PYEOF
+
+      # ═══ osmdroid: el mapa del formulario sin WebView (v419) ═══
+      #
+      # Paso PROPIO, por la regla de siempre («librería nueva = paso
+      # propio»): si falla, el log dice cuál. El selector de ubicación de
+      # Nuevo/Editar cliente era Leaflet dentro del WebView; ahora es
+      # nativo (MapaSelectorSheet) con los mosaicos de OpenStreetMap, sin
+      # llave, como antes.
+      #
+      # POR QUÉ OSMDROID Y NO OTRA: es Java puro (sin bibliotecas nativas
+      # por arquitectura, a diferencia de MapLibre), sin dependencias
+      # transitivas, ~850 KB, y lee los mismos mosaicos que Leaflet. Google
+      # Maps pediría una llave en el APK.
+      #
+      # 6.1.18 y no 6.1.20: 6.1.20 es la última publicada en Maven Central
+      # (agosto de 2024; el proyecto ya no saca versiones). Se deja una
+      # de margen, el mismo criterio que CameraX 1.3.4. La 6.1.18 no
+      # declara permisos ni trae dependencias (verificado en su .pom y su
+      # manifest): no toca el manifest.
+      - name: Agregar osmdroid (Gradle)
+        run: |
+          python3 << 'PYEOF'
+          OSMDROID = '6.1.18'
+          MARCA = '// [ConvAU] osmdroid — ver build-apk.yml'
+
+          p = 'android/app/build.gradle'
+          try:
+              s = open(p, encoding='utf-8').read()
+          except Exception as e:
+              print('osmdroid: omitido, no se pudo leer ' + p + ' ->', str(e))
+          else:
+              if MARCA in s:
+                  print('osmdroid: ya estaba agregado')
+              else:
+                  bloque = (
+                      '\n' + MARCA + '\n'
+                      'dependencies {\n'
+                      "    implementation 'org.osmdroid:osmdroid-android:" + OSMDROID + "'\n"
+                      '}\n'
+                  )
+                  open(p, 'w', encoding='utf-8').write(s + bloque)
+                  print('osmdroid: dependencia agregada (' + OSMDROID + ')')
           PYEOF
 
       # WorkManager trae su propio receptor de arranque para reprogramar
@@ -2271,11 +2319,42 @@ jobs:
       # Con --sin-historia comparan contra el telefono de hoy con el
       # interruptor apagado; la comparacion contra la version anterior
       # necesita git y se corre en local.
+      #   memoria-escrita    (v419) lo que el servidor devuelve para la hoja
+      #                      de Kotlin —memoriaEscrita, clienteEscrito,
+      #                      diagnostico— es lo que escribe y pinta el
+      #                      telefono, con los cuatro generadores reales
       - name: Validar la entrada cruda del servidor (entrada-cruda)
         run: |
           node herramientas/entrada-cruda.mjs . --sin-historia
           node herramientas/neg-libre-servidor.mjs . --sin-historia
           node herramientas/memoria-nativa.mjs .
+          node herramientas/memoria-escrita.mjs .
+
+      # Paso propio (v419): la hoja Mensaje la lleva Kotlin
+      # (MensajeNativo.DESDE_KOTLIN) con MensajeHoja y MensajeCrudo, y
+      # MensajeHojaTest (JUnit, corre con las demas pruebas) la compara con
+      # la hoja de JS por huellas. Esto comprueba que esas huellas son las
+      # de la hoja de JS de HOY: si alguien cambia _msgCampos, _msgAplicar,
+      # _msgValidar o los modulos IA y no regenera la prueba, falla aqui y
+      # dice como regenerarla. Ademas: las tablas de los chips son las del
+      # motor, el crudo de la negociacion directa y de la respuesta legal
+      # arma la misma entrada que el telefono, y negativos plantados.
+      - name: Validar la hoja Mensaje de Kotlin (espejo-mensaje)
+        run: |
+          node herramientas/espejo-mensaje.mjs
+
+      # Paso propio (v419): la app arranca sin WebView (ArranqueNativo).
+      # sin-webview revisa que todo lo que JS hacía al oír un evento tenga
+      # dueño nativo, que las compuertas se abran sin JS, el enganche de
+      # MainActivity y el candado de index.html (con pruebas negativas).
+      # Los dos espejos comprueban contra el JS real lo que Kotlin arma
+      # solo sin WebView: la lista «Ruta de hoy» y la lectura de la foto del
+      # alta. Sus JUnit (RutaBancoTest, EscaneoAltaTest) corren con las demás.
+      - name: Validar la app sin WebView (sin-webview)
+        run: |
+          node herramientas/sin-webview.mjs
+          node herramientas/espejo-ruta-banco.mjs
+          node herramientas/espejo-escaneo-alta.mjs
 
       - name: Compilar
         run: |

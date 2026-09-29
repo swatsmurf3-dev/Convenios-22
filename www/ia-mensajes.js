@@ -25,6 +25,17 @@ import {
   palancasDesdeIA, palancasConVueltaIA, HISTORIAL_IA_MAX_DIAS,
 } from './ia-entrada.js';
 import { crearMemoriaIA } from './ia-memoria.js';
+// Lo que deja una generación (v419): las escrituras de memoria y el
+// diagnóstico viven en ia-salida.js, sin navegador, porque el servidor
+// tiene que decirle a la hoja de Kotlin exactamente lo mismo que hace
+// aquí. Las funciones de abajo con el mismo nombre de siempre solo le
+// pasan a aquellas la memoria del teléfono y su reloj.
+import {
+  registrarVariedadIA, guardarPrevIA, purgarHistorialIA, agregarTurnoIA, guardarPalancasIA,
+  leerContactoIA as leerContactoDeMemoriaIA, guardarContactoIA as guardarContactoEnMemoriaIA,
+  escribirHistorialIA, HISTORIAL_IA_MAX_TURNOS, CONTACTO_IA_PREFIJO, armarDiagnosticoIA,
+} from './ia-salida.js';
+export { armarDiagnosticoIA };
 instalarCampos();   // un solo escucha para todos los campos, sobrevive a los re-render
 
 // La pantalla nativa vive en index.html, que NO es un módulo y no puede
@@ -347,6 +358,7 @@ import {
   leerRespuestaIA, pedirConEsperaIA,
   construirSystemPromptSmsIA
 } from './ia-nucleo.js';
+import { ALTA_SCAN_PROMPT } from './ia-nucleo-escaneo.js';
 
 let _iaEtapa = 'visita';
 let _iaIncluirMonto = true;
@@ -693,12 +705,11 @@ function variedadLeerIA(tool){
 // v418 · El corte en frases, la normalización y la ventana (VAR_VENTANA_IA)
 // se mudaron a ia-entrada.js, sin cambios: también los necesita quien
 // escriba esta memoria sin WebView. Aquí queda leer y guardar.
+// v419 · El cuerpo vive en ia-salida.js (registrarVariedadIA), sin
+// cambios: el servidor escribe lo mismo para la hoja de Kotlin.
+function _trazaMemIA(donde, err){ window._traza && window._traza("ia-mensajes/"+donde, err); }
 function variedadRegistrarIA(tool, texto){
-  try{
-    const v=variedadConTextoIA(variedadLeerIA(tool), texto);
-    if(!v) return;
-    memoriaIA.escribir(claveMemoriaIA.variedad(tool), JSON.stringify(v));
-  }catch(err){ window._traza && window._traza("ia-mensajes/variedadRegistrarIA", err); }
+  registrarVariedadIA(memoriaIA, tool, texto, _trazaMemIA);
 }
 function bloqueVariedadIA(tool){
   return bloqueVariedadDesdeIA(variedadLeerIA(tool));
@@ -715,7 +726,7 @@ function obtenerBloqueNoRepetirIA(clave, etapa){
   }catch(e){ return ''; }
 }
 function guardarPrevMsgIA(clave, etapa, texto){
-  try{ memoriaIA.escribir(claveMemoriaIA.previo(clave, etapa), String(texto).slice(0,500)); }catch(err){ window._traza && window._traza("ia-mensajes/guardarPrevMsgIA", err); }
+  guardarPrevIA(memoriaIA, clave, etapa, texto, _trazaMemIA);   // v419: ia-salida.js
 }
 
 // ── MEMORIA DE CONVERSACIÓN para negociación (solo panel v1, por decisión de Angel) ──
@@ -734,9 +745,9 @@ function guardarPrevMsgIA(clave, etapa, texto){
 // se acumulan (clientes que liquidan, contactos de campo de una sola vez). Sin tope, en un año
 // se juntarían cientos de claves huérfanas y el modo de falla es feo: QuotaExceededError que los
 // try/catch de abajo se tragan en silencio, y el historial deja de guardarse sin aviso.
-const HISTORIAL_IA_MAX_TURNOS = 20;
-// HISTORIAL_IA_MAX_DIAS (30) vive en ia-entrada.js desde la v418: el servidor
-// purga con el mismo plazo. Se reexporta abajo, como siempre.
+// HISTORIAL_IA_MAX_TURNOS (20) vive en ia-salida.js desde la v419 y
+// HISTORIAL_IA_MAX_DIAS (30) en ia-entrada.js desde la v418: el servidor
+// purga y recorta con los mismos. Se reexportan abajo, como siempre.
 const HISTORIAL_IA_MAX_CLAVES = 200;
 
 // ── Llave única de conversación ──
@@ -754,32 +765,19 @@ function claveHistorialIA(clienteKey){
   return clienteKey || '';
 }
 
-function _historialIALeerCrudo(clave){
-  return turnosDesdeIA(memoriaIA.leer(claveMemoriaIA.historial(clave)));
-}
+// v419 · Leer, purgar, escribir y agregar un turno viven en ia-salida.js
+// (sin cambios): el servidor hace lo mismo con la memoria que manda la
+// hoja de Kotlin, y Kotlin el turno al enviar (MensajeCrudo.kt).
 function _historialIAEscribir(clave, turnos){
-  try{
-    if(turnos.length) memoriaIA.escribir(claveMemoriaIA.historial(clave), JSON.stringify(turnos));
-    else memoriaIA.borrar(claveMemoriaIA.historial(clave));
-  }catch(err){ window._traza && window._traza("ia-mensajes/_historialIAEscribir", err); }
+  escribirHistorialIA(memoriaIA, clave, turnos, _trazaMemIA);
 }
 // Lee y purga en el mismo paso: cualquier turno vencido se descarta y, si algo cambió, se
 // reescribe de inmediato para que el dispositivo no siga cargando datos viejos en memoria.
 function leerHistorialIA(clave){
-  const turnos=_historialIALeerCrudo(clave);
-  const vigentes=turnosVigentesIA(turnos, Date.now());
-  if(vigentes.length!==turnos.length) _historialIAEscribir(clave, vigentes);
-  return vigentes;
+  return purgarHistorialIA(memoriaIA, clave, Date.now, _trazaMemIA);
 }
 function agregarTurnoHistorialIA(clave, quien, texto){
-  texto=String(texto||'').trim(); if(!texto) return;
-  const turnos=leerHistorialIA(clave);
-  const ultimo=turnos[turnos.length-1];
-  // Evita duplicar si se regenera sin cambiar el texto pegado, o se manda dos veces seguidas.
-  if(ultimo && ultimo.quien===quien && ultimo.texto===texto) return;
-  turnos.push({quien, texto:texto.slice(0,600), fecha:Date.now()});
-  while(turnos.length>HISTORIAL_IA_MAX_TURNOS) turnos.shift();
-  _historialIAEscribir(clave, turnos);
+  agregarTurnoIA(memoriaIA, clave, quien, texto, Date.now, _trazaMemIA);
 }
 function obtenerBloqueHistorialIA(clave){
   // El texto del bloque vive en ia-entrada.js: la negociación v1 lo arma
@@ -796,30 +794,13 @@ function contarTurnosHistorialIA(clave){ return leerHistorialIA(clave).length; }
 // monto y días aunque ya se hubieran capturado antes para ese mismo número.
 // Mismo ciclo de vida que el historial: se purga a los HISTORIAL_IA_MAX_DIAS y se borra con
 // el botón Vaciar. Fusiona en vez de sobrescribir: un dato vacío nunca pisa uno bueno.
-const CONTACTO_IA_PREFIJO='iaContacto:';
+// v419 · CONTACTO_IA_PREFIJO y los dos cuerpos viven en ia-salida.js (sin
+// cambios): el servidor guarda la ficha del número igual para Kotlin.
 function leerContactoIA(clave){
-  if(!clave) return null;
-  try{
-    const raw=memoriaIA.leer(CONTACTO_IA_PREFIJO+clave);
-    if(!raw) return null;
-    const d=JSON.parse(raw);
-    const limite=Date.now()-HISTORIAL_IA_MAX_DIAS*24*60*60*1000;
-    if(!d || !d.actualizado || d.actualizado<limite){ memoriaIA.borrar(CONTACTO_IA_PREFIJO+clave); return null; }
-    return d;
-  }catch(e){ return null; }
+  return leerContactoDeMemoriaIA(memoriaIA, clave, Date.now);
 }
 function guardarContactoIA(clave, datos){
-  if(!clave || !datos) return;
-  try{
-    const prev=leerContactoIA(clave)||{};
-    const out={...prev};
-    for(const k of ['nombre','monto','dias','numCliente']){
-      const v=datos[k];
-      if(v!==undefined && v!==null && String(v).trim()!=='') out[k]=String(v).trim().slice(0,120);
-    }
-    out.actualizado=Date.now();
-    memoriaIA.escribir(CONTACTO_IA_PREFIJO+clave, JSON.stringify(out));
-  }catch(err){ window._traza && window._traza("ia-mensajes/guardarContactoIA", err); }
+  guardarContactoEnMemoriaIA(memoriaIA, clave, datos, Date.now, _trazaMemIA);
 }
 function borrarContactoIA(clave){ try{ memoriaIA.borrar(CONTACTO_IA_PREFIJO+clave); }catch(err){ window._traza && window._traza("ia-mensajes/borrarContactoIA", err); } }
 // Último turno del cliente: es lo que la negociación necesita como disparador, y evita que
@@ -917,11 +898,7 @@ function leerPalancasGastadasIA(clave){
 }
 
 function guardarPalancasGastadasIA(clave, usadas){
-  if(!clave || !Array.isArray(usadas) || !usadas.length) return;
-  try{
-    const vueltas = palancasConVueltaIA(memoriaIA.leer(claveMemoriaIA.palancas(clave)), usadas);
-    memoriaIA.escribir(claveMemoriaIA.palancas(clave), JSON.stringify(vueltas));
-  }catch(err){ window._traza && window._traza('ia-mensajes/guardarPalancas', err); }
+  guardarPalancasIA(memoriaIA, clave, usadas, _trazaMemIA);   // v419: ia-salida.js
 }
 
 function obtenerBloqueMisMensajesIA(clave){
@@ -944,76 +921,9 @@ function obtenerBloqueMisMensajesIA(clave){
 // generaciones con la misma huella recibieron instrucciones idénticas:
 // si moviste un chip entre las dos, ese chip no movió nada. Es la única
 // forma de distinguir "la opción no sirve" de "la opción no llega".
-function _huellaIA(t){
-  let h = 5381; const x = String(t || '');
-  for (let i = 0; i < x.length; i++) h = ((h * 33) ^ x.charCodeAt(i)) >>> 0;
-  return h.toString(36).toUpperCase().padStart(6, '0').slice(0, 6);
-}
-
-// Marca el chip cuyo valor efectivo NO es el que se eligió. El árbitro
-// aplica topes por situación y eso era invisible: elegías 'corto' en
-// notificación y salía 'detallado' sin que nada lo dijera.
-function _chipIA(etiqueta, pedido, efectivo){
-  const p = String(pedido == null ? '—' : pedido), e = String(efectivo == null ? '—' : efectivo);
-  return '  ' + etiqueta.padEnd(11) + (p === e ? p : p + ' → ' + e + '   <-- SOBRESCRITO');
-}
-
-export function armarDiagnosticoIA(d){
-  const prompt = String(d.prompt || '');
-  // {2,} y no {3,}: con {3,} se perdían [ROL] y [LEY], que son
-  // justamente los dos que hay que ver de un vistazo.
-  const bloques = prompt.match(/\[[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ,ÍÓ\/·-]{2,}\]/g) || [];
-  // El ángulo va en prosa dentro del encargo; se recorta para verlo sin
-  // pegar el prompt entero.
-  // El ángulo se escribe de dos formas según el camino, y en extensión
-  // corta el motor lo OMITE a propósito. Se distingue "no lo hay" de "no
-  // lo encontré": si no casa ninguna forma pero el prompt es corto, es lo
-  // primero, y decirlo mal manda a buscar un fallo que no existe.
-  const mAng = prompt.match(/te apoyas sobre todo en ([^\n.]{10,150})/i)
-            || prompt.match(/Apóyate sobre todo en ([^\n.]{10,150})/i)
-            || prompt.match(/\[POR DÓNDE ENTRAS ESTA VEZ\]\s*([^\n]{10,150})/);
-  const mEj  = prompt.match(/\[ASÍ SUENA\][^\n]*\n(.{0,90})/);
-  return [
-    'CONV·AU · DIAGNÓSTICO DEL MENSAJE',
-    String(d.build || '?'),
-    'pantalla: ' + (d.pantalla || 'ficha') + '  ·  vía: ' + (d.via || '?') +
-      // Quién revisó el texto (v417). Sin el dato —interruptor apagado—
-      // la línea queda como antes.
-      (d.revision ? '  ·  revisión: ' + d.revision : '') +
-      '  ·  modelo: ' + String(d.modelo || '?').replace('gemini-', '').replace('-preview', ''),
-    '2ª vuelta: ' + (d.seRepitio ? (d.mejoro ? 'sí, corrigió' : 'sí, SIN éxito') : 'no'),
-    '',
-    'CHIPS  (elegido → efectivo)',
-    _chipIA('situación', d.etapa, d.etapaEf),
-    _chipIA('objetivo', d.objetivo, d.objetivoEf),
-    _chipIA('tono', d.tono, d.tonoEf),
-    _chipIA('extensión', d.extension, d.extensionEf),
-    '',
-    'DATOS',
-    '  checkbox monto: ' + (d.checkboxMonto ? 'sí' : 'no') +
-      '  ·  manual leído: ' + (d.montoManual > 0 ? '$' + d.montoManual : '—') +
-      '  ·  dias: ' + (d.dias > 0 ? d.dias : '—'),
-    '  al modelo: ' + (d.montoAlModelo || '—'),
-    '',
-    'PROMPT  (el que se mandó)',
-    '  HUELLA: ' + _huellaIA(prompt) + '   <-- si dos generaciones la comparten, el chip no cambió nada',
-    '  ' + prompt.length + ' caracteres · ' + prompt.split('\n').length + ' líneas · ' +
-      bloques.length + ' bloques (' + new Set(bloques).size + ' distintos)',
-    '  ' + [...new Set(bloques)].join(' '),
-    '',
-    'SORTEO  (lo que rotó esta vez)',
-    '  ángulo:   ' + (mAng ? mAng[1].trim()
-                   : (/ANGULO|ÁNGULO|apóyate/i.test(prompt) ? '(no reconocido — avisar)' : '(sin ángulo: extensión corta lo omite)')),
-    '  palancas: ' + ((d.palancas || []).join(', ') || '—'),
-    '  ejemplo:  ' + (mEj ? mEj[1].trim().slice(0, 70) + '…' : '—'),
-    '',
-    'GUARDRAIL',
-    '  ' + (d.guardrail || '—'),
-    '',
-    'MENSAJE QUE SALIÓ',
-    String(d.texto || '').trim(),
-  ].join('\n');
-}
+// v419 · _huellaIA, _chipIA y armarDiagnosticoIA se mudaron sin cambios a
+// ia-salida.js: el servidor arma el mismo bloque para la hoja de Kotlin.
+// Se importan arriba y armarDiagnosticoIA se sigue exportando desde aquí.
 
 // Copia o comparte. Mismo camino que el diagnóstico general de Ajustes.
 window._ultimoDiagIA = '';
@@ -1083,7 +993,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 29-sep-F · v418 · la ficha, pendientes, campana, navegación de Hoy y Cartera y el cobro rápido pasan a Kotlin; el servidor arma la entrada de los mensajes';
+const BUILD_IA = 'build 29-sep-G · v419 · la app arranca sin WebView: login, formularios, Ajustes, Centro de envío y la hoja Mensaje pasan a Kotlin';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
@@ -1879,55 +1789,10 @@ export {
 // silencio a todo lo demás. Por eso el prompt prohíbe calcular, inferir o completar: solo
 // transcribe lo que se ve, y lo que no aparezca se queda en null para que Angel lo capture.
 // La tarjeta de confirmación muestra TODO lo leído antes de tocar un solo campo.
-const ALTA_SCAN_PROMPT = `Esta imagen es UNA de estas tres cosas, y primero tienes que decidir cuál:
-(A) un convenio de pago impreso de Banco Azteca,
-(B) la pantalla de la app PAX con datos de un cliente,
-(C) la pantalla "Cobranza y Préstamo" del Sistema Regional (SRCyC), con las secciones "Datos del Cliente", "Domicilio del Cliente", "Información del Crédito" e "Historial de Pedidos",
-(D) la pantalla "Estado de Cuenta Operativo" del mismo SRCyC, con las secciones "Información del Pedido", "Información del Cliente", "Información del Crédito" e "Información de Gestión". Este es el formato MÁS COMPLETO: si la imagen es esta, prioriza sus campos.
-Puede tener reflejos, brillo, estar en ángulo o fotografiada de una pantalla — lee a través de eso.
-
-Extrae ÚNICAMENTE lo que aparezca LITERALMENTE. Sin inventar, sin calcular, sin deducir, sin redondear:
-- numCliente: "ID del cliente" en el SRCyC (formato tipo 0101-08757-5796-62), o el folio de cliente/contrato en los otros formatos.
-- nombre: nombre completo del titular.
-- telefono: el "Telefono Celular" a 10 dígitos (solo dígitos). Si solo hay teléfono fijo, usa ese. Si el campo trae un guion o está vacío, null.
-- domicilio: en el SRCyC arma UNA sola línea juntando Calle, Número Exterior, Número Interior, Colonia, Municipio, Estado y C.P., en ese orden y separados por comas. Omite las partes que digan "SN" o estén vacías. En los otros formatos, el domicilio tal como venga.
-- tipo: "convenio" SOLO si el documento define explícitamente un plan con número de pagos; "ruta" solo si lo dice explícitamente. En el SRCyC, si "Plan de Pago" dice "SIN PLAN", devuelve null — no lo adivines.
-- diaPago: día de la semana de pago, con inicial mayúscula: Lunes, Martes, Miércoles, Jueves, Viernes, Sábado o Domingo. Si no aparece, null.
-- deudaTotal: en el SRCyC es el "Saldo Total". En un convenio impreso, el importe total del convenio. Solo dígitos.
-- pagoInicial: enganche o pago inicial, solo si aparece con ese nombre. En el SRCyC normalmente NO existe: null.
-- numeroPagos: cantidad de pagos pactados, solo si está impresa. En el SRCyC normalmente NO existe: null.
-- cuotaSemanal: importe de CADA pago semanal pactado, solo si el documento lo dice con ese sentido. ATENCIÓN: en el SRCyC, "Pago Requerido", "Pago Sugerido", "Pago para Liquidar" y "Pago en App" NO son la cuota semanal — son otra cosa. Si solo ves esos, devuelve null.
-
-SI LA IMAGEN ES EL "ESTADO DE CUENTA OPERATIVO" (formato D), usa exactamente estas equivalencias:
-- nombre: "Cliente Titular".
-- numCliente: "Cliente Único".
-- telefono: "Teléfono Movil".
-- diaPago: el valor de "Día de Pago" (aparece en Información del Pedido).
-- numeroPagos: el valor de "Plazo" (es el número de recibos del crédito).
-- cuotaSemanal: el importe de "Pago Normal". NO uses "Pago en Sucursal" ni "Pago en la App", que son variantes con descuento.
-- deudaTotal: el importe de "= Saldo Original". Es el total del crédito y debe cuadrar con Plazo × Pago Normal. NO uses "Saldo Actual", "Saldo Total" ni "Saldo capital": esos son lo que resta hoy, no el total pactado.
-- pagoInicial: el importe de "Enganche" (en Información de Gestión). Si trae un guion o está vacío, null.
-- tipo: si "Periodo de Crédito" dice "Semanal" y hay un "Plazo" numérico, es "convenio".
-- fechaInicio: la "Fecha del Primer Recibo de Crédito", en formato AAAA-MM-DD. Si viene "27/06/2026 $250.00", toma solo la fecha.
-
-ADEMÁS, solo si la imagen es de cualquiera de los dos formatos del SRCyC, llena también estos (si no, déjalos en null):
-- srcSaldoTotal, srcPagoRequerido, srcPagoSugerido, srcPagoLiquidar: los importes junto a "Saldo Total", "Pago Requerido", "Pago Sugerido" y "Pago para Liquidar" (solo dígitos, ignora la parte de "se le bonifica").
-- srcPeriodoAtraso: el número de la columna "Periodo Atraso" del renglón con saldo pendiente.
-- srcImporteAtraso, srcMoratorio: los importes de "Importe Atraso" y "Moratorio" del total o del renglón vigente.
-- srcPlanPago: el texto junto a "Plan de Pago" (por ejemplo "SIN PLAN"), o el "Segmento de Cartera" si es el formato D.
-- srcSaldoActual: el importe de "=Saldo Actual" o "= Saldo Total" (lo que resta hoy).
-- srcProximoRecibo: el texto de "Fecha de Pago de su Próximo Recibo".
-- srcRecibosAtrasados: el número de "Recibos Atrasados".
-
-REGLAS ESTRICTAS:
-- Si un dato NO aparece, devuélvelo null. NUNCA lo calcules a partir de los otros.
-- PROHIBIDO dividir deuda entre pagos para obtener la cuota, o deuda entre cuota para obtener los pagos. Solo se transcribe lo impreso.
-- Si un número está borroso y dudas de un dígito, devuelve null en vez de adivinar. Es preferible que falte a que esté mal.
-- Importes sin símbolo de moneda, sin comas y sin decimales si son enteros.
-- Si la imagen no es ninguno de los tres formatos, devuelve todo en null.
-
-Responde ÚNICAMENTE con este JSON, sin texto extra, sin explicación, sin markdown ni comillas triples:
-{"formato":null,"numCliente":null,"nombre":null,"telefono":null,"domicilio":null,"tipo":null,"diaPago":null,"deudaTotal":null,"pagoInicial":null,"numeroPagos":null,"cuotaSemanal":null,"srcSaldoTotal":null,"srcPagoRequerido":null,"srcPagoSugerido":null,"srcPagoLiquidar":null,"srcPeriodoAtraso":null,"srcImporteAtraso":null,"srcMoratorio":null,"srcPlanPago":null,"srcSaldoActual":null,"srcProximoRecibo":null,"srcRecibosAtrasados":null,"fechaInicio":null}`;
+// v419: ALTA_SCAN_PROMPT vive en ia-nucleo-escaneo.js (importado arriba),
+// con los demás prompts de lectura por foto: así lo sirve armar-prompt
+// (`{tipo:'escaneo', cual:'alta'}`) a la hoja nativa de Nuevo cliente, que
+// lee la foto sin JS (EscaneoAltaNativo). Una sola copia del prompt.
 
 let _altaScanPendiente = null;
 

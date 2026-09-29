@@ -95,6 +95,12 @@ import kotlin.math.max
  * SIN MENÚ INFERIOR, a propósito: es una pantalla de tarea. Estás
  * redactando algo concreto y salir de ahí a media captura sería un
  * error, no una comodidad. Mismo criterio que Ruta y Nuevo cliente.
+ *
+ * v419 · LA HOJA DE KOTLIN: con MensajeNativo.DESDE_KOTLIN la abre y la
+ * lleva MensajeNativo (esquema, validación, petición al servidor, envío)
+ * y marca cada repintado con EXTRA_DE_KOTLIN. Con esa marca los toques
+ * van a MensajeNativo y no a JS; sin ella (interruptor apagado, o una hoja
+ * que abrió JS) todo sigue como en la v418. Lo que se pinta no cambia.
  */
 class MensajeSheet : AppCompatActivity() {
 
@@ -107,6 +113,13 @@ class MensajeSheet : AppCompatActivity() {
         const val EXTRA_TEXTO = "texto"
         const val EXTRA_ACCIONES = "accionesJson"
         const val EXTRA_ESTADO = "estadoJson"
+        /**
+         * v419: la hoja la lleva Kotlin (MensajeNativo). Cada toque va a
+         * MensajeNativo y no a JS. Viaja en cada repintado: una hoja que
+         * abrió JS (DESDE_KOTLIN en false, o un cliente que no está en la
+         * cartera nativa) sigue hablando con JS como en la v418.
+         */
+        const val EXTRA_DE_KOTLIN = "deKotlin"
 
         /**
          * Valores de "Qué mandar" que NO son una plantilla, sino
@@ -157,6 +170,9 @@ class MensajeSheet : AppCompatActivity() {
         }
 
         fun yaEstaAbierta(): Boolean = instanciaAbierta?.estaViva() == true
+
+        /** v419: ¿la hoja abierta es la de Kotlin? (MensajeSheetPlugin no la repinta con lo de JS) */
+        fun esDeKotlin(): Boolean = instanciaAbierta?.let { it.estaViva() && it.deKotlin } == true
 
         fun cerrarSiEstaAbierta() {
             instanciaAbierta?.runOnUiThread { instanciaAbierta?.finish() }
@@ -211,6 +227,9 @@ class MensajeSheet : AppCompatActivity() {
     /** true mientras JS está hablando con el modelo. */
     private var generando = false
 
+    /** v419: la hoja la lleva Kotlin (EXTRA_DE_KOTLIN): los toques van a MensajeNativo. */
+    private var deKotlin = false
+
     /** El guardián que suelta el botón si JS no contesta. Se cancela al
      *  llegar la respuesta y al morir la pantalla. */
     private var guardianGenerar: Runnable? = null
@@ -236,6 +255,8 @@ class MensajeSheet : AppCompatActivity() {
         // verificado en las cinco pantallas anteriores.
         setTheme(R.style.Theme_ConvAU)
         super.onCreate(savedInstanceState)
+        // v419: restaurada por Android sin la app detrás → se relanza la app (ArranqueNativo).
+        if (ArranqueNativo.relanzarSiRestauradaSinApp(this, savedInstanceState)) return
         setContentView(R.layout.ms_mensaje)
         instanciaAbierta = this
         Traza.anota("mensaje.onCreate", "act=${System.identityHashCode(this)}")
@@ -304,6 +325,7 @@ class MensajeSheet : AppCompatActivity() {
     }
 
     private fun pintar(datos: Bundle) {
+        deKotlin = datos.getBoolean(EXTRA_DE_KOTLIN, false)
         destinos = leerArray(datos.getString(EXTRA_DESTINOS))
         propositos = leerArray(datos.getString(EXTRA_PROPOSITOS))
         campos = leerArray(datos.getString(EXTRA_CAMPOS))
@@ -443,6 +465,10 @@ class MensajeSheet : AppCompatActivity() {
      */
     private fun alCambiarChip(clave: String) {
         if (clave != "etapa" && !marcadoParaRepintar(clave)) return
+        if (deKotlin) {
+            MensajeNativo.alOpciones(mapaDe(MensajeCampos.valores(vivos)))
+            return
+        }
         val datos = JSObject()
         datos.put("valoresJson", MensajeCampos.valores(vivos).toString())
         val envio = MensajeSheetPlugin.emitirEvento("msgOpciones", datos)
@@ -489,6 +515,9 @@ class MensajeSheet : AppCompatActivity() {
                     if (error != "cancelado") {
                         avisoLocal("No se pudo tomar la foto" + (error?.let { " ($it)" } ?: "") + ".")
                     }
+                } else if (deKotlin) {
+                    // v419: la lee Kotlin (y la borra al terminar).
+                    MensajeNativo.alFoto(this, archivo)
                 } else {
                     try {
                         val dataUrl = leerComoDataUrl(Uri.fromFile(archivo))
@@ -859,6 +888,11 @@ class MensajeSheet : AppCompatActivity() {
         quitarAvisoDeCampo()
         estado.visibility = View.GONE
 
+        if (deKotlin) {
+            MensajeNativo.alGenerar(this, mapaDe(valores))
+            return
+        }
+
         val datos = JSObject()
         datos.put("destino", destinoSel)
         datos.put("proposito", propositoSel)
@@ -891,6 +925,10 @@ class MensajeSheet : AppCompatActivity() {
     }
 
     private fun emitirCombo(destino: String, proposito: String) {
+        if (deKotlin) {
+            MensajeNativo.alCombo(destino, proposito, mapaDe(MensajeCampos.valores(vivos)))
+            return
+        }
         val datos = JSObject()
         datos.put("destino", destino)
         datos.put("proposito", proposito)
@@ -908,6 +946,10 @@ class MensajeSheet : AppCompatActivity() {
         val texto = preview.text?.toString()?.trim().orEmpty()
         if (texto.isBlank()) {
             Snackbar.make(preview, "No hay mensaje todavía.", Snackbar.LENGTH_SHORT).show()
+            return
+        }
+        if (deKotlin) {
+            if (evento == "msgEnviar") MensajeNativo.alEnviar(this, texto) else MensajeNativo.alGuardar(this, texto)
             return
         }
         val datos = JSObject()
@@ -935,6 +977,22 @@ class MensajeSheet : AppCompatActivity() {
         } catch (err: Throwable) {
             Traza.anota("MensajeSheet.copiar", err)
         }
+    }
+
+    /** v419: un aviso corto sobre la hoja (el resultado de Guardar). */
+    internal fun franja(texto: String) {
+        try {
+            Snackbar.make(preview, texto, Snackbar.LENGTH_LONG).show()
+        } catch (err: Throwable) {
+            Traza.anota("MensajeSheet.franja", err)
+            avisoLocal(texto)
+        }
+    }
+
+    /** Los valores de la hoja como los lee MensajeNativo (JSON.parse de JS). */
+    private fun mapaDe(o: JSONObject): Map<String, Any?> {
+        @Suppress("UNCHECKED_CAST")
+        return (JsonJs.parseONulo(o.toString()) as? Map<String, Any?>) ?: emptyMap()
     }
 
     private fun leerArray(s: String?): JSONArray =

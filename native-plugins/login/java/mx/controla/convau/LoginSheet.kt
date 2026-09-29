@@ -146,6 +146,13 @@ class LoginSheet : BottomSheetDialogFragment() {
             "angeldos" to "Angel Ubaldo"
         )
 
+        /**
+         * v419: GESTOR_ACTIVO.nombre de JS, para la hoja Mensaje de Kotlin
+         * (el {gestor} de las plantillas cuando no hay nombreGestor
+         * guardado). null si el id no es de un gestor conocido.
+         */
+        fun nombreDelGestor(id: String): String? = NOMBRE_GESTOR[id]
+
         /** Lo que va en el logotipo del login: "Cobranza Ubaldo".
          *
          *  EL 06 DICE "Pruebas" Y NO "Ubaldo". Es la cartera de ensayo de
@@ -162,12 +169,61 @@ class LoginSheet : BottomSheetDialogFragment() {
             "angeldos" to "Pruebas"
         )
 
-        fun nuevaInstancia(webView: WebView, gestorId: String): LoginSheet {
+        fun nuevaInstancia(webView: WebView?, gestorId: String): LoginSheet {
             val hoja = LoginSheet()
             hoja.webView = webView
             hoja.gestorId = gestorId
             return hoja
         }
+
+        // ── v419 · LOGIN NATIVO PURO ─────────────────────────────────
+        // Las tablas de arriba son también las de LoginNativo (el nombre
+        // de la semilla de la firma, el talón del desempate): no se abre
+        // una séptima copia de los gestores.
+
+        fun nombreDe(id: String): String = NOMBRE_GESTOR[id] ?: ""
+
+        fun numeroDe(id: String): String = NUMERO_GESTOR[id] ?: ""
+
+        /**
+         * La hoja viva. La abren JS (LoginSheetPlugin) y Kotlin
+         * (LoginNativo): quien quiera abrirla pregunta aquí primero.
+         */
+        @Volatile private var instanciaAbierta: LoginSheet? = null
+
+        fun yaEstaAbierta(): Boolean {
+            val h = instanciaAbierta ?: return false
+            return h.isAdded && h.dialog?.isShowing == true && !h.restaurada
+        }
+
+        /** Vuelve a leer de quién es la cartera (tras «Cambiar de gestor»). */
+        fun repintarSiEstaAbierta() {
+            val h = instanciaAbierta ?: return
+            try { h.pintarGestor?.invoke() } catch (t: Throwable) { Traza.anota("LoginSheet.repintar", t) }
+        }
+    }
+
+    /** Pinta el rótulo/talón con el gestor fijo; lo pone cada pantalla al cablearse. */
+    private var pintarGestor: (() -> Unit)? = null
+
+    /**
+     * La recreó Android sola (volvió el proceso con la hoja en su
+     * FragmentManager): sin WebView ni oyentes, así que se ve pero no
+     * entrega nada. No cuenta como abierta: quien abra la hoja pone una
+     * nueva, que la sustituye (misma etiqueta).
+     */
+    var restaurada = false
+        private set
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        restaurada = savedInstanceState != null
+        instanciaAbierta = this
+    }
+
+    override fun onDestroy() {
+        if (instanciaAbierta === this) instanciaAbierta = null
+        super.onDestroy()
     }
 
     /**
@@ -334,14 +390,21 @@ class LoginSheet : BottomSheetDialogFragment() {
         val version = view.findViewById<TextView>(R.id.lgVersion)
         val sinConexion = view.findViewById<View>(R.id.lgSinConexion)
 
-        fun mostrarError(msg: String?) {
+        // v419: `ok` pinta en verde (el correo de recuperación salió, como
+        // el var(--green) de JS); todo lo demás, en el rojo de siempre.
+        fun mostrarError(msg: String?, ok: Boolean = false) {
             if (msg.isNullOrBlank()) {
                 error.visibility = View.GONE
             } else {
+                error.setTextColor(androidx.core.content.ContextCompat.getColor(
+                    requireContext(), if (ok) R.color.lg_verde else R.color.lg_error))
                 error.text = msg
                 error.visibility = View.VISIBLE
             }
         }
+
+        // v419 · LOGIN NATIVO PURO: Kotlin hace el login (LoginNativo).
+        val nativo = LoginNativo.usarNativo()
 
         // El error se borra en cuanto el gestor corrige.
         val limpiaError = object : android.text.TextWatcher {
@@ -380,12 +443,27 @@ class LoginSheet : BottomSheetDialogFragment() {
         // El selector lo eligio y su Firebase es el que esta cargado, asi
         // que el nombre del revelado no necesita venir de ningun backend:
         // sale de las mismas tablas que ya alimentan el boleto.
-        leerGestorActivoDeJs { id ->
+        fun pintarConGestor(id: String) {
             val nombre = NOMBRE_GESTOR[id] ?: ""
             val num = NUMERO_GESTOR[id] ?: ""
             nombreGestor = if (nombre.isNotBlank()) nombre else MARCA_APP
             if (nombre.isNotBlank()) rotulo.text = "Cartera de $nombre"
             if (num.isNotBlank()) version.text = "Conv\u00b7AU \u00b7 tal\u00f3n $num"
+        }
+        if (nativo) {
+            // Lo mismo que leía de localStorage, del almacén nativo. Al
+            // repintar sin gestor (tras «Cambiar de gestor») vuelven los
+            // textos del diseño.
+            val rotuloDiseno = rotulo.text
+            val versionDiseno = version.text
+            pintarGestor = {
+                val id = PrefsNativas.leer(requireContext(), "gestorActivo") ?: ""
+                if (NOMBRE_GESTOR[id].isNullOrBlank()) { rotulo.text = rotuloDiseno; version.text = versionDiseno }
+                pintarConGestor(id)
+            }
+            pintarGestor?.invoke()
+        } else {
+            leerGestorActivoDeJs { id -> pintarConGestor(id) }
         }
 
         // CAMBIAR DE GESTOR NO TIENE BOTON EN ESTE DISENO.
@@ -393,9 +471,24 @@ class LoginSheet : BottomSheetDialogFragment() {
         // Va sobre el rotulo, que es justo el renglon que dice de quien
         // es la cartera. No cambia un pixel: solo lo hace tocable. Sin
         // esto, la unica salida es cerrar la hoja y caer al login HTML.
-        rotulo.setOnClickListener { ejecutarEnJs(webView, "window.cambiarDeGestor();", null) }
+        rotulo.setOnClickListener {
+            if (nativo) {
+                LoginNativo.alTocarRotulo(requireActivity()) { m -> if (isAdded) mostrarError(m) }
+                return@setOnClickListener
+            }
+            ejecutarEnJs(webView, "window.cambiarDeGestor();", null)
+        }
 
         olvide.setOnClickListener {
+            if (nativo) {
+                // El texto sale AQUÍ. Con JS se escribía en el #login-error
+                // del HTML, que la hoja solo lee mientras entra: el correo se
+                // mandaba y el gestor no veía nada.
+                LoginNativo.recuperarContrasena(requireContext(), usuario.text?.toString().orEmpty()) { a ->
+                    if (isAdded) mostrarError(a.texto, a.ok)
+                }
+                return@setOnClickListener
+            }
             val correoVal = usuario.text?.toString()?.trim().orEmpty()
             val js = """
                 (function(){
@@ -406,21 +499,8 @@ class LoginSheet : BottomSheetDialogFragment() {
             ejecutarEnJs(webView, js, null)
         }
 
-        fun intentarEntrar() {
-            if (enviando) return
-            val correoVal = usuario.text?.toString()?.trim().orEmpty()
-            val passVal = pass.text?.toString().orEmpty()
-
-            if (correoVal.isEmpty() || passVal.isEmpty()) {
-                mostrarError("Escribe tu correo y contrase\u00f1a.")
-                return
-            }
-
-            enviando = true
-            mostrarError(null)
-            entrar.isEnabled = false
-            entrarTexto.text = "Verificando"
-
+        /** El camino de la v418: JS entra y la hoja lo sondea. */
+        fun entrarPorJs(correoVal: String, passVal: String) {
             // Sesion nativa de Firebase en paralelo — puro diagnostico,
             // no decide nada de esta pantalla. Igual que en el boleto.
             try {
@@ -442,45 +522,7 @@ class LoginSheet : BottomSheetDialogFragment() {
             ejecutarEnJs(webView, js, null)
 
             iniciarSondeoDeResultado(
-                onExito = { idGestor ->
-                    // El nombre que se revela es el del gestor que ACABA
-                    // de entrar, leido en el mismo sondeo que confirmo la
-                    // sesion. Ver la nota larga en iniciarSondeoDeResultado.
-                    val nombreEntrante = NOMBRE_GESTOR[idGestor] ?: ""
-                    if (nombreEntrante.isNotBlank()) nombreGestor = nombreEntrante
-                    if (nombreGestor.isBlank()) nombreGestor = MARCA_APP
-
-                    // La hoja NO se cierra aqui: se cierra cuando el
-                    // revelado termina. Cerrarla antes dejaria la
-                    // animacion a medias sobre una pantalla que ya no
-                    // existe, que es como se tira la app.
-                    anim.revelar(nombreGestor) {
-                        enviando = false
-                        onExito?.invoke()
-                        // ═══ AQUI SE TIRABA LA APP ═══════════════════
-                        //
-                        // dismiss() a secas, 4,45 s despues de que
-                        // empezara la animacion. En ese rato Hoy ya se
-                        // habia puesto delante, MainActivity habia
-                        // guardado su estado, y commit() sobre un
-                        // FragmentManager en ese punto lanza
-                        // IllegalStateException: "Can not perform this
-                        // action after onSaveInstanceState".
-                        //
-                        // dismissAllowingStateLoss() esta hecha
-                        // exactamente para esto y es lo que usa el resto
-                        // del proyecto (ver la nota en ShellNav.kt). Lo
-                        // que se pierde es el estado de una hoja que se
-                        // esta cerrando: nada.
-                        //
-                        // REGLA. Un dismiss() que sale de una animacion,
-                        // de un post o de un sondeo NUNCA es dismiss():
-                        // entre que se programo y que corre, la pantalla
-                        // de debajo pudo cambiar.
-                        try { dismissAllowingStateLoss() }
-                        catch (err: Throwable) { Traza.anota("LoginSheet.revelado", err) }
-                    }
-                },
+                onExito = { idGestor -> revelarYSalir(idGestor) },
                 onError = { msg ->
                     enviando = false
                     entrar.isEnabled = true
@@ -496,6 +538,43 @@ class LoginSheet : BottomSheetDialogFragment() {
             )
         }
 
+        fun intentarEntrar() {
+            if (enviando) return
+            val correoVal = usuario.text?.toString()?.trim().orEmpty()
+            val passVal = pass.text?.toString().orEmpty()
+
+            if (correoVal.isEmpty() || passVal.isEmpty()) {
+                mostrarError("Escribe tu correo y contrase\u00f1a.")
+                return
+            }
+
+            enviando = true
+            mostrarError(null)
+            entrar.isEnabled = false
+            entrarTexto.text = "Verificando"
+
+            if (nativo) {
+                entrarNativo(correoVal, passVal, Salidas(
+                    fallar = { msg ->
+                        enviando = false
+                        entrar.isEnabled = true
+                        entrarTexto.text = "Entrar"
+                        if (msg != null) mostrarError(msg)
+                    },
+                    listo = { id -> revelarYSalir(id) },
+                    sinConexion = {
+                        enviando = false
+                        entrar.isEnabled = true
+                        entrarTexto.text = "Entrar"
+                        sinConexion.visibility = View.VISIBLE
+                    },
+                    porJs = { entrarPorJs(correoVal, passVal) }
+                ))
+                return
+            }
+            entrarPorJs(correoVal, passVal)
+        }
+
         entrar.setOnClickListener { intentarEntrar() }
         pass.setOnEditorActionListener { _, accion, _ ->
             if (accion == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
@@ -504,6 +583,157 @@ class LoginSheet : BottomSheetDialogFragment() {
         }
 
         anim.entradaLogin()
+    }
+
+    /**
+     * El revelado del gestor que entró y el cierre de la hoja. Es el
+     * `onExito` de la v418 tal cual: ahora lo usan los dos caminos (JS
+     * entra, o entra Kotlin). Lo único nuevo es la rama sin animador.
+     */
+    private fun revelarYSalir(idGestor: String) {
+        val anim = animador ?: run {
+            // La vista ya no está: sin revelado, pero la sesión SÍ se entrega.
+            Traza.anota("LoginSheet.revelarYSalir", "sin animador: se entra sin revelado")
+            enviando = false
+            onExito?.invoke()
+            try { dismissAllowingStateLoss() } catch (err: Throwable) { Traza.anota("LoginSheet.revelado", err) }
+            return
+        }
+        // El nombre que se revela es el del gestor que ACABA
+        // de entrar, leido en el mismo sondeo que confirmo la
+        // sesion. Ver la nota larga en iniciarSondeoDeResultado.
+        val nombreEntrante = NOMBRE_GESTOR[idGestor] ?: ""
+        if (nombreEntrante.isNotBlank()) nombreGestor = nombreEntrante
+        if (nombreGestor.isBlank()) nombreGestor = MARCA_APP
+
+        // La hoja NO se cierra aqui: se cierra cuando el
+        // revelado termina. Cerrarla antes dejaria la
+        // animacion a medias sobre una pantalla que ya no
+        // existe, que es como se tira la app.
+        anim.revelar(nombreGestor) {
+            enviando = false
+            onExito?.invoke()
+            // ═══ AQUI SE TIRABA LA APP ═══════════════════
+            //
+            // dismiss() a secas, 4,45 s despues de que
+            // empezara la animacion. En ese rato Hoy ya se
+            // habia puesto delante, MainActivity habia
+            // guardado su estado, y commit() sobre un
+            // FragmentManager en ese punto lanza
+            // IllegalStateException: "Can not perform this
+            // action after onSaveInstanceState".
+            //
+            // dismissAllowingStateLoss() esta hecha
+            // exactamente para esto y es lo que usa el resto
+            // del proyecto (ver la nota en ShellNav.kt). Lo
+            // que se pierde es el estado de una hoja que se
+            // esta cerrando: nada.
+            //
+            // REGLA. Un dismiss() que sale de una animacion,
+            // de un post o de un sondeo NUNCA es dismiss():
+            // entre que se programo y que corre, la pantalla
+            // de debajo pudo cambiar.
+            try { dismissAllowingStateLoss() }
+            catch (err: Throwable) { Traza.anota("LoginSheet.revelado", err) }
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // v419 · LOGIN NATIVO PURO — Entrar lo resuelve Kotlin (LoginNativo)
+    // ═══════════════════════════════════════════════════════════════
+
+    /** Cómo se ve cada salida de Entrar en la pantalla que lo pidió. */
+    private class Salidas(
+        /** No se entró; null = sin texto (el gestor cerró la pregunta del empate). */
+        val fallar: (String?) -> Unit,
+        /** Sesión lista: el revelado y el cierre. */
+        val listo: (String) -> Unit,
+        /** El sondeo de JS no pudo leer el puente (solo con JS). */
+        val sinConexion: () -> Unit,
+        /** El login lo hace JS, como en la v418. */
+        val porJs: () -> Unit,
+    )
+
+    /**
+     * Entrar con LoginNativo. Sin JS: la sesión nativa abierta ES la
+     * entrada, y se revela. Con JS: se le entrega a JS ('sesionNativa') y
+     * se espera a que su SDK Web confirme, igual que en la v418 —JS es
+     * quien abre Hoy—; si JS no escucha, entra JS como antes.
+     */
+    private fun entrarNativo(correo: String, pass: String, salidas: Salidas) {
+        val ctx = context?.applicationContext
+        if (ctx == null) { salidas.fallar(LoginReglas.NO_SE_PUDO_VERIFICAR); return }
+        LoginNativo.entrar(ctx, correo, pass,
+            elegir = { opciones, alElegir -> preguntarCartera(opciones, alElegir) },
+            alTerminar = { r -> if (isAdded) alTerminarEntrar(r, salidas) }
+        )
+    }
+
+    private fun alTerminarEntrar(r: LoginNativo.Resultado, salidas: Salidas) {
+        when (r) {
+            is LoginNativo.Resultado.Falla -> salidas.fallar(r.texto)
+            is LoginNativo.Resultado.Cancelado -> salidas.fallar(null)
+            is LoginNativo.Resultado.AJs -> {
+                Traza.anota("LoginSheet.porJs", r.motivo)
+                salidas.porJs()
+            }
+            is LoginNativo.Resultado.Listo -> {
+                if (!LoginNativo.hayJs() || webView == null) {
+                    salidas.listo(r.gestorId)
+                    return
+                }
+                val estado = LoginNativo.entregarAJs(r, "login")
+                if (estado != Traza.ENVIADO) {
+                    // La sesión nativa ya está; JS no se enteró. Entra JS
+                    // como en la v418 (vuelve a sondear, pero entra).
+                    Traza.anota("LoginSheet.sesionNativa", estado)
+                    salidas.porJs()
+                    return
+                }
+                iniciarSondeoDeResultado(
+                    onExito = { _ -> salidas.listo(r.gestorId) },
+                    onError = { msg -> salidas.fallar(msg) },
+                    onSinConexion = { salidas.sinConexion() }
+                )
+            }
+        }
+    }
+
+    /**
+     * EL DESEMPATE: la cuenta existe en más de una cartera. En JS era el
+     * selector del HTML, pintado DEBAJO de la hoja (había que cerrarla
+     * antes). Aquí es un diálogo encima de la hoja: misma pregunta, mismas
+     * carteras, en el orden de GESTORES. Cerrarlo = null.
+     */
+    private fun preguntarCartera(opciones: List<LoginReglas.Gestor>, alElegir: (String?) -> Unit) {
+        var contestado = false
+        fun contestar(id: String?) {
+            if (contestado) return
+            contestado = true
+            alElegir(id)
+        }
+        val act = activity
+        if (act == null || opciones.isEmpty()) {
+            Traza.avisa("LoginSheet.preguntarCartera",
+                "Esa cuenta existe en varias carteras y no se pudo preguntar cuál (pantalla " +
+                (if (act == null) "no" else "sí") + " · " + opciones.size + " opciones). Toca Entrar otra vez.")
+            contestar(null)
+            return
+        }
+        try {
+            android.app.AlertDialog.Builder(act)
+                .setTitle(LoginReglas.EMPATE)
+                .setItems(opciones.map { LoginReglas.rotuloEmpate(it) }.toTypedArray()) { _, i ->
+                    contestar(opciones.getOrNull(i)?.id)
+                }
+                .setOnCancelListener { contestar(null) }
+                .show()
+        } catch (e: Throwable) {
+            Traza.avisa("LoginSheet.preguntarCartera",
+                "Esa cuenta existe en varias carteras y no se pudo preguntar cuál (" +
+                e.javaClass.simpleName + "). Toca Entrar otra vez.")
+            contestar(null)
+        }
     }
 
     /**

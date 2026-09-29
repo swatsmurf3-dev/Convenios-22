@@ -72,6 +72,9 @@ object EspejoPendientes {
 
     /** null = Kotlin puede pintar esta pieza sin JS. Si no, el motivo (Permisos). */
     fun compuerta(p: Pieza): String? {
+        // v419: sin WebView no hay JS contra qué comparar; basta con tener
+        // los datos nativos (ArranqueNativo).
+        if (ArranqueNativo.sinJs()) return if (hayDatos()) null else "sin compromisos o cartera nativos todavía"
         // Sin preguntarle a Espejos: de() crearía una línea vacía en
         // Permisos para un espejo apagado.
         if (!ACTIVO) return "espejo apagado"

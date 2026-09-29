@@ -23,7 +23,9 @@
             android:layout_marginBottom="16dp"
             android:background="@drawable/ns_bg_tirador" />
 
+        <!-- v419: con id para que el modo editar de FormularioNativo diga «Editar cliente». -->
         <TextView
+            android:id="@+id/tvTituloFormulario"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Nuevo cliente"
@@ -34,6 +36,7 @@
             android:layout_marginBottom="4dp" />
 
         <TextView
+            android:id="@+id/tvSubtituloFormulario"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Datos, condiciones, zona y notas. Ubicación, fotos y escaneo se completan en el siguiente paso."
@@ -44,7 +47,7 @@
         <!-- ── Sección 1: datos del cliente ── -->
         <TextView style="@style/NsEtiquetaSeccion" android:text="1 · Datos del cliente" />
 
-        <TextView style="@style/NsEtiquetaCampo" android:text="Número de cliente" />
+        <TextView android:id="@+id/etiquetaNum" style="@style/NsEtiquetaCampo" android:text="Número de cliente" />
         <EditText
             android:id="@+id/campoNum"
             style="@style/NsCampoTexto"
@@ -266,6 +269,22 @@
                 android:textSize="13sp"
                 android:text="🗺️" />
         </LinearLayout>
+        <!-- v419: el selector de mapa nativo (MapaSelectorSheet). Oculto en el
+             camino de siempre; FormularioNativo lo enseña en modo nativo. -->
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnElegirEnMapa"
+            style="@style/Widget.AppCompat.Button"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="4dp"
+            android:background="@drawable/ns_bg_btn_secundario"
+            android:stateListAnimator="@null"
+            android:textAllCaps="false"
+            android:textColor="#F5F3EF"
+            android:textSize="13sp"
+            android:visibility="gone"
+            android:text="📍 Elegir en mapa" />
         <TextView
             android:id="@+id/estadoUbicacion"
             android:layout_width="match_parent"
@@ -403,7 +422,7 @@
              ya usa (no se reimplementa el modelo en Kotlin), pero con la
              foto tomada por cámara nativa y la revisión de resultado
              pintada aquí mismo, en vez del área HTML de siempre. ═══ -->
-        <TextView style="@style/NsEtiquetaSeccion" android:text="Escaneo (opcional)" />
+        <TextView android:id="@+id/etiquetaEscaneo" style="@style/NsEtiquetaSeccion" android:text="Escaneo (opcional)" />
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnEscanear"
             style="@style/Widget.AppCompat.Button"

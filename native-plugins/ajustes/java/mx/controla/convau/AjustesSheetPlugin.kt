@@ -140,6 +140,59 @@ class AjustesSheetPlugin : Plugin() {
         activity?.let { ShellNav.seguirActividades(it) }
         super.load()
         instanciaActiva = this
+        // v419: Ajustes y Mensajes desde Kotlin (la barra los abre sin JS).
+        try {
+            AjustesNativos.instalar(context)
+        } catch (e: Throwable) {
+            Traza.anota("AjustesSheetPlugin.load", e)
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // v419 — AJUSTES DESDE KOTLIN (AjustesNativos.ACTIVO)
+    // ═══════════════════════════════════════════════════════════════
+    // Con el interruptor encendido la lista y los paneles los arma Kotlin.
+    // JS pregunta modo() al cargar y, en vez de armar su contrato, pide
+    // abrirNativo(). Si JS llega a mandar su contrato antes de saberlo,
+    // mostrarAjustes lo ignora y abre la de Kotlin: no hay dos dueños.
+    // Los paneles que todavía son de JS (AjustesNativos.panelDeJs) siguen
+    // entrando por mostrarPanel como en la v418.
+
+    /** {ajustes, centro}: qué arma Kotlin. */
+    @PluginMethod
+    fun modo(call: PluginCall) {
+        val o = JSObject()
+        o.put("ajustes", AjustesNativos.ACTIVO)
+        o.put("centro", AjustesNativos.ACTIVO && CentroEnvioNativo.ACTIVO)
+        call.resolve(o)
+    }
+
+    /** JS pide la lista ({destino: 'ajustes'|'mensajes'}); la arma Kotlin. */
+    @PluginMethod
+    fun abrirNativo(call: PluginCall) {
+        ShellNav.enPrincipal {
+            val act = ShellNav.activityVisible() ?: activity
+            if (act == null) {
+                call.reject("No se pudo abrir Ajustes: no hay pantalla activa.")
+                return@enPrincipal
+            }
+            if (AjustesNativos.abrirLista(act, call.getString("destino") ?: ShellNav.TAB_AJUSTES)) call.resolve()
+            else call.reject("No se pudo abrir Ajustes desde Kotlin (ver la traza nativa).")
+        }
+    }
+
+    /** JS contesta `ajPideDiagnosticoJs` con sus textos del diagnóstico. */
+    @PluginMethod
+    fun entregarDiagnosticoJs(call: PluginCall) {
+        try {
+            @Suppress("UNCHECKED_CAST")
+            val datos = JsonPuro.leerONulo(call.getString("datosJson")) as? Map<String, Any?>
+            AjustesNativos.recibirDiagnosticoJs(datos)
+            call.resolve()
+        } catch (e: Throwable) {
+            Traza.anota("AjustesSheetPlugin.entregarDiagnosticoJs", e)
+            call.reject("No se pudo leer el diagnóstico de JS: " + (e.message ?: e.javaClass.simpleName))
+        }
     }
 
     override fun handleOnDestroy() {
@@ -171,6 +224,14 @@ class AjustesSheetPlugin : Plugin() {
         val act = activity
         if (act !is FragmentActivity) {
             call.reject("No se pudo abrir Ajustes: actividad no compatible.")
+            return
+        }
+
+        // v419: la lista es de Kotlin; lo que mandó JS no se pinta.
+        if (AjustesNativos.ACTIVO) {
+            val destino = call.getString("tab") ?: ShellNav.TAB_AJUSTES
+            if (AjustesNativos.abrirLista(ShellNav.activityVisible() ?: act, destino)) call.resolve()
+            else call.reject("No se pudo abrir Ajustes desde Kotlin (ver la traza nativa).")
             return
         }
 
@@ -217,6 +278,12 @@ class AjustesSheetPlugin : Plugin() {
     }
 
     private fun actualizarAjustesEnPrincipal(call: PluginCall) {
+        // v419: con la lista de Kotlin, JS ya no la repinta (lo hace Kotlin).
+        if (AjustesNativos.ACTIVO) {
+            AjustesNativos.repintarLista()
+            call.resolve()
+            return
+        }
         AjustesSheet.actualizarSiEstaAbierta(bundleLista(call))
         call.resolve()
     }
@@ -240,6 +307,14 @@ class AjustesSheetPlugin : Plugin() {
         val act = activity
         if (act !is FragmentActivity) {
             call.reject("No se pudo abrir el panel: actividad no compatible.")
+            return
+        }
+
+        // v419: solo los paneles que todavía arma JS entran por aquí.
+        val panelJs = call.getString("panel") ?: ""
+        if (AjustesNativos.ACTIVO && !AjustesNativos.panelDeJs(panelJs)) {
+            Traza.anota("AjustesSheetPlugin.mostrarPanel", "JS pidió «$panelJs», que ya arma Kotlin: se ignora")
+            call.resolve()
             return
         }
 
@@ -280,6 +355,11 @@ class AjustesSheetPlugin : Plugin() {
     }
 
     private fun actualizarPanelEnPrincipal(call: PluginCall) {
+        // v419: JS solo repinta los paneles que todavía son suyos.
+        if (AjustesNativos.ACTIVO && !AjustesNativos.panelDeJs(call.getString("panel") ?: "")) {
+            call.resolve()
+            return
+        }
         AjustesPanelSheet.actualizarSiEstaAbierta(bundlePanel(call))
         call.resolve()
     }

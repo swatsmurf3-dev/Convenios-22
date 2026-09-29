@@ -7,6 +7,32 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0c0e0d">
 <script>
+/* ══ v419 · CON EL WEBVIEW APAGADO, ESTA PÁGINA NO CORRE ══
+   La app arranca sin WebView (ArranqueNativo.kt): Kotlin cambia la carga
+   de esta página por una en blanco. Si aun así se llegara a cargar —un
+   «atrás» al historial del WebView, una recarga de Capacitor—, correrían
+   el SDK Web, el login de JS y la apertura de pantallas a la par de las
+   nativas. ArranqueNativo pone window.ConvauArranque (síncrono) y aquí se
+   detiene todo antes de la primera línea de la app: window.stop() aborta
+   el análisis del documento, así que ningún <script> de abajo llega a
+   existir. Sin ese objeto (navegador, WebView encendido) no hace nada. */
+(function(){
+  try{
+    var a = window.ConvauArranque;
+    if(a && typeof a.sinWebView === 'function' && a.sinWebView()){
+      window.__SIN_WEBVIEW__ = true;
+      document.documentElement.style.background = '#0C0E0D';
+      window.stop();
+    }
+  }catch(e){ /* SILENCIOS-OK: sin puente no hay nada que detener */ }
+})();
+</script>
+<!-- v419: copia al almacén nativo las claves de localStorage que Kotlin lee
+     (firma del gestor, gestor activo, avisos, avance del Centro de envío).
+     Va antes que nada: tiene que envolver localStorage antes de que se
+     escriba. Ver www/prefs-nativas.js. -->
+<script src="prefs-nativas.js"></script>
+<script>
 /* ══ EL TEMA NO PUEDE DEPENDER DE QUE EL MÓDULO LLEGUE HASTA ABAJO ══
    native.css carga al final y redefine :root con la paleta CLARA
    (--bg:#e8ebe7). Lo oscuro solo vuelve con [data-theme="dark"], y quien
@@ -3041,7 +3067,86 @@ function _cablearOyentesLogin(LS){
       _revelarLoginHTMLSiempre('la hoja se cerró y no hay a quién pedírsela');
     }
   });
+  // v419 · LOGIN NATIVO PURO — ver el bloque de abajo. Kotlin solo emite
+  // estos tres con LoginNativo.PURO encendido.
+  LS.addListener('sesionNativa', d=>{ _alSesionNativa(d); });
+  LS.addListener('sesionCerrada', ()=>{
+    if(typeof window._loginNativoCerrada === 'function') window._loginNativoCerrada();
+    else window._traza && window._traza("index/sesionCerrada", 'sin SDK Web todavía');
+  });
+  LS.addListener('gestorCambiado', d=>{
+    _adoptarPrefsNativas(d && d.prefs);
+    // Mismo cierre que cambiarDeGestor: el SDK Web es de la cartera anterior.
+    window._cerrarTodoLoNativo().then(()=>location.reload()).catch(()=>location.reload());
+  });
 }
+
+// ═══ v419 · LOGIN NATIVO PURO (LoginNativo.PURO en Kotlin) ═══════════
+//
+// Con el interruptor encendido el login lo hace Kotlin entero: el sondeo
+// contra las carteras, el desempate, fija el gestor en PrefsNativas (como
+// _fijarGestor), borra la memoria nativa de la cartera anterior y abre LA
+// sesión nativa. JS se entera por 'sesionNativa' y solo inicia su SDK Web
+// con las mismas credenciales, sin volver a sondear. Las credenciales NO
+// vienen en el evento: se piden a Kotlin (tomarEntrega), que las suelta al
+// darlas. Con el interruptor apagado Kotlin no emite nada de esto y todo
+// sigue por doLogin, como en la v418.
+//
+// Quién la recibe depende de en qué punto va el módulo: mientras
+// _entrarSinSelector espera (sin gestor), la suya; con el módulo andando,
+// la de abajo del await. Las dos se llaman window._loginNativoEntrega.
+function _alSesionNativa(d){
+  try{
+    if(typeof window._loginNativoEntrega === 'function'){
+      Promise.resolve(window._loginNativoEntrega(d || {})).catch(err => { window._traza && window._traza("index/sesionNativa", err); });
+    }
+    else window._traza && window._traza("index/sesionNativa", 'sin quien la reciba');
+  }catch(err){ window._traza && window._traza("index/sesionNativa", err); }
+}
+
+/** Pone en localStorage lo que Kotlin escribió en PrefsNativas, en su orden. */
+function _adoptarPrefsNativas(lista){
+  if(!Array.isArray(lista)) return;
+  for(const par of lista){
+    if(!Array.isArray(par) || typeof par[0] !== 'string') continue;
+    try{
+      if(par[1] == null) localStorage.removeItem(par[0]);
+      else localStorage.setItem(par[0], String(par[1]));
+    }catch(err){ window._traza && window._traza("index/_adoptarPrefsNativas", err); }
+  }
+}
+
+/**
+ * La mitad de _fijarGestor que Kotlin no alcanza: lo que solo vive en
+ * localStorage y en la copia de ia-memoria.js. Mismos prefijos y misma
+ * condición que _fijarGestor (espejo-login.mjs lo comprueba). Va ANTES de
+ * _adoptarPrefsNativas: en _fijarGestor el borrado va antes de restaurar.
+ */
+function _limpiarCarteraAnterior(previo, id){
+  if(!(previo && previo !== id)) return;
+  try{
+    Object.keys(localStorage).forEach(k => {
+      if(k.startsWith('iaHistorial:')||k.startsWith('iaPrevMsg:')||k.startsWith('iaVar:')||k.startsWith('sms:')||k.startsWith('contacto')) localStorage.removeItem(k);
+    });
+  }catch(err){ window._traza && window._traza("index/_limpiarCarteraAnterior", err); }
+  try{ window._memoriaIABorrarPrefijos && window._memoriaIABorrarPrefijos(['iaHistorial:','iaPrevMsg:','iaVar:'], id); }
+  catch(err){ window._traza && window._traza("index/_limpiarCarteraAnterior/memoria", err); }
+}
+
+/** Las credenciales con que Kotlin abrió la sesión de ese gestor, o null. */
+async function _credencialesNativas(id){
+  try{
+    const LS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LoginSheetPlugin;
+    if(!LS || typeof LS.tomarEntrega !== 'function') return null;
+    const r = await LS.tomarEntrega({gestorId: id});
+    if(r && r.gestorId === id && typeof r.correo === 'string' && typeof r.pass === 'string') return {correo: r.correo, pass: r.pass};
+    return null;
+  }catch(err){
+    window._traza && window._traza("index/_credencialesNativas", err);
+    return null;
+  }
+}
+const _LOGIN_NATIVO_SIN_CREDENCIALES = 'La sesion nativa abrio pero las credenciales no llegaron a la app. Toca Entrar otra vez.';
 
 // ═══ ARRANQUE SIN SELECTOR ══════════════════════════════════════════
 //
@@ -3344,6 +3449,23 @@ function _entrarSinSelector(){
         ponerError('No se pudo verificar la cuenta. Intenta de nuevo.');
       }
     };
+
+    // v419 · LOGIN NATIVO PURO — ver _alSesionNativa. Kotlin ya hizo lo
+    // de doLogin (sondeo, desempate, _fijarGestor, ultimoGestor): aquí solo
+    // se recogen las credenciales y se deja seguir al módulo, igual que al
+    // final de doLogin.
+    window._loginNativoEntrega = async function(d){
+      const g = GESTORES.find(x => x.id === d.gestorId);
+      if(!g || !g.config){ ponerError('Esa cartera no esta configurada.'); return; }
+      const cred = await _credencialesNativas(g.id);
+      if(!cred){ ponerError(_LOGIN_NATIVO_SIN_CREDENCIALES); return; }
+      _limpiarCarteraAnterior(d.previo, g.id);
+      _adoptarPrefsNativas(d.prefs);
+      _credencialesSondeo = cred;
+      document.getElementById('sel-gestor')?.classList.add('hidden');
+      _vigilarPaso('abriendo la sesion de Firebase', 8000);
+      resolve(g);
+    };
   });
 }
 
@@ -3569,6 +3691,42 @@ if(_credencialesSondeo){
     if(el) el.textContent = 'La cuenta es correcta pero no se pudo abrir la sesion. Revisa la conexion.';
   });
 }
+
+// ── v419 · LOGIN NATIVO PURO, CON EL MÓDULO YA ANDANDO ──────────────
+// Con gestor fijo (cerrar sesión, sesión vencida) la hoja nativa entra a
+// ESTE gestor y avisa con 'sesionNativa'; también avisa cuando Kotlin
+// cambió la contraseña (el SDK Web necesita la nueva: cambiarla revoca las
+// demás sesiones). Aquí el SDK Web entra con esas credenciales, como hacía
+// doLogin; onAuthStateChanged sigue como siempre. Ver _alSesionNativa.
+window._loginNativoEntrega = async function(d){
+  const errEl = document.getElementById('login-error');
+  const decir = t => { if(errEl) errEl.textContent = t; };
+  if(d.gestorId !== _gsel.id){
+    // No pasa: con gestor fijo Kotlin solo entra a ese. Si pasara, el SDK
+    // Web de esta página es de otra cartera y hay que recargar.
+    window._traza && window._traza("index/sesionNativa", 'otra cartera: ' + d.gestorId + ' en vez de ' + _gsel.id);
+    _limpiarCarteraAnterior(d.previo, d.gestorId);
+    _adoptarPrefsNativas(d.prefs);
+    window._cerrarTodoLoNativo().then(()=>location.reload()).catch(()=>location.reload());
+    return;
+  }
+  const cred = await _credencialesNativas(d.gestorId);
+  if(!cred){ decir(_LOGIN_NATIVO_SIN_CREDENCIALES); return; }
+  _limpiarCarteraAnterior(d.previo, d.gestorId);
+  _adoptarPrefsNativas(d.prefs);
+  signInWithEmailAndPassword(auth, cred.correo, cred.pass).catch(err => {
+    window._traza && window._traza("index/sesionNativa(" + (d.motivo||'') + ")", err);
+    decir('La cuenta es correcta pero no se pudo abrir la sesion. Revisa la conexion.');
+  });
+};
+// Kotlin cerró LA sesión (LoginNativo.cerrarSesion): el SDK Web también.
+// onAuthStateChanged enseña el login como con doLogout.
+window._loginNativoCerrada = function(){
+  signOut(auth).catch(err => { window._traza && window._traza("index/sesionCerrada", err); });
+};
+// Los oyentes de la hoja, también sin hoja abierta: 'sesionNativa' llega
+// al cambiar la contraseña y 'sesionCerrada' desde Ajustes. Idempotente.
+_cablearOyentesLogin(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LoginSheetPlugin);
 const CREF = ref(db,'clientes');
 const ZREF = ref(db,'zonas');
 const PLREF = ref(db,'plantillasMensajes');
@@ -4203,6 +4361,12 @@ window.doLogin=async function(){
 window.doLogout=async function(){
   if(!(await window._confirmar('¿Cerrar sesión?'))) return;
   await signOut(auth);
+  // v419: con LoginNativo.PURO la sesión nativa es LA sesión y se cierra
+  // también. Con el interruptor apagado Kotlin no hace nada.
+  try{
+    const LS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LoginSheetPlugin;
+    if(LS && typeof LS.cerrarSesionNativa === 'function') await LS.cerrarSesionNativa();
+  }catch(err){ window._traza && window._traza("index/doLogout(nativa)", err); }
 };
 
 // ── RECUPERAR CONTRASEÑA (desde el login) ────────────────────────
@@ -6037,6 +6201,10 @@ function _prepararListenersHojaNativa(NS){
     };
 
     if(ev.accion==='llamar' && c.telefono) window.location.href = 'tel:'+c.telefono;
+    // v419: con `yaAbierto` la hoja Mensaje ya la abrió Kotlin
+    // (AccionesFicha → MensajeNativo), con la ficha ya cerrada. Solo se
+    // apunta el cliente activo, como openWaModal: no se abre nada más.
+    else if(ev.accion==='whatsapp' && ev.yaAbierto){ _wk=k; window._wk=_wk; }
     else if(ev.accion==='whatsapp'){ cerrarFicha().then(siCerro(()=>window.openWaModal(k))); }
     else if(ev.accion==='compartir') window.compartirFichaCliente && window.compartirFichaCliente(k);
     else if(ev.accion==='editar'){ cerrarFicha().then(siCerro(()=>window.openEditModal(k))); }
@@ -6063,7 +6231,11 @@ function _prepararListenersHojaNativa(NS){
       //
       // El respaldo HTML sigue subiendo el WebView, pero lo hace dentro
       // de _abrirCompromisosHtml() — solo cuando de verdad se usa.
-      window.abrirCompromisosCliente && window.abrirCompromisosCliente(k);
+      //
+      // v419: con `yaAbierto` los abrió Kotlin (AccionesFicha →
+      // PendientesDirectos). Solo se apunta el cliente y se manda lo de JS.
+      if(ev.yaAbierto) window.pendientesYaAbiertos && window.pendientesYaAbiertos(k);
+      else window.abrirCompromisosCliente && window.abrirCompromisosCliente(k);
     }
     else if(ev.accion==='verMapa') window.verEnMapa && window.verEnMapa(c.domLat!=null&&c.domLng!=null ? `${c.domLat},${c.domLng}` : (c.domicilio||''));
     // v418: «Editar cliente» del menú nativo de Cartera (AccionesFicha).
@@ -6085,6 +6257,9 @@ function _prepararListenersHojaNativa(NS){
   NS.addListener('escrituraFicha', (ev)=>{
     try{
       if(!ev || !ev.id) return;
+      // v419: los formularios nativos (FormularioNativo.kt) escriben fotos
+      // de ese cliente: su memoria de fotos de la ficha se olvida de él.
+      if(ev.fotoDe && window._fotoFichaOlvidar) window._fotoFichaOlvidar(String(ev.fotoDe));
       if(ev.fase === 'emitida'){
         const d = _escAplicarLocal(ev.tipo, ev.ruta, JSON.parse(ev.valorJson || 'null'), null);
         if(d) _deshacerFicha.set(ev.id, d);
@@ -6325,6 +6500,37 @@ let _ultimaFichaT = 0;
 // tocar el cliente en Hoy o Cartera (FichaDirecta.kt). Viaja de vuelta en
 // datosFicha para que mostrarCliente complete esa hoja en sitio en vez de
 // abrir otra encima. Sin turno (0), todo como siempre.
+// ── LA FICHA QUE SE PIDE DESDE HOY O CARTERA NO PUEDE FALLAR CALLADA (v419) ──
+// Reportado en campo con la v418: en «Ruta de hoy» tocar un cliente no
+// abría su ficha ni decía nada. openModal es async y los oyentes la
+// llamaban sin esperar ni atrapar: cualquier error antes de llegar a la
+// hoja nativa se perdía como una promesa rechazada que nadie mira, y un
+// cliente que no está en DB salía por un `return` mudo. Aquí se atrapa y
+// se dice, con el dato para no adivinar (CLAUDE.md §8).
+window._abrirFichaDesdeNativo = function(k, fichaDirecta, desde){
+  const clave = String(k||'');
+  if(!clave){
+    window._traza && window._traza('ficha/desdeNativo', (desde||'')+': toque sin clave de cliente');
+    window._aviso && window._aviso('No se pudo abrir la ficha: el toque llegó sin cliente. Tócalo otra vez.');
+    return;
+  }
+  if(!DB[clave]){
+    window._traza && window._traza('ficha/desdeNativo', (desde||'')+': '+clave+' no está en la cartera de JS');
+    // Si Kotlin ya la abrió (turno), no hace falta decir nada.
+    if(!(Number(fichaDirecta) > 0))
+      window._aviso && window._aviso('Ese cliente no está en la cartera cargada (clave '+clave+'). Si acaba de llegar, espera un momento y vuelve a tocarlo.');
+    return;
+  }
+  Promise.resolve()
+    .then(()=>window.openModal(clave, fichaDirecta))
+    .catch(e=>{
+      const motivo = String((e && (e.message || e)) || 'error desconocido');
+      window._traza && window._traza('ficha/desdeNativo', (desde||'')+': '+clave+' · '+motivo);
+      if(!(Number(fichaDirecta) > 0))
+        window._aviso && window._aviso('No se pudo abrir la ficha de '+(DB[clave].nombre||clave)+'. ('+motivo.slice(0,120)+')');
+    });
+};
+
 window.openModal=async function(k, fichaDirecta){
   const c=DB[k]; if(!c) return;
   window._mk=k;
@@ -7995,7 +8201,7 @@ function _abrirHoyNativaSiCorresponde(){
         if(deshacer && d.ok === false) deshacer();
       }catch(err){ window._traza && window._traza('index/cobroNativoFin', err); }
     });
-    HS.addListener('verFichaCliente', d=>{ window.openModal(d.clienteId, d.fichaDirecta); });
+    HS.addListener('verFichaCliente', d=>{ window._abrirFichaDesdeNativo(d && d.clienteId, d && d.fichaDirecta, 'Hoy'); });
     // 'iniciarRuta' ya no se escucha: el botón que lo emitía se fue de
     // hy_hoy.xml en la v178 y la pantalla entera en la v187.
     // El botón flotante que reemplazó a la pestaña "Nuevo".
@@ -9389,7 +9595,11 @@ function _msgAbrirNativa(destino, proposito){
   _msgAbierta=true;
   _msgFallosPuente=0;
   window.subirTelon && window.subirTelon();
-  _siNoAbre(MS.mostrarMensaje(_msgContrato()), 'la pantalla de Mensajes');
+  // v419: con la hoja de Kotlin (MensajeNativo.DESDE_KOTLIN) el plugin no
+  // pinta este contrato: abre la hoja nativa con su propio esquema, y para
+  // eso necesita saber de qué cliente se trata. Con la hoja de JS, el
+  // plugin no lo lee.
+  _siNoAbre(MS.mostrarMensaje({..._msgContrato(), claveCliente:String(window._wk||'')}), 'la pantalla de Mensajes');
   return true;
 }
 
@@ -10612,6 +10822,8 @@ let _ajDestino = 'ajustes';
 window.abrirHubMensajes = function(){
   const AJ=_ajPlug();
   if(!AJ){ window.showView('ajustes'); return; }
+  // v419: la arma Kotlin (AjustesNativos). JS ya no la arma: no hay dos dueños.
+  if(_ajNativos){ _ajAbrirEnKotlin('mensajes'); return; }
   _ajDestino = 'mensajes';
   _abrirListaNativa(_msgHubContrato());
 };
@@ -11230,6 +11442,12 @@ async function _ajPasswordCambiar(v){
     const u=auth.currentUser;
     await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, actual));
     await updatePassword(u, nueva);
+    // v419: cambiarla revoca las demás sesiones de la cuenta, la nativa
+    // incluida. Con LoginNativo.PURO, Kotlin vuelve a entrar con la nueva.
+    try{
+      const LS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LoginSheetPlugin;
+      if(LS && typeof LS.contrasenaCambiada === 'function') LS.contrasenaCambiada({correo: u.email||'', nueva}).catch(e=>{ window._traza && window._traza("index/_ajPasswordCambiar(nativa)", e); });
+    }catch(err){ window._traza && window._traza("index/_ajPasswordCambiar(nativa)", err); }
     _ajDecir('Contraseña cambiada. Úsala la próxima vez que entres.','ok');
     if(window.vibrarExito) window.vibrarExito();
     _ajActualizarPanel({pwdActual:'', pwdNueva:'', pwdRepetir:''});
@@ -11268,8 +11486,51 @@ async function _ajPermisosPedir(){
 // ── APERTURA Y LISTENERS ──────────────────────────────────────────
 
 function _abrirAjustesNativaSiCorresponde(){
+  // v419: la arma Kotlin (AjustesNativos). JS ya no la arma: no hay dos dueños.
+  if(_ajNativos){ _ajAbrirEnKotlin('ajustes'); return; }
   _ajDestino = 'ajustes';
   _abrirListaNativa(_ajContrato());
+}
+
+// ── v419: AJUSTES DESDE KOTLIN ────────────────────────────────────
+// Con AjustesNativos.ACTIVO la lista de Ajustes, la de Mensajes y sus
+// paneles los arma y los atiende Kotlin (ver AjustesNativos.kt). JS solo:
+//   · le pide a Kotlin que abra (la barra ya abrió sin esperar a JS; esto
+//     cubre las entradas desde JS, como los atajos);
+//   · se ENTERA de lo que Kotlin cambió y a JS le toca reflejar
+//     (ajAvisoCambiado, ajMemoriaVaciada), y
+//   · manda sus textos del diagnóstico cuando Kotlin los pide.
+// Con el interruptor apagado, modo() dice que no y todo sigue como en la v418.
+let _ajNativos = false;
+
+function _ajAbrirEnKotlin(destino){
+  const AJ=_ajPlug(); if(!AJ) return;
+  window.subirTelon && window.subirTelon();
+  _siNoAbre(AJ.abrirNativo({destino}), destino==='mensajes' ? 'Mensajes' : 'Ajustes');
+}
+
+/** Lo que solo sabe JS del diagnóstico de Ajustes → Permisos. Dos veces: al momento y ya comparado. */
+async function _ajEntregarDiagnosticoJs(){
+  const AJ=_ajPlug(); if(!AJ || !AJ.entregarDiagnosticoJs) return;
+  const entregar = () => {
+    let datos = {};
+    try{
+      datos = {
+        puente: _ajPermisosDiag(),
+        firebase: _ajFirebaseDetalle(),
+        avisos: _ajAvisosTexto(),
+        login: _ajLoginTrazaTexto(),
+        trazaJs: 'Traza JS\n' + (window._trazaLeer ? window._trazaLeer() : '(sin traza de JS)'),
+        sinUbicacion: _sinUbicacionTexto(),
+        diag: window.__DIAG || null
+      };
+    }catch(err){ window._traza && window._traza('index/_ajEntregarDiagnosticoJs', err); }
+    return Promise.resolve(AJ.entregarDiagnosticoJs({datosJson: JSON.stringify(datos)}))
+      .catch(err => { window._traza && window._traza('index/_ajEntregarDiagnosticoJs', err); });
+  };
+  entregar();
+  try{ await _ajCargarFirebaseDiag(); }catch(err){ window._traza && window._traza('index/_ajEntregarDiagnosticoJs', err); }
+  entregar();
 }
 
 // Abre la Activity de lista con el contrato que se le dé. Los dos
@@ -11323,6 +11584,26 @@ function _ajRegistrarListeners(){
     });
 
   AJ.addListener('ajCerrada', ()=>{ _ajAbierta=false; });
+
+  // v419: ¿Kotlin arma Ajustes? Y lo que JS tiene que reflejar cuando sí.
+  if(AJ.modo){
+    Promise.resolve(AJ.modo()).then(r=>{ _ajNativos = !!(r && r.ajustes); })
+      .catch(err=>{ window._traza && window._traza('index/ajModo', err); });
+  }
+  AJ.addListener('ajAvisoCambiado', ()=>{
+    // Lo mismo que hacía cambiarAviso después de guardar: JS reprograma lo
+    // que todavía programa él (Kotlin ya reprogramó lo suyo).
+    try{
+      if(window.__configurarAvisosNativos) window.__configurarAvisosNativos();
+      if(window.renderHoy) window.renderHoy();
+      if(window.reprogramarAvisosCompromisos) window.reprogramarAvisosCompromisos();
+    }catch(err){ window._traza && window._traza('index/ajAvisoCambiado', err); }
+  });
+  AJ.addListener('ajMemoriaVaciada', ()=>{
+    try{ if(window._iaVaciarHistoriales) window._iaVaciarHistoriales(); }
+    catch(err){ window._traza && window._traza('index/ajMemoriaVaciada', err); }
+  });
+  AJ.addListener('ajPideDiagnosticoJs', ()=>{ _ajEntregarDiagnosticoJs(); });
   return true;
 }
 
@@ -11870,7 +12151,7 @@ function _abrirCarteraNativaSiCorresponde(modoInicial){
     CS.addListener('carteraPideDatos', ()=>{ window._actualizarCarteraNativa && window._actualizarCarteraNativa(); });
     CS.addListener('nuevoCliente', ()=>{ window.abrirNuevoCliente(); });
     CS.addListener('verFichaCliente', (datos)=>{
-      window.openModal(datos.clienteId, datos.fichaDirecta);
+      window._abrirFichaDesdeNativo(datos && datos.clienteId, datos && datos.fichaDirecta, 'Cartera');
     });
     CS.addListener('menuCliente', (datos)=>{
       window._abrirMenuCliente && window._abrirMenuCliente(datos.clienteId);

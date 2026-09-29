@@ -39,6 +39,10 @@
 // mudaron a `www/ia-entrada.js` (los usa también el servidor). Se
 // importan de ahí; de `ia-mensajes.js` se comprueba que sus envolturas
 // —leer y guardar en la memoria— sigan llamándolas.
+//
+// v419: guardar se mudó a `www/ia-salida.js` (registrarVariedadIA): se
+// comprueba que ia-mensajes.js delegue en ella y que ella siga calculando
+// con variedadConTextoIA.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -69,12 +73,18 @@ const V = {
   bloqueVariedadIA: tool => E.bloqueVariedadDesdeIA(V.variedadLeerIA(tool)),
 };
 const colapsa = t => t.replace(/\s+/g, ' ');
-for (const [que, ancla] of [
-  ['variedadRegistrarIA calcula con variedadConTextoIA', 'const v=variedadConTextoIA(variedadLeerIA(tool), texto);'],
-  ['bloqueVariedadIA arma con bloqueVariedadDesdeIA', 'return bloqueVariedadDesdeIA(variedadLeerIA(tool));'],
-  ['variedadLeerIA lee con variedadDesdeIA', 'return variedadDesdeIA(memoriaIA.leer(claveMemoriaIA.variedad(tool)));'],
+// v419: el cuerpo de variedadRegistrarIA se mudó a ia-salida.js
+// (registrarVariedadIA, sin cambios: el servidor escribe lo mismo para la
+// hoja de Kotlin). ia-mensajes.js tiene que seguir llamándolo, y
+// ia-salida.js tiene que seguir calculando con variedadConTextoIA.
+const SALIDA = fs.readFileSync(path.join(RAIZ, 'www/ia-salida.js'), 'utf8');
+for (const [archivo, src, que, ancla] of [
+  ['ia-mensajes.js', SRC, 'variedadRegistrarIA delega en registrarVariedadIA', 'registrarVariedadIA(memoriaIA, tool, texto, _trazaMemIA);'],
+  ['ia-salida.js', SALIDA, 'registrarVariedadIA calcula con variedadConTextoIA', 'const v = variedadConTextoIA(variedadDesdeIA(m.leer(claveMemoriaIA.variedad(tool))), texto);'],
+  ['ia-mensajes.js', SRC, 'bloqueVariedadIA arma con bloqueVariedadDesdeIA', 'return bloqueVariedadDesdeIA(variedadLeerIA(tool));'],
+  ['ia-mensajes.js', SRC, 'variedadLeerIA lee con variedadDesdeIA', 'return variedadDesdeIA(memoriaIA.leer(claveMemoriaIA.variedad(tool)));'],
 ]) {
-  if (!colapsa(SRC).includes(colapsa(ancla))) mal('ia-mensajes.js: ' + que + ' — ya no dice «' + ancla + '»');
+  if (!colapsa(src).includes(colapsa(ancla))) mal(archivo + ': ' + que + ' — ya no dice «' + ancla + '»');
 }
 
 // ── Mensajes de UN SOLO PÁRRAFO, que es lo que produce la app ───────

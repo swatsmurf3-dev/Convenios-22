@@ -153,6 +153,8 @@ class HoySheet : AppCompatActivity() {
         // usan RutaSheet y CarteraSheet.
         setTheme(R.style.Theme_ConvAU)
         super.onCreate(savedInstanceState)
+        // v419: restaurada por Android sin la app detrás → se relanza la app (ArranqueNativo).
+        if (ArranqueNativo.relanzarSiRestauradaSinApp(this, savedInstanceState)) return
         setContentView(R.layout.hy_hoy)
         instanciaAbierta = this
         Traza.anota("hoy.onCreate", "act=${System.identityHashCode(this)}")
@@ -163,7 +165,7 @@ class HoySheet : AppCompatActivity() {
         // sin una sola línea — y nadie le pedía nada a JS, así que se
         // quedaba en blanco hasta salir y volver a entrar.
         if (savedInstanceState != null) {
-            HoySheetPlugin.emitirEvento("hoyPideDatos", JSObject())
+            pedirDatos()
         }
 
         diaNombre = findViewById(R.id.hyDiaNombre)
@@ -194,9 +196,11 @@ class HoySheet : AppCompatActivity() {
         // alta un cliente. Avisa que se tocó el botón y JS abre el
         // formulario de siempre — el mismo camino que usaba la pestaña
         // que este botón reemplazó.
+        // v419: el formulario lo abre Kotlin (FormularioNativo); si no puede
+        // (interruptor o compuerta), el aviso a JS de siempre.
         findViewById<com.google.android.material.floatingactionbutton.FloatingActionButton>(
             R.id.hyFabNuevo
-        ).setOnClickListener { emitirSimple("nuevoCliente") }
+        ).setOnClickListener { if (!FormularioNativo.abrirNuevo(this)) emitirSimple("nuevoCliente") }
 
         ShellNav.instalar(this, ShellNav.TAB_HOY, true)
 
@@ -305,7 +309,7 @@ class HoySheet : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         try {
-            HoySheetPlugin.emitirEvento("hoyPideDatos", JSObject())
+            pedirDatos()
         } catch (err: Throwable) {
             Traza.anota("HoySheet.onNewIntent", err)
         }
@@ -446,6 +450,17 @@ class HoySheet : AppCompatActivity() {
         datos.put("clienteId", clienteId)
         ShellNav.fichaDirecta(this, clienteId)?.let { datos.put("fichaDirecta", it) }
         HoySheetPlugin.emitirEvento("verFichaCliente", datos)
+    }
+
+    /**
+     * La pantalla quedó sin datos (Android la recreó, o se reusó desde la
+     * barra): se piden a JS como siempre, o —sin WebView— los repinta
+     * Kotlin con la cartera nativa (v419, ArranqueNativo).
+     */
+    private fun pedirDatos() {
+        // Después de onCreate: repintar pide la pantalla ya registrada como abierta.
+        if (ArranqueNativo.sinJs()) android.os.Handler(android.os.Looper.getMainLooper()).post { HoyDirecto.alCambiarLaCarteraNativa() }
+        else HoySheetPlugin.emitirEvento("hoyPideDatos", JSObject())
     }
 
     private fun emitirSimple(evento: String) {

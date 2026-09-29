@@ -74,4 +74,16 @@ object MemoriaIA {
         }
         return cambios.size
     }
+
+    /**
+     * Borra todo lo que empiece por alguno de los prefijos y anota de qué
+     * gestor es ahora la memoria: lo mismo que `borrarPrefijos` de
+     * www/ia-memoria.js, para cuando el gestor lo fija Kotlin (v419, login
+     * nativo) y no _fijarGestor. Devuelve cuántas borró.
+     */
+    fun borrarPrefijos(ctx: Context, prefijos: List<String>, gestor: String?): Int {
+        val borrar = LinkedHashMap<String, String?>()
+        for (k in todo(ctx).keys) if (prefijos.any { k.startsWith(it) }) borrar[k] = null
+        return aplicar(ctx, borrar, null, gestor)
+    }
 }

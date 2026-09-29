@@ -143,6 +143,31 @@ export function crearMemoriaIA(o) {
     },
   };
 
+  // ── LO QUE ESCRIBE KOTLIN (v419) ─────────────────────────────────
+  // La hoja Mensaje de Kotlin guarda en SharedPreferences lo que le dice
+  // el servidor (y el turno al enviar) sin pasar por aquí. El plugin avisa
+  // con 'memoriaCambio' {cambiosJson: {clave: texto | null}} y se pone lo
+  // mismo en la copia y en localStorage, sin mandarlo de vuelta (ya está
+  // allá). Callado: con el WebView apagado nadie escucha y no pasa nada.
+  // Si la copia no ha llegado, se apunta como lo escrito mientras cargaba.
+  if (plugin && typeof plugin.addListener === 'function') {
+    try {
+      plugin.addListener('memoriaCambio', d => {
+        let cambios = null;
+        try { cambios = JSON.parse((d && d.cambiosJson) || '{}'); } catch (e) { _traza('memoriaCambio', e); return; }
+        if (!cambios || typeof cambios !== 'object' || Array.isArray(cambios)) return;
+        for (const k of Object.keys(cambios)) {
+          if (!_esDeMemoria(k)) continue;
+          const t = (typeof cambios[k] === 'string') ? cambios[k] : null;
+          _lsEscribir(k, t);
+          if (caido) continue;
+          if (!copia) pendientes.push([k, t]);
+          else if (t == null) copia.delete(k); else copia.set(k, t);
+        }
+      });
+    } catch (e) { _traza('memoriaCambio', e); }
+  }
+
   if (plugin) {
     Promise.resolve()
       .then(() => plugin.leerTodo())
