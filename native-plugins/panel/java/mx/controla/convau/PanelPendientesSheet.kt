@@ -203,6 +203,8 @@ class PanelPendientesSheet : AppCompatActivity() {
         // genérico y AppCompat truena.
         setTheme(R.style.Theme_ConvAU)
         super.onCreate(savedInstanceState)
+        // v419: restaurada por Android sin la app detrás → se relanza la app (ArranqueNativo).
+        if (ArranqueNativo.relanzarSiRestauradaSinApp(this, savedInstanceState)) return
         instanciaAbierta = this
         estadoJson.value = datosJson
         // Se traslada aquí y se vacía la variable de arranque: si

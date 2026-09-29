@@ -184,6 +184,8 @@ class PendientesClienteSheet : AppCompatActivity() {
         // pantallas nativas: sin esto AppCompat truena al inflar.
         setTheme(R.style.Theme_ConvAU)
         super.onCreate(savedInstanceState)
+        // v419: restaurada por Android sin la app detrás → se relanza la app (ArranqueNativo).
+        if (ArranqueNativo.relanzarSiRestauradaSinApp(this, savedInstanceState)) return
         instanciaAbierta = this
         estadoJson.value = datosJson
         try {

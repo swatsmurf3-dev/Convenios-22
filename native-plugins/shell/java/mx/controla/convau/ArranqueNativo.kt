@@ -127,6 +127,7 @@ object ArranqueNativo {
      * cualquier fallo antes de apagar el WebView deja la app de siempre.
      */
     fun alCrearMain(act: Activity) {
+        mainNacio = true
         try {
             val ctx = act.applicationContext
             PrefsNativas.iniciar(ctx)
@@ -216,9 +217,9 @@ object ArranqueNativo {
     private fun aplicarModoSol() {
         try {
             val on = PrefsNativas.leer("modoSol") == "1"
-            AppCompatDelegate.setDefaultNightMode(
-                if (on) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
-            )
+            val modo = if (on) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+            // Solo si cambia: setDefaultNightMode recrea las pantallas vivas.
+            if (AppCompatDelegate.getDefaultNightMode() != modo) AppCompatDelegate.setDefaultNightMode(modo)
         } catch (err: Throwable) {
             Traza.anota("arranque.modoSol", err)
         }
@@ -436,6 +437,40 @@ object ArranqueNativo {
             }
         } catch (err: Throwable) {
             Traza.anota("arranque.espera", err)
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // UNA PANTALLA QUE ANDROID RESTAURA SIN LA APP DETRÁS
+    // ═══════════════════════════════════════════════════════════════
+
+    /** MainActivity ya pasó por alCrearMain en ESTE proceso. */
+    @Volatile private var mainNacio = false
+
+    /**
+     * Android mató el proceso con la app en segundo plano y, al volver,
+     * restaura DIRECTO la pantalla de arriba (Hoy, Cartera…): MainActivity
+     * no nace, así que no hay plugins cargados, ni sesión, ni cartera, y la
+     * pantalla queda vacía esperando a un JS que no existe. Pasaba ya en la
+     * v418; sin WebView no hay nada que la rescate.
+     *
+     * La llama cada pantalla de nivel superior justo después de
+     * super.onCreate. true = se relanzó la app desde el principio (intro,
+     * sesión guardada, Hoy) y esta pantalla ya se está cerrando: quien
+     * llama sale de onCreate sin pintar nada.
+     */
+    fun relanzarSiRestauradaSinApp(act: Activity, estadoGuardado: Bundle?): Boolean {
+        if (estadoGuardado == null || mainNacio) return false
+        return try {
+            Traza.anota("arranque.restaurada", act.javaClass.simpleName + " restaurada sin MainActivity: se relanza la app")
+            val i = act.packageManager.getLaunchIntentForPackage(act.packageName) ?: return false
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            act.startActivity(i)
+            act.finish()
+            true
+        } catch (err: Throwable) {
+            Traza.anota("arranque.restaurada", err)
+            false
         }
     }
 

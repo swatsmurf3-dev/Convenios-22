@@ -124,6 +124,8 @@ class AjustesPanelSheet : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(R.style.Theme_ConvAU)
         super.onCreate(savedInstanceState)
+        // v419: restaurada por Android sin la app detrás → se relanza la app (ArranqueNativo).
+        if (ArranqueNativo.relanzarSiRestauradaSinApp(this, savedInstanceState)) return
         setContentView(R.layout.aj_panel)
         instanciaAbierta = this
 

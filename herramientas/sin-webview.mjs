@@ -189,6 +189,11 @@ function comprobar(kt, www, yml) {
     /const val ACTIVO = true/.test(de('EscaneoAltaNativo.kt')) &&
     /if \(EscaneoAltaNativo\.ACTIVO\) \{[\s\S]{0,300}EscaneoAltaNativo\.leer\(/.test(de('NuevoClienteSheet.kt')));
 
+  const pantallas = ['HoySheet.kt', 'CarteraSheet.kt', 'AjustesSheet.kt', 'AjustesPanelSheet.kt', 'MensajeSheet.kt', 'PanelPendientesSheet.kt', 'PendientesClienteSheet.kt'];
+  const sinRelanzar = pantallas.filter(a => !/super\.onCreate\(savedInstanceState\)\n[^\n]*\n\s*if \(ArranqueNativo\.relanzarSiRestauradaSinApp\(this, savedInstanceState\)\) return/.test(de(a)));
+  ok(`las ${pantallas.length} pantallas de nivel superior relanzan la app si Android las restaura sin MainActivity (sin plugins ni sesión)`,
+    sinRelanzar.length === 0 && /mainNacio = true/.test(arr), 'sin el enganche: ' + sinRelanzar.join(', '));
+
   // 3. Compuertas
   const compuertas = [
     ['EspejoHoy.kt', /fun compuertaCerrada\(\): String\? = when \{[\s\S]{0,300}ArranqueNativo\.sinJs\(\) -> null/],

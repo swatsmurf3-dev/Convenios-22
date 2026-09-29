@@ -102,6 +102,8 @@ class AjustesSheet : AppCompatActivity() {
         // verificado en las cinco pantallas anteriores.
         setTheme(R.style.Theme_ConvAU)
         super.onCreate(savedInstanceState)
+        // v419: restaurada por Android sin la app detrás → se relanza la app (ArranqueNativo).
+        if (ArranqueNativo.relanzarSiRestauradaSinApp(this, savedInstanceState)) return
         setContentView(R.layout.aj_ajustes)
         instanciaAbierta = this
 
