@@ -10793,6 +10793,8 @@ let _ajDestino = 'ajustes';
 window.abrirHubMensajes = function(){
   const AJ=_ajPlug();
   if(!AJ){ window.showView('ajustes'); return; }
+  // v419: la arma Kotlin (AjustesNativos). JS ya no la arma: no hay dos dueños.
+  if(_ajNativos){ _ajAbrirEnKotlin('mensajes'); return; }
   _ajDestino = 'mensajes';
   _abrirListaNativa(_msgHubContrato());
 };
@@ -11455,8 +11457,51 @@ async function _ajPermisosPedir(){
 // ── APERTURA Y LISTENERS ──────────────────────────────────────────
 
 function _abrirAjustesNativaSiCorresponde(){
+  // v419: la arma Kotlin (AjustesNativos). JS ya no la arma: no hay dos dueños.
+  if(_ajNativos){ _ajAbrirEnKotlin('ajustes'); return; }
   _ajDestino = 'ajustes';
   _abrirListaNativa(_ajContrato());
+}
+
+// ── v419: AJUSTES DESDE KOTLIN ────────────────────────────────────
+// Con AjustesNativos.ACTIVO la lista de Ajustes, la de Mensajes y sus
+// paneles los arma y los atiende Kotlin (ver AjustesNativos.kt). JS solo:
+//   · le pide a Kotlin que abra (la barra ya abrió sin esperar a JS; esto
+//     cubre las entradas desde JS, como los atajos);
+//   · se ENTERA de lo que Kotlin cambió y a JS le toca reflejar
+//     (ajAvisoCambiado, ajMemoriaVaciada), y
+//   · manda sus textos del diagnóstico cuando Kotlin los pide.
+// Con el interruptor apagado, modo() dice que no y todo sigue como en la v418.
+let _ajNativos = false;
+
+function _ajAbrirEnKotlin(destino){
+  const AJ=_ajPlug(); if(!AJ) return;
+  window.subirTelon && window.subirTelon();
+  _siNoAbre(AJ.abrirNativo({destino}), destino==='mensajes' ? 'Mensajes' : 'Ajustes');
+}
+
+/** Lo que solo sabe JS del diagnóstico de Ajustes → Permisos. Dos veces: al momento y ya comparado. */
+async function _ajEntregarDiagnosticoJs(){
+  const AJ=_ajPlug(); if(!AJ || !AJ.entregarDiagnosticoJs) return;
+  const entregar = () => {
+    let datos = {};
+    try{
+      datos = {
+        puente: _ajPermisosDiag(),
+        firebase: _ajFirebaseDetalle(),
+        avisos: _ajAvisosTexto(),
+        login: _ajLoginTrazaTexto(),
+        trazaJs: 'Traza JS\n' + (window._trazaLeer ? window._trazaLeer() : '(sin traza de JS)'),
+        sinUbicacion: _sinUbicacionTexto(),
+        diag: window.__DIAG || null
+      };
+    }catch(err){ window._traza && window._traza('index/_ajEntregarDiagnosticoJs', err); }
+    return Promise.resolve(AJ.entregarDiagnosticoJs({datosJson: JSON.stringify(datos)}))
+      .catch(err => { window._traza && window._traza('index/_ajEntregarDiagnosticoJs', err); });
+  };
+  entregar();
+  try{ await _ajCargarFirebaseDiag(); }catch(err){ window._traza && window._traza('index/_ajEntregarDiagnosticoJs', err); }
+  entregar();
 }
 
 // Abre la Activity de lista con el contrato que se le dé. Los dos
@@ -11510,6 +11555,26 @@ function _ajRegistrarListeners(){
     });
 
   AJ.addListener('ajCerrada', ()=>{ _ajAbierta=false; });
+
+  // v419: ¿Kotlin arma Ajustes? Y lo que JS tiene que reflejar cuando sí.
+  if(AJ.modo){
+    Promise.resolve(AJ.modo()).then(r=>{ _ajNativos = !!(r && r.ajustes); })
+      .catch(err=>{ window._traza && window._traza('index/ajModo', err); });
+  }
+  AJ.addListener('ajAvisoCambiado', ()=>{
+    // Lo mismo que hacía cambiarAviso después de guardar: JS reprograma lo
+    // que todavía programa él (Kotlin ya reprogramó lo suyo).
+    try{
+      if(window.__configurarAvisosNativos) window.__configurarAvisosNativos();
+      if(window.renderHoy) window.renderHoy();
+      if(window.reprogramarAvisosCompromisos) window.reprogramarAvisosCompromisos();
+    }catch(err){ window._traza && window._traza('index/ajAvisoCambiado', err); }
+  });
+  AJ.addListener('ajMemoriaVaciada', ()=>{
+    try{ if(window._iaVaciarHistoriales) window._iaVaciarHistoriales(); }
+    catch(err){ window._traza && window._traza('index/ajMemoriaVaciada', err); }
+  });
+  AJ.addListener('ajPideDiagnosticoJs', ()=>{ _ajEntregarDiagnosticoJs(); });
   return true;
 }
 

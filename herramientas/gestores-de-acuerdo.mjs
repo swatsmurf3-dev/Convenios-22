@@ -36,6 +36,10 @@
  * daba OK con las tres del APK cuadradas. Por eso ahora son seis.
  *
  * Todo eso cuesta una compilación a ciegas. Esto cuesta un segundo.
+ *
+ * v419: un séptimo, en el APK. «Cartera de …» de Ajustes lo arma Kotlin
+ * (AjustesContrato.NOMBRE_GESTOR) cuando no hay JS que diga el nombre. Si
+ * falta, la fila dice «—» en vez del nombre, sin error.
  */
 import { readFileSync } from 'node:fs';
 
@@ -128,6 +132,15 @@ const numero   = tabla('NUMERO_GESTOR');
 const nombre   = tabla('NOMBRE_GESTOR');
 const apellido = tabla('APELLIDO_GESTOR');
 
+// ── 3b. La tabla de Ajustes nativo (v419) ────────────────────────────
+const ajustes = leer('native-plugins/nucleo/java/mx/controla/convau/AjustesContrato.kt');
+const nombreAjustes = {};
+{
+  const m = ajustes.match(/val NOMBRE_GESTOR: Map<String, String> = mapOf\(([\s\S]*?)\n    \)/);
+  if (!m) fallo('no se encontró NOMBRE_GESTOR en AjustesContrato.kt');
+  else for (const [, k, v] of m[1].matchAll(/"([a-z]+)"\s*to\s*"([^"]*)"/g)) nombreAjustes[k] = v;
+}
+
 // ── Comparación ──────────────────────────────────────────────────────
 console.log(`\n  Gestores en index.html: ${ids.length} — ${ids.join(', ')}\n`);
 
@@ -155,11 +168,15 @@ for (const id of ids) {
   else if (nombre[id] !== g.nombre)
     fallo(`${id}: nombre distinto — JS "${g.nombre}" vs LoginSheet "${nombre[id]}"`);
 
+  if (!nombreAjustes[id]) fallo(`${id}: falta en NOMBRE_GESTOR de AjustesContrato.kt — Ajustes diría «—» en vez de «Cartera de ${g.nombre}»`);
+  else if (nombreAjustes[id] !== g.nombre)
+    fallo(`${id}: nombre distinto — JS "${g.nombre}" vs AjustesContrato "${nombreAjustes[id]}"`);
+
   if (!apellido[id]) fallo(`${id}: falta en APELLIDO_GESTOR de LoginSheet.kt`);
   else if (apellido[id] !== g.apellido)
     fallo(`${id}: apellido distinto — JS "${g.apellido}" vs LoginSheet "${apellido[id]}"`);
 
-  const ok = n && numero[id] === g.num && nombre[id] === g.nombre && apellido[id] === g.apellido;
+  const ok = n && numero[id] === g.num && nombre[id] === g.nombre && apellido[id] === g.apellido && nombreAjustes[id] === g.nombre;
   console.log(`  ${ok ? 'OK ' : '✗  '} ${id.padEnd(9)} talón ${g.num} · ${g.nombre} · ${g.projectId}`);
 }
 
@@ -236,5 +253,5 @@ for (const id of ids) {
 if (/sel-gestor-boleto:nth-child\(\d+\)\{animation-delay/.test(html))
   fallo('el selector volvió a tener retardos :nth-child fijos — se quedan cortos al llegar otro gestor');
 
-console.log(`\n════ gestores: ${ids.length} · sitios: 6 · PROBLEMAS: ${problemas.length} ════\n`);
+console.log(`\n════ gestores: ${ids.length} · sitios: 7 · PROBLEMAS: ${problemas.length} ════\n`);
 if (problemas.length) { problemas.forEach(p => console.log('  ✗ ' + p)); console.log(); process.exit(1); }
