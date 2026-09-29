@@ -1,0 +1,420 @@
+package mx.controla.convau
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import com.getcapacitor.JSObject
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.TimeZone
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
+
+/**
+ * ═══════════════════════════════════════════════════════════════════
+ * AccionesFicha — los botones de la ficha y el menú del cliente, en
+ * Kotlin (v418)
+ * ═══════════════════════════════════════════════════════════════════
+ *
+ * Hasta la v417 todo botón de la ficha viajaba a JS por 'accionCliente'
+ * y JS hacía lo suyo. Ahora, ANTES de emitir, NativeSheetPlugin le
+ * pregunta a esto; si Kotlin lo hace, el aviso a JS ya no sale:
+ *
+ *   llamar, compartir, verMapa     Intents (marcador, menú Compartir, Maps)
+ *   noContactable, reactivar,      diálogo nativo con el mismo texto y la
+ *   eliminar, registrarCobro       escritura con FirebaseNativeBridge.escribir
+ *
+ * QUÉ se hace lo decide FichaAcciones (nucleo/, comprobado contra el JS
+ * real por herramientas/espejo-ficha-acciones.mjs); aquí solo el CÓMO.
+ * WhatsApp, editar y compromiso siguen yendo a JS.
+ *
+ * ═══ LA COMPUERTA ═══
+ * Para estas escrituras no hay «JS calculó lo mismo» en ese momento: la
+ * garantía es la herramienta contra el JS real y las pruebas JUnit. La
+ * compuerta es la de la migración: cartera nativa leída, el cliente en
+ * ella y sesión nativa (y /zonas leído para No contactable). Si falta
+ * algo, el botón viaja a JS por 'accionCliente' exactamente como antes.
+ *
+ * ═══ JS SE ENTERA ═══
+ * El SDK Web no ve una escritura nativa hasta el eco del servidor (sin
+ * señal, hasta que vuelve). Mientras tanto un cobro rápido de Hoy
+ * calcularía con el cliente de antes y lo pisaría. Por eso cada
+ * escritura sobre `clientes` sale también como evento 'escrituraFicha'
+ * y JS la aplica en su memoria con _escAplicarLocal (lo mismo que hace
+ * con las escrituras nativas de la v417): 'emitida' la pone,
+ * 'rechazada' la deshace, 'confirmada' marca la operación para el
+ * espejo de huellas (como hacía registrarPago).
+ *
+ * LOS AVISOS: los de syncBadge (que en el teléfono quedaban DEBAJO de
+ * la pantalla nativa, en el WebView) salen como franja de Android sobre
+ * la pantalla que se ve, con el mismo texto; vibrarExito/vibrarError
+ * con los mismos patrones del plugin Haptics.
+ *
+ * Interruptor: ACCIONES_NATIVAS. En false, todo botón y el menú viajan a
+ * JS como en la v417.
+ */
+object AccionesFicha {
+
+    private const val ACCIONES_NATIVAS = true
+
+    /** Las que Kotlin sabe hacer; las demás van a JS siempre. */
+    private val NATIVAS = setOf("llamar", "compartir", "verMapa", "noContactable", "reactivar", "eliminar", "registrarCobro")
+
+    private val nativas = ConcurrentHashMap<String, Int>()
+    @Volatile private var porJs = 0
+    @Volatile private var ultimoMotivo = ""
+    @Volatile private var escriturasOk = 0
+    @Volatile private var escriturasFallidas = 0
+    @Volatile private var ultimoFallo = ""
+    @Volatile private var menuNativo = 0
+    @Volatile private var menuPorJs = 0
+    @Volatile private var ultimoMotivoMenu = ""
+    private val ids = AtomicLong(0)
+
+    /** null = abierta. La de las escrituras (lo que solo lee, como llamar, no pide sesión). */
+    fun compuerta(): String? = when {
+        !ACCIONES_NATIVAS -> "interruptor apagado (ACCIONES_NATIVAS)"
+        FirebaseNativeBridge.clientesCrudosParaEspejo() == null -> "sin cartera nativa"
+        !FirebaseNativeBridge.haySesionNativa() -> "sin sesión nativa"
+        else -> null
+    }
+
+    private fun cliente(clave: String): Map<String, Any?>? =
+        FirebaseNativeBridge.clientesCrudosParaEspejo()?.firstOrNull { it.first == clave }?.second
+
+    private fun aJs(accion: String, motivo: String): Boolean {
+        porJs++
+        ultimoMotivo = "$accion: $motivo"
+        return false
+    }
+
+    private fun contar(accion: String) {
+        nativas[accion] = (nativas[accion] ?: 0) + 1
+    }
+
+    /**
+     * La ficha (NativeSheetPlugin.crearHoja), ANTES de emitir
+     * 'accionCliente'. true = lo hizo Kotlin y no se emite. Hilo
+     * principal. Nunca lanza.
+     */
+    fun intentar(act: Activity, accion: String, clave: String, extra: Map<String, String>): Boolean {
+        if (accion !in NATIVAS) return false
+        return try {
+            if (!ACCIONES_NATIVAS) return aJs(accion, "interruptor apagado")
+            val c = cliente(clave) ?: return aJs(accion, if (FirebaseNativeBridge.clientesCrudosParaEspejo() == null) "sin cartera nativa" else "el cliente no está en la cartera nativa")
+            val destino = ShellNav.activityVisible() ?: act
+            when (accion) {
+                "llamar" -> {
+                    // Sin teléfono JS no hace nada; aquí tampoco.
+                    FichaAcciones.llamar(c)?.let { abrir(destino, Intent(Intent.ACTION_DIAL, Uri.parse(it)), "llamar") }
+                    contar(accion)
+                    true
+                }
+                "compartir" -> {
+                    val s = FichaAcciones.compartir(c, System.currentTimeMillis())
+                    // Lo mismo que arma el plugin Share de Capacitor.
+                    val envio = Intent(Intent.ACTION_SEND)
+                    envio.putExtra(Intent.EXTRA_TEXT, s.texto)
+                    envio.setTypeAndNormalize("text/plain")
+                    envio.putExtra(Intent.EXTRA_SUBJECT, s.asunto)
+                    val selector = Intent.createChooser(envio, "Compartir")
+                    selector.addCategory(Intent.CATEGORY_DEFAULT)
+                    abrir(destino, selector, "compartir")
+                    contar(accion)
+                    true
+                }
+                "verMapa" -> {
+                    when (val m = FichaAcciones.mapa(c)) {
+                        is FichaAcciones.Mapa.Abrir -> abrir(destino, Intent(Intent.ACTION_VIEW, Uri.parse(m.url)), "verMapa")
+                        // _aviso: la franja corta de AjustesSheetPlugin.avisar.
+                        is FichaAcciones.Mapa.Aviso -> avisar(m.texto, null, largo = false)
+                        is FichaAcciones.Mapa.Nada -> Traza.anota("ficha.verMapa", m.motivo)
+                    }
+                    contar(accion)
+                    true
+                }
+                "noContactable" -> {
+                    val zonas = FirebaseNativeBridge.nodo("zonas") ?: return aJs(accion, "sin /zonas nativo")
+                    ejecutar(destino, accion, FichaAcciones.noContactable(clave, c, zonas.valor))
+                }
+                "reactivar" -> ejecutar(destino, accion, FichaAcciones.reactivar(clave, c))
+                // Ya preguntó la hoja (ClienteSheet, «¿Eliminar a …?»).
+                "eliminar" -> ejecutar(destino, accion, FichaAcciones.eliminar(clave, null))
+                "registrarCobro" -> ejecutar(destino, accion,
+                    FichaAcciones.cobro(clave, c, extra["monto"], extra["nota"], System.currentTimeMillis(), TimeZone.getDefault()))
+                else -> false
+            }
+        } catch (err: Throwable) {
+            Traza.anota("ficha.accion.$accion", err)
+            aJs(accion, "error: " + err.javaClass.simpleName)
+        }
+    }
+
+    private fun abrir(act: Activity, intent: Intent, que: String) {
+        try {
+            act.startActivity(intent)
+        } catch (err: Throwable) {
+            // Como el puente de Capacitor: sin app que lo abra, no pasa nada.
+            Traza.anota("ficha.$que", err)
+        }
+    }
+
+    /** Un plan de FichaAcciones. false = va a JS. */
+    private fun ejecutar(act: Activity, accion: String, plan: FichaAcciones.Plan): Boolean = when (plan) {
+        is FichaAcciones.Plan.AJs -> aJs(accion, plan.motivo)
+        is FichaAcciones.Plan.SoloAviso -> {
+            avisar(plan.aviso.texto, plan.aviso.vibra)
+            contar(accion)
+            true
+        }
+        is FichaAcciones.Plan.Escritura -> {
+            val cerrada = compuerta()
+            if (cerrada != null) {
+                aJs(accion, cerrada)
+            } else {
+                contar(accion)
+                val pregunta = plan.confirmar
+                if (pregunta == null) escribirZona(accion, plan)
+                else preguntar(act, pregunta) { escribirZona(accion, plan) }
+                true
+            }
+        }
+    }
+
+    /** window._confirmar sin título: los botones de ShellPlugin.confirmar. */
+    private fun preguntar(act: Activity, mensaje: String, alAceptar: () -> Unit) {
+        AlertDialog.Builder(act)
+            .setMessage(mensaje)
+            .setPositiveButton("Continuar") { _, _ ->
+                try { alAceptar() } catch (err: Throwable) { Traza.anota("ficha.preguntar", err) }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    /** `if(!ZONAS.includes(ZONA_NC)) try{ await push(ZREF, ZONA_NC) }catch{}`: pase lo que pase, sigue. */
+    private fun escribirZona(accion: String, plan: FichaAcciones.Plan.Escritura) {
+        val zona = plan.zonaNueva
+        if (zona == null) {
+            escribirCliente(accion, plan)
+            return
+        }
+        val em = FirebaseNativeBridge.escribir("push", "zonas", zona) { error ->
+            if (error != null) Traza.anota("ficha.zonaNueva", error)
+            escribirCliente(accion, plan)
+        }
+        if (em.motivo != null) {
+            Traza.anota("ficha.zonaNueva", em.motivo ?: "")
+            escribirCliente(accion, plan)
+        }
+    }
+
+    private fun escribirCliente(accion: String, plan: FichaAcciones.Plan.Escritura) {
+        plan.enCurso?.let { avisar(it, null) }
+        if (plan.tipo == "remove") FichaCompleta.olvidarFoto(plan.ruta.substringAfter('/'))
+        val id = "k" + ids.incrementAndGet()
+        val em = FirebaseNativeBridge.escribir(plan.tipo, plan.ruta, plan.valor) { error ->
+            if (error != null) {
+                escriturasFallidas++
+                ultimoFallo = "$accion: $error"
+                avisarJs(id, "rechazada", plan)
+                avisar(plan.fallo.texto, plan.fallo.vibra)
+            } else {
+                escriturasOk++
+                avisarJs(id, "confirmada", plan)
+                borrarDespues(plan.despues, 0) { avisar(plan.exito.texto, plan.exito.vibra) }
+            }
+        }
+        if (em.motivo != null) {
+            // El SDK no la aceptó: como un update() que lanza en JS.
+            escriturasFallidas++
+            ultimoFallo = "$accion: " + em.motivo
+            avisar(plan.fallo.texto, plan.fallo.vibra)
+            return
+        }
+        avisarJs(id, "emitida", plan)
+    }
+
+    /** fotosBorrarTodas: uno tras otro, y los errores se tragan (como sus try/catch). */
+    private fun borrarDespues(rutas: List<String>, i: Int, alFinal: () -> Unit) {
+        if (i >= rutas.size) {
+            alFinal()
+            return
+        }
+        if (rutas[i].startsWith("fotosClientes/")) FichaCompleta.olvidarFoto(rutas[i].substringAfter('/'))
+        val em = FirebaseNativeBridge.escribir("remove", rutas[i], null) { error ->
+            if (error != null) Traza.anota("ficha.borrarDespues", error)
+            borrarDespues(rutas, i + 1, alFinal)
+        }
+        if (em.motivo != null) borrarDespues(rutas, i + 1, alFinal)
+    }
+
+    /**
+     * 'escrituraFicha' a JS, solo para `clientes`: {fase, id, tipo, ruta,
+     * valorJson, marca}. Un remove de clientes/{k} va como update de
+     * `clientes` con {k: null}, que es lo que sabe aplicar _escAplicarLocal.
+     */
+    private fun avisarJs(id: String, fase: String, plan: FichaAcciones.Plan.Escritura) {
+        try {
+            if (!plan.ruta.startsWith("clientes/")) return
+            val d = JSObject()
+            d.put("fase", fase)
+            d.put("id", id)
+            if (fase == "emitida") {
+                if (plan.tipo == "remove") {
+                    d.put("tipo", "update")
+                    d.put("ruta", "clientes")
+                    d.put("valorJson", JSONObject().put(plan.ruta.substringAfter('/'), JSONObject.NULL).toString())
+                } else {
+                    d.put("tipo", plan.tipo)
+                    d.put("ruta", plan.ruta)
+                    d.put("valorJson", aJson(plan.valor).toString())
+                }
+            }
+            if (fase == "confirmada" && plan.marca != null) d.put("marca", plan.marca)
+            NativeSheetPlugin.instancia?.emitirEscrituraFicha(d)
+        } catch (err: Throwable) {
+            Traza.anota("ficha.avisarJs", err)
+        }
+    }
+
+    // ── Los avisos ─────────────────────────────────────────────────
+
+    /**
+     * syncBadge con franja de Android sobre la pantalla que se ve, y la
+     * vibración de vibrarExito/vibrarError. `vibra` null = no vibra.
+     */
+    private fun avisar(texto: String, vibra: Boolean?, largo: Boolean = true) {
+        val act = ShellNav.activityVisible() ?: return
+        try {
+            act.runOnUiThread {
+                try {
+                    val raiz = act.findViewById<android.view.View>(android.R.id.content) ?: return@runOnUiThread
+                    com.google.android.material.snackbar.Snackbar.make(raiz, texto,
+                        if (largo) com.google.android.material.snackbar.Snackbar.LENGTH_LONG
+                        else com.google.android.material.snackbar.Snackbar.LENGTH_SHORT).show()
+                } catch (err: Throwable) {
+                    Traza.anota("ficha.avisar", err)
+                }
+            }
+        } catch (err: Throwable) {
+            Traza.anota("ficha.avisar", err)
+        }
+        if (vibra != null) vibrar(act.applicationContext, vibra)
+    }
+
+    /** Los patrones de HapticsNotificationType (SUCCESS / ERROR) del plugin Haptics. */
+    private fun vibrar(ctx: Context, exito: Boolean) {
+        try {
+            val v = ctx.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator ?: return
+            val tiempos = if (exito) longArrayOf(0, 35, 65, 21) else longArrayOf(0, 27, 45, 50)
+            val fuerzas = if (exito) intArrayOf(0, 250, 0, 180) else intArrayOf(0, 120, 0, 250)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                v.vibrate(android.os.VibrationEffect.createWaveform(tiempos, fuerzas, -1))
+            } else {
+                @Suppress("DEPRECATION")
+                v.vibrate(tiempos, -1)
+            }
+        } catch (err: Throwable) {
+            Traza.anota("ficha.vibrar", err)
+        }
+    }
+
+    // ── El menú del cliente de Cartera ─────────────────────────────
+
+    /**
+     * CarteraSheet (por ShellNav.menuCliente), ANTES de emitir
+     * 'menuCliente'. El menú de JS era HTML dentro del WebView, debajo de
+     * la pantalla de Cartera: no se veía. true = se abrió el nativo.
+     * `verFicha` abre la ficha como el toque de la fila. Nunca lanza.
+     */
+    fun menuCliente(act: Activity, clave: String, verFicha: () -> Unit): Boolean {
+        return try {
+            if (!ACCIONES_NATIVAS) return menuAJs("interruptor apagado")
+            val c = cliente(clave) ?: return menuAJs("sin cartera nativa o el cliente no está")
+            val opciones = FichaAcciones.menu(clave, c) ?: return menuAJs("nombre o clave que el menú de JS arma distinto")
+            if (act.isFinishing || act.isDestroyed) return menuAJs("la pantalla se está cerrando")
+            val nombre = c["nombre"] as? String ?: ""
+            AlertDialog.Builder(act)
+                .setItems(opciones.map { it.rotulo }.toTypedArray()) { _, cual ->
+                    try {
+                        elegir(act, clave, nombre, opciones[cual].valor, verFicha)
+                    } catch (err: Throwable) {
+                        Traza.anota("ficha.menu.elegir", err)
+                    }
+                }
+                .setNegativeButton("Cancelar", null)
+                .show()
+            menuNativo++
+            true
+        } catch (err: Throwable) {
+            Traza.anota("ficha.menu", err)
+            menuAJs("error: " + err.javaClass.simpleName)
+        }
+    }
+
+    private fun menuAJs(motivo: String): Boolean {
+        menuPorJs++
+        ultimoMotivoMenu = motivo
+        return false
+    }
+
+    private fun elegir(act: Activity, clave: String, nombre: String, valor: String, verFicha: () -> Unit) {
+        val plugin = NativeSheetPlugin.instancia
+        when (valor) {
+            "ficha" -> verFicha()
+            // openEditModal(k) sigue en JS; sin ficha abierta que cerrar.
+            "editar" -> plugin?.emitirAccionCliente("editarDesdeMenu", clave, emptyMap())
+            "noContactable", "reactivar" ->
+                if (!intentar(act, valor, clave, emptyMap())) plugin?.emitirAccionCliente(valor, clave, emptyMap())
+            "eliminar" -> {
+                // eliminarCliente(k, nombre): pregunta y luego eliminarClienteSinPreguntar.
+                val pregunta = FichaAcciones.preguntaEliminarMenu(nombre)
+                if (compuerta() == null && cliente(clave) != null) {
+                    ejecutar(act, "eliminar", FichaAcciones.eliminar(clave, pregunta))
+                } else {
+                    aJs("eliminar", compuerta() ?: "el cliente no está en la cartera nativa")
+                    preguntar(act, pregunta) { plugin?.emitirAccionCliente("eliminar", clave, emptyMap()) }
+                }
+            }
+            else -> Traza.anota("ficha.menu", "opción desconocida: $valor")
+        }
+    }
+
+    private fun aJson(v: Any?): Any = when (v) {
+        null -> JSONObject.NULL
+        is Map<*, *> -> {
+            val o = JSONObject()
+            for ((k, x) in v) o.put(k.toString(), aJson(x))
+            o
+        }
+        is List<*> -> {
+            val a = JSONArray()
+            for (x in v) a.put(aJson(x))
+            a
+        }
+        else -> v
+    }
+
+    /** Para Ajustes → Permisos. */
+    fun resumen(): JSObject {
+        val o = JSObject()
+        o.put("activo", ACCIONES_NATIVAS)
+        val n = JSObject()
+        for ((k, x) in nativas) n.put(k, x)
+        o.put("nativas", n)
+        o.put("porJs", porJs)
+        o.put("ultimoMotivo", ultimoMotivo)
+        o.put("escriturasOk", escriturasOk)
+        o.put("escriturasFallidas", escriturasFallidas)
+        o.put("ultimoFallo", ultimoFallo)
+        o.put("menuNativo", menuNativo)
+        o.put("menuPorJs", menuPorJs)
+        o.put("ultimoMotivoMenu", ultimoMotivoMenu)
+        o.put("compuerta", compuerta() ?: "")
+        return o
+    }
+}

@@ -141,6 +141,8 @@ class NativeSheetPlugin : Plugin() {
         // La ficha directa (v417): Hoy y Cartera la piden por ShellNav al
         // tocar un cliente, para no depender de esta carpeta.
         ShellNav.abrirFichaDirecta = { act, clave -> FichaDirecta.alTocar(act, clave) }
+        // v418: el menú del cliente de Cartera, nativo (AccionesFicha).
+        ShellNav.abrirMenuCliente = { act, clave, verFicha -> AccionesFicha.menuCliente(act, clave, verFicha) }
     }
 
     /**
@@ -206,6 +208,8 @@ class NativeSheetPlugin : Plugin() {
         } catch (t: Throwable) {
             Traza.anota("NativeSheetPlugin.espejoFicha", t)
         }
+        // v418: y los pendientes de la ficha, en su propio espejo (FichaCompleta).
+        FichaCompleta.compararPendientes(call)
     }
 
     private fun mostrarClienteEnPrincipal(call: PluginCall) {
@@ -331,18 +335,10 @@ class NativeSheetPlugin : Plugin() {
             // SIEMPRE se anota, no solo si falla — para poder ver, sin
             // adivinar, si el toque de verdad llegó hasta aquí.
             Traza.anota("ficha.onAccion", "$accion clienteId=$clienteId act=${System.identityHashCode(act)}")
-            val data = JSObject()
-            data.put("accion", accion)
-            data.put("clienteId", clienteId)
-            for ((llave, valor) in extra) data.put(llave, valor)
-            // Antes esto emitía a ciegas: si JS no escuchaba ese evento,
-            // el botón simplemente no hacía nada y nadie se enteraba.
-            val estado1 = Traza.emitir("accionCliente", instanciaViva(), tieneOyentes("accionCliente")) {
-                notifyListeners("accionCliente", data)
-            }
-            if (estado1 != Traza.ENVIADO) {
-                Traza.avisa("accionCliente", "La acción del cliente no llegó. " + Traza.explicar(estado1))
-            }
+            // v418: llamar, compartir, mapa, no contactable, reactivar,
+            // eliminar y cobrar los hace Kotlin si puede (AccionesFicha);
+            // si no, el botón viaja a JS como siempre.
+            if (!AccionesFicha.intentar(act, accion, clienteId, extra)) emitirAccionCliente(accion, clienteId, extra)
         }
         hoja.onCerrar = {
             // Se anota pero no se molesta al gestor: es un cierre.
@@ -758,6 +754,53 @@ class NativeSheetPlugin : Plugin() {
         cont.addView(tvSub)
         return cont
     }
+
+    /**
+     * 'accionCliente' a JS: el botón que Kotlin no hace (y, desde la
+     * v418, las opciones del menú de Cartera que siguen en JS).
+     */
+    fun emitirAccionCliente(accion: String, clienteId: String, extra: Map<String, String>) {
+        val data = JSObject()
+        data.put("accion", accion)
+        data.put("clienteId", clienteId)
+        for ((llave, valor) in extra) data.put(llave, valor)
+        // Antes esto emitía a ciegas: si JS no escuchaba ese evento,
+        // el botón simplemente no hacía nada y nadie se enteraba.
+        val estado1 = Traza.emitir("accionCliente", instanciaViva(), tieneOyentes("accionCliente")) {
+            notifyListeners("accionCliente", data)
+        }
+        if (estado1 != Traza.ENVIADO) {
+            Traza.avisa("accionCliente", "La acción del cliente no llegó. " + Traza.explicar(estado1))
+        }
+    }
+
+    // ═══ v418 · LA FICHA SIN JS (bloque propio) ═══
+
+    /**
+     * 'escrituraFicha' a JS: una escritura que hizo Kotlin sin pasar por
+     * JS (AccionesFicha), para que JS la aplique en su memoria. Callado a
+     * propósito: si JS aún no escucha, se entera por el eco del servidor.
+     */
+    fun emitirEscrituraFicha(datos: JSObject) {
+        Traza.emitir("escrituraFicha", instanciaViva(), tieneOyentes("escrituraFicha")) {
+            notifyListeners("escrituraFicha", datos)
+        }
+    }
+
+    /**
+     * olvidarFotoFicha({clienteId}) — JS acaba de guardar o borrar las
+     * fotos de ese cliente (window._fotoFichaOlvidar): la memoria de
+     * fotos de Kotlin se olvida de él, como la de JS.
+     */
+    @PluginMethod
+    fun olvidarFotoFicha(call: PluginCall) {
+        val clave = call.getString("clienteId") ?: ""
+        ShellNav.enPrincipal {
+            if (clave.isNotBlank()) FichaCompleta.olvidarFoto(clave)
+            call.resolve()
+        }
+    }
+    // ═══ fin del bloque v418 ═══
 
     /** hasListeners() es protegido: esto lo deja usable desde Traza. */
     fun tieneOyentes(evento: String): Boolean = hasListeners(evento)

@@ -332,6 +332,28 @@ object ShellNav {
         }
     }
 
+    // ═══ EL MENÚ DEL CLIENTE, NATIVO (v418, ficha) ═══
+    //
+    // El ⋮ de un cliente en Cartera emitía 'menuCliente' y JS armaba un
+    // menú HTML DENTRO del WebView: debajo de Cartera, invisible. Lo
+    // registra NativeSheetPlugin (AccionesFicha.menuCliente) y Cartera
+    // lo pide antes de emitir; por aquí, igual que la ficha directa, para
+    // que Cartera no dependa de la carpeta de la ficha. `verFicha` es lo
+    // que hace Cartera al tocar la fila.
+    @Volatile var abrirMenuCliente: ((Activity, String, () -> Unit) -> Boolean)? = null
+
+    /** true = se abrió el menú nativo; false = que lo arme JS como antes. Nunca lanza. */
+    fun menuCliente(act: Activity, clienteId: String, verFicha: () -> Unit): Boolean {
+        val abrir = abrirMenuCliente ?: return false
+        return try {
+            abrir(act, clienteId, verFicha)
+        } catch (err: Throwable) {
+            Traza.anota("ShellNav.menuCliente", err)
+            false
+        }
+    }
+    // ═══ fin del menú del cliente (v418) ═══
+
     private var refPorCerrar: java.lang.ref.WeakReference<Activity>? = null
     private var relojDeCierre: Runnable? = null
 

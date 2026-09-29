@@ -5672,7 +5672,16 @@ window._fotoGet = async function(cid){ const snap = await get(ref(db,`fotosClien
 const _FOTO_FICHA_MAX = 40;
 const _FOTO_FICHA_TTL = 30 * 60 * 1000;
 const _fotoFichaMemoria = new Map();
-window._fotoFichaOlvidar = function(cid){ _fotoFichaMemoria.delete(cid); };
+window._fotoFichaOlvidar = function(cid){
+  _fotoFichaMemoria.delete(cid);
+  // v418: y la memoria de Kotlin (FichaCompleta.kt), que desde que pone
+  // él las fotos de la ficha tiene la suya. Sin esto, una foto nueva se
+  // vería vieja hasta media hora en la ficha que abre Kotlin.
+  try{
+    const NS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NativeSheet;
+    if(NS && NS.olvidarFotoFicha) NS.olvidarFotoFicha({ clienteId: String(cid == null ? '' : cid) }).catch(()=>{});
+  }catch(err){ window._traza && window._traza('ficha/olvidarFoto', err); }
+};
 window._fotoFicha = async function(cid, esperaMaxMs){
   const e = _fotoFichaMemoria.get(cid);
   if(e && (Date.now() - e.t) < _FOTO_FICHA_TTL){
@@ -6052,9 +6061,47 @@ function _prepararListenersHojaNativa(NS){
       window.abrirCompromisosCliente && window.abrirCompromisosCliente(k);
     }
     else if(ev.accion==='verMapa') window.verEnMapa && window.verEnMapa(c.domLat!=null&&c.domLng!=null ? `${c.domLat},${c.domLng}` : (c.domicilio||''));
+    // v418: «Editar cliente» del menú nativo de Cartera (AccionesFicha).
+    // Sin ficha abierta que cerrar: es el openEditModal del menú HTML.
+    else if(ev.accion==='editarDesdeMenu') window.openEditModal && window.openEditModal(k);
   });
   NS.addListener('cerradoCliente', ()=>{ window._mk = null; });
+
+  // ═══ v418 · LO QUE KOTLIN ESCRIBE SIN PASAR POR JS ═══
+  // No contactable, reactivar, eliminar y registrar cobro desde la ficha
+  // (y el menú de Cartera) los escribe Kotlin con el SDK nativo
+  // (AccionesFicha.kt). El SDK Web no los ve hasta el eco del servidor —
+  // sin señal, hasta que vuelve—, y mientras tanto un cobro rápido de
+  // Hoy calcularía con el cliente de antes. Así que Kotlin avisa y aquí
+  // se aplica en DB igual que una escritura nativa de la v417
+  // (_escAplicarLocal): 'emitida' la pone, 'rechazada' la deshace,
+  // 'confirmada' marca la operación del espejo de huellas.
+  const _deshacerFicha = new Map();
+  NS.addListener('escrituraFicha', (ev)=>{
+    try{
+      if(!ev || !ev.id) return;
+      if(ev.fase === 'emitida'){
+        const d = _escAplicarLocal(ev.tipo, ev.ruta, JSON.parse(ev.valorJson || 'null'), null);
+        if(d) _deshacerFicha.set(ev.id, d);
+      } else if(ev.fase === 'confirmada'){
+        _deshacerFicha.delete(ev.id);
+        if(ev.marca && window._fbMarcarOperacion) window._fbMarcarOperacion(ev.marca);
+      } else if(ev.fase === 'rechazada'){
+        const d = _deshacerFicha.get(ev.id);
+        _deshacerFicha.delete(ev.id);
+        if(d) d();
+      }
+    }catch(err){ window._traza && window._traza('ficha/escrituraNativa', err); }
+  });
 }
+// v418: los oyentes de la hoja se enganchan también al arrancar, no solo
+// en el primer openModal: el menú nativo de Cartera y las escrituras que
+// Kotlin hace sin JS avisan por aquí aunque no se haya abierto ninguna
+// ficha todavía. _hojaNativaLista evita engancharlos dos veces.
+try{
+  const _NS0 = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NativeSheet;
+  if(_NS0) _prepararListenersHojaNativa(_NS0);
+}catch(err){ window._traza && window._traza('ficha/oyentes', err); }
 
 // ── SEGUNDA PIEZA DEL PILOTO: formulario nativo de Nuevo Cliente ────
 // Cubre número/nombre/teléfono/tipo/condiciones/día/zona/notas — lo que
@@ -6364,6 +6411,10 @@ window.openModal=async function(k, fichaDirecta){
       mostrarSaldo: !esRuta,
       fotoPersona,
       fotoDomicilio,
+      // v418: de dónde salieron ('memoria', 'red', 'se agotó'…). El espejo
+      // de las fotos (FichaCompleta.kt) no cuenta un reloj agotado como
+      // diferencia. No sale del cliente: FichaContrato.EXCLUIDOS.
+      fotosOrigen: _fichaFotos,
       mostrarProgreso: !esRuta,
       pagosHechos: p,
       pagosTotal: c.numeroPagos || 0,
@@ -10139,7 +10190,8 @@ function _ajFirebaseDetalle(){
     _ajFbEspejoHoyTexto() +
     _ajFbEspejosTexto() +
     _ajFbCarteraDirectoTexto() +
-    _ajFbFichaDirectaTexto();
+    _ajFbFichaDirectaTexto() +
+    _ajFbFichaNativaTexto();
 }
 
 /**
@@ -10177,6 +10229,44 @@ function _ajFbFichaDirectaTexto(){
   if(d.ignoradas) t += ' · ' + d.ignoradas + ' pedido' + (d.ignoradas===1?'':'s') + ' de JS sin reabrir (ya cerrada o de un toque anterior)';
   t += d.compuerta ? '\n  Compuerta cerrada: ' + d.compuerta : '\n  Compuerta abierta: el próximo toque abre la ficha sin esperar a JS';
   if(d.porJs && d.ultimoMotivo) t += '\n  Última vez por JS: ' + d.ultimoMotivo;
+  return t;
+}
+
+/**
+ * LA FICHA SIN JS (v418). Fotos y pendientes los pone Kotlin cuando sus
+ * dos espejos ya confirmaron en esta sesión (FichaCompleta.kt); y los
+ * botones (llamar, compartir, mapa, no contactable, reactivar, eliminar,
+ * cobrar) y el menú del cliente de Cartera los resuelve Kotlin con la
+ * cartera nativa leída y sesión nativa (AccionesFicha.kt). Aquí: cuántas
+ * veces lo hizo Kotlin, cuántas JS y por qué.
+ */
+function _ajFbFichaNativaTexto(){
+  const f = _ajFirebaseDiag && _ajFirebaseDiag.fichaNativa;
+  if(!f) return '';
+  const c = f.completa || {}, a = f.acciones || {};
+  let t = '\n\nFicha sin JS: ';
+  if(c.activo === false) t += 'fotos y pendientes apagados (FichaCompleta.FOTOS_Y_PENDIENTES_DIRECTOS)';
+  else {
+    t += 'pendientes puestos por Kotlin ' + (c.pendientesPuestos||0) + ' · fotos ' + (c.fotosPuestas||0);
+    const o = c.origenes || {};
+    const orig = Object.keys(o).map(k => k + ' ' + o[k]).join(' · ');
+    if(orig) t += '\n  Fotos leídas por Kotlin: ' + orig;
+    t += '\n  JS comparó sin repintar: ' + (c.soloEspejo||0) + ' · corregidas con lo de JS: ' + (c.corregidas||0) +
+         ' · completadas por JS: ' + (c.completadasPorJs||0);
+    if(c.ultimoMotivo) t += '\n  Última vez por JS: ' + c.ultimoMotivo;
+    t += c.compuertaPendientes ? '\n  Pendientes · compuerta cerrada: ' + c.compuertaPendientes : '\n  Pendientes · compuerta abierta';
+    t += c.compuertaFotos ? '\n  Fotos · compuerta cerrada: ' + c.compuertaFotos : '\n  Fotos · compuerta abierta';
+  }
+  if(a.activo === false) return t + '\nBotones de la ficha: apagados (AccionesFicha.ACCIONES_NATIVAS)';
+  const n = a.nativas || {};
+  const hechas = Object.keys(n).map(k => k + ' ' + n[k]).join(' · ');
+  t += '\nBotones de la ficha en Kotlin: ' + (hechas || 'ninguno todavía') + ' · por JS ' + (a.porJs||0);
+  if(a.porJs && a.ultimoMotivo) t += '\n  Último por JS: ' + a.ultimoMotivo;
+  t += '\n  Escrituras nativas: ' + (a.escriturasOk||0) + ' confirmadas';
+  if(a.escriturasFallidas) t += ' · ⚠️ ' + a.escriturasFallidas + ' fallidas (última: ' + (a.ultimoFallo||'—') + ')';
+  t += '\n  Menú del cliente: nativo ' + (a.menuNativo||0) + ' · por JS ' + (a.menuPorJs||0);
+  if(a.menuPorJs && a.ultimoMotivoMenu) t += ' (último: ' + a.ultimoMotivoMenu + ')';
+  t += a.compuerta ? '\n  Compuerta de las escrituras cerrada: ' + a.compuerta : '\n  Compuerta de las escrituras abierta';
   return t;
 }
 

@@ -700,6 +700,8 @@ object FirebaseNativeBridge {
         try { o.put("avisos", AvisosNativos.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         // Los demás nodos que lee el lado nativo (v418).
         try { o.put("nodos", resumenNodos()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
+        // La ficha sin JS (v418): fotos, pendientes, botones y menú del cliente.
+        try { o.put("fichaNativa", JSObject().apply { put("completa", FichaCompleta.resumen()); put("acciones", AccionesFicha.resumen()) }) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         return o
     }
 
@@ -977,4 +979,58 @@ object FirebaseNativeBridge {
         }
     }
     // ═══ fin de ESCRITURAS NATIVAS ═══
+
+    // ═══════════════════════════════════════════════════════════════
+    // LA FICHA SIN JS (v418, ficha) — bloque propio
+    // ═══════════════════════════════════════════════════════════════
+
+    /**
+     * ¿Hay sesión nativa del gestor activo? La compuerta de lo que Kotlin
+     * escribe sin JS (AccionesFicha): sin ella el botón va a JS.
+     */
+    fun haySesionNativa(): Boolean {
+        val gestor = gestorPreparado
+        if (gestor.isBlank()) return false
+        val appLocal = try { FirebaseApp.getInstance("nativo-$gestor") } catch (_: IllegalStateException) { null } ?: return false
+        return try { FirebaseAuth.getInstance(appLocal).currentUser != null } catch (_: Throwable) { false }
+    }
+
+    /**
+     * Como leerUnaVez, pero preguntando AL SERVIDOR: get() del SDK.
+     *
+     * POR QUÉ NO leerUnaVez PARA LAS FOTOS. Con el caché en disco
+     * encendido, una lectura de una sola vez contesta con lo que ya
+     * tenía el disco y no espera al servidor. Las fotos las cambia JS
+     * (con el SDK Web, que este caché no ve): la ficha habría enseñado
+     * la foto vieja, y el espejo lo habría contado como diferencia en
+     * cada arranque. get() pide al servidor y solo cae al disco si el
+     * servidor no contesta; es lo mismo que hace el _fotoGet de JS.
+     *
+     * `alTerminar` se llama exactamente una vez, en el hilo principal.
+     */
+    fun leerDelServidor(ruta: String, topeMs: Long, alTerminar: (Any?, String?) -> Unit) {
+        val hecho = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun responder(valor: Any?, error: String?) {
+            if (!hecho.compareAndSet(false, true)) return
+            try { alTerminar(valor, error) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.leerDelServidor", t) }
+        }
+        val gestor = gestorPreparado
+        if (gestor.isBlank()) { responder(null, "sin gestor activo del lado nativo"); return }
+        val appLocal = try { FirebaseApp.getInstance("nativo-$gestor") } catch (_: IllegalStateException) { null }
+        if (appLocal == null) { responder(null, "sin app nativa del gestor $gestor"); return }
+        val usuario = try { FirebaseAuth.getInstance(appLocal).currentUser } catch (_: Throwable) { null }
+        if (usuario == null) { responder(null, "sin sesión nativa"); return }
+        try {
+            FirebaseDatabase.getInstance(appLocal).getReference(ruta).get().addOnCompleteListener { tarea ->
+                if (tarea.isSuccessful) responder(tarea.result?.value, null)
+                else responder(null, "Firebase: " + (tarea.exception?.message ?: "sin detalle"))
+            }
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                responder(null, "sin respuesta en " + (topeMs / 1000) + " s")
+            }, topeMs)
+        } catch (t: Throwable) {
+            responder(null, t.javaClass.simpleName + ": " + (t.message ?: ""))
+        }
+    }
+    // ═══ fin de LA FICHA SIN JS ═══
 }
