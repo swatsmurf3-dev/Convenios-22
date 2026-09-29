@@ -688,10 +688,11 @@ function conexiones() {
   const crear = plugin.slice(plugin.indexOf('private fun crearHoja('), plugin.indexOf('fun abrirDesdeKotlin('));
   comprueba('la ficha: cada botón pasa por AccionesFicha.intentar ANTES de emitir accionCliente',
     /if \(!AccionesFicha\.intentar\(act, accion, clienteId, extra\)\) emitirAccionCliente\(accion, clienteId, extra\)/.test(crear));
-  // v419: «Pendientes» (compromiso) los abre PendientesDirectos y «Editar» FormularioNativo;
-  // los dos vuelven a JS si Kotlin no puede. WhatsApp sigue siendo de JS.
-  comprueba('…y AccionesFicha deja a JS whatsapp (compromiso y editar, a JS solo si Kotlin no puede)',
-    /private val NATIVAS = setOf\("llamar", "compartir", "verMapa", "noContactable", "reactivar", "eliminar", "registrarCobro", "compromiso", "editar"\)/.test(acciones) &&
+  // v419: «Pendientes» (compromiso) los abre PendientesDirectos, «Editar»
+  // FormularioNativo y «WhatsApp» la hoja Mensaje de Kotlin (MensajeNativo);
+  // los tres vuelven a JS si Kotlin no puede.
+  comprueba('…y compromiso, editar y whatsapp van a JS solo si Kotlin no puede',
+    /private val NATIVAS = setOf\("llamar", "compartir", "verMapa", "noContactable", "reactivar", "eliminar", "registrarCobro", "compromiso", "editar", "whatsapp"\)/.test(acciones) &&
     /if \(accion !in NATIVAS\) return false/.test(acciones));
   comprueba('interruptores encendidos: ACCIONES_NATIVAS y FOTOS_Y_PENDIENTES_DIRECTOS',
     /private const val ACCIONES_NATIVAS = true/.test(acciones) && /private const val FOTOS_Y_PENDIENTES_DIRECTOS = true/.test(completa));

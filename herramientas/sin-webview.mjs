@@ -132,6 +132,7 @@ const TABLA = {
     ['AjustesNativos.kt', /registrarAbrirSinEsperar\(ShellNav\.TAB_MENSAJES/]),
   telon: T('testigo', 'JS tapa su HTML debajo (sin WebView no hay HTML)'),
   prefsCambio: T('testigo', 'JS copia a su localStorage lo que escribió Kotlin'),
+  memoriaCambio: T('testigo', 'JS copia a su memoria lo que guardó Kotlin (MemoriaIA)'),
   // ── Del WebView / Capacitor JS ──
   backButton: T('webview', 'cada pantalla nativa maneja «atrás»; MainActivity al frente sin pantallas cierra la app', ['ArranqueNativo.kt', /MainActivity al frente sin pantallas: se cierra la app/]),
   appUrlOpen: T('webview', 'atajos del ícono: ArranqueNativo.alNuevoIntent', ['ShellPlugin.kt', /ArranqueNativo\.alNuevoIntent\(intent\)/], ['ArranqueNativo.kt', /private fun aplicarAtajo/]),
