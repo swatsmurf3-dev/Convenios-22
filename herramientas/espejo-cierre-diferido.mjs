@@ -29,13 +29,21 @@
  *   2. Ajustes -> Mensajes            -> misma Activity repintada en
  *                                        sitio: NO se apaga sola.
  *   3. Doble toque en la barra        -> una sola emisión, no dos.
- *   4. El destino no llega            -> a los 1,2 s se cierra igual.
+ *   4. El destino no llega            -> a los 1,2 s la saliente SE QUEDA
+ *                                        (23-sep-2026; antes se cerraba).
  *   5. La pendiente muere por su lado -> el reloj no dispara sobre ella.
  *   6. Atrás desde una nativa         -> el telón baja.
  *   7. Quién se ve durante el turno   -> la saliente, no el contenedor.
  *   8. El destino no llega porque la  -> el reloj no cierra nada en
  *      app se fue a segundo plano        segundo plano; se resuelve solo
  *                                        al volver (18-sep-2026).
+ *  10. La barra abre Hoy sin JS (v413) -> la saliente se va en el acto,
+ *                                        sin reloj, y el repintado de JS
+ *                                        que llega después no cierra nada.
+ *   9. La traza de campo del 23-sep   -> el reloj no le hace finish() a
+ *                                        Hoy mientras se usa, y con el
+ *                                        interruptor en true se ve el
+ *                                        fallo que corrige.
  *
  * Si esto pasa y aun así falla en el teléfono, el fallo está en el
  * puente o en el ciclo de vida de Android, no en estas ramas.
@@ -83,7 +91,10 @@ class Reloj {
 const ESPERA_MAX_CIERRE = 1200;
 
 class ShellNav {
-  constructor() {
+  /** cerrarAlVencer = CERRAR_AL_VENCER de ShellNav.kt. false es lo de hoy. */
+  constructor(cerrarAlVencer = false) {
+    this.cerrarAlVencer = cerrarAlVencer;
+    this.marca = null;        // pestaña resaltada en el menú de la pantalla visible
     this.reloj = new Reloj();
     this.porCerrar = null;
     this.relojDeCierre = null;
@@ -110,7 +121,7 @@ class ShellNav {
     this.alDestruirse(act);          // finish() -> onDestroy
   }
 
-  cerrarCuandoLlegueLaSiguiente(saliente) {
+  cerrarCuandoLlegueLaSiguiente(saliente, tabPropia) {
     const previa = this.porCerrar;
     if (previa !== null && previa !== saliente) this.cerrarPendiente();
     this.olvidarCierre();
@@ -120,8 +131,19 @@ class ShellNav {
       // que "nadie llegó" no significa abandono si la app entera está
       // fuera — significa que nadie PUDO llegar. Se deja pendiente.
       if (!this.primerPlano) return;
-      this.cerrarPendiente();
+      // 23-sep-2026: con la app al frente tampoco se cierra (ver
+      // CERRAR_AL_VENCER). Con el interruptor en true, el de antes.
+      if (this.cerrarAlVencer) this.cerrarPendiente();
+      else this.soltarSinCerrar(saliente, tabPropia);
     }, ESPERA_MAX_CIERRE);
+  }
+
+  /** ShellNav.soltarSinCerrar: se suelta el cierre y el menú reinstalado
+   *  devuelve la marca a la pestaña propia. */
+  soltarSinCerrar(saliente, tabPropia) {
+    this.olvidarCierre();
+    if (saliente.isFinishing || saliente.isDestroyed) return;
+    this.instalar(saliente, tabPropia);
   }
 
   alReanudarse(a) {
@@ -139,10 +161,14 @@ class ShellNav {
     if (this.porCerrar === a) this.olvidarCierre();
   }
 
-  instalar(act) {
+  instalar(act, tabPropia) {
     if (this.yaSeVa(act)) this.olvidarCierre();
     const esperandoTurno = this.porCerrar;
     if (esperandoTurno === null || esperandoTurno === act) this.visible = act;
+    // Reinstalar el menú devuelve la selección a la pestaña propia.
+    if (tabPropia !== undefined && (esperandoTurno === null || esperandoTurno === act)) {
+      this.marca = tabPropia;
+    }
   }
 
   /**
@@ -158,7 +184,8 @@ class ShellNav {
     if (destino === tabPropia) return true;
     if (this.yaSeVa(act)) return false;
     this.emisiones.push(destino);
-    if (cerrarAlNavegar) this.cerrarCuandoLlegueLaSiguiente(act);
+    this.marca = destino;             // el toque mueve la selección del menú
+    if (cerrarAlNavegar) this.cerrarCuandoLlegueLaSiguiente(act, tabPropia);
     return true;
   }
 }
@@ -249,21 +276,37 @@ class ShellNav {
     marca === false);
 }
 
-// ── 4 · EL DESTINO NO LLEGA ──────────────────────────────────────────
-// El peor caso tiene que ser el comportamiento de ayer con retraso,
-// nunca una pantalla que se queda para siempre.
+// ── 4 · EL DESTINO NO LLEGA (cambia el 23-sep-2026) ──────────────────
+// ANTES a los 1,2 s la saliente se cerraba igual. La traza de campo
+// mostró que eso podía matar la pantalla en uso (ver la prueba 9).
+// AHORA la saliente se queda; el peor caso es un toque que no hizo nada.
 {
   const nav = new ShellNav();
   const cartera = new Pantalla('CarteraSheet');
   nav.alReanudarse(cartera);
+  nav.instalar(cartera, 'cartera');
   nav.tocarPestana(cartera, 'cartera', 'hoy', true);
+  comprueba('el toque mueve la marca del menú a la pestaña pedida',
+    nav.marca === 'hoy');
 
   nav.reloj.avanzar(ESPERA_MAX_CIERRE - 1);
   comprueba('antes de la espera máxima la saliente sigue puesta', cartera.viva);
 
   nav.reloj.avanzar(2);
-  comprueba('si nadie llega, la saliente se cierra igual',
-    !cartera.viva && nav.cerradas[0] === 'CarteraSheet');
+  comprueba('si nadie llega, la saliente SE QUEDA con la app al frente',
+    cartera.viva && nav.cerradas.length === 0,
+    'cerradas: ' + JSON.stringify(nav.cerradas));
+  comprueba('y se suelta el cierre: sin pendiente ni reloj armado',
+    nav.porCerrar === null && nav.reloj.armados() === 0);
+  comprueba('el menú vuelve a marcar la pestaña de la pantalla que se ve',
+    nav.marca === 'cartera', 'marca: ' + nav.marca);
+  comprueba('y la saliente vuelve a ser la visible',
+    nav.visible === cartera);
+
+  const marca2 = nav.tocarPestana(cartera, 'cartera', 'hoy', true);
+  comprueba('volver a tocar la pestaña reintenta la navegación',
+    marca2 === true && nav.emisiones.length === 2 && nav.porCerrar === cartera,
+    'emisiones: ' + JSON.stringify(nav.emisiones));
 }
 
 // ── 4 bis · EL DESTINO NO LLEGA PORQUE LA APP SE FUE (18-sep-2026) ───
@@ -506,6 +549,138 @@ class ShellNav {
   const sinHoja = new Arranque(false);
   sinHoja.sesionConfirmada();
   comprueba('sin hoja nativa no se retiene nada', sinHoja.hoyAbierta);
+}
+
+// ── 9 · LA TRAZA DE CAMPO DEL 23-SEP-2026 ────────────────────────────
+//   ShellNav.cierreDiferido — nadie llegó en 1200 ms
+//   ficha.mostrar.rechazada — MainActivity justo tras un cierre forzado ×7
+//   ShellNav.activityVisible.aMainActivity — vivas=[HoySheet(fin=true) …]
+{
+  const dondeSeCuelgaLaFicha = (nav, principal) => {
+    const v = nav.visible;
+    return (v !== null && !v.isFinishing && !v.isDestroyed) ? v : principal;
+  };
+
+  // 9a · el fallo, con el interruptor en true (el camino de antes).
+  {
+    const nav = new ShellNav(true);
+    const principal = new Pantalla('MainActivity', true);
+    const hoy = new Pantalla('HoySheet');
+    nav.alReanudarse(hoy);
+    nav.instalar(hoy, 'hoy');
+    nav.tocarPestana(hoy, 'hoy', 'cartera', true);
+    nav.reloj.avanzar(ESPERA_MAX_CIERRE + 10);
+    nav.alReanudarse(principal);
+    comprueba('INTERRUPTOR en true: el camino de antes sigue vivo y cierra a Hoy',
+      !hoy.viva && nav.cerradas[0] === 'HoySheet');
+    comprueba('…y la ficha aterriza en MainActivity: el fallo que se corrige',
+      dondeSeCuelgaLaFicha(nav, principal) === principal);
+  }
+
+  // 9b · lo de hoy: la ficha se sigue abriendo sobre Hoy.
+  {
+    const nav = new ShellNav();
+    const principal = new Pantalla('MainActivity', true);
+    const hoy = new Pantalla('HoySheet');
+    nav.alReanudarse(hoy);
+    nav.instalar(hoy, 'hoy');
+    nav.tocarPestana(hoy, 'hoy', 'cartera', true);
+    nav.reloj.avanzar(ESPERA_MAX_CIERRE + 10);
+    comprueba('Hoy NO se cierra aunque el destino no haya llegado',
+      hoy.viva && nav.cerradas.length === 0);
+    comprueba('la ficha se cuelga de Hoy y no de MainActivity',
+      dondeSeCuelgaLaFicha(nav, principal) === hoy);
+    let enPrincipal = 0;
+    for (let i = 0; i < 7; i++) {
+      if (dondeSeCuelgaLaFicha(nav, principal) === principal) enPrincipal++;
+    }
+    comprueba('siete toques seguidos: ninguno aterriza en MainActivity',
+      enPrincipal === 0, enPrincipal + ' de 7');
+  }
+
+  // 9c · el destino llega TARDE: se abre encima y la saliente queda debajo.
+  {
+    const nav = new ShellNav();
+    const hoy = new Pantalla('HoySheet');
+    const cartera = new Pantalla('CarteraSheet');
+    nav.alReanudarse(hoy);
+    nav.instalar(hoy, 'hoy');
+    nav.tocarPestana(hoy, 'hoy', 'cartera', true);
+    nav.reloj.avanzar(ESPERA_MAX_CIERRE + 10);
+    nav.instalar(cartera, 'cartera'); nav.alReanudarse(cartera);
+    comprueba('el destino tardío se abre encima y Hoy queda debajo, viva',
+      hoy.viva && cartera.viva && nav.visible === cartera);
+    comprueba('sin ningún cierre pendiente ni reloj armado',
+      nav.porCerrar === null && nav.reloj.armados() === 0);
+    nav.tocarPestana(cartera, 'cartera', 'hoy', true);
+    nav.repintadoEnSitio();
+    comprueba('tocar Hoy desde el destino tardío deshace el apilado',
+      !cartera.viva && hoy.viva);
+  }
+
+  // 9d · la app se fue a segundo plano: sigue igual que el 18-sep.
+  {
+    const nav = new ShellNav();
+    const hoy = new Pantalla('HoySheet');
+    nav.alReanudarse(hoy);
+    nav.instalar(hoy, 'hoy');
+    nav.tocarPestana(hoy, 'hoy', 'cartera', true);
+    nav.primerPlano = false;
+    nav.reloj.avanzar(ESPERA_MAX_CIERRE + 10);
+    comprueba('en segundo plano el reloj sigue sin tocar nada (18-sep intacto)',
+      hoy.viva && nav.porCerrar === hoy && nav.cerradas.length === 0);
+  }
+
+  // 9e · una pantalla que ya murió por su cuenta: el reloj no revive nada.
+  {
+    const nav = new ShellNav();
+    const hoy = new Pantalla('HoySheet');
+    nav.alReanudarse(hoy);
+    nav.tocarPestana(hoy, 'hoy', 'cartera', true);
+    hoy.viva = false;
+    nav.reloj.avanzar(ESPERA_MAX_CIERRE + 10);
+    comprueba('si la saliente ya no vive, soltarSinCerrar no la reinstala',
+      nav.marca === 'cartera' && nav.porCerrar === null);
+  }
+}
+
+// ── 10 · LA BARRA ABRE HOY SIN ESPERAR A JS (v413) ───────────────────
+// HoyDirecto abre Hoy en el mismo toque; el aviso a JS sale igual y, al
+// llegar, JS la encuentra viva y la repinta en sitio (salida 5).
+{
+  // 10a · Hoy no estaba viva: llega en el acto, la saliente se va sin reloj.
+  {
+    const nav = new ShellNav();
+    const cartera = new Pantalla('CarteraSheet');
+    const hoy = new Pantalla('HoySheet');
+    nav.alReanudarse(cartera);
+    nav.instalar(cartera, 'cartera');
+    nav.tocarPestana(cartera, 'cartera', 'hoy', true);   // avisa a JS y arma el cierre
+    nav.instalar(hoy, 'hoy'); nav.alReanudarse(hoy);       // el atajo la abrió: llega ya
+    comprueba('atajo: Hoy llega en el toque y Cartera se cierra por la salida 1',
+      hoy.viva && !cartera.viva && nav.cerradas[0] === 'CarteraSheet');
+    comprueba('atajo: no queda reloj armado que pueda vencer',
+      nav.porCerrar === null && nav.reloj.armados() === 0);
+    nav.reloj.avanzar(ESPERA_MAX_CIERRE + 10);
+    nav.repintadoEnSitio();                                // llega JS: repinta en sitio
+    comprueba('atajo: el repintado de JS después no cierra nada más',
+      hoy.viva && nav.cerradas.length === 1 && nav.visible === hoy);
+  }
+  // 10b · Hoy ya vivía debajo: el atajo repinta y cierra la de encima.
+  {
+    const nav = new ShellNav();
+    const hoy = new Pantalla('HoySheet');
+    const cartera = new Pantalla('CarteraSheet');
+    nav.alReanudarse(hoy); nav.instalar(hoy, 'hoy');
+    nav.alReanudarse(cartera); nav.instalar(cartera, 'cartera');   // apilada encima
+    nav.tocarPestana(cartera, 'cartera', 'hoy', true);
+    nav.repintadoEnSitio();                                // el atajo: salida 5
+    comprueba('atajo con Hoy viva debajo: se cierra Cartera y Hoy queda',
+      !cartera.viva && hoy.viva && nav.porCerrar === null);
+    nav.repintadoEnSitio();                                // llega JS
+    comprueba('…y el repintado de JS no encuentra nada más que cerrar',
+      hoy.viva && nav.cerradas.length === 1);
+  }
 }
 
 // ── RESULTADO ────────────────────────────────────────────────────────

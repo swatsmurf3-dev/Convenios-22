@@ -5682,8 +5682,57 @@ window.hrVolver = function(){
 
 // ── Puentes para fotos-cliente.js. Nodo APARTE de `clientes` a propósito: así las
 // fotos no entran al onValue(CREF) que sincroniza la cartera completa en vivo. ──
-window._fotoSet = async function(cid, datos){ await update(ref(db,`fotosClientes/${cid}`), datos); };
+window._fotoSet = async function(cid, datos){
+  window._fotoFichaOlvidar && window._fotoFichaOlvidar(cid);
+  await update(ref(db,`fotosClientes/${cid}`), datos);
+  window._fotoFichaOlvidar && window._fotoFichaOlvidar(cid);
+};
 window._fotoGet = async function(cid){ const snap = await get(ref(db,`fotosClientes/${cid}`)); return snap.exists()? snap.val() : null; };
+
+/**
+ * ═══ LAS FOTOS DE LA FICHA, EN MEMORIA (v414) ═══
+ *
+ * openModal() ESPERA las fotos antes de abrir la hoja —hasta 2,5 s— y
+ * _fotoGet() es un get() de Firebase que va a la red CADA VEZ: abrir la
+ * ficha del mismo cliente tres veces eran tres esperas. Aquí se guardan
+ * las últimas 40, media hora. La segunda apertura no espera nada.
+ *
+ * Se olvida al guardar o borrar fotos de ESE cliente (_fotoSet y
+ * _fotoDel), antes y después de escribir. Si otro teléfono cambia una
+ * foto, esta ficha la verá al pasar la media hora: las fotos casi nunca
+ * cambian y la espera sí se paga en cada apertura.
+ *
+ * Solo se guarda lo que llegó: un "se agotó el reloj" no se guarda, para
+ * que la siguiente apertura vuelva a intentar.
+ *
+ * Devuelve {fotos, origen}: origen = 'memoria' | 'red' | 'se agotó' |
+ * 'error', para el reloj de la ficha.
+ */
+const _FOTO_FICHA_MAX = 40;
+const _FOTO_FICHA_TTL = 30 * 60 * 1000;
+const _fotoFichaMemoria = new Map();
+window._fotoFichaOlvidar = function(cid){ _fotoFichaMemoria.delete(cid); };
+window._fotoFicha = async function(cid, esperaMaxMs){
+  const e = _fotoFichaMemoria.get(cid);
+  if(e && (Date.now() - e.t) < _FOTO_FICHA_TTL){
+    _fotoFichaMemoria.delete(cid); _fotoFichaMemoria.set(cid, e);   // la más reciente al final
+    return { fotos: e.v, origen: 'memoria' };
+  }
+  if(e) _fotoFichaMemoria.delete(cid);
+  const AGOTADO = {};
+  try {
+    const r = await Promise.race([
+      window._fotoGet(cid),
+      new Promise(res => setTimeout(() => res(AGOTADO), esperaMaxMs))
+    ]);
+    if(r === AGOTADO) return { fotos: null, origen: 'se agotó' };
+    _fotoFichaMemoria.set(cid, { v: r, t: Date.now() });
+    while(_fotoFichaMemoria.size > _FOTO_FICHA_MAX) _fotoFichaMemoria.delete(_fotoFichaMemoria.keys().next().value);
+    return { fotos: r, origen: 'red' };
+  } catch(err){
+    return { fotos: null, origen: 'error' };
+  }
+};
 
 /**
  * RELOJ PARA FIREBASE. get() no tiene tiempo límite: con señal mala en
@@ -5700,7 +5749,11 @@ window._conReloj = function(promesa, ms, queEs){
       ms || 8000))
   ]);
 };
-window._fotoDel = async function(cid){ await remove(ref(db,`fotosClientes/${cid}`)); };
+window._fotoDel = async function(cid){
+  window._fotoFichaOlvidar && window._fotoFichaOlvidar(cid);
+  await remove(ref(db,`fotosClientes/${cid}`));
+  window._fotoFichaOlvidar && window._fotoFichaOlvidar(cid);
+};
 // Miniaturas (~5 KB): éstas SÍ se sincronizan, porque el listado las necesita
 // para todas las tarjetas a la vez. Solo existe entrada para quien tiene foto.
 window._fotoMiniSet = async function(cid, mini){
@@ -6189,10 +6242,36 @@ window.abrirNuevoCliente = function(){
  */
 function _fichaFecha(iso){
   if(!iso) return '';
-  const d = new Date(iso);
+  const d = _fechaDeCalendario(iso);
   if(isNaN(d)) return String(iso);
   const M = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
   return `${d.getDate()} ${M[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+/**
+ * ═══ UNA FECHA SIN HORA ES UN DÍA DEL CALENDARIO, NO UN INSTANTE (v414) ═══
+ *
+ * `new Date('2026-07-20')` NO es el 20 de julio: JS lo lee como la
+ * medianoche en UTC, que en Monterrey son las 6 de la tarde del DÍA 19.
+ * La ficha enseñaba así la fecha de inicio un día antes («19 jul» para
+ * un convenio que empezó el lunes 20) y el próximo pago un día antes y
+ * en otro día de la semana («dom 27 sep» cuando toca el lunes 28). Los
+ * compromisos pendientes, igual.
+ *
+ * Una fecha escrita solo como AAAA-MM-DD —la del <input type="date">, la
+ * que guarda el formulario— se arma a mano con la hora LOCAL: es la
+ * regla de 3-trampas-de-android («las fechas que van a compararse se
+ * arman a mano»). Cualquier otra cosa (un instante completo con hora)
+ * sigue yendo por new Date, que ahí sí acierta.
+ *
+ * NO se toca pagoIdx(): esa cuenta semanas de atraso contra `ahora`, y
+ * cambiarla movería el momento en que un cliente pasa a vencido — y los
+ * dos espejos nativos la reproducen tal cual. Es otra conversación.
+ */
+function _fechaDeCalendario(v){
+  const m = /^\s*(\d{4})-(\d{1,2})-(\d{1,2})\s*$/.exec(String(v == null ? '' : v));
+  if(m) return new Date(+m[1], +m[2] - 1, +m[3]);
+  return new Date(v);
 }
 
 /**
@@ -6204,9 +6283,11 @@ function _fichaFecha(iso){
  */
 function _fichaProximoPago(c){
   if(!c.fechaInicio) return '';
-  const ini = new Date(c.fechaInicio);
+  const ini = _fechaDeCalendario(c.fechaInicio);
   if(isNaN(ini)) return '';
-  const sig = new Date(ini.getTime() + ((c.pagosRealizados||0) + 1) * 7 * 864e5);
+  // Sumando DÍAS de calendario, no milisegundos: así un cambio de horario
+  // de verano en medio no corre la fecha una hora y la cambia de día.
+  const sig = new Date(ini.getFullYear(), ini.getMonth(), ini.getDate() + ((c.pagosRealizados||0) + 1) * 7);
   const D = ['dom','lun','mar','mié','jue','vie','sáb'];
   const M = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
   return `${D[sig.getDay()]} ${sig.getDate()} ${M[sig.getMonth()]}`;
@@ -6224,22 +6305,29 @@ function _fichaPendientes(clienteKey){
   // habría salido siempre vacía sin un solo error en consola. Callado y
   // equivocado es peor que roto.
   const todos = window._COMPROMISOS || {};
-  const salida = [];
+  const abiertos = [];
   for(const id in todos){
     const x = todos[id];
     if(!x || x.clienteKey !== clienteKey) continue;
     if(x.estado !== 'pendiente') continue;
-    salida.push({
-      // La fecha viaja como 'YYYY-MM-DD'; new Date() la entiende.
-      fecha: _fichaFecha(x.fecha) || String(x.fecha || ''),
-      // Monto vacío = es una nota con fecha, no un compromiso de pago.
-      monto: (x.tipo === 'pago' && x.monto) ? fmt(x.monto) : '',
-      texto: x.nota || ''
-    });
+    abiertos.push(x);
   }
   // Lo más próximo primero: es lo que hay que recordar hoy.
-  salida.sort((a,b)=> String(a.fecha).localeCompare(String(b.fecha)));
-  return salida;
+  //
+  // ═══ SE ORDENA POR LA FECHA, NO POR EL TEXTO (v414) ═══
+  // Antes se ordenaba ya formateado: «10 oct» quedaba antes que «28 sep»
+  // porque "1" < "2". Se ordena por el día de calendario y, en el mismo
+  // día, por la hora; lo que no tenga fecha legible va al final.
+  const cuando = x => { const t = _fechaDeCalendario(x.fecha).getTime(); return isNaN(t) ? Infinity : t; };
+  abiertos.sort((a,b)=> (cuando(a) - cuando(b)) || String(a.hora||'').localeCompare(String(b.hora||'')));
+  // La fecha viaja como 'YYYY-MM-DD' (compromisos.js): se lee como día de
+  // calendario, ver _fechaDeCalendario. Monto vacío = es una nota con
+  // fecha, no un compromiso de pago.
+  return abiertos.map(x => ({
+    fecha: _fichaFecha(x.fecha) || String(x.fecha || ''),
+    monto: (x.tipo === 'pago' && x.monto) ? fmt(x.monto) : '',
+    texto: x.nota || ''
+  }));
 }
 
 /**
@@ -6309,7 +6397,20 @@ window.openModal=async function(k){
     // nada para saberlo). Si falla la traída, la hoja se abre igual, solo
     // sin fotos — nunca se queda trabada esperando.
     let fotoPersona = '', fotoDomicilio = '';
-    if ((c.fotoPersona || c.fotoDomicilio) && window._fotoGet) {
+    // EL RELOJ DE LA FICHA (v414): cuánto se esperó por las fotos y de
+    // dónde salieron. Va a la Traza JS del diagnóstico.
+    const _fichaT0 = Date.now();
+    let _fichaFotos = 'sin fotos';
+    if ((c.fotoPersona || c.fotoDomicilio) && window._fotoFicha) {
+      // v414: con memoria. La primera vez va a la red con el mismo reloj
+      // de 2,5 s de siempre; las siguientes, al instante.
+      const r = await window._fotoFicha(k, 2500);
+      _fichaFotos = r.origen;
+      if (r.fotos) {
+        fotoPersona = r.fotos.persona || '';
+        fotoDomicilio = r.fotos.domicilio || '';
+      }
+    } else if ((c.fotoPersona || c.fotoDomicilio) && window._fotoGet) {
       try {
         // Con reloj. window._fotoGet() es un get() de Firebase SIN tiempo
         // límite: con señal mala en calle, esa promesa puede no resolverse
@@ -6414,6 +6515,10 @@ window.openModal=async function(k){
       _ultimaFichaK = k; _ultimaFichaT = _ahora;
 
       await NS.mostrarCliente(datosFicha);
+      try {
+        window._traza && window._traza('ficha/viaje',
+          k + ' · fotos: ' + _fichaFotos + ' · abrió en ' + (Date.now() - _fichaT0) + ' ms');
+      } catch (_) { /* la traza jamás rompe la ficha */ }
       return;
     } catch (e) {
       // ═══ NO SE CAE AL MODAL HTML. NUNCA, EN MODO NATIVO. ═══
@@ -7499,14 +7604,31 @@ function _menuEsNativo(){
 const _TAB_A_VISTA = {hoy:'hoy', cartera:'dashboard', agenda:'calendario', ajustes:'ajustes'};
 const _VISTA_A_TAB = {hoy:'hoy', dashboard:'cartera', clientes:'cartera', calendario:'agenda', ajustes:'ajustes'};
 
-window.navegarA = function(tab){
+window.navegarA = function(tab, tToque){
   // Nuevo cliente dejó de ser pestaña y pasó a botón flotante, pero
   // sigue entrando por aquí: los atajos de Android (convau://nuevo) y
   // el menú HTML del navegador lo siguen llamando así.
-  if(tab==='nuevo'){ window.abrirNuevoCliente(); return; }
-  if(tab==='mensajes'){ window.abrirHubMensajes(); return; }
+  //
+  // ═══ EL RELOJ DEL VIAJE (v411) ═══
+  // tToque es la hora del toque en la barra nativa (ShellPlugin la
+  // manda). Se anotan los dos tramos que pasan por JS: cuánto tardó el
+  // evento en llegar aquí (WebView dormido) y cuánto tarda la parte
+  // síncrona de showView (armar el contrato). Kotlin anota el total
+  // como «ShellNav.viaje». Si el total pasa de 1,2 s, estas dos cifras
+  // dicen dónde se fue el tiempo.
+  const t0 = Date.now();
+  const anotarViaje = () => {
+    if(!tToque) return;
+    try{
+      window._traza && window._traza('nav/viaje',
+        tab+' · toque→JS '+(t0-tToque)+' ms · armado '+(Date.now()-t0)+' ms');
+    }catch(_){ /* la traza jamás puede romper la navegación */ }
+  };
+  if(tab==='nuevo'){ window.abrirNuevoCliente(); anotarViaje(); return; }
+  if(tab==='mensajes'){ window.abrirHubMensajes(); anotarViaje(); return; }
   const vista = _TAB_A_VISTA[tab];
   if(vista) window.showView(vista);
+  anotarViaje();
 };
 
 let _menuNativoListo = false;
@@ -7648,7 +7770,7 @@ function _activarMenuNativo(tab){
   if(nav) nav.classList.add('hidden');
   if(!_menuNativoListo){
     _menuNativoListo = true;
-    SP.addListener('navegar', d=>{ window.navegarA(d && d.tab); });
+    SP.addListener('navegar', d=>{ window.navegarA(d && d.tab, d && d.t); });
     SP.addListener('telon', d=>{
       if(d && d.tapar) window.subirTelon(); else window.bajarTelon();
     });
@@ -8026,7 +8148,13 @@ function _hoyContratoNativo(){
     vacioJson: vacio?JSON.stringify(vacio):'',
     textoMas,
     franjaJson: JSON.stringify(franja),
-    rutaJson: JSON.stringify(_rutaListaAJson())
+    rutaJson: JSON.stringify(_rutaListaAJson()),
+    // EL TERCER ESPEJO (v412). Kotlin arma este mismo contrato por su
+    // cuenta (HoyContrato.kt) y lo compara contra éste, sin tocar la
+    // pantalla. Solo sabe armar el día de HOY y sin búsqueda, que es
+    // como se usa en la calle; en los demás casos se le avisa que no
+    // compare, en vez de dejar que acuse diferencias que no son.
+    espejoComparable: esDiaDeHoy && !hoyBusqueda
   };
 }
 
@@ -8585,6 +8713,8 @@ let _msgPlantillaSel='';
 let _msgLibre={etapa:'visita', objetivo:'hoy', tono:'media',
                relacion:'deudor', solucion:'auto', extension:'normal'};
 let _msgAbierta=false, _msgListenersListos=false;
+// Rechazos SEGUIDOS del puente al repintar la hoja. Ver _msgActualizar.
+let _msgFallosPuente=0;
 
 const _MSG_DESTINOS=[{v:'cliente',l:'Este cliente'},{v:'libre',l:'Un número libre'}];
 const _MSG_PROPOSITOS={
@@ -9162,10 +9292,62 @@ window._msgActualizar=function(){
   // salida era cerrarla entera.
   //
   // Se leía y se tiraba. Ahora se usa.
-  Promise.resolve(MS.actualizarMensaje(_msgContrato()))
-    .then(r => { if(r && r.abierta === false) _msgAbierta = false; })
-    .catch(() => { _msgAbierta = false; });
+  //
+  // ═══ LA BANDERA NO SE APAGA A LA PRIMERA (23-sep-2026) ═══
+  // Se apagaba con CUALQUIER rechazo del puente, y una vez apagada nada
+  // la volvía a encender salvo reabrir la hoja. Mientras tanto la hoja
+  // seguía en pantalla en «Generando…»: JS terminaba de escribir el
+  // mensaje, llamaba aquí, y esta función salía en la primera línea sin
+  // decirle nada a nadie.
+  //
+  // Ahora un rechazo suelto solo se anota. Se apaga con la respuesta
+  // del plugin (abierta:false, que ES la verdad: dice si la Activity
+  // existe) o tras tres rechazos SEGUIDOS, que sí es un puente caído.
+  // Cualquier evento que llegue de la hoja la repone: _msgLatir().
+  let contrato;
+  try{
+    contrato = _msgContrato();
+  }catch(err){
+    // Armar el contrato lanzaba SÍNCRONO desde el finally de
+    // _msgGenerar: la excepción se llevaba por delante el desbloqueo.
+    window._traza && window._traza('msg/actualizar', 'no se pudo armar el contrato: '+((err&&err.message)||err));
+    return;
+  }
+  Promise.resolve(MS.actualizarMensaje(contrato))
+    .then(r => {
+      _msgFallosPuente = 0;
+      if(r && r.abierta === false){
+        _msgAbierta = false;
+        window._traza && window._traza('msg/abierta', 'apagada: el plugin dijo abierta:false');
+      }
+    })
+    .catch(e => {
+      _msgFallosPuente++;
+      window._traza && window._traza('msg/actualizar', 'rechazado ('+_msgFallosPuente+' seguidos): '+((e&&(e.message||e.errorMessage))||e));
+      if(_msgFallosPuente >= 3){
+        _msgAbierta = false;
+        window._traza && window._traza('msg/abierta', 'apagada: tres rechazos seguidos del puente');
+      }
+    });
 };
+
+/**
+ * Un evento que sale de la hoja PRUEBA que la hoja existe.
+ *
+ * Los oyentes de msgGenerar, msgCombo, msgOpciones, msgEnviar y msgFoto
+ * solo pueden dispararse porque alguien tocó algo EN la hoja nativa. Si
+ * la bandera decía lo contrario —un msgCerrada rezagado de la hoja
+ * anterior—, estaba equivocada, y se repone aquí. Si la hoja de verdad
+ * ya no existiera, el siguiente _msgActualizar la vuelve a apagar con la
+ * respuesta del plugin: la verdad manda siempre.
+ */
+function _msgLatir(evento){
+  if(!_msgAbierta){
+    window._traza && window._traza('msg/abierta', 'estaba apagada al llegar '+evento+': se repone (la hoja está viva)');
+  }
+  _msgAbierta = true;
+  _msgFallosPuente = 0;
+}
 
 /**
  * AVISO DE LOS MOTORES, AHORA VISIBLE.
@@ -9267,6 +9449,12 @@ function _msgTextoPlantilla(clave){
 
 async function _msgGenerar(valores){
   const salida=_MSG_SALIDA[_msgCombo()];
+  // Reloj y traza: el próximo «se quedó en Generando…» deja huella.
+  const _msgT0 = Date.now();
+  // ¿La pidió la hoja nativa? Un msgCerrada rezagado puede apagar la
+  // bandera a media generación; se guarda cómo estaba al empezar.
+  const _msgDesdeHoja = _msgAbierta;
+  window._traza && window._traza('msg/generar', 'inicio · '+_msgCombo());
 
   // ═══ EL TEXTAREA COMPARTIDO SE LIMPIA ANTES DE NADA ═══
   //
@@ -9366,6 +9554,17 @@ async function _msgGenerar(valores){
   }finally{
     if(panelPrevio && window.setPanelIAv2) window.setPanelIAv2(true);
     _msgGenerando=false;
+    // ═══ LA HOJA QUE PIDIÓ EL MENSAJE ES LA QUE LO RECIBE (23-sep-2026) ═══
+    // Si a media generación un msgCerrada rezagado apagó la bandera, el
+    // _msgActualizar de abajo saldría en su primera línea y la hoja se
+    // quedaría en «Generando…». Se repone; si la hoja de verdad se fue,
+    // el plugin contesta abierta:false y se vuelve a apagar.
+    if(_msgDesdeHoja && !_msgAbierta){
+      window._traza && window._traza('msg/abierta', 'apagada durante la generación: se repone para entregar el mensaje');
+      _msgAbierta = true;
+    }
+    window._traza && window._traza('msg/generar',
+      'fin en '+(Date.now()-_msgT0)+' ms · '+(_msgAviso ? 'con aviso: '+String(_msgAviso).slice(0,90) : (_msgTexto ? 'mensaje listo' : 'sin texto')));
     // DOS INTENTOS DE DESBLOQUEO, no uno. Si este aviso se pierde —la
     // pantalla estaba repintándose, el puente venía de segundo plano—,
     // el botón se queda en "Generando…" y no hay forma de salir más que
@@ -9475,6 +9674,7 @@ function _msgAbrirNativa(destino, proposito){
     // Las opciones aplicadas en la hoja: sin esto, JS no se enteraba y
     // el siguiente repintado devolvía los chips a sus valores viejos.
     MS.addListener('msgOpciones', d=>{
+      _msgLatir('msgOpciones');
       let v={};
       try{ v=JSON.parse((d&&d.valoresJson)||'{}'); }catch(err){ window._traza && window._traza("index/msgOpciones", err); }
       _msgAplicar(v);
@@ -9498,6 +9698,7 @@ function _msgAbrirNativa(destino, proposito){
     });
 
     MS.addListener('msgCombo', d=>{
+      _msgLatir('msgCombo');
       // Lo capturado en la pantalla se conserva al cambiar de
       // propósito: lo que contestó el cliente sigue siendo lo mismo.
       let v={};
@@ -9514,12 +9715,17 @@ function _msgAbrirNativa(destino, proposito){
     });
 
     MS.addListener('msgGenerar', d=>{
+      // El botón «Generar» de la hoja manda este evento: la hoja está
+      // viva. Se repone ANTES de generar: las salidas tempranas de
+      // _msgGenerar (plantilla, validación) también repintan.
+      _msgLatir('msgGenerar');
       let v={};
       try{ v=JSON.parse((d&&d.valoresJson)||'{}'); }catch(err){ window._traza && window._traza("index/validos", err); }
       _msgGenerar(v);
     });
 
     MS.addListener('msgEnviar', d=>{
+      _msgLatir('msgEnviar');
       const texto=(d&&d.texto)||'';
       if(!texto) return;
       const salida=_MSG_SALIDA[_msgCombo()]||{};
@@ -9547,7 +9753,10 @@ function _msgAbrirNativa(destino, proposito){
       window[salida.guardar]();
     });
 
-    MS.addListener('msgCerrada', ()=>{ _msgAbierta=false; });
+    MS.addListener('msgCerrada', ()=>{
+      _msgAbierta=false;
+      window._traza && window._traza('msg/abierta', 'apagada: llegó msgCerrada');
+    });
 
     // ── FOTO DE UN CAMPO (v391b) — hoy solo 'oferta' la pide ──────────
     // Kotlin ya tomó la foto (CamaraSheet) y ya la convirtió a data URL
@@ -9561,6 +9770,7 @@ function _msgAbrirNativa(destino, proposito){
     // no solo el aviso general: es lo que el gestor está mirando en el
     // momento, así que ahí es donde tiene que verse que algo pasó.
     MS.addListener('msgFoto', async d=>{
+      _msgLatir('msgFoto');
       window._traza && window._traza('index/msgFoto', 'recibido: clave='+((d&&d.clave)||'')+' dataUrl='+(d&&d.dataUrl?d.dataUrl.length+' chars':'vacío'));
       const clave=(d&&d.clave)||'';
       const dataUrl=(d&&d.dataUrl)||'';
@@ -9584,6 +9794,7 @@ function _msgAbrirNativa(destino, proposito){
   }
 
   _msgAbierta=true;
+  _msgFallosPuente=0;
   window.subirTelon && window.subirTelon();
   _siNoAbre(MS.mostrarMensaje(_msgContrato()), 'la pantalla de Mensajes');
   return true;
@@ -9852,8 +10063,12 @@ async function _ajCargarTrazaKotlin(){
 
 /** Las últimas anotaciones de los plugins nativos, tal cual. */
 function _ajTrazaKotlinTexto(){
-  if(_ajTrazaKotlin == null) return 'Traza nativa: leyendo…';
-  return 'Traza nativa (Kotlin)\n' + _ajTrazaKotlin;
+  // La traza de JS (window._TRAZA) se llenaba en decenas de sitios sin
+  // que NADA la imprimiera. Va siempre, aunque la de Kotlin todavía
+  // esté leyéndose.
+  const js = 'Traza JS\n' + (window._trazaLeer ? window._trazaLeer() : '(sin traza de JS)');
+  if(_ajTrazaKotlin == null) return 'Traza nativa: leyendo…\n\n' + js;
+  return 'Traza nativa (Kotlin)\n' + _ajTrazaKotlin + '\n\n' + js;
 }
 
 async function _ajCargarFirebaseDiag(){
@@ -10112,6 +10327,58 @@ function _ajFbCalculoTexto(){
          '\n  ' + c.difs.map(d=>d.campo+': JS '+d.js+' vs nativo '+d.nativo).join('\n  ');
 }
 
+/**
+ * El tercer espejo: Hoy armado por Kotlin sin pasar por JS (v412).
+ *
+ * Es el que decide si Hoy se puede abrir directo desde el menú nativo,
+ * sin el viaje por el WebView que causa las ventanas muertas. Se enseña
+ * con los números a la vista por la misma razón que el de cálculos: un
+ * «✓» sin cifras no dice si se comparó algo.
+ */
+function _ajFbEspejoHoyTexto(){
+  const e = _ajFirebaseDiag && _ajFirebaseDiag.espejoHoy;
+  if(!e) return '\nHoy nativo: sin datos (build anterior a la v412)';
+  if(!e.activo) return '\nHoy nativo: espejo apagado (EspejoHoy.ACTIVO)';
+  const hora = ms => ms ? new Date(ms).toTimeString().slice(0,5) : '—';
+  const total = e.identicas + e.difieren;
+  let t = '\nHoy nativo: ';
+  if(!total){
+    t += e.sinDatos ? 'esperando la cartera nativa (' + e.sinDatos + ' intento' + (e.sinDatos===1?'':'s') + ')'
+                    : 'todavía no se abre Hoy desde esta instalación';
+  } else if(!e.difieren){
+    t += '✓ idéntico a JS en ' + e.identicas + ' de ' + total + ' repintados (último ' + hora(e.ultimaIdenticaMs) + ')';
+  } else {
+    t += '⚠️ difiere en ' + e.difieren + ' de ' + total + ' repintados' +
+         '\n  última (' + hora(e.ultimaDiferenciaMs) + '): ' + e.ultimaDiferencia +
+         '\n  → No abrir Hoy desde Kotlin hasta entender esa diferencia.';
+  }
+  if(e.pasajeras) t += '\n  ' + e.pasajeras + ' diferencia' + (e.pasajeras===1?'':'s') + ' pasajera' + (e.pasajeras===1?'':'s') + ' (se igualaron a los 3 s: el SDK nativo aún no veía el cambio)';
+  if(e.sinComparar) t += '\n  ' + e.sinComparar + ' sin comparar (otro día del calendario o búsqueda activa)';
+  if(e.msArmado >= 0) t += '\n  Kotlin arma Hoy en ' + e.msArmado + ' ms';
+  if(e.errores) t += '\n  ⚠️ ' + e.errores + ' error' + (e.errores===1?'':'es') + ': ' + e.ultimoError;
+  return t + _ajFbHoyDirectoTexto();
+}
+
+/**
+ * Lo que se hizo con el espejo (v413): la barra abre Hoy desde Kotlin,
+ * sin esperar el viaje por JS, SOLO si el espejo ya lo comprobó en esta
+ * sesión. Se enseña la compuerta con su motivo: si Hoy sigue abriéndose
+ * por JS, aquí se ve por qué.
+ */
+function _ajFbHoyDirectoTexto(){
+  const d = _ajFirebaseDiag && _ajFirebaseDiag.hoyDirecto;
+  const e = _ajFirebaseDiag && _ajFirebaseDiag.espejoHoy;
+  if(!d) return '';
+  if(!d.activo) return '\nHoy directo: apagado (HoyDirecto.ABRIR_DIRECTO)';
+  let t = '\nHoy directo: ' + d.directas + ' apertura' + (d.directas===1?'':'s') + ' desde Kotlin · ' +
+          d.porJs + ' por JS';
+  if(d.msArmado >= 0) t += ' · armado ' + d.msArmado + ' ms';
+  const compuerta = e && e.compuerta;
+  t += compuerta ? '\n  Compuerta cerrada: ' + compuerta : '\n  Compuerta abierta: la próxima vez la barra abre Hoy sin esperar a JS';
+  if(d.porJs && d.ultimoMotivo) t += '\n  Última vez por JS: ' + d.ultimoMotivo;
+  return t;
+}
+
 function _ajFirebaseDetalle(){
   const d=_ajFirebaseDiag;
   if(!d) return 'Firebase nativo: cargando…';
@@ -10127,7 +10394,8 @@ function _ajFirebaseDetalle(){
     '\nCaché en disco: ' + (d.persistencia || '—') +
     '\nClientes leídos: ' + (conteoNativo!=null?conteoNativo:'—') + coincide +
     _ajFbComparacionTexto() +
-    _ajFbCalculoTexto();
+    _ajFbCalculoTexto() +
+    _ajFbEspejoHoyTexto();
 }
 
 // Traza del arranque del login — ver _trazaLogin(). Se pinta aquí

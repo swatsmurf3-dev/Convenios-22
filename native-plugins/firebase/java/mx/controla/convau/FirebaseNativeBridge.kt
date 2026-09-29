@@ -183,6 +183,18 @@ object FirebaseNativeBridge {
     // pantalla: solo se leen desde Ajustes → Permisos para decidir si
     // el corte es seguro.
     @Volatile private var resumenCalculo: JSObject? = null
+
+    // ── TERCER ESPEJO: EL CONTRATO DE HOY (v412) ────────────────────
+    //
+    // La cartera nativa en la forma que usa HoyContrato. La lee
+    // EspejoHoy para armar Hoy del lado nativo y compararlo contra lo
+    // que manda JS. Lista inmutable que se REEMPLAZA entera en cada
+    // lectura: el hilo del espejo la lee sin candados y nunca ve una a
+    // medio llenar. null = todavía no hay lectura de ESTE gestor.
+    @Volatile private var clientesHoy: List<HoyContrato.Cliente>? = null
+
+    /** Para EspejoHoy. null si el lado nativo todavía no leyó nada. */
+    fun clientesParaEspejo(): List<HoyContrato.Cliente>? = clientesHoy
     // Huella por cliente. Se guarda para poder señalar CUÁL difiere
     // cuando la huella global no coincide: sin esto, un "no coincide"
     // no se puede investigar sin computadora, que es justo lo que este
@@ -449,6 +461,44 @@ object FirebaseNativeBridge {
         )
     }
 
+    /**
+     * Un nodo de Firebase a HoyContrato.Cliente.
+     *
+     * Los campos de texto van CRUDOS: `c.telefono||''` en JS deja pasar
+     * un número como número, y convertirlo aquí a texto haría que el
+     * espejo acusara una diferencia que la pantalla no tiene.
+     *
+     * La cuota y los montos, como Double y sin truncar: Cartera.Cliente
+     * guarda la cuota como Int (le basta para saldos), pero Hoy la
+     * enseña, y "$304.5" no es "$304".
+     */
+    private fun aClienteHoy(nodo: DataSnapshot, base: Cartera.Cliente): HoyContrato.Cliente {
+        fun numero(v: Any?): Double? = when (v) {
+            is Double -> v
+            is Long -> v.toDouble()
+            is Int -> v.toDouble()
+            is Float -> v.toDouble()
+            is String -> v.trim().toDoubleOrNull()
+            else -> null
+        }
+        val pagos = ArrayList<HoyContrato.Pago>()
+        for (h in nodo.child("historialPagos").children) {
+            // Un pago que no es objeto (un texto suelto de un formato
+            // viejo) no tiene .fecha en JS: nunca cuenta como cobro de hoy.
+            pagos.add(HoyContrato.Pago(h.child("fecha").value as? String, numero(h.child("monto").value)))
+        }
+        return HoyContrato.Cliente(
+            base = base,
+            nombre = nodo.child("nombre").value,
+            numCliente = nodo.child("numCliente").value,
+            domicilio = nodo.child("domicilio").value,
+            telefono = nodo.child("telefono").value,
+            zona = nodo.child("zona").value,
+            cuotaSemanal = numero(nodo.child("cuotaSemanal").value),
+            pagos = pagos,
+        )
+    }
+
     private fun observarClientes(gestorId: String, appLocal: FirebaseApp) {
         if (listenerClientesInstalado == gestorId) return
 
@@ -463,6 +513,9 @@ object FirebaseNativeBridge {
         }
         refClientes = null
         escuchaClientes = null
+        // La cartera del gestor anterior no puede compararse contra la
+        // del nuevo: se suelta hasta que llegue la primera lectura.
+        clientesHoy = null
 
         try {
             val ref = FirebaseDatabase.getInstance(appLocal).getReference("clientes")
@@ -491,6 +544,15 @@ object FirebaseNativeBridge {
                             resumenCalculo = calcularResumen(snapshot)
                         } catch (t: Throwable) {
                             errorAuth = "no se pudo armar el espejo: " + (t.message ?: "?")
+                        }
+                        // Tercer espejo, en su propio try: si falla, los
+                        // dos de arriba siguen valiendo.
+                        try {
+                            val lista = ArrayList<HoyContrato.Cliente>(snapshot.childrenCount.toInt())
+                            for (nodo in snapshot.children) lista.add(aClienteHoy(nodo, aCliente(nodo)))
+                            clientesHoy = lista
+                        } catch (t: Throwable) {
+                            Traza.anota("FirebaseNativeBridge.clientesHoy", t)
                         }
                     }
                     override fun onCancelled(error: DatabaseError) {
@@ -576,6 +638,10 @@ object FirebaseNativeBridge {
         // distinto de "salió cero", y confundirlos haría creer que la
         // cartera está vacía cuando en realidad no ha cargado.
         o.put("calculo", resumenCalculo)
+        // El tercero: el contrato de Hoy armado sin JS. Ver EspejoHoy.
+        try { o.put("espejoHoy", EspejoHoy.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
+        // Y lo que se hizo con él: cuántas veces la barra abrió Hoy sin JS.
+        try { o.put("hoyDirecto", HoyDirecto.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         return o
     }
 

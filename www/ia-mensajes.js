@@ -948,7 +948,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 22-sep-A · v409 · corrige el CI: quita «el gestor asignado» que tumbaba identidad-varia al azar';
+const BUILD_IA = 'build 29-sep-B · v414 · la ficha: fechas en hora de México, fotos en memoria y reloj de apertura · incluye v411 a v413';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

@@ -637,6 +637,18 @@ async function llamarGemini(systemPrompt, contenidos, apiKey, modeloPedido, tipo
   // El servidor solo hace redacción: los escaneos y las extracciones no
   // pasan por aquí. Así que su omisión es el modelo grande, no el Lite.
   const modelo = modeloPedido || MODELOS_REDACCION[0];
+
+  // ─────────────────────────────────────────────────────────────────
+  // EL RELOJ PROPIO (23-sep-2026) — el mismo de gemini-proxy.js
+  // ─────────────────────────────────────────────────────────────────
+  // Netlify corta la función a los 10 s (plan gratuito) y, cuando lo
+  // hace, no corre ningún catch: al teléfono le llega la página de
+  // error de Lambda, no un JSON. Con 8,5 s la función se rinde ELLA
+  // MISMA y devuelve el error con la forma de siempre. El reloj se
+  // apaga DESPUÉS de res.json(): cubre también un cuerpo a medias.
+  const RELOJ_MS = 8500;
+  const ctrl = new AbortController();
+  const reloj = setTimeout(() => ctrl.abort(), RELOJ_MS);
   try {
     // ── LOS SEIS GENERADORES NO USAN LOS MISMOS PARÁMETROS ──────────
     // Aquí había UNA configuración para los seis, y cinco de ellos la
@@ -661,10 +673,29 @@ async function llamarGemini(systemPrompt, contenidos, apiKey, modeloPedido, tipo
           contents: contenidos,
           generationConfig: genCfg,
         }),
+        signal: ctrl.signal,
       }
     );
-    return { json: await res.json(), modelo };
+    const json = await res.json();
+    clearTimeout(reloj);
+    return { json, modelo };
   } catch (e) {
+    clearTimeout(reloj);
+    // El aborto propio se nombra aparte: no es "no se pudo contactar a
+    // Gemini", es "no contestó a tiempo". Y el consejo es el de un
+    // mensaje de texto: aquí no hay imagen que achicar.
+    const abortado = (e && (e.name === 'AbortError' || /abort/i.test(String(e.message || ''))));
+    if (abortado) {
+      return {
+        json: {
+          error: {
+            code: 504,
+            message: 'Gemini tardó más de ' + (RELOJ_MS / 1000) + ' s en contestar y el servidor corta a los 10. Toca Generar otra vez.',
+          },
+        },
+        modelo,
+      };
+    }
     return { json: { error: { message: String(e) } }, modelo };
   }
 }
