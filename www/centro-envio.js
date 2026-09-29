@@ -13,6 +13,7 @@ import { MODELOS_REDACCION, configGeneracionIA, extensionEfectivaIA } from './ia
 import { segundaVueltaIA } from './ia-shared.js';
 import {
   TONOS_IA, ETAPAS_IA, EXTENSIONES_IA, GEMINI_PROXY_URL, ARMAR_PROMPT_URL,
+  pedirFinalIA, finalDelServidorIA, etiquetaRevisionIA,
   construirSystemPromptSmsIA,
   construirBloqueDatosIA, obtenerArgumentosIA, obtenerEjemploFewShotIA,
   obtenerConsecuenciasIA, obtenerSemillaVariabilidadIA, calcularSaldoConvenioIA
@@ -422,6 +423,7 @@ async function _smsGenerarUnoIA(c){
   // teléfono entra solo, mensaje por mensaje, sin abortar el resto.
   let data=null, lastErr=null, viaServidor=false;
   let _srvSys='', _srvUser='';   // los prompts reales, si contesto el servidor
+  let _srvFinal=null;            // v417: el texto ya revisado por el servidor
   try{
     const ctrl=new AbortController();
     const reloj=setTimeout(()=>ctrl.abort(), 12000);
@@ -433,7 +435,8 @@ async function _smsGenerarUnoIA(c){
           tipo:'sms',
           cliente: c,
           opciones:{ etapa:_smsEtapa, tono:_smsTono, extension:_smsExtension,
-                     nombreGestor, firmaTel:firmaTelLinea }
+                     nombreGestor, firmaTel:firmaTelLinea },
+          ...pedirFinalIA()
         })
       });
       js=await resS.json();
@@ -446,6 +449,7 @@ async function _smsGenerarUnoIA(c){
       // no contra el que armo el telefono. Ver la nota en ia-mensajes.js.
       if(typeof js.systemPrompt==='string' && js.systemPrompt) _srvSys=js.systemPrompt;
       if(typeof js.userPrompt==='string' && js.userPrompt) _srvUser=js.userPrompt;
+      _srvFinal = await finalDelServidorIA(js);
     }
     else if(js && js.gemini && js.gemini.error) lastErr=js.gemini.error;
     else if(js && js.error) lastErr=js.error;
@@ -489,6 +493,14 @@ async function _smsGenerarUnoIA(c){
   if(!texto) throw new Error('Respuesta vacía.');
   // En lote no hay alert por mensaje: se marca el texto para que el corte sea imposible de pasar por alto.
   if(data.candidates?.[0]?.finishReason==='MAX_TOKENS') texto='⚠️ [CORTADO — revisar antes de enviar] '+texto;
+  // v417: el servidor ya revisó con estas mismas opciones y ya puso las
+  // marcas de la tanda (⚠️ del corte y ⛔ de lo que no pasó), igual que
+  // abajo. Se devuelve tal cual: marcarlo otra vez lo duplicaría. Si no
+  // llegó completo, la revisión de siempre, aquí.
+  if(_srvFinal){
+    console.log('[ConvAU IA/sms] servidor'+etiquetaRevisionIA(true)+(_srvFinal.seRepitio?(_srvFinal.mejoro?' · corregido':' · 2ª sin éxito'):'')+' · '+c.numCliente);
+    return _srvFinal.texto;
+  }
   // Guardrail (ia-guardrail.js). En lote no hay línea de debug por cliente, así
   // que el aviso se antepone al propio texto para que sea imposible no verlo.
   // El guardrail ya no solo avisa: si hay fallo crítico se pide el
@@ -506,7 +518,7 @@ async function _smsGenerarUnoIA(c){
   if(!gr.ok) texto='⛔ [REVISAR — '+gr.criticos.map(c=>c.id).join(', ')+'] '+texto;
   // En tanda no hay pantalla donde poner el origen; queda en la consola,
   // que es donde se revisa si un lote salió raro.
-  console.log('[ConvAU IA/sms] '+(viaServidor?'servidor':'teléfono')+(_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª sin éxito'):'')+' · '+c.numCliente);
+  console.log('[ConvAU IA/sms] '+(viaServidor?'servidor':'teléfono')+etiquetaRevisionIA(false)+(_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª sin éxito'):'')+' · '+c.numCliente);
   return texto;
 }
 

@@ -16,7 +16,8 @@ import {
   calcularSaldoConvenioIA, variedadRegistrarIA, estiloAleatorioIA, bloqueVariedadIA,
   leerNumeroManualIA, guardarPrevMsgIA, agregarTurnoHistorialIA, obtenerBloqueHistorialIA,
   claveHistorialIA,
-  obtenerBloqueNoRepetirIA, renderHistorialNegInfo, _v2Dig, _v2Lbl, fetchConTope } from './ia-mensajes.js';
+  obtenerBloqueNoRepetirIA, renderHistorialNegInfo, _v2Dig, _v2Lbl, fetchConTope,
+  pedirFinalIA, finalDelServidorIA, revisionDelServidorIA, etiquetaRevisionIA } from './ia-mensajes.js';
 
 // ── Estado y opciones del Panel v2 (negociación) ──
 // La inicialización se DIFIERE al final de la carga (ver ia-shared.js): llamar aquí, a media
@@ -266,6 +267,7 @@ ${CONTRAEJEMPLO_NEG_IA}
     // servidor daría otro mensaje, no el mismo por otra ruta.
     let data=null, lastErr=null, viaServidor=false;
     let _srvSys='', _srvUser='';   // los prompts reales, si contesto el servidor
+    let _srvFinal=null;            // v417: el texto ya revisado por el servidor
     if(_iaPanelV2){
       try{
         const ctrl=new AbortController();
@@ -282,7 +284,11 @@ ${CONTRAEJEMPLO_NEG_IA}
               incluirMonto:incluirMontoEfectivoNeg, montoManual:saldoNum,
               perfil:perfilPagoNeg
             },
-            memoria: { noRepetir:bloqueNoRepetirNeg, variedad:bloqueVariedadN }
+            memoria: { noRepetir:bloqueNoRepetirNeg, variedad:bloqueVariedadN },
+            // El monto manual de la ficha: esta pantalla lo autoriza como
+            // cifra (ver cifrasEsperadas abajo) y hasta la v416 no viajaba,
+            // así que el servidor no podría revisar igual que aquí.
+            ...pedirFinalIA({ montoManualFicha: montoManualNeg })
           })
         }, 30000);
         clearTimeout(reloj);
@@ -293,6 +299,7 @@ ${CONTRAEJEMPLO_NEG_IA}
           // no contra el que armo el telefono. Ver la nota en ia-mensajes.js.
           if(typeof js.systemPrompt==='string' && js.systemPrompt) _srvSys=js.systemPrompt;
           if(typeof js.userPrompt==='string' && js.userPrompt) _srvUser=js.userPrompt;
+          _srvFinal = await finalDelServidorIA(js);
         }
         else if(js && js.gemini && js.gemini.error) lastErr=js.gemini.error;
         else if(js && js.error) lastErr=js.error;
@@ -342,12 +349,13 @@ ${CONTRAEJEMPLO_NEG_IA}
     // hay texto. Y un bloqueo del filtro, que antes llegaba como
     // "Respuesta vacia, intenta de nuevo", ahora se llama por su nombre.
     const _r=leerRespuestaIA(data);
-    let texto=_r.texto;
+    // Con el texto del servidor, la memoria recibe la PRIMERA vuelta, como aquí.
+    let texto=_srvFinal ? _srvFinal.textoPrimero : _r.texto;
     if(!texto) throw new Error(_r.motivo);
 
     // Si el modelo se queda sin presupuesto, el texto llega cortado a media
     // frase. Sin este aviso el corte pasa desapercibido y se envía así al cliente.
-    if(_r.cortado){
+    if(_srvFinal ? _srvFinal.cortado : _r.cortado){
       window._iaAvisar('⚠️ El mensaje se cortó por límite de tokens. Revísalo y complétalo antes de enviar, o genera de nuevo con una extensión más corta.');
     }
 
@@ -358,7 +366,8 @@ ${CONTRAEJEMPLO_NEG_IA}
     // mensaje UNA vez más, diciéndole al modelo qué rompió. Si la
     // segunda tampoco pasa, se entrega igual y marcada — el gestor
     // está en la calle y sin mensaje es peor que con observación.
-    const _rev = await revisarYCorregirIA(texto, {contexto:'negociacion', permitirCifras:incluirMontoEfectivoNeg,
+    // v417: la revisión del servidor, si llegó completa; si no, la de aquí.
+    const _rev = _srvFinal ? revisionDelServidorIA(_srvFinal) : await revisarYCorregirIA(texto, {contexto:'negociacion', permitirCifras:incluirMontoEfectivoNeg,
                                        // Los pagos del bloque de avance: el prompt le ORDENA
                                        // escribir "ya cubrió al menos N de los M". Con planes de
                                        // tres dígitos el guardrail los marcaba como inventados y
@@ -371,7 +380,7 @@ ${CONTRAEJEMPLO_NEG_IA}
     texto = _rev.texto;
     const gr = _rev.gr;
     const dbgNeg=document.getElementById('ia-neg-debug-linea');
-    if(dbgNeg) dbgNeg.textContent = `${gr.resumen} · ${BUILD_IA} · ${viaServidor?'servidor':'teléfono'}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª sin éxito'):''} · ${_iaPanelV2?('panel v2 · '+(ramaResuelta?('caso '+ramaResuelta+' resuelto'):'triaje modelo')+' · '+V2N.margen+' · '):''}checkbox saldo: ${_iaNegIncluirMonto?'✓':'✗'} · manual leído: ${montoManualNeg>0?'$'+montoManualNeg:'—'} · enviado al modelo: ${incluirMontoEfectivoNeg?'saldo $'+saldoNum:'SIN saldo'}`;
+    if(dbgNeg) dbgNeg.textContent = `${gr.resumen} · ${BUILD_IA} · ${viaServidor?'servidor':'teléfono'}${etiquetaRevisionIA(!!_srvFinal)}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª sin éxito'):''} · ${_iaPanelV2?('panel v2 · '+(ramaResuelta?('caso '+ramaResuelta+' resuelto'):'triaje modelo')+' · '+V2N.margen+' · '):''}checkbox saldo: ${_iaNegIncluirMonto?'✓':'✗'} · manual leído: ${montoManualNeg>0?'$'+montoManualNeg:'—'} · enviado al modelo: ${incluirMontoEfectivoNeg?'saldo $'+saldoNum:'SIN saldo'}`;
     document.getElementById('ia-neg-preview').value=texto;
     document.getElementById('ia-neg-resultado').style.display='block';
     document.getElementById('ia-neg-guardar-msg').textContent='';

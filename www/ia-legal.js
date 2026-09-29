@@ -8,7 +8,8 @@
 // ES module.
 // ═══════════════════════════════════════════════════════════════
 
-import { TONOS_IA, EXTENSIONES_IA, GEMINI_PROXY_URL, ARMAR_PROMPT_URL, fetchConTope } from './ia-mensajes.js';
+import { TONOS_IA, EXTENSIONES_IA, GEMINI_PROXY_URL, ARMAR_PROMPT_URL, fetchConTope,
+         pedirFinalIA, finalDelServidorIA, revisionDelServidorIA, etiquetaRevisionIA } from './ia-mensajes.js';
 import { MODELOS_REDACCION, configGeneracionIA, leerRespuestaIA, pedirConEsperaIA } from './ia-nucleo.js';
 import { validarSalidaIA, revisarYCorregirIA } from './ia-guardrail.js';
 import { segundaVueltaIA } from './ia-shared.js';
@@ -73,6 +74,7 @@ window.generarRespuestaLegal = async function(){
     // tienen que instalar. Si el servidor no contesta, el prompt de
     // aquí arriba —el mismo, del mismo archivo— sigue funcionando.
     let data=null, lastErr=null, viaServidor=false;
+    let _srvFinal=null;            // v417: el texto ya revisado por el servidor
     try{
       const ctrl=new AbortController();
       const reloj=setTimeout(()=>ctrl.abort(), 12000);
@@ -81,12 +83,16 @@ window.generarRespuestaLegal = async function(){
         body: JSON.stringify({
           tipo:'legal',
           cliente:{},
-          opciones:{ mensajeCliente, tonoInstr:tonoObj.instr, extensionInstr, firmaTelLinea }
+          opciones:{ mensajeCliente, tonoInstr:tonoObj.instr, extensionInstr, firmaTelLinea },
+          ...pedirFinalIA()
         })
       }, 30000);
       clearTimeout(reloj);
       const js=await resS.json();
-      if(js && js.gemini && !js.gemini.error){ data=js.gemini; viaServidor=true; }
+      if(js && js.gemini && !js.gemini.error){
+        data=js.gemini; viaServidor=true;
+        _srvFinal = await finalDelServidorIA(js);
+      }
       else if(js && js.gemini && js.gemini.error) lastErr=js.gemini.error;
       else if(js && js.error) lastErr=js.error;
     }catch(e){
@@ -130,9 +136,9 @@ window.generarRespuestaLegal = async function(){
     // hay texto. Y un bloqueo del filtro, que antes llegaba como
     // "Respuesta vacia, intenta de nuevo", ahora se llama por su nombre.
     const _r=leerRespuestaIA(data);
-    let texto=_r.texto;
+    let texto=_srvFinal ? _srvFinal.textoPrimero : _r.texto;
     if(!texto) throw new Error(_r.motivo);
-    if(_r.cortado){
+    if(_srvFinal ? _srvFinal.cortado : _r.cortado){
       window._iaAvisar('⚠️ La respuesta se cortó por límite de tokens. Revísala y complétala antes de usarla, o genera de nuevo.');
     }
 
@@ -142,7 +148,8 @@ window.generarRespuestaLegal = async function(){
     // mensaje UNA vez más, diciéndole al modelo qué rompió. Si la
     // segunda tampoco pasa, se entrega igual y marcada — el gestor
     // está en la calle y sin mensaje es peor que con observación.
-    const _rev = await revisarYCorregirIA(texto, {contexto:'legal', permitirCifras:true}, (bloqueCorreccion) =>
+    // v417: la revisión del servidor, si llegó completa; si no, la de aquí.
+    const _rev = _srvFinal ? revisionDelServidorIA(_srvFinal) : await revisarYCorregirIA(texto, {contexto:'legal', permitirCifras:true}, (bloqueCorreccion) =>
       segundaVueltaIA({proxyUrl:GEMINI_PROXY_URL, systemPrompt:'', contents:[{parts:[{text:prompt+bloqueCorreccion}]}],
                        genCfg:configGeneracionIA('legal', MODELOS_REDACCION[0]),
                        bloqueCorreccion}));
@@ -154,7 +161,7 @@ window.generarRespuestaLegal = async function(){
     // El origen se anota aquí porque este panel no tiene línea de
     // diagnóstico propia: es el único dato que confirma si la respuesta
     // vino del servidor o del respaldo del teléfono.
-    if(copiarMsg){ copiarMsg.style.color=gr.ok?'var(--muted)':'var(--red)'; copiarMsg.textContent=(gr.ok?'':gr.resumen+' · ')+(viaServidor?'servidor':'teléfono')+(_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª sin éxito'):''); }
+    if(copiarMsg){ copiarMsg.style.color=gr.ok?'var(--muted)':'var(--red)'; copiarMsg.textContent=(gr.ok?'':gr.resumen+' · ')+(viaServidor?'servidor':'teléfono')+etiquetaRevisionIA(!!_srvFinal)+(_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª sin éxito'):''); }
   }catch(e){
     console.error(e);
     window._iaAvisar('❌ No se pudo generar la respuesta: '+e.message);

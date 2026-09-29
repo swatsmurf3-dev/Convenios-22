@@ -2174,6 +2174,24 @@ jobs:
         run: |
           node herramientas/espejo-tono-cortes.mjs
 
+      # Paso propio (v417): el modo final de armar-prompt. El servidor
+      # revisa el mensaje con el MISMO ia-guardrail.js y las mismas
+      # opciones que cada pantalla del telefono, y desde la v417 el
+      # telefono usa ese texto. Si las dos revisiones se separan, el
+      # mensaje sale distinto segun conteste Netlify o no, sin que nada lo
+      # delate en pantalla. Comprueba, con Gemini simulado:
+      #   B · con final, el mismo texto y el mismo diagnostico que el
+      #       guardrail real con las opciones del telefono (seis pantallas)
+      #   C · el tope de 10 s: la segunda vuelta que no cabe se pide en
+      #       otra peticion (espera de verdad unos 13 s)
+      #   D · anclas al codigo del telefono, con prueba negativa
+      # A (byte por byte contra la version anterior al modo final) necesita
+      # la historia de git y este checkout no la trae: se omite a proposito
+      # y la salida lo dice. Se corre en local.
+      - name: Validar el modo final del servidor (armar-final)
+        run: |
+          node herramientas/armar-final.mjs . --sin-historia
+
       - name: Compilar
         run: |
           chmod +x android/gradlew

@@ -61,6 +61,14 @@
  *
  *     node herramientas/armar-final.mjs .
  *     node herramientas/armar-final.mjs . --contra <commit>   (A contra ese commit)
+ *     node herramientas/armar-final.mjs . --sin-historia      (sin A; así corre en el CI)
+ *
+ * A ES LA PRUEBA DE LA MIGRACIÓN, NO UNA INVARIANTE. Compara contra la
+ * versión anterior al modo final, y necesita la historia de git: el CI
+ * clona sin historia, así que allí corre con --sin-historia y lo DICE en
+ * la salida. Y el día que un armador cambie a propósito, A dejará de dar
+ * idéntico contra esa versión vieja: se corre con --contra <commit de
+ * antes del cambio>. B, C y D sí son invariantes y corren siempre.
  */
 import { spawn, execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
@@ -561,6 +569,9 @@ function correrHijo(urlHandler) {
   return new Promise(resuelve => {
     const p = spawn(process.execPath, [ESTE, '--hijo', urlHandler], { cwd: RAIZ, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '';
+    // Texto decodificado por el flujo, no trozo por trozo: una «é» partida
+    // entre dos trozos salía como «��» y la comparación fallaba en falso.
+    p.stdout.setEncoding('utf8'); p.stderr.setEncoding('utf8');
     p.stdout.on('data', d => { out += d; });
     p.stderr.on('data', d => { err += d; });
     p.on('close', code => resuelve({ code, out, err }));
@@ -568,7 +579,9 @@ function correrHijo(urlHandler) {
 }
 let tmpDir = null;
 let promesaA;
-try {
+if (process.argv.includes('--sin-historia')) {
+  promesaA = Promise.resolve({ omitida: true });
+} else try {
   const { ref, src } = fuenteAnterior();
   tmpDir = mkdtempSync(join(tmpdir(), 'armar-final-'));
   // La copia vive fuera del repo: sus imports relativos se vuelven
@@ -1041,7 +1054,10 @@ function revisarAnclas(fuentes) {
 // ═════════════════════════════════════════════════════════════════════
 const A = await promesaA;
 let refA = '';
-if (A.error) {
+const notasA = [];
+if (A.omitida) {
+  notasA.push('  · OMITIDA a pedido (--sin-historia): sin la historia de git no hay versión anterior contra la que comparar. Córrela en local sin la opción.');
+} else if (A.error) {
   comprueba('A', 'se pudo sacar de git la versión anterior de armar-prompt.mjs', false, A.error);
 } else {
   refA = A.ref === 'HEAD' ? 'HEAD' : A.ref.slice(0, 7);
@@ -1082,6 +1098,7 @@ const TITULOS = {
 };
 for (const sec of ['A', 'B', 'C', 'D']) {
   console.log('  ── ' + TITULOS[sec] + ' ──');
+  if (sec === 'A') for (const nota of notasA) console.log(nota);
   const propios = [...hechos, ...fallos].filter(x => x.sec === sec);
   // Los aciertos de B son muchos: se resumen; los fallos van enteros.
   if (sec === 'B') {
