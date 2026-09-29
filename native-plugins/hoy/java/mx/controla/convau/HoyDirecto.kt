@@ -284,6 +284,9 @@ object HoyDirecto {
     private fun dejarAJs(motivo: String): Boolean {
         porJs++
         ultimoMotivo = motivo
+        // v420: sin WebView no hay JS que la abra; la barra lo dice y
+        // manda aquí a buscar el motivo.
+        if (ArranqueNativo.sinJs()) Traza.anota("hoy.directo", "no abrió sin WebView: " + motivo)
         return false
     }
 

@@ -178,7 +178,23 @@ function comprobar(kt, www, yml) {
     /crash && p\.getBoolean\(K_ULTIMO_SIN_JS, false\)/.test(arr) && /lastUpdateTime/.test(arr) && /respaldo -> "respaldo automático: "/.test(arr));
   ok('Ajustes → Permisos dice si la app arrancó sin WebView y, si no, por qué',
     /ArranqueNativo\.lineaDiagnostico\(\)/.test(de('DiagnosticoNativo.kt')));
-  ok('sin la pieza de sesión el WebView no se apaga',/sesion == null -> "falta la pieza de sesión nativa/.test(arr));
+  // v420: en la v419 cada toque de la barra avisaba a JS sin WebView y
+  // enseñaba «No se pudo cambiar de pantalla… Ciérrala y vuelve a abrirla»
+  // aunque la pantalla sí abría. El aviso de un evento con dueño nativo no
+  // puede salir sin WebView, y el texto genérico no puede culpar a la app
+  // cuando la causa es el WebView apagado.
+  {
+    const nav = de('ShellNav.kt');
+    ok('la barra no avisa a JS sin WebView: el atajo abre la pantalla y, si no abre, lo dice (sin cerrar la que sale)',
+      /if \(!sinJs\) ShellPlugin\.emitirNavegar\(destino\)/.test(nav) && !/^\s*ShellPlugin\.emitirNavegar\(destino\)/m.test(nav) &&
+      /if \(sinJs && !abrio\) \{[\s\S]{0,200}olvidarCierre\(\)[\s\S]{0,300}Traza\.avisa\("navegar"[\s\S]{0,400}return@setOnItemSelectedListener false/.test(nav));
+    const tz = de('Traza.kt');
+    const iSin = tz.search(/estado == SIN_OYENTE && ArranqueNativo\.sinJs\(\) -> SIN_WEBVIEW_TEXTO/);
+    const iGen = tz.indexOf('"La app no estaba lista para esa acción. Ciérrala y vuelve a abrirla."');
+    ok('sin WebView, Traza.explicar dice la causa (el WebView apagado) en vez de «Ciérrala y vuelve a abrirla»',
+      iSin >= 0 && iGen > iSin);
+  }
+  ok('sin la pieza de sesión el WebView no se apaga', /sesion == null -> "falta la pieza de sesión nativa/.test(arr));
   ok('el primer arranque (datos del teléfono o memoria sin copiar) y un gestor sin sesión nativa guardada van con WebView: nadie pierde su firma ni escribe la contraseña en la calle',
     /!PrefsNativas\.migrado\(ctx\) -> /.test(arr) && /!MemoriaIA\.migrado\(ctx\) -> /.test(arr) && /sinSesionNativa\(ctx\) -> /.test(arr) &&
     /FirebaseNativeBridge\.tieneSesion\(ctx, g\)/.test(arr));
@@ -250,6 +266,8 @@ const negativas = [
   ['Hoy pidiendo datos a JS sin repintar él', () => comprobar(quitar(KT, 'HoySheet.kt', /if \(ArranqueNativo\.sinJs\(\)\)/, 'if (false)'), WWW, YML)],
   ['Traza.emitir intentando avisar a JS', () => comprobar(quitar(KT, 'Traza.kt', /if \(ArranqueNativo\.sinJs\(\)\) \{/, 'if (false) {'), WWW, YML)],
   ['el workflow sin el enganche de MainActivity', () => comprobar(KT, WWW, YML.replace(/ArranqueNativo\.INSTANCE\.alCrearMain\(this\)/, ''))],
+  ['la barra avisando a JS sin WebView (v419)', () => comprobar(quitar(KT, 'ShellNav.kt', /if \(!sinJs\) ShellPlugin\.emitirNavegar/, 'ShellPlugin.emitirNavegar'), WWW, YML)],
+  ['Traza.explicar sin su línea de sinJs', () => comprobar(quitar(KT, 'Traza.kt', /estado == SIN_OYENTE && ArranqueNativo\.sinJs\(\) -> SIN_WEBVIEW_TEXTO\n/), WWW, YML)],
   ['el login sin llenar la sesión del arranque', () => comprobar(quitar(KT, 'LoginSheetPlugin.kt', /ArranqueNativo\.sesion = /, 'val x = '), WWW, YML)],
 ];
 const negOk = [], negMal = [];
