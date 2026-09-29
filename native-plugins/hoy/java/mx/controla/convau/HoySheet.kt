@@ -194,9 +194,11 @@ class HoySheet : AppCompatActivity() {
         // alta un cliente. Avisa que se tocó el botón y JS abre el
         // formulario de siempre — el mismo camino que usaba la pestaña
         // que este botón reemplazó.
+        // v419: el formulario lo abre Kotlin (FormularioNativo); si no puede
+        // (interruptor o compuerta), el aviso a JS de siempre.
         findViewById<com.google.android.material.floatingactionbutton.FloatingActionButton>(
             R.id.hyFabNuevo
-        ).setOnClickListener { emitirSimple("nuevoCliente") }
+        ).setOnClickListener { if (!FormularioNativo.abrirNuevo(this)) emitirSimple("nuevoCliente") }
 
         ShellNav.instalar(this, ShellNav.TAB_HOY, true)
 

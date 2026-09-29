@@ -817,6 +817,13 @@ class NativeSheetPlugin : Plugin() {
     }
     // ═══ fin del bloque v418 ═══
 
+    /**
+     * v419: el WebView del puente, para la hoja de Nuevo cliente que abre
+     * Kotlin (FormularioNativo): el escaneo todavía lee la foto con el
+     * análisis de JS. bridge es protegido; esto lo deja usable desde fuera.
+     */
+    fun webViewDelPuente(): android.webkit.WebView? = bridge?.webView
+
     /** hasListeners() es protegido: esto lo deja usable desde Traza. */
     fun tieneOyentes(evento: String): Boolean = hasListeners(evento)
 

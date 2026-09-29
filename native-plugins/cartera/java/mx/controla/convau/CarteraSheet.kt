@@ -193,14 +193,15 @@ class CarteraSheet : AppCompatActivity() {
         findViewById<com.google.android.material.floatingactionbutton.FloatingActionButton>(
             R.id.crFabNuevo
         ).setOnClickListener {
-            CarteraSheetPlugin.notificar("nuevoCliente", JSObject())
+            // v419: el formulario lo abre Kotlin (FormularioNativo); si no puede, el aviso a JS de siempre.
+            if (!FormularioNativo.abrirNuevo(this)) CarteraSheetPlugin.notificar("nuevoCliente", JSObject())
         }
 
         // Acciones del desbordamiento.
         findViewById<MaterialToolbar>(R.id.crToolbar)
             .setOnMenuItemClickListener { item ->
                 if (item.itemId == R.id.crAccNuevo) {
-                    CarteraSheetPlugin.notificar("nuevoCliente", JSObject())
+                    if (!FormularioNativo.abrirNuevo(this)) CarteraSheetPlugin.notificar("nuevoCliente", JSObject())
                     return@setOnMenuItemClickListener true
                 }
                 // El resumen no sale de JS: son las vistas que ya están
