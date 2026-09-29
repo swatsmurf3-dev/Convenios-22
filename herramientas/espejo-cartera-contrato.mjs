@@ -135,7 +135,9 @@ const REAL_DATE = Date;
 // ════════════════════════════════════════════════════════════════════
 // MUT: las descomposturas a propósito de la prueba negativa. En la
 // corrida normal están todas en false y la transcripción es la del .kt.
-const MUT = { estadoCartera: false, sinOrdenClaves: false, hypotJava: false, sinQuitarMini: false, fechaUtc: false, zonasSinIndices: false };
+const MUT = { estadoCartera: false, sinOrdenClaves: false, hypotJava: false, sinQuitarMini: false, fechaUtc: false, zonasSinIndices: false,
+  // v418 · los filtros
+  busquedaTolerante: false, tipoPorEstado: false, catalogoFiltrado: false };
 
 // ── HoyContrato.kt (lo que se reutiliza) ────────────────────────────
 const k_verdadero = v => v != null && v !== false && v !== 0 && v !== '' && !(typeof v === 'number' && isNaN(v));
@@ -516,10 +518,36 @@ function k_grupoZona(zona, clientes, pos, estado) {
     clientes: ord.map(c => k_clienteAJson(c, c.eco, estado(c))),
   };
 }
-function k_armar(crudos, ahora) {
+// ── CarteraContrato.kt · v418: los filtros de JS ────────────────────
+const K_FILTROS_VACIOS = { estado: '', tipo: '', zona: '', busqueda: '' };
+const k_filtrosVacios = f => !f.estado && !f.tipo && !f.zona && !f.busqueda;
+const k_mismosFiltros = (a, b) => a != null && b != null && a.estado === b.estado && a.tipo === b.tipo && a.zona === b.zona && a.busqueda === b.busqueda;
+/** conCambio: el oyente de 'cambioFiltro' (cada llave que llega COMO TEXTO reemplaza la suya). */
+function k_conCambio(f, estado, tipo, zona, busqueda) {
+  return { estado: typeof estado === 'string' ? estado : f.estado, tipo: typeof tipo === 'string' ? tipo : f.tipo,
+    zona: typeof zona === 'string' ? zona : f.zona, busqueda: typeof busqueda === 'string' ? busqueda : f.busqueda };
+}
+class K_JsLanza extends Error { constructor(m) { super(m); this.jsLanza = true; } }
+function k_minusculasEstrictas(v, campo) {
+  if (typeof v === 'string') return v.toLowerCase();
+  if (MUT.busquedaTolerante) return (v == null ? '' : k_texto(v)).toLowerCase();
+  throw new K_JsLanza('TypeError: c.' + campo + '.toLowerCase');
+}
+/** _listaFiltradaCartera, sobre la lista ya en el orden de getList(). */
+function k_filtrar(lista, f, estado) {
+  const q = f.busqueda.toLowerCase();
+  const tipoIgual = (t, c) => MUT.tipoPorEstado ? estado(c) === f.tipo : k_igualEstrictoJs(t, f.tipo);
+  return lista.filter(c =>
+    (!q || k_minusculasEstrictas(k_campo(c.v, 'nombre'), 'nombre').includes(q) || k_minusculasEstrictas(k_campo(c.v, 'numCliente'), 'numCliente').includes(q)) &&
+    (!f.zona || k_igualEstrictoJs(k_campo(c.v, 'zona'), f.zona)) &&
+    (!f.estado || estado(c) === f.estado) &&
+    (!f.tipo || tipoIgual(k_campo(c.v, 'tipo'), c)));
+}
+function k_armar(crudos, ahora, filtros = K_FILTROS_VACIOS) {
   const lista = k_enOrdenDeJs(crudos).map(p => new K_Cli(p[0], p[1]));
   const estados = new Map();
   const estado = c => { if (!estados.has(c.clave)) estados.set(c.clave, k_estadoJs(c.v, ahora)); return estados.get(c.clave); };
+  const filtrada = k_filtrosVacios(filtros) ? lista : k_filtrar(lista, filtros, estado);
   let porCobrar = 0;
   for (const c of lista) porCobrar += Math.max(0, k_numeroJs(k_campo(c.v, 'numeroPagos')) - k_numeroJs(k_oJs(k_campo(c.v, 'pagosRealizados'), 0))) * k_numeroJs(k_campo(c.v, 'cuotaSemanal'));
   const kpis = {
@@ -527,14 +555,14 @@ function k_armar(crudos, ahora) {
     activos: lista.filter(c => estado(c) === 'activo').length, liquidados: lista.filter(c => estado(c) === 'liquidado').length,
     rutas: lista.filter(c => estado(c) === 'ruta').length,
   };
-  const catalogo = k_porZona(lista);
-  const grupos = k_porZona(lista);
+  const catalogo = k_porZona(MUT.catalogoFiltrado ? filtrada : lista);
+  const grupos = k_porZona(filtrada);
   const nombres = new Set();
   for (const z of k_ordenDeObjetoJs(catalogo.keys())) nombres.add(z);
   for (const z of k_ordenDeObjetoJs(grupos.keys())) nombres.add(z);
   const pos = k_mapaPosiciones([...nombres]);
   const gruposZona = [...nombres].map(z => k_grupoZona(z, grupos.get(z) || [], pos.get(z), estado));
-  return { kpis, gruposUrgencia: k_gruposUrgencia(lista, estado), gruposZona, zonasDisponibles: k_ordenDeObjetoJs(catalogo.keys()) };
+  return { kpis, gruposUrgencia: k_gruposUrgencia(filtrada, estado), gruposZona, zonasDisponibles: k_ordenDeObjetoJs(catalogo.keys()) };
 }
 function k_sinMiniaturas(arbol) {
   if (MUT.sinQuitarMini) return arbol;
@@ -618,15 +646,28 @@ function k_motivoCompuertaCerrada(activo, identicas, difieren, errores, ultimoCo
 }
 
 // ── EspejoCartera.kt: lo que hace el teléfono con lo que llegó ──────
-function k_espejoRecibe(payload, crudos, ahora) {
+/** CarteraNavegacion.leer: los filtros del estadoJson de JS (null si falta alguno como texto), su n y su sesión. */
+function k_leerFiltros(ej) {
+  if (!ej) return { filtros: null, n: null, sesion: null };
+  const o = JSON.parse(ej);
+  const ok = ['estado', 'tipo', 'zona', 'busqueda'].every(k => typeof o[k] === 'string');
+  return { filtros: ok ? { estado: o.estado, tipo: o.tipo, zona: o.zona, busqueda: o.busqueda } : null,
+    n: typeof o.n === 'number' ? o.n : null, sesion: typeof o.s === 'string' ? o.s : null };
+}
+/** `v417`: el interruptor CarteraNavegacion.FILTROS_DIRECTOS apagado (no se lee estadoJson). */
+function k_espejoRecibe(payload, crudos, ahora, v417 = false) {
   const arbol = {
     kpis: JSON.parse(payload.kpisJson), gruposUrgencia: JSON.parse(payload.gruposUrgenciaJson ?? '[]'),
     gruposZona: JSON.parse(payload.gruposZonaJson ?? '[]'), zonasDisponibles: JSON.parse(payload.zonasDisponiblesJson ?? '[]'),
   };
   const js = k_sinMiniaturas(arbol);
-  if (k_dejaClientesFuera(js)) return { sinComparar: true, js };
-  const nat = k_armar(crudos, ahora);
-  return { sinComparar: false, js, nat, dif: k_primeraDiferencia(js, nat) };
+  const completa = !k_dejaClientesFuera(js);
+  const filtros = v417 ? null : k_leerFiltros(payload.estadoJson).filtros;
+  if (!(filtros != null || completa)) return { sinComparar: true, js };
+  let nat;
+  try { nat = k_armar(crudos, ahora, filtros || K_FILTROS_VACIOS); }
+  catch (e) { if (!e.jsLanza) throw e; nat = { kpis: 'Kotlin lanzaría: ' + e.message }; }
+  return { sinComparar: false, js, nat, dif: k_primeraDiferencia(js, nat), filtros };
 }
 
 // La descompostura «estado de Cartera.kt»: campos a Int (truncados, lo
@@ -693,6 +734,7 @@ const CODIGO = [
   recortar('function _listaFiltradaCartera()'), recortar('function _cli2PorZonaFiltrada(listaFiltrada)'),
   recortar('window._actualizarCarteraNativa = function()'), recortar('function _siNoAbre(promesa, queEs)'),
   recortar('function _abrirCarteraNativaSiCorresponde(modoInicial)'),
+  linea(/const _SESION_JS = [^\n]*;/), linea(/let _carteraNativoN = null;/), recortar('function _carteraEstadoJson()'),
 ].join('\n');
 
 let ahoraActual = 0;
@@ -702,12 +744,13 @@ class FakeDate extends REAL_DATE {
 }
 let ultimoPayload = null;
 let fotosActuales = new Map();
+const oyentesCartera = new Map();   // los oyentes REALES que registra _abrirCarteraNativaSiCorresponde
 const sandbox = {
   Date: FakeDate, console,
   Capacitor: { Plugins: { CarteraSheetPlugin: {
     mostrarCartera: p => { ultimoPayload = { metodo: 'mostrarCartera', ...p }; return Promise.resolve(); },
     actualizarCartera: p => { ultimoPayload = { metodo: 'actualizarCartera', ...p }; return Promise.resolve(); },
-    addListener: () => {},
+    addListener: (ev, fn) => { oyentesCartera.set(ev, fn); },
   } } },
   fotoMini: k => fotosActuales.get(k) || null,
   _cerrarModalesHtmlColgados: () => 0, subirTelon: () => {}, bajarTelon: () => {}, _traza: () => {},
@@ -718,6 +761,7 @@ vm.runInContext(`var DB = {};
 ${CODIGO}
 globalThis.__poner = db => { DB = db; };
 globalThis.__filtros = (e, t, z, q) => { _carteraFiltroEstado = e; _carteraFiltroTipo = t; _carteraFiltroZona = z; dashBusqueda = q; };
+globalThis.__n = v => { _carteraNativoN = v; };
 globalThis.__abrir = _abrirCarteraNativaSiCorresponde;
 globalThis.__cuantos = () => [_listaFiltradaCartera().length, getList().length];
 globalThis.__hash = _mapaHash; globalThis.__punto = _mapaPuntoDe; globalThis.__separar = _mapaSepararPuntos;
@@ -732,6 +776,7 @@ globalThis.__hash = _mapaHash; globalThis.__punto = _mapaPuntoDe; globalThis.__s
 function payloadDeJs(db, ahora, fotos, filtros, como) {
   ctx.__poner(db);
   ctx.__filtros(...(filtros || ['', '', '', '']));
+  ctx.__n(null);
   ahoraActual = ahora;
   fotosActuales = fotos || new Map();
   ultimoPayload = null;
@@ -945,10 +990,11 @@ function casoFiltros() {
   const ahora = new REAL_DATE(2026, 8, 28, 12, 0, 0).getTime();
   const jue = s => isoUtc(REAL_DATE.UTC(2026, 8, 24) - s * MS_SEMANA);
   const hijos = [
-    ['-F1', { tipo: 'convenio', nombre: 'Vencido', zona: 'Centro', numeroPagos: 30, pagosRealizados: 10, cuotaSemanal: 304, fechaInicio: jue(20), diaPago: 'Lunes' }],
-    ['-F2', { tipo: 'convenio', nombre: 'Al Corriente', zona: 'Centro', numeroPagos: 30, pagosRealizados: 20, cuotaSemanal: 304, fechaInicio: jue(10), diaPago: 'Martes' }],
-    ['-F3', { tipo: 'ruta', nombre: 'De Ruta', zona: 'Centro', diaPago: 'Lunes' }],
-    ['-F4', { tipo: 'convenio', nombre: 'Con Foto', zona: 'Centro', numeroPagos: 12, pagosRealizados: 12, cuotaSemanal: 150, fechaInicio: jue(30), diaPago: 'Lunes' }],
+    // (v418: todos con numCliente de texto, para que la búsqueda de JS no lance.)
+    ['-F1', { tipo: 'convenio', nombre: 'Vencido', zona: 'Centro', numeroPagos: 30, pagosRealizados: 10, cuotaSemanal: 304, fechaInicio: jue(20), diaPago: 'Lunes', numCliente: '01-01-09305-1000001' }],
+    ['-F2', { tipo: 'convenio', nombre: 'Al Corriente', zona: 'Centro', numeroPagos: 30, pagosRealizados: 20, cuotaSemanal: 304, fechaInicio: jue(10), diaPago: 'Martes', numCliente: '01-01-09305-1000002' }],
+    ['-F3', { tipo: 'ruta', nombre: 'De Ruta', zona: 'Centro', diaPago: 'Lunes', numCliente: '01-01-08624-0077643' }],
+    ['-F4', { tipo: 'convenio', nombre: 'Con Foto', zona: 'Centro', numeroPagos: 12, pagosRealizados: 12, cuotaSemanal: 150, fechaInicio: jue(30), diaPago: 'Lunes', numCliente: '01-01-09305-1000004' }],
   ];
   const fotos = new Map([['-F4', 'data:image/jpeg;base64,/9j/AAAA']]);
   return { ahora, hijos, fotos };
@@ -1044,7 +1090,39 @@ function datosJunit() {
   const crudosF = crudosDeAndroid(f.hijos).sort((a, b) => a[0] < b[0] ? -1 : 1);
   const centro = arbolDe(payloadDeJs(valDeFirebaseWeb(f.hijos), f.ahora, f.fotos, ['', '', 'Centro', ''], 'actualizar').payload);
   const vencidos = arbolDe(payloadDeJs(valDeFirebaseWeb(f.hijos), f.ahora, f.fotos, ['vencido', '', '', ''], 'actualizar').payload);
-  return { caso, crudos, deJs, crudosF, centro, vencidos, piezas: piezasJunit() };
+  // v418 · los filtros, armados con los filtros que dice tener JS.
+  const conFiltros = (hijos, fotos, ahora, filtros, por) => {
+    const r = payloadDeJs(valDeFirebaseWeb(hijos), ahora, fotos, filtros, 'actualizar');
+    if (r.lanzo) throw new Error('el caso de filtros lanza en JS: ' + JSON.stringify(filtros));
+    return { filtros, por, arbol: arbolDe(r.payload), ej: JSON.parse(r.payload.estadoJson) };
+  };
+  const filtrosF = [
+    [['', '', 'Centro', ''], 'zona Centro'], [['vencido', '', '', ''], 'solo vencidos'], [['', 'ruta', '', ''], 'solo ruta'],
+    [['', '', '', 'con'], 'búsqueda por nombre'], [['', '', '', '0077643'], 'búsqueda por número de cliente'],
+    [['activo', 'convenio', '', 'O'], 'estado, tipo y búsqueda con mayúscula a la vez'], [['', '', 'Obrera', ''], 'una zona sin nadie: el mapa queda, apagado'],
+  ].map(([x, por]) => conFiltros(f.hijos, f.fotos, f.ahora, x, por));
+  const filtrosJ = [
+    [['', '', 'Nogal', ''], 'zona Nogal en la cartera grande'], [['vencido', '', '', ''], 'vencidos en la cartera grande'],
+    [['', 'convenio', '', ''], '«Convenio»: los que tienen tipo vacío NO salen (fallo de JS)'],
+  ].map(([x, por]) => conFiltros(caso.hijos, caso.fotos, caso.ahora, x, por));
+  // La búsqueda que hace lanzar a JS: un cliente sin numCliente cuyo nombre no coincide.
+  const lanza = payloadDeJs(valDeFirebaseWeb(caso.hijos), caso.ahora, caso.fotos, ['', '', '', 'zzz'], 'actualizar');
+  if (!lanza.lanzo) throw new Error('la búsqueda «zzz» ya no hace lanzar a JS');
+  // Los cambios contra el oyente REAL de 'cambioFiltro', uno tras otro.
+  payloadDeJs(valDeFirebaseWeb(f.hijos), f.ahora, f.fotos, null, 'urgencia');
+  const oyente = oyentesCartera.get('cambioFiltro');
+  const cambios = [];
+  let n = 0;
+  for (const datos of [{ estado: 'vencido', tipo: '', zona: '' }, { busqueda: 'Ana ' }, { estado: '', tipo: 'ruta', zona: '' }, { busqueda: 5 },
+    { estado: 'activo' }, {}, { tipo: null, busqueda: '' }]) {
+    n++;
+    ultimoPayload = null;
+    oyente({ ...datos, n });
+    const ej = JSON.parse(ultimoPayload.estadoJson);
+    if (ej.n !== n) throw new Error('JS no devolvió el n del toque');
+    cambios.push([datos, { estado: ej.estado, tipo: ej.tipo, zona: ej.zona, busqueda: ej.busqueda }]);
+  }
+  return { caso, crudos, deJs, crudosF, centro, vencidos, filtrosF, filtrosJ, cambios, piezas: piezasJunit() };
 }
 
 function kotlinDeLaPrueba() {
@@ -1059,6 +1137,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import java.util.Calendar
 import java.util.GregorianCalendar
@@ -1094,7 +1173,9 @@ import java.util.GregorianCalendar
  *
  * También fija lo de CarteraDirecto (v417): que armar + las miniaturas de
  * JS sea exactamente lo que JS le dio a la pantalla, y la compuerta en
- * sus 128 combinaciones.
+ * sus 128 combinaciones. Y (v418) los filtros y la búsqueda armados con
+ * los filtros que dice tener JS, la búsqueda que hace lanzar a JS y cómo
+ * mezcla los cambios el oyente de 'cambioFiltro'.
  *
  * LA HORA ESTÁ CONGELADA: lunes 28-sep-2026 a mediodía, hora local.
  *
@@ -1186,6 +1267,40 @@ class CarteraContratoTest {
         assertEquals(${k_miniaturasNuevas(mini, d.centro, true).size}, CarteraContrato.miniaturasNuevas(mini, filtroCentro(), true).size)
     }
 `);
+  // v418 · los filtros de JS
+  const ktFiltros = f => `CarteraContrato.Filtros(${ktCadena(f[0])}, ${ktCadena(f[1])}, ${ktCadena(f[2])}, ${ktCadena(f[3])})`;
+  d.filtrosF.forEach((x, i) => { p('    /** actualizarCartera con ' + x.por + '. */'); p(`    private fun filtroF${i}(): Map<String, Any?> = ` + kt(x.arbol, false, '    ')); p(''); });
+  d.filtrosJ.forEach((x, i) => { p('    /** actualizarCartera: ' + x.por + '. */'); p(`    private fun filtroJ${i}(): Map<String, Any?> = ` + kt(x.arbol, false, '    ')); p(''); });
+  p('    @Test');
+  p('    fun losFiltrosSeArmanConLosDeJs() {');
+  p(`${S}// v418: con los filtros que manda JS en estadoJson, Kotlin arma lo mismo aunque deje clientes fuera.`);
+  d.filtrosF.forEach((x, i) => p(`${S}assertNull(EspejoArbol.primeraDiferencia(CarteraContrato.sinMiniaturas(filtroF${i}()), CarteraContrato.armar(crudosFiltros(), ahora, ${ktFiltros(x.filtros)})))`));
+  d.filtrosJ.forEach((x, i) => p(`${S}assertNull(EspejoArbol.primeraDiferencia(CarteraContrato.sinMiniaturas(filtroJ${i}()), CarteraContrato.armar(crudos(), ahora, ${ktFiltros(x.filtros)})))`));
+  p('    }');
+  p(`
+    @Test
+    fun laBusquedaQueHaceLanzarAJsTambienLanzaAqui() {
+        // c.numCliente.toLowerCase() sin ||'': un cliente sin numCliente cuyo nombre no coincide.
+        try {
+            CarteraContrato.armar(crudos(), ahora, CarteraContrato.Filtros(busqueda = "zzz"))
+            fail("JS lanza y Kotlin no")
+        } catch (_: HoyContrato.JsLanza) {
+        }
+        assertTrue(CarteraContrato.Filtros().vacios())
+        assertFalse(CarteraContrato.Filtros(zona = "Centro").vacios())
+    }
+`);
+  p('    @Test');
+  p('    fun losCambiosComoElOyenteDeJs() {');
+  p(`${S}// Cada paso: lo que manda la pantalla y los filtros que dejó en JS su oyente REAL.`);
+  p(`${S}var f = CarteraContrato.Filtros()`);
+  const ktDato = v => v === undefined ? 'null' : v === null ? 'null' : typeof v === 'string' ? ktCadena(v) : String(v);
+  for (const [datos, fin] of d.cambios) {
+    p(`${S}f = CarteraContrato.conCambio(f, ${['estado', 'tipo', 'zona', 'busqueda'].map(k => ktDato(datos[k])).join(', ')})`);
+    p(`${S}assertEquals(${ktFiltros([fin.estado, fin.tipo, fin.zona, fin.busqueda])}, f)`);
+  }
+  p('    }');
+  p('');
   const casosCompuerta = [];
   for (const activo of [false, true]) for (const identicas of [0, 3]) for (const difieren of [0, 1]) for (const errores of [0, 1])
     for (const comparable of [false, true]) for (const identico of [false, true]) for (const filtro of [false, true])
@@ -1430,33 +1545,55 @@ const miles = n => n.toLocaleString('en-US');
 }
 
 // 9 · EL CONTRATO COMPLETO, miles de carteras
-const stats = { carteras: 0, comparadas: 0, identicas: 0, sinComparar: 0, conFiltroSinExcluir: 0, jsLanzo: 0, clientes: 0, zonas: 0,
+const stats = { carteras: 0, comparadas: 0, identicas: 0, dejanFuera: 0, conFiltroSinExcluir: 0, conBusqueda: 0, jsLanzo: 0, clientes: 0, zonas: 0,
   ecos: 0, fotos: 0, deudaNull: 0, porCobrarNull: 0, textoContraTexto: 0, zonasIndice: 0, clavesReordenadas: 0, fechasLocales: 0, arreglos: 0 };
 function corrida(nCarteras, alTerminar) {
   let malos = 0, primera = '';
   for (let i = 0; i < nCarteras; i++) {
     const ahora = ahoraAlAzar();
     const { hijos, fotos } = carteraAlAzar(ahora, uno([0, 1, 2, 5, 12, 12, 40, 40, 90]));
+    // v418: en 4 de cada 10, todos con nombre y numCliente de texto, para
+    // que la búsqueda no haga lanzar a JS y se compare de verdad.
+    if (azar() < 0.4) hijos.forEach(h => {
+      if (h[1] == null || typeof h[1] !== 'object' || Array.isArray(h[1])) h[1] = { nombre: 'Nodo Raro', zona: 'Centro' };
+      if (typeof h[1].nombre !== 'string') h[1].nombre = uno(NOMBRES);
+      if (typeof h[1].numCliente !== 'string') h[1].numCliente = '01-01-0' + entre(1000, 9999) + '-' + entre(1000000, 9999999);
+    });
     const db = valDeFirebaseWeb(hijos);
     const crudos = crudosDeAndroid(hijos);
-    const filtros = azar() < 0.7 ? null : [uno(['', '', 'vencido', 'activo', 'ruta', 'liquidado']), uno(['', '', 'ruta', 'convenio']),
-      uno(['', '', 'Centro', 'Obrera', '10']), uno(['', '', '', 'a', 'zz'])];
+    const filtros = azar() < 0.5 ? null : [uno(['', '', 'vencido', 'activo', 'ruta', 'liquidado']), uno(['', '', 'ruta', 'convenio', 'Ruta']),
+      uno(['', '', 'Centro', 'Obrera', '10', '5']), uno(['', '', '', 'a', 'zz', 'A', 'é', '01-01', '7', ' ', 'ñ'])];
+    const fObj = filtros ? { estado: filtros[0], tipo: filtros[1], zona: filtros[2], busqueda: filtros[3] } : K_FILTROS_VACIOS;
     const r = payloadDeJs(db, ahora, fotos, filtros, uno(['urgencia', 'zona', 'actualizar']));
     if (alTerminar) alTerminar.carteras++;
     if (r.lanzo) {
       if (alTerminar) alTerminar.jsLanzo++;
       if (!filtros || !filtros[3]) { malos++; if (!primera) primera = 'el JS de producción lanzó sin búsqueda: ' + r.lanzo; }
+      // v418: con esos filtros, Kotlin lanza igual (y no pinta).
+      let lanzoK = false;
+      try { k_armar(crudos, ahora, fObj); } catch (err) { if (!err.jsLanza) throw err; lanzoK = true; }
+      if (!lanzoK) { malos++; if (!primera) primera = `JS lanza con la búsqueda «${filtros && filtros[3]}» y el port no`; }
       continue;
     }
+    // Con el interruptor apagado (la v417): no compara si el filtro dejó a
+    // alguien fuera, y lo sabe sin preguntarle a JS.
+    const v417 = k_espejoRecibe(r.payload, crudos, ahora, true);
+    if (v417.sinComparar !== (r.filtrados < r.todos)) {
+      malos++; if (!primera) primera = `dejaClientesFuera dijo ${v417.sinComparar} con ${r.filtrados} de ${r.todos} clientes`;
+      continue;
+    }
+    if (!v417.sinComparar && v417.dif) { malos++; if (!primera) primera = 'v417: ' + v417.dif; continue; }
+    // v418: con estadoJson se compara SIEMPRE, armado con los filtros de JS.
     const e = k_espejoRecibe(r.payload, crudos, ahora);
-    if (e.sinComparar !== (r.filtrados < r.todos)) {
-      malos++; if (!primera) primera = `dejaClientesFuera dijo ${e.sinComparar} con ${r.filtrados} de ${r.todos} clientes`;
+    if (e.sinComparar || !k_mismosFiltros(e.filtros, fObj)) {
+      malos++; if (!primera) primera = 'con estadoJson ' + (e.sinComparar ? 'no se comparó' : 'no llegaron los filtros puestos: ' + r.payload.estadoJson);
       continue;
     }
-    if (e.sinComparar) { if (alTerminar) alTerminar.sinComparar++; continue; }
     if (alTerminar) {
       alTerminar.comparadas++;
-      if (filtros && filtros.some(Boolean)) alTerminar.conFiltroSinExcluir++;
+      if (r.filtrados < r.todos) alTerminar.dejanFuera++;
+      else if (filtros && filtros.some(Boolean)) alTerminar.conFiltroSinExcluir++;
+      if (fObj.busqueda) alTerminar.conBusqueda++;
       alTerminar.clientes += hijos.length;
       alTerminar.zonas += e.js.gruposZona.length;
       alTerminar.ecos += e.js.gruposZona.reduce((s, g) => s + g.clientes.filter(c => c.esEcoZona).length, 0);
@@ -1481,24 +1618,42 @@ function corrida(nCarteras, alTerminar) {
   const t0 = Date.now();
   const { malos, primera } = corrida(1500, stats);
   comprueba(`contrato completo: ${miles(stats.carteras)} carteras al azar · ${miles(stats.comparadas)} comparadas, idénticas ${miles(stats.identicas)} · ` +
-    `${miles(stats.sinComparar)} con filtro que dejó fuera (sin comparar) · ${miles(stats.conFiltroSinExcluir)} con filtro que no dejó a nadie (comparadas) · ` +
-    `${stats.jsLanzo} con búsqueda que hace lanzar a JS · ${((Date.now() - t0) / 1000).toFixed(1)} s`, malos === 0, primera);
+    `v418: ${miles(stats.dejanFuera)} con un filtro que dejó clientes fuera (antes sin comparar), ${miles(stats.conBusqueda)} con búsqueda · ` +
+    `${miles(stats.conFiltroSinExcluir)} con filtro que no dejó a nadie · ${stats.jsLanzo} con búsqueda que hace lanzar a JS (y al port) · ${((Date.now() - t0) / 1000).toFixed(1)} s`, malos === 0, primera);
   comprueba(`…y las trampas se ejercitan: ${miles(stats.clientes)} clientes, ${miles(stats.zonas)} zonas (${stats.zonasIndice} con nombre de índice), ` +
     `${stats.ecos} ecos, ${miles(stats.fotos)} miniaturas, ${stats.deudaNull} deudas null, porCobrar null en ${stats.porCobrarNull}, ` +
     `${stats.textoContraTexto} "9" >= "30", ${stats.fechasLocales} fechas locales, ${stats.clavesReordenadas} carteras que V8 reordena, ${stats.arreglos} arreglos`,
     stats.zonasIndice > 50 && stats.ecos > 50 && stats.fotos > 500 && stats.deudaNull > 100 && stats.porCobrarNull > 50 && stats.textoContraTexto > 10 &&
-    stats.fechasLocales > 100 && stats.clavesReordenadas > 50 && stats.arreglos > 5 && stats.sinComparar > 50 && stats.conFiltroSinExcluir > 5);
+    stats.fechasLocales > 100 && stats.clavesReordenadas > 50 && stats.arreglos > 5 && stats.dejanFuera > 200 && stats.conBusqueda > 100 &&
+    stats.conFiltroSinExcluir > 0 && stats.jsLanzo > 50);
 }
 
 // 10 · PRUEBA NEGATIVA: con cada descompostura, las carteras al azar la ven
+function soloTipo(n) {
+  let malos = 0;
+  for (let i = 0; i < n; i++) {
+    const ahora = ahoraAlAzar();
+    const { hijos, fotos } = carteraAlAzar(ahora, uno([5, 12, 40]));
+    const f = ['', uno(['convenio', 'ruta', 'Ruta']), '', ''];
+    const r = payloadDeJs(valDeFirebaseWeb(hijos), ahora, fotos, f, 'actualizar');
+    if (r.lanzo) continue;
+    if (k_espejoRecibe(r.payload, crudosDeAndroid(hijos), ahora).dif) malos++;
+  }
+  return { malos };
+}
 {
   const casos = [['estadoCartera', 'el estado de Cartera.kt (campos a Int, sin NaN)'], ['sinOrdenClaves', 'la cartera en el orden en que llega'],
-    ['hypotJava', 'un hypot que no es el de V8'], ['sinQuitarMini', 'sin quitar las miniaturas'], ['zonasSinIndices', 'las zonas-número sin ir al frente']];
+    ['hypotJava', 'un hypot que no es el de V8'], ['sinQuitarMini', 'sin quitar las miniaturas'], ['zonasSinIndices', 'las zonas-número sin ir al frente'],
+    ['busquedaTolerante', 'una búsqueda que no lanza donde JS sí (v418)'], ['tipoPorEstado', 'el filtro de tipo mirando el estado en vez de c.tipo (v418)'],
+    ['catalogoFiltrado', 'el catálogo de zonas armado con la lista filtrada (v418)']];
   for (const [clave, que] of casos) {
     MUT[clave] = true;
-    const { malos } = corrida(300, null);
+    // Las de la v418 solo se ven con un filtro puesto (la mitad de las carteras): más vueltas.
+    const vueltas = /v418/.test(que) ? 1200 : 300;
+    // El de tipo, con el filtro de tipo SOLO (combinado casi nunca deja a nadie).
+    const { malos } = clave === 'tipoPorEstado' ? soloTipo(vueltas) : corrida(vueltas, null);
     MUT[clave] = false;
-    comprueba(`prueba negativa: con ${que}, ${malos} de 300 carteras difieren`, malos > 0);
+    comprueba(`prueba negativa: con ${que}, ${malos} de ${vueltas} carteras difieren`, malos > 0);
   }
 }
 
@@ -1514,7 +1669,15 @@ function corrida(nCarteras, alTerminar) {
     d.deJs.zonasDisponibles.slice(0, 3).join(',') === '2,5,10' && JSON.stringify(d.deJs).includes('data:image'), secc + ' · ' + d.deJs.zonasDisponibles.join(','));
   const filtrosOk = !k_dejaClientesFuera(k_sinMiniaturas(d.centro)) && k_primeraDiferencia(k_sinMiniaturas(d.centro), k_armar(d.crudosF, d.caso.ahora)) === null &&
     k_dejaClientesFuera(k_sinMiniaturas(d.vencidos));
-  comprueba('caso de filtros: Centro se compara idéntico; «vencido» deja fuera y no se compara', filtrosOk);
+  comprueba('caso de filtros: Centro se compara idéntico; «vencido» deja fuera y no se compara (la v417, sin estadoJson)', filtrosOk);
+  // v418: con los filtros de JS, todos idénticos (también los que dejan fuera), y los cambios como el oyente.
+  const malosF = [...d.filtrosF.map(x => [x, d.crudosF]), ...d.filtrosJ.map(x => [x, d.crudos])]
+    .map(([x, cr]) => [x.por, k_primeraDiferencia(k_sinMiniaturas(x.arbol), k_armar(cr, d.caso.ahora, { estado: x.filtros[0], tipo: x.filtros[1], zona: x.filtros[2], busqueda: x.filtros[3] }))])
+    .filter(([, dif]) => dif);
+  let fc = K_FILTROS_VACIOS, malosC = 0;
+  for (const [datos, fin] of d.cambios) { fc = k_conCambio(fc, datos.estado, datos.tipo, datos.zona, datos.busqueda); if (!k_mismosFiltros(fc, fin)) malosC++; }
+  comprueba(`caso de filtros v418: ${d.filtrosF.length + d.filtrosJ.length} listas filtradas de JS idénticas al port con sus filtros; ${d.cambios.length} cambios como el oyente real`,
+    malosF.length === 0 && malosC === 0 && d.filtrosF.some(x => k_dejaClientesFuera(k_sinMiniaturas(x.arbol))), JSON.stringify(malosF[0] || malosC));
   const kt = kotlinDeLaPrueba();
   const enRepo = existsSync(RUTA_TEST) ? readFileSync(RUTA_TEST, 'utf8') : '';
   let linea1 = -1;
@@ -1537,7 +1700,7 @@ function corrida(nCarteras, alTerminar) {
   comprueba('EspejoCartera: quita miniaturas, no compara con filtro, y compara con confirmación contra la cartera cruda',
     /CarteraContrato\.sinMiniaturas\(arbol\)/.test(espejo) && /CarteraContrato\.dejaClientesFuera\(js\)/.test(espejo) && /Espejos\.sinComparar\(NOMBRE, TITULO\)/.test(espejo) &&
     /Espejos\.comparar\(NOMBRE, TITULO, js, confirmar = true\)/.test(espejo) && /FirebaseNativeBridge\.clientesCrudosParaEspejo\(\) \?: return@comparar null/.test(espejo) &&
-    /CarteraContrato\.armar\(crudos, ahora\)/.test(espejo) && /fun clientesCrudosParaEspejo\(\)/.test(puente) && /fun comparar\(/.test(espejos));
+    /CarteraContrato\.armar\(crudos, ahora, filtros \?: CarteraContrato\.Filtros\(\)\)/.test(espejo) && /fun clientesCrudosParaEspejo\(\)/.test(puente) && /fun comparar\(/.test(espejos));
   const nombresJs = ['kpisJson', 'gruposUrgenciaJson', 'gruposZonaJson', 'zonasDisponiblesJson'];
   const js1 = recortar('window._actualizarCarteraNativa = function()'), js2 = recortar('function _abrirCarteraNativaSiCorresponde(modoInicial)');
   comprueba('los cuatro JSON que lee EspejoCartera son los que manda JS en los dos caminos',
@@ -1573,10 +1736,13 @@ function corrida(nCarteras, alTerminar) {
       mezclas++;
       const tras = k_miniaturasNuevas(mini, arbolDe(f.payload), false);
       if (tras.size !== mini.size || [...mini].some(([k, v]) => tras.get(k) !== v)) malosMezcla++;
+      // v418: y lo que pinta Kotlin CON el filtro (y las fotos de antes) es lo que manda JS.
+      const df = k_primeraDiferencia(arbolDe(f.payload), k_conMiniaturas(k_armar(crudos, ahora, { ...K_FILTROS_VACIOS, estado: 'vencido' }), tras));
+      if (df) { malos++; if (!ej) ej = 'con filtro: ' + df; }
     }
   }
   comprueba(`lo que pinta Kotlin (armar + las miniaturas de JS) = lo que manda JS, campo por campo: ${n} carteras, ${miles(conFoto)} fotos`, malos === 0 && conFoto > 500, ej);
-  comprueba(`…y una lista filtrada de JS no le borra la foto a los que dejó fuera (${mezclas} filtros)`, malosMezcla === 0 && mezclas > 50);
+  comprueba(`…y una lista filtrada de JS no le borra la foto a los que dejó fuera, y lo que pinta Kotlin con ese filtro es lo de JS (${mezclas} filtros)`, malosMezcla === 0 && mezclas > 50);
 }
 
 // 13b · El teléfono, transcrito: EspejoCartera (compuerta, filtros),
@@ -1584,7 +1750,7 @@ function corrida(nCarteras, alTerminar) {
 // pestaña de ShellNav y lo que hace el plugin cuando JS manda.
 function telefono() {
   const t = {
-    ACTIVO: true, CARTERA_DIRECTO: true, REPINTAR_NATIVO: true,
+    ACTIVO: true, CARTERA_DIRECTO: true, REPINTAR_NATIVO: true, FILTROS_DIRECTOS: true,
     c: { activo: true, identicas: 0, difieren: 0, errores: 0, pasajeras: 0, sinComparar: 0 },
     ultimoComparable: false, ultimoIdentico: false,
     filtros: { estado: '', tipo: '', zona: '', busqueda: '' },
@@ -1592,8 +1758,9 @@ function telefono() {
     reloj: 0, ultimoLanzamiento: -1e9, crudos: null, registro: new Map(),
     directas: 0, porJs: 0, ultimoMotivo: '', repintados: 0, repintesPorJs: 0, devueltasAJs: 0, destinoRepintado: 0,
   };
+  // v418: con los filtros directos, un filtro puesto ya no la cierra (Kotlin arma con él).
   t.compuertaCerrada = () => !t.ACTIVO ? 'espejo apagado' : k_motivoCompuertaCerrada(t.c.activo, t.c.identicas, t.c.difieren, t.c.errores,
-    t.ultimoComparable, t.ultimoIdentico, Object.values(t.filtros).some(Boolean));
+    t.ultimoComparable, t.ultimoIdentico, !t.FILTROS_DIRECTOS && Object.values(t.filtros).some(Boolean));
   t.anotarFiltro = datos => { for (const k of ['estado', 'tipo', 'zona', 'busqueda']) if (k in datos) t.filtros[k] = datos[k]; };
   t.puedeLanzar = () => { if (t.reloj - t.ultimoLanzamiento < 800) return false; t.ultimoLanzamiento = t.reloj; return true; };
   const pintar = quien => { t.pintor = quien; t.pintadas.push(quien); };
@@ -1643,7 +1810,9 @@ function telefono() {
 {
   const pasos = [];
   const paso = (que, ok) => pasos.push([que, !!ok]);
+  // Primero la v417 (interruptor de filtros directos apagado), paso por paso.
   let t = telefono();
+  t.FILTROS_DIRECTOS = false;
   t.crudos = [];
   paso('al arrancar, cerrada: el espejo aún no confirma', t.compuertaCerrada() === 'el espejo aún no confirma ninguna comparación en esta sesión');
   paso('…y el toque va por JS con ese motivo', t.tocar('cartera') === false && t.porJs === 1 && /aún no confirma/.test(t.ultimoMotivo) && t.eventos[0] === 'navegar:cartera');
@@ -1705,8 +1874,18 @@ function telefono() {
   let llamadasHoy = 0; t.registro.set('hoy', () => { llamadasHoy++; return false; });
   t.tocar('ajustes'); t.tocar('mensajes'); t.tocar('hoy');
   paso('registro por pestaña: tocar Ajustes o Mensajes no llama a nadie; Hoy llama solo a la suya', llamadasHoy === 1 && t.directas === 0);
+  // v418: con los filtros directos, el filtro no cierra nada y Kotlin repinta filtrado.
+  t = telefono(); t.crudos = []; t.js(true, true); t.reloj = 5000; t.tocar('cartera');
+  t.anotarFiltro({ estado: 'vencido', tipo: '', zona: '' });
+  paso('v418: el gestor pone un filtro y la compuerta SIGUE abierta', t.compuertaCerrada() === null);
+  t.cambioNativo();
+  paso('v418: …y un cambio nativo lo repinta Kotlin (con el filtro)', t.repintados === 1 && t.pintor === 'kotlin');
+  t.js(true, true);
+  paso('v418: JS manda la lista filtrada con su estado: se compara (idéntica) y sigue abierta', t.compuertaCerrada() === null && t.c.identicas === 2 && t.c.sinComparar === 0);
+  t.anotarFiltro({ busqueda: 'ana' }); t.js(true, true);
+  paso('v418: con búsqueda, lo mismo', t.compuertaCerrada() === null && t.c.identicas === 3);
   const malos = pasos.filter(p => !p[1]).map(p => p[0]);
-  comprueba(`compuerta y barra: ${pasos.length} pasos (arranque, idéntico, doble toque, ya viva, filtro, búsqueda, pasajera, diferencia, devolver a JS, interruptores)`, malos.length === 0, malos.join(' | '));
+  comprueba(`compuerta y barra: ${pasos.length} pasos (arranque, idéntico, doble toque, ya viva, filtro, búsqueda, pasajera, diferencia, devolver a JS, interruptores; y con filtros directos)`, malos.length === 0, malos.join(' | '));
 }
 
 // 13c · La transcripción corresponde al Kotlin (orden de las condiciones y de los pasos).
@@ -1724,7 +1903,8 @@ function telefono() {
     enOrden(fnCompuerta, ['!activo ->', 'difieren > 0 ->', 'errores > 0 ->', 'identicas == 0 ->', '!ultimoComparable ->', 'filtroEnPantalla ->', '!ultimoIdentico ->', 'else -> null']));
   const fnIntentar = directo.slice(directo.indexOf('fun intentar('), directo.indexOf('fun alCambiarLaCarteraNativa('));
   comprueba('CarteraDirecto.intentar: interruptor, compuerta, cartera nativa, armar, ya viva (repinta en sitio), doble toque, buzón, lanzar',
-    enOrden(fnIntentar, ['!CARTERA_DIRECTO', 'EspejoCartera.compuertaCerrada()', 'clientesCrudosParaEspejo()', 'datosNativos(crudos)', 'CarteraSheet.yaEstaAbierta()',
+    enOrden(fnIntentar, ['!CARTERA_DIRECTO', 'EspejoCartera.compuertaCerrada()', 'clientesCrudosParaEspejo()', 'CarteraNavegacion.filtrosParaPintar()',
+      'datosNativos(crudos, filtros)', 'catch (_: HoyContrato.JsLanza)', 'CarteraSheet.yaEstaAbierta()',
       'ShellNav.destinoRepintadoEnSitio()', 'ShellNav.puedeLanzar("CarteraSheet")', 'CarteraSheet.datosPendientes = datos', 'saliente.startActivity(intent)']));
   const fnRepintar = directo.slice(directo.indexOf('fun alCambiarLaCarteraNativa('), directo.indexOf('fun pintoJs('));
   comprueba('CarteraDirecto.alCambiarLaCarteraNativa: REPINTAR_NATIVO, abierta, compuerta, hilo propio, compuerta otra vez, pinta por actualizarSiEstaAbierta',
@@ -1735,9 +1915,11 @@ function telefono() {
     /private const val MODO_INICIAL = "urgencia"/.test(directo) && /cartera:'dashboard'/.test(jsVista) && /_abrirCarteraNativaSiCorresponde\('urgencia'\)/.test(html));
   comprueba('diferenciaConfirmada pide datos a JS solo si lo último lo pintó Kotlin, lo apaga antes de pedir y pide desde el hilo principal',
     enOrden(directo.slice(directo.indexOf('fun diferenciaConfirmada(')), ['!ultimoPintorKotlin', 'ultimoPintorKotlin = false', 'ShellNav.enPrincipal { CarteraSheetPlugin.notificar("carteraPideDatos"']) &&
-    /CarteraDirecto\.pintoJs\(\)/.test(espejo) && /if \(!igual && intentos > 1\) CarteraDirecto\.diferenciaConfirmada\(\)/.test(espejo));
-  comprueba('EspejoCartera guarda miniaturas y «comparable» ANTES de decidir si compara; la compuerta no crea la línea si está apagado',
-    enOrden(espejo.slice(espejo.indexOf('private fun preparar(')), ['CarteraContrato.miniaturasNuevas(miniaturas, arbol, comparable)', 'ultimoComparable = comparable', 'Espejos.sinComparar(']) &&
+    (plugin.match(/CarteraDirecto\.pintoJs\(\)/g) || []).length === 3 && !/CarteraDirecto\.pintoJs\(\)/.test(espejo) &&
+    /if \(!igual && intentos > 1\) CarteraDirecto\.diferenciaConfirmada\(\)/.test(espejo));
+  comprueba('EspejoCartera guarda miniaturas y «comparable» (con los filtros de JS, siempre) ANTES de decidir si compara; la compuerta no crea la línea si está apagado',
+    enOrden(espejo.slice(espejo.indexOf('private fun preparar(')), ['CarteraContrato.miniaturasNuevas(miniaturas, arbol, completa)',
+      'val comparable = filtros != null || completa', 'ultimoComparable = comparable', 'Espejos.sinComparar(']) &&
     enOrden(espejo.slice(espejo.indexOf('fun compuertaCerrada(')), ['if (!ACTIVO) return "espejo apagado"', 'Espejos.de(NOMBRE, TITULO)']));
   const oyente = html.slice(html.indexOf("CS.addListener('cambioFiltro'"), html.indexOf("CS.addListener('cambioFiltro'") + 900);
   comprueba('los filtros que anota Kotlin son los cuatro que mezcla el oyente de cambioFiltro de JS, con la misma regla',
@@ -1755,7 +1937,7 @@ function telefono() {
     /o\.put\("carteraDirecto", CarteraDirecto\.resumen\(\)\)/.test(puente));
   comprueba('CarteraDirecto.aJson nunca le pasa null a org.json (put(k, null) BORRA la clave)', /null -> JSONObject\.NULL/.test(directo));
   // El texto de Permisos, con la función REAL de index.html.
-  const codigo = recortar('function _ajFbCarteraDirectoTexto()');
+  const codigo = recortar('function _ajFbCarteraDirectoTexto()') + '\n' + recortar('function _ajFbCarteraFiltrosTexto(f)');
   const pinta = diag => { const c2 = vm.createContext({ _ajFirebaseDiag: diag }); vm.runInContext(codigo + '\nglobalThis.__t = _ajFbCarteraDirectoTexto();', c2); return c2.__t; };
   const base = { activo: true, repintarNativo: true, directas: 0, porJs: 0, ultimoMotivo: '', msArmado: -1, repintados: 0, repintesPorJs: 0, ultimoMotivoRepintado: '', devueltasAJs: 0, compuerta: '' };
   const t1 = pinta({ carteraDirecto: { ...base, directas: 5, porJs: 1, ultimoMotivo: 'doble toque', msArmado: 34, repintados: 7 } });
@@ -1767,6 +1949,184 @@ function telefono() {
     /Compuerta cerrada: hay un filtro/.test(t2) && /se le devolvió la pantalla a JS/.test(t3) && pinta({}) === '', [t1, t2, t3].join(' ¦ '));
   comprueba('los nombres del resumen de CarteraDirecto son los que lee Permisos, y el bloque está en el detalle de Firebase',
     Object.keys(base).every(k => directo.includes('o.put("' + k + '"') && codigo.includes('d.' + k)) && /_ajFbEspejosTexto\(\) \+\s*_ajFbCarteraDirectoTexto\(\)/.test(html));
+}
+
+// ════════════════════════════════════════════════════════════════════
+// 14 · v418 · FILTROS, BÚSQUEDA Y «VER LOS VENCIDOS» DESDE KOTLIN
+// ════════════════════════════════════════════════════════════════════
+// SeguimientoDeEstado.kt, transcrito (igual que en espejo-hoy.mjs).
+class K_Seguimiento {
+  constructor(ventana = 4000) { this.ventana = ventana; this.estado = null; this.prediccion = false; this.sesionConocida = false; this.sesion = null;
+    this.contador = 0; this.esperado = -1; this.ultimoToque = -1e18; this.kotlinPinto = false; this.desfases = 0; this.adoptados = 0; this.atrasados = 0; }
+  actual() { return this.estado; }
+  tocar(nuevo, ahora, pinta) { this.contador++; this.esperado = this.contador; this.estado = nuevo; this.prediccion = nuevo != null; this.ultimoToque = ahora; this.kotlinPinto = pinta && nuevo != null; return this.contador; }
+  noPinto() { this.kotlinPinto = false; }
+  llegaDeJs(deJs, nDeJs, sesion, ahora) {
+    if (deJs == null) return { pintar: true, desfase: false };
+    const n = nDeJs ?? -1;
+    if (!this.sesionConocida || sesion !== this.sesion) {
+      if (this.sesionConocida) this.adoptados++;
+      this.sesionConocida = true; this.sesion = sesion; this.estado = n === this.esperado ? deJs : null; this.prediccion = false; this.kotlinPinto = false;
+      return { pintar: true, desfase: false };
+    }
+    if (n === this.esperado) {
+      const desfase = this.prediccion && this.estado != null && !k_mismosFiltros(this.estado, deJs);
+      this.estado = deJs; this.prediccion = false;
+      if (desfase) this.desfases++;
+      return { pintar: true, desfase };
+    }
+    if (ahora - this.ultimoToque < this.ventana) { const pintar = !this.kotlinPinto; if (!pintar) this.atrasados++; return { pintar, desfase: false }; }
+    this.estado = deJs; this.esperado = n; this.prediccion = false; this.adoptados++;
+    return { pintar: true, desfase: false };
+  }
+}
+/** Una cartera que la búsqueda de JS no hace lanzar: todos con nombre y numCliente de texto. */
+function carteraSinLanzar(ahora, n) {
+  const { hijos, fotos } = carteraAlAzar(ahora, n);
+  hijos.forEach(h => {
+    if (h[1] == null || typeof h[1] !== 'object' || Array.isArray(h[1])) h[1] = { nombre: 'Nodo Raro', zona: 'Centro' };
+    if (typeof h[1].nombre !== 'string') h[1].nombre = uno(NOMBRES);
+    if (typeof h[1].numCliente !== 'string') h[1].numCliente = '01-01-0' + entre(1000, 9999) + '-' + entre(1000000, 9999999);
+  });
+  return { hijos, fotos };
+}
+function cambioAlAzar() {
+  const r = azar();
+  if (r < 0.5) return { busqueda: uno(['', 'a', 'An', 'ana ', ' ', 'Ñ', '01-01', 'zz', 'LU']) };
+  if (r < 0.85) return { estado: uno(['', 'vencido', 'activo', 'liquidado']), tipo: uno(['', 'convenio', 'ruta']), zona: '' };
+  if (r < 0.95) return { estado: 'vencido' };                 // lo que manda «Ver los vencidos»
+  return uno([{}, { busqueda: 5 }, { tipo: null }]);           // lo que no es texto no se toca
+}
+// 14a · cada cambio, contra el oyente REAL de 'cambioFiltro', con el `n` de vuelta
+{
+  let pasos = 0, malos = 0, ej = '';
+  for (let i = 0; i < 400; i++) {
+    const ahora = ahoraAlAzar();
+    const { hijos, fotos } = carteraSinLanzar(ahora, uno([3, 12, 40]));
+    const crudos = crudosDeAndroid(hijos);
+    let r = payloadDeJs(valDeFirebaseWeb(hijos), ahora, fotos, null, 'urgencia');
+    let k = k_leerFiltros(r.payload.estadoJson).filtros;
+    const oyente = oyentesCartera.get('cambioFiltro');
+    for (let n = 1; n <= entre(2, 8); n++) {
+      const datos = cambioAlAzar();
+      ultimoPayload = null;
+      oyente({ ...datos, n });
+      pasos++;
+      k = k_conCambio(k, datos.estado, datos.tipo, datos.zona, datos.busqueda);
+      const ej2 = k_leerFiltros(ultimoPayload.estadoJson);
+      const dif = !k_mismosFiltros(ej2.filtros, k) ? 'filtros: port ' + JSON.stringify(k) + ' · JS ' + ultimoPayload.estadoJson
+        : ej2.n !== n ? 'n: JS ' + ej2.n + ' · toque ' + n
+        : k_primeraDiferencia(arbolDe(ultimoPayload), k_conMiniaturas(k_armar(crudos, ahora, ej2.filtros), k_miniaturasNuevas(new Map(), arbolDe(ultimoPayload), false)));
+      if (dif) { malos++; if (!ej) ej = dif; }
+    }
+  }
+  comprueba(`cambios de filtro: ${miles(pasos)} contra el oyente real — mismos filtros, mismo n y la misma lista (con fotos) que pinta Kotlin`, malos === 0 && pasos > 1500, ej);
+}
+// 14b · «Ver los vencidos»: el filtro va ANTES que 'verVencidos', y JS abre Cartera ya filtrada
+{
+  const ahora = ahoraAlAzar();
+  const { hijos, fotos } = carteraSinLanzar(ahora, 40);
+  const crudos = crudosDeAndroid(hijos);
+  // La v417: solo 'verVencidos' → showView('dashboard') → Cartera con los filtros que tuviera JS (sin «vencido»).
+  const antes = payloadDeJs(valDeFirebaseWeb(hijos), ahora, fotos, null, 'urgencia');
+  const oyenteHoy = html.match(/HS\.addListener\('verVencidos', \(\)=>\{ window\.showView\('dashboard'\); window\.filtrarVencidosDash\(\); \}\);/);
+  const fvd = recortar('window.filtrarVencidosDash=function()');
+  comprueba('fallo de JS anotado: «Ver los vencidos» abría la Cartera nativa SIN filtro (filtrarVencidosDash solo filtra el Dashboard HTML)',
+    !!oyenteHoy && !/_carteraFiltroEstado/.test(fvd) && k_leerFiltros(antes.payload.estadoJson).filtros.estado === '');
+  // La v418: Kotlin manda cambioFiltro {estado:'vencido', n} y luego 'verVencidos'; showView abre Cartera.
+  ultimoPayload = null;
+  oyentesCartera.get('cambioFiltro')({ estado: 'vencido', n: 1 });
+  const r = payloadDeJs2(() => ctx.__abrir('urgencia'));
+  const f = k_leerFiltros(r.estadoJson);
+  const mini = k_miniaturasNuevas(new Map(), arbolDe(antes.payload), true);
+  const dif = k_primeraDiferencia(arbolDe(r), k_conMiniaturas(k_armar(crudos, ahora, { ...K_FILTROS_VACIOS, estado: 'vencido' }), mini));
+  comprueba('v418: tras el cambioFiltro de Kotlin, JS abre Cartera con «vencido» y el n del toque, y es lo mismo que abre Kotlin (con fotos)',
+    f.filtros.estado === 'vencido' && f.n === 1 && dif === null, dif || r.estadoJson);
+}
+function payloadDeJs2(llamar) { ultimoPayload = null; llamar(); return ultimoPayload; }
+// 14c · SeguimientoDeEstado paseado contra el oyente real, con JS atrasado (colas FIFO)
+{
+  let malos = 0, desf = 0, pintados = 0, atras = 0, vistosMala = 0;
+  const paseo = reglaMala => {
+    const ahora = ahoraAlAzar();
+    const { hijos, fotos } = carteraSinLanzar(ahora, uno([12, 40]));
+    const crudos = crudosDeAndroid(hijos);
+    const inicial = payloadDeJs(valDeFirebaseWeb(hijos), ahora, fotos, null, 'urgencia').payload;
+    const mini = k_miniaturasNuevas(new Map(), arbolDe(inicial), true);
+    const oyente = oyentesCartera.get('cambioFiltro');
+    const seg = new K_Seguimiento(4000);
+    let t = 0, pantalla = null, finA = 0, finD = 0, d = 0;
+    const aJs = [], deJs = [];
+    const recibir = p => { const ej = k_leerFiltros(p.estadoJson); const x = seg.llegaDeJs(ej.filtros, ej.n, ej.sesion, t); if (x.desfase) d++; if (x.pintar) pantalla = arbolDe(p); };
+    deJs.push({ cuando: (finD = t + entre(10, 300)), p: inicial });
+    const avanzar = hasta => {
+      for (;;) {
+        const cola = [...aJs.map(x => ['a', x]), ...deJs.map(x => ['d', x])].filter(([, x]) => x.cuando <= hasta).sort((a, b) => a[1].cuando - b[1].cuando);
+        if (!cola.length) break;
+        const [q, x] = cola[0];
+        t = Math.max(t, x.cuando);
+        if (q === 'a') { aJs.splice(aJs.indexOf(x), 1); ultimoPayload = null; oyente(x.datos); if (ultimoPayload) deJs.push({ cuando: (finD = Math.max(finD, t + entre(5, 900))), p: ultimoPayload }); }
+        else { deJs.splice(deJs.indexOf(x), 1); recibir(x.p); }
+      }
+      t = Math.max(t, hasta);
+    };
+    for (let i = 0; i < entre(8, 25); i++) {
+      avanzar(t + (azar() < 0.2 ? entre(1500, 3000) : entre(0, 400)));
+      const datos = cambioAlAzar();
+      const actual = seg.actual();
+      let nuevo = actual ? k_conCambio(actual, datos.estado, datos.tipo, datos.zona, datos.busqueda) : null;
+      if (reglaMala && nuevo && typeof datos.busqueda === 'string') nuevo = { ...nuevo, busqueda: datos.busqueda.trim() };
+      const n = seg.tocar(nuevo, t, nuevo != null);
+      aJs.push({ cuando: (finA = Math.max(finA, t + entre(20, 700))), datos: { ...datos, n } });
+      if (nuevo) { pantalla = k_conMiniaturas(k_armar(crudos, ahora, nuevo), mini); pintados++; }
+    }
+    avanzar(t + 60000);
+    ultimoPayload = null; sandbox._actualizarCarteraNativa();
+    const final = ultimoPayload;
+    const ok = k_primeraDiferencia(arbolDe(final), pantalla) === null && k_mismosFiltros(seg.actual(), k_leerFiltros(final.estadoJson).filtros);
+    atras += seg.atrasados;
+    return { ok, d };
+  };
+  for (let i = 0; i < 200; i++) { const r = paseo(false); if (!r.ok) malos++; desf += r.d; }
+  for (let i = 0; i < 60; i++) if (paseo(true).d > 0) vistosMala++;
+  comprueba(`seguimiento de filtros: 200 paseos con JS atrasado terminan con la pantalla igual a JS y sin desfases · ${miles(pintados)} toques pintados por Kotlin, ${miles(atras)} listas atrasadas de JS sin pintar`,
+    malos === 0 && desf === 0 && pintados > 1500 && atras > 50, `${malos} mal · ${desf} desfases`);
+  comprueba(`prueba negativa: con la búsqueda recortada (JS la guarda tal cual), ${vistosMala} de 60 paseos dan desfase`, vistosMala > 20);
+}
+// 14d · el cableado de la v418
+{
+  const sheet = leerKt('cartera/java/mx/controla/convau/CarteraSheet.kt');
+  const plugin = leerKt('cartera/java/mx/controla/convau/CarteraSheetPlugin.kt');
+  const nav = leerKt('cartera/java/mx/controla/convau/CarteraNavegacion.kt');
+  const directo = leerKt('cartera/java/mx/controla/convau/CarteraDirecto.kt');
+  const espejo = leerKt('cartera/java/mx/controla/convau/EspejoCartera.kt');
+  const hoySheet = leerKt('hoy/java/mx/controla/convau/HoySheet.kt');
+  const enOrden = (txt, trozos) => { let desde = 0; for (const x of trozos) { const i = txt.indexOf(x, desde); if (i < 0) return false; desde = i + x.length; } return true; };
+  comprueba('CarteraSheet: filtros y búsqueda pasan por CarteraNavegacion; arranca con los filtros de JS ANTES de enganchar el buscador',
+    (sheet.match(/CarteraNavegacion\.cambioFiltro\(datos\)/g) || []).length === 2 && !/CarteraSheetPlugin\.notificar\("cambioFiltro"/.test(sheet) &&
+    enOrden(sheet, ['restaurarFiltros()', 'configurarBusqueda()', 'configurarFiltros()']) && /fun ponerFiltrosSiEstaAbierta\(/.test(sheet));
+  comprueba('CarteraNavegacion: apagado emite igual que antes; encendido, n → aviso a JS → pintar; «Ver los vencidos»: el filtro a JS ANTES de abrir',
+    /if \(!FILTROS_DIRECTOS\) \{\s*CarteraSheetPlugin\.notificar\("cambioFiltro", datos\)\s*return/.test(nav) &&
+    enOrden(nav.slice(nav.indexOf('fun cambioFiltro(')), ['CarteraContrato.conCambio(', 'seguimiento.tocar(', 'datos.put("n", n)', 'CarteraSheetPlugin.notificar("cambioFiltro", datos)', 'CarteraDirecto.pintarCon(nuevo)']) &&
+    enOrden(nav.slice(nav.indexOf('fun antesDeVerVencidos(')), ['if (!FILTROS_DIRECTOS) return', 'datos.put("estado", "vencido")', 'CarteraSheetPlugin.notificar("cambioFiltro", datos)', 'CarteraDirecto.abrirConFiltros(act, nuevo)']) &&
+    enOrden(hoySheet.slice(hoySheet.indexOf('private fun verVencidos(')), ['CarteraNavegacion.antesDeVerVencidos(this)', 'emitirSimple("verVencidos")']));
+  comprueba('CarteraSheetPlugin lee estadoJson en los dos caminos y solo deja de pintar lo atrasado; JS lo manda en los dos y anota n antes de mezclar',
+    (plugin.match(/CarteraNavegacion\.alLlegarDeJs\(CarteraNavegacion\.leer\(call\.getString\("estadoJson"\)\)\)/g) || []).length === 2 &&
+    (html.match(/estadoJson: _carteraEstadoJson\(\)/g) || []).length === 2 &&
+    /CS\.addListener\('cambioFiltro', \(datos\)=>\{\s*if\(datos && typeof datos\.n === 'number'\) _carteraNativoN = datos\.n;/.test(html) &&
+    /busqueda:dashBusqueda, n:_carteraNativoN, s:_SESION_JS/.test(html));
+  comprueba('CarteraDirecto y EspejoCartera: armar con los filtros; si JS lanzaría, no se pinta; con filtros directos un filtro no cierra la compuerta',
+    (directo.match(/catch \(_: HoyContrato\.JsLanza\)/g) || []).length >= 4 && /fun pintarCon\(filtros: CarteraContrato\.Filtros\)/.test(directo) &&
+    /fun abrirConFiltros\(saliente: Activity, filtros: CarteraContrato\.Filtros\)/.test(directo) &&
+    /!CarteraNavegacion\.FILTROS_DIRECTOS && hayFiltroEnPantalla\(\)/.test(espejo) && /fun desfaseDeFiltros\(/.test(espejo) && /"filtros", CarteraNavegacion\.resumen\(\)/.test(directo));
+  const txt = recortar('function _ajFbCarteraFiltrosTexto(f)');
+  const pinta = f => { const c2 = vm.createContext({}); vm.runInContext(txt + '\nglobalThis.__t = _ajFbCarteraFiltrosTexto(' + JSON.stringify(f) + ');', c2); return c2.__t; };
+  const base = { activo: true, pintados: 9, porJs: 2, ultimoMotivo: 'Cartera no está abierta', atrasados: 3, lanzan: 1, adoptados: 1, desfases: 1, ultimoDesfase: 'Kotlin esperaba A y JS tiene B', vencidosKotlin: 2, vencidosJs: 1 };
+  const t1 = pinta(base), t2 = pinta({ ...base, activo: false });
+  comprueba('Permisos: «Filtros desde Kotlin» con toques, vencidos, atrasados, los que JS no puede pintar y desfases; apagado lo dice; nombres = CarteraNavegacion.resumen',
+    /Filtros desde Kotlin: 9 toques repintados sin esperar a JS · 2 por JS \(último: Cartera no está abierta\)/.test(t1) && /«Ver los vencidos»: 2 desde Kotlin · 1 por JS/.test(t1) &&
+    /3 contratos de JS atrasados/.test(t1) && /⚠️ 1 desfase de filtros con JS: Kotlin esperaba A y JS tiene B/.test(t1) && /apagados \(CarteraNavegacion\.FILTROS_DIRECTOS\)/.test(t2) &&
+    Object.keys(base).every(k => nav.includes('o.put("' + k + '"') && txt.includes('f.' + k)), t1);
 }
 
 process.stdout.write(JSON.stringify({ hechos, fallos }));

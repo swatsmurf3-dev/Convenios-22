@@ -105,10 +105,37 @@ object EspejoCartera {
         // nativa» vacía en Permisos para un espejo apagado.
         if (!ACTIVO) return "espejo apagado"
         val c = Espejos.de(NOMBRE, TITULO)
+        // v418: con los filtros directos Kotlin arma CON los filtros de JS,
+        // así que un filtro puesto ya no la cierra (la v417 sí).
         return CarteraContrato.motivoCompuertaCerrada(
             c.activo, c.identicas, c.difieren, c.errores,
-            ultimoComparable, ultimoIdentico, hayFiltroEnPantalla()
+            ultimoComparable, ultimoIdentico, !CarteraNavegacion.FILTROS_DIRECTOS && hayFiltroEnPantalla()
         )
+    }
+
+    /**
+     * v418 · JS ya procesó el último toque de filtros de Kotlin y quedó con
+     * OTROS filtros (CarteraNavegacion): la regla portada no es la de JS.
+     * Cuenta como diferencia confirmada: la compuerta se cierra en esta sesión.
+     */
+    fun desfaseDeFiltros(detalle: String) {
+        if (!ACTIVO) return
+        try {
+            hilo.execute {
+                try {
+                    val c = Espejos.de(NOMBRE, TITULO)
+                    ultimoIdentico = false
+                    c.difieren++
+                    c.ultimaDiferencia = "filtros de Cartera: $detalle"
+                    c.ultimaDiferenciaMs = System.currentTimeMillis()
+                    Traza.anota("EspejoCartera", c.ultimaDiferencia)
+                } catch (err: Throwable) {
+                    Traza.anota("EspejoCartera.desfase", err)
+                }
+            }
+        } catch (err: Throwable) {
+            Traza.anota("EspejoCartera.desfase", err)
+        }
     }
 
     private fun hayFiltroEnPantalla(): Boolean =
@@ -145,16 +172,21 @@ object EspejoCartera {
             val urgencia = call.getString("gruposUrgenciaJson") ?: "[]"
             val zona = call.getString("gruposZonaJson") ?: "[]"
             val disponibles = call.getString("zonasDisponiblesJson") ?: "[]"
-            // Lo que está en pantalla ahora lo pintó JS (ver CarteraDirecto).
-            CarteraDirecto.pintoJs()
+            // v418: los filtros que dice tener JS (null sin el interruptor de
+            // CarteraNavegacion). «Lo pintó JS» (CarteraDirecto.pintoJs) lo
+            // dice ahora el plugin, que es quien sabe si lo pinta.
+            val filtros = CarteraNavegacion.leer(call.getString("estadoJson")).filtros
             val gen = ultimo.incrementAndGet()
-            hilo.execute { preparar(gen, ahora, kpis, urgencia, zona, disponibles) }
+            hilo.execute { preparar(gen, ahora, kpis, urgencia, zona, disponibles, filtros) }
         } catch (err: Throwable) {
             Traza.anota("EspejoCartera.recibir", err)
         }
     }
 
-    private fun preparar(gen: Long, ahora: Long, kpis: String, urgencia: String, zona: String, disponibles: String) {
+    private fun preparar(
+        gen: Long, ahora: Long, kpis: String, urgencia: String, zona: String, disponibles: String,
+        filtros: CarteraContrato.Filtros?
+    ) {
         if (gen != ultimo.get()) return
         try {
             // Las mismas cuatro llaves que devuelve CarteraContrato.armar.
@@ -164,8 +196,11 @@ object EspejoCartera {
             arbol["gruposZona"] = Espejos.aArbol(JSONTokener(zona).nextValue())
             arbol["zonasDisponibles"] = Espejos.aArbol(JSONTokener(disponibles).nextValue())
             val js = CarteraContrato.sinMiniaturas(arbol)
-            val comparable = !CarteraContrato.dejaClientesFuera(js)
-            miniaturas = CarteraContrato.miniaturasNuevas(miniaturas, arbol, comparable)
+            val completa = !CarteraContrato.dejaClientesFuera(js)
+            miniaturas = CarteraContrato.miniaturasNuevas(miniaturas, arbol, completa)
+            // v418: con los filtros de JS se compara SIEMPRE (Kotlin arma con
+            // ellos); sin ellos, como la v417: solo si no dejó a nadie fuera.
+            val comparable = filtros != null || completa
             ultimoComparable = comparable
             if (!comparable) {
                 Espejos.sinComparar(NOMBRE, TITULO)
@@ -180,7 +215,13 @@ object EspejoCartera {
             var intentos = 0
             Espejos.comparar(NOMBRE, TITULO, js, confirmar = true) {
                 val crudos = FirebaseNativeBridge.clientesCrudosParaEspejo() ?: return@comparar null
-                val nativo = CarteraContrato.armar(crudos, ahora)
+                val nativo: Map<String, Any?> = try {
+                    CarteraContrato.armar(crudos, ahora, filtros ?: CarteraContrato.Filtros())
+                } catch (e: HoyContrato.JsLanza) {
+                    // JS armó su lista y Kotlin dice que JS lanzaría: diferencia.
+                    // (en «kpis», para que la diferencia lo diga en la primera línea).
+                    mapOf("kpis" to "Kotlin lanzaría: " + (e.message ?: "JsLanza"))
+                }
                 intentos++
                 val igual = EspejoArbol.primeraDiferencia(js, nativo) == null
                 ultimoIdentico = igual

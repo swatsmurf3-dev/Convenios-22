@@ -40,6 +40,12 @@ import org.json.JSONObject
  *
  * Interruptor: ABRIR_DIRECTO. En false, Hoy vuelve a abrirse solo por
  * JS, exactamente como en la v412.
+ *
+ * v418: Kotlin arma Hoy en el ESTADO que tiene JS (día elegido, franja
+ * y búsqueda; HoyNavegacion lleva la copia), así que abre y repinta
+ * también con una búsqueda puesta, y pinta él mismo cada letra del
+ * buscador (pintarNavegacion). Con HoyNavegacion.NAVEGAR_DIRECTO en
+ * false vuelve a armar solo el día de hoy sin búsqueda, como la v417.
  */
 object HoyDirecto {
 
@@ -89,9 +95,16 @@ object HoyDirecto {
             val cerrada = EspejoHoy.compuertaCerrada()
             if (cerrada != null) return dejarAJs(cerrada)
             val clientes = FirebaseNativeBridge.clientesParaEspejo() ?: return dejarAJs("sin cartera nativa")
+            // v418: en el estado que tiene JS (día, franja, búsqueda). Sin
+            // él todavía, lo arma JS.
+            if (HoyNavegacion.NAVEGAR_DIRECTO && HoyNavegacion.estadoParaPintar() == null) return dejarAJs("sin el estado de Hoy de JS")
 
             val t0 = System.nanoTime()
-            val datos = datosNativos(clientes)
+            val datos = try {
+                datosNativos(clientes, HoyNavegacion.estadoParaPintar())
+            } catch (_: HoyContrato.JsLanza) {
+                return dejarAJs("la búsqueda hace fallar a JS")
+            }
             msArmado = (System.nanoTime() - t0) / 1_000_000L
 
             // Hoy ya vive (quedó debajo de otra pantalla): se repinta y se
@@ -128,19 +141,76 @@ object HoyDirecto {
         }
     }
 
-    /** El contrato de Hoy armado en Kotlin, en la forma del buzón de HoySheet. */
-    private fun datosNativos(clientes: List<HoyContrato.Cliente>): HoySheet.Datos {
-        val contrato = HoyContrato.armar(clientes, System.currentTimeMillis())
+    /**
+     * El contrato de Hoy armado en Kotlin, en la forma del buzón de HoySheet.
+     * `estado`: el de JS (v418, con su franja); null = el día de hoy sin
+     * búsqueda y sin franja, como la v417. Lanza HoyContrato.JsLanza donde
+     * JS lanzaría: quien llama no pinta.
+     */
+    private fun datosNativos(clientes: List<HoyContrato.Cliente>, estado: HoyContrato.Estado?): HoySheet.Datos {
+        val ahora = System.currentTimeMillis()
+        val contrato = if (estado != null) HoyContrato.armarEn(clientes, ahora, estado) else HoyContrato.armar(clientes, ahora)
         val vacio = contrato["vacio"]
+        val franja = contrato["franja"]
         return HoySheet.Datos(
             cabeceraJson = aJson(contrato["cabecera"]).toString(),
             seccionesJson = aJson(contrato["secciones"]).toString(),
             vacioJson = if (vacio == null) "" else aJson(vacio).toString(),
             textoMas = (contrato["textoMas"] as? String) ?: "",
-            franjaJson = "[]",
+            franjaJson = if (franja == null) "[]" else aJson(franja).toString(),
             rutaJson = ultimaRutaJson
         )
     }
+
+    // ═══════════════════════════════════════════════════════════════
+    // v418 · LA BÚSQUEDA (Y LA FRANJA) PINTADAS DESDE KOTLIN
+    // ═══════════════════════════════════════════════════════════════
+    // HoyNavegacion avanza el estado con el toque y, si esto dice que
+    // sí, pide pintar aquí. Misma compuerta que el repintado nativo: la
+    // del espejo de Hoy, con Hoy abierta y la cartera nativa leída.
+
+    /** ¿Puede Kotlin pintar el toque? null = sí; si no, el motivo (sale en Permisos). */
+    fun motivoParaPintarNavegacion(): String? = when {
+        !ABRIR_DIRECTO -> "interruptor de Hoy directo apagado"
+        !HoySheet.yaEstaAbierta() -> "Hoy no está abierta"
+        FirebaseNativeBridge.clientesParaEspejo() == null -> "sin cartera nativa"
+        else -> EspejoHoy.compuertaCerrada()
+    }
+
+    /** Arma en su hilo y pinta en el principal. Nunca lanza. */
+    fun pintarNavegacion(estado: HoyContrato.Estado) {
+        try {
+            hiloRepintado.execute {
+                try {
+                    val clientes = FirebaseNativeBridge.clientesParaEspejo()
+                    // La compuerta se vuelve a mirar con los datos en la mano.
+                    if (clientes == null || EspejoHoy.compuertaCerrada() != null) {
+                        HoyNavegacion.noPinto(false)
+                        return@execute
+                    }
+                    val d = try {
+                        datosNativos(clientes, estado)
+                    } catch (_: HoyContrato.JsLanza) {
+                        // JS tampoco va a pintar esta búsqueda: se queda lo de antes.
+                        HoyNavegacion.noPinto(true)
+                        return@execute
+                    }
+                    HoySheet.actualizarSiEstaAbierta(
+                        d.cabeceraJson, d.seccionesJson, d.vacioJson,
+                        d.textoMas, d.franjaJson, d.rutaJson
+                    )
+                    HoyNavegacion.pinto()
+                } catch (err: Throwable) {
+                    HoyNavegacion.noPinto(false)
+                    Traza.anota("hoy.navegacion.pintar", err)
+                }
+            }
+        } catch (err: Throwable) {
+            HoyNavegacion.noPinto(false)
+            Traza.anota("hoy.navegacion.pintar", err)
+        }
+    }
+    // ═══ fin de LA BÚSQUEDA DESDE KOTLIN (v418) ═══
 
     /**
      * Lo llama FirebaseNativeBridge cada vez que llega una lectura nueva
@@ -158,7 +228,13 @@ object HoyDirecto {
                     // La compuerta se vuelve a mirar ya con los datos en
                     // la mano: pudo cerrarse mientras esto esperaba turno.
                     if (EspejoHoy.compuertaCerrada() != null) return@execute
-                    val d = datosNativos(clientes)
+                    // v418: en el estado de JS (con su búsqueda); sin él, lo pinta JS.
+                    if (HoyNavegacion.NAVEGAR_DIRECTO && HoyNavegacion.estadoParaPintar() == null) return@execute
+                    val d = try {
+                        datosNativos(clientes, HoyNavegacion.estadoParaPintar())
+                    } catch (_: HoyContrato.JsLanza) {
+                        return@execute
+                    }
                     HoySheet.actualizarSiEstaAbierta(
                         d.cabeceraJson, d.seccionesJson, d.vacioJson,
                         d.textoMas, d.franjaJson, d.rutaJson
@@ -206,6 +282,9 @@ object HoyDirecto {
         o.put("msArmado", msArmado)
         o.put("repintados", repintados)
         o.put("repintarNativo", REPINTAR_NATIVO)
+        // v418: la búsqueda desde Kotlin y el cobro rápido nativo.
+        try { o.put("navegacion", HoyNavegacion.resumen()) } catch (t: Throwable) { Traza.anota("HoyDirecto.resumen", t) }
+        try { o.put("cobro", CobroNativo.resumen()) } catch (t: Throwable) { Traza.anota("HoyDirecto.resumen", t) }
         return o
     }
 }

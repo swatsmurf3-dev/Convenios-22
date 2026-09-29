@@ -30,11 +30,12 @@ import java.util.TimeZone
  * árbol. Cuando diga «idéntico» durante días de campo, Cartera podrá
  * armarse sin el WebView (ver MIGRACION.md, paso 3).
  *
- * ALCANCE: la cartera SIN filtros ni búsqueda y SIN miniaturas. Los tres
- * filtros y la búsqueda son estado de JS (`_carteraFiltro*`,
- * `dashBusqueda`) que Kotlin no ve; la miniatura (`fotoMiniDataUrl`)
- * vive en otro nodo de Firebase que el lado nativo no lee. EspejoCartera
- * quita la miniatura de lo que mandó JS (sinMiniaturas) y no compara
+ * ALCANCE: la cartera SIN miniaturas; hasta la v417 también sin filtros
+ * ni búsqueda. Desde la v418 armar() recibe los filtros que JS dice tener
+ * (estadoJson: `_carteraFiltro*` y `dashBusqueda`) y los aplica igual que
+ * `_listaFiltradaCartera`. La miniatura (`fotoMiniDataUrl`) sale de las
+ * que mandó JS. EspejoCartera quita la miniatura de lo que mandó JS
+ * (sinMiniaturas); sin el estado de JS (interruptor apagado) no compara
  * cuando algún filtro dejó clientes fuera (dejaClientesFuera).
  *
  * ─────────────────────────────────────────────────────────────────
@@ -640,15 +641,20 @@ object CarteraContrato {
     }
 
     /**
-     * El contrato de Cartera, sin filtros. `crudos` es
+     * El contrato de Cartera. `crudos` es
      * FirebaseNativeBridge.clientesCrudosParaEspejo(), en cualquier orden.
-     * `ahoraMs` hace de `new Date()` en pagoIdx.
+     * `ahoraMs` hace de `new Date()` en pagoIdx. `filtros` (v418): los de
+     * JS (`_listaFiltradaCartera`); sin ellos, la cartera completa.
+     *
+     * Lanza HoyContrato.JsLanza donde JS lanzaría (la búsqueda sobre un
+     * cliente sin nombre de texto: ver filtrar()).
      */
-    fun armar(crudos: List<Pair<String, Map<String, Any?>>>, ahoraMs: Long): Map<String, Any?> {
+    fun armar(crudos: List<Pair<String, Map<String, Any?>>>, ahoraMs: Long, filtros: Filtros = Filtros()): Map<String, Any?> {
         val lista = enOrdenDeJs(crudos).map { Cli(it.first, it.second) }
         val estados = HashMap<String, String>()
         // Función local y no lambda en un val: se llama desde varios sitios (CLAUDE.md §7).
         fun estado(c: Cli): String = estados.getOrPut(c.clave) { estadoJs(c.v, ahoraMs) }
+        val filtrada = if (filtros.vacios()) lista else filtrar(lista, filtros, ::estado)
 
         // _kpisCarteraAJson — siempre sobre la cartera completa. OJO: aquí
         // la cuota va SIN `||0`, así que un cliente sin cuota (una ruta del
@@ -666,12 +672,11 @@ object CarteraContrato {
         kpis["liquidados"] = lista.count { estado(it) == "liquidado" }
         kpis["rutas"] = lista.count { estado(it) == "ruta" }
 
-        // _gruposZonaConMapa(_cli2PorZonaFiltrada(lista)): sin filtro, el
-        // catálogo y los grupos son lo mismo, pero se arma igual que en JS
-        // (catálogo primero, luego lo filtrado) para que el día que Kotlin
-        // filtre, esto no cambie.
+        // _gruposZonaConMapa(_cli2PorZonaFiltrada(listaFiltrada)): el
+        // catálogo (todas las zonas, para que el mapa no cambie de forma al
+        // filtrar) primero, luego lo filtrado.
         val catalogo = porZona(lista)
-        val grupos = porZona(lista)
+        val grupos = porZona(filtrada)
         val nombres = LinkedHashSet<String>()
         nombres.addAll(ordenDeObjetoJs(catalogo.keys))
         nombres.addAll(ordenDeObjetoJs(grupos.keys))
@@ -680,7 +685,7 @@ object CarteraContrato {
 
         val contrato = LinkedHashMap<String, Any?>()
         contrato["kpis"] = kpis
-        contrato["gruposUrgencia"] = gruposUrgencia(lista, ::estado)
+        contrato["gruposUrgencia"] = gruposUrgencia(filtrada, ::estado)
         contrato["gruposZona"] = gruposZona
         contrato["zonasDisponibles"] = ordenDeObjetoJs(catalogo.keys)
         return contrato
@@ -840,4 +845,64 @@ object CarteraContrato {
         !ultimoIdentico -> "la última comparación está por confirmarse"
         else -> null
     }
+
+    // ═══════════════════════════════════════════════════════════════
+    // v418 · LOS FILTROS Y LA BÚSQUEDA DE JS
+    // ═══════════════════════════════════════════════════════════════
+    //
+    // Hasta la v417 Kotlin armaba Cartera SIN filtros y, con un filtro que
+    // dejaba clientes fuera, el espejo no comparaba. Aquí van
+    // `_listaFiltradaCartera` y la regla con la que el oyente de
+    // 'cambioFiltro' mezcla lo que manda la pantalla: con eso Kotlin
+    // repinta Cartera al tocar un filtro sin esperar a JS, y el espejo
+    // compara con los filtros que JS dice tener (estadoJson).
+    //
+    // FALLOS DE JS QUE SE REPRODUCEN TAL CUAL (anotados, sin corregir):
+    //  · La búsqueda hace `c.nombre.toLowerCase()` y
+    //    `c.numCliente.toLowerCase()` SIN `||''`: basta UN cliente sin
+    //    numCliente (o con un nombre que no es texto) cuyo nombre no
+    //    contenga lo buscado para que JS lance y la búsqueda no repinte
+    //    nada. Kotlin lanza HoyContrato.JsLanza en el mismo caso.
+    //  · El filtro de tipo «Convenio» compara `c.tipo === 'convenio'`: los
+    //    convenios guardados con tipo '' (los del formulario) no salen.
+    //  · El filtro se queda en JS al cerrar Cartera, pero la pantalla nueva
+    //    arrancaba con los botones en «Todos» y la búsqueda vacía: una lista
+    //    filtrada que decía no estarlo. Desde la v418 CarteraSheet arranca
+    //    con los filtros que Kotlin sabe que tiene JS (CarteraNavegacion).
+
+    /** Los filtros de Cartera en JS: _carteraFiltroEstado, _carteraFiltroTipo, _carteraFiltroZona y dashBusqueda. */
+    data class Filtros(val estado: String = "", val tipo: String = "", val zona: String = "", val busqueda: String = "") {
+        fun vacios(): Boolean = estado.isEmpty() && tipo.isEmpty() && zona.isEmpty() && busqueda.isEmpty()
+    }
+
+    /**
+     * El oyente de 'cambioFiltro': cada llave que llega COMO TEXTO
+     * reemplaza la suya (`typeof datos.x === 'string'`); las demás se
+     * quedan como estaban. La búsqueda se guarda tal cual, sin recortar.
+     */
+    fun conCambio(f: Filtros, estado: Any?, tipo: Any?, zona: Any?, busqueda: Any?): Filtros = Filtros(
+        estado = estado as? String ?: f.estado,
+        tipo = tipo as? String ?: f.tipo,
+        zona = zona as? String ?: f.zona,
+        busqueda = busqueda as? String ?: f.busqueda,
+    )
+
+    /** `c.x.toLowerCase()` sin `||''`: si no es texto, JS lanza. */
+    private fun minusculasEstrictas(v: Any?, campo: String): String {
+        if (v is String) return HoyContrato.minusculasJs(v)
+        throw HoyContrato.JsLanza("TypeError: c.$campo.toLowerCase (" + (if (v == null) "undefined" else HoyContrato.texto(v)) + ")")
+    }
+
+    /** index.html — _listaFiltradaCartera, sobre la lista ya en el orden de getList(). */
+    private fun filtrar(lista: List<Cli>, f: Filtros, estado: (Cli) -> String): List<Cli> {
+        val q = HoyContrato.minusculasJs(f.busqueda)
+        return lista.filter { c ->
+            (q.isEmpty() || minusculasEstrictas(c.v["nombre"], "nombre").contains(q) ||
+                minusculasEstrictas(c.v["numCliente"], "numCliente").contains(q)) &&
+                (f.zona.isEmpty() || igualEstrictoJs(c.v["zona"], f.zona)) &&
+                (f.estado.isEmpty() || estado(c) == f.estado) &&
+                (f.tipo.isEmpty() || igualEstrictoJs(c.v["tipo"], f.tipo))
+        }
+    }
+    // ═══ fin de LOS FILTROS (v418) ═══
 }

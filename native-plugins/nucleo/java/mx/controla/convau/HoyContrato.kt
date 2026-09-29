@@ -21,15 +21,15 @@ import java.util.Calendar
  * WebView — y con eso desaparece el viaje que causa las ventanas
  * muertas.
  *
- * ALCANCE: el día de HOY y sin búsqueda, que es como se usa en la
- * calle. Otro día del calendario o una búsqueda activa no se comparan
- * (JS lo avisa con `espejoComparable`). Tampoco se arman `franjaJson`
- * (oculta desde la v179) ni `rutaJson` (la lista del banco): van en su
- * propio tramo.
+ * ALCANCE: hasta la v417, el día de HOY y sin búsqueda. Desde la v418
+ * (armarEn) cualquier día elegido, la franja de 14 días y la búsqueda,
+ * con el estado que JS manda en estadoJson; Kotlin repinta Hoy él mismo
+ * al tocar la búsqueda (HoyNavegacion). Sigue sin armarse `rutaJson`
+ * (la lista del banco): se usa la última que mandó JS.
  *
- * Kotlin puro, sin Android: lo prueban HoyContratoTest en el CI y
- * herramientas/espejo-hoy.mjs, que lo transcribe y lo compara contra el
- * JS de producción ejecutado de verdad.
+ * Kotlin puro, sin Android: lo prueban HoyContratoTest y
+ * HoyNavegacionTest en el CI, y herramientas/espejo-hoy.mjs, que lo
+ * transcribe y lo compara contra el JS de producción ejecutado de verdad.
  */
 object HoyContrato {
 
@@ -391,29 +391,271 @@ object HoyContrato {
      * textoMas, ya como árbol. `vacio` es null cuando JS manda ''.
      *
      * `clientes` va en el orden de Firebase, que es el de getList().
+     *
+     * Desde la v418 es armarEn() con el estado de hoy, sin la franja: un
+     * solo cálculo para los dos, así el día de hoy y otro día no pueden
+     * separarse sin que el espejo lo vea.
      */
     fun armar(clientes: List<Cliente>, ahoraMs: Long): Map<String, Any?> {
-        val cal = Calendar.getInstance()
-        cal.timeInMillis = ahoraMs
-        val dow = cal.get(Calendar.DAY_OF_WEEK) - 1
-        val fechaHoy = fechaDelHistorial(ahoraMs)
+        val contrato = LinkedHashMap(armarEn(clientes, ahoraMs, estadoDeHoy(ahoraMs)))
+        contrato.remove("franja")
+        return contrato
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // v418 · HOY EN CUALQUIER DÍA, CON SU FRANJA Y CON BÚSQUEDA
+    // ═══════════════════════════════════════════════════════════════
+    //
+    // Hasta la v417 Kotlin solo sabía armar el día de hoy sin búsqueda;
+    // lo demás iba por JS y el espejo lo contaba «sin comparar». Aquí va
+    // el resto de `_hoyContratoNativo()` y lo que mueve su estado: los
+    // oyentes de 'hoyDia', 'hoySemana', 'hoyVolverHoy', 'buscarHoy' y
+    // 'hoyCerrada' de index.html. Con eso Kotlin repinta Hoy él mismo al
+    // tocar la búsqueda (o la franja, que hoy está oculta) sin esperar a
+    // JS, y el espejo compara todos los estados.
+    //
+    // EL ESTADO ES EL DE JS. calSelectedDate, calStripStart y hoyBusqueda
+    // viven en index.html; Kotlin guarda una copia que avanza con cada
+    // toque (las mismas reglas que los oyentes) y que se corrige con la
+    // que JS manda en cada contrato (estadoJson). Ver HoyNavegacion.kt y
+    // SeguimientoDeEstado.kt.
+    //
+    // FALLOS DE JS QUE SE REPRODUCEN TAL CUAL (anotados, sin corregir):
+    //  · fechaCompleta es SIEMPRE la de hoy, aunque se mire otro día:
+    //    `${ahora.getDate()} de …` y no `sel`. En otro día la cabecera dice
+    //    «Martes» con la fecha de hoy.
+    //  · calSelectedDate se fija al cargar la página y nada lo mueve a
+    //    medianoche: si la app queda abierta de un día para otro, Hoy
+    //    sigue enseñando el día en que se abrió (los botones de «Hoy» y de
+    //    semana están ocultos desde la v179). El título dice «Nada
+    //    programado para hoy» en cualquier día.
+    //  · La búsqueda hace `(c.numCliente||'').toLowerCase()`: un
+    //    numCliente guardado como NÚMERO (o un nombre que no es texto)
+    //    hace lanzar a JS y la búsqueda no repinta nada. Kotlin lanza
+    //    JsLanza en el mismo caso y tampoco pinta.
+
+    /** JS lanzaría aquí (un TypeError): quien arma no pinta nada, como JS. */
+    class JsLanza(mensaje: String) : RuntimeException(mensaje)
+
+    /**
+     * Un día del calendario, sin hora: lo que JS guarda en calSelectedDate
+     * y calStripStart (siempre la medianoche local de un día). `mes` 1–12.
+     */
+    data class Fecha(val anio: Int, val mes: Int, val dia: Int)
+
+    /**
+     * El estado de la pantalla Hoy que vive en JS: el día elegido
+     * (calSelectedDate), el primer día de la franja (calStripStart) y la
+     * búsqueda (hoyBusqueda, ya recortada y en minúsculas).
+     */
+    data class Estado(val dia: Fecha, val franja: Fecha, val busqueda: String)
+
+    /** El estado con el que JS arranca: hoy, la franja desde hoy y sin búsqueda. */
+    fun estadoDeHoy(ahoraMs: Long): Estado {
+        val f = fechaDe(ahoraMs)
+        return Estado(f, f, "")
+    }
+
+    /** El día (local, en la zona del teléfono) de un instante: `_calNormalizar(new Date(ms))`. */
+    fun fechaDe(ms: Long): Fecha {
+        // GregorianCalendar y no Calendar.getInstance(): con el teléfono en
+        // tailandés o japonés getInstance() da otro calendario.
+        val cal = java.util.GregorianCalendar(java.util.TimeZone.getDefault())
+        cal.gregorianChange = java.util.Date(Long.MIN_VALUE)
+        cal.timeInMillis = ms
+        return Fecha(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH))
+    }
+
+    /** Días desde el 1-ene-1970 (gregoriano proléptico, algoritmo de H. Hinnant). */
+    fun diasDesdeEpoca(f: Fecha): Long {
+        val a = if (f.mes <= 2) f.anio.toLong() - 1 else f.anio.toLong()
+        val era = (if (a >= 0) a else a - 399) / 400
+        val yoe = a - era * 400
+        val mp = (f.mes + 9) % 12
+        val doy = (153 * mp + 2) / 5 + f.dia - 1
+        val doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+        return era * 146097 + doe - 719468
+    }
+
+    /** El inverso de diasDesdeEpoca. */
+    fun fechaDeDias(dias: Long): Fecha {
+        val z = dias + 719_468L
+        val era = (if (z >= 0) z else z - 146_096L) / 146_097L
+        val doe = z - era * 146_097L
+        val yoe = (doe - doe / 1460L + doe / 36_524L - doe / 146_096L) / 365L
+        val doy = doe - (365L * yoe + yoe / 4L - yoe / 100L)
+        val mp = (5L * doy + 2L) / 153L
+        val d = doy - (153L * mp + 2L) / 5L + 1L
+        val m = if (mp < 10L) mp + 3L else mp - 9L
+        val y = yoe + era * 400L + (if (m <= 2L) 1L else 0L)
+        return Fecha(y.toInt(), m.toInt(), d.toInt())
+    }
+
+    /** `new Date(y, m, d + dias)`: el día que queda, con el desborde de mes y año de JS. */
+    fun sumarDias(f: Fecha, dias: Int): Fecha = fechaDeDias(diasDesdeEpoca(f) + dias)
+
+    /** `getDay()`: 0 = domingo. El 1-ene-1970 fue jueves. */
+    fun diaDeLaSemana(f: Fecha): Int = Math.floorMod(diasDesdeEpoca(f) + 4, 7L).toInt()
+
+    /** `_calKey(d)`: AAAA-MM-DD (el año sin rellenar, como getFullYear()). */
+    fun clave(f: Fecha): String =
+        "" + f.anio + "-" + (if (f.mes < 10) "0" else "") + f.mes + "-" + (if (f.dia < 10) "0" else "") + f.dia
+
+    private val CLAVE = Regex("""^(-?\d{1,6})-(\d{2})-(\d{2})$""")
+
+    /**
+     * Una clave tal como la escribe `_calKey` (la que viaja en estadoJson),
+     * o null. Estricta a propósito: una fecha que JS no escribió así
+     * (una «Invalid Date» da "NaN-NaN-NaN") no se adivina.
+     */
+    fun fechaDeClave(s: String?): Fecha? {
+        val m = CLAVE.matchEntire(s ?: return null) ?: return null
+        val f = Fecha(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt())
+        return if (f.mes in 1..12 && f.dia in 1..31 && fechaDeDias(diasDesdeEpoca(f)) == f) f else null
+    }
+
+    /**
+     * `_calFromKey(key)`: `key.split('-').map(Number)` y `new Date(y, m-1, d)`,
+     * con lo que hace el constructor de Date: cada parte truncada, el mes
+     * y el día desbordan ("2026-13-40" es el 9 de febrero de 2027) y un
+     * año de 0 a 99 es 1900 + año. null = «Invalid Date» (alguna parte no
+     * es número, o se sale del rango de fechas de JS).
+     */
+    fun fechaDeCalFromKey(key: String): Fecha? {
+        val partes = key.split("-")
+        fun parte(i: Int): Double = if (i < partes.size) CarteraContrato.textoANumero(partes[i]) else Double.NaN
+        val y = parte(0)
+        val m = parte(1) - 1
+        val d = parte(2)
+        if (listOf(y, m, d).any { it.isNaN() || it.isInfinite() }) return null
+        var anio = truncar(y)
+        if (anio in 0.0..99.0) anio += 1900.0
+        val mes = truncar(m)
+        val dia = truncar(d)
+        // MakeDay: el mes desborda al año; el día, a los días.
+        val anioTotal = anio + Math.floor(mes / 12.0)
+        val mesEnAnio = Math.floorMod(mes.toLong(), 12L).toInt()
+        if (Math.abs(anioTotal) > 400_000.0 || Math.abs(dia) > 1e9) return null
+        val dias = diasDesdeEpoca(Fecha(anioTotal.toInt(), mesEnAnio + 1, 1)) + dia.toLong() - 1
+        // TimeClip: ±8.64e15 ms son ±1e8 días exactos.
+        if (Math.abs(dias) > 100_000_000L) return null
+        return fechaDeDias(dias)
+    }
+
+    private fun truncar(x: Double): Double = if (x < 0) Math.ceil(x) else Math.floor(x)
+
+    /** `toLowerCase()` de JS: el mapeo de Unicode sin idioma (Locale.ROOT, no el del teléfono: en turco la I sería otra). */
+    fun minusculasJs(s: String): String = s.lowercase(java.util.Locale.ROOT)
+
+    // ── Lo que mueve el estado: los oyentes de index.html ──────────
+
+    /** 'buscarHoy' {texto}: `hoyBusqueda=(d&&d.texto||'').trim().toLowerCase()`. */
+    fun alBuscar(e: Estado, texto: String): Estado = e.copy(busqueda = minusculasJs(Escrituras.recortarJs(texto)))
+
+    /** 'hoyDia' {fechaKey}: `if(!d||!d.fechaKey) return; calSelectedDate=_calFromKey(d.fechaKey)`. null = JS queda con una fecha inválida. */
+    fun alElegirDia(e: Estado, fechaKey: String): Estado? {
+        if (fechaKey.isEmpty()) return e
+        val f = fechaDeCalFromKey(fechaKey) ?: return null
+        return e.copy(dia = f)
+    }
+
+    /** 'hoySemana' {dias}: la franja se mueve `dias` días; el día elegido no. */
+    fun alMoverSemana(e: Estado, dias: Int): Estado = e.copy(franja = sumarDias(e.franja, dias))
+
+    /** 'hoyVolverHoy': el día Y la franja vuelven a hoy (la búsqueda no se toca). */
+    fun alVolverAHoy(e: Estado, ahoraMs: Long): Estado {
+        val f = fechaDe(ahoraMs)
+        return e.copy(dia = f, franja = f)
+    }
+
+    /** 'hoyCerrada': `hoyBusqueda=''` (el día y la franja se quedan). */
+    fun alCerrar(e: Estado): Estado = e.copy(busqueda = "")
+
+    // ── La búsqueda ─────────────────────────────────────────────────
+
+    /** `(v||'').toLowerCase()`: lo falso es ''; un texto, en minúsculas; lo demás hace lanzar a JS. */
+    private fun minusculasDe(v: Any?): String {
+        if (!verdadero(v)) return ""
+        if (v is String) return minusculasJs(v)
+        throw JsLanza("TypeError: (" + texto(v) + ").toLowerCase is not a function")
+    }
+
+    /** El `match` de `_hoyContratoNativo`: nombre o numCliente contienen la búsqueda. */
+    private fun coincide(c: Cliente, q: String): Boolean {
+        if (q.isEmpty()) return true
+        if (minusculasDe(c.nombre).contains(q)) return true
+        return minusculasDe(c.numCliente).contains(q)
+    }
+
+    // ── La franja de 14 días: `_franja14Dias()` + `_agendaCargaPorDow()` ──
+
+    private fun franja(clientes: List<Cliente>, e: Estado, ahoraMs: Long, estado: (Cliente) -> String): List<Map<String, Any?>> {
+        val conteo = IntArray(7)
+        val vencido = BooleanArray(7)
+        for (c in clientes) {
+            if (estado(c) == "liquidado") continue
+            val dow = Cartera.DIAS_SEMANA[c.base.diaPago] ?: continue
+            conteo[dow]++
+            if (estado(c) == "vencido") vencido[dow] = true
+        }
+        val hoy = fechaDe(ahoraMs)
+        val out = ArrayList<Map<String, Any?>>(14)
+        for (i in 0 until 14) {
+            val d = sumarDias(e.franja, i)
+            val dow = diaDeLaSemana(d)
+            val m = LinkedHashMap<String, Any?>()
+            m["fechaKey"] = clave(d)
+            m["dow"] = DIAS_ES[dow].substring(0, 3)
+            m["num"] = d.dia.toString()
+            m["conteo"] = conteo[dow]
+            m["vencido"] = vencido[dow]
+            m["esHoy"] = d == hoy
+            m["esSeleccionado"] = d == e.dia
+            out.add(m)
+        }
+        return out
+    }
+
+    // ── El contrato en cualquier estado ─────────────────────────────
+
+    /**
+     * `_hoyContratoNativo()` completo, en el estado `e`: devuelve
+     * {cabecera, secciones, vacio, textoMas, franja} (franja = franjaJson
+     * ya como árbol). El estado de cada cliente se mide contra `ahoraMs`
+     * (JS usa `new Date()`), y «cobrado» es cobrado EL DÍA ELEGIDO.
+     *
+     * Lanza JsLanza cuando JS lanzaría (ver la búsqueda).
+     */
+    fun armarEn(clientes: List<Cliente>, ahoraMs: Long, e: Estado): Map<String, Any?> {
+        val hoy = fechaDe(ahoraMs)
+        val sel = e.dia
+        val dow = diaDeLaSemana(sel)
+        // `(esDiaDeHoy?ahora:sel).toLocaleDateString('es-MX')`: en los dos
+        // casos es el día elegido, D/M/AAAA sin ceros.
+        val fechaDia = "" + sel.dia + "/" + sel.mes + "/" + sel.anio
 
         val estados = HashMap<String, String>()
         fun estado(c: Cliente): String = estados.getOrPut(c.base.clave) { Cartera.estado(c.base, ahoraMs) }
         fun dia(c: Cliente): Int? = Cartera.DIAS_SEMANA[c.base.diaPago]
-        fun cobradoHoy(c: Cliente): Boolean = c.pagos.any { it.fecha == fechaHoy }
+        fun cobradoElDia(c: Cliente): Boolean = c.pagos.any { it.fecha == fechaDia }
 
-        val clientesHoy = clientes.filter { estado(it) != "liquidado" && dia(it) == dow }
-        val pendientes = clientesHoy.filter { !cobradoHoy(it) && estado(it) != "ruta" }
-        val cobrados = clientesHoy.filter { cobradoHoy(it) && estado(it) != "ruta" }
-        val rutas = clientesHoy.filter { estado(it) == "ruta" }
+        val clientesDia = clientes.filter { estado(it) != "liquidado" && dia(it) == dow }
+        val pendientes = clientesDia.filter { !cobradoElDia(it) && estado(it) != "ruta" }
+        val cobrados = clientesDia.filter { cobradoElDia(it) && estado(it) != "ruta" }
+        val rutas = clientesDia.filter { estado(it) == "ruta" }
         val vencidos = clientes.filter { estado(it) == "vencido" && dia(it) != dow }
+
+        val q = e.busqueda
+        val pendShow = pendientes.filter { coincide(it, q) }
+        val cobShow = cobrados.filter { coincide(it, q) }
+        val rutShow = rutas.filter { coincide(it, q) }
+        val venShow = vencidos.filter { coincide(it, q) }
 
         val porVisitar = pendientes.size + rutas.size + vencidos.size
         var recaudado = 0.0
         for (c in cobrados) {
             for (p in c.pagos) {
-                if (p.fecha == fechaHoy) {
+                if (p.fecha == fechaDia) {
                     val m = p.monto
                     if (m != null && !m.isNaN()) recaudado += m
                 }
@@ -426,8 +668,8 @@ object HoyContrato {
 
         val cabecera = LinkedHashMap<String, Any?>()
         cabecera["diaNombre"] = DIAS_ES[dow]
-        cabecera["fechaCompleta"] = "" + cal.get(Calendar.DAY_OF_MONTH) + " de " +
-            MESES_ES[cal.get(Calendar.MONTH)] + " de " + cal.get(Calendar.YEAR)
+        // La fecha de HOY aunque se mire otro día: así lo arma JS (ver arriba).
+        cabecera["fechaCompleta"] = "" + hoy.dia + " de " + MESES_ES[hoy.mes - 1] + " de " + hoy.anio
         cabecera["cobrados"] = cobrados.size
         cabecera["pendientes"] = porVisitar
         cabecera["vencidos"] = vencidos.size
@@ -436,27 +678,34 @@ object HoyContrato {
         cabecera["aviso"] = ""
 
         var vacio: Map<String, Any?>? = null
-        if (clientesHoy.isEmpty() && vencidos.isEmpty() && rutas.isEmpty()) {
+        if (clientesDia.isEmpty() && vencidos.isEmpty() && rutas.isEmpty()) {
             vacio = linkedMapOf(
                 "icono" to "\uD83D\uDE34",
                 "titulo" to "Nada programado para hoy",
                 "detalle" to "No hay cobros para " + DIAS_ES[dow] + "."
             )
+        } else if (q.isNotEmpty() && pendShow.isEmpty() && cobShow.isEmpty() && rutShow.isEmpty() && venShow.isEmpty()) {
+            vacio = linkedMapOf(
+                "icono" to "\uD83D\uDD0D",
+                "titulo" to "Sin coincidencias",
+                "detalle" to "Ningún cliente de hoy coincide con \"$q\"."
+            )
         }
 
+        fun conteo(mostrados: Int, total: Int): String = if (q.isNotEmpty()) "$mostrados de $total" else mostrados.toString()
         val secciones = ArrayList<Map<String, Any?>>()
-        if (pendientes.isNotEmpty()) secciones.add(linkedMapOf(
+        if (pendShow.isNotEmpty()) secciones.add(linkedMapOf(
             "tipo" to "pendiente", "titulo" to "Por cobrar hoy",
-            "conteo" to pendientes.size.toString(),
-            "zonas" to zonas(pendientes) { c, i ->
+            "conteo" to conteo(pendShow.size, pendientes.size),
+            "zonas" to zonas(pendShow) { c, i ->
                 boleto(c, Opciones(numero = i, estado = "pendiente", puedeCobrar = true), ahoraMs)
             }
         ))
-        if (cobrados.isNotEmpty()) secciones.add(linkedMapOf(
+        if (cobShow.isNotEmpty()) secciones.add(linkedMapOf(
             "tipo" to "cobrado", "titulo" to "Ya cobrados",
-            "conteo" to cobrados.size.toString(),
-            "zonas" to zonas(cobrados) { c, _ ->
-                val h = c.pagos.firstOrNull { it.fecha == fechaHoy }
+            "conteo" to conteo(cobShow.size, cobrados.size),
+            "zonas" to zonas(cobShow) { c, _ ->
+                val h = c.pagos.firstOrNull { it.fecha == fechaDia }
                 // `monto: h ? h.monto : c.cuotaSemanal` y después
                 // `o.monto != null ? o.monto : c.cuotaSemanal`: un pago
                 // sin monto cae a la cuota.
@@ -464,20 +713,20 @@ object HoyContrato {
                     monto = h?.monto ?: c.cuotaSemanal, puedeCobrar = false), ahoraMs)
             }
         ))
-        if (rutas.isNotEmpty()) secciones.add(linkedMapOf(
+        if (rutShow.isNotEmpty()) secciones.add(linkedMapOf(
             "tipo" to "ruta", "titulo" to "Rutas de hoy",
-            "conteo" to rutas.size.toString(),
-            "zonas" to zonas(rutas) { c, i ->
+            "conteo" to conteo(rutShow.size, rutas.size),
+            "zonas" to zonas(rutShow) { c, i ->
                 boleto(c, Opciones(numero = i, estado = "ruta", estadoTexto = "Ruta",
                     sinMonto = true, puedeCobrar = false), ahoraMs)
             }
         ))
         var textoMas = ""
-        if (vencidos.isNotEmpty()) {
-            val primeros = vencidos.take(5)
+        if (venShow.isNotEmpty()) {
+            val primeros = venShow.take(5)
             secciones.add(linkedMapOf(
                 "tipo" to "vencido", "titulo" to "Vencidos sin cobrar",
-                "conteo" to vencidos.size.toString(),
+                "conteo" to conteo(venShow.size, vencidos.size),
                 "zonas" to zonas(primeros) { c, i ->
                     val atras = Cartera.atraso(c.base, ahoraMs) ?: 0
                     boleto(c, Opciones(numero = i, estado = "vencido", estadoTexto = "Vencido",
@@ -485,7 +734,7 @@ object HoyContrato {
                         puedeCobrar = false), ahoraMs)
                 }
             ))
-            if (vencidos.size > 5) textoMas = "Ver los ${vencidos.size - 5} vencidos restantes en Cartera"
+            if (venShow.size > 5) textoMas = "Ver los ${venShow.size - 5} vencidos restantes en Cartera"
         }
 
         val contrato = LinkedHashMap<String, Any?>()
@@ -493,6 +742,9 @@ object HoyContrato {
         contrato["secciones"] = secciones
         contrato["vacio"] = vacio
         contrato["textoMas"] = textoMas
+        contrato["franja"] = franja(clientes, e, ahoraMs, ::estado)
         return contrato
     }
+    // ═══ fin de HOY EN CUALQUIER DÍA (v418) ═══
+
 }
