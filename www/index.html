@@ -516,46 +516,74 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
     // ── Avisos nativos (v417) ──────────────────────────────────────
     // Los avisos 9001 (8:00) y 9002 (20:00) los programa Kotlin
     // (AvisosNativos.kt) con la cartera que lee el lado nativo, en cada
-    // lectura y sin esperar a que renderHoy pase por aquí. JS le pasa los
-    // dos interruptores de Ajustes (siguen viviendo en localStorage):
-    // aquí al cargar y en cambiarAviso. Si Kotlin contesta {activo:true},
-    // JS deja de programarlos: programarResumenManana y
-    // programarRecordatorioNoche solo cancelan lo que LocalNotifications
-    // tuviera con esos ids (y aquí mismo, de una vez, lo que dejó
-    // programado la versión anterior), para que no suenen dos veces.
+    // lectura y sin esperar a que renderHoy pase por aquí. PERO solo
+    // cuando ya tiene la cartera de este gestor en este arranque: hasta
+    // entonces JS los sigue programando con LocalNotifications como
+    // siempre. Si la conexión nativa no llegara a leer, con JS a un lado
+    // no sonaría nada. Mejor duplicado que mudo.
     //
-    // Se llama al cargar y no al entrar con sesión: los interruptores son
-    // del teléfono, no del gestor, y la bandera tiene que estar puesta
-    // antes del primer renderHoy. Los avisos que dependen de la cartera
-    // los recalcula Kotlin solo, cuando llega la del gestor.
+    //   · configurar: JS le pasa los dos interruptores de Ajustes (siguen
+    //     en localStorage), al cargar y en cambiarAviso.
+    //   · __avisosNativosAhora(): programarResumenManana y
+    //     programarRecordatorioNoche preguntan a Kotlin CADA VEZ si los
+    //     tiene; no se fían de lo que dijo al cargar. Si el puente falla o
+    //     tarda más de 1 s, JS programa como antes.
+    //   · "avisosTomados": Kotlin avisa cuando los toma con su primera
+    //     cartera, y JS cancela en ese momento sus 9001 y 9002 (también si
+    //     configurar ya contesta que los tiene): no quedan dos alarmas
+    //     vivas para la misma hora.
     //
-    // Sin el plugin, o con AvisosNativos.ACTIVO en false ({activo:false}),
-    // o si configurar falla, todo sigue exactamente como antes. El permiso
-    // lo sigue pidiendo JS (cambiarAviso); Kotlin solo lo consulta al
-    // publicar.
+    // Se configura al cargar y no al entrar con sesión: los interruptores
+    // son del teléfono, no del gestor. Sin el plugin, todo sigue
+    // exactamente como antes. El permiso lo sigue pidiendo JS
+    // (cambiarAviso); Kotlin solo lo consulta al publicar.
     const AvisosPlugin = P.AvisosPlugin;
     window.__avisosNativos = false;
+    window.__avisosUltimo = null;
     window.__configurarAvisosNativos = null;
+    window.__avisosNativosAhora = null;
     if (AvisosPlugin && typeof AvisosPlugin.configurar === 'function') {
+      const cancelarLosDeJs = () => LocalNotifications.cancel({ notifications: [{ id: 9001 }, { id: 9002 }] })
+        .catch(e => { window._traza && window._traza('avisos/cancelar', e); });
+      // Las llamadas al puente van DENTRO de la cadena, no antes: si
+      // lanzara al llamar, sería un rechazo más (JS sigue como antes) y
+      // no un error que corte este bloque y deje sin definir los avisos.
       window.__configurarAvisosNativos = function () {
-        // Dentro de la cadena, no antes: si el puente lanzara al llamar,
-        // sería un rechazo más (JS sigue como antes) y no un error que
-        // corte este bloque y deje sin definir los avisos de abajo.
-        const p = Promise.resolve()
+        return Promise.resolve()
           .then(() => AvisosPlugin.configurar({ manana: window.avisoActivo('manana'), noche: window.avisoActivo('noche') }))
           .then(r => {
             window.__avisosNativos = !!(r && r.activo);
             if (r && r.error) window._traza && window._traza('avisos/configurar', r.error);
-            if (window.__avisosNativos) {
-              LocalNotifications.cancel({ notifications: [{ id: 9001 }, { id: 9002 }] })
-                .catch(e => { window._traza && window._traza('avisos/cancelar', e); });
-            }
+            if (window.__avisosNativos) cancelarLosDeJs();
             return window.__avisosNativos;
           })
           .catch(e => { window.__avisosNativos = false; window._traza && window._traza('avisos/configurar', e); return false; });
-        window.__avisosNativosListo = p;
-        return p;
       };
+      window.__avisosNativosAhora = function () {
+        return new Promise(resolve => {
+          let hecho = false;
+          const fin = (v, motivo) => {
+            if (hecho) return;
+            hecho = true;
+            clearTimeout(reloj);
+            window.__avisosNativos = v;
+            window.__avisosUltimo = { quien: v ? 'kotlin' : 'js', motivo: motivo || '', ms: Date.now() };
+            resolve(v);
+          };
+          const reloj = setTimeout(() => fin(false, 'el puente no contestó en 1 s'), 1000);
+          Promise.resolve()
+            .then(() => AvisosPlugin.estado())
+            .then(r => fin(!!(r && r.activo), (r && r.motivo) || ''),
+                  e => { window._traza && window._traza('avisos/estado', e); fin(false, 'el puente falló: ' + ((e && e.message) || e)); });
+        });
+      };
+      Promise.resolve()
+        .then(() => AvisosPlugin.addListener('avisosTomados', () => {
+          window.__avisosNativos = true;
+          window.__avisosUltimo = { quien: 'kotlin', motivo: 'Kotlin los tomó al leer la cartera', ms: Date.now() };
+          cancelarLosDeJs();
+        }))
+        .catch(e => { window._traza && window._traza('avisos/oyente', e); });
       window.__configurarAvisosNativos();
     }
     // ── fin de los avisos nativos ──
@@ -595,9 +623,8 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
       // ── fin del espejo ──
       try {
         await LocalNotifications.cancel({ notifications: [{ id: 9001 }] });
-        // ← avisos nativos (v417): con Kotlin a cargo, JS solo cancela lo suyo (arriba) y sale.
-        if (window.__avisosNativosListo) await window.__avisosNativosListo;   // ← avisos nativos (v417)
-        if (window.__avisosNativos) return;                                   // ← avisos nativos (v417)
+        // ← avisos nativos (v417): si Kotlin los tiene AHORA, JS solo cancela lo suyo (arriba) y sale.
+        if (window.__avisosNativosAhora && await window.__avisosNativosAhora()) return;   // ← avisos nativos (v417)
         if (!window.avisoActivo('manana')) return;
         if (!await window.__permisoNotifConcedido()) return;
         const ahora = new Date();
@@ -640,8 +667,7 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
       // ── fin del espejo ──
       try {
         await LocalNotifications.cancel({ notifications: [{ id: 9002 }] });
-        if (window.__avisosNativosListo) await window.__avisosNativosListo;   // ← avisos nativos (v417)
-        if (window.__avisosNativos) return;                                   // ← avisos nativos (v417)
+        if (window.__avisosNativosAhora && await window.__avisosNativosAhora()) return;   // ← avisos nativos (v417)
         if (!window.avisoActivo('noche')) return;
         if (!(pendientesHoy > 0)) return;              // nada pendiente que recordar
         if (!await window.__permisoNotifConcedido()) return;
@@ -3442,6 +3468,8 @@ window.copiarDiagnosticoPermisos = async function(){
   // en vez de fingir un dato que no se ha leído.
   let firebaseTxt = 'Firebase nativo: (abre Ajustes → Permisos primero para leerlo)';
   try{ if(typeof _ajFirebaseDetalle==='function') firebaseTxt = _ajFirebaseDetalle(); }catch(err){ window._traza && window._traza("index/copiarDiagnosticoPermisos", err); }
+  let avisosTxt='';
+  try{ if(typeof _ajAvisosTexto==='function') avisosTxt = _ajAvisosTexto(); }catch(err){ window._traza && window._traza("index/copiarDiagnosticoPermisos", err); }
   let loginTxt='';
   try{ if(typeof _ajLoginTrazaTexto==='function') loginTxt = _ajLoginTrazaTexto(); }catch(err){ window._traza && window._traza("index/copiarDiagnosticoPermisos", err); }
   // La traza nativa se lee al abrir el panel de Permisos, igual que el
@@ -3458,7 +3486,7 @@ Plugins registrados: ${(d.pluginsRegistrados||[]).join(', ')||'ninguno'}
 Estado cámara: ${est.camara}${est.camaraErrorDetalle?' — '+est.camaraErrorDetalle:''}${est.camaraValorReal?' — valor real: '+est.camaraValorReal:''}
 Estado ubicación: ${est.ubicacion}${est.ubicacionErrorDetalle?' — '+est.ubicacionErrorDetalle:''}
 ${_sinUbicacionTexto()}
-${firebaseTxt}\n\n${loginTxt}\n\n${trazaKtTxt}`;
+${firebaseTxt}\n\n${avisosTxt}\n\n${loginTxt}\n\n${trazaKtTxt}`;
   if(window.compartirTexto){ window.compartirTexto(texto, `Diagnóstico ${MARCA}`); return; }
   try{
     await navigator.clipboard.writeText(texto);
@@ -9859,6 +9887,45 @@ function _ajFirebaseDetalle(){
 }
 
 /**
+ * AVISOS DEL DÍA (v417) — quién programa AHORA el de las 8:00 y el de
+ * las 20:00: Kotlin (con la hora de cada uno) o JS (y por qué). Kotlin
+ * solo los toma con la cartera nativa ya leída; mientras no, siguen en
+ * JS con LocalNotifications. Lo de Kotlin viaja en el diagnóstico de
+ * Firebase (AvisosNativos.resumen); lo de JS es la última vez que
+ * programarResumenManana/programarRecordatorioNoche preguntaron.
+ */
+function _ajAvisosTexto(){
+  const d = _ajFirebaseDiag;
+  const u = window.__avisosUltimo;
+  const hora = ms => ms ? new Date(ms).toTimeString().slice(0,5) : '—';
+  let t;
+  if(!d) t = 'Avisos del día: cargando…';
+  else if(d.faltaPlugin || d.error || !d.avisos)
+    t = 'Avisos del día: los programa JS (LocalNotifications) — este build no trae los avisos nativos o no se pudo leer su estado.';
+  else {
+    const a = d.avisos;
+    const lista = Array.isArray(a.avisos) ? a.avisos : [];
+    if(a.aCargo){
+      t = 'Avisos del día: los programa Kotlin (AlarmManager)';
+      for(const x of lista){
+        t += '\n' + x.nombre + ': ';
+        if(x.encendido === false) t += 'apagado en Ajustes → Avisos';
+        else if(x.hora) t += 'programado para ' + x.hora;
+        else t += 'sin programar' + (x.ultimoMotivo && x.ultimaAccion !== 'programar' ? ' — ' + x.ultimoMotivo : ' — ya sonó o no le toca; se recalcula con la próxima lectura');
+      }
+    } else {
+      t = 'Avisos del día: los programa JS (LocalNotifications) — ' + (a.motivo || 'Kotlin no los tomó');
+      const viejos = lista.filter(x => x.hora);
+      if(viejos.length) t += '\n  Kotlin conserva de antes: ' + viejos.map(x => x.nombre + ' → ' + x.hora).join(' · ') +
+        ' (si la cartera nativa no llega, pueden sonar junto con los de JS)';
+    }
+  }
+  if(u) t += '\nÚltima vez que Hoy pasó por los avisos (' + hora(u.ms) + '): ' +
+    (u.quien === 'kotlin' ? 'los dejó a Kotlin' : 'los programó JS' + (u.motivo ? ' — ' + u.motivo : ''));
+  return t;
+}
+
+/**
  * LOS ESPEJOS DE LA MIGRACIÓN (v417). Uno por pieza que Kotlin aprende
  * a hacer sin JS, todos con el mismo resumen (ver Espejos.kt). Arriba
  * va la cuenta de cuántos ya dicen «idéntico»: es la línea que decide
@@ -10330,6 +10397,8 @@ function _ajCamposPermisos(){
   if(diag) campos.push({tipo:'mono', texto:diag});
   campos.push({tipo:'nota', texto:'Firebase nativo — primer tramo de la migración fuera del WebView. Aquí solo se compara: si "Clientes leídos" no coincide con el número real de tu cartera, compárte el diagnóstico.'});
   campos.push({tipo:'mono', texto:_ajFirebaseDetalle()});
+  campos.push({tipo:'nota', texto:'Avisos del día — quién programa ahora el aviso de las 8:00 y el de las 20:00. Kotlin los toma cuando ya leyó tu cartera; mientras no, siguen en JS como siempre.'});
+  campos.push({tipo:'mono', texto:_ajAvisosTexto()});
   campos.push({tipo:'nota', texto:'Arranque del login — deja registrado por dónde pasó la app al abrir. Si te vuelve a salir el login viejo antes que el boleto nativo, comparte el diagnóstico justo después.'});
   campos.push({tipo:'mono', texto:_ajLoginTrazaTexto()});
   campos.push({tipo:'nota', texto:'Traza nativa — lo que anotaron los plugins de Kotlin en esta sesión: errores que se tragó un catch, botones que emitieron sin que nadie escuchara, transacciones que no se pudieron vaciar. Se borra al cerrar la app.'});

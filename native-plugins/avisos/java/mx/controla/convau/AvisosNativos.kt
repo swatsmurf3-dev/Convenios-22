@@ -13,6 +13,9 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.getcapacitor.JSObject
+import org.json.JSONArray
+import java.util.GregorianCalendar
 
 /**
  * ═══════════════════════════════════════════════════════════════════
@@ -44,6 +47,26 @@ import androidx.core.content.ContextCompat
  * EL PERMISO lo sigue pidiendo JS (cambiarAviso, al encender). Aquí solo
  * se consulta, y al PUBLICAR, que es cuando importa: sin permiso no se
  * publica y se anota en la Traza.
+ *
+ * ─────────────────────────────────────────────────────────────────
+ * QUIÉN LOS TIENE: KOTLIN SOLO CON CARTERA
+ * ─────────────────────────────────────────────────────────────────
+ * Kotlin toma los avisos solo cuando ya leyó la cartera de ESTE gestor
+ * en este arranque (AvisosContrato.motivoSinKotlin). Mientras no, JS
+ * los sigue programando con LocalNotifications como siempre: si la
+ * conexión nativa no llegara a leer, con JS a un lado no sonaría nada.
+ *
+ *   · configurar() y estado() contestan {activo, motivo}. JS pregunta
+ *     estado() cada vez que va a programar, no se fía de lo de al cargar.
+ *   · En la PRIMERA lectura con la que Kotlin los toma, se emite
+ *     "avisosTomados" y JS cancela en ese momento sus 9001 y 9002: no
+ *     quedan dos alarmas vivas para la misma hora. Si JS no escucha
+ *     (SIN_OYENTE, a la Traza) no es grave: su siguiente programar*
+ *     pregunta estado() y cancela.
+ *   · Sin cartera, Kotlin no crea alarmas nuevas (decidir: "dejar"). Las
+ *     que quedaran de un arranque anterior siguen vivas: si la cartera no
+ *     llega, pueden sonar junto con las de JS. Mejor duplicado que mudo.
+ *   · resumen() dice en Ajustes → Permisos quién los tiene y a qué hora.
  *
  * ─────────────────────────────────────────────────────────────────
  * POR QUÉ AlarmManager Y NO WorkManager
@@ -110,6 +133,21 @@ object AvisosNativos {
     /** El applicationContext, para reprogramar cuando llega una lectura de Firebase. */
     @Volatile private var contexto: Context? = null
 
+    /** Lo último que supo JS: si Kotlin tiene los avisos. Para avisar el traspaso una sola vez. */
+    @Volatile private var ultimoACargo = false
+
+    /** Lo último que decidió reprogramar(), por aviso. Para Permisos. */
+    @Volatile private var ultimas: Map<Int, AvisosContrato.Decision> = emptyMap()
+    @Volatile private var ultimaVezMs = 0L
+
+    /** Lo que contestan configurar() y estado(). */
+    class Estado(val aCargo: Boolean, val motivo: String)
+
+    private fun calcularEstado(): Estado {
+        val m = AvisosContrato.motivoSinKotlin(ACTIVO, FirebaseNativeBridge.clientesCrudosParaEspejo() != null)
+        return Estado(m == null, m ?: "")
+    }
+
     private fun prefs(ctx: Context): SharedPreferences = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private fun claveHora(id: Int) = "programado.$id.horaMs"
     private fun claveTexto(id: Int) = "programado.$id.body"
@@ -124,25 +162,49 @@ object AvisosNativos {
     }
 
     /**
-     * Los interruptores de Ajustes, desde JS. Devuelve si Kotlin queda a
-     * cargo de los avisos (false con ACTIVO apagado: JS sigue como antes).
+     * Los interruptores de Ajustes, desde JS. Contesta si Kotlin tiene
+     * los avisos AHORA (y si no, por qué: JS los sigue programando).
+     * Con ACTIVO apagado cancela lo que hubiera programado Kotlin.
      */
-    fun configurar(ctx: Context, manana: Boolean, noche: Boolean): Boolean {
+    fun configurar(ctx: Context, manana: Boolean, noche: Boolean): Estado {
         val app = ctx.applicationContext
         contexto = app
         if (!ACTIVO) {
             synchronized(this) { for (id in IDS) cancelar(app, id) }
-            return false
+            return estado()
         }
         prefs(app).edit().putBoolean(CLAVE_MANANA, manana).putBoolean(CLAVE_NOCHE, noche).apply()
         reprogramar(app)
-        return true
+        return estado()
     }
 
-    /** Cada lectura nueva de la cartera nativa. Sin contexto (sin plugin cargado) no hace nada. */
+    /** ¿Tiene Kotlin los avisos ahora? Barato: no reprograma nada. */
+    @Synchronized
+    fun estado(): Estado {
+        val e = calcularEstado()
+        ultimoACargo = e.aCargo
+        return e
+    }
+
+    /**
+     * Cada lectura nueva de la cartera nativa. Sin contexto (sin plugin
+     * cargado) no hace nada. Si con esta lectura Kotlin TOMA los avisos
+     * (antes JS no lo sabía), se lo dice a JS para que cancele los suyos.
+     */
     fun alLeerClientes() {
         val app = contexto ?: return
-        reprogramar(app)
+        var traspaso = false
+        synchronized(this) {
+            reprogramar(app)
+            val e = calcularEstado()
+            traspaso = e.aCargo && !ultimoACargo
+            ultimoACargo = e.aCargo
+        }
+        // Fuera del candado: emitir despierta al WebView.
+        if (traspaso) {
+            val r = AvisosPlugin.emitirTomados()
+            if (r != Traza.ENVIADO) Traza.anota("AvisosNativos.traspaso", "avisosTomados: $r (JS cancelará en su próximo programar)")
+        }
     }
 
     // ── Programar y cancelar ────────────────────────────────────────
@@ -166,6 +228,8 @@ object AvisosNativos {
             p.getBoolean(CLAVE_MANANA, false), p.getBoolean(CLAVE_NOCHE, false),
             porEntregar, System.currentTimeMillis()
         )
+        ultimas = decisiones.associateBy { it.id }
+        ultimaVezMs = System.currentTimeMillis()
         for (d in decisiones) {
             try {
                 when (d.accion) {
@@ -290,6 +354,43 @@ object AvisosNativos {
         val canal = NotificationChannel(CANAL, CANAL_NOMBRE, NotificationManager.IMPORTANCE_DEFAULT)
         canal.description = CANAL_DESCRIPCION
         nm.createNotificationChannel(canal)
+    }
+
+    // ── Para Ajustes → Permisos ─────────────────────────────────────
+
+    /**
+     * Quién tiene los avisos y, por aviso, si está encendido, a qué hora
+     * lo tiene programado Kotlin (si lo tiene) y lo último que decidió.
+     * Lo pinta _ajAvisosTexto() en index.html; viaja en el diagnóstico de
+     * FirebaseNativeBridge.
+     */
+    fun resumen(): JSObject {
+        val o = JSObject()
+        val e = calcularEstado()
+        o.put("activo", ACTIVO)
+        o.put("aCargo", e.aCargo)
+        o.put("motivo", e.motivo)
+        o.put("ultimaVezMs", ultimaVezMs)
+        val ctx = contexto
+        val lista = JSONArray()
+        for (id in IDS) {
+            val a = JSObject()
+            a.put("id", id)
+            a.put("nombre", if (id == AvisosContrato.ID_MANANA) "8:00" else "20:00")
+            val d = ultimas[id]
+            a.put("ultimaAccion", d?.accion ?: "")
+            a.put("ultimoMotivo", d?.motivo ?: "")
+            if (ctx != null) {
+                val p = prefs(ctx)
+                a.put("encendido", p.getBoolean(if (id == AvisosContrato.ID_MANANA) CLAVE_MANANA else CLAVE_NOCHE, false))
+                val at = p.getLong(claveHora(id), 0L)
+                a.put("horaMs", at)
+                a.put("hora", if (at > 0L) AvisosContrato.horaATexto(GregorianCalendar().apply { timeInMillis = at }) else "")
+            }
+            lista.put(a)
+        }
+        o.put("avisos", lista)
+        return o
     }
 
     // ── Tras reiniciar ──────────────────────────────────────────────

@@ -323,6 +323,20 @@ object AvisosContrato {
     const val VENTANA_ENTREGA_MS = 60L * 60L * 1000L
 
     /**
+     * ¿Quién tiene los avisos? null = Kotlin; si no, por qué los sigue
+     * programando JS. Kotlin los toma SOLO con la cartera nativa de este
+     * gestor ya leída en este arranque: sin ella no puede calcular nada,
+     * y si JS se hiciera a un lado igual, el día que la conexión nativa
+     * no lea (sesión nativa caída, sin señal desde el arranque) no
+     * sonaría ningún aviso y nadie se enteraría. Mejor duplicado que mudo.
+     */
+    fun motivoSinKotlin(activo: Boolean, hayCartera: Boolean): String? = when {
+        !activo -> "AvisosNativos.ACTIVO apagado"
+        !hayCartera -> "sin cartera nativa"
+        else -> null
+    }
+
+    /**
      * Qué hacer con un aviso: "programar" (a `horaMs`, con `body`),
      * "cancelar" o "dejar" (no tocar lo que ya haya). `motivo` es para
      * leerlo en la traza.

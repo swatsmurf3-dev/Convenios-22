@@ -314,6 +314,15 @@ class AvisosContratoTest {
     }
 
     @Test
+    fun kotlinSoloTomaLosAvisosConLaCarteraNativa() {
+        // Sin cartera, JS sigue programando: mejor duplicado que mudo.
+        assertEquals(null, AvisosContrato.motivoSinKotlin(activo = true, hayCartera = true))
+        assertEquals("sin cartera nativa", AvisosContrato.motivoSinKotlin(activo = true, hayCartera = false))
+        assertEquals("AvisosNativos.ACTIVO apagado", AvisosContrato.motivoSinKotlin(activo = false, hayCartera = true))
+        assertEquals("AvisosNativos.ACTIVO apagado", AvisosContrato.motivoSinKotlin(activo = false, hayCartera = false))
+    }
+
+    @Test
     fun soloSeComparaLoQueJsSabeMandar() {
         assertTrue(AvisosContrato.comparable("manana", 1L))
         assertTrue(AvisosContrato.comparable("noche", 1L))
