@@ -1083,7 +1083,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 29-sep-E · v417 · Hoy, Cartera, la ficha, los avisos y los cobros pasan a Kotlin; los mensajes se revisan en el servidor';
+const BUILD_IA = 'build 29-sep-F · v418 · la ficha, pendientes, campana, navegación de Hoy y Cartera y el cobro rápido pasan a Kotlin; el servidor arma la entrada de los mensajes';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
