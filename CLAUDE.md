@@ -1,94 +1,442 @@
-# Convenios (Conv·AU) — guía para Claude
+# CLAUDE.md · Convenios (Conv·AU)
 
-App de cobranza en campo para gestores. Es una web (`www/`) que se publica en
-Netlify y además se empaqueta como APK de Android con Capacitor 6, con varias
-pantallas nativas en Kotlin (`native-plugins/`).
+> Reglas del proyecto. Se leen antes de tocar cualquier archivo.
+> Todo en español. Aquí no hay código de la app: el repo es la única
+> fuente de verdad del código; esto es lo que no cambia entre entregas.
 
-## Cómo se trabaja en este proyecto
+---
 
-- Quien lo mantiene trabaja **desde el celular**, sin computadora. Explica en español, claro y
-  sin jerga innecesaria. Los pasos que le toque hacer a mano (Firebase, Netlify,
-  GitHub) van numerados y concretos.
-- Todo el código, comentarios y notas del proyecto están en **español**.
-  Mantén ese idioma y el estilo de comentarios largos que explican el *por qué*.
-- A veces trae una versión nueva como zip (`Convenios-22-vNNN.zip`) con la raíz
-  del repo dentro. Para aplicarla: reemplazar los archivos rastreados por los
-  del zip, revisar el `git status` (sobre todo si hay archivos borrados) y
-  hacer commit con el mensaje `convau-vNNN`.
+## 0. Contexto en diez líneas
 
-## Versiones
+- App Android de **cobranza de campo** para créditos de Banco Azteca, bajo
+  Controla Mx. Ciudad Victoria, Tamaulipas, más Jaumave dos días por semana.
+- Stack: **Capacitor 6 + plugins nativos en Kotlin + JS vanilla (módulos ES)**.
+  Firebase Realtime Database, **un proyecto por gestor**, un solo APK.
+  IA: Gemini vía proxy en Netlify.
+- Gestores: Angel (índigo, además la programa), García (ciruela),
+  Romero (óxido) y otros. Package: `mx.controla.convau`.
+- **No hay computadora.** Todo sale del teléfono → zip → GitHub Actions →
+  APK → instalar. Un build fallido cuesta la tarde.
+- Uso real: **de pie, con una mano, bajo el sol, con prisa.**
+- Escala real: **300+ clientes, 12+ zonas (~30 c/u), 40–60 por jornada.**
+- Repo privado. Nunca hacerlo público.
 
-Cada versión nueva lleva, siempre juntos:
+---
 
-1. `www/ia-mensajes.js` → `const BUILD_IA = 'build <día>-<mes>-<letra> · vNNN · <resumen> · ...'`
-2. `www/sw.js` → `const CACHE = 'convau-vNNN';` (si no cambia, los teléfonos
-   siguen con la versión vieja en caché)
-3. Un `CAMBIOS-vNNN.md` en la raíz con: qué cambia para el gestor, cómo se
-   comprobó, y una tabla «Qué cambió» archivo por archivo. Usa los anteriores
-   como modelo.
-4. Commit con el mensaje `convau-vNNN`.
+## 1. La regla que manda sobre todas
 
-El número del APK en Releases (`vN`) es el número de corrida del workflow, no
-el de la versión de la app.
+> **JS calcula, Kotlin presenta.**
 
-## Estructura
+Toda la lógica de negocio vive en JavaScript: Firebase, fechas, dinero,
+qué cliente va en qué lista, armado de prompts. Kotlin recibe datos **ya
+resueltos y formateados** y los dibuja.
 
-| Ruta | Qué es |
+Por qué: Kotlin se compila a ciegas en el CI; JS se verifica con
+`node --check` en segundos. Mover una decisión a Kotlin es mover un riesgo
+verificable a donde deja de serlo.
+
+Ejemplo: el total de la zona lo manda JS ya sumado (`montoPendienteTxt`) y
+un `montoNum` sin formato solo para sumar del lado de JS. Kotlin nunca
+desarma `"$1,250"` para volver a armarlo.
+
+**Excepciones legítimas (y solo estas):**
+1. **Estado de presentación** — nivel del tablero, zonas colapsadas,
+   animaciones ya hechas.
+2. **Geometría y dibujo** — panal, siluetas, degradados, ondas.
+
+Cuando haya que bajar algo a Kotlin, baja primero lo que se puede
+demostrar: cálculo puro con espejo en JS y **pruebas JUnit** en
+`native-plugins/*/test/`. Si diverge, el build falla.
+
+---
+
+## 2. Funciones protegidas
+
+No se modifican sin una razón escrita y explícita:
+
+| Función | Protege |
 |---|---|
-| `www/` | La app web completa. `index.html` es el archivo principal (muy grande) |
-| `www/ia-*.js` | Generadores de mensajes con Gemini, núcleo de prompts y guardrail |
-| `native-plugins/<pantalla>/` | Kotlin y recursos de cada pantalla nativa (`java/`, `res/`, `test/`) |
-| `native-plugins/nucleo/` | Lógica Kotlin pura con pruebas unitarias (`test/`) |
-| `netlify/functions/` | Funciones de Netlify (`armar-prompt.mjs`, aviso por WhatsApp, etc.) |
-| `netlify/lib/` | Módulos compartidos de las funciones |
-| `herramientas/` | Comprobaciones propias (`.mjs` con Node, `.py` con Python) |
-| `.github/workflows/build-apk.yml` | Compila el APK en GitHub y lo publica en Releases |
-| `resources/` | Íconos, splash y atajos de Android |
-| `REGLAS-FIREBASE*.txt` | Reglas de seguridad de Firebase para pegar en la consola |
+| `guardarCliente` | Escritura de cliente nuevo o editado |
+| `limpiarForm` | Reseteo del formulario entre capturas |
+| `actualizarCamposPago` | Cálculo de cuotas y saldos visibles |
+| `renderHoy` | La pantalla de todo el día |
+| `renderClientes` | El listado de la cartera |
+| `_gemRutaSet` · `_gemRutaParadaUpdate` · `_gemRutaListen` | Envoltorios de Firebase |
 
-La carpeta `android/` **no existe ni debe subirse**: el workflow la genera en
-cada compilación con `npx cap add android` y luego le copia lo de
-`native-plugins/`, que tiene un bucle que copia todos los `.kt`.
+---
 
-## Compilación (CI)
+## 3. Reglas de trabajo
 
-- El workflow «Compilar APK» corre **solo con push a `main`** o a mano desde
-  Actions. No corre en pull requests.
-- Antes de compilar ejecuta las pruebas de Kotlin (`testDebugUnitTest`) y
-  varias herramientas de `herramientas/`. Si una falla, no hay APK.
-- Si el workflow falla, lee el registro de la corrida, busca la causa real y
-  corrígela. No desactives ni te saltes pruebas.
-- Al editar `build-apk.yml`, pasa `python3 herramientas/pasos-del-ci.py`: una
-  línea de más en un bloque `run:` ya ha tumbado compilaciones enteras.
+- **No se agregan funciones que no se pidieron.** Aunque parezcan obvias.
+  La app ya se murió una vez de eso (buscador y aviso revertidos).
+- **Nada de menús de opciones ni ajustes escondidos.** Si hay que
+  configurarlo, está mal.
+- **Cada paso deja algo probable antes de seguir.** Cambios riesgosos =
+  pasos separados del CI, nunca fundidos.
+- **Interruptor de emergencia** en cambios grandes de pantalla: una
+  constante booleana (tipo `USAR_CAMERAX`) con el camino anterior completo
+  y vivo debajo.
+- **Especificación cerrada antes de escribir código** cuando la función es
+  nueva y grande.
+- Recomendación directa de experto, no menús de alternativas. Acción
+  directa con explicación clara de qué cambió y por qué.
+- **Leer la sección 12 de este archivo (decidido y descartado) antes de
+  proponer interfaz.** No se vuelve a proponer lo que ya se tiró.
 
-## Antes de subir un cambio
+---
 
-- `node --check` de cada `.js` / `.mjs` que tocaste.
-- Ejecuta las herramientas relacionadas con lo que cambiaste (mira en
-  `build-apk.yml` cómo las llama el CI; la mayoría son
-  `node herramientas/<nombre>.mjs .` o `python3 herramientas/<nombre>.py`).
-- Si cambias una lógica que tiene espejo nativo (`herramientas/espejo-*.mjs`),
-  el JS y el Kotlin deben seguir dando lo mismo.
-- Cuidado con las fechas: una fecha `AAAA-MM-DD` es un día del calendario en
-  hora de México, no un instante UTC (ver `CAMBIOS-v414.md`).
+## 4. Entrega
 
-## Netlify
+- **Zip completo** con la estructura del repo en la raíz (nunca anidado),
+  prefijo `Convenios-`.
+- Excluir **solo `./.git/*`**. Jamás `*.git*`: también casa con `.github/`
+  y el workflow desaparece del zip.
+- **Verificar descomprimiendo**, no mirando la carpeta de trabajo:
+  ```
+  ✓ .github/workflows/build-apk.yml
+  ✓ capacitor.config.json · netlify.toml · package.json
+  ✓ native-plugins/… · herramientas/ · keystore/debug.keystore
+  ✓ sin .git
+  ```
+- `build-apk.yml` aparte **solo cuando de verdad cambió**.
+- **`BUILD_IA` en `www/ia-mensajes.js` y `CACHE` en `www/sw.js` suben en
+  CADA entrega.** Formato: `"build DD-mes-X · descripción corta"`.
+- Cambiar un `.js` de `www/` **exige APK nuevo**. `webDir: "www"` y sin
+  `server.url`: el JS sale del APK. Desplegar Netlify NO actualiza el
+  teléfono (solo la web y las funciones).
+- Sin archivos sueltos salvo que se pidan.
 
-- Publica el contenido de `www/`. Las funciones están en `netlify/functions`.
-- `netlify.toml` lista en `included_files` los módulos de `www/` que usa
-  `armar-prompt.mjs`. Si agregas un import nuevo ahí, añádelo a esa lista: si
-  falta, los generadores caen al respaldo del teléfono sin avisar.
-- Cada PR genera una vista previa de Netlify para probar antes del merge.
+---
 
-## Seguridad
+## 5. Validación obligatoria antes de entregar
 
-- Nunca subas credenciales: `.env`, contraseñas o llaves van en las variables
-  de entorno de Netlify, no en el repo (`.gitignore` ya bloquea `*.env`).
-- `keystore/debug.keystore` es la firma de depuración fija, a propósito, para
-  que cada APK se instale encima del anterior sin borrar datos. No la cambies.
+Sobre el **zip descomprimido**, en este orden, ninguno se salta:
 
-## Git
+1. **XML bien formado** — cada archivo de `res/` parseado de verdad.
+2. **Referencias cruzadas** — todo `R.id`, `R.layout`, `R.drawable`,
+   `R.color`, `R.style` citado en Kotlin existe en un XML. Y al revés:
+   cada vista propia en un layout tiene su clase.
+3. **Balance de llaves en Kotlin** con `herramientas/balance-kotlin.py`
+   (tokenizador carácter por carácter; regex da falsos positivos).
+4. **`when` exhaustivos** sobre toda `sealed class`.
+5. **`node --check`** en todo JS. Archivos con `import` → copiar a `.mjs`
+   primero. JS dentro de `index.html` → extraer los `<script>` aparte.
+6. **Importar cada módulo de verdad** (incluidas las funciones de Netlify).
 
-- La rama principal es `main`. Trabaja en una rama y pásala a `main` con un PR,
-  salvo que se pida otra cosa.
-- Al pasar a `main` se compila un APK nuevo, así que avísale cuando lo hagas.
+Lo que ninguna alcanza: que Kotlin compile. Eso solo lo dice el CI.
+
+**Bug nuevo recurrente = validador nuevo** en `herramientas/`, con prueba
+negativa que confirme que falla sobre el código roto.
+
+Fallos preexistentes conocidos, fuera del CI: `frases-dictadas`,
+`matriz-prompts`. No confundirlos con regresiones.
+
+---
+
+## 6. Trampas del CI
+
+- **Firma:** `signingConfigs.debug` explícito en `build.gradle` apuntando
+  a un keystore **dentro de `android/app/`**. Si el APK no instala encima,
+  mirar las huellas SHA256 que imprime el CI antes que nada.
+- **Nada de `'''` de Python dentro de `run: |`** en YAML. Cadenas normales
+  con `\n`. Parsear el YAML antes de subir.
+- **Permisos peligrosos no se auto-mezclan** (`CAMERA`,
+  `ACCESS_FINE_LOCATION`, `POST_NOTIFICATIONS`, almacenamiento): parche de
+  Python al manifest. Función nativa con permiso = paso nuevo.
+- **Cada Activity lleva su paso `Declarar X en el manifest`.** Al borrar
+  una pantalla, borrar también ese paso: un `<activity>` a una clase
+  inexistente compila igual y sobrevive callado.
+- Copia de plugins genérica: `native-plugins/*/` con `java/`, `test/`,
+  `res/`. Registro automático por `@CapacitorPlugin`. Sin listas a mano.
+- **Librería nueva = paso propio del CI**, versión con margen, no la
+  última (ej. CameraX 1.3.4, no 1.4.x).
+
+| Cosa | Valor | Motivo |
+|---|---|---|
+| Java | 17 | Capacitor 6 |
+| `minSdkVersion` | 23 | `firebase-database` |
+| `compileSdk` | 35 | librerías recientes |
+| `targetSdk` | 34 | a propósito; subirlo cambia comportamiento en ejecución |
+| Material | 1.11.0 | primera con `colorSurfaceContainer*` |
+
+---
+
+## 7. Trampas de Android y Kotlin
+
+**Pantallas**
+- Toda pantalla nativa expone `yaEstaAbierta()`. **Preguntar antes de
+  abrir**; si ya está, repintar. Si no: pantallas apiladas y huérfanas.
+- En `onDestroy`: `if (instanciaAbierta === this) instanciaAbierta = null`.
+- Si JS lleva bandera de "abierta", la pantalla emite su evento de cierre
+  en `onDestroy`.
+- `Plugin.activity` siempre es el `MainActivity`. Usar
+  `ShellNav.activityVisible() ?: activity`.
+- `@PluginMethod` va dentro de `ShellNav.enPrincipal { }` (llega por el
+  `HandlerThread` de Capacitor).
+- `dismiss()` diferido → `dismissAllowingStateLoss()` en try/catch.
+- `alert()` en el WebView bloquea y queda detrás de las Activities
+  nativas: se reemplaza globalmente por ruteo nativo.
+- Plugins por `window.Capacitor.Plugins.<Nombre>`, nunca globales
+  inventados.
+
+**Memoria y datos**
+- Intent extras topan en ~1MB. JSON grandes por `companion object`
+  (`datosPendientes`) **y se sueltan al leerlos**. Fotos como propiedades
+  del Fragment, no en el Bundle.
+- Al cambiar de gestor el proceso sigue vivo: **soltar la escucha de
+  Firebase anterior** antes de poner la nueva.
+- Firebase Auth avisa "sin sesión" varias veces: `mostrarLogin()`
+  idempotente.
+- Todo `while` que descuenta descuenta **`max(1, …)`**. Nunca cero.
+
+**Layout**
+- `layout_weight` reparte en el eje del contenedor. Barra horizontal en
+  tarjeta vertical → envolverla en contenedor horizontal.
+- `clipChildren="false"` para que no se corten sombras.
+- **Ocultar en vez de borrar:** si Kotlin enlaza el id, `visibility="gone"`
+  y se conserva el id.
+- Botón Material solo icono: `minWidth=0`, `paddingHorizontal=0`,
+  `iconPadding=0`, insets en 0.
+- `FrameLayout wrap_content` con hijos `match_parent` crece a pantalla
+  completa: usar `LinearLayout` anidado.
+- `TextureView` no acepta `android:background`: envolver en `FrameLayout`.
+- **Área tocable mínima 48dp.**
+
+**Dibujo**
+- Siluetas con `Path` como **fondo** de un `LinearLayout` normal (conserva
+  texto, elipsis, TalkBack).
+- `RippleDrawable` con máscara de la misma forma.
+- `ViewOutlineProvider` solo acepta caminos convexos y lo verifica al
+  dibujar: envolver en try/catch.
+- Una vista por zona que dibuja en `onDraw`, no cientos de hijas.
+
+**Cámara y archivos**
+- El `resultCode` de una app ajena es una opinión; **el tamaño del archivo
+  es un hecho**. Si tiene bytes, se usa.
+- `ACTION_IMAGE_CAPTURE` no es contrato (en Xiaomi falla con los tres
+  destinos). Se usa **CameraX dentro de la app**; intent y selector de
+  archivos quedan de respaldo.
+- FileProvider: **probar** candidatos con el propio provider, no suponer
+  raíces. Seguir el archivo por referencia `File`, no reconstruyendo ruta.
+  Lo que define dónde vive la foto viaja en el `Bundle`.
+- Permiso declarado y no concedido falla distinto en cada equipo:
+  **pedirlo en la hoja nativa**.
+- Rama de error que ninguna ruta alcanza = comprobación perdida en una
+  migración. Buscar qué la producía.
+
+**Puente con JS**
+- `evaluateJavascript` desescapado a mano solo cubre comillas. **Sanear en
+  JS antes de exponer el valor**: fuera comillas y barras, saltos de línea
+  a `·`.
+
+**Lambdas**
+- Algo llamado desde varios sitios → **función local**, no lambda en
+  `val` (se pierden las etiquetas de `return@`).
+
+**Texto**
+- Nombres de estilo de fuente se verifican, no se adivinan: Barlow
+  Condensed `"SemiBold"`, Inter `"Semi Bold"`.
+- **Las fechas que se comparan se arman a mano.** JS da `12/8/2026`,
+  Android `12/08/2026`. Con formateador de locale ningún cobro del día se
+  reconoce.
+
+**Material 3**
+- Indicador de barra inferior = `colorSecondaryContainer`.
+- `elevationOverlayEnabled` apagado (hay escalera de superficies propia).
+- **Nunca mezclar Material 2 y 3.**
+
+---
+
+## 8. Mensajes de error y silencios
+
+- **Ninguna rama de una función que pinta texto devuelve cadena vacía.**
+  Un aviso de más cuesta un vistazo; un silencio cuesta la tarde.
+- Los mensajes de fallo llevan el dato para no adivinar:
+  `Se canceló la foto. (código 0 · permiso sí · MediaStore)`.
+- Procesos largos llevan **marcador de paso** y viaja dentro del error.
+- Un error que sugiere una acción debe ser específico de la causa. Si no
+  se distingue la causa, no sugiere nada: dice qué se sabe.
+
+---
+
+## 9. Servidor (Netlify) e IA
+
+- La key de Gemini vive en el **proxy de Netlify**. No se regresa al APK.
+- Topes que el teléfono no tenía: **6 MB de cuerpo** (ni se invoca) y
+  **10 s** de ejecución (plan gratuito).
+- **Nada con imagen sale a la red sin pasar por `ia-imagen.js`**
+  (4 MB → 150–250 KB).
+- La función **se rinde sola a 8,5 s** con un JSON que el cliente sabe
+  leer.
+- **`res.ok` se comprueba siempre** antes de parsear.
+- El reintento es **distinto** del primero (imagen más chica).
+- Nombres de modelo en **una sola línea** (`MODELO_IA` en `ia-nucleo.js`),
+  **verificados contra el catálogo**, nunca de memoria. Un respaldo que
+  nunca se vio funcionar no es respaldo.
+- Cambiar de modelo = leer cambios incompatibles y anotar en el comentario
+  qué deja de aplicar (ej. `gemini-3.5-flash-lite` ignora `temperature`,
+  `top_k`, `top_p`; los valores se dejan en el código a propósito).
+- Antes de mover algo al servidor: **mirar qué límites tiene que no tenía
+  el teléfono.**
+
+---
+
+## 10. Datos
+
+**Estado del cliente** (se calcula, nunca se guarda):
+```
+tipo == 'ruta'                   -> 'liquidado' si liquidadoManual, si no 'ruta'
+pagosRealizados >= numeroPagos   -> 'liquidado'
+pagoIdx > pagosRealizados        -> 'vencido'
+si no                            -> 'activo'
+
+pagoIdx = min( floor((hoy - fechaInicio) / 7 días) + 1 , numeroPagos )
+atraso  = pagoIdx - pagosRealizados
+```
+
+- **Ruta no trae monto.** Todo diseño que use el dinero como ancla decide
+  antes qué va ahí cuando no hay.
+- Calidad de pago: `buena` / `regular` / `batallozo`;
+  `calidadPagoManual` gana.
+- `historialPagos[].fecha` en **`D/M/AAAA` sin ceros**.
+- `nombre` viene en **dos órdenes** (nombre-apellido y apellido-nombre).
+- `numCliente` de **20 dígitos**: `#pais(2)-canal(2)-sucursal(5)-folio(7)`.
+  La llave es el número completo.
+- `zona` vacía = "Sin zona". Nombres hasta 26 caracteres.
+- `domLat`/`domLng` casi siempre ausentes. **Nunca `0.0` por defecto.**
+- Nodo `rutas` está **muerto** (pantalla retirada en v187).
+- Texto → coordenadas es peligroso (un pin malo no se ve).
+  Coordenadas → texto es seguro (borrador que el gestor corrige).
+
+**Importación MIC (Backup_sqlite)**
+- SQLite en Base64 dentro de `.txt`. Se lee con `lector-sqlite.js`.
+- `fiDiaPago`: 1=Domingo … 7=Sábado.
+- Zonas: normalizar, quitar prefijos (`FRACC`, `AMPL`, `EJ`, `BARR`,
+  `COL`…), equivalencias manuales, Jaumave zona única, lo desconocido a
+  `(Sin zona)` **y avisar. Nunca inventar.**
+- "¿Pagó?" = `fechaUltAbono` **+** `importeUltAbono`, nunca la fecha sola.
+  Pagó no es lo mismo que se puso al corriente.
+- Días de atraso se calculan: `fechaDato − fdFecPrimRecAtr` del **crédito
+  más atrasado**.
+- `fdUltGest` no es la fecha del dato; la frescura es
+  `ListaClientes.fdFechaInsercion`.
+- Deduplicar por `folioCU`, quedarse con la ficha completa.
+- **No sobrescribir** datos del gestor. Lo del banco va en capa aparte.
+- Teléfono: más reciente de `DatosTelefonoCliente.fiNoTel` **sin filtrar
+  por estatus**; luego `fcTelefono` (con lada si trae 7 dígitos); luego
+  `fcTelCel`.
+- Texto sucio: `n` minúscula entre mayúsculas = `Ñ`; acentos perdidos no
+  se inventan.
+
+---
+
+## 11. Legal y generador de mensajes
+
+- Horario de contacto: **8:00–21:00** (CONDUSEF, DOF 14-oct-2022).
+- Solo se contacta o presiona a **deudor, aval u obligado solidario**.
+  `RefPersoCobza` (referencias personales) **no entra al generador**.
+- Nada de gestión en domicilios o teléfonos no aportados por la entidad,
+  el deudor, aval u obligado.
+- Informar consecuencias reales es lícito; amenazas falsas o vacías no.
+- **La IA nunca calcula ni infiere montos de oferta, descuentos ni
+  planes.** Eso lo autoriza PAX y se captura a mano.
+- Citas "textuales" de leyes dadas por una IA se verifican contra fuente
+  primaria antes de usarlas.
+
+**Tono de los mensajes**
+- Que se sienta alguien que **busca** al cliente, no que le cobra.
+- Una sola petición por mensaje. El monto va como dato neutro en su propia
+  oración, anclado en el **pago sugerido**.
+- No se le explica la cuenta al cliente (ni desglose ni composición).
+- Diagnóstico en **días de atraso**, no en periodos.
+- Mucho atraso → riesgo de la cuenta + revisar planes/descuento.
+  Poco atraso o primer contacto → lo que conserva (cuenta al corriente,
+  historial sano, línea disponible).
+- La razón de urgencia varía; los moratorios no son el motor fijo.
+- Vocabulario de gestor ("pago requerido", "pasar a recibirle su abono").
+- **Prompts:** instrucciones concretas y posicionales ganan a una
+  prohibición abstracta; frases entre comillas se copian literal (usar
+  formato telegráfico "Materia: … Ángulo — …"); nunca prohibir lo que
+  otra regla manda.
+
+---
+
+## 12. Interfaz: decidido y descartado
+
+**Reglas de uso:** 48dp mínimo · el color nunca va solo (siempre texto) ·
+máximo tres datos por renglón · probar con datos reales largos, nunca con
+seis clientes y "Centro".
+
+**Prueba de cualquier decisión:** ¿lo encontraría alguien que abre la app
+por primera vez? Que Angel lo encuentre no cuenta.
+
+**Decidido**
+- Hoy en dos niveles: tablero de zonas (3 columnas, panal en miniatura por
+  zona, zonas terminadas se apagan, no desaparecen) → panal de clientes
+  (hexágonos, tratamiento **muro**: pared de color, hueco oscuro con el
+  dinero).
+- Renglones, no tarjetas. Dinero a la derecha, alineado en columna.
+- El nombre de zona va fuera del hexágono, dos renglones, elipsis.
+- Pendientes de implementar: un solo botón "Escribir"; Ajustes partido
+  por gestor (diagnóstico, espejo, traza, importador solo para Angel).
+
+**Colores de estado**
+| Estado | Color | Etiqueta | Monto |
+|---|---|---|---|
+| Convenio al corriente | `#FF7845` | — | sí |
+| Vencido | `#FF4D4D` | `VENCIDO` | sí |
+| Ruta | `#4A9EFF` | `RUTA` | **no** |
+| Cobrado hoy | `#3DDC84` | `COBRADO` | sí |
+
+Tipografía: **Barlow Condensed SemiBold** (dinero y números) · **Inter**
+(nombres y texto) · **DM Mono** (cuentas, claves, rótulos). Sistema de
+diseño en Figma: `https://www.figma.com/design/dn9JYPgwRKATf1YM7HDQ7p`.
+
+**Descartado — no volver a proponer**
+- Iniciar ruta / GPS de paradas / MapLibre (53 de 57 sin coordenadas).
+- Aviso de retraso contra una recta de 8:00 a 21:00.
+- Buscador y avisos agregados sin pedirlos.
+- Franja de 14 días (oculta, ids conservados).
+- Barra de mezcla en el mosaico de zona.
+- Dos columnas de clientes.
+- Tarjetas por cliente.
+- Encabezados de zona que gastan alto (lo escaso es el alto).
+- Maquetas con el teléfono dibujado dentro de la página.
+
+---
+
+## 13. Lo que NO va en este archivo ni en el conocimiento del proyecto
+
+Código de la app (`index.html`, `ia-*.js`, `sw.js`, `manifest.json`).
+Una copia vieja aquí es una fuente autorizada que contesta con código
+muerto. El código actual es el del repo.
+
+---
+
+## 14. Trabajo directo en el repo (Claude Code)
+
+Además del zip, ahora se trabaja directo sobre el repo desde Claude Code.
+Lo de las secciones 4 y 5 sigue valiendo; esto es lo que cambia.
+
+- **La entrega es un commit, no un zip.** Se trabaja en una rama, se abre
+  un PR a `main` y se hace merge cuando lo pida Angel. Mensaje de commit de
+  versión: `convau-vNNN`.
+- Cada versión lleva su `CAMBIOS-vNNN.md` en la raíz: qué cambia para el
+  gestor, cómo se comprobó y la tabla «Qué cambió» archivo por archivo.
+- **Si llega un zip** (`Convenios-*-vNNN.zip`): reemplazar los archivos
+  rastreados por los del zip y revisar `git status` antes del commit,
+  sobre todo si aparecen archivos borrados.
+- **El CI solo corre con push a `main`** (o a mano en Actions), no en PRs.
+  Cada merge a `main` compila y publica un APK en Releases. El número del
+  release (`vN`) es la corrida del workflow, no la versión de la app.
+- Cada PR genera una vista previa de Netlify: sirve para la web y las
+  funciones, no para el APK.
+- El paso «Guardar como artefacto» es `continue-on-error`: la cuota de
+  artefactos de GitHub ya se llenó dos veces y tumbaba la publicación de
+  un APK que había compilado bien.
+- Al tocar `build-apk.yml`: `python3 herramientas/pasos-del-ci.py`.
+- Si `armar-prompt.mjs` gana un import de `www/` o `netlify/lib/`,
+  agregarlo a `included_files` en `netlify.toml`. Si falta, los
+  generadores caen al respaldo del teléfono sin avisar.
+- Nunca subir credenciales (`.env`, llaves): van en las variables de
+  entorno de Netlify.
