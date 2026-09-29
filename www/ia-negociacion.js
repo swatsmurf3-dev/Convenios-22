@@ -20,6 +20,9 @@ import {
 // Lo común de la negociación y su plantilla v1 viven en ia-entrada.js
 // (v418): el servidor las arma igual cuando la hoja se lo pide.
 import { negociacionComunIA, promptNegociacionV1IA, relojLocalIA, lectorQueAnotaIA } from './ia-entrada.js';
+// La línea de diagnóstico (v419) vive en ia-salida.js: el servidor la arma
+// igual para la hoja de Kotlin.
+import { lineaNegociacionIA } from './ia-salida.js';
 
 // ── Estado y opciones del Panel v2 (negociación) ──
 // La inicialización se DIFIERE al final de la carga (ver ia-shared.js): llamar aquí, a media
@@ -344,7 +347,11 @@ window.generarMensajeNegociacionIA = async function(){
     texto = _rev.texto;
     const gr = _rev.gr;
     const dbgNeg=document.getElementById('ia-neg-debug-linea');
-    if(dbgNeg) dbgNeg.textContent = `${gr.resumen} · ${BUILD_IA} · ${viaServidor?'servidor':'teléfono'}${etiquetaRevisionIA(!!_srvFinal)}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª sin éxito'):''} · ${_iaPanelV2?('panel v2 · '+(ramaResuelta?('caso '+ramaResuelta+' resuelto'):'triaje modelo')+' · '+V2N.margen+' · '):''}checkbox saldo: ${_iaNegIncluirMonto?'✓':'✗'} · manual leído: ${montoManualNeg>0?'$'+montoManualNeg:'—'} · enviado al modelo: ${incluirMontoEfectivoNeg?'saldo $'+saldoNum:'SIN saldo'}`;
+    if(dbgNeg) dbgNeg.textContent = lineaNegociacionIA({
+      resumen:gr.resumen, build:BUILD_IA, via:viaServidor?'servidor':'teléfono', revision:etiquetaRevisionIA(!!_srvFinal),
+      seRepitio:_rev.seRepitio, mejoro:_rev.mejoro,
+      panel:_iaPanelV2?('panel v2 · '+(ramaResuelta?('caso '+ramaResuelta+' resuelto'):'triaje modelo')+' · '+V2N.margen+' · '):'',
+      checkbox:_iaNegIncluirMonto, montoManualNeg, incluirMontoEfectivoNeg, saldoNum });
     document.getElementById('ia-neg-preview').value=texto;
     document.getElementById('ia-neg-resultado').style.display='block';
     document.getElementById('ia-neg-guardar-msg').textContent='';

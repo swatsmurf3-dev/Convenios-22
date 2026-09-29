@@ -218,6 +218,12 @@ import { construirPromptLegal } from '../../www/ia-nucleo-legal.js';
 // included_files en netlify.toml.
 import { desdeCrudoIA } from '../../www/ia-entrada.js';
 
+// Lo que deja una generación (v419): la memoria que escribe el teléfono y
+// la línea de diagnóstico, con las MISMAS funciones que usa el teléfono.
+// En el modo crudo se devuelven para que la hoja de Kotlin solo las
+// guarde y las pinte. Tiene que viajar: ver included_files en netlify.toml.
+import { memoriaDeTrabajoIA, escriturasDeGenerarIA, baseDiagnosticoIA, diagnosticoIA } from '../../www/ia-salida.js';
+
 // Y los prompts de lectura por foto. Este es el único que NO llama a
 // Gemini: devuelve solo el texto del prompt y el teléfono hace la
 // llamada con la imagen. La foto no viaja hasta acá a propósito —
@@ -1154,8 +1160,59 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
   };
 }
 
+// ═════════════════════════════════════════════════════════════════
+// LO QUE DEJA LA GENERACIÓN, EN EL MODO CRUDO (v419)
+// ═════════════════════════════════════════════════════════════════
+// La hoja de Kotlin no tiene el motor ni la memoria de JS: lo que el
+// teléfono escribiría en la memoria y lo que pintaría de diagnóstico se lo
+// dice esto, con las funciones de ia-salida.js (las mismas del teléfono).
+// Solo en el modo crudo, y solo campos NUEVOS en la respuesta: el teléfono
+// los ignora y sigue escribiendo su memoria él mismo.
+//
+//   memoriaEscrita  {clave: texto | null} en el orden del teléfono: la
+//                   purga del historial, el turno del cliente, la ficha del
+//                   número, las palancas del prompt que se mandó y, si hubo
+//                   texto, el previo y la variedad (ver escriturasDeGenerarIA)
+//   clienteEscrito  las cifras que la ficha guarda en el cliente, o null
+//   diagnostico     el bloque de la ficha o la línea de las demás ('' sin texto)
+//
+// La memoria sale de la que vino en el crudo (memoriaDeTrabajoIA): el
+// crudo de Kotlin trae también las claves que solo se leen para escribir
+// (clavesParaEscribirIA).
+function salidaDelCrudo(dc, prompts, json, final, modelo) {
+  const c = dc.crudo || {};
+  const d = dc.d || {};
+  const g = (c.gestor && typeof c.gestor === 'object') ? c.gestor : {};
+  // El "ahora" del teléfono, igual que relojEnZonaIA.
+  const ahoraMs = (g.ahora == null || !isFinite(Number(g.ahora))) ? Date.now() : Number(g.ahora);
+  const m = memoriaDeTrabajoIA(c.memoria);
+  const geminiOk = !!(json && !json.error);
+  const texto = geminiOk ? (leerRespuestaIA(json).texto || '') : '';
+  let turnos = 0, memoriaEscrita = {}, memoriaError = '';
+  try {
+    turnos = escriturasDeGenerarIA({
+      tipo: c.tipo, hoja: (c.hoja && typeof c.hoja === 'object') ? c.hoja : {}, clave: c.clave, calc: d.calc,
+      m, ahora: () => ahoraMs, geminiOk, palancas: prompts && prompts.palancas, texto,
+    });
+    memoriaEscrita = m.cambios;
+  } catch (e) {
+    // Lo mismo que en el teléfono: una memoria rota (un historial que no es
+    // lista) hace lanzar a la lectura. No se escribe nada y se dice.
+    memoriaError = String((e && e.message) || e);
+  }
+  const base = baseDiagnosticoIA({ tipo: c.tipo, hoja: c.hoja, calc: d.calc, prompts, build: c.build, turnos });
+  return {
+    base,
+    extras: {
+      memoriaEscrita, clienteEscrito: d.clienteEscrito || null,
+      diagnostico: diagnosticoIA(base, final, modelo),
+      ...(memoriaError ? { memoriaError } : {}),
+    },
+  };
+}
+
 /** Primera petición del modo final: arma, genera y revisa. */
-async function responderFinal(entrada, prompts, apiKey, t0) {
+async function responderFinal(entrada, prompts, apiKey, t0, delCrudo) {
   const receta = recetaDelTelefono(entrada);
   if (receta.error) return responder(400, { error: { message: receta.error } });
 
@@ -1186,7 +1243,12 @@ async function responderFinal(entrada, prompts, apiKey, t0) {
   }
   // Lo de siempre (prompts, modelo, gemini) más el bloque final: un
   // cliente que solo entienda la respuesta vieja la sigue entendiendo.
-  return responder(200, { ...prompts, modelo, gemini: json, final });
+  if (!delCrudo) return responder(200, { ...prompts, modelo, gemini: json, final });
+  // v419: con el crudo, lo que deja la generación. Si la segunda vuelta se
+  // pide aparte, el paquete lleva la base del diagnóstico para rearmarlo.
+  const sc = salidaDelCrudo(delCrudo, prompts, json, final, modelo);
+  if (final.correccion) final.correccion.diag = sc.base;
+  return responder(200, { ...prompts, modelo, gemini: json, final, ...sc.extras });
 }
 
 /**
@@ -1225,6 +1287,11 @@ async function responderCorreccion(paquete, t0) {
     systemPrompt: paquete.systemPrompt, userPrompt: paquete.userPrompt,
     apiKey, modelo, t0, primeraMs: 0, aparte: true,
   });
+  // v419: si el paquete lo pidió la hoja de Kotlin, trae la base del
+  // diagnóstico: se rearma con el texto nuevo. El teléfono no la manda.
+  if (paquete.diag && typeof paquete.diag === 'object') {
+    return responder(200, { modelo, final, diagnostico: diagnosticoIA(paquete.diag, final, modelo) });
+  }
   return responder(200, { modelo, final });
 }
 
@@ -1255,6 +1322,7 @@ export const handler = async (event) => {
   // el teléfono la hubiera mandado ya armada. En 'negociacion' y 'libre'
   // también salen los prompts (los del teléfono, no los del panel v2).
   let promptsDelCrudo = null;
+  let delCrudo = null;   // v419: el crudo y lo que calculó su entrada
   if (entrada && entrada.crudo !== undefined) {
     let d;
     try {
@@ -1262,6 +1330,10 @@ export const handler = async (event) => {
     } catch (e) {
       return responder(400, { error: { message: 'No se pudo armar la entrada desde los datos crudos: ' + (e && e.message ? e.message : 'error desconocido') } });
     }
+    // v419: las dos preguntas del recado que la hoja hacía antes de
+    // generar. Si una para, se dice y NO se llama a Gemini (ni se escribe).
+    if (d.aviso) return responder(200, { aviso: d.aviso });
+    delCrudo = { crudo: entrada.crudo, d };
     entrada = { ...d.entrada, final: entrada.final, solo_prompt: entrada.solo_prompt, modelo: entrada.modelo };
     promptsDelCrudo = d.prompts;
   }
@@ -1317,7 +1389,7 @@ export const handler = async (event) => {
 
   // El modo final se desvía AQUÍ y no antes: todo lo de arriba (errores,
   // escaneo, solo_prompt, la llave) le aplica igual que al de siempre.
-  if (entrada.final === true) return await responderFinal(entrada, prompts, apiKey, t0);
+  if (entrada.final === true) return await responderFinal(entrada, prompts, apiKey, t0, delCrudo);
 
   // Mensajes Directos manda una conversación de varios turnos; los otros
   // tres, un solo bloque de datos. Se respeta la forma que traiga cada uno.
@@ -1329,5 +1401,6 @@ export const handler = async (event) => {
   // Los prompts viajan de vuelta SIEMPRE, con o sin error: la línea de
   // diagnóstico de la app los muestra, y sin ellos se perdería la única
   // forma de ver qué se le mandó de verdad al modelo.
+  if (delCrudo) return responder(200, { ...prompts, modelo, gemini: json, ...salidaDelCrudo(delCrudo, prompts, json, null, modelo).extras });
   return responder(200, { ...prompts, modelo, gemini: json });
 };

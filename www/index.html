@@ -6042,6 +6042,10 @@ function _prepararListenersHojaNativa(NS){
     };
 
     if(ev.accion==='llamar' && c.telefono) window.location.href = 'tel:'+c.telefono;
+    // v419: con `yaAbierto` la hoja Mensaje ya la abrió Kotlin
+    // (AccionesFicha → MensajeNativo), con la ficha ya cerrada. Solo se
+    // apunta el cliente activo, como openWaModal: no se abre nada más.
+    else if(ev.accion==='whatsapp' && ev.yaAbierto){ _wk=k; window._wk=_wk; }
     else if(ev.accion==='whatsapp'){ cerrarFicha().then(siCerro(()=>window.openWaModal(k))); }
     else if(ev.accion==='compartir') window.compartirFichaCliente && window.compartirFichaCliente(k);
     else if(ev.accion==='editar'){ cerrarFicha().then(siCerro(()=>window.openEditModal(k))); }
@@ -9429,7 +9433,11 @@ function _msgAbrirNativa(destino, proposito){
   _msgAbierta=true;
   _msgFallosPuente=0;
   window.subirTelon && window.subirTelon();
-  _siNoAbre(MS.mostrarMensaje(_msgContrato()), 'la pantalla de Mensajes');
+  // v419: con la hoja de Kotlin (MensajeNativo.DESDE_KOTLIN) el plugin no
+  // pinta este contrato: abre la hoja nativa con su propio esquema, y para
+  // eso necesita saber de qué cliente se trata. Con la hoja de JS, el
+  // plugin no lo lee.
+  _siNoAbre(MS.mostrarMensaje({..._msgContrato(), claveCliente:String(window._wk||'')}), 'la pantalla de Mensajes');
   return true;
 }
 

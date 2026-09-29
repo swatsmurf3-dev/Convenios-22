@@ -99,6 +99,9 @@ import {
 // Lo que el número libre arma antes de pedir el mensaje vive en
 // ia-entrada.js (v418): el servidor lo arma igual desde la hoja.
 import { libreIA, relojLocalIA, lectorQueAnotaIA } from './ia-entrada.js';
+// Las líneas de diagnóstico (v419) viven en ia-salida.js: el servidor las
+// arma igual para la hoja de Kotlin.
+import { lineaLibreIA, lineaNegDirIA } from './ia-salida.js';
 // El motor de Mensajes Directos vive en ia-nucleo-dir.js: es puro y el
 // servidor lo importa igual que el teléfono. Aquí queda solo lo que
 // necesita navegador — los chips, el escaneo por foto y el envío.
@@ -1154,7 +1157,11 @@ window.generarMensajeDirecto = async function(){
     texto = _rev.texto;
     const gr = _rev.gr;
     const dbgDir=document.getElementById('dir-debug-linea');
-    if(dbgDir) dbgDir.textContent = `${gr.resumen} · ${BUILD_IA} · ${viaServidor?'servidor':'teléfono'}${etiquetaRevisionIA(!!_srvFinal)}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª sin éxito'):''} · ${_iaPanelV2?('panel v2 · '+V2D.escena+'→'+V2D.resultado+' · '+(V2D.relacion==='referencia'?'RECADO · ':'')+V2D.presion+' · '):''}manual leído: ${montoManual>0?'$'+montoManual:'—'} · días: ${diasManual>0?diasManual:'—'}`;
+    if(dbgDir) dbgDir.textContent = lineaLibreIA({
+      resumen:gr.resumen, build:BUILD_IA, via:viaServidor?'servidor':'teléfono', revision:etiquetaRevisionIA(!!_srvFinal),
+      seRepitio:_rev.seRepitio, mejoro:_rev.mejoro,
+      panel:_iaPanelV2?('panel v2 · '+V2D.escena+'→'+V2D.resultado+' · '+(V2D.relacion==='referencia'?'RECADO · ':'')+V2D.presion+' · '):'',
+      montoManual, diasManual });
     document.getElementById('dir-preview').value=texto;
     document.getElementById('dir-resultado').style.display='block';
     if(msgEl){
@@ -1419,7 +1426,10 @@ window.generarNegociacionDirecto = async function(){
     texto = _rev.texto;
     const gr = _rev.gr;
     const dbg=document.getElementById('dir-neg-debug-linea');
-    if(dbg) dbg.textContent = `${gr.resumen} · ${BUILD_IA} · negociación directa${etiquetaRevisionIA(!!_srvFinal)}${_rev.seRepitio?(_rev.mejoro?' · corregido':' · 2ª sin éxito'):''} · ${modeloUsado.replace('-preview','')} · ${incluirMonto?('monto $'+Math.round(montoNum)):'SIN cifras'} · historial: ${contarTurnosHistorialIA(clave)} turno(s)`;
+    if(dbg) dbg.textContent = lineaNegDirIA({
+      resumen:gr.resumen, build:BUILD_IA, revision:etiquetaRevisionIA(!!_srvFinal),
+      seRepitio:_rev.seRepitio, mejoro:_rev.mejoro, modeloUsado, incluirMonto, montoNum,
+      turnos:contarTurnosHistorialIA(clave) });
     document.getElementById('dir-neg-preview').value=texto;
     document.getElementById('dir-neg-resultado').style.display='block';
     if(msgEl && (_srvFinal ? _srvFinal.cortado : _r.cortado)){
