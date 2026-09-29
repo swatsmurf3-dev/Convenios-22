@@ -35,6 +35,9 @@ import java.util.regex.Pattern
  *     El cliente solo trae las banderas; la foto no está en el registro.
  *   · pendientesJson — sale del nodo /compromisos (window._COMPROMISOS),
  *     que el lado nativo no lee.
+ *   · fichaDirecta — el turno con el que Kotlin ya abrió esta ficha al
+ *     tocar el cliente (v417, FichaDirecta.kt). Es del viaje, no del
+ *     cliente.
  * Ningún otro campo depende de la interfaz: puedeCobrar, mostrarSaldo y
  * los demás son cálculo puro sobre el cliente.
  *
@@ -111,7 +114,7 @@ object FichaContrato {
     )
 
     /** Los de datosFicha que NO salen del registro del cliente. Ver la cabecera. */
-    val EXCLUIDOS: List<String> = listOf("fotoPersona", "fotoDomicilio", "pendientesJson")
+    val EXCLUIDOS: List<String> = listOf("fotoPersona", "fotoDomicilio", "pendientesJson", "fichaDirecta")
 
     private const val ZONA_NC = "Cambio de domicilio"
     private const val SIN_DIRECCION = "Sin dirección escrita · solo ubicación"

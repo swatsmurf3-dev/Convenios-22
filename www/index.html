@@ -6183,7 +6183,11 @@ let _turnoFicha = 0;
 let _ultimaFichaK = '';
 let _ultimaFichaT = 0;
 
-window.openModal=async function(k){
+// fichaDirecta (v417): el turno con el que Kotlin YA abrió esta ficha al
+// tocar el cliente en Hoy o Cartera (FichaDirecta.kt). Viaja de vuelta en
+// datosFicha para que mostrarCliente complete esa hoja en sitio en vez de
+// abrir otra encima. Sin turno (0), todo como siempre.
+window.openModal=async function(k, fichaDirecta){
   const c=DB[k]; if(!c) return;
   window._mk=k;
 
@@ -6309,6 +6313,8 @@ window.openModal=async function(k){
       montoAtraso: esRuta ? '' : fmt(Math.max(0, pagoIdx(c) - p) * (c.cuotaSemanal || 0)),
       notas: c.notas || '',
       pendientesJson: JSON.stringify(_fichaPendientes(k)),
+      // No sale del cliente: es el turno de la ficha directa (v417).
+      fichaDirecta: Number(fichaDirecta) || 0,
     };
     // Red de seguridad. ESTE try/catch NO servía para nada: NS.mostrarCliente()
     // devuelve una Promise (todo método de un plugin de Capacitor la
@@ -6339,13 +6345,17 @@ window.openModal=async function(k){
       // guardián que pueda dejar la ficha sin abrir no vale lo que
       // ahorra.
       const _ahora = Date.now();
-      if (k === _ultimaFichaK && (_ahora - _ultimaFichaT) < 600) return;
+      // Con turno de la ficha directa (v417) no hace falta este freno:
+      // Kotlin nunca abre otra por él, solo completa la suya o no hace
+      // nada. Y frenarlo dejaría sin fotos una ficha reabierta al instante.
+      if (!datosFicha.fichaDirecta && k === _ultimaFichaK && (_ahora - _ultimaFichaT) < 600) return;
       _ultimaFichaK = k; _ultimaFichaT = _ahora;
 
-      await NS.mostrarCliente(datosFicha);
+      const _r = await NS.mostrarCliente(datosFicha);
       try {
         window._traza && window._traza('ficha/viaje',
-          k + ' · fotos: ' + _fichaFotos + ' · abrió en ' + (Date.now() - _fichaT0) + ' ms');
+          k + ' · fotos: ' + _fichaFotos + ' · abrió en ' + (Date.now() - _fichaT0) + ' ms' +
+          (_r && _r.fichaDirecta ? ' · ficha directa: ' + _r.fichaDirecta : ''));
       } catch (_) { /* la traza jamás rompe la ficha */ }
       return;
     } catch (e) {
@@ -7802,7 +7812,7 @@ function _abrirHoyNativaSiCorresponde(){
     // recreación deja la pantalla Hoy sin una sola línea.
     HS.addListener('hoyPideDatos', ()=>{ window._actualizarHoyNativa && window._actualizarHoyNativa(); });
     HS.addListener('cobrarCliente', d=>{ window.cobroRapido(d.clienteId); });
-    HS.addListener('verFichaCliente', d=>{ window.openModal(d.clienteId); });
+    HS.addListener('verFichaCliente', d=>{ window.openModal(d.clienteId, d.fichaDirecta); });
     // 'iniciarRuta' ya no se escucha: el botón que lo emitía se fue de
     // hy_hoy.xml en la v178 y la pantalla entera en la v187.
     // El botón flotante que reemplazó a la pestaña "Nuevo".
@@ -9852,7 +9862,28 @@ function _ajFirebaseDetalle(){
     _ajFbComparacionTexto() +
     _ajFbCalculoTexto() +
     _ajFbEspejoHoyTexto() +
-    _ajFbEspejosTexto();
+    _ajFbEspejosTexto() +
+    _ajFbFichaDirectaTexto();
+}
+
+/**
+ * FICHA DIRECTA (v417). Al tocar un cliente en Hoy o Cartera, Kotlin
+ * abre la ficha él mismo si el espejo de la ficha ya confirmó en esta
+ * sesión que da idéntico, y JS la completa en sitio (fotos, pendientes).
+ * Aquí: cuántas se abrieron así, cuántas por JS y por qué.
+ */
+function _ajFbFichaDirectaTexto(){
+  const d = _ajFirebaseDiag && _ajFirebaseDiag.fichaDirecta;
+  if(!d) return '';
+  if(!d.activo) return '\n\nFicha directa: apagada (FichaDirecta.FICHA_DIRECTA)';
+  let t = '\n\nFicha directa: ' + d.directas + ' abierta' + (d.directas===1?'':'s') + ' desde Kotlin · ' +
+          d.porJs + ' por JS';
+  if(d.msArmado >= 0) t += ' · armada en ' + d.msArmado + ' ms';
+  t += '\n  Completadas por JS en sitio: ' + d.completadas;
+  if(d.ignoradas) t += ' · ' + d.ignoradas + ' pedido' + (d.ignoradas===1?'':'s') + ' de JS sin reabrir (ya cerrada o de un toque anterior)';
+  t += d.compuerta ? '\n  Compuerta cerrada: ' + d.compuerta : '\n  Compuerta abierta: el próximo toque abre la ficha sin esperar a JS';
+  if(d.porJs && d.ultimoMotivo) t += '\n  Última vez por JS: ' + d.ultimoMotivo;
+  return t;
 }
 
 /**
@@ -11250,7 +11281,7 @@ function _abrirCarteraNativaSiCorresponde(modoInicial){
     CS.addListener('carteraPideDatos', ()=>{ window._actualizarCarteraNativa && window._actualizarCarteraNativa(); });
     CS.addListener('nuevoCliente', ()=>{ window.abrirNuevoCliente(); });
     CS.addListener('verFichaCliente', (datos)=>{
-      window.openModal(datos.clienteId);
+      window.openModal(datos.clienteId, datos.fichaDirecta);
     });
     CS.addListener('menuCliente', (datos)=>{
       window._abrirMenuCliente && window._abrirMenuCliente(datos.clienteId);

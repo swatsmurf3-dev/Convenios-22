@@ -74,6 +74,9 @@ class ClienteSheet : BottomSheetDialogFragment() {
     private var pagos: JSONArray = JSONArray()
     private var historialCompleto = false
 
+    /** Se cerró (onDismiss). Ver viva(). */
+    private var cerrada = false
+
     companion object {
         /** Cuántos pagos se pintan antes del botón "ver todos". */
         private const val TOPE_HISTORIAL = 10
@@ -146,8 +149,55 @@ class ClienteSheet : BottomSheetDialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        pintar(view, arguments ?: Bundle(), primeraVez = true)
+    }
 
-        val args = arguments ?: Bundle()
+    /**
+     * ═══ COMPLETAR EN SITIO (v417) ═══
+     *
+     * Con la ficha directa, Kotlin abre esta hoja al tocar el cliente,
+     * sin fotos ni pendientes (no salen del registro del cliente), y JS
+     * llega después con su datosFicha de siempre. En vez de cerrarla y
+     * abrir otra encima —parpadeo, pestaña perdida, y justo la carrera
+     * de hojas dobles que tanto costó cerrar en ShellNav.mostrarUnaSola—
+     * se vuelve a pintar ESTA MISMA con lo de JS: fotos, pendientes y
+     * todos los demás campos, porque mientras dure la migración JS sigue
+     * siendo la fuente de verdad.
+     *
+     * Se queda la pestaña en la que esté el gestor, el scroll y el
+     * historial abierto con «ver todos». La barra de avance no se vuelve
+     * a animar.
+     *
+     * Devuelve false si la hoja ya no está viva o si pintar falló; quien
+     * llama cae entonces al camino de siempre (reemplazarla con la de JS).
+     * No toca `arguments`: cambiarlos con el estado guardado revienta.
+     */
+    fun completar(datos: Bundle, fotoPersona: String, fotoDomicilio: String): Boolean {
+        val v = view ?: return false
+        if (!viva()) return false
+        fotoPersonaBase64 = fotoPersona
+        fotoDomicilioBase64 = fotoDomicilio
+        return try {
+            pintar(v, datos, primeraVez = false)
+            true
+        } catch (err: Throwable) {
+            Traza.anota("ClienteSheet.completar", err)
+            false
+        }
+    }
+
+    /**
+     * Añadida y sin cerrarse. No se pide dialog.isShowing: al pasar la
+     * app a segundo plano, DialogFragment.onStop OCULTA el diálogo sin
+     * cerrarlo, y la ficha vuelve a verse al regresar. Cerrada de verdad
+     * es onDismiss (cerrada) o que ya se esté quitando (isRemoving).
+     */
+    fun viva(): Boolean = isAdded && !isRemoving && !cerrada && view != null
+
+    /** La clave del cliente que enseña. */
+    fun clave(): String = arguments?.getString("clienteId") ?: ""
+
+    private fun pintar(view: View, args: Bundle, primeraVez: Boolean) {
         val clienteId = args.getString("clienteId", "")
         val nombre = args.getString("nombre", "")
         val telefono = args.getString("telefono", "")
@@ -330,19 +380,24 @@ class ClienteSheet : BottomSheetDialogFragment() {
             view.findViewById<TextView>(R.id.sheetProgresoTexto).text =
                 "$pagosHechos de $pagosTotal pagos · $pagosPct%"
             val barraProgreso = view.findViewById<ProgressBar>(R.id.sheetProgresoBarra)
-            barraProgreso.progress = 0
-            ObjectAnimator.ofInt(barraProgreso, "progress", 0, pagosPct).apply {
-                duration = 500
-                startDelay = 150
-                interpolator = DecelerateInterpolator()
-            }.start()
+            if (primeraVez) {
+                barraProgreso.progress = 0
+                ObjectAnimator.ofInt(barraProgreso, "progress", 0, pagosPct).apply {
+                    duration = 500
+                    startDelay = 150
+                    interpolator = DecelerateInterpolator()
+                }.start()
+            } else {
+                barraProgreso.progress = pagosPct
+            }
         } else {
             grupoProgreso.visibility = View.GONE
         }
 
         // ===== HISTORIAL =====
         pagos = try { JSONArray(historialJson) } catch (e: Exception) { JSONArray() }
-        historialCompleto = pagos.length() <= TOPE_HISTORIAL
+        // Al completar en sitio, si el gestor ya abrió «ver todos», se queda abierto.
+        if (primeraVez || !historialCompleto) historialCompleto = pagos.length() <= TOPE_HISTORIAL
         view.findViewById<TextView>(R.id.sheetHistorialTotal).text =
             if (totalAbonado.isNotBlank()) totalAbonado else sumarPagos(historialJson)
         pintarHistorial(view)
@@ -355,7 +410,9 @@ class ClienteSheet : BottomSheetDialogFragment() {
         tabResumen.setOnClickListener { activarTab(view, 0) }
         tabConvenio.setOnClickListener { activarTab(view, 1) }
         tabHistorial.setOnClickListener { activarTab(view, 2) }
-        activarTab(view, 0, animar = false)
+        // Al completar en sitio no se toca la pestaña: activarTab la
+        // cambiaría y subiría el scroll.
+        if (primeraVez) activarTab(view, 0, animar = false)
 
         // ===== ACCIONES =====
         val btnNoContactable = view.findViewById<TextView>(R.id.btnNoContactable)
@@ -643,6 +700,7 @@ class ClienteSheet : BottomSheetDialogFragment() {
     }
 
     override fun onDismiss(dialog: DialogInterface) {
+        cerrada = true
         Traza.anota("ficha.onDismiss", "hoja=${System.identityHashCode(this)}")
         super.onDismiss(dialog)
         onCerrar?.invoke()

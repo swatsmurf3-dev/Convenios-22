@@ -859,6 +859,46 @@ if (!modoZona && !modoJunitZona) {
     comprueba('Ajustes → Permisos pinta los espejos de la v417 (donde sale «Ficha del cliente»)', /function _ajFbEspejosTexto\(\)/.test(html));
     comprueba('los textos fijos de la transcripción están tal cual en FichaContrato.kt',
       TEXTOS_FIJOS.every(t => KT.includes(t)), TEXTOS_FIJOS.filter(t => !KT.includes(t)).join(' '));
+
+    // v417 · la ficha directa
+    const hoySheet = leer('hoy/java/mx/controla/convau/HoySheet.kt');
+    const carteraSheet = leer('cartera/java/mx/controla/convau/CarteraSheet.kt');
+    const shellNav = leer('shell/java/mx/controla/convau/ShellNav.kt');
+    const directa = leer('nativesheet/java/mx/controla/convau/FichaDirecta.kt');
+    const turnosKt = leer('nucleo/java/mx/controla/convau/FichaTurnos.kt');
+    const hoja = leer('nativesheet/java/mx/controla/convau/ClienteSheet.kt');
+    const emitirFicha = hoySheet.slice(hoySheet.indexOf('private fun emitirFicha('));
+    comprueba('ficha directa · Hoy: el toque abre por ShellNav.fichaDirecta ANTES de avisar a JS, y el aviso lleva el turno',
+      /onFicha = \{ id -> emitirFicha\(id\) \}/.test(hoySheet) && emitirFicha.indexOf('ShellNav.fichaDirecta(this, clienteId)') > 0 &&
+      emitirFicha.indexOf('ShellNav.fichaDirecta(') < emitirFicha.indexOf('HoySheetPlugin.emitirEvento("verFichaCliente", datos)') &&
+      /datos\.put\("fichaDirecta", it\)/.test(emitirFicha));
+    const verFichaCartera = carteraSheet.slice(carteraSheet.indexOf('private fun notificarVerFicha('), carteraSheet.indexOf('private fun notificarLlamar('));
+    comprueba('ficha directa · Cartera: lo mismo, en el mismo punto del toque',
+      verFichaCartera.indexOf('ShellNav.fichaDirecta(this, cliente.clienteId)') > 0 &&
+      verFichaCartera.indexOf('ShellNav.fichaDirecta(') < verFichaCartera.indexOf('CarteraSheetPlugin.notificar("verFichaCliente", datos)'));
+    comprueba('ficha directa · ShellNav tiene el gancho y NativeSheetPlugin.load() lo registra',
+      /@Volatile var abrirFichaDirecta: \(\(Activity, String\) -> Long\?\)\? = null/.test(shellNav) &&
+      /ShellNav\.abrirFichaDirecta = \{ act, clave -> FichaDirecta\.alTocar\(act, clave\) \}/.test(plugin));
+    const enPrincipal = plugin.slice(plugin.indexOf('private fun mostrarClienteEnPrincipal('));
+    comprueba('ficha directa · mostrarCliente mira primero si ya la abrió Kotlin, y si no sigue el camino de siempre',
+      enPrincipal.indexOf('FichaDirecta.alLlegarDeJs(call)') > 0 && enPrincipal.indexOf('FichaDirecta.alLlegarDeJs(call)') < enPrincipal.indexOf('actividadDestino()'));
+    comprueba('ficha directa · la hoja de Kotlin sale por ShellNav.mostrarUnaSola con la etiqueta de siempre (cerrarCliente la encuentra)',
+      /fun abrirDesdeKotlin\([^)]*\): ClienteSheet\? \{[\s\S]*?ShellNav\.mostrarUnaSola\(act\.supportFragmentManager, "clienteSheet", hoja\)/.test(plugin));
+    comprueba('ficha directa · interruptor FICHA_DIRECTA y compuerta sobre el MISMO espejo ("ficha")',
+      /private const val FICHA_DIRECTA = (true|false)/.test(directa) && /Espejos\.de\("ficha", "Ficha del cliente"\)/.test(directa));
+    comprueba('…el interruptor está encendido', /private const val FICHA_DIRECTA = true/.test(directa));
+    const ordenCompuerta = ['!interruptor ->', '!espejoActivo ->', 'difieren > 0 ->', 'errores > 0 ->', 'identicas == 0 ->', 'else -> null'].map(x => turnosKt.indexOf(x));
+    const ordenTurno = ['turnoJs <= 0L ->', 'turnoJs < turno ->', 'turnoJs > turno || claveJs != clave ->', '!hojaViva ->', 'else -> AlLlegar.COMPLETAR'].map(x => turnosKt.indexOf(x));
+    comprueba('ficha directa · FichaTurnos.kt tiene las condiciones en el orden transcrito (compuerta y pedido de JS)',
+      [ordenCompuerta, ordenTurno].every(o => o.every((x, i) => x > 0 && (i === 0 || x > o[i - 1]))), JSON.stringify([ordenCompuerta, ordenTurno]));
+    const completar = hoja.slice(hoja.indexOf('fun completar('), hoja.indexOf('private fun pintar('));
+    comprueba('ficha directa · completar en sitio no toca arguments ni cambia la pestaña',
+      completar.length > 0 && !/arguments\s*=/.test(completar) && /if \(primeraVez\) activarTab\(view, 0, animar = false\)/.test(hoja));
+    comprueba('ficha directa · JS pasa el turno: los dos avisos, openModal y datosFicha',
+      /HS\.addListener\('verFichaCliente', d=>\{ window\.openModal\(d\.clienteId, d\.fichaDirecta\); \}\)/.test(html) &&
+      /window\.openModal\(datos\.clienteId, datos\.fichaDirecta\)/.test(html) &&
+      /window\.openModal=async function\(k, fichaDirecta\)\{/.test(html) && /fichaDirecta: Number\(fichaDirecta\) \|\| 0,/.test(html));
+    comprueba('ficha directa · Permisos la pinta', /function _ajFbFichaDirectaTexto\(\)/.test(html) && /"fichaDirecta", FichaDirecta\.resumen\(\)/.test(puente));
     total += hechos.length + malos.length; fallos += malos.length;
     console.log('\n  conexiones');
     for (const h of hechos) console.log('  ✓ ' + h);
@@ -904,7 +944,7 @@ const linea = re => { const m = html.match(re); return m ? m[0] : ''; };
  * expresiones regulares atraviesa.
  */
 function openModalNativo() {
-  const i = html.indexOf('window.openModal=async function(k){');
+  const i = html.indexOf('window.openModal=async function(');
   if (i < 0) return null;
   const j = html.indexOf('if (NS) {', i);
   const bloque = j < 0 ? null : recortar('if (NS) {', j);
@@ -931,15 +971,19 @@ class FakeDate extends REAL_DATE {
   static now() { return reloj.ahora; }
 }
 const capturas = [], alertas = [];
+// La simulación de la ficha directa (sección 9) cambia estos dos.
+let manejadorNS = d => { capturas.push(d); return Promise.resolve(); };
+let fotosDe = async k => ({ origen: 'memoria', fotos: { persona: 'data:persona-' + k, domicilio: 'data:domicilio-' + k } });
 const win = {
-  Capacitor: { Plugins: { NativeSheet: { mostrarCliente(d) { capturas.push(d); return Promise.resolve(); } } } },
+  Capacitor: { Plugins: { NativeSheet: { mostrarCliente(d) { return manejadorNS(d); } } } },
   _COMPROMISOS: { x1: { clienteKey: '-J01', tipo: 'pago', fecha: '2026-09-30', hora: '10:00', monto: 304, nota: 'viene el miércoles', estado: 'pendiente' } },
   // Fotos «de la memoria»: van en datosFicha pero NO se comparan.
-  _fotoFicha: async k => ({ origen: 'memoria', fotos: { persona: 'data:persona-' + k, domicilio: 'data:domicilio-' + k } }),
+  _fotoFicha: (k, ms) => fotosDe(k, ms),
 };
 const ctx = vm.createContext({ Date: FakeDate, window: win, console: { error() {}, log() {}, warn() {} }, alert: m => alertas.push(String(m)) });
 vm.runInContext(`var DB = {};\nfunction _prepararListenersHojaNativa(){}\n${CODIGO.join('\n')}\n` +
   `globalThis.__abrir = async function(db, k){ DB = db; _ultimaFichaK = ''; await window.openModal(k); };\n` +
+  `globalThis.__ponerDB = function(db){ DB = db; _ultimaFichaK = ''; };\n` +
   `globalThis.__f = { fmt, _fichaFecha, _fichaProximoPago, _domicilioEsCoordenadas };`, ctx);
 
 /** openModal de producción → lo que llega a mostrarCliente → el viaje por JSON del puente. */
@@ -969,6 +1013,130 @@ if (modoJunitZona) {
     camposDatosFicha: Object.keys(muestra),
   }, (k, v) => (typeof v === 'number' && !isFinite(v) ? String(v) : v)));
   process.exit(0);
+}
+
+// ── La ficha directa: FichaTurnos.kt transcrito y un mundo simulado ──
+const KT_TURNOS = readFileSync(join(RAIZ, 'native-plugins', 'nucleo', 'java', 'mx', 'controla', 'convau', 'FichaTurnos.kt'), 'utf8');
+const DOBLE_TOQUE_MS = Number(/const val DOBLE_TOQUE_MS = (\d+)L/.exec(KT_TURNOS)[1]);
+function k_FichaTurnos() {
+  return {
+    turno: 0, clave: '', abiertaMs: null,
+    esDobleToque(clave, viva, ahora) { return viva && clave === this.clave && this.abiertaMs !== null && ahora - this.abiertaMs < DOBLE_TOQUE_MS; },
+    abierta(clave, ahora) { this.turno += 1; this.clave = clave; this.abiertaMs = ahora; return this.turno; },
+    alLlegarDeJs(t, clave, viva) {
+      if (t <= 0) return 'CAMINO_DE_SIEMPRE';
+      if (t < this.turno) return 'IGNORAR_VIEJO';
+      if (t > this.turno || clave !== this.clave) return 'CAMINO_DE_SIEMPRE';
+      if (!viva) return 'IGNORAR_CERRADA';
+      return 'COMPLETAR';
+    },
+  };
+}
+const CODIGO_OPENMODAL_ACTUAL = null;
+/**
+ * Corre los casos de la ficha directa con el openModal de este
+ * index.html (o con `buscar` → `poner` aplicado, para la prueba negativa).
+ */
+async function casosFichaDirecta(buscar, poner) {
+  let contexto = ctx;
+  const openModalOriginal = win.openModal;   // el otro contexto lo pisa en el mismo `window`
+  if (buscar) {
+    contexto = vm.createContext({ Date: FakeDate, window: win, console: { error() {}, log() {}, warn() {} }, alert: m => alertas.push(String(m)) });
+    vm.runInContext(`var DB = {};\nfunction _prepararListenersHojaNativa(){}\n${CODIGO.join('\n').replace(buscar, poner)}\n` +
+      `globalThis.__ponerDB = function(db){ DB = db; _ultimaFichaK = ''; };`, contexto);
+  }
+  const cli = (nombre, extra) => Object.assign({ tipo: 'convenio', numeroPagos: 30, pagosRealizados: 9, cuotaSemanal: 304,
+    fechaInicio: '2026-07-20', diaPago: 'Lunes', zona: 'Centro', nombre }, extra);
+  const DBX = { '-X': cli('Equis', { fotoPersona: true }), '-Y': cli('Ye'), '-Z': cli('Zeta') };
+  const CARTERA_NATIVA = new Set(['-X', '-Y']);   // -Z todavía no llega al SDK nativo
+  const salida = [];
+
+  async function correr(nombre, compuertaAbierta, pasos, espera) {
+    const m = { t: k_FichaTurnos(), hoja: null, hojaK: null, abiertas: [], eventos: [], enVuelo: [], ignoradas: 0, reloj: AHORA_JUNIT };
+    let fotoLenta = null;
+    const mostrarUnaSola = h => { if (m.hoja) m.hoja.viva = false; m.hoja = h; m.abiertas.push(h.origen + ':' + h.clave); };
+    manejadorNS = d0 => {
+      const d = JSON.parse(JSON.stringify(d0));   // el puente
+      // FichaDirecta.alLlegarDeJs
+      const turnoJs = typeof d.fichaDirecta === 'number' ? Math.trunc(d.fichaDirecta) : 0;
+      if (turnoJs > 0) {
+        const h = m.hojaK;
+        const viva = !!h && h.viva && h.clave === d.clienteId;
+        const r = m.t.alLlegarDeJs(turnoJs, d.clienteId, viva);
+        if (r === 'COMPLETAR') { h.completada++; h.fotoPersona = d.fotoPersona; h.pendientes = d.pendientesJson; return Promise.resolve({ fichaDirecta: 'completada en sitio' }); }
+        if (r === 'IGNORAR_VIEJO' || r === 'IGNORAR_CERRADA') { m.ignoradas++; return Promise.resolve({ fichaDirecta: 'sin abrir' }); }
+      }
+      mostrarUnaSola({ clave: d.clienteId, origen: 'js', viva: true, completada: 0 });
+      return Promise.resolve();
+    };
+    fotosDe = async k => {
+      if (fotoLenta) { const p = fotoLenta; return p.then(() => ({ origen: 'red', fotos: { persona: 'data:persona-' + k, domicilio: '' } })); }
+      return { origen: 'memoria', fotos: { persona: 'data:persona-' + k, domicilio: '' } };
+    };
+    reloj.ahora = m.reloj;
+    contexto.__ponerDB(DBX);
+    const compuerta = compuertaAbierta ? null : 'el espejo aún no confirma ninguna ficha en esta sesión';
+    for (const paso of pasos) {
+      const [que, arg] = paso;
+      if (que === 'tocar') {   // FichaDirecta.alTocar + emitirFicha (HoySheet / CarteraSheet)
+        let turno = null;
+        if (compuerta === null && CARTERA_NATIVA.has(arg)) {
+          const viva = !!m.hojaK && m.hojaK.viva;
+          if (m.t.esDobleToque(arg, viva, m.reloj)) turno = m.t.turno;
+          else { const h = { clave: arg, origen: 'kotlin', viva: true, completada: 0 }; mostrarUnaSola(h); m.hojaK = h; turno = m.t.abierta(arg, m.reloj); }
+        }
+        m.eventos.push(turno === null ? { clienteId: arg } : { clienteId: arg, fichaDirecta: turno });
+      } else if (que === 'cerrar') { if (m.hoja) m.hoja.viva = false; }
+      else if (que === 'tick') { m.reloj += arg; reloj.ahora = m.reloj; }
+      else if (que === 'fotosLentas') { let soltar; fotoLenta = new Promise(r => { soltar = r; }); fotoLenta.soltar = soltar; }
+      else if (que === 'soltarFotos') { const f = fotoLenta; fotoLenta = null; f.soltar(); await Promise.all(m.enVuelo); }
+      else if (que === 'js') {   // JS recibe los avisos pendientes, en orden (el listener de Hoy)
+        while (m.eventos.length) {
+          const ev = m.eventos.shift();
+          const p = win.openModal(ev.clienteId, ev.fichaDirecta);
+          if (arg === 'sin esperar') m.enVuelo.push(p); else await p;
+        }
+      } else if (que === 'campana') { await win.openModal(arg); }   // otro camino: openModal sin turno
+    }
+    await Promise.all(m.enVuelo);
+    const vivas = [m.hoja].filter(h => h && h.viva).length;
+    const r = espera(m);
+    salida.push({ nombre, ok: r === true && vivas <= 1, detalle: (r === true ? '' : r + ' · ') + 'abiertas ' + JSON.stringify(m.abiertas) +
+      ' · final ' + JSON.stringify(m.hoja) + ' · ignoradas ' + m.ignoradas });
+  }
+  const X = '-X', Y = '-Y', Z = '-Z';
+  const es = (cond, que) => (cond ? true : que);
+  await correr('misma ficha: Kotlin la abre y JS la completa en sitio (fotos y pendientes), sin abrir otra', true,
+    [['tocar', X], ['js']],
+    m => es(m.abiertas.join() === 'kotlin:-X' && m.hoja.viva && m.hoja.completada === 1 && m.hoja.fotoPersona === 'data:persona--X' && m.hoja.pendientes === '[]', 'no se completó en sitio'));
+  await correr('doble toque: una sola ficha y JS la completa', true,
+    [['tocar', X], ['tick', 120], ['tocar', X], ['js']],
+    m => es(m.abiertas.join() === 'kotlin:-X' && m.hoja.viva && m.hoja.completada >= 1, 'se abrió de más o no se completó'));
+  await correr('otra ficha antes de que llegue JS: la vieja no se reabre y la nueva se completa', true,
+    [['tocar', X], ['tick', 60], ['tocar', Y], ['js']],
+    m => es(m.abiertas.join() === 'kotlin:-X,kotlin:-Y' && m.hoja.clave === Y && m.hoja.viva && m.hoja.completada === 1 && m.ignoradas === 1, 'parpadeó o no se completó'));
+  await correr('cierre a medias: el gestor la cierra antes de que llegue JS y no se reabre sola', true,
+    [['tocar', X], ['cerrar'], ['js']],
+    m => es(m.abiertas.join() === 'kotlin:-X' && !m.hoja.viva && m.ignoradas === 1, 'se reabrió'));
+  await correr('cerrar y volver a tocar enseguida: la segunda se completa', true,
+    [['tocar', X], ['cerrar'], ['tick', 100], ['tocar', X], ['js']],
+    m => es(m.abiertas.join() === 'kotlin:-X,kotlin:-X' && m.hoja.viva && m.hoja.completada === 1, 'la reabierta se quedó sin completar'));
+  await correr('fotos lentas y otro cliente mientras: JS abandona la vieja y completa la nueva', true,
+    [['fotosLentas'], ['tocar', X], ['js', 'sin esperar'], ['tocar', Y], ['js', 'sin esperar'], ['soltarFotos']],
+    m => es(m.abiertas.join() === 'kotlin:-X,kotlin:-Y' && m.hoja.clave === Y && m.hoja.viva && m.hoja.completada === 1, 'quedó la vieja o sin completar'));
+  await correr('compuerta cerrada: todo como en la v416 (el aviso va sin turno y JS abre la ficha)', false,
+    [['tocar', X], ['js']],
+    m => es(m.abiertas.join() === 'js:-X' && m.hoja.viva, 'no abrió por JS'));
+  await correr('cliente que aún no está en la cartera nativa: lo abre JS', true,
+    [['tocar', Z], ['js']],
+    m => es(m.abiertas.join() === 'js:-Z' && m.hoja.viva, 'no abrió por JS'));
+  await correr('un openModal sin turno (la campana) con una directa abierta: el camino de siempre', true,
+    [['tocar', X], ['js'], ['campana', Y]],
+    m => es(m.abiertas.join() === 'kotlin:-X,js:-Y' && m.hoja.clave === Y && m.hoja.viva, 'no abrió la de la campana'));
+  manejadorNS = d => { capturas.push(d); return Promise.resolve(); };
+  fotosDe = async k => ({ origen: 'memoria', fotos: { persona: 'data:persona-' + k, domicilio: 'data:domicilio-' + k } });
+  win.openModal = openModalOriginal;
+  return salida;
 }
 
 // ── Las comprobaciones de esta zona ──────────────────────────────────
@@ -1124,6 +1292,23 @@ const desfaseAhora = -new REAL_DATE(AHORA_JUNIT).getTimezoneOffset();
   const nat2 = k_armar('-J01', aCrudo(casoJunit()[0][2]), AHORA_JUNIT); nat2.historialJson.pop();
   comprueba('un historial más corto se dice como tal', /historialJson: JS trae 3 · nativo 2$/.test(k_primeraDiferencia(js, nat2) || ''), k_primeraDiferencia(js, nat2));
   comprueba('ninguna ficha hizo saltar el alert de «no se pudo abrir»', alertas.length === 0, alertas[0]);
+}
+
+// 9 · LA FICHA DIRECTA (v417): el toque en Kotlin, el aviso con turno y
+//     el mostrarCliente de JS, con el openModal REAL. FichaTurnos.kt
+//     transcrito; la hoja y ShellNav.mostrarUnaSola, simulados: a lo más
+//     una hoja viva, y mostrar otra cierra la anterior.
+{
+  const casos = await casosFichaDirecta(CODIGO_OPENMODAL_ACTUAL);
+  for (const c of casos) comprueba('ficha directa · ' + c.nombre, c.ok, c.detalle);
+  // Prueba negativa: sin la excepción al freno de 600 ms de openModal,
+  // una ficha cerrada y reabierta al instante se queda sin completar.
+  if (html.includes('!datosFicha.fichaDirecta && k === _ultimaFichaK')) {
+    const sinExcepcion = await casosFichaDirecta('!datosFicha.fichaDirecta && k === _ultimaFichaK', 'k === _ultimaFichaK');
+    const reabierta = sinExcepcion.find(c => c.nombre.startsWith('cerrar y volver a tocar'));
+    comprueba('…y sin la excepción al freno de 600 ms de openModal, la ficha reabierta se queda sin completar (por eso está)',
+      reabierta && !reabierta.ok, reabierta && reabierta.detalle);
+  }
 }
 
 process.stdout.write(JSON.stringify({ hechos, fallos }));
