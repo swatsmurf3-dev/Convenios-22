@@ -393,7 +393,10 @@ await Promise.all(Object.entries(montajes).map(async ([nombre, [www, h, re]]) =>
   const fs = join(tmp, 'out-' + nombre + '.json');
   const r = await correr(['--hijo', www, h, fc, fs, re]);
   if (r.code !== 0) { console.log('\n  ✗ el montaje ' + nombre + ' no terminó (código ' + r.code + '):\n' + limpiaErr(r.err).slice(-1500) + '\n'); process.exit(1); }
-  M[nombre] = JSON.parse(readFileSync(fs, 'utf8'));
+  // BUILD_IA viaja en la línea de diagnóstico y cambia en CADA entrega: la
+  // referencia (un commit anterior) trae la suya. No es parte de lo que se
+  // compara, así que se iguala antes.
+  M[nombre] = JSON.parse(readFileSync(fs, 'utf8').replace(/build [^·"\\]+ · v\d+ · [^·"\\]*?(?= ·|")/g, 'build BUILD_IA'));
 }));
 
 // ── D · los negativos, sobre los prompts del servidor (sin Gemini) ─────
