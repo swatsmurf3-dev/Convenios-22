@@ -72,6 +72,21 @@
 // negociación v1 y del número libre. Un crudo que no se entiende contesta
 // 400 con el motivo y el teléfono arma el suyo: el respaldo de siempre.
 //
+// ── v419: LA HOJA DE KOTLIN PIDE AQUÍ, SIN JS ─────────────────────
+// La hoja Mensaje de Kotlin (MensajeNativo.DESDE_KOTLIN) manda el crudo y
+// no tiene ni el motor ni la memoria de JS. Por eso, desde la v419:
+//   · dos tipos más: 'negociacionDirecta' (el número libre, negociar) y
+//     'legal' (responder); ia-entrada.js arma con ellos la MISMA entrada
+//     que mandaba el teléfono (espejo-mensaje.mjs, sección F);
+//   · `validar` {refNombre, refContexto}: las dos preguntas del recado que
+//     la hoja hacía antes de generar. Si una para, contesta {aviso} sin
+//     llamar a Gemini (precondicionCrudoIA);
+//   · `build`: el BUILD_IA del APK, para el renglón del diagnóstico;
+//   · la respuesta trae además memoriaEscrita, clienteEscrito y
+//     diagnostico (ver salidaDelCrudo, abajo). El teléfono los ignora.
+// herramientas/memoria-escrita.mjs comprueba que la memoria, las cifras
+// del cliente y el diagnóstico son los del teléfono.
+//
 // ─────────────────────────────────────────────────────────────────
 // EL MODO FINAL (v417): EL TEXTO YA REVISADO, NO SOLO LA RESPUESTA CRUDA
 // ─────────────────────────────────────────────────────────────────
