@@ -598,6 +598,8 @@ object FirebaseNativeBridge {
                         }
                         // Y Cartera, con la suya (v417, ver CarteraDirecto.REPINTAR_NATIVO).
                         try { CarteraDirecto.alCambiarLaCarteraNativa() } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.cartera", t) }
+                        // Y quien se haya enganchado con alCambiarNodo("clientes", …) (v418).
+                        avisarCambio("clientes")
                     }
                     override fun onCancelled(error: DatabaseError) {
                         errorAuth = "lectura de clientes: " + error.message
@@ -628,6 +630,7 @@ object FirebaseNativeBridge {
         if (auth.currentUser != null) {
             autenticado = true
             observarClientes(gestorId, appLocal)
+            observarNodos(gestorId, appLocal)
         }
     }
 
@@ -656,6 +659,7 @@ object FirebaseNativeBridge {
                         autenticado = true
                         errorAuth = ""
                         observarClientes(gestorId, appLocal)
+                        observarNodos(gestorId, appLocal)
                     } else {
                         autenticado = false
                         errorAuth = tarea.exception?.message ?: "fallo desconocido al autenticar"
@@ -694,6 +698,8 @@ object FirebaseNativeBridge {
         try { o.put("espejos", Espejos.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         // Quién programa hoy los avisos de las 8:00 y las 20:00 (v417).
         try { o.put("avisos", AvisosNativos.resumen()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
+        // Los demás nodos que lee el lado nativo (v418).
+        try { o.put("nodos", resumenNodos()) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.diagnostico", t) }
         return o
     }
 
@@ -733,6 +739,161 @@ object FirebaseNativeBridge {
     }
 
     // ═══════════════════════════════════════════════════════════════
+    // LOS DEMÁS NODOS (v418) — bloque propio
+    // ═══════════════════════════════════════════════════════════════
+    //
+    // Hasta la v417 el lado nativo solo leía `clientes/`. Para que la
+    // ficha, los pendientes, la campana y la hoja Mensaje dejen de
+    // esperar a JS hacen falta los otros nodos que JS ya escucha:
+    //
+    //   compromisos         promesas y notas con fecha (compromisos.js)
+    //   plantillasMensajes  plantillas de WhatsApp (+ /personalizadas)
+    //   zonas               nombres de zona (selectores, No contactable)
+    //   fotosMini           miniaturas de las fotos (unos KB por cliente)
+    //
+    // Mismo trato que `clientes/`: keepSynced (quedan en el caché de
+    // disco y se leen sin señal), una sola escucha por gestor, y se
+    // sueltan todas al cambiar de gestor. Cada lectura REEMPLAZA entera
+    // la anterior (el valor tal cual lo da DataSnapshot.value: Map,
+    // List, String, Long, Double, Boolean), así que quien la lee desde
+    // otro hilo nunca ve una a medio llenar.
+    //
+    // Las fotos grandes (`fotosClientes/{id}`, 30–90 KB cada una) NO se
+    // escuchan: se piden una a una con leerUnaVez(), como hace JS.
+    //
+    // QUIÉN SE ENTERA DE UN CAMBIO: alCambiarNodo(nodo, quien, fn). El
+    // registro es por nombre ("clientes" incluido) para que una pieza
+    // nueva se enganche sin tocar este archivo. `fn` corre en el hilo
+    // principal (ahí avisa Firebase): tiene que ser corta o saltar a su
+    // propio hilo. Cada una en su try: un fallo no toca a las demás.
+
+    private val NODOS_OBSERVADOS = listOf("compromisos", "plantillasMensajes", "zonas", "fotosMini")
+
+    /** Una lectura de un nodo: el valor crudo (null = el nodo no existe) y cuándo llegó. */
+    class Lectura(val valor: Any?, val ms: Long, val hijos: Int)
+
+    private val lecturas = java.util.concurrent.ConcurrentHashMap<String, Lectura>()
+    private val erroresNodo = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val escuchasNodo = java.util.concurrent.ConcurrentHashMap<String, Pair<com.google.firebase.database.DatabaseReference, ValueEventListener>>()
+    @Volatile private var nodosInstalados: String = ""
+    private val oyentes = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.ConcurrentHashMap<String, () -> Unit>>()
+
+    /**
+     * La última lectura de ese nodo para el gestor activo, o null si
+     * todavía no llegó ninguna (distinto de «llegó y está vacío»:
+     * entonces es una Lectura con valor null).
+     */
+    fun nodo(nombre: String): Lectura? = lecturas[nombre]
+
+    /**
+     * Engancha `fn` a los cambios de un nodo ("clientes" o uno de
+     * NODOS_OBSERVADOS). `quien` evita duplicados: volver a registrar con
+     * el mismo nombre reemplaza la anterior.
+     */
+    fun alCambiarNodo(nodo: String, quien: String, fn: () -> Unit) {
+        oyentes.getOrPut(nodo) { java.util.concurrent.ConcurrentHashMap() }[quien] = fn
+    }
+
+    private fun avisarCambio(nodo: String) {
+        val mapa = oyentes[nodo] ?: return
+        for ((quien, fn) in mapa) {
+            try { fn() } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.alCambiar.$nodo.$quien", t) }
+        }
+    }
+
+    private fun observarNodos(gestorId: String, appLocal: FirebaseApp) {
+        if (nodosInstalados == gestorId) return
+        // Las del gestor anterior se sueltan ANTES de poner las nuevas
+        // (misma razón que en observarClientes).
+        for ((_, par) in escuchasNodo) {
+            try { par.first.removeEventListener(par.second) } catch (err: Throwable) { Traza.anota("FirebaseNativeBridge.observarNodos", err) }
+            try { par.first.keepSynced(false) } catch (err: Throwable) { Traza.anota("FirebaseNativeBridge.observarNodos", err) }
+        }
+        escuchasNodo.clear()
+        lecturas.clear()
+        erroresNodo.clear()
+        nodosInstalados = gestorId
+        for (nombre in NODOS_OBSERVADOS) {
+            try {
+                val ref = FirebaseDatabase.getInstance(appLocal).getReference(nombre)
+                try { ref.keepSynced(true) } catch (err: Throwable) { Traza.anota("FirebaseNativeBridge.observarNodos", err) }
+                val escucha = object : ValueEventListener {
+                    override fun onDataChange(snapshot: DataSnapshot) {
+                        // Un aviso rezagado del gestor anterior no pisa al nuevo.
+                        if (nodosInstalados != gestorId) return
+                        try {
+                            lecturas[nombre] = Lectura(snapshot.value, System.currentTimeMillis(), snapshot.childrenCount.toInt())
+                            erroresNodo.remove(nombre)
+                        } catch (t: Throwable) {
+                            erroresNodo[nombre] = t.javaClass.simpleName + ": " + (t.message ?: "")
+                            Traza.anota("FirebaseNativeBridge.nodo.$nombre", t)
+                            return
+                        }
+                        avisarCambio(nombre)
+                    }
+                    override fun onCancelled(error: DatabaseError) {
+                        erroresNodo[nombre] = error.message
+                    }
+                }
+                ref.addValueEventListener(escucha)
+                escuchasNodo[nombre] = ref to escucha
+            } catch (t: Throwable) {
+                erroresNodo[nombre] = t.javaClass.simpleName + ": " + (t.message ?: "")
+                Traza.anota("FirebaseNativeBridge.observarNodos", t)
+            }
+        }
+    }
+
+    /**
+     * Lee UNA vez una ruta (p. ej. "fotosClientes/<id>"). `alTerminar`
+     * se llama exactamente una vez, en el hilo principal: con el valor
+     * (null si no existe) y error null, o con el error. Con el caché de
+     * disco contesta al instante si ya lo tiene; si no, espera a la red
+     * hasta `topeMs` y entonces contesta con error «sin respuesta».
+     */
+    fun leerUnaVez(ruta: String, topeMs: Long = 8000L, alTerminar: (Any?, String?) -> Unit) {
+        val hecho = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun responder(valor: Any?, error: String?) {
+            if (!hecho.compareAndSet(false, true)) return
+            try { alTerminar(valor, error) } catch (t: Throwable) { Traza.anota("FirebaseNativeBridge.leerUnaVez", t) }
+        }
+        val gestor = gestorPreparado
+        if (gestor.isBlank()) { responder(null, "sin gestor activo del lado nativo"); return }
+        val appLocal = try { FirebaseApp.getInstance("nativo-$gestor") } catch (_: IllegalStateException) { null }
+        if (appLocal == null) { responder(null, "sin app nativa del gestor $gestor"); return }
+        val usuario = try { FirebaseAuth.getInstance(appLocal).currentUser } catch (_: Throwable) { null }
+        if (usuario == null) { responder(null, "sin sesión nativa"); return }
+        try {
+            val ref = FirebaseDatabase.getInstance(appLocal).getReference(ruta)
+            ref.addListenerForSingleValueEvent(object : ValueEventListener {
+                override fun onDataChange(snapshot: DataSnapshot) { responder(snapshot.value, null) }
+                override fun onCancelled(error: DatabaseError) { responder(null, "Firebase: " + error.message) }
+            })
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                responder(null, "sin respuesta en " + (topeMs / 1000) + " s")
+            }, topeMs)
+        } catch (t: Throwable) {
+            responder(null, t.javaClass.simpleName + ": " + (t.message ?: ""))
+        }
+    }
+
+    /** Para el diagnóstico: qué nodos leyó el lado nativo y cuándo. */
+    private fun resumenNodos(): JSObject {
+        val o = JSObject()
+        for (nombre in NODOS_OBSERVADOS) {
+            val n = JSObject()
+            val l = lecturas[nombre]
+            n.put("leido", l != null)
+            n.put("ms", l?.ms ?: 0L)
+            n.put("hijos", l?.hijos ?: -1)
+            n.put("error", erroresNodo[nombre] ?: "")
+            o.put(nombre, n)
+        }
+        return o
+    }
+    // ═══ fin de LOS DEMÁS NODOS ═══
+
+    // ═══════════════════════════════════════════════════════════════
     // ESCRITURAS NATIVAS (v417, segundo tramo) — bloque propio
     // ═══════════════════════════════════════════════════════════════
     //
@@ -758,14 +919,16 @@ object FirebaseNativeBridge {
 
     /**
      * Escribe con el SDK nativo del gestor activo:
-     *   "update" → ref(ruta).updateChildren(valor)   (como update() del Web SDK)
+     *   "update" → ref(ruta).updateChildren(valor)   (como update() del Web SDK; valor es un Map)
      *   "push"   → ref(ruta).push().setValue(valor)  (como push() del Web SDK)
+     *   "set"    → ref(ruta).setValue(valor)         (como set(); v418)
+     *   "remove" → ref(ruta).removeValue()           (como remove(); valor se ignora; v418)
      * `alTerminar(error)` corre cuando Firebase confirma (error null) o
      * rechaza (el mensaje de Firebase). Si no hay gestor activo, app
      * nativa o sesión nativa, devuelve el motivo SIN escribir y
      * alTerminar no se llama nunca.
      */
-    fun escribir(tipo: String, ruta: String, valor: Map<String, Any?>, alTerminar: (String?) -> Unit): Emision {
+    fun escribir(tipo: String, ruta: String, valor: Any?, alTerminar: (String?) -> Unit): Emision {
         val gestor = gestorPreparado
         if (gestor.isBlank()) return Emision("sin gestor activo del lado nativo", true, null)
         val appLocal = try {
@@ -786,7 +949,18 @@ object FirebaseNativeBridge {
             }
             when (tipo) {
                 "update" -> {
-                    ref.updateChildren(valor, listo)
+                    @Suppress("UNCHECKED_CAST")
+                    val mapa = valor as? Map<String, Any?>
+                        ?: return Emision("update necesita un mapa y llegó " + (valor?.javaClass?.simpleName ?: "null"), false, null)
+                    ref.updateChildren(mapa, listo)
+                    Emision(null, false, null)
+                }
+                "set" -> {
+                    ref.setValue(valor, listo)
+                    Emision(null, false, null)
+                }
+                "remove" -> {
+                    ref.removeValue(listo)
                     Emision(null, false, null)
                 }
                 "push" -> {

@@ -10133,12 +10133,31 @@ function _ajFirebaseDetalle(){
     '\nSesión nativa: ' + (d.autenticado?'iniciada':'no iniciada' + (d.errorAuth?' — '+d.errorAuth:'')) +
     '\nCaché en disco: ' + (d.persistencia || '—') +
     '\nClientes leídos: ' + (conteoNativo!=null?conteoNativo:'—') + coincide +
+    _ajFbNodosTexto() +
     _ajFbComparacionTexto() +
     _ajFbCalculoTexto() +
     _ajFbEspejoHoyTexto() +
     _ajFbEspejosTexto() +
     _ajFbCarteraDirectoTexto() +
     _ajFbFichaDirectaTexto();
+}
+
+/**
+ * LOS DEMÁS NODOS (v418). Lo que el lado nativo ya lee además de la
+ * cartera: compromisos, plantillas, zonas y miniaturas. Sin ellos, la
+ * ficha, los pendientes y la hoja Mensaje siguen esperando a JS.
+ */
+function _ajFbNodosTexto(){
+  const n = _ajFirebaseDiag && _ajFirebaseDiag.nodos;
+  if(!n) return '';
+  const nombres = {compromisos:'compromisos', plantillasMensajes:'plantillas', zonas:'zonas', fotosMini:'miniaturas'};
+  const partes = Object.keys(nombres).filter(k => n[k]).map(k => {
+    const x = n[k];
+    if(x.error) return nombres[k] + ' ⚠️ ' + x.error;
+    if(!x.leido) return nombres[k] + ' —';
+    return nombres[k] + ' ' + (x.hijos >= 0 ? x.hijos : 0);
+  });
+  return partes.length ? '\nOtros nodos leídos: ' + partes.join(' · ') : '';
 }
 
 /**
