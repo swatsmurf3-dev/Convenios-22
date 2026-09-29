@@ -10139,7 +10139,8 @@ function _ajFirebaseDetalle(){
     _ajFbEspejoHoyTexto() +
     _ajFbEspejosTexto() +
     _ajFbCarteraDirectoTexto() +
-    _ajFbFichaDirectaTexto();
+    _ajFbFichaDirectaTexto() +
+    _ajFbPendientesTexto();
 }
 
 /**
@@ -10177,6 +10178,53 @@ function _ajFbFichaDirectaTexto(){
   if(d.ignoradas) t += ' · ' + d.ignoradas + ' pedido' + (d.ignoradas===1?'':'s') + ' de JS sin reabrir (ya cerrada o de un toque anterior)';
   t += d.compuerta ? '\n  Compuerta cerrada: ' + d.compuerta : '\n  Compuerta abierta: el próximo toque abre la ficha sin esperar a JS';
   if(d.porJs && d.ultimoMotivo) t += '\n  Última vez por JS: ' + d.ultimoMotivo;
+  return t;
+}
+
+/**
+ * PENDIENTES Y CAMPANA (v418). Con la compuerta de su espejo abierta,
+ * Kotlin pinta la campana, el panel del día y los pendientes de un
+ * cliente, resuelve sus botones y programa los avisos de compromisos
+ * (PendientesDirectos.kt, AvisosCompromisos.kt). Aquí: quién pinta cada
+ * pieza y por qué, cuántas acciones hizo Kotlin, y quién tiene los avisos.
+ */
+function _ajFbPendientesTexto(){
+  const d = _ajFirebaseDiag && _ajFirebaseDiag.pendientes;
+  if(!d) return '';
+  const pieza = (x, nombre) => {
+    x = x || {};
+    let s = '\n  ' + nombre + ': ' + (x.compuerta ? 'los pinta JS — ' + x.compuerta : 'los pinta Kotlin (compuerta abierta)');
+    const cifras = [];
+    if(x.abiertos) cifras.push(x.abiertos + ' abierto' + (x.abiertos===1?'':'s') + ' desde Kotlin');
+    cifras.push((x.repintados||0) + ' repintado' + (x.repintados===1?'':'s') + ' desde Kotlin');
+    cifras.push((x.deJsPintados||0) + ' de JS pintado' + (x.deJsPintados===1?'':'s'));
+    if(x.deJsOmitidos) cifras.push(x.deJsOmitidos + ' de JS sin repintar encima');
+    s += '\n    ' + cifras.join(' · ');
+    if(x.devueltas) s += '\n    ⚠️ ' + x.devueltas + (x.devueltas===1?' vez':' veces') + ' se le devolvió la pantalla a JS tras una diferencia';
+    if(x.pedidos) s += '\n    Se le pidió a JS que volviera a mandar lo suyo ' + x.pedidos + (x.pedidos===1?' vez':' veces');
+    if(x.incierto) s += '\n    Última vez sin comparar: ' + x.incierto;
+    return s;
+  };
+  let t = '\n\nPendientes y campana:';
+  if(!d.directo) t += ' los pinta JS (PendientesDirectos.DIRECTO apagado)';
+  else t += pieza(d.panel, 'Campana y panel del día') + pieza(d.cliente, 'Pendientes del cliente');
+  t += '\n  Botones: ' + (!d.acciones ? 'los resuelve JS (PendientesDirectos.ACCIONES_NATIVAS apagado)'
+    : (d.accionesNativas||0) + ' en Kotlin · ' + (d.accionesAJs||0) + ' por JS' + (d.accionesAJs && d.ultimoMotivoAccion ? ' (último: ' + d.ultimoMotivoAccion + ')' : ''));
+  if(d.ultimoFalloAccion) t += '\n  ⚠️ Último fallo al guardar desde Kotlin: ' + d.ultimoFalloAccion;
+  if(d.timbres || d.ultimoTimbre) t += '\n  Aviso inmediato por WhatsApp desde Kotlin: ' + (d.timbres||0) + (d.ultimoTimbre ? ' (último: ' + d.ultimoTimbre + ')' : '');
+  const a = d.avisos;
+  if(a){
+    if(!a.activo) t += '\n  Avisos de compromisos: los programa JS (AvisosCompromisos.ACTIVO apagado)';
+    else if(a.aCargo){
+      t += '\n  Avisos de compromisos: los programa Kotlin (AlarmManager) — ';
+      if(a.encendido === false) t += 'apagados en Ajustes → Avisos';
+      else t += (a.programados||0) + ' programado' + (a.programados===1?'':'s') + (a.proximo ? ', el próximo ' + a.proximo : '');
+      if(a.sinPublicar) t += '\n    ⚠️ ' + a.sinPublicar + ' sin publicar (último: ' + a.ultimoSinPublicar + ')';
+    } else t += '\n  Avisos de compromisos: los programa JS (LocalNotifications) — ' + (a.motivo || 'Kotlin no los tomó');
+  }
+  const u = window.__avisosCmpUltimo;
+  if(u) t += '\n  Última vez que JS preguntó (' + new Date(u.ms).toTimeString().slice(0,5) + '): ' +
+    (u.quien === 'kotlin' ? 'los dejó a Kotlin' : 'los programó JS' + (u.motivo ? ' — ' + u.motivo : ''));
   return t;
 }
 

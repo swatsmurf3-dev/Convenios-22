@@ -28,6 +28,27 @@ object EspejosDesdeJs {
             //     MiCalculo.armar(entrada)
             // }
 
+            // v418 · los avisos de compromisos (PendientesContrato.avisos).
+            // JS manda {ahoraMs} y lo que pondría en debenExistir, desde
+            // reprogramarAvisos. confirmar = true: los compromisos y la
+            // cartera nativos pueden llegar tarde tras un cambio. Solo
+            // informa (Permisos): quién programa los avisos lo decide
+            // AvisosCompromisos con los datos nativos, como en la v417.
+            "avisosCompromisos" -> {
+                val ahoraMs = entrada.optLong("ahoraMs", 0L)
+                if (!EspejoPendientes.ACTIVO) {
+                    Espejos.de(nombre, PendientesContrato.TITULO_AVISOS).activo = false
+                } else if (ahoraMs <= 0L) {
+                    Espejos.sinComparar(nombre, PendientesContrato.TITULO_AVISOS)
+                } else {
+                    Espejos.comparar(nombre, PendientesContrato.TITULO_AVISOS, deJs, confirmar = true) {
+                        val lectura = FirebaseNativeBridge.nodo("compromisos") ?: return@comparar null
+                        val crudos = FirebaseNativeBridge.clientesCrudosParaEspejo() ?: return@comparar null
+                        PendientesContrato.avisos(lectura.valor, crudos, ahoraMs).arbol
+                    }
+                }
+            }
+
             // Los dos avisos locales del día (AvisosContrato.kt). JS manda
             // {cual, ahoraMs} desde programarResumenManana y
             // programarRecordatorioNoche.
