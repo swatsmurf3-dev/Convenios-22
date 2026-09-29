@@ -15,6 +15,11 @@
 #
 # La forma de saber que sí llegaron: la línea de diagnóstico bajo el
 # mensaje generado debe decir "servidor".
+#
+# v417: el modo final de armar-prompt.mjs importa ia-guardrail.js
+# DIRECTAMENTE (revisa el texto y pide la segunda vuelta en el servidor).
+# Ya estaba en la lista; si faltara, `final: true` dejaría de existir
+# junto con todo lo demás.
 [functions]
   included_files = ["www/ia-nucleo.js", "www/ia-guardrail.js", "www/ia-nucleo-neg.js", "www/ia-nucleo-dir.js", "www/ia-nucleo-legal.js", "www/ia-nucleo-escaneo.js", "netlify/lib/callmebot.mjs", "netlify/lib/firebase-lectura.mjs", "netlify/lib/texto-aviso.mjs", "netlify/lib/repartir.mjs"]
 

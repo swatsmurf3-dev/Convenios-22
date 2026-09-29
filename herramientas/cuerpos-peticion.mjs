@@ -33,8 +33,11 @@ const mal = (donde, m) => { console.log('  ✗ ' + donde + ' — ' + m); fallos+
 // Lo único que el handler de armar-prompt.mjs mira del primer nivel.
 // Todo lo demás que se ponga ahí se ignora EN SILENCIO, que es la forma
 // exacta en que se perdió la variante.
+// v417: `final`, `correccion` y `revision` son del modo final (ver la
+// cabecera de armar-prompt.mjs); hoy ninguna pantalla de www/ los manda.
 const PRIMER_NIVEL_VALIDO = new Set([
   'tipo', 'cliente', 'opciones', 'memoria', 'cual', 'modelo', 'solo_prompt',
+  'final', 'correccion', 'revision',
 ]);
 
 /**
