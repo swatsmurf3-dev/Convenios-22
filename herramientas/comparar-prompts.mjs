@@ -10,6 +10,7 @@
 // FUERA DEL CI a propósito: necesita red y cuota.
 //
 // Uso: node herramientas/comparar-prompts.mjs <salida.json>
+//      node herramientas/comparar-prompts.mjs <salida.json> --niveles   (ronda 5: v3 corto · trato · tratoRazon, 8 casos)
 // ─────────────────────────────────────────────────────────────────────
 import { writeFileSync } from 'node:fs';
 import * as A from '../netlify/functions/armar-prompt.mjs';
@@ -85,11 +86,15 @@ async function enLotes(items, n, fn) {
 }
 
 const salida = process.argv[2] || 'pares.json';
-const lista = casos();
+const NIVELES = process.argv.includes('--niveles');
+// Con tres medidas se leen tres mensajes largos por caso: basta uno por
+// situación y tipo (los dos de cada par solo cambian nombre y monto).
+const lista = NIVELES ? casos().filter((c, k) => k % 2 === 0) : casos();
+const VERSIONES = NIVELES ? ['corto', 'conTrato', 'conRazon'] : ['v2', 'v3'];  // no 'trato': choca con el campo del caso
 const trabajos = [];
-for (const c of lista) { trabajos.push({ c, v: 'v2' }); trabajos.push({ c, v: 'v3' }); }
+for (const c of lista) for (const v of VERSIONES) trabajos.push({ c, v });
 const res = await enLotes(trabajos, 4, async ({ c, v }) => {
-  const pr = v === 'v2' ? promptV2(c) : promptV3(c, { gestor: GESTOR });
+  const pr = v === 'v2' ? promptV2(c) : promptV3(c, { gestor: GESTOR, nivel: { v3: 'corto', corto: 'corto', conTrato: 'trato', conRazon: 'tratoRazon' }[v] });
   const opcVal = { contexto: 'mensajes', permitirCifras: true, cifrasEsperadas: [String(c.monto), ...c.numCliente.split('-')] };
   let g = await generar(pr);
   let val = g.texto ? validarSalidaIA(g.texto, opcVal) : { criticos: [{ detalle: 'sin texto' }], avisos: [] };
@@ -103,15 +108,15 @@ const res = await enLotes(trabajos, 4, async ({ c, v }) => {
   return { id: c.id, v, segunda, texto: g.texto, ms: g.ms, tokensPrompt: g.tokens, largoPrompt: pr.system.length,
     criticos: val.criticos.map(x => x.detalle), avisos: val.avisos.map(x => x.detalle) };
 });
-const pares = lista.map(c => ({ ...c, v2: res.find(r => r.id === c.id && r.v === 'v2'), v3: res.find(r => r.id === c.id && r.v === 'v3') }));
+const pares = lista.map(c => { const o = { ...c }; for (const v of VERSIONES) o[v] = res.find(r => r.id === c.id && r.v === v); return o; });
 writeFileSync(salida, JSON.stringify({ modelo: MODELO_IA, generado: new Date().toISOString(), pares }, null, 1));
 for (const p of pares) {
   console.log(`\n=== ${p.id} · ${p.situacion} · ${p.tipo} · ${p.trato} ${p.saludo} · $${p.monto}`);
-  for (const v of ['v2', 'v3']) {
+  for (const v of VERSIONES) {
     const r = p[v];
     console.log(`  [${v}] (${r.largoPrompt} car. de prompt, ${r.ms} ms${r.criticos.length ? ', ⛔ ' + r.criticos.join(' | ') : ''}${r.avisos.length ? ', ⚠️ ' + r.avisos.join(' | ') : ''})`);
     console.log('   ' + r.texto);
   }
 }
 const cuenta = v => pares.filter(p => p[v].criticos.length).length;
-console.log(`\nCríticos del guardrail: v2 ${cuenta('v2')}/${pares.length} · v3 ${cuenta('v3')}/${pares.length}`);
+console.log('\nCríticos del guardrail: ' + VERSIONES.map(v => `${v} ${cuenta(v)}/${pares.length}`).join(' · '));

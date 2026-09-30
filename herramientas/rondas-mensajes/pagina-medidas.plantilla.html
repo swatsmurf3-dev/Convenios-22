@@ -1,0 +1,281 @@
+<title>¿Cuál mandarías?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Ronda de medidas: el mismo mensaje en tres largos, apilados como burbujas
+   de WhatsApp, el voto debajo de cada una. Lo que cambia entre las tres va
+   marcado para no tener que leer tres veces lo mismo. */
+:root {
+  --bg: #F5F3F1;
+  --surface: #FFFFFF;
+  --bubble: #FFF4EE;
+  --ink: #1D1A18;
+  --muted: #6E6660;
+  --line: #E4DEDA;
+  --accent: #E8612C;
+  --accent-ink: #FFFFFF;
+  --ok: #1E9E5A;
+  --ok-soft: #E3F5EA;
+  --mark: #FFD9C4;
+  --f-text: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-num: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --f-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131110; --surface: #1D1A18; --bubble: #2A211C; --ink: #F1ECE8; --muted: #A69C95;
+    --line: #342E2A; --accent: #FF7845; --accent-ink: #1D1A18; --ok: #3DDC84; --ok-soft: #173826; --mark: #5A3322;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131110; --surface: #1D1A18; --bubble: #2A211C; --ink: #F1ECE8; --muted: #A69C95;
+  --line: #342E2A; --accent: #FF7845; --accent-ink: #1D1A18; --ok: #3DDC84; --ok-soft: #173826; --mark: #5A3322;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-text); font-size: 15px; line-height: 1.5; }
+.pag { max-width: 640px; margin: 0 auto; padding-inline: 16px; padding-block: 16px 40px; display: flex; flex-direction: column; gap: 16px; }
+header { display: flex; flex-direction: column; gap: 6px; }
+h1 { font-size: 26px; line-height: 1.15; margin: 0; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+.sub { color: var(--muted); margin: 0; max-width: 60ch; }
+.etq { font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.avance { display: flex; align-items: center; gap: 10px; }
+.barra { flex: 1; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.barra > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s ease; }
+.cuenta { font-family: var(--f-num); font-size: 18px; font-variant-numeric: tabular-nums; min-width: 4.5ch; text-align: right; }
+.aviso { background: var(--surface); border: 1px dashed var(--line); border-radius: 10px; padding: 10px 12px; color: var(--muted); font-size: 13px; }
+.caso { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.ficha { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.quien { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nombre { font-weight: 600; font-size: 17px; }
+.monto { font-family: var(--f-num); font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 12.5px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink); background: var(--bg); }
+.chip.tipo { border-color: var(--accent); color: var(--accent); background: transparent; font-weight: 500; }
+.pista { font-size: 12.5px; color: var(--muted); margin: 0; }
+.opcion { display: flex; flex-direction: column; gap: 8px; }
+.burbuja { user-select: none; -webkit-user-select: none; background: var(--bubble); border-radius: 4px 14px 14px 14px; padding: 12px 14px; position: relative; min-width: 0; overflow-wrap: anywhere; }
+.letra { font-family: var(--f-mono); font-size: 12px; font-weight: 500; color: var(--accent); display: block; margin-bottom: 4px; letter-spacing: 0.08em; }
+mark.cambia { background: var(--mark); color: inherit; border-radius: 3px; padding: 1px 2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.btn { font: inherit; font-weight: 600; font-size: 15px; min-height: 48px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); padding: 10px 14px; cursor: pointer; }
+.btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.btn.voto { width: 100%; }
+.btn.voto[aria-pressed="true"] { background: var(--ok); border-color: var(--ok); color: var(--accent-ink); }
+.otros { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.btn.sec { font-weight: 500; }
+.btn.sec[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.nota { display: flex; flex-direction: column; gap: 6px; }
+.nota textarea { font: inherit; font-size: 14px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--bg); color: var(--ink); min-height: 64px; resize: vertical; }
+.nav { display: flex; justify-content: space-between; gap: 8px; }
+.puntos { display: flex; flex-wrap: wrap; gap: 6px; }
+.punto { min-width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-family: var(--f-mono); font-size: 12px; cursor: pointer; }
+.punto.hecho { background: var(--ok-soft); border-color: var(--ok); color: var(--ink); }
+.punto.actual { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fin { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.fin h2 { margin: 0; font-size: 18px; }
+.tabla { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; font-variant-numeric: tabular-nums; }
+.tabla b { font-family: var(--f-num); font-size: 20px; font-weight: 600; text-align: right; }
+.bloque { display: flex; flex-direction: column; gap: 8px; }
+.motivos { display: flex; flex-wrap: wrap; gap: 6px; }
+.motivo { font: inherit; font-size: 13.5px; min-height: 40px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+.motivo[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.motivo:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.corrige { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.editor { font: inherit; font-size: 15px; line-height: 1.5; border: 1.5px solid var(--accent); border-radius: 10px; padding: 10px 12px; background: var(--bubble); color: var(--ink); min-height: 170px; resize: vertical; width: 100%; }
+.estado { font-size: 12.5px; color: var(--muted); min-height: 1.5em; }
+@media (prefers-reduced-motion: reduce) { .barra > i { transition: none; } }
+</style>
+
+<div class="pag">
+  <header>
+    <span class="etq" id="ronda">Ronda</span>
+    <h1>¿Cuál mandarías?</h1>
+    <p class="sub">El mismo mensaje en tres medidas, de la más corta a la más completa, en desorden. Lo que cambia entre uno y otro va <mark class="cambia">marcado</mark>. Toca el que mandarías y di por qué. Si ninguno sirve, usa «Lo corrijo yo» y déjalo como tú lo mandarías.</p>
+    <div class="avance"><div class="barra"><i id="barra"></i></div><span class="cuenta" id="cuenta">0/0</span></div>
+  </header>
+
+  <div class="aviso" id="sinGuardar" hidden>Esta vista no puede guardar los votos. Ábrela con tu cuenta de Claude para que se guarden.</div>
+
+  <section class="caso" id="caso" aria-live="polite"></section>
+
+  <div class="nav">
+    <button class="btn sec" id="ant" type="button">‹ Anterior</button>
+    <button class="btn sec" id="sig" type="button">Siguiente ›</button>
+  </div>
+  <div class="puntos" id="puntos" aria-label="Casos"></div>
+  <div class="estado" id="estado"></div>
+
+  <section class="fin" id="fin" hidden>
+    <h2>Resultado de la ronda</h2>
+    <div class="tabla" id="tabla"></div>
+  </section>
+</div>
+
+<script>
+const DATOS = /*DATOS*/null;
+const ETQ_SIT = { visita: 'Ruta de hoy · sabes que no ha pagado', seguimiento: 'Ya pasó su día de pago' };
+const ETQ_TIPO = { normal: 'Contesta normal', noContesta: 'No contesta', noPuede: 'Le cuesta pagar', molesto: 'Le molesta que le escriban' };
+const MOTIVOS = ['Muy directo', 'Muy largo', 'Muy corto', 'Le falta trato', 'Suena raro', 'Frase que no usamos', 'Casi, con cambios'];
+const votos = {};          // caso -> {eleccion, motivos, nota, corregido, corrigeDe}
+let i = 0, db = null;
+const guardando = {}, pendiente = {};
+const $ = id => document.getElementById(id);
+const NUEVO = () => ({ eleccion: '', nota: '', motivos: [], corregido: '', corrigeDe: '' });
+const voto = c => votos[c.id] || (votos[c.id] = NUEVO());
+const op = (c, letra) => c.opciones.find(o => o.letra === letra);
+
+// Frases que no están en las tres opciones: esas se marcan.
+const frases = t => t.split(/(?<=[.?!])\s+/).filter(Boolean);
+function burbuja(c, o) {
+  const comunes = new Set(frases(c.opciones[0].texto).filter(f => c.opciones.every(x => frases(x.texto).includes(f))));
+  const b = document.createElement('div'); b.className = 'burbuja';
+  const l = document.createElement('span'); l.className = 'letra'; l.textContent = 'MENSAJE ' + o.letra;
+  b.appendChild(l);
+  frases(o.texto).forEach((f, k) => {
+    if (k) b.appendChild(document.createTextNode(' '));
+    if (comunes.has(f)) { b.appendChild(document.createTextNode(f)); return; }
+    const m = document.createElement('mark'); m.className = 'cambia'; m.textContent = f; b.appendChild(m);
+  });
+  return b;
+}
+
+function boton(txt, cls, activo, fn) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = txt;
+  b.setAttribute('aria-pressed', activo ? 'true' : 'false'); b.addEventListener('click', fn); return b;
+}
+
+function pintar() {
+  const c = DATOS.casos[i], v = voto(c);
+  const el = $('caso'); el.textContent = '';
+  const ficha = document.createElement('div'); ficha.className = 'ficha';
+  ficha.innerHTML = '<div class="quien"><span class="etq"></span><span class="nombre"></span></div><span class="monto"></span>';
+  ficha.querySelector('.etq').textContent = 'Caso ' + (i + 1) + ' de ' + DATOS.casos.length;
+  ficha.querySelector('.nombre').textContent = c.cliente;
+  ficha.querySelector('.monto').textContent = c.monto;
+  const chips = document.createElement('div'); chips.className = 'chips';
+  for (const [t, cls] of [[ETQ_SIT[c.situacion] + (c.situacion === 'seguimiento' ? ' (' + c.diaPago.toLowerCase() + ')' : ''), 'chip'], [ETQ_TIPO[c.tipo], 'chip tipo']]) {
+    const s = document.createElement('span'); s.className = cls; s.textContent = t; chips.appendChild(s);
+  }
+  el.append(ficha, chips);
+  for (const o of c.opciones) {
+    const d = document.createElement('div'); d.className = 'opcion';
+    d.append(burbuja(c, o), boton('Mandaría el ' + o.letra, 'btn voto', v.eleccion === o.letra, () => elegir(o.letra)));
+    el.appendChild(d);
+  }
+  const otros = document.createElement('div'); otros.className = 'otros';
+  for (const [val, txt] of [['ninguno', 'Ninguno sirve'], ['varios', 'Varios sirven']])
+    otros.appendChild(boton(txt, 'btn sec', v.eleccion === val, () => elegir(val)));
+  el.appendChild(otros);
+
+  const bm = document.createElement('div'); bm.className = 'bloque';
+  bm.innerHTML = '<span class="etq">¿Por qué? (puedes tocar varios)</span>';
+  const mv = document.createElement('div'); mv.className = 'motivos';
+  for (const m of MOTIVOS) mv.appendChild(boton(m, 'motivo', v.motivos.includes(m), () => {
+    const k = v.motivos.indexOf(m); if (k >= 0) v.motivos.splice(k, 1); else v.motivos.push(m);
+    pintarQuieto(); guardar(c);
+  }));
+  bm.appendChild(mv);
+
+  const bc = document.createElement('div'); bc.className = 'bloque';
+  bc.innerHTML = '<span class="etq">Lo corrijo yo</span>';
+  const cg = document.createElement('div'); cg.className = 'corrige';
+  for (const o of c.opciones) cg.appendChild(boton('Corregir el ' + o.letra, 'btn sec', v.corrigeDe === o.letra, () => {
+    v.corrigeDe = o.letra; v.corregido = o.texto; pintarQuieto(); guardar(c);
+    const e = $('ed-' + c.id); if (e) e.focus();
+  }));
+  bc.appendChild(cg);
+  if (v.corrigeDe) {
+    const ed = document.createElement('textarea'); ed.className = 'editor'; ed.id = 'ed-' + c.id; ed.value = v.corregido;
+    ed.setAttribute('aria-label', 'Tu versión del mensaje');
+    ed.addEventListener('input', () => { v.corregido = ed.value; guardarLuego(c); });
+    bc.appendChild(ed);
+  }
+  const nota = document.createElement('label'); nota.className = 'nota';
+  nota.innerHTML = '<span class="etq">¿Algo más? (opcional)</span>';
+  const ta = document.createElement('textarea'); ta.id = 'nota-' + c.id; ta.value = v.nota;
+  ta.placeholder = 'Por ejemplo: el B está bien pero sin la última frase';
+  ta.addEventListener('input', () => { v.nota = ta.value; guardarLuego(c); });
+  nota.appendChild(ta);
+  el.append(bm, bc, nota);
+  $('ant').disabled = i === 0; $('sig').disabled = i === DATOS.casos.length - 1;
+  pintarAvance();
+}
+
+function pintarQuieto() { const y = window.scrollY; pintar(); window.scrollTo(0, y); }
+
+function pintarAvance() {
+  const n = DATOS.casos.length, hechos = DATOS.casos.filter(c => votos[c.id] && votos[c.id].eleccion).length;
+  $('cuenta').textContent = hechos + '/' + n; $('barra').style.width = (100 * hechos / n) + '%';
+  const p = $('puntos'); p.textContent = '';
+  DATOS.casos.forEach((c, k) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = k + 1;
+    b.className = 'punto' + (votos[c.id] && votos[c.id].eleccion ? ' hecho' : '') + (k === i ? ' actual' : '');
+    b.setAttribute('aria-label', 'Caso ' + (k + 1)); b.addEventListener('click', () => { i = k; pintar(); });
+    p.appendChild(b);
+  });
+  if (hechos === n) pintarFin(); else $('fin').hidden = true;
+}
+
+function gano(c, eleccion) { const o = op(c, eleccion); return o ? o.v : eleccion; }
+
+function pintarFin() {
+  const cuenta = {};
+  for (const c of DATOS.casos) { const g = gano(c, votos[c.id].eleccion); cuenta[g] = (cuenta[g] || 0) + 1; }
+  const t = $('tabla'); t.textContent = '';
+  for (const [k, txt] of [...DATOS.medidas.map(m => [m.v, m.nombre]), ['varios', 'Varios sirven'], ['ninguno', 'Ninguno sirve']]) {
+    const a = document.createElement('span'); a.textContent = txt; const b = document.createElement('b'); b.textContent = cuenta[k] || 0; t.append(a, b);
+  }
+  $('fin').hidden = false;
+}
+
+function elegir(val) {
+  const c = DATOS.casos[i], v = voto(c);
+  v.eleccion = v.eleccion === val ? '' : val;
+  pintarQuieto(); guardar(c);
+  if (v.eleccion && v.eleccion !== 'ninguno' && i < DATOS.casos.length - 1) setTimeout(() => { i++; pintar(); window.scrollTo({ top: 0, behavior: 'smooth' }); }, 350);
+}
+
+function guardarLuego(c) { clearTimeout(pendiente[c.id]); pendiente[c.id] = setTimeout(() => guardar(c), 700); }
+
+async function guardar(c) {
+  if (!db) return;
+  if (guardando[c.id]) { clearTimeout(pendiente[c.id]); pendiente[c.id] = setTimeout(() => guardar(c), 400); return; }
+  guardando[c.id] = true;
+  const v = voto(c);
+  try {
+    await db.doc('votos/' + DATOS.ronda + '-' + c.id).set({
+      ronda: DATOS.ronda, caso: c.id, eleccion: v.eleccion, gano: gano(c, v.eleccion),
+      orden: c.opciones.map(o => o.letra + ':' + o.v).join(' '),
+      motivos: v.motivos.slice(), nota: v.nota, corregido: v.corregido, corrigeDe: v.corrigeDe,
+      corrigeVersion: v.corrigeDe ? gano(c, v.corrigeDe) : '', ts: Date.now()
+    });
+    $('estado').textContent = 'Guardado.';
+  } catch (e) {
+    $('estado').textContent = 'No se guardó el voto del caso ' + (i + 1) + ' (' + c.id + '): ' + (e && e.message ? e.message : 'error') + '. Vuelve a tocarlo.';
+  } finally { guardando[c.id] = false; }
+}
+
+$('ant').addEventListener('click', () => { if (i > 0) { i--; pintar(); } });
+$('sig').addEventListener('click', () => { if (i < DATOS.casos.length - 1) { i++; pintar(); } });
+$('ronda').textContent = DATOS.etiqueta;
+pintar();
+
+(async () => {
+  try { db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch (e) { db = null; }
+  if (!db) { $('sinGuardar').hidden = false; return; }
+  db.collection('votos').where('ronda', '==', DATOS.ronda).onSnapshot(snap => {
+    let cambio = false;
+    for (const d of snap.docs) {
+      const x = d.data() || {}; if (!x.caso || guardando[x.caso]) continue;
+      const v = votos[x.caso] || (votos[x.caso] = NUEVO());
+      const ya = [v.eleccion, v.nota, v.motivos, v.corregido, v.corrigeDe];
+      const viene = [x.eleccion || '', x.nota || '', x.motivos || [], x.corregido || '', x.corrigeDe || ''];
+      if (JSON.stringify(ya) !== JSON.stringify(viene)) { [v.eleccion, v.nota, v.motivos, v.corregido, v.corrigeDe] = viene; cambio = true; }
+    }
+    if (cambio) pintarQuieto();
+  }, e => { $('estado').textContent = 'No se pudieron leer los votos guardados: ' + (e && e.message ? e.message : 'error') + '.'; });
+})();
+</script>
