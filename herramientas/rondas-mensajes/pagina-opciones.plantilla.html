@@ -3,9 +3,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap">
 <style>
-/* Ronda de medidas: el mismo mensaje en tres largos, apilados como burbujas
-   de WhatsApp, el voto debajo de cada una. Lo que cambia entre las tres va
-   marcado para no tener que leer tres veces lo mismo. */
+/* Ronda de opciones (medidas en la 5, formas de pedir en la 6): varios
+   mensajes para el mismo cliente, apilados como burbujas de WhatsApp, el
+   voto debajo de cada una. Lo que cambia entre ellos va marcado para no
+   tener que leer varias veces lo mismo. Con DATOS.varias se marcan todos
+   los que sirven, no uno solo. */
 :root {
   --bg: #F5F3F1;
   --surface: #FFFFFF;
@@ -93,7 +95,7 @@ mark.cambia { background: var(--mark); color: inherit; border-radius: 3px; paddi
   <header>
     <span class="etq" id="ronda">Ronda</span>
     <h1>¿Cuál mandarías?</h1>
-    <p class="sub">El mismo mensaje en tres medidas, de la más corta a la más completa, en desorden. Lo que cambia entre uno y otro va <mark class="cambia">marcado</mark>. Toca el que mandarías y di por qué. Si ninguno sirve, usa «Lo corrijo yo» y déjalo como tú lo mandarías.</p>
+    <p class="sub" id="sub"></p>
     <div class="avance"><div class="barra"><i id="barra"></i></div><span class="cuenta" id="cuenta">0/0</span></div>
   </header>
 
@@ -123,7 +125,7 @@ const votos = {};          // caso -> {eleccion, motivos, nota, corregido, corri
 let i = 0, db = null;
 const guardando = {}, pendiente = {};
 const $ = id => document.getElementById(id);
-const NUEVO = () => ({ eleccion: '', nota: '', motivos: [], corregido: '', corrigeDe: '' });
+const NUEVO = () => ({ eleccion: '', sirven: [], nota: '', motivos: [], corregido: '', corrigeDe: '' });
 const voto = c => votos[c.id] || (votos[c.id] = NUEVO());
 const op = (c, letra) => c.opciones.find(o => o.letra === letra);
 
@@ -162,11 +164,13 @@ function pintar() {
   el.append(ficha, chips);
   for (const o of c.opciones) {
     const d = document.createElement('div'); d.className = 'opcion';
-    d.append(burbuja(c, o), boton('Mandaría el ' + o.letra, 'btn voto', v.eleccion === o.letra, () => elegir(o.letra)));
+    d.append(burbuja(c, o), DATOS.varias
+      ? boton('Lo mandaría', 'btn voto', v.sirven.includes(o.letra), () => marcarSirve(o.letra))
+      : boton('Mandaría el ' + o.letra, 'btn voto', v.eleccion === o.letra, () => elegir(o.letra)));
     el.appendChild(d);
   }
   const otros = document.createElement('div'); otros.className = 'otros';
-  for (const [val, txt] of [['ninguno', 'Ninguno sirve'], ['varios', 'Varios sirven']])
+  for (const [val, txt] of DATOS.varias ? [['ninguno', 'Ninguno sirve']] : [['ninguno', 'Ninguno sirve'], ['varios', 'Varios sirven']])
     otros.appendChild(boton(txt, 'btn sec', v.eleccion === val, () => elegir(val)));
   el.appendChild(otros);
 
@@ -220,12 +224,17 @@ function pintarAvance() {
 }
 
 function gano(c, eleccion) { const o = op(c, eleccion); return o ? o.v : eleccion; }
+// Con varias: la lista de versiones que sirven, o 'ninguno'.
+function ganaron(c, v) { return v.eleccion === 'ninguno' || !v.sirven.length ? v.eleccion : v.sirven.map(l => gano(c, l)); }
 
 function pintarFin() {
   const cuenta = {};
-  for (const c of DATOS.casos) { const g = gano(c, votos[c.id].eleccion); cuenta[g] = (cuenta[g] || 0) + 1; }
+  for (const c of DATOS.casos) {
+    const v = votos[c.id], g = DATOS.varias ? ganaron(c, v) : gano(c, v.eleccion);
+    for (const k of [].concat(g)) cuenta[k] = (cuenta[k] || 0) + 1;
+  }
   const t = $('tabla'); t.textContent = '';
-  for (const [k, txt] of [...DATOS.medidas.map(m => [m.v, m.nombre]), ['varios', 'Varios sirven'], ['ninguno', 'Ninguno sirve']]) {
+  for (const [k, txt] of [...DATOS.medidas.map(m => [m.v, m.nombre]), ...(DATOS.varias ? [] : [['varios', 'Varios sirven']]), ['ninguno', 'Ninguno sirve']]) {
     const a = document.createElement('span'); a.textContent = txt; const b = document.createElement('b'); b.textContent = cuenta[k] || 0; t.append(a, b);
   }
   $('fin').hidden = false;
@@ -234,8 +243,18 @@ function pintarFin() {
 function elegir(val) {
   const c = DATOS.casos[i], v = voto(c);
   v.eleccion = v.eleccion === val ? '' : val;
+  if (DATOS.varias) v.sirven = [];
   pintarQuieto(); guardar(c);
-  if (v.eleccion && v.eleccion !== 'ninguno' && i < DATOS.casos.length - 1) setTimeout(() => { i++; pintar(); window.scrollTo({ top: 0, behavior: 'smooth' }); }, 350);
+  if (!DATOS.varias && v.eleccion && v.eleccion !== 'ninguno' && i < DATOS.casos.length - 1) setTimeout(() => { i++; pintar(); window.scrollTo({ top: 0, behavior: 'smooth' }); }, 350);
+}
+
+// Con varias no se pasa solo al siguiente: puede marcar más de uno.
+function marcarSirve(letra) {
+  const c = DATOS.casos[i], v = voto(c), k = v.sirven.indexOf(letra);
+  if (k >= 0) v.sirven.splice(k, 1); else v.sirven.push(letra);
+  v.sirven.sort();
+  v.eleccion = v.sirven.join(' ');
+  pintarQuieto(); guardar(c);
 }
 
 function guardarLuego(c) { clearTimeout(pendiente[c.id]); pendiente[c.id] = setTimeout(() => guardar(c), 700); }
@@ -247,7 +266,7 @@ async function guardar(c) {
   const v = voto(c);
   try {
     await db.doc('votos/' + DATOS.ronda + '-' + c.id).set({
-      ronda: DATOS.ronda, caso: c.id, eleccion: v.eleccion, gano: gano(c, v.eleccion),
+      ronda: DATOS.ronda, caso: c.id, eleccion: v.eleccion, gano: DATOS.varias ? ganaron(c, v) : gano(c, v.eleccion), sirven: v.sirven.slice(),
       orden: c.opciones.map(o => o.letra + ':' + o.v).join(' '),
       motivos: v.motivos.slice(), nota: v.nota, corregido: v.corregido, corrigeDe: v.corrigeDe,
       corrigeVersion: v.corrigeDe ? gano(c, v.corrigeDe) : '', ts: Date.now()
@@ -261,6 +280,11 @@ async function guardar(c) {
 $('ant').addEventListener('click', () => { if (i > 0) { i--; pintar(); } });
 $('sig').addEventListener('click', () => { if (i < DATOS.casos.length - 1) { i++; pintar(); } });
 $('ronda').textContent = DATOS.etiqueta;
+// El subtítulo lo manda el armador; «marcado» se pinta como las marcas.
+DATOS.sub.split('«marcado»').forEach((t, k) => {
+  if (k) { const m = document.createElement('mark'); m.className = 'cambia'; m.textContent = 'marcado'; $('sub').appendChild(m); }
+  $('sub').appendChild(document.createTextNode(t));
+});
 pintar();
 
 (async () => {
@@ -271,9 +295,9 @@ pintar();
     for (const d of snap.docs) {
       const x = d.data() || {}; if (!x.caso || guardando[x.caso]) continue;
       const v = votos[x.caso] || (votos[x.caso] = NUEVO());
-      const ya = [v.eleccion, v.nota, v.motivos, v.corregido, v.corrigeDe];
-      const viene = [x.eleccion || '', x.nota || '', x.motivos || [], x.corregido || '', x.corrigeDe || ''];
-      if (JSON.stringify(ya) !== JSON.stringify(viene)) { [v.eleccion, v.nota, v.motivos, v.corregido, v.corrigeDe] = viene; cambio = true; }
+      const ya = [v.eleccion, v.sirven, v.nota, v.motivos, v.corregido, v.corrigeDe];
+      const viene = [x.eleccion || '', x.sirven || [], x.nota || '', x.motivos || [], x.corregido || '', x.corrigeDe || ''];
+      if (JSON.stringify(ya) !== JSON.stringify(viene)) { [v.eleccion, v.sirven, v.nota, v.motivos, v.corregido, v.corrigeDe] = viene; cambio = true; }
     }
     if (cambio) pintarQuieto();
   }, e => { $('estado').textContent = 'No se pudieron leer los votos guardados: ' + (e && e.message ? e.message : 'error') + '.'; });

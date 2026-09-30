@@ -11,12 +11,13 @@
 //
 // Uso: node herramientas/comparar-prompts.mjs <salida.json>
 //      node herramientas/comparar-prompts.mjs <salida.json> --niveles   (ronda 5: v3 corto · trato · tratoRazon, 8 casos)
+//      node herramientas/comparar-prompts.mjs <salida.json> --enfoques  (ronda 6: visita · conserva · apoyo, 8 casos)
 // ─────────────────────────────────────────────────────────────────────
 import { writeFileSync } from 'node:fs';
 import * as A from '../netlify/functions/armar-prompt.mjs';
 import { MODELO_IA } from '../www/ia-nucleo.js';
 import { validarSalidaIA, bloqueCorreccionIA } from '../www/ia-guardrail.js';
-import { promptV3 } from './prompt-v3.mjs';
+import { promptV3, promptEnfoque, ENFOQUES } from './prompt-v3.mjs';
 
 const PROXY = 'https://cobros2.netlify.app/.netlify/functions/gemini-proxy';
 const GESTOR = 'Angel Ubaldo';
@@ -87,14 +88,17 @@ async function enLotes(items, n, fn) {
 
 const salida = process.argv[2] || 'pares.json';
 const NIVELES = process.argv.includes('--niveles');
-// Con tres medidas se leen tres mensajes largos por caso: basta uno por
+const CON_ENFOQUES = process.argv.includes('--enfoques');
+// Con tres opciones se leen tres mensajes largos por caso: basta uno por
 // situación y tipo (los dos de cada par solo cambian nombre y monto).
-const lista = NIVELES ? casos().filter((c, k) => k % 2 === 0) : casos();
-const VERSIONES = NIVELES ? ['corto', 'conTrato', 'conRazon'] : ['v2', 'v3'];  // no 'trato': choca con el campo del caso
+const lista = NIVELES || CON_ENFOQUES ? casos().filter((c, k) => k % 2 === 0) : casos();
+const VERSIONES = CON_ENFOQUES ? ENFOQUES : NIVELES ? ['corto', 'conTrato', 'conRazon'] : ['v2', 'v3'];  // no 'trato': choca con el campo del caso
 const trabajos = [];
 for (const c of lista) for (const v of VERSIONES) trabajos.push({ c, v });
 const res = await enLotes(trabajos, 4, async ({ c, v }) => {
-  const pr = v === 'v2' ? promptV2(c) : promptV3(c, { gestor: GESTOR, nivel: { v3: 'corto', corto: 'corto', conTrato: 'trato', conRazon: 'tratoRazon' }[v] });
+  const pr = v === 'v2' ? promptV2(c)
+    : CON_ENFOQUES ? promptEnfoque(c, { gestor: GESTOR, enfoque: v })
+    : promptV3(c, { gestor: GESTOR, nivel: { v3: 'corto', corto: 'corto', conTrato: 'trato', conRazon: 'tratoRazon' }[v] });
   const opcVal = { contexto: 'mensajes', permitirCifras: true, cifrasEsperadas: [String(c.monto), ...c.numCliente.split('-')] };
   let g = await generar(pr);
   let val = g.texto ? validarSalidaIA(g.texto, opcVal) : { criticos: [{ detalle: 'sin texto' }], avisos: [] };

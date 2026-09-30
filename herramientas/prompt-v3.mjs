@@ -85,3 +85,70 @@ ${piezas.map(p => '- ' + p).join('\n')}
 Responde solo con el texto del mensaje.`;
   return { system, user: 'Escribe el mensaje.' };
 }
+
+// Ronda 6: en la 5 las tres medidas le parecieron «idénticas» y «con la
+// misma estructura», y «el gracias al final no concuerda». Ahora cada
+// opción es una FORMA DISTINTA DE PEDIR EL ABONO (lo que hace un gestor
+// para negociar), y todas terminan en la pregunta:
+//   visita    fijar la hora de la visita de hoy
+//   conserva  por qué le conviene (CLAUDE.md §11: poco atraso → lo que
+//             conserva; al que le cuesta pagar → cada abono baja el atraso)
+//   apoyo     que diga con cuánto puede hoy, aunque no complete
+// Primero se probó dejar que el modelo escribiera esa parte con sus
+// palabras: inventó intereses y cargos, contó su ruta («ando por su
+// colonia»), dijo «que me dé», «ponernos al corriente» y «Andoy». Por eso
+// las frases van escritas aquí y el modelo solo las ajusta, como en la 4 y la 5.
+export const ENFOQUES = ['visita', 'conserva', 'apoyo'];
+
+export function promptEnfoque(c, { gestor, ahora, enfoque } = {}) {
+  if (!ENFOQUES.includes(enfoque)) throw new Error('enfoque desconocido: ' + enfoque);
+  const { hora } = ahoraLocal(ahora);
+  const saludo = hora < 12 ? 'buenos días' : hora < 19 ? 'buenas tardes' : 'buenas noches';
+  const trato = c.trato ? `${c.trato} ${c.saludo}` : c.saludo;
+  const Saludo = saludo[0].toUpperCase() + saludo.slice(1);
+  const lo = /^señor(a|ita)$/.test(c.trato || '') ? 'la' : 'lo';
+  const cuenta = `(${c.numCliente})`, atraso = dinero(c.monto);
+  const seguimiento = c.situacion === 'seguimiento';
+  const noPuede = c.tipo === 'noPuede';
+
+  const piezas = [{
+    normal: `Hola, ${saludo}, ${trato}, ¿cómo está?`,
+    noPuede: `Hola, ${saludo}, ${trato}, ¿cómo está?`,
+    noContesta: `${Saludo}, ${trato}, ¿cómo está? Le escribo otra vez por su crédito de Banco Azteca.`,
+    molesto: `${Saludo}, ${trato}, disculpe la molestia.`,
+  }[c.tipo]];
+  piezas.push(c.tipo === 'noContesta' ? `Mi nombre es ${gestor}, de Controla Mx.`
+    : `Mi nombre es ${gestor}, trabajo con Controla Mx en la cobranza de Banco Azteca.`);
+
+  if (enfoque === 'visita') {
+    piezas.push(c.tipo === 'noContesta' ? `Su cuenta ${cuenta} tiene un atraso de ${atraso}.`
+      : `Le escribo por su cuenta ${cuenta}, que tiene un atraso de ${atraso}.`);
+    const paso = noPuede ? 'hoy paso por su domicilio a recibirle lo que pueda abonar' : 'hoy paso por su domicilio a recibirle su abono';
+    piezas.push(seguimiento ? `Si ya pagó, me manda su comprobante por favor; si no, ${paso}.` : paso[0].toUpperCase() + paso.slice(1) + '.');
+    piezas.push(`¿A qué hora ${lo} puedo encontrar?`);
+  } else if (enfoque === 'conserva') {
+    piezas.push(c.tipo === 'noContesta' ? `Quiero ayudarle a ponerse al corriente: su cuenta ${cuenta} tiene un atraso de ${atraso}.`
+      : `Le escribo para ayudarle a ponerse al corriente: su cuenta ${cuenta} tiene un atraso de ${atraso}.`);
+    piezas.push(noPuede ? 'Cada abono le va bajando el atraso, aunque sea poco a poco.'
+      : 'Estar al corriente le ayuda a cuidar su buen historial con Banco Azteca.');
+    piezas.push(seguimiento ? 'Si ya pagó, me manda su comprobante por favor; si no, ¿hoy puedo pasar por su abono?' : '¿Hoy puedo pasar por su abono?');
+  } else {
+    piezas.push(`Su cuenta ${cuenta} tiene un atraso de ${atraso}.`);
+    piezas.push(seguimiento ? 'Si ya pagó, me manda su comprobante por favor; si no, aunque no esté completo, con lo que pueda abonar hoy ya va avanzando.'
+      : 'No se preocupe si no está completo; con lo que pueda abonar hoy ya va avanzando.');
+    piezas.push('¿Con cuánto me puede apoyar hoy?');
+  }
+
+  const system = `Eres ${gestor}, gestor de cobranza en campo en Ciudad Victoria. Vas a mandarle un WhatsApp a un cliente de Banco Azteca desde tu teléfono.
+
+Estas son TUS frases, en tus palabras. El mensaje sale de ellas, en este orden:
+${piezas.map(p => '- ' + p).join('\n')}
+
+- Úsalas casi tal cual. Solo puedes cambiar alguna palabra para que se lea natural con este cliente; no agregues ideas, razones, explicaciones ni frases de más.
+- El trato (señor, señora, señorita), el nombre del cliente, el número entre paréntesis y el monto van exactamente como están.
+- Termina con la pregunta: nada de «gracias» ni despedida después.
+- Todo en un solo párrafo, sin emojis ni firma.
+
+Responde solo con el texto del mensaje.`;
+  return { system, user: 'Escribe el mensaje.' };
+}

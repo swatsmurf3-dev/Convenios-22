@@ -1,0 +1,56 @@
+// Arma la página «¿Cuál mandarías?» de una ronda de opciones del
+// PLAN-MENSAJES.md: varios mensajes para el mismo cliente, en desorden por
+// caso, con lo que cambia entre ellos marcado.
+//   medidas   ronda 5: el mismo mensaje en tres largos; escoge uno
+//   enfoques  ronda 6: tres formas de pedir el abono; marca los que sirven
+//
+// Uso: node herramientas/rondas-mensajes/armar-pagina-opciones.mjs <medidas|enfoques> <pares.json> <ronda> <etiqueta> <salida.html>
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const TIPOS = {
+  medidas: {
+    varias: false,
+    sub: 'El mismo mensaje en tres medidas, de la más corta a la más completa, en desorden. Lo que cambia entre uno y otro va «marcado». Toca el que mandarías y di por qué. Si ninguno sirve, usa «Lo corrijo yo» y déjalo como tú lo mandarías.',
+    versiones: [
+      { v: 'corto', nombre: 'Ganó el más corto' },
+      { v: 'conTrato', nombre: 'Ganó el de trato' },
+      { v: 'conRazon', nombre: 'Ganó el de trato y razón' },
+    ],
+  },
+  enfoques: {
+    varias: true,
+    sub: 'Tres formas distintas de pedir el abono al mismo cliente, en desorden. Lo que cambia entre una y otra va «marcado». Toca «Lo mandaría» en todas las que mandarías tal cual (una, dos o las tres) y di por qué. Si ninguna sirve, usa «Lo corrijo yo» y déjala como tú la mandarías.',
+    versiones: [
+      { v: 'visita', nombre: 'Pasar a una hora' },
+      { v: 'conserva', nombre: 'Por qué le conviene' },
+      { v: 'apoyo', nombre: 'Con cuánto puede hoy' },
+    ],
+  },
+};
+
+const [,, tipo, entrada, ronda, etiqueta, salida] = process.argv;
+const T = TIPOS[tipo];
+if (!T || !salida) throw new Error('Uso: armar-pagina-opciones.mjs <medidas|enfoques> <pares.json> <ronda> <etiqueta> <salida.html>');
+const d = JSON.parse(readFileSync(entrada, 'utf8'));
+const dinero = n => '$' + Number(n).toLocaleString('en-US');
+function fnv(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; }
+// Orden balanceado: los casos recorren las seis permutaciones, así cada
+// versión cae igual de seguido en A, B y C (barajar por caso con un hash
+// dejó la misma versión en la A cuatro casos seguidos). La ronda solo
+// decide por cuál permutación se empieza.
+const PERMUTACIONES = [[0, 1, 2], [1, 2, 0], [2, 0, 1], [0, 2, 1], [2, 1, 0], [1, 0, 2]];
+const orden = (lista, k) => PERMUTACIONES[(fnv(ronda) + k) % PERMUTACIONES.length].map(j => lista[j]);
+const casos = d.pares.map((p, k) => {
+  const vs = orden(T.versiones.map(m => m.v), k);
+  for (const v of vs) if (!p[v] || !p[v].texto) throw new Error(`${p.id}: falta el texto de ${v}`);
+  return { id: p.id, situacion: p.situacion, tipo: p.tipo, diaPago: p.diaPago,
+    cliente: (p.trato ? p.trato + ' ' : '') + p.saludo, monto: dinero(p.monto),
+    opciones: vs.map((v, j) => ({ letra: 'ABC'[j], v, texto: p[v].texto })) };
+});
+const datos = { ronda, etiqueta, modelo: d.modelo, varias: T.varias, sub: T.sub, medidas: T.versiones, casos };
+const plantilla = join(dirname(fileURLToPath(import.meta.url)), 'pagina-opciones.plantilla.html');
+const html = readFileSync(plantilla, 'utf8').replace('/*DATOS*/null', JSON.stringify(datos).replace(/</g, '\\u003c'));
+writeFileSync(salida, html);
+console.log(casos.map(c => c.id + ':' + c.opciones.map(o => o.v).join('/')).join('  '));
