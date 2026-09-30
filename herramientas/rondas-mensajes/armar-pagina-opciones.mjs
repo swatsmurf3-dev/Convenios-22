@@ -8,11 +8,13 @@
 //   aprobados ronda 10: el detallado contra dos muestras escritas desde sus aprobados
 //   orden     ronda 11: dónde va el monto (al principio, después del trato, sin monto)
 //   suyo      ronda 12: el mensaje que escribió Angel y dos con otras palabras
+//   gestor    ronda 13: el prompt del gestor, el mismo cliente tres días seguidos
 //
-// Uso: node herramientas/rondas-mensajes/armar-pagina-opciones.mjs <medidas|enfoques|estilos|cercanos|aprobados|orden|suyo> <pares.json> <ronda> <etiqueta> <salida.html>
+// Uso: node herramientas/rondas-mensajes/armar-pagina-opciones.mjs <medidas|enfoques|estilos|cercanos|aprobados|orden|suyo|gestor> <pares.json> <ronda> <etiqueta> <salida.html>
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ANGULOS } from '../prompt-gestor.mjs';
 
 const TIPOS = {
   medidas: {
@@ -78,11 +80,21 @@ const TIPOS = {
       { v: 'suyo3', nombre: 'Con otras palabras (2)' },
     ],
   },
+  // Ronda 13: sin barajar; cada mensaje dice qué día y qué ángulo es.
+  gestor: {
+    varias: true, dictar: true, pedirEjemplo: true, porDia: true,
+    sub: 'El prompt nuevo, ya ordenado por secciones, con tus ejemplos y cinco ángulos. Cada caso muestra lo que el MISMO cliente recibiría tres días seguidos: cambia el ángulo y el cierre cada día (lo que cambia va «marcado»). Toca «Lo mandaría» en todos los que mandarías tal cual; si alguno lo cambiarías, déjalo en «Así se lo mandaría yo».',
+    versiones: [
+      { v: 'dia1', nombre: 'Día 1' },
+      { v: 'dia2', nombre: 'Día 2' },
+      { v: 'dia3', nombre: 'Día 3' },
+    ],
+  },
 };
 
 const [,, tipo, entrada, ronda, etiqueta, salida] = process.argv;
 const T = TIPOS[tipo];
-if (!T || !salida) throw new Error('Uso: armar-pagina-opciones.mjs <medidas|enfoques|estilos|cercanos|aprobados|orden|suyo> <pares.json> <ronda> <etiqueta> <salida.html>');
+if (!T || !salida) throw new Error('Uso: armar-pagina-opciones.mjs <medidas|enfoques|estilos|cercanos|aprobados|orden|suyo|gestor> <pares.json> <ronda> <etiqueta> <salida.html>');
 const d = JSON.parse(readFileSync(entrada, 'utf8'));
 const dinero = n => '$' + Number(n).toLocaleString('en-US');
 function fnv(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; }
@@ -92,12 +104,14 @@ function fnv(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0
 // decide por cuál permutación se empieza.
 const PERMUTACIONES = [[0, 1, 2], [1, 2, 0], [2, 0, 1], [0, 2, 1], [2, 1, 0], [1, 0, 2]];
 const orden = (lista, k) => PERMUTACIONES[(fnv(ronda) + k) % PERMUTACIONES.length].map(j => lista[j]);
+const nombreAngulo = id => (ANGULOS.find(a => a.id === id) || {}).nombre || '';
 const casos = d.pares.map((p, k) => {
-  const vs = orden(T.versiones.map(m => m.v), k);
+  const vs = T.porDia ? T.versiones.map(m => m.v) : orden(T.versiones.map(m => m.v), k);
   for (const v of vs) if (!p[v] || !p[v].texto) throw new Error(`${p.id}: falta el texto de ${v}`);
   return { id: p.id, situacion: p.situacion, tipo: p.tipo, diaPago: p.diaPago,
     cliente: (p.trato ? p.trato + ' ' : '') + p.saludo, monto: dinero(p.monto),
-    opciones: vs.map((v, j) => ({ letra: 'ABC'[j], v, texto: p[v].texto })) };
+    opciones: vs.map((v, j) => ({ letra: 'ABC'[j], v, texto: p[v].texto,
+      ...(T.porDia ? { etiqueta: T.versiones[j].nombre + ' · ' + nombreAngulo(p[v].angulo) } : {}) })) };
 });
 const datos = { ronda, etiqueta, modelo: d.modelo, varias: T.varias, dictar: !!T.dictar, pedirEjemplo: !!T.pedirEjemplo, sub: T.sub, medidas: T.versiones, casos };
 const plantilla = join(dirname(fileURLToPath(import.meta.url)), 'pagina-opciones.plantilla.html');

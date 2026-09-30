@@ -141,7 +141,7 @@ const frases = t => t.split(/(?<=[.?!])\s+/).filter(Boolean);
 function burbuja(c, o) {
   const comunes = new Set(frases(c.opciones[0].texto).filter(f => c.opciones.every(x => frases(x.texto).includes(f))));
   const b = document.createElement('div'); b.className = 'burbuja';
-  const l = document.createElement('span'); l.className = 'letra'; l.textContent = 'MENSAJE ' + o.letra;
+  const l = document.createElement('span'); l.className = 'letra'; l.textContent = 'MENSAJE ' + o.letra + (o.etiqueta ? ' · ' + o.etiqueta : '');
   b.appendChild(l);
   frases(o.texto).forEach((f, k) => {
     if (k) b.appendChild(document.createTextNode(' '));

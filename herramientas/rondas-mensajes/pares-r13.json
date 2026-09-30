@@ -1,0 +1,448 @@
+{
+ "modelo": "gemini-3.5-flash-lite",
+ "generado": "2026-09-30T18:49:46.300Z",
+ "pares": [
+  {
+   "id": "c01",
+   "situacion": "visita",
+   "tipo": "normal",
+   "nombre": "FRANCISCO JAVIER RAMIREZ LUNA",
+   "saludo": "Francisco",
+   "trato": "señor",
+   "monto": 518,
+   "dias": 3,
+   "diaPago": "Sábado",
+   "numCliente": "01-01-09300-1774740",
+   "dia1": {
+    "id": "c01",
+    "v": "dia1",
+    "angulo": "aviso",
+    "cierre": "quedo pendiente de su respuesta, que tenga una excelente tarde!!",
+    "segunda": false,
+    "texto": "Hola, buenas tardes, señor Francisco. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09300-1774740) tiene un atraso de $518. Hoy ando por su zona y le quise avisar antes, por si cuenta con la disponibilidad de dejar algún abono o un parcial paso a su domicilio a recibirlo, quedo pendiente de su respuesta, que tenga una excelente tarde!!",
+    "ms": 1479,
+    "tokensPrompt": 784,
+    "largoPrompt": 2581,
+    "criticos": [],
+    "avisos": [
+     "La última línea no pide nada concreto."
+    ]
+   },
+   "dia2": {
+    "id": "c01",
+    "v": "dia2",
+    "angulo": "saludo",
+    "cierre": "quedo al pendiente de su respuesta, que tenga excelente tarde!",
+    "segunda": true,
+    "texto": "Hola, buenas tardes, señor Francisco. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09300-1774740) tiene un atraso de $518. Es un gusto saludarlo de nuevo, hoy ando por su rumbo y si tiene la disponibilidad de dar algún abono o un parcial puedo pasar a su domicilio a recibirlo, quedo al pendiente de su respuesta, que tenga excelente tarde!",
+    "ms": 831,
+    "tokensPrompt": 847,
+    "largoPrompt": 2613,
+    "criticos": [],
+    "avisos": []
+   },
+   "dia3": {
+    "id": "c01",
+    "v": "dia3",
+    "angulo": "programado",
+    "cierre": "quedo pendiente de su respuesta, que tenga buena tarde!",
+    "segunda": false,
+    "texto": "Hola, buenas tardes, señor Francisco. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09300-1774740) tiene un atraso de $518. Hoy tengo programado pasar por su zona, si tiene oportunidad de dar un abono o un parcial, con gusto paso a su domicilio a recibirlo, quedo pendiente de su respuesta, que tenga buena tarde!",
+    "ms": 1083,
+    "tokensPrompt": 779,
+    "largoPrompt": 2563,
+    "criticos": [],
+    "avisos": [
+     "La última línea no pide nada concreto."
+    ]
+   }
+  },
+  {
+   "id": "c03",
+   "situacion": "visita",
+   "tipo": "noContesta",
+   "nombre": "KENIA JUDITH RUVALCABA HERNANDEZ",
+   "saludo": "Kenia",
+   "trato": "señorita",
+   "monto": 685,
+   "dias": 5,
+   "diaPago": "Viernes",
+   "numCliente": "01-01-09302-1774742",
+   "dia1": {
+    "id": "c03",
+    "v": "dia1",
+    "angulo": "aviso",
+    "cierre": "quedo al pendiente de su respuesta, que tenga excelente tarde!",
+    "segunda": true,
+    "texto": "Buenas tardes, señorita Kenia, le escribo otra vez por su crédito de Banco Azteca. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09302-1774742) tiene un atraso de $685. Hoy ando por su zona y le aviso antes de pasar, por si tiene la disponibilidad de dar algún abono o un parcial y paso a su domicilio a recibirlo, quedo al pendiente de su respuesta, que tenga excelente tarde!",
+    "ms": 880,
+    "tokensPrompt": 870,
+    "largoPrompt": 2686,
+    "criticos": [],
+    "avisos": []
+   },
+   "dia2": {
+    "id": "c03",
+    "v": "dia2",
+    "angulo": "saludo",
+    "cierre": "quedo pendiente de su respuesta, que tenga buena tarde!",
+    "segunda": true,
+    "texto": "Buenas tardes, señorita Kenia, le escribo otra vez por su crédito de Banco Azteca. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09302-1774742) tiene un atraso de $685. Es un gusto saludarla de nuevo, el día de hoy ando por su zona y si tiene la disponibilidad de dar algún abono o un parcial puedo pasar a su domicilio a recibirlo, quedo pendiente de su respuesta, que tenga buena tarde!",
+    "ms": 749,
+    "tokensPrompt": 876,
+    "largoPrompt": 2713,
+    "criticos": [],
+    "avisos": [
+     "La última línea no pide nada concreto."
+    ]
+   },
+   "dia3": {
+    "id": "c03",
+    "v": "dia3",
+    "angulo": "programado",
+    "cierre": "quedo pendiente de su respuesta, que tenga una excelente tarde!!",
+    "segunda": true,
+    "texto": "Buenas tardes, señorita Kenia, le escribo otra vez por su crédito de Banco Azteca. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09302-1774742) tiene un atraso de $685. El día de hoy tengo programado pasar por su zona, si tiene la disponibilidad de dar algún abono o un parcial puedo pasar a su domicilio a recibirlo, quedo pendiente de su respuesta, que tenga una excelente tarde!!",
+    "ms": 837,
+    "tokensPrompt": 888,
+    "largoPrompt": 2679,
+    "criticos": [],
+    "avisos": [
+     "La última línea no pide nada concreto."
+    ]
+   }
+  },
+  {
+   "id": "c05",
+   "situacion": "visita",
+   "tipo": "noPuede",
+   "nombre": "ROSA ELENA MARTINEZ PEREZ",
+   "saludo": "Rosa",
+   "trato": "señora",
+   "monto": 350,
+   "dias": 65,
+   "diaPago": "Sábado",
+   "numCliente": "01-01-09304-1774744",
+   "dia1": {
+    "id": "c05",
+    "v": "dia1",
+    "angulo": "saludo",
+    "cierre": "quedo pendiente de su respuesta, que tenga una excelente tarde!!",
+    "segunda": false,
+    "texto": "Hola, buenas tardes, señora Rosa. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09304-1774744) tiene un atraso de $350. Es un gusto saludarla de nuevo, hoy ando cerca de su zona, si cuenta con la disponibilidad de dar algún abono o un parcial puedo pasar a su domicilio a recibirlo, quedo pendiente de su respuesta, que tenga una excelente tarde!!",
+    "ms": 870,
+    "tokensPrompt": 801,
+    "largoPrompt": 2653,
+    "criticos": [],
+    "avisos": [
+     "La última línea no pide nada concreto."
+    ]
+   },
+   "dia2": {
+    "id": "c05",
+    "v": "dia2",
+    "angulo": "programado",
+    "cierre": "quedo al pendiente de su respuesta, que tenga excelente tarde!",
+    "segunda": true,
+    "texto": "Hola, buenas tardes, señora Rosa. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09304-1774744) tiene un atraso de $350. Hoy tengo programado pasar por su zona, si tiene oportunidad de dar un abono o un parcial, con gusto paso a su domicilio a recibirlo, quedo al pendiente de su respuesta, que tenga excelente tarde!",
+    "ms": 809,
+    "tokensPrompt": 828,
+    "largoPrompt": 2608,
+    "criticos": [],
+    "avisos": []
+   },
+   "dia3": {
+    "id": "c05",
+    "v": "dia3",
+    "angulo": "recorrido",
+    "cierre": "quedo pendiente de su respuesta, que tenga buena tarde!",
+    "segunda": true,
+    "texto": "Hola, buenas tardes, señora Rosa. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09304-1774744) tiene un atraso de $350. En este momento ando recorriendo la zona, si cuenta con la disponibilidad de dar algún abono o un parcial puedo pasar a su domicilio a recibirlo, quedo pendiente de su respuesta, que tenga buena tarde!",
+    "ms": 1052,
+    "tokensPrompt": 820,
+    "largoPrompt": 2584,
+    "criticos": [
+     "Frase que ningún gestor usa: «ando recorriendo la zona» (de tu ruta solo lo de hoy, dicho llano). Reescribe esa parte como la diría un gestor por WhatsApp: sencillo, amable y sin literatura."
+    ],
+    "avisos": [
+     "La última línea no pide nada concreto."
+    ]
+   }
+  },
+  {
+   "id": "c07",
+   "situacion": "visita",
+   "tipo": "molesto",
+   "nombre": "ANA KAREN LOPEZ GARZA",
+   "saludo": "Ana Karen",
+   "trato": "señorita",
+   "monto": 1250,
+   "dias": 5,
+   "diaPago": "Lunes",
+   "numCliente": "01-01-09306-1774746",
+   "dia1": {
+    "id": "c07",
+    "v": "dia1",
+    "angulo": "recorrido",
+    "cierre": "quedo pendiente de su respuesta, que tenga una excelente tarde!!",
+    "segunda": false,
+    "texto": "Buenas tardes, señorita Ana Karen, disculpe la molestia. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09306-1774746) tiene un atraso de $1,250. Hoy me encuentro recorriendo su zona, si tiene la disponibilidad de dar algún abono o un parcial puedo pasar a su domicilio a recibirlo, quedo pendiente de su respuesta, que tenga una excelente tarde!!",
+    "ms": 828,
+    "tokensPrompt": 797,
+    "largoPrompt": 2619,
+    "criticos": [],
+    "avisos": [
+     "La última línea no pide nada concreto."
+    ]
+   },
+   "dia2": {
+    "id": "c07",
+    "v": "dia2",
+    "angulo": "parcial",
+    "cierre": "quedo al pendiente de su respuesta, que tenga excelente tarde!",
+    "segunda": false,
+    "texto": "Buenas tardes, señorita Ana Karen, disculpe la molestia. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09306-1774746) tiene un atraso de $1,250. Hoy me encuentro laborando por su zona, si le es posible dar algún abono, aunque sea un parcial, con gusto paso a su domicilio a recibirlo, quedo al pendiente de su respuesta, que tenga excelente tarde!",
+    "ms": 922,
+    "tokensPrompt": 807,
+    "largoPrompt": 2628,
+    "criticos": [],
+    "avisos": []
+   },
+   "dia3": {
+    "id": "c07",
+    "v": "dia3",
+    "angulo": "aviso",
+    "cierre": "quedo pendiente de su respuesta, que tenga buena tarde!",
+    "segunda": false,
+    "texto": "Buenas tardes, señorita Ana Karen, disculpe la molestia. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09306-1774746) tiene un atraso de $1,250. Hoy andaré por su zona y quise avisarle con tiempo, por si cuenta con la disponibilidad de dar algún abono o un parcial paso a su domicilio a recibirlo, quedo pendiente de su respuesta, que tenga buena tarde!",
+    "ms": 854,
+    "tokensPrompt": 806,
+    "largoPrompt": 2636,
+    "criticos": [],
+    "avisos": [
+     "La última línea no pide nada concreto."
+    ]
+   }
+  },
+  {
+   "id": "c09",
+   "situacion": "seguimiento",
+   "tipo": "normal",
+   "nombre": "FRANCISCO JAVIER RAMIREZ LUNA",
+   "saludo": "Francisco",
+   "trato": "señor",
+   "monto": 518,
+   "dias": 3,
+   "diaPago": "Sábado",
+   "numCliente": "01-01-09308-1774748",
+   "dia1": {
+    "id": "c09",
+    "v": "dia1",
+    "angulo": "saludo",
+    "cierre": "quedo al pendiente de su respuesta, que tenga excelente tarde!",
+    "segunda": false,
+    "texto": "Hola, buenas tardes, señor Francisco. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09308-1774748) tiene un atraso de $518. Si ya pagó, me manda su comprobante por favor. Es un gusto saludarlo de nuevo, el día de hoy voy a estar por su zona, si tiene la disponibilidad de dar algún abono o un parcial puedo pasar a su domicilio a recibirlo, quedo al pendiente de su respuesta, que tenga excelente tarde!",
+    "ms": 912,
+    "tokensPrompt": 844,
+    "largoPrompt": 2797,
+    "criticos": [],
+    "avisos": []
+   },
+   "dia2": {
+    "id": "c09",
+    "v": "dia2",
+    "angulo": "programado",
+    "cierre": "quedo pendiente de su respuesta, que tenga buena tarde!",
+    "segunda": false,
+    "texto": "Hola, buenas tardes, señor Francisco. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09308-1774748) tiene un atraso de $518. Si ya pagó, me manda su comprobante por favor. El día de hoy lo tengo en mi visita, si tiene la disponibilidad de dar algún abono o un parcial puedo pasar a su domicilio a recibir su abono, quedo pendiente de su respuesta, que tenga buena tarde!",
+    "ms": 806,
+    "tokensPrompt": 829,
+    "largoPrompt": 2728,
+    "criticos": [],
+    "avisos": [
+     "La última línea no pide nada concreto."
+    ]
+   },
+   "dia3": {
+    "id": "c09",
+    "v": "dia3",
+    "angulo": "recorrido",
+    "cierre": "quedo pendiente de su respuesta, que tenga una excelente tarde!!",
+    "segunda": false,
+    "texto": "Hola, buenas tardes, señor Francisco. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09308-1774748) tiene un atraso de $518. Si ya pagó, me manda su comprobante por favor. Hoy voy a estar recorriendo su zona, si tiene la disponibilidad de dar algún abono o un parcial puedo pasar a su domicilio a recibir su abono, quedo pendiente de su respuesta, que tenga una excelente tarde!!",
+    "ms": 873,
+    "tokensPrompt": 826,
+    "largoPrompt": 2715,
+    "criticos": [],
+    "avisos": [
+     "La última línea no pide nada concreto."
+    ]
+   }
+  },
+  {
+   "id": "c11",
+   "situacion": "seguimiento",
+   "tipo": "noContesta",
+   "nombre": "KENIA JUDITH RUVALCABA HERNANDEZ",
+   "saludo": "Kenia",
+   "trato": "señorita",
+   "monto": 685,
+   "dias": 5,
+   "diaPago": "Viernes",
+   "numCliente": "01-01-09310-1774750",
+   "dia1": {
+    "id": "c11",
+    "v": "dia1",
+    "angulo": "parcial",
+    "cierre": "quedo pendiente de su respuesta, que tenga una excelente tarde!!",
+    "segunda": false,
+    "texto": "Buenas tardes, señorita Kenia, le escribo otra vez por su crédito de Banco Azteca. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09310-1774750) tiene un atraso de $685. Si ya pagó, me manda su comprobante por favor. Hoy voy a andar recorriendo su zona, si le es posible dar algún abono, aunque sea un parcial, con gusto paso a su domicilio a recibirlo, quedo pendiente de su respuesta, que tenga una excelente tarde!!",
+    "ms": 835,
+    "tokensPrompt": 868,
+    "largoPrompt": 2858,
+    "criticos": [],
+    "avisos": [
+     "La última línea no pide nada concreto."
+    ]
+   },
+   "dia2": {
+    "id": "c11",
+    "v": "dia2",
+    "angulo": "aviso",
+    "cierre": "quedo al pendiente de su respuesta, que tenga excelente tarde!",
+    "segunda": false,
+    "texto": "Buenas tardes, señorita Kenia, le escribo otra vez por su crédito de Banco Azteca. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09310-1774750) tiene un atraso de $685. Si ya pagó, me manda su comprobante por favor. Hoy voy a pasar por su zona y le aviso con anticipación, por si tiene la disponibilidad de dar algún abono o un parcial paso a su domicilio por él, quedo al pendiente de su respuesta, que tenga excelente tarde!",
+    "ms": 860,
+    "tokensPrompt": 863,
+    "largoPrompt": 2852,
+    "criticos": [],
+    "avisos": []
+   },
+   "dia3": {
+    "id": "c11",
+    "v": "dia3",
+    "angulo": "saludo",
+    "cierre": "quedo pendiente de su respuesta, que tenga buena tarde!",
+    "segunda": false,
+    "texto": "Buenas tardes, señorita Kenia, le escribo otra vez por su crédito de Banco Azteca. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09310-1774750) tiene un atraso de $685. Si ya pagó, me manda su comprobante por favor. Es un gusto saludarla de nuevo, hoy voy a andar por su zona y si tiene la disponibilidad de dar algún abono o un parcial puedo pasar a su domicilio a recibirlo, quedo pendiente de su respuesta, que tenga buena tarde!",
+    "ms": 916,
+    "tokensPrompt": 873,
+    "largoPrompt": 2898,
+    "criticos": [],
+    "avisos": [
+     "La última línea no pide nada concreto."
+    ]
+   }
+  },
+  {
+   "id": "c13",
+   "situacion": "seguimiento",
+   "tipo": "noPuede",
+   "nombre": "ROSA ELENA MARTINEZ PEREZ",
+   "saludo": "Rosa",
+   "trato": "señora",
+   "monto": 350,
+   "dias": 45,
+   "diaPago": "Sábado",
+   "numCliente": "01-01-09312-1774752",
+   "dia1": {
+    "id": "c13",
+    "v": "dia1",
+    "angulo": "recorrido",
+    "cierre": "quedo pendiente de su respuesta, que tenga buena tarde!",
+    "segunda": false,
+    "texto": "Hola, buenas tardes, señora Rosa. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09312-1774752) tiene un atraso de $350. Si ya pagó, me manda su comprobante por favor. Hoy voy a andar recorriendo su zona, si tiene la disponibilidad de dar algún abono o un parcial, puedo pasar a su domicilio a recibirlo, quedo pendiente de su respuesta, que tenga buena tarde!",
+    "ms": 918,
+    "tokensPrompt": 834,
+    "largoPrompt": 2744,
+    "criticos": [],
+    "avisos": [
+     "La última línea no pide nada concreto."
+    ]
+   },
+   "dia2": {
+    "id": "c13",
+    "v": "dia2",
+    "angulo": "parcial",
+    "cierre": "quedo pendiente de su respuesta, que tenga una excelente tarde!!",
+    "segunda": false,
+    "texto": "Hola, buenas tardes, señora Rosa. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09312-1774752) tiene un atraso de $350. Si ya pagó, me manda su comprobante por favor. El día de hoy voy a estar por su zona, si le es posible dar algún abono, aunque sea un parcial, con gusto paso a su domicilio a recibirlo, quedo pendiente de su respuesta, que tenga una excelente tarde!!",
+    "ms": 911,
+    "tokensPrompt": 848,
+    "largoPrompt": 2788,
+    "criticos": [],
+    "avisos": [
+     "La última línea no pide nada concreto."
+    ]
+   },
+   "dia3": {
+    "id": "c13",
+    "v": "dia3",
+    "angulo": "aviso",
+    "cierre": "quedo al pendiente de su respuesta, que tenga excelente tarde!",
+    "segunda": false,
+    "texto": "Hola, buenas tardes, señora Rosa. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09312-1774752) tiene un atraso de $350. Si ya pagó, me manda su comprobante por favor. En un rato más me toca andar por su zona y quise avisarle con tiempo, por si tiene la disponibilidad de dar algún abono o un parcial paso a su domicilio a recibirlo, quedo al pendiente de su respuesta, que tenga excelente tarde!",
+    "ms": 1014,
+    "tokensPrompt": 843,
+    "largoPrompt": 2782,
+    "criticos": [],
+    "avisos": []
+   }
+  },
+  {
+   "id": "c15",
+   "situacion": "seguimiento",
+   "tipo": "molesto",
+   "nombre": "ANA KAREN LOPEZ GARZA",
+   "saludo": "Ana Karen",
+   "trato": "señorita",
+   "monto": 1250,
+   "dias": 5,
+   "diaPago": "Lunes",
+   "numCliente": "01-01-09314-1774754",
+   "dia1": {
+    "id": "c15",
+    "v": "dia1",
+    "angulo": "saludo",
+    "cierre": "quedo al pendiente de su respuesta, que tenga excelente tarde!",
+    "segunda": false,
+    "texto": "Buenas tardes, señorita Ana Karen, disculpe la molestia. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09314-1774754) tiene un atraso de $1,250. Si ya pagó, me manda su comprobante por favor. Es un gusto saludarla nuevamente, hoy voy a andar por su zona y si tiene la disponibilidad de dar algún abono o un parcial puedo pasar a su domicilio a recibirlo, quedo al pendiente de su respuesta, que tenga excelente tarde!",
+    "ms": 724,
+    "tokensPrompt": 868,
+    "largoPrompt": 2860,
+    "criticos": [],
+    "avisos": []
+   },
+   "dia2": {
+    "id": "c15",
+    "v": "dia2",
+    "angulo": "programado",
+    "cierre": "quedo pendiente de su respuesta, que tenga buena tarde!",
+    "segunda": false,
+    "texto": "Buenas tardes, señorita Ana Karen, disculpe la molestia. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09314-1774754) tiene un atraso de $1,250. Si ya pagó, me manda su comprobante por favor. El día de hoy tengo programado pasar por su zona, si tiene oportunidad de dar un abono o un parcial, con gusto paso a su domicilio a recibirlo, quedo pendiente de su respuesta, que tenga buena tarde!",
+    "ms": 886,
+    "tokensPrompt": 853,
+    "largoPrompt": 2791,
+    "criticos": [],
+    "avisos": [
+     "La última línea no pide nada concreto."
+    ]
+   },
+   "dia3": {
+    "id": "c15",
+    "v": "dia3",
+    "angulo": "recorrido",
+    "cierre": "quedo pendiente de su respuesta, que tenga una excelente tarde!!",
+    "segunda": false,
+    "texto": "Buenas tardes, señorita Ana Karen, disculpe la molestia. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09314-1774754) tiene un atraso de $1,250. Si ya pagó, me manda su comprobante por favor. Hoy voy a estar recorriendo su zona, si tiene la disponibilidad de dar algún abono o un parcial puedo pasar a su domicilio a recibirlo, quedo pendiente de su respuesta, que tenga una excelente tarde!!",
+    "ms": 993,
+    "tokensPrompt": 850,
+    "largoPrompt": 2778,
+    "criticos": [],
+    "avisos": [
+     "La última línea no pide nada concreto."
+    ]
+   }
+  }
+ ]
+}

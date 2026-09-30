@@ -17,6 +17,7 @@
 //      node herramientas/comparar-prompts.mjs <salida.json> --libre --r10 (ronda 10: detallado · ejemplos · ejemplos2)
 //      node herramientas/comparar-prompts.mjs <salida.json> --orden     (ronda 11: control · tratoPrimero · sinMonto, 4 casos, modelo de hoy)
 //      node herramientas/comparar-prompts.mjs <salida.json> --suyo      (ronda 12: su mensaje y dos variantes, 8 casos, modelo de hoy)
+//      node herramientas/comparar-prompts.mjs <salida.json> --gestor    (ronda 13: prompt-gestor.mjs, el mismo cliente tres días seguidos)
 //      con --modelo gemini-3.8-flash --pensar LOW desde la ronda 8
 // ─────────────────────────────────────────────────────────────────────
 import { writeFileSync } from 'node:fs';
@@ -24,6 +25,7 @@ import * as A from '../netlify/functions/armar-prompt.mjs';
 import { MODELO_IA, configGeneracionIA } from '../www/ia-nucleo.js';
 import { validarSalidaIA, bloqueCorreccionIA } from '../www/ia-guardrail.js';
 import { promptV3, promptEnfoque, ENFOQUES, promptLibre, ESTILOS, ESTILOS_R9, ESTILOS_R10, NO_DECIR_LIBRE, promptOrden, ORDENES, promptSuyo, SUYOS } from './prompt-v3.mjs';
+import { promptGestor } from './prompt-gestor.mjs';
 
 const PROXY = 'https://cobros2.netlify.app/.netlify/functions/gemini-proxy';
 const GESTOR = 'Angel Ubaldo';
@@ -122,15 +124,21 @@ const R10 = process.argv.includes('--r10');
 const ORDEN = process.argv.includes('--orden');
 // --suyo: ronda 12, desde el mensaje que Angel escribió en la 11.
 const SUYO = process.argv.includes('--suyo');
+// --gestor: el prompt del gestor (prompt-gestor.mjs), lo que el mismo cliente
+// recibiría tres días seguidos (cambia el ángulo y el cierre cada día).
+const GESTOR_P = process.argv.includes('--gestor');
+const FECHA_BASE = '2026-10-01';
+const masDias = (f, n) => new Date(Date.parse(f + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
 // Con tres opciones se leen tres mensajes largos por caso: basta uno por
 // situación y tipo (los dos de cada par solo cambian nombre y monto).
 const lista = ORDEN ? casos().filter((c, k) => k % 2 === 0 && c.situacion === 'visita')
-  : SUYO || NIVELES || CON_ENFOQUES || LIBRE ? casos().filter((c, k) => k % 2 === 0) : casos();
-const VERSIONES = SUYO ? SUYOS : ORDEN ? ORDENES : LIBRE ? (R10 ? ESTILOS_R10 : R9 ? ESTILOS_R9 : ESTILOS) : CON_ENFOQUES ? ENFOQUES : NIVELES ? ['corto', 'conTrato', 'conRazon'] : ['v2', 'v3'];  // no 'trato': choca con el campo del caso
+  : GESTOR_P || SUYO || NIVELES || CON_ENFOQUES || LIBRE ? casos().filter((c, k) => k % 2 === 0) : casos();
+const VERSIONES = GESTOR_P ? ['dia1', 'dia2', 'dia3'] : SUYO ? SUYOS : ORDEN ? ORDENES : LIBRE ? (R10 ? ESTILOS_R10 : R9 ? ESTILOS_R9 : ESTILOS) : CON_ENFOQUES ? ENFOQUES : NIVELES ? ['corto', 'conTrato', 'conRazon'] : ['v2', 'v3'];  // no 'trato': choca con el campo del caso
 const trabajos = [];
 for (const c of lista) for (const v of VERSIONES) trabajos.push({ c, v });
 const res = await enLotes(trabajos, 4, async ({ c, v }) => {
   const pr = v === 'v2' ? promptV2(c)
+    : GESTOR_P ? promptGestor(c, { gestor: GESTOR, fecha: masDias(FECHA_BASE, Number(v.slice(3)) - 1) })
     : SUYO ? promptSuyo(c, { gestor: GESTOR, version: v })
     : ORDEN ? promptOrden(c, { gestor: GESTOR, orden: v })
     : LIBRE ? promptLibre(c, { gestor: GESTOR, estilo: v })
@@ -141,10 +149,17 @@ const res = await enLotes(trabajos, 4, async ({ c, v }) => {
   // y que la base de Angel salga tal cual; si falla, hasta dos vueltas más.
   const revisar = texto => {
     const val = texto ? validarSalidaIA(texto, opcVal) : { criticos: [{ detalle: 'sin texto' }], avisos: [] };
-    if (LIBRE && texto) {
-      for (const f of NO_DECIR_LIBRE) if (f.rx.test(texto)) val.criticos.push({ detalle: 'No decir: ' + f.nombre });
-      const base = pr.system.match(/«([^»]+)» «(Mi nombre es [^»]+)» «(Su cuenta [^»]+)»/);
-      if (base && !base.slice(1).every(b => texto.includes(b))) val.criticos.push({ detalle: 'La entrada, la presentación o el monto no salieron tal cual' });
+    if ((LIBRE || GESTOR_P) && texto) {
+      for (const f of pr.noDecir || NO_DECIR_LIBRE) if (f.rx.test(texto)) val.criticos.push({ detalle: 'No decir: ' + f.nombre });
+      // La base de Angel tiene que salir tal cual (con --gestor la trae el prompt en `fijas`).
+      const base = pr.fijas || (pr.system.match(/«([^»]+)» «(Mi nombre es [^»]+)» «(Su cuenta [^»]+)»/) || []).slice(1);
+      if (base.length && !base.every(b => texto.includes(b))) val.criticos.push({ detalle: 'La entrada, la presentación o el monto no salieron tal cual' });
+      if (GESTOR_P) {
+        const libre = base.reduce((t, b) => t.replace(b, ''), texto);
+        if (/[¿?]/.test(libre)) val.criticos.push({ detalle: 'Pregunta para cobrar: ofreces, no preguntas' });
+        if (pr.cierre && !texto.includes(pr.cierre)) val.criticos.push({ detalle: 'El cierre no salió tal cual: «' + pr.cierre + '»' });
+        if (pr.clave && !pr.clave.test(libre)) val.criticos.push({ detalle: 'Falta lo del ángulo: ' + pr.claveTxt });
+      }
     }
     return val;
   };
@@ -153,12 +168,12 @@ const res = await enLotes(trabajos, 4, async ({ c, v }) => {
   // Como en producción (modo final): con un crítico del guardrail, una
   // segunda vuelta con el bloque de corrección. Igual para los dos prompts.
   let segunda = false;
-  for (let vuelta = 0; vuelta < (LIBRE ? 2 : 1) && g.texto && val.criticos.length; vuelta++) {
-    const correccion = LIBRE ? 'Tu mensaje anterior falló en esto; reescríbelo sin ello:\n' + val.criticos.map(x => '- ' + x.detalle).join('\n') : bloqueCorreccionIA(val);
+  for (let vuelta = 0; vuelta < (LIBRE || GESTOR_P ? 2 : 1) && g.texto && val.criticos.length; vuelta++) {
+    const correccion = LIBRE || GESTOR_P ? 'Tu mensaje anterior falló en esto; reescríbelo sin ello:\n' + val.criticos.map(x => '- ' + x.detalle).join('\n') : bloqueCorreccionIA(val);
     const g2 = await generar({ system: pr.system + '\n\n' + correccion, user: pr.user });
     if (g2.texto) { g = g2; val = revisar(g.texto); segunda = true; }
   }
-  return { id: c.id, v, segunda, texto: g.texto, ms: g.ms, tokensPrompt: g.tokens, largoPrompt: pr.system.length,
+  return { id: c.id, v, angulo: pr.angulo, cierre: pr.cierre, segunda, texto: g.texto, ms: g.ms, tokensPrompt: g.tokens, largoPrompt: pr.system.length,
     criticos: val.criticos.map(x => x.detalle), avisos: val.avisos.map(x => x.detalle) };
 });
 const pares = lista.map(c => { const o = { ...c }; for (const v of VERSIONES) o[v] = res.find(r => r.id === c.id && r.v === v); return o; });
