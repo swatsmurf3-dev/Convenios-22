@@ -2325,6 +2325,17 @@ jobs:
         run: |
           node herramientas/armar-final.mjs . --sin-historia
 
+      # Paso propio (v423): el prompt del gestor (netlify/lib/prompt-gestor.mjs),
+      # que armar-prompt usa detras de PROMPT_V3 para la ficha en visita y
+      # seguimiento. armar-final y memoria-escrita comparan contra el telefono
+      # con ese interruptor apagado; esto prueba el camino nuevo, sin red:
+      # cuando aplica, la base que se copia, la variedad de angulos, el tipo
+      # de cliente, la revision vGestor (con fallos plantados que tiene que
+      # cazar) y el modo final con Gemini simulado.
+      - name: Validar el prompt del gestor (prompt-gestor-prueba)
+        run: |
+          node herramientas/prompt-gestor-prueba.mjs
+
       # Paso propio (v418): el modo crudo de armar-prompt. La ficha, la
       # negociacion v1 y el numero libre de la hoja mandan los datos tal
       # cual y el servidor arma la entrada con www/ia-entrada.js, el mismo

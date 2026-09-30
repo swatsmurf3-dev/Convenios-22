@@ -164,7 +164,7 @@ funciones) y **magenta-chaja-f4a2b0** (el del marcador de `aviso-prueba`).
 
 | Función | Qué hace |
 |---|---|
-| `armar-prompt.mjs` | Arma el prompt (6 tipos + `escaneo`) con los núcleos de `www/` y llama a Gemini. `solo_prompt` para diagnóstico |
+| `armar-prompt.mjs` | Arma el prompt (6 tipos + `escaneo`) con los núcleos de `www/` y llama a Gemini. `solo_prompt` para diagnóstico. v423: la ficha en visita y seguimiento sale con el prompt del gestor (`netlify/lib/prompt-gestor.mjs`, interruptor `PROMPT_V3`) |
 | `gemini-proxy.js` | Reenvía a Gemini poniendo la key. No decide nada |
 | `aviso-pendientes.mjs` | Cron cada hora (`netlify.toml`): compromisos de hoy no avisados → WhatsApp |
 | `aviso-ahora.mjs` | Igual, disparado por la app al guardar |
@@ -264,7 +264,7 @@ Enganches entre piezas (se llenan al cargar cada plugin): `ArranqueNativo.sesion
 | Avisos del día | `renderHoy` + `programarResumenManana/RecordatorioNoche` · `AvisosContrato.kt` | `espejo-avisos.mjs`, `AvisosContratoTest.kt` |
 | Revisión de mensajes | cada generador del teléfono · `armar-prompt.mjs` (modo final) | `armar-final.mjs` (CI), `final-en-el-telefono.mjs` |
 | Léxico del gestor (v422) | `FRASES_AJENAS_AL_GESTOR` (ia-guardrail.js) · todos los pools, ejemplos y cierres del motor | `lexico-gestor.mjs` (CI): 1,422 prompts reales sin esas frases fuera de una prohibición, el guardrail las caza, ningún cierre ofrece salidas sin PAX |
-| Plan de mensajes (prototipo) | `herramientas/prompt-gestor.mjs` (el candidato: secciones, ángulos, few-shot) · `herramientas/prompt-v3.mjs` (las rondas anteriores) · banco de casos | `comparar-prompts.mjs` (fuera del CI: usa el modelo real) y la página «¿Cuál mandarías?»; ver `PLAN-MENSAJES.md` |
+| Plan de mensajes | **`netlify/lib/prompt-gestor.mjs`** (v423, en producción detrás de `PROMPT_V3` de armar-prompt.mjs: la ficha en visita y seguimiento; revisión `vGestor` en ia-guardrail.js) · `herramientas/prompt-gestor.mjs` (lo reexporta) · `herramientas/prompt-v3.mjs` (las rondas anteriores) · banco de casos | `comparar-prompts.mjs` (fuera del CI: usa el modelo real) y la página «¿Cuál mandarías?»; ver `PLAN-MENSAJES.md` |
 | Entrada de los mensajes | `www/ia-entrada.js` (teléfono y servidor) · copias de `calidadPago` (index.html) y `acuerdoIncumplidoIA` (compromisos.js) | `entrada-cruda.mjs` (CI), `neg-libre-servidor.mjs` |
 | Pendientes y campana | `compromisos.js` (`_itemPanel`, `_datosFicha`, avisos) · `PendientesContrato.kt`, `AvisosCompromisos.kt` · `SITIO_FUNCIONES` en `PendientesDirectos.kt` | `espejo-pendientes.mjs`, `PendientesContratoTest.kt` |
 | Ficha: fotos, pendientes, botones y menú | `_fichaPendientes`, `_fotoFicha`, `accionCliente`, `_abrirMenuCliente` · `FichaCompleta.kt`, `AccionesFicha.kt` | `espejo-ficha-acciones.mjs`, `FichaAccionesTest.kt` |

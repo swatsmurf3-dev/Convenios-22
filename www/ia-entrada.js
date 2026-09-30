@@ -331,6 +331,22 @@ export function bloqueHistorialDesdeIA(turnos) {
   return `[HISTORIAL DE LA CONVERSACIÓN — últimos ${HISTORIAL_IA_MAX_DIAS} días, más antiguo primero] Esto ya se dijo antes de este mensaje nuevo. Mantén coherencia con esto: no repitas una oferta ya hecha como si fuera nueva, no ignores lo que el cliente ya aclaró, no contradigas lo que ya se le dijo.\n${lineas}`;
 }
 
+/**
+ * Cuántos mensajes seguidos le ha mandado el gestor desde la última vez que
+ * el cliente contestó (v423: el prompt del gestor lo lee como «no contesta»
+ * desde 2). Solo con los turnos vigentes.
+ */
+export function sinRespuestaDesdeIA(turnos) {
+  let n = 0;
+  for (let i = turnos.length - 1; i >= 0; i--) {
+    const t = turnos[i];
+    if (!t) continue;
+    if (t.quien === 'cliente') break;
+    if (t.quien === 'gestor') n++;
+  }
+  return n;
+}
+
 /** [MENSAJES QUE ESTA MISMA PERSONA YA TE LEYÓ] — lo que el gestor le mandó. */
 export function bloqueMisMensajesDesdeIA(turnos) {
   const mios = turnos.filter(t => t && t.quien === 'gestor');
@@ -622,9 +638,10 @@ export function entradaCobranzaIA(p) {
   const _claveRecado = _esRecado
     ? (_refTel.length===10 ? 'tel:'+_refTel : '')
     : claveHistorialDeIA(c, clave);
-  const bloqueMisMensajes = _claveRecado
-    ? bloqueMisMensajesDesdeIA(turnosVigentesIA(turnosDesdeIA(leer(claveMemoriaIA.historial(_claveRecado))), reloj.ahora))
-    : '';
+  const _turnosPersona = _claveRecado
+    ? turnosVigentesIA(turnosDesdeIA(leer(claveMemoriaIA.historial(_claveRecado))), reloj.ahora)
+    : [];
+  const bloqueMisMensajes = _claveRecado ? bloqueMisMensajesDesdeIA(_turnosPersona) : '';
   // ── EL RECADO ROTA EN SU PROPIO CAJÓN, Y ES GLOBAL (v327) ────────
   // `window._wk` es la clave del CLIENTE. Para el recado eso está mal
   // por los dos lados: lee ángulos gastados del deudor —que no son de
@@ -717,7 +734,12 @@ export function entradaCobranzaIA(p) {
       horaLimite: horaLimiteLinea
     },
     memoria: { noRepetir: bloqueNoRepetir, variedad: bloqueVariedadF,
-               misMensajes: bloqueMisMensajes, palancasGastadas },
+               misMensajes: bloqueMisMensajes, palancasGastadas,
+               // v423: lo lee el prompt del gestor (netlify/lib/prompt-gestor.mjs)
+               // para el cliente que no contesta; armarCobranza no lo usa. Solo
+               // viaja si hay mensajes sin respuesta: sin ellos, la petición
+               // queda idéntica a la de antes.
+               ...(sinRespuestaDesdeIA(_turnosPersona) ? { sinRespuesta: sinRespuestaDesdeIA(_turnosPersona) } : {}) },
   };
   return {
     cuerpo,

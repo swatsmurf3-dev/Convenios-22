@@ -56,6 +56,10 @@
  *
  *     node herramientas/final-en-el-telefono.mjs .
  */
+// v423: compara el servidor contra el teléfono, que arma el prompt de
+// siempre; los hijos heredan esto. El prompt del gestor tiene su propia
+// prueba (prompt-gestor-prueba.mjs).
+process.env.CONVAU_PROMPT_V3 = 'apagado';
 import { spawn, execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdtempSync, rmSync, cpSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -246,6 +246,22 @@ import { memoriaDeTrabajoIA, escriturasDeGenerarIA, baseDiagnosticoIA, diagnosti
 // cambiado un problema por otro peor.
 import { PROMPTS_ESCANEO } from '../../www/ia-nucleo-escaneo.js';
 
+// ── EL PROMPT DEL GESTOR (v423) ──────────────────────────────────────
+// El mensaje de cobranza de la ficha, escrito como Angel (PLAN-MENSAJES.md,
+// 13 rondas a ciegas). Aplica solo a la ficha, al deudor, en «Visita hoy» o
+// «No sé si ya pagó», sin alternativa elegida, oferta del PAX, pago sugerido
+// ni líneas exactas (casoGestorIA); lo demás sigue con armarCobranza.
+//
+// INTERRUPTOR DE EMERGENCIA (CLAUDE.md §3): en false, todo mensaje vuelve a
+// salir por armarCobranza, que sigue aquí completo y sin tocar. Se decide en
+// el handler y no dentro de armarCobranza a propósito: las pruebas que
+// importan armarCobranza siguen probando el prompt de siempre.
+import { armarGestorIA } from '../lib/prompt-gestor.mjs';
+// El interruptor es el `true`. CONVAU_PROMPT_V3=apagado solo lo ponen las
+// pruebas que comparan el servidor contra el prompt del teléfono
+// (armar-final, memoria-escrita y final-en-el-telefono), que es el de siempre.
+const PROMPT_V3 = true && process.env.CONVAU_PROMPT_V3 !== 'apagado';
+
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -1125,9 +1141,17 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
                                        apiKey, modelo, t0, primeraMs, aparte }) {
   let aplazada = false, segundaError = '', segundaMs = 0;
 
-  const regenerar = async (bloqueCorreccion) => {
+  // `extra` (v423): la tercera vuelta del prompt del gestor. Solo si cabe en
+  // lo que queda del reloj —en los dos modos: aparte también corre contra la
+  // Lambda de 10 s— y, si no cabe, se salta sin aplazar la corrección.
+  let ultimaMs = primeraMs;
+  const regenerar = async (bloqueCorreccion, { extra = false } = {}) => {
     let reloj = RELOJ_GEMINI_MS;
-    if (!aparte) {
+    if (extra) {
+      const queda = RELOJ_GEMINI_MS - (Date.now() - t0);
+      if (queda < ultimaMs + MARGEN_SEGUNDA_MS) return null;
+      reloj = queda;
+    } else if (!aparte) {
       const queda = RELOJ_GEMINI_MS - (Date.now() - t0);
       if (queda < primeraMs + MARGEN_SEGUNDA_MS) { aplazada = true; return null; }
       reloj = queda;
@@ -1136,7 +1160,9 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
     const t1 = Date.now();
     const r = await llamarGemini(sistema, contenidos, apiKey, modelo,
                                  SEGUNDA_VUELTA_POR_RECETA[receta].tipoGeneracion, reloj);
-    segundaMs = Date.now() - t1;
+    ultimaMs = Date.now() - t1;
+    segundaMs += ultimaMs;
+    if (r.abortado && extra) return null;
     if (r.abortado && !aparte) { aplazada = true; return null; }
     const texto = leerSegundaVuelta(r.json);
     if (texto == null) {
@@ -1230,6 +1256,10 @@ function salidaDelCrudo(dc, prompts, json, final, modelo) {
 async function responderFinal(entrada, prompts, apiKey, t0, delCrudo) {
   const receta = recetaDelTelefono(entrada);
   if (receta.error) return responder(400, { error: { message: receta.error } });
+  // v423: con el prompt del gestor, la revisión sabe lo que se le pidió
+  // (vGestor en ia-guardrail.js). Viaja en las opciones, así que también en
+  // el paquete de la segunda vuelta si se pide aparte.
+  if (prompts.gestor && receta.nombre === 'ficha') receta.opciones = { ...receta.opciones, gestor: prompts.gestor };
 
   // La primera vuelta es EXACTAMENTE la llamada de siempre.
   const contenidos = prompts.contents || [{ parts: [{ text: prompts.userPrompt }] }];
@@ -1372,7 +1402,9 @@ export const handler = async (event) => {
 
   let prompts;
   try {
-    prompts = promptsDelCrudo || armador(entrada);
+    // v423: el prompt del gestor va primero cuando aplica (armarGestorIA
+    // devuelve null si no); si no, el armador de siempre.
+    prompts = promptsDelCrudo || (PROMPT_V3 && armarGestorIA(entrada)) || armador(entrada);
   } catch (e) {
     // Un fallo aquí NO debe dejar al gestor sin mensaje: el teléfono
     // conserva su propio camino y puede armarlo él mismo. Por eso se

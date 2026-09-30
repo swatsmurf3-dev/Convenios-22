@@ -312,7 +312,8 @@ const MARCADAS = [
   'disculpe lo inoportuno',
   'le escribo brevemente y con toda atención',
   'la cuenta se mantiene protegida',
-  'ando recorriendo la zona',
+  // v423: «ando recorriendo la zona» salió de la lista: Angel lo escribe él
+  // mismo (ronda 11 de PLAN-MENSAJES.md).
   'yo me acomodo a su hora',
 ];
 const MENSAJES_REALES = [
