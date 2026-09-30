@@ -48,6 +48,13 @@ object HoyNavegacion {
     @Volatile private var lanzan = 0
     @Volatile private var ultimoDesfase = ""
 
+    /**
+     * v421 · El «hoy» con el que se armó o se recibió la última vista (el
+     * `_hoyUltimoHoy` de JS). Si cambia, alCambiarDeDia pasa la copia del
+     * estado al nuevo hoy. null = todavía ninguna vista.
+     */
+    @Volatile private var ultimoHoy: HoyContrato.Fecha? = null
+
     /** Lo que se leyó del estadoJson de un contrato de JS. */
     class DeJs(val estado: HoyContrato.Estado?, val n: Long?, val sesion: String? = null)
 
@@ -58,13 +65,32 @@ object HoyNavegacion {
      */
     fun estadoParaPintar(): HoyContrato.Estado? {
         if (!NAVEGAR_DIRECTO) return null
+        val ahora = System.currentTimeMillis()
         // v419: sin WebView nadie manda el estado de JS. Se arranca en el
         // mismo con que arranca JS (hoy, la franja desde hoy, sin búsqueda)
         // y desde ahí lo mueven los toques, como siempre.
         if (ArranqueNativo.sinJs() && seguimiento.actual() == null) {
-            seguimiento.tocar(HoyContrato.estadoDeHoy(System.currentTimeMillis()), reloj(), false)
+            seguimiento.tocar(HoyContrato.estadoDeHoy(ahora), reloj(), false)
         }
+        alCambiarDeDia(ahora)
         return seguimiento.actual()
+    }
+
+    /**
+     * v421 · HOY CAMBIA DE DÍA A MEDIANOCHE. Si la fecha cambió desde la
+     * última vista y lo que se veía era «hoy», la copia del estado pasa al
+     * nuevo hoy (HoyContrato.alCambiarDeDia), como hace JS con el suyo en
+     * _hoyAlCambiarDeDia. Va aquí, antes de cualquier toque o repintado, en
+     * el mismo orden que JS (que lo aplica al entrar a cada oyente y al
+     * armar). No es un toque: no cambia `n` (SeguimientoDeEstado.ajustar).
+     */
+    private fun alCambiarDeDia(ahoraMs: Long) {
+        val hoy = HoyContrato.fechaDe(ahoraMs)
+        val antes = ultimoHoy
+        ultimoHoy = hoy
+        if (antes == null || antes == hoy) return
+        seguimiento.ajustar { HoyContrato.alCambiarDeDia(it, antes, hoy) }
+        Traza.anota("hoy.navegacion.dia", "cambió de día: " + HoyContrato.clave(antes) + " → " + HoyContrato.clave(hoy))
     }
 
     // ── Los toques de HoySheet (hilo principal) ─────────────────────
@@ -178,6 +204,8 @@ object HoyNavegacion {
         if (!NAVEGAR_DIRECTO) return true
         return try {
             val llegada = seguimiento.llegaDeJs(deJs.estado, deJs.n, deJs.sesion, reloj())
+            // v421: JS armó su vista con el hoy de ahora (ya pasó por su _hoyAlCambiarDeDia).
+            if (deJs.estado != null) ultimoHoy = HoyContrato.fechaDe(System.currentTimeMillis())
             val desfase = llegada.desfase
             if (desfase != null) {
                 ultimoDesfase = desfase
