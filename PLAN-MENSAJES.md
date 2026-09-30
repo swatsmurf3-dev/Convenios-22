@@ -95,7 +95,8 @@ Tres clientes distintos, sin menús nuevos: la app ya sabe distinguirlos.
 | Prototipo v3 y banco de casos | Hecho (dos ajustes previos: el primer v3 salía seco y repetía «aunque sea una parte»; el segundo copiaba la instrucción de la pregunta) |
 | Ronda 1 (16 casos) | **16 de 16 «Ninguno sirve».** Notas: «yo mismo paso por su pago» suena raro (pasar es su trabajo de ese día, no un favor); el cierre del v3 es «muy directo»; del v2 no gustan «yo me muevo hacia su zona» ni «será buen momento para saludarla». No tachó palabras: la página cambia |
 | Ronda 2 (16 casos) | **16 de 16 «Ninguno sirve»**, ninguna corrección escrita. Motivos: «Le falta trato» 11, «Suena raro» 11, «Frase que no usamos» 6, «Muy directo» 5, «Muy corto» 3. Tachó «requerido», «que me dé», «sin avisarle», «decida usted». Nota: el v3 «muy muy directo»; el v2 «es bueno pero está mal estructurado». Fallo de la página: tocar palabras selecciona texto en el teléfono y bloquea los botones (se quitó) |
-| Ronda 3 (por piezas) | Publicada el 30-sep. Cambio de método: comparar mensajes completos no converge (cada uno falla en varias cosas a la vez). Ahora Angel marca frases sueltas por pieza —saludo, presentarse, número de cliente, monto, razón, al que no puede, pregunta final (ruta y día de pago), al que no contesta, al que le molesta, despedida— y puede escribir o dictar la suya. Con eso se arma v3 con sus palabras y se vuelve a comparar contra v2 |
+| Ronda 3 (por piezas) | Hecha. Escogió: saludo «Hola, buenas noches, señor Francisco.» · presentarse «Mi nombre es Angel Ubaldo, trabajo con Controla Mx en la cobranza de Banco Azteca.» (nota: ya no quiere decir Controla Mx sino «gestor de cobranza de Banco Azteca»; pendiente, ver abajo) · monto «Su cuenta tiene un atraso de $518.» · razón: ninguna · al que no puede «No se preocupe si no está completo, lo que pueda hoy.» · cierre de ruta «Quedo al pendiente de su respuesta para pasar hoy.» · cierre de día de pago «Si ya pagó, me manda su comprobante por favor; si no, ¿paso hoy por su abono?» · al que no contesta «…le escribo otra vez por su crédito de Banco Azteca.» · al que le molesta «…disculpe la molestia. ¿Hoy puedo pasar por su abono?» · despedida «Quedo al pendiente.» / «Gracias, que tenga buena noche.» · número de cliente: no escogió |
+| Ronda 4 (16 casos) | Publicada el 30-sep: v3 armado con esas frases (el modelo las usa casi tal cual, ~850 caracteres de prompt) contra v2. El número de cliente va dentro de la frase del monto. Se quitó tachar palabras (seleccionaba texto) y el orden A/B usa otro hash (con el de antes, las rondas pares repetían el orden) |
 | v3 en producción, detrás del interruptor | Pendiente |
 | Modelo | Pendiente |
 | Los demás tipos de mensaje | Pendiente |
@@ -108,6 +109,8 @@ Ronda 1, lo que se midió antes de votar (16 casos, `gemini-3.5-flash-lite`):
 | Críticos del guardrail | 1 de 16 | 0 de 16 |
 
 ## Pendiente de decidir
+
+- **Dejar de decir «Controla Mx»** (Angel, ronda 3: «mejor gestor de cobranza de Banco Azteca»). Hasta decidirlo, v3 sigue nombrando a Controla Mx: las disposiciones de la CONDUSEF para despachos de cobranza piden, hasta donde se sabe, que el gestor se identifique con su nombre, el del despacho y la entidad financiera, y presentarse solo como «de Banco Azteca» puede leerse como empleado del banco. Verificar contra la fuente primaria (CLAUDE.md §11) antes de cambiarlo.
 
 - **Cómo sabe la app el tipo de cliente** en producción (qué cuenta como «no
   contesta», desde cuántos días de atraso es «no puede»): se cierra antes de

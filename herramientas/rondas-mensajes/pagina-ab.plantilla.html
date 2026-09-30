@@ -55,7 +55,7 @@ h1 { font-size: 26px; line-height: 1.15; margin: 0; font-weight: 600; letter-spa
 .chip.tipo { border-color: var(--accent); color: var(--accent); background: transparent; font-weight: 500; }
 .pista { font-size: 12.5px; color: var(--muted); margin: 0; }
 .opcion { display: flex; flex-direction: column; gap: 8px; }
-.burbuja { background: var(--bubble); border-radius: 4px 14px 14px 14px; padding: 12px 14px; position: relative; min-width: 0; overflow-wrap: anywhere; }
+.burbuja { user-select: none; -webkit-user-select: none; background: var(--bubble); border-radius: 4px 14px 14px 14px; padding: 12px 14px; position: relative; min-width: 0; overflow-wrap: anywhere; }
 .letra { font-family: var(--f-mono); font-size: 12px; font-weight: 500; color: var(--accent); display: block; margin-bottom: 4px; letter-spacing: 0.08em; }
 .w { cursor: pointer; border-radius: 3px; padding: 0 1px; -webkit-tap-highlight-color: transparent; }
 .w:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -154,12 +154,12 @@ function pintar() {
     const s = document.createElement('span'); s.className = cls; s.textContent = t; chips.appendChild(s);
   }
   const pista = document.createElement('p'); pista.className = 'pista'; pista.textContent = 'Si una palabra sobra, tócala para tacharla.';
-  el.append(ficha, chips, pista);
+  el.append(ficha, chips);
   for (const lado of ['A', 'B']) {
     const op = document.createElement('div'); op.className = 'opcion';
     const b = document.createElement('div'); b.className = 'burbuja';
     const l = document.createElement('span'); l.className = 'letra'; l.textContent = 'MENSAJE ' + lado;
-    b.appendChild(l); b.appendChild(palabras(c[lado], lado, v['sobran' + lado]));
+    b.appendChild(l); b.appendChild(document.createTextNode(c[lado]));
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn voto';
     btn.textContent = 'Mandaría el ' + lado; btn.setAttribute('aria-pressed', v.eleccion === lado ? 'true' : 'false');
     btn.addEventListener('click', () => elegir(lado));

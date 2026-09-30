@@ -2,7 +2,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const [,, entrada, ronda, etiqueta, salida] = process.argv;
 const d = JSON.parse(readFileSync(entrada, 'utf8'));
 const dinero = n => '$' + Number(n).toLocaleString('en-US');
-function moneda(s) { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 2 === 0; }
+// FNV-1a: con el hash de antes, r2 y r4 salían con el mismo orden A/B.
+function moneda(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return ((h >>> 7) & 1) === 0; }
 const casos = d.pares.map(p => {
   const v3primero = moneda(ronda + p.id);
   const [a, b] = v3primero ? ['v3', 'v2'] : ['v2', 'v3'];
