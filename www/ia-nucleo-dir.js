@@ -112,9 +112,9 @@ export const ANGULOS_DIR = [
   'Apóyate sobre todo en borrar la distancia entre los dos lados del asunto: háblale como quien ya está de su lado del problema. DEMUÉSTRALO con la forma de tratarlo, jamás con la palabra "juntos" ni frases de equipo.',
   'Apóyate sobre todo en reconocer que puede haber una razón detrás del atraso, sin asumir cuál, antes de pedir la acción.',
   'Apóyate sobre todo en ofrecer un paso pequeño y concreto hoy (una respuesta, un abono parcial) en vez de pedir la solución completa de una vez.',
-  'Apóyate sobre todo en dejarle claro que hay más de un camino para resolverlo, y que él elige cuál le acomoda.',
+  'Apóyate sobre todo en dejarle claro que hay más de un camino para resolverlo, y que él elige cuál le conviene.',
   'Apóyate sobre todo en devolverle el control sobre el abono de hoy: que sea él quien decida cuánto puede cubrir en este momento, no que tú le impongas una cifra — nunca sobre el plazo o plan, eso no se decide en el mensaje.',
-  'Apóyate sobre todo en un primer "sí" fácil (confirmar que recibió el mensaje o que el horario le acomoda) antes de pedir el compromiso de pago.',
+  'Apóyate sobre todo en un primer "sí" fácil (confirmar que recibió el mensaje o que el horario le funciona) antes de pedir el compromiso de pago.',
   'Apóyate sobre todo en reflejar con sus propias palabras lo que ya sabes de su situación, sin sumar nada nuevo, para que sienta que de verdad se le escucha.',
   'Apóyate sobre todo en que hablar contigo no le cuesta nada ni lo compromete a nada: quitarle el miedo a contestar es lo que abre la conversación.',
   'Apóyate sobre todo en presentar resolverlo hoy como un alivio y una comodidad para él, nunca como una urgencia impuesta por ti.',
@@ -133,13 +133,13 @@ export function obtenerAnguloDir(){
 // exhibiciones concretas, sin prometer condiciones — solo abrir la opción de forma atractiva.
 export const ALTERNATIVAS_DIR = {
   abono: [
-    'Ofrécele abonar hoy lo que traiga a la mano, sin exigir el total: enfócalo en que cualquier cantidad ya baja su saldo y le quita presión de encima. No condiciones a un mínimo.',
+    'Ofrécele abonar hoy lo que traiga a la mano, sin exigir el total: enfócalo en que cualquier cantidad ya baja su saldo y le alivia la presión. No condiciones a un mínimo.',
     'Plantéale que no necesita juntar todo de golpe: si hoy abona aunque sea una parte, ya empieza a avanzar y su cuenta deja de crecer. Preséntalo como el paso más fácil para arrancar.',
     'Invítalo a dar hoy un primer abono con lo que pueda, presentándolo como la forma de recuperar el control de su cuenta poco a poco, sin ahogarse con el total de una vez.',
     'Ofrécele que él mismo decida cuánto puede cubrir hoy, por pequeño que sea, y enmárcalo como que entre antes empiece, más ligero y más barato le sale por los intereses que deja de acumular.'
   ],
   plan: [
-    'Ábrele la posibilidad de dividir su atraso en un plan que se acomode a su bolsillo, presentándolo como una forma de respirar y ponerse al día sin un solo golpe fuerte. No menciones número de pagos, montos ni fechas; los detalles se acuerdan contigo o con el banco.',
+    'Ábrele la posibilidad de dividir su atraso en un plan a la medida de su bolsillo, presentándolo como una forma de respirar y ponerse al día sin un solo golpe fuerte. No menciones número de pagos, montos ni fechas; los detalles se acuerdan contigo o con el banco.',
     'Ofrécele repartir lo pendiente en partes manejables, enfocándolo en que así lo resuelve sin descuadrar su gasto de la semana. Sin exhibiciones, montos ni fechas concretas — eso se ve directo contigo.',
     'Plantéale que existe la opción de un plan a su medida para ir cubriendo el atraso con calma, presentándolo como una salida pensada para que sí le funcione. No definas cifras ni plazos, solo que tú lo gestionas con él.',
     'Invítalo a que armen juntos un plan que se ajuste a lo que él puede, enmarcándolo como que no está solo en esto y que hay una forma ordenada de salir. Los detalles se acuerdan contigo o con el banco.'
@@ -147,12 +147,12 @@ export const ALTERNATIVAS_DIR = {
   liquidacion: [
     'Ofrécele liquidar el total y dejar su cuenta cerrada de una vez, mencionando que puedes revisar si aplica algún beneficio por cierre — nunca confirmes porcentaje ni monto de descuento, solo que lo puedes consultar. Enfócalo en la tranquilidad de terminar el tema por completo.',
     'Plantéale la opción de saldar todo y quitarse el pendiente definitivamente, ofreciéndote a revisar si hay algún beneficio disponible por liquidar. Sin prometer cifras — preséntalo como la vía más limpia para cerrar el asunto.',
-    'Invítalo a cerrar su cuenta con un solo movimiento, presentándolo como quitarse un peso de encima; menciona que puedes checar si le corresponde algún beneficio por liquidar, sin asegurar montos.',
+    'Invítalo a cerrar su cuenta con un solo movimiento, presentándolo como cerrar el asunto de una vez; menciona que puedes checar si le corresponde algún beneficio por liquidar, sin asegurar montos.',
     'Ofrécele terminar de una vez con el adeudo y dejar todo saldado, enmarcándolo en la paz de no volver a pensar en ello; dile que puedes revisar posibles beneficios de cierre, sin confirmar cifras ni porcentajes.'
   ],
   reestructura: [
     'Ábrele la opción de revisar un ajuste en las condiciones de su crédito para que el pago le pese menos, presentándolo como una salida cuando lo actual se le complicó. No prometas cuáles serían las nuevas condiciones, solo que tú puedes gestionar la revisión.',
-    'Ofrécele escalar su caso para ver si se pueden acomodar mejor las condiciones a su situación actual, enfocándolo en que hay margen para buscarle una solución más llevadera. Sin prometer términos concretos — solo que tú mueves la revisión.',
+    'Ofrécele escalar su caso para ver si se pueden ajustar las condiciones a su situación actual, enfocándolo en que hay margen para buscarle una solución más llevadera. Sin prometer términos concretos — solo que tú mueves la revisión.',
     'Plantéale que, si el crédito como está se le hizo pesado, existe la posibilidad de revisar un reajuste que se adapte a lo que hoy sí puede; preséntalo como que hay opciones y tú las gestionas. No adelantes condiciones específicas.',
     'Invítalo a explorar contigo un ajuste de su crédito pensado para aliviar el pago, enmarcándolo en que vale la pena revisarlo antes de darse por vencido. Solo ofrece gestionar la revisión, sin prometer nuevas condiciones.'
   ]
@@ -176,7 +176,7 @@ export const OBJECIONES_DIR = [
   '"La próxima semana / luego le pago" → Esta es la excusa más común (postergar). Con calidez, hazle ver el beneficio de resolver hoy en vez de dejarlo crecer (más intereses si espera), y pídele un paso concreto ahora mismo, aunque sea pequeño, en vez de una promesa a futuro.',
   '"Ya no me interesa / no quiero saber nada del crédito" → No discutas; recuérdale lo que sí gana al resolver (dejar de acumular cargos, liberar su historial para futuros créditos) y que tú estás para ayudarle a cerrarlo de la forma menos pesada.',
   '"Ya pagué / no debo eso" → No lo contradigas; agradécele el dato, pídele con amabilidad que te comparta su comprobante o los detalles para revisarlo, y deja la puerta abierta a aclararlo juntos.',
-  '"No puedo pagar todo junto" → Es una oportunidad, no un rechazo: ofrécele dividir o abonar por partes según lo que le acomode, presentándolo como la salida que le quita el peso de juntar el total de golpe.'
+  '"No puedo pagar todo junto" → Es una oportunidad, no un rechazo: ofrécele dividir o abonar por partes según lo que le funcione, presentándolo como la salida que le quita el peso de juntar el total de golpe.'
 ];
 // CORREGIDO — misma clase de contradicción que ya se había arreglado en
 // obtenerBeneficiosDir(), pero aquí seguía viva: tres de los cinco
@@ -199,7 +199,7 @@ export function obtenerObjecionesDir(objetivo){
 export const BENEFICIOS_DIR = [
   'Al ponerse al corriente libera su historial crediticio y recupera la posibilidad de que Banco Azteca/Elektra le vuelva a prestar en el futuro.',
   'Entre antes resuelva, menos paga: cada semana de atraso le sigue sumando intereses moratorios, así que actuar hoy le sale más barato que esperar.',
-  'Regularizar su cuenta le quita el pendiente de encima y la tranquilidad de dejar de recibir gestiones de cobro.',
+  'Regularizar su cuenta le cierra el pendiente y ya no recibe gestiones de cobro.',
   'Mantener su crédito al día le conserva el acceso a promociones, renovaciones y montos mayores que Azteca da a sus buenos clientes.',
   'Resolver ahora evita que su situación siga escalando y se le complique más adelante; hoy todavía está a tiempo de arreglarlo por la vía fácil.'
 ];
@@ -221,7 +221,7 @@ export function obtenerBeneficiosDir(permitirConsecuencias){
 export const CIERRES_DIR = [
   'Cierra con una pregunta de una sola palabra de respuesta (¿sí o no?, ¿hoy o mañana?, ¿mañana o tarde?). Que contestar cueste un toque.',
   'Ofrece dos caminos claros entre los que elegir —redáctalos tú, sobre lo que ya le estás pidiendo—, nunca todo-o-nada, para que le sea fácil decir que sí a alguno.',
-  'Busca un primer "sí" fácil: que confirme que recibió el mensaje o que un horario le acomoda, para abrir la puerta al compromiso de pago.',
+  'Busca un primer "sí" fácil: que confirme que recibió el mensaje o que un horario le funciona, para abrir la puerta al compromiso de pago.',
   'Cierra pidiendo permiso para hacer TÚ algo por él (revisar su cuenta, consultar una opción, pasar a verlo). Es lo más fácil de conceder que existe.',
   'Deja clarísimo el siguiente paso y lo fácil que es darlo (a qué hora andas por ahí, qué necesita tener a la mano), para que no tenga que pensarlo.',
   'Da un motivo suave para actuar hoy y no después (que no se le acumule, que aproveche que estás disponible ahora para ayudarle), sin sonar a amenaza ni a urgencia impuesta.',
@@ -252,7 +252,7 @@ export const FEWSHOT_DIR = [
   // gestionarle", "yo lo muevo"), nunca resultado: el gestor no autoriza planes.
   {
     in: 'Genera el mensaje. (motivo: recordatorio de pago pendiente; tono empático; extensión: detallado 8-12 líneas; alternativa: plan de pago; cliente: Doña Rosa; gestor: Ángel)',
-    out: 'Doña Rosa, buenas tardes. Fíjese que su cuenta lleva un rato sin movimiento y quise escribirle yo directo. Soy Ángel y ando con Controla Mx en los créditos de Banco Azteca.\n\nNo vengo a pedirle que junte todo de golpe. Si lo que se le complicó fue cubrirlo de una sola vez, puedo gestionarle que lo pendiente se reparta en partes que sí le acomoden. Los detalles los vemos usted y yo, y yo lo muevo por dentro; no le prometo de antemano cómo queda, pero sí que lo intento.\n\nMantener la cuenta al día también le cuida el historial para cuando vuelva a necesitar un crédito, y eso a la larga le sirve más de lo que parece.\n\nLo único que le pido hoy es que me conteste este mensaje, aunque sea con un "ya lo vi". Con eso ya sé que está y le puedo dar seguimiento.\nControla Mx | Gestor asignado'
+    out: 'Doña Rosa, buenas tardes. Fíjese que su cuenta lleva un rato sin movimiento y quise escribirle yo directo. Soy Ángel y ando con Controla Mx en los créditos de Banco Azteca.\n\nNo vengo a pedirle que junte todo de golpe. Si lo que se le complicó fue cubrirlo de una sola vez, puedo gestionarle que lo pendiente se reparta en partes que sí pueda cubrir. Los detalles los vemos usted y yo, y yo lo muevo por dentro; no le prometo de antemano cómo queda, pero sí que lo intento.\n\nMantener la cuenta al día también le cuida el historial para cuando vuelva a necesitar un crédito, y eso a la larga le sirve más de lo que parece.\n\nLo único que le pido hoy es que me conteste este mensaje, aunque sea con un "ya lo vi". Con eso ya sé que está y le puedo dar seguimiento.\nControla Mx | Gestor asignado'
   },
   // ── NORMAL · situar el momento · cierre BINARIO DE CANAL ──
   // Consecuencia real y permitida (intereses moratorios), sin amenaza inventada.
@@ -298,7 +298,7 @@ export const LIMITES_DIR_V2 = `[LÍMITES INQUEBRANTABLES]
 - NUNCA menciones montos, cantidades, cifras o saldos salvo que se te den explícitamente en [DATOS DEL PAX]; si no se dieron, no los menciones ni los inventes.
 - No inventes datos, fechas ni hechos. Cíñete solo a la escena, el detalle y los datos proporcionados.
 - No amenaces ni insinúes consecuencias fuera de las listadas en [CONSECUENCIAS PERMITIDAS] (si se incluyen).
-- CRÍTICO — la buena intención se DEMUESTRA (ofreciendo opciones, preguntando qué le acomoda), JAMÁS se enuncia: TERMINANTEMENTE PROHIBIDO escribir "mi intención no es incomodarle/molestarle", "no busco presionarle", "resolver esto juntos", "de la forma más tranquila posible" o variantes. Si el mensaje explica que quieres ayudar en vez de simplemente ayudar, está mal redactado.`;
+- CRÍTICO — la buena intención se DEMUESTRA (ofreciendo opciones, preguntando qué le funciona), JAMÁS se enuncia: TERMINANTEMENTE PROHIBIDO escribir "mi intención no es incomodarle/molestarle", "no busco presionarle", "resolver esto juntos", "de la forma más tranquila posible" o variantes. Si el mensaje explica que quieres ayudar en vez de simplemente ayudar, está mal redactado.`;
 export const FORMULAS_PROHIBIDAS_DIR_V2 = `"Espero que se encuentre bien", "Recuerde que", "Es importante mencionar", "Me comunico para", "Le contacto para/de", "El motivo de este mensaje", "Quedo a la espera de su respuesta", "Atentamente", "Sin más por el momento", "Por medio del presente", "Mi intención no es incomodarle/molestarle", "No busco presionarle", "resolver esto juntos", "de la forma más tranquila posible"`;
 
 // ── CANALES DE PAGO (exclusivo de v2) ──
@@ -402,7 +402,7 @@ La empatía no se anuncia, se ejecuta. Elige UNA o DOS de estas movidas y escrí
 - RECONOCER SIN INVENTAR: nombra la dificultad de forma general, sin dar por hecho su caso ni afirmar nada que él no te haya dicho.
 - NORMALIZAR: hacerle ver que su situación no es rara ni un caso perdido, y que tiene arreglo.
 - BAJAR LA BARRERA: dejar el primer paso lo más chico posible, para que sienta que sí puede.
-- DARLE EL CONTROL: preguntarle a él qué le acomoda en lugar de imponerle. Una pregunta abierta al final es lo que hace que conteste.
+- DARLE EL CONTROL: preguntarle a él qué le funciona en lugar de imponerle. Una pregunta abierta al final es lo que hace que conteste.
 - PONER TU NOMBRE ENCIMA: que se note que hay una persona concreta detrás y no un sistema. Su forma más fuerte es ofrecerte a ir tú mismo hasta donde él está.
 - USAR SU NOMBRE una segunda vez a media conversación, no solo en el saludo.
 NADA DE FRASES HECHAS: si la frase con la que ejecutas la movida podría estar impresa en un volante y servirle a cualquier persona, no sirve. Tiene que sonar a que se la estás escribiendo a ELLA. Ajusta el vocabulario al registro que pide PRESIÓN Y REGISTRO.
@@ -518,7 +518,7 @@ Escribes UN SOLO mensaje de WhatsApp, listo para enviar, como lo escribirías t�
     : '[A QUIÉN LE ESCRIBES HOY] No tienes ningún dato propio de esta persona más allá de la escena. NO inventes circunstancias suyas, ni supongas por qué no ha pagado, ni le atribuyas una situación: escribe corto y apóyate solo en la escena y en el cierre.';
   const aQuien = `${tituloQuien}
 ${bloqueHoyIA()}
-LA ESCENA: ${escenaInstr}${bloqueDestinatario ? '\n'+bloqueDestinatario : ''}${detalle ? '\n\nLO QUE EL GESTOR SABE DE ÉL — es oro, es lo que hace que este mensaje no le sirva a nadie más. Parafraséalo, nunca lo cites textual, y jamás lo conviertas en reproche:\n"""'+detalle+'"""' : ''}${bloqueDatosPax ? '\n\n'+bloqueDatosPax+'\nIncorpóralos con naturalidad donde encajen (montos como moneda mexicana, ej. 1050 → $1,050); preséntalos como lo que muestra tu registro, no como cifra indiscutible.' : ''}${reglaMonto}${bloqueHistorial ? '\n\n'+bloqueHistorial : ''}`;
+LA ESCENA: ${escenaInstr}${bloqueDestinatario ? '\n'+bloqueDestinatario : ''}${detalle ? '\n\nLO QUE EL GESTOR SABE DE ÉL — es oro, es lo que hace que este mensaje no le sirva a nadie más. Parafraséalo, nunca lo cites textual, y jamás lo conviertas en reproche:\n"""'+detalle+'"""' : ''}${bloqueDatosPax ? '\n\n'+bloqueDatosPax+'\nIncorpóralos con naturalidad donde encajen (montos como moneda mexicana, ej. 1050 → $1,050); preséntalos como lo que te aparece hoy, no como cifra indiscutible.' : ''}${reglaMonto}${bloqueHistorial ? '\n\n'+bloqueHistorial : ''}`;
 
   // ── 3 · TU JUGADA ─────────────────────────────────────────────────
   const jugada = `[TU JUGADA — ya está decidida, solo redáctala bien]
@@ -543,7 +543,7 @@ ${abonoParcialDirV2(objetivo) ? '\n'+abonoParcialDirV2(objetivo)+'\n' : ''}
 [LA FORMA]
 - Conversación entre dos personas: sin viñetas, sin listas, sin negritas, sin títulos. Párrafos cortos, como se escribe de verdad en WhatsApp.
 - Cierra con la firma "Controla Mx | Gestor asignado".${firmaTelLinea?'\n- Línea nueva tras la firma, exactamente: '+firmaTelLinea:''}
-- CÓMO SUENA ESE USTED SIN PARECER OFICIO: el usted mexicano se calienta con giros de cercanía —"fíjese que", "platíqueme", "con toda confianza", "ando por acá cerca", "a ver qué se nos acomoda", "yo le echo la mano"— y con "Don"/"Doña" cuando la persona lo amerita. Son EJEMPLOS DE REGISTRO, no frases para insertar: usa a lo mucho UNO por mensaje, escrito a tu manera. Un usted sin nada de esto suena a notificación de jurídico; un usted con tres suena a personaje.`;
+- CÓMO SUENA ESE USTED SIN PARECER OFICIO: el usted mexicano se calienta con giros de cercanía —"fíjese que", "platíqueme", "con toda confianza", "ando por acá cerca", "yo le echo la mano"— y con "Don"/"Doña" cuando la persona lo amerita. Son EJEMPLOS DE REGISTRO, no frases para insertar: usa a lo mucho UNO por mensaje, escrito a tu manera. Un usted sin nada de esto suena a notificación de jurídico; un usted con tres suena a personaje.`;
 
   // ── 5 · LO QUE NO PUEDES HACER ────────────────────────────────────
   // TODOS los límites en un solo lugar. Antes estaban desperdigados en
@@ -553,7 +553,7 @@ ${abonoParcialDirV2(objetivo) ? '\n'+abonoParcialDirV2(objetivo)+'\n' : ''}
 - NADA de montos, cantidades, cifras ni saldos que no se te hayan dado arriba. Si no te los dieron, no los menciones ni los inventes.
 - No inventes datos, fechas ni hechos: solo lo que está en la escena, el detalle y los datos de arriba.
 - COMPROMETES ESFUERZO, JAMÁS RESULTADO. Puedes decir que lo revisas, lo consultas, lo gestionas o que te organizas para pasar. NO puedes prometer que se lo autorizan, que se lo aprueban, cuánto le van a descontar, en cuántos pagos se lo dejan, ni amarrar día y hora exactos como promesa cerrada — tu ruta no depende solo de ti.
-- La buena intención se DEMUESTRA (ofreciendo opciones, preguntando qué le acomoda), JAMÁS se enuncia. Prohibido escribir "mi intención no es incomodarle/molestarle", "no busco presionarle", "resolver esto juntos", "de la forma más tranquila posible" o variantes. Si el mensaje explica que quieres ayudar en vez de simplemente ayudar, está mal redactado.
+- La buena intención se DEMUESTRA (ofreciendo opciones, preguntando qué le funciona), JAMÁS se enuncia. Prohibido escribir "mi intención no es incomodarle/molestarle", "no busco presionarle", "resolver esto juntos", "de la forma más tranquila posible" o variantes. Si el mensaje explica que quieres ayudar en vez de simplemente ayudar, está mal redactado.
 - Nada de comparar con otras personas ("la mayoría ya se puso al corriente", "es el único que falta"). Está medido que rinde PEOR que no decir nada, y suena a que se habla de él con terceros.
 - Fórmulas que delatan plantilla o call center: ${FORMULAS_PROHIBIDAS_DIR_V2}.
 ${CANALES_PROHIBIDOS_DIR_V2}
