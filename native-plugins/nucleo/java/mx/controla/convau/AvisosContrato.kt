@@ -117,12 +117,12 @@ object AvisosContrato {
      * como List (índices 0, 1, 2…) o como Map (claves de push): JS los
      * lee igual (getHist), y aquí también.
      *
-     * OJO (anotado en la v417, sin corregir): un historial con HUECOS
-     * (un pago borrado de en medio: índices 0 y 2 sin el 1) aquí llega
-     * como una lista con un null, que se salta. En JS, getHist() lo copia
-     * con `[...arr]`, el hueco se vuelve undefined y `h.fecha` revienta:
-     * renderHoy se cae antes de llegar a los avisos. Ver getHist en
-     * index.html.
+     * Un historial con HUECOS (un pago borrado de en medio: índices 0 y 2
+     * sin el 1) aquí llega como una lista con un null, que se salta. Hasta
+     * la v420, en JS, getHist() lo copiaba con `[...arr]`, el hueco se
+     * volvía undefined y `h.fecha` reventaba: renderHoy se caía antes de
+     * llegar a los avisos. v421: getHist quita los huecos y renderHoy lee
+     * `h&&h.fecha`: los avisos se programan (lo prueba espejo-avisos.mjs).
      */
     fun desdeCrudo(clave: String, v: Map<String, Any?>): Cliente {
         fun txt(k: String): String? = v[k]?.toString()
@@ -205,7 +205,10 @@ object AvisosContrato {
      *                      sin cobro de hoy en el historial y sin ruta.
      *                      Es `totalPendientes`, lo que recibe el de la
      *                      noche. Un vencido cuyo día es hoy SÍ cuenta.
-     *   pendientesManana = día de pago = mañana, ni liquidado ni ruta.
+     *   pendientesManana = día de pago = el día en que SUENA el de las
+     *                      8:00 (v421): hoy si todavía no dan las 8:00, si
+     *                      no mañana. Ni liquidado ni ruta. (El nombre se
+     *                      queda: es el campo que compara el espejo.)
      *   vencidosTotal    = todos los vencidos, sea cual sea su día.
      *
      * `DIAS_MAP[c.diaPago] === dowHoy`: un día mal escrito ("Miercoles"
@@ -213,7 +216,8 @@ object AvisosContrato {
      */
     fun conteos(clientes: List<Cliente>, ahoraMs: Long, zona: TimeZone): Conteos {
         val dowHoy = calendario(ahoraMs, zona).get(Calendar.DAY_OF_WEEK) - 1
-        val dowManana = (dowHoy + 1) % 7
+        // v421: el día en que suena el de las 8:00 (`ahora.getHours()<8 ? dowHoy : dowHoy+1` en renderHoy).
+        val dowManana = if (calendario(ahoraMs, zona).get(Calendar.HOUR_OF_DAY) < HORA_MANANA) dowHoy else (dowHoy + 1) % 7
         val fechaHoy = fechaDelHistorial(ahoraMs, zona)
         var pendientesHoy = 0
         var pendientesManana = 0
@@ -237,14 +241,14 @@ object AvisosContrato {
      * de mañana. `add(DAY_OF_MONTH, 1)` conserva la hora de reloj igual
      * que `setDate(getDate() + 1)`, también el día que cambia el horario.
      *
-     * OJO (anotado en la v417, SIN CORREGIR a propósito): el texto dice
-     * «Mañana:» y cuenta los clientes cuyo día de pago es el de DESPUÉS
-     * del momento en que se calcula. Si se calcula antes de las 8:00, el
-     * aviso suena hoy a las 8:00 y «Mañana» es de verdad mañana. Si se
-     * calcula después (lo normal: la app se usa de día), suena MAÑANA a
-     * las 8:00 hablando de ese mismo día, pero lo llama «Mañana». Los
-     * números son los correctos para el día en que suena; la palabra no.
-     * Se corrige en JS y aquí a la vez, con el espejo en verde.
+     * CORREGIDO EN LA v421 (en JS y aquí a la vez, con el espejo en
+     * verde): el texto decía «Mañana:» y contaba los clientes del día de
+     * DESPUÉS del momento del cálculo. Calculado después de las 8:00 (lo
+     * normal) sonaba mañana a las 8:00 hablando de ese mismo día pero
+     * llamándolo «Mañana»; calculado antes, sonaba hoy y contaba los de
+     * mañana. Ahora el aviso describe el día en que SUENA: dice «Hoy:» y
+     * `pendientesManana` son los cobros de ese día (ver conteos()).
+     * `vencidosTotal` sigue siendo el del momento del cálculo.
      */
     fun manana(pendientesManana: Int, vencidosTotal: Int, ahoraMs: Long, zona: TimeZone): Map<String, Any?> {
         val proxima = aLas(ahoraMs, HORA_MANANA, zona)
@@ -255,8 +259,8 @@ object AvisosContrato {
                 " programado" + (if (pendientesManana == 1) "" else "s")
         )
         if (vencidosTotal > 0) partes.add("$vencidosTotal vencido" + (if (vencidosTotal == 1) "" else "s") + " en cartera")
-        val body = if (partes.isNotEmpty()) "Mañana: " + partes.joinToString(" · ") + "."
-            else "Mañana no tienes cobros programados."
+        val body = if (partes.isNotEmpty()) "Hoy: " + partes.joinToString(" · ") + "."
+            else "Hoy no tienes cobros programados."
         val m = LinkedHashMap<String, Any?>()
         m["pendientesManana"] = pendientesManana
         m["vencidosTotal"] = vencidosTotal

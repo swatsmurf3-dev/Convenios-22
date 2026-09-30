@@ -245,7 +245,7 @@ class LoginReglasTest {
         ).toSortedMap(), aplicar(ini, f))
     }
 
-    /** gestorActivo de un gestor que ya no existe: se guarda su bolsa, se borra y se limpia la memoria. */
+    /** gestorActivo de un gestor que ya no existe: se guarda su bolsa, se borra y se limpia la memoria y el avance de envío (v421). */
     @Test
     fun fijar_gestorViejo() {
         val ini: Map<String, String> = mapOf(
@@ -255,7 +255,7 @@ class LoginReglasTest {
             "iaHistorial:1" to "x",
             "sms:1" to "2",
             "contactoZ" to "3",
-            "smsProgreso_1/1/2026" to "no se toca"
+            "smsProgreso_1/1/2026" to "se borra (v421)"
         )
         val f = LoginReglas.fijarGestor("josue", gestores) { ini[it] }
         assertTrue(f.ok)
@@ -264,8 +264,53 @@ class LoginReglasTest {
             "ajustes:viejo" to "{\"nombreGestor\":\"a\\nb\\u0001\\\"\\\\/\uD83D\uDE00\",\"telGestor\":\"\"}",
             "gestorActivo" to "josue",
             "nombreGestor" to "Guillermo Garza",
-            "smsProgreso_1/1/2026" to "no se toca",
             "ultimoGestor" to "josue"
+        ).toSortedMap(), aplicar(ini, f))
+    }
+
+    /** tras «Cambiar de gestor» (sin gestorActivo) entra otro: la firma va a la bolsa del que salió (ultimoGestor), el que entra no la hereda y se limpian memoria y avance (v421). */
+    @Test
+    fun fijar_trasCambiarDeGestor() {
+        val ini: Map<String, String> = mapOf(
+            "ultimoGestor" to "angel",
+            "nombreGestor" to "Angel Ubaldo \u00B7 834 300 3381",
+            "telGestor" to "8343003381",
+            "iaHistorial:8341234567" to "[1]",
+            "iaVar:ficha" to "[\"a\"]",
+            "smsProgreso_28/9/2026" to "{\"orden\":[\"-K1\"]}",
+            "theme" to "dark"
+        )
+        val f = LoginReglas.fijarGestor("garcia", gestores) { ini[it] }
+        assertTrue(f.ok)
+        assertEquals(true, f.cambio)
+        assertEquals(mapOf(
+            "ajustes:angel" to "{\"nombreGestor\":\"Angel Ubaldo \u00B7 834 300 3381\",\"telGestor\":\"8343003381\"}",
+            "gestorActivo" to "garcia",
+            "nombreGestor" to "Garc\u00EDa",
+            "theme" to "dark",
+            "ultimoGestor" to "garcia"
+        ).toSortedMap(), aplicar(ini, f))
+    }
+
+    /** tras «Cambiar de gestor» vuelve a entrar el MISMO: se limpia lo que prometió el diálogo y su firma vuelve de su bolsa (v421). */
+    @Test
+    fun fijar_mismoTrasCambiar() {
+        val ini: Map<String, String> = mapOf(
+            "ultimoGestor" to "angel",
+            "nombreGestor" to "Mi firma",
+            "telGestor" to "834/1",
+            "iaPrevMsg:-K1:vencido" to "hola",
+            "smsProgreso_28/9/2026" to "{}"
+        )
+        val f = LoginReglas.fijarGestor("angel", gestores) { ini[it] }
+        assertTrue(f.ok)
+        assertEquals(true, f.cambio)
+        assertEquals(mapOf(
+            "ajustes:angel" to "{\"nombreGestor\":\"Mi firma\",\"telGestor\":\"834/1\"}",
+            "gestorActivo" to "angel",
+            "nombreGestor" to "Mi firma",
+            "telGestor" to "834/1",
+            "ultimoGestor" to "angel"
         ).toSortedMap(), aplicar(ini, f))
     }
 

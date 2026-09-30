@@ -186,7 +186,10 @@ function _smsPendientesHoyCalcular(){
   const fechaHoyStr=ahora.toLocaleDateString('es-MX');
   function cobradoHoy(c){
     const hist=window.getHist(c);
-    return hist.some(h=>h.fecha===fechaHoyStr);
+    // v421: `h &&`: un historial con HUECOS (un pago borrado a la mitad) hacía
+    // lanzar aquí (undefined.fecha) y el panel entero no abría. Se salta,
+    // como CentroEnvio.kt.
+    return hist.some(h=>h && h.fecha===fechaHoyStr);
   }
   const lista=window.getList();
   const clientesHoy=lista.filter(c=>{
@@ -537,11 +540,11 @@ window.smsGenerarSeleccionados = async function(){
     const c=window.DB[k]; if(!c) continue;
     btn.textContent=`⏳ Generando ${ok+fallidos+1}/${seleccionados.length}…`;
     try{
-      if(_smsFuente==='ia'){
-        _smsMensajes[k] = await _smsGenerarUnoIA(c);
-      } else {
-        _smsMensajes[k] = _smsAplicarPlantilla(plantillaTexto, c);
-      }
+      // v421: el texto se toma ANTES de escribirlo: `_smsMensajes[k] = await …`
+      // fija el objeto antes de esperar, y si el panel se reabría mientras la
+      // IA contestaba, el mensaje caía en el objeto viejo y se perdía.
+      const texto = (_smsFuente==='ia') ? await _smsGenerarUnoIA(c) : _smsAplicarPlantilla(plantillaTexto, c);
+      _smsMensajes[k] = texto;
       _smsEstado[k]='pendiente';
       ok++;
     }catch(e){
@@ -1614,9 +1617,14 @@ async function _smsGenerarTanda(seleccionados, plantilla){
     // gestor perdería el lugar de la lista. Ver EXTRA_SOLO_MENSAJE.
     window._ajAvisoRapido(`Generando ${ok + fallidos + 1} de ${seleccionados.length}…`, 'aviso');
     try{
-      _smsMensajes[k] = (_smsFuente === 'ia')
+      // v421: el texto se toma ANTES de escribirlo. `_smsMensajes[k] = await …`
+      // fija el objeto antes de esperar: si el panel se reabría mientras la IA
+      // contestaba (_smsPrepararNativo pone otro objeto), el mensaje caía en
+      // el viejo y se perdía. Así llega al almacén de ahora (CentroEnvio.kt, igual).
+      const texto = (_smsFuente === 'ia')
         ? await _smsGenerarUnoIA(c)
         : _smsAplicarPlantilla(plantilla, c);
+      _smsMensajes[k] = texto;
       _smsEstado[k] = 'pendiente';
       ok++;
       seguidos429 = 0;

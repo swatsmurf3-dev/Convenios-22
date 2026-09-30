@@ -137,7 +137,9 @@ const REAL_DATE = Date;
 // corrida normal están todas en false y la transcripción es la del .kt.
 const MUT = { estadoCartera: false, sinOrdenClaves: false, hypotJava: false, sinQuitarMini: false, fechaUtc: false, zonasSinIndices: false,
   // v418 · los filtros
-  busquedaTolerante: false, tipoPorEstado: false, catalogoFiltrado: false };
+  busquedaLanza: false, tipoPorEstado: false, catalogoFiltrado: false,
+  // v421 · lo corregido, plantado de vuelta: la búsqueda que lanza y el «Convenio» que solo ve tipo === 'convenio'
+  tipoSoloConvenio: false };
 
 // ── HoyContrato.kt (lo que se reutiliza) ────────────────────────────
 const k_verdadero = v => v != null && v !== false && v !== 0 && v !== '' && !(typeof v === 'number' && isNaN(v));
@@ -528,17 +530,21 @@ function k_conCambio(f, estado, tipo, zona, busqueda) {
     zona: typeof zona === 'string' ? zona : f.zona, busqueda: typeof busqueda === 'string' ? busqueda : f.busqueda };
 }
 class K_JsLanza extends Error { constructor(m) { super(m); this.jsLanza = true; } }
-function k_minusculasEstrictas(v, campo) {
-  if (typeof v === 'string') return v.toLowerCase();
-  if (MUT.busquedaTolerante) return (v == null ? '' : k_texto(v)).toLowerCase();
-  throw new K_JsLanza('TypeError: c.' + campo + '.toLowerCase');
+/** FichaContrato.texto: el String() de JS. Con lo que da Firebase (texto, número, booleano, lista, mapa) es String(v). */
+const k_textoJs = v => String(v);
+/** v421 · minusculasDe: `String(v ?? '').toLowerCase()`. MUT.busquedaLanza = la de la v420 (`c.x.toLowerCase()`). */
+function k_minusculasDe(v, campo) {
+  if (MUT.busquedaLanza && typeof v !== 'string') throw new K_JsLanza('TypeError: c.' + campo + '.toLowerCase');
+  return (v == null ? '' : k_textoJs(v)).toLowerCase();
 }
 /** _listaFiltradaCartera, sobre la lista ya en el orden de getList(). */
 function k_filtrar(lista, f, estado) {
   const q = f.busqueda.toLowerCase();
-  const tipoIgual = (t, c) => MUT.tipoPorEstado ? estado(c) === f.tipo : k_igualEstrictoJs(t, f.tipo);
+  // v421 · tipoCoincide: «convenio» es todo lo que no es ruta; lo demás, igualdad estricta.
+  const tipoIgual = (t, c) => MUT.tipoPorEstado ? estado(c) === f.tipo
+    : (f.tipo === 'convenio' && !MUT.tipoSoloConvenio) ? !k_igualEstrictoJs(t, 'ruta') : k_igualEstrictoJs(t, f.tipo);
   return lista.filter(c =>
-    (!q || k_minusculasEstrictas(k_campo(c.v, 'nombre'), 'nombre').includes(q) || k_minusculasEstrictas(k_campo(c.v, 'numCliente'), 'numCliente').includes(q)) &&
+    (!q || k_minusculasDe(k_campo(c.v, 'nombre'), 'nombre').includes(q) || k_minusculasDe(k_campo(c.v, 'numCliente'), 'numCliente').includes(q)) &&
     (!f.zona || k_igualEstrictoJs(k_campo(c.v, 'zona'), f.zona)) &&
     (!f.estado || estado(c) === f.estado) &&
     (!f.tipo || tipoIgual(k_campo(c.v, 'tipo'), c)));
@@ -980,6 +986,8 @@ function casoJunit() {
     ['12', conv({ nombre: 'Clave Doce', zona: 'Centro' })],
     ['-5', venc({ nombre: 'Clave Menos Cinco', zona: 'Centro' })],                                                                  // Firebase la pone primero; V8 después de 7 y 12
     ['007', conv({ nombre: 'Clave Con Ceros', zona: 'Centro' })],
+    ['-J23', conv({ tipo: '', nombre: 'Convenio Del Formulario', zona: 'Nogal' })],                                                // v421: tipo vacío = convenio
+    ['-J24', conv({ tipo: undefined, nombre: 12345, zona: 'Nogal', numCliente: 1774743 })],                                        // v421: sin tipo; nombre y numCliente como número
   ];
   const fotos = new Map([['-J01', 'data:image/jpeg;base64,/9j/4AAQSkZJRg=='], ['-J15', 'data:image/jpeg;base64,/9j/2wBDAAg=']]);
   return { ahora, hijos, fotos };
@@ -1103,11 +1111,14 @@ function datosJunit() {
   ].map(([x, por]) => conFiltros(f.hijos, f.fotos, f.ahora, x, por));
   const filtrosJ = [
     [['', '', 'Nogal', ''], 'zona Nogal en la cartera grande'], [['vencido', '', '', ''], 'vencidos en la cartera grande'],
-    [['', 'convenio', '', ''], '«Convenio»: los que tienen tipo vacío NO salen (fallo de JS)'],
+    [['', 'convenio', '', ''], '«Convenio»: también los de tipo vacío o sin tipo (v421; hasta la v420 no salían)'],
+    // v421: hasta la v420 esta búsqueda hacía lanzar a JS (un cliente sin numCliente cuyo nombre no coincide).
+    [['', '', '', 'zzz'], 'una búsqueda sin coincidencias con clientes sin numCliente: ya no lanza (v421)'],
+    [['', '', '', '123'], 'una búsqueda que encuentra un nombre guardado como número (v421)'],
   ].map(([x, por]) => conFiltros(caso.hijos, caso.fotos, caso.ahora, x, por));
-  // La búsqueda que hace lanzar a JS: un cliente sin numCliente cuyo nombre no coincide.
-  const lanza = payloadDeJs(valDeFirebaseWeb(caso.hijos), caso.ahora, caso.fotos, ['', '', '', 'zzz'], 'actualizar');
-  if (!lanza.lanzo) throw new Error('la búsqueda «zzz» ya no hace lanzar a JS');
+  // Los convenios de tipo vacío o sin tipo del caso: el «Convenio» de la v421 tiene que traerlos.
+  const convenioVacio = caso.hijos.filter(([, v]) => v && typeof v === 'object' && (v.tipo === '' || v.tipo === undefined)).map(([k]) => k);
+  if (convenioVacio.length < 2) throw new Error('el caso fijo necesita convenios de tipo vacío o sin tipo');
   // Los cambios contra el oyente REAL de 'cambioFiltro', uno tras otro.
   payloadDeJs(valDeFirebaseWeb(f.hijos), f.ahora, f.fotos, null, 'urgencia');
   const oyente = oyentesCartera.get('cambioFiltro');
@@ -1122,7 +1133,7 @@ function datosJunit() {
     if (ej.n !== n) throw new Error('JS no devolvió el n del toque');
     cambios.push([datos, { estado: ej.estado, tipo: ej.tipo, zona: ej.zona, busqueda: ej.busqueda }]);
   }
-  return { caso, crudos, deJs, crudosF, centro, vencidos, filtrosF, filtrosJ, cambios, piezas: piezasJunit() };
+  return { caso, crudos, deJs, crudosF, centro, vencidos, filtrosF, filtrosJ, convenioVacio, cambios, piezas: piezasJunit() };
 }
 
 function kotlinDeLaPrueba() {
@@ -1168,14 +1179,17 @@ import java.util.GregorianCalendar
  * la zona original (y uno que crea una zona nueva al final), colonias
  * con acento, en minúscula, vacías y con nombre de número ("10", "2" y
  * 5, que V8 pone al frente), teléfono como número, coordenada en 0, dos
- * miniaturas, y claves que Firebase y V8 ordenan distinto ("7", "12",
- * "-5", "007").
+ * miniaturas, claves que Firebase y V8 ordenan distinto ("7", "12",
+ * "-5", "007"), y (v421) un convenio de tipo vacío y otro sin tipo, con
+ * nombre y numCliente como número.
  *
  * También fija lo de CarteraDirecto (v417): que armar + las miniaturas de
  * JS sea exactamente lo que JS le dio a la pantalla, y la compuerta en
  * sus 128 combinaciones. Y (v418) los filtros y la búsqueda armados con
- * los filtros que dice tener JS, la búsqueda que hace lanzar a JS y cómo
- * mezcla los cambios el oyente de 'cambioFiltro'.
+ * los filtros que dice tener JS y cómo mezcla los cambios el oyente de
+ * 'cambioFiltro'. v421: la búsqueda ya no lanza con un cliente sin
+ * numCliente (o con un nombre que no es texto) y «Convenio» es todo lo
+ * que no es ruta, también el tipo vacío del formulario.
  *
  * LA HORA ESTÁ CONGELADA: lunes 28-sep-2026 a mediodía, hora local.
  *
@@ -1278,14 +1292,22 @@ class CarteraContratoTest {
   d.filtrosJ.forEach((x, i) => p(`${S}assertNull(EspejoArbol.primeraDiferencia(CarteraContrato.sinMiniaturas(filtroJ${i}()), CarteraContrato.armar(crudos(), ahora, ${ktFiltros(x.filtros)})))`));
   p('    }');
   p(`
+    /** Los clienteId de una Cartera armada (de sus grupos por urgencia). */
+    private fun idsDe(contrato: Map<String, Any?>): Set<Any?> =
+        (contrato["gruposUrgencia"] as List<*>).flatMap { g -> ((g as Map<*, *>)["clientes"] as List<*>).map { (it as Map<*, *>)["clienteId"] } }.toSet()
+
     @Test
-    fun laBusquedaQueHaceLanzarAJsTambienLanzaAqui() {
-        // c.numCliente.toLowerCase() sin ||'': un cliente sin numCliente cuyo nombre no coincide.
+    fun laBusquedaYaNoLanzaYConvenioEsTodoLoQueNoEsRuta() {
+        // v421 · hasta la v420, c.numCliente.toLowerCase() sin ||'' hacía lanzar a JS (y a Kotlin, por copiarlo)
+        // con un cliente sin numCliente cuyo nombre no coincide. Ahora se busca en String(x ?? '').
         try {
-            CarteraContrato.armar(crudos(), ahora, CarteraContrato.Filtros(busqueda = "zzz"))
-            fail("JS lanza y Kotlin no")
-        } catch (_: HoyContrato.JsLanza) {
+            assertTrue(idsDe(CarteraContrato.armar(crudos(), ahora, CarteraContrato.Filtros(busqueda = "zzz"))).isEmpty())
+        } catch (e: HoyContrato.JsLanza) {
+            fail("la búsqueda vuelve a lanzar: " + e.message)
         }
+        // v421 · «Convenio» es todo lo que no es ruta (CLAUDE.md §10): salen los de tipo vacío o sin tipo.
+        val convenios = idsDe(CarteraContrato.armar(crudos(), ahora, CarteraContrato.Filtros(tipo = "convenio")))
+        for (k in listOf(${d.convenioVacio.map(ktCadena).join(', ')})) assertTrue("«Convenio» deja fuera a $k", k in convenios)
         assertTrue(CarteraContrato.Filtros().vacios())
         assertFalse(CarteraContrato.Filtros(zona = "Centro").vacios())
     }
@@ -1545,15 +1567,16 @@ const miles = n => n.toLocaleString('en-US');
 }
 
 // 9 · EL CONTRATO COMPLETO, miles de carteras
-const stats = { carteras: 0, comparadas: 0, identicas: 0, dejanFuera: 0, conFiltroSinExcluir: 0, conBusqueda: 0, jsLanzo: 0, clientes: 0, zonas: 0,
+const stats = { carteras: 0, comparadas: 0, identicas: 0, dejanFuera: 0, conFiltroSinExcluir: 0, conBusqueda: 0, jsLanzo: 0, busquedaSinTexto: 0, convenioSinTipo: 0, clientes: 0, zonas: 0,
   ecos: 0, fotos: 0, deudaNull: 0, porCobrarNull: 0, textoContraTexto: 0, zonasIndice: 0, clavesReordenadas: 0, fechasLocales: 0, arreglos: 0 };
 function corrida(nCarteras, alTerminar) {
   let malos = 0, primera = '';
   for (let i = 0; i < nCarteras; i++) {
     const ahora = ahoraAlAzar();
     const { hijos, fotos } = carteraAlAzar(ahora, uno([0, 1, 2, 5, 12, 12, 40, 40, 90]));
-    // v418: en 4 de cada 10, todos con nombre y numCliente de texto, para
-    // que la búsqueda no haga lanzar a JS y se compare de verdad.
+    // v418: en 4 de cada 10, todos con nombre y numCliente de texto (hasta
+    // la v420 era para que la búsqueda no hiciera lanzar a JS; desde la
+    // v421 las otras 6 son las que prueban la búsqueda sobre lo que no es texto).
     if (azar() < 0.4) hijos.forEach(h => {
       if (h[1] == null || typeof h[1] !== 'object' || Array.isArray(h[1])) h[1] = { nombre: 'Nodo Raro', zona: 'Centro' };
       if (typeof h[1].nombre !== 'string') h[1].nombre = uno(NOMBRES);
@@ -1567,14 +1590,13 @@ function corrida(nCarteras, alTerminar) {
     const r = payloadDeJs(db, ahora, fotos, filtros, uno(['urgencia', 'zona', 'actualizar']));
     if (alTerminar) alTerminar.carteras++;
     if (r.lanzo) {
+      // v421: la búsqueda ya no hace lanzar a JS; lanzar, con o sin búsqueda, es un fallo.
       if (alTerminar) alTerminar.jsLanzo++;
-      if (!filtros || !filtros[3]) { malos++; if (!primera) primera = 'el JS de producción lanzó sin búsqueda: ' + r.lanzo; }
-      // v418: con esos filtros, Kotlin lanza igual (y no pinta).
-      let lanzoK = false;
-      try { k_armar(crudos, ahora, fObj); } catch (err) { if (!err.jsLanza) throw err; lanzoK = true; }
-      if (!lanzoK) { malos++; if (!primera) primera = `JS lanza con la búsqueda «${filtros && filtros[3]}» y el port no`; }
+      malos++; if (!primera) primera = 'el JS de producción lanzó' + (filtros && filtros[3] ? ` con la búsqueda «${filtros[3]}»` : ' sin búsqueda') + ': ' + r.lanzo;
       continue;
     }
+    if (alTerminar && fObj.busqueda && crudos.some(([, v]) => typeof v.nombre !== 'string' || typeof v.numCliente !== 'string')) alTerminar.busquedaSinTexto++;
+    if (alTerminar && fObj.tipo === 'convenio' && crudos.some(([, v]) => v.tipo !== 'convenio' && v.tipo !== 'ruta')) alTerminar.convenioSinTipo++;
     // Con el interruptor apagado (la v417): no compara si el filtro dejó a
     // alguien fuera, y lo sabe sin preguntarle a JS.
     const v417 = k_espejoRecibe(r.payload, crudos, ahora, true);
@@ -1619,13 +1641,14 @@ function corrida(nCarteras, alTerminar) {
   const { malos, primera } = corrida(1500, stats);
   comprueba(`contrato completo: ${miles(stats.carteras)} carteras al azar · ${miles(stats.comparadas)} comparadas, idénticas ${miles(stats.identicas)} · ` +
     `v418: ${miles(stats.dejanFuera)} con un filtro que dejó clientes fuera (antes sin comparar), ${miles(stats.conBusqueda)} con búsqueda · ` +
-    `${miles(stats.conFiltroSinExcluir)} con filtro que no dejó a nadie · ${stats.jsLanzo} con búsqueda que hace lanzar a JS (y al port) · ${((Date.now() - t0) / 1000).toFixed(1)} s`, malos === 0, primera);
+    `${miles(stats.conFiltroSinExcluir)} con filtro que no dejó a nadie · v421: ${stats.busquedaSinTexto} búsquedas con clientes sin nombre o numCliente de texto, ` +
+    `${stats.convenioSinTipo} «Convenio» con convenios sin tipo, JS lanzó en ${stats.jsLanzo} (tienen que ser 0) · ${((Date.now() - t0) / 1000).toFixed(1)} s`, malos === 0, primera);
   comprueba(`…y las trampas se ejercitan: ${miles(stats.clientes)} clientes, ${miles(stats.zonas)} zonas (${stats.zonasIndice} con nombre de índice), ` +
     `${stats.ecos} ecos, ${miles(stats.fotos)} miniaturas, ${stats.deudaNull} deudas null, porCobrar null en ${stats.porCobrarNull}, ` +
     `${stats.textoContraTexto} "9" >= "30", ${stats.fechasLocales} fechas locales, ${stats.clavesReordenadas} carteras que V8 reordena, ${stats.arreglos} arreglos`,
     stats.zonasIndice > 50 && stats.ecos > 50 && stats.fotos > 500 && stats.deudaNull > 100 && stats.porCobrarNull > 50 && stats.textoContraTexto > 10 &&
     stats.fechasLocales > 100 && stats.clavesReordenadas > 50 && stats.arreglos > 5 && stats.dejanFuera > 200 && stats.conBusqueda > 100 &&
-    stats.conFiltroSinExcluir > 0 && stats.jsLanzo > 50);
+    stats.conFiltroSinExcluir > 0 && stats.jsLanzo === 0 && stats.busquedaSinTexto > 50 && stats.convenioSinTipo > 20);
 }
 
 // 10 · PRUEBA NEGATIVA: con cada descompostura, las carteras al azar la ven
@@ -1644,14 +1667,16 @@ function soloTipo(n) {
 {
   const casos = [['estadoCartera', 'el estado de Cartera.kt (campos a Int, sin NaN)'], ['sinOrdenClaves', 'la cartera en el orden en que llega'],
     ['hypotJava', 'un hypot que no es el de V8'], ['sinQuitarMini', 'sin quitar las miniaturas'], ['zonasSinIndices', 'las zonas-número sin ir al frente'],
-    ['busquedaTolerante', 'una búsqueda que no lanza donde JS sí (v418)'], ['tipoPorEstado', 'el filtro de tipo mirando el estado en vez de c.tipo (v418)'],
+    ['busquedaLanza', 'la búsqueda de la v420, que lanza con un nombre o numCliente que no es texto (v421)'],
+    ['tipoPorEstado', 'el filtro de tipo mirando el estado en vez de c.tipo (v418)'],
+    ['tipoSoloConvenio', "el «Convenio» de la v420, que solo ve tipo === 'convenio' (v421)"],
     ['catalogoFiltrado', 'el catálogo de zonas armado con la lista filtrada (v418)']];
   for (const [clave, que] of casos) {
     MUT[clave] = true;
     // Las de la v418 solo se ven con un filtro puesto (la mitad de las carteras): más vueltas.
-    const vueltas = /v418/.test(que) ? 1200 : 300;
-    // El de tipo, con el filtro de tipo SOLO (combinado casi nunca deja a nadie).
-    const { malos } = clave === 'tipoPorEstado' ? soloTipo(vueltas) : corrida(vueltas, null);
+    const vueltas = /v418|v421/.test(que) ? 1200 : 300;
+    // Los de tipo, con el filtro de tipo SOLO (combinado casi nunca deja a nadie).
+    const { malos } = (clave === 'tipoPorEstado' || clave === 'tipoSoloConvenio') ? soloTipo(vueltas) : corrida(vueltas, null);
     MUT[clave] = false;
     comprueba(`prueba negativa: con ${que}, ${malos} de ${vueltas} carteras difieren`, malos > 0);
   }
@@ -2000,7 +2025,8 @@ function cambioAlAzar() {
 // 14a · cada cambio, contra el oyente REAL de 'cambioFiltro', con el `n` de vuelta
 {
   let pasos = 0, malos = 0, ej = '';
-  for (let i = 0; i < 400; i++) {
+  // v421: 500 carteras (eran 400): con la semilla que queda tras las pruebas negativas nuevas, 400 no llegaban a 1,500 pasos.
+  for (let i = 0; i < 500; i++) {
     const ahora = ahoraAlAzar();
     const { hijos, fotos } = carteraSinLanzar(ahora, uno([3, 12, 40]));
     const crudos = crudosDeAndroid(hijos);

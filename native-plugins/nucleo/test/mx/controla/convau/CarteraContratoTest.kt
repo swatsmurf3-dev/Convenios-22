@@ -36,14 +36,17 @@ import java.util.GregorianCalendar
  * la zona original (y uno que crea una zona nueva al final), colonias
  * con acento, en minúscula, vacías y con nombre de número ("10", "2" y
  * 5, que V8 pone al frente), teléfono como número, coordenada en 0, dos
- * miniaturas, y claves que Firebase y V8 ordenan distinto ("7", "12",
- * "-5", "007").
+ * miniaturas, claves que Firebase y V8 ordenan distinto ("7", "12",
+ * "-5", "007"), y (v421) un convenio de tipo vacío y otro sin tipo, con
+ * nombre y numCliente como número.
  *
  * También fija lo de CarteraDirecto (v417): que armar + las miniaturas de
  * JS sea exactamente lo que JS le dio a la pantalla, y la compuerta en
  * sus 128 combinaciones. Y (v418) los filtros y la búsqueda armados con
- * los filtros que dice tener JS, la búsqueda que hace lanzar a JS y cómo
- * mezcla los cambios el oyente de 'cambioFiltro'.
+ * los filtros que dice tener JS y cómo mezcla los cambios el oyente de
+ * 'cambioFiltro'. v421: la búsqueda ya no lanza con un cliente sin
+ * numCliente (o con un nombre que no es texto) y «Convenio» es todo lo
+ * que no es ruta, también el tipo vacío del formulario.
  *
  * LA HORA ESTÁ CONGELADA: lunes 28-sep-2026 a mediodía, hora local.
  *
@@ -58,6 +61,16 @@ class CarteraContratoTest {
 
     /** La cartera como la da FirebaseNativeBridge.clientesCrudosParaEspejo(), en un orden cualquiera. */
     private fun crudos(): List<Pair<String, Map<String, Any?>>> = listOf<Pair<String, Map<String, Any?>>>(
+        "-J24" to mapOf<String, Any?>(
+            "numeroPagos" to 30L,
+            "pagosRealizados" to 20L,
+            "cuotaSemanal" to 304L,
+            "fechaInicio" to "2026-07-16",
+            "diaPago" to "Lunes",
+            "nombre" to 12345L,
+            "zona" to "Nogal",
+            "numCliente" to 1774743L
+        ),
         "-J22" to mapOf<String, Any?>(
             "tipo" to "convenio",
             "numeroPagos" to 30L,
@@ -137,6 +150,16 @@ class CarteraContratoTest {
             "diaPago" to "Lunes",
             "nombre" to "Colonia Dos",
             "zona" to "2"
+        ),
+        "-J23" to mapOf<String, Any?>(
+            "tipo" to "",
+            "numeroPagos" to 30L,
+            "pagosRealizados" to 20L,
+            "cuotaSemanal" to 304L,
+            "fechaInicio" to "2026-07-16",
+            "diaPago" to "Lunes",
+            "nombre" to "Convenio Del Formulario",
+            "zona" to "Nogal"
         ),
         "-J17" to mapOf<String, Any?>(
             "tipo" to "convenio",
@@ -336,8 +359,8 @@ class CarteraContratoTest {
     private fun kpisDeJs(): Any? = mapOf<String, Any?>(
         "vencidos" to 9,
         "porCobrar" to null,
-        "total" to 26,
-        "activos" to 12,
+        "total" to 28,
+        "activos" to 14,
         "liquidados" to 3,
         "rutas" to 2
     )
@@ -743,7 +766,7 @@ class CarteraContratoTest {
             "zonaKey" to "Nogal",
             "zonaTitulo" to "Nogal",
             "hasVencidos" to true,
-            "total" to 2,
+            "total" to 4,
             "clientes" to listOf<Any?>(
                 mapOf<String, Any?>(
                     "clienteId" to "-J08",
@@ -758,6 +781,42 @@ class CarteraContratoTest {
                     "deudaTotal" to 3648,
                     "pagosRealizados" to 0,
                     "numeroPagos" to " 12 ",
+                    "esNoContactable" to false,
+                    "esEcoZona" to false,
+                    "sinGps" to true,
+                    "fotoMiniDataUrl" to ""
+                ),
+                mapOf<String, Any?>(
+                    "clienteId" to "-J23",
+                    "nombre" to "Convenio Del Formulario",
+                    "domicilio" to "",
+                    "telefono" to "",
+                    "numCliente" to "",
+                    "zona" to "Nogal",
+                    "tipo" to "",
+                    "diaPago" to "Lunes",
+                    "estado" to "activo",
+                    "deudaTotal" to 3040,
+                    "pagosRealizados" to 20,
+                    "numeroPagos" to 30,
+                    "esNoContactable" to false,
+                    "esEcoZona" to false,
+                    "sinGps" to true,
+                    "fotoMiniDataUrl" to ""
+                ),
+                mapOf<String, Any?>(
+                    "clienteId" to "-J24",
+                    "nombre" to 12345,
+                    "domicilio" to "",
+                    "telefono" to "",
+                    "numCliente" to 1774743,
+                    "zona" to "Nogal",
+                    "tipo" to "",
+                    "diaPago" to "Lunes",
+                    "estado" to "activo",
+                    "deudaTotal" to 3040,
+                    "pagosRealizados" to 20,
+                    "numeroPagos" to 30,
                     "esNoContactable" to false,
                     "esEcoZona" to false,
                     "sinGps" to true,
@@ -1276,9 +1335,9 @@ class CarteraContratoTest {
             "zonaKey" to "Nogal",
             "zonaTitulo" to "Nogal",
             "hasVencidos" to true,
-            "total" to 2,
-            "pct" to 50,
-            "nivel" to "bad",
+            "total" to 4,
+            "pct" to 25,
+            "nivel" to "warn",
             "mapaX" to 0.6539152426183967,
             "mapaY" to 0.7315833191735678,
             "pendientes" to 1,
@@ -1297,6 +1356,42 @@ class CarteraContratoTest {
                     "deudaTotal" to 3648,
                     "pagosRealizados" to 0,
                     "numeroPagos" to " 12 ",
+                    "esNoContactable" to false,
+                    "esEcoZona" to false,
+                    "sinGps" to true,
+                    "fotoMiniDataUrl" to ""
+                ),
+                mapOf<String, Any?>(
+                    "clienteId" to "-J23",
+                    "nombre" to "Convenio Del Formulario",
+                    "domicilio" to "",
+                    "telefono" to "",
+                    "numCliente" to "",
+                    "zona" to "Nogal",
+                    "tipo" to "",
+                    "diaPago" to "Lunes",
+                    "estado" to "activo",
+                    "deudaTotal" to 3040,
+                    "pagosRealizados" to 20,
+                    "numeroPagos" to 30,
+                    "esNoContactable" to false,
+                    "esEcoZona" to false,
+                    "sinGps" to true,
+                    "fotoMiniDataUrl" to ""
+                ),
+                mapOf<String, Any?>(
+                    "clienteId" to "-J24",
+                    "nombre" to 12345,
+                    "domicilio" to "",
+                    "telefono" to "",
+                    "numCliente" to 1774743,
+                    "zona" to "Nogal",
+                    "tipo" to "",
+                    "diaPago" to "Lunes",
+                    "estado" to "activo",
+                    "deudaTotal" to 3040,
+                    "pagosRealizados" to 20,
+                    "numeroPagos" to 30,
                     "esNoContactable" to false,
                     "esEcoZona" to false,
                     "sinGps" to true,
@@ -2598,8 +2693,8 @@ class CarteraContratoTest {
         "kpis" to mapOf<String, Any?>(
             "vencidos" to 9,
             "porCobrar" to null,
-            "total" to 26,
-            "activos" to 12,
+            "total" to 28,
+            "activos" to 14,
             "liquidados" to 3,
             "rutas" to 2
         ),
@@ -2608,7 +2703,7 @@ class CarteraContratoTest {
                 "zonaKey" to "Nogal",
                 "zonaTitulo" to "Nogal",
                 "hasVencidos" to true,
-                "total" to 2,
+                "total" to 4,
                 "clientes" to listOf<Any?>(
                     mapOf<String, Any?>(
                         "clienteId" to "-J08",
@@ -2623,6 +2718,42 @@ class CarteraContratoTest {
                         "deudaTotal" to 3648,
                         "pagosRealizados" to 0,
                         "numeroPagos" to " 12 ",
+                        "esNoContactable" to false,
+                        "esEcoZona" to false,
+                        "sinGps" to true,
+                        "fotoMiniDataUrl" to ""
+                    ),
+                    mapOf<String, Any?>(
+                        "clienteId" to "-J23",
+                        "nombre" to "Convenio Del Formulario",
+                        "domicilio" to "",
+                        "telefono" to "",
+                        "numCliente" to "",
+                        "zona" to "Nogal",
+                        "tipo" to "",
+                        "diaPago" to "Lunes",
+                        "estado" to "activo",
+                        "deudaTotal" to 3040,
+                        "pagosRealizados" to 20,
+                        "numeroPagos" to 30,
+                        "esNoContactable" to false,
+                        "esEcoZona" to false,
+                        "sinGps" to true,
+                        "fotoMiniDataUrl" to ""
+                    ),
+                    mapOf<String, Any?>(
+                        "clienteId" to "-J24",
+                        "nombre" to 12345,
+                        "domicilio" to "",
+                        "telefono" to "",
+                        "numCliente" to 1774743,
+                        "zona" to "Nogal",
+                        "tipo" to "",
+                        "diaPago" to "Lunes",
+                        "estado" to "activo",
+                        "deudaTotal" to 3040,
+                        "pagosRealizados" to 20,
+                        "numeroPagos" to 30,
                         "esNoContactable" to false,
                         "esEcoZona" to false,
                         "sinGps" to true,
@@ -2732,9 +2863,9 @@ class CarteraContratoTest {
                 "zonaKey" to "Nogal",
                 "zonaTitulo" to "Nogal",
                 "hasVencidos" to true,
-                "total" to 2,
-                "pct" to 50,
-                "nivel" to "bad",
+                "total" to 4,
+                "pct" to 25,
+                "nivel" to "warn",
                 "mapaX" to 0.6539152426183967,
                 "mapaY" to 0.7315833191735678,
                 "pendientes" to 1,
@@ -2753,6 +2884,42 @@ class CarteraContratoTest {
                         "deudaTotal" to 3648,
                         "pagosRealizados" to 0,
                         "numeroPagos" to " 12 ",
+                        "esNoContactable" to false,
+                        "esEcoZona" to false,
+                        "sinGps" to true,
+                        "fotoMiniDataUrl" to ""
+                    ),
+                    mapOf<String, Any?>(
+                        "clienteId" to "-J23",
+                        "nombre" to "Convenio Del Formulario",
+                        "domicilio" to "",
+                        "telefono" to "",
+                        "numCliente" to "",
+                        "zona" to "Nogal",
+                        "tipo" to "",
+                        "diaPago" to "Lunes",
+                        "estado" to "activo",
+                        "deudaTotal" to 3040,
+                        "pagosRealizados" to 20,
+                        "numeroPagos" to 30,
+                        "esNoContactable" to false,
+                        "esEcoZona" to false,
+                        "sinGps" to true,
+                        "fotoMiniDataUrl" to ""
+                    ),
+                    mapOf<String, Any?>(
+                        "clienteId" to "-J24",
+                        "nombre" to 12345,
+                        "domicilio" to "",
+                        "telefono" to "",
+                        "numCliente" to 1774743,
+                        "zona" to "Nogal",
+                        "tipo" to "",
+                        "diaPago" to "Lunes",
+                        "estado" to "activo",
+                        "deudaTotal" to 3040,
+                        "pagosRealizados" to 20,
+                        "numeroPagos" to 30,
                         "esNoContactable" to false,
                         "esEcoZona" to false,
                         "sinGps" to true,
@@ -2893,8 +3060,8 @@ class CarteraContratoTest {
         "kpis" to mapOf<String, Any?>(
             "vencidos" to 9,
             "porCobrar" to null,
-            "total" to 26,
-            "activos" to 12,
+            "total" to 28,
+            "activos" to 14,
             "liquidados" to 3,
             "rutas" to 2
         ),
@@ -3507,13 +3674,13 @@ class CarteraContratoTest {
         )
     )
 
-    /** actualizarCartera: «Convenio»: los que tienen tipo vacío NO salen (fallo de JS). */
+    /** actualizarCartera: «Convenio»: también los de tipo vacío o sin tipo (v421; hasta la v420 no salían). */
     private fun filtroJ2(): Map<String, Any?> = mapOf<String, Any?>(
         "kpis" to mapOf<String, Any?>(
             "vencidos" to 9,
             "porCobrar" to null,
-            "total" to 26,
-            "activos" to 12,
+            "total" to 28,
+            "activos" to 14,
             "liquidados" to 3,
             "rutas" to 2
         ),
@@ -3900,7 +4067,7 @@ class CarteraContratoTest {
                 "zonaKey" to "Nogal",
                 "zonaTitulo" to "Nogal",
                 "hasVencidos" to true,
-                "total" to 2,
+                "total" to 4,
                 "clientes" to listOf<Any?>(
                     mapOf<String, Any?>(
                         "clienteId" to "-J08",
@@ -3915,6 +4082,42 @@ class CarteraContratoTest {
                         "deudaTotal" to 3648,
                         "pagosRealizados" to 0,
                         "numeroPagos" to " 12 ",
+                        "esNoContactable" to false,
+                        "esEcoZona" to false,
+                        "sinGps" to true,
+                        "fotoMiniDataUrl" to ""
+                    ),
+                    mapOf<String, Any?>(
+                        "clienteId" to "-J23",
+                        "nombre" to "Convenio Del Formulario",
+                        "domicilio" to "",
+                        "telefono" to "",
+                        "numCliente" to "",
+                        "zona" to "Nogal",
+                        "tipo" to "",
+                        "diaPago" to "Lunes",
+                        "estado" to "activo",
+                        "deudaTotal" to 3040,
+                        "pagosRealizados" to 20,
+                        "numeroPagos" to 30,
+                        "esNoContactable" to false,
+                        "esEcoZona" to false,
+                        "sinGps" to true,
+                        "fotoMiniDataUrl" to ""
+                    ),
+                    mapOf<String, Any?>(
+                        "clienteId" to "-J24",
+                        "nombre" to 12345,
+                        "domicilio" to "",
+                        "telefono" to "",
+                        "numCliente" to 1774743,
+                        "zona" to "Nogal",
+                        "tipo" to "",
+                        "diaPago" to "Lunes",
+                        "estado" to "activo",
+                        "deudaTotal" to 3040,
+                        "pagosRealizados" to 20,
+                        "numeroPagos" to 30,
                         "esNoContactable" to false,
                         "esEcoZona" to false,
                         "sinGps" to true,
@@ -4342,9 +4545,9 @@ class CarteraContratoTest {
                 "zonaKey" to "Nogal",
                 "zonaTitulo" to "Nogal",
                 "hasVencidos" to true,
-                "total" to 2,
-                "pct" to 50,
-                "nivel" to "bad",
+                "total" to 4,
+                "pct" to 25,
+                "nivel" to "warn",
                 "mapaX" to 0.6539152426183967,
                 "mapaY" to 0.7315833191735678,
                 "pendientes" to 1,
@@ -4363,6 +4566,42 @@ class CarteraContratoTest {
                         "deudaTotal" to 3648,
                         "pagosRealizados" to 0,
                         "numeroPagos" to " 12 ",
+                        "esNoContactable" to false,
+                        "esEcoZona" to false,
+                        "sinGps" to true,
+                        "fotoMiniDataUrl" to ""
+                    ),
+                    mapOf<String, Any?>(
+                        "clienteId" to "-J23",
+                        "nombre" to "Convenio Del Formulario",
+                        "domicilio" to "",
+                        "telefono" to "",
+                        "numCliente" to "",
+                        "zona" to "Nogal",
+                        "tipo" to "",
+                        "diaPago" to "Lunes",
+                        "estado" to "activo",
+                        "deudaTotal" to 3040,
+                        "pagosRealizados" to 20,
+                        "numeroPagos" to 30,
+                        "esNoContactable" to false,
+                        "esEcoZona" to false,
+                        "sinGps" to true,
+                        "fotoMiniDataUrl" to ""
+                    ),
+                    mapOf<String, Any?>(
+                        "clienteId" to "-J24",
+                        "nombre" to 12345,
+                        "domicilio" to "",
+                        "telefono" to "",
+                        "numCliente" to 1774743,
+                        "zona" to "Nogal",
+                        "tipo" to "",
+                        "diaPago" to "Lunes",
+                        "estado" to "activo",
+                        "deudaTotal" to 3040,
+                        "pagosRealizados" to 20,
+                        "numeroPagos" to 30,
                         "esNoContactable" to false,
                         "esEcoZona" to false,
                         "sinGps" to true,
@@ -4703,6 +4942,478 @@ class CarteraContratoTest {
         )
     )
 
+    /** actualizarCartera: una búsqueda sin coincidencias con clientes sin numCliente: ya no lanza (v421). */
+    private fun filtroJ3(): Map<String, Any?> = mapOf<String, Any?>(
+        "kpis" to mapOf<String, Any?>(
+            "vencidos" to 9,
+            "porCobrar" to null,
+            "total" to 28,
+            "activos" to 14,
+            "liquidados" to 3,
+            "rutas" to 2
+        ),
+        "gruposUrgencia" to emptyList<Any?>(),
+        "gruposZona" to listOf<Any?>(
+            mapOf<String, Any?>(
+                "zonaKey" to "2",
+                "zonaTitulo" to "2",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.7109007136560128,
+                "mapaY" to 0.4540227153207849,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "5",
+                "zonaTitulo" to "5",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.3122123786010191,
+                "mapaY" to 0.49895225309649816,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "10",
+                "zonaTitulo" to "10",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.6494846658573038,
+                "mapaY" to 0.94,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "Centro",
+                "zonaTitulo" to "Centro",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.821216,
+                "mapaY" to 0.09814400000000001,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "\u00C1lamos",
+                "zonaTitulo" to "\u00C1lamos",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.8447104273253774,
+                "mapaY" to 0.6475931986249464,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "Obrera",
+                "zonaTitulo" to "Obrera",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.2831892757082643,
+                "mapaY" to 0.7412558398669473,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "Nogal",
+                "zonaTitulo" to "Nogal",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.6539152426183967,
+                "mapaY" to 0.7315833191735678,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "\u00D1and\u00FA",
+                "zonaTitulo" to "\u00D1and\u00FA",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.22941987997668162,
+                "mapaY" to 0.11895482835150194,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "\u00C9lite",
+                "zonaTitulo" to "\u00C9lite",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.4677795934396065,
+                "mapaY" to 0.6377181874049862,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "eje",
+                "zonaTitulo" to "eje",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.0819200767632339,
+                "mapaY" to 0.7955499685842279,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "Cambio de domicilio",
+                "zonaTitulo" to "Cambio de domicilio",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.8444918917034138,
+                "mapaY" to 0.8663160483894417,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "__sin_zona__",
+                "zonaTitulo" to "Sin zona",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.4633490166785136,
+                "mapaY" to 0.8461348682314184,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "centro",
+                "zonaTitulo" to "centro",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.5063900082990397,
+                "mapaY" to 0.413618331257466,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "Lomas Norte",
+                "zonaTitulo" to "Lomas Norte",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.4048608293731377,
+                "mapaY" to 0.23154974889418445,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            )
+        ),
+        "zonasDisponibles" to listOf<Any?>(
+            "2",
+            "5",
+            "10",
+            "Centro",
+            "\u00C1lamos",
+            "Obrera",
+            "Nogal",
+            "\u00D1and\u00FA",
+            "\u00C9lite",
+            "eje",
+            "Cambio de domicilio",
+            "__sin_zona__",
+            "centro",
+            "Lomas Norte"
+        )
+    )
+
+    /** actualizarCartera: una búsqueda que encuentra un nombre guardado como número (v421). */
+    private fun filtroJ4(): Map<String, Any?> = mapOf<String, Any?>(
+        "kpis" to mapOf<String, Any?>(
+            "vencidos" to 9,
+            "porCobrar" to null,
+            "total" to 28,
+            "activos" to 14,
+            "liquidados" to 3,
+            "rutas" to 2
+        ),
+        "gruposUrgencia" to listOf<Any?>(
+            mapOf<String, Any?>(
+                "zonaKey" to "Nogal",
+                "zonaTitulo" to "Nogal",
+                "hasVencidos" to false,
+                "total" to 1,
+                "clientes" to listOf<Any?>(
+                    mapOf<String, Any?>(
+                        "clienteId" to "-J24",
+                        "nombre" to 12345,
+                        "domicilio" to "",
+                        "telefono" to "",
+                        "numCliente" to 1774743,
+                        "zona" to "Nogal",
+                        "tipo" to "",
+                        "diaPago" to "Lunes",
+                        "estado" to "activo",
+                        "deudaTotal" to 3040,
+                        "pagosRealizados" to 20,
+                        "numeroPagos" to 30,
+                        "esNoContactable" to false,
+                        "esEcoZona" to false,
+                        "sinGps" to true,
+                        "fotoMiniDataUrl" to ""
+                    )
+                )
+            )
+        ),
+        "gruposZona" to listOf<Any?>(
+            mapOf<String, Any?>(
+                "zonaKey" to "2",
+                "zonaTitulo" to "2",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.7109007136560128,
+                "mapaY" to 0.4540227153207849,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "5",
+                "zonaTitulo" to "5",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.3122123786010191,
+                "mapaY" to 0.49895225309649816,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "10",
+                "zonaTitulo" to "10",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.6494846658573038,
+                "mapaY" to 0.94,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "Centro",
+                "zonaTitulo" to "Centro",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.821216,
+                "mapaY" to 0.09814400000000001,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "\u00C1lamos",
+                "zonaTitulo" to "\u00C1lamos",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.8447104273253774,
+                "mapaY" to 0.6475931986249464,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "Obrera",
+                "zonaTitulo" to "Obrera",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.2831892757082643,
+                "mapaY" to 0.7412558398669473,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "Nogal",
+                "zonaTitulo" to "Nogal",
+                "hasVencidos" to false,
+                "total" to 1,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.6539152426183967,
+                "mapaY" to 0.7315833191735678,
+                "pendientes" to 0,
+                "mapaPie" to "1 cliente",
+                "clientes" to listOf<Any?>(
+                    mapOf<String, Any?>(
+                        "clienteId" to "-J24",
+                        "nombre" to 12345,
+                        "domicilio" to "",
+                        "telefono" to "",
+                        "numCliente" to 1774743,
+                        "zona" to "Nogal",
+                        "tipo" to "",
+                        "diaPago" to "Lunes",
+                        "estado" to "activo",
+                        "deudaTotal" to 3040,
+                        "pagosRealizados" to 20,
+                        "numeroPagos" to 30,
+                        "esNoContactable" to false,
+                        "esEcoZona" to false,
+                        "sinGps" to true,
+                        "fotoMiniDataUrl" to ""
+                    )
+                )
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "\u00D1and\u00FA",
+                "zonaTitulo" to "\u00D1and\u00FA",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.22941987997668162,
+                "mapaY" to 0.11895482835150194,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "\u00C9lite",
+                "zonaTitulo" to "\u00C9lite",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.4677795934396065,
+                "mapaY" to 0.6377181874049862,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "eje",
+                "zonaTitulo" to "eje",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.0819200767632339,
+                "mapaY" to 0.7955499685842279,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "Cambio de domicilio",
+                "zonaTitulo" to "Cambio de domicilio",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.8444918917034138,
+                "mapaY" to 0.8663160483894417,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "__sin_zona__",
+                "zonaTitulo" to "Sin zona",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.4633490166785136,
+                "mapaY" to 0.8461348682314184,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "centro",
+                "zonaTitulo" to "centro",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.5063900082990397,
+                "mapaY" to 0.413618331257466,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "Lomas Norte",
+                "zonaTitulo" to "Lomas Norte",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.4048608293731377,
+                "mapaY" to 0.23154974889418445,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            )
+        ),
+        "zonasDisponibles" to listOf<Any?>(
+            "2",
+            "5",
+            "10",
+            "Centro",
+            "\u00C1lamos",
+            "Obrera",
+            "Nogal",
+            "\u00D1and\u00FA",
+            "\u00C9lite",
+            "eje",
+            "Cambio de domicilio",
+            "__sin_zona__",
+            "centro",
+            "Lomas Norte"
+        )
+    )
+
     @Test
     fun losFiltrosSeArmanConLosDeJs() {
         // v418: con los filtros que manda JS en estadoJson, Kotlin arma lo mismo aunque deje clientes fuera.
@@ -4716,16 +5427,26 @@ class CarteraContratoTest {
         assertNull(EspejoArbol.primeraDiferencia(CarteraContrato.sinMiniaturas(filtroJ0()), CarteraContrato.armar(crudos(), ahora, CarteraContrato.Filtros("", "", "Nogal", ""))))
         assertNull(EspejoArbol.primeraDiferencia(CarteraContrato.sinMiniaturas(filtroJ1()), CarteraContrato.armar(crudos(), ahora, CarteraContrato.Filtros("vencido", "", "", ""))))
         assertNull(EspejoArbol.primeraDiferencia(CarteraContrato.sinMiniaturas(filtroJ2()), CarteraContrato.armar(crudos(), ahora, CarteraContrato.Filtros("", "convenio", "", ""))))
+        assertNull(EspejoArbol.primeraDiferencia(CarteraContrato.sinMiniaturas(filtroJ3()), CarteraContrato.armar(crudos(), ahora, CarteraContrato.Filtros("", "", "", "zzz"))))
+        assertNull(EspejoArbol.primeraDiferencia(CarteraContrato.sinMiniaturas(filtroJ4()), CarteraContrato.armar(crudos(), ahora, CarteraContrato.Filtros("", "", "", "123"))))
     }
 
+    /** Los clienteId de una Cartera armada (de sus grupos por urgencia). */
+    private fun idsDe(contrato: Map<String, Any?>): Set<Any?> =
+        (contrato["gruposUrgencia"] as List<*>).flatMap { g -> ((g as Map<*, *>)["clientes"] as List<*>).map { (it as Map<*, *>)["clienteId"] } }.toSet()
+
     @Test
-    fun laBusquedaQueHaceLanzarAJsTambienLanzaAqui() {
-        // c.numCliente.toLowerCase() sin ||'': un cliente sin numCliente cuyo nombre no coincide.
+    fun laBusquedaYaNoLanzaYConvenioEsTodoLoQueNoEsRuta() {
+        // v421 · hasta la v420, c.numCliente.toLowerCase() sin ||'' hacía lanzar a JS (y a Kotlin, por copiarlo)
+        // con un cliente sin numCliente cuyo nombre no coincide. Ahora se busca en String(x ?? '').
         try {
-            CarteraContrato.armar(crudos(), ahora, CarteraContrato.Filtros(busqueda = "zzz"))
-            fail("JS lanza y Kotlin no")
-        } catch (_: HoyContrato.JsLanza) {
+            assertTrue(idsDe(CarteraContrato.armar(crudos(), ahora, CarteraContrato.Filtros(busqueda = "zzz"))).isEmpty())
+        } catch (e: HoyContrato.JsLanza) {
+            fail("la búsqueda vuelve a lanzar: " + e.message)
         }
+        // v421 · «Convenio» es todo lo que no es ruta (CLAUDE.md §10): salen los de tipo vacío o sin tipo.
+        val convenios = idsDe(CarteraContrato.armar(crudos(), ahora, CarteraContrato.Filtros(tipo = "convenio")))
+        for (k in listOf("-J23", "-J24")) assertTrue("«Convenio» deja fuera a $k", k in convenios)
         assertTrue(CarteraContrato.Filtros().vacios())
         assertFalse(CarteraContrato.Filtros(zona = "Centro").vacios())
     }

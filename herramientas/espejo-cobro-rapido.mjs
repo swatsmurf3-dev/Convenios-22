@@ -9,9 +9,8 @@
  * mismo que `window.cobroRapido(k)` de www/index.html: si no hace nada,
  * si avisa «Ya liquidó todos sus pagos.», si Firebase rechazaría el
  * update («Error al guardar»), o qué escribe y qué aviso sale cuando
- * Firebase confirma («¡$X cobrado a Nombre!», o «Error al guardar» con
- * el cobro guardado si el nombre no es texto). Kotlin no se puede
- * ejecutar aquí, así que este archivo:
+ * Firebase confirma («¡$X cobrado a Nombre!» / «¡$X cobrado!»). Kotlin no
+ * se puede ejecutar aquí, así que este archivo:
  *
  *   1. TRANSCRIBE CobroRapido.decidir (y lo que usa de Escrituras.kt).
  *   2. EJECUTA el cobroRapido REAL —recortado de index.html, no copiado—
@@ -23,6 +22,14 @@
  *      con espacio, historial como objeto o con hueco, pagos como texto),
  *      en dos zonas horarias (Monterrey y UTC).
  *   4. Pruebas negativas y el cableado de CobroNativo.kt.
+ *
+ * v421 · LOS FALLOS DE JS QUE SE CORRIGIERON (y lo que ahora lo exige):
+ *   · sin cuotaSemanal: undefined → Firebase rechazaba → «Error al guardar».
+ *     Ahora el aviso SIN_CUOTA sin escribir; la negativa `cobraSinCuota`.
+ *   · nombre que no es texto: se guardaba y decía «Error al guardar»; nombre
+ *     con espacio al principio: «cobrado a !». Ahora se recorta y se usa su
+ *     texto; la negativa `avisoComoAntes` y la corrida exige 0 «Error al
+ *     guardar» con el cobro guardado.
  *
  * El formato del monto (fmt) ya lo comprueba espejo-hoy.mjs contra la ICU;
  * aquí se usa el fmt real para lo que no es NaN (lo nuevo es `Number(n||0)`).
@@ -90,7 +97,7 @@ function recortar(inicio) {
 // ════════════════════════════════════════════════════════════════════
 // LADO KOTLIN — CobroRapido.kt (y Escrituras.cobroRapido), transcritos
 // ════════════════════════════════════════════════════════════════════
-const MUT = { sinNombreTexto: false, avisoAntesDeCuota: false };
+const MUT = { avisoComoAntes: false, avisoAntesDeCuota: false, cobraSinCuota: false, huecoComoAntes: false };
 const k_verdadero = v => v != null && v !== false && v !== 0 && v !== '' && !(typeof v === 'number' && isNaN(v));
 function k_textoJs(v) { if (v == null) return 'undefined'; if (Array.isArray(v)) return v.map(x => x == null ? '' : k_textoJs(x)).join(','); if (typeof v === 'object') return '[object Object]'; return String(v); }
 const k_primitivo = v => (v != null && typeof v === 'object') ? k_textoJs(v) : v;
@@ -99,9 +106,13 @@ function k_menorJs(a, b) { const x = k_primitivo(a), y = k_primitivo(b); if (typ
 const k_mayorOIgual = (a, b) => k_menorJs(a, b) === false;
 function k_suma(a, b) { const x = k_primitivo(a), y = k_primitivo(b); if (typeof x === 'string' || typeof y === 'string') return k_textoJs(x) + k_textoJs(y); return k_aNumero(x) + k_aNumero(y); }
 function k_historial(h) {
-  if (Array.isArray(h)) return [...h].map(x => x === undefined ? null : x);
+  // v421: getHist quita los huecos (Escrituras.historial igual). La negativa
+  // `huecoComoAntes` los deja, como antes: el cobro copiaba el hueco y
+  // Firebase lo rechazaba.
+  const sinHuecos = a => MUT.huecoComoAntes ? a : a.filter(x => x != null);
+  if (Array.isArray(h)) return sinHuecos([...h].map(x => x === undefined ? null : x));
   if (!k_verdadero(h)) return [];
-  if (typeof h === 'object') { const ks = Object.keys(h); return ks.map(k => h[k]); }   // Object.values: índices primero (V8 ya los ordena)
+  if (typeof h === 'object') { const ks = Object.keys(h); return sinHuecos(ks.map(k => h[k])); }   // Object.values: índices primero (V8 ya los ordena)
   if (typeof h === 'string') return h.split('');
   return [];
 }
@@ -114,15 +125,23 @@ function k_rechazado(v, ruta) {
 const k_fechaLocal = ms => { const d = new REAL_DATE(ms); return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear(); };
 let fmtReal = null;
 function k_fmtJs(v) { const d = k_aNumero(k_verdadero(v) ? v : 0); if (isNaN(d)) return '$NaN'; return fmtReal(d); }
+const k_recortarJs = s => s.replace(/^[\t\n\v\f\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]+|[\t\n\v\f\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]+$/g, '');
+/** CobroRapido.avisoCobrado (v421). La negativa `avisoComoAntes` planta lo de antes. */
 function k_avisoCobrado(monto, nombre) {
-  if (typeof nombre !== 'string' && !MUT.sinNombreTexto) return 'Error al guardar';
-  return '¡' + k_fmtJs(monto) + ' cobrado a ' + String(nombre).split(' ')[0] + '!';
+  if (MUT.avisoComoAntes) {
+    if (typeof nombre !== 'string') return 'Error al guardar';
+    return '¡' + k_fmtJs(monto) + ' cobrado a ' + nombre.split(' ')[0] + '!';
+  }
+  const pila = k_recortarJs(nombre == null ? '' : k_textoJs(nombre)).split(' ')[0];
+  return pila === '' ? '¡' + k_fmtJs(monto) + ' cobrado!' : '¡' + k_fmtJs(monto) + ' cobrado a ' + pila + '!';
 }
+const K_SIN_CUOTA = 'No se registró: no tiene cuota semanal guardada. Registra el cobro desde su ficha, con el monto.';
 /** CobroRapido.decidir. */
 function k_decidir(k, c, ahora) {
   if (!c) return { tipo: 'NoEsta' };
   const p = k_verdadero(c.pagosRealizados) ? c.pagosRealizados : 0;
   if (!MUT.avisoAntesDeCuota && k_mayorOIgual(p, c.numeroPagos)) return { tipo: 'Aviso', texto: 'Ya liquidó todos sus pagos.' };
+  if (!MUT.cobraSinCuota && c.cuotaSemanal == null) return { tipo: 'Aviso', texto: K_SIN_CUOTA };   // v421
   const hist = k_historial(c.historialPagos);
   hist.push({ fecha: k_fechaLocal(ahora), monto: c.cuotaSemanal ?? null, nota: '' });
   const valor = { pagosRealizados: k_suma(p, 1), historialPagos: hist };
@@ -221,12 +240,13 @@ function kt(v, s) {
 const CASOS_FIJOS = [
   ['normal', 'un convenio al corriente', { nombre: 'Ana López', numeroPagos: 30, pagosRealizados: 3, cuotaSemanal: 304, historialPagos: [{ fecha: '21/9/2026', monto: 304, nota: '' }] }],
   ['yaLiquido', 'ya pagó todo: solo el aviso', { nombre: 'Ana', numeroPagos: 12, pagosRealizados: 12, cuotaSemanal: 304 }],
-  ['rutaSinCuota', 'ruta sin cuotaSemanal: Firebase rechaza (fallo conocido de CAMBIOS-v417)', { nombre: 'ZUÑIGA LOPEZ MARIA', tipo: 'ruta' }],
+  ['rutaSinCuota', 'ruta sin cuotaSemanal: no se intenta y se dice por qué (v421; antes Firebase rechazaba y decía «Error al guardar»)', { nombre: 'ZUÑIGA LOPEZ MARIA', tipo: 'ruta' }],
   ['cuotaTexto', 'cuota como texto y pagos como texto ("3" + 1 = "31")', { nombre: 'YANEZ ESPINOZA', numeroPagos: '30', pagosRealizados: '3', cuotaSemanal: '304' }],
-  ['sinNombre', 'sin nombre de texto: se guarda y dice «Error al guardar»', { nombre: 12345, numeroPagos: 30, pagosRealizados: 3, cuotaSemanal: 304.5 }],
-  ['nombreConEspacio', 'nombre que empieza con espacio: «cobrado a !»', { nombre: ' Ana Pérez', numeroPagos: 30, pagosRealizados: 0, cuotaSemanal: 1250 }],
+  ['sinNombre', 'nombre guardado como número: se guarda y lo dice con su texto (v421; antes «Error al guardar»)', { nombre: 12345, numeroPagos: 30, pagosRealizados: 3, cuotaSemanal: 304.5 }],
+  ['nombreConEspacio', 'nombre que empieza con espacio: se recorta (v421; antes «cobrado a !»)', { nombre: ' Ana Pérez', numeroPagos: 30, pagosRealizados: 0, cuotaSemanal: 1250 }],
+  ['nombreAusente', 'sin nombre: «¡$X cobrado!» (v421)', { numeroPagos: 30, pagosRealizados: 0, cuotaSemanal: 304 }],
   ['historialObjeto', 'historial como objeto: se escribe como arreglo', { nombre: 'Ana', numeroPagos: 30, pagosRealizados: 2, cuotaSemanal: 304, historialPagos: { 0: { fecha: '7/9/2026', monto: 304 }, 2: { fecha: '21/9/2026', monto: 304 } } }],
-  ['conHueco', 'historial con hueco: Firebase rechaza', { nombre: 'Ana', numeroPagos: 30, pagosRealizados: 2, cuotaSemanal: 304, historialPagos: (() => { const a = [{ fecha: '21/9/2026', monto: 304 }]; a[2] = { fecha: '28/9/2026', monto: 304 }; return a; })() }],
+  ['conHueco', 'historial con hueco: se guarda compactado (v421; antes Firebase lo rechazaba)', { nombre: 'Ana', numeroPagos: 30, pagosRealizados: 2, cuotaSemanal: 304, historialPagos: (() => { const a = [{ fecha: '21/9/2026', monto: 304 }]; a[2] = { fecha: '28/9/2026', monto: 304 }; return a; })() }],
 ];
 /** El cliente como lo da el SDK de Android: sin undefined, un arreglo con hueco lleva null. */
 const crudoAndroid = c => JSON.parse(JSON.stringify(c));
@@ -316,7 +336,7 @@ const comprueba = (que, ok, detalle) => (ok ? hechos : fallos).push(que + (!ok &
 
 async function corrida(n) {
   let malos = 0, ej = '';
-  const cuenta = { NoEsta: 0, Aviso: 0, Rechazada: 0, Escribir: 0, errorConGuardado: 0, servidorRechaza: 0 };
+  const cuenta = { NoEsta: 0, Aviso: 0, Rechazada: 0, Escribir: 0, errorConGuardado: 0, servidorRechaza: 0, sinCuota: 0, nombreRaro: 0 };
   for (let i = 0; i < n; i++) {
     const ahora = AHORA + Math.floor(azar() * 400) * 3600000;
     const c = azar() < 0.03 ? null : clienteAlAzar();
@@ -326,6 +346,8 @@ async function corrida(n) {
     const paso = k_decidir('-K1', c ? crudoAndroid(c) : null, ahora);
     cuenta[paso.tipo]++;
     if (paso.tipo === 'Escribir' && paso.siConfirma === 'Error al guardar') cuenta.errorConGuardado++;
+    if (paso.tipo === 'Aviso' && paso.texto === K_SIN_CUOTA) cuenta.sinCuota++;
+    if (paso.tipo === 'Escribir' && c && (typeof c.nombre !== 'string' || /^\s/.test(c.nombre))) cuenta.nombreRaro++;
     if (paso.tipo === 'Escribir' && red !== 'ok') cuenta.servidorRechaza++;
     const visto = vistoKotlin(paso, red);
     if (JSON.stringify(visto) !== JSON.stringify(js)) { malos++; if (!ej) ej = JSON.stringify(c) + ' · port ' + JSON.stringify(visto) + ' · JS ' + JSON.stringify(js); }
@@ -335,11 +357,13 @@ async function corrida(n) {
 {
   const { malos, ej, cuenta } = await corrida(6000);
   comprueba(`6,000 cobros al azar: lo que escribe y lo que dice (syncBadge / _aviso) igual que window.cobroRapido · ` +
-    `${cuenta.Escribir} escriben (${cuenta.errorConGuardado} guardan y dicen «Error al guardar» por el nombre, ${cuenta.servidorRechaza} con el servidor rechazando), ` +
-    `${cuenta.Aviso} «Ya liquidó», ${cuenta.Rechazada} que Firebase rechaza, ${cuenta.NoEsta} que no están`,
-    malos === 0 && cuenta.Escribir > 1000 && cuenta.Aviso > 300 && cuenta.Rechazada > 300 && cuenta.errorConGuardado > 100 && cuenta.NoEsta > 50, ej);
+    `${cuenta.Escribir} escriben (${cuenta.nombreRaro} con un nombre que no es texto, vacío o con espacio al principio; ${cuenta.errorConGuardado} dicen «Error al guardar» con el cobro guardado; ${cuenta.servidorRechaza} con el servidor rechazando), ` +
+    `${cuenta.Aviso} avisos (${cuenta.sinCuota} «no tiene cuota semanal»), ${cuenta.Rechazada} que Firebase rechaza, ${cuenta.NoEsta} que no están`,
+    malos === 0 && cuenta.Escribir > 1000 && cuenta.Aviso > 300 && cuenta.sinCuota > 200 && cuenta.Rechazada === 0 /* v421: el hueco ya no se rechaza */ && cuenta.nombreRaro > 100 && cuenta.errorConGuardado === 0 && cuenta.NoEsta > 50, ej);
 }
-for (const [clave, que] of [['sinNombreTexto', 'un nombre que no es texto que no lanza'], ['avisoAntesDeCuota', 'sin revisar si ya liquidó']]) {
+for (const [clave, que] of [['avisoComoAntes', 'el aviso de antes de la v421 (nombre que no es texto → «Error al guardar», sin recortar)'], ['avisoAntesDeCuota', 'sin revisar si ya liquidó'],
+  ['cobraSinCuota', 'cobrando sin cuota semanal (lo de antes de la v421)'],
+  ['huecoComoAntes', 'el hueco del historial copiado al cobro (lo de antes de la v421: Firebase lo rechazaba)']]) {
   MUT[clave] = true;
   const { malos } = await corrida(1500);
   MUT[clave] = false;
@@ -364,6 +388,6 @@ for (const [clave, que] of [['sinNombreTexto', 'un nombre que no es texto que no
     /HS\.addListener\('cobroNativo', d=>\{[\s\S]{0,200}_escAplicarLocal\('update', d\.ruta, JSON\.parse\(d\.valorJson\), null\)/.test(html) &&
     /HS\.addListener\('cobroNativoFin', d=>\{[\s\S]{0,300}if\(deshacer && d\.ok === false\) deshacer\(\);/.test(html));
   comprueba('los textos de Kotlin son los de JS, letra por letra',
-    ['Ya liquidó todos sus pagos.', 'Registrando…', 'Error al guardar'].every(t => leerKt('nucleo/java/mx/controla/convau/CobroRapido.kt').includes('"' + t + '"') && html.includes("'" + t + "'")));
+    ['Ya liquidó todos sus pagos.', K_SIN_CUOTA, 'Registrando…', 'Error al guardar'].every(t => leerKt('nucleo/java/mx/controla/convau/CobroRapido.kt').includes('"' + t + '"') && html.includes("'" + t + "'")));
 }
 process.stdout.write(JSON.stringify({ hechos, fallos }));

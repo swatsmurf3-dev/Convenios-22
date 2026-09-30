@@ -52,9 +52,9 @@ import kotlin.math.truncate
  * operadores de Kotlin. Portado línea por línea, no «mejorado»: si hay
  * algo que corregir, se corrige en los dos lados a la vez.
  *
- * Un ejemplo de lo que NO se corrige aquí: registrarPago con una nota
- * Y un monto distinto de la cuota deja la nota terminada en " · " sin
- * el «Abono parcial»/«Pago extra». Es lo que JS escribe hoy.
+ * Por ejemplo, registrarPago con una nota Y un monto distinto de la
+ * cuota dejaba la nota terminada en " · " sin el «Abono parcial»/«Pago
+ * extra» (CAMBIOS-v417): se corrigió en la v421 en JS y aquí a la vez.
  *
  * ─────────────────────────────────────────────────────────────────
  * null ES undefined (y cuándo no)
@@ -279,11 +279,10 @@ object Escrituras {
         val nota: Any? = notaParam ?: o(notaCampo, "")
         val hist = historial(c["historialPagos"])
         val esDiferente = !estrictoIgual(monto, cuota)
-        val cola = when {
-            esDiferente && HoyContrato.verdadero(nota) -> " · "
-            esDiferente -> if (menor(monto, cuota)) "Abono parcial" else "Pago extra"
-            else -> ""
-        }
+        // v421: `nota + (esDiferente ? (nota ? ' · ' : '') + etiqueta : '')`.
+        // Antes, con nota, quedaba «nota · » sin la etiqueta.
+        val cola = if (!esDiferente) "" else
+            (if (HoyContrato.verdadero(nota)) " · " else "") + (if (menor(monto, cuota)) "Abono parcial" else "Pago extra")
         hist.add(pago(fechaLocal(ahoraMs, zona), monto, suma(nota, cola)))
         return escribirCliente(k, linkedMapOf("pagosRealizados" to suma(p, 1L), "historialPagos" to hist))
     }
@@ -323,7 +322,11 @@ object Escrituras {
         return null
     }
 
-    /** `getHist(c)`: `Array.isArray(h) ? [...h] : Object.values(h || {})`. */
+    /**
+     * `getHist(c)`: `(Array.isArray(h) ? [...h] : Object.values(h || {})).filter(x => x != null)`.
+     * v421: sin los huecos (null), como JS; un cobro escribe el historial
+     * ya compactado.
+     */
     fun historial(h: Any?): MutableList<Any?> {
         val out = ArrayList<Any?>()
         when {
@@ -333,6 +336,7 @@ object Escrituras {
             h is String -> for (ch in h) out.add(ch.toString())
             else -> {}   // Object.values(5) y Object.values(true) son []
         }
+        out.removeAll { it == null }
         return out
     }
 

@@ -52,17 +52,26 @@ export function hoyStr() {
 
 export function fechaLegible(fecha, hora) {
   if (!fecha) return '';
-  const [a, m, d] = fecha.split('-').map(Number);
+  // v421: una fecha que no es texto (un número, un objeto) se lee como su
+  // texto. Antes `fecha.split` lanzaba: la campana se quedaba con lo de
+  // antes y los pendientes del cliente no abrían.
+  const f = String(fecha);
+  const [a, m, d] = f.split('-').map(Number);
   const dt = new Date(a, m - 1, d);
   const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   const hoy = hoyStr();
   let cuando;
-  if (fecha === hoy) cuando = 'Hoy';
+  if (f === hoy) cuando = 'Hoy';
   else {
     const manana = new Date(); manana.setDate(manana.getDate() + 1);
     const mStr = `${manana.getFullYear()}-${String(manana.getMonth() + 1).padStart(2, '0')}-${String(manana.getDate()).padStart(2, '0')}`;
-    cuando = (fecha === mStr) ? 'Mañana' : `${DIAS[dt.getDay()]} ${d} ${MESES[m - 1]}`;
+    // v421: una fecha que no se deja leer (sin año, mes y día que den un
+    // día) se enseña como está guardada; antes salía «undefined undefined
+    // undefined».
+    if (f === mStr) cuando = 'Mañana';
+    else if (isNaN(dt.getTime())) cuando = f;
+    else cuando = `${DIAS[dt.getDay()]} ${d} ${MESES[m - 1]}`;
   }
   return hora ? `${cuando} · ${hora}` : cuando;
 }
@@ -1010,10 +1019,12 @@ function _cuandoAvisar(cmp) {
 function _textoAviso(cmp) {
   const c = (window.DB || {})[cmp.clienteKey] || {};
   const nombre = c.nombre || 'Cliente';
-  // OJO (v418, sin corregir): un monto que no es número (p. ej. "1,050")
-  // deja «Se comprometió a pagar hoy · . Verifica si entró.».
+  // v421: un monto que no es número (p. ej. "1,050") ya no deja
+  // «Se comprometió a pagar hoy · . Verifica si entró.»: sin cifra que
+  // enseñar, el aviso va sin el « · ».
   if (cmp.tipo === 'pago') {
-    const m = cmp.monto ? ' · ' + money(cmp.monto) : '';
+    const mt = cmp.monto ? money(cmp.monto) : '';
+    const m = mt ? ' · ' + mt : '';
     return { title: nombre, body: `Se comprometió a pagar hoy${m}. Verifica si entró.` };
   }
   return { title: nombre, body: cmp.nota || 'Tienes una nota para hoy.' };
@@ -1204,11 +1215,10 @@ async function _tocarTimbre(fecha) {
 // si el pendiente se cerró desde otro lado. Aquí también se refresca la
 // campana: es el único punto por el que pasan TODOS los cambios del
 // nodo, vengan de este teléfono o de otro.
-// OJO (v418, sin corregir): si _refrescarFicha() lanza —un pendiente del
-// cliente abierto con una fecha que no es texto hace que fechaLegible
-// llame .split sobre un número—, reprogramarAvisos() ya no corre en ese
-// cambio. Y window._cmpCliente no se limpia al cerrar la pantalla de
-// pendientes: se sigue mandando la de ese cliente en cada cambio.
+// v421: una fecha que no es texto ya no hace lanzar a fechaLegible, que
+// era lo que tumbaba _refrescarFicha() y se saltaba reprogramarAvisos().
+// OJO (v418, sin corregir): window._cmpCliente no se limpia al cerrar la
+// pantalla de pendientes: se sigue mandando la de ese cliente en cada cambio.
 window.__compromisosCambiaron = function () {
   _cmpRecibidos = true;   // ← pendientes nativos (v418)
   refrescarCampana();

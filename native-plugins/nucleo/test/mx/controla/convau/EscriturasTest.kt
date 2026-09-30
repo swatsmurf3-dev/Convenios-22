@@ -135,12 +135,12 @@ class EscriturasTest {
         utc = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "7/9/2026", "monto" to 304L), m("fecha" to "21/9/2026", "monto" to 304L), m("fecha" to "1/9/2026", "monto" to 1L), m("fecha" to "28/9/2026", "monto" to 304L, "nota" to "")))),
     )
 
-    /** cobroRapido historial con hueco (Firebase lo rechaza) */
-    @Test fun caso09_cobroRapidoHistorialConHuecoFirebaseLoRechaza() = revisar(
-        "cobroRapido historial con hueco (Firebase lo rechaza)",
+    /** cobroRapido historial con hueco (v421: se escribe compactado) */
+    @Test fun caso09_cobroRapidoHistorialConHuecoV421SeEscribeCompactado() = revisar(
+        "cobroRapido historial con hueco (v421: se escribe compactado)",
         m("op" to "cobroRapido", "antes" to m("pagosRealizados" to 20L, "numeroPagos" to 30L, "cuotaSemanal" to 304L, "historialPagos" to l(m("fecha" to "7/9/2026", "monto" to 304L, "nota" to ""), null, m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""))), "params" to m("k" to "-NcobroFijo01"), "ahoraMs" to 1790618400000L),
-        mty = null,
-        utc = null,
+        mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "7/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "28/9/2026", "monto" to 304L, "nota" to "")))),
+        utc = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "7/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "28/9/2026", "monto" to 304L, "nota" to "")))),
     )
 
     /** cobroRapido pagos guardados como texto */
@@ -211,16 +211,16 @@ class EscriturasTest {
     @Test fun caso18_registrarPagoDistintoConNota() = revisar(
         "registrarPago distinto con nota",
         m("op" to "registrarPago", "antes" to m("pagosRealizados" to 20L, "numeroPagos" to 30L, "cuotaSemanal" to 304L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"))), "params" to m("k" to "-NcobroFijo01", "montoParam" to 200L, "notaParam" to "pag\u00F3 la esposa"), "ahoraMs" to 1790618400000L),
-        mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 200L, "nota" to "pag\u00F3 la esposa \u00B7 ")))),
-        utc = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 200L, "nota" to "pag\u00F3 la esposa \u00B7 ")))),
+        mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 200L, "nota" to "pag\u00F3 la esposa \u00B7 Abono parcial")))),
+        utc = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 200L, "nota" to "pag\u00F3 la esposa \u00B7 Abono parcial")))),
     )
 
     /** registrarPago monto del modal */
     @Test fun caso19_registrarPagoMontoDelModal() = revisar(
         "registrarPago monto del modal",
         m("op" to "registrarPago", "antes" to m("pagosRealizados" to 20L, "numeroPagos" to 30L, "cuotaSemanal" to 304L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"))), "params" to m("k" to "-NcobroFijo01", "montoCampo" to " 350.50", "notaCampo" to "del modal"), "ahoraMs" to 1790618400000L),
-        mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 350.5, "nota" to "del modal \u00B7 ")))),
-        utc = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 350.5, "nota" to "del modal \u00B7 ")))),
+        mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 350.5, "nota" to "del modal \u00B7 Pago extra")))),
+        utc = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 350.5, "nota" to "del modal \u00B7 Pago extra")))),
     )
 
     /** registrarPago modal vacío cae a la cuota */
@@ -371,17 +371,8 @@ class EscriturasTest {
         espera = "Escribir",
     )
 
-    /** decidir(): cobroRapido de ruta sin cuota (Firebase lo rechaza) → Rechazada */
-    @Test fun decidir05_cobroRapidoDeRutaSinCuotaFirebaseLoRechaza() = decide(
-        "cobroRapido de ruta sin cuota (Firebase lo rechaza)",
-        m("op" to "cobroRapido", "antes" to m("pagosRealizados" to 20L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"))), "params" to m("k" to "-NcobroFijo01"), "ahoraMs" to 1790618400000L),
-        mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "nota" to "")))),
-        utc = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "nota" to "")))),
-        espera = "Rechazada",
-    )
-
     /** decidir(): cobroRapido historial como objeto → Escribir */
-    @Test fun decidir06_cobroRapidoHistorialComoObjeto() = decide(
+    @Test fun decidir05_cobroRapidoHistorialComoObjeto() = decide(
         "cobroRapido historial como objeto",
         m("op" to "cobroRapido", "antes" to m("pagosRealizados" to 20L, "numeroPagos" to 30L, "cuotaSemanal" to 304L, "historialPagos" to m("0" to m("fecha" to "7/9/2026", "monto" to 304L), "2" to m("fecha" to "21/9/2026", "monto" to 304L), "-Nx" to m("fecha" to "1/9/2026", "monto" to 1L))), "params" to m("k" to "-NcobroFijo01"), "ahoraMs" to 1790618400000L),
         mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "7/9/2026", "monto" to 304L), m("fecha" to "21/9/2026", "monto" to 304L), m("fecha" to "1/9/2026", "monto" to 1L), m("fecha" to "28/9/2026", "monto" to 304L, "nota" to "")))),
@@ -389,17 +380,17 @@ class EscriturasTest {
         espera = "Escribir",
     )
 
-    /** decidir(): cobroRapido historial con hueco (Firebase lo rechaza) → Rechazada */
-    @Test fun decidir07_cobroRapidoHistorialConHuecoFirebaseLoRechaza() = decide(
-        "cobroRapido historial con hueco (Firebase lo rechaza)",
+    /** decidir(): cobroRapido historial con hueco (v421: se escribe compactado) → Escribir */
+    @Test fun decidir06_cobroRapidoHistorialConHuecoV421SeEscribeCompactado() = decide(
+        "cobroRapido historial con hueco (v421: se escribe compactado)",
         m("op" to "cobroRapido", "antes" to m("pagosRealizados" to 20L, "numeroPagos" to 30L, "cuotaSemanal" to 304L, "historialPagos" to l(m("fecha" to "7/9/2026", "monto" to 304L, "nota" to ""), null, m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""))), "params" to m("k" to "-NcobroFijo01"), "ahoraMs" to 1790618400000L),
-        mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "7/9/2026", "monto" to 304L, "nota" to ""), null, m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "28/9/2026", "monto" to 304L, "nota" to "")))),
-        utc = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "7/9/2026", "monto" to 304L, "nota" to ""), null, m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "28/9/2026", "monto" to 304L, "nota" to "")))),
-        espera = "Rechazada",
+        mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "7/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "28/9/2026", "monto" to 304L, "nota" to "")))),
+        utc = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "7/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "28/9/2026", "monto" to 304L, "nota" to "")))),
+        espera = "Escribir",
     )
 
     /** decidir(): cobroRapido pagos guardados como texto → Escribir */
-    @Test fun decidir08_cobroRapidoPagosGuardadosComoTexto() = decide(
+    @Test fun decidir07_cobroRapidoPagosGuardadosComoTexto() = decide(
         "cobroRapido pagos guardados como texto",
         m("op" to "cobroRapido", "antes" to m("pagosRealizados" to "3", "numeroPagos" to 30L, "cuotaSemanal" to 304L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"))), "params" to m("k" to "-NcobroFijo01"), "ahoraMs" to 1790618400000L),
         mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to "31", "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 304L, "nota" to "")))),
@@ -408,7 +399,7 @@ class EscriturasTest {
     )
 
     /** decidir(): togglePago marca el siguiente → Escribir */
-    @Test fun decidir09_togglePagoMarcaElSiguiente() = decide(
+    @Test fun decidir08_togglePagoMarcaElSiguiente() = decide(
         "togglePago marca el siguiente",
         m("op" to "togglePago", "antes" to m("pagosRealizados" to 20L, "numeroPagos" to 30L, "cuotaSemanal" to 304L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"))), "params" to m("k" to "-NcobroFijo01", "num" to 21L), "ahoraMs" to 1790618400000L),
         mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 304L, "nota" to "")))),
@@ -417,7 +408,7 @@ class EscriturasTest {
     )
 
     /** decidir(): togglePago desmarca → Escribir */
-    @Test fun decidir10_togglePagoDesmarca() = decide(
+    @Test fun decidir09_togglePagoDesmarca() = decide(
         "togglePago desmarca",
         m("op" to "togglePago", "antes" to m("pagosRealizados" to 2L, "numeroPagos" to 30L, "cuotaSemanal" to 304L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"))), "params" to m("k" to "-NcobroFijo01", "num" to 2L), "ahoraMs" to 1790618400000L),
         mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 1L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to "")))),
@@ -426,7 +417,7 @@ class EscriturasTest {
     )
 
     /** decidir(): togglePago desmarca el primero → Escribir */
-    @Test fun decidir11_togglePagoDesmarcaElPrimero() = decide(
+    @Test fun decidir10_togglePagoDesmarcaElPrimero() = decide(
         "togglePago desmarca el primero",
         m("op" to "togglePago", "antes" to m("pagosRealizados" to 2L, "numeroPagos" to 30L, "cuotaSemanal" to 304L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"))), "params" to m("k" to "-NcobroFijo01", "num" to 1L), "ahoraMs" to 1790618400000L),
         mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 0L, "historialPagos" to l())),
@@ -435,7 +426,7 @@ class EscriturasTest {
     )
 
     /** decidir(): registrarPago la cuota → Escribir */
-    @Test fun decidir12_registrarPagoLaCuota() = decide(
+    @Test fun decidir11_registrarPagoLaCuota() = decide(
         "registrarPago la cuota",
         m("op" to "registrarPago", "antes" to m("pagosRealizados" to 20L, "numeroPagos" to 30L, "cuotaSemanal" to 304L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"))), "params" to m("k" to "-NcobroFijo01", "montoParam" to 304L, "notaParam" to null), "ahoraMs" to 1790618400000L),
         mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 304L, "nota" to "")))),
@@ -444,7 +435,7 @@ class EscriturasTest {
     )
 
     /** decidir(): registrarPago abono parcial → Escribir */
-    @Test fun decidir13_registrarPagoAbonoParcial() = decide(
+    @Test fun decidir12_registrarPagoAbonoParcial() = decide(
         "registrarPago abono parcial",
         m("op" to "registrarPago", "antes" to m("pagosRealizados" to 20L, "numeroPagos" to 30L, "cuotaSemanal" to 304L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"))), "params" to m("k" to "-NcobroFijo01", "montoParam" to 200L, "notaParam" to ""), "ahoraMs" to 1790618400000L),
         mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 200L, "nota" to "Abono parcial")))),
@@ -453,7 +444,7 @@ class EscriturasTest {
     )
 
     /** decidir(): registrarPago pago extra → Escribir */
-    @Test fun decidir14_registrarPagoPagoExtra() = decide(
+    @Test fun decidir13_registrarPagoPagoExtra() = decide(
         "registrarPago pago extra",
         m("op" to "registrarPago", "antes" to m("pagosRealizados" to 20L, "numeroPagos" to 30L, "cuotaSemanal" to 304L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"))), "params" to m("k" to "-NcobroFijo01", "montoParam" to 500L, "notaParam" to null), "ahoraMs" to 1790618400000L),
         mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 500L, "nota" to "Pago extra")))),
@@ -462,25 +453,25 @@ class EscriturasTest {
     )
 
     /** decidir(): registrarPago distinto con nota → Escribir */
-    @Test fun decidir15_registrarPagoDistintoConNota() = decide(
+    @Test fun decidir14_registrarPagoDistintoConNota() = decide(
         "registrarPago distinto con nota",
         m("op" to "registrarPago", "antes" to m("pagosRealizados" to 20L, "numeroPagos" to 30L, "cuotaSemanal" to 304L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"))), "params" to m("k" to "-NcobroFijo01", "montoParam" to 200L, "notaParam" to "pag\u00F3 la esposa"), "ahoraMs" to 1790618400000L),
-        mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 200L, "nota" to "pag\u00F3 la esposa \u00B7 ")))),
-        utc = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 200L, "nota" to "pag\u00F3 la esposa \u00B7 ")))),
+        mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 200L, "nota" to "pag\u00F3 la esposa \u00B7 Abono parcial")))),
+        utc = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 200L, "nota" to "pag\u00F3 la esposa \u00B7 Abono parcial")))),
         espera = "Escribir",
     )
 
     /** decidir(): registrarPago monto del modal → Escribir */
-    @Test fun decidir16_registrarPagoMontoDelModal() = decide(
+    @Test fun decidir15_registrarPagoMontoDelModal() = decide(
         "registrarPago monto del modal",
         m("op" to "registrarPago", "antes" to m("pagosRealizados" to 20L, "numeroPagos" to 30L, "cuotaSemanal" to 304L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"))), "params" to m("k" to "-NcobroFijo01", "montoCampo" to " 350.50", "notaCampo" to "del modal"), "ahoraMs" to 1790618400000L),
-        mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 350.5, "nota" to "del modal \u00B7 ")))),
-        utc = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 350.5, "nota" to "del modal \u00B7 ")))),
+        mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 350.5, "nota" to "del modal \u00B7 Pago extra")))),
+        utc = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 350.5, "nota" to "del modal \u00B7 Pago extra")))),
         espera = "Escribir",
     )
 
     /** decidir(): registrarPago modal vacío cae a la cuota → Escribir */
-    @Test fun decidir17_registrarPagoModalVacioCaeALaCuota() = decide(
+    @Test fun decidir16_registrarPagoModalVacioCaeALaCuota() = decide(
         "registrarPago modal vac\u00EDo cae a la cuota",
         m("op" to "registrarPago", "antes" to m("pagosRealizados" to 20L, "numeroPagos" to 30L, "cuotaSemanal" to 304L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"))), "params" to m("k" to "-NcobroFijo01", "montoParam" to null, "notaParam" to null, "montoCampo" to ""), "ahoraMs" to 1790618400000L),
         mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 304L, "nota" to "")))),
@@ -489,7 +480,7 @@ class EscriturasTest {
     )
 
     /** decidir(): registrarPago cuota como texto → Escribir */
-    @Test fun decidir18_registrarPagoCuotaComoTexto() = decide(
+    @Test fun decidir17_registrarPagoCuotaComoTexto() = decide(
         "registrarPago cuota como texto",
         m("op" to "registrarPago", "antes" to m("pagosRealizados" to 20L, "numeroPagos" to 30L, "cuotaSemanal" to "304", "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"))), "params" to m("k" to "-NcobroFijo01", "montoParam" to 304L, "notaParam" to ""), "ahoraMs" to 1790618400000L),
         mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 304L, "nota" to "Pago extra")))),
@@ -498,7 +489,7 @@ class EscriturasTest {
     )
 
     /** decidir(): crearCompromiso de pago → Escribir */
-    @Test fun decidir19_crearCompromisoDePago() = decide(
+    @Test fun decidir18_crearCompromisoDePago() = decide(
         "crearCompromiso de pago",
         m("op" to "crearCompromiso", "antes" to null, "params" to m("clienteKey" to " -NcobroFijo01 ", "tipo" to "pago", "fecha" to "2026-01-15", "hora" to "10:30", "monto" to "\$1,050.50", "nota" to "  el jueves  "), "ahoraMs" to 1768282200007L),
         mty = m("tipo" to "push", "ruta" to "compromisos", "valor" to m("clienteKey" to "-NcobroFijo01", "tipo" to "pago", "fecha" to "2026-01-15", "hora" to "10:30", "monto" to 1051L, "nota" to "el jueves", "estado" to "pendiente", "creadoEn" to "2026-01-13T05:30:00.007Z", "cerradoEn" to null)),
@@ -507,7 +498,7 @@ class EscriturasTest {
     )
 
     /** decidir(): crearCompromiso nota sin hora → Escribir */
-    @Test fun decidir20_crearCompromisoNotaSinHora() = decide(
+    @Test fun decidir19_crearCompromisoNotaSinHora() = decide(
         "crearCompromiso nota sin hora",
         m("op" to "crearCompromiso", "antes" to null, "params" to m("clienteKey" to "-NcobroFijo01", "tipo" to "nota", "fecha" to "2026-09-30", "hora" to "\u00A0 ", "monto" to "500", "nota" to "est\u00E1 despu\u00E9s de las 6"), "ahoraMs" to 1790618400000L),
         mty = m("tipo" to "push", "ruta" to "compromisos", "valor" to m("clienteKey" to "-NcobroFijo01", "tipo" to "nota", "fecha" to "2026-09-30", "hora" to null, "monto" to null, "nota" to "est\u00E1 despu\u00E9s de las 6", "estado" to "pendiente", "creadoEn" to "2026-09-28T18:00:00.000Z", "cerradoEn" to null)),
@@ -516,7 +507,7 @@ class EscriturasTest {
     )
 
     /** decidir(): crearCompromiso monto ilegible → Escribir */
-    @Test fun decidir21_crearCompromisoMontoIlegible() = decide(
+    @Test fun decidir20_crearCompromisoMontoIlegible() = decide(
         "crearCompromiso monto ilegible",
         m("op" to "crearCompromiso", "antes" to null, "params" to m("clienteKey" to "-NcobroFijo01", "tipo" to "pago", "fecha" to "2021-06-16", "monto" to "abc"), "ahoraMs" to 1623817800250L),
         mty = m("tipo" to "push", "ruta" to "compromisos", "valor" to m("clienteKey" to "-NcobroFijo01", "tipo" to "pago", "fecha" to "2021-06-16", "hora" to null, "monto" to null, "nota" to "", "estado" to "pendiente", "creadoEn" to "2021-06-16T04:30:00.250Z", "cerradoEn" to null)),
@@ -525,7 +516,7 @@ class EscriturasTest {
     )
 
     /** decidir(): crearCompromiso monto 0.5 redondea a 1 → Escribir */
-    @Test fun decidir22_crearCompromisoMonto05RedondeaA1() = decide(
+    @Test fun decidir21_crearCompromisoMonto05RedondeaA1() = decide(
         "crearCompromiso monto 0.5 redondea a 1",
         m("op" to "crearCompromiso", "antes" to null, "params" to m("clienteKey" to "-NcobroFijo01", "fecha" to "2026-09-30", "monto" to "0.5"), "ahoraMs" to 1790618400000L),
         mty = m("tipo" to "push", "ruta" to "compromisos", "valor" to m("clienteKey" to "-NcobroFijo01", "tipo" to "pago", "fecha" to "2026-09-30", "hora" to null, "monto" to 1L, "nota" to "", "estado" to "pendiente", "creadoEn" to "2026-09-28T18:00:00.000Z", "cerradoEn" to null)),
@@ -534,7 +525,7 @@ class EscriturasTest {
     )
 
     /** decidir(): cerrarCompromiso cumplido → Escribir */
-    @Test fun decidir23_cerrarCompromisoCumplido() = decide(
+    @Test fun decidir22_cerrarCompromisoCumplido() = decide(
         "cerrarCompromiso cumplido",
         m("op" to "cerrarCompromiso", "antes" to null, "params" to m("key" to "-NcmpFijo", "estado" to "cumplido"), "ahoraMs" to 1768282200007L),
         mty = m("tipo" to "update", "ruta" to "compromisos/-NcmpFijo", "valor" to m("estado" to "cumplido", "cerradoEn" to "2026-01-13T05:30:00.007Z")),
@@ -543,7 +534,7 @@ class EscriturasTest {
     )
 
     /** decidir(): cerrarCompromiso incumplido → Escribir */
-    @Test fun decidir24_cerrarCompromisoIncumplido() = decide(
+    @Test fun decidir23_cerrarCompromisoIncumplido() = decide(
         "cerrarCompromiso incumplido",
         m("op" to "cerrarCompromiso", "antes" to null, "params" to m("key" to "-NcmpFijo", "estado" to "incumplido"), "ahoraMs" to 1623817800250L),
         mty = m("tipo" to "update", "ruta" to "compromisos/-NcmpFijo", "valor" to m("estado" to "incumplido", "cerradoEn" to "2021-06-16T04:30:00.250Z")),
@@ -552,7 +543,7 @@ class EscriturasTest {
     )
 
     /** decidir(): cerrarCompromiso clave con punto → Rechazada */
-    @Test fun decidir25_cerrarCompromisoClaveConPunto() = decide(
+    @Test fun decidir24_cerrarCompromisoClaveConPunto() = decide(
         "cerrarCompromiso clave con punto",
         m("op" to "cerrarCompromiso", "antes" to null, "params" to m("key" to "a.b", "estado" to "vencido"), "ahoraMs" to 1790618400000L),
         mty = m("tipo" to "update", "ruta" to "compromisos/a.b", "valor" to m("estado" to "vencido", "cerradoEn" to "2026-09-28T18:00:00.000Z")),
@@ -561,7 +552,7 @@ class EscriturasTest {
     )
 
     /** decidir(): reabrirCompromiso → Escribir */
-    @Test fun decidir26_reabrirCompromiso() = decide(
+    @Test fun decidir25_reabrirCompromiso() = decide(
         "reabrirCompromiso",
         m("op" to "reabrirCompromiso", "antes" to null, "params" to m("key" to "-NcmpFijo"), "ahoraMs" to 1790618400000L),
         mty = m("tipo" to "update", "ruta" to "compromisos/-NcmpFijo", "valor" to m("estado" to "pendiente", "cerradoEn" to null)),
@@ -570,7 +561,7 @@ class EscriturasTest {
     )
 
     /** decidir(): cobroRapido normal, con la ruta cambiada → Difiere */
-    @Test fun decidir27_cobroRapidoNormalConLaRutaCambiada() = decide(
+    @Test fun decidir26_cobroRapidoNormalConLaRutaCambiada() = decide(
         "cobroRapido normal, con la ruta cambiada",
         m("op" to "cobroRapido", "antes" to m("pagosRealizados" to 20L, "numeroPagos" to 30L, "cuotaSemanal" to 304L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"))), "params" to m("k" to "-NcobroFijo01"), "ahoraMs" to 1790618400000L),
         mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01X", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 304L, "nota" to "")))),
@@ -579,7 +570,7 @@ class EscriturasTest {
     )
 
     /** decidir(): cobroRapido a un liquidado que JS sí escribe → Difiere */
-    @Test fun decidir28_cobroRapidoAUnLiquidadoQueJSSiEscribe() = decide(
+    @Test fun decidir27_cobroRapidoAUnLiquidadoQueJSSiEscribe() = decide(
         "cobroRapido a un liquidado que JS s\u00ED escribe",
         m("op" to "cobroRapido", "antes" to m("pagosRealizados" to 30L, "numeroPagos" to 30L, "cuotaSemanal" to 304L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"))), "params" to m("k" to "-NcobroFijo01"), "ahoraMs" to 1790618400000L),
         mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "14/9/2026", "metodo" to "efectivo", "monto" to 200L, "nota" to "Abono parcial"), m("fecha" to "28/9/2026", "monto" to 304L, "nota" to "")))),

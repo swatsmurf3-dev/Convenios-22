@@ -79,6 +79,15 @@ const CAMPOS = [
   // tecleado se perdía en el camino sin que nada fallara. Es el fallo
   // de `dir-cuenta` otra vez, y la lista es la única puerta.
   'ia-ref-tel', 'ia-ref-nombre', 'ia-ref-contexto',
+  // ── LA OFERTA Y LOS DETALLES, TAMBIÉN POR CLIENTE (v421) ──────────
+  // Vivían en una variable del módulo y en su <textarea>, fuera de esta
+  // lista: resetPanelIA los limpiaba, pero en la app no corre (la hoja
+  // nativa se abre antes), así que la liquidación capturada para un
+  // cliente pasaba al siguiente —dentro de "el banco autorizó
+  // exactamente esto"— y los detalles también. En esta lista cambian de
+  // cajón con el cliente, como el monto. La hoja de Kotlin (MensajeHoja)
+  // los guarda igual.
+  'ia-contexto', 'ia-oferta',
   // mensajes directos (ámbito fijo)
   'dir-nombre', 'dir-telefono', 'dir-cuenta', 'dir-monto', 'dir-dias', 'dir-detalle',
   // La oferta autorizada del PAX. Ámbito 'suelto' como el resto de los

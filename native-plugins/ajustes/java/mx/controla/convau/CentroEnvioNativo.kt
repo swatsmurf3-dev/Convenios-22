@@ -67,6 +67,15 @@ object CentroEnvioNativo {
     private val hiloTanda = Executors.newSingleThreadExecutor { r -> Thread(r, "CentroEnvio.tanda").apply { isDaemon = true } }
     private val vigia = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "CentroEnvio.reloj").apply { isDaemon = true } }
 
+    /**
+     * v421: lo llama LoginNativo al fijar OTRO gestor (o el mismo tras
+     * «Cambiar de gestor»): sin WebView el proceso sigue vivo, y lo de la
+     * cartera anterior no puede volver a guardarse en la nueva.
+     */
+    fun olvidarCartera() {
+        synchronized(st) { CentroEnvio.olvidar(st) }
+    }
+
     /** El panel se abrió sin la cartera nativa: se repinta en cuanto llegue. */
     @Volatile private var esperandoCartera = false
 

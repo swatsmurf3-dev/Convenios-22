@@ -107,6 +107,8 @@ object LoginNativo {
             val escrituras: List<Pair<String, String?>>,
             internal val correo: String,
             internal val pass: String,
+            /** v421: LoginReglas.Fijado.cambio (JS limpia su localStorage con esto, no con previo !== id). */
+            val cambio: Boolean = false,
         ) : Resultado()
     }
 
@@ -187,7 +189,7 @@ object LoginNativo {
                 if (FirebaseNativeBridge.gestorActivo().let { it.isNotBlank() && it != id }) FirebaseNativeBridge.soltarEscuchas()
                 FirebaseNativeBridge.iniciarSesion(app, id, correo, pass) { err ->
                     if (err == null) {
-                        fin(Resultado.Listo(id, f.previo, f.escrituras, correo, pass))
+                        fin(Resultado.Listo(id, f.previo, f.escrituras, correo, pass, f.cambio))
                     } else {
                         // Aceptaron el sondeo y falla el SDK: no es la
                         // contraseña. Se dice lo que se sabe (el texto de JS).
@@ -246,6 +248,16 @@ object LoginNativo {
 
     /** Lo que calculó LoginReglas.fijarGestor, a PrefsNativas y a MemoriaIA. */
     private fun aplicarFijado(app: Context, id: String, f: LoginReglas.Fijado) {
+        if (f.cambio) {
+            // v421: lo de la cartera anterior que vive en PrefsNativas (el
+            // avance de envío, smsProgreso_) se borra ANTES de escribir, como
+            // en _fijarGestor el borrado va antes de restaurar la bolsa.
+            for (p in LoginReglas.PREFIJOS_CARTERA) if (PrefsNativas.esNativa(p)) {
+                try { PrefsNativas.borrarPrefijo(app, p) } catch (t: Throwable) { Traza.anota("LoginNativo.borrarPrefijo", t) }
+            }
+            // …y el que el Centro de envío tiene en memoria (en JS lo soltaba la recarga).
+            try { CentroEnvioNativo.olvidarCartera() } catch (t: Throwable) { Traza.anota("LoginNativo.centroEnvio", t) }
+        }
         for ((k, v) in f.escrituras) if (PrefsNativas.esNativa(k)) PrefsNativas.escribir(app, k, v)
         if (f.cambio) {
             try { MemoriaIA.borrarPrefijos(app, LoginReglas.PREFIJOS_MEMORIA, id) } catch (t: Throwable) { Traza.anota("LoginNativo.memoria", t) }
@@ -346,6 +358,7 @@ object LoginNativo {
         val d = JSObject()
         d.put("gestorId", r.gestorId)
         d.put("previo", r.previo ?: JSONObject.NULL)
+        d.put("cambio", r.cambio)   // v421: _limpiarCarteraAnterior limpia con esto
         d.put("motivo", motivo)
         val prefs = JSONArray()
         for ((k, v) in r.escrituras) prefs.put(JSONArray().put(k).put(v ?: JSONObject.NULL))

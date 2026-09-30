@@ -294,7 +294,8 @@ function k_itemFicha(c, r) {
 }
 function k_cuerpoAviso(c) {
   if (k_get(c, 'tipo') === 'pago') {
-    const m = k_verdadero(k_get(c, 'monto')) ? ' · ' + k_dinero(k_get(c, 'monto')) : '';
+    const mt = k_verdadero(k_get(c, 'monto')) ? k_dinero(k_get(c, 'monto')) : '';   // v421
+    const m = mt !== '' ? ' · ' + mt : '';
     return 'Se comprometió a pagar hoy' + m + '. Verifica si entró.';
   }
   return k_o(k_get(c, 'nota'), 'Tienes una nota para hoy.');
@@ -329,21 +330,24 @@ function k_reloj(ahoraMs) {
 const k_fechaTexto = f => String(f.anio) + '-' + String(f.mes + 1).padStart(2, '0') + '-' + String(f.dia).padStart(2, '0');
 function k_fechaLegible(fecha, hora, r) {
   if (!k_verdadero(fecha)) return '';
-  if (typeof fecha !== 'string') throw new K_LANZA('fecha que no es texto: ' + k_texto(fecha));
-  const p = fecha.split('-');
+  const f = typeof fecha === 'string' ? fecha : k_texto(fecha);   // v421: antes lanzaba (K_LANZA)
+  const p = f.split('-');
   const a = Number(p[0]);
   const m = p.length > 1 ? Number(p[1]) : null;
   const d = p.length > 2 ? Number(p[2]) : null;
   let cuando;
-  if (fecha === r.hoy) cuando = 'Hoy';
-  else if (fecha === r.manana) cuando = 'Mañana';
+  if (f === r.hoy) cuando = 'Hoy';
+  else if (f === r.manana) cuando = 'Mañana';
   else {
     const t = k_fechaLocal(a, (m === null ? NaN : m) - 1, d === null ? NaN : d, 0, 0);
-    const dia = isNaN(t) ? 'undefined' : K_DIAS[k_camposLocales(t).semana];
-    const diaTxt = d === null ? 'undefined' : String(d);
-    const i = m === null ? NaN : m - 1;
-    const mes = (i === Math.floor(i) && i >= 0 && i <= 11) ? K_MESES[i] : 'undefined';
-    cuando = dia + ' ' + diaTxt + ' ' + mes;
+    if (isNaN(t)) cuando = f;   // v421: la fecha que no da un día, como está guardada
+    else {
+      const dia = K_DIAS[k_camposLocales(t).semana];
+      const diaTxt = d === null ? 'undefined' : String(d);
+      const i = m === null ? NaN : m - 1;
+      const mes = (i === Math.floor(i) && i >= 0 && i <= 11) ? K_MESES[i] : 'undefined';
+      cuando = dia + ' ' + diaTxt + ' ' + mes;
+    }
   }
   return k_verdadero(hora) ? cuando + ' · ' + k_texto(hora) : cuando;
 }
@@ -470,11 +474,9 @@ function k_campana(valor, clientes, ahoraMs) {
     const cli = k_mapaDeClientes(clientes);
     const abiertos = k_pendientesDeHoy(regs, r, true);
     const n = abiertos.length;
-    let panel;
-    try {
-      panel = new Map([['n', n], ['abiertos', abiertos.map(c => k_itemPanel(c, cli, r))],
-        ['resueltos', k_resueltosDeHoy(regs, r).map(c => k_itemPanel(c, cli, r))]]);
-    } catch (e) { if (e instanceof K_LANZA) panel = null; else throw e; }
+    // v421: ya no hay rama «JS lanza y manda panelJson vacío» (panel null).
+    const panel = new Map([['n', n], ['abiertos', abiertos.map(c => k_itemPanel(c, cli, r))],
+      ['resueltos', k_resueltosDeHoy(regs, r).map(c => k_itemPanel(c, cli, r))]]);
     return { arbol: new Map([['n', n], ['panel', panel]]), incierto: null, lanza: null };
   } catch (e) { if (e instanceof K_INCIERTO) return { arbol: null, incierto: e.message, lanza: null }; throw e; }
 }
@@ -490,7 +492,6 @@ function k_cliente(valor, clientes, clienteKey, ahoraMs) {
     datos.set('cerrados', k_historialDe(regs, clienteKey).filter(x => k_get(x, 'estado') !== 'pendiente').slice(0, 10).map(x => k_itemFicha(x, r)));
     return { arbol: datos, incierto: null, lanza: null };
   } catch (e) {
-    if (e instanceof K_LANZA) return { arbol: null, incierto: null, lanza: e.message };
     if (e instanceof K_INCIERTO) return { arbol: null, incierto: e.message, lanza: null };
     throw e;
   }
@@ -946,7 +947,7 @@ async function unaZona() {
   tel.recibidos();
 
   // 1 · los tres armados, en escenarios al azar
-  const cuenta = { escenarios: 0, campana: 0, conItems: 0, sinPanel: 0, cliente: 0, lanza: 0, avisos: 0, conAvisos: 0,
+  const cuenta = { escenarios: 0, campana: 0, conItems: 0, sinPanel: 0, fechaNoTexto: 0, cliente: 0, lanza: 0, avisos: 0, conAvisos: 0,
     atNulo: 0, inciertos: 0, conResueltos: 0, empates: 0 };
   const malos = { campana: [], cliente: [], avisos: [], programa: [] };
   for (let i = 0; i < ESCENARIOS; i++) {
@@ -955,6 +956,7 @@ async function unaZona() {
     const cmpA = android(cmp), cr = crudos(db);
     tel.cargar(cmp, db, ahora);
     cuenta.escenarios++;
+    if (Object.values(cmp).some(x => x && typeof x === 'object' && x.fecha && typeof x.fecha !== 'string')) cuenta.fechaNoTexto++;
     // campana
     tel.campana = [];
     tel.ctx.refrescarCampana();
@@ -1007,10 +1009,13 @@ async function unaZona() {
       if (d2) { malos.programa.n = (malos.programa.n || 0) + 1; if (malos.programa.length < 3) malos.programa.push(d2); }
     }
   }
-  comprueba(`campana y panel del día: idénticos en ${cuenta.campana} escenarios (${cuenta.conItems} con pendientes, ${cuenta.conResueltos} con resueltos, ${cuenta.sinPanel} en que JS manda panelJson vacío)`,
-    !malos.campana.n && cuenta.conItems > ESCENARIOS / 3 && cuenta.sinPanel > 5 && cuenta.conResueltos > 20, (malos.campana.n || 0) + ' difieren: ' + malos.campana.join(' | '));
-  comprueba(`pendientes del cliente: idénticos en ${cuenta.cliente} (${cuenta.lanza} en que JS lanza, y Kotlin también)`,
-    !malos.cliente.n && cuenta.lanza > 10, (malos.cliente.n || 0) + ' difieren: ' + malos.cliente.join(' | '));
+  // v421: una fecha que no es texto ya no hace lanzar a JS. Hasta la v420
+  // esos escenarios mandaban panelJson vacío y los pendientes del cliente
+  // no abrían; ahora tiene que haber muchos y ninguno así.
+  comprueba(`campana y panel del día: idénticos en ${cuenta.campana} escenarios (${cuenta.conItems} con pendientes, ${cuenta.conResueltos} con resueltos, ${cuenta.fechaNoTexto} con una fecha que no es texto; JS manda panelJson vacío en ${cuenta.sinPanel}: tienen que ser 0)`,
+    !malos.campana.n && cuenta.conItems > ESCENARIOS / 3 && cuenta.sinPanel === 0 && cuenta.fechaNoTexto > 50 && cuenta.conResueltos > 20, (malos.campana.n || 0) + ' difieren: ' + malos.campana.join(' | '));
+  comprueba(`pendientes del cliente: idénticos en ${cuenta.cliente} (JS lanza en ${cuenta.lanza}: tienen que ser 0)`,
+    !malos.cliente.n && cuenta.lanza === 0, (malos.cliente.n || 0) + ' difieren: ' + malos.cliente.join(' | '));
   comprueba(`avisos: el espejo de JS y Kotlin idénticos en ${cuenta.avisos} (${cuenta.conAvisos} con avisos, ${cuenta.atNulo} con una fecha inválida)`,
     !malos.avisos.n && cuenta.conAvisos > ESCENARIOS / 3, (malos.avisos.n || 0) + ' difieren: ' + malos.avisos.join(' | '));
   comprueba('avisos: el espejo de JS dice EXACTAMENTE lo que se programa (id, título, texto, hora, cmpKey)',
@@ -1111,6 +1116,65 @@ async function unaZona() {
     js.panel.abiertos[0].nombre = 'Otra Persona';
     const d = k_primeraDiferencia(js, k_campana(android(COMPROMISOS_FIJOS), crudos(CARTERA_FIJA), ahora).arbol);
     comprueba('una diferencia plantada se dice con la ruta y los dos valores', /^panel\.abiertos\[0\]\.nombre: JS «Otra Persona» · nativo «/.test(d || ''), d);
+  }
+
+  // 4b · v421: lo corregido, con el JS de ahora y con el de la v420 plantado
+  // (la comprobación tiene que MORDER: sobre el código viejo, falla).
+  {
+    const V420 = [
+      [recortar(CMP_ACTUAL, 'function fechaLegible(fecha, hora)'), [
+        'function fechaLegible(fecha, hora) {',
+        "  if (!fecha) return '';",
+        "  const [a, m, d] = fecha.split('-').map(Number);",
+        '  const dt = new Date(a, m - 1, d);',
+        "  const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];",
+        "  const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];",
+        '  const hoy = hoyStr();',
+        '  let cuando;',
+        "  if (fecha === hoy) cuando = 'Hoy';",
+        '  else {',
+        '    const manana = new Date(); manana.setDate(manana.getDate() + 1);',
+        "    const mStr = `${manana.getFullYear()}-${String(manana.getMonth() + 1).padStart(2, '0')}-${String(manana.getDate()).padStart(2, '0')}`;",
+        "    cuando = (fecha === mStr) ? 'Mañana' : `${DIAS[dt.getDay()]} ${d} ${MESES[m - 1]}`;",
+        '  }',
+        '  return hora ? `${cuando} · ${hora}` : cuando;',
+        '}'].join('\n')],
+      ["const mt = cmp.monto ? money(cmp.monto) : '';\n    const m = mt ? ' · ' + mt : '';", "const m = cmp.monto ? ' · ' + money(cmp.monto) : '';"],
+    ];
+    let viejo = CMP_ACTUAL, plantados = 0;
+    for (const [nuevo, antes] of V420) if (viejo.includes(nuevo)) { viejo = viejo.replace(nuevo, antes); plantados++; }
+    const ahora = new REAL_DATE(2026, 8, 29, 12).getTime();
+    const cmp = {
+      '-Ov1': { clienteKey: '-C01', tipo: 'pago', fecha: ['2026-09-29'], monto: '1,050', estado: 'pendiente' },
+      '-Ov2': { clienteKey: '-C01', tipo: 'nota', fecha: 20261005, estado: 'pendiente' },
+    };
+    /** Lo que tiene que pasar desde la v421. Devuelve lo que no pasó. */
+    const pruebas = fuente => {
+      const t = telefono(fuente); t.recibidos();
+      t.cargar(cmp, CARTERA_FIJA, ahora);
+      const mal = [];
+      let fl; try { fl = t.ctx.fechaLegible(20261005, '9:00'); } catch (e) { fl = 'lanza: ' + e.message; }
+      if (fl !== '20261005 · 9:00') mal.push(`fechaLegible(20261005, '9:00') = «${fl}»`);
+      t.campana = []; t.ctx.refrescarCampana();
+      const c = t.campana.pop();
+      const panel = c && c.panelJson ? JSON.parse(c.panelJson) : null;
+      if (!panel) mal.push('la campana manda panelJson vacío (el panel se queda con lo de antes)');
+      else if (!(panel.abiertos.length === 1 && panel.abiertos[0].cuandoTxt === 'Hoy')) mal.push('el panel no trae el pago de hoy: ' + c.panelJson);
+      let ficha; try { ficha = JSON.parse(t.ctx._datosFicha('-C01')); } catch (e) { ficha = null; mal.push('los pendientes del cliente no abren: ' + e.message); }
+      if (ficha && ficha.abiertos.map(x => x.cuandoTxt).join(' | ') !== 'Hoy | 20261005') mal.push('pendientes del cliente: ' + JSON.stringify(ficha.abiertos.map(x => x.cuandoTxt)));
+      const aviso = t.ctx._textoAviso(t.ctx._COMPROMISOS['-Ov1']);
+      if (aviso.body !== 'Se comprometió a pagar hoy. Verifica si entró.') mal.push(`aviso de un monto que no es número: «${aviso.body}»`);
+      return mal;
+    };
+    const ahoraMal = pruebas(CMP_ACTUAL), antesMal = pruebas(viejo);
+    comprueba('v421: una fecha que no es texto ya no tumba la campana ni los pendientes del cliente, y el aviso de un monto que no es número va sin « · »',
+      !ahoraMal.length, ahoraMal.join(' | '));
+    comprueba(`v421: la misma prueba sobre el compromisos.js de la v420 (plantado, ${plantados} de ${V420.length} cambios) FALLA en las 4 cosas`,
+      plantados === V420.length && antesMal.length >= 4, antesMal.length + ': ' + antesMal.join(' | '));
+    const kFecha = k_fechaLegible(20261005, '9:00', k_reloj(ahora));
+    const kAviso = k_cuerpoAviso({ clave: '-Ov1', d: new Map([['tipo', 'pago'], ['monto', '1,050']]) });
+    comprueba('v421: Kotlin (transcrito) dice lo mismo: «20261005 · 9:00» y el aviso sin « · »',
+      kFecha === '20261005 · 9:00' && kAviso === 'Se comprometió a pagar hoy. Verifica si entró.', `«${kFecha}» · «${kAviso}»`);
   }
 
   // 5 · la v418 en compromisos.js no cambia la conducta

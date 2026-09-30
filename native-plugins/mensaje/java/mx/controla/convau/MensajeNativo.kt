@@ -58,7 +58,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * DIFERENCIAS CON LA v418, A PROPÓSITO (el informe de la v419 las cuenta):
  *   · el turno del gestor se guarda y el número libre se limpia solo si
  *     WhatsApp de verdad se abrió (JS lo hacía aunque el horario o un
- *     teléfono corto lo detuvieran);
+ *     teléfono corto lo detuvieran; desde la v421 JS tampoco, y la
+ *     negociación del número libre vacía lo que contestó la persona en
+ *     los dos lados);
  *   · el aviso de «se cortó» del número libre y de la negociación directa,
  *     y el resultado de «Guardar», se ven (en JS iban a un rincón del HTML
  *     viejo que la hoja tapaba);
@@ -491,6 +493,9 @@ object MensajeNativo {
             }
         }
         if (env.limpiarLibre) MensajeCrudo.limpiarFormularioLibre(e)
+        // v421: la negociación del número libre deja vacío lo que contestó la
+        // persona, para pegar su siguiente respuesta (enviarNegociacionDirecto).
+        if (env.limpiarRespuestaNeg) MensajeCrudo.limpiarRespuestaNegociacion(e)
         // Como abrirWhatsAppTexto: Mensaje se cierra al salir a WhatsApp,
         // y al volver se ve la pantalla de abajo.
         try { hoja.finish() } catch (err: Throwable) { Traza.anota("mensajeNativo.cerrar", err) }
@@ -571,10 +576,10 @@ object MensajeNativo {
         )
         val r = post("$SITIO/gemini-proxy", JsonJs.stringify(cuerpo), TOPE_FOTO_MS)
         if (r.errorRed != null) throw Falla(r.errorRed)
-        val js = r.json
-        // gemini-proxy contesta sus errores con {error:{message}}: ese es el motivo.
-        if (!r.ok && mensajeDeError(js) == null) throw Falla("El servidor contestó HTTP " + r.codigo + ".")
-        val l = MensajeCrudo.leerOferta(js)
+        // gemini-proxy contesta sus errores con {error:{message}}: ese es el
+        // motivo; sin él, el código HTTP. v421: en MensajeCrudo, con espejo
+        // contra escanearOfertaPaxMensaje (que desde la v421 hace lo mismo).
+        val l = MensajeCrudo.leerOfertaHttp(r.ok, r.codigo, r.json)
         return l.texto ?: throw Falla(l.motivo ?: "No se pudo leer la imagen.")
     }
 

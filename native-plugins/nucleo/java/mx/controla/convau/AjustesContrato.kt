@@ -22,9 +22,9 @@ package mx.controla.convau
  * DÓNDE salen los datos (PrefsNativas, FirebaseNativeBridge, MemoriaIA),
  * y eso lo pone AjustesNativos.kt.
  *
- * DIFERENCIA CON JS, con datos rotos: una `zona` de cliente que no es
- * texto (un número) hace lanzar a `(c.zona||'').trim()` y el panel de
- * zonas de JS no abre. Aquí se toma su texto. Lo anota la herramienta.
+ * Una `zona` de cliente que no es texto (un número) se toma por su texto.
+ * Hasta la v420 hacía lanzar a `(c.zona||'').trim()` y el panel de zonas
+ * de JS no abría; en la v421 JS usa `String(c.zona||'')`, como aquí.
  *
  * Kotlin puro, sin Android: lo prueba AjustesContratoTest, que genera
  * herramientas/espejo-ajustes.mjs con las funciones REALES de index.html.

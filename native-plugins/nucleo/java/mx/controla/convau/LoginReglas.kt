@@ -24,15 +24,18 @@ package mx.controla.convau
  *     textos de error de Firebase.
  *   · RECUPERAR Y CAMBIAR LA CONTRASEÑA: validación y textos.
  *
- * FALLOS DE JS QUE SE REPRODUCEN TAL CUAL (anotados, sin corregir):
+ * FALLOS DE JS QUE SE REPRODUCÍAN TAL CUAL: corregidos en la v421, igual
+ * en _fijarGestor (index.html) y aquí.
  *  · «Cambiar de gestor» borra `gestorActivo` ANTES del login siguiente,
- *    así que `_fijarGestor` nunca ve al gestor anterior: la firma no se
- *    guarda en su bolsa, no se borra, y la memoria de los mensajes no se
- *    limpia. Si el que entra no tiene bolsa, hereda la firma del otro.
- *    El diálogo promete «se limpia el historial de conversaciones»; en el
- *    camino sin selector eso no pasa. Kotlin hace lo mismo que JS.
- *  · «el avance de envío» tampoco se limpia: `_fijarGestor` borra `sms:`,
- *    y el avance vive en `smsProgreso_<fecha>`.
+ *    así que `_fijarGestor` nunca veía al gestor anterior: la firma no se
+ *    guardaba en su bolsa ni se borraba (el que entraba sin bolsa la
+ *    heredaba) y la memoria de los mensajes no se limpiaba, aunque el
+ *    diálogo lo promete. Ahora, sin `gestorActivo`, el anterior es
+ *    `ultimoGestor`, y cuenta como cambio aunque vuelva a entrar el mismo
+ *    (se limpia lo que prometió el diálogo; su firma vuelve de su bolsa).
+ *  · «el avance de envío» tampoco se limpiaba: `_fijarGestor` borraba
+ *    `sms:`, y el avance vive en `smsProgreso_<fecha>`. Ahora se borra
+ *    también (está en PREFIJOS_CARTERA).
  *
  * Kotlin puro: lo prueban LoginReglasTest y herramientas/espejo-login.mjs,
  * que corre el doLogin, _fijarGestor, recuperarContrasena y
@@ -163,8 +166,12 @@ object LoginReglas {
     /** `const AJUSTES_POR_GESTOR`. */
     val AJUSTES_POR_GESTOR = listOf("nombreGestor", "telGestor", "telControlaMx")
 
-    /** Lo que _fijarGestor borra de localStorage (claves que empiezan así). */
-    val PREFIJOS_CARTERA = listOf("iaHistorial:", "iaPrevMsg:", "iaVar:", "sms:", "contacto")
+    /**
+     * Lo que _fijarGestor borra de localStorage (claves que empiezan así).
+     * v421: con `smsProgreso_`, el avance del Centro de envío (vive en
+     * PrefsNativas: LoginNativo.aplicarFijado lo borra ahí).
+     */
+    val PREFIJOS_CARTERA = listOf("iaHistorial:", "iaPrevMsg:", "iaVar:", "sms:", "smsProgreso_", "contacto")
 
     /** Lo que _fijarGestor pide borrar a la memoria nativa (`_memoriaIABorrarPrefijos`). */
     val PREFIJOS_MEMORIA = listOf("iaHistorial:", "iaPrevMsg:", "iaVar:")
@@ -175,8 +182,9 @@ object LoginReglas {
      * `escrituras`: en orden, clave → texto (null = removeItem). Son TODAS
      * las que haría localStorage, incluidas las que no son de PrefsNativas
      * (una bolsa rara puede traer claves "0", "1"…): quien guarda filtra.
-     * `cambio`: había otro gestor antes (`previo && previo !== id`); solo
-     * entonces se borran PREFIJOS_CARTERA y PREFIJOS_MEMORIA.
+     * `cambio`: había otro gestor antes (`previo && previo !== id`) o se
+     * cambió de gestor (sin `gestorActivo`, `previo` es `ultimoGestor`,
+     * v421); solo entonces se borran PREFIJOS_CARTERA y PREFIJOS_MEMORIA.
      */
     class Fijado(
         val ok: Boolean,
@@ -199,8 +207,12 @@ object LoginReglas {
         val escr = ArrayList<Pair<String, String?>>()
         fun poner(k: String, v: String?) { vista[k] = v; escr.add(k to v) }
 
-        val previo = ver("gestorActivo")
-        val cambio = !previo.isNullOrEmpty() && previo != id
+        // v421: `activo || ultimoGestor`. «Cambiar de gestor» borra
+        // gestorActivo antes de este login: el que salió es ultimoGestor, y
+        // es cambio aunque vuelva a entrar él mismo (el diálogo lo prometió).
+        val activo = ver("gestorActivo")
+        val previo = if (!activo.isNullOrEmpty()) activo else ver("ultimoGestor")
+        val cambio = !previo.isNullOrEmpty() && (previo != id || activo.isNullOrEmpty())
         if (cambio) {
             // Guardar los ajustes del gestor que sale.
             val bolsa = ArrayList<Pair<String, String>>()

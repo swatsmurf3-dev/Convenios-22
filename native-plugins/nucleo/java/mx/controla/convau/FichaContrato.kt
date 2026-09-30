@@ -238,7 +238,7 @@ object FichaContrato {
 
     /**
      * index.html — getHist(c):
-     * `Array.isArray(h) ? [...h] : Object.values(h || {})`.
+     * `(Array.isArray(h) ? [...h] : Object.values(h || {})).filter(x => x != null)`.
      *
      * Si Firebase lo guardó como OBJETO (claves push, o índices tan
      * salteados que ya no es arreglo), el SDK de Android lo entrega como
@@ -255,7 +255,7 @@ object FichaContrato {
         // Object.values de un texto da sus letras; de un número, nada.
         h is String -> h.map { it.toString() }
         else -> emptyList()
-    }
+    }.filter { it != null }   // v421: sin los huecos, como getHist
 
     private val INDICE = Regex("0|[1-9][0-9]*")
     private val ENTERO_FIREBASE = Regex("-?0*[0-9]{1,10}")

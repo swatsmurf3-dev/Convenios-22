@@ -99,9 +99,11 @@ class EditarClienteSheet : BottomSheetDialogFragment() {
         campoDomicilio.setText(args.getString("domicilio", ""))
         campoNotas.setText(args.getString("notas", ""))
 
-        val dias = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
+        // v421: «Miercoles» o «lunes» son el de la lista; uno que de verdad no
+        // casa se conserva como opción de más. Antes todos caían en «Lunes».
+        val diaActual = FormularioCliente.diaParaEditar(args.getString("diaPago", "Lunes"))
+        val dias = FormularioCliente.opcionesDeDia(diaActual)
         spinnerDia.adapter = ArrayAdapter(requireContext(), R.layout.ns_item_spinner, dias)
-        val diaActual = args.getString("diaPago", "Lunes")
         spinnerDia.setSelection(dias.indexOf(diaActual).coerceAtLeast(0))
 
         val zonasList = mutableListOf("— Sin zona —")
@@ -209,9 +211,11 @@ class EditarClienteSheet : BottomSheetDialogFragment() {
                 return@setOnClickListener
             }
             if (tipoActual == "convenio") {
-                val deudaOk = campoDeuda.text.toString().toDoubleOrNull()
+                // v421: «5,000» (deuda guardada como texto) se lee sin
+                // separadores, como guardarEdicion; antes se rechazaba aquí.
+                val deudaOk = FormularioCliente.sinSeparadores(campoDeuda.text.toString()).toDoubleOrNull()
                 val npagosOk = campoNpagos.text.toString().toIntOrNull()
-                val cuotaOk = campoCuota.text.toString().toDoubleOrNull()
+                val cuotaOk = FormularioCliente.sinSeparadores(campoCuota.text.toString()).toDoubleOrNull()
                 if (deudaOk == null || deudaOk <= 0.0 || npagosOk == null || npagosOk <= 0 || cuotaOk == null || cuotaOk <= 0.0) {
                     Snackbar.make(view, "Completa deuda, número de pagos y cuota — todos mayores a 0.", Snackbar.LENGTH_LONG).show()
                     return@setOnClickListener

@@ -1,5 +1,6 @@
 package mx.controla.convau
 
+import java.text.Normalizer
 import java.util.GregorianCalendar
 import java.util.Locale
 import java.util.TimeZone
@@ -37,25 +38,31 @@ import java.util.TimeZone
  * LO QUE SE GUARDA, CAMPO POR CAMPO, COMO JS:
  *   deudaTotal = ruta ? 0 : parseFloat · pagoInicial = ruta ? 0 : parseFloat||0
  *   numeroPagos = ruta ? 1 : parseInt · cuotaSemanal = ruta ? 0 : parseFloat
- *   fechaInicio (nuevo) = la del campo o la de HOY EN UTC (toISOString)
+ *   (al editar, los tres montos sin separadores de miles, «$» ni espacios)
+ *   fechaInicio (nuevo) = la del campo o la de HOY en el reloj del teléfono
  *   domLat/domLng = parseFloat del campo oculto, o null (NUNCA 0.0)
  *   tipo = el del select ('convenio' o 'ruta' desde la hoja nativa)
  *   pagosRealizados 0, historialPagos [] y creadoEn (ISO en UTC) al crear.
  *   Al editar se escribe SOLO lo del formulario (update): historialPagos,
  *   pagosRealizados, numCliente, creadoEn y la capa del banco quedan.
  *
- * FALLOS DE JS QUE SE REPRODUCEN TAL CUAL (anotados, sin corregir):
- *  · Sin fecha, el alta toma la fecha de HOY EN UTC: después de las
- *    18:00 en Ciudad Victoria (UTC-6) el convenio empieza MAÑANA.
- *  · Una deuda guardada como texto "5,000" se vuelve 5 al editar
- *    (parseFloat se detiene en la coma).
- *  · Un cliente sin nombre en la cartera sale como «posible duplicado»
- *    de cualquier alta (''.includes en nombreSimilar).
+ * FALLOS DE JS QUE SE REPRODUCÍAN TAL CUAL: corregidos en la v421, igual
+ * en JS y aquí.
+ *  · Sin fecha, el alta tomaba la de HOY EN UTC (después de las 18:00 en
+ *    Victoria el convenio empezaba mañana): ahora hoy LOCAL, a mano.
+ *  · Una deuda guardada como texto "5,000" se volvía 5 al editar: ahora
+ *    se quitan separadores de miles, «$» y espacios (montoDelCampo).
+ *  · Un cliente sin nombre salía como «posible duplicado» de cualquier
+ *    alta (''.includes): un nombre vacío ya no se parece a nadie.
+ *  · El día de pago que no estaba tal cual en la lista («Miercoles»,
+ *    «lunes») se volvía «Lunes» al editar: ahora se normaliza y, si de
+ *    verdad no casa, se conserva (diaParaEditar). Esto era solo del
+ *    Spinner de las hojas nativas.
  *
- * FALLOS DE JS QUE NO SE REPRODUCEN (anotados en buscarDuplicados y en
- * planFotos): un teléfono o un nombre que no son texto hacían LANZAR a
- * buscarDuplicados y el alta no se guardaba nunca; y guardar una edición
- * con las fotos todavía sin cargar las BORRABA.
+ * Los que Kotlin ya no reproducía desde la v419 también se corrigieron en
+ * JS en la v421: un teléfono o un nombre que no son texto hacían LANZAR a
+ * buscarDuplicados (el alta no se guardaba nunca), y guardar una edición
+ * con las fotos todavía sin cargar las BORRABA (fotos-cliente.js).
  *
  * Kotlin puro, sin Android ni org.json: lo prueban FormularioClienteTest
  * y herramientas/espejo-formularios.mjs, que corre las funciones REALES de
@@ -138,7 +145,8 @@ object FormularioCliente {
         val npagos = if (esRuta) 1.0 else parseIntJs(texto(c.npagos))
         val cuota = if (esRuta) 0.0 else Escrituras.parseFloatJs(texto(c.cuota))
         val dia = seleccion(c.diaPago)
-        val fecha = fechaDelInput(c.fecha).ifEmpty { Escrituras.isoUtc(ahoraMs).substringBefore('T') }
+        // v421: sin fecha, la de HOY en el reloj del teléfono (antes la de UTC).
+        val fecha = fechaDelInput(c.fecha).ifEmpty { hoyLocal(ahoraMs) }
         val notas = texto(c.notas)
         // continuarNuevoCliente: zonaNueva = (datos.zona||'').trim(), con su opción creada.
         val zona = seleccion(c.zona)
@@ -190,10 +198,11 @@ object FormularioCliente {
         val tel = texto(c.telefono)
         val tipo = seleccion(c.tipo)
         val esRuta = tipo == "ruta"
-        val deuda = if (esRuta) 0.0 else Escrituras.parseFloatJs(texto(c.deuda))
-        val inicial = if (esRuta) 0.0 else o(Escrituras.parseFloatJs(texto(c.inicial)))
+        // v421: los montos sin separadores («5,000» guardado como texto era 5).
+        val deuda = if (esRuta) 0.0 else montoDelCampo(texto(c.deuda))
+        val inicial = if (esRuta) 0.0 else o(montoDelCampo(texto(c.inicial)))
         val npagos = if (esRuta) 1.0 else parseIntJs(texto(c.npagos))
-        val cuota = if (esRuta) 0.0 else Escrituras.parseFloatJs(texto(c.cuota))
+        val cuota = if (esRuta) 0.0 else montoDelCampo(texto(c.cuota))
         val dia = seleccion(c.diaPago)
         val fecha = fechaDelInput(c.fecha)
         val notas = texto(c.notas)
@@ -244,7 +253,8 @@ object FormularioCliente {
      * argumentos (`c.nombre||''`, `String(c.deudaTotal??'')`…), el puente
      * los pasa por getString y EditarClienteSheet los pone; domLat/domLng
      * los deja _abrirEditModalHTML en el campo oculto (`c.domLat??''`).
-     * El día que no está en la lista cae en «Lunes», como el Spinner.
+     * El día pasa por diaParaEditar (v421): antes, el que no estaba tal
+     * cual en la lista caía en «Lunes», como el Spinner.
      */
     fun alAbrirEdicion(c: Map<String, Any?>): Campos {
         fun oVacio(v: Any?): String = if (verdadero(v)) Escrituras.textoJs(v) else ""
@@ -261,7 +271,7 @@ object FormularioCliente {
             npagos = oNulo(c["numeroPagos"], ""),
             cuota = oNulo(c["cuotaSemanal"], ""),
             fecha = oVacio(c["fechaInicio"]),
-            diaPago = if (DIAS.contains(dia)) dia else DIAS[0],
+            diaPago = diaParaEditar(dia),
             zona = oVacio(c["zona"]),
             notas = oVacio(c["notas"]),
             domicilio = oVacio(c["domicilio"]),
@@ -273,18 +283,44 @@ object FormularioCliente {
     /** Los días del Spinner de las dos hojas, en su orden. */
     val DIAS = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
 
+    private val MARCAS = Regex("\\p{Mn}+")
+
+    /** Sin acentos, en minúsculas y sin orillas: para casar «Miercoles» o «lunes» con la lista. */
+    private fun normalDia(s: String): String =
+        Escrituras.recortarJs(Normalizer.normalize(s, Normalizer.Form.NFD).replace(MARCAS, "").lowercase(Locale.ROOT))
+
+    /** El día de la lista que es `s` sin fijarse en acentos, mayúsculas ni orillas; null si ninguno. */
+    fun diaDeLaLista(s: String): String? {
+        val n = normalDia(s)
+        if (n.isEmpty()) return null
+        return DIAS.firstOrNull { normalDia(it) == n }
+    }
+
+    /**
+     * v421: el día que muestra la hoja de editar. Uno de la lista escrito
+     * de otra forma («Miercoles», «lunes», « Martes ») es ese de la lista;
+     * uno que de verdad no casa se CONSERVA (el Spinner lo lleva como
+     * opción de más, ver opcionesDeDia) en vez de volverse «Lunes». Solo
+     * vacío (o puro espacio) sigue siendo «Lunes», como en openEditModal.
+     */
+    fun diaParaEditar(s: String): String {
+        if (Escrituras.recortarJs(s).isEmpty()) return DIAS[0]
+        return diaDeLaLista(s) ?: s
+    }
+
+    /** Las opciones del Spinner del día: la lista, y el día que traía el cliente si no está en ella. */
+    fun opcionesDeDia(actual: String): List<String> = if (actual in DIAS) DIAS else DIAS + actual
+
     // ═══ DUPLICADOS — buscarDuplicados / nombreSimilar ════════════════
 
     /**
      * `buscarDuplicados(nombre, tel, excluirKey)`: misma cuenta de dígitos
      * (8 o más) o nombre parecido, en el orden de la cartera.
      *
-     * NO SE REPRODUCE UN FALLO DE JS: `c.telefono.replace(...)` y
-     * `c.nombre.toLowerCase()` LANZAN si el teléfono o el nombre están
-     * guardados como número (los hay: ver NativeSheetPlugin.datosDeLaHoja).
-     * En JS eso tira guardarCliente antes del push y el alta no se guarda
-     * nunca, sin aviso (la hoja se rendía a los 45 s). Aquí se comparan
-     * con su texto, que es lo que JS habría querido hacer.
+     * Un teléfono o un nombre guardados como número se comparan con su
+     * texto (los hay: ver NativeSheetPlugin.datosDeLaHoja). Hasta la v420
+     * JS LANZABA ahí (`c.telefono.replace`, `c.nombre.toLowerCase`) y el
+     * alta no se guardaba nunca; en la v421 JS hace lo mismo que aquí.
      */
     fun buscarDuplicados(nombre: String, tel: String, cartera: List<Pair<String, Map<String, Any?>>>, excluir: String?): List<Pair<String, Map<String, Any?>>> {
         val digTel = soloDigitos(tel)
@@ -297,10 +333,15 @@ object FormularioCliente {
         }
     }
 
-    /** `nombreSimilar(a, b)`: iguales, o uno contiene al otro, en minúsculas y sin orillas. */
+    /**
+     * `nombreSimilar(a, b)`: iguales, o uno contiene al otro, en minúsculas
+     * y sin orillas. v421: un nombre vacío no se parece a nadie (''.includes
+     * hacía «posible duplicado» de TODA alta a un cliente sin nombre).
+     */
     fun nombreSimilar(a: String, b: String): Boolean {
         val x = Escrituras.recortarJs(a.lowercase(Locale.ROOT))
         val y = Escrituras.recortarJs(b.lowercase(Locale.ROOT))
+        if (x.isEmpty() || y.isEmpty()) return false
         return x == y || x.contains(y) || y.contains(x)
     }
 
@@ -419,15 +460,14 @@ object FormularioCliente {
     class PlanFotos(val nodo: Map<String, Any?>?, val tocarMini: Boolean, val mini: String?, val banderas: Map<String, Any?>)
 
     /**
-     * Con las dos fotos conocidas es fotosGuardarPara tal cual: el nodo
-     * con persona, domicilio (null borra) y actualizado; la miniatura de
-     * la persona (o se quita), y las dos banderas.
+     * fotosGuardarPara: el nodo con persona, domicilio (null borra) y
+     * actualizado; la miniatura de la persona (o se quita), y las banderas.
      *
-     * NO SE REPRODUCE UN FALLO DE JS: al editar, fotosCargar() es
-     * asíncrono y si Firebase no contestaba (o el gestor guardaba antes)
-     * fotosGuardarPara escribía {persona:null, domicilio:null} y BORRABA
-     * las fotos del cliente. Aquí lo que no se pudo leer no se toca: ni
-     * su hijo del nodo, ni su bandera, ni (si es la persona) la miniatura.
+     * Lo que no se pudo leer no se toca: ni su hijo del nodo, ni su
+     * bandera, ni (si es la persona) la miniatura. Hasta la v420 JS
+     * escribía {persona:null, domicilio:null} y BORRABA las fotos cuando
+     * fotosCargar no había contestado; en la v421 fotos-cliente.js
+     * (`sinLeer`) hace lo mismo que aquí.
      */
     fun planFotos(persona: Foto, domicilio: Foto, ahoraMs: Long): PlanFotos {
         val nodo = linkedMapOf<String, Any?>()
@@ -481,6 +521,30 @@ object FormularioCliente {
     }
 
     private val FECHA_VALIDA = Regex("([0-9]{4,})-([0-9]{2})-([0-9]{2})")
+
+    /**
+     * v421: `_montoDelCampo(s)` de guardarEdicion: parseFloat sin separadores
+     * de miles, «$» ni espacios (el \s de JS). «5,000» es 5000, no 5.
+     */
+    fun montoDelCampo(s: String): Double = Escrituras.parseFloatJs(sinSeparadores(s))
+
+    /** El texto de un monto sin «,», «$» ni espacios de JS. Las hojas lo usan también para validar. */
+    fun sinSeparadores(s: String): String {
+        val sb = StringBuilder(s.length)
+        for (ch in s) if (ch != ',' && ch != '$' && !HoyContrato.esEspacioJs(ch)) sb.append(ch)
+        return sb.toString()
+    }
+
+    /**
+     * v421: `_fechaLocalISO(new Date())` de guardarCliente: AAAA-MM-DD en la
+     * zona del teléfono, armada a mano (CLAUDE.md §7). Antes era la de UTC.
+     */
+    fun hoyLocal(ahoraMs: Long): String {
+        val cal = GregorianCalendar(TimeZone.getDefault())
+        cal.timeInMillis = ahoraMs
+        return cal.get(java.util.Calendar.YEAR).toString() + "-" + dos(cal.get(java.util.Calendar.MONTH) + 1) + "-" +
+            dos(cal.get(java.util.Calendar.DAY_OF_MONTH))
+    }
 
     /** `g('...-lat') ? parseFloat(g('...-lat')) : null` (el campo oculto no quita nada). */
     private fun coordenada(s: String): Double? {

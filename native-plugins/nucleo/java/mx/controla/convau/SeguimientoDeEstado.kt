@@ -116,6 +116,17 @@ class SeguimientoDeEstado<E : Any>(
     }
 
     /**
+     * v421 · El estado cambia SIN toque, porque cambió algo que JS también
+     * aplica por su cuenta (en Hoy, el cambio de día a medianoche:
+     * HoyContrato.alCambiarDeDia). No cuenta como toque: no cambia `n` ni
+     * lo que falta por confirmar. Con el estado desconocido no hace nada.
+     */
+    @Synchronized fun ajustar(cambio: (E) -> E) {
+        val e = estado ?: return
+        estado = cambio(e)
+    }
+
+    /**
      * Llegó un contrato de JS con su estado (`deJs`, null si no lo trajo o
      * no se pudo leer), el último `n` que JS recibió (`nDeJs`, null si
      * ninguno) y la marca de su sesión. `ahoraMs`: reloj monótono, el mismo

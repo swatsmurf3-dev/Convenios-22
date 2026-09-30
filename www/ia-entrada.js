@@ -257,16 +257,17 @@ export function variedadDesdeIA(guardado) {
 // La ventana, la normalización y el corte en frases viven aquí porque
 // también los necesita quien escriba la memoria sin WebView.
 export const VAR_VENTANA_IA = 3;
-// OJO (v418, sin corregir): el trato solo se normaliza con «señor» y
-// «señorita». Con «señora» —la regex exige espacio tras «señor»— el
-// nombre real de la clienta se guarda y sale en [FÓRMULAS QUEMADAS] de
-// los mensajes a OTROS clientes. Se deja tal cual: esta pieza mueve dónde
-// se calcula, no qué (memoria-nativa.mjs lo deja a la vista).
+// v421 · «SEÑORA» TAMBIÉN. Hasta la v420 el trato solo se normalizaba con
+// «señor» y «señorita»: con «señora» —la regex exigía espacio tras
+// «señor»— el nombre real de la clienta se guardaba y salía en
+// [FÓRMULAS QUEMADAS] de los mensajes a OTROS clientes. Lo usan el
+// teléfono y el servidor (la memoria de la hoja de Kotlin), así que se
+// corrige en los dos a la vez. Lo vigila memoria-entre-clientes.mjs.
 export function variedadNormalizarIA(t) {
   return String(t)
     .replace(/\([^)]*\d[^)]*\)/g, '(cuenta)')             // (01-01-07604-44859523)
     .replace(/\$\s?[\d.,]+/g, '$monto')                    // $456 · $1,250
-    .replace(/\b(señor|señorita)\s+[^\s,.;:]+(\s+[^\s,.;:]+)?/gi, '$1 NOMBRE')
+    .replace(/\b(señor|señora|señorita)\s+[^\s,.;:]+(\s+[^\s,.;:]+)?/gi, '$1 NOMBRE')
     .replace(/\s+/g, ' ').trim();
 }
 /**
@@ -383,11 +384,10 @@ function _pagoIdxIA(c, reloj) {
   const ini = reloj.fecha(c.fechaInicio), hoy = reloj.ahora;
   return Math.min(Math.floor((hoy - ini) / (7 * 864e5)) + 1, c.numeroPagos);
 }
-// OJO (heredado, sin corregir): un historial con HUECOS revienta aquí en
-// `x.fecha`, igual que getHist en index.html. En el teléfono eso tumba el
-// mensaje antes de pedirlo; en el servidor, el modo crudo contesta 500 y
-// el teléfono arma el suyo.
-function _getHistIA(c) { return Array.isArray(c.historialPagos) ? [...c.historialPagos] : Object.values(c.historialPagos || {}); }
+// v421: sin los huecos, igual que getHist en index.html. Antes un historial
+// con un pago borrado a la mitad reventaba en `x.fecha`: el teléfono se
+// quedaba sin mensaje y el modo crudo del servidor contestaba 500.
+function _getHistIA(c) { return (Array.isArray(c.historialPagos) ? [...c.historialPagos] : Object.values(c.historialPagos || {})).filter(x => x != null); }
 function _parseFechaDMYIA(s, reloj) {
   const m = String(s || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
   if (!m) return null;
@@ -867,10 +867,9 @@ export function negociacionV1IA(p) {
 // ══════════════════════════════════════════════════════════════════
 // Lo que generarMensajeDirecto arma con el mismo constructor que la
 // ficha. NO es el camino 'libre' de armarCobranza: aquél se escribió
-// para el panel v2 y difiere del teléfono en un caso real (en «Saber qué
-// pasó» el servidor calla los días y el teléfono los manda; ver
-// neg-libre-servidor.mjs). Como la hoja manda lo del teléfono, el
-// servidor arma ESTO.
+// para el panel v2 (ver neg-libre-servidor.mjs). Como la hoja manda lo
+// del teléfono, el servidor arma ESTO. (Hasta la v420 diferían además en
+// «Saber qué pasó»: aquí se mandaban los días de atraso. Ver diasEfectivos.)
 /**
  *   hoja: nombre, telefono, detalle, lineas, monto, dias, cuenta, oferta
  *         (el texto de cada campo) y escena, resultado, presion,
@@ -920,12 +919,8 @@ export function libreIA(p) {
   // que es LA situación cuya premisa es que no sabes si el cliente pagó.
   // Medido en el diferencial: mismo caso, dos mensajes, y el del teléfono
   // afirmaba un impago que el del servidor no afirmaba.
-  const diasEfectivos = (h.escena!=='seguimiento' && diasManual>0) ? diasManual : 0;
-  // OJO (v418, sin corregir): aquí falta `!_arbD.sit.sinDias`. «Saber qué
-  // pasó» apaga los días en la ficha y en armarCobranza (v406, "en las
-  // tres variantes"), pero el número libre del teléfono los sigue
-  // mandando como dias_de_atraso. Se conserva tal cual porque esta pieza
-  // mueve dónde se calcula, no qué: neg-libre-servidor.mjs lo mide.
+  // (diasEfectivos se calcula más abajo, junto al árbitro: necesita la
+  // situación arbitrada para saber si la situación calla los días.)
   // Los dos numeros viajan en el bloque de datos que se arma mas abajo,
   // con construirBloqueDatosIA y unidad 'dias' — el mismo que arma el
   // servidor. Aqui habia un [DATOS ADICIONALES] hecho a mano que no se
@@ -1007,6 +1002,13 @@ export function libreIA(p) {
     etapa: h.escena, objetivo: h.resultado,
     presion: h.presion, extension: h.extension
   });
+  // ── v421 · «SABER QUÉ PASÓ» TAMBIÉN CALLA LOS DÍAS AQUÍ ──────────
+  // La situación declara `sinDias` (v406, ia-nucleo.js): su dato es el
+  // monto, y contar días o semanas es reclamar. La ficha y armarCobranza
+  // lo respetaban "en las tres variantes"; el número libre no, y mandaba
+  // dias_de_atraso en ese mensaje. Se alinea con la ficha, que es la que
+  // sigue la decisión de la v406 (y dialogo.mjs la vigila en las dos).
+  const diasEfectivos = (h.escena!=='seguimiento' && !_arbD.sit.sinDias && diasManual>0) ? diasManual : 0;
   const _presD = PRESIONES_V2.find(x=>x.v===_arbD.presionEf) || PRESIONES_V2[1];
   const _objD  = OBJETIVOS_V2.find(x=>x.v===_arbD.objetivoEf) || OBJETIVOS_V2[0];
   const _solD  = SOLUCIONES_IA.find(x=>x.v===h.solucion) || SOLUCIONES_IA[0];

@@ -56,8 +56,16 @@
  * Casos que se dejan FUERA a propósito, porque la diferencia no es de
  * este port sino de Cartera.kt y ya está anotada ahí o en CAMBIOS-v412:
  * numeroPagos ausente en un convenio, fechaInicio sin ceros
- * ("2026-3-5"), números guardados como texto, liquidadoManual que no sea
- * booleano y un nombre que no es texto (hace lanzar a _hoyIniciales).
+ * ("2026-3-5"), números guardados como texto y liquidadoManual que no sea
+ * booleano. (Hasta la v420 también un nombre que no es texto, que hacía
+ * lanzar a _hoyIniciales; desde la v421 entra.)
+ *
+ * v421 · LO CORREGIDO (sección 9b y las negativas de la 12): la búsqueda
+ * ya no lanza con un numCliente numérico o un nombre que no es texto, la
+ * cabecera trae la fecha del día que se ve, el título vacío dice ese día,
+ * y Hoy cambia de día a medianoche (al repintar y al entrar a cada toque)
+ * si lo que se veía era «hoy». Cada corrección tiene su descompostura en
+ * MUT que planta de vuelta lo de la v420, y la corrida la TIENE que ver.
  *
  * Uso:  node herramientas/espejo-hoy.mjs                  (cuatro zonas horarias)
  *       node herramientas/espejo-hoy.mjs --junit          (el caso fijo de HoyContratoTest, en JSON)
@@ -136,7 +144,9 @@ const TABLA_ES = (() => {
 // ════════════════════════════════════════════════════════════════════
 // MUT: las descomposturas a propósito de la prueba negativa (sección 12).
 // En la corrida normal están todas en false y la transcripción es la del .kt.
-const MUT = { fechaCompletaDelDia: false, trimKotlin: false, busquedaSinLanzar: false, calFromKeySinSiglo: false, seleccionEsHoy: false };
+const MUT = { fechaCompletaDeHoy: false, trimKotlin: false, busquedaLanza: false, calFromKeySinSiglo: false, seleccionEsHoy: false,
+  // v421 · lo de la v420, plantado de vuelta
+  tituloSiempreHoy: false, sinCambioDeDia: false };
 
 const REAL_DATE = Date;
 const MS_DIA = 86400000, MS_SEMANA = 7 * MS_DIA;
@@ -373,14 +383,22 @@ function k_alElegirDia(e, key) { if (key === '') return e; const f = k_fechaDeCa
 const k_alMoverSemana = (e, dias) => ({ ...e, franja: k_sumarDias(e.franja, dias) });
 const k_alVolverAHoy = (e, ahora) => ({ ...e, dia: k_fechaDe(ahora), franja: k_fechaDe(ahora) });
 const k_alCerrar = e => ({ ...e, busqueda: '' });
+/** v421 · alCambiarDeDia: el día elegido (y la franja) que eran el hoy de antes pasan al nuevo. MUT.sinCambioDeDia = la v420. */
+function k_alCambiarDeDia(e, antes, ahora) {
+  if (MUT.sinCambioDeDia || k_mismaFecha(antes, ahora)) return e;
+  return { ...e, dia: k_mismaFecha(e.dia, antes) ? ahora : e.dia, franja: k_mismaFecha(e.franja, antes) ? ahora : e.franja };
+}
 const k_mismoEstado = (a, b) => a != null && b != null && k_mismaFecha(a.dia, b.dia) && k_mismaFecha(a.franja, b.franja) && a.busqueda === b.busqueda;
 
 class JsLanza extends Error { constructor(m) { super(m); this.jsLanza = true; } }
 function k_minusculasDe(v) {
-  if (!k_verdadero(v)) return '';
-  if (typeof v === 'string') return k_minusculasJs(v);
-  if (MUT.busquedaSinLanzar) return k_texto(v).toLowerCase();
-  throw new JsLanza('TypeError: (' + k_texto(v) + ').toLowerCase is not a function');
+  if (MUT.busquedaLanza) {   // la de la v420: `(v||'').toLowerCase()`
+    if (!k_verdadero(v)) return '';
+    if (typeof v === 'string') return k_minusculasJs(v);
+    throw new JsLanza('TypeError: (' + k_texto(v) + ').toLowerCase is not a function');
+  }
+  // v421 · `String(v ?? '').toLowerCase()` (FichaContrato.texto es el String() de JS).
+  return v == null ? '' : k_minusculasJs(String(v));
 }
 function k_coincide(c, q) {
   if (!q.length) return true;
@@ -428,12 +446,13 @@ function k_armarEn(clientes, ahora, e) {
   for (const c of cobrados) for (const p of c.pagos) if (p.fecha === fechaDia) { const m = p.monto; if (m != null && !isNaN(m)) recaudado += m; }
   const meta = porVisitar + cobrados.length;
   const pct = meta > 0 ? Math.floor(cobrados.length / meta * 100 + 0.5) : 0;   // Math.round de Java
-  const fc = MUT.fechaCompletaDelDia ? sel : hoy;
+  const fc = MUT.fechaCompletaDeHoy ? hoy : sel;   // v421: la del día que se ve
   const cabecera = { diaNombre: K_DIAS_ES[dow], fechaCompleta: fc.dia + ' de ' + K_MESES_ES[fc.mes - 1] + ' de ' + fc.anio,
     cobrados: cobrados.length, pendientes: porVisitar, vencidos: vencidos.length, recaudadoTxt: k_fmt(recaudado), pct, aviso: '' };
   let vacio = null;
   if (!clientesDia.length && !vencidos.length && !rutas.length)
-    vacio = { icono: '\uD83D\uDE34', titulo: 'Nada programado para hoy', detalle: 'No hay cobros para ' + K_DIAS_ES[dow] + '.' };
+    vacio = { icono: '\uD83D\uDE34', detalle: 'No hay cobros para ' + K_DIAS_ES[dow] + '.',
+      titulo: (MUT.tituloSiempreHoy || k_mismaFecha(sel, hoy)) ? 'Nada programado para hoy' : 'Nada programado para el ' + K_DIAS_ES[dow].toLowerCase() + ' ' + sel.dia };
   else if (q.length && !pendShow.length && !cobShow.length && !rutShow.length && !venShow.length)
     vacio = { icono: '\uD83D\uDD0D', titulo: 'Sin coincidencias', detalle: 'Ningún cliente de hoy coincide con "' + q + '".' };
   const conteo = (m, t) => q.length ? `${m} de ${t}` : String(m);
@@ -466,6 +485,7 @@ class K_Seguimiento {
   tocar(nuevo, ahora, pinta) { this.contador++; this.esperado = this.contador; this.estado = nuevo; this.prediccion = nuevo != null; this.ultimoToque = ahora;
     this.kotlinPinto = pinta && nuevo != null; this.toques++; return this.contador; }
   noPinto() { this.kotlinPinto = false; }
+  ajustar(f) { if (this.estado != null) this.estado = f(this.estado); }   // v421: sin toque
   llegaDeJs(deJs, nDeJs, sesion, ahora) {
     if (deJs == null) return { pintar: true, desfase: null, atrasado: false };
     const n = nDeJs ?? -1;
@@ -599,6 +619,7 @@ const CODIGO = [
   recortar('function _hoyContratoNativo()'),
   linea(/let _hoyNativoN = null;/), linea(/const _SESION_JS = [^\n]*;/), linea(/const _cobrosNativos = \{\};/),
   recortar('function _hoyAnotarN(d)'), recortar('function _hoyEstadoJson(sel)'),
+  linea(/let _hoyUltimoHoy = [^\n]*;/), recortar('function _hoyAlCambiarDeDia()'),
   recortar('function _franja14Dias()'), recortar('function _agendaCargaPorDow()'),
   linea(/let _hoyListenersNativosListos=false;/), linea(/let _hoyNativaPedida=false;/),
   recortar('function _abrirHoyNativaSiCorresponde()'), recortar('window._actualizarHoyNativa=function()') + ';',
@@ -632,7 +653,8 @@ function nuevoJs() {
     ${CODIGO}
     let calSelectedDate = _calNormalizar(new Date()); let calStripStart = _calNormalizar(new Date()); let hoyBusqueda = '';
     globalThis.__db = db => { DB = db; };
-    globalThis.__estado = (dia, franja, q) => { calSelectedDate = _calFromKey(dia); calStripStart = _calFromKey(franja); hoyBusqueda = q; };
+    // v421: el estado se pone AHORA, así que el hoy de la última vista es el de ahora (si no, un reloj que saltó de día movería el estado).
+    globalThis.__estado = (dia, franja, q) => { calSelectedDate = _calFromKey(dia); calStripStart = _calFromKey(franja); hoyBusqueda = q; _hoyUltimoHoy = _calNormalizar(new Date()); };
     globalThis.__contrato = _hoyContratoNativo;
     globalThis.__abrir = _abrirHoyNativaSiCorresponde;
     globalThis.__fmt = fmt; globalThis.__ini = _hoyIniciales; globalThis.__ape = _hoyApellido;
@@ -711,6 +733,12 @@ function cartera(ahora, n, numClienteNumero) {
   const claves = Array.from({ length: n }, (_, i) => '-N' + (1000000 + Math.floor(azar() * 8999999)).toString(36) + i.toString(36));
   claves.sort();
   for (const k of claves) db[k] = cliente(ahora, numClienteNumero);
+  // v421: uno de cada ~31 con un nombre que no es texto (hasta la v420 hacía lanzar a
+  // _hoyIniciales y a la búsqueda). Sin gastar azar: la semilla de las demás secciones no se mueve.
+  claves.forEach((k, i) => { if ((i * 7 + n) % 31 === 3) db[k].nombre = [12345, 7, 3.5, true][i % 4]; });
+  // v421: uno de cada ~13 con un HUECO en el historial (un pago borrado de en medio: arreglo disperso,
+  // como lo da el SDK Web). Hasta la v420 hacía lanzar a _hoyContratoNativo. Tampoco gasta azar.
+  claves.forEach((k, i) => { const h = db[k].historialPagos; if ((i * 5 + n) % 13 === 2 && Array.isArray(h) && h.length > 1) delete h[0]; });
   return db;
 }
 /** Lo que se busca: ya como lo deja el oyente (recortado, en minúsculas), salvo la mayúscula a propósito. */
@@ -856,7 +884,7 @@ function datosJunit() {
   const hoy = k_fechaDe(ahora);
   // Los estados fijos, cada uno por una razón.
   const estados = [
-    ['otroDia', 'el martes 29, con la franja desde el lunes 21: cobrados de ESE día, la fecha de hoy en la cabecera, sin búsqueda',
+    ['otroDia', 'el martes 29, con la franja desde el lunes 21: cobrados de ESE día, la fecha de ESE día en la cabecera (v421), sin búsqueda',
       { dia: { anio: 2026, mes: 9, dia: 29 }, franja: { anio: 2026, mes: 9, dia: 21 }, busqueda: '' }],
     ['busqueda', 'hoy, buscando «an» (nombre en minúsculas, conteo «x de y»)', { dia: hoy, franja: hoy, busqueda: 'an' }],
     ['busquedaPorNumero', 'hoy, buscando por número de cliente «09305»', { dia: hoy, franja: hoy, busqueda: '09305' }],
@@ -871,12 +899,35 @@ function datosJunit() {
     if (dif) throw new Error('el port no da lo de JS en «' + nombre + '»: ' + dif);
     return { nombre, por, e, js };
   });
-  // La búsqueda que hace lanzar a JS: un numCliente guardado como número.
+  // Un numCliente guardado como número: hasta la v420 la búsqueda de JS lanzaba con él; desde la v421 se busca en su texto.
   const dbLanza = { ...db, '-J19': { tipo: 'convenio', nombre: 'Numero Como Numero', zona: 'Centro', numCliente: 1774743, numeroPagos: 30, pagosRealizados: 20, cuotaSemanal: 304, fechaInicio: iso(ahora - 10 * MS_SEMANA), diaPago: 'Lunes' } };
-  let lanzaJs = false;
-  try { contratoJs(dbLanza, ahora, { dia: hoy, franja: hoy, busqueda: 'zzz' }); } catch { lanzaJs = true; }
-  if (!lanzaJs) throw new Error('el caso que hace lanzar a JS ya no lanza');
+  const conNumero = q => {
+    try { return arbolDeJs(contratoJs(dbLanza, ahora, { dia: hoy, franja: hoy, busqueda: q }), true); }
+    catch (err) { throw new Error('la búsqueda «' + q + '» con un numCliente numérico vuelve a lanzar: ' + err.message); }
+  };
   const sinLanzar = contratoJs(dbLanza, ahora, { dia: hoy, franja: hoy, busqueda: 'numero' });   // su nombre coincide antes de llegar al número
+  const numeroZzz = conNumero('zzz'), numeroPorNumero = conNumero('177474');
+  if (!numeroPorNumero.secciones.length) throw new Error('la búsqueda «177474» no encuentra el numCliente numérico');
+  // El vacío de un día sin nadie: hoy dice «para hoy»; otro día, ese día (v421).
+  const vacioHoy = arbolDeJs(contratoJs({}, ahora, { dia: hoy, franja: hoy, busqueda: '' }), true);
+  const vacioOtroDia = arbolDeJs(contratoJs({}, ahora, { dia: { anio: 2026, mes: 9, dia: 29 }, franja: hoy, busqueda: '' }), true);
+  // El cambio de día a medianoche contra el _hoyAlCambiarDeDia REAL (v421): el estado se pone el lunes 28 a
+  // mediodía y la vista se vuelve a armar a la hora de cada caso.
+  const cambios = [
+    ['lo que se veía era «hoy»: pasa al martes, con la franja', { dia: hoy, franja: hoy, busqueda: 'an' }, new REAL_DATE(2026, 8, 29, 0, 5).getTime()],
+    ['un día elegido a propósito se queda; la franja que empezaba hoy, no', { dia: { anio: 2026, mes: 10, dia: 2 }, franja: hoy, busqueda: '' }, new REAL_DATE(2026, 8, 29, 7, 0).getTime()],
+    ['hoy con la franja desde antes: el día pasa, la franja se queda', { dia: hoy, franja: { anio: 2026, mes: 9, dia: 21 }, busqueda: '' }, new REAL_DATE(2026, 8, 29, 0, 0).getTime()],
+    ['el mismo día, más tarde: nada cambia', { dia: hoy, franja: hoy, busqueda: '' }, new REAL_DATE(2026, 8, 28, 23, 59, 59, 999).getTime()],
+    ['tres días después: al nuevo hoy', { dia: hoy, franja: hoy, busqueda: '' }, new REAL_DATE(2026, 9, 1, 9, 0).getTime()],
+  ].map(([por, e, t2]) => {
+    RELOJ.ahora = ahora;
+    const x = nuevoJs();
+    x.ctx.__db(db); x.ctx.__estado(k_clave(e.dia), k_clave(e.franja), e.busqueda);
+    RELOJ.ahora = t2;
+    const fin = k_leerEstado(x.ctx.__contrato().estadoJson).estado;
+    RELOJ.ahora = ahora;
+    return { por, e, hoy2: k_fechaDe(t2), fin };
+  });
   // _calFromKey con sus desbordes, según V8.
   const claves = ['2026-09-29', '2026-13-40', '2026-02-30', '2026-00-00', '2026-1-5', '0026-09-29', '99-12-31', '100-01-01', '2026-09',
     '2026-09-29-7', ' 2026 - 09 - 29 ', '2026-0x1-0x1F', '2026-1e1-1', '2026-2.9-3.9', '-5-01-01', '2026--1-1', 'x-1-1', '', '2026-09-29T10',
@@ -904,7 +955,8 @@ function datosJunit() {
       toques.push([ev, d, JSON.parse(e.pagos[e.pagos.length - 1].estadoJson)]);
     }
   }
-  return { ahora, db, lista, contratos, dbLanza: k_lista(dbLanza), sinLanzar: arbolDeJs(sinLanzar, true), claves, minusculas, recortes, toques };
+  return { ahora, db, lista, contratos, dbLanza: k_lista(dbLanza), sinLanzar: arbolDeJs(sinLanzar, true), numeroZzz, numeroPorNumero,
+    vacioHoy, vacioOtroDia, cambios, claves, minusculas, recortes, toques };
 }
 
 /** Un paseo fijo de SeguimientoDeEstado, con lo que decide la transcripción. */
@@ -982,7 +1034,7 @@ class HoyNavegacionTest {
   p('    /** La cartera de HoyContratoTest, como la da FirebaseNativeBridge. */');
   p('    private val clientes = listOf(\n' + d.lista.map(c => ktCliente(c, S)).join(',\n') + '\n    )');
   p('');
-  p('    /** La misma, más un numCliente guardado como número: la búsqueda de JS lanza con él. */');
+  p('    /** La misma, más un numCliente guardado como número (hasta la v420 la búsqueda de JS lanzaba con él). */');
   p('    private val conNumero = clientes + listOf(\n' + ktCliente(d.dbLanza[d.dbLanza.length - 1], S) + '\n    )');
   for (const c of d.contratos) {
     p('');
@@ -991,6 +1043,18 @@ class HoyNavegacionTest {
   }
   p('');
   p('    private fun busquedaNumero(): Map<String, Any?> = ' + kt(d.sinLanzar, '    '));
+  p('');
+  p('    /** v421: una búsqueda que nadie cumple, con el numCliente numérico en la cartera. */');
+  p('    private fun numeroZzz(): Map<String, Any?> = ' + kt(d.numeroZzz, '    '));
+  p('');
+  p('    /** v421: buscando «177474», que solo está en el numCliente guardado como número. */');
+  p('    private fun numeroPorNumero(): Map<String, Any?> = ' + kt(d.numeroPorNumero, '    '));
+  p('');
+  p('    /** v421: una cartera vacía, hoy. */');
+  p('    private fun vacioHoy(): Map<String, Any?> = ' + kt(d.vacioHoy, '    '));
+  p('');
+  p('    /** v421: una cartera vacía, el martes 29: el título dice ese día. */');
+  p('    private fun vacioOtroDia(): Map<String, Any?> = ' + kt(d.vacioOtroDia, '    '));
   for (const c of d.contratos) {
     p('');
     p('    @Test');
@@ -1000,15 +1064,28 @@ class HoyNavegacionTest {
   }
   p(`
     @Test
-    fun laBusquedaQueHaceLanzarAJsTambienLanzaAqui() {
+    fun laBusquedaYaNoLanzaConUnNumClienteNumerico() {
+        // v421 · hasta la v420, (c.numCliente||'').toLowerCase() hacía lanzar a JS (y a Kotlin, por copiarlo)
+        // con un numCliente guardado como número. Ahora se busca en String(x ?? '').
         try {
-            HoyContrato.armarEn(conNumero, ahora, HoyContrato.Estado(f(2026, 9, 28), f(2026, 9, 28), "zzz"))
-            fail("JS lanza con un numCliente numérico y Kotlin no")
-        } catch (_: HoyContrato.JsLanza) {
+            assertNull(EspejoArbol.primeraDiferencia(numeroZzz(),
+                HoyContrato.armarEn(conNumero, ahora, HoyContrato.Estado(f(2026, 9, 28), f(2026, 9, 28), "zzz"))))
+            assertNull(EspejoArbol.primeraDiferencia(numeroPorNumero(),
+                HoyContrato.armarEn(conNumero, ahora, HoyContrato.Estado(f(2026, 9, 28), f(2026, 9, 28), "177474"))))
+        } catch (e: HoyContrato.JsLanza) {
+            fail("la búsqueda vuelve a lanzar: " + e.message)
         }
-        // Si su nombre coincide antes de llegar al número, JS no lanza.
         assertNull(EspejoArbol.primeraDiferencia(busquedaNumero(),
             HoyContrato.armarEn(conNumero, ahora, HoyContrato.Estado(f(2026, 9, 28), f(2026, 9, 28), "numero"))))
+    }
+
+    @Test
+    fun elVacioDiceElDiaQueSeVe() {
+        // v421 · el título decía «Nada programado para hoy» en cualquier día.
+        assertNull(EspejoArbol.primeraDiferencia(vacioHoy(),
+            HoyContrato.armarEn(emptyList(), ahora, HoyContrato.Estado(f(2026, 9, 28), f(2026, 9, 28), ""))))
+        assertNull(EspejoArbol.primeraDiferencia(vacioOtroDia(),
+            HoyContrato.armarEn(emptyList(), ahora, HoyContrato.Estado(f(2026, 9, 29), f(2026, 9, 28), ""))))
     }
 
     @Test
@@ -1021,6 +1098,26 @@ class HoyNavegacionTest {
         assertFalse(HoyContrato.armar(clientes, ahora).containsKey("franja"))
     }
 `);
+  p('    @Test');
+  p('    fun cambioDeDiaComoJs() {');
+  p(`${S}// v421 · lo que deja _hoyAlCambiarDeDia (el JS real) cuando la fecha cambia desde la última vista (lunes 28).`);
+  for (const c of d.cambios) {
+    p(`${S}// ${c.por}`);
+    p(`${S}assertEquals(${ktEstado(c.fin)}, HoyContrato.alCambiarDeDia(${ktEstado(c.e)}, f(2026, 9, 28), ${ktFecha(c.hoy2)}))`);
+  }
+  p(`${S}// SeguimientoDeEstado.ajustar no es un toque: no cambia n ni lo que falta por confirmar.`);
+  p(`${S}val s = SeguimientoDeEstado<HoyContrato.Estado>(4000L)`);
+  p(`${S}s.ajustar { HoyContrato.alCambiarDeDia(it, f(2026, 9, 28), f(2026, 9, 29)) }`);
+  p(`${S}assertNull(s.actual())`);
+  p(`${S}s.llegaDeJs(HoyContrato.Estado(f(2026, 9, 28), f(2026, 9, 28), ""), null, "A", 0L)   // primer contrato de JS: se adopta`);
+  p(`${S}assertEquals(1L, s.tocar(HoyContrato.Estado(f(2026, 9, 28), f(2026, 9, 28), "a"), 100L, true))`);
+  p(`${S}s.ajustar { HoyContrato.alCambiarDeDia(it, f(2026, 9, 28), f(2026, 9, 29)) }`);
+  p(`${S}assertEquals(HoyContrato.Estado(f(2026, 9, 29), f(2026, 9, 29), "a"), s.actual())`);
+  p(`${S}assertEquals(1, s.toques)`);
+  p(`${S}// JS procesó el toque ya en el día nuevo (su cambio de día va antes del toque): el mismo estado, sin desfase.`);
+  p(`${S}assertNull(s.llegaDeJs(HoyContrato.Estado(f(2026, 9, 29), f(2026, 9, 29), "a"), 1L, "A", 200L).desfase)`);
+  p('    }');
+  p('');
   p('    @Test');
   p('    fun calFromKeyComoV8() {');
   for (const [k, v] of d.claves) p(`${S}assertEquals(${ktCadena(k)}, ${v == null ? 'null' : ktCadena(v)}, HoyContrato.fechaDeCalFromKey(${ktCadena(k)})?.let { HoyContrato.clave(it) })`);
@@ -1136,7 +1233,7 @@ if (ARGS.includes('--junit-kotlin')) {
 }
 // 3 · iniciales y apellido contra las funciones reales
 {
-  const nombres = [...NOMBRES, null, undefined, 'x', ' \uFEFFAna\u3000Bel ', 'ß straße', 'éa'];
+  const nombres = [...NOMBRES, null, undefined, 'x', ' \uFEFFAna\u3000Bel ', 'ß straße', 'éa', 12345, 3.5, true];   // v421: los que no son texto ya no lanzan
   const malos = nombres.filter(n => JS.ctx.__ini(n) !== k_iniciales(n) || JS.ctx.__ape(n) !== k_apellido(n));
   comprueba('iniciales y apellido: iguales en nombres raros (NBSP, U+3000, BOM, ß)', malos.length === 0, JSON.stringify(malos));
 }
@@ -1381,7 +1478,8 @@ const enOrden = (txt, trozos) => { let desde = 0; for (const x of trozos) { cons
 }
 
 // 9 · el contrato en CUALQUIER estado: otro día, su franja y la búsqueda
-const stats = { carteras: 0, comparadas: 0, otroDia: 0, conBusqueda: 0, lanzan: 0, sinCoincidencias: 0, franjasConSeleccion: 0, fechaDistinta: 0 };
+const stats = { carteras: 0, comparadas: 0, otroDia: 0, conBusqueda: 0, lanzan: 0, sinCoincidencias: 0, franjasConSeleccion: 0, fechaDistinta: 0,
+  busquedaNoTexto: 0, vacioOtroDia: 0, huecoDelDia: 0 };
 function corridaEstados(nCarteras, st) {
   let malos = 0, primera = '';
   for (let i = 0; i < nCarteras; i++) {
@@ -1393,7 +1491,8 @@ function corridaEstados(nCarteras, st) {
     try { nat = k_armarEn(k_lista(db), ahora, e); } catch (err) { if (err.jsLanza) lanzoK = true; else throw err; }
     if (st) st.carteras++;
     if (lanzoJs !== lanzoK) { malos++; if (!primera) primera = `JS ${lanzoJs ? 'lanza' : 'no lanza'} y el port ${lanzoK ? 'lanza' : 'no lanza'} con «${e.busqueda}»`; continue; }
-    if (lanzoJs) { if (st) st.lanzan++; continue; }
+    // v421: la búsqueda ya no hace lanzar a JS (ni al port): que lancen los dos también es un fallo.
+    if (lanzoJs) { if (st) st.lanzan++; malos++; if (!primera) primera = `JS y el port lanzan con «${e.busqueda}»`; continue; }
     const js = arbolDeJs(pj, true);
     const ej = k_leerEstado(pj.estadoJson);
     let dif = k_primeraDiferencia(js, nat);
@@ -1404,7 +1503,11 @@ function corridaEstados(nCarteras, st) {
       if (e.busqueda) st.conBusqueda++;
       if (js.vacio && js.vacio.titulo === 'Sin coincidencias') st.sinCoincidencias++;
       if (js.franja.some(x => x.esSeleccionado)) st.franjasConSeleccion++;
-      if (k_diaDeLaSemana(e.dia) !== new REAL_DATE(ahora).getDay()) st.fechaDistinta++;   // otro nombre de día, con la fecha de hoy
+      if (k_diaDeLaSemana(e.dia) !== new REAL_DATE(ahora).getDay()) st.fechaDistinta++;   // otro nombre de día (v421: con SU fecha)
+      if (e.busqueda && Object.values(db).some(c => (c.nombre != null && typeof c.nombre !== 'string') || (c.numCliente != null && typeof c.numCliente !== 'string'))) st.busquedaNoTexto++;
+      if (js.vacio && js.vacio.titulo.startsWith('Nada programado para el ')) st.vacioOtroDia++;
+      if (Object.values(db).some(c => Array.isArray(c.historialPagos) && c.historialPagos.length !== Object.keys(c.historialPagos).length &&
+        DIAS_SEMANA[c.diaPago] === k_diaDeLaSemana(e.dia))) st.huecoDelDia++;
     }
     if (dif) { malos++; if (!primera) primera = dif + ` (día ${k_clave(e.dia)}, franja ${k_clave(e.franja)}, «${e.busqueda}»)`; }
   }
@@ -1414,10 +1517,66 @@ function corridaEstados(nCarteras, st) {
   const t0 = Date.now();
   const { malos, primera } = corridaEstados(2500, stats);
   comprueba(`contrato en cualquier estado: ${miles(stats.carteras)} carteras al azar, ${miles(stats.comparadas)} idénticas a JS con su franja y su estadoJson · ` +
-    `${stats.lanzan} búsquedas que hacen lanzar a JS (y al port) · ${((Date.now() - t0) / 1000).toFixed(1)} s`, malos === 0, primera);
+    `v421: JS lanzó en ${stats.lanzan} (tienen que ser 0) · ${((Date.now() - t0) / 1000).toFixed(1)} s`, malos === 0 && stats.lanzan === 0, primera);
   comprueba(`…y se ejercita todo: ${stats.otroDia} en otro día (${stats.fechaDistinta} con otro nombre de día), ${stats.conBusqueda} con búsqueda, ` +
-    `${stats.sinCoincidencias} sin coincidencias, ${stats.franjasConSeleccion} franjas con el día elegido`,
-    stats.otroDia > 800 && stats.conBusqueda > 800 && stats.lanzan > 50 && stats.sinCoincidencias > 50 && stats.franjasConSeleccion > 800 && stats.fechaDistinta > 300);
+    `${stats.sinCoincidencias} sin coincidencias, ${stats.franjasConSeleccion} franjas con el día elegido · v421: ${stats.busquedaNoTexto} búsquedas con un nombre o numCliente que no es texto, ` +
+    `${stats.vacioOtroDia} vacíos de otro día, ${stats.huecoDelDia} con un hueco en el historial de un cliente de ese día`,
+    stats.otroDia > 800 && stats.conBusqueda > 800 && stats.sinCoincidencias > 50 && stats.franjasConSeleccion > 800 && stats.fechaDistinta > 300 &&
+    stats.busquedaNoTexto > 300 && stats.vacioOtroDia > 50 && stats.huecoDelDia > 100);
+}
+
+// 9b · v421: HOY CAMBIA DE DÍA A MEDIANOCHE, contra el _hoyAlCambiarDeDia REAL
+/**
+ * El estado se pone a una hora (t1) y la vista se vuelve a armar a otra
+ * (t2: el mismo día, horas después, al día siguiente o días después), por
+ * los dos caminos por los que JS lo aplica: al repintar (_hoyContratoNativo)
+ * y al entrar a un toque (_hoyAnotarN, antes del toque). Kotlin (transcrito)
+ * hace alCambiarDeDia antes de todo, como HoyNavegacion.estadoParaPintar.
+ */
+function corridaDias(n, st) {
+  let malos = 0, primera = '', movidos = 0, quietos = 0, porToque = 0;
+  const mal = t => { malos++; if (!primera) primera = t; };
+  for (let i = 0; i < n; i++) {
+    const t1 = uno(AHORAS) + entre(-3, 3) * MS_DIA + entre(-600, 600) * 60000;
+    const db = cartera(t1, uno([0, 1, 5, 12, 40]), 0.1);
+    const hoy1 = k_fechaDe(t1);
+    const r = azar();
+    const e = r < 0.6 ? { dia: hoy1, franja: hoy1, busqueda: azar() < 0.3 ? uno(BUSQUEDAS) : '' }
+      : r < 0.8 ? { dia: hoy1, franja: k_sumarDias(hoy1, -entre(1, 10)), busqueda: '' }
+      : { dia: k_sumarDias(hoy1, uno([-5, -1, 1, 2, 6])), franja: hoy1, busqueda: '' };
+    const t2 = t1 + uno([0, entre(1, 90) * 60000, MS_DIA, entre(1, 3) * MS_DIA + entre(-300, 300) * 60000, (24 * 60 - 1) * 60000]);
+    const hoy2 = k_fechaDe(t2);
+    const esperado = k_alCambiarDeDia(e, hoy1, hoy2);
+    const cambio = !k_mismaFecha(hoy1, hoy2);
+    // (a) al repintar
+    RELOJ.ahora = t1;
+    const x = nuevoJs();
+    x.ctx.__db(db); x.ctx.__estado(k_clave(e.dia), k_clave(e.franja), e.busqueda);
+    RELOJ.ahora = t2;
+    const pj = x.ctx.__contrato();
+    const ej = k_leerEstado(pj.estadoJson).estado;
+    if (!k_mismoEstado(ej, esperado)) { mal(`al repintar: JS ${pj.estadoJson} · port ${JSON.stringify(esperado)} (de ${k_clave(hoy1)} a ${k_clave(hoy2)})`); continue; }
+    if (cambio && k_mismaFecha(e.dia, hoy1) && !k_mismaFecha(ej.dia, hoy2)) { mal('JS se quedó en el día de antes: ' + pj.estadoJson); continue; }
+    const dif = k_primeraDiferencia(arbolDeJs(pj, true), k_armarEn(k_lista(db), t2, ej));
+    if (dif) { mal('al repintar: ' + dif); continue; }
+    if (cambio && k_mismaFecha(e.dia, hoy1)) movidos++; else quietos++;
+    // (b) al entrar a un toque (buscar): el cambio de día va ANTES del toque, en los dos lados
+    RELOJ.ahora = t1;
+    const y = nuevoJs();
+    y.ctx.__db(db); y.ctx.__abrir(); y.ctx.__estado(k_clave(e.dia), k_clave(e.franja), e.busqueda);
+    RELOJ.ahora = t2;
+    const texto = uno(TEXTOS_DIA);
+    y.e.oyentes.get('buscarHoy')({ texto, n: 1 });
+    y.ctx._actualizarHoyNativa();
+    const pt = y.e.pagos[y.e.pagos.length - 1];
+    const et = k_leerEstado(pt.estadoJson);
+    const esperadoT = k_alBuscar(k_alCambiarDeDia(e, hoy1, hoy2), texto);
+    if (et.n !== 1 || !k_mismoEstado(et.estado, esperadoT)) { mal(`al buscar «${texto}»: JS ${pt.estadoJson} · port ${JSON.stringify(esperadoT)}`); continue; }
+    porToque++;
+  }
+  RELOJ.ahora = AHORAS[0];
+  if (st) Object.assign(st, { movidos, quietos, porToque });
+  return { malos, primera };
 }
 
 // 10 · cada toque: la regla de Kotlin contra el oyente REAL, con el `n` de vuelta
@@ -1453,11 +1612,9 @@ function corridaToques(nSecuencias, st) {
       let pj = null, lanzoJs = false;
       try { ctx._actualizarHoyNativa(); pj = e.pagos[e.pagos.length - 1]; } catch { lanzoJs = true; }
       if (lanzoJs) {
+        // v421: la búsqueda ya no hace lanzar a JS; si lanza, es un fallo.
         lanzan++;
-        let lanzoK = false;
-        try { k_armarEn(k_lista(db), ahora, k); } catch (err) { lanzoK = !!err.jsLanza; }
-        if (!lanzoK) { malos++; if (!primera) primera = `${ev}: JS lanza y el port no`; }
-        // JS sigue con su estado: se lee con una búsqueda vacía para seguir comparando.
+        malos++; if (!primera) primera = `${ev} ${JSON.stringify(datos)}: JS lanzó`;
         continue;
       }
       const ej = k_leerEstado(pj.estadoJson);
@@ -1480,8 +1637,8 @@ const statsToques = {};
   const { malos, primera } = corridaToques(600, statsToques);
   const pe = statsToques.porEvento;
   comprueba(`toques: ${miles(statsToques.pasos)} contra los oyentes reales (buscar ${pe.buscarHoy}, día ${pe.hoyDia}, semana ${pe.hoySemana}, hoy ${pe.hoyVolverHoy}, cerrar ${pe.hoyCerrada}) · ` +
-    `mismo estado, mismo n y mismo contrato · ${statsToques.lanzan} búsquedas que hacen lanzar a JS · ${statsToques.invalidas} fechas inválidas que los dos ven`,
-    malos === 0 && statsToques.pasos > 3000 && statsToques.invalidas > 20 && statsToques.lanzan > 10, primera);
+    `mismo estado, mismo n y mismo contrato · v421: JS lanzó en ${statsToques.lanzan} (tienen que ser 0) · ${statsToques.invalidas} fechas inválidas que los dos ven`,
+    malos === 0 && statsToques.pasos > 3000 && statsToques.invalidas > 20 && statsToques.lanzan === 0, primera);
 }
 
 // 11 · SeguimientoDeEstado paseado contra los oyentes reales, con JS atrasado
@@ -1578,10 +1735,23 @@ function paseo(recarga, reglaMala) {
   comprueba(`prueba negativa: con una regla de búsqueda portada mal, ${vistos} de 60 paseos dan desfase (el espejo cerraría la compuerta)`, vistos > 30);
 }
 
+// 11b · v421: el cambio de día (corridaDias, arriba). Va después de las
+// secciones 9 a 11 para no moverles la semilla del azar.
+const TEXTOS_DIA = ['a', 'An', '  ÑANDÚ ', '', '01-01', 'zz'];
+{
+  const st = {};
+  const { malos, primera } = corridaDias(400, st);
+  comprueba(`v421 · cambio de día: ${st.movidos + st.quietos} vistas vueltas a armar a otra hora — ${st.movidos} pasaron al nuevo hoy, ${st.quietos} se quedaron ` +
+    `(mismo día o día elegido a propósito); ${st.porToque} por un toque de búsqueda (el cambio va antes): mismo estado y mismo contrato que JS`,
+    malos === 0 && st.movidos > 100 && st.quietos > 100 && st.porToque > 300, primera);
+}
+
 // 12 · PRUEBAS NEGATIVAS: cada descompostura, las carteras al azar la ven
 {
-  const casos = [['fechaCompletaDelDia', 'la fecha de la cabecera tomada del día elegido (no la de hoy, como hace JS)', () => corridaEstados(300, null).malos],
-    ['busquedaSinLanzar', 'una búsqueda que no lanza donde JS sí', () => corridaEstados(300, null).malos],
+  const casos = [['fechaCompletaDeHoy', 'la fecha de la cabecera de HOY aunque se mire otro día (la de la v420)', () => corridaEstados(300, null).malos],
+    ['busquedaLanza', 'la búsqueda de la v420, que lanza con un numCliente numérico o un nombre que no es texto', () => corridaEstados(300, null).malos],
+    ['tituloSiempreHoy', 'el título vacío «Nada programado para hoy» en cualquier día (la v420)', () => corridaEstados(300, null).malos],
+    ['sinCambioDeDia', 'Hoy sin cambiar de día a medianoche (la v420)', () => corridaDias(100, null).malos],
     ['seleccionEsHoy', 'la franja marcando hoy en vez del día elegido', () => corridaEstados(300, null).malos],
     ['calFromKeySinSiglo', '_calFromKey sin el siglo 1900 de los años 0–99', () => corridaToques(150, null).malos],
     ['trimKotlin', 'el trim de Kotlin en vez del de JS', () => corridaToques(150, null).malos]];
@@ -1640,6 +1810,19 @@ function paseo(recarga, reglaMala) {
       'estado = if (n == esperado) deJs else null', 'prediccion = false',
       'if (n == esperado)', 'prediccion && previo != null && previo != deJs', 'if (ahoraMs - ultimoToqueMs < ventanaMs)', 'val pintar = !kotlinPintoElUltimo', 'estado = deJs', 'esperado = n', 'adoptados++']) &&
     /const val VENTANA_MS = 4000L/.test(segKt));
+  // v421 · el cambio de día, cableado en los dos lados.
+  const contratoJsTxt = recortar('function _hoyContratoNativo()'), anotarTxt = recortar('function _hoyAnotarN(d)');
+  const paraPintar = navKt.slice(navKt.indexOf('fun estadoParaPintar()'), navKt.indexOf('private fun alCambiarDeDia('));
+  comprueba('v421 · cambio de día: JS lo aplica al armar Hoy (lo primero) y al entrar a cada toque (en _hoyAnotarN, antes de anotar n); ' +
+    'Kotlin, en estadoParaPintar antes de devolver el estado (sin toque: ajustar), recuerda el día de cada contrato de JS, y HoySheet pide datos al volver si lo pintado es de otro día',
+    /^function _hoyContratoNativo\(\)\{[\s\S]*?\n  _hoyAlCambiarDeDia\(\);[^\n]*\n  const ahora=new Date\(\);/.test(contratoJsTxt) &&
+    enOrden(anotarTxt, ['_hoyAlCambiarDeDia();', '_hoyNativoN = d.n']) && /let _hoyUltimoHoy = _calNormalizar\(new Date\(\)\);/.test(html) &&
+    enOrden(paraPintar, ['seguimiento.tocar(HoyContrato.estadoDeHoy(ahora)', 'alCambiarDeDia(ahora)', 'return seguimiento.actual()']) &&
+    /seguimiento\.ajustar \{ HoyContrato\.alCambiarDeDia\(it, antes, hoy\) \}/.test(navKt) &&
+    /if \(deJs\.estado != null\) ultimoHoy = HoyContrato\.fechaDe\(System\.currentTimeMillis\(\)\)/.test(navKt) &&
+    /override fun onResume\(\)[\s\S]*?pintadoEl != HoyContrato\.fechaDe\(System\.currentTimeMillis\(\)\)[\s\S]*?pedirDatos\(\)/.test(hoySheet) &&
+    /hoyAlPintar = HoyContrato\.fechaDe\(System\.currentTimeMillis\(\)\)/.test(hoySheet) &&
+    /@Synchronized fun ajustar\(cambio: \(E\) -> E\)/.test(segKt));
   const nomNav = ['activo', 'pintados', 'porJs', 'ultimoMotivo', 'atrasados', 'lanzan', 'adoptados', 'desfases', 'ultimoDesfase'];
   const nomCobro = ['activo', 'nativos', 'porJs', 'ultimoMotivo', 'avisos', 'errores', 'ultimoError'];
   const cobroKt = leerKt('hoy/java/mx/controla/convau/CobroNativo.kt');

@@ -16,7 +16,7 @@ import {
   calcularSaldoConvenioIA, variedadRegistrarIA, guardarPrevMsgIA, agregarTurnoHistorialIA,
   claveHistorialIA, renderHistorialNegInfo, _v2Dig, _v2Lbl, fetchConTope,
   pedirFinalIA, finalDelServidorIA, revisionDelServidorIA, etiquetaRevisionIA,
-  MENSAJE_CRUDO_SERVIDOR, leerMemoriaParaEntradaIA, zonaDelTelefonoIA } from './ia-mensajes.js';
+  MENSAJE_CRUDO_SERVIDOR, leerMemoriaParaEntradaIA, zonaDelTelefonoIA, jsonDeRespuestaIA } from './ia-mensajes.js';
 // Lo común de la negociación y su plantilla v1 viven en ia-entrada.js
 // (v418): el servidor las arma igual cuando la hoja se lo pide.
 import { negociacionComunIA, promptNegociacionV1IA, relojLocalIA, lectorQueAnotaIA } from './ia-entrada.js';
@@ -116,7 +116,11 @@ function renderMontoCheckNeg(){
     Incluir cifras en el mensaje ($ saldo y cuota)
   </label>`;
 }
-window.setIncluirMontoNegIA = function(checked){ _iaNegIncluirMonto = checked; };
+// v421: se repinta la casilla. La hoja de JS arma el interruptor
+// «Incluir cifras» LEYENDO esta casilla (_msgCampoSwitch), y sin repintar
+// enseñaba el valor viejo mientras el generador usaba el nuevo: la hoja
+// decía una cosa y el mensaje salía con otra.
+window.setIncluirMontoNegIA = function(checked){ _iaNegIncluirMonto = checked; renderMontoCheckNeg(); };
 renderMontoCheckNeg();
 
 window.generarMensajeNegociacionIA = async function(){
@@ -259,7 +263,7 @@ window.generarMensajeNegociacionIA = async function(){
           })
         }, 30000);
         clearTimeout(reloj);
-        const js=await resS.json();
+        const js=await jsonDeRespuestaIA(resS, 'armar-prompt');   // v421: res.ok primero
         if(js && js.gemini && !js.gemini.error){
           data=js.gemini; viaServidor=true;
           // La segunda vuelta corrige contra el prompt que escribio el texto,
@@ -298,7 +302,7 @@ window.generarMensajeNegociacionIA = async function(){
             {method:'POST', headers:{'Content-Type':'application/json'}, body:_cuerpoIA},
             30000
           );
-          return await res.json();
+          return await jsonDeRespuestaIA(res, 'gemini-proxy');   // v421: res.ok primero
         }, {avisar:(ms,i)=>{ window._iaAvisar && window._iaAvisar('Cuota del modelo llena · reintento '+i+' en '+(ms/1000)+' s'); }});
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }
         data=json; break;
@@ -368,7 +372,8 @@ window.enviarMensajeNegociacionIA=function(){
   const texto=document.getElementById('ia-neg-preview').value.trim();
   if(!texto){window._iaAvisar('No hay mensaje para enviar.');return;}
   // Ver enviarMensajeIA: el teléfono puede faltar y reventaba en silencio.
-  window.abrirWhatsAppTexto(String(c.telefono||''), texto);
+  // v421: el turno, solo si WhatsApp se abrió (ver enviarMensajeIA).
+  if(!window.abrirWhatsAppTexto(String(c.telefono||''), texto)) return;
   agregarTurnoHistorialIA(claveHistorialIA(window._wk), 'gestor', texto);
   renderHistorialNegInfo();
 };

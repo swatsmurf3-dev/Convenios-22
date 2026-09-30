@@ -32,6 +32,9 @@
  *     que se enseña.
  *  G. El número de cuenta: el ejemplo lo lleva cuando la [LEY] lo pide y no
  *     lo lleva cuando no.
+ *  H. Las otras situaciones no se contagian.
+ *  I. (v421) El número libre de la hoja (libreIA, teléfono y servidor)
+ *     tampoco manda los días de atraso, como la ficha; en «Visita hoy» sí.
  *
  *     node herramientas/dialogo.mjs .
  */
@@ -311,6 +314,34 @@ console.log('\n── H · las otras situaciones ──');
     }
   if (contagio) mal('H', `${contagio} prompts de visita/seguimiento/notificación llevan texto de «Saber qué pasó»`);
   else bien('60 prompts de visita, seguimiento y notificación: ni una línea de esta situación');
+}
+
+// ── I · el número libre tampoco manda los días (v421) ────────────────
+// El número libre de la hoja no pasa por armarCobranza sino por libreIA
+// (ia-entrada.js), el mismo en el teléfono y en el servidor. Hasta la v420
+// ahí faltaba `sinDias` y «Saber qué pasó» salía con dias_de_atraso, al
+// revés que en la ficha. El control: en «Visita hoy» los días SÍ van.
+console.log('\n── I · el número libre (libreIA) ──');
+{
+  const EN = await import(url('www/ia-entrada.js'));
+  const reloj = EN.relojEnZonaIA(Date.UTC(2026, 8, 29, 18, 0), 'America/Monterrey');
+  const libre = (escena, dias, presion, extension, monto) => EN.libreIA({
+    hoja: { nombre: 'Kenia Judith', telefono: '8341600611', detalle: '', lineas: '', monto, dias, cuenta: '', oferta: '',
+            escena, resultado: 'salida', presion, relacion: 'deudor', solucion: 'auto', extension },
+    gestor: { nombre: 'Ángel', telControlaMx: '8341112222', telGestor: '' }, reloj, leer: () => null });
+  let conDias = 0, sinControl = 0, n = 0;
+  for (const dias of ['12', '45'])
+    for (const presion of ['suave', 'media', 'alta'])
+      for (const extension of ['corto', 'normal', 'detallado'])
+        for (const monto of ['', '1800']) {
+          n++;
+          if (/dias_de_atraso/.test(libre('dialogo', dias, presion, extension, monto).userPrompt)) conDias++;
+          if (!/dias_de_atraso/.test(libre('visita', dias, presion, extension, monto).userPrompt)) sinControl++;
+        }
+  if (conDias) mal('I', `${conDias} de ${n} prompts del número libre en «Saber qué pasó» llevan dias_de_atraso`);
+  else bien(`${n} prompts del número libre en «Saber qué pasó»: sin días de atraso, como la ficha`);
+  if (sinControl) mal('I', `control: ${sinControl} de ${n} prompts del número libre en «Visita hoy» NO llevan los días capturados`);
+  else bien(`control: en «Visita hoy» los ${n} llevan los días capturados`);
 }
 
 console.log(`\n════ PROBLEMAS: ${fallos} ════`);

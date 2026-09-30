@@ -28,24 +28,27 @@ import java.util.TimeZone
  * JS AL PIE DE LA LETRA, CON SUS RAREZAS
  * ─────────────────────────────────────────────────────────────────
  * La regla de FichaContrato: se copia lo que JS HACE. Unas cuantas que
- * muerden y que aquí se reproducen a propósito (ninguna se corrige):
+ * muerden y que aquí se reproducen a propósito:
  *
  *   · `{ key: k, ...t[k] }`: un compromiso con un campo propio `key`
  *     TAPA la clave de Firebase. JS lo pinta con esa `key` y los botones
  *     del panel escriben en compromisos/<esa key>, no en la suya.
- *   · Una `fecha` que no es texto (un número, un objeto) hace que
- *     fechaLegible lance TypeError: en la campana JS lo atrapa y manda
- *     panelJson vacío (el panel se queda con lo de antes); en los
- *     pendientes del cliente NO lo atrapa y la pantalla no abre (y en
- *     __compromisosCambiaron se salta reprogramarAvisos). Aquí sale
- *     `panel` null o `lanza` con el motivo.
- *   · El texto del aviso de un pago cuyo monto no es número queda
- *     «Se comprometió a pagar hoy · . Verifica si entró.».
  *   · Un tipo desconocido se ROTULA «Compromiso de pago» en el panel,
  *     pero su aviso usa la rama de la nota.
  *   · Una fecha fuera del rango de Date (año 300000) no se descarta en
  *     JS: llega a LocalNotifications con la fecha inválida. Aquí sale
  *     `at` null (JSON.stringify de NaN) y AvisosCompromisos la salta.
+ *
+ * CORREGIDO EN LA v421, EN LOS DOS LADOS A LA VEZ (antes se copiaba):
+ *
+ *   · Una `fecha` que no es texto (un número, un objeto) hacía que
+ *     fechaLegible lanzara TypeError: la campana se quedaba con lo de
+ *     antes (JS mandaba panelJson vacío) y los pendientes del cliente no
+ *     abrían. Ahora se lee como su texto (`String(fecha)`), y una fecha
+ *     que no da un día se enseña como está guardada en vez de
+ *     «undefined undefined undefined». `lanza` ya no sale de aquí.
+ *   · El aviso de un pago cuyo monto no es número decía «Se comprometió
+ *     a pagar hoy · . Verifica si entró.»; ahora va sin el « · ».
  *
  * ─────────────────────────────────────────────────────────────────
  * EL ORDEN: Object.keys Y localeCompare
@@ -91,23 +94,23 @@ object PendientesContrato {
     private val DIAS = arrayOf("Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado")
     private val MESES = arrayOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
 
-    /** JS lanzaría aquí (TypeError): lo que se estaba armando no llega a existir. */
-    private class LanzaJs(motivo: String) : RuntimeException(motivo)
-
     /** Algo que este port no reproduce exacto: no se compara y Kotlin no pinta. */
     private class Incierto(motivo: String) : RuntimeException(motivo)
 
     /**
      * Lo que sale de armar. `arbol` null con `incierto` (no se sabe
-     * reproducir) o con `lanza` (JS lanzaría y no mandaría nada).
+     * reproducir) o con `lanza` (JS lanzaría y no mandaría nada). v421:
+     * `lanza` ya no sale nunca (lo único que hacía lanzar a JS era una
+     * fecha que no es texto); se conserva para quien lo lee.
      */
     class Resultado(val arbol: Any?, val incierto: String?, val lanza: String?)
 
     // ── Las tres puertas ────────────────────────────────────────────
 
     /**
-     * refrescarCampana(): {n, panel}. `panel` es lo que va en panelJson,
-     * o null cuando JS lo atrapa y manda panelJson vacío.
+     * refrescarCampana(): {n, panel}. `panel` es lo que va en panelJson.
+     * Hasta la v420 salía null cuando JS lanzaba al armarlo (una fecha que
+     * no es texto) y mandaba panelJson vacío; desde la v421 ya no lanza.
      */
     fun campana(
         valor: Any?, clientes: List<Pair<String, Map<String, Any?>>>, ahoraMs: Long,
@@ -119,15 +122,10 @@ object PendientesContrato {
             val cli = mapaDeClientes(clientes)
             val abiertos = pendientesDeHoy(regs, r, true)
             val n = abiertos.size
-            val panel: Any? = try {
-                val p = LinkedHashMap<String, Any?>()
-                p["n"] = n
-                p["abiertos"] = abiertos.map { itemPanel(it, cli, r) }
-                p["resueltos"] = resueltosDeHoy(regs, r).map { itemPanel(it, cli, r) }
-                p
-            } catch (e: LanzaJs) {
-                null
-            }
+            val panel = LinkedHashMap<String, Any?>()
+            panel["n"] = n
+            panel["abiertos"] = abiertos.map { itemPanel(it, cli, r) }
+            panel["resueltos"] = resueltosDeHoy(regs, r).map { itemPanel(it, cli, r) }
             val arbol = LinkedHashMap<String, Any?>()
             arbol["n"] = n
             arbol["panel"] = panel
@@ -152,8 +150,6 @@ object PendientesContrato {
             datos["abiertos"] = abiertosDe(regs, clienteKey, r).map { itemFicha(it, r) }
             datos["cerrados"] = historialDe(regs, clienteKey).filter { it["estado"] != "pendiente" }.take(10).map { itemFicha(it, r) }
             Resultado(datos, null, null)
-        } catch (e: LanzaJs) {
-            Resultado(null, null, e.message ?: "JS lanzaría")
         } catch (e: Incierto) {
             Resultado(null, e.message ?: "incierto", null)
         }
@@ -386,7 +382,9 @@ object PendientesContrato {
     /** _textoAviso(cmp).body. El de la nota va crudo (puede no ser texto). */
     private fun cuerpoAviso(c: Cmp): Any? {
         if (c["tipo"] == "pago") {
-            val m = if (verdadero(c["monto"])) " · " + dinero(c["monto"]) else ""
+            // v421: sin cifra que enseñar (monto que no es número), sin « · ».
+            val mt = if (verdadero(c["monto"])) dinero(c["monto"]) else ""
+            val m = if (mt.isNotEmpty()) " · $mt" else ""
             return "Se comprometió a pagar hoy$m. Verifica si entró."
         }
         return o(c["nota"], "Tienes una nota para hoy.")
@@ -453,12 +451,13 @@ object PendientesContrato {
 
     /**
      * fechaLegible(fecha, hora): 'Hoy', 'Mañana' o 'Jueves 13 ago', y
-     * « · hora» si trae hora. Una fecha que no es texto hace lanzar a JS
-     * (`fecha.split` no existe).
+     * « · hora» si trae hora. v421: una fecha que no es texto se lee como
+     * su texto (`String(fecha)`; antes JS lanzaba), y una que no da un día
+     * se enseña como está guardada.
      */
     private fun fechaLegible(fecha: Any?, hora: Any?, r: Reloj): String {
         if (!verdadero(fecha)) return ""
-        val f = fecha as? String ?: throw LanzaJs("fecha que no es texto: " + FichaContrato.texto(fecha))
+        val f = fecha as? String ?: FichaContrato.texto(fecha)
         val p = f.split("-")
         val a = FichaContrato.textoANumero(p[0])
         val m: Double? = if (p.size > 1) FichaContrato.textoANumero(p[1]) else null
@@ -468,11 +467,14 @@ object PendientesContrato {
             r.manana -> "Mañana"
             else -> {
                 val t = fechaLocal(a, (m ?: Double.NaN) - 1, d ?: Double.NaN, 0.0, 0.0, r.zona)
-                val dia = if (t.isNaN()) "undefined" else DIAS[camposLocales(t, r.zona).semana]
-                val diaTxt = if (d == null) "undefined" else FichaContrato.numeroJs(d)
-                val i = if (m == null) Double.NaN else m - 1
-                val mes = if (i == Math.floor(i) && i >= 0.0 && i <= 11.0) MESES[i.toInt()] else "undefined"
-                "$dia $diaTxt $mes"
+                if (t.isNaN()) f
+                else {
+                    val dia = DIAS[camposLocales(t, r.zona).semana]
+                    val diaTxt = if (d == null) "undefined" else FichaContrato.numeroJs(d)
+                    val i = if (m == null) Double.NaN else m - 1
+                    val mes = if (i == Math.floor(i) && i >= 0.0 && i <= 11.0) MESES[i.toInt()] else "undefined"
+                    "$dia $diaTxt $mes"
+                }
             }
         }
         return if (verdadero(hora)) cuando + " · " + FichaContrato.texto(hora) else cuando

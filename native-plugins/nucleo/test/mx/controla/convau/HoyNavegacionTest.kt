@@ -168,7 +168,7 @@ class HoyNavegacionTest {
         )
     )
 
-    /** La misma, más un numCliente guardado como número: la búsqueda de JS lanza con él. */
+    /** La misma, más un numCliente guardado como número (hasta la v420 la búsqueda de JS lanzaba con él). */
     private val conNumero = clientes + listOf(
         HoyContrato.Cliente(
             base = Cartera.Cliente(tipo = "convenio", numeroPagos = 30, pagosRealizados = 20, cuotaSemanal = 304,
@@ -179,11 +179,11 @@ class HoyNavegacionTest {
         )
     )
 
-    /** el martes 29, con la franja desde el lunes 21: cobrados de ESE día, la fecha de hoy en la cabecera, sin búsqueda. */
+    /** el martes 29, con la franja desde el lunes 21: cobrados de ESE día, la fecha de ESE día en la cabecera (v421), sin búsqueda. */
     private fun otroDia(): Map<String, Any?> = mapOf<String, Any?>(
         "cabecera" to mapOf<String, Any?>(
             "diaNombre" to "Martes",
-            "fechaCompleta" to "28 de septiembre de 2026",
+            "fechaCompleta" to "29 de septiembre de 2026",
             "cobrados" to 0,
             "pendientes" to 9,
             "vencidos" to 1,
@@ -1137,7 +1137,7 @@ class HoyNavegacionTest {
     private fun domingo(): Map<String, Any?> = mapOf<String, Any?>(
         "cabecera" to mapOf<String, Any?>(
             "diaNombre" to "Domingo",
-            "fechaCompleta" to "28 de septiembre de 2026",
+            "fechaCompleta" to "4 de octubre de 2026",
             "cobrados" to 0,
             "pendientes" to 8,
             "vencidos" to 8,
@@ -1415,7 +1415,7 @@ class HoyNavegacionTest {
     private fun otroDiaConBusqueda(): Map<String, Any?> = mapOf<String, Any?>(
         "cabecera" to mapOf<String, Any?>(
             "diaNombre" to "Martes",
-            "fechaCompleta" to "28 de septiembre de 2026",
+            "fechaCompleta" to "29 de septiembre de 2026",
             "cobrados" to 0,
             "pendientes" to 9,
             "vencidos" to 1,
@@ -1816,6 +1816,646 @@ class HoyNavegacionTest {
         )
     )
 
+    /** v421: una búsqueda que nadie cumple, con el numCliente numérico en la cartera. */
+    private fun numeroZzz(): Map<String, Any?> = mapOf<String, Any?>(
+        "cabecera" to mapOf<String, Any?>(
+            "diaNombre" to "Lunes",
+            "fechaCompleta" to "28 de septiembre de 2026",
+            "cobrados" to 2,
+            "pendientes" to 14,
+            "vencidos" to 7,
+            "recaudadoTxt" to "\$420",
+            "pct" to 13,
+            "aviso" to ""
+        ),
+        "secciones" to emptyList<Any?>(),
+        "vacio" to mapOf<String, Any?>(
+            "icono" to "\uD83D\uDD0D",
+            "titulo" to "Sin coincidencias",
+            "detalle" to "Ning\u00FAn cliente de hoy coincide con \"zzz\"."
+        ),
+        "textoMas" to "",
+        "franja" to listOf<Any?>(
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-09-28",
+                "dow" to "Lun",
+                "num" to "28",
+                "conteo" to 9,
+                "vencido" to true,
+                "esHoy" to true,
+                "esSeleccionado" to true
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-09-29",
+                "dow" to "Mar",
+                "num" to "29",
+                "conteo" to 8,
+                "vencido" to true,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-09-30",
+                "dow" to "Mi\u00E9",
+                "num" to "30",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-01",
+                "dow" to "Jue",
+                "num" to "1",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-02",
+                "dow" to "Vie",
+                "num" to "2",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-03",
+                "dow" to "S\u00E1b",
+                "num" to "3",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-04",
+                "dow" to "Dom",
+                "num" to "4",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-05",
+                "dow" to "Lun",
+                "num" to "5",
+                "conteo" to 9,
+                "vencido" to true,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-06",
+                "dow" to "Mar",
+                "num" to "6",
+                "conteo" to 8,
+                "vencido" to true,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-07",
+                "dow" to "Mi\u00E9",
+                "num" to "7",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-08",
+                "dow" to "Jue",
+                "num" to "8",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-09",
+                "dow" to "Vie",
+                "num" to "9",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-10",
+                "dow" to "S\u00E1b",
+                "num" to "10",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-11",
+                "dow" to "Dom",
+                "num" to "11",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            )
+        )
+    )
+
+    /** v421: buscando «177474», que solo está en el numCliente guardado como número. */
+    private fun numeroPorNumero(): Map<String, Any?> = mapOf<String, Any?>(
+        "cabecera" to mapOf<String, Any?>(
+            "diaNombre" to "Lunes",
+            "fechaCompleta" to "28 de septiembre de 2026",
+            "cobrados" to 2,
+            "pendientes" to 14,
+            "vencidos" to 7,
+            "recaudadoTxt" to "\$420",
+            "pct" to 13,
+            "aviso" to ""
+        ),
+        "secciones" to listOf<Any?>(
+            mapOf<String, Any?>(
+                "tipo" to "pendiente",
+                "titulo" to "Por cobrar hoy",
+                "conteo" to "2 de 6",
+                "zonas" to listOf<Any?>(
+                    mapOf<String, Any?>(
+                        "zonaKey" to "Centro",
+                        "zona" to "Centro",
+                        "totalClientes" to 2,
+                        "pendientes" to 2,
+                        "montoPendienteTxt" to "\$608",
+                        "resumenTxt" to "\$608",
+                        "clientes" to listOf<Any?>(
+                            mapOf<String, Any?>(
+                                "clienteId" to "-J01",
+                                "numero" to "1",
+                                "iniciales" to "KJ",
+                                "nombre" to "Kenia Judith Ruvalcaba Hern\u00E1ndez",
+                                "apellido" to "Kenia",
+                                "estado" to "pendiente",
+                                "estadoTexto" to "",
+                                "montoTxt" to "\$304",
+                                "montoNum" to 304,
+                                "domicilio" to "C. 5 DE MAYO \"B\" 214",
+                                "telefono" to "8341600611",
+                                "meta" to "#01-01-09305-1774743",
+                                "puedeCobrar" to true
+                            ),
+                            mapOf<String, Any?>(
+                                "clienteId" to "-J19",
+                                "numero" to "2",
+                                "iniciales" to "NC",
+                                "nombre" to "Numero Como Numero",
+                                "apellido" to "Numero",
+                                "estado" to "pendiente",
+                                "estadoTexto" to "",
+                                "montoTxt" to "\$304",
+                                "montoNum" to 304,
+                                "domicilio" to "",
+                                "telefono" to "",
+                                "meta" to "#1774743",
+                                "puedeCobrar" to true
+                            )
+                        )
+                    )
+                )
+            )
+        ),
+        "vacio" to null,
+        "textoMas" to "",
+        "franja" to listOf<Any?>(
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-09-28",
+                "dow" to "Lun",
+                "num" to "28",
+                "conteo" to 9,
+                "vencido" to true,
+                "esHoy" to true,
+                "esSeleccionado" to true
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-09-29",
+                "dow" to "Mar",
+                "num" to "29",
+                "conteo" to 8,
+                "vencido" to true,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-09-30",
+                "dow" to "Mi\u00E9",
+                "num" to "30",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-01",
+                "dow" to "Jue",
+                "num" to "1",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-02",
+                "dow" to "Vie",
+                "num" to "2",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-03",
+                "dow" to "S\u00E1b",
+                "num" to "3",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-04",
+                "dow" to "Dom",
+                "num" to "4",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-05",
+                "dow" to "Lun",
+                "num" to "5",
+                "conteo" to 9,
+                "vencido" to true,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-06",
+                "dow" to "Mar",
+                "num" to "6",
+                "conteo" to 8,
+                "vencido" to true,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-07",
+                "dow" to "Mi\u00E9",
+                "num" to "7",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-08",
+                "dow" to "Jue",
+                "num" to "8",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-09",
+                "dow" to "Vie",
+                "num" to "9",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-10",
+                "dow" to "S\u00E1b",
+                "num" to "10",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-11",
+                "dow" to "Dom",
+                "num" to "11",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            )
+        )
+    )
+
+    /** v421: una cartera vacía, hoy. */
+    private fun vacioHoy(): Map<String, Any?> = mapOf<String, Any?>(
+        "cabecera" to mapOf<String, Any?>(
+            "diaNombre" to "Lunes",
+            "fechaCompleta" to "28 de septiembre de 2026",
+            "cobrados" to 0,
+            "pendientes" to 0,
+            "vencidos" to 0,
+            "recaudadoTxt" to "\$0",
+            "pct" to 0,
+            "aviso" to ""
+        ),
+        "secciones" to emptyList<Any?>(),
+        "vacio" to mapOf<String, Any?>(
+            "icono" to "\uD83D\uDE34",
+            "titulo" to "Nada programado para hoy",
+            "detalle" to "No hay cobros para Lunes."
+        ),
+        "textoMas" to "",
+        "franja" to listOf<Any?>(
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-09-28",
+                "dow" to "Lun",
+                "num" to "28",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to true,
+                "esSeleccionado" to true
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-09-29",
+                "dow" to "Mar",
+                "num" to "29",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-09-30",
+                "dow" to "Mi\u00E9",
+                "num" to "30",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-01",
+                "dow" to "Jue",
+                "num" to "1",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-02",
+                "dow" to "Vie",
+                "num" to "2",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-03",
+                "dow" to "S\u00E1b",
+                "num" to "3",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-04",
+                "dow" to "Dom",
+                "num" to "4",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-05",
+                "dow" to "Lun",
+                "num" to "5",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-06",
+                "dow" to "Mar",
+                "num" to "6",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-07",
+                "dow" to "Mi\u00E9",
+                "num" to "7",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-08",
+                "dow" to "Jue",
+                "num" to "8",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-09",
+                "dow" to "Vie",
+                "num" to "9",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-10",
+                "dow" to "S\u00E1b",
+                "num" to "10",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-11",
+                "dow" to "Dom",
+                "num" to "11",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            )
+        )
+    )
+
+    /** v421: una cartera vacía, el martes 29: el título dice ese día. */
+    private fun vacioOtroDia(): Map<String, Any?> = mapOf<String, Any?>(
+        "cabecera" to mapOf<String, Any?>(
+            "diaNombre" to "Martes",
+            "fechaCompleta" to "29 de septiembre de 2026",
+            "cobrados" to 0,
+            "pendientes" to 0,
+            "vencidos" to 0,
+            "recaudadoTxt" to "\$0",
+            "pct" to 0,
+            "aviso" to ""
+        ),
+        "secciones" to emptyList<Any?>(),
+        "vacio" to mapOf<String, Any?>(
+            "icono" to "\uD83D\uDE34",
+            "titulo" to "Nada programado para el martes 29",
+            "detalle" to "No hay cobros para Martes."
+        ),
+        "textoMas" to "",
+        "franja" to listOf<Any?>(
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-09-28",
+                "dow" to "Lun",
+                "num" to "28",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to true,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-09-29",
+                "dow" to "Mar",
+                "num" to "29",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to true
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-09-30",
+                "dow" to "Mi\u00E9",
+                "num" to "30",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-01",
+                "dow" to "Jue",
+                "num" to "1",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-02",
+                "dow" to "Vie",
+                "num" to "2",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-03",
+                "dow" to "S\u00E1b",
+                "num" to "3",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-04",
+                "dow" to "Dom",
+                "num" to "4",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-05",
+                "dow" to "Lun",
+                "num" to "5",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-06",
+                "dow" to "Mar",
+                "num" to "6",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-07",
+                "dow" to "Mi\u00E9",
+                "num" to "7",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-08",
+                "dow" to "Jue",
+                "num" to "8",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-09",
+                "dow" to "Vie",
+                "num" to "9",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-10",
+                "dow" to "S\u00E1b",
+                "num" to "10",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            ),
+            mapOf<String, Any?>(
+                "fechaKey" to "2026-10-11",
+                "dow" to "Dom",
+                "num" to "11",
+                "conteo" to 0,
+                "vencido" to false,
+                "esHoy" to false,
+                "esSeleccionado" to false
+            )
+        )
+    )
+
     @Test
     fun contrato_otroDia() {
         assertNull(EspejoArbol.primeraDiferencia(otroDia(), HoyContrato.armarEn(clientes, ahora, HoyContrato.Estado(f(2026, 9, 29), f(2026, 9, 21), ""))))
@@ -1847,15 +2487,28 @@ class HoyNavegacionTest {
     }
 
     @Test
-    fun laBusquedaQueHaceLanzarAJsTambienLanzaAqui() {
+    fun laBusquedaYaNoLanzaConUnNumClienteNumerico() {
+        // v421 · hasta la v420, (c.numCliente||'').toLowerCase() hacía lanzar a JS (y a Kotlin, por copiarlo)
+        // con un numCliente guardado como número. Ahora se busca en String(x ?? '').
         try {
-            HoyContrato.armarEn(conNumero, ahora, HoyContrato.Estado(f(2026, 9, 28), f(2026, 9, 28), "zzz"))
-            fail("JS lanza con un numCliente numérico y Kotlin no")
-        } catch (_: HoyContrato.JsLanza) {
+            assertNull(EspejoArbol.primeraDiferencia(numeroZzz(),
+                HoyContrato.armarEn(conNumero, ahora, HoyContrato.Estado(f(2026, 9, 28), f(2026, 9, 28), "zzz"))))
+            assertNull(EspejoArbol.primeraDiferencia(numeroPorNumero(),
+                HoyContrato.armarEn(conNumero, ahora, HoyContrato.Estado(f(2026, 9, 28), f(2026, 9, 28), "177474"))))
+        } catch (e: HoyContrato.JsLanza) {
+            fail("la búsqueda vuelve a lanzar: " + e.message)
         }
-        // Si su nombre coincide antes de llegar al número, JS no lanza.
         assertNull(EspejoArbol.primeraDiferencia(busquedaNumero(),
             HoyContrato.armarEn(conNumero, ahora, HoyContrato.Estado(f(2026, 9, 28), f(2026, 9, 28), "numero"))))
+    }
+
+    @Test
+    fun elVacioDiceElDiaQueSeVe() {
+        // v421 · el título decía «Nada programado para hoy» en cualquier día.
+        assertNull(EspejoArbol.primeraDiferencia(vacioHoy(),
+            HoyContrato.armarEn(emptyList(), ahora, HoyContrato.Estado(f(2026, 9, 28), f(2026, 9, 28), ""))))
+        assertNull(EspejoArbol.primeraDiferencia(vacioOtroDia(),
+            HoyContrato.armarEn(emptyList(), ahora, HoyContrato.Estado(f(2026, 9, 29), f(2026, 9, 28), ""))))
     }
 
     @Test
@@ -1866,6 +2519,32 @@ class HoyNavegacionTest {
         sin.remove("franja")
         assertNull(EspejoArbol.primeraDiferencia(sin, HoyContrato.armar(clientes, ahora)))
         assertFalse(HoyContrato.armar(clientes, ahora).containsKey("franja"))
+    }
+
+    @Test
+    fun cambioDeDiaComoJs() {
+        // v421 · lo que deja _hoyAlCambiarDeDia (el JS real) cuando la fecha cambia desde la última vista (lunes 28).
+        // lo que se veía era «hoy»: pasa al martes, con la franja
+        assertEquals(HoyContrato.Estado(f(2026, 9, 29), f(2026, 9, 29), "an"), HoyContrato.alCambiarDeDia(HoyContrato.Estado(f(2026, 9, 28), f(2026, 9, 28), "an"), f(2026, 9, 28), f(2026, 9, 29)))
+        // un día elegido a propósito se queda; la franja que empezaba hoy, no
+        assertEquals(HoyContrato.Estado(f(2026, 10, 2), f(2026, 9, 29), ""), HoyContrato.alCambiarDeDia(HoyContrato.Estado(f(2026, 10, 2), f(2026, 9, 28), ""), f(2026, 9, 28), f(2026, 9, 29)))
+        // hoy con la franja desde antes: el día pasa, la franja se queda
+        assertEquals(HoyContrato.Estado(f(2026, 9, 29), f(2026, 9, 21), ""), HoyContrato.alCambiarDeDia(HoyContrato.Estado(f(2026, 9, 28), f(2026, 9, 21), ""), f(2026, 9, 28), f(2026, 9, 29)))
+        // el mismo día, más tarde: nada cambia
+        assertEquals(HoyContrato.Estado(f(2026, 9, 28), f(2026, 9, 28), ""), HoyContrato.alCambiarDeDia(HoyContrato.Estado(f(2026, 9, 28), f(2026, 9, 28), ""), f(2026, 9, 28), f(2026, 9, 28)))
+        // tres días después: al nuevo hoy
+        assertEquals(HoyContrato.Estado(f(2026, 10, 1), f(2026, 10, 1), ""), HoyContrato.alCambiarDeDia(HoyContrato.Estado(f(2026, 9, 28), f(2026, 9, 28), ""), f(2026, 9, 28), f(2026, 10, 1)))
+        // SeguimientoDeEstado.ajustar no es un toque: no cambia n ni lo que falta por confirmar.
+        val s = SeguimientoDeEstado<HoyContrato.Estado>(4000L)
+        s.ajustar { HoyContrato.alCambiarDeDia(it, f(2026, 9, 28), f(2026, 9, 29)) }
+        assertNull(s.actual())
+        s.llegaDeJs(HoyContrato.Estado(f(2026, 9, 28), f(2026, 9, 28), ""), null, "A", 0L)   // primer contrato de JS: se adopta
+        assertEquals(1L, s.tocar(HoyContrato.Estado(f(2026, 9, 28), f(2026, 9, 28), "a"), 100L, true))
+        s.ajustar { HoyContrato.alCambiarDeDia(it, f(2026, 9, 28), f(2026, 9, 29)) }
+        assertEquals(HoyContrato.Estado(f(2026, 9, 29), f(2026, 9, 29), "a"), s.actual())
+        assertEquals(1, s.toques)
+        // JS procesó el toque ya en el día nuevo (su cambio de día va antes del toque): el mismo estado, sin desfase.
+        assertNull(s.llegaDeJs(HoyContrato.Estado(f(2026, 9, 29), f(2026, 9, 29), "a"), 1L, "A", 200L).desfase)
     }
 
     @Test

@@ -181,11 +181,18 @@ window._trazaLeer = function(){
 // así que funciona desde cualquier pantalla nativa, no solo desde
 // Ajustes. Sin puente (navegador, PWA) cae a window.open, que ahí sí
 // sirve.
+//
+// v421 · DEVUELVE SI SE ABRIÓ: true si pasó el teléfono y el horario y se
+// pidió abrir WhatsApp; false si se detuvo (y avisó). Los envíos de los
+// mensajes guardan el turno en la memoria de la conversación SOLO con
+// true: hasta la v420 lo guardaban aunque esto se detuviera. Es lo que ya
+// hace la hoja de Kotlin (MensajeNativo.alEnviar). Quien no lo mira sigue
+// igual que antes.
 window.abrirWhatsAppTexto = function(telefono, texto){
   const tel = String(telefono||'').replace(/\D/g,'').slice(-10);
   if(tel.length < 10){
     window._iaAvisar('Ese contacto no tiene un teléfono de 10 dígitos: no se puede abrir WhatsApp.');
-    return;
+    return false;
   }
   // ── HORARIO DE CONTACTO, EN LA PUERTA Y NO EN UNA HABITACION ─────
   // 8:00-21:00 es el limite de CONDUSEF y la queja por contacto fuera de
@@ -207,7 +214,7 @@ window.abrirWhatsAppTexto = function(telefono, texto){
   if(!_hor.ok && window._waHorarioVisto !== texto){
     window._waHorarioVisto = texto;
     window._iaAvisar('Son las ' + _hor.hora + ':00. El horario permitido para contactar es de 8:00 a 21:00. Toca Enviar otra vez si aun asi quieres mandarlo.');
-    return;
+    return false;
   }
   const AJ = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AjustesSheetPlugin;
   if(AJ && AJ.abrirWhatsapp){
@@ -240,12 +247,13 @@ window.abrirWhatsAppTexto = function(telefono, texto){
     // un cierre fallido tampoco bloquee el envío.
     if(MS2 && MS2.cerrarMensaje) MS2.cerrarMensaje().catch(()=>{}).then(_abrirWA);
     else _abrirWA();
-    return;
+    return true;
   }
   // SILENCIOS-OK: éste ES el respaldo. Solo se llega aquí sin puente
   // nativo —navegador o PWA—, donde no hay ninguna Activity encima y
   // window.open sí abre algo que se ve.
   window.open('https://wa.me/52'+tel+'?text='+encodeURIComponent(texto||''),'_blank');
+  return true;
 };
 
 // ═══════════════════════════════════════════════════════════════════
@@ -642,7 +650,7 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
             hora: proximaE.getDate() + '/' + (proximaE.getMonth() + 1) + '/' + proximaE.getFullYear() + ' ' +
                   proximaE.getHours() + ':' + String(proximaE.getMinutes()).padStart(2, '0'),
             horaMs: proximaE.getTime(),
-            body: partesE.length ? `Mañana: ${partesE.join(' · ')}.` : 'Mañana no tienes cobros programados.',
+            body: partesE.length ? `Hoy: ${partesE.join(' · ')}.` : 'Hoy no tienes cobros programados.',   // v421: ver abajo
           });
         }
       } catch (e) { window._traza && window._traza('avisos/espejo', e); }
@@ -660,9 +668,11 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
         const partes = [];
         if (pendientesManana > 0) partes.push(`${pendientesManana} cobro${pendientesManana === 1 ? '' : 's'} programado${pendientesManana === 1 ? '' : 's'}`);
         if (vencidosTotal > 0) partes.push(`${vencidosTotal} vencido${vencidosTotal === 1 ? '' : 's'} en cartera`);
-        // OJO (v417, sin corregir): calculado después de las 8:00, suena mañana y llama
-        // «Mañana» a ese mismo día. Ver AvisosContrato.manana().
-        const body = partes.length ? `Mañana: ${partes.join(' · ')}.` : 'Mañana no tienes cobros programados.';
+        // v421: el aviso describe el día en que SUENA. Calculado después de
+        // las 8:00 suena mañana a las 8:00 y decía «Mañana» hablando de ese
+        // mismo día; calculado antes, suena hoy y contaba los de mañana.
+        // Ahora dice «Hoy» y renderHoy cuenta los cobros de ese día.
+        const body = partes.length ? `Hoy: ${partes.join(' · ')}.` : 'Hoy no tienes cobros programados.';
         await LocalNotifications.schedule({ notifications: [{ id: 9001, title: MARCA, body, schedule: { at: proxima } }] });
       } catch (e) { console.warn('[notificaciones] no se pudo programar el resumen:', e); }
     };
@@ -2776,15 +2786,23 @@ function _gestorActivo(){
 function _fijarGestor(id){
   const g = GESTORES.find(x => x.id === id);
   if(!g || !g.config) return false;
-  const previo = localStorage.getItem('gestorActivo');
-  if(previo && previo !== id){
+  // v421: «Cambiar de gestor» borra gestorActivo ANTES del login siguiente,
+  // así que aquí ya no se veía al que salió: su firma no se guardaba en su
+  // bolsa (el que entraba sin bolsa la heredaba) y la memoria de los
+  // mensajes no se limpiaba, aunque el diálogo lo promete. Sin gestorActivo,
+  // el que salió es ultimoGestor, y si vuelve a entrar él mismo también se
+  // limpia (eso prometió el diálogo). LoginReglas.fijarGestor, igual.
+  const activo = localStorage.getItem('gestorActivo');
+  const previo = activo || localStorage.getItem('ultimoGestor');
+  if(previo && (previo !== id || !activo)){
     // Guardar los ajustes del gestor que sale
     const bolsa = {};
     AJUSTES_POR_GESTOR.forEach(k => { const v = localStorage.getItem(k); if(v!=null) bolsa[k]=v; });
     localStorage.setItem('ajustes:'+previo, JSON.stringify(bolsa));
-    // Limpiar el estado que pertenece a la cartera anterior
+    // Limpiar el estado que pertenece a la cartera anterior (v421: con el
+    // avance de envío, que vive en smsProgreso_<fecha>, no en sms:)
     Object.keys(localStorage).forEach(k => {
-      if(k.startsWith('iaHistorial:')||k.startsWith('iaPrevMsg:')||k.startsWith('iaVar:')||k.startsWith('sms:')||k.startsWith('contacto')) localStorage.removeItem(k);
+      if(k.startsWith('iaHistorial:')||k.startsWith('iaPrevMsg:')||k.startsWith('iaVar:')||k.startsWith('sms:')||k.startsWith('smsProgreso_')||k.startsWith('contacto')) localStorage.removeItem(k);
     });
     // v418: la memoria de los mensajes vive también en el almacén nativo
     // (ia-memoria.js). Se borra ahí lo mismo; si el módulo aún no cargó,
@@ -3118,15 +3136,17 @@ function _adoptarPrefsNativas(lista){
 
 /**
  * La mitad de _fijarGestor que Kotlin no alcanza: lo que solo vive en
- * localStorage y en la copia de ia-memoria.js. Mismos prefijos y misma
- * condición que _fijarGestor (espejo-login.mjs lo comprueba). Va ANTES de
+ * localStorage y en la copia de ia-memoria.js. Mismos prefijos que
+ * _fijarGestor (espejo-login.mjs lo comprueba). Va ANTES de
  * _adoptarPrefsNativas: en _fijarGestor el borrado va antes de restaurar.
+ * v421: `cambio` lo decide Kotlin (LoginReglas.fijarGestor, con la regla
+ * de ultimoGestor de _fijarGestor); sin el dato, la regla de antes.
  */
-function _limpiarCarteraAnterior(previo, id){
-  if(!(previo && previo !== id)) return;
+function _limpiarCarteraAnterior(previo, id, cambio){
+  if(!(typeof cambio === 'boolean' ? cambio : (previo && previo !== id))) return;
   try{
     Object.keys(localStorage).forEach(k => {
-      if(k.startsWith('iaHistorial:')||k.startsWith('iaPrevMsg:')||k.startsWith('iaVar:')||k.startsWith('sms:')||k.startsWith('contacto')) localStorage.removeItem(k);
+      if(k.startsWith('iaHistorial:')||k.startsWith('iaPrevMsg:')||k.startsWith('iaVar:')||k.startsWith('sms:')||k.startsWith('smsProgreso_')||k.startsWith('contacto')) localStorage.removeItem(k);
     });
   }catch(err){ window._traza && window._traza("index/_limpiarCarteraAnterior", err); }
   try{ window._memoriaIABorrarPrefijos && window._memoriaIABorrarPrefijos(['iaHistorial:','iaPrevMsg:','iaVar:'], id); }
@@ -3331,10 +3351,16 @@ function _entrarSinSelector(){
     // viaja por ahi. Escribir en el detiene el sondeo, o sea que el
     // fallo llega nombrado y antes que el generico.
     let _relojPaso = 0;
+    // v421: cada toque a Entrar es un intento. Cuando el vigilante dice «Se
+    // quedo en…», ese intento se da por perdido: si la cartera contesta
+    // tarde, doLogin ya no fija el gestor ni abre la sesión detrás de una
+    // hoja que enseña el error (LoginNativo en Kotlin hace lo mismo).
+    let _intentoLogin = 0;
     const _soltarPaso = () => { clearTimeout(_relojPaso); _relojPaso = 0; };
     const _vigilarPaso = (paso, ms) => {
       _soltarPaso();
       _relojPaso = setTimeout(() => {
+        _intentoLogin++;
         ponerError('Se quedo en: ' + paso + '. Sin respuesta en ' + Math.round(ms/1000) + ' s.');
       }, ms);
     };
@@ -3391,6 +3417,7 @@ function _entrarSinSelector(){
       const pass   =  document.getElementById('login-pass')?.value || '';
       if(!correo || !pass){ ponerError('Escribe tu correo y contrasena.'); return; }
       ponerError('');
+      const mio = ++_intentoLogin;   // v421: lo que llegue tarde de un intento perdido no hace nada
       _vigilarPaso('preguntando a las carteras', 12000);
 
       try{
@@ -3403,9 +3430,11 @@ function _entrarSinSelector(){
         let res = { aceptaron: [], hubloRed: true };
         if(ultimo && GESTORES.some(g => g.id === ultimo)){
           res = await _sondearGestores([ultimo], correo, pass);
+          if(mio !== _intentoLogin) return;
         }
         if(!res.aceptaron.length){
           res = await _sondearGestores(GESTORES.map(g => g.id), correo, pass);
+          if(mio !== _intentoLogin) return;
         }
 
         if(!res.aceptaron.length){
@@ -3424,6 +3453,7 @@ function _entrarSinSelector(){
           // el vigilante escribiria un fallo mientras el gestor lee.
           _soltarPaso();
           id = await desempatar(res.aceptaron);
+          if(mio !== _intentoLogin) return;
         }
         if(!id){ _soltarPaso(); return; }
 
@@ -3459,7 +3489,7 @@ function _entrarSinSelector(){
       if(!g || !g.config){ ponerError('Esa cartera no esta configurada.'); return; }
       const cred = await _credencialesNativas(g.id);
       if(!cred){ ponerError(_LOGIN_NATIVO_SIN_CREDENCIALES); return; }
-      _limpiarCarteraAnterior(d.previo, g.id);
+      _limpiarCarteraAnterior(d.previo, g.id, d.cambio);   // v421: con el cambio que decidió Kotlin
       _adoptarPrefsNativas(d.prefs);
       _credencialesSondeo = cred;
       document.getElementById('sel-gestor')?.classList.add('hidden');
@@ -3705,14 +3735,14 @@ window._loginNativoEntrega = async function(d){
     // No pasa: con gestor fijo Kotlin solo entra a ese. Si pasara, el SDK
     // Web de esta página es de otra cartera y hay que recargar.
     window._traza && window._traza("index/sesionNativa", 'otra cartera: ' + d.gestorId + ' en vez de ' + _gsel.id);
-    _limpiarCarteraAnterior(d.previo, d.gestorId);
+    _limpiarCarteraAnterior(d.previo, d.gestorId, d.cambio);
     _adoptarPrefsNativas(d.prefs);
     window._cerrarTodoLoNativo().then(()=>location.reload()).catch(()=>location.reload());
     return;
   }
   const cred = await _credencialesNativas(d.gestorId);
   if(!cred){ decir(_LOGIN_NATIVO_SIN_CREDENCIALES); return; }
-  _limpiarCarteraAnterior(d.previo, d.gestorId);
+  _limpiarCarteraAnterior(d.previo, d.gestorId, d.cambio);
   _adoptarPrefsNativas(d.prefs);
   signInWithEmailAndPassword(auth, cred.correo, cred.pass).catch(err => {
     window._traza && window._traza("index/sesionNativa(" + (d.motivo||'') + ")", err);
@@ -3812,11 +3842,16 @@ function badge(e){
   return `<span class="badge ${m[e]||'badge-blue'}">${s[e]||''}${l[e]||e}</span>`;
 }
 function pcolor(p){ return p>=100?'green':p>=50?'amber':'red'; }
-// OJO (v417, sin corregir): un historial con HUECOS (un pago borrado de en medio)
-// llega del SDK como arreglo disperso; `[...arr]` vuelve el hueco undefined y
-// quien haga `h.fecha` revienta (renderHoy, y con él los avisos de ese día).
-// Kotlin se lo salta (AvisosContrato.desdeCrudo).
-function getHist(c){ return Array.isArray(c.historialPagos)?[...c.historialPagos]:Object.values(c.historialPagos||{}); }
+// OJO (v417): un historial con HUECOS (un pago borrado de en medio) llega del
+// SDK como arreglo disperso (y del caché local con null); `[...arr]` vuelve el
+// hueco undefined y quien haga `h.fecha` revienta.
+// v421: getHist quita los huecos (null/undefined), y con él la ficha, el cobro,
+// la calidad y el Centro de envío ya no revientan en x.fecha. Un cobro sobre un
+// historial con hueco lo escribe ya compactado. Se cambiaron a la vez sus
+// copias: Escrituras.historial y FichaContrato.historial (Kotlin) y _getHistIA
+// (ia-entrada.js, la compara entrada-cruda en el CI). Hoy y los avisos leen
+// además `h&&h.fecha` (renderHoy, _hoyContratoNativo).
+function getHist(c){ return (Array.isArray(c.historialPagos)?[...c.historialPagos]:Object.values(c.historialPagos||{})).filter(x=>x!=null); }
 function getList(){ return Object.entries(DB).map(([k,v])=>({...v,_k:k})); }
 
 // ── CALIDAD DE PAGO ─────────────────────────────────────────────
@@ -4700,7 +4735,7 @@ function renderHoy(){
   const fechaHoyStr=ahora.toLocaleDateString('es-MX');
   function cobradoHoy(c){
     const hist=getHist(c);
-    return hist.some(h=>h.fecha===fechaHoyStr);
+    return hist.some(h=>h&&h.fecha===fechaHoyStr); // v421: h&&: un hueco del historial tumbaba renderHoy (y los avisos del día)
   }
 
   const pendientes=clientesHoy.filter(c=>!cobradoHoy(c)&&estadoCliente(c)!=='ruta');
@@ -4714,7 +4749,7 @@ function renderHoy(){
   // Filtro de búsqueda — solo afecta qué se muestra, no los KPIs
   function _matchBusqueda(c){
     if(!hoyBusqueda) return true;
-    return (c.nombre||'').toLowerCase().includes(hoyBusqueda) || (c.numCliente||'').toLowerCase().includes(hoyBusqueda);
+    return String(c.nombre ?? '').toLowerCase().includes(hoyBusqueda) || String(c.numCliente ?? '').toLowerCase().includes(hoyBusqueda); // v421: String(x ?? ''); un numCliente numérico hacía lanzar a renderHoy
   }
   const pendientesShow=pendientes.filter(_matchBusqueda);
   const cobradosShow=cobrados.filter(_matchBusqueda);
@@ -4723,7 +4758,7 @@ function renderHoy(){
 
   const totalCobradoHoy=cobrados.reduce((s,c)=>{
     const hist=getHist(c);
-    const pagoHoy=hist.filter(h=>h.fecha===fechaHoyStr);
+    const pagoHoy=hist.filter(h=>h&&h.fecha===fechaHoyStr); // v421: h&&, el hueco del historial
     return s+pagoHoy.reduce((a,h)=>a+(h.monto||0),0);
   },0);
 
@@ -4759,7 +4794,7 @@ function renderHoy(){
   // Se recalcula y reprograma cada vez que se abre Hoy — no hay backend que
   // avise solo, así que esto lo mantiene razonablemente al día.
   if(window.programarResumenManana){
-    const dowManana=(dowHoy+1)%7;
+    const dowManana=ahora.getHours()<8?dowHoy:(dowHoy+1)%7; // v421: el día en que SUENA el de las 8:00 (hoy si aún no dan las 8), no siempre mañana
     const pendientesManana=lista.filter(c=>{
       const e=estadoCliente(c);
       return e!=='liquidado' && e!=='ruta' && DIAS_MAP[c.diaPago]===dowManana;
@@ -4807,7 +4842,7 @@ function renderHoy(){
     _agruparZona(cobradosShow).forEach(({key,zona,clientes})=>{
       let cuerpo='<div class="ticket-list">';
       clientes.forEach(c=>{
-        const histHoy=getHist(c).find(h=>h.fecha===fechaHoyStr);
+        const histHoy=getHist(c).find(h=>h&&h.fecha===fechaHoyStr); // v421: h&&, el hueco del historial
         cuerpo+=_ticketHtml(c,{estado:'cobrado', monto:histHoy?histHoy.monto:c.cuotaSemanal});
       });
       cuerpo+='</div>';
@@ -4855,6 +4890,10 @@ window.cobroRapido=async function(k){
   const c=DB[k]; if(!c) return;
   const p=c.pagosRealizados||0;
   if(p>=c.numeroPagos){ window._aviso('Ya liquidó todos sus pagos.'); return; }
+  // v421: sin cuota semanal no hay monto de un toque. Antes se mandaba
+  // monto:undefined, Firebase lo rechazaba y salía «Error al guardar», que
+  // no dice la causa. Ahora no se intenta y se dice (CobroRapido.SIN_CUOTA).
+  if(c.cuotaSemanal==null){ window._aviso('No se registró: no tiene cuota semanal guardada. Registra el cobro desde su ficha, con el monto.'); return; }
   const btn=document.getElementById('hbtn-'+k);
   if(btn){ btn.disabled=true; btn.textContent='…'; }
   const hist=getHist(c);
@@ -4865,7 +4904,11 @@ window.cobroRapido=async function(k){
   try{
     const escrito={pagosRealizados:p+1,historialPagos:hist};
     await _escribirNativoOWeb('cobroRapido',_espejo,'update',`clientes/${k}`,escrito,()=>update(ref(db,`clientes/${k}`),escrito));
-    syncBadge('ok',`¡${fmt(monto)} cobrado a ${c.nombre.split(' ')[0]}!`);
+    // v421: un nombre que no es texto hacía lanzar a split DESPUÉS de guardar
+    // («Error al guardar» con el cobro hecho), y uno con espacio al principio
+    // daba «cobrado a !». Se recorta; sin nombre, «¡$X cobrado!».
+    const pila=String(c.nombre??'').trim().split(' ')[0];
+    syncBadge('ok', pila ? `¡${fmt(monto)} cobrado a ${pila}!` : `¡${fmt(monto)} cobrado!`);
     renderHoy();
   }catch(e){
     syncBadge('err','Error al guardar');
@@ -4909,11 +4952,12 @@ function renderDash(){
   const ft=dashFiltroTipo;
 
   // Filtrar para la tabla (KPIs siempre sobre todos)
+  // v421: la misma búsqueda y el mismo «Convenio» que _listaFiltradaCartera.
   const filtrada=lista.filter(c=>
-    (!q||c.nombre.toLowerCase().includes(q)||c.numCliente.toLowerCase().includes(q))&&
+    (!q||String(c.nombre ?? '').toLowerCase().includes(q)||String(c.numCliente ?? '').toLowerCase().includes(q))&&
     (!fz||c.zona===fz)&&
     (!fe||estadoCliente(c)===fe)&&
-    (!ft||c.tipo===ft)
+    (!ft||(ft==='convenio'?c.tipo!=='ruta':c.tipo===ft))
   );
 
   const tot=lista.length;
@@ -5323,7 +5367,9 @@ window.marcarNoContactable=async function(k){
     // Registrar la zona destino como zona real para que exista en los selectores/editor.
     if(!ZONAS.includes(ZONA_NC)){ try{ await push(ZREF, ZONA_NC); }catch(err){ window._traza && window._traza("index/marcarNoContactable", err); } }
     await update(ref(db,`clientes/${k}`), { noContactable:true, zonaOriginal:zonaOrig, zona:ZONA_NC });
-    syncBadge('ok', `${(c.nombre||'').split(' ')[0]} → No contactable`);
+    // v421: String(): un nombre guardado como número hacía lanzar a split DESPUÉS
+    // de guardar y se veía «No se pudo marcar» con el cambio hecho. Y se recorta.
+    syncBadge('ok', `${String(c.nombre||'').trim().split(' ')[0]} → No contactable`);
     window.vibrarExito && window.vibrarExito();
   }catch(e){ syncBadge('err','No se pudo marcar'); window.vibrarError && window.vibrarError(); }
 };
@@ -5335,7 +5381,8 @@ window.reactivarContacto=async function(k){
   const destino = c.zonaOriginal || '';
   try{
     await update(ref(db,`clientes/${k}`), { noContactable:false, zonaOriginal:null, zona:destino });
-    syncBadge('ok', `${(c.nombre||'').split(' ')[0]} reactivado${destino?` en ${destino}`:''}`);
+    // v421: igual que marcarNoContactable (antes «No se pudo reactivar» con el cambio hecho).
+    syncBadge('ok', `${String(c.nombre||'').trim().split(' ')[0]} reactivado${destino?` en ${destino}`:''}`);
     window.vibrarExito && window.vibrarExito();
   }catch(e){ syncBadge('err','No se pudo reactivar'); window.vibrarError && window.vibrarError(); }
 };
@@ -5932,6 +5979,9 @@ window.eliminarZona = async function(nombre){
 // ── DETECCIÓN DE DUPLICADOS ──────────────
 function nombreSimilar(a, b){
   a = a.toLowerCase().trim(); b = b.toLowerCase().trim();
+  // v421: un nombre vacío no se parece a nadie. Antes ''.includes daba
+  // true y un cliente sin nombre salía como «posible duplicado» de TODA alta.
+  if(!a || !b) return false;
   if(a===b) return true;
   // Check if one contains the other (covers "Juan García" vs "Juan Garcia Lopez")
   if(a.includes(b)||b.includes(a)) return true;
@@ -5941,8 +5991,11 @@ function nombreSimilar(a, b){
 function buscarDuplicados(nombre, tel, excluirKey=null){
   const lista = getList().filter(c=>c._k!==excluirKey);
   const dups = lista.filter(c=>{
-    const mismaTel = tel && c.telefono && c.telefono.replace(/\D/g,'')===tel.replace(/\D/g,'') && tel.replace(/\D/g,'').length>=8;
-    const mismoNombre = nombreSimilar(c.nombre||'', nombre||'');
+    // v421: String(): un teléfono o un nombre guardados como NÚMERO hacían
+    // lanzar a .replace / .toLowerCase, y guardarCliente moría antes del
+    // push: el alta no se guardaba nunca, sin aviso. Se compara su texto.
+    const mismaTel = tel && c.telefono && String(c.telefono).replace(/\D/g,'')===tel.replace(/\D/g,'') && tel.replace(/\D/g,'').length>=8;
+    const mismoNombre = nombreSimilar(String(c.nombre||''), nombre||'');
     return mismaTel || mismoNombre;
   });
   return dups;
@@ -6071,13 +6124,24 @@ window.soloDigitos = function(el){
   try { el.setSelectionRange(pos - quitadosAntesDelCursor, pos - quitadosAntesDelCursor); } catch(err){ window._traza && window._traza("index/quitadosAntesDelCursor", err); }
 };
 
+/**
+ * v421: la fecha de HOY en el reloj del teléfono, AAAA-MM-DD, armada a mano
+ * (CLAUDE.md §7: las fechas que se comparan se arman a mano). Es lo que
+ * guarda el alta sin fecha; antes era toISOString(), que es la de UTC: después
+ * de las 18:00 en Victoria (UTC-6) el convenio empezaba MAÑANA.
+ * FormularioCliente.hoyLocal (Kotlin) arma lo mismo.
+ */
+function _fechaLocalISO(d){
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
 window.guardarCliente=async function(forzar=false){
   const g=id=>document.getElementById(id).value.trim();
   const num=g('f-num'),nombre=g('f-nombre'),tel=g('f-tel'),tipo=g('f-tipo');
   const esRuta=tipo==='ruta';
   const deuda=esRuta?0:parseFloat(g('f-deuda')),inicial=esRuta?0:(parseFloat(g('f-inicial'))||0);
   const npagos=esRuta?1:parseInt(g('f-npagos')),cuota=esRuta?0:parseFloat(g('f-cuota'));
-  const dia=g('f-dia'),fecha=g('f-fecha')||new Date().toISOString().split('T')[0],notas=g('f-notas'),zona=g('f-zona'),domicilio=g('f-domicilio');
+  const dia=g('f-dia'),fecha=g('f-fecha')||_fechaLocalISO(new Date()),notas=g('f-notas'),zona=g('f-zona'),domicilio=g('f-domicilio');   // v421: sin fecha, HOY LOCAL (toISOString daba la de UTC)
   const domLat=g('f-domicilio-lat')?parseFloat(g('f-domicilio-lat')):null, domLng=g('f-domicilio-lng')?parseFloat(g('f-domicilio-lng')):null;
   const msg=document.getElementById('form-msg');
   if(!num||!nombre||!tel||(!esRuta&&(!deuda||!npagos||!cuota))){
@@ -6853,16 +6917,22 @@ window.compartirFichaCliente=function(k){
   if(!window.compartirTexto) return;
   const c=DB[k]; if(!c) return;
   const e=estadoCliente(c), p=c.pagosRealizados||0;
-  const partes=[`👤 ${c.nombre}`, `#${c.numCliente}`];
+  // v421: un dato que falta ya no sale como «undefined» (se omite, como el
+  // teléfono y el domicilio), y un saldo que no se puede calcular (sin
+  // enganche, sin pagos o sin cuota) no se comparte como «Liquidado».
+  // FichaAcciones.compartir, igual.
+  const partes=[];
+  if(c.nombre!=null) partes.push(`👤 ${c.nombre}`);
+  if(c.numCliente!=null) partes.push(`#${c.numCliente}`);
   if(c.telefono) partes.push(`📞 ${c.telefono}`);
   if(c.domicilio) partes.push(`📍 ${c.domicilio}`);
-  partes.push(`Día de pago: ${c.diaPago}`);
+  if(c.diaPago!=null) partes.push(`Día de pago: ${c.diaPago}`);
   if(c.tipo!=='ruta'){
-    partes.push(`Cuota: ${fmt(c.cuotaSemanal)} · ${p}/${c.numeroPagos} pagos`);
+    partes.push(`Cuota: ${fmt(c.cuotaSemanal)}` + (c.numeroPagos!=null ? ` · ${p}/${c.numeroPagos} pagos` : ''));
     const acordado=c.pagoInicial+(c.numeroPagos*c.cuotaSemanal);
     const cobrado=c.pagoInicial+(p*c.cuotaSemanal);
     const pend=Math.max(0,acordado-cobrado);
-    partes.push(`Saldo pendiente: ${pend>0?fmt(pend):'Liquidado'}`);
+    if(!isNaN(pend)) partes.push(`Saldo pendiente: ${pend>0?fmt(pend):'Liquidado'}`);
   }
   partes.push(`Estado: ${({liquidado:'Liquidado',activo:'Activo',vencido:'Vencido',ruta:'Ruta'})[e]||e}`);
   window.compartirTexto(partes.join('\n'), c.nombre);
@@ -6909,7 +6979,9 @@ window.registrarPago=async function(k, montoParam, notaParam){
   const btn=document.getElementById('btn-pago'); if(btn) btn.disabled=true;
   const hist=getHist(c);
   const esDiferente=monto!==c.cuotaSemanal;
-  const notaFinal=nota+(esDiferente&&nota?' · ':(esDiferente?`${monto<c.cuotaSemanal?'Abono parcial':'Pago extra'}`:''));
+  // v421: con nota Y un monto distinto quedaba «nota · » sin la etiqueta;
+  // ahora «nota · Abono parcial» / «nota · Pago extra» (Escrituras.registrarPago, igual).
+  const notaFinal=nota+(esDiferente?(nota?' · ':'')+(monto<c.cuotaSemanal?'Abono parcial':'Pago extra'):'');
   hist.push({fecha:new Date().toLocaleDateString('es-MX'),monto,nota:notaFinal});
   const _espejo=_espejoEscFoto(c,{k,montoParam,notaParam,montoCampo:montoInput?.value,notaCampo:document.getElementById('pago-nota')?.value});   // v417: lo de antes, para el espejo de escrituras
   syncBadge('sync','Registrando…');
@@ -6999,6 +7071,10 @@ function _calFromKey(key){ const [y,m,d]=key.split('-').map(Number); return new 
 
 let calSelectedDate = _calNormalizar(new Date());
 let calStripStart   = _calNormalizar(new Date());
+// v421 · El «hoy» con el que se armó la última vista de Hoy. Si cambia (la
+// app quedó abierta de un día para otro), _hoyAlCambiarDeDia pasa la vista
+// al nuevo hoy. Arranca con el mismo instante que calSelectedDate.
+let _hoyUltimoHoy = _calNormalizar(new Date());
 
 window.calMove=function(d){
   calMonth+=d;
@@ -7467,13 +7543,22 @@ window.closeEditModal=function(e){
   document.getElementById('edit-overlay').classList.add('hidden');
   _ek=null;
 };
+/**
+ * v421: un monto como lo dejó el formulario de editar, sin separadores de
+ * miles, «$» ni espacios. Al abrir se pone lo que el cliente trae guardado,
+ * y hay deudas guardadas como TEXTO («5,000»): parseFloat se detenía en la
+ * coma y guardaba 5. FormularioCliente.montoDelCampo (Kotlin) hace lo mismo.
+ */
+function _montoDelCampo(s){
+  return parseFloat(String(s).replace(/[\s,$]/g,''));
+}
 window.guardarEdicion=async function(){
   if(!_ek) return;
   const g=id=>document.getElementById(id).value.trim();
   const nombre=g('e-nombre'),tel=g('e-tel'),tipo=g('e-tipo');
   const esRuta=tipo==='ruta';
-  const deuda=esRuta?0:parseFloat(g('e-deuda')),inicial=esRuta?0:(parseFloat(g('e-inicial'))||0);
-  const npagos=esRuta?1:parseInt(g('e-npagos')),cuota=esRuta?0:parseFloat(g('e-cuota'));
+  const deuda=esRuta?0:_montoDelCampo(g('e-deuda')),inicial=esRuta?0:(_montoDelCampo(g('e-inicial'))||0);
+  const npagos=esRuta?1:parseInt(g('e-npagos')),cuota=esRuta?0:_montoDelCampo(g('e-cuota'));
   const dia=g('e-dia'),fecha=g('e-fecha'),notas=g('e-notas'),zona=g('e-zona'),domicilio=g('e-domicilio');
   const domLat=g('e-domicilio-lat')?parseFloat(g('e-domicilio-lat')):null, domLng=g('e-domicilio-lng')?parseFloat(g('e-domicilio-lng')):null;
   const msg=document.getElementById('edit-msg');
@@ -7740,7 +7825,8 @@ function _hoyEsNativa(){
 const _HOY_DIAS_MAP={'Domingo':0,'Lunes':1,'Martes':2,'Miércoles':3,'Jueves':4,'Viernes':5,'Sábado':6};
 
 function _hoyIniciales(nombre){
-  const p=(nombre||'').trim().split(/\s+/).filter(Boolean);
+  // v421: String(), como _hoyApellido: un nombre que no es texto (un número) hacía lanzar a Hoy entera.
+  const p=String(nombre||'').trim().split(/\s+/).filter(Boolean);
   if(!p.length) return '';
   return ((p[0][0]||'')+(p[1]?p[1][0]:'')).toUpperCase();
 }
@@ -7935,6 +8021,7 @@ function _hoyContratoNativo(){
   // EXACTAMENTE IGUAL QUE ANTES. Eso es a propósito: la pantalla que se
   // abre todos los días no cambia de conducta por esta fusión. Solo al
   // moverte a otro día empieza a hacer algo distinto.
+  _hoyAlCambiarDeDia();   // v421: si lo que se veía era «hoy» y cambió la fecha, al nuevo hoy
   const ahora=new Date();
   const hoyNorm=_calNormalizar(ahora);
   const sel=(typeof calSelectedDate!=='undefined' && calSelectedDate) ? calSelectedDate : hoyNorm;
@@ -7950,7 +8037,8 @@ function _hoyContratoNativo(){
     return _HOY_DIAS_MAP[c.diaPago]===dowHoy;
   });
 
-  const cobradoHoy=c=>getHist(c).some(h=>h.fecha===fechaHoyStr);
+  // v421: h&&: un hueco del historial (un pago borrado de en medio) hacía lanzar a Hoy.
+  const cobradoHoy=c=>getHist(c).some(h=>h&&h.fecha===fechaHoyStr);
 
   const pendientes=clientesHoy.filter(c=>!cobradoHoy(c)&&estadoCliente(c)!=='ruta');
   const cobrados=clientesHoy.filter(c=>cobradoHoy(c)&&estadoCliente(c)!=='ruta');
@@ -7959,8 +8047,11 @@ function _hoyContratoNativo(){
 
   const match=c=>{
     if(!hoyBusqueda) return true;
-    return (c.nombre||'').toLowerCase().includes(hoyBusqueda) ||
-           (c.numCliente||'').toLowerCase().includes(hoyBusqueda);
+    // v421: String(x ?? ''). Con `(c.numCliente||'').toLowerCase()` un
+    // numCliente guardado como NÚMERO (o un nombre que no es texto) hacía
+    // lanzar a JS y la búsqueda no repintaba nada.
+    return String(c.nombre ?? '').toLowerCase().includes(hoyBusqueda) ||
+           String(c.numCliente ?? '').toLowerCase().includes(hoyBusqueda);
   };
   const pendShow=pendientes.filter(match), cobShow=cobrados.filter(match),
         rutShow=rutas.filter(match), venShow=vencidos.filter(match);
@@ -7977,7 +8068,7 @@ function _hoyContratoNativo(){
   // tener el número: el gestor deja de creerle a los dos.
   const porVisitar = pendientes.length + rutas.length + vencidos.length;
   const recaudado=cobrados.reduce((s,c)=>
-    s+getHist(c).filter(h=>h.fecha===fechaHoyStr).reduce((a,h)=>a+(h.monto||0),0),0);
+    s+getHist(c).filter(h=>h&&h.fecha===fechaHoyStr).reduce((a,h)=>a+(h.monto||0),0),0);
 
   const meta=porVisitar+cobrados.length;
   const pct=meta>0?Math.round(cobrados.length/meta*100):0;
@@ -8005,7 +8096,8 @@ function _hoyContratoNativo(){
 
   const cabecera={
     diaNombre: DIAS_ES[dowHoy],
-    fechaCompleta: `${ahora.getDate()} de ${MESES_ES[ahora.getMonth()]} de ${ahora.getFullYear()}`,
+    // v421: la fecha del día que se ve (era SIEMPRE la de hoy: «Martes» con la fecha de hoy).
+    fechaCompleta: `${sel.getDate()} de ${MESES_ES[sel.getMonth()]} de ${sel.getFullYear()}`,
     cobrados: cobrados.length,
     pendientes: porVisitar,
     // VENCIDOS APARTE. La barra del día los enseña como cuarta cifra:
@@ -8021,7 +8113,9 @@ function _hoyContratoNativo(){
   // Estado vacío: icono + un renglón + la acción que lo llena.
   let vacio=null;
   if(clientesHoy.length===0 && vencidos.length===0 && rutas.length===0){
-    vacio={icono:'😴', titulo:'Nada programado para hoy',
+    // v421: el título dice el día que se ve (decía «para hoy» en cualquier día). String(): con una
+    // fecha inválida (una clave mal escrita) no lanza, igual que el resto de la cabecera.
+    vacio={icono:'😴', titulo:esDiaDeHoy ? 'Nada programado para hoy' : `Nada programado para el ${String(DIAS_ES[dowHoy]).toLowerCase()} ${sel.getDate()}`,
            detalle:`No hay cobros para ${DIAS_ES[dowHoy]}.`};
   } else if(hoyBusqueda && !pendShow.length && !cobShow.length && !rutShow.length && !venShow.length){
     vacio={icono:'🔍', titulo:'Sin coincidencias',
@@ -8039,7 +8133,7 @@ function _hoyContratoNativo(){
   if(cobShow.length) secciones.push({
     tipo:'cobrado', titulo:'Ya cobrados', conteo:conteo(cobShow.length,cobrados.length),
     zonas:_hoyZonasAJson(cobShow,(c)=>{
-      const h=getHist(c).find(x=>x.fecha===fechaHoyStr);
+      const h=getHist(c).find(x=>x&&x.fecha===fechaHoyStr);
       return _hoyBoletoAJson(c,{estado:'cobrado',estadoTexto:'Cobrado',
         monto:h?h.monto:c.cuotaSemanal,puedeCobrar:false});
     })
@@ -8101,7 +8195,28 @@ let _hoyNativoN = null;
 const _SESION_JS = Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e9).toString(36);
 // Cómo deshacer en la memoria de JS cada cobro que escribió Kotlin, hasta que Firebase conteste.
 const _cobrosNativos = {};
-function _hoyAnotarN(d){ if(d && typeof d.n === 'number') _hoyNativoN = d.n; }
+function _hoyAnotarN(d){
+  _hoyAlCambiarDeDia();   // v421: el cambio de día va ANTES del toque, como en Kotlin (HoyNavegacion)
+  if(d && typeof d.n === 'number') _hoyNativoN = d.n;
+}
+
+/**
+ * v421 · HOY CAMBIA DE DÍA A MEDIANOCHE. calSelectedDate se fijaba al
+ * cargar y nada lo movía: con la app abierta de un día para otro, Hoy
+ * seguía en el día en que se abrió. Si la fecha cambió desde la última
+ * vista y lo que se veía era «hoy» (el día elegido era el hoy de antes),
+ * se pasa al nuevo hoy; la franja, igual, si empezaba en ese día. Un día
+ * elegido a propósito no se toca. Lo mismo hace Kotlin con su copia del
+ * estado (HoyContrato.alCambiarDeDia, HoyNavegacion).
+ */
+function _hoyAlCambiarDeDia(){
+  const hoy=_calNormalizar(new Date());
+  const antes=_hoyUltimoHoy;
+  _hoyUltimoHoy=hoy;
+  if(!antes || antes.getTime()===hoy.getTime()) return;
+  if(calSelectedDate && calSelectedDate.getTime()===antes.getTime()) calSelectedDate=hoy;
+  if(calStripStart && calStripStart.getTime()===antes.getTime()) calStripStart=hoy;
+}
 
 /** estadoJson de Hoy. Nunca lanza: si algo falla, '' y Kotlin no compara ese contrato. */
 function _hoyEstadoJson(sel){
@@ -8375,10 +8490,17 @@ function _msgEsNativa(){
 // DOM: los campos sin input (`dir-cuenta`, `dir-oferta`) se armaban
 // siempre con cadena vacía, así que la hoja nativa los pintaba en blanco
 // en cada repintado por mucho que el gestor los hubiera tecleado.
+//
+// v421 · CAMPOTEXTO PRIMERO, NO EL DOM. Leía el <input> ANTES de llamar a
+// campoTexto, y es campoTexto el que, al notar que cambió el cliente,
+// vacía los <input> `ia-` del anterior. Al abrir la hoja del siguiente
+// cliente, el primer campo leído enseñaba (y al generar, mandaba) lo
+// tecleado para el anterior: 30 de 2 500 casos en espejo-mensaje.mjs, un
+// monto de 800 de otra persona. campoTexto aplica la misma regla (gana lo
+// que se ve, el almacén de respaldo) después de cambiar de cajón.
 function _msgVal(id){
-  const e=document.getElementById(id); const v = e ? (e.value||'') : '';
-  if(v.trim()!=='') return v;
-  return (typeof window.campoTexto==='function') ? (window.campoTexto(id)||'') : v;
+  if(typeof window.campoTexto==='function') return window.campoTexto(id)||'';
+  const e=document.getElementById(id); return e ? (e.value||'') : '';
 }
 // ── ESCRIBIR UN CAMPO NO PUEDE SER UN SILENCIO ──────────────────────
 // Esto era `getElementById(id).value = …` y nada más. Si el input no
@@ -8830,7 +8952,10 @@ function _msgAplicar(v){
       if(v.oferta != null && window.setOfertaIA) window.setOfertaIA(v.oferta);
       if(v.oferta   != null) _msgSet('ia-oferta', v.oferta);
       if(v.extension) window.setExtensionIA(v.extension);
-      window.setIncluirMontoIA(!!v.monto);
+      // v421: AUSENTE NO ES VACÍO, también el interruptor. La foto de la
+      // oferta llega como {oferta} a secas, y esto hacía setIncluirMontoIA(
+      // !!undefined): leer bien la oferta APAGABA «Incluir cifras».
+      if(v.monto != null) window.setIncluirMontoIA(!!v.monto);
       if(v.montoManual != null) _msgSet('ia-monto-manual', num(v.montoManual));
       // AUSENTE NO ES VACÍO, igual que los de arriba: un evento parcial
       // que escribiera '' aquí borraría la cifra en el mismo toque en
@@ -8845,7 +8970,7 @@ function _msgAplicar(v){
     case 'cliente:negociar':
       if(v.entrada   != null) _msgSet('ia-neg-input', v.entrada);
       if(v.extensionNeg) window.setExtensionNegIA(v.extensionNeg);
-      window.setIncluirMontoNegIA(!!v.montoNeg);
+      if(v.montoNeg != null) window.setIncluirMontoNegIA(!!v.montoNeg);   // v421: ausente no es vacío
       if(v.montoManual != null) _msgSet('ia-monto-manual', num(v.montoManual));
       break;
 
@@ -8882,7 +9007,7 @@ function _msgAplicar(v){
     case 'libre:negociar':
       if(v.entradaDirNeg != null) _msgSet('dir-neg-input', v.entradaDirNeg);
       if(v.extensionDirNeg) window.setDirNegExtension(v.extensionDirNeg);
-      window.setDirNegIncluirMonto(!!v.montoDirNeg);
+      if(v.montoDirNeg != null) window.setDirNegIncluirMonto(!!v.montoDirNeg);   // v421: ausente no es vacío
       if(v.montoDir  != null) _msgSet('dir-monto', num(v.montoDir));
       break;
   }
@@ -8997,7 +9122,10 @@ function _msgEnviarRespuesta(texto){
   } else {
     tel=_msgVal('dir-telefono');
   }
-  tel=tel.replace(/\D/g,'').slice(-10);
+  // v421: String() antes de replace. Un teléfono guardado como NÚMERO hacía
+  // reventar esto (tel.replace is not a function) y Enviar no hacía nada ni
+  // avisaba. La hoja de Kotlin ya mandaba a ese número.
+  tel=String(tel).replace(/\D/g,'').slice(-10);
   if(tel.length<10){ _msgAviso='No hay un teléfono de 10 dígitos para enviar.'; window._msgActualizar(); return; }
   // ── HORARIO DE CONTACTO ────────────────────────────────────────────
   // 8:00-21:00 es el límite de CONDUSEF, y la queja por contacto fuera
@@ -10891,7 +11019,9 @@ const _AJ_PLANTILLAS = [
 function _zonasSinRegistrar(){
   const usadas = new Set();
   for(const c of getList()){
-    const z = (c.zona||'').trim();
+    // v421: String(): una zona guardada como número hacía lanzar a .trim() y el
+    // panel de Zonas no abría (AjustesContrato.zonasSinRegistrar usa su texto).
+    const z = String(c.zona||'').trim();
     if(z) usadas.add(z);
   }
   for(const z of ZONAS) usadas.delete(z);
@@ -12014,10 +12144,15 @@ function _carteraEstadoJson(){
 function _listaFiltradaCartera(){
   const q = dashBusqueda.toLowerCase();
   return getList().filter(c=>
-    (!q || c.nombre.toLowerCase().includes(q) || c.numCliente.toLowerCase().includes(q)) &&
+    // v421: String(x ?? ''). Antes `c.numCliente.toLowerCase()` sin `||''`:
+    // UN cliente sin numCliente (o con un nombre que no es texto) hacía
+    // lanzar la búsqueda entera y Cartera no repintaba.
+    (!q || String(c.nombre ?? '').toLowerCase().includes(q) || String(c.numCliente ?? '').toLowerCase().includes(q)) &&
     (!_carteraFiltroZona || c.zona===_carteraFiltroZona) &&
     (!_carteraFiltroEstado || estadoCliente(c)===_carteraFiltroEstado) &&
-    (!_carteraFiltroTipo || c.tipo===_carteraFiltroTipo)
+    // v421: «Convenio» es todo lo que no es ruta (CLAUDE.md §10), también
+    // el tipo vacío del formulario; antes solo salía tipo === 'convenio'.
+    (!_carteraFiltroTipo || (_carteraFiltroTipo==='convenio' ? c.tipo!=='ruta' : c.tipo===_carteraFiltroTipo))
   );
 }
 

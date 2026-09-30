@@ -63,8 +63,8 @@
  *    que comparar: Firebase rechaza Infinity.
  *  · Una clave de compromiso null: los que llaman mandan texto.
  *  · Un null DE VERDAD dentro del historial (solo existe si la cartera
- *    se leyó del caché local y trae un hueco): Kotlin lo toma como
- *    undefined, que es lo que el cliente trae cuando llega de Firebase.
+ *    se leyó del caché local y trae un hueco): desde la v421 getHist y
+ *    Escrituras.historial quitan los huecos, null o undefined.
  *
  * Uso:  node herramientas/espejo-escrituras.mjs           (5,000 casos × 11 escenarios por zona)
  *       node herramientas/espejo-escrituras.mjs --junit   (imprime EscriturasTest.kt)
@@ -178,6 +178,7 @@ function k_togglePago(k, num, antes, ahora, off) {
   }
   return k_escribirCliente(k, { pagosRealizados: np, historialPagos: nh });
 }
+let NOTA_COMO_ANTES = false;
 function k_registrarPago(k, antes, montoParam, notaParam, montoCampo, notaCampo, ahora, off) {
   const c = antes; if (c == null) return nada('el cliente no está en la cartera');
   const p = k_o(g(c, 'pagosRealizados'), 0);
@@ -189,8 +190,9 @@ function k_registrarPago(k, antes, montoParam, notaParam, montoCampo, notaCampo,
   const nota = notaParam != null ? notaParam : k_o(notaCampo, '');
   const hist = k_historial(g(c, 'historialPagos'));
   const esDiferente = !k_estrictoIgual(monto, cuota);
-  const cola = (esDiferente && k_verdadero(nota)) ? ' · '
-    : esDiferente ? (k_menor(monto, cuota) ? 'Abono parcial' : 'Pago extra') : '';
+  // v421: con nota, «nota · Abono parcial» (antes «nota · »). NOTA_COMO_ANTES planta lo de antes.
+  const etiqueta = k_menor(monto, cuota) ? 'Abono parcial' : 'Pago extra';
+  const cola = !esDiferente ? '' : NOTA_COMO_ANTES ? (k_verdadero(nota) ? ' · ' : etiqueta) : (k_verdadero(nota) ? ' · ' : '') + etiqueta;
   hist.push(k_pago(k_fechaLocal(ahora, off), monto, k_suma(nota, cola)));
   return k_escribirCliente(k, { pagosRealizados: k_suma(p, 1), historialPagos: hist });
 }
@@ -215,7 +217,7 @@ function k_historial(h) {
   else if (!k_verdadero(h)) { /* nada */ }
   else if (esMapa(h)) out.push(...k_valoresEnOrdenJs(h));
   else if (typeof h === 'string') for (const ch of h.split('')) out.push(ch);
-  return out;
+  return out.filter(x => x != null);   // v421: sin los huecos, como getHist
 }
 function k_valoresEnOrdenJs(m) {
   const indices = [], resto = [];
@@ -876,7 +878,7 @@ function cliente(ahora) {
     const o = {}; o['-Nx' + entre(100, 999)] = renglonHist(ahora); o['1'] = renglonHist(ahora); o['0'] = renglonHist(ahora); o['-Na'] = renglonHist(ahora);
     c.historialPagos = o;
   } else if (hv < 0.96) {
-    // Un hueco de verdad: el cobro lo copia como undefined y Firebase lo rechaza.
+    // Un hueco de verdad: desde la v421 el cobro lo escribe compactado (antes Firebase lo rechazaba).
     const a = []; const n = entre(2, 6); for (let i = 0; i < n; i++) if (i !== 1) a[i] = renglonHist(ahora);
     c.historialPagos = a;
   } else c.historialPagos = uno(['ab', 5, true]);
@@ -964,7 +966,7 @@ function casosFijos() {
     cobro('cobroRapido de ruta sin cuota (Firebase lo rechaza)', 'cobroRapido', base({ tipo: 'ruta', cuotaSemanal: undefined, numeroPagos: undefined })),
     cobro('cobroRapido cliente que no está', 'cobroRapido', null),
     cobro('cobroRapido historial como objeto', 'cobroRapido', base({ historialPagos: { 2: { fecha: '21/9/2026', monto: 304 }, 0: { fecha: '7/9/2026', monto: 304 }, '-Nx': { fecha: '1/9/2026', monto: 1 } } })),
-    cobro('cobroRapido historial con hueco (Firebase lo rechaza)', 'cobroRapido', base({ historialPagos: hueco })),
+    cobro('cobroRapido historial con hueco (v421: se escribe compactado)', 'cobroRapido', base({ historialPagos: hueco })),
     cobro('cobroRapido pagos guardados como texto', 'cobroRapido', base({ pagosRealizados: '3' })),
     cobro('togglePago marca el siguiente', 'togglePago', base({}), { num: 21 }),
     cobro('togglePago desmarca', 'togglePago', base({ pagosRealizados: 2 }), { num: 2 }),
@@ -1209,6 +1211,24 @@ async function hija() {
     }
     comprueba(`${Z} prueba negativa: la fecha con ceros de Android se detecta en ${vistos} de ${total} cobros`, total > 5 && vistos === total);
   }
+  // ── v421: con nota y un monto distinto, la nota ya no queda en « · » ──
+  {
+    let conNota = 0, vistos = 0, colgadas = 0;
+    for (const f of fijos) {
+      const h0 = f.esperado && f.esperado.valor && f.esperado.valor.historialPagos;
+      if (f.entrada.op !== 'registrarPago' || !Array.isArray(h0) || !h0.length) continue;
+      const nota = h0[h0.length - 1].nota;
+      if (typeof nota === 'string' && / · $/.test(nota)) colgadas++;
+      if (typeof nota !== 'string' || !/. · (Abono parcial|Pago extra)$/.test(nota)) continue;
+      conNota++;
+      NOTA_COMO_ANTES = true;
+      const viejo = k_calcular(clonar(f.entrada), OFF);
+      NOTA_COMO_ANTES = false;
+      if (k_primeraDiferencia(f.esperado, viejo)) vistos++;
+    }
+    comprueba(`${Z} v421 · registrarPago con nota y un monto distinto: la nota del JS real lleva «Abono parcial»/«Pago extra» (${conNota} casos fijos), ninguna queda en « · » (${colgadas}) y la regla de antes se detecta en ${vistos}`,
+      conNota >= 2 && colgadas === 0 && vistos === conNota);
+  }
 
   // ── Las piezas, una por una, contra el operador real ──
   {
@@ -1262,14 +1282,20 @@ async function hija() {
   {
     // getHist real contra k_historial, con lo que cruza el puente (JSON).
     const getHist = vm.runInNewContext('(' + recortar(html, 'function getHist(c)') + ')');
+    // v421: el getHist de la v420, que dejaba el hueco adentro (la negativa).
+    const getHistV420 = vm.runInNewContext('(function getHist(c){ return Array.isArray(c.historialPagos)?[...c.historialPagos]:Object.values(c.historialPagos||{}); })');
     const malos = [];
+    let conHueco = 0, v420Distintos = 0;
     for (let i = 0; i < 3000; i++) {
       const c = cliente(T0 + Math.floor(azar() * (T1 - T0)));
       const js = JSON.stringify(getHist(c).map(x => x === undefined ? null : x));
       const port = JSON.stringify(k_historial(clonar({ h: c.historialPagos }).h ?? null));
       if (js !== port) malos.push(js.slice(0, 80) + ' · ' + port.slice(0, 80));
+      if (Array.isArray(c.historialPagos) && [...c.historialPagos].some(x => x == null)) conHueco++;
+      if (JSON.stringify(getHistV420(c).map(x => x === undefined ? null : x)) !== port) v420Distintos++;
     }
-    comprueba(`${Z} getHist: 3,000 historiales (arreglo, objeto con índices, con hueco, texto) iguales`, !malos.length, malos.slice(0, 3).join(' | '));
+    comprueba(`${Z} getHist: 3,000 historiales (arreglo, objeto con índices, ${conHueco} con hueco, texto) iguales`, !malos.length && conHueco > 50, malos.slice(0, 3).join(' | '));
+    comprueba(`${Z} prueba negativa: con el getHist de la v420 (el hueco adentro), ${v420Distintos} historiales no casan con Escrituras.historial`, v420Distintos > 50);
   }
   {
     // _fbComoQueda (index.html) contra el val() transcrito del SDK, sobre árboles al azar.

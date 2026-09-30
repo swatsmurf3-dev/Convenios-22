@@ -420,21 +420,28 @@ object HoyContrato {
     // que JS manda en cada contrato (estadoJson). Ver HoyNavegacion.kt y
     // SeguimientoDeEstado.kt.
     //
-    // FALLOS DE JS QUE SE REPRODUCEN TAL CUAL (anotados, sin corregir):
-    //  · fechaCompleta es SIEMPRE la de hoy, aunque se mire otro día:
-    //    `${ahora.getDate()} de …` y no `sel`. En otro día la cabecera dice
-    //    «Martes» con la fecha de hoy.
-    //  · calSelectedDate se fija al cargar la página y nada lo mueve a
-    //    medianoche: si la app queda abierta de un día para otro, Hoy
-    //    sigue enseñando el día en que se abrió (los botones de «Hoy» y de
-    //    semana están ocultos desde la v179). El título dice «Nada
-    //    programado para hoy» en cualquier día.
-    //  · La búsqueda hace `(c.numCliente||'').toLowerCase()`: un
+    // FALLOS DE JS QUE SE REPRODUCÍAN TAL CUAL, CORREGIDOS EN LA v421 (en
+    // JS y aquí a la vez, con el espejo en verde):
+    //  · fechaCompleta era SIEMPRE la de hoy, aunque se mirara otro día:
+    //    en otro día la cabecera decía «Martes» con la fecha de hoy. Ahora
+    //    es la del día que se ve.
+    //  · calSelectedDate se fijaba al cargar la página y nada lo movía a
+    //    medianoche: con la app abierta de un día para otro, Hoy seguía
+    //    enseñando el día en que se abrió. Ahora, si lo que se veía era
+    //    «hoy» y la fecha cambió, pasa al nuevo hoy (alCambiarDeDia; en JS
+    //    _hoyAlCambiarDeDia). Y el título vacío dice el día que se ve, no
+    //    «Nada programado para hoy» en cualquier día.
+    //  · La búsqueda hacía `(c.numCliente||'').toLowerCase()`: un
     //    numCliente guardado como NÚMERO (o un nombre que no es texto)
-    //    hace lanzar a JS y la búsqueda no repinta nada. Kotlin lanza
-    //    JsLanza en el mismo caso y tampoco pinta.
+    //    hacía lanzar a JS y la búsqueda no repintaba nada (Kotlin lanzaba
+    //    JsLanza igual). Ahora los dos buscan en `String(x ?? '')`.
 
-    /** JS lanzaría aquí (un TypeError): quien arma no pinta nada, como JS. */
+    /**
+     * JS lanzaría aquí (un TypeError): quien arma no pinta nada, como JS.
+     * Desde la v421 nada de HoyContrato ni de CarteraContrato la lanza (la
+     * búsqueda era lo único); se conserva porque la atrapan HoyDirecto,
+     * CarteraDirecto y los espejos.
+     */
     class JsLanza(mensaje: String) : RuntimeException(mensaje)
 
     /**
@@ -571,14 +578,29 @@ object HoyContrato {
     /** 'hoyCerrada': `hoyBusqueda=''` (el día y la franja se quedan). */
     fun alCerrar(e: Estado): Estado = e.copy(busqueda = "")
 
+    /**
+     * v421 · `_hoyAlCambiarDeDia()`: la fecha cambió de `hoyAntes` a
+     * `hoyAhora` desde la última vista. Si el día elegido era el hoy de
+     * antes (lo que se veía era «hoy»), pasa al nuevo hoy; la franja,
+     * igual, si empezaba en ese día. Un día elegido a propósito y la
+     * búsqueda no se tocan.
+     */
+    fun alCambiarDeDia(e: Estado, hoyAntes: Fecha, hoyAhora: Fecha): Estado {
+        if (hoyAntes == hoyAhora) return e
+        return e.copy(
+            dia = if (e.dia == hoyAntes) hoyAhora else e.dia,
+            franja = if (e.franja == hoyAntes) hoyAhora else e.franja,
+        )
+    }
+
     // ── La búsqueda ─────────────────────────────────────────────────
 
-    /** `(v||'').toLowerCase()`: lo falso es ''; un texto, en minúsculas; lo demás hace lanzar a JS. */
-    private fun minusculasDe(v: Any?): String {
-        if (!verdadero(v)) return ""
-        if (v is String) return minusculasJs(v)
-        throw JsLanza("TypeError: (" + texto(v) + ").toLowerCase is not a function")
-    }
+    /**
+     * v421 · `String(v ?? '').toLowerCase()`: lo que falta es ''; lo que no
+     * es texto, su texto de JS (FichaContrato.texto es el String() de JS).
+     * Hasta la v420 era `(v||'').toLowerCase()` y lanzaba (JsLanza).
+     */
+    private fun minusculasDe(v: Any?): String = if (v == null) "" else minusculasJs(FichaContrato.texto(v))
 
     /** El `match` de `_hoyContratoNativo`: nombre o numCliente contienen la búsqueda. */
     private fun coincide(c: Cliente, q: String): Boolean {
@@ -624,7 +646,8 @@ object HoyContrato {
      * ya como árbol). El estado de cada cliente se mide contra `ahoraMs`
      * (JS usa `new Date()`), y «cobrado» es cobrado EL DÍA ELEGIDO.
      *
-     * Lanza JsLanza cuando JS lanzaría (ver la búsqueda).
+     * Hasta la v420 lanzaba JsLanza cuando JS lanzaba (la búsqueda); desde
+     * la v421 ya no.
      */
     fun armarEn(clientes: List<Cliente>, ahoraMs: Long, e: Estado): Map<String, Any?> {
         val hoy = fechaDe(ahoraMs)
@@ -668,8 +691,8 @@ object HoyContrato {
 
         val cabecera = LinkedHashMap<String, Any?>()
         cabecera["diaNombre"] = DIAS_ES[dow]
-        // La fecha de HOY aunque se mire otro día: así lo arma JS (ver arriba).
-        cabecera["fechaCompleta"] = "" + hoy.dia + " de " + MESES_ES[hoy.mes - 1] + " de " + hoy.anio
+        // v421: la fecha del día que se ve (hasta la v420, la de hoy aunque se mirara otro día).
+        cabecera["fechaCompleta"] = "" + sel.dia + " de " + MESES_ES[sel.mes - 1] + " de " + sel.anio
         cabecera["cobrados"] = cobrados.size
         cabecera["pendientes"] = porVisitar
         cabecera["vencidos"] = vencidos.size
@@ -681,7 +704,9 @@ object HoyContrato {
         if (clientesDia.isEmpty() && vencidos.isEmpty() && rutas.isEmpty()) {
             vacio = linkedMapOf(
                 "icono" to "\uD83D\uDE34",
-                "titulo" to "Nada programado para hoy",
+                // v421: el día que se ve (decía «para hoy» en cualquier día).
+                "titulo" to (if (sel == hoy) "Nada programado para hoy"
+                    else "Nada programado para el " + minusculasJs(DIAS_ES[dow]) + " " + sel.dia),
                 "detalle" to "No hay cobros para " + DIAS_ES[dow] + "."
             )
         } else if (q.isNotEmpty() && pendShow.isEmpty() && cobShow.isEmpty() && rutShow.isEmpty() && venShow.isEmpty()) {
