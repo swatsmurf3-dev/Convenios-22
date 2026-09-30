@@ -88,6 +88,7 @@ mark.cambia { background: var(--mark); color: inherit; border-radius: 3px; paddi
 .corrige { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .editor { font: inherit; font-size: 15px; line-height: 1.5; border: 1.5px solid var(--accent); border-radius: 10px; padding: 10px 12px; background: var(--bubble); color: var(--ink); min-height: 170px; resize: vertical; width: 100%; }
 .estado { font-size: 12.5px; color: var(--muted); min-height: 1.5em; }
+.pista { font-size: 12.5px; color: var(--muted); margin: 0; }
 @media (prefers-reduced-motion: reduce) { .barra > i { transition: none; } }
 </style>
 
@@ -100,6 +101,12 @@ mark.cambia { background: var(--mark); color: inherit; border-radius: 3px; paddi
   </header>
 
   <div class="aviso" id="sinGuardar" hidden>Esta vista no puede guardar los votos. Ábrela con tu cuenta de Claude para que se guarden.</div>
+
+  <section class="caso" id="ejemplo" hidden>
+    <span class="etq">¿Tienes un mensaje que mandaste y te funcionó? (opcional)</span>
+    <p class="pista">Pégalo o díctalo tal cual lo mandaste; cambia el nombre si quieres. Sirve más que cualquier opción de aquí.</p>
+    <textarea class="editor" id="ejemploTxt" aria-label="Mensaje real que te funcionó" placeholder="Pégalo aquí"></textarea>
+  </section>
 
   <section class="caso" id="caso" aria-live="polite"></section>
 
@@ -184,16 +191,20 @@ function pintar() {
   bm.appendChild(mv);
 
   const bc = document.createElement('div'); bc.className = 'bloque';
-  bc.innerHTML = '<span class="etq">Lo corrijo yo</span>';
+  bc.innerHTML = DATOS.dictar
+    ? '<span class="etq">Así se lo mandaría yo</span><span class="pista">Escríbelo o díctalo con el micrófono del teclado, como se lo mandarías a este cliente. Puedes empezar desde uno de los tres.</span>'
+    : '<span class="etq">Lo corrijo yo</span>';
   const cg = document.createElement('div'); cg.className = 'corrige';
-  for (const o of c.opciones) cg.appendChild(boton('Corregir el ' + o.letra, 'btn sec', v.corrigeDe === o.letra, () => {
+  for (const o of c.opciones) cg.appendChild(boton((DATOS.dictar ? 'Partir del ' : 'Corregir el ') + o.letra, 'btn sec', v.corrigeDe === o.letra, () => {
+    if (DATOS.dictar && v.corregido.trim() && !confirm('¿Cambiar lo que escribiste por el mensaje ' + o.letra + '?')) return;
     v.corrigeDe = o.letra; v.corregido = o.texto; pintarQuieto(); guardar(c);
     const e = $('ed-' + c.id); if (e) e.focus();
   }));
   bc.appendChild(cg);
-  if (v.corrigeDe) {
+  if (v.corrigeDe || DATOS.dictar) {
     const ed = document.createElement('textarea'); ed.className = 'editor'; ed.id = 'ed-' + c.id; ed.value = v.corregido;
     ed.setAttribute('aria-label', 'Tu versión del mensaje');
+    if (DATOS.dictar) ed.placeholder = 'Buenos días, señor…';
     ed.addEventListener('input', () => { v.corregido = ed.value; guardarLuego(c); });
     bc.appendChild(ed);
   }
@@ -280,6 +291,19 @@ async function guardar(c) {
 $('ant').addEventListener('click', () => { if (i > 0) { i--; pintar(); } });
 $('sig').addEventListener('click', () => { if (i < DATOS.casos.length - 1) { i++; pintar(); } });
 $('ronda').textContent = DATOS.etiqueta;
+let ejemploTimer = null, ejemploVisto = '';
+if (DATOS.pedirEjemplo) {
+  $('ejemplo').hidden = false;
+  $('ejemploTxt').addEventListener('input', () => { clearTimeout(ejemploTimer); ejemploTimer = setTimeout(guardarEjemplo, 800); });
+}
+async function guardarEjemplo() {
+  if (!db) return;
+  const texto = $('ejemploTxt').value;
+  try {
+    await db.doc('ejemplos/' + DATOS.ronda).set({ ronda: DATOS.ronda, texto, ts: Date.now() });
+    ejemploVisto = texto; $('estado').textContent = 'Guardado.';
+  } catch (e) { $('estado').textContent = 'No se guardó tu mensaje: ' + (e && e.message ? e.message : 'error') + '. Vuelve a escribir algo para reintentar.'; }
+}
 // El subtítulo lo manda el armador; «marcado» se pinta como las marcas.
 DATOS.sub.split('«marcado»').forEach((t, k) => {
   if (k) { const m = document.createElement('mark'); m.className = 'cambia'; m.textContent = 'marcado'; $('sub').appendChild(m); }
@@ -290,6 +314,10 @@ pintar();
 (async () => {
   try { db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch (e) { db = null; }
   if (!db) { $('sinGuardar').hidden = false; return; }
+  if (DATOS.pedirEjemplo) db.doc('ejemplos/' + DATOS.ronda).onSnapshot(d => {
+    const x = (d && d.data && d.data()) || null; const ta = $('ejemploTxt');
+    if (x && typeof x.texto === 'string' && x.texto !== ejemploVisto && document.activeElement !== ta) { ta.value = x.texto; ejemploVisto = x.texto; }
+  }, () => {});
   db.collection('votos').where('ronda', '==', DATOS.ronda).onSnapshot(snap => {
     let cambio = false;
     for (const d of snap.docs) {

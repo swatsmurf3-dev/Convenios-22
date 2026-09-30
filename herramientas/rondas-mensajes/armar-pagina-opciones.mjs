@@ -2,9 +2,10 @@
 // PLAN-MENSAJES.md: varios mensajes para el mismo cliente, en desorden por
 // caso, con lo que cambia entre ellos marcado.
 //   medidas   ronda 5: el mismo mensaje en tres largos; escoge uno
-//   enfoques  ronda 6: tres formas de pedir el abono; marca los que sirven
+//   enfoques  ronda 6 y 7: tres formas de pedir el abono; marca los que sirven
+//   estilos   ronda 8: el modelo escribe con trato; caja para dictar y para un mensaje real
 //
-// Uso: node herramientas/rondas-mensajes/armar-pagina-opciones.mjs <medidas|enfoques> <pares.json> <ronda> <etiqueta> <salida.html>
+// Uso: node herramientas/rondas-mensajes/armar-pagina-opciones.mjs <medidas|enfoques|estilos> <pares.json> <ronda> <etiqueta> <salida.html>
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,11 +29,20 @@ const TIPOS = {
       { v: 'apoyo', nombre: 'Con cuánto puede hoy' },
     ],
   },
+  estilos: {
+    varias: true, dictar: true, pedirEjemplo: true,
+    sub: 'Tres mensajes para el mismo cliente, en desorden. La entrada, la presentación y el monto son los tuyos; lo demás lo escribió el modelo con trato, distinto cada vez (va «marcado»). Toca «Lo mandaría» en todos los que mandarías tal cual. Lo que más ayuda: en «Así se lo mandaría yo», díctalo como tú se lo mandarías a ese cliente.',
+    versiones: [
+      { v: 'cercano', nombre: 'Cercano' },
+      { v: 'comprensivo', nombre: 'Comprensivo' },
+      { v: 'horario', nombre: 'A la hora que diga' },
+    ],
+  },
 };
 
 const [,, tipo, entrada, ronda, etiqueta, salida] = process.argv;
 const T = TIPOS[tipo];
-if (!T || !salida) throw new Error('Uso: armar-pagina-opciones.mjs <medidas|enfoques> <pares.json> <ronda> <etiqueta> <salida.html>');
+if (!T || !salida) throw new Error('Uso: armar-pagina-opciones.mjs <medidas|enfoques|estilos> <pares.json> <ronda> <etiqueta> <salida.html>');
 const d = JSON.parse(readFileSync(entrada, 'utf8'));
 const dinero = n => '$' + Number(n).toLocaleString('en-US');
 function fnv(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; }
@@ -49,7 +59,7 @@ const casos = d.pares.map((p, k) => {
     cliente: (p.trato ? p.trato + ' ' : '') + p.saludo, monto: dinero(p.monto),
     opciones: vs.map((v, j) => ({ letra: 'ABC'[j], v, texto: p[v].texto })) };
 });
-const datos = { ronda, etiqueta, modelo: d.modelo, varias: T.varias, sub: T.sub, medidas: T.versiones, casos };
+const datos = { ronda, etiqueta, modelo: d.modelo, varias: T.varias, dictar: !!T.dictar, pedirEjemplo: !!T.pedirEjemplo, sub: T.sub, medidas: T.versiones, casos };
 const plantilla = join(dirname(fileURLToPath(import.meta.url)), 'pagina-opciones.plantilla.html');
 const html = readFileSync(plantilla, 'utf8').replace('/*DATOS*/null', JSON.stringify(datos).replace(/</g, '\\u003c'));
 writeFileSync(salida, html);

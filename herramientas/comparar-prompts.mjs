@@ -11,13 +11,14 @@
 //
 // Uso: node herramientas/comparar-prompts.mjs <salida.json>
 //      node herramientas/comparar-prompts.mjs <salida.json> --niveles   (ronda 5: v3 corto · trato · tratoRazon, 8 casos)
-//      node herramientas/comparar-prompts.mjs <salida.json> --enfoques  (ronda 6: visita · conserva · apoyo, 8 casos)
+//      node herramientas/comparar-prompts.mjs <salida.json> --enfoques  (ronda 6 y 7: visita · conserva · apoyo, 8 casos)
+//      node herramientas/comparar-prompts.mjs <salida.json> --libre     (ronda 8: cercano · comprensivo · horario, 8 casos)
 // ─────────────────────────────────────────────────────────────────────
 import { writeFileSync } from 'node:fs';
 import * as A from '../netlify/functions/armar-prompt.mjs';
-import { MODELO_IA } from '../www/ia-nucleo.js';
+import { MODELO_IA, configGeneracionIA } from '../www/ia-nucleo.js';
 import { validarSalidaIA, bloqueCorreccionIA } from '../www/ia-guardrail.js';
-import { promptV3, promptEnfoque, ENFOQUES } from './prompt-v3.mjs';
+import { promptV3, promptEnfoque, ENFOQUES, promptLibre, ESTILOS, NO_DECIR_LIBRE } from './prompt-v3.mjs';
 
 const PROXY = 'https://cobros2.netlify.app/.netlify/functions/gemini-proxy';
 const GESTOR = 'Angel Ubaldo';
@@ -68,14 +69,29 @@ function promptV2(c) {
   return { system: p.systemPrompt, user: p.userPrompt };
 }
 
+// --modelo <nombre>: otro modelo del catálogo (ai.google.dev/gemini-api/docs/models)
+// para medir si escribe mejor y cuánto tarda; sin él, el de producción.
+const iModelo = process.argv.indexOf('--modelo');
+const MODELO = iModelo > 0 ? process.argv[iModelo + 1] : MODELO_IA;
+// --pensar <nivel>: gemini-3.8-flash no acepta el MINIMAL de la app
+// («Thinking level MINIMAL is not supported for this model»); desde LOW sí.
+const iPensar = process.argv.indexOf('--pensar');
+const PENSAR = iPensar > 0 ? process.argv[iPensar + 1] : '';
+
 async function generar({ system, user }) {
-  const cuerpo = { modelo: MODELO_IA, systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }] };
+  // La misma configuración que usa la app para la cobranza (pensar lo mínimo,
+  // tope de largo). Hasta la ronda 8 no se mandaba: el modelo pensaba lo que
+  // quería, más lento de lo que sería en producción.
+  const cuerpo = { modelo: MODELO, systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }],
+    generationConfig: configGeneracionIA('cobranza', MODELO) };
+  if (PENSAR) cuerpo.generationConfig.thinkingConfig = { thinkingLevel: PENSAR };
   for (let intento = 0; intento < 3; intento++) {
     const t0 = Date.now();
     try {
       const r = await fetch(PROXY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
       const js = await r.json().catch(() => null);
-      const texto = js?.candidates?.[0]?.content?.parts?.map(x => x.text).join('').trim();
+      // Sin los parts de pensamiento (con gemini-3 pueden ocupar parts[0]).
+      const texto = js?.candidates?.[0]?.content?.parts?.filter(x => !x.thought).map(x => x.text || '').join('').trim();
       if (r.ok && texto) return { texto, ms: Date.now() - t0, tokens: js?.usageMetadata?.promptTokenCount || 0 };
     } catch (e) { /* reintenta */ }
     await new Promise(z => setTimeout(z, 1500 * (intento + 1)));
@@ -92,31 +108,45 @@ async function enLotes(items, n, fn) {
 const salida = process.argv[2] || 'pares.json';
 const NIVELES = process.argv.includes('--niveles');
 const CON_ENFOQUES = process.argv.includes('--enfoques');
+const LIBRE = process.argv.includes('--libre');
 // Con tres opciones se leen tres mensajes largos por caso: basta uno por
 // situación y tipo (los dos de cada par solo cambian nombre y monto).
-const lista = NIVELES || CON_ENFOQUES ? casos().filter((c, k) => k % 2 === 0) : casos();
-const VERSIONES = CON_ENFOQUES ? ENFOQUES : NIVELES ? ['corto', 'conTrato', 'conRazon'] : ['v2', 'v3'];  // no 'trato': choca con el campo del caso
+const lista = NIVELES || CON_ENFOQUES || LIBRE ? casos().filter((c, k) => k % 2 === 0) : casos();
+const VERSIONES = LIBRE ? ESTILOS : CON_ENFOQUES ? ENFOQUES : NIVELES ? ['corto', 'conTrato', 'conRazon'] : ['v2', 'v3'];  // no 'trato': choca con el campo del caso
 const trabajos = [];
 for (const c of lista) for (const v of VERSIONES) trabajos.push({ c, v });
 const res = await enLotes(trabajos, 4, async ({ c, v }) => {
   const pr = v === 'v2' ? promptV2(c)
+    : LIBRE ? promptLibre(c, { gestor: GESTOR, estilo: v })
     : CON_ENFOQUES ? promptEnfoque(c, { gestor: GESTOR, enfoque: v })
     : promptV3(c, { gestor: GESTOR, nivel: { v3: 'corto', corto: 'corto', conTrato: 'trato', conRazon: 'tratoRazon' }[v] });
   const opcVal = { contexto: 'mensajes', permitirCifras: true, cifrasEsperadas: [String(c.monto), ...c.numCliente.split('-')] };
+  // Con --libre, además del guardrail, lo que no puede decir (NO_DECIR_LIBRE)
+  // y que la base de Angel salga tal cual; si falla, hasta dos vueltas más.
+  const revisar = texto => {
+    const val = texto ? validarSalidaIA(texto, opcVal) : { criticos: [{ detalle: 'sin texto' }], avisos: [] };
+    if (LIBRE && texto) {
+      for (const f of NO_DECIR_LIBRE) if (f.rx.test(texto)) val.criticos.push({ detalle: 'No decir: ' + f.nombre });
+      const base = pr.system.match(/«([^»]+)» «(Mi nombre es [^»]+)» «(Su cuenta [^»]+)»/);
+      if (base && !base.slice(1).every(b => texto.includes(b))) val.criticos.push({ detalle: 'La entrada, la presentación o el monto no salieron tal cual' });
+    }
+    return val;
+  };
   let g = await generar(pr);
-  let val = g.texto ? validarSalidaIA(g.texto, opcVal) : { criticos: [{ detalle: 'sin texto' }], avisos: [] };
+  let val = revisar(g.texto);
   // Como en producción (modo final): con un crítico del guardrail, una
   // segunda vuelta con el bloque de corrección. Igual para los dos prompts.
   let segunda = false;
-  if (g.texto && val.criticos.length) {
-    const g2 = await generar({ system: pr.system + '\n\n' + bloqueCorreccionIA(val), user: pr.user });
-    if (g2.texto) { g = g2; val = validarSalidaIA(g.texto, opcVal); segunda = true; }
+  for (let vuelta = 0; vuelta < (LIBRE ? 2 : 1) && g.texto && val.criticos.length; vuelta++) {
+    const correccion = LIBRE ? 'Tu mensaje anterior falló en esto; reescríbelo sin ello:\n' + val.criticos.map(x => '- ' + x.detalle).join('\n') : bloqueCorreccionIA(val);
+    const g2 = await generar({ system: pr.system + '\n\n' + correccion, user: pr.user });
+    if (g2.texto) { g = g2; val = revisar(g.texto); segunda = true; }
   }
   return { id: c.id, v, segunda, texto: g.texto, ms: g.ms, tokensPrompt: g.tokens, largoPrompt: pr.system.length,
     criticos: val.criticos.map(x => x.detalle), avisos: val.avisos.map(x => x.detalle) };
 });
 const pares = lista.map(c => { const o = { ...c }; for (const v of VERSIONES) o[v] = res.find(r => r.id === c.id && r.v === v); return o; });
-writeFileSync(salida, JSON.stringify({ modelo: MODELO_IA, generado: new Date().toISOString(), pares }, null, 1));
+writeFileSync(salida, JSON.stringify({ modelo: MODELO, generado: new Date().toISOString(), pares }, null, 1));
 for (const p of pares) {
   console.log(`\n=== ${p.id} · ${p.situacion} · ${p.tipo} · ${p.trato} ${p.saludo} · $${p.monto}`);
   for (const v of VERSIONES) {

@@ -161,3 +161,81 @@ ${piezas.map(p => '- ' + p).join('\n')}
 Responde solo con el texto del mensaje.`;
   return { system, user: 'Escribe el mensaje.' };
 }
+
+// Ronda 8: en la 7 (4 casos votados, «Ninguno» los 4): «muy corto», «le
+// falta trato», «muy directo», «los cierres siguen siendo muy directos, los
+// mensajes no tienen trato y son muy robotizados como plantilla», y al que
+// no contesta «mandar un mensaje completamente igual tendrá el mismo
+// resultado». Armar el mensaje con frases fijas deja siempre la misma
+// plantilla. Ahora su base va fija (entrada, presentación, monto) y lo demás
+// lo escribe el modelo con trato, en tres estilos; lo que no puede decir va
+// en NO_DECIR_LIBRE y comparar-prompts.mjs lo revisa (segunda vuelta si sale).
+export const ESTILOS = ['cercano', 'comprensivo', 'horario'];
+
+// Lo que salió cuando el modelo escribió libre (ronda 6) y lo que Angel tachó.
+export const NO_DECIR_LIBRE = [
+  { rx: /inter[eé]s(es)?\b|moratori|recargo|cargos?\b|penaliza|bur[oó]/i, nombre: 'intereses, cargos o buró (no los sabes: no los menciones)' },
+  { rx: /\bruta\b|\bzona\b|\bcolonia\b|recorri|\bando\b|\bandoy\b/i, nombre: 'tu ruta o por dónde andas' },
+  { rx: /\bayud(ar|arle|a)\b/i, nombre: '«ayudarle»' },
+  { rx: /\bque\s+me\s+d[eé]\b|\bdarme\b|\bme\s+pueda\s+dar\b/i, nombre: '«que me dé» / «darme»' },
+  { rx: /\bponernos\b|\bnos\s+pongamos\b/i, nombre: '«ponernos al corriente» (el atraso es de él)' },
+  { rx: /\bahorita\b|\babonito\b|\bpoquito\b|\bpartecita\b|\bratito\b/i, nombre: 'diminutivos y «ahorita»' },
+  { rx: /\bmire\b/i, nombre: '«mire»' },
+  { rx: /\brequerid[oa]\b|\bdecida\s+usted\b|\ben\s+la\s+cobranza\b|\bcontrola\b/i, nombre: '«requerido», «decida usted», «en la cobranza», Controla Mx' },
+  { rx: /\bgracias\b|\bagradezco\b/i, nombre: '«gracias» (no concuerda al final)' },
+  { rx: /\b(s[eé]|veo|vi)\s+que\b|\bse\s+(le\s+)?ha(n)?\s+complicado\b/i, nombre: '«sé que…» / «veo que…» (no le digas que no ha pagado ni le supongas problemas)' },
+  { rx: /\bnos\s+sirve\b|\bavanzamos\b|\bpensando\s+en\s+usted\b/i, nombre: '«nos sirve», «avanzamos», «pensando en usted»' },
+];
+
+export function promptLibre(c, { gestor, ahora, estilo } = {}) {
+  if (!ESTILOS.includes(estilo)) throw new Error('estilo desconocido: ' + estilo);
+  const { hora } = ahoraLocal(ahora);
+  const saludo = hora < 12 ? 'buenos días' : hora < 19 ? 'buenas tardes' : 'buenas noches';
+  const buen = hora < 12 ? 'buen día' : hora < 19 ? 'buena tarde' : 'buena noche';
+  const trato = c.trato ? `${c.trato} ${c.saludo}` : c.saludo;
+  const Saludo = saludo[0].toUpperCase() + saludo.slice(1);
+  const lo = /^señor(a|ita)$/.test(c.trato || '') ? 'la' : 'lo';
+  const seguimiento = c.situacion === 'seguimiento';
+
+  const entrada = {
+    normal: `Hola, ${saludo}, ${trato}.`,
+    noPuede: `Hola, ${saludo}, ${trato}.`,
+    noContesta: `${Saludo}, ${trato}, le escribo otra vez por su crédito de Banco Azteca.`,
+    molesto: `${Saludo}, ${trato}, disculpe la molestia.`,
+  }[c.tipo];
+
+  const hoy = seguimiento
+    ? `Ya pasó su día de pago (${c.diaPago.toLowerCase()}) y no ves su abono; puede que ya haya pagado: pídele su comprobante con esta frase: «Si ya pagó, me manda su comprobante por favor».`
+    : 'Hoy puedes pasar a su domicilio a recibir su abono.';
+  const cliente = {
+    normal: '',
+    noPuede: 'Le cuesta pagar y lleva mucho atraso. Sin presionar: una parte hoy también cuenta.',
+    noContesta: `No contestó tus últimos mensajes. Este tiene que ser DISTINTO a los de antes, no el mismo con otras palabras: no le reclames que no contesta; dile que le escribes para saber cómo está y pónselo fácil de contestar (con que te diga a qué hora ${lo} encuentras, basta).`,
+    molesto: 'Le molesta que le escriban para cobrarle: respetuoso y sin insistir, pero con el mismo trato.',
+  }[c.tipo];
+  const forma = {
+    cercano: `Cercano: una frase de interés por él${c.tipo === 'noContesta' ? '' : ' (sin preguntarle «¿cómo está?», eso no va en la entrada)'} y luego le pides el abono de hoy como invitación, no como orden. Por ejemplo: «¿Cree que hoy pueda abonar algo?»`,
+    comprensivo: 'Comprensivo: sin suponerle problemas, le dices que no tiene que ser completo, que una parte hoy también cuenta, y le preguntas sin presionar cuánto podría abonar hoy.',
+    horario: `Con facilidad: le dices que hoy puedes pasar a recibirle su abono a la hora que él te diga y le preguntas a qué hora le va mejor.`,
+  }[estilo];
+
+  const system = `Eres ${gestor}, gestor de cobranza de Banco Azteca en Ciudad Victoria. Le escribes por WhatsApp, desde tu teléfono, a un cliente que ya conoces. Quieres que hoy abone, aunque sea una parte, pero con buen trato: que se sienta alguien que lo busca, no que le exige.
+
+Hoy: ${hoy}${cliente ? '\nEl cliente: ' + cliente : ''}
+
+Empieza EXACTAMENTE con estas tres frases:
+«${entrada}» «Mi nombre es ${gestor}, gestor de cobranza de Banco Azteca.» «Su cuenta (${c.numCliente}) tiene un atraso de ${dinero(c.monto)}.»
+
+Después escribe tú 3 o 4 frases, así: ${forma}
+Cierra suave, con «Quedo al pendiente.» o «Quedo al pendiente, que tenga ${buen}.»
+
+- Habla como gestor de aquí: sencillo, amable, respetuoso, de «usted». Nada de frases de carta ni de call center.
+- No inventes nada que no esté aquí: ni intereses, ni cargos, ni buró, ni cómo quedará su cuenta.
+- No le digas que no ha pagado ni le supongas problemas a él («sé que se le ha complicado», «veo que no ha abonado»): el monto ya lo dice. Mostrar comprensión en general sí, con tus palabras y sin repetir fórmulas.
+- Que no suene a plantilla: nada de «espero que todo marche bien» ni frases que podrían ir a cualquiera; escríbele a esta persona.
+- No hables de tu ruta ni de por dónde andas. No digas «ayudarle», «que me dé», «ponernos al corriente», «ahorita», «mire», ni diminutivos. Nada de «gracias».
+- Una sola petición. Un solo párrafo, sin emojis ni firma.
+
+Responde solo con el texto del mensaje.`;
+  return { system, user: 'Escribe el mensaje.' };
+}

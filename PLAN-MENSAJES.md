@@ -51,7 +51,7 @@ Tres clientes distintos, sin menús nuevos: la app ya sabe distinguirlos.
    razón para abonar hoy, la pregunta al final) · nunca (amenazas, ofertas sin
    PAX, terceros, firma, emojis). Los pools describen el movimiento, no traen
    la frase (lección de `frases-dictadas`). ~1,900 caracteres.
-2. **Comparación a ciegas con el modelo real** (ronda 3 por piezas, 5 por medidas y 6 por formas de pedir: `herramientas/rondas-mensajes/`) —
+2. **Comparación a ciegas con el modelo real** (ronda 3 por piezas, 5 por medidas, 6 y 7 por formas de pedir, 8 escrito con trato: `herramientas/rondas-mensajes/`) —
    `herramientas/comparar-prompts.mjs` arma los dos prompts (v2 de producción
    y v3) para un banco de 16 casos (ruta de hoy y día de pago pasado × los
    cuatro tipos de cliente), pide el texto a Gemini por el `gemini-proxy` de
@@ -100,9 +100,10 @@ Tres clientes distintos, sin menús nuevos: la app ya sabe distinguirlos.
 | Ronda 4 (16 casos) | v3 armado con sus frases (el modelo las usa casi tal cual, ~850 caracteres de prompt) contra v2; el número de cliente dentro de la frase del monto. **v3 ganó 2, v2 1, «Ninguno» 12** (uno sin elegir). Motivos: «Le falta trato» 9, «Muy corto» 8, «Muy directo» 5, «Suena raro» 6; también al que le molesta («muy corto, le falta trato»). Se quitó tachar palabras (seleccionaba texto) y el orden A/B usa otro hash (con el de antes, las rondas pares repetían el orden) |
 | Ronda 5 (8 casos, tres medidas) | El mismo v3 en tres medidas, en desorden: **corto** (el de la ronda 4) · **con trato** («¿cómo está?», «con gusto» en el cierre, «Se lo agradezco mucho, que tenga buena noche») · **con trato y razón** («Con ese pago queda al corriente y sin pendientes» / «Cada abono le ayuda a ir poniéndose al corriente»). Un caso por situación y tipo. **Ninguno 4, varios 1, sin elegir 3.** Notas: «todos tienen la misma estructura, todos son iguales», «idénticos», «el cierre sigue siendo raro, el gracias al final no concuerda», «muy corto». Lección: el largo no era el problema; las opciones tienen que diferir en la forma de pedir |
 | Ronda 6 (8 casos, tres formas de pedir) | Tres formas de negociar el abono, todas terminan en la pregunta y sin «gracias»: **pasar a una hora** («Le escribo por su cuenta (…), que tiene un atraso de $518. Hoy paso por su domicilio a recibirle su abono. ¿A qué hora lo puedo encontrar?») · **por qué le conviene** («Le escribo para ayudarle a ponerse al corriente: …», «Estar al corriente le ayuda a cuidar su buen historial con Banco Azteca» o, al que le cuesta, «Cada abono le va bajando el atraso, aunque sea poco a poco», «¿Hoy puedo pasar por su abono?») · **con cuánto puede hoy** («No se preocupe si no está completo; con lo que pueda abonar hoy ya va avanzando. ¿Con cuánto me puede apoyar hoy?»). Marca todas las que mandaría, no una sola. Antes se probó que el modelo escribiera esa parte libre: inventó intereses y cargos, contó su ruta («ando por su colonia»), dijo «que me dé», «ponernos al corriente» y «Andoy»; por eso las frases van escritas. 0 críticos y 0 avisos del guardrail en las 24. Página: `pagina-opciones.plantilla.html` y `armar-pagina-opciones.mjs` (modos `medidas` y `enfoques`); generación: `comparar-prompts.mjs --enfoques` **Votó 2 de 8, «Ninguno» los dos**: «la entrada no es como la pedí», «ya no Controla Mx, gestor de cobranza de Banco Azteca», «decir “en la cobranza” es muy extraño», «¿ayudarle a ponerse al corriente? ¿cómo la ayudas?». La base del mensaje estaba mal y tapó la comparación |
-| Ronda 7 (8 casos, tres formas de pedir) | Publicada el 30-sep. Las mismas tres formas sobre su base exacta: «Hola, buenos días, señor Francisco.» (primer nombre, sin «¿cómo está?») · «Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca.» · «Su cuenta (…) tiene un atraso de $518.»; sin «ayudarle». Solo cambia la forma de pedir. 0 críticos del guardrail |
+| Ronda 7 (8 casos, tres formas de pedir) | Las mismas tres formas sobre su base exacta: «Hola, buenos días, señor Francisco.» (primer nombre, sin «¿cómo está?») · «Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca.» · «Su cuenta (…) tiene un atraso de $518.»; sin «ayudarle». **Votó 4 de 8, «Ninguno» los 4.** Motivos: «Muy corto» 4, «Le falta trato» 4, «Muy directo» 1. Notas: «los cierres siguen siendo muy directos, los mensajes no tienen trato y son muy robotizados como plantilla»; al que no contesta, «mandar un mensaje completamente igual tendrá el mismo resultado». Lección: con frases fijas siempre sale la misma plantilla |
+| Ronda 8 (8 casos, escrito con trato) | Publicada el 30-sep. Su base fija (entrada, presentación, monto) y lo demás lo escribe el modelo en tres estilos: **cercano**, **comprensivo** (no tiene que ser completo), **a la hora que diga**; cierre «Quedo al pendiente, que tenga buen día», sin «gracias»; al que no contesta, un mensaje distinto («le escribo para saber cómo está»). Lo que no puede decir va en `NO_DECIR_LIBRE` (intereses, su ruta, «ayudarle», «sé que se le ha complicado», diminutivos…) y el comparador lo revisa con hasta dos vueltas más. Escrito con **`gemini-3.8-flash`** (ver «El modelo», abajo). Página con caja siempre visible «Así se lo mandaría yo» (para dictar) y otra para pegar un mensaje real que le haya funcionado (colección `ejemplos`). Lo que se vio al armarla: con el modelo de hoy salen suposiciones («sé que esta semana ha estado pesada», «estaba pensando en usted porque no la he visto por aquí»); un ejemplo entre comillas en el prompt («a veces la semana se complica») lo copió en casi todos |
 | v3 en producción, detrás del interruptor | Pendiente |
-| Modelo | Pendiente |
+| Modelo | En prueba desde la ronda 8 (ver «El modelo») |
 | Los demás tipos de mensaje | Pendiente |
 
 Ronda 1, lo que se midió antes de votar (16 casos, `gemini-3.5-flash-lite`):
@@ -111,6 +112,13 @@ Ronda 1, lo que se midió antes de votar (16 casos, `gemini-3.5-flash-lite`):
 |---|---|---|
 | Prompt | ~16,000–19,500 caracteres | ~1,800–1,950 caracteres |
 | Críticos del guardrail | 1 de 16 | 0 de 16 |
+
+## El modelo (medido en la ronda 8)
+
+- **El comparador no mandaba la configuración de la app** (`configGeneracionIA('cobranza', …)`: pensar lo mínimo, tope de largo) hasta la ronda 8: las rondas 1 a 7 se generaron con lo que el modelo quisiera. Ya la manda.
+- **`gemini-3.8-flash`** (catálogo de Google, estable, «our most intelligent Flash model») escribe claramente más natural con el mismo prompt. **No acepta `thinkingLevel: MINIMAL`** («Thinking level MINIMAL is not supported for this model»); con `LOW` sí. Tiempo por mensaje: mediana ~2–3.5 s, pero hasta **8.4 s**, pegado al corte de 8.5 s de la función de Netlify: así no cabe en producción sin ajustar (tope de largo, reintento con el modelo de hoy).
+- **`gemini-3.5-flash-lite`** (el de hoy) con el mismo prompt: ~1 s, pero supone cosas del cliente y usa frases raras.
+- Se cambia solo si Angel lo escoge a ciegas (paso 5 del método).
 
 ## Pendiente de decidir
 
