@@ -42,13 +42,21 @@
  *      CLASE DE MUTACIÓN EN EL KOTLIN y exige que fallen. Esa es la prueba
  *      negativa de verdad: el Kotlin roto no pasa.
  *
+ * v421 · LOS FALLOS DE JS QUE SE CORRIGIERON (y lo que ahora lo exige):
+ *   · historial con huecos (null en el arreglo): JS lanzaba y el panel del
+ *     Centro no abría; Kotlin se lo saltaba. Ahora JS también: los casos del
+ *     Centro TRAEN huecos, y la negativa (JS) sin `h &&` rompe la generación.
+ *   · `zona` numérica: el panel de Zonas de JS lanzaba (`(c.zona||'').trim()`).
+ *     Ahora los casos de Ajustes la traen, y la negativa (JS) la rompe.
+ *   · si el panel se reabría mientras la IA contestaba, el mensaje se perdía
+ *     (JS escribía en el objeto viejo y Kotlin lo reproducía). Ahora llega:
+ *     la corrida cuenta los mensajes tras reabrir y exige que estén, la
+ *     negativa (JS) planta el `_smsMensajes[k] = await …` de antes y la
+ *     (Kotlin) planta la pérdida.
+ *
  * DIFERENCIAS CONOCIDAS CON JS (datos rotos; ver las cabeceras de los .kt):
- *   · historial con huecos (null en el arreglo): JS lanza y el panel no abre;
- *     Kotlin se lo salta. Los casos no traen huecos.
  *   · cuota/pagos que no son número ni texto numérico: el comparador de la
  *     cola da NaN y el orden de V8 no está definido. Los casos no los traen.
- *   · `zona` numérica: el panel de zonas de JS lanza; Kotlin usa su texto.
- *     Solo se genera para el Centro de envío, donde JS no lanza.
  *
  * Uso:  node herramientas/espejo-ajustes.mjs
  *       node herramientas/espejo-ajustes.mjs --junit-kotlin   (reescribe los tres *Test.kt)
@@ -154,8 +162,12 @@ const CENTROS = { 'Framboyanes': [23.7545, -99.1704], 'El Mirador': [23.7529, -9
 const fechaDMY = d => d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear();
 const claveFirebase = () => '-N' + Array.from({ length: 8 }, () => uno('abcdefghijkXYZ0123456789_')).join('');
 
-/** Un cliente con las trampas. `hoy` es el Date de la corrida; `conZonaNumero` solo para el Centro. */
-function clienteAlAzar(hoy, { conZonaNumero = false, conCoordenadas = 0.5 } = {}) {
+/**
+ * Un cliente con las trampas. `hoy` es el Date de la corrida. `conZonaNumero`
+ * (Centro y Ajustes) y `conHueco` (Centro, v421) no gastan azar: no mueven
+ * los demás casos.
+ */
+function clienteAlAzar(hoy, { conZonaNumero = false, conCoordenadas = 0.5, conHueco = false, conZonaNumeroTardia = false } = {}) {
   const c = {};
   if (!quizas(0.03)) c.nombre = quizas(0.03) ? 12345 : uno(NOMBRES);
   c.numCliente = '#01-01-08624-' + String(entero(1000000, 9999999));
@@ -192,6 +204,9 @@ function clienteAlAzar(hoy, { conZonaNumero = false, conCoordenadas = 0.5 } = {}
     if (quizas(0.18)) h.push({ fecha: fechaDMY(hoy), monto: 304 });
     if (quizas(0.05)) h.push({ fecha: fechaDMY(hoy).replace(/^(\d)\//, '0$1/') });   // con cero: NO es hoy
     c.historialPagos = quizas(0.2) ? Object.fromEntries(h.map((x, i) => [String(i * 2), x])) : h;
+    // v421: un pago borrado a la mitad (un hueco: null al viajar como JSON), sin gastar azar.
+    if (conHueco && Array.isArray(c.historialPagos) && c.historialPagos.length >= 2 && /[37]$/.test(c.numCliente) && c.diaPago === DIAS[hoy.getDay()])
+      c.historialPagos = [c.historialPagos[0], null, ...c.historialPagos.slice(1)];
   }
   const z = azar();
   if (z < 0.78) c.zona = uno(COLONIAS);
@@ -212,6 +227,8 @@ function clienteAlAzar(hoy, { conZonaNumero = false, conCoordenadas = 0.5 } = {}
     else { c.domLat = la + dLa; c.domLng = ln + dLn; }
   }
   if (quizas(0.08)) c.diasAtraso = entero(1, 90);
+  // v421 (Ajustes): la zona numérica se pone AL FINAL para no mover el azar de las coordenadas.
+  if (conZonaNumeroTardia && z >= 0.86 && z < 0.93) c.zona = 5;
   return c;
 }
 
@@ -409,18 +426,23 @@ function avanceInicial(cartera, hoy) {
 }
 
 /** Un escenario: cartera, avance inicial y unos pasos, corridos en el centro-envio.js REAL. */
-async function correrEscenario(fuenteCentro, semilla) {
+/**
+ * `opciones.primera(campos)`: el primer toque (si no, al azar); `opciones.planPrimera`:
+ * lo que contesta la IA en ese toque. Los usa el escenario fijo de «reabrir» (v421).
+ */
+async function correrEscenario(fuenteCentro, semilla, opciones = {}) {
   sembrar(semilla);
   const hoy = new Date(2026, 8, entero(27, 30) + 0, entero(8, 20), entero(0, 59), 0);
   const ahora = hoy.getTime();
-  const cartera = carteraAlAzar(entero(2, 11), hoy, { conZonaNumero: true, conCoordenadas: 0 });
+  const cartera = carteraAlAzar(entero(2, 11), hoy, { conZonaNumero: true, conCoordenadas: 0, conHueco: true });
   const g = contexto(ahora);
   const DB = Object.fromEntries(cartera.map(([k, v]) => [k, JSON.parse(JSON.stringify(v))]));
   g.__DBJSON = JSON.stringify(cartera);
   vm.runInContext('var DB = Object.fromEntries(JSON.parse(__DBJSON)); window.DB = DB;', g);
   cargarCentro(g, fuenteCentro);
   const clave = 'smsProgreso_' + fechaDMY(hoy);
-  const disco = avanceInicial(cartera, hoy);
+  const disco0 = avanceInicial(cartera, hoy);
+  const disco = opciones.sinAvance ? null : disco0;   // v421: el escenario fijo de «reabrir» abre a ELEGIR
   if (disco != null) vm.runInContext(`localStorage.setItem(${JSON.stringify(clave)}, ${JSON.stringify(disco)})`, g);
 
   let log = [];
@@ -430,10 +452,12 @@ async function correrEscenario(fuenteCentro, semilla) {
   const sabor = { cuota: quizas(0.25), waFalla: quizas(0.25) };
   g._ajRepintarPanel = (t, tono) => log.push(['repintar', String(t ?? ''), String(tono ?? '')]);
   g._ajAvisoRapido = (t, tono) => log.push(['rapido', String(t ?? ''), String(tono ?? '')]);
-  g.__generarUno = async () => {
+  // v421: quién recibió su mensaje DESPUÉS de reabrir el panel (tiene que quedar en el almacén de ahora).
+  const reabiertos = [];
+  g.__generarUno = async (c) => {
     const o = generaciones.shift() || { t: 'ok', texto: 'sobrante' };
     if (o.t === 'error') throw new Error(o.motivo);
-    if (o.t === 'reabrir') g._smsPrepararNativo();
+    if (o.t === 'reabrir') { g._smsPrepararNativo(); reabiertos.push(Object.keys(g.DB).find(k => g.DB[k] === c)); }
     return o.texto;
   };
   g.Capacitor = { Plugins: { AjustesSheetPlugin: { abrirWhatsapp: () => wa == null ? Promise.resolve() : Promise.reject(new Error(wa)) } } };
@@ -445,10 +469,11 @@ async function correrEscenario(fuenteCentro, semilla) {
   vm.runInContext('window._smsPrepararNativo()', g);
   const campos0 = leerCampos();
   const pasos = [];
+  const reabrir = { total: 0, llegaron: 0 };
   let campos = campos0;
   const nPasos = entero(4, 10);
   for (let i = 0; i < nPasos; i++) {
-    const acc = elegirAccion(campos);
+    const acc = (i === 0 && opciones.primera) ? opciones.primera(campos) : elegirAccion(campos);
     const v = valoresDePantalla(campos, acc.cambio);
     generaciones = [];
     const planGen = [];
@@ -459,6 +484,7 @@ async function correrEscenario(fuenteCentro, semilla) {
         : r < 0.95 ? { t: 'reabrir', texto: 'Después de reabrir.' } : { t: 'ok', texto: '' };
       planGen.push(o);
     }
+    if (i === 0 && opciones.planPrimera) planGen.splice(0, planGen.length, ...opciones.planPrimera);
     generaciones = planGen.slice();
     wa = quizas(sabor.waFalla ? 0.7 : 0.1) ? 'No hay ninguna app para abrir el enlace' : null;
     log = [];
@@ -467,11 +493,15 @@ async function correrEscenario(fuenteCentro, semilla) {
     vm.runInContext('window._smsAccionNativa(__accion.clave, __accion.valor, JSON.parse(__valores))', g);
     await vaciar();
     const sueños = JSON.parse(JSON.stringify(vm.runInContext('__sueños', g)));
+    for (const k of reabiertos.splice(0)) {
+      reabrir.total++;
+      if (vm.runInContext(`_smsMensajes[${JSON.stringify(k)}]`, g) === 'Después de reabrir.') reabrir.llegaron++;
+    }
     campos = leerCampos();
     pasos.push({ clave: acc.clave, valor: acc.valor, v, gen: acc.clave === 'smsGenerar' ? planGen : [], wa: acc.clave === 'smsEnviar' ? wa : null,
       log, avance: leerAvance(), dormidas: sueños, campos });
   }
-  return { ahora, cartera, disco, campos0, pasos };
+  return { ahora, cartera, disco, campos0, pasos, reabrir };
 }
 
 /** Las opciones de etapa y tono llevan todo ETAPAS_IA en JS; Kotlin manda solo v y l (lo único que se pinta). */
@@ -541,7 +571,7 @@ async function casosAjustes(fuenteHtml, fuenteGrupos, agrupar, n) {
   for (let i = 0; i < n; i++) {
     const hoy = new Date(2026, 8, entero(27, 30), 12, 0, 0);
     const g = contexto(hoy.getTime());
-    const cartera = carteraAlAzar(entero(0, 18), hoy, { conCoordenadas: quizas(0.5) ? 0.9 : 0.1 });
+    const cartera = carteraAlAzar(entero(0, 18), hoy, { conCoordenadas: quizas(0.5) ? 0.9 : 0.1, conZonaNumeroTardia: true });
     g.__DBJSON = JSON.stringify(cartera);
     vm.runInContext('var DB = Object.fromEntries(JSON.parse(__DBJSON)); window.DB = DB;', g);
     cargarAjustes(g, fuenteHtml, fuenteGrupos, agrupar);
@@ -749,7 +779,20 @@ function junitAgrupar(casos) {
   return L.join('\n');
 }
 
-function junitCentro(escenarios) {
+/**
+ * v421: lo que guarda centro-envio.js recién cargado (sus variables de módulo
+ * sin tocar). Tras «Cambiar de gestor» JS recargaba la página; sin WebView,
+ * CentroEnvio.olvidar tiene que dejar el estado así.
+ */
+function avanceRecienCargado(fuenteCentro) {
+  const g = contexto(new Date(2026, 8, 28, 12, 0, 0).getTime());
+  vm.runInContext('var DB = {}; window.DB = DB;', g);
+  cargarCentro(g, fuenteCentro);
+  vm.runInContext('_smsGuardarProgreso()', g);
+  return vm.runInContext(`localStorage.getItem('smsProgreso_' + new Date().toLocaleDateString('es-MX'))`, g);
+}
+
+function junitCentro(escenarios, recienCargado) {
   const L = [CABECERA('CentroEnvioTest', 'el Centro de envío, igual que centro-envio.js',
     'Los esperados salen de correr www/centro-envio.js ENTERO (sin sus imports: la IA,\n * WhatsApp y el reloj simulados) con las funciones de index.html que usa\n * (estadoCliente, pagoIdx, getHist, getList, fmt, VAR_CHIPS) recortadas del archivo.\n * Cada escenario abre el panel (_smsPrepararNativo) y toca botones al azar;\n * tras cada toque se compara lo que se GUARDÓ en smsProgreso_<fecha> (byte por\n * byte), las franjas que salieron, las esperas por cuota y el esquema del panel.')];
   L.push('class CentroEnvioTest {\n');
@@ -827,7 +870,25 @@ function junitCentro(escenarios) {
   const textos = ['  ⛔ [REVISAR — x] hola', '⚠️\u00A0[CORTADO — y]', 'Hola ⛔ [REVISAR', '\u2028⛔[REVISAR', '⚠ [CORTADO', '⛔  [revisar', '\uFEFF⚠️ [CORTADO'];
   L.push('    @Test\n    fun marcaDeRevisarComoLaRegexDeJs() {');
   for (const t of textos) L.push(`        assertEquals(${MARCA.test(t)}, CentroEnvio.marcadoParaRevisar(${ktCadena(t)}))`);
-  L.push('    }\n}\n');
+  L.push('    }\n');
+  L.push(`    /** v421: «Cambiar de gestor» sin WebView: olvidar() deja el estado como centro-envio.js recién cargado (JS recargaba la página). */
+    @Test
+    fun olvidarEsComoRecargar() {
+        val st = CentroEnvio.Estado()
+        st.seleccion.add("-Nvieja"); st.mensajes["-Nvieja"] = "Hola"; st.estado["-Nvieja"] = "pendiente"; st.enviados.add("-Nvieja")
+        st.orden = mutableListOf("-Nvieja"); st.abiertoK = "-Nvieja"; st.horas["-Nvieja"] = "10:00"; st.plantilla = "Hola {nombre}"
+        st.fuente = "plantilla"; st.etapa = "ultima"; st.tono = "firme"; st.extension = "larga"; st.etapaPanel = "mandando"
+        st.filtroZonas = listOf("Centro"); st.generando = true; st.quienAbierto = true
+        val tanda = st.tandaId
+        CentroEnvio.olvidar(st)
+        assertEquals(${ktCadena(recienCargado)}, CentroEnvio.avanceJson(st))
+        assertTrue(st.tandaId > tanda)
+        assertEquals(false, st.generando)
+        assertEquals("eligiendo", st.etapaPanel)
+        assertTrue(st.filtroZonas.isEmpty() && !st.quienAbierto)
+    }
+}
+`);
   return L.join('\n');
 }
 
@@ -924,9 +985,14 @@ const N_AGRUPAR = 12 * MUCHOS, N_CENTRO = 18 * MUCHOS, N_AJUSTES = 14 * MUCHOS;
 async function generarTodo({ fuenteAgrupar, fuenteCentro, fuenteHtml, fuenteGrupos }) {
   const agrupar = await cargarAgrupar(fuenteAgrupar);
   const cAgrupar = await casosAgrupar(agrupar, N_AGRUPAR);
-  const escenarios = [];
-  for (let i = 0; i < N_CENTRO; i++) {
-    const esc = await correrEscenario(fuenteCentro, 5000 + i);
+  const escenarios = [], reabrirTotal = { total: 0, llegaron: 0 };
+  // v421: además de los de azar, uno fijo donde el panel se REABRE mientras la IA contesta el segundo mensaje.
+  const REABRIR = {
+    primera: campos => { const cas = campos.find(c => c.tipo === 'casillas'); return { clave: 'smsGenerar', valor: '', cambio: v => { v.clientes = cas ? cas.items.map(x => x.v) : []; } }; },
+    planPrimera: [{ t: 'ok', texto: TEXTOS_IA[0] }, { t: 'reabrir', texto: 'Después de reabrir.' }, { t: 'ok', texto: TEXTOS_IA[3] }], sinAvance: true,
+  };
+  for (let i = 0; i <= N_CENTRO; i++) {
+    const esc = i < N_CENTRO ? await correrEscenario(fuenteCentro, 5000 + i) : await correrEscenario(fuenteCentro, 7001, REABRIR);
     esc.campos0 = normalizarCampos(esc.campos0);
     // Un esquema igual al del paso anterior viaja como "=": la prueba
     // compara contra el anterior y el archivo no repite lo mismo.
@@ -943,12 +1009,14 @@ async function generarTodo({ fuenteAgrupar, fuenteCentro, fuenteHtml, fuenteGrup
       p.avance = a === avancePrevio ? '=' : (a == null ? null : JSON.parse(a));
       avancePrevio = a;
     }
-    escenarios.push(esc);
+    const { reabrir, ...paraKotlin } = esc;
+    escenarios.push(paraKotlin);
+    reabrirTotal.total += reabrir.total; reabrirTotal.llegaron += reabrir.llegaron;
   }
   const cAjustes = await casosAjustes(fuenteHtml, fuenteGrupos, agrupar, N_AJUSTES);
   return {
-    agrupar: junitAgrupar(cAgrupar), centro: junitCentro(escenarios), ajustes: junitAjustes(cAjustes),
-    stats: { cAgrupar, escenarios, cAjustes },
+    agrupar: junitAgrupar(cAgrupar), centro: junitCentro(escenarios, avanceRecienCargado(fuenteCentro)), ajustes: junitAjustes(cAjustes),
+    stats: { cAgrupar, escenarios, cAjustes, reabrir: reabrirTotal },
   };
 }
 
@@ -999,6 +1067,13 @@ const comprueba = (que, ok, detalle) => { (ok ? hechos : fallos).push(que + (!ok
     `${j.filter(c => JSON.stringify(c.esperado.zonas).includes('zonasRecuperar')).length} con zonas sin registrar, ` +
     `${j.filter(c => JSON.stringify(c.esperado.zonas).includes('zonasDeduplicar')).length} con repetidas`,
     j.filter(c => c.esperado.zonas.length > 1).length >= 6);
+  // v421: los datos rotos que hacían lanzar a JS ya van en los casos, y lo que llega tras reabrir el panel se queda.
+  const conHueco = e.filter(x => x.cartera.some(([, c]) => Array.isArray(c.historialPagos) && c.historialPagos.includes(null))).length;
+  const conZonaNum = j.filter(c => c.cartera.some(([, x]) => typeof x.zona === 'number')).length;
+  const r = gen.stats.reabrir;
+  comprueba(`v421 · ${conHueco} escenarios del Centro con un historial con huecos y ${conZonaNum} casos de Ajustes con una zona numérica (JS ya no lanza); ` +
+    `${r.total} mensajes que llegaron con el panel reabierto: ${r.llegaron} quedaron en el almacén de ahora`,
+    conHueco >= 3 && conZonaNum >= 3 && r.total >= 1 && r.llegaron === r.total, JSON.stringify({ conHueco, conZonaNum, r }));
 }
 
 // ── Los tres archivos del repo son lo que genera el JS de ahora ──────
@@ -1018,9 +1093,19 @@ for (const [k, f] of Object.entries(ARCH)) {
     ['el diámetro sin ×2 (agrupar-zonas.js)', { ...FUENTES, fuenteAgrupar: muta(FUENTES.fuenteAgrupar, 'radio * 2 > diametro', 'radio > diametro') }, 'agrupar'],
     ['un texto de la lista de Ajustes (index.html)', { ...FUENTES, fuenteHtml: muta(FUENTES.fuenteHtml, "'Elige qué recordatorios quieres recibir'", "'Elige tus recordatorios'") }, 'ajustes'],
   ];
+  // v421: lo de antes de la v421, plantado en el JS real. Lanzar al generar también cuenta: los casos ya no salen.
+  mutaciones.push(
+    ['el historial con huecos sin saltar (lo de antes de la v421, centro-envio.js)', { ...FUENTES, fuenteCentro: muta(FUENTES.fuenteCentro, 'hist.some(h=>h && h.fecha===fechaHoyStr)', 'hist.some(h=>h.fecha===fechaHoyStr)') }, 'centro'],
+    ['el mensaje escrito en el objeto de antes de reabrir (lo de antes de la v421, centro-envio.js)', { ...FUENTES, fuenteCentro: muta(FUENTES.fuenteCentro,
+      "const texto = (_smsFuente === 'ia')\n        ? await _smsGenerarUnoIA(c)\n        : _smsAplicarPlantilla(plantilla, c);\n      _smsMensajes[k] = texto;",
+      "_smsMensajes[k] = (_smsFuente === 'ia')\n        ? await _smsGenerarUnoIA(c)\n        : _smsAplicarPlantilla(plantilla, c);") }, 'centro'],
+    ['la zona numérica sin String() (lo de antes de la v421, index.html)', { ...FUENTES, fuenteHtml: muta(FUENTES.fuenteHtml, "const z = String(c.zona||'').trim();", "const z = (c.zona||'').trim();") }, 'ajustes'],
+  );
   for (const [que, fuentes, cual] of mutaciones) {
-    const g2 = await generarTodo(fuentes);
-    comprueba(`prueba negativa (JS): con ${que}, los casos generados cambian — el Kotlin de hoy no pasaría`, g2[cual] !== gen[cual]);
+    let g2 = null, lanzo = '';
+    try { g2 = await generarTodo(fuentes); } catch (e) { lanzo = String(e && e.message || e).slice(0, 120); }
+    comprueba(`prueba negativa (JS): con ${que}, los casos generados cambian — el Kotlin de hoy no pasaría${lanzo ? ' (JS lanza: ' + lanzo + ')' : ''}`,
+      g2 === null || g2[cual] !== gen[cual] || (cual === 'centro' && g2.stats.reabrir.llegaron !== gen.stats.reabrir.llegaron));
   }
 }
 
@@ -1100,6 +1185,9 @@ if (!ARGS.includes('--sin-kotlin')) {
     const plantas = [
       ['CentroEnvio.kt: el orden de la cola al revés', 'CentroEnvio.kt', 'val r = cuota(b) - cuota(a)', 'val r = cuota(a) - cuota(b)'],
       ['CentroEnvio.kt: el avance sin el orden de Object.keys', 'CentroEnvio.kt', 'o["mensajes"] = objetoJs(st.mensajes)', 'o["mensajes"] = st.mensajes'],
+      ['CentroEnvio.kt: el mensaje que llega con el panel reabierto se pierde (lo de antes de la v421)', 'CentroEnvio.kt', '                        st.mensajes[k] = texto', '                        if (t.tanda == st.tandaId) st.mensajes[k] = texto'],
+      ['CentroEnvio.kt: el hueco del historial se toma como cobro (no se salta)', 'CentroEnvio.kt', 'if (e is Map<*, *> && e["fecha"] == fecha) return true', 'if (e == null || (e is Map<*, *> && e["fecha"] == fecha)) return true'],
+      ['CentroEnvio.kt: olvidar() sin soltar las horas de la cartera anterior (v421)', 'CentroEnvio.kt', '        st.horas.clear()\n        st.quienAbierto = false', '        st.quienAbierto = false'],
       ['AgruparZonas.kt: el diámetro sin ×2', 'AgruparZonas.kt', 'if (r * 2 > diametro) continue', 'if (r > diametro) continue'],
       ['AjustesContrato.kt: «Sin zonas» con otro texto', 'AjustesContrato.kt', '"Sin zonas configuradas"', '"Sin zonas"'],
     ];

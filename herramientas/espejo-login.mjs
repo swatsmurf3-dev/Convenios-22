@@ -30,11 +30,19 @@
  *   4. Pruebas NEGATIVAS (mutaciones plantadas en la transcripción) que
  *      tienen que salir rojas, y el cableado en el código de verdad.
  *
- * DIFERENCIA A PROPÓSITO (y fallo de JS anotado): cuando el vigilante de
- * 12 s escribe «Se quedo en: preguntando a las carteras…», el doLogin de JS
- * SIGUE y, si la cartera contesta después, fija el gestor y abre la sesión
- * por detrás de la hoja, que ya enseña el error. Kotlin da el intento por
- * perdido. En esos casos solo se compara el texto que ve el gestor.
+ * v421 · LOS FALLOS DE JS QUE SE CORRIGIERON (y lo que ahora lo exige):
+ *   · el vigilante de 12 s no detenía doLogin: si la cartera contestaba
+ *     tarde, JS fijaba el gestor por detrás de la hoja que ya enseñaba el
+ *     error. Ahora el intento se da por perdido (como Kotlin): en esos
+ *     casos se deja correr el reloj 40 s y se exige que JS NO haya fijado
+ *     nada (localStorage intacto, sin sesión ni selector).
+ *   · «Cambiar de gestor» borraba gestorActivo antes del login siguiente y
+ *     _fijarGestor no veía al anterior (firma heredada, memoria sin
+ *     limpiar); el avance de envío (smsProgreso_) no se borraba. Ahora el
+ *     anterior es ultimoGestor: la negativa `previoSinUltimo` planta lo de
+ *     antes y los casos fijos `trasCambiarDeGestor` / `mismoTrasCambiar`.
+ *   · «¿Olvidaste tu contraseña?» por JS era mudo: la hoja lee #login-error
+ *     (recuperarPorJs); lo comprueba el cableado.
  *
  * Uso:  node herramientas/espejo-login.mjs
  *       node herramientas/espejo-login.mjs --junit-kotlin   (LoginReglasTest.kt)
@@ -90,7 +98,7 @@ const SRC = {
   sondear: recortar('async function _sondearGestores(ids, correo, pass){'),
   entrarSin: recortar('function _entrarSinSelector(){'),
   adoptar: recortar('function _adoptarPrefsNativas(lista){'),
-  limpiar: recortar('function _limpiarCarteraAnterior(previo, id){'),
+  limpiar: recortar('function _limpiarCarteraAnterior(previo, id, cambio){'),
   credNat: recortar('async function _credencialesNativas(id){'),
   sinCred: exigir(/const _LOGIN_NATIVO_SIN_CREDENCIALES = '[^']*';/, '_LOGIN_NATIVO_SIN_CREDENCIALES'),
   semilla: exigir(/if\(!\(localStorage\.getItem\('nombreGestor'\)\|\|''\)\.trim\(\)\)\{\n\s*localStorage\.setItem\('nombreGestor', _gsel\.nombre\);\n\}/, 'la semilla de la firma'),
@@ -116,7 +124,8 @@ const esNativa = k => EXACTAS.includes(k) || PREFIJOS_NAT.some(p => k.startsWith
 // ════════════════════════════════════════════════════════════════════
 // LADO KOTLIN — LoginReglas.kt, transcrito
 // ════════════════════════════════════════════════════════════════════
-const MUT = { hubloRedTodos: false, escaparBarra: false, restaurarSinGuardar: false, sinPrimeraRonda: false, recuperarPrioridad: false, cambioLargoCodePoints: false };
+const MUT = { hubloRedTodos: false, escaparBarra: false, restaurarSinGuardar: false, sinPrimeraRonda: false, recuperarPrioridad: false, cambioLargoCodePoints: false,
+  previoSinUltimo: false };
 const K = {
   CREDENCIAL: 'Correo o contrasena incorrectos.',
   SIN_RED: 'Sin conexion. No se pudo verificar la cuenta.',
@@ -126,7 +135,7 @@ const K = {
   PASO_SESION: 'abriendo la sesion de Firebase',
   EMPATE: 'Esa cuenta existe en mas de una cartera. ¿A cual entras?',
   AJUSTES: ['nombreGestor', 'telGestor', 'telControlaMx'],
-  PREF_CARTERA: ['iaHistorial:', 'iaPrevMsg:', 'iaVar:', 'sms:', 'contacto'],
+  PREF_CARTERA: ['iaHistorial:', 'iaPrevMsg:', 'iaVar:', 'sms:', 'smsProgreso_', 'contacto'],
   PREF_MEMORIA: ['iaHistorial:', 'iaPrevMsg:', 'iaVar:'],
   RECUPERAR_SIN_CORREO: 'Escribe tu correo arriba y vuelve a tocar "¿Olvidaste tu contraseña?".',
   CAMBIANDO: 'Cambiando…',
@@ -280,8 +289,10 @@ function k_fijarGestor(id, gs, leerLs) {
   const vista = new Map(), escr = [];
   const ver = k => vista.has(k) ? vista.get(k) : leerLs(k);
   const poner = (k, v) => { vista.set(k, v); escr.push([k, v]); };
-  const previo = ver('gestorActivo');
-  const cambio = previo != null && previo !== '' && previo !== id;
+  // v421: sin gestorActivo (se borró al «Cambiar de gestor»), el anterior es ultimoGestor.
+  const activo = ver('gestorActivo');
+  const previo = MUT.previoSinUltimo ? activo : ((activo != null && activo !== '') ? activo : ver('ultimoGestor'));
+  const cambio = previo != null && previo !== '' && (previo !== id || (!MUT.previoSinUltimo && (activo == null || activo === '')));
   if (cambio) {
     const bolsa = [];
     for (const k of K.AJUSTES) { const v = ver(k); if (v != null) bolsa.push([k, v]); }
@@ -355,7 +366,8 @@ function k_entrarSinGestor(esc) {
   const primera = k_primeraRonda(esc.prefs.ultimoGestor ?? null, gs);
   if (primera != null) res = sondear(k_candidatos(primera, gs));
   if (!res.aceptaron.length) res = sondear(k_candidatos(k_todos(gs), gs));
-  if (t >= 12000) return { mensaje: k_sinRespuesta(K.PASO_SONDEO, 12000), peticiones, vigilante: true };
+  // tardia: lo que habría contestado la cartera DESPUÉS del vigilante (JS lo usaba hasta la v420).
+  if (t >= 12000) return { mensaje: k_sinRespuesta(K.PASO_SONDEO, 12000), peticiones, vigilante: true, tardia: !k_decidir(res).falla };
   const d = k_decidir(res);
   if (d.falla) return { mensaje: d.falla, peticiones };
   let id = d.entra, opciones = null;
@@ -477,6 +489,13 @@ async function jsEntrarSinGestor(esc) {
   let opciones = null;
   const primerTexto = () => c.errores.find(x => x !== '');
   await c.reloj.avanzar(t0 + 40000, () => c.resuelto() || primerTexto() || c.selector.length);
+  // v421: si lo primero fue el vigilante, se deja correr el reloj: lo que
+  // conteste tarde la cartera ya no puede fijar nada (hasta la v420 sí).
+  let tarde = null;
+  if (!c.resuelto() && primerTexto() && /^Se quedo en: /.test(primerTexto())) {
+    await c.reloj.avanzar(t0 + 40000);
+    tarde = { resuelto: !!c.resuelto(), selector: c.selector.length, ls: volcar(c.almacen), cred: c.ctx.__cred() };
+  }
   if (!c.resuelto() && !primerTexto() && c.selector.length) {
     opciones = c.selector[0][0];
     c.ctx.window._resolverEmpate(esc.eleccion(opciones));
@@ -492,6 +511,7 @@ async function jsEntrarSinGestor(esc) {
     ls: volcar(c.almacen),
     memoria: JSON.parse(JSON.stringify(c.memoria)),
     cred: c.ctx.__cred(),
+    tarde,
   };
 }
 
@@ -502,7 +522,7 @@ async function jsReceptoraSinGestor(esc, k, prefsCambioAntes) {
   await c.reloj.avanzar(10);
   // Lo que PrefsNativas.escribir ya haya mandado por 'prefsCambio' (solo claves nativas).
   if (prefsCambioAntes) for (const [kk, v] of k.fijado.escrituras) if (esNativa(kk)) { if (v == null) c.almacen.removeItem(kk); else c.almacen.setItem(kk, v); }
-  c.ctx.window._loginNativoEntrega({ gestorId: k.id, previo: k.fijado.previo ?? null, motivo: 'login', prefs: k.fijado.escrituras });
+  c.ctx.window._loginNativoEntrega({ gestorId: k.id, previo: k.fijado.previo ?? null, cambio: k.fijado.cambio, motivo: 'login', prefs: k.fijado.escrituras });
   await c.reloj.avanzar(c.reloj.ahora() + 5, () => c.resuelto());
   const g = c.resuelto();
   if (g) c.ctx.__sembrar(g);
@@ -666,7 +686,9 @@ const CASOS_FIJAR = [
   ['traeFirma', 'la firma ya tiene algo: no se siembra', 'garcia', { nombreGestor: 'Mi firma', telGestor: '834/1' }],
   ['firmaEnBlanco', 'firma con NBSP y BOM: trim() de JS la da por vacía y se siembra', 'romero', { nombreGestor: '\u00a0\ufeff ' }],
   ['restauraBolsa', 'la bolsa del que entra pisa la firma que había', 'camacho', { nombreGestor: 'De otro', 'ajustes:camacho': JSON.stringify({ nombreGestor: 'Carlos "C"', telGestor: '834/9', telControlaMx: '</x>' }) }],
-  ['gestorViejo', 'gestorActivo de un gestor que ya no existe: se guarda su bolsa, se borra y se limpia la memoria', 'josue', { gestorActivo: 'viejo', nombreGestor: 'a\nb\u0001"\\/😀', telGestor: '', 'iaHistorial:1': 'x', 'sms:1': '2', contactoZ: '3', 'smsProgreso_1/1/2026': 'no se toca' }],
+  ['gestorViejo', 'gestorActivo de un gestor que ya no existe: se guarda su bolsa, se borra y se limpia la memoria y el avance de envío (v421)', 'josue', { gestorActivo: 'viejo', nombreGestor: 'a\nb\u0001"\\/😀', telGestor: '', 'iaHistorial:1': 'x', 'sms:1': '2', contactoZ: '3', 'smsProgreso_1/1/2026': 'se borra (v421)' }],
+  ['trasCambiarDeGestor', 'tras «Cambiar de gestor» (sin gestorActivo) entra otro: la firma va a la bolsa del que salió (ultimoGestor), el que entra no la hereda y se limpian memoria y avance (v421)', 'garcia', { ultimoGestor: 'angel', nombreGestor: 'Angel Ubaldo · 834 300 3381', telGestor: '8343003381', 'iaHistorial:8341234567': '[1]', 'iaVar:ficha': '["a"]', 'smsProgreso_28/9/2026': '{"orden":["-K1"]}', theme: 'dark' }],
+  ['mismoTrasCambiar', 'tras «Cambiar de gestor» vuelve a entrar el MISMO: se limpia lo que prometió el diálogo y su firma vuelve de su bolsa (v421)', 'angel', { ultimoGestor: 'angel', nombreGestor: 'Mi firma', telGestor: '834/1', 'iaPrevMsg:-K1:vencido': 'hola', 'smsProgreso_28/9/2026': '{}' }],
   ['bolsaRota', 'bolsa que JSON.parse no lee: no se restaura nada', 'angeldos', { 'ajustes:angeldos': '{"nombreGestor":' }],
   ['bolsaNull', 'bolsa "null": Object.entries lanza y no se restaura nada', 'angel', { 'ajustes:angel': 'null' }],
   ['bolsaRara', 'bolsa con números, arreglos, objetos y claves que pisan gestorActivo', 'garcia', { 'ajustes:garcia': '{"telGestor":5,"telControlaMx":1.5,"nombreGestor":true,"gestorActivo":"romero","2":"dos","1":"uno","arr":[1,null,[2,3]],"obj":{"a":1},"big":1e21}' }],
@@ -925,7 +947,7 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /** Una corrida de escenarios sin gestor fijo: v418 contra Kotlin, y la receptora nueva contra la v418. */
 async function corridaSinGestor(n, conReceptora) {
   let malos = 0, malosRec = 0, ej = '', ejRec = '';
-  const cuenta = { entra: 0, empate: 0, credencial: 0, sinRed: 0, vigilante: 0, cambio: 0, bolsaRestaurada: 0, semilla: 0 };
+  const cuenta = { entra: 0, empate: 0, credencial: 0, sinRed: 0, vigilante: 0, vigilanteTarde: 0, cambio: 0, trasCambiar: 0, bolsaRestaurada: 0, semilla: 0 };
   for (let i = 0; i < n; i++) {
     const esc = escenarioAlAzar();
     const js = await jsEntrarSinGestor(esc);
@@ -933,7 +955,11 @@ async function corridaSinGestor(n, conReceptora) {
     let ok;
     if (kk.vigilante) {
       cuenta.vigilante++;
-      ok = js.mensaje === kk.mensaje;   // la diferencia a propósito: JS sigue por detrás
+      if (kk.tardia) cuenta.vigilanteTarde++;
+      // v421: el intento se da por perdido, también en JS: con el reloj corriendo 40 s más,
+      // lo que contestó tarde la cartera no fija el gestor, ni abre sesión, ni pinta el selector.
+      ok = js.mensaje === kk.mensaje && js.id === null && !!js.tarde && !js.tarde.resuelto && js.tarde.selector === 0 &&
+        igual(js.tarde.ls, volcar(crearAlmacen(esc.prefs))) && js.tarde.cred === null;
     } else if (kk.mensaje) {
       if (kk.mensaje === K.CREDENCIAL) cuenta.credencial++; else if (kk.mensaje === K.SIN_RED) cuenta.sinRed++;
       ok = js.mensaje === kk.mensaje && js.id === null && igual(js.peticiones, kk.peticiones) && igual(js.ls, volcar(crearAlmacen(esc.prefs)));
@@ -941,6 +967,7 @@ async function corridaSinGestor(n, conReceptora) {
       cuenta.entra++;
       if (kk.opciones) cuenta.empate++;
       if (kk.fijado.cambio) cuenta.cambio++;
+      if (kk.fijado.cambio && !esc.prefs.gestorActivo) cuenta.trasCambiar++;
       if (kk.fijado.escrituras.some(([k]) => !['gestorActivo', 'ultimoGestor', 'nombreGestor', 'telGestor', 'telControlaMx'].includes(k) && !k.startsWith('ajustes:'))) cuenta.bolsaRestaurada++;
       if (kk.fijado.escrituras.some(([k, v]) => k === 'nombreGestor' && v === GS.find(g => g.id === kk.id).nombre)) cuenta.semilla++;
       const kls = volcar(crearAlmacen(k_localStorageFinal(esc.prefs, kk.fijado, kk.id)));
@@ -962,8 +989,10 @@ async function corridaSinGestor(n, conReceptora) {
   const { malos, malosRec, ej, ejRec, cuenta } = await corridaSinGestor(2500, true);
   comprueba(`2,500 logins sin gestor al azar: el doLogin REAL de _entrarSinSelector y Kotlin dicen lo mismo (texto, cartera, desempate, ` +
     `peticiones byte por byte, localStorage final, memoria y credenciales) · ${cuenta.entra} entran (${cuenta.empate} por desempate, ${cuenta.cambio} cambiando de gestor, ` +
-    `${cuenta.bolsaRestaurada} con bolsa rara restaurada, ${cuenta.semilla} con semilla de firma), ${cuenta.credencial} «contrasena incorrectos», ${cuenta.sinRed} «sin conexion», ${cuenta.vigilante} por el vigilante de 12 s`,
-    malos === 0 && cuenta.entra > 400 && cuenta.empate > 60 && cuenta.cambio > 100 && cuenta.credencial > 300 && cuenta.sinRed > 80 && cuenta.vigilante > 20 && cuenta.bolsaRestaurada > 20 && cuenta.semilla > 100, ej);
+    `${cuenta.trasCambiar} de ellos tras «Cambiar de gestor», ${cuenta.bolsaRestaurada} con bolsa rara restaurada, ${cuenta.semilla} con semilla de firma), ${cuenta.credencial} «contrasena incorrectos», ${cuenta.sinRed} «sin conexion», ` +
+    `${cuenta.vigilante} por el vigilante de 12 s (${cuenta.vigilanteTarde} con una cartera que contesta tarde: JS ya no fija nada)`,
+    malos === 0 && cuenta.entra > 400 && cuenta.empate > 60 && cuenta.cambio > 100 && cuenta.trasCambiar > 100 && cuenta.credencial > 300 && cuenta.sinRed > 80 &&
+    cuenta.vigilante > 20 && cuenta.vigilanteTarde > 5 && cuenta.bolsaRestaurada > 20 && cuenta.semilla > 100, ej);
   comprueba(`con JS: la receptora de 'sesionNativa' (Kotlin ya fijó el gestor) deja localStorage, memoria y credenciales IDÉNTICOS al doLogin de la v418 en los ${cuenta.entra} que entran, llegue o no antes 'prefsCambio'`,
     malosRec === 0 && cuenta.entra > 400, ejRec);
 }
@@ -974,6 +1003,7 @@ for (const [clave, que] of [
   ['escaparBarra', 'la barra "/" escapada como la escapa el org.json de Android'],
   ['restaurarSinGuardar', 'sin guardar la bolsa del gestor que sale'],
   ['sinPrimeraRonda', 'sin preguntar primero al ultimoGestor'],
+  ['previoSinUltimo', 'sin tomar ultimoGestor como el gestor anterior (lo de antes de la v421)'],
 ]) {
   MUT[clave] = true;
   const { malos } = await corridaSinGestor(500, false);
@@ -1053,7 +1083,7 @@ for (const [clave, que] of [
   const memLimpiar = [...(SRC.limpiar.match(/_memoriaIABorrarPrefijos\(\[([^\]]*)\]/) || [, ''])[1].matchAll(/'([^']*)'/g)].map(x => x[1]);
   const ajustesJs = [...SRC.ajustes.matchAll(/'([^']*)'/g)].map(x => x[1]);
   comprueba('los prefijos que se borran al cambiar de gestor son los mismos en _fijarGestor, _limpiarCarteraAnterior y LoginReglas (PREFIJOS_CARTERA, PREFIJOS_MEMORIA, AJUSTES_POR_GESTOR)',
-    deFijar.length === 5 && igual(deFijar, deLimpiar) && igual(deFijar, litKt('PREFIJOS_CARTERA')) && igual(memFijar, memLimpiar) && igual(memFijar, litKt('PREFIJOS_MEMORIA')) && igual(ajustesJs, litKt('AJUSTES_POR_GESTOR')),
+    deFijar.length === 6 && deFijar.includes('smsProgreso_') && igual(deFijar, deLimpiar) && igual(deFijar, litKt('PREFIJOS_CARTERA')) && igual(memFijar, memLimpiar) && igual(memFijar, litKt('PREFIJOS_MEMORIA')) && igual(ajustesJs, litKt('AJUSTES_POR_GESTOR')),
     JSON.stringify({ deFijar, deLimpiar, kt: litKt('PREFIJOS_CARTERA'), memFijar, memLimpiar, ktm: litKt('PREFIJOS_MEMORIA') }));
   const textos = [K.CREDENCIAL, K.SIN_RED, K.NO_CONFIGURADA, 'No se pudo verificar la cuenta. Intenta de nuevo.', K.SESION_NO_ABRIO, K.PASO_SONDEO, K.PASO_SESION, K.EMPATE,
     'Ya no hace falta elegir cartera: escribe tu correo y contraseña y la app reconoce sola cuál es la tuya.', '¿Cambiar de gestor?',
@@ -1072,9 +1102,12 @@ for (const [clave, que] of [
   const entrar = KT_NATIVO.slice(KT_NATIVO.indexOf('fun entrar('), KT_NATIVO.indexOf('private fun aplicarFijado('));
   comprueba('LoginNativo.entrar: con JS y PrefsNativas sin copiar lo deja a JS; con gestor fijo entra solo a ese; sin él, ultimoGestor → abanico → decidir → empate sin vigilante → fijarGestor → PrefsNativas y MemoriaIA → sesión nativa con su vigilante',
     enOrden(entrar, ['hayJs() && !PrefsNativas.migrado(app)', 'Resultado.AJs', 'if (fijo != null)', 'LoginReglas.TARDO_DEMASIADO', 'iniciarSesion(app, fijo.id', 'textoErrorEntrar(codigoDe(err))']) &&
-    enOrden(entrar, ['fun fijarYAbrir(', 'LoginReglas.fijarGestor(id, gs)', 'LoginReglas.NO_CONFIGURADA', 'aplicarFijado(app, id, f)', 'LoginReglas.PASO_SESION', 'iniciarSesion(app, id, correo, pass)', 'Resultado.Listo(id, f.previo, f.escrituras', 'LoginReglas.SESION_NO_ABRIO']) &&
+    enOrden(entrar, ['fun fijarYAbrir(', 'LoginReglas.fijarGestor(id, gs)', 'LoginReglas.NO_CONFIGURADA', 'aplicarFijado(app, id, f)', 'LoginReglas.PASO_SESION', 'iniciarSesion(app, id, correo, pass)', 'Resultado.Listo(id, f.previo, f.escrituras, correo, pass, f.cambio)', 'LoginReglas.SESION_NO_ABRIO']) &&
     enOrden(entrar, ['LoginReglas.PASO_SONDEO, LoginReglas.VIGILA_SONDEO_MS', 'PrefsNativas.leer(app, "ultimoGestor")', 'LoginReglas.primeraRonda(ultimo, gs)', 'if (res.aceptaron.isEmpty()) res = sondear(LoginReglas.candidatos(LoginReglas.todos(gs), gs)', 'LoginReglas.decidir(ronda)', 'vigilar(null, 0L)', 'LoginReglas.opcionesEmpate(d.ids, gs)']) &&
-    /PrefsNativas\.esNativa\(k\)\) PrefsNativas\.escribir\(app, k, v\)/.test(KT_NATIVO) && /MemoriaIA\.borrarPrefijos\(app, LoginReglas\.PREFIJOS_MEMORIA, id\)/.test(KT_NATIVO));
+    /PrefsNativas\.esNativa\(k\)\) PrefsNativas\.escribir\(app, k, v\)/.test(KT_NATIVO) && /MemoriaIA\.borrarPrefijos\(app, LoginReglas\.PREFIJOS_MEMORIA, id\)/.test(KT_NATIVO) &&
+    // v421: con cambio, el avance de envío (PrefsNativas y el del Centro en memoria) se borra ANTES de escribir; y JS recibe `cambio`.
+    enOrden(KT_NATIVO.slice(KT_NATIVO.indexOf('private fun aplicarFijado(')), ['if (f.cambio)', 'for (p in LoginReglas.PREFIJOS_CARTERA) if (PrefsNativas.esNativa(p))', 'PrefsNativas.borrarPrefijo(app, p)', 'CentroEnvioNativo.olvidarCartera()', 'for ((k, v) in f.escrituras)']) &&
+    /d\.put\("cambio", r\.cambio\)/.test(KT_NATIVO));
   comprueba('interruptor: LoginNativo.PURO; la hoja usa el camino nativo con PURO o sin JS y el de la v418 intacto debajo; el plugin delega en LoginNativo solo con PURO',
     /const val PURO = true/.test(KT_NATIVO) && /fun usarNativo\(\): Boolean = PURO \|\| ArranqueNativo\.sinJs\(\)/.test(KT_NATIVO) &&
     /val nativo = LoginNativo\.usarNativo\(\)/.test(KT_HOJA) && /if \(nativo\) \{\s*entrarNativo\(/.test(KT_HOJA) && /entrarPorJs\(correoVal, passVal\)\n        \}/.test(KT_HOJA) &&
@@ -1084,8 +1117,11 @@ for (const [clave, que] of [
     /notifyListeners\("sesionNativa", d\)/.test(KT_PLUGIN) && /fun tomarEntrega\(call: PluginCall\)/.test(KT_PLUGIN));
   comprueba('JS escucha sesionNativa, sesionCerrada y gestorCambiado; la receptora sin gestor limpia ANTES de adoptar y deja seguir al módulo; la de abajo entra con signInWithEmailAndPassword; los oyentes se cablean también sin hoja',
     /LS\.addListener\('sesionNativa', d=>\{ _alSesionNativa\(d\); \}\);/.test(html) && /LS\.addListener\('sesionCerrada'/.test(html) && /LS\.addListener\('gestorCambiado'/.test(html) &&
-    enOrden(SRC.entrarSin, ['window._loginNativoEntrega = async function(d){', '_credencialesNativas(g.id)', '_limpiarCarteraAnterior(d.previo, g.id);', '_adoptarPrefsNativas(d.prefs);', '_credencialesSondeo = cred;', "_vigilarPaso('abriendo la sesion de Firebase', 8000);", 'resolve(g);']) &&
-    enOrden(html.slice(html.indexOf('// ── v419 · LOGIN NATIVO PURO, CON EL MÓDULO YA ANDANDO')), ['window._loginNativoEntrega = async function(d){', '_limpiarCarteraAnterior(d.previo, d.gestorId);', '_adoptarPrefsNativas(d.prefs);', 'signInWithEmailAndPassword(auth, cred.correo, cred.pass)', 'window._loginNativoCerrada = function(){', '_cablearOyentesLogin(window.Capacitor']));
+    enOrden(SRC.entrarSin, ['window._loginNativoEntrega = async function(d){', '_credencialesNativas(g.id)', '_limpiarCarteraAnterior(d.previo, g.id, d.cambio);', '_adoptarPrefsNativas(d.prefs);', '_credencialesSondeo = cred;', "_vigilarPaso('abriendo la sesion de Firebase', 8000);", 'resolve(g);']) &&
+    enOrden(html.slice(html.indexOf('// ── v419 · LOGIN NATIVO PURO, CON EL MÓDULO YA ANDANDO')), ['window._loginNativoEntrega = async function(d){', '_limpiarCarteraAnterior(d.previo, d.gestorId, d.cambio);', '_adoptarPrefsNativas(d.prefs);', 'signInWithEmailAndPassword(auth, cred.correo, cred.pass)', 'window._loginNativoCerrada = function(){', '_cablearOyentesLogin(window.Capacitor']));
+  comprueba('v421 · «¿Olvidaste tu contraseña?» por el camino de JS: los dos botones (hoja y boleto) piden a JS y LEEN #login-error hasta que diga algo; ya no es mudo',
+    (KT_HOJA.match(/recuperarPorJs\(webView, /g) || []).length === 2 && (KT_HOJA.match(/window\.recuperarContrasena\(\);/g) || []).length === 1 &&
+    enOrden(KT_HOJA.slice(KT_HOJA.indexOf('private fun recuperarPorJs(')), ["e.textContent = ''", 'window.recuperarContrasena();', 'leerRecuperacion(wv, 0, mostrar)', 'private fun leerRecuperacion(', "document.getElementById('login-error')", 'texto.isNotBlank() -> mostrar(texto, verde)', 'RECUPERAR_SIN_RESPUESTA']));
   comprueba('sin JS: alArrancar entra con la sesión nativa guardada (activarGestor + semilla + vigilancia) o enseña la hoja; cerrar sesión y cambiar de gestor sueltan las escuchas y cierran las pantallas vivas',
     enOrden(KT_NATIVO.slice(KT_NATIVO.indexOf('fun alArrancar(')), ['FirebaseNativeBridge.tieneSesion(app, g.id)', 'FirebaseNativeBridge.activarGestor(app, g.id)', 'LoginReglas.semillaFirma(', 'vigilarSesion(app)', 'alEntrar(act)', 'mostrarLogin(act)']) &&
     enOrden(KT_NATIVO.slice(KT_NATIVO.indexOf('private fun cerrarSesionConfirmada(')), ['FirebaseNativeBridge.cerrarSesion()', 'cerrarPantallasNativas()', 'emitirSesionCerrada()', 'mostrarLogin(base)']) &&

@@ -151,7 +151,10 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         val campoZona = view.findViewById<AutoCompleteTextView>(R.id.campoZona)
         val campoNotas = view.findViewById<EditText>(R.id.campoNotas)
 
-        val dias = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
+        // v421: al editar, el día que traía el cliente va en la lista aunque no
+        // sea uno de los siete (FormularioCliente.diaParaEditar lo conserva en
+        // vez de volverlo «Lunes»). En el alta son los siete de siempre.
+        val dias = FormularioCliente.opcionesDeDia(nativo?.alAbrir?.diaPago ?: FormularioCliente.DIAS[0])
         spinnerDia.adapter = ArrayAdapter(requireContext(), R.layout.ns_item_spinner, dias)
 
         // La zona viaja como JSON (misma idea que el historial de pagos en
@@ -716,7 +719,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                     campoInicial.setText(a.inicial)
                     campoNpagos.setText(a.npagos.ifBlank { null })
                     campoCuota.setText(a.cuota.ifBlank { null })
-                    spinnerDia.setSelection(FormularioCliente.DIAS.indexOf(a.diaPago).coerceAtLeast(0))
+                    spinnerDia.setSelection(dias.indexOf(a.diaPago).coerceAtLeast(0))   // v421: el de la lista con el día conservado
                     campoZona.setText(a.zona, false)
                     campoNotas.setText(a.notas)
                     campoDomicilio.setText(a.domicilio)
@@ -773,9 +776,13 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                 return@setOnClickListener
             }
             if (tipoActual == "convenio") {
-                val deudaOk = campoDeuda.text.toString().toDoubleOrNull()
+                // v421: al editar, una deuda guardada como texto («5,000») se
+                // lee sin separadores, igual que FormularioCliente.edicion; antes
+                // la hoja la rechazaba con «Completa deuda…».
+                fun monto(t: String): Double? = (if (esEdicion) FormularioCliente.sinSeparadores(t) else t).toDoubleOrNull()
+                val deudaOk = monto(campoDeuda.text.toString())
                 val npagosOk = campoNpagos.text.toString().toIntOrNull()
-                val cuotaOk = campoCuota.text.toString().toDoubleOrNull()
+                val cuotaOk = monto(campoCuota.text.toString())
                 if (deudaOk == null || deudaOk <= 0.0 || npagosOk == null || npagosOk <= 0 || cuotaOk == null || cuotaOk <= 0.0) {
                     Snackbar.make(view, "Completa deuda, número de pagos y cuota — todos mayores a 0.", Snackbar.LENGTH_LONG).show()
                     return@setOnClickListener
@@ -1964,10 +1971,18 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         }
     }
 
-    /** Si no hay foto capturada de ese tipo, no hace nada (éxito
-     *  inmediato) — solo actúa cuando SÍ hay algo que guardar. */
+    /** Si no hay foto capturada de ese tipo, se le dice a JS que no va
+     *  ninguna (éxito inmediato); si la hay, se manda y se espera. */
     private fun guardarFotoSiExiste(tipo: String, dataUrl: String?, callback: (Boolean, String?) -> Unit) {
-        if (dataUrl == null) { callback(true, null); return }
+        if (dataUrl == null) {
+            // v421: si un intento anterior falló (⚠️ en el formulario), el
+            // estado de fotos-cliente.js seguía con la foto que el gestor ya
+            // quitó aquí, y se guardaba con el cliente. Con null la suelta
+            // (síncrono: va antes que lo que sigue por el mismo WebView).
+            ejecutarEnJs("window.fotosSetDesdeNativo && window.fotosSetDesdeNativo('f', ${JSONObject.quote(tipo)}, null);", null)
+            callback(true, null)
+            return
+        }
         val js = "window.fotosSetDesdeNativo('f', ${JSONObject.quote(tipo)}, ${JSONObject.quote(dataUrl)});"
         ejecutarEnJs(js, null)
         sondearGuardarFoto(callback)

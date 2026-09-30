@@ -178,6 +178,7 @@ function k_togglePago(k, num, antes, ahora, off) {
   }
   return k_escribirCliente(k, { pagosRealizados: np, historialPagos: nh });
 }
+let NOTA_COMO_ANTES = false;
 function k_registrarPago(k, antes, montoParam, notaParam, montoCampo, notaCampo, ahora, off) {
   const c = antes; if (c == null) return nada('el cliente no está en la cartera');
   const p = k_o(g(c, 'pagosRealizados'), 0);
@@ -189,8 +190,9 @@ function k_registrarPago(k, antes, montoParam, notaParam, montoCampo, notaCampo,
   const nota = notaParam != null ? notaParam : k_o(notaCampo, '');
   const hist = k_historial(g(c, 'historialPagos'));
   const esDiferente = !k_estrictoIgual(monto, cuota);
-  const cola = (esDiferente && k_verdadero(nota)) ? ' · '
-    : esDiferente ? (k_menor(monto, cuota) ? 'Abono parcial' : 'Pago extra') : '';
+  // v421: con nota, «nota · Abono parcial» (antes «nota · »). NOTA_COMO_ANTES planta lo de antes.
+  const etiqueta = k_menor(monto, cuota) ? 'Abono parcial' : 'Pago extra';
+  const cola = !esDiferente ? '' : NOTA_COMO_ANTES ? (k_verdadero(nota) ? ' · ' : etiqueta) : (k_verdadero(nota) ? ' · ' : '') + etiqueta;
   hist.push(k_pago(k_fechaLocal(ahora, off), monto, k_suma(nota, cola)));
   return k_escribirCliente(k, { pagosRealizados: k_suma(p, 1), historialPagos: hist });
 }
@@ -1208,6 +1210,24 @@ async function hija() {
       if (k_primeraDiferencia(f.esperado, nat)) vistos++;
     }
     comprueba(`${Z} prueba negativa: la fecha con ceros de Android se detecta en ${vistos} de ${total} cobros`, total > 5 && vistos === total);
+  }
+  // ── v421: con nota y un monto distinto, la nota ya no queda en « · » ──
+  {
+    let conNota = 0, vistos = 0, colgadas = 0;
+    for (const f of fijos) {
+      const h0 = f.esperado && f.esperado.valor && f.esperado.valor.historialPagos;
+      if (f.entrada.op !== 'registrarPago' || !Array.isArray(h0) || !h0.length) continue;
+      const nota = h0[h0.length - 1].nota;
+      if (typeof nota === 'string' && / · $/.test(nota)) colgadas++;
+      if (typeof nota !== 'string' || !/. · (Abono parcial|Pago extra)$/.test(nota)) continue;
+      conNota++;
+      NOTA_COMO_ANTES = true;
+      const viejo = k_calcular(clonar(f.entrada), OFF);
+      NOTA_COMO_ANTES = false;
+      if (k_primeraDiferencia(f.esperado, viejo)) vistos++;
+    }
+    comprueba(`${Z} v421 · registrarPago con nota y un monto distinto: la nota del JS real lleva «Abono parcial»/«Pago extra» (${conNota} casos fijos), ninguna queda en « · » (${colgadas}) y la regla de antes se detecta en ${vistos}`,
+      conNota >= 2 && colgadas === 0 && vistos === conNota);
   }
 
   // ── Las piezas, una por una, contra el operador real ──

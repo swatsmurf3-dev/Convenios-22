@@ -36,15 +36,28 @@
  *      ruta sin monto, fechas mal escritas, teléfonos y nombres que no
  *      son texto, zonas nuevas, «Cambio de domicilio», fotos de más de
  *      400 KB…) en dos zonas horarias (Monterrey y UTC: sin fecha, el
- *      alta toma la de HOY EN UTC).
+ *      alta toma la de HOY en el reloj del teléfono desde la v421).
  *   4. Pruebas NEGATIVAS (mutaciones plantadas en la transcripción que
  *      TIENEN que salir), el FormularioClienteTest.kt generado desde el
  *      JS real (--junit-kotlin) y el cableado de FormularioNativo.
  *
+ * v421 · LOS FALLOS DE JS QUE SE CORRIGIERON (y lo que ahora lo exige):
+ *   · sin fecha, el alta tomaba la de HOY EN UTC → la negativa `fechaUtc`
+ *     planta la de UTC y tiene que salir (en Monterrey).
+ *   · «5,000» guardado como texto era 5 al editar → negativa `montoSinLimpiar`.
+ *   · un cliente sin nombre era «posible duplicado» de toda alta →
+ *     negativa `nombreVacioParecido`.
+ *   · teléfono o nombre que no son texto hacían LANZAR a buscarDuplicados
+ *     (el alta no se guardaba) → ahora un JS que lanza es un fallo, y la
+ *     corrida exige casos con esos datos.
+ *   · editar con las fotos sin cargar las BORRABA → se compara tal cual,
+ *     sin quitar nada, y la corrida exige esos casos.
+ *   · el día de pago fuera de la lista se volvía «Lunes» → el JUnit
+ *     `diaDePagoAlEditar` y los casos de alAbrirEdicion.
+ *   · una foto quitada en la hoja tras un guardado fallido se guardaba
+ *     igual (_st.f) → la comprobación «foto quitada tras un intento fallido».
+ *
  * LAS DIFERENCIAS A PROPÓSITO (se cuentan aparte, no son fallos):
- *   · teléfono o nombre que no son texto en la cartera: JS LANZA en
- *     buscarDuplicados y el alta no se guarda; Kotlin compara su texto.
- *   · editar con las fotos sin cargar: JS las BORRA; Kotlin no las toca.
  *   · zona nueva con un alta que no se guarda: JS (continuarNuevoCliente)
  *     ya la había agregado al catálogo; Kotlin solo al guardar.
  *   · update rechazado al editar (coordenada ilegible): JS ya escribió
@@ -115,7 +128,8 @@ const recortar = s => recortarDe(html, s);
 // ════════════════════════════════════════════════════════════════════
 // LADO KOTLIN — FormularioCliente.kt y UbicacionReglas.kt, transcritos
 // ════════════════════════════════════════════════════════════════════
-const MUT = { trimKotlin: false, parseIntComoFloat: false, sinZonaNC: false, fechaLocal: false, medidasPiso: false, dupsSinOcho: false, confirmarSinBuscando: false };
+const MUT = { trimKotlin: false, parseIntComoFloat: false, sinZonaNC: false, fechaUtc: false, medidasPiso: false, dupsSinOcho: false, confirmarSinBuscando: false,
+  montoSinLimpiar: false, nombreVacioParecido: false };
 
 /** HoyContrato.esEspacioJs. */
 const k_esEspacio = ch => /[\u0009-\u000D \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]/.test(ch);
@@ -207,6 +221,11 @@ const K_TXT = {
 };
 const k_registrado = nombre => '✅ "' + nombre + '" registrado correctamente.';
 function k_coordenada(s) { const t = k_recortar(s); return t === '' ? null : k_parseFloat(t); }
+/** FormularioCliente.hoyLocal (v421): AAAA-MM-DD con getFullYear/getMonth/getDate de la zona. */
+function k_hoyLocal(ms) { const d = new REAL_DATE(ms); const dos = n => (n >= 0 && n <= 9) ? '0' + n : String(n); return d.getFullYear() + '-' + dos(d.getMonth() + 1) + '-' + dos(d.getDate()); }
+/** FormularioCliente.sinSeparadores / montoDelCampo (v421): fuera «,», «$» y los espacios de JS. */
+const k_sinSeparadores = s => s.split('').filter(ch => ch !== ',' && ch !== '$' && !k_esEspacio(ch)).join('');
+const k_montoDelCampo = s => MUT.montoSinLimpiar ? k_parseFloat(s) : k_parseFloat(k_sinSeparadores(s));
 
 /** FormularioCliente.nuevo. */
 function k_nuevo(c, cartera, zonas, forzar, ahoraMs) {
@@ -217,8 +236,9 @@ function k_nuevo(c, cartera, zonas, forzar, ahoraMs) {
   const npagos = esRuta ? 1 : k_parseInt(k_texto(c.npagos));
   const cuota = esRuta ? 0 : k_parseFloat(k_texto(c.cuota));
   const dia = k_seleccion(c.diaPago);
-  const hoyUtc = MUT.fechaLocal ? (() => { const d = new REAL_DATE(ahoraMs); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })() : k_isoUtc(ahoraMs).split('T')[0];
-  const fecha = k_fechaDelInput(c.fecha) || hoyUtc;
+  // v421: FormularioCliente.hoyLocal. La negativa `fechaUtc` planta lo de antes (toISOString).
+  const hoy = MUT.fechaUtc ? k_isoUtc(ahoraMs).split('T')[0] : k_hoyLocal(ahoraMs);
+  const fecha = k_fechaDelInput(c.fecha) || hoy;
   const notas = k_texto(c.notas), zona = k_seleccion(c.zona), domicilio = k_texto(c.domicilio);
   const lat = k_coordenada(c.domLat), lng = k_coordenada(c.domLng);
   if (num === '' || nombre === '' || tel === '' || (!esRuta && (!k_verdaderoNum(deuda) || !k_verdaderoNum(npagos) || !k_verdaderoNum(cuota)))) return { tipo: 'Aviso', texto: K_TXT.FALTAN_CAMPOS };
@@ -241,10 +261,10 @@ function k_nuevo(c, cartera, zonas, forzar, ahoraMs) {
 function k_edicion(c, prev, banderas) {
   const nombre = k_texto(c.nombre), tel = k_texto(c.telefono);
   const tipo = k_seleccion(c.tipo), esRuta = tipo === 'ruta';
-  const deuda = esRuta ? 0 : k_parseFloat(k_texto(c.deuda));
-  const inicial = esRuta ? 0 : k_o(k_parseFloat(k_texto(c.inicial)));
+  const deuda = esRuta ? 0 : k_montoDelCampo(k_texto(c.deuda));
+  const inicial = esRuta ? 0 : k_o(k_montoDelCampo(k_texto(c.inicial)));
   const npagos = esRuta ? 1 : k_parseInt(k_texto(c.npagos));
-  const cuota = esRuta ? 0 : k_parseFloat(k_texto(c.cuota));
+  const cuota = esRuta ? 0 : k_montoDelCampo(k_texto(c.cuota));
   const dia = k_seleccion(c.diaPago), fecha = k_fechaDelInput(c.fecha), notas = k_texto(c.notas), zona = k_seleccion(c.zona), domicilio = k_texto(c.domicilio);
   const lat = k_coordenada(c.domLat), lng = k_coordenada(c.domLng);
   if (nombre === '' || tel === '' || (!esRuta && (!k_verdaderoNum(deuda) || !k_verdaderoNum(npagos) || !k_verdaderoNum(cuota)))) return { tipo: 'Aviso', texto: K_TXT.FALTAN_CAMPOS };
@@ -265,6 +285,14 @@ function k_edicion(c, prev, banderas) {
   return { tipo: 'Escribir', valor, zonaNueva: null, exito: K_TXT.EDICION_OK, badge: K_TXT.CAMBIOS_GUARDADOS };
 }
 const K_DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+/** FormularioCliente.normalDia: NFD sin marcas (\p{Mn}), minúsculas y sin orillas. */
+const k_normalDia = s => k_recortar(s.normalize('NFD').replace(/\p{Mn}+/gu, '').toLowerCase());
+/** FormularioCliente.diaDeLaLista. */
+function k_diaDeLaLista(s) { const n = k_normalDia(s); if (n === '') return null; return K_DIAS.find(d => k_normalDia(d) === n) ?? null; }
+/** FormularioCliente.diaParaEditar (v421): de la lista si casa; si no, se conserva; vacío = «Lunes». */
+function k_diaParaEditar(s) { if (k_recortar(s) === '') return K_DIAS[0]; return k_diaDeLaLista(s) ?? s; }
+/** FormularioCliente.opcionesDeDia. */
+const k_opcionesDeDia = actual => K_DIAS.includes(actual) ? K_DIAS : [...K_DIAS, actual];
 /** FormularioCliente.alAbrirEdicion. */
 function k_alAbrirEdicion(c) {
   const oVacio = v => k_verdadero(v) ? k_textoJs(v) : '';
@@ -274,7 +302,7 @@ function k_alAbrirEdicion(c) {
   return {
     num: oVacio(c.numCliente), nombre: oVacio(c.nombre), telefono: oVacio(c.telefono), tipo: tipo.trim() === '' ? 'convenio' : tipo,
     deuda: oNulo(c.deudaTotal, ''), inicial: oNulo(c.pagoInicial, '0'), npagos: oNulo(c.numeroPagos, ''), cuota: oNulo(c.cuotaSemanal, ''),
-    fecha: oVacio(c.fechaInicio), diaPago: K_DIAS.includes(dia) ? dia : K_DIAS[0], zona: oVacio(c.zona), notas: oVacio(c.notas),
+    fecha: oVacio(c.fechaInicio), diaPago: k_diaParaEditar(dia), zona: oVacio(c.zona), notas: oVacio(c.notas),
     domicilio: oVacio(c.domicilio), domLat: oNulo(c.domLat, ''), domLng: oNulo(c.domLng, ''),
   };
 }
@@ -292,6 +320,7 @@ function k_buscarDuplicados(nombre, tel, cartera, excluir) {
 /** FormularioCliente.nombreSimilar (lowercase(Locale.ROOT) ≈ toLowerCase; los casos raros los prueba el JUnit). */
 function k_nombreSimilar(a, b) {
   const x = k_recortar(a.toLowerCase()), y = k_recortar(b.toLowerCase());
+  if (!MUT.nombreVacioParecido && (x === '' || y === '')) return false;   // v421
   return x === y || x.includes(y) || y.includes(x);
 }
 function k_filaDuplicado(c) {
@@ -509,6 +538,7 @@ ${recortar('function _prepararListenerDuplicados(NS)')}
 ${recortar('function mostrarAlertaDuplicado(dups, onConfirm)')}
 ${recortar('window.actualizarCamposPago=function(prefix)')};
 ${recortar('window.actualizarResumenNuevo=function()')};
+${recortar('function _fechaLocalISO(d)')}
 ${recortar('window.guardarCliente=async function(forzar=false)')};
 ${recortar('window.limpiarForm=function(cm=true)')};
 ${recortar('function refreshZonaSelects()')}
@@ -519,6 +549,7 @@ ${recortar('window.openEditModal=function(k)')};
 let _editarClienteListo = false;
 ${recortar('function _prepararListenersEditarCliente(NS)')}
 ${recortar('window.closeEditModal=function(e)')};
+${recortar('function _montoDelCampo(s)')}
 ${recortar('window.guardarEdicion=async function()')};
 ${recortar('window._fotoSet = async function(cid, datos)')};
 ${recortar('window._fotoGet = async function(cid)')};
@@ -667,15 +698,21 @@ function edicionKotlin(caso) {
   const escrito = [...escriturasDeFotos(caso.clave, plan).filter(w => ok || !w.ruta.startsWith('fotosMini')), { tipo: 'update', ruta: 'clientes/' + caso.clave, valor: JSON.parse(JSON.stringify(paso.valor)) }];
   return { msg: ok ? paso.exito : K_TXT.ERROR_EDICION, log: ['sync:' + K_TXT.GUARDANDO, ok ? 'ok:' + paso.badge : 'err:' + K_TXT.BADGE_ERROR_EDICION], escrito, paso, plan };
 }
-/** Lo que la hoja de editar de la v418 ponía con los argumentos de openEditModal (getString + EditarClienteSheet). */
+/**
+ * Lo que la hoja de editar del camino de JS pone con los argumentos de
+ * openEditModal (getString + EditarClienteSheet). v421: el día pasa por
+ * FormularioCliente.diaParaEditar y el Spinner lo lleva aunque no sea de
+ * la lista (antes: `K_DIAS[max(0, indexOf)]`, o sea «Lunes»).
+ */
 function hojaEditarV418(args, ocultos) {
   const getString = (v, def) => v == null ? def : typeof v === 'string' ? v : typeof v === 'number' ? (Number.isInteger(v) ? String(v) : String(v)) : typeof v === 'boolean' ? String(v) : JSON.stringify(v);
   const tipo = getString(args.tipo, 'convenio');
-  const dia = getString(args.diaPago, 'Lunes');
+  const dia = k_diaParaEditar(getString(args.diaPago, 'Lunes'));
+  const opciones = k_opcionesDeDia(dia);
   return {
     nombre: getString(args.nombre, ''), telefono: getString(args.telefono, ''), tipo: tipo.trim() === '' ? 'convenio' : tipo,
     deuda: getString(args.deuda, ''), inicial: getString(args.inicial, '0'), npagos: getString(args.npagos, ''), cuota: getString(args.cuota, ''),
-    fecha: getString(args.fecha, ''), diaPago: K_DIAS[Math.max(0, K_DIAS.indexOf(dia))], zona: getString(args.zona, ''), notas: getString(args.notas, ''),
+    fecha: getString(args.fecha, ''), diaPago: opciones[Math.max(0, opciones.indexOf(dia))], zona: getString(args.zona, ''), notas: getString(args.notas, ''),
     domicilio: getString(args.domicilio, ''), domLat: ocultos.domLat, domLng: ocultos.domLng,
   };
 }
@@ -848,7 +885,7 @@ const CASOS_NUEVO = [
   ['duplicadoPorNombre', 'nombre contenido en otro: diálogo', { campos: { ...CAMPOS_BASE, nombre: 'yanez espinoza' } }],
   ['duplicadoForzado', 'el gestor registra de todas formas', { campos: { ...CAMPOS_BASE, nombre: 'Pedro Pérez' }, forzar: true }],
   ['zonaNueva', 'zona escrita que no está en el catálogo', { campos: { ...CAMPOS_BASE, zona: ' Pedregal ' } }],
-  ['sinFechaDeNoche', 'sin fecha a las 20:30: la de HOY EN UTC (fallo de JS reproducido)', { campos: { ...CAMPOS_BASE, fecha: '' }, ahora: AHORA_TARDE }],
+  ['sinFechaDeNoche', 'sin fecha a las 20:30: la de HOY en el reloj del teléfono (v421; antes la de UTC, que ya era mañana)', { campos: { ...CAMPOS_BASE, fecha: '' }, ahora: AHORA_TARDE }],
   ['fechaInvalida', '2026-02-30 no es fecha: la de hoy', { campos: { ...CAMPOS_BASE, fecha: '2026-02-30' } }],
   ['espaciosDeJs', 'NBSP y BOM alrededor (Kotlin no quita el BOM; JS sí)', { campos: { ...CAMPOS_BASE, nombre: '\u00A0Ana López\uFEFF', num: '\uFEFF01020123450000123 ' } }],
   ['saltosDeLinea', 'los saltos de línea se van del campo de texto', { campos: { ...CAMPOS_BASE, domicilio: 'Madero 12\nCol. Centro', notas: 'dos\r\nrenglones' } }],
@@ -857,7 +894,8 @@ const CASOS_NUEVO = [
   ['sinCoordenadas', 'sin ubicación: domLat y domLng null, nunca 0', { campos: { ...CAMPOS_BASE, domLat: '', domLng: '' } }],
   ['coordenadaIlegible', 'una coordenada que no es número: Firebase rechaza', { campos: { ...CAMPOS_BASE, domLat: 'abc' } }],
   ['deudaInfinita', '"Infinity" pasa la validación y Firebase lo rechaza', { campos: { ...CAMPOS_BASE, deuda: 'Infinity' } }],
-  ['clienteSinNombre', 'un cliente sin nombre en la cartera sale como duplicado (fallo de JS reproducido)', { campos: CAMPOS_BASE, db: { ...CARTERA_BASE, '-Nc3': { telefono: '8341111111', numCliente: '1' } } }],
+  ['clienteSinNombre', 'un cliente sin nombre en la cartera ya no es «posible duplicado» de toda alta (v421)', { campos: CAMPOS_BASE, db: { ...CARTERA_BASE, '-Nc3': { telefono: '8341111111', numCliente: '1' } } }],
+  ['carteraConNumeros', 'teléfono y nombre guardados como NÚMERO en la cartera: se comparan por su texto (v421; JS lanzaba y el alta no se guardaba)', { campos: { ...CAMPOS_BASE, telefono: '834-987-6543', nombre: 'Otra Persona' }, db: { ...CARTERA_BASE, '-Nc4': { nombre: 12345, telefono: 8349876543, numCliente: '01020123450000555' } } }],
 ];
 const CASOS_EDICION = [
   ['normal', 'cambia nombre y cuota; historial y capa del banco no se tocan', { campos: { ...CAMPOS_BASE, nombre: 'Ana María López', cuota: '450' }, prev: { nombre: 'Ana López', zona: 'Centro', historialPagos: [{ fecha: '21/9/2026', monto: 400 }], pagosRealizados: 3, pagoRequerido: 1200 } }],
@@ -868,11 +906,14 @@ const CASOS_EDICION = [
   ['rutaSinFecha', 'ruta y sin fecha: fechaInicio vacía (al editar no hay fecha por omisión)', { campos: { ...CAMPOS_BASE, tipo: 'ruta', fecha: '' }, prev: {} }],
   ['faltanCampos', 'sin teléfono', { campos: { ...CAMPOS_BASE, telefono: '  ' }, prev: {} }],
   ['coordenadaIlegible', 'coordenada ilegible guardada: Firebase rechaza', { campos: { ...CAMPOS_BASE, domLat: '[object Object]' }, prev: {} }],
+  ['deudaConComas', 'montos guardados como texto con comas y «$»: «5,000» es 5000 (v421; antes 5)', { campos: { ...CAMPOS_BASE, deuda: '5,000', inicial: '$1,000', cuota: '$ 400' }, prev: { deudaTotal: '5,000' } }],
 ];
 const CRUDOS_EDICION = [
   ['completo', { nombre: 'Ana López', telefono: '8341234567', tipo: '', deudaTotal: 5000, pagoInicial: 0, numeroPagos: 10, cuotaSemanal: 304.5, fechaInicio: '2026-07-20', diaPago: 'Miércoles', zona: 'Centro', domicilio: 'Hidalgo 12', notas: 'x', domLat: 23.7369, domLng: -99.1411 }],
   ['numerosYTextos', { nombre: 12345, telefono: 8341234567, tipo: 'ruta', deudaTotal: '5,000', numeroPagos: '20', diaPago: 'miercoles', zona: 'Fuera', domLat: '23.7' }],
   ['vacio', {}],
+  ['diaFueraDeLista', { nombre: 'Ana', telefono: '8341234567', diaPago: 'Diario' }],
+  ['diaConEspaciosYMayusculas', { nombre: 'Ana', telefono: '8341234567', diaPago: ' SABADO ' }],
 ];
 const CASOS_RESUMEN = [
   ['convenio', 'convenio', '5000', '1000', '10', '400', '2026-09-28'],
@@ -1044,6 +1085,17 @@ class FormularioClienteTest {
       p('    }');
       p('');
     }
+    // ── EL DÍA DE PAGO AL EDITAR (v421) ──
+    p('    /** v421: el día que no está tal cual en la lista se normaliza o se conserva; ya no se vuelve «Lunes». */');
+    p('    @Test');
+    p('    fun diaDePagoAlEditar() {');
+    for (const d of ['Lunes', 'Miercoles', 'miércoles', 'lunes', ' Martes ', 'SÁBADO', 'sabado', 'Domingo ', 'Diario', 'Lunes y jueves', '', '   ']) {
+      const r = k_diaParaEditar(d);
+      p(`${S}assertEquals(${ktCadena(r)}, FormularioCliente.diaParaEditar(${ktCadena(d)}))`);
+      p(`${S}assertEquals(listOf(${k_opcionesDeDia(r).map(ktCadena).join(', ')}), FormularioCliente.opcionesDeDia(${ktCadena(r)}))`);
+    }
+    p('    }');
+    p('');
     // ── RESUMEN ──
     p('    @Test');
     p('    fun resumenEnVivo() = enMonterrey {');
@@ -1213,19 +1265,20 @@ const tieneTextoRaro = db => Object.values(db).some(c => (c.telefono != null && 
 
 async function corridaNuevo(n, op = {}) {
   let malos = 0, ej = '';
-  const cuenta = { escriben: 0, avisos: 0, repetido: 0, dups: 0, forzados: 0, rechazadas: 0, fotoPesada: 0, conFotos: 0, zonaNueva: 0, jsLanza: 0, zonaDeMas: 0, fechaUtc: 0 };
+  const cuenta = { escriben: 0, avisos: 0, repetido: 0, dups: 0, forzados: 0, rechazadas: 0, fotoPesada: 0, conFotos: 0, zonaNueva: 0, jsLanza: 0, textoRaro: 0, zonaDeMas: 0, fechaHoy: 0 };
   for (let i = 0; i < n; i++) {
     const caso = casoNuevoAlAzar(op);
     const js = await nuevoJs(caso);
     const k = nuevoKotlin(caso);
+    if (tieneTextoRaro(caso.db)) cuenta.textoRaro++;
     if (js.lanzo) {
-      // JS lanza en buscarDuplicados con un teléfono o un nombre que no son texto: diferencia a propósito.
+      // v421: JS ya no lanza con un teléfono o un nombre que no son texto (antes era la diferencia a propósito).
       cuenta.jsLanza++;
-      if (!/is not a function/.test(js.lanzo) || !tieneTextoRaro(caso.db)) { malos++; if (!ej) ej = 'JS lanzó otra cosa: ' + js.lanzo; }
+      malos++; if (!ej) ej = 'JS lanzó: ' + js.lanzo + ' · ' + JSON.stringify(caso.db).slice(0, 300);
       continue;
     }
     if (k.paso) {
-      if (k.paso.tipo === 'Escribir') { cuenta.escriben++; if (k.paso.zonaNueva) cuenta.zonaNueva++; if (caso.fotos.persona || caso.fotos.domicilio) cuenta.conFotos++; if (!k_fechaDelInput(caso.campos.fecha)) cuenta.fechaUtc++; }
+      if (k.paso.tipo === 'Escribir') { cuenta.escriben++; if (k.paso.zonaNueva) cuenta.zonaNueva++; if (caso.fotos.persona || caso.fotos.domicilio) cuenta.conFotos++; if (!k_fechaDelInput(caso.campos.fecha)) cuenta.fechaHoy++; }
       if (k.paso.tipo === 'Aviso') { cuenta.avisos++; if (k.paso.texto === K_TXT.NUMERO_REPETIDO) cuenta.repetido++; }
       if (k.paso.tipo === 'Rechazada') cuenta.rechazadas++;
     }
@@ -1268,21 +1321,9 @@ async function corridaEdicion(n) {
       cuenta.rechazadas++;
       jsCmp = { ...jsCmp, escrito: [] };
     }
+    // v421: con las fotos sin cargar JS ya no las borra (fotos-cliente.js `sinLeer`): se compara TAL CUAL.
     const sinCargar = caso.fotoGetFalla && k.plan && (!k.plan.banderas || Object.keys(k.plan.banderas).length < 2);
-    if (sinCargar && k.paso.tipo === 'Escribir') {
-      // JS borraría las fotos que no pudo leer: se compara sin lo de las fotos que Kotlin no toca.
-      cuenta.fotosSinCargar++;
-      const tocadas = new Set(Object.keys(k.plan.banderas).map(b => b === 'fotoPersona' ? 'persona' : 'domicilio'));
-      jsCmp = {
-        ...jsCmp,
-        escrito: jsCmp.escrito.map(w => {
-          if (w.ruta.startsWith('fotosClientes/')) { const v = {}; for (const [kk, x] of Object.entries(w.valor)) if (kk === 'actualizado' || tocadas.has(kk)) v[kk] = x; return Object.keys(v).length > 1 ? { ...w, valor: v } : null; }
-          if (w.ruta.startsWith('fotosMini')) return tocadas.has('persona') ? w : null;
-          if (w.ruta.startsWith('clientes/')) { const v = {}; for (const [kk, x] of Object.entries(w.valor)) if (!(kk === 'fotoPersona' && !tocadas.has('persona')) && !(kk === 'fotoDomicilio' && !tocadas.has('domicilio'))) v[kk] = x; return { ...w, valor: v }; }
-          return w;
-        }).filter(Boolean),
-      };
-    }
+    if (sinCargar && k.paso.tipo === 'Escribir') cuenta.fotosSinCargar++;
     if (JSON.stringify(kCmp) !== JSON.stringify(jsCmp)) { malos++; if (!ej) ej = JSON.stringify(caso.campos) + '\n      port ' + JSON.stringify(kCmp).slice(0, 900) + '\n      JS   ' + JSON.stringify(jsCmp).slice(0, 900); }
   }
   return { malos, ej, cuenta };
@@ -1345,16 +1386,16 @@ async function corridaUbicacion(n) {
   const { malos, ej, cuenta } = await corridaNuevo(4000);
   const c = cuenta;
   comprueba(`4,000 altas al azar por el camino del gestor (fotos → continuarNuevoCliente → guardarCliente 🔒 → duplicados): lo que se escribe (push, fotos, miniatura, banderas, zona nueva) y lo que se ve (⚠️/✅/❌, syncBadge, diálogo) igual que JS · ` +
-    `${c.escriben} se guardan (${c.conFotos} con fotos, ${c.zonaNueva} con zona nueva, ${c.fechaUtc} con la fecha de hoy en UTC), ${c.avisos} avisos (${c.repetido} número repetido), ${c.dups} diálogos de duplicados (${c.forzados} registrados de todas formas), ` +
-    `${c.rechazadas} que Firebase rechaza, ${c.fotoPesada} fotos de más de 400 KB · aparte: ${c.jsLanza} donde JS LANZA (teléfono o nombre que no son texto; Kotlin compara su texto) y ${c.zonaDeMas} donde JS agregó la zona sin guardar el alta`,
-    malos === 0 && c.escriben > 400 && c.avisos > 400 && c.dups > 200 && c.forzados > 100 && c.rechazadas > 20 && c.fotoPesada > 20 && c.conFotos > 100 && c.zonaNueva > 50 && c.repetido > 10 && c.jsLanza > 20, ej);
+    `${c.escriben} se guardan (${c.conFotos} con fotos, ${c.zonaNueva} con zona nueva, ${c.fechaHoy} con la fecha de hoy local), ${c.avisos} avisos (${c.repetido} número repetido), ${c.dups} diálogos de duplicados (${c.forzados} registrados de todas formas), ` +
+    `${c.rechazadas} que Firebase rechaza, ${c.fotoPesada} fotos de más de 400 KB, ${c.textoRaro} con teléfono o nombre que no son texto en la cartera (JS ya no lanza: ${c.jsLanza}) · aparte: ${c.zonaDeMas} donde JS agregó la zona sin guardar el alta`,
+    malos === 0 && c.escriben > 400 && c.avisos > 400 && c.dups > 200 && c.forzados > 100 && c.rechazadas > 20 && c.fotoPesada > 20 && c.conFotos > 100 && c.zonaNueva > 50 && c.repetido > 10 && c.textoRaro > 20 && c.jsLanza === 0, ej);
 }
 {
   const { malos, ej, cuenta } = await corridaEdicion(3000);
   const c = cuenta;
   comprueba(`3,000 ediciones al azar (openEditModal → fotos → guardarEdicionCliente → guardarEdicion): lo que la hoja muestra al abrir, lo que se escribe y lo que se ve igual que JS · ` +
     `${c.prefill} hojas abiertas igual, ${c.escriben} se guardan (${c.noContactable} a «Cambio de domicilio», ${c.reactiva} que se reactivan, ${c.fotosCambiadas} con fotos cambiadas o quitadas), ${c.avisos} avisos, ${c.rechazadas} que Firebase rechaza, ${c.fotoPesada} fotos pesadas · ` +
-    `aparte: ${c.fotosSinCargar} con las fotos sin cargar (JS las borraba; Kotlin no las toca)`,
+    `${c.fotosSinCargar} con las fotos sin cargar, comparadas tal cual (v421: JS ya no las borra; Kotlin nunca las tocó)`,
     malos === 0 && c.escriben > 800 && c.avisos > 100 && c.noContactable > 100 && c.reactiva > 50 && c.rechazadas > 10 && c.fotosSinCargar > 20 && c.fotosCambiadas > 200, ej);
 }
 {
@@ -1365,10 +1406,41 @@ async function corridaUbicacion(n) {
   const { malos, ej, cuenta } = await corridaUbicacion(2000);
   comprueba(`2,000 ubicaciones al azar: _domicilioDesdeNominatim, el GPS directo (dirección o sus avisos, lat/lng en los ocultos), el texto bajo el mapa (mpReverseGeocode), mpMostrarPrecision y confirmarUbicacionMapa igual que JS · ${JSON.stringify(cuenta)}`, malos === 0, ej);
 }
+{
+  // v421: camino de JS de la hoja de Nuevo cliente. Toma una foto, el guardado
+  // falla con ⚠️, el gestor la QUITA en la hoja y vuelve a guardar: la hoja ya
+  // le dice a JS que no va foto (guardarFotoSiExiste → fotosSetDesdeNativo(null)).
+  RELOJ.ahora = AHORA; E.log = []; E.escrito = []; E.red = 'ok'; E.dups = null; E.alertas = [];
+  DOM = nuevoDom();
+  ctx.__poner({}, []);
+  sb.fotosLimpiar('f');
+  const foto = fotoFalsa(640, 480, 60000);
+  const intento = async (conFoto, campos) => {
+    await sb.fotosSetDesdeNativo('f', 'persona', conFoto ? foto : null);
+    const errFoto = sb.__nuevoClienteFotoGuardarErr;
+    for (const [id, v] of Object.entries(campos)) DOM[id].value = v;
+    DOM['form-msg'].textContent = '';
+    await sb.guardarCliente();
+    await drenar();
+    return { msg: DOM['form-msg'].textContent, errFoto };
+  };
+  const base = { 'f-num': '0102012345000077', 'f-nombre': 'Zacarías Quintanilla', 'f-tel': '8340001111', 'f-tipo': 'convenio', 'f-deuda': '5000',
+    'f-inicial': '0', 'f-npagos': '10', 'f-cuota': '', 'f-fecha': '2026-09-28', 'f-dia': 'Lunes' };
+  const r1 = await intento(true, base);
+  E.escrito = [];
+  const r2 = await intento(false, { ...base, 'f-cuota': '400' });
+  const fotos = E.escrito.find(w => w.ruta === 'fotosClientes/-NUEVO');
+  const banderas = E.escrito.find(w => w.ruta === 'clientes/-NUEVO' && w.tipo === 'update');
+  comprueba('foto quitada en la hoja tras un guardado fallido: el cliente se guarda SIN esa foto (v421: fotosSetDesdeNativo(null) la suelta; antes _st.f la conservaba)',
+    r1.msg === K_TXT.FALTAN_CAMPOS && r2.msg.startsWith('✅') && !r2.errFoto && !!fotos && fotos.valor.persona === null && !!banderas && banderas.valor.fotoPersona === false,
+    JSON.stringify({ r1, r2, fotos: fotos && { ...fotos.valor, persona: fotos.valor.persona && fotos.valor.persona.slice(0, 40) }, banderas }));
+}
 for (const [clave, que, corrida] of [
   ['trimKotlin', 'el trim de Kotlin en vez del de JS (el BOM se queda)', () => corridaNuevo(1500)],
   ['parseIntComoFloat', 'parseFloat en vez de parseInt para el número de pagos', () => corridaNuevo(1500)],
-  ['fechaLocal', 'la fecha de hoy LOCAL en vez de la de UTC', () => corridaNuevo(1500)],
+  ['fechaUtc', 'la fecha de hoy en UTC (lo de antes de la v421) en vez de la local', () => corridaNuevo(1500)],
+  ['montoSinLimpiar', 'los montos de la edición sin quitar «,», «$» ni espacios (lo de antes de la v421)', () => corridaEdicion(1500)],
+  ['nombreVacioParecido', 'un nombre vacío «parecido» a cualquiera (lo de antes de la v421)', () => corridaNuevo(1500)],
   ['medidasPiso', 'Math.floor en vez de Math.round al reducir las fotos', () => corridaNuevo(1500)],
   ['dupsSinOcho', 'sin el mínimo de 8 dígitos para el mismo teléfono', () => corridaNuevo(1000, { nombreUnico: true })],
   ['sinZonaNC', 'sin la regla de «Cambio de domicilio»', () => corridaEdicion(1500)],
@@ -1377,7 +1449,7 @@ for (const [clave, que, corrida] of [
   MUT[clave] = true;
   const { malos } = await corrida();
   MUT[clave] = false;
-  comprueba(`prueba negativa: con ${que}, ${malos} casos difieren`, malos > 0 || (clave === 'fechaLocal' && process.env.TZ === 'UTC'));
+  comprueba(`prueba negativa: con ${que}, ${malos} casos difieren`, malos > 0 || (clave === 'fechaUtc' && process.env.TZ === 'UTC'));
 }
 {
   const kt2 = await kotlinDeLaPrueba();
@@ -1420,6 +1492,14 @@ for (const [clave, que, corrida] of [
   comprueba('La hoja: con modo nativo, el GPS, el mapa, las fotos y el guardado no pasan por el WebView (el camino de antes sigue entero debajo)',
     /if \(nativo != null\)/.test(hoja) && /UbicacionNativa\./.test(hoja) && /MapaSelectorSheet/.test(hoja) && /FormularioNativo\.guardar\(/.test(hoja) &&
     /window\.obtenerUbicacionActualDirecta\('f-domicilio', null\);/.test(hoja) && /window\.guardarCliente\(\);/.test(hoja));
+  const editar = f('nativesheet/java/mx/controla/convau/EditarClienteSheet.kt');
+  const fotoNula = (hoja.match(/private fun guardarFotoSiExiste\([\s\S]*?\n    \}/) || [''])[0];
+  comprueba('v421 · las hojas: el día de pago pasa por FormularioCliente (diaParaEditar / opcionesDeDia) y la validación de montos al editar por sinSeparadores; sin foto, la hoja se lo dice a JS (fotosSetDesdeNativo con null)',
+    /val dias = FormularioCliente\.opcionesDeDia\(nativo\?\.alAbrir\?\.diaPago/.test(hoja) && /spinnerDia\.setSelection\(dias\.indexOf\(a\.diaPago\)/.test(hoja) &&
+    /FormularioCliente\.sinSeparadores\(t\)/.test(hoja) &&
+    /FormularioCliente\.diaParaEditar\(args\.getString\("diaPago", "Lunes"\)\)/.test(editar) && /FormularioCliente\.opcionesDeDia\(diaActual\)/.test(editar) &&
+    (editar.match(/FormularioCliente\.sinSeparadores\(/g) || []).length === 2 &&
+    /if \(dataUrl == null\) \{[\s\S]*window\.fotosSetDesdeNativo\('f', \$\{JSONObject\.quote\(tipo\)\}, null\)/.test(fotoNula));
   comprueba('osmdroid entra con su propio paso del CI, versión con margen (no la última publicada, 6.1.20)',
     /- name: Agregar osmdroid \(Gradle\)/.test(ci) && /OSMDROID = '6\.1\.18'/.test(ci) && !/osmdroid-android:6\.1\.20/.test(ci));
 }

@@ -107,6 +107,13 @@ class LoginSheet : BottomSheetDialogFragment() {
     private var nombreGestor = ""
 
     companion object {
+        /** v421 · «¿Olvidaste tu contraseña?» por JS: cuántas lecturas de #login-error (de 300 ms) antes de rendirse. */
+        const val RECUPERAR_VUELTAS = 40
+        const val RECUPERAR_SIN_RESPUESTA =
+            "Se pidió el correo de recuperación, pero la app no supo la respuesta en 12 s."
+        const val RECUPERAR_SIN_PAGINA =
+            "No se pudo pedir el correo de recuperación: la página de la app no está lista."
+
         /**
          * A diferencia de ClienteSheet.nuevaInstancia(), que recibe datos
          * por Bundle, esta recibe el WebView directamente como propiedad
@@ -490,13 +497,8 @@ class LoginSheet : BottomSheetDialogFragment() {
                 return@setOnClickListener
             }
             val correoVal = usuario.text?.toString()?.trim().orEmpty()
-            val js = """
-                (function(){
-                    document.getElementById('login-email').value = ${JSONObject.quote(correoVal)};
-                    window.recuperarContrasena();
-                })();
-            """.trimIndent()
-            ejecutarEnJs(webView, js, null)
+            // v421: el resultado de JS se lee y se enseña aquí (antes era mudo).
+            recuperarPorJs(webView, correoVal) { t, ok -> if (isAdded) mostrarError(t, ok) }
         }
 
         /** El camino de la v418: JS entra y la hoja lo sondea. */
@@ -921,13 +923,8 @@ class LoginSheet : BottomSheetDialogFragment() {
 
         btnRecuperar.setOnClickListener {
             val emailVal = correo.text?.toString()?.trim().orEmpty()
-            val js = """
-                (function(){
-                    document.getElementById('login-email').value = ${JSONObject.quote(emailVal)};
-                    window.recuperarContrasena();
-                })();
-            """.trimIndent()
-            ejecutarEnJs(webView, js, null)
+            // v421: el resultado de JS se lee y se enseña aquí (antes era mudo).
+            recuperarPorJs(webView, emailVal) { t, _ -> if (isAdded) mostrarError(t) }
         }
 
         btnCambiarGestor.setOnClickListener {
@@ -1023,6 +1020,53 @@ class LoginSheet : BottomSheetDialogFragment() {
             }
         }
         manejador.postDelayed(runnable, 400)
+    }
+
+    /**
+     * v421 · «¿Olvidaste tu contraseña?» por el camino de JS (LoginNativo.PURO
+     * apagado). recuperarContrasena() escribe su resultado en el #login-error
+     * del HTML, que la hoja solo leía mientras entraba: el correo se mandaba
+     * y el gestor no veía nada. Ahora se limpia, se llama y se lee
+     * #login-error cada 300 ms hasta que diga algo (verde = salió el correo).
+     */
+    private fun recuperarPorJs(wv: android.webkit.WebView?, correo: String, mostrar: (String, Boolean) -> Unit) {
+        if (wv == null) {
+            mostrar(RECUPERAR_SIN_PAGINA, false)
+            return
+        }
+        val js = """
+            (function(){
+                var e = document.getElementById('login-error');
+                if (e) { e.textContent = ''; e.style.color = ''; }
+                document.getElementById('login-email').value = ${JSONObject.quote(correo)};
+                window.recuperarContrasena();
+            })();
+        """.trimIndent()
+        ejecutarEnJs(wv, js, null)
+        leerRecuperacion(wv, 0, mostrar)
+    }
+
+    private fun leerRecuperacion(wv: android.webkit.WebView, intentos: Int, mostrar: (String, Boolean) -> Unit) {
+        if (!isAdded) return
+        val js = "(function(){ var e = document.getElementById('login-error'); " +
+            "return JSON.stringify({t: e ? e.textContent : '', v: e ? String(e.style.color) : ''}); })();"
+        ejecutarEnJs(wv, js, ValueCallback { crudo ->
+            if (!isAdded) return@ValueCallback
+            var texto = ""
+            var verde = false
+            try {
+                val o = JSONObject(org.json.JSONTokener(crudo ?: "\"{}\"").nextValue() as? String ?: "{}")
+                texto = o.optString("t", "")
+                verde = o.optString("v", "").contains("green")
+            } catch (e: Exception) {
+                Traza.anota("LoginSheet.recuperar", e)
+            }
+            when {
+                texto.isNotBlank() -> mostrar(texto, verde)
+                intentos >= RECUPERAR_VUELTAS -> mostrar(RECUPERAR_SIN_RESPUESTA, false)
+                else -> manejador.postDelayed({ leerRecuperacion(wv, intentos + 1, mostrar) }, 300)
+            }
+        })
     }
 
     private fun leerGestorActivoDeJs(cb: (String) -> Unit) {
