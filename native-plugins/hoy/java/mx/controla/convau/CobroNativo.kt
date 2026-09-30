@@ -94,7 +94,8 @@ object CobroNativo {
                 is CobroRapido.Paso.NoEsta -> pasarAJs("el cliente no está en la cartera nativa", aJs)
                 is CobroRapido.Paso.Aviso -> {
                     avisos++
-                    mostrar(paso.texto, Snackbar.LENGTH_SHORT)
+                    // v421: «No se registró: no tiene cuota…» es largo; se deja leer.
+                    mostrar(paso.texto, if (paso.texto == CobroRapido.SIN_CUOTA) Snackbar.LENGTH_LONG else Snackbar.LENGTH_SHORT)
                 }
                 is CobroRapido.Paso.Rechazada -> {
                     // JS: syncBadge('sync', 'Registrando…') y el update lanza en el acto.
@@ -132,10 +133,7 @@ object CobroNativo {
     private fun terminar(id: String, paso: CobroRapido.Paso.Escribir, error: String?) {
         try {
             if (error == null) {
-                if (paso.siConfirma == CobroRapido.ERROR_AL_GUARDAR) {
-                    errores++
-                    ultimoError = "guardado, pero el nombre no es texto (así lo dice JS)"
-                }
+                // v421: ya no hay «Error al guardar» con el cobro hecho (el nombre que no es texto se usa por su texto).
                 mostrar(paso.siConfirma, DURA_MS)
             } else {
                 errores++

@@ -26,16 +26,23 @@ import java.util.Calendar
  * versión HTML (renderSmsPanel, smsExportarCSV…), que solo se ve en el
  * navegador.
  *
- * DIFERENCIAS CON JS, a propósito y solo con datos rotos:
- *  · Un historial de pagos con HUECOS (null dentro del arreglo) hace
+ * FALLOS DE JS QUE SE REPRODUCÍAN O EN LOS QUE KOTLIN DIFERÍA: corregidos
+ * en JS en la v421.
+ *  · Un historial de pagos con HUECOS (null dentro del arreglo) hacía
  *    lanzar a getHist+some en JS (`undefined.fecha`) y el panel entero no
- *    abre. Aquí el hueco se salta, como ya hace AvisosContrato.
+ *    abría. Aquí el hueco siempre se saltó; ahora JS también (`h &&`).
+ *  · Si el panel se reabría mientras la IA contestaba, JS escribía el
+ *    mensaje en el objeto `_smsMensajes` de ANTES (`_smsMensajes[k] = await
+ *    …`) y se perdía; Kotlin lo reproducía (versionMensajes). Ahora el
+ *    mensaje llega al almacén de ahora, en los dos.
+ *
+ * DIFERENCIAS CON JS, a propósito y solo con datos rotos:
  *  · Si cuotaSemanal / numeroPagos / pagosRealizados no son números ni
  *    texto numérico, la resta del comparador de _smsOrdenarCola da NaN y
  *    el orden de V8 deja de estar definido. Aquí NaN cuenta como empate.
  *  · En el avance guardado, etapa/tono/extensión/fuente/plantilla que no
  *    sean texto se toman como ausentes (JS los guardaría tal cual).
- * Las tres las documenta herramientas/espejo-ajustes.mjs.
+ * Las dos las documenta herramientas/espejo-ajustes.mjs.
  *
  * Kotlin puro, sin Android: lo prueba CentroEnvioTest, que genera la
  * herramienta con el centro-envio.js REAL.
@@ -104,15 +111,6 @@ object CentroEnvio {
         var plantilla = ""
         var generando = false
         var tandaId = 0
-        /**
-         * Cuántas veces JS habría REEMPLAZADO el objeto `_smsMensajes`
-         * (al cargar del disco o al reiniciar). Hace falta por una trampa de
-         * JS: en `_smsMensajes[k] = await _smsGenerarUnoIA(c)` el objeto se
-         * toma ANTES del await; si el panel se reabre mientras la IA
-         * contesta, el texto cae en el objeto viejo y se pierde. Ver
-         * correrTanda.
-         */
-        var versionMensajes = 0
     }
 
     /** La cartera cruda y el momento: lo que JS leía de window.DB y new Date(). */
@@ -903,7 +901,6 @@ object CentroEnvio {
                 if (turno == null) return false
                 val c = turno.first ?: continue
                 val conIA = turno.second
-                val version = synchronized(st) { st.versionMensajes }
                 var texto: String? = null
                 var error: String? = null
                 try {
@@ -914,9 +911,9 @@ object CentroEnvio {
                 var espera = 0L
                 synchronized(st) {
                     if (texto != null) {
-                        // El objeto de mensajes cambió durante la espera: JS
-                        // escribió en el viejo (ver Estado.versionMensajes).
-                        if (st.versionMensajes == version) st.mensajes[k] = texto
+                        // v421: al almacén de AHORA aunque el panel se haya
+                        // reabierto durante la espera (antes se perdía, como en JS).
+                        st.mensajes[k] = texto
                         st.estado[k] = "pendiente"
                         ok++
                         seguidos429 = 0
@@ -1013,7 +1010,6 @@ object CentroEnvio {
             is Map<*, *> -> x
             else -> emptyMap<Any?, Any?>()
         }
-        st.versionMensajes++
 
         fun fundir(destino: LinkedHashMap<String, Any?>, disco: Any?) {
             val deDisco = disco as? Map<*, *>
@@ -1059,7 +1055,6 @@ object CentroEnvio {
         if (!(habiaEnDisco || habiaEnMemoria)) {
             st.seleccion.clear()
             st.mensajes.clear()
-            st.versionMensajes++
             st.estado.clear()
             st.enviados.clear()
             st.orden = ArrayList()
@@ -1070,6 +1065,35 @@ object CentroEnvio {
         st.quienAbierto = false
         st.comoAbierto = false
         st.enviadosAbierto = false
+    }
+
+    /**
+     * v421 · «Cambiar de gestor» sin WebView: el proceso sigue vivo y este
+     * estado (las variables del módulo de JS) traía la selección, los
+     * mensajes y el turno de la cartera ANTERIOR, que el siguiente guardado
+     * volvía a escribir en `smsProgreso_`. En JS esto lo hacía la recarga de
+     * la página. Queda como recién cargado; la tanda que corra, invalidada.
+     */
+    fun olvidar(st: Estado) {
+        st.tandaId++
+        st.generando = false
+        st.seleccion.clear()
+        st.fuente = "ia"
+        st.etapa = "visita"
+        st.tono = "formal"
+        st.extension = "normal"
+        st.mensajes.clear()
+        st.estado.clear()
+        st.enviados.clear()
+        st.orden = ArrayList()
+        st.abiertoK = null
+        st.filtroZonas = emptyList()
+        st.etapaPanel = "eligiendo"
+        st.horas.clear()
+        st.quienAbierto = false
+        st.comoAbierto = false
+        st.enviadosAbierto = false
+        st.plantilla = ""
     }
 
     /** _ajSubEnvio(): el subtítulo de la fila, con el avance de hoy. */

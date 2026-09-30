@@ -528,7 +528,7 @@ class FormularioClienteTest {
         assertTrue(paso.valor["numeroPagos"] is Long)
     }
 
-    /** Nuevo: sin fecha a las 20:30: la de HOY EN UTC (fallo de JS reproducido). */
+    /** Nuevo: sin fecha a las 20:30: la de HOY en el reloj del teléfono (v421; antes la de UTC, que ya era mañana). */
     @Test
     fun nuevo_sinFechaDeNoche() = enMonterrey {
         val campos = FormularioCliente.Campos(
@@ -580,7 +580,7 @@ class FormularioClienteTest {
             "numeroPagos" to 10L,
             "cuotaSemanal" to 400L,
             "diaPago" to "Lunes",
-            "fechaInicio" to "2026-09-29",
+            "fechaInicio" to "2026-09-28",
             "zona" to "Centro",
             "notas" to "port\u00F3n verde",
             "domicilio" to "Hidalgo 12, Col. Centro",
@@ -1112,7 +1112,7 @@ class FormularioClienteTest {
         assertEquals("Error al guardar", paso.badge)
     }
 
-    /** Nuevo: un cliente sin nombre en la cartera sale como duplicado (fallo de JS reproducido). */
+    /** Nuevo: un cliente sin nombre en la cartera ya no es «posible duplicado» de toda alta (v421). */
     @Test
     fun nuevo_clienteSinNombre() = enMonterrey {
         val campos = FormularioCliente.Campos(
@@ -1156,14 +1156,95 @@ class FormularioClienteTest {
             "-Z3" to "Jaumave"
         )
         val ahora = hora(2026, 9, 28, 12, 0)
+        val paso = FormularioCliente.nuevo(campos, cartera, zonas, false, ahora)
+        assertTrue(paso.toString(), paso is FormularioCliente.Paso.Escribir)
+        paso as FormularioCliente.Paso.Escribir
+        assertNull(EspejoArbol.primeraDiferencia(linkedMapOf<String, Any?>(
+            "numCliente" to "01020123450000123",
+            "nombre" to "Ana L\u00F3pez",
+            "telefono" to "834 123 4567",
+            "deudaTotal" to 5000L,
+            "pagoInicial" to 1000L,
+            "numeroPagos" to 10L,
+            "cuotaSemanal" to 400L,
+            "diaPago" to "Lunes",
+            "fechaInicio" to "2026-09-28",
+            "zona" to "Centro",
+            "notas" to "port\u00F3n verde",
+            "domicilio" to "Hidalgo 12, Col. Centro",
+            "domLat" to 23.7369,
+            "domLng" to -99.1411,
+            "tipo" to "convenio",
+            "pagosRealizados" to 0L,
+            "historialPagos" to emptyList<Any?>(),
+            "creadoEn" to "2026-09-28T18:00:00.000Z"
+        ), paso.valor))
+        assertEquals(null, paso.zonaNueva)
+        assertEquals("\u2705 \"Ana L\u00F3pez\" registrado correctamente.", paso.exito)
+        assertEquals("\u00A1Cliente guardado!", paso.badge)
+        // Firebase guarda Long los enteros: 5000L / 10L
+        assertTrue(paso.valor["numeroPagos"] is Long)
+    }
+
+    /** Nuevo: teléfono y nombre guardados como NÚMERO en la cartera: se comparan por su texto (v421; JS lanzaba y el alta no se guardaba). */
+    @Test
+    fun nuevo_carteraConNumeros() = enMonterrey {
+        val campos = FormularioCliente.Campos(
+            num = "01020123450000123",
+            nombre = "Otra Persona",
+            telefono = "834-987-6543",
+            tipo = "convenio",
+            deuda = "5000",
+            inicial = "1000",
+            npagos = "10",
+            cuota = "400",
+            fecha = "2026-09-28",
+            diaPago = "Lunes",
+            zona = "Centro",
+            notas = "port\u00F3n verde",
+            domicilio = "Hidalgo 12, Col. Centro",
+            domLat = "23.7369",
+            domLng = "-99.1411"
+        )
+        val cartera = listOf<Pair<String, Map<String, Any?>>>(
+            "-Na1" to linkedMapOf<String, Any?>(
+                "nombre" to "YANEZ ESPINOZA JORGE",
+                "telefono" to "8349876543",
+                "numCliente" to "01020123450000999",
+                "zona" to "Mainero"
+            ),
+            "-Nb2" to linkedMapOf<String, Any?>(
+                "nombre" to "Pedro P\u00E9rez",
+                "telefono" to "(834) 555-12-12",
+                "numCliente" to "01020123450000777",
+                "zona" to "Centro"
+            ),
+            "-Nc4" to linkedMapOf<String, Any?>(
+                "nombre" to 12345L,
+                "telefono" to 8349876543L,
+                "numCliente" to "01020123450000555"
+            )
+        )
+        val zonas = linkedMapOf<String, Any?>(
+            "-Z1" to "Mainero",
+            "-Z2" to "Centro",
+            "-Z3" to "Jaumave"
+        )
+        val ahora = hora(2026, 9, 28, 12, 0)
         val primero = FormularioCliente.nuevo(campos, cartera, zonas, false, ahora)
         assertTrue(primero.toString(), primero is FormularioCliente.Paso.Duplicados)
         assertNull(EspejoArbol.primeraDiferencia(listOf<Any?>(
             linkedMapOf<String, Any?>(
-                "nombre" to "",
-                "telefono" to "8341111111",
+                "nombre" to "YANEZ ESPINOZA JORGE",
+                "telefono" to "8349876543",
+                "zona" to "Mainero",
+                "numCliente" to "01020123450000999"
+            ),
+            linkedMapOf<String, Any?>(
+                "nombre" to "12345",
+                "telefono" to "8349876543",
                 "zona" to "",
-                "numCliente" to "1"
+                "numCliente" to "01020123450000555"
             )
         ), (primero as FormularioCliente.Paso.Duplicados).lista))
     }
@@ -1559,6 +1640,59 @@ class FormularioClienteTest {
         assertEquals("Error", paso.badge)
     }
 
+    /** Editar: montos guardados como texto con comas y «$»: «5,000» es 5000 (v421; antes 5). */
+    @Test
+    fun edicion_deudaConComas() = enMonterrey {
+        val campos = FormularioCliente.Campos(
+            num = "01020123450000123",
+            nombre = "Ana L\u00F3pez",
+            telefono = "834 123 4567",
+            tipo = "convenio",
+            deuda = "5,000",
+            inicial = "\$1,000",
+            npagos = "10",
+            cuota = "\$ 400",
+            fecha = "2026-09-28",
+            diaPago = "Lunes",
+            zona = "Centro",
+            notas = "port\u00F3n verde",
+            domicilio = "Hidalgo 12, Col. Centro",
+            domLat = "23.7369",
+            domLng = "-99.1411"
+        )
+        val prev: Map<String, Any?> = linkedMapOf<String, Any?>(
+            "deudaTotal" to "5,000"
+        )
+        val paso = FormularioCliente.edicion(campos, prev, linkedMapOf<String, Any?>(
+            "fotoPersona" to false,
+            "fotoDomicilio" to false
+        ))
+        assertTrue(paso.toString(), paso is FormularioCliente.Paso.Escribir)
+        paso as FormularioCliente.Paso.Escribir
+        // Lo que escribió guardarEdicion (update de clientes/{k}); lo demás del cliente queda como estaba.
+        assertNull(EspejoArbol.primeraDiferencia(linkedMapOf<String, Any?>(
+            "nombre" to "Ana L\u00F3pez",
+            "telefono" to "834 123 4567",
+            "deudaTotal" to 5000L,
+            "pagoInicial" to 1000L,
+            "numeroPagos" to 10L,
+            "cuotaSemanal" to 400L,
+            "diaPago" to "Lunes",
+            "fechaInicio" to "2026-09-28",
+            "zona" to "Centro",
+            "notas" to "port\u00F3n verde",
+            "domicilio" to "Hidalgo 12, Col. Centro",
+            "domLat" to 23.7369,
+            "domLng" to -99.1411,
+            "tipo" to "convenio",
+            "fotoPersona" to false,
+            "fotoDomicilio" to false
+        ), paso.valor))
+        assertEquals("\u2705 Cliente actualizado correctamente.", paso.exito)
+        assertEquals("\u00A1Cambios guardados!", paso.badge)
+        assertEquals(false, paso.valor.containsKey("zonaOriginal"))
+    }
+
     /** Lo que la hoja de editar muestra al abrir: completo. */
     @Test
     fun alAbrirEdicion_completo() {
@@ -1620,7 +1754,7 @@ class FormularioClienteTest {
             npagos = "20",
             cuota = "",
             fecha = "",
-            diaPago = "Lunes",
+            diaPago = "Mi\u00E9rcoles",
             zona = "Fuera",
             notas = "",
             domicilio = "",
@@ -1652,6 +1786,89 @@ class FormularioClienteTest {
         ), FormularioCliente.alAbrirEdicion(c))
     }
 
+    /** Lo que la hoja de editar muestra al abrir: diaFueraDeLista. */
+    @Test
+    fun alAbrirEdicion_diaFueraDeLista() {
+        val c: Map<String, Any?> = linkedMapOf<String, Any?>(
+            "nombre" to "Ana",
+            "telefono" to "8341234567",
+            "diaPago" to "Diario"
+        )
+        assertEquals(FormularioCliente.Campos(
+            num = "",
+            nombre = "Ana",
+            telefono = "8341234567",
+            tipo = "convenio",
+            deuda = "",
+            inicial = "0",
+            npagos = "",
+            cuota = "",
+            fecha = "",
+            diaPago = "Diario",
+            zona = "",
+            notas = "",
+            domicilio = "",
+            domLat = "",
+            domLng = ""
+        ), FormularioCliente.alAbrirEdicion(c))
+    }
+
+    /** Lo que la hoja de editar muestra al abrir: diaConEspaciosYMayusculas. */
+    @Test
+    fun alAbrirEdicion_diaConEspaciosYMayusculas() {
+        val c: Map<String, Any?> = linkedMapOf<String, Any?>(
+            "nombre" to "Ana",
+            "telefono" to "8341234567",
+            "diaPago" to " SABADO "
+        )
+        assertEquals(FormularioCliente.Campos(
+            num = "",
+            nombre = "Ana",
+            telefono = "8341234567",
+            tipo = "convenio",
+            deuda = "",
+            inicial = "0",
+            npagos = "",
+            cuota = "",
+            fecha = "",
+            diaPago = "S\u00E1bado",
+            zona = "",
+            notas = "",
+            domicilio = "",
+            domLat = "",
+            domLng = ""
+        ), FormularioCliente.alAbrirEdicion(c))
+    }
+
+    /** v421: el día que no está tal cual en la lista se normaliza o se conserva; ya no se vuelve «Lunes». */
+    @Test
+    fun diaDePagoAlEditar() {
+        assertEquals("Lunes", FormularioCliente.diaParaEditar("Lunes"))
+        assertEquals(listOf("Lunes", "Martes", "Mi\u00E9rcoles", "Jueves", "Viernes", "S\u00E1bado", "Domingo"), FormularioCliente.opcionesDeDia("Lunes"))
+        assertEquals("Mi\u00E9rcoles", FormularioCliente.diaParaEditar("Miercoles"))
+        assertEquals(listOf("Lunes", "Martes", "Mi\u00E9rcoles", "Jueves", "Viernes", "S\u00E1bado", "Domingo"), FormularioCliente.opcionesDeDia("Mi\u00E9rcoles"))
+        assertEquals("Mi\u00E9rcoles", FormularioCliente.diaParaEditar("mi\u00E9rcoles"))
+        assertEquals(listOf("Lunes", "Martes", "Mi\u00E9rcoles", "Jueves", "Viernes", "S\u00E1bado", "Domingo"), FormularioCliente.opcionesDeDia("Mi\u00E9rcoles"))
+        assertEquals("Lunes", FormularioCliente.diaParaEditar("lunes"))
+        assertEquals(listOf("Lunes", "Martes", "Mi\u00E9rcoles", "Jueves", "Viernes", "S\u00E1bado", "Domingo"), FormularioCliente.opcionesDeDia("Lunes"))
+        assertEquals("Martes", FormularioCliente.diaParaEditar(" Martes "))
+        assertEquals(listOf("Lunes", "Martes", "Mi\u00E9rcoles", "Jueves", "Viernes", "S\u00E1bado", "Domingo"), FormularioCliente.opcionesDeDia("Martes"))
+        assertEquals("S\u00E1bado", FormularioCliente.diaParaEditar("S\u00C1BADO"))
+        assertEquals(listOf("Lunes", "Martes", "Mi\u00E9rcoles", "Jueves", "Viernes", "S\u00E1bado", "Domingo"), FormularioCliente.opcionesDeDia("S\u00E1bado"))
+        assertEquals("S\u00E1bado", FormularioCliente.diaParaEditar("sabado"))
+        assertEquals(listOf("Lunes", "Martes", "Mi\u00E9rcoles", "Jueves", "Viernes", "S\u00E1bado", "Domingo"), FormularioCliente.opcionesDeDia("S\u00E1bado"))
+        assertEquals("Domingo", FormularioCliente.diaParaEditar("Domingo\u00A0"))
+        assertEquals(listOf("Lunes", "Martes", "Mi\u00E9rcoles", "Jueves", "Viernes", "S\u00E1bado", "Domingo"), FormularioCliente.opcionesDeDia("Domingo"))
+        assertEquals("Diario", FormularioCliente.diaParaEditar("Diario"))
+        assertEquals(listOf("Lunes", "Martes", "Mi\u00E9rcoles", "Jueves", "Viernes", "S\u00E1bado", "Domingo", "Diario"), FormularioCliente.opcionesDeDia("Diario"))
+        assertEquals("Lunes y jueves", FormularioCliente.diaParaEditar("Lunes y jueves"))
+        assertEquals(listOf("Lunes", "Martes", "Mi\u00E9rcoles", "Jueves", "Viernes", "S\u00E1bado", "Domingo", "Lunes y jueves"), FormularioCliente.opcionesDeDia("Lunes y jueves"))
+        assertEquals("Lunes", FormularioCliente.diaParaEditar(""))
+        assertEquals(listOf("Lunes", "Martes", "Mi\u00E9rcoles", "Jueves", "Viernes", "S\u00E1bado", "Domingo"), FormularioCliente.opcionesDeDia("Lunes"))
+        assertEquals("Lunes", FormularioCliente.diaParaEditar("   "))
+        assertEquals(listOf("Lunes", "Martes", "Mi\u00E9rcoles", "Jueves", "Viernes", "S\u00E1bado", "Domingo"), FormularioCliente.opcionesDeDia("Lunes"))
+    }
+
     @Test
     fun resumenEnVivo() = enMonterrey {
         assertEquals("<strong>10</strong> pagos de <strong>\$400</strong> (\$4,000 en cuotas) + \$1,000 inicial = <strong>\$5,000</strong> total \u00B7 termina ~ 07/12/2026", FormularioCliente.resumen("convenio", "5000", "1000", "10", "400", "2026-09-28"))
@@ -1670,7 +1887,7 @@ class FormularioClienteTest {
         assertEquals(true, FormularioCliente.nombreSimilar("\u039F\u0394\u039F\u03A3", "\u03BF\u03B4\u03BF\u03C2"))
         assertEquals(true, FormularioCliente.nombreSimilar("\u00D1AND\u00DA PE\u00D1A", "\u00F1and\u00FA"))
         assertEquals(true, FormularioCliente.nombreSimilar("\u00A0Ana\uFEFF", "ana"))
-        assertEquals(true, FormularioCliente.nombreSimilar("", "Ana"))
+        assertEquals(false, FormularioCliente.nombreSimilar("", "Ana"))
         assertEquals(false, FormularioCliente.nombreSimilar("Ana L\u00F3pez", "L\u00D3PEZ ANA"))
         assertEquals(false, FormularioCliente.nombreSimilar("Stra\u00DFe", "STRASSE"))
     }

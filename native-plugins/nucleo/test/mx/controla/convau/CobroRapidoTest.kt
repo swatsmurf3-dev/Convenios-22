@@ -81,7 +81,7 @@ class CobroRapidoTest {
         assertEquals(CobroRapido.Paso.Aviso("Ya liquid\u00F3 todos sus pagos."), paso)
     }
 
-    /** ruta sin cuotaSemanal: Firebase rechaza (fallo conocido de CAMBIOS-v417). */
+    /** ruta sin cuotaSemanal: no se intenta y se dice por qué (v421; antes Firebase rechazaba y decía «Error al guardar»). */
     @Test
     fun cobro_rutaSinCuota() {
         val c: Map<String, Any?> = mapOf<String, Any?>(
@@ -89,7 +89,7 @@ class CobroRapidoTest {
             "tipo" to "ruta"
         )
         val paso = CobroRapido.decidir("-K1", c, ahora, zona)
-        assertTrue(paso.toString(), paso is CobroRapido.Paso.Rechazada)
+        assertEquals(CobroRapido.Paso.Aviso("No se registr\u00F3: no tiene cuota semanal guardada. Registra el cobro desde su ficha, con el monto."), paso)
     }
 
     /** cuota como texto y pagos como texto ("3" + 1 = "31"). */
@@ -119,7 +119,7 @@ class CobroRapidoTest {
         ), paso.valor))
     }
 
-    /** sin nombre de texto: se guarda y dice «Error al guardar». */
+    /** nombre guardado como número: se guarda y lo dice con su texto (v421; antes «Error al guardar»). */
     @Test
     fun cobro_sinNombre() {
         val c: Map<String, Any?> = mapOf<String, Any?>(
@@ -132,8 +132,8 @@ class CobroRapidoTest {
         assertTrue(paso.toString(), paso is CobroRapido.Paso.Escribir)
         paso as CobroRapido.Paso.Escribir
         assertEquals("clientes/-K1", paso.ruta)
-        // syncBadge al confirmar: err:Error al guardar
-        assertEquals("Error al guardar", paso.siConfirma)
+        // syncBadge al confirmar: ok:¡$304.5 cobrado a 12345!
+        assertEquals("\u00A1\$304.5 cobrado a 12345!", paso.siConfirma)
         assertNull(EspejoArbol.primeraDiferencia(mapOf<String, Any?>(
             "pagosRealizados" to 4L,
             "historialPagos" to listOf<Any?>(
@@ -146,7 +146,7 @@ class CobroRapidoTest {
         ), paso.valor))
     }
 
-    /** nombre que empieza con espacio: «cobrado a !». */
+    /** nombre que empieza con espacio: se recorta (v421; antes «cobrado a !»). */
     @Test
     fun cobro_nombreConEspacio() {
         val c: Map<String, Any?> = mapOf<String, Any?>(
@@ -159,14 +159,40 @@ class CobroRapidoTest {
         assertTrue(paso.toString(), paso is CobroRapido.Paso.Escribir)
         paso as CobroRapido.Paso.Escribir
         assertEquals("clientes/-K1", paso.ruta)
-        // syncBadge al confirmar: ok:¡$1,250 cobrado a !
-        assertEquals("\u00A1\$1,250 cobrado a !", paso.siConfirma)
+        // syncBadge al confirmar: ok:¡$1,250 cobrado a Ana!
+        assertEquals("\u00A1\$1,250 cobrado a Ana!", paso.siConfirma)
         assertNull(EspejoArbol.primeraDiferencia(mapOf<String, Any?>(
             "pagosRealizados" to 1L,
             "historialPagos" to listOf<Any?>(
                 mapOf<String, Any?>(
                     "fecha" to "28/9/2026",
                     "monto" to 1250L,
+                    "nota" to ""
+                )
+            )
+        ), paso.valor))
+    }
+
+    /** sin nombre: «¡$X cobrado!» (v421). */
+    @Test
+    fun cobro_nombreAusente() {
+        val c: Map<String, Any?> = mapOf<String, Any?>(
+            "numeroPagos" to 30L,
+            "pagosRealizados" to 0L,
+            "cuotaSemanal" to 304L
+        )
+        val paso = CobroRapido.decidir("-K1", c, ahora, zona)
+        assertTrue(paso.toString(), paso is CobroRapido.Paso.Escribir)
+        paso as CobroRapido.Paso.Escribir
+        assertEquals("clientes/-K1", paso.ruta)
+        // syncBadge al confirmar: ok:¡$304 cobrado!
+        assertEquals("\u00A1\$304 cobrado!", paso.siConfirma)
+        assertNull(EspejoArbol.primeraDiferencia(mapOf<String, Any?>(
+            "pagosRealizados" to 1L,
+            "historialPagos" to listOf<Any?>(
+                mapOf<String, Any?>(
+                    "fecha" to "28/9/2026",
+                    "monto" to 304L,
                     "nota" to ""
                 )
             )

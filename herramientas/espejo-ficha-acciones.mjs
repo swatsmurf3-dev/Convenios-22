@@ -281,7 +281,9 @@ function e_registrarPago(k, c, montoParam, notaParam, montoCampo, notaCampo, aho
   const nota = notaParam ?? e_o(notaCampo, '');
   const hist = e_historial(g(c, 'historialPagos'));
   const esDif = !e_estrictoIgual(monto, cuota);
-  const cola = esDif && e_verdadero(nota) ? ' · ' : esDif ? (e_menor(monto, cuota) ? 'Abono parcial' : 'Pago extra') : '';
+  // v421: «nota · Abono parcial» (antes «nota · »). NEGATIVA_NOTA planta lo de antes.
+  const etiqueta = e_menor(monto, cuota) ? 'Abono parcial' : 'Pago extra';
+  const cola = !esDif ? '' : NEGATIVA_NOTA ? (e_verdadero(nota) ? ' · ' : etiqueta) : (e_verdadero(nota) ? ' · ' : '') + etiqueta;
   hist.push(new Map([['fecha', e_fechaLocal(ahora)], ['monto', monto], ['nota', e_suma(nota, cola)]]));
   const ruta = 'clientes/' + e_textoJs(k);
   if (!e_rutaValida(ruta)) return { nada: 'ruta', rechazo: true };
@@ -293,21 +295,27 @@ function e_registrarPago(k, c, montoParam, notaParam, montoCampo, notaCampo, aho
 
 // FichaAcciones.kt
 let NEGATIVA_HISTORIAL = false;
+// v421: cada una planta el fallo de JS de antes (tiene que verse en los toques al azar).
+let NEGATIVA_NOTA = false, NEGATIVA_COMPARTIR = false, NEGATIVA_NOMBRE = false;
 const k_aviso = (texto, vibra) => ({ texto, vibra });
 const k_llamar = c => (k_verdadero(g(c, 'telefono')) ? 'tel:' + k_texto(g(c, 'telefono')) : null);
 function k_compartir(c, ahora) {
   const e = FC.estado(c, ahora);
   const p = k_o(g(c, 'pagosRealizados'), 0);
-  const partes = ['👤 ' + k_texto(g(c, 'nombre')), '#' + k_texto(g(c, 'numCliente'))];
+  // v421: lo que falta se omite (antes «undefined»), y un saldo NaN no se comparte como «Liquidado».
+  const hay = k => NEGATIVA_COMPARTIR || g(c, k) != null;
+  const partes = [];
+  if (hay('nombre')) partes.push('👤 ' + k_texto(g(c, 'nombre')));
+  if (hay('numCliente')) partes.push('#' + k_texto(g(c, 'numCliente')));
   if (k_verdadero(g(c, 'telefono'))) partes.push('📞 ' + k_texto(g(c, 'telefono')));
   if (k_verdadero(g(c, 'domicilio'))) partes.push('📍 ' + k_texto(g(c, 'domicilio')));
-  partes.push('Día de pago: ' + k_texto(g(c, 'diaPago')));
+  if (hay('diaPago')) partes.push('Día de pago: ' + k_texto(g(c, 'diaPago')));
   if (g(c, 'tipo') !== 'ruta') {
-    partes.push('Cuota: ' + FC.fmt(g(c, 'cuotaSemanal')) + ' · ' + k_texto(p) + '/' + k_texto(g(c, 'numeroPagos')) + ' pagos');
+    partes.push('Cuota: ' + FC.fmt(g(c, 'cuotaSemanal')) + (hay('numeroPagos') ? ' · ' + k_texto(p) + '/' + k_texto(g(c, 'numeroPagos')) + ' pagos' : ''));
     const acordado = k_sumar(g(c, 'pagoInicial'), k_numero(g(c, 'numeroPagos')) * k_numero(g(c, 'cuotaSemanal')));
     const cobrado = k_sumar(g(c, 'pagoInicial'), k_numero(p) * k_numero(g(c, 'cuotaSemanal')));
     const pend = Math.max(0, k_numero(acordado) - k_numero(cobrado));
-    partes.push('Saldo pendiente: ' + (pend > 0 ? FC.fmt(pend) : 'Liquidado'));
+    if (NEGATIVA_COMPARTIR || !isNaN(pend)) partes.push('Saldo pendiente: ' + (pend > 0 ? FC.fmt(pend) : 'Liquidado'));
   }
   partes.push('Estado: ' + FC.estadoTexto(e));
   const n = g(c, 'nombre');
@@ -337,7 +345,14 @@ function k_mapa(c) {
   if (q === null) return { nada: 'sustituto suelto' };
   return { abrir: K_MAPS + q };
 }
-function k_primerNombre(c) { const n = g(c, 'nombre'); if (!k_verdadero(n)) return ''; if (typeof n !== 'string') return null; const i = n.indexOf(' '); return i < 0 ? n : n.slice(0, i); }
+/** FichaAcciones.primerNombre (v421): String(c.nombre||'').trim().split(' ')[0]. NEGATIVA_NOMBRE: lo de antes (null = JS lanzaba). */
+function k_primerNombre(c) {
+  const n = g(c, 'nombre');
+  if (!k_verdadero(n)) return '';
+  if (NEGATIVA_NOMBRE) { if (typeof n !== 'string') return null; const i = n.indexOf(' '); return i < 0 ? n : n.slice(0, i); }
+  const t = k_recortarJs(k_texto(n)), i = t.indexOf(' ');
+  return i < 0 ? t : t.slice(0, i);
+}
 function k_zonasIncluyen(z, nombre) { const vals = z instanceof Map ? [...z.values()] : Array.isArray(z) ? z : []; return vals.some(x => x === nombre); }
 const k_esNoContactable = c => k_verdadero(g(c, 'noContactable')) || g(c, 'zona') === K_ZONA_NC;
 const k_escritura = o => Object.assign({ tipo: 'escritura', confirmar: null, zonaNueva: null, op: 'update', ruta: null, valor: null, enCurso: null, exito: null, fallo: null, despues: [], marca: null }, o);
@@ -598,14 +613,15 @@ function casoJunit() {
     ['-J01', 'convenio completo', base({ nombre: 'Kenia Judith Ruvalcaba Hernández', historialPagos: [{ fecha: '7/9/2026', monto: 304, nota: '' }] })],
     ['-J02', 'historial como OBJETO con claves push: el cobro lo pone en el orden de JS', base({ nombre: 'YANEZ ESPINOZA JORGE', historialPagos: hist })],
     ['-J03', 'no contactable con zona original', base({ nombre: 'Se Mudo', zona: K_ZONA_NC, zonaOriginal: 'Obrera' })],
-    ['-J04', 'nombre guardado como número: el aviso de JS lanza y dice «No se pudo marcar»', base({ nombre: 12345, telefono: 8341600611 })],
+    ['-J04', 'nombre guardado como número: el aviso lo dice con su texto (v421; antes JS lanzaba y decía «No se pudo marcar»)', base({ nombre: 12345, telefono: 8341600611 })],
     ['-J05', 'ruta sin monto ni teléfono, con coordenadas', { tipo: 'ruta', nombre: 'ZUÑIGA LOPEZ MARIA', zona: 'Obrera', diaPago: 'Lunes', domLat: 23.7369164, domLng: -99.1386 }],
     ['-J06', 'números como texto: la cuota "304" nunca es === al monto', base({ nombre: 'Numeros Texto', numeroPagos: '30', pagosRealizados: '5', cuotaSemanal: '304', pagoInicial: '500' })],
     ['-J07', 'ya liquidado: el cobro se le deja a JS', base({ nombre: 'Ya Liquidado', pagosRealizados: 30 })],
     ['-J08', 'domicilio solo con espacios: «Escribe primero el domicilio.»', base({ nombre: 'Sin Domicilio', domicilio: '   ' })],
     ['-J09', "nombre con apóstrofo y bandera no contactable sin zona original", base({ nombre: "O'Brien Pérez", noContactable: true })],
     ['-J10', 'nombre con comillas dobles: el menú se le deja a JS', base({ nombre: 'Juan "El Güero" Soto' })],
-    ['-J11', 'sin nombre: compartir usa la marca como asunto y el menú de JS no abre', base({ nombre: undefined, domicilio: 834 })],
+    ['-J11', 'sin nombre: compartir usa la marca como asunto, sin «undefined» (v421), y el menú de JS no abre', base({ nombre: undefined, domicilio: 834 })],
+    ['-J13', 'sin número de cliente, día de pago, número de pagos ni enganche: compartir omite esas líneas y no dice «Liquidado» (v421)', { tipo: 'convenio', nombre: ' Dora Luz Pérez', cuotaSemanal: 304, pagosRealizados: 3, zona: 'Centro', telefono: '8341600611' }],
     ['-J12', 'historial con un hueco: Firebase lo rechaza y el cobro se le deja a JS', base({ nombre: 'Con Hueco', historialPagos: (() => { const a = [{ fecha: '1/9/2026', monto: 304 }, { fecha: '8/9/2026', monto: 304 }, { fecha: '15/9/2026', monto: 304 }]; delete a[1]; return a; })() })],
   ].map(([k, porque, v]) => { for (const x of Object.keys(v)) if (v[x] === undefined) delete v[x]; return [k, porque, v]; });
 }
@@ -1117,7 +1133,9 @@ async function pruebaPendientes(n) {
 // 3 · los botones: el oyente real contra la transcripción
 async function pruebaAcciones(n) {
   const cuenta = {}, jsCuenta = {};
-  let malos = [], vistos = { confirmaNo: 0, fallaEscritura: 0, pushZona: 0, nombreNumero: 0, historialObjeto: 0, cobroNativo: 0, mapaAviso: 0, mapaNada: 0, sinTelefono: 0 };
+  let malos = [], vistos = { confirmaNo: 0, fallaEscritura: 0, pushZona: 0, nombreNumero: 0, historialObjeto: 0, cobroNativo: 0, mapaAviso: 0, mapaNada: 0, sinTelefono: 0,
+    compartirSinDato: 0, avisoNombreNumero: 0, notaConEtiqueta: 0 };
+  const jsDijo = { undefinedCompartido: 0, noSePudoConCambio: 0, notaColgada: 0 };
   const ACC = ['llamar', 'compartir', 'verMapa', 'noContactable', 'reactivar', 'eliminar', 'registrarCobro'];
   for (let i = 0; i < n; i++) {
     const ahora = uno(AHORAS) + uno([0, 0, 7, -7, 35]) * MS_DIA + (azar() < 0.2 ? Math.floor(azar() * MS_DIA) : 0);
@@ -1148,6 +1166,9 @@ async function pruebaAcciones(n) {
     if (accion === 'compartir') {
       const asunto = js.compartido && (typeof js.compartido.title === 'string' ? js.compartido.title : '');
       d = !js.compartido ? 'JS no compartió' : dif({ texto: js.compartido.text, asunto }, kRes.compartir);
+      // v421: lo que dice el JS real (no la transcripción): nunca «undefined».
+      if (['nombre', 'numCliente', 'diaPago', 'numeroPagos', 'pagoInicial', 'cuotaSemanal'].some(x => v[x] === undefined)) vistos.compartirSinDato++;
+      if (js.compartido && /undefined/.test(js.compartido.text)) jsDijo.undefinedCompartido++;
     } else if (kRes) {
       d = dif(js.log, kRes.log) || (js.lanza && kRes.log.length ? 'JS lanzó: ' + js.lanza : null);
     } else {
@@ -1157,16 +1178,35 @@ async function pruebaAcciones(n) {
       if (guion.falla.size) vistos.fallaEscritura++;
       if (kPlan.zonaNueva) vistos.pushZona++;
       if (accion === 'registrarCobro') vistos.cobroNativo++;
+      // v421: lo que dice el JS real. Un nombre que no es texto ya no da «No se pudo…» con el cambio hecho;
+      // la nota de un cobro distinto con nota ya no queda colgada en « · ».
+      if ((accion === 'noContactable' || accion === 'reactivar') && typeof v.nombre === 'number' && guion.si && !guion.falla.size) {
+        vistos.avisoNombreNumero++;
+        if (js.log.some(l => l[0] === 'aviso' && /^No se pudo/.test(l[1]))) jsDijo.noSePudoConCambio++;
+      }
+      if (accion === 'registrarCobro') {
+        const w = js.log.find(l => l[0] === 'update');
+        const h = w && w[2] && (w[2] instanceof Map ? w[2].get('historialPagos') : w[2].historialPagos);
+        const ult = Array.isArray(h) && h.length ? h[h.length - 1] : null;
+        const nota = ult && (ult instanceof Map ? ult.get('nota') : ult.nota);
+        if (typeof nota === 'string' && / · $/.test(nota)) jsDijo.notaColgada++;
+        if (typeof nota === 'string' && /. · (Abono parcial|Pago extra)$/.test(nota)) vistos.notaConEtiqueta++;
+      }
     }
     if (typeof v.nombre === 'number') vistos.nombreNumero++;
     if (v.historialPagos && typeof v.historialPagos === 'object' && !Array.isArray(v.historialPagos)) vistos.historialObjeto++;
     if (d) malos.push(accion + ': ' + d + '   ← ' + JSON.stringify(v).slice(0, 260));
   }
-  return { malos, cuenta, jsCuenta, vistos };
+  return { malos, cuenta, jsCuenta, vistos, jsDijo };
 }
 {
   azar = mulberry32(418003);
   const r = await pruebaAcciones(6000);
+  comprueba(`v421 · lo que dice el JS real en los toques al azar: compartir nunca escribe «undefined» (${r.vistos.compartirSinDato} clientes con un dato que falta: ${r.jsDijo.undefinedCompartido}), ` +
+    `No contactable / reactivar con un nombre guardado como número no dicen «No se pudo…» con el cambio hecho (${r.vistos.avisoNombreNumero}: ${r.jsDijo.noSePudoConCambio}), ` +
+    `y ningún cobro con nota deja la nota en « · » (${r.vistos.notaConEtiqueta} con «Abono parcial»/«Pago extra» tras la nota: ${r.jsDijo.notaColgada})`,
+    r.vistos.compartirSinDato >= 50 && r.jsDijo.undefinedCompartido === 0 && r.vistos.avisoNombreNumero >= 10 && r.jsDijo.noSePudoConCambio === 0 &&
+    r.vistos.notaConEtiqueta >= 20 && r.jsDijo.notaColgada === 0, JSON.stringify([r.vistos, r.jsDijo]));
   comprueba(`botones: 6,000 toques al azar, lo que hace Kotlin es lo que hacía el oyente real (${Object.entries(r.cuenta).map(([a, b]) => a + ' ' + b).join(', ')}; a JS: ${Object.entries(r.jsCuenta).map(([a, b]) => a + ' ' + b).join(', ')})`,
     r.malos.length === 0, r.malos.length + ' difieren · ' + r.malos.slice(0, 2).join(' | '));
   comprueba(`…y la prueba ejerce las trampas (${Object.entries(r.vistos).map(([a, b]) => a + ' ' + b).join(', ')})`,
@@ -1179,6 +1219,16 @@ async function pruebaAcciones(n) {
   NEGATIVA_HISTORIAL = false;
   comprueba('…prueba negativa: si el cobro usara el historial en el orden del HashMap de Android, esto lo vería',
     neg.malos.some(m => m.startsWith('registrarCobro')), 'no vio nada');
+  // v421: cada fallo de JS de antes, plantado en la transcripción, tiene que verse.
+  for (const [bandera, que, accion] of [['NOTA', 'la nota de antes («nota · » sin etiqueta)', 'registrarCobro'], ['COMPARTIR', 'compartir de antes («undefined», «Liquidado» sin saldo)', 'compartir'],
+    ['NOMBRE', 'el aviso de antes (un nombre que no es texto → «No se pudo…»)', 'noContactable|reactivar']]) {
+    if (bandera === 'NOTA') NEGATIVA_NOTA = true; else if (bandera === 'COMPARTIR') NEGATIVA_COMPARTIR = true; else NEGATIVA_NOMBRE = true;
+    azar = mulberry32(418003);
+    const n2 = await pruebaAcciones(3000);
+    NEGATIVA_NOTA = NEGATIVA_COMPARTIR = NEGATIVA_NOMBRE = false;
+    const vistas = n2.malos.filter(m => new RegExp('^(' + accion + '):').test(m)).length;
+    comprueba(`…prueba negativa (v421): con ${que}, ${vistas} toques difieren`, vistas > 0);
+  }
 }
 
 // 4 · el menú del cliente

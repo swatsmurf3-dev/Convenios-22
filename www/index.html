@@ -2786,15 +2786,23 @@ function _gestorActivo(){
 function _fijarGestor(id){
   const g = GESTORES.find(x => x.id === id);
   if(!g || !g.config) return false;
-  const previo = localStorage.getItem('gestorActivo');
-  if(previo && previo !== id){
+  // v421: «Cambiar de gestor» borra gestorActivo ANTES del login siguiente,
+  // así que aquí ya no se veía al que salió: su firma no se guardaba en su
+  // bolsa (el que entraba sin bolsa la heredaba) y la memoria de los
+  // mensajes no se limpiaba, aunque el diálogo lo promete. Sin gestorActivo,
+  // el que salió es ultimoGestor, y si vuelve a entrar él mismo también se
+  // limpia (eso prometió el diálogo). LoginReglas.fijarGestor, igual.
+  const activo = localStorage.getItem('gestorActivo');
+  const previo = activo || localStorage.getItem('ultimoGestor');
+  if(previo && (previo !== id || !activo)){
     // Guardar los ajustes del gestor que sale
     const bolsa = {};
     AJUSTES_POR_GESTOR.forEach(k => { const v = localStorage.getItem(k); if(v!=null) bolsa[k]=v; });
     localStorage.setItem('ajustes:'+previo, JSON.stringify(bolsa));
-    // Limpiar el estado que pertenece a la cartera anterior
+    // Limpiar el estado que pertenece a la cartera anterior (v421: con el
+    // avance de envío, que vive en smsProgreso_<fecha>, no en sms:)
     Object.keys(localStorage).forEach(k => {
-      if(k.startsWith('iaHistorial:')||k.startsWith('iaPrevMsg:')||k.startsWith('iaVar:')||k.startsWith('sms:')||k.startsWith('contacto')) localStorage.removeItem(k);
+      if(k.startsWith('iaHistorial:')||k.startsWith('iaPrevMsg:')||k.startsWith('iaVar:')||k.startsWith('sms:')||k.startsWith('smsProgreso_')||k.startsWith('contacto')) localStorage.removeItem(k);
     });
     // v418: la memoria de los mensajes vive también en el almacén nativo
     // (ia-memoria.js). Se borra ahí lo mismo; si el módulo aún no cargó,
@@ -3128,15 +3136,17 @@ function _adoptarPrefsNativas(lista){
 
 /**
  * La mitad de _fijarGestor que Kotlin no alcanza: lo que solo vive en
- * localStorage y en la copia de ia-memoria.js. Mismos prefijos y misma
- * condición que _fijarGestor (espejo-login.mjs lo comprueba). Va ANTES de
+ * localStorage y en la copia de ia-memoria.js. Mismos prefijos que
+ * _fijarGestor (espejo-login.mjs lo comprueba). Va ANTES de
  * _adoptarPrefsNativas: en _fijarGestor el borrado va antes de restaurar.
+ * v421: `cambio` lo decide Kotlin (LoginReglas.fijarGestor, con la regla
+ * de ultimoGestor de _fijarGestor); sin el dato, la regla de antes.
  */
-function _limpiarCarteraAnterior(previo, id){
-  if(!(previo && previo !== id)) return;
+function _limpiarCarteraAnterior(previo, id, cambio){
+  if(!(typeof cambio === 'boolean' ? cambio : (previo && previo !== id))) return;
   try{
     Object.keys(localStorage).forEach(k => {
-      if(k.startsWith('iaHistorial:')||k.startsWith('iaPrevMsg:')||k.startsWith('iaVar:')||k.startsWith('sms:')||k.startsWith('contacto')) localStorage.removeItem(k);
+      if(k.startsWith('iaHistorial:')||k.startsWith('iaPrevMsg:')||k.startsWith('iaVar:')||k.startsWith('sms:')||k.startsWith('smsProgreso_')||k.startsWith('contacto')) localStorage.removeItem(k);
     });
   }catch(err){ window._traza && window._traza("index/_limpiarCarteraAnterior", err); }
   try{ window._memoriaIABorrarPrefijos && window._memoriaIABorrarPrefijos(['iaHistorial:','iaPrevMsg:','iaVar:'], id); }
@@ -3341,10 +3351,16 @@ function _entrarSinSelector(){
     // viaja por ahi. Escribir en el detiene el sondeo, o sea que el
     // fallo llega nombrado y antes que el generico.
     let _relojPaso = 0;
+    // v421: cada toque a Entrar es un intento. Cuando el vigilante dice «Se
+    // quedo en…», ese intento se da por perdido: si la cartera contesta
+    // tarde, doLogin ya no fija el gestor ni abre la sesión detrás de una
+    // hoja que enseña el error (LoginNativo en Kotlin hace lo mismo).
+    let _intentoLogin = 0;
     const _soltarPaso = () => { clearTimeout(_relojPaso); _relojPaso = 0; };
     const _vigilarPaso = (paso, ms) => {
       _soltarPaso();
       _relojPaso = setTimeout(() => {
+        _intentoLogin++;
         ponerError('Se quedo en: ' + paso + '. Sin respuesta en ' + Math.round(ms/1000) + ' s.');
       }, ms);
     };
@@ -3401,6 +3417,7 @@ function _entrarSinSelector(){
       const pass   =  document.getElementById('login-pass')?.value || '';
       if(!correo || !pass){ ponerError('Escribe tu correo y contrasena.'); return; }
       ponerError('');
+      const mio = ++_intentoLogin;   // v421: lo que llegue tarde de un intento perdido no hace nada
       _vigilarPaso('preguntando a las carteras', 12000);
 
       try{
@@ -3413,9 +3430,11 @@ function _entrarSinSelector(){
         let res = { aceptaron: [], hubloRed: true };
         if(ultimo && GESTORES.some(g => g.id === ultimo)){
           res = await _sondearGestores([ultimo], correo, pass);
+          if(mio !== _intentoLogin) return;
         }
         if(!res.aceptaron.length){
           res = await _sondearGestores(GESTORES.map(g => g.id), correo, pass);
+          if(mio !== _intentoLogin) return;
         }
 
         if(!res.aceptaron.length){
@@ -3434,6 +3453,7 @@ function _entrarSinSelector(){
           // el vigilante escribiria un fallo mientras el gestor lee.
           _soltarPaso();
           id = await desempatar(res.aceptaron);
+          if(mio !== _intentoLogin) return;
         }
         if(!id){ _soltarPaso(); return; }
 
@@ -3469,7 +3489,7 @@ function _entrarSinSelector(){
       if(!g || !g.config){ ponerError('Esa cartera no esta configurada.'); return; }
       const cred = await _credencialesNativas(g.id);
       if(!cred){ ponerError(_LOGIN_NATIVO_SIN_CREDENCIALES); return; }
-      _limpiarCarteraAnterior(d.previo, g.id);
+      _limpiarCarteraAnterior(d.previo, g.id, d.cambio);   // v421: con el cambio que decidió Kotlin
       _adoptarPrefsNativas(d.prefs);
       _credencialesSondeo = cred;
       document.getElementById('sel-gestor')?.classList.add('hidden');
@@ -3715,14 +3735,14 @@ window._loginNativoEntrega = async function(d){
     // No pasa: con gestor fijo Kotlin solo entra a ese. Si pasara, el SDK
     // Web de esta página es de otra cartera y hay que recargar.
     window._traza && window._traza("index/sesionNativa", 'otra cartera: ' + d.gestorId + ' en vez de ' + _gsel.id);
-    _limpiarCarteraAnterior(d.previo, d.gestorId);
+    _limpiarCarteraAnterior(d.previo, d.gestorId, d.cambio);
     _adoptarPrefsNativas(d.prefs);
     window._cerrarTodoLoNativo().then(()=>location.reload()).catch(()=>location.reload());
     return;
   }
   const cred = await _credencialesNativas(d.gestorId);
   if(!cred){ decir(_LOGIN_NATIVO_SIN_CREDENCIALES); return; }
-  _limpiarCarteraAnterior(d.previo, d.gestorId);
+  _limpiarCarteraAnterior(d.previo, d.gestorId, d.cambio);
   _adoptarPrefsNativas(d.prefs);
   signInWithEmailAndPassword(auth, cred.correo, cred.pass).catch(err => {
     window._traza && window._traza("index/sesionNativa(" + (d.motivo||'') + ")", err);
@@ -4869,6 +4889,10 @@ window.cobroRapido=async function(k){
   const c=DB[k]; if(!c) return;
   const p=c.pagosRealizados||0;
   if(p>=c.numeroPagos){ window._aviso('Ya liquidó todos sus pagos.'); return; }
+  // v421: sin cuota semanal no hay monto de un toque. Antes se mandaba
+  // monto:undefined, Firebase lo rechazaba y salía «Error al guardar», que
+  // no dice la causa. Ahora no se intenta y se dice (CobroRapido.SIN_CUOTA).
+  if(c.cuotaSemanal==null){ window._aviso('No se registró: no tiene cuota semanal guardada. Registra el cobro desde su ficha, con el monto.'); return; }
   const btn=document.getElementById('hbtn-'+k);
   if(btn){ btn.disabled=true; btn.textContent='…'; }
   const hist=getHist(c);
@@ -4879,7 +4903,11 @@ window.cobroRapido=async function(k){
   try{
     const escrito={pagosRealizados:p+1,historialPagos:hist};
     await _escribirNativoOWeb('cobroRapido',_espejo,'update',`clientes/${k}`,escrito,()=>update(ref(db,`clientes/${k}`),escrito));
-    syncBadge('ok',`¡${fmt(monto)} cobrado a ${c.nombre.split(' ')[0]}!`);
+    // v421: un nombre que no es texto hacía lanzar a split DESPUÉS de guardar
+    // («Error al guardar» con el cobro hecho), y uno con espacio al principio
+    // daba «cobrado a !». Se recorta; sin nombre, «¡$X cobrado!».
+    const pila=String(c.nombre??'').trim().split(' ')[0];
+    syncBadge('ok', pila ? `¡${fmt(monto)} cobrado a ${pila}!` : `¡${fmt(monto)} cobrado!`);
     renderHoy();
   }catch(e){
     syncBadge('err','Error al guardar');
@@ -5338,7 +5366,9 @@ window.marcarNoContactable=async function(k){
     // Registrar la zona destino como zona real para que exista en los selectores/editor.
     if(!ZONAS.includes(ZONA_NC)){ try{ await push(ZREF, ZONA_NC); }catch(err){ window._traza && window._traza("index/marcarNoContactable", err); } }
     await update(ref(db,`clientes/${k}`), { noContactable:true, zonaOriginal:zonaOrig, zona:ZONA_NC });
-    syncBadge('ok', `${(c.nombre||'').split(' ')[0]} → No contactable`);
+    // v421: String(): un nombre guardado como número hacía lanzar a split DESPUÉS
+    // de guardar y se veía «No se pudo marcar» con el cambio hecho. Y se recorta.
+    syncBadge('ok', `${String(c.nombre||'').trim().split(' ')[0]} → No contactable`);
     window.vibrarExito && window.vibrarExito();
   }catch(e){ syncBadge('err','No se pudo marcar'); window.vibrarError && window.vibrarError(); }
 };
@@ -5350,7 +5380,8 @@ window.reactivarContacto=async function(k){
   const destino = c.zonaOriginal || '';
   try{
     await update(ref(db,`clientes/${k}`), { noContactable:false, zonaOriginal:null, zona:destino });
-    syncBadge('ok', `${(c.nombre||'').split(' ')[0]} reactivado${destino?` en ${destino}`:''}`);
+    // v421: igual que marcarNoContactable (antes «No se pudo reactivar» con el cambio hecho).
+    syncBadge('ok', `${String(c.nombre||'').trim().split(' ')[0]} reactivado${destino?` en ${destino}`:''}`);
     window.vibrarExito && window.vibrarExito();
   }catch(e){ syncBadge('err','No se pudo reactivar'); window.vibrarError && window.vibrarError(); }
 };
@@ -5947,6 +5978,9 @@ window.eliminarZona = async function(nombre){
 // ── DETECCIÓN DE DUPLICADOS ──────────────
 function nombreSimilar(a, b){
   a = a.toLowerCase().trim(); b = b.toLowerCase().trim();
+  // v421: un nombre vacío no se parece a nadie. Antes ''.includes daba
+  // true y un cliente sin nombre salía como «posible duplicado» de TODA alta.
+  if(!a || !b) return false;
   if(a===b) return true;
   // Check if one contains the other (covers "Juan García" vs "Juan Garcia Lopez")
   if(a.includes(b)||b.includes(a)) return true;
@@ -5956,8 +5990,11 @@ function nombreSimilar(a, b){
 function buscarDuplicados(nombre, tel, excluirKey=null){
   const lista = getList().filter(c=>c._k!==excluirKey);
   const dups = lista.filter(c=>{
-    const mismaTel = tel && c.telefono && c.telefono.replace(/\D/g,'')===tel.replace(/\D/g,'') && tel.replace(/\D/g,'').length>=8;
-    const mismoNombre = nombreSimilar(c.nombre||'', nombre||'');
+    // v421: String(): un teléfono o un nombre guardados como NÚMERO hacían
+    // lanzar a .replace / .toLowerCase, y guardarCliente moría antes del
+    // push: el alta no se guardaba nunca, sin aviso. Se compara su texto.
+    const mismaTel = tel && c.telefono && String(c.telefono).replace(/\D/g,'')===tel.replace(/\D/g,'') && tel.replace(/\D/g,'').length>=8;
+    const mismoNombre = nombreSimilar(String(c.nombre||''), nombre||'');
     return mismaTel || mismoNombre;
   });
   return dups;
@@ -6086,13 +6123,24 @@ window.soloDigitos = function(el){
   try { el.setSelectionRange(pos - quitadosAntesDelCursor, pos - quitadosAntesDelCursor); } catch(err){ window._traza && window._traza("index/quitadosAntesDelCursor", err); }
 };
 
+/**
+ * v421: la fecha de HOY en el reloj del teléfono, AAAA-MM-DD, armada a mano
+ * (CLAUDE.md §7: las fechas que se comparan se arman a mano). Es lo que
+ * guarda el alta sin fecha; antes era toISOString(), que es la de UTC: después
+ * de las 18:00 en Victoria (UTC-6) el convenio empezaba MAÑANA.
+ * FormularioCliente.hoyLocal (Kotlin) arma lo mismo.
+ */
+function _fechaLocalISO(d){
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
 window.guardarCliente=async function(forzar=false){
   const g=id=>document.getElementById(id).value.trim();
   const num=g('f-num'),nombre=g('f-nombre'),tel=g('f-tel'),tipo=g('f-tipo');
   const esRuta=tipo==='ruta';
   const deuda=esRuta?0:parseFloat(g('f-deuda')),inicial=esRuta?0:(parseFloat(g('f-inicial'))||0);
   const npagos=esRuta?1:parseInt(g('f-npagos')),cuota=esRuta?0:parseFloat(g('f-cuota'));
-  const dia=g('f-dia'),fecha=g('f-fecha')||new Date().toISOString().split('T')[0],notas=g('f-notas'),zona=g('f-zona'),domicilio=g('f-domicilio');
+  const dia=g('f-dia'),fecha=g('f-fecha')||_fechaLocalISO(new Date()),notas=g('f-notas'),zona=g('f-zona'),domicilio=g('f-domicilio');   // v421: sin fecha, HOY LOCAL (toISOString daba la de UTC)
   const domLat=g('f-domicilio-lat')?parseFloat(g('f-domicilio-lat')):null, domLng=g('f-domicilio-lng')?parseFloat(g('f-domicilio-lng')):null;
   const msg=document.getElementById('form-msg');
   if(!num||!nombre||!tel||(!esRuta&&(!deuda||!npagos||!cuota))){
@@ -6868,16 +6916,22 @@ window.compartirFichaCliente=function(k){
   if(!window.compartirTexto) return;
   const c=DB[k]; if(!c) return;
   const e=estadoCliente(c), p=c.pagosRealizados||0;
-  const partes=[`👤 ${c.nombre}`, `#${c.numCliente}`];
+  // v421: un dato que falta ya no sale como «undefined» (se omite, como el
+  // teléfono y el domicilio), y un saldo que no se puede calcular (sin
+  // enganche, sin pagos o sin cuota) no se comparte como «Liquidado».
+  // FichaAcciones.compartir, igual.
+  const partes=[];
+  if(c.nombre!=null) partes.push(`👤 ${c.nombre}`);
+  if(c.numCliente!=null) partes.push(`#${c.numCliente}`);
   if(c.telefono) partes.push(`📞 ${c.telefono}`);
   if(c.domicilio) partes.push(`📍 ${c.domicilio}`);
-  partes.push(`Día de pago: ${c.diaPago}`);
+  if(c.diaPago!=null) partes.push(`Día de pago: ${c.diaPago}`);
   if(c.tipo!=='ruta'){
-    partes.push(`Cuota: ${fmt(c.cuotaSemanal)} · ${p}/${c.numeroPagos} pagos`);
+    partes.push(`Cuota: ${fmt(c.cuotaSemanal)}` + (c.numeroPagos!=null ? ` · ${p}/${c.numeroPagos} pagos` : ''));
     const acordado=c.pagoInicial+(c.numeroPagos*c.cuotaSemanal);
     const cobrado=c.pagoInicial+(p*c.cuotaSemanal);
     const pend=Math.max(0,acordado-cobrado);
-    partes.push(`Saldo pendiente: ${pend>0?fmt(pend):'Liquidado'}`);
+    if(!isNaN(pend)) partes.push(`Saldo pendiente: ${pend>0?fmt(pend):'Liquidado'}`);
   }
   partes.push(`Estado: ${({liquidado:'Liquidado',activo:'Activo',vencido:'Vencido',ruta:'Ruta'})[e]||e}`);
   window.compartirTexto(partes.join('\n'), c.nombre);
@@ -6924,7 +6978,9 @@ window.registrarPago=async function(k, montoParam, notaParam){
   const btn=document.getElementById('btn-pago'); if(btn) btn.disabled=true;
   const hist=getHist(c);
   const esDiferente=monto!==c.cuotaSemanal;
-  const notaFinal=nota+(esDiferente&&nota?' · ':(esDiferente?`${monto<c.cuotaSemanal?'Abono parcial':'Pago extra'}`:''));
+  // v421: con nota Y un monto distinto quedaba «nota · » sin la etiqueta;
+  // ahora «nota · Abono parcial» / «nota · Pago extra» (Escrituras.registrarPago, igual).
+  const notaFinal=nota+(esDiferente?(nota?' · ':'')+(monto<c.cuotaSemanal?'Abono parcial':'Pago extra'):'');
   hist.push({fecha:new Date().toLocaleDateString('es-MX'),monto,nota:notaFinal});
   const _espejo=_espejoEscFoto(c,{k,montoParam,notaParam,montoCampo:montoInput?.value,notaCampo:document.getElementById('pago-nota')?.value});   // v417: lo de antes, para el espejo de escrituras
   syncBadge('sync','Registrando…');
@@ -7486,13 +7542,22 @@ window.closeEditModal=function(e){
   document.getElementById('edit-overlay').classList.add('hidden');
   _ek=null;
 };
+/**
+ * v421: un monto como lo dejó el formulario de editar, sin separadores de
+ * miles, «$» ni espacios. Al abrir se pone lo que el cliente trae guardado,
+ * y hay deudas guardadas como TEXTO («5,000»): parseFloat se detenía en la
+ * coma y guardaba 5. FormularioCliente.montoDelCampo (Kotlin) hace lo mismo.
+ */
+function _montoDelCampo(s){
+  return parseFloat(String(s).replace(/[\s,$]/g,''));
+}
 window.guardarEdicion=async function(){
   if(!_ek) return;
   const g=id=>document.getElementById(id).value.trim();
   const nombre=g('e-nombre'),tel=g('e-tel'),tipo=g('e-tipo');
   const esRuta=tipo==='ruta';
-  const deuda=esRuta?0:parseFloat(g('e-deuda')),inicial=esRuta?0:(parseFloat(g('e-inicial'))||0);
-  const npagos=esRuta?1:parseInt(g('e-npagos')),cuota=esRuta?0:parseFloat(g('e-cuota'));
+  const deuda=esRuta?0:_montoDelCampo(g('e-deuda')),inicial=esRuta?0:(_montoDelCampo(g('e-inicial'))||0);
+  const npagos=esRuta?1:parseInt(g('e-npagos')),cuota=esRuta?0:_montoDelCampo(g('e-cuota'));
   const dia=g('e-dia'),fecha=g('e-fecha'),notas=g('e-notas'),zona=g('e-zona'),domicilio=g('e-domicilio');
   const domLat=g('e-domicilio-lat')?parseFloat(g('e-domicilio-lat')):null, domLng=g('e-domicilio-lng')?parseFloat(g('e-domicilio-lng')):null;
   const msg=document.getElementById('edit-msg');
@@ -10953,7 +11018,9 @@ const _AJ_PLANTILLAS = [
 function _zonasSinRegistrar(){
   const usadas = new Set();
   for(const c of getList()){
-    const z = (c.zona||'').trim();
+    // v421: String(): una zona guardada como número hacía lanzar a .trim() y el
+    // panel de Zonas no abría (AjustesContrato.zonasSinRegistrar usa su texto).
+    const z = String(c.zona||'').trim();
     if(z) usadas.add(z);
   }
   for(const z of ZONAS) usadas.delete(z);

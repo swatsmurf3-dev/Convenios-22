@@ -36,10 +36,22 @@ const MINI_LADO    = 96;
 const MINI_CALIDAD = 0.55;
 
 // Estado en memoria de cada formulario. 'f' = alta, 'e' = edición.
+// v421: `sinLeer` = las fotos del cliente que fotosCargar todavía no pudo
+// leer (Firebase no contestó, o el gestor guardó antes). Lo que no se sabe
+// no se escribe: antes fotosGuardarPara mandaba {persona:null,
+// domicilio:null} y BORRABA las fotos del cliente. Kotlin
+// (FormularioCliente.planFotos) hace lo mismo desde la v419.
 const _st = {
-  f: { persona: null, domicilio: null, cargadoDe: null },
-  e: { persona: null, domicilio: null, cargadoDe: null },
+  f: { persona: null, domicilio: null, cargadoDe: null, sinLeer: {} },
+  e: { persona: null, domicilio: null, cargadoDe: null, sinLeer: {} },
 };
+
+/** v421: el gestor tomó o quitó esa foto: ya se sabe qué va. */
+function _fijarFoto(p, tipo, valor) {
+  if (!_st[p]) return;
+  _st[p][tipo] = valor;
+  if (_st[p].sinLeer) delete _st[p].sinLeer[tipo];
+}
 
 // ───────────────────────────────────────────────────────────────────────────
 // Compresión
@@ -232,7 +244,7 @@ async function _fotoNativaFlow(p, tipo) {
       _msg(p, `La imagen quedó en ${kb} KB, demasiado pesada. Intenta con menos detalle.`, 'var(--red)');
       return;
     }
-    _st[p][tipo] = reducido;
+    _fijarFoto(p, tipo, reducido);   // v421
     _pintar(p);
     _msg(p, `${ETIQUETA[tipo]}: ${kb} KB. Se guarda al guardar el cliente.`, 'var(--green)');
   } catch (e) {
@@ -263,6 +275,15 @@ async function _fotoNativaFlow(p, tipo) {
 window.fotosSetDesdeNativo = async function(p, tipo, dataUrl){
   window.__nuevoClienteFotoGuardarRes = null;
   window.__nuevoClienteFotoGuardarErr = null;
+  // v421: sin foto = el gestor la quitó en la hoja (o nunca la tomó). La
+  // hoja nativa lo avisa en cada intento de guardar: si un intento anterior
+  // falló, _st conservaba la foto que el gestor ya había quitado y se
+  // guardaba con el cliente.
+  if (!dataUrl) {
+    _fijarFoto(p, tipo, null);
+    window.__nuevoClienteFotoGuardarRes = 'ok';
+    return;
+  }
   try {
     const reducido = await _reducir(dataUrl, MAX_LADO[tipo], CALIDAD);
     const kb = _pesoKB(reducido);
@@ -270,7 +291,7 @@ window.fotosSetDesdeNativo = async function(p, tipo, dataUrl){
       window.__nuevoClienteFotoGuardarErr = `La imagen de ${ETIQUETA[tipo]} quedó en ${kb} KB, demasiado pesada.`;
       return;
     }
-    if (_st[p]) _st[p][tipo] = reducido;
+    _fijarFoto(p, tipo, reducido);   // v421
     window.__nuevoClienteFotoGuardarRes = 'ok';
   } catch(e) {
     window.__nuevoClienteFotoGuardarErr = String((e && e.message) || e || 'error');
@@ -289,7 +310,7 @@ window.fotoCapturar = async function (input, p, tipo) {
       _msg(p, `La imagen quedó en ${kb} KB, demasiado pesada. Intenta con menos detalle.`, 'var(--red)');
       return;
     }
-    _st[p][tipo] = dataUrl;
+    _fijarFoto(p, tipo, dataUrl);   // v421
     _pintar(p);
     _msg(p, `${ETIQUETA[tipo]}: ${kb} KB. Se guarda al guardar el cliente.`, 'var(--green)');
   } catch (e) {
@@ -298,7 +319,7 @@ window.fotoCapturar = async function (input, p, tipo) {
 };
 
 window.fotoQuitar = function (p, tipo) {
-  _st[p][tipo] = null;
+  _fijarFoto(p, tipo, null);   // v421
   _pintar(p);
   _msg(p, `${ETIQUETA[tipo]}: se quitará al guardar.`, 'var(--muted)');
 };
@@ -309,21 +330,27 @@ window.fotoQuitar = function (p, tipo) {
 
 /** Vacía el formulario. Se llama desde limpiarForm(). */
 window.fotosLimpiar = function (p) {
-  _st[p] = { persona: null, domicilio: null, cargadoDe: null };
+  _st[p] = { persona: null, domicilio: null, cargadoDe: null, sinLeer: {} };
   _pintar(p);
   _msg(p, '');
 };
 
 /** Carga las fotos existentes de un cliente en el editor. */
 window.fotosCargar = async function (p, clienteId) {
-  _st[p] = { persona: null, domicilio: null, cargadoDe: clienteId };
+  // v421: hasta que contesta, las dos fotos son «sin leer»: guardar no las toca.
+  _st[p] = { persona: null, domicilio: null, cargadoDe: clienteId, sinLeer: clienteId ? { persona: true, domicilio: true } : {} };
   _pintar(p);
   if (!clienteId || typeof window._fotoGet !== 'function') return;
   try {
     const d = await window._fotoGet(clienteId);
-    if (!d || _st[p].cargadoDe !== clienteId) return;   // se cerró o cambió de cliente
-    _st[p].persona   = d.persona   || null;
-    _st[p].domicilio = d.domicilio || null;
+    const st = _st[p];
+    if (st.cargadoDe !== clienteId) return;   // se cerró o cambió de cliente
+    // v421: sin nodo = no tiene fotos (ya se sabe). Lo que el gestor tomó o
+    // quitó mientras tanto gana: solo se llena lo que seguía sin leer.
+    for (const tipo of ['persona', 'domicilio']) {
+      if (st.sinLeer && st.sinLeer[tipo]) { st[tipo] = (d && d[tipo]) || null; delete st.sinLeer[tipo]; }
+    }
+    if (!d) return;
     _pintar(p);
     // Relleno perezoso: cliente fotografiado antes de que hubiera miniaturas.
     if (d.persona && !_minis[clienteId]) _subirMini(clienteId, d.persona);
@@ -340,15 +367,21 @@ window.fotosCargar = async function (p, clienteId) {
  */
 window.fotosGuardarPara = async function (clienteId, p) {
   const st = _st[p];
-  const flags = { fotoPersona: !!st.persona, fotoDomicilio: !!st.domicilio };
+  // v421: lo que fotosCargar no pudo leer no se escribe, ni su bandera, ni
+  // (si es la persona) la miniatura. Antes se borraba.
+  const sabe = tipo => !(st.sinLeer && st.sinLeer[tipo]);
+  const flags = {};
+  if (sabe('persona')) flags.fotoPersona = !!st.persona;
+  if (sabe('domicilio')) flags.fotoDomicilio = !!st.domicilio;
   if (!clienteId || typeof window._fotoSet !== 'function') return flags;
+  const datos = {};
+  if (sabe('persona')) datos.persona = st.persona || null;
+  if (sabe('domicilio')) datos.domicilio = st.domicilio || null;
+  if (!Object.keys(datos).length) return flags;
+  datos.actualizado = new Date().toISOString();
   try {
-    await window._fotoSet(clienteId, {
-      persona:   st.persona   || null,
-      domicilio: st.domicilio || null,
-      actualizado: new Date().toISOString(),
-    });
-    await _subirMini(clienteId, st.persona);
+    await window._fotoSet(clienteId, datos);
+    if (sabe('persona')) await _subirMini(clienteId, st.persona);
   } catch (e) {
     _msg(p, 'El cliente se guardó, pero las fotos no subieron. Reintenta desde Editar.', 'var(--red)');
   }

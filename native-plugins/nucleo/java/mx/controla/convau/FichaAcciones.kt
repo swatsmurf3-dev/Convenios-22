@@ -27,12 +27,17 @@ import java.util.TimeZone
  *
  * WhatsApp, editar y compromiso siguen yendo a JS: son otras piezas.
  *
- * JS AL PIE DE LA LETRA, CON SUS FALLOS. Dos que se copian a propósito
- * y quedan anotados en el informe de la v418:
- *  · marcarNoContactable y reactivarContacto arman el aviso con
- *    `(c.nombre||'').split(' ')`. Con un nombre guardado como número eso
- *    LANZA después de escribir: el cambio queda hecho y el gestor ve
- *    «No se pudo marcar». Aquí el aviso de éxito es ese mismo error.
+ * JS AL PIE DE LA LETRA. Los fallos de JS que se copiaban a propósito
+ * (informe de la v418) se corrigieron en la v421, igual en index.html y aquí:
+ *  · marcarNoContactable y reactivarContacto armaban el aviso con
+ *    `(c.nombre||'').split(' ')`: con un nombre guardado como número eso
+ *    LANZABA después de escribir y el gestor veía «No se pudo marcar» con
+ *    el cambio hecho. Ahora `String(c.nombre||'').trim().split(' ')[0]`.
+ *  · compartirFichaCliente escribía «undefined» cuando faltaba un dato
+ *    (nombre, número, día de pago, número de pagos) y «Saldo pendiente:
+ *    Liquidado» cuando el saldo no se podía calcular. Ahora esas líneas se
+ *    omiten.
+ * Y uno que sigue, porque no es un fallo que el gestor vea:
  *  · _abrirMenuCliente hace `c.nombre.replace(…)` para el onclick: sin
  *    nombre de texto el menú de JS no abre. Aquí se deja a JS (que falla
  *    igual). Y como mete la clave y el nombre dentro de un atributo
@@ -108,19 +113,21 @@ object FichaAcciones {
         val e = FichaContrato.estado(c, ahoraMs.toDouble())
         val p = FichaContrato.o(c["pagosRealizados"], 0L)
         val partes = ArrayList<String>()
-        partes.add("👤 " + FichaContrato.texto(c["nombre"]))
-        partes.add("#" + FichaContrato.texto(c["numCliente"]))
+        // v421: lo que falta (null = undefined de JS) se omite; antes salía «undefined».
+        if (c["nombre"] != null) partes.add("👤 " + FichaContrato.texto(c["nombre"]))
+        if (c["numCliente"] != null) partes.add("#" + FichaContrato.texto(c["numCliente"]))
         if (FichaContrato.verdadero(c["telefono"])) partes.add("📞 " + FichaContrato.texto(c["telefono"]))
         if (FichaContrato.verdadero(c["domicilio"])) partes.add("📍 " + FichaContrato.texto(c["domicilio"]))
-        partes.add("Día de pago: " + FichaContrato.texto(c["diaPago"]))
+        if (c["diaPago"] != null) partes.add("Día de pago: " + FichaContrato.texto(c["diaPago"]))
         if (c["tipo"] != "ruta") {
-            partes.add("Cuota: " + FichaContrato.fmt(c["cuotaSemanal"]) + " · " + FichaContrato.texto(p) + "/" +
-                FichaContrato.texto(c["numeroPagos"]) + " pagos")
+            partes.add("Cuota: " + FichaContrato.fmt(c["cuotaSemanal"]) +
+                (if (c["numeroPagos"] != null) " · " + FichaContrato.texto(p) + "/" + FichaContrato.texto(c["numeroPagos"]) + " pagos" else ""))
             // `c.pagoInicial + (…)` SIN `|| 0`, como en openModal: sin enganche es NaN.
             val acordado = FichaContrato.sumar(c["pagoInicial"], FichaContrato.numero(c["numeroPagos"]) * FichaContrato.numero(c["cuotaSemanal"]))
             val cobrado = FichaContrato.sumar(c["pagoInicial"], FichaContrato.numero(p) * FichaContrato.numero(c["cuotaSemanal"]))
             val pend = Math.max(0.0, FichaContrato.numero(acordado) - FichaContrato.numero(cobrado))
-            partes.add("Saldo pendiente: " + (if (pend > 0.0) FichaContrato.fmt(pend) else "Liquidado"))
+            // v421: NaN (no se puede calcular) ya no se comparte como «Liquidado».
+            if (!pend.isNaN()) partes.add("Saldo pendiente: " + (if (pend > 0.0) FichaContrato.fmt(pend) else "Liquidado"))
         }
         partes.add("Estado: " + FichaContrato.estadoTexto(e))
         val n = c["nombre"]
@@ -195,12 +202,11 @@ object FichaAcciones {
 
     // ── No contactable y reactivar ─────────────────────────────────
 
-    /** `(c.nombre||'').split(' ')[0]`. null = JS lanza (el nombre no es texto). */
-    private fun primerNombre(c: Map<String, Any?>): String? {
+    /** v421: `String(c.nombre||'').trim().split(' ')[0]` (antes, sin String(), un nombre que no era texto hacía lanzar). */
+    private fun primerNombre(c: Map<String, Any?>): String {
         val n = c["nombre"]
         if (!FichaContrato.verdadero(n)) return ""
-        val s = n as? String ?: return null
-        return s.substringBefore(' ')
+        return Escrituras.recortarJs(FichaContrato.texto(n)).substringBefore(' ')
     }
 
     /** `ZONAS.includes(nombre)`, con ZONAS = Object.values(snap.val()) si es objeto. */
@@ -233,7 +239,7 @@ object FichaAcciones {
             ruta = ruta,
             valor = linkedMapOf("noContactable" to true, "zonaOriginal" to zonaOrig, "zona" to ZONA_NC),
             enCurso = null,
-            exito = if (n == null) fallo else Aviso("$n → No contactable", true),
+            exito = Aviso("$n → No contactable", true),
             fallo = fallo,
             despues = emptyList(),
             marca = null,
@@ -247,8 +253,7 @@ object FichaAcciones {
         val destino = FichaContrato.o(c["zonaOriginal"], "")
         val n = primerNombre(c)
         val fallo = Aviso("No se pudo reactivar", false)
-        val exito = if (n == null) fallo else Aviso(
-            n + " reactivado" + (if (FichaContrato.verdadero(destino)) " en " + FichaContrato.texto(destino) else ""), true)
+        val exito = Aviso(n + " reactivado" + (if (FichaContrato.verdadero(destino)) " en " + FichaContrato.texto(destino) else ""), true)
         return Plan.Escritura(
             confirmar = null,
             zonaNueva = null,
