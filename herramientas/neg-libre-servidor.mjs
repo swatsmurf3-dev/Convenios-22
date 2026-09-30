@@ -35,12 +35,17 @@
  *       bloque de corrección).
  *   C · CRUDO: el gestor ve el mismo texto, los mismos avisos y el mismo
  *       diagnóstico del guardrail (salvo decir «servidor»); la memoria
- *       queda igual (en el número libre, más la vuelta de palancas que
- *       devuelve el servidor, como en la ficha); el teléfono no llamó a
- *       gemini-proxy; el cuerpo es solo `crudo` + `final`.
- *   D · negativos: una letra cambiada en la plantilla v1, o el camino
- *       'libre' de armarCobranza en vez del del teléfono, TIENEN que dar
- *       prompts distintos.
+ *       queda igual, palancas incluidas (v421: el teléfono las gira una vez,
+ *       las del prompt que se usó; hasta la v420 giraba además las de su
+ *       respaldo, y en un recado las guardaba con la llave del teléfono); el
+ *       teléfono no llamó a gemini-proxy; el cuerpo es solo `crudo` + `final`;
+ *       y en «Saber qué pasó» el número libre no manda los días de atraso,
+ *       como la ficha (v421).
+ *   D · negativos: una letra cambiada en la plantilla v1 TIENE que dar
+ *       prompts distintos, y el número libre de la v420 (días en «Saber qué
+ *       pasó») TIENE que mandarlos. (El camino 'libre' de armarCobranza se
+ *       compara solo para contarlo: desde la v421 coincide con el del
+ *       teléfono en lo que se sortea aquí.)
  *
  *     node herramientas/neg-libre-servidor.mjs .
  *     node herramientas/neg-libre-servidor.mjs . --sin-historia   (sin git: A omitida, B contra APAGADO)
@@ -411,6 +416,16 @@ const wwwMal = copiaWww('mal', false);
   writeFileSync(f, s.replace(a, 'Redacta UN solo mensaje de WhatsApp en español'));
 }
 const EM = await import(pathToFileURL(join(wwwMal, 'ia-entrada.js')).href);
+// v421: el número libre de la v420, que mandaba los días en «Saber qué pasó».
+const wwwDias = copiaWww('dias-v420', false);
+{
+  const f = join(wwwDias, 'ia-entrada.js');
+  const s = readFileSync(f, 'utf8');
+  const a = "const diasEfectivos = (h.escena!=='seguimiento' && !_arbD.sit.sinDias && diasManual>0) ? diasManual : 0;";
+  if (s.split(a).length !== 2) throw new Error('no se encontró el cálculo de los días del número libre en ia-entrada.js');
+  writeFileSync(f, s.replace(a, "const diasEfectivos = (h.escena!=='seguimiento' && diasManual>0) ? diasManual : 0;"));
+}
+const EDias = await import(pathToFileURL(join(wwwDias, 'ia-entrada.js')).href);
 rmSync(tmp, { recursive: true, force: true });
 
 const hechos = [], fallos = [];
@@ -431,6 +446,7 @@ const sinVia = s => String(s || '').replace(/ · (servidor|teléfono)( · revisi
 
 const REF = SIN_HISTORIA ? 'APAGADO' : 'ANTES';
 const porGen = { negociacion: { n: 0, mal: {} }, libre: { n: 0, mal: {} } };
+let diasDialogo = 0;
 const anota = (gen, que, detalle) => { const m = porGen[gen].mal; if (!m[que]) m[que] = { n: 0, detalle }; m[que].n++; };
 let segundas = 0;
 for (let j = 0; j < casos.length; j++) {
@@ -462,25 +478,26 @@ for (let j = 0; j < casos.length; j++) {
   if (!(cr.respuestas[0] && cr.respuestas[0].status === 200 && cr.respuestas[0].receta === receta)) anota(gen, `C · el servidor contestó 200 y revisó con la receta '${receta}'`, `caso ${j}: ${JSON.stringify(cr.respuestas[0])}`);
   let cuerpo = {}; try { cuerpo = JSON.parse(cr.peticiones[0] || '{}'); } catch { /* vacío */ }
   if (Object.keys(cuerpo).join(',') !== 'crudo,final' || cuerpo.crudo.tipo !== gen || cuerpo.final !== true) anota(gen, 'C · el cuerpo es solo `crudo` y `final`', `caso ${j}: ${Object.keys(cuerpo).join(',')}`);
-  // La memoria: igual, salvo que el número libre guarda además la vuelta
-  // de palancas que devolvió el servidor, con la llave del teléfono (lo
-  // que ya hacía su camino del panel v2).
+  // La memoria: igual, palancas incluidas. Hasta la v420 el número libre
+  // guardaba además, con la llave del teléfono, la vuelta de palancas que
+  // devolvía el servidor (dos vueltas por mensaje; en un recado, en otra
+  // llave): aquí había una excepción para eso. La v421 la quitó.
   const lsRef = { ...ref.ls }, lsCr = { ...cr.ls };
-  if (gen === 'libre') {
-    const t10 = k.hoja.telefono.replace(/\D/g, '').slice(-10);
-    const kk = 'iaPalancas:tel:' + t10;
-    const pal = cr.respuestas[0] && cr.respuestas[0].palancas;
-    const esperado = (pal && pal.length) ? JSON.stringify(E.palancasConVueltaIA(lsRef[kk] || null, pal)) : (lsRef[kk] || undefined);
-    if (lsCr[kk] !== esperado) anota(gen, 'C · palancas: las de antes más la vuelta del servidor', `caso ${j}: ${lsRef[kk]} → ${lsCr[kk]} (esperado ${esperado})`);
-    delete lsRef[kk]; delete lsCr[kk];
+  if (canon(lsRef) !== canon(lsCr)) anota(gen, 'C · la misma memoria, palancas incluidas (lo que escribió la primera vuelta)', `caso ${j}: ` + donde(lsRef, lsCr));
+  // v421 · «Saber qué pasó» no lleva días de atraso en el número libre, como
+  // en la ficha (sinDias, v406): ni lo que manda el teléfono ni lo que arma
+  // el servidor.
+  if (gen === 'libre' && k.hoja.escena === 'dialogo' && k.hoja.relacion !== 'referencia' && Number(String(k.hoja.dias).replace(/\D/g, '')) > 0) {
+    diasDialogo++;
+    const conDias = [ref, cr].filter(r => r.gemini[0] && /dias_de_atraso/.test(JSON.stringify(r.gemini[0].contents)));
+    if (conDias.length) anota(gen, 'C · en «Saber qué pasó» no van los días de atraso (como la ficha)', `caso ${j}: ${JSON.stringify(k.hoja.dias)} días y el prompt lleva dias_de_atraso`);
   }
-  if (canon(lsRef) !== canon(lsCr)) anota(gen, 'C · la misma memoria (lo que escribió la primera vuelta)', `caso ${j}: ` + donde(lsRef, lsCr));
   if (cr.sobrantes !== ref.sobrantes) anota(gen, 'C · las mismas respuestas de Gemini consumidas', `caso ${j}: ${ref.sobrantes} vs ${cr.sobrantes}`);
 }
 
 // D · negativos: la plantilla con una letra cambiada, y el camino 'libre'
 // de armarCobranza (el del panel v2), dan otros prompts.
-let negPlantilla = 0, negLibre = 0, nNeg = 0, nLib = 0;
+let negPlantilla = 0, negLibre = 0, nNeg = 0, nLib = 0, negDias = 0;
 for (let j = 0; j < casos.length; j++) {
   const k = casos[j];
   let cuerpo = null; try { cuerpo = JSON.parse(M.CRUDO[j].peticiones[0] || 'null'); } catch { cuerpo = null; }
@@ -499,6 +516,9 @@ for (let j = 0; j < casos.length; j++) {
     Math.random = sembrado(k.semilla);
     const v2 = AP.armarCobranza(d.entrada);
     if (v2.systemPrompt !== d.prompts.systemPrompt || v2.userPrompt !== d.prompts.userPrompt) negLibre++;
+    Math.random = sembrado(k.semilla);
+    if (/dias_de_atraso/.test(EDias.desdeCrudoIA(JSON.parse(JSON.stringify(cuerpo.crudo))).prompts.userPrompt) &&
+        !/dias_de_atraso/.test(d.prompts.userPrompt)) negDias++;
   }
 }
 
@@ -510,8 +530,9 @@ for (const gen of ['negociacion', 'libre']) {
     'C · el gestor recibe el mismo texto', 'C · los mismos avisos', 'C · el mismo diagnóstico del guardrail (salvo quién armó y revisó)',
     'C · la línea dice «servidor · revisión en servidor»', 'C · el teléfono no llamó a gemini-proxy',
     `C · el servidor contestó 200 y revisó con la receta '${gen === 'negociacion' ? 'negociacion' : 'libre'}'`, 'C · el cuerpo es solo `crudo` y `final`',
-    ...(gen === 'libre' ? ['C · palancas: las de antes más la vuelta del servidor'] : []),
-    'C · la misma memoria (lo que escribió la primera vuelta)', 'C · las mismas respuestas de Gemini consumidas'];
+    'C · la misma memoria, palancas incluidas (lo que escribió la primera vuelta)',
+    ...(gen === 'libre' ? ['C · en «Saber qué pasó» no van los días de atraso (como la ficha)'] : []),
+    'C · las mismas respuestas de Gemini consumidas'];
   for (const que of todas) {
     const m = g.mal[que];
     const sec = que.startsWith('A') ? 'A' : que.startsWith('B') ? 'B' : 'C';
@@ -519,8 +540,11 @@ for (const gen of ['negociacion', 'libre']) {
   }
 }
 comprueba('D', `negativo · una letra cambiada en la plantilla v1 cambia el prompt (${negPlantilla}/${nNeg})`, nNeg > 0 && negPlantilla === nNeg);
-comprueba('D', `negativo · el camino 'libre' de armarCobranza (panel v2) NO es el del teléfono en algún caso (${negLibre}/${nLib})`, negLibre > 0,
-  'ninguno: si ya coinciden siempre, el servidor podría usar armarCobranza');
+comprueba('C', `número libre: ${diasDialogo} casos de «Saber qué pasó» con días de atraso capturados, para mirar los días`, diasDialogo > 0, 'el azar no los cubre');
+comprueba('D', `negativo · con el número libre de la v420, «Saber qué pasó» manda los días de atraso (${negDias} casos)`, negDias > 0);
+// Solo para saberlo (no es comprobación): hasta la v420 el camino 'libre'
+// de armarCobranza difería del teléfono justo en esos días.
+const infoArmar = `  · el camino 'libre' de armarCobranza (panel v2) difiere del teléfono en ${negLibre}/${nLib} casos (en la v420, 13/150: los días de «Saber qué pasó»)`;
 
 console.log('');
 const TIT = {
@@ -537,6 +561,7 @@ for (const sec of ['A', 'B', 'C', 'D']) {
   for (const x of propios) console.log(x.linea);
   console.log('');
 }
+console.log(infoArmar);
 console.log(`  casos: ${porGen.negociacion.n} de negociación v1 y ${porGen.libre.n} de número libre · ${segundas} con segunda vuelta · ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 console.log('');
 const tot = Object.values(cuenta).reduce((a, [n]) => a + n, 0);

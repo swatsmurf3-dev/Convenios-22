@@ -83,6 +83,9 @@ export async function segundaVueltaIA({ proxyUrl, systemPrompt, contents, genCfg
       signal: ctrl.signal, body: JSON.stringify(cuerpo),
     });
     clearTimeout(reloj);
+    // v421: res.ok antes de parsear (CLAUDE.md §9). Con un HTTP de error no
+    // hay segunda vuelta: el guardrail se queda con la primera, marcada.
+    if (!res.ok) return null;
     const json = await res.json();
     if (json.error) return null;
     const t = (json.candidates?.[0]?.content?.parts || [])

@@ -33,10 +33,13 @@
  *     handler con el crudo que manda Kotlin y las mismas respuestas.
  *
  *   A · lo que escribió el teléfono (localStorage después − antes) = la
- *       memoriaEscrita del servidor, clave por clave. Las palancas son la
- *       excepción declarada: el teléfono además gira las de su prompt
- *       local (que no se mandó); el servidor gira solo las que usó, y se
- *       comprueba que son ésas.
+ *       memoriaEscrita del servidor, clave por clave, palancas incluidas.
+ *       Hasta la v420 las palancas eran la excepción declarada: el teléfono
+ *       giraba además las de su prompt local (que no se mandó) —173 de 600
+ *       casos— y en el recado del número libre las leía de 'recado' y las
+ *       guardaba con la llave del teléfono. La v421 las gira una vez, las que
+ *       se usaron, en la llave de la que se leen; y se comprueba además que
+ *       las del servidor son las del prompt que usó.
  *   B · las cifras que la ficha escribe en el cliente = clienteEscrito.
  *   E · la negociación directa y la respuesta legal (que el teléfono manda
  *       armadas): con el crudo de Kotlin, la primera llamada a Gemini es la
@@ -44,8 +47,10 @@
  *   D · el `diagnostico` que devuelve el servidor (con el `build` que manda
  *       Kotlin) = lo que la hoja de JS pinta: el bloque de la ficha o la
  *       línea de las demás, letra por letra.
- *   C · negativos: una escritura quitada en ia-salida.js, o la firma de la
- *       respuesta legal armada distinto en ia-entrada.js, TIENE que verse.
+ *   C · negativos: una escritura quitada en ia-salida.js, la firma de la
+ *       respuesta legal armada distinto en ia-entrada.js, o las palancas como
+ *       en la v420 (dos vueltas, o la llave del teléfono en el recado del
+ *       número libre, en cualquiera de los dos lados), TIENE que verse.
  *
  *     node herramientas/memoria-escrita.mjs .
  *     node herramientas/memoria-escrita.mjs . --casos 200     (por generador; 120 si no se dice)
@@ -475,7 +480,7 @@ function correr(raiz, casos) {
   return o;
 }
 
-/** Compara un caso. Devuelve {ok, motivo, palancasLocales}. */
+/** Compara un caso. Devuelve {ok, motivo, palancas}. */
 async function comparar(x, E) {
   const s = x.servidor;
   if (!s) {
@@ -499,17 +504,16 @@ async function comparar(x, E) {
   if (s.memoriaError) return { ok: false, motivo: 'memoriaError: ' + s.memoriaError };
   const srv = s.memoriaEscrita || {};
   const tel = x.telefono;
-  let palancasLocales = 0;
+  let palancas = 0;
   for (const c of new Set([...Object.keys(srv), ...Object.keys(tel)])) {
-    if (c.startsWith('iaPalancas:')) {
+    if (c.startsWith('iaPalancas:') && Object.prototype.hasOwnProperty.call(srv, c)) {
       // El servidor gira solo las palancas que usó, desde lo que había antes.
       const esperado = (s.geminiOk && Array.isArray(s.palancas) && s.palancas.length)
         ? JSON.stringify(E.palancasConVueltaIA(x.antes[c] == null ? null : x.antes[c], s.palancas)) : undefined;
-      const tieneSrv = Object.prototype.hasOwnProperty.call(srv, c);
-      if (tieneSrv && srv[c] !== esperado) return { ok: false, motivo: `${c}: el servidor escribió ${srv[c]} y con las palancas que usó tocaba ${esperado}` };
-      if (tel[c] !== srv[c]) palancasLocales++;
-      continue;
+      if (srv[c] !== esperado) return { ok: false, motivo: `${c}: el servidor escribió ${srv[c]} y con las palancas que usó tocaba ${esperado}` };
+      palancas++;
     }
+    // v421: las palancas también, sin excepción (una vuelta, la misma llave).
     const a = Object.prototype.hasOwnProperty.call(tel, c) ? tel[c] : undefined;
     const b = Object.prototype.hasOwnProperty.call(srv, c) ? srv[c] : undefined;
     if (a !== b) return { ok: false, motivo: `${c}: el teléfono escribió ${a === undefined ? '(nada)' : JSON.stringify(a).slice(0, 300)} y el servidor ${b === undefined ? '(nada)' : JSON.stringify(b).slice(0, 300)}` };
@@ -524,7 +528,7 @@ async function comparar(x, E) {
     const p = x.pagos.length ? x.pagos[x.pagos.length - 1] : null;
     if (canon(p) !== canon(s.clienteEscrito || null)) return { ok: false, motivo: `cifras del cliente: el teléfono ${canon(p)} · el servidor ${canon(s.clienteEscrito)}` };
   }
-  return { ok: true, palancasLocales };
+  return { ok: true, palancas };
 }
 
 /** El diagnóstico como texto ('' si no vino). */
@@ -552,7 +556,7 @@ async function principal() {
     const g = porGen[x.gen] || (porGen[x.gen] = { n: 0, ok: 0, primero: null });
     g.n++;
     const c = await comparar(x, E);
-    if (c.ok) { g.ok++; if (c.palancasLocales) palancas++; if (c.sinGenerar) sinGenerar++; if (c.rota) rotas++; }
+    if (c.ok) { g.ok++; if (c.palancas) palancas++; if (c.sinGenerar) sinGenerar++; if (c.rota) rotas++; }
     else if (!g.primero) g.primero = 'caso ' + x.i + ': ' + c.motivo;
     if (Object.keys(x.telefono).length) conEscrituras++;
     if (x.servidor && x.servidor.geminiOk === false) fallasGemini++;
@@ -562,7 +566,8 @@ async function principal() {
     if (p.n && p.ok === p.n) bien(`${g}: ${p.ok}/${p.n} iguales`);
     else mal(`${g}: ${p.ok}/${p.n} iguales · ${p.primero || 'sin casos'}`);
   }
-  bien(`${conEscrituras} casos con escrituras, ${fallasGemini} con Gemini caído (solo purga y ficha del número), ${sinGenerar} sin nada que responder (ninguno generó), ${rotas} con la memoria rota (el teléfono revienta antes de pedir); en ${palancas} el teléfono giró además las palancas de su prompt local`);
+  bien(`${conEscrituras} casos con escrituras, ${fallasGemini} con Gemini caído (solo purga y ficha del número), ${sinGenerar} sin nada que responder (ninguno generó), ${rotas} con la memoria rota (el teléfono revienta antes de pedir); en ${palancas} las palancas giraron una vez, las mismas en los dos lados`);
+  if (!palancas) mal('ningún caso giró palancas: el azar no las cubre');
   const sinCrudo = res.filter(x => !SIN_CRUDO.includes(x.gen) && !x.crudos && !x.error).length;
   if (sinCrudo) mal(`${sinCrudo} generaciones de ficha, negociación o número libre no mandaron crudo`);
 
@@ -598,7 +603,7 @@ async function principal() {
     }
   }
 
-  console.log('C · negativos: un cambio plantado en ia-salida.js o ia-entrada.js TIENE que verse');
+  console.log('C · negativos: un cambio plantado en www/ (ia-salida.js, ia-entrada.js, ia-mensajes.js, ia-directos.js) TIENE que verse');
   const NEG = [
     ['ia-salida.js', 'sin la variedad de la negociación', "    if (texto) { guardarPrevIA(m, p.clave, 'negociacion', texto); registrarVariedadIA(m, 'neg', texto); }\n",
       "    if (texto) { guardarPrevIA(m, p.clave, 'negociacion', texto); }\n"],
@@ -607,6 +612,14 @@ async function principal() {
     ['ia-entrada.js', 'la firma de la respuesta legal del crudo con otro separador',
       "  const firmaTelLinea = [telControlaMx, telGestorFirma].filter(Boolean).join(' - ');\n  return {\n    entrada: { tipo: 'legal'",
       "  const firmaTelLinea = [telControlaMx, telGestorFirma].filter(Boolean).join(' / ');\n  return {\n    entrada: { tipo: 'legal'"],
+    // v421: las palancas como en la v420, en cualquiera de los dos lados.
+    ['ia-mensajes.js', 'la ficha del teléfono gira también las palancas de su prompt local (v420)',
+      "  const _clavePalancas = _esRecado ? _claveVarRecado : window._wk;\n",
+      "  const _clavePalancas = _esRecado ? _claveVarRecado : window._wk;\n  guardarPalancasGastadasIA(_clavePalancas, _palancasLocales);\n"],
+    ['ia-directos.js', 'el número libre del teléfono guarda las palancas del recado con la llave del teléfono (v420)',
+      '            window.guardarPalancasGastadasIA(_claveVarD, js.palancas);', '            window.guardarPalancasGastadasIA(_claveHistDir, js.palancas);'],
+    ['ia-salida.js', 'el servidor guarda las palancas del recado libre con la llave del teléfono (v420)',
+      '    if (palancasOk) guardarPalancasIA(m, k._claveVarD, p.palancas);\n', '    if (palancasOk) guardarPalancasIA(m, k._claveHistDir, p.palancas);\n'],
   ];
   const chicos = generarCasos(Math.min(N, 60), 419419);
   for (const [archivo, nombre, buscar, poner] of NEG) {

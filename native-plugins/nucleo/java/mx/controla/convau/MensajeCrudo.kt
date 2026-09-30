@@ -55,7 +55,8 @@ object MensajeCrudo {
             "cobranza" -> linkedMapOf(
                 "etapa" to e.etapa, "objetivo" to e.objetivo, "tono" to e.tono, "solucion" to e.solucion,
                 "extension" to e.extension, "monto" to e.incluirMonto, "relacion" to e.relacion, "cifra" to e.cifra,
-                "contexto" to e.contexto, "oferta" to e.oferta,
+                // v421: los del cliente abierto (campoTexto en generarMensajeIA).
+                "contexto" to c("ia-contexto"), "oferta" to c("ia-oferta"),
                 "telContacto" to c("ia-telefono"), "lineas" to c("ia-lineas-custom"),
                 "montoManual" to c("ia-monto-manual"), "atraso" to c("ia-atraso-manual"),
                 "pagoSugerido" to c("ia-pago-sugerido"),
@@ -121,10 +122,11 @@ object MensajeCrudo {
                 k.add("iaPrevMsg:dir:$tel10:directo")
                 k.add("iaHistorial:tel:$tel10")
                 k.add("iaPalancas:" + (if (recado) "recado" else "tel:$tel10"))
-                // Para escribir: la ficha del número y las palancas con la
-                // llave del teléfono (en un recado se leen de 'recado').
+                // Para escribir: la ficha del número. (v421: las palancas se
+                // guardan en la misma llave de la que se leen, la de arriba;
+                // hasta la v420 un recado las guardaba con la del teléfono y
+                // aquí viajaba también esa.)
                 if (tel10.length == 10) k.add("iaContacto:tel:$tel10")
-                k.add("iaPalancas:tel:$tel10")
             }
             "negociacionDirecta" -> {
                 val tel10 = ultimos10(trim(txt(h["telefono"] ?: "")))
@@ -200,15 +202,23 @@ object MensajeCrudo {
         /** La conversación donde se guarda el turno del gestor, o null. */
         val claveTurno: String?,
         /** El número libre deja el formulario limpio para el siguiente. */
-        val limpiarLibre: Boolean
+        val limpiarLibre: Boolean,
+        /**
+         * v421: la negociación del número libre vacía lo que contestó la
+         * persona (enviarNegociacionDirecto), para pegar su siguiente
+         * respuesta. Hasta la v420 JS vaciaba solo el <input> y la
+         * respuesta vieja reaparecía; aquí no se vaciaba.
+         */
+        val limpiarRespuestaNeg: Boolean = false
     )
 
     /**
      * _MSG_SALIDA[combo].enviar (o _msgEnviarRespuesta) hasta el borde de
-     * abrirWhatsAppTexto. En JS el turno se guardaba y el formulario libre
-     * se limpiaba AUNQUE abrirWhatsAppTexto se detuviera (sin teléfono o
-     * fuera de horario): aquí se dice qué hacía JS y MensajeNativo lo hace
-     * solo si WhatsApp de verdad se abrió (ver el informe de la v419).
+     * abrirWhatsAppTexto. El turno se guarda, el formulario libre se limpia
+     * y la respuesta de la negociación libre se vacía SOLO si WhatsApp de
+     * verdad se abrió: MensajeNativo lo hace desde la v419 y JS desde la
+     * v421 (hasta entonces JS lo hacía aunque abrirWhatsAppTexto se
+     * detuviera, sin teléfono o fuera de horario).
      *
      * `tel` es el que se le pasaba a abrirWhatsAppTexto, que todavía puede
      * parar (horario, menos de 10 dígitos): ver puertaWhatsApp.
@@ -246,7 +256,7 @@ object MensajeCrudo {
                 if (texto.isEmpty()) return Envio(null, "No hay mensaje para enviar.", null, false)
                 val tel = digitos(c("dir-telefono"))
                 if (tel.length < 10) return Envio(null, "Escribe un teléfono válido (10 dígitos).", null, false)
-                Envio(tel, "", "tel:" + tel.substring(tel.length - 10), false)
+                Envio(tel, "", "tel:" + tel.substring(tel.length - 10), false, limpiarRespuestaNeg = true)
             }
             else -> Envio(null, "", null, false)
         }
@@ -264,6 +274,16 @@ object MensajeCrudo {
         e.dirSolucion = "auto"
         e.dirNegExtension = "normal"
         e.dirNegMonto = false
+    }
+
+    /**
+     * v421 · enviarNegociacionDirecto, tras mandar: lo que contestó la
+     * persona queda vacío (campoEscribir('dir-neg-input','')). El resto del
+     * formulario se queda: la negociación es un ida y vuelta con la misma
+     * persona.
+     */
+    fun limpiarRespuestaNegociacion(e: MensajeHoja.Estado) {
+        MensajeHoja.escribirCampo(e, "dir-neg-input", "")
     }
 
     /**
@@ -445,6 +465,21 @@ object MensajeCrudo {
         val t = formatearOferta(nombre, digito(o["inicial"]), digito(o["semanal"]), digito(o["promocion"]), digito(o["plazo"]), digito(o["total"]))
         if (trim(t).isEmpty()) return LecturaOferta(null, "No se leyó ningún dato del plan, intenta con otra foto.")
         return LecturaOferta(t, null)
+    }
+
+    /**
+     * v421 · leerOferta con el código HTTP de gemini-proxy delante (res.ok,
+     * CLAUDE.md §9), igual que escanearOfertaPaxMensaje desde la v421: un
+     * HTTP de error que no trae {error:{message}} dice el código; con ese
+     * mensaje, lo dice. `respuesta` es el cuerpo ya parseado (null si no
+     * era un objeto JSON). Vivía dentro de MensajeNativo, sin espejo.
+     */
+    fun leerOfertaHttp(ok: Boolean, codigo: Int, respuesta: Any?): LecturaOferta {
+        if (!ok) {
+            val m = ((respuesta as? Map<*, *>)?.get("error") as? Map<*, *>)?.get("message")
+            if (!(m is String && trim(m).isNotEmpty())) return LecturaOferta(null, "El servidor contestó HTTP $codigo.")
+        }
+        return leerOferta(respuesta)
     }
 
     private val SIN_JSON = Any()

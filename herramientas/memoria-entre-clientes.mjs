@@ -112,9 +112,26 @@ const fuga = [...v.a, ...v.c].filter(x => /\d{4,}/.test(x) || /\$\s?\d/.test(x))
 if (fuga.length) mal(fuga.length + ' entrada(s) llevan dentro un número de cuenta o un monto sin normalizar');
 else bien('ni cuentas ni montos sin normalizar en la lista');
 
-const nombres = [...v.a, ...v.c].filter(x => /(señor|señorita)\s+(?!NOMBRE)[A-ZÁÉÍÓÚÑ]/.test(x));
+const TRATO_CON_NOMBRE = /(señor|señora|señorita)\s+(?!NOMBRE)[A-ZÁÉÍÓÚÑ]/i;
+const nombres = [...v.a, ...v.c].filter(x => TRATO_CON_NOMBRE.test(x));
 if (nombres.length) mal(nombres.length + ' entrada(s) llevan el nombre real de otro cliente');
 else bien('los nombres de otros clientes salen normalizados');
+
+// v421 · «SEÑORA» TAMBIÉN. Hasta la v420 el trato solo se normalizaba con
+// «señor» y «señorita» (la regex exigía espacio tras «señor»), así que el
+// nombre de las clientas tratadas de «señora» se guardaba tal cual y salía
+// en [FÓRMULAS QUEMADAS] de los mensajes a OTROS clientes. Es la memoria
+// del teléfono y la que el servidor escribe para la hoja de Kotlin.
+{
+  const tool = 'prueba-senora';
+  V.variedadRegistrarIA(tool, 'Buenas tardes señora Rosa María (01-01-07604-44859523), le escribe Angel Ubaldo de Controla Mx por su cuenta de Banco Azteca. ¿Me confirma si hoy paso por su abono de $500? Quedo a sus órdenes.');
+  V.variedadRegistrarIA(tool, 'Buenos días Señora Kenia, soy Angel Ubaldo de Controla Mx; su crédito es de Banco Azteca. Le escribo por el atraso de su cuenta. ¿A qué hora la encuentro hoy?');
+  const vs = V.variedadLeerIA(tool);
+  const conNombre = [...vs.a, ...vs.c].filter(x => TRATO_CON_NOMBRE.test(x));
+  if (conNombre.length) mal('«señora» + nombre real en la memoria: ' + JSON.stringify(conNombre[0]).slice(0, 120));
+  else if (!vs.a.some(x => /señora NOMBRE/i.test(x))) mal('la apertura con «señora» no quedó normalizada como «señora NOMBRE»: ' + JSON.stringify(vs.a).slice(0, 160));
+  else bien('«señora» también sale como «señora NOMBRE» (v421)');
+}
 
 console.log('\n── no prohíbe lo que otra regla manda ──');
 // Desde la v357 el saludo, la identificación y la cortesía son

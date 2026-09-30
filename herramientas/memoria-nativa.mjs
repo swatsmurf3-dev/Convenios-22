@@ -220,8 +220,10 @@ const montar = (lsIni, plugin) => {
   IM.agregarTurnoHistorialIA('tel:8341600611', 'gestor', 'lo que se mandó');
   window.guardarPalancasGastadasIA('-N1', ['avance']);
   await espera();
+  // v421: «señora» + nombre se normaliza como «señor» y «señorita» (hasta la
+  // v420 el nombre de la clienta llegaba tal cual a la memoria).
   comprueba('E', 'variedad, previo, historial y palancas llegan al nativo',
-    /Buenas tardes señora Araceli \(cuenta\)/.test(sp.get('iaVar:ficha') || '') && sp.get('iaPrevMsg:-N1:visita') === 'el mensaje de hoy'
+    /Buenas tardes señora NOMBRE, le escribo/.test(sp.get('iaVar:ficha') || '') && sp.get('iaPrevMsg:-N1:visita') === 'el mensaje de hoy'
       && JSON.parse(sp.get('iaHistorial:tel:8341600611')).length === 2 && sp.get('iaPalancas:-N1') === '[["avance"]]', JSON.stringify([...sp]));
   comprueba('E', 'y se leen de vuelta como antes', IM.obtenerBloqueNoRepetirIA('-N1', 'visita').includes('"el mensaje de hoy"')
     && /FÓRMULAS QUEMADAS/.test(IM.bloqueVariedadIA('ficha')) && window.leerPalancasGastadasIA('-N1').join() === 'avance');

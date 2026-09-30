@@ -71,7 +71,8 @@ async function _promptEscaneo(cual, respaldo){
       body: JSON.stringify({tipo:'escaneo', cual, cliente:{}})
     }, 30000);
     clearTimeout(reloj);
-    const js=await res.json();
+    // v421: res.ok antes de parsear (CLAUDE.md §9); un error cae a la copia local.
+    const js = res.ok ? await res.json() : null;
     if(js && typeof js.prompt==='string' && js.prompt.length>200){
       console.log('[ConvAU escaneo] prompt '+cual+': servidor');
       return js.prompt;
@@ -94,7 +95,7 @@ import {
   borrarContactoIA, ultimoMensajeClienteIA, calcularSaldoConvenioIA,
   fetchConTope,
   pedirFinalIA, finalDelServidorIA, revisionDelServidorIA, etiquetaRevisionIA,
-  MENSAJE_CRUDO_SERVIDOR, leerMemoriaParaEntradaIA, zonaDelTelefonoIA,
+  MENSAJE_CRUDO_SERVIDOR, leerMemoriaParaEntradaIA, zonaDelTelefonoIA, jsonDeRespuestaIA,
 } from './ia-mensajes.js';
 // Lo que el número libre arma antes de pedir el mensaje vive en
 // ia-entrada.js (v418): el servidor lo arma igual desde la hoja.
@@ -157,7 +158,7 @@ window.escanearPaxDir = async function(inputEl){
            })},
           60000
         );
-        const json=await res.json();
+        const json=await jsonDeRespuestaIA(res, 'gemini-proxy');   // v421: res.ok primero (CLAUDE.md §9)
         // Cualquier error del modelo (no solo 429/503) pasa al siguiente modelo antes de rendirse.
         if(json.error){ lastErr=json.error; continue; }
         data=json; break;
@@ -332,7 +333,18 @@ window.escanearOfertaPaxMensaje = async function(dataUrl){
          })},
         60000
       );
-      const json=await res.json();
+      // ── res.ok ANTES DE PARSEAR (v421 · CLAUDE.md §9) ─────────────
+      // Se hacía res.json() sin mirar el código: un 502 con su página de
+      // error llegaba al gestor como «SyntaxError: Unexpected token <».
+      // Con un HTTP de error sin {error:{message}} se dice el código; con
+      // él, ese motivo. Un 200 que no es JSON sigue abajo y dice que la
+      // respuesta no vino en JSON. Lo mismo hace la hoja de Kotlin
+      // (MensajeCrudo.leerOfertaHttp; espejo-mensaje.mjs los compara).
+      let json=null;
+      try{ json=await res.json(); }catch(e){ json=null; }
+      const _msgErr = (json && json.error && typeof json.error.message==='string' && json.error.message.trim()) ? json.error.message : '';
+      if(!res.ok && !_msgErr){ lastErr={message:'El servidor contestó HTTP '+res.status+'.'}; continue; }
+      json = json || {};
       if(json.error){ lastErr=json.error; continue; }
       data=json; break;
     }catch(e){ lastErr={message:String(e)}; continue; }
@@ -350,6 +362,12 @@ window.escanearOfertaPaxMensaje = async function(dataUrl){
   if(!ex) throw new Error('La respuesta no vino en JSON válido, intenta con otra foto.');
 
   const dig=v=>{ const n=parseFloat(String(v==null?'':v).replace(/[^\d.]/g,'')); return (isFinite(n)&&n>=0)?Math.round(n):null; };
+  // v421: un nombre de plan que no es texto (un número, un objeto) hacía
+  // reventar `.trim()` con un TypeError críptico. Se dice qué pasó, con el
+  // mismo texto que la hoja de Kotlin (MensajeCrudo.leerOferta), y no se
+  // adivina un nombre.
+  if(ex.nombrePlan && typeof ex.nombrePlan!=='string')
+    throw new Error('La respuesta trae el nombre del plan en un formato raro, intenta con otra foto.');
   const p = {
     nombrePlan: (ex.nombrePlan||'').trim() || null,
     inicial: dig(ex.inicial),
@@ -411,7 +429,7 @@ window.escanearSistemaDir = async function(inputEl){
            })},
           60000
         );
-        const json=await res.json();
+        const json=await jsonDeRespuestaIA(res, 'gemini-proxy');   // v421: res.ok primero (CLAUDE.md §9)
         // Cualquier error del modelo (no solo 429/503) pasa al siguiente modelo antes de rendirse.
         if(json.error){ lastErr=json.error; continue; }
         data=json; break;
@@ -588,7 +606,7 @@ window.importarChatDir = async function(inputEl){
            })},
           45000
         );
-        const json=await res.json();
+        const json=await jsonDeRespuestaIA(res, 'gemini-proxy');   // v421: res.ok primero (CLAUDE.md §9)
         if(json.error){ lastErr=json.error; continue; }
         data=json; break;
       }catch(e){ lastErr={message:String(e)}; continue; }
@@ -979,8 +997,10 @@ window.generarMensajeDirecto = async function(){
   const { lineasCustom, firmaTelLinea, nombreGestor, montoManual, diasManual, diasEfectivos, _esRecadoVar,
           _esRecadoD, _dirTel10, _claveHistDir, _claveVarD, _cuentaD, _ofertaD, bloqueVariedadD,
           bloqueNoRepetirDir, bloqueMisMensajesDir, _palancasGastadasDir } = _L.calc;
-  if(window.guardarPalancasGastadasIA)
-    window.guardarPalancasGastadasIA(_claveVarD, _L.palancas);
+  // v421: las palancas giran UNA vez, las del prompt que escribió el
+  // mensaje (ver generarMensajeIA): ya no se guardan aquí, al armar el
+  // respaldo, sino al saber cuál se usó.
+  const _palancasLocales = _L.palancas || [];
 
   btn.disabled=true; const txtOriginal=btn.textContent; btn.textContent='⏳ Generando…';
   try{
@@ -1061,7 +1081,7 @@ window.generarMensajeDirecto = async function(){
           })
         }, 30000);
         clearTimeout(reloj);
-        const js=await resS.json();
+        const js=await jsonDeRespuestaIA(resS, 'armar-prompt');   // v421: res.ok primero
         if(js && js.gemini && !js.gemini.error){
           data=js.gemini; viaServidor=true;
           if(typeof js.systemPrompt==='string' && js.systemPrompt) _srvSys=js.systemPrompt;
@@ -1069,13 +1089,12 @@ window.generarMensajeDirecto = async function(){
           // Las que de verdad usó el prompt que escribió el mensaje. Sin
           // esto se guardaban las del respaldo, que no llegó a usarse.
           // Mismo arreglo que ya tenía la ficha.
-          // OJO (v418, sin corregir): en un recado esto guarda con la llave
-          // del teléfono (_claveHistDir) y no en la bolsa 'recado'
-          // (_claveVarD), que es de donde se leyeron. La ficha usa la misma
-          // llave para leer y guardar. Hasta la v417 solo pasaba con el panel
-          // v2; con MENSAJE_CRUDO_SERVIDOR pasa también desde la hoja.
+          // v421: con la MISMA llave de la que se leyeron (_claveVarD: en un
+          // recado, la bolsa 'recado'). Hasta la v420 se guardaban con la
+          // del teléfono (_claveHistDir), y en un recado la rotación no
+          // volvía nunca a la bolsa de la que se leía.
           if(Array.isArray(js.palancas) && window.guardarPalancasGastadasIA)
-            window.guardarPalancasGastadasIA(_claveHistDir, js.palancas);
+            window.guardarPalancasGastadasIA(_claveVarD, js.palancas);
           _srvFinal = await finalDelServidorIA(js);
         }
         else if(js && js.gemini && js.gemini.error) lastErr=js.gemini.error;
@@ -1104,7 +1123,7 @@ window.generarMensajeDirecto = async function(){
             {method:'POST', headers:{'Content-Type':'application/json'}, body:_cuerpoIA},
             30000
           );
-          return await res.json();
+          return await jsonDeRespuestaIA(res, 'gemini-proxy');   // v421: res.ok primero
         }, {avisar:(ms,i)=>{ window._iaAvisar && window._iaAvisar('Cuota del modelo llena · reintento '+i+' en '+(ms/1000)+' s'); }});
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }
         data=json; break;
@@ -1112,6 +1131,10 @@ window.generarMensajeDirecto = async function(){
     }
     if(!data) throw new Error((lastErr&&lastErr.message)||'Todos los modelos fallaron.');
     if(data.error) throw new Error(data.error.message||'Error de la API.');
+    // v421: Gemini contestó al prompt del respaldo: ESAS son las palancas
+    // que se usaron (con el servidor ya se guardaron las suyas, arriba).
+    if(!viaServidor && window.guardarPalancasGastadasIA)
+      window.guardarPalancasGastadasIA(_claveVarD, _palancasLocales);
 
     // El orden importa, y estaba al reves: el throw por texto vacio iba
     // ANTES de mirar finishReason, asi que el aviso de corte por tokens
@@ -1234,7 +1257,11 @@ window.enviarMensajeDirecto = function(){
   const telRaw=campoTexto('dir-telefono').trim();
   const tel=telRaw.replace(/\D/g,'');
   if(tel.length<10){ window._iaAvisar('Escribe un teléfono válido (10 dígitos).'); return; }
-  window.abrirWhatsAppTexto(tel, texto);
+  // v421: el turno y la limpieza, SOLO si WhatsApp se abrió. Fuera de
+  // horario abrirWhatsAppTexto avisa y se detiene; hasta la v420 el turno
+  // se guardaba y el formulario se vaciaba igual, y al tocar Enviar otra
+  // vez ya no había a quién mandarlo. Así lo hace ya la hoja de Kotlin.
+  if(!window.abrirWhatsAppTexto(tel, texto)) return;
   // El turno se registra ANTES de limpiar: limpiarFormDirecto borra el teléfono, que es la llave.
   agregarTurnoHistorialIA('tel:'+tel.slice(-10), 'gestor', texto);
   window.limpiarFormDirecto();
@@ -1278,7 +1305,10 @@ function renderDirNegMontoCheck(){
     <input type="checkbox" ${_dirNegIncluirMonto?'checked':''} onchange="window.setDirNegIncluirMonto(this.checked)" style="width:16px;height:16px;accent-color:var(--blue)">
     Incluir el monto que capturaste arriba (si está vacío, no se envía cifra alguna)</label>`;
 }
-window.setDirNegIncluirMonto = function(v){ _dirNegIncluirMonto=!!v; };
+// v421: se repinta la casilla, como setIncluirMontoNegIA: la hoja de JS
+// arma «Incluir el monto capturado» leyéndola, y sin repintar enseñaba un
+// valor mientras el generador usaba otro.
+window.setDirNegIncluirMonto = function(v){ _dirNegIncluirMonto=!!v; renderDirNegMontoCheck(); };
 
 // Datos mínimos del contacto. Sin numero_cliente, gestor ni teléfonos: este mensaje continúa una
 // conversación donde eso ya se dio, y pasárselo al modelo lo invita a repetirlo (tic de bot).
@@ -1362,7 +1392,7 @@ window.generarNegociacionDirecto = async function(){
         })
       }, 30000);
       clearTimeout(reloj);
-      const js=await resS.json();
+      const js=await jsonDeRespuestaIA(resS, 'armar-prompt');   // v421: res.ok primero
       if(js && js.gemini && !js.gemini.error){
         data=js.gemini; viaServidor=true; modeloUsado='servidor';
         _srvFinal = await finalDelServidorIA(js);
@@ -1389,7 +1419,7 @@ window.generarNegociacionDirecto = async function(){
             {method:'POST', headers:{'Content-Type':'application/json'}, body:_cuerpoIA},
             30000
           );
-          return await res.json();
+          return await jsonDeRespuestaIA(res, 'gemini-proxy');   // v421: res.ok primero
         }, {avisar:(ms,i)=>{ window._iaAvisar && window._iaAvisar('Cuota del modelo llena · reintento '+i+' en '+(ms/1000)+' s'); }});
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }
         data=json; modeloUsado=modelo; break;
@@ -1449,12 +1479,16 @@ window.enviarNegociacionDirecto = function(){
   if(!texto){ window._iaAvisar('No hay mensaje para enviar.'); return; }
   const tel=(document.getElementById('dir-telefono').value||'').replace(/\D/g,'');
   if(tel.length<10){ window._iaAvisar('Escribe un teléfono válido (10 dígitos).'); return; }
-  window.abrirWhatsAppTexto(tel, texto);
+  // v421: el turno y el vaciado, SOLO si WhatsApp se abrió (ver enviarMensajeDirecto).
+  if(!window.abrirWhatsAppTexto(tel, texto)) return;
   agregarTurnoHistorialIA('tel:'+tel.slice(-10), 'gestor', texto);
   window.renderHistorialDirInfo();
   // A diferencia del generador de arriba, NO se limpia el formulario: la negociación es un
   // ida-y-vuelta y lo normal es volver a usarlo con la siguiente respuesta de la misma persona.
-  const inp=document.getElementById('dir-neg-input'); if(inp) inp.value='';
+  // Solo se vacía lo que contestó la persona. v421: también en el almacén de ia-campos.js;
+  // antes se vaciaba solo el <input>, y como la hoja nativa lee el almacén cuando el
+  // <input> está vacío, la respuesta vieja reaparecía (y se volvía a mandar a Gemini).
+  campoEscribir('dir-neg-input','');
   if(msgEl){ msgEl.style.color='var(--green)'; msgEl.textContent='✅ Abierto en WhatsApp. Pega su siguiente respuesta cuando conteste.'; setTimeout(()=>{ if(msgEl) msgEl.textContent=''; },3500); }
 };
 

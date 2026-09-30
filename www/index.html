@@ -181,11 +181,18 @@ window._trazaLeer = function(){
 // así que funciona desde cualquier pantalla nativa, no solo desde
 // Ajustes. Sin puente (navegador, PWA) cae a window.open, que ahí sí
 // sirve.
+//
+// v421 · DEVUELVE SI SE ABRIÓ: true si pasó el teléfono y el horario y se
+// pidió abrir WhatsApp; false si se detuvo (y avisó). Los envíos de los
+// mensajes guardan el turno en la memoria de la conversación SOLO con
+// true: hasta la v420 lo guardaban aunque esto se detuviera. Es lo que ya
+// hace la hoja de Kotlin (MensajeNativo.alEnviar). Quien no lo mira sigue
+// igual que antes.
 window.abrirWhatsAppTexto = function(telefono, texto){
   const tel = String(telefono||'').replace(/\D/g,'').slice(-10);
   if(tel.length < 10){
     window._iaAvisar('Ese contacto no tiene un teléfono de 10 dígitos: no se puede abrir WhatsApp.');
-    return;
+    return false;
   }
   // ── HORARIO DE CONTACTO, EN LA PUERTA Y NO EN UNA HABITACION ─────
   // 8:00-21:00 es el limite de CONDUSEF y la queja por contacto fuera de
@@ -207,7 +214,7 @@ window.abrirWhatsAppTexto = function(telefono, texto){
   if(!_hor.ok && window._waHorarioVisto !== texto){
     window._waHorarioVisto = texto;
     window._iaAvisar('Son las ' + _hor.hora + ':00. El horario permitido para contactar es de 8:00 a 21:00. Toca Enviar otra vez si aun asi quieres mandarlo.');
-    return;
+    return false;
   }
   const AJ = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AjustesSheetPlugin;
   if(AJ && AJ.abrirWhatsapp){
@@ -240,12 +247,13 @@ window.abrirWhatsAppTexto = function(telefono, texto){
     // un cierre fallido tampoco bloquee el envío.
     if(MS2 && MS2.cerrarMensaje) MS2.cerrarMensaje().catch(()=>{}).then(_abrirWA);
     else _abrirWA();
-    return;
+    return true;
   }
   // SILENCIOS-OK: éste ES el respaldo. Solo se llega aquí sin puente
   // nativo —navegador o PWA—, donde no hay ninguna Activity encima y
   // window.open sí abre algo que se ve.
   window.open('https://wa.me/52'+tel+'?text='+encodeURIComponent(texto||''),'_blank');
+  return true;
 };
 
 // ═══════════════════════════════════════════════════════════════════
@@ -8375,10 +8383,17 @@ function _msgEsNativa(){
 // DOM: los campos sin input (`dir-cuenta`, `dir-oferta`) se armaban
 // siempre con cadena vacía, así que la hoja nativa los pintaba en blanco
 // en cada repintado por mucho que el gestor los hubiera tecleado.
+//
+// v421 · CAMPOTEXTO PRIMERO, NO EL DOM. Leía el <input> ANTES de llamar a
+// campoTexto, y es campoTexto el que, al notar que cambió el cliente,
+// vacía los <input> `ia-` del anterior. Al abrir la hoja del siguiente
+// cliente, el primer campo leído enseñaba (y al generar, mandaba) lo
+// tecleado para el anterior: 30 de 2 500 casos en espejo-mensaje.mjs, un
+// monto de 800 de otra persona. campoTexto aplica la misma regla (gana lo
+// que se ve, el almacén de respaldo) después de cambiar de cajón.
 function _msgVal(id){
-  const e=document.getElementById(id); const v = e ? (e.value||'') : '';
-  if(v.trim()!=='') return v;
-  return (typeof window.campoTexto==='function') ? (window.campoTexto(id)||'') : v;
+  if(typeof window.campoTexto==='function') return window.campoTexto(id)||'';
+  const e=document.getElementById(id); return e ? (e.value||'') : '';
 }
 // ── ESCRIBIR UN CAMPO NO PUEDE SER UN SILENCIO ──────────────────────
 // Esto era `getElementById(id).value = …` y nada más. Si el input no
@@ -8830,7 +8845,10 @@ function _msgAplicar(v){
       if(v.oferta != null && window.setOfertaIA) window.setOfertaIA(v.oferta);
       if(v.oferta   != null) _msgSet('ia-oferta', v.oferta);
       if(v.extension) window.setExtensionIA(v.extension);
-      window.setIncluirMontoIA(!!v.monto);
+      // v421: AUSENTE NO ES VACÍO, también el interruptor. La foto de la
+      // oferta llega como {oferta} a secas, y esto hacía setIncluirMontoIA(
+      // !!undefined): leer bien la oferta APAGABA «Incluir cifras».
+      if(v.monto != null) window.setIncluirMontoIA(!!v.monto);
       if(v.montoManual != null) _msgSet('ia-monto-manual', num(v.montoManual));
       // AUSENTE NO ES VACÍO, igual que los de arriba: un evento parcial
       // que escribiera '' aquí borraría la cifra en el mismo toque en
@@ -8845,7 +8863,7 @@ function _msgAplicar(v){
     case 'cliente:negociar':
       if(v.entrada   != null) _msgSet('ia-neg-input', v.entrada);
       if(v.extensionNeg) window.setExtensionNegIA(v.extensionNeg);
-      window.setIncluirMontoNegIA(!!v.montoNeg);
+      if(v.montoNeg != null) window.setIncluirMontoNegIA(!!v.montoNeg);   // v421: ausente no es vacío
       if(v.montoManual != null) _msgSet('ia-monto-manual', num(v.montoManual));
       break;
 
@@ -8882,7 +8900,7 @@ function _msgAplicar(v){
     case 'libre:negociar':
       if(v.entradaDirNeg != null) _msgSet('dir-neg-input', v.entradaDirNeg);
       if(v.extensionDirNeg) window.setDirNegExtension(v.extensionDirNeg);
-      window.setDirNegIncluirMonto(!!v.montoDirNeg);
+      if(v.montoDirNeg != null) window.setDirNegIncluirMonto(!!v.montoDirNeg);   // v421: ausente no es vacío
       if(v.montoDir  != null) _msgSet('dir-monto', num(v.montoDir));
       break;
   }
@@ -8997,7 +9015,10 @@ function _msgEnviarRespuesta(texto){
   } else {
     tel=_msgVal('dir-telefono');
   }
-  tel=tel.replace(/\D/g,'').slice(-10);
+  // v421: String() antes de replace. Un teléfono guardado como NÚMERO hacía
+  // reventar esto (tel.replace is not a function) y Enviar no hacía nada ni
+  // avisaba. La hoja de Kotlin ya mandaba a ese número.
+  tel=String(tel).replace(/\D/g,'').slice(-10);
   if(tel.length<10){ _msgAviso='No hay un teléfono de 10 dígitos para enviar.'; window._msgActualizar(); return; }
   // ── HORARIO DE CONTACTO ────────────────────────────────────────────
   // 8:00-21:00 es el límite de CONDUSEF, y la queja por contacto fuera

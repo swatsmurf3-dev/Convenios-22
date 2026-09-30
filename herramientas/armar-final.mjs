@@ -995,7 +995,8 @@ const RENGLONES = {
     "const montoPropuesto = (h.cifra==='sugerido' && sugeridoManual>0 && propuestaPermitidaIA(h.etapa)) ? sugeridoManual : 0;",
     "const _cuentaD = String(h.cuenta||'').trim();",
     "const _ofertaD = String(h.oferta||'').trim();",
-    "const diasEfectivos = (h.escena!=='seguimiento' && diasManual>0) ? diasManual : 0;",
+    // v421: el número libre calla los días en «Saber qué pasó» (sinDias), como la ficha.
+    "const diasEfectivos = (h.escena!=='seguimiento' && !_arbD.sit.sinDias && diasManual>0) ? diasManual : 0;",
     'const montoManualNeg=numeroDeCampoIA(h.montoManual);',
   ],
   'www/ia-mensajes.js': [

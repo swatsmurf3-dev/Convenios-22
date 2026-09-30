@@ -43,26 +43,35 @@
  *     hoja de JS corre aquí sin los <input> de la ficha vieja para esos
  *     campos (el almacén manda, como en Kotlin), y la sección D comprueba
  *     que con ellos da exactamente lo mismo.
- *   · «Incluir cifras» de la negociación y «Incluir el monto capturado» del
- *     número libre: en la v418 la hoja los pintaba desde una casilla del DOM
- *     que no se repintaba al cambiarlos, así que tras un repintado enseñaba
- *     un valor y el mensaje salía con otro. Kotlin enseña el que se usa; el
- *     espejo repinta la casilla para comparar lo demás.
- *   · En «Responder» desde la ficha, un teléfono guardado como número hace
- *     reventar a _msgEnviarRespuesta y Enviar no hace nada; Kotlin manda.
+ *
+ * LO QUE HASTA LA v420 SE COPIABA DE JS A PROPÓSITO Y LA v421 CORRIGIÓ EN
+ * LOS DOS LADOS (sección H, cada uno con su negativo): con los <input> viejos
+ * la hoja enseñaba lo tecleado para el cliente anterior (_msgVal); «Responder»
+ * con el teléfono como número reventaba; leer la foto de la oferta apagaba
+ * «Incluir cifras»; la oferta y los detalles pasaban de un cliente al
+ * siguiente; el turno se guardaba y el número libre se limpiaba aunque
+ * WhatsApp no se abriera, y la negociación libre no vaciaba de verdad lo que
+ * contestó la persona; los interruptores de cifras de la negociación se
+ * pintaban de una casilla que no se repintaba; la foto con un HTTP de error
+ * o con el nombre del plan como número daba un error críptico de JS.
  *
  * Lo que cuenta al correr:
  *   A · MensajeHojaTest.kt trae las huellas de la hoja de JS de HOY (si JS
  *       cambió y nadie regeneró la prueba, falla aquí);
- *   B · qué cubrió el azar (crudos de cada tipo, WhatsApp, turnos…);
+ *   B · qué cubrió el azar (crudos de cada tipo, WhatsApp, turnos…), y que
+ *       ningún Enviar hizo reventar a JS;
  *   C · los avisos del recado que ahora da el servidor, iguales;
- *   D · con los <input> de la ficha vieja la hoja de JS da lo mismo;
+ *   D · con los <input> de la ficha vieja la hoja de JS da EXACTAMENTE lo
+ *       mismo (v421: hasta la v420, 30 de 2 500 casos enseñaban lo de otro
+ *       cliente);
  *   E · las tablas de MensajeHoja.kt son las del motor (ia-nucleo.js);
  *   F · el crudo que Kotlin manda para la negociación directa y la respuesta
  *       legal arma en el servidor la MISMA entrada que el teléfono;
  *   G · negativos: con una línea de _msgAplicar cambiada de orden, con un
- *       texto de _msgValidar cambiado y con una clave de memoria de menos,
- *       las huellas TIENEN que cambiar.
+ *       texto de _msgValidar cambiado, con una clave de memoria de menos o
+ *       con un interruptor que no se repinta, las huellas TIENEN que cambiar;
+ *   H · los fallos de la v421, uno por uno, en la hoja de JS de verdad; y con
+ *       el código de la v420 plantado, cada comprobación TIENE que fallar.
  *
  * Uso:  node herramientas/espejo-mensaje.mjs              (compara con MensajeHojaTest.kt)
  *       node herramientas/espejo-mensaje.mjs --junit-kotlin > native-plugins/nucleo/test/mx/controla/convau/MensajeHojaTest.kt
@@ -341,8 +350,9 @@ async function hijo(htmlPath, wwwDir, salida, nCasos, modo) {
     },
     set() { return true; }, has() { return true }, apply() { return trampa; }, construct() { return trampa; },
   });
+  // v421: 'ia-contexto' e 'ia-oferta' también son del almacén (por cliente).
   const VIGILADOS_IA = new Set(['ia-monto-manual', 'ia-atraso-manual', 'ia-lineas-custom', 'ia-telefono', 'ia-neg-input',
-    'ia-pago-sugerido', 'ia-ref-tel', 'ia-ref-nombre', 'ia-ref-contexto']);
+    'ia-pago-sugerido', 'ia-ref-tel', 'ia-ref-nombre', 'ia-ref-contexto', 'ia-contexto', 'ia-oferta']);
   const conInputIa = modo.includes('conInput');   // sección D: con los <input> de la ficha vieja
   const botones = h => [...String(h || '').matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].map(m => {
     const attrs = m[1];
@@ -420,7 +430,8 @@ async function hijo(htmlPath, wwwDir, salida, nCasos, modo) {
   const R = { contratos: 0, wa: null, push: null, cuerpo: null, contratoEnRed: null };
   const MS = {
     addListener: (ev, fn) => { oyentes[ev] = fn; return Promise.resolve({ remove() {} }); },
-    mostrarMensaje: () => { R.contratos++; return Promise.resolve(); },
+    // v421: se guarda lo que se le pinta al abrir (H3 mira ESA hoja).
+    mostrarMensaje: c => { R.contratos++; R.mostrado = c; return Promise.resolve(); },
     actualizarMensaje: () => { R.contratos++; return Promise.resolve({ abierta: true }); },
     cerrarMensaje: () => Promise.resolve(),
   };
@@ -467,18 +478,13 @@ async function hijo(htmlPath, wwwDir, salida, nCasos, modo) {
   const CAMPOS_JS = await import(Uw('ia-campos.js'));
   await new Promise(r => toReal(r, 30));
 
-  // ── LOS DOS INTERRUPTORES QUE NO SE REPINTABAN (v418) ──
+  // ── LOS DOS INTERRUPTORES QUE NO SE REPINTABAN (corregido en la v421) ──
   // «Incluir cifras» de la negociación y «Incluir el monto capturado» del
-  // número libre: la hoja los pintaba leyendo la casilla del DOM viejo, y
-  // setIncluirMontoNegIA / setDirNegIncluirMonto cambian la variable (la que
-  // lee el generador) SIN repintar la casilla. Tras un repintado la hoja
-  // enseñaba un valor y el mensaje salía con otro. La hoja de Kotlin enseña
-  // el que se usa; aquí la casilla se repinta con la variable para comparar
-  // lo que sí es igual.
-  for (const [nombre, id] of [['setIncluirMontoNegIA', 'ia-neg-monto-check'], ['setDirNegIncluirMonto', 'dir-neg-monto-check']]) {
-    const original = window[nombre];
-    window[nombre] = x => { original(x); const e = el(id); if (e) e.innerHTML = '<input type="checkbox"' + (x ? ' checked' : '') + '>'; };
-  }
+  // número libre: la hoja los pinta leyendo la casilla del DOM viejo. Hasta
+  // la v420 setIncluirMontoNegIA / setDirNegIncluirMonto cambiaban la
+  // variable SIN repintar la casilla, y aquí se repintaba a mano para
+  // comparar lo demás. Desde la v421 se repintan solos: ya no se toca nada
+  // (el negativo de G quita ese repintado y las huellas tienen que cambiar).
 
   // ── La sección MENSAJE NATIVA y lo que usa de index.html ──
   const codigo = ["'use strict';",
@@ -562,6 +568,11 @@ async function hijo(htmlPath, wwwDir, salida, nCasos, modo) {
   }
 
   if (modo === 'fijos') { writeFileSync(salida, JSON.stringify(await fijos({ E, S, NU, el, ls, escritoRef: () => escrito, ponerEscrito: m => { escrito = m; }, R, oyentes, html, wwwDir, setFijo: t => { FIJO = t; }, ponerCaso: c => { caso = c; } }))); return; }
+  if (modo.startsWith('v421')) {
+    writeFileSync(salida, JSON.stringify(await v421({ R, oyentes, contratoArbol, flush, escritoRef: () => escrito, ponerEscrito: m => { escrito = m; },
+      setFijo: t => { FIJO = t; }, ponerCaso: c => { caso = c; } })));
+    return;
+  }
 
   const out = [];
   const cuentas = { avisoRecadoServidor: 0, avisoRecadoIgual: 0, crudos: {}, enviosWa: 0, turnos: 0, plantillas: 0, fotos: 0,
@@ -646,10 +657,10 @@ async function hijo(htmlPath, wwwDir, salida, nCasos, modo) {
         }
       } else if (op.op === 'enviar') {
         const antes = new Map(escrito);
-        // En «Responder» de la ficha, un teléfono guardado como NÚMERO hace
-        // reventar a _msgEnviarRespuesta ((c.telefono||'').replace): Enviar
-        // no hace nada y no dice nada. Se apunta aquí (y MensajeHojaTest lo
-        // sabe); la hoja de Kotlin sí manda a ese número.
+        // Hasta la v420, en «Responder» de la ficha un teléfono guardado como
+        // NÚMERO hacía reventar a _msgEnviarRespuesta y Enviar no hacía nada.
+        // Corregido en la v421: si algún Enviar vuelve a reventar, B lo dice
+        // (y la foto ya no sería la de Kotlin).
         let lanzo = false;
         try { oyentes.msgEnviar({ texto: op.texto }); }
         catch (e) { lanzo = true; if (cuentas.lanzos.length < 3) cuentas.lanzos.push('caso ' + i + ': ' + e.message); cuentas.nLanzos++; }
@@ -766,12 +777,30 @@ function casosFijos() {
   };
   const cfg = [['gemini-3.5-flash-lite', 300], ['gemini-2.5-flash', 300], ['', 100], ['gemini-3', 50]];
   const tonos = [null, '', 'formal', 'cercano', 'firme', 'empatico', 'suave', 'media', 'alta', 'x', 'Formal'];
-  return { ofertas, turnos, json, cfg, tonos };
+  // v421 · el nombre del plan que no es texto: hacía reventar `.trim()` con
+  // un TypeError críptico; ahora se dice, igual que en Kotlin.
+  ofertas.push(resp('{"nombrePlan": 12, "total": 900}'), resp('{"nombrePlan": true, "inicial": 300}'),
+               resp('{"nombrePlan": {"a": 1}, "total": 5}'), resp('{"nombrePlan": 0, "total": 450}'));
+  // v421 · el código HTTP de gemini-proxy (res.ok, CLAUDE.md §9). `crudo` es
+  // el cuerpo tal cual (puede no ser JSON); si no, `respuesta` es el JSON.
+  const ofertasHttp = [
+    { status: 500, crudo: '<html><body>Internal Server Error</body></html>' },
+    { status: 502, crudo: '' },
+    { status: 500, respuesta: { error: { code: 500 } } },
+    { status: 503, respuesta: { error: { code: 503, message: '   ' } } },
+    { status: 429, respuesta: { error: { code: 429, message: 'Cuota agotada' } } },
+    { status: 400, respuesta: resp('{"total": 900}') },
+    { status: 200, crudo: 'no es json' },
+    { status: 200, crudo: '"texto"' },
+    { status: 200, respuesta: resp('{"total": 900}') },
+    { status: 200, respuesta: { error: { message: 'Clave inválida' } } },
+  ];
+  return { ofertas, ofertasHttp, turnos, json, cfg, tonos };
 }
 
 async function fijos({ S, html, wwwDir }) {
   const F = casosFijos();
-  const out = { ofertas: [], turnos: [], cfg: [], tonos: [], json: { validos: [], invalidos: [] } };
+  const out = { ofertas: [], ofertasHttp: [], turnos: [], cfg: [], tonos: [], json: { validos: [], invalidos: [] } };
   // La foto de la oferta: escanearOfertaPaxMensaje DE VERDAD, con la red de
   // mentira (sin canvas, ia-imagen.js deja la imagen como llegó).
   const escanear = window.escanearOfertaPaxMensaje;
@@ -782,6 +811,17 @@ async function fijos({ S, html, wwwDir }) {
     };
     try { out.ofertas.push({ respuesta, texto: await escanear('data:image/jpeg;base64,AAAA') }); }
     catch (e) { out.ofertas.push({ respuesta, motivo: String(e && e.message) }); }
+  }
+  // v421: con el código HTTP (res.json() de un cuerpo que no es JSON lanza,
+  // como el de verdad).
+  for (const c of F.ofertasHttp) {
+    globalThis.fetch = async (url) => {
+      if (String(url).endsWith('/armar-prompt')) return { ok: true, status: 200, json: async () => ({ prompt: 'PROMPT' }) };
+      return { ok: c.status >= 200 && c.status < 300, status: c.status,
+               json: async () => ('crudo' in c ? JSON.parse(c.crudo) : JSON.parse(JSON.stringify(c.respuesta))) };
+    };
+    try { out.ofertasHttp.push({ ...c, texto: await escanear('data:image/jpeg;base64,AAAA') }); }
+    catch (e) { out.ofertasHttp.push({ ...c, motivo: String(e && e.message) }); }
   }
   // El turno al enviar: agregarTurnoIA de ia-salida.js (el de ia-mensajes.js
   // es él mismo con la memoria del teléfono).
@@ -807,6 +847,170 @@ async function fijos({ S, html, wwwDir }) {
   for (const s of F.json.invalidos) { let ok = false; try { JSON.parse(s); ok = true; } catch (e) { /* lanza, como debe */ } if (!ok) out.json.invalidos.push(s); }
   void html;
   return out;
+}
+
+// ═════════════════════════════════════════════════════════════════════
+// H · LOS FALLOS DE LA v421, UNO POR UNO (corren en el hijo, CON los <input>)
+// ═════════════════════════════════════════════════════════════════════
+// Hasta la v420 Kotlin copiaba estos fallos de JS para que el espejo diera
+// idéntico; la v421 los corrigió en los dos lados. Aquí cada uno se pisa a
+// propósito en la hoja de JS de verdad (las funciones de index.html con los
+// módulos IA) y se mira el resultado. Corre con los <input> de la ficha vieja
+// (modo 'v421-conInput'), que es donde vivía el de _msgVal. El padre planta
+// el código de la v420 en una copia y exige que cada comprobación falle.
+// Devuelve {clave: true | 'qué salió'}.
+async function v421(x) {
+  const { R, oyentes, contratoArbol, flush, escritoRef, ponerEscrito, setFijo, ponerCaso } = x;
+  const M = globalThis.__msg;
+  const out = {};
+  const anota = (k, ok, detalle) => { out[k] = ok ? true : String(detalle); };
+  const intenta = async (k, fn) => { try { await fn(); } catch (e) { anota(k, false, 'lanzó: ' + ((e && e.message) || e)); } };
+  /** El valor del campo `clave` en el contrato de ahora, o en `c` (entrando a los grupos). */
+  const campo = (clave, c) => {
+    const plano = [];
+    for (const f of contratoArbol(c || M.contrato()).campos) { if (f.tipo === 'grupo') plano.push(...f.campos); else plano.push(f); }
+    const f = plano.find(y => y.clave === clave);
+    return f ? f.valor : '(no está)';
+  };
+  const opciones = v => oyentes.msgOpciones({ valoresJson: JSON.stringify(v) });
+  const MEDIODIA = Date.UTC(2026, 8, 29, 18, 0);   // 12:00 en Monterrey
+  const NOCHE = Date.UTC(2026, 8, 30, 4, 0);       // 22:00 en Monterrey: fuera de horario
+  const nuevo = (ahora, clientes) => {
+    setFijo(ahora); ponerCaso(null); ponerEscrito(new Map());
+    globalThis._waHorarioVisto = undefined;
+    globalThis.DB = JSON.parse(JSON.stringify(clientes || {}));
+    globalThis._COMPROMISOS = {};
+    M.plantillas({}); M.limpiar();
+    R.wa = null; R.cuerpo = null;
+  };
+  const turno = k => escritoRef().has('iaHistorial:' + k);
+
+  // 3 · con los <input> viejos, abrir la hoja del siguiente cliente enseñaba
+  // lo tecleado para el anterior (_msgVal leía el DOM antes de cambiar de
+  // cajón). Se mira la hoja que se PINTA al abrir (mostrarMensaje): el
+  // primer campo leído era el que se colaba, y luego otro campo vacío hacía
+  // cambiar de cajón y vaciaba el <input>.
+  await intenta('h3', async () => {
+    nuevo(MEDIODIA, { '-H3A': { nombre: 'ANA LOPEZ', telefono: '8341600611' }, '-H3B': { nombre: 'BETO RUIZ', telefono: '8341600622' } });
+    globalThis._wk = '-H3A'; M.abrir('cliente', 'cobrar');
+    opciones({ montoManual: '800' });
+    globalThis._wk = '-H3B'; M.abrir('cliente', 'cobrar');
+    const enB = campo('montoManual', R.mostrado);
+    globalThis._wk = '-H3A'; M.abrir('cliente', 'cobrar');
+    const enA = campo('montoManual', R.mostrado);
+    anota('h3', enB === '' && enA === '800', `la hoja que se abre para el cliente B enseña «${enB}» (tocaba «»); la de A, al volver, «${enA}» (tocaba «800»)`);
+  });
+
+  // 4 · «Responder» desde la ficha con el teléfono guardado como número.
+  await intenta('h4', async () => {
+    nuevo(MEDIODIA, { '-H4': { nombre: 'NUMERO', telefono: 8341600633 } });
+    globalThis._wk = '-H4'; M.abrir('cliente', 'responder');
+    let lanzo = '';
+    try { oyentes.msgEnviar({ texto: 'Buenas tardes, con gusto le explico su cuenta.' }); } catch (e) { lanzo = String((e && e.message) || e); }
+    await flush();
+    anota('h4', !lanzo && R.wa && R.wa.telefono === '528341600633', lanzo ? 'Enviar reventó: ' + lanzo : 'WhatsApp: ' + JSON.stringify(R.wa));
+  });
+
+  // 5 · leer bien la foto de la oferta no apaga «Incluir cifras».
+  await intenta('h5', async () => {
+    nuevo(MEDIODIA, { '-H5': { nombre: 'ANA LOPEZ', telefono: '8341600611' } });
+    globalThis._wk = '-H5'; M.abrir('cliente', 'cobrar');
+    opciones({ etapa: 'visita', monto: true });
+    const antes = campo('monto');
+    window.escanearOfertaPaxMensaje = async () => 'total a pagar $900';
+    await oyentes.msgFoto({ clave: 'oferta', dataUrl: 'data:image/jpeg;base64,AAAA' });
+    const despues = campo('monto'), oferta = campo('oferta');
+    anota('h5', antes === true && despues === true && oferta === 'total a pagar $900',
+      `«Incluir cifras» antes ${antes}, después de la foto ${despues}; oferta «${oferta}»`);
+  });
+
+  // 6 · la oferta y los detalles son del cliente, no pasan al siguiente.
+  await intenta('h6', async () => {
+    nuevo(MEDIODIA, { '-H6A': { nombre: 'ANA LOPEZ', telefono: '8341600611' }, '-H6B': { nombre: 'BETO RUIZ', telefono: '8341600622' } });
+    globalThis._wk = '-H6A'; M.abrir('cliente', 'cobrar');
+    opciones({ oferta: 'Liquida con $3,320 en lugar de $5,100', contexto: 'no contestó los de ayer' });
+    globalThis._wk = '-H6B'; M.abrir('cliente', 'cobrar');
+    const ofB = campo('oferta', R.mostrado), ctxB = campo('contexto', R.mostrado);
+    // Un evento que no trae ni la oferta ni los detalles: el generador lee los de B.
+    await M.generar({});
+    await flush();
+    const hoja = R.cuerpo ? (JSON.parse(R.cuerpo).crudo || {}).hoja : null;
+    M.limpiar();
+    globalThis._wk = '-H6A'; M.abrir('cliente', 'cobrar');
+    const ofA = campo('oferta', R.mostrado);
+    anota('h6', ofB === '' && ctxB === '' && hoja && hoja.oferta === '' && hoja.contexto === '' && ofA === 'Liquida con $3,320 en lugar de $5,100',
+      `B enseña oferta «${ofB}» y detalles «${ctxB}»; el crudo de B lleva ${hoja ? `oferta «${hoja.oferta}» y detalles «${hoja.contexto}»` : '(no se pidió)'}; A al volver «${ofA}»`);
+  });
+
+  // 8 · el turno y la limpieza del número libre, solo si WhatsApp se abrió;
+  // y la negociación libre vacía de verdad lo que contestó la persona.
+  await intenta('h8ficha', async () => {
+    nuevo(NOCHE, { '-H8': { nombre: 'ANA LOPEZ', telefono: '8341600644' } });
+    globalThis._wk = '-H8'; M.abrir('cliente', 'cobrar');
+    oyentes.msgEnviar({ texto: 'Buenas noches, le escribo por su abono de hoy.' });
+    await flush();
+    anota('h8ficha', R.wa === null && !turno('tel:8341600644'),
+      `fuera de horario: WhatsApp ${JSON.stringify(R.wa)} · turno guardado: ${turno('tel:8341600644')}`);
+  });
+  await intenta('h8libre', async () => {
+    nuevo(NOCHE, {});
+    M.abrir('libre', 'cobrar');
+    opciones({ nombre: 'Rosa', telefono: '8341234567' });
+    oyentes.msgEnviar({ texto: 'Buenas noches, Rosa, le escribo por su abono.' });
+    await flush();
+    const tel = campo('telefono');
+    anota('h8libre', R.wa === null && tel === '8341234567' && !turno('tel:8341234567'),
+      `fuera de horario: WhatsApp ${JSON.stringify(R.wa)} · teléfono en la hoja «${tel}» (tocaba el mismo) · turno guardado: ${turno('tel:8341234567')}`);
+  });
+  await intenta('h8abre', async () => {
+    nuevo(MEDIODIA, {});
+    M.abrir('libre', 'cobrar');
+    opciones({ nombre: 'Rosa', telefono: '8341234569' });
+    oyentes.msgEnviar({ texto: 'Buenas tardes, Rosa, le escribo por su abono.' });
+    await flush();
+    const tel = campo('telefono');
+    anota('h8abre', R.wa && tel === '' && turno('tel:8341234569'),
+      `en horario: WhatsApp ${JSON.stringify(R.wa)} · teléfono en la hoja «${tel}» (tocaba vacío) · turno guardado: ${turno('tel:8341234569')}`);
+  });
+  await intenta('h8neg', async () => {
+    nuevo(MEDIODIA, {});
+    M.abrir('libre', 'negociar');
+    opciones({ nombre: 'Rosa', telefono: '8341234568', entradaDirNeg: 'le pago el viernes' });
+    oyentes.msgEnviar({ texto: 'Entiendo, Rosa. ¿Con cuánto se apoya hoy?' });
+    await flush();
+    const entrada = campo('entradaDirNeg');
+    anota('h8neg', R.wa && entrada === '' && turno('tel:8341234568'),
+      `WhatsApp ${JSON.stringify(R.wa)} · lo que contestó, en la hoja: «${entrada}» (tocaba vacío) · turno guardado: ${turno('tel:8341234568')}`);
+  });
+
+  // 9 · los interruptores de cifras de las dos negociaciones enseñan el que se usa.
+  await intenta('h9', async () => {
+    nuevo(MEDIODIA, { '-H9': { nombre: 'ANA LOPEZ', telefono: '8341600611' } });
+    globalThis._wk = '-H9'; M.abrir('cliente', 'negociar');
+    opciones({ montoNeg: false });
+    const neg = campo('montoNeg');
+    M.abrir('libre', 'negociar');
+    opciones({ montoDirNeg: true });
+    const dir = campo('montoDirNeg');
+    anota('h9', neg === false && dir === true, `«Incluir cifras» enseña ${neg} (se puso false); «Incluir el monto capturado» enseña ${dir} (se puso true)`);
+  });
+  return out;
+}
+
+/** H7 · la foto de la oferta: nunca un error de JS, y el código HTTP cuando falla sin mensaje. */
+function revisarFoto(fij) {
+  const malos = [];
+  const deJs = /TypeError|SyntaxError|ReferenceError|is not a function|Unexpected (token|end)|in JSON at position/;
+  for (const o of [...(fij.ofertas || []), ...(fij.ofertasHttp || [])]) {
+    if (o.motivo && deJs.test(o.motivo)) malos.push(`un error de JS en vez de un motivo: «${o.motivo}» (${canon(o.respuesta || o.crudo).slice(0, 80)})`);
+  }
+  for (const o of fij.ofertasHttp || []) {
+    const e = o.respuesta && o.respuesta.error;
+    const conMensaje = e && typeof e.message === 'string' && e.message.trim();
+    if (o.status >= 300 && !conMensaje && o.motivo !== 'El servidor contestó HTTP ' + o.status + '.')
+      malos.push(`HTTP ${o.status} sin mensaje: dice «${o.motivo || o.texto}» y no el código`);
+  }
+  return malos;
 }
 
 // ═════════════════════════════════════════════════════════════════════
@@ -881,10 +1085,12 @@ import java.util.TimeZone
  *     node herramientas/espejo-mensaje.mjs --caso N
  *
  * Las demás pruebas son casos fijos que el azar no alcanza, con lo que dio
- * el JS real: la foto de la oferta (escanearOfertaPaxMensaje), el turno al
- * enviar (agregarTurnoIA), la configuración del escaneo, el tono guardado,
- * JSON.parse/JSON.stringify, y el monto que en la v418 se colaba de un
- * cliente al siguiente.
+ * el JS real: la foto de la oferta (escanearOfertaPaxMensaje, también con el
+ * código HTTP), el turno al enviar (agregarTurnoIA), la configuración del
+ * escaneo, el tono guardado y JSON.parse/JSON.stringify. Y las de la v421:
+ * los fallos que hasta la v420 se copiaban de JS a propósito y se
+ * corrigieron en los dos lados (espejo-mensaje.mjs, sección H, los pisa en
+ * la hoja de JS; aquí, en MensajeHoja y MensajeCrudo).
  */
 @Suppress("UNCHECKED_CAST")
 class MensajeHojaTest {
@@ -1122,12 +1328,6 @@ class MensajeHojaTest {
                         e.texto = texto
                         val t = Escrituras.recortarJs(texto)
                         val cli = cliente()
-                        val tel0 = cli?.get("telefono")
-                        if (MensajeHoja.combo(e) == "cliente:responder" && tel0 is Number && tel0.toDouble() != 0.0) {
-                            // Aquí JS REVIENTA (ver jsRevientaConTelefonoNumerico): la foto de JS lo apunta.
-                            foto(op, contrato(), linkedMapOf("lanzo" to true))
-                            return
-                        }
                         val env = MensajeCrudo.envio(e, t, cli)
                         var wa: Any? = null
                         val cambios = LinkedHashMap<String, String?>()
@@ -1137,13 +1337,17 @@ class MensajeHojaTest {
                             if (pu.telefono == null) { e.aviso = pu.aviso; if (pu.esHorario) horarioVisto = t }
                             else wa = linkedMapOf("telefono" to pu.telefono, "texto" to t)
                         }
-                        // Como JS: el turno y la limpieza del número libre pasan aunque
-                        // la puerta se haya detenido (MensajeNativo solo si se abrió).
-                        if (env.aviso.isEmpty() && env.claveTurno != null) {
-                            val c = MensajeCrudo.turnoAlEnviar(env.claveTurno, "gestor", t, mem("iaHistorial:" + env.claveTurno), caso.ahora)
-                            for ((k, x) in c) { escrito[k] = x; cambios[k] = x }
+                        // Como MensajeNativo (y JS desde la v421): el turno, la limpieza
+                        // del número libre y el vaciado de lo que contestó la persona,
+                        // SOLO si WhatsApp se abrió.
+                        if (wa != null) {
+                            env.claveTurno?.let { k ->
+                                val c = MensajeCrudo.turnoAlEnviar(k, "gestor", t, mem("iaHistorial:" + k), caso.ahora)
+                                for ((kk, x) in c) { escrito[kk] = x; cambios[kk] = x }
+                            }
+                            if (env.limpiarLibre) MensajeCrudo.limpiarFormularioLibre(e)
+                            if (env.limpiarRespuestaNeg) MensajeCrudo.limpiarRespuestaNegociacion(e)
                         }
-                        if (env.aviso.isEmpty() && env.limpiarLibre) MensajeCrudo.limpiarFormularioLibre(e)
                         foto(op, contrato(), linkedMapOf("wa" to wa, "cambios" to cambios))
                         return
                     }
@@ -1190,6 +1394,20 @@ class MensajeHojaTest {
         }
     }
 
+    /** v421: con el código HTTP de gemini-proxy delante (res.ok), como escanearOfertaPaxMensaje. */
+    @Test
+    fun ofertaConCodigoHttpComoJs() {
+        for ((n, c0) in (FIJOS["ofertasHttp"] as List<*>).withIndex()) {
+            val c = c0 as Map<*, *>
+            val status = (c["status"] as Double).toInt()
+            // Lo que MensajeNativo.post deja en json: el objeto JSON del cuerpo, o null.
+            val cuerpo: Any? = if (c.containsKey("crudo")) (JsonJs.parseONulo(c["crudo"] as String) as? Map<*, *>) else (c["respuesta"] as? Map<*, *>)
+            val r = MensajeCrudo.leerOfertaHttp(status in 200..299, status, cuerpo)
+            assertEquals("oferta HTTP " + n + " (" + status + "): el texto", c["texto"] as String?, r.texto)
+            assertEquals("oferta HTTP " + n + " (" + status + "): el motivo", c["motivo"] as String?, r.motivo)
+        }
+    }
+
     @Test
     fun turnoAlEnviarComoJs() {
         for ((n, c0) in (FIJOS["turnos"] as List<*>).withIndex()) {
@@ -1231,18 +1449,109 @@ class MensajeHojaTest {
         }
     }
 
-    /**
-     * JS: «Responder» desde la ficha con el teléfono guardado como número
-     * revienta en _msgEnviarRespuesta y Enviar no hace nada. Kotlin manda.
-     */
+    // ══════════════════════════════════════════════════════════════════
+    // LA v421: lo que hasta la v420 se copiaba de JS y se corrigió en los dos
+    // lados (la sección H de espejo-mensaje.mjs lo pisa en la hoja de JS).
+    // ══════════════════════════════════════════════════════════════════
+    private fun valorDe(e: MensajeHoja.Estado, clave: String): Any? {
+        for (f in MensajeHoja.esquema(e, null)) {
+            if (f["tipo"] == "grupo") { for (h in f["campos"] as List<*>) { val m = h as Map<*, *>; if (m["clave"] == clave) return m["valor"] } }
+            else if (f["clave"] == clave) return f["valor"]
+        }
+        return "(no está)"
+    }
+
+    /** «Responder» desde la ficha con el teléfono guardado como número: se manda (JS reventaba hasta la v420). */
     @Test
-    fun jsRevientaConTelefonoNumerico() {
+    fun responderConTelefonoNumerico() {
         val e = MensajeHoja.Estado("cercano")
         val c = mapOf<String, Any?>("nombre" to "ANA", "telefono" to 8341600611.0)
         MensajeHoja.abrir(e, "cliente", "responder", "-A", c, BASE, ZONA)
         val env = MensajeCrudo.envio(e, "Buenas tardes", c)
         assertEquals("", env.aviso)
         assertEquals("8341600611", env.tel)
+    }
+
+    /** Lo tecleado, la oferta y los detalles son del cliente abierto: no pasan al siguiente y vuelven con él. */
+    @Test
+    fun v421NadaPasaDeUnClienteAlSiguiente() {
+        val e = MensajeHoja.Estado("cercano")
+        val a = mapOf<String, Any?>("nombre" to "ANA LOPEZ", "telefono" to "8341600611")
+        val b = mapOf<String, Any?>("nombre" to "BETO RUIZ", "telefono" to "8341600622")
+        MensajeHoja.abrir(e, "cliente", "cobrar", "-A", a, BASE, ZONA)
+        MensajeHoja.aplicar(e, mapOf("montoManual" to "800", "oferta" to "Liquida con 3320", "contexto" to "no contestó ayer"))
+        MensajeHoja.abrir(e, "cliente", "cobrar", "-B", b, BASE, ZONA)
+        assertEquals("el monto de A en la hoja de B", "", valorDe(e, "montoManual"))
+        assertEquals("la oferta de A en la hoja de B", "", valorDe(e, "oferta"))
+        assertEquals("los detalles de A en la hoja de B", "", valorDe(e, "contexto"))
+        val h = MensajeCrudo.hoja(e, "cobranza")
+        assertEquals("la oferta de A en el crudo de B", "", h["oferta"])
+        assertEquals("los detalles de A en el crudo de B", "", h["contexto"])
+        MensajeHoja.abrir(e, "cliente", "cobrar", "-A", a, BASE, ZONA)
+        assertEquals("la oferta de A al volver a A", "Liquida con 3320", valorDe(e, "oferta"))
+        assertEquals("el monto de A al volver a A", "800", valorDe(e, "montoManual"))
+    }
+
+    /** Leer bien la foto de la oferta no apaga «Incluir cifras»; un evento sin el interruptor no lo toca. */
+    @Test
+    fun v421LaFotoNoApagaLasCifras() {
+        val e = MensajeHoja.Estado("cercano")
+        val a = mapOf<String, Any?>("nombre" to "ANA LOPEZ", "telefono" to "8341600611")
+        MensajeHoja.abrir(e, "cliente", "cobrar", "-A", a, BASE, ZONA)
+        MensajeHoja.aplicar(e, mapOf("etapa" to "visita", "monto" to true))
+        MensajeHoja.alEmpezarFoto(e)
+        MensajeHoja.alLeerFoto(e, "total a pagar 900")
+        assertEquals(true, e.incluirMonto)
+        assertEquals("total a pagar 900", valorDe(e, "oferta"))
+        MensajeHoja.aplicar(e, mapOf("monto" to false))
+        assertEquals(false, e.incluirMonto)
+    }
+
+    /** Los interruptores de las dos negociaciones: el que se pone es el que se enseña y el que viaja. */
+    @Test
+    fun v421InterruptoresDeLaNegociacion() {
+        val e = MensajeHoja.Estado("cercano")
+        val a = mapOf<String, Any?>("nombre" to "ANA LOPEZ", "telefono" to "8341600611")
+        MensajeHoja.abrir(e, "cliente", "negociar", "-A", a, BASE, ZONA)
+        MensajeHoja.aplicar(e, mapOf("montoNeg" to false))
+        assertEquals(false, valorDe(e, "montoNeg"))
+        assertEquals(false, MensajeCrudo.hoja(e, "negociacion")["monto"])
+        MensajeHoja.aplicar(e, mapOf("entrada" to "le pago el viernes"))
+        assertEquals("un evento sin el interruptor no lo toca", false, e.negMonto)
+        MensajeHoja.abrir(e, "libre", "negociar", null, null, BASE, ZONA)
+        MensajeHoja.aplicar(e, mapOf("montoDirNeg" to true))
+        assertEquals(true, valorDe(e, "montoDirNeg"))
+        assertEquals(true, MensajeCrudo.hoja(e, "negociacionDirecta")["monto"])
+    }
+
+    /** La negociación del número libre vacía lo que contestó la persona al mandar; el número libre de cobro limpia el formulario. */
+    @Test
+    fun v421AlMandarPorElNumeroLibre() {
+        val e = MensajeHoja.Estado("cercano")
+        MensajeHoja.abrir(e, "libre", "negociar", null, null, BASE, ZONA)
+        MensajeHoja.aplicar(e, mapOf("nombre" to "Rosa", "telefono" to "8341234568", "entradaDirNeg" to "le pago el viernes"))
+        val env = MensajeCrudo.envio(e, "Entiendo, Rosa.", null)
+        assertTrue(env.limpiarRespuestaNeg)
+        assertTrue(!env.limpiarLibre)
+        MensajeCrudo.limpiarRespuestaNegociacion(e)
+        assertEquals("", valorDe(e, "entradaDirNeg"))
+        assertEquals("el teléfono se queda: es un ida y vuelta", "8341234568", valorDe(e, "telefono"))
+        MensajeHoja.cambiarCombo(e, "libre", "cobrar", emptyMap())
+        val env2 = MensajeCrudo.envio(e, "Buenas tardes, Rosa.", null)
+        assertTrue(env2.limpiarLibre)
+        assertTrue(!env2.limpiarRespuestaNeg)
+    }
+
+    /** El recado del número libre lee y escribe las palancas en la bolsa 'recado': no viaja la llave del teléfono. */
+    @Test
+    fun v421PalancasDelRecadoLibre() {
+        val e = MensajeHoja.Estado("cercano")
+        MensajeHoja.abrir(e, "libre", "cobrar", null, null, BASE, ZONA)
+        MensajeHoja.aplicar(e, mapOf("nombre" to "Rosa", "telefono" to "8341234567", "relacion" to "referencia"))
+        val h = MensajeCrudo.hoja(e, "libre")
+        val ks = MensajeCrudo.clavesMemoria("libre", h, null, null)
+        assertTrue(ks.toString(), ks.contains("iaPalancas:recado"))
+        assertTrue(ks.toString(), !ks.contains("iaPalancas:tel:8341234567"))
     }
 }
 `;
@@ -1339,26 +1648,30 @@ async function principal(args) {
   if (pocos.length) mal('crudos por tipo: ' + linea + ' (pocos de: ' + pocos.join(', ') + ')'); else bien('crudos para armar-prompt: ' + linea);
   const minimos = [['enviosWa', 'WhatsApp abiertos', 20], ['turnos', 'turnos guardados al enviar', 20], ['plantillas', 'plantillas guardadas', 10], ['fotos', 'fotos de la oferta', 50], ['avisos', 'avisos pintados', 100]];
   for (const [k, n, min] of minimos) (c[k] >= min ? bien : mal)(`${n}: ${c[k]}`);
-  if (c.nLanzos) bien(`«Responder» con teléfono numérico: JS revienta ${c.nLanzos} veces (${c.lanzos[0]}); Kotlin manda (jsRevientaConTelefonoNumerico)`);
+  // v421: hasta la v420, «Responder» con el teléfono como número hacía
+  // reventar a _msgEnviarRespuesta (10 de 2 500 casos). Ya no puede pasar.
+  if (c.nLanzos) mal(`Enviar hizo reventar a la hoja de JS ${c.nLanzos} veces (${c.lanzos[0]}): Kotlin sí manda`);
+  else bien('ningún Enviar hizo reventar a la hoja de JS (hasta la v420, «Responder» con el teléfono como número)');
 
   console.log('C · las dos preguntas del recado las contesta el servidor con el mismo texto');
   if (c.avisoRecadoIgual > 0) bien(`${c.avisoRecadoIgual} avisos del motor en _msgValidar: precondicionCrudoIA da el mismo texto en todos`);
   else mal('ningún caso llegó al aviso del motor del recado: el azar no lo cubre');
 
-  console.log('D · con los <input> de la ficha vieja (v418), lo tecleado para un cliente se enseña en el siguiente');
+  console.log('D · con los <input> de la ficha vieja, la hoja de JS da exactamente lo mismo');
   // El espejo corre sin esos <input>: el almacén de ia-campos.js manda, como
-  // en Kotlin. Con ellos, _msgVal lee el <input> antes de que campoTexto
-  // cambie de cajón, y la hoja enseña (y al generar, manda de vuelta) lo
-  // del cliente anterior. Aquí se comprueba que ESA es la única diferencia.
+  // en Kotlin. Con ellos, hasta la v420 _msgVal leía el <input> antes de que
+  // campoTexto cambiara de cajón, y la hoja enseñaba (y al generar, mandaba
+  // de vuelta) lo del cliente anterior: 30 de 2 500 casos. v421: _msgVal pasa
+  // primero por campoTexto, y con o sin <input> tiene que dar lo mismo.
   const conInput = correrHijo(html, www, N_CASOS, 'conInput');
   const distintosD = conInput.casos.map((x, k) => (x.resultado !== r.casos[k].resultado ? k : -1)).filter(k => k >= 0);
-  const conFuga = new Set(conInput.casos.map((x, k) => (x.fuga ? k : -1)).filter(k => k >= 0));
-  const otros = distintosD.filter(k => !conFuga.has(k));
-  if (otros.length) mal(`${otros.length} casos cambian con los <input> sin que se cuele nada (el primero: ${otros[0]}): el espejo sin <input> ya no representa a la app`);
-  else if (distintosD.length) {
-    const k0 = distintosD[0], f0 = conInput.casos[k0].fuga;
-    bien(`v418: en ${distintosD.length} de ${N_CASOS} casos la hoja enseña lo tecleado para otro cliente (caso ${k0}: ${f0.id} «${f0.enPantalla}», del cliente abierto «${f0.delCliente}»); todas las diferencias son ésa`);
-  } else bien(`${N_CASOS} casos iguales con y sin los <input>`);
+  const conFuga = conInput.casos.map((x, k) => (x.fuga ? k : -1)).filter(k => k >= 0);
+  if (conFuga.length) {
+    const f0 = conInput.casos[conFuga[0]].fuga;
+    mal(`en ${conFuga.length} de ${N_CASOS} casos la hoja enseña lo tecleado para otro cliente (caso ${conFuga[0]}: ${f0.id} «${f0.enPantalla}», del cliente abierto «${f0.delCliente}»)`);
+  }
+  if (distintosD.length) mal(`${distintosD.length} casos cambian con los <input> (el primero: ${distintosD[0]}): el espejo sin <input> ya no representa a la app`);
+  if (!conFuga.length && !distintosD.length) bien(`${N_CASOS} casos iguales con y sin los <input>, sin lo de un cliente en la hoja de otro`);
 
   console.log('E · las tablas de MensajeHoja.kt son las del motor');
   const tk = tablasDeKotlin(readFileSync(RUTA_HOJA, 'utf8')), tj = await tablasEsperadas(www);
@@ -1401,11 +1714,15 @@ async function principal(args) {
   const negativos = [
     ['control: copia sin cambios', null, [], true],
     ['_msgAplicar: el interruptor de cifras antes que la situación', 'index.html', [
-      ['      if(v.etapa) window.setEtapaIA(v.etapa);\n', '      window.setIncluirMontoIA(!!v.monto);\n      if(v.etapa) window.setEtapaIA(v.etapa);\n'],
-      ['      if(v.extension) window.setExtensionIA(v.extension);\n      window.setIncluirMontoIA(!!v.monto);\n', '      if(v.extension) window.setExtensionIA(v.extension);\n']], false],
+      ['      if(v.etapa) window.setEtapaIA(v.etapa);\n', '      if(v.monto != null) window.setIncluirMontoIA(!!v.monto);\n      if(v.etapa) window.setEtapaIA(v.etapa);\n'],
+      ['      if(v.monto != null) window.setIncluirMontoIA(!!v.monto);\n      if(v.montoManual != null)', '      if(v.montoManual != null)']], false],
     ['_msgValidar: un texto cambiado', 'index.html', [["return 'Escribe el nombre de la persona.';", "return 'Escribe el nombre.';"]], false],
     ['ia-salida.js: la ficha del número (iaContacto) fuera de las claves que viajan', 'ia-salida.js', [
-      ["    if (k._dirTel10 && k._dirTel10.length === 10) out.push(CONTACTO_IA_PREFIJO + 'tel:' + k._dirTel10);\n", '']], false],
+      ["    return (k._dirTel10 && k._dirTel10.length === 10) ? [CONTACTO_IA_PREFIJO + 'tel:' + k._dirTel10] : [];\n", '    return [];\n']], false],
+    // v421: el repintado de la casilla es lo que hace que la hoja de JS enseñe
+    // el interruptor que usa el generador, como Kotlin. Sin él, otra huella.
+    ['ia-negociacion.js: «Incluir cifras» de la negociación sin repintar su casilla (v420)', 'ia-negociacion.js', [
+      ['_iaNegIncluirMonto = checked; renderMontoCheckNeg(); };', '_iaNegIncluirMonto = checked; };']], false],
   ];
   for (const [nombre, archivo, cambios, igual] of negativos) {
     let copia = null;
@@ -1414,6 +1731,56 @@ async function principal(args) {
       const n = difieren(correrHijo(copia.html, copia.www, nNeg, '').casos);
       if (igual) (n === 0 ? bien : mal)(`${nombre}: ${n} de ${nNeg} casos distintos (tiene que ser 0)`);
       else (n > 0 ? bien : mal)(`${nombre}: ${n} de ${nNeg} casos distintos`);
+    } catch (e) { mal(nombre + ': ' + e.message.split('\n')[0]); }
+    finally { if (copia) copia.limpiar(); }
+  }
+
+  console.log('H · los fallos de la v421, uno por uno, en la hoja de JS (y con el código de la v420 plantado, cada uno TIENE que fallar)');
+  const H = [
+    ['h3', '3 · con los <input> viejos, la hoja del cliente siguiente no enseña lo tecleado para el anterior'],
+    ['h4', '4 · «Responder» desde la ficha con el teléfono guardado como número abre WhatsApp'],
+    ['h5', '5 · leer bien la foto de la oferta no apaga «Incluir cifras»'],
+    ['h6', '6 · la oferta y los detalles son del cliente: no pasan al siguiente (ni a su crudo) y vuelven con él'],
+    ['h8ficha', '8 · ficha fuera de horario: no se guarda el turno'],
+    ['h8libre', '8 · número libre fuera de horario: no se guarda el turno ni se limpia el formulario'],
+    ['h8abre', '8 · número libre en horario: turno guardado y formulario limpio, como siempre'],
+    ['h8neg', '8 · negociación del número libre: lo que contestó la persona queda vacío de verdad'],
+    ['h9', '9 · los interruptores de cifras de las dos negociaciones enseñan el que se usa'],
+  ];
+  const hoy = correrHijo(html, www, 0, 'v421-conInput');
+  for (const [k, nombre] of H) (hoy[k] === true ? bien : mal)(nombre + (hoy[k] === true ? '' : ' — ' + (hoy[k] || 'no corrió')));
+  const foto = revisarFoto(fij);
+  if (foto.length) for (const f of foto) mal('7 · la foto de la oferta: ' + f);
+  else bien(`7 · la foto de la oferta: ${fij.ofertas.length + fij.ofertasHttp.length} respuestas (${fij.ofertasHttp.length} con código HTTP) sin un solo error de JS; sin mensaje, se dice el código`);
+  // Los negativos: el código de la v420, tal cual, en una copia de www/.
+  const DIR = "  if(!window.abrirWhatsAppTexto(tel, texto)) return;\n  // El turno se registra ANTES de limpiar";
+  const NEG_H = [
+    ['h3', 'index.html', [["function _msgVal(id){\n  if(typeof window.campoTexto==='function') return window.campoTexto(id)||'';\n  const e=document.getElementById(id); return e ? (e.value||'') : '';\n}",
+      "function _msgVal(id){\n  const e=document.getElementById(id); const v = e ? (e.value||'') : '';\n  if(v.trim()!=='') return v;\n  return (typeof window.campoTexto==='function') ? (window.campoTexto(id)||'') : v;\n}"]]],
+    ['h4', 'index.html', [['  tel=String(tel).replace(/\\D/g,\'\').slice(-10);', "  tel=tel.replace(/\\D/g,'').slice(-10);"]]],
+    ['h5', 'index.html', [['      if(v.monto != null) window.setIncluirMontoIA(!!v.monto);\n', '      window.setIncluirMontoIA(!!v.monto);\n']]],
+    ['h6', 'ia-campos.js', [["  'ia-contexto', 'ia-oferta',\n", '']]],
+    ['h8ficha', 'ia-mensajes.js', [['  if(!window.abrirWhatsAppTexto(destino, texto)) return;\n', '  window.abrirWhatsAppTexto(destino, texto);\n']]],
+    ['h8libre', 'ia-directos.js', [[DIR, DIR.replace('  if(!window.abrirWhatsAppTexto(tel, texto)) return;', '  window.abrirWhatsAppTexto(tel, texto);')]]],
+    ['h8neg', 'ia-directos.js', [["  campoEscribir('dir-neg-input','');\n", "  const inp=document.getElementById('dir-neg-input'); if(inp) inp.value='';\n"]]],
+    ['h9', 'ia-negociacion.js', [['_iaNegIncluirMonto = checked; renderMontoCheckNeg(); };', '_iaNegIncluirMonto = checked; };']]],
+    ['h9', 'ia-directos.js', [['_dirNegIncluirMonto=!!v; renderDirNegMontoCheck(); };', '_dirNegIncluirMonto=!!v; };']]],
+    ['h7', 'ia-directos.js', [["  if(ex.nombrePlan && typeof ex.nombrePlan!=='string')\n    throw new Error('La respuesta trae el nombre del plan en un formato raro, intenta con otra foto.');\n", '']], 'el nombre del plan como número'],
+    ['h7', 'ia-directos.js', [["      let json=null;\n      try{ json=await res.json(); }catch(e){ json=null; }\n      const _msgErr = (json && json.error && typeof json.error.message==='string' && json.error.message.trim()) ? json.error.message : '';\n      if(!res.ok && !_msgErr){ lastErr={message:'El servidor contestó HTTP '+res.status+'.'}; continue; }\n      json = json || {};\n",
+      '      const json=await res.json();\n']], 'sin mirar res.ok'],
+  ];
+  for (const [k, archivo, cambios, detalle] of NEG_H) {
+    let copia = null;
+    const nombre = `con el código de la v420 (${archivo}${detalle ? ', ' + detalle : ''}), ${k === 'h7' ? '7' : k.replace(/^h(\d+).*$/, '$1')} tiene que fallar`;
+    try {
+      copia = copiaConCambio(archivo, cambios);
+      if (k === 'h7') {
+        const n = revisarFoto(correrHijo(copia.html, copia.www, 0, 'fijos')).length;
+        (n > 0 ? bien : mal)(`${nombre}: ${n} respuesta(s) mal`);
+      } else {
+        const o = correrHijo(copia.html, copia.www, 0, 'v421-conInput');
+        (o[k] !== true ? bien : mal)(`${nombre}: ${o[k] === true ? 'pasó igual' : o[k]}`);
+      }
     } catch (e) { mal(nombre + ': ' + e.message.split('\n')[0]); }
     finally { if (copia) copia.limpiar(); }
   }
