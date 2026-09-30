@@ -1,0 +1,530 @@
+{
+ "modelo": "gemini-3.5-flash-lite",
+ "generado": "2026-09-30T04:42:27.315Z",
+ "pares": [
+  {
+   "id": "c01",
+   "situacion": "visita",
+   "tipo": "normal",
+   "nombre": "FRANCISCO JAVIER RAMIREZ LUNA",
+   "saludo": "Francisco Javier",
+   "trato": "señor",
+   "monto": 518,
+   "dias": 3,
+   "diaPago": "Sábado",
+   "numCliente": "01-01-09300-1774740",
+   "v2": {
+    "id": "c01",
+    "v": "v2",
+    "texto": "Buenas noches señor Francisco Javier, le escribe Angel Ubaldo de Controla Mx para la cobranza de Banco Azteca (01-01-09300-1774740). Hoy ando en su zona revisando las cuentas y su atraso es de $518. Para pasar a recibir su abono hoy mismo, ¿le queda mejor a las cuatro de la tarde o prefiere que nos veamos alrededor de las seis?",
+    "ms": 1357,
+    "tokensPrompt": 4307,
+    "largoPrompt": 15699,
+    "criticos": [],
+    "avisos": []
+   },
+   "v3": {
+    "id": "c01",
+    "v": "v3",
+    "texto": "Buenas noches, señor Francisco Javier. Soy Angel Ubaldo, de Controla Mx, por su crédito de Banco Azteca, con su número de cliente (01-01-09300-1774740). Su pago requerido es de $518. Como hoy ando por su colonia, paso directo a su casa para que no tenga que salir ni hacer filas. ¿A qué hora puedo pasar por su abono hoy?",
+    "ms": 1093,
+    "tokensPrompt": 520,
+    "largoPrompt": 1916,
+    "criticos": [],
+    "avisos": []
+   }
+  },
+  {
+   "id": "c02",
+   "situacion": "visita",
+   "tipo": "normal",
+   "nombre": "MARIA GUADALUPE TORRES SALAS",
+   "saludo": "María Guadalupe",
+   "trato": "señora",
+   "monto": 2056,
+   "dias": 4,
+   "diaPago": "Lunes",
+   "numCliente": "01-01-09301-1774741",
+   "v2": {
+    "id": "c02",
+    "v": "v2",
+    "texto": "Buenas noches Maria Guadalupe, le pido un momento de su tiempo. Soy Angel Ubaldo, gestor de Controla Mx para Banco Azteca (01-01-09301-1774741). Su cuenta presenta hoy $2,056 en atraso. Al encontrarnos recorriendo su zona, necesito que definamos si hoy le es posible cubrir un abono para quedar al corriente con lo que sigue de su crédito. Confírmeme si nos vemos a las 4 de la tarde o prefiere que pasemos a las 7 de la noche.",
+    "ms": 1379,
+    "tokensPrompt": 4336,
+    "largoPrompt": 15867,
+    "criticos": [],
+    "avisos": []
+   },
+   "v3": {
+    "id": "c02",
+    "v": "v3",
+    "texto": "Buenas noches, señora María Guadalupe, soy Angel Ubaldo de Controla Mx por su crédito de Banco Azteca con número de cliente (01-01-09301-1774741). Ando por la colonia y veo que tiene pendiente su pago de $2,056. La buena noticia es que si hoy me da su abono, su cuenta se queda al corriente y ya no se le junta nada para la próxima semana. ¿A qué hora puedo pasar por su abonito hoy martes?",
+    "ms": 1410,
+    "tokensPrompt": 525,
+    "largoPrompt": 1947,
+    "criticos": [],
+    "avisos": []
+   }
+  },
+  {
+   "id": "c03",
+   "situacion": "visita",
+   "tipo": "noContesta",
+   "nombre": "KENIA JUDITH RUVALCABA HERNANDEZ",
+   "saludo": "Kenia Judith",
+   "trato": "señorita",
+   "monto": 685,
+   "dias": 5,
+   "diaPago": "Viernes",
+   "numCliente": "01-01-09302-1774742",
+   "v2": {
+    "id": "c03",
+    "v": "v2",
+    "texto": "Buenas noches señorita Kenia Judith, hoy vuelvo a traer su rumbo con el atraso de $685 que le aparece en su cuenta (01-01-09302-1774742) de Banco Azteca; le escribe Angel Ubaldo, de Controla Mx. ¿A qué hora puedo pasar a recibir su abono hoy?",
+    "ms": 929,
+    "tokensPrompt": 5079,
+    "largoPrompt": 18455,
+    "criticos": [],
+    "avisos": []
+   },
+   "v3": {
+    "id": "c03",
+    "v": "v3",
+    "texto": "Buenas noches, señorita Kenia Judith. Soy Angel Ubaldo, de Controla Mx, por su crédito de Banco Azteca con número de cliente (01-01-09302-1774742). Su pago de hoy es de $685. Como hoy pasé por su colonia, con una respuesta corta me avisa para pasar por su abono. ¿A qué hora puedo pasar por él?",
+    "ms": 962,
+    "tokensPrompt": 519,
+    "largoPrompt": 1938,
+    "criticos": [],
+    "avisos": []
+   }
+  },
+  {
+   "id": "c04",
+   "situacion": "visita",
+   "tipo": "noContesta",
+   "nombre": "JOSE LUIS HERNANDEZ CRUZ",
+   "saludo": "José Luis",
+   "trato": "señor",
+   "monto": 760,
+   "dias": 6,
+   "diaPago": "Domingo",
+   "numCliente": "01-01-09303-1774743",
+   "v2": {
+    "id": "c04",
+    "v": "v2",
+    "texto": "Buenas noches señor Jose Luis, le escribo por el pago que trae pendiente (01-01-09303-1774743). Soy Angel Ubaldo, de Controla Mx, y su crédito es de Banco Azteca. El atraso que registra hoy es de $760. Si hoy no puede cubrir la cuota completa, dígame a qué hora le queda mejor que pase por el abono que sí tenga listo.",
+    "ms": 1136,
+    "tokensPrompt": 5069,
+    "largoPrompt": 18471,
+    "criticos": [],
+    "avisos": []
+   },
+   "v3": {
+    "id": "c04",
+    "v": "v3",
+    "texto": "Buenas noches, señor José Luis. Soy Angel Ubaldo, de Controla Mx, por su crédito de Banco Azteca con número de cliente (01-01-09303-1774743). Su pago es de $760. Yo paso directo a su casa por su abono para que no tenga que salir ni batallar. ¿A qué hora puedo pasar hoy para dejarlo arreglado?",
+    "ms": 940,
+    "tokensPrompt": 521,
+    "largoPrompt": 1936,
+    "criticos": [],
+    "avisos": []
+   }
+  },
+  {
+   "id": "c05",
+   "situacion": "visita",
+   "tipo": "noPuede",
+   "nombre": "ROSA ELENA MARTINEZ PEREZ",
+   "saludo": "Rosa Elena",
+   "trato": "señora",
+   "monto": 350,
+   "dias": 65,
+   "diaPago": "Sábado",
+   "numCliente": "01-01-09304-1774744",
+   "v2": {
+    "id": "c05",
+    "v": "v2",
+    "texto": "Buenas noches señorita Rosa Elena. Veo que su cuenta (01-01-09304-1774744) trae un saldo atrasado de $350. Soy Angel Ubaldo, de Controla Mx, y vine a ver lo de su crédito de Banco Azteca. No se preocupe si ahorita no reúne todo, con el abono que esté en sus manos hoy podemos ir avanzando y así evitamos que se le junte más. Yo me ajusto a su tiempo, así que nada más dígame a qué hora la encuentro hoy en su domicilio para pasar a recibirlo.",
+    "ms": 1247,
+    "tokensPrompt": 4380,
+    "largoPrompt": 15979,
+    "criticos": [],
+    "avisos": [
+     "Léxico de calle por escrito: ahorita. Eso se dice hablando en la puerta; escrito suena confianzudo."
+    ]
+   },
+   "v3": {
+    "id": "c05",
+    "v": "v3",
+    "texto": "Buenas noches, señora Rosa Elena, soy Angel Ubaldo, de Controla Mx, por su crédito de Banco Azteca, con su número de cliente (01-01-09304-1774744). Hoy paso por su colonia y vi que su pago de $350 todavía no entra. No se preocupe si ahorita se le juntó mucho, acuérdese que con una parte que me dé hoy ya va avanzando bien. ¿A qué hora puedo pasar por su abono hoy?",
+    "ms": 938,
+    "tokensPrompt": 544,
+    "largoPrompt": 1998,
+    "criticos": [],
+    "avisos": [
+     "Léxico de calle por escrito: ahorita. Eso se dice hablando en la puerta; escrito suena confianzudo."
+    ]
+   }
+  },
+  {
+   "id": "c06",
+   "situacion": "visita",
+   "tipo": "noPuede",
+   "nombre": "JUAN CARLOS MENDOZA RIOS",
+   "saludo": "Juan Carlos",
+   "trato": "señor",
+   "monto": 1540,
+   "dias": 85,
+   "diaPago": "Jueves",
+   "numCliente": "01-01-09305-1774745",
+   "v2": {
+    "id": "c06",
+    "v": "v2",
+    "texto": "Buenas noches señor Juan Carlos, hoy ando por su zona y paso a saludarlo de una vez, mi nombre es Angel Ubaldo y vengo de Controla Mx por su cuenta de Banco Azteca (01-01-09305-1774745). Le informo que su atraso actual es de $1,540. Para ver la forma de avanzar hoy con su crédito, dígame cuánto puede abonar y a qué hora lo veo hoy mismo para pasar por ello.",
+    "ms": 1135,
+    "tokensPrompt": 4457,
+    "largoPrompt": 16275,
+    "criticos": [],
+    "avisos": []
+   },
+   "v3": {
+    "id": "c06",
+    "v": "v3",
+    "texto": "Buenas noches, señor Juan Carlos. Soy Angel Ubaldo, de Controla Mx, por su crédito de Banco Azteca, con su número de cliente (01-01-09305-1774745). Su pago de esta semana es de $1,540. Hoy paso por su colonia y no se preocupe si ahorita no junta todo, con lo que tenga me apoya. ¿A qué hora puedo pasar por su abono hoy?",
+    "ms": 875,
+    "tokensPrompt": 543,
+    "largoPrompt": 1980,
+    "criticos": [],
+    "avisos": [
+     "Léxico de calle por escrito: ahorita. Eso se dice hablando en la puerta; escrito suena confianzudo."
+    ]
+   }
+  },
+  {
+   "id": "c07",
+   "situacion": "visita",
+   "tipo": "molesto",
+   "nombre": "ANA KAREN LOPEZ GARZA",
+   "saludo": "Ana Karen",
+   "trato": "señorita",
+   "monto": 1250,
+   "dias": 5,
+   "diaPago": "Lunes",
+   "numCliente": "01-01-09306-1774746",
+   "v2": {
+    "id": "c07",
+    "v": "v2",
+    "texto": "Buenas noches señorita Ana, su cuenta se puede mover hoy con la cantidad que usted decida; le escribe Angel Ubaldo, de Controla Mx, que atiende la cobranza de Banco Azteca (01-01-09306-1774746). Perdone que le escriba. Se lo pongo con el dato: me aparece $1,250 de atraso. No hace falta el total y yo paso a recogerlo. ¿A qué hora la encuentro hoy?",
+    "ms": 823,
+    "tokensPrompt": 4432,
+    "largoPrompt": 16040,
+    "criticos": [],
+    "avisos": []
+   },
+   "v3": {
+    "id": "c07",
+    "v": "v3",
+    "texto": "Buenas noches, señorita Ana Karen. Soy Angel Ubaldo, de Controla Mx, por su crédito de Banco Azteca, con su número de cliente (01-01-09306-1774746). Hoy paso por su colonia y tengo pendiente su pago de $1,250. Con que me diga la hora, yo paso y listo. ¿A qué hora puedo pasar hoy por su abono?",
+    "ms": 773,
+    "tokensPrompt": 521,
+    "largoPrompt": 1908,
+    "criticos": [],
+    "avisos": []
+   }
+  },
+  {
+   "id": "c08",
+   "situacion": "visita",
+   "tipo": "molesto",
+   "nombre": "JORGE ALBERTO YANEZ ESPINOZA",
+   "saludo": "Jorge Alberto",
+   "trato": "señor",
+   "monto": 4380,
+   "dias": 6,
+   "diaPago": "Viernes",
+   "numCliente": "01-01-09307-1774747",
+   "v2": {
+    "id": "c08",
+    "v": "v2",
+    "texto": "Buenas noches, señor Jorge Alberto. Soy Angel Ubaldo, le escribo de Controla Mx respecto a los créditos de Banco Azteca (01-01-09307-1774747). Comprende que le escriba de esto, pero le informo que el saldo pendiente en su cuenta es de $4,380. ¿A qué hora nos vemos hoy para pasar a recibir su abono o, si se le complica, a qué hora me propone que pasemos más tarde?",
+    "ms": 1102,
+    "tokensPrompt": 4355,
+    "largoPrompt": 15661,
+    "criticos": [],
+    "avisos": []
+   },
+   "v3": {
+    "id": "c08",
+    "v": "v3",
+    "texto": "Buenas noches, señor Jorge Alberto. Soy Angel Ubaldo, de Controla Mx, por su crédito de Banco Azteca, con su número de cliente (01-01-09307-1774747). Su pago requerido es de $4,380. Hoy paso por su colonia y me encargo de pasar por su abono para que no pierda tiempo saliendo. ¿A qué hora puedo pasar por él hoy?",
+    "ms": 832,
+    "tokensPrompt": 524,
+    "largoPrompt": 1928,
+    "criticos": [],
+    "avisos": []
+   }
+  },
+  {
+   "id": "c09",
+   "situacion": "seguimiento",
+   "tipo": "normal",
+   "nombre": "FRANCISCO JAVIER RAMIREZ LUNA",
+   "saludo": "Francisco Javier",
+   "trato": "señor",
+   "monto": 518,
+   "dias": 3,
+   "diaPago": "Sábado",
+   "numCliente": "01-01-09308-1774748",
+   "v2": {
+    "id": "c09",
+    "v": "v2",
+    "texto": "Buenas noches señor Francisco Javier, soy Angel Ubaldo, de Controla Mx. Como referencia de su cuenta (01-01-09308-1774748) de Banco Azteca, el monto pendiente registrado es de $518. Le escribo para saber si su abono de esta semana ya quedó realizado. Si prefiere que hoy mismo pase a recibirlo a su domicilio o necesita verificar algún dato, ¿qué le parece si me confirma por favor?",
+    "ms": 1055,
+    "tokensPrompt": 4610,
+    "largoPrompt": 16923,
+    "criticos": [
+     "Frase que ningún gestor usa: «le parece bien / qué le parece» (termina en la pregunta de hoy, sin pedirle aprobación). Reescribe esa parte como la diría un gestor por WhatsApp: sencillo, amable y sin literatura."
+    ],
+    "avisos": []
+   },
+   "v3": {
+    "id": "c09",
+    "v": "v3",
+    "texto": "Buenas noches, señor Francisco Javier. Soy Angel Ubaldo, de Controla Mx, por su crédito de Banco Azteca con su número de cliente (01-01-09308-1774748). Su pago pendiente es de $518. Como hoy es martes y su abono quedó pendiente desde el sábado, yo mismo puedo pasar a su casa para que no tenga que hacer filas ni salir. ¿Ya pudo hacer su pago o a qué hora paso por su abono?",
+    "ms": 886,
+    "tokensPrompt": 527,
+    "largoPrompt": 1922,
+    "criticos": [],
+    "avisos": []
+   }
+  },
+  {
+   "id": "c10",
+   "situacion": "seguimiento",
+   "tipo": "normal",
+   "nombre": "MARIA GUADALUPE TORRES SALAS",
+   "saludo": "María Guadalupe",
+   "trato": "señora",
+   "monto": 2056,
+   "dias": 4,
+   "diaPago": "Lunes",
+   "numCliente": "01-01-09309-1774749",
+   "v2": {
+    "id": "c10",
+    "v": "v2",
+    "texto": "Buenas noches, señora Maria Guadalupe. Le escribo sobre su cuenta (01-01-09309-1774749) de Banco Azteca, la cual registra hoy un atraso de $2,056; soy Angel Ubaldo de Controla Mx. Agradezco de antemano que me lea. ¿Ya habrá quedado cubierto ese pago, o continúa pendiente? Hoy puedo pasar a recibirle su abono o brindarle la información que necesite sobre su crédito; hágamelo saber por favor.",
+    "ms": 1127,
+    "tokensPrompt": 4659,
+    "largoPrompt": 17166,
+    "criticos": [],
+    "avisos": []
+   },
+   "v3": {
+    "id": "c10",
+    "v": "v3",
+    "texto": "Buenas noches, señora María Guadalupe. Soy Angel Ubaldo, de Controla Mx, por su crédito de Banco Azteca, con su número de cliente (01-01-09309-1774749). Su pago que quedó pendiente desde ayer lunes es de $2,056. Como hoy ando cerca, yo paso por su abono directamente a su casa para que no tenga que ir a hacer filas ni salir a ningún lado. ¿Ya pudo hacer su pago o a qué hora paso hoy por su dinerito?",
+    "ms": 860,
+    "tokensPrompt": 529,
+    "largoPrompt": 1923,
+    "criticos": [],
+    "avisos": []
+   }
+  },
+  {
+   "id": "c11",
+   "situacion": "seguimiento",
+   "tipo": "noContesta",
+   "nombre": "KENIA JUDITH RUVALCABA HERNANDEZ",
+   "saludo": "Kenia Judith",
+   "trato": "señorita",
+   "monto": 685,
+   "dias": 5,
+   "diaPago": "Viernes",
+   "numCliente": "01-01-09310-1774750",
+   "v2": {
+    "id": "c11",
+    "v": "v2",
+    "texto": "Buenas noches, señorita Kenia Judith, le escribe Angel Ubaldo; le escribo de Controla Mx por los créditos de Banco Azteca (01-01-09310-1774750). El atraso registrado en su cuenta es de $685. Como hoy ando por su zona, puedo pasar a recibir su abono o resolverle las dudas que tenga de su cuenta, decida usted y avíseme por favor.",
+    "ms": 996,
+    "tokensPrompt": 5374,
+    "largoPrompt": 19655,
+    "criticos": [],
+    "avisos": []
+   },
+   "v3": {
+    "id": "c11",
+    "v": "v3",
+    "texto": "Buenas noches, señorita Kenia Judith. Soy Angel Ubaldo, de Controla Mx, por su crédito de Banco Azteca con su número de cliente (01-01-09310-1774750). Su pago requerido es de $685. Yo mismo paso por él a su casa para que no tenga que moverse. ¿Ya pudo hacer su pago o a qué hora paso hoy por su abono?",
+    "ms": 794,
+    "tokensPrompt": 530,
+    "largoPrompt": 1949,
+    "criticos": [],
+    "avisos": []
+   }
+  },
+  {
+   "id": "c12",
+   "situacion": "seguimiento",
+   "tipo": "noContesta",
+   "nombre": "JOSE LUIS HERNANDEZ CRUZ",
+   "saludo": "José Luis",
+   "trato": "señor",
+   "monto": 760,
+   "dias": 6,
+   "diaPago": "Domingo",
+   "numCliente": "01-01-09311-1774751",
+   "v2": {
+    "id": "c12",
+    "v": "v2",
+    "texto": "Buenas noches señor Jose Luis (01-01-09311-1774751), le escribe Angel Ubaldo de Controla Mx con los créditos de Banco Azteca para ver lo pendiente del saldo de $760. ¿Hoy le es posible recibirme para dejar esto cubierto o checar su cuenta?",
+    "ms": 995,
+    "tokensPrompt": 5352,
+    "largoPrompt": 19621,
+    "criticos": [],
+    "avisos": []
+   },
+   "v3": {
+    "id": "c12",
+    "v": "v3",
+    "texto": "Buenas noches, señor José Luis. Soy Angel Ubaldo, de Controla Mx, por su crédito de Banco Azteca con número (01-01-09311-1774751). Su pago requerido es de $760. Con una respuesta corta me avisa y paso hoy mismo por su abono. ¿Ya pudo hacer su pago o a qué hora paso por él hoy?",
+    "ms": 881,
+    "tokensPrompt": 524,
+    "largoPrompt": 1939,
+    "criticos": [],
+    "avisos": []
+   }
+  },
+  {
+   "id": "c13",
+   "situacion": "seguimiento",
+   "tipo": "noPuede",
+   "nombre": "ROSA ELENA MARTINEZ PEREZ",
+   "saludo": "Rosa Elena",
+   "trato": "señora",
+   "monto": 350,
+   "dias": 45,
+   "diaPago": "Sábado",
+   "numCliente": "01-01-09312-1774752",
+   "v2": {
+    "id": "c13",
+    "v": "v2",
+    "texto": "Buenas noches señorita Rosa Elena, le escribe Angel Ubaldo, gestor de Controla Mx con el crédito de Banco Azteca (01-01-09312-1774752). Hoy le comparto que en su cuenta aparece un saldo pendiente de $350. Me gustaría saber si ya realizó su pago o si le quedó algo pendiente de cubrir. Si necesita que pase hoy mismo por su abono o aclararle algo de su cuenta, yo me muevo hacia su zona. ¿Será buen momento para pasar hoy a saludarla?",
+    "ms": 1190,
+    "tokensPrompt": 4704,
+    "largoPrompt": 17258,
+    "criticos": [],
+    "avisos": []
+   },
+   "v3": {
+    "id": "c13",
+    "v": "v3",
+    "texto": "Buenas noches, señora Rosa Elena. Soy Angel Ubaldo, de Controla Mx, por su crédito de Banco Azteca con el número (01-01-09312-1774752). Mire, su pago quedó pendiente desde el sábado y ahorita son $350. La idea es que no se le junte más, así que si hoy no completa todo, lo que le abone le ayuda bastante a bajarle al atraso. ¿Ya pudo hacer su pago o a qué hora paso hoy por su abono?",
+    "ms": 884,
+    "tokensPrompt": 553,
+    "largoPrompt": 2021,
+    "criticos": [],
+    "avisos": [
+     "Léxico de calle por escrito: ahorita. Eso se dice hablando en la puerta; escrito suena confianzudo."
+    ]
+   }
+  },
+  {
+   "id": "c14",
+   "situacion": "seguimiento",
+   "tipo": "noPuede",
+   "nombre": "JUAN CARLOS MENDOZA RIOS",
+   "saludo": "Juan Carlos",
+   "trato": "señor",
+   "monto": 1540,
+   "dias": 65,
+   "diaPago": "Jueves",
+   "numCliente": "01-01-09313-1774753",
+   "v2": {
+    "id": "c14",
+    "v": "v2",
+    "texto": "Buenas noches señor Juan Carlos, soy Angel Ubaldo, le escribo de Controla Mx para ver lo de su crédito de Banco Azteca (01-01-09313-1774753). De este lado me aparece un atraso de $1,540. Le pregunto si por casualidad ya pudo realizar su abono o si le quedó pendiente para este día. Si hoy le es posible, avíseme para pasar por él o para ver en persona cualquier detalle que tenga sobre la cuenta. ¿Cree que podamos vernos hoy?",
+    "ms": 1122,
+    "tokensPrompt": 4595,
+    "largoPrompt": 16854,
+    "criticos": [],
+    "avisos": []
+   },
+   "v3": {
+    "id": "c14",
+    "v": "v3",
+    "texto": "Buenas noches, señor Juan Carlos, espero que se encuentre muy bien en este cierre de día. Le escribe Angel Ubaldo, de Controla Mx, por lo de su crédito de Banco Azteca con número (01-01-09313-1774753). Vi que le quedó pendiente su pago de $1,540 del jueves pasado y le quería comentar algo. Mire, no se preocupe si ahorita no junta todo, pásele una partecita hoy mismo para que le vaya bajando al atraso y no se le haga más pesado. ¿Ya alcanzó a hacer su pago o a qué hora me deja pasar por su abono hoy?",
+    "ms": 1045,
+    "tokensPrompt": 569,
+    "largoPrompt": 2077,
+    "criticos": [],
+    "avisos": [
+     "Léxico de calle por escrito: ahorita. Eso se dice hablando en la puerta; escrito suena confianzudo."
+    ]
+   }
+  },
+  {
+   "id": "c15",
+   "situacion": "seguimiento",
+   "tipo": "molesto",
+   "nombre": "ANA KAREN LOPEZ GARZA",
+   "saludo": "Ana Karen",
+   "trato": "señorita",
+   "monto": 1250,
+   "dias": 5,
+   "diaPago": "Lunes",
+   "numCliente": "01-01-09314-1774754",
+   "v2": {
+    "id": "c15",
+    "v": "v2",
+    "texto": "Buenas noches señorita Ana, soy Angel Ubaldo, le escribo de Controla Mx por el crédito (01-01-09314-1774754) de Banco Azteca. El atraso que me aparece pendiente al día de hoy es de $1,250. Para saber si quedó cubierto o si paso por su domicilio a recibir su abono, ¿me confirma por favor?",
+    "ms": 1038,
+    "tokensPrompt": 4630,
+    "largoPrompt": 16768,
+    "criticos": [],
+    "avisos": []
+   },
+   "v3": {
+    "id": "c15",
+    "v": "v3",
+    "texto": "Buenas noches, señorita Ana Karen. Soy Angel Ubaldo, de Controla Mx, por su crédito de Banco Azteca, con su número de cliente (01-01-09314-1774754). Su pago requerido es de $1,250. Yo me encargo de pasar por él para que usted no se preocupe por salir. ¿Ya pudo hacer su pago o a qué hora puedo pasar hoy por su abono?",
+    "ms": 1007,
+    "tokensPrompt": 532,
+    "largoPrompt": 1932,
+    "criticos": [],
+    "avisos": []
+   }
+  },
+  {
+   "id": "c16",
+   "situacion": "seguimiento",
+   "tipo": "molesto",
+   "nombre": "JORGE ALBERTO YANEZ ESPINOZA",
+   "saludo": "Jorge Alberto",
+   "trato": "señor",
+   "monto": 4380,
+   "dias": 6,
+   "diaPago": "Viernes",
+   "numCliente": "01-01-09315-1774755",
+   "v2": {
+    "id": "c16",
+    "v": "v2",
+    "texto": "Buenas noches señor Jorge Alberto, perdone que le escriba sin previo aviso. Soy Angel Ubaldo, le escribo de Controla Mx con respecto a su crédito de Banco Azteca (01-01-09315-1774755). El sistema me marca hoy un saldo pendiente de $4,380. ¿Me confirma si ya quedó cubierto, o prefiere que hoy pase a recibir su abono o le comparta información de su cuenta?",
+    "ms": 921,
+    "tokensPrompt": 4618,
+    "largoPrompt": 16743,
+    "criticos": [],
+    "avisos": []
+   },
+   "v3": {
+    "id": "c16",
+    "v": "v3",
+    "texto": "Buenas noches, señor Jorge Alberto. Soy Angel Ubaldo, de Controla Mx, por su crédito de Banco Azteca con número de cliente (01-01-09315-1774755). Su pago requerido es de $4,380. Nomás me avisa a qué hora paso hoy por su abono y listo. ¿Ya pudo pagar o a qué hora paso por lo de su cuenta?",
+    "ms": 875,
+    "tokensPrompt": 527,
+    "largoPrompt": 1916,
+    "criticos": [],
+    "avisos": []
+   }
+  }
+ ]
+}

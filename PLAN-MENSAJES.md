@@ -51,7 +51,7 @@ Tres clientes distintos, sin menús nuevos: la app ya sabe distinguirlos.
    razón para abonar hoy, la pregunta al final) · nunca (amenazas, ofertas sin
    PAX, terceros, firma, emojis). Los pools describen el movimiento, no traen
    la frase (lección de `frases-dictadas`). ~1,900 caracteres.
-2. **Comparación a ciegas con el modelo real** —
+2. **Comparación a ciegas con el modelo real** (y, desde la ronda 3, por piezas: `herramientas/rondas-mensajes/`) —
    `herramientas/comparar-prompts.mjs` arma los dos prompts (v2 de producción
    y v3) para un banco de 16 casos (ruta de hoy y día de pago pasado × los
    cuatro tipos de cliente), pide el texto a Gemini por el `gemini-proxy` de
@@ -94,7 +94,8 @@ Tres clientes distintos, sin menús nuevos: la app ya sabe distinguirlos.
 | Limpieza del léxico (v422) | Hecho, en producción |
 | Prototipo v3 y banco de casos | Hecho (dos ajustes previos: el primer v3 salía seco y repetía «aunque sea una parte»; el segundo copiaba la instrucción de la pregunta) |
 | Ronda 1 (16 casos) | **16 de 16 «Ninguno sirve».** Notas: «yo mismo paso por su pago» suena raro (pasar es su trabajo de ese día, no un favor); el cierre del v3 es «muy directo»; del v2 no gustan «yo me muevo hacia su zona» ni «será buen momento para saludarla». No tachó palabras: la página cambia |
-| Ronda 2 (16 casos) | Publicada el 30-sep. v3: sin favores (fuera «yo mismo paso», «directo a su casa», «que no tenga que salir»), razones sobre lo que gana él, cierre amable que no presiona, trato sencillo al inicio; al que le molesta no se le dan razones. Los dos prompts pasan por la segunda vuelta del guardrail, como en producción. La página suma botones de motivo y «Lo corrijo yo» (Angel edita el mensaje como lo mandaría) |
+| Ronda 2 (16 casos) | **16 de 16 «Ninguno sirve»**, ninguna corrección escrita. Motivos: «Le falta trato» 11, «Suena raro» 11, «Frase que no usamos» 6, «Muy directo» 5, «Muy corto» 3. Tachó «requerido», «que me dé», «sin avisarle», «decida usted». Nota: el v3 «muy muy directo»; el v2 «es bueno pero está mal estructurado». Fallo de la página: tocar palabras selecciona texto en el teléfono y bloquea los botones (se quitó) |
+| Ronda 3 (por piezas) | Publicada el 30-sep. Cambio de método: comparar mensajes completos no converge (cada uno falla en varias cosas a la vez). Ahora Angel marca frases sueltas por pieza —saludo, presentarse, número de cliente, monto, razón, al que no puede, pregunta final (ruta y día de pago), al que no contesta, al que le molesta, despedida— y puede escribir o dictar la suya. Con eso se arma v3 con sus palabras y se vuelve a comparar contra v2 |
 | v3 en producción, detrás del interruptor | Pendiente |
 | Modelo | Pendiente |
 | Los demás tipos de mensaje | Pendiente |

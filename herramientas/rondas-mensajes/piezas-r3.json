@@ -1,0 +1,77 @@
+{"ronda":"p1","etiqueta":"Ronda 3 · por piezas","piezas":[
+{"id":"saludo","titulo":"Cómo empieza: saludo y trato","frases":[
+"Buenas noches, señor Francisco, ¿cómo está?",
+"Buenas noches, señor Francisco, espero que se encuentre bien.",
+"Buenas noches, señor Francisco, ¿cómo le va?",
+"Buenas noches, señor Francisco, qué gusto saludarlo.",
+"Buenas noches, señor Francisco, disculpe que le escriba a esta hora.",
+"Buenas noches, señor Francisco.",
+"Hola, buenas noches, señor Francisco.",
+"Buenas noches, don Francisco, ¿cómo está?"]},
+{"id":"presentarse","titulo":"Cómo te presentas","frases":[
+"Le saluda Angel Ubaldo, de Controla Mx, por su crédito de Banco Azteca.",
+"Soy Angel Ubaldo, gestor de Controla Mx, y le escribo por su crédito de Banco Azteca.",
+"Le escribe Angel Ubaldo, de Controla Mx, de parte de Banco Azteca.",
+"Mi nombre es Angel Ubaldo, trabajo con Controla Mx en la cobranza de Banco Azteca.",
+"Le escribe Angel Ubaldo, su gestor de Controla Mx, por su crédito de Banco Azteca.",
+"Le escribo de Controla Mx por su crédito de Banco Azteca; soy Angel Ubaldo."]},
+{"id":"numero","titulo":"El número de cliente","contexto":"Hoy va entre paréntesis, después de nombrar el crédito.","frases":[
+"…por su crédito de Banco Azteca (01-01-09300-1774740).",
+"…por su crédito de Banco Azteca con número de cliente 01-01-09300-1774740.",
+"…por su cuenta 1774740 de Banco Azteca.",
+"Sin número: no hace falta en el mensaje."]},
+{"id":"monto","titulo":"Cómo dices el monto","contexto":"Ruta de hoy: sabes que no ha pagado.","frases":[
+"Su pago requerido es de $518.",
+"Su pago de esta semana es de $518.",
+"Tiene pendiente un pago de $518.",
+"Me aparece pendiente su abono de $518.",
+"Su cuenta tiene un atraso de $518.",
+"Para ponerse al corriente son $518.",
+"Su saldo vencido es de $518."]},
+{"id":"razon","titulo":"La razón para abonar hoy","frases":[
+"Con su abono de hoy queda al corriente.",
+"Así su cuenta se mantiene al día.",
+"Así no se le junta con el pago de la próxima semana.",
+"Así cuida su historial con Banco Azteca.",
+"Así ya no tiene pendientes en su crédito.",
+"Ninguna razón: mejor ir directo a la pregunta."]},
+{"id":"noPuede","titulo":"Al cliente que le cuesta pagar","frases":[
+"Si no lo tiene completo, con una parte que abone hoy ya avanza.",
+"Aunque sea una parte, ya cuenta.",
+"¿Con cuánto me puede apoyar hoy?",
+"No se preocupe si no está completo, lo que pueda hoy.",
+"¿Con cuánto podría abonar hoy?",
+"Lo que pueda dar hoy le ayuda a ir saliendo.",
+"Sé que a veces no se puede completo."]},
+{"id":"preguntaVisita","titulo":"Cómo preguntas al final (ruta de hoy)","frases":[
+"¿A qué hora puedo pasar por su abono?",
+"¿Le puedo pasar a recoger hoy su abono?",
+"¿A qué hora lo encuentro en su domicilio?",
+"¿Me dice a qué hora paso?",
+"¿Cómo ve, paso hoy por su abono?",
+"¿Me podría indicar a qué hora puedo pasar?",
+"Quedo al pendiente de su respuesta para pasar hoy."]},
+{"id":"preguntaPago","titulo":"Cómo preguntas si ya pagó (ya pasó su día de pago)","frases":[
+"¿Ya pudo realizar su pago?",
+"¿Ya quedó cubierto su pago de esta semana?",
+"¿Me confirma si ya hizo su pago?",
+"¿Ya pudo pagar o paso hoy por su abono?",
+"Si ya pagó, me manda su comprobante por favor; si no, ¿paso hoy por su abono?",
+"Quería saber si ya pudo hacer su pago."]},
+{"id":"noContesta","titulo":"Al que no ha contestado: cómo lo retomas","frases":[
+"Buenas noches, señor Francisco, le escribo otra vez por su crédito de Banco Azteca.",
+"Buenas noches, señor Francisco, solo para confirmar lo de su pago de hoy.",
+"Buenas noches, señor Francisco, ¿me regala un minuto?",
+"Buenas noches, señor Francisco, ¿me confirma si hoy paso por su abono?"]},
+{"id":"molesto","titulo":"Al que le molesta que le escriban","frases":[
+"Buenas noches, señor Francisco. Solo para confirmar: ¿a qué hora paso hoy por su abono?",
+"Buenas noches, señor Francisco, disculpe la molestia. ¿Hoy puedo pasar por su abono?",
+"Buenas noches, señor Francisco. Usted dígame la hora y paso.",
+"Buenas noches, señor Francisco. Seré breve: ¿hoy puedo pasar por su abono?"]},
+{"id":"despedida","titulo":"Cómo termina, después de la pregunta","frases":[
+"Quedo al pendiente.",
+"Gracias, que tenga buena noche.",
+"Saludos.",
+"Gracias.",
+"Sin despedida: termina en la pregunta."]}
+]}
