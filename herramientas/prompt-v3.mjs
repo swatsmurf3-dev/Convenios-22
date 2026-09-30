@@ -107,11 +107,11 @@ Responde solo con el texto del mensaje.`;
 // van ahora exactas como las pidió y las tres formas usan su frase del
 // monto; solo cambia la forma de pedir.
 //
-// Controla Mx: las disposiciones de la CONDUSEF para despachos de cobranza
-// (DOF 07-oct-2014, disposición cuarta, fracción II: «Indicar al Deudor, en
-// el primer contacto que establezcan…») piden el nombre del despacho EN EL
-// PRIMER CONTACTO. Estos casos son clientes que ya conoce; el primer
-// mensaje a un cliente nuevo tiene que seguir nombrando a Controla Mx.
+// Controla Mx no va en ningún mensaje, tampoco en el primero: decisión de
+// Angel («los clientes no conocen Controla Mx y desconfían»), tomada
+// sabiendo que la CONDUSEF pide el nombre del despacho en el primer
+// contacto (DOF 07-oct-2014, disposición cuarta, fracción II). Ver
+// PLAN-MENSAJES.md, «Pendiente de decidir».
 export const ENFOQUES = ['visita', 'conserva', 'apoyo'];
 
 export function promptEnfoque(c, { gestor, ahora, enfoque } = {}) {

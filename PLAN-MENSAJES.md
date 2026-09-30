@@ -83,9 +83,9 @@ Tres clientes distintos, sin menús nuevos: la app ya sabe distinguirlos.
   informar consecuencias reales sí, amenazas no; la IA nunca calcula ni ofrece
   montos, descuentos ni planes sin el PAX; una petición por mensaje; el monto
   como dato en su propia frase; no se le explica la cuenta.
-- La identificación: nombre del gestor, Banco Azteca y el número de cliente
-  entre paréntesis; Controla Mx en el primer contacto (ver «Pendiente de
-  decidir»).
+- La identificación: «Mi nombre es <gestor>, gestor de cobranza de Banco
+  Azteca» y el número de cliente entre paréntesis. **Nunca «Controla Mx»**,
+  ni en el primer mensaje (decisión de Angel, ver abajo).
 - La lista de frases de Angel en el guardrail y `lexico-gestor.mjs` en el CI.
 
 ## En qué paso vamos
@@ -114,7 +114,7 @@ Ronda 1, lo que se midió antes de votar (16 casos, `gemini-3.5-flash-lite`):
 
 ## Pendiente de decidir
 
-- **«Controla Mx» solo en el primer contacto** (decidido en la ronda 7). Las disposiciones de la CONDUSEF para despachos de cobranza (DOF 07-oct-2014, disposición cuarta, fracción II, verificado en el DOF) empiezan «Indicar al Deudor, en el primer contacto que establezcan…» y piden ahí el nombre del despacho, el del gestor y la entidad financiera; no hay otra fracción que pida repetirlo en cada gestión. Con clientes que ya conoce, Angel se presenta «gestor de cobranza de Banco Azteca». En producción, el primer mensaje a un cliente sin historial tiene que seguir nombrando a Controla Mx (y lo demás que pide la fracción II): la app lo sabe por la memoria del cliente.
+- **Sin «Controla Mx» en ningún mensaje, tampoco en el primero** (decisión de Angel, 30-sep: «la mayoría de clientes no conocen Controla Mx y desconfían, cuando somos los mismos gestores de Banco Azteca»). Se le informó antes de decidir: las disposiciones de la CONDUSEF para despachos de cobranza (DOF 07-oct-2014, disposición cuarta, fracción II, verificado en el DOF) empiezan «Indicar al Deudor, en el primer contacto que establezcan…» y piden ahí el nombre del despacho, el del gestor y la entidad financiera. Esa fracción habla del primer contacto por cualquier medio; en campo suele ser la visita en persona, no el WhatsApp. El mensaje no se encarga de esa identificación.
 - **Para confirmar con el supervisor:** la misma disposición cuarta, fracción VII, inciso g), pide al despacho abstenerse de «Recibir por cualquier medio y de manera directa el pago del adeudo». Si el abono que recibe el gestor queda registrado en el sistema de Banco Azteca con su recibo, lo recibe el banco; si no, «paso a recibirle su abono» describe justo eso. No se cambió nada por esto.
 - **El nombre del saludo en producción:** `nombrePilaIA` saluda con hasta dos nombres («Francisco Javier»); Angel escogió el primero («señor Francisco»). Decidir los compuestos que se dicen juntos (José Luis, Juan Carlos, María Guadalupe). De paso: «ANA KAREN LOPEZ GARZA» sale con pila «Ana» y apellidos «Karen Lopez Garza» (Karen no está en `PILAS_IA`).
 - **Cómo sabe la app el tipo de cliente** en producción (qué cuenta como «no
