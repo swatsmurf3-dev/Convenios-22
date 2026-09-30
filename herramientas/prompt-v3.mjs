@@ -177,6 +177,19 @@ export const ESTILOS = ['cercano', 'comprensivo', 'horario'];
 // más variables y algunas veces detallar más». Los demás: «suena raro», «no
 // consigue el abono», «nadie dice la vuelta». Tres variantes del cercano.
 export const ESTILOS_R9 = ['cercano', 'detallado', 'cercanoHora'];
+// Ronda 10: en la 9 sirvieron 4 (3 del detallado, 1 del cercano corto; el
+// que pregunta la hora, ninguno). Con el que contesta normal ya funciona;
+// con el que no contesta y el que le molesta, todavía no. Ahora el modelo
+// escribe desde SUS MENSAJES APROBADOS (la parte libre, sin la base), con
+// otras palabras. Dos muestras del mismo prompt contra el detallado de la 9,
+// para ver si aguanta variar.
+export const ESTILOS_R10 = ['detallado', 'ejemplos', 'ejemplos2'];
+export const APROBADOS = [
+  { ronda: 'r9', caso: 'c01', texto: 'Gusto en saludarlo nuevamente. Hoy puedo pasar a su domicilio a recibir su abono. ¿Cree que hoy pueda abonar algo?' },
+  { ronda: 'r9', caso: 'c01', texto: '¿Cómo le ha ido en esta semana? Hoy puedo pasar a su domicilio a recibir su abono. No es necesario que cubra todo el atraso, lo que esté en sus posibilidades está bien. ¿Cree que hoy pueda abonar algo?' },
+  { ronda: 'r9', caso: 'c09', texto: '¿Cómo le ha ido estos días? Hoy puedo pasar a su domicilio a recibir lo que tenga a la mano, no es necesario que sea todo el pago completo. ¿Cree que hoy pueda abonar algo?' },
+  { ronda: 'r9', caso: 'c13', texto: '¿Cómo se encuentra el día de hoy? Hoy puedo pasar a su domicilio a recibir lo que tenga a su alcance, ya que una parte también cuenta aunque no sea completo. ¿Cree que hoy pueda abonar algo?' },
+];
 
 // Lo que salió cuando el modelo escribió libre (ronda 6) y lo que Angel tachó.
 export const NO_DECIR_LIBRE = [
@@ -194,11 +207,24 @@ export const NO_DECIR_LIBRE = [
   { rx: /\bnos\s+sirve\b|\bavanzamos\b|\bpensando\s+en\s+usted\b/i, nombre: '«nos sirve», «avanzamos», «pensando en usted»' },
   // Ronda 8.
   { rx: /\bvuelta\b/i, nombre: '«la vuelta» (nadie lo dice)' },
+  // Ronda 9: lo que tenían los rechazados.
+  { rx: /\bme\s+sirve\b|\bdon\s+[A-ZÁÉÍÓÚ]|\bdoña\s+[A-ZÁÉÍÓÚ]|\bpodemos\b/, nombre: '«me sirve», «don/doña» (va señor/señora), «podemos»' },
+  { rx: /\bdeseo\s+que\b|\bde\s+salud\b|\bme\s+interesa\b|\bme\s+comunico\b|\bcomprendo\b|\bimprevistos?\b|\bse\s+aprietan\b|\bfacilitar\w*|\ben\s+sus\s+manos\b/i, nombre: '«deseo que…», «de salud», «me interesa saber», «me comunico», «comprendo», «imprevistos», «facilitarle»' },
   { rx: /\bnos\s+(podr[ií]a|puede)\b|\bsuma\b|\baport\w*|\bme\s+adapto\b|\bdebida\b|\btrasladar\w*/i, nombre: '«nos podría apoyar», «suma», «aportar», «me adapto», lo formal' },
 ];
 
 export function promptLibre(c, { gestor, ahora, estilo } = {}) {
-  if (!ESTILOS.includes(estilo) && !ESTILOS_R9.includes(estilo)) throw new Error('estilo desconocido: ' + estilo);
+  if (![...ESTILOS, ...ESTILOS_R9, ...ESTILOS_R10].includes(estilo)) throw new Error('estilo desconocido: ' + estilo);
+  const conEjemplos = estilo === 'ejemplos' || estilo === 'ejemplos2';
+  // Para que no salgan iguales: cada muestra arranca con otra pregunta de sus
+  // aprobados, rotando por caso (en producción rotaría por cliente y día).
+  const n = parseInt(String(c.id).replace(/\D/g, ''), 10) || 0;
+  const APERTURAS_LIBRES = ['¿Cómo le ha ido esta semana?', '¿Cómo se encuentra el día de hoy?',
+    `Gusto en saludar${/^señor(a|ita)$/.test(c.trato || '') ? 'la' : 'lo'} nuevamente.`, '¿Cómo ha estado estos días?'];
+  // Los casos de las rondas son los impares (c01, c03…): con n a secas solo salían dos de las cuatro.
+  const aperturaLibre = APERTURAS_LIBRES[(Math.floor(n / 2) + (estilo === 'ejemplos2' ? 2 : 0)) % APERTURAS_LIBRES.length];
+  // Al que no contesta, la segunda muestra le da otra salida: que le marque.
+  const otraSalida = estilo === 'ejemplos2' && c.tipo === 'noContesta';
   const { hora } = ahoraLocal(ahora);
   const saludo = hora < 12 ? 'buenos días' : hora < 19 ? 'buenas tardes' : 'buenas noches';
   const buen = hora < 12 ? 'buen día' : hora < 19 ? 'buena tarde' : 'buena noche';
@@ -238,7 +264,9 @@ Hoy: ${hoy}${cliente ? '\nEl cliente: ' + cliente : ''}
 Empieza EXACTAMENTE con estas tres frases:
 «${entrada}» «Mi nombre es ${gestor}, gestor de cobranza de Banco Azteca.» «Su cuenta (${c.numCliente}) tiene un atraso de ${dinero(c.monto)}.»
 
-Después escribe tú 3 o 4 frases, así: ${forma}
+${conEjemplos ? `Después escribe tú la parte que sigue. Así la escribe Angel en mensajes que ya aprobó (solo esa parte, sin la entrada):
+${APROBADOS.map(a => '- ' + a.texto).join('\n')}
+Escribe una nueva con el mismo trato, el mismo largo y el mismo orden (cómo está → hoy puedes pasar a su domicilio → no tiene que ser completo → le pides el abono de hoy), pero con tus palabras: no copies ninguna igual.${seguimiento ? ' Primero va «Si ya pagó, me manda su comprobante por favor».' : ''} Empieza esa parte con «${aperturaLibre}».${otraSalida ? ' Antes de la pregunta final agrega: «Si prefiere, me puede marcar a este mismo número.»' : ''}` : `Después escribe tú 3 o 4 frases, así: ${forma}`}
 Cierra suave, con «Quedo al pendiente.» o «Quedo al pendiente, que tenga ${buen}.»
 
 - Habla como gestor de aquí: sencillo, amable, respetuoso, de «usted». Nada de frases de carta ni de call center.
