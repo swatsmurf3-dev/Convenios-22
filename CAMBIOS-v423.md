@@ -94,7 +94,7 @@ pagó»**, el mensaje ahora sale así:
 - **Las 24 herramientas del CI de JS, en verde.** De otras 24 herramientas de mensajes, comparadas contra el código anterior, 22 quedan igual. `invariantes` mejora de 1 fallo a 0. `reloj-armar-prompt` queda en verde, porque el mensaje de usuario del prompt nuevo pasa de 20 letras.
 - **Fallos que ya había:** `frases-dictadas`, `matriz-prompts`, `variedad-real`, `final-en-el-telefono` (30).
 - **`node --check`** en todo el JS y los módulos cargados de verdad.
-- **`compilar-local.py`**: ver abajo.
+- **`compilar-local.py`** en verde (4.3 min), con el paso nuevo del CI y todas las JUnit.
 
 ## Qué cambió
 
