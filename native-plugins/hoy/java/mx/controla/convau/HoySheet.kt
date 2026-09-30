@@ -147,6 +147,9 @@ class HoySheet : AppCompatActivity() {
     /** Evita reenviar a JS la misma búsqueda mientras se teclea. */
     private var ultimaBusqueda = ""
 
+    /** v421 · El día (del teléfono) en que se pintó por última vez. Ver onResume. */
+    private var hoyAlPintar: HoyContrato.Fecha? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // setTheme() ANTES de super.onCreate(), o la Activity se infla
         // con el tema por defecto de Capacitor — mismo orden que ya
@@ -315,6 +318,26 @@ class HoySheet : AppCompatActivity() {
         }
     }
 
+    /**
+     * v421 · HOY CAMBIA DE DÍA A MEDIANOCHE. Si lo que está pintado es de
+     * otro día (la app quedó abierta de un día para otro), al volver a la
+     * pantalla se piden los datos otra vez: quien arma (JS con
+     * _hoyAlCambiarDeDia, o Kotlin con HoyNavegacion) pasa la vista al nuevo
+     * hoy si lo que se veía era «hoy».
+     */
+    override fun onResume() {
+        super.onResume()
+        try {
+            val pintadoEl = hoyAlPintar
+            if (pintadoEl != null && pintadoEl != HoyContrato.fechaDe(System.currentTimeMillis())) {
+                Traza.anota("hoy.onResume", "pintada el " + HoyContrato.clave(pintadoEl) + ": se piden los datos del día nuevo")
+                pedirDatos()
+            }
+        } catch (err: Throwable) {
+            Traza.anota("HoySheet.onResume", err)
+        }
+    }
+
     private fun pintar(
         cabeceraJson: String,
         seccionesJson: String,
@@ -324,6 +347,7 @@ class HoySheet : AppCompatActivity() {
         rutaJson: String
     ) {
         val cab = try { JSONObject(cabeceraJson) } catch (_: Throwable) { JSONObject() }
+        hoyAlPintar = HoyContrato.fechaDe(System.currentTimeMillis())   // v421: ver onResume
 
         diaNombre.text = cab.optString("diaNombre", "—")
         fechaCompleta.text = cab.optString("fechaCompleta", "")

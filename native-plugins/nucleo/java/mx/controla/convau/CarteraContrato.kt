@@ -646,8 +646,9 @@ object CarteraContrato {
      * `ahoraMs` hace de `new Date()` en pagoIdx. `filtros` (v418): los de
      * JS (`_listaFiltradaCartera`); sin ellos, la cartera completa.
      *
-     * Lanza HoyContrato.JsLanza donde JS lanzaría (la búsqueda sobre un
-     * cliente sin nombre de texto: ver filtrar()).
+     * Hasta la v420 lanzaba HoyContrato.JsLanza donde JS lanzaba (la
+     * búsqueda sobre un cliente sin nombre o numCliente de texto). Desde la
+     * v421 la búsqueda de JS ya no lanza y esto tampoco (ver filtrar()).
      */
     fun armar(crudos: List<Pair<String, Map<String, Any?>>>, ahoraMs: Long, filtros: Filtros = Filtros()): Map<String, Any?> {
         val lista = enOrdenDeJs(crudos).map { Cli(it.first, it.second) }
@@ -857,14 +858,19 @@ object CarteraContrato {
     // repinta Cartera al tocar un filtro sin esperar a JS, y el espejo
     // compara con los filtros que JS dice tener (estadoJson).
     //
-    // FALLOS DE JS QUE SE REPRODUCEN TAL CUAL (anotados, sin corregir):
-    //  · La búsqueda hace `c.nombre.toLowerCase()` y
-    //    `c.numCliente.toLowerCase()` SIN `||''`: basta UN cliente sin
+    // FALLOS DE JS QUE SE REPRODUCÍAN TAL CUAL, CORREGIDOS EN LA v421 (en
+    // JS y aquí a la vez, con el espejo en verde):
+    //  · La búsqueda hacía `c.nombre.toLowerCase()` y
+    //    `c.numCliente.toLowerCase()` SIN `||''`: bastaba UN cliente sin
     //    numCliente (o con un nombre que no es texto) cuyo nombre no
-    //    contenga lo buscado para que JS lance y la búsqueda no repinte
-    //    nada. Kotlin lanza HoyContrato.JsLanza en el mismo caso.
-    //  · El filtro de tipo «Convenio» compara `c.tipo === 'convenio'`: los
-    //    convenios guardados con tipo '' (los del formulario) no salen.
+    //    contuviera lo buscado para que JS lanzara y la búsqueda no
+    //    repintara nada (Kotlin lanzaba HoyContrato.JsLanza igual). Ahora
+    //    los dos buscan en `String(x ?? '')`.
+    //  · El filtro de tipo «Convenio» comparaba `c.tipo === 'convenio'`:
+    //    los convenios guardados con tipo '' (los del formulario) no salían.
+    //    Ahora «Convenio» es todo lo que no es ruta (CLAUDE.md §10).
+    //
+    // Y uno que ya estaba resuelto desde la v418:
     //  · El filtro se queda en JS al cerrar Cartera, pero la pantalla nueva
     //    arrancaba con los botones en «Todos» y la búsqueda vacía: una lista
     //    filtrada que decía no estarlo. Desde la v418 CarteraSheet arranca
@@ -887,21 +893,30 @@ object CarteraContrato {
         busqueda = busqueda as? String ?: f.busqueda,
     )
 
-    /** `c.x.toLowerCase()` sin `||''`: si no es texto, JS lanza. */
-    private fun minusculasEstrictas(v: Any?, campo: String): String {
-        if (v is String) return HoyContrato.minusculasJs(v)
-        throw HoyContrato.JsLanza("TypeError: c.$campo.toLowerCase (" + (if (v == null) "undefined" else HoyContrato.texto(v)) + ")")
-    }
+    /**
+     * v421 · `String(v ?? '').toLowerCase()`: lo que falta se busca como '',
+     * lo que no es texto como su texto de JS (FichaContrato.texto es el
+     * String() de JS). Hasta la v420 era `c.x.toLowerCase()` y lanzaba.
+     */
+    private fun minusculasDe(v: Any?): String =
+        if (v == null) "" else HoyContrato.minusculasJs(FichaContrato.texto(v))
+
+    /**
+     * v421 · el filtro de tipo: «convenio» es todo lo que no es ruta
+     * (`c.tipo!=='ruta'`); cualquier otro valor, igualdad estricta.
+     */
+    private fun tipoCoincide(tipo: Any?, filtro: String): Boolean =
+        if (filtro == "convenio") !igualEstrictoJs(tipo, "ruta") else igualEstrictoJs(tipo, filtro)
 
     /** index.html — _listaFiltradaCartera, sobre la lista ya en el orden de getList(). */
     private fun filtrar(lista: List<Cli>, f: Filtros, estado: (Cli) -> String): List<Cli> {
         val q = HoyContrato.minusculasJs(f.busqueda)
         return lista.filter { c ->
-            (q.isEmpty() || minusculasEstrictas(c.v["nombre"], "nombre").contains(q) ||
-                minusculasEstrictas(c.v["numCliente"], "numCliente").contains(q)) &&
+            (q.isEmpty() || minusculasDe(c.v["nombre"]).contains(q) ||
+                minusculasDe(c.v["numCliente"]).contains(q)) &&
                 (f.zona.isEmpty() || igualEstrictoJs(c.v["zona"], f.zona)) &&
                 (f.estado.isEmpty() || estado(c) == f.estado) &&
-                (f.tipo.isEmpty() || igualEstrictoJs(c.v["tipo"], f.tipo))
+                (f.tipo.isEmpty() || tipoCoincide(c.v["tipo"], f.tipo))
         }
     }
     // ═══ fin de LOS FILTROS (v418) ═══

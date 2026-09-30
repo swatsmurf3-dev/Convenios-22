@@ -89,6 +89,9 @@ const TEST = ['native-plugins', 'nucleo', 'test', 'mx', 'controla', 'convau', 'A
 
 const REAL_DATE = Date;
 const MS_DIA = 86400000, MS_SEMANA = 7 * MS_DIA;
+// v421 · MUT.v420: el aviso de las 8:00 de la v420 (cuenta siempre los de mañana y dice «Mañana:»),
+// plantado de vuelta en la transcripción: las carteras al azar TIENEN que verlo.
+const MUT = { v420: false };
 
 // ════════════════════════════════════════════════════════════════════
 // LADO KOTLIN — transcripción
@@ -172,7 +175,8 @@ function k_horaATexto(c) {
 function k_aLas(ahora, hora) { const c = k_calendario(ahora); c.setHours(hora); c.setMinutes(0); c.setSeconds(0); c.setMilliseconds(0); return c; }
 function k_conteos(clientes, ahora) {
   const dowHoy = k_calendario(ahora).getDay();
-  const dowManana = (dowHoy + 1) % 7;
+  // v421: el día en que SUENA el de las 8:00 (hoy si aún no dan las 8).
+  const dowManana = (!MUT.v420 && k_calendario(ahora).getHours() < 8) ? dowHoy : (dowHoy + 1) % 7;
   const fechaHoy = k_fechaDelHistorial(ahora);
   let pendientesHoy = 0, pendientesManana = 0, vencidosTotal = 0;
   for (const c of clientes) {
@@ -191,7 +195,8 @@ function k_manana(pendientesManana, vencidosTotal, ahora) {
   const partes = [];
   if (pendientesManana > 0) partes.push(pendientesManana + ' cobro' + (pendientesManana === 1 ? '' : 's') + ' programado' + (pendientesManana === 1 ? '' : 's'));
   if (vencidosTotal > 0) partes.push(vencidosTotal + ' vencido' + (vencidosTotal === 1 ? '' : 's') + ' en cartera');
-  const body = partes.length ? 'Mañana: ' + partes.join(' · ') + '.' : 'Mañana no tienes cobros programados.';
+  const dia = MUT.v420 ? 'Mañana' : 'Hoy';   // v421: el día en que suena
+  const body = partes.length ? dia + ': ' + partes.join(' · ') + '.' : dia + ' no tienes cobros programados.';
   return { pendientesManana, vencidosTotal, hora: k_horaATexto(proxima), horaMs: proxima.getTime(), body };
 }
 function k_noche(pendientesHoy, ahora) {
@@ -361,7 +366,7 @@ const CODIGO_MODULO = [
  * FirebaseNativePlugin). `bloque` es el script de los avisos, con o sin
  * espejo.
  */
-function telefono(bloque, plugin = 'ausente', { kotlin = false } = {}) {
+function telefono(bloque, plugin = 'ausente', { kotlin = false, modulo = CODIGO_MODULO } = {}) {
   // t.kotlin: si Kotlin tiene ya la cartera nativa (y por tanto los avisos).
   const t = { ahora: 0, permiso: true, avisos: {}, espejos: [], log: [], modoEspejo: 'normal', configuraciones: [],
     kotlin, oyentes: {}, estados: 0 };
@@ -432,7 +437,7 @@ function telefono(bloque, plugin = 'ausente', { kotlin = false } = {}) {
     var window = globalThis; var MARCA = 'Convenios';
     var DB = {}; var hoyBusqueda = ''; var ICONS = {};
     function animarNumero(){}
-    ${CODIGO_MODULO}
+    ${modulo}
     (function () {
       const P = window.Capacitor.Plugins || {};
     ${bloque}
@@ -534,7 +539,13 @@ function cliente(ahora) {
 }
 function cartera(ahora, n) {
   const db = {};
-  for (let i = 0; i < n; i++) db['-N' + (1000000 + Math.floor(azar() * 8999999)).toString(36) + i.toString(36)] = cliente(ahora);
+  for (let i = 0; i < n; i++) {
+    const c = cliente(ahora);
+    // v421: uno de cada nueve con un HUECO en el historial (un pago borrado de en medio), como lo da el
+    // SDK Web: un arreglo disperso. Hasta la v420 tumbaba renderHoy antes de los avisos. Sin gastar azar.
+    if (i % 9 === 4 && Array.isArray(c.historialPagos) && c.historialPagos.length > 1) delete c.historialPagos[0];
+    db['-N' + (1000000 + Math.floor(azar() * 8999999)).toString(36) + i.toString(36)] = c;
+  }
   return db;
 }
 /** La cartera como la entrega Firebase Android: la misma, en listas y mapas. */
@@ -588,11 +599,14 @@ const CARTERA_FIJA = {
   '-A21': { tipo: 'convenio', nombre: 'Sin Pagos Realizados', diaPago: 'Lunes', numeroPagos: 30, fechaInicio: '2026-09-21' },
   '-A22': { tipo: 'convenio', nombre: 'Cuota Con Decimales', diaPago: 'Jueves', numeroPagos: 20, pagosRealizados: 3, fechaInicio: '2026-08-10', cuotaSemanal: 304.5 },
   '-A23': { tipo: 'ruta', nombre: 'Ruta Sabado', diaPago: 'Sábado', numeroPagos: 0 },
+  // v421: un hueco en el historial (del caché local llega como null). Hasta la v420 renderHoy se caía y no había avisos.
+  '-A24': { tipo: 'convenio', nombre: 'Historial Con Hueco', diaPago: 'Lunes', numeroPagos: 30, pagosRealizados: 11, fechaInicio: '2026-07-20',
+    historialPagos: [null, { fecha: '28/9/2026', monto: 304 }] },
 };
 /** [año, mes (0-11), día, h, min, s, ms], en la hora local de cada zona. */
 const MOMENTOS_FIJOS = [
   [2026, 8, 28, 12, 0, 0, 0],       // lunes a mediodía
-  [2026, 8, 28, 7, 59, 59, 999],    // antes de las 8: el de la mañana es HOY
+  [2026, 8, 28, 7, 59, 59, 999],    // antes de las 8: el de la mañana es HOY (v421: y cuenta los de HOY)
   [2026, 8, 28, 8, 0, 0, 0],        // las 8 en punto: ya es mañana (el <= de JS)
   [2026, 8, 28, 19, 59, 59, 999],   // antes de las 20: el de la noche se programa
   [2026, 8, 28, 20, 0, 0, 0],       // las 20 en punto: ya no
@@ -682,7 +696,8 @@ async function unaZona() {
 
   // 1 · miles de carteras: el espejo de JS contra el port
   let n = 0, malos = 0, primera = '', sinComparar = 0;
-  const vistos = { hoyUno: 0, hoyVarios: 0, hoyCero: 0, mananaVacio: 0, mananaDos: 0, vencUno: 0, noche: 0, nocheNo: 0, hoyA8: 0, manA8: 0, cobradosHoy: 0 };
+  const vistos = { hoyUno: 0, hoyVarios: 0, hoyCero: 0, mananaVacio: 0, mananaDos: 0, vencUno: 0, noche: 0, nocheNo: 0, hoyA8: 0, manA8: 0, cobradosHoy: 0,
+    huecoHoy: 0 };   // v421: carteras con un hueco en el historial de un cliente de HOY
   const conducta = { casos: 0, malos: 0, primera: '' };
   const fijo = { casos: 0, malos: 0, primera: '' };
   const decide = { casos: 0, malos: 0, primera: '', programados: 0, cancelados: 0 };
@@ -700,6 +715,8 @@ async function unaZona() {
     const r = await tel.render(db, ahora, opciones);
     const lista = crudos(db);
     for (const c of lista) if (k_desdeCrudo(c[0], c[1]).fechasPago.includes(dmy(ahora))) vistos.cobradosHoy++;
+    if (Object.values(db).some(c => Array.isArray(c.historialPagos) && c.historialPagos.length !== Object.keys(c.historialPagos).length &&
+      DIAS_SEMANA[c.diaPago] === new REAL_DATE(ahora).getDay())) vistos.huecoHoy++;
     // Siempre dos espejos, aunque los avisos estén apagados o sin permiso.
     if (r.espejos.length !== 2) { malos++; if (!primera) primera = 'se mandaron ' + r.espejos.length + ' espejos'; continue; }
     const porCual = {};
@@ -793,7 +810,8 @@ async function unaZona() {
     primera || `sinComparar ${sinComparar}, n ${n}`);
   comprueba(`…y ejerce los caminos (1 pendiente ${vistos.hoyUno}, varios ${vistos.hoyVarios}, ninguno ${vistos.hoyCero}, ` +
     `mañana vacía ${vistos.mananaVacio}, con las dos partes ${vistos.mananaDos}, 1 vencido ${vistos.vencUno}, ` +
-    `noche sí ${vistos.noche} / no ${vistos.nocheNo}, 8:00 de hoy ${vistos.hoyA8} / de mañana ${vistos.manA8}, cobros de hoy ${vistos.cobradosHoy})`,
+    `noche sí ${vistos.noche} / no ${vistos.nocheNo}, 8:00 de hoy ${vistos.hoyA8} / de mañana ${vistos.manA8}, cobros de hoy ${vistos.cobradosHoy}, ` +
+    `v421: con un hueco en el historial de un cliente de hoy ${vistos.huecoHoy})`,
     Object.values(vistos).every(v => v >= 20), JSON.stringify(vistos));
   comprueba(`${conducta.casos} renderHoy: lo que se programa (o no) es lo que dice el espejo, encendido o apagado, con permiso o sin él`,
     conducta.malos === 0, conducta.primera);
@@ -942,6 +960,53 @@ async function unaZona() {
     const d = casos.find(c => c.dif);
     comprueba(`caso fijo de AvisosContratoTest (${casos.length} avisos): idéntico`, !d && casos.length === MOMENTOS_FIJOS.length * 2,
       d ? `${d.cuando} ${d.cual}: ${d.dif}` : 'casos ' + casos.length);
+  }
+
+  // 4b · v421: lo corregido, con el código de ahora y con el de la v420 plantado (tiene que MORDER)
+  {
+    // El módulo y el script de la v420: renderHoy con `h.fecha` (sin `h&&`) y el día de mañana
+    // siempre, y el texto «Mañana:».
+    const M420 = [['h&&h.fecha===fechaHoyStr', 'h.fecha===fechaHoyStr'], ['ahora.getHours()<8?dowHoy:(dowHoy+1)%7', '(dowHoy+1)%7']];
+    const B420 = [['`Hoy: ${partesE.join', '`Mañana: ${partesE.join'], ["'Hoy no tienes cobros programados.',", "'Mañana no tienes cobros programados.',"],
+      ['`Hoy: ${partes.join', '`Mañana: ${partes.join'], ["'Hoy no tienes cobros programados.';", "'Mañana no tienes cobros programados.';"]];
+    const plantar = (s, pares) => { let n = 0; for (const [a, b] of pares) { const k = s.split(a).length - 1; n += k; s = s.split(a).join(b); } return { s, n }; };
+    const mod420 = plantar(CODIGO_MODULO, M420), blo420 = plantar(BLOQUE_AVISOS, B420);
+    const tel420 = await telefono(blo420.s, 'ausente', { modulo: mod420.s }).listo();
+    const lunes12 = new REAL_DATE(2026, 8, 28, 12, 0, 0, 0).getTime(), lunes759 = new REAL_DATE(2026, 8, 28, 7, 59, 59, 999).getTime();
+    const cuenta = async (t, ahora) => { try { const r = await t.render(JSON.parse(JSON.stringify(CARTERA_FIJA)), ahora); return r; } catch (e) { return { error: e.message }; } };
+    const ahoraR = await cuenta(tel, lunes12), antesR = await cuenta(tel420, lunes12);
+    comprueba('v421: con un hueco en el historial (-A24, null del caché) renderHoy llega a los avisos; con el renderHoy de la v420 (plantado) no llega',
+      !ahoraR.error && ahoraR.espejos.length === 2 && /no llegó a los avisos/.test(antesR.error || '') && mod420.n === 4,
+      JSON.stringify({ ahora: ahoraR.error || 'ok', v420: antesR.error || 'llegó', plantados: mod420.n }));
+    // Antes de las 8: el aviso suena hoy y tiene que contar los cobros de HOY (lunes), con «Hoy:».
+    const r759 = await cuenta(tel, lunes759);
+    const man = r759.espejos ? JSON.parse(r759.espejos.find(x => JSON.parse(x.entradaJson).cual === 'manana').resultadoJson) : {};
+    const delLunes = Object.entries(CARTERA_FIJA).filter(([k, v]) => { const c = k_desdeCrudo(k, v); const e = k_estado(c.base, lunes759);
+      return e !== 'liquidado' && e !== 'ruta' && c.base.diaPago === 'Lunes'; }).length;
+    const man12 = JSON.parse(ahoraR.espejos.find(x => JSON.parse(x.entradaJson).cual === 'manana').resultadoJson);
+    const delMartes = Object.entries(CARTERA_FIJA).filter(([k, v]) => { const c = k_desdeCrudo(k, v); const e = k_estado(c.base, lunes12);
+      return e !== 'liquidado' && e !== 'ruta' && c.base.diaPago === 'Martes'; }).length;
+    comprueba(`v421: el de las 8:00 describe el día en que suena — a las 7:59 del lunes cuenta los ${delLunes} del lunes, a mediodía los ${delMartes} del martes, y dice «Hoy:»`,
+      man.pendientesManana === delLunes && man12.pendientesManana === delMartes && delLunes !== delMartes &&
+      /^Hoy: /.test(man.body || '') && /^Hoy: /.test(man12.body || '') && new REAL_DATE(man.horaMs).getDate() === 28 && new REAL_DATE(man12.horaMs).getDate() === 29,
+      JSON.stringify({ a759: man, a12: man12, delLunes, delMartes }));
+    // El script de la v420 (texto «Mañana:») con el renderHoy de ahora: la misma prueba lo tiene que ver.
+    const telTexto420 = await telefono(blo420.s).listo();
+    const rT = await cuenta(telTexto420, lunes12);
+    const bodyT = rT.espejos ? JSON.parse(rT.espejos.find(x => JSON.parse(x.entradaJson).cual === 'manana').resultadoJson).body : '';
+    comprueba('v421: con el texto de la v420 plantado («Mañana:») la prueba lo ve', blo420.n === 4 && /^Mañana/.test(bodyT), bodyT + ' · plantados ' + blo420.n);
+    // Y la transcripción de la v420 (MUT.v420) difiere del JS de ahora en las carteras al azar.
+    let difieren = 0, vueltas = 0;
+    MUT.v420 = true;
+    for (let i = 0; i < 300; i++) {
+      const ahora = instante();
+      const db = cartera(ahora, uno([3, 12, 40]));
+      const r = await tel.render(db, ahora);
+      vueltas++;
+      if (r.espejos.some(e => k_recibir(e, crudos(db)).dif)) difieren++;
+    }
+    MUT.v420 = false;
+    comprueba(`prueba negativa: con el aviso de las 8:00 de la v420 en el port (siempre mañana, «Mañana:»), ${difieren} de ${vueltas} carteras difieren`, difieren > 100);
   }
 
   // 5 · el comparador sí ve una diferencia plantada, con el nombre del campo

@@ -642,7 +642,7 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
             hora: proximaE.getDate() + '/' + (proximaE.getMonth() + 1) + '/' + proximaE.getFullYear() + ' ' +
                   proximaE.getHours() + ':' + String(proximaE.getMinutes()).padStart(2, '0'),
             horaMs: proximaE.getTime(),
-            body: partesE.length ? `Mañana: ${partesE.join(' · ')}.` : 'Mañana no tienes cobros programados.',
+            body: partesE.length ? `Hoy: ${partesE.join(' · ')}.` : 'Hoy no tienes cobros programados.',   // v421: ver abajo
           });
         }
       } catch (e) { window._traza && window._traza('avisos/espejo', e); }
@@ -660,9 +660,11 @@ window.__PERMISOS_ESTADO = { camara: 'no-nativo', ubicacion: 'no-nativo' };
         const partes = [];
         if (pendientesManana > 0) partes.push(`${pendientesManana} cobro${pendientesManana === 1 ? '' : 's'} programado${pendientesManana === 1 ? '' : 's'}`);
         if (vencidosTotal > 0) partes.push(`${vencidosTotal} vencido${vencidosTotal === 1 ? '' : 's'} en cartera`);
-        // OJO (v417, sin corregir): calculado después de las 8:00, suena mañana y llama
-        // «Mañana» a ese mismo día. Ver AvisosContrato.manana().
-        const body = partes.length ? `Mañana: ${partes.join(' · ')}.` : 'Mañana no tienes cobros programados.';
+        // v421: el aviso describe el día en que SUENA. Calculado después de
+        // las 8:00 suena mañana a las 8:00 y decía «Mañana» hablando de ese
+        // mismo día; calculado antes, suena hoy y contaba los de mañana.
+        // Ahora dice «Hoy» y renderHoy cuenta los cobros de ese día.
+        const body = partes.length ? `Hoy: ${partes.join(' · ')}.` : 'Hoy no tienes cobros programados.';
         await LocalNotifications.schedule({ notifications: [{ id: 9001, title: MARCA, body, schedule: { at: proxima } }] });
       } catch (e) { console.warn('[notificaciones] no se pudo programar el resumen:', e); }
     };
@@ -3812,10 +3814,14 @@ function badge(e){
   return `<span class="badge ${m[e]||'badge-blue'}">${s[e]||''}${l[e]||e}</span>`;
 }
 function pcolor(p){ return p>=100?'green':p>=50?'amber':'red'; }
-// OJO (v417, sin corregir): un historial con HUECOS (un pago borrado de en medio)
-// llega del SDK como arreglo disperso; `[...arr]` vuelve el hueco undefined y
-// quien haga `h.fecha` revienta (renderHoy, y con él los avisos de ese día).
-// Kotlin se lo salta (AvisosContrato.desdeCrudo).
+// OJO (v417): un historial con HUECOS (un pago borrado de en medio) llega del
+// SDK como arreglo disperso (y del caché local con null); `[...arr]` vuelve el
+// hueco undefined y quien haga `h.fecha` revienta.
+// v421: Hoy y los avisos del día ya lo leen con `h&&h.fecha` (renderHoy,
+// _hoyContratoNativo), como Kotlin, que se salta el hueco. getHist sigue igual
+// A PROPÓSITO: lo usan los cobros (Escrituras.historial lo copia y con un hueco
+// Firebase rechaza la escritura), la ficha y la copia de ia-entrada.js que
+// compara entrada-cruda en el CI. Cambiarlo es cambiar esos tres a la vez.
 function getHist(c){ return Array.isArray(c.historialPagos)?[...c.historialPagos]:Object.values(c.historialPagos||{}); }
 function getList(){ return Object.entries(DB).map(([k,v])=>({...v,_k:k})); }
 
@@ -4700,7 +4706,7 @@ function renderHoy(){
   const fechaHoyStr=ahora.toLocaleDateString('es-MX');
   function cobradoHoy(c){
     const hist=getHist(c);
-    return hist.some(h=>h.fecha===fechaHoyStr);
+    return hist.some(h=>h&&h.fecha===fechaHoyStr); // v421: h&&: un hueco del historial tumbaba renderHoy (y los avisos del día)
   }
 
   const pendientes=clientesHoy.filter(c=>!cobradoHoy(c)&&estadoCliente(c)!=='ruta');
@@ -4714,7 +4720,7 @@ function renderHoy(){
   // Filtro de búsqueda — solo afecta qué se muestra, no los KPIs
   function _matchBusqueda(c){
     if(!hoyBusqueda) return true;
-    return (c.nombre||'').toLowerCase().includes(hoyBusqueda) || (c.numCliente||'').toLowerCase().includes(hoyBusqueda);
+    return String(c.nombre ?? '').toLowerCase().includes(hoyBusqueda) || String(c.numCliente ?? '').toLowerCase().includes(hoyBusqueda); // v421: String(x ?? ''); un numCliente numérico hacía lanzar a renderHoy
   }
   const pendientesShow=pendientes.filter(_matchBusqueda);
   const cobradosShow=cobrados.filter(_matchBusqueda);
@@ -4723,7 +4729,7 @@ function renderHoy(){
 
   const totalCobradoHoy=cobrados.reduce((s,c)=>{
     const hist=getHist(c);
-    const pagoHoy=hist.filter(h=>h.fecha===fechaHoyStr);
+    const pagoHoy=hist.filter(h=>h&&h.fecha===fechaHoyStr); // v421: h&&, el hueco del historial
     return s+pagoHoy.reduce((a,h)=>a+(h.monto||0),0);
   },0);
 
@@ -4759,7 +4765,7 @@ function renderHoy(){
   // Se recalcula y reprograma cada vez que se abre Hoy — no hay backend que
   // avise solo, así que esto lo mantiene razonablemente al día.
   if(window.programarResumenManana){
-    const dowManana=(dowHoy+1)%7;
+    const dowManana=ahora.getHours()<8?dowHoy:(dowHoy+1)%7; // v421: el día en que SUENA el de las 8:00 (hoy si aún no dan las 8), no siempre mañana
     const pendientesManana=lista.filter(c=>{
       const e=estadoCliente(c);
       return e!=='liquidado' && e!=='ruta' && DIAS_MAP[c.diaPago]===dowManana;
@@ -4807,7 +4813,7 @@ function renderHoy(){
     _agruparZona(cobradosShow).forEach(({key,zona,clientes})=>{
       let cuerpo='<div class="ticket-list">';
       clientes.forEach(c=>{
-        const histHoy=getHist(c).find(h=>h.fecha===fechaHoyStr);
+        const histHoy=getHist(c).find(h=>h&&h.fecha===fechaHoyStr); // v421: h&&, el hueco del historial
         cuerpo+=_ticketHtml(c,{estado:'cobrado', monto:histHoy?histHoy.monto:c.cuotaSemanal});
       });
       cuerpo+='</div>';
@@ -4909,11 +4915,12 @@ function renderDash(){
   const ft=dashFiltroTipo;
 
   // Filtrar para la tabla (KPIs siempre sobre todos)
+  // v421: la misma búsqueda y el mismo «Convenio» que _listaFiltradaCartera.
   const filtrada=lista.filter(c=>
-    (!q||c.nombre.toLowerCase().includes(q)||c.numCliente.toLowerCase().includes(q))&&
+    (!q||String(c.nombre ?? '').toLowerCase().includes(q)||String(c.numCliente ?? '').toLowerCase().includes(q))&&
     (!fz||c.zona===fz)&&
     (!fe||estadoCliente(c)===fe)&&
-    (!ft||c.tipo===ft)
+    (!ft||(ft==='convenio'?c.tipo!=='ruta':c.tipo===ft))
   );
 
   const tot=lista.length;
@@ -6999,6 +7006,10 @@ function _calFromKey(key){ const [y,m,d]=key.split('-').map(Number); return new 
 
 let calSelectedDate = _calNormalizar(new Date());
 let calStripStart   = _calNormalizar(new Date());
+// v421 · El «hoy» con el que se armó la última vista de Hoy. Si cambia (la
+// app quedó abierta de un día para otro), _hoyAlCambiarDeDia pasa la vista
+// al nuevo hoy. Arranca con el mismo instante que calSelectedDate.
+let _hoyUltimoHoy = _calNormalizar(new Date());
 
 window.calMove=function(d){
   calMonth+=d;
@@ -7740,7 +7751,8 @@ function _hoyEsNativa(){
 const _HOY_DIAS_MAP={'Domingo':0,'Lunes':1,'Martes':2,'Miércoles':3,'Jueves':4,'Viernes':5,'Sábado':6};
 
 function _hoyIniciales(nombre){
-  const p=(nombre||'').trim().split(/\s+/).filter(Boolean);
+  // v421: String(), como _hoyApellido: un nombre que no es texto (un número) hacía lanzar a Hoy entera.
+  const p=String(nombre||'').trim().split(/\s+/).filter(Boolean);
   if(!p.length) return '';
   return ((p[0][0]||'')+(p[1]?p[1][0]:'')).toUpperCase();
 }
@@ -7935,6 +7947,7 @@ function _hoyContratoNativo(){
   // EXACTAMENTE IGUAL QUE ANTES. Eso es a propósito: la pantalla que se
   // abre todos los días no cambia de conducta por esta fusión. Solo al
   // moverte a otro día empieza a hacer algo distinto.
+  _hoyAlCambiarDeDia();   // v421: si lo que se veía era «hoy» y cambió la fecha, al nuevo hoy
   const ahora=new Date();
   const hoyNorm=_calNormalizar(ahora);
   const sel=(typeof calSelectedDate!=='undefined' && calSelectedDate) ? calSelectedDate : hoyNorm;
@@ -7950,7 +7963,8 @@ function _hoyContratoNativo(){
     return _HOY_DIAS_MAP[c.diaPago]===dowHoy;
   });
 
-  const cobradoHoy=c=>getHist(c).some(h=>h.fecha===fechaHoyStr);
+  // v421: h&&: un hueco del historial (un pago borrado de en medio) hacía lanzar a Hoy.
+  const cobradoHoy=c=>getHist(c).some(h=>h&&h.fecha===fechaHoyStr);
 
   const pendientes=clientesHoy.filter(c=>!cobradoHoy(c)&&estadoCliente(c)!=='ruta');
   const cobrados=clientesHoy.filter(c=>cobradoHoy(c)&&estadoCliente(c)!=='ruta');
@@ -7959,8 +7973,11 @@ function _hoyContratoNativo(){
 
   const match=c=>{
     if(!hoyBusqueda) return true;
-    return (c.nombre||'').toLowerCase().includes(hoyBusqueda) ||
-           (c.numCliente||'').toLowerCase().includes(hoyBusqueda);
+    // v421: String(x ?? ''). Con `(c.numCliente||'').toLowerCase()` un
+    // numCliente guardado como NÚMERO (o un nombre que no es texto) hacía
+    // lanzar a JS y la búsqueda no repintaba nada.
+    return String(c.nombre ?? '').toLowerCase().includes(hoyBusqueda) ||
+           String(c.numCliente ?? '').toLowerCase().includes(hoyBusqueda);
   };
   const pendShow=pendientes.filter(match), cobShow=cobrados.filter(match),
         rutShow=rutas.filter(match), venShow=vencidos.filter(match);
@@ -7977,7 +7994,7 @@ function _hoyContratoNativo(){
   // tener el número: el gestor deja de creerle a los dos.
   const porVisitar = pendientes.length + rutas.length + vencidos.length;
   const recaudado=cobrados.reduce((s,c)=>
-    s+getHist(c).filter(h=>h.fecha===fechaHoyStr).reduce((a,h)=>a+(h.monto||0),0),0);
+    s+getHist(c).filter(h=>h&&h.fecha===fechaHoyStr).reduce((a,h)=>a+(h.monto||0),0),0);
 
   const meta=porVisitar+cobrados.length;
   const pct=meta>0?Math.round(cobrados.length/meta*100):0;
@@ -8005,7 +8022,8 @@ function _hoyContratoNativo(){
 
   const cabecera={
     diaNombre: DIAS_ES[dowHoy],
-    fechaCompleta: `${ahora.getDate()} de ${MESES_ES[ahora.getMonth()]} de ${ahora.getFullYear()}`,
+    // v421: la fecha del día que se ve (era SIEMPRE la de hoy: «Martes» con la fecha de hoy).
+    fechaCompleta: `${sel.getDate()} de ${MESES_ES[sel.getMonth()]} de ${sel.getFullYear()}`,
     cobrados: cobrados.length,
     pendientes: porVisitar,
     // VENCIDOS APARTE. La barra del día los enseña como cuarta cifra:
@@ -8021,7 +8039,9 @@ function _hoyContratoNativo(){
   // Estado vacío: icono + un renglón + la acción que lo llena.
   let vacio=null;
   if(clientesHoy.length===0 && vencidos.length===0 && rutas.length===0){
-    vacio={icono:'😴', titulo:'Nada programado para hoy',
+    // v421: el título dice el día que se ve (decía «para hoy» en cualquier día). String(): con una
+    // fecha inválida (una clave mal escrita) no lanza, igual que el resto de la cabecera.
+    vacio={icono:'😴', titulo:esDiaDeHoy ? 'Nada programado para hoy' : `Nada programado para el ${String(DIAS_ES[dowHoy]).toLowerCase()} ${sel.getDate()}`,
            detalle:`No hay cobros para ${DIAS_ES[dowHoy]}.`};
   } else if(hoyBusqueda && !pendShow.length && !cobShow.length && !rutShow.length && !venShow.length){
     vacio={icono:'🔍', titulo:'Sin coincidencias',
@@ -8039,7 +8059,7 @@ function _hoyContratoNativo(){
   if(cobShow.length) secciones.push({
     tipo:'cobrado', titulo:'Ya cobrados', conteo:conteo(cobShow.length,cobrados.length),
     zonas:_hoyZonasAJson(cobShow,(c)=>{
-      const h=getHist(c).find(x=>x.fecha===fechaHoyStr);
+      const h=getHist(c).find(x=>x&&x.fecha===fechaHoyStr);
       return _hoyBoletoAJson(c,{estado:'cobrado',estadoTexto:'Cobrado',
         monto:h?h.monto:c.cuotaSemanal,puedeCobrar:false});
     })
@@ -8101,7 +8121,28 @@ let _hoyNativoN = null;
 const _SESION_JS = Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e9).toString(36);
 // Cómo deshacer en la memoria de JS cada cobro que escribió Kotlin, hasta que Firebase conteste.
 const _cobrosNativos = {};
-function _hoyAnotarN(d){ if(d && typeof d.n === 'number') _hoyNativoN = d.n; }
+function _hoyAnotarN(d){
+  _hoyAlCambiarDeDia();   // v421: el cambio de día va ANTES del toque, como en Kotlin (HoyNavegacion)
+  if(d && typeof d.n === 'number') _hoyNativoN = d.n;
+}
+
+/**
+ * v421 · HOY CAMBIA DE DÍA A MEDIANOCHE. calSelectedDate se fijaba al
+ * cargar y nada lo movía: con la app abierta de un día para otro, Hoy
+ * seguía en el día en que se abrió. Si la fecha cambió desde la última
+ * vista y lo que se veía era «hoy» (el día elegido era el hoy de antes),
+ * se pasa al nuevo hoy; la franja, igual, si empezaba en ese día. Un día
+ * elegido a propósito no se toca. Lo mismo hace Kotlin con su copia del
+ * estado (HoyContrato.alCambiarDeDia, HoyNavegacion).
+ */
+function _hoyAlCambiarDeDia(){
+  const hoy=_calNormalizar(new Date());
+  const antes=_hoyUltimoHoy;
+  _hoyUltimoHoy=hoy;
+  if(!antes || antes.getTime()===hoy.getTime()) return;
+  if(calSelectedDate && calSelectedDate.getTime()===antes.getTime()) calSelectedDate=hoy;
+  if(calStripStart && calStripStart.getTime()===antes.getTime()) calStripStart=hoy;
+}
 
 /** estadoJson de Hoy. Nunca lanza: si algo falla, '' y Kotlin no compara ese contrato. */
 function _hoyEstadoJson(sel){
@@ -12014,10 +12055,15 @@ function _carteraEstadoJson(){
 function _listaFiltradaCartera(){
   const q = dashBusqueda.toLowerCase();
   return getList().filter(c=>
-    (!q || c.nombre.toLowerCase().includes(q) || c.numCliente.toLowerCase().includes(q)) &&
+    // v421: String(x ?? ''). Antes `c.numCliente.toLowerCase()` sin `||''`:
+    // UN cliente sin numCliente (o con un nombre que no es texto) hacía
+    // lanzar la búsqueda entera y Cartera no repintaba.
+    (!q || String(c.nombre ?? '').toLowerCase().includes(q) || String(c.numCliente ?? '').toLowerCase().includes(q)) &&
     (!_carteraFiltroZona || c.zona===_carteraFiltroZona) &&
     (!_carteraFiltroEstado || estadoCliente(c)===_carteraFiltroEstado) &&
-    (!_carteraFiltroTipo || c.tipo===_carteraFiltroTipo)
+    // v421: «Convenio» es todo lo que no es ruta (CLAUDE.md §10), también
+    // el tipo vacío del formulario; antes solo salía tipo === 'convenio'.
+    (!_carteraFiltroTipo || (_carteraFiltroTipo==='convenio' ? c.tipo!=='ruta' : c.tipo===_carteraFiltroTipo))
   );
 }
 
