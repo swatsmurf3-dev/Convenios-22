@@ -4,8 +4,9 @@
 //   medidas   ronda 5: el mismo mensaje en tres largos; escoge uno
 //   enfoques  ronda 6 y 7: tres formas de pedir el abono; marca los que sirven
 //   estilos   ronda 8: el modelo escribe con trato; caja para dictar y para un mensaje real
+//   cercanos  ronda 9: tres versiones del cercano (el que ganó en la 8)
 //
-// Uso: node herramientas/rondas-mensajes/armar-pagina-opciones.mjs <medidas|enfoques|estilos> <pares.json> <ronda> <etiqueta> <salida.html>
+// Uso: node herramientas/rondas-mensajes/armar-pagina-opciones.mjs <medidas|enfoques|estilos|cercanos> <pares.json> <ronda> <etiqueta> <salida.html>
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,11 +39,20 @@ const TIPOS = {
       { v: 'horario', nombre: 'A la hora que diga' },
     ],
   },
+  cercanos: {
+    varias: true, dictar: true, pedirEjemplo: true,
+    sub: 'Tres versiones del estilo que te gustó en la ronda 8 (el cercano), en desorden. La entrada, la presentación y el monto son los tuyos; lo demás cambia en cada mensaje (va «marcado»). Toca «Lo mandaría» en todos los que mandarías tal cual. Si uno casi sirve, en «Así se lo mandaría yo» déjalo como tú lo mandarías.',
+    versiones: [
+      { v: 'cercano', nombre: 'Cercano corto' },
+      { v: 'detallado', nombre: 'Cercano con más detalle' },
+      { v: 'cercanoHora', nombre: 'Cercano, pregunta la hora' },
+    ],
+  },
 };
 
 const [,, tipo, entrada, ronda, etiqueta, salida] = process.argv;
 const T = TIPOS[tipo];
-if (!T || !salida) throw new Error('Uso: armar-pagina-opciones.mjs <medidas|enfoques|estilos> <pares.json> <ronda> <etiqueta> <salida.html>');
+if (!T || !salida) throw new Error('Uso: armar-pagina-opciones.mjs <medidas|enfoques|estilos|cercanos> <pares.json> <ronda> <etiqueta> <salida.html>');
 const d = JSON.parse(readFileSync(entrada, 'utf8'));
 const dinero = n => '$' + Number(n).toLocaleString('en-US');
 function fnv(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; }

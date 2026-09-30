@@ -171,6 +171,12 @@ Responde solo con el texto del mensaje.`;
 // lo escribe el modelo con trato, en tres estilos; lo que no puede decir va
 // en NO_DECIR_LIBRE y comparar-prompts.mjs lo revisa (segunda vuelta si sale).
 export const ESTILOS = ['cercano', 'comprensivo', 'horario'];
+// Ronda 9: en la 8 solo sirvió el cercano (2 casos: «Gusto en saludarlo por
+// este medio. ¿Cree que hoy pueda abonar algo…?» y «La busco para ver si hoy
+// la encuentro en su casa…»), con la nota «me gusta el C, solo hay que hacer
+// más variables y algunas veces detallar más». Los demás: «suena raro», «no
+// consigue el abono», «nadie dice la vuelta». Tres variantes del cercano.
+export const ESTILOS_R9 = ['cercano', 'detallado', 'cercanoHora'];
 
 // Lo que salió cuando el modelo escribió libre (ronda 6) y lo que Angel tachó.
 export const NO_DECIR_LIBRE = [
@@ -183,12 +189,16 @@ export const NO_DECIR_LIBRE = [
   { rx: /\bmire\b/i, nombre: '«mire»' },
   { rx: /\brequerid[oa]\b|\bdecida\s+usted\b|\ben\s+la\s+cobranza\b|\bcontrola\b/i, nombre: '«requerido», «decida usted», «en la cobranza», Controla Mx' },
   { rx: /\bgracias\b|\bagradezco\b/i, nombre: '«gracias» (no concuerda al final)' },
-  { rx: /\b(s[eé]|veo|vi)\s+que\b|\bse\s+(le\s+)?ha(n)?\s+complicado\b/i, nombre: '«sé que…» / «veo que…» (no le digas que no ha pagado ni le supongas problemas)' },
+  // «Sé que a veces…» es comprensión en general y sí vale; «sé que esta semana…», no.
+  { rx: /\b(s[eé]|veo|vi)\s+que\s+(?!a\s+veces\b)|\bse\s+(le\s+)?ha(n)?\s+complicado\b/i, nombre: '«sé que…» / «veo que…» (no le digas que no ha pagado ni le supongas problemas)' },
   { rx: /\bnos\s+sirve\b|\bavanzamos\b|\bpensando\s+en\s+usted\b/i, nombre: '«nos sirve», «avanzamos», «pensando en usted»' },
+  // Ronda 8.
+  { rx: /\bvuelta\b/i, nombre: '«la vuelta» (nadie lo dice)' },
+  { rx: /\bnos\s+(podr[ií]a|puede)\b|\bsuma\b|\baport\w*|\bme\s+adapto\b|\bdebida\b|\btrasladar\w*/i, nombre: '«nos podría apoyar», «suma», «aportar», «me adapto», lo formal' },
 ];
 
 export function promptLibre(c, { gestor, ahora, estilo } = {}) {
-  if (!ESTILOS.includes(estilo)) throw new Error('estilo desconocido: ' + estilo);
+  if (!ESTILOS.includes(estilo) && !ESTILOS_R9.includes(estilo)) throw new Error('estilo desconocido: ' + estilo);
   const { hora } = ahoraLocal(ahora);
   const saludo = hora < 12 ? 'buenos días' : hora < 19 ? 'buenas tardes' : 'buenas noches';
   const buen = hora < 12 ? 'buen día' : hora < 19 ? 'buena tarde' : 'buena noche';
@@ -210,10 +220,12 @@ export function promptLibre(c, { gestor, ahora, estilo } = {}) {
   const cliente = {
     normal: '',
     noPuede: 'Le cuesta pagar y lleva mucho atraso. Sin presionar: una parte hoy también cuenta.',
-    noContesta: `No contestó tus últimos mensajes. Este tiene que ser DISTINTO a los de antes, no el mismo con otras palabras: no le reclames que no contesta; dile que le escribes para saber cómo está y pónselo fácil de contestar (con que te diga a qué hora ${lo} encuentras, basta).`,
+    noContesta: `No contestó tus últimos mensajes. Este tiene que ser DISTINTO a los de antes, no el mismo con otras palabras: no le reclames que no contesta y pónselo fácil de contestar. La entrada ya dice «le escribo otra vez»: no repitas «le escribo».`,
     molesto: 'Le molesta que le escriban para cobrarle: respetuoso y sin insistir, pero con el mismo trato.',
   }[c.tipo];
   const forma = {
+    detallado: `Cercano y con más detalle (4 o 5 frases): una frase de interés por él, que hoy puedes pasar a su domicilio a recibir su abono, que no tiene que ser completo, y le pides el abono de hoy como invitación. Por ejemplo: «¿Cree que hoy pueda abonar algo?»`,
+    cercanoHora: `Cercano: una frase de interés por él y le pides el abono de hoy preguntándole a qué hora ${lo} encuentras en su domicilio para recibirlo.`,
     cercano: `Cercano: una frase de interés por él${c.tipo === 'noContesta' ? '' : ' (sin preguntarle «¿cómo está?», eso no va en la entrada)'} y luego le pides el abono de hoy como invitación, no como orden. Por ejemplo: «¿Cree que hoy pueda abonar algo?»`,
     comprensivo: 'Comprensivo: sin suponerle problemas, le dices que no tiene que ser completo, que una parte hoy también cuenta, y le preguntas sin presionar cuánto podría abonar hoy.',
     horario: `Con facilidad: le dices que hoy puedes pasar a recibirle su abono a la hora que él te diga y le preguntas a qué hora le va mejor.`,
@@ -233,7 +245,8 @@ Cierra suave, con «Quedo al pendiente.» o «Quedo al pendiente, que tenga ${bu
 - No inventes nada que no esté aquí: ni intereses, ni cargos, ni buró, ni cómo quedará su cuenta.
 - No le digas que no ha pagado ni le supongas problemas a él («sé que se le ha complicado», «veo que no ha abonado»): el monto ya lo dice. Mostrar comprensión en general sí, con tus palabras y sin repetir fórmulas.
 - Que no suene a plantilla: nada de «espero que todo marche bien» ni frases que podrían ir a cualquiera; escríbele a esta persona.
-- No hables de tu ruta ni de por dónde andas. No digas «ayudarle», «que me dé», «ponernos al corriente», «ahorita», «mire», ni diminutivos. Nada de «gracias».
+- No hables de tu ruta ni de por dónde andas. No digas «ayudarle», «que me dé», «ponernos al corriente», «la vuelta», «ahorita», «mire», ni diminutivos. Nada de «gracias».
+- Siempre termina pidiendo el abono de hoy con una pregunta clara, antes del «Quedo al pendiente».
 - Una sola petición. Un solo párrafo, sin emojis ni firma.
 
 Responde solo con el texto del mensaje.`;

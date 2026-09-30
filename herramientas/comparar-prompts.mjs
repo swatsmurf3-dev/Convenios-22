@@ -13,12 +13,14 @@
 //      node herramientas/comparar-prompts.mjs <salida.json> --niveles   (ronda 5: v3 corto · trato · tratoRazon, 8 casos)
 //      node herramientas/comparar-prompts.mjs <salida.json> --enfoques  (ronda 6 y 7: visita · conserva · apoyo, 8 casos)
 //      node herramientas/comparar-prompts.mjs <salida.json> --libre     (ronda 8: cercano · comprensivo · horario, 8 casos)
+//      node herramientas/comparar-prompts.mjs <salida.json> --libre --r9 (ronda 9: cercano · detallado · cercanoHora)
+//      con --modelo gemini-3.8-flash --pensar LOW desde la ronda 8
 // ─────────────────────────────────────────────────────────────────────
 import { writeFileSync } from 'node:fs';
 import * as A from '../netlify/functions/armar-prompt.mjs';
 import { MODELO_IA, configGeneracionIA } from '../www/ia-nucleo.js';
 import { validarSalidaIA, bloqueCorreccionIA } from '../www/ia-guardrail.js';
-import { promptV3, promptEnfoque, ENFOQUES, promptLibre, ESTILOS, NO_DECIR_LIBRE } from './prompt-v3.mjs';
+import { promptV3, promptEnfoque, ENFOQUES, promptLibre, ESTILOS, ESTILOS_R9, NO_DECIR_LIBRE } from './prompt-v3.mjs';
 
 const PROXY = 'https://cobros2.netlify.app/.netlify/functions/gemini-proxy';
 const GESTOR = 'Angel Ubaldo';
@@ -109,10 +111,12 @@ const salida = process.argv[2] || 'pares.json';
 const NIVELES = process.argv.includes('--niveles');
 const CON_ENFOQUES = process.argv.includes('--enfoques');
 const LIBRE = process.argv.includes('--libre');
+// --r9: las tres variantes del cercano (ronda 9) en lugar de los estilos de la 8.
+const R9 = process.argv.includes('--r9');
 // Con tres opciones se leen tres mensajes largos por caso: basta uno por
 // situación y tipo (los dos de cada par solo cambian nombre y monto).
 const lista = NIVELES || CON_ENFOQUES || LIBRE ? casos().filter((c, k) => k % 2 === 0) : casos();
-const VERSIONES = LIBRE ? ESTILOS : CON_ENFOQUES ? ENFOQUES : NIVELES ? ['corto', 'conTrato', 'conRazon'] : ['v2', 'v3'];  // no 'trato': choca con el campo del caso
+const VERSIONES = LIBRE ? (R9 ? ESTILOS_R9 : ESTILOS) : CON_ENFOQUES ? ENFOQUES : NIVELES ? ['corto', 'conTrato', 'conRazon'] : ['v2', 'v3'];  // no 'trato': choca con el campo del caso
 const trabajos = [];
 for (const c of lista) for (const v of VERSIONES) trabajos.push({ c, v });
 const res = await enLotes(trabajos, 4, async ({ c, v }) => {
