@@ -158,6 +158,24 @@ export async function fetchConTope(url, opciones, ms){
   }
 }
 
+// ── res.ok ANTES DE PARSEAR (v421 · CLAUDE.md §9) ─────────────────────
+// Los generadores hacían `await res.json()` sin mirar el código. Un 502
+// de Netlify con su página de error se volvía «SyntaxError: Unexpected
+// token <», y eso era lo que acababa leyendo el gestor en el aviso.
+//
+// Con un HTTP de error: si el cuerpo trae {error:{…}} —armar-prompt y
+// gemini-proxy contestan así sus errores— se devuelve tal cual, porque
+// quien llama ya sabe leer ese error (y la cuota llena, el 429, sigue
+// reintentándose igual); si no, se lanza con el código. La hoja de Kotlin
+// hace lo mismo (MensajeNativo.post y MensajeCrudo.leerOfertaHttp).
+export async function jsonDeRespuestaIA(res, quien){
+  if(res && res.ok) return await res.json();
+  let js = null;
+  try{ js = await res.json(); }catch(e){ js = null; }
+  if(js && js.error && typeof js.error === 'object') return js;
+  throw new Error((quien || 'el servidor') + ' contestó HTTP ' + (res ? res.status : '?'));
+}
+
 // ══════════════════════════════════════════════════════════════════
 // EL TEXTO FINAL LO REVISA EL SERVIDOR (v417 · MIGRACION.md, paso 5)
 // ══════════════════════════════════════════════════════════════════
@@ -465,29 +483,34 @@ let _iaTono = (function(){
   return 'media';
 })();
 let _iaObjetivo = 'hoy';
-let _iaContexto = '';
+// ── LOS DETALLES Y LA OFERTA, POR CLIENTE (v421) ──────────────────────
+// Vivían en dos variables del módulo (_iaContexto, _iaOferta) que solo
+// limpiaba resetPanelIA, y en la app resetPanelIA no corre: la hoja
+// nativa se abre antes. Así, la oferta y los detalles capturados para un
+// cliente pasaban al siguiente. Ahora viven en el almacén de ia-campos.js
+// ('ia-contexto', 'ia-oferta'), que cambia de cajón con el cliente
+// abierto, y el generador los lee de ahí (ver generarMensajeIA).
 
 // Lo que el gestor anotó de lo que dijo el cliente. Viene del panel v2 y
 // es de lo que más personaliza el mensaje: el motor lo parafrasea, nunca
 // lo cita textual.
 // El texto vive en ia-nucleo.js y lo comparten las tres pantallas con el
 // servidor. Tenerlo escrito aquí era la tercera copia de la misma frase.
-function _iaContextoBloque(){ return construirBloqueContextoIA(_iaContexto); }
+function _iaContextoBloque(texto){ return construirBloqueContextoIA(texto); }
 window.setObjetivoIA = function(v){ _iaObjetivo = v; renderObjetivoChips(); };
 // Encajador público: la pantalla de número libre lleva su propio estado
 // (_msgLibre) y necesita el mismo árbitro sin tocar el de la ficha.
 window.iaObjetivoEncajado = function(etapa, objetivo){
   return resolverSituacionV2({etapa, objetivo}).objetivoEf;
 };
-window.setContextoIA = function(v){ _iaContexto = String(v || ''); };
+window.setContextoIA = function(v){ campoEscribir('ia-contexto', String(v || '')); };   // v421: por cliente
 // ── LA OFERTA DEL PAX ────────────────────────────────────────────────
 // Texto libre a propósito: no hay catálogo de tipos de oferta ni lo va a
 // haber. Lo que el PAX autoriza cambia por campaña y por cliente, y un
 // menú de opciones obliga a mantener una tabla que siempre va a ir por
 // detrás del dispositivo. El gestor copia lo que ve; la app no interpreta.
-let _iaOferta = '';
-window.setOfertaIA = function(v){ _iaOferta = String(v || ''); };
-window.getOfertaIA = function(){ return _iaOferta; };
+window.setOfertaIA = function(v){ campoEscribir('ia-oferta', String(v || '')); };       // v421: por cliente
+window.getOfertaIA = function(){ return campoTexto('ia-oferta'); };
 
 let _iaSolucion = 'auto';
 const PERSREF = window.ref(window.db,'plantillasMensajes/personalizadas');
@@ -596,19 +619,18 @@ function resetPanelIA(){
   _iaEtapa='visita'; _iaIncluirMonto=true; renderEtapaChips();
   _iaTono='media'; renderTonoChips();
   _iaObjetivo='hoy'; renderObjetivoChips();
-  _iaContexto=''; const ctx=document.getElementById('ia-contexto'); if(ctx) ctx.value='';
+  campoEscribir('ia-contexto','');
   // ── LA OFERTA ES POR CLIENTE, COMO EL CONTEXTO ────────────────────
   // Se limpiaba el contexto y NO la oferta, siendo la oferta la de las
   // dos que trae cifras. resetPanelIA corre al abrir el panel de CADA
-  // cliente: sin esta línea, la liquidación que capturaste para Rafael
-  // seguía viva al abrir al siguiente y entraba a su mensaje dentro de
-  // "el banco autorizó exactamente esto" — con las cifras de otra
-  // persona, firmado como Banco Azteca y por escrito.
+  // cliente (en la versión web): sin esta línea, la liquidación que
+  // capturaste para Rafael seguía viva al abrir al siguiente y entraba a
+  // su mensaje dentro de "el banco autorizó exactamente esto" — con las
+  // cifras de otra persona, firmado como Banco Azteca y por escrito.
   //
-  // Se limpian LOS DOS: la variable del módulo y el textarea, porque la
-  // hoja nativa arma el campo leyendo el DOM (_msgVal('ia-oferta')) y
-  // dejar uno de los dos puesto reintroduce el arrastre por el otro lado.
-  _iaOferta=''; const ofr=document.getElementById('ia-oferta'); if(ofr) ofr.value='';
+  // v421: los dos viven ya en el almacén de ia-campos.js, por cliente,
+  // que es lo que los separa también en la app (donde esto no corre).
+  campoEscribir('ia-oferta','');
   // v327: los detalles del recado son de ESTA referencia y de este
   // cliente. Sin limpiarlos, el siguiente recado sale escrito como si
   // aquella persona ya te hubiera contestado — o peor, se frena por un
@@ -1341,6 +1363,9 @@ window._iaOpcionesCobrar = function(etapa){
 window.generarMensajeIA = async function(){
   const c=window.DB[window._wk]; if(!c) return;
   const btn=document.getElementById('ia-generar-btn');
+  // v421: los detalles y la oferta del cliente ABIERTO (por cliente en
+  // ia-campos.js; antes, variables del módulo que pasaban al siguiente).
+  const _iaContexto = campoTexto('ia-contexto'), _iaOferta = campoTexto('ia-oferta');
   // ── LA ENTRADA SALE DE ia-entrada.js (v418) ──────────────────────
   // Todo lo que se calculaba aquí antes de armar el prompt —la situación
   // arbitrada, las cifras, el perfil, el acuerdo, la memoria— vive ahora
@@ -1406,7 +1431,7 @@ window.generarMensajeIA = async function(){
     nombreGestor, firmaTelLinea, incluirMonto:incluirMontoEfectivo,
     perfilPago: _arb.perfilOff ? null : perfilPago,
     bloqueConsecuencias, bloqueAvance, bloqueNoRepetir,
-    bloqueContexto:_iaContextoBloque(), oferta:_iaOferta, montoPropuesto,
+    bloqueContexto:_iaContextoBloque(_iaContexto), oferta:_iaOferta, montoPropuesto,
     bloqueVariedad:bloqueVariedadF,
     bloqueAcuerdo:bloqueAcuerdoF,
     bloqueMisMensajes, palancasGastadas,
@@ -1434,11 +1459,15 @@ window.generarMensajeIA = async function(){
     sinCuenta:!String(c.numCliente||'').trim()
   });
 
-  // Se guardan JUSTO después de armar, no al recibir la respuesta: si el
-  // gestor cancela o el modelo falla, esas palancas ya se le enseñaron al
-  // cliente en el intento y conviene que roten igual.
-  guardarPalancasGastadasIA(_esRecado ? _claveVarRecado : window._wk,
-                            construirSystemPromptV2IA.ultimasPalancas || []);
+  // ── LAS PALANCAS GIRAN UNA VEZ, LAS QUE SE USARON (v421) ──────────
+  // Se guardaban JUSTO después de armar este prompt de respaldo, y otra
+  // vez al contestar el servidor con las suyas: dos vueltas por mensaje
+  // (173 de 600 casos en memoria-escrita.mjs), una de ellas de un prompt
+  // que nunca se mandó. Ahora se guardan las del prompt que escribió el
+  // mensaje: las del servidor si contestó, o éstas si Gemini contestó al
+  // respaldo. Igual que el servidor para la hoja de Kotlin (ia-salida.js).
+  const _palancasLocales = construirSystemPromptV2IA.ultimasPalancas || [];
+  const _clavePalancas = _esRecado ? _claveVarRecado : window._wk;
 
   const userPrompt = bloqueDatos;
   console.log('[ConvAU IA] situacion='+_iaEtapa+' presion='+_iaTono+' objetivo='+_iaObjetivo+' incluirMonto=', _iaIncluirMonto, 'efectivo=', incluirMontoEfectivo, 'saldo=', saldoNum, 'dias=', diasEfectivos); console.log('[ConvAU IA] systemPrompt:\n'+systemPrompt); console.log('[ConvAU IA] userPrompt:\n'+userPrompt); // diagnóstico: ver EXACTAMENTE qué se envió
@@ -1486,7 +1515,7 @@ window.generarMensajeIA = async function(){
           : { ..._E.cuerpo, ...pedirFinalIA() })
       });
       clearTimeout(reloj);
-      const js = await resS.json();
+      const js = await jsonDeRespuestaIA(resS, 'armar-prompt');   // v421: res.ok primero
       if(js && js.gemini && !js.gemini.error){
         data = js.gemini; viaServidor = true; modeloUsado = js.modelo||'';
         // ── EL PROMPT QUE DE VERDAD ESCRIBIO EL MENSAJE ──────────
@@ -1502,8 +1531,7 @@ window.generarMensajeIA = async function(){
         // El servidor es el camino normal. Si solo guardara las palancas el
         // respaldo del teléfono, la rotación no tendría memoria en
         // producción — justo el fallo que esto corrige.
-        if(Array.isArray(js.palancas))
-          guardarPalancasGastadasIA(_esRecado ? _claveVarRecado : window._wk, js.palancas);
+        if(Array.isArray(js.palancas)) guardarPalancasGastadasIA(_clavePalancas, js.palancas);
         _srvFinal = await finalDelServidorIA(js);
       }
       else if(js && js.gemini && js.gemini.error) lastErr = js.gemini.error;
@@ -1532,7 +1560,7 @@ window.generarMensajeIA = async function(){
             {method:'POST', headers:{'Content-Type':'application/json'}, body:_cuerpoIA},
             30000
           );
-          return await res.json();
+          return await jsonDeRespuestaIA(res, 'gemini-proxy');   // v421: res.ok primero
         }, {avisar:(ms,i)=>{ window._iaAvisar && window._iaAvisar('Cuota del modelo llena · reintento '+i+' en '+(ms/1000)+' s'); }});
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }
         data=json; modeloUsado=modelo; break;
@@ -1540,6 +1568,9 @@ window.generarMensajeIA = async function(){
     }
     if(!data) throw new Error((lastErr&&lastErr.message)||'Todos los modelos fallaron.');
     if(data.error) throw new Error(data.error.message||'Error de la API.');
+    // v421: Gemini contestó al prompt del respaldo, así que ESAS palancas
+    // son las que se usaron (con el servidor ya se guardaron las suyas).
+    if(!viaServidor) guardarPalancasGastadasIA(_clavePalancas, _palancasLocales);
 
     // Concatenar TODOS los parts que no sean 'thought': con gemini-3 el pensamiento puede
     // ocupar parts[0] y dejar el texto visible en posiciones posteriores (lección ya
@@ -1684,7 +1715,11 @@ window.enviarMensajeIA=function(){
   // String() antes de replace: el teléfono PUEDE faltar, y c.telefono.replace()
   // sobre undefined reventaba. En la pantalla nativa ese error no lo atrapa
   // nadie: "Enviar" no hacía nada y no había ningún aviso de por qué.
-  window.abrirWhatsAppTexto(destino, texto);
+  // v421: el turno se guarda SOLO si WhatsApp se abrió. abrirWhatsAppTexto
+  // se detiene (y avisa) con un teléfono corto o fuera de horario; hasta la
+  // v420 el turno se guardaba igual, y el siguiente mensaje creía haberle
+  // dicho algo que nunca salió. Así lo hace ya la hoja de Kotlin.
+  if(!window.abrirWhatsAppTexto(destino, texto)) return;
   // La conversación se guarda con quien SE CONVERSA. Un recado guardado
   // en el expediente del deudor le enseñaría al siguiente mensaje del
   // titular frases escritas para un tercero, y dejaría al siguiente

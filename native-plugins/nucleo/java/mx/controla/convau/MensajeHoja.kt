@@ -32,9 +32,9 @@ import java.util.TimeZone
  * los del número libre en _msgLibre y V2D, lo tecleado en el almacén de
  * ia-campos.js) vive en una sola clase, Estado. Lo tecleado sigue las
  * reglas de ia-campos.js: los campos `ia-` se guardan por cliente y los
- * `dir-` y `resp-` en un cajón fijo. (Ver en el informe de la v419 la
- * diferencia con la v418 al cambiar de cliente: en JS el DOM le ganaba al
- * almacén y el monto de un cliente se podía colar al siguiente.)
+ * `dir-` y `resp-` en un cajón fijo. (Hasta la v420, en JS el <input> viejo
+ * le ganaba al almacén al cambiar de cliente y el monto de uno se podía
+ * colar al siguiente; aquí nunca pasó, y JS se corrigió en la v421.)
  *
  * LAS TABLAS de los chips son copia de las del motor (ia-nucleo.js,
  * ia-nucleo-neg.js). Cambiar una allá sin cambiarla aquí lo caza
@@ -119,10 +119,14 @@ object MensajeHoja {
     }
 
     // ── ia-campos.js: qué campos se guardan y en qué cajón ──────────────
-    /** CAMPOS de ia-campos.js: lo tecleado de estos vive en el almacén. */
+    /**
+     * CAMPOS de ia-campos.js: lo tecleado de estos vive en el almacén.
+     * v421: 'ia-contexto' e 'ia-oferta' entran, como en JS: vivían aparte
+     * (Estado.contexto/oferta) y pasaban de un cliente al siguiente.
+     */
     val CAMPOS: List<String> = listOf(
         "ia-monto-manual", "ia-atraso-manual", "ia-lineas-custom", "ia-telefono", "ia-neg-input",
-        "ia-pago-sugerido", "ia-ref-tel", "ia-ref-nombre", "ia-ref-contexto",
+        "ia-pago-sugerido", "ia-ref-tel", "ia-ref-nombre", "ia-ref-contexto", "ia-contexto", "ia-oferta",
         "dir-nombre", "dir-telefono", "dir-cuenta", "dir-monto", "dir-dias", "dir-detalle", "dir-oferta",
         "dir-lineas-custom", "dir-neg-input", "resp-input", "resp-lineas-custom"
     )
@@ -154,8 +158,8 @@ object MensajeHoja {
         var relacion = "deudor"
         var tono = tonoInicial(tonoGuardado)
         var objetivo = "hoy"
-        var contexto = ""
-        var oferta = ""
+        // (v421: los detalles y la oferta ya no viven aquí sino en el
+        // almacén, por cliente: 'ia-contexto' e 'ia-oferta' de CAMPOS.)
         var solucion = "auto"
 
         // La negociación de la ficha (ia-negociacion.js)
@@ -186,7 +190,11 @@ object MensajeHoja {
         /** El almacén de ia-campos.js: "ámbito::id" → lo tecleado. */
         val almacen = HashMap<String, String>()
 
-        /** 'ia-contexto' e 'ia-oferta': no están en CAMPOS, viven en su textarea. */
+        /**
+         * Lo de un campo que NO está en CAMPOS (vive solo en su <input>).
+         * Hasta la v420 eran 'ia-contexto' e 'ia-oferta'; desde la v421
+         * todos los campos de la hoja están en CAMPOS y esto queda vacío.
+         */
         val dom = HashMap<String, String>()
 
         /** setTonoIA escribe localStorage 'iaTono': lo último que hay que guardar, o null. */
@@ -429,10 +437,14 @@ object MensajeHoja {
                 if (g["refTel"] != null) escribirCampo(e, "ia-ref-tel", num(g["refTel"]))
                 if (g["refNombre"] != null) escribirCampo(e, "ia-ref-nombre", g["refNombre"])
                 if (g["refContexto"] != null) escribirCampo(e, "ia-ref-contexto", g["refContexto"])
-                if (g["contexto"] != null) { e.contexto = txtO(g["contexto"].takeIf { v(it) }); escribirCampo(e, "ia-contexto", g["contexto"]) }
-                if (g["oferta"] != null) { e.oferta = txtO(g["oferta"].takeIf { v(it) }); escribirCampo(e, "ia-oferta", g["oferta"]) }
+                // v421: por cliente, en el almacén. En JS setContextoIA y
+                // _msgSet escriben los dos ahí; gana el segundo (String(v)).
+                if (g["contexto"] != null) escribirCampo(e, "ia-contexto", g["contexto"])
+                if (g["oferta"] != null) escribirCampo(e, "ia-oferta", g["oferta"])
                 if (v(g["extension"])) e.extension = txt(g["extension"])
-                e.incluirMonto = v(g["monto"])
+                // v421: AUSENTE NO ES VACÍO, también el interruptor: la foto de
+                // la oferta llega como {oferta} a secas y lo apagaba.
+                if (g["monto"] != null) e.incluirMonto = v(g["monto"])
                 if (g["montoManual"] != null) escribirCampo(e, "ia-monto-manual", num(g["montoManual"]))
                 if (v(g["cifra"])) e.cifra = if (g["cifra"] == "sugerido") "sugerido" else "requerido"
                 if (g["pagoSugerido"] != null) escribirCampo(e, "ia-pago-sugerido", num(g["pagoSugerido"]))
@@ -443,7 +455,7 @@ object MensajeHoja {
             "cliente:negociar" -> {
                 if (g["entrada"] != null) escribirCampo(e, "ia-neg-input", g["entrada"])
                 if (v(g["extensionNeg"])) e.negExtension = txt(g["extensionNeg"])
-                e.negMonto = v(g["montoNeg"])
+                if (g["montoNeg"] != null) e.negMonto = v(g["montoNeg"])   // v421: ausente no es vacío
                 if (g["montoManual"] != null) escribirCampo(e, "ia-monto-manual", num(g["montoManual"]))
             }
             "cliente:responder", "libre:responder" -> {
@@ -471,7 +483,7 @@ object MensajeHoja {
             "libre:negociar" -> {
                 if (g["entradaDirNeg"] != null) escribirCampo(e, "dir-neg-input", g["entradaDirNeg"])
                 if (v(g["extensionDirNeg"])) e.dirNegExtension = txt(g["extensionDirNeg"])
-                e.dirNegMonto = v(g["montoDirNeg"])
+                if (g["montoDirNeg"] != null) e.dirNegMonto = v(g["montoDirNeg"])   // v421: ausente no es vacío
                 if (g["montoDir"] != null) escribirCampo(e, "dir-monto", num(g["montoDir"]))
             }
         }
@@ -840,7 +852,11 @@ object MensajeHoja {
     /** El oyente msgFoto: '🔄 Leyendo…' mientras se lee. */
     fun alEmpezarFoto(e: Estado) { e.fotoTexto = "🔄 Leyendo…" }
 
-    /** Leída: el texto cae en el campo de la oferta, como si se hubiera tecleado. */
+    /**
+     * Leída: el texto cae en el campo de la oferta, como si se hubiera
+     * tecleado. v421: ya no apaga «Incluir cifras» (aplicar no toca el
+     * interruptor si el evento no lo trae).
+     */
     fun alLeerFoto(e: Estado, texto: String) {
         aplicar(e, mapOf("oferta" to texto))
         e.fotoTexto = ""

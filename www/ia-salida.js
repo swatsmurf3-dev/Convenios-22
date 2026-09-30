@@ -31,8 +31,8 @@
 //
 // herramientas/memoria-escrita.mjs corre los generadores REALES del
 // teléfono contra armar-prompt y exige que la memoria que queda sea la
-// misma (con la única diferencia declarada de las palancas del respaldo,
-// ver escriturasDeGenerarIA).
+// misma, palancas incluidas (v421: ya no hay diferencia declarada, ver
+// escriturasDeGenerarIA).
 // ═══════════════════════════════════════════════════════════════
 
 import {
@@ -177,19 +177,15 @@ export function memoriaDeTrabajoIA(guardada) {
 /**
  * Las claves que las escrituras leen y la entrada NO: el crudo que manda
  * Kotlin tiene que traerlas, o la fusión se haría contra nada.
- *   libre                la ficha del número y las palancas con la llave
- *                        del teléfono (en un recado la entrada lee las de
- *                        la bolsa 'recado' y el teléfono guarda en la del
- *                        número: ver el OJO de ia-directos.js)
+ *   libre                la ficha del número (las palancas se guardan en
+ *                        la misma llave de la que las lee la entrada, así
+ *                        que ya viajan: v421)
  *   negociacionDirecta   la ficha del número
  */
 export function clavesParaEscribirIA(tipo, calc) {
   const k = calc || {};
   if (tipo === 'libre') {
-    const out = [];
-    if (k._dirTel10 && k._dirTel10.length === 10) out.push(CONTACTO_IA_PREFIJO + 'tel:' + k._dirTel10);
-    out.push(claveMemoriaIA.palancas(k._claveHistDir));
-    return out;
+    return (k._dirTel10 && k._dirTel10.length === 10) ? [CONTACTO_IA_PREFIJO + 'tel:' + k._dirTel10] : [];
   }
   if (tipo === 'negociacionDirecta') {
     return (k.tel10 && k.tel10.length === 10) ? [CONTACTO_IA_PREFIJO + 'tel:' + k.tel10] : [];
@@ -212,11 +208,13 @@ export function clavesParaEscribirIA(tipo, calc) {
  *                       previo ('negociacion') + variedad ('neg')
  *   legal               nada
  *
- * LA ÚNICA DIFERENCIA CON EL TELÉFONO, DECLARADA: en la ficha y el número
- * libre el teléfono guarda ANTES de pedir las palancas de SU prompt de
- * respaldo (que no se manda cuando el servidor contesta) y luego las del
- * servidor. Aquí solo las del servidor: sin respaldo no hay otras. La
- * comprueba memoria-escrita.mjs palanca por palanca.
+ * LAS PALANCAS GIRAN UNA VEZ (v421). Hasta la v420 el teléfono giraba dos
+ * veces: las de SU prompt de respaldo, justo al armarlo (aunque no se
+ * mandara), y luego las del servidor. Y en el recado del número libre
+ * las leía de la bolsa 'recado' y las guardaba con la llave del teléfono.
+ * Ahora el teléfono y esto giran solo las del prompt que escribió el
+ * mensaje, en la misma llave de la que se leyeron. memoria-escrita.mjs lo
+ * comprueba sin excepciones.
  *
  * @param {object} p
  *   tipo, hoja, clave     los del crudo
@@ -255,7 +253,8 @@ export function escriturasDeGenerarIA(p) {
   if (tipo === 'libre') {
     guardarContactoDelFormularioIA(m, k._dirTel10, h.nombre, h.monto, h.dias, ahora);
     purgarHistorialIA(m, 'tel:' + k._dirTel10, ahora);
-    if (palancasOk) guardarPalancasIA(m, k._claveHistDir, p.palancas);
+    // v421: la llave de la que se leyeron (en un recado, la bolsa 'recado').
+    if (palancasOk) guardarPalancasIA(m, k._claveVarD, p.palancas);
     if (texto) { guardarPrevIA(m, 'dir:' + k._dirTel10, 'directo', texto); registrarVariedadIA(m, k._esRecadoVar ? 'recado' : 'dir', texto); }
     return 0;
   }

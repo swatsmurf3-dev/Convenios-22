@@ -9,7 +9,8 @@
 // ═══════════════════════════════════════════════════════════════
 
 import { TONOS_IA, EXTENSIONES_IA, GEMINI_PROXY_URL, ARMAR_PROMPT_URL, fetchConTope,
-         pedirFinalIA, finalDelServidorIA, revisionDelServidorIA, etiquetaRevisionIA } from './ia-mensajes.js';
+         pedirFinalIA, finalDelServidorIA, revisionDelServidorIA, etiquetaRevisionIA,
+         jsonDeRespuestaIA } from './ia-mensajes.js';
 import { MODELOS_REDACCION, configGeneracionIA, leerRespuestaIA, pedirConEsperaIA } from './ia-nucleo.js';
 import { validarSalidaIA, revisarYCorregirIA } from './ia-guardrail.js';
 import { segundaVueltaIA } from './ia-shared.js';
@@ -88,7 +89,7 @@ window.generarRespuestaLegal = async function(){
         })
       }, 30000);
       clearTimeout(reloj);
-      const js=await resS.json();
+      const js=await jsonDeRespuestaIA(resS, 'armar-prompt');   // v421: res.ok primero
       if(js && js.gemini && !js.gemini.error){
         data=js.gemini; viaServidor=true;
         _srvFinal = await finalDelServidorIA(js);
@@ -119,7 +120,7 @@ window.generarRespuestaLegal = async function(){
             {method:'POST', headers:{'Content-Type':'application/json'}, body:_cuerpoIA},
             30000
           );
-          return await res.json();
+          return await jsonDeRespuestaIA(res, 'gemini-proxy');   // v421: res.ok primero
         }, {avisar:(ms,i)=>{ window._iaAvisar && window._iaAvisar('Cuota del modelo llena · reintento '+i+' en '+(ms/1000)+' s'); }});
         if(json.error && (json.error.code===429 || json.error.code===503)){ lastErr=json.error; continue; }
         data=json; break;
