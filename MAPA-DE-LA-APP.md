@@ -131,7 +131,7 @@ los puentes `window._gem*`. No pueden importar de `index.html`.
 |---|---|
 | `ia-nucleo.js` | **Núcleo puro** del motor de cobranza: pools, tonos, etapas, `MODELO_IA` (la única línea con el modelo), perfiles de generación. Sin DOM: lo importa también Netlify |
 | `ia-nucleo-neg.js` · `-dir.js` · `-legal.js` · `-escaneo.js` | Núcleos puros de negociación, directos, respuesta legal (`CONTEXTO_LEGAL_CREDITO`) y prompts de lectura por foto |
-| `ia-guardrail.js` | Revisa la salida de la IA sin llamar a ningún modelo; `revisarYCorregirIA` (2ª vuelta), `aislarContenidoNoConfiable` |
+| `ia-guardrail.js` | Revisa la salida de la IA sin llamar a ningún modelo; `revisarYCorregirIA` (2ª vuelta), `aislarContenidoNoConfiable`. v422: `FRASES_AJENAS_AL_GESTOR` (las frases que Angel marcó; si salen, son críticas y piden la 2ª vuelta) |
 | `ia-mensajes.js` | Generador de cobranza. `BUILD_IA`, `SITIO_FUNCIONES` (cobros2), pide el prompt al servidor y cae al del teléfono |
 | `ia-negociacion.js` · `ia-directos.js` · `ia-legal.js` | Generadores de negociación, mensajes directos (con escaneo PAX/SRCyC/WhatsApp) y respuesta legal |
 | `ia-shared.js` · `ia-campos.js` · `ia-imagen.js` | Segunda vuelta común; almacén de lo tecleado (sobrevive re-render); compresión de foto antes de la red |
@@ -263,6 +263,7 @@ Enganches entre piezas (se llenan al cargar cada plugin): `ArranqueNativo.sesion
 | Historial sin huecos (v421) | `getHist` (index.html) · `_getHistIA` (ia-entrada.js) · `Escrituras.historial` y `FichaContrato.historial` (Kotlin) | `espejo-escrituras.mjs` (con la negativa del `getHist` de la v420), `entrada-cruda.mjs` |
 | Avisos del día | `renderHoy` + `programarResumenManana/RecordatorioNoche` · `AvisosContrato.kt` | `espejo-avisos.mjs`, `AvisosContratoTest.kt` |
 | Revisión de mensajes | cada generador del teléfono · `armar-prompt.mjs` (modo final) | `armar-final.mjs` (CI), `final-en-el-telefono.mjs` |
+| Léxico del gestor (v422) | `FRASES_AJENAS_AL_GESTOR` (ia-guardrail.js) · todos los pools, ejemplos y cierres del motor | `lexico-gestor.mjs` (CI): 1,422 prompts reales sin esas frases fuera de una prohibición, el guardrail las caza, ningún cierre ofrece salidas sin PAX |
 | Entrada de los mensajes | `www/ia-entrada.js` (teléfono y servidor) · copias de `calidadPago` (index.html) y `acuerdoIncumplidoIA` (compromisos.js) | `entrada-cruda.mjs` (CI), `neg-libre-servidor.mjs` |
 | Pendientes y campana | `compromisos.js` (`_itemPanel`, `_datosFicha`, avisos) · `PendientesContrato.kt`, `AvisosCompromisos.kt` · `SITIO_FUNCIONES` en `PendientesDirectos.kt` | `espejo-pendientes.mjs`, `PendientesContratoTest.kt` |
 | Ficha: fotos, pendientes, botones y menú | `_fichaPendientes`, `_fotoFicha`, `accionCliente`, `_abrirMenuCliente` · `FichaCompleta.kt`, `AccionesFicha.kt` | `espejo-ficha-acciones.mjs`, `FichaAccionesTest.kt` |
@@ -337,7 +338,7 @@ minutos con la caché de Gradle llena.
   `claves-de-campo`, `espejo-tono-cortes`, `armar-final` (con
   `--sin-historia`), `entrada-cruda` (v418), `memoria-escrita` y
   `espejo-mensaje` (v419), `sin-webview`, `espejo-ruta-banco` y
-  `espejo-escaneo-alta` (v419), y las pruebas JUnit.
+  `espejo-escaneo-alta` (v419), `lexico-gestor` (v422), y las pruebas JUnit.
 - **Fuera del CI**: los espejos (`espejo-hoy`, `espejo-cartera`,
   `espejo-cartera-contrato`, `espejo-ficha`, `espejo-escrituras`,
   `espejo-avisos`, `espejo-voronoi`, `espejo-cierre-diferido`, y de la v418

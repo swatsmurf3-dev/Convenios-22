@@ -23,7 +23,7 @@
 // BUILD: g1.0
 // ═══════════════════════════════════════════════════════════════════════════
 
-export const BUILD_GUARDRAIL = 'gr-v384 · las muletillas quemadas se cazan en la salida, no en el prompt';
+export const BUILD_GUARDRAIL = 'gr-v422 · las frases que ningún gestor usa se cazan en la salida';
 
 // ───────────────────────────────────────────────────────────────────────────
 // 1. LÉXICOS
@@ -237,6 +237,80 @@ const MULETILLAS_QUEMADAS = [
   { rx: /tendr[íi]a\s+manera\s+de|d[íi]game\s+si\s+le\s+es\s+posible|destinar\s+un\s+abono|dentro\s+de\s+sus\s+posibilidades/i,
     nombre: 'dígame si le es posible',
     porque: 'pide permiso para pedir: deshace la petición en el mismo renglón' },
+];
+
+// ── LAS FRASES QUE NINGÚN GESTOR USA (v422) ──────────────────────────
+// Angel leyó los mensajes que salían de noche para el mismo cliente
+// ($518) y marcó, una por una, frases que ningún gestor escribe o que el
+// cliente malinterpreta: «si le sirve», «para ver cómo lo acomodamos»,
+// «dejar de pensarlo cada semana», «sigo siendo el mismo de la vez
+// pasada», «nos quitamos ese pendiente de encima», «avíseme si le queda
+// bien», «revisemos de otra manera», «prefiere resolverlo de otra
+// manera». Al rastrearlas, el propio motor las dictaba: aperturas,
+// palancas, cierres y ejemplos las traían escritas. Se reescribieron en
+// la fuente (ia-nucleo*.js); ESTA lista es lo que caza la que el modelo
+// escriba de todos modos, igual que MULETILLAS_QUEMADAS: sobre el texto
+// ya devuelto, sin meter la frase en el prompt, y como 'critico' para que
+// la segunda vuelta la corrija. Van también sus parientes que salieron en
+// los mismos mensajes (la cortesía que habla de interrumpir, «mi
+// registro marca», «para no darlo por hecho», «le escribo brevemente y
+// con toda atención», «la cuenta se mantiene protegida», «ando
+// recorriendo la zona»).
+//
+// UNA SOLA LISTA. La usa vFrasesAjenas aquí y herramientas/lexico-gestor.mjs,
+// que arma cientos de prompts reales y falla si alguna aparece fuera de una
+// prohibición. `ejemplo` es la frase tal como salió (o su forma más corta):
+// la herramienta comprueba que el guardrail la caza.
+//
+// Lo que NO está, a propósito: «opciones», «alternativa», «qué se puede
+// hacer». Con el bloque [OFERTA AUTORIZADA POR PAX], con la alternativa que
+// elige el gestor, en la negociación y en «Saber qué pasó» son legítimas;
+// un comprobador por texto no distingue el caso. Eso se arregló en la
+// fuente (los cierres y palancas de cobranza ya no las ofrecen) y lo
+// vigila la sección C de lexico-gestor.mjs.
+export const FRASES_AJENAS_AL_GESTOR = [
+  { rx: /\bsi\s+le\s+sirve\b/i,
+    nombre: 'si le sirve', ejemplo: 'Hoy puedo pasar por su abono, dígame si le sirve.',
+    cambio: 'termina en la pregunta de hoy, sin pedirle aprobación' },
+  { rx: /\ble\s+queda\s+bien\b/i,
+    nombre: 'le queda bien', ejemplo: 'Si prefiere que pasemos hoy mismo por su abono, avíseme si le queda bien.',
+    cambio: 'termina en la pregunta de hoy, sin pedirle aprobación' },
+  { rx: /\b(?:si|qu[eé])\s+le\s+parece\b|\ble\s+parece\s+bien\b/i,
+    nombre: 'le parece bien / qué le parece', ejemplo: 'Así lo dejamos resuelto hoy, ¿le parece bien? Avíseme qué le parece.',
+    cambio: 'termina en la pregunta de hoy, sin pedirle aprobación' },
+  { rx: /\bacomod\w*/i,
+    nombre: 'acomodar (lo acomodamos, me acomodo)', ejemplo: 'O platicamos para ver de qué forma lo acomodamos. Yo me acomodo a su hora.',
+    cambio: 'esa palabra no se usa por acá: di la cosa concreta (a qué hora pasas, qué recibes)' },
+  { rx: /\bde\s+otra\s+(?:manera|forma)\b/i,
+    nombre: 'de otra manera', ejemplo: 'Si prefiere que pasemos por su abono o lo revisemos de otra manera, avíseme.',
+    cambio: 'sin oferta del PAX no ofrezcas otras salidas: pide lo de hoy' },
+  { rx: /\bdejar\s+de\s+pensarlo\b/i,
+    nombre: 'dejar de pensarlo cada semana', ejemplo: 'Como dejarlo resuelto es dejar de pensarlo cada semana, le propongo cerrarlo hoy.',
+    cambio: 'di lo que gana en palabras llanas, o quítalo' },
+  { rx: /\bde\s+encima\b/i,
+    nombre: 'quitarse el pendiente de encima', ejemplo: 'Así nos quitamos ese pendiente de encima.',
+    cambio: 'di lo que gana en palabras llanas, o quítalo' },
+  { rx: /\bsig\w*\s+siendo\s+el\s+mismo\b|\bel\s+mismo\s+de\s+la\s+vez\s+pasada\b/i,
+    nombre: 'sigo siendo el mismo de la vez pasada', ejemplo: 'Buenas noches, sigo siendo el mismo de la vez pasada.',
+    cambio: 'preséntate con tu nombre y de dónde escribes; de antes no afirmes nada' },
+  { rx: /\bdarlo\s+por\s+hecho\b/i,
+    nombre: 'para no darlo por hecho', ejemplo: 'Como el sábado pasado fue su día de pago, le pregunto esto para no darlo por hecho.',
+    cambio: 'pregunta directo, sin justificar la pregunta' },
+  { rx: /\bmi\s+registro\b/i,
+    nombre: 'mi registro marca', ejemplo: 'Quería consultarle sobre mi registro actual que marca un saldo por $518.',
+    cambio: 'da la cifra como lo que te aparece hoy' },
+  { rx: /\binterru(?:p|mp)\w*|\blo\s+inoportuno\b/i,
+    nombre: 'disculpe la interrupción / lo inoportuno', ejemplo: 'Buenas noches señor Rafael, disculpe la interrupción a estas horas.',
+    cambio: 'si te disculpas, que sea por escribirle, en palabras sencillas' },
+  { rx: /\bbrevemente\b|\bcon\s+toda\s+(?:la\s+|mi\s+)?atenci[oó]n\b/i,
+    nombre: 'le escribo brevemente y con toda atención', ejemplo: 'Le escribo brevemente y con toda atención para informarle de su saldo.',
+    cambio: 'di a qué vienes sin anunciar cómo escribes' },
+  { rx: /\b(?:cuenta|cr[eé]dito)\b[^.?!]{0,30}\bprotegid[ao]\b|\bconserv\w*\s+(?:el\s+|su\s+)?avance\b|\bsin\s+perder\s+lo\s+que\s+ya\s+avanz\w*/i,
+    nombre: 'la cuenta se mantiene protegida / conserva el avance', ejemplo: 'Así la cuenta suya se mantiene protegida sin perder lo que ya avanzó.',
+    cambio: 'no le prometas cómo queda su cuenta: pide lo de hoy' },
+  { rx: /\bando\s+recorriendo\b|\brecorr[oe]\s+(?:esta|la|su)\s+zona\b/i,
+    nombre: 'ando recorriendo la zona', ejemplo: 'Ando recorriendo la zona y le escribo por su pago.',
+    cambio: 'de tu ruta solo lo de hoy, dicho llano' },
 ];
 
 const PROMESAS_RESULTADO = [
@@ -626,6 +700,20 @@ function vMuletillas(texto, esDoc, situacion) {
     : res('muletillas', 'critico', true);
 }
 
+// v422: las frases que Angel marcó (FRASES_AJENAS_AL_GESTOR). Crítico, como
+// las muletillas: es lo que dispara la segunda vuelta, y el bloque de
+// corrección nombra solo la que salió, con cómo decirlo en su lugar.
+// Sin exención para el documento: ninguna de estas es forma de documento.
+function vFrasesAjenas(texto) {
+  const hits = FRASES_AJENAS_AL_GESTOR.filter(f => f.rx.test(texto));
+  return hits.length
+    ? res('frases_ajenas', 'critico', false,
+        'Frase que ningún gestor usa: '
+        + hits.map(h => `«${h.nombre}» (${h.cambio})`).join(' | ')
+        + '. Reescribe esa parte como la diría un gestor por WhatsApp: sencillo, amable y sin literatura.')
+    : res('frases_ajenas', 'critico', true);
+}
+
 function vReproche(textoNorm) {
   const hits = buscarLista(textoNorm, REPROCHE_ACUERDO);
   return hits.length
@@ -920,6 +1008,7 @@ export function validarSalidaIA(texto, opciones) {
     resultados.push(vReproche(n));
     resultados.push(vLexicoCalle(n));
     resultados.push(vMuletillas(cuerpo, esDocumentoFormalIA(cuerpo), o.situacion));
+    resultados.push(vFrasesAjenas(cuerpo));
     resultados.push(vFirma(texto, contexto));
     resultados.push(vFormato(cuerpo));
     resultados.push(vTruncado(cuerpo));

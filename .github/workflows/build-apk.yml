@@ -2252,6 +2252,30 @@ jobs:
           # las herramientas que auditan pools.
           node herramientas/cifra-del-mensaje.mjs .
 
+      - name: Validar el léxico del gestor (lexico-gestor)
+        run: |
+          # v422. Angel leyó cinco mensajes de la misma noche y marcó frases
+          # que ningún gestor escribe: «si le sirve», «para ver cómo lo
+          # acomodamos», «dejar de pensarlo cada semana», «sigo siendo el
+          # mismo de la vez pasada», «nos quitamos ese pendiente de encima»,
+          # «avíseme si le queda bien», «revisemos de otra manera». No las
+          # inventaba el modelo: el propio motor las dictaba en aperturas,
+          # palancas, cierres y cuarenta ejemplos, y dos cierres además
+          # ofrecían «opciones» sin el bloque del PAX, contra la [LEY].
+          #
+          # La lista vive en UN sitio, FRASES_AJENAS_AL_GESTOR de
+          # ia-guardrail.js, que las caza en la salida (segunda vuelta).
+          # Este paso arma ~1.400 prompts reales de todos los tipos
+          # (cobranza, recado, número libre, negociación v1 y v2,
+          # negociación directa, Directos, legal y Centro de envío) y falla
+          # si alguna aparece fuera de la oración que la prohíbe; comprueba
+          # que el guardrail caza cada una y las de los mensajes reales, que
+          # ningún ejemplo las enseña y que ningún cierre ni palanca de
+          # cobranza ofrece salidas sin PAX. Lleva sus negativos dentro:
+          # una frase plantada en un pool, una entrada quitada de la lista
+          # y una salida plantada en un cierre TIENEN que ponerlo rojo.
+          node herramientas/lexico-gestor.mjs .
+
       # Paso propio, no fundido con el anterior: agrupar zonas reescribe
       # el campo `zona` de decenas de clientes de una vez. Si algo se
       # rompe ahi, el log tiene que decir ESO y no "fallo el importador".

@@ -45,7 +45,7 @@ export const EXTENSIONES_NEGOCIACION_IA = [
 // contexto, siempre de colaboración, nunca de atraso constatado.
 export const ANGULOS_NEGOCIACION_IA = [
   'Apóyate sobre todo en ofrecerte como el puente que le facilita resolver esto sin complicaciones.',
-  'Apóyate sobre todo en mostrarle que hay más de un camino para resolverlo y que juntos pueden encontrar el que le acomode.',
+  'Apóyate sobre todo en mostrarle que hay más de un camino para resolverlo y que juntos pueden encontrar el que le funcione.',
   'Apóyate sobre todo en quitarle la carga: que sienta que tú te encargas de lo difícil, él solo dice qué le funciona.',
   'Apóyate sobre todo en la calma: no hay prisa ni presión, solo la disposición de resolverlo cuando él pueda.',
   'Apóyate sobre todo en la cercanía: háblale como alguien que quiere verlo salir adelante con su crédito.',
@@ -68,12 +68,19 @@ export function obtenerSemillaVariabilidadNegociacionIA(){
 // al modelo a pedir dinero a quien acaba de decir que ya pagó — la instrucción
 // diría una cosa y el patrón mostraría la contraria. Se manda uno de cada rama
 // y el triaje decide cuál clonar.
+//
+// v422: «acomodar» (lo acomodamos, acomodarlo, acomodarle) y «quitarse el
+// pendiente de encima» salen de estos ejemplos y de las instrucciones de
+// este archivo: son frases que Angel marcó —«esa palabra no se usa por
+// acá»— y que ahora caza el guardrail (FRASES_AJENAS_AL_GESTOR). El menú
+// de alternativas de la negociación NO se toca: aquí ofrecerlas es el
+// oficio del panel, no una salida sin autorizar.
 export const EJEMPLOS_FEWSHOT_NEGOCIACION_IA = [
   `"Lo entiendo, don Jorge, y no le voy a insistir con el total.\nSi hoy le alcanza para un abono, con eso avanzamos y no se queda parado.\nY si prefiere, vemos un plan que se ajuste a lo que sí tiene.\n¿Con cuánto arrancamos?"`,
-  `"Kenia, vamos por partes y sin apuro.\nUsted dígame qué cantidad le sale hoy, aunque sea poca, y yo se la recibo.\nSi ni eso se puede esta semana, lo acomodamos para cuando le caiga su ingreso.\n¿Qué le funciona mejor?"`,
-  `"Con gusto lo ayudo a acomodarlo, don Jorge.\nHay dos caminos: abonar lo que traiga ahorita, o armar un plan a su medida.\nCualquiera de los dos sirve; lo que no conviene es dejarlo correr.\nDígame cuál le late y lo movemos hoy."`,
-  `"Lo tengo claro, Kenia, y le agradezco que me lo diga de frente en vez de dejarme sin respuesta.\nEso ya me sirve para trabajarle el caso.\nLo que sigue es sencillo: veamos qué cantidad sí le sale, sin que le apriete.\nCon un abono de lo que tenga, su cuenta deja de crecer y usted se quita el pendiente de encima.\nY si prefiere, revisamos un plan para irlo cubriendo por partes.\nNo necesito que resuelva todo hoy, necesito que demos un paso.\n¿Qué cantidad siente que sí puede, y para cuándo?"`,
-  `"Don Jorge, entiendo que la semana no salió como esperaba.\nMe ha tocado con varios este mes, así que no es raro ni es reproche.\nLo importante es que no se quede callado, porque callado es cuando el caso se complica solo.\nTengo margen para acomodarle el paso si me dice con qué cuenta.\nPuede ser un abono chico ahorita para frenar el rezago.\nO podemos armar un plan y lo va cubriendo sin que le pese.\nUsted elige y yo me encargo del resto.\n¿Cuál de los dos ve más real?"`
+  `"Kenia, vamos por partes y sin apuro.\nUsted dígame qué cantidad le sale hoy, aunque sea poca, y yo se la recibo.\nSi ni eso se puede esta semana, lo dejamos para el día que le caiga su ingreso.\n¿Qué le funciona mejor?"`,
+  `"Con gusto lo ayudo a resolverlo, don Jorge.\nHay dos caminos: abonar lo que traiga ahorita, o armar un plan a su medida.\nCualquiera de los dos sirve; lo que no conviene es dejarlo correr.\nDígame cuál le late y lo movemos hoy."`,
+  `"Lo tengo claro, Kenia, y le agradezco que me lo diga de frente en vez de dejarme sin respuesta.\nEso ya me sirve para trabajarle el caso.\nLo que sigue es sencillo: veamos qué cantidad sí le sale, sin que le apriete.\nCon un abono de lo que tenga, su cuenta deja de crecer y usted ya no carga con ese pendiente.\nY si prefiere, revisamos un plan para irlo cubriendo por partes.\nNo necesito que resuelva todo hoy, necesito que demos un paso.\n¿Qué cantidad siente que sí puede, y para cuándo?"`,
+  `"Don Jorge, entiendo que la semana no salió como esperaba.\nMe ha tocado con varios este mes, así que no es raro ni es reproche.\nLo importante es que no se quede callado, porque callado es cuando el caso se complica solo.\nTengo margen para facilitarle el paso si me dice con qué cuenta.\nPuede ser un abono chico ahorita para frenar el rezago.\nO podemos armar un plan y lo va cubriendo sin que le pese.\nUsted elige y yo me encargo del resto.\n¿Cuál de los dos ve más real?"`
 ];
 // Patrones para el caso A: ninguno pide dinero, ninguno ofrece alternativas,
 // ninguno duda del cliente y ninguno promete que el pago quedará aplicado.
@@ -127,11 +134,11 @@ export function obtenerArgumentosNegociacionIA(cuantos, soloLista){
       'no necesita hacer ningún trámite complicado — usted solo me dice con qué cantidad puede responder y yo me encargo de gestionarlo con el banco',
       'de su parte no hay papeleo ni vueltas: solo indíqueme qué le funciona y yo me encargo del resto',
       'esto se resuelve sin que tenga que moverse ni hacer trámites — nada más dígame qué cantidad y yo lo gestiono',
-      'no tiene que preocuparse por el trámite, eso corre por mi cuenta — usted solo confirma qué le acomoda'
+      'no tiene que preocuparse por el trámite, eso corre por mi cuenta — usted solo confirma qué le funciona'
     ],
     [ // 2 · autonomía / él propone, tú gestionas (nunca prometas aceptar sus términos:
       //     eso lo decide el banco. El compromiso es de ESFUERZO, no de resultado)
-      'usted decide qué forma le acomoda más, no hay una única manera de resolverlo — dígamela y hago todo lo posible por gestionarla',
+      'usted decide qué forma le conviene más, no hay una única manera de resolverlo — dígamela y hago todo lo posible por gestionarla',
       'aquí no hay una sola opción obligatoria: propóngame el camino que mejor le quede y yo veo cómo facilitárselo',
       'la decisión de cómo plantearlo es suya, yo solo le muestro las opciones y me encargo de mover lo que esté de mi lado',
       'no tiene que ajustarse a una sola forma — dígame qué le conviene más y trabajo para que se pueda'
@@ -183,18 +190,18 @@ export const SOLUCIONES_NEGOCIACION_IA = [
       'que cualquier cantidad que pueda dar hoy ya cuenta y ya mueve su cuenta',
       'que esto no es todo o nada: puede entregar una parte ahora y seguir después',
       'que lo que traiga en la bolsa hoy sirve — no tiene que ser la cuota completa',
-      'que no espere a juntar la cantidad exacta; con lo que tenga ahorita ya se puede registrar algo',
+      'que no espere a juntar la cantidad exacta; con lo que tenga hoy ya se puede abonar algo',
       'que un pago chico hoy vale más que uno grande que nunca llega'
     ]
   },
   {
     l:'Plan a su medida',
     v:[
-      'que se puede partir en pagos acomodados a su situación; los detalles los acuerdan entre ustedes, nunca cierres número de pagos, montos ni fechas',
+      'que se puede partir en pagos a la medida de su situación; los detalles los acuerdan entre ustedes, nunca cierres número de pagos, montos ni fechas',
       'que no tiene que ser de un solo golpe: se puede repartir de forma que le quede — sin definirle tú en cuántas partes ni de a cuánto',
       'que hay forma de irlo cubriendo por partes según lo que aguante su bolsillo; los términos se ven después, no los fijes aquí',
       'que se puede armar algo a su medida en lugar de exigirle todo junto — sin prometer cuántos pagos ni de qué tamaño',
-      'que se puede acomodar a como le entra el dinero — sin que tú definas el calendario',
+      'que se puede armar según como le entra el dinero — sin que tú definas el calendario',
       'que en vez del bulto completo se puede ver algo escalonado; los números se acuerdan luego, no aquí',
       'que hay manera de repartirlo para que no le pegue de un jalón — sin cerrar tú ninguna cifra',
       'que entre los dos se puede diseñar algo que sí aguante pagar, sin que comprometas montos ni plazos'
@@ -227,11 +234,11 @@ export const SOLUCIONES_NEGOCIACION_IA = [
     ]
   },
   {
-    l:'Fecha que le acomode',
+    l:'Fecha que le funcione',
     v:[
       'que si hoy no puede, él mismo proponga el día que sí le funcione y tú lo gestionas — no prometas de antemano que cualquier fecha se acepta',
       'que te diga qué día le cae mejor y tú lo mueves — sin comprometerte a que se apruebe la fecha que sea',
-      'que si hoy no se puede, que te diga cuándo sí y tú lo intentas acomodar — sin garantizar la fecha',
+      'que si hoy no se puede, que te diga cuándo sí y tú lo intentas mover — sin garantizar la fecha',
       'que ponga él la fecha que le funcione y tú ves cómo gestionarla — nunca des el sí por adelantado',
       'que si esta semana no se puede, que te diga cuál sí y tú lo llevas — sin dar el sí por sentado',
       'que le preguntes directamente qué día le queda y tú lo tramitas — sin prometer que se lo respetan',
@@ -322,8 +329,8 @@ Reglas para cualquier categoría:
 // mensajes que recibe el mismo cliente. Solo comunicación: nunca montos ni condiciones.
 // Aplica únicamente en casos B y C del triaje; en caso A no hay nada que negociar.
 export const PERFILES_PAGO_NEGOCIACION_IA = {
-  buena:     'Este cliente casi siempre cumple: lo de ahora es un tropiezo, no su costumbre. Negocia desde la confianza — dale a entender que sabes que él resuelve, que esto se acomoda rápido y su cuenta queda como siempre ha estado. No le expliques de más ni lo trates como caso difícil.',
-  regular:   'Este cliente cumple pero con altibajos: se le junta y luego se empareja. Lo que mejor le funciona es facilidad y acomodo — dale peso a las salidas que se ajustan a cómo le entra el dinero (la fecha que le acomode, partirlo en pagos) por encima de pedirle el total.',
+  buena:     'Este cliente casi siempre cumple: lo de ahora es un tropiezo, no su costumbre. Negocia desde la confianza — dale a entender que sabes que él resuelve, que esto se resuelve rápido y su cuenta queda como siempre ha estado. No le expliques de más ni lo trates como caso difícil.',
+  regular:   'Este cliente cumple pero con altibajos: se le junta y luego se empareja. Lo que mejor le funciona es facilidad y flexibilidad — dale peso a las salidas que se ajustan a cómo le entra el dinero (la fecha que le funcione, partirlo en pagos) por encima de pedirle el total.',
   batallozo: 'A este cliente le cuesta trabajo pagar y lo sabe: cualquier exigencia del total lo espanta. Baja la vara todo lo posible — el abono chico de hoy es la victoria, y el plan a su medida el respaldo. Cero discursos; pura salida alcanzable y pregunta fácil de contestar.'
 };
 // El perfil ENTRA como argumento en vez de leerse de window.calidadPago:
@@ -402,7 +409,7 @@ export function construirSystemPromptNegV2(ctx){
     `- ÁNGULO: ${angulo}`,
     (rama!=='A' && args.length) ? `- ARGUMENTOS DE ALIADO (usa el que fluya, máximo dos):\n  a) ${args[0]}${args[1]?'\n  b) '+args[1]:''}` : '',
     incluirMonto
-      ? '- SALDO: si lo mencionas, preséntalo como lo que muestra tu registro ("su cuenta muestra un saldo de $X"), nunca como cifra indiscutible.'
+      ? '- SALDO: si lo mencionas, preséntalo como lo que te aparece hoy ("su cuenta muestra un saldo de $X"), nunca como cifra indiscutible.'
       : '- SALDO: PROHIBIDO mencionar o deducir cualquier cifra monetaria en este mensaje, incluida la cuota.',
     `- LONGITUD: ${extensionInstr}`,
     rama!=='A' ? `- ESTRUCTURA: ${esqueleto}.` : '- ESTRUCTURA: la que pide el caso A — acuse breve, petición del comprobante, ofrecimiento de verificar.',
@@ -483,7 +490,7 @@ Reglas obligatorias de este caso:
 // Margen → bloque de salida
 export function construirBloqueMargenNeg(margen, ofertaPax){
   if(margen==='pax' && String(ofertaPax||'').trim()){
-    return `[OFERTA AUTORIZADA POR PAX] El banco autorizó, vía el dispositivo oficial, EXACTAMENTE lo siguiente. Construye el mensaje alrededor de esta oferta: sus cifras y condiciones SÍ puedes citarlas tal cual vienen (están autorizadas), explicadas en términos de lo que el cliente gana. PROHIBIDO agregar, redondear, combinar con rangos genéricos o inventar cualquier cifra o condición que no esté aquí. Cierra invitando a tomarla hoy, y deja la puerta abierta ("si no le acomoda, dígame y lo vemos"):\n${aislarContenidoNoConfiable(String(ofertaPax||'').trim(), 'oferta copiada del PAX')}`;
+    return `[OFERTA AUTORIZADA POR PAX] El banco autorizó, vía el dispositivo oficial, EXACTAMENTE lo siguiente. Construye el mensaje alrededor de esta oferta: sus cifras y condiciones SÍ puedes citarlas tal cual vienen (están autorizadas), explicadas en términos de lo que el cliente gana. PROHIBIDO agregar, redondear, combinar con rangos genéricos o inventar cualquier cifra o condición que no esté aquí. Cierra invitando a tomarla hoy, y deja la puerta abierta: que si no le conviene te lo diga y lo ven:\n${aislarContenidoNoConfiable(String(ofertaPax||'').trim(), 'oferta copiada del PAX')}`;
   }
   if(margen==='abono'){
     const v=SOLUCIONES_NEGOCIACION_IA[0].v[Math.floor(Math.random()*SOLUCIONES_NEGOCIACION_IA[0].v.length)];
