@@ -24,15 +24,18 @@ const GESTOR = 'Angel Ubaldo';
 const TEL = '8341600611';
 
 // 16 casos: 2 situaciones × 4 tipos de cliente × 2 variantes.
+// Desde la ronda 7, el saludo con el primer nombre, como lo escogió Angel
+// («señor Francisco», no «señor Francisco Javier»). Los compuestos que se
+// dicen juntos (José Luis, Juan Carlos, María Guadalupe) se quedan juntos.
 const PERSONAS = [
-  { nombre: 'FRANCISCO JAVIER RAMIREZ LUNA', saludo: 'Francisco Javier', trato: 'señor' },
+  { nombre: 'FRANCISCO JAVIER RAMIREZ LUNA', saludo: 'Francisco', trato: 'señor' },
   { nombre: 'MARIA GUADALUPE TORRES SALAS', saludo: 'María Guadalupe', trato: 'señora' },
-  { nombre: 'KENIA JUDITH RUVALCABA HERNANDEZ', saludo: 'Kenia Judith', trato: 'señorita' },
+  { nombre: 'KENIA JUDITH RUVALCABA HERNANDEZ', saludo: 'Kenia', trato: 'señorita' },
   { nombre: 'JOSE LUIS HERNANDEZ CRUZ', saludo: 'José Luis', trato: 'señor' },
-  { nombre: 'ROSA ELENA MARTINEZ PEREZ', saludo: 'Rosa Elena', trato: 'señora' },
+  { nombre: 'ROSA ELENA MARTINEZ PEREZ', saludo: 'Rosa', trato: 'señora' },
   { nombre: 'JUAN CARLOS MENDOZA RIOS', saludo: 'Juan Carlos', trato: 'señor' },
   { nombre: 'ANA KAREN LOPEZ GARZA', saludo: 'Ana Karen', trato: 'señorita' },
-  { nombre: 'JORGE ALBERTO YANEZ ESPINOZA', saludo: 'Jorge Alberto', trato: 'señor' },
+  { nombre: 'JORGE ALBERTO YANEZ ESPINOZA', saludo: 'Jorge', trato: 'señor' },
 ];
 const MONTOS = [518, 760, 1250, 2056, 350, 4380, 685, 1540];
 const DIAS = ['Sábado', 'Lunes', 'Viernes', 'Domingo', 'Sábado', 'Jueves', 'Lunes', 'Viernes'];

@@ -21,7 +21,7 @@ const TIPOS = {
   },
   enfoques: {
     varias: true,
-    sub: 'Tres formas distintas de pedir el abono al mismo cliente, en desorden. Lo que cambia entre una y otra va «marcado». Toca «Lo mandaría» en todas las que mandarías tal cual (una, dos o las tres) y di por qué. Si ninguna sirve, usa «Lo corrijo yo» y déjala como tú la mandarías.',
+    sub: 'Tres formas distintas de pedir el abono al mismo cliente, en desorden. La entrada y la presentación son las que escogiste; lo que cambia entre una y otra va «marcado». Toca «Lo mandaría» en todas las que mandarías tal cual (una, dos o las tres) y di por qué. Si ninguna sirve, usa «Lo corrijo yo» y déjala como tú la mandarías.',
     versiones: [
       { v: 'visita', nombre: 'Pasar a una hora' },
       { v: 'conserva', nombre: 'Por qué le conviene' },

@@ -98,6 +98,20 @@ Responde solo con el texto del mensaje.`;
 // palabras: inventó intereses y cargos, contó su ruta («ando por su
 // colonia»), dijo «que me dé», «ponernos al corriente» y «Andoy». Por eso
 // las frases van escritas aquí y el modelo solo las ajusta, como en la 4 y la 5.
+//
+// Ronda 7: en la 6 votó dos casos, «Ninguno» los dos: «la entrada no es
+// como la pedí» (escogió «Hola, buenas noches, señor Francisco.»: primer
+// nombre y sin «¿cómo está?»), «ya no Controla Mx, gestor de cobranza de
+// Banco Azteca», «decir “en la cobranza” es muy extraño» y «¿ayudarle a
+// ponerse al corriente? ¿cómo la ayudas?». La entrada y la presentación
+// van ahora exactas como las pidió y las tres formas usan su frase del
+// monto; solo cambia la forma de pedir.
+//
+// Controla Mx: las disposiciones de la CONDUSEF para despachos de cobranza
+// (DOF 07-oct-2014, disposición cuarta, fracción II: «Indicar al Deudor, en
+// el primer contacto que establezcan…») piden el nombre del despacho EN EL
+// PRIMER CONTACTO. Estos casos son clientes que ya conoce; el primer
+// mensaje a un cliente nuevo tiene que seguir nombrando a Controla Mx.
 export const ENFOQUES = ['visita', 'conserva', 'apoyo'];
 
 export function promptEnfoque(c, { gestor, ahora, enfoque } = {}) {
@@ -112,28 +126,23 @@ export function promptEnfoque(c, { gestor, ahora, enfoque } = {}) {
   const noPuede = c.tipo === 'noPuede';
 
   const piezas = [{
-    normal: `Hola, ${saludo}, ${trato}, ¿cómo está?`,
-    noPuede: `Hola, ${saludo}, ${trato}, ¿cómo está?`,
-    noContesta: `${Saludo}, ${trato}, ¿cómo está? Le escribo otra vez por su crédito de Banco Azteca.`,
+    normal: `Hola, ${saludo}, ${trato}.`,
+    noPuede: `Hola, ${saludo}, ${trato}.`,
+    noContesta: `${Saludo}, ${trato}, le escribo otra vez por su crédito de Banco Azteca.`,
     molesto: `${Saludo}, ${trato}, disculpe la molestia.`,
   }[c.tipo]];
-  piezas.push(c.tipo === 'noContesta' ? `Mi nombre es ${gestor}, de Controla Mx.`
-    : `Mi nombre es ${gestor}, trabajo con Controla Mx en la cobranza de Banco Azteca.`);
+  piezas.push(`Mi nombre es ${gestor}, gestor de cobranza de Banco Azteca.`);
+  piezas.push(`Su cuenta ${cuenta} tiene un atraso de ${atraso}.`);
 
   if (enfoque === 'visita') {
-    piezas.push(c.tipo === 'noContesta' ? `Su cuenta ${cuenta} tiene un atraso de ${atraso}.`
-      : `Le escribo por su cuenta ${cuenta}, que tiene un atraso de ${atraso}.`);
     const paso = noPuede ? 'hoy paso por su domicilio a recibirle lo que pueda abonar' : 'hoy paso por su domicilio a recibirle su abono';
     piezas.push(seguimiento ? `Si ya pagó, me manda su comprobante por favor; si no, ${paso}.` : paso[0].toUpperCase() + paso.slice(1) + '.');
     piezas.push(`¿A qué hora ${lo} puedo encontrar?`);
   } else if (enfoque === 'conserva') {
-    piezas.push(c.tipo === 'noContesta' ? `Quiero ayudarle a ponerse al corriente: su cuenta ${cuenta} tiene un atraso de ${atraso}.`
-      : `Le escribo para ayudarle a ponerse al corriente: su cuenta ${cuenta} tiene un atraso de ${atraso}.`);
     piezas.push(noPuede ? 'Cada abono le va bajando el atraso, aunque sea poco a poco.'
       : 'Estar al corriente le ayuda a cuidar su buen historial con Banco Azteca.');
     piezas.push(seguimiento ? 'Si ya pagó, me manda su comprobante por favor; si no, ¿hoy puedo pasar por su abono?' : '¿Hoy puedo pasar por su abono?');
   } else {
-    piezas.push(`Su cuenta ${cuenta} tiene un atraso de ${atraso}.`);
     piezas.push(seguimiento ? 'Si ya pagó, me manda su comprobante por favor; si no, aunque no esté completo, con lo que pueda abonar hoy ya va avanzando.'
       : 'No se preocupe si no está completo; con lo que pueda abonar hoy ya va avanzando.');
     piezas.push('¿Con cuánto me puede apoyar hoy?');
