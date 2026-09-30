@@ -93,8 +93,8 @@ Tres clientes distintos, sin menús nuevos: la app ya sabe distinguirlos.
 |---|---|
 | Limpieza del léxico (v422) | Hecho, en producción |
 | Prototipo v3 y banco de casos | Hecho (dos ajustes previos: el primer v3 salía seco y repetía «aunque sea una parte»; el segundo copiaba la instrucción de la pregunta) |
-| Ronda 1 (16 casos) | Publicada el 30-sep, esperando los votos de Angel |
-| Ronda 2 | Pendiente |
+| Ronda 1 (16 casos) | **16 de 16 «Ninguno sirve».** Notas: «yo mismo paso por su pago» suena raro (pasar es su trabajo de ese día, no un favor); el cierre del v3 es «muy directo»; del v2 no gustan «yo me muevo hacia su zona» ni «será buen momento para saludarla». No tachó palabras: la página cambia |
+| Ronda 2 (16 casos) | Publicada el 30-sep. v3: sin favores (fuera «yo mismo paso», «directo a su casa», «que no tenga que salir»), razones sobre lo que gana él, cierre amable que no presiona, trato sencillo al inicio; al que le molesta no se le dan razones. Los dos prompts pasan por la segunda vuelta del guardrail, como en producción. La página suma botones de motivo y «Lo corrijo yo» (Angel edita el mensaje como lo mandaría) |
 | v3 en producción, detrás del interruptor | Pendiente |
 | Modelo | Pendiente |
 | Los demás tipos de mensaje | Pendiente |

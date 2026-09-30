@@ -14,7 +14,7 @@
 import { writeFileSync } from 'node:fs';
 import * as A from '../netlify/functions/armar-prompt.mjs';
 import { MODELO_IA } from '../www/ia-nucleo.js';
-import { validarSalidaIA } from '../www/ia-guardrail.js';
+import { validarSalidaIA, bloqueCorreccionIA } from '../www/ia-guardrail.js';
 import { promptV3 } from './prompt-v3.mjs';
 
 const PROXY = 'https://cobros2.netlify.app/.netlify/functions/gemini-proxy';
@@ -90,9 +90,17 @@ const trabajos = [];
 for (const c of lista) { trabajos.push({ c, v: 'v2' }); trabajos.push({ c, v: 'v3' }); }
 const res = await enLotes(trabajos, 4, async ({ c, v }) => {
   const pr = v === 'v2' ? promptV2(c) : promptV3(c, { gestor: GESTOR });
-  const g = await generar(pr);
-  const val = g.texto ? validarSalidaIA(g.texto, { contexto: 'mensajes', permitirCifras: true, cifrasEsperadas: [String(c.monto), ...c.numCliente.split('-')] }) : { criticos: [{ detalle: 'sin texto' }], avisos: [] };
-  return { id: c.id, v, texto: g.texto, ms: g.ms, tokensPrompt: g.tokens, largoPrompt: pr.system.length,
+  const opcVal = { contexto: 'mensajes', permitirCifras: true, cifrasEsperadas: [String(c.monto), ...c.numCliente.split('-')] };
+  let g = await generar(pr);
+  let val = g.texto ? validarSalidaIA(g.texto, opcVal) : { criticos: [{ detalle: 'sin texto' }], avisos: [] };
+  // Como en producción (modo final): con un crítico del guardrail, una
+  // segunda vuelta con el bloque de corrección. Igual para los dos prompts.
+  let segunda = false;
+  if (g.texto && val.criticos.length) {
+    const g2 = await generar({ system: pr.system + '\n\n' + bloqueCorreccionIA(val), user: pr.user });
+    if (g2.texto) { g = g2; val = validarSalidaIA(g.texto, opcVal); segunda = true; }
+  }
+  return { id: c.id, v, segunda, texto: g.texto, ms: g.ms, tokensPrompt: g.tokens, largoPrompt: pr.system.length,
     criticos: val.criticos.map(x => x.detalle), avisos: val.avisos.map(x => x.detalle) };
 });
 const pares = lista.map(c => ({ ...c, v2: res.find(r => r.id === c.id && r.v === 'v2'), v3: res.find(r => r.id === c.id && r.v === 'v3') }));

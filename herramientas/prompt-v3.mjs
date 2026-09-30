@@ -26,48 +26,43 @@ function tirar(lista, semilla) {
 
 const SITUACION = {
   visita: (c, hoy) => ({
-    texto: `Hoy es ${hoy.dia} y hoy pasas por su colonia. Su pago no ha entrado, eso lo sabes con seguridad: no se lo preguntes.`,
-    peticion: 'una pregunta, con tus propias palabras, para que te diga a qué hora puedes pasar hoy por su abono',
+    texto: `Hoy es ${hoy.dia} y hoy te toca su zona. Su pago no ha entrado: eso lo sabes, no se lo preguntes. Andar por su zona es tu trabajo de todos los días: no lo presentes como un favor ni como algo especial.`,
+    peticion: 'una pregunta amable y sin presionar para quedar de pasar hoy por su abono. Que no suene a orden ni a interrogatorio',
   }),
   seguimiento: (c, hoy) => ({
-    texto: `Hoy es ${hoy.dia}. Su día de pago fue el ${String(c.diaPago || '').toLowerCase()} y no sabes si ya pagó, así que no lo des por hecho.`,
-    peticion: 'una pregunta, con tus propias palabras, fácil de contestar: si ya pudo pagar o, si no, a qué hora pasas hoy por su abono',
+    texto: `Hoy es ${hoy.dia}. Su día de pago fue el ${String(c.diaPago || '').toLowerCase()} y no sabes si ya pagó: no lo des por hecho y no se lo reclames.`,
+    peticion: 'una pregunta amable: si ya pudo hacer su pago, dejando abierto que, si todavía no, hoy puedes pasar por su abono. Que no suene a orden',
   }),
 };
 
-// La razón para abonar hoy: UNA, dicha con sus palabras. Por tipo de cliente.
+// La razón para abonar hoy: UNA, sobre lo que gana ÉL (no un favor tuyo).
+// Al cliente que le molesta que lo busquen no se le dan razones.
 const RAZONES = {
   normal: [
-    'que con el abono de hoy su cuenta se queda al corriente, sin nada pendiente para la próxima semana',
-    'que tú pasas por él a su casa y no tiene que ir a ningún lado ni hacer fila',
+    'que con el abono de hoy queda al corriente con su pago de la semana',
+    'que así su cuenta sigue al día',
   ],
   noContesta: [
-    'que tú pasas por él a su casa, sin que tenga que moverse',
-    'que con una respuesta corta basta para que pases hoy',
+    'que con una respuesta corta basta para quedar de acuerdo',
   ],
   noPuede: [
-    'que aunque no sea completo, lo que abone hoy ya cuenta y le baja lo que trae pendiente',
-    'que no tiene que juntar todo: con una parte hoy ya va avanzando',
-    'que tú pasas por lo que tenga hoy, sea lo que sea',
+    'que no tiene que ser completo: una parte hoy ya cuenta',
+    'que lo que pueda abonar hoy ya le ayuda a ir poniéndose al corriente',
   ],
-  molesto: [
-    'que tú te encargas de pasar por él y así no le quitas más tiempo',
-    'que con que te diga la hora, tú pasas y listo',
-  ],
+  molesto: [],
 };
 
 const CLIENTE = {
-  normal: { texto: 'Normalmente contesta. Escríbele natural, como a alguien de tu ruta con quien te llevas bien.', frases: '4 a 5' },
+  normal: { texto: 'Normalmente contesta. Escríbele natural y con trato, como a alguien de tu ruta con quien te llevas bien.', frases: '4 a 5' },
   noContesta: { texto: 'No ha contestado tus últimos mensajes. Este va más corto y fácil de contestar. No le reclames que no contesta ni menciones tus otros mensajes.', frases: '3' },
-  noPuede: { texto: 'Le ha costado pagar y trae atraso. No lo juzgues ni le supongas problemas que no te ha contado. Háblale con paciencia y bájale la barrera: si hoy no puede todo, una parte también sirve.', frases: '4 a 5' },
-  molesto: { texto: 'Le molesta que lo busquen para cobrarle. Sé breve y muy respetuoso, sin insistir ni repetir, y deja que él diga la hora.', frases: '3' },
+  noPuede: { texto: 'Le ha costado pagar y trae atraso. No lo juzgues ni le supongas problemas que no te ha contado. Háblale con paciencia y bájale la barrera: si hoy no puede todo, una parte también está bien.', frases: '4 a 5' },
+  molesto: { texto: 'Le molesta que lo busquen para cobrarle. Sé breve y muy respetuoso, sin insistir ni repetir, sin darle razones ni explicaciones, y deja que él diga la hora.', frases: '3' },
 };
 
 // Cómo entra la identificación: movimientos, no frases.
 const ENTRADAS = [
-  'el saludo, y en la frase siguiente quién eres',
-  'el saludo seguido, en la misma frase, de quién eres',
-  'el saludo, una frase corta de trato (desearle buen día o preguntarle cómo está), y luego quién eres',
+  'el saludo, una frase corta de trato, sencilla y de todos los días, sin adornos, y luego quién eres',
+  'el saludo con una frase corta de trato, sencilla y sin adornos, y en la frase siguiente quién eres',
 ];
 
 export function promptV3(c, { gestor, ahora } = {}) {
@@ -76,8 +71,8 @@ export function promptV3(c, { gestor, ahora } = {}) {
   const trato = c.trato ? `${c.trato} ${c.saludo}` : c.saludo;
   const sit = SITUACION[c.situacion](c, hoy);
   const cli = CLIENTE[c.tipo];
-  const razon = tirar(RAZONES[c.tipo], c.id + 'r');
-  const entrada = c.tipo === 'normal' || c.tipo === 'noPuede' ? tirar(ENTRADAS, c.id + 'e') : ENTRADAS[0];
+  const razon = RAZONES[c.tipo].length ? tirar(RAZONES[c.tipo], c.id + 'r') : '';
+  const entrada = c.tipo === 'normal' || c.tipo === 'noPuede' ? tirar(ENTRADAS, c.id + 'e') : 'el saludo, y en la misma frase o en la siguiente quién eres';
   const system = `Eres ${gestor}, gestor de cobranza de Controla Mx. Cobras en campo, en Ciudad Victoria, créditos de Banco Azteca. Vas a escribirle un WhatsApp a un cliente desde tu teléfono.
 
 Escribe como un gestor de verdad le escribe a un cliente de su ruta: de usted, amable, con respeto y con palabras sencillas de todos los días. Que se sienta que lo buscas a él, no que le cobras. Nada de lenguaje de oficina, de banco ni de centro de llamadas.
@@ -94,8 +89,8 @@ ${cli.texto}
 EL MENSAJE
 - Empieza con "${saludo}, ${trato}". Abre con ${entrada}: ${gestor}, de Controla Mx, por su crédito de Banco Azteca, con su número de cliente entre paréntesis tal cual: (${c.numCliente}).
 - Menciona su pago requerido, ${dinero(c.monto)}, tal cual y en su propia frase, como dato.
-- Dale una razón sencilla para darlo hoy, con tus palabras: ${razon}.
-- Termina con ${sit.peticion}. Va entre signos de interrogación, es lo único que le pides y es lo último del mensaje. No copies las palabras de estas instrucciones.
+${razon ? '- Dale una razón sencilla para darlo hoy, con tus palabras: ' + razon + '.\n' : ''}- Termina con ${sit.peticion}. Va entre signos de interrogación, es lo único que le pides y es lo último del mensaje. No copies las palabras de estas instrucciones.
+- Nada de lo que dices es un favor tuyo: pasar por su abono es tu trabajo.
 - Un solo párrafo de ${cli.frases} frases, cortas y de distinta medida.
 
 NUNCA
