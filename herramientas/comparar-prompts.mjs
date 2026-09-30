@@ -15,13 +15,14 @@
 //      node herramientas/comparar-prompts.mjs <salida.json> --libre     (ronda 8: cercano · comprensivo · horario, 8 casos)
 //      node herramientas/comparar-prompts.mjs <salida.json> --libre --r9 (ronda 9: cercano · detallado · cercanoHora)
 //      node herramientas/comparar-prompts.mjs <salida.json> --libre --r10 (ronda 10: detallado · ejemplos · ejemplos2)
+//      node herramientas/comparar-prompts.mjs <salida.json> --orden     (ronda 11: control · tratoPrimero · sinMonto, 4 casos, modelo de hoy)
 //      con --modelo gemini-3.8-flash --pensar LOW desde la ronda 8
 // ─────────────────────────────────────────────────────────────────────
 import { writeFileSync } from 'node:fs';
 import * as A from '../netlify/functions/armar-prompt.mjs';
 import { MODELO_IA, configGeneracionIA } from '../www/ia-nucleo.js';
 import { validarSalidaIA, bloqueCorreccionIA } from '../www/ia-guardrail.js';
-import { promptV3, promptEnfoque, ENFOQUES, promptLibre, ESTILOS, ESTILOS_R9, ESTILOS_R10, NO_DECIR_LIBRE } from './prompt-v3.mjs';
+import { promptV3, promptEnfoque, ENFOQUES, promptLibre, ESTILOS, ESTILOS_R9, ESTILOS_R10, NO_DECIR_LIBRE, promptOrden, ORDENES } from './prompt-v3.mjs';
 
 const PROXY = 'https://cobros2.netlify.app/.netlify/functions/gemini-proxy';
 const GESTOR = 'Angel Ubaldo';
@@ -116,14 +117,18 @@ const LIBRE = process.argv.includes('--libre');
 const R9 = process.argv.includes('--r9');
 // --r10: el detallado contra dos muestras escritas desde sus mensajes aprobados.
 const R10 = process.argv.includes('--r10');
+// --orden: ronda 11, dónde va el monto; solo los 4 casos de ruta de hoy (uno por tipo).
+const ORDEN = process.argv.includes('--orden');
 // Con tres opciones se leen tres mensajes largos por caso: basta uno por
 // situación y tipo (los dos de cada par solo cambian nombre y monto).
-const lista = NIVELES || CON_ENFOQUES || LIBRE ? casos().filter((c, k) => k % 2 === 0) : casos();
-const VERSIONES = LIBRE ? (R10 ? ESTILOS_R10 : R9 ? ESTILOS_R9 : ESTILOS) : CON_ENFOQUES ? ENFOQUES : NIVELES ? ['corto', 'conTrato', 'conRazon'] : ['v2', 'v3'];  // no 'trato': choca con el campo del caso
+const lista = ORDEN ? casos().filter((c, k) => k % 2 === 0 && c.situacion === 'visita')
+  : NIVELES || CON_ENFOQUES || LIBRE ? casos().filter((c, k) => k % 2 === 0) : casos();
+const VERSIONES = ORDEN ? ORDENES : LIBRE ? (R10 ? ESTILOS_R10 : R9 ? ESTILOS_R9 : ESTILOS) : CON_ENFOQUES ? ENFOQUES : NIVELES ? ['corto', 'conTrato', 'conRazon'] : ['v2', 'v3'];  // no 'trato': choca con el campo del caso
 const trabajos = [];
 for (const c of lista) for (const v of VERSIONES) trabajos.push({ c, v });
 const res = await enLotes(trabajos, 4, async ({ c, v }) => {
   const pr = v === 'v2' ? promptV2(c)
+    : ORDEN ? promptOrden(c, { gestor: GESTOR, orden: v })
     : LIBRE ? promptLibre(c, { gestor: GESTOR, estilo: v })
     : CON_ENFOQUES ? promptEnfoque(c, { gestor: GESTOR, enfoque: v })
     : promptV3(c, { gestor: GESTOR, nivel: { v3: 'corto', corto: 'corto', conTrato: 'trato', conRazon: 'tratoRazon' }[v] });

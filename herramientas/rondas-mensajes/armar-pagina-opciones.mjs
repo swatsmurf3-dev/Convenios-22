@@ -6,8 +6,9 @@
 //   estilos   ronda 8: el modelo escribe con trato; caja para dictar y para un mensaje real
 //   cercanos  ronda 9: tres versiones del cercano (el que ganó en la 8)
 //   aprobados ronda 10: el detallado contra dos muestras escritas desde sus aprobados
+//   orden     ronda 11: dónde va el monto (al principio, después del trato, sin monto)
 //
-// Uso: node herramientas/rondas-mensajes/armar-pagina-opciones.mjs <medidas|enfoques|estilos|cercanos|aprobados> <pares.json> <ronda> <etiqueta> <salida.html>
+// Uso: node herramientas/rondas-mensajes/armar-pagina-opciones.mjs <medidas|enfoques|estilos|cercanos|aprobados|orden> <pares.json> <ronda> <etiqueta> <salida.html>
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,11 +59,20 @@ const TIPOS = {
       { v: 'ejemplos2', nombre: 'Desde tus aprobados (2)' },
     ],
   },
+  orden: {
+    varias: true, dictar: true, pedirEjemplo: true,
+    sub: 'Cuatro casos, uno por tipo de cliente. Los tres mensajes dicen casi lo mismo; lo que cambia es el ORDEN: el monto al principio (como hasta hoy), el saludo y el trato antes del monto, o sin monto (va «marcado»). Toca «Lo mandaría» en todos los que mandarías tal cual.',
+    versiones: [
+      { v: 'control', nombre: 'Monto al principio' },
+      { v: 'tratoPrimero', nombre: 'Trato antes del monto' },
+      { v: 'sinMonto', nombre: 'Sin monto' },
+    ],
+  },
 };
 
 const [,, tipo, entrada, ronda, etiqueta, salida] = process.argv;
 const T = TIPOS[tipo];
-if (!T || !salida) throw new Error('Uso: armar-pagina-opciones.mjs <medidas|enfoques|estilos|cercanos|aprobados> <pares.json> <ronda> <etiqueta> <salida.html>');
+if (!T || !salida) throw new Error('Uso: armar-pagina-opciones.mjs <medidas|enfoques|estilos|cercanos|aprobados|orden> <pares.json> <ronda> <etiqueta> <salida.html>');
 const d = JSON.parse(readFileSync(entrada, 'utf8'));
 const dinero = n => '$' + Number(n).toLocaleString('en-US');
 function fnv(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; }

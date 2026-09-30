@@ -1,0 +1,194 @@
+{
+ "modelo": "gemini-3.5-flash-lite",
+ "generado": "2026-09-30T15:18:56.459Z",
+ "pares": [
+  {
+   "id": "c01",
+   "situacion": "visita",
+   "tipo": "normal",
+   "nombre": "FRANCISCO JAVIER RAMIREZ LUNA",
+   "saludo": "Francisco",
+   "trato": "señor",
+   "monto": 518,
+   "dias": 3,
+   "diaPago": "Sábado",
+   "numCliente": "01-01-09300-1774740",
+   "control": {
+    "id": "c01",
+    "v": "control",
+    "segunda": false,
+    "texto": "Hola, buenos días, señor Francisco. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09300-1774740) tiene un atraso de $518. ¿Cómo le ha ido esta semana? Hoy puedo pasar a su domicilio a recibir su abono; no es necesario que sea completo. ¿Cree que hoy pueda abonar algo? Quedo al pendiente, que tenga buen día.",
+    "ms": 2343,
+    "tokensPrompt": 253,
+    "largoPrompt": 859,
+    "criticos": [],
+    "avisos": []
+   },
+   "tratoPrimero": {
+    "id": "c01",
+    "v": "tratoPrimero",
+    "segunda": false,
+    "texto": "Hola, buenos días, señor Francisco. ¿Cómo le ha ido esta semana? Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Le escribo por su cuenta (01-01-09300-1774740), que tiene un atraso de $518. Hoy puedo pasar a su domicilio a recibir su abono; no es necesario que sea completo. ¿Cree que hoy pueda abonar algo? Quedo al pendiente, que tenga buen día.",
+    "ms": 2284,
+    "tokensPrompt": 258,
+    "largoPrompt": 879,
+    "criticos": [],
+    "avisos": []
+   },
+   "sinMonto": {
+    "id": "c01",
+    "v": "sinMonto",
+    "segunda": false,
+    "texto": "Hola, buenos días, señor Francisco. ¿Cómo le ha ido esta semana? Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Le escribo por su cuenta (01-01-09300-1774740). Hoy puedo pasar a su domicilio a recibir su abono, aunque sea una parte. ¿Cree que hoy pueda abonar algo? Quedo al pendiente, que tenga buen día.",
+    "ms": 2025,
+    "tokensPrompt": 245,
+    "largoPrompt": 838,
+    "criticos": [],
+    "avisos": [
+     "El monto capturado (518) no aparece en el mensaje."
+    ]
+   }
+  },
+  {
+   "id": "c03",
+   "situacion": "visita",
+   "tipo": "noContesta",
+   "nombre": "KENIA JUDITH RUVALCABA HERNANDEZ",
+   "saludo": "Kenia",
+   "trato": "señorita",
+   "monto": 685,
+   "dias": 5,
+   "diaPago": "Viernes",
+   "numCliente": "01-01-09302-1774742",
+   "control": {
+    "id": "c03",
+    "v": "control",
+    "segunda": false,
+    "texto": "Buenos días, señorita Kenia, le escribo otra vez por su crédito de Banco Azteca. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09302-1774742) tiene un atraso de $685. ¿Cómo ha estado estos días? Hoy puedo pasar a su domicilio a recibir su abono; no es necesario que sea completo. ¿Cree que hoy pueda abonar algo? Quedo al pendiente, que tenga buen día.",
+    "ms": 2989,
+    "tokensPrompt": 265,
+    "largoPrompt": 903,
+    "criticos": [],
+    "avisos": []
+   },
+   "tratoPrimero": {
+    "id": "c03",
+    "v": "tratoPrimero",
+    "segunda": false,
+    "texto": "Buenos días, señorita Kenia, le escribo otra vez por su crédito de Banco Azteca. ¿Cómo ha estado estos días? Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09302-1774742) tiene un atraso de $685. Hoy puedo pasar a su domicilio a recibir su abono; no es necesario que sea completo. ¿Cree que hoy pueda abonar algo? Quedo al pendiente, que tenga buen día.",
+    "ms": 955,
+    "tokensPrompt": 265,
+    "largoPrompt": 903,
+    "criticos": [],
+    "avisos": []
+   },
+   "sinMonto": {
+    "id": "c03",
+    "v": "sinMonto",
+    "segunda": false,
+    "texto": "Buenos días, señorita Kenia, le escribo otra vez por su crédito de Banco Azteca. ¿Cómo ha estado estos días? Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Es por su cuenta (01-01-09302-1774742). Hoy puedo pasar a su domicilio a recibir su abono, aunque sea una parte. ¿Cree que hoy pueda abonar algo? Quedo al pendiente, que tenga buen día.",
+    "ms": 1443,
+    "tokensPrompt": 255,
+    "largoPrompt": 874,
+    "criticos": [],
+    "avisos": [
+     "El monto capturado (685) no aparece en el mensaje."
+    ]
+   }
+  },
+  {
+   "id": "c05",
+   "situacion": "visita",
+   "tipo": "noPuede",
+   "nombre": "ROSA ELENA MARTINEZ PEREZ",
+   "saludo": "Rosa",
+   "trato": "señora",
+   "monto": 350,
+   "dias": 65,
+   "diaPago": "Sábado",
+   "numCliente": "01-01-09304-1774744",
+   "control": {
+    "id": "c05",
+    "v": "control",
+    "segunda": false,
+    "texto": "Hola, buenos días, señora Rosa. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09304-1774744) tiene un atraso de $350. Gusto en saludarla nuevamente. Hoy puedo pasar a su domicilio a recibir su abono; no es necesario que sea completo. ¿Cree que hoy pueda abonar algo? Quedo al pendiente, que tenga buen día.",
+    "ms": 1018,
+    "tokensPrompt": 252,
+    "largoPrompt": 857,
+    "criticos": [],
+    "avisos": []
+   },
+   "tratoPrimero": {
+    "id": "c05",
+    "v": "tratoPrimero",
+    "segunda": false,
+    "texto": "Hola, buenos días, señora Rosa. Gusto en saludarla nuevamente. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Le escribo por su cuenta (01-01-09304-1774744), que tiene un atraso de $350. Hoy puedo pasar a su domicilio a recibir su abono; no es necesario que sea completo. ¿Cree que hoy pueda abonar algo? Quedo al pendiente, que tenga buen día.",
+    "ms": 1709,
+    "tokensPrompt": 257,
+    "largoPrompt": 877,
+    "criticos": [],
+    "avisos": []
+   },
+   "sinMonto": {
+    "id": "c05",
+    "v": "sinMonto",
+    "segunda": false,
+    "texto": "Hola, buenos días, señora Rosa. Gusto en saludarla nuevamente. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Le escribo por su cuenta (01-01-09304-1774744). Hoy puedo pasar a su domicilio a recibir su abono, aunque sea una parte. ¿Cree que hoy pueda abonar algo? Quedo al pendiente, que tenga buen día.",
+    "ms": 793,
+    "tokensPrompt": 244,
+    "largoPrompt": 836,
+    "criticos": [],
+    "avisos": [
+     "El monto capturado (350) no aparece en el mensaje."
+    ]
+   }
+  },
+  {
+   "id": "c07",
+   "situacion": "visita",
+   "tipo": "molesto",
+   "nombre": "ANA KAREN LOPEZ GARZA",
+   "saludo": "Ana Karen",
+   "trato": "señorita",
+   "monto": 1250,
+   "dias": 5,
+   "diaPago": "Lunes",
+   "numCliente": "01-01-09306-1774746",
+   "control": {
+    "id": "c07",
+    "v": "control",
+    "segunda": false,
+    "texto": "Buenos días, señorita Ana Karen, disculpe la molestia. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09306-1774746) tiene un atraso de $1,250. ¿Cómo se encuentra el día de hoy? Hoy puedo pasar a su domicilio a recibir su abono; no es necesario que sea completo. ¿Cree que hoy pueda abonar algo? Quedo al pendiente, que tenga buen día.",
+    "ms": 829,
+    "tokensPrompt": 263,
+    "largoPrompt": 885,
+    "criticos": [],
+    "avisos": []
+   },
+   "tratoPrimero": {
+    "id": "c07",
+    "v": "tratoPrimero",
+    "segunda": false,
+    "texto": "Buenos días, señorita Ana Karen, disculpe la molestia. ¿Cómo se encuentra el día de hoy? Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Le escribo por su cuenta (01-01-09306-1774746), que tiene un atraso de $1,250. Hoy puedo pasar a su domicilio a recibir su abono; no es necesario que sea completo. ¿Cree que hoy pueda abonar algo? Quedo al pendiente, que tenga buen día.",
+    "ms": 1908,
+    "tokensPrompt": 268,
+    "largoPrompt": 905,
+    "criticos": [],
+    "avisos": []
+   },
+   "sinMonto": {
+    "id": "c07",
+    "v": "sinMonto",
+    "segunda": false,
+    "texto": "Buenos días, señorita Ana Karen, disculpe la molestia. ¿Cómo se encuentra el día de hoy? Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Le escribo por su cuenta (01-01-09306-1774746). Hoy puedo pasar a su domicilio a recibir su abono, aunque sea una parte. ¿Cree que hoy pueda abonar algo? Quedo al pendiente, que tenga buen día.",
+    "ms": 778,
+    "tokensPrompt": 253,
+    "largoPrompt": 862,
+    "criticos": [],
+    "avisos": [
+     "El monto capturado (1250) no aparece en el mensaje."
+    ]
+   }
+  }
+ ]
+}

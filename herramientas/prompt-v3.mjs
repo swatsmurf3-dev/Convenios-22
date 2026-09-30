@@ -280,3 +280,54 @@ Cierra suave, con «Quedo al pendiente.» o «Quedo al pendiente, que tenga ${bu
 Responde solo con el texto del mensaje.`;
   return { system, user: 'Escribe el mensaje.' };
 }
+
+// Ronda 11: en la 10 votó 4 de 8 y no sirvió ninguno («muy directo» 3,
+// «suena raro» 3), aunque estaban hechos desde sus aprobados. Lo que no
+// había cambiado nunca desde la ronda 4: el monto va en la TERCERA frase,
+// justo después de presentarse; el trato llega después del golpe. Se prueba
+// el orden: monto al principio (control) · trato antes del monto · sin monto
+// (la app ya permite mandar sin monto). Frases fijas y el modelo de hoy.
+export const ORDENES = ['control', 'tratoPrimero', 'sinMonto'];
+
+export function promptOrden(c, { gestor, ahora, orden } = {}) {
+  if (!ORDENES.includes(orden)) throw new Error('orden desconocido: ' + orden);
+  const { hora } = ahoraLocal(ahora);
+  const saludo = hora < 12 ? 'buenos días' : hora < 19 ? 'buenas tardes' : 'buenas noches';
+  const buen = hora < 12 ? 'buen día' : hora < 19 ? 'buena tarde' : 'buena noche';
+  const trato = c.trato ? `${c.trato} ${c.saludo}` : c.saludo;
+  const Saludo = saludo[0].toUpperCase() + saludo.slice(1);
+  const la = /^señor(a|ita)$/.test(c.trato || '') ? 'la' : 'lo';
+  const n = Math.floor((parseInt(String(c.id).replace(/\D/g, ''), 10) || 0) / 2);
+  const interes = ['¿Cómo le ha ido esta semana?', '¿Cómo ha estado estos días?', `Gusto en saludar${la} nuevamente.`, '¿Cómo se encuentra el día de hoy?'][n % 4];
+  const entrada = {
+    normal: `Hola, ${saludo}, ${trato}.`,
+    noPuede: `Hola, ${saludo}, ${trato}.`,
+    noContesta: `${Saludo}, ${trato}, le escribo otra vez por su crédito de Banco Azteca.`,
+    molesto: `${Saludo}, ${trato}, disculpe la molestia.`,
+  }[c.tipo];
+  const presentarse = `Mi nombre es ${gestor}, gestor de cobranza de Banco Azteca.`;
+  const cuenta = `(${c.numCliente})`, atraso = dinero(c.monto);
+  const yaEscribe = c.tipo === 'noContesta';  // la entrada ya dice «le escribo»
+  const pasar = 'Hoy puedo pasar a su domicilio a recibir su abono; no es necesario que sea completo.';
+  const pedir = '¿Cree que hoy pueda abonar algo?';
+  const cierre = `Quedo al pendiente, que tenga ${buen}.`;
+  const piezas = {
+    control: [entrada, presentarse, `Su cuenta ${cuenta} tiene un atraso de ${atraso}.`, interes, pasar, pedir, cierre],
+    tratoPrimero: [entrada, interes, presentarse,
+      yaEscribe ? `Su cuenta ${cuenta} tiene un atraso de ${atraso}.` : `Le escribo por su cuenta ${cuenta}, que tiene un atraso de ${atraso}.`, pasar, pedir, cierre],
+    sinMonto: [entrada, interes, presentarse, yaEscribe ? `Es por su cuenta ${cuenta}.` : `Le escribo por su cuenta ${cuenta}.`,
+      'Hoy puedo pasar a su domicilio a recibir su abono, aunque sea una parte.', pedir, cierre],
+  }[orden];
+
+  const system = `Eres ${gestor}, gestor de cobranza en campo en Ciudad Victoria. Vas a mandarle un WhatsApp a un cliente de Banco Azteca desde tu teléfono.
+
+Estas son TUS frases, en tus palabras. El mensaje sale de ellas, en este orden:
+${piezas.map(p => '- ' + p).join('\n')}
+
+- Úsalas tal cual y en ese orden; no agregues ideas ni frases.
+- El trato (señor, señora, señorita), el nombre del cliente, el número entre paréntesis y el monto van exactamente como están.
+- Todo en un solo párrafo, sin emojis ni firma.
+
+Responde solo con el texto del mensaje.`;
+  return { system, user: 'Escribe el mensaje.' };
+}
