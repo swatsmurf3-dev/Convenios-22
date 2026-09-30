@@ -264,6 +264,7 @@ Enganches entre piezas (se llenan al cargar cada plugin): `ArranqueNativo.sesion
 | Avisos del día | `renderHoy` + `programarResumenManana/RecordatorioNoche` · `AvisosContrato.kt` | `espejo-avisos.mjs`, `AvisosContratoTest.kt` |
 | Revisión de mensajes | cada generador del teléfono · `armar-prompt.mjs` (modo final) | `armar-final.mjs` (CI), `final-en-el-telefono.mjs` |
 | Léxico del gestor (v422) | `FRASES_AJENAS_AL_GESTOR` (ia-guardrail.js) · todos los pools, ejemplos y cierres del motor | `lexico-gestor.mjs` (CI): 1,422 prompts reales sin esas frases fuera de una prohibición, el guardrail las caza, ningún cierre ofrece salidas sin PAX |
+| Plan de mensajes (prototipo) | `herramientas/prompt-v3.mjs` (fuera de producción) · banco de casos | `comparar-prompts.mjs` (fuera del CI: usa el modelo real) y la página «¿Cuál mandarías?»; ver `PLAN-MENSAJES.md` |
 | Entrada de los mensajes | `www/ia-entrada.js` (teléfono y servidor) · copias de `calidadPago` (index.html) y `acuerdoIncumplidoIA` (compromisos.js) | `entrada-cruda.mjs` (CI), `neg-libre-servidor.mjs` |
 | Pendientes y campana | `compromisos.js` (`_itemPanel`, `_datosFicha`, avisos) · `PendientesContrato.kt`, `AvisosCompromisos.kt` · `SITIO_FUNCIONES` en `PendientesDirectos.kt` | `espejo-pendientes.mjs`, `PendientesContratoTest.kt` |
 | Ficha: fotos, pendientes, botones y menú | `_fichaPendientes`, `_fotoFicha`, `accionCliente`, `_abrirMenuCliente` · `FichaCompleta.kt`, `AccionesFicha.kt` | `espejo-ficha-acciones.mjs`, `FichaAccionesTest.kt` |

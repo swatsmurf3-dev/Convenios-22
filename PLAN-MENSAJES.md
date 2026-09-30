@@ -1,0 +1,117 @@
+# Plan de mensajes · que el mensaje consiga el abono
+
+> Qué se busca con los mensajes de WhatsApp, cómo se va a mejorar el prompt y
+> en qué paso vamos. Cada versión que mueva un paso lo actualiza. Las reglas
+> de CLAUDE.md §11 (legal y tono) mandan sobre todo lo de aquí.
+
+## Por qué
+
+- Angel (30-sep-2026): los mensajes usan palabras que ningún gestor usa, se
+  malinterpretan, «no hay mucho trato al cliente ni métodos de un gestor de
+  cobranza para negociar un abono».
+- Lo que se encontró:
+  1. **El motor dictaba las frases malas** en sus pools de aperturas,
+     palancas, cierres y ejemplos («si le sirve», «acomodamos», «de otra
+     manera», «sigo siendo el mismo»…). Corregido en la **v422**.
+  2. **El prompt es enorme y está escrito en lenguaje literario**: ~16,000
+     caracteres (~4,600 tokens), 10 secciones y ~40 reglas para un WhatsApp de
+     5 frases, con giros como «lo que desamarra el mensaje» o «Materia: …
+     Ángulo —». El modelo (`gemini-3.5-flash-lite`) imita el tono de lo que
+     lee.
+  3. **Órdenes que chocan** (tres formas de abrir en el mismo prompt; perfil,
+     tono, palanca, cortesía y cuatro «materias» contra un solo objetivo) y
+     **reglas que impiden negociar** («la cantidad la decide él», «no des a
+     elegir»).
+  4. **Nadie medía los mensajes que salen**: las herramientas revisan cómo
+     está armado el prompt, no si el mensaje suena a gestor ni si consigue lo
+     que busca. Cada queja se arreglaba con otra regla y el prompt crecía.
+
+## El objetivo (decidido con Angel)
+
+**Cada mensaje de cobranza busca una sola cosa: que hoy entre un abono,
+aunque sea parcial.** No ser directo ni exigir: hacérselo fácil. Angel no
+puede dar mensajes de ejemplo («es diferente con cada cliente»), así que su
+criterio entra escogiendo, no redactando.
+
+Tres clientes distintos, sin menús nuevos: la app ya sabe distinguirlos.
+
+| Cliente | Cómo lo sabe la app | Cómo va el mensaje |
+|---|---|---|
+| **No contesta** | Mensajes del gestor en la memoria sin respuesta del cliente | Corto (2–3 frases), una pregunta que se conteste con una palabra o una hora; nunca reclamarle que no contesta |
+| **No puede** | Calidad de pago «batallozo» o mucho atraso | Bajarle la barrera: una parte hoy también cuenta; sin juzgar ni suponerle problemas |
+| **Le molesta** | Lo que el gestor anota en «detalles» o lo que respondió | Breve y respetuoso, sin insistir; él dice la hora |
+| Normal | Lo demás | Natural, con una razón sencilla para abonar hoy |
+
+## El método
+
+1. **Prompt v3 corto, en español de gestor** — `herramientas/prompt-v3.mjs`
+   (prototipo, fuera de producción). Quién eres · qué buscas · hoy (qué sabes
+   de su pago) · este cliente (una línea por tipo) · el mensaje (saludo e
+   identificación con su número de cliente, el pago requerido como dato, UNA
+   razón para abonar hoy, la pregunta al final) · nunca (amenazas, ofertas sin
+   PAX, terceros, firma, emojis). Los pools describen el movimiento, no traen
+   la frase (lección de `frases-dictadas`). ~1,900 caracteres.
+2. **Comparación a ciegas con el modelo real** —
+   `herramientas/comparar-prompts.mjs` arma los dos prompts (v2 de producción
+   y v3) para un banco de 16 casos (ruta de hoy y día de pago pasado × los
+   cuatro tipos de cliente), pide el texto a Gemini por el `gemini-proxy` de
+   producción (sin cambiar el prompt de producción) y lo pasa por el
+   guardrail. La página **«¿Cuál mandarías?»**
+   (https://claude.ai/artifact/6hEVuVZ6GM8Qk9VuUZXaXh, privada) enseña los dos
+   mensajes de cada caso en orden al azar; Angel toca el que mandaría y tacha
+   las palabras que sobran. Los votos quedan en la base de datos de la página
+   (colección `votos`, un documento por ronda y caso) y Claude los lee.
+3. **Cada ronda corrige v3 con lo que Angel tachó** y se vuelve a comparar.
+   Lo tachado que se repita entra a la lista del guardrail
+   (`FRASES_AJENAS_AL_GESTOR`).
+4. **Regla para decidir:** v3 pasa a producción cuando gana al menos 2 de
+   cada 3 comparaciones (sin contar «los dos» ni «ninguno») en dos rondas
+   seguidas, sin subir los críticos del guardrail.
+5. **Después, el modelo:** con el prompt ganador se prueba un modelo más
+   capaz (nombre verificado contra el catálogo, CLAUDE.md §9) midiendo el
+   tope de 8.5 s de Netlify. Se cambia solo si Angel lo escoge a ciegas.
+6. **Salida a producción:** en el servidor, detrás de un interruptor
+   (`PROMPT_V3`), con el prompt v2 completo y vivo debajo (CLAUDE.md §3). Llega
+   a todos con el despliegue de Netlify, sin APK. Primero la cobranza de la
+   ficha (ruta de hoy y día de pago pasado); después, con el mismo método, el
+   diálogo («Saber qué pasó»), la notificación, la negociación, el número
+   libre, el recado, lo legal y el Centro de envío.
+
+## Lo que no cambia
+
+- CLAUDE.md §11: horario 8:00–21:00; solo deudor, aval u obligado solidario;
+  informar consecuencias reales sí, amenazas no; la IA nunca calcula ni ofrece
+  montos, descuentos ni planes sin el PAX; una petición por mensaje; el monto
+  como dato en su propia frase; no se le explica la cuenta.
+- La identificación completa: nombre del gestor, Controla Mx, Banco Azteca y
+  el número de cliente entre paréntesis.
+- La lista de frases de Angel en el guardrail y `lexico-gestor.mjs` en el CI.
+
+## En qué paso vamos
+
+| Paso | Estado |
+|---|---|
+| Limpieza del léxico (v422) | Hecho, en producción |
+| Prototipo v3 y banco de casos | Hecho (dos ajustes previos: el primer v3 salía seco y repetía «aunque sea una parte»; el segundo copiaba la instrucción de la pregunta) |
+| Ronda 1 (16 casos) | Publicada el 30-sep, esperando los votos de Angel |
+| Ronda 2 | Pendiente |
+| v3 en producción, detrás del interruptor | Pendiente |
+| Modelo | Pendiente |
+| Los demás tipos de mensaje | Pendiente |
+
+Ronda 1, lo que se midió antes de votar (16 casos, `gemini-3.5-flash-lite`):
+
+| | v2 (hoy) | v3 |
+|---|---|---|
+| Prompt | ~16,000–19,500 caracteres | ~1,800–1,950 caracteres |
+| Críticos del guardrail | 1 de 16 | 0 de 16 |
+
+## Pendiente de decidir
+
+- **Cómo sabe la app el tipo de cliente** en producción (qué cuenta como «no
+  contesta», desde cuántos días de atraso es «no puede»): se cierra antes de
+  llevar v3 a producción.
+- **`EXTENSIONES_IA` «detallado»** pide «explicar las opciones de pago» y
+  «explicarle cómo va su cuenta», que chocan con la regla del PAX y con «no se
+  le explica la cuenta». Con v3 deja de aplicar a la cobranza; en los demás
+  tipos se corrige al pasarlos por este método.
