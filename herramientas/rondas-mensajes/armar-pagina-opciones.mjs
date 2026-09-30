@@ -7,8 +7,9 @@
 //   cercanos  ronda 9: tres versiones del cercano (el que ganó en la 8)
 //   aprobados ronda 10: el detallado contra dos muestras escritas desde sus aprobados
 //   orden     ronda 11: dónde va el monto (al principio, después del trato, sin monto)
+//   suyo      ronda 12: el mensaje que escribió Angel y dos con otras palabras
 //
-// Uso: node herramientas/rondas-mensajes/armar-pagina-opciones.mjs <medidas|enfoques|estilos|cercanos|aprobados|orden> <pares.json> <ronda> <etiqueta> <salida.html>
+// Uso: node herramientas/rondas-mensajes/armar-pagina-opciones.mjs <medidas|enfoques|estilos|cercanos|aprobados|orden|suyo> <pares.json> <ronda> <etiqueta> <salida.html>
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -68,11 +69,20 @@ const TIPOS = {
       { v: 'sinMonto', nombre: 'Sin monto' },
     ],
   },
+  suyo: {
+    varias: true, dictar: true, pedirEjemplo: true,
+    sub: 'Tres mensajes hechos a partir del que escribiste tú en la ronda 11, en desorden: uno es el tuyo tal cual y dos dicen lo mismo con otras palabras (lo que cambia va «marcado»). Toca «Lo mandaría» en todos los que mandarías. Si alguno lo cambiarías, en «Así se lo mandaría yo» déjalo como tú lo mandarías: eso fue lo que más ayudó.',
+    versiones: [
+      { v: 'suyo', nombre: 'Tu mensaje tal cual' },
+      { v: 'suyo2', nombre: 'Con otras palabras (1)' },
+      { v: 'suyo3', nombre: 'Con otras palabras (2)' },
+    ],
+  },
 };
 
 const [,, tipo, entrada, ronda, etiqueta, salida] = process.argv;
 const T = TIPOS[tipo];
-if (!T || !salida) throw new Error('Uso: armar-pagina-opciones.mjs <medidas|enfoques|estilos|cercanos|aprobados|orden> <pares.json> <ronda> <etiqueta> <salida.html>');
+if (!T || !salida) throw new Error('Uso: armar-pagina-opciones.mjs <medidas|enfoques|estilos|cercanos|aprobados|orden|suyo> <pares.json> <ronda> <etiqueta> <salida.html>');
 const d = JSON.parse(readFileSync(entrada, 'utf8'));
 const dinero = n => '$' + Number(n).toLocaleString('en-US');
 function fnv(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; }

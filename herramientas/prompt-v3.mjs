@@ -194,7 +194,9 @@ export const APROBADOS = [
 // Lo que salió cuando el modelo escribió libre (ronda 6) y lo que Angel tachó.
 export const NO_DECIR_LIBRE = [
   { rx: /inter[eé]s(es)?\b|moratori|recargo|cargos?\b|penaliza|bur[oó]/i, nombre: 'intereses, cargos o buró (no los sabes: no los menciones)' },
-  { rx: /\bruta\b|\bzona\b|\bcolonia\b|recorri|\bando\b|\bandoy\b/i, nombre: 'tu ruta o por dónde andas' },
+  // Quitado en la ronda 12: «tu ruta o por dónde andas» (ruta, zona, recorriendo…).
+  // Angel escribió él mismo «Actualmente me encuentro recorriendo la zona».
+  { rx: /\bandoy\b/i, nombre: '«andoy»' },
   { rx: /\bayud(ar|arle|a)\b/i, nombre: '«ayudarle»' },
   { rx: /\bque\s+me\s+d[eé]\b|\bdarme\b|\bme\s+pueda\s+dar\b/i, nombre: '«que me dé» / «darme»' },
   { rx: /\bponernos\b|\bnos\s+pongamos\b/i, nombre: '«ponernos al corriente» (el atraso es de él)' },
@@ -325,6 +327,70 @@ Estas son TUS frases, en tus palabras. El mensaje sale de ellas, en este orden:
 ${piezas.map(p => '- ' + p).join('\n')}
 
 - Úsalas tal cual y en ese orden; no agregues ideas ni frases.
+- El trato (señor, señora, señorita), el nombre del cliente, el número entre paréntesis y el monto van exactamente como están.
+- Todo en un solo párrafo, sin emojis ni firma.
+
+Responde solo con el texto del mensaje.`;
+  return { system, user: 'Escribe el mensaje.' };
+}
+
+// Ronda 12: en la 11, Angel ESCRIBIÓ su versión (caso c01, partiendo del
+// monto al principio):
+//   «… Su cuenta (…) tiene un atraso de $518. Actualmente me encuentro
+//   recorriendo la zona, si tiene la disponibilidad de dar algún abono o un
+//   parcial puedo pasar a su domicilio a recibir su abono, quedo pendiente
+//   de su respuesta, que tenga un excelente día!!»
+// Deja el monto al principio; quita la pregunta («¿Cree que hoy pueda abonar
+// algo?») y ofrece en condicional; dice por qué escribe ahora (anda en la
+// zona, lo que se había prohibido desde la ronda 6); cierra cálido. Tres
+// versiones: la suya tal cual y dos con otras palabras suyas, rotando.
+export const SUYOS = ['suyo', 'suyo2', 'suyo3'];
+export const MENSAJE_DE_ANGEL = 'Actualmente me encuentro recorriendo la zona, si tiene la disponibilidad de dar algún abono o un parcial puedo pasar a su domicilio a recibir su abono, quedo pendiente de su respuesta, que tenga un excelente día!!';
+
+export function promptSuyo(c, { gestor, ahora, version } = {}) {
+  if (!SUYOS.includes(version)) throw new Error('versión desconocida: ' + version);
+  const { hora } = ahoraLocal(ahora);
+  const saludo = hora < 12 ? 'buenos días' : hora < 19 ? 'buenas tardes' : 'buenas noches';
+  const trato = c.trato ? `${c.trato} ${c.saludo}` : c.saludo;
+  const Saludo = saludo[0].toUpperCase() + saludo.slice(1);
+  const seguimiento = c.situacion === 'seguimiento';
+  const dia = hora < 12 ? 'día' : hora < 19 ? 'tarde' : 'noche';
+  const n = Math.floor((parseInt(String(c.id).replace(/\D/g, ''), 10) || 0) / 2);
+  const entrada = {
+    normal: `Hola, ${saludo}, ${trato}.`,
+    noPuede: `Hola, ${saludo}, ${trato}.`,
+    noContesta: `${Saludo}, ${trato}, le escribo otra vez por su crédito de Banco Azteca.`,
+    molesto: `${Saludo}, ${trato}, disculpe la molestia.`,
+  }[c.tipo];
+  // Lo que dice por qué escribe ahora; el día de pago pasado, en futuro (no
+  // se sabe si ya anda allá).
+  const zona = seguimiento
+    ? ['Hoy voy a estar recorriendo la zona', 'Hoy voy a andar trabajando por su zona', 'El día de hoy voy a estar por su zona']
+    : ['Actualmente me encuentro recorriendo la zona', 'Hoy ando trabajando por su zona', 'En este momento estoy recorriendo su zona'];
+  const oferta = [
+    'si tiene la disponibilidad de dar algún abono o un parcial puedo pasar a su domicilio a recibir su abono',
+    'si le es posible dar algún abono, aunque sea un parcial, con gusto paso a su domicilio a recibirlo',
+    'si tiene oportunidad de dar un abono o un parcial, puedo pasar a su domicilio por él',
+  ];
+  const cierre = [
+    `quedo pendiente de su respuesta, que tenga un excelente ${dia}!!`,
+    `quedo al pendiente de su respuesta, que tenga excelente ${dia}!`,
+    `quedo pendiente de su respuesta, que tenga buen ${dia}!`,
+  ];
+  // «suyo» es su mensaje tal cual (con «quedo» sin acento: en el suyo, «quedó» era dedo).
+  // suyo2 y suyo3 nunca caen en la suya (0) ni entre ellas: se alternan 1 y 2 por caso.
+  const k = version === 'suyo' ? 0 : version === 'suyo2' ? 1 + (n % 2) : 2 - (n % 2);
+  const libre = `${zona[k]}, ${oferta[k]}, ${cierre[k]}`;
+  const piezas = [entrada, `Mi nombre es ${gestor}, gestor de cobranza de Banco Azteca.`,
+    `Su cuenta (${c.numCliente}) tiene un atraso de ${dinero(c.monto)}.`,
+    ...(seguimiento ? ['Si ya pagó, me manda su comprobante por favor.'] : []), libre[0].toUpperCase() + libre.slice(1)];
+
+  const system = `Eres ${gestor}, gestor de cobranza en campo en Ciudad Victoria. Vas a mandarle un WhatsApp a un cliente de Banco Azteca desde tu teléfono.
+
+Estas son TUS frases, en tus palabras. El mensaje sale de ellas, en este orden:
+${piezas.map(p => '- ' + p).join('\n')}
+
+- Úsalas tal cual y en ese orden, con la misma puntuación; no agregues ideas, preguntas ni frases.
 - El trato (señor, señora, señorita), el nombre del cliente, el número entre paréntesis y el monto van exactamente como están.
 - Todo en un solo párrafo, sin emojis ni firma.
 
