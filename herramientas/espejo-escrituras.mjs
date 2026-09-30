@@ -63,8 +63,8 @@
  *    que comparar: Firebase rechaza Infinity.
  *  · Una clave de compromiso null: los que llaman mandan texto.
  *  · Un null DE VERDAD dentro del historial (solo existe si la cartera
- *    se leyó del caché local y trae un hueco): Kotlin lo toma como
- *    undefined, que es lo que el cliente trae cuando llega de Firebase.
+ *    se leyó del caché local y trae un hueco): desde la v421 getHist y
+ *    Escrituras.historial quitan los huecos, null o undefined.
  *
  * Uso:  node herramientas/espejo-escrituras.mjs           (5,000 casos × 11 escenarios por zona)
  *       node herramientas/espejo-escrituras.mjs --junit   (imprime EscriturasTest.kt)
@@ -217,7 +217,7 @@ function k_historial(h) {
   else if (!k_verdadero(h)) { /* nada */ }
   else if (esMapa(h)) out.push(...k_valoresEnOrdenJs(h));
   else if (typeof h === 'string') for (const ch of h.split('')) out.push(ch);
-  return out;
+  return out.filter(x => x != null);   // v421: sin los huecos, como getHist
 }
 function k_valoresEnOrdenJs(m) {
   const indices = [], resto = [];
@@ -878,7 +878,7 @@ function cliente(ahora) {
     const o = {}; o['-Nx' + entre(100, 999)] = renglonHist(ahora); o['1'] = renglonHist(ahora); o['0'] = renglonHist(ahora); o['-Na'] = renglonHist(ahora);
     c.historialPagos = o;
   } else if (hv < 0.96) {
-    // Un hueco de verdad: el cobro lo copia como undefined y Firebase lo rechaza.
+    // Un hueco de verdad: desde la v421 el cobro lo escribe compactado (antes Firebase lo rechazaba).
     const a = []; const n = entre(2, 6); for (let i = 0; i < n; i++) if (i !== 1) a[i] = renglonHist(ahora);
     c.historialPagos = a;
   } else c.historialPagos = uno(['ab', 5, true]);
@@ -966,7 +966,7 @@ function casosFijos() {
     cobro('cobroRapido de ruta sin cuota (Firebase lo rechaza)', 'cobroRapido', base({ tipo: 'ruta', cuotaSemanal: undefined, numeroPagos: undefined })),
     cobro('cobroRapido cliente que no está', 'cobroRapido', null),
     cobro('cobroRapido historial como objeto', 'cobroRapido', base({ historialPagos: { 2: { fecha: '21/9/2026', monto: 304 }, 0: { fecha: '7/9/2026', monto: 304 }, '-Nx': { fecha: '1/9/2026', monto: 1 } } })),
-    cobro('cobroRapido historial con hueco (Firebase lo rechaza)', 'cobroRapido', base({ historialPagos: hueco })),
+    cobro('cobroRapido historial con hueco (v421: se escribe compactado)', 'cobroRapido', base({ historialPagos: hueco })),
     cobro('cobroRapido pagos guardados como texto', 'cobroRapido', base({ pagosRealizados: '3' })),
     cobro('togglePago marca el siguiente', 'togglePago', base({}), { num: 21 }),
     cobro('togglePago desmarca', 'togglePago', base({ pagosRealizados: 2 }), { num: 2 }),
@@ -1282,14 +1282,20 @@ async function hija() {
   {
     // getHist real contra k_historial, con lo que cruza el puente (JSON).
     const getHist = vm.runInNewContext('(' + recortar(html, 'function getHist(c)') + ')');
+    // v421: el getHist de la v420, que dejaba el hueco adentro (la negativa).
+    const getHistV420 = vm.runInNewContext('(function getHist(c){ return Array.isArray(c.historialPagos)?[...c.historialPagos]:Object.values(c.historialPagos||{}); })');
     const malos = [];
+    let conHueco = 0, v420Distintos = 0;
     for (let i = 0; i < 3000; i++) {
       const c = cliente(T0 + Math.floor(azar() * (T1 - T0)));
       const js = JSON.stringify(getHist(c).map(x => x === undefined ? null : x));
       const port = JSON.stringify(k_historial(clonar({ h: c.historialPagos }).h ?? null));
       if (js !== port) malos.push(js.slice(0, 80) + ' · ' + port.slice(0, 80));
+      if (Array.isArray(c.historialPagos) && [...c.historialPagos].some(x => x == null)) conHueco++;
+      if (JSON.stringify(getHistV420(c).map(x => x === undefined ? null : x)) !== port) v420Distintos++;
     }
-    comprueba(`${Z} getHist: 3,000 historiales (arreglo, objeto con índices, con hueco, texto) iguales`, !malos.length, malos.slice(0, 3).join(' | '));
+    comprueba(`${Z} getHist: 3,000 historiales (arreglo, objeto con índices, ${conHueco} con hueco, texto) iguales`, !malos.length && conHueco > 50, malos.slice(0, 3).join(' | '));
+    comprueba(`${Z} prueba negativa: con el getHist de la v420 (el hueco adentro), ${v420Distintos} historiales no casan con Escrituras.historial`, v420Distintos > 50);
   }
   {
     // _fbComoQueda (index.html) contra el val() transcrito del SDK, sobre árboles al azar.

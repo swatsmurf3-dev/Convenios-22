@@ -244,7 +244,7 @@ class CobroRapidoTest {
         ), paso.valor))
     }
 
-    /** historial con hueco: Firebase rechaza. */
+    /** historial con hueco: se guarda compactado (v421; antes Firebase lo rechazaba). */
     @Test
     fun cobro_conHueco() {
         val c: Map<String, Any?> = mapOf<String, Any?>(
@@ -265,7 +265,29 @@ class CobroRapidoTest {
             )
         )
         val paso = CobroRapido.decidir("-K1", c, ahora, zona)
-        assertTrue(paso.toString(), paso is CobroRapido.Paso.Rechazada)
+        assertTrue(paso.toString(), paso is CobroRapido.Paso.Escribir)
+        paso as CobroRapido.Paso.Escribir
+        assertEquals("clientes/-K1", paso.ruta)
+        // syncBadge al confirmar: ok:¡$304 cobrado a Ana!
+        assertEquals("\u00A1\$304 cobrado a Ana!", paso.siConfirma)
+        assertNull(EspejoArbol.primeraDiferencia(mapOf<String, Any?>(
+            "pagosRealizados" to 3L,
+            "historialPagos" to listOf<Any?>(
+                mapOf<String, Any?>(
+                    "fecha" to "21/9/2026",
+                    "monto" to 304L
+                ),
+                mapOf<String, Any?>(
+                    "fecha" to "28/9/2026",
+                    "monto" to 304L
+                ),
+                mapOf<String, Any?>(
+                    "fecha" to "28/9/2026",
+                    "monto" to 304L,
+                    "nota" to ""
+                )
+            )
+        ), paso.valor))
     }
 
     @Test

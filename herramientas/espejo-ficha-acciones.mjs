@@ -243,10 +243,12 @@ const e_mayorOIgual = (a, b) => e_menorJs(a, b) === false;
 function e_estrictoIgual(a, b) { if (a == null || b == null) return a == null && b == null; if (typeof a === 'number' && typeof b === 'number') return a === b; if (typeof a === 'string' && typeof b === 'string') return a === b; if (typeof a === 'boolean' && typeof b === 'boolean') return a === b; return a === b && typeof a === 'object'; }
 function e_suma(a, b) { const pa = e_primitivo(a), pb = e_primitivo(b); if (typeof pa === 'string' || typeof pb === 'string') return e_textoJs(pa) + e_textoJs(pb); return e_aNumero(pa) + e_aNumero(pb); }
 function e_esIndiceJs(k) { if (!k.length || k.length > 10 || !/^\d+$/.test(k)) return false; if (k.length > 1 && k[0] === '0') return false; return Number(k) <= 4294967294; }
+// Escrituras.historial. v421: sin los huecos (null/undefined), como getHist.
 function e_historial(h) {
-  if (Array.isArray(h)) return [...h];
+  const sinHuecos = a => a.filter(x => x != null);
+  if (Array.isArray(h)) return sinHuecos([...h]);
   if (!e_verdadero(h)) return [];
-  if (h instanceof Map) { const idx = [], resto = []; for (const [k, v] of h) (e_esIndiceJs(String(k)) ? idx.push([Number(k), v]) : resto.push(v)); idx.sort((a, b) => a[0] - b[0]); return [...idx.map(x => x[1]), ...resto]; }
+  if (h instanceof Map) { const idx = [], resto = []; for (const [k, v] of h) (e_esIndiceJs(String(k)) ? idx.push([Number(k), v]) : resto.push(v)); idx.sort((a, b) => a[0] - b[0]); return sinHuecos([...idx.map(x => x[1]), ...resto]); }
   if (typeof h === 'string') return h.split('');
   return [];
 }
@@ -525,7 +527,7 @@ function historialAlAzar(ahora) {
   if (x < 0.55) return pagos;
   if (x < 0.8) return objetoFirebase(pagos.map(p => [clavePush(), p]));
   if (x < 0.88) { const usadas = new Set(); while (usadas.size < n) usadas.add(2 * n + Math.floor(azar() * 8 * n)); return objetoFirebase([...usadas].map((k, i) => [String(k), pagos[i]])); }
-  if (x < 0.93) { const a = [...pagos]; if (a.length > 2) delete a[1]; return a; }   // un hueco: JS y Firebase lo rechazan
+  if (x < 0.93) { const a = [...pagos]; if (a.length > 2) delete a[1]; return a; }   // un hueco: desde la v421 el cobro lo escribe compactado
   if (x < 0.96) return 'ab';
   return undefined;
 }
@@ -622,7 +624,7 @@ function casoJunit() {
     ['-J10', 'nombre con comillas dobles: el menú se le deja a JS', base({ nombre: 'Juan "El Güero" Soto' })],
     ['-J11', 'sin nombre: compartir usa la marca como asunto, sin «undefined» (v421), y el menú de JS no abre', base({ nombre: undefined, domicilio: 834 })],
     ['-J13', 'sin número de cliente, día de pago, número de pagos ni enganche: compartir omite esas líneas y no dice «Liquidado» (v421)', { tipo: 'convenio', nombre: ' Dora Luz Pérez', cuotaSemanal: 304, pagosRealizados: 3, zona: 'Centro', telefono: '8341600611' }],
-    ['-J12', 'historial con un hueco: Firebase lo rechaza y el cobro se le deja a JS', base({ nombre: 'Con Hueco', historialPagos: (() => { const a = [{ fecha: '1/9/2026', monto: 304 }, { fecha: '8/9/2026', monto: 304 }, { fecha: '15/9/2026', monto: 304 }]; delete a[1]; return a; })() })],
+    ['-J12', 'historial con un hueco: el cobro lo escribe compactado (v421; antes Firebase lo rechazaba y se le dejaba a JS)', base({ nombre: 'Con Hueco', historialPagos: (() => { const a = [{ fecha: '1/9/2026', monto: 304 }, { fecha: '8/9/2026', monto: 304 }, { fecha: '15/9/2026', monto: 304 }]; delete a[1]; return a; })() })],
   ].map(([k, porque, v]) => { for (const x of Object.keys(v)) if (v[x] === undefined) delete v[x]; return [k, porque, v]; });
 }
 const ZONAS_JUNIT_NODO = [['-Z1', 'Centro'], ['-Z2', 'Obrera']];

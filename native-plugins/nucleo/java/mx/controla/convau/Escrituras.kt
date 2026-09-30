@@ -322,7 +322,11 @@ object Escrituras {
         return null
     }
 
-    /** `getHist(c)`: `Array.isArray(h) ? [...h] : Object.values(h || {})`. */
+    /**
+     * `getHist(c)`: `(Array.isArray(h) ? [...h] : Object.values(h || {})).filter(x => x != null)`.
+     * v421: sin los huecos (null), como JS; un cobro escribe el historial
+     * ya compactado.
+     */
     fun historial(h: Any?): MutableList<Any?> {
         val out = ArrayList<Any?>()
         when {
@@ -332,6 +336,7 @@ object Escrituras {
             h is String -> for (ch in h) out.add(ch.toString())
             else -> {}   // Object.values(5) y Object.values(true) son []
         }
+        out.removeAll { it == null }
         return out
     }
 

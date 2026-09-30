@@ -135,12 +135,12 @@ class EscriturasTest {
         utc = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "7/9/2026", "monto" to 304L), m("fecha" to "21/9/2026", "monto" to 304L), m("fecha" to "1/9/2026", "monto" to 1L), m("fecha" to "28/9/2026", "monto" to 304L, "nota" to "")))),
     )
 
-    /** cobroRapido historial con hueco (Firebase lo rechaza) */
-    @Test fun caso09_cobroRapidoHistorialConHuecoFirebaseLoRechaza() = revisar(
-        "cobroRapido historial con hueco (Firebase lo rechaza)",
+    /** cobroRapido historial con hueco (v421: se escribe compactado) */
+    @Test fun caso09_cobroRapidoHistorialConHuecoV421SeEscribeCompactado() = revisar(
+        "cobroRapido historial con hueco (v421: se escribe compactado)",
         m("op" to "cobroRapido", "antes" to m("pagosRealizados" to 20L, "numeroPagos" to 30L, "cuotaSemanal" to 304L, "historialPagos" to l(m("fecha" to "7/9/2026", "monto" to 304L, "nota" to ""), null, m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""))), "params" to m("k" to "-NcobroFijo01"), "ahoraMs" to 1790618400000L),
-        mty = null,
-        utc = null,
+        mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "7/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "28/9/2026", "monto" to 304L, "nota" to "")))),
+        utc = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "7/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "28/9/2026", "monto" to 304L, "nota" to "")))),
     )
 
     /** cobroRapido pagos guardados como texto */
@@ -380,13 +380,13 @@ class EscriturasTest {
         espera = "Escribir",
     )
 
-    /** decidir(): cobroRapido historial con hueco (Firebase lo rechaza) → Rechazada */
-    @Test fun decidir06_cobroRapidoHistorialConHuecoFirebaseLoRechaza() = decide(
-        "cobroRapido historial con hueco (Firebase lo rechaza)",
+    /** decidir(): cobroRapido historial con hueco (v421: se escribe compactado) → Escribir */
+    @Test fun decidir06_cobroRapidoHistorialConHuecoV421SeEscribeCompactado() = decide(
+        "cobroRapido historial con hueco (v421: se escribe compactado)",
         m("op" to "cobroRapido", "antes" to m("pagosRealizados" to 20L, "numeroPagos" to 30L, "cuotaSemanal" to 304L, "historialPagos" to l(m("fecha" to "7/9/2026", "monto" to 304L, "nota" to ""), null, m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""))), "params" to m("k" to "-NcobroFijo01"), "ahoraMs" to 1790618400000L),
-        mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "7/9/2026", "monto" to 304L, "nota" to ""), null, m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "28/9/2026", "monto" to 304L, "nota" to "")))),
-        utc = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "7/9/2026", "monto" to 304L, "nota" to ""), null, m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "28/9/2026", "monto" to 304L, "nota" to "")))),
-        espera = "Rechazada",
+        mty = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "7/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "28/9/2026", "monto" to 304L, "nota" to "")))),
+        utc = m("tipo" to "update", "ruta" to "clientes/-NcobroFijo01", "valor" to m("pagosRealizados" to 21L, "historialPagos" to l(m("fecha" to "7/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "21/9/2026", "monto" to 304L, "nota" to ""), m("fecha" to "28/9/2026", "monto" to 304L, "nota" to "")))),
+        espera = "Escribir",
     )
 
     /** decidir(): cobroRapido pagos guardados como texto → Escribir */

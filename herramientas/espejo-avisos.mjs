@@ -966,7 +966,9 @@ async function unaZona() {
   {
     // El módulo y el script de la v420: renderHoy con `h.fecha` (sin `h&&`) y el día de mañana
     // siempre, y el texto «Mañana:».
-    const M420 = [['h&&h.fecha===fechaHoyStr', 'h.fecha===fechaHoyStr'], ['ahora.getHours()<8?dowHoy:(dowHoy+1)%7', '(dowHoy+1)%7']];
+    // v421 (integración): getHist también quita los huecos; la v420 los dejaba.
+    const M420 = [['h&&h.fecha===fechaHoyStr', 'h.fecha===fechaHoyStr'], ['ahora.getHours()<8?dowHoy:(dowHoy+1)%7', '(dowHoy+1)%7'],
+      ['Object.values(c.historialPagos||{})).filter(x=>x!=null)', 'Object.values(c.historialPagos||{}))']];
     const B420 = [['`Hoy: ${partesE.join', '`Mañana: ${partesE.join'], ["'Hoy no tienes cobros programados.',", "'Mañana no tienes cobros programados.',"],
       ['`Hoy: ${partes.join', '`Mañana: ${partes.join'], ["'Hoy no tienes cobros programados.';", "'Mañana no tienes cobros programados.';"]];
     const plantar = (s, pares) => { let n = 0; for (const [a, b] of pares) { const k = s.split(a).length - 1; n += k; s = s.split(a).join(b); } return { s, n }; };
@@ -976,7 +978,7 @@ async function unaZona() {
     const cuenta = async (t, ahora) => { try { const r = await t.render(JSON.parse(JSON.stringify(CARTERA_FIJA)), ahora); return r; } catch (e) { return { error: e.message }; } };
     const ahoraR = await cuenta(tel, lunes12), antesR = await cuenta(tel420, lunes12);
     comprueba('v421: con un hueco en el historial (-A24, null del caché) renderHoy llega a los avisos; con el renderHoy de la v420 (plantado) no llega',
-      !ahoraR.error && ahoraR.espejos.length === 2 && /no llegó a los avisos/.test(antesR.error || '') && mod420.n === 4,
+      !ahoraR.error && ahoraR.espejos.length === 2 && /no llegó a los avisos/.test(antesR.error || '') && mod420.n === 5,
       JSON.stringify({ ahora: ahoraR.error || 'ok', v420: antesR.error || 'llegó', plantados: mod420.n }));
     // Antes de las 8: el aviso suena hoy y tiene que contar los cobros de HOY (lunes), con «Hoy:».
     const r759 = await cuenta(tel, lunes759);

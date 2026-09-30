@@ -1095,7 +1095,12 @@ for (const [k, f] of Object.entries(ARCH)) {
   ];
   // v421: lo de antes de la v421, plantado en el JS real. Lanzar al generar también cuenta: los casos ya no salen.
   mutaciones.push(
-    ['el historial con huecos sin saltar (lo de antes de la v421, centro-envio.js)', { ...FUENTES, fuenteCentro: muta(FUENTES.fuenteCentro, 'hist.some(h=>h && h.fecha===fechaHoyStr)', 'hist.some(h=>h.fecha===fechaHoyStr)') }, 'centro'],
+    // v421 (integración): getHist de index.html también quita los huecos; la v420 los dejaba.
+    // El contexto del Centro toma getHist del index.html real, así que la de la v420 se
+    // planta en su única llamada de centro-envio.js.
+    ['el historial con huecos sin saltar (lo de antes de la v421, centro-envio.js y getHist)', { ...FUENTES,
+      fuenteCentro: muta(muta(FUENTES.fuenteCentro, 'hist.some(h=>h && h.fecha===fechaHoyStr)', 'hist.some(h=>h.fecha===fechaHoyStr)'),
+        'window.getHist(c)', '(Array.isArray(c.historialPagos)?[...c.historialPagos]:Object.values(c.historialPagos||{}))') }, 'centro'],
     ['el mensaje escrito en el objeto de antes de reabrir (lo de antes de la v421, centro-envio.js)', { ...FUENTES, fuenteCentro: muta(FUENTES.fuenteCentro,
       "const texto = (_smsFuente === 'ia')\n        ? await _smsGenerarUnoIA(c)\n        : _smsAplicarPlantilla(plantilla, c);\n      _smsMensajes[k] = texto;",
       "_smsMensajes[k] = (_smsFuente === 'ia')\n        ? await _smsGenerarUnoIA(c)\n        : _smsAplicarPlantilla(plantilla, c);") }, 'centro'],

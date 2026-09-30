@@ -1015,7 +1015,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 29-sep-H · v420 · sin WebView, la barra de abajo ya no avisa en falso «No se pudo cambiar de pantalla»';
+const BUILD_IA = 'build 30-sep-A · v421 · se corrigen los fallos heredados de JS (formularios, cobro, Hoy, Cartera, avisos, pendientes y mensajes)';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

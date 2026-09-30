@@ -3845,12 +3845,13 @@ function pcolor(p){ return p>=100?'green':p>=50?'amber':'red'; }
 // OJO (v417): un historial con HUECOS (un pago borrado de en medio) llega del
 // SDK como arreglo disperso (y del caché local con null); `[...arr]` vuelve el
 // hueco undefined y quien haga `h.fecha` revienta.
-// v421: Hoy y los avisos del día ya lo leen con `h&&h.fecha` (renderHoy,
-// _hoyContratoNativo), como Kotlin, que se salta el hueco. getHist sigue igual
-// A PROPÓSITO: lo usan los cobros (Escrituras.historial lo copia y con un hueco
-// Firebase rechaza la escritura), la ficha y la copia de ia-entrada.js que
-// compara entrada-cruda en el CI. Cambiarlo es cambiar esos tres a la vez.
-function getHist(c){ return Array.isArray(c.historialPagos)?[...c.historialPagos]:Object.values(c.historialPagos||{}); }
+// v421: getHist quita los huecos (null/undefined), y con él la ficha, el cobro,
+// la calidad y el Centro de envío ya no revientan en x.fecha. Un cobro sobre un
+// historial con hueco lo escribe ya compactado. Se cambiaron a la vez sus
+// copias: Escrituras.historial y FichaContrato.historial (Kotlin) y _getHistIA
+// (ia-entrada.js, la compara entrada-cruda en el CI). Hoy y los avisos leen
+// además `h&&h.fecha` (renderHoy, _hoyContratoNativo).
+function getHist(c){ return (Array.isArray(c.historialPagos)?[...c.historialPagos]:Object.values(c.historialPagos||{})).filter(x=>x!=null); }
 function getList(){ return Object.entries(DB).map(([k,v])=>({...v,_k:k})); }
 
 // ── CALIDAD DE PAGO ─────────────────────────────────────────────

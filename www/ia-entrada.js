@@ -384,11 +384,10 @@ function _pagoIdxIA(c, reloj) {
   const ini = reloj.fecha(c.fechaInicio), hoy = reloj.ahora;
   return Math.min(Math.floor((hoy - ini) / (7 * 864e5)) + 1, c.numeroPagos);
 }
-// OJO (heredado, sin corregir): un historial con HUECOS revienta aquí en
-// `x.fecha`, igual que getHist en index.html. En el teléfono eso tumba el
-// mensaje antes de pedirlo; en el servidor, el modo crudo contesta 500 y
-// el teléfono arma el suyo.
-function _getHistIA(c) { return Array.isArray(c.historialPagos) ? [...c.historialPagos] : Object.values(c.historialPagos || {}); }
+// v421: sin los huecos, igual que getHist en index.html. Antes un historial
+// con un pago borrado a la mitad reventaba en `x.fecha`: el teléfono se
+// quedaba sin mensaje y el modo crudo del servidor contestaba 500.
+function _getHistIA(c) { return (Array.isArray(c.historialPagos) ? [...c.historialPagos] : Object.values(c.historialPagos || {})).filter(x => x != null); }
 function _parseFechaDMYIA(s, reloj) {
   const m = String(s || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
   if (!m) return null;

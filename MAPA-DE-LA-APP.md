@@ -260,6 +260,7 @@ Enganches entre piezas (se llenan al cargar cada plugin): `ArranqueNativo.sesion
 | Contrato de Cartera | `_kpisCarteraAJson`, `_grupo*AJson`, `_mapa*` (JS) · `CarteraContrato.kt` | `espejo-cartera-contrato.mjs`, `CarteraContratoTest.kt` |
 | Ficha | `openModal` → `datosFicha` (JS) · `FichaContrato.kt` | `espejo-ficha.mjs`, `FichaContratoTest.kt`, `FichaTurnosTest.kt` |
 | Escrituras | `cobroRapido`, `togglePago`, `registrarPago`, `compromisos.js` · `Escrituras.kt` | `espejo-escrituras.mjs`, `EscriturasTest.kt` |
+| Historial sin huecos (v421) | `getHist` (index.html) · `_getHistIA` (ia-entrada.js) · `Escrituras.historial` y `FichaContrato.historial` (Kotlin) | `espejo-escrituras.mjs` (con la negativa del `getHist` de la v420), `entrada-cruda.mjs` |
 | Avisos del día | `renderHoy` + `programarResumenManana/RecordatorioNoche` · `AvisosContrato.kt` | `espejo-avisos.mjs`, `AvisosContratoTest.kt` |
 | Revisión de mensajes | cada generador del teléfono · `armar-prompt.mjs` (modo final) | `armar-final.mjs` (CI), `final-en-el-telefono.mjs` |
 | Entrada de los mensajes | `www/ia-entrada.js` (teléfono y servidor) · copias de `calidadPago` (index.html) y `acuerdoIncumplidoIA` (compromisos.js) | `entrada-cruda.mjs` (CI), `neg-libre-servidor.mjs` |
@@ -346,6 +347,12 @@ minutos con la caché de Gradle llena.
   `final-en-el-telefono` (compara contra la última versión de `www/` sin
   `MENSAJE_FINAL_SERVIDOR`: tras fusionar ramas en paralelo esa referencia
   ya no es justa), `ficha-fechas`,
+  `entrada-cruda` y `neg-libre-servidor` **con historia** (con `.` y sin
+  `--sin-historia`: comparan contra el teléfono de la v417, `5da6a4f`;
+  desde la v421 difieren a propósito — la hoja toma el monto y la
+  referencia tecleados del almacén y no de las cajas viejas del DOM, «Saber
+  qué pasó» calla los días, «señora» y las palancas una sola vez. En el CI
+  corren con `--sin-historia` y dan verde),
   `viaje-navegacion`, `reloj-armar-prompt`, `hoja-mensaje-bandera`,
   `importar-www`, `pasos-del-ci` y las de calidad del texto.
 

@@ -97,7 +97,7 @@ function recortar(inicio) {
 // ════════════════════════════════════════════════════════════════════
 // LADO KOTLIN — CobroRapido.kt (y Escrituras.cobroRapido), transcritos
 // ════════════════════════════════════════════════════════════════════
-const MUT = { avisoComoAntes: false, avisoAntesDeCuota: false, cobraSinCuota: false };
+const MUT = { avisoComoAntes: false, avisoAntesDeCuota: false, cobraSinCuota: false, huecoComoAntes: false };
 const k_verdadero = v => v != null && v !== false && v !== 0 && v !== '' && !(typeof v === 'number' && isNaN(v));
 function k_textoJs(v) { if (v == null) return 'undefined'; if (Array.isArray(v)) return v.map(x => x == null ? '' : k_textoJs(x)).join(','); if (typeof v === 'object') return '[object Object]'; return String(v); }
 const k_primitivo = v => (v != null && typeof v === 'object') ? k_textoJs(v) : v;
@@ -106,9 +106,13 @@ function k_menorJs(a, b) { const x = k_primitivo(a), y = k_primitivo(b); if (typ
 const k_mayorOIgual = (a, b) => k_menorJs(a, b) === false;
 function k_suma(a, b) { const x = k_primitivo(a), y = k_primitivo(b); if (typeof x === 'string' || typeof y === 'string') return k_textoJs(x) + k_textoJs(y); return k_aNumero(x) + k_aNumero(y); }
 function k_historial(h) {
-  if (Array.isArray(h)) return [...h].map(x => x === undefined ? null : x);
+  // v421: getHist quita los huecos (Escrituras.historial igual). La negativa
+  // `huecoComoAntes` los deja, como antes: el cobro copiaba el hueco y
+  // Firebase lo rechazaba.
+  const sinHuecos = a => MUT.huecoComoAntes ? a : a.filter(x => x != null);
+  if (Array.isArray(h)) return sinHuecos([...h].map(x => x === undefined ? null : x));
   if (!k_verdadero(h)) return [];
-  if (typeof h === 'object') { const ks = Object.keys(h); return ks.map(k => h[k]); }   // Object.values: índices primero (V8 ya los ordena)
+  if (typeof h === 'object') { const ks = Object.keys(h); return sinHuecos(ks.map(k => h[k])); }   // Object.values: índices primero (V8 ya los ordena)
   if (typeof h === 'string') return h.split('');
   return [];
 }
@@ -242,7 +246,7 @@ const CASOS_FIJOS = [
   ['nombreConEspacio', 'nombre que empieza con espacio: se recorta (v421; antes «cobrado a !»)', { nombre: ' Ana Pérez', numeroPagos: 30, pagosRealizados: 0, cuotaSemanal: 1250 }],
   ['nombreAusente', 'sin nombre: «¡$X cobrado!» (v421)', { numeroPagos: 30, pagosRealizados: 0, cuotaSemanal: 304 }],
   ['historialObjeto', 'historial como objeto: se escribe como arreglo', { nombre: 'Ana', numeroPagos: 30, pagosRealizados: 2, cuotaSemanal: 304, historialPagos: { 0: { fecha: '7/9/2026', monto: 304 }, 2: { fecha: '21/9/2026', monto: 304 } } }],
-  ['conHueco', 'historial con hueco: Firebase rechaza', { nombre: 'Ana', numeroPagos: 30, pagosRealizados: 2, cuotaSemanal: 304, historialPagos: (() => { const a = [{ fecha: '21/9/2026', monto: 304 }]; a[2] = { fecha: '28/9/2026', monto: 304 }; return a; })() }],
+  ['conHueco', 'historial con hueco: se guarda compactado (v421; antes Firebase lo rechazaba)', { nombre: 'Ana', numeroPagos: 30, pagosRealizados: 2, cuotaSemanal: 304, historialPagos: (() => { const a = [{ fecha: '21/9/2026', monto: 304 }]; a[2] = { fecha: '28/9/2026', monto: 304 }; return a; })() }],
 ];
 /** El cliente como lo da el SDK de Android: sin undefined, un arreglo con hueco lleva null. */
 const crudoAndroid = c => JSON.parse(JSON.stringify(c));
@@ -355,10 +359,11 @@ async function corrida(n) {
   comprueba(`6,000 cobros al azar: lo que escribe y lo que dice (syncBadge / _aviso) igual que window.cobroRapido · ` +
     `${cuenta.Escribir} escriben (${cuenta.nombreRaro} con un nombre que no es texto, vacío o con espacio al principio; ${cuenta.errorConGuardado} dicen «Error al guardar» con el cobro guardado; ${cuenta.servidorRechaza} con el servidor rechazando), ` +
     `${cuenta.Aviso} avisos (${cuenta.sinCuota} «no tiene cuota semanal»), ${cuenta.Rechazada} que Firebase rechaza, ${cuenta.NoEsta} que no están`,
-    malos === 0 && cuenta.Escribir > 1000 && cuenta.Aviso > 300 && cuenta.sinCuota > 200 && cuenta.Rechazada > 50 && cuenta.nombreRaro > 100 && cuenta.errorConGuardado === 0 && cuenta.NoEsta > 50, ej);
+    malos === 0 && cuenta.Escribir > 1000 && cuenta.Aviso > 300 && cuenta.sinCuota > 200 && cuenta.Rechazada === 0 /* v421: el hueco ya no se rechaza */ && cuenta.nombreRaro > 100 && cuenta.errorConGuardado === 0 && cuenta.NoEsta > 50, ej);
 }
 for (const [clave, que] of [['avisoComoAntes', 'el aviso de antes de la v421 (nombre que no es texto → «Error al guardar», sin recortar)'], ['avisoAntesDeCuota', 'sin revisar si ya liquidó'],
-  ['cobraSinCuota', 'cobrando sin cuota semanal (lo de antes de la v421)']]) {
+  ['cobraSinCuota', 'cobrando sin cuota semanal (lo de antes de la v421)'],
+  ['huecoComoAntes', 'el hueco del historial copiado al cobro (lo de antes de la v421: Firebase lo rechazaba)']]) {
   MUT[clave] = true;
   const { malos } = await corrida(1500);
   MUT[clave] = false;

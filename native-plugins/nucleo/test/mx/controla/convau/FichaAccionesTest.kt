@@ -3480,7 +3480,7 @@ class FichaAccionesTest {
         return Caso("-J13", crudo, monterrey, monterrey)
     }
 
-    /** -J12 — historial con un hueco: Firebase lo rechaza y el cobro se le deja a JS */
+    /** -J12 — historial con un hueco: el cobro lo escribe compactado (v421; antes Firebase lo rechazaba y se le dejaba a JS) */
     private fun caso13(): Caso {
         val crudo: Map<String, Any?> = mapOf(
             "tipo" to "convenio",
@@ -3609,13 +3609,112 @@ class FichaAccionesTest {
             ),
             "cobros" to listOf(
                 mapOf(
-                    "tipo" to "js"
+                    "tipo" to "escritura",
+                    "confirmar" to null,
+                    "zonaNueva" to null,
+                    "op" to "update",
+                    "ruta" to "clientes/-J12",
+                    "valor" to mapOf(
+                        "pagosRealizados" to 10L,
+                        "historialPagos" to listOf(
+                            mapOf(
+                                "fecha" to "1/9/2026",
+                                "monto" to 304L
+                            ),
+                            mapOf(
+                                "fecha" to "15/9/2026",
+                                "monto" to 304L
+                            ),
+                            mapOf(
+                                "fecha" to "28/9/2026",
+                                "monto" to 304L,
+                                "nota" to ""
+                            )
+                        )
+                    ),
+                    "enCurso" to "Registrando\u2026",
+                    "exito" to mapOf(
+                        "texto" to "\u00A1Pago de \$304 registrado!",
+                        "vibra" to true
+                    ),
+                    "fallo" to mapOf(
+                        "texto" to "Error",
+                        "vibra" to false
+                    ),
+                    "despues" to listOf<Any?>(),
+                    "marca" to "cobrar"
                 ),
                 mapOf(
-                    "tipo" to "js"
+                    "tipo" to "escritura",
+                    "confirmar" to null,
+                    "zonaNueva" to null,
+                    "op" to "update",
+                    "ruta" to "clientes/-J12",
+                    "valor" to mapOf(
+                        "pagosRealizados" to 10L,
+                        "historialPagos" to listOf(
+                            mapOf(
+                                "fecha" to "1/9/2026",
+                                "monto" to 304L
+                            ),
+                            mapOf(
+                                "fecha" to "15/9/2026",
+                                "monto" to 304L
+                            ),
+                            mapOf(
+                                "fecha" to "28/9/2026",
+                                "monto" to 150.5,
+                                "nota" to "abono en tienda \u00B7 Abono parcial"
+                            )
+                        )
+                    ),
+                    "enCurso" to "Registrando\u2026",
+                    "exito" to mapOf(
+                        "texto" to "\u00A1Pago de \$150.5 registrado!",
+                        "vibra" to true
+                    ),
+                    "fallo" to mapOf(
+                        "texto" to "Error",
+                        "vibra" to false
+                    ),
+                    "despues" to listOf<Any?>(),
+                    "marca" to "cobrar"
                 ),
                 mapOf(
-                    "tipo" to "js"
+                    "tipo" to "escritura",
+                    "confirmar" to null,
+                    "zonaNueva" to null,
+                    "op" to "update",
+                    "ruta" to "clientes/-J12",
+                    "valor" to mapOf(
+                        "pagosRealizados" to 10L,
+                        "historialPagos" to listOf(
+                            mapOf(
+                                "fecha" to "1/9/2026",
+                                "monto" to 304L
+                            ),
+                            mapOf(
+                                "fecha" to "15/9/2026",
+                                "monto" to 304L
+                            ),
+                            mapOf(
+                                "fecha" to "28/9/2026",
+                                "monto" to 10000000L,
+                                "nota" to "Pago extra"
+                            )
+                        )
+                    ),
+                    "enCurso" to "Registrando\u2026",
+                    "exito" to mapOf(
+                        "texto" to "\u00A1Pago de \$10,000,000 registrado!",
+                        "vibra" to true
+                    ),
+                    "fallo" to mapOf(
+                        "texto" to "Error",
+                        "vibra" to false
+                    ),
+                    "despues" to listOf<Any?>(),
+                    "marca" to "cobrar"
                 )
             ),
             "menu" to listOf(

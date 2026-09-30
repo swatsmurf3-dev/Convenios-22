@@ -121,8 +121,8 @@ object AvisosContrato {
      * sin el 1) aquí llega como una lista con un null, que se salta. Hasta
      * la v420, en JS, getHist() lo copiaba con `[...arr]`, el hueco se
      * volvía undefined y `h.fecha` reventaba: renderHoy se caía antes de
-     * llegar a los avisos. v421: renderHoy lo lee con `h&&h.fecha` y los
-     * avisos se programan (lo prueba espejo-avisos.mjs con huecos).
+     * llegar a los avisos. v421: getHist quita los huecos y renderHoy lee
+     * `h&&h.fecha`: los avisos se programan (lo prueba espejo-avisos.mjs).
      */
     fun desdeCrudo(clave: String, v: Map<String, Any?>): Cliente {
         fun txt(k: String): String? = v[k]?.toString()
