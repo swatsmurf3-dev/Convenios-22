@@ -257,6 +257,19 @@ function comprobar(kt, www, yml) {
       /private fun preguntarSalir\(\) \{[\s\S]{0,300}setMessage\("¿Salir de Convenios\?"\)\s*\.setPositiveButton\("Continuar"\) \{ _, _ ->[\s\S]{0,120}finishAffinity\(\)/.test(hoy));
   }
 
+  {
+    // v427: «envié un mensaje y se regresó a Hoy». El oyente «arranqueNativo»
+    // de clientes (entrar() sin cartera) nunca se suelta: cada cambio de
+    // clientes abría Hoy encima de lo que se veía. Solo vale mientras se
+    // espera la cartera.
+    const a = arr.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    ok('el oyente de clientes de entrar() solo abre Hoy mientras se espera la cartera (enviar un mensaje o cobrar ya no te regresa a Hoy)',
+      /esperandoCartera = true\s*FirebaseNativeBridge\.alCambiarNodo\("clientes", "arranqueNativo"\) \{\s*ShellNav\.enPrincipal \{\s*if \(!esperandoCartera \|\| !dentro \|\| HoySheet\.yaEstaAbierta\(\)\) return@enPrincipal\s*val a = ShellNav\.activityVisible\(\) \?: act\s*if \(abrirHoy\(a\)\)/.test(a) &&
+      /val ok = HoyDirecto\.intentar\(act\)\s*if \(ok\) \{\s*esperandoCartera = false/.test(a) &&
+      /private fun reiniciarParaMainNueva\(\) \{[\s\S]{0,600}esperandoCartera = false/.test(a) &&
+      /fun fueraDeSesion\(\) \{[\s\S]{0,200}esperandoCartera = false/.test(a));
+  }
+
   const pantallas = ['HoySheet.kt', 'CarteraSheet.kt', 'AjustesSheet.kt', 'AjustesPanelSheet.kt', 'MensajeSheet.kt', 'PanelPendientesSheet.kt', 'PendientesClienteSheet.kt'];
   const sinRelanzar = pantallas.filter(a => !/super\.onCreate\(savedInstanceState\)\n[^\n]*\n\s*if \(ArranqueNativo\.relanzarSiRestauradaSinApp\(this, savedInstanceState\)\) return/.test(de(a)));
   ok(`las ${pantallas.length} pantallas de nivel superior relanzan la app si Android las restaura sin MainActivity (sin plugins ni sesión)`,
@@ -326,7 +339,7 @@ const negativas = [
   ['la vuelta armada sin lanzar volverAHoy (v425)', () => comprobar(quitar(KT, 'ArranqueNativo.kt', /Handler\(Looper\.getMainLooper\(\)\)\.post \{ volverAHoy\("MainActivity al frente", true\) \}/, 'Unit'), WWW, YML)],
   ['la Hoy vieja destruida sin retomar la vuelta (v425)', () => comprobar(quitar(KT, 'ArranqueNativo.kt', /Handler\(Looper\.getMainLooper\(\)\)\.post \{ volverAHoy\("se cerró \$cual", true\) \}/, 'Unit'), WWW, YML)],
   ['la recreación por configuración tratada como MainActivity nueva (v425)', () => comprobar(quitar(KT, 'ArranqueNativo.kt', /\{\s*mainRelanzada = true/, '{'), WWW, YML)],
-  ['el arreglo puesto solo en un comentario (v425)', () => comprobar(quitar(KT, 'ArranqueNativo.kt', /(fun fueraDeSesion\(\) \{[\s\S]{0,400}?)hoyAbierta = 0/, '$1// hoyAbierta = 0'), WWW, YML)],
+  ['el arreglo puesto solo en un comentario (v425)', () => comprobar(quitar(KT, 'ArranqueNativo.kt', /(fun fueraDeSesion\(\) \{[\s\S]{0,1200}?)hoyAbierta = 0/, '$1// hoyAbierta = 0'), WWW, YML)],
   ['atrás en Cartera sin ir a Hoy (v426)', () => comprobar(quitar(KT, 'CarteraSheet.kt', /if \(ShellNav\.atrasAHoy\(this@CarteraSheet\)\) return\s*/), WWW, YML)],
   ['atrás en Ajustes sin ir a Hoy (v426)', () => comprobar(quitar(KT, 'AjustesSheet.kt', /if \(ShellNav\.atrasAHoy\(this@AjustesSheet\)\) return\s*/), WWW, YML)],
   ['atrás en Hoy sale sin preguntar (v426)', () => comprobar(quitar(KT, 'HoySheet.kt', /preguntarSalir\(\)\s*return/, 'finish()\n                    return'), WWW, YML)],
@@ -337,6 +350,9 @@ const negativas = [
   ['el atrás de Ajustes sin registrar (v426)', () => comprobar(quitar(KT, 'AjustesSheet.kt', /onBackPressedDispatcher\.addCallback\(this, /, 'val sinRegistrar = ('), WWW, YML)],
   ['Continuar que solo cierra Hoy (v426)', () => comprobar(quitar(KT, 'HoySheet.kt', /finishAffinity\(\)/, 'finish()'), WWW, YML)],
   ['el arreglo de atrás puesto solo en un comentario de bloque (v426)', () => comprobar(quitar(KT, 'ShellNav.kt', /nav\.selectedItemId = R\.id\.shTabHoy/, '/* nav.selectedItemId = R.id.shTabHoy */'), WWW, YML)],
+  ['el oyente de clientes abriendo Hoy en cualquier cambio (v427)', () => comprobar(quitar(KT, 'ArranqueNativo.kt', /if \(!esperandoCartera \|\| !dentro/, 'if (!dentro'), WWW, YML)],
+  ['la espera de la cartera que no se apaga al abrir Hoy (v427)', () => comprobar(quitar(KT, 'ArranqueNativo.kt', /if \(ok\) \{\s*(\/\/[^\n]*\s*)*esperandoCartera = false/, 'if (ok) {'), WWW, YML)],
+  ['el oyente abriendo Hoy sin pasar por abrirHoy (v427)', () => comprobar(quitar(KT, 'ArranqueNativo.kt', /if \(abrirHoy\(a\)\) Traza\.anota\([^)]*\)/, 'HoyDirecto.intentar(a)'), WWW, YML)],
   ['el login sin llenar la sesión del arranque', () => comprobar(quitar(KT, 'LoginSheetPlugin.kt', /ArranqueNativo\.sesion = /, 'val x = '), WWW, YML)],
 ];
 const negOk = [], negMal = [];

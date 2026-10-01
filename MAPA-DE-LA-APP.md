@@ -2,7 +2,7 @@
 
 > Para ubicarse rápido en el código. Complementa a `CLAUDE.md` (las
 > reglas); esto dice **dónde está cada cosa y cómo se conecta**.
-> Levantado sobre la v414 y actualizado en la v426. Los números de línea son aproximados: busca
+> Levantado sobre la v414 y actualizado en la v427. Los números de línea son aproximados: busca
 > por el nombre de la función.
 
 ---
@@ -54,7 +54,7 @@ nativa** (`_cerrarTodoLoNativo`): el proceso Android sigue vivo.
 | 2 | `alCrearMain` | Con WebView si: `SIN_WEBVIEW` en false, respaldo por crash (hasta otro APK), crash por reportar, sin pieza de sesión, PrefsNativas o MemoriaIA sin copiar (primer arranque), o gestor sin sesión nativa guardada. Si no: página en blanco + `window.ConvauArranque` (candado) |
 | 3 | intro | `IntroSheet` sobre MainActivity; tope de 9 s |
 | 4 | sesión | `LoginNativo.alArrancar`: sesión nativa guardada → entra; si no, la hoja de login |
-| 5 | Hoy | `ArranqueNativo.entrar` → `HoyDirecto.intentar` en cuanto hay cartera nativa (mientras, «Cargando tu cartera…») |
+| 5 | Hoy | `ArranqueNativo.entrar` → `HoyDirecto.intentar` en cuanto hay cartera nativa (mientras, «Cargando tu cartera…»). El oyente «arranqueNativo» de clientes solo abre Hoy mientras `esperandoCartera` (v427): FirebaseNativeBridge no suelta oyentes, y antes cada cambio de clientes (enviar un mensaje, un cobro) abría Hoy encima |
 | — | atajos del ícono | Android los lanza con CLEAR_TASK: MainActivity nueva, `alCrearMain` lee el atajo y `abrirHoy` lo aplica 600 ms después de abrir Hoy. Un convau:// con la app viva: `alNuevoIntent` lo deja pendiente y se aplica sobre Hoy reabierta (v425) |
 | — | salir | MainActivity al frente sin pantallas, con sesión y SIN intent previo → se cierra la app (desde la v426 la salida normal es el Continuar de Hoy, que cierra todo con `finishAffinity`) |
 | — | atrás (v426) | Como lo hacía JS (`App.backButton`): en Cartera (atrás fuera del modo zona y la flecha ←), Mensajes y Ajustes, `ShellNav.atrasAHoy` mueve la barra a Hoy (el mismo camino que un toque); en Hoy, sin zona abierta, `HoySheet.preguntarSalir` («¿Salir de Convenios?», Continuar/Cancelar; Continuar → `finishAffinity`, como `App.exitApp`). Solo sin WebView |
