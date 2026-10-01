@@ -255,6 +255,12 @@ class HoySheet : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (adaptador.cerrarZona()) return
+                // v426: sin WebView, en Hoy sin nada abierto se pregunta
+                // antes de salir, como hacía JS (App.backButton).
+                if (ShellNav.ATRAS_COMO_PESTANAS && ArranqueNativo.sinJs()) {
+                    preguntarSalir()
+                    return
+                }
                 isEnabled = false
                 onBackPressedDispatcher.onBackPressed()
             }
@@ -511,6 +517,28 @@ class HoySheet : AppCompatActivity() {
 
     /** Para que el plugin no apile una Activity encima de otra. */
     fun estaViva(): Boolean = !isFinishing && !isDestroyed
+
+    /**
+     * v426: el «¿Salir de Convenios?» que hacía JS en Hoy (window._confirmar:
+     * Continuar / Cancelar). Continuar cierra Hoy y ArranqueNativo cierra la
+     * app (MainActivity queda sola sin intent). Sin poder preguntar, la
+     * respuesta segura es no salir, y se dice.
+     */
+    private fun preguntarSalir() {
+        try {
+            android.app.AlertDialog.Builder(this)
+                .setMessage("¿Salir de Convenios?")
+                .setPositiveButton("Continuar") { _, _ ->
+                    Traza.anota("hoy.atras", "salir confirmado")
+                    finish()
+                }
+                .setNegativeButton("Cancelar", null)
+                .show()
+        } catch (err: Throwable) {
+            Traza.avisa("hoy.atras", "No se pudo mostrar la pregunta para salir (" +
+                (err.message ?: err.javaClass.simpleName) + "). No se hizo nada; inténtalo otra vez.")
+        }
+    }
 
 
 }

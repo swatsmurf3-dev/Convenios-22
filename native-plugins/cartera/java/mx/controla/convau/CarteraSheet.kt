@@ -568,6 +568,9 @@ class CarteraSheet : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (zonaActivaEnModoZona != null) { volverAMosaico(); return }
+                // v426: sin WebView, atrás en Cartera va a Hoy, como hacía
+                // JS («como cualquier app con pestañas»).
+                if (ShellNav.atrasAHoy(this@CarteraSheet)) return
                 isEnabled = false
                 onBackPressedDispatcher.onBackPressed()
             }

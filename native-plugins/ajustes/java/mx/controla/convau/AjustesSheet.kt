@@ -109,8 +109,16 @@ class AjustesSheet : AppCompatActivity() {
 
         // La barra NO lleva flecha de volver: Ajustes es una pestaña de
         // nivel superior, no una pantalla a la que se entró desde otra.
-        // El botón físico de atrás cierra la Activity y descubre el
-        // WebView, que es exactamente lo que se espera.
+        // Con WebView, el botón físico de atrás cierra la Activity y
+        // descubre el WebView. v426: sin WebView no hay nada debajo; atrás
+        // va a Hoy, como hacía JS (también en la pestaña Mensajes).
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (ShellNav.atrasAHoy(this@AjustesSheet)) return
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+            }
+        })
 
         adaptador = AjustesAdapter(
             alTocarFila = { clave, confirmar -> confirmarYEmitir("ajFila", clave, "", confirmar) },
