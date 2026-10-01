@@ -42,7 +42,7 @@ Eran dos fallos encadenados en `ArranqueNativo.kt`. Los dos vienen de la v419, l
 
 - **Cinco lectores independientes y un juez adversarial** leyeron el código y la fuente de Android (AOSP 10 a 15). Uno rastreó la secuencia; otro, el estado que sobrevive; otro, todas las entradas (ícono, atajos, avisos, `convau://`, cerrar sesión); otro, la plataforma, y otro, cómo reabrir Hoy. Confirmaron los dos fallos con cita de archivo y línea, y descartaron cambiar el `launchMode`, por lo que se dice en «Lo que queda pendiente».
 - **`sin-webview.mjs`**: una comprobación nueva con cuatro pruebas negativas. Cada una quita una pieza del arreglo y sale en rojo: el reinicio de la MainActivity nueva, leer la marca antes de la salida temprana, soltar la vuelta solo con Hoy al frente y no lanzar sobre una Hoy viva. Con el Kotlin de la v424 marca ✗. Con el interruptor en `false` también pasa, para que apagar la emergencia no ponga el CI en rojo. Son 21 comprobaciones y 12 negativas.
-- **`compilar-local.py`:** (se completa abajo).
+- **`compilar-local.py` en verde** (5.3 min): los 60 pasos del CI, con todas las JUnit, el APK y su verificación de integridad. Además, `:app:compileDebugKotlin` compila con `REABRIR_AL_VOLVER` en `false`: el camino de la v424 sigue vivo debajo.
 - **Sin verificar (solo en el teléfono):** que el launcher de Angel entregue el ícono como intent (el reporte dice que sí), y cuánto tarda en reaparecer Hoy con 300+ clientes.
 
 ### Pruebas en el teléfono
