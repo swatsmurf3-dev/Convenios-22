@@ -66,6 +66,33 @@ object ArranqueNativo {
      */
     const val SIN_WEBVIEW = true
 
+    /**
+     * v425 · INTERRUPTOR DE EMERGENCIA DE «VOLVER SIN QUE SE CIERRE».
+     *
+     * EL FALLO (campo, v424): minimizar con Inicio y volver por el ícono
+     * cerraba la app, y cada apertura siguiente se volvía a cerrar sola
+     * hasta matarla desde Recientes.
+     *
+     * POR QUÉ: MainActivity es singleTask (plantilla de Capacitor; el
+     * workflow no lo cambia). Con la tarea viva, el ícono —o un aviso, o un
+     * enlace convau://— hace que Android cierre TODO lo que hay encima de
+     * MainActivity y le entregue onNewIntent. seguirMain la encontraba sola
+     * y con sesión, lo tomaba por «atrás desde Hoy» y hacía finish(). Y la
+     * MainActivity que nacía después en el mismo proceso heredaba
+     * dentro/hoyAbierta de la anterior: se cerraba a los 350 ms, en plena
+     * intro.
+     *
+     * true  = MainActivity al frente por un intent → se vuelve a abrir Hoy
+     *         (esperando, si hace falta, el onDestroy de la Hoy que Android
+     *         está cerrando); cada MainActivity nueva arranca con ese estado
+     *         en cero; cerrar sesión olvida el Hoy del gestor anterior.
+     * false = exactamente la v424.
+     */
+    const val REABRIR_AL_VOLVER = true
+
+    /** v425: cuánto se espera a que Hoy vuelva antes de decir en pantalla qué falta. */
+    private const val TOPE_VOLVER_MS = 3000L
+
     private const val PREFS = "convau_arranque"
     private const val K_ULTIMO_SIN_JS = "ultimoSinJs"
     private const val K_RESPALDO_INSTALACION = "respaldoInstalacion"
@@ -81,6 +108,19 @@ object ArranqueNativo {
     @Volatile private var hoyAbierta = 0
     @Volatile private var ultimaAperturaMs = 0L
     @Volatile private var esperas = 0
+
+    /** v425: llegó un onNewIntent a MainActivity y su onResume todavía no lo lee. */
+    @Volatile private var llegoIntent = false
+    /**
+     * v425: MainActivity volvió al frente por un intent y Hoy tiene que
+     * volver. Lo suelta SOLO una HoySheet que se reanuda (Hoy a la vista,
+     * la abra quien la abra), cerrar sesión o una MainActivity nueva.
+     */
+    @Volatile private var reabrirPendiente = false
+    /** v425: número de la vuelta, para que un tope viejo no hable por una nueva. */
+    @Volatile private var vueltas = 0
+    /** v425: la MainActivity reanudada ahora mismo; null en cuanto se pausa. */
+    @Volatile private var refMainAlFrente: java.lang.ref.WeakReference<Activity>? = null
 
     /** true = el WebView no cargó la app en este arranque. */
     fun sinJs(): Boolean = activo
@@ -128,6 +168,7 @@ object ArranqueNativo {
      */
     fun alCrearMain(act: Activity) {
         mainNacio = true
+        if (REABRIR_AL_VOLVER) reiniciarParaMainNueva()
         try {
             val ctx = act.applicationContext
             PrefsNativas.iniciar(ctx)
@@ -182,6 +223,31 @@ object ArranqueNativo {
             // al respaldo por el crash — pero aquí no hubo crash: se anota.
             Traza.anota("arranque.alCrearMain", err)
         }
+    }
+
+    /**
+     * v425: esta MainActivity arranca intro → sesión → Hoy desde cero, así
+     * que el estado de una MainActivity anterior del MISMO proceso (salir
+     * con «atrás», un atajo del ícono que limpia la tarea, Recientes sobre
+     * la tarea vacía) no vale. Descarta también la marca del onNewIntent
+     * que BridgeActivity.load() dispara con getIntent() dentro de
+     * super.onCreate: no es una vuelta, es el arranque.
+     * No toca lo que los plugins llenaron en ese mismo super.onCreate
+     * (sesion, abrirNuevoCliente) ni los registros del proceso
+     * (siguiendoMain, mainNacio, la Traza).
+     */
+    private fun reiniciarParaMainNueva() {
+        if (dentro || hoyAbierta > 0 || reabrirPendiente) {
+            Traza.anota("arranque.mainNueva",
+                "MainActivity nueva en el mismo proceso: dentro=$dentro hoyAbierta=$hoyAbierta reabrir=$reabrirPendiente → en cero")
+        }
+        dentro = false
+        hoyAbierta = 0
+        ultimaAperturaMs = 0L
+        llegoIntent = false
+        reabrirPendiente = false
+        atajoPendiente = null
+        vueltas++
     }
 
     /** Hay gestor activo y FirebaseAuth nativo no tiene su sesión. */
@@ -337,11 +403,26 @@ object ArranqueNativo {
         return if (v in listOf("hoy", "nuevo", "clientes", "dashboard")) v else null
     }
 
-    /** La app ya estaba abierta y llegó un atajo (ShellPlugin.handleOnNewIntent). */
+    /**
+     * Llegó un intent a MainActivity (ShellPlugin.handleOnNewIntent): el
+     * ícono, un aviso o un enlace convau:// con la app viva. Ojo:
+     * BridgeActivity.load() también lo llama con getIntent() dentro de
+     * super.onCreate, ANTES de alCrearMain (que borra esa marca). Los
+     * atajos del ícono no llegan por aquí: Android los lanza con
+     * CLEAR_TASK y crean otra MainActivity (alCrearMain lee su intent).
+     *
+     * v425: con el singleTask de la plantilla, un intent real ya hizo que
+     * Android cerrara todo lo que había encima de MainActivity. Se marca;
+     * su onResume —que siempre viene después— vuelve a abrir Hoy en vez de
+     * cerrar la app. El atajo espera a que Hoy esté abierta (abrirHoy lo
+     * aplica 600 ms después), como en un arranque en frío: aplicarlo ya
+     * caería sobre una pantalla que Android está cerrando.
+     */
     fun alNuevoIntent(intent: Intent?) {
+        if (REABRIR_AL_VOLVER) llegoIntent = true
         if (!activo) return
         val atajo = atajoDe(intent) ?: return
-        if (!dentro || hoyAbierta == 0) {
+        if (REABRIR_AL_VOLVER || !dentro || hoyAbierta == 0) {
             atajoPendiente = atajo
             return
         }
@@ -370,6 +451,14 @@ object ArranqueNativo {
     fun fueraDeSesion() {
         dentro = false
         fase = "sesión"
+        if (REABRIR_AL_VOLVER) {
+            // v425: el Hoy que se abrió era de la sesión anterior. Sin esto,
+            // mientras dice «Cargando tu cartera…» del que entra, volver
+            // (aun por Recientes) veía hoyAbierta>0 y cerraba la app.
+            hoyAbierta = 0
+            ultimaAperturaMs = 0L
+            reabrirPendiente = false
+        }
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -383,16 +472,48 @@ object ArranqueNativo {
      * quedar al frente con sesión y sin ninguna pantalla nuestra encima,
      * es que el gestor salió de Hoy con «atrás»: la app se cierra, como
      * cualquier app al salir de su primera pantalla.
+     *
+     * v425: SALVO que haya llegado un intent antes de ese onResume (ícono,
+     * aviso, convau://): con el singleTask de MainActivity, Android cerró
+     * lo de encima y la secuencia se ve idéntica a «atrás». Ahí se vuelve
+     * a abrir Hoy (volverAHoy) y nunca se cierra la app.
      */
     private fun seguirMain(app: Application) {
         if (siguiendoMain) return
         siguiendoMain = true
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityResumed(a: Activity) {
-                if (!activo || !dentro || !ShellPlugin.esElContenedorDelWebView(a)) return
+                // v425: Hoy a la vista, la haya abierto quien la haya abierto:
+                // ya no falta. Una Hoy que Android está cerrando nunca se reanuda.
+                if (REABRIR_AL_VOLVER && reabrirPendiente && a is HoySheet) {
+                    reabrirPendiente = false
+                    Traza.anota("arranque.volver", "Hoy otra vez al frente")
+                }
+                if (!ShellPlugin.esElContenedorDelWebView(a)) return
+                // v425: la marca del onNewIntent se lee y se borra AQUÍ, antes
+                // de cualquier salida. Si se quedara puesta, el siguiente
+                // «atrás desde Hoy» reabriría Hoy en vez de salir.
+                val porIntent = llegoIntent
+                llegoIntent = false
+                if (REABRIR_AL_VOLVER) refMainAlFrente = java.lang.ref.WeakReference(a)
+                if (!activo || !dentro) return
+                if (REABRIR_AL_VOLVER) {
+                    if (porIntent && hoyAbierta > 0 && !reabrirPendiente) {
+                        reabrirPendiente = true
+                        val n = ++vueltas
+                        Traza.anota("arranque.volver", "MainActivity al frente por un intent (ícono, aviso o convau://): Android cerró lo de encima; se vuelve a Hoy, no se cierra la app")
+                        Handler(Looper.getMainLooper()).postDelayed({ topeVuelta(n) }, TOPE_VOLVER_MS)
+                    }
+                    if (reabrirPendiente) {
+                        Handler(Looper.getMainLooper()).post { volverAHoy("MainActivity al frente", true) }
+                        return
+                    }
+                }
                 Handler(Looper.getMainLooper()).postDelayed({
                     try {
                         if (!activo || !dentro || a.isFinishing || a.isDestroyed) return@postDelayed
+                        // v425: en estos 350 ms quedó pendiente volver a Hoy: no fue «atrás».
+                        if (REABRIR_AL_VOLVER && reabrirPendiente) return@postDelayed
                         // Solo después de haber entrado a Hoy, y no en el hueco
                         // en que Hoy todavía está naciendo encima.
                         if (hoyAbierta == 0) return@postDelayed
@@ -407,11 +528,105 @@ object ArranqueNativo {
             }
             override fun onActivityCreated(a: Activity, b: Bundle?) {}
             override fun onActivityStarted(a: Activity) {}
-            override fun onActivityPaused(a: Activity) {}
+            override fun onActivityPaused(a: Activity) {
+                if (refMainAlFrente?.get() === a) refMainAlFrente = null
+            }
             override fun onActivityStopped(a: Activity) {}
             override fun onActivitySaveInstanceState(a: Activity, o: Bundle) {}
-            override fun onActivityDestroyed(a: Activity) {}
+            override fun onActivityDestroyed(a: Activity) {
+                if (refMainAlFrente?.get() === a) refMainAlFrente = null
+                // v425: se fue una pantalla, quizá la Hoy que Android cerró
+                // por el intent (su onDestroy ya soltó instanciaAbierta). Si
+                // se esperaba a eso para volver a Hoy, es ahora. Con post:
+                // cuando corre, ShellNav ya la sacó de pantallasVivas.
+                if (!REABRIR_AL_VOLVER || !reabrirPendiente || ShellPlugin.esElContenedorDelWebView(a)) return
+                val cual = a.javaClass.simpleName
+                Handler(Looper.getMainLooper()).post { volverAHoy("se cerró $cual", true) }
+            }
         })
+    }
+
+    /**
+     * v425: vuelve a abrir Hoy sobre MainActivity, que llegó al frente por
+     * un intent. Nunca cierra la app. Lo llaman el onResume de MainActivity
+     * y el onDestroy de cualquier pantalla mientras reabrirPendiente.
+     *
+     * Lanza SIEMPRE desde MainActivity al frente, nunca desde
+     * activityVisible(): mientras la pantalla que Android está cerrando no
+     * recibe su onDestroy, esa la devuelve a ella. Y no lanza mientras
+     * HoySheet.yaEstaAbierta(): HoyDirecto.intentar solo repintaría en
+     * sitio esa Hoy moribunda y no abriría nada.
+     * `reintentar`: un solo intento más a los 900 ms (el candado de 800 ms
+     * de ShellNav.puedeLanzar), nunca un bucle.
+     */
+    private fun volverAHoy(origen: String, reintentar: Boolean) {
+        try {
+            if (!reabrirPendiente) return
+            if (!activo || !dentro) {
+                reabrirPendiente = false
+                Traza.anota("arranque.volver", "se suelta: ya no hay sesión · $origen")
+                return
+            }
+            val main = refMainAlFrente?.get()
+            if (main == null || main.isFinishing || main.isDestroyed) {
+                // Otra pantalla encima (el panel de un aviso) o Inicio: el
+                // siguiente onResume de MainActivity vuelve a llamar aquí.
+                Traza.anota("arranque.volver", "espera a que MainActivity vuelva al frente · $origen")
+                return
+            }
+            if (HoySheet.yaEstaAbierta()) {
+                // La que Android está cerrando (su onDestroy volverá a llamar
+                // aquí) o la que se acaba de lanzar (su onResume suelta esto).
+                Traza.anota("arranque.volver", "hay una HoySheet viva todavía: se espera su onDestroy o su onResume · $origen")
+                return
+            }
+            if (abrirHoy(main)) {
+                Traza.anota("arranque.volver", "Hoy lanzada otra vez · $origen")
+                return
+            }
+            if (FirebaseNativeBridge.clientesParaEspejo() == null) {
+                // Lo mismo que al entrar: «Cargando tu cartera…» y Hoy en
+                // cuanto llegue (el oyente de clientes de entrar()).
+                Traza.anota("arranque.volver", "sin cartera en memoria: se espera como al entrar · $origen")
+                entrar(main)
+                return
+            }
+            val motivo = try {
+                HoyDirecto.resumen().optString("ultimoMotivo", "")
+            } catch (e: Throwable) {
+                ""
+            }.ifBlank { "sin motivo anotado" }
+            if (reintentar) {
+                Traza.anota("arranque.volver", "Hoy no abrió ($motivo) · $origen · otro intento en 900 ms")
+                Handler(Looper.getMainLooper()).postDelayed({ volverAHoy("reintento", false) }, 900L)
+                return
+            }
+            Traza.anota("arranque.volver", "Hoy no abrió en el reintento: $motivo · $origen")
+            ponerEspera(main, "No se pudo volver a abrir Hoy ($motivo). Se intenta otra vez cada vez que vuelves a la app.")
+        } catch (err: Throwable) {
+            Traza.anota("arranque.volver", err)
+        }
+    }
+
+    /**
+     * v425: el tope de una vuelta. No cierra ni reintenta: deja el dato en
+     * la traza y, si lo que falta es que Android cierre la Hoy vieja, lo
+     * dice en pantalla. La espera sigue (el onDestroy vuelve a llamar a
+     * volverAHoy).
+     */
+    private fun topeVuelta(n: Int) {
+        try {
+            if (!reabrirPendiente || n != vueltas) return
+            val main = refMainAlFrente?.get()
+            val hoyViva = HoySheet.yaEstaAbierta()
+            Traza.anota("arranque.volver", "tope de " + TOPE_VOLVER_MS + " ms sin Hoy · hoyViva=" + hoyViva +
+                " · mainAlFrente=" + (main != null) + " · otraPantalla=" + (main != null && ShellNav.hayOtraPantallaViva(main)))
+            if (main != null && !main.isFinishing && !main.isDestroyed && hoyViva) {
+                ponerEspera(main, "Volviendo a Hoy… Android todavía no termina de cerrar la anterior. En cuanto la cierre, se abre.")
+            }
+        } catch (err: Throwable) {
+            Traza.anota("arranque.volver", err)
+        }
     }
 
     // ── El aviso de espera sobre el fondo ──────────────────────────

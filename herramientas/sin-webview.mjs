@@ -207,6 +207,19 @@ function comprobar(kt, www, yml) {
     /const val ACTIVO = true/.test(de('EscaneoAltaNativo.kt')) &&
     /if \(EscaneoAltaNativo\.ACTIVO\) \{[\s\S]{0,300}EscaneoAltaNativo\.leer\(/.test(de('NuevoClienteSheet.kt')));
 
+  // v425: «al minimizar y volver por el ícono se minimiza sola». MainActivity
+  // es singleTask: el ícono o un aviso cierran lo de encima y la dejan sola,
+  // igual que «atrás»; y el estado del object sobrevivía a la MainActivity.
+  ok('volver por el ícono o un aviso no cierra la app: la marca de onNewIntent se lee antes de cualquier salida, cada MainActivity empieza de cero, la vuelta la suelta solo una HoySheet al frente, no se lanza sobre una Hoy viva y cerrar sesión olvida el Hoy anterior',
+    /fun alCrearMain\(act: Activity\) \{\s*mainNacio = true\s*if \(REABRIR_AL_VOLVER\) reiniciarParaMainNueva\(\)/.test(arr) &&
+    /private fun reiniciarParaMainNueva\(\) \{[\s\S]{0,400}dentro = false\s*hoyAbierta = 0\s*ultimaAperturaMs = 0L\s*llegoIntent = false\s*reabrirPendiente = false/.test(arr) &&
+    /if \(REABRIR_AL_VOLVER\) llegoIntent = true\s*if \(!activo\) return/.test(arr) &&
+    /if \(!ShellPlugin\.esElContenedorDelWebView\(a\)\) return\s*(\/\/[^\n]*\s*)*val porIntent = llegoIntent\s*llegoIntent = false[\s\S]{0,200}if \(!activo \|\| !dentro\) return/.test(arr) &&
+    /if \(REABRIR_AL_VOLVER && reabrirPendiente && a is HoySheet\)/.test(arr) &&
+    /if \(REABRIR_AL_VOLVER && reabrirPendiente\) return@postDelayed/.test(arr) &&
+    /if \(HoySheet\.yaEstaAbierta\(\)\) \{[\s\S]{0,400}return\s*\}\s*if \(abrirHoy\(main\)\)/.test(arr) &&
+    /fun fueraDeSesion\(\) \{[\s\S]{0,400}hoyAbierta = 0/.test(arr));
+
   const pantallas = ['HoySheet.kt', 'CarteraSheet.kt', 'AjustesSheet.kt', 'AjustesPanelSheet.kt', 'MensajeSheet.kt', 'PanelPendientesSheet.kt', 'PendientesClienteSheet.kt'];
   const sinRelanzar = pantallas.filter(a => !/super\.onCreate\(savedInstanceState\)\n[^\n]*\n\s*if \(ArranqueNativo\.relanzarSiRestauradaSinApp\(this, savedInstanceState\)\) return/.test(de(a)));
   ok(`las ${pantallas.length} pantallas de nivel superior relanzan la app si Android las restaura sin MainActivity (sin plugins ni sesión)`,
@@ -268,6 +281,10 @@ const negativas = [
   ['el workflow sin el enganche de MainActivity', () => comprobar(KT, WWW, YML.replace(/ArranqueNativo\.INSTANCE\.alCrearMain\(this\)/, ''))],
   ['la barra avisando a JS sin WebView (v419)', () => comprobar(quitar(KT, 'ShellNav.kt', /if \(!sinJs\) ShellPlugin\.emitirNavegar/, 'ShellPlugin.emitirNavegar'), WWW, YML)],
   ['Traza.explicar sin su línea de sinJs', () => comprobar(quitar(KT, 'Traza.kt', /estado == SIN_OYENTE && ArranqueNativo\.sinJs\(\) -> SIN_WEBVIEW_TEXTO\n/), WWW, YML)],
+  ['una MainActivity nueva con el estado de la anterior (v425)', () => comprobar(quitar(KT, 'ArranqueNativo.kt', /if \(REABRIR_AL_VOLVER\) reiniciarParaMainNueva\(\)/), WWW, YML)],
+  ['la marca del intent sin leer antes de la salida temprana (v425)', () => comprobar(quitar(KT, 'ArranqueNativo.kt', /val porIntent = llegoIntent\s*llegoIntent = false/, 'val porIntent = false'), WWW, YML)],
+  ['la vuelta a Hoy que no se suelta cuando Hoy vuelve al frente (v425)', () => comprobar(quitar(KT, 'ArranqueNativo.kt', / && a is HoySheet\)/, ')'), WWW, YML)],
+  ['la vuelta lanzando sobre una Hoy que Android está cerrando (v425)', () => comprobar(quitar(KT, 'ArranqueNativo.kt', /if \(HoySheet\.yaEstaAbierta\(\)\) \{\s*\/\/ La que Android/, 'if (false) {\n                // La que Android'), WWW, YML)],
   ['el login sin llenar la sesión del arranque', () => comprobar(quitar(KT, 'LoginSheetPlugin.kt', /ArranqueNativo\.sesion = /, 'val x = '), WWW, YML)],
 ];
 const negOk = [], negMal = [];
