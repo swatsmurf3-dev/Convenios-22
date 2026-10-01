@@ -70,6 +70,35 @@ class CarteraSheet : AppCompatActivity() {
         const val EXTRA_MODO_INICIAL = "modoInicial"
 
         /**
+         * v428 · INTERRUPTOR DE EMERGENCIA DE «TODOS LOS CLIENTES · A–Z».
+         *
+         * Lo pidió Angel: ver a todos los clientes de todas las zonas en
+         * orden alfabético y buscarlos por nombre («pongo Eduardo y van
+         * apareciendo todos los Eduardo»). Hasta la v427 solo se llegaba a
+         * un cliente tocando su colonia en el mapa, y la búsqueda solo
+         * apagaba colonias.
+         *
+         * true  = el renglón «Todos los clientes · A–Z» encima del mapa y su
+         *         lista (orden y textos de CarteraTodos).
+         * false = la pantalla de la v427: el renglón y la lista se quedan
+         *         en gone y la colonia no gana ninguna rama.
+         */
+        private const val LISTA_TODOS = true
+
+        /**
+         * v428 · escribir en el buscador ESTANDO EN EL MAPA abre la lista A–Z
+         * ya filtrada. Va aparte porque es lo único que cambia una conducta
+         * que ya existía (antes solo encendía colonias). false = el renglón
+         * se queda, pero escribir en el mapa vuelve a solo encender colonias.
+         * Solo cuenta con LISTA_TODOS.
+         */
+        private const val ABRIR_LISTA_AL_ESCRIBIR = true
+
+        /** La «zona» de la lista A–Z en zonaActivaEnModoZona. No choca con
+         *  __sin_zona__ (CarteraContrato.SIN_ZONA) ni con __ruta__ de Hoy. */
+        private const val CLAVE_TODOS = "__todos__"
+
+        /**
          * BUZÓN DE DATOS — no van por putExtra a propósito.
          *
          * Con carteras grandes el Intent REVIENTA: el Binder tiene un
@@ -152,6 +181,21 @@ class CarteraSheet : AppCompatActivity() {
     private lateinit var listaZona: RecyclerView
     private lateinit var adaptadorZona: CarteraListaAdapter
 
+    /** v428 · la lista A–Z: su propio RecyclerView y su propio adaptador,
+     *  para no compartir con la colonia el renglón abierto ni la posición.
+     *  Null con LISTA_TODOS apagado (ni se crea). */
+    private var listaTodos: RecyclerView? = null
+    private var adaptadorTodos: CarteraListaAdapter? = null
+
+    /** v428 · kpis.total: toda la cartera, sin filtrar («N de 607»). */
+    private var totalCartera = 0
+
+    /** v428 · estado de presentación del buscador: el largo anterior (la
+     *  lista se abre al escribir, no al borrar) y la búsqueda con la que se
+     *  pintó la lista por última vez (si cambió, vuelve arriba). */
+    private var largoBusquedaPrevio = 0
+    private var busquedaPintadaTodos: String? = null
+
     /** Zonas colapsadas en el modo urgencia — mismo criterio que
      *  _zonaAccAbierta['dash'] en JS: Set en memoria, sin persistencia. */
     private val zonasAbiertas = mutableSetOf<String>()
@@ -233,6 +277,7 @@ class CarteraSheet : AppCompatActivity() {
         configurarListaUrgencia()
         configurarMosaicoZonas()
         configurarListaZona()
+        configurarListaTodos()
 
         val modoInicial = intent.getStringExtra(EXTRA_MODO_INICIAL)
         if (modoInicial == "zona") {
@@ -313,7 +358,17 @@ class CarteraSheet : AppCompatActivity() {
 
     private fun configurarBusqueda() {
         val campo = findViewById<TextInputEditText>(R.id.crBusqueda)
+        // restaurarFiltros ya puso el texto guardado: ese no «creció».
+        largoBusquedaPrevio = campo.text?.length ?: 0
         campo.addTextChangedListener(SimpleTextWatcher { texto ->
+            // v428: escribir (no borrar) en el mapa abre la lista A–Z. Solo
+            // si el campo tiene el foco: lo escribe el gestor, no un setText.
+            val crecio = texto.length > largoBusquedaPrevio
+            largoBusquedaPrevio = texto.length
+            if (LISTA_TODOS && ABRIR_LISTA_AL_ESCRIBIR && crecio && texto.isNotBlank() &&
+                zonaActivaEnModoZona == null && campo.hasFocus()) {
+                abrirTodos()
+            }
             val datos = JSObject()
             datos.put("busqueda", texto)
             // v418: Kotlin repinta con la búsqueda si su compuerta deja; el
@@ -597,6 +652,31 @@ class CarteraSheet : AppCompatActivity() {
         listaZona.adapter = adaptadorZona
     }
 
+    /** v428 · el renglón de entrada y la lista A–Z. Con LISTA_TODOS apagado
+     *  no se toca nada: las dos vistas se quedan en gone, como en el XML. */
+    private fun configurarListaTodos() {
+        if (!LISTA_TODOS) return
+        val fila = findViewById<View>(R.id.crTodosFila)
+        fila.visibility = View.VISIBLE
+        fila.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            abrirTodos()
+        }
+        val lista = findViewById<RecyclerView>(R.id.crListaTodos)
+        lista.layoutManager = LinearLayoutManager(this)
+        val adaptador = CarteraListaAdapter(
+            onVerFicha = { notificarVerFicha(it) },
+            onLlamar = { notificarLlamar(it) },
+            onWhatsapp = { notificarWhatsapp(it) },
+            onMenu = { notificarMenu(it) },
+            onToggleZona = null,
+            alTocarFila = { ocultarTeclado() }
+        )
+        lista.adapter = adaptador
+        listaTodos = lista
+        adaptadorTodos = adaptador
+    }
+
     // ═══ PUNTO ÚNICO DE ENTRADA — al abrir y en cada actualización ═══
 
     private fun aplicarActualizacion(
@@ -617,10 +697,16 @@ class CarteraSheet : AppCompatActivity() {
         adaptadorMosaico.actualizar(gruposZonaActuales.filter { it.clientes.isNotEmpty() })
         pintarMapaZonas()
 
+        // v428: el renglón «Todos los clientes · A–Z» dice cuántos hay.
+        if (LISTA_TODOS) pintarFilaTodos()
+
         // Si el gestor estaba dentro de una zona, se refresca esa misma
         // zona con los datos nuevos (por ejemplo, tras registrar un
         // cobro) — sin regresarlo al mapa sin necesidad.
-        zonaActivaEnModoZona?.let { zonaKey ->
+        // v428: la lista A–Z se repinta en su sitio (no está en gruposZona).
+        val activa = zonaActivaEnModoZona
+        if (LISTA_TODOS && activa == CLAVE_TODOS) pintarTodos(animar = false)
+        else activa?.let { zonaKey ->
             val grupo = gruposZonaActuales.firstOrNull { it.zonaKey == zonaKey }
             if (grupo != null) {
                 adaptadorZona.actualizar(listOf(grupo), emptySet())
@@ -659,6 +745,7 @@ class CarteraSheet : AppCompatActivity() {
      */
     private fun aplicarKpis(kpisJson: String) {
         val o = try { JSONObject(kpisJson) } catch (_: Exception) { JSONObject() }
+        totalCartera = o.optInt("total", 0)
         animarCifra(R.id.crKpiVencidos, o.optInt("vencidos", 0).toDouble()) {
             it.toInt().toString()
         }
@@ -779,6 +866,13 @@ class CarteraSheet : AppCompatActivity() {
             gruposZonaActuales.any { it.clientes.isNotEmpty() }
         }
         vacio.visibility = if (hayContenido) View.GONE else View.VISIBLE
+        // v428: la lupa del mapa quedaba muda (crVacioTexto nunca se
+        // escribía). Ahora dice por qué no hay nada (§8). Va fuera de
+        // LISTA_TODOS: es un silencio de antes, no parte de la lista.
+        if (!hayContenido) {
+            findViewById<android.widget.TextView>(R.id.crVacioTexto).text =
+                CarteraTodos.textoVacio(busquedaActual(), etiquetaEstado(), etiquetaTipo(), totalCartera)
+        }
     }
 
     /**
@@ -963,9 +1057,121 @@ class CarteraSheet : AppCompatActivity() {
         findViewById<android.widget.TextView>(R.id.crZonaNombre).text = grupo.zonaTitulo
         findViewById<android.widget.TextView>(R.id.crZonaConteo).text =
             "${grupo.clientes.size} de ${grupo.total}"
+        // v428: «Todos» oculta el punto (no dice nada de toda la cartera).
+        findViewById<View>(R.id.crZonaDot).visibility = View.VISIBLE
         pintarPuntoZona(grupo)
         adaptadorZona.actualizar(listOf(grupo), emptySet())
         listaZona.scrollToPosition(0)
+    }
+
+    // ═══ v428 · TODOS LOS CLIENTES · A–Z ═══
+    // El orden, los textos y el vacío los resuelve CarteraTodos (contrato
+    // puro con espejo y JUnit); aquí solo se pinta. La entrada es
+    // gruposUrgencia, que ya llega filtrado por la búsqueda y los filtros
+    // (CarteraContrato.armar): la lista no filtra por su cuenta, así que el
+    // mapa encendido, la colonia y la lista obedecen a la misma regla.
+
+    /** Lo que se pasa a CarteraTodos y, en el mismo índice, su cliente. */
+    private fun entradasDeTodos(): Pair<List<CarteraTodos.Entrada>, List<ClienteCartera>> {
+        val entradas = ArrayList<CarteraTodos.Entrada>()
+        val clientes = ArrayList<ClienteCartera>()
+        for (g in gruposUrgenciaActuales) {
+            for (c in g.clientes) {
+                entradas.add(CarteraTodos.Entrada(c.clienteId, c.nombre, c.numCliente, g.zonaKey, g.zonaTitulo))
+                clientes.add(c)
+            }
+        }
+        return entradas to clientes
+    }
+
+    /** Las etiquetas de los botones de filtro; "" = sin filtro. */
+    private fun etiquetaEstado(): String =
+        if (filtroEstado == null) "" else opcionesEstado.firstOrNull { it.first == filtroEstado }?.second ?: ""
+
+    private fun etiquetaTipo(): String =
+        if (filtroTipo == null) "" else opcionesTipo.firstOrNull { it.first == filtroTipo }?.second ?: ""
+
+    private fun busquedaActual(): String =
+        findViewById<TextInputEditText>(R.id.crBusqueda).text?.toString() ?: ""
+
+    /** El renglón de entrada: «Todos los clientes · A–Z» y la cifra. */
+    private fun pintarFilaTodos() {
+        val (entradas, _) = entradasDeTodos()
+        val et = etiquetaEstado()
+        val tt = etiquetaTipo()
+        val n = CarteraTodos.cuantos(entradas)
+        findViewById<android.widget.TextView>(R.id.crTodosFilaTitulo).text = CarteraTodos.entrada(et, tt)
+        findViewById<android.widget.TextView>(R.id.crTodosFilaConteo).text = CarteraTodos.conteo(n, totalCartera)
+        findViewById<View>(R.id.crTodosFila).contentDescription =
+            "Todos los clientes de la A a la Z, " + CarteraTodos.conteo(n, totalCartera)
+    }
+
+    private fun abrirTodos() {
+        if (!LISTA_TODOS) return
+        zonaActivaEnModoZona = CLAVE_TODOS
+        findViewById<View>(R.id.crNivelZonas).visibility = View.GONE
+        findViewById<View>(R.id.crZonaDetalle).visibility = View.GONE
+
+        // Igual que una colonia: la cabecera se despliega (buscador a la
+        // vista) y el encabezado pegado dice dónde estás.
+        appBar.setExpanded(true, true)
+        findViewById<View>(R.id.crZonaDetalleHead).visibility = View.VISIBLE
+        findViewById<View>(R.id.crZonaDot).visibility = View.GONE
+
+        val todos = findViewById<View>(R.id.crTodos)
+        todos.visibility = View.VISIBLE
+        todos.alpha = 0f
+        todos.translationY = 24f * resources.displayMetrics.density
+        todos.animate()
+            .alpha(1f).translationY(0f)
+            .setDuration(240)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
+
+        busquedaPintadaTodos = null
+        pintarTodos(animar = true)
+        listaTodos?.scrollToPosition(0)
+    }
+
+    /** Pinta la lista A–Z con lo último que llegó. `animar` solo al abrirla. */
+    private fun pintarTodos(animar: Boolean) {
+        val adaptador = adaptadorTodos ?: return
+        val (entradas, clientes) = entradasDeTodos()
+        val renglones = CarteraTodos.ordenar(entradas)
+        adaptador.actualizarTodos(renglones.map { clientes[it.indice] to it }, animar)
+
+        val et = etiquetaEstado()
+        val tt = etiquetaTipo()
+        val b = busquedaActual()
+        findViewById<android.widget.TextView>(R.id.crZonaNombre).text = CarteraTodos.titulo(et, tt)
+        findViewById<android.widget.TextView>(R.id.crZonaConteo).text =
+            CarteraTodos.conteo(renglones.size, totalCartera)
+
+        val vacio = findViewById<android.widget.TextView>(R.id.crTodosVacio)
+        if (renglones.isEmpty()) {
+            vacio.text = CarteraTodos.textoVacio(b, et, tt, totalCartera)
+            vacio.visibility = View.VISIBLE
+        } else {
+            vacio.visibility = View.GONE
+        }
+
+        // Cambió lo buscado: la lista vuelve arriba. Un repintado sin
+        // cambio de texto (un cobro) no la mueve.
+        if (busquedaPintadaTodos != null && busquedaPintadaTodos != b) listaTodos?.scrollToPosition(0)
+        busquedaPintadaTodos = b
+    }
+
+    /** Al tocar un renglón de la lista A–Z: el teclado abierto tapaba
+     *  Llamar y WhatsApp del panel. */
+    private fun ocultarTeclado() {
+        try {
+            val campo = findViewById<View>(R.id.crBusqueda)
+            (getSystemService(INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
+                ?.hideSoftInputFromWindow(campo.windowToken, 0)
+            campo.clearFocus()
+        } catch (err: Throwable) {
+            Traza.anota("CarteraSheet.ocultarTeclado", err)
+        }
     }
 
     private fun volverAMosaico() {
@@ -982,6 +1188,8 @@ class CarteraSheet : AppCompatActivity() {
         mapaZonas.reiniciarZoom()
         zonaActivaEnModoZona = null
         detalle.visibility = View.GONE
+        // v428: también se sale de «Todos los clientes · A–Z».
+        findViewById<View>(R.id.crTodos).apply { animate().cancel(); alpha = 1f; translationY = 0f; visibility = View.GONE }
         findViewById<View>(R.id.crZonaDetalleHead).visibility = View.GONE
         findViewById<View>(R.id.crNivelZonas).visibility = View.VISIBLE
         appBar.setExpanded(true, true)
