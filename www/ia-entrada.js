@@ -1288,6 +1288,12 @@ export function precondicionCrudoIA(validar) {
 //                   (pagosAGuardarIA), o null: el teléfono las escribe al
 //                   generar; con Kotlin, las escribe Kotlin con esto
 //   aviso           '' o por qué no se genera
+// Los mensajes del gestor seguidos sin respuesta de esa persona (v424).
+function _sinRespuestaLibre(leer, claveHist, reloj) {
+  if (!claveHist || claveHist === 'tel:') return 0;
+  return sinRespuestaDesdeIA(turnosVigentesIA(turnosDesdeIA(leer(claveMemoriaIA.historial(claveHist))), reloj.ahora));
+}
+
 export function desdeCrudoIA(crudo) {
   if (!crudo || typeof crudo !== 'object' || Array.isArray(crudo)) throw new Error('el crudo no es un objeto');
   if (crudo.v !== 1) throw new Error('versión de crudo desconocida (' + String(crudo.v) + ')');
@@ -1352,7 +1358,11 @@ export function desdeCrudoIA(crudo) {
           oferta: k._ofertaD, montoManual: k.montoManual, atraso: k.diasEfectivos, sinCuenta: !k._cuentaD,
         },
         memoria: { noRepetir: k.bloqueNoRepetirDir, variedad: k.bloqueVariedadD,
-                   misMensajes: k.bloqueMisMensajesDir, palancasGastadas: k._palancasGastadasDir },
+                   misMensajes: k.bloqueMisMensajesDir, palancasGastadas: k._palancasGastadasDir,
+                   // v424: el prompt del gestor también escribe el número libre y
+                   // necesita saber si esa persona no contesta (como la ficha).
+                   // Solo viaja si hay mensajes sin respuesta.
+                   ...(_sinRespuestaLibre(leer, k._claveHistDir, reloj) ? { sinRespuesta: _sinRespuestaLibre(leer, k._claveHistDir, reloj) } : {}) },
       },
       // `contents` con role:'user', como el respaldo del teléfono.
       prompts: { systemPrompt: l.systemPrompt, userPrompt: l.userPrompt, contents: l.turnosFewShot, palancas: l.palancas },

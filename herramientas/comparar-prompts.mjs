@@ -17,7 +17,8 @@
 //      node herramientas/comparar-prompts.mjs <salida.json> --libre --r10 (ronda 10: detallado · ejemplos · ejemplos2)
 //      node herramientas/comparar-prompts.mjs <salida.json> --orden     (ronda 11: control · tratoPrimero · sinMonto, 4 casos, modelo de hoy)
 //      node herramientas/comparar-prompts.mjs <salida.json> --suyo      (ronda 12: su mensaje y dos variantes, 8 casos, modelo de hoy)
-//      node herramientas/comparar-prompts.mjs <salida.json> --gestor    (ronda 13: prompt-gestor.mjs, el mismo cliente tres días seguidos)
+//      node herramientas/comparar-prompts.mjs <salida.json> --gestor    (ronda 13: prompt-gestor.mjs, el mismo cliente tres días seguidos;
+//                                                                        desde la v424, de punta a punta y en todos los chips: gestor-real.mjs)
 //      con --modelo gemini-3.8-flash --pensar LOW desde la ronda 8
 // ─────────────────────────────────────────────────────────────────────
 import { writeFileSync } from 'node:fs';
@@ -157,7 +158,8 @@ const res = await enLotes(trabajos, 4, async ({ c, v }) => {
       if (GESTOR_P) {
         const libre = base.reduce((t, b) => t.replace(b, ''), texto);
         if (/[¿?]/.test(libre)) val.criticos.push({ detalle: 'Pregunta para cobrar: ofreces, no preguntas' });
-        if (pr.cierre && !texto.includes(pr.cierre)) val.criticos.push({ detalle: 'El cierre no salió tal cual: «' + pr.cierre + '»' });
+        // v424: el cierre puede ir pegado o aparte, con mayúscula (como vGestor).
+        if (pr.cierre && !texto.toLowerCase().includes(pr.cierre.toLowerCase())) val.criticos.push({ detalle: 'El cierre no salió tal cual: «' + pr.cierre + '»' });
         if (pr.clave && !pr.clave.test(libre)) val.criticos.push({ detalle: 'Falta lo del ángulo: ' + pr.claveTxt });
       }
     }
