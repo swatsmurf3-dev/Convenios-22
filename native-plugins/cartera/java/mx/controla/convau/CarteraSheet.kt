@@ -190,10 +190,8 @@ class CarteraSheet : AppCompatActivity() {
     /** v428 · kpis.total: toda la cartera, sin filtrar («N de 607»). */
     private var totalCartera = 0
 
-    /** v428 · estado de presentación del buscador: el largo anterior (la
-     *  lista se abre al escribir, no al borrar) y la búsqueda con la que se
-     *  pintó la lista por última vez (si cambió, vuelve arriba). */
-    private var largoBusquedaPrevio = 0
+    /** v428 · estado de presentación: la búsqueda con la que se pintó la
+     *  lista A–Z por última vez (si cambió, vuelve arriba). */
     private var busquedaPintadaTodos: String? = null
 
     /** Zonas colapsadas en el modo urgencia — mismo criterio que
@@ -358,14 +356,13 @@ class CarteraSheet : AppCompatActivity() {
 
     private fun configurarBusqueda() {
         val campo = findViewById<TextInputEditText>(R.id.crBusqueda)
-        // restaurarFiltros ya puso el texto guardado: ese no «creció».
-        largoBusquedaPrevio = campo.text?.length ?: 0
-        campo.addTextChangedListener(SimpleTextWatcher { texto ->
-            // v428: escribir (no borrar) en el mapa abre la lista A–Z. Solo
-            // si el campo tiene el foco: lo escribe el gestor, no un setText.
-            val crecio = texto.length > largoBusquedaPrevio
-            largoBusquedaPrevio = texto.length
-            if (LISTA_TODOS && ABRIR_LISTA_AL_ESCRIBIR && crecio && texto.isNotBlank() &&
+        campo.addTextChangedListener(SimpleTextWatcher { texto, insertados ->
+            // v428: escribir o pegar (no borrar) en el mapa abre la lista
+            // A–Z. Cuenta lo que ENTRÓ, no el largo: pegar «1600611» sobre
+            // «rodriguez» deja el texto más corto y también es escribir.
+            // Solo con el foco en el campo: lo escribe el gestor, no un
+            // setText (restaurarFiltros pone el suyo antes de este oyente).
+            if (LISTA_TODOS && ABRIR_LISTA_AL_ESCRIBIR && insertados > 0 && texto.isNotBlank() &&
                 zonaActivaEnModoZona == null && campo.hasFocus()) {
                 abrirTodos()
             }
@@ -600,7 +597,12 @@ class CarteraSheet : AppCompatActivity() {
         mapaMarco = findViewById(R.id.crMapaMarco)
         mapaZonas = findViewById(R.id.crMapaZonas)
         mapaZonas.onZonaTocada = { clave ->
-            gruposZonaActuales.firstOrNull { it.zonaKey == clave }?.let { abrirZona(it) }
+            // v428: el vuelo dura 200 ms y el renglón A–Z está justo encima
+            // del mapa. Si en ese lapso se abrió la lista, la colonia ya no
+            // se abre (quedaba debajo, con la lista encima congelada).
+            if (zonaActivaEnModoZona != CLAVE_TODOS) {
+                gruposZonaActuales.firstOrNull { it.zonaKey == clave }?.let { abrirZona(it) }
+            }
         }
 
         // ═══ SI EL MOTOR 3D NO ARRANCÓ ═══
@@ -1102,8 +1104,9 @@ class CarteraSheet : AppCompatActivity() {
         val n = CarteraTodos.cuantos(entradas)
         findViewById<android.widget.TextView>(R.id.crTodosFilaTitulo).text = CarteraTodos.entrada(et, tt)
         findViewById<android.widget.TextView>(R.id.crTodosFilaConteo).text = CarteraTodos.conteo(n, totalCartera)
+        // Lo mismo que se ve, con el filtro: «Todos · Vencidos de la A a la Z, 12 de 607».
         findViewById<View>(R.id.crTodosFila).contentDescription =
-            "Todos los clientes de la A a la Z, " + CarteraTodos.conteo(n, totalCartera)
+            CarteraTodos.titulo(et, tt) + " de la A a la Z, " + CarteraTodos.conteo(n, totalCartera)
     }
 
     private fun abrirTodos() {
@@ -1131,6 +1134,8 @@ class CarteraSheet : AppCompatActivity() {
         busquedaPintadaTodos = null
         pintarTodos(animar = true)
         listaTodos?.scrollToPosition(0)
+        // La lupa del mapa (crVacio) se apaga: dentro de la lista habla crTodosVacio.
+        actualizarVisibilidadPorModo()
     }
 
     /** Pinta la lista A–Z con lo último que llegó. `animar` solo al abrirla. */
@@ -1193,6 +1198,10 @@ class CarteraSheet : AppCompatActivity() {
         findViewById<View>(R.id.crZonaDetalleHead).visibility = View.GONE
         findViewById<View>(R.id.crNivelZonas).visibility = View.VISIBLE
         appBar.setExpanded(true, true)
+        // v428: dentro de la lista la lupa del mapa no se recalcula; al
+        // volver de una búsqueda sin resultados el mapa quedaba en blanco,
+        // sin el «Nadie coincide…». Con LISTA_TODOS apagado, como la v427.
+        if (LISTA_TODOS) actualizarVisibilidadPorModo()
     }
 
     // ═══ ACCIONES — Kotlin resuelve llamar/WhatsApp directo (sistema
@@ -1324,11 +1333,12 @@ data class ClienteCartera(
  * interfaz aunque solo se use uno; esta clase evita repetir los 2
  * vacíos cada vez que se necesita un solo callback de texto.
  */
-class SimpleTextWatcher(private val onChanged: (String) -> Unit) : android.text.TextWatcher {
+/** `insertados` (v428): cuántos caracteres entraron en este cambio; 0 al borrar. */
+class SimpleTextWatcher(private val onChanged: (String, Int) -> Unit) : android.text.TextWatcher {
     override fun afterTextChanged(s: android.text.Editable?) {}
     override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
     override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-        onChanged(s?.toString() ?: "")
+        onChanged(s?.toString() ?: "", count)
     }
 
 

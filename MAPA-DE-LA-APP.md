@@ -276,7 +276,7 @@ Enganches entre piezas (se llenan al cargar cada plugin): `ArranqueNativo.sesion
 | Pendientes y campana | `compromisos.js` (`_itemPanel`, `_datosFicha`, avisos) · `PendientesContrato.kt`, `AvisosCompromisos.kt` · `SITIO_FUNCIONES` en `PendientesDirectos.kt` | `espejo-pendientes.mjs`, `PendientesContratoTest.kt` |
 | Ficha: fotos, pendientes, botones y menú | `_fichaPendientes`, `_fotoFicha`, `accionCliente`, `_abrirMenuCliente` · `FichaCompleta.kt`, `AccionesFicha.kt` | `espejo-ficha-acciones.mjs`, `FichaAccionesTest.kt` |
 | Navegación de Hoy y filtros de Cartera | `_hoyContratoNativo` con día/búsqueda · `_listaFiltradaCartera` · `HoyContrato.armarEn`, `CarteraContrato` | `espejo-hoy.mjs`, `espejo-cartera-contrato.mjs` |
-| Búsqueda de Cartera (v428: por palabras, sin acentos y por teléfono) | `_BUSQUEDA_POR_PALABRAS`, `_normalBusquedaCartera`, `_coincideBusquedaCartera` (index.html) · `CarteraContrato.BUSQUEDA_POR_PALABRAS`, `normalBusqueda`, `coincideBusqueda`. **Los dos interruptores valen igual** | `espejo-cartera-contrato.mjs` (lo exige), `CarteraContratoTest.kt` |
+| Búsqueda de Cartera (v428: por palabras, sin acentos y por teléfono) | `_BUSQUEDA_POR_PALABRAS`, `_normalBusquedaCartera`, `_telefonoDeBusquedaCartera`, `_coincideBusquedaCartera` (index.html) · `CarteraContrato.BUSQUEDA_POR_PALABRAS`, `normalBusqueda`, `telefonoDeBusqueda`, `coincideBusqueda`. **Los dos interruptores valen igual** | `sin-webview.mjs` (CI: los dos interruptores), `espejo-cartera-contrato.mjs`, `CarteraContratoTest.kt` |
 | «Todos los clientes · A–Z» (orden, renglón, título, conteo, lista vacía) | `CarteraTodos.kt` · su transcripción en `espejo-cartera-todos.mjs` (no tiene gemelo en index.html: sin WebView solo lo pinta Kotlin) | `espejo-cartera-todos.mjs`, `CarteraTodosTest.kt` |
 | Cobro rápido | `cobroRapido` · `CobroRapido.kt` | `espejo-cobro-rapido.mjs`, `CobroRapidoTest.kt` |
 | Ruta del banco | `_rutaListaAJson` · `RutaBanco.kt` | `espejo-ruta-banco.mjs` (CI), `RutaBancoTest.kt` |
@@ -380,11 +380,12 @@ conocidos. `matriz-prompts` (50–61 según el sorteo, siempre en negociación) 
 `variedad-real` (3) siguen como en la v406; `frases-dictadas` da **9** (en
 la v406 eran 5).
 
-**Desde la v428** `espejo-cartera-contrato` da **12 fallos conocidos**: tres
-diferencias entre Kotlin y JS que ya estaban en la v427 (`fechaJs("0007-13-01")`,
-el total de una zona con ecos y el orden de zonas «0»/«10»), en las 4 zonas
-horarias. Las escondía el azar de ciclo corto que la v428 arregló en los dos
-espejos de Cartera; los otros 9 espejos siguen con ese azar (ver
+**Desde la v428** `espejo-cartera-contrato` da **4 fallos conocidos**:
+`fechaJs("0007-13-01")` en las 4 zonas horarias. Y cuenta aparte, en verde,
+otra diferencia de antes (`k_conocidaV427`): el total o el orden de zonas
+(«0»/«10») con ecos de No contactables, en ~1 de 1,500 carteras. Las dos ya
+estaban en la v427; las escondía el azar de ciclo corto que la v428 arregló en
+los dos espejos de Cartera. Los otros 9 espejos siguen con ese azar (ver
 `CAMBIOS-v428.md`, Pendiente). No confundirlos con regresiones.
 
 ---

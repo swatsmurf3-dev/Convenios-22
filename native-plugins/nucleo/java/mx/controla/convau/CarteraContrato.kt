@@ -922,10 +922,12 @@ object CarteraContrato {
     private fun filtrar(lista: List<Cli>, f: Filtros, estado: (Cli) -> String, porPalabras: Boolean): List<Cli> {
         val q = HoyContrato.minusculasJs(f.busqueda)
         // v428: sin palabras (vacía o solo espacios) no se filtra por búsqueda.
-        val palabras = if (porPalabras) HoyContrato.palabras(normalBusqueda(f.busqueda)) else emptyList()
+        val normal = if (porPalabras) normalBusqueda(f.busqueda) else ""
+        val palabras = if (porPalabras) HoyContrato.palabras(normal) else emptyList()
+        val tel10 = if (porPalabras) telefonoDeBusqueda(normal) else null
         return lista.filter { c ->
             val encontrado = if (porPalabras) {
-                palabras.isEmpty() || coincideBusqueda(c.v, palabras)
+                palabras.isEmpty() || coincideBusqueda(c.v, palabras, tel10)
             } else {
                 q.isEmpty() || minusculasDe(c.v["nombre"]).contains(q) ||
                     minusculasDe(c.v["numCliente"]).contains(q)
@@ -959,13 +961,18 @@ object CarteraContrato {
      */
     const val BUSQUEDA_POR_PALABRAS = true
 
-    /** Las marcas que deja NFD: acentos, la tilde de la ñ, la diéresis. */
-    private val MARCAS = Regex("""[\u0300-\u036f]""")
+    /**
+     * Las marcas que deja NFD: acentos, la tilde de la ñ, la diéresis. Y
+     * las de dirección (U+200E, U+200F, U+202A–U+202E, U+2066–U+2069) que
+     * WhatsApp pega alrededor de un número al copiarlo: con ellas pegadas,
+     * «+52» y «0611» ya no serían palabras de solo dígitos.
+     */
+    private val MARCAS = Regex("""[\u0300-\u036f\u200e\u200f\u202a-\u202e\u2066-\u2069]""")
 
     /**
      * index.html — _normalBusquedaCartera: `s.normalize('NFD')` sin las
-     * marcas U+0300–U+036F y en minúsculas. «Núñez» y «NUÑEZ» quedan
-     * «nunez»; «JOSÉ», «jose».
+     * MARCAS y en minúsculas. «Núñez» y «NUÑEZ» quedan «nunez»; «JOSÉ»,
+     * «jose».
      */
     fun normalBusqueda(s: String): String =
         HoyContrato.minusculasJs(MARCAS.replace(Normalizer.normalize(s, Normalizer.Form.NFD), ""))
@@ -991,15 +998,35 @@ object CarteraContrato {
     }
 
     /**
+     * index.html — _telefonoDeBusquedaCartera: la búsqueda (ya normal) que
+     * es SOLO un teléfono —dígitos, espacios del \s de JS y ( ) + . -— con
+     * 10 dígitos o más da sus últimos 10. «+52 834 160 0611», «+52 1 834 160
+     * 0611» y «+528341600611», como los copia el gestor de WhatsApp, quedan
+     * «8341600611», como lo guarda el alta. Si no, null.
+     */
+    fun telefonoDeBusqueda(normal: String): String? {
+        for (c in normal) {
+            if (c !in '0'..'9' && c != '(' && c != ')' && c != '+' && c != '.' && c != '-' && !HoyContrato.esEspacioJs(c)) return null
+        }
+        val d = digitos(normal)
+        return if (d.length >= 10) d.substring(d.length - 10) else null
+    }
+
+    /**
      * index.html — _coincideBusquedaCartera: CADA palabra está en el
      * nombre o en el número de cliente (sin acentos), o es numérica y sus
      * dígitos están entre los del teléfono. El "\n" separa los dos campos:
      * una palabra no lleva espacios, así que no puede quedar a caballo.
+     * O (`tel10`, de telefonoDeBusqueda) los últimos 10 dígitos de una
+     * búsqueda que es un teléfono completo están en el teléfono: «+52» no
+     * está en un teléfono guardado sin lada, y sin esto ese número no
+     * encontraba a su dueño.
      */
-    private fun coincideBusqueda(v: Map<String, Any?>, palabras: List<String>): Boolean {
+    private fun coincideBusqueda(v: Map<String, Any?>, palabras: List<String>, tel10: String?): Boolean {
         val donde = normalBusqueda(textoDe(v["nombre"])) + "\n" + normalBusqueda(textoDe(v["numCliente"]))
         val tel = digitos(textoDe(v["telefono"]))
-        return palabras.all { w -> donde.contains(w) || (esNumerica(w) && tel.contains(digitos(w))) }
+        return palabras.all { w -> donde.contains(w) || (esNumerica(w) && tel.contains(digitos(w))) } ||
+            (tel10 != null && tel.contains(tel10))
     }
     // ═══ fin de LA BÚSQUEDA POR PALABRAS (v428) ═══
 }

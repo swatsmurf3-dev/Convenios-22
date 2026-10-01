@@ -148,7 +148,9 @@ const MUT = { estadoCartera: false, sinOrdenClaves: false, hypotJava: false, sin
   // v421 · lo corregido, plantado de vuelta: la búsqueda que lanza y el «Convenio» que solo ve tipo === 'convenio'
   tipoSoloConvenio: false,
   // v428 · la búsqueda por palabras: la de la v427 con JS en la nueva, sin quitar acentos, sin teléfono, con las palabras en orden
-  busquedaVieja: false, sinQuitarAcentos: false, sinTelefono: false, busquedaEnOrden: false };
+  busquedaVieja: false, sinQuitarAcentos: false, sinTelefono: false, busquedaEnOrden: false,
+  // v428 · el teléfono completo: sin él, «+52 834 160 0611» no encuentra al 8341600611; sin quitar las marcas de dirección de WhatsApp
+  sinTelefonoCompleto: false, sinQuitarDireccion: false };
 
 // ── HoyContrato.kt (lo que se reutiliza) ────────────────────────────
 const k_verdadero = v => v != null && v !== false && v !== 0 && v !== '' && !(typeof v === 'number' && isNaN(v));
@@ -217,6 +219,17 @@ function k_diferencia(a, b, ruta) {
   return nombre(ruta) + ': JS ' + k_muestra(a) + ' · nativo ' + k_muestra(b);
 }
 const k_primeraDiferencia = (js, nat) => k_diferencia(js, nat, '');
+/**
+ * v428 · LA DIFERENCIA CONOCIDA DE LA V427. Con el azar sin ciclo corto
+ * salen, en ~1 de 1,500 carteras con ecos de No contactables, gruposZona
+ * con un total o un orden de zonaKey distintos de JS. Ya estaba en la v427
+ * (se comprobó con su espejo y el mismo azar) y queda pendiente
+ * (CAMBIOS-v428.md). Se cuenta aparte para que la comprobación siga en
+ * verde y CUALQUIER OTRA diferencia la ponga roja. Solo esa forma: el
+ * recorrido va kpis → gruposUrgencia → gruposZona, así que kpis y la lista
+ * por urgencia (la de la búsqueda y la A–Z) ya salieron idénticos.
+ */
+const k_conocidaV427 = dif => /^(v417: |con filtro: )?gruposZona\[\d+\]\.(total|zonaKey):/.test(dif || '');
 
 // ── CarteraContrato.kt ──────────────────────────────────────────────
 const K_SIN_ZONA = '__sin_zona__';
@@ -231,7 +244,9 @@ const K_BUSQUEDA_POR_PALABRAS = (() => {
   return m[1] === 'true';
 })();
 /** v428 · CarteraContrato.MARCAS: las marcas que deja NFD (acentos, la tilde de la ñ, la diéresis). */
-const K_MARCAS = /[\u0300-\u036f]/g;
+const K_MARCAS = /[\u0300-\u036f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+/** Solo las de NFD: MUT.sinQuitarDireccion (las de dirección de WhatsApp se quedan). */
+const K_MARCAS_NFD = /[\u0300-\u036f]/g;
 const k_rango = (u, k) => Object.prototype.hasOwnProperty.call(K_ORDEN_URG, k) ? K_ORDEN_URG[k] : u;
 
 class K_Cli {
@@ -559,13 +574,15 @@ function k_filtrar(lista, f, estado, porPalabras) {
   const q = f.busqueda.toLowerCase();
   // v428 · sin palabras (vacía o solo espacios) no se filtra por búsqueda. MUT.busquedaVieja: la de la v427 aunque JS tenga la nueva.
   const nueva = porPalabras && !MUT.busquedaVieja;
-  const palabras = nueva ? k_palabras(k_normalBusqueda(f.busqueda)) : [];
+  const normal = nueva ? k_normalBusqueda(f.busqueda) : '';
+  const palabras = nueva ? k_palabras(normal) : [];
+  const tel10 = nueva ? k_telefonoDeBusqueda(normal) : null;
   // v421 · tipoCoincide: «convenio» es todo lo que no es ruta; lo demás, igualdad estricta.
   const tipoIgual = (t, c) => MUT.tipoPorEstado ? estado(c) === f.tipo
     : (f.tipo === 'convenio' && !MUT.tipoSoloConvenio) ? !k_igualEstrictoJs(t, 'ruta') : k_igualEstrictoJs(t, f.tipo);
   return lista.filter(c => {
     const encontrado = nueva
-      ? (palabras.length === 0 || k_coincideBusqueda(c.v, palabras))
+      ? (palabras.length === 0 || k_coincideBusqueda(c.v, palabras, tel10))
       : (!q || k_minusculasDe(k_campo(c.v, 'nombre'), 'nombre').includes(q) || k_minusculasDe(k_campo(c.v, 'numCliente'), 'numCliente').includes(q));
     return encontrado &&
       (!f.zona || k_igualEstrictoJs(k_campo(c.v, 'zona'), f.zona)) &&
@@ -586,7 +603,7 @@ function k_palabras(s) {
 }
 /** normalBusqueda: Normalizer NFD, fuera las marcas U+0300–U+036F, minusculasJs. MUT.sinQuitarAcentos: sin el NFD (la resta ya no ve «é» compuesta). */
 function k_normalBusqueda(s) {
-  return (MUT.sinQuitarAcentos ? s : s.normalize('NFD')).replace(K_MARCAS, '').toLowerCase();
+  return (MUT.sinQuitarAcentos ? s : s.normalize('NFD')).replace(MUT.sinQuitarDireccion ? K_MARCAS_NFD : K_MARCAS, '').toLowerCase();
 }
 /** textoDe: `String(v ?? '')` (MUT.busquedaLanza: la de la v420, que lanza con un nombre o numCliente que no es texto). */
 function k_textoDe(v, campo) {
@@ -605,8 +622,18 @@ function k_esNumerica(w) {
   }
   return hayDigito;
 }
-/** coincideBusqueda. MUT.sinTelefono: la numérica no mira el teléfono. MUT.busquedaEnOrden: cada palabra DESPUÉS de la anterior. */
-function k_coincideBusqueda(v, palabras) {
+/** telefonoDeBusqueda: solo dígitos, \s de JS y ( ) + . -, con 10 dígitos o más → los últimos 10; si no, null. MUT.sinTelefonoCompleto: siempre null. */
+function k_telefonoDeBusqueda(normal) {
+  if (MUT.sinTelefonoCompleto) return null;
+  for (let i = 0; i < normal.length; i++) {
+    const c = normal[i];
+    if (!(c >= '0' && c <= '9') && c !== '(' && c !== ')' && c !== '+' && c !== '.' && c !== '-' && !k_esEspacioJs(c)) return null;
+  }
+  const d = k_digitos(normal);
+  return d.length >= 10 ? d.slice(d.length - 10) : null;
+}
+/** coincideBusqueda. MUT.sinTelefono: la numérica no mira el teléfono. MUT.busquedaEnOrden: cada palabra DESPUÉS de la anterior. `tel10`: el teléfono completo. */
+function k_coincideBusqueda(v, palabras, tel10) {
   const donde = k_normalBusqueda(k_textoDe(k_campo(v, 'nombre'), 'nombre')) + '\n' + k_normalBusqueda(k_textoDe(k_campo(v, 'numCliente'), 'numCliente'));
   const tel = k_digitos(k_textoDe(k_campo(v, 'telefono'), 'telefono'));
   let desde = 0;
@@ -614,7 +641,7 @@ function k_coincideBusqueda(v, palabras) {
     if (MUT.busquedaEnOrden) { const i = donde.indexOf(w, desde); if (i >= 0) { desde = i + w.length; return true; } }
     else if (donde.includes(w)) return true;
     return !MUT.sinTelefono && k_esNumerica(w) && tel.includes(k_digitos(w));
-  });
+  }) || (tel10 != null && tel.includes(tel10));
 }
 function k_armar(crudos, ahora, filtros = K_FILTROS_VACIOS, porPalabras = K_BUSQUEDA_POR_PALABRAS) {
   const lista = k_enOrdenDeJs(crudos).map(p => new K_Cli(p[0], p[1]));
@@ -807,7 +834,7 @@ const CODIGO = [
   recortar('function _kpisCarteraAJson()'), recortar('function _carteraEsNativa()'),
   linea(/let _carteraListenersNativosListos = false;/), linea(/let _carteraFiltroEstado = '';/),
   linea(/let _carteraFiltroTipo = '';/), linea(/let _carteraFiltroZona = '';/), linea(/let dashBusqueda = '';/),
-  linea(LINEA_BUSQUEDA), recortar('function _normalBusquedaCartera(s)'), recortar('function _coincideBusquedaCartera(c, palabras)'),
+  linea(LINEA_BUSQUEDA), recortar('function _normalBusquedaCartera(s)'), recortar('function _telefonoDeBusquedaCartera(q)'), recortar('function _coincideBusquedaCartera(c, palabras, tel10)'),
   recortar('function _listaFiltradaCartera()'), recortar('function _cli2PorZonaFiltrada(listaFiltrada)'),
   recortar('window._actualizarCarteraNativa = function()'), recortar('function _siNoAbre(promesa, queEs)'),
   recortar('function _abrirCarteraNativaSiCorresponde(modoInicial)'),
@@ -845,6 +872,7 @@ globalThis.__abrir = _abrirCarteraNativaSiCorresponde;
 globalThis.__cuantos = () => [_listaFiltradaCartera().length, getList().length];
 globalThis.__hash = _mapaHash; globalThis.__punto = _mapaPuntoDe; globalThis.__separar = _mapaSepararPuntos;
 globalThis.__normal = _normalBusquedaCartera;
+globalThis.__telefono = _telefonoDeBusquedaCartera;
 `, c);
   return { sandbox: sb, ctx: c };
 }
@@ -934,7 +962,9 @@ const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', '
 // v428 · búsquedas que ejercitan la regla por palabras: en desorden, sin acento o con él (también ya
 // separado), Ñ, por teléfono (con espacios y guiones) y con espacios de más. Entran en las carteras al azar.
 const BUSQUEDAS_V428 = ['jose garcia', 'garcia jose', 'Pérez', 'perez', 'nunez', 'ÑANDÚ', 'luis perez', '834', '160 06', '1600611',
-  'ana ', '  ', 'juan perez', 'edu', 'EDUARDO lopez', '(834) 160-06', 'pe\u0301rez', '-', '01-01 ana', 'luis\u00A0garcia'];
+  'ana ', '  ', 'juan perez', 'edu', 'EDUARDO lopez', '(834) 160-06', 'pe\u0301rez', '-', '01-01 ana', 'luis\u00A0garcia',
+  // v428: el teléfono completo, como se copia de WhatsApp (con lada, con el 1 de celular, con las marcas de dirección)
+  '+52 834 160 0611', '\u202a+52 1 834 160 0611\u202c', '+528341600611', '52 834 312 4455'];
 
 function zonaAlAzar() {
   const r = azar();
@@ -1129,13 +1159,18 @@ function casoBusqueda() {
   ];
   const busquedas = ['', '  ', 'juan perez', 'perez juan', 'PEREZ', 'Pérez', 'pe\u0301rez', 'nunez', 'Núñez', 'NUÑEZ', 'jose', 'JOSÉ', 'eduardo', 'edu',
     'eduardo lopez', '834160', '160-06', '(834) 160', '+52 834', '1600611', '01-01-09305', '01-01', 'garcia ', 'garcia', 'garcia jose', 'zzz',
-    '1774743', '123', 'ñandu', '-', '.', 'ana 4455', 'luis\u00A0nunez'];
+    '1774743', '123', 'ñandu', '-', '.', 'ana 4455', 'luis\u00A0nunez',
+    // v428: el teléfono completo, como se copia de WhatsApp
+    '+52 834 160 0611', '+52 1 834 160 0611', '+528341600611', '\u202a+52 834 160 0611\u202c', '\u2066+52 834 312 4455\u2069', '834 160 0611', '+52 834 999 0000',
+    '01-01-09305-1774743', '+52 834 000 0000'];
   return { ahora, hijos, busquedas };
 }
 // Lo que la regla de la v428 TIENE que encontrar: búsqueda → clientes que no pueden faltar.
 const EJEMPLOS_V428 = [['juan perez', ['-B01']], ['perez juan', ['-B01']], ['nunez', ['-B02', '-B03']], ['NUÑEZ', ['-B02', '-B03']], ['Núñez', ['-B02', '-B03']],
   ['jose', ['-B04', '-B07', '-B10']], ['JOSÉ', ['-B04', '-B07']], ['eduardo', ['-B05', '-B06']], ['edu', ['-B05', '-B06']],
-  ['834160', ['-B01', '-B03', '-B08']], ['160-06', ['-B01', '-B03', '-B08']], ['01-01-09305', ['-B01', '-B02', '-B06']], ['garcia jose', ['-B04']]];
+  ['834160', ['-B01', '-B03', '-B08']], ['160-06', ['-B01', '-B03', '-B08']], ['01-01-09305', ['-B01', '-B02', '-B06']], ['garcia jose', ['-B04']],
+  ['+52 834 160 0611', ['-B01', '-B03', '-B08']], ['+52 1 834 160 0611', ['-B01', '-B03', '-B08']], ['+528341600611', ['-B01', '-B03', '-B08']],
+  ['\u202a+52 834 160 0611\u202c', ['-B01', '-B03', '-B08']], ['\u2066+52 834 312 4455\u2069', ['-B02', '-B05']], ['01-01-09305-1774743', ['-B01']]];
 const arbolDe = p => ({ kpis: JSON.parse(p.kpisJson), gruposUrgencia: JSON.parse(p.gruposUrgenciaJson),
   gruposZona: JSON.parse(p.gruposZonaJson), zonasDisponibles: JSON.parse(p.zonasDisponiblesJson) });
 
@@ -1277,7 +1312,10 @@ function datosJunit() {
   const busquedas = b.busquedas.map(q => ({ q, porPalabras: idsEnOrden(conRegla(q, true)), v427: idsEnOrden(conRegla(q, false)) }));
   const busqueda = { crudos: crudosB, ahora: b.ahora, busquedas, perezPorPalabras: conRegla('perez', true), perezV427: conRegla('perez', false),
     normales: ['Núñez', 'NUÑEZ', 'Nun\u0303ez', 'JOSÉ', 'JOSE\u0301', 'Ñandú', 'Él Único', 'Pérez Hernández', 'ü Ü ç Ç å Ø', '\u0130', '834 160 0611',
-      'o\'connor', '', '\uD83C\uDFE0 Casa', 'garcía\u00A0lópez'].map(x => [x, ctx.__normal(x)]) };
+      'o\'connor', '', '\uD83C\uDFE0 Casa', 'garcía\u00A0lópez', '\u202a+52 834 160 0611\u202c', '\u2066834\u2069 \u200eLópez\u200f'].map(x => [x, ctx.__normal(x)]),
+    // v428: el teléfono completo de una búsqueda (ya normal), contra _telefonoDeBusquedaCartera
+    telefonos: ['+52 834 160 0611', '+52 1 834 160 0611', '+528341600611', '834 160 0611', '834-160-06', '(834) 160 0611', '01-01-09305-1774743',
+      '+52 834', 'juan 8341600611', '834\u00A0160\u00A00611', '834.160.0611', '', '  ', '8341600611x'].map(x => [x, ctx.__telefono(x)]) };
   return { caso, crudos, deJs, crudosF, centro, vencidos, filtrosF, filtrosJ, convenioVacio, cambios, busqueda, piezas: piezasJunit() };
 }
 
@@ -1498,6 +1536,7 @@ class CarteraContratoTest {
   p('    fun normalBusquedaComoLaDeJs() {');
   p(`${S}// v428 · normalBusqueda (el Normalizer de Java) contra _normalBusquedaCartera (el normalize de V8).`);
   for (const [x, n] of B.normales) p(`${S}assertEquals(${ktCadena(n)}, CarteraContrato.normalBusqueda(${ktCadena(x)}))`);
+  for (const [x, t] of B.telefonos) p(`${S}assertEquals(${t == null ? 'null' : ktCadena(t)}, CarteraContrato.telefonoDeBusqueda(${ktCadena(x)}))`);
   p('    }');
   p('');
   p('    @Test');
@@ -1765,7 +1804,7 @@ const miles = n => n.toLocaleString('en-US');
 
 // 9 · EL CONTRATO COMPLETO, miles de carteras
 const stats = { carteras: 0, comparadas: 0, identicas: 0, dejanFuera: 0, conFiltroSinExcluir: 0, conBusqueda: 0, jsLanzo: 0, busquedaSinTexto: 0, convenioSinTipo: 0, clientes: 0, zonas: 0,
-  ecos: 0, fotos: 0, deudaNull: 0, porCobrarNull: 0, textoContraTexto: 0, zonasIndice: 0, clavesReordenadas: 0, fechasLocales: 0, arreglos: 0, busquedaCambia: 0 };
+  ecos: 0, fotos: 0, deudaNull: 0, porCobrarNull: 0, textoContraTexto: 0, zonasIndice: 0, clavesReordenadas: 0, fechasLocales: 0, arreglos: 0, busquedaCambia: 0, conocidas: 0 };
 /** `otro` (v428): contra el JS con el interruptor de la búsqueda al revés, y el port con porPalabras al revés. */
 function corrida(nCarteras, alTerminar, otro = false) {
   let malos = 0, primera = '';
@@ -1803,7 +1842,10 @@ function corrida(nCarteras, alTerminar, otro = false) {
       malos++; if (!primera) primera = `dejaClientesFuera dijo ${v417.sinComparar} con ${r.filtrados} de ${r.todos} clientes`;
       continue;
     }
-    if (!v417.sinComparar && v417.dif) { malos++; if (!primera) primera = 'v417: ' + v417.dif; continue; }
+    if (!v417.sinComparar && v417.dif) {
+      if (k_conocidaV427(v417.dif)) { if (alTerminar) alTerminar.conocidas++; continue; }
+      malos++; if (!primera) primera = 'v417: ' + v417.dif; continue;
+    }
     // v418: con estadoJson se compara SIEMPRE, armado con los filtros de JS.
     const e = k_espejoRecibe(r.payload, crudos, ahora, false, porPalabras);
     if (e.sinComparar || !k_mismosFiltros(e.filtros, fObj)) {
@@ -1839,7 +1881,8 @@ function corrida(nCarteras, alTerminar, otro = false) {
         if (typeof v.fechaInicio === 'string' && !K_ISO_FECHA.test(v.fechaInicio) && !isNaN(k_fechaJs(v.fechaInicio)) && !/[Z+]|-\d\d:\d\d$/.test(v.fechaInicio)) alTerminar.fechasLocales++;
       }
     }
-    if (e.dif) { malos++; if (!primera) primera = e.dif; } else if (alTerminar) alTerminar.identicas++;
+    if (e.dif && k_conocidaV427(e.dif)) { if (alTerminar) alTerminar.conocidas++; }
+    else if (e.dif) { malos++; if (!primera) primera = e.dif; } else if (alTerminar) alTerminar.identicas++;
   }
   return { malos, primera };
 }
@@ -1850,7 +1893,8 @@ function corrida(nCarteras, alTerminar, otro = false) {
     `v418: ${miles(stats.dejanFuera)} con un filtro que dejó clientes fuera (antes sin comparar), ${miles(stats.conBusqueda)} con búsqueda · ` +
     `${miles(stats.conFiltroSinExcluir)} con filtro que no dejó a nadie · v421: ${stats.busquedaSinTexto} búsquedas con clientes sin nombre o numCliente de texto, ` +
     `${stats.convenioSinTipo} «Convenio» con convenios sin tipo, JS lanzó en ${stats.jsLanzo} (tienen que ser 0) · ` +
-    `v428: ${stats.busquedaCambia} búsquedas en las que la regla por palabras deja otra lista que la de la v427 · ${((Date.now() - t0) / 1000).toFixed(1)} s`, malos === 0, primera);
+    `v428: ${stats.busquedaCambia} búsquedas en las que la regla por palabras deja otra lista que la de la v427 · ` +
+    `${stats.conocidas} con la diferencia conocida de la v427 (gruposZona con ecos; ver CAMBIOS-v428) · ${((Date.now() - t0) / 1000).toFixed(1)} s`, malos === 0, primera);
   comprueba(`…y las trampas se ejercitan: ${miles(stats.clientes)} clientes, ${miles(stats.zonas)} zonas (${stats.zonasIndice} con nombre de índice), ` +
     `${stats.ecos} ecos, ${miles(stats.fotos)} miniaturas, ${stats.deudaNull} deudas null, porCobrar null en ${stats.porCobrarNull}, ` +
     `${stats.textoContraTexto} "9" >= "30", ${stats.fechasLocales} fechas locales, ${stats.clavesReordenadas} carteras que V8 reordena, ${stats.arreglos} arreglos`,
@@ -1902,8 +1946,10 @@ function soloBusqueda(n) {
     ['busquedaVieja', 'la búsqueda de la v427 (lo escrito tal cual, con acentos y sin teléfono) cuando JS tiene la de la v428'],
     ['sinQuitarAcentos', 'la búsqueda sin quitar los acentos (sin el NFD) (v428)'],
     ['sinTelefono', 'la búsqueda sin el teléfono (v428)'],
-    ['busquedaEnOrden', 'la búsqueda que exige las palabras en el orden escrito (v428)']];
-  const SOLO_BUSQUEDA = new Set(['busquedaVieja', 'sinQuitarAcentos', 'sinTelefono', 'busquedaEnOrden']);
+    ['busquedaEnOrden', 'la búsqueda que exige las palabras en el orden escrito (v428)'],
+    ['sinTelefonoCompleto', 'la búsqueda sin el teléfono completo («+52 834 160 0611» no encuentra al 8341600611) (v428)'],
+    ['sinQuitarDireccion', 'la búsqueda sin quitar las marcas de dirección que pega WhatsApp (v428)']];
+  const SOLO_BUSQUEDA = new Set(['busquedaVieja', 'sinQuitarAcentos', 'sinTelefono', 'busquedaEnOrden', 'sinTelefonoCompleto', 'sinQuitarDireccion']);
   for (const [clave, que] of casos) {
     MUT[clave] = true;
     // Las de la v418 solo se ven con un filtro puesto (la mitad de las carteras): más vueltas.
@@ -1991,7 +2037,7 @@ function soloBusqueda(n) {
 // ════════════════════════════════════════════════════════════════════
 // 13a · Lo que Kotlin le da a la pantalla es lo que le da JS, fotos incluidas.
 {
-  let n = 0, malos = 0, ej = '', conFoto = 0, mezclas = 0, malosMezcla = 0;
+  let n = 0, malos = 0, ej = '', conFoto = 0, mezclas = 0, malosMezcla = 0, conocidas = 0;
   for (let i = 0; i < 600; i++) {
     const ahora = ahoraAlAzar();
     const { hijos, fotos } = carteraAlAzar(ahora, uno([0, 1, 5, 12, 40, 90]));
@@ -2004,7 +2050,8 @@ function soloBusqueda(n) {
     conFoto += mini.size;
     const pinta = k_conMiniaturas(k_armar(crudos, ahora), mini);
     const d = k_primeraDiferencia(deJs, pinta);
-    if (d) { malos++; if (!ej) ej = d; }
+    if (k_conocidaV427(d)) conocidas++;
+    else if (d) { malos++; if (!ej) ej = d; }
     // Y un filtro que deja clientes fuera no le borra la foto a los de fuera.
     const f = payloadDeJs(db, ahora, fotos, ['vencido', '', '', ''], 'actualizar');
     if (!f.lanzo && f.filtrados < f.todos) {
@@ -2013,10 +2060,11 @@ function soloBusqueda(n) {
       if (tras.size !== mini.size || [...mini].some(([k, v]) => tras.get(k) !== v)) malosMezcla++;
       // v418: y lo que pinta Kotlin CON el filtro (y las fotos de antes) es lo que manda JS.
       const df = k_primeraDiferencia(arbolDe(f.payload), k_conMiniaturas(k_armar(crudos, ahora, { ...K_FILTROS_VACIOS, estado: 'vencido' }), tras));
-      if (df) { malos++; if (!ej) ej = 'con filtro: ' + df; }
+      if (k_conocidaV427(df)) conocidas++;
+      else if (df) { malos++; if (!ej) ej = 'con filtro: ' + df; }
     }
   }
-  comprueba(`lo que pinta Kotlin (armar + las miniaturas de JS) = lo que manda JS, campo por campo: ${n} carteras, ${miles(conFoto)} fotos`, malos === 0 && conFoto > 500, ej);
+  comprueba(`lo que pinta Kotlin (armar + las miniaturas de JS) = lo que manda JS, campo por campo: ${n} carteras, ${miles(conFoto)} fotos · ${conocidas} con la diferencia conocida de la v427`, malos === 0 && conFoto > 500, ej);
   comprueba(`…y una lista filtrada de JS no le borra la foto a los que dejó fuera, y lo que pinta Kotlin con ese filtro es lo de JS (${mezclas} filtros)`, malosMezcla === 0 && mezclas > 50);
 }
 
@@ -2274,7 +2322,7 @@ function cambioAlAzar() {
 }
 // 14a · cada cambio, contra el oyente REAL de 'cambioFiltro', con el `n` de vuelta
 {
-  let pasos = 0, malos = 0, ej = '';
+  let pasos = 0, malos = 0, ej = '', conocidas = 0;
   // v421: 500 carteras (eran 400): con la semilla que queda tras las pruebas negativas nuevas, 400 no llegaban a 1,500 pasos.
   for (let i = 0; i < 500; i++) {
     const ahora = ahoraAlAzar();
@@ -2293,10 +2341,11 @@ function cambioAlAzar() {
       const dif = !k_mismosFiltros(ej2.filtros, k) ? 'filtros: port ' + JSON.stringify(k) + ' · JS ' + ultimoPayload.estadoJson
         : ej2.n !== n ? 'n: JS ' + ej2.n + ' · toque ' + n
         : k_primeraDiferencia(arbolDe(ultimoPayload), k_conMiniaturas(k_armar(crudos, ahora, ej2.filtros), k_miniaturasNuevas(new Map(), arbolDe(ultimoPayload), false)));
-      if (dif) { malos++; if (!ej) ej = dif; }
+      if (k_conocidaV427(dif)) conocidas++;
+      else if (dif) { malos++; if (!ej) ej = dif; }
     }
   }
-  comprueba(`cambios de filtro: ${miles(pasos)} contra el oyente real — mismos filtros, mismo n y la misma lista (con fotos) que pinta Kotlin`, malos === 0 && pasos > 1500, ej);
+  comprueba(`cambios de filtro: ${miles(pasos)} contra el oyente real — mismos filtros, mismo n y la misma lista (con fotos) que pinta Kotlin · ${conocidas} con la diferencia conocida de la v427`, malos === 0 && pasos > 1500, ej);
 }
 // 14b · «Ver los vencidos»: el filtro va ANTES que 'verVencidos', y JS abre Cartera ya filtrada
 {

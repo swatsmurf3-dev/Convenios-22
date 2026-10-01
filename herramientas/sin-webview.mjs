@@ -27,6 +27,8 @@
  *   4. Traza.emitir no intenta avisar a JS sin WebView.
  *   5. Los enganches entre piezas están llenos (nuevo cliente, Ajustes ↔
  *      login y Mensaje).
+ *   v428. El interruptor de la búsqueda de Cartera vale igual en Kotlin y
+ *      en index.html.
  *   6. PRUEBA NEGATIVA: se quita en memoria una línea de cada clase y la
  *      comprobación tiene que salir roja.
  *
@@ -309,6 +311,16 @@ function comprobar(kt, www, yml) {
   const mensajeEnganchado = Object.values(kt).some(t => /^\s*AjustesNativos\.abrirMensajeLibre = /m.test(t));
   ok('los enganches entre piezas están llenos (nuevo cliente, Mi cuenta, correo, cambiar de gestor, mensaje libre)',
     vacios.length === 0 && mensajeEnganchado, 'vacíos: ' + [...vacios, ...(mensajeEnganchado ? [] : ['mensaje libre'])].join(', '));
+
+  // 6. v428 · La búsqueda de Cartera: el interruptor vale igual en Kotlin
+  // (lo que se pinta sin WebView) y en index.html (lo que manda JS y
+  // compara el espejo en el primer arranque). Apagado de un solo lado, la
+  // misma búsqueda daría listas distintas y el CI seguiría en verde: las
+  // JUnit pasan la regla a mano.
+  const enKt = (de('CarteraContrato.kt').match(/^\s*const val BUSQUEDA_POR_PALABRAS = (true|false)\s*$/m) || [])[1];
+  const enJs = (html.match(/^\s*const _BUSQUEDA_POR_PALABRAS = (true|false);/m) || [])[1];
+  ok(`la búsqueda de Cartera va por la misma regla en Kotlin y en JS (BUSQUEDA_POR_PALABRAS = ${enKt} · _BUSQUEDA_POR_PALABRAS = ${enJs}) (v428)`,
+    enKt !== undefined && enKt === enJs, 'falta una de las dos líneas o valen distinto');
   return r;
 }
 
@@ -353,6 +365,9 @@ const negativas = [
   ['el oyente de clientes abriendo Hoy en cualquier cambio (v427)', () => comprobar(quitar(KT, 'ArranqueNativo.kt', /if \(!esperandoCartera \|\| !dentro/, 'if (!dentro'), WWW, YML)],
   ['la espera de la cartera que no se apaga al abrir Hoy (v427)', () => comprobar(quitar(KT, 'ArranqueNativo.kt', /if \(ok\) \{\s*(\/\/[^\n]*\s*)*esperandoCartera = false/, 'if (ok) {'), WWW, YML)],
   ['el oyente abriendo Hoy sin pasar por abrirHoy (v427)', () => comprobar(quitar(KT, 'ArranqueNativo.kt', /if \(abrirHoy\(a\)\) Traza\.anota\([^)]*\)/, 'HoyDirecto.intentar(a)'), WWW, YML)],
+  ['el interruptor de la búsqueda apagado solo en Kotlin (v428)', () => comprobar(quitar(KT, 'CarteraContrato.kt', /const val BUSQUEDA_POR_PALABRAS = true/, 'const val BUSQUEDA_POR_PALABRAS = false'), WWW, YML)],
+  ['el interruptor de la búsqueda apagado solo en JS (v428)', () => comprobar(KT, { ...WWW, 'index.html': WWW['index.html'].replace(/const _BUSQUEDA_POR_PALABRAS = true;/, 'const _BUSQUEDA_POR_PALABRAS = false;') }, YML)],
+  ['el interruptor de la búsqueda puesto solo en un comentario (v428)', () => comprobar(quitar(KT, 'CarteraContrato.kt', /const val BUSQUEDA_POR_PALABRAS = true/, '// const val BUSQUEDA_POR_PALABRAS = true'), WWW, YML)],
   ['el login sin llenar la sesión del arranque', () => comprobar(quitar(KT, 'LoginSheetPlugin.kt', /ArranqueNativo\.sesion = /, 'val x = '), WWW, YML)],
 ];
 const negOk = [], negMal = [];

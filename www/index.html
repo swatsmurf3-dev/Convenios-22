@@ -12148,20 +12148,35 @@ function _carteraEstadoJson(){
 const _BUSQUEDA_POR_PALABRAS = true;
 
 /** v428 · Sin acentos y en minúsculas: NFD y fuera las marcas
- *  U+0300–U+036F. «Núñez» y «NUÑEZ» quedan «nunez». */
+ *  U+0300–U+036F. «Núñez» y «NUÑEZ» quedan «nunez». También fuera las de
+ *  dirección (U+200E, U+200F, U+202A–U+202E, U+2066–U+2069) que WhatsApp
+ *  pega alrededor de un número al copiarlo. */
 function _normalBusquedaCartera(s){
-  return String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  return String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').toLowerCase();
+}
+
+/** v428 · La búsqueda (ya normal) que es SOLO un teléfono —dígitos,
+ *  espacios y ( ) + . -— con 10 dígitos o más da sus últimos 10:
+ *  «+52 834 160 0611» y «+528341600611», como se copian de WhatsApp,
+ *  quedan «8341600611», como lo guarda el alta. Si no, null. */
+function _telefonoDeBusquedaCartera(q){
+  if (!/^[0-9()+.\-\s]*$/.test(q)) return null;
+  const d = q.replace(/\D/g,'');
+  return d.length >= 10 ? d.slice(-10) : null;
 }
 
 /** v428 · CADA palabra está en el nombre o en el número de cliente (en
  *  cualquier orden), o es «numérica» —solo [0-9()+.-] y algún dígito— y
  *  sus dígitos están entre los del teléfono. El '\n' separa los dos
  *  campos: una palabra no lleva espacios, no puede quedar a caballo. */
-function _coincideBusquedaCartera(c, palabras){
+function _coincideBusquedaCartera(c, palabras, tel10){
   const donde = _normalBusquedaCartera(c.nombre) + '\n' + _normalBusquedaCartera(c.numCliente);
   const tel = String(c.telefono ?? '').replace(/\D/g,'');
   return palabras.every(w => donde.includes(w) ||
-    (/^[0-9()+.\-]+$/.test(w) && /\d/.test(w) && tel.includes(w.replace(/\D/g,''))));
+    (/^[0-9()+.\-]+$/.test(w) && /\d/.test(w) && tel.includes(w.replace(/\D/g,'')))) ||
+    // O la búsqueda es un teléfono completo (_telefonoDeBusquedaCartera):
+    // «+52» no está en un teléfono guardado sin lada.
+    (tel10 != null && tel.includes(tel10));
 }
 
 /** Mismo criterio de filtrado que renderDash() ya aplica — replicado
@@ -12172,10 +12187,12 @@ function _coincideBusquedaCartera(c, palabras){
 function _listaFiltradaCartera(){
   const q = dashBusqueda.toLowerCase();
   // v428: sin palabras (vacía o solo espacios) no se filtra por búsqueda.
-  const palabras = _normalBusquedaCartera(dashBusqueda).trim().split(/\s+/).filter(Boolean);
+  const normalQ = _normalBusquedaCartera(dashBusqueda);
+  const palabras = normalQ.trim().split(/\s+/).filter(Boolean);
+  const tel10 = _telefonoDeBusquedaCartera(normalQ);
   return getList().filter(c=>
     (_BUSQUEDA_POR_PALABRAS
-      ? (!palabras.length || _coincideBusquedaCartera(c, palabras))
+      ? (!palabras.length || _coincideBusquedaCartera(c, palabras, tel10))
     // v421: String(x ?? ''). Antes `c.numCliente.toLowerCase()` sin `||''`:
     // UN cliente sin numCliente (o con un nombre que no es texto) hacía
     // lanzar la búsqueda entera y Cartera no repintaba.
