@@ -51,6 +51,10 @@
  *     node herramientas/neg-libre-servidor.mjs . --sin-historia   (sin git: A omitida, B contra APAGADO)
  *     node herramientas/neg-libre-servidor.mjs . --casos 150      (por generador; 150 si no se dice)
  */
+// v424: el número libre también sale con el prompt del gestor; aquí se compara
+// el servidor contra el teléfono, que arma el prompt de siempre. El prompt del
+// gestor tiene su propia prueba (prompt-gestor-prueba.mjs).
+process.env.CONVAU_PROMPT_V3 = 'apagado';
 import { spawn, execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdtempSync, rmSync, cpSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';

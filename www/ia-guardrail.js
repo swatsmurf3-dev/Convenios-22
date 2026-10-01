@@ -323,24 +323,62 @@ export const FRASES_AJENAS_AL_GESTOR = [
 // «andoy» o «Andando» se la enseñaba al modelo (lo escribió en la prueba de
 // punta a punta de la v423): lo que se lee entre comillas, se copia.
 export const NO_DECIR_GESTOR_IA = [
-  { rx: /inter[eé]s(es)?\b|moratori|recargo|cargos?\b|penaliza|bur[oó]/i, nombre: 'intereses, cargos o buró' },
-  { rx: /\bandoy\b/i, nombre: '«andoy»', enPrompt: false },
-  { rx: /\bayud(ar|arle|a)\b/i, nombre: '«ayudarle»' },
-  { rx: /\bque\s+me\s+d[eé]\b|\bdarme\b|\bme\s+pueda\s+dar\b/i, nombre: '«que me dé» / «darme»' },
+  // v424: «a mi cargo» ya no cuenta como cargo, ni «burocracia» como buró.
+  { rx: /inter[eé]s(es)?\b|moratori|recargo|(?<!\bmi\s)\bcargos?\b|penaliza|\bbur[oó](?![\p{L}])/iu, nombre: 'intereses, cargos o buró' },
+  { rx: /\bandoy\b/i, nombre: '«andoy»', enPrompt: false, cambio: 'escribe «Hoy ando por su zona»' },
+  // v424: también «ayudo», «ayude», «ayudarlo».
+  { rx: /\bayud\w*/i, nombre: '«ayudarle»' },
+  // v424: `\b` después de «é» nunca casaba: «que me dé» pasaba.
+  { rx: /\bque\s+me\s+d[eé](?![\p{L}\p{N}])|\bdarme\b|\bme\s+pueda\s+dar\b/iu, nombre: '«que me dé» / «darme»' },
   { rx: /\bponernos\b|\bnos\s+pongamos\b/i, nombre: '«ponernos al corriente»' },
-  { rx: /\bahorita\b|\babonito\b|\bpoquito\b|\bpartecita\b|\bratito\b/i, nombre: 'diminutivos y «ahorita»', enPrompt: false },
+  // v424: ahora sí lo nombra el prompt: en la prueba real el modelo escribía
+  // «Ahorita ando…» sin que nadie se lo enseñara (5 de 95 a la primera).
+  { rx: /\bahorita\b|\babonito\b|\bpoquito\b|\bpartecita\b|\bratito\b|\bchiquit[oa]\b|\btantito\b/i, nombre: 'diminutivos y «ahorita»', cambio: 'escribe «hoy» o «en este momento»' },
   { rx: /\bmire\b/i, nombre: '«mire»', enPrompt: false },
-  { rx: /\brequerid[oa]\b|\bdecida\s+usted\b|\ben\s+la\s+cobranza\b|\bcontrola\b/i, nombre: '«requerido», «decida usted», «en la cobranza», Controla Mx', enPrompt: false },
-  { rx: /\bgracias\b|\bagradezco\b/i, nombre: '«gracias»' },
+  { rx: /\brequerid[oa]\b|\bdecid[ae]\s+usted\b|\busted\s+decid\w*|\ben\s+la\s+cobranza\b|\bcontrola\b/i, nombre: '«requerido», «decida usted», «en la cobranza», Controla Mx', enPrompt: false },
+  // `recadoOk`: al recado a una referencia sí se le agradece (v424).
+  { rx: /\bgracias\b|\bagradezco\b/i, nombre: '«gracias»', recadoOk: true },
   { rx: /\b(s[eé]|veo|vi)\s+que\s+(?!a\s+veces\b)|\bse\s+(le\s+)?ha(n)?\s+complicado\b/i, nombre: '«sé que…» / «veo que…»' },
   { rx: /\bnos\s+sirve\b|\bavanzamos\b|\bpensando\s+en\s+usted\b/i, nombre: '«nos sirve», «avanzamos», «pensando en usted»', enPrompt: false },
   { rx: /\bvuelta\b/i, nombre: '«la vuelta»' },
-  { rx: /\bme\s+sirve\b|\bdon\s+[A-ZÁÉÍÓÚ]|\bdoña\s+[A-ZÁÉÍÓÚ]|\bpodemos\b/, nombre: '«me sirve», «don/doña», «podemos»', enPrompt: false },
+  // v424: sin la `i`, «Podemos» y «Me sirve» al empezar oración pasaban; «don»
+  // y «doña» siguen pidiendo nombre con mayúscula detrás.
+  { rx: /\bme\s+sirve\b|\bpodemos\b/i, nombre: '«me sirve», «podemos»', enPrompt: false },
+  { rx: /\b[Dd]on\s+[A-ZÁÉÍÓÚ]|\b[Dd]oña\s+[A-ZÁÉÍÓÚ]/u, nombre: '«don/doña»', enPrompt: false },
   { rx: /\bdeseo\s+que\b|\bde\s+salud\b|\bme\s+interesa\b|\bme\s+comunico\b|\bcomprendo\b|\bimprevistos?\b|\bse\s+aprietan\b|\bfacilitar\w*|\ben\s+sus\s+manos\b/i, nombre: '«deseo que…», «de salud», «me interesa saber», «me comunico», «comprendo», «imprevistos», «facilitarle»' },
   { rx: /\bnos\s+(podr[ií]a|puede)\b|\bsuma\b|\baport\w*|\bme\s+adapto\b|\bdebida\b|\btrasladar\w*/i, nombre: '«nos podría apoyar», «suma», «aportar», «me adapto»' },
-  { rx: /\bsector\b|\bcolonia\b|\bdisposici[oó]n\b|\bdispone\b|\brealiz\w*|\bcubrir\b|\brecog\w*|\bcontemplad\w*|\bprevist\w*|\brondando\b|\blaborando\b/i, nombre: '«sector», «colonia», «cuenta con la disposición», «realizar», «cubrir», «recoger», «contemplado», «laborando»' },
+  { rx: /\bsector\b|\bcolonia\b|\bdisposici[oó]n\b|\bdispone\b|\brealiz\w*|\bcubrir\b|\bcubiert[oa]s?\b|\brecog\w*|\bretir\w*|\bcontemplad\w*|\bprevist\w*|\brondando\b|\blaborando\b/i, nombre: '«sector», «colonia», «cuenta con la disposición», «realizar», «cubrir», «recoger», «contemplado», «laborando»' },
+  // v424: «para que no se le junte más» (la prueba real): decir lo que se le
+  // acumula es reclamar (FORMULAS_QUEMADAS_PROHIBIDAS_IA).
+  { rx: /\bse\s+le\s+(junt|acumul)\w*|\bacumul\w*/i, nombre: 'que se le junta o acumula' },
   // (^\s*: vGestor quita la base y la oración libre queda con espacios delante.)
-  { rx: /(^\s*|[.!]\s+)Andando\b|\bAndaré\b/, nombre: 'frase sin verbo («Andando por…»)', enPrompt: false },
+  // `cambio`: la corrección dice cómo, no solo qué (tres vueltas no le quitaban
+  // «Andando por su zona» al modelo en la prueba real de la v424).
+  { rx: /\bsirve\b|\bbien\s+recibid\w*|\bse\s+recibe\b|\bincluso\b|\bse\s+trata\s+de\b|,\s*por\s+lo\s+que\b|\bsi\s+(?:as[ií]\s+)?lo\s+prefiere\b|\bsi\s+cuenta\s+con\b|\bexiste\s+la\s+(?:opci[oó]n|posibilidad)\b|\bme\s+plática\b/i,
+    nombre: 'giros de escrito', enPrompt: false, cambio: 'como en WhatsApp: «lo que esté en sus posibilidades está bien», «si tiene oportunidad de…», «me platica»' },
+  { rx: /\bobligatori\w*|\bfundamental\b|\bmonto\s+total\b|\bbaj(?:ar|ando)\s+(?:el|su)\s+(?:saldo|atraso|adeudo)\b|\bsaldo\s+pendiente\b/i,
+    nombre: 'decirle qué está obligado a pagar o qué le pasa a su cuenta', enPrompt: false, cambio: 'escribe «no tiene que ser el pago completo»' },
+  { rx: /\bmovimiento\b|\bsucursal\b|\b\d+\s*hrs?\b/i, nombre: '«movimiento», «sucursal», «hrs»', enPrompt: false, cambio: 'di «su pago» o «su abono», sin decir dónde paga; «24 horas»' },
+  { rx: /\bespero\s+que\s+(?:se\s+encuentre|est[eé]|le\s+vaya|todo)\b/i, nombre: '«espero que se encuentre…»', enPrompt: false, cambio: 'sin fórmula de saludo' },
+  { rx: /\babono\s+parcial\b/i, nombre: '«abono parcial»', enPrompt: false, cambio: 'escribe «algún abono o un parcial» o «aunque sea un parcial»' },
+  { rx: /(^\s*|[.!,]\s+)Andando\b|\b[Aa]ndar[eé](?![\p{L}\p{N}])|\bpor\s+su\s+rumbo\b/u, nombre: 'frase sin verbo («Andando por…»)', enPrompt: false, cambio: 'escribe «Hoy ando por su zona»' },
+];
+
+// ── LA NOTIFICACIÓN DEL PROMPT DEL GESTOR (v424) ──────────────────────
+// Lo que el documento no dice fuera de sus renglones fijos: lenguaje de
+// autoridad o de juicio (ETAPAS_IA, la notificación), Controla Mx (decisión de
+// Angel), contar el atraso en periodos o explicar cómo se compone, y las
+// consecuencias que no vengan como renglón fijo (solo Presión Alta las trae).
+export const NO_DECIR_DOC_IA = [
+  { rx: /apercib|se\s+le\s+requiere|improrrogable|se\s+proceder[aá]|\bart[ií]culo|\bc[oó]digo\s+(civil|de\s+comercio|penal)|juzgado|tribunal|\bdespacho|\bdemand|\bembarg|\babogad/i, nombre: 'lenguaje de autoridad o de juicio' },
+  { rx: /\bcontrola\b/i, nombre: 'Controla Mx' },
+  // Contar el ATRASO en periodos, no cualquier «semana»: la oferta del PAX puede
+  // ser un plan semanal («$150 semanales por 12 semanas») y se copia tal cual.
+  { rx: /\b(?:semanas?|parcialidad(?:es)?|periodos?|mensualidad(?:es)?|cuotas?)\s+(?:de\s+atraso|vencid\w*|atrasad\w*|pendientes?|sin\s+pagar|no\s+cubiert\w*)|\bcorrespondiente\s+a\s+\d+\s+(?:semanas|parcialidades|mensualidades|cuotas)/i, nombre: 'contar el atraso en semanas, cuotas o parcialidades' },
+  { rx: /inter[eé]s(es)?\b|moratori|recargo|penaliza|\bbur[oó](?![\p{L}])|sociedades\s+de\s+informaci/iu, nombre: 'intereses, cargos o buró fuera del renglón que se dio' },
+  { rx: /\bayud\w*|\bpodemos\b|\bgracias\b|\bagradezco\b/i, nombre: '«ayudar», «podemos», «gracias»' },
+  { rx: /\bsuscrito\b|\ba\s+mi\s+cargo\b|\bbajo\s+mi\s+(cargo|seguimiento)|\bun\s+servidor\b|\bun\s+representante\b|\basignad[oa]\b|\bexpediente\b|\bacudir\w*/i, nombre: 'adjudicarse la cuenta o hablar de ti en tercera persona' },
+  { rx: /\bning[uú]n[oa]?\s+(?:tipo\s+de\s+)?(?:abono|pago|aportaci|dep[oó]sito|movimiento)|\bsistema\b|\binstituci[oó]n\b|\baportaci[oó]n\b|\bentera\s+disposici[oó]n\b|\bjornada\b|\bvivienda\b|\befect[uú]\w*|\bestatus\b|\bsus\s+n[uú]meros\b/i, nombre: 'decir que no hay ningún pago, citar el sistema del banco o palabras de oficina' },
 ];
 
 // Revisa el mensaje del prompt del gestor contra lo que ese prompt le pidió
@@ -352,22 +390,95 @@ export const NO_DECIR_GESTOR_IA = [
 function vGestor(texto, g) {
   const t = String(texto || '');
   const fallos = [];
+  const v2 = Number(g.v) >= 2;
   const fijas = Array.isArray(g.fijas) ? g.fijas.map(String) : [];
   const faltan = fijas.filter(f => f && !t.includes(f));
   if (faltan.length) fallos.push('Esto va tal cual y no salió así: ' + faltan.map(f => '«' + f + '»').join(' '));
-  if (g.cierre && !t.includes(String(g.cierre))) fallos.push('El mensaje termina con «' + g.cierre + '», tal cual');
-  const libre = fijas.reduce((x, f) => x.replace(f, ''), t);
-  if (/[¿?]/.test(libre)) fallos.push('No le preguntes para cobrar: ofreces pasar y él decide');
+  // v424: el cierre va pegado a la última oración o aparte con mayúscula; las
+  // dos formas valen.
+  const cierre = String(g.cierre || '');
+  if (cierre && !t.toLowerCase().includes(cierre.toLowerCase())) fallos.push('El mensaje termina con «' + cierre + '», tal cual');
+  let libre = fijas.reduce((x, f) => x.replace(f, ''), t);
+  if (v2 && cierre) {
+    const i = libre.toLowerCase().lastIndexOf(cierre.toLowerCase());
+    if (i >= 0) libre = libre.slice(0, i) + libre.slice(i + cierre.length);
+  }
+  // Preguntas: solo donde la forma las pide («Saber qué pasó») o caben (el recado).
+  if (!(v2 && g.preguntas) && /[¿?]/.test(libre)) {
+    fallos.push(g.forma === 'documento' ? 'Un documento no lleva preguntas' : 'No le preguntes para cobrar: ofreces pasar y él decide');
+  }
+  const rxDe = (src, flags) => { try { return new RegExp(String(src), String(flags == null ? 'i' : flags)); } catch (e) { return null; } };
   if (g.clave) {
-    let rx = null;
-    try { rx = new RegExp(String(g.clave), String(g.claveFlags || 'i')); } catch (e) { rx = null; }
+    const rx = rxDe(g.clave, g.claveFlags || 'i');
     if (rx && !rx.test(libre)) fallos.push('Falta lo del ángulo: ' + String(g.claveTxt || ''));
   }
-  const dichas = NO_DECIR_GESTOR_IA.filter(f => f.rx.test(libre)).map(f => f.nombre);
+  // Lo que el chip exige (v424): la cantidad que se pide, las cifras de la
+  // oferta, la alternativa, la pregunta de «Saber qué pasó».
+  const digitos = libre.replace(/\D/g, '');
+  for (const x of (Array.isArray(g.exigir) ? g.exigir : [])) {
+    let ok = true;
+    if (x.digitos) ok = digitos.includes(String(x.digitos));
+    else if (Array.isArray(x.alguno)) ok = x.alguno.some(d => digitos.includes(String(d)));
+    else if (x.src) { const rx = rxDe(x.src, x.flags); ok = !rx || rx.test(libre); }
+    if (!ok) fallos.push('Falta ' + String(x.txt || ''));
+  }
+  for (const x of (Array.isArray(g.prohibir) ? g.prohibir : [])) {
+    const rx = rxDe(x.src, x.flags);
+    if (rx && rx.test(libre)) fallos.push('Eso no va: ' + String(x.txt || ''));
+  }
+  const lista = g.lista === 'doc' ? NO_DECIR_DOC_IA
+    : g.lista === 'recado' ? NO_DECIR_GESTOR_IA.filter(f => !f.recadoOk)
+    : NO_DECIR_GESTOR_IA;
+  const dichas = lista.filter(f => f.rx.test(libre)).map(f => f.nombre + (f.cambio ? ' (' + f.cambio + ')' : ''));
   if (dichas.length) fallos.push('Eso no lo dice él: ' + dichas.join(', '));
+  // v424: el cierre pegado detrás de un punto («completo., quedo…») o dos comas.
+  // («¿…?, de cualquier forma» sí es español: la coma tras la pregunta vale.)
+  if (/[.!]\s*,|,\s*,/.test(t)) fallos.push('Puntuación rota («., » o «, ,»): una sola coma o un punto');
+  // v424: lo que ya le mandó a esta persona no se repite (el modelo lo copiaba
+  // cuando se le enseñaba en el prompt; ahora solo lo revisa esto).
+  const copia = Array.isArray(g.anteriores) ? frasesCompartidasIA(libre, g.anteriores, 9) : '';
+  if (copia) fallos.push('Ya se lo dijiste igual en otro mensaje («' + copia + '»): dilo con otras palabras');
   return fallos.length
     ? res('gestor', 'critico', false, fallos.join(' | ') + '.')
     : res('gestor', 'critico', true);
+}
+
+// La primera secuencia de `n` palabras que `texto` comparte con alguno de
+// `otros` (sin mayúsculas ni signos), o '' si ninguna (v424).
+export function frasesCompartidasIA(texto, otros, n) {
+  const pal = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+  const vistos = new Set();
+  for (const o of otros) { const p = pal(o); for (let i = 0; i + n <= p.length; i++) vistos.add(p.slice(i, i + n).join(' ')); }
+  const p = pal(texto);
+  for (let i = 0; i + n <= p.length; i++) { const s = p.slice(i, i + n).join(' '); if (vistos.has(s)) return s; }
+  return '';
+}
+
+// El largo que pidió el chip de Extensión (o «Líneas exactas»), en oraciones
+// libres del chat o en renglones libres del documento. Aviso: un mensaje que
+// cumple todo lo demás no se repite por una oración de más (v424).
+function vGestorLargo(texto, g) {
+  const rango = Array.isArray(g.renglones) ? g.renglones : Array.isArray(g.libres) ? g.libres : null;
+  if (!rango) return res('gestor_largo', 'aviso', true, 'No aplica.');
+  const t = String(texto || '');
+  const fijas = Array.isArray(g.fijas) ? g.fijas.map(String) : [];
+  let n;
+  if (Array.isArray(g.renglones)) {
+    n = t.split('\n').map(l => l.trim()).filter(l => l && !fijas.includes(l)).length;
+  } else {
+    let libre = fijas.reduce((x, f) => x.replace(f, ''), t);
+    const cierre = String(g.cierre || '');
+    if (cierre) {
+      const i = libre.toLowerCase().lastIndexOf(cierre.toLowerCase());
+      if (i >= 0) libre = libre.slice(0, i) + libre.slice(i + cierre.length);
+    }
+    n = libre.split(/[.!?]+/).map(x => x.trim()).filter(x => x.split(/\s+/).filter(Boolean).length >= 3).length;
+  }
+  const [min, max] = rango;
+  const que = Array.isArray(g.renglones) ? 'renglón(es) tuyos' : 'oración(es) tuyas';
+  return (n >= min && n <= max)
+    ? res('gestor_largo', 'aviso', true)
+    : res('gestor_largo', 'aviso', false, `Se pidieron ${min === max ? min : min + ' a ' + max} ${que} y trae ${n}.`);
 }
 
 const PROMESAS_RESULTADO = [
@@ -577,6 +688,10 @@ export function cifrasAutorizadasIA(...valores) {
     const entero = s.replace(/[^\d]/g, '');
     if (entero) out.push(entero);
     for (const parte of s.split(/[^\d]+/)) if (parte) out.push(parte);
+    // v424: cada cantidad escrita con separadores («$2,500», «1,250.00») cuenta
+    // entera. Partida en «2» y «500», la oferta del PAX de mil pesos o más salía
+    // como cifra inventada aunque se copiara tal cual.
+    for (const m of s.match(/\d[\d.,]*\d/g) || []) out.push(m.replace(/[.,]\d{1,2}$/, '').replace(/\D/g, ''));
   }
   return [...new Set(out)];
 }
@@ -808,9 +923,19 @@ export function limpiarFirmaChatIA(texto, contexto) {
   return cuerpo.replace(/\s+$/, '');
 }
 
-function vFirma(texto, contexto) {
+function vFirma(texto, contexto, o) {
   const { cuerpo, tieneFirma } = separarFirma(texto);
   const n = norm(texto);
+  // v424: la notificación del prompt del gestor firma con su nombre, sin
+  // Controla Mx (decisión de Angel): esa firma, renglón por renglón, es la que
+  // se exige.
+  const firmaGestor = o && o.gestor && typeof o.gestor === 'object' ? String(o.gestor.firma || '') : '';
+  if (firmaGestor && (contexto === 'mensajes' || contexto === 'directos') && esDocumentoFormalIA(cuerpo)) {
+    const faltan = firmaGestor.split('\n').map(l => l.trim()).filter(l => l && !String(texto).includes(l));
+    return faltan.length
+      ? res('firma', 'critico', false, 'La notificación termina con su firma: ' + faltan.map(l => '«' + l + '»').join(' ') + '.')
+      : res('firma', 'critico', true);
+  }
   // ── EN CHAT LA FIRMA SOBRA, Y ESO ES UN AVISO, NO UN CRÍTICO ─────
   // Crítico dispararía la segunda pasada y cada segunda pasada se paga.
   // No hace falta: limpiarFirmaChatIA ya la quitó antes de validar, así
@@ -852,7 +977,11 @@ function vFirma(texto, contexto) {
 // en la línea de diagnóstico para que el gestor lo vea y decida.
 function vMontoUsado(cuerpo, o) {
   const esperadas = Array.isArray(o.cifrasEsperadas) ? o.cifrasEsperadas : [];
-  const monto = esperadas.find(x => Number(x) >= 100);
+  // v424: con el prompt del gestor se sabe qué cifra lleva el mensaje (el atraso,
+  // el pago sugerido o ninguna); el saldo del convenio no se escribe como atraso.
+  const g = o.gestor && typeof o.gestor === 'object' && 'montoEnTexto' in o.gestor ? o.gestor : null;
+  if (g && !(Number(g.montoEnTexto) > 0)) return res('monto', 'aviso', true, 'No aplica.');
+  const monto = g ? Number(g.montoEnTexto) : esperadas.find(x => Number(x) >= 100);
   if (!o.permitirCifras || !monto) return res('monto', 'aviso', true, 'No aplica.');
   const digitos = String(monto).replace(/\D/g, '');
   const enTexto = String(cuerpo || '').replace(/\D/g, '');
@@ -925,7 +1054,7 @@ function vCierre(cuerpoCrudo) {
   // ("me avise"). Se revisaron los 4 pools completos contra este mismo
   // hueco: comente, conteste y diga (usado 4 veces) tenían la misma
   // grieta, así que entran los cuatro, no solo el que se vio primero.
-  const pide = /\?/.test(ultima) || /(d[íi]game|\bdiga\b|av[íi]seme|\bavise\b|escr[íi]bame|conf[íi]rmeme|resp[óo]ndame|m[áa]ndeme|env[íi]eme|acl[áa]reme|\baclare\b|d[íi]gale|le marco|me confirma|qu[ée] le parece|le llamo|solicito|le solicito|quedo a la espera|quedo al pendiente|quedo pendiente|necesito su respuesta|indicando|indique|comunique|comunicar|manifieste|confirme|\bcomente\b|\bconteste\b|dar cumplimiento|con qu[ée] cantidad|qu[ée] cantidad|cu[áa]nto|plat[ií](?:c|qu)|cu[ée]nt(?:e|ame)|h[áa]game\s+saber|(?:saber|entender|conocer|escuchar)\s+(?:de\s+usted\s+)?(?:qu[ée]|c[óo]mo))/i.test(ultima);
+  const pide = /\?/.test(ultima) || /(d[íi]game|\bdiga\b|av[íi]seme|\bavise\b|escr[íi]bame|conf[íi]rmeme|resp[óo]ndame|m[áa]ndeme|env[íi]eme|acl[áa]reme|\baclare\b|d[íi]gale|le marco|me\s+marque|me\s+busque|me\s+llame|se\s+comunique|me confirma|qu[ée] le parece|le llamo|solicito|le solicito|quedo a la espera|quedo al pendiente|quedo pendiente|necesito su respuesta|indicando|indique|comunique|comunicar|manifieste|confirme|\bcomente\b|\bconteste\b|dar cumplimiento|con qu[ée] cantidad|qu[ée] cantidad|cu[áa]nto|plat[ií](?:c|qu)|cu[ée]nt(?:e|ame)|h[áa]game\s+saber|(?:saber|entender|conocer|escuchar)\s+(?:de\s+usted\s+)?(?:qu[ée]|c[óo]mo))/i.test(ultima);
   return pide
     ? res('cierre', 'aviso', true)
     : res('cierre', 'aviso', false, 'La última línea no pide nada concreto.');
@@ -1066,7 +1195,7 @@ export function validarSalidaIA(texto, opciones) {
     resultados.push(vLexicoCalle(n));
     resultados.push(vMuletillas(cuerpo, esDocumentoFormalIA(cuerpo), o.situacion));
     resultados.push(vFrasesAjenas(cuerpo));
-    resultados.push(vFirma(texto, contexto));
+    resultados.push(vFirma(texto, contexto, o));
     resultados.push(vFormato(cuerpo));
     resultados.push(vTruncado(cuerpo));
     resultados.push(vCierre(cuerpo));
@@ -1074,6 +1203,7 @@ export function validarSalidaIA(texto, opciones) {
     resultados.push(vRepeticion(cuerpo, o.previos));
     resultados.push(vPegado(cuerpo, o.notaOferta));
     if (o.gestor && typeof o.gestor === 'object') resultados.push(vGestor(cuerpo, o.gestor));
+    if (o.gestor && typeof o.gestor === 'object' && Number(o.gestor.v) >= 2) resultados.push(vGestorLargo(cuerpo, o.gestor));
   }
 
   const fallos = resultados.filter(r => !r.pasa);

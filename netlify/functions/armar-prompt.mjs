@@ -1259,10 +1259,17 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo) {
   // v423: con el prompt del gestor, la revisión sabe lo que se le pidió
   // (vGestor en ia-guardrail.js). Viaja en las opciones, así que también en
   // el paquete de la segunda vuelta si se pide aparte.
-  if (prompts.gestor && receta.nombre === 'ficha') {
+  if (prompts.gestor && (receta.nombre === 'ficha' || receta.nombre === 'libre')) {
     const extra = Array.isArray(prompts.gestor.cifrasExtra) ? prompts.gestor.cifrasExtra : [];
     receta.opciones = { ...receta.opciones, gestor: prompts.gestor,
-      cifrasEsperadas: [...(receta.opciones.cifrasEsperadas || []), ...extra] };
+      cifrasEsperadas: [...(receta.opciones.cifrasEsperadas || []), ...extra],
+      // v424: las cifras que la base escribe (el teléfono, los días, la firma
+      // del documento) son del código, no del modelo: se autorizan aunque la
+      // casilla de cifras esté apagada. Las demás siguen prohibidas.
+      ...(extra.length ? { permitirCifras: true } : {}),
+      // El largo lo revisa vGestor en oraciones (o renglones del documento):
+      // «Líneas exactas» ya no se cuenta en saltos de línea.
+      ...(Number(prompts.gestor.v) >= 2 ? { lineasEsperadas: 0, situacion: receta.opciones.situacion || (entrada.opciones || {}).etapa } : {}) };
   }
 
   // La primera vuelta es EXACTAMENTE la llamada de siempre.
@@ -1407,8 +1414,10 @@ export const handler = async (event) => {
   let prompts;
   try {
     // v423: el prompt del gestor va primero cuando aplica (armarGestorIA
-    // devuelve null si no); si no, el armador de siempre.
-    prompts = promptsDelCrudo || (PROMPT_V3 && armarGestorIA(entrada)) || armador(entrada);
+    // devuelve null si no); si no, el armador de siempre. v424: también antes
+    // que los prompts del crudo del número libre (los de negociación no
+    // aplican: su entrada no es de cobranza).
+    prompts = (PROMPT_V3 && armarGestorIA(entrada)) || promptsDelCrudo || armador(entrada);
   } catch (e) {
     // Un fallo aquí NO debe dejar al gestor sin mensaje: el teléfono
     // conserva su propio camino y puede armarlo él mismo. Por eso se
