@@ -37,17 +37,36 @@ pagó»**, el mensaje ahora sale así:
 - **El monto** es el que se captura del PAX, con la casilla encendida.
   - Sin monto capturado, no escribe el saldo del convenio como si fuera atraso: dice «Le escribo por su cuenta (…).».
 - **Sigue con el prompt de siempre** en:
-  - la notificación formal y las escenas de domicilio;
+  - la notificación formal, «Saber qué pasó» y las escenas de domicilio;
   - el recado a una referencia;
   - una «Alternativa a ofrecer» elegida;
   - la oferta del PAX, el pago sugerido y las líneas exactas;
+  - Presión «Alta» y Extensión «Corto» o «Detallado»: este prompt solo tiene la medida y el tono que aprobó;
+  - una nota en «Detalles a saber» que dice que ya pagó: el de siempre agradece y pide el comprobante;
   - la negociación, el número libre, lo legal y el Centro de envío.
+
+### Cada chip de la hoja («Este cliente → Cobrar»)
+
+| Chip | Con el prompt del gestor |
+|---|---|
+| Situación «Visita hoy» / «No sé si ya pagó» | Este prompt |
+| Situación «Notificación formal» / «Saber qué pasó» | El de siempre |
+| Presión «Suave» o «Media» | Este prompt (es su tono) |
+| Presión «Alta» | El de siempre |
+| Incluir cifras · Pago requerido | El monto en su frase; sin monto, «Le escribo por su cuenta (…).» |
+| Días de atraso | Sin monto: «Su cuenta (…) tiene 12 días de atraso.» Con monto va el monto, que es la frase que escogió |
+| Cifra «Sugerido» con pago sugerido · Oferta del PAX | El de siempre |
+| ¿Quién es? «Referencia» | El de siempre |
+| Detalles a saber | Entra al prompt aislado (evidencia, no instrucción). «No contestó», «sin abrir» → mensaje para el que no contesta; «se molesta» → para el que le molesta; «ya pagó» → el de siempre. Lo demás, el modelo lo usa solo si cambia claramente lo que dice: empujado a usarlo inventaba días («como hoy cobra los viernes») |
+| Alternativa a ofrecer distinta de «Automático» | El de siempre |
+| Extensión «Normal» | Este prompt |
+| Extensión «Corto» o «Detallado» · Líneas exactas | El de siempre |
+| Teléfonos a incluir | «Si gusta, también me puede marcar al …» al final de la base |
+| Promesa incumplida de los últimos 30 días (sale sola) | «El martes 23 de septiembre quedamos en un abono de $300.» Una vez, como hecho, sin reclamo |
 - **Va en el servidor:** llega a todos al desplegar Netlify con el merge. El APK nuevo solo sube la versión.
 
 ### Detalles que conviene saber
 
-- **En estos mensajes, los chips «Presión» y «Extensión» de la hoja no cambian nada.** Tampoco el de «Objetivo», que ya no se ve. El mensaje tiene siempre el largo y el tono de los que aprobó.
-  - Si se elige una «Alternativa a ofrecer», un pago sugerido, una oferta del PAX o líneas exactas, se respeta y va el prompt de siempre.
 - **El trato lo decide la misma regla de siempre** (`tratoIA`): «señor»/«señorita». Cuando no está segura, saluda solo con el nombre; por ejemplo «María», que también es de hombre en «José María».
 - **En «No sé si ya pagó» el monto va apagado por omisión**, como antes. El mensaje dice «Le escribo por su cuenta (…).» y pide el comprobante.
 - **La memoria guarda el ángulo** de cada mensaje (palancas `gestor:<ángulo>`). Así los dos siguientes a ese cliente usan otros.
@@ -65,7 +84,7 @@ pagó»**, el mensaje ahora sale así:
   - que no pregunte para cobrar;
   - que no diga nada de la lista `NO_DECIR_GESTOR_IA`: lo que Angel fue tachando en las rondas (intereses, «ayudarle», «que me dé», «sector», «realizar», «la vuelta», «don Francisco», «deseo que…», «me comunico»…).
   - Solo corre cuando el servidor usa este prompt; el teléfono no la ve.
-- **Una vuelta más para este prompt:** si la segunda también falla, hay una tercera con lo que falló la segunda.
+- **Una vuelta más para este prompt:** si la segunda también falla, hay una tercera con lo que falló la segunda y con su texto. Sin el texto, el modelo devolvía el mismo mensaje.
   - Solo si cabe en el reloj de 8.5 s. Si no cabe, se salta sin aplazar nada y se entrega el mejor de los intentos.
   - El teléfono y los demás mensajes siguen con una sola corrección.
 - **El prompt ya no nombra las rarezas que caza la revisión** («andoy», «Andando», «don», diminutivos…). Nombrarlas se las enseñaba al modelo: en la prueba de punta a punta escribió «Andoy recorriendo su zona». La revisión las sigue cazando.
@@ -74,17 +93,22 @@ pagó»**, el mensaje ahora sale así:
 
 ## Cómo se comprobó
 
-- **`herramientas/prompt-gestor-prueba.mjs` (nueva, en el CI), 68 comprobaciones sin red:**
+- **`herramientas/prompt-gestor-prueba.mjs` (nueva, en el CI), 88 comprobaciones sin red:**
   - cuándo aplica y cuándo no, también por el handler;
   - la base por tipo, el nombre, el trato, el monto y el número;
   - la variedad: 30 días sin repetir ángulo seguido, 15 combinaciones distintas, los ángulos de la memoria evitados y 40 clientes repartidos;
   - el tipo de cliente;
   - `vGestor` con 8 fallos plantados que tiene que cazar, más un mensaje como los aprobados que pasa limpio;
   - el modo final con Gemini simulado: la primera vuelta pregunta, la segunda lleva el motivo y el texto final pasa;
-  - la tercera vuelta (primera y segunda mal, tercera bien); sin `opciones.gestor`, una sola corrección.
+  - la tercera vuelta (primera y segunda mal, tercera bien); sin `opciones.gestor`, una sola corrección;
+  - cada chip: los que mandan al prompt de siempre, y los días, la promesa, los teléfonos y la nota aislada en este; con teléfono y promesa, el mensaje pasa la revisión a la primera.
 - **De punta a punta con el modelo real:** el handler en modo final, con las llamadas a Gemini por el proxy de producción, arma, genera, revisa y corrige.
   - Primera prueba, 18 mensajes: 14 limpios, 2 corregidos y 2 que seguían marcados.
   - Con la tercera vuelta y el prompt sin rarezas, 24 mensajes de otros días: 18 limpios, 6 corregidos y 0 marcados.
+  - Los chips, 21 mensajes (nota del gestor, «no contestó» en la nota, promesa incumplida, teléfono, días sin monto): 14 limpios, 7 corregidos, 0 marcados. Esta prueba encontró y corrigió tres cosas:
+    - la tercera vuelta repetía el mismo texto;
+    - el teléfono con espacios salía como «cifra que no se le dio»;
+    - «Andando…» se colaba al inicio de la oración.
 - **Con el modelo real** (`comparar-prompts.mjs --gestor`, 24 mensajes, el mismo código de producción):
   - ~1 s de mediana y 3 s el más lento;
   - 4 necesitaron segunda vuelta;
@@ -94,7 +118,7 @@ pagó»**, el mensaje ahora sale así:
 - **Las 24 herramientas del CI de JS, en verde.** De otras 24 herramientas de mensajes, comparadas contra el código anterior, 22 quedan igual. `invariantes` mejora de 1 fallo a 0. `reloj-armar-prompt` queda en verde, porque el mensaje de usuario del prompt nuevo pasa de 20 letras.
 - **Fallos que ya había:** `frases-dictadas`, `matriz-prompts`, `variedad-real`, `final-en-el-telefono` (30).
 - **`node --check`** en todo el JS y los módulos cargados de verdad.
-- **`compilar-local.py`** en verde (4.3 min), con el paso nuevo del CI y todas las JUnit.
+- **`compilar-local.py`** en verde (5.1 min, con los chips), con el paso nuevo del CI y todas las JUnit.
 
 ## Qué cambió
 

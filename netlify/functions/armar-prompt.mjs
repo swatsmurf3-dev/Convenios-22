@@ -1259,7 +1259,11 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo) {
   // v423: con el prompt del gestor, la revisión sabe lo que se le pidió
   // (vGestor en ia-guardrail.js). Viaja en las opciones, así que también en
   // el paquete de la segunda vuelta si se pide aparte.
-  if (prompts.gestor && receta.nombre === 'ficha') receta.opciones = { ...receta.opciones, gestor: prompts.gestor };
+  if (prompts.gestor && receta.nombre === 'ficha') {
+    const extra = Array.isArray(prompts.gestor.cifrasExtra) ? prompts.gestor.cifrasExtra : [];
+    receta.opciones = { ...receta.opciones, gestor: prompts.gestor,
+      cifrasEsperadas: [...(receta.opciones.cifrasEsperadas || []), ...extra] };
+  }
 
   // La primera vuelta es EXACTAMENTE la llamada de siempre.
   const contenidos = prompts.contents || [{ parts: [{ text: prompts.userPrompt }] }];

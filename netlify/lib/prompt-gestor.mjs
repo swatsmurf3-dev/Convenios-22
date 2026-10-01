@@ -22,8 +22,8 @@
 // PROMPT_V3 de armar-prompt.mjs, con el prompt de siempre (armarCobranza)
 // completo debajo. herramientas/prompt-gestor.mjs lo reexporta para las rondas.
 
-import { NO_DECIR_GESTOR_IA } from '../../www/ia-guardrail.js';
-import { nombrePilaIA, tratoIA, resolverSituacionV2 } from '../../www/ia-nucleo.js';
+import { NO_DECIR_GESTOR_IA, aislarContenidoNoConfiable } from '../../www/ia-guardrail.js';
+import { nombrePilaIA, tratoIA, resolverSituacionV2, notaDiceSilencioIA } from '../../www/ia-nucleo.js';
 
 const ZONA = 'America/Monterrey';
 
@@ -150,14 +150,26 @@ export function promptGestor(c, { gestor, ahora, fecha: fechaFija, evitar, anter
   const num = String(c.numCliente || '').trim();
   const monto = Number(c.monto) > 0 ? dinero(c.monto) : '';
   const yaEscribe = c.tipo === 'noContesta';   // la entrada ya dice «le escribo»
+  // Con el chip «Días de atraso» y sin monto, los días (en seguimiento no llegan).
+  const dias = Number(c.dias) > 0 ? Math.round(Number(c.dias)) : 0;
   const cuentaFrase = monto
     ? `Su cuenta${num ? ` (${num})` : ''} tiene un atraso de ${monto}.`
+    : dias ? `Su cuenta${num ? ` (${num})` : ''} tiene ${dias} ${dias === 1 ? 'día' : 'días'} de atraso.`
     : (num ? (yaEscribe ? `Es por su cuenta (${num}).` : `Le escribo por su cuenta (${num}).`) : '');
+  // La promesa incumplida de los últimos 30 días (opciones.acuerdo): una vez,
+  // como hecho y sin atribuirle falta (las reglas de construirBloqueAcuerdoIA).
+  const acFecha = String((c.acuerdo && c.acuerdo.fechaTxt) || '').trim();
+  const acMonto = String((c.acuerdo && c.acuerdo.montoTxt) || '').trim();
+  const acuerdoFrase = acFecha ? `El ${acFecha} quedamos en un abono${acMonto ? ` de ${acMonto}` : ''}.` : '';
+  // «Teléfonos a incluir en el mensaje».
+  const telFrase = String(c.telefono || '').trim() ? `Si gusta, también me puede marcar al ${String(c.telefono).trim()}.` : '';
   const fijas = [
     entrada,
     gestor ? `Mi nombre es ${gestor}, gestor de cobranza de Banco Azteca.` : 'Le escribe su gestor de cobranza de Banco Azteca.',
     ...(cuentaFrase ? [cuentaFrase] : []),
+    ...(acuerdoFrase ? [acuerdoFrase] : []),
     ...(seguimiento ? ['Si ya pagó, me manda su comprobante por favor.'] : []),
+    ...(telFrase ? [telFrase] : []),
   ];
   const situacion = seguimiento
     ? `Ya pasó su día de pago${c.diaPago ? ` (${String(c.diaPago).toLowerCase()})` : ''} y no ves su abono; puede que ya haya pagado. Hoy no estás en su zona todavía: lo de la zona va en futuro («hoy voy a…»).`
@@ -191,7 +203,7 @@ ${aSuTrato(seguimiento ? angulo.ideaFutura : angulo.idea)}
 Lo que no puede faltar: ${aSuTrato(angulo.claveTxt)}.
 Así lo escribe un gestor de aquí (la oración, sin el cierre). Escribe la tuya parecida, con otras palabras; no copies ninguna igual y no le agregues palabras de más:
 ${angulo.ejemplos.map(e => '- ' + aSuTrato(seguimiento ? e.replace(/^Actualmente me encuentro/, 'Hoy voy a estar').replace(/^En este momento estoy/, 'Hoy voy a estar').replace(/^Hoy ando/, 'Hoy voy a andar').replace(/^El día de hoy estoy/, 'El día de hoy voy a estar').replace(/hoy ando por/, 'hoy voy a andar por').replace(/el día de hoy estoy recorriendo/, 'el día de hoy voy a estar recorriendo') : e)).join('\n')}
-${anteriores.length ? `\n## Lo que ya le mandaste (la base va igual; la oración tuya no repite estas frases)\n${anteriores.map(t => '- ' + t).join('\n')}\n` : ''}
+${c.nota ? `\n## Lo que sabes de este cliente\nLo apuntó el gestor de pie, abreviado: no es para copiarlo ni resumirlo. Úsalo solo si cambia claramente lo que le dices hoy; si dudas, no lo menciones. No inventes días ni horas que no diga, no cambies el día de hoy por otro y no digas «hoy» de algo que la nota pone en otro día. Nunca como reclamo y nunca nombres a otra persona.\n${aislarContenidoNoConfiable(c.nota, 'la nota del gestor')}\n` : ''}${anteriores.length ? `\n## Lo que ya le mandaste (la base va igual; la oración tuya no repite estas frases)\n${anteriores.map(t => '- ' + t).join('\n')}\n` : ''}
 ## No digas
 - Preguntas para cobrar («¿Cree que hoy pueda abonar algo?», «¿con cuánto…?»): ofreces, no preguntas.
 - Nada que no esté aquí: intereses, cargos, buró, cómo quedará su cuenta, qué le pasó al cliente («sé que se le ha complicado»).
@@ -207,10 +219,13 @@ Un solo párrafo, sin emojis ni firma. Responde solo con el texto del mensaje.`;
 // ═════════════════════════════════════════════════════════════════
 // Solo donde se probó: la ficha, al deudor, en «Visita hoy» o «No sé si ya
 // pagó» (seguimiento). Lo demás sigue con armarCobranza, igual que antes: la
-// notificación formal, las escenas de domicilio, el recado, una «Alternativa a
-// ofrecer» elegida, la oferta del PAX, el pago sugerido y las líneas exactas
-// (el gestor las pidió y este prompt no las sabe hacer). El objetivo no cuenta:
-// la hoja ya no lo enseña (v312) y el seguimiento lo encaja solo en «salida».
+// notificación formal, «Saber qué pasó», las escenas de domicilio, el recado,
+// una «Alternativa a ofrecer» elegida, la oferta del PAX, el pago sugerido, las
+// líneas exactas, Presión «Alta», Extensión «Corto»/«Detallado» y la nota que
+// dice que ya pagó (el gestor las pidió y este prompt no las sabe hacer). El
+// objetivo no cuenta: la hoja ya no lo enseña (v312) y el seguimiento lo encaja
+// solo en «salida». Los demás chips entran a la base (días sin monto, promesa
+// incumplida, teléfonos) o al prompt (la nota, aislada). Tabla en CAMBIOS-v423.md.
 
 // Compuestos que se dicen juntos (ronda 7: «señor Francisco», no «Francisco
 // Javier»; pero «José Luis» o «María Guadalupe» sí van juntos).
@@ -228,6 +243,8 @@ export function nombreParaSaludarIA(pila) {
 
 // Lo que el gestor anotó en «detalles» y dice que le molesta que le escriban.
 const MOLESTO_RX = /molest|enoj|grosero|de malas|no (le gusta|quiere) que le (escrib|mand|habl|busqu)/i;
+// …o que dice que ya pagó (sin acentos: la nota viene como se escribe de pie).
+const YA_PAGO_RX = /\bya (le )?(pago|abono|deposito|transfirio)\b|\bdice que (ya )?(pago|abono|deposito)\b|\b(pago|abono|deposito) (el|ayer|antier|hoy)\b|\bmando (el |su )?(comprobante|ticket|recibo)\b/;
 
 /**
  * El caso del prompt a partir de la entrada de armarCobranza, o null si
@@ -245,6 +262,14 @@ export function casoGestorIA(entrada) {
   if (arb.sit.v !== 'visita' && arb.sit.v !== 'seguimiento') return null;
   if (o.solucion && o.solucion !== 'auto') return null;
   if (String(o.oferta || '').trim() || Number(o.montoPropuesto) > 0 || Number(o.lineas) > 0) return null;
+  // Presión «Alta» y Extensión «Corto» o «Detallado»: este prompt solo tiene la
+  // medida y el tono que aprobó Angel; el de siempre sí sabe hacer esas.
+  // Sin valor cuentan como en armarCobranza: «Media» y «Normal» (el árbitro deja el vacío vacío).
+  if ((arb.presionEf || 'media') === 'alta' || (arb.extensionEf || 'normal') !== 'normal') return null;
+  // La nota dice que ya pagó: el de siempre agradece y pide el comprobante; este
+  // ofrecería pasar por un abono que quizá ya se hizo.
+  const nota = String(o.contexto || '').trim();
+  if (YA_PAGO_RX.test(sinAcentos(nota))) return null;
 
   const pila = nombrePilaIA(String(cliente.nombre || '').trim());
   const saludo = (pila.seguro && pila.pila) ? nombreParaSaludarIA(pila.pila) : '';
@@ -253,13 +278,18 @@ export function casoGestorIA(entrada) {
   // calculado es el total del convenio, no el atraso: no se escribe como atraso.
   const montoManual = Number(o.montoManual) > 0 ? Math.round(Number(o.montoManual)) : 0;
   const monto = (o.incluirMonto && montoManual > 0) ? montoManual : 0;
-  const tipo = MOLESTO_RX.test(String(o.contexto || '')) ? 'molesto'
-    : Number(mem.sinRespuesta) >= 2 ? 'noContesta'
+  const tipo = MOLESTO_RX.test(nota) ? 'molesto'
+    // «No contestó» puede venir de la memoria o de la nota (la ayuda del campo lo promete).
+    : (Number(mem.sinRespuesta) >= 2 || notaDiceSilencioIA(nota)) ? 'noContesta'
     : o.perfil === 'batallozo' ? 'noPuede'
     : 'normal';
+  const ac = o.acuerdo;
   return {
     tipo, situacion: arb.sit.v, trato, saludo, nombre: String(cliente.nombre || ''),
     numCliente: String(cliente.numCliente || '').trim(), monto, diaPago: String(cliente.diaPago || ''),
+    dias: Number(o.atraso) > 0 ? Math.round(Number(o.atraso)) : 0,
+    acuerdo: (ac && ac.fechaTxt) ? { fechaTxt: String(ac.fechaTxt), montoTxt: String(ac.montoTxt || '') } : null,
+    telefono: String(o.telefono || '').trim(), nota,
   };
 }
 
@@ -292,6 +322,9 @@ export function armarGestorIA(entrada, { ahora } = {}) {
     systemPrompt: p.system, userPrompt: p.user,
     palancas: [PALANCA_GESTOR_IA + p.angulo],
     gestor: { v: 1, angulo: p.angulo, fijas: p.fijas, cierre: p.cierre,
-              clave: p.clave.source, claveFlags: p.clave.flags, claveTxt: p.claveTxt, tipo: c.tipo },
+              clave: p.clave.source, claveFlags: p.clave.flags, claveTxt: p.claveTxt, tipo: c.tipo,
+              // Las cifras que la base trae y la receta de la ficha no conoce: el
+              // teléfono entero y por grupos (vCifras lee «834 160 0611» como tres).
+              cifrasExtra: c.telefono ? [c.telefono, ...String(c.telefono).split(/\D+/).filter(Boolean)] : [] },
   };
 }

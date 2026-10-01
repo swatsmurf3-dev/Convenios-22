@@ -339,7 +339,8 @@ export const NO_DECIR_GESTOR_IA = [
   { rx: /\bdeseo\s+que\b|\bde\s+salud\b|\bme\s+interesa\b|\bme\s+comunico\b|\bcomprendo\b|\bimprevistos?\b|\bse\s+aprietan\b|\bfacilitar\w*|\ben\s+sus\s+manos\b/i, nombre: '«deseo que…», «de salud», «me interesa saber», «me comunico», «comprendo», «imprevistos», «facilitarle»' },
   { rx: /\bnos\s+(podr[ií]a|puede)\b|\bsuma\b|\baport\w*|\bme\s+adapto\b|\bdebida\b|\btrasladar\w*/i, nombre: '«nos podría apoyar», «suma», «aportar», «me adapto»' },
   { rx: /\bsector\b|\bcolonia\b|\bdisposici[oó]n\b|\bdispone\b|\brealiz\w*|\bcubrir\b|\brecog\w*|\bcontemplad\w*|\bprevist\w*|\brondando\b|\blaborando\b/i, nombre: '«sector», «colonia», «cuenta con la disposición», «realizar», «cubrir», «recoger», «contemplado», «laborando»' },
-  { rx: /(^|[.!]\s+)Andando\b|\bAndaré\b/, nombre: 'frase sin verbo («Andando por…»)', enPrompt: false },
+  // (^\s*: vGestor quita la base y la oración libre queda con espacios delante.)
+  { rx: /(^\s*|[.!]\s+)Andando\b|\bAndaré\b/, nombre: 'frase sin verbo («Andando por…»)', enPrompt: false },
 ];
 
 // Revisa el mensaje del prompt del gestor contra lo que ese prompt le pidió
@@ -1251,7 +1252,9 @@ export async function revisarYCorregirIA(textoCrudo, opciones, regenerar) {
   if ((opciones || {}).gestor) {
     let tercero = null;
     try {
-      tercero = await regenerar(bloqueCorreccionIA(gr2), { extra: true });
+      // Con lo que falló la segunda Y su texto: el modelo de hoy ignora la
+      // temperatura y, con la misma corrección, devolvía el mismo mensaje.
+      tercero = await regenerar(bloqueCorreccionIA(gr2) + '\nTu intento anterior volvió a fallar. Escríbelo distinto, sin repetir sus palabras:\n«' + segundo + '»', { extra: true });
     } catch (e) {
       console.warn('[ConvAU guardrail] la tercera vuelta falló:', e && e.message);
     }

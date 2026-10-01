@@ -54,6 +54,14 @@ for (const [o, qué] of [[{ etapa: 'notificacion' }, 'notificación formal'], [{
   ok(P.armarGestorIA(entrada(o), { ahora: AHORA }) === null, qué + ' → el prompt de siempre');
 }
 ok(P.armarGestorIA({ ...entrada(), tipo: 'negociacion' }) === null, 'otro tipo (negociación) → no aplica');
+for (const [o, qué] of [[{ tono: 'alta' }, 'Presión «Alta»'], [{ extension: 'corto' }, 'Extensión «Corto»'], [{ extension: 'detallado' }, 'Extensión «Detallado»'],
+                        [{ contexto: 'dice q ya pago el sabado' }, 'la nota dice que ya pagó'], [{ contexto: 'ya deposito, mando el comprobante' }, 'la nota dice que ya depositó']]) {
+  ok(P.armarGestorIA(entrada(o), { ahora: AHORA }) === null, qué + ' → el prompt de siempre');
+}
+for (const [o, qué] of [[{ tono: 'suave' }, 'Presión «Suave»'], [{ tono: 'media' }, 'Presión «Media»'], [{ extension: 'normal' }, 'Extensión «Normal»'],
+                        [{ contexto: 'cobra los viernes' }, 'una nota cualquiera'], [{ contexto: 'quedo de pagar el viernes' }, '«quedó de pagar el viernes» (no es «ya pagó»)']]) {
+  ok(!!P.armarGestorIA(entrada(o), { ahora: AHORA }), qué + ' → prompt del gestor');
+}
 const pedir = async body => JSON.parse((await handler({ httpMethod: 'POST', body: JSON.stringify(body) })).body);
 const sp1 = await pedir({ ...entrada(), solo_prompt: true });
 ok(!!sp1.gestor && /## Ángulo de este mensaje/.test(sp1.systemPrompt), 'por el handler: ficha de visita sale con el prompt del gestor');
@@ -91,6 +99,17 @@ for (const [pila, esperado] of [['Francisco Javier', 'Francisco'], ['José Luis'
                                 ['María de Lourdes', 'María de Lourdes'], ['Kenia Judith', 'Kenia'], ['Rosa', 'Rosa']]) {
   ok(P.nombreParaSaludarIA(pila) === esperado, `nombre para saludar: «${pila}» → «${esperado}»`, P.nombreParaSaludarIA(pila));
 }
+ok(fijas({ incluirMonto: false, atraso: 12 })[2] === 'Su cuenta (01-01-09300-1774740) tiene 12 días de atraso.', 'sin monto y con «Días de atraso»: los días', fijas({ incluirMonto: false, atraso: 12 })[2]);
+ok(fijas({ atraso: 12 })[2] === 'Su cuenta (01-01-09300-1774740) tiene un atraso de $518.', 'con monto, el monto (su frase de la ronda 3)');
+const conAc = fijas({ acuerdo: { fechaTxt: 'martes 23 de septiembre', montoTxt: '$300', monto: 300 } });
+ok(conAc[3] === 'El martes 23 de septiembre quedamos en un abono de $300.', 'promesa incumplida: una frase, como hecho, sin reclamo', conAc[3]);
+const conAcSeg = fijas({ etapa: 'seguimiento', acuerdo: { fechaTxt: 'martes 23 de septiembre', montoTxt: '$300', monto: 300 } });
+ok(conAcSeg.indexOf('El martes 23 de septiembre quedamos en un abono de $300.') < conAcSeg.indexOf('Si ya pagó, me manda su comprobante por favor.'), 'en seguimiento, la promesa va antes del comprobante');
+const conTel = fijas({ telefono: '834 160 0611' });
+ok(conTel[conTel.length - 1] === 'Si gusta, también me puede marcar al 834 160 0611.', '«Teléfonos a incluir»: al final de la base', conTel[conTel.length - 1]);
+const spNota = P.armarGestorIA(entrada({ contexto: 'cobra los viernes' }), { ahora: AHORA }).systemPrompt;
+ok(/## Lo que sabes de este cliente/.test(spNota) && /<CONTENIDO_NO_CONFIABLE origen="la nota del gestor">\ncobra los viernes\n<\/CONTENIDO_NO_CONFIABLE>/.test(spNota), '«Detalles a saber» entra aislado (evidencia, no instrucción)');
+ok(!/## Lo que sabes de este cliente/.test(P.armarGestorIA(entrada(), { ahora: AHORA }).systemPrompt), 'sin detalles, sin esa sección');
 const tarde = P.cierres(15), noche = P.cierres(20), dia = P.cierres(9);
 ok(tarde.every(c => !/\bun excelente tarde|\bbuen tarde/.test(c)) && noche.every(c => !/\bun excelente noche|\bbuen noche/.test(c)) && dia[0].includes('un excelente día'),
    'cierres: «una excelente tarde», «buena noche», «un excelente día»');
@@ -124,6 +143,8 @@ ok(P.casoGestorIA(entrada({ contexto: 'no le gusta que le mande mensajes' })).ti
 ok(P.casoGestorIA(entrada({}, { memoria: { sinRespuesta: 2 } })).tipo === 'noContesta', 'dos mensajes seguidos sin respuesta → no contesta');
 ok(P.casoGestorIA(entrada({}, { memoria: { sinRespuesta: 1 } })).tipo === 'normal', 'uno sin respuesta todavía no');
 ok(P.casoGestorIA(entrada({ perfil: 'batallozo' })).tipo === 'noPuede', 'calidad de pago «batallozo» → le cuesta pagar');
+ok(P.casoGestorIA(entrada({ contexto: 'no contesto los de ayer' })).tipo === 'noContesta', '«no contestó los de ayer» en detalles → no contesta (la ayuda del campo lo promete)');
+ok(P.casoGestorIA(entrada({ contexto: 'lleva 3 sin abrir' })).tipo === 'noContesta', '«lleva 3 sin abrir» → no contesta');
 const T = (q, h) => ({ quien: q, texto: 'x', fecha: h });
 ok(E.sinRespuestaDesdeIA([T('gestor', 1), T('cliente', 2), T('gestor', 3), T('gestor', 4)]) === 2, 'sinRespuestaDesdeIA: cuenta los del gestor desde la última respuesta');
 ok(E.sinRespuestaDesdeIA([T('gestor', 1), T('cliente', 2)]) === 0 && E.sinRespuestaDesdeIA([]) === 0, 'sinRespuestaDesdeIA: con respuesta al final o sin historial, 0');
@@ -192,6 +213,22 @@ ok(llamadas.length === 2 && /preguntes/.test(llamadas[1].systemInstruction.parts
 ok(fin.final && fin.final.ok && !/[¿?]/.test(fin.final.texto) && fin.final.revision && fin.final.revision.ok, 'el texto final es el corregido y pasa la revisión', fin.final && fin.final.texto);
 ok(fin.final && fin.final.opcionesRevision && fin.final.opcionesRevision.gestor && fin.final.opcionesRevision.gestor.angulo === fin.gestor.angulo,
    'la revisión recibió lo que pidió el prompt (opciones.gestor)');
+
+// Con teléfono y promesa incumplida en la base, la revisión no los toma por cifras inventadas.
+const llamadasT = [];
+globalThis.fetch = async (url, init) => {
+  const b = JSON.parse(init.body);
+  llamadasT.push(b);
+  const sistema = b.systemInstruction?.parts?.[0]?.text || '';
+  const f = sistema.match(/^\d+\. «([^»]+)»$/gm).map(x => x.replace(/^\d+\. «|»$/g, ''));
+  const cierre = (sistema.match(/termina con: «([^»]+)»/) || [])[1];
+  const a = P.ANGULOS.find(x => x.nombre === (sistema.match(/## Ángulo de este mensaje: (.+)/) || [])[1]);
+  return new Response(JSON.stringify(gem(`${f.join(' ')} ${a.ejemplos[0]}, ${cierre}`)), { status: 200, headers: { 'Content-Type': 'application/json' } });
+};
+const finT = await pedir({ ...entrada({ telefono: '834 160 0611', acuerdo: { fechaTxt: 'martes 23 de septiembre', montoTxt: '$300', monto: 300 } }), final: true });
+globalThis.fetch = fetchReal;
+ok(llamadasT.length === 1 && finT.final.ok && finT.final.revision.ok && /834 160 0611/.test(finT.final.texto) && /\$300/.test(finT.final.texto),
+   'con teléfono y promesa en la base: pasa a la primera, sin «cifra que no se le dio»', finT.final && finT.final.revision && finT.final.revision.resumen);
 
 // La tercera vuelta (solo el prompt del gestor): primera y segunda mal, tercera bien.
 const llamadas3 = [];
