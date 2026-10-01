@@ -65,7 +65,46 @@ del mapa ahora tiene texto y el ← de la colonia mide 48dp.
 
 ## Cómo se comprobó
 
-(se completa al terminar)
+Se hizo en tres pasos, cada uno validado antes de juntarlos:
+1. el contrato A–Z;
+2. la búsqueda;
+3. la pantalla.
+
+- **`espejo-cartera-todos.mjs`: 21 comprobaciones, 0 problemas.**
+  - El orden contra `localeCompare(…, 'es')` de la ICU, en 4,000 listas al azar (hasta 607 clientes en 25 zonas) y en 211,600 pares de nombres y zonas.
+  - Las trampas de los datos reales: nombre null, número o booleano, NBSP, espacios de más, Ñ, nombres de 26 letras, «Sin zona», clienteId repetidos y numCliente de 20 dígitos guardado como número.
+  - Los textos, en 252 combinaciones de filtro, búsqueda y total. Ninguno sale vacío.
+  - Cuatro negativas que tienen que salir rojas: orden por código, «Sin nombre» en la S, repetidos sin descartar y «Sin zona» en la S.
+  - Genera `CarteraTodosTest.kt`.
+- **`espejo-cartera-contrato.mjs`: la búsqueda nueva, idéntica en Kotlin y en el JS de `index.html`.**
+  - Una cartera fija con una trampa por cliente y 33 búsquedas, cada una con las dos reglas (23 cambian de una a otra).
+  - Los 13 ejemplos que tienen que salir: «juan perez» → PEREZ HERNANDEZ JUAN, «nunez» → NUÑEZ y Núñez, «160-06» → 834 160 0611 y 8341600611…
+  - 1,500 carteras al azar con la regla nueva y 600 con el interruptor al revés, en los dos lados.
+  - Exige que los dos interruptores valgan igual.
+  - Negativas nuevas: la búsqueda de la v427 con JS en la nueva, sin quitar acentos, sin teléfono y con las palabras en orden.
+- **JUnit:** `CarteraTodosTest` (9 pruebas) y `CarteraContratoTest` (18) en verde.
+- **`compilar-local.py` en verde** (8.6 min): todos los pasos del CI, con todas las JUnit, el APK y su verificación de integridad.
+- **Con los tres interruptores en `false`**, Kotlin compila (`compileDebugKotlin`).
+- `sin-webview.mjs` (23 comprobaciones, 30 negativas), `balance-kotlin.py` (110 archivos), todos los XML de `res/` y `node --check` del JS de `index.html`: sin problemas.
+
+### El azar de los espejos se repetía
+
+Al juntar los pasos, el espejo del contrato se puso rojo en una comprobación de cobertura. Ya no salía ninguna cartera «arreglo» ni ningún `"9" >= "30"`.
+
+La causa no era la búsqueda. Era el generador al azar: `semilla * 1103515245` en doble pasa de 2⁵³ y pierde los bits de abajo. Desde la semilla del espejo, la serie cae en un **ciclo de 10,466 valores**. Las «1,500 carteras al azar» eran mucho menos variadas de lo que decían, y al agregar búsquedas el ciclo se movió a una zona sin esas trampas.
+
+- En los dos espejos de Cartera el paso ahora es `Math.imul`, exacto.
+- Cada uno tiene una comprobación nueva: un millón de valores sin repetirse. Con el paso viejo se pone roja (se repite a los 13,888).
+- Dos umbrales de cobertura estaban calibrados sobre el ciclo corto y se ajustaron:
+  - búsquedas que cambian de regla: más de 40 (salen ~65);
+  - la negativa de la búsqueda recortada: más de 10 de 60 paseos (salen 17–25).
+
+**Lo que destapó el azar arreglado.** Hay tres diferencias entre Kotlin y JS que **ya estaban en la v427**: se comprobó corriendo el espejo de la v427 con el mismo arreglo. No las trae la v428 y no tocan la lista A–Z, que se arma con los grupos por urgencia y no con los de zona.
+- `fechaJs("0007-13-01")`: V8 la lee como una fecha de 2001 y el port da NaN. Es una fecha basura.
+- `gruposZona[i].total`: Kotlin cuenta un cliente más que JS en una zona, en una cartera de cada 1,500. Tiene que ver con los «eco» de No contactables.
+- El orden de zonas con nombre de número («0» y «10») en un caso con ecos.
+
+Con eso, `espejo-cartera-contrato.mjs` da 259 de 271. Las 12 que fallan son esas tres en las 4 zonas horarias. Quedan como **fallos preexistentes conocidos** (ver Pendiente).
 
 ### Pruebas en el teléfono
 
@@ -79,6 +118,11 @@ del mapa ahora tiene texto y el ← de la colonia mide 48dp.
 8. Con ⋮ → Resumen de cartera → Vencidos: el renglón dice «Todos · Vencidos · A–Z» y «N de 607».
 9. Entrar a una colonia y escribir: filtra la colonia, no abre la lista.
 
+## Pendiente (no entra en esta versión)
+
+- **Las tres diferencias que destapó el azar arreglado** (arriba). Son de antes de la v428 y salen solo con datos raros, pero en campo pinta Kotlin: lo que diverja de JS es lo que ve el gestor. Conviene una versión aparte que encuentre la causa de cada una y la deje con su prueba JUnit.
+- **El mismo generador de ciclo corto en otros 9 espejos**: `espejo-hoy`, `espejo-avisos`, `espejo-pendientes`, `espejo-formularios`, `espejo-login`, `espejo-cobro-rapido`, `espejo-ruta-banco`, `espejo-escaneo-alta` y `espejo-tono-cortes`. Los tres últimos usan `& 0x7fffffff`, que redondea igual antes de recortar. Arreglarlos puede destapar diferencias como las de aquí, así que va en su propio paso.
+
 ## Qué cambió
 
 | Archivo | Qué |
@@ -88,7 +132,7 @@ del mapa ahora tiene texto y el ← de la colonia mide 48dp.
 | `herramientas/espejo-cartera-todos.mjs` | Nuevo: el espejo de `CarteraTodos` contra la ICU, con sus negativas |
 | `native-plugins/nucleo/java/mx/controla/convau/CarteraContrato.kt` | `BUSQUEDA_POR_PALABRAS`, `normalBusqueda` y la búsqueda por palabras, sin acentos y por teléfono |
 | `www/index.html` | `_BUSQUEDA_POR_PALABRAS`, `_normalBusquedaCartera`, `_coincideBusquedaCartera` y `_listaFiltradaCartera` con la regla nueva |
-| `herramientas/espejo-cartera-contrato.mjs` · `native-plugins/nucleo/test/mx/controla/convau/CarteraContratoTest.kt` | La búsqueda nueva en la transcripción, con sus negativas; la prueba regenerada |
+| `herramientas/espejo-cartera-contrato.mjs` · `native-plugins/nucleo/test/mx/controla/convau/CarteraContratoTest.kt` | La búsqueda nueva en la transcripción, con sus negativas; la prueba regenerada. El azar sin ciclo corto (`Math.imul`) con su comprobación, y los dos umbrales recalibrados |
 | `native-plugins/cartera/java/mx/controla/convau/CarteraSheet.kt` | El renglón de entrada, la lista A–Z, abrirla al escribir, el texto de la lupa |
 | `native-plugins/cartera/java/mx/controla/convau/CarteraListaAdapter.kt` | `actualizarTodos` y el renglón con zona y número |
 | `native-plugins/cartera/res/layout/cr_cartera.xml` | `crTodosFila`, `crTodos` (`crTodosVacio`, `crListaTodos`); ← de 48dp |

@@ -380,6 +380,13 @@ conocidos. `matriz-prompts` (50–61 según el sorteo, siempre en negociación) 
 `variedad-real` (3) siguen como en la v406; `frases-dictadas` da **9** (en
 la v406 eran 5).
 
+**Desde la v428** `espejo-cartera-contrato` da **12 fallos conocidos**: tres
+diferencias entre Kotlin y JS que ya estaban en la v427 (`fechaJs("0007-13-01")`,
+el total de una zona con ecos y el orden de zonas «0»/«10»), en las 4 zonas
+horarias. Las escondía el azar de ciclo corto que la v428 arregló en los dos
+espejos de Cartera; los otros 9 espejos siguen con ese azar (ver
+`CAMBIOS-v428.md`, Pendiente). No confundirlos con regresiones.
+
 ---
 
 ## 11. Restos históricos (no confundir con código vivo)
