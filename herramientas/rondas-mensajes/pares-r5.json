@@ -1,0 +1,374 @@
+{
+ "modelo": "gemini-3.5-flash-lite",
+ "generado": "2026-09-30T05:37:07.529Z",
+ "pares": [
+  {
+   "id": "c01",
+   "situacion": "visita",
+   "tipo": "normal",
+   "nombre": "FRANCISCO JAVIER RAMIREZ LUNA",
+   "saludo": "Francisco Javier",
+   "trato": "señor",
+   "monto": 518,
+   "dias": 3,
+   "diaPago": "Sábado",
+   "numCliente": "01-01-09300-1774740",
+   "corto": {
+    "id": "c01",
+    "v": "corto",
+    "segunda": false,
+    "texto": "Hola, buenas noches, señor Francisco Javier. Mi nombre es Angel Ubaldo, trabajo con Controla Mx en la cobranza de Banco Azteca. Su cuenta (01-01-09300-1774740) tiene un atraso de $518. Quedo al pendiente de su respuesta para pasar hoy. Gracias, que tenga buena noche.",
+    "ms": 1321,
+    "tokensPrompt": 243,
+    "largoPrompt": 878,
+    "criticos": [],
+    "avisos": []
+   },
+   "conTrato": {
+    "id": "c01",
+    "v": "conTrato",
+    "segunda": false,
+    "texto": "Hola, buenas noches, señor Francisco Javier, ¿cómo está? Mi nombre es Angel Ubaldo, trabajo con Controla Mx en la cobranza de Banco Azteca. Su cuenta (01-01-09300-1774740) tiene un atraso de $518. Con gusto paso hoy a recibir su abono; quedo al pendiente de su respuesta. Se lo agradezco mucho, que tenga buena noche.",
+    "ms": 1129,
+    "tokensPrompt": 257,
+    "largoPrompt": 928,
+    "criticos": [],
+    "avisos": []
+   },
+   "conRazon": {
+    "id": "c01",
+    "v": "conRazon",
+    "segunda": false,
+    "texto": "Hola, buenas noches, señor Francisco Javier, ¿cómo está? Mi nombre es Angel Ubaldo, trabajo con Controla Mx en la cobranza de Banco Azteca. Su cuenta (01-01-09300-1774740) tiene un atraso de $518. Con ese pago queda al corriente y sin pendientes. Con gusto paso hoy a recibir su abono; quedo al pendiente de su respuesta. Se lo agradezco mucho, que tenga buena noche.",
+    "ms": 1344,
+    "tokensPrompt": 269,
+    "largoPrompt": 980,
+    "criticos": [],
+    "avisos": []
+   }
+  },
+  {
+   "id": "c03",
+   "situacion": "visita",
+   "tipo": "noContesta",
+   "nombre": "KENIA JUDITH RUVALCABA HERNANDEZ",
+   "saludo": "Kenia Judith",
+   "trato": "señorita",
+   "monto": 685,
+   "dias": 5,
+   "diaPago": "Viernes",
+   "numCliente": "01-01-09302-1774742",
+   "corto": {
+    "id": "c03",
+    "v": "corto",
+    "segunda": false,
+    "texto": "Buenas noches, señorita Kenia Judith, le escribo otra vez por su crédito de Banco Azteca. Mi nombre es Angel Ubaldo, de Controla Mx. Su cuenta (01-01-09302-1774742) tiene un atraso de $685. Quedo al pendiente de su respuesta para pasar hoy. Gracias, que tenga buena noche.",
+    "ms": 1346,
+    "tokensPrompt": 247,
+    "largoPrompt": 883,
+    "criticos": [],
+    "avisos": []
+   },
+   "conTrato": {
+    "id": "c03",
+    "v": "conTrato",
+    "segunda": false,
+    "texto": "Buenas noches, señorita Kenia Judith, ¿cómo está? Le escribo otra vez por su crédito de Banco Azteca. Mi nombre es Angel Ubaldo, de Controla Mx. Su cuenta (01-01-09302-1774742) tiene un atraso de $685. Con gusto paso hoy a recibir su abono; quedo al pendiente de su respuesta. Se lo agradezco mucho, que tenga buena noche.",
+    "ms": 806,
+    "tokensPrompt": 261,
+    "largoPrompt": 933,
+    "criticos": [],
+    "avisos": []
+   },
+   "conRazon": {
+    "id": "c03",
+    "v": "conRazon",
+    "segunda": false,
+    "texto": "Buenas noches, señorita Kenia Judith, ¿cómo está? Le escribo otra vez por su crédito de Banco Azteca. Mi nombre es Angel Ubaldo, de Controla Mx. Su cuenta (01-01-09302-1774742) tiene un atraso de $685. Con ese pago queda al corriente y sin pendientes. Con gusto paso hoy a recibir su abono; quedo al pendiente de su respuesta. Se lo agradezco mucho, que tenga buena noche.",
+    "ms": 699,
+    "tokensPrompt": 273,
+    "largoPrompt": 985,
+    "criticos": [],
+    "avisos": []
+   }
+  },
+  {
+   "id": "c05",
+   "situacion": "visita",
+   "tipo": "noPuede",
+   "nombre": "ROSA ELENA MARTINEZ PEREZ",
+   "saludo": "Rosa Elena",
+   "trato": "señora",
+   "monto": 350,
+   "dias": 65,
+   "diaPago": "Sábado",
+   "numCliente": "01-01-09304-1774744",
+   "corto": {
+    "id": "c05",
+    "v": "corto",
+    "segunda": false,
+    "texto": "Hola, buenas noches, señora Rosa Elena. Mi nombre es Angel Ubaldo, trabajo con Controla Mx en la cobranza de Banco Azteca. Su cuenta (01-01-09304-1774744) tiene un atraso de $350. No se preocupe si no está completo, lo que pueda hoy. Quedo al pendiente de su respuesta para pasar hoy. Gracias, que tenga buena noche.",
+    "ms": 814,
+    "tokensPrompt": 259,
+    "largoPrompt": 929,
+    "criticos": [],
+    "avisos": []
+   },
+   "conTrato": {
+    "id": "c05",
+    "v": "conTrato",
+    "segunda": false,
+    "texto": "Hola, buenas noches, señora Rosa Elena, ¿cómo está? Mi nombre es Angel Ubaldo, trabajo con Controla Mx en la cobranza de Banco Azteca. Su cuenta (01-01-09304-1774744) tiene un atraso de $350. No se preocupe si no está completo, lo que pueda hoy. Con gusto paso hoy a recibir su abono; quedo al pendiente de su respuesta. Se lo agradezco mucho, que tenga buena noche.",
+    "ms": 700,
+    "tokensPrompt": 273,
+    "largoPrompt": 979,
+    "criticos": [],
+    "avisos": []
+   },
+   "conRazon": {
+    "id": "c05",
+    "v": "conRazon",
+    "segunda": false,
+    "texto": "Hola, buenas noches, señora Rosa Elena, ¿cómo está? Mi nombre es Angel Ubaldo, trabajo con Controla Mx en la cobranza de Banco Azteca. Su cuenta (01-01-09304-1774744) tiene un atraso de $350. Cada abono le ayuda a ir poniéndose al corriente. No se preocupe si no está completo, lo que pueda hoy. Con gusto paso hoy a recibir su abono; quedo al pendiente de su respuesta. Se lo agradezco mucho, que tenga buena noche.",
+    "ms": 821,
+    "tokensPrompt": 287,
+    "largoPrompt": 1031,
+    "criticos": [],
+    "avisos": []
+   }
+  },
+  {
+   "id": "c07",
+   "situacion": "visita",
+   "tipo": "molesto",
+   "nombre": "ANA KAREN LOPEZ GARZA",
+   "saludo": "Ana Karen",
+   "trato": "señorita",
+   "monto": 1250,
+   "dias": 5,
+   "diaPago": "Lunes",
+   "numCliente": "01-01-09306-1774746",
+   "corto": {
+    "id": "c07",
+    "v": "corto",
+    "segunda": false,
+    "texto": "Buenas noches, señorita Ana Karen, disculpe la molestia. Mi nombre es Angel Ubaldo, trabajo con Controla Mx en la cobranza de Banco Azteca. Su cuenta (01-01-09306-1774746) tiene un atraso de $1,250. ¿Hoy puedo pasar por su abono?",
+    "ms": 795,
+    "tokensPrompt": 239,
+    "largoPrompt": 838,
+    "criticos": [],
+    "avisos": []
+   },
+   "conTrato": {
+    "id": "c07",
+    "v": "conTrato",
+    "segunda": false,
+    "texto": "Buenas noches, señorita Ana Karen, disculpe la molestia. Mi nombre es Angel Ubaldo, trabajo con Controla Mx en la cobranza de Banco Azteca. Su cuenta (01-01-09306-1774746) tiene un atraso de $1,250. Si hoy puede, con gusto paso por su abono; usted me dice a qué hora. Se lo agradezco mucho, que tenga buena noche.",
+    "ms": 770,
+    "tokensPrompt": 262,
+    "largoPrompt": 924,
+    "criticos": [],
+    "avisos": [
+     "La última línea no pide nada concreto."
+    ]
+   },
+   "conRazon": {
+    "id": "c07",
+    "v": "conRazon",
+    "segunda": false,
+    "texto": "Buenas noches, señorita Ana Karen, disculpe la molestia. Mi nombre es Angel Ubaldo, trabajo con Controla Mx en la cobranza de Banco Azteca. Su cuenta (01-01-09306-1774746) tiene un atraso de $1,250. Con ese pago queda al corriente y sin pendientes. Si hoy puede, con gusto paso por su abono; usted me dice a qué hora. Se lo agradezco mucho, que tenga buena noche.",
+    "ms": 857,
+    "tokensPrompt": 274,
+    "largoPrompt": 976,
+    "criticos": [],
+    "avisos": [
+     "La última línea no pide nada concreto."
+    ]
+   }
+  },
+  {
+   "id": "c09",
+   "situacion": "seguimiento",
+   "tipo": "normal",
+   "nombre": "FRANCISCO JAVIER RAMIREZ LUNA",
+   "saludo": "Francisco Javier",
+   "trato": "señor",
+   "monto": 518,
+   "dias": 3,
+   "diaPago": "Sábado",
+   "numCliente": "01-01-09308-1774748",
+   "corto": {
+    "id": "c09",
+    "v": "corto",
+    "segunda": false,
+    "texto": "Hola, buenas noches, señor Francisco Javier. Mi nombre es Angel Ubaldo, trabajo con Controla Mx en la cobranza de Banco Azteca. Su cuenta (01-01-09308-1774748) tiene un atraso de $518. Si ya pagó, me manda su comprobante por favor; si no, ¿paso hoy por su abono? Gracias, que tenga buena noche.",
+    "ms": 796,
+    "tokensPrompt": 256,
+    "largoPrompt": 905,
+    "criticos": [],
+    "avisos": []
+   },
+   "conTrato": {
+    "id": "c09",
+    "v": "conTrato",
+    "segunda": false,
+    "texto": "Hola, buenas noches, señor Francisco Javier, ¿cómo está? Mi nombre es Angel Ubaldo, trabajo con Controla Mx en la cobranza de Banco Azteca. Su cuenta (01-01-09308-1774748) tiene un atraso de $518. Si ya pagó, me manda su comprobante por favor; si no, con gusto paso hoy por su abono. Se lo agradezco mucho, que tenga buena noche.",
+    "ms": 875,
+    "tokensPrompt": 264,
+    "largoPrompt": 940,
+    "criticos": [],
+    "avisos": []
+   },
+   "conRazon": {
+    "id": "c09",
+    "v": "conRazon",
+    "segunda": false,
+    "texto": "Hola, buenas noches, señor Francisco Javier, ¿cómo está? Mi nombre es Angel Ubaldo, trabajo con Controla Mx en la cobranza de Banco Azteca. Su cuenta (01-01-09308-1774748) tiene un atraso de $518. Con ese pago queda al corriente y sin pendientes. Si ya pagó, me manda su comprobante por favor; si no, con gusto paso hoy por su abono. Se lo agradezco mucho, que tenga buena noche.",
+    "ms": 846,
+    "tokensPrompt": 276,
+    "largoPrompt": 992,
+    "criticos": [],
+    "avisos": []
+   }
+  },
+  {
+   "id": "c11",
+   "situacion": "seguimiento",
+   "tipo": "noContesta",
+   "nombre": "KENIA JUDITH RUVALCABA HERNANDEZ",
+   "saludo": "Kenia Judith",
+   "trato": "señorita",
+   "monto": 685,
+   "dias": 5,
+   "diaPago": "Viernes",
+   "numCliente": "01-01-09310-1774750",
+   "corto": {
+    "id": "c11",
+    "v": "corto",
+    "segunda": false,
+    "texto": "Buenas noches, señorita Kenia Judith, le escribo otra vez por su crédito de Banco Azteca. Mi nombre es Angel Ubaldo, de Controla Mx. Su cuenta (01-01-09310-1774750) tiene un atraso de $685. Si ya pagó, me manda su comprobante por favor; si no, ¿paso hoy por su abono? Gracias, que tenga buena noche.",
+    "ms": 747,
+    "tokensPrompt": 260,
+    "largoPrompt": 910,
+    "criticos": [],
+    "avisos": []
+   },
+   "conTrato": {
+    "id": "c11",
+    "v": "conTrato",
+    "segunda": false,
+    "texto": "Buenas noches, señorita Kenia Judith, ¿cómo está? Le escribo otra vez por su crédito de Banco Azteca. Mi nombre es Angel Ubaldo, de Controla Mx. Su cuenta (01-01-09310-1774750) tiene un atraso de $685. Si ya pagó, me manda su comprobante por favor; si no, con gusto paso hoy por su abono. Se lo agradezco mucho, que tenga buena noche.",
+    "ms": 657,
+    "tokensPrompt": 268,
+    "largoPrompt": 945,
+    "criticos": [],
+    "avisos": []
+   },
+   "conRazon": {
+    "id": "c11",
+    "v": "conRazon",
+    "segunda": false,
+    "texto": "Buenas noches, señorita Kenia Judith, ¿cómo está? Le escribo otra vez por su crédito de Banco Azteca. Mi nombre es Angel Ubaldo, de Controla Mx. Su cuenta (01-01-09310-1774750) tiene un atraso de $685. Con ese pago queda al corriente y sin pendientes. Si ya pagó, me manda su comprobante por favor; si no, con gusto paso hoy por su abono. Se lo agradezco mucho, que tenga buena noche.",
+    "ms": 850,
+    "tokensPrompt": 280,
+    "largoPrompt": 997,
+    "criticos": [],
+    "avisos": []
+   }
+  },
+  {
+   "id": "c13",
+   "situacion": "seguimiento",
+   "tipo": "noPuede",
+   "nombre": "ROSA ELENA MARTINEZ PEREZ",
+   "saludo": "Rosa Elena",
+   "trato": "señora",
+   "monto": 350,
+   "dias": 45,
+   "diaPago": "Sábado",
+   "numCliente": "01-01-09312-1774752",
+   "corto": {
+    "id": "c13",
+    "v": "corto",
+    "segunda": false,
+    "texto": "Hola, buenas noches, señora Rosa Elena. Mi nombre es Angel Ubaldo, trabajo con Controla Mx en la cobranza de Banco Azteca. Su cuenta (01-01-09312-1774752) tiene un atraso de $350. No se preocupe si no está completo, lo que pueda hoy. Si ya pagó, me manda su comprobante por favor; si no, ¿paso hoy por su abono? Gracias, que tenga buena noche.",
+    "ms": 760,
+    "tokensPrompt": 272,
+    "largoPrompt": 956,
+    "criticos": [],
+    "avisos": []
+   },
+   "conTrato": {
+    "id": "c13",
+    "v": "conTrato",
+    "segunda": false,
+    "texto": "Hola, buenas noches, señora Rosa Elena, ¿cómo está? Mi nombre es Angel Ubaldo, trabajo con Controla Mx en la cobranza de Banco Azteca. Su cuenta (01-01-09312-1774752) tiene un atraso de $350. No se preocupe si no está completo, lo que pueda hoy. Si ya pagó, me manda su comprobante por favor; si no, con gusto paso hoy por su abono. Se lo agradezco mucho, que tenga buena noche.",
+    "ms": 877,
+    "tokensPrompt": 280,
+    "largoPrompt": 991,
+    "criticos": [],
+    "avisos": []
+   },
+   "conRazon": {
+    "id": "c13",
+    "v": "conRazon",
+    "segunda": false,
+    "texto": "Hola, buenas noches, señora Rosa Elena, ¿cómo está? Mi nombre es Angel Ubaldo, trabajo con Controla Mx en la cobranza de Banco Azteca. Su cuenta (01-01-09312-1774752) tiene un atraso de $350. Cada abono le ayuda a ir poniéndose al corriente. No se preocupe si no está completo, lo que pueda hoy. Si ya pagó, me manda su comprobante por favor; si no, con gusto paso hoy por su abono. Se lo agradezco mucho, que tenga buena noche.",
+    "ms": 744,
+    "tokensPrompt": 294,
+    "largoPrompt": 1043,
+    "criticos": [],
+    "avisos": []
+   }
+  },
+  {
+   "id": "c15",
+   "situacion": "seguimiento",
+   "tipo": "molesto",
+   "nombre": "ANA KAREN LOPEZ GARZA",
+   "saludo": "Ana Karen",
+   "trato": "señorita",
+   "monto": 1250,
+   "dias": 5,
+   "diaPago": "Lunes",
+   "numCliente": "01-01-09314-1774754",
+   "corto": {
+    "id": "c15",
+    "v": "corto",
+    "segunda": false,
+    "texto": "Buenas noches, señorita Ana Karen, disculpe la molestia. Mi nombre es Angel Ubaldo, trabajo con Controla Mx en la cobranza de Banco Azteca. Su cuenta (01-01-09314-1774754) tiene un atraso de $1,250. ¿Hoy puedo pasar por su abono?",
+    "ms": 792,
+    "tokensPrompt": 239,
+    "largoPrompt": 838,
+    "criticos": [],
+    "avisos": []
+   },
+   "conTrato": {
+    "id": "c15",
+    "v": "conTrato",
+    "segunda": false,
+    "texto": "Buenas noches, señorita Ana Karen, disculpe la molestia. Mi nombre es Angel Ubaldo, trabajo con Controla Mx en la cobranza de Banco Azteca. Su cuenta (01-01-09314-1774754) tiene un atraso de $1,250. Si hoy puede, con gusto paso por su abono; usted me dice a qué hora. Se lo agradezco mucho, que tenga buena noche.",
+    "ms": 745,
+    "tokensPrompt": 262,
+    "largoPrompt": 924,
+    "criticos": [],
+    "avisos": [
+     "La última línea no pide nada concreto."
+    ]
+   },
+   "conRazon": {
+    "id": "c15",
+    "v": "conRazon",
+    "segunda": false,
+    "texto": "Buenas noches, señorita Ana Karen, disculpe la molestia. Mi nombre es Angel Ubaldo, trabajo con Controla Mx en la cobranza de Banco Azteca. Su cuenta (01-01-09314-1774754) tiene un atraso de $1,250. Con ese pago queda al corriente y sin pendientes. Si hoy puede, con gusto paso por su abono; usted me dice a qué hora. Se lo agradezco mucho, que tenga buena noche.",
+    "ms": 862,
+    "tokensPrompt": 274,
+    "largoPrompt": 976,
+    "criticos": [],
+    "avisos": [
+     "La última línea no pide nada concreto."
+    ]
+   }
+  }
+ ]
+}

@@ -70,6 +70,10 @@
  * idéntico contra esa versión vieja: se corre con --contra <commit de
  * antes del cambio>. B, C y D sí son invariantes y corren siempre.
  */
+// v423: se compara el modo final contra el teléfono, que arma el prompt de
+// siempre; los hijos heredan esto. El prompt del gestor tiene su propia
+// prueba (prompt-gestor-prueba.mjs).
+process.env.CONVAU_PROMPT_V3 = 'apagado';
 import { spawn, execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

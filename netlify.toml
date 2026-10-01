@@ -31,7 +31,7 @@
 # guarda y pinta tal cual). Si faltara, la función no cargaría: la hoja de
 # Kotlin se quedaría sin mensaje y el teléfono caería a su respaldo.
 [functions]
-  included_files = ["www/ia-nucleo.js", "www/ia-guardrail.js", "www/ia-entrada.js", "www/ia-salida.js", "www/ia-nucleo-neg.js", "www/ia-nucleo-dir.js", "www/ia-nucleo-legal.js", "www/ia-nucleo-escaneo.js", "netlify/lib/callmebot.mjs", "netlify/lib/firebase-lectura.mjs", "netlify/lib/texto-aviso.mjs", "netlify/lib/repartir.mjs"]
+  included_files = ["www/ia-nucleo.js", "www/ia-guardrail.js", "www/ia-entrada.js", "www/ia-salida.js", "www/ia-nucleo-neg.js", "www/ia-nucleo-dir.js", "www/ia-nucleo-legal.js", "www/ia-nucleo-escaneo.js", "netlify/lib/callmebot.mjs", "netlify/lib/firebase-lectura.mjs", "netlify/lib/texto-aviso.mjs", "netlify/lib/repartir.mjs", "netlify/lib/prompt-gestor.mjs"]
 
 # ── AVISO AUTOMÁTICO POR WHATSAPP ───────────────────────────────────
 # Cada hora en punto, todo el día. En la mayoría de los pases no manda

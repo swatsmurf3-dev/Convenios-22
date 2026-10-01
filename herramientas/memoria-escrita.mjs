@@ -307,6 +307,9 @@ async function hijo(raiz, archivoCasos, archivoSalida) {
     return resp(paso.error ? paso.error.code : 200, paso);
   };
   process.env.GEMINI_API_KEY = 'clave-de-prueba';
+  // v423: se compara contra la hoja de JS, que arma el prompt de siempre; el
+  // prompt del gestor tiene su propia prueba (prompt-gestor-prueba.mjs).
+  process.env.CONVAU_PROMPT_V3 = 'apagado';
   const { handler } = await import(pathToFileURL(join(raiz, 'netlify', 'functions', 'armar-prompt.mjs')).href);
   const E = await import(pathToFileURL(join(wwwDir, 'ia-entrada.js')).href);
   const S = await import(pathToFileURL(join(wwwDir, 'ia-salida.js')).href);

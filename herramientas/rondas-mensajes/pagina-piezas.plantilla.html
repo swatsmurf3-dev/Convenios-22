@@ -1,0 +1,163 @@
+<title>¿Cuál mandarías?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Una pieza del mensaje por bloque, columna única al ancho del teléfono:
+   cada frase es un renglón con dos botones grandes, Sí lo digo / No. */
+:root {
+  --bg: #F5F3F1;
+  --surface: #FFFFFF;
+  --bubble: #FFF4EE;
+  --ink: #1D1A18;
+  --muted: #6E6660;
+  --line: #E4DEDA;
+  --accent: #E8612C;
+  --accent-ink: #FFFFFF;
+  --ok: #1E9E5A;
+  --no: #C43D2F;
+  --f-text: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-num: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --f-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131110; --surface: #1D1A18; --bubble: #2A211C; --ink: #F1ECE8; --muted: #A69C95;
+    --line: #342E2A; --accent: #FF7845; --accent-ink: #1D1A18; --ok: #3DDC84; --no: #FF6B5E;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131110; --surface: #1D1A18; --bubble: #2A211C; --ink: #F1ECE8; --muted: #A69C95;
+  --line: #342E2A; --accent: #FF7845; --accent-ink: #1D1A18; --ok: #3DDC84; --no: #FF6B5E;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-text); font-size: 15px; line-height: 1.5; }
+.pag { max-width: 640px; margin: 0 auto; padding-inline: 16px; padding-block: 16px 48px; display: flex; flex-direction: column; gap: 16px; }
+header { display: flex; flex-direction: column; gap: 6px; }
+h1 { font-size: 26px; line-height: 1.15; margin: 0; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: 17px; margin: 0; font-weight: 600; text-wrap: balance; }
+.sub { color: var(--muted); margin: 0; max-width: 60ch; }
+.etq { font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.avance { display: flex; align-items: center; gap: 10px; }
+.barra { flex: 1; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.barra > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s ease; }
+.cuenta { font-family: var(--f-num); font-size: 18px; font-variant-numeric: tabular-nums; min-width: 5ch; text-align: right; }
+.aviso { background: var(--surface); border: 1px dashed var(--line); border-radius: 10px; padding: 10px 12px; color: var(--muted); font-size: 13px; }
+.pieza { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.contexto { font-size: 13px; color: var(--muted); margin: 0; }
+.frase { display: flex; flex-direction: column; gap: 8px; padding-block: 10px; border-top: 1px solid var(--line); }
+.frase:first-of-type { border-top: 0; padding-top: 0; }
+.texto { background: var(--bubble); border-radius: 4px 12px 12px 12px; padding: 10px 12px; user-select: none; -webkit-user-select: none; overflow-wrap: anywhere; }
+.botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.btn { font: inherit; font-weight: 600; font-size: 15px; min-height: 48px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); padding: 8px 12px; cursor: pointer; }
+.btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.btn.si[aria-pressed="true"] { background: var(--ok); border-color: var(--ok); color: var(--accent-ink); }
+.btn.no[aria-pressed="true"] { background: var(--no); border-color: var(--no); color: var(--accent-ink); }
+.propia { display: flex; flex-direction: column; gap: 6px; }
+.propia textarea { font: inherit; font-size: 15px; border: 1.5px dashed var(--accent); border-radius: 10px; padding: 10px 12px; background: var(--bg); color: var(--ink); min-height: 64px; resize: vertical; }
+.estado { font-size: 12.5px; color: var(--muted); min-height: 1.5em; }
+@media (prefers-reduced-motion: reduce) { .barra > i { transition: none; } }
+</style>
+
+<div class="pag">
+  <header>
+    <span class="etq" id="ronda">Ronda</span>
+    <h1>¿Cómo lo dirías tú?</h1>
+    <p class="sub">Frases sueltas para cada parte del mensaje. Marca «Así lo digo» en las que usarías tal cual y «No» en las que no. Si ninguna te suena, escribe (o dicta con el micrófono del teclado) cómo lo dirías tú. El caso de ejemplo: el señor Francisco, $518 pendientes, de noche.</p>
+    <div class="avance"><div class="barra"><i id="barra"></i></div><span class="cuenta" id="cuenta">0/0</span></div>
+  </header>
+  <div class="aviso" id="sinGuardar" hidden>Esta vista no puede guardar tus respuestas. Ábrela con tu cuenta de Claude para que se guarden.</div>
+  <div id="piezas" style="display:flex;flex-direction:column;gap:16px"></div>
+  <div class="estado" id="estado" aria-live="polite"></div>
+</div>
+
+<script>
+const DATOS = /*DATOS*/null;
+const resp = {};   // pieza -> {si:[], no:[], propia:''}
+let db = null; const guardando = {}, pendiente = {};
+const $ = id => document.getElementById(id);
+const R = p => resp[p.id] || (resp[p.id] = { si: [], no: [], propia: '' });
+
+function pintar() {
+  const cont = $('piezas'); cont.textContent = '';
+  for (const p of DATOS.piezas) {
+    const r = R(p);
+    const sec = document.createElement('section'); sec.className = 'pieza';
+    const h = document.createElement('h2'); h.textContent = p.titulo;
+    sec.appendChild(h);
+    if (p.contexto) { const c = document.createElement('p'); c.className = 'contexto'; c.textContent = p.contexto; sec.appendChild(c); }
+    p.frases.forEach((f, k) => {
+      const fila = document.createElement('div'); fila.className = 'frase';
+      const t = document.createElement('div'); t.className = 'texto'; t.textContent = f;
+      const bs = document.createElement('div'); bs.className = 'botones';
+      for (const [cual, txt] of [['si', 'Así lo digo'], ['no', 'No']]) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + cual; b.textContent = txt;
+        b.setAttribute('aria-pressed', r[cual].includes(k) ? 'true' : 'false');
+        b.addEventListener('click', () => marcar(p, k, cual));
+        bs.appendChild(b);
+      }
+      fila.append(t, bs); sec.appendChild(fila);
+    });
+    const pr = document.createElement('label'); pr.className = 'propia';
+    pr.innerHTML = '<span class="etq">Yo lo diría así (opcional)</span>';
+    const ta = document.createElement('textarea'); ta.id = 'propia-' + p.id; ta.value = r.propia;
+    ta.placeholder = 'Escríbelo o díctalo como se lo dirías al cliente';
+    ta.addEventListener('input', () => { r.propia = ta.value; guardarLuego(p); pintarAvance(); });
+    pr.appendChild(ta); sec.appendChild(pr);
+    cont.appendChild(sec);
+  }
+  pintarAvance();
+}
+
+function pintarAvance() {
+  const total = DATOS.piezas.reduce((a, p) => a + p.frases.length, 0);
+  const hechas = DATOS.piezas.reduce((a, p) => a + R(p).si.length + R(p).no.length, 0);
+  $('cuenta').textContent = hechas + '/' + total; $('barra').style.width = (100 * hechas / total) + '%';
+}
+
+function marcar(p, k, cual) {
+  const r = R(p), otro = cual === 'si' ? 'no' : 'si';
+  const j = r[cual].indexOf(k);
+  if (j >= 0) r[cual].splice(j, 1); else { r[cual].push(k); const o = r[otro].indexOf(k); if (o >= 0) r[otro].splice(o, 1); }
+  const y = window.scrollY; pintar(); window.scrollTo(0, y); guardar(p);
+}
+
+function guardarLuego(p) { clearTimeout(pendiente[p.id]); pendiente[p.id] = setTimeout(() => guardar(p), 700); }
+
+async function guardar(p) {
+  if (!db) return;
+  if (guardando[p.id]) { pendiente[p.id] = setTimeout(() => guardar(p), 400); return; }
+  guardando[p.id] = true;
+  const r = R(p);
+  try {
+    await db.doc('piezas/' + DATOS.ronda + '-' + p.id).set({
+      ronda: DATOS.ronda, pieza: p.id, titulo: p.titulo,
+      si: r.si.slice().sort((a, b) => a - b), no: r.no.slice().sort((a, b) => a - b),
+      fraseSi: r.si.map(k => p.frases[k]), fraseNo: r.no.map(k => p.frases[k]),
+      propia: r.propia, ts: Date.now()
+    });
+    $('estado').textContent = 'Guardado.';
+  } catch (e) {
+    $('estado').textContent = 'No se guardó «' + p.titulo + '»: ' + (e && e.message ? e.message : 'error') + '. Vuelve a tocarlo.';
+  } finally { guardando[p.id] = false; }
+}
+
+$('ronda').textContent = DATOS.etiqueta;
+pintar();
+(async () => {
+  try { db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch (e) { db = null; }
+  if (!db) { $('sinGuardar').hidden = false; return; }
+  db.collection('piezas').where('ronda', '==', DATOS.ronda).onSnapshot(snap => {
+    let cambio = false;
+    for (const d of snap.docs) {
+      const x = d.data() || {}; if (!x.pieza || guardando[x.pieza]) continue;
+      const p = DATOS.piezas.find(q => q.id === x.pieza); if (!p) continue;
+      const r = R(p), viene = [x.si || [], x.no || [], x.propia || ''];
+      if (JSON.stringify([r.si, r.no, r.propia]) !== JSON.stringify(viene)) { [r.si, r.no, r.propia] = viene; cambio = true; }
+    }
+    if (cambio) { const y = window.scrollY; pintar(); window.scrollTo(0, y); }
+  }, e => { $('estado').textContent = 'No se pudieron leer tus respuestas guardadas: ' + (e && e.message ? e.message : 'error') + '.'; });
+})();
+</script>

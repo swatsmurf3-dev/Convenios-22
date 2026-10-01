@@ -254,8 +254,8 @@ const MULETILLAS_QUEMADAS = [
 // la segunda vuelta la corrija. Van también sus parientes que salieron en
 // los mismos mensajes (la cortesía que habla de interrumpir, «mi
 // registro marca», «para no darlo por hecho», «le escribo brevemente y
-// con toda atención», «la cuenta se mantiene protegida», «ando
-// recorriendo la zona»).
+// con toda atención», «la cuenta se mantiene protegida»; «ando recorriendo
+// la zona» se quitó en la v423: es de él).
 //
 // UNA SOLA LISTA. La usa vFrasesAjenas aquí y herramientas/lexico-gestor.mjs,
 // que arma cientos de prompts reales y falla si alguna aparece fuera de una
@@ -308,10 +308,67 @@ export const FRASES_AJENAS_AL_GESTOR = [
   { rx: /\b(?:cuenta|cr[eé]dito)\b[^.?!]{0,30}\bprotegid[ao]\b|\bconserv\w*\s+(?:el\s+|su\s+)?avance\b|\bsin\s+perder\s+lo\s+que\s+ya\s+avanz\w*/i,
     nombre: 'la cuenta se mantiene protegida / conserva el avance', ejemplo: 'Así la cuenta suya se mantiene protegida sin perder lo que ya avanzó.',
     cambio: 'no le prometas cómo queda su cuenta: pide lo de hoy' },
-  { rx: /\bando\s+recorriendo\b|\brecorr[oe]\s+(?:esta|la|su)\s+zona\b/i,
-    nombre: 'ando recorriendo la zona', ejemplo: 'Ando recorriendo la zona y le escribo por su pago.',
-    cambio: 'de tu ruta solo lo de hoy, dicho llano' },
+  // v423: se quitó «ando recorriendo la zona». No salió de las quejas de
+  // Angel sino de una lectura mía de la ronda 1, y en la ronda 11 él mismo
+  // escribió «Actualmente me encuentro recorriendo la zona» (PLAN-MENSAJES.md).
 ];
+
+// ── EL PROMPT DEL GESTOR (v423) ───────────────────────────────────────
+// Lo que el modelo NO puede escribir en la oración libre del prompt del
+// gestor (netlify/lib/prompt-gestor.mjs): lo que Angel fue tachando en las
+// rondas 2 a 13 de PLAN-MENSAJES.md y lo que salió cuando el modelo
+// escribió libre. Aquí y no allá porque la revisa vGestor, abajo, y el
+// prompt la lee de aquí para decirla: una sola lista.
+// `enPrompt: false`: la revisión la caza pero el prompt NO la nombra. Nombrar
+// «andoy» o «Andando» se la enseñaba al modelo (lo escribió en la prueba de
+// punta a punta de la v423): lo que se lee entre comillas, se copia.
+export const NO_DECIR_GESTOR_IA = [
+  { rx: /inter[eé]s(es)?\b|moratori|recargo|cargos?\b|penaliza|bur[oó]/i, nombre: 'intereses, cargos o buró' },
+  { rx: /\bandoy\b/i, nombre: '«andoy»', enPrompt: false },
+  { rx: /\bayud(ar|arle|a)\b/i, nombre: '«ayudarle»' },
+  { rx: /\bque\s+me\s+d[eé]\b|\bdarme\b|\bme\s+pueda\s+dar\b/i, nombre: '«que me dé» / «darme»' },
+  { rx: /\bponernos\b|\bnos\s+pongamos\b/i, nombre: '«ponernos al corriente»' },
+  { rx: /\bahorita\b|\babonito\b|\bpoquito\b|\bpartecita\b|\bratito\b/i, nombre: 'diminutivos y «ahorita»', enPrompt: false },
+  { rx: /\bmire\b/i, nombre: '«mire»', enPrompt: false },
+  { rx: /\brequerid[oa]\b|\bdecida\s+usted\b|\ben\s+la\s+cobranza\b|\bcontrola\b/i, nombre: '«requerido», «decida usted», «en la cobranza», Controla Mx', enPrompt: false },
+  { rx: /\bgracias\b|\bagradezco\b/i, nombre: '«gracias»' },
+  { rx: /\b(s[eé]|veo|vi)\s+que\s+(?!a\s+veces\b)|\bse\s+(le\s+)?ha(n)?\s+complicado\b/i, nombre: '«sé que…» / «veo que…»' },
+  { rx: /\bnos\s+sirve\b|\bavanzamos\b|\bpensando\s+en\s+usted\b/i, nombre: '«nos sirve», «avanzamos», «pensando en usted»', enPrompt: false },
+  { rx: /\bvuelta\b/i, nombre: '«la vuelta»' },
+  { rx: /\bme\s+sirve\b|\bdon\s+[A-ZÁÉÍÓÚ]|\bdoña\s+[A-ZÁÉÍÓÚ]|\bpodemos\b/, nombre: '«me sirve», «don/doña», «podemos»', enPrompt: false },
+  { rx: /\bdeseo\s+que\b|\bde\s+salud\b|\bme\s+interesa\b|\bme\s+comunico\b|\bcomprendo\b|\bimprevistos?\b|\bse\s+aprietan\b|\bfacilitar\w*|\ben\s+sus\s+manos\b/i, nombre: '«deseo que…», «de salud», «me interesa saber», «me comunico», «comprendo», «imprevistos», «facilitarle»' },
+  { rx: /\bnos\s+(podr[ií]a|puede)\b|\bsuma\b|\baport\w*|\bme\s+adapto\b|\bdebida\b|\btrasladar\w*/i, nombre: '«nos podría apoyar», «suma», «aportar», «me adapto»' },
+  { rx: /\bsector\b|\bcolonia\b|\bdisposici[oó]n\b|\bdispone\b|\brealiz\w*|\bcubrir\b|\brecog\w*|\bcontemplad\w*|\bprevist\w*|\brondando\b|\blaborando\b/i, nombre: '«sector», «colonia», «cuenta con la disposición», «realizar», «cubrir», «recoger», «contemplado», «laborando»' },
+  // (^\s*: vGestor quita la base y la oración libre queda con espacios delante.)
+  { rx: /(^\s*|[.!]\s+)Andando\b|\bAndaré\b/, nombre: 'frase sin verbo («Andando por…»)', enPrompt: false },
+];
+
+// Revisa el mensaje del prompt del gestor contra lo que ese prompt le pidió
+// (lo manda armar-prompt.mjs en opciones.gestor; el teléfono no lo manda y
+// esto no corre). Crítico: dispara la segunda vuelta con el motivo.
+//   fijas       la base, que se copia tal cual (entrada, presentación, monto…)
+//   cierre      su cierre, tal cual
+//   clave       el ángulo, como fuente de regex (lo que no puede faltar)
+function vGestor(texto, g) {
+  const t = String(texto || '');
+  const fallos = [];
+  const fijas = Array.isArray(g.fijas) ? g.fijas.map(String) : [];
+  const faltan = fijas.filter(f => f && !t.includes(f));
+  if (faltan.length) fallos.push('Esto va tal cual y no salió así: ' + faltan.map(f => '«' + f + '»').join(' '));
+  if (g.cierre && !t.includes(String(g.cierre))) fallos.push('El mensaje termina con «' + g.cierre + '», tal cual');
+  const libre = fijas.reduce((x, f) => x.replace(f, ''), t);
+  if (/[¿?]/.test(libre)) fallos.push('No le preguntes para cobrar: ofreces pasar y él decide');
+  if (g.clave) {
+    let rx = null;
+    try { rx = new RegExp(String(g.clave), String(g.claveFlags || 'i')); } catch (e) { rx = null; }
+    if (rx && !rx.test(libre)) fallos.push('Falta lo del ángulo: ' + String(g.claveTxt || ''));
+  }
+  const dichas = NO_DECIR_GESTOR_IA.filter(f => f.rx.test(libre)).map(f => f.nombre);
+  if (dichas.length) fallos.push('Eso no lo dice él: ' + dichas.join(', '));
+  return fallos.length
+    ? res('gestor', 'critico', false, fallos.join(' | ') + '.')
+    : res('gestor', 'critico', true);
+}
 
 const PROMESAS_RESULTADO = [
   'le garantizo', 'se lo garantizo', 'le aseguro', 'se lo aseguro',
@@ -868,7 +925,7 @@ function vCierre(cuerpoCrudo) {
   // ("me avise"). Se revisaron los 4 pools completos contra este mismo
   // hueco: comente, conteste y diga (usado 4 veces) tenían la misma
   // grieta, así que entran los cuatro, no solo el que se vio primero.
-  const pide = /\?/.test(ultima) || /(d[íi]game|\bdiga\b|av[íi]seme|\bavise\b|escr[íi]bame|conf[íi]rmeme|resp[óo]ndame|m[áa]ndeme|env[íi]eme|acl[áa]reme|\baclare\b|d[íi]gale|le marco|me confirma|qu[ée] le parece|le llamo|solicito|le solicito|quedo a la espera|quedo al pendiente|necesito su respuesta|indicando|indique|comunique|comunicar|manifieste|confirme|\bcomente\b|\bconteste\b|dar cumplimiento|con qu[ée] cantidad|qu[ée] cantidad|cu[áa]nto|plat[ií](?:c|qu)|cu[ée]nt(?:e|ame)|h[áa]game\s+saber|(?:saber|entender|conocer|escuchar)\s+(?:de\s+usted\s+)?(?:qu[ée]|c[óo]mo))/i.test(ultima);
+  const pide = /\?/.test(ultima) || /(d[íi]game|\bdiga\b|av[íi]seme|\bavise\b|escr[íi]bame|conf[íi]rmeme|resp[óo]ndame|m[áa]ndeme|env[íi]eme|acl[áa]reme|\baclare\b|d[íi]gale|le marco|me confirma|qu[ée] le parece|le llamo|solicito|le solicito|quedo a la espera|quedo al pendiente|quedo pendiente|necesito su respuesta|indicando|indique|comunique|comunicar|manifieste|confirme|\bcomente\b|\bconteste\b|dar cumplimiento|con qu[ée] cantidad|qu[ée] cantidad|cu[áa]nto|plat[ií](?:c|qu)|cu[ée]nt(?:e|ame)|h[áa]game\s+saber|(?:saber|entender|conocer|escuchar)\s+(?:de\s+usted\s+)?(?:qu[ée]|c[óo]mo))/i.test(ultima);
   return pide
     ? res('cierre', 'aviso', true)
     : res('cierre', 'aviso', false, 'La última línea no pide nada concreto.');
@@ -1016,6 +1073,7 @@ export function validarSalidaIA(texto, opciones) {
     resultados.push(vLongitud(cuerpo, o.lineasEsperadas));
     resultados.push(vRepeticion(cuerpo, o.previos));
     resultados.push(vPegado(cuerpo, o.notaOferta));
+    if (o.gestor && typeof o.gestor === 'object') resultados.push(vGestor(cuerpo, o.gestor));
   }
 
   const fallos = resultados.filter(r => !r.pasa);
@@ -1186,10 +1244,29 @@ export async function revisarYCorregirIA(textoCrudo, opciones, regenerar) {
   segundo = limpiarFirmaChatIA(segundo, (opciones || {}).contexto || 'mensajes');
   const gr2 = validarSalidaIA(segundo, opciones);
   if (gr2.ok) return { texto: segundo, gr: gr2, seRepitio: true, mejoro: true };
-  // Los dos fallaron. Se entrega el que tenga MENOS incumplimientos
-  // críticos; a igualdad, el segundo, que al menos vio la corrección.
-  const mejor = gr2.criticos.length <= gr.criticos.length
-    ? { texto: segundo, gr: gr2 }
-    : { texto, gr };
+  // v423: el prompt del gestor (opciones.gestor, solo lo manda el servidor)
+  // tiene UNA vuelta más, con lo que falló la segunda. En la prueba de punta a
+  // punta, 2 de 18 seguían marcados tras la segunda. `extra`: el servidor la
+  // salta si no cabe en el reloj, sin aplazar la corrección.
+  const intentos = [{ texto, gr }, { texto: segundo, gr: gr2 }];
+  if ((opciones || {}).gestor) {
+    let tercero = null;
+    try {
+      // Con lo que falló la segunda Y su texto: el modelo de hoy ignora la
+      // temperatura y, con la misma corrección, devolvía el mismo mensaje.
+      tercero = await regenerar(bloqueCorreccionIA(gr2) + '\nTu intento anterior volvió a fallar. Escríbelo distinto, sin repetir sus palabras:\n«' + segundo + '»', { extra: true });
+    } catch (e) {
+      console.warn('[ConvAU guardrail] la tercera vuelta falló:', e && e.message);
+    }
+    if (tercero && String(tercero).trim()) {
+      tercero = limpiarFirmaChatIA(tercero, (opciones || {}).contexto || 'mensajes');
+      const gr3 = validarSalidaIA(tercero, opciones);
+      if (gr3.ok) return { texto: tercero, gr: gr3, seRepitio: true, mejoro: true };
+      intentos.push({ texto: tercero, gr: gr3 });
+    }
+  }
+  // Ninguno pasó. Se entrega el que tenga MENOS incumplimientos críticos; a
+  // igualdad, el más reciente, que al menos vio la corrección.
+  const mejor = intentos.reduce((a, b) => (b.gr.criticos.length <= a.gr.criticos.length ? b : a));
   return { ...mejor, seRepitio: true, mejoro: false };
 }
