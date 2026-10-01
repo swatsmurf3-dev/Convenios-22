@@ -107,6 +107,11 @@ class HoySheet : AppCompatActivity() {
          *  repintar en vez de abrir otra encima. */
         fun yaEstaAbierta(): Boolean = instanciaAbierta?.estaViva() == true
 
+        /** v425: ¿queda una HoySheet sin destruir, aunque ya se esté
+         *  cerrando? ArranqueNativo espera su onDestroy antes de volver a
+         *  abrir Hoy: ese onDestroy limpia la búsqueda (HoyNavegacion.cerrada). */
+        fun hayInstancia(): Boolean = instanciaAbierta != null
+
         fun cerrarSiEstaAbierta() {
             instanciaAbierta?.runOnUiThread { instanciaAbierta?.finish() }
         }

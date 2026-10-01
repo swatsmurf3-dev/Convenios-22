@@ -28,9 +28,12 @@ Eran dos fallos encadenados en `ArranqueNativo.kt`. Los dos vienen de la v419, l
 ## El arreglo
 
 - Cuando llega un intent, `alNuevoIntent` lo marca (`llegoIntent`). El `onResume` de `MainActivity` lee y borra esa marca antes de cualquier otra cosa. Con marca no se cierra la app: **se vuelve a abrir Hoy** (`volverAHoy`), lanzada siempre desde `MainActivity`.
-- Si Android todavía no termina de cerrar la Hoy vieja (Android 11, o un aviso tocado con Hoy a la vista), se espera a su `onDestroy`. Si no se esperara, `HoyDirecto.intentar` repintaría la que se está cerrando y no abriría nada. A los 3 s sin Hoy, la traza deja el estado completo y la pantalla dice «Volviendo a Hoy… Android todavía no termina de cerrar la anterior». Nunca se cierra la app y nunca hay bucle: si Hoy no abre, se reintenta una sola vez a los 900 ms y luego se dice el motivo en pantalla.
+- Mientras quede una Hoy sin destruir, aunque ya se esté cerrando, se espera a su `onDestroy` (`HoySheet.hayInstancia`). Pasa en Android 11 o con un aviso tocado con Hoy a la vista. Si no se esperara:
+  - `HoyDirecto.intentar` repintaría la que se está cerrando y no abriría nada;
+  - o la Hoy nueva saldría filtrada por la búsqueda anterior con la caja vacía, porque esa búsqueda la limpia el `onDestroy` de la vieja. A los 3 s sin Hoy, la traza deja el estado completo y la pantalla dice «Volviendo a Hoy… Android todavía no termina de cerrar la anterior». Nunca se cierra la app y nunca hay bucle: si Hoy no abre, se reintenta una sola vez a los 900 ms y luego se dice el motivo en pantalla.
 - La vuelta pendiente solo se suelta cuando **una HoySheet se reanuda**, que es el hecho y no la intención. Así, el siguiente «atrás» desde Hoy vuelve a cerrar la app.
-- Cada `MainActivity` nueva empieza de cero (`reiniciarParaMainNueva`). Esto también descarta el `onNewIntent` que Capacitor dispara al crearla (`BridgeActivity.load`), que no es una vuelta.
+- Cada `MainActivity` nueva empieza de cero (`reiniciarParaMainNueva`). Esto también descarta el `onNewIntent` que Capacitor dispara al crearla (`BridgeActivity.load`), que no es una vuelta. La que Android recrea por un cambio de configuración conserva el estado (`mainRelanzada`): si cambia el tamaño de letra con la app minimizada, «atrás» desde Hoy sigue cerrando la app.
+- Al empezar la vuelta, el fondo dice «Volviendo a Hoy…». Antes podía verse el último texto de espera, como «Revisa la señal» o un fallo anterior.
 - `fueraDeSesion` también pone en cero la cuenta de Hoy del gestor anterior.
 - Un `convau://` con la app viva espera a que Hoy esté abierta y se aplica 600 ms después, como en frío. Antes caía sobre la pantalla que Android estaba cerrando.
 
@@ -41,7 +44,23 @@ Eran dos fallos encadenados en `ArranqueNativo.kt`. Los dos vienen de la v419, l
 ## Cómo se comprobó
 
 - **Cinco lectores independientes y un juez adversarial** leyeron el código y la fuente de Android (AOSP 10 a 15). Uno rastreó la secuencia; otro, el estado que sobrevive; otro, todas las entradas (ícono, atajos, avisos, `convau://`, cerrar sesión); otro, la plataforma, y otro, cómo reabrir Hoy. Confirmaron los dos fallos con cita de archivo y línea, y descartaron cambiar el `launchMode`, por lo que se dice en «Lo que queda pendiente».
-- **`sin-webview.mjs`**: una comprobación nueva con cuatro pruebas negativas. Cada una quita una pieza del arreglo y sale en rojo: el reinicio de la MainActivity nueva, leer la marca antes de la salida temprana, soltar la vuelta solo con Hoy al frente y no lanzar sobre una Hoy viva. Con el Kotlin de la v424 marca ✗. Con el interruptor en `false` también pasa, para que apagar la emergencia no ponga el CI en rojo. Son 21 comprobaciones y 12 negativas.
+- **Revisión adversarial del diff**, con tres lentes (ciclo de vida, Kotlin, reglas del proyecto) y un escéptico por hallazgo. Salieron 6 hallazgos: 5 confirmados (dos eran el mismo) y 1 refutado. Los cuatro distintos se corrigieron en esta misma versión:
+  - la búsqueda pegada en la Hoy nueva;
+  - «atrás» después de un cambio de configuración;
+  - el texto viejo del fondo;
+  - un validador que no cubría la decisión central.
+- **`sin-webview.mjs`**: una comprobación nueva que lee el Kotlin sin comentarios, con nueve pruebas negativas. Cada una quita una pieza y sale en rojo:
+  - el reinicio de la MainActivity nueva;
+  - leer la marca antes de la salida temprana;
+  - decidir volver en vez de cerrar;
+  - lanzar `volverAHoy`;
+  - retomar la vuelta en el `onDestroy` de la vieja;
+  - soltar la vuelta solo con Hoy al frente;
+  - esperar a una Hoy sin destruir;
+  - la recreación por configuración;
+  - un arreglo dejado en un comentario.
+
+  Con el Kotlin de la v424 marca ✗. Con el interruptor en `false` pasa y lo dice («comportamiento de la v424»), para que apagar la emergencia no ponga el CI en rojo. Son 21 comprobaciones y 17 negativas.
 - **`compilar-local.py` en verde** (5.3 min): los 60 pasos del CI, con todas las JUnit, el APK y su verificación de integridad. Además, `:app:compileDebugKotlin` compila con `REABRIR_AL_VOLVER` en `false`: el camino de la v424 sigue vivo debajo.
 - **Sin verificar (solo en el teléfono):** que el launcher de Angel entregue el ícono como intent (el reporte dice que sí), y cuánto tarda en reaparecer Hoy con 300+ clientes.
 
@@ -53,7 +72,9 @@ Eran dos fallos encadenados en `ArranqueNativo.kt`. Los dos vienen de la v419, l
 4. Cartera → Inicio → Recientes → la tarjeta: vuelve a Cartera tal cual.
 5. Atajos largos del ícono (Nuevo cliente, Clientes), con la app minimizada y con la app cerrada con «atrás».
 6. Aviso de compromiso con la app minimizada: Hoy con el panel encima. Atrás → Hoy; atrás → sale.
-7. En Ajustes → Permisos, la traza dice `arranque.volver — … Hoy lanzada otra vez` y `Hoy otra vez al frente`, y ningún `arranque.salir` en los casos 1, 2 y 6.
+7. Con una búsqueda escrita en Hoy, bajar la cortina y tocar un aviso: Hoy vuelve completa, sin el filtro.
+8. Con la app minimizada, cambiar el tamaño de letra de Android, volver por Recientes y dar «atrás» en Hoy: la app se cierra, sin repetir la intro.
+9. En Ajustes → Permisos, la traza dice `arranque.volver — … Hoy lanzada otra vez` y `Hoy otra vez al frente`, y ningún `arranque.salir` en los casos 1, 2 y 6.
 
 ## Lo que queda pendiente (no entra en este paso)
 
@@ -69,7 +90,8 @@ Eran dos fallos encadenados en `ArranqueNativo.kt`. Los dos vienen de la v419, l
 
 | Archivo | Qué |
 |---|---|
-| `native-plugins/shell/java/mx/controla/convau/ArranqueNativo.kt` | `REABRIR_AL_VOLVER`; `llegoIntent`, `reabrirPendiente`, `vueltas`, `refMainAlFrente`; `reiniciarParaMainNueva` al crear cada MainActivity; `alNuevoIntent` marca el intent y deja el atajo pendiente; `fueraDeSesion` pone en cero la cuenta de Hoy; `seguirMain` vuelve a Hoy en vez de cerrar cuando hubo intent; `volverAHoy` y `topeVuelta` |
-| `herramientas/sin-webview.mjs` | La comprobación de la v425 y sus cuatro negativas |
+| `native-plugins/shell/java/mx/controla/convau/ArranqueNativo.kt` | `REABRIR_AL_VOLVER`; `llegoIntent`, `reabrirPendiente`, `vueltas`, `refMainAlFrente`; `reiniciarParaMainNueva` al crear cada MainActivity (no a la recreada por configuración: `mainRelanzada`); `alNuevoIntent` marca el intent y deja el atajo pendiente; `fueraDeSesion` pone en cero la cuenta de Hoy; `seguirMain` vuelve a Hoy en vez de cerrar cuando hubo intent; `volverAHoy` y `topeVuelta` |
+| `native-plugins/hoy/java/mx/controla/convau/HoySheet.kt` | `hayInstancia()`: queda una Hoy sin destruir, aunque se esté cerrando |
+| `herramientas/sin-webview.mjs` | La comprobación de la v425, sobre el Kotlin sin comentarios, y sus nueve negativas |
 | `MAPA-DE-LA-APP.md` | Atajos, salir y volver por el ícono; el interruptor nuevo |
 | `www/ia-mensajes.js` · `www/sw.js` | `BUILD_IA` y `CACHE` → v425 |

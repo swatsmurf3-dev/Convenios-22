@@ -119,6 +119,8 @@ object ArranqueNativo {
     @Volatile private var reabrirPendiente = false
     /** v425: número de la vuelta, para que un tope viejo no hable por una nueva. */
     @Volatile private var vueltas = 0
+    /** v425: MainActivity se destruyó para recrearse por configuración (no es una nueva). */
+    @Volatile private var mainRelanzada = false
     /** v425: la MainActivity reanudada ahora mismo; null en cuanto se pausa. */
     @Volatile private var refMainAlFrente: java.lang.ref.WeakReference<Activity>? = null
 
@@ -168,7 +170,20 @@ object ArranqueNativo {
      */
     fun alCrearMain(act: Activity) {
         mainNacio = true
-        if (REABRIR_AL_VOLVER) reiniciarParaMainNueva()
+        if (REABRIR_AL_VOLVER) {
+            if (mainRelanzada) {
+                // v425: la misma MainActivity recreada por configuración
+                // (tamaño de letra o de pantalla, que configChanges no cubre):
+                // la sesión y la Hoy de antes siguen valiendo, y «atrás» desde
+                // Hoy tiene que seguir cerrando la app. Solo se descarta la
+                // marca del onNewIntent falso de BridgeActivity.load.
+                mainRelanzada = false
+                llegoIntent = false
+                Traza.anota("arranque.mainNueva", "MainActivity recreada por configuración: se conserva el estado (dentro=$dentro hoyAbierta=$hoyAbierta)")
+            } else {
+                reiniciarParaMainNueva()
+            }
+        }
         try {
             val ctx = act.applicationContext
             PrefsNativas.iniciar(ctx)
@@ -502,6 +517,9 @@ object ArranqueNativo {
                         reabrirPendiente = true
                         val n = ++vueltas
                         Traza.anota("arranque.volver", "MainActivity al frente por un intent (ícono, aviso o convau://): Android cerró lo de encima; se vuelve a Hoy, no se cierra la app")
+                        // El fondo dice lo que pasa ahora, no el último texto
+                        // de espera («Revisa la señal», un fallo anterior).
+                        ponerEspera(a, "Volviendo a Hoy…")
                         Handler(Looper.getMainLooper()).postDelayed({ topeVuelta(n) }, TOPE_VOLVER_MS)
                     }
                     if (reabrirPendiente) {
@@ -535,6 +553,11 @@ object ArranqueNativo {
             override fun onActivitySaveInstanceState(a: Activity, o: Bundle) {}
             override fun onActivityDestroyed(a: Activity) {
                 if (refMainAlFrente?.get() === a) refMainAlFrente = null
+                // v425: Android la destruye para recrearla (configuración): la
+                // que nace no es una MainActivity nueva (alCrearMain).
+                if (REABRIR_AL_VOLVER && a.isChangingConfigurations && ShellPlugin.esElContenedorDelWebView(a)) {
+                    mainRelanzada = true
+                }
                 // v425: se fue una pantalla, quizá la Hoy que Android cerró
                 // por el intent (su onDestroy ya soltó instanciaAbierta). Si
                 // se esperaba a eso para volver a Hoy, es ahora. Con post:
@@ -574,10 +597,14 @@ object ArranqueNativo {
                 Traza.anota("arranque.volver", "espera a que MainActivity vuelva al frente · $origen")
                 return
             }
-            if (HoySheet.yaEstaAbierta()) {
+            if (HoySheet.hayInstancia()) {
                 // La que Android está cerrando (su onDestroy volverá a llamar
                 // aquí) o la que se acaba de lanzar (su onResume suelta esto).
-                Traza.anota("arranque.volver", "hay una HoySheet viva todavía: se espera su onDestroy o su onResume · $origen")
+                // Sin destruir, no «viva»: con Hoy a la vista al tocar un aviso,
+                // la vieja ya da isFinishing desde su onPause, y lanzar antes de
+                // su onDestroy dejaba la Hoy nueva filtrada por la búsqueda
+                // anterior (la limpia HoyNavegacion.cerrada en ese onDestroy).
+                Traza.anota("arranque.volver", "hay una HoySheet sin destruir todavía: se espera su onDestroy o su onResume · $origen")
                 return
             }
             if (abrirHoy(main)) {
@@ -618,7 +645,7 @@ object ArranqueNativo {
         try {
             if (!reabrirPendiente || n != vueltas) return
             val main = refMainAlFrente?.get()
-            val hoyViva = HoySheet.yaEstaAbierta()
+            val hoyViva = HoySheet.hayInstancia()
             Traza.anota("arranque.volver", "tope de " + TOPE_VOLVER_MS + " ms sin Hoy · hoyViva=" + hoyViva +
                 " · mainAlFrente=" + (main != null) + " · otraPantalla=" + (main != null && ShellNav.hayOtraPantallaViva(main)))
             if (main != null && !main.isFinishing && !main.isDestroyed && hoyViva) {
