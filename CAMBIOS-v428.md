@@ -86,8 +86,8 @@ Se hizo en tres pasos, cada uno validado antes de juntarlos:
   - Exige que los dos interruptores valgan igual.
   - Negativas nuevas: la búsqueda de la v427 con JS en la nueva, sin quitar acentos, sin teléfono y con las palabras en orden.
 - **JUnit:** `CarteraTodosTest` (9 pruebas) y `CarteraContratoTest` (18) en verde.
-- **`compilar-local.py` en verde** (8.6 min): todos los pasos del CI, con todas las JUnit, el APK y su verificación de integridad.
-- **Con los tres interruptores en `false`**, Kotlin compila (`compileDebugKotlin`).
+- **`compilar-local.py` en verde** sobre la versión final, con los arreglos de la revisión (5.1 min): todos los pasos del CI, con todas las JUnit, el APK y su verificación de integridad.
+- **Con los tres interruptores en `false`**, Kotlin compila (`compileDebugKotlin`), antes y después de los arreglos de la revisión.
 - `sin-webview.mjs` (24 comprobaciones, 33 negativas; la nueva exige que el interruptor de la búsqueda valga igual en Kotlin y en JS, y lo vigila el CI), `balance-kotlin.py` (110 archivos), todos los XML de `res/` y `node --check` del JS de `index.html`: sin problemas.
 
 ### El azar de los espejos se repetía
