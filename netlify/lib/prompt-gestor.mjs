@@ -833,7 +833,7 @@ Un solo párrafo, sin emojis ni firma. Responde solo con el texto del mensaje.`;
   if (alt) exigir.push({ src: alt.clave.source, flags: alt.clave.flags, txt: alt.claveTxt });
   if (c.oferta && c.cifrasOferta && c.cifrasOferta.length) exigir.push({ alguno: c.cifrasOferta, txt: 'las cifras de lo autorizado en el PAX' });
   // La pregunta abierta, directa o indirecta («quería saber qué pasó», «cuénteme»).
-  if (forma === 'dialogo') exigir.push({ src: '[¿?]|cu[ée]nteme|plat[ií]queme|me\\s+(cuente|platique)|saber\\s+(qu[ée]|c[oó]mo)', flags: 'i', txt: 'la pregunta abierta de qué pasó' });
+  if (forma === 'dialogo') exigir.push({ src: '[¿?]|cu[ée]nteme|plat[ií]queme|me\\s+(cuente|platique)|saber\\s+(qu[ée]|c[oó]mo)|qu[ée]\\s+(fue\\s+lo\\s+que\\s+)?(ha\\s+)?(pas|suced|ocurr)', flags: 'i', txt: 'la pregunta abierta de qué pasó' });
   const prohibir = [];
   if (sugerido) prohibir.push({ src: 'parcial|aunque\\s+no\\s+sea|lo\\s+que\\s+(tenga|pueda)|a\\s+la\\s+mano', flags: 'i', txt: 'que puede ser menos de lo que le pides' });
   if (forma === 'dialogo') prohibir.push({ src: '\\babon(o|ar)\\b|\\bparcial\\b|domicilio|\\brecorr|\\bzona\\b|\\bhora\\b', flags: 'i', txt: '«Saber qué pasó» no pide abono, hora ni visita' });
