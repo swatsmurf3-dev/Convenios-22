@@ -61,7 +61,7 @@ Eran dos fallos encadenados en `ArranqueNativo.kt`. Los dos vienen de la v419, l
   - un arreglo dejado en un comentario.
 
   Con el Kotlin de la v424 marca ✗. Con el interruptor en `false` pasa y lo dice («comportamiento de la v424»), para que apagar la emergencia no ponga el CI en rojo. Son 21 comprobaciones y 17 negativas.
-- **`compilar-local.py` en verde** (5.3 min): los 60 pasos del CI, con todas las JUnit, el APK y su verificación de integridad. Además, `:app:compileDebugKotlin` compila con `REABRIR_AL_VOLVER` en `false`: el camino de la v424 sigue vivo debajo.
+- **`compilar-local.py` en verde**, antes y después de los arreglos de la revisión (5.3 y 3.7 min): los 60 pasos del CI, con todas las JUnit, el APK y su verificación de integridad. Además, `:app:compileDebugKotlin` compila con `REABRIR_AL_VOLVER` en `false`: el camino de la v424 sigue vivo debajo.
 - **Sin verificar (solo en el teléfono):** que el launcher de Angel entregue el ícono como intent (el reporte dice que sí), y cuánto tarda en reaparecer Hoy con 300+ clientes.
 
 ### Pruebas en el teléfono
