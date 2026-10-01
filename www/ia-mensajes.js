@@ -1015,7 +1015,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 01-oct-A · v424 · el prompt del gestor en todos los chips y extensiones: ángulos distintos, un ejemplo suyo por pieza';
+const BUILD_IA = 'build 01-oct-B · v425 · volver por el ícono ya no cierra la app';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)
