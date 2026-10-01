@@ -12138,16 +12138,48 @@ function _carteraEstadoJson(){
   }catch(err){ window._traza && window._traza('index/_carteraEstadoJson', err); return ''; }
 }
 
+// v428 · INTERRUPTOR DE EMERGENCIA de la búsqueda de Cartera. true = por
+// palabras, en cualquier orden, sin acentos y también por teléfono
+// («juan perez» encuentra a «PEREZ HERNANDEZ JUAN», «nunez» a «NUÑEZ»,
+// «160-06» al 834 160 0611); false = la de la v421 a la v427 (lo escrito
+// tal cual dentro del nombre o del número de cliente), intacta abajo.
+// Va igual que CarteraContrato.BUSQUEDA_POR_PALABRAS: el espejo
+// (espejo-cartera-contrato.mjs) exige que valgan igual.
+const _BUSQUEDA_POR_PALABRAS = true;
+
+/** v428 · Sin acentos y en minúsculas: NFD y fuera las marcas
+ *  U+0300–U+036F. «Núñez» y «NUÑEZ» quedan «nunez». */
+function _normalBusquedaCartera(s){
+  return String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+}
+
+/** v428 · CADA palabra está en el nombre o en el número de cliente (en
+ *  cualquier orden), o es «numérica» —solo [0-9()+.-] y algún dígito— y
+ *  sus dígitos están entre los del teléfono. El '\n' separa los dos
+ *  campos: una palabra no lleva espacios, no puede quedar a caballo. */
+function _coincideBusquedaCartera(c, palabras){
+  const donde = _normalBusquedaCartera(c.nombre) + '\n' + _normalBusquedaCartera(c.numCliente);
+  const tel = String(c.telefono ?? '').replace(/\D/g,'');
+  return palabras.every(w => donde.includes(w) ||
+    (/^[0-9()+.\-]+$/.test(w) && /\d/.test(w) && tel.includes(w.replace(/\D/g,''))));
+}
+
 /** Mismo criterio de filtrado que renderDash() ya aplica — replicado
  *  aquí en vez de reutilizar esa función porque renderDash() también
- *  pinta el DOM del HTML, que no aplica en este contexto. */
+ *  pinta el DOM del HTML, que no aplica en este contexto.
+ *  v428: la búsqueda va por _BUSQUEDA_POR_PALABRAS; renderDash() se
+ *  queda con la de antes. */
 function _listaFiltradaCartera(){
   const q = dashBusqueda.toLowerCase();
+  // v428: sin palabras (vacía o solo espacios) no se filtra por búsqueda.
+  const palabras = _normalBusquedaCartera(dashBusqueda).trim().split(/\s+/).filter(Boolean);
   return getList().filter(c=>
+    (_BUSQUEDA_POR_PALABRAS
+      ? (!palabras.length || _coincideBusquedaCartera(c, palabras))
     // v421: String(x ?? ''). Antes `c.numCliente.toLowerCase()` sin `||''`:
     // UN cliente sin numCliente (o con un nombre que no es texto) hacía
     // lanzar la búsqueda entera y Cartera no repintaba.
-    (!q || String(c.nombre ?? '').toLowerCase().includes(q) || String(c.numCliente ?? '').toLowerCase().includes(q)) &&
+      : (!q || String(c.nombre ?? '').toLowerCase().includes(q) || String(c.numCliente ?? '').toLowerCase().includes(q))) &&
     (!_carteraFiltroZona || c.zona===_carteraFiltroZona) &&
     (!_carteraFiltroEstado || estadoCliente(c)===_carteraFiltroEstado) &&
     // v421: «Convenio» es todo lo que no es ruta (CLAUDE.md §10), también
