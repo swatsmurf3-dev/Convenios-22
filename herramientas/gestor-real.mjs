@@ -125,7 +125,8 @@ function crudoDe(caso, { dia = 0, memoria = {} } = {}) {
   }
   const monto = MONTOS[caso.k % MONTOS.length];
   const cliente = { ...p, cuotaSemanal: monto, numeroPagos: 52, pagosRealizados: 9 + caso.k, tipo: '', fechaInicio: '2026-01-05',
-                    calidadPagoManual: caso.perfil || '', telefono: '834555000' + caso.k };
+                    // Sin calidad, la app los calcula «batallozo» (meses de atraso) y todos saldrían como «le cuesta».
+                    calidadPagoManual: caso.perfil || 'buena', telefono: '834555000' + caso.k };
   const hoja = { ...HOJA, montoManual: String(monto), ...caso.hoja };
   return { v: 1, tipo: 'cobranza', cliente, clave: 'k' + caso.k, hoja, gestor, memoria, compromisos: {} };
 }

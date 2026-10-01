@@ -335,7 +335,7 @@ export const NO_DECIR_GESTOR_IA = [
   // «Ahorita ando…» sin que nadie se lo enseñara (5 de 95 a la primera).
   { rx: /\bahorita\b|\babonito\b|\bpoquito\b|\bpartecita\b|\bratito\b|\bchiquit[oa]\b|\btantito\b/i, nombre: 'diminutivos y «ahorita»', cambio: 'escribe «hoy» o «en este momento»' },
   { rx: /\bmire\b/i, nombre: '«mire»', enPrompt: false },
-  { rx: /\brequerid[oa]\b|\bdecida\s+usted\b|\ben\s+la\s+cobranza\b|\bcontrola\b/i, nombre: '«requerido», «decida usted», «en la cobranza», Controla Mx', enPrompt: false },
+  { rx: /\brequerid[oa]\b|\bdecid[ae]\s+usted\b|\busted\s+decid\w*|\ben\s+la\s+cobranza\b|\bcontrola\b/i, nombre: '«requerido», «decida usted», «en la cobranza», Controla Mx', enPrompt: false },
   // `recadoOk`: al recado a una referencia sí se le agradece (v424).
   { rx: /\bgracias\b|\bagradezco\b/i, nombre: '«gracias»', recadoOk: true },
   { rx: /\b(s[eé]|veo|vi)\s+que\s+(?!a\s+veces\b)|\bse\s+(le\s+)?ha(n)?\s+complicado\b/i, nombre: '«sé que…» / «veo que…»' },
@@ -347,14 +347,21 @@ export const NO_DECIR_GESTOR_IA = [
   { rx: /\b[Dd]on\s+[A-ZÁÉÍÓÚ]|\b[Dd]oña\s+[A-ZÁÉÍÓÚ]/u, nombre: '«don/doña»', enPrompt: false },
   { rx: /\bdeseo\s+que\b|\bde\s+salud\b|\bme\s+interesa\b|\bme\s+comunico\b|\bcomprendo\b|\bimprevistos?\b|\bse\s+aprietan\b|\bfacilitar\w*|\ben\s+sus\s+manos\b/i, nombre: '«deseo que…», «de salud», «me interesa saber», «me comunico», «comprendo», «imprevistos», «facilitarle»' },
   { rx: /\bnos\s+(podr[ií]a|puede)\b|\bsuma\b|\baport\w*|\bme\s+adapto\b|\bdebida\b|\btrasladar\w*/i, nombre: '«nos podría apoyar», «suma», «aportar», «me adapto»' },
-  { rx: /\bsector\b|\bcolonia\b|\bdisposici[oó]n\b|\bdispone\b|\brealiz\w*|\bcubrir\b|\brecog\w*|\bretir\w*|\bcontemplad\w*|\bprevist\w*|\brondando\b|\blaborando\b/i, nombre: '«sector», «colonia», «cuenta con la disposición», «realizar», «cubrir», «recoger», «contemplado», «laborando»' },
+  { rx: /\bsector\b|\bcolonia\b|\bdisposici[oó]n\b|\bdispone\b|\brealiz\w*|\bcubrir\b|\bcubiert[oa]s?\b|\brecog\w*|\bretir\w*|\bcontemplad\w*|\bprevist\w*|\brondando\b|\blaborando\b/i, nombre: '«sector», «colonia», «cuenta con la disposición», «realizar», «cubrir», «recoger», «contemplado», «laborando»' },
   // v424: «para que no se le junte más» (la prueba real): decir lo que se le
   // acumula es reclamar (FORMULAS_QUEMADAS_PROHIBIDAS_IA).
   { rx: /\bse\s+le\s+(junt|acumul)\w*|\bacumul\w*/i, nombre: 'que se le junta o acumula' },
   // (^\s*: vGestor quita la base y la oración libre queda con espacios delante.)
   // `cambio`: la corrección dice cómo, no solo qué (tres vueltas no le quitaban
   // «Andando por su zona» al modelo en la prueba real de la v424).
-  { rx: /(^\s*|[.!,]\s+)Andando\b|\bAndar[eé](?![\p{L}\p{N}])/u, nombre: 'frase sin verbo («Andando por…»)', enPrompt: false, cambio: 'escribe «Hoy ando por su zona»' },
+  { rx: /\bsirve\b|\bbien\s+recibid\w*|\bse\s+recibe\b|\bincluso\b|\bse\s+trata\s+de\b|,\s*por\s+lo\s+que\b|\bsi\s+(?:as[ií]\s+)?lo\s+prefiere\b|\bsi\s+cuenta\s+con\b|\bexiste\s+la\s+(?:opci[oó]n|posibilidad)\b|\bme\s+plática\b/i,
+    nombre: 'giros de escrito', enPrompt: false, cambio: 'como en WhatsApp: «lo que esté en sus posibilidades está bien», «si tiene oportunidad de…», «me platica»' },
+  { rx: /\bobligatori\w*|\bfundamental\b|\bmonto\s+total\b|\bbaj(?:ar|ando)\s+(?:el|su)\s+(?:saldo|atraso|adeudo)\b|\bsaldo\s+pendiente\b/i,
+    nombre: 'decirle qué está obligado a pagar o qué le pasa a su cuenta', enPrompt: false, cambio: 'escribe «no tiene que ser el pago completo»' },
+  { rx: /\bmovimiento\b|\bsucursal\b|\b\d+\s*hrs?\b/i, nombre: '«movimiento», «sucursal», «hrs»', enPrompt: false, cambio: 'di «su pago» o «su abono», sin decir dónde paga; «24 horas»' },
+  { rx: /\bespero\s+que\s+(?:se\s+encuentre|est[eé]|le\s+vaya|todo)\b/i, nombre: '«espero que se encuentre…»', enPrompt: false, cambio: 'sin fórmula de saludo' },
+  { rx: /\babono\s+parcial\b/i, nombre: '«abono parcial»', enPrompt: false, cambio: 'escribe «algún abono o un parcial» o «aunque sea un parcial»' },
+  { rx: /(^\s*|[.!,]\s+)Andando\b|\b[Aa]ndar[eé](?![\p{L}\p{N}])|\bpor\s+su\s+rumbo\b/u, nombre: 'frase sin verbo («Andando por…»)', enPrompt: false, cambio: 'escribe «Hoy ando por su zona»' },
 ];
 
 // ── LA NOTIFICACIÓN DEL PROMPT DEL GESTOR (v424) ──────────────────────
@@ -365,10 +372,13 @@ export const NO_DECIR_GESTOR_IA = [
 export const NO_DECIR_DOC_IA = [
   { rx: /apercib|se\s+le\s+requiere|improrrogable|se\s+proceder[aá]|\bart[ií]culo|\bc[oó]digo\s+(civil|de\s+comercio|penal)|juzgado|tribunal|\bdespacho|\bdemand|\bembarg|\babogad/i, nombre: 'lenguaje de autoridad o de juicio' },
   { rx: /\bcontrola\b/i, nombre: 'Controla Mx' },
-  { rx: /\bsemanas?\b|\bparcialidad|\bperiodos?\b|\bmensualidad|\bcuotas?\b/i, nombre: 'contar el atraso en semanas, cuotas o parcialidades' },
+  // Contar el ATRASO en periodos, no cualquier «semana»: la oferta del PAX puede
+  // ser un plan semanal («$150 semanales por 12 semanas») y se copia tal cual.
+  { rx: /\b(?:semanas?|parcialidad(?:es)?|periodos?|mensualidad(?:es)?|cuotas?)\s+(?:de\s+atraso|vencid\w*|atrasad\w*|pendientes?|sin\s+pagar|no\s+cubiert\w*)|\bcorrespondiente\s+a\s+\d+\s+(?:semanas|parcialidades|mensualidades|cuotas)/i, nombre: 'contar el atraso en semanas, cuotas o parcialidades' },
   { rx: /inter[eé]s(es)?\b|moratori|recargo|penaliza|\bbur[oó](?![\p{L}])|sociedades\s+de\s+informaci/iu, nombre: 'intereses, cargos o buró fuera del renglón que se dio' },
   { rx: /\bayud\w*|\bpodemos\b|\bgracias\b|\bagradezco\b/i, nombre: '«ayudar», «podemos», «gracias»' },
-  { rx: /\bsuscrito\b|\ba\s+mi\s+cargo\b|\bbajo\s+mi\s+(cargo|seguimiento)/i, nombre: 'adjudicarse la cuenta' },
+  { rx: /\bsuscrito\b|\ba\s+mi\s+cargo\b|\bbajo\s+mi\s+(cargo|seguimiento)|\bun\s+servidor\b|\bun\s+representante\b|\basignad[oa]\b|\bexpediente\b|\bacudir\w*/i, nombre: 'adjudicarse la cuenta o hablar de ti en tercera persona' },
+  { rx: /\bning[uú]n[oa]?\s+(?:tipo\s+de\s+)?(?:abono|pago|aportaci|dep[oó]sito|movimiento)|\bsistema\b|\binstituci[oó]n\b|\baportaci[oó]n\b|\bentera\s+disposici[oó]n\b|\bjornada\b|\bvivienda\b|\befect[uú]\w*|\bestatus\b|\bsus\s+n[uú]meros\b/i, nombre: 'decir que no hay ningún pago, citar el sistema del banco o palabras de oficina' },
 ];
 
 // Revisa el mensaje del prompt del gestor contra lo que ese prompt le pidió

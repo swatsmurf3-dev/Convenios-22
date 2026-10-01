@@ -185,7 +185,7 @@ ok(/La última oración termina con: «, quedo/.test(armar({ tono: 'media' }, { 
 ok(/como su propia oración/.test(armar({ extension: 'detallado' }).systemPrompt), 'con varias oraciones libres, el cierre va aparte (no «completo., quedo»)');
 const alta = (dias, num) => armar({ tono: 'alta', atraso: dias }, { cliente: { numCliente: num } });
 const consec = new Set(Array.from({ length: 30 }, (_, k) => alta(30, '01-01-0930' + k + '-17747' + k).gestor.fijas.find(f => /^Mientras/.test(f)) || 'ninguna'));
-ok(consec.has('Mientras siga el atraso, su cuenta sigue generando intereses moratorios.') && consec.has('Mientras siga el atraso, este se refleja en su historial de buró de crédito.') && consec.has('ninguna'),
+ok(consec.has('Mientras no se ponga al corriente, se siguen generando intereses moratorios.') && consec.has('Mientras no se ponga al corriente, se sigue reflejando en su historial de buró de crédito.') && consec.has('ninguna'),
    'Presión Alta (30 días): moratorios, buró o ninguna (el peso lo pone «que hoy quede»): no son el motor fijo', [...consec].join(' / '));
 const consec8 = new Set(Array.from({ length: 30 }, (_, k) => alta(8, '01-01-0930' + k + '-17747' + k).gestor.fijas.find(f => /^Mientras/.test(f)) || 'ninguna'));
 ok(![...consec8].some(f => /buró/.test(f)), 'Presión Alta con menos de 20 días: nunca el buró', [...consec8].join(' / '));
@@ -198,8 +198,8 @@ ok(['NOTIFICACIÓN DE ADEUDO VENCIDO', 'NOTIFICACIÓN DE CUENTA EN ATRASO', 'AVI
 ok(/\(01-01-09300-1774740\).*\$518, con 35 días de atraso\.$/.test(doc.fijas[3]), 'notificación: la cuenta, el monto y los días en el primer renglón', doc.fijas[3]);
 ok(doc.firma === 'Atentamente,\nAngel Ubaldo\nGestor de cobranza de Banco Azteca\nTel. 834 123 4567 - 834 160 0611' && !/Controla/.test(JSON.stringify(doc)),
    'notificación: firma del gestor, sin Controla Mx');
-ok(!armar({ etapa: 'notificacion' }).gestor.fijas.some(f => /24 horas/.test(f)) && armar({ etapa: 'notificacion', oferta: 'Liquida con $2,800' }).gestor.fijas.some(f => /24 horas/.test(f)),
-   'notificación: el plazo de 24 horas solo con oferta del PAX');
+ok(!armar({ etapa: 'notificacion' }).gestor.fijas.some(f => /horas/.test(f)) && armar({ etapa: 'notificacion', oferta: 'Liquida con $2,800' }).gestor.fijas.some(f => /próximas 24 horas/.test(f)) && armar({ etapa: 'notificacion', oferta: 'Liquida con $2,800, vigencia 48 hrs' }).gestor.fijas.some(f => /próximas 48 horas/.test(f)),
+   'notificación: el plazo solo con oferta del PAX (24 horas, o el que traiga la nota)');
 ok(armar({ etapa: 'notificacion', tono: 'alta', atraso: 50 }).gestor.fijas.some(f => /moratorios|buró|vencimiento anticipado/.test(f)) && !armar({ etapa: 'notificacion', atraso: 50 }).gestor.fijas.some(f => /moratorios|buró|vencimiento/.test(f)),
    'notificación: consecuencia solo con Presión Alta');
 // El recado
@@ -346,7 +346,7 @@ ok(/menos de lo que le pides/.test((rev(buenoS.replace(/, (quedo|en cuanto)/, ',
 // «Saber qué pasó»
 const ad = armar({ etapa: 'dialogo' });
 const buenoD = mensajeObediente(ad.systemPrompt);
-ok(rev(buenoD, ad.gestor).ok && /\?/.test(buenoD), '«Saber qué pasó»: la pregunta abierta pasa', rev(buenoD, ad.gestor).resumen + ' · ' + buenoD);
+ok(rev(buenoD, ad.gestor).ok && /\?|me platica/.test(buenoD), '«Saber qué pasó»: la pregunta abierta pasa', rev(buenoD, ad.gestor).resumen + ' · ' + buenoD);
 ok(/no pide abono/.test((rev(buenoD.replace(/(Quedo)/, 'Hoy paso a su domicilio por su abono. $1'), ad.gestor).criticos.find(x => x.id === 'gestor') || {}).detalle || ''), '«Saber qué pasó»: pedir abono o visita se caza');
 const sinPregunta = `${ad.gestor.fijas.join(' ')} Prefiero preguntarle a usted antes de suponer nada. ${ad.gestor.cierre[0].toUpperCase() + ad.gestor.cierre.slice(1)}`;
 ok(/pregunta abierta/.test((rev(sinPregunta, ad.gestor).criticos.find(x => x.id === 'gestor') || {}).detalle || ''), '«Saber qué pasó»: sin pregunta (ni directa ni indirecta), se caza');
@@ -374,6 +374,11 @@ ok(G.esDocumentoFormalIA(buenoN), 'notificación: se reconoce como documento (Pr
 ok(revN(buenoN.replace('Gestor de cobranza de Banco Azteca', 'Controla Mx | Gestor asignado')).criticos.some(x => x.id === 'firma'), 'notificación: la firma de antes (Controla Mx) ya no es la suya');
 ok(/autoridad/.test((revN(buenoN.replace(an.gestor.fijas[3], an.gestor.fijas[3] + '\nSe le apercibe del pago.')).criticos.find(x => x.id === 'gestor') || {}).detalle || ''), 'notificación: lenguaje de autoridad («se le apercibe») se caza');
 ok(/semanas/.test((revN(buenoN.replace(an.gestor.fijas[3], an.gestor.fijas[3] + '\nCorresponde a 5 semanas no cubiertas.')).criticos.find(x => x.id === 'gestor') || {}).detalle || ''), 'notificación: contar semanas se caza');
+const anOf = armar({ etapa: 'notificacion', oferta: 'Plan Convenio: inicial $500, $150 semanales por 12 semanas, total a pagar $2,300' });
+const docPlan = mensajeObediente(anOf.systemPrompt).replace(/Se tiene autorizado [^\n]*/, 'Se tiene autorizado un plan con pago inicial de $500 y $150 semanales por 12 semanas, con un total a pagar de $2,300.');
+const revPlan = G.validarSalidaIA(docPlan, { contexto: 'mensajes', relacion: 'deudor', situacion: 'notificacion', permitirCifras: true,
+  cifrasEsperadas: G.cifrasAutorizadasIA(518, CLIENTE.numCliente, anOf.gestor.cifrasExtra, 'Plan Convenio: inicial $500, $150 semanales por 12 semanas, total a pagar $2,300'), gestor: anOf.gestor });
+ok(revPlan.ok, 'notificación con un plan semanal del PAX («$150 semanales por 12 semanas»): pasa', revPlan.resumen);
 // Las cifras
 ok(G.cifrasAutorizadasIA('Liquida con $2,500, vigencia 24 hrs').includes('2500'), 'la oferta del PAX con coma de miles («$2,500») cuenta entera');
 const tel = G.validarSalidaIA(plantados[4][1], { ...opcRev(g), gestor: undefined });
