@@ -81,6 +81,58 @@ object ShellNav {
     // en el menú de abajo y ya no hay nada que identificar.
     const val TAB_AJUSTES = "ajustes"
 
+    /**
+     * v426 · INTERRUPTOR DE EMERGENCIA DE «ATRÁS COMO EN LAS PESTAÑAS».
+     *
+     * Hasta la v418 «atrás» lo manejaba JS (index.html, App.backButton):
+     * cierra lo que esté encima, si no estás en Hoy regresa a Hoy, y en Hoy
+     * pregunta «¿Salir de Convenios?». Sin WebView (v419) nadie lo hacía:
+     * atrás en Cartera, Mensajes o Ajustes cerraba esa pantalla, MainActivity
+     * quedaba sola y ArranqueNativo cerraba la app; en Hoy salía sin preguntar.
+     *
+     * true  = sin WebView, atrás en Cartera, Mensajes o Ajustes va a Hoy
+     *         (atrasAHoy, como tocar Hoy en la barra) y en Hoy pregunta antes
+     *         de salir (HoySheet.preguntarSalir).
+     * false = exactamente la v425. Con WebView no cambia nada.
+     */
+    const val ATRAS_COMO_PESTANAS = true
+
+    /**
+     * v426: «atrás» en una pestaña que no es Hoy (Cartera, Mensajes,
+     * Ajustes). Va a Hoy por la barra: mover la selección por código
+     * dispara el listener de instalar() igual que un dedo, así que abre (o
+     * repinta) Hoy y cierra esta pantalla cuando Hoy ya está encima.
+     * true = atrás quedó atendido; false = que siga lo de siempre (se
+     * cierra la pantalla). Nunca lanza.
+     */
+    fun atrasAHoy(activity: Activity): Boolean {
+        if (!ATRAS_COMO_PESTANAS || !ArranqueNativo.sinJs()) return false
+        return try {
+            // Ya va de salida (cierre diferido pendiente): un segundo atrás
+            // abriría dos Hoy. Se consume sin hacer nada.
+            if (yaSeVa(activity)) return true
+            val nav = activity.findViewById<View>(R.id.shellNav) as? BottomNavigationView
+            if (nav == null) {
+                Traza.anota("ShellNav.atras", activity.javaClass.simpleName + " sin barra: atrás cierra la pantalla, como siempre")
+                return false
+            }
+            if (nav.selectedItemId == R.id.shTabHoy) return false
+            nav.selectedItemId = R.id.shTabHoy
+            if (nav.selectedItemId != R.id.shTabHoy) {
+                // El listener no la dejó moverse: Hoy no abrió sin WebView y
+                // ya lo dijo en pantalla («No se pudo abrir Hoy…»). Se queda
+                // aquí; cerrar la app en vez de eso perdería lo que se veía.
+                Traza.anota("ShellNav.atras", "Hoy no abrió desde atrás: se queda en " + activity.javaClass.simpleName)
+                return true
+            }
+            Traza.anota("ShellNav.atras", activity.javaClass.simpleName + " → Hoy (como tocar Hoy en la barra)")
+            true
+        } catch (err: Throwable) {
+            Traza.anota("ShellNav.atras", err)
+            false
+        }
+    }
+
     /** Última pestaña marcada. Sirve para que al abrir otra pantalla
      *  el menú ya llegue con la pestaña correcta encendida. */
     private var tabActual = TAB_HOY

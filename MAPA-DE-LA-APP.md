@@ -2,7 +2,7 @@
 
 > Para ubicarse rápido en el código. Complementa a `CLAUDE.md` (las
 > reglas); esto dice **dónde está cada cosa y cómo se conecta**.
-> Levantado sobre la v414 y actualizado en la v425. Los números de línea son aproximados: busca
+> Levantado sobre la v414 y actualizado en la v426. Los números de línea son aproximados: busca
 > por el nombre de la función.
 
 ---
@@ -56,7 +56,8 @@ nativa** (`_cerrarTodoLoNativo`): el proceso Android sigue vivo.
 | 4 | sesión | `LoginNativo.alArrancar`: sesión nativa guardada → entra; si no, la hoja de login |
 | 5 | Hoy | `ArranqueNativo.entrar` → `HoyDirecto.intentar` en cuanto hay cartera nativa (mientras, «Cargando tu cartera…») |
 | — | atajos del ícono | Android los lanza con CLEAR_TASK: MainActivity nueva, `alCrearMain` lee el atajo y `abrirHoy` lo aplica 600 ms después de abrir Hoy. Un convau:// con la app viva: `alNuevoIntent` lo deja pendiente y se aplica sobre Hoy reabierta (v425) |
-| — | salir | MainActivity al frente sin pantallas, con sesión y SIN intent previo (salió de Hoy con «atrás») → se cierra la app |
+| — | salir | MainActivity al frente sin pantallas, con sesión y SIN intent previo → se cierra la app (desde la v426 la salida normal es el Continuar de Hoy, que cierra todo con `finishAffinity`) |
+| — | atrás (v426) | Como lo hacía JS (`App.backButton`): en Cartera (atrás fuera del modo zona y la flecha ←), Mensajes y Ajustes, `ShellNav.atrasAHoy` mueve la barra a Hoy (el mismo camino que un toque); en Hoy, sin zona abierta, `HoySheet.preguntarSalir` («¿Salir de Convenios?», Continuar/Cancelar; Continuar → `finishAffinity`, como `App.exitApp`). Solo sin WebView |
 | — | volver por el ícono o un aviso (v425) | MainActivity es singleTask (plantilla de Capacitor): Android cierra lo de encima y le da onNewIntent (`alNuevoIntent` → `llegoIntent`). Su onResume no cierra: `volverAHoy` lanza Hoy desde MainActivity, esperando el onDestroy de toda HoySheet sin destruir (`HoySheet.hayInstancia`); la vuelta la suelta una HoySheet al frente. Cada MainActivity nueva empieza de cero (`reiniciarParaMainNueva`), salvo la recreada por configuración (`mainRelanzada`); `fueraDeSesion` reinicia la cuenta de Hoy. Vuelve a Hoy, no a la pantalla exacta (eso solo desde Recientes) |
 | — | pantalla restaurada sin MainActivity | `relanzarSiRestauradaSinApp`: se relanza la app |
 | — | barra de abajo | Sin `navegar` a JS (v420): abre el atajo de cada pestaña (`registrarAbrirSinEsperar`); si no abre, la que sale se queda y lo dice. Sin telón. `Traza.explicar` dice «dependía del WebView» en vez de «Ciérrala y vuelve a abrirla» |
@@ -318,6 +319,7 @@ Enganches entre piezas (se llenan al cargar cada plugin): `ArranqueNativo.sesion
 | `CERRAR_AL_VENCER` | `ShellNav.kt` | `false` |
 | `SIN_WEBVIEW` | `ArranqueNativo.kt` | `true` (con el WebView apagado, apagar el interruptor de otra pieza exige apagar este) |
 | `REABRIR_AL_VOLVER` | `ArranqueNativo.kt` | `true` (false = v424: volver por el ícono o un aviso cierra la app) |
+| `ATRAS_COMO_PESTANAS` | `ShellNav.kt` | `true` (false = v425: sin WebView, atrás en Cartera, Mensajes o Ajustes cierra la app y en Hoy sale sin preguntar) |
 | `PURO` | `LoginNativo.kt` | `true` |
 | `ACTIVO` | `FormularioNativo.kt`, `EscaneoAltaNativo.kt` | `true` |
 | `ACTIVO` | `AjustesNativos.kt`, `CentroEnvioNativo.kt` | `true` |

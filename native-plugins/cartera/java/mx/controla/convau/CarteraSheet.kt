@@ -220,7 +220,9 @@ class CarteraSheet : AppCompatActivity() {
 
         appBar = findViewById(R.id.crAppBar)
         toolbar = findViewById(R.id.crToolbar)
-        toolbar.setNavigationOnClickListener { finish() }
+        // v426: la flecha ← es un «atrás» a la vista: sin WebView va a Hoy,
+        // igual que el atrás del sistema (atrasAHoy); con WebView, lo de siempre.
+        toolbar.setNavigationOnClickListener { if (!ShellNav.atrasAHoy(this@CarteraSheet)) finish() }
 
         configurarKpis()
         // v418: ANTES de enganchar el buscador y pintar los botones, para
@@ -568,6 +570,9 @@ class CarteraSheet : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (zonaActivaEnModoZona != null) { volverAMosaico(); return }
+                // v426: sin WebView, atrás en Cartera va a Hoy, como hacía
+                // JS («como cualquier app con pestañas»).
+                if (ShellNav.atrasAHoy(this@CarteraSheet)) return
                 isEnabled = false
                 onBackPressedDispatcher.onBackPressed()
             }
