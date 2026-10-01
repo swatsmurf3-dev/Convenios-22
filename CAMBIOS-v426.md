@@ -10,7 +10,8 @@ En la última, la pantalla de arriba era Cartera.
 | Antes (v419 a v425, sin WebView) | Ahora |
 |---|---|
 | «Atrás» en Cartera, Mensajes o Ajustes cerraba la app, y al abrirla otra vez salía la intro | Regresa a Hoy, igual que tocar «Hoy» en la barra |
-| «Atrás» en Hoy cerraba la app sin preguntar | Pregunta «¿Salir de Convenios?» (Continuar / Cancelar) |
+| La flecha ← de arriba en Cartera también cerraba la app | Regresa a Hoy |
+| «Atrás» en Hoy cerraba la app sin preguntar | Pregunta «¿Salir de Convenios?» (Continuar / Cancelar). Continuar cierra la app entera |
 
 Lo que no cambia:
 - **Cartera en modo zona:** atrás vuelve primero al mosaico.
@@ -32,25 +33,31 @@ Desde la v419 la app arranca sin WebView y nadie hacía los pasos 2 y 3:
 
 ## El arreglo
 
-- `ShellNav.atrasAHoy`: en Cartera, Mensajes y Ajustes mueve la barra a Hoy. Mover la selección por código dispara el mismo listener que un dedo, así que Hoy se abre (o se repinta) y la pantalla de antes se cierra cuando Hoy ya está encima, con el cierre diferido de siempre. Si Hoy no puede abrir, la barra ya lo dice en pantalla y te quedas donde estabas.
-- `HoySheet.preguntarSalir`: el mismo diálogo de `window._confirmar` («¿Salir de Convenios?», Continuar / Cancelar). Continuar cierra Hoy, y `ArranqueNativo` cierra la app como antes.
+- `ShellNav.atrasAHoy`: en Cartera (el atrás del sistema y la flecha ←), Mensajes y Ajustes mueve la barra a Hoy. Mover la selección por código dispara el mismo listener que un dedo, así que Hoy se abre (o se repinta) y la pantalla de antes se cierra cuando Hoy ya está encima, con el cierre diferido de siempre. Si Hoy no puede abrir, la barra ya lo dice en pantalla y te quedas donde estabas.
+- `HoySheet.preguntarSalir`: el mismo diálogo de `window._confirmar` («¿Salir de Convenios?», Continuar / Cancelar). Continuar cierra la app entera (`finishAffinity`), como hacía `App.exitApp()`: Hoy, `MainActivity` y cualquier pantalla que hubiera quedado debajo.
 - **Interruptor:** `ATRAS_COMO_PESTANAS` en `native-plugins/shell/java/mx/controla/convau/ShellNav.kt`. En `false` vuelve exactamente la v425.
 
 ## Cómo se comprobó
 
-- **`sin-webview.mjs`**: una comprobación nueva, sobre el Kotlin sin comentarios, con cinco pruebas negativas. Cada una quita una pieza y sale en rojo:
-  - atrás en Cartera sin ir a Hoy;
-  - atrás en Ajustes sin ir a Hoy;
+- **Revisión adversarial del diff**, con tres lentes (navegación, Kotlin, reglas) y un escéptico por hallazgo. Salieron 9 hallazgos: 5 confirmados y 4 refutados. Lo confirmado se corrigió aquí:
+  - la flecha ← de Cartera seguía cerrando la app;
+  - Continuar podía dejar a la vista una pantalla de debajo en vez de salir;
+  - tres huecos del validador: el callback de Ajustes sin registrar o apagado pasaba en verde, el código en un comentario de bloque contaba como arreglo, y las comprobaciones de ShellNav no se limitaban al cuerpo de `atrasAHoy`.
+- **`sin-webview.mjs`**: una comprobación nueva, sobre el Kotlin sin comentarios, con diez pruebas negativas. Cada una quita una pieza y sale en rojo:
+  - el atrás y la flecha de Cartera sin ir a Hoy;
+  - el atrás de Ajustes sin ir a Hoy, apagado o sin registrar;
   - Hoy saliendo sin preguntar;
+  - Continuar que solo cierra Hoy;
   - ir a Hoy sin mover la barra;
-  - hacerlo también con WebView.
+  - hacerlo también con WebView;
+  - el arreglo en un comentario de bloque.
 
-  Con el Kotlin de la v425 marca ✗. Son 22 comprobaciones y 22 negativas.
+  Con el Kotlin de la v425 marca ✗. Con el interruptor en `false` pasa y lo dice. Son 22 comprobaciones y 27 negativas.
 - `balance-kotlin.py`: 109 archivos sin problemas.
 
 ### Pruebas en el teléfono
 
-1. Cartera → atrás: Hoy. Ajustes → atrás: Hoy. Mensajes → atrás: Hoy.
+1. Cartera → atrás: Hoy. Cartera → la flecha ←: Hoy. Ajustes → atrás: Hoy. Mensajes → atrás: Hoy.
 2. Cartera en una zona → atrás: el mosaico; atrás otra vez: Hoy.
 3. Hoy → atrás: «¿Salir de Convenios?». Cancelar: sigues en Hoy. Continuar: la app se cierra.
 4. Hoy con una zona abierta → atrás: el tablero (no pregunta).
@@ -62,9 +69,9 @@ Desde la v419 la app arranca sin WebView y nadie hacía los pasos 2 y 3:
 | Archivo | Qué |
 |---|---|
 | `native-plugins/shell/java/mx/controla/convau/ShellNav.kt` | `ATRAS_COMO_PESTANAS` y `atrasAHoy` |
-| `native-plugins/cartera/java/mx/controla/convau/CarteraSheet.kt` | Atrás (fuera del modo zona) → `atrasAHoy` |
+| `native-plugins/cartera/java/mx/controla/convau/CarteraSheet.kt` | Atrás (fuera del modo zona) y la flecha ← → `atrasAHoy` |
 | `native-plugins/ajustes/java/mx/controla/convau/AjustesSheet.kt` | Atrás (Ajustes y Mensajes) → `atrasAHoy` |
-| `native-plugins/hoy/java/mx/controla/convau/HoySheet.kt` | Atrás sin zona abierta → `preguntarSalir` |
+| `native-plugins/hoy/java/mx/controla/convau/HoySheet.kt` | Atrás sin zona abierta → `preguntarSalir`; Continuar → `finishAffinity` |
 | `herramientas/sin-webview.mjs` | La comprobación de la v426 y sus negativas |
 | `MAPA-DE-LA-APP.md` | Salir, atrás y el interruptor nuevo |
 | `www/ia-mensajes.js` · `www/sw.js` | `BUILD_IA` y `CACHE` → v426 |

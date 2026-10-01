@@ -520,9 +520,12 @@ class HoySheet : AppCompatActivity() {
 
     /**
      * v426: el «¿Salir de Convenios?» que hacía JS en Hoy (window._confirmar:
-     * Continuar / Cancelar). Continuar cierra Hoy y ArranqueNativo cierra la
-     * app (MainActivity queda sola sin intent). Sin poder preguntar, la
-     * respuesta segura es no salir, y se dice.
+     * Continuar / Cancelar). Continuar cierra la app entera, como
+     * App.exitApp(): finishAffinity cierra Hoy, lo que haya quedado debajo
+     * (una Cartera o un Ajustes que el cierre diferido soltó sin cerrar) y
+     * MainActivity. Con finish() a secas, esa pantalla de debajo aparecía en
+     * vez de salir. Sin poder preguntar, la respuesta segura es no salir, y
+     * se dice.
      */
     private fun preguntarSalir() {
         try {
@@ -530,7 +533,7 @@ class HoySheet : AppCompatActivity() {
                 .setMessage("¿Salir de Convenios?")
                 .setPositiveButton("Continuar") { _, _ ->
                     Traza.anota("hoy.atras", "salir confirmado")
-                    finish()
+                    finishAffinity()
                 }
                 .setNegativeButton("Cancelar", null)
                 .show()

@@ -234,20 +234,27 @@ function comprobar(kt, www, yml) {
   {
     // v426: «atrás» como lo hacía JS (index.html, App.backButton): en
     // Cartera, Mensajes o Ajustes regresa a Hoy; en Hoy pregunta antes de
-    // salir. Sin WebView nadie lo hacía y atrás cerraba la app.
-    const sinCom = t => t.replace(/^\s*\/\/.*$/gm, '');
-    const nav = sinCom(de('ShellNav.kt')), hoy = sinCom(de('HoySheet.kt'));
+    // salir y Continuar cierra la app entera. Sin WebView nadie lo hacía y
+    // atrás cerraba la app. Sin comentarios (de línea y de bloque): código
+    // comentado no cuenta como arreglo.
+    const sinCom = t => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    const navTodo = sinCom(de('ShellNav.kt')), hoy = sinCom(de('HoySheet.kt'));
     const car = sinCom(de('CarteraSheet.kt')), aj = sinCom(de('AjustesSheet.kt'));
-    const encendido = /const val ATRAS_COMO_PESTANAS = true/.test(nav);
+    const iA = navTodo.indexOf('fun atrasAHoy(activity: Activity)');
+    const fA = iA < 0 ? -1 : navTodo.indexOf('\n    fun ', iA + 10);
+    const atras = iA < 0 ? '' : navTodo.slice(iA, fA < 0 ? undefined : fA);
+    const encendido = /const val ATRAS_COMO_PESTANAS = true/.test(navTodo);
     ok('«atrás» como en las pestañas' + (encendido ? '' : ' (ATRAS_COMO_PESTANAS en false: comportamiento de la v425)') +
-      ': en Cartera, Mensajes y Ajustes va a Hoy por la barra (como tocar Hoy) y en Hoy pregunta «¿Salir de Convenios?»; con WebView, lo de siempre',
-      /fun atrasAHoy\(activity: Activity\): Boolean \{\s*if \(!ATRAS_COMO_PESTANAS \|\| !ArranqueNativo\.sinJs\(\)\) return false/.test(nav) &&
-      /if \(yaSeVa\(activity\)\) return true/.test(nav) &&
-      /nav\.selectedItemId = R\.id\.shTabHoy/.test(nav) &&
+      ': en Cartera (atrás y la flecha ←), Mensajes y Ajustes va a Hoy por la barra (como tocar Hoy) y en Hoy pregunta «¿Salir de Convenios?» y Continuar cierra la app entera; con WebView, lo de siempre',
+      /^fun atrasAHoy\(activity: Activity\): Boolean \{\s*if \(!ATRAS_COMO_PESTANAS \|\| !ArranqueNativo\.sinJs\(\)\) return false/.test(atras) &&
+      /if \(yaSeVa\(activity\)\) return true/.test(atras) &&
+      /nav\.selectedItemId = R\.id\.shTabHoy/.test(atras) &&
       /if \(zonaActivaEnModoZona != null\) \{ volverAMosaico\(\); return \}\s*if \(ShellNav\.atrasAHoy\(this@CarteraSheet\)\) return\s*isEnabled = false/.test(car) &&
-      /handleOnBackPressed\(\) \{\s*if \(ShellNav\.atrasAHoy\(this@AjustesSheet\)\) return\s*isEnabled = false/.test(aj) &&
+      /toolbar\.setNavigationOnClickListener \{ if \(!ShellNav\.atrasAHoy\(this@CarteraSheet\)\) finish\(\) \}/.test(car) &&
+      !/toolbar\.setNavigationOnClickListener \{ finish\(\) \}/.test(car) &&
+      /onBackPressedDispatcher\.addCallback\(this, object : (androidx\.activity\.)?OnBackPressedCallback\(true\) \{\s*override fun handleOnBackPressed\(\) \{\s*if \(ShellNav\.atrasAHoy\(this@AjustesSheet\)\) return\s*isEnabled = false/.test(aj) &&
       /if \(adaptador\.cerrarZona\(\)\) return\s*if \(ShellNav\.ATRAS_COMO_PESTANAS && ArranqueNativo\.sinJs\(\)\) \{\s*preguntarSalir\(\)\s*return\s*\}/.test(hoy) &&
-      /private fun preguntarSalir\(\) \{[\s\S]{0,300}setMessage\("¿Salir de Convenios\?"\)[\s\S]{0,200}finish\(\)/.test(hoy));
+      /private fun preguntarSalir\(\) \{[\s\S]{0,300}setMessage\("¿Salir de Convenios\?"\)\s*\.setPositiveButton\("Continuar"\) \{ _, _ ->[\s\S]{0,120}finishAffinity\(\)/.test(hoy));
   }
 
   const pantallas = ['HoySheet.kt', 'CarteraSheet.kt', 'AjustesSheet.kt', 'AjustesPanelSheet.kt', 'MensajeSheet.kt', 'PanelPendientesSheet.kt', 'PendientesClienteSheet.kt'];
@@ -325,6 +332,11 @@ const negativas = [
   ['atrás en Hoy sale sin preguntar (v426)', () => comprobar(quitar(KT, 'HoySheet.kt', /preguntarSalir\(\)\s*return/, 'finish()\n                    return'), WWW, YML)],
   ['atrás a Hoy sin mover la barra (v426)', () => comprobar(quitar(KT, 'ShellNav.kt', /nav\.selectedItemId = R\.id\.shTabHoy/, 'Unit'), WWW, YML)],
   ['atrás a Hoy también con WebView (v426)', () => comprobar(quitar(KT, 'ShellNav.kt', /if \(!ATRAS_COMO_PESTANAS \|\| !ArranqueNativo\.sinJs\(\)\) return false/, 'if (!ATRAS_COMO_PESTANAS) return false'), WWW, YML)],
+  ['la flecha de Cartera sin ir a Hoy (v426)', () => comprobar(quitar(KT, 'CarteraSheet.kt', /\{ if \(!ShellNav\.atrasAHoy\(this@CarteraSheet\)\) finish\(\) \}/, '{ finish() }'), WWW, YML)],
+  ['el atrás de Ajustes que nace apagado (v426)', () => comprobar(quitar(KT, 'AjustesSheet.kt', /androidx\.activity\.OnBackPressedCallback\(true\)/, 'androidx.activity.OnBackPressedCallback(false)'), WWW, YML)],
+  ['el atrás de Ajustes sin registrar (v426)', () => comprobar(quitar(KT, 'AjustesSheet.kt', /onBackPressedDispatcher\.addCallback\(this, /, 'val sinRegistrar = ('), WWW, YML)],
+  ['Continuar que solo cierra Hoy (v426)', () => comprobar(quitar(KT, 'HoySheet.kt', /finishAffinity\(\)/, 'finish()'), WWW, YML)],
+  ['el arreglo de atrás puesto solo en un comentario de bloque (v426)', () => comprobar(quitar(KT, 'ShellNav.kt', /nav\.selectedItemId = R\.id\.shTabHoy/, '/* nav.selectedItemId = R.id.shTabHoy */'), WWW, YML)],
   ['el login sin llenar la sesión del arranque', () => comprobar(quitar(KT, 'LoginSheetPlugin.kt', /ArranqueNativo\.sesion = /, 'val x = '), WWW, YML)],
 ];
 const negOk = [], negMal = [];
