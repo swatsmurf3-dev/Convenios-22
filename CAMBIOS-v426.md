@@ -53,6 +53,7 @@ Desde la v419 la app arranca sin WebView y nadie hacía los pasos 2 y 3:
   - el arreglo en un comentario de bloque.
 
   Con el Kotlin de la v425 marca ✗. Con el interruptor en `false` pasa y lo dice. Son 22 comprobaciones y 27 negativas.
+- **`compilar-local.py` en verde**, antes y después de los arreglos de la revisión (6.3 y 4.2 min): los pasos del CI, con todas las JUnit, el APK y su verificación de integridad. `:app:compileDebugKotlin` compila también con `ATRAS_COMO_PESTANAS` en `false`.
 - `balance-kotlin.py`: 109 archivos sin problemas.
 
 ### Pruebas en el teléfono
