@@ -264,7 +264,7 @@ function comprobar(kt, www, yml) {
     // espera la cartera.
     const a = arr.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     ok('el oyente de clientes de entrar() solo abre Hoy mientras se espera la cartera (enviar un mensaje o cobrar ya no te regresa a Hoy)',
-      /esperandoCartera = true\s*FirebaseNativeBridge\.alCambiarNodo\("clientes", "arranqueNativo"\) \{\s*ShellNav\.enPrincipal \{\s*if \(!esperandoCartera \|\| !dentro \|\| HoySheet\.yaEstaAbierta\(\)\) return@enPrincipal/.test(a) &&
+      /esperandoCartera = true\s*FirebaseNativeBridge\.alCambiarNodo\("clientes", "arranqueNativo"\) \{\s*ShellNav\.enPrincipal \{\s*if \(!esperandoCartera \|\| !dentro \|\| HoySheet\.yaEstaAbierta\(\)\) return@enPrincipal\s*val a = ShellNav\.activityVisible\(\) \?: act\s*if \(abrirHoy\(a\)\)/.test(a) &&
       /val ok = HoyDirecto\.intentar\(act\)\s*if \(ok\) \{\s*esperandoCartera = false/.test(a) &&
       /private fun reiniciarParaMainNueva\(\) \{[\s\S]{0,600}esperandoCartera = false/.test(a) &&
       /fun fueraDeSesion\(\) \{[\s\S]{0,200}esperandoCartera = false/.test(a));
@@ -352,6 +352,7 @@ const negativas = [
   ['el arreglo de atrás puesto solo en un comentario de bloque (v426)', () => comprobar(quitar(KT, 'ShellNav.kt', /nav\.selectedItemId = R\.id\.shTabHoy/, '/* nav.selectedItemId = R.id.shTabHoy */'), WWW, YML)],
   ['el oyente de clientes abriendo Hoy en cualquier cambio (v427)', () => comprobar(quitar(KT, 'ArranqueNativo.kt', /if \(!esperandoCartera \|\| !dentro/, 'if (!dentro'), WWW, YML)],
   ['la espera de la cartera que no se apaga al abrir Hoy (v427)', () => comprobar(quitar(KT, 'ArranqueNativo.kt', /if \(ok\) \{\s*(\/\/[^\n]*\s*)*esperandoCartera = false/, 'if (ok) {'), WWW, YML)],
+  ['el oyente abriendo Hoy sin pasar por abrirHoy (v427)', () => comprobar(quitar(KT, 'ArranqueNativo.kt', /if \(abrirHoy\(a\)\) Traza\.anota\([^)]*\)/, 'HoyDirecto.intentar(a)'), WWW, YML)],
   ['el login sin llenar la sesión del arranque', () => comprobar(quitar(KT, 'LoginSheetPlugin.kt', /ArranqueNativo\.sesion = /, 'val x = '), WWW, YML)],
 ];
 const negOk = [], negMal = [];

@@ -34,9 +34,19 @@ Viene de la v419. La revisión de la v425 ya lo había dejado anotado como pendi
 
 ## Cómo se comprobó
 
-- **`sin-webview.mjs`**: una comprobación nueva, sobre el Kotlin sin comentarios, con dos negativas: el oyente abriendo Hoy en cualquier cambio, y la espera que no se apaga al abrir Hoy. Con el Kotlin de la v426 marca ✗.
+- **Revisión adversarial del diff**, con dos lentes (flujo de la app, Kotlin y validadores) y un escéptico por hallazgo. Confirmó dos hallazgos menores:
+  - el validador no exigía que el oyente abriera Hoy por `abrirHoy`, que es lo único que apaga la espera; se corrigió aquí;
+  - un caso que viene de la v419: tocar un aviso de compromiso con la app cerrada abre Hoy encima del panel del compromiso. No lo causa este cambio y queda pendiente (ver abajo).
+
+  Lo demás lo revisó y no encontró fallas: ningún camino en que Hoy deje de abrir al entrar, y ningún otro oyente de datos que navegue (pendientes, avisos, zonas, Centro de envío solo repintan).
+- **`sin-webview.mjs`**: una comprobación nueva, sobre el Kotlin sin comentarios, con tres negativas:
+  - el oyente abriendo Hoy en cualquier cambio;
+  - la espera que no se apaga al abrir Hoy;
+  - el oyente abriendo Hoy sin pasar por `abrirHoy`.
+
+  Con el Kotlin de la v426 marca ✗.
 - **La negativa del comentario de la v425** buscaba su línea a menos de 400 caracteres del inicio de `fueraDeSesion`. Con las líneas nuevas quedó más lejos y la negativa ya no plantaba nada; se amplió la ventana.
-- Son 23 comprobaciones y 29 negativas.
+- Son 23 comprobaciones y 30 negativas.
 - **`compilar-local.py` en verde** (5.6 min): los pasos del CI, con todas las JUnit, el APK y su verificación de integridad.
 - `balance-kotlin.py`: 109 archivos sin problemas.
 
@@ -46,6 +56,10 @@ Viene de la v419. La revisión de la v425 ya lo había dejado anotado como pendi
 2. Cobrar desde Cartera: no salta a Hoy.
 3. Abrir la app en frío: Hoy abre en cuanto llega la cartera, como siempre.
 4. Cerrar sesión y entrar: Hoy abre en cuanto llega la cartera.
+
+## Pendiente (no entra en este paso)
+
+- **Aviso de compromiso con la app cerrada.** El panel se abre a los 400 ms, en plena intro, y Hoy se abre encima al entrar, así que lo tapa. Con la app minimizada (v425) sí queda arriba. Se arreglaría tratando el aviso como el atajo del ícono: dejarlo pendiente y abrir el panel después de Hoy. Hoy los avisos de compromiso están apagados en Ajustes → Avisos.
 
 ## Qué cambió
 
