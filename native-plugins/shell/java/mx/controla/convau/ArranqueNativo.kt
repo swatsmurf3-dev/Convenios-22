@@ -121,6 +121,13 @@ object ArranqueNativo {
     @Volatile private var vueltas = 0
     /** v425: MainActivity se destruyó para recrearse por configuración (no es una nueva). */
     @Volatile private var mainRelanzada = false
+    /**
+     * v427: entrar() está esperando la cartera para abrir Hoy. El oyente
+     * «arranqueNativo» de clientes solo vale mientras tanto: FirebaseNativeBridge
+     * no lo suelta nunca, y sin esto cada cambio de clientes (enviar un
+     * mensaje, un cobro, otro teléfono) abría Hoy encima de lo que se veía.
+     */
+    @Volatile private var esperandoCartera = false
     /** v425: la MainActivity reanudada ahora mismo; null en cuanto se pausa. */
     @Volatile private var refMainAlFrente: java.lang.ref.WeakReference<Activity>? = null
 
@@ -262,6 +269,7 @@ object ArranqueNativo {
         llegoIntent = false
         reabrirPendiente = false
         atajoPendiente = null
+        esperandoCartera = false
         vueltas++
     }
 
@@ -372,11 +380,14 @@ object ArranqueNativo {
             if (abrirHoy(act)) return@enPrincipal
             ponerEspera(act, "Cargando tu cartera…")
             esperas++
+            esperandoCartera = true
             FirebaseNativeBridge.alCambiarNodo("clientes", "arranqueNativo") {
                 ShellNav.enPrincipal {
-                    if (!dentro || HoySheet.yaEstaAbierta()) return@enPrincipal
+                    // v427: solo la primera vez que llega la cartera. Después
+                    // (Hoy ya abrió) los cambios de clientes no navegan.
+                    if (!esperandoCartera || !dentro || HoySheet.yaEstaAbierta()) return@enPrincipal
                     val a = ShellNav.activityVisible() ?: act
-                    abrirHoy(a)
+                    if (abrirHoy(a)) Traza.anota("arranque.cartera", "llegó la cartera: se abre Hoy")
                 }
             }
             // Sin señal y sin caché la cartera puede no llegar: se dice.
@@ -393,6 +404,8 @@ object ArranqueNativo {
         return try {
             val ok = HoyDirecto.intentar(act)
             if (ok) {
+                // v427: con Hoy abierta ya no se espera la cartera.
+                esperandoCartera = false
                 hoyAbierta++
                 ultimaAperturaMs = android.os.SystemClock.elapsedRealtime()
                 fase = "dentro"
@@ -466,6 +479,9 @@ object ArranqueNativo {
     fun fueraDeSesion() {
         dentro = false
         fase = "sesión"
+        // v427: la espera de la cartera era de la sesión anterior; la del
+        // que entra la vuelve a poner entrar() si hace falta.
+        esperandoCartera = false
         if (REABRIR_AL_VOLVER) {
             // v425: el Hoy que se abrió era de la sesión anterior. Sin esto,
             // mientras dice «Cargando tu cartera…» del que entra, volver
