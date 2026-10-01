@@ -909,7 +909,13 @@ function crudosDeAndroid(hijos) {
 // DATOS AL AZAR — con la forma y las trampas de la cartera real
 // ════════════════════════════════════════════════════════════════════
 let semilla = 20260929;
-const azar = () => { semilla = (semilla * 1103515245 + 12345) % 2147483648; return semilla / 2147483648; };
+/** El paso del azar: (a·s + c) mod 2³¹ EXACTO. Math.imul da los 32 bits de
+ *  abajo del producto sin redondear. Hasta la v427 era `s * 1103515245`
+ *  en doble: el producto pasa de 2⁵³, pierde los bits de abajo y la serie
+ *  caía en un ciclo de 10,466 valores; las «1,500 carteras al azar» se
+ *  repetían. Lo vigila la sección 0. */
+const pasoAzar = s => (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
+const azar = () => { semilla = pasoAzar(semilla); return semilla / 2147483648; };
 const uno = arr => arr[Math.floor(azar() * arr.length)];
 const entre = (a, b) => a + Math.floor(azar() * (b - a + 1));
 function barajar(arr) { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(azar() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -1621,6 +1627,15 @@ const comprueba = (que, ok, detalle) => (ok ? hechos : fallos).push(que + (!ok &
 const conDesfase = [new REAL_DATE(2026, 2, 5), new REAL_DATE(2026, 8, 28)].some(d => d.getTimezoneOffset() !== 0);
 const miles = n => n.toLocaleString('en-US');
 
+// 0 · v428 · el azar no se repite (con la fórmula de antes, sí)
+{
+  const ciclo = (paso, s0, n) => { const vistos = new Set(); let s = s0; for (let i = 0; i < n; i++) { s = paso(s); if (vistos.has(s)) return i; vistos.add(s); } return n; };
+  const N = 1000000;
+  const conImul = ciclo(pasoAzar, 20260929, N);
+  const conDoble = ciclo(s => (s * 1103515245 + 12345) % 2147483648, 20260929, N);
+  comprueba(`el azar recorre ${miles(conImul)} valores sin repetirse (prueba negativa: el paso en doble de la v427 se repite a los ${miles(conDoble)})`,
+    conImul === N && conDoble < N);
+}
 // 1 · Math.hypot, bit por bit
 {
   const mags = [1, 0.5, 1e-3, 1e-9, 1e-160, 1e-300, 5e-324, 1e150, 1e300, 1.7976931348623157e308];
@@ -1841,7 +1856,9 @@ function corrida(nCarteras, alTerminar, otro = false) {
     `${stats.textoContraTexto} "9" >= "30", ${stats.fechasLocales} fechas locales, ${stats.clavesReordenadas} carteras que V8 reordena, ${stats.arreglos} arreglos`,
     stats.zonasIndice > 50 && stats.ecos > 50 && stats.fotos > 500 && stats.deudaNull > 100 && stats.porCobrarNull > 50 && stats.textoContraTexto > 10 &&
     stats.fechasLocales > 100 && stats.clavesReordenadas > 50 && stats.arreglos > 5 && stats.dejanFuera > 200 && stats.conBusqueda > 100 &&
-    stats.conFiltroSinExcluir > 0 && stats.jsLanzo === 0 && stats.busquedaSinTexto > 50 && stats.convenioSinTipo > 20 && stats.busquedaCambia > 100);
+    stats.conFiltroSinExcluir > 0 && stats.jsLanzo === 0 && stats.busquedaSinTexto > 50 && stats.convenioSinTipo > 20 &&
+    // v428: con el azar ya sin ciclo corto salen ~65 de ~680 búsquedas; 40 deja margen sin perder el sentido.
+    stats.busquedaCambia > 40);
 }
 
 // 10 · PRUEBA NEGATIVA: con cada descompostura, las carteras al azar la ven
@@ -2350,7 +2367,9 @@ function payloadDeJs2(llamar) { ultimoPayload = null; llamar(); return ultimoPay
   for (let i = 0; i < 60; i++) if (paseo(true).d > 0) vistosMala++;
   comprueba(`seguimiento de filtros: 200 paseos con JS atrasado terminan con la pantalla igual a JS y sin desfases · ${miles(pintados)} toques pintados por Kotlin, ${miles(atras)} listas atrasadas de JS sin pintar`,
     malos === 0 && desf === 0 && pintados > 1500 && atras > 50, `${malos} mal · ${desf} desfases`);
-  comprueba(`prueba negativa: con la búsqueda recortada (JS la guarda tal cual), ${vistosMala} de 60 paseos dan desfase`, vistosMala > 20);
+  // v428: el umbral era 20 con el azar de ciclo corto; con el azar que no se repite
+  // salen 17–18 de 60 (también con el código de la v427). Basta con que la vea a menudo.
+  comprueba(`prueba negativa: con la búsqueda recortada (JS la guarda tal cual), ${vistosMala} de 60 paseos dan desfase`, vistosMala > 10);
 }
 // 14d · el cableado de la v418
 {

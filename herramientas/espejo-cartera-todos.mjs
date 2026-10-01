@@ -228,9 +228,13 @@ function ref_textos(busqueda, estado, tipo, total) {
 // ════════════════════════════════════════════════════════════════════
 // DATOS AL AZAR
 // ════════════════════════════════════════════════════════════════════
+/** (a·s + c) mod 2³¹ EXACTO: Math.imul da los 32 bits de abajo del producto.
+ *  `s * 1103515245` en doble pasa de 2⁵³, pierde bits y cae en un ciclo
+ *  corto (de 10,466 valores con la semilla de espejo-cartera-contrato). */
+const pasoAzar = s => (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
 function crearAzar(semilla) {
   let s = semilla;
-  const azar = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+  const azar = () => { s = pasoAzar(s); return s / 2147483648; };
   const uno = arr => arr[Math.floor(azar() * arr.length)];
   const entre = (a, b) => a + Math.floor(azar() * (b - a + 1));
   return { azar, uno, entre };
@@ -611,6 +615,17 @@ function corrida(A, vueltas, stats) {
     for (const x of k) if (x.nombre === '' || x.meta === '') stats.vaciosVisibles++;
   }
   return { malos, primera };
+}
+
+// 0 · el azar no se repite (con el paso en doble, sí)
+{
+  const ciclo = (paso, s0, n) => { const vistos = new Set(); let s = s0; for (let i = 0; i < n; i++) { s = paso(s); if (vistos.has(s)) return i; vistos.add(s); } return n; };
+  const N = 1000000;
+  const semillas = [7, 4242, 20261001];
+  const conImul = Math.min(...semillas.map(x => ciclo(pasoAzar, x, N)));
+  const conDoble = Math.min(...semillas.map(x => ciclo(s => (s * 1103515245 + 12345) % 2147483648, x, N)));
+  comprueba(`el azar recorre ${miles(conImul)} valores sin repetirse con cada semilla (prueba negativa: con el paso en doble se repite a los ${miles(conDoble)})`,
+    conImul === N && conDoble < N);
 }
 
 // 1 · compararEs contra localeCompare con los nombres y las zonas de las listas
