@@ -46,7 +46,11 @@ import java.util.GregorianCalendar
  * los filtros que dice tener JS y cómo mezcla los cambios el oyente de
  * 'cambioFiltro'. v421: la búsqueda ya no lanza con un cliente sin
  * numCliente (o con un nombre que no es texto) y «Convenio» es todo lo
- * que no es ruta, también el tipo vacío del formulario.
+ * que no es ruta, también el tipo vacío del formulario. Y (v428) la
+ * búsqueda por palabras —sin acentos, en cualquier orden y por teléfono—
+ * con las DOS reglas del interruptor BUSQUEDA_POR_PALABRAS (armar con
+ * porPalabras = true y = false, contra el JS con su interruptor en true y
+ * en false), y normalBusqueda contra el normalize de V8.
  *
  * LA HORA ESTÁ CONGELADA: lunes 28-sep-2026 a mediodía, hora local.
  *
@@ -5449,6 +5453,511 @@ class CarteraContratoTest {
         for (k in listOf("-J23", "-J24")) assertTrue("«Convenio» deja fuera a $k", k in convenios)
         assertTrue(CarteraContrato.Filtros().vacios())
         assertFalse(CarteraContrato.Filtros(zona = "Centro").vacios())
+    }
+
+    /** v428 · La cartera fija de la búsqueda: un cliente por trampa de la regla por palabras. */
+    private fun crudosBusqueda(): List<Pair<String, Map<String, Any?>>> = listOf<Pair<String, Map<String, Any?>>>(
+        "-B01" to mapOf<String, Any?>(
+            "tipo" to "convenio",
+            "numeroPagos" to 30L,
+            "pagosRealizados" to 20L,
+            "cuotaSemanal" to 304L,
+            "fechaInicio" to "2026-07-16",
+            "diaPago" to "Lunes",
+            "zona" to "Centro",
+            "nombre" to "PEREZ HERNANDEZ JUAN",
+            "numCliente" to "01-01-09305-1774743",
+            "telefono" to "834 160 0611"
+        ),
+        "-B02" to mapOf<String, Any?>(
+            "tipo" to "convenio",
+            "numeroPagos" to 30L,
+            "pagosRealizados" to 20L,
+            "cuotaSemanal" to 304L,
+            "fechaInicio" to "2026-07-16",
+            "diaPago" to "Lunes",
+            "zona" to "Obrera",
+            "nombre" to "NU\u00D1EZ RAMOS ANA",
+            "numCliente" to "01-01-09305-1000002",
+            "telefono" to "(834) 312-4455"
+        ),
+        "-B03" to mapOf<String, Any?>(
+            "tipo" to "convenio",
+            "numeroPagos" to 30L,
+            "pagosRealizados" to 10L,
+            "cuotaSemanal" to 304L,
+            "fechaInicio" to "2026-05-07",
+            "diaPago" to "Lunes",
+            "zona" to "Obrera",
+            "nombre" to "N\u00FA\u00F1ez P\u00E9rez Luis",
+            "telefono" to 8341600611L
+        ),
+        "-B04" to mapOf<String, Any?>(
+            "tipo" to "convenio",
+            "numeroPagos" to 30L,
+            "pagosRealizados" to 20L,
+            "cuotaSemanal" to 304L,
+            "fechaInicio" to "2026-07-16",
+            "diaPago" to "Lunes",
+            "zona" to "Centro",
+            "nombre" to "JOS\u00C9 GARC\u00CDA L\u00D3PEZ",
+            "numCliente" to "01-01-08624-0077643",
+            "telefono" to "+52 834 999 0000"
+        ),
+        "-B05" to mapOf<String, Any?>(
+            "tipo" to "ruta",
+            "nombre" to "LOPEZ EDUARDO",
+            "zona" to "Centro",
+            "diaPago" to "Martes",
+            "telefono" to "8343124455"
+        ),
+        "-B06" to mapOf<String, Any?>(
+            "tipo" to "convenio",
+            "numeroPagos" to 30L,
+            "pagosRealizados" to 20L,
+            "cuotaSemanal" to 304L,
+            "fechaInicio" to "2026-07-16",
+            "diaPago" to "Lunes",
+            "zona" to "Centro",
+            "nombre" to "Eduardo Ruiz",
+            "numCliente" to "01-01-09305-1000006"
+        ),
+        "-B07" to mapOf<String, Any?>(
+            "tipo" to "convenio",
+            "numeroPagos" to 30L,
+            "pagosRealizados" to 20L,
+            "cuotaSemanal" to 304L,
+            "fechaInicio" to "2026-07-16",
+            "diaPago" to "Lunes",
+            "zona" to "Obrera",
+            "nombre" to "JOSE\u0301 PE\u0301REZ",
+            "telefono" to "sin tel"
+        ),
+        "-B08" to mapOf<String, Any?>(
+            "tipo" to "convenio",
+            "numeroPagos" to 30L,
+            "pagosRealizados" to 20L,
+            "cuotaSemanal" to 304L,
+            "fechaInicio" to "2026-07-16",
+            "diaPago" to "Lunes",
+            "zona" to "Centro",
+            "numCliente" to 1774743L,
+            "telefono" to "834-160-0611"
+        ),
+        "-B09" to mapOf<String, Any?>(
+            "tipo" to "convenio",
+            "numeroPagos" to 30L,
+            "pagosRealizados" to 20L,
+            "cuotaSemanal" to 304L,
+            "fechaInicio" to "2026-07-16",
+            "diaPago" to "Lunes",
+            "zona" to "\u00D1and\u00FA",
+            "nombre" to 12345L
+        ),
+        "-B10" to mapOf<String, Any?>(
+            "tipo" to "convenio",
+            "numeroPagos" to 30L,
+            "pagosRealizados" to 20L,
+            "cuotaSemanal" to 304L,
+            "fechaInicio" to "2026-07-16",
+            "diaPago" to "Lunes",
+            "zona" to "\u00D1and\u00FA",
+            "nombre" to "\u00D1AND\u00DA RAMOS JOSEFINA",
+            "telefono" to ""
+        )
+    )
+
+    /** actualizarCartera con la búsqueda «perez», con la regla por palabras (v428). */
+    private fun perezPorPalabras(): Map<String, Any?> = mapOf<String, Any?>(
+        "kpis" to mapOf<String, Any?>(
+            "vencidos" to 1,
+            "porCobrar" to null,
+            "total" to 10,
+            "activos" to 8,
+            "liquidados" to 0,
+            "rutas" to 1
+        ),
+        "gruposUrgencia" to listOf<Any?>(
+            mapOf<String, Any?>(
+                "zonaKey" to "Centro",
+                "zonaTitulo" to "Centro",
+                "hasVencidos" to false,
+                "total" to 1,
+                "clientes" to listOf<Any?>(
+                    mapOf<String, Any?>(
+                        "clienteId" to "-B01",
+                        "nombre" to "PEREZ HERNANDEZ JUAN",
+                        "domicilio" to "",
+                        "telefono" to "834 160 0611",
+                        "numCliente" to "01-01-09305-1774743",
+                        "zona" to "Centro",
+                        "tipo" to "convenio",
+                        "diaPago" to "Lunes",
+                        "estado" to "activo",
+                        "deudaTotal" to 3040,
+                        "pagosRealizados" to 20,
+                        "numeroPagos" to 30,
+                        "esNoContactable" to false,
+                        "esEcoZona" to false,
+                        "sinGps" to true,
+                        "fotoMiniDataUrl" to ""
+                    )
+                )
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "Obrera",
+                "zonaTitulo" to "Obrera",
+                "hasVencidos" to true,
+                "total" to 2,
+                "clientes" to listOf<Any?>(
+                    mapOf<String, Any?>(
+                        "clienteId" to "-B03",
+                        "nombre" to "N\u00FA\u00F1ez P\u00E9rez Luis",
+                        "domicilio" to "",
+                        "telefono" to 8341600611L,
+                        "numCliente" to "",
+                        "zona" to "Obrera",
+                        "tipo" to "convenio",
+                        "diaPago" to "Lunes",
+                        "estado" to "vencido",
+                        "deudaTotal" to 6080,
+                        "pagosRealizados" to 10,
+                        "numeroPagos" to 30,
+                        "esNoContactable" to false,
+                        "esEcoZona" to false,
+                        "sinGps" to true,
+                        "fotoMiniDataUrl" to ""
+                    ),
+                    mapOf<String, Any?>(
+                        "clienteId" to "-B07",
+                        "nombre" to "JOSE\u0301 PE\u0301REZ",
+                        "domicilio" to "",
+                        "telefono" to "sin tel",
+                        "numCliente" to "",
+                        "zona" to "Obrera",
+                        "tipo" to "convenio",
+                        "diaPago" to "Lunes",
+                        "estado" to "activo",
+                        "deudaTotal" to 3040,
+                        "pagosRealizados" to 20,
+                        "numeroPagos" to 30,
+                        "esNoContactable" to false,
+                        "esEcoZona" to false,
+                        "sinGps" to true,
+                        "fotoMiniDataUrl" to ""
+                    )
+                )
+            )
+        ),
+        "gruposZona" to listOf<Any?>(
+            mapOf<String, Any?>(
+                "zonaKey" to "Centro",
+                "zonaTitulo" to "Centro",
+                "hasVencidos" to false,
+                "total" to 1,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.821216,
+                "mapaY" to 0.09814400000000001,
+                "pendientes" to 0,
+                "mapaPie" to "1 cliente",
+                "clientes" to listOf<Any?>(
+                    mapOf<String, Any?>(
+                        "clienteId" to "-B01",
+                        "nombre" to "PEREZ HERNANDEZ JUAN",
+                        "domicilio" to "",
+                        "telefono" to "834 160 0611",
+                        "numCliente" to "01-01-09305-1774743",
+                        "zona" to "Centro",
+                        "tipo" to "convenio",
+                        "diaPago" to "Lunes",
+                        "estado" to "activo",
+                        "deudaTotal" to 3040,
+                        "pagosRealizados" to 20,
+                        "numeroPagos" to 30,
+                        "esNoContactable" to false,
+                        "esEcoZona" to false,
+                        "sinGps" to true,
+                        "fotoMiniDataUrl" to ""
+                    )
+                )
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "Obrera",
+                "zonaTitulo" to "Obrera",
+                "hasVencidos" to true,
+                "total" to 2,
+                "pct" to 50,
+                "nivel" to "bad",
+                "mapaX" to 0.376688,
+                "mapaY" to 0.7637599999999999,
+                "pendientes" to 1,
+                "mapaPie" to "1 vencido",
+                "clientes" to listOf<Any?>(
+                    mapOf<String, Any?>(
+                        "clienteId" to "-B03",
+                        "nombre" to "N\u00FA\u00F1ez P\u00E9rez Luis",
+                        "domicilio" to "",
+                        "telefono" to 8341600611L,
+                        "numCliente" to "",
+                        "zona" to "Obrera",
+                        "tipo" to "convenio",
+                        "diaPago" to "Lunes",
+                        "estado" to "vencido",
+                        "deudaTotal" to 6080,
+                        "pagosRealizados" to 10,
+                        "numeroPagos" to 30,
+                        "esNoContactable" to false,
+                        "esEcoZona" to false,
+                        "sinGps" to true,
+                        "fotoMiniDataUrl" to ""
+                    ),
+                    mapOf<String, Any?>(
+                        "clienteId" to "-B07",
+                        "nombre" to "JOSE\u0301 PE\u0301REZ",
+                        "domicilio" to "",
+                        "telefono" to "sin tel",
+                        "numCliente" to "",
+                        "zona" to "Obrera",
+                        "tipo" to "convenio",
+                        "diaPago" to "Lunes",
+                        "estado" to "activo",
+                        "deudaTotal" to 3040,
+                        "pagosRealizados" to 20,
+                        "numeroPagos" to 30,
+                        "esNoContactable" to false,
+                        "esEcoZona" to false,
+                        "sinGps" to true,
+                        "fotoMiniDataUrl" to ""
+                    )
+                )
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "\u00D1and\u00FA",
+                "zonaTitulo" to "\u00D1and\u00FA",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.3089,
+                "mapaY" to 0.178532,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            )
+        ),
+        "zonasDisponibles" to listOf<Any?>(
+            "Centro",
+            "Obrera",
+            "\u00D1and\u00FA"
+        )
+    )
+
+    /** actualizarCartera con la búsqueda «perez», con la regla de la v427. */
+    private fun perezV427(): Map<String, Any?> = mapOf<String, Any?>(
+        "kpis" to mapOf<String, Any?>(
+            "vencidos" to 1,
+            "porCobrar" to null,
+            "total" to 10,
+            "activos" to 8,
+            "liquidados" to 0,
+            "rutas" to 1
+        ),
+        "gruposUrgencia" to listOf<Any?>(
+            mapOf<String, Any?>(
+                "zonaKey" to "Centro",
+                "zonaTitulo" to "Centro",
+                "hasVencidos" to false,
+                "total" to 1,
+                "clientes" to listOf<Any?>(
+                    mapOf<String, Any?>(
+                        "clienteId" to "-B01",
+                        "nombre" to "PEREZ HERNANDEZ JUAN",
+                        "domicilio" to "",
+                        "telefono" to "834 160 0611",
+                        "numCliente" to "01-01-09305-1774743",
+                        "zona" to "Centro",
+                        "tipo" to "convenio",
+                        "diaPago" to "Lunes",
+                        "estado" to "activo",
+                        "deudaTotal" to 3040,
+                        "pagosRealizados" to 20,
+                        "numeroPagos" to 30,
+                        "esNoContactable" to false,
+                        "esEcoZona" to false,
+                        "sinGps" to true,
+                        "fotoMiniDataUrl" to ""
+                    )
+                )
+            )
+        ),
+        "gruposZona" to listOf<Any?>(
+            mapOf<String, Any?>(
+                "zonaKey" to "Centro",
+                "zonaTitulo" to "Centro",
+                "hasVencidos" to false,
+                "total" to 1,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.821216,
+                "mapaY" to 0.09814400000000001,
+                "pendientes" to 0,
+                "mapaPie" to "1 cliente",
+                "clientes" to listOf<Any?>(
+                    mapOf<String, Any?>(
+                        "clienteId" to "-B01",
+                        "nombre" to "PEREZ HERNANDEZ JUAN",
+                        "domicilio" to "",
+                        "telefono" to "834 160 0611",
+                        "numCliente" to "01-01-09305-1774743",
+                        "zona" to "Centro",
+                        "tipo" to "convenio",
+                        "diaPago" to "Lunes",
+                        "estado" to "activo",
+                        "deudaTotal" to 3040,
+                        "pagosRealizados" to 20,
+                        "numeroPagos" to 30,
+                        "esNoContactable" to false,
+                        "esEcoZona" to false,
+                        "sinGps" to true,
+                        "fotoMiniDataUrl" to ""
+                    )
+                )
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "Obrera",
+                "zonaTitulo" to "Obrera",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.376688,
+                "mapaY" to 0.7637599999999999,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            ),
+            mapOf<String, Any?>(
+                "zonaKey" to "\u00D1and\u00FA",
+                "zonaTitulo" to "\u00D1and\u00FA",
+                "hasVencidos" to false,
+                "total" to 0,
+                "pct" to 0,
+                "nivel" to "ok",
+                "mapaX" to 0.3089,
+                "mapaY" to 0.178532,
+                "pendientes" to 0,
+                "mapaPie" to "0 clientes",
+                "clientes" to emptyList<Any?>()
+            )
+        ),
+        "zonasDisponibles" to listOf<Any?>(
+            "Centro",
+            "Obrera",
+            "\u00D1and\u00FA"
+        )
+    )
+
+    /** Los clienteId de una Cartera armada, en el orden de sus grupos por urgencia. */
+    private fun idsEnOrden(contrato: Map<String, Any?>): List<Any?> =
+        (contrato["gruposUrgencia"] as List<*>).flatMap { g -> ((g as Map<*, *>)["clientes"] as List<*>).map { (it as Map<*, *>)["clienteId"] } }
+
+    @Test
+    fun laBusquedaPorPalabrasComoLaDeJs() {
+        // v428 · cada búsqueda con las DOS reglas: porPalabras = true (la de la v428) y = false
+        // (la de la v421 a la v427), contra el JS de producción con su interruptor en true y en false.
+        assertEquals("\u00AB\u00BB por palabras", listOf<Any?>("-B01", "-B04", "-B06", "-B08", "-B05", "-B09", "-B10", "-B03", "-B02", "-B07"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = ""), porPalabras = true)))
+        assertEquals("\u00AB\u00BB como la v427", listOf<Any?>("-B01", "-B04", "-B06", "-B08", "-B05", "-B09", "-B10", "-B03", "-B02", "-B07"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = ""), porPalabras = false)))
+        assertEquals("\u00AB  \u00BB por palabras", listOf<Any?>("-B01", "-B04", "-B06", "-B08", "-B05", "-B09", "-B10", "-B03", "-B02", "-B07"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "  "), porPalabras = true)))
+        assertEquals("\u00AB  \u00BB como la v427", emptyList<Any?>(), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "  "), porPalabras = false)))
+        assertEquals("\u00ABjuan perez\u00BB por palabras", listOf<Any?>("-B01"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "juan perez"), porPalabras = true)))
+        assertEquals("\u00ABjuan perez\u00BB como la v427", emptyList<Any?>(), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "juan perez"), porPalabras = false)))
+        assertEquals("\u00ABperez juan\u00BB por palabras", listOf<Any?>("-B01"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "perez juan"), porPalabras = true)))
+        assertEquals("\u00ABperez juan\u00BB como la v427", emptyList<Any?>(), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "perez juan"), porPalabras = false)))
+        assertEquals("\u00ABPEREZ\u00BB por palabras", listOf<Any?>("-B01", "-B03", "-B07"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "PEREZ"), porPalabras = true)))
+        assertEquals("\u00ABPEREZ\u00BB como la v427", listOf<Any?>("-B01"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "PEREZ"), porPalabras = false)))
+        assertEquals("\u00ABP\u00E9rez\u00BB por palabras", listOf<Any?>("-B01", "-B03", "-B07"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "P\u00E9rez"), porPalabras = true)))
+        assertEquals("\u00ABP\u00E9rez\u00BB como la v427", listOf<Any?>("-B03"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "P\u00E9rez"), porPalabras = false)))
+        assertEquals("\u00ABpe\u0301rez\u00BB por palabras", listOf<Any?>("-B01", "-B03", "-B07"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "pe\u0301rez"), porPalabras = true)))
+        assertEquals("\u00ABpe\u0301rez\u00BB como la v427", listOf<Any?>("-B07"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "pe\u0301rez"), porPalabras = false)))
+        assertEquals("\u00ABnunez\u00BB por palabras", listOf<Any?>("-B03", "-B02"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "nunez"), porPalabras = true)))
+        assertEquals("\u00ABnunez\u00BB como la v427", emptyList<Any?>(), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "nunez"), porPalabras = false)))
+        assertEquals("\u00ABN\u00FA\u00F1ez\u00BB por palabras", listOf<Any?>("-B03", "-B02"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "N\u00FA\u00F1ez"), porPalabras = true)))
+        assertEquals("\u00ABN\u00FA\u00F1ez\u00BB como la v427", listOf<Any?>("-B03"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "N\u00FA\u00F1ez"), porPalabras = false)))
+        assertEquals("\u00ABNU\u00D1EZ\u00BB por palabras", listOf<Any?>("-B03", "-B02"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "NU\u00D1EZ"), porPalabras = true)))
+        assertEquals("\u00ABNU\u00D1EZ\u00BB como la v427", listOf<Any?>("-B02"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "NU\u00D1EZ"), porPalabras = false)))
+        assertEquals("\u00ABjose\u00BB por palabras", listOf<Any?>("-B04", "-B10", "-B07"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "jose"), porPalabras = true)))
+        assertEquals("\u00ABjose\u00BB como la v427", listOf<Any?>("-B10", "-B07"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "jose"), porPalabras = false)))
+        assertEquals("\u00ABJOS\u00C9\u00BB por palabras", listOf<Any?>("-B04", "-B10", "-B07"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "JOS\u00C9"), porPalabras = true)))
+        assertEquals("\u00ABJOS\u00C9\u00BB como la v427", listOf<Any?>("-B04"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "JOS\u00C9"), porPalabras = false)))
+        assertEquals("\u00ABeduardo\u00BB por palabras", listOf<Any?>("-B06", "-B05"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "eduardo"), porPalabras = true)))
+        assertEquals("\u00ABeduardo\u00BB como la v427", listOf<Any?>("-B06", "-B05"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "eduardo"), porPalabras = false)))
+        assertEquals("\u00ABedu\u00BB por palabras", listOf<Any?>("-B06", "-B05"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "edu"), porPalabras = true)))
+        assertEquals("\u00ABedu\u00BB como la v427", listOf<Any?>("-B06", "-B05"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "edu"), porPalabras = false)))
+        assertEquals("\u00ABeduardo lopez\u00BB por palabras", listOf<Any?>("-B05"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "eduardo lopez"), porPalabras = true)))
+        assertEquals("\u00ABeduardo lopez\u00BB como la v427", emptyList<Any?>(), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "eduardo lopez"), porPalabras = false)))
+        assertEquals("\u00AB834160\u00BB por palabras", listOf<Any?>("-B01", "-B08", "-B03"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "834160"), porPalabras = true)))
+        assertEquals("\u00AB834160\u00BB como la v427", emptyList<Any?>(), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "834160"), porPalabras = false)))
+        assertEquals("\u00AB160-06\u00BB por palabras", listOf<Any?>("-B01", "-B08", "-B03"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "160-06"), porPalabras = true)))
+        assertEquals("\u00AB160-06\u00BB como la v427", emptyList<Any?>(), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "160-06"), porPalabras = false)))
+        assertEquals("\u00AB(834) 160\u00BB por palabras", listOf<Any?>("-B01", "-B08", "-B03"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "(834) 160"), porPalabras = true)))
+        assertEquals("\u00AB(834) 160\u00BB como la v427", emptyList<Any?>(), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "(834) 160"), porPalabras = false)))
+        assertEquals("\u00AB+52 834\u00BB por palabras", listOf<Any?>("-B04"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "+52 834"), porPalabras = true)))
+        assertEquals("\u00AB+52 834\u00BB como la v427", emptyList<Any?>(), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "+52 834"), porPalabras = false)))
+        assertEquals("\u00AB1600611\u00BB por palabras", listOf<Any?>("-B01", "-B08", "-B03"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "1600611"), porPalabras = true)))
+        assertEquals("\u00AB1600611\u00BB como la v427", emptyList<Any?>(), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "1600611"), porPalabras = false)))
+        assertEquals("\u00AB01-01-09305\u00BB por palabras", listOf<Any?>("-B01", "-B06", "-B02"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "01-01-09305"), porPalabras = true)))
+        assertEquals("\u00AB01-01-09305\u00BB como la v427", listOf<Any?>("-B01", "-B06", "-B02"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "01-01-09305"), porPalabras = false)))
+        assertEquals("\u00AB01-01\u00BB por palabras", listOf<Any?>("-B01", "-B04", "-B06", "-B02"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "01-01"), porPalabras = true)))
+        assertEquals("\u00AB01-01\u00BB como la v427", listOf<Any?>("-B01", "-B04", "-B06", "-B02"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "01-01"), porPalabras = false)))
+        assertEquals("\u00ABgarcia \u00BB por palabras", listOf<Any?>("-B04"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "garcia "), porPalabras = true)))
+        assertEquals("\u00ABgarcia \u00BB como la v427", emptyList<Any?>(), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "garcia "), porPalabras = false)))
+        assertEquals("\u00ABgarcia\u00BB por palabras", listOf<Any?>("-B04"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "garcia"), porPalabras = true)))
+        assertEquals("\u00ABgarcia\u00BB como la v427", emptyList<Any?>(), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "garcia"), porPalabras = false)))
+        assertEquals("\u00ABgarcia jose\u00BB por palabras", listOf<Any?>("-B04"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "garcia jose"), porPalabras = true)))
+        assertEquals("\u00ABgarcia jose\u00BB como la v427", emptyList<Any?>(), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "garcia jose"), porPalabras = false)))
+        assertEquals("\u00ABzzz\u00BB por palabras", emptyList<Any?>(), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "zzz"), porPalabras = true)))
+        assertEquals("\u00ABzzz\u00BB como la v427", emptyList<Any?>(), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "zzz"), porPalabras = false)))
+        assertEquals("\u00AB1774743\u00BB por palabras", listOf<Any?>("-B01", "-B08"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "1774743"), porPalabras = true)))
+        assertEquals("\u00AB1774743\u00BB como la v427", listOf<Any?>("-B01", "-B08"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "1774743"), porPalabras = false)))
+        assertEquals("\u00AB123\u00BB por palabras", listOf<Any?>("-B09"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "123"), porPalabras = true)))
+        assertEquals("\u00AB123\u00BB como la v427", listOf<Any?>("-B09"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "123"), porPalabras = false)))
+        assertEquals("\u00AB\u00F1andu\u00BB por palabras", listOf<Any?>("-B10"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "\u00F1andu"), porPalabras = true)))
+        assertEquals("\u00AB\u00F1andu\u00BB como la v427", emptyList<Any?>(), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "\u00F1andu"), porPalabras = false)))
+        assertEquals("\u00AB-\u00BB por palabras", listOf<Any?>("-B01", "-B04", "-B06", "-B02"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "-"), porPalabras = true)))
+        assertEquals("\u00AB-\u00BB como la v427", listOf<Any?>("-B01", "-B04", "-B06", "-B02"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "-"), porPalabras = false)))
+        assertEquals("\u00AB.\u00BB por palabras", emptyList<Any?>(), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "."), porPalabras = true)))
+        assertEquals("\u00AB.\u00BB como la v427", emptyList<Any?>(), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "."), porPalabras = false)))
+        assertEquals("\u00ABana 4455\u00BB por palabras", listOf<Any?>("-B02"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "ana 4455"), porPalabras = true)))
+        assertEquals("\u00ABana 4455\u00BB como la v427", emptyList<Any?>(), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "ana 4455"), porPalabras = false)))
+        assertEquals("\u00ABluis\u00A0nunez\u00BB por palabras", listOf<Any?>("-B03"), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "luis\u00A0nunez"), porPalabras = true)))
+        assertEquals("\u00ABluis\u00A0nunez\u00BB como la v427", emptyList<Any?>(), idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "luis\u00A0nunez"), porPalabras = false)))
+        // Y el árbol completo de una búsqueda, con las dos reglas.
+        assertNull(EspejoArbol.primeraDiferencia(CarteraContrato.sinMiniaturas(perezPorPalabras()), CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "perez"), porPalabras = true)))
+        assertNull(EspejoArbol.primeraDiferencia(CarteraContrato.sinMiniaturas(perezV427()), CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "perez"), porPalabras = false)))
+        // Sin decir la regla, armar() va con el interruptor.
+        assertEquals(idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "nunez"), porPalabras = CarteraContrato.BUSQUEDA_POR_PALABRAS)),
+            idsEnOrden(CarteraContrato.armar(crudosBusqueda(), ahora, CarteraContrato.Filtros(busqueda = "nunez"))))
+    }
+
+    @Test
+    fun normalBusquedaComoLaDeJs() {
+        // v428 · normalBusqueda (el Normalizer de Java) contra _normalBusquedaCartera (el normalize de V8).
+        assertEquals("nunez", CarteraContrato.normalBusqueda("N\u00FA\u00F1ez"))
+        assertEquals("nunez", CarteraContrato.normalBusqueda("NU\u00D1EZ"))
+        assertEquals("nunez", CarteraContrato.normalBusqueda("Nun\u0303ez"))
+        assertEquals("jose", CarteraContrato.normalBusqueda("JOS\u00C9"))
+        assertEquals("jose", CarteraContrato.normalBusqueda("JOSE\u0301"))
+        assertEquals("nandu", CarteraContrato.normalBusqueda("\u00D1and\u00FA"))
+        assertEquals("el unico", CarteraContrato.normalBusqueda("\u00C9l \u00DAnico"))
+        assertEquals("perez hernandez", CarteraContrato.normalBusqueda("P\u00E9rez Hern\u00E1ndez"))
+        assertEquals("u u c c a \u00F8", CarteraContrato.normalBusqueda("\u00FC \u00DC \u00E7 \u00C7 \u00E5 \u00D8"))
+        assertEquals("i", CarteraContrato.normalBusqueda("\u0130"))
+        assertEquals("834 160 0611", CarteraContrato.normalBusqueda("834 160 0611"))
+        assertEquals("o'connor", CarteraContrato.normalBusqueda("o'connor"))
+        assertEquals("", CarteraContrato.normalBusqueda(""))
+        assertEquals("\uD83C\uDFE0 casa", CarteraContrato.normalBusqueda("\uD83C\uDFE0 Casa"))
+        assertEquals("garcia\u00A0lopez", CarteraContrato.normalBusqueda("garc\u00EDa\u00A0l\u00F3pez"))
     }
 
     @Test
