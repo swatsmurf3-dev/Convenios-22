@@ -645,6 +645,12 @@ ok(['pagó el sábado', 'depositó el viernes', 'abonó el lunes', 'transfirió 
 ok(['deposito 300 ayer', 'abono 500 antier en elektra', 'pago $1,500 ayer', 'deposito de 300 pesos antier'].every(n => P.notaDiceYaPago(n))
    && !['no deposito 300 ayer', 'nunca me pago 300 ayer', 'dio 300 la semana pasada', 'abono 500 el lunes'].some(n => P.notaDiceYaPago(n)),
    '«deposito 300 ayer»: la cifra entre el verbo y «ayer» no le quita el «ya pagó»; negado o sin ayer/antier, no');
+// Revisión 3: con cifra, «abono de 300» tras «dar», «el», «un» o «su» es el
+// sustantivo de lo que iba a dar (no pagó). Sin cifra, «dio su abono ayer» sigue (v429).
+ok(!['quedo de dar abono de 300 ayer y no dio', 'no pudo dar el abono de 500 ayer', 'tenia que dar su pago de 518 ayer, no dio nada',
+     'iba a hacer un deposito de 500 ayer pero no pudo', 'dijo q daba un abono de 200 antier, no ha dado nada', 'quedamos en abono de 300 ayer'].some(n => P.notaDiceYaPago(n))
+   && ['dio su abono ayer', 'ya dio su abono ayer', 'entrego su abono ayer'].every(n => P.notaDiceYaPago(n)),
+   '«quedó de dar abono de 300 ayer y no dio»: no es «ya pagó»; «dio su abono ayer» sí (como la v429)');
 // La revisión: «hoy andaré» sí se caza; «mañana andaré», no; ninguna corrección dice «hoy».
 ok(G.NO_DECIR_GESTOR_IA.some(f => f.rx.test('Hoy andaré por su zona')) && G.NO_DECIR_GESTOR_IA.some(f => f.rx.test('Le aviso que andaré por su zona hoy')) && !G.NO_DECIR_GESTOR_IA.some(f => f.rx.test('Le aviso que mañana andaré por su zona')),
    '«Hoy andaré» se caza (rareza de la v424); «mañana andaré», no');

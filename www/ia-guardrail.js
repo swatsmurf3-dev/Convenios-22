@@ -449,7 +449,9 @@ function vGestor(texto, g) {
   if (/[a-záéíóúñü0-9)]\s+(?:Quedo|Que\s+tenga)\b/.test(t)) fallos.push('Falta el punto antes del cierre («…hacer. Quedo pendiente…»)');
   // v424: lo que ya le mandó a esta persona no se repite (el modelo lo copiaba
   // cuando se le enseñaba en el prompt; ahora solo lo revisa esto).
-  const copia = Array.isArray(g.anteriores) ? frasesCompartidasIA(libre, g.anteriores, 9) : '';
+  // v430: lo que el prompt manda copiar (`propias`: el ejemplo del ángulo que la
+  // nota fija, que ya no rota) no cuenta como repetido.
+  const copia = Array.isArray(g.anteriores) ? frasesCompartidasIA(libre, g.anteriores, 9, Array.isArray(g.propias) ? g.propias : []) : '';
   if (copia) fallos.push('Ya se lo dijiste igual en otro mensaje («' + copia + '»): dilo con otras palabras');
   return fallos.length
     ? res('gestor', 'critico', false, fallos.join(' | ') + '.')
@@ -457,13 +459,14 @@ function vGestor(texto, g) {
 }
 
 // La primera secuencia de `n` palabras que `texto` comparte con alguno de
-// `otros` (sin mayúsculas ni signos), o '' si ninguna (v424).
-export function frasesCompartidasIA(texto, otros, n) {
+// `otros` (sin mayúsculas ni signos), o '' si ninguna (v424). Las que también
+// están en `exentas` no cuentan (v430).
+export function frasesCompartidasIA(texto, otros, n, exentas = []) {
   const pal = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
-  const vistos = new Set();
-  for (const o of otros) { const p = pal(o); for (let i = 0; i + n <= p.length; i++) vistos.add(p.slice(i, i + n).join(' ')); }
+  const grupos = lista => { const out = new Set(); for (const o of lista || []) { const p = pal(o); for (let i = 0; i + n <= p.length; i++) out.add(p.slice(i, i + n).join(' ')); } return out; };
+  const vistos = grupos(otros), fuera = grupos(exentas);
   const p = pal(texto);
-  for (let i = 0; i + n <= p.length; i++) { const s = p.slice(i, i + n).join(' '); if (vistos.has(s)) return s; }
+  for (let i = 0; i + n <= p.length; i++) { const s = p.slice(i, i + n).join(' '); if (vistos.has(s) && !fuera.has(s)) return s; }
   return '';
 }
 

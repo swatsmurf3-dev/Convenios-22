@@ -628,6 +628,15 @@ ok(P.fechaDeIntento('no contesto el martes 22', '2026-10-01', 'jueves') === 'el 
 console.log('\n── R2 · lo que cazó la segunda revisión adversarial ──');
 const malDe2 = (casos) => casos.filter(([n, f, o]) => { try { return !f(leer(n, o)); } catch { return true; } }).map(([n, , o]) => n + (o ? ' ' + JSON.stringify(o) : ''));
 const atrib = r => !!(r.fijo && r.fijo.atribuye) || !!r.cuenta || !!r.acuerdo;
+// Revisión 3: «que pase a jurídico», «que vayan los del despacho», «que no pasara
+// de 300» no son tu visita: la promesa con su día se queda.
+const malJur = malDe2([
+  ['no quiere que pase a juridico, queda de pagar el sabado', r => !r.cats.includes('noVisita') && r.fijo && r.fijo.id === 'comento' && r.cuando.dia === 'el sábado'],
+  ['no quiere q vayan los del despacho, paga el sab', r => !r.cats.includes('noVisita') && r.cuando && r.cuando.dia === 'el sábado'],
+  ['no quiere que la busque el abogado', r => !r.cats.includes('noVisita')],
+  ['dijo que no pasara de 300 el abono', r => !r.cats.includes('noVisita')],
+  ['no quiere que pase y no contesta', r => r.cats.includes('noVisita')]]);
+ok(!malJur.length, '«no quiere que pase a jurídico, queda de pagar el sábado»: no es «no quiere que pases»; la promesa del sábado se queda', malJur.join(' · '));
 // Otra persona que solo se nombra («vive con su mamá», «le dieron la prima») no
 // aparta lo que dijo el titular; la que contesta o habla, sí (en toda la nota).
 const malT2 = malDe2([
@@ -677,6 +686,18 @@ const malCy = malDe2([
   ['ofrecio 2000 para liquidar', r => r.fijo && r.fijo.id === 'liquidar'],
   ['el pax ofrecio liquidar con 2000', r => !(r.fijo && r.fijo.id === 'liquidar')]]);
 ok(!malCy.length, '«le pagan y abona» va con su día; «chance hasta la quincena» es plazo; «ofreció para liquidar» quiere liquidar (el PAX, no)', malCy.join(' · '));
+// Revisión 3: lo que paga a otro (la tanda, la luz, la renta, Coppel) no es su abono.
+const malOtro = malDe2([
+  ['cobra la quincena y paga la tanda', r => !r.cats.includes('promesa') && !r.fijo],
+  ['le pagan el sabado y paga la luz', r => !r.cats.includes('promesa') && !r.cuando],
+  ['el sabado da 500 de la tanda', r => !r.cats.includes('promesa') && r.resto.length === 1],
+  ['dijo que tiene que dar 2000 de luz el lunes', r => !r.cats.includes('promesa')],
+  ['dice que el lunes da 1500 de renta', r => !r.cats.includes('promesa')],
+  ['cobra el 15 y paga a coppel', r => !r.cats.includes('promesa')],
+  ['cobra el viernes y abona a elektra', r => r.fijo && r.fijo.id === 'deposito'],
+  ['quedo de dar 200 de abono el sabado', r => r.fijo && r.fijo.id === 'comento' && r.cuando.dia === 'el sábado'],
+  ['dijo que da 300 para el sabado', r => r.fijo && r.fijo.id === 'comento' && r.cuando.dia === 'el sábado']]);
+ok(!malOtro.length, '«cobra la quincena y paga la tanda», «da 500 de la tanda», «2000 de luz»: no son su abono; «abona a elektra», «200 de abono el sábado», sí', malOtro.join(' · '));
 // Lo más común que se quedaba sin leer y el prompt seguía en «hoy».
 const malCom = malDe2([
   ['quedo de dar 200 el viernes', r => r.cuando && r.cuando.dia === 'mañana'],
@@ -692,7 +713,67 @@ const malCom = malDe2([
   ['no le de chance', r => !r.cats.includes('plazo')],
   ['dijo que el viernes no', r => !r.cats.includes('promesa')]]);
 ok(!malCom.length, '«quedó de dar 200 el viernes», «chance al lunes», «pidió tiempo», «solo está los sábados»: se leen; «tiene 3 hijos», «no le dé chance», no', malCom.join(' · '));
+// Revisión 3: «abono de 300 ayer» tras «dar» o «el» es lo que iba a dar, no un pago
+// (se le pedía el comprobante de un pago que no hizo).
+const malYp = malDe2([
+  ['quedo de dar abono de 300 ayer y no dio', r => r.cats.includes('promesaIncumplida') && r.acuerdo === 'Ayer quedamos en un abono.'],
+  ['no pudo dar el abono de 500 ayer', r => !r.cats.includes('promesa') && r.resto.length === 1]]);
+const ypArm = ['quedo de dar abono de 300 ayer y no dio', 'iba a hacer un deposito de 500 ayer pero no pudo'].filter(n => armar({ contexto: n }).gestor.forma === 'comprobante');
+ok(!malYp.length && !ypArm.length && armar({ contexto: 'deposito 300 ayer' }).gestor.forma === 'comprobante',
+   '«quedó de dar abono de 300 ayer y no dio»: promesa incumplida, sin pedir comprobante; «deposito 300 ayer» sí lo pide', [...malYp, ...ypArm].join(' · '));
+// Revisión 3: «para que le dé tiempo de llegar» no es plazo; «esta semana no» con
+// otro día en la nota no tapa ese día (ni la promesa) con «la próxima semana».
+const malPl = malDe2([
+  ['mejor en la tarde para que le de tiempo de llegar', r => !r.cats.includes('plazo') && r.cuando && r.cuando.franja === 'en la tarde', { hora: 10 }],
+  ['esta semana no le alcanza, el viernes da algo', r => r.fijo && r.fijo.id === 'comento' && r.cuando && r.cuando.dia === 'mañana'],
+  ['esta semana no puede, el lunes paga', r => r.fijo && r.fijo.id === 'comento' && r.cuando && r.cuando.dia === 'el lunes'],
+  ['esta semana no puede, el sabado si', r => !(r.fijo && r.fijo.id === 'quedia') && r.resto.length === 2],
+  ['esta semana no puede el sabado si', r => !(r.fijo && r.fijo.id === 'quedia') && r.resto.length === 1],
+  ['esta semana no tiene trabajo', r => !r.cats.includes('plazo')],
+  ['esta semana no tiene descanso', r => !r.cats.includes('plazo') && r.resto.length === 1],
+  ['esta semana no tiene para pagar', r => r.fijo && r.fijo.id === 'quedia']]);
+ok(!malPl.length, '«para que le dé tiempo de llegar», «esta semana no le alcanza, el viernes da algo», «… no tiene trabajo»: sin «la próxima semana»; «la otra sí» y «no tiene para pagar», sí', malPl.join(' · '));
 // «cobra el 15, quedó de pagar el 15»: «el día 15» pasa; el 15 suelto (cuándo cobra), no.
+// Revisión 3: lo elíptico que contesta otra pregunta y «quiere pagar… si le quitan
+// intereses» no son promesa (va como texto, con la pregunta o la condición).
+const malElip = malDe2([
+  ['le pregunte cuando le dan de alta, dijo que el lunes', r => !r.cats.includes('promesa') && r.resto.length === 2],
+  ['le pregunte cuando le pagan, dijo que el viernes', r => !r.cats.includes('promesa') && r.resto.includes('dijo que el viernes')],
+  ['le pregunte cuando regresa, dijo que el lunes', r => !r.cats.includes('promesa')],
+  ['quiere pagar el sabado si le quitan intereses', r => !r.cats.includes('promesa') && r.resto.length === 1],
+  ['quiere pagar el sabado si le dan un plan', r => !(r.fijo && r.fijo.id === 'comento')],
+  ['le pregunte cuando paga, dijo que el viernes', r => r.fijo && r.fijo.id === 'comento' && r.cuando && r.cuando.dia === 'mañana']]);
+ok(!malElip.length, '«le pregunté cuándo le dan de alta, dijo que el lunes» y «quiere pagar el sábado si le quitan intereses»: no son promesa; «cuándo paga, dijo que el viernes», sí', malElip.join(' · '));
+// Revisión 3: «solo los sábados» sin «está» no dice cuándo está él en su casa.
+const malFd = malDe2([
+  ['solo los sabados va a la iglesia', r => !r.cats.includes('finde') && !r.fijo],
+  ['nomas los sabados le pagan', r => !r.cats.includes('finde')],
+  ['nomas los domingos esta su esposo', r => !r.cats.includes('finde')],
+  ['abona nomas los sabados', r => !r.cats.includes('finde')],
+  ['solo los sabados esta', r => r.fijo && r.fijo.id === 'finde'],
+  ['nomas los domingos lo encuentro', r => !r.fijo, { dia: 'domingo' }],
+  ['solo los sabados esta', r => r.fijo && r.fijo.id === 'finde', { dia: 'domingo' }]]);
+ok(!malFd.length, '«solo los sábados va a la iglesia», «nomás los sábados le pagan»: no son «solo está el fin de semana»; «solo los sábados está», sí', malFd.join(' · '));
+// Revisión 3: el lugar de la razón («xq en la mañana está en la maquila») o de donde
+// llega no le quita la franja en que está en su casa.
+const malLf = malDe2([
+  ['nomas en la tarde xq en la mañana esta en la maquila', r => r.cuando && r.cuando.franja === 'en la tarde', { hora: 10 }],
+  ['mejor en la tarde porque en la mañana esta en la escuela con los niños', r => r.cuando && r.cuando.franja === 'en la tarde', { hora: 10 }],
+  ['llega en la tarde de trabajar en la obra', r => r.cuando && r.cuando.franja === 'en la tarde', { hora: 10 }],
+  ['trabaja en la maquila, mejor en la tarde ahi en su casa', r => r.cuando && r.cuando.franja === 'en la tarde', { hora: 10 }],
+  ['esta en la tarde en su puesto', r => !r.cuando, { hora: 10 }]]);
+ok(!malLf.length, '«nomás en la tarde xq en la mañana está en la maquila», «llega en la tarde de trabajar en la obra»: la tarde se queda; «está en la tarde en su puesto», no', malLf.join(' · '));
+// Revisión 3: «hablé con la prima» es su prima (lo que dijo no es de él) y «el
+// despacho le ofreció liquidar» no es que él quiera liquidar.
+const malQd = malDe2([
+  ['hable con la prima, dice que el sabado paga', r => !(r.fijo && r.fijo.atribuye) && r.cats.includes('terceros')],
+  ['estaba con la prima, quedo de pagar hoy', r => !(r.fijo && r.fijo.atribuye)],
+  ['dice que con la prima paga el sabado', r => r.fijo && r.fijo.id === 'comento' && r.cuando.dia === 'el sábado'],
+  ['el despacho le ofrecio liquidar', r => !(r.fijo && r.fijo.id === 'liquidar')],
+  ['elektra le ofrece liquidar', r => !(r.fijo && r.fijo.id === 'liquidar')],
+  ['me ofrecio 2000 para liquidar', r => r.fijo && r.fijo.id === 'liquidar'],
+  ['contesto un señor mayor, dijo que paga el sabado', r => !(r.fijo && r.fijo.atribuye)]]);
+ok(!malQd.length, '«hablé con la prima, dice que el sábado paga» no se le atribuye; «el despacho le ofreció liquidar» no es «quiere liquidar»; «paga con la prima» y «me ofreció 2000 para liquidar», sí', malQd.join(' · '));
 const ingPr = (n, t, o) => { const p = leer(n, o).prohibir.find(x => x.txt === 'cuándo cobra no se menciona'); return !!p && new RegExp(p.src, p.flags).test(t); };
 const ING15 = [['cobra el 15, quedo de pagar el 15', 'El día 15 paso a su domicilio', false], ['cobra el 15, quedo de pagar el 15', 'El 15 paso a su domicilio', true],
   ['cobra el 15, quedo de pagar el 15', 'El día 15 paso, como ese día cobra', true], ['cobra el 15, quedo de pagar el 16', 'El día 15 paso a su domicilio', true],
@@ -724,6 +805,269 @@ const malBj = malDe2([
 ok(!malBj.length && !/con la información/.test(fijasDe({ contexto: 'Quería información hoy', incluirMonto: false }))
    && revDl(`${tDl}. ${cierreDl[0].toUpperCase() + cierreDl.slice(1)}`).ok && !revDl(`${tDl} ${cierreDl[0].toUpperCase() + cierreDl.slice(1)}`).ok,
    '«antes era buen cliente» no es buen trato; «el 5» del mes que viene; sin cifra no anuncia «la información»; el cierre aparte sin punto se caza', malBj.join(' · '));
+
+// La promesa de hoy vence hoy: «no pudo», «me dejó plantado» o «se le complicó»
+// la vuelven incumplida (sin «Como me comentó, hoy»). «Y no pudo» pegado a la
+// promesa habla de ella. La promesa caída que ninguna promesa tomó entra como texto.
+const malR3a = malDe2([
+  ...['dijo que hoy paga, no pudo', 'dijo que hoy paga pero me dejo plantado', 'dice que hoy me paga, se le complico', 'dijo que hoy paga pero no le alcanzo',
+    'me dijo que hoy me paga y no pudo'].map(n => [n, r => r.cats.includes('promesaIncumplida') && !r.fijo && !r.acuerdo]),
+  ['dijo que el lunes paga y no pudo', r => r.acuerdo === 'El lunes quedamos en un abono.' && !r.cuando],
+  ['dijo que el lunes paga, me dejo plantado', r => r.resto.includes('me dejo plantado')],
+  ['dijo que mañana paga y no le dio tiempo', r => r.fijo && r.fijo.id === 'comento' && r.cuando.dia === 'mañana' && !r.acuerdo],
+  ['dijo que hoy paga, todavia nada', r => r.fijo && r.fijo.nombre === 'Como me comentó, hoy' && !r.acuerdo],
+  // («El sábado» dicho un sábado sigue por venir: la nota pudo ser de antes.)
+  ['dijo que paga el sabado, esta semana no pudo', r => r.fijo && r.fijo.nombre === 'Como me comentó, hoy' && !r.acuerdo, { dia: 'sabado', fecha: '2026-10-03', hora: 10 }]]);
+ok(!malR3a.length, '«dijo que hoy paga, no pudo» es incumplida; «… el lunes paga y no pudo», «El lunes quedamos»; «me dejó plantado» sin dueño va como texto', malR3a.join(' · '));
+// La promesa con cifra o con «quiere» también es por venir (como «dijo que el sábado paga»):
+// «esta semana no pudo» no la vuelve «El sábado quedamos en un abono.».
+const malR3b = malDe2([
+  ...['dijo que el sabado da 300, esta semana no pudo', 'dijo que el sabado me da 500, ahorita no pudo', 'quiere pagar el sabado, esta semana no pudo']
+    .map(n => [n, r => r.fijo && r.fijo.id === 'comento' && r.cuando && r.cuando.dia === 'el sábado' && !r.acuerdo]),
+  ['dijo que el sabado da 300, no pago', r => r.acuerdo === 'El sábado quedamos en un abono.']]);
+ok(!malR3b.length, '«dijo que el sábado da 300, esta semana no pudo», «quiere pagar el sábado, …»: por venir, como sin cifra; con «no pagó», incumplida', malR3b.join(' · '));
+// Tu ausencia que dura («esta semana no paso», «toda la semana en Jaumave»,
+// «de vacaciones»): el día del cliente no es tuyo; va «en estos días».
+const malR3c = [...['esta semana no paso, dijo que el sabado paga', 'toda la semana ando en jaumave, quedo de pagar el sabado',
+  'estoy de vacaciones, dijo que el lunes paga', 'esta semana no ando por su zona, queda de dar abono el sabado'].filter(n => {
+    const g = armar({ contexto: n }).gestor; return g.angulo === 'comento' || !g.cuando || g.cuando.dia !== 'en estos días'; }),
+  ...DIA_QUE_VIENE.filter(([n, id, d]) => { const g = armar({ contexto: n }).gestor; return g.angulo !== id || !g.cuando || g.cuando.dia !== d; }).map(([n]) => n)];
+ok(!malR3c.length, '«esta semana no paso, dijo que el sábado paga», «de vacaciones»: «en estos días», no el sábado; «hoy no paso / ando en Jaumave», con su día', malR3c.join(' · '));
+// El plazo sin día cede ante la promesa con su día («esta semana no puede, quedó
+// de pagar el sábado»): el paso va ese día, no «qué día de la próxima semana».
+// Con la promesa incumplida o el plazo largo, el plazo se queda.
+const malR3d = malDe2([
+  ...[['esta semana no puede, quedo de pagar el sabado', 'el sábado'], ['dijo que el sabado paga, esta semana no puede', 'el sábado'],
+    ['pide que le den chance, el sabado paga', 'el sábado'], ['pidio tiempo, dijo que el sabado paga', 'el sábado'],
+    ['pidio unos dias, quedo de pagar el sabado', 'el sábado'], ['esta semana no puede, el lunes paga', 'el lunes']]
+    .map(([n, d]) => [n, r => r.fijo && r.fijo.id === 'comento' && r.cuando && r.cuando.dia === d && !r.sinHoy]),
+  ['pidio tiempo, quedo de pagar el lunes y no pago', r => r.fijo && r.fijo.id === 'quedia' && r.acuerdo === 'El lunes quedamos en un abono.'],
+  ['pide q le espere hasta fin de mes, dijo que el sabado paga', r => r.fijo && r.fijo.id === 'quedia']]);
+ok(!malR3d.length, '«esta semana no puede, quedó de pagar el sábado», «pidió tiempo, dijo que el sábado paga»: el sábado; incumplida o plazo largo, «qué día»', malR3d.join(' · '));
+// La promesa con su día manda sobre lo que no dice cuándo: «pidió que pasara,
+// quedó para el sábado» no es «Hoy puedo pasar… como me pidió» (el pedido va como
+// texto); «dijo que va a pagar, quedó para el sábado» no pregunta «qué día».
+const malR3e = malDe2([
+  ...[['pidio que pasara, quedo para el sabado', 'el sábado'], ['me pidio que pasara por su abono, dijo que el sabado', 'el sábado'],
+    ['pidio que pasara, dijo que el viernes', 'mañana']].map(([n, d]) => [n, r => r.fijo && r.fijo.id === 'comento' && r.cuando && r.cuando.dia === d && r.resto.length === 1 && /pasara/.test(r.resto[0])]),
+  ...[['dijo que va a pagar, quedo para el sabado', 'el sábado'], ['le pregunte q cuando me paga, dice q mañana', 'mañana']]
+    .map(([n, d]) => [n, r => r.fijo && r.fijo.id === 'comento' && r.cuando && r.cuando.dia === d]),
+  ['pidio que pasara', r => r.fijo && r.fijo.id === 'confirma' && !r.resto.length],
+  ['pidio que pasara, quedo de pagar el lunes y no pago', r => r.fijo && r.fijo.id === 'confirma']]);
+ok(!malR3e.length, '«pidió que pasara, quedó para el sábado»: el sábado, el pedido como texto; «dijo que va a pagar, quedó para el sábado»: el sábado', malR3e.join(' · '));
+// «pidió que pasara, solo está en la mañana» a las 5: no es «Hoy puedo pasar…
+// como me pidió»; el pedido va como texto y el paso, mañana en la mañana.
+const malR3f = malDe2([
+  ...['pidio que pasara, solo esta en la manana', 'en la tarde no esta, pidio que pasara', 'solo esta en la manana, quiere que pase', 'me pidio que pasara x su abono, en la tarde no esta']
+    .map(n => [n, r => !r.fijo && r.cuando && r.cuando.dia === 'mañana' && r.cuando.franja === 'en la mañana' && r.resto.length === 1 && /pase|pasara/.test(r.resto[0])]),
+  ['pidio que pasara, solo esta en la manana', r => r.fijo && r.fijo.id === 'confirma', { hora: 10 }],
+  ['pidio que pasara', r => r.fijo && r.fijo.id === 'confirma']]);
+ok(!malR3f.length, '«pidió que pasara, solo está en la mañana» a las 5: mañana en la mañana, el pedido como texto; a las 10, «como me pidió»', malR3f.join(' · '));
+// El plazo hasta un mes por su nombre («hasta noviembre», «hasta el 5 de
+// noviembre») es largo: sin «de la próxima semana» (le acortaría el plazo).
+const malR3g = malDe2([
+  ...['pidio que le espere hasta noviembre', 'pide que le espere hasta el 5 de noviembre', 'dice que le espere hasta diciembre']
+    .map(n => [n, r => r.fijo && r.fijo.id === 'quedia' && !/semana/.test(r.fijo.ej.visita.join() + r.busca + r.sit)]),
+  ['pide q le espere hasta la otra semana', r => r.fijo && r.fijo.id === 'quedia' && /próxima semana/.test(r.fijo.ej.visita[0])]]);
+ok(!malR3g.length, '«hasta noviembre», «hasta el 5 de noviembre»: plazo largo, sin «de la próxima semana»; «hasta la otra semana», con ella', malR3g.join(' · '));
+// ── R3 · el mismo cliente otra vez (tercera revisión, «imposible») ───
+console.log('\n── R3 · el mismo cliente otra vez: lo que el prompt manda copiar no es «ya se lo dijiste» ──');
+// Con la nota el ángulo no rota: al regenerar el mismo día (noRepetir y
+// palancas se guardan en cada generación) o a la semana (sus mensajes), el
+// modelo obediente copiaba el mismo ejemplo y la revisión lo tachaba («Ya se lo
+// dijiste igual en otro mensaje»): 976 de 2160 semanales (la v429: 42).
+const NOTAS_MEM = ['no quiere que pase a su casa', 'pidio mas tiempo', 'trabaja de noche', 'dijo que hoy deposita', 'no contesta',
+  'Me pidió revisar si había alguna oferta el día de hoy', 'me comento q hoy pagaria', 'fallecio su mama la semana pasada',
+  'Pidió que pasar hoy por la tarde a su casa Pero no me a confirmado', 'quiere liquidar, pregunto si hay descuento', 'pide q le espere hasta la otra semana'];
+let nM = 0; const malM = [];
+for (const nota of NOTAS_MEM) for (const cn of ['base', 'corto', 'seguimiento', 'detallado']) for (const paso of [0, 7]) for (const cliente of [CLIENTE, CLIENTA]) {
+  const hist = [], pal = [];
+  for (let k = 0; k < 4; k++) {
+    const memoria = !hist.length ? {} : {
+      ...(paso ? { misMensajes: '[MENSAJES QUE ESTA MISMA PERSONA YA TE LEYÓ — NO SUENES IGUAL] x:\n' + hist.slice(-4).map(t => '· "' + t.slice(0, 220) + '"').join('\n') } : {}),
+      noRepetir: '[NO REPETIR] x:\n"' + hist[hist.length - 1].slice(0, 500) + '"', palancasGastadas: pal.slice(-2).flat() };
+    const x = P.armarGestorIA(entrada({ ...CHIPS[cn], contexto: nota }, { cliente, memoria }), { ahora: new Date(JUEVES.getTime() + (k * paso * 24 - 4) * 3600e3) });
+    const t = mensajeObediente(x.systemPrompt, {});
+    const r = G.validarSalidaIA(t, { contexto: 'mensajes', relacion: 'deudor', situacion: CHIPS[cn].etapa || 'visita', permitirCifras: true,
+      cifrasEsperadas: G.cifrasAutorizadasIA(518, 0, cliente.numCliente, 0, '', ...(x.gestor.cifrasExtra || [])), gestor: x.gestor });
+    if (k) { nM++; if (!r.ok) malM.push(`«${nota}» · ${cn} · cada ${paso} días · ${k + 1}.º [${x.gestor.angulo}] ${r.resumen}`); }
+    hist.push(t); pal.push(x.palancas);
+  }
+}
+ok(!malM.length, `${nM} mensajes al mismo cliente (regenerado el mismo día y cada semana) con la oración de la nota: el obediente no se tacha por repetido`, malM.slice(0, 2).join(' · '));
+// Lo que no viene del prompt sí se caza aunque haya `propias`; y sin ellas, como en la v424.
+const antM = ['Hoy ando trabajando por su zona, si le es posible dar algún abono, aunque sea un parcial, con gusto paso a su domicilio a recibirlo'];
+ok(G.frasesCompartidasIA('Hoy ando trabajando por su zona, si le es posible dar algún abono', antM, 9, ['Si tiene oportunidad de dar algún abono, nada más me avisa por aquí']) !== ''
+   && G.frasesCompartidasIA('Hoy ando trabajando por su zona, si le es posible dar algún abono', antM, 9, ['Hoy ando trabajando por su zona, si le es posible dar algún abono']) === ''
+   && G.frasesCompartidasIA('Hoy ando trabajando por su zona, si le es posible dar algún abono', antM, 9) !== '',
+   'frasesCompartidasIA: lo exento no cuenta; lo demás, sí');
+// ── R3 · cuándo cobra contra tu hora y el PAX (tercera revisión) ─────
+console.log('\n── R3 · cuándo cobra y la cifra de la nota: tu hora y lo del PAX sí van ──');
+// Lo que la revisión tacha de la nota no puede tachar la hora que exige tu paso
+// («a las 10») ni lo autorizado que el prompt manda copiar con sus cifras.
+const tacha = (n, o, t) => leer(n, o).prohibir.some(p => new RegExp(p.src, p.flags).test(t));
+const PAX_ING = [
+  ['le pagan el 10, paso a las 10', {}, 'Antes de pasar a las 10 quise avisarle', false],
+  ['cobra el 5, paso a las 5', {}, 'Hoy paso a las 5 a su domicilio', false],
+  ['cobra la quincena', { oferta: 'Plan de 6 pagos de $500 cada quincena' }, 'un plan de 6 pagos de $500 cada quincena', false],
+  ['cobra la quincena el 15', { oferta: 'Liquida con $2,500 vigencia al 15 de octubre' }, 'un pago de $2,500 con vigencia al 15 de octubre', false],
+  ['cobra el 15', { oferta: 'Liquida con $3,200 vigencia 15 dias' }, 'con vigencia de 15 días', false],
+  ['cobra el 4', { oferta: 'Plan de 4 pagos de $400 semanales' }, 'un plan de 4 pagos de $400 semanales', false],
+  ['dio 4 abonos la semana pasada', { oferta: 'Plan de 4 pagos de $400 semanales' }, 'un plan de 4 pagos de $400 semanales', false],
+  // Lo de él sigue fuera.
+  ['le pagan el 10, paso a las 10', {}, 'Como el 10 le pagan, paso a las 10', true],
+  ['cobra la quincena', { oferta: 'Plan de 6 pagos de $500 cada quincena' }, 'Como cobra su quincena, le tengo un plan', true],
+  ['cobra el 15', { oferta: 'Liquida con $3,200 vigencia 15 dias' }, 'Como le pagan su sueldo, le tengo autorizado', true],
+  ['cobra el 15', {}, 'El 15 paso a su domicilio', true],
+  ['dio 4 abonos la semana pasada', { oferta: 'Plan de 4 pagos de $400 semanales' }, 'Como la semana pasada, le tengo un plan', true],
+  ['dio 300 la semana pasada', { oferta: 'Plan de 4 pagos de $400 semanales' }, 'otros $300 y un plan de 4 pagos', true]];
+const malPI = PAX_ING.filter(([n, o, t, esp]) => tacha(n, o, t) !== esp).map(([n, o, t, esp]) => `${esp ? 'NO tachó' : 'tachó'} «${t}» (${n} ${JSON.stringify(o)})`);
+ok(!malPI.length, '«a las 10» de tu paso y lo del PAX («cada quincena», «vigencia 15 días», «4 pagos») no se tachan; cuándo cobra él y lo que dio, sí', malPI.join(' · '));
+// ── R3 · el plazo con un plan del PAX (tercera revisión) ─────────────
+console.log('\n── R3 · pidió tiempo y el PAX trae un plan: el plan autorizado sí va ──');
+const tachaPl = (n, o, t) => leer(n, o).prohibir.some(p => new RegExp(p.src, p.flags).test(t));
+const PLAN4 = { oferta: 'Plan de 4 pagos de $400 semanales' };
+const PAX_PLAZO = [
+  ['pidio mas tiempo', PLAN4, 'Tengo autorizado para su cuenta un plan de 4 pagos de $400 semanales', false],
+  ['pide q le espere hasta la quincena', PLAN4, 'Tengo autorizado que liquide su atraso en 4 pagos de $400 semanales', false],
+  ['que le espere 15 dias', PLAN4, 'le tengo un plan de 4 pagos de $400 semanales', false],
+  // El plazo sigue sin concederse, y sin plan del PAX el plan no se ofrece.
+  ['pidio mas tiempo', PLAN4, 'Como quedamos, le espero y le tengo un plan de 4 pagos', true],
+  ['pidio mas tiempo', {}, 'Si gusta le armo un plan de pagos', true],
+  ['pidio mas tiempo', {}, 'lo puede pagar en 4 pagos', true],
+  ['pidio mas tiempo', { oferta: 'Liquida con $2,500 vigencia 24 hrs' }, 'le armo un plan para liquidar', true]];
+const malPP = PAX_PLAZO.filter(([n, o, t, esp]) => tachaPl(n, o, t) !== esp).map(([n, o, t, esp]) => `${esp ? 'NO tachó' : 'tachó'} «${t}» (${n} ${JSON.stringify(o)})`);
+ok(!malPP.length, 'pidió tiempo + plan del PAX: «un plan de 4 pagos», «en 4 pagos» no se tachan; «quedamos», «le espero» y el plan sin PAX, sí', malPP.join(' · '));
+// ── R3 · «que le espere» con Pago sugerido (tercera revisión) ────────
+console.log('\n── R3 · que le espere / fin de semana con Pago sugerido: nada para hoy ──');
+// «Qué buscas» y «El cliente» decían «hoy» y la revisión tacha «hoy»: con
+// «Líneas exactas» el obediente escribía «Con gusto paso a su domicilio el día de hoy».
+const malSH = [];
+for (const n of ['pidio mas tiempo', 'pide q le espere hasta la otra semana', 'que le espere 15 dias', 'solo los fines de semana esta en su casa'])
+  for (const co of [{ montoPropuesto: 300, lineas: 6 }, { montoPropuesto: 300, lineas: 3 }, { montoPropuesto: 300 }, { montoPropuesto: 300, extension: 'detallado' }, { montoPropuesto: 300, etapa: 'seguimiento' }]) {
+    const x = armar({ ...co, contexto: n }, {}, new Date(JUEVES.getTime() - 4 * 3600e3));
+    const pide = (secc(x.systemPrompt, 'Qué buscas') + secc(x.systemPrompt, 'El cliente').split('\n')[1]).match(/[^.]*\bhoy\b[^.]*/);
+    const t = mensajeObediente(x.systemPrompt, {});
+    const r = G.validarSalidaIA(t, { contexto: 'mensajes', relacion: 'deudor', situacion: co.etapa || 'visita', permitirCifras: true,
+      cifrasEsperadas: G.cifrasAutorizadasIA(518, 0, CLIENTE.numCliente, 300, '', ...(x.gestor.cifrasExtra || [])), gestor: x.gestor });
+    if (pide || !r.ok) malSH.push(`«${n}» ${JSON.stringify(co)}: ${pide ? '«' + pide[0].trim() + '»' : r.resumen}`);
+  }
+ok(!malSH.length, '«que le espere» o «solo fines de semana» + Pago sugerido: ni «Qué buscas» ni «El cliente» piden para hoy, y el obediente pasa', malSH.slice(0, 2).join(' · '));
+// ── R3 · «no está en la tarde» contra lo pedido para la tarde (tercera revisión) ──
+console.log('\n── R3 · la franja en que no está contra la que pidió hoy: gana la de hoy ──');
+const malFr = [];
+for (const n of ['no lo encuentro en la tarde, pidio q pasara en la tarde', 'en la mañana no esta, me pidio q pasara hoy en la mañana',
+  'dijo q en la tarde me paga, no lo encuentro en la tarde', 'no esta en la tarde, paso en la tarde', 'en la mañana no esta, pidio que pasara mañana en la mañana'])
+  for (const co of [{}, { extension: 'corto' }, { etapa: 'seguimiento' }]) {
+    const x = armar({ ...co, contexto: n }, {}, new Date(JUEVES.getTime() - 8 * 3600e3));
+    const t = mensajeObediente(x.systemPrompt, {});
+    const r = G.validarSalidaIA(t, { contexto: 'mensajes', relacion: 'deudor', situacion: co.etapa || 'visita', permitirCifras: true,
+      cifrasEsperadas: G.cifrasAutorizadasIA(518, 0, CLIENTE.numCliente, 0, '', ...(x.gestor.cifrasExtra || [])), gestor: x.gestor });
+    if (!r.ok) malFr.push(`«${n}» ${JSON.stringify(co)}: ${r.resumen}`);
+  }
+const tachaFr = (n, t) => leer(n, { hora: 9 }).prohibir.some(p => new RegExp(p.src, p.flags).test(t));
+ok(!malFr.length && tachaFr('en la mañana no esta, mejor en la tarde', 'como en la mañana no lo encuentro') && tachaFr('no esta en la tarde', 'como por la tarde no está'),
+   '«no está en la tarde» + pidió / prometió / tu paso en la tarde: la franja exigida no se tacha; «no está» solo, sigue tachado', malFr.slice(0, 2).join(' · '));
+// ── R3 · atribución: lo que el mensaje afirma que él dijo o pidió ────
+console.log('\n── R3 · atribución: lo que el mensaje afirma que él dijo o pidió ──');
+// La promesa negada no es promesa: «Como me comentó que podría dar su abono»
+// le atribuía lo contrario de lo que dijo. Entra como texto.
+const malNg = malDe2([
+  ['dijo que no va a poder pagar', r => !(r.fijo && r.fijo.id === 'comento')],
+  ['dijo que no le va a alcanzar para pagar', r => !r.fijo && r.resto.length === 1],
+  ['dijo que tampoco va a pagar hoy', r => !r.fijo && r.resto.length === 1],
+  ['dijo que nunca va a pagar', r => !r.fijo],
+  ['nunca dice cuando paga', r => !r.fijo],
+  ['ni dice cuando paga', r => !r.fijo],
+  ['nunca dijo que pagaria', r => !r.fijo],
+  ['dijo que si tuviera pagaria', r => !r.fijo],
+  ['dijo que no sabe si pueda pagar hoy', r => !r.fijo],
+  ['dijo que el sabado tampoco va a poder pagar', r => !r.fijo && !r.cuando],
+  ['dijo que no hay problema que hoy paga', r => r.fijo && r.fijo.id === 'comento'],
+  ['dice que no se preocupe que hoy paga', r => r.fijo && r.fijo.id === 'comento'],
+  ['ni modo, el sabado paga', r => r.fijo && r.fijo.id === 'comento' && r.cuando && r.cuando.dia === 'el sábado']]);
+ok(!malNg.length, '«no va a poder pagar», «tampoco va a pagar», «nunca dice cuándo paga», «si tuviera pagaría»: no son promesa (texto); «no se preocupe, hoy paga», sí', malNg.join(' · '));
+// «La que contestó», «el que contestó», «quien contestó», «contestó otra»: otra
+// persona. Nada de «Como me comentó / me pidió», «quedamos» ni la cuenta «como me pidió».
+const malQc = malDe2([
+  ['la que contesto dijo que hoy paga', r => r.cats.includes('terceros') && !atrib(r)],
+  ['la que contesto pregunto cuanto debe', r => r.cats.includes('terceros') && !atrib(r)],
+  ['el que contesto pidio que pasara manana', r => r.cats.includes('terceros') && !atrib(r)],
+  ['quien contesto dijo que hoy deposita', r => r.cats.includes('terceros') && !atrib(r)],
+  ['la que contesto quedo de pagar el lunes y no pago', r => r.cats.includes('terceros') && !atrib(r)],
+  ['contesto otra, dijo que le marcara hoy', r => r.cats.includes('terceros') && !atrib(r)],
+  ['no contesto otra vez', r => !r.cats.includes('terceros')]]);
+ok(!malQc.length, '«la que contestó», «quien contestó», «contestó otra»: otra persona, no se le atribuye al titular; «no contestó otra vez», no', malQc.join(' · '));
+// «Que pasara otro día», «en otro momento», «ayer» o «el martes pidió…»: no es
+// «Hoy puedo pasar como me pidió» ni «Como me pidió, le escribo hoy». Va como texto.
+const malOd = malDe2([
+  ['pidio que pasara otro dia', r => !atrib(r) && r.resto.length === 1],
+  ['dijo que lo buscara otro dia', r => !atrib(r)],
+  ['dijo que pasara en otra ocasion', r => !atrib(r)],
+  ['dijo que pasara otro dia porque hoy no tiene', r => !atrib(r)],
+  ['dijo que le marcara otro dia', r => !atrib(r) && r.resto.length === 1],
+  ['dijo que le escribiera otro dia', r => !atrib(r)],
+  ['pidio que le hablara en otro momento', r => !atrib(r)],
+  ['pidio que pasara ayer y no estuvo', r => !atrib(r)],
+  ['el martes pidio que pasara y no estaba', r => !atrib(r) && !r.cuando],
+  ['pidio que pasara manana', r => r.fijo && r.fijo.id === 'confirma' && r.cuando && r.cuando.dia === 'mañana'],
+  ['hoy pidio que pasara manana', r => r.fijo && r.fijo.id === 'confirma' && r.cuando && r.cuando.dia === 'mañana'],
+  ['pidio que le marcara hoy', r => r.cuenta === 'contacto']]);
+ok(!malOd.length, '«que pasara otro día / en otro momento / ayer», «el martes pidió…»: texto, sin «como me pidió»; «que pasara mañana», «que le marcara hoy», sí', malOd.join(' · '));
+// Dos días en la nota: la oración fija no se queda con el viejo («quedó de pagar
+// el lunes, ahora dice que el viernes») ni vuelve «hoy en la tarde, como me
+// pidió» la tarde de la promesa del sábado. Lo dudoso va como texto, y lo que
+// dice la nota («Como me comentó que el viernes…») pasa lo que la nota exige.
+const malCd = malDe2([
+  ['quedo de pagar el lunes, ahora dice que el viernes', r => !r.fijo && !r.cuando && r.resto.length === 2],
+  ['quedo de pagar el martes, luego dijo que hasta el sabado', r => !(r.cuando && r.cuando.dia === 'el martes')],
+  ['quedo de pagar el lunes, dice que el viernes', r => r.cuando && r.cuando.dia === 'mañana'],
+  ['quedo de pagar el lunes, ahora dice que la otra semana', r => !r.cuando],
+  ['quedo de dar abono el sabado, dijo que lo buscara en la tarde', r => r.fijo && r.fijo.id === 'comento' && r.cuando.dia === 'el sábado', { hora: 13 }],
+  ['pidio que pasara en la tarde, quedo de pagar el sabado', r => r.fijo && r.fijo.id === 'comento' && r.cuando.dia === 'el sábado', { hora: 13 }],
+  ['quedo de pagar el lunes y no pago, pidio que pasara en la tarde', r => r.fijo && r.fijo.id === 'confirma', { hora: 13 }],
+  ['pidio que pasara en la tarde, cobra el viernes', r => r.fijo && r.fijo.id === 'confirma', { hora: 13 }],
+  ['dijo que el lunes paga, no estuvo el martes', r => r.cuando && r.cuando.dia === 'el lunes']]);
+const xCd = armar({ contexto: 'quedo de pagar el lunes, ahora dice que el viernes' });
+const rCd = G.validarSalidaIA(`${xCd.gestor.fijas.join(' ')} Como me comentó que el viernes podría dar su abono, ese día con gusto paso a su domicilio a recibirlo, nada más me dice a qué hora, ${xCd.gestor.cierre}`,
+  { contexto: 'mensajes', relacion: 'deudor', situacion: 'visita', permitirCifras: true, cifrasEsperadas: G.cifrasAutorizadasIA(518, 0, CLIENTE.numCliente), gestor: { ...xCd.gestor, clave: '' } });
+ok(!malCd.length && rCd.ok, 'dos días en la nota: el día que cambió no se queda en la oración fija ni lo exige la revisión; la tarde de la promesa del sábado no es «hoy, como me pidió»', [...malCd, rCd.ok ? '' : rCd.resumen].filter(Boolean).join(' · '));
+// La entrada no inventa el intento: «lo busqué» (en persona) o «hablé con él» no
+// son «le escribí»; «le marqué a su esposa» no es «le marqué» (a él).
+const malIt = malDe2([
+  ['lo busque el lunes y no estaba, no contesta', r => !r.intento && r.resto.length === 1],
+  ['lo busque en su casa el martes, no contesta', r => !r.intento],
+  ['le marque a su esposa el lunes y no contesta', r => !r.intento],
+  ['le escribi a su hija el martes, no contesta', r => !r.intento],
+  ['hable con el el lunes, no contesta', r => !r.intento],
+  ['le marque el lunes y no contesta', r => r.intento === 'el lunes' && r.llamada],
+  ['le mande mensaje ayer y nada', r => r.intento === 'ayer' && !r.llamada]]);
+ok(!malIt.length, '«lo busqué el lunes», «hablé con él», «le marqué a su esposa»: la entrada no dice «le escribí / le marqué»; «le marqué el lunes», sí', malIt.join(' · '));
+// «Le depositan» es su sueldo: no es «Como me comentó que hoy haría su depósito».
+const malLd = malDe2([
+  ['dijo que hoy le depositan y me paga', r => r.fijo && r.fijo.id === 'comento'],
+  ['hoy le depositan su quincena y me da el abono', r => r.fijo && r.fijo.id === 'comento'],
+  ['el viernes le depositan y paga', r => r.fijo && r.fijo.id === 'comento' && r.cuando && r.cuando.dia === 'mañana'],
+  ['dijo que le depositan el sabado y me abona', r => r.fijo && r.fijo.id === 'comento'],
+  ['dijo que hoy deposita', r => r.fijo && r.fijo.id === 'deposito'],
+  ['dijo que hoy me deposita', r => r.fijo && r.fijo.id === 'deposito']]);
+ok(!malLd.length, '«hoy le depositan y me paga»: «como me comentó» su abono, no su depósito; «dijo que hoy deposita», sí', malLd.join(' · '));
+// «Pidió que pasara hoy en la tarde», de noche: el paso va mañana en la tarde,
+// pero mañana no lo pidió él: sin «como me pidió». A las 18, sí.
+const comoPidio = (n, h) => { const x = armar({ contexto: n }, {}, new Date(JUEVES.getTime() + (h - 17) * 3600e3));
+  return /como (?:me|te) pidi[oó]/i.test(secc(x.systemPrompt, 'Ángulo de este mensaje') + secc(x.systemPrompt, 'Qué buscas')); };
+const malMv = [['pidio que pasara hoy en la tarde', 20, false], ['Pidió que pasar hoy por la tarde a su casa Pero no me a confirmado', 20, false],
+  ['pidio que pasara hoy en la mañana', 15, false], ['pidio que pasara hoy en la tarde', 18, true], ['pidio que pasara mañana en la tarde', 20, true]]
+  .filter(([n, h, esp]) => comoPidio(n, h) !== esp).map(([n, h]) => `${n} (${h} h)`);
+ok(!malMv.length, '«pidió que pasara hoy en la tarde» a las 20: mañana en la tarde, sin «como me pidió»; a las 18 (o «mañana en la tarde»), con él', malMv.join(' · '));
+// Lo que dijo el gestor («le recordé que hoy paga») no es «Como me comentó». Texto.
+const malGe = malDe2([
+  ['le recorde que hoy paga', r => !r.fijo && r.resto.length === 1],
+  ['le dije que hoy paga', r => !r.fijo],
+  ['le recorde que el lunes paga', r => !r.fijo && !r.cuando],
+  ['le recorde su pago, dijo que hoy paga', r => r.fijo && r.fijo.id === 'comento'],
+  ['me dijo que hoy paga', r => r.fijo && r.fijo.id === 'comento']]);
+ok(!malGe.length, '«le recordé / le dije que hoy paga» (lo dijo el gestor): sin «Como me comentó»; «me dijo que hoy paga», sí', malGe.join(' · '));
 
 // ── F · el interruptor ───────────────────────────────────────────────
 console.log('\n── F · LECTORES_NOTA en false = la v429 ──');
