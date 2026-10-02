@@ -506,8 +506,9 @@ const MOV_NOTA_RX = /\b(?:ando|andare|andamos|paso(?!\s+(?:el|la|su)\s+(?:dato|i
 // «no paso», «no puedo pasar», «hoy no», «nunca»; «si no hay problema» no niega.
 // v430: «en la mañana no está» es la franja del cliente, no el día: «la mañana
 // no» no niega (salía «paso en estos días» en vez de «hoy en la tarde»). Y
-// «nunca» solo con tu paso («nunca pagó» es del cliente).
-const NIEGA_NOTA_RX = /\bno\s+(?:ando|andare|paso|pasare|voy|ire|vamos|estoy|estare|me\s+toca|visito|visitare|regreso|regresare|vuelvo|volvere|caigo|caere|puedo|podre|alcanzo|llego|creo)\b|\b(?:(?<!\b(?:la|esta)\s)manana|hoy|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\s+no\b|\bnunca\s+(?:ando|paso|voy|estoy|me\s+toca|puedo|alcanzo|llego)\b/;
+// «nunca» solo con tu paso («nunca pagó» es del cliente). «Hoy no estuvo», «ayer
+// no llegó» son del cliente (o ya pasaron): no dicen que hoy no pasas.
+const NIEGA_NOTA_RX = /(?<!\b(?:ayer|antier)\s+)\bno\s+(?:ando|andare|paso|pasare|voy|ire|vamos|estoy|estare|me\s+toca|visito|visitare|regreso|regresare|vuelvo|volvere|caigo|caere|puedo|podre|alcanzo|llego|creo)\b|\b(?:(?<!\b(?:la|esta)\s)manana|hoy|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\s+no\b(?!\s+(?:estuvo|esta|salio|llego|contesto|contesta|pago|dio|abono|deposito|quiso|pudo|tiene|tenia|habia|abrio|(?:lo|la|le)\s+encontre))|\bnunca\s+(?:ando|paso|voy|estoy|me\s+toca|puedo|alcanzo|llego)\b/;
 // El gestor NO está: «ando en Jaumave» (va dos días por semana, CLAUDE.md §0),
 // de vacaciones, fuera de la ciudad. No se le dice al cliente dónde anda.
 const AUSENTE_NOTA_RX = /\b(?:ando|andare|estoy|estare|voy|ire|me\s+toca)\s+(?:en|a|para|hacia|por)\s+(?:el\s+)?(?:jaumave|tula|llera|mante|xicotencatl|gonzalez|monterrey|otra\s+zona|otro\s+lado|otra\s+ruta|la\s+oficina|oficina|capacitacion|junta)\b|\bde\s+(?:vacaciones|viaje|descanso)\b|\bfuera\s+de\s+(?:la\s+ciudad|victoria)\b|\bincapacit\w*/;

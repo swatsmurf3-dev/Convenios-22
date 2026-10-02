@@ -426,8 +426,10 @@ const malNs = NOSIL.filter(n => leer(n).cats.includes('noContesta'));
 ok(!malSi.length && !malNs.length && armar({ contexto: 'le mande msj ayer, nada' }).gestor.angulo === 'conteste',
    '«, nada», «ni contesta», «sin resp», «no me regresó la llamada»: no contestó; «nada más», «y contestó», «no toma llamadas en el trabajo»: no', [...malSi, ...malNs].join(' · '));
 ok(!leer('estoy esperando que me conteste').cats.length ? leer('estoy esperando que me conteste').resto.length === 1 : true, '«estoy esperando que me conteste» no se traga (entra como texto)');
-ok(P.cuandoDeNota('le paso el dato mañana', 'jueves', 17) === null && P.cuandoDeNota('no me regresó la llamada el martes', 'jueves', 17) === null,
-   '«le paso el dato mañana», «no me regresó la llamada el martes»: no son tu paso');
+ok(P.cuandoDeNota('le paso el dato mañana', 'jueves', 17) === null && P.cuandoDeNota('no me regresó la llamada el martes', 'jueves', 17) === null
+   && P.cuandoDeNota('queda de dar abono el sabado, hoy no estuvo', 'jueves', 17) === null && P.cuandoDeNota('dice que el viernes paga, ayer no llego a la cita', 'jueves', 17) === null
+   && P.cuandoDeNota('hoy no paso', 'jueves', 17).dia === 'en estos días' && P.cuandoDeNota('hoy no puedo pasar', 'jueves', 17).dia === 'en estos días',
+   '«le paso el dato mañana», «no me regresó la llamada el martes», «hoy no estuvo», «ayer no llegó»: no son tu paso; «hoy no paso», sí');
 // Información: más redacciones; el total o para liquidar, no.
 const INFO = ['pregunto cuanto tiene que pagar', 'quiere saber de cuanto es su atraso', 'pregunta por su adeudo', 'me pidio el monto', 'quiere su estado de cuenta'];
 const malIn = INFO.filter(n => leer(n).cuenta !== 'info');
