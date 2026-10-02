@@ -45,11 +45,28 @@ Textos reales del modelo (jueves 1-oct, 17:00, Presión Media, Normal):
 | «su esposa es la que contesta», «tiene un puesto en el mercado» | No se nombra a la esposa ni el mercado: el abono se recibe en su domicilio. |
 | «no mencionar el monto» | La cuenta va sin la cifra. |
 | «llevar recibo» | Es un pendiente tuyo: no se le dice. |
+| «quedó de dar 200 el viernes», «quiere pagar 200 el lunes», «dijo q el viernes», «quedó de pagar el sab» | La promesa con su día: «Para el sábado con gusto paso…». Los días cortos («sab», «vie», «mier», «lun») se leen; «dom» no, porque también es «domicilio». |
+| «le pagan el viernes y abona» | «Para mañana con gusto paso…» (el día del cobro es el del abono). |
+| «no le alcanzó», «me dejó plantado», «se le complicó», «quedó de pagar el lunes, todavía no paga» | La promesa se cayó: «El lunes quedamos en un abono.» y lo de hoy. Con «porque no le alcanzó» es la razón de una promesa que sigue en pie. |
+| «pidió chance al lunes», «pidió tiempo», «esta semana no puede» | El plazo: «Para el lunes…» o «Si gusta, me dice qué día de la próxima semana paso…». |
+| «hasta fin de mes», «una prórroga de 2 semanas», «hasta la quincena» | «Si gusta, me dice qué día paso a su domicilio…», sin «de la próxima semana»: no le acorta el plazo. |
+| «solo está los sábados» | «…me dice qué día del fin de semana lo encuentro…». Si hoy es sábado, el mensaje es para hoy. |
+| «pidió que pasara en la mañana», escrito en la tarde | «Como me pidió, puedo pasar mañana en la mañana a su domicilio…, nada más me confirma por aquí». Lo mismo con «hoy en la tarde» escrito de noche. |
+| «pidió que pasara la otra semana / cuando cobre», «que le escribiera a fin de mes» | Ya no sale «Como me pidió… hoy»: entra como texto. |
+| «no quiere que pase a su casa» | «Si tiene oportunidad de dar algún abono, nada más me avisa por aquí». Nunca le ofrece pasar. |
+| «depositó 300 ayer» (sin acento) | Ya pagó: «Para revisar su pago, nada más me manda la foto de su comprobante…». |
+| «hoy no trae dinero, queda de dar abono el sábado» | El sábado (antes la promesa se perdía en «en estos días»). |
+| «ofreció 2000 para liquidar» | «Sobre liquidar su cuenta, con gusto lo reviso, eso lo autoriza directamente el banco…». La cifra nunca se usa. |
+| «siempre paga tarde», «buena gente pero no paga», «antes era buen cliente» | Ya no es buen cliente: sin «Gusto en saludarlo nuevamente». |
 
 ### Lo que no hace, a propósito
 
-- **No le atribuye al cliente lo que dijo otra persona.** Con «su mamá dijo que hoy le da el abono» o «contestó su esposa, dijo que hoy paga» no dice «Como me comentó…». El día sí se usa.
-- **No invierte un pedido negado.** «No quiere que le escriba», «no quiere que pase a su casa» o «no le interesa la oferta» no salen como «Como me pidió…»: entran como texto, como en la v429.
+- **No le atribuye al cliente lo que dijo otra persona.** Con «su mamá dijo que hoy le da el abono», «contestó su esposa, dijo que hoy paga», «contestó una señora», «su señora dijo…» o «alguien contestó…» no dice «Como me comentó…». El día sí se usa. Si la otra persona solo se nombra («Me comentó que hoy pagaría, vive con su mamá»), lo que dijo el cliente sí se usa.
+- **Con Pago sugerido, la cifra no se le atribuye.** Nunca «Como me comentó que hoy podría dar su abono de $300»: la cifra va en su propia oración, «Su pago sugerido es de $300.», y la revisión caza si el modelo la mete en lo que él dijo.
+- **No confunde lo que él haría con un pedido.** «Dijo que me marcaría» no es «Como me pidió, le escribo».
+- **La parte del día de otro lugar no es tu paso.** «Vende en el mercado, ahí lo encuentro en la mañana» no se vuelve «paso en la mañana a su domicilio».
+- **«Que lo esperara afuera / un rato» no es un plazo.**
+- **No invierte un pedido negado.** «No quiere que le escriba» o «no le interesa la oferta» no salen como «Como me pidió…»: entran como texto, como en la v429. «No quiere que pase a su casa» tiene su oración (arriba).
 - **No promete una oferta que ya se negó.** Con «preguntó por descuento, le dije que no» o «no aplica», nada de «lo estoy revisando».
 - **No inventa tu intento.** Con «dijo que le marque el viernes», la entrada no dice «le marqué el viernes».
 - **Con Presión Alta manda el chip.** El ángulo y el día de la nota no cambian el mensaje; lo que no se dice sigue sin decirse.
