@@ -15,7 +15,21 @@ Lo reportó Angel: en Mensajes, en «Detalles a saber», escribió «Mañana and
 | «el lunes ando por su zona», «pasado mañana estoy por allá», «paso en la tarde», «mañana paso a las 5»: el mensaje decía «hoy» y nada de la hora | El mensaje dice ese día y esa hora |
 | «queda de dar abono el sábado», «abono el lunes sin falta», «pago hoy en la tarde» se leían como «ya pagó» y el mensaje le pedía el comprobante de un pago que no ha hecho | Son promesas: el mensaje es un cobro normal |
 
-Lo que es del cliente no mueve tu paso. «Quedó de pagar el viernes» o «mañana me paga» siguen con tu visita de hoy. «Mañana no paso» tampoco cambia el día. «Hoy no paso, mañana sí» → mañana.
+Lo que es del cliente no mueve tu paso:
+- «Quedó de pagar el viernes», «mañana me paga» y «le pagan el lunes» no cambian el día.
+- «Le pagan el lunes, mañana paso» → mañana.
+- «Mañana no paso» tampoco cambia el día.
+- «Hoy no paso, mañana sí» → mañana.
+
+Otros casos:
+
+| Si escribes | El mensaje |
+|---|---|
+| «hoy no puedo pasar» o «ando en Jaumave» | Avisa que pasas **en estos días**, sin decir dónde andas |
+| «mñn paso x la tarde» (abreviado) | Se lee como «mañana… en la tarde» |
+| «paso a las 3 y media», «a las 10:30», «a las 5 de la tarde» | Lleva esa hora |
+| «paso a las 10 de la noche» (fuera de 8 a 21) o una hora de hoy que ya pasó | La hora no se dice |
+| Una nota sobre otra persona («su esposa es la que contesta») | Le escribe al cliente del saludo, nunca a esa persona |
 
 ## Por qué pasaba
 
@@ -50,13 +64,19 @@ Todo en el servidor (`netlify/lib/prompt-gestor.mjs`) y en la revisión (`www/ia
 - **La revisión** exige el día y la hora de la nota en lo que escribe el modelo y no deja «hoy». La base y el cierre se quitan antes de revisar.
 - **La nota sube**, antes del mensaje y del ángulo, y entra en positivo, en su propio bloque: «Lo apuntó el gestor de pie y es cierto: que se note en el mensaje, con tus palabras». Sigue sin copiarse, sin inventar días ni cifras, sin reclamos y sin nombrar a otra persona. Se limpia igual: no puede cerrar su bloque ni traer caracteres invisibles.
 - **`ia-guardrail.js`:**
-  - «andaré» ya no se caza: es verbo y lo escribes tú;
-  - ninguna corrección dice «Hoy»: «escribe «ando por su zona» o «voy a andar por su zona»».
-- **«Ya pagó»** se reconoce por «ya», «dice que», «ayer», «antier» o el comprobante. «Abono el lunes» y «pago hoy en la tarde» quedan como promesas.
+  - «andaré» suelto ya no se caza: es verbo y lo escribes tú;
+  - «hoy andaré» sí, como en la v424;
+  - ninguna corrección dice «hoy»: «escribe «ando por su zona» o «voy a andar por su zona»».
+
+  Este cambio no está detrás del interruptor, porque `ia-guardrail.js` no lo lee.
+- **«Ya pagó»** se reconoce por «ya», «dice que», «ayer», «antier», el comprobante o el acento («pagó el sábado», «depositó», «transfirió»). «Abono el lunes» y «pago hoy en la tarde» quedan como promesas. Sin acento, «pago el sabado» es ambiguo y se toma como promesa.
+- **La oferta del PAX** conserva su «hoy», porque la vigencia la da el PAX (§11). Solo cambia el día de tu paso: «…si le interesa paso mañana a su domicilio».
+- **Con la hora en la nota**, ningún ejemplo le pide la hora al cliente. La hora tampoco cuenta como cifra en la revisión.
+- **A quién le escribes:** el prompt dice «el mensaje es para el señor Israel del saludo, aunque la nota hable de otra persona». La revisión caza el género cruzado: «saludarla» o «señora» en un mensaje a un señor, y al revés.
 
 ### Interruptor de emergencia
 
-`NOTA_MANDA` en `prompt-gestor.mjs`. En `false`, la nota vuelve a entrar como en la v423 (al final y opcional) y el día de la nota no cambia el «hoy». Con él apagado, las 2,260 pruebas del modelo obediente siguen pasando.
+`NOTA_MANDA` en `prompt-gestor.mjs`. En `false`, el prompt queda **idéntico al de la v428**: se comparó byte a byte en 1,728 armados (notas, chips, situaciones y días). Eso incluye «ya pagó» como en la v428. Lo único que no regresa es la revisión de `ia-guardrail.js` (ver arriba).
 
 ## Cómo se comprobó
 
