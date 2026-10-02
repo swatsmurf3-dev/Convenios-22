@@ -5601,8 +5601,14 @@ const _RX_SILENCIO_CTX = new RegExp([
   // el teléfono», «no me regresó la llamada». «Nada más», «nada que ver» y
   // «nada de presión» no son silencio; «no toma llamadas en el trabajo» es su
   // horario, no esto.
-  '(?:escrib|mand|marq|llam)\\w*[^.;]{0,40}(?:[,\\-]\\s*|\\by\\s+)(?:todavia\\s+|aun\\s+)?nada\\b(?!\\s+(?:mas|que|de\\s+(?!respuesta)))',
-  '\\bni\\s+(?:me\\s+|lo\\s+|la\\s+)?(?:contest|respond|lee\\b|leyo\\b|leid)',
+  //   Solo tu intento (escribí, mandé, marqué, llamé…), no el del cliente
+  //   («quedó de llamarme», «me mandó su comprobante») ni tu pendiente
+  //   («llamarle mañana»); y «nada» cierra la cláusula: «contestó, nada
+  //   nuevo», «nada urgente» y «nada raro» no son silencio.
+  '\\b(?:escribi|mande|marque|llame|escribiendo|mandando|marcando|llamando)\\b(?:(?!contest|respond)[^.;]){0,40}(?:[,\\-]\\s*|\\by\\s+)(?:todavia\\s+|aun\\s+)?nada(?:\\s+(?:todavia|aun))?\\s*(?:$|[.;,!?\\-])',
+  // «ni lee ni escribe» es que no sabe leer; «ni responde lo del pago», que
+  // contesta y se va por otro lado.
+  '\\bni\\s+(?:me\\s+|lo\\s+|la\\s+)?(?:contest|respond|lee\\b(?!\\s+ni\\s+escrib)|leyo\\b|leid)(?!\\w*\\s+(?:a\\s+)?(?:lo|sobre|acerca)\\b)',
   '\\bsin\\s+resp\\b',
   '\\b(?:nada|cero)\\s+(?:de\\s+)?respuesta\\b',
   'no\\s+(?:h?a\\s+)?dado\\s+respuesta',

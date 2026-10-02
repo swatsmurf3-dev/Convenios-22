@@ -640,6 +640,11 @@ ok(!/esposa/.test(re.systemPrompt) && /no a otra persona/.test(msjEsposa('Es un 
 ok(['pagó el sábado', 'depositó el viernes', 'abonó el lunes', 'transfirió ayer', 'ya liquidó', 'hizo su pago el sabado'].every(n => P.notaDiceYaPago(n))
    && !['abono el lunes sin falta', 'pago hoy en la tarde', 'queda de dar abono el sabado', 'su pago el viernes'].some(n => P.notaDiceYaPago(n)),
    '«ya pagó»: el acento lo marca («pagó el sábado»); la promesa sin acento no');
+// Con la cifra en medio, «ayer» y «antier» siguen marcando lo pasado (sin acento,
+// «deposito 300 ayer» lo leía L_PREVIO y la nota salía del prompt).
+ok(['deposito 300 ayer', 'abono 500 antier en elektra', 'pago $1,500 ayer', 'deposito de 300 pesos antier'].every(n => P.notaDiceYaPago(n))
+   && !['no deposito 300 ayer', 'nunca me pago 300 ayer', 'dio 300 la semana pasada', 'abono 500 el lunes'].some(n => P.notaDiceYaPago(n)),
+   '«deposito 300 ayer»: la cifra entre el verbo y «ayer» no le quita el «ya pagó»; negado o sin ayer/antier, no');
 // La revisión: «hoy andaré» sí se caza; «mañana andaré», no; ninguna corrección dice «hoy».
 ok(G.NO_DECIR_GESTOR_IA.some(f => f.rx.test('Hoy andaré por su zona')) && G.NO_DECIR_GESTOR_IA.some(f => f.rx.test('Le aviso que andaré por su zona hoy')) && !G.NO_DECIR_GESTOR_IA.some(f => f.rx.test('Le aviso que mañana andaré por su zona')),
    '«Hoy andaré» se caza (rareza de la v424); «mañana andaré», no');

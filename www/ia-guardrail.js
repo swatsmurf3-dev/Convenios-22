@@ -444,6 +444,9 @@ function vGestor(texto, g) {
   // v424: el cierre pegado detrás de un punto («completo., quedo…») o dos comas.
   // («¿…?, de cualquier forma» sí es español: la coma tras la pregunta vale.)
   if (/[.!]\s*,|,\s*,/.test(t)) fallos.push('Puntuación rota («., » o «, ,»): una sola coma o un punto');
+  // v430: el cierre como su propia oración lleva su punto antes: «…qué se puede
+  // hacer Quedo pendiente…» salió así del modelo real y pasaba.
+  if (/[a-záéíóúñü0-9)]\s+(?:Quedo|Que\s+tenga)\b/.test(t)) fallos.push('Falta el punto antes del cierre («…hacer. Quedo pendiente…»)');
   // v424: lo que ya le mandó a esta persona no se repite (el modelo lo copiaba
   // cuando se le enseñaba en el prompt; ahora solo lo revisa esto).
   const copia = Array.isArray(g.anteriores) ? frasesCompartidasIA(libre, g.anteriores, 9) : '';
