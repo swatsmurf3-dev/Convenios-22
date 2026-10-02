@@ -132,7 +132,7 @@ Negativas:
 
 **Interruptor apagado = v428:** 1,728 armados idénticos byte a byte al prompt de la v428.
 
-**`compilar-local.py` en verde**, con todos los pasos del CI: el léxico del gestor, el modo final del servidor, la entrada cruda, las cifras y las JUnit, el APK y su verificación.
+**`compilar-local.py` en verde** sobre la versión final (3.9 min), con todos los pasos del CI: el léxico del gestor, el modo final del servidor, la entrada cruda, las cifras y las JUnit, el APK y su verificación.
 
 ## Pendiente (no entra en esta versión)
 
