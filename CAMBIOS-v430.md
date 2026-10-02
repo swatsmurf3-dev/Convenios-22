@@ -100,93 +100,117 @@ En la v429, lo que decía el cliente («quedó de pagar el viernes») no movía 
 
 ## El arreglo
 
-Todo en el servidor (`netlify/lib/prompt-gestor.mjs`), salvo dos piezas que también usa el teléfono (`www/`). JS calcula.
+Todo en el servidor (`netlify/lib/prompt-gestor.mjs`), salvo tres piezas que también usa el teléfono (`www/`). JS calcula.
 
 - **`leerNotaGestor`** parte la nota en cláusulas y la lee sin acentos, con una regla por tipo. Devuelve:
   - el tipo de nota;
   - los ángulos que prefiere o quita;
-  - una oración propia (`ANGULOS_NOTA`: comento, deposito, confirma, liquidar, revisando, quedia, finde, info, pidioOferta);
+  - una oración propia (`ANGULOS_NOTA`: comento, deposito, confirma, liquidar, revisando, quedia, finde, info, pidioOferta, poraqui);
   - el día y la franja;
   - la entrada («le escribí…»);
   - la oración de la cuenta («Como me pidió…»);
   - el trato;
   - lo que la revisión prohíbe.
+- **Precisión primero.** Lo que afirma algo del cliente («Como me comentó…», «Como me pidió…», «… quedamos en un abono.», «le escribí el martes…») sale solo con formas seguras:
+  - un cuándo que se leyó;
+  - la cláusula sin otra persona, sin lo que dijo el gestor y sin lo que la deshace o la condiciona;
+  - un día sin «pasado», «otro» o dos días juntos.
+  - Lo dudoso entra como texto, como en la v429.
 - **Lo reconocido ya no entra al prompt**, así que el modelo no lo puede recitar. Solo entra lo que nadie reconoció.
   - Excepción: en «Saber qué pasó», o cuando el chip no deja usar lo reconocido, la nota entra entera.
-- **La revisión** (`vGestor`) recibe lo que la nota prohíbe: terceros, lugares, lo delicado, su horario, la cifra de la nota, el descuento, el reclamo («como quedamos») y tus pendientes.
+- **La revisión** (`vGestor`) recibe lo que la nota prohíbe:
+  - terceros, lugares y lo delicado;
+  - su horario y la cifra de la nota;
+  - el descuento y el reclamo («como quedamos»);
+  - tus pendientes;
+  - citar lo que pidió para otro momento.
 - **Un choque se resuelve a favor de lo que otra regla manda**, nunca prohibiéndolo:
   - la franja de tu paso;
   - «su domicilio» del ángulo;
   - el «hoy mismo» de Presión Alta;
   - la cifra del Pago sugerido o del PAX;
-  - el plan elegido;
-  - «qué pasó con sus pagos».
+  - el plan elegido o el del PAX;
+  - «qué pasó con sus pagos»;
+  - el «día N» de la promesa con el cobro el mismo día.
+- **El mismo cliente, otro mensaje.** Lo que el prompt manda copiar (la oración de la nota) no cuenta como «Ya se lo dijiste igual». `frasesCompartidasIA` recibe esas frases como exentas, y lo demás se sigue revisando.
 - **`fechaDeIntento`** lee cuándo le escribiste:
   - «ayer», «el lunes», «el 22 de septiembre», «22/09», «el martes 22»;
   - calcula el día de la semana;
-  - una fecha imposible o futura no se dice.
-- **Interruptor `LECTORES_NOTA`.** En `false` la nota entra entera, como en la v429. Con 1,599 armados, el prompt queda idéntico al de la v429 byte por byte, salvo los arreglos que van fuera del interruptor.
+  - una fecha imposible o futura no se dice;
+  - solo con tu verbo (escribí, marqué…) o con nada más que el silencio. Con «lo busqué», «le marqué al aval» o «me marcó» no hay fecha.
+- **Interruptor `LECTORES_NOTA`.** En `false` la nota entra entera, como en la v429. Con 3,555 armados, el prompt queda idéntico al de la v429 byte por byte, salvo los arreglos que van fuera del interruptor.
 
 ### Arreglos fuera del interruptor
 
 - **«no pagó», «no me pagó», «nunca pagó», «tampoco pagó»** ya no son «ya pagó» (`YA_PAGO_RX`, `YA_PAGO_ACENTO_RX`).
+- **«deposito 300 ayer» sin acento sí es «ya pagó».** «Quedó de dar abono de 300 ayer y no dio», no.
 - **El lector de tu paso (`cuandoDeNota`)**: estas notas ya no se leen como «hoy no paso»:
   - «en la mañana no está», «hoy no estuvo», «ayer no llegó», «nunca pagó»;
   - «le paso el dato», «estoy esperando que conteste», «no me regresó la llamada».
 - **«No contestó» en sus formas cortas** (`www/ia-nucleo.js`, `notaDiceSilencioIA`): «le mandé msj ayer, nada», «ni contesta», «sin resp», «cero respuesta», «no agarra el teléfono», «no me regresó la llamada».
-  - No cuentan «nada más», «nada que ver», «y contestó» ni «no toma llamadas en el trabajo».
-- **Revisión nueva (`www/ia-guardrail.js`)**: «palabra que no es del español». El modelo escribió «seja» en la prueba del prototipo y otra vez en la matriz de esta versión; la revisión lo cazó y la segunda vuelta lo corrigió.
+  - No cuentan «nada más», «nada que ver», «y contestó», «ni lee ni escribe» ni «no toma llamadas en el trabajo».
+- **Revisiones nuevas (`www/ia-guardrail.js`)**:
+  - «Palabra que no es del español». El modelo escribió «seja» en el prototipo y en la matriz; la revisión lo cazó y la segunda vuelta lo corrigió.
+  - Falta el punto antes del cierre aparte. «…qué se puede hacer Quedo pendiente…» salió así del modelo real y pasaba.
 
 ## Cómo se comprobó
 
-- **`herramientas/nota-del-gestor.mjs` (nueva, paso propio del CI):** 65 comprobaciones, 0 problemas.
-  - La lectura del catálogo de 34 notas y la de la fecha del intento.
+- **`herramientas/nota-del-gestor.mjs` (nueva, paso propio del CI):** 141 comprobaciones, 0 problemas (140 con `--sin-historia`, que es como corre en el CI).
+  - La lectura del catálogo de 45 notas y la de la fecha del intento.
   - El prompt de las seis notas de Angel.
-  - 40 mensajes que la revisión tiene que cazar o dejar pasar.
-  - 51 ejemplos de las oraciones nuevas contra las listas de frases de Angel. Aquí se cazaron «le acomoda» y «le queda bien», que se cambiaron.
-  - Un modelo obediente con 55 notas × 15 chips en varios días y clientes: más de 6,000 mensajes pasan la revisión completa.
+  - 43 mensajes que la revisión tiene que cazar o dejar pasar.
+  - Los ejemplos de las oraciones nuevas contra las listas de frases de Angel. Aquí se cazaron «le acomoda» y «le queda bien», que se cambiaron.
+  - Un modelo obediente con 79 notas × 15 chips en varios días y clientes: 9,480 mensajes pasan la revisión completa.
+  - El mismo cliente varias veces (regenerado el mismo día y días después, con la memoria): 1,230 mensajes, y el obediente no se tacha por repetido.
   - Los falsos positivos de las reglas.
   - El interruptor apagado da la v429 byte por byte.
   - Mutación: sin lo que la nota prohíbe, la prueba de la revisión falla.
-  - Cada fallo que encontró la revisión adversarial tiene su prueba. Las 25 comprobaciones de esa sección fallan sobre el código anterior.
-- **`herramientas/prompt-gestor-prueba.mjs`:** 197 comprobaciones, 0 problemas. Se reescribieron 5 que cambian a propósito:
+  - Cada fallo que encontró la revisión adversarial tiene su prueba, y cada ronda se probó contra el código de antes: fallan 25, 25, 30, 16 y 11 comprobaciones.
+- **`herramientas/prompt-gestor-prueba.mjs`:** 199 comprobaciones, 0 problemas. Se reescribieron 5 que cambian a propósito y se agregaron 2:
   - «no contestó» con fecha;
   - la nota reconocida ya no entra;
   - la promesa sí mueve el paso;
-  - «su esposa» ya no entra al prompt.
-- **Todas las herramientas de `herramientas/`:** fallan las mismas 7 que ya fallaban en `main`, con los mismos fallos: `entrada-cruda`, `espejo-cartera-contrato`, `final-en-el-telefono`, `frases-dictadas`, `matriz-prompts`, `neg-libre-servidor` y `variedad-real`.
-- **Modelo real** (por el proxy de producción, modo final): 95 casos, 2 corridas cada uno.
-  - Las 24 notas del catálogo y las seis de Angel en varios chips: Corto, Detallado, Suave, Alta, seguimiento, clienta, oferta del PAX, Liquidación elegida y Pago sugerido.
-  - Otros días y horas: viernes 11:00, sábado, un día 15 y 20:00.
-  - 31 casos de la revisión adversarial.
-  - Resultado: **190 de 190 pasan la revisión**; 6 necesitaron segunda vuelta («24 hrs» copiado del PAX, una oración pegada a la de la cuenta).
-- **Revisión adversarial**, dos rondas, cada hallazgo con un escéptico que intentaba refutarlo ejecutando el código.
-  - Primera ronda: 39 hallazgos; de 28 verificados, 27 reales.
-  - El que no: Presión Alta con nota delicada, que es así por diseño desde la v424 (manda el chip).
-  - Todos los reales se arreglaron, con su prueba.
-  - Segunda ronda: ver abajo.
-- **`compilar-local.py`:** los 61 pasos en verde y el APK compilado.
+  - «su esposa» ya no entra al prompt;
+  - «ya pagó» con cifra.
+- **`herramientas/contexto-de-campo.mjs`:** 0 problemas.
+- **Todas las herramientas de `herramientas/`:** fallan las mismas que ya fallaban en `main`, con los mismos fallos:
+  - `entrada-cruda`, `espejo-cartera-contrato`, `final-en-el-telefono`, `frases-dictadas`, `matriz-prompts`, `neg-libre-servidor` y `variedad-real` (aleatoria);
+  - `espejo-agrupar-zonas` y `hoja-mensaje-bandera`, que no aceptan una carpeta como argumento.
+- **Modelo real** (por el proxy de producción, modo final): XXX casos, 2 corridas cada uno.
+  - Las 24 notas del catálogo y las seis de Angel en varios chips: Corto, Detallado, Suave, Alta, seguimiento, diálogo, clienta, oferta del PAX, Liquidación elegida y Pago sugerido.
+  - Otros días y horas: viernes 11:00, sábado, un día 15, el 28 y 20:00.
+  - Los casos de las cinco revisiones adversariales.
+  - Resultado: **YYY de YYY pasan la revisión**; ZZZ necesitaron segunda vuelta (lo del PAX, «ayudarle», una oración pegada a la de la cuenta, una palabra en portugués).
+- **Revisión adversarial**, cinco rondas. Cada hallazgo tuvo un escéptico que intentaba refutarlo ejecutando el código y que probaba el arreglo en una copia.
+  - Hallazgos reales por ronda: 27, 28, 28, 15 y 11. Todos se arreglaron, con su prueba.
+  - Las rondas 3 a 5 buscaron sobre todo lo que rompía juntar los arreglos anteriores, más barridos de miles de notas generadas con plantillas.
+  - Lo que no se arregló, por diseño o por no ser real, está en «Límites».
+- **`compilar-local.py`:** WWW.
 
 ## Límites
 
-- **No entiende cualquier frase.** Reconoce los tipos de arriba en las formas comunes; una forma nueva necesita su regla y su prueba. Lo que no reconoce entra como texto, como en la v429.
-- **Las reglas no se han corrido sobre notas reales de Firebase.** Se probaron con unas 300 redacciones escritas a mano.
+- **No entiende cualquier frase.** Reconoce los tipos de arriba en las formas comunes. Una forma nueva necesita su regla y su prueba. Lo que no reconoce entra como texto, como en la v429.
+- **Cada ronda de revisión encontró menos, pero ninguna encontró cero** (27, 28, 28, 15 y 11 hallazgos reales). Con el criterio de precisión, lo que falte debería caer del lado de «entra como texto» y no de una afirmación falsa. Si en campo sale una oración que el cliente no dijo, el interruptor `LECTORES_NOTA` regresa todo a la v429.
+- **Las reglas no se han corrido sobre notas reales de Firebase.** Se probaron con unas 2,000 redacciones escritas a mano o generadas con plantillas.
 - **La nota no tiene fecha.** «Quedó de pagar el sábado» sin «no pagó» se lee como el sábado que viene.
-- **Ambigüedades sin acentos.** «Le esperé» (tú) y «que le espere» (él) se separan por el «que»; formas sueltas pueden caer del lado seguro (como texto).
+- **Ambigüedades sin acentos.** «Le esperé» (tú) y «que le espere» (él) se separan por el «que». Las formas sueltas caen del lado seguro (como texto).
+- **«La señora» a secas** puede ser la clienta: no se trata como otra persona. Con un cliente hombre, «contestó la señora» todavía se le puede atribuir.
+- **«Banco Azteca» dos veces** en la entrada de «no contestó» («…por su crédito de Banco Azteca. … gestor de cobranza de Banco Azteca.») viene así desde la v429 y no se tocó.
 - **«Saber qué pasó» no tiene oraciones propias de la nota.** La nota entra entera y el modelo decide.
 - **Despliegue:**
   - El mensaje cambia en cuanto se publique Netlify.
-  - La revisión del portugués y las formas cortas de «no contestó» también corren en el teléfono, y ahí necesitan el APK nuevo.
+  - Las revisiones nuevas (portugués, el punto antes del cierre, las frases exentas) y las formas cortas de «no contestó» también corren en el teléfono, y ahí necesitan el APK nuevo.
 
 ## Qué cambió
 
 | Archivo | Cambio |
 |---|---|
-| `netlify/lib/prompt-gestor.mjs` | Sección «LOS LECTORES DE LA NOTA · v430»: `LECTORES_NOTA`, `leerNotaGestor`, `ANGULOS_NOTA`, `fechaDeIntento` y `diaDeClausula`. Su uso en `angulosCobro`, `elegirVariacion`, `promptGestor`, `promptChat` (entrada con la fecha, «Como me pidió…», trato fijo, la oración de la nota, lo que entra de la nota, lo que se prohíbe) y `casoGestorIA` («no mencionar el monto», «le cuesta»). Fuera del interruptor: `NIEGA_NOTA_RX`, `MOV_NOTA_RX`, `YA_PAGO_RX` y `YA_PAGO_ACENTO_RX`. `gestor.notaLeida` para el diagnóstico. |
-| `www/ia-guardrail.js` | `NO_DECIR_GESTOR_IA`: palabra que no es del español. |
+| `netlify/lib/prompt-gestor.mjs` | Sección «LOS LECTORES DE LA NOTA · v430»: `LECTORES_NOTA`, `leerNotaGestor`, `ANGULOS_NOTA`, `fechaDeIntento`, `diaDeClausula` y `horaDeClausula`. Su uso en `angulosCobro`, `elegirVariacion`, `promptGestor`, `promptChat` (entrada con la fecha, «Como me pidió…», «Su pago sugerido es de…», trato fijo, la oración de la nota, lo que entra de la nota, lo que se prohíbe, las frases exentas de la memoria) y `casoGestorIA` («no mencionar el monto», «le cuesta»). Fuera del interruptor: `NIEGA_NOTA_RX`, `MOV_NOTA_RX`, `YA_PAGO_RX` y `YA_PAGO_ACENTO_RX`. `gestor.notaLeida` para el diagnóstico. |
+| `www/ia-guardrail.js` | `NO_DECIR_GESTOR_IA`: palabra que no es del español. `vGestor`: el punto antes del cierre aparte. `frasesCompartidasIA` con frases exentas (`revision.propias`). |
 | `www/ia-nucleo.js` | `_RX_SILENCIO_CTX`: formas cortas de «no contestó». |
 | `herramientas/nota-del-gestor.mjs` | Nueva: la prueba de los lectores (sin red, con prueba negativa y mutación). |
-| `herramientas/prompt-gestor-prueba.mjs` | 5 comprobaciones que cambian a propósito. |
+| `herramientas/prompt-gestor-prueba.mjs` | 5 comprobaciones que cambian a propósito y 2 nuevas («ya pagó» con cifra). |
+| `herramientas/contexto-de-campo.mjs` | Las formas cortas de «no contestó» que sí y que no. |
 | `.github/workflows/build-apk.yml` | Paso propio: «Validar los lectores de la nota (nota-del-gestor)», con `--sin-historia`. |
 | `www/ia-mensajes.js` · `www/sw.js` | `BUILD_IA` y `CACHE` a la v430. |
-| `MAPA-DE-LA-APP.md` · `PLAN-MENSAJES.md` | Los lectores, el interruptor y la herramienta nueva. |
+| `MAPA-DE-LA-APP.md` · `PLAN-MENSAJES.md` | Los lectores, el criterio, el interruptor, la revisión y la herramienta nueva. |
