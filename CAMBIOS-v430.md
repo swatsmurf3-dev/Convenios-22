@@ -176,16 +176,18 @@ Todo en el servidor (`netlify/lib/prompt-gestor.mjs`), salvo tres piezas que tam
 - **Todas las herramientas de `herramientas/`:** fallan las mismas que ya fallaban en `main`, con los mismos fallos:
   - `entrada-cruda`, `espejo-cartera-contrato`, `final-en-el-telefono`, `frases-dictadas`, `matriz-prompts`, `neg-libre-servidor` y `variedad-real` (aleatoria);
   - `espejo-agrupar-zonas` y `hoja-mensaje-bandera`, que no aceptan una carpeta como argumento.
-- **Modelo real** (por el proxy de producción, modo final): XXX casos, 2 corridas cada uno.
+- **Modelo real** (por el proxy de producción, modo final, con el código final): 184 casos, 2 corridas cada uno.
   - Las 24 notas del catálogo y las seis de Angel en varios chips: Corto, Detallado, Suave, Alta, seguimiento, diálogo, clienta, oferta del PAX, Liquidación elegida y Pago sugerido.
   - Otros días y horas: viernes 11:00, sábado, un día 15, el 28 y 20:00.
   - Los casos de las cinco revisiones adversariales.
-  - Resultado: **YYY de YYY pasan la revisión**; ZZZ necesitaron segunda vuelta (lo del PAX, «ayudarle», una oración pegada a la de la cuenta, una palabra en portugués).
+  - Resultado: **365 de 368 pasan la revisión**; 27 necesitaron segunda vuelta (lo copiado del PAX, «ayudarle», una oración pegada a la de la cuenta, citar lo pedido para otro momento, el punto antes del cierre).
+  - Los 3 que no pasaron salen marcados al gestor, como siempre: dos por «giros de escrito» («por lo que», «le sirve a su crédito») y uno por escribir «quinientos pesos» en letra con un PAX de prueba. Son clases de la revisión que ya existían; la otra corrida de esos mismos casos pasó.
+  - Se leyeron los textos de los casos nuevos de cada ronda y de las seis notas de Angel: ninguno le atribuye al cliente algo que no dijo.
 - **Revisión adversarial**, cinco rondas. Cada hallazgo tuvo un escéptico que intentaba refutarlo ejecutando el código y que probaba el arreglo en una copia.
   - Hallazgos reales por ronda: 27, 28, 28, 15 y 11. Todos se arreglaron, con su prueba.
   - Las rondas 3 a 5 buscaron sobre todo lo que rompía juntar los arreglos anteriores, más barridos de miles de notas generadas con plantillas.
   - Lo que no se arregló, por diseño o por no ser real, está en «Límites».
-- **`compilar-local.py`:** WWW.
+- **`compilar-local.py`:** todos los pasos en verde (4.8 min) y el APK compilado.
 
 ## Límites
 
@@ -196,6 +198,7 @@ Todo en el servidor (`netlify/lib/prompt-gestor.mjs`), salvo tres piezas que tam
 - **Ambigüedades sin acentos.** «Le esperé» (tú) y «que le espere» (él) se separan por el «que». Las formas sueltas caen del lado seguro (como texto).
 - **«La señora» a secas** puede ser la clienta: no se trata como otra persona. Con un cliente hombre, «contestó la señora» todavía se le puede atribuir.
 - **«Banco Azteca» dos veces** en la entrada de «no contestó» («…por su crédito de Banco Azteca. … gestor de cobranza de Banco Azteca.») viene así desde la v429 y no se tocó.
+- **Lo que entra como texto lo usa el modelo**, como en la v429, y a veces lo cita mal. Ejemplo del modelo real: con «el sábado paga la renta» (no es su abono, va como texto) escribió «Como hoy paga la renta, le aviso…». La revisión ya no deja citar lo que pidió para otro momento; lo demás depende del modelo.
 - **«Saber qué pasó» no tiene oraciones propias de la nota.** La nota entra entera y el modelo decide.
 - **Despliegue:**
   - El mensaje cambia en cuanto se publique Netlify.
