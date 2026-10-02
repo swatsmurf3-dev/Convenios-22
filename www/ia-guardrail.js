@@ -763,7 +763,10 @@ function vCifras(cuerpo, permitirCifras, cifrasEsperadas) {
   //
   // Solo se quita lo que está ENTRE PARÉNTESIS: si el modelo escribiera
   // un monto suelto con guiones fuera de ahí, se sigue detectando.
-  const cuerpoSinFolio = String(cuerpo || '').replace(/\(\s*[\d][\d\s.\-–—/]*\)/g, '( )');
+  // v429: también con «#» delante («(#01-01-08624-0081426)», como vienen las
+  // cuentas de Angel): sin él, todo mensaje sin monto quedaba con este crítico,
+  // y la segunda vuelta no podía arreglarlo (la cuenta es una frase fija).
+  const cuerpoSinFolio = String(cuerpo || '').replace(/\(\s*#?\s*[\d][\d\s.\-–—/]*\)/g, '( )');
 
   if (/\$\s?\d/.test(cuerpoSinFolio)) hallazgos.push('signo $ con cifra');
   // Números de 3+ dígitos o con separador de miles: casi siempre un monto.

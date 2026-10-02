@@ -582,6 +582,14 @@ const cif5 = t => G.validarSalidaIA(t, { contexto: 'mensajes', relacion: 'deudor
 ok(!r5.gestor.cifrasExtra.length && cif5('Le aviso que mañana paso a las 5 a su domicilio.') === 0 && cif5('Le aviso que mañana paso a las 5 a su domicilio por sus $49,056.') > 0,
    '«a las 5» de la nota: no es cifra que encienda la revisión; «SIN cifras» sigue cazando el dinero', JSON.stringify(r5.gestor.cifrasExtra));
 
+// La cuenta con «#» («(#01-01-08624-0081426)», como vienen las de Angel) no es
+// cifra prohibida en un mensaje sin monto (v429: antes, crítico siempre).
+const sinCif = t => G.validarSalidaIA(t, { contexto: 'mensajes', relacion: 'deudor', situacion: 'visita', permitirCifras: false, cifrasEsperadas: [] }).criticos.filter(x => x.id === 'cifras').length;
+ok(sinCif('Le escribo por su cuenta (#01-01-08624-0081426). Le aviso que mañana paso a las 5 a su domicilio.') === 0
+   && sinCif('Le escribo por su cuenta (01-01-08624-0081426). Le aviso que mañana paso.') === 0
+   && sinCif('Le escribo por su cuenta (#01-01-08624-0081426). Son $1,533 de atraso.') > 0,
+   'sin monto: la cuenta entre paréntesis, con o sin «#», no es cifra; el dinero sí se caza');
+
 // 28 días seguidos (todos los ángulos, el día de pago hoy): lo que la revisión
 // adversarial de la v429 dejó en verde con el código roto.
 const malD = [];

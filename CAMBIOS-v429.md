@@ -80,14 +80,73 @@ Todo en el servidor (`netlify/lib/prompt-gestor.mjs`) y en la revisión (`www/ia
 
 ## Cómo se comprobó
 
-(se completa al terminar)
+**Con el modelo real**, con el handler de la rama y el proxy de producción, en modo final (arma, genera, revisa y corrige):
+
+| Nota | Antes (v428) | v429 |
+|---|---|---|
+| «Mañana andaré en su zona» (tu caso: visita, Suave, Detallado, 20:30) | 0 de 4 («hoy me toca andar») | **4 de 4** «mañana me toca andar», ninguna «hoy» |
+| «manana paso por su casa» | 0 de 4 | 4 de 4 |
+| «el lunes ando por su zona» | 0 de 4 | 4 de 4 |
+| «pasado mañana estoy por allá» | 0 de 4 | 4 de 4 |
+| «paso en la tarde» | 0 de 4 | 4 de 4 («puedo pasar en la tarde») |
+| «mañana paso a las 5» | — | 4 de 4 |
+| «Mañana andaré en su zona» en «No sé si ya pagó» | 0 de 4 | 4 de 4 |
+| «mñn paso x la tarde» | — | 4 de 4 «mañana… en la tarde», sin pegar la nota |
+| «hoy no puedo pasar, ando en jaumave» | — | 4 de 4 «en estos días», sin «hoy» ni Jaumave |
+| «el lunes ando por su zona» en «No sé si ya pagó» | — | 4 de 4 «puedo pasar el lunes» |
+| «paso el martes o el miercoles» (un martes) | — | 4 de 4 sin darle a elegir días |
+| «su esposa es la que contesta» | 0 de 4 a la esposa | 12 de 12 al señor del saludo |
+| «pagó el sábado» | — | 2 de 2 piden el comprobante |
+| Sin nota (control) | — | igual que siempre, con «hoy» |
+| Interruptor apagado (control) | — | 0 de 4: vuelve el «hoy» |
+
+**La revisión adversarial.** Dos lentes (el prompt y la revisión), un escéptico por hallazgo y una prueba real a la mitad. Encontró:
+- **Una regresión real.** Con la nota en positivo («que se note en el mensaje»), «su esposa es la que contesta» le escribía a la esposa: «Es un gusto saludarla…», en 8 de 12 corridas, con la cuenta y el monto delante (§11). Ahora el prompt dice a quién va el mensaje y la revisión caza el género cruzado: 0 de 12.
+- **19 hallazgos más, todos arreglados aquí:**
+  - el día leído de una cláusula del cliente;
+  - notas abreviadas y con «puedo pasar»;
+  - «hoy no puedo pasar» y Jaumave;
+  - horas: «3 y media», «10:30», «de la tarde», fuera de 8 a 21 o ya pasadas;
+  - «el próximo viernes»;
+  - la oferta del PAX;
+  - con la hora en la nota, ejemplos que pedían la hora;
+  - la hora como cifra, que apagaba la revisión de «sin cifras»;
+  - «pagó» con acento y «ya pagó» bajo el interruptor;
+  - «hoy andaré»;
+  - pruebas que seguían en verde con el código roto.
+
+**De paso, `ia-guardrail.js`:** con la casilla de monto apagada, la cuenta con «#» («(#01-01-08624-0081426)», como vienen las tuyas) contaba como cifra prohibida. Todo mensaje sin monto quedaba con un crítico que la segunda vuelta no podía quitar, porque la cuenta es una frase fija. Ya no; el dinero se sigue cazando.
+
+**Pruebas sin red** (`prompt-gestor-prueba.mjs`, en el CI): **196 comprobaciones, 0 problemas**. Incluyen:
+- 44 notas en el lector;
+- 390 ejemplos con día y hora;
+- 420 prompts (3 notas × 10 chips × 14 días);
+- 260 mensajes de un modelo obediente que pasan la revisión;
+- 28 días seguidos × 5 chips × 2 notas;
+- la oferta, Jaumave, la esposa, «ya pagó» y la cuenta con «#».
+
+Negativas:
+- con `NOTA_MANDA` en `false`, **16 rojas**;
+- con los ejemplos que dicen «actualmente» sin filtrar, 1 roja;
+- la de «ninguna corrección dice hoy» se pone roja con una que sí lo dice.
+
+**Interruptor apagado = v428:** 1,728 armados idénticos byte a byte al prompt de la v428.
+
+**`compilar-local.py` en verde**, con todos los pasos del CI: el léxico del gestor, el modo final del servidor, la entrada cruda, las cifras y las JUnit, el APK y su verificación.
+
+## Pendiente (no entra en esta versión)
+
+- **Oferta del PAX «solo hoy» con la nota en otro día.** El mensaje dice las dos cosas: la oferta de hoy y que pasas mañana. Es lo que escribiste, pero se contradice. Revísalo antes de enviar. La app no puede escoger por ti sin inventar.
+- **«Pago el sabado» sin acento** es ambiguo: «pagó» o «paga». Ahora se toma como promesa (cobro). Con acento, «pagó el sábado», pide el comprobante.
+- **Una nota de lo que hará el cliente** («queda de dar abono el sábado») no se menciona en el mensaje: sigue el cobro de hoy. No es regresión. Si quieres que la promesa del cliente cambie el mensaje, es otra decisión.
+- **La notificación formal** no usa «Detalles a saber». Así estaba; ahora queda dicho.
 
 ## Qué cambió
 
 | Archivo | Qué |
 |---|---|
 | `netlify/lib/prompt-gestor.mjs` | `NOTA_MANDA`, `cuandoDeNota`, `enDiaDeNota`, `conCuandoEnEjemplo`, `ejemplosOtroDia`, el bloque de la nota; el día de la nota en lo que busca, la situación, el ángulo, el ejemplo, la clave, el cierre c6 y la revisión; `YA_PAGO_RX` sin promesas |
-| `www/ia-guardrail.js` | «andaré» fuera de la lista; las correcciones sin «Hoy» |
+| `www/ia-guardrail.js` | «andaré» suelto fuera de la lista y «hoy andaré» dentro; las correcciones sin «hoy»; la cuenta con «#» no es cifra en un mensaje sin monto |
 | `herramientas/prompt-gestor-prueba.mjs` | Sección H (la nota) y las formas por nota; las pruebas de «andaré» y de la nota, al día |
 | `MAPA-DE-LA-APP.md` · `PLAN-MENSAJES.md` | `NOTA_MANDA` y la v429 |
 | `www/ia-mensajes.js` · `www/sw.js` | `BUILD_IA` y `CACHE` → v429 |
