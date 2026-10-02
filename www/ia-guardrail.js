@@ -369,6 +369,9 @@ export const NO_DECIR_GESTOR_IA = [
   // los jueces de la v424 marcaron).
   { rx: /(^\s*|[.!,]\s+)Andando\b|\bpor\s+su\s+rumbo\b/u, nombre: 'frase sin verbo («Andando por…»)', enPrompt: false, cambio: 'escribe «ando por su zona» o «voy a andar por su zona»' },
   { rx: /\bhoy\s+andar[eé](?![\p{L}\p{N}])|\bandar[eé](?![\p{L}\p{N}])[^.!?]*\bhoy\b/iu, nombre: '«hoy andaré»', enPrompt: false, cambio: 'escribe «ando por su zona» o «voy a andar por su zona»' },
+  // v430: el modelo escribió «seja» en la prueba real (n12). Palabras del
+  // portugués que no existen en el español de aquí.
+  { rx: /\b(?:seja|sejam|voc[eê]|n[aã]o|obrigad[oa]|muito|hoje|amanh[aã]|dinheiro|pagamento|tamb[eé]m|até)(?![\p{L}\p{N}])/iu, nombre: 'palabra que no es del español', enPrompt: false, cambio: 'escríbelo en español de México' },
 ];
 
 // ── LA NOTIFICACIÓN DEL PROMPT DEL GESTOR (v424) ──────────────────────

@@ -2336,6 +2336,16 @@ jobs:
         run: |
           node herramientas/prompt-gestor-prueba.mjs
 
+      # Paso propio (v430): los lectores de «Detalles a saber»
+      # (leerNotaGestor). Sin red: la lectura del catalogo de notas, el
+      # prompt que sale, la revision que caza lo que de la nota no se dice
+      # (prueba negativa y mutacion), un modelo obediente en toda la matriz
+      # de chips y los falsos positivos de las reglas. Sin historia de git
+      # no compara contra la v429 (lo dice).
+      - name: Validar los lectores de la nota (nota-del-gestor)
+        run: |
+          node herramientas/nota-del-gestor.mjs --sin-historia
+
       # Paso propio (v418): el modo crudo de armar-prompt. La ficha, la
       # negociacion v1 y el numero libre de la hoja mandan los datos tal
       # cual y el servidor arma la entrada con www/ia-entrada.js, el mismo
