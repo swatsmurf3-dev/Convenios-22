@@ -117,7 +117,9 @@
                      ubicar la colonia del día, y las seis cifras no
                      ayudaban a eso mientras se comían 200dp. Escribir
                      aquí resalta las colonias con coincidencias en el
-                     mapa (MapaZonasView.resaltar). -->
+                     mapa (MapaZonasView.resaltar). v428: y además, desde
+                     el mapa, abre «Todos los clientes · A–Z» ya filtrada
+                     (CarteraSheet.ABRIR_LISTA_AL_ESCRIBIR). -->
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/Widget.ConvAU.TextInputLayout"
                     android:layout_width="match_parent"
@@ -306,10 +308,12 @@
             android:paddingBottom="8dp"
             android:visibility="gone">
 
+            <!-- v428: 48dp, el mínimo de §12 (era 44dp). Es también la
+                 flecha de «Todos los clientes · A–Z». -->
             <ImageButton
                 android:id="@+id/crBtnVolverZonas"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:padding="12dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/cr_ic_atras"
@@ -382,6 +386,64 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:orientation="vertical">
+
+                <!-- v428 · «TODOS LOS CLIENTES · A–Z». Lo pidió Angel:
+                     ver a todos los clientes de todas las zonas en orden
+                     alfabético y buscarlos por nombre. Va ARRIBA del mapa
+                     y no abajo: MapaZonasView pide el alto que le queda,
+                     así que puesto antes el mapa cede ese alto; puesto
+                     después, en un teléfono bajo o con el teclado abierto,
+                     se quedaría sin sitio. Nace oculto: lo enseña
+                     CarteraSheet con LISTA_TODOS (§7, ocultar en vez de
+                     borrar). Tres datos: título, cifra y chevron. -->
+                <LinearLayout
+                    android:id="@+id/crTodosFila"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="52dp"
+                    android:layout_marginHorizontal="16dp"
+                    android:layout_marginTop="6dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="8dp"
+                    android:background="@drawable/cr_bg_fila"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/crTodosFilaTitulo"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textAppearance="@style/TextAppearance.ConvAU.TitleMedium"
+                        android:textColor="@color/cau_on_surface"
+                        android:maxLines="1"
+                        android:ellipsize="end"
+                        tools:text="Todos los clientes · A–Z" />
+
+                    <TextView
+                        android:id="@+id/crTodosFilaConteo"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/cr_bg_pildora"
+                        android:paddingHorizontal="10dp"
+                        android:paddingVertical="5dp"
+                        android:textAppearance="@style/TextAppearance.ConvAU.LabelMedium"
+                        android:textColor="@color/cau_on_surface_muted"
+                        tools:text="607" />
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:layout_marginStart="4dp"
+                        android:src="@drawable/cr_ic_chevron"
+                        app:tint="@color/cau_on_surface_muted"
+                        android:contentDescription="@null" />
+                </LinearLayout>
 
                 <!-- EL MAPA. No es ilustración: tocar una zona la abre.
                      Ahora es una maqueta en tres dimensiones dibujada
@@ -550,6 +612,39 @@
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintEnd_toEndOf="parent" />
             </androidx.constraintlayout.widget.ConstraintLayout>
+
+            <!-- v428 · Nivel 2 de «Todos los clientes · A–Z». Contenedor
+                 y lista PROPIOS: no se reusa crListaZona, para que la
+                 colonia no comparta con Todos el renglón abierto, la
+                 posición ni el texto de vacío. El encabezado es el mismo
+                 crZonaDetalleHead. El vacío va ARRIBA de la lista, no
+                 centrado: con el teclado abierto se seguiría leyendo. -->
+            <LinearLayout
+                android:id="@+id/crTodos"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/crTodosVacio"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="24dp"
+                    android:paddingVertical="16dp"
+                    android:textAppearance="@style/TextAppearance.ConvAU.BodyMedium"
+                    android:textColor="@color/cau_on_surface_muted"
+                    android:visibility="gone"
+                    tools:text="Nadie coincide con «zzzz» en los 607 clientes." />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/crListaTodos"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:paddingBottom="86dp"
+                    android:clipToPadding="false" />
+            </LinearLayout>
         </FrameLayout>
 
         <!-- Estado vacío, compartido por los listados. El emoji se fue:

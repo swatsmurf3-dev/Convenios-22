@@ -194,7 +194,7 @@ los `.kt` y `res/` de `native-plugins/*/`.
 |---|---|---|---|
 | `shell/` | `ShellPlugin` · `ShellNav` · `Traza` | `activarMenuNativo`, `confirmar`, `elegirOpcion`, `modoSol`, `marcarPestana`, `leerTraza` | `navegar`, `telon` |
 | `hoy/` | `HoySheetPlugin` (+ `HoySheet`, `HoyAdapter`, panal) | `mostrarHoy`, `actualizarHoy`, `marcarSinConexion`, `cerrarHoy` | `hoyDia`, `hoySemana`, `hoyVerMes`, `hoyPideDatos`, `verFichaCliente`, `cobrarCliente`, `verVencidos`, `hoyCerrada`… |
-| `cartera/` | `CarteraSheetPlugin` (+ `MapaZonasView` Voronoi) | `mostrarCartera`, `actualizarCartera`, `cerrarCartera` | `carteraPideDatos`, `verFichaCliente`… |
+| `cartera/` | `CarteraSheetPlugin` (+ `MapaZonasView` Voronoi; v428: el renglón «Todos los clientes · A–Z» encima del mapa y su lista, en `CarteraSheet`) | `mostrarCartera`, `actualizarCartera`, `cerrarCartera` | `carteraPideDatos`, `verFichaCliente`… |
 | `mensaje/` | `MensajeSheetPlugin` (+ `MensajeCampos` por esquema) | `mostrarMensaje`, `actualizarMensaje`, `cerrarMensaje` | `msgGenerar`, `msgEnviar`, `msgGuardar`, `msgCombo`, `msgFoto`, `msgCerrada` |
 | `ajustes/` | `AjustesSheetPlugin` (+ `AjustesCampos` por esquema) | `mostrarAjustes`, `mostrarPanel`, `actualizarPanel`, `avisar` | `ajFila`, `ajAccion`, `ajVolver`, `ajCerrada`, `ajPanelCerrado` |
 | `nativesheet/` | `NativeSheet` (ficha, nuevo, editar, cámara) | `mostrarCliente`, `mostrarNuevoCliente`, `mostrarEditarCliente`, `mostrarDuplicados` | `accionCliente`, `guardarEdicionCliente`, `continuarNuevoCliente`… |
@@ -204,7 +204,7 @@ los `.kt` y `res/` de `native-plugins/*/`.
 | `avisos/` | `AvisosPlugin` (+ `AvisosNativos`, `AvisosCompromisos`, `AvisoAlarma`, `AvisosReinicio`) | `configurar`, `estado` | `avisosTomados` |
 | `memoria/` | `MemoriaIAPlugin` (+ `MemoriaIA`, SharedPreferences) | la memoria de los mensajes | `memoriaCambio` (v419) |
 | `prefs/` | `PrefsNativasPlugin` (+ `PrefsNativas`) | (v419) `leerTodo`, `escribir` | `prefsCambio` |
-| `nucleo/` | (sin plugin) `Cartera.kt`, `HoyContrato.kt`, `CarteraContrato.kt`, `FichaContrato.kt`, `FichaTurnos.kt`, `Escrituras.kt`, `AvisosContrato.kt`, `Voronoi.kt`, `EspejoArbol.kt`; v419: `RutaBanco`, `LoginReglas`, `FormularioCliente`, `UbicacionReglas`, `EscaneoAlta`, `MensajeHoja`, `MensajeCrudo`, `JsonJs`, `AgruparZonas`, `CentroEnvio`, `AjustesContrato`, `JsonPuro` | cálculo puro con **pruebas JUnit** en `nucleo/test/` | — |
+| `nucleo/` | (sin plugin) `Cartera.kt`, `HoyContrato.kt`, `CarteraContrato.kt`, `CarteraTodos.kt` (v428), `FichaContrato.kt`, `FichaTurnos.kt`, `Escrituras.kt`, `AvisosContrato.kt`, `Voronoi.kt`, `EspejoArbol.kt`; v419: `RutaBanco`, `LoginReglas`, `FormularioCliente`, `UbicacionReglas`, `EscaneoAlta`, `MensajeHoja`, `MensajeCrudo`, `JsonJs`, `AgruparZonas`, `CentroEnvio`, `AjustesContrato`, `JsonPuro` | cálculo puro con **pruebas JUnit** en `nucleo/test/` | — |
 | `tema/` | colores y tipografía Material 3 (`values`, `values-night`) | — | — |
 
 ### Las piezas de la v419 (quién hace qué sin JS)
@@ -276,6 +276,8 @@ Enganches entre piezas (se llenan al cargar cada plugin): `ArranqueNativo.sesion
 | Pendientes y campana | `compromisos.js` (`_itemPanel`, `_datosFicha`, avisos) · `PendientesContrato.kt`, `AvisosCompromisos.kt` · `SITIO_FUNCIONES` en `PendientesDirectos.kt` | `espejo-pendientes.mjs`, `PendientesContratoTest.kt` |
 | Ficha: fotos, pendientes, botones y menú | `_fichaPendientes`, `_fotoFicha`, `accionCliente`, `_abrirMenuCliente` · `FichaCompleta.kt`, `AccionesFicha.kt` | `espejo-ficha-acciones.mjs`, `FichaAccionesTest.kt` |
 | Navegación de Hoy y filtros de Cartera | `_hoyContratoNativo` con día/búsqueda · `_listaFiltradaCartera` · `HoyContrato.armarEn`, `CarteraContrato` | `espejo-hoy.mjs`, `espejo-cartera-contrato.mjs` |
+| Búsqueda de Cartera (v428: por palabras, sin acentos y por teléfono) | `_BUSQUEDA_POR_PALABRAS`, `_normalBusquedaCartera`, `_telefonoDeBusquedaCartera`, `_coincideBusquedaCartera` (index.html) · `CarteraContrato.BUSQUEDA_POR_PALABRAS`, `normalBusqueda`, `telefonoDeBusqueda`, `coincideBusqueda`. **Los dos interruptores valen igual** | `sin-webview.mjs` (CI: los dos interruptores), `espejo-cartera-contrato.mjs`, `CarteraContratoTest.kt` |
+| «Todos los clientes · A–Z» (orden, renglón, título, conteo, lista vacía) | `CarteraTodos.kt` · su transcripción en `espejo-cartera-todos.mjs` (no tiene gemelo en index.html: sin WebView solo lo pinta Kotlin) | `espejo-cartera-todos.mjs`, `CarteraTodosTest.kt` |
 | Cobro rápido | `cobroRapido` · `CobroRapido.kt` | `espejo-cobro-rapido.mjs`, `CobroRapidoTest.kt` |
 | Ruta del banco | `_rutaListaAJson` · `RutaBanco.kt` | `espejo-ruta-banco.mjs` (CI), `RutaBancoTest.kt` |
 | Login (sondeo, desempate, fijar gestor, textos) | `_entrarSinSelector`, `_fijarGestor`, `recuperarContrasena`, `_ajPasswordCambiar` · `LoginReglas.kt` | `espejo-login.mjs`, `LoginReglasTest.kt`, `sondeo-de-gestor.mjs` |
@@ -314,6 +316,8 @@ Enganches entre piezas (se llenan al cargar cada plugin): `ArranqueNativo.sesion
 | `ACTIVO` | `EspejoPendientes.kt`, `AvisosCompromisos.kt` | `true` |
 | `NAVEGAR_DIRECTO` · `COBRO_NATIVO` | `HoyNavegacion.kt` · `CobroNativo.kt` | `true` |
 | `FILTROS_DIRECTOS` | `CarteraNavegacion.kt` | `true` |
+| `LISTA_TODOS` · `ABRIR_LISTA_AL_ESCRIBIR` | `CarteraSheet.kt` | `true` · `true` (v428: false = sin el renglón ni la lista A–Z · escribir en el mapa solo enciende colonias, como en la v427) |
+| `BUSQUEDA_POR_PALABRAS` | `CarteraContrato.kt` y `_BUSQUEDA_POR_PALABRAS` en `index.html` | `true` (v428; false = la búsqueda de la v421 a la v427. Se apagan los dos juntos) |
 | `ACTIVO` de cada espejo | `EspejoCartera.kt`, `EspejoFicha.kt`, `Escrituras.kt`, `AvisosContrato.kt` | `true` |
 | `ACTIVO` | `EspejoHoy.kt` | `true` |
 | `CERRAR_AL_VENCER` | `ShellNav.kt` | `false` |
@@ -353,7 +357,7 @@ minutos con la caché de Gradle llena.
   `espejo-escaneo-alta` (v419), `lexico-gestor` (v422), `prompt-gestor-prueba` (v423,
   ampliada en la v424), `neg-libre-servidor` y `memoria-nativa`, y las pruebas JUnit.
 - **Fuera del CI**: los espejos (`espejo-hoy`, `espejo-cartera`,
-  `espejo-cartera-contrato`, `espejo-ficha`, `espejo-escrituras`,
+  `espejo-cartera-contrato`, `espejo-cartera-todos` (v428), `espejo-ficha`, `espejo-escrituras`,
   `espejo-avisos`, `espejo-voronoi`, `espejo-cierre-diferido`, y de la v418
   `espejo-ficha-acciones`, `espejo-pendientes`, `espejo-cobro-rapido`,
   de la v419 `espejo-login`,
@@ -375,6 +379,14 @@ minutos con la caché de Gradle llena.
 conocidos. `matriz-prompts` (50–61 según el sorteo, siempre en negociación) y
 `variedad-real` (3) siguen como en la v406; `frases-dictadas` da **9** (en
 la v406 eran 5).
+
+**Desde la v428** `espejo-cartera-contrato` da **4 fallos conocidos**:
+`fechaJs("0007-13-01")` en las 4 zonas horarias. Y cuenta aparte, en verde,
+otra diferencia de antes (`k_conocidaV427`): el total o el orden de zonas
+(«0»/«10») con ecos de No contactables, en ~1 de 1,500 carteras. Las dos ya
+estaban en la v427; las escondía el azar de ciclo corto que la v428 arregló en
+los dos espejos de Cartera. Los otros 9 espejos siguen con ese azar (ver
+`CAMBIOS-v428.md`, Pendiente). No confundirlos con regresiones.
 
 ---
 

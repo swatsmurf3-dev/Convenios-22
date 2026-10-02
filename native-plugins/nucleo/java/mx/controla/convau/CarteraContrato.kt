@@ -1,6 +1,7 @@
 package mx.controla.convau
 
 import java.math.BigInteger
+import java.text.Normalizer
 import java.util.Calendar
 import java.util.Date
 import java.util.GregorianCalendar
@@ -25,10 +26,9 @@ import java.util.TimeZone
  * que son kpisJson, gruposUrgenciaJson, gruposZonaJson y
  * zonasDisponiblesJson ya como mapas y listas.
  *
- * NO SE LE ENTREGA A NADIE. Cartera se sigue pintando con lo de JS. Esto
- * solo lo usa EspejoCartera para comparar en el teléfono, árbol contra
- * árbol. Cuando diga «idéntico» durante días de campo, Cartera podrá
- * armarse sin el WebView (ver MIGRACION.md, paso 3).
+ * Hoy, sin WebView, ES lo que se pinta: CarteraDirecto le da a la
+ * pantalla este árbol (con las miniaturas de JS), y EspejoCartera lo
+ * compara contra el de JS cuando JS manda (ver MIGRACION.md, paso 3).
  *
  * ALCANCE: la cartera SIN miniaturas; hasta la v417 también sin filtros
  * ni búsqueda. Desde la v418 armar() recibe los filtros que JS dice tener
@@ -649,13 +649,19 @@ object CarteraContrato {
      * Hasta la v420 lanzaba HoyContrato.JsLanza donde JS lanzaba (la
      * búsqueda sobre un cliente sin nombre o numCliente de texto). Desde la
      * v421 la búsqueda de JS ya no lanza y esto tampoco (ver filtrar()).
+     *
+     * `porPalabras` (v428): la regla de la búsqueda; ver
+     * BUSQUEDA_POR_PALABRAS. Solo las pruebas lo pasan a mano.
      */
-    fun armar(crudos: List<Pair<String, Map<String, Any?>>>, ahoraMs: Long, filtros: Filtros = Filtros()): Map<String, Any?> {
+    fun armar(
+        crudos: List<Pair<String, Map<String, Any?>>>, ahoraMs: Long, filtros: Filtros = Filtros(),
+        porPalabras: Boolean = BUSQUEDA_POR_PALABRAS
+    ): Map<String, Any?> {
         val lista = enOrdenDeJs(crudos).map { Cli(it.first, it.second) }
         val estados = HashMap<String, String>()
         // Función local y no lambda en un val: se llama desde varios sitios (CLAUDE.md §7).
         fun estado(c: Cli): String = estados.getOrPut(c.clave) { estadoJs(c.v, ahoraMs) }
-        val filtrada = if (filtros.vacios()) lista else filtrar(lista, filtros, ::estado)
+        val filtrada = if (filtros.vacios()) lista else filtrar(lista, filtros, ::estado, porPalabras)
 
         // _kpisCarteraAJson — siempre sobre la cartera completa. OJO: aquí
         // la cuota va SIN `||0`, así que un cliente sin cuota (una ruta del
@@ -908,16 +914,119 @@ object CarteraContrato {
     private fun tipoCoincide(tipo: Any?, filtro: String): Boolean =
         if (filtro == "convenio") !igualEstrictoJs(tipo, "ruta") else igualEstrictoJs(tipo, filtro)
 
-    /** index.html — _listaFiltradaCartera, sobre la lista ya en el orden de getList(). */
-    private fun filtrar(lista: List<Cli>, f: Filtros, estado: (Cli) -> String): List<Cli> {
+    /**
+     * index.html — _listaFiltradaCartera, sobre la lista ya en el orden de
+     * getList(). `porPalabras`: la búsqueda de la v428 (coincideBusqueda);
+     * en false, la de la v421 a la v427, tal cual.
+     */
+    private fun filtrar(lista: List<Cli>, f: Filtros, estado: (Cli) -> String, porPalabras: Boolean): List<Cli> {
         val q = HoyContrato.minusculasJs(f.busqueda)
+        // v428: sin palabras (vacía o solo espacios) no se filtra por búsqueda.
+        val normal = if (porPalabras) normalBusqueda(f.busqueda) else ""
+        val palabras = if (porPalabras) HoyContrato.palabras(normal) else emptyList()
+        val tel10 = if (porPalabras) telefonoDeBusqueda(normal) else null
         return lista.filter { c ->
-            (q.isEmpty() || minusculasDe(c.v["nombre"]).contains(q) ||
-                minusculasDe(c.v["numCliente"]).contains(q)) &&
+            val encontrado = if (porPalabras) {
+                palabras.isEmpty() || coincideBusqueda(c.v, palabras, tel10)
+            } else {
+                q.isEmpty() || minusculasDe(c.v["nombre"]).contains(q) ||
+                    minusculasDe(c.v["numCliente"]).contains(q)
+            }
+            encontrado &&
                 (f.zona.isEmpty() || igualEstrictoJs(c.v["zona"], f.zona)) &&
                 (f.estado.isEmpty() || estado(c) == f.estado) &&
                 (f.tipo.isEmpty() || tipoCoincide(c.v["tipo"], f.tipo))
         }
     }
     // ═══ fin de LOS FILTROS (v418) ═══
+
+    // ═══════════════════════════════════════════════════════════════
+    // v428 · LA BÚSQUEDA POR PALABRAS
+    // ═══════════════════════════════════════════════════════════════
+    //
+    // Hasta la v427 lo escrito tenía que estar TAL CUAL dentro del nombre
+    // o del número de cliente: «juan perez» no encontraba a «PEREZ
+    // HERNANDEZ JUAN», «nunez» no encontraba a «NUÑEZ» y el teléfono no se
+    // buscaba. Ahora cada palabra se busca por su lado, en cualquier
+    // orden, sin acentos ni mayúsculas; y la que es número, también entre
+    // los dígitos del teléfono: «834160» y «160-06» encuentran
+    // «834 160 0611» y el 8341600611 guardado como número.
+
+    /**
+     * INTERRUPTOR DE EMERGENCIA de la búsqueda de Cartera. true = la regla
+     * de la v428 (por palabras, en cualquier orden, sin acentos y por
+     * teléfono); false = la de la v421 a la v427, intacta en filtrar().
+     * Va igual que _BUSQUEDA_POR_PALABRAS de index.html: el espejo
+     * (espejo-cartera-contrato.mjs) exige que valgan igual.
+     */
+    const val BUSQUEDA_POR_PALABRAS = true
+
+    /**
+     * Las marcas que deja NFD: acentos, la tilde de la ñ, la diéresis. Y
+     * las de dirección (U+200E, U+200F, U+202A–U+202E, U+2066–U+2069) que
+     * WhatsApp pega alrededor de un número al copiarlo: con ellas pegadas,
+     * «+52» y «0611» ya no serían palabras de solo dígitos.
+     */
+    private val MARCAS = Regex("""[\u0300-\u036f\u200e\u200f\u202a-\u202e\u2066-\u2069]""")
+
+    /**
+     * index.html — _normalBusquedaCartera: `s.normalize('NFD')` sin las
+     * MARCAS y en minúsculas. «Núñez» y «NUÑEZ» quedan «nunez»; «JOSÉ»,
+     * «jose».
+     */
+    fun normalBusqueda(s: String): String =
+        HoyContrato.minusculasJs(MARCAS.replace(Normalizer.normalize(s, Normalizer.Form.NFD), ""))
+
+    /** `String(v ?? '')`, como minusculasDe: lo que falta es '', lo demás su String() de JS. */
+    private fun textoDe(v: Any?): String = if (v == null) "" else FichaContrato.texto(v)
+
+    /** Los dígitos ASCII: `replace(/\D/g, '')` (sin la bandera u, `\d` es solo 0–9). */
+    private fun digitos(s: String): String {
+        val sb = StringBuilder()
+        for (c in s) if (c in '0'..'9') sb.append(c)
+        return sb.toString()
+    }
+
+    /** ¿Palabra «numérica»? Solo [0-9()+.-] y al menos un dígito: «834», «160-06», «(834)». */
+    private fun esNumerica(w: String): Boolean {
+        var hayDigito = false
+        for (c in w) {
+            if (c in '0'..'9') hayDigito = true
+            else if (c != '(' && c != ')' && c != '+' && c != '.' && c != '-') return false
+        }
+        return hayDigito
+    }
+
+    /**
+     * index.html — _telefonoDeBusquedaCartera: la búsqueda (ya normal) que
+     * es SOLO un teléfono —dígitos, espacios del \s de JS y ( ) + . -— con
+     * 10 dígitos o más da sus últimos 10. «+52 834 160 0611», «+52 1 834 160
+     * 0611» y «+528341600611», como los copia el gestor de WhatsApp, quedan
+     * «8341600611», como lo guarda el alta. Si no, null.
+     */
+    fun telefonoDeBusqueda(normal: String): String? {
+        for (c in normal) {
+            if (c !in '0'..'9' && c != '(' && c != ')' && c != '+' && c != '.' && c != '-' && !HoyContrato.esEspacioJs(c)) return null
+        }
+        val d = digitos(normal)
+        return if (d.length >= 10) d.substring(d.length - 10) else null
+    }
+
+    /**
+     * index.html — _coincideBusquedaCartera: CADA palabra está en el
+     * nombre o en el número de cliente (sin acentos), o es numérica y sus
+     * dígitos están entre los del teléfono. El "\n" separa los dos campos:
+     * una palabra no lleva espacios, así que no puede quedar a caballo.
+     * O (`tel10`, de telefonoDeBusqueda) los últimos 10 dígitos de una
+     * búsqueda que es un teléfono completo están en el teléfono: «+52» no
+     * está en un teléfono guardado sin lada, y sin esto ese número no
+     * encontraba a su dueño.
+     */
+    private fun coincideBusqueda(v: Map<String, Any?>, palabras: List<String>, tel10: String?): Boolean {
+        val donde = normalBusqueda(textoDe(v["nombre"])) + "\n" + normalBusqueda(textoDe(v["numCliente"]))
+        val tel = digitos(textoDe(v["telefono"]))
+        return palabras.all { w -> donde.contains(w) || (esNumerica(w) && tel.contains(digitos(w))) } ||
+            (tel10 != null && tel.contains(tel10))
+    }
+    // ═══ fin de LA BÚSQUEDA POR PALABRAS (v428) ═══
 }

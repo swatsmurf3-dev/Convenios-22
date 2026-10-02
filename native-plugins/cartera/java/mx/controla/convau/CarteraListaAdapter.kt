@@ -46,12 +46,23 @@ class CarteraListaAdapter(
     private val onLlamar: (ClienteCartera) -> Unit,
     private val onWhatsapp: (ClienteCartera) -> Unit,
     private val onMenu: (ClienteCartera) -> Unit,
-    private val onToggleZona: ((String) -> Unit)?
+    private val onToggleZona: ((String) -> Unit)?,
+    /**
+     * v428: lo llama el toque en un renglón ANTES de abrirlo. Solo lo pasa
+     * «Todos los clientes · A–Z», para cerrar el teclado: abierto, tapaba
+     * Llamar y WhatsApp. Las colonias no lo pasan y quedan como estaban.
+     */
+    private val alTocarFila: (() -> Unit)? = null
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private sealed class Fila {
         data class EncabezadoZona(val grupo: GrupoZona, val abierto: Boolean) : Fila()
-        data class Cliente(val c: ClienteCartera) : Fila()
+        /**
+         * v428: `renglon` trae el nombre y el «zona · número» YA resueltos
+         * por CarteraTodos (lista A–Z). Null = el renglón de siempre de la
+         * colonia. No es un subtipo nuevo: los `when` siguen exhaustivos.
+         */
+        data class Cliente(val c: ClienteCartera, val renglon: CarteraTodos.Renglon? = null) : Fila()
     }
 
     private companion object {
@@ -98,6 +109,25 @@ class CarteraListaAdapter(
         entradaPendiente = true
         ultimaAnimada = -1
         reconstruirFilas()
+    }
+
+    /**
+     * v428 · «Todos los clientes · A–Z»: los renglones llegan ya ordenados
+     * por CarteraTodos.ordenar, cada uno con su cliente. Aquí no se ordena
+     * ni se filtra nada. `animar` solo al abrir la lista: con cada letra
+     * de la búsqueda la entrada escalonada haría parpadear la lista.
+     */
+    fun actualizarTodos(items: List<Pair<ClienteCartera, CarteraTodos.Renglon>>, animar: Boolean) {
+        grupos = emptyList()
+        if (animar) {
+            entradaPendiente = true
+            ultimaAnimada = -1
+        } else {
+            entradaPendiente = false
+        }
+        filas = items.map { Fila.Cliente(it.first, it.second) }
+        @Suppress("NotifyDataSetChanged")
+        notifyDataSetChanged()
     }
 
     /** Solo cambia qué zonas están abiertas, sin esperar un nuevo
@@ -148,7 +178,7 @@ class CarteraListaAdapter(
         when (val fila = filas[position]) {
             is Fila.EncabezadoZona -> (holder as EncabezadoViewHolder).bind(fila.grupo, fila.abierto)
             is Fila.Cliente -> {
-                (holder as ClienteViewHolder).bind(fila.c)
+                (holder as ClienteViewHolder).bind(fila.c, fila.renglon)
                 animarEntradaSiToca(holder.itemView, position)
             }
         }
@@ -227,21 +257,28 @@ class CarteraListaAdapter(
         private val btnMenu = v.findViewById<MaterialButton>(R.id.crFilaBtnMenu)
         private val btnFicha = v.findViewById<MaterialButton>(R.id.crFilaBtnFicha)
 
-        fun bind(c: ClienteCartera) {
+        fun bind(c: ClienteCartera, renglon: CarteraTodos.Renglon? = null) {
             val abierta = expandidoId == c.clienteId
             itemView.alpha = if (c.esEcoZona) 0.55f else 1f
 
-            nombre.text = c.nombre
+            nombre.text = renglon?.nombre ?: c.nombre
             nombre.setTextColor(ContextCompat.getColor(itemView.context, colorDeNombre(c)))
 
-            // El renglón de abajo dice lo que sirve para ELEGIR: quién
-            // es, cuándo le toca y dónde vive. El aviso de GPS va
-            // delante porque al final se lo come el recorte.
-            val aviso = if (c.sinGps) "⚠ " else ""
-            val domicilio = if (c.domicilio.isBlank()) "Sin domicilio" else c.domicilio
-            meta.text = aviso + listOf(c.numCliente, c.diaPago, domicilio)
-                .filter { it.isNotBlank() }
-                .joinToString(" · ")
+            if (renglon != null) {
+                // v428 · Todos A–Z: fuera de su colonia lo indispensable es
+                // la zona; el número confirma una búsqueda por número. Ya
+                // viene resuelto («Sin zona» incluido) y nunca vacío.
+                meta.text = renglon.meta
+            } else {
+                // El renglón de abajo dice lo que sirve para ELEGIR: quién
+                // es, cuándo le toca y dónde vive. El aviso de GPS va
+                // delante porque al final se lo come el recorte.
+                val aviso = if (c.sinGps) "⚠ " else ""
+                val domicilio = if (c.domicilio.isBlank()) "Sin domicilio" else c.domicilio
+                meta.text = aviso + listOf(c.numCliente, c.diaPago, domicilio)
+                    .filter { it.isNotBlank() }
+                    .joinToString(" · ")
+            }
 
             chevron.rotation = if (abierta) 90f else 0f
             panel.visibility = if (abierta) View.VISIBLE else View.GONE
@@ -251,6 +288,7 @@ class CarteraListaAdapter(
 
             cabecera.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                alTocarFila?.invoke()
                 alternar(c.clienteId)
             }
         }
