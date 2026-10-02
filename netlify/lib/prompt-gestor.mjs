@@ -43,6 +43,10 @@ import { nombrePilaIA, tratoIA, resolverSituacionV2, notaDiceSilencioIA, leerNot
 // Y PROMPT_V3 en armar-prompt.mjs, en false, apaga todo esto.
 export const AMPLIADO = true;
 export const EN_LIBRE = true;
+// v429 · NOTA_MANDA en false: «Detalles a saber» vuelve a entrar como en la
+// v423 (al final, opcional, «si dudas, no lo menciones») y el día que diga la
+// nota no cambia el «hoy» del mensaje. Ver «LA NOTA DEL GESTOR», abajo.
+export const NOTA_MANDA = true;
 
 const ZONA = 'America/Monterrey';
 const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -231,7 +235,7 @@ export const ANGULOS = [
     },
   },
   {
-    id: 'diapago', nombre: 'Hoy es su día de pago', sit: ['visita'], si: c => c.hoyEsDiaPago,
+    id: 'diapago', nombre: 'Hoy es su día de pago', sit: ['visita'], si: c => c.hoyEsDiaPago && !(c.cuando && c.cuando.dia),   // v429: con la nota en otro día, «hoy es su día de pago» no va con el paso
     clave: /d[ií]a\s+de\s+pago/i, claveTxt: 'que hoy es su día de pago',
     idea: { visita: 'Le dices que hoy es su día de pago y que, si tiene su abono, pasas a su domicilio a recibirlo.' },
     ej: {
@@ -258,6 +262,8 @@ export const ANGULOS = [
   {
     id: 'hoymismo', nombre: 'Que hoy quede su abono', sit: ['visita'], presion: ['alta'],
     clave: /hoy\s+mismo|el\s+d[ií]a\s+de\s+hoy/i, claveTxt: '«hoy mismo» (o «el día de hoy»)',
+    // v429: con la nota en otro día («Es importante que mañana quede su abono»).
+    claveOtroDia: /es\s+importante/i, claveTxtOtroDia: 'que es importante que ese día quede su abono',
     idea: { visita: 'Le dices, firme y con respeto, que es importante que hoy mismo quede su abono, y que pasas a su domicilio a recibirlo.' },
     ej: {
       visita: [
@@ -476,6 +482,191 @@ export function cierres(hora, { forma = 'cobro', sit = 'visita', presion = 'medi
 }
 
 // ═════════════════════════════════════════════════════════════════
+// LA NOTA DEL GESTOR («Detalles a saber») · v429
+// ═════════════════════════════════════════════════════════════════
+// Angel escribió «Mañana andaré en su zona» y el mensaje dijo «Le aviso que
+// hoy me toca andar por su zona…»: el ejemplo del ángulo, letra por letra. La
+// nota entraba al final y opcional («si dudas, no lo menciones»), y seis
+// órdenes concretas de más arriba decían «hoy» (la situación, lo que buscas,
+// la idea, el ejemplo, la clave y el cierre «para pasar hoy»). Lo concreto y
+// posicional gana a una prohibición abstracta (CLAUDE.md §11): el «hoy» se
+// cambia EN CÓDIGO por el día de la nota, y la nota sube y manda.
+//
+// Solo cuando la nota dice que el GESTOR se mueve (pasa, anda, va, está, le
+// toca): «quedó de pagar el viernes» o «mañana me paga» son del cliente y no
+// mueven su paso. Una cláusula con «no» no cuenta («mañana no paso»), pero
+// otra sí («hoy no paso, mañana sí» → mañana).
+const DIAS_NOTA = { lunes: 'lunes', martes: 'martes', miercoles: 'miércoles', jueves: 'jueves', viernes: 'viernes', sabado: 'sábado', domingo: 'domingo' };
+// El gestor se mueve: «ando, paso, voy, estoy, me toca…» y, con auxiliar en
+// primera persona, «puedo pasar», «voy a andar», «quedé de pasar». «Quedó de
+// pasar a pagar» (el cliente) no entra: no lleva auxiliar del gestor.
+const MOV_NOTA_RX = /\b(?:ando|andare|andamos|paso|pasare|pasamos|voy|ire|vamos|estoy|estare|estaremos|me\s+toca|visito|visitare|regreso|regresare|vuelvo|volvere|recorro|recorrere|caigo|caere|(?:puedo|podre|voy\s+a|vamos\s+a|tengo\s+que|quede\s+de|quedamos\s+de|pienso|planeo|quiero)\s+(?:pasar|andar|ir|estar|visitar|regresar|volver|caer|recorrer))\b/;
+// «no paso», «no puedo pasar», «hoy no», «nunca»; «si no hay problema» no niega.
+const NIEGA_NOTA_RX = /\bno\s+(?:ando|andare|paso|pasare|voy|ire|vamos|estoy|estare|me\s+toca|visito|visitare|regreso|regresare|vuelvo|volvere|caigo|caere|puedo|podre|alcanzo|llego|creo)\b|\b(?:manana|hoy|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\s+no\b|\bnunca\b/;
+// El gestor NO está: «ando en Jaumave» (va dos días por semana, CLAUDE.md §0),
+// de vacaciones, fuera de la ciudad. No se le dice al cliente dónde anda.
+const AUSENTE_NOTA_RX = /\b(?:ando|andare|estoy|estare|voy|ire|me\s+toca)\s+(?:en|a|para|hacia|por)\s+(?:el\s+)?(?:jaumave|tula|llera|mante|xicotencatl|gonzalez|monterrey|otra\s+zona|otro\s+lado|otra\s+ruta|la\s+oficina|oficina|capacitacion|junta)\b|\bde\s+(?:vacaciones|viaje|descanso)\b|\bfuera\s+de\s+(?:la\s+ciudad|victoria)\b|\bincapacit\w*/;
+// Lo que el gestor escribe de pie: «mñn», «mnn», «x la tarde», «q».
+function notaNormal(nota) {
+  return sinAcentos(String(nota || '')).replace(/\s+/g, ' ').trim()
+    .replace(/\bpasado\s+(?:mnn|mnna|mnana|mn)\b/g, 'pasado manana')
+    .replace(/\b(?:mnn|mnna|mnana)\b/g, 'manana')
+    .replace(/\bx\b/g, 'por').replace(/\bq\b/g, 'que');
+}
+/** ¿La nota habla del paso del gestor? (para no repetir en el mensaje lo que el código ya puso). */
+export function notaHablaDelPaso(nota) {
+  const t = notaNormal(nota);
+  return MOV_NOTA_RX.test(t) || NIEGA_NOTA_RX.test(t) || AUSENTE_NOTA_RX.test(t);
+}
+
+/**
+ * El día y la hora del paso del gestor según su nota, o null.
+ *   diaHoy     el día de la semana de hoy («jueves»): «el jueves» dicho un jueves es hoy
+ *   horaAhora  la hora de hoy (0–23): una hora de hoy que ya pasó no se dice
+ * Devuelve { dia, franja, hora }:
+ *   dia     'mañana' · 'pasado mañana' · 'el lunes' · 'el próximo viernes' ·
+ *           'en estos días' (la nota dice que hoy no pasa) · '' (hoy)
+ *   franja  'en la tarde' · 'en la mañana' · 'en la noche' · 'temprano' ·
+ *           'al mediodía' · 'a las 5' · 'a las 3 y media' · 'a las 5 de la tarde'
+ *   hora    los dígitos de la hora («5»), para la revisión
+ * Solo cuentan las cláusulas donde el GESTOR se mueve: «le pagan el lunes,
+ * mañana paso» → mañana; «trabaja en la mañana, paso en la tarde» → en la
+ * tarde; «mañana le toca pagar, hoy paso» → hoy (null). Dos días en la misma
+ * cláusula («el martes o el miércoles») no se escogen: sería darle a elegir.
+ */
+export function cuandoDeNota(nota, diaHoy = '', horaAhora = null) {
+  const t = notaNormal(nota);
+  if (!t) return null;
+  // Sin partir «3 y media», «10:30» ni «3.30».
+  const clausulas = t.split(/[,;!?\n]|[.:](?!\d)|\s(?:pero|e)\s|\sy\s(?!media\b|cuarto\b)/).map(x => x.trim()).filter(Boolean);
+  const hoy = sinAcentos(diaHoy);
+  const diasDe = k => {
+    const out = [];
+    if (/\bpasado\s+manana\b/.test(k)) out.push('pasado mañana');
+    else if (/\bmanana\b/.test(k.replace(/\b(?:la|esta)\s+manana\b/g, ''))) out.push('mañana');
+    for (const m of k.matchAll(/\b(?:el|este|para el|(?:el\s+)?(proximo|siguiente))\s+(lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b/g)) {
+      out.push(m[1] ? 'el próximo ' + DIAS_NOTA[m[2]] : hoy === m[2] ? 'hoy' : 'el ' + DIAS_NOTA[m[2]]);
+    }
+    if (/\bhoy\b/.test(k)) out.push('hoy');
+    return [...new Set(out)];
+  };
+  let dia = null, franja = '', hora = '', h24 = null, niega = false, diaAlt = '';
+  for (const k of clausulas) {
+    const ds = diasDe(k);
+    if (NIEGA_NOTA_RX.test(k) || AUSENTE_NOTA_RX.test(k)) {
+      // «hoy no paso», «no puedo pasar», «ando en Jaumave»: hoy no pasa.
+      // «mañana no paso»: de mañana; hoy sigue igual.
+      if (!ds.length || ds.includes('hoy')) niega = true;
+      continue;
+    }
+    if (!MOV_NOTA_RX.test(k)) {
+      // «hoy no paso, mañana sí»: el otro día, sin verbo, en contraste.
+      if (/^(?:mejor\s+)?(?:pasado\s+manana|manana|(?:el|este)\s+\w+)(?:\s+(?:si|tambien|mejor))?$/.test(k) && ds.length === 1 && ds[0] !== 'hoy') diaAlt = diaAlt || ds[0];
+      continue;
+    }
+    if (ds.length > 1) { dia = dia ?? 'varios'; continue; }
+    if (dia === null && ds.length) dia = ds[0];
+    if (!franja) {
+      const h = k.match(/\b(como\s+)?a\s+la(s?)\s+(\d{1,2})(?:[:.](\d{2})|\s+y\s+(media|cuarto))?(?:\s+(?:de|en|por)\s+la\s+(manana|tarde|noche))?\b/);
+      const f = k.match(/\b(?:en|por)\s+la\s+(manana|tarde|noche)\b/);
+      if (h && Number(h[3]) >= 1 && Number(h[3]) <= 12) {
+        const n = Number(h[3]);
+        const min = h[4] ? Number(h[4]) : h[5] === 'media' ? 30 : h[5] === 'cuarto' ? 15 : 0;
+        // Sin «de la tarde»: de 1 a 7 es de la tarde (nadie pasa a las 5 de la mañana).
+        h24 = (h[6] === 'tarde' || h[6] === 'noche' || (!h[6] && n <= 7)) && n < 12 ? n + 12 : n;
+        const per = h[6] ? ` de la ${h[6] === 'manana' ? 'mañana' : h[6]}` : '';
+        franja = `${h[1] ? 'como ' : ''}a la${h[2]} ${n}${h[4] ? ':' + h[4] : h[5] ? ' y ' + h[5] : ''}${per}`;
+        hora = String(n);
+        // CLAUDE.md §11: de 8:00 a 21:00. Fuera, o ya pasada hoy, no se dice.
+        const m = h24 * 60 + min;
+        if (m < 8 * 60 || m > 21 * 60) { franja = ''; hora = ''; h24 = null; }
+      } else if (f) franja = 'en la ' + (f[1] === 'manana' ? 'mañana' : f[1]);
+      else if (/\btemprano\b/.test(k)) franja = 'temprano';
+      else if (/\bal\s+medio\s?dia\b/.test(k)) franja = 'al mediodía';
+    }
+  }
+  if (dia === 'varios') dia = null;
+  if (dia === null && niega && diaAlt) dia = diaAlt;
+  if (dia === 'hoy') dia = null;
+  if (dia === null) dia = niega ? 'en estos días' : '';
+  if (!dia && h24 !== null && horaAhora !== null && h24 <= horaAhora) { franja = ''; hora = ''; }
+  return dia || franja ? { dia, franja, hora } : null;
+}
+
+// «hoy» → el día de la nota, en un texto del prompt (ideas, ejemplos, claves,
+// el cierre «para pasar hoy»). `dia` como lo da cuandoDeNota.
+export function enDiaDeNota(t, dia) {
+  if (!dia || !t) return t;
+  const Dia = mayus(dia);
+  return String(t)
+    .replace(/\bel día de hoy\b/g, dia).replace(/\bEl día de hoy\b/g, Dia)
+    .replace(/\bhoy mismo\b/g, dia).replace(/\bHoy mismo\b/g, Dia)
+    .replace(/\bHoy\b/g, Dia).replace(/\bhoy\b/g, dia)
+    .replace(/\bde el\b/g, 'del').replace(/\ba el\b/g, 'al').replace(/\bde en estos días\b/g, 'de estos días');
+}
+
+// Con la oferta del PAX, el «hoy» de la oferta se queda (su vigencia la da el
+// PAX, CLAUDE.md §11) y solo cambia el de tu paso: «paso hoy», «pasar a su
+// domicilio el día de hoy».
+export function enDiaDePaso(t, dia) {
+  if (!dia || !t) return t;
+  return String(t).replace(/\b(paso|pasar)\b([^.,;«»]*?)\s+(?:el día de hoy|hoy mismo|hoy)\b/g, (m, v, medio) => `${v}${medio} ${dia}`);
+}
+
+// Los ejemplos para otro día: los que dicen «hoy» (ya con el día de la nota).
+// Los que dicen «ando», «en este momento» o «actualmente» sin «hoy» afirman
+// que andas AHORA: fuera. Si no queda ninguno, los que no dicen cuándo.
+const AHORA_RX = /\bactualmente\b|\ben\s+este\s+momento\b|\bahorita\b|\b(?:ando|estoy|me\s+encuentro)\s+(?:recorriendo|trabajando|por|en)\b/i;
+function ejemplosOtroDia(lista, dia) {
+  if (!dia || !lista) return lista;
+  const conHoy = lista.filter(e => /\bhoy\b/i.test(e));
+  if (conHoy.length) return conHoy;
+  const sinAhora = lista.filter(e => !AHORA_RX.test(e));
+  return sinAhora.length ? sinAhora : lista;
+}
+
+// El ejemplo con el día y la hora de la nota: el «hoy» cambiado y, si no
+// decía cuándo, el día (y la hora) junto al verbo de pasar («puedo pasar
+// mañana en la tarde a su domicilio»); sin ese verbo, al final. Así el
+// ejemplo que se copia ya lo trae (lo concreto gana: CLAUDE.md §11).
+export function conCuandoEnEjemplo(e, dia, franja, { oferta = false } = {}) {
+  let t = oferta ? enDiaDePaso(e, dia) : enDiaDeNota(e, dia);
+  const tiene = x => !x || t.toLowerCase().includes(x);
+  const verbo = /\b(paso|pasar|busco|recibo)\b/;
+  // Sin verbo de pasar, con la oferta: «…, si le interesa paso mañana a su
+  // domicilio» (pegado al final se leía «solicitarla de nuevo mañana»).
+  if (oferta && (!tiene(dia) || !tiene(franja)) && !verbo.test(t)) {
+    return t.replace(/[.\s]*$/, '') + `, si le interesa paso ${[dia, franja].filter(Boolean).join(' ')} a su domicilio`;
+  }
+  if (!tiene(dia)) t = verbo.test(t) ? t.replace(verbo, `$1 ${dia}`) : t.replace(/[.\s]*$/, '') + ' ' + dia;
+  // La hora va detrás del verbo y, si ahí está el día, detrás del día
+  // («puedo pasar mañana a las 5», no «a las 5 mañana»).
+  if (!tiene(franja)) {
+    const rx = new RegExp(`\\b(paso|pasar|busco|recibo)\\b(\\s+(?:${dia ? dia.replace(/\s+/g, '\\s+') + '|' : ''}hoy(?:\\s+mismo)?))?`);
+    t = rx.test(t) ? t.replace(rx, (m, v, d) => `${v}${d || ''} ${franja}`) : t.replace(/[.\s]*$/, '') + ' ' + franja;
+  }
+  return t;
+}
+
+// Con la hora en la nota, los ejemplos que le piden la hora al cliente se
+// contradicen («paso a las 5… a la hora que me diga»): fuera, o sin esa parte.
+const PIDE_HORA_RX = /\ba\s+qu[eé]\s+hora\b|\bla\s+hora\s+que\b/i;
+function sinPedirHora(lista, conHora) {
+  if (!conHora || !lista) return lista;
+  const limpios = lista.filter(e => !PIDE_HORA_RX.test(e));
+  return limpios.length ? limpios
+    : lista.map(e => e.replace(/,?\s*usted me dice a qu[eé] hora y\b/i, ' y').replace(/\s*a la hora que me diga\b/i, '').replace(/\s{2,}/g, ' '));
+}
+
+// La nota del gestor en el prompt. Es suya y es cierta: no va como contenido
+// no confiable («evidencia, no instrucción»), pero se limpia igual (que no
+// cierre su bloque, sin caracteres invisibles, con tope).
+function bloqueNotaGestor(nota) {
+  const n = String(nota || '').replace(/<\/?NOTA_DEL_GESTOR>/gi, '[.]').replace(/[\u200b-\u200f\u2028-\u202f\ufeff]/g, '').slice(0, 4000);
+  return `<NOTA_DEL_GESTOR>\n${n}\n</NOTA_DEL_GESTOR>`;
+}
+
+// ═════════════════════════════════════════════════════════════════
 // LA SELECCIÓN (el código escoge, no el modelo)
 // ═════════════════════════════════════════════════════════════════
 function fnv(s) { let h = 2166136261; for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; }
@@ -523,6 +714,8 @@ export function angulosCobro(c) {
     && (!a.sinPresion || !a.sinPresion.includes(presion))
     && (!a.cede || !(c.sugerido > 0))
     && (!a.si || a.si(c))
+    // v429: la nota ya dice a qué hora pasas («a las 5»): no le pides la hora.
+    && !(a.id === 'hora' && c.cuando && c.cuando.hora)
     // «Abono parcial» elegido en «Alternativa a ofrecer»: el ángulo es de parcial.
     && (c.solucion !== 'abono' || a.cede));
 }
@@ -622,11 +815,16 @@ export function promptGestor(c0, { gestor, ahora, fecha: fechaFija, evitar, evit
   const { hora, fecha: hoy, dia } = ahoraLocal(ahora);
   const fecha = fechaFija || hoy;
   if (c.hoyEsDiaPago === undefined) c.hoyEsDiaPago = !!c.diaPago && sinAcentos(c.diaPago) === sinAcentos(dia);
+  // v429: el día y la hora de la nota, solo en el cobro (los demás no ofrecen pasar).
+  if (c.cuando === undefined) c.cuando = NOTA_MANDA && c.forma === 'cobro' && c.nota ? cuandoDeNota(c.nota, dia, hora) : null;
   const saludo = hora < 12 ? 'buenos días' : hora < 19 ? 'buenas tardes' : 'buenas noches';
   const Saludo = mayus(saludo);
   const la = /^señor(a|ita)$/.test(c.trato || '');
   const yo = gestor || '';
-  const { angulo, cierre, giro, ej } = elegirVariacion(c, { fecha, hora, evitar, evitarCierre });
+  const { angulo, cierre: cierre0, giro, ej } = elegirVariacion(c, { fecha, hora, evitar, evitarCierre });
+  // «…para pasar hoy» con la nota en otro día: «…para pasar mañana». Los de
+  // Presión Alta («su respuesta el día de hoy») se quedan: la respuesta sí es hoy.
+  const cierre = c.cuando && c.cuando.dia && cierre0.id === 'c6' ? { ...cierre0, texto: enDiaDeNota(cierre0.texto, c.cuando.dia) } : cierre0;
 
   if (c.forma === 'documento') return promptDocumento(c, { yo, angulo, giro, ej });
   if (c.forma === 'recado') return promptRecado(c, { yo, saludo, angulo, cierre, giro, ej });
@@ -647,6 +845,15 @@ function promptChat(c, { yo, saludo, Saludo, la, angulo, cierre, giro, ej, anter
   const sugerido = c.sugerido > 0 ? dinero(c.sugerido) : '';
   const monto = !sugerido && forma !== 'comprobante' && Number(c.monto) > 0 ? dinero(c.monto) : '';
   const dias = forma === 'cobro' && !seguimiento && Number(c.dias) > 0 ? Math.round(Number(c.dias)) : 0;
+  // v429 · El día y la hora de la nota (cuandoDeNota): `dia` cambia el «hoy»
+  // de lo que se le enseña al modelo; `franja` se dice en la oración del ángulo.
+  const cuando = forma === 'cobro' && c.cuando ? c.cuando : null;
+  const diaNota = cuando ? cuando.dia : '';
+  const franja = cuando ? cuando.franja : '';
+  // Con la oferta del PAX el «hoy» de la oferta se queda: solo cambia tu paso.
+  const conDia = t => c.oferta ? t : enDiaDeNota(t, diaNota);
+  const cuandoTxt = [diaNota, franja].filter(Boolean).join(' ');
+  const niegaHoy = diaNota === 'en estos días';
 
   // 1 · LA ENTRADA. Su forma rota (ronda 7: «Hola, buenos días, señor
   // Francisco.»; al que no contesta, la de la ronda 3, con otras palabras).
@@ -703,7 +910,9 @@ function promptChat(c, { yo, saludo, Saludo, la, angulo, cierre, giro, ej, anter
   const n = resto >= 2 ? resto - 1 : resto;   // con 2+ libres el cierre va aparte y cuenta como una
   const conTrato = forma !== 'comprobante' && !seguimiento && c.tipo !== 'noContesta' && presion !== 'alta' && (detallado || n >= 3 || (presion === 'suave' && !corto));
   const segundo = forma === 'cobro' && (detallado || n >= 2) && !alt && !c.oferta
-    ? tomar(SEGUNDOS.filter(s => !s.choca.includes(angulo.id) && !(s.cede && (sugerido || presion === 'alta'))), giro(10), new Set()) : null;
+    ? tomar(SEGUNDOS.filter(s => !s.choca.includes(angulo.id) && !(s.cede && (sugerido || presion === 'alta'))
+        // v429: con la hora en la nota, no «usted me dice a qué hora».
+        && !(s.id === 'horausted' && cuando && cuando.hora)), giro(10), new Set()) : null;
   const dos = false;   // v424: el modo de dos oraciones salía seco o con relleno (m084, m089)
   let piezas;
   if (n) piezas = `${n === 1 ? 'UNA sola oración tuya' : `Exactamente ${n} oraciones tuyas`}: ${conTrato && n > 2 ? 'una corta de trato, ' : ''}la del ángulo${alt && n > 1 ? ', la de la alternativa' : ''}${segundo && n > 1 ? ', la del segundo punto' : ''}${n > 1 && !segundo && !alt ? ', y el ángulo dicho en más de una' : ''}.`;
@@ -732,7 +941,7 @@ function promptChat(c, { yo, saludo, Saludo, la, angulo, cierre, giro, ej, anter
     + '\nLo que va entre comillas se copia tal cual, letra por letra.';
 
   // 4 · QUÉ BUSCA Y CON QUIÉN HABLA.
-  const busca = forma === 'dialogo'
+  const busca0 = forma === 'dialogo'
     ? 'Que te cuente qué pasó con sus pagos. Hoy no cobras: no le pides dinero, ni hora, ni le hablas de pasar a su domicilio; preguntas y escuchas.'
     : forma === 'comprobante'
       ? 'Que te mande hoy la foto de su comprobante para revisar su pago. No le pides dinero ni le ofreces pasar: solo el comprobante.'
@@ -743,13 +952,23 @@ function promptChat(c, { yo, saludo, Saludo, la, angulo, cierre, giro, ej, anter
           : presion === 'alta'
             ? 'Que hoy quede su abono. Firme y directo, con respeto: sin rodeos, sin amenazas y sin preguntarle; le dices que pasas a su domicilio.'
             : 'Que hoy dé un abono, aunque sea un parcial. Sin presionar y sin preguntarle directo: le ofreces pasar a su domicilio.';
-  const sitTxt = forma === 'dialogo'
+  const busca = conDia(busca0);   // con la oferta, conDia no toca nada
+  const sitTxt0 = forma === 'dialogo'
     ? 'En tu reporte su cuenta aparece con atraso y no sabes por qué. No le supongas una causa.'
     : forma === 'comprobante'
       ? 'Según lo que sabes, el cliente dice que ya pagó. No lo niegues ni lo confirmes: pide el comprobante para revisarlo.'
       : seguimiento
         ? `Ya pasó su día de pago${c.diaPago ? ` (${String(c.diaPago).toLowerCase()})` : ''} y no ves su abono; puede que ya haya pagado. No lo des por hecho: lo de pasar va en condicional («si aún no ha pagado…»).`
         : 'Hoy está en tu ruta: andas por su zona.';
+  // v429: el paso que dice la nota, como hecho y con su día (ni «hoy andas»).
+  const sitTxt = !cuando ? sitTxt0
+    // En positivo: sin «no de hoy» (nombrar «hoy» se lo recordaba al modelo).
+    // «Hoy no puedo pasar», «ando en Jaumave»: no se le dice por qué ni dónde andas.
+    : niegaHoy ? (seguimiento ? `${sitTxt0} Pasas por su zona en estos días (tu nota dice que no es ahorita); no le digas dónde andas.`
+                              : 'Tu nota dice que no pasas por su zona sino hasta otro día: el mensaje le avisa que pasas en estos días. No le digas dónde andas ni por qué.')
+    : diaNota ? (seguimiento ? `${sitTxt0} Tu paso es ${cuandoTxt} (lo dice tu nota).`
+                             : `Tu nota dice que pasas por su zona ${cuandoTxt}: es lo que le avisa el mensaje.`)
+    : (seguimiento ? `${sitTxt0} Pasas ${franja} (lo dice tu nota).` : `Hoy está en tu ruta: pasas por su zona ${franja} (lo dice tu nota).`);
   const tipoTxt = {
     normal: 'Contesta normal.',
     noPuede: (forma === 'cobro' && !sugerido && !c.oferta && presion !== 'alta') ? 'Le cuesta pagar: que se note que un parcial también está bien.' : 'Le cuesta pagar: trato amable, sin presionar.',
@@ -764,22 +983,42 @@ function promptChat(c, { yo, saludo, Saludo, la, angulo, cierre, giro, ej, anter
   // UN ejemplo por pieza, el que toca hoy: con dos, el modelo de hoy a veces
   // los juntaba en una sola oración larga (prueba real de la v424). La variedad
   // la da la rotación (cada día otro ejemplo de otro ángulo).
-  const exEj = lista => rotar(lista, ej, 1).map(e => '- ' + aSuTrato(conDiaPago(conSugerido(e, sugerido)), la));
+  const exEj = lista => rotar(ejemplosOtroDia(sinPedirHora(lista, !!(cuando && cuando.hora)), c.oferta ? '' : diaNota), ej, 1)
+    .map(e => '- ' + aSuTrato(conDiaPago(cuando ? conCuandoEnEjemplo(conSugerido(e, sugerido), diaNota, franja, { oferta: !!c.oferta }) : conSugerido(e, sugerido)), la));
+  // v429: lo que la oración del ángulo cambia por la nota (el día, la hora) o
+  // por lo que sabe el gestor de este cliente.
+  const notaMandaAqui = NOTA_MANDA && !!c.nota;
+  const cambiaTxt = cuando ? `cambia solo lo que haga falta para este cliente y di que pasas ${cuandoTxt} (lo dice tu nota); no le agregues nada más`
+    : notaMandaAqui ? 'cambia solo lo que haga falta para este cliente y lo que pida lo que sabes de él (abajo); no le agregues nada más'
+    : 'cambia solo lo que haga falta para este cliente y no le agregues nada';
+  const angNombre = conDia(angulo.nombre);
+  const angClaveTxt = diaNota && angulo.claveTxtOtroDia ? angulo.claveTxtOtroDia : conDia(angulo.claveTxt);
   let angSec;
   if (c.oferta) {
-    angSec = `## Ángulo de este mensaje: ${angulo.nombre}\nLo que no puede faltar: ${angulo.claveTxt}, y lo autorizado con sus cifras tal cual.\nAsí lo escribe un gestor de aquí; «…» es donde va lo autorizado (nunca escribas «…»). Escríbela como el ejemplo, con lo autorizado en lugar de «…»:\n${exEj(angulo.ej[sit] || angulo.ej.visita).join('\n')}`;
+    angSec = `## Ángulo de este mensaje: ${angNombre}\nLo que no puede faltar: ${angClaveTxt}, y lo autorizado con sus cifras tal cual.\nAsí lo escribe un gestor de aquí; «…» es donde va lo autorizado (nunca escribas «…»). Escríbela como el ejemplo, con lo autorizado en lugar de «…»${cuando ? `, y di que pasas ${cuandoTxt} (lo dice tu nota)` : ''}:\n${exEj(angulo.ej[sit] || angulo.ej.visita).join('\n')}`;
   } else if (forma === 'cobro') {
     const lista = corto ? (angulo.corto && (angulo.corto[sit] || angulo.corto.visita)) : (angulo.ej[sit] || angulo.ej.visita);
-    angSec = `## Ángulo de este mensaje: ${angulo.nombre}\n${aSuTrato(conDiaPago(angulo.idea[sit] || angulo.idea.visita), la)}\nLo que no puede faltar: ${aSuTrato(conDiaPago(angulo.claveTxt), la)}.\nAsí lo escribe un gestor de aquí (sin el cierre). Escríbela como el ejemplo, con sus mismas palabras; cambia solo lo que haga falta para este cliente y no le agregues nada:\n${exEj(lista).join('\n')}`;
+    angSec = `## Ángulo de este mensaje: ${angNombre}\n${aSuTrato(conDiaPago(conDia(angulo.idea[sit] || angulo.idea.visita)), la)}\nLo que no puede faltar: ${aSuTrato(conDiaPago(angClaveTxt), la)}.\nAsí lo escribe un gestor de aquí (sin el cierre). Escríbela como el ejemplo, con sus mismas palabras; ${cambiaTxt}:\n${exEj(lista).join('\n')}`;
   } else {
-    angSec = `## Ángulo de este mensaje: ${angulo.nombre}\nLo que no puede faltar: ${angulo.claveTxt}.\nAsí lo escribe un gestor de aquí (sin el cierre). Escríbela como el ejemplo, con sus mismas palabras; cambia solo lo que haga falta para este cliente:\n${exEj(angulo.ej).join('\n')}`;
+    angSec = `## Ángulo de este mensaje: ${angNombre}\nLo que no puede faltar: ${angClaveTxt}.\nAsí lo escribe un gestor de aquí (sin el cierre). Escríbela como el ejemplo, con sus mismas palabras; cambia solo lo que haga falta para este cliente${notaMandaAqui ? ' y lo que pida lo que sabes de él (abajo)' : ''}:\n${exEj(angulo.ej).join('\n')}`;
   }
   const extra = [];
   if (conTrato) extra.push(`## La oración de trato\nCorta, su propia oración, antes del ángulo y sin preguntas, por ejemplo: «${aSuTrato(rotar(TRATO, giro(16), 1)[0], la)}» (con tus palabras).`);
   if (segundo) extra.push(`## El segundo punto\nUna oración aparte que diga ${segundo.idea}, por ejemplo: «${aSuTrato(rotar(segundo.ej, giro(18), 1)[0], la)}» (con tus palabras).`);
   if (alt) extra.push(`## La alternativa: ${alt.nombre}\n${alt.idea}\nLo que no puede faltar: ${alt.claveTxt}. Por ejemplo: «${rotar(alt.ej, giro(18), 1)[0]}» (con tus palabras).`);
   if (c.oferta) extra.push(`## Lo autorizado en el PAX\nLo copió el gestor tal como lo leyó: de ahí salen las cifras, la redacción es tuya. Las cifras se copian tal cual y en dígitos: no las sumes, no las restes, no calcules descuentos ni porcentajes y no agregues condiciones, fechas ni plazos que no estén ahí. No pegues la nota ni sus abreviaturas: dilo con tus palabras.\n${aislarContenidoNoConfiable(c.oferta, 'lo autorizado en el PAX')}`);
-  if (c.nota) extra.push(`## Lo que sabes de este cliente\nLo apuntó el gestor de pie, abreviado: no es para copiarlo ni resumirlo. Úsalo solo si cambia claramente lo que le dices hoy; si dudas, no lo menciones. No inventes días ni horas que no diga, no cambies el día de hoy por otro y no digas «hoy» de algo que la nota pone en otro día. Nunca como reclamo y nunca nombres a otra persona.\n${aislarContenidoNoConfiable(c.nota, 'la nota del gestor')}`);
+  if (c.nota && !NOTA_MANDA) extra.push(`## Lo que sabes de este cliente\nLo apuntó el gestor de pie, abreviado: no es para copiarlo ni resumirlo. Úsalo solo si cambia claramente lo que le dices hoy; si dudas, no lo menciones. No inventes días ni horas que no diga, no cambies el día de hoy por otro y no digas «hoy» de algo que la nota pone en otro día. Nunca como reclamo y nunca nombres a otra persona.\n${aislarContenidoNoConfiable(c.nota, 'la nota del gestor')}`);
+  // v429: la nota sube (antes del mensaje y del ángulo) y manda: es del gestor
+  // y es cierta. Lo de su paso ya va en código (la situación, el ejemplo y el
+  // cierre con su día); lo demás cambia cómo entra y en qué se apoya.
+  // Lo del paso lo pone el código (arriba); de la nota el modelo no saca días
+  // («paso el martes o el miércoles» se volvía «usted me comentó que pasa…»).
+  // Y el mensaje es para el cliente del saludo: con «su esposa es la que
+  // contesta» el modelo le escribía a ella («saludarla», prueba real v429).
+  const aQuien = trato ? `${trato} del saludo` : 'el cliente del saludo';
+  const notaSec = c.nota && NOTA_MANDA
+    ? `## Lo que sabes de este cliente\nLo apuntó el gestor de pie y es cierto. Úsalo para escribirle mejor, con tus palabras: si dice cómo es o cómo le va, cambia cómo entras y en qué te apoyas.${notaHablaDelPaso(c.nota) ? ' Lo de cuándo pasas ya está arriba: no lo repitas de la nota.' : ''} El mensaje es para ${aQuien}, aunque la nota hable de otra persona (quién contesta, con quién vive, de quién es el teléfono): a esa persona no le escribes ni la mencionas. No copies la nota ni la resumas, no inventes días, horas ni cifras que no diga y nunca la uses como reclamo.\n${bloqueNotaGestor(c.nota)}\n\n`
+    : '';
 
   const noDigasLista = [
     ...(forma === 'dialogo' ? ['Nada de dinero, abonos, parciales, horas, visitas ni de tu ruta: este mensaje solo pregunta qué pasó y escucha.']
@@ -797,12 +1036,12 @@ Eres ${yo || 'el gestor'}, gestor de cobranza de Banco Azteca en Ciudad Victoria
 ${busca}
 
 ## El cliente
-- ${trato || 'El cliente'}.${num ? ` Cuenta ${num}.` : ''}${monto ? ` Atraso ${monto}.` : ''}${sugerido ? ` Abono que le pides hoy: ${sugerido}.` : ''}
+- ${trato || 'El cliente'}.${num ? ` Cuenta ${num}.` : ''}${monto ? ` Atraso ${monto}.` : ''}${sugerido ? ` Abono que le pides ${diaNota || 'hoy'}: ${sugerido}.` : ''}
 - ${sitTxt}
 - ${tipoTxt}
 - ${tonoTxt}
 
-## El mensaje, en este orden
+${notaSec}## El mensaje, en este orden
 ${orden}
 
 ${angSec}
@@ -831,6 +1070,32 @@ Un solo párrafo, sin emojis ni firma. Responde solo con el texto del mensaje.`;
   // descuento son salidas que solo el PAX o la alternativa elegida traen.
   if (forma === 'cobro') prohibir.push({ src: '\\b(?:al|a\\s+su|en\\s+su)\\s+(?:trabajo|empleo|negocio|local|puesto|tienda|oficina)\\b|\\bal\\s+mercado\\b', flags: 'i', txt: 'el abono se recibe en su domicilio, no en su trabajo' });
   if (forma === 'cobro' && !alt && !c.oferta) prohibir.push({ src: '\\bplan\\s+de\\s+pagos?\\b|\\bdescuento|\\bliquidar\\s+(su|la|el)\\b|\\bliquidaci[oó]n|\\breestructur', flags: 'i', txt: 'sin oferta del PAX ni alternativa elegida no se ofrecen planes ni descuentos' });
+  // v429: el día y la hora de la nota van en lo que escribe; «hoy», no (la base
+  // y el cierre se quitan antes de revisar: el «hoy» de su respuesta sí vale).
+  if (diaNota) {
+    // «mañana», «el próximo viernes», «en estos días»: con o sin acento.
+    const vocal = { a: '[aá]', e: '[eé]', i: '[ií]', o: '[oó]', u: '[uú]' };
+    const diaRx = diaNota === 'mañana' ? '\\bma[ñn]ana\\b' : diaNota === 'pasado mañana' ? '\\bpasado\\s+ma[ñn]ana\\b'
+      : '\\b' + sinAcentos(diaNota.replace(/^el\s+/, '')).replace(/[aeiou]/g, v => vocal[v]).replace(/\s+/g, '\\s+') + '\\b';
+    exigir.push({ src: diaRx, flags: 'i', txt: `el día de tu nota (${diaNota})` });
+    // Con la oferta, su «hoy» es la vigencia del PAX: se queda.
+    if (!c.oferta) prohibir.push({ src: '\\bhoy\\b', flags: 'i', txt: niegaHoy ? 'tu nota dice que hoy no pasas: no le digas «hoy»' : `tu nota dice que pasas ${diaNota}: no le digas «hoy»` });
+  }
+  if (franja) {
+    const franjaRx = franja === 'temprano' ? '\\btemprano\\b' : franja === 'al mediodía' ? '\\bmedio\\s?d[ií]a\\b'
+      : cuando.hora ? '\\ba\\s+las?\\s+' + franja.replace(/^a las? /, '').replace(':', '[:.]') + '\\b'
+      : '\\b' + franja.replace(/^en la /, '').replace('mañana', 'ma[ñn]ana') + '\\b';
+    exigir.push({ src: franjaRx, flags: 'i', txt: `la hora de tu nota (${franja})` });
+  }
+
+  // v429: le escribes al cliente del saludo. Con «su esposa es la que contesta»
+  // el modelo cambiaba a «saludarla» (8 de 12 en la prueba real): a un tercero,
+  // con la cuenta y el monto delante (CLAUDE.md §11).
+  if (NOTA_MANDA && c.trato && forma !== 'recado') {
+    prohibir.push(la
+      ? { src: '\\b(?:saludarlo|encontrarlo|buscarlo|escucharlo|verlo|atenderlo|se[ñn]or)\\b|\\blo\\s+(?:encuentro|busco|puedo\\s+buscar|veo)\\b', flags: 'i', txt: `le escribes a la ${c.trato} del saludo, no a otra persona` }
+      : { src: '\\b(?:saludarla|encontrarla|buscarla|escucharla|verla|atenderla|se[ñn]ora|se[ñn]orita)\\b|\\bla\\s+(?:encuentro|busco|tengo|puedo\\s+buscar|veo)\\b', flags: 'i', txt: `le escribes al ${c.trato} del saludo, no a otra persona` });
+  }
 
   // Cuántas oraciones libres se esperan (aviso, no crítico).
   const libres = n ? [n, n] : corto ? [1, 1] : forma === 'dialogo' ? (detallado ? [2, 4] : [1, 3])
@@ -839,8 +1104,9 @@ Un solo párrafo, sin emojis ni firma. Responde solo con el texto del mensaje.`;
 
   const fijas = [...antes, ...despues];
   return {
-    system, user: 'Escribe el mensaje de hoy para este cliente.', fijas, angulo: angulo.id, clave: angulo.clave, claveTxt: angulo.claveTxt,
-    cierre: cierre.texto, cierreId: cierre.id, noDecir: NO_DECIR_GESTOR,
+    system, user: diaNota ? 'Escribe el mensaje para este cliente.' : 'Escribe el mensaje de hoy para este cliente.', fijas, angulo: angulo.id,
+    clave: diaNota && angulo.claveOtroDia ? angulo.claveOtroDia : angulo.clave, claveTxt: angClaveTxt,
+    cierre: cierre.texto, cierreId: cierre.id, noDecir: NO_DECIR_GESTOR, cuando,
     revision: { forma, preguntas: forma === 'dialogo', lista: 'chat', exigir, prohibir, libres, anteriores },
   };
 }
@@ -1021,7 +1287,20 @@ export function nombreParaSaludarIA(pila) {
 // Lo que el gestor anotó en «detalles» y dice que le molesta que le escriban.
 const MOLESTO_RX = /molest|enoj|grosero|de malas|no (le gusta|quiere) que le (escrib|mand|habl|busqu)/i;
 // …o que dice que ya pagó (sin acentos: la nota viene como se escribe de pie).
-const YA_PAGO_RX = /\bya (le )?(pago|abono|deposito|transfirio)\b|\bdice que (ya )?(pago|abono|deposito)\b|\b(pago|abono|deposito) (el|ayer|antier|hoy)\b|\bmando (el |su )?(comprobante|ticket|recibo)\b/;
+// v429 (con NOTA_MANDA): «(pago|abono) (el|hoy)» sin acento fuera: «queda de
+// dar abono el sabado», «abono el lunes sin falta» o «pago hoy en la tarde» son
+// promesas, y al cliente se le pedía el comprobante de un pago que no ha
+// hecho. Lo pasado lo marca «ya», «dice que», «ayer», «antier», el
+// comprobante o el ACENTO, que se lee antes de quitarlo: «pagó el sábado»,
+// «depositó el viernes», «transfirió», «ya liquidó», «hizo su pago».
+const YA_PAGO_RX = /\bya (le )?(pago|abono|deposito|transfirio)\b|\bdice que (ya )?(pago|abono|deposito)\b|\b(pago|abono|deposito) (ayer|antier)\b|\bmando (el |su )?(comprobante|ticket|recibo)\b/;
+const YA_PAGO_ACENTO_RX = /\b(?:pag|abon|deposit)ó(?![\p{L}\p{N}])|\btransfiri[oó](?![\p{L}\p{N}])|\bya\s+liquid[oó](?![\p{L}\p{N}])|\bya\s+qued[oó]\s+(?:su|el)\s+(?:pago|abono|dep[oó]sito)\b|\bhizo\s+(?:su|el)\s+(?:pago|abono|dep[oó]sito)\b/iu;
+// El de la v428 (con NOTA_MANDA en false).
+const YA_PAGO_RX_V428 = /\bya (le )?(pago|abono|deposito|transfirio)\b|\bdice que (ya )?(pago|abono|deposito)\b|\b(pago|abono|deposito) (el|ayer|antier|hoy)\b|\bmando (el |su )?(comprobante|ticket|recibo)\b/;
+export function notaDiceYaPago(nota) {
+  const n = String(nota || '');
+  return NOTA_MANDA ? (YA_PAGO_RX.test(sinAcentos(n)) || YA_PAGO_ACENTO_RX.test(n)) : YA_PAGO_RX_V428.test(sinAcentos(n));
+}
 
 // «FRANCISCO JAVIER RAMIREZ LUNA» → «Francisco Javier Ramirez Luna» (sin
 // inventar acentos: CLAUDE.md §10).
@@ -1055,7 +1334,7 @@ export function casoGestorIA(entrada, { ahora } = {}) {
   const solucion = (o.solucion && o.solucion !== 'auto') ? String(o.solucion) : 'auto';
   const oferta = String(o.oferta || '').trim();
   const nota = String(o.contexto || '').trim();
-  const yaPago = YA_PAGO_RX.test(sinAcentos(nota));
+  const yaPago = notaDiceYaPago(nota);
   const frases = Number(o.lineas) > 0 ? Math.round(Number(o.lineas)) : 0;
   const sugerido = Number(o.montoPropuesto) > 0 && o.incluirMonto !== false ? Math.round(Number(o.montoPropuesto)) : 0;
 
@@ -1182,6 +1461,9 @@ export function armarGestorIA(entrada, { ahora } = {}) {
   const conGrupos = t => t ? [t, ...String(t).split(/\D+/).filter(Boolean)] : [];
   const cifrasExtra = [...conGrupos(c.telefono), ...(c.forma === 'documento' ? conGrupos(c.firmaTel) : []),
                        ...(c.dias && (c.forma === 'cobro' || c.forma === 'documento') ? [String(c.dias)] : [])];
+  // (La hora de la nota, «a las 5», no entra aquí: vCifras no cuenta números de
+  // uno o dos dígitos, y meterla encendía permitirCifras y apagaba la revisión
+  // de «mensaje SIN cifras».)
   // La cifra que el mensaje sí lleva (para la revisión de «monto usado»).
   const montoEnTexto = c.sugerido > 0 ? c.sugerido : (c.forma !== 'comprobante' && c.forma !== 'recado' && c.monto > 0 ? c.monto : 0);
   return {
@@ -1190,6 +1472,6 @@ export function armarGestorIA(entrada, { ahora } = {}) {
     gestor: { v: 2, forma: c.forma, angulo: p.angulo, fijas: p.fijas, cierre: p.cierre,
               clave: p.clave ? p.clave.source : '', claveFlags: p.clave ? p.clave.flags : '', claveTxt: p.claveTxt, tipo: c.tipo,
               ...p.revision, ...(p.firma ? { firma: p.firma } : {}),
-              montoEnTexto, cifrasExtra },
+              montoEnTexto, cifrasExtra, ...(p.cuando ? { cuando: p.cuando } : {}) },
   };
 }
