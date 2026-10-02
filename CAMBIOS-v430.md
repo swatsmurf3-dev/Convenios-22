@@ -51,13 +51,19 @@ Textos reales del modelo (jueves 1-oct, 17:00, Presión Media, Normal):
 | «pidió chance al lunes», «pidió tiempo», «esta semana no puede» | El plazo: «Para el lunes…» o «Si gusta, me dice qué día de la próxima semana paso…». |
 | «hasta fin de mes», «una prórroga de 2 semanas», «hasta la quincena» | «Si gusta, me dice qué día paso a su domicilio…», sin «de la próxima semana»: no le acorta el plazo. |
 | «solo está los sábados» | «…me dice qué día del fin de semana lo encuentro…». Si hoy es sábado, el mensaje es para hoy. |
-| «pidió que pasara en la mañana», escrito en la tarde | «Como me pidió, puedo pasar mañana en la mañana a su domicilio…, nada más me confirma por aquí». Lo mismo con «hoy en la tarde» escrito de noche. |
+| «pidió que pasara en la mañana», escrito en la tarde | «Mañana en la mañana puedo pasar a su domicilio a recibir su abono, nada más me confirma por aquí». Sin «como me pidió»: lo pidió para hoy. Lo mismo con «hoy en la tarde» escrito de noche. |
 | «pidió que pasara la otra semana / cuando cobre», «que le escribiera a fin de mes» | Ya no sale «Como me pidió… hoy»: entra como texto. |
 | «no quiere que pase a su casa» | «Si tiene oportunidad de dar algún abono, nada más me avisa por aquí». Nunca le ofrece pasar. |
 | «depositó 300 ayer» (sin acento) | Ya pagó: «Para revisar su pago, nada más me manda la foto de su comprobante…». |
 | «hoy no trae dinero, queda de dar abono el sábado» | El sábado (antes la promesa se perdía en «en estos días»). |
 | «ofreció 2000 para liquidar» | «Sobre liquidar su cuenta, con gusto lo reviso, eso lo autoriza directamente el banco…». La cifra nunca se usa. |
 | «siempre paga tarde», «buena gente pero no paga», «antes era buen cliente» | Ya no es buen cliente: sin «Gusto en saludarlo nuevamente». |
+| «dijo que hoy paga, no pudo», «… pero me dejó plantado» | La promesa de hoy se cayó: ya no sale «Como me comentó que hoy…». |
+| «quedó de pagar el lunes, ahora dice que el viernes» | Gana el día nuevo; el viejo no se exige. |
+| «esta semana no puede, quedó de pagar el sábado» | El sábado (antes «qué día de la próxima semana»). |
+| «pidió que le espere hasta noviembre» | «…me dice qué día paso…», sin «la próxima semana». |
+| Pago sugerido con «pidió más tiempo» o «solo fines de semana» | El prompt ya no pide nada «para hoy». |
+| «pidió más tiempo» con un plan del PAX | El plan autorizado se puede escribir («un plan de 4 pagos…»). |
 
 ### Lo que no hace, a propósito
 
@@ -66,6 +72,15 @@ Textos reales del modelo (jueves 1-oct, 17:00, Presión Media, Normal):
 - **No confunde lo que él haría con un pedido.** «Dijo que me marcaría» no es «Como me pidió, le escribo».
 - **La parte del día de otro lugar no es tu paso.** «Vende en el mercado, ahí lo encuentro en la mañana» no se vuelve «paso en la mañana a su domicilio».
 - **«Que lo esperara afuera / un rato» no es un plazo.**
+- **Lo que dijo el gestor no es lo que comentó el cliente.** «Le recordé que hoy paga» no da «Como me comentó…».
+- **Una promesa negada no es promesa.** «Dijo que no va a poder pagar», «tampoco va a pagar», «si tuviera pagaría» entran como texto.
+- **«La que contestó», «quien contestó», «contestó otra»** son otra persona: no se le atribuye al titular.
+- **Lo que pidió para otro día** («que pasara otro día», «ayer pidió que…») no sale como «Hoy puedo pasar… como me pidió».
+- **Tu intento solo si fue mensaje o llamada a él.** «Lo busqué el lunes», «hablé con él» o «le marqué a su esposa» no dan «le escribí el lunes».
+- **Lo que paga a otros no es su abono:** «cobra la quincena y paga la tanda», «da 2000 de luz».
+- **«Le depositan» (su sueldo) no es su depósito.**
+- **Tu ausencia de la semana manda:** «esta semana no paso, dijo que el sábado paga» sigue en «en estos días».
+- **El mismo cliente, otro mensaje:** la oración de la nota ya no choca con «Ya se lo dijiste igual en otro mensaje» (antes, desde el segundo mensaje con la misma nota, la revisión la tachaba).
 - **No invierte un pedido negado.** «No quiere que le escriba» o «no le interesa la oferta» no salen como «Como me pidió…»: entran como texto, como en la v429. «No quiere que pase a su casa» tiene su oración (arriba).
 - **No promete una oferta que ya se negó.** Con «preguntó por descuento, le dije que no» o «no aplica», nada de «lo estoy revisando».
 - **No inventa tu intento.** Con «dijo que le marque el viernes», la entrada no dice «le marqué el viernes».
