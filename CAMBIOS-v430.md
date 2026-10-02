@@ -80,6 +80,12 @@ Textos reales del modelo (jueves 1-oct, 17:00, Presión Media, Normal):
 - **Lo que paga a otros no es su abono:** «cobra la quincena y paga la tanda», «da 2000 de luz».
 - **«Le depositan» (su sueldo) no es su depósito.**
 - **Tu ausencia de la semana manda:** «esta semana no paso, dijo que el sábado paga» sigue en «en estos días».
+- **«Como me pidió… hoy» solo si se entendió el cuándo.** «Pidió que pasara el finde / en cuanto cobre / el 5 de oct» o «que le marcara el dom» entran como texto; solo un cuándo que se leyó (hoy, mañana, el sábado, el 10, en la tarde) da la oración.
+- **Lo que preguntaste u ofreciste tú no es lo que él dijo:** «le pregunté si hoy paga», «le pregunté si quería info», «le dije que le esperaba».
+- **La promesa que la misma nota deshace o condiciona va como texto:** «dijo que paga hoy y no va a poder», «…, siempre no», «…si le prestan», «pidió que pasara mañana pero luego dijo que no».
+- **El día de lo que dijo antes no se cuenta desde hoy:** «el martes quedó de depositar mañana» o «antier dijo que paga mañana» van como texto.
+- **El intento a otra persona no es a él:** «le marqué al aval el lunes» no da «le marqué el lunes».
+- **Lo pedido después manda:** «quedó de pagar el sábado, pero pidió que pasara hoy» da «Hoy puedo pasar… como me pidió»; «…, ahora pide más tiempo» va como texto.
 - **El mismo cliente, otro mensaje:** la oración de la nota ya no choca con «Ya se lo dijiste igual en otro mensaje» (antes, desde el segundo mensaje con la misma nota, la revisión la tachaba).
 - **No invierte un pedido negado.** «No quiere que le escriba» o «no le interesa la oferta» no salen como «Como me pidió…»: entran como texto, como en la v429. «No quiere que pase a su casa» tiene su oración (arriba).
 - **No promete una oferta que ya se negó.** Con «preguntó por descuento, le dije que no» o «no aplica», nada de «lo estoy revisando».
