@@ -5595,7 +5595,19 @@ const _RX_SILENCIO_CTX = new RegExp([
   'ni\\s+sus\\s+luces',
   // «ayer le escribi y nada» · «le mande mensaje y no dijo nada»
   '(?:escrib|mand)\\w*[^.;]{0,40}\\by\\s+nada\\b',
-  'no\\s+' + _PRON + _AUX + 'dijo\\s+nada'
+  'no\\s+' + _PRON + _AUX + 'dijo\\s+nada',
+  // v430 · Las formas cortas, como se escriben de pie: «le mandé msj ayer,
+  // nada», «todavía nada», «ni lee», «sin resp», «cero respuesta», «no agarra
+  // el teléfono», «no me regresó la llamada». «Nada más», «nada que ver» y
+  // «nada de presión» no son silencio; «no toma llamadas en el trabajo» es su
+  // horario, no esto.
+  '(?:escrib|mand|marq|llam)\\w*[^.;]{0,40}(?:[,\\-]\\s*|\\by\\s+)(?:todavia\\s+|aun\\s+)?nada\\b(?!\\s+(?:mas|que|de\\s+(?!respuesta)))',
+  '\\bni\\s+(?:me\\s+|lo\\s+|la\\s+)?(?:contest|respond|lee\\b|leyo\\b|leid)',
+  '\\bsin\\s+resp\\b',
+  '\\b(?:nada|cero)\\s+(?:de\\s+)?respuesta\\b',
+  'no\\s+(?:h?a\\s+)?dado\\s+respuesta',
+  '\\bno\\s+(?:agarra|levanta)\\s+(?:el\\s+)?(?:telefono|cel\\w*|llamadas?)',
+  'no\\s+' + _PRON + '(?:regres|devolv)\\w*\\s+(?:la|las|mis)\\s+llamadas?'
 ].join('|'), 'i');
 
 // ── Y LA OTRA MITAD, QUE NO ES SILENCIO (v329) ───────────────────────

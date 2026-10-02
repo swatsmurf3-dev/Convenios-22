@@ -114,7 +114,7 @@ ok(!rAlta.fijo && !rAlta.si && !rAlta.cuando && !rAlta.tipo && rAlta.prohibir.le
 // La fecha de tu intento.
 const FI = [['ayer', 'ayer'], ['antier', 'antier'], ['el 22 de sept', 'el martes 22 de septiembre'], ['22/09', 'el martes 22 de septiembre'],
   ['el dia 28', 'el lunes 28 de septiembre'], ['el 5', 'el sábado 5 de septiembre'], ['el jueves', 'el jueves pasado'], ['el lunes', 'el lunes'],
-  ['el 31 de septiembre', ''], ['hoy', ''], ['la semana pasada', 'la semana pasada'], ['el 25 de diciembre', 'el jueves 25 de diciembre']];
+  ['el 31 de septiembre', ''], ['hoy', ''], ['la semana pasada', 'la semana pasada'], ['el 25 de diciembre', ''], ['el martes 22', 'el martes 22 de septiembre']];
 const malFI = FI.filter(([k, e]) => P.fechaDeIntento(k, '2026-10-01', 'jueves') !== e).map(([k, e]) => `«${k}» → «${P.fechaDeIntento(k, '2026-10-01', 'jueves')}» (se esperaba «${e}»)`);
 ok(!malFI.length, 'la fecha del intento: ayer, antier, «22 de sept», «22/09», «el día 28», el jueves (pasado), sin días imposibles ni futuros', malFI.join(' · '));
 
@@ -300,18 +300,22 @@ ok(!malEj.length, `los ${ejNota.length} ejemplos de las oraciones de la nota pas
 
 const CHIPS = { base: {}, suave: { tono: 'suave' }, alta: { tono: 'alta', atraso: 30 }, corto: { extension: 'corto' }, detallado: { extension: 'detallado' },
   seguimiento: { etapa: 'seguimiento' }, 'sin monto': { incluirMonto: false }, sugerido: { montoPropuesto: 300 },
-  oferta: { oferta: 'Liquida con $2,500 vigencia 24 hrs' }, plan: { solucion: 'plan' }, liquidacion: { solucion: 'liquidacion' }, abono: { solucion: 'abono' }, lineas: { lineas: 6 } };
+  oferta: { oferta: 'Liquida con $2,500 vigencia 24 hrs' }, ofertaPlan: { oferta: 'Plan de 4 pagos de $400 semanales' }, plan: { solucion: 'plan' }, liquidacion: { solucion: 'liquidacion' }, abono: { solucion: 'abono' }, lineas: { lineas: 6 }, dialogo: { etapa: 'dialogo' } };
 const NOTAS_D = [...CATALOGO.map(c => c[0]), 'quiere liquidar, pregunto si hay descuento', 'Me pidió contactarla hoy, no me contesto el lunes',
-  'trabaja de noche, su esposa contesta', 'queda de dar abono el lunes y no dio', 'dijo que el sabado deposita', 'le espere hasta el sabado', 'pide un plan de pagos'];
+  'trabaja de noche, su esposa contesta', 'queda de dar abono el lunes y no dio', 'dijo que el sabado deposita', 'le espere hasta el sabado', 'pide un plan de pagos',
+  // De la revisión adversarial: choques de lo que la nota prohíbe con lo que otra regla manda.
+  'trabaja de noche, paso en la mañana', 'es velador, paso temprano', 'confirmar domicilio', 'cobrar abono', 'llevar estado de cuenta',
+  'dijo que hoy deposita, pedirle comprobante', 'revisar plan', 'cobra el 1', 'dio 2 abonos la semana pasada', 'me comento que hoy pagaria, paso a las 6',
+  'no quiere que pase a su casa', 'pregunto si hay descuento, le dije que no', 'su mamá dijo que hoy le da el abono', 'Quería información hoy, no me contesto el lunes'];
 let nD = 0; const malD = [];
 for (const nota of NOTAS_D) for (const [cn, co] of Object.entries(CHIPS)) for (let k = 0; k < 4; k++) for (const ejn of [0, 1]) {
   const ahora = new Date(JUEVES.getTime() + k * 864e5 * 2 - (k % 2) * 6 * 3600e3);
   const cliente = { ...(k % 2 ? CLIENTA : CLIENTE), numCliente: '01-01-0930' + k + '-17747' + (40 + k) };
   const x = P.armarGestorIA(entrada({ ...co, contexto: nota }, { cliente }), { ahora });
-  if (!x || x.gestor.forma !== 'cobro') continue;
+  if (!x || !['cobro', 'dialogo'].includes(x.gestor.forma)) continue;
   const texto = mensajeObediente(x.systemPrompt, { oferta: co.oferta || '', ej: ejn });
   const extra = x.gestor.cifrasExtra || [];
-  const r = G.validarSalidaIA(texto, { contexto: 'mensajes', relacion: 'deudor', situacion: co.etapa || 'visita',
+  const r = G.validarSalidaIA(texto, { contexto: 'mensajes', relacion: 'deudor', situacion: co.etapa === 'dialogo' ? 'dialogo' : co.etapa || 'visita',
     permitirCifras: (co.incluirMonto !== false && x.gestor.montoEnTexto > 0) || !!co.oferta || !!co.montoPropuesto || extra.length > 0,
     cifrasEsperadas: G.cifrasAutorizadasIA(518, co.atraso, cliente.numCliente, co.montoPropuesto, co.oferta, ...extra), gestor: x.gestor });
   nD++;
@@ -333,6 +337,140 @@ ok(!L('le escribe mañana su hijo').cats.includes('contacto'), '«le escribe ma�
 ok(L('le pagan los viernes').cats.includes('ingreso') && !L('le pagan los viernes').cats.includes('promesa'), '«le pagan los viernes»: cuándo cobra él, no promesa');
 ok(L('mañana me paga').fijo.id === 'comento', '«mañana me paga»: promesa de mañana');
 ok(L('lo liquidaron del trabajo').cats.includes('economica') && !L('lo liquidaron del trabajo').cats.includes('liquidar'), '«lo liquidaron del trabajo»: le cuesta, no quiere liquidar');
+
+// ── R · lo que cazó la revisión adversarial de la v430 ───────────────
+console.log('\n── R · lo que cazó la revisión adversarial ──');
+const fijasDe = (o, extra, ahora) => armar(o, extra, ahora).gestor.fijas.join(' ');
+const leer = (n, o = {}) => P.leerNotaGestor(n, { ...LEER, ...o });
+const sinComoPidio = n => { const x = armar({ contexto: n }); return !/como me pidi[oó]|que me pidi[oó]/i.test(x.gestor.fijas.join(' ') + secc(x.systemPrompt, 'Ángulo de este mensaje')); };
+const ATRIB = ['comento', 'deposito', 'confirma', 'revisando', 'liquidar'];
+// Pedidos negados: no es pedido; la cláusula entra como texto.
+const NEGADAS = ['no quiere que le escriba', 'ya no quiere que le hablen', 'no quiere que pase a su casa', 'su esposa no quiere que pase',
+  'no quiere información', 'no le interesa el descuento, solo quiere pagar', 'no quiere plan de pagos', 'no le interesa la oferta',
+  'no quiere liquidar', 'ya no quiere información', 'no contesta ni quiere que pase', 'pidió que pasara a la tienda donde trabaja',
+  'me dijo que le escribiera hasta la otra semana'];
+const malN = NEGADAS.filter(n => { const r = leer(n); return r.cuenta || (r.fijo && ['confirma', 'info', 'revisando', 'liquidar'].includes(r.fijo.id)) || !sinComoPidio(n); });
+ok(!malN.length, `${NEGADAS.length} pedidos negados («no quiere que le escriba», «no le interesa la oferta»…): sin «Como me pidió» ni oración de pedido`, malN.join(' · '));
+// La oferta ya cerrada o que él no pidió.
+const CERRADAS = ['pregunto si hay descuento, le dije que no', 'quería descuento pero no aplica', 'pidió descuento, el PAX no lo autorizó',
+  'no quiere descuento, quiere pagar normal', 'necesita descuento para poder pagar', 'ya no quiere liquidar', 'ver si quiere un plan de pagos', 'checar si le interesa una oferta'];
+const malCe = CERRADAS.filter(n => { const r = leer(n); return r.fijo && ['revisando', 'liquidar'].includes(r.fijo.id); });
+ok(!malCe.length && leer('Me pidió revisar si había alguna oferta el día de hoy').fijo.id === 'revisando' && leer('quiere liquidar, pregunto si hay descuento').fijo.id === 'liquidar'
+   && leer('pregunto si no hay algún descuento').fijo.id === 'revisando' && leer('pregunto cuanto debe y si hay descuento').fijo.id === 'revisando',
+   'oferta cerrada («le dije que no», «no aplica»), no pedida o pendiente tuyo: sin «lo que me pidió»; los pedidos de verdad siguen', malCe.join(' · '));
+// Otra persona: nada se le atribuye al titular.
+const TERCEROS = ['su esposa quedo de pagar el lunes y no pago', 'su mamá dijo que hoy le da el abono', 'la hija pidió que pasara hoy en la tarde',
+  'su esposa me pidió que le marcara hoy', 'el número es de la hija, ella quería información', 'contesta la hija, dice que mañana deposita',
+  'su hija preguntó si hay descuento', 'esposa dice que hoy paga', 'me contesto su esposa, dijo que hoy paga'];
+const malT = TERCEROS.filter(n => { const r = leer(n); return r.acuerdo || r.cuenta || (r.fijo && ATRIB.includes(r.fijo.id)) || !r.cats.includes('terceros'); });
+const conPax = leer('su hija preguntó si hay descuento', { oferta: 'Liquida con $2,500' });
+ok(!malT.length && !conPax.fijoOferta, `${TERCEROS.length} notas de otra persona («su mamá dijo que hoy le da el abono», «esposa dice que…»): sin «Como me comentó/pidió» ni «quedamos»`, malT.join(' · '));
+ok(leer('contesta la hija, dice que mañana deposita').cuando && leer('contesta la hija, dice que mañana deposita').cuando.dia === 'mañana', 'con otra persona el día se queda (el ángulo normal lo dice)');
+// La promesa incumplida solo con su no pago.
+const INC = [['quedo de pagar el sabado, hoy pase y no estuvo', r => r.fijo && r.fijo.id === 'comento' && r.cuando.dia === 'el sábado' && !r.acuerdo],
+  ['me comentó que hoy pagaría, ayer pasé y no estuvo', r => r.fijo && r.fijo.id === 'comento' && !r.acuerdo],
+  ['fui y no estuvo, dice que el sabado paga', r => r.fijo && r.fijo.id === 'comento' && !r.acuerdo],
+  ['no pago, dice que el sabado paga', r => r.fijo && r.fijo.id === 'comento' && !r.acuerdo],
+  ['quedó de pagar el lunes, no pagó', r => r.acuerdo === 'El lunes quedamos en un abono.'],
+  ['quedo de pagar el lunes y no me pago', r => r.acuerdo === 'El lunes quedamos en un abono.'],
+  ['quedo de dar abono el martes y no me dio nada', r => r.acuerdo === 'El martes quedamos en un abono.'],
+  ['iba a pagar el lunes pero no pudo', r => r.acuerdo === 'El lunes quedamos en un abono.'],
+  ['quedo de pagar el lunes y nada', r => r.acuerdo === 'El lunes quedamos en un abono.'],
+  ['quedo de pagar el 30', r => !r.fijo && r.resto.length],
+  ['el lunes dijo que hoy pagaria', r => r.fijo && r.fijo.nombre === 'Como me comentó, hoy'],
+  ['quedo de pagar el lunes y no contesta', r => !r.fijo && !r.intento && r.soloConteste],
+  ['quedo de pagar el lunes y no pago, le escribi ayer y no contesta', r => r.intento === 'ayer' && !r.acuerdo]];
+const malI = INC.filter(([n, f]) => !f(leer(n))).map(([n]) => `«${n}» → ${JSON.stringify((({ cats, fijo, cuando, acuerdo, intento }) => ({ cats, fijo: fijo && fijo.id, cuando, acuerdo, intento }))(leer(n)))}`);
+ok(!malI.length && !leer('quedo de pagar el 15', { fecha: '2026-10-16', dia: 'viernes' }).fijo,
+   'promesa incumplida solo con su no pago («y no me pagó», «, no pagó», «pero no pudo»); «no estuvo» de otra visita no; un día ya pasado va como texto', malI.join(' · '));
+// «No me pagó» no es «ya pagó».
+const NOPAGO = ['quedo de pagar el lunes y no me pagó', 'nunca pagó lo de agosto', 'tampoco pagó', 'no me depositó lo que dijo', 'no le pagó', 'no me pagó ayer'];
+const SIPAGO = ['pagó el sábado', 'deposito ayer', 'no estaba pero ya pagó', 'la hija dice que no, que ya pagó'];
+const malY = [...NOPAGO.filter(n => armar({ contexto: n }).gestor.forma !== 'cobro'), ...SIPAGO.filter(n => armar({ contexto: n }).gestor.forma !== 'comprobante')];
+ok(!malY.length && P.cuandoDeNota('nunca pagó lo de agosto', 'jueves', 17) === null, '«no me pagó», «nunca pagó», «tampoco pagó»: cobro (no el comprobante, ni «hoy no paso»); «pagó el sábado», «ya pagó»: comprobante', malY.join(' · '));
+// «Que le marque» (lo que pidió él) no es tu intento.
+const SUBJ = [['no me contesto, dijo que le marque el viernes', r => !r.intento && !r.llamada], ['no contesta, pidio que lo busque el sabado', r => !r.intento],
+  ['no contesta, quiere que le hable el 5', r => !r.intento], ['le escribi ayer y no contesto, dijo que le marque el viernes', r => r.intento === 'ayer' && !r.llamada],
+  ['le marque el lunes y no contesto', r => r.intento === 'el lunes' && r.llamada]];
+const malS = SUBJ.filter(([n, f]) => !f(leer(n))).map(([n]) => n);
+ok(!malS.length, '«dijo que le marque el viernes» no es «le marqué el viernes»: la entrada no inventa tu intento', malS.join(' · '));
+// Franja y fin de semana negados por delante.
+const FR = [['no esta en la mañana', r => r.cuando && r.cuando.franja === 'en la tarde'], ['no lo encuentro en la tarde', r => r.cuando && r.cuando.franja === 'en la mañana'],
+  ['no está en la mañana, mejor en la tarde', r => r.cuando && r.cuando.franja === 'en la tarde'],
+  ['los fines de semana no esta', r => !r.fijo], ['trabaja los fines de semana', r => !r.fijo], ['solo los fines de semana esta en su casa', r => r.fijo && r.fijo.id === 'finde']];
+const malF2 = FR.filter(([n, f]) => !f(leer(n))).map(([n]) => n);
+ok(!malF2.length, '«no está en la mañana» es la tarde; «los fines de semana no está» no es «qué día del fin de semana»', malF2.join(' · '));
+// El plazo con un pedido; «le esperé» y «un tiempo» no.
+const NOPLAZO = ['fui a su casa y le espere media hora', 'le espere afuera y no salio', 'estuvo sin trabajo un tiempo', 'tiene un tiempo que no paga', 'ya tiene mas tiempo trabajando'];
+const SIPLAZO = ['pide q le espere hasta la otra semana', 'pidio mas tiempo', 'dice que le espere', 'pide un plazo', 'le espere hasta el sabado'];
+const malP = [...NOPLAZO.filter(n => leer(n).cats.includes('plazo')), ...SIPLAZO.filter(n => !leer(n).cats.includes('plazo'))];
+ok(!malP.length && !leer('hace un tiempo que no contesta').fijo, '«le esperé media hora» (tú), «un tiempo» no son plazo; «que le espere», «pidió más tiempo» sí', malP.join(' · '));
+// Más formas de la promesa; el hábito no.
+const PROM = [['me dijo q hoy me pagaba', 'Como me comentó, hoy'], ['quedo de pagarme hoy', 'Como me comentó, hoy'], ['paga hoy', 'Como me comentó, hoy'],
+  ['se comprometio a pagar hoy', 'Como me comentó, hoy'], ['dijo que mañana me pagaba', 'Para mañana'], ['dijo que en la tarde me paga', 'Como me comentó, hoy']];
+const malPr = PROM.filter(([n, nom]) => { const r = leer(n); return !r.fijo || r.fijo.nombre !== nom; }).map(([n]) => n);
+ok(!malPr.length && !leer('dijo que pagaba los viernes').cats.includes('promesa') && !leer('dijo que no tenia el abono').cats.includes('promesa')
+   && leer('dijo que en la tarde me paga').cuando && leer('dijo que en la tarde me paga').cuando.franja === 'en la tarde',
+   '«me dijo q hoy me pagaba», «quedó de pagarme hoy», «paga hoy», «en la tarde me paga»: la promesa; «pagaba los viernes» (hábito), no', malPr.join(' · '));
+// Paga en Elektra o en el banco: el comprobante.
+const DEP = ['hoy va a ir a pagar a elektra', 'quedo de ir a pagar al banco hoy', 'hoy paga en azteca'];
+const malD2 = DEP.filter(n => { const r = leer(n); return !r.fijo || r.fijo.id !== 'deposito'; });
+ok(!malD2.length && leer('dijo que hoy me paga que vaya a la tienda').fijo.id === 'comento' && leer('dijo que el lunes pasara a pagar a elektra').fijo.id === 'deposito',
+   'paga en Elektra o en el banco («a elektra», «al banco», «en azteca»): su comprobante; «que vaya a la tienda» no', malD2.join(' · '));
+// No contestó en sus formas cortas; «nada más» no.
+const SIL = [['le mande msj ayer, nada', 'ayer'], ['le escribi el lunes - nada', 'el lunes'], ['ni contesta', ''], ['le escribi el martes, sin resp', 'el martes'],
+  ['no agarra el telefono', ''], ['no me regreso la llamada', ''], ['cero respuesta', '']];
+const malSi = SIL.filter(([n, f]) => { const r = leer(n); return !r.cats.includes('noContesta') || r.intento !== f; }).map(([n]) => n);
+const NOSIL = ['le mande el estado de cuenta, nada mas', 'le escribi el lunes y contesto', 'no toma llamadas en el trabajo', 'le llame y nada que ver, si contesto'];
+const malNs = NOSIL.filter(n => leer(n).cats.includes('noContesta'));
+ok(!malSi.length && !malNs.length && armar({ contexto: 'le mande msj ayer, nada' }).gestor.angulo === 'conteste',
+   '«, nada», «ni contesta», «sin resp», «no me regresó la llamada»: no contestó; «nada más», «y contestó», «no toma llamadas en el trabajo»: no', [...malSi, ...malNs].join(' · '));
+ok(!leer('estoy esperando que me conteste').cats.length ? leer('estoy esperando que me conteste').resto.length === 1 : true, '«estoy esperando que me conteste» no se traga (entra como texto)');
+ok(P.cuandoDeNota('le paso el dato mañana', 'jueves', 17) === null && P.cuandoDeNota('no me regresó la llamada el martes', 'jueves', 17) === null,
+   '«le paso el dato mañana», «no me regresó la llamada el martes»: no son tu paso');
+// Información: más redacciones; el total o para liquidar, no.
+const INFO = ['pregunto cuanto tiene que pagar', 'quiere saber de cuanto es su atraso', 'pregunta por su adeudo', 'me pidio el monto', 'quiere su estado de cuenta'];
+const malIn = INFO.filter(n => leer(n).cuenta !== 'info');
+const TOTAL = ['quiere saber cuanto debe en total', 'pidio su saldo para liquidar', 'pidio su saldo, quiere liquidar', 'quiere saber cuanto debe para terminar'];
+const malTo = TOTAL.filter(n => /Como me pidió, le comparto/.test(fijasDe({ contexto: n })));
+ok(!malIn.length && !malTo.length, 'pidió información en otras palabras: «Como me pidió, le comparto…»; el total o lo de liquidar: la cuenta normal (esa cifra la da el PAX)', [...malIn, ...malTo].join(' · '));
+// Contacto: el día antes del verbo, «por whats».
+const CONT = ['pidio que hoy le escribiera', 'dijo que le volviera a escribir hoy', 'dijo q la buscara hoy x whats'];
+const malCo = CONT.filter(n => { const r = leer(n); return r.cuenta !== 'contacto' || (r.fijo && r.fijo.id === 'confirma'); });
+ok(!malCo.length && !leer('pidio que le marcara el lunes').cuenta, '«pidió que hoy le escribiera», «que la buscara por whats»: le escribes; «que le marcara el lunes»: no es hoy', malCo.join(' · '));
+// Buen cliente negado.
+const malB = ['no siempre cumple', 'no es buen cliente', 'nunca es puntual', 'es poco cumplido'].filter(n => leer(n).cats.includes('buena'));
+ok(!malB.length && leer('siempre cumple, es buen cliente').cats.includes('buena') && leer('nunca falla').cats.includes('buena'), '«no siempre cumple», «no es buen cliente», «poco cumplido» no son buen cliente', malB.join(' · '));
+// La hora de tu nota: la oración de la nota no la pide.
+const rH = armar({ contexto: 'me comento que hoy pagaria, paso a las 6' });
+ok(rH.gestor.angulo === 'comento' && !/a qu[eé] hora/i.test(secc(rH.systemPrompt, 'Ángulo de este mensaje')), '«me comentó que hoy pagaría, paso a las 6»: el ejemplo dice las 6 y no le pide la hora', secc(rH.systemPrompt, 'Ángulo de este mensaje'));
+// «Lo estoy revisando» con tu paso: el día no se pega a «le aviso».
+const rRv = armar({ contexto: 'Me pidió revisar si había alguna oferta, mañana paso' });
+ok(rRv.gestor.angulo === 'revisando' && !rRv.gestor.exigir.some(e => /ma\[ñn\]ana/.test(e.src || '')) && !/mañana/.test(secc(rRv.systemPrompt, 'Ángulo de este mensaje').split('\n').filter(l => l.startsWith('- ')).join(' ')),
+   '«lo estoy revisando» + tu paso: el día no se pega a «le aviso» ni se exige', secc(rRv.systemPrompt, 'Ángulo de este mensaje'));
+// En «Saber qué pasó», o si el chip no deja usar lo reconocido, la nota entra entera.
+ok(/Me comentó que hoy pagaría/.test(armar({ contexto: 'Me comentó que hoy pagaría', etapa: 'dialogo' }).systemPrompt)
+   && /dijo que hoy deposita/.test(armar({ contexto: 'dijo que hoy deposita', montoPropuesto: 300 }).systemPrompt)
+   && !/dijo que hoy deposita/.test(armar({ contexto: 'dijo que hoy deposita' }).systemPrompt),
+   '«Saber qué pasó» o Pago sugerido con «hoy deposita»: la nota entra como texto (no se pierde); con su oración, no se recita');
+// Seguimiento con «pidió información» sin monto: una sola petición (sin el comprobante).
+ok(!armar({ contexto: 'Quería información hoy', incluirMonto: false, etapa: 'seguimiento' }).gestor.fijas.some(f => /comprobante/.test(f)), 'seguimiento + información sin monto: sin la frase del comprobante (una sola petición)');
+// Presión Alta con una nota de ingreso: su «hoy mismo» no se prohíbe.
+let malAl = 0;
+for (let k = 0; k < 14; k++) {
+  const x = armar({ contexto: 'cobra la quincena el 15', tono: 'alta' }, { cliente: { ...CLIENTE, numCliente: '01-01-0930' + (k % 10) + '-17747' + (40 + k) } }, new Date(JUEVES.getTime() + k * 864e5));
+  const ejs = secc(x.systemPrompt, 'Ángulo de este mensaje').split('\n').filter(l => l.startsWith('- ')).map(l => l.slice(2));
+  if (ejs.some(e => x.gestor.prohibir.some(p => new RegExp(p.src, p.flags).test(e)))) malAl++;
+}
+ok(!malAl, 'Presión Alta + «cobra la quincena el 15»: ningún ejemplo del ángulo cae en lo que la nota prohíbe (14 días)', String(malAl));
+// Un número de la nota no tacha la cifra del chip («cobra el 1» con $1,500).
+const CIF = [['cobra el 1', { montoPropuesto: 1500 }, 'su abono de $1,500'], ['le pagan el 15', { montoPropuesto: 1500 }, 'su abono de $1,500'],
+  ['dio 2 abonos la semana pasada', { oferta: 'Liquida con $2,500' }, 'un pago de $2,500'], ['dio $1,500 el lunes', { montoPropuesto: 1500 }, 'su abono de $1,500']];
+const malCi = CIF.filter(([n, o, t]) => armar({ contexto: n, ...o }).gestor.prohibir.some(p => new RegExp(p.src, p.flags).test(t))).map(([n]) => n);
+const prIng = armar({ contexto: 'cobra el 1' }).gestor.prohibir;
+ok(!malCi.length && prIng.some(p => new RegExp(p.src, p.flags).test('Como el 1 cobra su quincena')), 'el número de la nota no tacha la cifra del chip («$1,500»); suelto, sí', malCi.join(' · '));
+ok(P.fechaDeIntento('no contesto el martes 22', '2026-10-01', 'jueves') === 'el martes 22 de septiembre' && P.fechaDeIntento('no contesto el 2 de octubre', '2026-10-01', 'jueves') === '',
+   '«el martes 22» conserva el número; una fecha por venir (error de dedo) no se lleva al año pasado');
 
 // ── F · el interruptor ───────────────────────────────────────────────
 console.log('\n── F · LECTORES_NOTA en false = la v429 ──');
