@@ -1,0 +1,154 @@
+# v430 · «Detalles a saber» con buen contexto
+
+Lo pidió Angel después de la v429:
+
+> «Quiero que el texto o dato que ingresé en ese apartado lo use con buen contexto, no solo con esa situación.»
+
+> «Faltan los más comunes: no me contestó la última vez, no me contestó el día 22 de septiembre o otra fecha, me comentó que hoy pagaría, me pidió contactarla hoy, quería información hoy, me pidió revisar si había alguna oferta el día de hoy…»
+
+En la v429 la nota ya entraba arriba y en positivo, pero el modelo copiaba el ejemplo del ángulo y la nota casi no cambiaba nada: con «trabaja de noche» o «queda de dar abono el sábado» el mensaje salía igual que sin nota.
+
+## Qué cambia para el gestor
+
+El código lee la nota por tipo y cambia lo que el modelo copia. Puede cambiar la entrada, la oración de la cuenta, el ángulo (o pone una oración propia de la nota en su lugar), el día, la franja y el trato. También cambia lo que la revisión no deja decir.
+
+### Las seis notas más comunes
+
+Textos reales del modelo (jueves 1-oct, 17:00, Presión Media, Normal):
+
+| Si escribes | El mensaje |
+|---|---|
+| «No me contestó la última vez» | «Buenas tardes, señor Israel, le vuelvo a escribir por su crédito de Banco Azteca. … Si tiene algún abono, con que me conteste este mensaje hoy paso a su domicilio a recibirlo a la hora que me diga…» |
+| «No me contestó el día 22 de septiembre» | «Hola, buenas tardes, señor Israel, le escribí el martes 22 de septiembre y hoy le escribo de nuevo por su crédito. … con que me conteste este mensaje…» |
+| «le marqué el lunes y no contestó» | «…le marqué el lunes y le escribo por su crédito.» |
+| «Me comentó que hoy pagaría» | «Como me comentó que hoy podría dar su abono, con gusto paso a su domicilio a recibirlo, nada más me dice a qué hora» |
+| «dijo que hoy deposita» o «va a pagar a Elektra» | «Como me comentó que hoy haría su depósito, si ya lo hizo me manda foto de su comprobante por favor» |
+| «Me pidió contactarla hoy» | «Como me pidió, le escribo hoy por su cuenta (…), que tiene un atraso de $1,533.» |
+| «Quería información hoy» | «Como me pidió, le comparto la información de su cuenta (…): tiene un atraso de $1,533.» Sin el monto: «Con gusto le paso el monto de su atraso, nada más me dice si por aquí o en su domicilio». |
+| «Me pidió revisar si había alguna oferta» | Sin oferta del PAX: «Lo de la oferta que me pidió ya lo estoy revisando, eso lo autoriza el banco, en cuanto tenga respuesta le aviso» (ese día no le pide abono). Con la oferta del PAX: «Como me pidió, revisé su cuenta y le tengo autorizado…» |
+
+### Los demás tipos de nota
+
+| Si escribes | El mensaje |
+|---|---|
+| «queda de dar abono el sábado», «mañana me paga» | «Para el sábado con gusto paso a su domicilio a recibir su abono, nada más me dice a qué hora». Ya no le pide el abono para hoy. |
+| «quedó de pagar el lunes y no pagó» | La promesa va una vez, como hecho: «El lunes quedamos en un abono.» Ya no se lee como «ya pagó» (antes le pedía el comprobante de un pago que no hizo). |
+| «pide que le espere hasta la otra semana» | «Si gusta, me dice qué día de la próxima semana paso a su domicilio a recibir su abono» |
+| «solo los fines de semana está en su casa» (entre semana) | «…nada más me dice qué día del fin de semana lo encuentro y paso a su domicilio a recibirlo» |
+| «en la mañana no está, mejor en la tarde» o «no está en la mañana» | «…puedo pasar en la tarde a su domicilio a recibirlo». Antes salía «paso en estos días». |
+| «Pidió que pasara hoy en la tarde, no me ha confirmado» | «Como me pidió, puedo pasar hoy en la tarde a su domicilio a recibir su abono, nada más me confirma por aquí» |
+| «quiere liquidar, preguntó si hay descuento» | «Sobre liquidar su cuenta, con gusto lo reviso, eso lo autoriza directamente el banco, si gusta paso a su domicilio para revisarlo». Nunca un descuento ni una cifra. |
+| «siempre cumple, es buen cliente», «dio 300 la semana pasada» | «Gusto en saludarlo nuevamente.» Sin «o un parcial» al buen cliente. La cifra de la nota nunca se usa. |
+| «se quedó sin trabajo», «le bajaron las horas» | El ángulo cede («aunque sea un parcial»). Nunca se le dice lo que le pasa. |
+| «falleció su mamá», «lo operaron», «está embarazada» | Sin prisa: él dice la hora. Nunca se menciona. |
+| «trabaja de noche», «cobra la quincena el 15» | Él dice la hora. Ni su horario ni cuándo cobra se mencionan. |
+| «su esposa es la que contesta», «tiene un puesto en el mercado» | No se nombra a la esposa ni el mercado: el abono se recibe en su domicilio. |
+| «no mencionar el monto» | La cuenta va sin la cifra. |
+| «llevar recibo» | Es un pendiente tuyo: no se le dice. |
+
+### Lo que no hace, a propósito
+
+- **No le atribuye al cliente lo que dijo otra persona.** Con «su mamá dijo que hoy le da el abono» o «contestó su esposa, dijo que hoy paga» no dice «Como me comentó…». El día sí se usa.
+- **No invierte un pedido negado.** «No quiere que le escriba», «no quiere que pase a su casa» o «no le interesa la oferta» no salen como «Como me pidió…»: entran como texto, como en la v429.
+- **No promete una oferta que ya se negó.** Con «preguntó por descuento, le dije que no» o «no aplica», nada de «lo estoy revisando».
+- **No inventa tu intento.** Con «dijo que le marque el viernes», la entrada no dice «le marqué el viernes».
+- **Con Presión Alta manda el chip.** El ángulo y el día de la nota no cambian el mensaje; lo que no se dice sigue sin decirse.
+- **Con Pago sugerido, la oferta del PAX o «Abono parcial» manda el chip.** Si el chip no deja usar la oración de la nota, la nota entra como texto, como en la v429.
+- **Lo que ningún lector reconoce entra como en la v429.** Ejemplo: «trae carro nuevo».
+
+### Cambia una regla de la v429
+
+En la v429, lo que decía el cliente («quedó de pagar el viernes») no movía tu paso. Ahora sí: «Para el viernes con gusto paso…». Lo que tú dices de tu paso («mañana paso») sigue ganando.
+
+## El arreglo
+
+Todo en el servidor (`netlify/lib/prompt-gestor.mjs`), salvo dos piezas que también usa el teléfono (`www/`). JS calcula.
+
+- **`leerNotaGestor`** parte la nota en cláusulas y la lee sin acentos, con una regla por tipo. Devuelve:
+  - el tipo de nota;
+  - los ángulos que prefiere o quita;
+  - una oración propia (`ANGULOS_NOTA`: comento, deposito, confirma, liquidar, revisando, quedia, finde, info, pidioOferta);
+  - el día y la franja;
+  - la entrada («le escribí…»);
+  - la oración de la cuenta («Como me pidió…»);
+  - el trato;
+  - lo que la revisión prohíbe.
+- **Lo reconocido ya no entra al prompt**, así que el modelo no lo puede recitar. Solo entra lo que nadie reconoció.
+  - Excepción: en «Saber qué pasó», o cuando el chip no deja usar lo reconocido, la nota entra entera.
+- **La revisión** (`vGestor`) recibe lo que la nota prohíbe: terceros, lugares, lo delicado, su horario, la cifra de la nota, el descuento, el reclamo («como quedamos») y tus pendientes.
+- **Un choque se resuelve a favor de lo que otra regla manda**, nunca prohibiéndolo:
+  - la franja de tu paso;
+  - «su domicilio» del ángulo;
+  - el «hoy mismo» de Presión Alta;
+  - la cifra del Pago sugerido o del PAX;
+  - el plan elegido;
+  - «qué pasó con sus pagos».
+- **`fechaDeIntento`** lee cuándo le escribiste:
+  - «ayer», «el lunes», «el 22 de septiembre», «22/09», «el martes 22»;
+  - calcula el día de la semana;
+  - una fecha imposible o futura no se dice.
+- **Interruptor `LECTORES_NOTA`.** En `false` la nota entra entera, como en la v429. Con 1,599 armados, el prompt queda idéntico al de la v429 byte por byte, salvo los arreglos que van fuera del interruptor.
+
+### Arreglos fuera del interruptor
+
+- **«no pagó», «no me pagó», «nunca pagó», «tampoco pagó»** ya no son «ya pagó» (`YA_PAGO_RX`, `YA_PAGO_ACENTO_RX`).
+- **El lector de tu paso (`cuandoDeNota`)**: estas notas ya no se leen como «hoy no paso»:
+  - «en la mañana no está», «hoy no estuvo», «ayer no llegó», «nunca pagó»;
+  - «le paso el dato», «estoy esperando que conteste», «no me regresó la llamada».
+- **«No contestó» en sus formas cortas** (`www/ia-nucleo.js`, `notaDiceSilencioIA`): «le mandé msj ayer, nada», «ni contesta», «sin resp», «cero respuesta», «no agarra el teléfono», «no me regresó la llamada».
+  - No cuentan «nada más», «nada que ver», «y contestó» ni «no toma llamadas en el trabajo».
+- **Revisión nueva (`www/ia-guardrail.js`)**: «palabra que no es del español». El modelo escribió «seja» en la prueba del prototipo y otra vez en la matriz de esta versión; la revisión lo cazó y la segunda vuelta lo corrigió.
+
+## Cómo se comprobó
+
+- **`herramientas/nota-del-gestor.mjs` (nueva, paso propio del CI):** 65 comprobaciones, 0 problemas.
+  - La lectura del catálogo de 34 notas y la de la fecha del intento.
+  - El prompt de las seis notas de Angel.
+  - 40 mensajes que la revisión tiene que cazar o dejar pasar.
+  - 51 ejemplos de las oraciones nuevas contra las listas de frases de Angel. Aquí se cazaron «le acomoda» y «le queda bien», que se cambiaron.
+  - Un modelo obediente con 55 notas × 15 chips en varios días y clientes: más de 6,000 mensajes pasan la revisión completa.
+  - Los falsos positivos de las reglas.
+  - El interruptor apagado da la v429 byte por byte.
+  - Mutación: sin lo que la nota prohíbe, la prueba de la revisión falla.
+  - Cada fallo que encontró la revisión adversarial tiene su prueba. Las 25 comprobaciones de esa sección fallan sobre el código anterior.
+- **`herramientas/prompt-gestor-prueba.mjs`:** 197 comprobaciones, 0 problemas. Se reescribieron 5 que cambian a propósito:
+  - «no contestó» con fecha;
+  - la nota reconocida ya no entra;
+  - la promesa sí mueve el paso;
+  - «su esposa» ya no entra al prompt.
+- **Todas las herramientas de `herramientas/`:** fallan las mismas 7 que ya fallaban en `main`, con los mismos fallos: `entrada-cruda`, `espejo-cartera-contrato`, `final-en-el-telefono`, `frases-dictadas`, `matriz-prompts`, `neg-libre-servidor` y `variedad-real`.
+- **Modelo real** (por el proxy de producción, modo final): 95 casos, 2 corridas cada uno.
+  - Las 24 notas del catálogo y las seis de Angel en varios chips: Corto, Detallado, Suave, Alta, seguimiento, clienta, oferta del PAX, Liquidación elegida y Pago sugerido.
+  - Otros días y horas: viernes 11:00, sábado, un día 15 y 20:00.
+  - 31 casos de la revisión adversarial.
+  - Resultado: **190 de 190 pasan la revisión**; 6 necesitaron segunda vuelta («24 hrs» copiado del PAX, una oración pegada a la de la cuenta).
+- **Revisión adversarial**, dos rondas, cada hallazgo con un escéptico que intentaba refutarlo ejecutando el código.
+  - Primera ronda: 39 hallazgos; de 28 verificados, 27 reales.
+  - El que no: Presión Alta con nota delicada, que es así por diseño desde la v424 (manda el chip).
+  - Todos los reales se arreglaron, con su prueba.
+  - Segunda ronda: ver abajo.
+- **`compilar-local.py`:** los 61 pasos en verde y el APK compilado.
+
+## Límites
+
+- **No entiende cualquier frase.** Reconoce los tipos de arriba en las formas comunes; una forma nueva necesita su regla y su prueba. Lo que no reconoce entra como texto, como en la v429.
+- **Las reglas no se han corrido sobre notas reales de Firebase.** Se probaron con unas 300 redacciones escritas a mano.
+- **La nota no tiene fecha.** «Quedó de pagar el sábado» sin «no pagó» se lee como el sábado que viene.
+- **Ambigüedades sin acentos.** «Le esperé» (tú) y «que le espere» (él) se separan por el «que»; formas sueltas pueden caer del lado seguro (como texto).
+- **«Saber qué pasó» no tiene oraciones propias de la nota.** La nota entra entera y el modelo decide.
+- **Despliegue:**
+  - El mensaje cambia en cuanto se publique Netlify.
+  - La revisión del portugués y las formas cortas de «no contestó» también corren en el teléfono, y ahí necesitan el APK nuevo.
+
+## Qué cambió
+
+| Archivo | Cambio |
+|---|---|
+| `netlify/lib/prompt-gestor.mjs` | Sección «LOS LECTORES DE LA NOTA · v430»: `LECTORES_NOTA`, `leerNotaGestor`, `ANGULOS_NOTA`, `fechaDeIntento` y `diaDeClausula`. Su uso en `angulosCobro`, `elegirVariacion`, `promptGestor`, `promptChat` (entrada con la fecha, «Como me pidió…», trato fijo, la oración de la nota, lo que entra de la nota, lo que se prohíbe) y `casoGestorIA` («no mencionar el monto», «le cuesta»). Fuera del interruptor: `NIEGA_NOTA_RX`, `MOV_NOTA_RX`, `YA_PAGO_RX` y `YA_PAGO_ACENTO_RX`. `gestor.notaLeida` para el diagnóstico. |
+| `www/ia-guardrail.js` | `NO_DECIR_GESTOR_IA`: palabra que no es del español. |
+| `www/ia-nucleo.js` | `_RX_SILENCIO_CTX`: formas cortas de «no contestó». |
+| `herramientas/nota-del-gestor.mjs` | Nueva: la prueba de los lectores (sin red, con prueba negativa y mutación). |
+| `herramientas/prompt-gestor-prueba.mjs` | 5 comprobaciones que cambian a propósito. |
+| `.github/workflows/build-apk.yml` | Paso propio: «Validar los lectores de la nota (nota-del-gestor)», con `--sin-historia`. |
+| `www/ia-mensajes.js` · `www/sw.js` | `BUILD_IA` y `CACHE` a la v430. |
+| `MAPA-DE-LA-APP.md` · `PLAN-MENSAJES.md` | Los lectores, el interruptor y la herramienta nueva. |
