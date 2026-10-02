@@ -327,7 +327,7 @@ export const NO_DECIR_GESTOR_IA = [
   { rx: /inter[eé]s(es)?\b|moratori|recargo|(?<!\bmi\s)\bcargos?\b|penaliza|\bbur[oó](?![\p{L}])/iu, nombre: 'intereses, cargos o buró' },
   // v429: los `cambio` ya no dicen «Hoy»: con «Mañana andaré en su zona» en la
   // nota, la corrección regresaba el mensaje a hoy.
-  { rx: /\bandoy\b/i, nombre: '«andoy»', enPrompt: false, cambio: 'escribe «ando por su zona»' },
+  { rx: /\bandoy\b/i, nombre: '«andoy»', enPrompt: false, cambio: 'escribe «ando por su zona» o «voy a andar por su zona»' },
   // v424: también «ayudo», «ayude», «ayudarlo».
   { rx: /\bayud\w*/i, nombre: '«ayudarle»' },
   // v424: `\b` después de «é» nunca casaba: «que me dé» pasaba.
@@ -335,7 +335,7 @@ export const NO_DECIR_GESTOR_IA = [
   { rx: /\bponernos\b|\bnos\s+pongamos\b/i, nombre: '«ponernos al corriente»' },
   // v424: ahora sí lo nombra el prompt: en la prueba real el modelo escribía
   // «Ahorita ando…» sin que nadie se lo enseñara (5 de 95 a la primera).
-  { rx: /\bahorita\b|\babonito\b|\bpoquito\b|\bpartecita\b|\bratito\b|\bchiquit[oa]\b|\btantito\b/i, nombre: 'diminutivos y «ahorita»', cambio: 'escribe «en este momento»' },
+  { rx: /\bahorita\b|\babonito\b|\bpoquito\b|\bpartecita\b|\bratito\b|\bchiquit[oa]\b|\btantito\b/i, nombre: 'diminutivos y «ahorita»', cambio: 'quítalo, o di el día y la hora concretos, sin diminutivos' },
   { rx: /\bmire\b/i, nombre: '«mire»', enPrompt: false },
   { rx: /\brequerid[oa]\b|\bdecid[ae]\s+usted\b|\busted\s+decid\w*|\ben\s+la\s+cobranza\b|\bcontrola\b/i, nombre: '«requerido», «decida usted», «en la cobranza», Controla Mx', enPrompt: false },
   // `recadoOk`: al recado a una referencia sí se le agradece (v424).
@@ -363,10 +363,12 @@ export const NO_DECIR_GESTOR_IA = [
   { rx: /\bmovimiento\b|\bsucursal\b|\b\d+\s*hrs?\b/i, nombre: '«movimiento», «sucursal», «hrs»', enPrompt: false, cambio: 'di «su pago» o «su abono», sin decir dónde paga; «24 horas»' },
   { rx: /\bespero\s+que\s+(?:se\s+encuentre|est[eé]|le\s+vaya|todo)\b/i, nombre: '«espero que se encuentre…»', enPrompt: false, cambio: 'sin fórmula de saludo' },
   { rx: /\babono\s+parcial\b/i, nombre: '«abono parcial»', enPrompt: false, cambio: 'escribe «algún abono o un parcial» o «aunque sea un parcial»' },
-  // v429: «andaré» ya no: es verbo, Angel lo escribe («Mañana andaré en su
-  // zona») y cazarlo devolvía a «Hoy ando por su zona» el mensaje que sí usaba
-  // la nota.
+  // v429: «andaré» suelto ya no: es verbo, Angel lo escribe («Mañana andaré en
+  // su zona») y cazarlo devolvía a «Hoy ando por su zona» el mensaje que sí
+  // usaba la nota. Pegado a «hoy» sí («Hoy andaré por su zona»: la rareza que
+  // los jueces de la v424 marcaron).
   { rx: /(^\s*|[.!,]\s+)Andando\b|\bpor\s+su\s+rumbo\b/u, nombre: 'frase sin verbo («Andando por…»)', enPrompt: false, cambio: 'escribe «ando por su zona» o «voy a andar por su zona»' },
+  { rx: /\bhoy\s+andar[eé](?![\p{L}\p{N}])|\bandar[eé](?![\p{L}\p{N}])[^.!?]*\bhoy\b/iu, nombre: '«hoy andaré»', enPrompt: false, cambio: 'escribe «ando por su zona» o «voy a andar por su zona»' },
 ];
 
 // ── LA NOTIFICACIÓN DEL PROMPT DEL GESTOR (v424) ──────────────────────
