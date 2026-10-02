@@ -319,7 +319,10 @@ ok(!malEj.length, `los ${ejNota.length} ejemplos de las oraciones de la nota pas
 
 const CHIPS = { base: {}, suave: { tono: 'suave' }, alta: { tono: 'alta', atraso: 30 }, corto: { extension: 'corto' }, detallado: { extension: 'detallado' },
   seguimiento: { etapa: 'seguimiento' }, 'sin monto': { incluirMonto: false }, sugerido: { montoPropuesto: 300 },
-  oferta: { oferta: 'Liquida con $2,500 vigencia 24 hrs' }, ofertaPlan: { oferta: 'Plan de 4 pagos de $400 semanales' }, plan: { solucion: 'plan' }, liquidacion: { solucion: 'liquidacion' }, abono: { solucion: 'abono' }, lineas: { lineas: 6 }, dialogo: { etapa: 'dialogo' } };
+  oferta: { oferta: 'Liquida con $2,500 vigencia 24 hrs' }, ofertaPlan: { oferta: 'Plan de 4 pagos de $400 semanales' }, plan: { solucion: 'plan' }, liquidacion: { solucion: 'liquidacion' }, abono: { solucion: 'abono' }, lineas: { lineas: 6 }, dialogo: { etapa: 'dialogo' },
+  // «Detallado» con su segundo punto junto a la oración de la nota, con los otros chips.
+  'detallado+seguimiento': { extension: 'detallado', etapa: 'seguimiento' }, 'detallado+suave': { extension: 'detallado', tono: 'suave' },
+  'detallado+sugerido': { extension: 'detallado', montoPropuesto: 300 }, 'detallado+sin monto': { extension: 'detallado', incluirMonto: false } };
 const NOTAS_D = [...CATALOGO.map(c => c[0]), 'quiere liquidar, pregunto si hay descuento', 'Me pidió contactarla hoy, no me contesto el lunes',
   'trabaja de noche, su esposa contesta', 'queda de dar abono el lunes y no dio', 'dijo que el sabado deposita', 'le espere hasta el sabado', 'pide un plan de pagos',
   // De la revisión adversarial: choques de lo que la nota prohíbe con lo que otra regla manda.
@@ -1486,6 +1489,32 @@ ok(!revCita('pidio que pasara el finde', 'Como había pedido que pasara el finde
    && revCita('pidio que pasara el finde', AVISO_HOY) && revCita('pidio que le escribiera a fin de mes', AVISO_HOY)
    && !leer('Me pidió contactarla hoy').prohibir.some(p => /otro momento/.test(p.txt)) && !leer('pidio que pasara').prohibir.some(p => /otro momento/.test(p.txt)),
    '«pidió que pasara el finde / que le escribiera a fin de mes» (texto): no se le cita con «como me pidió que…»; lo pedido para hoy no se toca');
+
+// «Detallado» con la oración propia de la nota también lleva su segundo punto
+// (CAMBIOS-v424: base, trato, ángulo y segundo punto). Sin él salía casi del largo
+// del Normal (modelo real: 63-67 palabras contra 86). Solo uno que no la contradiga:
+// nada de «antes de pasar» con lo que no ofrece pasar, ni «usted me dice la hora».
+const SEG_OK = { comento: ['confirmo', 'completo'], confirma: ['completo'], quedia: ['confirmo', 'completo'], finde: ['confirmo', 'completo'],
+  liquidar: ['confirmo'], poraqui: ['completo'], deposito: ['completo'] };
+const SEG_TXT = { confirmo: /antes de (pasar|llegar) le mando mensaje/i, completo: /completo/i, horausted: /a qué hora le es más fácil|la hora y ahí estoy/i };
+const malSeg = [];
+for (const [n, ang] of [['Me comentó que hoy pagaría', 'comento'], ['queda de dar abono el sabado', 'comento'], ['dijo que me paga pero no dijo cuando', 'comento'],
+  ['pidio que pasara hoy en la tarde', 'confirma'], ['pide q le espere hasta la otra semana', 'quedia'], ['solo los fines de semana esta en su casa', 'finde'],
+  ['quiere liquidar, pregunto si hay descuento', 'liquidar'], ['no quiere que pase a su casa', 'poraqui'], ['dijo que hoy deposita', 'deposito'],
+  ['Me pidió revisar si había alguna oferta el día de hoy', 'revisando']])
+  for (let k = 0; k < 4; k++) {
+    const x = armar({ contexto: n, extension: 'detallado' }, { cliente: k % 2 ? CLIENTA : CLIENTE }, new Date(JUEVES.getTime() + k * 864e5 - 4 * 3600e3));
+    // (el sábado y el domingo, «solo los fines de semana» no lleva oración: ese día sí está)
+    if (x.gestor.angulo !== ang) { if (!(ang === 'finde' && k >= 2)) malSeg.push(`«${n}» día ${k}: ángulo ${x.gestor.angulo}`); continue; }
+    const sec2 = secc(x.systemPrompt, 'El segundo punto');
+    const cual = Object.keys(SEG_TXT).find(id => SEG_TXT[id].test(sec2));
+    if (ang === 'revisando' ? !!sec2 : !(cual && SEG_OK[ang].includes(cual))) { malSeg.push(`«${n}» día ${k}: segundo ${cual || (sec2 ? '?' : 'ninguno')}`); continue; }
+    const t = mensajeObediente(x.systemPrompt, {});
+    const r = G.validarSalidaIA(t, { contexto: 'mensajes', relacion: 'deudor', situacion: 'visita', permitirCifras: true,
+      cifrasEsperadas: G.cifrasAutorizadasIA(518, 0, (k % 2 ? CLIENTA : CLIENTE).numCliente, 0, '', ...(x.gestor.cifrasExtra || [])), gestor: x.gestor });
+    if (!r.ok) malSeg.push(`«${n}» día ${k}: ${r.resumen}`);
+  }
+ok(!malSeg.length, '«Detallado» con la oración de la nota: lleva su segundo punto (el que va con ella) y el obediente pasa la revisión; «lo estoy revisando», sin él', malSeg.slice(0, 3).join(' · '));
 
 // ── F · el interruptor ───────────────────────────────────────────────
 console.log('\n── F · LECTORES_NOTA en false = la v429 ──');

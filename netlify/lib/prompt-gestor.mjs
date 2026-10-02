@@ -321,6 +321,14 @@ const SEGUNDOS = [
     ej: ['Usted me dice a qué hora le es más fácil y a esa hora paso.', 'Nada más me dice la hora y ahí estoy.'] },
 ];
 
+// v430: con la oración propia de la nota, el Detallado también lleva su segundo
+// punto (CAMBIOS-v424: base, trato, ángulo y segundo punto; sin él salía casi del
+// largo del Normal), pero solo uno que no la contradiga ni pida otra cosa: «antes de
+// pasar le mando mensaje» no va con lo que no ofrece pasar, y «usted me dice la
+// hora» sería otra petición. Lo que revisas y el monto que le ofreces, sin ninguno.
+const SEGUNDOS_NOTA = { comento: ['confirmo', 'completo'], confirma: ['completo'], quedia: ['confirmo', 'completo'],
+  finde: ['confirmo', 'completo'], liquidar: ['confirmo'], poraqui: ['completo'], deposito: ['completo'] };
+
 // ── LA ALTERNATIVA A OFRECER (el chip) ───────────────────────────────
 // Sin cifras, sin plazos, sin número de pagos y sin prometer el resultado: la
 // salida concreta la autoriza el PAX (CLAUDE.md §11). «Abono parcial» no trae
@@ -2230,13 +2238,14 @@ function promptChat(c, { yo, saludo, Saludo, la, angulo, cierre, giro, ej, anter
   const resto = c.frases > 0 ? Math.max(1, c.frases - antes.length - despues.length) : 0;
   const n = resto >= 2 ? resto - 1 : resto;   // con 2+ libres el cierre va aparte y cuenta como una
   const conTrato = !tratoFrase && forma !== 'comprobante' && !seguimiento && c.tipo !== 'noContesta' && presion !== 'alta' && (detallado || n >= 3 || (presion === 'suave' && !corto));
-  const segundos = SEGUNDOS.filter(s => !s.choca.includes(angulo.id) && !(s.cede && (sugerido || presion === 'alta' || (lectCobro && lectCobro.sinCeder)))
+  const segundos = SEGUNDOS.filter(s => (deNota ? (SEGUNDOS_NOTA[angulo.id] || []).includes(s.id) : !s.choca.includes(angulo.id))
+        && !(s.cede && (sugerido || presion === 'alta' || (lectCobro && lectCobro.sinCeder)))
         // v429: con la hora en la nota, no «usted me dice a qué hora».
         && !(s.id === 'horausted' && cuando && cuando.hora));
   // v430: el que pide la nota («no tiene que ser completo» al que le cuesta);
-  // con la oración propia de la nota, ninguno (dice una sola cosa).
+  // con la oración propia de la nota, solo los que van con ella (SEGUNDOS_NOTA).
   const segPref = lectCobro && lectCobro.segundo ? segundos.filter(s => s.id === lectCobro.segundo) : [];
-  const segundo = forma === 'cobro' && (detallado || n >= 2) && !alt && !c.oferta && !deNota
+  const segundo = forma === 'cobro' && (detallado || n >= 2) && !alt && !c.oferta && segundos.length
     ? tomar(segPref.length ? segPref : segundos, giro(10), new Set()) : null;
   const dos = false;   // v424: el modo de dos oraciones salía seco o con relleno (m084, m089)
   let piezas;

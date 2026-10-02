@@ -65,6 +65,29 @@ Textos reales del modelo (jueves 1-oct, 17:00, Presión Media, Normal):
 | Pago sugerido con «pidió más tiempo» o «solo fines de semana» | El prompt ya no pide nada «para hoy». |
 | «pidió más tiempo» con un plan del PAX | El plan autorizado se puede escribir («un plan de 4 pagos…»). |
 
+### La Extensión con la nota
+
+«Detallado» con la oración de la nota también lleva su segundo punto, como se aprobó en la v424 (base, trato, ángulo y segundo punto). Antes de este arreglo, con nota salía casi del largo de «Normal». Lo notó Angel en campo.
+
+- **El segundo punto que va con cada oración.** Ninguno contradice la nota ni pide otra cosa:
+  - «Como me comentó», el plazo y el fin de semana: «Antes de pasar le mando mensaje para confirmar que esté en su domicilio.» o «No es necesario que sea el pago completo, lo que tenga a la mano está bien.»
+  - «Como me pidió… nada más me confirma», el depósito y «me avisa por aquí»: el del pago completo.
+  - Liquidar: el de «antes de pasar le mando mensaje».
+  - «Lo estoy revisando» y «le paso el monto»: ninguno, porque ese día el mensaje no pide nada.
+- **Promedio de palabras en el modelo real** (Corto / Normal / Detallado):
+
+| Nota | v429 | v430 antes | v430 ahora |
+|---|---|---|---|
+| sin nota | 49 / 63 / 86 | 49 / 63 / 86 | 49 / 63 / 86 |
+| «Me comentó que hoy pagaría» | 53 / 63 / 86 | 54 / 60 / 67 | 54 / 60 / 83 |
+| «queda de dar abono el sábado» | 49 / 63 / 86 | 50 / 56 / 63 | 50 / 56 / 79 |
+| «dijo que hoy deposita» | 49 / 63 / 86 | 49 / 56 / 63 | 49 / 56 / 79 |
+| «pidió que pasara hoy en la tarde» | 49 / 63 / 86 | — | 48 / 58 / 81 |
+| «solo los fines de semana está» | 49 / 63 / 86 | — | 51 / 62 / 85 |
+| «Me pidió revisar si había alguna oferta» | 58 / 63 / 86 | 56 / 58 / 65 | 56 / 58 / 65 |
+
+«Normal» con nota queda algo más corto que sin nota, porque la oración de la nota es más corta que la del ángulo. Sigue siendo una oración, como manda «Normal».
+
 ### Lo que no hace, a propósito
 
 - **No le atribuye al cliente lo que dijo otra persona.** Con «su mamá dijo que hoy le da el abono», «contestó su esposa, dijo que hoy paga», «contestó una señora», «su señora dijo…» o «alguien contestó…» no dice «Como me comentó…». El día sí se usa. Si la otra persona solo se nombra («Me comentó que hoy pagaría, vive con su mamá»), lo que dijo el cliente sí se usa.
@@ -155,12 +178,12 @@ Todo en el servidor (`netlify/lib/prompt-gestor.mjs`), salvo tres piezas que tam
 
 ## Cómo se comprobó
 
-- **`herramientas/nota-del-gestor.mjs` (nueva, paso propio del CI):** 141 comprobaciones, 0 problemas (140 con `--sin-historia`, que es como corre en el CI).
+- **`herramientas/nota-del-gestor.mjs` (nueva, paso propio del CI):** 142 comprobaciones, 0 problemas (141 con `--sin-historia`, que es como corre en el CI).
   - La lectura del catálogo de 45 notas y la de la fecha del intento.
   - El prompt de las seis notas de Angel.
   - 43 mensajes que la revisión tiene que cazar o dejar pasar.
   - Los ejemplos de las oraciones nuevas contra las listas de frases de Angel. Aquí se cazaron «le acomoda» y «le queda bien», que se cambiaron.
-  - Un modelo obediente con 79 notas × 15 chips en varios días y clientes: 9,480 mensajes pasan la revisión completa.
+  - Un modelo obediente con 79 notas × 19 chips (con «Detallado» junto a seguimiento, suave, Pago sugerido y sin monto) en varios días y clientes: 12,008 mensajes pasan la revisión completa.
   - El mismo cliente varias veces (regenerado el mismo día y días después, con la memoria): 1,230 mensajes, y el obediente no se tacha por repetido.
   - Los falsos positivos de las reglas.
   - El interruptor apagado da la v429 byte por byte.
