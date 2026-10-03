@@ -134,7 +134,7 @@ los puentes `window._gem*`. No pueden importar de `index.html`.
 | `ia-nucleo.js` | **Núcleo puro** del motor de cobranza: pools, tonos, etapas, `MODELO_IA` (la única línea con el modelo), perfiles de generación. Sin DOM: lo importa también Netlify |
 | `ia-nucleo-neg.js` · `-dir.js` · `-legal.js` · `-escaneo.js` | Núcleos puros de negociación, directos, respuesta legal (`CONTEXTO_LEGAL_CREDITO`) y prompts de lectura por foto |
 | `ia-guardrail.js` | Revisa la salida de la IA sin llamar a ningún modelo; `revisarYCorregirIA` (2ª vuelta), `aislarContenidoNoConfiable`. v422: `FRASES_AJENAS_AL_GESTOR` (las frases que Angel marcó; si salen, son críticas y piden la 2ª vuelta). v423/v424: `vGestor` y `NO_DECIR_GESTOR_IA` / `NO_DECIR_DOC_IA` (lo que revisa el prompt del gestor), `vGestorLargo` (aviso del largo) y la firma de la notificación sin Controla Mx |
-| `ia-mensajes.js` | Generador de cobranza. `BUILD_IA`, `SITIO_FUNCIONES` (cobros2), pide el prompt al servidor y cae al del teléfono |
+| `ia-mensajes.js` | Generador de cobranza. `BUILD_IA`, `SITIO_FUNCIONES` (magenta-chaja-f4a2b0 desde la v430), pide el prompt al servidor y cae al del teléfono |
 | `ia-negociacion.js` · `ia-directos.js` · `ia-legal.js` | Generadores de negociación, mensajes directos (con escaneo PAX/SRCyC/WhatsApp) y respuesta legal |
 | `ia-shared.js` · `ia-campos.js` · `ia-imagen.js` | Segunda vuelta común; almacén de lo tecleado (sobrevive re-render); compresión de foto antes de la red |
 | `ia-entrada.js` · `ia-salida.js` · `ia-memoria.js` | Módulos puros que usan teléfono y servidor: la entrada desde los datos crudos (v418) y lo que se escribe en la memoria y el diagnóstico (v419); la memoria en `MemoriaIA` |
@@ -165,8 +165,12 @@ los puentes `window._gem*`. No pueden importar de `index.html`.
 
 ## 6. Netlify (`netlify/`)
 
-Dos sitios publican este repo: **cobros2** (el que usa la app para las
-funciones) y **magenta-chaja-f4a2b0** (el del marcador de `aviso-prueba`).
+Dos sitios publican este repo: **magenta-chaja-f4a2b0** (el que usa la app
+para las funciones desde la v430, y el del marcador de `aviso-prueba`) y
+**cobros2** (el de la v383 a la v429; contesta «usage_exceeded» desde el
+3-oct: sin uso del plan de Netlify. No se borra: los APK viejos lo llaman).
+La historia de los sitios está en el comentario de `SITIO_FUNCIONES`
+(`www/ia-mensajes.js`).
 
 | Función | Qué hace |
 |---|---|

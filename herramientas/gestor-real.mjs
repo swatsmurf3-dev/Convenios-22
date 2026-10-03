@@ -22,7 +22,7 @@ process.env.GEMINI_API_KEY = process.env.GEMINI_API_KEY || 'por-el-proxy';
 delete process.env.CONVAU_PROMPT_V3;
 const { handler } = await import('../netlify/functions/armar-prompt.mjs');
 
-const PROXY = 'https://cobros2.netlify.app/.netlify/functions/gemini-proxy';
+const PROXY = 'https://magenta-chaja-f4a2b0.netlify.app/.netlify/functions/gemini-proxy';
 const fetchReal = globalThis.fetch;
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url);
