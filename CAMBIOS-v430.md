@@ -35,7 +35,7 @@ Desde aquí, el 3 de octubre:
 
 - **Las 25 herramientas de JS del CI, en verde.**
   - `espejo-pendientes` compara la dirección de Kotlin con la de `ia-mensajes.js` y llama a `…/aviso-ahora` en la nueva.
-- **`compilar-local.py`**: resultado en la sección de abajo.
+- **`compilar-local.py` en verde (5.4 min):** los mismos pasos que el CI, con las pruebas de Kotlin y la compilación del APK.
 - **`node --check`** en `ia-mensajes.js`.
 
 ## Qué cambió
