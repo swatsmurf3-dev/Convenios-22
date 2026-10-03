@@ -287,7 +287,7 @@ Enganches entre piezas (se llenan al cargar cada plugin): `ArranqueNativo.sesion
 | Login (sondeo, desempate, fijar gestor, textos) | `_entrarSinSelector`, `_fijarGestor`, `recuperarContrasena`, `_ajPasswordCambiar` · `LoginReglas.kt` | `espejo-login.mjs`, `LoginReglasTest.kt`, `sondeo-de-gestor.mjs` |
 | Alta y edición de cliente | `guardarCliente` 🔒, `guardarEdicion`, duplicados, resumen, fotos · `FormularioCliente.kt`, `UbicacionReglas.kt` | `espejo-formularios.mjs`, `FormularioClienteTest.kt` |
 | Lectura de la foto del alta | `_analizarImagenAlta` · `EscaneoAlta.kt` (el prompt, uno solo, en `ia-nucleo-escaneo.js`) | `espejo-escaneo-alta.mjs` (CI), `EscaneoAltaTest.kt` |
-| Hoja Mensaje (esquema, reglas, validación, plantillas, crudo) | sección «MENSAJE NATIVA» y generadores · `MensajeHoja.kt`, `MensajeCrudo.kt` | `espejo-mensaje.mjs` (CI), `MensajeHojaTest.kt`, `memoria-escrita.mjs` (CI) |
+| Hoja Mensaje (esquema, reglas, validación, plantillas, crudo) | sección «MENSAJE NATIVA» y generadores · `MensajeHoja.kt`, `MensajeCrudo.kt` | `espejo-mensaje.mjs` (CI), `MensajeHojaTest.kt`, `memoria-escrita.mjs` (CI); v431: `plantilla-sin-cero.mjs` (CI) y `PlantillaSinCeroTest.kt` (una plantilla sin cuota lleva la cantidad escrita o avisa, nunca «$0») |
 | Ajustes, Centro de envío y agrupar zonas | «AJUSTES NATIVA», `centro-envio.js`, `agrupar-zonas.js` · `AjustesContrato.kt`, `CentroEnvio.kt`, `AgruparZonas.kt` | `espejo-ajustes.mjs`, sus tres `*Test.kt` |
 | Claves de localStorage que lee Kotlin | `www/prefs-nativas.js` · `PrefsNativas.EXACTAS/PREFIJOS` | — (cambiarlas juntas) |
 | Qué oyentes de JS tienen dueño nativo | `addListener` de `www/` · la tabla de `sin-webview.mjs` | `sin-webview.mjs` (CI) |
@@ -359,7 +359,7 @@ minutos con la caché de Gradle llena.
   `identidad-varia`, `memoria-entre-clientes`, `cifra-del-mensaje`), `espejo-agrupar-zonas`,
   `claves-de-campo`, `espejo-tono-cortes`, `armar-final` (con
   `--sin-historia`), `entrada-cruda` (v418), `memoria-escrita` y
-  `espejo-mensaje` (v419), `sin-webview`, `espejo-ruta-banco` y
+  `espejo-mensaje` (v419), `plantilla-sin-cero` (v431), `sin-webview`, `espejo-ruta-banco` y
   `espejo-escaneo-alta` (v419), `lexico-gestor` (v422), `prompt-gestor-prueba` (v423,
   ampliada en la v424), `nota-del-gestor` (v431, con `--sin-historia`),
   `neg-libre-servidor` y `memoria-nativa`, y las pruebas JUnit.

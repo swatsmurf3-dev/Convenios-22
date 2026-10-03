@@ -2384,9 +2384,13 @@ jobs:
       # dice como regenerarla. Ademas: las tablas de los chips son las del
       # motor, el crudo de la negociacion directa y de la respuesta legal
       # arma la misma entrada que el telefono, y negativos plantados.
+      # v431, plantilla-sin-cero: una plantilla de "Que mandar" nunca sale
+      # con $0 (cliente de ruta sin cuota: lleva lo que el gestor escribio,
+      # o avisa), con la v430 plantada como negativo.
       - name: Validar la hoja Mensaje de Kotlin (espejo-mensaje)
         run: |
           node herramientas/espejo-mensaje.mjs
+          node herramientas/plantilla-sin-cero.mjs
 
       # Paso propio (v419): la app arranca sin WebView (ArranqueNativo).
       # sin-webview revisa que todo lo que JS hacía al oír un evento tenga
