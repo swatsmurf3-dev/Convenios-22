@@ -62,6 +62,11 @@ mensaje sale $0».
   («Pago requerido» 760 + Recordatorio) daba «$0» y ahora lleva la cantidad.
 - Se reprodujo antes del arreglo compilando el Kotlin real: cliente de ruta + «Pago requerido»
   1533 + Recordatorio → «Monto a pagar: $0».
+- Sobre la rama ya unida con `main`:
+  - los 28 pasos node del CI en verde, `plantilla-sin-cero` incluido;
+  - `node --check` en los 6 `<script>` de `index.html`;
+  - `pasos-del-ci.py`, el YAML parseado y `balance-kotlin.py`;
+  - `compilar-local.py`: todo en verde en 4.9 min, JUnit y APK verificado.
 
 ---
 
