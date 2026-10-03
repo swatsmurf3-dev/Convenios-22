@@ -677,7 +677,7 @@ function telefono(fuente, { cfg = 'no', conEspejo = true } = {}) {
   } };
   ctx.avisoActivo = clave => t.avisos[clave] === true;
   ctx.__permisoNotifConcedido = async () => t.permiso;
-  ctx.SITIO_FUNCIONES = 'https://cobros2.netlify.app/.netlify/functions';
+  ctx.SITIO_FUNCIONES = 'https://magenta-chaja-f4a2b0.netlify.app/.netlify/functions';
   vm.runInContext(FB + '\n' + (conEspejo ? ESPEJO_NATIVO : '') + '\n' + fuente, ctx);
   t.ctx = ctx;
   t.money = vm.runInContext('money', ctx);
@@ -1288,7 +1288,7 @@ async function unaZona() {
       await t.ctx._tocarTimbre(k_reloj(ahora).hoy);
       await t.ctx._tocarTimbre(k_reloj(ahora).manana);
       comprueba('el timbre (aviso-ahora): POST sin cuerpo a SITIO_FUNCIONES/aviso-ahora, y solo con fecha de HOY',
-        t.fetch.length === 1 && t.fetch[0].url === 'https://cobros2.netlify.app/.netlify/functions/aviso-ahora' &&
+        t.fetch.length === 1 && t.fetch[0].url === 'https://magenta-chaja-f4a2b0.netlify.app/.netlify/functions/aviso-ahora' &&
         t.fetch[0].metodo === 'POST' && t.fetch[0].cuerpo === undefined, JSON.stringify(t.fetch));
     }
   }
