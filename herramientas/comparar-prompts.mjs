@@ -28,7 +28,7 @@ import { validarSalidaIA, bloqueCorreccionIA } from '../www/ia-guardrail.js';
 import { promptV3, promptEnfoque, ENFOQUES, promptLibre, ESTILOS, ESTILOS_R9, ESTILOS_R10, NO_DECIR_LIBRE, promptOrden, ORDENES, promptSuyo, SUYOS } from './prompt-v3.mjs';
 import { promptGestor } from './prompt-gestor.mjs';
 
-const PROXY = 'https://cobros2.netlify.app/.netlify/functions/gemini-proxy';
+const PROXY = 'https://magenta-chaja-f4a2b0.netlify.app/.netlify/functions/gemini-proxy';
 const GESTOR = 'Angel Ubaldo';
 const TEL = '8341600611';
 

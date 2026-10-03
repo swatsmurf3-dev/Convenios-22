@@ -79,17 +79,20 @@ window.campoTexto = campoTexto;
 //   2. NO borres el sitio viejo. Los gestores que aún no hayan
 //      instalado el APK nuevo lo siguen llamando; un sitio pausado por
 //      créditos revive el día 1 del mes, uno borrado no vuelve nunca.
-// SITIO NUEVO desde el 10-sep-2026 (v383). Es el CUARTO:
+// SITIO desde el 3-oct-2026 (v430): de vuelta a magenta-chaja-f4a2b0, que
+// revivió el día 1. cobros2 contesta «usage_exceeded» (sin uso del plan) y
+// llevaba días sin publicar: la app seguía con un servidor viejo.
 //   1. jade-toffee-d2238c   — sin créditos el 12-ago, a media sesión
-//   2. magenta-chaja-f4a2b0 — sin créditos el 9-sep, a media sesión
+//   2. magenta-chaja-f4a2b0 — sin créditos el 9-sep, a media sesión; el de
+//                             ahora otra vez (v430)
 //   3. conveniosuva         — vivo; se cambió de cuenta el 10-sep
-//   4. cobros2              — el de ahora
+//   4. cobros2              — de la v383 a la v429; sin uso del plan el 3-oct
 // NINGUNO SE BORRA: un sitio pausado por créditos revive
 // el día 1 del mes, uno borrado no vuelve nunca — y los APK que aún no
 // se han actualizado siguen apuntando ahí. Cuando todos los gestores
 // tengan un APK posterior a esta versión, los viejos se dan de baja.
 //
-// QUE ESTO YA VAYA POR EL CUARTO ES EL DATO. Cada mudanza cuesta una
+// QUE ESTO YA VAYA POR LA QUINTA MUDANZA ES EL DATO. Cada mudanza cuesta una
 // compilación, porque esta cadena viaja DENTRO del APK: mientras no se
 // recompile, el teléfono llama al sitio muerto, no obtiene respuesta y
 // cae al motor local SIN AVISAR. Todo parece funcionar y los mensajes
@@ -99,7 +102,7 @@ window.campoTexto = campoTexto;
 // Se exporta para que compromisos.js dispare el aviso inmediato sin
 // repetir el dominio: dos copias del sitio en dos archivos es una que
 // se queda vieja el día que cambie.
-export const SITIO_FUNCIONES = 'https://cobros2.netlify.app/.netlify/functions';
+export const SITIO_FUNCIONES = 'https://magenta-chaja-f4a2b0.netlify.app/.netlify/functions';
 
 // Se expone en window en vez de que compromisos.js lo importe.
 //
@@ -1015,7 +1018,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 02-oct-B · v430 · «Detalles a saber» con buen contexto (los lectores de la nota)';
+const BUILD_IA = 'build 03-oct-B · v431 · plantillas sin $0 (García) y «Detalles a saber» con buen contexto';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

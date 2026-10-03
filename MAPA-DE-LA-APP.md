@@ -133,8 +133,8 @@ los puentes `window._gem*`. No pueden importar de `index.html`.
 |---|---|
 | `ia-nucleo.js` | **Núcleo puro** del motor de cobranza: pools, tonos, etapas, `MODELO_IA` (la única línea con el modelo), perfiles de generación. Sin DOM: lo importa también Netlify |
 | `ia-nucleo-neg.js` · `-dir.js` · `-legal.js` · `-escaneo.js` | Núcleos puros de negociación, directos, respuesta legal (`CONTEXTO_LEGAL_CREDITO`) y prompts de lectura por foto |
-| `ia-guardrail.js` | Revisa la salida de la IA sin llamar a ningún modelo; `revisarYCorregirIA` (2ª vuelta), `aislarContenidoNoConfiable`. v422: `FRASES_AJENAS_AL_GESTOR` (las frases que Angel marcó; si salen, son críticas y piden la 2ª vuelta). v423/v424: `vGestor` y `NO_DECIR_GESTOR_IA` / `NO_DECIR_DOC_IA` (lo que revisa el prompt del gestor), `vGestorLargo` (aviso del largo) y la firma de la notificación sin Controla Mx. v430: «palabra que no es del español», el punto que falta antes del cierre aparte, y `frasesCompartidasIA` con exentas (lo que el prompt manda copiar, `revision.propias`, no cuenta como «ya se lo dijiste») |
-| `ia-mensajes.js` | Generador de cobranza. `BUILD_IA`, `SITIO_FUNCIONES` (cobros2), pide el prompt al servidor y cae al del teléfono |
+| `ia-guardrail.js` | Revisa la salida de la IA sin llamar a ningún modelo; `revisarYCorregirIA` (2ª vuelta), `aislarContenidoNoConfiable`. v422: `FRASES_AJENAS_AL_GESTOR` (las frases que Angel marcó; si salen, son críticas y piden la 2ª vuelta). v423/v424: `vGestor` y `NO_DECIR_GESTOR_IA` / `NO_DECIR_DOC_IA` (lo que revisa el prompt del gestor), `vGestorLargo` (aviso del largo) y la firma de la notificación sin Controla Mx. v431: «palabra que no es del español», el punto que falta antes del cierre aparte, y `frasesCompartidasIA` con exentas (lo que el prompt manda copiar, `revision.propias`, no cuenta como «ya se lo dijiste») |
+| `ia-mensajes.js` | Generador de cobranza. `BUILD_IA`, `SITIO_FUNCIONES` (magenta-chaja-f4a2b0 desde la v430), pide el prompt al servidor y cae al del teléfono |
 | `ia-negociacion.js` · `ia-directos.js` · `ia-legal.js` | Generadores de negociación, mensajes directos (con escaneo PAX/SRCyC/WhatsApp) y respuesta legal |
 | `ia-shared.js` · `ia-campos.js` · `ia-imagen.js` | Segunda vuelta común; almacén de lo tecleado (sobrevive re-render); compresión de foto antes de la red |
 | `ia-entrada.js` · `ia-salida.js` · `ia-memoria.js` | Módulos puros que usan teléfono y servidor: la entrada desde los datos crudos (v418) y lo que se escribe en la memoria y el diagnóstico (v419); la memoria en `MemoriaIA` |
@@ -165,12 +165,16 @@ los puentes `window._gem*`. No pueden importar de `index.html`.
 
 ## 6. Netlify (`netlify/`)
 
-Dos sitios publican este repo: **cobros2** (el que usa la app para las
-funciones) y **magenta-chaja-f4a2b0** (el del marcador de `aviso-prueba`).
+Dos sitios publican este repo: **magenta-chaja-f4a2b0** (el que usa la app
+para las funciones desde la v430, y el del marcador de `aviso-prueba`) y
+**cobros2** (el de la v383 a la v429; contesta «usage_exceeded» desde el
+3-oct: sin uso del plan de Netlify. No se borra: los APK viejos lo llaman).
+La historia de los sitios está en el comentario de `SITIO_FUNCIONES`
+(`www/ia-mensajes.js`).
 
 | Función | Qué hace |
 |---|---|
-| `armar-prompt.mjs` | Arma el prompt (6 tipos + `escaneo`) con los núcleos de `www/` y llama a Gemini. `solo_prompt` para diagnóstico. v423: la ficha en visita y seguimiento sale con el prompt del gestor (`netlify/lib/prompt-gestor.mjs`, interruptor `PROMPT_V3`). v424: todos los chips de la ficha y del número libre (este, antes que los prompts de su crudo). v429: «Detalles a saber» manda (el día y la hora del paso que dice la nota, interruptor `NOTA_MANDA`). v430: los lectores de la nota (`leerNotaGestor`, interruptor `LECTORES_NOTA`) leen la nota por tipo y el código cambia el ángulo, la entrada, la cuenta, el día y lo que la revisión prohíbe |
+| `armar-prompt.mjs` | Arma el prompt (6 tipos + `escaneo`) con los núcleos de `www/` y llama a Gemini. `solo_prompt` para diagnóstico. v423: la ficha en visita y seguimiento sale con el prompt del gestor (`netlify/lib/prompt-gestor.mjs`, interruptor `PROMPT_V3`). v424: todos los chips de la ficha y del número libre (este, antes que los prompts de su crudo). v429: «Detalles a saber» manda (el día y la hora del paso que dice la nota, interruptor `NOTA_MANDA`). v431: los lectores de la nota (`leerNotaGestor`, interruptor `LECTORES_NOTA`) leen la nota por tipo y el código cambia el ángulo, la entrada, la cuenta, el día y lo que la revisión prohíbe |
 | `lib/prompt-gestor.mjs` | (v423, v424) El prompt del gestor: cinco formas (cobro, «Saber qué pasó», notificación, recado, comprobante), ángulos con un ejemplo suyo por pieza, cierres y entradas que rotan por cliente y día. Interruptores `AMPLIADO` y `EN_LIBRE` |
 | `gemini-proxy.js` | Reenvía a Gemini poniendo la key. No decide nada |
 | `aviso-pendientes.mjs` | Cron cada hora (`netlify.toml`): compromisos de hoy no avisados → WhatsApp |
@@ -271,7 +275,7 @@ Enganches entre piezas (se llenan al cargar cada plugin): `ArranqueNativo.sesion
 | Avisos del día | `renderHoy` + `programarResumenManana/RecordatorioNoche` · `AvisosContrato.kt` | `espejo-avisos.mjs`, `AvisosContratoTest.kt` |
 | Revisión de mensajes | cada generador del teléfono · `armar-prompt.mjs` (modo final) | `armar-final.mjs` (CI), `final-en-el-telefono.mjs` |
 | Léxico del gestor (v422) | `FRASES_AJENAS_AL_GESTOR` (ia-guardrail.js) · todos los pools, ejemplos y cierres del motor | `lexico-gestor.mjs` (CI): 1,422 prompts reales sin esas frases fuera de una prohibición, el guardrail las caza, ningún cierre ofrece salidas sin PAX |
-| Plan de mensajes | **`netlify/lib/prompt-gestor.mjs`** (v423; v424: todos los chips de la ficha y del número libre, detrás de `PROMPT_V3` de armar-prompt.mjs; revisión `vGestor` en ia-guardrail.js; v429: la nota del gestor con `cuandoDeNota`, `enDiaDeNota` y `conCuandoEnEjemplo`; v430: los lectores de la nota, `leerNotaGestor`, `ANGULOS_NOTA` y `fechaDeIntento`) · `herramientas/prompt-gestor.mjs` (lo reexporta) · `herramientas/prompt-v3.mjs` (las rondas anteriores) · banco de casos | `prompt-gestor-prueba.mjs` y `nota-del-gestor.mjs` (v430) (CI, sin red), `gestor-real.mjs` y `comparar-prompts.mjs` (fuera del CI: usan el modelo real) y la página «¿Cuál mandarías?»; ver `PLAN-MENSAJES.md` |
+| Plan de mensajes | **`netlify/lib/prompt-gestor.mjs`** (v423; v424: todos los chips de la ficha y del número libre, detrás de `PROMPT_V3` de armar-prompt.mjs; revisión `vGestor` en ia-guardrail.js; v429: la nota del gestor con `cuandoDeNota`, `enDiaDeNota` y `conCuandoEnEjemplo`; v431: los lectores de la nota, `leerNotaGestor`, `ANGULOS_NOTA` y `fechaDeIntento`) · `herramientas/prompt-gestor.mjs` (lo reexporta) · `herramientas/prompt-v3.mjs` (las rondas anteriores) · banco de casos | `prompt-gestor-prueba.mjs` y `nota-del-gestor.mjs` (v431) (CI, sin red), `gestor-real.mjs` y `comparar-prompts.mjs` (fuera del CI: usan el modelo real) y la página «¿Cuál mandarías?»; ver `PLAN-MENSAJES.md` |
 | Entrada de los mensajes | `www/ia-entrada.js` (teléfono y servidor) · copias de `calidadPago` (index.html) y `acuerdoIncumplidoIA` (compromisos.js) | `entrada-cruda.mjs` (CI), `neg-libre-servidor.mjs` |
 | Pendientes y campana | `compromisos.js` (`_itemPanel`, `_datosFicha`, avisos) · `PendientesContrato.kt`, `AvisosCompromisos.kt` · `SITIO_FUNCIONES` en `PendientesDirectos.kt` | `espejo-pendientes.mjs`, `PendientesContratoTest.kt` |
 | Ficha: fotos, pendientes, botones y menú | `_fichaPendientes`, `_fotoFicha`, `accionCliente`, `_abrirMenuCliente` · `FichaCompleta.kt`, `AccionesFicha.kt` | `espejo-ficha-acciones.mjs`, `FichaAccionesTest.kt` |
@@ -311,7 +315,7 @@ Enganches entre piezas (se llenan al cargar cada plugin): `ArranqueNativo.sesion
 | `PROMPT_V3` | `netlify/functions/armar-prompt.mjs` | `true` (en `false`, todo vuelve al prompt de siempre) |
 | `AMPLIADO` · `EN_LIBRE` | `netlify/lib/prompt-gestor.mjs` | `true` · `true` (v424: en `false`, el alcance de la v423 · el número libre con su prompt de siempre) |
 | `NOTA_MANDA` | `netlify/lib/prompt-gestor.mjs` | `true` (v429: en `false`, «Detalles a saber» vuelve al final y opcional, y el día de la nota no cambia el «hoy») |
-| `LECTORES_NOTA` | `netlify/lib/prompt-gestor.mjs` | `true` (v430: en `false`, la nota entra entera como en la v429, sin lectores; el prompt queda idéntico al de la v429) |
+| `LECTORES_NOTA` | `netlify/lib/prompt-gestor.mjs` | `true` (v431: en `false`, la nota entra entera como en la v429, sin lectores; el prompt queda idéntico al de la v429) |
 | `MENSAJE_CRUDO_SERVIDOR` · `MEMORIA_NATIVA` | `ia-mensajes.js` | `true` · `true` |
 | `FOTOS_Y_PENDIENTES_DIRECTOS` · `ACCIONES_NATIVAS` | `FichaCompleta.kt` · `AccionesFicha.kt` | `true` |
 | `DIRECTO` · `ACCIONES_NATIVAS` | `PendientesDirectos.kt` | `true` |
@@ -357,7 +361,7 @@ minutos con la caché de Gradle llena.
   `--sin-historia`), `entrada-cruda` (v418), `memoria-escrita` y
   `espejo-mensaje` (v419), `sin-webview`, `espejo-ruta-banco` y
   `espejo-escaneo-alta` (v419), `lexico-gestor` (v422), `prompt-gestor-prueba` (v423,
-  ampliada en la v424), `nota-del-gestor` (v430, con `--sin-historia`),
+  ampliada en la v424), `nota-del-gestor` (v431, con `--sin-historia`),
   `neg-libre-servidor` y `memoria-nativa`, y las pruebas JUnit.
 - **Fuera del CI**: los espejos (`espejo-hoy`, `espejo-cartera`,
   `espejo-cartera-contrato`, `espejo-cartera-todos` (v428), `espejo-ficha`, `espejo-escrituras`,

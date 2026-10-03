@@ -5596,7 +5596,7 @@ const _RX_SILENCIO_CTX = new RegExp([
   // «ayer le escribi y nada» · «le mande mensaje y no dijo nada»
   '(?:escrib|mand)\\w*[^.;]{0,40}\\by\\s+nada\\b',
   'no\\s+' + _PRON + _AUX + 'dijo\\s+nada',
-  // v430 · Las formas cortas, como se escriben de pie: «le mandé msj ayer,
+  // v431 · Las formas cortas, como se escriben de pie: «le mandé msj ayer,
   // nada», «todavía nada», «ni lee», «sin resp», «cero respuesta», «no agarra
   // el teléfono», «no me regresó la llamada». «Nada más», «nada que ver» y
   // «nada de presión» no son silencio; «no toma llamadas en el trabajo» es su

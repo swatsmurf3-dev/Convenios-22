@@ -76,7 +76,7 @@ object PendientesDirectos {
     const val ACCIONES_NATIVAS = true
 
     /** El mismo SITIO_FUNCIONES de www/ia-mensajes.js (espejo-pendientes.mjs lo compara). */
-    const val SITIO_FUNCIONES = "https://cobros2.netlify.app/.netlify/functions"
+    const val SITIO_FUNCIONES = "https://magenta-chaja-f4a2b0.netlify.app/.netlify/functions"
 
     private val hilo = Executors.newSingleThreadScheduledExecutor(java.util.concurrent.ThreadFactory { r ->
         Thread(r, "Pendientes").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }

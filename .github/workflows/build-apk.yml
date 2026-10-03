@@ -2336,7 +2336,7 @@ jobs:
         run: |
           node herramientas/prompt-gestor-prueba.mjs
 
-      # Paso propio (v430): los lectores de «Detalles a saber»
+      # Paso propio (v431): los lectores de «Detalles a saber»
       # (leerNotaGestor). Sin red: la lectura del catalogo de notas, el
       # prompt que sale, la revision que caza lo que de la nota no se dice
       # (prueba negativa y mutacion), un modelo obediente en toda la matriz

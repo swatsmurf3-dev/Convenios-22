@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────
-// nota-del-gestor.mjs — los lectores de «Detalles a saber» (v430).
+// nota-del-gestor.mjs — los lectores de «Detalles a saber» (v431).
 //
 // leerNotaGestor (netlify/lib/prompt-gestor.mjs) lee la nota por tipo y el
 // código cambia el mensaje: el ángulo (o una oración propia de la nota), el
@@ -69,7 +69,7 @@ const CATALOGO = [
   ['su esposa es la que contesta', ['terceros'], null],
   ['el numero es de la hija', ['terceros'], null],
   ['tiene un puesto en el mercado', ['lugar'], null],
-  // La parte del día de otro lugar no es tu paso a su domicilio (v430, revisión).
+  // La parte del día de otro lugar no es tu paso a su domicilio (v431, revisión).
   ['vende comida en el mercado, ahi lo encuentro en la mañana', ['lugar'], null, undefined, r => !r.cuando && !r.cats.includes('franja')],
   ['esta en la tarde en su puesto', ['lugar'], null, undefined, r => !r.cuando],
   ['siempre cumple, es buen cliente', ['buena'], null, undefined, r => r.trato === 'Gusto en saludarlo nuevamente.' && r.sinCeder && r.no.includes('parcial')],
@@ -231,7 +231,7 @@ const CASOS_C = [
   ['Me pidió revisar si había alguna oferta el día de hoy', 'Lo de la oferta que me pidió ya lo estoy revisando, eso lo autoriza el banco, en cuanto tenga respuesta le aviso', false],
   ['Quería información hoy', 'Le comento que su atraso se compone de tres pagos vencidos, si tiene algún abono puedo pasar a su domicilio', true],
   ['Quería información hoy', 'Le aviso que hoy me toca andar por su zona, si tiene oportunidad de dar algún abono puedo pasar a su domicilio a recibirlo', false],
-  // No quiere que pases a su domicilio (revisión adversarial v430, x02/y09): no se le ofrece.
+  // No quiere que pases a su domicilio (revisión adversarial v431, x02/y09): no se le ofrece.
   ['no quiere que pase a su casa', 'Le aviso que hoy me toca andar por su zona, si tiene oportunidad de dar algún abono o un parcial puedo pasar a su domicilio a recibirlo', true],
   ['no quiere que pase a su casa', 'Hoy ando trabajando por su zona, si le es posible dar algún abono, aunque sea un parcial, con gusto se lo recibo en su casa', true],
   ['no quiere que pase a su casa', 'Si tiene oportunidad de dar algún abono, nada más me avisa por aquí', false],
@@ -268,7 +268,7 @@ function mensajeObediente(system, { oferta = '', ej = 0 } = {}) {
   const comillas = l => [...l.matchAll(/«([^»]*)»/g)].map(m => m[1]);
   const ejemplos = t => { const s = sec(t); const i = s.findIndex(l => l.startsWith('Así lo escribe')); return s.slice(i + 1).filter(l => l.startsWith('- ')).map(l => l.slice(2)); };
   const ofertaTxt = oferta ? 'un pago de ' + (oferta.match(/\$[\d,]+/) || ['$2,500'])[0] + ' para liquidar su cuenta' : '';
-  // (v430: o el día de la promesa del cliente, «Que el sábado pases a su domicilio…».)
+  // (v431: o el día de la promesa del cliente, «Que el sábado pases a su domicilio…».)
   const diaN = (system.match(/Tu nota dice que pasas por su zona ([^:]+): /) || system.match(/Tu paso es (.+?) \(lo dice tu nota\)/) || system.match(/\nQue (.+?) pases a su domicilio/) || [])[1] || '';
   const angEj = t => { const e = ejemplos(t); return (e[ej % e.length] || e[0] || '').replace(/«…»/g, ofertaTxt); };
   const dialogo = /## Qué buscas\nQue te cuente/.test(system);
@@ -368,7 +368,7 @@ ok(L('le pagan los viernes').cats.includes('ingreso') && !L('le pagan los vierne
 ok(L('mañana me paga').fijo.id === 'comento', '«mañana me paga»: promesa de mañana');
 ok(L('lo liquidaron del trabajo').cats.includes('economica') && !L('lo liquidaron del trabajo').cats.includes('liquidar'), '«lo liquidaron del trabajo»: le cuesta, no quiere liquidar');
 
-// ── R · lo que cazó la revisión adversarial de la v430 ───────────────
+// ── R · lo que cazó la revisión adversarial de la v431 ───────────────
 console.log('\n── R · lo que cazó la revisión adversarial ──');
 const fijasDe = (o, extra, ahora) => armar(o, extra, ahora).gestor.fijas.join(' ');
 const leer = (n, o = {}) => P.leerNotaGestor(n, { ...LEER, ...o });
@@ -554,7 +554,7 @@ ok(!malSu.length && leer('me pidio que me comunicara hoy').cuenta === 'contacto'
 // Buen cliente negado.
 const malB = ['no siempre cumple', 'no es buen cliente', 'nunca es puntual', 'es poco cumplido'].filter(n => leer(n).cats.includes('buena'));
 ok(!malB.length && leer('siempre cumple, es buen cliente').cats.includes('buena') && leer('nunca falla').cats.includes('buena'), '«no siempre cumple», «no es buen cliente», «poco cumplido» no son buen cliente', malB.join(' · '));
-// La nota dice lo contrario (v430, revisión 2): va como texto, sin «Gusto en saludarlo nuevamente».
+// La nota dice lo contrario (v431, revisión 2): va como texto, sin «Gusto en saludarlo nuevamente».
 const malBC = ['siempre paga tarde', 'siempre paga atrasado', 'siempre paga, pero a fuerzas', 'siempre paga hasta que le insistes', 'buena gente pero no paga', 'siempre contesta pero no paga', 'es cumplido pero se atrasa', 'cumplido a medias']
   .filter(n => leer(n).cats.includes('buena'));
 const bienBC = ['siempre paga en la tarde', 'siempre paga, nunca falla', 'buen cliente, esta semana no pagó'].filter(n => !leer(n).cats.includes('buena'));

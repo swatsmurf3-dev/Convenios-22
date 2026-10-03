@@ -177,11 +177,11 @@ const fc = fijas({ extension: 'corto' });
 ok(/^(Hola, buenos días|Buenos días), señor Francisco, mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca\.$/.test(fc[0]) && fc.length === 2,
    'Corto: entrada y presentación en una sola frase', fc[0]);
 ok(/le (escribo otra vez|vuelvo a escribir|escribo de nuevo) por su crédito de Banco Azteca\.$/.test(fijas({ contexto: 'no me contesto la ultima vez' })[0]), 'no contesta: «le escribo otra vez…» (o de nuevo)');
-// v430: con la fecha de tu intento en la nota, la entrada la dice (sin reclamo).
+// v431: con la fecha de tu intento en la nota, la entrada la dice (sin reclamo).
 ok(/, le escribí ayer y (le vuelvo a escribir|hoy le escribo de nuevo) por su crédito\.$/.test(fijas({ contexto: 'no contesto los de ayer' })[0])
    && /, le escribí el martes 22 de septiembre y /.test(fijas({ contexto: 'No me contestó el día 22 de septiembre' })[0])
    && /, le marqué el lunes y /.test(fijas({ contexto: 'le marque el lunes y no contesto' })[0]),
-   'no contesta con fecha: «le escribí ayer…», «el martes 22 de septiembre», «le marqué el lunes…» (v430)', fijas({ contexto: 'no contesto los de ayer' })[0]);
+   'no contesta con fecha: «le escribí ayer…», «el martes 22 de septiembre», «le marqué el lunes…» (v431)', fijas({ contexto: 'no contesto los de ayer' })[0]);
 ok(/disculpe la molestia\.$/.test(fijas({ contexto: 'se molesta cuando le escribo' })[0]), 'le molesta: «disculpe la molestia»');
 ok(fijas({ incluirMonto: false })[2] === 'Le escribo por su cuenta (01-01-09300-1774740).', 'casilla del monto apagada: sin monto');
 ok(fijas({ montoManual: 0 })[2] === 'Le escribo por su cuenta (01-01-09300-1774740).', 'sin monto del PAX: no escribe el saldo del convenio como atraso');
@@ -576,12 +576,12 @@ for (const [cn, co] of Object.entries({ ...CH, 'líneas 6': { lineas: 6 }, 'hora
     if (!r.ok) malO.push(`${cn} · día ${k} · ej ${ejn + 1} [${x.gestor.angulo}] ${r.resumen} «${texto}»`);
   }
 ok(!malO.length, `${nO} mensajes de un modelo obediente con la nota («mañana», «a las 5», «en la tarde») pasan la revisión completa`, malO.slice(0, 2).join(' · '));
-// v430 (cambia una regla de la v429): la promesa del cliente sí mueve el paso;
+// v431 (cambia una regla de la v429): la promesa del cliente sí mueve el paso;
 // lo que el gestor dice de SU paso gana. «Saber qué pasó» no ofrece pasar.
 const rv = armar({ contexto: 'quedo de pagar el sabado' }), rvg = armar({ contexto: 'quedo de pagar el sabado, mañana paso' });
 ok(rv.gestor.angulo === 'comento' && /el sábado/.test(secc(rv.systemPrompt, 'Ángulo de este mensaje')) && rv.gestor.prohibir.some(x => x.src === '\\bhoy\\b')
    && rvg.gestor.angulo !== 'comento' && /mañana/.test(secc(rvg.systemPrompt, 'Ángulo de este mensaje')),
-   'nota del cliente («quedó de pagar el sábado»): el paso va el sábado; con «mañana paso» del gestor, mañana (v430)', rv.gestor.angulo + ' · ' + rvg.gestor.angulo);
+   'nota del cliente («quedó de pagar el sábado»): el paso va el sábado; con «mañana paso» del gestor, mañana (v431)', rv.gestor.angulo + ' · ' + rvg.gestor.angulo);
 ok(!armar({ etapa: 'dialogo', contexto: 'Mañana andaré en su zona' }).gestor.exigir.some(x => /ma\[ñn\]ana/.test(x.src || '')), '«Saber qué pasó» con nota de mañana: no ofrece pasar ni exige el día');
 // «a las 5»: la cifra es del gestor y no se pide la hora al cliente.
 // «a las 5»: no entra a cifrasExtra (encendía permitirCifras y apagaba «SIN cifras»).
@@ -630,12 +630,12 @@ ok(!ro.gestor.prohibir.some(e => e.src === '\\bhoy\\b') && /mañana/.test(secc(r
 // «Su esposa es la que contesta»: le escribe al cliente del saludo.
 const re = armar({ contexto: 'su esposa es la que contesta' });
 const msjEsposa = t => (G.validarSalidaIA(t, { contexto: 'mensajes', relacion: 'deudor', situacion: 'visita', permitirCifras: true, cifrasEsperadas: G.cifrasAutorizadasIA(518, '01-01-09300-1774740'), gestor: { ...re.gestor, fijas: [], cierre: '', clave: '' } }).criticos.find(x => x.id === 'gestor') || {}).detalle || '';
-// v430: la nota reconocida ya no entra al prompt (no la recita); la revisión caza
+// v431: la nota reconocida ya no entra al prompt (no la recita); la revisión caza
 // el femenino y a la esposa.
 ok(!/esposa/.test(re.systemPrompt) && /no a otra persona/.test(msjEsposa('Es un gusto saludarla por este medio. Le aviso que hoy paso por su zona.'))
    && /no se menciona a otra persona/.test(msjEsposa('Le aviso que hoy paso por su zona, si su esposa tiene algún abono.'))
    && !/otra persona/.test(msjEsposa('Es un gusto saludarlo por este medio. Le aviso que hoy paso por su zona.')),
-   '«su esposa es la que contesta»: no entra al prompt y la revisión caza «saludarla» con un «señor» y «su esposa» (v430)');
+   '«su esposa es la que contesta»: no entra al prompt y la revisión caza «saludarla» con un «señor» y «su esposa» (v431)');
 // «Ya pagó» con acento sí; la promesa sin acento, no. Con NOTA_MANDA en false, como la v428.
 ok(['pagó el sábado', 'depositó el viernes', 'abonó el lunes', 'transfirió ayer', 'ya liquidó', 'hizo su pago el sabado'].every(n => P.notaDiceYaPago(n))
    && !['abono el lunes sin falta', 'pago hoy en la tarde', 'queda de dar abono el sabado', 'su pago el viernes'].some(n => P.notaDiceYaPago(n)),
