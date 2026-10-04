@@ -51,7 +51,7 @@ export const NOTA_MANDA = true;
 const ZONA = 'America/Monterrey';
 const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
-function ahoraLocal(ahora = new Date()) {
+export function ahoraLocal(ahora = new Date()) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: ZONA, hour: 'numeric', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' })
     .formatToParts(ahora).map(x => [x.type, x.value]));
   const dow = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday);

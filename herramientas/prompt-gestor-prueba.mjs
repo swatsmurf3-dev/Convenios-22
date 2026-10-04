@@ -34,6 +34,10 @@ const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const de = r => pathToFileURL(join(RAIZ, r)).href;
 process.env.GEMINI_API_KEY = 'clave-de-prueba';
 delete process.env.CONVAU_PROMPT_V3;
+// v432: esto prueba el camino del MODELO (el prompt del gestor, su revisión y
+// sus vueltas). La ficha que cabe en el banco de Angel sale sin modelo con el
+// banco encendido; el banco tiene su propio paso (banco-angel.mjs).
+process.env.CONVAU_BANCO = 'apagado';
 
 const P = await import(de('netlify/lib/prompt-gestor.mjs'));
 const G = await import(de('www/ia-guardrail.js'));

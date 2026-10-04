@@ -30,8 +30,12 @@
 # escribe cada generación y la línea de diagnóstico, que la hoja de Kotlin
 # guarda y pinta tal cual). Si faltara, la función no cargaría: la hoja de
 # Kotlin se quedaría sin mensaje y el teléfono caería a su respaldo.
+#
+# v432: armar-prompt importa netlify/lib/banco-angel.mjs (el banco de Angel:
+# sus 60 mensajes, que el modo final entrega sin modelo). Si faltara, la
+# función no cargaría y todo caería al respaldo del teléfono.
 [functions]
-  included_files = ["www/ia-nucleo.js", "www/ia-guardrail.js", "www/ia-entrada.js", "www/ia-salida.js", "www/ia-nucleo-neg.js", "www/ia-nucleo-dir.js", "www/ia-nucleo-legal.js", "www/ia-nucleo-escaneo.js", "netlify/lib/callmebot.mjs", "netlify/lib/firebase-lectura.mjs", "netlify/lib/texto-aviso.mjs", "netlify/lib/repartir.mjs", "netlify/lib/prompt-gestor.mjs"]
+  included_files = ["www/ia-nucleo.js", "www/ia-guardrail.js", "www/ia-entrada.js", "www/ia-salida.js", "www/ia-nucleo-neg.js", "www/ia-nucleo-dir.js", "www/ia-nucleo-legal.js", "www/ia-nucleo-escaneo.js", "netlify/lib/callmebot.mjs", "netlify/lib/firebase-lectura.mjs", "netlify/lib/texto-aviso.mjs", "netlify/lib/repartir.mjs", "netlify/lib/prompt-gestor.mjs", "netlify/lib/banco-angel.mjs"]
 
 # ── AVISO AUTOMÁTICO POR WHATSAPP ───────────────────────────────────
 # Cada hora en punto, todo el día. En la mayoría de los pases no manda

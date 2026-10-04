@@ -262,6 +262,18 @@ import { armarGestorIA } from '../lib/prompt-gestor.mjs';
 // (armar-final, memoria-escrita y final-en-el-telefono), que es el de siempre.
 const PROMPT_V3 = true && process.env.CONVAU_PROMPT_V3 !== 'apagado';
 
+// ── EL BANCO DE ANGEL (v432) ─────────────────────────────────────────
+// Sus 60 mensajes, tal cual, con los datos del cliente (netlify/lib/
+// banco-angel.mjs). Cuando aplica (ficha, deudor, visita o «No sé si ya
+// pagó», Suave o Media, Normal o Detallado, con monto y sin nota, oferta,
+// sugerido, alternativa, líneas, teléfono ni promesa, antes de las 19:00: ver
+// bancoAplica), el modo final entrega su texto SIN llamar a Gemini (modelo
+// 'banco') y solo_prompt lo enseña como «BANCO · id». Si algo lanza, sigue el
+// camino de la v431 entero y el error va en el diagnóstico.
+// INTERRUPTOR: BANCO_ANGEL en banco-angel.mjs (CONVAU_BANCO=apagado lo apaga
+// para las herramientas). Con PROMPT_V3 apagado tampoco hay banco.
+import { BANCO_ANGEL, armarBancoAngel, variedadSinNombreBanco, PALANCA_BANCO_YA } from '../lib/banco-angel.mjs';
+
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -1252,10 +1264,45 @@ function salidaDelCrudo(dc, prompts, json, final, modelo) {
   };
 }
 
+/**
+ * v432 · Lo que se responde con el banco de Angel: la forma de siempre (un
+ * `gemini` con su texto, para que la memoria y el diagnóstico se escriban
+ * igual que con el modelo) y `modelo: 'banco'`. Los prompts son el id de la
+ * plantilla («BANCO · p07») y sus palancas ('banco:p07', 'banco-ya:…').
+ */
+function promptsDelBanco(banco) {
+  return { systemPrompt: 'BANCO · ' + banco.id, userPrompt: banco.texto, palancas: banco.palancas, banco: banco.diag };
+}
+function responderBanco(receta, banco, t0, delCrudo) {
+  const texto = banco.texto;
+  const modelo = 'banco';
+  const json = { candidates: [{ content: { role: 'model', parts: [{ text: texto }] }, finishReason: 'STOP' }], modelVersion: modelo };
+  const p = promptsDelBanco(banco);
+  const final = {
+    ok: true, texto, textoPrimero: texto, cortado: false, motivo: '',
+    revision: banco.revision, seRepitio: false, mejoro: false, pendiente: '', correccion: null,
+    receta: receta.nombre, opcionesRevision: receta.opciones,
+    tiempos: { primeraMs: 0, segundaMs: 0, totalMs: Date.now() - t0 },
+    banco: banco.diag,
+  };
+  if (!delCrudo) return responder(200, { ...p, modelo, gemini: json, final });
+  const sc = salidaDelCrudo(delCrudo, p, json, final, modelo);
+  // p08 y p20 abren con el nombre solo («Hola, Israel, …»): que no quede en la
+  // memoria de variedad, que es de TODOS los clientes.
+  sc.extras.memoriaEscrita = variedadSinNombreBanco(sc.extras.memoriaEscrita, banco.nombreCliente);
+  // El diagnóstico dice de dónde salió (sin prompt no hay ángulo que leer).
+  if (sc.extras.diagnostico) {
+    sc.extras.diagnostico = sc.extras.diagnostico.replace(/^  ángulo: .*$/m, `  ángulo:   banco · ${banco.id} (${banco.tipo === 'seguimiento' ? 'seguimiento' : 'primer mensaje'}, texto de Angel, sin modelo)`);
+  }
+  return responder(200, { ...p, modelo, gemini: json, final, ...sc.extras });
+}
+
 /** Primera petición del modo final: arma, genera y revisa. */
-async function responderFinal(entrada, prompts, apiKey, t0, delCrudo) {
+async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = null, bancoError = '') {
   const receta = recetaDelTelefono(entrada);
   if (receta.error) return responder(400, { error: { message: receta.error } });
+  // v432: el banco de Angel, sin modelo.
+  if (banco) return responderBanco(receta, banco, t0, delCrudo);
   // v423: con el prompt del gestor, la revisión sabe lo que se le pidió
   // (vGestor en ia-guardrail.js). Viaja en las opciones, así que también en
   // el paquete de la segunda vuelta si se pide aparte.
@@ -1299,11 +1346,14 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo) {
   }
   // Lo de siempre (prompts, modelo, gemini) más el bloque final: un
   // cliente que solo entienda la respuesta vieja la sigue entendiendo.
+  // v432: el banco lanzó y salió este camino; se dice.
+  if (bancoError) final.banco = { error: bancoError };
   if (!delCrudo) return responder(200, { ...prompts, modelo, gemini: json, final });
   // v419: con el crudo, lo que deja la generación. Si la segunda vuelta se
   // pide aparte, el paquete lleva la base del diagnóstico para rearmarlo.
   const sc = salidaDelCrudo(delCrudo, prompts, json, final, modelo);
   if (final.correccion) final.correccion.diag = sc.base;
+  if (bancoError) sc.extras.diagnostico = (sc.extras.diagnostico ? sc.extras.diagnostico + '\n\n' : '') + 'BANCO DE ANGEL\n  falló: ' + bancoError + '\n  salió por el camino de la v431';
   return responder(200, { ...prompts, modelo, gemini: json, final, ...sc.extras });
 }
 
@@ -1435,9 +1485,34 @@ export const handler = async (event) => {
     return responder(200, { prompt: texto, cual: entrada.cual });
   }
 
+  // v432 · El banco de Angel: solo en el modo final y en solo_prompt. Si
+  // lanza, el camino de la v431 sigue entero y el error viaja.
+  let banco = null, bancoError = '';
+  if (BANCO_ANGEL && PROMPT_V3 && (entrada.final === true || entrada.solo_prompt)) {
+    try {
+      banco = armarBancoAngel(entrada, { crudo: delCrudo ? delCrudo.crudo : null });
+    } catch (e) {
+      banco = null;
+      bancoError = String((e && e.message) || e || 'error desconocido');
+    }
+  }
+  // v432 · La vuelta del banco ('banco-ya:') sobrevive a los mensajes por el
+  // modelo: las palancas guardan dos rondas y dos generaciones por el modelo
+  // (de noche, con nota, Alta, Corto…) la sacaban; el historial que la rehace
+  // solo dura 30 días. Se copia a las palancas de este prompt (el prompt no
+  // cambia: armarGestorIA solo lee las 'gestor:' y 'gestor-cierre:').
+  if (BANCO_ANGEL && !banco && prompts && Array.isArray(prompts.palancas)) {
+    const pals = (entrada.memoria && Array.isArray(entrada.memoria.palancasGastadas)) ? entrada.memoria.palancasGastadas : [];
+    const ya = pals.filter(x => typeof x === 'string' && x.startsWith(PALANCA_BANCO_YA)).pop();
+    if (ya && !prompts.palancas.includes(ya)) prompts = { ...prompts, palancas: [...prompts.palancas, ya] };
+  }
+
   // solo_prompt: para diagnóstico y para comparar contra lo que arma el
-  // teléfono, sin gastar cuota de Gemini.
-  if (entrada.solo_prompt) return responder(200, prompts);
+  // teléfono, sin gastar cuota de Gemini. (v432: con el banco, «BANCO · id».)
+  if (entrada.solo_prompt) {
+    if (banco) return responder(200, { ...promptsDelBanco(banco), modelo: 'banco' });
+    return responder(200, bancoError ? { ...prompts, banco: { error: bancoError } } : prompts);
+  }
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -1449,7 +1524,7 @@ export const handler = async (event) => {
 
   // El modo final se desvía AQUÍ y no antes: todo lo de arriba (errores,
   // escaneo, solo_prompt, la llave) le aplica igual que al de siempre.
-  if (entrada.final === true) return await responderFinal(entrada, prompts, apiKey, t0, delCrudo);
+  if (entrada.final === true) return await responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco, bancoError);
 
   // Mensajes Directos manda una conversación de varios turnos; los otros
   // tres, un solo bloque de datos. Se respeta la forma que traiga cada uno.
