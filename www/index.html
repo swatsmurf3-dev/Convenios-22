@@ -9333,8 +9333,34 @@ function _msgOpcionesPlantilla(){
   return ops;
 }
 
+/**
+ * v431 · LA CANTIDAD QUE EL GESTOR ESCRIBIÓ, PARA LA PLANTILLA.
+ * Con plantilla, «Generar» no leía la hoja: {cuota} salía de
+ * c.cuotaSemanal, y a un cliente de ruta (la cartera del banco no trae
+ * cuota) le llegaba «Monto a pagar: $0» aunque el gestor hubiera escrito
+ * 1,533 en «Pago requerido». Lo reportó García. Es la cantidad de «Cifras
+ * del mensaje»: con el chip en Sugerido, el pago sugerido; si no (o si
+ * está vacío), el requerido. 0 si no escribió ninguna.
+ */
+function _msgMontoDeHoja(){
+  const n = id => Number(String(_msgVal(id)).replace(/\D/g,''))||0;
+  const oc = window._iaOpcionesCobrar ? window._iaOpcionesCobrar() : null;
+  const sug = n('ia-pago-sugerido');
+  return (oc && oc.valores.cifra==='sugerido' && sug>0) ? sug : n('ia-monto-manual');
+}
+
+/**
+ * v431 · Lo que el cliente no tiene NO sale en $0: la plantilla deja el
+ * {marcador} y _msgGenerar avisa en vez de mandar el texto.
+ */
+function _msgAvisoPlantillaSinCifra(falta){
+  return falta==='saldoPend'
+    ? 'Esta plantilla lleva el saldo pendiente total y este cliente no tiene cuota semanal o número de pagos para calcularlo: saldría $0. Usa Recordatorio o «Escribir con IA».'
+    : 'Este cliente no tiene cuota semanal y la plantilla saldría con $0. Escribe la cantidad en «Cifras del mensaje» (Pago requerido) o usa «Escribir con IA».';
+}
+
 /** Texto final de una plantilla, con los datos del cliente sustituidos. */
-function _msgTextoPlantilla(clave){
+function _msgTextoPlantilla(clave, montoHoja){
   const c = window.DB[window._wk];
   if(!c) return '';
 
@@ -9362,6 +9388,13 @@ function _msgTextoPlantilla(clave){
     gestor: (localStorage.getItem('nombreGestor')||'').trim()
             || (window.GESTOR_ACTIVO ? window.GESTOR_ACTIVO.nombre : 'Su gestor')
   };
+  // v431: sin cuota, {cuota} es lo que el gestor escribió en la hoja; sin
+  // eso, y sin cuota o número de pagos para {saldoPend}, el marcador se
+  // queda (aplicarPlantilla no toca lo que no está) y _msgGenerar avisa.
+  if(!(Number(c.cuotaSemanal)>0)){
+    if(montoHoja>0) vars.cuota = fmt(montoHoja); else delete vars.cuota;
+  }
+  if(!(Number(c.cuotaSemanal)>0 && Number(c.numeroPagos)>0)) delete vars.saldoPend;
   return aplicarPlantilla(tpls[clave], vars);
 }
 
@@ -9403,10 +9436,16 @@ async function _msgGenerar(valores){
   const elegida = (valores && valores.plantilla) || MSG_PLANTILLA_IA;
   if(_msgCombo()==='cliente:cobrar' && elegida !== MSG_PLANTILLA_IA){
     _msgAplicar(valores);
-    const texto = _msgTextoPlantilla(elegida);
+    const texto = _msgTextoPlantilla(elegida, _msgMontoDeHoja());
+    // v431: un {marcador} de dinero que quedó es un dato que el cliente no
+    // tiene. Las guardadas (pers:) se mandan tal cual, como siempre.
+    const falta = elegida.indexOf('pers:')===0 ? ''
+      : (texto.indexOf('{saldoPend}')>=0 ? 'saldoPend' : (texto.indexOf('{cuota}')>=0 ? 'cuota' : ''));
     _msgGenerando=false;
     if(!texto){
       _msgAviso='Esa plantilla quedó vacía. Revísala en Ajustes → Plantillas de WhatsApp.';
+    }else if(falta){
+      _msgAviso=_msgAvisoPlantillaSinCifra(falta);
     }else{
       _msgTexto=texto;
       _msgAviso='';

@@ -728,7 +728,7 @@ object MensajeHoja {
      * @param nombreGestorActivo GESTOR_ACTIVO.nombre (o null)
      */
     fun textoPlantilla(clave: String, cliente: Map<String, Any?>?, plantillas: Any?,
-                       nombreGestor: String?, nombreGestorActivo: String?): String {
+                       nombreGestor: String?, nombreGestorActivo: String?, montoHoja: Double = 0.0): String {
         val c = cliente ?: return ""
         if (clave.startsWith("pers:")) {
             val pl = personalizadas(plantillas)[clave.substring(5)]
@@ -755,8 +755,37 @@ object MensajeHoja {
             "numeroPagos" to txt(np),
             "gestor" to gestor
         )
+        // v431: sin cuota, {cuota} es lo que el gestor escribió en la hoja;
+        // sin eso, y sin cuota o número de pagos para {saldoPend}, el
+        // marcador se queda y generar() avisa en vez de mandar «$0».
+        val cuotaNum = CarteraContrato.numeroJs(c["cuotaSemanal"])
+        if (!(cuotaNum > 0)) {
+            if (montoHoja > 0) vars["cuota"] = CobroRapido.fmtJs(montoHoja) else vars.remove("cuota")
+        }
+        if (!(cuotaNum > 0 && CarteraContrato.numeroJs(c["numeroPagos"]) > 0)) vars.remove("saldoPend")
         return aplicarPlantilla(tpl, vars)
     }
+
+    /**
+     * v431 · _msgMontoDeHoja: la cantidad de «Cifras del mensaje» para la
+     * plantilla. Con el chip en Sugerido, el pago sugerido; si no (o si está
+     * vacío), el requerido. 0 si el gestor no escribió ninguna.
+     */
+    fun montoDeHoja(e: Estado): Double {
+        fun n(id: String): Double {
+            val d = CarteraContrato.numeroJs(digitos(campo(e, id)))
+            return if (d.isNaN() || d == 0.0) 0.0 else d
+        }
+        val sug = n("ia-pago-sugerido")
+        return if (e.cifra == "sugerido" && sug > 0) sug else n("ia-monto-manual")
+    }
+
+    /** v431 · _msgAvisoPlantillaSinCifra: lo que el cliente no tiene NO sale en $0. */
+    fun avisoPlantillaSinCifra(falta: String): String =
+        if (falta == "saldoPend")
+            "Esta plantilla lleva el saldo pendiente total y este cliente no tiene cuota semanal o número de pagos para calcularlo: saldría \$0. Usa Recordatorio o «Escribir con IA»."
+        else
+            "Este cliente no tiene cuota semanal y la plantilla saldría con \$0. Escribe la cantidad en «Cifras del mensaje» (Pago requerido) o usa «Escribir con IA»."
 
     /** Math.max(0, x): NaN si x es NaN. */
     private fun maxJs(a: Double, b: Double): Double = if (b.isNaN()) Double.NaN else maxOf(a, b)
@@ -825,9 +854,15 @@ object MensajeHoja {
         val elegida = if (v(valores["plantilla"])) txt(valores["plantilla"]) else PLANTILLA_IA
         if (combo(e) == "cliente:cobrar" && elegida != PLANTILLA_IA) {
             aplicar(e, valores)
-            val texto = textoPlantilla(elegida, cliente, plantillas, nombreGestor, nombreGestorActivo)
+            val texto = textoPlantilla(elegida, cliente, plantillas, nombreGestor, nombreGestorActivo, montoDeHoja(e))
+            // v431: un {marcador} de dinero que quedó es un dato que el
+            // cliente no tiene. Las guardadas (pers:) se mandan tal cual.
+            val falta = if (elegida.startsWith("pers:")) ""
+                else if (texto.contains("{saldoPend}")) "saldoPend"
+                else if (texto.contains("{cuota}")) "cuota" else ""
             e.generando = false
             if (texto.isEmpty()) e.aviso = "Esa plantilla quedó vacía. Revísala en Ajustes → Plantillas de WhatsApp."
+            else if (falta.isNotEmpty()) e.aviso = avisoPlantillaSinCifra(falta)
             else { e.texto = texto; e.aviso = "" }
             return Paso.Plantilla
         }

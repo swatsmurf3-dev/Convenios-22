@@ -393,6 +393,9 @@ async function hijoServidor(archivoEntrada, archivoSalida, wwwAlterado) {
   const { casos, crudos, referencias, zona } = JSON.parse(readFileSync(archivoEntrada, 'utf8'));
   console.log = () => {}; console.warn = () => {}; console.error = () => {};
   process.env.GEMINI_API_KEY = 'clave-de-prueba';
+  // v432: C compara los PROMPTS (crudo contra el cuerpo de siempre); el banco de
+  // Angel, que no usa prompt, se apaga aquí (lo prueba banco-angel.mjs).
+  process.env.CONVAU_BANCO = 'apagado';
   let FIJO = Date.now();
   const DateReal = Date;
   globalThis.Date = class extends DateReal {

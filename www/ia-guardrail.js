@@ -369,6 +369,9 @@ export const NO_DECIR_GESTOR_IA = [
   // los jueces de la v424 marcaron).
   { rx: /(^\s*|[.!,]\s+)Andando\b|\bpor\s+su\s+rumbo\b/u, nombre: 'frase sin verbo («Andando por…»)', enPrompt: false, cambio: 'escribe «ando por su zona» o «voy a andar por su zona»' },
   { rx: /\bhoy\s+andar[eé](?![\p{L}\p{N}])|\bandar[eé](?![\p{L}\p{N}])[^.!?]*\bhoy\b/iu, nombre: '«hoy andaré»', enPrompt: false, cambio: 'escribe «ando por su zona» o «voy a andar por su zona»' },
+  // v431: el modelo escribió «seja» en la prueba real (n12). Palabras del
+  // portugués que no existen en el español de aquí.
+  { rx: /\b(?:seja|sejam|voc[eê]|n[aã]o|obrigad[oa]|muito|hoje|amanh[aã]|dinheiro|pagamento|tamb[eé]m|até)(?![\p{L}\p{N}])/iu, nombre: 'palabra que no es del español', enPrompt: false, cambio: 'escríbelo en español de México' },
 ];
 
 // ── LA NOTIFICACIÓN DEL PROMPT DEL GESTOR (v424) ──────────────────────
@@ -441,9 +444,14 @@ function vGestor(texto, g) {
   // v424: el cierre pegado detrás de un punto («completo., quedo…») o dos comas.
   // («¿…?, de cualquier forma» sí es español: la coma tras la pregunta vale.)
   if (/[.!]\s*,|,\s*,/.test(t)) fallos.push('Puntuación rota («., » o «, ,»): una sola coma o un punto');
+  // v431: el cierre como su propia oración lleva su punto antes: «…qué se puede
+  // hacer Quedo pendiente…» salió así del modelo real y pasaba.
+  if (/[a-záéíóúñü0-9)]\s+(?:Quedo|Que\s+tenga)\b/.test(t)) fallos.push('Falta el punto antes del cierre («…hacer. Quedo pendiente…»)');
   // v424: lo que ya le mandó a esta persona no se repite (el modelo lo copiaba
   // cuando se le enseñaba en el prompt; ahora solo lo revisa esto).
-  const copia = Array.isArray(g.anteriores) ? frasesCompartidasIA(libre, g.anteriores, 9) : '';
+  // v431: lo que el prompt manda copiar (`propias`: el ejemplo del ángulo que la
+  // nota fija, que ya no rota) no cuenta como repetido.
+  const copia = Array.isArray(g.anteriores) ? frasesCompartidasIA(libre, g.anteriores, 9, Array.isArray(g.propias) ? g.propias : []) : '';
   if (copia) fallos.push('Ya se lo dijiste igual en otro mensaje («' + copia + '»): dilo con otras palabras');
   return fallos.length
     ? res('gestor', 'critico', false, fallos.join(' | ') + '.')
@@ -451,13 +459,14 @@ function vGestor(texto, g) {
 }
 
 // La primera secuencia de `n` palabras que `texto` comparte con alguno de
-// `otros` (sin mayúsculas ni signos), o '' si ninguna (v424).
-export function frasesCompartidasIA(texto, otros, n) {
+// `otros` (sin mayúsculas ni signos), o '' si ninguna (v424). Las que también
+// están en `exentas` no cuentan (v431).
+export function frasesCompartidasIA(texto, otros, n, exentas = []) {
   const pal = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
-  const vistos = new Set();
-  for (const o of otros) { const p = pal(o); for (let i = 0; i + n <= p.length; i++) vistos.add(p.slice(i, i + n).join(' ')); }
+  const grupos = lista => { const out = new Set(); for (const o of lista || []) { const p = pal(o); for (let i = 0; i + n <= p.length; i++) out.add(p.slice(i, i + n).join(' ')); } return out; };
+  const vistos = grupos(otros), fuera = grupos(exentas);
   const p = pal(texto);
-  for (let i = 0; i + n <= p.length; i++) { const s = p.slice(i, i + n).join(' '); if (vistos.has(s)) return s; }
+  for (let i = 0; i + n <= p.length; i++) { const s = p.slice(i, i + n).join(' '); if (vistos.has(s) && !fuera.has(s)) return s; }
   return '';
 }
 

@@ -1018,7 +1018,7 @@ window.borrarHistorialNegociacionIA = function(){
 
 // ── Build visible para verificar EN PANTALLA qué versión corre (el síntoma "mis arreglos no
 // cambian nada" suele ser caché HTTP/SW sirviendo el archivo viejo).
-const BUILD_IA = 'build 03-oct-A · v430 · la app llama al sitio de Netlify magenta-chaja-f4a2b0 (cobros2 se quedó sin uso del plan)';
+const BUILD_IA = 'build 04-oct-A · v432 · el banco de Angel (sus 60 mensajes, sin IA)';
 
 // ═══════════════════════════════════════════════════════════════════════
 // PANEL V2 — versión completa hecha desde 0 (todas las opciones, cero bugs de estado)

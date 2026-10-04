@@ -2332,9 +2332,46 @@ jobs:
       # cuando aplica, la base que se copia, la variedad de angulos, el tipo
       # de cliente, la revision vGestor (con fallos plantados que tiene que
       # cazar) y el modo final con Gemini simulado.
+      # (v432: corre con el banco de Angel apagado por dentro, CONVAU_BANCO,
+      # porque prueba el camino del modelo; el banco tiene su paso abajo.)
       - name: Validar el prompt del gestor (prompt-gestor-prueba)
         run: |
           node herramientas/prompt-gestor-prueba.mjs
+
+      # Paso propio (v431): los lectores de «Detalles a saber»
+      # (leerNotaGestor). Sin red: la lectura del catalogo de notas, el
+      # prompt que sale, la revision que caza lo que de la nota no se dice
+      # (prueba negativa y mutacion), un modelo obediente en toda la matriz
+      # de chips y los falsos positivos de las reglas. Sin historia de git
+      # no compara contra la v429 (lo dice).
+      - name: Validar los lectores de la nota (nota-del-gestor)
+        run: |
+          node herramientas/nota-del-gestor.mjs --sin-historia
+
+      # Paso propio (v432): el banco de Angel (netlify/lib/banco-angel.mjs):
+      # sus 60 mensajes como plantillas que armar-prompt entrega sin llamar al
+      # modelo cuando la ficha cabe en su alcance. Sin red: la fidelidad contra
+      # su archivo (herramientas/banco-angel-ejemplos.md) con sus dos cambios y
+      # ninguno mas, el render en toda la matriz (huecos, concordancia, cifras,
+      # negritas, gestor, saludo y despedida de la hora; de noche no hay
+      # banco), la seleccion por el handler (sin repetir hasta agotar,
+      # regenerar da otra y no gasta la vuelta, la vuelta nueva no empieza con
+      # las ultimas que recibio, el seguimiento solo si hoy ya se le mando esta
+      # cuenta, nada del otro credito despues (su cuenta escrita como sea) y
+      # 20 minutos o mas, dos creditos
+      # con el mismo telefono, "hace un momento" con tope, la vuelta que
+      # sobrevive a los mensajes por el modelo y la rehecha, 40 clientes con
+      # arranques distintos, la cartera de 300 clientes en 8 semanas, 30
+      # mensajes a cada cliente sin la misma primera frase seguida, el reparto
+      # del orden, el nombre fuera de la memoria de todos, el alcance), pruebas
+      # negativas plantadas que tienen que salir en rojo y el interruptor: con
+      # CONVAU_BANCO=apagado nada sale del banco y lo de fuera de su alcance
+      # sale igual encendido que apagado (salvo la palanca de la vuelta que el
+      # camino del modelo arrastra). Sin historia de git no compara apagado
+      # contra la v431 byte por byte (lo dice). Tarda unos 30 s.
+      - name: Validar el banco de Angel (banco-angel)
+        run: |
+          node herramientas/banco-angel.mjs --sin-historia
 
       # Paso propio (v418): el modo crudo de armar-prompt. La ficha, la
       # negociacion v1 y el numero libre de la hoja mandan los datos tal
@@ -2374,9 +2411,13 @@ jobs:
       # dice como regenerarla. Ademas: las tablas de los chips son las del
       # motor, el crudo de la negociacion directa y de la respuesta legal
       # arma la misma entrada que el telefono, y negativos plantados.
+      # v431, plantilla-sin-cero: una plantilla de "Que mandar" nunca sale
+      # con $0 (cliente de ruta sin cuota: lleva lo que el gestor escribio,
+      # o avisa), con la v430 plantada como negativo.
       - name: Validar la hoja Mensaje de Kotlin (espejo-mensaje)
         run: |
           node herramientas/espejo-mensaje.mjs
+          node herramientas/plantilla-sin-cero.mjs
 
       # Paso propio (v419): la app arranca sin WebView (ArranqueNativo).
       # sin-webview revisa que todo lo que JS hacía al oír un evento tenga

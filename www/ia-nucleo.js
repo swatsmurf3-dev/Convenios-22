@@ -5595,7 +5595,25 @@ const _RX_SILENCIO_CTX = new RegExp([
   'ni\\s+sus\\s+luces',
   // «ayer le escribi y nada» · «le mande mensaje y no dijo nada»
   '(?:escrib|mand)\\w*[^.;]{0,40}\\by\\s+nada\\b',
-  'no\\s+' + _PRON + _AUX + 'dijo\\s+nada'
+  'no\\s+' + _PRON + _AUX + 'dijo\\s+nada',
+  // v431 · Las formas cortas, como se escriben de pie: «le mandé msj ayer,
+  // nada», «todavía nada», «ni lee», «sin resp», «cero respuesta», «no agarra
+  // el teléfono», «no me regresó la llamada». «Nada más», «nada que ver» y
+  // «nada de presión» no son silencio; «no toma llamadas en el trabajo» es su
+  // horario, no esto.
+  //   Solo tu intento (escribí, mandé, marqué, llamé…), no el del cliente
+  //   («quedó de llamarme», «me mandó su comprobante») ni tu pendiente
+  //   («llamarle mañana»); y «nada» cierra la cláusula: «contestó, nada
+  //   nuevo», «nada urgente» y «nada raro» no son silencio.
+  '\\b(?:escribi|mande|marque|llame|escribiendo|mandando|marcando|llamando)\\b(?:(?!contest|respond)[^.;]){0,40}(?:[,\\-]\\s*|\\by\\s+)(?:todavia\\s+|aun\\s+)?nada(?:\\s+(?:todavia|aun))?\\s*(?:$|[.;,!?\\-])',
+  // «ni lee ni escribe» es que no sabe leer; «ni responde lo del pago», que
+  // contesta y se va por otro lado.
+  '\\bni\\s+(?:me\\s+|lo\\s+|la\\s+)?(?:contest|respond|lee\\b(?!\\s+ni\\s+escrib)|leyo\\b|leid)(?!\\w*\\s+(?:a\\s+)?(?:lo|sobre|acerca)\\b)',
+  '\\bsin\\s+resp\\b',
+  '\\b(?:nada|cero)\\s+(?:de\\s+)?respuesta\\b',
+  'no\\s+(?:h?a\\s+)?dado\\s+respuesta',
+  '\\bno\\s+(?:agarra|levanta)\\s+(?:el\\s+)?(?:telefono|cel\\w*|llamadas?)',
+  'no\\s+' + _PRON + '(?:regres|devolv)\\w*\\s+(?:la|las|mis)\\s+llamadas?'
 ].join('|'), 'i');
 
 // ── Y LA OTRA MITAD, QUE NO ES SILENCIO (v329) ───────────────────────

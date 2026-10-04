@@ -60,6 +60,8 @@ const SILENCIO = [
   'no da respuesta',
   'no ha leído nada',
   'sin responder desde hace dos semanas',
+  'le mande msj ayer, nada',
+  'le marque, nada',
 ];
 
 // El reves: aqui SI hubo respuesta, o la nota va de otra cosa. Un falso
@@ -74,6 +76,10 @@ const HABLO = [
   'pidio que le llamara en la tarde',
   'dice que ya pago, trae comprobante',
   'no tiene para el pago completo pero abona algo',
+  'le marque y contesto, nada nuevo',
+  'contesta pero ni responde lo del pago',
+  'es señor grande, ni lee ni escribe',
+  'llamarle mañana, nada urgente',
 ];
 
 console.log('\n── A · se enciende con la familia del silencio ──');
