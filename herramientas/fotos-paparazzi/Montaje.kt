@@ -158,7 +158,16 @@ object Reloj {
         ch.javaClass.getDeclaredField("mLastFrameTimeNanos").apply { isAccessible = true }.setLong(ch, BASE + nanos)
         try {
             corriendo.setBoolean(ch, true)
-            handlerDelegate.getMethod("executeCallbacks", Long::class.javaPrimitiveType).invoke(null, uptime())
+            try {
+                handlerDelegate.getMethod("executeCallbacks", Long::class.javaPrimitiveType).invoke(null, uptime())
+            } catch (e: Throwable) {
+                // Una transacción de fragmento que dejó encolada una prueba
+                // ANTERIOR (otra Activity, otro hilo de anfitrión) revienta al
+                // correr aquí. No es de esta pantalla: se suelta y el resto
+                // de la cola sigue en el cuadro siguiente.
+                val c = generateSequence(e) { it.cause }.firstOrNull { it is IllegalStateException }
+                if (c?.message?.contains("main thread of fragment host") != true) throw e
+            }
             val ctx = renderAction.getMethod("getCurrentContext").invoke(null)
             val datos = ctx.javaClass.getMethod("getSessionInteractiveData").invoke(ctx)
             val cbs = datos.javaClass.getMethod("getChoreographerCallbacks").invoke(datos)
