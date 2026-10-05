@@ -358,6 +358,15 @@ Necesita Java 17 y el SDK de Android: `bash herramientas/preparar-android.sh`
 los instala si faltan (unos 2 minutos). La compilación tarda unos 3–4
 minutos con la caché de Gradle llena.
 
+**`fotos-paparazzi.py`** toma una foto de cada pantalla nativa con
+Paparazzi (Hoy, Cartera, Mensajes, Ajustes y paneles, ficha, nuevo/editar,
+login, intro, pendientes, diálogos; normal y Modo Sol) sin teléfono ni
+Firebase. Arma el proyecto con `compilar-local.py`, le agrega Paparazzi
+solo a esa copia (Gradle 8.7) y corre las pruebas de
+`herramientas/fotos-paparazzi/`: `Montaje.kt` llama al `onCreate` real de
+cada Activity y `CarteraDePrueba.kt` alimenta los contratos de `nucleo/`
+con una cartera inventada a escala real. Fuera del CI; unos 2 minutos.
+
 - **En el CI** (si fallan, no hay APK): las de Kotlin/XML
   (`balance-kotlin`, `override-en-clase`, `miembros-fuera`, `referencias-xml`,
   `ciclo-de-vida`, `vistas-de-textura`, `raiz-de-hoja`, `include-pisa-id`,
