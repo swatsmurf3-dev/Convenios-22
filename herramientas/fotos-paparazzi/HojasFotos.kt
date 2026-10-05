@@ -121,6 +121,20 @@ abstract class HojasCasos(modoSol: Boolean) : Base(modoSol) {
         fotoHoja(a, fondo)
     }
 
+    /** v439: el final del alta (ubicación, fotos, escaneo y Guardar). */
+    @Test fun nuevoClienteAbajo() {
+        val fondo = fondoHoy()
+        val a = anfitrion()
+        val hoja = mx.controla.convau.NuevoClienteSheet()
+        hoja.arguments = FormularioNativo.argumentos(FormularioNativo.Sesion(null, null))
+        hoja.zonasJson = FormularioNativo.zonasJson(null)
+        hoja.show(a.supportFragmentManager, "nuevoClienteSheet")
+        fotoHoja(a, fondo) { _ ->
+            val sv = hoja.requireView() as androidx.core.widget.NestedScrollView
+            sv.scrollTo(0, sv.getChildAt(0).height)
+        }
+    }
+
     @Test fun editarCliente() {
         val (clave, _) = CarteraDePrueba.primero { it["tipo"] == "convenio" && (it["telefono"] as String).isNotEmpty() }
         val fondo = fondoHoy()

@@ -1,0 +1,540 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  NUEVO Y EDITAR CLIENTE EN GALA (v439) — el tablero «App-Nuevo» del lienzo.
+  Ver PLAN-GALA.md §11. Lo infla NuevoClienteSheet con Gala.FORMULARIO
+  (FormularioGala.layout()); con el interruptor apagado este archivo ni se
+  infla y sheet_nuevo_cliente.xml sigue entero (ahí están los porqués de
+  cada campo: la zona escribible, la ubicación, las fotos, el escaneo).
+
+  LOS MISMOS IDS Y LOS MISMOS TIPOS DE VISTA que sheet_nuevo_cliente.xml,
+  en el MISMO orden: cambia el dibujo (vidrio, oro, la letra Gala, íconos
+  de línea en vez de emoji), no los campos. Se agrega solo el rótulo
+  «ALTA DE CLIENTE» de la cabecera.
+-->
+<androidx.core.widget.NestedScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="@drawable/gala_bg_hoja"
+        android:paddingStart="22dp"
+        android:paddingEnd="22dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="30dp">
+
+        <View
+            android:layout_width="40dp"
+            android:layout_height="5dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginBottom="18dp"
+            android:background="@drawable/gala_bg_agarre" />
+
+        <TextView
+            android:id="@+id/tvRotuloFormulario"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/gala_sans_semi"
+            android:letterSpacing="0.24"
+            android:text="Alta de cliente"
+            android:textAllCaps="true"
+            android:textColor="@color/gala_oro"
+            android:textSize="11.5sp" />
+
+        <!-- v419: con id para que el modo editar de FormularioNativo diga «Editar cliente». -->
+        <TextView
+            android:id="@+id/tvTituloFormulario"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Nuevo cliente"
+            android:textColor="@color/gala_tinta"
+            android:textSize="40sp"
+            android:fontFamily="@font/gala_serif"
+            android:includeFontPadding="false"
+            android:layout_marginBottom="8dp" />
+
+        <TextView
+            android:id="@+id/tvSubtituloFormulario"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Datos, condiciones, zona y notas. Ubicación, fotos y escaneo se completan en el siguiente paso."
+            android:fontFamily="@font/gala_sans"
+            android:lineSpacingMultiplier="1.3"
+            android:textColor="@color/gala_tenue"
+            android:textSize="14sp"
+            android:layout_marginBottom="22dp" />
+
+        <!-- ── Sección 1: datos del cliente ── -->
+        <TextView style="@style/GalaFormSeccion" android:text="Datos del cliente" />
+
+        <TextView android:id="@+id/etiquetaNum" style="@style/GalaFormEtiqueta" android:text="Número de cliente" />
+        <EditText
+            android:id="@+id/campoNum"
+            style="@style/GalaFormCampo"
+            android:hint="Ej. C-001"
+            android:inputType="text" />
+
+        <TextView style="@style/GalaFormEtiqueta" android:text="Nombre completo" />
+        <EditText
+            android:id="@+id/campoNombre"
+            style="@style/GalaFormCampo"
+            android:hint="Nombre"
+            android:inputType="textPersonName|textCapWords" />
+
+        <TextView style="@style/GalaFormEtiqueta" android:text="Teléfono" />
+        <EditText
+            android:id="@+id/campoTelefono"
+            style="@style/GalaFormCampo"
+            android:hint="10 dígitos"
+            android:inputType="phone"
+            android:layout_marginBottom="22dp" />
+
+        <!-- ── Sección 2: condiciones del convenio ── -->
+        <TextView style="@style/GalaFormSeccion" android:text="Condiciones del convenio" />
+
+        <TextView style="@style/GalaFormEtiqueta" android:text="Tipo" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="14dp">
+
+            <TextView
+                android:id="@+id/btnTipoConvenio"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="5dp"
+                android:gravity="center"
+                android:text="Convenio"
+                android:textAllCaps="false"
+                android:textSize="15sp"
+                android:fontFamily="@font/gala_sans_semi"
+                android:clickable="true"
+                android:focusable="true" />
+
+            <TextView
+                android:id="@+id/btnTipoRuta"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_weight="1"
+                android:layout_marginStart="5dp"
+                android:gravity="center"
+                android:text="Ruta"
+                android:textAllCaps="false"
+                android:textSize="15sp"
+                android:fontFamily="@font/gala_sans_semi"
+                android:clickable="true"
+                android:focusable="true" />
+        </LinearLayout>
+
+        <TextView style="@style/GalaFormEtiqueta" android:text="Día de pago" />
+        <Spinner
+            android:id="@+id/spinnerDia"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:background="@drawable/gala_bg_campo"
+            android:layout_marginBottom="14dp"
+            android:popupBackground="@color/gala_plano" />
+
+        <!-- Condicionales de convenio — se ocultan por completo en Ruta -->
+        <LinearLayout
+            android:id="@+id/grupoCondicionesConvenio"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView style="@style/GalaFormEtiqueta" android:text="Deuda total ($)" />
+            <EditText
+                android:id="@+id/campoDeuda"
+                style="@style/GalaFormCampo"
+                android:hint="5000"
+                android:inputType="numberDecimal" />
+
+            <TextView style="@style/GalaFormEtiqueta" android:text="Pago inicial ($)" />
+            <EditText
+                android:id="@+id/campoInicial"
+                style="@style/GalaFormCampo"
+                android:hint="1000"
+                android:text="0"
+                android:inputType="numberDecimal" />
+
+            <TextView style="@style/GalaFormEtiqueta" android:text="Número de pagos semanales" />
+            <EditText
+                android:id="@+id/campoNpagos"
+                style="@style/GalaFormCampo"
+                android:hint="10"
+                android:inputType="number" />
+
+            <TextView style="@style/GalaFormEtiqueta" android:text="Cuota semanal ($)" />
+            <EditText
+                android:id="@+id/campoCuota"
+                style="@style/GalaFormCampo"
+                android:hint="400"
+                android:inputType="numberDecimal" />
+
+            <TextView style="@style/GalaFormEtiqueta" android:text="Fecha inicio convenio" />
+            <TextView
+                android:id="@+id/campoFecha"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:background="@drawable/gala_bg_campo"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:fontFamily="@font/gala_sans"
+                android:gravity="center_vertical"
+                android:text="Toca para elegir…"
+                android:textColor="@color/gala_tenue"
+                android:textSize="14sp"
+                android:clickable="true"
+                android:focusable="true"
+                android:layout_marginBottom="10dp" />
+
+            <TextView
+                android:id="@+id/tvResumen"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/gala_bg_info"
+                android:padding="12dp"
+                android:textColor="@color/gala_tinta"
+                android:textSize="12.5sp"
+                android:visibility="gone"
+                android:layout_marginBottom="8dp"
+                tools:visibility="visible"
+                tools:text="10 pagos de $400 ($4,000 en cuotas) + $1,000 inicial = $5,000 total" />
+        </LinearLayout>
+
+        <View android:layout_width="match_parent" android:layout_height="8dp" />
+
+        <!-- ── Sección 4: zona y notas ── -->
+        <TextView style="@style/GalaFormSeccion" android:text="Zona y notas" />
+
+        <TextView style="@style/GalaFormEtiqueta" android:text="Zona" />
+        <!-- CORREGIDO — problema real en campo: "no me deja elegir zona".
+             Era un Spinner alimentado SOLO con las zonas que ya existen
+             en Firebase. Si esa lista venía vacía (todavía sin cargar, o
+             sencillamente sin zonas dadas de alta), el desplegable no
+             tenía nada que elegir y el formulario quedaba en un callejón
+             sin salida: no había forma de escribir una zona nueva.
+
+             Un AutoCompleteTextView resuelve las dos cosas con un solo
+             campo: sugiere las zonas existentes al tocarlo (igual que el
+             desplegable de antes) y además deja escribir una que no
+             existe todavía. Así dar de alta un cliente nunca depende de
+             que alguien haya creado la zona primero. -->
+        <AutoCompleteTextView
+            android:id="@+id/campoZona"
+            style="@style/GalaFormCampo"
+            android:hint="Escribe o elige una zona…"
+            android:inputType="textCapWords"
+            android:imeOptions="actionNext"
+            android:maxLines="1"
+            android:completionThreshold="0"
+            android:dropDownHeight="260dp"
+            android:popupBackground="@color/gala_plano"
+            android:layout_marginBottom="14dp" />
+
+        <TextView style="@style/GalaFormEtiqueta" android:text="Notas (opcional)" />
+        <EditText
+            android:id="@+id/campoNotas"
+            style="@style/GalaFormCampo"
+            android:hint="Referencias, observaciones…"
+            android:inputType="text"
+            android:layout_marginBottom="22dp" />
+
+        <!-- ═══ UBICACIÓN — mismo criterio que obtenerUbicacionActualDirecta()
+             en el HTML: GPS + reverse-geocode, con el domicilio editable a
+             mano por si el gestor prefiere escribirlo o corregirlo. ═══ -->
+        <TextView style="@style/GalaFormSeccion" android:text="Ubicación" />
+        <TextView style="@style/GalaFormEtiqueta" android:text="Domicilio" />
+        <EditText
+            android:id="@+id/campoDomicilio"
+            style="@style/GalaFormCampo"
+            android:hint="Calle, número, colonia, ciudad…"
+            android:inputType="textPostalAddress"
+            android:layout_marginBottom="8dp" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="4dp">
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnObtenerUbicacion"
+                style="@style/Widget.AppCompat.Button"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_weight="1"
+                android:background="@drawable/gala_bg_btn_vidrio"
+                android:stateListAnimator="@null"
+                android:textAllCaps="false"
+                android:textColor="@color/gala_tinta"
+                android:textSize="13sp"
+                                android:drawableStart="@drawable/gala_ic_llegar"
+                android:drawablePadding="8dp"
+                android:drawableTint="@color/gala_oro"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:fontFamily="@font/gala_sans_semi"
+                android:text="Obtener ubicación actual" />
+            <!-- Deshabilitado hasta que haya una ubicación capturada —
+                 no hay nada que ver en el mapa antes de eso. Mismo
+                 criterio que verEnMapa() ya usa en el HTML: solo abre
+                 Google Maps por fuera, con el punto exacto, sin pedir
+                 ruta (search/?api=1&query=lat,lng, confirmado contra
+                 la documentación oficial de Google). -->
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnVerEnMapa"
+                style="@style/Widget.AppCompat.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="46dp"
+                android:layout_marginStart="8dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="14dp"
+                android:background="@drawable/gala_bg_btn_vidrio"
+                android:stateListAnimator="@null"
+                android:textAllCaps="false"
+                android:textColor="@color/gala_tinta"
+                android:textSize="13sp"
+                android:contentDescription="Ver en el mapa"
+                android:drawableStart="@drawable/gala_ic_mapa"
+                android:drawableTint="@color/gala_oro_claro"
+                android:text="" />
+        </LinearLayout>
+        <!-- v419: el selector de mapa nativo (MapaSelectorSheet). Oculto en el
+             camino de siempre; FormularioNativo lo enseña en modo nativo. -->
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnElegirEnMapa"
+            style="@style/Widget.AppCompat.Button"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="4dp"
+            android:background="@drawable/gala_bg_btn_vidrio"
+            android:stateListAnimator="@null"
+            android:textAllCaps="false"
+            android:textColor="@color/gala_tinta"
+            android:textSize="13sp"
+            android:visibility="gone"
+            android:drawableStart="@drawable/gala_ic_pin"
+            android:drawablePadding="8dp"
+            android:drawableTint="@color/gala_oro"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:fontFamily="@font/gala_sans_semi"
+            android:text="Elegir en mapa" />
+        <TextView
+            android:id="@+id/estadoUbicacion"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/gala_tenue"
+            android:textSize="11sp"
+            android:layout_marginBottom="22dp" />
+
+        <!-- ═══ FOTOS — mismo mecanismo que fotos-cliente.js ya usa
+             (window.__tomarFotoNativa, Capacitor Camera real), solo que
+             disparado y mostrado con vistas nativas en vez del <input>
+             HTML. Persona y domicilio, mismo criterio de tamaño máximo
+             que MAX_LADO ya define allá. ═══ -->
+        <TextView style="@style/GalaFormSeccion" android:text="Fotos" android:layout_marginTop="4dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="8dp">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:orientation="vertical"
+                android:gravity="center">
+                <FrameLayout
+                    android:layout_width="96dp"
+                    android:layout_height="96dp">
+                    <ImageView
+                        android:id="@+id/fotoPersonaPreview"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/gala_bg_campo"
+                        android:scaleType="centerCrop"
+                        android:visibility="gone"
+                        android:contentDescription="Foto de la persona" />
+                    <TextView
+                        android:id="@+id/fotoPersonaPlaceholder"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/gala_bg_campo"
+                        android:gravity="center"
+                        android:paddingTop="36dp"
+                        android:drawableTop="@drawable/gala_ic_persona"
+                        android:drawableTint="@color/gala_tenue"
+                        android:text="" />
+                </FrameLayout>
+                <TextView style="@style/GalaFormEtiqueta" android:text="Persona" android:layout_marginTop="6dp" android:gravity="center" android:layout_width="match_parent" />
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btnFotoPersona"
+                    style="@style/Widget.AppCompat.Button"
+                    android:layout_width="match_parent"
+                    android:layout_height="38dp"
+                    android:layout_marginTop="4dp"
+                    android:background="@drawable/gala_bg_btn_vidrio"
+                    android:stateListAnimator="@null"
+                    android:textAllCaps="false"
+                    android:textColor="@color/gala_tinta"
+                    android:textSize="12sp"
+                    android:text="Cámara" />
+                <TextView
+                    android:id="@+id/quitarFotoPersona"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:padding="4dp"
+                    android:text="Quitar"
+                    android:textColor="@color/gala_tenue"
+                    android:textSize="10sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:orientation="vertical"
+                android:gravity="center">
+                <FrameLayout
+                    android:layout_width="96dp"
+                    android:layout_height="96dp">
+                    <ImageView
+                        android:id="@+id/fotoDomicilioPreview"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/gala_bg_campo"
+                        android:scaleType="centerCrop"
+                        android:visibility="gone"
+                        android:contentDescription="Foto del domicilio" />
+                    <TextView
+                        android:id="@+id/fotoDomicilioPlaceholder"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/gala_bg_campo"
+                        android:gravity="center"
+                        android:paddingTop="36dp"
+                        android:drawableTop="@drawable/gala_ic_casa"
+                        android:drawableTint="@color/gala_tenue"
+                        android:text="" />
+                </FrameLayout>
+                <TextView style="@style/GalaFormEtiqueta" android:text="Domicilio" android:layout_marginTop="6dp" android:gravity="center" android:layout_width="match_parent" />
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btnFotoDomicilio"
+                    style="@style/Widget.AppCompat.Button"
+                    android:layout_width="match_parent"
+                    android:layout_height="38dp"
+                    android:layout_marginTop="4dp"
+                    android:background="@drawable/gala_bg_btn_vidrio"
+                    android:stateListAnimator="@null"
+                    android:textAllCaps="false"
+                    android:textColor="@color/gala_tinta"
+                    android:textSize="12sp"
+                    android:text="Cámara" />
+                <TextView
+                    android:id="@+id/quitarFotoDomicilio"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:padding="4dp"
+                    android:text="Quitar"
+                    android:textColor="@color/gala_tenue"
+                    android:textSize="10sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
+        <TextView
+            android:id="@+id/estadoFotos"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/gala_tenue"
+            android:textSize="11sp"
+            android:layout_marginBottom="18dp" />
+
+        <!-- ═══ ESCANEO — mismo análisis de Gemini que escanearAltaCliente()
+             ya usa (no se reimplementa el modelo en Kotlin), pero con la
+             foto tomada por cámara nativa y la revisión de resultado
+             pintada aquí mismo, en vez del área HTML de siempre. ═══ -->
+        <TextView android:id="@+id/etiquetaEscaneo" style="@style/GalaFormSeccion" android:text="Escaneo (opcional)" />
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnEscanear"
+            style="@style/Widget.AppCompat.Button"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginBottom="4dp"
+            android:background="@drawable/gala_bg_btn_vidrio"
+            android:stateListAnimator="@null"
+            android:textAllCaps="false"
+            android:textColor="@color/gala_tinta"
+            android:textSize="13sp"
+            android:drawableStart="@drawable/gala_ic_camara"
+            android:drawablePadding="8dp"
+            android:drawableTint="@color/gala_oro"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:fontFamily="@font/gala_sans_semi"
+            android:text="Escanear convenio, PAX o Sistema Regional" />
+        <TextView
+            android:id="@+id/estadoEscaneo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/gala_tenue"
+            android:textSize="11sp"
+            android:layout_marginBottom="8dp" />
+        <!-- Contenedor vacío por defecto — Kotlin lo llena con la
+             revisión de campos leídos + Aplicar/Descartar cuando hay un
+             resultado pendiente, mismo criterio de seguridad que ya
+             existe en HTML: nunca se aplica un dato leído sin que el
+             gestor lo confirme primero. -->
+        <LinearLayout
+            android:id="@+id/contenedorRevisionEscaneo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginBottom="22dp" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnContinuar"
+            style="@style/Widget.AppCompat.Button"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:background="@drawable/gala_bg_btn_oro"
+            android:stateListAnimator="@animator/gala_toque"
+            android:textAllCaps="false"
+            android:textColor="@color/gala_sobre_oro"
+            android:textSize="16sp"
+            android:fontFamily="@font/gala_sans_negrita"
+            android:text="Guardar cliente" />
+
+        <TextView
+            android:id="@+id/btnCancelarNuevo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center"
+            android:padding="10dp"
+            android:text="Cancelar"
+            android:fontFamily="@font/gala_sans_semi"
+            android:minHeight="48dp"
+            android:textAllCaps="false"
+            android:textColor="@color/gala_tenue"
+            android:textSize="12sp"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="?attr/selectableItemBackground" />
+
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

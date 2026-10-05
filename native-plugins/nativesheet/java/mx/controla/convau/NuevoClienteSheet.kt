@@ -12,7 +12,6 @@ import android.graphics.Matrix
 import android.net.Uri
 import android.provider.MediaStore
 import android.util.Base64
-import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
@@ -129,7 +128,12 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-        return inflater.inflate(R.layout.sheet_nuevo_cliente, container, false)
+        // v439: con Gala.FORMULARIO, el layout Gala (los mismos ids). Escrito aquí y
+        // no en FormularioGala para que raiz-de-hoja.py lo siga revisando.
+        return inflater.inflate(
+            if (Gala.FORMULARIO) R.layout.sheet_nuevo_cliente_gala else R.layout.sheet_nuevo_cliente,
+            container, false
+        )
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -155,7 +159,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         // sea uno de los siete (FormularioCliente.diaParaEditar lo conserva en
         // vez de volverlo «Lunes»). En el alta son los siete de siempre.
         val dias = FormularioCliente.opcionesDeDia(nativo?.alAbrir?.diaPago ?: FormularioCliente.DIAS[0])
-        spinnerDia.adapter = ArrayAdapter(requireContext(), R.layout.ns_item_spinner, dias)
+        spinnerDia.adapter = ArrayAdapter(requireContext(), FormularioGala.itemSpinner(), dias)
 
         // La zona viaja como JSON (misma idea que el historial de pagos en
         // ClienteSheet): son datos de texto simples, sin riesgo de tamaño.
@@ -176,7 +180,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
             for (i in 0 until arr.length()) zonasList.add(arr.getString(i))
         } catch (e: Exception) { /* sin zonas: el campo sigue siendo escribible */ }
         campoZona.setAdapter(
-            ArrayAdapter(requireContext(), R.layout.ns_item_spinner, zonasList)
+            ArrayAdapter(requireContext(), FormularioGala.itemSpinner(), zonasList)
         )
         // Al tocarlo muestra todas las zonas de una vez, sin obligar a
         // escribir una letra primero — que es lo que un desplegable hacía
@@ -188,10 +192,12 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
 
         fun actualizarTipoUI() {
             val esConvenio = tipoActual == "convenio"
-            btnTipoConvenio.setBackgroundResource(if (esConvenio) R.drawable.ns_bg_btn_primario else R.drawable.ns_bg_btn_secundario)
-            btnTipoRuta.setBackgroundResource(if (!esConvenio) R.drawable.ns_bg_btn_primario else R.drawable.ns_bg_btn_secundario)
-            btnTipoConvenio.setTextColor(Color.parseColor(if (esConvenio) "#0C0E0D" else "#F5F3EF"))
-            btnTipoRuta.setTextColor(Color.parseColor(if (!esConvenio) "#0C0E0D" else "#F5F3EF"))
+            // v439: fondos y letra por FormularioGala (en la v432, los de siempre).
+            val ctxTipo = requireContext()
+            btnTipoConvenio.setBackgroundResource(if (esConvenio) FormularioGala.fondoPrimario() else FormularioGala.fondoSecundario())
+            btnTipoRuta.setBackgroundResource(if (!esConvenio) FormularioGala.fondoPrimario() else FormularioGala.fondoSecundario())
+            btnTipoConvenio.setTextColor(if (esConvenio) FormularioGala.sobrePrimario(ctxTipo) else FormularioGala.tinta(ctxTipo))
+            btnTipoRuta.setTextColor(if (!esConvenio) FormularioGala.sobrePrimario(ctxTipo) else FormularioGala.tinta(ctxTipo))
             // Antes los campos de convenio aparecían/desaparecían de golpe.
             // TransitionManager es parte del SDK desde API 19 (sin librería
             // nueva) y anima el cambio de layout automáticamente — la
@@ -268,7 +274,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
             mostrarSelectorFecha(fechaSeleccionada) { iso, visible ->
                 fechaSeleccionada = iso
                 campoFecha.text = visible
-                campoFecha.setTextColor(Color.parseColor("#F5F3EF"))
+                campoFecha.setTextColor(FormularioGala.tinta(campoFecha.context))
                 actualizarResumen()
             }
         }
@@ -455,7 +461,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                     val partes = v.split("-").map { it.toInt() }
                     fechaSeleccionada = v
                     campoFecha.text = String.format(Locale.US, "%02d/%02d/%04d", partes[2], partes[1], partes[0])
-                    campoFecha.setTextColor(Color.parseColor("#F5F3EF"))
+                    campoFecha.setTextColor(FormularioGala.tinta(campoFecha.context))
                     actualizarResumen()
                 } catch (_: Exception) { /* fecha mal formada, se ignora */ }
             }),
@@ -477,16 +483,16 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
             if (avisoCuadre.isNotBlank()) {
                 val avisoView = TextView(requireContext()).apply {
                     text = avisoCuadre
-                    setTextColor(Color.parseColor("#FF7845"))
+                    setTextColor(FormularioGala.avisoTinta(context))
                     textSize = 11f
                     setPadding(10, 8, 10, 8)
-                    setBackgroundColor(Color.parseColor("#332A1F"))
+                    setBackgroundColor(FormularioGala.avisoFondo(context))
                 }
                 contenedor.addView(avisoView)
             }
             val resumenView = TextView(requireContext()).apply {
                 text = "Se leyeron $leidos de ${campos.size} datos. Verifícalos antes de aplicar."
-                setTextColor(Color.parseColor("#8A93A0"))
+                setTextColor(FormularioGala.tenue(context))
                 textSize = 11f
                 setPadding(4, 6, 4, 8)
             }
@@ -497,7 +503,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                 val ocupado = c.yaLleno()
                 val fila = TextView(requireContext()).apply {
                     text = if (ocupado) "${c.etiqueta}: $valor (ya tiene valor, no se toca)" else "${c.etiqueta}: $valor"
-                    setTextColor(if (ocupado) Color.parseColor("#8A93A0") else Color.parseColor("#F5F3EF"))
+                    setTextColor(if (ocupado) FormularioGala.tenue(context) else FormularioGala.tinta(context))
                     textSize = 12f
                     setPadding(4, 3, 4, 3)
                 }
@@ -508,9 +514,9 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                 orientation = android.widget.LinearLayout.HORIZONTAL
             }
             val btnAplicar = Button(requireContext()).apply {
-                text = "✅ Aplicar"
-                setBackgroundResource(R.drawable.ns_bg_btn_primario)
-                setTextColor(Color.parseColor("#0C0E0D"))
+                text = FormularioGala.textoAplicar()
+                setBackgroundResource(FormularioGala.fondoPrimario())
+                setTextColor(FormularioGala.sobrePrimario(context))
                 isAllCaps = false
                 layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 setOnClickListener {
@@ -528,9 +534,9 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                 }
             }
             val btnDescartar = Button(requireContext()).apply {
-                text = "✖ Descartar"
-                setBackgroundResource(R.drawable.ns_bg_btn_secundario)
-                setTextColor(Color.parseColor("#F5F3EF"))
+                text = FormularioGala.textoDescartar()
+                setBackgroundResource(FormularioGala.fondoSecundario())
+                setTextColor(FormularioGala.tinta(context))
                 isAllCaps = false
                 layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = 8 }
                 setOnClickListener {
@@ -690,7 +696,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                 try {
                     val partes = fechaSeleccionada.split("-").map { it.toInt() }
                     campoFecha.text = String.format(Locale.US, "%02d/%02d/%04d", partes[2], partes[1], partes[0])
-                    campoFecha.setTextColor(Color.parseColor("#F5F3EF"))
+                    campoFecha.setTextColor(FormularioGala.tinta(campoFecha.context))
                 } catch (e: Exception) { /* fecha en formato inesperado: se deja el texto de siempre */ }
             }
             val btnElegirEnMapa = view.findViewById<Button>(R.id.btnElegirEnMapa)
@@ -700,6 +706,8 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                 // Lo mismo que enseñaba EditarClienteSheet: sin número (no se
                 // edita) ni escaneo; «Editar cliente» y «Guardar cambios».
                 view.findViewById<TextView>(R.id.tvTituloFormulario)?.text = "Editar cliente"
+                // v439: el rótulo de la cabecera Gala (solo existe en ese layout).
+                view.findViewById<TextView>(R.id.tvRotuloFormulario)?.text = "Ficha del cliente"
                 view.findViewById<View>(R.id.tvSubtituloFormulario)?.visibility = View.GONE
                 view.findViewById<View>(R.id.etiquetaNum)?.visibility = View.GONE
                 campoNum.visibility = View.GONE
@@ -730,7 +738,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                         try {
                             val partes = a.fecha.split("-").map { it.toInt() }
                             campoFecha.text = String.format(Locale.US, "%02d/%02d/%04d", partes[2], partes[1], partes[0])
-                            campoFecha.setTextColor(Color.parseColor("#F5F3EF"))
+                            campoFecha.setTextColor(FormularioGala.tinta(campoFecha.context))
                         } catch (e: Exception) { /* fecha guardada en formato inesperado, se deja el placeholder */ }
                     }
                     actualizarTipoUI()
@@ -988,6 +996,8 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
         super.onStart()
         val d = dialog as? BottomSheetDialog ?: return
         val bottomSheet = d.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet) ?: return
+        // v439: en Gala la hoja dibuja su propio vidrio con las esquinas redondas.
+        if (Gala.FORMULARIO) bottomSheet.background = null
         val behavior = BottomSheetBehavior.from(bottomSheet)
         behavior.state = BottomSheetBehavior.STATE_EXPANDED
         behavior.skipCollapsed = true
@@ -1444,7 +1454,7 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
                 // equivocado devuelve null en silencio y el botón nunca
                 // diría nada. Se usa Button, que cubre a los dos.
                 v.findViewById<android.widget.Button>(R.id.btnEscanear)?.let { b ->
-                    b.text = if (texto.isBlank()) "📷 Escanear convenio, PAX o Sistema Regional" else texto
+                    b.text = if (texto.isBlank()) FormularioGala.textoEscanear() else texto
                 }
             }
 
@@ -1867,14 +1877,14 @@ class NuevoClienteSheet : BottomSheetDialogFragment() {
             cont.removeAllViews()
             val aviso = TextView(requireContext()).apply {
                 text = "Tu app de cámara no guardó la foto. Tómala con la cámara normal del teléfono y después elígela aquí."
-                setTextColor(Color.parseColor("#8A93A0"))
+                setTextColor(FormularioGala.tenue(context))
                 textSize = 11f
                 setPadding(4, 6, 4, 8)
             }
             val boton = Button(requireContext()).apply {
-                text = "🖼️ Elegir foto del teléfono"
-                setBackgroundResource(R.drawable.ns_bg_btn_secundario)
-                setTextColor(Color.parseColor("#F5F3EF"))
+                text = FormularioGala.textoGaleria()
+                setBackgroundResource(FormularioGala.fondoSecundario())
+                setTextColor(FormularioGala.tinta(context))
                 isAllCaps = false
                 setOnClickListener {
                     alTenerFoto = callback

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gala (v439) · el botón principal: el degradado de oro, con su onda. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#33FFFFFF">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="18dp" />
+            <gradient
+                android:angle="270"
+                android:endColor="@color/gala_oro_boton_abajo"
+                android:startColor="@color/gala_oro_boton_arriba" />
+        </shape>
+    </item>
+</ripple>
