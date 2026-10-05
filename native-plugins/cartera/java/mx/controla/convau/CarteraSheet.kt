@@ -53,7 +53,7 @@ import org.json.JSONObject
  *   vez de decir su valor con el mismo aspecto siempre.
  * · El mapa recibe un solo color: la intensidad hace el trabajo.
  */
-class CarteraSheet : AppCompatActivity() {
+class CarteraSheet : AppCompatActivity(), CampanaNav.Propia {
 
     /** Los cuatro JSON que antes iban como extras del Intent. Va en el
      *  cuerpo de la Activity, NO dentro del companion object: ahí solo se
@@ -162,6 +162,14 @@ class CarteraSheet : AppCompatActivity() {
         }
     }
 
+    /**
+     * v433 · Clientes en Gala (Gala.CLIENTES). Con el interruptor encendido
+     * esta pantalla infla cr_cartera_gala.xml y le pasa todo a CarteraGala;
+     * nada de lo de abajo (toolbar, mosaico, colonias, resumen) se crea.
+     * Con el interruptor apagado queda en null y la pantalla es la v432.
+     */
+    private var gala: CarteraGala? = null
+
     private lateinit var toolbar: MaterialToolbar
     private lateinit var appBar: AppBarLayout
     private lateinit var listaUrgencia: RecyclerView
@@ -232,6 +240,10 @@ class CarteraSheet : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         // v419: restaurada por Android sin la app detrás → se relanza la app (ArranqueNativo).
         if (ArranqueNativo.relanzarSiRestauradaSinApp(this, savedInstanceState)) return
+        if (Gala.CLIENTES) {
+            montarGala(savedInstanceState)
+            return
+        }
         setContentView(R.layout.cr_cartera)
 
         findViewById<com.google.android.material.floatingactionbutton.FloatingActionButton>(
@@ -308,6 +320,93 @@ class CarteraSheet : AppCompatActivity() {
     }
 
 
+    // ═══ v433 · CLIENTES EN GALA ═══════════════════════════════════════
+    // El mismo ciclo que el camino de siempre (buzón, datos pedidos si
+    // Android la recreó, atrás), con CarteraGala pintando. Ver PLAN-GALA.md.
+
+    private fun montarGala(savedInstanceState: Bundle?) {
+        setContentView(R.layout.cr_cartera_gala)
+        val g = CarteraGala(this)
+        gala = g
+        g.montar()
+        // Después de crear CarteraGala: CampanaNav le pasa el conteo al instalarse.
+        ShellNav.instalar(this, ShellNav.TAB_CARTERA, true)
+
+        // Atrás: en una lista vuelve al inicio; en el inicio, a Hoy (v426).
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (gala?.atras() == true) return
+                if (ShellNav.atrasAHoy(this@CarteraSheet)) return
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+            }
+        })
+
+        // «Ver los vencidos» desde Hoy abre esa lista; otros filtros se quitan.
+        try {
+            g.arrancarCon(CarteraNavegacion.filtrosParaMostrar())
+        } catch (err: Throwable) {
+            Traza.anota("CarteraSheet.galaFiltros", err)
+        }
+
+        // El buzón, igual que el camino de siempre (ver onCreate).
+        val datos = datosPendientes
+        datosPendientes = null
+        if (datos == null && savedInstanceState != null) pedirDatos()
+        aplicarActualizacion(
+            datos?.kpisJson ?: "{}",
+            datos?.gruposUrgenciaJson ?: "[]",
+            datos?.gruposZonaJson ?: "[]",
+            datos?.zonasDisponiblesJson ?: "[]"
+        )
+    }
+
+    /** Lo que pinta Gala cuando llegan datos: los mismos JSON, ya leídos. */
+    private fun aplicarGala(g: CarteraGala, kpisJson: String, gruposUrgenciaJson: String, gruposZonaJson: String) {
+        val o = try { JSONObject(kpisJson) } catch (_: Exception) { JSONObject() }
+        totalCartera = o.optInt("total", 0)
+        g.aplicar(totalCartera, o.optInt("vencidos", 0), parsearGrupos(gruposUrgenciaJson), parsearGrupos(gruposZonaJson))
+    }
+
+    /** Gala: tocar un cliente (renglón o reciente) abre su ficha, como siempre. */
+    internal fun verFichaGala(clienteId: String) {
+        val datos = JSObject()
+        datos.put("clienteId", clienteId)
+        ShellNav.fichaDirecta(this, clienteId)?.let { datos.put("fichaDirecta", it) }
+        CarteraSheetPlugin.notificar("verFichaCliente", datos)
+    }
+
+    /** Gala: pide los datos otra vez (el inicio necesita la cartera sin filtros). */
+    internal fun pedirDatosGala() {
+        try {
+            pedirDatos()
+        } catch (err: Throwable) {
+            Traza.anota("CarteraSheet.pedirDatosGala", err)
+        }
+    }
+
+    /** Gala: el botón de nuevo cliente de la cabecera. */
+    internal fun nuevoClienteGala() {
+        if (!FormularioNativo.abrirNuevo(this)) CarteraSheetPlugin.notificar("nuevoCliente", JSObject())
+    }
+
+    // CampanaNav.Propia: en Gala el conteo va en la tarjeta «Pendientes».
+    override fun campanaPropia(): Boolean = Gala.CLIENTES
+
+    override fun pendientesCambiaron(n: Int) {
+        gala?.pendientes(n)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        try {
+            gala?.alVolver()
+        } catch (err: Throwable) {
+            Traza.anota("CarteraSheet.galaAlVolver", err)
+        }
+    }
+    // ═══ fin de CLIENTES EN GALA (v433) ═════════════════════════════════
+
     override fun onStart() {
         super.onStart()
         instanciaAbierta = this
@@ -349,6 +448,7 @@ class CarteraSheet : AppCompatActivity() {
         // desprender y volver a engancharse, y este es el único momento
         // en que se sabe que no vuelve.
         if (::mapaZonas.isInitialized) mapaZonas.destruir()
+        gala?.destruir()
         super.onDestroy()
     }
 
@@ -392,6 +492,7 @@ class CarteraSheet : AppCompatActivity() {
     }
 
     private fun ponerFiltros(f: CarteraContrato.Filtros) {
+        gala?.let { it.ponerFiltros(f); return }
         if (!::btnEstado.isInitialized) return
         filtroEstado = f.estado.ifEmpty { null }
         filtroTipo = f.tipo.ifEmpty { null }
@@ -687,6 +788,10 @@ class CarteraSheet : AppCompatActivity() {
         gruposZonaJson: String,
         zonasDisponiblesJson: String
     ) {
+        gala?.let {
+            aplicarGala(it, kpisJson, gruposUrgenciaJson, gruposZonaJson)
+            return
+        }
         aplicarKpis(kpisJson)
         gruposUrgenciaActuales = parsearGrupos(gruposUrgenciaJson)
         gruposZonaActuales = parsearGrupos(gruposZonaJson)

@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  PALETA GALA (v433) — el diseño que Angel aprobó el 5-oct-2026.
+  Ver PLAN-GALA.md §1 y el tablero «Sistema Gala» del lienzo.
+
+  ═══ POR QUÉ VA APARTE DE colors_convau.xml ═══
+  Los cau_* se citan directo en cientos de layouts y en el Kotlin de
+  todas las pantallas. Cambiarlos cambiaría la app entera de un golpe,
+  sin interruptor posible (un recurso no se apaga con una constante).
+  Gala trae sus propios nombres y cada pantalla los usa solo cuando su
+  interruptor en Gala.kt está encendido.
+
+  Contraste medido sobre #0B0B0D (mínimo AA 4.5:1):
+    tinta 17.1 · secundario 11.9 · tenue 7.7 · apagado 5.7 · oro 11.1
+    salvia 11.2 · ámbar 11.9 · rosa 11.5 · acero 9.8
+
+  Las transparencias van en ARGB: 0B = 4.5 %, 0F = 6 %, 17 = 9 %,
+  1F = 12 %, 24 = 14 %, 59 = 35 %, 8C = 55 %, EB = 92 %, F0 = 94 %.
+
+  SIN values-night: con el Modo Sol encendido Gala se ve igual (ver
+  PLAN-GALA.md §4). El Sol de Gala llega en la v440.
+-->
+<resources>
+
+    <!-- ── Superficies ─────────────────────────────────────────── -->
+    <color name="gala_fondo">#0B0B0D</color>
+    <!-- El plano del mapa: un punto más claro que el fondo, para que el
+         mapa se lea como una pieza y no como manchas sueltas. -->
+    <color name="gala_plano">#121214</color>
+    <color name="gala_vidrio">#0BFFFFFF</color>
+    <color name="gala_vidrio_toque">#14FFFFFF</color>
+    <color name="gala_borde">#17FFFFFF</color>
+    <color name="gala_borde_fuerte">#1FFFFFFF</color>
+    <color name="gala_separador">#0FFFFFFF</color>
+    <!-- El buscador: casi opaco, porque la lista corre por debajo. -->
+    <color name="gala_campo">#EB141416</color>
+    <!-- La barra de abajo: sin desenfoque de fondo (Android lo da desde
+         la API 31), así que más opaca que en el lienzo para que el texto
+         de debajo no se lea a través. -->
+    <color name="gala_nav">#F0181715</color>
+    <color name="gala_burbuja">#EB1C1A16</color>
+    <color name="gala_hoja_arriba">#1E1D1A</color>
+    <color name="gala_hoja_abajo">#141311</color>
+
+    <!-- ── Tinta ───────────────────────────────────────────────── -->
+    <color name="gala_tinta">#F3EFE6</color>
+    <!-- El número de cliente: apenas más apagado que el nombre, para que
+         el renglón tenga jerarquía sin que el número pierda lectura. -->
+    <color name="gala_tinta_numero">#E7E1D4</color>
+    <color name="gala_secundario">#CFC9BD</color>
+    <color name="gala_tenue">#A7A196</color>
+    <color name="gala_apagado">#8F897D</color>
+    <!-- Lo que no se puede tocar (una letra del índice sin clientes). -->
+    <color name="gala_inactivo">#33FFFFFF</color>
+
+    <!-- ── Oro ─────────────────────────────────────────────────── -->
+    <color name="gala_oro">#D9C08A</color>
+    <color name="gala_oro_claro">#E8D5A6</color>
+    <color name="gala_oro_brillo">#F1E2B8</color>
+    <color name="gala_oro_boton_arriba">#EBD7A8</color>
+    <color name="gala_oro_boton_abajo">#C7A96C</color>
+    <!-- Texto sobre el botón de oro: 8.1:1 o más. -->
+    <color name="gala_sobre_oro">#1A1407</color>
+    <color name="gala_oro_velo">#24D9C08A</color>
+    <color name="gala_oro_velo_suave">#14D9C08A</color>
+    <color name="gala_oro_borde">#8CD9C08A</color>
+    <color name="gala_oro_borde_suave">#59D9C08A</color>
+    <color name="gala_oro_borde_fuerte">#B3D9C08A</color>
+
+    <!-- ── Estados (siempre con su texto, nunca solos) ─────────── -->
+    <color name="gala_salvia">#9CCFAF</color>
+    <color name="gala_ambar">#E9C47E</color>
+    <color name="gala_rosa">#F0B8B8</color>
+    <color name="gala_acero">#9DB8E8</color>
+    <color name="gala_lila">#CFC2F5</color>
+    <color name="gala_rosa_borde">#8CF0B8B8</color>
+    <color name="gala_salvia_borde">#809CCFAF</color>
+    <color name="gala_ambar_borde">#B3E9C47E</color>
+
+</resources>

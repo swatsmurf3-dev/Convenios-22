@@ -2,7 +2,7 @@
 
 > Para ubicarse rápido en el código. Complementa a `CLAUDE.md` (las
 > reglas); esto dice **dónde está cada cosa y cómo se conecta**.
-> Levantado sobre la v414 y actualizado en la v427. Los números de línea son aproximados: busca
+> Levantado sobre la v414 y actualizado en la v433. Los números de línea son aproximados: busca
 > por el nombre de la función.
 
 ---
@@ -204,7 +204,7 @@ los `.kt` y `res/` de `native-plugins/*/`.
 |---|---|---|---|
 | `shell/` | `ShellPlugin` · `ShellNav` · `Traza` | `activarMenuNativo`, `confirmar`, `elegirOpcion`, `modoSol`, `marcarPestana`, `leerTraza` | `navegar`, `telon` |
 | `hoy/` | `HoySheetPlugin` (+ `HoySheet`, `HoyAdapter`, panal) | `mostrarHoy`, `actualizarHoy`, `marcarSinConexion`, `cerrarHoy` | `hoyDia`, `hoySemana`, `hoyVerMes`, `hoyPideDatos`, `verFichaCliente`, `cobrarCliente`, `verVencidos`, `hoyCerrada`… |
-| `cartera/` | `CarteraSheetPlugin` (+ `MapaZonasView` Voronoi; v428: el renglón «Todos los clientes · A–Z» encima del mapa y su lista, en `CarteraSheet`) | `mostrarCartera`, `actualizarCartera`, `cerrarCartera` | `carteraPideDatos`, `verFichaCliente`… |
+| `cartera/` | `CarteraSheetPlugin` (+ `MapaZonasView` Voronoi; v428: el renglón «Todos los clientes · A–Z» encima del mapa y su lista, en `CarteraSheet`; **v433: Clientes en Gala**, `CarteraGala` + `CarteraGalaAdapter` + `cr_cartera_gala.xml` dentro de la misma `CarteraSheet`, y el mapa con `gala = true`) | `mostrarCartera`, `actualizarCartera`, `cerrarCartera` | `carteraPideDatos`, `verFichaCliente`… |
 | `mensaje/` | `MensajeSheetPlugin` (+ `MensajeCampos` por esquema) | `mostrarMensaje`, `actualizarMensaje`, `cerrarMensaje` | `msgGenerar`, `msgEnviar`, `msgGuardar`, `msgCombo`, `msgFoto`, `msgCerrada` |
 | `ajustes/` | `AjustesSheetPlugin` (+ `AjustesCampos` por esquema) | `mostrarAjustes`, `mostrarPanel`, `actualizarPanel`, `avisar` | `ajFila`, `ajAccion`, `ajVolver`, `ajCerrada`, `ajPanelCerrado` |
 | `nativesheet/` | `NativeSheet` (ficha, nuevo, editar, cámara) | `mostrarCliente`, `mostrarNuevoCliente`, `mostrarEditarCliente`, `mostrarDuplicados` | `accionCliente`, `guardarEdicionCliente`, `continuarNuevoCliente`… |
@@ -214,8 +214,9 @@ los `.kt` y `res/` de `native-plugins/*/`.
 | `avisos/` | `AvisosPlugin` (+ `AvisosNativos`, `AvisosCompromisos`, `AvisoAlarma`, `AvisosReinicio`) | `configurar`, `estado` | `avisosTomados` |
 | `memoria/` | `MemoriaIAPlugin` (+ `MemoriaIA`, SharedPreferences) | la memoria de los mensajes | `memoriaCambio` (v419) |
 | `prefs/` | `PrefsNativasPlugin` (+ `PrefsNativas`) | (v419) `leerTodo`, `escribir` | `prefsCambio` |
-| `nucleo/` | (sin plugin) `Cartera.kt`, `HoyContrato.kt`, `CarteraContrato.kt`, `CarteraTodos.kt` (v428), `FichaContrato.kt`, `FichaTurnos.kt`, `Escrituras.kt`, `AvisosContrato.kt`, `Voronoi.kt`, `EspejoArbol.kt`; v419: `RutaBanco`, `LoginReglas`, `FormularioCliente`, `UbicacionReglas`, `EscaneoAlta`, `MensajeHoja`, `MensajeCrudo`, `JsonJs`, `AgruparZonas`, `CentroEnvio`, `AjustesContrato`, `JsonPuro` | cálculo puro con **pruebas JUnit** en `nucleo/test/` | — |
-| `tema/` | colores y tipografía Material 3 (`values`, `values-night`) | — | — |
+| `nucleo/` | (sin plugin) `Cartera.kt`, `HoyContrato.kt`, `CarteraContrato.kt`, `CarteraTodos.kt` (v428), `ClientesGala.kt` (v433), `FichaContrato.kt`, `FichaTurnos.kt`, `Escrituras.kt`, `AvisosContrato.kt`, `Voronoi.kt`, `EspejoArbol.kt`; v419: `RutaBanco`, `LoginReglas`, `FormularioCliente`, `UbicacionReglas`, `EscaneoAlta`, `MensajeHoja`, `MensajeCrudo`, `JsonJs`, `AgruparZonas`, `CentroEnvio`, `AjustesContrato`, `JsonPuro` | cálculo puro con **pruebas JUnit** en `nucleo/test/` | — |
+| `tema/` | colores y tipografía Material 3 (`values`, `values-night`). **Ojo:** `tema/values-night/` no llega al APK (el CI solo copia `tema/values/`): el Modo Sol no cambia los colores `cau_*` desde la v382 (ver PLAN-GALA.md §4) | — | — |
+| `gala/` | (v433, sin plugin) **el diseño Gala**: fuentes en `res/font` (en el repo, OFL: `LICENCIA-FUENTES.txt`), `colors_gala.xml`, `type_gala.xml` (`TextAppearance.Gala.*`), íconos de línea `gala_ic_*`, el toque `animator/gala_toque`; `Gala.kt` (interruptores, curvas, fuentes), `GalaJoyas` (color por zona), `GalaVistas` (fondo, vidrio, semana, flujo, movimiento), `GalaBarra` (la barra de abajo vestida), `GalaEstado` (recientes y vista elegida). Plan y versiones: `PLAN-GALA.md` | — | — |
 
 ### Las piezas de la v419 (quién hace qué sin JS)
 
@@ -289,6 +290,7 @@ Enganches entre piezas (se llenan al cargar cada plugin): `ArranqueNativo.sesion
 | Navegación de Hoy y filtros de Cartera | `_hoyContratoNativo` con día/búsqueda · `_listaFiltradaCartera` · `HoyContrato.armarEn`, `CarteraContrato` | `espejo-hoy.mjs`, `espejo-cartera-contrato.mjs` |
 | Búsqueda de Cartera (v428: por palabras, sin acentos y por teléfono) | `_BUSQUEDA_POR_PALABRAS`, `_normalBusquedaCartera`, `_telefonoDeBusquedaCartera`, `_coincideBusquedaCartera` (index.html) · `CarteraContrato.BUSQUEDA_POR_PALABRAS`, `normalBusqueda`, `telefonoDeBusqueda`, `coincideBusqueda`. **Los dos interruptores valen igual** | `sin-webview.mjs` (CI: los dos interruptores), `espejo-cartera-contrato.mjs`, `CarteraContratoTest.kt` |
 | «Todos los clientes · A–Z» (orden, renglón, título, conteo, lista vacía) | `CarteraTodos.kt` · su transcripción en `espejo-cartera-todos.mjs` (no tiene gemelo en index.html: sin WebView solo lo pinta Kotlin) | `espejo-cartera-todos.mjs`, `CarteraTodosTest.kt` |
+| Listas de Clientes en Gala (grupos, letras, «Por completar», semana de mensajes, textos) | `ClientesGala.kt` (sin gemelo en JS; ordena con `CarteraTodos.ordenar`; la clave del historial es `MensajeCrudo.claveHistorial` y el avance del Centro, `CentroEnvio.PREFIJO_AVANCE`) | `ClientesGalaTest.kt` |
 | Cobro rápido | `cobroRapido` · `CobroRapido.kt` | `espejo-cobro-rapido.mjs`, `CobroRapidoTest.kt` |
 | Ruta del banco | `_rutaListaAJson` · `RutaBanco.kt` | `espejo-ruta-banco.mjs` (CI), `RutaBancoTest.kt` |
 | Login (sondeo, desempate, fijar gestor, textos) | `_entrarSinSelector`, `_fijarGestor`, `recuperarContrasena`, `_ajPasswordCambiar` · `LoginReglas.kt` | `espejo-login.mjs`, `LoginReglasTest.kt`, `sondeo-de-gestor.mjs` |
@@ -330,7 +332,8 @@ Enganches entre piezas (se llenan al cargar cada plugin): `ArranqueNativo.sesion
 | `ACTIVO` | `EspejoPendientes.kt`, `AvisosCompromisos.kt` | `true` |
 | `NAVEGAR_DIRECTO` · `COBRO_NATIVO` | `HoyNavegacion.kt` · `CobroNativo.kt` | `true` |
 | `FILTROS_DIRECTOS` | `CarteraNavegacion.kt` | `true` |
-| `LISTA_TODOS` · `ABRIR_LISTA_AL_ESCRIBIR` | `CarteraSheet.kt` | `true` · `true` (v428: false = sin el renglón ni la lista A–Z · escribir en el mapa solo enciende colonias, como en la v427) |
+| `LISTA_TODOS` · `ABRIR_LISTA_AL_ESCRIBIR` | `CarteraSheet.kt` | `true` · `true` (v428: false = sin el renglón ni la lista A–Z · escribir en el mapa solo enciende colonias, como en la v427). Solo cuentan con `Gala.CLIENTES` en false |
+| `BARRA` · `CLIENTES` | `gala/…/Gala.kt` | `true` · `true` (v433: false = la barra de abajo de la v432 · la Cartera de la v432 entera) |
 | `BUSQUEDA_POR_PALABRAS` | `CarteraContrato.kt` y `_BUSQUEDA_POR_PALABRAS` en `index.html` | `true` (v428; false = la búsqueda de la v421 a la v427. Se apagan los dos juntos) |
 | `ACTIVO` de cada espejo | `EspejoCartera.kt`, `EspejoFicha.kt`, `Escrituras.kt`, `AvisosContrato.kt` | `true` |
 | `ACTIVO` | `EspejoHoy.kt` | `true` |
@@ -359,7 +362,7 @@ los instala si faltan (unos 2 minutos). La compilación tarda unos 3–4
 minutos con la caché de Gradle llena.
 
 **`fotos-paparazzi.py`** toma una foto de cada pantalla nativa con
-Paparazzi (Hoy, Cartera, Mensajes, Ajustes y paneles, ficha, nuevo/editar,
+Paparazzi (Hoy, Clientes en Gala —inicio, listas, zona, vacía—, Mensajes, Ajustes y paneles, ficha, nuevo/editar,
 login, intro, pendientes, diálogos; normal y Modo Sol) sin teléfono ni
 Firebase. Arma el proyecto con `compilar-local.py`, le agrega Paparazzi
 solo a esa copia (Gradle 8.7) y corre las pruebas de

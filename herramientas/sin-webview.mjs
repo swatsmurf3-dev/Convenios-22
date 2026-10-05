@@ -247,11 +247,14 @@ function comprobar(kt, www, yml) {
     const atras = iA < 0 ? '' : navTodo.slice(iA, fA < 0 ? undefined : fA);
     const encendido = /const val ATRAS_COMO_PESTANAS = true/.test(navTodo);
     ok('«atrás» como en las pestañas' + (encendido ? '' : ' (ATRAS_COMO_PESTANAS en false: comportamiento de la v425)') +
-      ': en Cartera (atrás y la flecha ←), Mensajes y Ajustes va a Hoy por la barra (como tocar Hoy) y en Hoy pregunta «¿Salir de Convenios?» y Continuar cierra la app entera; con WebView, lo de siempre',
+      ': en Cartera (atrás y la flecha ←), Mensajes y Ajustes va a Hoy por la barra (como tocar Hoy) y en Hoy pregunta «¿Salir de Convenios?» y Continuar cierra la app entera; con WebView, lo de siempre' +
+      '; en Clientes Gala (v433) atrás en una lista vuelve al inicio y en el inicio va a Hoy',
       /^fun atrasAHoy\(activity: Activity\): Boolean \{\s*if \(!ATRAS_COMO_PESTANAS \|\| !ArranqueNativo\.sinJs\(\)\) return false/.test(atras) &&
       /if \(yaSeVa\(activity\)\) return true/.test(atras) &&
       /nav\.selectedItemId = R\.id\.shTabHoy/.test(atras) &&
       /if \(zonaActivaEnModoZona != null\) \{ volverAMosaico\(\); return \}\s*if \(ShellNav\.atrasAHoy\(this@CarteraSheet\)\) return\s*isEnabled = false/.test(car) &&
+      // v433: con Gala.CLIENTES la pantalla es la de Gala y su propio atrás.
+      /if \(gala\?\.atras\(\) == true\) return\s*if \(ShellNav\.atrasAHoy\(this@CarteraSheet\)\) return\s*isEnabled = false/.test(car) &&
       /toolbar\.setNavigationOnClickListener \{ if \(!ShellNav\.atrasAHoy\(this@CarteraSheet\)\) finish\(\) \}/.test(car) &&
       !/toolbar\.setNavigationOnClickListener \{ finish\(\) \}/.test(car) &&
       /onBackPressedDispatcher\.addCallback\(this, object : (androidx\.activity\.)?OnBackPressedCallback\(true\) \{\s*override fun handleOnBackPressed\(\) \{\s*if \(ShellNav\.atrasAHoy\(this@AjustesSheet\)\) return\s*isEnabled = false/.test(aj) &&
@@ -353,6 +356,9 @@ const negativas = [
   ['la recreación por configuración tratada como MainActivity nueva (v425)', () => comprobar(quitar(KT, 'ArranqueNativo.kt', /\{\s*mainRelanzada = true/, '{'), WWW, YML)],
   ['el arreglo puesto solo en un comentario (v425)', () => comprobar(quitar(KT, 'ArranqueNativo.kt', /(fun fueraDeSesion\(\) \{[\s\S]{0,1200}?)hoyAbierta = 0/, '$1// hoyAbierta = 0'), WWW, YML)],
   ['atrás en Cartera sin ir a Hoy (v426)', () => comprobar(quitar(KT, 'CarteraSheet.kt', /if \(ShellNav\.atrasAHoy\(this@CarteraSheet\)\) return\s*/), WWW, YML)],
+  // v433: CarteraSheet tiene dos «atrás» (el de Gala y el de la v432); cada uno, su negativa.
+  ['atrás en la Cartera de la v432 sin ir a Hoy (v426)', () => comprobar(quitar(KT, 'CarteraSheet.kt', /(volverAMosaico\(\); return \}[\s\S]*?)if \(ShellNav\.atrasAHoy\(this@CarteraSheet\)\) return\s*/, '$1'), WWW, YML)],
+  ['atrás en Clientes Gala sin volver al inicio (v433)', () => comprobar(quitar(KT, 'CarteraSheet.kt', /if \(gala\?\.atras\(\) == true\) return\s*/), WWW, YML)],
   ['atrás en Ajustes sin ir a Hoy (v426)', () => comprobar(quitar(KT, 'AjustesSheet.kt', /if \(ShellNav\.atrasAHoy\(this@AjustesSheet\)\) return\s*/), WWW, YML)],
   ['atrás en Hoy sale sin preguntar (v426)', () => comprobar(quitar(KT, 'HoySheet.kt', /preguntarSalir\(\)\s*return/, 'finish()\n                    return'), WWW, YML)],
   ['atrás a Hoy sin mover la barra (v426)', () => comprobar(quitar(KT, 'ShellNav.kt', /nav\.selectedItemId = R\.id\.shTabHoy/, 'Unit'), WWW, YML)],

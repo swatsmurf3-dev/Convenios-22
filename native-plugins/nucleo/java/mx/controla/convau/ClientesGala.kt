@@ -1,0 +1,518 @@
+package mx.controla.convau
+
+import java.text.Normalizer
+import java.util.Calendar
+import java.util.TimeZone
+
+/**
+ * ═══════════════════════════════════════════════════════════════════
+ * ClientesGala — las listas de Clientes en Gala (v433)
+ * ═══════════════════════════════════════════════════════════════════
+ *
+ * Qué cliente va en qué lista, en qué grupo y en qué orden; la letra del
+ * índice; qué días de la semana se le escribió; los títulos, subtítulos,
+ * textos del buscador y de la lista vacía; y las cuatro cifras de «Para
+ * atender». La pantalla (CarteraGala) solo pinta lo que sale de aquí.
+ * Ver PLAN-GALA.md §5.3 y §5.4.
+ *
+ * Kotlin PURO (CLAUDE.md §1): sin Android y sin org.json, para que lo
+ * verifique ClientesGalaTest en el CI. No tiene gemelo en JS: sin WebView
+ * solo lo pinta Kotlin, igual que CarteraTodos.
+ *
+ * ─────────────────────────────────────────────────────────────────
+ * LO QUE NO DECIDE AQUÍ
+ * ─────────────────────────────────────────────────────────────────
+ * El filtro de ESTADO y la BÚSQUEDA ya vienen aplicados: los aplica
+ * CarteraContrato.armar (los dos los pide la pantalla con
+ * CarteraNavegacion.cambioFiltro, como siempre). Aquí llegan los clientes
+ * que sobrevivieron y se decide lo que Gala agrega: el filtro de mensajes,
+ * «Por completar», los grupos y los textos.
+ *
+ * El orden es el de CarteraTodos.ordenar (colación española, «Sin nombre»
+ * al final, desempate por zona y por clienteId): una sola regla de orden
+ * para las dos pantallas.
+ *
+ * Ningún texto sale vacío (CLAUDE.md §8).
+ */
+object ClientesGala {
+
+    const val SIN_NOMBRE = CarteraTodos.SIN_NOMBRE
+    const val SIN_ZONA_TEXTO = CarteraTodos.SIN_ZONA_TEXTO
+
+    /** Lo que se ve en el renglón cuando el cliente no tiene número. */
+    const val SIN_NUMERO = "Sin número de cliente"
+
+    /** La letra de los nombres que no empiezan con una letra. */
+    const val LETRA_OTROS = "#"
+
+    /** Las letras del índice, en el orden del español. */
+    val INDICE: List<String> = listOf(
+        "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "Ñ",
+        "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"
+    )
+
+    /** El índice sale con más de estos grupos de letra. */
+    private const val GRUPOS_PARA_INDICE = 5
+
+    private const val BUSQUEDA_MAX = 30
+    private const val SEP = " · "
+
+    /** Un cliente como lo pinta Clientes: los datos crudos de ClienteCartera y su grupo. */
+    data class Cli(
+        val clienteId: String,
+        val nombre: Any?,
+        val numCliente: Any?,
+        val telefono: Any?,
+        /** CarteraContrato.SIN_ZONA cuando no tiene. */
+        val zonaKey: String,
+        val zonaTitulo: String,
+        /** El estado que calculó CarteraContrato: activo, vencido, liquidado o ruta. */
+        val estado: String,
+        /** La copia «eco» de un No contactable en su zona original. */
+        val eco: Boolean = false,
+    )
+
+    enum class Lista { TODOS, ZONA, COMPLETAR }
+
+    enum class Mensajes { TODOS, SIN, CON }
+
+    /** Cómo se ve la cabecera de un grupo. */
+    enum class Cabeza { LETRA, ZONA, TEXTO }
+
+    sealed class Item {
+        /** La cabecera de un grupo. `zonaKey` solo en los grupos por zona. */
+        data class Grupo(val titulo: String, val cuenta: String, val tipo: Cabeza, val zonaKey: String?) : Item()
+
+        /** Un renglón: el cliente y lo que se ve, ya resuelto. */
+        data class Renglon(
+            val cli: Cli,
+            val nombre: String,
+            val numero: String,
+            val zona: String,
+            /** VENCIDO o LIQUIDADO en las listas por zona; "" en las demás. */
+            val etiqueta: String,
+            /** La zona a la derecha (no en una zona, ni en los grupos por zona). */
+            val verZona: Boolean,
+            val primera: Boolean,
+            val ultima: Boolean,
+        ) : Item()
+    }
+
+    data class Resultado(
+        val items: List<Item>,
+        /** Letra → posición de su cabecera en `items`. Solo en las listas por letra. */
+        val letras: Map<String, Int>,
+        val conIndice: Boolean,
+        val tipoCabeza: Cabeza,
+        /** Cuántos clientes distintos quedaron. */
+        val filtrados: Int,
+        val titulo: String,
+        val subtitulo: String,
+        val buscador: String,
+        val vacioTitulo: String,
+        val vacioTexto: String,
+    )
+
+    data class Atender(val vencidos: Int, val sinMensaje: Int, val porCompletar: Int)
+
+    // ─────────────────────────────────────────────────────────────────
+    // TEXTO
+    // ─────────────────────────────────────────────────────────────────
+
+    private fun texto(v: Any?): String = if (v == null) "" else FichaContrato.texto(v)
+
+    private fun limpio(s: String): String = HoyContrato.palabras(s).joinToString(" ")
+
+    /** El nombre que se ve: sin espacios de más, «Sin nombre» si queda vacío. */
+    fun nombreVisible(v: Any?): String = limpio(texto(v)).ifEmpty { SIN_NOMBRE }
+
+    fun zonaVisible(zonaKey: String, zonaTitulo: String): String {
+        if (zonaKey == CarteraContrato.SIN_ZONA) return SIN_ZONA_TEXTO
+        return limpio(zonaTitulo).ifEmpty { SIN_ZONA_TEXTO }
+    }
+
+    fun numeroVisible(v: Any?): String = limpio(texto(v)).ifEmpty { SIN_NUMERO }
+
+    /** 1248 → «1,248», como lo escribe es-MX. Sin depender del Locale del teléfono. */
+    fun miles(n: Int): String {
+        val neg = n < 0
+        val d = (if (neg) -n.toLong() else n.toLong()).toString()
+        val sb = StringBuilder()
+        for ((i, c) in d.withIndex()) {
+            if (i > 0 && (d.length - i) % 3 == 0) sb.append(',')
+            sb.append(c)
+        }
+        return (if (neg) "-" else "") + sb
+    }
+
+    fun clientes(n: Int): String = if (n == 1) "1 cliente" else miles(n) + " clientes"
+
+    private fun citar(busqueda: String): String {
+        val b = limpio(busqueda)
+        return if (b.length > BUSQUEDA_MAX) b.substring(0, BUSQUEDA_MAX) + "…" else b
+    }
+
+    /**
+     * La letra del índice para un nombre ya visible. Sin acentos (Á → A,
+     * Ü → U) salvo la Ñ, que es letra propia en el índice. Lo que no empieza
+     * con una letra de la A a la Z va en «#».
+     */
+    fun letra(nombre: String): String {
+        val c = nombre.firstOrNull() ?: return LETRA_OTROS
+        if (c == 'Ñ' || c == 'ñ') return "Ñ"
+        val base = Normalizer.normalize(c.toString(), Normalizer.Form.NFD).firstOrNull() ?: return LETRA_OTROS
+        val m = base.uppercaseChar()
+        return if (m in 'A'..'Z') m.toString() else LETRA_OTROS
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // DATOS QUE FALTAN
+    // ─────────────────────────────────────────────────────────────────
+
+    /** Sin un teléfono de 10 dígitos no se le puede escribir ni marcar bien. */
+    fun sinTelefono(c: Cli): Boolean = texto(c.telefono).count { it in '0'..'9' } < 10
+
+    fun sinZona(c: Cli): Boolean = c.zonaKey == CarteraContrato.SIN_ZONA || limpio(c.zonaTitulo).isEmpty()
+
+    fun porCompletar(c: Cli): Boolean = sinTelefono(c) || sinZona(c)
+
+    // ─────────────────────────────────────────────────────────────────
+    // PARA ATENDER
+    // ─────────────────────────────────────────────────────────────────
+
+    /**
+     * Las cifras del inicio sobre la cartera completa (sin filtros). Cada
+     * cliente cuenta una vez aunque traiga su «eco». `vencidos` llega de
+     * kpis (CarteraContrato), el mismo número que la lista que abre.
+     */
+    fun atender(todos: List<Cli>, vencidos: Int, conMensaje: (Cli) -> Boolean): Atender {
+        val vistos = HashSet<String>()
+        var sinMsg = 0
+        var completar = 0
+        for (c in todos) {
+            if (c.eco || !vistos.add(c.clienteId)) continue
+            if (!conMensaje(c)) sinMsg++
+            if (porCompletar(c)) completar++
+        }
+        return Atender(vencidos, sinMsg, completar)
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // LAS LISTAS
+    // ─────────────────────────────────────────────────────────────────
+
+    private val TITULO_ESTADO = mapOf(
+        "vencido" to "Vencidos", "activo" to "Activos", "liquidado" to "Liquidados", "ruta" to "Ruta"
+    )
+
+    private val ETIQUETA = mapOf("vencido" to "VENCIDO", "liquidado" to "LIQUIDADO")
+
+    /** Lo que dicen los botones de filtro cuando filtran, para los textos. */
+    fun etiquetaFiltros(estado: String, mensajes: Mensajes): String = listOfNotNull(
+        TITULO_ESTADO[estado],
+        when (mensajes) { Mensajes.TODOS -> null; Mensajes.SIN -> "Sin mensaje"; Mensajes.CON -> "Con mensaje" }
+    ).joinToString(SEP)
+
+    /** El texto del buscador en el inicio. */
+    fun buscadorInicio(total: Int): String = "Buscar entre " + clientes(total)
+
+    /** Ordena A–Z con la regla de CarteraTodos y devuelve los clientes en ese orden. */
+    private fun ordenar(cs: List<Cli>): List<Pair<Cli, CarteraTodos.Renglon>> {
+        val entradas = cs.map { CarteraTodos.Entrada(it.clienteId, it.nombre, it.numCliente, it.zonaKey, it.zonaTitulo) }
+        return CarteraTodos.ordenar(entradas).map { cs[it.indice] to it }
+    }
+
+    /**
+     * Arma la lista.
+     *
+     * @param clientes los que dejó CarteraContrato con el estado y la
+     *        búsqueda puestos: gruposUrgencia para TODOS y COMPLETAR, los
+     *        de la zona (gruposZona, con sus «eco») para ZONA.
+     * @param zonaTitulo el nombre de la zona en ZONA (para títulos).
+     * @param zonaKey la clave de la zona en ZONA.
+     * @param estado el filtro de estado puesto ("" = todos).
+     * @param busqueda lo escrito en el buscador.
+     * @param base cuántos tiene la lista SIN filtros ni búsqueda: toda la
+     *        cartera, la zona entera o todos los «por completar». Es el
+     *        «de N» de los textos.
+     */
+    fun armar(
+        lista: Lista,
+        clientes: List<Cli>,
+        zonaKey: String?,
+        zonaTitulo: String?,
+        estado: String,
+        busqueda: String,
+        mensajes: Mensajes,
+        conMensaje: (Cli) -> Boolean,
+        base: Int,
+    ): Resultado {
+        val buscando = limpio(busqueda).isNotEmpty()
+        var cs = clientes
+        // El estado ya lo aplicó CarteraContrato. Se vuelve a aplicar (mismo
+        // criterio: estado(c) == filtro) porque al tocar «Vencidos» la
+        // pantalla se pinta ANTES de que lleguen los datos filtrados, y sin
+        // esto se verían por un instante todos los clientes por zona.
+        if (estado.isNotEmpty()) cs = cs.filter { it.estado == estado }
+        if (lista == Lista.COMPLETAR) cs = cs.filter { porCompletar(it) }
+        cs = when (mensajes) {
+            Mensajes.TODOS -> cs
+            Mensajes.SIN -> cs.filter { !conMensaje(it) }
+            Mensajes.CON -> cs.filter { conMensaje(it) }
+        }
+        val ordenados = ordenar(cs)
+
+        val grupos = ArrayList<Triple<Item.Grupo, List<Pair<Cli, CarteraTodos.Renglon>>, Boolean>>()
+        val tipo: Cabeza
+        when {
+            lista == Lista.ZONA -> {
+                tipo = Cabeza.TEXTO
+                val v = ordenados.filter { it.first.estado == "vencido" }
+                val resto = ordenados.filter { it.first.estado != "vencido" }
+                if (v.isNotEmpty()) grupos.add(Triple(Item.Grupo("VENCIDOS", clientes(v.size), tipo, null), v, true))
+                if (resto.isNotEmpty()) grupos.add(Triple(
+                    Item.Grupo(if (v.isNotEmpty()) "LOS DEMÁS · A–Z" else "DE LA A A LA Z", clientes(resto.size), tipo, null),
+                    resto, true
+                ))
+            }
+            lista == Lista.COMPLETAR -> {
+                tipo = Cabeza.TEXTO
+                val tel = ordenados.filter { sinTelefono(it.first) }
+                val zona = ordenados.filter { sinZona(it.first) }
+                if (tel.isNotEmpty()) grupos.add(Triple(Item.Grupo("SIN TELÉFONO", clientes(tel.size), tipo, null), tel, false))
+                if (zona.isNotEmpty()) grupos.add(Triple(Item.Grupo("SIN ZONA", clientes(zona.size), tipo, null), zona, false))
+            }
+            estado == "vencido" && !buscando -> {
+                tipo = Cabeza.ZONA
+                val por = LinkedHashMap<String, MutableList<Pair<Cli, CarteraTodos.Renglon>>>()
+                val nombres = HashMap<String, String>()
+                for (p in ordenados) {
+                    val k = if (sinZona(p.first)) CarteraContrato.SIN_ZONA else p.first.zonaKey
+                    por.getOrPut(k) { ArrayList() }.add(p)
+                    nombres[k] = zonaVisible(k, p.first.zonaTitulo)
+                }
+                val claves = por.keys.sortedWith(Comparator { a, b ->
+                    val aSin = a == CarteraContrato.SIN_ZONA
+                    val bSin = b == CarteraContrato.SIN_ZONA
+                    when {
+                        aSin != bSin -> if (aSin) 1 else -1
+                        else -> HoyContrato.compararEs(nombres.getValue(a), nombres.getValue(b))
+                    }
+                })
+                for (k in claves) {
+                    val g = por.getValue(k)
+                    grupos.add(Triple(Item.Grupo(nombres.getValue(k), clientes(g.size), tipo, k), g, true))
+                }
+            }
+            else -> {
+                tipo = Cabeza.LETRA
+                var actual: String? = null
+                var lote = ArrayList<Pair<Cli, CarteraTodos.Renglon>>()
+                fun cerrar() {
+                    val t = actual ?: return
+                    grupos.add(Triple(Item.Grupo(t, clientes(lote.size), tipo, null), lote, false))
+                }
+                for (p in ordenados) {
+                    val n = p.second.nombre
+                    val l = if (n == SIN_NOMBRE) SIN_NOMBRE else letra(n)
+                    if (l != actual) {
+                        cerrar()
+                        actual = l
+                        lote = ArrayList()
+                    }
+                    lote.add(p)
+                }
+                cerrar()
+            }
+        }
+
+        val items = ArrayList<Item>()
+        val letras = LinkedHashMap<String, Int>()
+        for ((cab, filas, conEtiqueta) in grupos) {
+            if (tipo == Cabeza.LETRA && cab.titulo.length == 1 && cab.titulo != LETRA_OTROS) letras[cab.titulo] = items.size
+            items.add(cab)
+            for ((i, p) in filas.withIndex()) {
+                val c = p.first
+                items.add(Item.Renglon(
+                    cli = c,
+                    nombre = p.second.nombre,
+                    numero = numeroVisible(c.numCliente),
+                    zona = zonaVisible(c.zonaKey, c.zonaTitulo),
+                    etiqueta = if (conEtiqueta) ETIQUETA[c.estado] ?: "" else "",
+                    verZona = lista != Lista.ZONA && tipo != Cabeza.ZONA,
+                    primera = i == 0,
+                    ultima = i == filas.size - 1,
+                ))
+            }
+        }
+        val filtrados = ordenados.size
+        val gruposLetra = if (tipo == Cabeza.LETRA) grupos.size else 0
+        val conIndice = tipo == Cabeza.LETRA && gruposLetra > GRUPOS_PARA_INDICE && !buscando
+
+        val zona = if (zonaKey != null) zonaVisible(zonaKey, zonaTitulo ?: "") else SIN_ZONA_TEXTO
+        val titulo = when {
+            lista == Lista.ZONA -> zona
+            lista == Lista.COMPLETAR -> "Por completar"
+            buscando -> "Resultados"
+            TITULO_ESTADO[estado] != null -> TITULO_ESTADO.getValue(estado)
+            mensajes == Mensajes.SIN -> "Sin mensaje"
+            mensajes == Mensajes.CON -> "Con mensaje"
+            else -> "Todos"
+        }
+        val deCuantos = if (filtrados == base) clientes(base) else miles(filtrados) + " de " + miles(base)
+        val como = when {
+            tipo == Cabeza.ZONA -> SEP + "por zona"
+            conIndice -> SEP + "de la A a la Z"
+            else -> ""
+        }
+        val subtitulo = (if (buscando) miles(filtrados) + " de " + miles(base) + " coinciden" else deCuantos) + como
+        val buscador = when (lista) {
+            Lista.ZONA -> "Buscar en $zona"
+            Lista.COMPLETAR -> "Buscar entre estos " + miles(base)
+            Lista.TODOS -> "Nombre, número o teléfono"
+        }
+
+        val filtros = etiquetaFiltros(estado, mensajes)
+        val b = citar(busqueda)
+        val vacioTitulo = when {
+            buscando -> "Nadie con «$b»"
+            filtros.isNotEmpty() -> "Nadie con esos filtros"
+            lista == Lista.COMPLETAR -> "No falta nada"
+            lista == Lista.ZONA -> "Zona sin clientes"
+            else -> "Sin clientes"
+        }
+        val vacioTexto = when {
+            buscando && filtros.isNotEmpty() ->
+                "Nadie coincide con «$b» con el filtro $filtros. Quita los filtros con la ✕."
+            buscando ->
+                "Nadie coincide entre " + (if (base == 1) "el único cliente" else "los " + miles(base) + " clientes") +
+                    ". Prueba con un apellido o con 4 cifras del número."
+            filtros.isNotEmpty() -> "Ningún cliente con el filtro $filtros. Quita los filtros con la ✕."
+            lista == Lista.COMPLETAR -> "Todos los clientes tienen un teléfono de 10 dígitos y su zona."
+            lista == Lista.ZONA -> "$zona no tiene clientes en la cartera."
+            else -> "La lista llegó vacía (" + clientes(base) + " en la cartera)."
+        }
+        return Resultado(items, letras, conIndice, tipo, filtrados, titulo, subtitulo, buscador, vacioTitulo, vacioTexto)
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // LA SEMANA DE MENSAJES
+    // ─────────────────────────────────────────────────────────────────
+    //
+    // Siete días: [0] es hace seis días y [6] es hoy, por día del
+    // calendario en la zona horaria del teléfono (no «hace 24 horas»: un
+    // mensaje de anoche a las 23:50 es de ayer).
+    //
+    // Dos fuentes, las dos que la app ya guarda:
+    //  · La memoria de los mensajes, `iaHistorial:<clave>` (MemoriaIA): los
+    //    turnos con quien == "gestor" son lo que se mandó desde la hoja
+    //    Mensaje (MensajeCrudo.turnoAlEnviar). La clave la da
+    //    MensajeCrudo.claveHistorial, la misma con la que se escribe.
+    //  · El avance del Centro de envío, `smsProgreso_<D/M/AAAA>`
+    //    (PrefsNativas): su lista `enviados` trae los clientes a los que se
+    //    les abrió WhatsApp ese día.
+
+    private fun calendario(ms: Long, zona: TimeZone): Calendar =
+        Calendar.getInstance(zona).apply { timeInMillis = ms }
+
+    /** El día del calendario de `ms` (días desde 1970 en esa zona). */
+    private fun diaCivil(ms: Long, zona: TimeZone): Long {
+        val c = calendario(ms, zona)
+        val y = c.get(Calendar.YEAR).toLong()
+        val m = c.get(Calendar.MONTH) + 1
+        val d = c.get(Calendar.DAY_OF_MONTH)
+        // Días desde 1970-01-01 (algoritmo de días civiles).
+        val yy = if (m <= 2) y - 1 else y
+        val era = (if (yy >= 0) yy else yy - 399) / 400
+        val yoe = yy - era * 400
+        val mp = (m + 9) % 12
+        val doy = (153 * mp + 2) / 5 + d - 1
+        val doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+        return era * 146097 + doe - 719468
+    }
+
+    /** 0..6 si `ms` cae en los últimos siete días (6 = hoy); null si no. */
+    fun indiceDelDia(ms: Long, ahoraMs: Long, zona: TimeZone): Int? {
+        val atras = diaCivil(ahoraMs, zona) - diaCivil(ms, zona)
+        return if (atras in 0..6) (6 - atras).toInt() else null
+    }
+
+    /** Los días de la semana con un mensaje del gestor, de lo guardado en iaHistorial:<clave>. */
+    fun semanaDeHistorial(guardado: String?, ahoraMs: Long, zona: TimeZone): BooleanArray {
+        val dias = BooleanArray(7)
+        val turnos = JsonJs.parseONulo(guardado) as? List<*> ?: return dias
+        for (t in turnos) {
+            val m = t as? Map<*, *> ?: continue
+            if (m["quien"] != "gestor") continue
+            val f = (m["fecha"] as? Number)?.toDouble() ?: continue
+            if (f.isNaN() || f.isInfinite()) continue
+            indiceDelDia(f.toLong(), ahoraMs, zona)?.let { dias[it] = true }
+        }
+        return dias
+    }
+
+    /** `smsProgreso_<D/M/AAAA>` de cada uno de los siete días: [0] hace seis días … [6] hoy. */
+    fun clavesCentro(ahoraMs: Long, zona: TimeZone): List<String> = (6 downTo 0).map { atras ->
+        val c = calendario(ahoraMs, zona)
+        c.add(Calendar.DAY_OF_MONTH, -atras)
+        CentroEnvio.PREFIJO_AVANCE + c.get(Calendar.DAY_OF_MONTH) + "/" + (c.get(Calendar.MONTH) + 1) + "/" + c.get(Calendar.YEAR)
+    }
+
+    /**
+     * clienteId → días, de los avances del Centro de envío. `avances[i]` es
+     * el JSON guardado en clavesCentro()[i] (o null). Un JSON roto no cuenta.
+     */
+    fun semanaDeCentro(avances: List<String?>): Map<String, BooleanArray> {
+        val out = HashMap<String, BooleanArray>()
+        for ((i, json) in avances.withIndex()) {
+            if (i > 6) break
+            val o = JsonJs.parseONulo(json) as? Map<*, *> ?: continue
+            val enviados = o["enviados"] as? List<*> ?: continue
+            for (k in enviados) {
+                val id = when (k) {
+                    is String -> k
+                    is Number -> FichaContrato.texto(k)
+                    else -> continue
+                }
+                out.getOrPut(id) { BooleanArray(7) }[i] = true
+            }
+        }
+        return out
+    }
+
+    fun unir(a: BooleanArray?, b: BooleanArray?): BooleanArray {
+        val out = BooleanArray(7)
+        for (i in 0 until 7) out[i] = (a != null && i < a.size && a[i]) || (b != null && i < b.size && b[i])
+        return out
+    }
+
+    private val INICIAL_DIA = arrayOf("D", "L", "M", "M", "J", "V", "S")
+    private val NOMBRE_DIA = arrayOf("domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado")
+
+    private fun diaDeLaSemana(ahoraMs: Long, atras: Int, zona: TimeZone): Int {
+        val c = calendario(ahoraMs, zona)
+        c.add(Calendar.DAY_OF_MONTH, -atras)
+        return c.get(Calendar.DAY_OF_WEEK) - 1
+    }
+
+    /** Las iniciales de los siete días, la última es hoy: «M M J V S D L» un lunes. */
+    fun guia(ahoraMs: Long, zona: TimeZone): List<String> =
+        (6 downTo 0).map { INICIAL_DIA[diaDeLaSemana(ahoraMs, it, zona)] }
+
+    /** Lo que dicen los puntos, con palabras: «Le escribiste: jueves, ayer y hoy». */
+    fun textoSemana(dias: BooleanArray, ahoraMs: Long, zona: TimeZone): String {
+        val cuales = ArrayList<String>()
+        for (i in 0 until 7) {
+            if (i >= dias.size || !dias[i]) continue
+            cuales.add(when (i) {
+                6 -> "hoy"
+                5 -> "ayer"
+                else -> NOMBRE_DIA[diaDeLaSemana(ahoraMs, 6 - i, zona)]
+            })
+        }
+        if (cuales.isEmpty()) return "Sin mensajes en 7 días"
+        val lista = if (cuales.size == 1) cuales[0]
+            else cuales.dropLast(1).joinToString(", ") + " y " + cuales.last()
+        return "Le escribiste: $lista"
+    }
+}

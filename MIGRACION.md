@@ -116,6 +116,14 @@ localStorage y la memoria), un gestor con cartera pero sin sesión nativa
 guardada, y el arranque siguiente a un crash sin WebView (hasta otro APK).
 Permisos dice cuál fue.
 
+## El diseño Gala (v433 en adelante)
+
+No es un paso de la migración: es la cara nueva de las pantallas que ya son
+nativas. Se lleva pantalla por pantalla, cada una con su interruptor en
+`native-plugins/gala/java/.../Gala.kt` y la pantalla de antes viva debajo.
+El plan, el orden y lo que hace cada versión: `PLAN-GALA.md`. v433: la barra
+de abajo y Clientes.
+
 ## Lo que no se migra
 
 - El motor de mensajes (se queda en el servidor, en JS).

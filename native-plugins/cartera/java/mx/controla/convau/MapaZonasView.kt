@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.CornerPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
@@ -68,6 +69,13 @@ class MapaZonasView @JvmOverloads constructor(
 
         /** Hueco entre manzanas, para que se lean como piezas. */
         private const val HUECO = 0.016
+
+        /** v433 · Gala: un hueco apenas mayor, porque no hay relieve que separe. */
+        private const val HUECO_GALA = 0.024
+
+        /** v433 · Gala: tamaño (fracción del mapa) desde el que la manzana lleva su nombre. */
+        private const val AREA_NOMBRE_GRANDE = 0.0485f
+        private const val AREA_NOMBRE_MEDIO = 0.0234f
 
         /** Separación entre calles, en fracción del lado. */
         private const val PASO_CALLE = 0.118f
@@ -163,6 +171,18 @@ class MapaZonasView @JvmOverloads constructor(
     private var resaltadas: Set<String>? = null
 
     var onZonaTocada: ((String) -> Unit)? = null
+
+    /**
+     * v433 · GALA (Gala.CLIENTES): manzanas PLANAS, cada una con la joya de
+     * su zona (GalaJoyas, el mismo color que su avatar en las listas) al
+     * 24 % sobre el plano oscuro y su borde; el nombre en Instrument Sans y
+     * cuántos clientes tiene en serif de oro; las manzanas chicas, solo su
+     * inicial. Sin calles ni relieve. Entran apareciendo una tras otra.
+     *
+     * Se pone ANTES del primer aplicar(). Con false todo lo de abajo es la
+     * v432: mismo Voronoi, mismas posiciones, mismo toque y mismo vuelo.
+     */
+    var gala = false
 
     /** 0..1 — el relieve crece desde el plano al entrar. */
     private var entrada = 1f
@@ -338,10 +358,11 @@ class MapaZonasView @JvmOverloads constructor(
 
             // El hueco separa una pieza de la vecina: compartiendo
             // arista el mapa se leería como un diagrama de sectores.
+            val hueco = if (gala) HUECO_GALA else HUECO
             val poli = celda.poligono.map {
                 Voronoi.Punto(
-                    cx + (it.x - cx) * (1.0 - HUECO),
-                    cy + (it.y - cy) * (1.0 - HUECO),
+                    cx + (it.x - cx) * (1.0 - hueco),
+                    cy + (it.y - cy) * (1.0 - hueco),
                 )
             }
             var minX = Double.MAX_VALUE
@@ -358,7 +379,8 @@ class MapaZonasView @JvmOverloads constructor(
             // Raíz cuadrada y no proporción directa: con 341 clientes en
             // una colonia y 14 en otra, la directa dejaría a la chica
             // pegada al plano.
-            val rel = if (!z.activa || z.total <= 0) RELIEVE_APAGADO
+            val rel = if (gala) 0f
+            else if (!z.activa || z.total <= 0) RELIEVE_APAGADO
             else RELIEVE * sqrt(z.total.toFloat() / techo)
 
             val m = Manzana(
@@ -366,7 +388,7 @@ class MapaZonasView @JvmOverloads constructor(
                 nombre = z.nombre,
                 total = z.total,
                 activa = z.activa,
-                tinta = tonos[z.clave] ?: paleta[0],
+                tinta = if (gala) GalaJoyas.color(z.nombre) else tonos[z.clave] ?: paleta[0],
                 poli = poli,
                 cx = cx,
                 cy = cy,
@@ -525,6 +547,10 @@ class MapaZonasView @JvmOverloads constructor(
 
     private fun animarEntrada() {
         animEntrada?.cancel()
+        if (gala) {
+            animarEntradaGala()
+            return
+        }
         entrada = 0f
         animEntrada = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 460
@@ -550,6 +576,12 @@ class MapaZonasView @JvmOverloads constructor(
         canvas.save()
         canvas.translate(offX + panX, offY + panY)
         canvas.scale(zoom, zoom, lado / 2f, lado / 2f)
+
+        if (gala) {
+            dibujarGala(canvas)
+            canvas.restore()
+            return
+        }
 
         // Todas las sombras primero, antes de una sola manzana.
         //
@@ -699,6 +731,169 @@ class MapaZonasView @JvmOverloads constructor(
             out[k] = "$t…"
         }
         return out
+    }
+
+    // ── GALA (v433) ──────────────────────────────────────────────────
+
+    /** Milisegundos desde que empezó la entrada; MAX = todo a la vista. */
+    private var tGala = Float.MAX_VALUE
+
+    private val densidad = resources.displayMetrics.density
+    private val colPlanoGala by lazy { ContextCompat.getColor(context, R.color.gala_plano) }
+    private val pGalaRelleno by lazy {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; pathEffect = CornerPathEffect(3f * densidad) }
+    }
+    private val pGalaBorde by lazy {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeJoin = Paint.Join.ROUND
+            strokeWidth = 1.2f * densidad
+            pathEffect = CornerPathEffect(3f * densidad)
+        }
+    }
+    private val pGalaSombra by lazy {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = 0x8C000000.toInt()
+            pathEffect = CornerPathEffect(3f * densidad)
+        }
+    }
+    private val pGalaNombre by lazy {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = Gala.sansSemi(context)
+            color = ContextCompat.getColor(context, R.color.gala_tinta)
+            setShadowLayer(2f * densidad, 0f, 1f * densidad, 0xCC000000.toInt())
+        }
+    }
+    private val pGalaCuenta by lazy {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = Gala.serif(context)
+            color = ContextCompat.getColor(context, R.color.gala_oro_claro)
+            setShadowLayer(2f * densidad, 0f, 1f * densidad, 0xCC000000.toInt())
+        }
+    }
+    private val pGalaInicial by lazy {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = Gala.serif(context)
+            color = ContextCompat.getColor(context, R.color.gala_tinta)
+            setShadowLayer(2f * densidad, 0f, 1f * densidad, 0xCC000000.toInt())
+        }
+    }
+
+    /** Las manzanas aparecen una tras otra y luego sus rótulos (el «aparecer» del lienzo). */
+    private fun animarEntradaGala() {
+        val total = 300f + manzanas.size * 22f + 500f
+        tGala = 0f
+        animEntrada = ValueAnimator.ofFloat(0f, total).apply {
+            duration = total.toLong()
+            interpolator = android.view.animation.LinearInterpolator()
+            addUpdateListener {
+                tGala = it.animatedValue as Float
+                invalidate()
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(a: android.animation.Animator) {
+                    tGala = Float.MAX_VALUE
+                    invalidate()
+                }
+            })
+            start()
+        }
+    }
+
+    /** 0..1 con salida suave, para lo que empieza en `retraso` y dura `dur`. */
+    private fun alfaGala(retraso: Float, dur: Float): Float {
+        if (tGala == Float.MAX_VALUE) return 1f
+        val x = ((tGala - retraso) / dur).coerceIn(0f, 1f)
+        return 1f - (1f - x) * (1f - x)
+    }
+
+    private fun dibujarGala(canvas: Canvas) {
+        // Las sombras primero: sobreviven en el hueco entre manzanas y en
+        // el borde de abajo, que es donde despegan la pieza del plano.
+        for ((i, m) in manzanas.withIndex()) {
+            val a = alfaGala(120f + i * 18f, 520f)
+            if (a <= 0f) continue
+            tmp.reset()
+            tmp.addPath(m.cara, 0f, 1.5f * densidad)
+            pGalaSombra.alpha = (0x8C * a).toInt()
+            canvas.drawPath(tmp, pGalaSombra)
+        }
+        for ((i, m) in manzanas.withIndex()) {
+            val a = alfaGala(120f + i * 18f, 520f)
+            if (a <= 0f) continue
+            pGalaRelleno.color = mezclar(colPlanoGala, m.tinta, if (m.apagada) 0.10f else 0.24f)
+            pGalaRelleno.alpha = (255 * a).toInt()
+            canvas.drawPath(m.cara, pGalaRelleno)
+            val alfaBorde = if (m.apagada) 0x55 else 0xCC
+            pGalaBorde.color = m.tinta
+            pGalaBorde.alpha = (alfaBorde * a).toInt()
+            canvas.drawPath(m.cara, pGalaBorde)
+        }
+        rotulosGala(canvas)
+    }
+
+    /** Área de la manzana en fracción del mapa (fórmula del cordón). */
+    private fun areaRelativa(m: Manzana): Float {
+        var s = 0.0
+        val p = m.poli
+        for (k in p.indices) {
+            val a = p[k]
+            val b = p[(k + 1) % p.size]
+            s += a.x * b.y - b.x * a.y
+        }
+        return (abs(s) / 2.0).toFloat()
+    }
+
+    /** coerceIn que no lanza: en un mapa más chico que el rótulo, el centro. */
+    private fun entre(v: Float, a: Float, b: Float): Float = if (a > b) (a + b) / 2f else v.coerceIn(a, b)
+
+    private fun rotulosGala(canvas: Canvas) {
+        val sp = Gala.sp(context, 1f)
+        for ((i, m) in manzanas.withIndex()) {
+            val a = alfaGala(300f + i * 22f, 500f)
+            if (a <= 0f) continue
+            val area = areaRelativa(m)
+            val largo = m.nombre.length
+            val grande = area > AREA_NOMBRE_GRANDE && largo <= 16
+            val media = !grande && area > AREA_NOMBRE_MEDIO && largo <= 22
+            val conNombre = grande || media
+            val ancho = (if (grande) 78f else if (media) 60f else 30f) * densidad
+            val medio = ancho / 2f + 4f * densidad
+            val x = entre(m.pxCx, medio, lado - medio)
+            val cuenta = m.total.toString()
+            val alfa = ((if (m.apagada) 0.45f else 1f) * 255 * a).toInt()
+
+            if (conNombre) {
+                pGalaNombre.textSize = (if (grande) 10.5f else 9.5f) * sp
+                pGalaCuenta.textSize = (if (grande) 15f else 12.5f) * sp
+                val lineas = partir(m.nombre, ancho, pGalaNombre)
+                val altoNombre = pGalaNombre.textSize * 1.1f
+                val altoCuenta = pGalaCuenta.textSize
+                val alto = lineas.size * altoNombre + 1f * densidad + altoCuenta
+                val y0 = entre(m.pxCy, 16f * densidad + alto / 2f, lado - 16f * densidad - alto / 2f) - alto / 2f
+                var y = y0 + altoNombre * 0.8f
+                pGalaNombre.alpha = alfa
+                for (t in lineas) {
+                    canvas.drawText(t, x, y, pGalaNombre)
+                    y += altoNombre
+                }
+                pGalaCuenta.alpha = alfa
+                canvas.drawText(cuenta, x, y - altoNombre * 0.8f + 1f * densidad + altoCuenta * 0.82f, pGalaCuenta)
+            } else {
+                pGalaInicial.textSize = 15f * sp
+                pGalaCuenta.textSize = 11f * sp
+                val alto = pGalaInicial.textSize + 1f * densidad + pGalaCuenta.textSize
+                val y0 = entre(m.pxCy, 16f * densidad + alto / 2f, lado - 16f * densidad - alto / 2f) - alto / 2f
+                pGalaInicial.alpha = alfa
+                canvas.drawText(GalaJoyas.inicial(m.nombre), x, y0 + pGalaInicial.textSize * 0.8f, pGalaInicial)
+                pGalaCuenta.alpha = alfa
+                canvas.drawText(cuenta, x, y0 + pGalaInicial.textSize + 1f * densidad + pGalaCuenta.textSize * 0.82f, pGalaCuenta)
+            }
+        }
     }
 
     // ── EL DEDO ──────────────────────────────────────────────────────

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícono de línea Gala (v433), el mismo trazo del lienzo. Se tiñe donde se usa. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFF3EFE6"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2.5 21c0.7-4 3.3-6 6.5-6s5.8 2 6.5 6M16 3.3a4 4 0 0 1 0 7.4M18.5 15.2c1.8 0.9 2.7 2.8 3 5.8" />
+</vector>

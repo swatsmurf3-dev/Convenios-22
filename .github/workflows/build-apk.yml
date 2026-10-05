@@ -570,11 +570,21 @@ jobs:
                 cp "$d/res/$sub"/*.xml "android/app/src/main/res/$sub/" 2>/dev/null || true
               fi
             done
+            # v433 · Las fuentes de una pieza (las de Gala, en el repo y no
+            # bajadas de la red). Solo .ttf y .xml: aapt2 rechaza cualquier
+            # otro archivo dentro de res/font.
+            if [ -d "$d/res/font" ]; then
+              mkdir -p android/app/src/main/res/font
+              cp "$d/res/font"/*.ttf android/app/src/main/res/font/ 2>/dev/null || true
+              cp "$d/res/font"/*.xml android/app/src/main/res/font/ 2>/dev/null || true
+            fi
           done
           echo "--- Kotlin en el proyecto ---"
           ls android/app/src/main/java/mx/controla/convau/
           echo "--- layouts ---"
           ls android/app/src/main/res/layout/
+          echo "--- fuentes ---"
+          ls android/app/src/main/res/font/
 
       # Guarda contra el fallo de arriba: antes de compilar, se
       # comprueba que TODO @layout/@drawable/@menu que un layout

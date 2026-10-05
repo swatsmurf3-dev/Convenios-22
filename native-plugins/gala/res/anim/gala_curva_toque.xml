@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gala (v433) · «standard» de Material 3, la curva del toque. Va en anim/
+     y no en interpolator/: la copia genérica del CI no mira interpolator/. -->
+<pathInterpolator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:controlX1="0.2"
+    android:controlY1="0"
+    android:controlX2="0"
+    android:controlY2="1" />
