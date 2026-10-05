@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  LOS PANELES DE HERRAMIENTAS EN GALA (v437) — el tablero «App-Zonas» del
+  lienzo, para todos los paneles. Ver PLAN-GALA.md §9. Lo infla
+  AjustesPanelSheet con Gala.PANELES y lo llena AjustesCamposGala; con el
+  interruptor apagado este archivo ni se infla y aj_panel.xml sigue entero.
+
+  Arriba el botón redondo de volver, el rótulo de la sección y el título en
+  serif; debajo, la franja de resultado (arriba, como siempre: con el
+  teclado abierto un mensaje al fondo quedaría tapado) y los campos del
+  esquema. Abajo, fuera del desplazamiento, el relevo del Centro de envío.
+
+  Los ids que AjustesPanelSheet enlaza son los mismos que en aj_panel.xml
+  (ajPanelScroll, ajPanelCampos, ajPanelMensaje, ajPanelRelevo,
+  ajPanelRelevoBoton, ajPanelRelevoSubir); en vez de la barra de título,
+  ajPanelAtras, ajPanelRotulo y ajPanelTitulo.
+
+  SIN MENÚ INFERIOR, igual que en la v432: un panel es una tarea.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/ajPanelRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/gala_fondo">
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/ajPanelScroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:overScrollMode="never"
+        android:paddingBottom="28dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:orientation="vertical"
+            android:paddingStart="20dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="20dp">
+
+            <FrameLayout
+                android:id="@+id/ajPanelAtras"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:clickable="true"
+                android:contentDescription="Volver"
+                android:focusable="true"
+                android:stateListAnimator="@animator/gala_toque">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/gala_ic_atras" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/ajPanelRotulo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="22dp"
+                android:letterSpacing="0.24"
+                android:maxLines="1"
+                android:textAppearance="@style/TextAppearance.Gala.Rotulo"
+                android:textColor="@color/gala_oro"
+                android:textSize="11.5sp"
+                tools:text="CARTERA" />
+
+            <TextView
+                android:id="@+id/ajPanelTitulo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:fontFamily="@font/gala_serif"
+                android:includeFontPadding="false"
+                android:lineSpacingMultiplier="0.98"
+                android:textColor="@color/gala_tinta"
+                android:textSize="44sp"
+                tools:text="Gestionar zonas" />
+
+            <!-- Franja de resultado: la pinta AjustesCamposGala.pintarMensaje. -->
+            <TextView
+                android:id="@+id/ajPanelMensaje"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:fontFamily="@font/gala_sans_media"
+                android:lineSpacingMultiplier="1.2"
+                android:paddingStart="16dp"
+                android:paddingTop="13dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="13dp"
+                android:text=""
+                android:textColor="@color/gala_tinta"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/ajPanelCampos"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:orientation="vertical" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <!-- RELEVO INFERIOR del Centro de envío: el mismo botón de mandar, otra
+         vez, donde está el pulgar (ver aj_panel.xml). Fuera del scroll. -->
+    <LinearLayout
+        android:id="@+id/ajPanelRelevo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingTop="22dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="16dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/ajPanelRelevoBoton"
+            android:layout_width="0dp"
+            android:layout_height="56dp"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:ellipsize="end"
+            android:focusable="true"
+            android:fontFamily="@font/gala_sans_negrita"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:stateListAnimator="@animator/gala_toque"
+            android:textColor="@color/gala_sobre_oro"
+            android:textSize="16sp"
+            tools:text="Mandar a Martha" />
+
+        <FrameLayout
+            android:id="@+id/ajPanelRelevoSubir"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:layout_marginStart="10dp"
+            android:clickable="true"
+            android:contentDescription="Subir al cliente en turno"
+            android:focusable="true"
+            android:stateListAnimator="@animator/gala_toque">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:rotation="-90"
+                android:src="@drawable/gala_ic_chevron" />
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>

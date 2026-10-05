@@ -1,12 +1,18 @@
 package mx.controla.convau
 
 import android.app.AlertDialog
+import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.os.Build
 import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
-import com.google.android.material.button.MaterialButton
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import com.getcapacitor.JSObject
 import com.google.android.material.appbar.MaterialToolbar
 import org.json.JSONArray
@@ -90,7 +96,7 @@ class AjustesPanelSheet : AppCompatActivity() {
                         val aviso = JSONObject()
                         aviso.put("texto", "No se pudo actualizar la pantalla: " + (e.message ?: e.javaClass.simpleName))
                         aviso.put("tono", "error")
-                        AjustesCampos.pintarMensaje(inst, inst.mensaje, aviso)
+                        inst.pintarFranja(aviso)
                     } catch (err: Throwable) {
                         Traza.anota("AjustesPanelSheet.actualizarSiEstaAbierta", err)
                     }
@@ -105,10 +111,12 @@ class AjustesPanelSheet : AppCompatActivity() {
         }
     }
 
-    private lateinit var toolbar: MaterialToolbar
+    /** La barra de título de la v432. null con Gala.PANELES (ahí van ajPanelAtras/Rotulo/Titulo). */
+    private var toolbar: MaterialToolbar? = null
     private lateinit var contenedor: LinearLayout
     private var relevo: LinearLayout? = null
-    private var relevoBoton: MaterialButton? = null
+    /** TextView y no MaterialButton: en Gala es un TextView (un MaterialButton también lo es). */
+    private var relevoBoton: TextView? = null
     private var relevoClave = ""
     private var relevoDesde = 0
     internal lateinit var mensaje: TextView
@@ -122,16 +130,18 @@ class AjustesPanelSheet : AppCompatActivity() {
     private var camposActuales: JSONArray = JSONArray()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        setTheme(R.style.Theme_ConvAU)
+        // v437 · Los paneles en Gala (Gala.PANELES): su tema pinta en oro lo que
+        // dibuja el sistema (cursor, selección, diálogos). En false, la v432.
+        setTheme(if (Gala.PANELES) R.style.Theme_ConvAU_Gala else R.style.Theme_ConvAU)
         super.onCreate(savedInstanceState)
         // v419: restaurada por Android sin la app detrás → se relanza la app (ArranqueNativo).
         if (ArranqueNativo.relanzarSiRestauradaSinApp(this, savedInstanceState)) return
-        setContentView(R.layout.aj_panel)
+        setContentView(if (Gala.PANELES) R.layout.aj_panel_gala else R.layout.aj_panel)
         instanciaAbierta = this
 
-        toolbar = findViewById(R.id.ajPanelToolbar)
         contenedor = findViewById(R.id.ajPanelCampos)
         mensaje = findViewById(R.id.ajPanelMensaje)
+        if (Gala.PANELES) montarGala() else toolbar = findViewById(R.id.ajPanelToolbar)
 
         // ── Relevo inferior ──
         // El mismo botón de mandar, repetido donde está el pulgar cuando
@@ -139,12 +149,12 @@ class AjustesPanelSheet : AppCompatActivity() {
         // existe si el esquema trae un campo `relevo`; en los otros cinco
         // paneles se queda en gone y no estorba.
         relevo = findViewById(R.id.ajPanelRelevo)
-        relevoBoton = findViewById<MaterialButton>(R.id.ajPanelRelevoBoton).apply {
+        relevoBoton = findViewById<TextView>(R.id.ajPanelRelevoBoton).apply {
             setOnClickListener {
                 if (relevoClave.isNotBlank()) confirmarYEmitir(relevoClave, "", "")
             }
         }
-        findViewById<MaterialButton>(R.id.ajPanelRelevoSubir).setOnClickListener {
+        findViewById<View>(R.id.ajPanelRelevoSubir).setOnClickListener {
             findViewById<androidx.core.widget.NestedScrollView>(R.id.ajPanelScroll)
                 ?.smoothScrollTo(0, 0)
         }
@@ -170,7 +180,7 @@ class AjustesPanelSheet : AppCompatActivity() {
         // sin salida. Con la bandera, ese caso deja de existir: solo se
         // consulta a JS cuando JS mismo dijo que hay un nivel arriba —
         // hoy únicamente el detalle de un día en el historial de rutas.
-        toolbar.setNavigationOnClickListener { volver() }
+        toolbar?.setNavigationOnClickListener { volver() }
 
         pintar(intent.extras ?: Bundle())
 
@@ -244,14 +254,18 @@ class AjustesPanelSheet : AppCompatActivity() {
 
         // Avance sin repintar: ver EXTRA_SOLO_MENSAJE.
         if ((datos.getString(EXTRA_SOLO_MENSAJE) ?: "") == "1") {
-            AjustesCampos.pintarMensaje(this, mensaje, m)
+            pintarFranja(m)
             return
         }
 
         panel = datos.getString(EXTRA_PANEL) ?: ""
         dueno = datos.getString(EXTRA_DUENO).takeUnless { it.isNullOrBlank() } ?: AjustesNativos.DUENO_JS
         subirNivel = (datos.getString(EXTRA_SUBIR) ?: "") == "1"
-        toolbar.title = datos.getString(EXTRA_TITULO) ?: ""
+        val titulo = datos.getString(EXTRA_TITULO) ?: ""
+        toolbar?.title = titulo
+        val primeraVez = panel != panelPintado
+        if (Gala.PANELES) pintarCabeceraGala(titulo, primeraVez)
+        panelPintado = panel
 
         val campos = try {
             JSONArray(datos.getString(EXTRA_CAMPOS) ?: "[]")
@@ -270,11 +284,17 @@ class AjustesPanelSheet : AppCompatActivity() {
         val posicion = scroll?.scrollY ?: 0
 
         camposActuales = campos
-        vivos = AjustesCampos.pintar(this, contenedor, campos) { clave, valor, confirmar ->
-            confirmarYEmitir(clave, valor, confirmar)
+        vivos = if (Gala.PANELES) {
+            AjustesCamposGala.pintar(this, contenedor, campos, primeraVez) { clave, valor, confirmar ->
+                confirmarYEmitir(clave, valor, confirmar)
+            }
+        } else {
+            AjustesCampos.pintar(this, contenedor, campos) { clave, valor, confirmar ->
+                confirmarYEmitir(clave, valor, confirmar)
+            }
         }
 
-        AjustesCampos.pintarMensaje(this, mensaje, m)
+        pintarFranja(m)
 
         // El relevo se configura desde el esquema, no desde el código:
         // {tipo:'relevo', clave:'smsEnviar', texto:'Mandar a Fulano',
@@ -330,6 +350,66 @@ class AjustesPanelSheet : AppCompatActivity() {
     }
 
     private fun dp(v: Float): Int = (v * resources.displayMetrics.density).toInt()
+
+    // ── v437 · GALA (Gala.PANELES) ────────────────────────────────────
+
+    /** El panel de la última pintada: al cambiar, la cabecera y los campos entran con movimiento. */
+    private var panelPintado: String? = null
+
+    /** La franja de resultado, con el renderizador que toca. */
+    internal fun pintarFranja(m: JSONObject) {
+        if (Gala.PANELES) AjustesCamposGala.pintarMensaje(this, mensaje, m)
+        else AjustesCampos.pintarMensaje(this, mensaje, m)
+    }
+
+    /** Fondo, botón de volver y relevo en Gala. Los campos los pinta AjustesCamposGala. */
+    private fun montarGala() {
+        findViewById<View>(R.id.ajPanelRoot).background = GalaFondo(this)
+        findViewById<View>(R.id.ajPanelAtras).apply {
+            background = GalaPiezas.vidrio(this@AjustesPanelSheet, 24f)
+            setOnClickListener { volver() }
+        }
+        findViewById<View>(R.id.ajPanelRelevo).background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(0x000B0B0D, 0xE60B0B0D.toInt(), 0xFF0B0B0D.toInt())
+        )
+        findViewById<View>(R.id.ajPanelRelevoBoton).apply {
+            background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), GalaPiezas.oro(this@AjustesPanelSheet, 18f), null)
+            elevation = Gala.dpF(this@AjustesPanelSheet, 8f)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val oro = ContextCompat.getColor(this@AjustesPanelSheet, R.color.gala_oro)
+                outlineSpotShadowColor = oro
+                outlineAmbientShadowColor = oro
+            }
+        }
+        findViewById<View>(R.id.ajPanelRelevoSubir).background = GradientDrawable().apply {
+            cornerRadius = Gala.dpF(this@AjustesPanelSheet, 18f)
+            setColor(ContextCompat.getColor(this@AjustesPanelSheet, R.color.gala_nav))
+            setStroke(Gala.dp(this@AjustesPanelSheet, 1f), 0x1FFFFFFF)
+        }
+    }
+
+    /** El rótulo de la sección y el título con su cola en cursiva (PanelesGala). */
+    private fun pintarCabeceraGala(titulo: String, animar: Boolean) {
+        val rotulo = findViewById<TextView>(R.id.ajPanelRotulo)
+        val vistaTitulo = findViewById<TextView>(R.id.ajPanelTitulo)
+        rotulo.text = PanelesGala.rotulo(panel)
+        val (recto, cursiva) = PanelesGala.titulo(titulo)
+        val sb = SpannableStringBuilder(recto)
+        if (cursiva.isNotEmpty()) {
+            sb.append(" ")
+            val desde = sb.length
+            sb.append(cursiva)
+            sb.setSpan(FuenteSpanGala(Gala.serifItalica(this), ContextCompat.getColor(this, R.color.gala_oro_claro)),
+                desde, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        vistaTitulo.text = sb
+        vistaTitulo.contentDescription = (recto + " " + cursiva).trim()
+        if (animar) {
+            GalaMov.aparecer(rotulo, 60L, 600L)
+            GalaMov.subir(vistaTitulo, 120L, duracionMs = 700L)
+        }
+    }
 
     /**
      * HOJA DE ZONAS. Se intercepta aquí, como el selector de archivos:
@@ -399,7 +479,7 @@ class AjustesPanelSheet : AppCompatActivity() {
             val aviso = JSONObject()
             aviso.put("texto", texto)
             aviso.put("tono", "")
-            AjustesCampos.pintarMensaje(this, mensaje, aviso)
+            pintarFranja(aviso)
         } catch (err: Throwable) {
             Traza.anota("AjustesPanelSheet.avisoLocal", err)
         }

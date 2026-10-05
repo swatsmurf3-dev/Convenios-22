@@ -77,7 +77,7 @@ nativas»): antes solo copiaba XML.
 | 434 | Hoy: tablero, zona y ruta del banco (App-Hoy, App-Zona, App-Ruta) | `HOY` | **Hecha** |
 | 435 | Ficha del cliente (App-Ficha) | `FICHA` | **Hecha** |
 | 436 | Mensajes y Herramientas: las dos listas (App-Mensajes, App-Herramientas) | `MENUS` | **Hecha** |
-| 437 | Los paneles de Herramientas: zonas, avisos, permisos, cuenta, plantillas, firma y Centro de envío (App-Zonas) | `PANELES` | pendiente |
+| 437 | Los paneles de Herramientas: zonas, avisos, permisos, cuenta, plantillas, firma y Centro de envío (App-Zonas) | `PANELES` | **Hecha** |
 | 438 | La hoja Mensaje: escribir y mensaje listo (App-Escribir, App-Mensaje) | `MENSAJE` | pendiente |
 | 439 | Nuevo y editar cliente (App-Nuevo) | `FORMULARIO` | pendiente |
 | 440 | Acceso y pendientes (App-Acceso, App-Pendientes) | `ACCESO`, `PENDIENTES` | pendiente |
@@ -411,7 +411,72 @@ y **para hoy** (los mismos que «Hoy te esperan»).
 y sin envío, el que sigue, cifras y textos nunca vacíos); fotos de
 Paparazzi de Mensajes (con avance y sin él) y de Herramientas.
 
-## 9. Decisiones y por qué
+## 9. v437 en detalle · Los paneles de Herramientas (`Gala.PANELES`)
+
+Todo panel que abre una fila de Mensajes o de Herramientas es la MISMA
+Activity (`AjustesPanelSheet`) pintando el esquema que arma
+`AjustesContrato` (o `CentroEnvio`) con el renderizador `AjustesCampos`:
+Gestionar zonas (y su agrupamiento por cercanía), Plantillas de WhatsApp,
+Firma y contacto, Avisos, Permisos (con el diagnóstico), Mi cuenta y el
+Centro de envío (con el filtro de zonas, `AjustesZonasSheet`). Por eso
+cambian juntos, con un solo interruptor, y **ningún panel cambia de campos,
+de orden ni de acción**: el esquema es el de siempre.
+
+Con `Gala.PANELES`, `AjustesPanelSheet` infla `aj_panel_gala.xml` y pinta
+con `AjustesCamposGala`, un renderizador hermano que entiende **los mismos
+tipos de campo** y devuelve los mismos campos vivos (lo capturado viaja
+igual). Con `false`, `aj_panel.xml` y `AjustesCampos` de la v432,
+intactos.
+
+**La cabecera (App-Zonas):** el botón redondo de volver (46dp, vidrio),
+el rótulo de la sección donde está su fila («CARTERA», «ESTE TELÉFONO»,
+«TU CUENTA», «LA JORNADA», «CÓMO SE ESCRIBEN»; se busca en las mismas
+listas de `AjustesContrato`, así que sigue a la fila si un día cambia de
+sección) y el título en serif 44 con la cola en cursiva: «Gestionar
+*zonas*», «Plantillas *de WhatsApp*», «Firma *y contacto*», «Centro *de
+envío*»; una sola palabra va entera («Avisos»). Sin barra de abajo, como
+ahora: un panel es una tarea.
+
+**Los campos, uno por uno:**
+
+| Tipo | En Gala |
+|---|---|
+| `nota` | Texto tenue, 14 |
+| rótulo y ayuda de un campo | Rótulo espaciado 10.5 («NUEVA ZONA») y la ayuda tenue |
+| `texto` | Caja de vidrio de 52dp, radio 16, borde que se vuelve oro al escribir; chips de variable como píldoras; «Restaurar» en oro claro |
+| `boton` | `primario`: oro, 56dp, radio 18 · `secundario`: vidrio · `peligro`: borde y texto rosa |
+| `switch` | Tarjeta de vidrio, el interruptor en oro |
+| `chips` (zonas) | Un grupo de vidrio: cada zona con su joya (la inicial en el color de la zona, el mismo de Clientes) y el bote de basura de 46dp |
+| `dato` · `dato grande` | Renglón de vidrio · la cifra en serif grande con su total y la barra de avance en oro |
+| `mono` | Recuadro oscuro en letra de máquina |
+| `filas` | Grupo de vidrio, título, subtítulo y el dinero en serif a la derecha |
+| `opciones` | Píldoras: la elegida en oro |
+| `zonas` (Centro) | Renglón de vidrio «Zonas · Todas ›» |
+| `casillas` | Grupo de vidrio con la casilla en oro y el dinero en serif |
+| `mensajes` | Tarjeta de vidrio por cliente, su caja de texto y sus botones (Mandar en oro) |
+| `relevo` | El botón de mandar abajo, en oro, sobre un degradado del fondo |
+| La franja de resultado | Tarjeta de vidrio arriba; el texto en salvia (listo), rosa (error) o ámbar (aviso) |
+
+El filtro de zonas del Centro (`AjustesZonasSheet`) pasa a hoja Gala:
+fondo de vidrio oscuro, la casilla en oro, la joya de cada colonia y
+«Aplicar» en oro. Las preguntas antes de una acción son los mismos
+diálogos de siempre (el tema del panel los pinta en oro).
+
+**Datos:**
+
+| Dato | De dónde | Quién decide |
+|---|---|---|
+| Campos, orden, acciones, preguntas, franja | `AjustesContrato` · `CentroEnvio` (sin cambios) | ellos |
+| Rótulo de cada panel y el título partido en recto y cursiva | `PanelesGala` (nuevo, `nucleo/`, JUnit) | `PanelesGala` |
+| Color de la joya de una zona | `GalaJoyas` (el de Clientes) | — |
+
+**Cómo se comprueba:** `PanelesGalaTest` (rótulo de cada panel y uno
+desconocido nunca vacío; títulos de una, dos y más palabras, espacios de
+más, vacío); fotos de Paparazzi de los siete paneles (las que ya existen
+en `AjustesFotos` salen en Gala), del Centro mandando (con el relevo), del
+filtro de zonas y de la pregunta antes de borrar.
+
+## 10. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -441,3 +506,14 @@ Paparazzi de Mensajes (con avance y sin él) y de Herramientas.
   tendría que cambiar de layout en caliente.
 - **Las versiones se re-planearon en la v436**: los paneles (v437) y la hoja
   Mensaje (v438) van aparte de las listas; cada uno es su propia pantalla.
+- **Paneles: un renderizador hermano y no una «piel» dentro de
+  AjustesCampos.** Meter el oro en cada rama de AjustesCampos habría tocado
+  los casi 1,400 renglones del camino que hoy funciona; con un hermano
+  (`AjustesCamposGala`) el de la v432 queda idéntico debajo del
+  interruptor, como pide la regla del interruptor de emergencia. El precio
+  es que un tipo de campo nuevo se escribe en los dos mientras viva el
+  interruptor.
+- **Paneles con su propio tema (`Theme.ConvAU.Gala`).** El cursor, la
+  selección, las casillas y los botones de los diálogos los dibuja el
+  sistema con el color del tema: sin él, salían en el naranja de la v432
+  encima del oro. Solo cambia la marca y el fondo; todo lo demás se hereda.

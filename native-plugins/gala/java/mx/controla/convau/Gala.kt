@@ -68,6 +68,16 @@ object Gala {
      */
     const val MENUS = true
 
+    /**
+     * v437 · Los paneles de Herramientas en Gala: TODOS los que abre una
+     * fila de Mensajes o de Herramientas (zonas, plantillas, firma, avisos,
+     * permisos, mi cuenta y el Centro de envío con su filtro de zonas). Son
+     * la misma AjustesPanelSheet con el mismo esquema: cambia el dibujo
+     * (AjustesCamposGala, aj_panel_gala.xml, Theme.ConvAU.Gala), no los
+     * campos. false = los paneles de la v432 (AjustesCampos). PLAN-GALA.md §9.
+     */
+    const val PANELES = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */
