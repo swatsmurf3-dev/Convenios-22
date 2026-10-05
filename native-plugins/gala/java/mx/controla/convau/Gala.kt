@@ -78,6 +78,16 @@ object Gala {
      */
     const val PANELES = true
 
+    /**
+     * v438 · La hoja Mensaje en Gala: escribir (a quién, para qué, el
+     * cliente, las secciones, Generar) y el mensaje listo (Enviar por
+     * WhatsApp, Copiar, Guardar). La misma MensajeSheet con el mismo
+     * contrato: cambia el dibujo (MensajeCamposGala, ms_mensaje_gala.xml,
+     * Theme.ConvAU.Gala), no los campos. false = la hoja de la v432
+     * (MensajeCampos). PLAN-GALA.md §10.
+     */
+    const val MENSAJE = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

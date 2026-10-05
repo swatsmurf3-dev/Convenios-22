@@ -85,12 +85,18 @@ object MensajeCampos {
         val resumenTv: TextView,
         val pildora: TextView,
         val vivos: List<CampoVivo>,
+        /** v438: quien pinta la cabecera en Gala (MensajeCamposGala). null = la de siempre. */
+        private val pintor: ((SeccionViva, Context) -> Unit)? = null,
         private val resumir: () -> String
     ) {
         fun abierta(): Boolean = cuerpo.visibility == View.VISIBLE
 
+        /** El resumen de lo puesto («Visita hoy · Media»), para la cabecera plegada. */
+        fun resumen(): String = resumir()
+
         /** Refresca cabecera y fondo según esté abierta o plegada. */
         fun repintarCabecera(ctx: Context) {
+            pintor?.let { it(this, ctx); return }
             val abierta = abierta()
             flecha.text = if (abierta) "▾" else "▸"
             rombo.setImageResource(
@@ -179,14 +185,15 @@ object MensajeCampos {
 
     private const val SECCION_POR_OMISION = "Cómo se escribe"
 
-    private fun seccionDe(campo: JSONObject): String {
+    // v438: internal (no private) para que MensajeCamposGala reparta igual.
+    internal fun seccionDe(campo: JSONObject): String {
         val dada = campo.optString("seccion", "")
         if (dada.isNotBlank()) return dada
         return SECCION_POR_CLAVE[campo.optString("clave", "")] ?: SECCION_POR_OMISION
     }
 
     /** Secciones que nacen abiertas cuando nadie dice lo contrario. */
-    private val ABIERTAS_DE_ENTRADA = setOf("A quién le llega", "Qué mandar", "Cómo se escribe")
+    internal val ABIERTAS_DE_ENTRADA = setOf("A quién le llega", "Qué mandar", "Cómo se escribe")
 
     /**
      * ¿Este campo trae un dato CAPTURADO?
@@ -196,7 +203,7 @@ object MensajeCampos {
      * por defecto— así que incluirlos daría "trae datos" en todas las
      * secciones y el plegado no serviría de nada.
      */
-    private fun traeDato(campo: JSONObject): Boolean {
+    internal fun traeDato(campo: JSONObject): Boolean {
         val tipo = campo.optString("tipo", "")
         if (tipo != "numero" && tipo != "texto") return false
         val v = campo.opt("valor")

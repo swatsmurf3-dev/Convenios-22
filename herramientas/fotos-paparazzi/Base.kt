@@ -82,11 +82,13 @@ abstract class Base(modoSol: Boolean = false) {
     /**
      * El tema que la Activity se pone en su onCreate. Tiene que ser el mismo
      * con el que se monta: si cambia, setTheme le pide al sistema un servicio
-     * que layoutlib no tiene (v437: los paneles en Gala llevan el suyo).
+     * que layoutlib no tiene (v437: los paneles en Gala llevan el suyo; v438: la hoja Mensaje).
      */
-    private fun temaDe(clase: Class<*>): Int =
-        if (clase.simpleName == "AjustesPanelSheet" && mx.controla.convau.Gala.PANELES) mx.controla.convau.R.style.Theme_ConvAU_Gala
-        else mx.controla.convau.R.style.Theme_ConvAU
+    private fun temaDe(clase: Class<*>): Int = when {
+        clase.simpleName == "AjustesPanelSheet" && mx.controla.convau.Gala.PANELES -> mx.controla.convau.R.style.Theme_ConvAU_Gala
+        clase.simpleName == "MensajeSheet" && mx.controla.convau.Gala.MENSAJE -> mx.controla.convau.R.style.Theme_ConvAU_Gala
+        else -> mx.controla.convau.R.style.Theme_ConvAU
+    }
 
     /**
      * Una hoja (DialogFragment) que la app ya mostró sobre `a`: se lleva el

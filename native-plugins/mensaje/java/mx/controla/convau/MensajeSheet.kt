@@ -28,7 +28,6 @@ import androidx.core.widget.TextViewCompat
 import androidx.exifinterface.media.ExifInterface
 import com.getcapacitor.JSObject
 import com.google.android.material.appbar.MaterialToolbar
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.snackbar.Snackbar
 import org.json.JSONArray
 import org.json.JSONObject
@@ -179,23 +178,25 @@ class MensajeSheet : AppCompatActivity() {
         }
     }
 
-    private lateinit var toolbar: MaterialToolbar
+    /** La barra de título de la v432. null con Gala.MENSAJE (ahí van msAtras, msHorario, msRotulo y msTitulo). */
+    private var toolbar: MaterialToolbar? = null
     private lateinit var scroll: NestedScrollView
     private lateinit var filaDestinos: LinearLayout
     private lateinit var filaPropositos: LinearLayout
     private lateinit var contextoTitulo: TextView
     private lateinit var contextoDetalle: TextView
     private lateinit var contenedorSecciones: LinearLayout
-    private lateinit var btnGenerar: MaterialButton
+    // v438: TextView y no MaterialButton (en Gala son TextView; un MaterialButton también lo es).
+    private lateinit var btnGenerar: TextView
     private lateinit var progreso: ProgressBar
     private lateinit var estado: TextView
     private lateinit var tarjetaResultado: View
     private lateinit var preview: EditText
     private lateinit var previewAyuda: TextView
     private lateinit var btnLapiz: ImageButton
-    private lateinit var btnEnviar: MaterialButton
-    private lateinit var btnGuardar: MaterialButton
-    private lateinit var btnCopiar: MaterialButton
+    private lateinit var btnEnviar: TextView
+    private lateinit var btnGuardar: TextView
+    private lateinit var btnCopiar: TextView
     private lateinit var debug: TextView
 
     private var destinos = JSONArray()
@@ -253,11 +254,12 @@ class MensajeSheet : AppCompatActivity() {
 
         // setTheme() ANTES de super.onCreate() — mismo orden ya
         // verificado en las cinco pantallas anteriores.
-        setTheme(R.style.Theme_ConvAU)
+        // v438 · La hoja Mensaje en Gala (Gala.MENSAJE): su tema y su layout.
+        setTheme(if (Gala.MENSAJE) R.style.Theme_ConvAU_Gala else R.style.Theme_ConvAU)
         super.onCreate(savedInstanceState)
         // v419: restaurada por Android sin la app detrás → se relanza la app (ArranqueNativo).
         if (ArranqueNativo.relanzarSiRestauradaSinApp(this, savedInstanceState)) return
-        setContentView(R.layout.ms_mensaje)
+        setContentView(if (Gala.MENSAJE) R.layout.ms_mensaje_gala else R.layout.ms_mensaje)
         instanciaAbierta = this
         Traza.anota("mensaje.onCreate", "act=${System.identityHashCode(this)}")
 
@@ -271,7 +273,7 @@ class MensajeSheet : AppCompatActivity() {
             else avisoLocal("Sin permiso de cámara no se puede escanear.")
         }
 
-        toolbar = findViewById(R.id.msToolbar)
+        if (!Gala.MENSAJE) toolbar = findViewById(R.id.msToolbar)
         scroll = findViewById(R.id.msScroll)
         filaDestinos = findViewById(R.id.msDestinos)
         filaPropositos = findViewById(R.id.msPropositos)
@@ -290,7 +292,8 @@ class MensajeSheet : AppCompatActivity() {
         btnCopiar = findViewById(R.id.msBtnCopiar)
         debug = findViewById(R.id.msDebug)
 
-        toolbar.setNavigationOnClickListener { finish() }
+        toolbar?.setNavigationOnClickListener { finish() }
+        if (Gala.MENSAJE) montarGala()
 
         btnGenerar.setOnClickListener { generar() }
         btnLapiz.setOnClickListener { activarEdicion() }
@@ -339,11 +342,20 @@ class MensajeSheet : AppCompatActivity() {
         // contesta a un cambio de situación.
         val deslizPrevio = scroll.scrollY
 
-        MensajeCampos.pintarSelector(this, filaDestinos, destinos, destinoSel) { v ->
-            emitirCombo(v, propositoSel)
-        }
-        MensajeCampos.pintarSelector(this, filaPropositos, propositos, propositoSel) { v ->
-            emitirCombo(destinoSel, v)
+        if (Gala.MENSAJE) {
+            MensajeCamposGala.pintarSegmentos(this, filaDestinos, destinos, destinoSel, dorado = false) { v ->
+                emitirCombo(v, propositoSel)
+            }
+            MensajeCamposGala.pintarSegmentos(this, filaPropositos, propositos, propositoSel, dorado = true) { v ->
+                emitirCombo(destinoSel, v)
+            }
+        } else {
+            MensajeCampos.pintarSelector(this, filaDestinos, destinos, destinoSel) { v ->
+                emitirCombo(v, propositoSel)
+            }
+            MensajeCampos.pintarSelector(this, filaPropositos, propositos, propositoSel) { v ->
+                emitirCombo(destinoSel, v)
+            }
         }
 
         val ctx = leerObjeto(datos.getString(EXTRA_CONTEXTO))
@@ -354,17 +366,24 @@ class MensajeSheet : AppCompatActivity() {
         contextoDetalle.text = detalle
         // El cliente, de subtítulo: la ficha se va de la vista al bajar y
         // sin esto se pierde de quién se habla justo al tocar Enviar.
-        toolbar.subtitle = if (titulo == "—") "" else titulo
+        toolbar?.subtitle = if (titulo == "—") "" else titulo
+        if (Gala.MENSAJE) pintarCabeceraGala(titulo)
 
-        secciones = MensajeCampos.pintarSecciones(
-            this,
-            contenedorSecciones,
-            campos,
-            abiertoPorSeccion,
-            plantillaFija(),
-            ::alCambiarChip,
-            ::alPedirFoto
-        )
+        secciones = if (Gala.MENSAJE) {
+            MensajeCamposGala.pintarSecciones(
+                this, contenedorSecciones, campos, abiertoPorSeccion, plantillaFija(), ::alCambiarChip, ::alPedirFoto
+            )
+        } else {
+            MensajeCampos.pintarSecciones(
+                this,
+                contenedorSecciones,
+                campos,
+                abiertoPorSeccion,
+                plantillaFija(),
+                ::alCambiarChip,
+                ::alPedirFoto
+            )
+        }
         vivos = secciones.flatMap { it.vivos }
         for (s in secciones) {
             abiertoPorSeccion[s.titulo] = s.abierta()
@@ -617,6 +636,11 @@ class MensajeSheet : AppCompatActivity() {
         abiertoPorSeccion[s.titulo] = abrir
         // La flecha y el tono responden ANTES de que acabe la animación:
         // el toque tiene que acusarse en el momento, no en 190 ms.
+        if (Gala.MENSAJE) {
+            MensajeCamposGala.alAlternar(s, this, abrir)
+            MensajeCampos.animarAltura(s.cuerpo, abrir) { s.repintarCabecera(this) }
+            return
+        }
         s.flecha.text = if (abrir) "▾" else "▸"
         s.rombo.setImageResource(
             if (abrir) R.drawable.ms_rombo_marca else R.drawable.ms_rombo_hueco
@@ -738,6 +762,14 @@ class MensajeSheet : AppCompatActivity() {
             )
             TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_BodyMedium)
             setTextColor(ContextCompat.getColor(this@MensajeSheet, R.color.cau_on_surface))
+            if (Gala.MENSAJE) {
+                // v438: la tarjeta ámbar de Gala.
+                background = MensajeCamposGala.fondoAviso(this@MensajeSheet)
+                typeface = Gala.sansMedia(this@MensajeSheet)
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f)
+                setTextColor(ContextCompat.getColor(this@MensajeSheet, R.color.gala_ambar))
+                setLineSpacing(0f, 1.25f)
+            }
         }
         val lp = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -828,6 +860,22 @@ class MensajeSheet : AppCompatActivity() {
         btnGenerar.isEnabled = !generando
         btnGenerar.text = if (generando) "Generando…" else "Generar mensaje"
         progreso.visibility = if (generando) View.VISIBLE else View.GONE
+        if (Gala.MENSAJE) {
+            // v438: en oro; generando, oro tenue con la barra dentro.
+            btnGenerar.background = if (generando) {
+                android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = Gala.dpF(this@MensajeSheet, 18f)
+                    setColor(0x2ED9C08A)
+                    setStroke(Gala.dp(this@MensajeSheet, 1f), 0x66D9C08A)
+                }
+            } else {
+                android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), GalaPiezas.oro(this, 18f), null)
+            }
+            btnGenerar.setTextColor(ContextCompat.getColor(this, if (generando) R.color.gala_oro_claro else R.color.gala_sobre_oro))
+            progreso.indeterminateTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.gala_oro))
+            btnGenerar.alpha = 1f
+            return
+        }
         val fondo = if (generando) R.color.cau_primary_container else R.color.cau_primary
         val tinta = if (generando) R.color.cau_on_primary_container else R.color.cau_on_primary
         btnGenerar.backgroundTintList =
@@ -906,6 +954,82 @@ class MensajeSheet : AppCompatActivity() {
             generando = false
             pintarGenerando()
             avisoLocal("La app no recibió la acción ($envio). Cierra la pantalla y vuelve a abrirla.")
+        }
+    }
+
+    // ══ v438 · GALA (Gala.MENSAJE) ═══════════════════════════════════
+
+    /** Fondo, volver, título, tarjetas y botones en Gala. Los campos los pinta MensajeCamposGala. */
+    private fun montarGala() {
+        findViewById<View>(R.id.msRoot).background = GalaFondo(this)
+        findViewById<View>(R.id.msAtras).apply {
+            background = GalaPiezas.vidrio(this@MensajeSheet, 24f)
+            setOnClickListener { finish() }
+        }
+        findViewById<TextView>(R.id.msTitulo).apply {
+            val sb = android.text.SpannableStringBuilder("Escribir ")
+            val desde = sb.length
+            sb.append("un mensaje")
+            sb.setSpan(FuenteSpanGala(Gala.serifItalica(this@MensajeSheet), ContextCompat.getColor(this@MensajeSheet, R.color.gala_oro_claro)),
+                desde, sb.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            text = sb
+            contentDescription = "Escribir un mensaje"
+        }
+        findViewById<View>(R.id.msTarjetaCliente).background =
+            GalaPiezas.vidrio(this, 24f, 0x0BFFFFFF, 0x17FFFFFF, conToque = false)
+        tarjetaResultado.background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(0x12FFFFFF, 0x08FFFFFF)
+        ).apply {
+            cornerRadius = Gala.dpF(this@MensajeSheet, 26f)
+            setStroke(Gala.dp(this@MensajeSheet, 1f), 0x1AFFFFFF)
+        }
+        btnLapiz.background = GalaPiezas.vidrio(this, 24f)
+        btnLapiz.setColorFilter(ContextCompat.getColor(this, R.color.gala_oro_claro))
+        btnEnviar.background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), GalaPiezas.oro(this, 20f), null)
+        btnEnviar.elevation = Gala.dpF(this, 8f)
+        btnCopiar.background = GalaPiezas.vidrio(this, 18f)
+        btnGuardar.background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x24D9C08A), null,
+            android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = Gala.dpF(this@MensajeSheet, 16f); setColor(0xFFFFFFFF.toInt())
+            })
+        estado.background = MensajeCamposGala.fondoAviso(this)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            val oro = ContextCompat.getColor(this, R.color.gala_oro)
+            for (b in listOf(btnEnviar, btnGenerar)) {
+                b.outlineSpotShadowColor = oro
+                b.outlineAmbientShadowColor = oro
+            }
+        }
+        btnGenerar.elevation = Gala.dpF(this, 6f)
+        GalaMov.aparecer(findViewById(R.id.msRotulo), 60L, 600L)
+        GalaMov.subir(findViewById(R.id.msTitulo), 120L, duracionMs = 700L)
+    }
+
+    /** El chip del horario y la tarjeta del cliente (su joya), en cada pintada. */
+    private fun pintarCabeceraGala(titulo: String) {
+        val h = MenusGala.horario(System.currentTimeMillis(), java.util.TimeZone.getDefault())
+        val col = ContextCompat.getColor(this, if (h.dentro) R.color.gala_salvia else R.color.gala_ambar)
+        findViewById<View>(R.id.msHorario).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = Gala.dpF(this@MensajeSheet, 16f)
+                setColor(Gala.conAlfa(col, 0x14))
+                setStroke(Gala.dp(this@MensajeSheet, 1f), Gala.conAlfa(col, 0x4D))
+            }
+            contentDescription = h.descripcion
+        }
+        findViewById<View>(R.id.msHorarioPunto).background =
+            android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(col) }
+        findViewById<TextView>(R.id.msHorarioTexto).apply {
+            text = h.texto
+            setTextColor(if (h.dentro) 0xFFCFE8D8.toInt() else 0xFFF3DDB0.toInt())
+        }
+        // La joya: las iniciales del cliente (solo cuando es un cliente de la cartera).
+        val joya = findViewById<TextView>(R.id.msJoya)
+        val iniciales = if (destinoSel == "cliente") HoyContrato.iniciales(titulo) else ""
+        joya.visibility = if (iniciales.isEmpty()) View.GONE else View.VISIBLE
+        if (iniciales.isNotEmpty()) {
+            joya.text = iniciales
+            GalaPiezas.joya(joya, ContextCompat.getColor(this, R.color.gala_oro), alfaBorde = 0x99)
         }
     }
 

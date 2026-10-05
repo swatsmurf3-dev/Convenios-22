@@ -1,0 +1,405 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  LA HOJA MENSAJE EN GALA (v438) — los tableros «App-Escribir» y
+  «App-Mensaje» del lienzo, que son esta misma pantalla antes y después de
+  generar. Ver PLAN-GALA.md §10. Lo infla MensajeSheet con Gala.MENSAJE;
+  con el interruptor apagado este archivo ni se infla y ms_mensaje.xml
+  sigue entero (ahí está el porqué de cada pieza: secciones plegables,
+  la barra dentro de Generar, el mensaje a su alto completo y no editable
+  hasta tocar el lápiz).
+
+  LOS MISMOS IDS que ms_mensaje.xml, salvo la barra de título: en su lugar
+  van msAtras, msHorario, msRotulo y msTitulo. Los botones son TextView
+  (MensajeSheet los lee como TextView en los dos layouts; un MaterialButton
+  también lo es) y el lápiz sigue siendo un ImageButton.
+
+  SIN MENÚ INFERIOR, igual que en la v432: pantalla de tarea.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/msRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/gala_fondo">
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/msScroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:overScrollMode="never"
+        android:paddingBottom="36dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:orientation="vertical"
+            android:paddingStart="20dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="20dp">
+
+            <!-- Volver y el horario de contacto. -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:id="@+id/msAtras"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:clickable="true"
+                    android:contentDescription="Volver"
+                    android:focusable="true"
+                    android:stateListAnimator="@animator/gala_toque">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/gala_ic_atras" />
+                </FrameLayout>
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <LinearLayout
+                    android:id="@+id/msHorario"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp">
+
+                    <View
+                        android:id="@+id/msHorarioPunto"
+                        android:layout_width="7dp"
+                        android:layout_height="7dp"
+                        android:importantForAccessibility="no" />
+
+                    <TextView
+                        android:id="@+id/msHorarioTexto"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:fontFamily="@font/gala_sans_media"
+                        android:importantForAccessibility="no"
+                        android:maxLines="1"
+                        android:textSize="12.5sp"
+                        tools:text="11:20 · horario permitido" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/msRotulo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="22dp"
+                android:letterSpacing="0.24"
+                android:maxLines="1"
+                android:text="Mensajes"
+                android:textAppearance="@style/TextAppearance.Gala.Rotulo"
+                android:textColor="@color/gala_oro"
+                android:textSize="11.5sp" />
+
+            <TextView
+                android:id="@+id/msTitulo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:fontFamily="@font/gala_serif"
+                android:includeFontPadding="false"
+                android:textColor="@color/gala_tinta"
+                android:textSize="44sp"
+                tools:text="Escribir un mensaje" />
+
+            <!-- A quién: control segmentado (lo llena MensajeCamposGala). -->
+            <LinearLayout
+                android:id="@+id/msDestinos"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="20dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal"
+                android:padding="4dp" />
+
+            <!-- El cliente: su joya, el nombre y el detalle de siempre. -->
+            <LinearLayout
+                android:id="@+id/msTarjetaCliente"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center_vertical"
+                android:minHeight="76dp"
+                android:orientation="horizontal"
+                android:paddingStart="16dp"
+                android:paddingTop="14dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="14dp">
+
+                <TextView
+                    android:id="@+id/msJoya"
+                    android:layout_width="46dp"
+                    android:layout_height="46dp"
+                    android:fontFamily="@font/gala_serif"
+                    android:gravity="center"
+                    android:importantForAccessibility="no"
+                    android:includeFontPadding="false"
+                    android:textSize="20sp"
+                    tools:text="MC" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="13dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/msContextoTitulo"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/gala_sans_semi"
+                        android:maxLines="2"
+                        android:text="—"
+                        android:textColor="@color/gala_tinta"
+                        android:textSize="15.5sp" />
+
+                    <TextView
+                        android:id="@+id/msContextoDetalle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:fontFamily="@font/gala_sans"
+                        android:text=""
+                        android:textColor="@color/gala_tenue"
+                        android:textSize="13sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/msRotuloPara"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:fontFamily="@font/gala_sans_semi"
+                android:letterSpacing="0.2"
+                android:text="Para qué"
+                android:textAllCaps="true"
+                android:textColor="@color/gala_tenue"
+                android:textSize="10.5sp" />
+
+            <!-- Para qué: segmentado, el elegido en oro. -->
+            <LinearLayout
+                android:id="@+id/msPropositos"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:layout_marginTop="9dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal"
+                android:padding="4dp" />
+
+            <!-- Las secciones (las pinta MensajeCamposGala). -->
+            <LinearLayout
+                android:id="@+id/msSecciones"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:orientation="vertical" />
+
+            <!-- GENERAR, con la barra dentro: puede tardar 40 s. -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:clipChildren="false"
+                android:clipToPadding="false">
+
+                <TextView
+                    android:id="@+id/msBtnGenerar"
+                    android:layout_width="match_parent"
+                    android:layout_height="58dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/gala_sans_negrita"
+                    android:gravity="center"
+                    android:stateListAnimator="@animator/gala_toque"
+                    android:text="Generar mensaje"
+                    android:textColor="@color/gala_sobre_oro"
+                    android:textSize="16.5sp" />
+
+                <ProgressBar
+                    android:id="@+id/msProgreso"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="3dp"
+                    android:layout_gravity="bottom"
+                    android:layout_marginStart="18dp"
+                    android:layout_marginEnd="18dp"
+                    android:layout_marginBottom="6dp"
+                    android:indeterminate="true"
+                    android:indeterminateTint="@color/gala_sobre_oro"
+                    android:indeterminateTintMode="src_in"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <!-- Aviso que no señala a ningún campo (los demás van junto al suyo). -->
+            <TextView
+                android:id="@+id/msEstado"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:fontFamily="@font/gala_sans_media"
+                android:lineSpacingMultiplier="1.25"
+                android:paddingStart="16dp"
+                android:paddingTop="13dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="13dp"
+                android:text=""
+                android:textColor="@color/gala_ambar"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <!-- MENSAJE LISTO -->
+            <LinearLayout
+                android:id="@+id/msResultadoCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:orientation="vertical"
+                android:paddingStart="18dp"
+                android:paddingTop="14dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="18dp"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:baselineAligned="false"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:letterSpacing="0.24"
+                        android:text="Mensaje listo"
+                        android:textAppearance="@style/TextAppearance.Gala.Rotulo"
+                        android:textColor="@color/gala_oro"
+                        android:textSize="11.5sp" />
+
+                    <ImageButton
+                        android:id="@+id/msBtnLapiz"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:contentDescription="Editar el mensaje"
+                        android:scaleType="center"
+                        android:src="@drawable/gala_ic_completar"
+                        android:stateListAnimator="@animator/gala_toque" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/msPreviewAyuda"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/gala_sans"
+                    android:text="Toca el lápiz para corregirlo antes de enviar"
+                    android:textColor="@color/gala_apagado"
+                    android:textSize="12.5sp" />
+
+                <!-- SIN maxLines Y SIN isScrollContainer (ver ms_mensaje.xml). -->
+                <EditText
+                    android:id="@+id/msPreview"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:background="@android:color/transparent"
+                    android:cursorVisible="false"
+                    android:focusable="false"
+                    android:focusableInTouchMode="false"
+                    android:fontFamily="@font/gala_sans"
+                    android:gravity="top|start"
+                    android:hint=""
+                    android:importantForAutofill="no"
+                    android:inputType="textMultiLine|textCapSentences"
+                    android:isScrollContainer="false"
+                    android:lineSpacingMultiplier="1.45"
+                    android:padding="0dp"
+                    android:textColor="#F6F1E6"
+                    android:textIsSelectable="false"
+                    android:textSize="17sp" />
+
+                <TextView
+                    android:id="@+id/msBtnEnviar"
+                    android:layout_width="match_parent"
+                    android:layout_height="58dp"
+                    android:layout_marginTop="18dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/gala_sans_negrita"
+                    android:gravity="center"
+                    android:stateListAnimator="@animator/gala_toque"
+                    android:text="Enviar por WhatsApp"
+                    android:textColor="@color/gala_sobre_oro"
+                    android:textSize="16.5sp" />
+
+                <TextView
+                    android:id="@+id/msBtnCopiar"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="10dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/gala_sans_semi"
+                    android:gravity="center"
+                    android:stateListAnimator="@animator/gala_toque"
+                    android:text="Copiar"
+                    android:textColor="@color/gala_tinta"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/msBtnGuardar"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="4dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/gala_sans_semi"
+                    android:gravity="center"
+                    android:text="Guardar como plantilla"
+                    android:textColor="@color/gala_oro_claro"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <!-- Diagnóstico completo (ver ms_mensaje.xml): seleccionable. -->
+            <TextView
+                android:id="@+id/msDebug"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:fontFamily="@font/gala_mono"
+                android:text=""
+                android:textColor="@color/gala_apagado"
+                android:textIsSelectable="true"
+                android:textSize="11sp"
+                android:visibility="gone" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</FrameLayout>
