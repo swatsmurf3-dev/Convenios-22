@@ -1261,7 +1261,8 @@ object ShellNav {
         // v433: con la barra Gala, «Clientes» (lo que dice la pantalla).
         TAB_CARTERA -> if (Gala.BARRA) GalaBarra.rotuloCartera() else "Cartera"
         TAB_MENSAJES -> "Mensajes"
-        TAB_AJUSTES -> "Ajustes"
+        // v436: con Mensajes y Herramientas en Gala, «Herramientas».
+        TAB_AJUSTES -> if (Gala.BARRA) GalaBarra.rotuloAjustes() else "Ajustes"
         else -> "Hoy"
     }
 

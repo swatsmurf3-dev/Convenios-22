@@ -44,6 +44,9 @@ object GalaBarra {
     /** El rótulo de cada pestaña, el mismo que dice cada pantalla. */
     fun rotuloCartera(): String = if (Gala.CLIENTES) "Clientes" else "Cartera"
 
+    /** v436: la pestaña de Ajustes se llama «Herramientas» con su pantalla en Gala. */
+    fun rotuloAjustes(): String = if (Gala.MENUS) "Herramientas" else "Ajustes"
+
     fun vestir(nav: BottomNavigationView) {
         try {
             if (nav.getTag(R.id.shellNav) == MARCA) return
@@ -97,7 +100,7 @@ object GalaBarra {
             menu.findItem(R.id.shTabHoy)?.apply { setIcon(R.drawable.gala_ic_hoy); title = "Hoy" }
             menu.findItem(R.id.shTabCartera)?.apply { setIcon(R.drawable.gala_ic_clientes); title = rotuloCartera() }
             menu.findItem(R.id.shTabMensajes)?.apply { setIcon(R.drawable.gala_ic_mensajes); title = "Mensajes" }
-            menu.findItem(R.id.shTabAjustes)?.apply { setIcon(R.drawable.gala_ic_herramientas); title = "Ajustes" }
+            menu.findItem(R.id.shTabAjustes)?.apply { setIcon(R.drawable.gala_ic_herramientas); title = rotuloAjustes() }
 
             ponerVelo(nav)
             nav.setTag(R.id.shellNav, MARCA)

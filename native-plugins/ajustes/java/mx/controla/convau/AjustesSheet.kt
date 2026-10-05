@@ -94,6 +94,13 @@ class AjustesSheet : AppCompatActivity() {
     private lateinit var lista: RecyclerView
     private lateinit var adaptador: AjustesAdapter
 
+    /**
+     * v436 · MENSAJES Y HERRAMIENTAS EN GALA (Gala.MENUS): la lista la pinta
+     * AjustesGala con los MISMOS elementos y los mismos toques. null = la
+     * lista de la v432 (con su barra de título y su adaptador).
+     */
+    private var gala: AjustesGala? = null
+
     /** Ver EXTRA_DUENO. Se fija en cada pintada. */
     private var dueno = AjustesNativos.DUENO_JS
 
@@ -104,7 +111,13 @@ class AjustesSheet : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         // v419: restaurada por Android sin la app detrás → se relanza la app (ArranqueNativo).
         if (ArranqueNativo.relanzarSiRestauradaSinApp(this, savedInstanceState)) return
-        setContentView(R.layout.aj_ajustes)
+        // v436 · Mensajes y Herramientas en Gala. Con Gala.MENUS en false, la de la v432.
+        if (Gala.MENUS) {
+            setContentView(R.layout.aj_ajustes_gala)
+            gala = AjustesGala(this).also { it.montar() }
+        } else {
+            setContentView(R.layout.aj_ajustes)
+        }
         instanciaAbierta = this
 
         // La barra NO lleva flecha de volver: Ajustes es una pestaña de
@@ -120,14 +133,16 @@ class AjustesSheet : AppCompatActivity() {
             }
         })
 
-        adaptador = AjustesAdapter(
-            alTocarFila = { clave, confirmar -> confirmarYEmitir("ajFila", clave, "", confirmar) },
-            alTocarBoton = { clave, confirmar -> confirmarYEmitir("ajFila", clave, "", confirmar) }
-        )
+        if (gala == null) {
+            adaptador = AjustesAdapter(
+                alTocarFila = { clave, confirmar -> confirmarYEmitir("ajFila", clave, "", confirmar) },
+                alTocarBoton = { clave, confirmar -> confirmarYEmitir("ajFila", clave, "", confirmar) }
+            )
 
-        lista = findViewById(R.id.ajLista)
-        lista.layoutManager = LinearLayoutManager(this)
-        lista.adapter = adaptador
+            lista = findViewById(R.id.ajLista)
+            lista.layoutManager = LinearLayoutManager(this)
+            lista.adapter = adaptador
+        }
 
         val extras = intent.extras ?: Bundle()
         // v419: una lista de Kotlin se vuelve a armar al crearse. Android la
@@ -178,8 +193,11 @@ class AjustesSheet : AppCompatActivity() {
         dueno = datos.getString(EXTRA_DUENO).takeUnless { it.isNullOrBlank() } ?: AjustesNativos.DUENO_JS
         val tab = datos.getString(EXTRA_TAB).takeUnless { it.isNullOrBlank() }
             ?: ShellNav.TAB_AJUSTES
-        findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.ajToolbar)
-            .title = datos.getString(EXTRA_TITULO).takeUnless { it.isNullOrBlank() } ?: "Ajustes"
+        val g = gala
+        if (g == null) {
+            findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.ajToolbar)
+                .title = datos.getString(EXTRA_TITULO).takeUnless { it.isNullOrBlank() } ?: "Ajustes"
+        }
         ShellNav.instalar(this, tab, cerrarAlNavegar = true)
 
         val elementos = try {
@@ -187,7 +205,20 @@ class AjustesSheet : AppCompatActivity() {
         } catch (_: Throwable) {
             JSONArray()
         }
-        adaptador.actualizar(elementos)
+        if (g != null) g.pintar(elementos, tab) else adaptador.actualizar(elementos)
+    }
+
+    /** v436: un toque de la lista Gala, por el mismo camino que el adaptador de siempre. */
+    internal fun tocarFilaGala(clave: String, confirmar: String) = confirmarYEmitir("ajFila", clave, "", confirmar)
+
+    override fun onResume() {
+        super.onResume()
+        gala?.alReanudar()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        gala?.alPausar()
     }
 
     /**
