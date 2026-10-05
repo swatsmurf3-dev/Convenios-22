@@ -844,6 +844,19 @@ class HoyPantallaGala(private val act: HoySheet) {
 
         val llamar = v.findViewById<FrameLayout>(R.id.hgcLlamar)
         val icono = v.findViewById<ImageView>(R.id.hgcLlamarIcono)
+        if (Gala.WHATSAPP_EN_HOY) {
+            // v443 · WhatsApp en vez de llamar (lo pidió Angel). El mismo
+            // botón que en Clientes, del alto del círculo de antes.
+            icono.layoutParams = (icono.layoutParams as FrameLayout.LayoutParams).apply {
+                width = Gala.dp(ctx, 44f); height = Gala.dp(ctx, 44f)
+            }
+            icono.setPadding(Gala.dp(ctx, 11f), Gala.dp(ctx, 11f), Gala.dp(ctx, 11f), Gala.dp(ctx, 11f))
+            llamar.elevation = 0f
+            GalaWhatsApp.vestir(llamar, icono, c.telefono.isNotEmpty(), c.nombre) {
+                GalaWhatsApp.abrir(act, c.telefono, c.clienteId)
+            }
+            return v
+        }
         if (c.telefono.isNotEmpty()) {
             llamar.background = RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x33FFFFFF)), GalaPiezas.oro(ctx, 25f), null)
             llamar.elevation = Gala.dpF(ctx, 6f)
@@ -963,6 +976,13 @@ class HoyPantallaGala(private val act: HoySheet) {
             v.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 act.fichaGala(p.clienteId)
+            }
+            if (Gala.WHATSAPP_EN_HOY) {
+                val whats = v.findViewById<View>(R.id.hgpWhats)
+                whats.visibility = View.VISIBLE
+                GalaWhatsApp.vestir(whats, v.findViewById(R.id.hgpWhatsIcono), p.telefono.any { it.isDigit() }, p.nombre) {
+                    GalaWhatsApp.abrir(act, p.telefono, p.clienteId)
+                }
             }
             rutaParadas.addView(v)
             if (animar && i < EN_CASCADA) {

@@ -4,7 +4,8 @@
   anillo (la línea que une las paradas la dibuja el fondo del renglón), el
   nombre, la cifra a la derecha (o «Sin cifra»), el número de cliente en
   mono, «zona · N días» y «pago requerido» (o «el banco no la mandó»).
-  Tocarla abre la ficha.
+  Tocarla abre la ficha; el botón de la derecha (v443, hgpWhats, oculto de
+  entrada) abre WhatsApp.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -106,4 +107,21 @@
                 tools:text="pago requerido" />
         </LinearLayout>
     </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/hgpWhats"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="6dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/hgpWhatsIcono"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:padding="9dp"
+            android:src="@drawable/gala_ic_whatsapp" />
+    </FrameLayout>
 </LinearLayout>
