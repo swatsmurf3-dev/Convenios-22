@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Gala (v435) · una cifra del convenio en la ficha: el rótulo a la
+  izquierda y la cifra en serif a la derecha (el atraso, en rosa). El
+  vidrio del grupo lo pone el código.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/fgcFila"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:baselineAligned="true"
+    android:minHeight="52dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="18dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="18dp"
+    android:paddingBottom="10dp">
+
+    <TextView
+        android:id="@+id/fgcRotulo"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:textAppearance="@style/TextAppearance.Gala.Texto"
+        tools:text="Saldo pendiente" />
+
+    <TextView
+        android:id="@+id/fgcValor"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textAppearance="@style/TextAppearance.Gala.CifraChica"
+        android:textColor="@color/gala_tinta"
+        android:textSize="21sp"
+        tools:text="$4,550" />
+</LinearLayout>

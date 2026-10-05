@@ -365,6 +365,9 @@ class GalaFlujo @JvmOverloads constructor(
 
     var hueco = Gala.dp(context, 8f)
 
+    /** v435 · Cada renglón centrado (los chips bajo el nombre de la ficha). */
+    var centrado = false
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val ancho = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
         var x = 0
@@ -390,20 +393,34 @@ class GalaFlujo @JvmOverloads constructor(
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val ancho = r - l - paddingLeft - paddingRight
+        // Primero se reparten en renglones; luego, si va centrado, cada
+        // renglón se corre la mitad de lo que le sobra.
+        val renglones = ArrayList<MutableList<View>>()
+        var actual = ArrayList<View>()
         var x = 0
-        var y = 0
-        var altoRenglon = 0
         for (i in 0 until childCount) {
             val h = getChildAt(i)
             if (h.visibility == GONE) continue
             if (x > 0 && x + h.measuredWidth > ancho) {
+                renglones.add(actual)
+                actual = ArrayList()
                 x = 0
-                y += altoRenglon + hueco
-                altoRenglon = 0
             }
-            h.layout(paddingLeft + x, paddingTop + y, paddingLeft + x + h.measuredWidth, paddingTop + y + h.measuredHeight)
+            actual.add(h)
             x += h.measuredWidth + hueco
-            altoRenglon = max(altoRenglon, h.measuredHeight)
+        }
+        if (actual.isNotEmpty()) renglones.add(actual)
+        var y = 0
+        for (renglon in renglones) {
+            val usado = renglon.sumOf { it.measuredWidth } + hueco * (renglon.size - 1)
+            var xx = if (centrado) max(0, (ancho - usado) / 2) else 0
+            var altoRenglon = 0
+            for (h in renglon) {
+                h.layout(paddingLeft + xx, paddingTop + y, paddingLeft + xx + h.measuredWidth, paddingTop + y + h.measuredHeight)
+                xx += h.measuredWidth + hueco
+                altoRenglon = max(altoRenglon, h.measuredHeight)
+            }
+            y += altoRenglon + hueco
         }
     }
 }

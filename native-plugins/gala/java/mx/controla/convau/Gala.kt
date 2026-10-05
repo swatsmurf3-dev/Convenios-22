@@ -49,6 +49,15 @@ object Gala {
      */
     const val HOY = true
 
+    /**
+     * v435 · La ficha del cliente en Gala: medallón, la tarjeta del número
+     * con copiar, Llamar · Escribir · Cómo llegar, el cobro, datos,
+     * convenio, pagos, mensajes de la semana, la nota, pendientes y fotos.
+     * false = la ficha de tres pestañas de la v432 (ClienteSheet sin
+     * FichaHojaGala). PLAN-GALA.md §7.
+     */
+    const val FICHA = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

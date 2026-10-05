@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Gala (v435) · un pago del historial en la ficha: la fecha, la nota si
+  hay y el monto en serif a la derecha. El vidrio del grupo lo pone el
+  código.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/fgpFila"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:minHeight="52dp"
+    android:orientation="horizontal"
+    android:paddingStart="18dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="18dp"
+    android:paddingBottom="10dp">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/fgpFecha"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/gala_sans_media"
+            android:textColor="@color/gala_tinta"
+            android:textSize="15sp"
+            tools:text="28/9/2026" />
+
+        <TextView
+            android:id="@+id/fgpNota"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textAppearance="@style/TextAppearance.Gala.Nota"
+            android:visibility="gone"
+            tools:text="abonó en tienda" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/fgpMonto"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textAppearance="@style/TextAppearance.Gala.CifraChica"
+        android:textColor="@color/gala_tinta"
+        android:textSize="21sp"
+        tools:text="$350" />
+</LinearLayout>

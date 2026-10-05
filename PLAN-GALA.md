@@ -75,7 +75,7 @@ nativas»): antes solo copiaba XML.
 |---|---|---|---|
 | 433 | Base Gala · barra inferior · **Clientes** (App-Clientes, -García, -AZ, -Zona) | `BARRA`, `CLIENTES` | **Hecha** |
 | 434 | Hoy: tablero, zona y ruta del banco (App-Hoy, App-Zona, App-Ruta) | `HOY` | **Hecha** |
-| 435 | Ficha del cliente (App-Ficha) | `FICHA` | pendiente |
+| 435 | Ficha del cliente (App-Ficha) | `FICHA` | **Hecha** |
 | 436 | Mensajes: menú, escribir y mensaje listo (App-Mensajes, App-Escribir, App-Mensaje) | `MENSAJES` | pendiente |
 | 437 | Herramientas: Ajustes, paneles y zonas (App-Herramientas, App-Zonas) | `HERRAMIENTAS` | pendiente |
 | 438 | Nuevo y editar cliente (App-Nuevo) | `FORMULARIO` | pendiente |
@@ -299,7 +299,73 @@ vacío y textos nunca vacíos. Fotos de Paparazzi: tablero arriba y abajo,
 zona (por visitar y cobrados), ruta del banco, día vacío y día sin cobros
 con vencidos. `compilar-local.py` completo.
 
-## 7. Decisiones y por qué
+## 7. v435 en detalle · Ficha del cliente (`Gala.FICHA`)
+
+La misma `ClienteSheet` (hoja de abajo, abierta por `ShellNav.mostrarUnaSola`
+desde Hoy, Clientes o JS), el mismo Bundle (`FichaContrato` / `datosFicha`),
+las mismas acciones (`onAccion` → `AccionesFicha` o JS) y el mismo
+«completar en sitio» (v417). Con `Gala.FICHA` infla
+`sheet_cliente_gala.xml` y la pinta `FichaHojaGala`; con `false`, la ficha de
+tres pestañas de la v432 entera. La hoja se abre a todo lo alto (como hoy,
+sin quedarse a la mitad), con el fondo Gala y las esquinas de arriba
+redondeadas; arrastrarla hacia abajo la cierra, como siempre.
+
+De arriba abajo (todo se desplaza; tablero App-Ficha del lienzo):
+
+1. **←** (cierra la ficha) · **Editar** (el formulario de siempre).
+2. **Medallón** de 104 dp: anillo de oro que gira despacio y las iniciales en
+   serif 42; con foto de la persona, la foto. **El nombre** (serif 36,
+   centrado, hasta tres renglones). **Chips**: la zona con el punto de su
+   joya · «Paga los lunes» · el estado cuando no es «al corriente»:
+   «Vencido · 3 semanas» (rosa), «Liquidado» (salvia), «Ruta» (acero) y
+   «No contactable» (ámbar). El color nunca va solo: el chip dice su estado.
+3. **Tarjeta NÚMERO DE CLIENTE**: oro oscuro con guilloché, el número en mono
+   25 (baja de tamaño si no cabe) y el botón de copiar → «Número copiado».
+   Sin número: «Sin número de cliente» y sin botón.
+4. **Llamar** (oro; punteado y apagado sin teléfono) · **Escribir** (la hoja
+   Mensaje; apagado sin teléfono, como el WhatsApp de antes) · **Cómo
+   llegar** (Maps; apagado sin domicilio).
+5. **Registrar cobro · $350** (solo si se puede cobrar): el diálogo de
+   siempre, con la cuota puesta.
+6. **Datos**: Teléfono (en grupos de 3-3-4 si tiene 10 dígitos) · Domicilio
+   (y «Zona original: …» si es no contactable) · Día de pago («Lunes» y
+   «Próximo pago: lun 12 oct») · Cliente desde (o «En ruta desde»). Un dato
+   que no está no deja renglón.
+7. **Convenio** (no en ruta): el plazo «12 de 30 pagos · 40 %» con su barra
+   de oro, y Cuota semanal · Saldo pendiente · Deuda total · Pago inicial ·
+   Atraso «3 semanas · $1,050» (rosa, solo si hay).
+8. **Pagos** (no en ruta): los últimos 5 (fecha, nota y monto) con lo
+   abonado arriba y «Ver los N pagos»; sin pagos, «Sin pagos registrados».
+9. **Mensajes recientes** (últimos 7 días): siete círculos con el día (oro
+   con palomita los días que se le escribió; el de hoy, en negrita) y «Le
+   escribiste: jueves y hoy» (`ClientesGala.textoSemana`, lo mismo que los
+   puntos de Clientes).
+10. **Tu nota** (si hay): comillas de oro y la nota en serif cursiva.
+11. **Pendientes** (si hay): los compromisos y notas con fecha, como en el
+    Resumen de antes: en la puerta sirve leer qué prometió.
+12. **Fotos**: persona y domicilio. Con foto, la foto; sin foto, el recuadro
+    punteado «Agregar foto…» (abre Editar, donde se toman).
+13. **Pendientes** (con su número) · **Compartir** · **No contactar** (rosa)
+    o **Reactivar**.
+14. En ruta: «Sin cifras registradas · **Agregar convenio**» (abre Editar).
+15. **Eliminar cliente** (texto rosa, con la pregunta de siempre).
+
+**Datos.** Todo lo del cliente sale del Bundle de siempre; las fotos, de las
+mismas propiedades; la semana de mensajes, de `MemoriaIA` y del Centro de
+envío como en Clientes. Lo que decide qué se enseña (chips, textos de día y
+de cobro, renglones del convenio, pagos visibles, teléfono en grupos,
+días de la semana) va en `FichaGala` (puro, `nucleo/`, JUnit); la hoja solo
+pinta y avisa.
+
+**Lo que no cambia:** `FichaContrato` y su espejo, `AccionesFicha`,
+`FichaDirecta`, `FichaCompleta`, el diálogo de cobro y el de eliminar, y la
+ficha de tres pestañas con `Gala.FICHA = false`.
+
+**Cómo se comprueba:** `FichaGalaTest` (JUnit) y fotos de Paparazzi de la
+ficha al corriente, vencida y de ruta (arriba y abajo), y el aviso de número
+copiado.
+
+## 8. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -318,3 +384,9 @@ con vencidos. `compilar-local.py` completo.
   antes metía los primeros 5 (por orden de Firebase) en sus zonas; en Gala
   van todos a su renglón y de ahí a Clientes → Vencidos, agrupados por zona.
 - **Ruta del banco sin avance.** No hay dato de qué parada se visitó.
+- **Ficha: el cobro, los pagos y el convenio se quedan.** El tablero del
+  lienzo era de un cliente sin cifras; un convenio necesita su cobro, su
+  saldo y su historial a la vista. Van con la misma letra y el mismo vidrio.
+- **Ficha: el nombre entero en serif, sin partirlo en cursiva.** El lienzo
+  ponía los apellidos en cursiva, pero el nombre llega en los dos órdenes
+  (CLAUDE.md §10) y la app no sabe dónde empiezan los apellidos.

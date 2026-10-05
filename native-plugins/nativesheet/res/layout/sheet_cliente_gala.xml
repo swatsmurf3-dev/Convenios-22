@@ -1,0 +1,850 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  LA FICHA DEL CLIENTE EN GALA (v435) — el tablero «App-Ficha» del lienzo.
+  Ver PLAN-GALA.md §7. La infla ClienteSheet con Gala.FICHA y la pinta
+  FichaHojaGala.kt; con el interruptor apagado este archivo ni se infla y
+  sheet_cliente.xml (las tres pestañas) sigue entero.
+
+  Una sola columna que corre, de arriba abajo: ← y Editar · medallón,
+  nombre y chips · la tarjeta del número · Llamar, Escribir, Cómo llegar ·
+  el cobro · datos · convenio y pagos · mensajes recientes · la nota ·
+  pendientes · fotos · las acciones de abajo · eliminar. Lo que depende
+  del dato (renglones, chips, pagos, fotos) lo agrega el código.
+
+  La raíz mide lo que la pantalla (la hoja se abre a todo lo alto): el
+  NestedScrollView reparte el alto, no lo empuja (CLAUDE.md §7: nada de
+  FrameLayout en wrap_content con hijos match_parent).
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/fgRaiz"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/gala_fondo">
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/fgScroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:overScrollMode="never"
+        android:paddingBottom="36dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/fgColumna"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:orientation="vertical"
+            android:paddingStart="20dp"
+            android:paddingTop="16dp"
+            android:paddingEnd="20dp">
+
+            <!-- ← y Editar. -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageButton
+                    android:id="@+id/fgCerrar"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:contentDescription="Cerrar la ficha"
+                    android:padding="14dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/gala_ic_atras"
+                    android:stateListAnimator="@animator/gala_toque"
+                    android:tint="@color/gala_tinta" />
+
+                <Space
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <TextView
+                    android:id="@+id/fgEditar"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:drawablePadding="8dp"
+                    android:fontFamily="@font/gala_sans_media"
+                    android:gravity="center_vertical"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="18dp"
+                    android:stateListAnimator="@animator/gala_toque"
+                    android:text="Editar"
+                    android:textColor="@color/gala_tinta"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <!-- El medallón, el nombre y los chips. -->
+            <FrameLayout
+                android:id="@+id/fgMedallon"
+                android:layout_width="104dp"
+                android:layout_height="104dp"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="10dp"
+                android:importantForAccessibility="no">
+
+                <View
+                    android:id="@+id/fgAnillo"
+                    android:layout_width="104dp"
+                    android:layout_height="104dp" />
+
+                <TextView
+                    android:id="@+id/fgIniciales"
+                    android:layout_width="100dp"
+                    android:layout_height="100dp"
+                    android:layout_gravity="center"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="0.02"
+                    android:textAppearance="@style/TextAppearance.Gala.Iniciales"
+                    android:textColor="@color/gala_oro_brillo"
+                    android:textSize="42sp"
+                    tools:text="MC" />
+
+                <ImageView
+                    android:id="@+id/fgFotoPersona"
+                    android:layout_width="100dp"
+                    android:layout_height="100dp"
+                    android:layout_gravity="center"
+                    android:scaleType="centerCrop"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/fgNombre"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:breakStrategy="balanced"
+                android:gravity="center_horizontal"
+                android:includeFontPadding="false"
+                android:lineSpacingMultiplier="1.02"
+                android:maxLines="3"
+                android:ellipsize="end"
+                android:textAppearance="@style/TextAppearance.Gala.Titulo"
+                android:textSize="36sp"
+                tools:text="Martha Patricia Castillo de la Garza" />
+
+            <mx.controla.convau.GalaFlujo
+                android:id="@+id/fgChips"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp" />
+
+            <!-- La tarjeta del número de cliente. -->
+            <FrameLayout
+                android:id="@+id/fgTarjeta"
+                android:layout_width="match_parent"
+                android:layout_height="182dp"
+                android:layout_marginTop="24dp">
+
+                <View
+                    android:id="@+id/fgGuilloche"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="no" />
+
+                <View
+                    android:id="@+id/fgBrillo"
+                    android:layout_width="80dp"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="no"
+                    android:visibility="invisible" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical"
+                    android:paddingStart="20dp"
+                    android:paddingTop="18dp"
+                    android:paddingEnd="18dp"
+                    android:paddingBottom="18dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:letterSpacing="0.24"
+                            android:text="Número de cliente"
+                            android:textAppearance="@style/TextAppearance.Gala.Rotulo"
+                            android:textColor="@color/gala_oro" />
+
+                        <FrameLayout
+                            android:id="@+id/fgCopiar"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:contentDescription="Copiar número de cliente"
+                            android:stateListAnimator="@animator/gala_toque">
+
+                            <ImageView
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:importantForAccessibility="no"
+                                android:src="@drawable/gala_ic_copiar"
+                                android:tint="@color/gala_sobre_oro" />
+                        </FrameLayout>
+                    </LinearLayout>
+
+                    <Space
+                        android:layout_width="1dp"
+                        android:layout_height="0dp"
+                        android:layout_weight="1" />
+
+                    <TextView
+                        android:id="@+id/fgNumero"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/gala_mono_media"
+                        android:letterSpacing="0.05"
+                        android:maxLines="1"
+                        android:shadowColor="#99000000"
+                        android:shadowDy="1"
+                        android:shadowRadius="1"
+                        android:textColor="#F6F1E6"
+                        android:textSize="25sp"
+                        tools:text="01-01-09305-1774743" />
+                </LinearLayout>
+            </FrameLayout>
+
+            <!-- Llamar · Escribir · Cómo llegar. -->
+            <LinearLayout
+                android:id="@+id/fgAcciones"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/fgLlamar"
+                    android:layout_width="0dp"
+                    android:layout_height="70dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:stateListAnimator="@animator/gala_toque">
+
+                    <ImageView
+                        android:id="@+id/fgLlamarIcono"
+                        android:layout_width="21dp"
+                        android:layout_height="21dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/gala_ic_telefono" />
+
+                    <TextView
+                        android:id="@+id/fgLlamarTexto"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:fontFamily="@font/gala_sans_semi"
+                        android:text="Llamar"
+                        android:textSize="13.5sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/fgEscribir"
+                    android:layout_width="0dp"
+                    android:layout_height="70dp"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:stateListAnimator="@animator/gala_toque">
+
+                    <ImageView
+                        android:id="@+id/fgEscribirIcono"
+                        android:layout_width="21dp"
+                        android:layout_height="21dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/gala_ic_mensaje" />
+
+                    <TextView
+                        android:id="@+id/fgEscribirTexto"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:fontFamily="@font/gala_sans_semi"
+                        android:text="Escribir"
+                        android:textSize="13.5sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/fgLlegar"
+                    android:layout_width="0dp"
+                    android:layout_height="70dp"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:stateListAnimator="@animator/gala_toque">
+
+                    <ImageView
+                        android:id="@+id/fgLlegarIcono"
+                        android:layout_width="21dp"
+                        android:layout_height="21dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/gala_ic_llegar" />
+
+                    <TextView
+                        android:id="@+id/fgLlegarTexto"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:fontFamily="@font/gala_sans_semi"
+                        android:text="Cómo llegar"
+                        android:textSize="13.5sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- El cobro (solo si se puede cobrar). -->
+            <TextView
+                android:id="@+id/fgCobrar"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:layout_marginTop="10dp"
+                android:fontFamily="@font/gala_sans_semi"
+                android:gravity="center"
+                android:stateListAnimator="@animator/gala_toque"
+                android:textColor="@color/gala_oro_claro"
+                android:textSize="15sp"
+                android:visibility="gone"
+                tools:text="Registrar cobro · $350"
+                tools:visibility="visible" />
+
+            <!-- Datos. -->
+            <LinearLayout
+                android:id="@+id/fgDatos"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="22dp"
+                android:orientation="vertical" />
+
+            <!-- Convenio (no en ruta). -->
+            <LinearLayout
+                android:id="@+id/fgConvenioBloque"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="26dp"
+                    android:baselineAligned="true"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Convenio"
+                        android:textAppearance="@style/TextAppearance.Gala.Seccion" />
+
+                    <TextView
+                        android:id="@+id/fgPlazoTexto"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="@style/TextAppearance.Gala.Nota"
+                        tools:text="12 de 30 pagos · 40 %" />
+                </LinearLayout>
+
+                <FrameLayout
+                    android:id="@+id/fgPlazoBarra"
+                    android:layout_width="match_parent"
+                    android:layout_height="4dp"
+                    android:layout_marginTop="12dp">
+
+                    <View
+                        android:id="@+id/fgPlazoPista"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent" />
+
+                    <View
+                        android:id="@+id/fgPlazoAvance"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:id="@+id/fgCifras"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="vertical" />
+            </LinearLayout>
+
+            <!-- Pagos (no en ruta). -->
+            <LinearLayout
+                android:id="@+id/fgPagosBloque"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="26dp"
+                    android:baselineAligned="true"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Pagos"
+                        android:textAppearance="@style/TextAppearance.Gala.Seccion" />
+
+                    <TextView
+                        android:id="@+id/fgAbonado"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="@style/TextAppearance.Gala.Nota"
+                        tools:text="Abonado $4,200" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/fgPagos"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="vertical" />
+            </LinearLayout>
+
+            <!-- Mensajes recientes. -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="26dp"
+                android:baselineAligned="true"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Mensajes recientes"
+                    android:textAppearance="@style/TextAppearance.Gala.Seccion" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="últimos 7 días"
+                    android:textAppearance="@style/TextAppearance.Gala.Nota" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/fgSemanaTarjeta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="vertical"
+                android:paddingStart="16dp"
+                android:paddingTop="18dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="18dp">
+
+                <LinearLayout
+                    android:id="@+id/fgSemana"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+
+                <TextView
+                    android:id="@+id/fgSemanaTexto"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:lineSpacingMultiplier="1.15"
+                    android:textAppearance="@style/TextAppearance.Gala.Texto"
+                    tools:text="Le escribiste: jueves y hoy" />
+            </LinearLayout>
+
+            <!-- Tu nota. -->
+            <FrameLayout
+                android:id="@+id/fgNotaTarjeta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginTop="-4dp"
+                    android:fontFamily="@font/gala_serif"
+                    android:importantForAccessibility="no"
+                    android:includeFontPadding="false"
+                    android:text="“"
+                    android:textColor="#73D9C08A"
+                    android:textSize="64sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="22dp"
+                    android:paddingTop="40dp"
+                    android:paddingEnd="20dp"
+                    android:paddingBottom="20dp">
+
+                    <TextView
+                        android:id="@+id/fgNota"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/gala_serif_italica"
+                        android:lineSpacingMultiplier="1.12"
+                        android:textColor="#EFE7D6"
+                        android:textSize="21sp"
+                        tools:text="Paga en la tienda de la esquina. Buscar después de las 4." />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="Tu nota"
+                        android:textAppearance="@style/TextAppearance.Gala.Rotulo" />
+                </LinearLayout>
+            </FrameLayout>
+
+            <!-- Pendientes (si hay). -->
+            <LinearLayout
+                android:id="@+id/fgPendientesBloque"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="26dp"
+                    android:baselineAligned="true"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Pendientes"
+                        android:textAppearance="@style/TextAppearance.Gala.Seccion" />
+
+                    <TextView
+                        android:id="@+id/fgPendientesCuenta"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="@style/TextAppearance.Gala.Nota"
+                        tools:text="2" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/fgPendientes"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="vertical" />
+            </LinearLayout>
+
+            <!-- Fotos. -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="26dp"
+                android:baselineAligned="true"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Fotos"
+                    android:textAppearance="@style/TextAppearance.Gala.Seccion" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="persona y domicilio"
+                    android:textAppearance="@style/TextAppearance.Gala.Nota" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="128dp"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:id="@+id/fgFotoA"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1">
+
+                    <ImageView
+                        android:id="@+id/fgFotoAImagen"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="Foto de la persona"
+                        android:scaleType="centerCrop"
+                        android:visibility="gone" />
+
+                    <LinearLayout
+                        android:id="@+id/fgFotoAVacia"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center"
+                        android:orientation="vertical">
+
+                        <FrameLayout
+                            android:id="@+id/fgFotoAAro"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp">
+
+                            <ImageView
+                                android:layout_width="19dp"
+                                android:layout_height="19dp"
+                                android:layout_gravity="center"
+                                android:importantForAccessibility="no"
+                                android:src="@drawable/gala_ic_persona"
+                                android:tint="@color/gala_oro" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:fontFamily="@font/gala_sans_media"
+                            android:gravity="center"
+                            android:maxLines="2"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:text="Agregar foto de la persona"
+                            android:textColor="@color/gala_secundario"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+                </FrameLayout>
+
+                <FrameLayout
+                    android:id="@+id/fgFotoB"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1">
+
+                    <ImageView
+                        android:id="@+id/fgFotoBImagen"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="Foto del domicilio"
+                        android:scaleType="centerCrop"
+                        android:visibility="gone" />
+
+                    <LinearLayout
+                        android:id="@+id/fgFotoBVacia"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center"
+                        android:orientation="vertical">
+
+                        <FrameLayout
+                            android:id="@+id/fgFotoBAro"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp">
+
+                            <ImageView
+                                android:layout_width="19dp"
+                                android:layout_height="19dp"
+                                android:layout_gravity="center"
+                                android:importantForAccessibility="no"
+                                android:src="@drawable/gala_ic_casa"
+                                android:tint="@color/gala_oro" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:fontFamily="@font/gala_sans_media"
+                            android:gravity="center"
+                            android:maxLines="2"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:text="Agregar foto del domicilio"
+                            android:textColor="@color/gala_secundario"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+                </FrameLayout>
+            </LinearLayout>
+
+            <!-- Pendientes · Compartir · No contactar. Sin alinear por línea
+                 base: el primero es un FrameLayout (lleva la cuenta) y los
+                 otros dos, textos; alineados por línea base bajaban. -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:baselineAligned="false"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:id="@+id/fgBtnPendientes"
+                    android:layout_width="0dp"
+                    android:layout_height="54dp"
+                    android:layout_weight="1"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:stateListAnimator="@animator/gala_toque">
+
+                    <TextView
+                        android:id="@+id/fgBtnPendientesTexto"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:drawablePadding="5dp"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/gala_sans_media"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="4dp"
+                        android:text="Pendientes"
+                        android:textColor="@color/gala_tinta"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/fgBtnPendientesCuenta"
+                        android:layout_width="wrap_content"
+                        android:layout_height="20dp"
+                        android:layout_gravity="top|end"
+                        android:layout_marginTop="-6dp"
+                        android:layout_marginEnd="-4dp"
+                        android:fontFamily="@font/gala_sans_negrita"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:minWidth="20dp"
+                        android:paddingStart="5dp"
+                        android:paddingEnd="5dp"
+                        android:textColor="@color/gala_sobre_oro"
+                        android:textSize="10.5sp"
+                        android:visibility="gone"
+                        tools:text="1"
+                        tools:visibility="visible" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/fgBtnCompartir"
+                    android:layout_width="0dp"
+                    android:layout_height="54dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:drawablePadding="5dp"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/gala_sans_media"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:stateListAnimator="@animator/gala_toque"
+                    android:text="Compartir"
+                    android:textColor="@color/gala_tinta"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/fgBtnNoContactar"
+                    android:layout_width="0dp"
+                    android:layout_height="54dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:drawablePadding="5dp"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/gala_sans_media"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:stateListAnimator="@animator/gala_toque"
+                    android:textColor="@color/gala_rosa"
+                    android:textSize="13sp"
+                    tools:text="No contactar" />
+            </LinearLayout>
+
+            <!-- En ruta: sin cifras. -->
+            <TextView
+                android:id="@+id/fgAgregarConvenio"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:minHeight="52dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:textAppearance="@style/TextAppearance.Gala.Texto"
+                android:textColor="@color/gala_tenue"
+                android:visibility="gone"
+                tools:text="Sin cifras registradas · Agregar convenio"
+                tools:visibility="visible" />
+
+            <!-- Eliminar. -->
+            <TextView
+                android:id="@+id/fgEliminar"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="14dp"
+                android:fontFamily="@font/gala_sans_media"
+                android:gravity="center"
+                android:text="Eliminar cliente"
+                android:textColor="@color/gala_rosa"
+                android:textSize="14sp" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <!-- «Número copiado»: llega con resorte abajo y se va solo. -->
+    <LinearLayout
+        android:id="@+id/fgAviso"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="28dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingEnd="18dp"
+        android:visibility="gone">
+
+        <FrameLayout
+            android:id="@+id/fgAvisoMarca"
+            android:layout_width="26dp"
+            android:layout_height="26dp">
+
+            <ImageView
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/gala_ic_palomita"
+                android:tint="@color/gala_sobre_oro" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/fgAvisoTexto"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:fontFamily="@font/gala_sans_semi"
+            android:text="Número copiado"
+            android:textColor="@color/gala_tinta"
+            android:textSize="14sp" />
+    </LinearLayout>
+</FrameLayout>

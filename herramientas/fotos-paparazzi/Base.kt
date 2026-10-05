@@ -85,7 +85,8 @@ abstract class Base(modoSol: Boolean = false) {
      * la ventana del diálogo encima de `fondo` (la pantalla de abajo) con
      * el velo oscuro que pone Android.
      */
-    fun fotoHoja(a: Anfitrion, fondo: android.view.View?, nombre: String? = null) {
+    /** `antes`: corre con la hoja ya medida (para desplazarla o tocar algo), justo antes de la foto. */
+    fun fotoHoja(a: Anfitrion, fondo: android.view.View?, nombre: String? = null, antes: ((android.view.View) -> Unit)? = null) {
         a.supportFragmentManager.executePendingTransactions()
         Montaje.arrancar(a)
         a.supportFragmentManager.executePendingTransactions()
@@ -103,6 +104,10 @@ abstract class Base(modoSol: Boolean = false) {
             marco.addView(android.view.View(paparazzi.context).apply { setBackgroundColor(0x99000000.toInt()) }, mp, mp)
         }
         marco.addView(ventana, mp, mp)
+        if (antes != null) {
+            Reloj.asentar(marco)
+            antes(marco)
+        }
         foto(marco, nombre)
     }
 
