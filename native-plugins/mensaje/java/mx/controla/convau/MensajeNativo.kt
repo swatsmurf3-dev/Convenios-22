@@ -470,11 +470,11 @@ object MensajeNativo {
             repintar()
             return
         }
-        try {
-            hoja.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$tel?text=" + Uri.encode(texto))))
-        } catch (err: Throwable) {
-            Traza.anota("mensajeNativo.whatsapp", err)
-            e.aviso = "No se pudo abrir WhatsApp: " + (err.message ?: err.javaClass.simpleName)
+        // v444 · Con Gala.ELEGIR_WHATSAPP pregunta si con WhatsApp o WhatsApp Business.
+        val fallo = GalaWhatsApp.abrirEn(hoja, tel, texto)
+        if (fallo != null) {
+            Traza.anota("mensajeNativo.whatsapp", fallo)
+            e.aviso = fallo
             repintar()
             return
         }
