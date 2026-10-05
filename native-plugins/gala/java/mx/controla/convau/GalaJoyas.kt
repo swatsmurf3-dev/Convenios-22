@@ -44,6 +44,13 @@ object GalaJoyas {
         0xFFC9C08F.toInt(), 0xFFD0A8C9.toInt(),
     )
 
+    /**
+     * El tono de una zona en la pantalla que lo pinta: en el Modo Sol,
+     * oscurecido hasta leerse sobre papel (Gala.tono, v441). Las pantallas
+     * usan este; el de abajo es el tono tal cual, para las cuentas.
+     */
+    fun color(ctx: android.content.Context, zona: String?): Int = Gala.tono(ctx, color(zona))
+
     /** «Sin zona»: ámbar, el de «falta algo». Va con anillo punteado. */
     const val SIN_ZONA = 0xFFE9C47E.toInt()
 

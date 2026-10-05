@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  EL MODO SOL DE GALA (v441). Los MISMOS nombres que values/colors_gala.xml,
+  en papel (#FFFDF8), tinta (#15120D) y oro oscuro (#7A5A1E).
+
+  «Noche» aquí es el Modo Sol (ver tema/values-night/colors_convau.xml): si
+  esta carpeta no llegara al APK, Gala se queda oscura, la de siempre.
+
+  NO SE EDITA A MANO: sale de la regla de SolGala.kt con
+  herramientas/sol-gala.py (opción «escribir»), que también comprueba que
+  sigan iguales. Las excepciones a la regla están escritas allá.
+-->
+<resources>
+    <!-- el papel exacto del lienzo -->
+    <color name="gala_fondo">#FFFDF8</color>
+    <color name="gala_plano">#FBF9F2</color>
+    <color name="gala_vidrio">#0B15120D</color>
+    <color name="gala_vidrio_toque">#1415120D</color>
+    <color name="gala_borde">#1715120D</color>
+    <color name="gala_borde_fuerte">#1F15120D</color>
+    <color name="gala_separador">#0F15120D</color>
+    <color name="gala_campo">#EBFBF8F1</color>
+    <color name="gala_nav">#F0FAF7F0</color>
+    <color name="gala_burbuja">#EBF9F6EE</color>
+    <color name="gala_hoja_arriba">#F8F4ED</color>
+    <color name="gala_hoja_abajo">#FBF8F2</color>
+    <color name="gala_tinta">#15120D</color>
+    <color name="gala_tinta_numero">#2A251C</color>
+    <color name="gala_secundario">#4A443A</color>
+    <color name="gala_tenue">#5E574B</color>
+    <color name="gala_apagado">#6E675B</color>
+    <color name="gala_inactivo">#3315120D</color>
+    <color name="gala_oro">#7A5A1E</color>
+    <color name="gala_oro_claro">#85642A</color>
+    <color name="gala_oro_brillo">#93712F</color>
+    <color name="gala_oro_boton_arriba">#86652A</color>
+    <color name="gala_oro_boton_abajo">#6A4D17</color>
+    <color name="gala_sobre_oro">#FBF8F1</color>
+    <color name="gala_oro_velo">#247A5A1E</color>
+    <color name="gala_oro_velo_suave">#147A5A1E</color>
+    <color name="gala_oro_borde">#8C7A5A1E</color>
+    <color name="gala_oro_borde_suave">#597A5A1E</color>
+    <color name="gala_oro_borde_fuerte">#B37A5A1E</color>
+    <color name="gala_salvia">#1E7A45</color>
+    <color name="gala_ambar">#8A5A12</color>
+    <color name="gala_rosa">#A33A48</color>
+    <color name="gala_acero">#2F5E9E</color>
+    <color name="gala_lila">#5B4A9E</color>
+    <color name="gala_rosa_borde">#8CA33A48</color>
+    <color name="gala_salvia_borde">#801E7A45</color>
+    <color name="gala_ambar_borde">#B38A5A12</color>
+    <color name="gala_vidrio_campo">#0A15120D</color>
+    <color name="gala_borde_casilla">#4015120D</color>
+    <color name="gala_agarre">#2E15120D</color>
+    <color name="gala_toque_oro">#3315120D</color>
+    <color name="gala_oro_foco">#997A5A1E</color>
+    <color name="gala_oro_velo_tenue">#0F7A5A1E</color>
+    <color name="gala_oro_borde_tenue">#387A5A1E</color>
+    <color name="gala_oro_velado">#737A5A1E</color>
+    <color name="gala_tinta_tarjeta">#15120D</color>
+    <color name="gala_tinta_telefono">#2A251C</color>
+    <!-- sobre papel no hay sombra de texto -->
+    <color name="gala_sombra_texto">#00000000</color>
+    <!-- sobre papel no hay sombra de texto -->
+    <color name="gala_sombra_mapa">#00000000</color>
+</resources>

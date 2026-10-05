@@ -5,7 +5,9 @@ import mx.controla.convau.PendientesClienteSheet
 import mx.controla.convau.PendientesContrato
 import org.junit.Test
 
-class PendientesFotos : Base() {
+class PendientesFotos : PendientesCasos(false)
+
+abstract class PendientesCasos(modoSol: Boolean) : Base(modoSol) {
 
     @Test fun panelDelDia() {
         // Lo que hace PendientesDirectos.antesDeAbrirPanel, con «ahora» fijo.

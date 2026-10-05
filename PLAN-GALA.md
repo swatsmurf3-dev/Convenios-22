@@ -81,15 +81,14 @@ nativas»): antes solo copiaba XML.
 | 438 | La hoja Mensaje: escribir y mensaje listo (App-Escribir, App-Mensaje) | `MENSAJE` | **Hecha** |
 | 439 | Nuevo y editar cliente (App-Nuevo) | `FORMULARIO` | **Hecha** |
 | 440 | Acceso y pendientes (App-Acceso, App-Pendientes) | `ACCESO`, `PENDIENTES` | **Hecha** |
-| 441 | Modo Sol Gala (App-Sol), cuando todo esté en Gala | — | pendiente |
+| 441 | Modo Sol Gala (App-Sol), cuando todo esté en Gala | `SOL` | **Hecha** |
 
-**Modo Sol mientras tanto.** Gala se ve igual con el Modo Sol encendido. Es
-lo mismo que pasa hoy con el resto de la app: `tema/values-night/` no llega
+**Modo Sol hasta la v440.** Gala se veía igual con el Modo Sol encendido.
+Es lo mismo que pasa con el resto de la app: `tema/values-night/` no llega
 al APK (el CI copia `tema/values/` y la copia genérica solo mira `res/`), así
 que el Modo Sol nunca cambió los colores `cau_*` desde la v382. Se descubrió
-al preparar la v433; no se corrige aquí porque encendería una paleta que
-nadie ha visto en campo. La v441 trae el Sol de Gala (papel `#FFFDF8`, tinta
-`#15120D`, oro `#7A5A1E`, joyas oscurecidas hasta 5:1).
+al preparar la v433; no se corrige porque encendería una paleta que nadie ha
+visto en campo. La v441 trae el Sol de Gala (§13).
 
 ## 5. v433 en detalle
 
@@ -606,7 +605,65 @@ y las píldoras de filtro: no existen en la app.
 **Cómo se comprueba:** fotos de Paparazzi del acceso, del panel del día y
 de los pendientes de un cliente; `compilar-local.py` completo.
 
-## 13. Decisiones y por qué
+## 13. v441 en detalle · El Modo Sol de Gala (`Gala.SOL`)
+
+**Qué es (App-Sol).** Con el Modo Sol encendido (Herramientas → Modo Sol),
+las pantallas Gala pasan a **papel `#FFFDF8`, tinta `#15120D` y oro oscuro
+`#7A5A1E`**: lo que se lee a mediodía en la calle. Mismo dibujo, mismos
+renglones, mismas acciones; solo cambia el color.
+
+**Cómo.** El Sol ya es el modo noche de Android (`AppCompatDelegate`,
+ver `tema/values-night/colors_convau.xml`):
+1. **Los recursos** (`@color/gala_*`) cambian solos con
+   `gala/res/values-night/colors_gala.xml`, con los MISMOS nombres. La
+   copia genérica del CI ya copia `res/values-night`.
+2. **Los colores escritos en el código** (el vidrio al 4 %, los velos de
+   oro, las joyas de las zonas, el color del gestor…) pasan por
+   `Gala.tono(ctx, …)`, que con el Sol los cambia con `SolGala.tono`
+   (puro, `nucleo/`, JUnit).
+3. **Los que estaban en los XML** (íconos, cajas, la agarradera) pasan a
+   recursos con nombre: los íconos de línea, de `#F3EFE6` a
+   `@color/gala_tinta`.
+4. **Las barras del sistema**: íconos oscuros sobre el papel
+   (`Gala.barrasDelSistema` en las tres pestañas que pintan las barras;
+   `values-night/temas_gala.xml` con `windowLightStatusBar` en las hojas).
+   La barra de navegación va en tinta antes de la API 26 (sus íconos no se
+   oscurecen ahí).
+
+**La regla de `SolGala.tono`**, en orden: (1) los tonos de la paleta tienen
+su pareja escrita a mano (tinta → tinta, oro → oro oscuro, salvia
+`#1E7A45`, ámbar `#8A5A12`, rosa `#A33A48`, acero `#2F5E9E`, lila
+`#5B4A9E`), y el blanco translúcido (el vidrio) pasa a tinta translúcida;
+(2) el negro de las sombras se queda, a un tercio de su opacidad; (3) una
+superficie oscura (luminancia < 3 %) pasa a papel entonado de oro; (4) un
+tono claro que no llega a **5:1** sobre papel (las joyas, el gestor) se
+oscurece conservando su matiz hasta llegar; (5) lo demás se queda. La
+opacidad no cambia. `values-night/colors_gala.xml` sale de la misma regla
+(`herramientas/sol-gala.py --escribir`), salvo el papel exacto y las
+sombras de texto (sin sombra sobre papel).
+
+**Lo que no cambia con el Sol:** lo que no es Gala sigue oscuro (los
+diálogos de cobro y de posible duplicado, la confirmación de borrar una
+zona, la intro, la campana de Mensajes, la cámara y el mapa de elegir
+punto). Con un interruptor de pantalla apagado, esa pantalla vuelve a la
+v432 y el Sol no la cambia (como antes).
+
+**Interruptor.** `Gala.SOL` en false: el Sol no enciende el modo noche
+(`Gala.modoNoche`, usado por los tres sitios que lo aplicaban) y Gala se
+queda oscura. Es lo que el gestor veía en la v440 (el Sol no cambiaba
+ningún color visible).
+
+**Datos:** nada del negocio; `SolGala` es dibujo con prueba (contraste y
+opacidad).
+
+**Cómo se comprueba:** `SolGalaTest` (8 pruebas); `herramientas/sol-gala.py`
+(cada `gala_*` con su versión Sol según la regla, ningún color suelto en el
+código Gala, ningún recurso pasado dos veces por `Gala.tono`, ninguna joya
+sin contexto; con prueba negativa); fotos de Paparazzi de TODAS las
+pantallas con el Sol (`*ModoSolFotos`, ahora también Herramientas, Mensajes
+y pendientes) y las de siempre sin cambios; `compilar-local.py` completo.
+
+## 14. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -662,3 +719,15 @@ de los pendientes de un cliente; `compilar-local.py` completo.
 - **Los pendientes por paleta, no por pantalla nueva.** Ya eran Compose con
   la paleta en un solo lugar: cambiarla detrás del interruptor los lleva a
   Gala sin tocar un renglón de su lógica.
+- **El Sol de Gala con la carpeta values-night y una regla, no con una
+  paleta Sol escrita color por color.** Los colores escritos en el código
+  son casi 200 (velos, bordes, joyas); escribir a mano su pareja era
+  garantizar que alguno se quedara oscuro. Una regla con prueba (contraste
+  5:1, opacidad igual) y un validador que no deja un color suelto los
+  cubre todos, incluidos los que se agreguen.
+- **El interruptor del Sol apaga el modo noche, no los colores.** Un
+  recurso no se apaga con una constante: con `Gala.SOL` en false el Sol no
+  enciende el modo noche y values-night no se lee. Lo único que se pierde
+  son los valores por defecto oscuros de Material con el Sol encendido,
+  que no se veían (toda la app pinta sus colores a mano).
+

@@ -151,7 +151,7 @@ class CarteraGalaAdapter(
             fila.alpha = if (c.eco) 0.55f else 1f
             joya.text = GalaPiezas.iniciales(r.nombre)
             val sinZona = GalaJoyas.esSinZona(c.zonaKey) || r.zona == ClientesGala.SIN_ZONA_TEXTO
-            GalaPiezas.joya(joya, GalaJoyas.color(if (sinZona) null else r.zona), sinZona)
+            GalaPiezas.joya(joya, GalaJoyas.color(ctx, if (sinZona) null else r.zona), sinZona)
             nombre.text = r.nombre
 
             when (r.etiqueta) {
@@ -231,7 +231,7 @@ fun pintarCabeza(v: View, g: ClientesGala.Item.Grupo, guia: List<String>, derech
             val sin = GalaJoyas.esSinZona(g.zonaKey)
             joya.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(GalaJoyas.color(if (sin) null else g.titulo))
+                setColor(GalaJoyas.color(ctx, if (sin) null else g.titulo))
             }
         }
         ClientesGala.Cabeza.TEXTO -> {

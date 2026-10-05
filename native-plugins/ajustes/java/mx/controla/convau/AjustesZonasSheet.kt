@@ -93,17 +93,17 @@ class AjustesZonasSheet : BottomSheetDialogFragment() {
         ).apply {
             val r = Gala.dpF(ctx, 30f)
             cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-            setStroke(Gala.dp(ctx, 1f), 0x1FFFFFFF)
+            setStroke(Gala.dp(ctx, 1f), Gala.tono(ctx, 0x1FFFFFFF))
         }
         view.findViewById<View>(R.id.ajZonasAgarre).background = GradientDrawable().apply {
             cornerRadius = Gala.dpF(ctx, 3f)
-            setColor(0x2EFFFFFF)
+            setColor(Gala.tono(ctx, 0x2EFFFFFF))
         }
         view.findViewById<View>(R.id.ajZonasAplicar).background =
-            RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), GalaPiezas.oro(ctx, 18f), null)
+            RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x33FFFFFF)), GalaPiezas.oro(ctx, 18f), null)
         view.findViewById<View>(R.id.ajZonasLimpiar).background = RippleDrawable(
-            ColorStateList.valueOf(0x1FFFFFFF), null,
-            GradientDrawable().apply { cornerRadius = Gala.dpF(ctx, 16f); setColor(0xFFFFFFFF.toInt()) }
+            ColorStateList.valueOf(Gala.tono(ctx, 0x1FFFFFFF)), null,
+            GradientDrawable().apply { cornerRadius = Gala.dpF(ctx, 16f); setColor(Gala.tono(ctx, 0xFFFFFFFF)) }
         )
         try {
             FirebaseNativeBridge.clientesCrudosParaEspejo()?.let { GalaJoyas.registrarCrudos(it) }
@@ -231,7 +231,7 @@ class AjustesZonasSheet : BottomSheetDialogFragment() {
                     gravity = Gravity.CENTER
                     includeFontPadding = false
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    GalaPiezas.joya(this, GalaJoyas.color(nombreZona), punteado = GalaJoyas.esSinZona(nombreZona), alfaBorde = 0x99)
+                    GalaPiezas.joya(this, GalaJoyas.color(context, nombreZona), punteado = GalaJoyas.esSinZona(nombreZona), alfaBorde = 0x99)
                 }, LinearLayout.LayoutParams(dp(34f), dp(34f)).also { it.marginStart = dp(2f) })
             }
             fila.addView(

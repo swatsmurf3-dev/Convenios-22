@@ -210,10 +210,10 @@
                         android:fontFamily="@font/gala_mono_media"
                         android:letterSpacing="0.05"
                         android:maxLines="1"
-                        android:shadowColor="#99000000"
+                        android:shadowColor="@color/gala_sombra_texto"
                         android:shadowDy="1"
                         android:shadowRadius="1"
-                        android:textColor="#F6F1E6"
+                        android:textColor="@color/gala_tinta_tarjeta"
                         android:textSize="25sp"
                         tools:text="01-01-09305-1774743" />
                 </LinearLayout>
@@ -489,7 +489,7 @@
                     android:importantForAccessibility="no"
                     android:includeFontPadding="false"
                     android:text="“"
-                    android:textColor="#73D9C08A"
+                    android:textColor="@color/gala_oro_velado"
                     android:textSize="64sp" />
 
                 <LinearLayout
@@ -507,7 +507,7 @@
                         android:layout_height="wrap_content"
                         android:fontFamily="@font/gala_serif_italica"
                         android:lineSpacingMultiplier="1.12"
-                        android:textColor="#EFE7D6"
+                        android:textColor="@color/gala_tinta_telefono"
                         android:textSize="21sp"
                         tools:text="Paga en la tienda de la esquina. Buscar después de las 4." />
 

@@ -220,7 +220,7 @@ class MapaZonasView @JvmOverloads constructor(
     private val pRelleno = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val pSombra = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = 0xB8000000.toInt()
+        color = 0xB8000000.toInt() // sol-gala: v432 (el relieve de antes, sin Gala)
     }
     private val pCanto = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -388,7 +388,7 @@ class MapaZonasView @JvmOverloads constructor(
                 nombre = z.nombre,
                 total = z.total,
                 activa = z.activa,
-                tinta = if (gala) GalaJoyas.color(z.nombre) else tonos[z.clave] ?: paleta[0],
+                tinta = if (gala) GalaJoyas.color(context, z.nombre) else tonos[z.clave] ?: paleta[0],
                 poli = poli,
                 cx = cx,
                 cy = cy,
@@ -754,16 +754,18 @@ class MapaZonasView @JvmOverloads constructor(
     private val pGalaSombra by lazy {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = 0x8C000000.toInt()
+            color = Gala.tono(context, 0x8C000000)
             pathEffect = CornerPathEffect(3f * densidad)
         }
     }
+    /** La opacidad de la sombra de las manzanas (con el Sol, más leve: Gala.tono). */
+    private val alfaSombraGala by lazy { (Gala.tono(context, 0x8C000000) ushr 24) and 0xFF }
     private val pGalaNombre by lazy {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
             typeface = Gala.sansSemi(context)
             color = ContextCompat.getColor(context, R.color.gala_tinta)
-            setShadowLayer(2f * densidad, 0f, 1f * densidad, 0xCC000000.toInt())
+            setShadowLayer(2f * densidad, 0f, 1f * densidad, ContextCompat.getColor(context, R.color.gala_sombra_mapa))
         }
     }
     private val pGalaCuenta by lazy {
@@ -771,7 +773,7 @@ class MapaZonasView @JvmOverloads constructor(
             textAlign = Paint.Align.CENTER
             typeface = Gala.serif(context)
             color = ContextCompat.getColor(context, R.color.gala_oro_claro)
-            setShadowLayer(2f * densidad, 0f, 1f * densidad, 0xCC000000.toInt())
+            setShadowLayer(2f * densidad, 0f, 1f * densidad, ContextCompat.getColor(context, R.color.gala_sombra_mapa))
         }
     }
     private val pGalaInicial by lazy {
@@ -779,7 +781,7 @@ class MapaZonasView @JvmOverloads constructor(
             textAlign = Paint.Align.CENTER
             typeface = Gala.serif(context)
             color = ContextCompat.getColor(context, R.color.gala_tinta)
-            setShadowLayer(2f * densidad, 0f, 1f * densidad, 0xCC000000.toInt())
+            setShadowLayer(2f * densidad, 0f, 1f * densidad, ContextCompat.getColor(context, R.color.gala_sombra_mapa))
         }
     }
 
@@ -819,7 +821,7 @@ class MapaZonasView @JvmOverloads constructor(
             if (a <= 0f) continue
             tmp.reset()
             tmp.addPath(m.cara, 0f, 1.5f * densidad)
-            pGalaSombra.alpha = (0x8C * a).toInt()
+            pGalaSombra.alpha = (alfaSombraGala * a).toInt()
             canvas.drawPath(tmp, pGalaSombra)
         }
         for ((i, m) in manzanas.withIndex()) {

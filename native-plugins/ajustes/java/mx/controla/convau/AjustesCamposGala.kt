@@ -164,12 +164,12 @@ object AjustesCamposGala {
     private fun fondoEntrada(ctx: Context): Drawable {
         fun forma(borde: Int) = GradientDrawable().apply {
             cornerRadius = Gala.dpF(ctx, 16f)
-            setColor(0x0AFFFFFF)
+            setColor(Gala.tono(ctx, 0x0AFFFFFF))
             setStroke(dp(ctx, 1f), borde)
         }
         return StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_focused), forma(0x99D9C08A.toInt()))
-            addState(intArrayOf(), forma(0x1AFFFFFF))
+            addState(intArrayOf(android.R.attr.state_focused), forma(Gala.tono(ctx, 0x99D9C08A)))
+            addState(intArrayOf(), forma(Gala.tono(ctx, 0x1AFFFFFF)))
         }
     }
 
@@ -222,8 +222,8 @@ object AjustesCamposGala {
             gravity = Gravity.CENTER
             minHeight = dp(ctx, 48f)
             setPadding(dp(ctx, 10f), 0, dp(ctx, 10f), 0)
-            background = RippleDrawable(ColorStateList.valueOf(0x24D9C08A), null,
-                GradientDrawable().apply { cornerRadius = Gala.dpF(ctx, 24f); setColor(0xFFFFFFFF.toInt()) })
+            background = RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x24D9C08A)), null,
+                GradientDrawable().apply { cornerRadius = Gala.dpF(ctx, 24f); setColor(Gala.tono(ctx, 0xFFFFFFFF)) })
             comoBoton(this)
         }
 
@@ -259,7 +259,7 @@ object AjustesCamposGala {
                 b.typeface = Gala.sansNegrita(ctx)
                 b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
                 b.setTextColor(col(ctx, R.color.gala_sobre_oro))
-                b.background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), GalaPiezas.oro(ctx, 18f), null)
+                b.background = RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x33FFFFFF)), GalaPiezas.oro(ctx, 18f), null)
                 b.elevation = Gala.dpF(ctx, 6f)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                     b.outlineSpotShadowColor = col(ctx, R.color.gala_oro)
@@ -292,7 +292,7 @@ object AjustesCamposGala {
             includeFontPadding = false
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        GalaPiezas.joya(j, GalaJoyas.color(zona), punteado = GalaJoyas.esSinZona(zona), alfaBorde = 0x99)
+        GalaPiezas.joya(j, GalaJoyas.color(ctx, zona), punteado = GalaJoyas.esSinZona(zona), alfaBorde = 0x99)
         return j
     }
 
@@ -333,10 +333,10 @@ object AjustesCamposGala {
         val caja = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR, intArrayOf(0x1FD9C08A, 0x09FFFFFF, 0x09FFFFFF)
+                GradientDrawable.Orientation.TL_BR, intArrayOf(Gala.tono(ctx, 0x1FD9C08A), Gala.tono(ctx, 0x09FFFFFF), Gala.tono(ctx, 0x09FFFFFF))
             ).apply {
                 cornerRadius = Gala.dpF(ctx, 24f)
-                setStroke(dp(ctx, 1f), 0x38D9C08A)
+                setStroke(dp(ctx, 1f), Gala.tono(ctx, 0x38D9C08A))
             }
             setPadding(dp(ctx, 18f), dp(ctx, 14f), dp(ctx, 14f), dp(ctx, 16f))
         }
@@ -385,7 +385,7 @@ object AjustesCamposGala {
                 orientation = LinearLayout.HORIZONTAL
                 background = GradientDrawable().apply {
                     cornerRadius = Gala.dpF(ctx, 2f)
-                    setColor(0x1AFFFFFF)
+                    setColor(Gala.tono(ctx, 0x1AFFFFFF))
                 }
                 clipToOutline = true
             }
@@ -430,8 +430,8 @@ object AjustesCamposGala {
         cont.addView(tv(ctx, texto, Gala.mono(ctx), 11.5f, col(ctx, R.color.gala_secundario)).apply {
             background = GradientDrawable().apply {
                 cornerRadius = Gala.dpF(ctx, 16f)
-                setColor(0x730B0B0D)
-                setStroke(dp(ctx, 1f), 0x14FFFFFF)
+                setColor(Gala.tono(ctx, 0x730B0B0D))
+                setStroke(dp(ctx, 1f), Gala.tono(ctx, 0x14FFFFFF))
             }
             setLineSpacing(0f, 1.25f)
             setPadding(dp(ctx, 14f), dp(ctx, 12f), dp(ctx, 14f), dp(ctx, 12f))
@@ -561,7 +561,7 @@ object AjustesCamposGala {
             setTextColor(col(ctx, R.color.gala_tinta))
             setUseMaterialThemeColors(false)
             thumbTintList = ColorStateList(estados, intArrayOf(col(ctx, R.color.gala_oro_brillo), col(ctx, R.color.gala_apagado)))
-            trackTintList = ColorStateList(estados, intArrayOf(0x99D9C08A.toInt(), 0x26FFFFFF))
+            trackTintList = ColorStateList(estados, intArrayOf(Gala.tono(ctx, 0x99D9C08A), Gala.tono(ctx, 0x26FFFFFF)))
             minHeight = dp(ctx, 48f)
             isEnabled = campo.optBoolean("activo", true)
             // El oyente va DESPUÉS de fijar el estado: si no, repintar el panel
@@ -634,8 +634,8 @@ object AjustesCamposGala {
                     setColorFilter(col(ctx, R.color.gala_apagado))
                     scaleType = ImageView.ScaleType.CENTER_INSIDE
                     setPadding(dp(ctx, 13f), dp(ctx, 13f), dp(ctx, 13f), dp(ctx, 13f))
-                    background = RippleDrawable(ColorStateList.valueOf(0x29F0B8B8), null,
-                        GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFFFFFFFF.toInt()) })
+                    background = RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x29F0B8B8)), null,
+                        GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Gala.tono(ctx, 0xFFFFFFFF)) })
                     contentDescription = "Eliminar $nombre"
                     comoBoton(this)
                     setOnClickListener {
@@ -702,7 +702,7 @@ object AjustesCamposGala {
                     gravity = Gravity.CENTER
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
-                        setStroke(dp(ctx, 1f), 0x24FFFFFF)
+                        setStroke(dp(ctx, 1f), Gala.tono(ctx, 0x24FFFFFF))
                     }
                 }, LinearLayout.LayoutParams(dp(ctx, 28f), dp(ctx, 28f)))
             }
@@ -772,7 +772,7 @@ object AjustesCamposGala {
             for ((valor, chip) in chips) {
                 val activo = valor == elegido
                 chip.background = if (activo) {
-                    RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), GalaPiezas.oro(ctx, 24f), null)
+                    RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x33FFFFFF)), GalaPiezas.oro(ctx, 24f), null)
                 } else {
                     tarjeta(ctx, 24f, tocable = true)
                 }
@@ -973,7 +973,7 @@ object AjustesCamposGala {
             val tarjetaV = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 background = if (estado == "actual") {
-                    GalaPiezas.vidrio(ctx, 22f, 0x0FD9C08A, 0x59D9C08A, conToque = false)
+                    GalaPiezas.vidrio(ctx, 22f, Gala.tono(ctx, 0x0FD9C08A), Gala.tono(ctx, 0x59D9C08A), conToque = false)
                 } else {
                     tarjeta(ctx, 22f)
                 }

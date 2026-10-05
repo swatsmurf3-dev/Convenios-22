@@ -4,7 +4,9 @@ import mx.controla.convau.AjustesNativos
 import mx.controla.convau.ShellNav
 import org.junit.Test
 
-class AjustesFotos : Base() {
+class AjustesFotos : AjustesCasos(false)
+
+abstract class AjustesCasos(modoSol: Boolean) : Base(modoSol) {
 
     @Test fun lista() {
         foto(Montaje.raiz(abrirDesde { AjustesNativos.abrirLista(it, ShellNav.TAB_AJUSTES) }))

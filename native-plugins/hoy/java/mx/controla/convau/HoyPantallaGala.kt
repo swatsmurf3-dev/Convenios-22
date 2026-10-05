@@ -180,6 +180,7 @@ class HoyPantallaGala(private val act: HoySheet) {
         try {
             act.window.statusBarColor = cFondo
             act.window.navigationBarColor = cFondo
+            Gala.barrasDelSistema(act)
         } catch (err: Throwable) {
             Traza.anota("HoyPantallaGala.barras", err)
         }
@@ -187,13 +188,13 @@ class HoyPantallaGala(private val act: HoySheet) {
 
         // El gestor: un anillo de oro con su inicial (lienzo: 150°, #2A251C → #121110).
         gestor.background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF2A251C.toInt(), 0xFF121110.toInt())
+            GradientDrawable.Orientation.TL_BR, intArrayOf(Gala.tono(ctx, 0xFF2A251C), Gala.tono(ctx, 0xFF121110))
         ).apply {
             shape = GradientDrawable.OVAL
-            setStroke(Gala.dp(ctx, 1f), 0x99D9C08A.toInt())
+            setStroke(Gala.dp(ctx, 1f), Gala.tono(ctx, 0x99D9C08A))
         }
 
-        campana.background = GalaPiezas.vidrio(ctx, 24f, 0x0DFFFFFF, 0x1AFFFFFF)
+        campana.background = GalaPiezas.vidrio(ctx, 24f, Gala.tono(ctx, 0x0DFFFFFF), Gala.tono(ctx, 0x1AFFFFFF))
         campana.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             CampanaNav.tocar(act)
@@ -208,10 +209,10 @@ class HoyPantallaGala(private val act: HoySheet) {
         }
 
         // La tarjeta de avance y su brillo (se recorta a la forma de la tarjeta).
-        tarjeta.background = GalaPiezas.vidrio(ctx, 26f, 0x0BFFFFFF, 0x17FFFFFF, conToque = false)
+        tarjeta.background = GalaPiezas.vidrio(ctx, 26f, Gala.tono(ctx, 0x0BFFFFFF), Gala.tono(ctx, 0x17FFFFFF), conToque = false)
         tarjeta.clipToOutline = true
         brillo.background = GradientDrawable(
-            GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0x00FFFFFF, 0x17FFF0D2, 0x00FFFFFF)
+            GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Gala.tono(ctx, 0x00FFFFFF), Gala.tono(ctx, 0x17FFF0D2), Gala.tono(ctx, 0x00FFFFFF))
         )
         brillo.rotation = 20f
         // 2 dp en el XML × 80 = 160 dp: más alto que la tarjeta, ya inclinado.
@@ -227,13 +228,13 @@ class HoyPantallaGala(private val act: HoySheet) {
         }
         atajoRuta.findViewById<TextView>(R.id.hgaCuenta).background = GradientDrawable().apply {
             cornerRadius = Gala.dpF(ctx, 10f)
-            setColor(0xFF1A1813.toInt())
-            setStroke(Gala.dp(ctx, 1f), 0x80D9C08A.toInt())
+            setColor(Gala.tono(ctx, 0xFF1A1813))
+            setStroke(Gala.dp(ctx, 1f), Gala.tono(ctx, 0x80D9C08A))
         }
 
         // La zona.
         val volver = { v: View ->
-            v.background = GalaPiezas.vidrio(ctx, 24f, 0x0DFFFFFF, 0x1AFFFFFF)
+            v.background = GalaPiezas.vidrio(ctx, 24f, Gala.tono(ctx, 0x0DFFFFFF), Gala.tono(ctx, 0x1AFFFFFF))
             v.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 irATablero()
@@ -241,14 +242,14 @@ class HoyPantallaGala(private val act: HoySheet) {
         }
         volver(act.findViewById(R.id.hygZonaVolver))
         volver(act.findViewById(R.id.hygRutaVolver))
-        zonaChip.background = GalaPiezas.vidrio(ctx, 16f, 0x0DFFFFFF, 0x1AFFFFFF, conToque = false)
+        zonaChip.background = GalaPiezas.vidrio(ctx, 16f, Gala.tono(ctx, 0x0DFFFFFF), Gala.tono(ctx, 0x1AFFFFFF), conToque = false)
         ContextCompat.getDrawable(ctx, R.drawable.gala_ic_hoy)?.mutate()?.let { d ->
             val lado = Gala.dp(ctx, 14f)
             d.setBounds(0, 0, lado, lado)
             d.setTint(cOro)
             zonaChip.setCompoundDrawablesRelative(d, null, null, null)
         }
-        zonaSelector.background = GalaPiezas.vidrio(ctx, 22f, 0x0BFFFFFF, 0x17FFFFFF, conToque = false)
+        zonaSelector.background = GalaPiezas.vidrio(ctx, 22f, Gala.tono(ctx, 0x0BFFFFFF), Gala.tono(ctx, 0x17FFFFFF), conToque = false)
         zonaIndicador.background = GalaPiezas.oro(ctx, 17f)
         zonaIndicador.elevation = Gala.dpF(ctx, 6f)
         sombraDeOro(zonaIndicador)
@@ -258,13 +259,13 @@ class HoyPantallaGala(private val act: HoySheet) {
         zonaIndicador.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
             if (!deslizando) v.translationX = if (verCobrados) v.width.toFloat() else 0f
         }
-        zonaVacio.background = GalaPiezas.vidrio(ctx, 24f, 0x08FFFFFF, 0x2EFFFFFF, conToque = false, punteado = true)
+        zonaVacio.background = GalaPiezas.vidrio(ctx, 24f, Gala.tono(ctx, 0x08FFFFFF), Gala.tono(ctx, 0x2EFFFFFF), conToque = false, punteado = true)
 
-        rutaCifras.background = GalaPiezas.vidrio(ctx, 22f, 0x0BFFFFFF, 0x17FFFFFF, conToque = false)
+        rutaCifras.background = GalaPiezas.vidrio(ctx, 22f, Gala.tono(ctx, 0x0BFFFFFF), Gala.tono(ctx, 0x17FFFFFF), conToque = false)
     }
 
     private fun montarAtajo(v: View, icono: Int, rotulo: String, alTocar: () -> Unit) {
-        v.findViewById<View>(R.id.hgaBoton).background = GalaPiezas.vidrio(ctx, 22f, 0x0BFFFFFF, 0x17FFFFFF)
+        v.findViewById<View>(R.id.hgaBoton).background = GalaPiezas.vidrio(ctx, 22f, Gala.tono(ctx, 0x0BFFFFFF), Gala.tono(ctx, 0x17FFFFFF))
         v.findViewById<ImageView>(R.id.hgaIcono).setImageResource(icono)
         v.findViewById<TextView>(R.id.hgaRotulo).text = rotulo
         v.contentDescription = rotulo
@@ -544,7 +545,7 @@ class HoyPantallaGala(private val act: HoySheet) {
         renglones.removeAllViews()
         for ((i, r) in d.renglones.withIndex()) {
             if (i > 0) {
-                renglones.addView(View(ctx).apply { setBackgroundColor(0x12FFFFFF) },
+                renglones.addView(View(ctx).apply { setBackgroundColor(Gala.tono(ctx, 0x12FFFFFF)) },
                     LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Gala.dp(ctx, 1f)))
             }
             val v = inflador.inflate(R.layout.hy_gala_renglon, renglones, false)
@@ -555,7 +556,7 @@ class HoyPantallaGala(private val act: HoySheet) {
             if (r.tocable) {
                 v.minimumHeight = Gala.dp(ctx, 48f)
                 v.findViewById<View>(R.id.hgrFlecha).visibility = View.VISIBLE
-                v.background = RippleDrawable(ColorStateList.valueOf(0x24D9C08A), null, ColorDrawable(Color.WHITE))
+                v.background = RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x24D9C08A)), null, ColorDrawable(Color.WHITE))
                 v.isClickable = true
                 v.isFocusable = true
                 v.contentDescription = r.rotulo + ": " + ClientesGala.miles(r.valor) + ". Abrir en Clientes"
@@ -568,7 +569,7 @@ class HoyPantallaGala(private val act: HoySheet) {
         }
     }
 
-    private fun colorDeZona(z: HoyGala.Zona): Int = GalaJoyas.color(if (z.sinZona) null else z.nombre)
+    private fun colorDeZona(z: HoyGala.Zona): Int = GalaJoyas.color(ctx, if (z.sinZona) null else z.nombre)
 
     /** Entra subiendo hasta `alfa` (las zonas listas quedan al 50 %). */
     private fun entrar(v: View, retrasoMs: Long, alfa: Float = 1f, duracionMs: Long = 700L) {
@@ -592,7 +593,7 @@ class HoyPantallaGala(private val act: HoySheet) {
             v.findViewById<TextView>(R.id.hgzNombre).text = z.nombre
             v.findViewById<TextView>(R.id.hgzSub).text = ClientesGala.clientes(z.total)
             v.findViewById<View>(R.id.hgzPista).background = GradientDrawable().apply {
-                cornerRadius = Gala.dpF(ctx, 2f); setColor(0x14FFFFFF)
+                cornerRadius = Gala.dpF(ctx, 2f); setColor(Gala.tono(ctx, 0x14FFFFFF))
             }
             val avance = v.findViewById<View>(R.id.hgzAvance)
             avance.background = GradientDrawable().apply { cornerRadius = Gala.dpF(ctx, 2f); setColor(col) }
@@ -818,7 +819,7 @@ class HoyPantallaGala(private val act: HoySheet) {
         val v = inflador.inflate(R.layout.hy_gala_cliente, zonaLista, false)
         v.background = GalaGrupo(ctx, primera, ultima)
         val toque = v.findViewById<View>(R.id.hgcToque)
-        toque.background = RippleDrawable(ColorStateList.valueOf(0x1FFFFFFF), null, ColorDrawable(Color.WHITE))
+        toque.background = RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x1FFFFFFF)), null, ColorDrawable(Color.WHITE))
         val joya = v.findViewById<TextView>(R.id.hgcJoya)
         joya.text = c.iniciales
         GalaPiezas.joya(joya, col)
@@ -832,8 +833,8 @@ class HoyPantallaGala(private val act: HoySheet) {
         val tel = v.findViewById<TextView>(R.id.hgcEtiquetaTel)
         ruta.visibility = if (c.etiquetas.any { it.tipo == "ruta" }) View.VISIBLE else View.GONE
         tel.visibility = if (c.etiquetas.any { it.tipo == "sinTel" }) View.VISIBLE else View.GONE
-        etiqueta(ruta, 0x299DB8E8, 0xFFB7CCF0.toInt())
-        etiqueta(tel, 0x29E8A3A3, cRosa)
+        etiqueta(ruta, Gala.tono(ctx, 0x299DB8E8), Gala.tono(ctx, 0xFFB7CCF0))
+        etiqueta(tel, Gala.tono(ctx, 0x29E8A3A3), cRosa)
         toque.contentDescription = c.nombre + ", número " + c.numero + ". " + c.domicilio +
             (if (c.etiquetas.isEmpty()) "" else ". " + c.etiquetas.joinToString(", ") { it.texto.lowercase() })
         toque.setOnClickListener {
@@ -844,7 +845,7 @@ class HoyPantallaGala(private val act: HoySheet) {
         val llamar = v.findViewById<FrameLayout>(R.id.hgcLlamar)
         val icono = v.findViewById<ImageView>(R.id.hgcLlamarIcono)
         if (c.telefono.isNotEmpty()) {
-            llamar.background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), GalaPiezas.oro(ctx, 25f), null)
+            llamar.background = RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x33FFFFFF)), GalaPiezas.oro(ctx, 25f), null)
             llamar.elevation = Gala.dpF(ctx, 6f)
             sombraDeOro(llamar)
             icono.setColorFilter(cSobreOro)
@@ -859,10 +860,10 @@ class HoyPantallaGala(private val act: HoySheet) {
             llamar.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(0)
-                setStroke(Gala.dp(ctx, 1f), 0x2EFFFFFF, Gala.dpF(ctx, 3f), Gala.dpF(ctx, 3f))
+                setStroke(Gala.dp(ctx, 1f), Gala.tono(ctx, 0x2EFFFFFF), Gala.dpF(ctx, 3f), Gala.dpF(ctx, 3f))
             }
             llamar.elevation = 0f
-            icono.setColorFilter(0xFF6E695F.toInt())
+            icono.setColorFilter(Gala.tono(ctx, 0xFF6E695F))
             llamar.isClickable = false
             llamar.isFocusable = false
             llamar.stateListAnimator = null
@@ -874,7 +875,7 @@ class HoyPantallaGala(private val act: HoySheet) {
     private fun filaCobrado(c: HoyGala.Cliente, primera: Boolean, ultima: Boolean): View {
         val v = inflador.inflate(R.layout.hy_gala_cobrado, zonaLista, false)
         v.background = GalaPiezas.renglon(ctx, primera, ultima)
-        v.findViewById<View>(R.id.hgkMarca).background = ovalo(0x299CCFAF)
+        v.findViewById<View>(R.id.hgkMarca).background = ovalo(Gala.tono(ctx, 0x299CCFAF))
         v.findViewById<TextView>(R.id.hgkNombre).text = c.nombre
         v.findViewById<TextView>(R.id.hgkNumero).text = c.numero
         v.findViewById<TextView>(R.id.hgkDetalle).text = c.detalleCobro
@@ -896,14 +897,14 @@ class HoyPantallaGala(private val act: HoySheet) {
             rutaTitulo.text = t
         } else {
             val s = SpannableString("$t $cursiva")
-            s.setSpan(FuenteSpanGala(Gala.serifItalica(ctx), 0xFFC7D7F2.toInt()), t.length + 1, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            s.setSpan(FuenteSpanGala(Gala.serifItalica(ctx), Gala.tono(ctx, 0xFFC7D7F2)), t.length + 1, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             rutaTitulo.text = s
         }
 
         rutaCifras.removeAllViews()
         for ((i, par) in HoyGala.cifrasRuta(d.paradas).withIndex()) {
             if (i > 0) {
-                rutaCifras.addView(View(ctx).apply { setBackgroundColor(0x12FFFFFF) },
+                rutaCifras.addView(View(ctx).apply { setBackgroundColor(Gala.tono(ctx, 0x12FFFFFF)) },
                     LinearLayout.LayoutParams(Gala.dp(ctx, 1f), LinearLayout.LayoutParams.MATCH_PARENT))
             }
             val celda = LinearLayout(ctx).apply {
@@ -940,14 +941,14 @@ class HoyPantallaGala(private val act: HoySheet) {
         for ((i, p) in d.paradas.withIndex()) {
             val v = inflador.inflate(R.layout.hy_gala_parada, rutaParadas, false)
             v.background = LineaParadasGala(ctx, i == 0, i == ultima, cx, cy)
-            v.foreground = RippleDrawable(ColorStateList.valueOf(0x1FFFFFFF), null, ColorDrawable(Color.WHITE))
+            v.foreground = RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x1FFFFFFF)), null, ColorDrawable(Color.WHITE))
             val nodo = v.findViewById<TextView>(R.id.hgpNodo)
             nodo.text = p.orden
             if (p.orden.length >= 3) nodo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             nodo.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(cFondo)
-                setStroke(Gala.dp(ctx, 1f), 0x8CD9C08A.toInt())
+                setStroke(Gala.dp(ctx, 1f), Gala.tono(ctx, 0x8CD9C08A))
             }
             v.findViewById<TextView>(R.id.hgpNombre).text = p.nombre
             v.findViewById<TextView>(R.id.hgpMonto).apply {

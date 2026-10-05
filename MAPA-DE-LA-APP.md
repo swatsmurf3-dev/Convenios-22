@@ -215,8 +215,8 @@ los `.kt` y `res/` de `native-plugins/*/`.
 | `memoria/` | `MemoriaIAPlugin` (+ `MemoriaIA`, SharedPreferences) | la memoria de los mensajes | `memoriaCambio` (v419) |
 | `prefs/` | `PrefsNativasPlugin` (+ `PrefsNativas`) | (v419) `leerTodo`, `escribir` | `prefsCambio` |
 | `nucleo/` | (sin plugin) `Cartera.kt`, `HoyContrato.kt`, `CarteraContrato.kt`, `CarteraTodos.kt` (v428), `ClientesGala.kt` (v433), `HoyGala.kt` (v434), `FichaGala.kt` (v435), `MenusGala.kt` (v436), `PanelesGala.kt` (v437), `FichaContrato.kt`, `FichaTurnos.kt`, `Escrituras.kt`, `AvisosContrato.kt`, `Voronoi.kt`, `EspejoArbol.kt`; v419: `RutaBanco`, `LoginReglas`, `FormularioCliente`, `UbicacionReglas`, `EscaneoAlta`, `MensajeHoja`, `MensajeCrudo`, `JsonJs`, `AgruparZonas`, `CentroEnvio`, `AjustesContrato`, `JsonPuro` | cálculo puro con **pruebas JUnit** en `nucleo/test/` | — |
-| `tema/` | colores y tipografía Material 3 (`values`, `values-night`). **Ojo:** `tema/values-night/` no llega al APK (el CI solo copia `tema/values/`): el Modo Sol no cambia los colores `cau_*` desde la v382 (ver PLAN-GALA.md §4) | — | — |
-| `gala/` | (v433, sin plugin) **el diseño Gala**: fuentes en `res/font` (en el repo, OFL: `LICENCIA-FUENTES.txt`), `colors_gala.xml`, `type_gala.xml` (`TextAppearance.Gala.*`), íconos de línea `gala_ic_*`, el toque `animator/gala_toque`; `Gala.kt` (interruptores, curvas, fuentes), `GalaJoyas` (color por zona; desde la v434 Hoy y Clientes registran la misma lista, la de la cartera nativa cruda), `GalaVistas` (fondo, vidrio, semana, flujo, movimiento), `GalaBarra` (la barra de abajo vestida), `GalaEstado` (recientes y vista elegida). Plan y versiones: `PLAN-GALA.md` | — | — |
+| `tema/` | colores y tipografía Material 3 (`values`, `values-night`). **Ojo:** `tema/values-night/` no llega al APK (el CI solo copia `tema/values/`): el Modo Sol no cambia los colores `cau_*` desde la v382 (ver PLAN-GALA.md §4). Desde la v441 sí cambia los de Gala: `gala/res/values-night/` sí llega (PLAN-GALA.md §13) | — | — |
+| `gala/` | (v433, sin plugin) **el diseño Gala**: fuentes en `res/font` (en el repo, OFL: `LICENCIA-FUENTES.txt`), `colors_gala.xml`, `type_gala.xml` (`TextAppearance.Gala.*`), íconos de línea `gala_ic_*`, el toque `animator/gala_toque`; `Gala.kt` (interruptores, curvas, fuentes), `GalaJoyas` (color por zona; desde la v434 Hoy y Clientes registran la misma lista, la de la cartera nativa cruda), `GalaVistas` (fondo, vidrio, semana, flujo, movimiento), `GalaBarra` (la barra de abajo vestida), `GalaEstado` (recientes y vista elegida). **v441 · el Modo Sol de Gala**: `values-night/colors_gala.xml` y `values-night/temas_gala.xml` (papel, tinta y oro oscuro, los mismos nombres) y `Gala.tono` para los colores escritos en el código (la regla vive en `nucleo/SolGala.kt`, con JUnit; `herramientas/sol-gala.py` vigila que ninguno quede suelto). Plan y versiones: `PLAN-GALA.md` | — | — |
 
 ### Las piezas de la v419 (quién hace qué sin JS)
 
@@ -337,7 +337,7 @@ Enganches entre piezas (se llenan al cargar cada plugin): `ArranqueNativo.sesion
 | `NAVEGAR_DIRECTO` · `COBRO_NATIVO` | `HoyNavegacion.kt` · `CobroNativo.kt` | `true` |
 | `FILTROS_DIRECTOS` | `CarteraNavegacion.kt` | `true` |
 | `LISTA_TODOS` · `ABRIR_LISTA_AL_ESCRIBIR` | `CarteraSheet.kt` | `true` · `true` (v428: false = sin el renglón ni la lista A–Z · escribir en el mapa solo enciende colonias, como en la v427). Solo cuentan con `Gala.CLIENTES` en false |
-| `BARRA` · `CLIENTES` · `HOY` · `FICHA` · `MENUS` · `PANELES` · `MENSAJE` · `FORMULARIO` · `ACCESO` · `PENDIENTES` | `gala/…/Gala.kt` | `true` · `true` · `true` · `true` · `true` · `true` · `true` · `true` · `true` · `true` (v433: false = la barra de abajo de la v432 · la Cartera de la v432 entera; v434: false = el tablero de panal de la v432; v435: false = la ficha de tres pestañas; v436: false = las listas de Mensajes y Ajustes de la v432, y la pestaña vuelve a llamarse «Ajustes»; v437: false = los paneles de la v432 con `AjustesCampos`; v438: false = la hoja Mensaje de la v432 con `MensajeCampos`; v439: false = el formulario de alta y edición de la v432; v440: false = el login de la v432 · la paleta de la v432 en los pendientes) |
+| `BARRA` · `CLIENTES` · `HOY` · `FICHA` · `MENUS` · `PANELES` · `MENSAJE` · `FORMULARIO` · `ACCESO` · `PENDIENTES` · `SOL` | `gala/…/Gala.kt` | `true` · `true` · `true` · `true` · `true` · `true` · `true` · `true` · `true` · `true` · `true` (v433: false = la barra de abajo de la v432 · la Cartera de la v432 entera; v434: false = el tablero de panal de la v432; v435: false = la ficha de tres pestañas; v436: false = las listas de Mensajes y Ajustes de la v432, y la pestaña vuelve a llamarse «Ajustes»; v437: false = los paneles de la v432 con `AjustesCampos`; v438: false = la hoja Mensaje de la v432 con `MensajeCampos`; v439: false = el formulario de alta y edición de la v432; v440: false = el login de la v432 · la paleta de la v432 en los pendientes; v441: false = el Modo Sol no enciende el modo noche y Gala se queda oscura) |
 | `BUSQUEDA_POR_PALABRAS` | `CarteraContrato.kt` y `_BUSQUEDA_POR_PALABRAS` en `index.html` | `true` (v428; false = la búsqueda de la v421 a la v427. Se apagan los dos juntos) |
 | `ACTIVO` de cada espejo | `EspejoCartera.kt`, `EspejoFicha.kt`, `Escrituras.kt`, `AvisosContrato.kt` | `true` |
 | `ACTIVO` | `EspejoHoy.kt` | `true` |
@@ -367,7 +367,7 @@ minutos con la caché de Gradle llena.
 
 **`fotos-paparazzi.py`** toma una foto de cada pantalla nativa con
 Paparazzi (Hoy en Gala —tablero, zona, cobrados, ruta del banco, día vacío—, la ficha en Gala —arriba, convenio, semana y nota, el final, ruta, número copiado—, Clientes en Gala —inicio, listas, zona, vacía—, Mensajes y Herramientas en Gala —con avance del Centro de envío y sin él—, los paneles en Gala —los siete, el Centro mandando, el filtro de zonas y la pregunta antes de borrar—, la hoja Mensaje en Gala —escribiendo, con aviso, generando y con el mensaje listo—, el alta y la edición en Gala —arriba y abajo—, ficha, nuevo/editar,
-login, intro, pendientes, diálogos; normal y Modo Sol) sin teléfono ni
+login, intro, pendientes, diálogos; normal y Modo Sol —desde la v441 también Herramientas, Mensajes y pendientes con el Sol—) sin teléfono ni
 Firebase. Arma el proyecto con `compilar-local.py`, le agrega Paparazzi
 solo a esa copia (Gradle 8.7) y corre las pruebas de
 `herramientas/fotos-paparazzi/`: `Montaje.kt` llama al `onCreate` real de
@@ -405,7 +405,8 @@ con una cartera inventada a escala real. Fuera del CI; unos 2 minutos.
   qué pasó» calla los días, «señora» y las palancas una sola vez. En el CI
   corren con `--sin-historia` y dan verde),
   `viaje-navegacion`, `reloj-armar-prompt`, `hoja-mensaje-bandera`,
-  `importar-www`, `pasos-del-ci` y las de calidad del texto.
+  `importar-www`, `pasos-del-ci`, `sol-gala` (v441: cada color Gala con su versión
+  Sol, ninguno suelto en el código; con `--prueba`) y las de calidad del texto.
 
 **Estado en la v418** (corrida completa): todo en verde salvo tres fallos
 conocidos. `matriz-prompts` (50–61 según el sorteo, siempre en negociación) y

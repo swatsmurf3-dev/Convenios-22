@@ -318,7 +318,7 @@ object ArranqueNativo {
     private fun aplicarModoSol() {
         try {
             val on = PrefsNativas.leer("modoSol") == "1"
-            val modo = if (on) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+            val modo = Gala.modoNoche(on)
             // Solo si cambia: setDefaultNightMode recrea las pantallas vivas.
             if (AppCompatDelegate.getDefaultNightMode() != modo) AppCompatDelegate.setDefaultNightMode(modo)
         } catch (err: Throwable) {

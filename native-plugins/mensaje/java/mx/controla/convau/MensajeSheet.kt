@@ -865,11 +865,11 @@ class MensajeSheet : AppCompatActivity() {
             btnGenerar.background = if (generando) {
                 android.graphics.drawable.GradientDrawable().apply {
                     cornerRadius = Gala.dpF(this@MensajeSheet, 18f)
-                    setColor(0x2ED9C08A)
-                    setStroke(Gala.dp(this@MensajeSheet, 1f), 0x66D9C08A)
+                    setColor(Gala.tono(this@MensajeSheet, 0x2ED9C08A))
+                    setStroke(Gala.dp(this@MensajeSheet, 1f), Gala.tono(this@MensajeSheet, 0x66D9C08A))
                 }
             } else {
-                android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), GalaPiezas.oro(this, 18f), null)
+                android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(Gala.tono(this@MensajeSheet, 0x33FFFFFF)), GalaPiezas.oro(this, 18f), null)
             }
             btnGenerar.setTextColor(ContextCompat.getColor(this, if (generando) R.color.gala_oro_claro else R.color.gala_sobre_oro))
             progreso.indeterminateTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.gala_oro))
@@ -976,21 +976,21 @@ class MensajeSheet : AppCompatActivity() {
             contentDescription = "Escribir un mensaje"
         }
         findViewById<View>(R.id.msTarjetaCliente).background =
-            GalaPiezas.vidrio(this, 24f, 0x0BFFFFFF, 0x17FFFFFF, conToque = false)
+            GalaPiezas.vidrio(this, 24f, Gala.tono(this@MensajeSheet, 0x0BFFFFFF), Gala.tono(this@MensajeSheet, 0x17FFFFFF), conToque = false)
         tarjetaResultado.background = android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(0x12FFFFFF, 0x08FFFFFF)
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(Gala.tono(this@MensajeSheet, 0x12FFFFFF), Gala.tono(this@MensajeSheet, 0x08FFFFFF))
         ).apply {
             cornerRadius = Gala.dpF(this@MensajeSheet, 26f)
-            setStroke(Gala.dp(this@MensajeSheet, 1f), 0x1AFFFFFF)
+            setStroke(Gala.dp(this@MensajeSheet, 1f), Gala.tono(this@MensajeSheet, 0x1AFFFFFF))
         }
         btnLapiz.background = GalaPiezas.vidrio(this, 24f)
         btnLapiz.setColorFilter(ContextCompat.getColor(this, R.color.gala_oro_claro))
-        btnEnviar.background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), GalaPiezas.oro(this, 20f), null)
+        btnEnviar.background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(Gala.tono(this@MensajeSheet, 0x33FFFFFF)), GalaPiezas.oro(this, 20f), null)
         btnEnviar.elevation = Gala.dpF(this, 8f)
         btnCopiar.background = GalaPiezas.vidrio(this, 18f)
-        btnGuardar.background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x24D9C08A), null,
+        btnGuardar.background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(Gala.tono(this@MensajeSheet, 0x24D9C08A)), null,
             android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = Gala.dpF(this@MensajeSheet, 16f); setColor(0xFFFFFFFF.toInt())
+                cornerRadius = Gala.dpF(this@MensajeSheet, 16f); setColor(Gala.tono(this@MensajeSheet, 0xFFFFFFFF))
             })
         estado.background = MensajeCamposGala.fondoAviso(this)
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
@@ -1021,7 +1021,7 @@ class MensajeSheet : AppCompatActivity() {
             android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(col) }
         findViewById<TextView>(R.id.msHorarioTexto).apply {
             text = h.texto
-            setTextColor(if (h.dentro) 0xFFCFE8D8.toInt() else 0xFFF3DDB0.toInt())
+            setTextColor(if (h.dentro) Gala.tono(this@MensajeSheet, 0xFFCFE8D8) else Gala.tono(this@MensajeSheet, 0xFFF3DDB0))
         }
         // La joya: las iniciales del cliente (solo cuando es un cliente de la cartera).
         val joya = findViewById<TextView>(R.id.msJoya)

@@ -22,8 +22,9 @@ import android.graphics.drawable.Drawable
  */
 
 /** El anillo del medallón: un círculo de oro con degradado cónico (gira la vista que lo lleva). */
-class AnilloMedallonGala : Drawable() {
+class AnilloMedallonGala(ctx: Context) : Drawable() {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val tonos = intArrayOf(Gala.tono(ctx, 0xFFF1E2B8), Gala.tono(ctx, 0xFF6E5A30), Gala.tono(ctx, 0xFFD9C08A), Gala.tono(ctx, 0xFF3E331F), Gala.tono(ctx, 0xFFF1E2B8))
     private var lado = -1
 
     override fun draw(canvas: Canvas) {
@@ -34,7 +35,7 @@ class AnilloMedallonGala : Drawable() {
         if (lado != b.width()) {
             lado = b.width()
             p.shader = SweepGradient(cx, cy,
-                intArrayOf(0xFFF1E2B8.toInt(), 0xFF6E5A30.toInt(), 0xFFD9C08A.toInt(), 0xFF3E331F.toInt(), 0xFFF1E2B8.toInt()),
+                tonos,
                 floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f))
         }
         canvas.drawCircle(cx, cy, minOf(b.width(), b.height()) / 2f, p)
@@ -47,8 +48,10 @@ class AnilloMedallonGala : Drawable() {
 }
 
 /** El fondo del medallón: casi negro, con la luz arriba a la izquierda (35 %, 30 %). */
-class FondoMedallonGala : Drawable() {
+class FondoMedallonGala(ctx: Context) : Drawable() {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val luz = Gala.tono(ctx, 0xFF25211A)
+    private val sombra = Gala.tono(ctx, 0xFF0E0D0B)
     private var lado = -1
 
     override fun draw(canvas: Canvas) {
@@ -57,7 +60,7 @@ class FondoMedallonGala : Drawable() {
         if (lado != b.width()) {
             lado = b.width()
             p.shader = RadialGradient(b.left + b.width() * 0.35f, b.top + b.height() * 0.30f, b.width() * 0.75f,
-                0xFF25211A.toInt(), 0xFF0E0D0B.toInt(), Shader.TileMode.CLAMP)
+                luz, sombra, Shader.TileMode.CLAMP)
         }
         canvas.drawCircle(b.exactCenterX(), b.exactCenterY(), minOf(b.width(), b.height()) / 2f, p)
     }
@@ -77,7 +80,7 @@ class GuillocheGala(ctx: Context) : Drawable() {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = Gala.dpF(ctx, 0.7f)
-        color = 0x29D9C08A
+        color = Gala.tono(ctx, 0x29D9C08A)
     }
     private val dp = Gala.dpF(ctx, 1f)
     private val caja = RectF()

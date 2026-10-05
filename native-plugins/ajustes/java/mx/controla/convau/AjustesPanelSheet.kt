@@ -371,10 +371,10 @@ class AjustesPanelSheet : AppCompatActivity() {
         }
         findViewById<View>(R.id.ajPanelRelevo).background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(0x000B0B0D, 0xE60B0B0D.toInt(), 0xFF0B0B0D.toInt())
+            intArrayOf(Gala.tono(this@AjustesPanelSheet, 0x000B0B0D), Gala.tono(this@AjustesPanelSheet, 0xE60B0B0D), Gala.tono(this@AjustesPanelSheet, 0xFF0B0B0D))
         )
         findViewById<View>(R.id.ajPanelRelevoBoton).apply {
-            background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), GalaPiezas.oro(this@AjustesPanelSheet, 18f), null)
+            background = RippleDrawable(ColorStateList.valueOf(Gala.tono(this@AjustesPanelSheet, 0x33FFFFFF)), GalaPiezas.oro(this@AjustesPanelSheet, 18f), null)
             elevation = Gala.dpF(this@AjustesPanelSheet, 8f)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 val oro = ContextCompat.getColor(this@AjustesPanelSheet, R.color.gala_oro)
@@ -385,7 +385,7 @@ class AjustesPanelSheet : AppCompatActivity() {
         findViewById<View>(R.id.ajPanelRelevoSubir).background = GradientDrawable().apply {
             cornerRadius = Gala.dpF(this@AjustesPanelSheet, 18f)
             setColor(ContextCompat.getColor(this@AjustesPanelSheet, R.color.gala_nav))
-            setStroke(Gala.dp(this@AjustesPanelSheet, 1f), 0x1FFFFFFF)
+            setStroke(Gala.dp(this@AjustesPanelSheet, 1f), Gala.tono(this@AjustesPanelSheet, 0x1FFFFFFF))
         }
     }
 
