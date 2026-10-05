@@ -3,8 +3,11 @@
   Gala (v433) · un cliente en la lista: la joya de su zona con sus
   iniciales, el nombre, la etiqueta de estado (en las listas por zona) o
   la zona (en las demás), el NÚMERO DE CLIENTE en mono —el dato que más se
-  busca— y los siete puntos de la semana de mensajes. 64 dp. Tocarlo abre
-  la ficha. El vidrio del grupo (esquinas y rayas) lo pone el adaptador.
+  busca— y el último mensaje de la semana con palabras (v442, crgfMensaje;
+  con Gala.MENSAJE_EN_TEXTO apagado, los siete puntos de crgfSemana). 64 dp.
+  Tocarlo abre la ficha; el botón de la derecha (v442, crgfWhats, 48 dp de
+  ancho y todo el alto) abre WhatsApp. El vidrio del grupo (esquinas y
+  rayas) lo pone el adaptador.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -100,6 +103,38 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp" />
+
+            <TextView
+                android:id="@+id/crgfMensaje"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:drawablePadding="4dp"
+                android:gravity="center_vertical"
+                android:importantForAccessibility="no"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textAppearance="@style/TextAppearance.Gala.Nota"
+                android:textSize="11.5sp"
+                android:visibility="gone"
+                tools:text="hoy" />
         </LinearLayout>
     </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/crgfWhats"
+        android:layout_width="48dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="4dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/crgfWhatsIcono"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:padding="9dp"
+            android:src="@drawable/gala_ic_whatsapp" />
+    </FrameLayout>
 </LinearLayout>

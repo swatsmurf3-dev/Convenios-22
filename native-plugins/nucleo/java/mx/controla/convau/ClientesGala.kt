@@ -488,6 +488,8 @@ object ClientesGala {
 
     private val INICIAL_DIA = arrayOf("D", "L", "M", "M", "J", "V", "S")
     private val NOMBRE_DIA = arrayOf("domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado")
+    private val DIA_CORTO = arrayOf("dom", "lun", "mar", "mié", "jue", "vie", "sáb")
+
 
     private fun diaDeLaSemana(ahoraMs: Long, atras: Int, zona: TimeZone): Int {
         val c = calendario(ahoraMs, zona)
@@ -514,5 +516,44 @@ object ClientesGala {
         val lista = if (cuales.size == 1) cuales[0]
             else cuales.dropLast(1).joinToString(", ") + " y " + cuales.last()
         return "Le escribiste: $lista"
+    }
+
+    /**
+     * v442 · El día del último mensaje de la semana, para ponerlo junto al
+     * globo en el renglón (los siete puntos solos no se entendían): «hoy» ·
+     * «ayer» · «jue». null = ninguno en 7 días (el renglón no pinta nada; la
+     * frase completa, «Sin mensajes en 7 días», va a TalkBack con textoSemana).
+     * Corto a propósito: el número de cliente no se puede recortar.
+     */
+    fun diaDelUltimoMensaje(dias: BooleanArray, ahoraMs: Long, zona: TimeZone): String? {
+        for (i in 6 downTo 0) {
+            if (i >= dias.size || !dias[i]) continue
+            return when (i) {
+                6 -> "hoy"
+                5 -> "ayer"
+                else -> DIA_CORTO[diaDeLaSemana(ahoraMs, 6 - i, zona)]
+            }
+        }
+        return null
+    }
+
+    /** El teléfono del cliente tal como viene (para WhatsApp; lo limpia la puerta). */
+    fun telefonoDe(c: Cli): String = texto(c.telefono)
+
+    /**
+     * v442 · WhatsApp directo desde el renglón, sin abrir la ficha (como el
+     * botón de la Cartera de antes). Pasa por la MISMA puerta que la hoja
+     * Mensaje (MensajeCrudo.puertaWhatsApp): sin 10 dígitos no abre, y fuera
+     * de 8:00–21:00 (CONDUSEF) avisa y abre solo si se vuelve a tocar el
+     * mismo cliente. `yaAvisado` es la clave del cliente al que ya se le
+     * avisó. El aviso dice el botón que hay que tocar, no «Enviar».
+     */
+    fun puertaWhatsApp(c: Cli, ahoraMs: Long, yaAvisado: String?): MensajeCrudo.Puerta {
+        val p = MensajeCrudo.puertaWhatsApp(telefonoDe(c), c.clienteId, ahoraMs, yaAvisado)
+        if (!p.esHorario) return p
+        val h = MensajeCrudo.horaEnMonterrey(ahoraMs)
+        return MensajeCrudo.Puerta(null,
+            "Son las $h:00. El horario permitido para contactar es de 8:00 a 21:00. Toca WhatsApp otra vez si aun así quieres abrirlo.",
+            true)
     }
 }

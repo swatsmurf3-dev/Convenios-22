@@ -363,6 +363,41 @@ class ClientesGalaTest {
         )
     }
 
+    @Test fun elDiaDelUltimoMensaje() {
+        // «ahora» es el lunes 5-oct-2026: el índice 2 es el jueves 1-oct.
+        assertEquals(null, ClientesGala.diaDelUltimoMensaje(BooleanArray(7), ahora, zona))
+        assertEquals("hoy", ClientesGala.diaDelUltimoMensaje(booleanArrayOf(true, false, false, false, false, false, true), ahora, zona))
+        assertEquals("ayer", ClientesGala.diaDelUltimoMensaje(booleanArrayOf(false, false, true, false, false, true, false), ahora, zona))
+        assertEquals("jue", ClientesGala.diaDelUltimoMensaje(booleanArrayOf(false, false, true, false, false, false, false), ahora, zona))
+        assertEquals("mar", ClientesGala.diaDelUltimoMensaje(booleanArrayOf(true, false, false, false, false, false, false), ahora, zona))
+        assertEquals("sáb", ClientesGala.diaDelUltimoMensaje(booleanArrayOf(true, false, false, false, true, false, false), ahora, zona))
+        // Un arreglo corto (dato roto) no truena.
+        assertEquals(null, ClientesGala.diaDelUltimoMensaje(BooleanArray(3), ahora, zona))
+    }
+
+    @Test fun whatsAppDirectoPasaPorLaPuerta() {
+        fun cli(tel: Any?) = ClientesGala.Cli(
+            clienteId = "c1", nombre = "Ana", numCliente = "1", telefono = tel,
+            zonaKey = "centro", zonaTitulo = "Centro", estado = "activo",
+        )
+        val manana = ms(2026, 10, 5, 11, 20)
+        val noche = ms(2026, 10, 5, 22, 10)
+        // En horario, con 10 dígitos: abre con lada de México.
+        assertEquals("528341234567", ClientesGala.puertaWhatsApp(cli("834 123 4567"), manana, null).telefono)
+        // Sin teléfono completo: no abre y lo dice.
+        val sin = ClientesGala.puertaWhatsApp(cli("12345"), manana, null)
+        assertEquals(null, sin.telefono)
+        assertTrue(sin.aviso.contains("10 dígitos"))
+        // Fuera de horario: avisa nombrando el botón; al volver a tocar el mismo cliente, abre.
+        val fuera = ClientesGala.puertaWhatsApp(cli("8341234567"), noche, null)
+        assertEquals(null, fuera.telefono)
+        assertTrue(fuera.esHorario)
+        assertTrue(fuera.aviso.contains("Toca WhatsApp otra vez"))
+        assertEquals("528341234567", ClientesGala.puertaWhatsApp(cli("8341234567"), noche, "c1").telefono)
+        // El aviso de otro cliente no vale para este.
+        assertEquals(null, ClientesGala.puertaWhatsApp(cli("8341234567"), noche, "c2").telefono)
+    }
+
     @Test fun elDiaDeUnMomento() {
         assertEquals(6, ClientesGala.indiceDelDia(ms(2026, 10, 5, 0, 0), ahora, zona))
         assertEquals(5, ClientesGala.indiceDelDia(ms(2026, 10, 4, 23, 59), ahora, zona))

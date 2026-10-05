@@ -125,6 +125,23 @@ object Gala {
      */
     const val SOL = true
 
+    /**
+     * v442 · En los renglones de Clientes, el último mensaje de la semana
+     * con palabras (el globo y «hoy», «ayer», «jue») en vez de los siete
+     * puntos, que solos no se entendían. La ficha conserva su semana con
+     * los días y «Le escribiste: …». false = los siete puntos de la v433 y
+     * las iniciales de los días en la cabecera de cada grupo.
+     */
+    const val MENSAJE_EN_TEXTO = true
+
+    /**
+     * v442 · El botón de WhatsApp a la derecha de cada renglón de Clientes:
+     * abre la conversación sin pasar por la ficha (como el panel de la
+     * Cartera de antes), con la misma puerta de horario y teléfono que la
+     * hoja Mensaje. false = el renglón de la v433 (tocarlo abre la ficha).
+     */
+    const val WHATSAPP_EN_RENGLON = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */
