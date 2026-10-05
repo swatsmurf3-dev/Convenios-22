@@ -78,7 +78,7 @@ nativas»): antes solo copiaba XML.
 | 435 | Ficha del cliente (App-Ficha) | `FICHA` | **Hecha** |
 | 436 | Mensajes y Herramientas: las dos listas (App-Mensajes, App-Herramientas) | `MENUS` | **Hecha** |
 | 437 | Los paneles de Herramientas: zonas, avisos, permisos, cuenta, plantillas, firma y Centro de envío (App-Zonas) | `PANELES` | **Hecha** |
-| 438 | La hoja Mensaje: escribir y mensaje listo (App-Escribir, App-Mensaje) | `MENSAJE` | pendiente |
+| 438 | La hoja Mensaje: escribir y mensaje listo (App-Escribir, App-Mensaje) | `MENSAJE` | **Hecha** |
 | 439 | Nuevo y editar cliente (App-Nuevo) | `FORMULARIO` | pendiente |
 | 440 | Acceso y pendientes (App-Acceso, App-Pendientes) | `ACCESO`, `PENDIENTES` | pendiente |
 | 441 | Modo Sol Gala (App-Sol), cuando todo esté en Gala | — | pendiente |
@@ -476,7 +476,71 @@ más, vacío); fotos de Paparazzi de los siete paneles (las que ya existen
 en `AjustesFotos` salen en Gala), del Centro mandando (con el relevo), del
 filtro de zonas y de la pregunta antes de borrar.
 
-## 10. Decisiones y por qué
+## 10. v438 en detalle · La hoja Mensaje (`Gala.MENSAJE`)
+
+La hoja Mensaje es UNA Activity (`MensajeSheet`) que pinta el contrato de
+`MensajeHoja` (o de JS): a quién, para qué, el cliente, las secciones de
+campos (Qué mandar · Cómo se escribe · Cifras · Afinar), Generar, el
+mensaje que llega y Enviar/Copiar/Guardar. Los tableros «App-Escribir» y
+«App-Mensaje» del lienzo son esa misma pantalla antes y después de
+generar, así que van juntos con un solo interruptor. **Ningún campo
+cambia, ni su orden, ni lo que hace cada botón**: el esquema es el de
+siempre, y el mensaje se sigue generando, editando, copiando y enviando
+por el mismo camino.
+
+Con `Gala.MENSAJE`, `MensajeSheet` infla `ms_mensaje_gala.xml` (los mismos
+ids que `ms_mensaje.xml`) con el tema `Theme.ConvAU.Gala`, y las secciones
+las pinta `MensajeCamposGala`, hermano de `MensajeCampos` (los mismos tipos
+de campo y los mismos campos vivos). Con `false`, la hoja de la v432
+entera.
+
+**Arriba (App-Escribir):** el botón redondo de volver y, a la derecha, el
+chip del horario de contacto («11:20 · horario permitido», el de
+Mensajes, `MenusGala.horario`); el rótulo «MENSAJES» y «Escribir *un
+mensaje*» en serif.
+
+**A quién y para qué:** controles segmentados, como en el lienzo: «A
+quién» en vidrio (el elegido, vidrio más claro) y «PARA QUÉ» con el
+elegido en oro. Entre los dos, la tarjeta del cliente: su joya con las
+iniciales, el nombre y el detalle de siempre (número · convenio o ruta ·
+teléfono).
+
+**Las secciones:** tarjetas de vidrio que se pliegan como siempre; el
+título en serif, el resumen de lo puesto cuando está plegada, la píldora
+«2 datos» en ámbar y una flecha que gira. Dentro:
+
+| Tipo | En Gala |
+|---|---|
+| `chips` | Píldoras que envuelven: la elegida en oro con su palomita (el color nunca va solo) |
+| `switch` | El interruptor en oro, con su ayuda |
+| `numero` | Caja de vidrio con la cifra en serif |
+| `texto` | Caja de vidrio, borde de oro al escribir; «Escanear plan de pago (PAX)» con la cámara en ámbar |
+
+**Generar:** el botón de oro a todo lo ancho; generando, se queda en oro
+tenue con la barra en movimiento dentro (puede tardar 40 s). El aviso de
+validación sale junto a su campo (como siempre) en una tarjeta ámbar.
+
+**Mensaje listo (App-Mensaje):** la tarjeta de vidrio con «MENSAJE LISTO»,
+el lápiz para corregir, el mensaje en letra de 17 y, debajo, **Enviar por
+WhatsApp** en oro, **Copiar** en vidrio y «Guardar como plantilla» cuando
+aplica.
+
+**Lo que no se copia del lienzo:** la semana de mensajes dentro de la
+hoja (el contrato no trae al cliente por su clave), la situación y la
+presión como tarjetas con ícono y barras (son chips del esquema: mandan
+los pools de JS, no la pantalla), «Otra versión» como botón aparte (es
+Generar otra vez) y la pantalla de «Quedó en su semana» (al enviar se
+abre WhatsApp, como siempre).
+
+**Datos:** todo sale del contrato de siempre (`MensajeHoja.contrato`); el
+horario, de `MenusGala`; las iniciales, de `HoyContrato.iniciales`. Nada
+nuevo que calcular: no hay archivo puro nuevo.
+
+**Cómo se comprueba:** fotos de Paparazzi de la hoja escribiendo (cliente
+y número libre), con el mensaje listo, generando y con un aviso junto a
+su campo; `compilar-local.py` completo.
+
+## 11. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -517,3 +581,9 @@ filtro de zonas y de la pregunta antes de borrar.
   selección, las casillas y los botones de los diálogos los dibuja el
   sistema con el color del tema: sin él, salían en el naranja de la v432
   encima del oro. Solo cambia la marca y el fondo; todo lo demás se hereda.
+- **La hoja Mensaje con un renderizador hermano, como los paneles.**
+  `MensajeCamposGala` reparte con las MISMAS reglas que `MensajeCampos`
+  (`seccionDe`, `ABIERTAS_DE_ENTRADA` y `traeDato` pasaron de privadas a
+  internas, sin cambiar) y devuelve las mismas secciones vivas: la
+  validación, el plegado al llegar el mensaje y lo que viaja al generar no
+  distinguen cuál pintó.

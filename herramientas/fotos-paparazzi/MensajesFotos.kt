@@ -33,6 +33,58 @@ class MensajesFotos : Base() {
         foto(Montaje.raiz(abrirDesde { check(MensajeNativo.abrirCliente(it, clave)) { MensajeNativo.ultimoMotivo() } }))
     }
 
+    /** v438: la hoja de un cliente, repintada con otro estado (el mismo camino que usa la app). */
+    private fun hojaCon(cambios: (android.os.Bundle) -> Unit): android.app.Activity {
+        val (clave, _) = CarteraDePrueba.primero {
+            it["tipo"] == "convenio" && (it["pagosRealizados"] as Long) < (it["numeroPagos"] as Long) - 6
+        }
+        val act = abrirDesde { check(MensajeNativo.abrirCliente(it, clave)) { MensajeNativo.ultimoMotivo() } }
+        val datos = android.os.Bundle(act.intent.extras ?: android.os.Bundle())
+        cambios(datos)
+        Montaje.llamar(act, "pintar", datos)
+        return act
+    }
+
+    /** v438: el mensaje listo (la tarjeta, Enviar por WhatsApp, Copiar y Guardar). */
+    @Test fun hojaConMensaje() {
+        val act = hojaCon {
+            it.putString(mx.controla.convau.MensajeSheet.EXTRA_TEXTO, "Buenas tardes, le escribe Angel de Controla Mx. " +
+                "Hoy paso por su rumbo a recibirle su abono de la semana. ¿A qué hora le queda bien que pase?")
+            it.putString(mx.controla.convau.MensajeSheet.EXTRA_ACCIONES, "{\"enviar\":true,\"guardar\":true}")
+        }
+        val raiz = Montaje.raiz(act)
+        Reloj.asentar(raiz, 600)
+        // Abajo, donde la app lleva al gestor cuando llega el mensaje.
+        val tarjeta = act.findViewById<android.view.View>(mx.controla.convau.R.id.msResultadoCard)
+        act.findViewById<androidx.core.widget.NestedScrollView>(mx.controla.convau.R.id.msScroll)
+            ?.scrollTo(0, maxOf(0, (tarjeta.parent as android.view.View).top + tarjeta.top - 260))
+        foto(raiz)
+    }
+
+    /** v438: generando (el botón en oro tenue con la barra dentro). */
+    @Test fun hojaGenerando() {
+        val act = hojaCon { it.putString(mx.controla.convau.MensajeSheet.EXTRA_ESTADO, "{\"generando\":true}") }
+        bajarA(act, act.findViewById(mx.controla.convau.R.id.msBtnGenerar))
+    }
+
+    /** v438: un aviso de validación junto a su campo («Detalles a saber»). */
+    @Test fun hojaConAviso() {
+        val act = hojaCon {
+            it.putString(mx.controla.convau.MensajeSheet.EXTRA_ESTADO,
+                "{\"aviso\":\"Pega lo que contestó el cliente para escribir la respuesta.\"}")
+        }
+        bajarA(act, Montaje.leer(act, "avisoEnCampo") as? android.view.View ?: act.findViewById(mx.controla.convau.R.id.msEstado))
+    }
+
+    /** Baja la hoja hasta `vista` (como hace la app con smoothScrollTo) y toma la foto. */
+    private fun bajarA(act: android.app.Activity, vista: android.view.View) {
+        val raiz = Montaje.raiz(act)
+        Reloj.asentar(raiz, 300)
+        val y = Montaje.llamar(act, "topEn", vista) as Int
+        act.findViewById<androidx.core.widget.NestedScrollView>(mx.controla.convau.R.id.msScroll)?.scrollTo(0, maxOf(0, y - 420))
+        foto(raiz)
+    }
+
     @Test fun numeroLibre() {
         foto(Montaje.raiz(abrirDesde { check(MensajeNativo.abrirLibre(it, "cobrar")) { MensajeNativo.ultimoMotivo() } }))
     }
