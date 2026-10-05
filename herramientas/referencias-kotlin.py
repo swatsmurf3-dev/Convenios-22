@@ -65,6 +65,10 @@ def main():
     m = re.search(r"for sub in ([\w \-]+); do", workflow)
     if m:
         copiadas = set(m.group(1).split())
+    # v433: las fuentes de una pieza (res/font) se copian en su propio
+    # bloque del mismo paso, solo .ttf y .xml.
+    if '"$d/res/font"' in workflow:
+        copiadas.add("font")
 
     kt = sorted(glob.glob("native-plugins/*/java/**/*.kt", recursive=True))
     pedidas = {}
@@ -84,8 +88,10 @@ def main():
                 if nombre not in archivos[tipo]:
                     fallos.append(f"{n}  ->  R.{tipo}.{nombre}")
             elif tipo == "font":
-                # Las fuentes las baja el CI a native-plugins/tema/font/
+                # Las del tema las baja el CI a native-plugins/tema/font/;
+                # las de Gala (v433) viven en el repo, en native-plugins/gala/res/font/.
                 if not glob.glob(f"native-plugins/*/font/{nombre}.*") \
+                   and not glob.glob(f"native-plugins/*/res/font/{nombre}.*") \
                    and nombre not in workflow:
                     fallos.append(f"{n}  ->  R.font.{nombre}")
             elif tipo in ("color", "style", "string", "dimen", "array",

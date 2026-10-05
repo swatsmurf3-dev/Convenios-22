@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Gala (v434) · un atajo del tablero de Hoy: el cuadro de vidrio de 60 dp
+  con su ícono en oro, la cuenta (solo Ruta) y el rótulo debajo. Se incluye
+  cuatro veces en hy_hoy_gala.xml (Ruta, Nuevo, Escribir, Buscar); el
+  ícono, el texto y el toque los pone HoyPantallaGala. Toda la columna se
+  toca (más de 48 dp).
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:clickable="true"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:focusable="true"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingTop="4dp"
+    android:paddingBottom="4dp">
+
+    <FrameLayout
+        android:id="@+id/hgaBoton"
+        android:layout_width="60dp"
+        android:layout_height="60dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:duplicateParentState="true"
+        android:stateListAnimator="@animator/gala_toque">
+
+        <ImageView
+            android:id="@+id/hgaIcono"
+            android:layout_width="23dp"
+            android:layout_height="23dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:tint="@color/gala_oro"
+            tools:src="@drawable/gala_ic_mapa" />
+
+        <TextView
+            android:id="@+id/hgaCuenta"
+            android:layout_width="wrap_content"
+            android:layout_height="20dp"
+            android:layout_gravity="top|end"
+            android:layout_marginTop="-4dp"
+            android:layout_marginEnd="-4dp"
+            android:fontFamily="@font/gala_sans_negrita"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:includeFontPadding="false"
+            android:minWidth="20dp"
+            android:paddingStart="5dp"
+            android:paddingEnd="5dp"
+            android:textColor="@color/gala_oro_claro"
+            android:textSize="10.5sp"
+            android:visibility="gone"
+            tools:text="14"
+            tools:visibility="visible" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/hgaRotulo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:fontFamily="@font/gala_sans_media"
+        android:maxLines="1"
+        android:textColor="@color/gala_secundario"
+        android:textSize="12.5sp"
+        tools:text="Ruta" />
+</LinearLayout>

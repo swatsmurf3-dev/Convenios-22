@@ -277,9 +277,11 @@ object FirebaseNativeBridge {
             val escucha = object : ValueEventListener {
                     override fun onDataChange(snapshot: DataSnapshot) {
                         conectado = snapshot.getValue(Boolean::class.java) == true
+                        avisarConexion()
                     }
                     override fun onCancelled(error: DatabaseError) {
                         conectado = false
+                        avisarConexion()
                     }
                 }
             ref.addValueEventListener(escucha)
@@ -671,6 +673,28 @@ object FirebaseNativeBridge {
         } catch (t: Throwable) {
             autenticado = false
             errorAuth = t.message ?: "excepción al iniciar sesión nativa"
+        }
+    }
+
+    /** v434 · ¿Hay conexión con Firebase ahora? (`.info/connected`). Lo enseña Hoy en Gala. */
+    fun estaConectado(): Boolean = conectado
+
+    /**
+     * v434 · Quien enseña la conexión (Hoy en Gala, solo mientras se ve: lo
+     * pone en onResume y lo quita en onPause). Un solo lugar a propósito: no
+     * hay lista que se quede con pantallas muertas. Se llama en el hilo
+     * principal.
+     */
+    @Volatile var alCambiarConexion: (() -> Unit)? = null
+
+    private fun avisarConexion() {
+        val f = alCambiarConexion ?: return
+        try {
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                try { f() } catch (err: Throwable) { Traza.anota("FirebaseNativeBridge.alCambiarConexion", err) }
+            }
+        } catch (err: Throwable) {
+            Traza.anota("FirebaseNativeBridge.avisarConexion", err)
         }
     }
 

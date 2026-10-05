@@ -77,6 +77,13 @@ class ClienteSheet : BottomSheetDialogFragment() {
     /** Se cerró (onDismiss). Ver viva(). */
     private var cerrada = false
 
+    /**
+     * v435 · LA FICHA EN GALA (Gala.FICHA): la pinta FichaHojaGala con el
+     * MISMO Bundle y las MISMAS acciones. null = la ficha de tres pestañas
+     * de la v432, entera (sus vistas ni se inflan en Gala).
+     */
+    private var gala: FichaHojaGala? = null
+
     companion object {
         /** Cuántos pagos se pintan antes del botón "ver todos". */
         private const val TOPE_HISTORIAL = 10
@@ -87,7 +94,8 @@ class ClienteSheet : BottomSheetDialogFragment() {
             return hoja
         }
 
-        private fun decodificarFoto(dataUrl: String): Bitmap? {
+        /** v435: también la usa la ficha Gala (FichaHojaGala). */
+        internal fun decodificarFoto(dataUrl: String): Bitmap? {
             if (dataUrl.isBlank()) return null
             return try {
                 val base64 = dataUrl.substringAfter(",", dataUrl)
@@ -144,11 +152,20 @@ class ClienteSheet : BottomSheetDialogFragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
+        // v435 · La ficha en Gala. Con Gala.FICHA en false, la de tres pestañas.
+        if (Gala.FICHA) return inflater.inflate(R.layout.sheet_cliente_gala, container, false)
         return inflater.inflate(R.layout.sheet_cliente, container, false)
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        if (Gala.FICHA) {
+            val g = FichaHojaGala(this, view)
+            gala = g
+            g.montar()
+            g.pintar(arguments ?: Bundle(), fotoPersonaBase64, fotoDomicilioBase64, primeraVez = true)
+            return
+        }
         pintar(view, arguments ?: Bundle(), primeraVez = true)
     }
 
@@ -178,7 +195,9 @@ class ClienteSheet : BottomSheetDialogFragment() {
         fotoPersonaBase64 = fotoPersona
         fotoDomicilioBase64 = fotoDomicilio
         return try {
-            pintar(v, datos, primeraVez = false)
+            val g = gala
+            if (g != null) g.pintar(datos, fotoPersona, fotoDomicilio, primeraVez = false)
+            else pintar(v, datos, primeraVez = false)
             true
         } catch (err: Throwable) {
             Traza.anota("ClienteSheet.completar", err)
@@ -699,6 +718,51 @@ class ClienteSheet : BottomSheetDialogFragment() {
             .show()
     }
 
+    // ── v435 · Lo que la ficha Gala le pide a la hoja ─────────────────
+
+    /** Una acción de la ficha por el camino de siempre (onAccion → AccionesFicha o JS). */
+    internal fun accionGala(accion: String, clienteId: String, cerrar: Boolean) {
+        onAccion?.invoke(accion, clienteId, emptyMap())
+        if (cerrar) cerrarGala()
+    }
+
+    internal fun cerrarGala() {
+        try { dismissAllowingStateLoss() } catch (err: Throwable) { Traza.anota("ClienteSheet.cerrarGala", err) }
+    }
+
+    /** El cobro: el mismo diálogo de monto y nota que la ficha de antes. */
+    internal fun cobroGala(clienteId: String, cuota: String) = mostrarDialogoCobro(clienteId, cuota)
+
+    /**
+     * Eliminar, con la MISMA pregunta nativa que la ficha de antes (ver el
+     * comentario de btnEliminar: confirm() de JS quedaría debajo de esta
+     * hoja). Solo se avisa cuando ya está confirmado.
+     */
+    internal fun eliminarGala(nombre: String, clienteId: String) {
+        try {
+            AlertDialog.Builder(requireContext())
+                .setTitle("¿Eliminar a $nombre?")
+                .setMessage(
+                    "Se borra el cliente y todo su historial de pagos. " +
+                        "No se puede deshacer."
+                )
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Eliminar") { _, _ ->
+                    onAccion?.invoke("eliminar", clienteId, emptyMap())
+                    dismiss()
+                }
+                .show()
+        } catch (err: Throwable) {
+            Traza.avisa("ficha.eliminar", "No se pudo mostrar la pregunta para eliminar (" +
+                (err.message ?: err.javaClass.simpleName) + "). No se borró nada.")
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        gala?.alParar()
+    }
+
     override fun onDismiss(dialog: DialogInterface) {
         cerrada = true
         Traza.anota("ficha.onDismiss", "hoja=${System.identityHashCode(this)}")
@@ -716,6 +780,17 @@ class ClienteSheet : BottomSheetDialogFragment() {
         val behavior = BottomSheetBehavior.from(bottomSheet)
         behavior.state = BottomSheetBehavior.STATE_EXPANDED
         behavior.skipCollapsed = true
+        // v435 · En Gala la ficha mide lo que la pantalla y trae su propio
+        // fondo con las esquinas redondeadas: la caja de la hoja va sin el
+        // suyo.
+        val g = gala ?: return
+        try {
+            bottomSheet.background = null
+            bottomSheet.layoutParams = bottomSheet.layoutParams.apply { height = ViewGroup.LayoutParams.MATCH_PARENT }
+        } catch (err: Throwable) {
+            Traza.anota("ClienteSheet.galaAlto", err)
+        }
+        g.alArrancar()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -1,0 +1,759 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  CLIENTES EN GALA (v433) — el tablero «App-Clientes» del lienzo. Ver
+  PLAN-GALA.md §5.2 y §5.3. Lo pinta CarteraGala.kt dentro de la misma
+  CarteraSheet; con Gala.CLIENTES en false este archivo ni se infla y
+  cr_cartera.xml sigue entero.
+
+  DE ARRIBA ABAJO, en una columna:
+    1. La CABECERA fija: título, buscador y, en las listas, los filtros.
+       Cambia de alto entre el inicio y una lista; como va en la columna,
+       lo de abajo se acomoda solo (nada depende de medirla).
+    2. Lo que corre, debajo: el INICIO (recientes, zonas, «Para atender»,
+       A–Z) o la LISTA (renglones agrupados, cabecera pegada, índice,
+       burbuja). Solo una está visible. Se desvanece al llegar a la
+       cabecera (requiresFadingEdge), como en el lienzo.
+  Y encima de todo, la barra de abajo (sh_nav, vestida por GalaBarra con
+  su velo).
+
+  Áreas tocables de 48 dp o más (CLAUDE.md §7). Los colores de las
+  joyas y los vidrios con su onda los pone el código (dependen del dato).
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/crgRaiz"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/gala_fondo">
+
+    <LinearLayout
+        android:id="@+id/crgColumna"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <!-- ═══ 1 · LA CABECERA FIJA ═════════════════════════════════════ -->
+        <LinearLayout
+            android:id="@+id/crgCabecera"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="20dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="12dp">
+
+            <!-- Inicio: «Clientes», de quién es la cartera y nuevo cliente. -->
+            <LinearLayout
+                android:id="@+id/crgTituloInicio"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/crgTitulo"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:includeFontPadding="false"
+                        android:text="Clientes"
+                        android:textAppearance="@style/TextAppearance.Gala.Titulo" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <View
+                            android:id="@+id/crgGestorPunto"
+                            android:layout_width="8dp"
+                            android:layout_height="8dp" />
+
+                        <TextView
+                            android:id="@+id/crgCarteraTexto"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="7dp"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:textAppearance="@style/TextAppearance.Gala.Nota"
+                            tools:text="Cartera de Angel · 620 clientes" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <ImageButton
+                    android:id="@+id/crgNuevo"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:contentDescription="Nuevo cliente"
+                    android:scaleType="center"
+                    android:src="@drawable/gala_ic_nuevo_cliente"
+                    android:stateListAnimator="@animator/gala_toque"
+                    android:tint="@color/gala_oro_claro" />
+            </LinearLayout>
+
+            <!-- Lista: volver, joya de la zona, título y cuenta. -->
+            <LinearLayout
+                android:id="@+id/crgTituloLista"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <ImageButton
+                    android:id="@+id/crgVolver"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:contentDescription="Volver a Clientes"
+                    android:scaleType="center"
+                    android:src="@drawable/gala_ic_atras"
+                    android:stateListAnimator="@animator/gala_toque"
+                    android:tint="@color/gala_tinta" />
+
+                <TextView
+                    android:id="@+id/crgListaJoya"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="12dp"
+                    android:gravity="center"
+                    android:importantForAccessibility="no"
+                    android:includeFontPadding="false"
+                    android:textAppearance="@style/TextAppearance.Gala.Iniciales"
+                    android:textSize="17sp"
+                    android:visibility="gone"
+                    tools:text="C" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/crgListaTitulo"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textAppearance="@style/TextAppearance.Gala.TituloLista"
+                        tools:text="Centro" />
+
+                    <TextView
+                        android:id="@+id/crgListaSub"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textAppearance="@style/TextAppearance.Gala.Nota"
+                        tools:text="70 clientes" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- El buscador. -->
+            <FrameLayout
+                android:id="@+id/crgBuscadorCaja"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="12dp">
+
+                <EditText
+                    android:id="@+id/crgBuscar"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:imeOptions="actionSearch|flagNoExtractUi"
+                    android:importantForAutofill="no"
+                    android:inputType="text"
+                    android:maxLines="1"
+                    android:paddingStart="46dp"
+                    android:paddingEnd="48dp"
+                    android:textAppearance="@style/TextAppearance.Gala.Campo"
+                    android:textColorHint="@color/gala_apagado"
+                    android:textCursorDrawable="@drawable/gala_cursor"
+                    tools:hint="Buscar entre 620 clientes" />
+
+                <ImageView
+                    android:layout_width="19dp"
+                    android:layout_height="19dp"
+                    android:layout_gravity="center_vertical|start"
+                    android:layout_marginStart="16dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/gala_ic_buscar"
+                    android:tint="@color/gala_oro" />
+
+                <ImageButton
+                    android:id="@+id/crgBorrar"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_gravity="center_vertical|end"
+                    android:layout_marginEnd="2dp"
+                    android:background="@android:color/transparent"
+                    android:contentDescription="Borrar la búsqueda"
+                    android:padding="16dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/gala_ic_cerrar"
+                    android:tint="@color/gala_secundario"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <!-- Los filtros de las listas: dos botones que ciclan y una ✕. -->
+            <LinearLayout
+                android:id="@+id/crgFiltros"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/crgFiltroEstado"
+                    android:layout_width="0dp"
+                    android:layout_height="52dp"
+                    android:layout_weight="1"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:stateListAnimator="@animator/gala_toque">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/crgFiltroEstadoRotulo"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:maxLines="1"
+                            android:text="Estado"
+                            android:textAppearance="@style/TextAppearance.Gala.RotuloFiltro" />
+
+                        <TextView
+                            android:id="@+id/crgFiltroEstadoValor"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:textAppearance="@style/TextAppearance.Gala.ValorFiltro"
+                            tools:text="Todos" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/crgFiltroEstadoIcono"
+                        android:layout_width="15dp"
+                        android:layout_height="15dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/gala_ic_ciclar" />
+                </LinearLayout>
+
+                <Space
+                    android:layout_width="8dp"
+                    android:layout_height="1dp" />
+
+                <LinearLayout
+                    android:id="@+id/crgFiltroMensajes"
+                    android:layout_width="0dp"
+                    android:layout_height="52dp"
+                    android:layout_weight="1"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:stateListAnimator="@animator/gala_toque">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/crgFiltroMensajesRotulo"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:maxLines="1"
+                            android:text="Mensajes · 7 días"
+                            android:textAppearance="@style/TextAppearance.Gala.RotuloFiltro" />
+
+                        <TextView
+                            android:id="@+id/crgFiltroMensajesValor"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:textAppearance="@style/TextAppearance.Gala.ValorFiltro"
+                            tools:text="Todos" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/crgFiltroMensajesIcono"
+                        android:layout_width="15dp"
+                        android:layout_height="15dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/gala_ic_ciclar" />
+                </LinearLayout>
+
+                <ImageButton
+                    android:id="@+id/crgFiltroQuitar"
+                    android:layout_width="48dp"
+                    android:layout_height="52dp"
+                    android:layout_marginStart="8dp"
+                    android:contentDescription="Quitar los filtros"
+                    android:padding="17dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/gala_ic_cerrar"
+                    android:stateListAnimator="@animator/gala_toque"
+                    android:tint="@color/gala_secundario"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/crgContenido"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <!-- ═══ 2a · EL INICIO ═══════════════════════════════════════════ -->
+            <androidx.core.widget.NestedScrollView
+                android:id="@+id/crgInicio"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:fadingEdgeLength="24dp"
+                android:requiresFadingEdge="vertical"
+                android:fillViewport="true"
+                android:overScrollMode="never"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/crgInicioColumna"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="20dp"
+                    android:paddingTop="8dp"
+                    android:paddingEnd="20dp"
+                    android:paddingBottom="132dp">
+
+                    <!-- Vistos hace poco -->
+                    <LinearLayout
+                        android:id="@+id/crgRecientesBloque"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:baselineAligned="true"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="Vistos hace poco"
+                                android:textAppearance="@style/TextAppearance.Gala.Rotulo" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="los últimos que abriste"
+                                android:textAppearance="@style/TextAppearance.Gala.Nota"
+                                android:textColor="@color/gala_apagado"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <HorizontalScrollView
+                            android:id="@+id/crgRecientesScroll"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="-20dp"
+                            android:layout_marginTop="10dp"
+                            android:layout_marginEnd="-20dp"
+                            android:clipToPadding="false"
+                            android:overScrollMode="never"
+                            android:paddingStart="20dp"
+                            android:paddingEnd="20dp"
+                            android:scrollbars="none">
+
+                            <LinearLayout
+                                android:id="@+id/crgRecientes"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal" />
+                        </HorizontalScrollView>
+                    </LinearLayout>
+
+                    <!-- Zonas · Mapa | Lista -->
+                    <LinearLayout
+                        android:id="@+id/crgZonasCabeza"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="24dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:includeFontPadding="false"
+                            android:text="Zonas"
+                            android:textAppearance="@style/TextAppearance.Gala.Seccion" />
+
+                        <TextView
+                            android:id="@+id/crgZonasCuenta"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:textAppearance="@style/TextAppearance.Gala.Nota"
+                            android:textColor="@color/gala_apagado"
+                            tools:text="21 zonas" />
+
+                        <FrameLayout
+                            android:id="@+id/crgVistaSelector"
+                            android:layout_width="150dp"
+                            android:layout_height="48dp"
+                            android:contentDescription="Cómo ver las zonas">
+
+                            <View
+                                android:id="@+id/crgVistaFondo"
+                                android:layout_width="match_parent"
+                                android:layout_height="38dp"
+                                android:layout_gravity="center_vertical" />
+
+                            <View
+                                android:id="@+id/crgVistaIndicador"
+                                android:layout_width="72dp"
+                                android:layout_height="32dp"
+                                android:layout_gravity="center_vertical|start"
+                                android:layout_marginStart="3dp" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:orientation="horizontal">
+
+                                <TextView
+                                    android:id="@+id/crgVistaMapa"
+                                    android:layout_width="0dp"
+                                    android:layout_height="match_parent"
+                                    android:layout_weight="1"
+                                    android:gravity="center"
+                                    android:text="Mapa"
+                                    android:textAppearance="@style/TextAppearance.Gala.NombreChico"
+                                    android:textSize="12.5sp" />
+
+                                <TextView
+                                    android:id="@+id/crgVistaLista"
+                                    android:layout_width="0dp"
+                                    android:layout_height="match_parent"
+                                    android:layout_weight="1"
+                                    android:gravity="center"
+                                    android:text="Lista"
+                                    android:textAppearance="@style/TextAppearance.Gala.NombreChico"
+                                    android:textSize="12.5sp" />
+                            </LinearLayout>
+                        </FrameLayout>
+                    </LinearLayout>
+
+                    <!-- El mapa -->
+                    <LinearLayout
+                        android:id="@+id/crgMapaBloque"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <FrameLayout
+                            android:id="@+id/crgMapaMarco"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp">
+
+                            <mx.controla.convau.MapaZonasView
+                                android:id="@+id/crgMapa"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:contentDescription="Mapa de zonas: toca una para abrirla" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:id="@+id/crgMapaNota"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="Toca una zona para abrirla. El número es cuántos clientes tiene."
+                            android:textAppearance="@style/TextAppearance.Gala.Nota"
+                            android:textColor="@color/gala_apagado"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/crgSinUbicarRotulo"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:text="Sin ubicar en el mapa"
+                            android:textAppearance="@style/TextAppearance.Gala.Rotulo"
+                            android:textColor="@color/gala_apagado"
+                            android:visibility="gone" />
+
+                        <mx.controla.convau.GalaFlujo
+                            android:id="@+id/crgSinUbicar"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:visibility="gone" />
+                    </LinearLayout>
+
+                    <!-- La lista de zonas (rejilla de dos columnas, la arma el código) -->
+                    <LinearLayout
+                        android:id="@+id/crgZonasRejilla"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="vertical"
+                        android:visibility="gone" />
+
+                    <!-- Para atender -->
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="26dp"
+                        android:text="Para atender"
+                        android:textAppearance="@style/TextAppearance.Gala.Rotulo" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
+
+                        <include
+                            android:id="@+id/crgAtVencidos"
+                            layout="@layout/cr_gala_atender"
+                            android:layout_width="0dp"
+                            android:layout_height="108dp"
+                            android:layout_weight="1" />
+
+                        <Space
+                            android:layout_width="8dp"
+                            android:layout_height="1dp" />
+
+                        <include
+                            android:id="@+id/crgAtSinMensaje"
+                            layout="@layout/cr_gala_atender"
+                            android:layout_width="0dp"
+                            android:layout_height="108dp"
+                            android:layout_weight="1" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <include
+                            android:id="@+id/crgAtPendiente"
+                            layout="@layout/cr_gala_atender"
+                            android:layout_width="0dp"
+                            android:layout_height="108dp"
+                            android:layout_weight="1" />
+
+                        <Space
+                            android:layout_width="8dp"
+                            android:layout_height="1dp" />
+
+                        <include
+                            android:id="@+id/crgAtCompletar"
+                            layout="@layout/cr_gala_atender"
+                            android:layout_width="0dp"
+                            android:layout_height="108dp"
+                            android:layout_weight="1" />
+                    </LinearLayout>
+
+                    <!-- Todos de la A a la Z -->
+                    <LinearLayout
+                        android:id="@+id/crgTodos"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="22dp"
+                        android:gravity="center_vertical"
+                        android:minHeight="76dp"
+                        android:orientation="horizontal"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
+                        android:stateListAnimator="@animator/gala_toque">
+
+                        <TextView
+                            android:id="@+id/crgTodosAz"
+                            android:layout_width="46dp"
+                            android:layout_height="46dp"
+                            android:fontFamily="@font/gala_serif"
+                            android:gravity="center"
+                            android:includeFontPadding="false"
+                            android:text="A–Z"
+                            android:textColor="@color/gala_sobre_oro"
+                            android:textSize="18sp" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="14dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Todos de la A a la Z"
+                                android:textAppearance="@style/TextAppearance.Gala.TituloTarjetaGrande" />
+
+                            <TextView
+                                android:id="@+id/crgTodosSub"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="3dp"
+                                android:textAppearance="@style/TextAppearance.Gala.Nota"
+                                android:textColor="@color/gala_secundario"
+                                tools:text="620 clientes · con índice de letras" />
+                        </LinearLayout>
+
+                        <ImageView
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/gala_ic_chevron"
+                            android:tint="@color/gala_oro" />
+                    </LinearLayout>
+                </LinearLayout>
+            </androidx.core.widget.NestedScrollView>
+
+            <!-- ═══ 2b · LA LISTA ════════════════════════════════════════════ -->
+            <FrameLayout
+                android:id="@+id/crgLista"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone">
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/crgListaRv"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clipToPadding="false"
+                    android:fadingEdgeLength="24dp"
+                    android:requiresFadingEdge="vertical"
+                    android:overScrollMode="never"
+                    android:paddingBottom="130dp"
+                    android:scrollbars="none" />
+
+                <!-- La cabecera del grupo que se queda pegada arriba. -->
+                <include
+                    android:id="@+id/crgPegada"
+                    layout="@layout/cr_gala_cabeza"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:visibility="invisible" />
+
+                <!-- La lista vacía: dice por qué. -->
+                <LinearLayout
+                    android:id="@+id/crgVacio"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="20dp"
+                    android:layout_marginTop="14dp"
+                    android:layout_marginEnd="20dp"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
+                    android:paddingStart="20dp"
+                    android:paddingTop="28dp"
+                    android:paddingEnd="20dp"
+                    android:paddingBottom="28dp"
+                    android:visibility="gone">
+
+                    <ImageView
+                        android:layout_width="30dp"
+                        android:layout_height="30dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/gala_ic_buscar"
+                        android:tint="@color/gala_oro" />
+
+                    <TextView
+                        android:id="@+id/crgVacioTitulo"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:fontFamily="@font/gala_serif"
+                        android:gravity="center"
+                        android:textColor="@color/gala_tinta"
+                        android:textSize="24sp"
+                        tools:text="Nadie con «zz»" />
+
+                    <TextView
+                        android:id="@+id/crgVacioTexto"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center"
+                        android:lineSpacingMultiplier="1.15"
+                        android:textAppearance="@style/TextAppearance.Gala.Texto"
+                        android:textColor="@color/gala_tenue"
+                        android:textSize="13.5sp"
+                        tools:text="Nadie coincide entre los 620 clientes." />
+                </LinearLayout>
+
+                <!-- El índice de letras (lo llena el código). -->
+                <LinearLayout
+                    android:id="@+id/crgIndice"
+                    android:layout_width="34dp"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="end"
+                    android:layout_marginTop="54dp"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
+                    android:visibility="gone" />
+
+                <!-- La letra a la que se saltó. -->
+                <TextView
+                    android:id="@+id/crgBurbuja"
+                    android:layout_width="96dp"
+                    android:layout_height="96dp"
+                    android:layout_gravity="center"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:textAppearance="@style/TextAppearance.Gala.Burbuja"
+                    android:visibility="gone"
+                    tools:text="M" />
+            </FrameLayout>
+
+        </FrameLayout>
+    </LinearLayout>
+
+    <!-- ═══ 3 · LA BARRA (la viste GalaBarra) ════════════════════════ -->
+    <include
+        layout="@layout/sh_nav"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom" />
+
+</FrameLayout>

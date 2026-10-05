@@ -1,0 +1,376 @@
+package mx.controla.convau
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Calendar
+import java.util.TimeZone
+
+/**
+ * ClientesGalaTest — las listas de Clientes en Gala (v433).
+ *
+ * Lo que aquí falla, falla el build: un grupo en otro orden, un cliente
+ * que se sale de su lista, un punto de la semana en el día equivocado o un
+ * texto que se queda vacío no llegan al teléfono.
+ *
+ * «Ahora» está fijo en el lunes 5-oct-2026 a las 11:20 de Ciudad Victoria
+ * (America/Monterrey), el mismo de las fotos de Paparazzi.
+ */
+class ClientesGalaTest {
+
+    private val zona: TimeZone = TimeZone.getTimeZone("America/Monterrey")
+
+    private fun ms(a: Int, m: Int, d: Int, h: Int, min: Int = 0): Long = Calendar.getInstance(zona).apply {
+        clear(); set(a, m - 1, d, h, min, 0)
+    }.timeInMillis
+
+    private val ahora = ms(2026, 10, 5, 11, 20)
+
+    private val SZ = CarteraContrato.SIN_ZONA
+
+    private fun cli(
+        id: String, nombre: Any?, zona: String = "Centro", estado: String = "activo",
+        tel: Any? = "8341234567", num: Any? = "01-01-0930-$id", eco: Boolean = false,
+    ) = ClientesGala.Cli(id, nombre, num, tel, if (zona.isEmpty()) SZ else zona, if (zona.isEmpty()) "Sin zona" else zona, estado, eco)
+
+    private val nadie: (ClientesGala.Cli) -> Boolean = { false }
+
+    private fun renglones(r: ClientesGala.Resultado) = r.items.filterIsInstance<ClientesGala.Item.Renglon>()
+    private fun grupos(r: ClientesGala.Resultado) = r.items.filterIsInstance<ClientesGala.Item.Grupo>()
+
+    // ── Texto ──────────────────────────────────────────────────────
+
+    @Test fun laLetraDelIndice() {
+        assertEquals("A", ClientesGala.letra("Ana"))
+        assertEquals("A", ClientesGala.letra("álvaro"))
+        assertEquals("A", ClientesGala.letra("Ángel"))
+        assertEquals("Ñ", ClientesGala.letra("Ñoño"))
+        assertEquals("Ñ", ClientesGala.letra("ñandú"))
+        assertEquals("N", ClientesGala.letra("Núñez"))
+        assertEquals("U", ClientesGala.letra("Úrsula"))
+        assertEquals("U", ClientesGala.letra("Üli"))
+        assertEquals("Z", ClientesGala.letra("zeta"))
+        assertEquals("#", ClientesGala.letra("123 Pérez"))
+        assertEquals("#", ClientesGala.letra("(Ana)"))
+        assertEquals("#", ClientesGala.letra(""))
+        assertEquals(27, ClientesGala.INDICE.size)
+        assertEquals("Ñ", ClientesGala.INDICE[14])
+    }
+
+    @Test fun milesComoEsMx() {
+        assertEquals("0", ClientesGala.miles(0))
+        assertEquals("999", ClientesGala.miles(999))
+        assertEquals("1,000", ClientesGala.miles(1000))
+        assertEquals("1,248", ClientesGala.miles(1248))
+        assertEquals("1,234,567", ClientesGala.miles(1234567))
+        assertEquals("-1,000", ClientesGala.miles(-1000))
+        assertEquals("1 cliente", ClientesGala.clientes(1))
+        assertEquals("620 clientes", ClientesGala.clientes(620))
+        assertEquals("Buscar entre 1,248 clientes", ClientesGala.buscadorInicio(1248))
+    }
+
+    @Test fun nadaSaleVacio() {
+        assertEquals("Sin nombre", ClientesGala.nombreVisible(null))
+        assertEquals("Sin nombre", ClientesGala.nombreVisible("   "))
+        assertEquals("ANA LOPEZ", ClientesGala.nombreVisible("  ANA   LOPEZ "))
+        assertEquals("Sin número de cliente", ClientesGala.numeroVisible(""))
+        assertEquals("Sin número de cliente", ClientesGala.numeroVisible(null))
+        assertEquals("1600611", ClientesGala.numeroVisible(1600611L))
+        assertEquals("Sin zona", ClientesGala.zonaVisible(SZ, "Centro"))
+        assertEquals("Sin zona", ClientesGala.zonaVisible("x", "  "))
+        assertEquals("Centro", ClientesGala.zonaVisible("Centro", " Centro "))
+    }
+
+    // ── Lo que falta ───────────────────────────────────────────────
+
+    @Test fun porCompletarEsSinTelefonoDeDiezOSinZona() {
+        assertFalse(ClientesGala.porCompletar(cli("1", "A", tel = "834 123 4567")))
+        assertTrue(ClientesGala.sinTelefono(cli("2", "B", tel = "")))
+        assertTrue(ClientesGala.sinTelefono(cli("3", "C", tel = null)))
+        assertTrue(ClientesGala.sinTelefono(cli("4", "D", tel = "834123")))
+        assertFalse(ClientesGala.sinTelefono(cli("5", "E", tel = 8341234567L)))
+        assertTrue(ClientesGala.sinZona(cli("6", "F", zona = "")))
+        assertTrue(ClientesGala.porCompletar(cli("6", "F", zona = "")))
+    }
+
+    @Test fun paraAtenderCuentaUnaVezACadaCliente() {
+        val todos = listOf(
+            cli("1", "Ana", tel = ""),
+            cli("2", "Beto", zona = ""),
+            cli("3", "Caro"),
+            cli("3", "Caro"),                       // repetido
+            cli("4", "Dalia", tel = "", eco = true), // el eco no cuenta
+        )
+        val conMensaje: (ClientesGala.Cli) -> Boolean = { it.clienteId == "3" }
+        val a = ClientesGala.atender(todos, 7, conMensaje)
+        assertEquals(7, a.vencidos)
+        assertEquals(2, a.sinMensaje)
+        assertEquals(2, a.porCompletar)
+    }
+
+    // ── Todos, por letra ───────────────────────────────────────────
+
+    private val cartera = listOf(
+        cli("10", "Zulema Treviño"), cli("11", "ana laura ibarra"), cli("12", "Álvaro Peña"),
+        cli("13", "Beatriz Garza", estado = "vencido"), cli("14", "Ñeli Castro"), cli("15", "Nora Ruiz"),
+        cli("16", "Carlos Rocha", zona = ""), cli("17", null), cli("18", "Daniel Báez", estado = "ruta"),
+        cli("19", "Elena Salazar"), cli("20", "Fernando Olvera", estado = "liquidado"),
+    )
+
+    @Test fun todosPorLetraEnOrdenDelEspanol() {
+        val r = ClientesGala.armar(ClientesGala.Lista.TODOS, cartera, null, null, "", "", ClientesGala.Mensajes.TODOS, nadie, 11)
+        assertEquals(ClientesGala.Cabeza.LETRA, r.tipoCabeza)
+        assertEquals(listOf("A", "B", "C", "D", "E", "F", "N", "Ñ", "Z", "Sin nombre"), grupos(r).map { it.titulo })
+        assertEquals(
+            listOf("Álvaro Peña", "ana laura ibarra", "Beatriz Garza", "Carlos Rocha", "Daniel Báez",
+                "Elena Salazar", "Fernando Olvera", "Nora Ruiz", "Ñeli Castro", "Zulema Treviño", "Sin nombre"),
+            renglones(r).map { it.nombre }
+        )
+        // La cabecera de cada letra, donde está.
+        assertEquals(0, r.letras["A"])
+        assertTrue(r.items[r.letras.getValue("Ñ")] is ClientesGala.Item.Grupo)
+        assertFalse(r.letras.containsKey("Sin nombre"))
+        // Más de cinco letras y sin búsqueda: con índice.
+        assertTrue(r.conIndice)
+        assertEquals("Todos", r.titulo)
+        assertEquals("11 clientes · de la A a la Z", r.subtitulo)
+        assertEquals("Nombre, número o teléfono", r.buscador)
+        // En Todos la zona va a la derecha y no hay etiquetas.
+        assertTrue(renglones(r).all { it.verZona && it.etiqueta.isEmpty() })
+        assertEquals("Sin zona", renglones(r).first { it.nombre == "Carlos Rocha" }.zona)
+    }
+
+    @Test fun primeraYUltimaDeCadaGrupo() {
+        val r = ClientesGala.armar(ClientesGala.Lista.TODOS, cartera, null, null, "", "", ClientesGala.Mensajes.TODOS, nadie, 11)
+        val a = renglones(r).filter { ClientesGala.letra(it.nombre) == "A" }
+        assertEquals(listOf(true, false), a.map { it.primera })
+        assertEquals(listOf(false, true), a.map { it.ultima })
+        val z = renglones(r).single { it.nombre == "Zulema Treviño" }
+        assertTrue(z.primera && z.ultima)
+    }
+
+    @Test fun conBusquedaNoHayIndiceYSeDiceCuantosCoinciden() {
+        val r = ClientesGala.armar(ClientesGala.Lista.TODOS, cartera.take(3), null, null, "", "ana", ClientesGala.Mensajes.TODOS, nadie, 620)
+        assertFalse(r.conIndice)
+        assertEquals("Resultados", r.titulo)
+        assertEquals("3 de 620 coinciden", r.subtitulo)
+    }
+
+    @Test fun pocasLetrasSinIndice() {
+        val r = ClientesGala.armar(ClientesGala.Lista.TODOS, cartera.take(3), null, null, "", "", ClientesGala.Mensajes.TODOS, nadie, 3)
+        assertFalse(r.conIndice)
+        assertEquals("3 clientes", r.subtitulo)
+    }
+
+    // ── Vencidos por zona ──────────────────────────────────────────
+
+    @Test fun vencidosSinBusquedaVanPorZona() {
+        val v = listOf(
+            cli("1", "Rosa", zona = "Tamatán", estado = "vencido"),
+            cli("2", "Ana", zona = "", estado = "vencido"),
+            cli("3", "Luis", zona = "Centro", estado = "vencido"),
+            cli("4", "Bea", zona = "Centro", estado = "vencido"),
+            cli("5", "Juan", zona = "Ávila", estado = "vencido"),
+        )
+        val r = ClientesGala.armar(ClientesGala.Lista.TODOS, v, null, null, "vencido", "", ClientesGala.Mensajes.TODOS, nadie, 620)
+        assertEquals(ClientesGala.Cabeza.ZONA, r.tipoCabeza)
+        assertEquals(listOf("Ávila", "Centro", "Tamatán", "Sin zona"), grupos(r).map { it.titulo })
+        assertEquals(SZ, grupos(r).last().zonaKey)
+        assertEquals(listOf("Juan", "Bea", "Luis", "Rosa", "Ana"), renglones(r).map { it.nombre })
+        assertTrue(renglones(r).all { !it.verZona && it.etiqueta == "VENCIDO" })
+        assertEquals("Vencidos", r.titulo)
+        assertEquals("5 de 620 · por zona", r.subtitulo)
+        assertFalse(r.conIndice)
+        assertTrue(r.letras.isEmpty())
+    }
+
+    @Test fun elEstadoSeAplicaAunqueLleguenSinFiltrar() {
+        // Recién tocado «Vencidos»: los datos todavía son la cartera completa.
+        val r = ClientesGala.armar(ClientesGala.Lista.TODOS, cartera, null, null, "vencido", "", ClientesGala.Mensajes.TODOS, nadie, 11)
+        assertEquals(listOf("Beatriz Garza"), renglones(r).map { it.nombre })
+        assertEquals("1 de 11 · por zona", r.subtitulo)
+    }
+
+    @Test fun vencidosConBusquedaVuelvenALetras() {
+        val v = listOf(cli("1", "Rosa", estado = "vencido"), cli("2", "Ana", estado = "vencido"))
+        val r = ClientesGala.armar(ClientesGala.Lista.TODOS, v, null, null, "vencido", "a", ClientesGala.Mensajes.TODOS, nadie, 620)
+        assertEquals(ClientesGala.Cabeza.LETRA, r.tipoCabeza)
+        assertEquals("Resultados", r.titulo)
+    }
+
+    // ── Una zona ───────────────────────────────────────────────────
+
+    @Test fun unaZonaPoneLosVencidosPrimero() {
+        val z = listOf(
+            cli("1", "Rosa", estado = "vencido"), cli("2", "Ana"), cli("3", "Luis", estado = "liquidado"),
+            cli("4", "Bea", estado = "vencido"), cli("5", "Mario", estado = "ruta", eco = true),
+        )
+        val r = ClientesGala.armar(ClientesGala.Lista.ZONA, z, "Centro", "Centro", "", "", ClientesGala.Mensajes.TODOS, nadie, 5)
+        assertEquals(listOf("VENCIDOS", "LOS DEMÁS · A–Z"), grupos(r).map { it.titulo })
+        assertEquals(listOf("Bea", "Rosa", "Ana", "Luis", "Mario"), renglones(r).map { it.nombre })
+        assertEquals(listOf("VENCIDO", "VENCIDO", "", "LIQUIDADO", ""), renglones(r).map { it.etiqueta })
+        assertTrue(renglones(r).none { it.verZona })
+        assertTrue(renglones(r).last().cli.eco)
+        assertEquals("Centro", r.titulo)
+        assertEquals("5 clientes", r.subtitulo)
+        assertEquals("Buscar en Centro", r.buscador)
+    }
+
+    @Test fun unaZonaSinVencidosEsDeLaAALaZ() {
+        val r = ClientesGala.armar(ClientesGala.Lista.ZONA, listOf(cli("1", "Ana")), SZ, "Sin zona", "", "", ClientesGala.Mensajes.TODOS, nadie, 1)
+        assertEquals(listOf("DE LA A A LA Z"), grupos(r).map { it.titulo })
+        assertEquals("Sin zona", r.titulo)
+        assertEquals("Buscar en Sin zona", r.buscador)
+    }
+
+    // ── Por completar ──────────────────────────────────────────────
+
+    @Test fun porCompletarJuntaSinTelefonoYSinZona() {
+        val cs = listOf(
+            cli("1", "Ana", tel = ""), cli("2", "Beto", zona = ""), cli("3", "Caro", tel = "", zona = ""),
+            cli("4", "Dalia"),
+        )
+        val r = ClientesGala.armar(ClientesGala.Lista.COMPLETAR, cs, null, null, "", "", ClientesGala.Mensajes.TODOS, nadie, 3)
+        assertEquals(listOf("SIN TELÉFONO", "SIN ZONA"), grupos(r).map { it.titulo })
+        assertEquals(listOf("Ana", "Caro", "Beto", "Caro"), renglones(r).map { it.nombre })
+        assertEquals(3, r.filtrados)
+        assertEquals("Por completar", r.titulo)
+        assertEquals("3 clientes", r.subtitulo)
+        assertEquals("Buscar entre estos 3", r.buscador)
+    }
+
+    @Test fun porCompletarVaciaDiceQueNoFaltaNada() {
+        val r = ClientesGala.armar(ClientesGala.Lista.COMPLETAR, listOf(cli("1", "Ana")), null, null, "", "", ClientesGala.Mensajes.TODOS, nadie, 0)
+        assertTrue(r.items.isEmpty())
+        assertEquals("No falta nada", r.vacioTitulo)
+        assertEquals("Todos los clientes tienen un teléfono de 10 dígitos y su zona.", r.vacioTexto)
+    }
+
+    // ── Mensajes ───────────────────────────────────────────────────
+
+    @Test fun elFiltroDeMensajes() {
+        val cs = listOf(cli("1", "Ana"), cli("2", "Beto"), cli("3", "Caro"))
+        val conMensaje: (ClientesGala.Cli) -> Boolean = { it.clienteId == "2" }
+        val sin = ClientesGala.armar(ClientesGala.Lista.TODOS, cs, null, null, "", "", ClientesGala.Mensajes.SIN, conMensaje, 3)
+        assertEquals(listOf("Ana", "Caro"), renglones(sin).map { it.nombre })
+        assertEquals("Sin mensaje", sin.titulo)
+        assertEquals("2 de 3", sin.subtitulo)
+        val con = ClientesGala.armar(ClientesGala.Lista.TODOS, cs, null, null, "", "", ClientesGala.Mensajes.CON, conMensaje, 3)
+        assertEquals(listOf("Beto"), renglones(con).map { it.nombre })
+        assertEquals("Con mensaje", con.titulo)
+    }
+
+    // ── La lista vacía ─────────────────────────────────────────────
+
+    @Test fun laListaVaciaDicePorQue() {
+        val buscando = ClientesGala.armar(ClientesGala.Lista.TODOS, emptyList(), null, null, "", "zzz", ClientesGala.Mensajes.TODOS, nadie, 620)
+        assertEquals("Nadie con «zzz»", buscando.vacioTitulo)
+        assertEquals("Nadie coincide entre los 620 clientes. Prueba con un apellido o con 4 cifras del número.", buscando.vacioTexto)
+
+        val conFiltro = ClientesGala.armar(ClientesGala.Lista.TODOS, emptyList(), null, null, "liquidado", "", ClientesGala.Mensajes.SIN, nadie, 620)
+        assertEquals("Nadie con esos filtros", conFiltro.vacioTitulo)
+        assertEquals("Ningún cliente con el filtro Liquidados · Sin mensaje. Quita los filtros con la ✕.", conFiltro.vacioTexto)
+
+        val ambos = ClientesGala.armar(ClientesGala.Lista.TODOS, emptyList(), null, null, "ruta", "pedro", ClientesGala.Mensajes.TODOS, nadie, 620)
+        assertEquals("Nadie coincide con «pedro» con el filtro Ruta. Quita los filtros con la ✕.", ambos.vacioTexto)
+
+        val largo = ClientesGala.armar(ClientesGala.Lista.TODOS, emptyList(), null, null, "", "a".repeat(40), ClientesGala.Mensajes.TODOS, nadie, 1)
+        assertEquals("Nadie con «" + "a".repeat(30) + "…»", largo.vacioTitulo)
+        assertTrue(largo.vacioTexto.contains("el único cliente"))
+
+        val zonaVacia = ClientesGala.armar(ClientesGala.Lista.ZONA, emptyList(), "Modelo", "Modelo", "", "", ClientesGala.Mensajes.TODOS, nadie, 0)
+        assertEquals("Zona sin clientes", zonaVacia.vacioTitulo)
+        assertEquals("Modelo no tiene clientes en la cartera.", zonaVacia.vacioTexto)
+
+        val todoVacio = ClientesGala.armar(ClientesGala.Lista.TODOS, emptyList(), null, null, "", "", ClientesGala.Mensajes.TODOS, nadie, 0)
+        assertEquals("Sin clientes", todoVacio.vacioTitulo)
+        assertEquals("La lista llegó vacía (0 clientes en la cartera).", todoVacio.vacioTexto)
+    }
+
+    @Test fun ningunTextoQuedaVacio() {
+        for (lista in ClientesGala.Lista.values()) for (m in ClientesGala.Mensajes.values())
+            for (estado in listOf("", "vencido", "activo", "liquidado", "ruta")) for (b in listOf("", "x")) {
+                for (cs in listOf(emptyList(), cartera)) {
+                    val r = ClientesGala.armar(lista, cs, "Centro", "Centro", estado, b, m, nadie, 11)
+                    for (t in listOf(r.titulo, r.subtitulo, r.buscador, r.vacioTitulo, r.vacioTexto))
+                        assertTrue("vacío en $lista/$m/$estado/$b", t.isNotBlank())
+                    for (it in renglones(r)) assertTrue(it.nombre.isNotBlank() && it.numero.isNotBlank() && it.zona.isNotBlank())
+                }
+            }
+    }
+
+    // ── La semana de mensajes ──────────────────────────────────────
+
+    private fun turno(quien: String, fecha: Long) = "{\"quien\":\"$quien\",\"texto\":\"hola\",\"fecha\":$fecha}"
+
+    @Test fun laSemanaDesdeElHistorial() {
+        val json = "[" + listOf(
+            turno("gestor", ms(2026, 10, 5, 9, 0)),    // hoy
+            turno("gestor", ms(2026, 10, 4, 23, 50)),  // ayer, casi a medianoche
+            turno("cliente", ms(2026, 10, 3, 10, 0)),  // lo que contestó el cliente no cuenta
+            turno("gestor", ms(2026, 9, 29, 0, 5)),    // hace seis días, recién pasada la medianoche
+            turno("gestor", ms(2026, 9, 28, 23, 59)),  // hace siete: fuera
+        ).joinToString(",") + "]"
+        val d = ClientesGala.semanaDeHistorial(json, ahora, zona)
+        assertArrayEquals(booleanArrayOf(true, false, false, false, false, true, true), d)
+    }
+
+    @Test fun unHistorialRotoNoMarcaNada() {
+        for (s in listOf(null, "", "no es json", "{}", "[1,2]", "[{\"quien\":\"gestor\"}]", "[{\"quien\":\"gestor\",\"fecha\":\"ayer\"}]"))
+            assertArrayEquals(BooleanArray(7), ClientesGala.semanaDeHistorial(s, ahora, zona))
+    }
+
+    @Test fun lasClavesDelCentroSonLosSieteDias() {
+        assertEquals(
+            listOf("smsProgreso_29/9/2026", "smsProgreso_30/9/2026", "smsProgreso_1/10/2026", "smsProgreso_2/10/2026",
+                "smsProgreso_3/10/2026", "smsProgreso_4/10/2026", "smsProgreso_5/10/2026"),
+            ClientesGala.clavesCentro(ahora, zona)
+        )
+    }
+
+    @Test fun laSemanaDesdeElCentroDeEnvio() {
+        val avances = listOf(
+            "{\"enviados\":[\"a\",\"b\"]}", null, "roto", "{\"enviados\":[42]}", "{\"otro\":1}", null, "{\"enviados\":[\"a\"]}",
+        )
+        val m = ClientesGala.semanaDeCentro(avances)
+        assertArrayEquals(booleanArrayOf(true, false, false, false, false, false, true), m.getValue("a"))
+        assertArrayEquals(booleanArrayOf(true, false, false, false, false, false, false), m.getValue("b"))
+        assertArrayEquals(booleanArrayOf(false, false, false, true, false, false, false), m.getValue("42"))
+        assertEquals(3, m.size)
+    }
+
+    @Test fun unirLasDosFuentes() {
+        val a = booleanArrayOf(true, false, false, false, false, false, false)
+        val b = booleanArrayOf(false, false, false, false, false, false, true)
+        assertArrayEquals(booleanArrayOf(true, false, false, false, false, false, true), ClientesGala.unir(a, b))
+        assertArrayEquals(a, ClientesGala.unir(a, null))
+        assertArrayEquals(BooleanArray(7), ClientesGala.unir(null, null))
+    }
+
+    @Test fun laGuiaYElTextoDeLaSemana() {
+        assertEquals(listOf("M", "M", "J", "V", "S", "D", "L"), ClientesGala.guia(ahora, zona))
+        assertEquals("Sin mensajes en 7 días", ClientesGala.textoSemana(BooleanArray(7), ahora, zona))
+        assertEquals("Le escribiste: hoy", ClientesGala.textoSemana(booleanArrayOf(false, false, false, false, false, false, true), ahora, zona))
+        assertEquals(
+            "Le escribiste: jueves, ayer y hoy",
+            ClientesGala.textoSemana(booleanArrayOf(false, false, true, false, false, true, true), ahora, zona)
+        )
+        assertEquals(
+            "Le escribiste: martes y sábado",
+            ClientesGala.textoSemana(booleanArrayOf(true, false, false, false, true, false, false), ahora, zona)
+        )
+    }
+
+    @Test fun elDiaDeUnMomento() {
+        assertEquals(6, ClientesGala.indiceDelDia(ms(2026, 10, 5, 0, 0), ahora, zona))
+        assertEquals(5, ClientesGala.indiceDelDia(ms(2026, 10, 4, 23, 59), ahora, zona))
+        assertEquals(0, ClientesGala.indiceDelDia(ms(2026, 9, 29, 12, 0), ahora, zona))
+        assertEquals(null, ClientesGala.indiceDelDia(ms(2026, 9, 28, 12, 0), ahora, zona))
+        assertEquals(null, ClientesGala.indiceDelDia(ms(2026, 10, 6, 8, 0), ahora, zona))
+        // Cambio de año.
+        val anioNuevo = ms(2027, 1, 2, 10, 0)
+        assertEquals(4, ClientesGala.indiceDelDia(ms(2026, 12, 31, 22, 0), anioNuevo, zona))
+    }
+}

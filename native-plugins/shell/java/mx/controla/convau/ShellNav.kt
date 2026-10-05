@@ -378,6 +378,9 @@ object ShellNav {
 
     /** Nunca lanza: si algo falla, el aviso sale sin turno y JS la abre. */
     fun fichaDirecta(act: Activity, clienteId: String): Long? {
+        // v433 · «Vistos hace poco» de Clientes: la ficha se abre por aquí
+        // desde Hoy y desde Clientes, la abra Kotlin o JS. Nunca lanza.
+        if (Gala.CLIENTES) GalaEstado.anotarReciente(act, clienteId)
         val abrir = abrirFichaDirecta ?: return null
         return try {
             abrir(act, clienteId)
@@ -1255,7 +1258,8 @@ object ShellNav {
 
     /** El rótulo de la pestaña, como en res/menu/sh_nav.xml. */
     private fun nombreDeTab(tab: String): String = when (tab) {
-        TAB_CARTERA -> "Cartera"
+        // v433: con la barra Gala, «Clientes» (lo que dice la pantalla).
+        TAB_CARTERA -> if (Gala.BARRA) GalaBarra.rotuloCartera() else "Cartera"
         TAB_MENSAJES -> "Mensajes"
         TAB_AJUSTES -> "Ajustes"
         else -> "Hoy"
@@ -1302,6 +1306,10 @@ object ShellNav {
         if (yaSeVa(activity)) olvidarCierre()
 
         val nav = activity.findViewById<View>(R.id.shellNav) as? BottomNavigationView ?: return
+
+        // v433 · Gala: la misma barra, vestida de píldora de vidrio (ver
+        // GalaBarra). Idempotente; con Gala.BARRA en false, la de la v432.
+        if (Gala.BARRA) GalaBarra.vestir(nav)
 
         // Mientras una pantalla espera su turno para cerrarse, la que
         // de verdad se ve es ELLA — no se cerró todavía. Y a esta

@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Gala (v434) · una parada de la ruta del banco: su número de orden en el
+  anillo (la línea que une las paradas la dibuja el fondo del renglón), el
+  nombre, la cifra a la derecha (o «Sin cifra»), el número de cliente en
+  mono, «zona · N días» y «pago requerido» (o «el banco no la mandó»).
+  Tocarla abre la ficha.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/hgpFila"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clickable="true"
+    android:focusable="true"
+    android:minHeight="72dp"
+    android:orientation="horizontal"
+    android:paddingStart="4dp"
+    android:paddingTop="6dp"
+    android:paddingBottom="14dp">
+
+    <TextView
+        android:id="@+id/hgpNodo"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:gravity="center"
+        android:importantForAccessibility="no"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textAppearance="@style/TextAppearance.Gala.Iniciales"
+        android:textColor="@color/gala_oro_claro"
+        android:textSize="20sp"
+        tools:text="4" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="14dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:paddingTop="1dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:baselineAligned="true"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/hgpNombre"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textAppearance="@style/TextAppearance.Gala.TituloTarjetaGrande"
+                tools:text="Sandra Martínez Sánchez" />
+
+            <TextView
+                android:id="@+id/hgpMonto"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:fontFeatureSettings="tnum"
+                android:maxLines="1"
+                android:textAppearance="@style/TextAppearance.Gala.TituloTarjeta"
+                android:textSize="16sp"
+                tools:text="$750" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/hgpNumero"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:ellipsize="end"
+            android:letterSpacing="0.03"
+            android:maxLines="1"
+            android:textAppearance="@style/TextAppearance.Gala.Numero"
+            android:textSize="14sp"
+            tools:text="01-01-09322-1793920" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/hgpMeta"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textAppearance="@style/TextAppearance.Gala.Nota"
+                tools:text="Mainero · 17 días" />
+
+            <TextView
+                android:id="@+id/hgpMontoRotulo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:maxLines="1"
+                android:textAppearance="@style/TextAppearance.Gala.Nota"
+                tools:text="pago requerido" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

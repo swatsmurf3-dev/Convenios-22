@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  LETRA GALA (v433). Ver PLAN-GALA.md §1.
+
+    Instrument Serif   lo que se lee de lejos: títulos y cifras grandes
+    Instrument Sans    lo que se lee: nombres, botones, texto
+    Geist Mono         lo que se dicta: números de cliente y teléfonos
+
+  Las fuentes están en native-plugins/gala/res/font/ (estáticas, OFL; ver
+  LICENCIA-FUENTES.txt). Cada estilo apunta al archivo del peso exacto: en
+  la API 23–25 una familia con varios pesos solo sabe elegir normal y
+  negrita, y el «semi» de los nombres salía delgado.
+
+  Los tamaños son los del lienzo (un px del lienzo de 390 es un dp del
+  teléfono). letterSpacing va en em, igual que en el lienzo.
+-->
+<resources>
+
+    <!-- «Clientes», «Hoy»: el título de una pantalla de nivel superior. -->
+    <style name="TextAppearance.Gala.Titulo" parent="TextAppearance.MaterialComponents.Headline4">
+        <item name="fontFamily">@font/gala_serif</item>
+        <item name="android:fontFamily">@font/gala_serif</item>
+        <item name="android:textSize">48sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textColor">@color/gala_tinta</item>
+    </style>
+
+    <!-- El título de una lista («Centro», «Todos») y el de una sección. -->
+    <style name="TextAppearance.Gala.TituloLista" parent="TextAppearance.MaterialComponents.Headline5">
+        <item name="fontFamily">@font/gala_serif</item>
+        <item name="android:fontFamily">@font/gala_serif</item>
+        <item name="android:textSize">27sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textColor">@color/gala_tinta</item>
+    </style>
+
+    <style name="TextAppearance.Gala.Seccion" parent="TextAppearance.Gala.TituloLista" />
+
+    <!-- Las cifras de «Para atender». -->
+    <style name="TextAppearance.Gala.Cifra" parent="TextAppearance.MaterialComponents.Headline4">
+        <item name="fontFamily">@font/gala_serif</item>
+        <item name="android:fontFamily">@font/gala_serif</item>
+        <item name="android:textSize">32sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textColor">@color/gala_tinta</item>
+    </style>
+
+    <!-- La cuenta de una zona en la rejilla. -->
+    <style name="TextAppearance.Gala.CifraChica" parent="TextAppearance.MaterialComponents.Headline6">
+        <item name="fontFamily">@font/gala_serif</item>
+        <item name="android:fontFamily">@font/gala_serif</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textColor">@color/gala_oro_claro</item>
+    </style>
+
+    <!-- Las iniciales dentro de la joya. -->
+    <style name="TextAppearance.Gala.Iniciales" parent="TextAppearance.MaterialComponents.Subtitle1">
+        <item name="fontFamily">@font/gala_serif</item>
+        <item name="android:fontFamily">@font/gala_serif</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+
+    <!-- La letra de un grupo de la A a la Z. -->
+    <style name="TextAppearance.Gala.Letra" parent="TextAppearance.Gala.TituloLista" />
+
+    <!-- La burbuja del índice. -->
+    <style name="TextAppearance.Gala.Burbuja" parent="TextAppearance.MaterialComponents.Headline3">
+        <item name="fontFamily">@font/gala_serif</item>
+        <item name="android:fontFamily">@font/gala_serif</item>
+        <item name="android:textSize">58sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textColor">@color/gala_oro_claro</item>
+    </style>
+
+    <!-- El nombre de un cliente en un renglón. -->
+    <style name="TextAppearance.Gala.Nombre" parent="TextAppearance.MaterialComponents.Subtitle1">
+        <item name="fontFamily">@font/gala_sans_semi</item>
+        <item name="android:fontFamily">@font/gala_sans_semi</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textColor">@color/gala_tinta</item>
+    </style>
+
+    <!-- Nombre en una tarjeta chica (recientes, rejilla de zonas, botones). -->
+    <style name="TextAppearance.Gala.NombreChico" parent="TextAppearance.MaterialComponents.Subtitle2">
+        <item name="fontFamily">@font/gala_sans_semi</item>
+        <item name="android:fontFamily">@font/gala_sans_semi</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textColor">@color/gala_tinta</item>
+    </style>
+
+    <!-- El título de una tarjeta («Vencidos», «Todos de la A a la Z»). -->
+    <style name="TextAppearance.Gala.TituloTarjeta" parent="TextAppearance.MaterialComponents.Subtitle1">
+        <item name="fontFamily">@font/gala_sans_semi</item>
+        <item name="android:fontFamily">@font/gala_sans_semi</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textColor">@color/gala_tinta</item>
+    </style>
+
+    <style name="TextAppearance.Gala.TituloTarjetaGrande" parent="TextAppearance.Gala.TituloTarjeta">
+        <item name="android:textSize">15.5sp</item>
+    </style>
+
+    <!-- Texto de lectura. -->
+    <style name="TextAppearance.Gala.Texto" parent="TextAppearance.MaterialComponents.Body2">
+        <item name="fontFamily">@font/gala_sans</item>
+        <item name="android:fontFamily">@font/gala_sans</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textColor">@color/gala_secundario</item>
+    </style>
+
+    <!-- El subtítulo de una cabecera y las notas debajo de algo. -->
+    <style name="TextAppearance.Gala.Nota" parent="TextAppearance.MaterialComponents.Body2">
+        <item name="fontFamily">@font/gala_sans</item>
+        <item name="android:fontFamily">@font/gala_sans</item>
+        <item name="android:textSize">12.5sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textColor">@color/gala_tenue</item>
+    </style>
+
+    <style name="TextAppearance.Gala.Detalle" parent="TextAppearance.MaterialComponents.Caption">
+        <item name="fontFamily">@font/gala_sans</item>
+        <item name="android:fontFamily">@font/gala_sans</item>
+        <item name="android:textSize">11.5sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textColor">@color/gala_tenue</item>
+    </style>
+
+    <!-- «VISTOS HACE POCO», «PARA ATENDER»: el rótulo de una sección. -->
+    <style name="TextAppearance.Gala.Rotulo" parent="TextAppearance.MaterialComponents.Overline">
+        <item name="fontFamily">@font/gala_sans_semi</item>
+        <item name="android:fontFamily">@font/gala_sans_semi</item>
+        <item name="android:textSize">10.5sp</item>
+        <item name="android:letterSpacing">0.2</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:textColor">@color/gala_tenue</item>
+    </style>
+
+    <!-- El rótulo dentro de un botón de filtro («ESTADO»). -->
+    <style name="TextAppearance.Gala.RotuloFiltro" parent="TextAppearance.Gala.Rotulo">
+        <item name="android:textSize">9.5sp</item>
+        <item name="android:letterSpacing">0.16</item>
+        <item name="android:textColor">@color/gala_apagado</item>
+    </style>
+
+    <!-- El valor de un botón de filtro («Vencidos»). -->
+    <style name="TextAppearance.Gala.ValorFiltro" parent="TextAppearance.Gala.TituloTarjeta" />
+
+    <!-- VENCIDO, LIQUIDADO: la etiqueta de estado de un renglón. -->
+    <style name="TextAppearance.Gala.Etiqueta" parent="TextAppearance.MaterialComponents.Overline">
+        <item name="fontFamily">@font/gala_sans_negrita</item>
+        <item name="android:fontFamily">@font/gala_sans_negrita</item>
+        <item name="android:textSize">9.5sp</item>
+        <item name="android:letterSpacing">0.1</item>
+        <item name="android:textAllCaps">true</item>
+    </style>
+
+    <!-- El número de cliente: el dato que más se busca. -->
+    <style name="TextAppearance.Gala.Numero" parent="TextAppearance.MaterialComponents.Body2">
+        <item name="fontFamily">@font/gala_mono_media</item>
+        <item name="android:fontFamily">@font/gala_mono_media</item>
+        <item name="android:textSize">13.5sp</item>
+        <item name="android:letterSpacing">0.02</item>
+        <item name="android:textColor">@color/gala_tinta_numero</item>
+    </style>
+
+    <!-- Lo que se escribe en el buscador. -->
+    <style name="TextAppearance.Gala.Campo" parent="TextAppearance.MaterialComponents.Body1">
+        <item name="fontFamily">@font/gala_sans</item>
+        <item name="android:fontFamily">@font/gala_sans</item>
+        <item name="android:textSize">15.5sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textColor">@color/gala_tinta</item>
+    </style>
+
+    <!-- Las letras del índice A–Z. -->
+    <style name="TextAppearance.Gala.Indice" parent="TextAppearance.MaterialComponents.Caption">
+        <item name="fontFamily">@font/gala_sans_negrita</item>
+        <item name="android:fontFamily">@font/gala_sans_negrita</item>
+        <item name="android:textSize">10.5sp</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+
+    <!-- La barra de abajo. -->
+    <style name="TextAppearance.Gala.Nav" parent="TextAppearance.MaterialComponents.Caption">
+        <item name="fontFamily">@font/gala_sans_media</item>
+        <item name="android:fontFamily">@font/gala_sans_media</item>
+        <item name="android:textSize">11.5sp</item>
+        <item name="android:letterSpacing">0.02</item>
+    </style>
+
+    <style name="TextAppearance.Gala.NavActiva" parent="TextAppearance.Gala.Nav">
+        <item name="fontFamily">@font/gala_sans_semi</item>
+        <item name="android:fontFamily">@font/gala_sans_semi</item>
+    </style>
+
+</resources>

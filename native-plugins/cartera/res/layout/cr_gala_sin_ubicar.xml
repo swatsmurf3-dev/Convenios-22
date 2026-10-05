@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Gala (v433) · una zona que no está en el mapa (sin posición, o «Sin
+  zona», que no es un lugar): su joya, su nombre y cuántos tiene. 44 dp de
+  alto dentro de un toque de 48. Tocarla abre la zona.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="wrap_content"
+    android:layout_height="48dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="8dp"
+    android:paddingEnd="14dp"
+    android:stateListAnimator="@animator/gala_toque">
+
+    <TextView
+        android:id="@+id/crgsJoya"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:gravity="center"
+        android:importantForAccessibility="no"
+        android:includeFontPadding="false"
+        android:textAppearance="@style/TextAppearance.Gala.Iniciales"
+        android:textSize="14sp"
+        tools:text="J" />
+
+    <TextView
+        android:id="@+id/crgsTexto"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:maxLines="1"
+        android:textAppearance="@style/TextAppearance.Gala.NombreChico"
+        tools:text="Sin zona · 13" />
+</LinearLayout>

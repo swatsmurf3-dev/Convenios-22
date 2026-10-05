@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Gala (v433) · LO QUE SE TOCA SE HUNDE UN POCO: escala .96 en 200 ms con
+  la curva «standard» de M3, y vuelve igual. Es la misma respuesta del
+  lienzo (.toque:active). Se pone con android:stateListAnimator en lo que
+  no es un MaterialButton (ese trae su propio animador de estados).
+-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="true" android:state_pressed="true">
+        <set>
+            <objectAnimator
+                android:duration="200"
+                android:interpolator="@anim/gala_curva_toque"
+                android:propertyName="scaleX"
+                android:valueTo="0.96"
+                android:valueType="floatType" />
+            <objectAnimator
+                android:duration="200"
+                android:interpolator="@anim/gala_curva_toque"
+                android:propertyName="scaleY"
+                android:valueTo="0.96"
+                android:valueType="floatType" />
+        </set>
+    </item>
+    <item>
+        <set>
+            <objectAnimator
+                android:duration="200"
+                android:interpolator="@anim/gala_curva_toque"
+                android:propertyName="scaleX"
+                android:valueTo="1"
+                android:valueType="floatType" />
+            <objectAnimator
+                android:duration="200"
+                android:interpolator="@anim/gala_curva_toque"
+                android:propertyName="scaleY"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </set>
+    </item>
+</selector>

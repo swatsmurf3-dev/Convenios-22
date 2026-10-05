@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Gala (v433) · un cliente en la lista: la joya de su zona con sus
+  iniciales, el nombre, la etiqueta de estado (en las listas por zona) o
+  la zona (en las demás), el NÚMERO DE CLIENTE en mono —el dato que más se
+  busca— y los siete puntos de la semana de mensajes. 64 dp. Tocarlo abre
+  la ficha. El vidrio del grupo (esquinas y rayas) lo pone el adaptador.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/crgfFila"
+    android:layout_width="match_parent"
+    android:layout_height="64dp"
+    android:layout_marginStart="20dp"
+    android:layout_marginEnd="20dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="14dp"
+    android:paddingEnd="14dp">
+
+    <TextView
+        android:id="@+id/crgfJoya"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:gravity="center"
+        android:importantForAccessibility="no"
+        android:includeFontPadding="false"
+        android:textAppearance="@style/TextAppearance.Gala.Iniciales"
+        tools:text="AA" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/crgfNombre"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textAppearance="@style/TextAppearance.Gala.Nombre"
+                tools:text="Abel Acuña Hernández" />
+
+            <TextView
+                android:id="@+id/crgfEtiqueta"
+                android:layout_width="wrap_content"
+                android:layout_height="20dp"
+                android:layout_marginStart="8dp"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:paddingStart="7dp"
+                android:paddingEnd="7dp"
+                android:textAppearance="@style/TextAppearance.Gala.Etiqueta"
+                android:visibility="gone"
+                tools:text="VENCIDO" />
+
+            <TextView
+                android:id="@+id/crgfZona"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:ellipsize="end"
+                android:maxWidth="92dp"
+                android:maxLines="1"
+                android:textAppearance="@style/TextAppearance.Gala.Nota"
+                android:textSize="12sp"
+                android:visibility="gone"
+                tools:text="Esperanza" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/crgfNumero"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textAppearance="@style/TextAppearance.Gala.Numero"
+                tools:text="01-01-09323-1757040" />
+
+            <mx.controla.convau.GalaSemana
+                android:id="@+id/crgfSemana"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

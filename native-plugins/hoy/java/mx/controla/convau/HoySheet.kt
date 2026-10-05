@@ -39,7 +39,7 @@ import org.json.JSONObject
  * produce NaN. Manteniendo el cálculo del lado de JS, esa regla se
  * respeta en un solo lugar en vez de volver a implementarse en Kotlin.
  */
-class HoySheet : AppCompatActivity() {
+class HoySheet : AppCompatActivity(), CampanaNav.Propia {
 
     // En el cuerpo de la Activity, no en el companion: si no, sería
     // HoySheet.Companion.Datos y el plugin la usa como HoySheet.Datos.
@@ -119,7 +119,10 @@ class HoySheet : AppCompatActivity() {
         fun marcarSinConexion(sinConexion: Boolean) {
             val inst = instanciaAbierta ?: return
             inst.runOnUiThread {
-                inst.sinConexion.visibility = if (sinConexion) View.VISIBLE else View.GONE
+                // v434 · En Gala la conexión va en la cabecera (no hay franja).
+                val g = inst.gala
+                if (g != null) g.marcarSinConexion(sinConexion)
+                else inst.sinConexion.visibility = if (sinConexion) View.VISIBLE else View.GONE
             }
         }
     }
@@ -155,6 +158,13 @@ class HoySheet : AppCompatActivity() {
     /** v421 · El día (del teléfono) en que se pintó por última vez. Ver onResume. */
     private var hoyAlPintar: HoyContrato.Fecha? = null
 
+    /**
+     * v434 · HOY EN GALA (Gala.HOY): la pantalla la pinta HoyPantallaGala
+     * con el MISMO contrato. null = la pantalla de la v432, entera, con sus
+     * vistas de abajo (que en Gala ni se inflan: nada de ellas se toca).
+     */
+    private var gala: HoyPantallaGala? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // setTheme() ANTES de super.onCreate(), o la Activity se infla
         // con el tema por defecto de Capacitor — mismo orden que ya
@@ -163,6 +173,11 @@ class HoySheet : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         // v419: restaurada por Android sin la app detrás → se relanza la app (ArranqueNativo).
         if (ArranqueNativo.relanzarSiRestauradaSinApp(this, savedInstanceState)) return
+        // v434 · Hoy en Gala. Con Gala.HOY en false, todo lo de abajo como en la v432.
+        if (Gala.HOY) {
+            montarGala(savedInstanceState)
+            return
+        }
         setContentView(R.layout.hy_hoy)
         instanciaAbierta = this
         Traza.anota("hoy.onCreate", "act=${System.identityHashCode(this)}")
@@ -315,6 +330,85 @@ class HoySheet : AppCompatActivity() {
     }
 
     /**
+     * v434 · HOY EN GALA. La misma Activity y el mismo contrato: abrir,
+     * repintar (actualizarSiEstaAbierta), el buzón, yaEstaAbierta, el cierre
+     * y onNewIntent no cambian. Lo que cambia es quién pinta (HoyPantallaGala)
+     * y el atrás: en una zona o en la ruta del banco vuelve al tablero; en el
+     * tablero, la pregunta de salir de siempre (v426).
+     */
+    private fun montarGala(savedInstanceState: Bundle?) {
+        setContentView(R.layout.hy_hoy_gala)
+        instanciaAbierta = this
+        Traza.anota("hoy.onCreate", "act=${System.identityHashCode(this)} gala")
+        if (savedInstanceState != null) pedirDatos()
+
+        val g = HoyPantallaGala(this)
+        gala = g
+        g.montar()
+        // Después de montar: la campana se cuelga sola (CampanaNav.Propia) y
+        // le pasa su conteo a la cabecera.
+        ShellNav.instalar(this, ShellNav.TAB_HOY, true)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (gala?.atras() == true) return
+                if (ShellNav.ATRAS_COMO_PESTANAS && ArranqueNativo.sinJs()) {
+                    preguntarSalir()
+                    return
+                }
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+            }
+        })
+
+        pintar(
+            datosPendientes?.cabeceraJson ?: "{}",
+            datosPendientes?.seccionesJson ?: "[]",
+            datosPendientes?.vacioJson ?: "",
+            datosPendientes?.textoMas ?: "",
+            datosPendientes?.franjaJson ?: "[]",
+            (datosPendientes?.rutaJson ?: "[]").also { datosPendientes = null }
+        )
+    }
+
+    // ── Lo que HoyPantallaGala le pide a la pantalla ─────────────────
+
+    internal fun fichaGala(clienteId: String) = emitirFicha(clienteId)
+
+    internal fun llamarGala(telefono: String) = llamar(telefono)
+
+    internal fun verVencidosGala() = verVencidos()
+
+    internal fun nuevoClienteGala() {
+        if (!FormularioNativo.abrirNuevo(this)) emitirSimple("nuevoCliente")
+    }
+
+    /** Ir a otra pestaña como si se tocara en la barra (abre la pantalla y cierra Hoy cuando llega). */
+    internal fun irAPestanaGala(idMenu: Int) {
+        try {
+            val nav = findViewById<View>(R.id.shellNav) as? com.google.android.material.bottomnavigation.BottomNavigationView
+            if (nav == null) {
+                Traza.avisa("hoy.atajo", "No se encontró la barra de abajo para cambiar de pantalla. Usa la barra.")
+                return
+            }
+            if (nav.selectedItemId != idMenu) nav.selectedItemId = idMenu
+        } catch (err: Throwable) {
+            Traza.anota("HoySheet.irAPestanaGala", err)
+        }
+    }
+
+    override fun campanaPropia(): Boolean = gala != null
+
+    override fun pendientesCambiaron(n: Int) {
+        gala?.pendientes(n)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        gala?.alPausar()
+    }
+
+    /**
      * Reusada por la barra: el buzón estático ya está vacío, así que se
      * piden los datos otra vez. Sin esto, volver a Hoy desde la barra
      * mostraría la pantalla sin una sola línea.
@@ -338,6 +432,7 @@ class HoySheet : AppCompatActivity() {
      */
     override fun onResume() {
         super.onResume()
+        gala?.alReanudar()
         try {
             val pintadoEl = hoyAlPintar
             if (pintadoEl != null && pintadoEl != HoyContrato.fechaDe(System.currentTimeMillis())) {
@@ -357,6 +452,12 @@ class HoySheet : AppCompatActivity() {
         franjaJson: String,
         rutaJson: String
     ) {
+        // v434 · En Gala pinta HoyPantallaGala (las vistas de abajo no existen).
+        gala?.let {
+            hoyAlPintar = HoyContrato.fechaDe(System.currentTimeMillis())   // v421: ver onResume
+            it.pintar(cabeceraJson, seccionesJson, vacioJson, rutaJson)
+            return
+        }
         val cab = try { JSONObject(cabeceraJson) } catch (_: Throwable) { JSONObject() }
         hoyAlPintar = HoyContrato.fechaDe(System.currentTimeMillis())   // v421: ver onResume
 
@@ -504,6 +605,7 @@ class HoySheet : AppCompatActivity() {
 
     override fun onDestroy() {
         Traza.anota("hoy.onDestroy", "act=${System.identityHashCode(this)} eraLaAbierta=${instanciaAbierta === this}")
+        gala?.destruir()
         if (instanciaAbierta === this) {
             instanciaAbierta = null
             // Avisa a JS que esta pantalla ya no está: sin esto, JS

@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Gala (v433) · la cabecera de un grupo de la lista: la letra (serif), la
+  zona con su joya (sans) o el rótulo (VENCIDOS, SIN TELÉFONO…), cuántos
+  clientes tiene y, a la derecha, las iniciales de los siete días encima
+  de la columna de puntos. La usa el adaptador y, con el id del <include>
+  (crgPegada), la cabecera pegada arriba; la raíz no lleva id
+  (include-pisa-id). El estilo del título lo pone el código según el tipo.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="44dp"
+    android:gravity="bottom"
+    android:orientation="horizontal"
+    android:paddingStart="24dp"
+    android:paddingEnd="35dp"
+    android:paddingBottom="7dp">
+
+    <View
+        android:id="@+id/crgcJoya"
+        android:layout_width="10dp"
+        android:layout_height="10dp"
+        android:layout_marginEnd="9dp"
+        android:layout_marginBottom="4dp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/crgcTitulo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textAppearance="@style/TextAppearance.Gala.Letra"
+        tools:text="A" />
+
+    <TextView
+        android:id="@+id/crgcCuenta"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="9dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:paddingBottom="1dp"
+        android:textAppearance="@style/TextAppearance.Gala.Nota"
+        android:textColor="@color/gala_apagado"
+        android:textSize="12sp"
+        tools:text="126 clientes" />
+
+    <mx.controla.convau.GalaSemana
+        android:id="@+id/crgcGuia"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="1dp" />
+</LinearLayout>

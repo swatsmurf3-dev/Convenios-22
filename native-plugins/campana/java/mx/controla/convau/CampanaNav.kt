@@ -52,6 +52,29 @@ object CampanaNav {
 
     private const val TAG_VISTA = "convau_campana"
 
+    /**
+     * v433 · Una pantalla que enseña el conteo de pendientes ella misma
+     * (Clientes en Gala: la tarjeta «Con pendiente»). Con campanaPropia()
+     * en true no se le cuelga la campana flotante y cada conteo nuevo le
+     * llega a pendientesCambiaron(), en el hilo principal.
+     */
+    interface Propia {
+        fun campanaPropia(): Boolean
+        fun pendientesCambiaron(n: Int)
+    }
+
+    /** El conteo vigente (el mismo de la campana). */
+    fun conteo(): Int = pendientes
+
+    /** Lo mismo que tocar la campana: abre el panel de pendientes. */
+    fun tocar(activity: Activity) {
+        try {
+            onTocada?.invoke(activity)
+        } catch (e: Throwable) {
+            Traza.anota("CampanaNav.tocar", e)
+        }
+    }
+
     /** Conteo vigente. Lo escribe JS vía CampanaPlugin.setPendientes(). */
     private var pendientes = 0
 
@@ -112,6 +135,13 @@ object CampanaNav {
     fun instalar(activity: Activity) {
         val raiz = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
         registrar(activity)
+        // v433 · Una pantalla Gala que enseña el conteo ella misma no lleva
+        // la campana flotante (en Clientes taparía «Nuevo cliente»).
+        if (activity is Propia && activity.campanaPropia()) {
+            raiz.findViewWithTag<View>(TAG_VISTA)?.let { raiz.removeView(it) }
+            try { activity.pendientesCambiaron(pendientes) } catch (e: Throwable) { Traza.anota("CampanaNav.propia", e) }
+            return
+        }
         val yaEsta = raiz.findViewWithTag<View>(TAG_VISTA)
         if (yaEsta != null) { pintar(yaEsta); return }
 
@@ -184,6 +214,10 @@ object CampanaNav {
             val act = it.next().get()
             if (act == null || act.isFinishing || act.isDestroyed) { it.remove(); continue }
             act.runOnUiThread {
+                if (act is Propia && act.campanaPropia()) {
+                    try { act.pendientesCambiaron(pendientes) } catch (e: Throwable) { Traza.anota("CampanaNav.propia", e) }
+                    return@runOnUiThread
+                }
                 val raiz = act.findViewById<ViewGroup>(android.R.id.content)
                     ?: return@runOnUiThread
                 val vista = raiz.findViewWithTag<View>(TAG_VISTA)

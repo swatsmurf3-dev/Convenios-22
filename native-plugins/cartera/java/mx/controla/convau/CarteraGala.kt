@@ -1,0 +1,1075 @@
+package mx.controla.convau
+
+import android.annotation.SuppressLint
+import android.graphics.drawable.GradientDrawable
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.HapticFeedbackConstants
+import android.view.LayoutInflater
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.content.ContextCompat
+import androidx.core.widget.NestedScrollView
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.getcapacitor.JSObject
+import java.util.TimeZone
+
+/**
+ * ═══════════════════════════════════════════════════════════════════
+ * CLIENTES EN GALA (v433) — lo que pinta CarteraSheet con Gala.CLIENTES
+ * ═══════════════════════════════════════════════════════════════════
+ *
+ * El tablero «App-Clientes» del lienzo, en la MISMA Activity: CarteraSheet
+ * sigue siendo la pantalla (abrir, repintar, buzón de datos, yaEstaAbierta,
+ * cierre) y le pasa aquí lo que llega. Con el interruptor apagado esta
+ * clase ni se crea. Ver PLAN-GALA.md §5.2–5.4.
+ *
+ * DOS MODOS (estado de presentación, CLAUDE.md §1):
+ *   · INICIO — recientes, zonas (mapa o lista), «Para atender» y la
+ *     entrada a Todos A–Z. Siempre SIN filtros: al volver se quitan.
+ *   · LISTA — Todos, una zona o «Por completar», con sus dos filtros que
+ *     ciclan, la cabecera de grupo pegada y el índice de letras.
+ *
+ * QUIÉN DECIDE QUÉ:
+ *   · Estado y búsqueda: CarteraContrato, pedidos con
+ *     CarteraNavegacion.cambioFiltro (el camino de siempre).
+ *   · Grupos, orden, letras, textos, mensajes, «Por completar» y las
+ *     cifras de «Para atender»: ClientesGala (puro, con JUnit).
+ *   · Aquí: qué vista se ve, dibujo, movimiento y a quién se le avisa.
+ *
+ * LA CARTERA COMPLETA. El inicio cuenta sobre todos los clientes; las
+ * listas, sobre lo filtrado. Cada vez que llega una cartera sin filtros
+ * (los clientes distintos de gruposUrgencia suman kpis.total) se guarda:
+ * de ahí salen el inicio, los recientes y el «de N» de los subtítulos.
+ */
+class CarteraGala(private val act: CarteraSheet) {
+
+    companion object {
+        /**
+         * v434 · El atajo «Buscar» de Hoy: Clientes abre con el buscador
+         * listo para escribir. Lo pone Hoy antes de cambiar de pestaña y se
+         * apaga al usarlo (alVolver).
+         */
+        @Volatile @JvmStatic var buscarAlAbrir = false
+    }
+
+    private enum class Modo { INICIO, LISTA }
+
+    private val ctx = act
+    private val zonaHoraria: TimeZone = TimeZone.getDefault()
+
+    /** Donde viven la memoria de mensajes y las PrefsNativas (el Context de la app). */
+    private val ctxDatos: android.content.Context get() = PrefsNativas.contexto() ?: act.applicationContext
+
+    // ── VISTAS ───────────────────────────────────────────────────────
+    private val raiz = act.findViewById<FrameLayout>(R.id.crgRaiz)
+    private val inicio = act.findViewById<NestedScrollView>(R.id.crgInicio)
+    private val columna = act.findViewById<LinearLayout>(R.id.crgInicioColumna)
+    private val lista = act.findViewById<FrameLayout>(R.id.crgLista)
+    private val rv = act.findViewById<RecyclerView>(R.id.crgListaRv)
+    private val pegada = act.findViewById<View>(R.id.crgPegada)
+    private val vacio = act.findViewById<View>(R.id.crgVacio)
+    private val indice = act.findViewById<LinearLayout>(R.id.crgIndice)
+    private val burbuja = act.findViewById<TextView>(R.id.crgBurbuja)
+    private val tituloInicio = act.findViewById<View>(R.id.crgTituloInicio)
+    private val tituloLista = act.findViewById<View>(R.id.crgTituloLista)
+    private val carteraTexto = act.findViewById<TextView>(R.id.crgCarteraTexto)
+    private val gestorPunto = act.findViewById<View>(R.id.crgGestorPunto)
+    private val listaJoya = act.findViewById<TextView>(R.id.crgListaJoya)
+    private val listaTitulo = act.findViewById<TextView>(R.id.crgListaTitulo)
+    private val listaSub = act.findViewById<TextView>(R.id.crgListaSub)
+    private val buscar = act.findViewById<EditText>(R.id.crgBuscar)
+    private val borrar = act.findViewById<ImageButton>(R.id.crgBorrar)
+    private val filtros = act.findViewById<View>(R.id.crgFiltros)
+    private val filtroEstado = act.findViewById<View>(R.id.crgFiltroEstado)
+    private val filtroEstadoValor = act.findViewById<TextView>(R.id.crgFiltroEstadoValor)
+    private val filtroEstadoIcono = act.findViewById<ImageView>(R.id.crgFiltroEstadoIcono)
+    private val filtroMensajes = act.findViewById<View>(R.id.crgFiltroMensajes)
+    private val filtroMensajesValor = act.findViewById<TextView>(R.id.crgFiltroMensajesValor)
+    private val filtroMensajesIcono = act.findViewById<ImageView>(R.id.crgFiltroMensajesIcono)
+    private val filtroQuitar = act.findViewById<ImageButton>(R.id.crgFiltroQuitar)
+    private val recientesBloque = act.findViewById<View>(R.id.crgRecientesBloque)
+    private val recientes = act.findViewById<LinearLayout>(R.id.crgRecientes)
+    private val zonasCuenta = act.findViewById<TextView>(R.id.crgZonasCuenta)
+    private val vistaFondo = act.findViewById<View>(R.id.crgVistaFondo)
+    private val vistaIndicador = act.findViewById<View>(R.id.crgVistaIndicador)
+    private val vistaMapa = act.findViewById<TextView>(R.id.crgVistaMapa)
+    private val vistaLista = act.findViewById<TextView>(R.id.crgVistaLista)
+    private val mapaBloque = act.findViewById<View>(R.id.crgMapaBloque)
+    private val mapaMarco = act.findViewById<FrameLayout>(R.id.crgMapaMarco)
+    private val mapa = act.findViewById<MapaZonasView>(R.id.crgMapa)
+    private val sinUbicarRotulo = act.findViewById<View>(R.id.crgSinUbicarRotulo)
+    private val sinUbicar = act.findViewById<GalaFlujo>(R.id.crgSinUbicar)
+    private val rejilla = act.findViewById<LinearLayout>(R.id.crgZonasRejilla)
+    private val todos = act.findViewById<View>(R.id.crgTodos)
+    private val todosSub = act.findViewById<TextView>(R.id.crgTodosSub)
+    private val atVencidos = act.findViewById<View>(R.id.crgAtVencidos)
+    private val atSinMensaje = act.findViewById<View>(R.id.crgAtSinMensaje)
+    private val atPendiente = act.findViewById<View>(R.id.crgAtPendiente)
+    private val atCompletar = act.findViewById<View>(R.id.crgAtCompletar)
+
+    // ── ESTADO DE PRESENTACIÓN ───────────────────────────────────────
+    private var modo = Modo.INICIO
+    private var tipoLista = ClientesGala.Lista.TODOS
+    private var zonaKey: String? = null
+    private var zonaTitulo: String? = null
+    private var mensajes = ClientesGala.Mensajes.TODOS
+    /** Espejo de lo que se le pidió a CarteraNavegacion. */
+    private var estado = ""
+    private var busqueda = ""
+    private var busquedaPintada: String? = null
+    private var vistaZonas = GalaEstado.vistaZonas(act)
+    private var escribiendoPorCodigo = false
+    private var inicioAnimado = false
+    private var huellaRejilla = ""
+    /** Ya se pidió una cartera sin filtros (para no pedirla en cada vuelta). */
+    private var pidioCompleta = false
+
+    // ── DATOS ────────────────────────────────────────────────────────
+    private var kpiTotal = 0
+    private var kpiVencidos = 0
+    private var urg: List<GrupoZona> = emptyList()
+    private var zonas: List<GrupoZona> = emptyList()
+    /** De la última cartera completa (sin filtros). */
+    private var completos: List<ClientesGala.Cli> = emptyList()
+    private var zonasCompletas: List<GrupoZona> = emptyList()
+    private var porId: Map<String, ClientesGala.Cli> = emptyMap()
+    private var baseCompletar = 0
+    private var pendientes = CampanaNav.conteo()
+
+    private val semanas = Semanas()
+    private val adaptador = CarteraGalaAdapter(
+        alTocar = { c -> ocultarTeclado(); act.verFichaGala(c.clienteId) },
+        semana = { c -> semanas.de(c) },
+        textoSemana = { d -> ClientesGala.textoSemana(d, System.currentTimeMillis(), zonaHoraria) },
+    )
+    private val gestorLm = LinearLayoutManager(act)
+
+    private val ESTADOS = listOf("" to "Todos", "vencido" to "Vencidos", "activo" to "Activos",
+        "liquidado" to "Liquidados", "ruta" to "Ruta")
+    private val MENSAJES = listOf(ClientesGala.Mensajes.TODOS to "Todos",
+        ClientesGala.Mensajes.SIN to "Sin mensaje", ClientesGala.Mensajes.CON to "Con mensaje")
+
+    // ═════════════════════════════════════════════════════════════════
+    // MONTAJE
+    // ═════════════════════════════════════════════════════════════════
+
+    fun montar() {
+        try {
+            act.window.statusBarColor = ContextCompat.getColor(ctx, R.color.gala_fondo)
+            act.window.navigationBarColor = ContextCompat.getColor(ctx, R.color.gala_fondo)
+        } catch (err: Throwable) {
+            Traza.anota("CarteraGala.barras", err)
+        }
+        // El fondo con su luz y su grano. La cabecera va encima, sin fondo
+        // propio: lo que corre está debajo de ella en la columna y se
+        // desvanece al llegarle (requiresFadingEdge en el XML).
+        raiz.background = GalaFondo(ctx)
+
+        gestorPunto.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Gala.colorGestor(gestor()))
+        }
+        act.findViewById<View>(R.id.crgNuevo).apply {
+            background = GalaPiezas.vidrio(ctx, 24f, ContextCompat.getColor(ctx, R.color.gala_oro_velo_suave),
+                ContextCompat.getColor(ctx, R.color.gala_oro_borde))
+            setOnClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                act.nuevoClienteGala()
+            }
+        }
+        act.findViewById<View>(R.id.crgVolver).apply {
+            background = GalaPiezas.vidrio(ctx, 24f, 0x0DFFFFFF, ContextCompat.getColor(ctx, R.color.gala_borde_fuerte))
+            setOnClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                volver()
+            }
+        }
+
+        montarBuscador()
+        montarFiltros()
+        montarZonas()
+        montarAtender()
+        montarLista()
+
+        todos.background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR, intArrayOf(0x24D9C08A, 0x08FFFFFF)
+        ).apply {
+            cornerRadius = Gala.dpF(ctx, 24f)
+            setStroke(Gala.dp(ctx, 1f), ContextCompat.getColor(ctx, R.color.gala_oro_borde_suave))
+        }
+        act.findViewById<View>(R.id.crgTodosAz).background = GalaPiezas.oro(ctx, 16f)
+        todos.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            abrirLista(ClientesGala.Lista.TODOS)
+        }
+    }
+
+    private fun gestor(): String = try { PrefsNativas.texto("gestorActivo") } catch (_: Throwable) { "" }
+
+    /** «Angel», «García»: el primer nombre del gestor, o "" si no se sabe. */
+    private fun nombreGestor(): String =
+        (AjustesContrato.NOMBRE_GESTOR[gestor()] ?: "").trim().split(Regex("\\s+")).firstOrNull() ?: ""
+
+    // ═════════════════════════════════════════════════════════════════
+    // LO QUE LLEGA
+    // ═════════════════════════════════════════════════════════════════
+
+    /**
+     * El punto único de entrada, al abrir y en cada actualización. Lo
+     * llama CarteraSheet.aplicarActualizacion con los grupos ya leídos.
+     */
+    fun aplicar(total: Int, vencidos: Int, gruposUrgencia: List<GrupoZona>, gruposZona: List<GrupoZona>) {
+        kpiTotal = total
+        kpiVencidos = vencidos
+        urg = gruposUrgencia
+        zonas = gruposZona
+
+        val todosAhora = clientesDe(gruposUrgencia)
+        val distintos = todosAhora.mapTo(HashSet()) { it.clienteId }.size
+        val completa = distintos == total
+        if (completa) {
+            completos = todosAhora
+            zonasCompletas = gruposZona.filter { it.clientes.isNotEmpty() }
+            // Un tono distinto para cada zona de la cartera (ver GalaJoyas).
+            // v434: de la cartera nativa cruda, la misma lista que registra
+            // Hoy, para que una zona salga del mismo tono en las dos.
+            val crudos = FirebaseNativeBridge.clientesCrudosParaEspejo()
+            if (crudos != null) GalaJoyas.registrarCrudos(crudos)
+            else GalaJoyas.registrar(zonasCompletas.map { it.zonaTitulo })
+            porId = todosAhora.associateBy { it.clienteId }
+            baseCompletar = todosAhora.count { ClientesGala.porCompletar(it) }
+            pidioCompleta = false
+        } else if (modo == Modo.INICIO) {
+            // El inicio es sin filtros: si quedaron puestos (de otra visita),
+            // se quitan y se pide la cartera completa UNA vez. Al abrir, el
+            // aviso de cambioFiltro no repinta (Cartera todavía no cuenta
+            // como abierta) y sin esto el inicio se quedaba vacío.
+            quitarFiltrosDelContrato()
+            if (!pidioCompleta) {
+                pidioCompleta = true
+                act.pedirDatosGala()
+            }
+        }
+        semanas.refrescar()
+
+        if (modo == Modo.INICIO) {
+            pintarInicio(animar = !inicioAnimado)
+            inicioAnimado = true
+        } else {
+            pintarLista(animar = false)
+        }
+    }
+
+    /** «Ver los vencidos» desde Hoy con Clientes vivo debajo. */
+    fun ponerFiltros(f: CarteraContrato.Filtros) {
+        if (f.estado == "vencido" && f.busqueda.isEmpty()) {
+            estado = "vencido"
+            busqueda = ""
+            ponerTextoBuscador("")
+            abrirLista(ClientesGala.Lista.TODOS, pedirFiltros = false)
+        }
+    }
+
+    /** Al crearse: si viene con «vencidos» (desde Hoy), abre esa lista. */
+    fun arrancarCon(f: CarteraContrato.Filtros?) {
+        if (f != null && f.estado == "vencido" && f.busqueda.isEmpty() && f.tipo.isEmpty()) {
+            estado = "vencido"
+            abrirLista(ClientesGala.Lista.TODOS, pedirFiltros = false, animar = false)
+        } else if (f != null && !f.vacios()) {
+            quitarFiltrosDelContrato()
+        }
+    }
+
+    fun pendientes(n: Int) {
+        pendientes = n
+        pintarAtender()
+    }
+
+    /** onResume: pudo cambiar la memoria de mensajes (se mandó uno) o los recientes. */
+    fun alVolver() {
+        if (semanas.refrescar()) {
+            if (modo == Modo.LISTA) adaptador.repintar() else pintarAtender()
+        }
+        if (modo == Modo.INICIO) pintarRecientes(animar = false)
+        if (buscarAlAbrir) {
+            buscarAlAbrir = false
+            enfocarBuscador()
+        }
+    }
+
+    /** v434 · El atajo «Buscar» de Hoy: el cursor en el buscador y el teclado arriba. */
+    private fun enfocarBuscador() {
+        try {
+            buscar.requestFocus()
+            // La ventana todavía no tiene el foco en onResume: el teclado se pide un momento después.
+            buscar.postDelayed({
+                try {
+                    buscar.requestFocus()
+                    (act.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+                        ?.showSoftInput(buscar, InputMethodManager.SHOW_IMPLICIT)
+                } catch (err: Throwable) {
+                    Traza.anota("CarteraGala.teclado", err)
+                }
+            }, 250L)
+        } catch (err: Throwable) {
+            Traza.anota("CarteraGala.enfocarBuscador", err)
+        }
+    }
+
+    /** Atrás del sistema: en una lista vuelve al inicio. true = lo atendió. */
+    fun atras(): Boolean {
+        if (modo == Modo.LISTA) {
+            volver()
+            return true
+        }
+        return false
+    }
+
+    fun destruir() {
+        try { mapa.destruir() } catch (err: Throwable) { Traza.anota("CarteraGala.destruir", err) }
+    }
+
+    private fun clientesDe(grupos: List<GrupoZona>): List<ClientesGala.Cli> {
+        val out = ArrayList<ClientesGala.Cli>()
+        for (g in grupos) for (c in g.clientes) out.add(cli(c, g))
+        return out
+    }
+
+    private fun cli(c: ClienteCartera, g: GrupoZona) = ClientesGala.Cli(
+        clienteId = c.clienteId, nombre = c.nombre, numCliente = c.numCliente, telefono = c.telefono,
+        zonaKey = g.zonaKey, zonaTitulo = g.zonaTitulo, estado = c.estado, eco = c.esEcoZona,
+    )
+
+    // ═════════════════════════════════════════════════════════════════
+    // EL BUSCADOR
+    // ═════════════════════════════════════════════════════════════════
+
+    private fun montarBuscador() {
+        buscar.background = GalaPiezas.vidrio(ctx, 26f, ContextCompat.getColor(ctx, R.color.gala_campo),
+            ContextCompat.getColor(ctx, R.color.gala_borde_fuerte), conToque = false)
+        buscar.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun afterTextChanged(s: Editable?) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                val texto = s?.toString() ?: ""
+                borrar.visibility = if (texto.isEmpty()) View.GONE else View.VISIBLE
+                if (escribiendoPorCodigo) return
+                busqueda = texto
+                // Escribir en el inicio abre Todos ya filtrada (como la v428).
+                if (modo == Modo.INICIO && count > 0 && texto.isNotBlank()) {
+                    abrirLista(ClientesGala.Lista.TODOS, pedirFiltros = false)
+                }
+                pedirFiltros()
+            }
+        })
+        borrar.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            buscar.setText("")
+        }
+    }
+
+    private fun ponerTextoBuscador(t: String) {
+        escribiendoPorCodigo = true
+        try { buscar.setText(t) } finally { escribiendoPorCodigo = false }
+        borrar.visibility = if (t.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun ocultarTeclado() {
+        try {
+            (act.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+                ?.hideSoftInputFromWindow(buscar.windowToken, 0)
+            buscar.clearFocus()
+        } catch (err: Throwable) {
+            Traza.anota("CarteraGala.teclado", err)
+        }
+    }
+
+    /** Le pide al contrato el estado y la búsqueda de ahora (el tipo, siempre vacío). */
+    private fun pedirFiltros() {
+        val d = JSObject()
+        d.put("estado", estado)
+        d.put("tipo", "")
+        d.put("busqueda", busqueda)
+        CarteraNavegacion.cambioFiltro(d)
+    }
+
+    private fun quitarFiltrosDelContrato() {
+        val f = CarteraNavegacion.filtrosParaMostrar()
+        if (f == null || f.vacios()) return
+        estado = ""
+        busqueda = ""
+        val d = JSObject()
+        d.put("estado", "")
+        d.put("tipo", "")
+        d.put("busqueda", "")
+        CarteraNavegacion.cambioFiltro(d)
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // INICIO
+    // ═════════════════════════════════════════════════════════════════
+
+    private fun pintarInicio(animar: Boolean) {
+        val total = kpiTotal
+        val nombre = nombreGestor()
+        carteraTexto.text = (if (nombre.isEmpty()) "Tu cartera" else "Cartera de $nombre") + " · " + ClientesGala.clientes(total)
+        if (modo == Modo.INICIO) buscar.hint = ClientesGala.buscadorInicio(total)
+        todosSub.text = ClientesGala.clientes(total) + " · con índice de letras"
+        pintarRecientes(animar)
+        pintarZonas(animar)
+        pintarAtender()
+        if (animar) {
+            val bloques = listOf(recientesBloque, act.findViewById<View>(R.id.crgZonasCabeza), mapaBloque, rejilla)
+            GalaMov.aparecer(bloques[0], 200L, 500L)
+            GalaMov.subir(bloques[1], 260L, 18f, 600L)
+            for (b in bloques.drop(2)) GalaMov.subir(b, 320L, 18f, 600L)
+            for (i in 0 until columna.childCount) {
+                val h = columna.getChildAt(i)
+                if (h !in bloques) GalaMov.subir(h, 380L + i * 20L, 18f, 600L)
+            }
+        }
+    }
+
+    // ── Vistos hace poco ─────────────────────────────────────────────
+
+    private fun pintarRecientes(animar: Boolean) {
+        val gente = GalaEstado.recientes(ctx).mapNotNull { porId[it] }
+        recientes.removeAllViews()
+        if (gente.isEmpty()) {
+            recientesBloque.visibility = View.GONE
+            return
+        }
+        recientesBloque.visibility = View.VISIBLE
+        val inf = LayoutInflater.from(ctx)
+        for ((i, c) in gente.withIndex()) {
+            val v = inf.inflate(R.layout.cr_gala_reciente, recientes, false)
+            v.background = GalaPiezas.vidrio(ctx, 20f)
+            val nombre = ClientesGala.nombreVisible(c.nombre)
+            val zona = ClientesGala.zonaVisible(c.zonaKey, c.zonaTitulo)
+            val joya = v.findViewById<TextView>(R.id.crgrJoya)
+            joya.text = GalaPiezas.iniciales(nombre)
+            val sin = GalaJoyas.esSinZona(c.zonaKey)
+            GalaPiezas.joya(joya, GalaJoyas.color(if (sin) null else zona), sin)
+            v.findViewById<TextView>(R.id.crgrNombre).text = nombre.split(" ").take(2).joinToString(" ")
+            v.findViewById<TextView>(R.id.crgrZona).text = zona
+            v.contentDescription = "$nombre, $zona. Abrir su ficha."
+            v.setOnClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                act.verFichaGala(c.clienteId)
+            }
+            recientes.addView(v)
+            if (animar) GalaMov.pop(v, 220L + i * 50L, 520L)
+        }
+    }
+
+    // ── Zonas: mapa o lista ──────────────────────────────────────────
+
+    private fun montarZonas() {
+        vistaFondo.background = GalaPiezas.vidrio(ctx, 19f, conToque = false)
+        vistaIndicador.background = GradientDrawable().apply {
+            cornerRadius = Gala.dpF(ctx, 16f)
+            setColor(0x2ED9C08A)
+            setStroke(Gala.dp(ctx, 1f), 0x73D9C08A)
+        }
+        vistaMapa.setOnClickListener { elegirVista("mapa") }
+        vistaLista.setOnClickListener { elegirVista("lista") }
+
+        mapaMarco.background = GradientDrawable().apply {
+            cornerRadius = Gala.dpF(ctx, 24f)
+            setColor(ContextCompat.getColor(ctx, R.color.gala_plano))
+            setStroke(Gala.dp(ctx, 1f), ContextCompat.getColor(ctx, R.color.gala_borde))
+        }
+        mapaMarco.clipToOutline = true
+        mapaMarco.elevation = Gala.dpF(ctx, 10f)
+        mapa.gala = true
+        mapa.onZonaTocada = { clave ->
+            if (modo == Modo.INICIO) {
+                zonasCompletas.firstOrNull { it.zonaKey == clave }?.let { abrirZona(it) }
+            }
+        }
+        pintarSelector(animar = false)
+    }
+
+    private fun elegirVista(v: String) {
+        if (v == vistaZonas) return
+        vistaZonas = v
+        GalaEstado.ponerVistaZonas(ctx, v)
+        pintarSelector(animar = true)
+        pintarZonas(animar = false)
+        GalaMov.subir(if (v == "mapa") mapaBloque else rejilla, 0L, 12f, 450L)
+    }
+
+    private fun pintarSelector(animar: Boolean) {
+        val enLista = vistaZonas == "lista"
+        val destino = if (enLista) Gala.dpF(ctx, 72f) else 0f
+        if (animar) {
+            vistaIndicador.animate().translationX(destino).setDuration(500L).setInterpolator(Gala.curvaEntrada()).start()
+        } else {
+            vistaIndicador.translationX = destino
+        }
+        val activo = ContextCompat.getColor(ctx, R.color.gala_oro_brillo)
+        val inactivo = ContextCompat.getColor(ctx, R.color.gala_tenue)
+        vistaMapa.setTextColor(if (enLista) inactivo else activo)
+        vistaLista.setTextColor(if (enLista) activo else inactivo)
+        vistaMapa.isSelected = !enLista
+        vistaLista.isSelected = enLista
+        vistaMapa.contentDescription = "Ver las zonas en el mapa" + if (!enLista) ", elegido" else ""
+        vistaLista.contentDescription = "Ver las zonas en lista" + if (enLista) ", elegido" else ""
+    }
+
+    /** Las zonas reales (sin «Sin zona»), de la cartera completa, en orden del español. */
+    private fun zonasReales(): List<GrupoZona> =
+        zonasCompletas.filter { it.zonaKey != CarteraContrato.SIN_ZONA }
+            .sortedWith(Comparator { a, b -> HoyContrato.compararEs(a.zonaTitulo, b.zonaTitulo) })
+
+    private fun sinZona(): GrupoZona? = zonasCompletas.firstOrNull { it.zonaKey == CarteraContrato.SIN_ZONA }
+
+    private fun enMapa(g: GrupoZona): Boolean {
+        val x = g.mapaX
+        val y = g.mapaY
+        return x != null && y != null && x in 0.0..1.0 && y in 0.0..1.0
+    }
+
+    private fun pintarZonas(animar: Boolean) {
+        val reales = zonasReales()
+        zonasCuenta.text = if (reales.size == 1) "1 zona" else ClientesGala.miles(reales.size) + " zonas"
+        val enLista = vistaZonas == "lista"
+        mapaBloque.visibility = if (enLista) View.GONE else View.VISIBLE
+        rejilla.visibility = if (enLista) View.VISIBLE else View.GONE
+
+        // El mapa: las zonas con posición. «Sin zona» no es un lugar.
+        val ubicadas = reales.filter { enMapa(it) }.map { g ->
+            MapaZonasView.Zona(
+                clave = g.zonaKey, nombre = g.zonaTitulo, x = g.mapaX!!, y = g.mapaY!!,
+                pendientes = g.pendientes, total = g.total, nivel = g.nivel, pie = g.mapaPie,
+                color = GalaJoyas.color(g.zonaTitulo), activa = true,
+            )
+        }
+        mapaMarco.visibility = if (ubicadas.isEmpty()) View.GONE else View.VISIBLE
+        mapa.aplicar(ubicadas)
+
+        // Las que no están en el mapa, y «Sin zona» al final.
+        val fuera = reales.filter { !enMapa(it) } + listOfNotNull(sinZona())
+        sinUbicar.removeAllViews()
+        val inf = LayoutInflater.from(ctx)
+        for (g in fuera) {
+            val v = inf.inflate(R.layout.cr_gala_sin_ubicar, sinUbicar, false)
+            val sin = g.zonaKey == CarteraContrato.SIN_ZONA
+            val color = GalaJoyas.color(if (sin) null else g.zonaTitulo)
+            v.background = GalaPiezas.vidrio(ctx, 22f, 0x0AFFFFFF,
+                if (sin) Gala.conAlfa(color, 0x66) else 0x1AFFFFFF, punteado = sin)
+            val joya = v.findViewById<TextView>(R.id.crgsJoya)
+            joya.text = GalaJoyas.inicial(if (sin) null else g.zonaTitulo)
+            GalaPiezas.joya(joya, color, sin, 0x99)
+            val nombre = if (sin) ClientesGala.SIN_ZONA_TEXTO else g.zonaTitulo
+            val texto = android.text.SpannableStringBuilder(nombre)
+            val nota = " · " + ClientesGala.miles(g.total)
+            texto.append(nota)
+            texto.setSpan(
+                android.text.style.ForegroundColorSpan(if (sin) color else ContextCompat.getColor(ctx, R.color.gala_tenue)),
+                nombre.length, texto.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+            v.findViewById<TextView>(R.id.crgsTexto).text = texto
+            v.contentDescription = nombre + ", " + ClientesGala.clientes(g.total) + ". Abrir la zona."
+            v.setOnClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                abrirZona(g)
+            }
+            sinUbicar.addView(v)
+        }
+        val hayFuera = fuera.isNotEmpty()
+        sinUbicarRotulo.visibility = if (hayFuera) View.VISIBLE else View.GONE
+        sinUbicar.visibility = if (hayFuera) View.VISIBLE else View.GONE
+
+        // La rejilla de «Lista»: solo se rehace si cambió algo.
+        val todas = reales + listOfNotNull(sinZona())
+        val huella = todas.joinToString("|") { it.zonaKey + ":" + it.total }
+        if (huella != huellaRejilla) {
+            huellaRejilla = huella
+            rejilla.removeAllViews()
+            var renglon: LinearLayout? = null
+            for ((i, g) in todas.withIndex()) {
+                if (i % 2 == 0) {
+                    renglon = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+                    val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    if (i > 0) lp.topMargin = Gala.dp(ctx, 8f)
+                    rejilla.addView(renglon, lp)
+                }
+                val v = inf.inflate(R.layout.cr_gala_zona, renglon, false)
+                val sin = g.zonaKey == CarteraContrato.SIN_ZONA
+                val color = GalaJoyas.color(if (sin) null else g.zonaTitulo)
+                v.background = GalaPiezas.vidrio(ctx, 18f, 0x0AFFFFFF,
+                    if (sin) Gala.conAlfa(color, 0x59) else ContextCompat.getColor(ctx, R.color.gala_borde), punteado = sin)
+                val joya = v.findViewById<TextView>(R.id.crgzJoya)
+                joya.text = GalaJoyas.inicial(if (sin) null else g.zonaTitulo)
+                GalaPiezas.joya(joya, color, sin, 0x99)
+                val nombre = if (sin) ClientesGala.SIN_ZONA_TEXTO else g.zonaTitulo
+                v.findViewById<TextView>(R.id.crgzNombre).text = nombre
+                v.findViewById<TextView>(R.id.crgzCuenta).text = ClientesGala.miles(g.total)
+                v.contentDescription = nombre + ", " + ClientesGala.clientes(g.total) + ". Abrir la zona."
+                v.setOnClickListener {
+                    it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    abrirZona(g)
+                }
+                val lp = v.layoutParams as LinearLayout.LayoutParams
+                if (i % 2 == 1) lp.marginStart = Gala.dp(ctx, 8f)
+                renglon?.addView(v, lp)
+            }
+            // Con un número impar de zonas, la última no se estira a todo lo ancho.
+            if (todas.size % 2 == 1) {
+                renglon?.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = Gala.dp(ctx, 8f) })
+            }
+        }
+    }
+
+    private fun abrirZona(g: GrupoZona) {
+        abrirLista(ClientesGala.Lista.ZONA, g.zonaKey, g.zonaTitulo)
+    }
+
+    // ── Para atender ─────────────────────────────────────────────────
+
+    private fun tarjeta(v: View, color: Int, icono: Int, rotulo: String, sub: String, accion: () -> Unit) {
+        v.background = GalaPiezas.vidrio(ctx, 22f)
+        v.findViewById<TextView>(R.id.crgaNumero).setTextColor(color)
+        v.findViewById<ImageView>(R.id.crgaIcono).apply {
+            setImageResource(icono)
+            setColorFilter(color)
+        }
+        v.findViewById<TextView>(R.id.crgaRotulo).text = rotulo
+        v.findViewById<TextView>(R.id.crgaSub).text = sub
+        v.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            accion()
+        }
+    }
+
+    private fun montarAtender() {
+        tarjeta(atVencidos, ContextCompat.getColor(ctx, R.color.gala_rosa), R.drawable.gala_ic_alerta,
+            "Vencidos", "agrupados por zona") {
+            estado = "vencido"
+            abrirLista(ClientesGala.Lista.TODOS)
+        }
+        tarjeta(atSinMensaje, ContextCompat.getColor(ctx, R.color.gala_oro_claro), R.drawable.gala_ic_mensaje,
+            "Sin mensaje", "en los últimos 7 días") {
+            abrirLista(ClientesGala.Lista.TODOS, mensajesIniciales = ClientesGala.Mensajes.SIN)
+        }
+        tarjeta(atPendiente, ContextCompat.getColor(ctx, R.color.gala_lila), R.drawable.gala_ic_pendiente,
+            "Pendientes", "de hoy y atrasados") {
+            CampanaNav.tocar(act)
+        }
+        tarjeta(atCompletar, ContextCompat.getColor(ctx, R.color.gala_ambar), R.drawable.gala_ic_completar,
+            "Por completar", "sin teléfono o sin zona") {
+            abrirLista(ClientesGala.Lista.COMPLETAR)
+        }
+    }
+
+    private fun pintarAtender() {
+        val a = ClientesGala.atender(completos, kpiVencidos) { semanas.de(it).any { d -> d } }
+        fun poner(v: View, n: Int, que: String) {
+            v.findViewById<TextView>(R.id.crgaNumero).text = ClientesGala.miles(n)
+            v.contentDescription = ClientesGala.miles(n) + " " + que
+        }
+        poner(atVencidos, a.vencidos, "vencidos, agrupados por zona")
+        poner(atSinMensaje, a.sinMensaje, "sin mensaje en los últimos 7 días")
+        poner(atPendiente, pendientes, "pendientes de hoy y atrasados")
+        poner(atCompletar, a.porCompletar, "por completar: sin teléfono o sin zona")
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // LAS LISTAS
+    // ═════════════════════════════════════════════════════════════════
+
+    private fun montarFiltros() {
+        // «MENSAJES · 7 DÍAS» no cabe entero cuando aparece la ✕ (o en un
+        // teléfono angosto): el rótulo se achica hasta 7 sp antes que cortarse.
+        for (id in intArrayOf(R.id.crgFiltroEstadoRotulo, R.id.crgFiltroMensajesRotulo)) {
+            act.findViewById<TextView>(id)?.let {
+                androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                    it, Gala.sp(ctx, 7f).toInt(), Gala.sp(ctx, 9.5f).toInt(), 1, android.util.TypedValue.COMPLEX_UNIT_PX
+                )
+            }
+        }
+        filtroEstado.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            val i = ESTADOS.indexOfFirst { o -> o.first == estado }
+            estado = ESTADOS[(i + 1) % ESTADOS.size].first
+            pedirFiltros()
+            pintarLista(animar = false)
+            rv.scrollToPosition(0)
+        }
+        filtroMensajes.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            val i = MENSAJES.indexOfFirst { o -> o.first == mensajes }
+            mensajes = MENSAJES[(i + 1) % MENSAJES.size].first
+            pintarLista(animar = false)
+            rv.scrollToPosition(0)
+        }
+        filtroQuitar.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            val habiaEstado = estado.isNotEmpty()
+            estado = ""
+            mensajes = ClientesGala.Mensajes.TODOS
+            if (habiaEstado) pedirFiltros()
+            pintarLista(animar = false)
+            rv.scrollToPosition(0)
+        }
+    }
+
+    private fun pintarFiltros() {
+        fun uno(caja: View, valor: TextView, icono: ImageView, texto: String, activo: Boolean, rotulo: String) {
+            valor.text = texto
+            valor.setTextColor(ContextCompat.getColor(ctx, if (activo) R.color.gala_oro_brillo else R.color.gala_tinta))
+            icono.setColorFilter(ContextCompat.getColor(ctx, if (activo) R.color.gala_oro_claro else R.color.gala_apagado))
+            caja.background = GalaPiezas.vidrio(ctx, 16f,
+                if (activo) 0x1FD9C08A else 0x0AFFFFFF,
+                if (activo) ContextCompat.getColor(ctx, R.color.gala_oro_borde_fuerte) else ContextCompat.getColor(ctx, R.color.gala_borde_fuerte))
+            caja.contentDescription = "$rotulo: $texto. Toca para cambiar."
+        }
+        val e = ESTADOS.firstOrNull { it.first == estado }?.second ?: "Todos"
+        val m = MENSAJES.firstOrNull { it.first == mensajes }?.second ?: "Todos"
+        uno(filtroEstado, filtroEstadoValor, filtroEstadoIcono, e, estado.isNotEmpty(), "Estado")
+        uno(filtroMensajes, filtroMensajesValor, filtroMensajesIcono, m, mensajes != ClientesGala.Mensajes.TODOS, "Mensajes en 7 días")
+        val hay = estado.isNotEmpty() || mensajes != ClientesGala.Mensajes.TODOS
+        if (hay && filtroQuitar.visibility != View.VISIBLE) {
+            filtroQuitar.background = GalaPiezas.vidrio(ctx, 16f, 0x0AFFFFFF, ContextCompat.getColor(ctx, R.color.gala_borde_fuerte))
+            filtroQuitar.visibility = View.VISIBLE
+            GalaMov.pop(filtroQuitar, 0L, 400L)
+        } else if (!hay) {
+            filtroQuitar.visibility = View.GONE
+        }
+    }
+
+    private fun abrirLista(
+        tipo: ClientesGala.Lista,
+        zKey: String? = null,
+        zTitulo: String? = null,
+        mensajesIniciales: ClientesGala.Mensajes = ClientesGala.Mensajes.TODOS,
+        pedirFiltros: Boolean = true,
+        animar: Boolean = true,
+    ) {
+        val desdeInicio = modo == Modo.INICIO
+        modo = Modo.LISTA
+        tipoLista = tipo
+        zonaKey = zKey
+        zonaTitulo = zTitulo
+        mensajes = mensajesIniciales
+        busquedaPintada = null
+        if (pedirFiltros) pedirFiltros()
+
+        tituloInicio.visibility = View.GONE
+        tituloLista.visibility = View.VISIBLE
+        filtros.visibility = View.VISIBLE
+        inicio.visibility = View.GONE
+        lista.visibility = View.VISIBLE
+        if (animar && desdeInicio) {
+            GalaMov.entrarDeLado(tituloLista, 0L, 40f, 380L)
+            GalaMov.aparecer(filtros, 0L, 350L)
+            GalaMov.entrarDeLado(rv, 0L, 40f, 480L)
+        }
+        pintarLista(animar = animar)
+        gestorLm.scrollToPositionWithOffset(0, 0)
+    }
+
+    private fun volver() {
+        ocultarTeclado()
+        modo = Modo.INICIO
+        mensajes = ClientesGala.Mensajes.TODOS
+        zonaKey = null
+        zonaTitulo = null
+        ponerTextoBuscador("")
+        val habia = estado.isNotEmpty() || busqueda.isNotEmpty()
+        estado = ""
+        busqueda = ""
+        if (habia) pedirFiltros() else quitarFiltrosDelContrato()
+
+        tituloLista.visibility = View.GONE
+        tituloInicio.visibility = View.VISIBLE
+        filtros.visibility = View.GONE
+        lista.visibility = View.GONE
+        inicio.visibility = View.VISIBLE
+        burbuja.visibility = View.GONE
+        GalaMov.aparecer(tituloInicio, 0L, 400L)
+        GalaMov.subir(inicio, 0L, 12f, 450L)
+        mapa.reiniciarZoom()
+        pintarInicio(animar = false)
+    }
+
+    /** Los clientes de la lista abierta, como los dejó el contrato. */
+    private fun clientesDeLaLista(): List<ClientesGala.Cli> = when (tipoLista) {
+        ClientesGala.Lista.ZONA -> {
+            val g = zonas.firstOrNull { it.zonaKey == zonaKey }
+            if (g == null) emptyList() else g.clientes.map { cli(it, g) }
+        }
+        else -> clientesDe(urg)
+    }
+
+    /** El «de N» de la lista: sin filtros ni búsqueda. */
+    private fun baseDeLaLista(): Int = when (tipoLista) {
+        ClientesGala.Lista.TODOS -> kpiTotal
+        ClientesGala.Lista.ZONA -> zonasCompletas.firstOrNull { it.zonaKey == zonaKey }?.total
+            ?: zonas.firstOrNull { it.zonaKey == zonaKey }?.total ?: 0
+        ClientesGala.Lista.COMPLETAR -> baseCompletar
+    }
+
+    private fun pintarLista(animar: Boolean) {
+        if (modo != Modo.LISTA) return
+        val r = ClientesGala.armar(
+            tipoLista, clientesDeLaLista(), zonaKey, zonaTitulo, estado, busqueda, mensajes,
+            { semanas.de(it).any { d -> d } }, baseDeLaLista()
+        )
+        listaTitulo.text = r.titulo
+        listaSub.text = r.subtitulo
+        buscar.hint = r.buscador
+        if (tipoLista == ClientesGala.Lista.ZONA) {
+            val sin = GalaJoyas.esSinZona(zonaKey)
+            listaJoya.visibility = View.VISIBLE
+            listaJoya.text = GalaJoyas.inicial(if (sin) null else zonaTitulo)
+            GalaPiezas.joya(listaJoya, GalaJoyas.color(if (sin) null else zonaTitulo), sin, 0x99)
+        } else {
+            listaJoya.visibility = View.GONE
+        }
+        pintarFiltros()
+
+        val guia = ClientesGala.guia(System.currentTimeMillis(), zonaHoraria)
+        adaptador.poner(r.items, guia, r.conIndice, animar)
+        pintarIndice(r)
+
+        if (r.items.isEmpty()) {
+            act.findViewById<TextView>(R.id.crgVacioTitulo).text = r.vacioTitulo
+            act.findViewById<TextView>(R.id.crgVacioTexto).text = r.vacioTexto
+            if (vacio.visibility != View.VISIBLE) {
+                vacio.visibility = View.VISIBLE
+                GalaMov.subir(vacio, 0L, 18f, 500L)
+            }
+        } else {
+            vacio.visibility = View.GONE
+        }
+
+        // Cambió lo buscado: vuelve arriba. Un repintado sin cambio (un
+        // cobro, un mensaje) no mueve la lista.
+        if (busquedaPintada != null && busquedaPintada != busqueda) gestorLm.scrollToPositionWithOffset(0, 0)
+        busquedaPintada = busqueda
+        rv.post { actualizarPegada() }
+    }
+
+    // ── La lista, la cabecera pegada y el índice ─────────────────────
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun montarLista() {
+        rv.layoutManager = gestorLm
+        rv.adapter = adaptador
+        rv.itemAnimator = null
+        rv.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) = actualizarPegada()
+            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                if (newState == RecyclerView.SCROLL_STATE_DRAGGING) ocultarTeclado()
+            }
+        })
+        burbuja.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(ContextCompat.getColor(ctx, R.color.gala_burbuja))
+            setStroke(Gala.dp(ctx, 1f), 0x73D9C08A)
+        }
+        burbuja.elevation = Gala.dpF(ctx, 16f)
+        // Opaca y con el mismo grano del fondo: en el lienzo la tapaba un
+        // desenfoque (backdrop-filter) que Android no da antes de la API 31;
+        // semitransparente, el renglón de abajo se leía a través.
+        pegada.background = GalaFondo(ctx, conGrano = true, conLuz = false)
+        vacio.background = GalaPiezas.vidrio(ctx, 22f, 0x00000000, 0x24FFFFFF, conToque = false, punteado = true)
+
+        // El índice: se toca o se arrastra el dedo por las letras.
+        indice.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
+                    val hijos = indice.childCount
+                    if (hijos > 0) {
+                        val alto = indice.height.toFloat() / hijos
+                        val i = (e.y / alto).toInt().coerceIn(0, hijos - 1)
+                        (indice.getChildAt(i).tag as? String)?.let { saltarA(it, e.actionMasked == MotionEvent.ACTION_DOWN) }
+                    }
+                    true
+                }
+                else -> {
+                    v.parent?.requestDisallowInterceptTouchEvent(false)
+                    true
+                }
+            }
+        }
+    }
+
+    private var letras: Map<String, Int> = emptyMap()
+    private var ultimaLetra: String? = null
+
+    private fun pintarIndice(r: ClientesGala.Resultado) {
+        letras = r.letras
+        val ver = r.conIndice
+        indice.visibility = if (ver) View.VISIBLE else View.GONE
+        if (!ver) return
+        if (indice.childCount != ClientesGala.INDICE.size) {
+            indice.removeAllViews()
+            for (l in ClientesGala.INDICE) {
+                val t = TextView(ctx).apply {
+                    text = l
+                    tag = l
+                    gravity = android.view.Gravity.CENTER
+                    includeFontPadding = false
+                    setTextAppearance(R.style.TextAppearance_Gala_Indice)
+                    setOnClickListener { saltarA(l, true) }
+                }
+                indice.addView(t, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Gala.dp(ctx, 15f)))
+            }
+        }
+        // En una pantalla baja las letras se apretan para que quepan las 27.
+        indice.post {
+            val disponible = lista.height - indice.top - Gala.dpF(ctx, 110f)
+            val alto = (disponible / ClientesGala.INDICE.size).coerceAtMost(Gala.dpF(ctx, 15f)).toInt().coerceAtLeast(Gala.dp(ctx, 9f))
+            for (i in 0 until indice.childCount) {
+                val h = indice.getChildAt(i)
+                if (h.layoutParams.height != alto) {
+                    h.layoutParams = h.layoutParams.apply { height = alto }
+                }
+            }
+        }
+        for (i in 0 until indice.childCount) {
+            val t = indice.getChildAt(i) as TextView
+            val l = t.tag as String
+            val hay = letras.containsKey(l)
+            t.setTextColor(ContextCompat.getColor(ctx, if (hay) R.color.gala_oro_claro else R.color.gala_inactivo))
+            t.isEnabled = hay
+            t.contentDescription = if (hay) "Ir a la $l" else "Nadie con $l"
+        }
+    }
+
+    private fun saltarA(letra: String, siempre: Boolean) {
+        val pos = letras[letra] ?: return
+        if (!siempre && letra == ultimaLetra) return
+        ultimaLetra = letra
+        gestorLm.scrollToPositionWithOffset(pos, 0)
+        indice.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        mostrarBurbuja(letra)
+    }
+
+    private fun mostrarBurbuja(letra: String) {
+        burbuja.text = letra
+        burbuja.animate().cancel()
+        burbuja.visibility = View.VISIBLE
+        burbuja.alpha = 0f
+        burbuja.scaleX = 0.5f
+        burbuja.scaleY = 0.5f
+        burbuja.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(0L).setDuration(190L)
+            .setInterpolator(Gala.curvaResorte())
+            .withEndAction {
+                burbuja.animate().alpha(0f).scaleX(0.9f).scaleY(0.9f).setStartDelay(380L).setDuration(180L)
+                    .setInterpolator(Gala.curvaSalida())
+                    .withEndAction { burbuja.visibility = View.GONE }
+                    .start()
+            }
+            .start()
+    }
+
+    /** La cabecera del grupo que se está viendo, pegada arriba; la siguiente la empuja. */
+    private fun actualizarPegada() {
+        if (modo != Modo.LISTA || rv.childCount == 0) {
+            pegada.visibility = View.INVISIBLE
+            return
+        }
+        val tope = rv.paddingTop
+        var primera = RecyclerView.NO_POSITION
+        for (i in 0 until rv.childCount) {
+            val h = rv.getChildAt(i)
+            if (h.bottom > tope) {
+                primera = rv.getChildAdapterPosition(h)
+                break
+            }
+        }
+        // Arriba del todo la cabecera de verdad está a la vista: no se duplica.
+        val alto = pegada.height.takeIf { it > 0 } ?: Gala.dp(ctx, 44f)
+        val cab = adaptador.cabezaDe(primera)
+        val vistaCab = if (cab >= 0) rv.findViewHolderForAdapterPosition(cab)?.itemView else null
+        if (primera == RecyclerView.NO_POSITION || cab < 0 || (vistaCab != null && vistaCab.top >= tope)) {
+            pegada.visibility = View.INVISIBLE
+            return
+        }
+        val g = adaptador.item(cab) as? ClientesGala.Item.Grupo ?: return
+        pintarCabeza(pegada, g, adaptador.guia(), adaptador.derecha())
+        pegada.visibility = View.VISIBLE
+        // La siguiente cabecera empuja a la pegada hacia arriba.
+        var empuje = 0f
+        val sig = adaptador.siguienteCabeza(cab)
+        if (sig >= 0) {
+            rv.findViewHolderForAdapterPosition(sig)?.itemView?.let { v ->
+                val distancia = v.top - tope
+                if (distancia < alto) empuje = (distancia - alto).toFloat()
+            }
+        }
+        pegada.translationY = empuje
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // LA SEMANA DE MENSAJES (las dos fuentes, con caché)
+    // ═════════════════════════════════════════════════════════════════
+
+    /**
+     * Lee la memoria de mensajes y los avances del Centro de envío y los
+     * deja listos por cliente. Solo vuelve a calcular lo que cambió: un
+     * historial se reparsea si su texto cambió o si cambió el día.
+     */
+    private inner class Semanas {
+        private var dia = ""
+        private val porClave = HashMap<String, Pair<String, BooleanArray>>()
+        private var centroCrudo: List<String?> = emptyList()
+        private var centro: Map<String, BooleanArray> = emptyMap()
+        private val porCliente = HashMap<String, BooleanArray>()
+
+        /** true = algo cambió. Nunca lanza. */
+        fun refrescar(): Boolean {
+            return try {
+                val ahora = System.currentTimeMillis()
+                val claves = ClientesGala.clavesCentro(ahora, zonaHoraria)
+                val hoy = claves.last()
+                val otroDia = hoy != dia
+                dia = hoy
+                var cambio = otroDia
+                val memoria = MemoriaIA.todo(ctxDatos)
+                val vistas = HashSet<String>()
+                for ((k, v) in memoria) {
+                    if (!k.startsWith(AjustesContrato.PREFIJO_HISTORIAL)) continue
+                    vistas.add(k)
+                    val antes = porClave[k]
+                    if (antes == null || otroDia || antes.first != v) {
+                        porClave[k] = v to ClientesGala.semanaDeHistorial(v, ahora, zonaHoraria)
+                        cambio = true
+                    }
+                }
+                if (porClave.keys.retainAll(vistas)) cambio = true
+                val crudos = claves.map { PrefsNativas.leer(ctxDatos, it) }
+                if (otroDia || crudos != centroCrudo) {
+                    centroCrudo = crudos
+                    centro = ClientesGala.semanaDeCentro(crudos)
+                    cambio = true
+                }
+                if (cambio) porCliente.clear()
+                cambio
+            } catch (err: Throwable) {
+                Traza.anota("CarteraGala.semanas", err)
+                false
+            }
+        }
+
+        fun de(c: ClientesGala.Cli): BooleanArray = porCliente.getOrPut(c.clienteId) {
+            val clave = MensajeCrudo.claveHistorial(mapOf("telefono" to c.telefono), c.clienteId)
+            ClientesGala.unir(porClave[AjustesContrato.PREFIJO_HISTORIAL + clave]?.second, centro[c.clienteId])
+        }
+    }
+}

@@ -1,0 +1,136 @@
+package mx.controla.convau
+
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.util.TypedValue
+import android.view.animation.PathInterpolator
+import androidx.core.content.res.ResourcesCompat
+
+/**
+ * ═══════════════════════════════════════════════════════════════════
+ * GALA — el diseño nuevo, pantalla por pantalla (v433)
+ * ═══════════════════════════════════════════════════════════════════
+ *
+ * Lo aprobó Angel el 5-oct-2026 en Claude Design. El plan completo, qué
+ * pantalla va en qué versión y por qué, está en PLAN-GALA.md.
+ *
+ * LOS INTERRUPTORES DE EMERGENCIA (CLAUDE.md §3) viven aquí, uno por
+ * pantalla. En false, esa pantalla vuelve a ser la de la v432 sin revertir
+ * nada: su layout y su código siguen completos y vivos debajo.
+ *
+ * Aquí también lo que todas las pantallas Gala comparten y no es un
+ * recurso: las curvas de movimiento, las fuentes ya cargadas (con su
+ * respaldo si una no carga) y el color de cada gestor.
+ */
+object Gala {
+
+    /**
+     * v433 · La barra de abajo vestida de Gala (píldora flotante de vidrio),
+     * en TODAS las pantallas a la vez: una barra que cambia de forma al
+     * cambiar de pestaña enseña a desconfiar de ella. false = la barra de
+     * la v432 (ShellNav.vestirBarraGala no corre).
+     */
+    const val BARRA = true
+
+    /**
+     * v433 · Clientes (la pestaña que era «Cartera») en Gala: inicio con
+     * recientes, mapa de joyas, «Para atender» y las listas agrupadas con
+     * índice. false = la Cartera de la v432 entera (CarteraSheet sin
+     * CarteraGala), mapa de relieve y renglón A–Z incluidos.
+     */
+    const val CLIENTES = true
+
+    /**
+     * v434 · Hoy en Gala: saludo, la cifra grande del día, la tarjeta de
+     * avance, los atajos y las zonas de hoy; dentro, la zona («Por visitar
+     * | Cobrados») y la ruta del banco. false = el tablero de panal de la
+     * v432 entero (HoySheet sin HoyPantallaGala). PLAN-GALA.md §6.
+     */
+    const val HOY = true
+
+    /**
+     * v435 · La ficha del cliente en Gala: medallón, la tarjeta del número
+     * con copiar, Llamar · Escribir · Cómo llegar, el cobro, datos,
+     * convenio, pagos, mensajes de la semana, la nota, pendientes y fotos.
+     * false = la ficha de tres pestañas de la v432 (ClienteSheet sin
+     * FichaHojaGala). PLAN-GALA.md §7.
+     */
+    const val FICHA = true
+
+    // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
+
+    /** Lo que entra: «emphasized decelerate». */
+    fun curvaEntrada() = PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
+
+    /** Lo que sale: «emphasized accelerate». */
+    fun curvaSalida() = PathInterpolator(0.3f, 0f, 0.8f, 0.15f)
+
+    /** Lo que responde a un toque: «standard». */
+    fun curvaToque() = PathInterpolator(0.2f, 0f, 0f, 1f)
+
+    /**
+     * Lo que LLEGA (una burbuja, un botón que aparece): se pasa un poco y
+     * vuelve. Solo ahí: en todo lo demás el rebote distrae.
+     */
+    fun curvaResorte() = PathInterpolator(0.34f, 1.56f, 0.64f, 1f)
+
+    // ── MEDIDAS ───────────────────────────────────────────────────────
+
+    fun dp(ctx: Context, v: Float): Int =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, ctx.resources.displayMetrics).toInt()
+
+    fun dpF(ctx: Context, v: Float): Float =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, ctx.resources.displayMetrics)
+
+    fun sp(ctx: Context, v: Float): Float =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, ctx.resources.displayMetrics)
+
+    // ── LETRA ─────────────────────────────────────────────────────────
+
+    /**
+     * Una fuente de res/font, o la del sistema si no carga. Nunca lanza:
+     * una fuente que no carga deja la pantalla con otra letra, no la
+     * tumba. Se guarda la primera vez que se pide.
+     */
+    private val fuentes = HashMap<Int, Typeface>()
+
+    fun fuente(ctx: Context, id: Int, respaldo: Typeface = Typeface.DEFAULT): Typeface {
+        fuentes[id]?.let { return it }
+        val t = try {
+            ResourcesCompat.getFont(ctx, id)
+        } catch (err: Throwable) {
+            Traza.anota("Gala.fuente", err)
+            null
+        } ?: respaldo
+        fuentes[id] = t
+        return t
+    }
+
+    fun serif(ctx: Context) = fuente(ctx, R.font.gala_serif, Typeface.SERIF)
+    fun serifItalica(ctx: Context) = fuente(ctx, R.font.gala_serif_italica, Typeface.create(Typeface.SERIF, Typeface.ITALIC))
+    fun sans(ctx: Context) = fuente(ctx, R.font.gala_sans)
+    fun sansMedia(ctx: Context) = fuente(ctx, R.font.gala_sans_media)
+    fun sansSemi(ctx: Context) = fuente(ctx, R.font.gala_sans_semi, Typeface.DEFAULT_BOLD)
+    fun sansNegrita(ctx: Context) = fuente(ctx, R.font.gala_sans_negrita, Typeface.DEFAULT_BOLD)
+    fun mono(ctx: Context) = fuente(ctx, R.font.gala_mono_media, Typeface.MONOSPACE)
+
+    // ── COLOR ─────────────────────────────────────────────────────────
+
+    /** El mismo color con otra opacidad (0–255). */
+    fun conAlfa(color: Int, alfa: Int): Int =
+        Color.argb(alfa.coerceIn(0, 255), Color.red(color), Color.green(color), Color.blue(color))
+
+    /**
+     * El color de cada gestor: el punto junto a «Cartera de …». Es solo
+     * una señal de en qué cartera estás (Angel índigo, García ciruela,
+     * Romero óxido, CLAUDE.md §0) y siempre va junto al nombre. Un gestor
+     * que no está aquí sale en oro: nunca falta el punto.
+     */
+    fun colorGestor(id: String): Int = when (id) {
+        "angel", "angeldos" -> 0xFF9AA5FF.toInt()
+        "garcia" -> 0xFFD49BD1.toInt()
+        "romero" -> 0xFFE0A27E.toInt()
+        else -> 0xFFD9C08A.toInt()
+    }
+}
