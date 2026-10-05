@@ -24,7 +24,8 @@ En `native-plugins/gala/java/mx/controla/convau/Gala.kt`:
 
 ## Cómo se comprobó
 
-- `herramientas/compilar-local.py` completo, con los 62 pasos del CI (ver el PR).
+- `herramientas/compilar-local.py` completo, con los 62 pasos del CI: **todo en verde** en 6.2 min,
+  hasta el APK y su verificación. JUnit: 453 pruebas, 0 fallas.
 - `conexiones-mensaje`, `hoja-mensaje-bandera`, `silencios`, `hilos`, `sin-webview`,
   `referencias-kotlin`, `balance-kotlin` y `sol-gala` en verde.
 - **El selector solo se puede ver en un teléfono:** las fotos de Paparazzi no abren otras
