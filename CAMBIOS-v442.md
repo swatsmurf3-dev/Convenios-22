@@ -33,7 +33,10 @@ En `native-plugins/gala/java/mx/controla/convau/Gala.kt`:
 
 ## Cómo se comprobó
 
-- `herramientas/compilar-local.py` completo, con los 62 pasos del CI (ver el PR).
+- `herramientas/compilar-local.py` completo, con los 62 pasos del CI: **todo en verde** en 6.1 min,
+  hasta el APK y su verificación. JUnit: 453 pruebas, 0 fallas.
+- Validadores de fuera del CI en verde (`sol-gala`, `sin-webview`, referencias, `silencios`,
+  `hilos`, `raiz-de-hoja`, `marco-que-crece`, `include-pisa-id`, `balance-kotlin`).
 - JUnit en `ClientesGalaTest`, 2 pruebas nuevas:
   - el día del último mensaje: hoy, ayer, el día corto y nada sin mensajes, también con un
     dato roto;
