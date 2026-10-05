@@ -53,6 +53,15 @@ import java.util.TimeZone
  */
 class CarteraGala(private val act: CarteraSheet) {
 
+    companion object {
+        /**
+         * v434 · El atajo «Buscar» de Hoy: Clientes abre con el buscador
+         * listo para escribir. Lo pone Hoy antes de cambiar de pestaña y se
+         * apaga al usarlo (alVolver).
+         */
+        @Volatile @JvmStatic var buscarAlAbrir = false
+    }
+
     private enum class Modo { INICIO, LISTA }
 
     private val ctx = act
@@ -232,7 +241,11 @@ class CarteraGala(private val act: CarteraSheet) {
             completos = todosAhora
             zonasCompletas = gruposZona.filter { it.clientes.isNotEmpty() }
             // Un tono distinto para cada zona de la cartera (ver GalaJoyas).
-            GalaJoyas.registrar(zonasCompletas.map { it.zonaTitulo })
+            // v434: de la cartera nativa cruda, la misma lista que registra
+            // Hoy, para que una zona salga del mismo tono en las dos.
+            val crudos = FirebaseNativeBridge.clientesCrudosParaEspejo()
+            if (crudos != null) GalaJoyas.registrarCrudos(crudos)
+            else GalaJoyas.registrar(zonasCompletas.map { it.zonaTitulo })
             porId = todosAhora.associateBy { it.clienteId }
             baseCompletar = todosAhora.count { ClientesGala.porCompletar(it) }
             pidioCompleta = false
@@ -288,6 +301,29 @@ class CarteraGala(private val act: CarteraSheet) {
             if (modo == Modo.LISTA) adaptador.repintar() else pintarAtender()
         }
         if (modo == Modo.INICIO) pintarRecientes(animar = false)
+        if (buscarAlAbrir) {
+            buscarAlAbrir = false
+            enfocarBuscador()
+        }
+    }
+
+    /** v434 · El atajo «Buscar» de Hoy: el cursor en el buscador y el teclado arriba. */
+    private fun enfocarBuscador() {
+        try {
+            buscar.requestFocus()
+            // La ventana todavía no tiene el foco en onResume: el teclado se pide un momento después.
+            buscar.postDelayed({
+                try {
+                    buscar.requestFocus()
+                    (act.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+                        ?.showSoftInput(buscar, InputMethodManager.SHOW_IMPLICIT)
+                } catch (err: Throwable) {
+                    Traza.anota("CarteraGala.teclado", err)
+                }
+            }, 250L)
+        } catch (err: Throwable) {
+            Traza.anota("CarteraGala.enfocarBuscador", err)
+        }
     }
 
     /** Atrás del sistema: en una lista vuelve al inicio. true = lo atendió. */

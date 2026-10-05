@@ -1,18 +1,27 @@
 package mx.controla.convau.fotos
 
+import mx.controla.convau.FirebaseNativeBridge
+import mx.controla.convau.Gala
 import mx.controla.convau.HoyContrato
 import mx.controla.convau.HoyDirecto
+import mx.controla.convau.HoyPantallaGala
 import mx.controla.convau.HoySheet
+import mx.controla.convau.R
+import org.junit.Assume
 import org.junit.Test
 
 class HoyFotos : HoyCasos(false)
 
 abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
 
-    private fun abrir(busqueda: String = ""): HoySheet {
+    private fun abrir(
+        busqueda: String = "",
+        clientes: List<HoyContrato.Cliente> = CarteraDePrueba.hoy,
+        ruta: String = HoyDirecto.ultimaRutaJson,
+    ): HoySheet {
         // Lo mismo que HoyDirecto.datosNativos, con «ahora» fijo.
-        val c = if (busqueda.isEmpty()) HoyContrato.armar(CarteraDePrueba.hoy, CarteraDePrueba.AHORA)
-        else HoyContrato.armarEn(CarteraDePrueba.hoy, CarteraDePrueba.AHORA,
+        val c = if (busqueda.isEmpty()) HoyContrato.armar(clientes, CarteraDePrueba.AHORA)
+        else HoyContrato.armarEn(clientes, CarteraDePrueba.AHORA,
             HoyContrato.alBuscar(HoyContrato.estadoDeHoy(CarteraDePrueba.AHORA), busqueda))
         val j = CarteraDePrueba::aJson
         HoySheet.datosPendientes = HoySheet.Datos(
@@ -21,10 +30,19 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
             vacioJson = c["vacio"]?.let { j(it).toString() } ?: "",
             textoMas = (c["textoMas"] as? String) ?: "",
             franjaJson = c["franja"]?.let { j(it).toString() } ?: "[]",
-            rutaJson = HoyDirecto.ultimaRutaJson
+            rutaJson = ruta
         )
+        // Gala: la hora del saludo y la conexión, fijas como «ahora».
+        HoyPantallaGala.relojFijo = CarteraDePrueba.AHORA
+        Montaje.poner(FirebaseNativeBridge, "conectado", true)
+        // La campana con pendientes (en el teléfono la cuenta PendientesNativo).
+        Montaje.poner(mx.controla.convau.CampanaNav, "pendientes", 5)
         return Montaje.montar(paparazzi, HoySheet::class.java)
     }
+
+    // ── El tablero de panal de la v432 (Gala.HOY en false) ─────────
+
+    private fun soloSinGala() = Assume.assumeFalse("Hoy está en Gala (Gala.HOY): ver las fotos gala*", Gala.HOY)
 
     private fun entrarAZona(act: HoySheet, clave: String) {
         val ad = Montaje.leer(act, "adaptador")!!
@@ -32,29 +50,93 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         Montaje.llamar(ad, "reconstruir")
     }
 
-    @Test fun tablero() { foto(Montaje.raiz(abrir())) }
+    @Test fun tablero() { soloSinGala(); foto(Montaje.raiz(abrir())) }
 
     @Test fun zonaEchevarria() {
-        val act = abrir(); entrarAZona(act, "Echeverría"); foto(Montaje.raiz(act))
+        soloSinGala(); val act = abrir(); entrarAZona(act, "Echeverría"); foto(Montaje.raiz(act))
     }
 
     @Test fun zonaInfonavit() {
-        val act = abrir(); entrarAZona(act, "Infonavit Framboyanes"); foto(Montaje.raiz(act))
+        soloSinGala(); val act = abrir(); entrarAZona(act, "Infonavit Framboyanes"); foto(Montaje.raiz(act))
     }
 
     @Test fun busquedaMaria() {
+        soloSinGala()
         val act = abrir("maría")
-        act.findViewById<android.widget.EditText>(mx.controla.convau.R.id.hyBuscar).setText("maría")
+        act.findViewById<android.widget.EditText>(R.id.hyBuscar).setText("maría")
         foto(Montaje.raiz(act))
     }
 
     @Test fun sinConexion() {
+        soloSinGala()
         val act = abrir()
         HoySheet.marcarSinConexion(true)
         foto(Montaje.raiz(act))
     }
 
     @Test fun rutaDelBanco() {
-        val act = abrir(); entrarAZona(act, "__ruta__"); foto(Montaje.raiz(act))
+        soloSinGala(); val act = abrir(); entrarAZona(act, "__ruta__"); foto(Montaje.raiz(act))
+    }
+
+    // ── Hoy en Gala (v434) ─────────────────────────────────────────
+
+    private fun soloGala() = Assume.assumeTrue("Gala.HOY apagado", Gala.HOY)
+
+    private fun gala(act: HoySheet): Any = Montaje.leer(act, "gala")!!
+
+    /** La zona de hoy con más clientes por visitar (la más larga). */
+    private fun zonaMasLarga(act: HoySheet): String {
+        val dia = Montaje.leer(gala(act), "dia") as mx.controla.convau.HoyGala.Dia
+        return dia.zonas.maxByOrNull { it.faltan }!!.clave
+    }
+
+    @Test fun galaTablero() { soloGala(); foto(Montaje.raiz(abrir())) }
+
+    @Test fun galaTableroAbajo() {
+        soloGala()
+        val act = abrir()
+        val raiz = Montaje.raiz(act)
+        Reloj.asentar(raiz)
+        act.findViewById<androidx.core.widget.NestedScrollView>(R.id.hygTablero)
+            .scrollTo(0, act.findViewById<android.view.View>(R.id.hygAtajos).top)
+        foto(raiz)
+    }
+
+    @Test fun galaZona() {
+        soloGala()
+        val act = abrir()
+        Montaje.llamar(gala(act), "abrirZona", zonaMasLarga(act))
+        foto(Montaje.raiz(act))
+    }
+
+    @Test fun galaZonaCobrados() {
+        soloGala()
+        val act = abrir()
+        val raiz = Montaje.raiz(act)
+        val dia = Montaje.leer(gala(act), "dia") as mx.controla.convau.HoyGala.Dia
+        val conCobros = dia.zonas.filter { !it.lista }.maxByOrNull { it.cobrados.size }!!.clave
+        Montaje.llamar(gala(act), "abrirZona", conCobros)
+        Reloj.asentar(raiz)
+        Montaje.llamar(gala(act), "elegirPestana", true)
+        foto(raiz)
+    }
+
+    @Test fun galaRuta() {
+        soloGala()
+        val act = abrir()
+        Montaje.llamar(gala(act), "abrirRuta")
+        foto(Montaje.raiz(act))
+    }
+
+    @Test fun galaDiaVacio() {
+        soloGala()
+        foto(Montaje.raiz(abrir(clientes = emptyList(), ruta = "[]")))
+    }
+
+    @Test fun galaSinCobrosConVencidos() {
+        soloGala()
+        // Nadie con día de pago hoy (lunes), pero con vencidos de otros días.
+        val sinHoy = CarteraDePrueba.hoy.filter { it.base.diaPago != "Lunes" }
+        foto(Montaje.raiz(abrir(clientes = sinHoy, ruta = "[]")))
     }
 }

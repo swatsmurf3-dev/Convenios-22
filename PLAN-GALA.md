@@ -64,7 +64,7 @@ oscuro): al corriente oro `#D9C08A` sin etiqueta · vencido rosa `#F0B8B8`
 | `Gala.kt` | Interruptores, fuentes y colores resueltos, color del gestor |
 | `GalaJoyas.kt` | Un color fijo por nombre de zona (paleta joya de 38 tonos) |
 | `GalaVistas.kt` | Fondo de pantalla, vidrio de grupo, puntos de la semana, flujo, entradas animadas |
-| `ClientesRecientes.kt` | Los últimos 8 clientes cuya ficha se abrió, por gestor (estado de presentación) |
+| `GalaEstado.kt` | Los últimos 8 clientes cuya ficha se abrió, por gestor, y la vista de zonas elegida (estado de presentación) |
 
 El CI copia `res/font` de cualquier pieza (paso «Copiar todas las piezas
 nativas»): antes solo copiaba XML.
@@ -74,7 +74,7 @@ nativas»): antes solo copiaba XML.
 | v | Pantalla (tablero del lienzo) | Interruptor | Estado |
 |---|---|---|---|
 | 433 | Base Gala · barra inferior · **Clientes** (App-Clientes, -García, -AZ, -Zona) | `BARRA`, `CLIENTES` | **Hecha** |
-| 434 | Hoy: tablero, zona y ruta del banco (App-Hoy, App-Zona, App-Ruta) | `HOY` | pendiente |
+| 434 | Hoy: tablero, zona y ruta del banco (App-Hoy, App-Zona, App-Ruta) | `HOY` | **Hecha** |
 | 435 | Ficha del cliente (App-Ficha) | `FICHA` | pendiente |
 | 436 | Mensajes: menú, escribir y mensaje listo (App-Mensajes, App-Escribir, App-Mensaje) | `MENSAJES` | pendiente |
 | 437 | Herramientas: Ajustes, paneles y zonas (App-Herramientas, App-Zonas) | `HERRAMIENTAS` | pendiente |
@@ -205,7 +205,101 @@ En el inicio no hay filtros: al volver se quitan. Abrir «Vencidos» pone
   grande, Por completar y una búsqueda sin resultados.
 - `compilar-local.py` completo antes de subir.
 
-## 6. Decisiones y por qué
+## 6. v434 en detalle · Hoy (`Gala.HOY`)
+
+La misma `HoySheet`, el mismo contrato (`cabecera`, `secciones`, `vacio`,
+`textoMas`, `rutaJson`), la misma `HoyNavegacion`, `HoyDirecto` y su
+compuerta. Con `Gala.HOY`, `HoySheet` infla `hy_hoy_gala.xml` y la pinta
+`HoyPantallaGala`; con `false`, el tablero de panal de la v432 entero.
+
+Tres niveles en la misma pantalla, como hoy (estado de presentación):
+**tablero → zona** y **tablero → ruta del banco**. Atrás (botón o el del
+teléfono) regresa al tablero; en el tablero, atrás pregunta «¿Salir de
+Convenios?» como siempre (v426).
+
+### 6.1 Tablero (App-Hoy)
+
+Todo se desplaza; de arriba abajo:
+
+1. **Cabecera**: anillo con la inicial del gestor (su color) · «Buenos
+   días, Angel» (5:00–11:59 días, 12:00–18:59 tardes, si no noches) · la
+   conexión: «Conectado» con punto salvia, o «Sin conexión · ves lo
+   guardado en el teléfono» con punto ámbar (`.info/connected` de
+   `FirebaseNativeBridge`, se repinta cuando cambia) · la **campana** (46 dp,
+   vidrio) con el conteo de pendientes en una insignia oro; abre el panel
+   de Pendientes. Con `Gala.HOY` la pantalla es `CampanaNav.Propia`: no
+   lleva la campana flotante.
+2. «LUNES · 5 DE OCTUBRE» (de la cabecera) · «Hoy te esperan» · **N**
+   (serif 116, cuenta de 0 a N al abrir) · «clientes» (cursiva oro). N =
+   los clientes cuyo día de pago es hoy: por cobrar + cobrados + de ruta
+   (los vencidos de otros días no). Si N no cabe a lo ancho (letra grande
+   del teléfono), baja de tamaño.
+3. **Tarjeta de avance**: anillo «6 DE 18» (cobrados de N) y renglones:
+   Cobrados (salvia) · Por cobrar (oro) · De ruta (acero, solo si hay) ·
+   Vencidos de otros días (rosa, solo si hay; al tocarlo abre Clientes →
+   Vencidos, lo mismo que «Ver los vencidos» de antes).
+4. **Atajos**: Ruta (con su número; solo si llegó ruta del banco) · Nuevo
+   (el formulario de siempre) · Escribir (pestaña Mensajes) · Buscar
+   (Clientes con el buscador abierto).
+5. **Zonas de hoy** y «N zonas»: renglones en un grupo de vidrio: joya con
+   la inicial, nombre, «N clientes», barra de avance (cobrados de la zona,
+   en su color) y a la derecha cuántos faltan con «POR VER», o «✓ LISTA»
+   (el renglón al 50 %). Orden: primero las que tienen pendientes, A–Z;
+   luego las listas, A–Z; «Sin zona» al final de su grupo. Las zonas solo
+   llevan clientes de hoy: los 5 vencidos de otros días que el tablero de
+   antes metía en sus zonas quedan en su renglón de la tarjeta (en
+   Clientes salen todos, agrupados por zona).
+6. **Día vacío** (el `vacio` del contrato): su título y su detalle en vez
+   de la cifra, sin tarjeta ni zonas. Sin clientes hoy pero con vencidos:
+   «Hoy no hay cobros del día» y la tarjeta con solo el renglón de
+   vencidos.
+
+### 6.2 Zona (App-Zona)
+
+← · «Lunes · día de pago» · «● ZONA» en el color de la zona · el nombre
+(serif 50, hasta dos renglones) · «4/5 POR VISITAR» · el selector
+**Por visitar · N | Cobrados · N** (el oro se desliza) · renglones:
+iniciales en la joya de la zona, nombre, **número de cliente** (mono),
+domicilio con su pin (o «Sin domicilio»), etiquetas RUTA y SIN TEL., y el
+botón de llamar en oro (punteado y apagado sin teléfono). En Cobrados: ✓
+salvia, nombre, número y «Cobrado hoy · $250». Tocar el renglón abre la
+ficha. Cada pestaña vacía dice por qué. Los clientes van A–Z.
+
+### 6.3 Ruta del banco (App-Ruta)
+
+← · «RUTA DEL BANCO» · «14 paradas, *en orden*» · tres cifras: paradas ·
+con cifra · sin cifra · la línea de paradas con su número de orden, el
+nombre, la cifra a la derecha (o «Sin cifra»), el número de cliente,
+«zona · N días» y «pago requerido» (o «el banco no la mandó»). Tocar abre
+la ficha. **Sin «visitadas» ni «Siguiente parada»**: la app no guarda qué
+parada se visitó, y un avance inventado engaña.
+
+### 6.4 Datos
+
+| Dato | De dónde | Quién decide |
+|---|---|---|
+| Todo lo del día | `HoyContrato` (sin cambios) → `HoySheet.Datos` | `HoyContrato` |
+| N, cifras de la tarjeta, zonas de hoy y su orden, listas de la zona, paradas, saludo y textos | `HoyGala` (nuevo, `nucleo/`, JUnit) | `HoyGala` |
+| Número de cliente y nombre sin el orden | La cartera nativa por `clienteId` (el boleto no los trae aparte: `meta` lleva «#número» y el nombre de la ruta lleva «7 · ») | `HoyGala` (búsqueda) |
+| Conexión | `FirebaseNativeBridge` (`.info/connected`) | — |
+| Pendientes | `CampanaNav.conteo()` | `PendientesContrato` |
+
+### 6.5 Lo que no cambia
+
+`HoyContrato`, su espejo y sus pruebas; `HoyDirecto`, `HoyNavegacion` y
+la compuerta; `RutaBanco`; `HoySheet` con `Gala.HOY = false`. El texto
+«Ver los N vencidos restantes en Cartera» sigue en el contrato (tiene
+espejo con JS); Gala no lo enseña: lo reemplaza el renglón de vencidos.
+
+### 6.6 Cómo se comprueba
+
+`HoyGalaTest` (JUnit): N y cifras, zonas fusionadas y su orden, listas A–Z
+de la zona, paradas con y sin cifra, saludo por hora, fecha sin año, día
+vacío y textos nunca vacíos. Fotos de Paparazzi: tablero arriba y abajo,
+zona (por visitar y cobrados), ruta del banco, día vacío y día sin cobros
+con vencidos. `compilar-local.py` completo.
+
+## 7. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -218,3 +312,9 @@ En el inicio no hay filtros: al volver se quitan. Abrir «Vencidos» pone
 - **Fuentes en el repo** y no bajadas en el CI: desde el entorno de Claude
   Code GitHub no deja bajarlas (y las fotos de Paparazzi salían con una fuente del sistema),
   y Google Fonts da los pesos estáticos que API 23 sí sabe usar.
+- **Hoy: «Cobrados» y no «Atendidos».** Lo único que la app sabe de una
+  visita es si quedó un pago; «atendido» prometería algo que no se guarda.
+- **Hoy: los vencidos de otros días fuera de las zonas.** El tablero de
+  antes metía los primeros 5 (por orden de Firebase) en sus zonas; en Gala
+  van todos a su renglón y de ahí a Clientes → Vencidos, agrupados por zona.
+- **Ruta del banco sin avance.** No hay dato de qué parada se visitó.

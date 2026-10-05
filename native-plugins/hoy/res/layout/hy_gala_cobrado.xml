@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Gala (v434) · un cliente ya cobrado hoy en la zona: la palomita en
+  salvia, el nombre, el número de cliente y «Cobrado hoy · $250». Tocarlo
+  abre la ficha. El vidrio del grupo lo pone el código.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/hgkFila"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="16dp"
+    android:paddingTop="15dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="15dp">
+
+    <FrameLayout
+        android:id="@+id/hgkMarca"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:importantForAccessibility="no">
+
+        <ImageView
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:src="@drawable/gala_ic_palomita"
+            android:tint="@color/gala_salvia" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="14dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/hgkNombre"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textAppearance="@style/TextAppearance.Gala.Nombre"
+            android:textSize="16sp"
+            tools:text="Ana Laura Ibarra Peña" />
+
+        <TextView
+            android:id="@+id/hgkNumero"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:ellipsize="end"
+            android:letterSpacing="0.03"
+            android:maxLines="1"
+            android:textAppearance="@style/TextAppearance.Gala.Numero"
+            android:textSize="15sp"
+            tools:text="01-01-09304-1786787" />
+
+        <TextView
+            android:id="@+id/hgkDetalle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:maxLines="1"
+            android:textAppearance="@style/TextAppearance.Gala.Nota"
+            android:textColor="@color/gala_salvia"
+            android:textSize="13sp"
+            tools:text="Cobrado hoy · $250" />
+    </LinearLayout>
+</LinearLayout>

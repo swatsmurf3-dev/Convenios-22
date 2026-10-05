@@ -122,7 +122,7 @@ No es un paso de la migración: es la cara nueva de las pantallas que ya son
 nativas. Se lleva pantalla por pantalla, cada una con su interruptor en
 `native-plugins/gala/java/.../Gala.kt` y la pantalla de antes viva debajo.
 El plan, el orden y lo que hace cada versión: `PLAN-GALA.md`. v433: la barra
-de abajo y Clientes.
+de abajo y Clientes. v434: Hoy (tablero, zona y ruta del banco).
 
 ## Lo que no se migra
 

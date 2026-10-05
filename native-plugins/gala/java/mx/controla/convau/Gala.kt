@@ -41,6 +41,14 @@ object Gala {
      */
     const val CLIENTES = true
 
+    /**
+     * v434 · Hoy en Gala: saludo, la cifra grande del día, la tarjeta de
+     * avance, los atajos y las zonas de hoy; dentro, la zona («Por visitar
+     * | Cobrados») y la ruta del banco. false = el tablero de panal de la
+     * v432 entero (HoySheet sin HoyPantallaGala). PLAN-GALA.md §6.
+     */
+    const val HOY = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */
@@ -91,6 +99,7 @@ object Gala {
     }
 
     fun serif(ctx: Context) = fuente(ctx, R.font.gala_serif, Typeface.SERIF)
+    fun serifItalica(ctx: Context) = fuente(ctx, R.font.gala_serif_italica, Typeface.create(Typeface.SERIF, Typeface.ITALIC))
     fun sans(ctx: Context) = fuente(ctx, R.font.gala_sans)
     fun sansMedia(ctx: Context) = fuente(ctx, R.font.gala_sans_media)
     fun sansSemi(ctx: Context) = fuente(ctx, R.font.gala_sans_semi, Typeface.DEFAULT_BOLD)

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Gala (v434) · un renglón de la tarjeta de avance de Hoy: el punto de su
+  color, el rótulo y la cifra en serif. El de «Vencidos de otros días» se
+  toca (abre Clientes → Vencidos): lleva flecha y 48 dp de alto; los demás
+  solo informan (31 dp, como el lienzo). El color nunca va solo: el
+  rótulo siempre va escrito (CLAUDE.md §12).
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/hgrFila"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:minHeight="31dp"
+    android:orientation="horizontal">
+
+    <View
+        android:id="@+id/hgrPunto"
+        android:layout_width="7dp"
+        android:layout_height="7dp"
+        android:importantForAccessibility="no" />
+
+    <TextView
+        android:id="@+id/hgrRotulo"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textAppearance="@style/TextAppearance.Gala.Texto"
+        android:textSize="13.5sp"
+        tools:text="Por cobrar" />
+
+    <TextView
+        android:id="@+id/hgrValor"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textAppearance="@style/TextAppearance.Gala.Cifra"
+        android:textSize="23sp"
+        tools:text="12" />
+
+    <ImageView
+        android:id="@+id/hgrFlecha"
+        android:layout_width="14dp"
+        android:layout_height="14dp"
+        android:layout_marginStart="6dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/gala_ic_chevron"
+        android:tint="@color/gala_tenue"
+        android:visibility="gone" />
+</LinearLayout>

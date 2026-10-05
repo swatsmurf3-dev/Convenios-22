@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Gala (v434) · un cliente por visitar en la zona: sus iniciales en la
+  joya de la zona, el nombre, el NÚMERO DE CLIENTE en mono, el domicilio
+  con su pin y las etiquetas (RUTA, SIN TEL.), y a la derecha el botón de
+  llamar en oro (punteado y apagado si no hay teléfono). Tocar el renglón
+  abre la ficha; el botón marca. El vidrio del grupo lo pone el código.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/hgcFila"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="16dp"
+    android:paddingTop="14dp"
+    android:paddingEnd="14dp"
+    android:paddingBottom="14dp">
+
+    <LinearLayout
+        android:id="@+id/hgcToque"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/hgcJoya"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:includeFontPadding="false"
+            android:textAppearance="@style/TextAppearance.Gala.Iniciales"
+            android:textSize="20sp"
+            tools:text="MC" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="14dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/hgcNombre"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textAppearance="@style/TextAppearance.Gala.Nombre"
+                android:textSize="16sp"
+                tools:text="Martha Patricia Castillo de la Garza" />
+
+            <TextView
+                android:id="@+id/hgcNumero"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:ellipsize="end"
+                android:letterSpacing="0.03"
+                android:maxLines="1"
+                android:textAppearance="@style/TextAppearance.Gala.Numero"
+                android:textSize="15sp"
+                tools:text="01-01-09305-1774743" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/hgcPin"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/gala_ic_pin"
+                    android:tint="@color/gala_tenue" />
+
+                <TextView
+                    android:id="@+id/hgcDomicilio"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textAppearance="@style/TextAppearance.Gala.Nota"
+                    android:textSize="13sp"
+                    tools:text="C. 5 de Mayo 942" />
+
+                <TextView
+                    android:id="@+id/hgcEtiquetaRuta"
+                    android:layout_width="wrap_content"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="6dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:text="Ruta"
+                    android:textAppearance="@style/TextAppearance.Gala.Etiqueta"
+                    android:textSize="10.5sp"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/hgcEtiquetaTel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="6dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:text="Sin tel."
+                    android:textAppearance="@style/TextAppearance.Gala.Etiqueta"
+                    android:textSize="10.5sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/hgcLlamar"
+        android:layout_width="50dp"
+        android:layout_height="50dp"
+        android:layout_marginStart="12dp"
+        android:stateListAnimator="@animator/gala_toque">
+
+        <ImageView
+            android:id="@+id/hgcLlamarIcono"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:src="@drawable/gala_ic_telefono" />
+    </FrameLayout>
+</LinearLayout>

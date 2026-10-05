@@ -98,6 +98,21 @@ object GalaJoyas {
         asignados = m
     }
 
+    /** La última cartera cruda registrada (por identidad: cada lectura nueva es otra lista). */
+    @Volatile private var carteraRegistrada: Any? = null
+
+    /**
+     * v434 · Registra las zonas de la cartera nativa cruda (la de
+     * FirebaseNativeBridge), una vez por lectura. Hoy y Clientes registran
+     * la MISMA lista, así una zona sale del mismo tono en las dos pantallas
+     * aunque se abra primero una u otra.
+     */
+    fun registrarCrudos(crudos: List<Pair<String, Map<String, Any?>>>) {
+        if (crudos === carteraRegistrada) return
+        registrar(crudos.mapNotNull { it.second["zona"] as? String })
+        carteraRegistrada = crudos
+    }
+
     fun color(zona: String?): Int {
         if (esSinZona(zona)) return SIN_ZONA
         val n = normal(zona!!)
