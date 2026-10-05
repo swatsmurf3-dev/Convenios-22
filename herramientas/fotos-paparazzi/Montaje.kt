@@ -55,7 +55,20 @@ object Montaje {
         throw NoSuchMethodException(metodo)
     }
 
-    fun <T : Activity> montar(p: Paparazzi, clase: Class<T>, intent: Intent = Intent(), tema: Int = R.style.Theme_ConvAU): T {
+    /**
+     * El tema que la Activity se pone en su onCreate. Tiene que ser el mismo
+     * con el que se monta: si cambia, setTheme le pide al sistema un servicio
+     * que layoutlib no tiene (v437: los paneles en Gala llevan el suyo; v438: la hoja Mensaje).
+     */
+    fun temaDe(clase: Class<*>): Int = when {
+        clase.simpleName == "AjustesPanelSheet" && mx.controla.convau.Gala.PANELES -> mx.controla.convau.R.style.Theme_ConvAU_Gala
+        clase.simpleName == "MensajeSheet" && mx.controla.convau.Gala.MENSAJE -> mx.controla.convau.R.style.Theme_ConvAU_Gala
+        (clase.simpleName == "PanelPendientesSheet" || clase.simpleName == "PendientesClienteSheet") &&
+            mx.controla.convau.Gala.PENDIENTES -> mx.controla.convau.R.style.Theme_ConvAU_Gala
+        else -> mx.controla.convau.R.style.Theme_ConvAU
+    }
+
+    fun <T : Activity> montar(p: Paparazzi, clase: Class<T>, intent: Intent = Intent(), tema: Int = temaDe(clase)): T {
         val ctx = p.context
         val act = clase.getDeclaredConstructor().newInstance()
         campo(ContextWrapper::class.java, "mBase").set(act, ctx)

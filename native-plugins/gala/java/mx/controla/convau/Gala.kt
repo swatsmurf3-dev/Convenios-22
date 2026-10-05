@@ -97,6 +97,22 @@ object Gala {
      */
     const val FORMULARIO = true
 
+    /**
+     * v440 · El acceso en Gala: el login nuevo (LoginSheet con
+     * usarLoginNuevo) con lg_login_gala.xml (los mismos ids que lee
+     * LoginAnimador) y el tema Gala. La autenticación no cambia. false = el
+     * login de la v432 (lg_login.xml). El revelado del gestor no cambia.
+     * PLAN-GALA.md §12.
+     */
+    const val ACCESO = true
+
+    /**
+     * v440 · Los pendientes en Gala: el panel de la campana y los
+     * pendientes de un cliente (Compose) con la paleta y la letra Gala. Mismos
+     * renglones y acciones. false = la paleta de la v432. PLAN-GALA.md §12.
+     */
+    const val PENDIENTES = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

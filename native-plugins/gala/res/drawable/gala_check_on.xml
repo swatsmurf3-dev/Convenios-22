@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gala (v440) · una casilla marcada: oro con la palomita (la forma, no solo el color). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="5dp" />
+            <gradient
+                android:angle="270"
+                android:endColor="@color/gala_oro_boton_abajo"
+                android:startColor="@color/gala_oro_boton_arriba" />
+        </shape>
+    </item>
+    <item
+        android:width="11dp"
+        android:height="11dp"
+        android:drawable="@drawable/lg_ic_check"
+        android:gravity="center" />
+</layer-list>

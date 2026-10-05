@@ -1,0 +1,446 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  EL ACCESO EN GALA (v440) — el tablero «App-Acceso» del lienzo. Ver
+  PLAN-GALA.md §12. Lo infla LoginSheet con Gala.ACCESO; con el
+  interruptor apagado sigue lg_login.xml (ahí están los porqués: la raíz,
+  los includes sin id, el revelado).
+
+  LOS MISMOS IDS Y TIPOS que lg_login.xml, en el mismo orden: LoginSheet y
+  LoginAnimador (la entrada escalonada, el destello del botón, el
+  revelado del gestor) los buscan por id. Cambia el dibujo: el fondo Gala,
+  la marca Conv·AU en oro, el título en serif, las cajas de vidrio y Entrar
+  en oro. El horizonte de barras queda oculto (el animador lo sigue
+  encontrando).
+-->
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/lgRoot"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/gala_fondo"
+    android:fitsSystemWindows="true">
+
+    <!-- ══════════ 1 · FONDO ══════════ -->
+
+    <LinearLayout
+        android:id="@+id/lgSkyline"
+        android:layout_width="match_parent"
+        android:layout_height="122dp"
+        android:layout_gravity="bottom"
+        android:orientation="horizontal"
+        android:gravity="bottom"
+        android:paddingHorizontal="5dp"
+        android:alpha="0.13"
+        android:visibility="gone"
+        android:importantForAccessibility="no">
+
+        <View android:layout_width="0dp" android:layout_height="41dp" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="@drawable/lg_barra_luz" />
+        <View android:layout_width="0dp" android:layout_height="76dp" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="@drawable/lg_barra_luz" />
+        <View android:layout_width="0dp" android:layout_height="29dp" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="@drawable/lg_barra_luz" />
+        <View android:layout_width="0dp" android:layout_height="102dp" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="@drawable/lg_barra_luz" />
+        <View android:layout_width="0dp" android:layout_height="56dp" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="@drawable/lg_barra_luz" />
+        <View android:layout_width="0dp" android:layout_height="122dp" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="@drawable/lg_barra_luz" />
+        <View android:layout_width="0dp" android:layout_height="68dp" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="@drawable/lg_barra_luz" />
+        <View android:layout_width="0dp" android:layout_height="88dp" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="@drawable/lg_barra_luz" />
+        <View android:layout_width="0dp" android:layout_height="37dp" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="@drawable/lg_barra_luz" />
+        <View android:layout_width="0dp" android:layout_height="66dp" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="@drawable/lg_barra_luz" />
+        <View android:layout_width="0dp" android:layout_height="24dp" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="@drawable/lg_barra_luz" />
+        <View android:layout_width="0dp" android:layout_height="51dp" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:background="@drawable/lg_barra_luz" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone"
+        android:importantForAccessibility="no" />
+
+    <!-- ══════════ 2 · CONTENIDO ══════════ -->
+
+    <ScrollView
+        android:id="@+id/lgScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fillViewport="true"
+        android:overScrollMode="never"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/lgSinConexion"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@color/gala_ambar"
+                android:textColor="@color/gala_sobre_oro"
+                android:fontFamily="@font/gala_sans_semi"
+                android:textSize="10sp"
+                android:letterSpacing="0.16"
+                android:textAllCaps="true"
+                android:gravity="center"
+                android:padding="9dp"
+                android:text="Sin conexión · reintentando"
+                android:visibility="gone" />
+
+            <!-- ─── Barra de marca ─── -->
+            <LinearLayout
+                android:id="@+id/lgBarraMarca"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingHorizontal="26dp"
+                android:paddingTop="22dp">
+
+                <TextView
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:layout_marginEnd="10dp"
+                    android:background="@drawable/gala_bg_btn_oro"
+                    android:fontFamily="@font/gala_serif"
+                    android:gravity="center"
+                    android:importantForAccessibility="no"
+                    android:includeFontPadding="false"
+                    android:text="C"
+                    android:textColor="@color/gala_sobre_oro"
+                    android:textSize="20sp" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/gala_serif"
+                    android:textSize="22sp"
+                    android:includeFontPadding="false"
+                    android:textColor="@color/gala_tinta"
+                    android:text="Conv·AU" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/gala_sans_semi"
+                    android:textSize="10sp"
+                    android:letterSpacing="0.2"
+                    android:textAllCaps="true"
+                    android:includeFontPadding="false"
+                    android:textColor="@color/gala_tenue"
+                    android:text="Cobranza de campo" />
+            </LinearLayout>
+
+            <View
+                android:id="@+id/lgReglaMarca"
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginHorizontal="26dp"
+                android:layout_marginTop="16dp"
+                android:background="@color/gala_borde" />
+
+            <!-- ─── Titular ─── -->
+            <LinearLayout
+                android:id="@+id/lgHero"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="26dp"
+                android:paddingTop="34dp">
+
+                <TextView
+                    android:id="@+id/lgRotulo"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/gala_sans_semi"
+                    android:textSize="11.5sp"
+                    android:letterSpacing="0.24"
+                    android:textAllCaps="true"
+                    android:includeFontPadding="false"
+                    android:minHeight="32dp"
+                    android:gravity="center_vertical"
+                    android:textColor="@color/gala_oro"
+                    android:text="Acceso de gestores" />
+
+                <TextView
+                    android:id="@+id/lgTitular"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:fontFamily="@font/gala_serif"
+                    android:textSize="48sp"
+                    android:lineSpacingMultiplier="0.98"
+                    android:includeFontPadding="false"
+                    android:textColor="@color/gala_tinta"
+                    android:text="Inicia tu jornada" />
+
+                <View
+                    android:id="@+id/lgReglaHero"
+                    android:layout_width="78dp"
+                    android:layout_height="2dp"
+                    android:layout_marginTop="18dp"
+                    android:background="@color/gala_oro" />
+            </LinearLayout>
+
+            <!-- ─── Credenciales ─── -->
+            <LinearLayout
+                android:id="@+id/lgCredenciales"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="26dp"
+                android:paddingTop="26dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="7dp"
+                    android:fontFamily="@font/gala_sans_semi"
+                    android:textSize="10.5sp"
+                    android:letterSpacing="0.2"
+                    android:textAllCaps="true"
+                    android:includeFontPadding="false"
+                    android:textColor="@color/gala_tenue"
+                    android:labelFor="@+id/lgUsuario"
+                    android:text="Usuario" />
+
+                <EditText
+                    android:id="@+id/lgUsuario"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:background="@drawable/gala_bg_campo"
+                    android:paddingHorizontal="15dp"
+                    android:inputType="textEmailAddress"
+                    android:imeOptions="actionNext"
+                    android:textSize="16sp"
+                    android:fontFamily="@font/gala_sans"
+                    android:textCursorDrawable="@drawable/gala_cursor"
+                    android:textColor="@color/gala_tinta"
+                    android:textColorHint="@color/gala_apagado"
+                    android:hint="tu@correo.com"
+                    android:autofillHints="emailAddress" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:layout_marginBottom="7dp"
+                    android:fontFamily="@font/gala_sans_semi"
+                    android:textSize="10.5sp"
+                    android:letterSpacing="0.2"
+                    android:textAllCaps="true"
+                    android:includeFontPadding="false"
+                    android:textColor="@color/gala_tenue"
+                    android:labelFor="@+id/lgPass"
+                    android:text="Contraseña" />
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                    <EditText
+                        android:id="@+id/lgPass"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:background="@drawable/gala_bg_campo"
+                        android:paddingStart="15dp"
+                        android:paddingEnd="48dp"
+                        android:inputType="textPassword"
+                        android:imeOptions="actionDone"
+                        android:textSize="16sp"
+                        android:fontFamily="@font/gala_sans"
+                        android:textCursorDrawable="@drawable/gala_cursor"
+                        android:textColor="@color/gala_tinta"
+                        android:textColorHint="@color/gala_apagado"
+                        android:hint="••••••••"
+                        android:autofillHints="password" />
+
+                    <ImageButton
+                        android:id="@+id/lgOjo"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:layout_gravity="end|center_vertical"
+                        android:layout_marginEnd="4dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:src="@drawable/lg_ic_ojo"
+                        app:tint="@color/gala_tenue"
+                        android:contentDescription="Ver contraseña" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layout_marginTop="10dp">
+
+                    <LinearLayout
+                        android:id="@+id/lgRecordarFila"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:minHeight="44dp"
+                        android:background="?attr/selectableItemBackground">
+
+                        <View
+                            android:id="@+id/lgRecordarCaja"
+                            android:layout_width="17dp"
+                            android:layout_height="17dp"
+                            android:layout_marginEnd="9dp"
+                            android:background="@drawable/gala_check_off" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/gala_sans_semi"
+                            android:textSize="10.5sp"
+                            android:letterSpacing="0.14"
+                            android:textAllCaps="true"
+                            android:includeFontPadding="false"
+                            android:textColor="@color/gala_tenue"
+                            android:text="Recordar equipo" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/lgOlvide"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minHeight="44dp"
+                        android:gravity="center_vertical"
+                        android:background="?attr/selectableItemBackground"
+                        android:fontFamily="@font/gala_sans_semi"
+                        android:textSize="10.5sp"
+                        android:letterSpacing="0.14"
+                        android:textAllCaps="true"
+                        android:includeFontPadding="false"
+                        android:textColor="@color/gala_oro_claro"
+                        android:text="Olvidé mi clave" />
+                </LinearLayout>
+
+                <!-- Botón Entrar -->
+                <FrameLayout
+                    android:id="@+id/lgEntrar"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:layout_marginTop="16dp"
+                    android:background="@drawable/gala_bg_btn_oro"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:stateListAnimator="@animator/gala_toque"
+                    android:elevation="8dp">
+
+                    <View
+                        android:id="@+id/lgBrilloBoton"
+                        android:layout_width="64dp"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/lg_brillo_boton"
+                        android:importantForAccessibility="no" />
+
+                    <TextView
+                        android:id="@+id/lgEntrarTexto"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center"
+                        android:fontFamily="@font/gala_sans_negrita"
+                        android:textSize="16.5sp"
+                        android:includeFontPadding="false"
+                        android:textColor="@color/gala_sobre_oro"
+                        android:text="Entrar" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/lgError"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:gravity="center"
+                    android:fontFamily="@font/gala_sans_media"
+                    android:textSize="13.5sp"
+                    android:textColor="@color/gala_rosa"
+                    android:visibility="gone"
+                    android:text="Escribe tu usuario y contraseña." />
+            </LinearLayout>
+
+            <Space
+                android:layout_width="match_parent"
+                android:layout_height="26dp" />
+
+            <!-- ─── Pie de estado ─── -->
+            <LinearLayout
+                android:id="@+id/lgPie"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginHorizontal="26dp"
+                android:layout_marginBottom="24dp"
+                android:paddingTop="15dp">
+
+                <View
+                    android:layout_width="6dp"
+                    android:layout_height="6dp"
+                    android:layout_marginEnd="7dp"
+                    android:background="@drawable/gala_punto_salvia" />
+
+                <TextView
+                    android:id="@+id/lgEstadoServidor"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/gala_sans_media"
+                    android:textSize="11sp"
+                    android:letterSpacing="0.16"
+                    android:textAllCaps="true"
+                    android:includeFontPadding="false"
+                    android:textColor="@color/gala_secundario"
+                    android:text="Servidor en línea" />
+
+                <TextView
+                    android:id="@+id/lgVersion"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/gala_sans_media"
+                    android:textSize="11sp"
+                    android:letterSpacing="0.16"
+                    android:textAllCaps="true"
+                    android:includeFontPadding="false"
+                    android:textColor="@color/gala_apagado"
+                    android:text="Conv·AU 2.4" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- ══════════ 3 · SOBRECAPAS ══════════ -->
+
+    <!--
+      ══ SIN android:id EN EL <include>, A PROPÓSITO ═══════════════
+
+      FALLO REAL: el revelado del gestor no aparecía nunca al entrar.
+
+      Un android:id en la etiqueta <include> NO añade un id: PISA el de
+      la raíz del layout incluido. Es literal en LayoutInflater:
+
+          rInflateChildren(childParser, view, childAttrs, true);
+          if (id != View.NO_ID) { view.setId(id); }
+
+      Con `android:id="@+id/lgRevelado"` aquí, la raíz de lg_revelado.xml
+      dejaba de llamarse lgRevReveladoRoot. Y LoginAnimador.revelar()
+      empieza justo por ahí:
+
+          val capa = raiz.findViewById<View>(R.id.lgRevReveladoRoot)
+          capa.isVisible = true          // ← null: NullPointerException
+
+      Esa excepción caía dentro del catch(_: Exception) del sondeo, que
+      está puesto para los JSON malformados del puente. Se la tragaba
+      entera: ni revelado, ni cierre de la hoja, ni error en pantalla.
+      El gestor entraba 7 s después por el tope duro de JS y no veía
+      nada. Compila perfecto y no hay vista previa que lo enseñe.
+
+      Estos dos ids no los usaba nadie. Quitarlos devuelve a cada raíz
+      el suyo. Encodado en `herramientas/include-pisa-id.py`.
+    -->
+    <include layout="@layout/lg_revelado" />
+
+    <include layout="@layout/lg_intro" />
+</FrameLayout>

@@ -182,7 +182,7 @@ class PendientesClienteSheet : AppCompatActivity() {
 
         // setTheme ANTES de super.onCreate, igual que todas las
         // pantallas nativas: sin esto AppCompat truena al inflar.
-        setTheme(R.style.Theme_ConvAU)
+        setTheme(if (Gala.PENDIENTES) R.style.Theme_ConvAU_Gala else R.style.Theme_ConvAU)  // v440
         super.onCreate(savedInstanceState)
         // v419: restaurada por Android sin la app detrás → se relanza la app (ArranqueNativo).
         if (ArranqueNativo.relanzarSiRestauradaSinApp(this, savedInstanceState)) return
@@ -357,22 +357,22 @@ class PendientesClienteSheet : AppCompatActivity() {
 
     @Composable
     private fun Pantalla() {
-        val fondo = colorResource(R.color.cau_background)
-        val superficie = colorResource(R.color.cau_surface)
-        val tinta = colorResource(R.color.cau_on_surface)
-        val tintaSuave = colorResource(R.color.cau_on_surface_muted)
-        val borde = colorResource(R.color.cau_outline)
-        val bordeFuerte = colorResource(R.color.cau_outline_variant)
-        val marca = colorResource(R.color.cau_primary)
-        val sobreMarca = colorResource(R.color.cau_on_primary)
-        val exito = colorResource(R.color.cau_exito)
-        val sobreExito = colorResource(R.color.cau_on_exito)
-        val peligro = colorResource(R.color.cau_peligro)
+        val fondo = colorResource(if (Gala.PENDIENTES) R.color.gala_fondo else R.color.cau_background)
+        val superficie = colorResource(if (Gala.PENDIENTES) R.color.gala_plano else R.color.cau_surface)
+        val tinta = colorResource(if (Gala.PENDIENTES) R.color.gala_tinta else R.color.cau_on_surface)
+        val tintaSuave = colorResource(if (Gala.PENDIENTES) R.color.gala_tenue else R.color.cau_on_surface_muted)
+        val borde = colorResource(if (Gala.PENDIENTES) R.color.gala_borde else R.color.cau_outline)
+        val bordeFuerte = colorResource(if (Gala.PENDIENTES) R.color.gala_borde_fuerte else R.color.cau_outline_variant)
+        val marca = colorResource(if (Gala.PENDIENTES) R.color.gala_oro else R.color.cau_primary)
+        val sobreMarca = colorResource(if (Gala.PENDIENTES) R.color.gala_sobre_oro else R.color.cau_on_primary)
+        val exito = colorResource(if (Gala.PENDIENTES) R.color.gala_salvia else R.color.cau_exito)
+        val sobreExito = colorResource(if (Gala.PENDIENTES) R.color.gala_fondo else R.color.cau_on_exito)
+        val peligro = colorResource(if (Gala.PENDIENTES) R.color.gala_rosa else R.color.cau_peligro)
 
-        val fTitulo = FontFamily(Font(R.font.barlow_condensed_semibold))
-        val fCuerpo = FontFamily(Font(R.font.inter_regular))
-        val fFuerte = FontFamily(Font(R.font.inter_semibold))
-        val fMono = FontFamily(Font(R.font.dm_mono_regular))
+        val fTitulo = FontFamily(Font(if (Gala.PENDIENTES) R.font.gala_serif else R.font.barlow_condensed_semibold))
+        val fCuerpo = FontFamily(Font(if (Gala.PENDIENTES) R.font.gala_sans else R.font.inter_regular))
+        val fFuerte = FontFamily(Font(if (Gala.PENDIENTES) R.font.gala_sans_semi else R.font.inter_semibold))
+        val fMono = FontFamily(Font(if (Gala.PENDIENTES) R.font.gala_mono else R.font.dm_mono_regular))
 
         val json by estadoJson
         val modelo = remember(json) { parsear(json) }

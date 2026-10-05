@@ -95,8 +95,15 @@ for k in glob(os.path.join(RAIZ, 'native-plugins/*/java/mx/controla/convau/*.kt'
     src = io.open(k, encoding='utf-8').read()
     if 'BottomSheetDialogFragment' not in src:
         continue
-    for m in re.finditer(r'onCreateView\b.*?R\.layout\.(\w+)', src, re.S):
-        raices_de_hoja.add(m.group(1))
+    # TODOS los layouts que puede inflar onCreateView, no solo el primero:
+    # desde Gala (v433+) una hoja elige entre su layout Gala y el de la v432
+    # con un interruptor (`if (Gala.X) R.layout.a_gala else R.layout.a`), y
+    # los dos son raíz de hoja.
+    for m in re.finditer(r'onCreateView\b', src):
+        fin = src.find('\n    override fun ', m.end())
+        cuerpo = src[m.end():fin if fin != -1 else len(src)]
+        for l in re.findall(r'R\.layout\.(\w+)', cuerpo):
+            raices_de_hoja.add(l)
 
 
 def atributo(attrs, nombre, por_defecto='?'):
