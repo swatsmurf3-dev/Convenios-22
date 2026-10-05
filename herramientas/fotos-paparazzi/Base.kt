@@ -76,8 +76,17 @@ abstract class Base(modoSol: Boolean = false) {
         val intent = a.lanzados.lastOrNull() ?: error("la app no pidió abrir ninguna pantalla")
         @Suppress("UNCHECKED_CAST")
         val clase = Class.forName(intent.component!!.className) as Class<android.app.Activity>
-        return Montaje.montar(paparazzi, clase, intent)
+        return Montaje.montar(paparazzi, clase, intent, temaDe(clase))
     }
+
+    /**
+     * El tema que la Activity se pone en su onCreate. Tiene que ser el mismo
+     * con el que se monta: si cambia, setTheme le pide al sistema un servicio
+     * que layoutlib no tiene (v437: los paneles en Gala llevan el suyo).
+     */
+    private fun temaDe(clase: Class<*>): Int =
+        if (clase.simpleName == "AjustesPanelSheet" && mx.controla.convau.Gala.PANELES) mx.controla.convau.R.style.Theme_ConvAU_Gala
+        else mx.controla.convau.R.style.Theme_ConvAU
 
     /**
      * Una hoja (DialogFragment) que la app ya mostró sobre `a`: se lleva el
@@ -86,7 +95,7 @@ abstract class Base(modoSol: Boolean = false) {
      * el velo oscuro que pone Android.
      */
     /** `antes`: corre con la hoja ya medida (para desplazarla o tocar algo), justo antes de la foto. */
-    fun fotoHoja(a: Anfitrion, fondo: android.view.View?, nombre: String? = null, antes: ((android.view.View) -> Unit)? = null) {
+    fun fotoHoja(a: androidx.fragment.app.FragmentActivity, fondo: android.view.View?, nombre: String? = null, antes: ((android.view.View) -> Unit)? = null) {
         a.supportFragmentManager.executePendingTransactions()
         Montaje.arrancar(a)
         a.supportFragmentManager.executePendingTransactions()

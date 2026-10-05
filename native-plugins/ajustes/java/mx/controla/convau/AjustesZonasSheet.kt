@@ -2,7 +2,10 @@ package mx.controla.convau
 
 import android.content.res.ColorStateList
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -13,7 +16,6 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.widget.TextViewCompat
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
-import com.google.android.material.button.MaterialButton
 import org.json.JSONArray
 
 /**
@@ -62,13 +64,53 @@ class AjustesZonasSheet : BottomSheetDialogFragment() {
 
     private val cajas = mutableListOf<Fila>()
     private var totalPendientes = 0
-    private var btnAplicar: MaterialButton? = null
+    /** TextView y no MaterialButton: en Gala es un TextView (un MaterialButton también lo es). */
+    private var btnAplicar: TextView? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View = inflater.inflate(R.layout.aj_zonas, container, false)
+    ): View = inflater.inflate(if (Gala.PANELES) R.layout.aj_zonas_gala else R.layout.aj_zonas, container, false)
+
+    /** v437 · En Gala la hoja dibuja su propio vidrio: el contenedor del sistema va transparente. */
+    override fun onStart() {
+        super.onStart()
+        if (!Gala.PANELES) return
+        try {
+            dialog?.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.background = null
+        } catch (err: Throwable) {
+            Traza.anota("AjustesZonasSheet.onStart", err)
+        }
+    }
+
+    /** v437 · El fondo de la hoja, su agarradera y el botón de aplicar en Gala. */
+    private fun montarGala(view: View) {
+        val ctx = requireContext()
+        view.findViewById<View>(R.id.ajZonasRaiz).background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(ContextCompat.getColor(ctx, R.color.gala_hoja_arriba), ContextCompat.getColor(ctx, R.color.gala_hoja_abajo))
+        ).apply {
+            val r = Gala.dpF(ctx, 30f)
+            cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            setStroke(Gala.dp(ctx, 1f), 0x1FFFFFFF)
+        }
+        view.findViewById<View>(R.id.ajZonasAgarre).background = GradientDrawable().apply {
+            cornerRadius = Gala.dpF(ctx, 3f)
+            setColor(0x2EFFFFFF)
+        }
+        view.findViewById<View>(R.id.ajZonasAplicar).background =
+            RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), GalaPiezas.oro(ctx, 18f), null)
+        view.findViewById<View>(R.id.ajZonasLimpiar).background = RippleDrawable(
+            ColorStateList.valueOf(0x1FFFFFFF), null,
+            GradientDrawable().apply { cornerRadius = Gala.dpF(ctx, 16f); setColor(0xFFFFFFFF.toInt()) }
+        )
+        try {
+            FirebaseNativeBridge.clientesCrudosParaEspejo()?.let { GalaJoyas.registrarCrudos(it) }
+        } catch (err: Throwable) {
+            Traza.anota("AjustesZonasSheet.joyas", err)
+        }
+    }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -79,9 +121,17 @@ class AjustesZonasSheet : BottomSheetDialogFragment() {
         val arrAct = leerArreglo(arguments?.getString(ARG_ACTIVAS))
         for (i in 0 until arrAct.length()) activas.add(arrAct.optString(i, ""))
 
+        val gala = Gala.PANELES
+        if (gala) montarGala(view)
         val lista = view.findViewById<LinearLayout>(R.id.ajZonasLista)
         view.findViewById<TextView>(R.id.ajZonasConteo).text =
             "Alfabético · " + zonas.length()
+
+        // En Gala los renglones forman un grupo de vidrio: hace falta saber cuál es el último.
+        val ultimaValida = (0 until zonas.length()).lastOrNull {
+            zonas.optJSONObject(it)?.optString("v", "")?.isNotBlank() == true
+        } ?: -1
+        var primeraFila = true
 
         for (i in 0 until zonas.length()) {
             val z = zonas.optJSONObject(i) ?: continue
@@ -93,16 +143,27 @@ class AjustesZonasSheet : BottomSheetDialogFragment() {
             val fila = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setBackgroundResource(R.drawable.aj_bg_card)
-                setPadding(dp(10f), dp(10f), dp(14f), dp(10f))
-                minimumHeight = dp(48f)   // se toca de pie, con una mano
+                if (gala) {
+                    background = GalaPiezas.renglon(ctx, primeraFila, i == ultimaValida)
+                    setPadding(dp(6f), dp(6f), dp(16f), dp(6f))
+                    minimumHeight = dp(60f)
+                } else {
+                    setBackgroundResource(R.drawable.aj_bg_card)
+                    setPadding(dp(10f), dp(10f), dp(14f), dp(10f))
+                    minimumHeight = dp(48f)   // se toca de pie, con una mano
+                }
             }
 
             val caja = CheckBox(ctx).apply {
                 isChecked = activas.contains(valor)
-                buttonTintList = ColorStateList.valueOf(
-                    ContextCompat.getColor(ctx, R.color.cau_primary)
-                )
+                buttonTintList = if (gala) {
+                    ColorStateList(
+                        arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                        intArrayOf(ContextCompat.getColor(ctx, R.color.gala_oro), ContextCompat.getColor(ctx, R.color.gala_apagado))
+                    )
+                } else {
+                    ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.cau_primary))
+                }
             }
 
             val nombre = TextView(ctx).apply {
@@ -110,20 +171,38 @@ class AjustesZonasSheet : BottomSheetDialogFragment() {
                 // `Ampliación Unidad Nacional` no cabe en uno y cortarlo
                 // en seco deja dos colonias indistinguibles.
                 text = z.optString("l", valor)
-                TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_TitleSmall)
-                setTextColor(ContextCompat.getColor(ctx, R.color.cau_on_surface))
+                if (gala) {
+                    typeface = Gala.sans(ctx)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
+                    setTextColor(ContextCompat.getColor(ctx, R.color.gala_tinta))
+                } else {
+                    TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_TitleSmall)
+                    setTextColor(ContextCompat.getColor(ctx, R.color.cau_on_surface))
+                }
                 maxLines = 2
                 ellipsize = android.text.TextUtils.TruncateAt.END
             }
 
             val num = TextView(ctx).apply {
                 text = cuantos.toString()
-                TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_LabelMedium)
-                setTextColor(ContextCompat.getColor(ctx, R.color.cau_on_surface_muted))
+                if (gala) {
+                    typeface = Gala.serif(ctx)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f)
+                    includeFontPadding = false
+                } else {
+                    TextViewCompat.setTextAppearance(this, R.style.TextAppearance_ConvAU_LabelMedium)
+                    setTextColor(ContextCompat.getColor(ctx, R.color.cau_on_surface_muted))
+                }
                 gravity = Gravity.END
             }
 
             fun pintarEstado() {
+                if (gala) {
+                    nombre.typeface = if (caja.isChecked) Gala.sansSemi(ctx) else Gala.sans(ctx)
+                    num.setTextColor(ContextCompat.getColor(ctx,
+                        if (caja.isChecked) R.color.gala_oro_claro else R.color.gala_apagado))
+                    return
+                }
                 nombre.setTypeface(null, if (caja.isChecked) Typeface.BOLD else Typeface.NORMAL)
                 num.setTextColor(
                     ContextCompat.getColor(
@@ -142,10 +221,23 @@ class AjustesZonasSheet : BottomSheetDialogFragment() {
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 )
             )
+            if (gala) {
+                // La joya de la colonia, la misma de Clientes.
+                fila.addView(TextView(ctx).apply {
+                    val nombreZona = z.optString("l", valor)
+                    text = GalaJoyas.inicial(nombreZona)
+                    typeface = Gala.serif(ctx)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                    gravity = Gravity.CENTER
+                    includeFontPadding = false
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    GalaPiezas.joya(this, GalaJoyas.color(nombreZona), punteado = GalaJoyas.esSinZona(nombreZona), alfaBorde = 0x99)
+                }, LinearLayout.LayoutParams(dp(34f), dp(34f)).also { it.marginStart = dp(2f) })
+            }
             fila.addView(
                 nombre,
                 LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).also {
-                    it.marginStart = dp(6f)
+                    it.marginStart = dp(if (gala) 12f else 6f)
                 }
             )
             fila.addView(
@@ -164,19 +256,21 @@ class AjustesZonasSheet : BottomSheetDialogFragment() {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
-            p.bottomMargin = dp(6f)
+            // En Gala, juntos en un grupo de vidrio; en la v432, tarjetas separadas.
+            p.bottomMargin = if (gala) 0 else dp(6f)
             lista.addView(fila, p)
             cajas.add(Fila(valor, caja, cuantos))
+            primeraFila = false
         }
 
-        btnAplicar = view.findViewById<MaterialButton>(R.id.ajZonasAplicar).apply {
+        btnAplicar = view.findViewById<TextView>(R.id.ajZonasAplicar).apply {
             setOnClickListener {
                 alAplicar?.invoke(cajas.filter { it.caja.isChecked }.map { it.v })
                 dismiss()
             }
         }
 
-        view.findViewById<MaterialButton>(R.id.ajZonasLimpiar).setOnClickListener {
+        view.findViewById<View>(R.id.ajZonasLimpiar).setOnClickListener {
             for (f in cajas) f.caja.isChecked = false
         }
 

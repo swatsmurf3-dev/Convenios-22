@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  EL TEMA DE LAS PANTALLAS GALA QUE ESCRIBEN (v437).
+
+  Las pantallas Gala se pintan a mano (colores, letras y fondos en el código
+  y en sus layouts), pero lo que dibuja el sistema sale del tema: el cursor
+  y las asas de una caja de texto, la selección, las casillas, los
+  interruptores y los botones de los diálogos de confirmación. Con el tema
+  de siempre todo eso salía en el naranja de la v432 encima del oro.
+
+  Hereda TODO de Theme.ConvAU (Material 3: nunca mezclar con M2, CLAUDE.md
+  §7) y solo cambia el color de la marca y el fondo. Lo usa
+  AjustesPanelSheet con Gala.PANELES; con el interruptor apagado ni se lee.
+-->
+<resources>
+
+    <style name="Theme.ConvAU.Gala" parent="Theme.ConvAU">
+        <item name="colorPrimary">@color/gala_oro</item>
+        <item name="colorOnPrimary">@color/gala_sobre_oro</item>
+        <item name="colorAccent">@color/gala_oro</item>
+        <item name="android:colorAccent">@color/gala_oro</item>
+        <item name="colorControlActivated">@color/gala_oro</item>
+        <item name="android:colorControlActivated">@color/gala_oro</item>
+        <item name="colorControlNormal">@color/gala_tenue</item>
+        <item name="android:colorControlNormal">@color/gala_tenue</item>
+        <item name="colorControlHighlight">@color/gala_vidrio_toque</item>
+        <item name="android:textColorHighlight">@color/gala_oro_borde_suave</item>
+        <item name="android:colorBackground">@color/gala_fondo</item>
+        <item name="android:windowBackground">@color/gala_fondo</item>
+        <item name="android:statusBarColor">@color/gala_fondo</item>
+        <item name="android:navigationBarColor">@color/gala_fondo</item>
+    </style>
+</resources>
