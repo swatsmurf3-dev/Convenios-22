@@ -80,7 +80,7 @@ nativas»): antes solo copiaba XML.
 | 437 | Los paneles de Herramientas: zonas, avisos, permisos, cuenta, plantillas, firma y Centro de envío (App-Zonas) | `PANELES` | **Hecha** |
 | 438 | La hoja Mensaje: escribir y mensaje listo (App-Escribir, App-Mensaje) | `MENSAJE` | **Hecha** |
 | 439 | Nuevo y editar cliente (App-Nuevo) | `FORMULARIO` | **Hecha** |
-| 440 | Acceso y pendientes (App-Acceso, App-Pendientes) | `ACCESO`, `PENDIENTES` | pendiente |
+| 440 | Acceso y pendientes (App-Acceso, App-Pendientes) | `ACCESO`, `PENDIENTES` | **Hecha** |
 | 441 | Modo Sol Gala (App-Sol), cuando todo esté en Gala | — | pendiente |
 
 **Modo Sol mientras tanto.** Gala se ve igual con el Modo Sol encendido. Es
@@ -578,7 +578,35 @@ recursos (fondos, colores, el renglón del desplegable).
 **Cómo se comprueba:** fotos de Paparazzi del alta (arriba y abajo) y de
 la edición; `compilar-local.py` completo.
 
-## 12. Decisiones y por qué
+## 12. v440 en detalle · Acceso y pendientes (`Gala.ACCESO`, `Gala.PENDIENTES`)
+
+**Acceso (App-Acceso).** El login nuevo (`LoginSheet` con
+`usarLoginNuevo`) infla `lg_login_gala.xml` con el tema Gala: los mismos
+ids y tipos que `lg_login.xml`, en el mismo orden, porque `LoginSheet` y
+`LoginAnimador` (la entrada escalonada, el destello de Entrar, el revelado)
+los buscan por id. La marca «C · Conv·AU · COBRANZA DE CAMPO», el rótulo en
+oro («Acceso de gestores», o «Cartera de Angel» cuando ya se sabe), «Inicia
+tu *jornada*» en serif, las cajas de vidrio, «Recordar equipo» con su
+casilla de oro, «Olvidé mi clave» en oro claro, Entrar en oro y el pie
+«Servidor en línea». El horizonte de barras queda oculto. **La
+autenticación, el desempate de carteras, el cambio de gestor y el revelado
+no cambian** (el revelado conserva su dibujo).
+
+**Pendientes (App-Pendientes).** El panel de la campana y los pendientes
+de un cliente son Compose y toman su paleta y su letra de un solo lugar al
+principio de cada pantalla: con `Gala.PENDIENTES` ese lugar entrega los
+colores y la letra Gala (fondo, vidrio, tinta, oro, salvia para «Cumplió»,
+rosa para «Se pasó», serif para los títulos). **Mismos renglones, mismo
+orden y mismas acciones.**
+
+**Lo que no se copia del lienzo:** el texto de bienvenida del acceso («Tu
+cartera, en orden…») y, en los pendientes, la cabecera grande con «Anotar»
+y las píldoras de filtro: no existen en la app.
+
+**Cómo se comprueba:** fotos de Paparazzi del acceso, del panel del día y
+de los pendientes de un cliente; `compilar-local.py` completo.
+
+## 13. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -630,3 +658,7 @@ la edición; `compilar-local.py` completo.
   layout. Por eso basta un layout Gala con los mismos ids y tipos (y en el
   mismo orden) y `FormularioGala` para lo que el código pinta en caliente,
   que con el interruptor apagado devuelve los mismos recursos de la v432.
+
+- **Los pendientes por paleta, no por pantalla nueva.** Ya eran Compose con
+  la paleta en un solo lugar: cambiarla detrás del interruptor los lleva a
+  Gala sin tocar un renglón de su lógica.

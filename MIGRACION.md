@@ -125,7 +125,7 @@ El plan, el orden y lo que hace cada versión: `PLAN-GALA.md`. v433: la barra
 de abajo y Clientes. v434: Hoy (tablero, zona y ruta del banco). v435: la ficha
 del cliente. v436: las listas de Mensajes y Herramientas (la pestaña Ajustes). v437:
 los paneles que abren esas listas (zonas, plantillas, firma, avisos, permisos, mi
-cuenta y el Centro de envío). v438: la hoja Mensaje (escribir y el mensaje listo). v439: nuevo y editar cliente.
+cuenta y el Centro de envío). v438: la hoja Mensaje (escribir y el mensaje listo). v439: nuevo y editar cliente. v440: el acceso y los pendientes.
 
 ## Lo que no se migra
 

@@ -287,9 +287,11 @@ class LoginSheet : BottomSheetDialogFragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-        val contextoConTema = android.view.ContextThemeWrapper(requireContext(), R.style.Theme_ConvAU)
+        // v440 · El acceso en Gala (Gala.ACCESO): su tema (cursor y selección en oro) y su layout.
+        val tema = if (usarLoginNuevo && Gala.ACCESO) R.style.Theme_ConvAU_Gala else R.style.Theme_ConvAU
+        val contextoConTema = android.view.ContextThemeWrapper(requireContext(), tema)
         val inflaterConTema = inflater.cloneInContext(contextoConTema)
-        val cual = if (usarLoginNuevo) R.layout.lg_login else R.layout.lg_login_boleto
+        val cual = if (usarLoginNuevo) (if (Gala.ACCESO) R.layout.lg_login_gala else R.layout.lg_login) else R.layout.lg_login_boleto
         return inflaterConTema.inflate(cual, container, false)
     }
 
@@ -383,6 +385,7 @@ class LoginSheet : BottomSheetDialogFragment() {
 
         val anim = LoginAnimador(view)
         animador = anim
+        if (Gala.ACCESO) vestirGala(view)
 
         val usuario = view.findViewById<EditText>(R.id.lgUsuario)
         val pass = view.findViewById<EditText>(R.id.lgPass)
@@ -404,7 +407,9 @@ class LoginSheet : BottomSheetDialogFragment() {
                 error.visibility = View.GONE
             } else {
                 error.setTextColor(androidx.core.content.ContextCompat.getColor(
-                    requireContext(), if (ok) R.color.lg_verde else R.color.lg_error))
+                    requireContext(),
+                    if (Gala.ACCESO) (if (ok) R.color.gala_salvia else R.color.gala_rosa)
+                    else (if (ok) R.color.lg_verde else R.color.lg_error)))
                 error.text = msg
                 error.visibility = View.VISIBLE
             }
@@ -426,7 +431,8 @@ class LoginSheet : BottomSheetDialogFragment() {
 
         fun pintarRecordar() {
             recordarCaja.setBackgroundResource(
-                if (recordar) R.drawable.lg_check_on else R.drawable.lg_check_off
+                if (Gala.ACCESO) (if (recordar) R.drawable.gala_check_on else R.drawable.gala_check_off)
+                else (if (recordar) R.drawable.lg_check_on else R.drawable.lg_check_off)
             )
         }
         pintarRecordar()
@@ -440,7 +446,8 @@ class LoginSheet : BottomSheetDialogFragment() {
             ojo.setColorFilter(
                 androidx.core.content.ContextCompat.getColor(
                     requireContext(),
-                    if (passVisible) R.color.lg_naranja else R.color.lg_marcador
+                    if (Gala.ACCESO) (if (passVisible) R.color.gala_oro else R.color.gala_tenue)
+                    else (if (passVisible) R.color.lg_naranja else R.color.lg_marcador)
                 )
             )
         }
@@ -585,6 +592,28 @@ class LoginSheet : BottomSheetDialogFragment() {
         }
 
         anim.entradaLogin()
+    }
+
+    /**
+     * v440 · El acceso en Gala: el fondo con su luz y el título con la cola en
+     * cursiva («Inicia tu *jornada*»). Lo demás ya viene en lg_login_gala.xml.
+     */
+    private fun vestirGala(view: View) {
+        try {
+            view.findViewById<View>(R.id.lgRoot)?.background = GalaFondo(requireContext())
+            view.findViewById<TextView>(R.id.lgTitular)?.let { t ->
+                val sb = android.text.SpannableStringBuilder("Inicia tu ")
+                val desde = sb.length
+                sb.append("jornada")
+                sb.setSpan(FuenteSpanGala(Gala.serifItalica(requireContext()),
+                    androidx.core.content.ContextCompat.getColor(requireContext(), R.color.gala_oro_claro)),
+                    desde, sb.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                t.text = sb
+                t.contentDescription = "Inicia tu jornada"
+            }
+        } catch (err: Throwable) {
+            Traza.anota("LoginSheet.vestirGala", err)
+        }
     }
 
     /**
