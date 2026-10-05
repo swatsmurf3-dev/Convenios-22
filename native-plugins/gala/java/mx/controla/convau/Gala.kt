@@ -58,6 +58,16 @@ object Gala {
      */
     const val FICHA = true
 
+    /**
+     * v436 · Mensajes y Herramientas en Gala: las dos listas (son la misma
+     * pantalla, AjustesSheet, y cambiar de pestaña la repinta en sitio: por
+     * eso van juntas). Mensajes con el chip del horario y la tarjeta del
+     * Centro de envío; Herramientas con la tarjeta del gestor y sus cifras.
+     * La pestaña Ajustes pasa a llamarse «Herramientas». false = las listas
+     * de la v432 (AjustesSheet sin AjustesGala). PLAN-GALA.md §8.
+     */
+    const val MENUS = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

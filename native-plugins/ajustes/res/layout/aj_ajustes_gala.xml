@@ -1,0 +1,463 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  MENSAJES Y HERRAMIENTAS EN GALA (v436) — los tableros «App-Mensajes» y
+  «App-Herramientas» del lienzo. Ver PLAN-GALA.md §8. Lo infla AjustesSheet
+  con Gala.MENUS y lo pinta AjustesGala; con el interruptor apagado este
+  archivo ni se infla y aj_ajustes.xml sigue entero.
+
+  Las dos pestañas son esta misma pantalla: arriba el rótulo (la fecha o
+  «AJUSTES») con el chip del horario en Mensajes, el título y, según la
+  pestaña, la tarjeta del Centro de envío o la del gestor con sus cifras;
+  debajo, las secciones con sus filas (las agrega el código: vienen del
+  contrato de siempre). Encima, la barra de abajo.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/agRaiz"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/gala_fondo">
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/agScroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:overScrollMode="never"
+        android:paddingBottom="128dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/agColumna"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:orientation="vertical"
+            android:paddingStart="20dp"
+            android:paddingTop="20dp"
+            android:paddingEnd="20dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:minHeight="32dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/agRotulo"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:letterSpacing="0.24"
+                    android:maxLines="1"
+                    android:textAppearance="@style/TextAppearance.Gala.Rotulo"
+                    android:textColor="@color/gala_oro"
+                    android:textSize="11.5sp"
+                    tools:text="LUNES · 5 DE OCTUBRE" />
+
+                <LinearLayout
+                    android:id="@+id/agHorario"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <FrameLayout
+                        android:layout_width="7dp"
+                        android:layout_height="7dp"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
+                        android:importantForAccessibility="no">
+
+                        <View
+                            android:id="@+id/agHorarioHalo"
+                            android:layout_width="7dp"
+                            android:layout_height="7dp"
+                            android:alpha="0" />
+
+                        <View
+                            android:id="@+id/agHorarioPunto"
+                            android:layout_width="7dp"
+                            android:layout_height="7dp" />
+                    </FrameLayout>
+
+                    <TextView
+                        android:id="@+id/agHorarioTexto"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:fontFamily="@font/gala_sans_media"
+                        android:maxLines="1"
+                        android:textSize="12.5sp"
+                        tools:text="11:20 · en horario" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/agTitulo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textAppearance="@style/TextAppearance.Gala.Titulo"
+                tools:text="Mensajes" />
+
+            <!-- Mensajes: la tarjeta del Centro de envío. -->
+            <FrameLayout
+                android:id="@+id/agEnvio"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <View
+                    android:id="@+id/agEnvioBrillo"
+                    android:layout_width="70dp"
+                    android:layout_height="2dp"
+                    android:layout_gravity="center_vertical"
+                    android:importantForAccessibility="no"
+                    android:visibility="invisible" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <FrameLayout
+                            android:id="@+id/agEnvioIcono"
+                            android:layout_width="46dp"
+                            android:layout_height="46dp"
+                            android:importantForAccessibility="no">
+
+                            <ImageView
+                                android:layout_width="22dp"
+                                android:layout_height="22dp"
+                                android:layout_gravity="center"
+                                android:importantForAccessibility="no"
+                                android:src="@drawable/gala_ic_llegar"
+                                android:tint="@color/gala_sobre_oro" />
+                        </FrameLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="13dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="@font/gala_sans_semi"
+                                android:text="Centro de envío"
+                                android:textColor="@color/gala_tinta"
+                                android:textSize="17sp" />
+
+                            <TextView
+                                android:id="@+id/agEnvioSub"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:textAppearance="@style/TextAppearance.Gala.Texto"
+                                android:textSize="13sp"
+                                tools:text="Avance de hoy: 6 de 18 enviados" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/agEnvioCifraFila"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:baselineAligned="true"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/agEnvioCifra"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:importantForAccessibility="no"
+                            android:includeFontPadding="false"
+                            android:letterSpacing="-0.03"
+                            android:maxLines="1"
+                            android:textAppearance="@style/TextAppearance.Gala.Cifra"
+                            android:textSize="78sp"
+                            tools:text="12" />
+
+                        <TextView
+                            android:id="@+id/agEnvioUnidad"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:fontFamily="@font/gala_serif_italica"
+                            android:importantForAccessibility="no"
+                            android:includeFontPadding="false"
+                            android:maxLines="1"
+                            android:textColor="@color/gala_oro_claro"
+                            android:textSize="26sp"
+                            tools:text="por enviar" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/agEnvioMarcas"
+                        android:layout_width="match_parent"
+                        android:layout_height="26dp"
+                        android:layout_marginTop="14dp"
+                        android:gravity="bottom"
+                        android:importantForAccessibility="no"
+                        android:orientation="horizontal" />
+
+                    <LinearLayout
+                        android:id="@+id/agEnvioPie"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/agEnvioEnviados"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:textAppearance="@style/TextAppearance.Gala.Nota"
+                            android:textSize="12sp"
+                            tools:text="6 enviados" />
+
+                        <TextView
+                            android:id="@+id/agEnvioPendientes"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textAppearance="@style/TextAppearance.Gala.Nota"
+                            android:textSize="12sp"
+                            tools:text="12 pendientes" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/agEnvioSigue"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="14dp"
+                        android:paddingTop="12dp"
+                        android:paddingEnd="14dp"
+                        android:paddingBottom="12dp">
+
+                        <TextView
+                            android:id="@+id/agEnvioSigueJoya"
+                            android:layout_width="38dp"
+                            android:layout_height="38dp"
+                            android:gravity="center"
+                            android:importantForAccessibility="no"
+                            android:includeFontPadding="false"
+                            android:textAppearance="@style/TextAppearance.Gala.Iniciales"
+                            android:textSize="17sp"
+                            tools:text="MC" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:letterSpacing="0.18"
+                                android:text="Sigue"
+                                android:textAppearance="@style/TextAppearance.Gala.Rotulo"
+                                android:textColor="@color/gala_apagado"
+                                android:textSize="10sp" />
+
+                            <TextView
+                                android:id="@+id/agEnvioSigueNombre"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:ellipsize="end"
+                                android:fontFamily="@font/gala_sans_semi"
+                                android:maxLines="1"
+                                android:textColor="@color/gala_tinta"
+                                android:textSize="14.5sp"
+                                tools:text="Martha Patricia Castillo" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/agEnvioSigueZona"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:maxWidth="110dp"
+                            android:textAppearance="@style/TextAppearance.Gala.Nota"
+                            tools:text="Echeverría" />
+                    </LinearLayout>
+
+                    <!-- El botón: el texto y la flecha juntos, centrados (una flecha
+                         como drawable del TextView se va a la orilla). -->
+                    <LinearLayout
+                        android:id="@+id/agEnvioBoton"
+                        android:layout_width="match_parent"
+                        android:layout_height="56dp"
+                        android:layout_marginTop="14dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:orientation="horizontal"
+                        android:stateListAnimator="@animator/gala_toque">
+
+                        <TextView
+                            android:id="@+id/agEnvioBotonTexto"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:fontFamily="@font/gala_sans_negrita"
+                            android:importantForAccessibility="no"
+                            android:maxLines="1"
+                            android:textColor="@color/gala_sobre_oro"
+                            android:textSize="16sp"
+                            tools:text="Seguir enviando" />
+
+                        <ImageView
+                            android:id="@+id/agEnvioBotonFlecha"
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:layout_marginStart="9dp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/gala_ic_flecha" />
+                    </LinearLayout>
+                </LinearLayout>
+            </FrameLayout>
+
+            <!-- Herramientas: la tarjeta del gestor y sus cifras. -->
+            <LinearLayout
+                android:id="@+id/agGestorBloque"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="vertical"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <LinearLayout
+                    android:id="@+id/agGestorTarjeta"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="18dp">
+
+                    <TextView
+                        android:id="@+id/agGestorInicial"
+                        android:layout_width="60dp"
+                        android:layout_height="60dp"
+                        android:gravity="center"
+                        android:importantForAccessibility="no"
+                        android:includeFontPadding="false"
+                        android:textAppearance="@style/TextAppearance.Gala.Iniciales"
+                        android:textColor="@color/gala_oro_claro"
+                        android:textSize="28sp"
+                        tools:text="A" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/agGestorNombre"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:fontFamily="@font/gala_sans_semi"
+                            android:maxLines="1"
+                            android:textColor="@color/gala_tinta"
+                            android:textSize="19sp"
+                            tools:text="Angel" />
+
+                        <TextView
+                            android:id="@+id/agGestorCartera"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:textAppearance="@style/TextAppearance.Gala.Texto"
+                            tools:text="Cartera de Angel" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:gravity="top"
+                            android:orientation="horizontal">
+
+                            <!-- Arriba y no centrado: «Sin conexión…» puede ir en dos renglones. -->
+                            <View
+                                android:id="@+id/agGestorPunto"
+                                android:layout_width="7dp"
+                                android:layout_height="7dp"
+                                android:layout_marginTop="5dp"
+                                android:importantForAccessibility="no" />
+
+                            <TextView
+                                android:id="@+id/agGestorConexion"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="6dp"
+                                android:layout_weight="1"
+                                android:ellipsize="end"
+                                android:maxLines="2"
+                                android:textAppearance="@style/TextAppearance.Gala.Nota"
+                                tools:text="Conectado" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/agCifras"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal" />
+            </LinearLayout>
+
+            <!-- Las secciones con sus filas (del contrato de siempre). -->
+            <LinearLayout
+                android:id="@+id/agSecciones"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <include
+        layout="@layout/sh_nav"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom" />
+
+</FrameLayout>

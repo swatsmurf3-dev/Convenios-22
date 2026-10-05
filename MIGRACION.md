@@ -123,7 +123,7 @@ nativas. Se lleva pantalla por pantalla, cada una con su interruptor en
 `native-plugins/gala/java/.../Gala.kt` y la pantalla de antes viva debajo.
 El plan, el orden y lo que hace cada versión: `PLAN-GALA.md`. v433: la barra
 de abajo y Clientes. v434: Hoy (tablero, zona y ruta del banco). v435: la ficha
-del cliente.
+del cliente. v436: las listas de Mensajes y Herramientas (la pestaña Ajustes).
 
 ## Lo que no se migra
 

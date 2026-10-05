@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Gala (v436) · una fila de Mensajes o Herramientas: el ícono en su cuadro
+  de color, el título, el subtítulo y a la derecha la flecha (si abre algo)
+  o el botón de la fila (Vaciar, Encender…). Viene del contrato de siempre
+  (AjustesContrato); el vidrio del grupo lo pone el código.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/agfFila"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:minHeight="66dp"
+    android:orientation="horizontal"
+    android:paddingStart="14dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="14dp"
+    android:paddingBottom="10dp">
+
+    <FrameLayout
+        android:id="@+id/agfCuadro"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:importantForAccessibility="no">
+
+        <ImageView
+            android:id="@+id/agfIcono"
+            android:layout_width="19dp"
+            android:layout_height="19dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            tools:src="@drawable/gala_ic_pin" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="13dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/agfTitulo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/gala_sans_semi"
+            android:textColor="@color/gala_tinta"
+            android:textSize="15sp"
+            tools:text="Gestionar zonas" />
+
+        <TextView
+            android:id="@+id/agfSub"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textAppearance="@style/TextAppearance.Gala.Nota"
+            tools:text="13 zonas activas" />
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/agfFlecha"
+        android:layout_width="17dp"
+        android:layout_height="17dp"
+        android:layout_marginStart="10dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/gala_ic_chevron"
+        android:tint="@color/gala_apagado"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/agfBoton"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_marginStart="10dp"
+        android:fontFamily="@font/gala_sans_semi"
+        android:gravity="center"
+        android:minWidth="88dp"
+        android:paddingStart="18dp"
+        android:paddingEnd="18dp"
+        android:stateListAnimator="@animator/gala_toque"
+        android:textSize="14sp"
+        android:visibility="gone"
+        tools:text="Vaciar"
+        tools:visibility="visible" />
+</LinearLayout>

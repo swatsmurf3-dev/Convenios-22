@@ -76,18 +76,19 @@ nativas»): antes solo copiaba XML.
 | 433 | Base Gala · barra inferior · **Clientes** (App-Clientes, -García, -AZ, -Zona) | `BARRA`, `CLIENTES` | **Hecha** |
 | 434 | Hoy: tablero, zona y ruta del banco (App-Hoy, App-Zona, App-Ruta) | `HOY` | **Hecha** |
 | 435 | Ficha del cliente (App-Ficha) | `FICHA` | **Hecha** |
-| 436 | Mensajes: menú, escribir y mensaje listo (App-Mensajes, App-Escribir, App-Mensaje) | `MENSAJES` | pendiente |
-| 437 | Herramientas: Ajustes, paneles y zonas (App-Herramientas, App-Zonas) | `HERRAMIENTAS` | pendiente |
-| 438 | Nuevo y editar cliente (App-Nuevo) | `FORMULARIO` | pendiente |
-| 439 | Acceso y pendientes (App-Acceso, App-Pendientes) | `ACCESO`, `PENDIENTES` | pendiente |
-| 440 | Modo Sol Gala (App-Sol), cuando todo esté en Gala | — | pendiente |
+| 436 | Mensajes y Herramientas: las dos listas (App-Mensajes, App-Herramientas) | `MENUS` | **Hecha** |
+| 437 | Los paneles de Herramientas: zonas, avisos, permisos, cuenta, plantillas, firma y Centro de envío (App-Zonas) | `PANELES` | pendiente |
+| 438 | La hoja Mensaje: escribir y mensaje listo (App-Escribir, App-Mensaje) | `MENSAJE` | pendiente |
+| 439 | Nuevo y editar cliente (App-Nuevo) | `FORMULARIO` | pendiente |
+| 440 | Acceso y pendientes (App-Acceso, App-Pendientes) | `ACCESO`, `PENDIENTES` | pendiente |
+| 441 | Modo Sol Gala (App-Sol), cuando todo esté en Gala | — | pendiente |
 
 **Modo Sol mientras tanto.** Gala se ve igual con el Modo Sol encendido. Es
 lo mismo que pasa hoy con el resto de la app: `tema/values-night/` no llega
 al APK (el CI copia `tema/values/` y la copia genérica solo mira `res/`), así
 que el Modo Sol nunca cambió los colores `cau_*` desde la v382. Se descubrió
 al preparar la v433; no se corrige aquí porque encendería una paleta que
-nadie ha visto en campo. La v440 trae el Sol de Gala (papel `#FFFDF8`, tinta
+nadie ha visto en campo. La v441 trae el Sol de Gala (papel `#FFFDF8`, tinta
 `#15120D`, oro `#7A5A1E`, joyas oscurecidas hasta 5:1).
 
 ## 5. v433 en detalle
@@ -365,7 +366,52 @@ ficha de tres pestañas con `Gala.FICHA = false`.
 ficha al corriente, vencida y de ruta (arriba y abajo), y el aviso de número
 copiado.
 
-## 8. Decisiones y por qué
+## 8. v436 en detalle · Mensajes y Herramientas (`Gala.MENUS`)
+
+Las dos pestañas son la MISMA `AjustesSheet` (la lista de filas que arma
+`AjustesContrato` y atiende `AjustesNativos`), y pasar de una a otra repinta
+la misma pantalla: por eso las dos cambian juntas, con un solo interruptor.
+Con `Gala.MENUS`, `AjustesSheet` infla `aj_ajustes_gala.xml` y la pinta
+`AjustesGala`; con `false`, la lista de la v432. Los paneles que abren las
+filas (zonas, avisos, plantillas…) siguen como están hasta la v437, y la
+hoja Mensaje hasta la v438. Ninguna fila cambia de lugar ni de acción: el
+contrato es el de siempre.
+
+**Las dos:** rótulo y título (serif 48); cada sección, su rótulo; las filas
+en grupos de vidrio con su ícono en un cuadro de color, título, subtítulo y
+a la derecha la flecha (si abre algo) o el botón de la fila (Vaciar,
+Encender/Apagar), con la misma pregunta de siempre cuando la lleva.
+
+**Mensajes (App-Mensajes):** «LUNES · 5 DE OCTUBRE» y el chip del horario
+de contacto: «11:20 · en horario» (salvia) o «22:10 · fuera de horario»
+(ámbar), con el horario legal de 8:00 a 21:00 (CLAUDE.md §11). La fila del
+**Centro de envío** es una tarjeta grande: el avance de hoy («Avance de
+hoy: 6 de 18 enviados»), **«12 por enviar»** en serif, una marca por
+cliente de la cola (oro las enviadas), «SIGUE: Martha Patricia Castillo ·
+Echeverría» y el botón **Seguir enviando**. Sin envío empezado hoy: el
+subtítulo de siempre y **Empezar**. Todo abre el Centro de envío, como la
+fila.
+
+**Herramientas (App-Herramientas):** la pestaña se llama «Herramientas»
+(rótulo «AJUSTES», para quien la busque con el nombre de antes; la barra de
+abajo también cambia). Arriba, la tarjeta del gestor: su inicial en el
+anillo de oro, el nombre, «Cartera de Angel» y la conexión (como en Hoy); y
+tres cifras: **clientes** (la cartera), **zonas** (las de Gestionar zonas)
+y **para hoy** (los mismos que «Hoy te esperan»).
+
+**Datos:**
+
+| Dato | De dónde | Quién decide |
+|---|---|---|
+| Filas, secciones, botones y preguntas | `AjustesContrato` (sin cambios) | `AjustesContrato` |
+| Horario, avance del Centro (cuántos, cuál sigue), cifras del gestor, textos | `MenusGala` (nuevo, `nucleo/`, JUnit): el avance de `smsProgreso_<hoy>` (el de `CentroEnvio.subtituloFila`), los nombres por clave en la cartera nativa; «para hoy» con `HoyGala` | `MenusGala` |
+| Conexión | `FirebaseNativeBridge` | — |
+
+**Cómo se comprueba:** `MenusGalaTest` (horario en sus bordes, avance con
+y sin envío, el que sigue, cifras y textos nunca vacíos); fotos de
+Paparazzi de Mensajes (con avance y sin él) y de Herramientas.
+
+## 9. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -390,3 +436,8 @@ copiado.
 - **Ficha: el nombre entero en serif, sin partirlo en cursiva.** El lienzo
   ponía los apellidos en cursiva, pero el nombre llega en los dos órdenes
   (CLAUDE.md §10) y la app no sabe dónde empiezan los apellidos.
+- **Mensajes y Herramientas, juntas.** Son la misma pantalla (cambiar de
+  pestaña la repinta en sitio); con dos interruptores, cambiar de pestaña
+  tendría que cambiar de layout en caliente.
+- **Las versiones se re-planearon en la v436**: los paneles (v437) y la hoja
+  Mensaje (v438) van aparte de las listas; cada uno es su propia pantalla.
