@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gala (v439) · el fondo de una hoja que sube: vidrio oscuro, esquinas de arriba redondas. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:topLeftRadius="30dp" android:topRightRadius="30dp" />
+    <gradient
+        android:angle="270"
+        android:endColor="@color/gala_hoja_abajo"
+        android:startColor="@color/gala_hoja_arriba" />
+    <stroke android:width="1dp" android:color="#1FFFFFFF" />
+</shape>

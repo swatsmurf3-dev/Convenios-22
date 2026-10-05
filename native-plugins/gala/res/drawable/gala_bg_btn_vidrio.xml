@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gala (v439) · el botón secundario: vidrio con su borde y la onda en oro tenue. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#24D9C08A">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="16dp" />
+            <solid android:color="#0BFFFFFF" />
+            <stroke android:width="1dp" android:color="#1FFFFFFF" />
+        </shape>
+    </item>
+</ripple>

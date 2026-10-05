@@ -88,6 +88,15 @@ object Gala {
      */
     const val MENSAJE = true
 
+    /**
+     * v439 · Nuevo y editar cliente en Gala: la misma NuevoClienteSheet
+     * (alta y edición) con sheet_nuevo_cliente_gala.xml (los mismos ids) y
+     * lo que pinta en caliente por FormularioGala. Mismos campos, mismo
+     * orden, mismo guardado. false = el formulario de la v432 (EditarClienteSheet,
+     * el camino de JS, no cambia nunca). PLAN-GALA.md §11.
+     */
+    const val FORMULARIO = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

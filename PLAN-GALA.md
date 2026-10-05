@@ -79,7 +79,7 @@ nativas»): antes solo copiaba XML.
 | 436 | Mensajes y Herramientas: las dos listas (App-Mensajes, App-Herramientas) | `MENUS` | **Hecha** |
 | 437 | Los paneles de Herramientas: zonas, avisos, permisos, cuenta, plantillas, firma y Centro de envío (App-Zonas) | `PANELES` | **Hecha** |
 | 438 | La hoja Mensaje: escribir y mensaje listo (App-Escribir, App-Mensaje) | `MENSAJE` | **Hecha** |
-| 439 | Nuevo y editar cliente (App-Nuevo) | `FORMULARIO` | pendiente |
+| 439 | Nuevo y editar cliente (App-Nuevo) | `FORMULARIO` | **Hecha** |
 | 440 | Acceso y pendientes (App-Acceso, App-Pendientes) | `ACCESO`, `PENDIENTES` | pendiente |
 | 441 | Modo Sol Gala (App-Sol), cuando todo esté en Gala | — | pendiente |
 
@@ -540,7 +540,45 @@ nuevo que calcular: no hay archivo puro nuevo.
 y número libre), con el mensaje listo, generando y con un aviso junto a
 su campo; `compilar-local.py` completo.
 
-## 11. Decisiones y por qué
+## 11. v439 en detalle · Nuevo y editar cliente (`Gala.FORMULARIO`)
+
+Alta y edición son la MISMA hoja (`NuevoClienteSheet`; al editar,
+`FormularioNativo` le pone «Editar cliente» y quita el número), así que van
+juntas con un solo interruptor. **Ningún campo cambia, ni su orden, ni lo
+que se guarda**: `guardarCliente` y `limpiarForm` (CLAUDE.md §2) no se
+tocan, ni `FormularioCliente`, ni la cámara, el GPS o el escaneo.
+
+Con `Gala.FORMULARIO`, `NuevoClienteSheet` infla
+`sheet_nuevo_cliente_gala.xml` (los mismos ids que `sheet_nuevo_cliente.xml`)
+y lo que el código pinta en tiempo de ejecución (el tipo Convenio/Ruta, la
+revisión del escaneo, los colores de la fecha y de los avisos) sale de
+`FormularioGala`, que con el interruptor apagado devuelve exactamente los
+recursos de la v432. `EditarClienteSheet` (el camino de JS) no cambia.
+
+**La hoja (App-Nuevo):** fondo de vidrio oscuro con la agarradera; el
+rótulo «ALTA DE CLIENTE» y el título en serif («Nuevo cliente» o «Editar
+cliente», el que ponga la app) con su explicación; las secciones con su
+título en serif (Datos del cliente · Condiciones del convenio · Zona y
+notas · Ubicación · Fotos · Escaneo), sin el número delante.
+
+| Pieza | En Gala |
+|---|---|
+| Rótulo de cada campo | Espaciado 10.5 («NÚMERO DE CLIENTE») |
+| Cajas de texto, día de pago, zona, fecha | Vidrio de 52dp, radio 16, borde en oro al escribir |
+| Tipo (Convenio · Ruta) | Segmentado: el elegido en oro |
+| Resumen del convenio | Tarjeta de vidrio con el texto en tinta |
+| Obtener ubicación · Elegir en mapa · ver en mapa | Botones de vidrio con su ícono de línea (sin emoji) |
+| Fotos | Los dos cuadros con el ícono de persona y de casa; «Cámara» en vidrio |
+| Escanear | Botón de vidrio con la cámara; la revisión con Aplicar en oro |
+| Guardar cliente | Oro, 56dp; Cancelar en texto tenue |
+
+**Datos:** nada nuevo que calcular; `FormularioGala` solo elige
+recursos (fondos, colores, el renglón del desplegable).
+
+**Cómo se comprueba:** fotos de Paparazzi del alta (arriba y abajo) y de
+la edición; `compilar-local.py` completo.
+
+## 12. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -587,3 +625,8 @@ su campo; `compilar-local.py` completo.
   internas, sin cambiar) y devuelve las mismas secciones vivas: la
   validación, el plegado al llegar el mensaje y lo que viaja al generar no
   distinguen cuál pintó.
+- **El formulario con un layout gemelo y un elector de recursos, no con un
+  renderizador.** El alta no se pinta por esquema: son vistas fijas en un
+  layout. Por eso basta un layout Gala con los mismos ids y tipos (y en el
+  mismo orden) y `FormularioGala` para lo que el código pinta en caliente,
+  que con el interruptor apagado devuelve los mismos recursos de la v432.

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  EL FORMULARIO DE CLIENTE EN GALA (v437 · v439): los mismos tres estilos
+  que el CI agrega para el formulario de la v432 (NsEtiquetaSeccion,
+  NsEtiquetaCampo, NsCampoTexto), con la letra y el vidrio de Gala. Los usa
+  sheet_nuevo_cliente_gala.xml (Gala.FORMULARIO); el de la v432 sigue con
+  los suyos.
+-->
+<resources>
+
+    <!-- El título de cada sección, en serif. -->
+    <style name="GalaFormSeccion">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/gala_serif</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/gala_tinta</item>
+        <item name="android:textSize">25sp</item>
+        <item name="android:layout_marginTop">8dp</item>
+        <item name="android:layout_marginBottom">14dp</item>
+    </style>
+
+    <!-- El rótulo de un campo, espaciado («NÚMERO DE CLIENTE»). -->
+    <style name="GalaFormEtiqueta">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/gala_sans_semi</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:letterSpacing">0.2</item>
+        <item name="android:textColor">@color/gala_tenue</item>
+        <item name="android:textSize">10.5sp</item>
+        <item name="android:layout_marginBottom">7dp</item>
+    </style>
+
+    <!-- La caja de texto: vidrio de 52dp, el borde en oro al escribir. -->
+    <style name="GalaFormCampo">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">52dp</item>
+        <item name="android:background">@drawable/gala_bg_campo</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:fontFamily">@font/gala_sans</item>
+        <item name="android:textColor">@color/gala_tinta</item>
+        <item name="android:textColorHint">@color/gala_apagado</item>
+        <item name="android:textSize">15.5sp</item>
+        <item name="android:textCursorDrawable">@drawable/gala_cursor</item>
+        <item name="android:layout_marginBottom">16dp</item>
+    </style>
+</resources>
