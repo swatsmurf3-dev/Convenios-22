@@ -24,7 +24,10 @@ En `native-plugins/gala/java/mx/controla/convau/Gala.kt`:
 
 ## Cómo se comprobó
 
-- `herramientas/compilar-local.py` completo, con los 62 pasos del CI (ver el PR).
+- `herramientas/compilar-local.py` completo, con los 62 pasos del CI: **todo en verde** en 6.2 min,
+  hasta el APK y su verificación. JUnit: 453 pruebas, 0 fallas.
+- Validadores de fuera del CI en verde (`sol-gala`, `sin-webview`, referencias, `silencios`,
+  `hilos`, `raiz-de-hoja`, `marco-que-crece`, `include-pisa-id`, `balance-kotlin`).
 - JUnit: `HoyGalaTest` comprueba que la parada trae su teléfono, y vacío cuando no tiene. La
   puerta de WhatsApp sigue probada en `ClientesGalaTest`.
 - Fotos con Paparazzi de la zona y de la ruta del banco, normal y con el Sol. Las de Clientes
