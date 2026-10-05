@@ -17,8 +17,11 @@
   Las transparencias van en ARGB: 0B = 4.5 %, 0F = 6 %, 17 = 9 %,
   1F = 12 %, 24 = 14 %, 59 = 35 %, 8C = 55 %, EB = 92 %, F0 = 94 %.
 
-  SIN values-night: con el Modo Sol encendido Gala se ve igual (ver
-  PLAN-GALA.md §4). El Sol de Gala llega en la v440.
+  EL MODO SOL (v441) vive en values-night/colors_gala.xml, con los MISMOS
+  nombres: el Sol es el modo noche de Android (ver
+  tema/values-night/colors_convau.xml y PLAN-GALA.md §13). Si se agrega un
+  color aquí, se agrega allá con su versión sobre papel
+  (herramientas/sol-gala.py lo comprueba).
 -->
 <resources>
 
@@ -76,5 +79,28 @@
     <color name="gala_rosa_borde">#8CF0B8B8</color>
     <color name="gala_salvia_borde">#809CCFAF</color>
     <color name="gala_ambar_borde">#B3E9C47E</color>
+
+    <!-- ── Lo que estaba escrito en los XML (v441: para que cambie con el Sol) ── -->
+    <!-- La caja de texto y la casilla, sin tocar. -->
+    <color name="gala_vidrio_campo">#0AFFFFFF</color>
+    <color name="gala_borde_casilla">#40FFFFFF</color>
+    <!-- La agarradera de las hojas. -->
+    <color name="gala_agarre">#2EFFFFFF</color>
+    <!-- La onda al tocar el botón de oro. -->
+    <color name="gala_toque_oro">#33FFFFFF</color>
+    <!-- El borde de la caja con el foco. -->
+    <color name="gala_oro_foco">#99D9C08A</color>
+    <!-- La tarjeta de información, y su borde. -->
+    <color name="gala_oro_velo_tenue">#0FD9C08A</color>
+    <color name="gala_oro_borde_tenue">#38D9C08A</color>
+    <!-- El texto de oro velado (lo que se puede agregar). -->
+    <color name="gala_oro_velado">#73D9C08A</color>
+    <!-- El número sobre su tarjeta y el teléfono debajo. -->
+    <color name="gala_tinta_tarjeta">#F6F1E6</color>
+    <color name="gala_tinta_telefono">#EFE7D6</color>
+    <!-- La sombra del texto sobre la tarjeta del número y sobre el mapa.
+         Con el Sol no hay sombra: sobre papel, ensucia. -->
+    <color name="gala_sombra_texto">#99000000</color>
+    <color name="gala_sombra_mapa">#CC000000</color>
 
 </resources>

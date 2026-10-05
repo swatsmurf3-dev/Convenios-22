@@ -110,20 +110,21 @@ class AjustesGala(private val act: AjustesSheet) {
         try {
             act.window.statusBarColor = color(R.color.gala_fondo)
             act.window.navigationBarColor = color(R.color.gala_fondo)
+            Gala.barrasDelSistema(act)
         } catch (err: Throwable) {
             Traza.anota("AjustesGala.barras", err)
         }
         raiz.background = GalaFondo(ctx)
 
         envio.background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR, intArrayOf(0x29D9C08A, 0x09FFFFFF, 0x09FFFFFF)
+            GradientDrawable.Orientation.TL_BR, intArrayOf(Gala.tono(ctx, 0x29D9C08A), Gala.tono(ctx, 0x09FFFFFF), Gala.tono(ctx, 0x09FFFFFF))
         ).apply {
             cornerRadius = Gala.dpF(ctx, 28f)
-            setStroke(dp(1f), 0x47D9C08A)
+            setStroke(dp(1f), Gala.tono(ctx, 0x47D9C08A))
         }
         envio.clipToOutline = true
         envioBrillo.background = GradientDrawable(
-            GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0x00FFFFFF, 0x14FFF0D2, 0x00FFFFFF)
+            GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Gala.tono(ctx, 0x00FFFFFF), Gala.tono(ctx, 0x14FFF0D2), Gala.tono(ctx, 0x00FFFFFF))
         )
         envioBrillo.rotation = 20f
         envioBrillo.scaleY = 150f
@@ -132,22 +133,22 @@ class AjustesGala(private val act: AjustesSheet) {
         sombraDeOro(envioIcono)
         envioSigue.background = GradientDrawable().apply {
             cornerRadius = Gala.dpF(ctx, 18f)
-            setColor(0x730B0B0D)
-            setStroke(dp(1f), 0x14FFFFFF)
+            setColor(Gala.tono(ctx, 0x730B0B0D))
+            setStroke(dp(1f), Gala.tono(ctx, 0x14FFFFFF))
         }
-        envioBoton.background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), GalaPiezas.oro(ctx, 19f), null)
+        envioBoton.background = RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x33FFFFFF)), GalaPiezas.oro(ctx, 19f), null)
         envioBoton.elevation = Gala.dpF(ctx, 8f)
         sombraDeOro(envioBoton)
         envioBotonFlecha.setColorFilter(color(R.color.gala_sobre_oro))
 
-        gestorTarjeta.background = GalaPiezas.vidrio(ctx, 26f, 0x0BFFFFFF, 0x17FFFFFF, conToque = false)
+        gestorTarjeta.background = GalaPiezas.vidrio(ctx, 26f, Gala.tono(ctx, 0x0BFFFFFF), Gala.tono(ctx, 0x17FFFFFF), conToque = false)
         gestorInicial.background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF2A251C.toInt(), 0xFF121110.toInt())
+            GradientDrawable.Orientation.TL_BR, intArrayOf(Gala.tono(ctx, 0xFF2A251C), Gala.tono(ctx, 0xFF121110))
         ).apply {
             shape = GradientDrawable.OVAL
-            setStroke(dp(2f), 0x99D9C08A.toInt())
+            setStroke(dp(2f), Gala.tono(ctx, 0x99D9C08A))
         }
-        cifras.background = GalaPiezas.vidrio(ctx, 22f, 0x0BFFFFFF, 0x17FFFFFF, conToque = false)
+        cifras.background = GalaPiezas.vidrio(ctx, 22f, Gala.tono(ctx, 0x0BFFFFFF), Gala.tono(ctx, 0x17FFFFFF), conToque = false)
     }
 
     private fun sombraDeOro(vista: View) {
@@ -215,7 +216,7 @@ class AjustesGala(private val act: AjustesSheet) {
     private fun pintarHorario(ahora: Long, tz: TimeZone) {
         val h = MenusGala.horario(ahora, tz)
         horarioTexto.text = h.texto
-        horarioTexto.setTextColor(if (h.dentro) 0xFFCFE8D8.toInt() else 0xFFF3DDB0.toInt())
+        horarioTexto.setTextColor(if (h.dentro) Gala.tono(ctx, 0xFFCFE8D8) else Gala.tono(ctx, 0xFFF3DDB0))
         horario.contentDescription = h.descripcion
         val col = if (h.dentro) cSalvia else cAmbar
         horario.background = GradientDrawable().apply {
@@ -266,7 +267,7 @@ class AjustesGala(private val act: AjustesSheet) {
             envioSigueNombre.text = sig.first
             envioSigueZona.text = sig.second
             envioSigueJoya.text = HoyContrato.iniciales(sig.first).ifEmpty { "?" }
-            GalaPiezas.joya(envioSigueJoya, GalaJoyas.color(sig.second), punteado = GalaJoyas.esSinZona(sig.second), alfaBorde = 0x99)
+            GalaPiezas.joya(envioSigueJoya, GalaJoyas.color(ctx, sig.second), punteado = GalaJoyas.esSinZona(sig.second), alfaBorde = 0x99)
             envioSigue.contentDescription = "Sigue: " + sig.first + ", " + sig.second
         }
         val tocar = View.OnClickListener {
@@ -308,8 +309,8 @@ class AjustesGala(private val act: AjustesSheet) {
                             colors = intArrayOf(color(R.color.gala_oro_boton_arriba), color(R.color.gala_oro_boton_abajo))
                             orientation = GradientDrawable.Orientation.TOP_BOTTOM
                         }
-                        esSiguiente -> setColor(0x80D9C08A.toInt())
-                        else -> setColor(0x1AFFFFFF)
+                        esSiguiente -> setColor(Gala.tono(ctx, 0x80D9C08A))
+                        else -> setColor(Gala.tono(ctx, 0x1AFFFFFF))
                     }
                 }
             }
@@ -353,7 +354,7 @@ class AjustesGala(private val act: AjustesSheet) {
         cifras.removeAllViews()
         for ((i, par) in MenusGala.cifrasGestor(clientes, zonas, paraHoy).withIndex()) {
             if (i > 0) {
-                cifras.addView(View(ctx).apply { setBackgroundColor(0x12FFFFFF) },
+                cifras.addView(View(ctx).apply { setBackgroundColor(Gala.tono(ctx, 0x12FFFFFF)) },
                     LinearLayout.LayoutParams(dp(1f), LinearLayout.LayoutParams.MATCH_PARENT))
             }
             val celda = LinearLayout(ctx).apply {
@@ -395,18 +396,18 @@ class AjustesGala(private val act: AjustesSheet) {
     /** (fondo del cuadro, tinta del ícono, ícono) de cada fila, por su clave o su ícono. */
     private fun aspecto(clave: String, icono: String): Triple<Int, Int, Int> = when {
         clave == "sol" -> Triple(Gala.conAlfa(cAmbar, 0x1F), cAmbar, R.drawable.gala_ic_sol)
-        icono == "zonas" -> Triple(0x267FC8B8, 0xFF7FC8B8.toInt(), R.drawable.gala_ic_pin)
-        icono == "avisos" -> Triple(0x1AD9C08A, cOro, R.drawable.gala_ic_campana)
-        icono == "permisos" -> Triple(0x1AD9C08A, cOro, R.drawable.gala_ic_camara)
-        icono == "memoria" -> Triple(0x1AD9C08A, cOro, R.drawable.gala_ic_memoria)
-        icono == "cuenta" -> Triple(0x1AD9C08A, cOro, R.drawable.gala_ic_persona)
-        icono == "gestor" -> Triple(0x1AD9C08A, cOro, R.drawable.gala_ic_cambiar)
-        icono == "directo" -> Triple(0x1AD9C08A, cOro, R.drawable.gala_ic_telefono)
+        icono == "zonas" -> Triple(Gala.tono(ctx, 0x267FC8B8), Gala.tono(ctx, 0xFF7FC8B8), R.drawable.gala_ic_pin)
+        icono == "avisos" -> Triple(Gala.tono(ctx, 0x1AD9C08A), cOro, R.drawable.gala_ic_campana)
+        icono == "permisos" -> Triple(Gala.tono(ctx, 0x1AD9C08A), cOro, R.drawable.gala_ic_camara)
+        icono == "memoria" -> Triple(Gala.tono(ctx, 0x1AD9C08A), cOro, R.drawable.gala_ic_memoria)
+        icono == "cuenta" -> Triple(Gala.tono(ctx, 0x1AD9C08A), cOro, R.drawable.gala_ic_persona)
+        icono == "gestor" -> Triple(Gala.tono(ctx, 0x1AD9C08A), cOro, R.drawable.gala_ic_cambiar)
+        icono == "directo" -> Triple(Gala.tono(ctx, 0x1AD9C08A), cOro, R.drawable.gala_ic_telefono)
         icono == "responder" -> Triple(Gala.conAlfa(cLila, 0x24), cLila, R.drawable.gala_ic_responder)
         icono == "plantillas" -> Triple(Gala.conAlfa(cAcero, 0x1F), cAcero, R.drawable.gala_ic_plantillas)
         icono == "firma" -> Triple(Gala.conAlfa(cAmbar, 0x1F), cAmbar, R.drawable.gala_ic_firma)
-        icono == "envio" -> Triple(0x1AD9C08A, cOro, R.drawable.gala_ic_llegar)
-        else -> Triple(0x0FFFFFFF, cTenue, R.drawable.gala_ic_info)
+        icono == "envio" -> Triple(Gala.tono(ctx, 0x1AD9C08A), cOro, R.drawable.gala_ic_llegar)
+        else -> Triple(Gala.tono(ctx, 0x0FFFFFFF), cTenue, R.drawable.gala_ic_info)
     }
 
     private fun pintarSecciones(elementos: JSONArray, saltar: JSONObject?) {

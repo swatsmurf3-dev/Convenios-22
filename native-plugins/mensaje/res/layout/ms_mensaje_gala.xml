@@ -341,7 +341,7 @@
                     android:isScrollContainer="false"
                     android:lineSpacingMultiplier="1.45"
                     android:padding="0dp"
-                    android:textColor="#F6F1E6"
+                    android:textColor="@color/gala_tinta_tarjeta"
                     android:textIsSelectable="false"
                     android:textSize="17sp" />
 

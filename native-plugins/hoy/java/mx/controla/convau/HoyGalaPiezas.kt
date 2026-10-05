@@ -49,7 +49,7 @@ class AnilloDiaGala @JvmOverloads constructor(
     private val pPista = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = grueso
-        color = 0x14FFFFFF
+        color = Gala.tono(context, 0x14FFFFFF)
     }
     private val pArco = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -60,7 +60,7 @@ class AnilloDiaGala @JvmOverloads constructor(
     private val pPuntos = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = Gala.dpF(context, 1f)
-        color = 0x33D9C08A
+        color = Gala.tono(context, 0x33D9C08A)
         pathEffect = DashPathEffect(floatArrayOf(Gala.dpF(context, 1f), Gala.dpF(context, 4f)), 0f)
     }
     private val caja = RectF()
@@ -98,7 +98,7 @@ class LineaParadasGala(
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = Gala.dpF(ctx, 2f)
-        color = 0x80D9C08A.toInt()
+        color = Gala.tono(ctx, 0x80D9C08A)
         pathEffect = DashPathEffect(floatArrayOf(Gala.dpF(ctx, 4f), Gala.dpF(ctx, 4f)), 0f)
     }
 

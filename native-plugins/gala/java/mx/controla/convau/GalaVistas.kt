@@ -64,6 +64,8 @@ class GalaFondo(
     private val pOro = Paint(Paint.ANTI_ALIAS_FLAG)
     private val pJade = Paint(Paint.ANTI_ALIAS_FLAG)
     private val pGrano = Paint().apply { alpha = 12 }
+    private val luzOro = Gala.tono(ctx, 0x33D9C08A)
+    private val luzJade = Gala.tono(ctx, 0x147FC8B8)
 
     companion object {
         private var tesela: Bitmap? = null
@@ -90,11 +92,11 @@ class GalaFondo(
         if (w <= 0f || h <= 0f) return
         pOro.shader = elipse(
             bounds.left + 0.90f * w, bounds.top - 0.08f * h, 1.20f * w, 0.45f * h,
-            0x33D9C08A, 0.58f
+            luzOro, 0.58f
         )
         pJade.shader = elipse(
             bounds.left - 0.12f * w, bounds.top + 0.50f * h, 0.90f * w, 0.40f * h,
-            0x147FC8B8, 0.62f
+            luzJade, 0.62f
         )
         if (conGrano) {
             try {
@@ -154,12 +156,12 @@ class GalaGrupo(
     private val grueso = Gala.dpF(ctx, 1f)
     private val pRelleno = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = if (opaco) 0xFFFFFFFF.toInt() else ContextCompat.getColor(ctx, R.color.gala_vidrio)
+        color = if (opaco) Gala.tono(ctx, 0xFFFFFFFF) else ContextCompat.getColor(ctx, R.color.gala_vidrio)
     }
     private val pBorde = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = grueso
-        color = 0x14FFFFFF
+        color = Gala.tono(ctx, 0x14FFFFFF)
     }
     private val pRaya = Paint().apply {
         style = Paint.Style.FILL
@@ -223,14 +225,14 @@ object GalaPiezas {
             else setStroke(Gala.dp(ctx, 1f), borde)
         }
         if (!conToque) return forma
-        val mascara = GradientDrawable().apply { cornerRadius = r; setColor(0xFFFFFFFF.toInt()) }
-        return RippleDrawable(ColorStateList.valueOf(0x24D9C08A), forma, mascara)
+        val mascara = GradientDrawable().apply { cornerRadius = r; setColor(Gala.tono(ctx, 0xFFFFFFFF)) }
+        return RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x24D9C08A)), forma, mascara)
     }
 
     /** El vidrio de un renglón de lista, con su onda. */
     fun renglon(ctx: Context, primera: Boolean, ultima: Boolean): Drawable =
         RippleDrawable(
-            ColorStateList.valueOf(0x1FFFFFFF),
+            ColorStateList.valueOf(Gala.tono(ctx, 0x1FFFFFFF)),
             GalaGrupo(ctx, primera, ultima),
             GalaGrupo(ctx, primera, ultima, opaco = true)
         )
@@ -292,12 +294,12 @@ class GalaSemana @JvmOverloads constructor(
     private val pVacio = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = Gala.dpF(context, 1f)
-        color = 0x47FFFFFF
+        color = Gala.tono(context, 0x47FFFFFF)
     }
     private val pHoy = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = Gala.dpF(context, 1.5f)
-        color = 0xBFD9C08A.toInt()
+        color = Gala.tono(context, 0xBFD9C08A)
     }
     private val pLetra = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER

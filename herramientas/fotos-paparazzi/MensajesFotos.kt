@@ -5,7 +5,9 @@ import mx.controla.convau.MensajeNativo
 import mx.controla.convau.ShellNav
 import org.junit.Test
 
-class MensajesFotos : Base() {
+class MensajesFotos : MensajesCasos(false)
+
+abstract class MensajesCasos(modoSol: Boolean) : Base(modoSol) {
 
     @Test fun pestanaMensajes() {
         foto(Montaje.raiz(abrirDesde { AjustesNativos.abrirLista(it, ShellNav.TAB_MENSAJES) }))

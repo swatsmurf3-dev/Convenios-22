@@ -167,6 +167,7 @@ class CarteraGala(private val act: CarteraSheet) {
         try {
             act.window.statusBarColor = ContextCompat.getColor(ctx, R.color.gala_fondo)
             act.window.navigationBarColor = ContextCompat.getColor(ctx, R.color.gala_fondo)
+            Gala.barrasDelSistema(act)
         } catch (err: Throwable) {
             Traza.anota("CarteraGala.barras", err)
         }
@@ -177,7 +178,7 @@ class CarteraGala(private val act: CarteraSheet) {
 
         gestorPunto.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            setColor(Gala.colorGestor(gestor()))
+            setColor(Gala.colorGestor(ctx, gestor()))
         }
         act.findViewById<View>(R.id.crgNuevo).apply {
             background = GalaPiezas.vidrio(ctx, 24f, ContextCompat.getColor(ctx, R.color.gala_oro_velo_suave),
@@ -188,7 +189,7 @@ class CarteraGala(private val act: CarteraSheet) {
             }
         }
         act.findViewById<View>(R.id.crgVolver).apply {
-            background = GalaPiezas.vidrio(ctx, 24f, 0x0DFFFFFF, ContextCompat.getColor(ctx, R.color.gala_borde_fuerte))
+            background = GalaPiezas.vidrio(ctx, 24f, Gala.tono(ctx, 0x0DFFFFFF), ContextCompat.getColor(ctx, R.color.gala_borde_fuerte))
             setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 volver()
@@ -202,7 +203,7 @@ class CarteraGala(private val act: CarteraSheet) {
         montarLista()
 
         todos.background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR, intArrayOf(0x24D9C08A, 0x08FFFFFF)
+            GradientDrawable.Orientation.TL_BR, intArrayOf(Gala.tono(ctx, 0x24D9C08A), Gala.tono(ctx, 0x08FFFFFF))
         ).apply {
             cornerRadius = Gala.dpF(ctx, 24f)
             setStroke(Gala.dp(ctx, 1f), ContextCompat.getColor(ctx, R.color.gala_oro_borde_suave))
@@ -459,7 +460,7 @@ class CarteraGala(private val act: CarteraSheet) {
             val joya = v.findViewById<TextView>(R.id.crgrJoya)
             joya.text = GalaPiezas.iniciales(nombre)
             val sin = GalaJoyas.esSinZona(c.zonaKey)
-            GalaPiezas.joya(joya, GalaJoyas.color(if (sin) null else zona), sin)
+            GalaPiezas.joya(joya, GalaJoyas.color(ctx, if (sin) null else zona), sin)
             v.findViewById<TextView>(R.id.crgrNombre).text = nombre.split(" ").take(2).joinToString(" ")
             v.findViewById<TextView>(R.id.crgrZona).text = zona
             v.contentDescription = "$nombre, $zona. Abrir su ficha."
@@ -478,8 +479,8 @@ class CarteraGala(private val act: CarteraSheet) {
         vistaFondo.background = GalaPiezas.vidrio(ctx, 19f, conToque = false)
         vistaIndicador.background = GradientDrawable().apply {
             cornerRadius = Gala.dpF(ctx, 16f)
-            setColor(0x2ED9C08A)
-            setStroke(Gala.dp(ctx, 1f), 0x73D9C08A)
+            setColor(Gala.tono(ctx, 0x2ED9C08A))
+            setStroke(Gala.dp(ctx, 1f), Gala.tono(ctx, 0x73D9C08A))
         }
         vistaMapa.setOnClickListener { elegirVista("mapa") }
         vistaLista.setOnClickListener { elegirVista("lista") }
@@ -552,7 +553,7 @@ class CarteraGala(private val act: CarteraSheet) {
             MapaZonasView.Zona(
                 clave = g.zonaKey, nombre = g.zonaTitulo, x = g.mapaX!!, y = g.mapaY!!,
                 pendientes = g.pendientes, total = g.total, nivel = g.nivel, pie = g.mapaPie,
-                color = GalaJoyas.color(g.zonaTitulo), activa = true,
+                color = GalaJoyas.color(ctx, g.zonaTitulo), activa = true,
             )
         }
         mapaMarco.visibility = if (ubicadas.isEmpty()) View.GONE else View.VISIBLE
@@ -565,9 +566,9 @@ class CarteraGala(private val act: CarteraSheet) {
         for (g in fuera) {
             val v = inf.inflate(R.layout.cr_gala_sin_ubicar, sinUbicar, false)
             val sin = g.zonaKey == CarteraContrato.SIN_ZONA
-            val color = GalaJoyas.color(if (sin) null else g.zonaTitulo)
-            v.background = GalaPiezas.vidrio(ctx, 22f, 0x0AFFFFFF,
-                if (sin) Gala.conAlfa(color, 0x66) else 0x1AFFFFFF, punteado = sin)
+            val color = GalaJoyas.color(ctx, if (sin) null else g.zonaTitulo)
+            v.background = GalaPiezas.vidrio(ctx, 22f, Gala.tono(ctx, 0x0AFFFFFF),
+                if (sin) Gala.conAlfa(color, 0x66) else Gala.tono(ctx, 0x1AFFFFFF), punteado = sin)
             val joya = v.findViewById<TextView>(R.id.crgsJoya)
             joya.text = GalaJoyas.inicial(if (sin) null else g.zonaTitulo)
             GalaPiezas.joya(joya, color, sin, 0x99)
@@ -607,8 +608,8 @@ class CarteraGala(private val act: CarteraSheet) {
                 }
                 val v = inf.inflate(R.layout.cr_gala_zona, renglon, false)
                 val sin = g.zonaKey == CarteraContrato.SIN_ZONA
-                val color = GalaJoyas.color(if (sin) null else g.zonaTitulo)
-                v.background = GalaPiezas.vidrio(ctx, 18f, 0x0AFFFFFF,
+                val color = GalaJoyas.color(ctx, if (sin) null else g.zonaTitulo)
+                v.background = GalaPiezas.vidrio(ctx, 18f, Gala.tono(ctx, 0x0AFFFFFF),
                     if (sin) Gala.conAlfa(color, 0x59) else ContextCompat.getColor(ctx, R.color.gala_borde), punteado = sin)
                 val joya = v.findViewById<TextView>(R.id.crgzJoya)
                 joya.text = GalaJoyas.inicial(if (sin) null else g.zonaTitulo)
@@ -731,7 +732,7 @@ class CarteraGala(private val act: CarteraSheet) {
             valor.setTextColor(ContextCompat.getColor(ctx, if (activo) R.color.gala_oro_brillo else R.color.gala_tinta))
             icono.setColorFilter(ContextCompat.getColor(ctx, if (activo) R.color.gala_oro_claro else R.color.gala_apagado))
             caja.background = GalaPiezas.vidrio(ctx, 16f,
-                if (activo) 0x1FD9C08A else 0x0AFFFFFF,
+                if (activo) Gala.tono(ctx, 0x1FD9C08A) else Gala.tono(ctx, 0x0AFFFFFF),
                 if (activo) ContextCompat.getColor(ctx, R.color.gala_oro_borde_fuerte) else ContextCompat.getColor(ctx, R.color.gala_borde_fuerte))
             caja.contentDescription = "$rotulo: $texto. Toca para cambiar."
         }
@@ -741,7 +742,7 @@ class CarteraGala(private val act: CarteraSheet) {
         uno(filtroMensajes, filtroMensajesValor, filtroMensajesIcono, m, mensajes != ClientesGala.Mensajes.TODOS, "Mensajes en 7 días")
         val hay = estado.isNotEmpty() || mensajes != ClientesGala.Mensajes.TODOS
         if (hay && filtroQuitar.visibility != View.VISIBLE) {
-            filtroQuitar.background = GalaPiezas.vidrio(ctx, 16f, 0x0AFFFFFF, ContextCompat.getColor(ctx, R.color.gala_borde_fuerte))
+            filtroQuitar.background = GalaPiezas.vidrio(ctx, 16f, Gala.tono(ctx, 0x0AFFFFFF), ContextCompat.getColor(ctx, R.color.gala_borde_fuerte))
             filtroQuitar.visibility = View.VISIBLE
             GalaMov.pop(filtroQuitar, 0L, 400L)
         } else if (!hay) {
@@ -834,7 +835,7 @@ class CarteraGala(private val act: CarteraSheet) {
             val sin = GalaJoyas.esSinZona(zonaKey)
             listaJoya.visibility = View.VISIBLE
             listaJoya.text = GalaJoyas.inicial(if (sin) null else zonaTitulo)
-            GalaPiezas.joya(listaJoya, GalaJoyas.color(if (sin) null else zonaTitulo), sin, 0x99)
+            GalaPiezas.joya(listaJoya, GalaJoyas.color(ctx, if (sin) null else zonaTitulo), sin, 0x99)
         } else {
             listaJoya.visibility = View.GONE
         }
@@ -878,14 +879,14 @@ class CarteraGala(private val act: CarteraSheet) {
         burbuja.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(ContextCompat.getColor(ctx, R.color.gala_burbuja))
-            setStroke(Gala.dp(ctx, 1f), 0x73D9C08A)
+            setStroke(Gala.dp(ctx, 1f), Gala.tono(ctx, 0x73D9C08A))
         }
         burbuja.elevation = Gala.dpF(ctx, 16f)
         // Opaca y con el mismo grano del fondo: en el lienzo la tapaba un
         // desenfoque (backdrop-filter) que Android no da antes de la API 31;
         // semitransparente, el renglón de abajo se leía a través.
         pegada.background = GalaFondo(ctx, conGrano = true, conLuz = false)
-        vacio.background = GalaPiezas.vidrio(ctx, 22f, 0x00000000, 0x24FFFFFF, conToque = false, punteado = true)
+        vacio.background = GalaPiezas.vidrio(ctx, 22f, Gala.tono(ctx, 0x00000000), Gala.tono(ctx, 0x24FFFFFF), conToque = false, punteado = true)
 
         // El índice: se toca o se arrastra el dedo por las letras.
         indice.setOnTouchListener { v, e ->

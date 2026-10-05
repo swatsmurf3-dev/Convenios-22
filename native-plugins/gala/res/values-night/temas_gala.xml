@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  EL TEMA GALA CON EL MODO SOL (v441). El mismo de values/temas_gala.xml
+  (los colores cambian solos por values-night/colors_gala.xml) más lo que
+  un color no alcanza a cambiar: los íconos de la barra de estado, oscuros
+  sobre el papel. La barra de navegación va en tinta: sus íconos claros solo
+  se pueden oscurecer desde la API 27, y el teléfono más viejo es la 23.
+
+  Si se cambia el estilo de values/, se cambia aquí: un estilo de
+  values-night reemplaza entero al de values/.
+-->
+<resources>
+
+    <style name="Theme.ConvAU.Gala" parent="Theme.ConvAU">
+        <item name="colorPrimary">@color/gala_oro</item>
+        <item name="colorOnPrimary">@color/gala_sobre_oro</item>
+        <item name="colorAccent">@color/gala_oro</item>
+        <item name="android:colorAccent">@color/gala_oro</item>
+        <item name="colorControlActivated">@color/gala_oro</item>
+        <item name="android:colorControlActivated">@color/gala_oro</item>
+        <item name="colorControlNormal">@color/gala_tenue</item>
+        <item name="android:colorControlNormal">@color/gala_tenue</item>
+        <item name="colorControlHighlight">@color/gala_vidrio_toque</item>
+        <item name="android:textColorHighlight">@color/gala_oro_borde_suave</item>
+        <item name="android:colorBackground">@color/gala_fondo</item>
+        <item name="android:windowBackground">@color/gala_fondo</item>
+        <item name="android:statusBarColor">@color/gala_fondo</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@color/gala_tinta</item>
+    </style>
+</resources>

@@ -293,7 +293,7 @@ object AjustesNativos {
         val on = PrefsNativas.leer("modoSol") != "1"
         PrefsNativas.escribir(c, "modoSol", if (on) "1" else "0")
         try {
-            AppCompatDelegate.setDefaultNightMode(if (on) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
+            AppCompatDelegate.setDefaultNightMode(Gala.modoNoche(on))
         } catch (e: Throwable) {
             Traza.anota("AjustesNativos.modoSol", e)
         }

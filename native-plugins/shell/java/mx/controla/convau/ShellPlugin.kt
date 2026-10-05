@@ -296,10 +296,7 @@ class ShellPlugin : Plugin() {
     fun modoSol(call: PluginCall) {
         val activo = call.getBoolean("activo", false) == true
         try {
-            androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(
-                if (activo) androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
-                else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
-            )
+            androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(Gala.modoNoche(activo))
         } catch (err: Throwable) {
             // Un modo de color que no se puede aplicar no debe tumbar
             // nada: la app se queda con la paleta que ya tenía.

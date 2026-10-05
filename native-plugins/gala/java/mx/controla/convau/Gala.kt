@@ -1,6 +1,8 @@
 package mx.controla.convau
 
+import android.app.Activity
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.util.TypedValue
@@ -113,6 +115,16 @@ object Gala {
      */
     const val PENDIENTES = true
 
+    /**
+     * v441 · El Modo Sol de Gala: con el Sol encendido, las pantallas Gala
+     * pasan a papel, tinta y oro oscuro (values-night/colors_gala.xml para
+     * los recursos, SolGala para los colores escritos en el código).
+     * false = el Sol vuelve a no hacer nada, como en la v440: no se enciende
+     * el modo noche de Android (modoNoche) y Gala se queda oscura.
+     * PLAN-GALA.md §13.
+     */
+    const val SOL = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */
@@ -172,6 +184,52 @@ object Gala {
 
     // ── COLOR ─────────────────────────────────────────────────────────
 
+    /**
+     * El modo noche de Android que pide el Modo Sol (el Sol ES el modo
+     * noche, ver tema/values-night/colors_convau.xml). Lo usan los tres
+     * sitios que lo aplican (ArranqueNativo, AjustesNativos, ShellPlugin):
+     * con SOL apagado el Sol no enciende nada.
+     */
+    fun modoNoche(solEncendido: Boolean): Int =
+        if (solEncendido && SOL) androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
+        else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
+
+    /** ¿Esta pantalla se está pintando con el Sol? (la configuración de SU contexto). */
+    fun esSol(ctx: Context): Boolean =
+        SOL && (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
+    /**
+     * Un color ESCRITO EN EL CÓDIGO, en su versión Sol si toca (SolGala).
+     * Solo para literales: un color que salió de un recurso ya viene en
+     * su versión, y pasarlo otra vez lo estropea (SolGala no es
+     * idempotente). herramientas/sol-gala.py lo vigila.
+     */
+    fun tono(ctx: Context, argb: Int): Int = if (esSol(ctx)) SolGala.tono(argb) else argb
+
+    /** Un color escrito en el código como Long (0xFF…), en su versión Sol si toca. */
+    fun tono(ctx: Context, argb: Long): Int = tono(ctx, argb.toInt())
+
+    /**
+     * Los íconos de la barra de estado y de la de navegación: oscuros sobre
+     * el papel del Sol, claros sobre el fondo de siempre. Quien pinta las
+     * barras del sistema del color del fondo llama esto después.
+     */
+    fun barrasDelSistema(act: Activity) {
+        try {
+            val claro = esSol(act)
+            val c = androidx.core.view.WindowInsetsControllerCompat(act.window, act.window.decorView)
+            c.isAppearanceLightStatusBars = claro
+            c.isAppearanceLightNavigationBars = claro
+            // Antes de la API 26 los íconos de navegación no se oscurecen:
+            // con el Sol la barra va en tinta, como en el tema (values-night).
+            if (claro && android.os.Build.VERSION.SDK_INT < 26) {
+                act.window.navigationBarColor = androidx.core.content.ContextCompat.getColor(act, R.color.gala_tinta)
+            }
+        } catch (err: Throwable) {
+            Traza.anota("Gala.barrasDelSistema", err)
+        }
+    }
+
     /** El mismo color con otra opacidad (0–255). */
     fun conAlfa(color: Int, alfa: Int): Int =
         Color.argb(alfa.coerceIn(0, 255), Color.red(color), Color.green(color), Color.blue(color))
@@ -182,10 +240,10 @@ object Gala {
      * Romero óxido, CLAUDE.md §0) y siempre va junto al nombre. Un gestor
      * que no está aquí sale en oro: nunca falta el punto.
      */
-    fun colorGestor(id: String): Int = when (id) {
-        "angel", "angeldos" -> 0xFF9AA5FF.toInt()
-        "garcia" -> 0xFFD49BD1.toInt()
-        "romero" -> 0xFFE0A27E.toInt()
-        else -> 0xFFD9C08A.toInt()
+    fun colorGestor(ctx: Context, id: String): Int = when (id) {
+        "angel", "angeldos" -> tono(ctx, 0xFF9AA5FF)
+        "garcia" -> tono(ctx, 0xFFD49BD1)
+        "romero" -> tono(ctx, 0xFFE0A27E)
+        else -> tono(ctx, 0xFFD9C08A)
     }
 }

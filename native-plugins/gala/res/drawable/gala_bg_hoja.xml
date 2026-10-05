@@ -6,5 +6,5 @@
         android:angle="270"
         android:endColor="@color/gala_hoja_abajo"
         android:startColor="@color/gala_hoja_arriba" />
-    <stroke android:width="1dp" android:color="#1FFFFFFF" />
+    <stroke android:width="1dp" android:color="@color/gala_borde_fuerte" />
 </shape>

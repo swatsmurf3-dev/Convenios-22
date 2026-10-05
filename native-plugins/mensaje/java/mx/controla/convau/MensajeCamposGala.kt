@@ -91,19 +91,19 @@ object MensajeCamposGala {
 
     /** La sección: vidrio más claro abierta, más quieto plegada. */
     private fun fondoSeccion(ctx: Context, abierta: Boolean): Drawable =
-        if (abierta) GalaPiezas.vidrio(ctx, 24f, 0x0FFFFFFF, 0x1FFFFFFF, conToque = false)
-        else GalaPiezas.vidrio(ctx, 24f, 0x08FFFFFF, 0x14FFFFFF, conToque = false)
+        if (abierta) GalaPiezas.vidrio(ctx, 24f, Gala.tono(ctx, 0x0FFFFFFF), Gala.tono(ctx, 0x1FFFFFFF), conToque = false)
+        else GalaPiezas.vidrio(ctx, 24f, Gala.tono(ctx, 0x08FFFFFF), Gala.tono(ctx, 0x14FFFFFF), conToque = false)
 
     /** La caja de texto: vidrio, y el borde en oro mientras se escribe. */
     fun fondoEntrada(ctx: Context): Drawable {
         fun forma(borde: Int) = GradientDrawable().apply {
             cornerRadius = Gala.dpF(ctx, 16f)
-            setColor(0x0AFFFFFF)
+            setColor(Gala.tono(ctx, 0x0AFFFFFF))
             setStroke(dp(ctx, 1f), borde)
         }
         return StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_focused), forma(0x99D9C08A.toInt()))
-            addState(intArrayOf(), forma(0x1FFFFFFF))
+            addState(intArrayOf(android.R.attr.state_focused), forma(Gala.tono(ctx, 0x99D9C08A)))
+            addState(intArrayOf(), forma(Gala.tono(ctx, 0x1FFFFFFF)))
         }
     }
 
@@ -333,9 +333,9 @@ object MensajeCamposGala {
             for (c in lista) {
                 val activo = c.valor == seleccion
                 c.caja.background = if (activo) {
-                    RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), GalaPiezas.oro(ctx, 22f), null)
+                    RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x33FFFFFF)), GalaPiezas.oro(ctx, 22f), null)
                 } else {
-                    GalaPiezas.vidrio(ctx, 22f, 0x0BFFFFFF, 0x1FFFFFFF)
+                    GalaPiezas.vidrio(ctx, 22f, Gala.tono(ctx, 0x0BFFFFFF), Gala.tono(ctx, 0x1FFFFFFF))
                 }
                 c.texto.setTextColor(col(ctx, if (activo) R.color.gala_sobre_oro else R.color.gala_secundario))
                 c.texto.typeface = if (activo) Gala.sansSemi(ctx) else Gala.sansMedia(ctx)
@@ -414,7 +414,7 @@ object MensajeCamposGala {
             setTextColor(col(ctx, R.color.gala_tinta))
             setUseMaterialThemeColors(false)
             thumbTintList = ColorStateList(estados, intArrayOf(col(ctx, R.color.gala_oro_brillo), col(ctx, R.color.gala_apagado)))
-            trackTintList = ColorStateList(estados, intArrayOf(0x99D9C08A.toInt(), 0x26FFFFFF))
+            trackTintList = ColorStateList(estados, intArrayOf(Gala.tono(ctx, 0x99D9C08A), Gala.tono(ctx, 0x26FFFFFF)))
             isChecked = campo.optBoolean("valor", false)
             minHeight = dp(ctx, 52f)
         }
@@ -495,7 +495,7 @@ object MensajeCamposGala {
                 if (!leyendo) {
                     comoBoton(this)
                     background = RippleDrawable(ColorStateList.valueOf(Gala.conAlfa(ambar, 0x29)), null,
-                        GradientDrawable().apply { cornerRadius = Gala.dpF(ctx, 16f); setColor(0xFFFFFFFF.toInt()) })
+                        GradientDrawable().apply { cornerRadius = Gala.dpF(ctx, 16f); setColor(Gala.tono(ctx, 0xFFFFFFFF)) })
                 }
             }
             filaFoto.addView(ImageView(ctx).apply {
@@ -539,7 +539,7 @@ object MensajeCamposGala {
         alElegir: (String) -> Unit
     ) {
         fila.removeAllViews()
-        fila.background = GalaPiezas.vidrio(ctx, if (dorado) 28f else 26f, 0x0BFFFFFF, 0x17FFFFFF, conToque = false)
+        fila.background = GalaPiezas.vidrio(ctx, if (dorado) 28f else 26f, Gala.tono(ctx, 0x0BFFFFFF), Gala.tono(ctx, 0x17FFFFFF), conToque = false)
         for (i in 0 until opciones.length()) {
             val op = opciones.optJSONObject(i) ?: continue
             val valor = op.optString("v", "")
@@ -561,9 +561,9 @@ object MensajeCamposGala {
                 comoBoton(this)
                 background = when {
                     activo && dorado -> GalaPiezas.oro(ctx, 22f)
-                    activo -> GalaPiezas.vidrio(ctx, 21f, 0x1AFFFFFF, 0x24FFFFFF, conToque = false)
-                    else -> RippleDrawable(ColorStateList.valueOf(0x1FFFFFFF), null,
-                        GradientDrawable().apply { cornerRadius = Gala.dpF(ctx, 22f); setColor(0xFFFFFFFF.toInt()) })
+                    activo -> GalaPiezas.vidrio(ctx, 21f, Gala.tono(ctx, 0x1AFFFFFF), Gala.tono(ctx, 0x24FFFFFF), conToque = false)
+                    else -> RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x1FFFFFFF)), null,
+                        GradientDrawable().apply { cornerRadius = Gala.dpF(ctx, 22f); setColor(Gala.tono(ctx, 0xFFFFFFFF)) })
                 }
                 if (activo && dorado) {
                     elevation = Gala.dpF(ctx, 4f)

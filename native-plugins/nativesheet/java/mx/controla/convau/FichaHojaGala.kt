@@ -168,12 +168,12 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
             Traza.anota("FichaHojaGala.contorno", err)
         }
 
-        cerrar.background = GalaPiezas.vidrio(ctx, 24f, 0x0DFFFFFF, 0x1AFFFFFF)
+        cerrar.background = GalaPiezas.vidrio(ctx, 24f, Gala.tono(ctx, 0x0DFFFFFF), Gala.tono(ctx, 0x1AFFFFFF))
         cerrar.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             hoja.cerrarGala()
         }
-        editar.background = GalaPiezas.vidrio(ctx, 24f, 0x0DFFFFFF, 0x1AFFFFFF)
+        editar.background = GalaPiezas.vidrio(ctx, 24f, Gala.tono(ctx, 0x0DFFFFFF), Gala.tono(ctx, 0x1AFFFFFF))
         editar.setCompoundDrawablesRelative(icono(R.drawable.gala_ic_completar, cOro, 16f), null, null, null)
         editar.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
@@ -181,10 +181,10 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         }
 
         // El medallón: el anillo de oro (gira con la hoja abierta) y el fondo.
-        anillo.background = AnilloMedallonGala()
-        iniciales.background = FondoMedallonGala()
+        anillo.background = AnilloMedallonGala(ctx)
+        iniciales.background = FondoMedallonGala(ctx)
         medallon.outlineProvider = ViewOutlineProvider.BACKGROUND
-        medallon.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFF0E0D0B.toInt()) }
+        medallon.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Gala.tono(ctx, 0xFF0E0D0B)) }
         medallon.elevation = Gala.dpF(ctx, 14f)
         sombraDeOro(medallon)
 
@@ -193,16 +193,16 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         // La tarjeta del número: oro oscuro, guilloché, brillo y el botón de copiar.
         tarjeta.background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
-            intArrayOf(0xFF2E281D.toInt(), 0xFF171510.toInt(), 0xFF0E0D0A.toInt())
+            intArrayOf(Gala.tono(ctx, 0xFF2E281D), Gala.tono(ctx, 0xFF171510), Gala.tono(ctx, 0xFF0E0D0A))
         ).apply {
             cornerRadius = Gala.dpF(ctx, 26f)
-            setStroke(dp(1f), 0x52D9C08A)
+            setStroke(dp(1f), Gala.tono(ctx, 0x52D9C08A))
         }
         tarjeta.clipToOutline = true
         tarjeta.elevation = Gala.dpF(ctx, 10f)
         guilloche.background = GuillocheGala(ctx)
         brillo.background = GradientDrawable(
-            GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0x00FFFFFF, 0x21FFF4D6, 0x00FFFFFF)
+            GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Gala.tono(ctx, 0x00FFFFFF), Gala.tono(ctx, 0x21FFF4D6), Gala.tono(ctx, 0x00FFFFFF))
         )
         brillo.rotation = 20f
         brillo.scaleY = 1.4f
@@ -214,15 +214,15 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
             copiarNumero()
         }
 
-        cobrar.background = GalaPiezas.vidrio(ctx, 18f, 0x14D9C08A, 0x8CD9C08A.toInt())
-        semanaTarjeta.background = GalaPiezas.vidrio(ctx, 26f, 0x0AFFFFFF, 0x14FFFFFF, conToque = false)
+        cobrar.background = GalaPiezas.vidrio(ctx, 18f, Gala.tono(ctx, 0x14D9C08A), Gala.tono(ctx, 0x8CD9C08A))
+        semanaTarjeta.background = GalaPiezas.vidrio(ctx, 26f, Gala.tono(ctx, 0x0AFFFFFF), Gala.tono(ctx, 0x14FFFFFF), conToque = false)
         notaTarjeta.background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR, intArrayOf(0x1AD9C08A, 0x05D9C08A)
+            GradientDrawable.Orientation.TL_BR, intArrayOf(Gala.tono(ctx, 0x1AD9C08A), Gala.tono(ctx, 0x05D9C08A))
         ).apply {
             cornerRadius = Gala.dpF(ctx, 26f)
-            setStroke(dp(1f), 0x33D9C08A)
+            setStroke(dp(1f), Gala.tono(ctx, 0x33D9C08A))
         }
-        plazoPista.background = GradientDrawable().apply { cornerRadius = Gala.dpF(ctx, 2f); setColor(0x14FFFFFF) }
+        plazoPista.background = GradientDrawable().apply { cornerRadius = Gala.dpF(ctx, 2f); setColor(Gala.tono(ctx, 0x14FFFFFF)) }
         plazoAvance.background = GradientDrawable(
             GradientDrawable.Orientation.LEFT_RIGHT,
             intArrayOf(color(R.color.gala_oro_boton_abajo), color(R.color.gala_oro_boton_arriba))
@@ -230,16 +230,16 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         plazoAvance.pivotX = 0f
 
         for ((frame, aro) in listOf(fotoA to v<View>(R.id.fgFotoAAro), fotoB to v<View>(R.id.fgFotoBAro))) {
-            frame.background = GalaPiezas.vidrio(ctx, 24f, 0x08D9C08A, 0x66D9C08A, punteado = true)
+            frame.background = GalaPiezas.vidrio(ctx, 24f, Gala.tono(ctx, 0x08D9C08A), Gala.tono(ctx, 0x66D9C08A), punteado = true)
             frame.clipToOutline = true
             aro.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setStroke(dp(1f), 0x73D9C08A)
+                setStroke(dp(1f), Gala.tono(ctx, 0x73D9C08A))
             }
         }
 
         for (b in listOf(btnPendientes, btnCompartir, btnNoContactar)) {
-            b.background = GalaPiezas.vidrio(ctx, 18f, 0x0AFFFFFF, 0x17FFFFFF)
+            b.background = GalaPiezas.vidrio(ctx, 18f, Gala.tono(ctx, 0x0AFFFFFF), Gala.tono(ctx, 0x17FFFFFF))
         }
         btnPendientesTexto.setCompoundDrawablesRelative(icono(R.drawable.gala_ic_pendiente, cTinta, 17f), null, null, null)
         btnCompartir.setCompoundDrawablesRelative(icono(R.drawable.gala_ic_compartir, cTinta, 17f), null, null, null)
@@ -253,17 +253,17 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
             it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             hoja.accionGala("compartir", clienteId, cerrar = true)
         }
-        agregarConvenio.background = GalaPiezas.vidrio(ctx, 18f, 0x00000000, 0x29FFFFFF, punteado = true)
+        agregarConvenio.background = GalaPiezas.vidrio(ctx, 18f, Gala.tono(ctx, 0x00000000), Gala.tono(ctx, 0x29FFFFFF), punteado = true)
         agregarConvenio.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             hoja.accionGala("editar", clienteId, cerrar = true)
         }
-        eliminar.background = RippleDrawable(ColorStateList.valueOf(0x1FF0B8B8), null, ColorDrawable(Color.WHITE))
+        eliminar.background = RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x1FF0B8B8)), null, ColorDrawable(Color.WHITE))
 
         aviso.background = GradientDrawable().apply {
             cornerRadius = Gala.dpF(ctx, 24f)
-            setColor(0xF71C1A16.toInt())
-            setStroke(dp(1f), 0x66D9C08A)
+            setColor(Gala.tono(ctx, 0xF71C1A16))
+            setStroke(dp(1f), Gala.tono(ctx, 0x66D9C08A))
         }
         aviso.elevation = Gala.dpF(ctx, 16f)
         v<View>(R.id.fgAvisoMarca).background = GalaPiezas.oro(ctx, 13f)
@@ -439,8 +439,8 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
     private fun pintarChips(zona: String, diaPago: String, estado: String, semanasAtraso: Int, esNoContactable: Boolean) {
         chips.removeAllViews()
         val sinZona = GalaJoyas.esSinZona(zona)
-        chips.addView(chip(if (sinZona) ClientesGala.SIN_ZONA_TEXTO else zona.trim(), GalaJoyas.color(zona), cTinta, 0x0DFFFFFF, 0x1AFFFFFF))
-        chips.addView(chip(FichaGala.pagaLos(diaPago), null, cTinta, 0x0DFFFFFF, 0x1AFFFFFF))
+        chips.addView(chip(if (sinZona) ClientesGala.SIN_ZONA_TEXTO else zona.trim(), GalaJoyas.color(ctx, zona), cTinta, Gala.tono(ctx, 0x0DFFFFFF), Gala.tono(ctx, 0x1AFFFFFF)))
+        chips.addView(chip(FichaGala.pagaLos(diaPago), null, cTinta, Gala.tono(ctx, 0x0DFFFFFF), Gala.tono(ctx, 0x1AFFFFFF)))
         for (c in FichaGala.chips(estado, semanasAtraso, esNoContactable)) {
             val col = when (c.tipo) {
                 "vencido" -> cRosa
@@ -459,7 +459,7 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         copiar.visibility = if (hay) View.VISIBLE else View.GONE
         if (hay) {
             numero.typeface = Gala.fuente(ctx, R.font.gala_mono_media, android.graphics.Typeface.MONOSPACE)
-            numero.setTextColor(0xFFF6F1E6.toInt())
+            numero.setTextColor(Gala.tono(ctx, 0xFFF6F1E6))
             // 25 sp si cabe; si no, lo que quepa (un número de 20 cifras sin guiones).
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
             p.typeface = numero.typeface
@@ -484,7 +484,7 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
     private fun accion(caja: View, icono: ImageView, texto: TextView, activo: Boolean, primario: Boolean, sinDato: String, alTocar: () -> Unit) {
         when {
             !activo -> {
-                caja.background = GalaPiezas.vidrio(ctx, 22f, 0x00000000, 0x2EFFFFFF, conToque = false, punteado = true)
+                caja.background = GalaPiezas.vidrio(ctx, 22f, Gala.tono(ctx, 0x00000000), Gala.tono(ctx, 0x2EFFFFFF), conToque = false, punteado = true)
                 icono.setColorFilter(cApagado)
                 texto.setTextColor(cApagado)
                 caja.elevation = 0f
@@ -494,14 +494,14 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
                 caja.setOnClickListener(null)
             }
             primario -> {
-                caja.background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), GalaPiezas.oro(ctx, 22f), null)
+                caja.background = RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x33FFFFFF)), GalaPiezas.oro(ctx, 22f), null)
                 icono.setColorFilter(cSobreOro)
                 texto.setTextColor(cSobreOro)
                 caja.elevation = Gala.dpF(ctx, 8f)
                 sombraDeOro(caja)
             }
             else -> {
-                caja.background = GalaPiezas.vidrio(ctx, 22f, 0x0DFFFFFF, 0x1AFFFFFF)
+                caja.background = GalaPiezas.vidrio(ctx, 22f, Gala.tono(ctx, 0x0DFFFFFF), Gala.tono(ctx, 0x1AFFFFFF))
                 icono.setColorFilter(cTinta)
                 texto.setTextColor(cTinta)
                 caja.elevation = 0f
@@ -547,7 +547,7 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
             fila.background = GalaGrupo(ctx, i == 0, i == lista.lastIndex)
             fila.findViewById<View>(R.id.fgdAro).background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setStroke(dp(1f), 0x59D9C08A)
+                setStroke(dp(1f), Gala.tono(ctx, 0x59D9C08A))
             }
             fila.findViewById<ImageView>(R.id.fgdIcono).setImageResource(iconoDeDato(d.tipo))
             fila.findViewById<TextView>(R.id.fgdRotulo).text = d.rotulo
@@ -618,7 +618,7 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
             setTextColor(cOroClaro)
             gravity = android.view.Gravity.CENTER
             minimumHeight = dp(52f)
-            background = RippleDrawable(ColorStateList.valueOf(0x24D9C08A), GalaGrupo(ctx, false, true), GalaGrupo(ctx, false, true, opaco = true))
+            background = RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x24D9C08A)), GalaGrupo(ctx, false, true), GalaGrupo(ctx, false, true, opaco = true))
             isClickable = true
             isFocusable = true
             setOnClickListener {
@@ -655,7 +655,7 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
             val circulo = FrameLayout(ctx).apply {
                 background = if (escrito) GalaPiezas.oro(ctx, 18f) else GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setStroke(dp(1f), if (i == 6) 0x8CD9C08A.toInt() else 0x1FFFFFFF)
+                    setStroke(dp(1f), if (i == 6) Gala.tono(ctx, 0x8CD9C08A) else Gala.tono(ctx, 0x1FFFFFFF))
                 }
             }
             if (escrito) {
@@ -710,13 +710,13 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
             imagen.setImageBitmap(bm)
             imagen.visibility = View.VISIBLE
             vacia.visibility = View.GONE
-            marco.background = GradientDrawable().apply { cornerRadius = Gala.dpF(ctx, 24f); setColor(0xFF121214.toInt()) }
+            marco.background = GradientDrawable().apply { cornerRadius = Gala.dpF(ctx, 24f); setColor(Gala.tono(ctx, 0xFF121214)) }
             marco.isClickable = false
             marco.setOnClickListener(null)
         } else {
             imagen.visibility = View.GONE
             vacia.visibility = View.VISIBLE
-            marco.background = GalaPiezas.vidrio(ctx, 24f, 0x08D9C08A, 0x66D9C08A, punteado = true)
+            marco.background = GalaPiezas.vidrio(ctx, 24f, Gala.tono(ctx, 0x08D9C08A), Gala.tono(ctx, 0x66D9C08A), punteado = true)
             marco.isClickable = true
             marco.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
