@@ -84,6 +84,7 @@ nativas»): antes solo copiaba XML.
 | 441 | Modo Sol Gala (App-Sol), cuando todo esté en Gala | `SOL` | **Hecha** |
 | 442 | Clientes: el último mensaje con palabras y WhatsApp en el renglón (lo pidió Angel al ver la v441) | `MENSAJE_EN_TEXTO`, `WHATSAPP_EN_RENGLON` | **Hecha** |
 | 443 | Hoy: WhatsApp en vez de llamar en la zona, y en cada parada de la ruta del banco (lo pidió Angel) | `WHATSAPP_EN_HOY` | **Hecha** |
+| 444 | Elegir entre WhatsApp y WhatsApp Business al abrir (lo pidió Angel) | `ELEGIR_WHATSAPP` | **Hecha** |
 
 **Modo Sol hasta la v440.** Gala se veía igual con el Modo Sol encendido.
 Es lo mismo que pasa con el resto de la app: `tema/values-night/` no llega
@@ -725,7 +726,34 @@ regla que el de la zona: vacío si no tiene dígitos), con JUnit.
 fotos de la zona y la ruta con y sin el Sol, y las de Clientes idénticas a
 las de la v442; `compilar-local.py` completo.
 
-## 16. Decisiones y por qué
+## 16. v444 en detalle · Elegir WhatsApp o WhatsApp Business (`Gala.ELEGIR_WHATSAPP`)
+
+Lo pidió Angel al ver la v443: la app no le deja elegir entre WhatsApp y
+WhatsApp Business. Abría `https://wa.me/…`, y Android lo manda sin
+preguntar a la app que el teléfono tenga elegida.
+
+- **Cada vez que se abre WhatsApp, Android pregunta con cuál:** el selector
+  del sistema («Abrir con») con el enlace `whatsapp://send?phone=…`, que
+  solo atienden las dos apps de WhatsApp (no aparece el navegador). El
+  selector del sistema no tiene «Siempre»: pregunta cada vez, que es lo
+  pedido.
+- **Dónde:** los botones de WhatsApp de los renglones (Clientes, la zona de
+  Hoy y la ruta del banco), «Enviar por WhatsApp» de la hoja Mensaje y el
+  Centro de envío (el nativo y el que pide JS). Todos pasan por
+  `GalaWhatsApp.abrirEn`.
+- **Si el selector no se puede abrir**, cae al enlace `wa.me` de antes. Con
+  una sola app de WhatsApp instalada, el selector la muestra sola (un
+  toque más).
+- La puerta (10 dígitos, horario de 8:00 a 21:00) no cambia: el selector
+  sale solo cuando la puerta deja abrir.
+
+**Datos:** nada nuevo; es cómo se abre la app.
+
+**Cómo se comprueba:** `compilar-local.py` completo; `conexiones-mensaje`,
+`hoja-mensaje-bandera`, `silencios` y `sin-webview` en verde. **El selector
+solo se ve en un teléfono:** Paparazzi no abre otras apps.
+
+## 17. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -801,4 +829,6 @@ las de la v442; `compilar-local.py` completo.
   lee. El ritmo completo sigue en la ficha.
 - **Hoy: WhatsApp en vez de llamar, por decisión de Angel.** Se le ofreció
   dejar los dos botones; eligió solo WhatsApp. Llamar sigue en la ficha.
+- **Preguntar cada vez y no recordar la elección.** Recordar exigiría un
+  ajuste escondido para cambiarla (CLAUDE.md §3); Angel usa las dos apps.
 

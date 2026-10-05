@@ -305,7 +305,8 @@ object CentroEnvioNativo {
         ShellNav.enPrincipal {
             try {
                 val act = ShellNav.activityVisible() ?: throw IllegalStateException("no hay pantalla activa")
-                act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$telefono?text=" + Uri.encode(texto))))
+                // v444 · Con Gala.ELEGIR_WHATSAPP pregunta si con WhatsApp o WhatsApp Business.
+                error = GalaWhatsApp.abrirEn(act, telefono, texto)
             } catch (e: Throwable) {
                 error = "No se pudo abrir WhatsApp: " + (e.message ?: e.javaClass.simpleName)
             }

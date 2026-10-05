@@ -471,13 +471,9 @@ class AjustesSheetPlugin : Plugin() {
             return
         }
         try {
-            val texto = android.net.Uri.encode(call.getString("texto") ?: "")
-            val intent = Intent(
-                Intent.ACTION_VIEW,
-                android.net.Uri.parse("https://wa.me/$telefono?text=$texto")
-            )
-            act.startActivity(intent)
-            call.resolve()
+            // v444 · Con Gala.ELEGIR_WHATSAPP pregunta si con WhatsApp o WhatsApp Business.
+            val fallo = GalaWhatsApp.abrirEn(act, telefono, call.getString("texto") ?: "")
+            if (fallo != null) call.reject(fallo) else call.resolve()
         } catch (e: Throwable) {
             call.reject("No se pudo abrir WhatsApp: ${e.message}")
         }

@@ -20,7 +20,9 @@ import androidx.core.content.ContextCompat
  * de Hoy y la ruta del banco): un círculo de vidrio verde salvia con el
  * globo y el auricular. Sin teléfono de 10 dígitos va punteado y apagado,
  * y tocarlo dice por qué. Abre la conversación vacía, sin pasar por la
- * ficha.
+ * ficha. Con Gala.ELEGIR_WHATSAPP (v444) pregunta siempre si con WhatsApp
+ * o con WhatsApp Business (abrirEn, que también usan la hoja Mensaje y el
+ * Centro de envío).
  *
  * Quién abre lo decide la puerta (ClientesGala.puertaWhatsApp, la misma
  * de la hoja Mensaje): teléfono de 10 dígitos y horario de 8:00 a 21:00;
@@ -71,10 +73,35 @@ object GalaWhatsApp {
             return
         }
         avisadoFueraDeHorario = null
-        try {
-            act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$tel")))
+        abrirEn(act, tel, null)?.let { Traza.avisa("gala.whatsapp", it) }
+    }
+
+    /**
+     * v444 · Abre la conversación con `telefono` (con lada: 52 + 10 dígitos)
+     * y, si hay, el `texto` ya escrito. Con Gala.ELEGIR_WHATSAPP pregunta
+     * siempre con cuál app (WhatsApp o WhatsApp Business); si el selector no
+     * se puede abrir, cae al enlace wa.me de antes. null = abrió; si no, el
+     * texto del error para el gestor (lo enseña quien llama).
+     */
+    fun abrirEn(act: Activity, telefono: String, texto: String?): String? {
+        val tel = telefono.filter { it.isDigit() }
+        if (Gala.ELEGIR_WHATSAPP) {
+            try {
+                val conTexto = if (texto.isNullOrEmpty()) "" else "&text=" + Uri.encode(texto)
+                val wa = Intent(Intent.ACTION_VIEW, Uri.parse("whatsapp://send?phone=$tel$conTexto"))
+                act.startActivity(Intent.createChooser(wa, "Abrir con"))
+                return null
+            } catch (err: Throwable) {
+                // Sin selector (raro): el enlace de siempre, que algo abre.
+                Traza.anota("gala.whatsapp.elegir", err)
+            }
+        }
+        return try {
+            val conTexto = if (texto.isNullOrEmpty()) "" else "?text=" + Uri.encode(texto)
+            act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$tel$conTexto")))
+            null
         } catch (err: Throwable) {
-            Traza.avisa("gala.whatsapp", "No se pudo abrir WhatsApp: " + (err.message ?: err.javaClass.simpleName))
+            "No se pudo abrir WhatsApp: " + (err.message ?: err.javaClass.simpleName)
         }
     }
 }

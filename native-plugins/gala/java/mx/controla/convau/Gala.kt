@@ -150,6 +150,16 @@ object Gala {
      */
     const val WHATSAPP_EN_HOY = true
 
+    /**
+     * v444 · Al abrir WhatsApp, preguntar SIEMPRE con cuál: WhatsApp o
+     * WhatsApp Business (el selector del sistema con el enlace whatsapp://,
+     * que solo atienden las dos apps de WhatsApp: no sale el navegador). Vale
+     * para los botones de los renglones, «Enviar por WhatsApp» de la hoja
+     * Mensaje y el Centro de envío. false = el enlace wa.me de antes, que abre
+     * la app que el teléfono tenga elegida sin preguntar.
+     */
+    const val ELEGIR_WHATSAPP = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */
