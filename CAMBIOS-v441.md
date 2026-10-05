@@ -37,8 +37,8 @@ En `native-plugins/gala/java/mx/controla/convau/Gala.kt`:
 
 ## Cómo se comprobó
 
-- `herramientas/compilar-local.py` completo, con los 62 pasos del CI: **todo en verde**
-  (ver el PR), hasta el APK y su verificación. JUnit: 451 pruebas, 0 fallas (8 nuevas en
+- `herramientas/compilar-local.py` completo, con los 62 pasos del CI: **todo en verde** en
+  5.7 min, hasta el APK y su verificación. JUnit: 451 pruebas, 0 fallas (8 nuevas en
   `SolGalaTest`: cada tono de la paleta con su pareja, el vidrio con la misma opacidad, las
   superficies a papel, las sombras más leves, todo lo que se lee a 5:1 o más, las joyas y los
   gestores oscurecidos con su matiz).
@@ -53,9 +53,12 @@ En `native-plugins/gala/java/mx/controla/convau/Gala.kt`:
   `balance-kotlin`).
 - **Fotos con Paparazzi y el Sol encendido de TODAS las pantallas**: a las de Hoy, Clientes y
   las hojas se agregan Herramientas (con los siete paneles y el Centro de envío), Mensajes (la
-  pestaña y la hoja Mensaje en todos sus estados) y los pendientes: 54 fotos con el Sol. Las
-  fotos sin el Sol, comparadas con las de la v440: idénticas (salvo la hora que sale en Hoy y
-  en el chip de Mensajes).
+  pestaña y la hoja Mensaje en todos sus estados) y los pendientes: 54 fotos con el Sol, de
+  107 en total. Las fotos sin el Sol, comparadas con las de la v440: idénticas salvo la hora
+  del chip de Mensajes, el texto de diagnóstico de Permisos (depende de qué pruebas corrieron
+  antes en el mismo proceso) y de 2 a 13 píxeles de suavizado en tres de Clientes.
+- El arnés de fotos tumbaba al azar el filtro de zonas cuando corría dos veces en el mismo
+  proceso (con y sin Sol): ahora se toma una vez por corrida (`AjustesFotos.kt`).
 
 ## Límites
 
@@ -80,7 +83,7 @@ En `native-plugins/gala/java/mx/controla/convau/Gala.kt`:
 | `native-plugins/mensaje/res/layout/ms_mensaje_gala.xml` · `nativesheet/res/layout/sheet_cliente_gala.xml` | Sus colores escritos, por los colores con nombre |
 | `native-plugins/shell/java/…/ArranqueNativo.kt` · `ShellPlugin.kt` · `ajustes/…/AjustesNativos.kt` | El modo noche del Sol por `Gala.modoNoche` (con `SOL` apagado, no se enciende) |
 | `herramientas/sol-gala.py` | Nuevo validador, con prueba negativa |
-| `herramientas/fotos-paparazzi/ModoSolFotos.kt` · `AjustesFotos.kt` · `MensajesFotos.kt` · `PendientesFotos.kt` | Herramientas, Mensajes y los pendientes también con el Sol |
+| `herramientas/fotos-paparazzi/ModoSolFotos.kt` · `AjustesFotos.kt` · `MensajesFotos.kt` · `PendientesFotos.kt` | Herramientas, Mensajes y los pendientes también con el Sol; el filtro de zonas, una vez por corrida |
 | `MAPA-DE-LA-APP.md` · `MIGRACION.md` | El Sol de Gala, el interruptor y el validador |
 | `www/ia-mensajes.js` · `www/sw.js` | `BUILD_IA` y `CACHE` a v441 |
 
