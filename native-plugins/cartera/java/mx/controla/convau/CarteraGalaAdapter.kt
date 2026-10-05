@@ -1,8 +1,6 @@
 package mx.controla.convau
 
-import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
 import android.util.TypedValue
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
@@ -201,40 +199,14 @@ class CarteraGalaAdapter(
             pintarWhats(c, r.nombre)
         }
 
-        /**
-         * v442 · El botón de WhatsApp: vidrio con el ícono en salvia; sin
-         * teléfono de 10 dígitos, punteado y apagado, y tocarlo dice por
-         * qué (la puerta). Mismo lugar en todos los renglones.
-         */
+        /** v442 · El botón de WhatsApp (GalaWhatsApp), en el mismo lugar en todos los renglones. */
         private fun pintarWhats(c: ClientesGala.Cli, nombre: String) {
             if (!Gala.WHATSAPP_EN_RENGLON) {
                 whats.visibility = View.GONE
                 return
             }
-            val ctx = whats.context
             whats.visibility = View.VISIBLE
-            val conTel = !ClientesGala.sinTelefono(c)
-            val salvia = ContextCompat.getColor(ctx, R.color.gala_salvia)
-            whatsIcono.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                if (conTel) {
-                    setColor(Gala.conAlfa(salvia, 0x1F))
-                    setStroke(Gala.dp(ctx, 1f), Gala.conAlfa(salvia, 0x8C))
-                } else {
-                    setColor(0)
-                    setStroke(Gala.dp(ctx, 1f), ContextCompat.getColor(ctx, R.color.gala_borde_fuerte), Gala.dpF(ctx, 3f), Gala.dpF(ctx, 3f))
-                }
-            }
-            whatsIcono.setColorFilter(if (conTel) salvia else ContextCompat.getColor(ctx, R.color.gala_apagado))
-            whats.background = RippleDrawable(
-                ColorStateList.valueOf(Gala.conAlfa(salvia, 0x33)), null,
-                GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(ContextCompat.getColor(ctx, R.color.gala_tinta)) }
-            )
-            whats.contentDescription = if (conTel) "WhatsApp a $nombre" else "WhatsApp a $nombre: sin teléfono de 10 dígitos"
-            whats.setOnClickListener {
-                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                alWhatsApp(c)
-            }
+            GalaWhatsApp.vestir(whats, whatsIcono, !ClientesGala.sinTelefono(c), nombre) { alWhatsApp(c) }
         }
 
         /**

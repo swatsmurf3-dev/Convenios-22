@@ -548,8 +548,16 @@ object ClientesGala {
      * mismo cliente. `yaAvisado` es la clave del cliente al que ya se le
      * avisó. El aviso dice el botón que hay que tocar, no «Enviar».
      */
-    fun puertaWhatsApp(c: Cli, ahoraMs: Long, yaAvisado: String?): MensajeCrudo.Puerta {
-        val p = MensajeCrudo.puertaWhatsApp(telefonoDe(c), c.clienteId, ahoraMs, yaAvisado)
+    fun puertaWhatsApp(c: Cli, ahoraMs: Long, yaAvisado: String?): MensajeCrudo.Puerta =
+        puertaWhatsApp(telefonoDe(c), c.clienteId, ahoraMs, yaAvisado)
+
+    /**
+     * v443 · La misma puerta para quien no trae un Cli (los renglones de Hoy:
+     * la zona y la ruta del banco). `clave` es la del cliente: el aviso de
+     * horario vale solo para él.
+     */
+    fun puertaWhatsApp(telefono: String?, clave: String, ahoraMs: Long, yaAvisado: String?): MensajeCrudo.Puerta {
+        val p = MensajeCrudo.puertaWhatsApp(telefono, clave, ahoraMs, yaAvisado)
         if (!p.esHorario) return p
         val h = MensajeCrudo.horaEnMonterrey(ahoraMs)
         return MensajeCrudo.Puerta(null,

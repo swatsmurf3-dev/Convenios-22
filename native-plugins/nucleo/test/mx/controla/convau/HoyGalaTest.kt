@@ -224,6 +224,9 @@ class HoyGalaTest {
         assertEquals("pago requerido", ana.rotuloMonto)
         assertEquals("Centro · 45 días", ana.meta)
         assertEquals("01-01-09322-1793920", ana.numero)
+        // v443 · El teléfono viaja a la parada para WhatsApp; sin teléfono, vacío.
+        assertEquals("8341234567", ana.telefono)
+        assertEquals("", beto.telefono)
         assertEquals(listOf("2" to "paradas", "1" to "con cifra", "1" to "sin cifra"), HoyGala.cifrasRuta(p))
     }
 

@@ -83,6 +83,7 @@ nativas»): antes solo copiaba XML.
 | 440 | Acceso y pendientes (App-Acceso, App-Pendientes) | `ACCESO`, `PENDIENTES` | **Hecha** |
 | 441 | Modo Sol Gala (App-Sol), cuando todo esté en Gala | `SOL` | **Hecha** |
 | 442 | Clientes: el último mensaje con palabras y WhatsApp en el renglón (lo pidió Angel al ver la v441) | `MENSAJE_EN_TEXTO`, `WHATSAPP_EN_RENGLON` | **Hecha** |
+| 443 | Hoy: WhatsApp en vez de llamar en la zona, y en cada parada de la ruta del banco (lo pidió Angel) | `WHATSAPP_EN_HOY` | **Hecha** |
 
 **Modo Sol hasta la v440.** Gala se veía igual con el Modo Sol encendido.
 Es lo mismo que pasa con el resto de la app: `tema/values-night/` no llega
@@ -699,7 +700,32 @@ listas con zona (el botón ocupa 52 dp). El número de cliente no.
 puerta con y sin teléfono, dentro y fuera de horario); fotos de Clientes con
 y sin el Sol; `compilar-local.py` completo.
 
-## 15. Decisiones y por qué
+## 15. v443 en detalle · Hoy: WhatsApp en la zona y en la ruta (`Gala.WHATSAPP_EN_HOY`)
+
+Lo pidió Angel al ver la v442: en la ruta del banco faltaba el botón, y el
+de la zona de Hoy era para llamar. Se le preguntó si quería los dos y
+eligió **solo WhatsApp**.
+
+- **La zona de Hoy:** el botón redondo de cada cliente (el de llamar, en
+  oro) pasa a ser el de WhatsApp: el mismo de Clientes, vidrio verde salvia
+  con el globo y el auricular, del mismo tamaño que el de antes. Para
+  llamar, desde la ficha.
+- **La ruta del banco:** cada parada gana el mismo botón a la derecha.
+  Tocar el resto de la parada sigue abriendo la ficha.
+- **Una sola pieza** (`GalaWhatsApp`, en `gala/`) viste el botón y abre
+  WhatsApp en las tres pantallas; Clientes la usa también (se ve igual que
+  en la v442). La puerta es la de siempre: `ClientesGala.puertaWhatsApp`
+  (10 dígitos; fuera de 8:00–21:00 avisa y abre al segundo toque del mismo
+  cliente), ahora también con teléfono y clave sueltos.
+
+**Datos:** la parada trae su teléfono (`HoyGala.Parada.telefono`, la misma
+regla que el de la zona: vacío si no tiene dígitos), con JUnit.
+
+**Cómo se comprueba:** `HoyGalaTest` (el teléfono de la parada);
+fotos de la zona y la ruta con y sin el Sol, y las de Clientes idénticas a
+las de la v442; `compilar-local.py` completo.
+
+## 16. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -773,4 +799,6 @@ y sin el Sol; `compilar-local.py` completo.
   daban el ritmo de la semana, pero un punto relleno no dice «le escribí»:
   Angel no lo entendía, y lo ve todos los días. El día con su globo sí se
   lee. El ritmo completo sigue en la ficha.
+- **Hoy: WhatsApp en vez de llamar, por decisión de Angel.** Se le ofreció
+  dejar los dos botones; eligió solo WhatsApp. Llamar sigue en la ficha.
 

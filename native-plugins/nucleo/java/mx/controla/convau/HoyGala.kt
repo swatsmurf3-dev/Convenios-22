@@ -84,6 +84,8 @@ object HoyGala {
         val conCifra: Boolean,
         /** «pago requerido» o «el banco no la mandó». */
         val rotuloMonto: String,
+        /** v443 · Para WhatsApp, tal como viene. "" sin teléfono (como Cliente.telefono). */
+        val telefono: String = "",
     )
 
     enum class Tipo { COBRADOS, POR_COBRAR, RUTA, VENCIDOS }
@@ -240,6 +242,7 @@ object HoyGala {
         val f = if (id.isEmpty()) null else fichas(id)
         val monto = limpio(texto(b["montoTxt"]))
         val con = monto.isNotEmpty()
+        val tel = texto(b["telefono"]).trim()
         return Parada(
             clienteId = id,
             orden = limpio(texto(b["numero"])).ifEmpty { "·" },
@@ -249,6 +252,7 @@ object HoyGala {
             monto = if (con) monto else SIN_CIFRA,
             conCifra = con,
             rotuloMonto = if (con) "pago requerido" else "el banco no la mandó",
+            telefono = if (tel.none { it.isDigit() }) "" else tel,
         )
     }
 

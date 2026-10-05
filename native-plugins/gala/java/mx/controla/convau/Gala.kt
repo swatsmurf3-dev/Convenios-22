@@ -142,6 +142,14 @@ object Gala {
      */
     const val WHATSAPP_EN_RENGLON = true
 
+    /**
+     * v443 · En Hoy, WhatsApp en vez de llamar: el botón de cada cliente de
+     * la zona abre WhatsApp (GalaWhatsApp) y la ruta del banco gana el mismo
+     * botón en cada parada. Para llamar, desde la ficha. false = la zona con
+     * el botón de llamar de la v434 y la ruta sin botón.
+     */
+    const val WHATSAPP_EN_HOY = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */
