@@ -7,6 +7,11 @@ import org.junit.Test
 class AjustesFotos : AjustesCasos(false)
 
 abstract class AjustesCasos(modoSol: Boolean) : Base(modoSol) {
+    companion object {
+        /** filtroDeZonas, una vez por proceso (ver la prueba). */
+        @JvmStatic var filtroTomado = false
+    }
+
 
     @Test fun lista() {
         foto(Montaje.raiz(abrirDesde { AjustesNativos.abrirLista(it, ShellNav.TAB_AJUSTES) }))
@@ -69,6 +74,13 @@ abstract class AjustesCasos(modoSol: Boolean) : Base(modoSol) {
 
     /** v437: el filtro de zonas del Centro (la hoja), encima del panel. */
     @Test fun filtroDeZonas() {
+        // La segunda vez en el mismo proceso (con y sin Sol) layoutlib corre
+        // la transacción de la hoja desde otro hilo y Paparazzi la tumba
+        // («Must be called from main thread of fragment host»): se toma una
+        // sola vez por corrida. La otra: `--solo AjustesModoSolFotos` (o
+        // `--solo AjustesFotos`).
+        org.junit.Assume.assumeFalse("filtroDeZonas ya se fotografió en este proceso", filtroTomado)
+        filtroTomado = true
         val act = abrirCentro() as androidx.fragment.app.FragmentActivity
         val fondo = Montaje.raiz(act)
         Montaje.llamar(act, "confirmarYEmitir", "ajAbrirZonas", "", "")
