@@ -1,6 +1,8 @@
 package mx.controla.convau
 
+import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.util.TypedValue
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
@@ -26,6 +28,10 @@ class CarteraGalaAdapter(
     private val alTocar: (ClientesGala.Cli) -> Unit,
     private val semana: (ClientesGala.Cli) -> BooleanArray,
     private val textoSemana: (BooleanArray) -> String,
+    /** v442 · El día del último mensaje («hoy», «ayer», «jue»; null = ninguno). */
+    private val diaDelUltimoMensaje: (BooleanArray) -> String?,
+    /** v442 · WhatsApp directo desde el renglón (Gala.WHATSAPP_EN_RENGLON). */
+    private val alWhatsApp: (ClientesGala.Cli) -> Unit,
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private companion object {
@@ -131,6 +137,9 @@ class CarteraGalaAdapter(
         private val zona = v.findViewById<TextView>(R.id.crgfZona)
         private val numero = v.findViewById<TextView>(R.id.crgfNumero)
         private val puntos = v.findViewById<GalaSemana>(R.id.crgfSemana)
+        private val mensaje = v.findViewById<TextView>(R.id.crgfMensaje)
+        private val whats = v.findViewById<View>(R.id.crgfWhats)
+        private val whatsIcono = v.findViewById<android.widget.ImageView>(R.id.crgfWhatsIcono)
         private var forma: Pair<Boolean, Boolean>? = null
 
         fun pintar(r: ClientesGala.Item.Renglon) {
@@ -171,7 +180,14 @@ class CarteraGalaAdapter(
 
             val dias = semana(c)
             val texto = textoSemana(dias)
-            puntos.ponerDias(dias, texto)
+            if (Gala.MENSAJE_EN_TEXTO) {
+                puntos.visibility = View.GONE
+                pintarMensaje(dias)
+            } else {
+                mensaje.visibility = View.GONE
+                puntos.visibility = View.VISIBLE
+                puntos.ponerDias(dias, texto)
+            }
 
             // TalkBack lee el renglón entero de una vez, con lo que dicen la
             // etiqueta y los puntos (el color nunca va solo).
@@ -181,6 +197,68 @@ class CarteraGalaAdapter(
             fila.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 alTocar(c)
+            }
+            pintarWhats(c, r.nombre)
+        }
+
+        /**
+         * v442 · El botón de WhatsApp: vidrio con el ícono en salvia; sin
+         * teléfono de 10 dígitos, punteado y apagado, y tocarlo dice por
+         * qué (la puerta). Mismo lugar en todos los renglones.
+         */
+        private fun pintarWhats(c: ClientesGala.Cli, nombre: String) {
+            if (!Gala.WHATSAPP_EN_RENGLON) {
+                whats.visibility = View.GONE
+                return
+            }
+            val ctx = whats.context
+            whats.visibility = View.VISIBLE
+            val conTel = !ClientesGala.sinTelefono(c)
+            val salvia = ContextCompat.getColor(ctx, R.color.gala_salvia)
+            whatsIcono.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                if (conTel) {
+                    setColor(Gala.conAlfa(salvia, 0x1F))
+                    setStroke(Gala.dp(ctx, 1f), Gala.conAlfa(salvia, 0x8C))
+                } else {
+                    setColor(0)
+                    setStroke(Gala.dp(ctx, 1f), ContextCompat.getColor(ctx, R.color.gala_borde_fuerte), Gala.dpF(ctx, 3f), Gala.dpF(ctx, 3f))
+                }
+            }
+            whatsIcono.setColorFilter(if (conTel) salvia else ContextCompat.getColor(ctx, R.color.gala_apagado))
+            whats.background = RippleDrawable(
+                ColorStateList.valueOf(Gala.conAlfa(salvia, 0x33)), null,
+                GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(ContextCompat.getColor(ctx, R.color.gala_tinta)) }
+            )
+            whats.contentDescription = if (conTel) "WhatsApp a $nombre" else "WhatsApp a $nombre: sin teléfono de 10 dígitos"
+            whats.setOnClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                alWhatsApp(c)
+            }
+        }
+
+        /**
+         * v442 · El globo en oro y el día del último mensaje («hoy», «ayer»,
+         * «jue»): lo que antes decía el punto relleno. Sin mensaje en la
+         * semana, nada (la frase va a TalkBack en el renglón).
+         */
+        private fun pintarMensaje(dias: BooleanArray) {
+            val ctx = mensaje.context
+            val dia = diaDelUltimoMensaje(dias)
+            if (dia == null) {
+                mensaje.visibility = View.GONE
+                return
+            }
+            mensaje.visibility = View.VISIBLE
+            mensaje.text = dia
+            val color = ContextCompat.getColor(ctx, R.color.gala_oro_claro)
+            mensaje.setTextColor(color)
+            mensaje.typeface = Gala.sansSemi(ctx)
+            ContextCompat.getDrawable(ctx, R.drawable.gala_ic_mensaje)?.mutate()?.let {
+                val lado = Gala.dp(ctx, 13f)
+                it.setBounds(0, 0, lado, lado)
+                it.setTint(color)
+                mensaje.setCompoundDrawablesRelative(it, null, null, null)
             }
         }
 
@@ -243,6 +321,12 @@ fun pintarCabeza(v: View, g: ClientesGala.Item.Grupo, guia: List<String>, derech
             joya.visibility = View.GONE
         }
     }
-    semana.ponerGuia(guia)
+    // v442 · Sin puntos en los renglones, la guía de los días sobra.
+    if (Gala.MENSAJE_EN_TEXTO) {
+        semana.visibility = View.GONE
+    } else {
+        semana.visibility = View.VISIBLE
+        semana.ponerGuia(guia)
+    }
     v.contentDescription = g.titulo + ", " + g.cuenta
 }

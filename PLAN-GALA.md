@@ -82,6 +82,7 @@ nativas»): antes solo copiaba XML.
 | 439 | Nuevo y editar cliente (App-Nuevo) | `FORMULARIO` | **Hecha** |
 | 440 | Acceso y pendientes (App-Acceso, App-Pendientes) | `ACCESO`, `PENDIENTES` | **Hecha** |
 | 441 | Modo Sol Gala (App-Sol), cuando todo esté en Gala | `SOL` | **Hecha** |
+| 442 | Clientes: el último mensaje con palabras y WhatsApp en el renglón (lo pidió Angel al ver la v441) | `MENSAJE_EN_TEXTO`, `WHATSAPP_EN_RENGLON` | **Hecha** |
 
 **Modo Sol hasta la v440.** Gala se veía igual con el Modo Sol encendido.
 Es lo mismo que pasa con el resto de la app: `tema/values-night/` no llega
@@ -663,10 +664,48 @@ sin contexto; con prueba negativa); fotos de Paparazzi de TODAS las
 pantallas con el Sol (`*ModoSolFotos`, ahora también Herramientas, Mensajes
 y pendientes) y las de siempre sin cambios; `compilar-local.py` completo.
 
-## 14. Decisiones y por qué
+## 14. v442 en detalle · Clientes: mensajes con palabras y WhatsApp en el renglón
+
+Lo pidió Angel al ver la v441: los siete puntos de cada renglón «no sé qué
+significan», y la Cartera de antes dejaba ir a WhatsApp sin abrir la ficha.
+
+**El último mensaje con palabras (`Gala.MENSAJE_EN_TEXTO`).** Junto al
+número de cliente, en vez de los siete puntos: el globo de mensaje en oro y
+el día del último mensaje de la semana, **«hoy» · «ayer» · «jue»**. Sin
+mensaje en 7 días no se pinta nada (la frase completa, «Sin mensajes en 7
+días» o «Le escribiste: jueves y hoy», sigue en lo que lee TalkBack). Corto
+a propósito: con el botón nuevo, «Mensaje hoy» no cabía sin recortar el
+número de cliente, que es lo que más se busca. La guía de días de la
+cabecera de cada grupo (M M J V S D L) se oculta: sin puntos no guía nada.
+La ficha conserva su semana con los días y «Le escribiste: …».
+
+**WhatsApp en el renglón (`Gala.WHATSAPP_EN_RENGLON`).** A la derecha de
+cada renglón, un botón redondo de vidrio verde salvia con el globo y el
+auricular (48 dp de ancho y todo el alto del renglón). Abre la conversación
+de WhatsApp con el cliente, vacía, **sin pasar por la ficha**, como el panel
+de la Cartera de la v432. Pasa por la MISMA puerta que la hoja Mensaje
+(`MensajeCrudo.puertaWhatsApp`): sin teléfono de 10 dígitos el botón sale
+punteado y tocarlo dice por qué; fuera de 8:00–21:00 (CONDUSEF) avisa y
+abre solo si se vuelve a tocar el mismo cliente. Tocar el resto del
+renglón sigue abriendo la ficha.
+
+**Datos:** `ClientesGala.diaDelUltimoMensaje` y `ClientesGala.puertaWhatsApp`
+(puros, con JUnit). El renglón solo pinta.
+
+**Lo que se pierde:** el nombre se recorta unos caracteres antes en las
+listas con zona (el botón ocupa 52 dp). El número de cliente no.
+
+**Cómo se comprueba:** `ClientesGalaTest` (el día del último mensaje, la
+puerta con y sin teléfono, dentro y fuera de horario); fotos de Clientes con
+y sin el Sol; `compilar-local.py` completo.
+
+## 15. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
+  (v442: Angel pidió de vuelta WhatsApp sin abrir la ficha. Va como un
+  botón propio en el renglón, no como el panel desplegable: un toque, y el
+  resto del renglón sigue abriendo la ficha.)
 - **Sin el resumen de seis cifras** en Clientes Gala: casi nunca se captura
   deuda (lo dijo Angel) y «Para atender» dice lo que sí se hace.
 - **El tipo entra al ciclo de Estado como «Ruta».** Dos botones con tres
@@ -730,4 +769,8 @@ y pendientes) y las de siempre sin cambios; `compilar-local.py` completo.
   enciende el modo noche y values-night no se lee. Lo único que se pierde
   son los valores por defecto oscuros de Material con el Sol encendido,
   que no se veían (toda la app pinta sus colores a mano).
+- **Clientes: el día del último mensaje y no los siete puntos.** Los puntos
+  daban el ritmo de la semana, pero un punto relleno no dice «le escribí»:
+  Angel no lo entendía, y lo ve todos los días. El día con su globo sí se
+  lee. El ritmo completo sigue en la ficha.
 

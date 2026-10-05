@@ -151,7 +151,33 @@ class CarteraGala(private val act: CarteraSheet) {
         alTocar = { c -> ocultarTeclado(); act.verFichaGala(c.clienteId) },
         semana = { c -> semanas.de(c) },
         textoSemana = { d -> ClientesGala.textoSemana(d, System.currentTimeMillis(), zonaHoraria) },
+        diaDelUltimoMensaje = { d -> ClientesGala.diaDelUltimoMensaje(d, System.currentTimeMillis(), zonaHoraria) },
+        alWhatsApp = { c -> ocultarTeclado(); abrirWhatsApp(c) },
     )
+
+    /** v442 · El cliente al que ya se le avisó que es fuera de horario (el segundo toque abre). */
+    private var avisadoFueraDeHorario: String? = null
+
+    /**
+     * v442 · WhatsApp directo desde el renglón, sin abrir la ficha. La
+     * puerta (ClientesGala.puertaWhatsApp) decide; aquí solo se abre o se
+     * avisa con lo que ella dice.
+     */
+    private fun abrirWhatsApp(c: ClientesGala.Cli) {
+        val p = ClientesGala.puertaWhatsApp(c, System.currentTimeMillis(), avisadoFueraDeHorario)
+        val tel = p.telefono
+        if (tel == null) {
+            if (p.esHorario) avisadoFueraDeHorario = c.clienteId
+            Traza.avisa("clientes.whatsapp", p.aviso)
+            return
+        }
+        avisadoFueraDeHorario = null
+        try {
+            act.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/$tel")))
+        } catch (err: Throwable) {
+            Traza.avisa("clientes.whatsapp", "No se pudo abrir WhatsApp: " + (err.message ?: err.javaClass.simpleName))
+        }
+    }
     private val gestorLm = LinearLayoutManager(act)
 
     private val ESTADOS = listOf("" to "Todos", "vencido" to "Vencidos", "activo" to "Activos",
