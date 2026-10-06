@@ -115,6 +115,7 @@ class HoyPantallaGala(private val act: HoySheet) {
 
     private val zonasCabeza = act.findViewById<View>(R.id.hygZonasCabeza)
     private val zonasCuenta = act.findViewById<TextView>(R.id.hygZonasCuenta)
+    private val zonasTitulo = act.findViewById<TextView>(R.id.hygZonasTitulo)
     private val zonas = act.findViewById<LinearLayout>(R.id.hygZonas)
 
     private val zonaChip = act.findViewById<TextView>(R.id.hygZonaChip)
@@ -170,6 +171,12 @@ class HoyPantallaGala(private val act: HoySheet) {
     private var animBrillo: ValueAnimator? = null
     private var animHalo: ValueAnimator? = null
     private val oyenteConexion: () -> Unit = { act.runOnUiThread { pintarConexion() } }
+
+    /** v455 · Lo último que llegó a pintar(): al volver se rearma (Hoy por contacto). */
+    private var ultimoPintar: List<String>? = null
+    /** v455 · Los clientes de Hoy por contacto, de la cartera cruda (por identidad). */
+    private var crudosContacto: Any? = null
+    private var clientesContacto: List<HoyContacto.Cli> = emptyList()
 
     /** La cartera cruda de la última búsqueda de fichas (por identidad). */
     private var crudosVistos: Any? = null
@@ -307,11 +314,13 @@ class HoyPantallaGala(private val act: HoySheet) {
     }
 
     fun pintar(cabeceraJson: String, seccionesJson: String, vacioJson: String, rutaJson: String) {
+        ultimoPintar = listOf(cabeceraJson, seccionesJson, vacioJson, rutaJson)
         val d = try {
-            HoyGala.armar(
+            val base = HoyGala.armar(
                 leer(cabeceraJson), leer(seccionesJson),
                 if (vacioJson.isBlank()) null else leer(vacioJson), leer(rutaJson)
             ) { ficha(it) }
+            if (Gala.HOY_CONTACTO) porContacto(base) else base
         } catch (err: Throwable) {
             // Nunca en silencio (CLAUDE.md §8): se dice en la pantalla.
             Traza.anota("HoyPantallaGala.armar", err)
@@ -335,6 +344,22 @@ class HoyPantallaGala(private val act: HoySheet) {
             Nivel.TABLERO -> {}
         }
         primeraPintura = false
+    }
+
+    /**
+     * v455 · Hoy por contacto (Gala.HOY_CONTACTO): el mismo día con las
+     * cuentas de contacto (HoyContacto, nucleo, JUnit) y los intentos de
+     * cada cliente (ContactoLector).
+     */
+    private fun porContacto(base: HoyGala.Dia): HoyGala.Dia {
+        val crudos = FirebaseNativeBridge.clientesCrudosParaEspejo() ?: emptyList()
+        val ahora = relojFijo ?: System.currentTimeMillis()
+        if (crudos !== crudosContacto) {
+            clientesContacto = HoyContacto.clientes(crudos, ahora)
+            crudosContacto = crudos
+        }
+        val lector = ContactoLector(act)
+        return HoyContacto.armar(base, clientesContacto, { id, tel -> lector.de(id, tel) }, ahora, java.util.TimeZone.getDefault())
     }
 
     /** El conteo de la campana (CampanaNav.Propia). */
@@ -370,6 +395,11 @@ class HoyPantallaGala(private val act: HoySheet) {
      * se repinta sin animar para que salga la marca nueva.
      */
     private fun repintarMarcas() {
+        // v455 · Por contacto, un intento nuevo cambia quién va dónde: se rearma todo.
+        if (Gala.HOY_CONTACTO) {
+            ultimoPintar?.let { pintar(it[0], it[1], it[2], it[3]) }
+            return
+        }
         if (!Gala.MARCAS_EN_HOY) return
         val d = dia ?: return
         marcas.refrescar()
@@ -458,11 +488,13 @@ class HoyPantallaGala(private val act: HoySheet) {
 
         // La tarjeta: el anillo solo con cifra; los renglones, los que haya.
         tarjeta.visibility = if (d.renglones.isEmpty()) View.GONE else View.VISIBLE
-        anilloMarco.visibility = if (d.conCifra) View.VISIBLE else View.GONE
-        anillo.fraccion = if (d.total > 0) d.cobrados.toFloat() / d.total else 0f
-        anilloCifra.text = ClientesGala.miles(d.cobrados)
+        // v455 · Por contacto, el anillo es de la ruta (o de los contactados de hoy) y sale aunque no haya cifra.
+        anilloMarco.visibility = if (if (d.contacto) d.anilloTotal > 0 else d.conCifra) View.VISIBLE else View.GONE
+        anillo.fraccion = if (d.anilloTotal > 0) d.anilloHechos.toFloat() / d.anilloTotal else 0f
+        anilloCifra.text = ClientesGala.miles(d.anilloHechos)
         anilloDe.text = d.anillo
-        anilloMarco.contentDescription = "Cobrados " + ClientesGala.miles(d.cobrados) + " " + d.anillo.lowercase()
+        anilloMarco.contentDescription = (if (d.contacto) "Contactados " else "Cobrados ") +
+            ClientesGala.miles(d.anilloHechos) + " " + d.anillo.lowercase()
         pintarRenglones(d)
 
         // Ruta solo si llegó ruta del banco; con su número.
@@ -475,6 +507,7 @@ class HoyPantallaGala(private val act: HoySheet) {
             (if (d.paradas.size == 1) " parada" else " paradas")
 
         zonasCabeza.visibility = if (d.zonas.isEmpty()) View.GONE else View.VISIBLE
+        zonasTitulo.text = d.zonasTitulo
         zonasCuenta.text = d.zonasTexto
         pintarZonas(d, animar)
 
@@ -559,6 +592,9 @@ class HoyPantallaGala(private val act: HoySheet) {
         HoyGala.Tipo.POR_COBRAR -> cOro
         HoyGala.Tipo.RUTA -> cAcero
         HoyGala.Tipo.VENCIDOS -> cRosa
+        HoyGala.Tipo.CONTACTADOS -> cSalvia
+        HoyGala.Tipo.TE_FALTAN -> cOro
+        HoyGala.Tipo.REVISADOS -> cTenue
     }
 
     private fun pintarRenglones(d: HoyGala.Dia) {
@@ -579,10 +615,12 @@ class HoyPantallaGala(private val act: HoySheet) {
                 v.background = RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x24D9C08A)), null, ColorDrawable(Color.WHITE))
                 v.isClickable = true
                 v.isFocusable = true
-                v.contentDescription = r.rotulo + ": " + ClientesGala.miles(r.valor) + ". Abrir en Clientes"
+                val aLaRuta = r.tipo == HoyGala.Tipo.TE_FALTAN
+                v.contentDescription = r.rotulo + ": " + ClientesGala.miles(r.valor) + (if (aLaRuta) ". Abrir la ruta" else ". Abrir en Clientes")
                 v.setOnClickListener {
                     it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                    act.verVencidosGala()
+                    // v455 · «Te faltan de la ruta» abre la ruta del banco.
+                    if (aLaRuta) abrirRuta() else act.verVencidosGala()
                 }
             }
             renglones.addView(v)
@@ -624,9 +662,12 @@ class HoyPantallaGala(private val act: HoySheet) {
             v.findViewById<TextView>(R.id.hgzFaltanRotulo).text = HoyGala.faltanRotulo(z)
             val alfa = if (z.lista) 0.5f else 1f
             v.alpha = alfa
-            v.contentDescription = z.nombre + ": " +
-                (if (z.lista) "lista, " + ClientesGala.clientes(z.total) + " cobrados"
-                else ClientesGala.miles(z.faltan) + " por ver de " + ClientesGala.clientes(z.total))
+            v.contentDescription = z.nombre + ": " + when {
+                z.porContacto && z.lista -> "lista, " + ClientesGala.clientes(z.total) + " revisados hoy"
+                z.porContacto -> ClientesGala.miles(z.faltan) + " por contactar de " + ClientesGala.clientes(z.total)
+                z.lista -> "lista, " + ClientesGala.clientes(z.total) + " cobrados"
+                else -> ClientesGala.miles(z.faltan) + " por ver de " + ClientesGala.clientes(z.total)
+            }
             v.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 abrirZona(z.clave)
@@ -742,7 +783,7 @@ class HoyPantallaGala(private val act: HoySheet) {
     private fun pintarZona(z: HoyGala.Zona, animar: Boolean) {
         val d = dia ?: return
         val col = colorDeZona(z)
-        zonaChip.text = HoyGala.chipDia(d.diaNombre)
+        zonaChip.text = if (z.porContacto) d.diaNombre else HoyGala.chipDia(d.diaNombre)
         zonaPunto.background = ovalo(col)
         zonaRotulo.setTextColor(col)
         zonaNombre.text = z.nombre
@@ -751,7 +792,8 @@ class HoyPantallaGala(private val act: HoySheet) {
         cifraTxt.setSpan(AbsoluteSizeSpan(22, true), corte, cifraTxt.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         cifraTxt.setSpan(ForegroundColorSpan(cTenue), corte, cifraTxt.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         zonaCifra.text = cifraTxt
-        zonaCifra.contentDescription = ClientesGala.miles(z.faltan) + " de " + ClientesGala.miles(z.total) + " por visitar"
+        zonaCifra.contentDescription = HoyGala.zonaParaLeer(z)
+        zonaCifraRotulo.text = if (z.porContacto) "Por contactar" else "Por visitar"
         ajustarNombreZona(z.nombre)
 
         zonaTabVisitar.text = HoyGala.pestanaPorVisitar(z)
@@ -824,7 +866,15 @@ class HoyPantallaGala(private val act: HoySheet) {
         zonaVacio.visibility = View.GONE
         val ultima = lista.lastIndex
         for ((i, c) in lista.withIndex()) {
-            val v = if (verCobrados) filaCobrado(c, i == 0, i == ultima) else filaCliente(c, col, i == 0, i == ultima)
+            // v455 · Por contacto, los revisados hoy son renglones de cliente apagados, con su marca.
+            val v = when {
+                verCobrados && z.porContacto -> filaCliente(c, col, i == 0, i == ultima).also { f ->
+                    val g = f as android.view.ViewGroup
+                    for (k in 0 until g.childCount) g.getChildAt(k).alpha = 0.6f
+                }
+                verCobrados -> filaCobrado(c, i == 0, i == ultima)
+                else -> filaCliente(c, col, i == 0, i == ultima)
+            }
             zonaLista.addView(v)
             if (animar && i < EN_CASCADA) entrar(v, 300L + 70L * i, duracionMs = 650L)
         }
@@ -856,7 +906,9 @@ class HoyPantallaGala(private val act: HoySheet) {
         etiqueta(ruta, Gala.tono(ctx, 0x299DB8E8), Gala.tono(ctx, 0xFFB7CCF0))
         etiqueta(tel, Gala.tono(ctx, 0x29E8A3A3), cRosa)
         // v454 · La marca de hoy, la misma que en Clientes.
-        val marca = marcas.linea(c.clienteId, c.telefono)
+        // v455 · Sin marca de hoy, por contacto: cuándo fue su último intento.
+        val deNota = c.nota.takeIf { it.isNotEmpty() }?.let { MarcasHoy.Linea(it, c.notaIcono, c.notaOro, it) }
+        val marca = if (deNota != null) deNota else marcas.linea(c.clienteId, c.telefono)
         GalaMarca.pintar(v.findViewById(R.id.hgcMarca), marca)
         toque.contentDescription = c.nombre + ", número " + c.numero + ". " + c.domicilio +
             (if (c.etiquetas.isEmpty()) "" else ". " + c.etiquetas.joinToString(", ") { it.texto.lowercase() }) +

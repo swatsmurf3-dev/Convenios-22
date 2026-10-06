@@ -339,7 +339,11 @@ de la app.
 
 - Horario de contacto: **8:00–21:00** (CONDUSEF, DOF 14-oct-2022).
 - Solo se contacta o presiona a **deudor, aval u obligado solidario**.
-  `RefPersoCobza` (referencias personales) **no entra al generador**.
+  `RefPersoCobza` (referencias personales) **no entra al generador de
+  cobro**. Angel (v456): a una referencia solo se le escribe para localizar
+  al titular cuando él no responde; eso es el **recado**, que no habla del
+  crédito ni de cifras. Las referencias viven en `clientes/<k>/referencias`
+  y no viajan al servidor de mensajes.
 - Nada de gestión en domicilios o teléfonos no aportados por la entidad,
   el deudor, aval u obligado.
 - Informar consecuencias reales es lícito; amenazas falsas o vacías no.

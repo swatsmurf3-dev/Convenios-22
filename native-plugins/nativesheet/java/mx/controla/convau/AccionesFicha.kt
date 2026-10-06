@@ -137,12 +137,14 @@ object AccionesFicha {
                     true
                 }
                 "compartir" -> {
-                    val s = FichaAcciones.compartir(c, System.currentTimeMillis())
+                    // v456 · Con la ficha para consultar, el texto lleva lo del banco, la nota, lo que se sabe y las referencias.
+                    val (texto, asunto) = if (Gala.FICHA_CONSULTA) FichaConsulta.compartir(c).let { it.texto to it.asunto }
+                    else FichaAcciones.compartir(c, System.currentTimeMillis()).let { it.texto to it.asunto }
                     // Lo mismo que arma el plugin Share de Capacitor.
                     val envio = Intent(Intent.ACTION_SEND)
-                    envio.putExtra(Intent.EXTRA_TEXT, s.texto)
+                    envio.putExtra(Intent.EXTRA_TEXT, texto)
                     envio.setTypeAndNormalize("text/plain")
-                    envio.putExtra(Intent.EXTRA_SUBJECT, s.asunto)
+                    envio.putExtra(Intent.EXTRA_SUBJECT, asunto)
                     val selector = Intent.createChooser(envio, "Compartir")
                     selector.addCategory(Intent.CATEGORY_DEFAULT)
                     abrir(destino, selector, "compartir")

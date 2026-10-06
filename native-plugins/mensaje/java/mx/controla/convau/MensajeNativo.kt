@@ -172,6 +172,16 @@ object MensajeNativo {
     fun abrirCliente(act: Activity, clave: String): Boolean = abrir(act, "cliente", "cobrar", clave)
 
     /**
+     * v456 · «Recado» en una referencia de la ficha: la hoja de este cliente
+     * con «Referencia» y su nombre y teléfono ya puestos. El recado no habla
+     * del crédito (el servidor lo cuida, BLOQUE_REFERENCIA_V2).
+     */
+    fun abrirRecado(act: Activity, clave: String, nombre: String, telefono: String): Boolean =
+        abrir(act, "cliente", "cobrar", clave) { e ->
+            MensajeHoja.aplicar(e, mapOf("relacion" to "referencia", "refNombre" to nombre, "refTel" to telefono))
+        }
+
+    /**
      * «Mensajes Directos» (proposito 'cobrar') y «Asistente de respuesta»
      * ('responder'): un número que no está en la cartera. Para Ajustes.
      */
@@ -188,7 +198,8 @@ object MensajeNativo {
         return false
     }
 
-    private fun abrir(act: Activity, destino: String?, proposito: String?, clave: String?): Boolean {
+    private fun abrir(act: Activity, destino: String?, proposito: String?, clave: String?,
+                      ajuste: ((MensajeHoja.Estado) -> Unit)? = null): Boolean {
         if (!DESDE_KOTLIN) return noAbre("interruptor apagado (DESDE_KOTLIN)")
         return try {
             val e = estadoActual()
@@ -202,6 +213,13 @@ object MensajeNativo {
                 }
             }
             MensajeHoja.abrir(e, destino, proposito, k, cliente(k ?: e.clienteClave), System.currentTimeMillis(), TimeZone.getDefault())
+            // v456 · «Detalles a saber» vuelve solo si se escribió en los últimos 7 días (Gala.SABES).
+            if (Gala.SABES && destinoEf == "cliente" && MensajeHoja.campo(e, "ia-contexto").isBlank()) {
+                FichaConsulta.sabeVigente(cliente(k)?.get("sabes"), System.currentTimeMillis())?.let {
+                    MensajeHoja.escribirCampo(e, "ia-contexto", it)
+                }
+            }
+            ajuste?.invoke(e)
             guardarTono(e)
             val datos = bundle(e)
             if (MensajeSheet.yaEstaAbierta()) {
@@ -449,6 +467,17 @@ object MensajeNativo {
         }
     }
 
+    /** v456 · Escribe `sabes` del cliente con este texto al principio (si cambió). */
+    private fun guardarSabe(clave: String, texto: String) {
+        val lista = FichaConsulta.anotarSabe(cliente(clave)?.get("sabes"), texto, System.currentTimeMillis(), TimeZone.getDefault()) ?: return
+        principal.post {
+            val em = FirebaseNativeBridge.escribir("update", "clientes/$clave", mapOf("sabes" to lista)) { error ->
+                if (error != null) { ultimoFalloEscritura = "sabes: $error"; Traza.anota("mensajeNativo.sabes", error) }
+            }
+            if (em.motivo != null) { ultimoFalloEscritura = "sabes: " + em.motivo; Traza.anota("mensajeNativo.sabes", em.motivo ?: "") }
+        }
+    }
+
     // ── ENVIAR ──────────────────────────────────────────────────────
     /** _MSG_SALIDA[combo].enviar y abrirWhatsAppTexto. `texto`: lo de la hoja, ya recortado. */
     fun alEnviar(hoja: Activity, texto0: String) {
@@ -485,6 +514,14 @@ object MensajeNativo {
         // v445 · Le escribió desde la hoja: la marca «Escrito» de hoy en Clientes.
         if (e.destino == "cliente" && e.relacion != "referencia") {
             e.clienteClave?.let { GalaEstado.anotarMarca(ctx, it, MarcasHoy.Tipo.ESCRITO) }
+        }
+        // v456 · Lo que escribió en «Detalles a saber» se guarda en el cliente, con su fecha (Gala.SABES).
+        if (Gala.SABES && e.destino == "cliente" && e.relacion != "referencia") {
+            e.clienteClave?.let { k -> guardarSabe(k, MensajeHoja.campo(e, "ia-contexto")) }
+        }
+        // v455 · Un recado a su referencia es un intento de contacto del cliente (no un escrito).
+        if (e.destino == "cliente" && e.relacion == "referencia") {
+            e.clienteClave?.let { GalaEstado.anotarIntento(ctx, it, Contacto.Tipo.RECADO, MensajeHoja.campo(e, "ia-ref-nombre")) }
         }
         env.claveTurno?.let { k ->
             val cambios = MensajeCrudo.turnoAlEnviar(k, "gestor", texto, MemoriaIA.leer(ctx, "iaHistorial:$k"), System.currentTimeMillis())

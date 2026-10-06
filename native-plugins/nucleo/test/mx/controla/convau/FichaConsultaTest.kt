@@ -1,0 +1,111 @@
+package mx.controla.convau
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Calendar
+import java.util.TimeZone
+
+/**
+ * FichaConsultaTest — la ficha para consultar (v456): lo del banco con su
+ * fecha, lo que sabes, las referencias, el último mensaje y compartir.
+ */
+class FichaConsultaTest {
+
+    private val zona: TimeZone = TimeZone.getTimeZone("America/Monterrey")
+    private fun ms(d: Int, h: Int, min: Int = 0): Long = Calendar.getInstance(zona).apply {
+        clear(); set(2026, 9, d, h, min, 0)
+    }.timeInMillis
+
+    @Test fun banco() {
+        val b = FichaConsulta.banco(mapOf("pagoRequerido" to 1100L, "pagoSugerido" to "650", "diasAtraso" to 52.0, "pagoFecha" to "2026-10-03"))!!
+        assertEquals(listOf("$1,100" to "pago requerido", "$650" to "pago sugerido", "52" to "días de atraso"), b.cifras)
+        assertEquals("datos del 3 oct", b.fecha)
+        // fechaDato (la del archivo del banco) gana a pagoFecha.
+        assertEquals("datos del 1 oct", FichaConsulta.banco(mapOf("diasAtraso" to 10, "fechaDato" to "1/10/2026", "pagoFecha" to "2026-10-03"))!!.fecha)
+        assertEquals("sin fecha", FichaConsulta.banco(mapOf("pagoRequerido" to 500))!!.fecha)
+        assertNull(FichaConsulta.banco(mapOf("pagoRequerido" to 0, "nombre" to "Ana")))
+    }
+
+    @Test fun loQueSabes() {
+        val l1 = FichaConsulta.anotarSabe(null, "  llevar   recibo ", ms(2, 10), zona)!!
+        assertEquals("llevar recibo", l1[0]["texto"])
+        assertEquals("2/10/2026", l1[0]["fecha"])
+        // El mismo texto otra vez no se escribe.
+        assertNull(FichaConsulta.anotarSabe(l1, "llevar recibo", ms(3, 10), zona))
+        assertNull(FichaConsulta.anotarSabe(l1, "   ", ms(3, 10), zona))
+        val l2 = FichaConsulta.anotarSabe(l1, "dice que paga el sábado", ms(6, 10), zona)!!
+        val s = FichaConsulta.sabes(l2)
+        assertEquals(listOf("dice que paga el sábado", "llevar recibo"), s.map { it.texto })
+        assertEquals("6 oct", FichaConsulta.diaCorto(s[0].fecha))
+        // Un mapa de push también se lee, ordenado por hora.
+        val m = mapOf("-a" to mapOf("texto" to "viejo", "ms" to 1.0), "-b" to mapOf("texto" to "nuevo", "ms" to 2.0))
+        assertEquals(listOf("nuevo", "viejo"), FichaConsulta.sabes(m).map { it.texto })
+        // Vuelve solo a la hoja 7 días.
+        assertEquals("dice que paga el sábado", FichaConsulta.sabeVigente(l2, ms(12, 9)))
+        assertNull(FichaConsulta.sabeVigente(l2, ms(14, 11)))
+        // Tope de 10.
+        var g: Any? = null
+        for (i in 1..12) g = FichaConsulta.anotarSabe(g, "nota $i", ms(1, 8) + i * 60_000L, zona)
+        assertEquals(FichaConsulta.TOPE_SABES, FichaConsulta.sabes(g).size)
+    }
+
+    @Test fun referencias() {
+        val r = FichaConsulta.referencias(listOf(
+            mapOf("nombre" to " Juana  Pérez ", "telefono" to "(834) 205-1187"),
+            mapOf("nombre" to "Repetida", "telefono" to "8342051187"),
+            mapOf("nombre" to "Lucía", "telefono" to ""),
+            mapOf("nombre" to "", "telefono" to ""),
+        ))
+        assertEquals(listOf("Juana Pérez", "Lucía"), r.map { it.nombre })
+        assertEquals("8342051187", r[0].tel10)
+        assertEquals("", r[1].tel10)
+        assertEquals("834 205 1187", FichaConsulta.telefonoVisible(r[0].telefono))
+        assertEquals("Sin teléfono", FichaConsulta.telefonoVisible(""))
+        assertTrue(FichaConsulta.referencias("nada").isEmpty())
+    }
+
+    @Test fun ultimoMensaje() {
+        val mem = "[{\"quien\":\"gestor\",\"texto\":\"Primero\",\"fecha\":" + ms(2, 10) + "}," +
+            "{\"quien\":\"gestor\",\"texto\":\"Buenas tardes\",\"fecha\":" + ms(5, 10, 42) + "}," +
+            "{\"quien\":\"cliente\",\"texto\":\"Sí\",\"fecha\":" + ms(5, 11) + "}]"
+        assertEquals(ms(5, 10, 42) to "Buenas tardes", FichaConsulta.ultimoMensaje(mem))
+        assertNull(FichaConsulta.ultimoMensaje(null))
+        assertEquals("Último mensaje · lunes 5, 10:42", FichaConsulta.tituloUltimo(ms(5, 10, 42), ms(13, 9), zona))
+        assertEquals("Último mensaje · ayer, 10:42", FichaConsulta.tituloUltimo(ms(5, 10, 42), ms(6, 9), zona))
+    }
+
+    @Test fun compartir() {
+        val c = mapOf<String, Any?>(
+            "nombre" to "Rogelio Zúñiga Medina", "numCliente" to "01-01-09338-1730530", "telefono" to "8341172290",
+            "domicilio" to "C. Hidalgo  2196", "zona" to "Centro", "pagoRequerido" to 1100, "diasAtraso" to 52, "pagoFecha" to "2026-10-03",
+            "notas" to "Trabaja en el mercado",
+            "sabes" to listOf(mapOf("texto" to "dice que paga el sábado", "fecha" to "6/10/2026", "ms" to 2.0)),
+            "referencias" to listOf(mapOf("nombre" to "Juana Pérez", "telefono" to "8342051187")),
+        )
+        val s = FichaConsulta.compartir(c)
+        assertEquals("Cliente: Rogelio Zúñiga Medina", s.asunto)
+        assertEquals("""
+            👤 Rogelio Zúñiga Medina
+            # 01-01-09338-1730530
+            📞 834 117 2290
+            📍 C. Hidalgo 2196
+            Zona: Centro
+
+            Del banco (datos del 3 oct):
+            · Pago requerido: $1,100
+            · Días de atraso: 52
+
+            Nota: Trabaja en el mercado
+
+            Lo que se sabe:
+            · 6 oct · dice que paga el sábado
+
+            Referencias (solo para localizarlo):
+            · Juana Pérez · 834 205 1187
+        """.trimIndent(), s.texto)
+        // Sin nada más que el nombre, nunca vacío.
+        assertEquals("👤 Sin nombre", FichaConsulta.compartir(emptyMap()).texto.lines().first().replace(ClientesGala.SIN_NOMBRE, "Sin nombre"))
+    }
+}

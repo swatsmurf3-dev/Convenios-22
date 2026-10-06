@@ -160,6 +160,83 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         foto(Montaje.raiz(act))
     }
 
+    // ── v455 · Hoy por contacto ─────────────────────────────────────
+
+    /** Escribe intentos con hora fija (la de las fotos) en el almacén de GalaEstado. */
+    private fun intentos(lista: List<Triple<String, mx.controla.convau.Contacto.Tipo, Long>>) {
+        val ctx = mx.controla.convau.PrefsNativas.contexto() ?: error("sin contexto")
+        var g: String? = null
+        for ((id, tipo, ms) in lista) g = mx.controla.convau.Contacto.anotar(g, id, tipo, ms)
+        ctx.getSharedPreferences("convau_gala", android.content.Context.MODE_PRIVATE).edit().putString("intentos:angel", g).commit()
+    }
+
+    /** La mañana: dos paradas revisadas (una con mensaje), y en la zona más larga dos contactados y una ficha vista. */
+    private fun mananaDeContacto(act: HoySheet): String {
+        val d = Montaje.leer(gala(act), "dia") as mx.controla.convau.HoyGala.Dia
+        val E = mx.controla.convau.Contacto.Tipo.ESCRITO
+        val W = mx.controla.convau.Contacto.Tipo.WHATSAPP
+        val V = mx.controla.convau.Contacto.Tipo.VISTA
+        val a = CarteraDePrueba.AHORA
+        val min = 60_000L
+        val z = d.zonas.filter { it.porContacto }.maxByOrNull { it.faltan }!!
+        val l = ArrayList<Triple<String, mx.controla.convau.Contacto.Tipo, Long>>()
+        d.paradas.getOrNull(0)?.let { l.add(Triple(it.clienteId, E, a - 50 * min)) }
+        d.paradas.getOrNull(1)?.let { l.add(Triple(it.clienteId, W, a - 40 * min)) }
+        z.porVisitar.getOrNull(0)?.let { l.add(Triple(it.clienteId, E, a - 30 * min)) }
+        z.porVisitar.getOrNull(1)?.let { l.add(Triple(it.clienteId, E, a - 20 * min)) }
+        z.porVisitar.getOrNull(2)?.let { l.add(Triple(it.clienteId, V, a - 10 * min)) }
+        // Uno de la semana pasada (ya descansó) y uno de ayer (descansa).
+        z.porVisitar.getOrNull(3)?.let { l.add(Triple(it.clienteId, E, a - 6 * 24 * 60 * min)) }
+        z.porVisitar.getOrNull(4)?.let { l.add(Triple(it.clienteId, E, a - 24 * 60 * min)) }
+        intentos(l)
+        Montaje.llamar(gala(act), "repintarMarcas")
+        return z.clave
+    }
+
+    @Test fun galaContactoTablero() {
+        soloGala()
+        val act = abrir()
+        mananaDeContacto(act)
+        foto(Montaje.raiz(act))
+    }
+
+    @Test fun galaContactoAbajo() {
+        soloGala()
+        val act = abrir()
+        mananaDeContacto(act)
+        val raiz = Montaje.raiz(act)
+        Reloj.asentar(raiz)
+        act.findViewById<androidx.core.widget.NestedScrollView>(R.id.hygTablero)
+            .scrollTo(0, act.findViewById<android.view.View>(R.id.hygAtajos).top)
+        foto(raiz)
+    }
+
+    @Test fun galaContactoZona() {
+        soloGala()
+        val act = abrir()
+        val clave = mananaDeContacto(act)
+        Montaje.llamar(gala(act), "abrirZona", clave)
+        foto(Montaje.raiz(act))
+    }
+
+    @Test fun galaContactoRevisados() {
+        soloGala()
+        val act = abrir()
+        val clave = mananaDeContacto(act)
+        val raiz = Montaje.raiz(act)
+        Montaje.llamar(gala(act), "abrirZona", clave)
+        Reloj.asentar(raiz)
+        Montaje.llamar(gala(act), "elegirPestana", true)
+        foto(raiz)
+    }
+
+    @Test fun galaConveniosDeHoy() {
+        soloGala()
+        val act = abrir()
+        Montaje.llamar(gala(act), "abrirZona", mx.controla.convau.HoyContacto.CLAVE_CONVENIOS)
+        foto(Montaje.raiz(act))
+    }
+
     @Test fun galaDiaVacio() {
         soloGala()
         foto(Montaje.raiz(abrir(clientes = emptyList(), ruta = "[]")))

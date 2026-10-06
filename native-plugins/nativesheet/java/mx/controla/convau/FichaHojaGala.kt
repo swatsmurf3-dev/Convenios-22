@@ -143,6 +143,8 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
     private var animGiro: ValueAnimator? = null
     private var animBrillo: ValueAnimator? = null
     private val quitarAviso = Runnable { ocultarAviso() }
+    /** v456 · Las secciones de la ficha para consultar (Gala.FICHA_CONSULTA); null = la ficha de la v455. */
+    private var consulta: FichaConsultaVista? = null
 
     private fun dp(v: Float) = Gala.dp(ctx, v)
 
@@ -267,6 +269,36 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         }
         aviso.elevation = Gala.dpF(ctx, 16f)
         v<View>(R.id.fgAvisoMarca).background = GalaPiezas.oro(ctx, 13f)
+
+        if (Gala.FICHA_CONSULTA) montarConsulta()
+    }
+
+    /**
+     * v456 · La ficha para consultar: sus secciones (FichaConsultaVista) y
+     * «Compartir» arriba, junto a Editar, donde se ve (abajo seguía, junto a
+     * Pendientes y No contactar).
+     */
+    private fun montarConsulta() {
+        try {
+            consulta = FichaConsultaVista(hoja, v(R.id.fgColumna)) { mostrarAviso(it) }.also { it.montar(datos, semanaTarjeta) }
+            val fila = editar.parent as LinearLayout
+            val compartir = ImageView(ctx).apply {
+                setImageDrawable(icono(R.drawable.gala_ic_compartir, cTinta, 18f))
+                scaleType = ImageView.ScaleType.CENTER
+                background = GalaPiezas.vidrio(ctx, 24f, Gala.tono(ctx, 0x0DFFFFFF), Gala.tono(ctx, 0x1AFFFFFF))
+                contentDescription = "Compartir la ficha"
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    hoja.accionGala("compartir", clienteId, cerrar = true)
+                }
+            }
+            fila.addView(compartir, fila.indexOfChild(editar), LinearLayout.LayoutParams(dp(48f), dp(48f)).apply { marginEnd = dp(8f) })
+        } catch (err: Throwable) {
+            Traza.anota("FichaHojaGala.consulta", err)
+            consulta = null
+        }
     }
 
     private fun icono(id: Int, tinte: Int, ladoDp: Float): Drawable? =
@@ -369,7 +401,15 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
         if (primeraVez) historialCompleto = false
         pintarPagos()
 
-        pintarSemana(telefono)
+        // v456 · Con la ficha para consultar, el historial y lo demás en lugar de la semana.
+        val c = consulta
+        if (c != null) {
+            try { c.pintar(clienteId, telefono) } catch (err: Throwable) {
+                Traza.anota("FichaHojaGala.consultaPintar", err)
+            }
+        } else {
+            pintarSemana(telefono)
+        }
 
         notaTarjeta.visibility = if (notas.isBlank()) View.GONE else View.VISIBLE
         nota.text = notas.trim()
@@ -390,7 +430,8 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
 
         agregarConvenio.visibility = if (esRuta) View.VISIBLE else View.GONE
         if (esRuta) {
-            val t = "Sin cifras registradas · Agregar convenio"
+            // v456 · Con la ficha para consultar, lo del banco ya sale arriba: no dice «sin cifras».
+            val t = if (Gala.FICHA_CONSULTA) "Sin convenio · Agregar convenio" else "Sin cifras registradas · Agregar convenio"
             val s = SpannableString(t)
             val i = t.indexOf("Agregar")
             s.setSpan(ForegroundColorSpan(cOroClaro), i, t.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)

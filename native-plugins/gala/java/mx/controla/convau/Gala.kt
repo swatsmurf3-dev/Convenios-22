@@ -235,6 +235,35 @@ object Gala {
      */
     const val TOCA_SEGUIMIENTO = true
 
+    /**
+     * v455 · Hoy por contacto, no por cobro (HoyContacto, nucleo, JUnit):
+     * la cifra grande es a cuántos puedes contactar hoy; el anillo, los
+     * contactados de la ruta del banco; las zonas, «Ya puedes contactar»
+     * (los que ya descansaron 3 días desde su último intento) con «Por
+     * contactar» y «Revisados hoy»; al final, «Convenios de hoy» con su
+     * cobro. Los intentos se guardan 30 días (Contacto, GalaEstado).
+     * false = Hoy por cobro de la v454.
+     */
+    const val HOY_CONTACTO = true
+
+    /**
+     * v456 · La ficha para consultar (FichaConsulta, nucleo, JUnit): después
+     * de los datos, «Contacto» (el último mensaje con su texto, cuántos este
+     * mes y cuándo puedes volver a escribirle), «Del banco» con la fecha de
+     * los datos y «Lo que sabes»; en lugar de los siete días de mensajes, el
+     * historial de contacto de 30 días; las referencias para localizarlo,
+     * con «Recado»; «Compartir» arriba, junto a Editar, con todo eso.
+     * false = la ficha de la v455.
+     */
+    const val FICHA_CONSULTA = true
+
+    /**
+     * v456 · Lo que se escribe en «Detalles a saber» al mandar un mensaje se
+     * guarda en el cliente (`sabes`, con su fecha) y vuelve solo a la hoja
+     * Mensaje 7 días. false = se olvida al cerrar la app, como en la v455.
+     */
+    const val SABES = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

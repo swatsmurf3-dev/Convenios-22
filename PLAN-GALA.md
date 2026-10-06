@@ -1087,7 +1087,103 @@ ya le escribió también en Hoy, que es donde trabaja la zona, y ver en
 `lineaDelRenglon`); fotos `galaZonaMarcas`, `galaRutaMarcas` y
 `escritosHoy`; `compilar-local.py` completo.
 
-## 27. Decisiones y por qué
+## 27. v455 · Hoy por contacto y los intentos de contacto (`Gala.HOY_CONTACTO`)
+
+Lo pidió Angel: casi nunca registra un cobro. Usa la app como su directorio y para saber a quién ya
+contactó y a quién puede contactar. Hoy deja de contar cobros. Es el lienzo «Gala · contacto»,
+sección 1.
+
+**Los intentos de contacto** (`Contacto`, nucleo; `GalaEstado.intentos`, por gestor, 30 días):
+- Escrito (un mensaje enviado; es lo único que cuenta como «contactado»), WhatsApp abierto, ficha vista
+  y recado a una referencia (con su nombre).
+- Se anotan donde ya se anotaban las marcas de hoy, más el recado.
+- `ContactoLector` les suma los mensajes de la memoria de mensajes (`iaHistorial`) y los días del Centro
+  de envío, para que cuenten los de antes de la v455.
+
+**La regla de los 3 días:**
+- El cliente descansa 3 días desde su último escrito, WhatsApp o recado, y vuelve al cuarto (escrito el
+  lunes 5 → el jueves 8).
+- La ficha vista no lo pone a descansar (consultar es lo que más hace); solo lo saca de los pendientes de
+  ese día.
+- La app no sabe si el cliente contestó: el descanso cuenta desde el último intento.
+- Sin ajustes: es una constante (`Contacto.DIAS_DESCANSO`).
+
+**Hoy** (`HoyContacto`, nucleo; arma el mismo `HoyGala.Dia`):
+- **La cifra grande:** «Hoy puedes contactar a N clientes»: las paradas de la ruta del banco sin revisar
+  hoy y los que ya descansaron.
+- **El anillo:** los contactados de la ruta del banco («1 de 14»). Sin ruta, los contactados de hoy.
+- **Los renglones:**
+  - «Ruta: contactados»;
+  - «Te faltan de la ruta» (abre la ruta);
+  - «Revisadas sin mensaje».
+- **«Ya puedes contactar», por zona:** «N faltan» en cada una.
+  - Dentro, «Por contactar»: primero los que nunca tuvieron intento, luego el más viejo, con «Sin
+    intentos» o «Último intento: miércoles 30 (hace 6 días)».
+  - Y «Revisados hoy»: apagados, con su marca («✓ Escrito 10:42», «WhatsApp 10:05 · sin mensaje»).
+  - Una zona se termina (se apaga y baja) cuando no le queda nadie por contactar.
+- **Quedan fuera de las zonas:**
+  - los liquidados;
+  - los «no contactar»;
+  - los que no tienen teléfono;
+  - las paradas de la ruta (ya van arriba).
+- **Al final, «Convenios de hoy»:** los convenios con día de pago hoy, con su cobro, como en la v434
+  (Por visitar · Cobrados). No se repiten en las zonas.
+- Al volver de una ficha o de WhatsApp, Hoy se rearma: el cliente pasa a «Revisados hoy».
+
+**Datos:** `intentos:<gestor>` en el teléfono (`convau_gala`). Nada nuevo en Firebase.
+
+**Cómo se comprueba:**
+- `ContactoTest` y `HoyContactoTest`;
+- fotos `galaContactoTablero`, `galaContactoAbajo`, `galaContactoZona`, `galaContactoRevisados` y
+  `galaConveniosDeHoy`;
+- `compilar-local.py` completo.
+
+## 28. v456 · La ficha para consultar (`Gala.FICHA_CONSULTA`, `Gala.SABES`)
+
+Lo pidió Angel: la app es su directorio. Es el lienzo «Gala · contacto», sección 2, más «Compartir»
+(lo pidió al aprobarlo).
+
+**La ficha** (`FichaConsulta`, nucleo; la pinta `FichaConsultaVista` dentro de la ficha Gala, sin mover
+lo de antes):
+- **Arriba, junto a Editar: «Compartir».** Ya existía abajo, junto a Pendientes y No contactar, y no se
+  veía. El texto lleva:
+  - quién es, teléfono, domicilio y zona;
+  - lo del banco con su fecha;
+  - la nota;
+  - lo que se sabe (3);
+  - las referencias.
+- **Después de los datos:**
+  - **Contacto:** el último mensaje con su texto (2 renglones), «Este mes: 3 mensajes · 1 recado» y
+    «Puedes volver a escribirle el jueves 8» (la regla de los 3 días).
+  - **Del banco:** pago requerido, sugerido y días de atraso, con «datos del 3 oct» (`fechaDato` si
+    llegó con el archivo del banco; si no, `pagoFecha`, cuando se capturaron; si no, «sin fecha»).
+  - **Lo que sabes:** lo escrito en «Detalles a saber», con su fecha (5).
+- **En lugar de «Mensajes recientes» (los siete días): «Historial de contacto»**, 30 días: escritos y
+  recados en oro, WhatsApp y vistas en gris.
+- **Referencias, «para localizarlo»:** nombre, teléfono, copiar y «Recado».
+  - «Recado» cierra la ficha y abre la hoja Mensaje con «Referencia» y el nombre y teléfono puestos.
+  - El recado no habla del crédito (CLAUDE.md §11, actualizado con la razón de Angel).
+  - Una referencia sin 10 dígitos no tiene recado.
+- **Cobro:** sigue solo en los convenios. En los de ruta, «Sin cifras registradas» pasa a «Sin
+  convenio · Agregar convenio» (las cifras del banco ya salen arriba).
+
+**Lo que sabes** (`Gala.SABES`):
+- Al mandar un mensaje, lo de «Detalles a saber» se guarda en el cliente (`sabes`, los últimos 10;
+  no se repite el mismo texto).
+- Vuelve solo a la hoja Mensaje durante 7 días si el campo está vacío.
+
+**Las referencias:**
+- Las trae el banco (`RefPersoCobza`); la app no las escribe.
+- `herramientas/referencias-banco.py` arma `{numCliente: [{nombre, telefono}]}` desde los archivos,
+  para que quien procesa la ruta las cargue en `clientes/<k>/referencias`.
+- `sabes` y `referencias` no viajan al servidor de mensajes.
+
+**Cómo se comprueba:**
+- `FichaConsultaTest`;
+- fotos `fichaGalaConsultaArriba`, `fichaGalaConsulta` y `fichaGalaConsultaHistorial`;
+- `compilar-local.py` completo.
+
+## 29. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
