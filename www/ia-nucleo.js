@@ -2012,6 +2012,18 @@ const PARTICULAS_IA = new Set(['de','del','la','las','los','y','san','santa']);
 
 const _sinAcentos = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
+/**
+ * ¿Esta palabra es SOLO apellido: un apellido conocido (APELLIDOS_IA) que no
+ * es también nombre de pila (PILAS_IA)? «Torres», «Alvarez» sí; «Santiago» y
+ * «Ramon» no (son las dos cosas), ni lo que no está en la lista. La usa el
+ * banco de recados (clienteAnteTercero) para reconocer el orden
+ * apellido-nombre sin pila segura.
+ */
+export function soloApellidoIA(w){ const t = _sinAcentos(String(w || '').trim()); return APELLIDOS_IA.has(t) && !PILAS_IA.has(t); }
+
+/** ¿Esta palabra es un nombre de pila conocido (PILAS_IA)? «Juan», «Reyna» sí; «Sifuentes» y lo que no está en la lista, no. */
+export function esPilaIA(w){ return PILAS_IA.has(_sinAcentos(String(w || '').trim())); }
+
 /** "KARLA" -> "Karla"; "GONZALEZ" -> "Gonzalez". Solo cambia la caja. */
 function _caja(t){
   const s = String(t);

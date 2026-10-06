@@ -1497,9 +1497,11 @@ export const handler = async (event) => {
     entrada = { ...d.entrada, final: entrada.final, solo_prompt: entrada.solo_prompt, modelo: entrada.modelo };
     promptsDelCrudo = d.prompts;
     // v457 · El freno de la nota del recado, también en «Un número libre» y con
-    // las frases que leerNotaRecadoIA no reconoce: el mismo aviso, sin Gemini
-    // y sin memoria. Con el interruptor apagado, '' (la v456).
-    const freno = frenoDelRecado(entrada);
+    // las frases que leerNotaRecadoIA no reconoce, y el freno por referencia
+    // (lo que ese teléfono ya recibió: un cierre, un recado que no contestó, el
+    // seguimiento de «quedó de avisarle»): el mismo aviso, sin Gemini y sin
+    // memoria. Con el interruptor apagado, '' (la v456).
+    const freno = frenoDelRecado(entrada, { crudo: delCrudo.crudo });
     if (freno) return responder(200, { aviso: freno });
   }
 
@@ -1581,6 +1583,9 @@ export const handler = async (event) => {
       recado = null;
       recadoAviso = 'falló: ' + String((e && e.message) || e || 'error desconocido');
     }
+    // El freno por referencia sin el crudo (con él ya paró arriba): no hay
+    // recado, tampoco del modelo.
+    if (!recado && porque.freno) return responder(200, { aviso: porque.freno });
   }
   // v457 · El estado del banco de recados ('recado-ya:') sobrevive a los
   // recados por el modelo, igual que la vuelta del banco de Angel: la bolsa

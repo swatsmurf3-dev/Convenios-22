@@ -17,23 +17,31 @@
 //       cliente (con trato de mujer y de hombre, sin pila segura) × 9:30,
 //       16:00 y 20:00 × tres gestores: huecos, «al/del», concordancia, sin
 //       cifras, el nombre de la referencia sin apellidos, las bandas de largo
-//       (normal 330–600, corto 180–360), verificarRecado (con el guardarraíl
-//       del recado), la huella dentro de los 220 caracteres, y las primeras
-//       cuatro palabras tras el saludo distintas dentro de cada modo
+//       (normal 330–600, corto 180–360, cierre normal 270–600), verificarRecado
+//       (con el guardarraíl del recado), la huella dentro de los 220 caracteres, y las primeras
+//       cuatro palabras tras el saludo, la cortesía y la presentación
+//       distintas dentro de cada modo (arranqueRecado: presentarse igual no
+//       es «empezar igual»; su voz abre con «Soy Angel…» en 27 de 30)
 //   C · los nombres: los raros de la referencia («Andrea Alvarez Lucas»,
 //       MAYÚSCULAS, «Referencia sin nombre», «Herlinda - hermana», «JUANA PEREZ
 //       (hermana) 8341234567», «MA. DE JESUS», «DEL ANGEL … MARIA», «la del
 //       crédito…», y en el orden del banco «MARIA DEL ANGEL HERNANDEZ», «MARIA
-//       LUCAS PEREZ»: nunca un apellido en el saludo) y los del cliente (el
-//       apellido con sus partículas, «el señor Juan de la Cruz»; sin
-//       anotaciones ni tratos tecleados); por el handler, el texto nunca lleva
+//       LUCAS PEREZ»; con una pila que no abre el nombre, «XOCHITL MARTIN
+//       LOPEZ», «ALMA DELIA REYNA LOPEZ», sin nombre: nunca un apellido en el
+//       saludo) y los del cliente (el apellido con sus partículas, «el señor
+//       Juan de la Cruz»; sin pila segura, en el orden en que se dice: «TORRES
+//       REYNA JUAN MANUEL» → «Juan Manuel Torres Reyna», «MA.» → «Maria»; sin
+//       anotaciones ni tratos tecleados); «Tomas» en un nombre no tumba las
+//       plantillas (el «tú tomas» del guardarraíl); por el handler, el texto nunca lleva
 //       los apellidos de la referencia; el respaldo (promptRecado, sin nombre
 //       del gestor) saluda «señorita Andrea» y vGestor exige esa fija
 //   D · los modos desde la nota (favor, teléfono muerto, quedó de avisarle,
-//       cierre, también con las frases que leerNotaRecadoIA no reconoce; «ella
-//       no contestó» no dice «otra vez»; «debe 3 pagos» no aparece; «pidió que
-//       no le escriba», «me bloqueó»… frenan, también en el número libre),
-//       Extensión, el número libre (sin los tratos tecleados)
+//       cierre, también con las frases que leerNotaRecadoIA no reconoce: «el
+//       número de ella ya no entra», «no sabe quién es»; «ella no
+//       contestó» no dice «otra vez»; «debe 3 pagos» no aparece; «pidió que
+//       no le escriba», «me bloqueó»… frenan, también en el número libre; el
+//       teléfono de la referencia o una llamada que sí entró no son teléfono
+//       muerto), Extensión, el número libre (sin los tratos tecleados)
 //   E · la selección por el HANDLER real (modo final, con la memoria que
 //       escribe, como la hoja de Kotlin): 40 referencias de 15 clientes en 30
 //       días sin repetir plantilla al mismo teléfono antes de agotar su grupo
@@ -43,13 +51,20 @@
 //       en medio), regenerar da otra y no gasta, la vuelta nueva sin la última
 //       que recibió (aunque la otra la tenga otra referencia del cliente), otra
 //       referencia no abre igual que la anterior, el estado que sobrevive a un
-//       recado por el modelo, solo_prompt = final
+//       recado por el modelo, solo_prompt = final; el freno por referencia
+//       (después del cierre nada, «ella no contestó» no insiste, un solo
+//       seguimiento de «quedó de avisarle»; con su negativa sin el freno);
+//       sin_noche de las 19:00 en adelante; un día de Angel (15 recados de favor)
+//       sin la misma plantilla más de dos veces
 //   F · pruebas negativas plantadas que TIENEN que salir rojo: una plantilla
 //       con «crédito», con «!», con hueco suelto, con «referencia», dos que
 //       empiezan igual, la selección vieja que repite (y «localizarla», «asunto
 //       urgente», «dónde vive», «esa persona», {cli} cortado en «de» o con una
 //       anotación, un grupo con una sola sin nombre, el recado de la v456 con
-//       «!», «referencia» y «a el» sin contraer)
+//       «!», «referencia» y «a el» sin contraer); dos que tras saludo,
+//       cortesía y presentación distintos arrancan igual salen rojo, y la
+//       selección evita la apertura guardada (como la guarda el servidor y como
+//       la guarda el teléfono) pero no por presentarse igual
 //   G · el interruptor: con CONVAU_RECADOS=apagado nada sale del banco de
 //       recados, el prompt del recado es el de armarGestorIA con la entrada tal
 //       cual (la v456) y lo que no es recado sale igual encendido que apagado,
@@ -205,7 +220,7 @@ const R = await import(de(RAIZ, 'netlify/lib/recados-banco.mjs'));
 const { casoGestorIA, armarGestorIA, ahoraLocal } = await import(de(RAIZ, 'netlify/lib/prompt-gestor.mjs'));
 const { franjaDeHora } = await import(de(RAIZ, 'netlify/lib/banco-angel.mjs'));
 const { agregarTurnoIA } = await import(de(RAIZ, 'www/ia-salida.js'));
-const { desdeCrudoIA } = await import(de(RAIZ, 'www/ia-entrada.js'));
+const { desdeCrudoIA, variedadConTextoIA } = await import(de(RAIZ, 'www/ia-entrada.js'));
 const G = await import(de(RAIZ, 'www/ia-guardrail.js'));
 modeloSimulado();
 const { handler } = await import(de(RAIZ, 'netlify/functions/armar-prompt.mjs'));
@@ -244,7 +259,10 @@ const CLIS_B = [
 ];
 const HORAS_B = [9.5, 16, 20];
 const GESTORES_B = [['Angel Ubaldo', 'Angel'], ['García', 'García'], ['Maria Fernanda Castillo', 'Maria Fernanda']];
-const BANDAS = { normal: [330, 600], corto: [180, 360] };
+// El cierre normal no nombra al cliente ni pide nada: su banda empieza antes
+// (R2 pedía cierres de unos 290; rellenarlo para llegar a 330 sonaba a IA).
+const BANDAS = { normal: [330, 600], corto: [180, 360], 'cierre/normal': [270, 600] };
+const bandaDe = p => BANDAS[p.modo + '/' + p.largo] || BANDAS[p.largo] || [0, Infinity];
 const usaNombreRef = p => /\{(aRef|tnRef)\}/.test(String(p.texto || ''));
 
 /** B como función: [] si todo bien (las negativas la corren sobre conjuntos malos). */
@@ -263,7 +281,7 @@ function revisarRender(lista) {
       n++;
       const m = R.verificarRecado(t, d);
       if (m.length) fallas.push(`${p.id} · ${ctx}: ${m.join(' · ')}`);
-      const [a, b] = BANDAS[p.largo] || [0, Infinity];
+      const [a, b] = bandaDe(p);
       if (t.length < a || t.length > b) fallas.push(`${p.id} · ${ctx}: ${t.length} caracteres (${p.largo}: ${a}–${b})`);
       if (R.idDeRecado(t, lista) !== p.id) fallas.push(`${p.id} · ${ctx}: la huella reconoce «${R.idDeRecado(t, lista)}»`);
       else if (t.indexOf(H[p.id]) + H[p.id].length > 220) fallas.push(`${p.id} · ${ctx}: la huella termina después del carácter 220 (los enviados viajan recortados)`);
@@ -275,7 +293,8 @@ function revisarRender(lista) {
       const conCli = String(p.texto || '').includes('{cli}');   // (el cierre puede no nombrarlo)
       if (conCli && !t.includes(sinArt)) fallas.push(`${p.id} · ${ctx}: no nombra a «${c.cli}»`);
       if (conCli && /^el\s/.test(c.cli) && !new RegExp('(?:\\bal|\\bdel|\\bel) ' + sinArt).test(t)) fallas.push(`${p.id} · ${ctx}: «${c.cli}» sin su artículo`);
-      // Lo que distingue cómo arranca: las primeras cuatro palabras tras el saludo.
+      // Lo que distingue cómo arranca: las primeras cuatro palabras tras el
+      // saludo, la cortesía y la presentación (arranqueRecado).
       const kk = ctx + '|' + p.modo;
       if (!arranques.has(kk)) arranques.set(kk, new Map());
       const arr = R.arranqueRecado(t, [yo, yoPila]);
@@ -350,7 +369,6 @@ console.log('\nA · el formato de las plantillas');
     ok(!sinN.candidatas.some(x => x.p.id === sint.id) && tx.includes('señorita Andrea') && !R.revisarPlantillasRecado([...LISTA, sint]).some(x => x.includes(sint.id)),
        'una plantilla con {tnRef} y requiere_nombre_ref: sin nombre seguro no sale; con él sale con «señorita Andrea»', tx.slice(0, 80));
   }
-  if (DEL_MODULO && /PROVISIONALES —/.test(readFileSync(join(RAIZ, 'netlify/lib/recados-banco.mjs'), 'utf8'))) console.log('  · las plantillas del módulo son las PROVISIONALES: se reemplazan por las de banco-recados.json');
 }
 
 // ── B · EL RENDER ─────────────────────────────────────────────────────
@@ -359,8 +377,28 @@ console.log('\nB · render: todas × referencia (señorita, señor, sin nombre) 
   const tnOk = REFS_B.every(r => R.nombreRefParaSaludo(r.crudo).tnRef === r.tn) && CLIS_B.every(c => cliDe(c.nombre).cli === c.cli);
   ok(tnOk, 'los datos de la matriz salen del camino real: «señorita Andrea», «señor Juan Carlos», sin nombre; «la señorita Karla Alvarez», «el señor Juan Humberto Perez», «Elidia Lizbeth Alvarez Sifuentes»',
      REFS_B.map(r => R.nombreRefParaSaludo(r.crudo).tnRef).concat(CLIS_B.map(c => cliDe(c.nombre).cli)).join(' | '));
+  // El arranque salta el saludo, la cortesía suelta y la oración de
+  // presentación (sus cinco formas), en el texto entero y en la apertura que
+  // guarda la memoria (sin «Buenos días.» ni «¿Cómo está?», recortada a 110).
+  const YO_A = ['Angel Ubaldo', 'Angel'];
+  const ARR = [
+    ['Buenos días, señorita Andrea. ¿Cómo está? Soy Angel Ubaldo, de Banco Azteca. Quise localizar a la señorita Karla Alvarez.', 'quise localizar a la'],
+    ['Buenos días. Soy Angel, de Banco Azteca. ¿Cómo va su día? Quise localizar a la señorita Karla Alvarez.', 'quise localizar a la'],
+    ['Hola, ¿qué tal? Buenas tardes. Le escribe Angel Ubaldo, de Banco Azteca. ¿Tiene oportunidad de comentarle algo?', 'tiene oportunidad de comentarle'],
+    ['Buenas tardes, señorita Andrea. Hola, ¿cómo está? Mi nombre es Angel Ubaldo, soy de Banco Azteca. Si le escribo a usted es porque sí.', 'si le escribo a'],
+    ['Hola, señorita Andrea, buenos días. Quizá no reconozca este número; soy Angel Ubaldo, de Banco Azteca. Quería comunicarme con usted.', 'queria comunicarme con usted'],
+    ['Hola, buenas noches. ¿Qué tal? Por si no tiene guardado este número, soy Angel, de Banco Azteca. Usted amablemente se ofreció.', 'usted amablemente se ofrecio'],
+    ['Hola, ¿cómo está? Quería ponerme en contacto con NOMBRE, pero no he podido', 'queria ponerme en contacto'],
+    ['Soy Angel Ubaldo, de Banco Azteca. Le escribo porque estoy tratando de localizar a NOMBRE y en estos días', 'le escribo porque estoy'],
+    ['Hola, señorita NOMBRE, buenos días. Quizá no reconozca este número; soy Angel Ubaldo, de Banco Azte', ''],
+    // Lo que no es presentación ni cortesía sí cuenta («Le escribo porque…», el porqué antes de presentarse).
+    ['Buenos días. Le escribo porque no he podido comunicarme. Soy Angel Ubaldo, de Banco Azteca.', 'le escribo porque no'],
+  ];
+  const malArr = ARR.map(([t, esp]) => [R.arranqueRecado(t, YO_A), esp, t]).filter(([a, esp]) => a !== esp);
+  ok(!malArr.length, `arranqueRecado salta el saludo, la cortesía («¿Cómo está?», «¿qué tal?», «¿Cómo va su día?», «Hola, ¿cómo está?») y la presentación («Soy / Le escribe / Mi nombre es … de Banco Azteca.», «Quizá no reconozca este número; soy…», «Por si no tiene guardado este número, soy…»; también cortada al final de la apertura guardada) (${ARR.length} casos)`,
+     malArr.map(([a, esp, t]) => `«${t.slice(0, 50)}…» da «${a}» y no «${esp}»`).join(' | '));
   const r = revisarRender(LISTA);
-  ok(r.n > 300 && r.fallas.length === 0, `${r.n} textos armados (${r.saltadas} sin nombre de la referencia que no aplican): verificarRecado y el guardarraíl, «al/del», concordancia, sin cifras, sin apellidos de la referencia, bandas de largo (normal 330–600, corto 180–360), huella en los primeros 220, primeras cuatro palabras tras el saludo distintas en cada modo`, r.fallas.slice(0, 5).join(' | '));
+  ok(r.n > 300 && r.fallas.length === 0, `${r.n} textos armados (${r.saltadas} sin nombre de la referencia que no aplican): verificarRecado y el guardarraíl, «al/del», concordancia, sin cifras, sin apellidos de la referencia, bandas de largo (normal 330–600, corto 180–360, cierre normal 270–600), huella en los primeros 220, primeras cuatro palabras tras el saludo, la cortesía y la presentación distintas en cada modo`, r.fallas.slice(0, 5).join(' | '));
   // Muestras para leer (una por modo y largo, de mañana, a la señorita, cliente sin pila).
   const d = { franja: 'manana', tnRef: 'señorita Andrea', cli: 'Elidia Lizbeth Alvarez Sifuentes', yo: 'Angel Ubaldo', yoPila: 'Angel' };
   for (const m of R.MODOS_RECADO) for (const l of R.LARGOS_RECADO) {
@@ -382,19 +420,24 @@ const NOMBRES_REF = [
   ['MARIA LUCAS PEREZ', 'señorita Maria'], ['MARIA SALVADOR PEREZ', 'señorita Maria'], ['MARIA MARTIN GARCIA', 'señorita Maria'],
   ['MARIA TOMAS PEREZ', 'señorita Maria'], ['JUAN LUCAS HERNANDEZ', 'señor Juan'], ['MARIA LUCAS PEREZ GARCIA', 'señorita Maria'],
   ['Maria Jose Lopez Perez', 'señorita Maria Jose'], ['Juan y Maria Perez', 'señor Juan'], ['ANGEL MARTHA LOPEZ', ''],
+  // La pila que no abre el nombre es un apellido (en el orden del archivo del
+  // banco): sin nombre, nunca «señor Martin» ni «señorita Reyna». Un trato
+  // tecleado al principio no cuenta; tecleado al revés, sin nombre (lo seguro).
+  ['XOCHITL MARTIN LOPEZ', ''], ['ALMA DELIA REYNA LOPEZ', ''], ['YAJAIRA TOMAS HERNANDEZ', ''], ['LIZBETH ALEJANDRO GOMEZ', ''], ['ZULEMA MARTIN DEL CAMPO', ''],
+  ['Sra. Andrea', 'señorita Andrea'], ['Doña Andrea', 'señorita Andrea'], ['Perez Andrea', ''],
 ];
 {
   const malN = NOMBRES_REF.filter(([n, e]) => R.nombreRefParaSaludo(n).tnRef !== e).map(([n, e]) => `«${n}» → «${R.nombreRefParaSaludo(n).tnRef}» (esperado «${e}»)`);
   ok(!malN.length, `${NOMBRES_REF.length} nombres de la referencia: trato y pila si es seguro, si no sin nombre; nunca apellidos, parentesco, cifras ni «Referencia sin nombre»`, malN.join(' · '));
-  const CLIS = [['ELIDIA LIZBETH ALVAREZ SIFUENTES', 'Elidia Lizbeth Alvarez Sifuentes'], ['ALVAREZ SIFUENTES ELIDIA LIZBETH', 'Alvarez Sifuentes Elidia Lizbeth'],
-    ['KARLA ALVAREZ RUIZ', 'la señorita Karla Alvarez'], ['JUAN HUMBERTO PEREZ LUNA', 'el señor Juan Humberto Perez'], ['MA. DE JESUS LOPEZ', 'Ma. de Jesus Lopez'],
+  const CLIS = [['ELIDIA LIZBETH ALVAREZ SIFUENTES', 'Elidia Lizbeth Alvarez Sifuentes'], ['ALVAREZ SIFUENTES ELIDIA LIZBETH', 'Elidia Lizbeth Alvarez Sifuentes'], ['TORRES REYNA JUAN MANUEL', 'Juan Manuel Torres Reyna'], ['ALVAREZ JUAN CARLOS', 'el señor Juan Carlos Alvarez'], ['TORRES REYNA ELIDIA', 'Torres Reyna Elidia'], ['ALVAREZ SIFUENTES ELIDIA', 'Elidia Alvarez Sifuentes'], ['MA. DEL CARMEN RODRIGUEZ SALAZAR', 'la señorita Maria del Carmen Rodriguez'],
+    ['KARLA ALVAREZ RUIZ', 'la señorita Karla Alvarez'], ['JUAN HUMBERTO PEREZ LUNA', 'el señor Juan Humberto Perez'], ['MA. DE JESUS LOPEZ', 'la señorita Maria de Jesus Lopez'],
     ['DEL ANGEL HERNANDEZ MARIA', 'Del Angel Hernandez Maria'], ['GUADALUPE TORRES LUNA', 'Guadalupe Torres'],
     // El primer apellido con sus partículas (aQuien escribía «el señor Juan de»).
     ['JUAN DE LA CRUZ PEREZ', 'el señor Juan de la Cruz'], ['DE LA GARZA PEREZ JUAN', 'el señor Juan de la Garza'], ['MARIA DE LA LUZ HERNANDEZ', 'la señorita Maria de la Luz'],
     ['ROSA MARIA DE LA GARZA', 'la señorita Rosa de la Garza'], ['LUIS DE LEON SOTO', 'el señor Luis de Leon'], ['ANA DE LOS SANTOS RUIZ', 'la señorita Ana de los Santos'],
     ['JUAN DE DIOS PEREZ LUNA', 'el señor Juan de Dios'],
     // Anotaciones y tratos tecleados (Firebase, «A quién buscas» del número libre).
-    ['ALVAREZ SIFUENTES ELIDIA - TRABAJA EN SORIANA', 'Alvarez Sifuentes Elidia'], ['ELIDIA ALVAREZ (VIVE CON SU MAMA)', 'Elidia Alvarez'],
+    ['ALVAREZ SIFUENTES ELIDIA - TRABAJA EN SORIANA', 'Elidia Alvarez Sifuentes'], ['ELIDIA ALVAREZ (VIVE CON SU MAMA)', 'Elidia Alvarez'],
     ['Sr. Juan Perez', 'el señor Juan Perez'], ['Lic. Mario Ruiz', 'el señor Mario Ruiz'], ['la señora Juana', 'la señorita Juana'],
     ['Karla (la hija)', 'la señorita Karla'], ['Juan y Maria Perez', 'el señor Juan Perez'], ['MARIA DE (hermana)', 'la señorita Maria']];
   const malC = CLIS.filter(([n, e]) => cliDe(n).cli !== e).map(([n, e]) => `«${n}» → «${cliDe(n).cli}» (esperado «${e}»)`);
@@ -403,6 +446,22 @@ const NOMBRES_REF = [
   const pl = LISTA_OK.find(p => p.modo === 'favor' && p.largo === 'normal' && !p.requiere_nombre_ref) || LISTA[0];
   const malV = CLIS.map(([n]) => { const cli = cliDe(n).cli; const d = { franja: 'tarde', tnRef: '', cli, yo: 'Angel Ubaldo', yoPila: 'Angel' }; return [n, R.verificarRecado(R.renderRecado(pl, d), d)]; }).filter(([, m]) => m.length).map(([n, m]) => `«${n}»: ${m.join(' · ')}`);
   ok(!malV.length, `los ${CLIS.length} nombres del cliente, dentro de una plantilla, pasan verificarRecado`, malV.join(' | '));
+  // «Tomas» en un nombre: el guardarraíl lee «tú tomas» como tuteo y tumbaba
+  // TODAS (el recado lo escribía el modelo). verificarRecado le pasa el texto
+  // con los nombres de los datos cambiados: todas pasan. Negativa: el texto tal
+  // cual, el guardarraíl lo tumba.
+  const DT = [{ tnRef: 'señor Tomas', cli: 'la señorita Karla Alvarez' }, { tnRef: '', cli: 'el señor Tomas Garcia' }, { tnRef: '', cli: 'Karla Tomas Lopez' }];
+  const malT = [];
+  let tumbaba = 0;
+  for (const x of DT) for (const p of LISTA_OK) {
+    const d = { franja: 'tarde', yo: 'Angel Ubaldo', yoPila: 'Angel', ...x };
+    if (p.requiere_nombre_ref && !d.tnRef) continue;
+    const t = R.renderRecado(p, d);
+    const m = R.verificarRecado(t, d);
+    if (m.length) malT.push(`${p.id} con «${x.tnRef || x.cli}»: ${m.join(' · ')}`);
+    if (!G.validarSalidaIA(t, { contexto: 'mensajes', relacion: 'referencia', permitirCifras: false, cifrasEsperadas: [] }).ok) tumbaba++;
+  }
+  ok(!malT.length && tumbaba > 0, `«Tomas» en la referencia, en el cliente y en un apellido: todas pasan verificarRecado (el guardarraíl tal cual tumbaba ${tumbaba})`, malT.slice(0, 3).join(' | '));
 }
 if (ENCENDIDO) {
   const cli = clienteDe('ELIDIA LIZBETH ALVAREZ SIFUENTES', '01-01-09364-1709437', '8341112233');
@@ -450,8 +509,17 @@ if (ENCENDIDO) {
                  ['dice que no la conoce', 'cierre'], ['ella no contesto el recado', 'favor'], ['el cliente debe 3 pagos de 450 y no contesta', 'favor'],
                  // Las que leerNotaRecadoIA no reconoce (leerNotaDelRecado): también cierre.
                  ['no sabe quién es', 'cierre'], ['dice que no es su familiar', 'cierre'], ['ya no tiene trato con ella', 'cierre'], ['dijo que se equivocaron de número', 'cierre'],
+                 // Y el teléfono del cliente que no sirve, como lo escribe el gestor (con el
+                 // orden de casoGestorIA: cierre y quedó de avisarle mandan; un «no entra»
+                 // sin teléfono no cuenta).
+                 ['el número de ella ya no entra', 'telefono-muerto'], ['su cel ya no funciona', 'telefono-muerto'], ['no entran las llamadas', 'telefono-muerto'],
+                 ['quedó de avisarle pero su número ya no entra', 'quedo-de-avisarle'], ['no la conoce y el número ya no entra', 'cierre'], ['no entra a trabajar hasta las tres', 'favor'],
                  // («dejé de mandarle» es del gestor: no frena.)
-                 ['dejé de mandarle mensajes la semana pasada', 'favor']];
+                 ['dejé de mandarle mensajes la semana pasada', 'favor'],
+                 // El teléfono que no sirve es el de la referencia, o la llamada sí
+                 // entró: favor (el teléfono muerto le afirmaría algo falso del cliente).
+                 ['le marqué a la referencia y su número no entra', 'favor'], ['el telefono de la ref no funciona', 'favor'],
+                 ['contesto la llamada pero dijo que no sirve de nada', 'favor'], ['la referencia tiene el cel apagado', 'favor']];
   const malD = [];
   for (const [nota, modo] of NOTAS) for (const extension of ['normal', 'corto', 'detallado']) {
     const r = await pedir(handler, crudoDe({ cliente: cli, hoja: { refNombre: 'Andrea Alvarez Lucas', refContexto: nota, extension }, ahora: aLas(1, 11) }), { final: true });
@@ -464,7 +532,7 @@ if (ENCENDIDO) {
     if (/otra vez|nuevamente|de nuevo le escribo/i.test(t)) malD.push(`«${nota}»: dice que insiste («otra vez»)`);
     if (/\bdebe\b|\bpagos?\b|\d|450/.test(t)) malD.push(`«${nota}»: la nota se coló en el texto`);
   }
-  ok(!malD.length, `${NOTAS.length} notas × 3 extensiones por el handler: el modo de leerNotaRecadoIA (favor, teléfono muerto, quedó de avisarle, cierre), «ella no contestó» sin «otra vez», Corto → corto y Normal/Detallado → normal, y el texto de la nota nunca entra («debe 3 pagos de 450»)`, malD.join(' · '));
+  ok(!malD.length, `${NOTAS.length} notas × 3 extensiones por el handler: el modo de leerNotaRecadoIA (favor, teléfono muerto, quedó de avisarle, cierre) y el de las frases que no reconoce («ya no entra», «no sabe quién es»…), el teléfono de la referencia o una llamada que sí entró no son teléfono muerto, «ella no contestó» sin «otra vez», Corto → corto y Normal/Detallado → normal, y el texto de la nota nunca entra («debe 3 pagos de 450»)`, malD.join(' · '));
   const rn = await pedir(handler, crudoDe({ cliente: cli, hoja: { refNombre: 'Andrea', refContexto: 'pidio que no le escriba' }, ahora: aLas(1, 11) }), { final: true });
   ok(!!rn.js.aviso && !rn.js.final && !rn.js.memoriaEscrita, '«pidió que no le escriba»: el freno de siempre (aviso, sin mensaje ni memoria)', rn.body.slice(0, 120));
   // El freno con las frases que leerNotaRecadoIA no reconoce, por la ficha y por
@@ -525,7 +593,8 @@ if (ENCENDIDO && DEL_MODULO) {
   }
   const store = {}, envios = [], malRegen = [], malMismo = [];
   const rnd = prng(457);
-  let generaciones = 0, regeneraciones = 0, otraAlRegenerar = 0, delBanco = 0, mismoClienteDias = 0, sinSalida = 0, cambiosDeLargo = 0;
+  let generaciones = 0, regeneraciones = 0, otraAlRegenerar = 0, delBanco = 0, mismoClienteDias = 0, sinSalida = 0, cambiosDeLargo = 0, frenos = 0;
+  const malFreno = [];
   const recibido = new Map();   // tel|modo|largo|conNombre → Set (lo que recibió en la vuelta, como lo lleva el checador)
   const ordenDe = new Map();    // tel|modo|largo|conNombre → [ids en el orden en que llegaron]
   const llave = (tel, modo, largo, cn) => `${tel}|${modo}|${largo}|${cn}`;
@@ -571,6 +640,12 @@ if (ENCENDIDO && DEL_MODULO) {
       const r1 = await pedir(handler, crudoDe({ cliente: cl.cliente, clave: cl.clave, hoja, ahora: cuando(), store }), { final: true });
       generaciones++;
       guardar(store, r1.js);
+      // El freno por referencia: solo si ese teléfono ya recibió el seguimiento
+      // de «quedó de avisarle» (aquí no hay cierres ni «no contestó»; cada
+      // referencia es de un solo cliente).
+      const yaQ = envios.some(e => e.tel === ref.tel && e.modo === 'quedo-de-avisarle');
+      if (!!r1.js.aviso !== yaQ) malFreno.push(`día ${dia} ${ref.tel} «${nota}»: ${r1.js.aviso ? 'frenó sin haber recibido el seguimiento' : 'no frenó y ya recibió el seguimiento'}`);
+      if (r1.js.aviso) { frenos++; continue; }
       if (r1.js.modelo !== 'banco-recado') continue;
       delBanco++;
       const d1 = r1.js.recado;
@@ -610,7 +685,8 @@ if (ENCENDIDO && DEL_MODULO) {
   }
   const rep = repeticionesAntesDeAgotar(envios, LISTA);
   const tels = new Set(envios.map(e => e.tel)).size;
-  ok(delBanco === generaciones && envios.length > 80 && tels >= 30, `${generaciones} generaciones (${regeneraciones} regeneraciones), ${envios.length} recados mandados a ${tels} teléfonos de 15 clientes en 30 días, todos del banco`, `${delBanco} del banco`);
+  ok(delBanco + frenos === generaciones && envios.length > 80 && tels >= 30, `${generaciones} generaciones (${regeneraciones} regeneraciones), ${envios.length} recados mandados a ${tels} teléfonos de 15 clientes en 30 días, todos del banco (${frenos} frenados por referencia)`, `${delBanco} del banco, ${frenos} frenos`);
+  ok(malFreno.length === 0 && frenos > 0, `el freno por referencia en la serie: frena justo cuando el teléfono ya recibió el seguimiento de «quedó de avisarle» (${frenos} veces), y nunca antes`, malFreno.slice(0, 4).join(' · '));
   ok(rep.length === 0, 'al mismo teléfono, ninguna plantilla otra vez antes de agotar su grupo (modo + largo), y la vuelta nueva no empieza con la última que recibió', rep.slice(0, 4).join(' · '));
   ok(malMismo.length === 0 && mismoClienteDias > 10,
      `dos referencias del mismo cliente el mismo día: distinta de lo que las otras recibieron o se les generó hoy, siempre que alguna lo permita sin repetirle al teléfono ni darle su última (${mismoClienteDias} generaciones con otra referencia del cliente hoy; ${cambiosDeLargo} salieron del otro largo para lograrlo; ${sinSalida} sin salida posible)`, malMismo.slice(0, 4).join(' · '));
@@ -668,23 +744,29 @@ if (ENCENDIDO && DEL_MODULO) {
     ok(!malV.length, 'lo MANDADO hoy a otra referencia del cliente cuenta aunque después se le generara otra (regenerar, otro modo): 6 + 6 series', malV.join(' · '));
   }
   // E3c · la vuelta nueva no empieza con su última aunque la otra del grupo la
-  // tenga otra referencia del cliente hoy: sale del otro largo (A recibe dos
-  // días seguidos, B del mismo cliente recibe hoy, A otra vez hoy).
+  // tenga otra referencia del cliente hoy: sale del otro largo (A recibe su
+  // grupo entero, uno por día; B del mismo cliente recibe hoy; A otra vez hoy).
+  // El caso solo se da con un grupo de DOS (con más, siempre queda otra): el de
+  // dos del conjunto, por la nota y la Extensión que lo piden.
   {
+    const NOTA_DE = { favor: '', 'telefono-muerto': 'el numero esta apagado', 'quedo-de-avisarle': 'quedo de avisarle', cierre: 'dice que no la conoce' };
+    const g2 = R.MODOS_RECADO.flatMap(m => R.LARGOS_RECADO.map(l => ({ m, l, n: grupoDe(m, l, true).length }))).find(x => x.n === 2);
     const cl = clienteDe('JUAN HUMBERTO PEREZ LUNA', '01-01-09364-1709492', '8341119992');
     const malU = [];
     let otroLargo = 0;
-    for (let k = 0; k < 20; k++) {
+    if (!g2) console.log('  · ningún modo y largo tiene un grupo de dos: el caso de E3c no se puede dar');
+    for (let k = 0; g2 && k < 20; k++) {
       const st = {}, tA = '83499901' + String(k).padStart(2, '0'), tB = '83499902' + String(k).padStart(2, '0');
-      const gen = async (tel, ahora) => { const r = await pedir(handler, crudoDe({ cliente: cl, clave: '-E3u', hoja: { refTel: tel, refNombre: 'Rosa', extension: 'normal' }, ahora, store: st }), { final: true }); guardar(st, r.js); return r; };
+      const gen = async (tel, ahora) => { const r = await pedir(handler, crudoDe({ cliente: cl, clave: '-E3u', hoja: { refTel: tel, refNombre: 'Rosa', extension: g2.l, refContexto: NOTA_DE[g2.m] }, ahora, store: st }), { final: true }); guardar(st, r.js); return r; };
       const serie = [];
-      for (let dd = 1; dd <= 2; dd++) { const a = await gen(tA, aLas(70 + dd, 10)); mandar(st, tA, a.js.final.texto, aLas(70 + dd, 10.02)); serie.push(a.js.final.texto); }
-      const b = await gen(tB, aLas(73, 10)); mandar(st, tB, b.js.final.texto, aLas(73, 10.02));
-      const a3 = await gen(tA, aLas(73, 11));
-      if (a3.js.final.texto === serie[1]) malU.push(`${tA}: ${a3.js.recado.id} otra vez, el mismo texto que ayer`);
+      for (let dd = 1; dd <= g2.n; dd++) { const a = await gen(tA, aLas(70 + dd, 10)); mandar(st, tA, a.js.final.texto, aLas(70 + dd, 10.02)); serie.push(a.js.final.texto); }
+      const dia = 71 + g2.n;
+      const b = await gen(tB, aLas(dia, 10)); mandar(st, tB, b.js.final.texto, aLas(dia, 10.02));
+      const a3 = await gen(tA, aLas(dia, 11));
+      if (a3.js.final.texto === serie[serie.length - 1]) malU.push(`${tA}: ${a3.js.recado.id} otra vez, el mismo texto que ayer`);
       if (a3.js.recado.cambioDeLargo) otroLargo++;
     }
-    ok(!malU.length && otroLargo > 0, `la vuelta nueva de un teléfono no empieza con su último texto aunque la otra plantilla del grupo la tenga hoy otra referencia del cliente (20 series; ${otroLargo} salieron del otro largo)`, malU.slice(0, 3).join(' · '));
+    if (g2) ok(!malU.length && otroLargo > 0, `la vuelta nueva de un teléfono no empieza con su último texto aunque la otra plantilla del grupo la tenga hoy otra referencia del cliente (${g2.m}/${g2.l}, grupo de 2; 20 series; ${otroLargo} salieron del otro largo)`, malU.slice(0, 3).join(' · '));
     // Y si los dos largos están así, gana no darle su última (la selección pura):
     // vuelta completa, sus últimas por un lado y las demás de otra referencia del
     // cliente hoy por el otro.
@@ -768,6 +850,134 @@ if (ENCENDIDO && DEL_MODULO) {
     const v = String(st['iaVar:recado'] || '');
     ok(!!v && !/Elidia|Lizbeth|Alvarez|Sifu|Guadalupe/.test(v), 'el nombre del cliente y el de la referencia no quedan en la memoria de variedad de todos los recados (ni el pedazo que deja el recorte a 110)', v.slice(0, 160));
   }
+  // E8 · el freno por referencia, con lo que ese teléfono ya recibió (r-ley: un
+  // recado y a lo más un seguimiento; si no contestó, no se insiste; después del
+  // cierre, nada). El aviso, sin texto, sin memoria y sin modelo, también por
+  // el camino del modelo (sin nombre del gestor). Y su negativa: sin el freno,
+  // las mismas series dan un recado nuevo cada vez.
+  {
+    const st = {};
+    const K = clienteDe('KARLA ALVAREZ RUIZ', '01-01-09364-1709470', '8341117001');
+    const K2 = clienteDe('JUAN HUMBERTO PEREZ LUNA', '01-01-09364-1709471', '8341117002');
+    const hojaDe = (tel, nota) => ({ refTel: tel, refNombre: 'Rosa', refContexto: nota, extension: 'normal' });
+    const gen = async (tel, nota, ahora, { extra = { final: true }, gestor = 'Angel Ubaldo', cliente = K } = {}) => {
+      const r = await pedir(handler, crudoDe({ cliente, clave: '-E8' + cliente.numCliente.slice(-2), hoja: hojaDe(tel, nota), gestor, ahora, store: st }), extra);
+      if (extra.final) guardar(st, r.js);
+      return r;
+    };
+    const enviar = (tel, r, ahora) => mandar(st, tel, r.js.final.texto, ahora);
+    // Sin el freno (la prueba negativa) y con él, por armarRecadoBanco directo.
+    const directo = async (tel, nota, ahora, sinFreno, cliente = K) => {
+      const crudo = crudoDe({ cliente, clave: '-E8' + cliente.numCliente.slice(-2), hoja: hojaDe(tel, nota), ahora, store: st });
+      const porque = {};
+      const x = await conReloj(ahora, () => R.armarRecadoBanco(desdeCrudoIA(crudo).entrada, { crudo, porque, sinFreno }));
+      return { x, porque };
+    };
+    const modoDe = r => (SERV.find(p => p.id === (r.js.recado || {}).id) || {}).modo || '';
+    const dm = ms => { const [, mm, dd] = ahoraLocal(new Date(ms)).fecha.split('-'); return `${Number(dd)}/${Number(mm)}`; };
+    const frenado = r => !!r.js.aviso && !r.js.final && !r.js.memoriaEscrita && !r.js.userPrompt;
+    const malF = [];
+    const espera = (que, r, cond, extra = '') => { if (!cond) malF.push(`${que}: ${extra || r.body.slice(0, 120)}`); };
+    // 1) Después del cierre: nada. (Regenerar el cierre sin mandarlo no frena.)
+    const t1 = '8349970011';
+    const c1 = await gen(t1, 'dice que no la conoce', aLas(110, 10));
+    const c2 = await gen(t1, 'dice que no la conoce', aLas(110, 10.1));
+    espera('cierre regenerado sin mandar', c2, modoDe(c1) === 'cierre' && modoDe(c2) === 'cierre');
+    enviar(t1, c2, aLas(110, 10.12));
+    const antes1 = llamadasModelo;
+    const d1 = await gen(t1, '', aLas(111, 10));
+    const d1s = await gen(t1, '', aLas(111, 10), { extra: { solo_prompt: true } });
+    const d1m = await gen(t1, '', aLas(111, 10), { gestor: '' });
+    espera('favor al día siguiente del cierre', d1, frenado(d1) && d1.js.aviso.includes(c2.js.recado.id) && /cierre/.test(d1.js.aviso) && d1.js.aviso.includes('el ' + dm(aLas(110, 10.12))));
+    espera('… en solo_prompt', d1s, frenado(d1s) && d1s.js.aviso === d1.js.aviso);
+    espera('… por el camino del modelo (sin nombre del gestor)', d1m, frenado(d1m) && llamadasModelo === antes1);
+    const n1 = await directo(t1, '', aLas(111, 10), true), s1 = await directo(t1, '', aLas(111, 10), false);
+    espera('negativa del cierre', null, !!n1.x && !s1.x && !!s1.porque.freno, `sin freno ${n1.x && n1.x.id} · con freno ${JSON.stringify(s1.porque)}`);
+    // 2) «ella no contestó» con un recado ya recibido: no se insiste. Sin ninguno, sí sale (el primero).
+    const t2 = '8349970012', t2b = '8349970013';
+    const f2 = await gen(t2, '', aLas(112, 10)); enviar(t2, f2, aLas(112, 10.02));
+    const e2 = await gen(t2, 'ella no contesto el recado', aLas(113, 10));
+    const e2b = await gen(t2b, 'ella no contesto el recado', aLas(113, 10));
+    espera('«ella no contestó» después de un favor', e2, frenado(e2) && e2.js.aviso.includes(f2.js.recado.id) && /no contest/.test(e2.js.aviso));
+    espera('«ella no contestó» sin nada recibido del banco', e2b, e2b.js.modelo === 'banco-recado' && modoDe(e2b) === 'favor');
+    const n2 = await directo(t2, 'ella no contesto el recado', aLas(113, 10), true);
+    espera('negativa de «no contestó»', null, !!n2.x, 'sin el freno no salió recado');
+    // 3) «quedó de avisarle»: un seguimiento y ya (ni otro, ni un favor); un
+    // cierre sí sale; y por OTRO cliente, al mismo teléfono, su seguimiento sí.
+    const t3 = '8349970014';
+    const f3 = await gen(t3, '', aLas(114, 10)); enviar(t3, f3, aLas(114, 10.02));
+    const q1 = await gen(t3, 'quedo de avisarle', aLas(118, 10)); enviar(t3, q1, aLas(118, 10.02));
+    const q2 = await gen(t3, 'quedo de avisarle', aLas(119, 10));
+    const q2f = await gen(t3, '', aLas(119, 10.1));
+    const q2c = await gen(t3, 'dice que no la conoce', aLas(119, 10.2));
+    const q2o = await gen(t3, 'quedo de avisarle', aLas(119, 10.3), { cliente: K2 });
+    espera('el primer seguimiento', q1, q1.js.modelo === 'banco-recado' && modoDe(q1) === 'quedo-de-avisarle');
+    espera('el segundo seguimiento', q2, frenado(q2) && q2.js.aviso.includes(q1.js.recado.id) && /seguimiento/.test(q2.js.aviso));
+    espera('un favor después del seguimiento', q2f, frenado(q2f));
+    espera('el cierre después del seguimiento', q2c, q2c.js.modelo === 'banco-recado' && modoDe(q2c) === 'cierre');
+    espera('el seguimiento de otro cliente al mismo teléfono', q2o, q2o.js.modelo === 'banco-recado' && modoDe(q2o) === 'quedo-de-avisarle');
+    const n3 = await directo(t3, 'quedo de avisarle', aLas(119, 10), true);
+    espera('negativa del seguimiento', null, !!n3.x && n3.x.modo === 'quedo-de-avisarle', 'sin el freno no salió otro seguimiento');
+    // La función pura, con la fecha que viaja en el aviso.
+    const fp = R.frenoPorReferencia({ modo: 'favor', recibidos: [{ id: SERV.find(p => p.modo === 'cierre').id, texto: '', fecha: aLas(120, 9) }] });
+    espera('frenoPorReferencia', null, !!fp && fp.aviso.includes('el ' + dm(aLas(120, 9))), JSON.stringify(fp));
+    ok(!malF.length, 'el freno por referencia, por el handler: después del cierre nada (ni por el modelo; regenerar el cierre sin mandarlo sí); «ella no contestó» con un recado ya recibido, no se insiste; un seguimiento de «quedó de avisarle» y ya (el cierre sí, y el de otro cliente sí); el aviso dice cuál y cuándo; sin el freno (negativas) las tres series dan otro recado', malF.join(' · '));
+  }
+  // E9 · sin_noche: de las 19:00 en adelante no sale («¿Cómo va su día?»); de día, sí.
+  {
+    const sn = SERV.filter(p => p.sin_noche).map(p => p.id);
+    if (!sn.length) console.log('  · ninguna plantilla lleva sin_noche: se omite');
+    else {
+      const noche = [], dia = [];
+      for (let i = 0; i < 60; i++) {
+        const tel = '83688' + String(10000 + i).slice(-5);
+        const cl = clienteDe('PEDRO SALAS GARZA', '01-01-09367-17097' + String(i).padStart(2, '0'), '83411171' + String(i).padStart(2, '0'));
+        for (const [h, a] of [[20, noche], [10, dia]]) {
+          const r = await pedir(handler, crudoDe({ cliente: cl, clave: '-E9', hoja: { refTel: tel, refNombre: '' }, ahora: aLas(130, h) }), { solo_prompt: true });
+          a.push((r.js.recado || {}).id || '');
+        }
+      }
+      ok(!noche.some(id => sn.includes(id)) && dia.some(id => sn.includes(id)) && noche.every(Boolean),
+         `sin_noche (${sn.join(', ')}): a las 20:00 no sale en 60 teléfonos; a las 10:00 sí sale (${dia.filter(id => sn.includes(id)).length} de 60)`, noche.filter(id => sn.includes(id)).join(' '));
+    }
+  }
+  // E10 · un día de Angel: 15 recados de favor a 15 referencias de 6 clientes
+  // (con y sin nombre, Normal y Corto, de 8:15 a 20:30), cada uno mandado, en
+  // 8 días distintos. Ninguna plantilla sale más de dos veces el mismo día (con
+  // «lo último que salió» a secas, la misma salía tres veces y otras ninguna).
+  {
+    const CL = {
+      carmen: clienteDe('MA. DEL CARMEN RODRIGUEZ SALAZAR', '01-01-08624-0071901', '8341110001'), joseAngel: clienteDe('HERNANDEZ CASTILLO JOSE ANGEL', '01-01-08624-0071902', '8341110002'),
+      yesenia: clienteDe('YESENIA GUADALUPE MARTINEZ OLVERA', '01-01-08624-0071903', '8341110003'), juanManuel: clienteDe('TORRES REYNA JUAN MANUEL', '01-01-08624-0071904', '8341110004'),
+      blanca: clienteDe('BLANCA ESTELA DE LA CRUZ PEREZ', '01-01-08624-0071905', '8341110005'), rosa: clienteDe('RAMIREZ ZUÑIGA ROSA ISELA', '01-01-08624-0071906', '8341110006'),
+    };
+    const CASOS = [
+      ['carmen', 'GUADALUPE RODRIGUEZ SALAZAR', '8342060101', 8.25, 'normal'], ['carmen', 'Referencia sin nombre', '8342060102', 8.5, 'normal'],
+      ['joseAngel', 'MARTHA ELENA CASTILLO RUIZ', '8342060201', 9.0, 'normal'], ['joseAngel', 'LUIS', '8342060202', 9.4, 'normal'],
+      ['yesenia', 'NORMA OLVERA GARCIA', '8342060301', 10.2, 'normal'], ['yesenia', 'Referencia sin nombre', '8342060302', 10.6, 'corto'],
+      ['yesenia', 'FRANCISCO JAVIER MARTINEZ', '8342060303', 11.1, 'normal'], ['juanManuel', 'REYNA LOPEZ ALMA DELIA', '8342060401', 12.3, 'normal'],
+      ['juanManuel', 'Ricardo Torres', '8342060402', 13.25, 'normal'], ['blanca', 'SANJUANA PEREZ MATA', '8342060501', 14.0, 'normal'],
+      ['blanca', 'Referencia sin nombre', '8342060502', 15.15, 'normal'], ['blanca', 'ANA KAREN DE LA CRUZ', '8342060503', 16.5, 'corto'],
+      ['rosa', 'ROSALBA ZUÑIGA', '8342060601', 17.33, 'normal'], ['rosa', 'Referencia sin nombre', '8342060602', 19.1, 'normal'],
+      ['rosa', 'JUAN PABLO RAMIREZ', '8342060603', 20.5, 'corto'],
+    ];
+    const malU = [];
+    let maxDia = 0;
+    for (let dia = 1; dia <= 8; dia++) {
+      const st = {}, cuenta = {};
+      for (const [ck, refNombre, tel, h, extension] of CASOS) {
+        const ahora = aLas(140 + dia, h);
+        const r = await pedir(handler, crudoDe({ cliente: CL[ck], clave: '-E10' + ck, hoja: { refTel: tel, refNombre, extension }, ahora, store: st }), { final: true });
+        if (r.js.modelo !== 'banco-recado') { malU.push(`día ${dia} ${h}: no salió del banco`); continue; }
+        guardar(st, r.js); mandar(st, tel, r.js.final.texto, ahora + 2 * 60e3);
+        cuenta[r.js.recado.id] = (cuenta[r.js.recado.id] || 0) + 1;
+      }
+      const max = Math.max(...Object.values(cuenta));
+      maxDia = Math.max(maxDia, max);
+      if (max > 2) malU.push(`día ${dia}: ${Object.entries(cuenta).filter(([, n]) => n > 2).map(([id, n]) => `${id} ×${n}`).join(', ')}`);
+    }
+    ok(!malU.length, `un día de Angel (15 recados de favor a 15 referencias de 6 clientes, 8:15 a 20:30), en 8 días: ninguna plantilla más de dos veces el mismo día (máximo ${maxDia})`, malU.slice(0, 4).join(' · '));
+  }
 } else if (ENCENDIDO) console.log('  · con --plantillas, la selección por el handler usa las del módulo: se omite (corre sin --plantillas)');
 if (ENCENDIDO) {
   // E7 · Con grupos de más de dos (las plantillas finales pueden traer más): al
@@ -829,10 +1039,58 @@ console.log('\nF · pruebas negativas plantadas (tienen que salir en rojo)');
   ok(g.candidatas.length === 1 && g.candidatas[0].p.id === base.id && g.fallidas.length === 3, 'el servidor prueba la siguiente: de cuatro, entrega la única que pasa y dice por qué fallaron las otras', g.fallidas.join(' | '));
   const ninguna = R.grupoDeRecado({ modo: 'favor', largo: 'normal', d, lista: [conCredito, conAdmiracion] });
   ok(ninguna.candidatas.length === 0, 'si ninguna pasa, no hay recado del banco (cae al modelo)');
-  // Dos que empiezan igual en el mismo modo.
-  const gemela = { ...base, id: 'gemela', texto: base.texto.replace(/(\{[Ss]aludo\}[^.?]*[.?] (?:[^.?]*\{[Ss]aludo\}[^.?]*[.?] )?(?:\S+\s+){4})[\s\S]*$/, '$1') + 'pero esta otra plantilla sigue distinto, con un pedazo propio para su huella, y termina igual. Que tenga {adios}.' };
-  const rg = revisarRender([...LISTA, gemela]);
-  ok(rg.fallas.some(f => /gemela y|y gemela/.test(f) && /empiezan igual/.test(f)), 'dos plantillas del mismo modo que empiezan igual después del saludo: la revisión del arranque la caza', rg.fallas.filter(f => /gemela/.test(f)).slice(0, 2).join(' | '));
+  // Dos que arrancan igual DESPUÉS de presentarse, con saludo, cortesía y
+  // presentación distintos: tienen que salir rojo. Y dos que solo se presentan
+  // igual («Soy {yo}, de Banco Azteca.») no: eso no es «empezar igual».
+  const plantada = (id, texto) => ({ ...base, id, requiere_nombre_ref: false, texto });
+  const gemelaA = plantada('gemela-a', '{Saludo}{aRef}. Soy {yo}, de Banco Azteca. Quise saber si usted podría comentarle a {cli} que me busque por este mismo número, porque no he logrado comunicarme en estos días. Si no se puede, también está bien. Que tenga {adios}.');
+  const gemelaB = plantada('gemela-b', 'Hola, {saludo}{aRef}. ¿Cómo está? Mi nombre es {yo}, soy de Banco Azteca. Quise saber si usted tiene manera de avisarle a {cli} que me escriba por este mismo número, ya que no he podido hablarle. Y si no tiene manera, no hay problema. Que tenga {adios}.');
+  const soloPres = plantada('solo-presentacion', '{Saludo}{aRef}. Soy {yo}, de Banco Azteca. Le dejo este mensaje porque no he tenido forma de comunicarme con {cli} en estos días. Si llega a verle, dígale que me busque por este mismo número; si no, también está bien. Que tenga {adios}.');
+  const parDe = (fallas, a, b) => fallas.some(f => /empiezan igual/.test(f) && (f.startsWith(`${a} y ${b} `) || f.startsWith(`${b} y ${a} `)));
+  const rg = revisarRender([...LISTA, gemelaA, gemelaB, soloPres]);
+  ok(parDe(rg.fallas, 'gemela-a', 'gemela-b'), 'dos plantillas del mismo modo que, tras saludo, cortesía y presentación distintos («Soy…» / «¿Cómo está? Mi nombre es…»), arrancan igual («Quise saber si usted…»): la revisión del arranque las caza',
+     rg.fallas.filter(f => /gemela/.test(f) && /empiezan/.test(f)).slice(0, 2).join(' | '));
+  ok(!parDe(rg.fallas, 'gemela-a', 'solo-presentacion') && R.arranqueRecado(R.renderRecado(gemelaA, d), [d.yo, d.yoPila]) !== R.arranqueRecado(R.renderRecado(soloPres, d), [d.yo, d.yoPila]),
+     'y dos que solo se presentan igual («Soy {yo}, de Banco Azteca.») y siguen distinto no chocan', rg.fallas.filter(f => /solo-presentacion/.test(f) && /empiezan/.test(f)).slice(0, 2).join(' | '));
+  // La selección que lo usa: la apertura guardada de los últimos recados (como
+  // la escribe el servidor, con los nombres como NOMBRE, y como la escribe el
+  // teléfono, tal cual) aparta a la plantilla que arranca igual; una apertura
+  // que solo comparte la presentación no aparta a nadie (funciones puras: corre
+  // también con el interruptor apagado).
+  {
+    const dS = { franja: 'manana', tnRef: 'señorita Andrea', cli: 'Elidia Lizbeth Alvarez Sifuentes', yo: 'Angel Ubaldo', yoPila: 'Angel' };
+    const yoS = [dS.yo, dS.yoPila], nomS = [dS.cli, dS.tnRef];
+    const g = R.grupoDeRecado({ modo: 'favor', largo: 'normal', d: dS, lista: LISTA_OK });
+    const mVacia = { secuencia: [], mismoClienteHoy: [], descartadas: [], recientes: [], arranques: [], estado: [], mandadasHoy: [] };
+    const elegir = (candidatas, arranques, nombres = nomS) => R.elegirRecado({ candidatas, m: { ...mVacia, arranques }, semilla: 'tel:8340000077', fecha: '2026-10-06', modo: 'favor', largo: 'normal', refCode: 'r', cliCode: 'c', yoNombres: yoS, nombres });
+    const filtrada = el => el.diag.filtros.includes('lo último que salió a otra referencia');
+    const guardadaTel = t => (variedadConTextoIA({ a: [], c: [] }, t) || { a: [''] }).a[0];
+    const guardadaServ = t => { const k = 'iaVar:recado'; const m = R.variedadSinNombresRecado({ [k]: JSON.stringify(variedadConTextoIA({ a: [], c: [] }, t)) }, nomS, yoS); return JSON.parse(m[k]).a[0]; };
+    const libre = elegir(g.candidatas, []);
+    const x = g.candidatas.find(c => c.p.id === libre.id);
+    const conServ = elegir(g.candidatas, [R.arranqueRecado(guardadaServ(x.texto), yoS)]);
+    const conTel = elegir(g.candidatas, [R.arranqueRecado(guardadaTel(x.texto), yoS)]);
+    ok(g.candidatas.length >= 2 && conServ.id !== libre.id && conTel.id !== libre.id && filtrada(conServ) && filtrada(conTel),
+       `la selección: con la apertura de ${libre.id} guardada por el servidor (nombres como NOMBRE) y por el teléfono, sale otra (${conServ.id}, ${conTel.id})`);
+    // Una apertura que solo comparte la presentación «Soy {yo}, de Banco Azteca.»:
+    // con la regla vieja («soy yo de banco») apartaba a todas las que se presentan así.
+    const soloPres = 'Buenos días, señorita NOMBRE. Soy Angel Ubaldo, de Banco Azteca. Esta apertura sigue distinto a todas las del grupo';
+    const conSoy = g.candidatas.filter(c => /^[^.]*\.\s+(?:¿[^?]*\?\s+)?Soy Angel(?: Ubaldo)?, de Banco Azteca\./.test(c.texto)).map(c => c.p.id);
+    const soloP = elegir(g.candidatas, [R.arranqueRecado(soloPres, yoS)]);
+    ok(soloP.id === libre.id && !filtrada(soloP), `y una apertura guardada que solo comparte la presentación («Soy Angel Ubaldo, de Banco Azteca.») no aparta a nadie: sale ${soloP.id} igual (se presentan así ${conSoy.join(', ') || 'ninguna'})`,
+       JSON.stringify(soloP.diag.filtros));
+    // Con {cli} en las cuatro primeras palabras tras presentarse («Quise
+    // localizar a {cli}»), sin los nombres la selección no reconoce la apertura
+    // que guarda el servidor (NOMBRE en lugar del cliente); con ellos, sí.
+    const conCli = g.candidatas.find(c => /\bnombre\b/.test(R.arranqueRecado(guardadaServ(c.texto), yoS)));
+    if (conCli) {
+      const otra = g.candidatas.find(c => c !== conCli);
+      const aS = R.arranqueRecado(guardadaServ(conCli.texto), yoS);
+      const con = elegir([conCli, otra], [aS]), sin = elegir([conCli, otra], [aS], []);
+      ok(con.id === otra.p.id && filtrada(con) && !filtrada(sin), `${conCli.p.id} («${aS}» guardada por el servidor): con los nombres la selección la reconoce y sale ${con.id}; sin ellos no la reconocía (prueba negativa)`,
+         JSON.stringify({ con: con.id, conF: con.diag.filtros, sinF: sin.diag.filtros }));
+    } else console.log('  · ninguna de favor normal lleva al cliente en sus cuatro primeras palabras tras presentarse: se omite la prueba de los nombres');
+  }
   // La selección vieja: el orden de la semilla, sin mirar lo que recibió ese teléfono.
   if (ENCENDIDO) {
     // Una vuelta y una más (con un grupo de dos, cuatro recados): la vieja tiene que repetir por fuerza.

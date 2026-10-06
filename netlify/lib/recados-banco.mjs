@@ -19,11 +19,13 @@
 //   largo                 'normal' | 'corto'
 //   requiere_nombre_ref   true si usa {tnRef} (sin nombre seguro no sale)
 //   adios                 'excelente' | 'muy-buen'
+//   sin_noche             (opcional) true si no va de las 19:00 en adelante
+//                         («¿Cómo va su día?», «No tiene que ser hoy»)
 //   texto                 con huecos
 // Nada de aquí ni de la herramienta (herramientas/recados-banco.mjs) conoce
 // sus ids: cualquier conjunto que cumpla el formato funciona igual. Cada modo
-// y largo necesita al menos dos sin requiere_nombre_ref (sin nombre seguro de
-// la referencia, una sola daría siempre el mismo texto).
+// y largo necesita al menos dos sin requiere_nombre_ref, también de noche
+// (sin nombre seguro de la referencia, una sola daría siempre el mismo texto).
 //
 // LOS HUECOS (ninguno escribe una palabra que no venga de los datos):
 //   {Saludo} {saludo}  «Buenos días» antes de las 12:00, «Buenas tardes» de
@@ -39,7 +41,9 @@
 //                      primer apellido, como aQuien de casoGestorIA, con sus
 //                      partículas: «el señor Juan de la Cruz»); sin pila
 //                      segura, el nombre completo en caja de título, sin
-//                      artículo ni trato. Sin anotaciones («(vive con su
+//                      artículo ni trato, en el orden en que se dice («TORRES
+//                      REYNA JUAN MANUEL» → «Juan Manuel Torres Reyna»; «MA.»
+//                      es «Maria»). Sin anotaciones («(vive con su
 //                      mamá)», «- trabaja en…») ni tratos tecleados («Sr.»,
 //                      «Lic.»). Las plantillas no usan pronombres de género
 //                      para el cliente (le, localizarle).
@@ -60,8 +64,11 @@
 // palabra sin trato, abreviaturas «MA.»). Su orden es nombre y apellidos (el
 // del archivo del banco): si la pila abre el nombre, las dos últimas unidades
 // son apellidos aunque también sean nombres («Andrea Alvarez Lucas», «Maria
-// Del Angel Hernandez», «Maria Lucas Perez» → «Andrea», «Maria»). Seguro:
-// «señorita Andrea». No seguro: sin nombre. Nunca sus apellidos.
+// Del Angel Hernandez», «Maria Lucas Perez» → «Andrea», «Maria»); si no lo
+// abre, lo que se tomó por pila es un apellido («XOCHITL MARTIN LOPEZ» daba
+// «señor Martin») y va sin nombre. Un trato tecleado al principio («Sra.
+// Andrea») no cuenta. Seguro: «señorita Andrea». No seguro: sin nombre. Nunca
+// sus apellidos.
 //
 // CUÁNDO APLICA (recadoAplica): un recado (relación Referencia) de la ficha o
 // del número libre (ahí no hay nombre de la referencia: sin nombre), cualquier
@@ -72,9 +79,18 @@
 // también. El modo sale de la nota con leerNotaRecadoIA, como en casoGestorIA
 // (favor, telefono-muerto, quedo-de-avisarle, cierre); leerNotaDelRecado le
 // suma frases que no reconoce («dijo que no le volviera a escribir», «me
-// bloqueó» frenan; «no sabe quién es», «no es su familiar» van a cierre).
+// bloqueó» frenan; «no sabe quién es», «no es su familiar» van a cierre; «el
+// número de ella ya no entra», «su cel ya no funciona» van a teléfono muerto,
+// pero no si la nota nombra a la referencia ni si la llamada sí entró).
 // «ella no contestó» no cambia el texto a «otra vez». El TEXTO de la nota
-// nunca entra al mensaje. El largo:
+// nunca entra al mensaje. Las plantillas con sin_noche no salen de las 19:00
+// en adelante.
+// EL FRENO POR REFERENCIA (frenoPorReferencia, en frenoDelRecado antes de todo
+// y aquí sin el crudo): con lo que ese teléfono ya recibió del banco, después
+// de un cierre no sale nada; si la nota dice que no contestó y ya recibió un
+// recado, no se insiste; y del «quedó de avisarle» sale uno por cliente. El
+// aviso, sin recado ni del modelo (r-ley: un recado y a lo más un seguimiento).
+// El largo:
 // Extensión «Corto» → corto; Normal y Detallado → normal; si no queda ninguna
 // del largo, el otro largo del mismo modo.
 //
@@ -109,7 +125,11 @@
 //     repetirle al teléfono.
 //   · Entre referencias distintas, otra apertura que la de los últimos recados
 //     (las palancas 'recado:' de la bolsa 'recado' y la memoria de variedad
-//     'recado', que ya llegan en la entrada), si queda alguna.
+//     'recado', que ya llegan en la entrada), si queda alguna. La apertura es
+//     lo que viene después del saludo, la cortesía y la presentación
+//     (arranqueRecado): presentarse igual no es «empezar igual». Y entre las
+//     que quedan, la que menos ha salido hoy a otras referencias (con «lo
+//     último» a secas, la misma salía tres veces en el día y otras ninguna).
 //   · El orden lo da una semilla del teléfono de la referencia (no el número
 //     del cliente: dos referencias del mismo cliente parten de lugares
 //     distintos), el día, el modo y el largo.
@@ -125,7 +145,7 @@
 import { casoGestorIA, nombreParaSaludarIA, ahoraLocal } from './prompt-gestor.mjs';
 import { nombreInseguro, nombreDudoso, fnv, primeraPorSemilla, franjaDeHora } from './banco-angel.mjs';
 import { variedadNormalizarIA, variedadConTextoIA, turnosDesdeIA, turnosVigentesIA } from '../../www/ia-entrada.js';
-import { nombrePilaIA, tratoIA, revisarNombreRefIA, leerNotaRecadoIA } from '../../www/ia-nucleo.js';
+import { nombrePilaIA, tratoIA, revisarNombreRefIA, leerNotaRecadoIA, soloApellidoIA, esPilaIA } from '../../www/ia-nucleo.js';
 import { validarSalidaIA } from '../../www/ia-guardrail.js';
 
 export const RECADOS_BANCO = true && process.env.CONVAU_RECADOS !== 'apagado';
@@ -144,53 +164,86 @@ export const HUECOS_RECADO = ['Saludo', 'saludo', 'aRef', 'tnRef', 'cli', 'yo', 
 // ═════════════════════════════════════════════════════════════════
 // LAS PLANTILLAS
 // ═════════════════════════════════════════════════════════════════
-// PROVISIONALES — se reemplazan por las de banco-recados.json (las escribe
-// otro equipo con la voz de Angel). Se pega el arreglo del archivo tal cual:
-// mismo formato, cualquier id. Estas cumplen las reglas para que la herramienta
-// y el servidor tengan con qué probar: dos por modo y largo, las dos sin
-// nombre obligatorio ({aRef}: sin nombre seguro de la referencia —el número
-// libre, «Referencia sin nombre»— un grupo de una sola daba siempre el mismo
-// texto al mismo teléfono), cuatro presentaciones distintas por modo («Soy»,
-// «Le habla», «Le escribe», «Mi nombre es»: «siempre comienza igual» fue la
-// queja), la despedida en oración aparte, sin «!», sin «referencia», sin
-// «gracias» pegado a la despedida y sin nada del crédito.
+// Las escribió aparte el equipo de textos con la voz de Angel (sus 60
+// mensajes aprobados y herramientas/banco-angel-ejemplos.md) y pasaron tres
+// revisiones de voz, ley y variedad y una verificación final (el archivo de
+// entrega, banco-recados-final.json, fuera del repo, trae además de dónde sale
+// cada una, su forma y las notas). Angel todavía NO las ha votado. El texto de
+// cada una se puede cambiar sin tocar nada más: el formato lo revisan
+// revisarPlantillasRecado y herramientas/recados-banco.mjs, y nada de aquí
+// conoce sus ids. Los ids
+// tienen huecos (f10 y f17 se retiraron en la verificación final) y no se
+// renumeran: el id viaja en la memoria del teléfono ('recado:', 'recado-ya:').
+// Las de favor y teléfono muerto se presentan antes de pedir; las de quedó de
+// avisarle se identifican corto ({yoPila}); los cierres no nombran al cliente
+// ni piden nada.
 export const PLANTILLAS_RECADO = [
   // ── favor (sin nota o con una nota sin señal) ──
-  { id: 'fav-n1', modo: 'favor', largo: 'normal', requiere_nombre_ref: false, adios: 'excelente',
-    texto: '{Saludo}{aRef}. Soy {yo}, de Banco Azteca. Le escribo porque estoy tratando de localizar a {cli} y en estos días no he logrado comunicarme por teléfono. Si llega a platicar con usted, le agradecería que le comentara que me busque por este mismo medio cuando tenga oportunidad. Si no tiene manera, no hay problema, entiendo que no es algo que le corresponda. Que tenga {adios}.' },
-  { id: 'fav-n2', modo: 'favor', largo: 'normal', requiere_nombre_ref: false, adios: 'muy-buen',
-    texto: 'Hola{aRef}, {saludo}. Mi nombre es {yo}, soy de Banco Azteca. Quise escribirle personalmente porque necesito ponerme en contacto con {cli} y por teléfono no me ha sido posible. Si tiene forma de avisarle, solamente le pido que le diga que me escriba a este número cuando pueda. Si no es posible, también está bien; de cualquier forma le agradezco el tiempo de leerme. Que tenga {adios}.' },
-  { id: 'fav-c1', modo: 'favor', largo: 'corto', requiere_nombre_ref: false, adios: 'excelente',
-    texto: '{Saludo}{aRef}. Le escribe {yo}, de Banco Azteca. Estoy buscando a {cli}; si llega a platicar con usted, ¿le podría comentar que me escriba a este número? Si no es posible, también está bien. Que tenga {adios}.' },
-  { id: 'fav-c2', modo: 'favor', largo: 'corto', requiere_nombre_ref: false, adios: 'muy-buen',
-    texto: 'Hola{aRef}, {saludo}. ¿Cómo está? Soy {yoPila}, de Banco Azteca. No he podido comunicarme con {cli}; si tiene oportunidad, dígale que me busque por este medio. Y si no se puede, no hay problema. Que tenga {adios}.' },
+  { id: 'f01', modo: 'favor', largo: 'normal', requiere_nombre_ref: false, adios: 'excelente',
+    texto: 'Hola, {saludo}{aRef}. Le escribe {yo}, de Banco Azteca. ¿Tiene oportunidad de comentarle a {cli} que me busque por este mismo número? Se lo pregunto a usted porque hasta ahora no he podido comunicarme directamente. Entiendo que quizá ya no se hablen seguido o que no le sea posible; si es así, no hay problema. Que tenga {adios}.' },
+  { id: 'f02', modo: 'favor', largo: 'normal', requiere_nombre_ref: false, adios: 'excelente', sin_noche: true,
+    texto: '{Saludo}{aRef}. Soy {yo}, de Banco Azteca. ¿Cómo va su día? Quise localizar a {cli} y, como no he logrado comunicarme directamente, le escribo a usted, porque su número me aparece como contacto. Si tiene oportunidad de hablarle, ¿podría comentarle que me busque por este mismo número? Y si no tienen trato seguido o no le es posible, también está bien. No tiene que ser hoy; puede ser cuando se dé la ocasión. Que tenga {adios}.' },
+  { id: 'f03', modo: 'favor', largo: 'normal', requiere_nombre_ref: true, adios: 'excelente',
+    texto: '{Saludo}. Mi nombre es {yo}, soy de Banco Azteca. Si le escribo a usted, {tnRef}, es porque me aparece como contacto de {cli} y todavía no he podido comunicarme. No quisiera incomodarle, así que lo único sería que usted le avise que me busque por este mismo número. Si no se puede, también está bien. Que tenga {adios}.' },
+  { id: 'f04', modo: 'favor', largo: 'normal', requiere_nombre_ref: true, adios: 'excelente',
+    texto: 'Hola, {tnRef}, {saludo}. Soy {yo}, de Banco Azteca. Tengo su número como contacto de {cli} y quise escribirle a usted. Quería saber si tiene oportunidad de avisarle que me busque por este mismo número, porque hasta el momento no he logrado hablarle. Y si no le es posible, no hay problema. Que tenga {adios}.' },
+  { id: 'f05', modo: 'favor', largo: 'normal', requiere_nombre_ref: false, adios: 'excelente',
+    texto: 'Hola{aRef}, {saludo}. Quizá no reconozca este número; soy {yo}, de Banco Azteca. Quería comunicarme con {cli} y, como directamente no lo he logrado, le escribo por si usted puede pasarle el recado de que me busque por este mismo número. Si no llegan a coincidir o prefiere no hacerlo, también está bien; usted no tiene que hacer nada más. Que tenga {adios}.' },
+  { id: 'f06', modo: 'favor', largo: 'normal', requiere_nombre_ref: false, adios: 'muy-buen',
+    texto: 'Hola, ¿cómo está? {Saludo}{aRef}. No he logrado comunicarme con {cli} y usted me aparece como contacto, así que quise escribirle. Mi nombre es {yo}, soy de Banco Azteca. ¿Tendrá oportunidad de decirle que me busque por este mismo número? Con eso es más que suficiente. Si no se le facilita, no hay problema. Que tenga {adios}.' },
+  { id: 'f07', modo: 'favor', largo: 'normal', requiere_nombre_ref: false, adios: 'muy-buen',
+    texto: '{Saludo}{aRef}. Soy {yoPila}, de Banco Azteca. Hoy intenté hablar con {cli} y no fue posible, así que le escribo a usted por este medio. Si no tienen mucho trato o no se da la ocasión, también está bien, y no hace falta que me responda. Y si en algún momento coinciden, coméntele por favor que me busque por este mismo número. Que tenga {adios}.' },
+  { id: 'f08', modo: 'favor', largo: 'normal', requiere_nombre_ref: false, adios: 'excelente',
+    texto: 'Hola, ¿qué tal? {Saludo}{aRef}. Me estoy poniendo en contacto con usted porque quisiera hablar con {cli} y hasta ahora no lo he logrado. Soy {yo}, de Banco Azteca. No sé si todavía se hablan; si es así, ¿podría decirle que me escriba o me marque por este mismo número cuando pueda? Y si ya no tienen trato o no le es posible, no hay ningún problema. Le escribo a usted solamente para eso. Que tenga {adios}.' },
+  { id: 'f09', modo: 'favor', largo: 'normal', requiere_nombre_ref: false, adios: 'excelente',
+    texto: '{Saludo}{aRef}. ¿Cómo está? Como no he podido hablar por teléfono con {cli}, preferí escribirle directamente a usted. Soy {yo}, de Banco Azteca. Si ya no tienen comunicación, no hay problema y no necesito que me responda; simplemente, si llega a hablarle y le es posible, dígale que me escriba por este mismo número. Que tenga {adios}.' },
+  { id: 'f11', modo: 'favor', largo: 'normal', requiere_nombre_ref: false, adios: 'excelente',
+    texto: '{Saludo}{aRef}. Preferí escribirle a usted porque no he podido comunicarme con {cli}. Soy {yoPila}, de Banco Azteca. Más que nada quería saber si puede comentarle que me escriba por este mismo número cuando tenga oportunidad. Puede que tarden en coincidir, y si es así, también está bien; no quisiera ponerle en un compromiso. Que tenga {adios}.' },
+  { id: 'f12', modo: 'favor', largo: 'normal', requiere_nombre_ref: false, adios: 'muy-buen',
+    texto: 'Hola{aRef}, ¿cómo está? {Saludo}. Quería ponerme en contacto con {cli}, pero no he podido, así que le escribo por aquí. Soy {yoPila}, de Banco Azteca. Es nada más un recado, sin ninguna prisa. Si tiene oportunidad, solamente sería decirle que me busque por este mismo número; y si ya no conviven o se le complica, también está bien. Que tenga {adios}.' },
+  { id: 'f13', modo: 'favor', largo: 'corto', requiere_nombre_ref: false, adios: 'excelente',
+    texto: 'Hola, ¿qué tal? {Saludo}{aRef}. Por teléfono no he logrado hablar con {cli} y por eso le dejo este mensaje a usted. Soy {yo}, de Banco Azteca. ¿Podría avisarle que me escriba por este mismo número? Si ya no se hablan o no puede, no hay problema. Que tenga {adios}.' },
+  { id: 'f14', modo: 'favor', largo: 'corto', requiere_nombre_ref: false, adios: 'excelente',
+    texto: '{Saludo}{aRef}. No sé si usted tenga trato con {cli}; le escribo porque no he tenido manera de comunicarme. Soy {yo}, de Banco Azteca. Si llega a verle, dígale por favor que me escriba por este mismo número; y si no tiene oportunidad, también está bien. Que tenga {adios}.' },
+  { id: 'f15', modo: 'favor', largo: 'corto', requiere_nombre_ref: true, adios: 'excelente',
+    texto: 'Hola, {tnRef}. {Saludo}. Soy {yo}, de Banco Azteca. Si llega a hablar con {cli}, ¿le podría comentar que me busque por este mismo número? No quiero quitarle mucho tiempo; si no es posible, también está bien. Que tenga {adios}.' },
+  { id: 'f16', modo: 'favor', largo: 'corto', requiere_nombre_ref: false, adios: 'muy-buen',
+    texto: 'Hola, ¿cómo está? {Saludo}{aRef}. Soy {yo}, de Banco Azteca. Puede que tenga oportunidad de ver a {cli} en estos días; si es así, bastaría con comentarle que me escriba por este mismo número. Y si no coinciden o no se le facilita, también está bien. Que tenga {adios}.' },
+  { id: 'f18', modo: 'favor', largo: 'corto', requiere_nombre_ref: false, adios: 'excelente',
+    texto: '{Saludo}{aRef}. ¿Cómo está? Soy {yoPila}, de Banco Azteca. ¿Podría avisarle a {cli} que me escriba por este mismo número? Quise preguntarle a usted porque me aparece como su contacto. Si no se da la ocasión o prefiere no hacerlo, no hay problema. Que tenga {adios}.' },
   // ── telefono-muerto (la nota dice apagado, fuera de servicio, buzón…) ──
-  { id: 'tel-n1', modo: 'telefono-muerto', largo: 'normal', requiere_nombre_ref: false, adios: 'muy-buen',
-    texto: '{Saludo}{aRef}. Le habla {yo}, de Banco Azteca. El número que tengo de {cli} ya no entra y por eso quise escribirle a usted directamente. Si llega a platicar en estos días, le agradecería que le comentara que el teléfono que tengo ya no funciona y que me escriba a este número para no perder el contacto. Si no tiene oportunidad, también está bien. Que tenga {adios}.' },
-  { id: 'tel-n2', modo: 'telefono-muerto', largo: 'normal', requiere_nombre_ref: false, adios: 'excelente',
-    texto: 'Hola, {saludo}{aRef}. Soy {yoPila}, de Banco Azteca. Quise escribirle porque he tratado de comunicarme con {cli} y el teléfono que tengo me manda directo a buzón. Puede que haya cambiado de número; solamente necesito que me escriba a este para seguir en contacto. Si tiene manera de pasarle el recado, se lo agradezco mucho, y si no, también está bien. Que tenga {adios}.' },
-  { id: 'tel-c1', modo: 'telefono-muerto', largo: 'corto', requiere_nombre_ref: false, adios: 'excelente',
-    texto: '{Saludo}{aRef}. Mi nombre es {yo}, soy de Banco Azteca. El teléfono que tengo de {cli} ya no está funcionando; si llega a platicar con usted, ¿le podría pedir que me escriba a este número? Si no se puede, está bien. Que tenga {adios}.' },
-  { id: 'tel-c2', modo: 'telefono-muerto', largo: 'corto', requiere_nombre_ref: false, adios: 'muy-buen',
-    texto: 'Hola{aRef}, {saludo}. Le escribe {yoPila}, de Banco Azteca. No me ha sido posible localizar a {cli} porque su teléfono ya no entra. Si tiene oportunidad, dígale que me escriba por este medio; y si no, también está bien. Que tenga {adios}.' },
+  { id: 't01', modo: 'telefono-muerto', largo: 'normal', requiere_nombre_ref: false, adios: 'excelente',
+    texto: 'Hola, {saludo}{aRef}. Soy {yo}, de Banco Azteca. Marqué al número que tengo de {cli} y la llamada no entra; usted me aparece como contacto y por eso le escribo. No quiero asumir que todavía se hablan. Si tiene oportunidad de verle, ¿le podría decir que me escriba por este mismo número? Y si no puede, también está bien. Que tenga {adios}.' },
+  { id: 't02', modo: 'telefono-muerto', largo: 'normal', requiere_nombre_ref: false, adios: 'muy-buen',
+    texto: '{Saludo}{aRef}. Le escribo porque quise llamarle a {cli} y el número que tengo ya no entra. Mi nombre es {yo}, soy de Banco Azteca. Quizá usted tenga oportunidad de verle o de hablarle, y en ese caso solamente sería avisarle que me busque por este mismo número. Si ya no tienen comunicación o no se puede, no hay problema; no necesita contestarme. Que tenga {adios}.' },
+  { id: 't03', modo: 'telefono-muerto', largo: 'normal', requiere_nombre_ref: false, adios: 'excelente',
+    texto: '{Saludo}{aRef}. ¿Cómo está? Le escribe {yo}, de Banco Azteca. Me gustaría saber si tiene oportunidad de comentarle a {cli} que me busque por este mismo número, porque el teléfono que me aparece ya no está disponible y preferí escribirle a usted. Si ya no se tratan o no es buen momento, de cualquier forma está bien. Que tenga {adios}.' },
+  { id: 't04', modo: 'telefono-muerto', largo: 'corto', requiere_nombre_ref: false, adios: 'excelente',
+    texto: 'Hola{aRef}, {saludo}. Soy {yoPila}, de Banco Azteca. Con el número que tengo de {cli} ya no logro comunicarme, por eso le escribo a usted. Si ya no conviven o no se puede, está bien; y si coinciden en estos días, dígale por favor que me busque por este mismo número. Que tenga {adios}.' },
+  { id: 't05', modo: 'telefono-muerto', largo: 'corto', requiere_nombre_ref: false, adios: 'muy-buen',
+    texto: 'Hola, {saludo}{aRef}. ¿Cómo está? Mi nombre es {yo}, soy de Banco Azteca. Le marqué a {cli} y no fue posible comunicarme. ¿Le puede avisar que me escriba por este mismo número? Si no se puede o ya no tienen trato, no hay problema. Que tenga {adios}.' },
   // ── quedo-de-avisarle (la nota dice que quedó de avisarle) ──
-  { id: 'que-n1', modo: 'quedo-de-avisarle', largo: 'normal', requiere_nombre_ref: false, adios: 'excelente',
-    texto: '{Saludo}{aRef}. Soy {yo}, de Banco Azteca. Primero que nada, le agradezco que haya quedado de avisarle a {cli} que me buscara; de verdad lo valoro. Quería saber, sin ninguna prisa, si tuvo oportunidad de platicar en estos días, porque todavía no he logrado hablar por teléfono. Si no ha sido posible, no hay problema; solamente quería saber cómo quedó para no estarle escribiendo de más. Que tenga {adios}.' },
-  { id: 'que-n2', modo: 'quedo-de-avisarle', largo: 'normal', requiere_nombre_ref: false, adios: 'muy-buen',
-    texto: 'Hola{aRef}, {saludo}. Le escribe {yoPila}, de Banco Azteca. Le agradezco mucho que se haya ofrecido a pasarle mi recado a {cli}. Solo quería preguntarle si ya tuvo oportunidad de comentárselo, porque hasta ahora no he podido comunicarme por teléfono. Si todavía no coinciden, también está bien; con que lo tenga presente cuando platiquen es más que suficiente. Que tenga {adios}.' },
-  { id: 'que-c1', modo: 'quedo-de-avisarle', largo: 'corto', requiere_nombre_ref: false, adios: 'muy-buen',
-    texto: '{Saludo}{aRef}. Le habla {yo}, de Banco Azteca. Le agradezco que haya quedado de avisarle a {cli}; solo quería saber si tuvo oportunidad de comentárselo. Si todavía no ha sido posible, no hay problema. Que tenga {adios}.' },
-  { id: 'que-c2', modo: 'quedo-de-avisarle', largo: 'corto', requiere_nombre_ref: false, adios: 'excelente',
-    texto: 'Hola{aRef}, {saludo}. Mi nombre es {yoPila}, soy de Banco Azteca. Le agradezco que haya quedado de pasarle mi recado a {cli}. Cuando pueda, me dice si ya tuvo oportunidad de comentárselo; y si no, también está bien. Que tenga {adios}.' },
+  { id: 'q01', modo: 'quedo-de-avisarle', largo: 'normal', requiere_nombre_ref: false, adios: 'excelente',
+    texto: 'Hola, {saludo}{aRef}. Gracias por decirme que le avisaría a {cli}. Soy {yoPila}, de Banco Azteca. Le escribo porque hasta hoy no he logrado comunicarme directamente. Si en estos días llegan a hablar, solamente sería comentarle que me busque por este mismo número. Y si todavía no se ha dado la ocasión, también está bien; no hay ninguna prisa. Que tenga {adios}.' },
+  { id: 'q02', modo: 'quedo-de-avisarle', largo: 'normal', requiere_nombre_ref: false, adios: 'muy-buen',
+    texto: '{Saludo}{aRef}. Le escribe {yoPila}, de Banco Azteca. Como me comentó que usted podía avisarle a {cli}, me pongo en contacto porque todavía no hemos podido hablar directamente. Si se da la ocasión de verle, coméntele por favor que me marque por este mismo número cuando pueda. Si no ha tenido oportunidad, no hay ningún problema. Que tenga {adios}.' },
+  { id: 'q03', modo: 'quedo-de-avisarle', largo: 'normal', requiere_nombre_ref: false, adios: 'excelente',
+    texto: 'Hola, {saludo}{aRef}. ¿Cómo está? Por si no tiene guardado este número, soy {yoPila}, de Banco Azteca. Usted amablemente se ofreció a pasarle el recado a {cli}, y hasta el momento no me ha sido posible hablarle. Si en estos días coinciden, me haría el favor de comentarle que me busque por este mismo número. Si no se ha podido, también está bien; no es necesario que me conteste. Que tenga {adios}.' },
+  { id: 'q04', modo: 'quedo-de-avisarle', largo: 'corto', requiere_nombre_ref: false, adios: 'excelente',
+    texto: '{Saludo}{aRef}. ¿Cómo está? Soy {yoPila}, de Banco Azteca. Le agradezco que me haya contestado y que se ofreciera a avisarle a {cli}. Si llega a hablarle, con que le diga que me busque por este mismo número es suficiente. Si no se llega a dar, no hay problema. Que tenga {adios}.' },
+  { id: 'q05', modo: 'quedo-de-avisarle', largo: 'corto', requiere_nombre_ref: false, adios: 'excelente',
+    texto: 'Hola, ¿qué tal? {Saludo}{aRef}. Todavía no he logrado comunicarme con {cli}, y le agradezco que se haya ofrecido a avisarle. Soy {yoPila}, de Banco Azteca. Si llegan a hablar, dígale nada más que me busque por este mismo número. Y si no han coincidido, no hay problema. Que tenga {adios}.' },
   // ── cierre (no la trata, no la conoce, número equivocado: no se pide nada) ──
-  { id: 'cie-n1', modo: 'cierre', largo: 'normal', requiere_nombre_ref: false, adios: 'excelente',
-    texto: '{Saludo}{aRef}. Soy {yo}, de Banco Azteca. Le agradezco mucho que se haya tomado el tiempo de responderme y de aclararme que por este medio no voy a poder localizar a {cli}. Disculpe la molestia de haberle escrito sin conocerme; con lo que me dijo me queda claro y ya no le vuelvo a escribir por este motivo. Que tenga {adios}.' },
-  { id: 'cie-n2', modo: 'cierre', largo: 'normal', requiere_nombre_ref: false, adios: 'muy-buen',
-    texto: 'Hola{aRef}, {saludo}. Le escribe {yoPila}, de Banco Azteca, nada más para agradecerle su respuesta sobre {cli}. Entiendo que no es alguien con quien tenga trato y le ofrezco una disculpa por haberle escrito. De mi parte ya quedó claro y no le vuelvo a buscar por esto; le agradezco de nuevo su amabilidad al contestarme. Que tenga {adios}.' },
-  { id: 'cie-c1', modo: 'cierre', largo: 'corto', requiere_nombre_ref: false, adios: 'muy-buen',
-    texto: '{Saludo}{aRef}. Le habla {yo}, de Banco Azteca. Muchas gracias por avisarme lo de {cli}; le ofrezco una disculpa por la molestia y ya no le vuelvo a escribir por esto. Que tenga {adios}.' },
-  { id: 'cie-c2', modo: 'cierre', largo: 'corto', requiere_nombre_ref: false, adios: 'excelente',
-    texto: 'Hola{aRef}, {saludo}. Mi nombre es {yoPila}, soy de Banco Azteca. Le agradezco que me haya aclarado lo de {cli} y le ofrezco una disculpa por escribirle. No le vuelvo a buscar por esto. Que tenga {adios}.' },
+  { id: 'c01', modo: 'cierre', largo: 'normal', requiere_nombre_ref: false, adios: 'excelente',
+    texto: 'Hola, {saludo}{aRef}. Le agradezco mucho que se haya tomado el tiempo de contestarme. Con su respuesta ya no voy a seguir buscando por este número. Disculpe la molestia que le haya podido causar mi mensaje; no era mi intención incomodarle. Ya no le escribiré por este motivo. Que tenga {adios}.' },
+  { id: 'c02', modo: 'cierre', largo: 'normal', requiere_nombre_ref: false, adios: 'muy-buen',
+    texto: '{Saludo}{aRef}. Gracias por contestarme y por avisarme. Perdone la molestia; sé que no es algo que le corresponda. Por lo que me comenta, entiendo que por aquí no voy a encontrar a quien busco, y prefiero saberlo a quedarme con la duda. A partir de ahora ya no le escribo por esto. No es necesario que me responda este mensaje. Que tenga {adios}.' },
+  { id: 'c03', modo: 'cierre', largo: 'normal', requiere_nombre_ref: false, adios: 'excelente',
+    texto: 'Hola{aRef}, {saludo}. Muchas gracias por contestarme; fue muy amable de su parte. Entiendo que no esperaba recibir un mensaje de un número que no conoce; disculpe la molestia. No le escribiré más mensajes como este, y de su lado no hace falta hacer nada más. Que tenga {adios}.' },
+  { id: 'c04', modo: 'cierre', largo: 'corto', requiere_nombre_ref: false, adios: 'excelente',
+    texto: '{Saludo}{aRef}. Muchas gracias por avisarme. Con lo que me comenta ya me queda claro, y no quiero quitarle más tiempo. Una disculpa por el mensaje; ya no le molesto más con esto. Que tenga {adios}.' },
+  { id: 'c05', modo: 'cierre', largo: 'corto', requiere_nombre_ref: false, adios: 'muy-buen',
+    texto: 'Hola, {saludo}{aRef}. Muchas gracias por contestar mi mensaje y por su amabilidad. Disculpe que le haya escrito sin conocerle. Con lo que me dice, ya no le escribo más por este motivo. Que tenga {adios}.' },
 ];
 
 // ═════════════════════════════════════════════════════════════════
@@ -283,7 +336,14 @@ export function nombreRefParaSaludo(crudo) {
   const trato = tratoIA(pila.pila) || (/^maria\b/.test(sinAcentos(pila.pila)) ? 'señorita' : '');
   // EL ORDEN. El de la referencia es nombre y apellidos: así lo escribe el
   // archivo del banco (fcNombre, fcAPaterno, fcAMaterno) y así se teclea «como
-  // la vas a saludar». Si la pila ABRE el nombre:
+  // la vas a saludar». Un trato tecleado al principio («Sra. Andrea», «Doña
+  // Andrea») no cuenta para el orden.
+  // Si la pila NO abre el nombre, lo que nombrePilaIA tomó por pila es un
+  // apellido: «XOCHITL MARTIN LOPEZ» daba «señor Martin» y «ALMA DELIA REYNA
+  // LOPEZ», «señorita Reyna» (no conoce Xóchitl ni Alma y toma la palabra que
+  // sí conoce). Sin nombre. «Perez Andrea», tecleado al revés, también sale sin
+  // nombre: es lo seguro.
+  // Si la pila ABRE el nombre:
   //   · con tres unidades o más, las DOS ÚLTIMAS son los apellidos aunque
   //     nombrePilaIA las haya juntado con la pila: «del Angel» (la partícula
   //     entre dos nombres de pila los pega), «Lucas», «Salvador», «Martin»,
@@ -296,25 +356,23 @@ export function nombreRefParaSaludo(crudo) {
   //     última palabra del otro género que el trato) no aplican: esa palabra es
   //     un apellido. Sí la de dos nombres de pila de género contrario en la
   //     pila («Angel Martha Lopez» sigue siendo inseguro; María sirve a los dos).
-  // Si no la abre («Perez Andrea», «Del Angel Hernandez Maria»), el orden no se
-  // sabe y van completas, como en el banco de Angel.
-  const abre = sinAcentos(nombre) === sinAcentos(pila.pila) || sinAcentos(nombre).startsWith(sinAcentos(pila.pila) + ' ');
-  if (abre) {
-    const unidades = unidadesDe(nombre.split(/\s+/));
-    if (unidades.length >= 3) {
-      const caben = unidades.slice(0, unidades.length - 2).flat().length;
-      const t = saludo.split(/\s+/);
-      if (t.length > caben) saludo = t.slice(0, caben).join(' ');
-    }
-    // Y si aun así queda María, Juan, José o Ana con un nombre del otro género
-    // («Maria Lucas Perez Garcia»: cuatro unidades, dos caben), lo segundo es
-    // apellido: solo el primero. «Maria Jose» y «Jose Maria» sí son un nombre.
+  const sinTrato = nombre.replace(/^(?:se[nñ]or(?:ita|a)?|sr(?:it)?a?\.?|srta\.?|don|do[nñ]a)\s+/i, '');
+  const abre = sinAcentos(sinTrato) === sinAcentos(pila.pila) || sinAcentos(sinTrato).startsWith(sinAcentos(pila.pila) + ' ');
+  if (!abre) return vacio(`la pila («${pila.pila}») no abre el nombre: en el orden del archivo del banco es apellido`);
+  const unidades = unidadesDe(sinTrato.split(/\s+/));
+  if (unidades.length >= 3) {
+    const caben = unidades.slice(0, unidades.length - 2).flat().length;
     const t = saludo.split(/\s+/);
-    const g0 = generoDe(t[0]);
-    if (t.length > 1 && COMPUESTOS_PILA.has(sinAcentos(t[0])) && !/^(?:maria jose|jose maria)\b/.test(sinAcentos(saludo))
-        && t.slice(1).some(w => { const g = generoDe(w); return g !== 'n' && g0 !== 'n' && g !== g0; })) saludo = t[0];
+    if (t.length > caben) saludo = t.slice(0, caben).join(' ');
   }
-  const inseguro = abre ? nombreInseguro(pila.pila, pila.pila, trato) : nombreInseguro(nombre, saludo, trato);
+  // Y si aun así queda María, Juan, José o Ana con un nombre del otro género
+  // («Maria Lucas Perez Garcia»: cuatro unidades, dos caben), lo segundo es
+  // apellido: solo el primero. «Maria Jose» y «Jose Maria» sí son un nombre.
+  const ts = saludo.split(/\s+/);
+  const g0 = generoDe(ts[0]);
+  if (ts.length > 1 && COMPUESTOS_PILA.has(sinAcentos(ts[0])) && !/^(?:maria jose|jose maria)\b/.test(sinAcentos(saludo))
+      && ts.slice(1).some(w => { const g = generoDe(w); return g !== 'n' && g0 !== 'n' && g !== g0; })) saludo = ts[0];
+  const inseguro = nombreInseguro(pila.pila, pila.pila, trato);
   if (inseguro) return vacio('nombre inseguro: ' + inseguro);
   if (!trato && nombreDudoso(nombre)) return vacio('sin trato y de una palabra o con abreviatura');
   return { tnRef: trato ? `${trato} ${saludo}` : saludo, trato, saludo, limpio: r.limpio, porque: '' };
@@ -354,11 +412,36 @@ export function limpiarNombreCliente(nombre) {
  * primera palabra y escribía «el señor Juan de»). Si no (la pila puede ser
  * apellido, sin trato con una palabra o una abreviatura, o el apellido son
  * solo partículas), el nombre completo en caja de título, sin artículo ni
- * trato. { cli, seguro, porque }.
+ * trato, en el orden en que se dice. { cli, seguro, porque }.
  */
 export function clienteAnteTercero(c) {
-  const nombre = limpiarNombreCliente(c && c.nombre);
-  const completo = enTitulo(nombre);
+  // «MA.» y «MA» son María en los archivos del banco: «Ma. del Carmen» se leía
+  // como copiado del sistema.
+  const nombre = limpiarNombreCliente(c && c.nombre).replace(/(^|\s)MA(?:\.\s*|(?=\s))/gi, '$1Maria ').replace(/\s+/g, ' ').trim();
+  // Sin pila segura y en orden apellido-nombre («TORRES REYNA JUAN MANUEL»,
+  // «ALVAREZ SIFUENTES ELIDIA LIZBETH»: la primera palabra es solo apellido,
+  // soloApellidoIA: apellido conocido y no nombre de pila), el nombre completo
+  // va en el orden en que se dice: los dos primeros apellidos al final. No se
+  // quita ni se agrega una palabra. Con partícula al principio («Del Angel
+  // Hernandez Maria») se queda como está. La segunda palabra también tiene que
+  // poder ser apellido: si es un nombre de pila conocido («ALVAREZ JUAN
+  // CARLOS», un solo apellido) mover dos daba «Carlos Alvarez Juan», así que
+  // se queda como viene. Si no se conoce («Sifuentes») se toma por apellido,
+  // porque casi todos llevan dos; el costo, un solo apellido con un nombre que
+  // no está en la lista («ALVAREZ ELIDIA LIZBETH»), sale reordenado mal.
+  const enOrden = () => {
+    const u = unidadesDe(nombre.split(/\s+/).filter(Boolean));
+    if (u.length < 3 || !soloApellidoIA(u[0][u[0].length - 1]) || esParticula(u[0][0])) return enTitulo(nombre);
+    const segunda = u[1][u[1].length - 1];
+    const ultimaDe = k => u[k][u[k].length - 1];
+    // «TORRES REYNA JUAN MANUEL»: «Reyna» también es nombre, pero con cuatro y
+    // las dos últimas nombres conocidos, el orden es apellido-apellido-nombre.
+    const otroApellido = soloApellidoIA(segunda) || (!esPilaIA(segunda) && !esParticula(u[1][0]))
+      || (u.length === 4 && esPilaIA(ultimaDe(2)) && esPilaIA(ultimaDe(3)));
+    if (!otroApellido) return enTitulo(nombre);
+    return enTitulo([...u.slice(2), ...u.slice(0, 2)].flat().join(' '));
+  };
+  const completo = enOrden();
   const pila = nombrePilaIA(nombre);
   let saludo = pila.seguro && pila.pila ? nombreParaSaludarIA(pila.pila) : '';
   const trato = saludo ? (tratoIA(pila.pila) || (/^maria\b/.test(sinAcentos(pila.pila)) ? 'señorita' : '')) : '';
@@ -368,6 +451,15 @@ export function clienteAnteTercero(c) {
   saludo = ts.join(' ');
   const inseguro = saludo ? nombreInseguro(nombre, saludo, trato) : '';
   let seguro = !!saludo && !inseguro && (!!trato || !nombreDudoso(nombre));
+  // Si empieza con un apellido («TORRES REYNA ELIDIA»), la pila tiene que ser
+  // lo último: «Reyna» también es nombre y daba «la señorita Reyna Torres» a
+  // quien se llama Elidia. Si no está al final, el nombre completo.
+  if (seguro) {
+    const pals = nombre.split(/\s+/).filter(Boolean).map(sinAcentos);
+    const pp = String(pila.pila || '').split(/\s+/).filter(Boolean).map(sinAcentos);
+    const alFinal = pp.length && pals.slice(-pp.length).join(' ') === pp.join(' ');
+    if (soloApellidoIA(pals[0]) && !alFinal) seguro = false;
+  }
   let cli = completo;
   if (seguro) {
     // El primer apellido con sus partículas: «de la Cruz», «de los Santos».
@@ -472,15 +564,21 @@ export function verificarRecado(texto, ctx = {}) {
   // «Angel» fuera de los nombres de los datos (José Ángel es cliente común).
   if (ctx.yo && !/[aá]ngel/i.test(ctx.yo) && /(^|[^\p{L}])[AÁ]ngel(?![\p{L}])/u.test(sinDatos)) mal.push('dice «Angel» y el gestor es ' + ctx.yo);
   // El guardarraíl del teléfono, como recado a una referencia.
-  const g = validarSalidaIA(t, { contexto: 'mensajes', relacion: 'referencia', permitirCifras: false, cifrasEsperadas: [] });
+  // Con los nombres de los datos fuera: son de la persona, no del texto
+  // («Tomas» es «tú tomas» para el detector de tuteo y tumbaba las 33).
+  const palabrasDatos = [...new Set([ctx.cli, ctx.tnRef, ctx.yo, ctx.yoPila].filter(Boolean).join(' ').split(/\s+/)
+    .filter(w => w && !/^(?:el|la|de|del|las|los|y|se[nñ]or(?:a|ita)?)$/i.test(w)))];
+  const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const sinNombres = palabrasDatos.length ? t.replace(new RegExp('(?<![\\p{L}\\p{N}])(?:' + palabrasDatos.map(esc).join('|') + ')(?![\\p{L}\\p{N}])', 'gu'), 'Karla') : t;
+  const g = validarSalidaIA(sinNombres, { contexto: 'mensajes', relacion: 'referencia', permitirCifras: false, cifrasEsperadas: [] });
   if (!g.ok) mal.push('guardarraíl: ' + g.criticos.map(c => c.id + ' · ' + c.detalle).join(' | '));
   return mal;
 }
 
 /**
  * Lo que está mal en el formato de un conjunto de plantillas ([] si nada).
- * La herramienta lo corre sobre PLANTILLAS_RECADO (y sobre las de
- * banco-recados.json cuando lleguen).
+ * La herramienta lo corre sobre PLANTILLAS_RECADO (y, con --plantillas, sobre
+ * otro conjunto antes de pegarlo).
  */
 export function revisarPlantillasRecado(lista = PLANTILLAS_RECADO) {
   const mal = [];
@@ -499,6 +597,7 @@ export function revisarPlantillasRecado(lista = PLANTILLAS_RECADO) {
     if (!LARGOS_RECADO.includes(p.largo)) mal.push(`${quien}: largo desconocido «${p.largo}»`);
     if (!ADIOS_RECADO.includes(p.adios)) mal.push(`${quien}: adios desconocido «${p.adios}»`);
     if (typeof p.requiere_nombre_ref !== 'boolean') mal.push(`${quien}: requiere_nombre_ref no es true ni false`);
+    if (p.sin_noche !== undefined && typeof p.sin_noche !== 'boolean') mal.push(`${quien}: sin_noche no es true ni false`);
     const t = String(p.texto || '');
     if (!t.trim()) { mal.push(quien + ': sin texto'); continue; }
     for (const m of t.matchAll(/\{([^}]*)\}/g)) if (!HUECOS_RECADO.includes(m[1])) mal.push(`${quien}: hueco desconocido {${m[1]}}`);
@@ -523,8 +622,10 @@ export function revisarPlantillasRecado(lista = PLANTILLAS_RECADO) {
     const delModo = lista.filter(p => p && p.modo === modo);
     if (!delModo.length) { mal.push(`el modo ${modo} no tiene plantillas`); continue; }
     for (const largo of LARGOS_RECADO) {
-      const sinNombre = delModo.filter(p => p.largo === largo && p.requiere_nombre_ref === false).length;
-      if (sinNombre < 2) mal.push(`${modo}/${largo}: ${sinNombre} sin nombre de la referencia (hacen falta dos o más: sin nombre seguro, una sola sale siempre igual)`);
+      const sinNombre = delModo.filter(p => p.largo === largo && p.requiere_nombre_ref === false);
+      if (sinNombre.length < 2) mal.push(`${modo}/${largo}: ${sinNombre.length} sin nombre de la referencia (hacen falta dos o más: sin nombre seguro, una sola sale siempre igual)`);
+      // Y de noche, sin las que no van de noche (sin_noche).
+      else if (sinNombre.filter(p => !p.sin_noche).length < 2) mal.push(`${modo}/${largo}: de noche quedan ${sinNombre.filter(p => !p.sin_noche).length} sin nombre de la referencia (sin_noche deja menos de dos)`);
     }
   }
   return mal;
@@ -581,11 +682,26 @@ export function idDeRecado(texto, lista = PLANTILLAS_RECADO) {
   return '';
 }
 
+// LO QUE NO CUENTA PARA «EMPIEZA IGUAL»: la cortesía suelta y la oración de
+// presentación. Su voz abre con «Soy Angel…» en 27 de sus 30 primeros
+// mensajes y aun así los leyó «completamente diferentes»: lo que él llama
+// «empieza igual» es lo que viene DESPUÉS de presentarse. Con las cuatro
+// palabras tras el saludo a secas, «Soy YO, de Banco…» chocaba entre seis
+// plantillas y la única salida era pedir antes de decir quién escribe.
+// (Sobre la oración ya sin acentos ni signos: «¿Cómo está?» → «como esta».)
+const CORTESIA_RX = /^(?:hola )?(?:como esta|que tal|como va su dia)$/;
+const PRESENTACION_RX = /^(?:(?:quiza no reconozca este numero|por si no tiene guardado este numero) )?(?:soy|le escribe|mi nombre es)(?: \S+){1,6}? (?:soy )?de banco azteca$/;
+// La apertura de la memoria va recortada a 110 caracteres: una presentación
+// que quedó a medias al final tampoco cuenta.
+const PRESENTACION_CORTADA_RX = /^(?:quiza no reconozca|por si no tiene guardado|soy|le escribe|mi nombre es)(?: |$)/;
+const plano = f => sinAcentos(f).replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 /**
- * Las primeras cuatro palabras después del saludo (sin acentos ni signos, el
- * gestor como YO): lo que distingue cómo arranca un recado. Sirve igual para un
- * texto entero y para una apertura de la memoria de variedad (ya normalizada,
- * y que pudo perder el saludo corto: «Buenos días.» no llega a guardarse).
+ * Las primeras cuatro palabras después del saludo, la cortesía y la
+ * presentación (sin acentos ni signos, el gestor como YO): lo que distingue
+ * cómo arranca un recado. Sirve igual para un texto entero y para una apertura
+ * de la memoria de variedad (ya normalizada, recortada a 110 caracteres, y que
+ * pudo perder el saludo corto: «Buenos días.» y «¿Cómo está?» no llegan a
+ * guardarse). '' si no queda nada después de la presentación.
  */
 export function arranqueRecado(texto, yoNombres = []) {
   let s = variedadNormalizarIA(String(texto || ''));
@@ -594,7 +710,14 @@ export function arranqueRecado(texto, yoNombres = []) {
   const frases = s.split(/(?<=[.?!])\s+/);
   let i = frases.findIndex(f => /SALUDO/.test(f));
   if (i < 0 && /^hola\b/i.test(frases[0] || '')) i = 0;
-  return sinAcentos(frases.slice(i + 1).join(' ')).replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean).slice(0, 4).join(' ');
+  let j = i + 1;
+  for (; j < frases.length; j++) {
+    const f = plano(frases[j]);
+    if (CORTESIA_RX.test(f) || PRESENTACION_RX.test(f)) continue;
+    if (j === frases.length - 1 && !/[.?!]$/.test(frases[j].trim()) && PRESENTACION_CORTADA_RX.test(f)) continue;
+    break;
+  }
+  return plano(frases.slice(j).join(' ')).split(' ').filter(Boolean).slice(0, 4).join(' ');
 }
 
 // ═════════════════════════════════════════════════════════════════
@@ -679,20 +802,9 @@ export function memoriaDelRecado(entrada, crudo, ahoraMs, k) {
     const m = en && l.match(/^· "(.*)"$/);
     if (m) aperturas.push(m[1]);
   }
-  // Lo que se le mandó a ESTE teléfono: con el crudo, su historial con fechas;
-  // sin él, los mensajes de la entrada (los cuatro últimos, sin fecha).
-  let enviados = [...String(mem.misMensajes || '').matchAll(/^· "(.*)"$/gm)].map(m => m[1]);
-  let mios = [], conHistorial = false;
-  if (crudo && crudo.memoria && typeof crudo.memoria === 'object' && String(k.ref10 || '').length === 10) {
-    const clave = 'iaHistorial:tel:' + k.ref10;
-    // La hoja manda la llave aunque esté vacía (null): entonces se sabe que no hay nada mandado.
-    conHistorial = Object.prototype.hasOwnProperty.call(crudo.memoria, clave);
-    const crudos = turnosDesdeIA(typeof crudo.memoria[clave] === 'string' ? crudo.memoria[clave] : null);
-    mios = (Array.isArray(crudos) ? turnosVigentesIA(crudos, ahoraMs) : []).filter(t => t && t.quien === 'gestor' && t.texto);
-    if (conHistorial) enviados = mios.map(t => String(t.texto));
-  }
+  const { recibidos, mios, conHistorial } = recibidoPorElTelefono(entrada, crudo, ahoraMs, k.ref10, lista);
   // Lo que recibió, en orden y con repeticiones (de ahí sale la vuelta: vueltaDe).
-  const secuencia = enviados.map(t => idDeRecado(t, lista)).filter(Boolean);
+  const secuencia = recibidos.map(x => x.id);
   // La que quedó pendiente con esta referencia: ¿se mandó?
   const hoy = fechaDe(ahoraMs);
   const prev = estado.find(e => e.r === k.refCode) || null;
@@ -724,8 +836,38 @@ export function memoriaDelRecado(entrada, crudo, ahoraMs, k) {
   // Lo último que salió a cualquier referencia: las palancas (dos rondas) y las
   // tres últimas del estado.
   const recientes = [...new Set([...idsPalancas, ...estado.slice(-3).map(e => e.id)])];
+  // Cuántas veces salió hoy cada plantilla a OTRAS referencias (la generada y
+  // las mandadas de cada una, sin contar dos veces la misma en una referencia).
+  const usadasHoy = {};
+  for (const e of estado) {
+    if (e.r === k.refCode || !(e.t > 0 && fechaDe(e.t) === hoy)) continue;
+    for (const id of new Set([e.id, ...(e.m || [])])) usadasHoy[id] = (usadasHoy[id] || 0) + 1;
+  }
   const arranques = aperturas.slice(0, 3).map(a => arranqueRecado(a, k.yoNombres || [])).filter(Boolean);
-  return { estado, secuencia, descartadas, confirmada, soltada, conHistorial, mandadasHoy, mismoClienteHoy, recientes, arranques, idsPalancas };
+  return { estado, secuencia, recibidos, descartadas, confirmada, soltada, conHistorial, mandadasHoy, mismoClienteHoy, recientes, arranques, idsPalancas, usadasHoy };
+}
+
+/**
+ * Lo que se le mandó a ESTE teléfono del banco de recados, en orden y con
+ * repeticiones: con el crudo, su historial con fechas (30 días); sin él, los
+ * mensajes de la entrada (los cuatro últimos, sin fecha). Lo que no es del
+ * banco (un recado del modelo, uno tecleado) no se reconoce y no cuenta.
+ *   { recibidos: [{ id, texto, fecha }], mios (sus turnos), conHistorial }
+ */
+export function recibidoPorElTelefono(entrada, crudo, ahoraMs, ref10, lista = PLANTILLAS_RECADO) {
+  const mem = (entrada && entrada.memoria) || {};
+  let enviados = [...String(mem.misMensajes || '').matchAll(/^· "(.*)"$/gm)].map(m => ({ texto: m[1], fecha: 0 }));
+  let mios = [], conHistorial = false;
+  if (crudo && crudo.memoria && typeof crudo.memoria === 'object' && String(ref10 || '').length === 10) {
+    const clave = 'iaHistorial:tel:' + ref10;
+    // La hoja manda la llave aunque esté vacía (null): entonces se sabe que no hay nada mandado.
+    conHistorial = Object.prototype.hasOwnProperty.call(crudo.memoria, clave);
+    const crudos = turnosDesdeIA(typeof crudo.memoria[clave] === 'string' ? crudo.memoria[clave] : null);
+    mios = (Array.isArray(crudos) ? turnosVigentesIA(crudos, ahoraMs) : []).filter(t => t && t.quien === 'gestor' && t.texto);
+    if (conHistorial) enviados = mios.map(t => ({ texto: String(t.texto), fecha: Number(t.fecha) || 0 }));
+  }
+  const recibidos = enviados.map(x => ({ ...x, id: idDeRecado(x.texto, lista) })).filter(x => x.id);
+  return { recibidos, mios, conHistorial };
 }
 
 /**
@@ -762,10 +904,12 @@ export function ultimasDe(orden, tamGrupo) {
  * memoria dan la misma. Devuelve { id, texto, estado (el nuevo), diag }.
  *   candidatas  [{ p, texto }] del grupo (modo + largo), ya armadas y revisadas
  *   m           memoriaDelRecado(...)
+ *   nombres     los del cliente y la referencia que van en el texto (para
+ *               reconocer la apertura como la guarda el servidor)
  *   ignorarHistoria  solo para la prueba negativa (la selección vieja: el orden
  *               de la semilla sin mirar lo que recibió)
  */
-export function elegirRecado({ candidatas, m, semilla, fecha, modo, largo, refCode, cliCode, nomCode = '', ahoraMs = 0, yoNombres = [], ignorarHistoria = false }) {
+export function elegirRecado({ candidatas, m, semilla, fecha, modo, largo, refCode, cliCode, nomCode = '', ahoraMs = 0, yoNombres = [], nombres = [], ignorarHistoria = false }) {
   if (!candidatas.length) throw new Error('sin candidatas');
   const { ya, orden } = vueltaDe(candidatas, ignorarHistoria ? [] : m.secuencia);
   let vuelta = candidatas.filter(x => !ya.has(x.p.id));
@@ -792,7 +936,16 @@ export function elegirRecado({ candidatas, m, semilla, fecha, modo, largo, refCo
   if (reinicio) filtrar('las últimas que recibió', x => !ultimas.has(x.p.id));
   filtrar('otra referencia del mismo cliente hoy', x => !mismoCliente.has(x.p.id));
   filtrar('generada y no mandada', x => !descartadas.has(x.p.id));
-  filtrar('lo último que salió a otra referencia', x => !recientes.has(x.p.id) && !m.arranques.includes(arranqueRecado((variedadConTextoIA({ a: [], c: [] }, x.texto) || { a: [''] }).a[0], yoNombres)));
+  // Otra apertura: el arranque después del saludo, la cortesía y la
+  // presentación (arranqueRecado), de la apertura como la guardan el teléfono
+  // y el servidor (aperturasDeRecado: este, con los nombres como NOMBRE).
+  const arranquesDe = x => aperturasDeRecado(x.texto, nombres, yoNombres).map(a => arranqueRecado(a, yoNombres)).filter(Boolean);
+  filtrar('lo último que salió a otra referencia', x => !recientes.has(x.p.id) && !arranquesDe(x).some(a => m.arranques.includes(a)));
+  // Entre las que quedan, la que menos ha salido hoy a otras referencias: con
+  // solo «lo último», la misma salía tres veces en el día y otras ninguna.
+  const vecesHoy = x => (m.usadasHoy || {})[x.p.id] || 0;
+  const menos = Math.min(...pool.map(vecesHoy));
+  filtrar('la que menos ha salido hoy', x => vecesHoy(x) === menos);
   const id = primeraPorSemilla(pool.map(x => x.p.id), `${semilla}|${fecha}|${modo}|${largo}`);
   const elegida = pool.find(x => x.p.id === id);
   const nueva = { r: refCode, c: cliCode, n: nomCode || '', id, t: Number(ahoraMs) || 0,
@@ -838,27 +991,144 @@ const NOTA_SIN_TRATO_RX = new RegExp([
   'no (?:la|lo|le) ubica',
   'no conoce a',
 ].join('|'));
+// El teléfono del cliente que no sirve, como lo escribe el gestor: leerNotaRecadoIA
+// solo reconoce «apagado», «fuera de servicio», «no existe», «buzón», «dado de
+// baja» y «no entra la llamada»; «el número de ella ya no entra» o «su cel ya
+// no funciona» daban un favor que no decía por qué. Con el teléfono nombrado en
+// la nota (un «no entra» suelto puede ser otra cosa: «no entra a trabajar») y
+// en la misma oración: sin cruzar coma, punto, punto y coma ni « pero » («contestó
+// la llamada pero dijo que no sirve de nada» no es un teléfono muerto). Ni
+// «llamada» ni «sirve» cuentan: una llamada que entró no es un número muerto.
+const NOTA_TEL_MUERTO_RX = new RegExp([
+  '\\b(?:numero|telefono|tel|cel|celular|whats|whatsapp)\\b(?:(?! pero )[^.,;]){0,40}\\bno (?:le |me )?(?:entra|entran|funciona|existe|suena)\\b',
+  '\\bno (?:le |me )?entran? (?:la |las )?llamadas?\\b',
+].join('|'));
+// La nota que habla de la REFERENCIA («le marqué a la referencia y su número no
+// entra», «el teléfono de la ref no funciona»): el teléfono que no sirve puede
+// ser el de ella, y el teléfono muerto le afirmaría algo falso del cliente.
+const NOTA_NOMBRA_REF_RX = /\bref(?:erencias?)?\b/;
 // El aviso es el mismo de leerNotaRecadoIA (una sola redacción).
 const FRENO_RECADO = leerNotaRecadoIA('pidió que no le escriba').freno;
 /**
- * Lo que la nota del recado decide: { freno, cierre }. freno: el aviso (no hay
- * recado); cierre: no la trata (el modo cierre, que no pide nada).
+ * Lo que la nota del recado decide: { freno, cierre, telMuerto, telDeLaRef,
+ * ellaNoContesto }. freno: el aviso (no hay recado); cierre: no la trata (el
+ * modo cierre, que no pide nada); telMuerto: el teléfono del cliente no sirve
+ * (teléfono muerto, si la nota no dice antes que no la trata o que quedó de
+ * avisarle); telDeLaRef: dice que un teléfono no sirve pero nombra a la
+ * referencia (no se sabe de quién es: favor, que no afirma nada del teléfono);
+ * ellaNoContesto: la referencia no contestó el recado (leerNotaRecadoIA).
  */
 export function leerNotaDelRecado(nota) {
   const base = leerNotaRecadoIA(String(nota == null ? '' : nota));
   const t = sinAcentos(String(nota == null ? '' : nota)).replace(/\s+/g, ' ').trim();
   const freno = base.freno || (t && NOTA_NO_ESCRIBIR_RX.test(t) ? FRENO_RECADO : '');
-  return { freno, cierre: !freno && (base.modo === 'cierre' || (!!t && NOTA_SIN_TRATO_RX.test(t))) };
+  const telAlguno = !freno && (base.senales.includes('telefono-muerto') || (!!t && NOTA_TEL_MUERTO_RX.test(t)));
+  const deLaRef = telAlguno && NOTA_NOMBRA_REF_RX.test(t);
+  return { freno, cierre: !freno && (base.modo === 'cierre' || (!!t && NOTA_SIN_TRATO_RX.test(t))),
+           telMuerto: telAlguno && !deLaRef, telDeLaRef: deLaRef,
+           ellaNoContesto: !freno && base.senales.includes('ella-no-contesto') };
 }
 /**
- * El freno de la nota de un recado ('' si no hay, o si el interruptor está
- * apagado). armar-prompt lo pregunta con el crudo antes de todo: en «Un número
- * libre» no había freno (desdeCrudoIA libre no lo pregunta) y el recado lo
- * escribía el modelo aunque la nota dijera que pidió que no le escriban.
+ * El modo del recado: el de casoGestorIA (cierre, quedó de avisarle, teléfono
+ * muerto, favor, en ese orden), con el cierre y el teléfono muerto también por
+ * las frases que leerNotaRecadoIA no reconoce (leerNotaDelRecado). Si la nota
+ * dice que un teléfono no sirve pero nombra a la referencia, favor: el
+ * teléfono muerto le afirmaría algo del cliente que quizá es de ella.
  */
-export function frenoDelRecado(entrada) {
+export function modoDelRecado(nota, modoCaso = 'favor') {
+  if (nota.cierre) return 'cierre';
+  if (modoCaso === 'telefono-muerto' && nota.telDeLaRef) return 'favor';
+  if (modoCaso === 'favor' && nota.telMuerto) return 'telefono-muerto';
+  return modoCaso;
+}
+
+// ═════════════════════════════════════════════════════════════════
+// EL FRENO POR REFERENCIA
+// ═════════════════════════════════════════════════════════════════
+// Lo que ese teléfono ya recibió del banco (su historial, reconocido por la
+// huella de cada plantilla) decide si se le vuelve a escribir. Es la lectura
+// prudente de r-ley: «un recado, y a lo más un seguimiento corto si quedó de
+// avisarle. Si no contestó, no se insiste. Si dice que no conoce a la persona
+// o que no le escriban, se cierra para siempre» (Disposición CONDUSEF, DOF
+// 14-oct-2022, art. 132 fr. XXII; LFPDPPP art. 26). Sin el freno, la selección
+// «sin repetir plantilla al mismo teléfono» le daba a la insistencia una cara
+// nueva cada vez: un favor después del cierre que prometía no volver a
+// escribir, otro favor por cada «no contestó», tres seguimientos seguidos.
+//   · lo último que recibió es un cierre: nada más;
+//   · la nota dice que ella no contestó y ya recibió un recado: no se insiste;
+//   · ya recibió un «quedó de avisarle» por el mismo cliente: es el tope.
+// Un cierre sí sale después de las dos últimas: no pide nada y es la manera de
+// terminar. Lo que el banco no escribió (el modelo, lo tecleado) no se
+// reconoce, y el historial dura 30 días.
+const fechaCorta = ms => { const [, m, d] = fechaDe(ms).split('-'); return `${Number(d)}/${Number(m)}`; };
+/** ¿Este recado guardado buscaba a este cliente? (como sale ahora, o por las palabras de su clave) */
+function esDelCliente(texto, cli, nombre) {
+  const t = ' ' + plano(texto) + ' ';
+  const sinArt = plano(String(cli || '').replace(/^(?:el|la)\s+/, ''));
+  if (sinArt && t.includes(' ' + sinArt + ' ')) return true;
+  const clave = claveNombreCliente(nombre || '').split(' ').filter(Boolean);
+  return clave.length > 0 && clave.every(w => t.includes(' ' + w + ' '));
+}
+/**
+ * ¿Ya no se le escribe a ESTE teléfono? null si se puede; si no, { motivo,
+ * aviso } (el aviso es el texto que ve el gestor: el freno, sin recado ni
+ * memoria, como el de la nota).
+ *   modo       el que saldría (modoDelRecado)
+ *   nota       leerNotaDelRecado(...)
+ *   recibidos  [{ id, texto, fecha }] lo que recibió del banco, en orden (recibidoPorElTelefono)
+ *   cli, nombre  el cliente como va en el texto y como está guardado
+ */
+export function frenoPorReferencia({ modo, nota = {}, recibidos = [], cli = '', nombre = '', lista = PLANTILLAS_RECADO }) {
+  const modoDe = id => (lista.find(p => p.id === id) || {}).modo || '';
+  const cuando = r => (r.fecha > 0 ? `, el ${fechaCorta(r.fecha)}` : '');
+  const ult = recibidos[recibidos.length - 1];
+  if (ult && modoDe(ult.id) === 'cierre') {
+    return { motivo: `lo último que recibió este teléfono es un cierre (${ult.id})`,
+             aviso: `A este número ya se le mandó el recado de cierre (${ult.id}${cuando(ult)}), que le dice que ya no se le escribirá. No se genera otro recado.` };
+  }
+  if (modo === 'cierre') return null;
+  if (nota.ellaNoContesto && ult) {
+    return { motivo: `la nota dice que no contestó y ya recibió un recado (${ult.id})`,
+             aviso: `La nota dice que no contestó, y a este número ya se le mandó un recado (${ult.id}${cuando(ult)}). Si no contestó, no se le insiste: no se genera otro.` };
+  }
+  const q = [...recibidos].reverse().find(x => modoDe(x.id) === 'quedo-de-avisarle' && esDelCliente(x.texto, cli, nombre));
+  if (q) {
+    return { motivo: `ya recibió un «quedó de avisarle» por este cliente (${q.id})`,
+             aviso: `A este número ya se le mandó el seguimiento de «quedó de avisarle» por este cliente (${q.id}${cuando(q)}). Un seguimiento es el tope: no se genera otro recado.` };
+  }
+  return null;
+}
+/** El teléfono de la referencia (ficha: refTel; libre: el número al que se escribe; sin el crudo, solo el del número libre) y la semilla. */
+function telefonoDeLaReferencia(c, o, crudo) {
+  const h = crudo && crudo.hoja && typeof crudo.hoja === 'object' ? crudo.hoja : null;
+  const tel = h ? (crudo.tipo === 'libre' ? h.telefono : h.refTel) : (c.origen === 'libre' ? o.telefono : '');
+  const ref10 = String(tel == null ? '' : tel).replace(/\D/g, '').slice(-10);
+  return { ref10: ref10.length === 10 ? ref10 : '', semilla: ref10.length === 10 ? 'tel:' + ref10 : 'ref:' + c.semilla + '|' + String(o.nombreRef || '') };
+}
+
+/**
+ * El freno de un recado ('' si no hay, o si el interruptor está apagado): el
+ * de la nota y el de la referencia (frenoPorReferencia, con el historial del
+ * crudo). armar-prompt lo pregunta con el crudo antes de todo, así que también
+ * para el recado que escribiría el modelo: en «Un número libre» no había freno
+ * (desdeCrudoIA libre no lo pregunta) y el recado lo escribía el modelo aunque
+ * la nota dijera que pidió que no le escriban.
+ */
+export function frenoDelRecado(entrada, { crudo = null, ahora } = {}) {
   if (!RECADOS_BANCO || !esRecadoEntrada(entrada)) return '';
-  return leerNotaDelRecado((entrada.opciones || {}).notaRecado).freno;
+  const o = entrada.opciones || {};
+  const nota = leerNotaDelRecado(o.notaRecado);
+  if (nota.freno) return nota.freno;
+  // Si algo lanza aquí, armarRecadoBanco lanzará igual y el diagnóstico lo dice.
+  try {
+    const c = casoGestorIA(entrada, { ahora });
+    if (!c || c.forma !== 'recado' || (c.origen !== 'ficha' && c.origen !== 'libre')) return '';
+    const fechaAhora = ahora instanceof Date ? ahora : new Date(ahora == null ? Date.now() : ahora);
+    const { ref10 } = telefonoDeLaReferencia(c, o, crudo);
+    const { recibidos } = recibidoPorElTelefono(entrada, crudo, fechaAhora.getTime(), ref10);
+    const f = frenoPorReferencia({ modo: modoDelRecado(nota, c.recadoModo || 'favor'), nota, recibidos, cli: clienteAnteTercero(c).cli, nombre: c.nombre });
+    return f ? f.aviso : '';
+  } catch (e) { return ''; }
 }
 
 /** ¿Esta entrada es un recado a una referencia? */
@@ -888,14 +1158,9 @@ export function recadoAplica(entrada, { ahora, crudo = null } = {}) {
   if (!cl.cli) return { motivo: 'sin nombre del cliente' };
   // En «Un número libre» no hay campo para el nombre de la referencia.
   const ref = c.origen === 'libre' ? { tnRef: '', porque: 'número libre' } : nombreRefParaSaludo(o.nombreRef);
-  // El teléfono de la referencia: el de la hoja (ficha: refTel; libre: el
-  // número al que se escribe). Sin el crudo, solo el del número libre.
-  const h = crudo && crudo.hoja && typeof crudo.hoja === 'object' ? crudo.hoja : null;
-  const tel = h ? (crudo.tipo === 'libre' ? h.telefono : h.refTel) : (c.origen === 'libre' ? o.telefono : '');
-  const ref10 = String(tel == null ? '' : tel).replace(/\D/g, '').slice(-10);
-  const semilla = ref10.length === 10 ? 'tel:' + ref10 : 'ref:' + c.semilla + '|' + String(o.nombreRef || '');
+  const { ref10, semilla } = telefonoDeLaReferencia(c, o, crudo);
   return { caso: c, d: { tnRef: ref.tnRef, cli: cl.cli, yo, yoPila: nombreParaSaludarIA(yo) || yo },
-           ref10: ref10.length === 10 ? ref10 : '', semilla, porqueRef: ref.porque || '', cliSeguro: cl.seguro, porqueCli: cl.porque || '' };
+           ref10, semilla, porqueRef: ref.porque || '', cliSeguro: cl.seguro, porqueCli: cl.porque || '' };
 }
 
 /**
@@ -905,7 +1170,8 @@ export function recadoAplica(entrada, { ahora, crudo = null } = {}) {
  */
 export function grupoDeRecado({ modo, largo, d, lista = PLANTILLAS_RECADO }) {
   const fallidas = [];
-  const armar = l => lista.filter(p => p.modo === modo && p.largo === l && (!p.requiere_nombre_ref || d.tnRef)).flatMap(p => {
+  // sin_noche: «¿Cómo va su día?» y «No tiene que ser hoy» no van de las 19:00 en adelante.
+  const armar = l => lista.filter(p => p.modo === modo && p.largo === l && (!p.requiere_nombre_ref || d.tnRef) && !(p.sin_noche && d.franja === 'noche')).flatMap(p => {
     let texto = '';
     try { texto = renderRecado(p, d); } catch (err) { fallidas.push(`${p.id}: ${err.message}`); return []; }
     const mal = verificarRecado(texto, d);
@@ -924,10 +1190,13 @@ export function grupoDeRecado({ modo, largo, d, lista = PLANTILLAS_RECADO }) {
  * con el error en el diagnóstico).
  *   crudo: el de la hoja de Kotlin (el historial de la referencia con fechas), o null
  *   porque: un objeto donde dejar el motivo cuando no aplica (para el diagnóstico)
- *   lista, ignorarHistoria: solo para las pruebas (otro conjunto de plantillas;
- *          la selección vieja que no mira lo que recibió, para la prueba negativa)
+ *   lista, ignorarHistoria, sinFreno: solo para las pruebas (otro conjunto de
+ *          plantillas; la selección vieja que no mira lo que recibió y la que no
+ *          frena por referencia, para las pruebas negativas)
+ *   Con el freno por referencia, null y `porque.freno` con el aviso: no hay
+ *   recado (ni del modelo).
  */
-export function armarRecadoBanco(entrada, { ahora, crudo = null, porque = null, lista = PLANTILLAS_RECADO, ignorarHistoria = false } = {}) {
+export function armarRecadoBanco(entrada, { ahora, crudo = null, porque = null, lista = PLANTILLAS_RECADO, ignorarHistoria = false, sinFreno = false } = {}) {
   const no = (motivo, extra = {}) => { if (porque && typeof porque === 'object') Object.assign(porque, { motivo }, extra); return null; };
   if (!RECADOS_BANCO) return no('interruptor apagado (CONVAU_RECADOS)');
   const ap = recadoAplica(entrada, { ahora, crudo });
@@ -936,9 +1205,9 @@ export function armarRecadoBanco(entrada, { ahora, crudo = null, porque = null, 
   const ahoraMs = fechaAhora.getTime();
   const { hora, fecha } = ahoraLocal(fechaAhora);
   const d = { ...ap.d, franja: franjaDeHora(hora) };
-  // El modo de casoGestorIA, y el cierre también con las frases que
-  // leerNotaRecadoIA no reconoce (leerNotaDelRecado).
-  const modo = leerNotaDelRecado((entrada.opciones || {}).notaRecado).cierre ? 'cierre' : (ap.caso.recadoModo || 'favor');
+  // El modo de casoGestorIA, con lo que leerNotaDelRecado le suma (modoDelRecado).
+  const nota = leerNotaDelRecado((entrada.opciones || {}).notaRecado);
+  const modo = modoDelRecado(nota, ap.caso.recadoModo || 'favor');
   const largoPedido = ap.caso.extension === 'corto' ? 'corto' : 'normal';
   const g = grupoDeRecado({ modo, largo: largoPedido, d, lista });
   if (!g.candidatas.length) return no(`ninguna plantilla del modo ${modo} pasó la revisión` + (g.fallidas.length ? ': ' + g.fallidas.join(' | ') : ''), { fallidas: g.fallidas });
@@ -949,6 +1218,9 @@ export function armarRecadoBanco(entrada, { ahora, crudo = null, porque = null, 
   // siempre sin ella): también por su nombre.
   const nomCode = codigoNom(claveNombreCliente(ap.caso.nombre));
   const m = memoriaDelRecado(entrada, crudo, ahoraMs, { ref10: ap.ref10, refCode, cliCode, nomCode, yoNombres, lista });
+  // El freno por referencia (con el crudo ya paró en armar-prompt; sin él, aquí).
+  const fr = sinFreno ? null : frenoPorReferencia({ modo, nota, recibidos: m.recibidos, cli: d.cli, nombre: ap.caso.nombre, lista });
+  if (fr) return no('freno por referencia: ' + fr.motivo, { freno: fr.aviso });
   // Las que no ceden, en este orden: no repetirle a ESTE teléfono antes de
   // agotar el grupo; al empezar otra vuelta, no darle las últimas que recibió;
   // y no darle a otra referencia del mismo cliente, hoy, la misma (la que se le
@@ -968,7 +1240,7 @@ export function armarRecadoBanco(entrada, { ahora, crudo = null, porque = null, 
     const otro = grupoDeRecado({ modo, largo: g.largo === 'corto' ? 'normal' : 'corto', d, lista });
     if (otro.candidatas.length && otro.largo !== g.largo && !bloqueado(otro)) { grupo = otro; cambioDeLargo = `en ${g.largo} ya no quedaba una sin repetirle (ni su última) ni de otra referencia del mismo cliente hoy`; }
   }
-  const el = elegirRecado({ candidatas: grupo.candidatas, m, semilla: ap.semilla, fecha, modo, largo: grupo.largo, refCode, cliCode, nomCode, ahoraMs, yoNombres, ignorarHistoria });
+  const el = elegirRecado({ candidatas: grupo.candidatas, m, semilla: ap.semilla, fecha, modo, largo: grupo.largo, refCode, cliCode, nomCode, ahoraMs, yoNombres, nombres: [d.cli, d.tnRef].filter(Boolean), ignorarHistoria });
   return {
     de: 'recado', id: el.id, modo, largo: grupo.largo, texto: el.texto,
     // Los nombres que van en el texto: no se quedan en la memoria de variedad de todos los recados.
@@ -997,6 +1269,37 @@ export function entradaParaElModelo(entrada) {
 }
 
 /**
+ * Lo que cambia cada palabra de esos nombres por NOMBRE en un texto guardado
+ * (null si no hay nombres que quitar). Lo usan la memoria que escribe el
+ * servidor y la selección, que compara la apertura de cada plantilla con las
+ * guardadas (aperturasDeRecado).
+ */
+function quitarNombresRecado(nombres, yoNombres = []) {
+  const delGestor = new Set(yoNombres.filter(Boolean).join(' ').split(/\s+/).map(sinAcentos));
+  const NO = new Set(['el', 'la', 'los', 'las', 'de', 'del', 'y', 'señor', 'señora', 'señorita']);
+  const palabras = [...new Set((nombres || []).filter(Boolean).join(' ').split(/\s+/).filter(w => w.length > 1 && !NO.has(sinAcentos(w)) && !delGestor.has(sinAcentos(w))))];
+  if (!palabras.length) return null;
+  const esc = x => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const rx = new RegExp('(?<![\\p{L}\\p{N}])(?:' + palabras.sort((a, b) => b.length - a.length).map(esc).join('|') + ')(?![\\p{L}\\p{N}])', 'gu');
+  // Lo guardado va recortado a 110 caracteres: la última palabra puede ser
+  // el principio de un apellido («…localizar a NOMBRE Sifu»).
+  const cola = x => x.replace(/(?<![\p{L}\p{N}])([\p{L}]{2,})$/u, (m, w) => (palabras.some(p => p.length > w.length && p.startsWith(w)) ? 'NOMBRE' : m));
+  return x => (typeof x === 'string' ? cola(x.replace(rx, 'NOMBRE')).replace(/NOMBRE(?:\s+(?:de|del|la|las|los|y)?\s*NOMBRE)+/g, 'NOMBRE') : x);
+}
+/**
+ * Cómo se guarda la apertura de este texto en la memoria de variedad
+ * (variedadConTextoIA): tal cual la guarda el teléfono y, con los nombres del
+ * cliente y la referencia como NOMBRE, como la guarda el servidor
+ * (variedadSinNombresRecado). La selección compara sus arranques con los de
+ * las aperturas guardadas: con {cli} en las primeras cuatro palabras después
+ * de presentarse («Quise localizar a {cli}»), una sola forma no reconocía la otra.
+ */
+export function aperturasDeRecado(texto, nombres = [], yoNombres = []) {
+  const a = (variedadConTextoIA({ a: [], c: [] }, texto) || { a: [''] }).a[0] || '';
+  const quitar = quitarNombresRecado(nombres, yoNombres);
+  return quitar ? [...new Set([a, quitar(a)])] : [a];
+}
+/**
  * La memoria que escribe el servidor después del recado del banco, sin los
  * nombres del cliente ni de la referencia en la memoria de variedad de TODOS
  * los recados ('iaVar:recado'): variedadNormalizarIA solo cambia por NOMBRE las
@@ -1008,19 +1311,11 @@ export function entradaParaElModelo(entrada) {
 export function variedadSinNombresRecado(memoriaEscrita, nombres, yoNombres = []) {
   const k = 'iaVar:recado';
   if (!memoriaEscrita || typeof memoriaEscrita[k] !== 'string') return memoriaEscrita;
-  const delGestor = new Set(yoNombres.filter(Boolean).join(' ').split(/\s+/).map(sinAcentos));
-  const NO = new Set(['el', 'la', 'los', 'las', 'de', 'del', 'y', 'señor', 'señora', 'señorita']);
-  const palabras = [...new Set((nombres || []).filter(Boolean).join(' ').split(/\s+/).filter(w => w.length > 1 && !NO.has(sinAcentos(w)) && !delGestor.has(sinAcentos(w))))];
-  if (!palabras.length) return memoriaEscrita;
+  const quitar = quitarNombresRecado(nombres, yoNombres);
+  if (!quitar) return memoriaEscrita;
   try {
     const v = JSON.parse(memoriaEscrita[k]);
     if (!v || typeof v !== 'object') return memoriaEscrita;
-    const esc = x => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const rx = new RegExp('(?<![\\p{L}\\p{N}])(?:' + palabras.sort((a, b) => b.length - a.length).map(esc).join('|') + ')(?![\\p{L}\\p{N}])', 'gu');
-    // Lo guardado va recortado a 110 caracteres: la última palabra puede ser
-    // el principio de un apellido («…localizar a NOMBRE Sifu»).
-    const cola = x => x.replace(/(?<![\p{L}\p{N}])([\p{L}]{2,})$/u, (m, w) => (palabras.some(p => p.length > w.length && p.startsWith(w)) ? 'NOMBRE' : m));
-    const quitar = x => (typeof x === 'string' ? cola(x.replace(rx, 'NOMBRE')).replace(/NOMBRE(?:\s+(?:de|del|la|las|los|y)?\s*NOMBRE)+/g, 'NOMBRE') : x);
     const limpia = { ...v, a: Array.isArray(v.a) ? v.a.map(quitar) : v.a, c: Array.isArray(v.c) ? v.c.map(quitar) : v.c };
     const nuevo = JSON.stringify(limpia);
     return nuevo === JSON.stringify(v) ? memoriaEscrita : { ...memoriaEscrita, [k]: nuevo };

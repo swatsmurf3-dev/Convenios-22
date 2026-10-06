@@ -2391,16 +2391,19 @@ jobs:
       # (referencia con y sin nombre, cliente con y sin pila segura, manana,
       # tarde y noche, tres gestores: huecos, al/del, concordancia, sin cifras,
       # sin apellidos de la referencia, bandas de largo, la revision del recado
-      # con el guardarrail, y las primeras palabras tras el saludo distintas en
-      # cada modo), los nombres raros de la referencia y del cliente, los modos
-      # desde la nota (la nota nunca entra al texto), la seleccion por el
-      # handler (40 referencias de 15 clientes en 30 dias sin repetir al mismo
-      # telefono antes de agotar, dos referencias del mismo cliente el mismo
-      # dia distintas, regenerar no gasta), pruebas negativas plantadas que
-      # tienen que salir en rojo y el interruptor: con CONVAU_RECADOS=apagado
-      # nada sale del banco y el prompt del recado es el de la v456 byte por
-      # byte. Sin historia de git no compara contra la version anterior entera
-      # (lo dice). Tarda unos 10 s.
+      # con el guardarrail, y las primeras palabras tras el saludo, la cortesia
+      # y la presentacion distintas en cada modo), los nombres raros de la
+      # referencia y del cliente, los modos desde la nota (la nota nunca entra
+      # al texto), la seleccion por el handler (40 referencias de 15 clientes
+      # en 30 dias sin repetir al mismo telefono antes de agotar, dos
+      # referencias del mismo cliente el mismo dia distintas, regenerar no
+      # gasta, la misma plantilla no mas de dos veces en un dia), el freno por
+      # referencia (despues del cierre nada, si no contesto no se insiste, un
+      # solo seguimiento), pruebas negativas plantadas que tienen que salir en
+      # rojo y el interruptor: con CONVAU_RECADOS=apagado nada sale del banco y
+      # el prompt del recado es el de la v456 byte por byte. Sin historia de
+      # git no compara contra la version anterior entera (lo dice). Tarda unos
+      # 20 s.
       - name: Validar el banco de recados (recados-banco)
         run: |
           node herramientas/recados-banco.mjs --sin-historia
