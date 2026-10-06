@@ -246,6 +246,24 @@ object Gala {
      */
     const val HOY_CONTACTO = true
 
+    /**
+     * v456 · La ficha para consultar (FichaConsulta, nucleo, JUnit): después
+     * de los datos, «Contacto» (el último mensaje con su texto, cuántos este
+     * mes y cuándo puedes volver a escribirle), «Del banco» con la fecha de
+     * los datos y «Lo que sabes»; en lugar de los siete días de mensajes, el
+     * historial de contacto de 30 días; las referencias para localizarlo,
+     * con «Recado»; «Compartir» arriba, junto a Editar, con todo eso.
+     * false = la ficha de la v455.
+     */
+    const val FICHA_CONSULTA = true
+
+    /**
+     * v456 · Lo que se escribe en «Detalles a saber» al mandar un mensaje se
+     * guarda en el cliente (`sabes`, con su fecha) y vuelve solo a la hoja
+     * Mensaje 7 días. false = se olvida al cerrar la app, como en la v455.
+     */
+    const val SABES = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

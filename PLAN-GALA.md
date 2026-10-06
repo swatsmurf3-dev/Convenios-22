@@ -1138,7 +1138,52 @@ sección 1.
   `galaConveniosDeHoy`;
 - `compilar-local.py` completo.
 
-## 28. Decisiones y por qué
+## 28. v456 · La ficha para consultar (`Gala.FICHA_CONSULTA`, `Gala.SABES`)
+
+Lo pidió Angel: la app es su directorio. Es el lienzo «Gala · contacto», sección 2, más «Compartir»
+(lo pidió al aprobarlo).
+
+**La ficha** (`FichaConsulta`, nucleo; la pinta `FichaConsultaVista` dentro de la ficha Gala, sin mover
+lo de antes):
+- **Arriba, junto a Editar: «Compartir».** Ya existía abajo, junto a Pendientes y No contactar, y no se
+  veía. El texto lleva:
+  - quién es, teléfono, domicilio y zona;
+  - lo del banco con su fecha;
+  - la nota;
+  - lo que se sabe (3);
+  - las referencias.
+- **Después de los datos:**
+  - **Contacto:** el último mensaje con su texto (2 renglones), «Este mes: 3 mensajes · 1 recado» y
+    «Puedes volver a escribirle el jueves 8» (la regla de los 3 días).
+  - **Del banco:** pago requerido, sugerido y días de atraso, con «datos del 3 oct» (`fechaDato` si
+    llegó con el archivo del banco; si no, `pagoFecha`, cuando se capturaron; si no, «sin fecha»).
+  - **Lo que sabes:** lo escrito en «Detalles a saber», con su fecha (5).
+- **En lugar de «Mensajes recientes» (los siete días): «Historial de contacto»**, 30 días: escritos y
+  recados en oro, WhatsApp y vistas en gris.
+- **Referencias, «para localizarlo»:** nombre, teléfono, copiar y «Recado».
+  - «Recado» cierra la ficha y abre la hoja Mensaje con «Referencia» y el nombre y teléfono puestos.
+  - El recado no habla del crédito (CLAUDE.md §11, actualizado con la razón de Angel).
+  - Una referencia sin 10 dígitos no tiene recado.
+- **Cobro:** sigue solo en los convenios. En los de ruta, «Sin cifras registradas» pasa a «Sin
+  convenio · Agregar convenio» (las cifras del banco ya salen arriba).
+
+**Lo que sabes** (`Gala.SABES`):
+- Al mandar un mensaje, lo de «Detalles a saber» se guarda en el cliente (`sabes`, los últimos 10;
+  no se repite el mismo texto).
+- Vuelve solo a la hoja Mensaje durante 7 días si el campo está vacío.
+
+**Las referencias:**
+- Las trae el banco (`RefPersoCobza`); la app no las escribe.
+- `herramientas/referencias-banco.py` arma `{numCliente: [{nombre, telefono}]}` desde los archivos,
+  para que quien procesa la ruta las cargue en `clientes/<k>/referencias`.
+- `sabes` y `referencias` no viajan al servidor de mensajes.
+
+**Cómo se comprueba:**
+- `FichaConsultaTest`;
+- fotos `fichaGalaConsultaArriba`, `fichaGalaConsulta` y `fichaGalaConsultaHistorial`;
+- `compilar-local.py` completo.
+
+## 29. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.

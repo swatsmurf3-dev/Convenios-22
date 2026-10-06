@@ -101,6 +101,49 @@ abstract class HojasCasos(modoSol: Boolean) : Base(modoSol) {
 
     @Test fun fichaGalaRutaFinal() { soloGala(); ficha({ it["tipo"] == "ruta" && it["pagoRequerido"] != null }) { hoja, _ -> bajar(hoja, -1) } }
 
+    // ── v456 · La ficha para consultar ──────────────────────────────
+
+    /**
+     * Un cliente de ruta con lo del banco, lo que se sabe y dos referencias
+     * (en la cartera cruda que lee la ficha), y su historial de contacto.
+     */
+    private fun conConsulta(): (Map<String, Any?>) -> Boolean {
+        val original = CarteraDePrueba.primero { it["tipo"] == "ruta" && it["pagoRequerido"] != null }
+        val ahora = System.currentTimeMillis()
+        val dia = 86_400_000L
+        val rico = original.second + mapOf(
+            "pagoSugerido" to 650L, "pagoFecha" to "2026-10-03",
+            "sabes" to listOf(
+                mapOf("texto" to "dice que paga el sábado", "fecha" to "5/10/2026", "ms" to (ahora - 60_000L).toDouble()),
+                mapOf("texto" to "llevar recibo", "fecha" to "1/10/2026", "ms" to (ahora - 4 * dia).toDouble()),
+            ),
+            "referencias" to listOf(
+                mapOf("nombre" to "Juana Pérez Zúñiga", "telefono" to "8342051187"),
+                mapOf("nombre" to "Arturo Medina Salas", "telefono" to "834 310 4402"),
+                mapOf("nombre" to "Lucía Treviño", "telefono" to ""),
+            ),
+        )
+        val lista = CarteraDePrueba.crudos.map { if (it.first == original.first) it.first to rico else it }
+        Montaje.poner(mx.controla.convau.FirebaseNativeBridge, "clientesCrudos", lista)
+        val ctx = mx.controla.convau.PrefsNativas.contexto() ?: error("sin contexto")
+        var g: String? = null
+        for ((tipo, hace, det) in listOf(
+            Triple(mx.controla.convau.Contacto.Tipo.VISTA, 12 * dia, ""),
+            Triple(mx.controla.convau.Contacto.Tipo.WHATSAPP, 4 * dia, ""),
+            Triple(mx.controla.convau.Contacto.Tipo.RECADO, 3 * dia, "Juana Pérez Zúñiga"),
+        )) {
+            g = mx.controla.convau.Contacto.anotar(g, original.first, tipo, ahora - hace, det)
+        }
+        ctx.getSharedPreferences("convau_gala", android.content.Context.MODE_PRIVATE).edit().putString("intentos:angel", g).commit()
+        return { it === original.second }
+    }
+
+    @Test fun fichaGalaConsulta() { soloGala(); ficha(conConsulta()) { hoja, _ -> bajar(hoja, 520) } }
+
+    @Test fun fichaGalaConsultaHistorial() { soloGala(); ficha(conConsulta()) { hoja, _ -> bajar(hoja, 1050) } }
+
+    @Test fun fichaGalaConsultaArriba() { soloGala(); ficha(conConsulta()) }
+
     @Test fun fichaGalaNumeroCopiado() {
         soloGala()
         ficha(alCorriente) { hoja, _ ->

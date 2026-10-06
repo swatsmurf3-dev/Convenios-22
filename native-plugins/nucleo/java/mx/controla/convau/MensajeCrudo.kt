@@ -175,7 +175,8 @@ object MensajeCrudo {
         c["v"] = 1L
         c["tipo"] = tipo
         if (tipo == "cobranza" || tipo == "negociacion") {
-            c["cliente"] = cliente
+            // v456 · Lo que se sabe y las referencias no salen del teléfono (CLAUDE.md §11).
+            c["cliente"] = cliente?.filterKeys { it !in FichaConsulta.SOLO_EN_EL_TELEFONO }
             c["clave"] = clave
         }
         c["hoja"] = h

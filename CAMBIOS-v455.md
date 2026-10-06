@@ -52,7 +52,8 @@ En `native-plugins/gala/java/mx/controla/convau/Gala.kt`:
   - En la primera vuelta la etiqueta de las zonas decía «POR CON» (no cabía): ahora dice «FALTAN».
   - Los revisados salían sin su marca cuando solo había intentos guardados: ahora la marca sale de los
     intentos.
-- El compilado completo va en la entrega de la v456 (las dos versiones van en el mismo PR).
+- `herramientas/compilar-local.py` completo, junto con la v456: los 62 pasos del CI **en verde** en
+  5.7 min. Los validadores, también en verde (los detalles, en `CAMBIOS-v456.md`).
 
 ## Límites
 
