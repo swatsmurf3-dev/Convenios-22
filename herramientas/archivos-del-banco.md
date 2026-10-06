@@ -43,6 +43,11 @@ en minúsculas (`fifolio` en `IndicadoresSimpliRoute`).
 | `fechaUltAbono` | `PedidoRefCU.fdFechaUltAbonoCU` | AAAA-MM-DD |
 | `importeUltAbono` | `PedidoRefCU.fnImporteUltAbono` | El mayor de los créditos cuya `fdFechaUltAbono` es esa fecha |
 
+- **El último abono no retrocede.** Si el banco trae una `fechaUltAbono`
+  más vieja que la que ya tiene el cliente, no se tocan ni la fecha ni el
+  importe.
+- **Requerido negativo** (pagó de más) se escribe como viene; la lista de
+  la ruta lo enseña como «Sin cifra».
 - **Fecha sin importe no es pago.** Si el importe sale en 0, no se tocan
   `fechaUltAbono` ni `importeUltAbono`: se queda el último abono real. El
   banco a veces pone la fecha de una gestión con $0.
@@ -58,6 +63,12 @@ en minúsculas (`fifolio` en `IndicadoresSimpliRoute`).
 |---|---|
 | `ordenRuta` | `fiOrden` (coincide con `fiOrdenCustom`) |
 | `rutaBloque` | Un número que sube en cada carga (1, 2, …) |
+
+**Solo las filas del cluster de la carga más nueva.** Si en el día cargan
+una segunda ruta, el AdnPock7 trae la nueva y restos de la anterior: el
+6-oct a las 14:19 traía 25 filas del cluster 17 y una del 16 con
+`fiOrden` vacío. La ruta es `fiClusterId` = el `clusterId` con la
+`fechaCarga` más reciente de `MIC.ClustersAsignados`, y `fiOrden` no vacío.
 
 Kotlin no filtra por bloque. Por eso, **en la misma escritura** que pone la
 ruta nueva, se borran `ordenRuta` y `rutaBloque` de todos los que los
@@ -114,7 +125,10 @@ viaja al servidor de mensajes (CLAUDE.md §11).
 
 ## Antes de escribir
 
-1. Bajar `clientes` completo y guardarlo: es la copia para revertir.
+1. Bajar `clientes` completo y guardarlo: es la copia para revertir. Si
+   hay una copia de la escritura anterior, compararlas: lo que cambió en
+   medio lo hizo el gestor en la app (clientes borrados, cifras capturadas)
+   y no se pisa.
 2. Enseñar a Angel cuántos casan, cuántos son nuevos y qué cambia.
 3. Con su OK, volver a leer y comparar contra la copia. Si algo cambió
    mientras tanto, no se escribe.
