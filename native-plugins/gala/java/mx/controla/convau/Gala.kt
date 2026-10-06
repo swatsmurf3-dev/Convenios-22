@@ -209,6 +209,15 @@ object Gala {
      */
     const val MENSAJE_RAPIDO = true
 
+    /**
+     * v453 · La hoja Mensaje paso a paso (sobre MENSAJE_CORTO y
+     * MENSAJE_RAPIDO): 1 Para qué → 2 Cómo va → 3 La oferta (solo el monto,
+     * la de MENSAJE_RAPIDO) y los detalles → 4 Listo. Una pantalla por paso,
+     * la barra de pasos arriba, Siguiente / Escribir mensaje / Enviar fijo
+     * abajo y Atrás un paso. false = la hoja rápida de la v450.
+     */
+    const val MENSAJE_PASOS = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

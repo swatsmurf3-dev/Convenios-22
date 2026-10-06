@@ -207,7 +207,7 @@ class CarteraGalaAdapter(
                 // v445 · La marca de hoy manda sobre el día del último mensaje.
                 puntos.visibility = View.GONE
                 pintarMarca(hoy.tipo, textoHoy)
-                // Escrito o WhatsApp: el renglón se apaga (como las zonas terminadas en Hoy).
+                // Escrito: el renglón se apaga (como las zonas terminadas en Hoy).
                 if (hoy.hecho && !c.eco) alfa = 0.5f
             } else if (Gala.MENSAJE_EN_TEXTO) {
                 puntos.visibility = View.GONE
@@ -258,7 +258,8 @@ class CarteraGalaAdapter(
             mensaje.text = texto
             val (color, icono) = when (tipo) {
                 MarcasHoy.Tipo.ESCRITO -> R.color.gala_oro_claro to R.drawable.gala_ic_palomita
-                MarcasHoy.Tipo.WHATSAPP -> R.color.gala_salvia to R.drawable.gala_ic_whatsapp
+                // v452 · En gris, como la vista: abrirlo no es mandarle.
+                MarcasHoy.Tipo.WHATSAPP -> R.color.gala_tenue to R.drawable.gala_ic_whatsapp
                 else -> R.color.gala_tenue to R.drawable.gala_ic_ojo
             }
             val c = ContextCompat.getColor(ctx, color)

@@ -123,6 +123,40 @@
                 android:textSize="44sp"
                 tools:text="Escribir un mensaje" />
 
+            <!-- v453 · La barra de pasos (Gala.MENSAJE_PASOS): un segmento por paso. -->
+            <LinearLayout
+                android:id="@+id/msPasos"
+                android:layout_width="match_parent"
+                android:layout_height="5dp"
+                android:layout_marginTop="16dp"
+                android:importantForAccessibility="no"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1" />
+            </LinearLayout>
+
             <!-- A quién: control segmentado (lo llena MensajeCamposGala). -->
             <LinearLayout
                 android:id="@+id/msDestinos"
