@@ -838,7 +838,38 @@ para llegar a Generar. Diseño aprobado en el lienzo «Gala · orden»
 abierto, mensaje listo, generando, con aviso, número libre y responder);
 `conexiones-mensaje`, `hoja-mensaje-bandera` y `compilar-local.py` completo.
 
-## 19. Decisiones y por qué
+## 19. v447 en detalle · El Centro de envío de uno en uno (`Gala.CENTRO_UNO`)
+
+Lo pidió Angel: el panel del Centro de envío obliga a bajar mucho. Diseño
+aprobado en el lienzo «Gala · orden» (Centro-Uno). Solo cambia el ORDEN y el
+dibujo: el esquema lo sigue armando `CentroEnvio` (el espejo de
+centro-envio.js, sin tocar) y `nucleo/CentroUno` (con JUnit) lo reacomoda
+cuando el Centro está mandando y hay alguien en turno.
+
+- **Arriba,** la cifra («3 /6 enviados hoy») y, justo debajo, **el cliente
+  en turno con su mensaje**; luego los que necesitan tu mano.
+- **El botón de mandar va fijo abajo desde el principio** (el relevo de la
+  v437, que antes salía al bajar), con su texto de siempre: «Mandar a
+  Fulano» o «Ya lo mandé · sigue Mengana». La tarjeta se queda con
+  Guardar (corregir el mensaje); su «Mandar» se quita porque es el mismo.
+- **«Siguientes», «En la cola» y «Ruta de hoy» se pliegan en un renglón
+  «Faltan N»** con los dos primeros nombres («Ana · Beto y 7 más»). Tocarlo
+  despliega la cola debajo; otra vez, la pliega. No va a quien lleva el
+  panel: es solo dibujo.
+- **Lo demás queda abajo, en su orden:** clientes elegidos, sin mensaje y
+  Generar, Cambiar la selección, el resumen y Reiniciar.
+- Eligiendo clientes, en el resumen o sin nadie en turno, el panel no
+  cambia.
+- El botón dice el nombre del cliente y no «Mandar y seguir» (el lienzo):
+  el nombre confirma a quién va antes de tocar.
+
+**Datos:** nada nuevo.
+
+**Cómo se comprueba:** `CentroUnoTest` (6 pruebas); fotos de Paparazzi
+del Centro (eligiendo, mandando, abajo y «Faltan» desplegado);
+`compilar-local.py` completo.
+
+## 20. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -924,3 +955,8 @@ abierto, mensaje listo, generando, con aviso, número libre y responder);
 - **Hoja Mensaje: se esconde lo que se elige, no lo que se teclea.** Los
   chips siempre traen valor y se pueden resumir en palabras; un campo de
   texto vacío no dice nada en un resumen y hay que verlo para llenarlo.
+- **Centro de uno en uno reacomodando el esquema, no cambiándolo.** El
+  esquema del Centro es espejo de centro-envio.js con su prueba; moverlo
+  obligaría a cambiar los dos y su espejo. Reacomodar lo ya armado es
+  presentación, con su propia prueba, y con el interruptor apagado el
+  esquema llega intacto.

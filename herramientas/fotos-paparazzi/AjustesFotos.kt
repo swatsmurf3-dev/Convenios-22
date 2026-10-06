@@ -72,6 +72,16 @@ abstract class AjustesCasos(modoSol: Boolean) : Base(modoSol) {
         foto(raiz)
     }
 
+    /** v447: «Faltan N» desplegado (Gala.CENTRO_UNO): la cola debajo del renglón. */
+    @Test fun centroFaltanAbierto() = conCentroMandando { act ->
+        org.junit.Assume.assumeTrue("Gala.CENTRO_UNO apagado", mx.controla.convau.Gala.CENTRO_UNO)
+        Montaje.llamar(act, "confirmarYEmitir", mx.controla.convau.CentroUno.CLAVE_FALTAN, "", "")
+        val raiz = Montaje.raiz(act)
+        Reloj.asentar(raiz, 100)
+        act.findViewById<androidx.core.widget.NestedScrollView>(mx.controla.convau.R.id.ajPanelScroll)?.scrollTo(0, 500)
+        foto(raiz)
+    }
+
     /** v437: el filtro de zonas del Centro (la hoja), encima del panel. */
     @Test fun filtroDeZonas() {
         // La segunda vez en el mismo proceso (con y sin Sol) layoutlib corre

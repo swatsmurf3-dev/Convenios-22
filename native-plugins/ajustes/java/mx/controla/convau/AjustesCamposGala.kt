@@ -88,6 +88,7 @@ object AjustesCamposGala {
                 "opciones" -> vivos.add(opciones(ctx, contenedor, campo, alAccionar))
                 "casillas" -> vivos.add(casillas(ctx, contenedor, campo))
                 "mensajes" -> vivos.addAll(mensajes(ctx, contenedor, campo, alAccionar))
+                CentroUno.TIPO_FALTAN -> faltan(ctx, contenedor, campo, alAccionar)
             }
         }
 
@@ -275,6 +276,40 @@ object AjustesCamposGala {
         setImageResource(R.drawable.gala_ic_chevron)
         setColorFilter(col(ctx, R.color.gala_apagado))
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    /**
+     * v447 · «Faltan N» del Centro de envío (CentroUno): un renglón con los
+     * primeros nombres; tocarlo despliega la cola debajo (la flecha gira).
+     */
+    private fun faltan(ctx: Context, cont: LinearLayout, campo: JSONObject, alAccionar: (String, String, String) -> Unit) {
+        val abierto = campo.optBoolean("abierto", false)
+        val rotulo = campo.optString("etiqueta", "Faltan")
+        val linea = campo.optString("texto", "")
+        val caja = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(ctx, 64f)
+            setPadding(dp(ctx, 18f), dp(ctx, 12f), dp(ctx, 14f), dp(ctx, 12f))
+            background = GalaPiezas.vidrio(ctx, 22f)
+            contentDescription = "$rotulo: $linea. " + if (abierto) "Toca para plegar." else "Toca para ver la cola."
+            comoBoton(this)
+            setOnClickListener { alAccionar(campo.optString("clave", CentroUno.CLAVE_FALTAN), "", "") }
+        }
+        toque(caja)
+        val columna = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        columna.addView(tv(ctx, rotulo, Gala.sansSemi(ctx), 10.5f, col(ctx, R.color.gala_oro)).apply {
+            isAllCaps = true
+            letterSpacing = 0.2f
+        })
+        columna.addView(tv(ctx, linea, Gala.sansMedia(ctx), 14.5f, col(ctx, R.color.gala_tinta)).apply {
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }, lp(ctx, 4f))
+        caja.addView(columna, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        caja.addView(chevron(ctx).apply { rotation = if (abierto) 90f else 0f },
+            LinearLayout.LayoutParams(dp(ctx, 18f), dp(ctx, 18f)).also { it.marginStart = dp(ctx, 10f) })
+        cont.addView(caja, lp(ctx, 16f))
     }
 
     /** El dinero, en serif, alineado a la derecha. */

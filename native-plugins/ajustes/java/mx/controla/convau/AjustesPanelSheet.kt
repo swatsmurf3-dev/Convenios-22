@@ -128,6 +128,10 @@ class AjustesPanelSheet : AppCompatActivity() {
     /** El último esquema pintado. La hoja de zonas saca de aquí su
      *  catálogo en vez de pedírselo a JS con otro viaje por el puente. */
     private var camposActuales: JSONArray = JSONArray()
+    /** v447 · «Faltan N» desplegado (Gala.CENTRO_UNO; estado de presentación). */
+    private var faltanAbierto = false
+    /** v447 · Lo último que se pintó, para repintar al desplegar «Faltan N». */
+    private var datosPintados: Bundle? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // v437 · Los paneles en Gala (Gala.PANELES): su tema pinta en oro lo que
@@ -267,8 +271,10 @@ class AjustesPanelSheet : AppCompatActivity() {
         if (Gala.PANELES) pintarCabeceraGala(titulo, primeraVez)
         panelPintado = panel
 
+        if (primeraVez) faltanAbierto = false
+        datosPintados = datos
         val campos = try {
-            JSONArray(datos.getString(EXTRA_CAMPOS) ?: "[]")
+            JSONArray(centroUno(datos.getString(EXTRA_CAMPOS) ?: "[]"))
         } catch (_: Throwable) {
             JSONArray()
         }
@@ -350,6 +356,23 @@ class AjustesPanelSheet : AppCompatActivity() {
     }
 
     private fun dp(v: Float): Int = (v * resources.displayMetrics.density).toInt()
+
+    /**
+     * v447 · El Centro de envío de uno en uno (Gala.CENTRO_UNO): reacomoda
+     * el esquema con CentroUno. Cualquier otro panel, o si algo no se puede
+     * leer, pasa tal cual.
+     */
+    private fun centroUno(crudo: String): String {
+        if (!Gala.PANELES || !Gala.CENTRO_UNO) return crudo
+        return try {
+            @Suppress("UNCHECKED_CAST")
+            val lista = JsonJs.parseONulo(crudo) as? List<Map<String, Any?>> ?: return crudo
+            if (!CentroUno.aplica(lista)) crudo else JsonJs.stringify(CentroUno.ordenar(lista, faltanAbierto))
+        } catch (err: Throwable) {
+            Traza.anota("AjustesPanelSheet.centroUno", err)
+            crudo
+        }
+    }
 
     // ── v437 · GALA (Gala.PANELES) ────────────────────────────────────
 
@@ -461,6 +484,12 @@ class AjustesPanelSheet : AppCompatActivity() {
 
     private fun confirmarYEmitir(clave: String, valor: String, confirmar: String) {
         if (clave.isBlank()) return
+        if (clave == CentroUno.CLAVE_FALTAN) {
+            // v447 · Desplegar la cola es solo dibujo: no va a quien lleva el panel.
+            faltanAbierto = !faltanAbierto
+            datosPintados?.let { pintar(it) }
+            return
+        }
         if (clave == "ajAbrirZonas") { abrirHojaZonas(); return }
         if (confirmar.isBlank()) {
             emitir("ajAccion", clave, valor)

@@ -180,6 +180,14 @@ object Gala {
      */
     const val MENSAJE_CORTO = true
 
+    /**
+     * v447 · El Centro de envío de uno en uno: mandando, el cliente en turno
+     * con su mensaje va arriba, el botón de mandar fijo abajo desde el
+     * principio y los siguientes plegados en «Faltan N» (CentroUno, nucleo,
+     * con JUnit; solo reacomoda el esquema). false = el Centro de la v437.
+     */
+    const val CENTRO_UNO = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */
