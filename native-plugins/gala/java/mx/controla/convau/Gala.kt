@@ -235,6 +235,17 @@ object Gala {
      */
     const val TOCA_SEGUIMIENTO = true
 
+    /**
+     * v455 · Hoy por contacto, no por cobro (HoyContacto, nucleo, JUnit):
+     * la cifra grande es a cuántos puedes contactar hoy; el anillo, los
+     * contactados de la ruta del banco; las zonas, «Ya puedes contactar»
+     * (los que ya descansaron 3 días desde su último intento) con «Por
+     * contactar» y «Revisados hoy»; al final, «Convenios de hoy» con su
+     * cobro. Los intentos se guardan 30 días (Contacto, GalaEstado).
+     * false = Hoy por cobro de la v454.
+     */
+    const val HOY_CONTACTO = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

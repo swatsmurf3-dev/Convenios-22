@@ -357,7 +357,9 @@
                 android:baselineAligned="true"
                 android:orientation="horizontal">
 
+                <!-- v455 · «Zonas de hoy» o «Ya puedes contactar» (Hoy por contacto). -->
                 <TextView
+                    android:id="@+id/hygZonasTitulo"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"

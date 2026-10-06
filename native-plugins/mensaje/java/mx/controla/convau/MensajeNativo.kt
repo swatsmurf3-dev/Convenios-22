@@ -486,6 +486,10 @@ object MensajeNativo {
         if (e.destino == "cliente" && e.relacion != "referencia") {
             e.clienteClave?.let { GalaEstado.anotarMarca(ctx, it, MarcasHoy.Tipo.ESCRITO) }
         }
+        // v455 · Un recado a su referencia es un intento de contacto del cliente (no un escrito).
+        if (e.destino == "cliente" && e.relacion == "referencia") {
+            e.clienteClave?.let { GalaEstado.anotarIntento(ctx, it, Contacto.Tipo.RECADO, MensajeHoja.campo(e, "ia-ref-nombre")) }
+        }
         env.claveTurno?.let { k ->
             val cambios = MensajeCrudo.turnoAlEnviar(k, "gestor", texto, MemoriaIA.leer(ctx, "iaHistorial:$k"), System.currentTimeMillis())
             if (cambios.isNotEmpty()) {

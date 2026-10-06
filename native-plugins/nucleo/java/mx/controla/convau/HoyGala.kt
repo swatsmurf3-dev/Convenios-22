@@ -58,6 +58,11 @@ object HoyGala {
         val cobrado: Boolean,
         /** «Cobrado hoy · $250» en los cobrados; "" en los demás (no se pinta). */
         val detalleCobro: String,
+        /** v455 · Por contacto: «Sin intentos», «Último intento: …», «Escrito 10:42». "" = nada (no se pinta). */
+        val nota: String = "",
+        /** v455 · El ícono de la nota y si va en oro (un escrito) o tenue. */
+        val notaIcono: MarcasHoy.Icono = MarcasHoy.Icono.RELOJ,
+        val notaOro: Boolean = false,
     )
 
     data class Zona(
@@ -66,6 +71,11 @@ object HoyGala {
         val sinZona: Boolean,
         val porVisitar: List<Cliente>,
         val cobrados: List<Cliente>,
+        /**
+         * v455 · Una zona de Hoy por contacto (HoyContacto): `porVisitar` son
+         * los que ya puedes contactar y `cobrados` los revisados hoy.
+         */
+        val porContacto: Boolean = false,
     ) {
         val total: Int get() = porVisitar.size + cobrados.size
         val faltan: Int get() = porVisitar.size
@@ -88,7 +98,8 @@ object HoyGala {
         val telefono: String = "",
     )
 
-    enum class Tipo { COBRADOS, POR_COBRAR, RUTA, VENCIDOS }
+    /** v455 · CONTACTADOS, TE_FALTAN y REVISADOS: la tarjeta de Hoy por contacto (la ruta del banco). */
+    enum class Tipo { COBRADOS, POR_COBRAR, RUTA, VENCIDOS, CONTACTADOS, TE_FALTAN, REVISADOS }
 
     data class Renglon(val tipo: Tipo, val rotulo: String, val valor: Int, val tocable: Boolean)
 
@@ -118,6 +129,13 @@ object HoyGala {
         /** «12 zonas». */
         val zonasTexto: String,
         val paradas: List<Parada>,
+        /** v455 · El anillo: lo hecho de cuánto (por cobro, los cobrados del total). */
+        val anilloHechos: Int = cobrados,
+        val anilloTotal: Int = total,
+        /** v455 · El título de la lista de zonas. */
+        val zonasTitulo: String = "Zonas de hoy",
+        /** v455 · Hoy por contacto (HoyContacto). */
+        val contacto: Boolean = false,
     ) {
         val conCifra: Boolean get() = !vacio && total > 0
     }
@@ -173,18 +191,30 @@ object HoyGala {
 
     fun faltanTexto(z: Zona): String = if (z.lista) "✓" else ClientesGala.miles(z.faltan)
 
-    fun faltanRotulo(z: Zona): String = if (z.lista) "LISTA" else "POR VER"
+    fun faltanRotulo(z: Zona): String = when {
+        z.lista -> "LISTA"
+        z.porContacto -> "FALTAN"
+        else -> "POR VER"
+    }
 
-    fun pestanaPorVisitar(z: Zona): String = "Por visitar · " + ClientesGala.miles(z.faltan)
+    fun pestanaPorVisitar(z: Zona): String =
+        (if (z.porContacto) "Por contactar · " else "Por visitar · ") + ClientesGala.miles(z.faltan)
 
-    fun pestanaCobrados(z: Zona): String = "Cobrados · " + ClientesGala.miles(z.cobrados.size)
+    fun pestanaCobrados(z: Zona): String =
+        (if (z.porContacto) "Revisados hoy · " else "Cobrados · ") + ClientesGala.miles(z.cobrados.size)
 
     /** Título y texto de una pestaña vacía de la zona. */
     fun vacioPorVisitar(z: Zona): Pair<String, String> =
-        "Zona terminada" to "Ya cobraste a todos los de hoy en ${z.nombre}."
+        if (z.porContacto) "Zona terminada" to "Ya revisaste a todos los que tocaban hoy en ${z.nombre}."
+        else "Zona terminada" to "Ya cobraste a todos los de hoy en ${z.nombre}."
 
     fun vacioCobrados(z: Zona): Pair<String, String> =
-        "Nadie cobrado todavía" to "Aquí salen los pagos de hoy en ${z.nombre}."
+        if (z.porContacto) "Nadie revisado todavía" to "Aquí bajan los que contactes o revises hoy en ${z.nombre}."
+        else "Nadie cobrado todavía" to "Aquí salen los pagos de hoy en ${z.nombre}."
+
+    /** v455 · La cifra de la zona: «5/12 por contactar» o «5/12 por visitar» (para TalkBack). */
+    fun zonaParaLeer(z: Zona): String =
+        ClientesGala.miles(z.faltan) + " de " + ClientesGala.miles(z.total) + (if (z.porContacto) " por contactar" else " por visitar")
 
     /** «14 paradas,» + «en orden» (en cursiva). Con una sola parada no hay orden que presumir. */
     fun tituloRuta(n: Int): Pair<String, String> =

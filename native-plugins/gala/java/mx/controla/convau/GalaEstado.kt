@@ -92,6 +92,12 @@ object GalaEstado {
      * ahora, y borra las de otros días de este gestor: solo vale el día.
      */
     fun anotarMarca(ctx: Context, clienteId: String, tipo: MarcasHoy.Tipo) {
+        // v455 · Cada marca es también un intento de contacto (30 días, Contacto).
+        anotarIntento(ctx, clienteId, when (tipo) {
+            MarcasHoy.Tipo.VISTA -> Contacto.Tipo.VISTA
+            MarcasHoy.Tipo.ESCRITO -> Contacto.Tipo.ESCRITO
+            MarcasHoy.Tipo.WHATSAPP -> Contacto.Tipo.WHATSAPP
+        })
         if (!Gala.MARCAS_HOY || clienteId.isBlank()) return
         try {
             val p = prefs(ctx)
@@ -103,6 +109,30 @@ object GalaEstado {
             ed.apply()
         } catch (err: Throwable) {
             Traza.anota("GalaEstado.anotarMarca", err)
+        }
+    }
+
+    // ── v455 · LOS INTENTOS DE CONTACTO, 30 DÍAS (Contacto) ──────────
+
+    private fun claveIntentos() = "intentos:" + gestor()
+
+    /** clienteId → intentos de los últimos 30 días. Vacío si no hay o si algo falla. */
+    fun intentos(ctx: Context): Map<String, List<Contacto.Intento>> = try {
+        Contacto.leer(prefs(ctx).getString(claveIntentos(), null))
+    } catch (err: Throwable) {
+        Traza.anota("GalaEstado.intentos", err)
+        emptyMap()
+    }
+
+    /** Anota un intento (escrito, WhatsApp, vista o recado, con el nombre de la referencia). */
+    fun anotarIntento(ctx: Context, clienteId: String, tipo: Contacto.Tipo, detalle: String = "") {
+        if (clienteId.isBlank()) return
+        try {
+            val p = prefs(ctx)
+            p.edit().putString(claveIntentos(),
+                Contacto.anotar(p.getString(claveIntentos(), null), clienteId, tipo, System.currentTimeMillis(), detalle.trim())).apply()
+        } catch (err: Throwable) {
+            Traza.anota("GalaEstado.anotarIntento", err)
         }
     }
 
