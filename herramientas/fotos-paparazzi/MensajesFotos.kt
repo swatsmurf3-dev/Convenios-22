@@ -87,6 +87,19 @@ abstract class MensajesCasos(modoSol: Boolean) : Base(modoSol) {
         foto(raiz)
     }
 
+    /** v446: «Cambiar» abierto (Gala.MENSAJE_CORTO): las opciones de antes, con Generar fijo abajo. */
+    @Test fun hojaCambiar() {
+        org.junit.Assume.assumeTrue("Gala.MENSAJE_CORTO apagado", mx.controla.convau.Gala.MENSAJE_CORTO)
+        val act = hojaCon { }
+        Montaje.llamar(act, "alternarOpciones")
+        val raiz = Montaje.raiz(act)
+        Reloj.asentar(raiz, 300)
+        val fila = act.findViewById<android.view.View>(mx.controla.convau.R.id.msResumen)
+        val y = Montaje.llamar(act, "topEn", fila) as Int
+        act.findViewById<androidx.core.widget.NestedScrollView>(mx.controla.convau.R.id.msScroll)?.scrollTo(0, maxOf(0, y - 24))
+        foto(raiz)
+    }
+
     @Test fun numeroLibre() {
         foto(Montaje.raiz(abrirDesde { check(MensajeNativo.abrirLibre(it, "cobrar")) { MensajeNativo.ultimoMotivo() } }))
     }

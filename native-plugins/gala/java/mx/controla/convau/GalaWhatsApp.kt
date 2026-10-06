@@ -73,7 +73,10 @@ object GalaWhatsApp {
             return
         }
         avisadoFueraDeHorario = null
-        abrirEn(act, tel, null)?.let { Traza.avisa("gala.whatsapp", it) }
+        val fallo = abrirEn(act, tel, null)
+        if (fallo != null) Traza.avisa("gala.whatsapp", fallo)
+        // v445 · Abrió su WhatsApp: la marca de hoy (la app no sabe qué mandó).
+        else GalaEstado.anotarMarca(act, clave, MarcasHoy.Tipo.WHATSAPP)
     }
 
     /**

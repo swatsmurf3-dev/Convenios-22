@@ -30,6 +30,8 @@ class CarteraGalaAdapter(
     private val diaDelUltimoMensaje: (BooleanArray) -> String?,
     /** v442 · WhatsApp directo desde el renglón (Gala.WHATSAPP_EN_RENGLON). */
     private val alWhatsApp: (ClientesGala.Cli) -> Unit,
+    /** v445 · La marca de hoy del cliente (Gala.MARCAS_HOY): vista, escrito o WhatsApp. */
+    private val marca: (ClientesGala.Cli) -> MarcasHoy.Estado = { MarcasHoy.NADA },
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private companion object {
@@ -46,6 +48,11 @@ class CarteraGalaAdapter(
     private var derechaDp = 20f
     private var entradaPendiente = false
     private val yaEntraron = HashSet<Int>()
+    /** v445 · Posición de cada cabecera → «4 de 15 escritos» (solo las que tienen alguno). */
+    private var cuentas: Map<Int, String> = emptyMap()
+    /** v445 · El cliente de «Aquí ibas» (la lista se reabrió desde «Donde ibas»). */
+    var marcado: String? = null
+        set(v) { field = v; repintar() }
 
     /**
      * Pone una lista nueva. `animar` solo al abrirla: con cada letra de la
@@ -61,6 +68,7 @@ class CarteraGalaAdapter(
         ordenRenglon = orden
         entradaPendiente = animar
         yaEntraron.clear()
+        contar()
         @Suppress("NotifyDataSetChanged")
         notifyDataSetChanged()
     }
@@ -68,9 +76,22 @@ class CarteraGalaAdapter(
     /** Repinta sin animar (llegó un dato nuevo: un cobro, un mensaje). */
     fun repintar() {
         entradaPendiente = false
+        contar()
         @Suppress("NotifyDataSetChanged")
         notifyDataSetChanged()
     }
+
+    private fun contar() {
+        if (!Gala.MARCAS_HOY) { cuentas = emptyMap(); return }
+        val out = HashMap<Int, String>()
+        for ((pos, hn) in MarcasHoy.hechosPorGrupo(items) { marca(it).hecho }) {
+            MarcasHoy.cuentaGrupo(hn.first, hn.second)?.let { out[pos] = it }
+        }
+        cuentas = out
+    }
+
+    /** v445 · «4 de 15 escritos» de la cabecera en `pos` (o null). */
+    fun cuentaDe(pos: Int): String? = cuentas[pos]
 
     fun item(pos: Int): ClientesGala.Item? = items.getOrNull(pos)
 
@@ -110,7 +131,7 @@ class CarteraGalaAdapter(
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val it = items[position]) {
             is ClientesGala.Item.Grupo -> {
-                pintarCabeza(holder.itemView, it, guia, derechaDp)
+                pintarCabeza(holder.itemView, it, guia, derechaDp, cuentas[position])
                 GalaMov.quieta(holder.itemView)
             }
             is ClientesGala.Item.Renglon -> {
@@ -155,7 +176,9 @@ class CarteraGalaAdapter(
 
             val c = r.cli
             // El «eco» de un No contactable: está en su zona original, apagado.
-            fila.alpha = if (c.eco) 0.55f else 1f
+            // v445 · Se apaga lo de adentro, no el renglón: la entrada y GalaMov.quieta
+            // le regresan el alfa 1 a la vista entera (el eco nunca se veía apagado).
+            var alfa = if (c.eco) 0.55f else 1f
             joya.text = GalaPiezas.iniciales(r.nombre)
             val sinZona = GalaJoyas.esSinZona(c.zonaKey) || r.zona == ClientesGala.SIN_ZONA_TEXTO
             GalaPiezas.joya(joya, GalaJoyas.color(ctx, if (sinZona) null else r.zona), sinZona)
@@ -178,7 +201,15 @@ class CarteraGalaAdapter(
 
             val dias = semana(c)
             val texto = textoSemana(dias)
-            if (Gala.MENSAJE_EN_TEXTO) {
+            val hoy = if (Gala.MARCAS_HOY) marca(c) else MarcasHoy.NADA
+            val textoHoy = MarcasHoy.texto(hoy, java.util.TimeZone.getDefault())
+            if (Gala.MARCAS_HOY && textoHoy != null) {
+                // v445 · La marca de hoy manda sobre el día del último mensaje.
+                puntos.visibility = View.GONE
+                pintarMarca(hoy.tipo, textoHoy)
+                // Escrito o WhatsApp: el renglón se apaga (como las zonas terminadas en Hoy).
+                if (hoy.hecho && !c.eco) alfa = 0.5f
+            } else if (Gala.MENSAJE_EN_TEXTO) {
                 puntos.visibility = View.GONE
                 pintarMensaje(dias)
             } else {
@@ -189,14 +220,22 @@ class CarteraGalaAdapter(
 
             // TalkBack lee el renglón entero de una vez, con lo que dicen la
             // etiqueta y los puntos (el color nunca va solo).
+            val aqui = Gala.MARCAS_HOY && marcado != null && marcado == c.clienteId
+            // v445 · «Aquí ibas»: el contorno de oro del renglón al que se volvió.
+            fila.foreground = if (aqui) GradientDrawable().apply {
+                cornerRadius = Gala.dpF(ctx, 16f)
+                setStroke(Gala.dp(ctx, 2f), ContextCompat.getColor(ctx, R.color.gala_oro))
+            } else null
             fila.contentDescription = listOf(
-                r.nombre, "número " + r.numero, r.zona, r.etiqueta.lowercase(), texto
+                if (aqui) "Aquí ibas" else "", r.nombre, "número " + r.numero, r.zona, r.etiqueta.lowercase(), textoHoy ?: "", texto
             ).filter { it.isNotBlank() }.joinToString(", ")
             fila.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 alTocar(c)
             }
             pintarWhats(c, r.nombre)
+            val g = fila as ViewGroup
+            for (i in 0 until g.childCount) g.getChildAt(i).alpha = alfa
         }
 
         /** v442 · El botón de WhatsApp (GalaWhatsApp), en el mismo lugar en todos los renglones. */
@@ -207,6 +246,30 @@ class CarteraGalaAdapter(
             }
             whats.visibility = View.VISIBLE
             GalaWhatsApp.vestir(whats, whatsIcono, !ClientesGala.sinTelefono(c), nombre) { alWhatsApp(c) }
+        }
+
+        /**
+         * v445 · La marca de hoy con su hora: Escrito (palomita, oro),
+         * WhatsApp (su ícono, salvia) o Vista (el ojo, tenue).
+         */
+        private fun pintarMarca(tipo: MarcasHoy.Tipo?, texto: String) {
+            val ctx = mensaje.context
+            mensaje.visibility = View.VISIBLE
+            mensaje.text = texto
+            val (color, icono) = when (tipo) {
+                MarcasHoy.Tipo.ESCRITO -> R.color.gala_oro_claro to R.drawable.gala_ic_palomita
+                MarcasHoy.Tipo.WHATSAPP -> R.color.gala_salvia to R.drawable.gala_ic_whatsapp
+                else -> R.color.gala_tenue to R.drawable.gala_ic_ojo
+            }
+            val c = ContextCompat.getColor(ctx, color)
+            mensaje.setTextColor(c)
+            mensaje.typeface = Gala.sansSemi(ctx)
+            ContextCompat.getDrawable(ctx, icono)?.mutate()?.let {
+                val lado = Gala.dp(ctx, 13f)
+                it.setBounds(0, 0, lado, lado)
+                it.setTint(c)
+                mensaje.setCompoundDrawablesRelative(it, null, null, null)
+            }
         }
 
         /**
@@ -253,7 +316,7 @@ class CarteraGalaAdapter(
  * arriba): la letra en serif, la zona con su joya o el rótulo, la cuenta y
  * la guía de los siete días alineada con la columna de puntos.
  */
-fun pintarCabeza(v: View, g: ClientesGala.Item.Grupo, guia: List<String>, derechaDp: Float) {
+fun pintarCabeza(v: View, g: ClientesGala.Item.Grupo, guia: List<String>, derechaDp: Float, escritos: String? = null) {
     val ctx = v.context
     val titulo = v.findViewById<TextView>(R.id.crgcTitulo)
     val cuenta = v.findViewById<TextView>(R.id.crgcCuenta)
@@ -261,7 +324,8 @@ fun pintarCabeza(v: View, g: ClientesGala.Item.Grupo, guia: List<String>, derech
     val semana = v.findViewById<GalaSemana>(R.id.crgcGuia)
     v.setPaddingRelative(Gala.dp(ctx, 24f), 0, Gala.dp(ctx, derechaDp + 15f), Gala.dp(ctx, 7f))
     titulo.text = g.titulo
-    cuenta.text = g.cuenta
+    // v445 · «15 clientes · 4 de 15 escritos»: en el mismo renglón, sin gastar alto.
+    cuenta.text = if (escritos == null) g.cuenta else g.cuenta + " · " + escritos
     when (g.tipo) {
         ClientesGala.Cabeza.LETRA -> {
             titulo.typeface = Gala.serif(ctx)

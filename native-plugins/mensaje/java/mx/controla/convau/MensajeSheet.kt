@@ -199,6 +199,16 @@ class MensajeSheet : AppCompatActivity() {
     private lateinit var btnCopiar: TextView
     private lateinit var debug: TextView
 
+    // ── v446 · LA HOJA CORTA (Gala.MENSAJE_CORTO) ─────────────────────
+    /** Lo de chips e interruptores abierto con «Cambiar» (estado de presentación). */
+    private var opcionesAbiertas = false
+    /** JS dice que el mensaje se puede enviar (EXTRA_ACCIONES.enviar). */
+    private var enviarPermitido = false
+    /** El teclado está arriba para un campo de captura: lo fijo de abajo se esconde. */
+    private var tecladoArriba = false
+
+    private fun corto(): Boolean = Gala.MENSAJE && Gala.MENSAJE_CORTO
+
     private var destinos = JSONArray()
     private var propositos = JSONArray()
     private var destinoSel = ""
@@ -294,6 +304,7 @@ class MensajeSheet : AppCompatActivity() {
 
         toolbar?.setNavigationOnClickListener { finish() }
         if (Gala.MENSAJE) montarGala()
+        if (corto()) montarCorto()
 
         btnGenerar.setOnClickListener { generar() }
         btnLapiz.setOnClickListener { activarEdicion() }
@@ -389,6 +400,7 @@ class MensajeSheet : AppCompatActivity() {
             abiertoPorSeccion[s.titulo] = s.abierta()
             s.cabecera.setOnClickListener { alternar(s) }
         }
+        if (corto()) aplicarCorto()
 
         val est = leerObjeto(datos.getString(EXTRA_ESTADO))
         generando = est.optBoolean("generando", false)
@@ -409,7 +421,8 @@ class MensajeSheet : AppCompatActivity() {
         if (texto.isBlank()) ultimoTexto = ""
 
         val acc = leerObjeto(datos.getString(EXTRA_ACCIONES))
-        btnEnviar.visibility = if (acc.optBoolean("enviar", false)) View.VISIBLE else View.GONE
+        enviarPermitido = acc.optBoolean("enviar", false)
+        btnEnviar.visibility = if (enviarPermitido) View.VISIBLE else View.GONE
         btnGuardar.visibility = if (acc.optBoolean("guardar", false)) View.VISIBLE else View.GONE
         // Copiar siempre está: aunque el envío no aplique, el texto
         // tiene que poder salir de aquí.
@@ -421,6 +434,7 @@ class MensajeSheet : AppCompatActivity() {
         } else {
             scroll.post { scroll.scrollTo(0, deslizPrevio) }
         }
+        pintarBarra()
     }
 
     // ══ SECCIONES ══════════════════════════════════════════════════
@@ -666,6 +680,12 @@ class MensajeSheet : AppCompatActivity() {
     private fun llegoElMensaje() {
         desactivarEdicion()
         for (s in secciones) if (s.abierta()) alternar(s)
+        if (corto()) {
+            // v446 · Con el mensaje, lo elegido vuelve a su renglón.
+            opcionesAbiertas = false
+            aplicarCorto()
+            pintarBarra()
+        }
 
         tarjetaResultado.alpha = 0f
         tarjetaResultado.animate().alpha(1f).setDuration(260L).start()
@@ -749,6 +769,16 @@ class MensajeSheet : AppCompatActivity() {
         }
 
         estado.visibility = View.GONE
+        // v446 · Si el campo estaba escondido detrás de «Cambiar», se abre.
+        if (corto() && !opcionesAbiertas) {
+            val caja = vivo.ancla.parent as? View
+            val tarjeta = secciones.firstOrNull { it.titulo == vivo.seccion }?.tarjeta
+            if (caja?.visibility != View.VISIBLE || tarjeta?.visibility != View.VISIBLE) {
+                opcionesAbiertas = true
+                aplicarCorto()
+                pintarBarra()
+            }
+        }
         secciones.firstOrNull { it.titulo == vivo.seccion }?.let { if (!it.abierta()) alternar(it) }
 
         val tv = TextView(this).apply {
@@ -874,6 +904,8 @@ class MensajeSheet : AppCompatActivity() {
             btnGenerar.setTextColor(ContextCompat.getColor(this, if (generando) R.color.gala_oro_claro else R.color.gala_sobre_oro))
             progreso.indeterminateTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.gala_oro))
             btnGenerar.alpha = 1f
+            // v446 · Generando se ve abajo aunque el mensaje ya estuviera (Otra versión).
+            pintarBarra()
             return
         }
         val fondo = if (generando) R.color.cau_primary_container else R.color.cau_primary
@@ -1005,6 +1037,126 @@ class MensajeSheet : AppCompatActivity() {
         GalaMov.subir(findViewById(R.id.msTitulo), 120L, duracionMs = 700L)
     }
 
+    // ══ v446 · LA HOJA CORTA (Gala.MENSAJE_CORTO) ═══════════════════
+
+    /**
+     * Lo fijo abajo y el renglón «Así va a salir». Generar y Enviar no se
+     * duplican: se MUEVEN a msBarra con sus ids, así el resto de la clase
+     * los sigue tocando igual. Copiar pasa junto a «Otra versión».
+     */
+    private fun montarCorto() {
+        val barra = findViewById<LinearLayout>(R.id.msBarra)
+        val marco = findViewById<View>(R.id.msGenerarMarco)
+        val fondo = ContextCompat.getColor(this, R.color.gala_fondo)
+        barra.background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Gala.conAlfa(fondo, 0x00), Gala.conAlfa(fondo, 0xE6), fondo)
+        )
+        (marco.parent as? android.view.ViewGroup)?.removeView(marco)
+        barra.addView(marco, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        (btnEnviar.parent as? android.view.ViewGroup)?.removeView(btnEnviar)
+        barra.addView(btnEnviar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Gala.dp(this, 58f)))
+        barra.visibility = View.VISIBLE
+
+        val fila = findViewById<LinearLayout>(R.id.msFilaOtra)
+        (btnCopiar.parent as? android.view.ViewGroup)?.removeView(btnCopiar)
+        fila.addView(btnCopiar, LinearLayout.LayoutParams(0, Gala.dp(this, 52f), 1f))
+        fila.visibility = View.VISIBLE
+        findViewById<TextView>(R.id.msBtnOtra).apply {
+            background = GalaPiezas.vidrio(this@MensajeSheet, 18f)
+            contentDescription = "Otra versión del mensaje"
+            setOnClickListener { generar() }
+        }
+
+        findViewById<View>(R.id.msResumen).background =
+            GalaPiezas.vidrio(this, 22f, Gala.tono(this, 0x0BFFFFFF), Gala.tono(this, 0x17FFFFFF), conToque = false)
+        findViewById<View>(R.id.msResumenCambiar).setOnClickListener { alternarOpciones() }
+
+        // Lo de abajo tapa lo último del desliz: se le da su alto de aire.
+        scroll.setPadding(scroll.paddingLeft, scroll.paddingTop, scroll.paddingRight, Gala.dp(this, 120f))
+
+        // Con el teclado arriba para un campo, lo fijo de abajo se va (le
+        // quitaría la mitad del espacio). Editando el mensaje se queda: ahí
+        // se toca Enviar.
+        val raiz = findViewById<View>(R.id.msRoot)
+        raiz.viewTreeObserver.addOnGlobalLayoutListener {
+            try {
+                val ime = androidx.core.view.ViewCompat.getRootWindowInsets(raiz)
+                    ?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+                val arriba = ime && currentFocus !== preview
+                if (arriba != tecladoArriba) {
+                    tecladoArriba = arriba
+                    pintarBarra()
+                }
+            } catch (err: Throwable) {
+                Traza.anota("MensajeSheet.teclado", err)
+            }
+        }
+    }
+
+    /**
+     * Esconde las cajas de elección (chips e interruptores) detrás del
+     * renglón «Así va a salir» y deja a la vista las de captura. Una
+     * sección sin nada que capturar no se ve; con plantilla elegida, las
+     * que la plantilla no usa tampoco. Abiertas o plegadas, como siempre:
+     * «Cifras del mensaje» nace plegada y así se queda.
+     */
+    private fun aplicarCorto() {
+        val plantilla = plantillaFija()
+        val partes = ArrayList<String>()
+        for (s in secciones) {
+            s.resumenEleccion().takeIf { it.isNotBlank() }?.let { partes.add(it) }
+            var captura = false
+            for (i in 0 until s.cuerpo.childCount) {
+                val caja = s.cuerpo.getChildAt(i)
+                when (caja.tag) {
+                    MensajeCamposGala.CAJA_ELECCION -> caja.visibility = if (opcionesAbiertas) View.VISIBLE else View.GONE
+                    MensajeCamposGala.CAJA_CAPTURA -> captura = true
+                }
+            }
+            val apagada = plantilla && s.titulo != "Qué mandar" && s.titulo != "A quién le llega"
+            val ver = opcionesAbiertas || (captura && !apagada)
+            s.tarjeta.visibility = if (ver) View.VISIBLE else View.GONE
+        }
+        val fila = findViewById<View>(R.id.msResumen)
+        val hayEleccion = secciones.any { s ->
+            (0 until s.cuerpo.childCount).any { s.cuerpo.getChildAt(it).tag == MensajeCamposGala.CAJA_ELECCION }
+        }
+        fila.visibility = if (hayEleccion) View.VISIBLE else View.GONE
+        val texto = partes.joinToString(" · ").ifBlank { "Como viene puesto" }
+        findViewById<TextView>(R.id.msResumenTexto).text = texto
+        findViewById<TextView>(R.id.msResumenCambiar).apply {
+            text = if (opcionesAbiertas) "Listo" else "Cambiar"
+            contentDescription = if (opcionesAbiertas) "Listo, esconder las opciones" else "Cambiar cómo va a salir: $texto"
+        }
+    }
+
+    private fun alternarOpciones() {
+        opcionesAbiertas = !opcionesAbiertas
+        aplicarCorto()
+        pintarBarra()
+        if (opcionesAbiertas) {
+            val fila = findViewById<View>(R.id.msResumen)
+            scroll.post { if (estaViva()) scroll.smoothScrollTo(0, max(0, topEn(fila) - MensajeCampos.dp(this, 12f))) }
+        }
+    }
+
+    /**
+     * Qué va fijo abajo: Generar mientras no hay mensaje, mientras se
+     * cambian las opciones o mientras se genera (también «Otra versión»);
+     * con el mensaje listo, «Enviar por WhatsApp» si JS deja enviar.
+     */
+    private fun pintarBarra() {
+        if (!corto() || !::btnEnviar.isInitialized) return
+        val barra = findViewById<View>(R.id.msBarra) ?: return
+        val hayMensaje = tarjetaResultado.visibility == View.VISIBLE
+        val conGenerar = !hayMensaje || opcionesAbiertas || generando
+        findViewById<View>(R.id.msGenerarMarco)?.visibility = if (conGenerar) View.VISIBLE else View.GONE
+        btnEnviar.visibility = if (!conGenerar && enviarPermitido) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.msBtnOtra)?.isEnabled = !generando
+        barra.visibility = if (!tecladoArriba && (conGenerar || enviarPermitido)) View.VISIBLE else View.GONE
+    }
+
     /** El chip del horario y la tarjeta del cliente (su joya), en cada pintada. */
     private fun pintarCabeceraGala(titulo: String) {
         val h = MenusGala.horario(System.currentTimeMillis(), java.util.TimeZone.getDefault())
@@ -1096,7 +1248,7 @@ class MensajeSheet : AppCompatActivity() {
         if (texto.isBlank()) return
         try {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            cm.setPrimaryClip(ClipData.newPlainText("Mensaje Conv·AU", texto))
+            cm.setPrimaryClip(ClipData.newPlainText("Mensaje Convenios", texto))
             Snackbar.make(preview, "Mensaje copiado", Snackbar.LENGTH_SHORT).show()
         } catch (err: Throwable) {
             Traza.anota("MensajeSheet.copiar", err)

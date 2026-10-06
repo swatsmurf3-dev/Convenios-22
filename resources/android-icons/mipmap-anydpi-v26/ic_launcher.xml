@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Ícono adaptable de Conv·AU.
+  Ícono adaptable de Convenios: «El avance» (v448, herramientas/icono-avance.py).
 
   background + foreground: Android 8 y superiores componen ambas capas y les
   aplican la máscara del lanzador (círculo, cuadrado redondeado, etc.).

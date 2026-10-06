@@ -210,6 +210,72 @@
                 android:orientation="horizontal"
                 android:padding="4dp" />
 
+            <!--
+              v446 · Así va a salir (Gala.MENSAJE_CORTO): lo elegido con chips e
+              interruptores en un renglón, con «Cambiar» para abrirlo.
+            -->
+            <LinearLayout
+                android:id="@+id/msResumen"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center_vertical"
+                android:minHeight="64dp"
+                android:orientation="horizontal"
+                android:paddingStart="18dp"
+                android:paddingTop="10dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="10dp"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/gala_sans_semi"
+                        android:letterSpacing="0.2"
+                        android:text="Así va a salir"
+                        android:textAllCaps="true"
+                        android:textColor="@color/gala_tenue"
+                        android:textSize="10.5sp" />
+
+                    <TextView
+                        android:id="@+id/msResumenTexto"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/gala_sans_media"
+                        android:lineSpacingMultiplier="1.2"
+                        android:maxLines="2"
+                        android:textColor="@color/gala_tinta"
+                        android:textSize="14.5sp"
+                        tools:text="Escribir con IA · Visita hoy · Media · Deudor" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/msResumenCambiar"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="8dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/gala_sans_semi"
+                    android:gravity="center"
+                    android:minWidth="48dp"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:stateListAnimator="@animator/gala_toque"
+                    android:text="Cambiar"
+                    android:textColor="@color/gala_oro_claro"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
             <!-- Las secciones (las pinta MensajeCamposGala). -->
             <LinearLayout
                 android:id="@+id/msSecciones"
@@ -219,8 +285,10 @@
                 android:clipToPadding="false"
                 android:orientation="vertical" />
 
-            <!-- GENERAR, con la barra dentro: puede tardar 40 s. -->
+            <!-- GENERAR, con la barra dentro: puede tardar 40 s. v446: con
+                 Gala.MENSAJE_CORTO, MensajeSheet lo pasa a msBarra (fijo abajo). -->
             <FrameLayout
+                android:id="@+id/msGenerarMarco"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
@@ -359,6 +427,33 @@
                     android:textColor="@color/gala_sobre_oro"
                     android:textSize="16.5sp" />
 
+                <!-- v446 · «Otra versión» y Copiar lado a lado (Gala.MENSAJE_CORTO:
+                     MensajeSheet pasa aquí msBtnCopiar). -->
+                <LinearLayout
+                    android:id="@+id/msFilaOtra"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/msBtnOtra"
+                        android:layout_width="0dp"
+                        android:layout_height="52dp"
+                        android:layout_marginEnd="10dp"
+                        android:layout_weight="1"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:fontFamily="@font/gala_sans_semi"
+                        android:gravity="center"
+                        android:stateListAnimator="@animator/gala_toque"
+                        android:text="Otra versión"
+                        android:textColor="@color/gala_tinta"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
                 <TextView
                     android:id="@+id/msBtnCopiar"
                     android:layout_width="match_parent"
@@ -402,4 +497,23 @@
                 android:visibility="gone" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
+
+    <!--
+      v446 · Lo fijo abajo (Gala.MENSAJE_CORTO): Generar, o «Enviar por
+      WhatsApp» con el mensaje listo. MensajeSheet le pasa msGenerarMarco y
+      msBtnEnviar; se esconde con el teclado arriba.
+    -->
+    <LinearLayout
+        android:id="@+id/msBarra"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:orientation="vertical"
+        android:paddingStart="20dp"
+        android:paddingTop="28dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="18dp"
+        android:visibility="gone" />
 </FrameLayout>

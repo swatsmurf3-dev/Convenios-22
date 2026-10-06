@@ -160,6 +160,43 @@ object Gala {
      */
     const val ELEGIR_WHATSAPP = true
 
+    /**
+     * v445 · Lo que el gestor ya hizo hoy, en Clientes: las marcas Vista,
+     * Escrito y WhatsApp con su hora en cada renglón (los escritos se
+     * apagan), las pestañas «Todos · Por escribir · Escritos hoy», la cuenta
+     * «4 de 15 escritos» de cada grupo y la tarjeta «Donde ibas» del inicio
+     * con su «Seguir en la lista». Todo sale de MarcasHoy (nucleo, JUnit).
+     * false = los renglones, los filtros y el inicio de la v444.
+     */
+    const val MARCAS_HOY = true
+
+    /**
+     * v446 · La hoja Mensaje sin scroll: lo que se elige con chips e
+     * interruptores (qué mandar, situación, presión, cifras, afinar) se
+     * junta en un renglón «Así va a salir» con «Cambiar»; lo que se teclea
+     * sigue a la vista. Generar queda fijo abajo; con el mensaje listo, ahí
+     * mismo va «Enviar por WhatsApp», y «Otra versión» y Copiar en la
+     * tarjeta. false = la hoja de la v438, con todo en el desliz.
+     */
+    const val MENSAJE_CORTO = true
+
+    /**
+     * v447 · El Centro de envío de uno en uno: mandando, el cliente en turno
+     * con su mensaje va arriba, el botón de mandar fijo abajo desde el
+     * principio y los siguientes plegados en «Faltan N» (CentroUno, nucleo,
+     * con JUnit; solo reacomoda el esquema). false = el Centro de la v437.
+     */
+    const val CENTRO_UNO = true
+
+    /**
+     * v448 · La intro «La ronda»: el ícono «El avance» cobra vida (línea de
+     * luz, los 12 pagos que caen, el cierre con destello y vibración, la
+     * palomita, «CONVENIOS» y la cámara que atraviesa el anillo). 2.8 s la
+     * primera vez del día, 0.8 s las demás; tocar la salta. Guion en
+     * nucleo/IntroRonda (JUnit). false = la intro «Victoria Centro».
+     */
+    const val INTRO_RONDA = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

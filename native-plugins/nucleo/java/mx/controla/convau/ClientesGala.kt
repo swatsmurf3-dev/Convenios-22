@@ -76,6 +76,15 @@ object ClientesGala {
 
     enum class Mensajes { TODOS, SIN, CON }
 
+    /**
+     * v445 · Las pestañas de hoy: todos, los que todavía no tienen un mensaje
+     * (ni un WhatsApp) hoy, y los que sí. La vista sola no cuenta como hecho.
+     */
+    enum class Hoy { TODOS, POR_ESCRIBIR, ESCRITOS }
+
+    /** Los números de las pestañas de hoy (clientes distintos). */
+    data class CuentaHoy(val todos: Int, val porEscribir: Int, val escritos: Int)
+
     /** Cómo se ve la cabecera de un grupo. */
     enum class Cabeza { LETRA, ZONA, TEXTO }
 
@@ -246,19 +255,15 @@ object ClientesGala {
         mensajes: Mensajes,
         conMensaje: (Cli) -> Boolean,
         base: Int,
+        hoy: Hoy = Hoy.TODOS,
+        hecho: (Cli) -> Boolean = { false },
     ): Resultado {
         val buscando = limpio(busqueda).isNotEmpty()
-        var cs = clientes
-        // El estado ya lo aplicó CarteraContrato. Se vuelve a aplicar (mismo
-        // criterio: estado(c) == filtro) porque al tocar «Vencidos» la
-        // pantalla se pinta ANTES de que lleguen los datos filtrados, y sin
-        // esto se verían por un instante todos los clientes por zona.
-        if (estado.isNotEmpty()) cs = cs.filter { it.estado == estado }
-        if (lista == Lista.COMPLETAR) cs = cs.filter { porCompletar(it) }
-        cs = when (mensajes) {
-            Mensajes.TODOS -> cs
-            Mensajes.SIN -> cs.filter { !conMensaje(it) }
-            Mensajes.CON -> cs.filter { conMensaje(it) }
+        var cs = filtrar(lista, clientes, estado, mensajes, conMensaje)
+        cs = when (hoy) {
+            Hoy.TODOS -> cs
+            Hoy.POR_ESCRIBIR -> cs.filter { !hecho(it) }
+            Hoy.ESCRITOS -> cs.filter { hecho(it) }
         }
         val ordenados = ordenar(cs)
 
@@ -357,6 +362,8 @@ object ClientesGala {
             TITULO_ESTADO[estado] != null -> TITULO_ESTADO.getValue(estado)
             mensajes == Mensajes.SIN -> "Sin mensaje"
             mensajes == Mensajes.CON -> "Con mensaje"
+            hoy == Hoy.POR_ESCRIBIR -> "Por escribir"
+            hoy == Hoy.ESCRITOS -> "Escritos hoy"
             else -> "Todos"
         }
         val deCuantos = if (filtrados == base) clientes(base) else miles(filtrados) + " de " + miles(base)
@@ -376,6 +383,8 @@ object ClientesGala {
         val b = citar(busqueda)
         val vacioTitulo = when {
             buscando -> "Nadie con «$b»"
+            filtros.isEmpty() && hoy == Hoy.ESCRITOS -> "Todavía nadie hoy"
+            filtros.isEmpty() && hoy == Hoy.POR_ESCRIBIR -> "Ya no falta nadie"
             filtros.isNotEmpty() -> "Nadie con esos filtros"
             lista == Lista.COMPLETAR -> "No falta nada"
             lista == Lista.ZONA -> "Zona sin clientes"
@@ -388,11 +397,47 @@ object ClientesGala {
                 "Nadie coincide entre " + (if (base == 1) "el único cliente" else "los " + miles(base) + " clientes") +
                     ". Prueba con un apellido o con 4 cifras del número."
             filtros.isNotEmpty() -> "Ningún cliente con el filtro $filtros. Quita los filtros con la ✕."
+            hoy == Hoy.ESCRITOS -> "Aquí salen los clientes a los que hoy les mandes un mensaje o abras su WhatsApp."
+            hoy == Hoy.POR_ESCRIBIR -> "Hoy ya tienen mensaje o WhatsApp todos los de esta lista."
             lista == Lista.COMPLETAR -> "Todos los clientes tienen un teléfono de 10 dígitos y su zona."
             lista == Lista.ZONA -> "$zona no tiene clientes en la cartera."
             else -> "La lista llegó vacía (" + clientes(base) + " en la cartera)."
         }
         return Resultado(items, letras, conIndice, tipo, filtrados, titulo, subtitulo, buscador, vacioTitulo, vacioTexto)
+    }
+
+    /**
+     * Lo que deja una lista antes de las pestañas de hoy: el estado (ya lo
+     * aplicó CarteraContrato; se vuelve a aplicar con el mismo criterio porque
+     * al tocar «Vencidos» la pantalla se pinta ANTES de que lleguen los datos
+     * filtrados, y sin esto se verían por un instante todos), «por completar»
+     * y los mensajes de 7 días.
+     */
+    private fun filtrar(lista: Lista, clientes: List<Cli>, estado: String, mensajes: Mensajes, conMensaje: (Cli) -> Boolean): List<Cli> {
+        var cs = clientes
+        if (estado.isNotEmpty()) cs = cs.filter { it.estado == estado }
+        if (lista == Lista.COMPLETAR) cs = cs.filter { porCompletar(it) }
+        return when (mensajes) {
+            Mensajes.TODOS -> cs
+            Mensajes.SIN -> cs.filter { !conMensaje(it) }
+            Mensajes.CON -> cs.filter { conMensaje(it) }
+        }
+    }
+
+    /**
+     * v445 · Los números de las pestañas de hoy sobre la misma lista (con sus
+     * filtros, sin la pestaña). Cada cliente cuenta una vez aunque traiga su eco.
+     */
+    fun cuentaHoy(lista: Lista, clientes: List<Cli>, estado: String, mensajes: Mensajes, conMensaje: (Cli) -> Boolean, hecho: (Cli) -> Boolean): CuentaHoy {
+        val vistos = HashSet<String>()
+        var todos = 0
+        var hechos = 0
+        for (c in filtrar(lista, clientes, estado, mensajes, conMensaje)) {
+            if (!vistos.add(c.clienteId)) continue
+            todos++
+            if (hecho(c)) hechos++
+        }
+        return CuentaHoy(todos, todos - hechos, hechos)
     }
 
     // ─────────────────────────────────────────────────────────────────

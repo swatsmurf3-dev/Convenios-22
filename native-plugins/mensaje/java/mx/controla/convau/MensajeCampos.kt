@@ -87,8 +87,13 @@ object MensajeCampos {
         val vivos: List<CampoVivo>,
         /** v438: quien pinta la cabecera en Gala (MensajeCamposGala). null = la de siempre. */
         private val pintor: ((SeccionViva, Context) -> Unit)? = null,
+        /** v446: solo lo elegido con chips e interruptores (Gala.MENSAJE_CORTO). "" = nada. */
+        private val resumirEleccion: () -> String = { "" },
         private val resumir: () -> String
     ) {
+        /** v446 · Lo elegido de esta sección, para el renglón «Así va a salir». */
+        fun resumenEleccion(): String = resumirEleccion()
+
         fun abierta(): Boolean = cuerpo.visibility == View.VISIBLE
 
         /** El resumen de lo puesto («Visita hoy · Media»), para la cabecera plegada. */

@@ -753,7 +753,172 @@ preguntar a la app que el teléfono tenga elegida.
 `hoja-mensaje-bandera`, `silencios` y `sin-webview` en verde. **El selector
 solo se ve en un teléfono:** Paparazzi no abre otras apps.
 
-## 17. Decisiones y por qué
+## 17. v445 en detalle · Clientes: donde ibas, las marcas de hoy y las pestañas (`Gala.MARCAS_HOY`)
+
+Lo pidió Angel: en Clientes le cuesta ver a quién ya le escribió, y a
+veces abre una ficha solo para revisar en la PAX si el cliente tiene deuda
+(si no tiene, no le escribe); si la app se cierra por descuido, ya no sabe
+dónde iba. Diseño aprobado en el lienzo «Gala · orden» (Lista-Seguir,
+Lista-Escritos); sin marcas extra de «sin WhatsApp» ni «sin deuda» (lo
+decidió Angel).
+
+- **Tres marcas por cliente y por día, con su hora** (`nucleo/MarcasHoy`,
+  con JUnit), en lugar del día del último mensaje cuando hay alguna:
+  - **Escrito 10:42** (palomita, oro): se mandó un mensaje desde la hoja
+    Mensaje o el Centro de envío. También cuenta lo que ya estaba en la
+    memoria de mensajes de hoy (con su hora) y el Centro de envío de hoy
+    (sin hora: «Escrito»).
+  - **WhatsApp 10:05** (su ícono, salvia): se abrió su conversación con
+    el botón verde. La app sabe que la abrió, no qué mandó.
+  - **Vista 10:47** (ojo, tenue): se abrió su ficha.
+  - Manda escrito > WhatsApp > vista. Escrito y WhatsApp cuentan como
+    «hecho»: lo de adentro del renglón se apaga (no el vidrio) y sale de
+    «Por escribir». La vista no apaga: verla no es terminarla.
+- **Las pestañas «Todos · Por escribir · Escritos hoy»**, con su cuenta,
+  debajo del filtro de Estado en todas las listas. Se combinan con el
+  Estado y la búsqueda. «Mensajes · 7 días» deja de verse (las pestañas
+  dicen lo mismo de hoy); si quedó puesto desde «Sin mensaje» de Para
+  atender, se ve para poder quitarlo. La ✕ también regresa a «Todos».
+- **La cabecera de cada grupo dice «15 clientes · 4 de 15 escritos»** en
+  el mismo renglón (no gasta alto); sin ninguno escrito, como antes.
+- **«Donde ibas»**, arriba en el inicio de Clientes: la última ficha (o
+  WhatsApp) que se abrió HOY desde una lista, con lo que se hizo y la
+  hora («Viste su ficha 10:47 · sin mensaje»), el siguiente de esa lista
+  que no tiene ninguna marca («Sigue») y el botón **«Seguir en la lista»**,
+  que reabre la misma lista con su Estado y su pestaña, bajada hasta ese
+  cliente y con su renglón marcado en oro («Aquí ibas»). Tocar a
+  cualquiera de los dos abre su ficha; abrir al siguiente mueve ahí el
+  lugar. Sin lugar de hoy, la tarjeta no sale.
+- **Sin «Escribirle» en la tarjeta** (el lienzo lo traía): la ficha ya
+  tiene Escribir y el renglón su WhatsApp; un botón más era otra entrada a
+  lo mismo.
+
+**Datos:** solo en el teléfono, en `convau_gala` (GalaEstado), por gestor:
+`marcas:<gestor>:<D/M/AAAA>` (las marcas de hoy; las de otros días se
+borran al anotar) y `lugar:<gestor>` (vale solo el día en que se guardó).
+Nada sube a Firebase.
+
+**Cómo se comprueba:** `MarcasHoyTest` (9 pruebas) y `ClientesGalaTest`;
+fotos de Paparazzi `dondeIbas`, `seguirEnLaLista` y `porEscribir`, en
+oscuro y en Sol; `compilar-local.py` completo; `sol-gala`, `referencias-*`,
+`silencios`, `hilos` en verde.
+
+## 18. v446 en detalle · La hoja Mensaje sin scroll (`Gala.MENSAJE_CORTO`)
+
+Lo pidió Angel: la hoja Mensaje tiene muchas opciones y hay que bajar mucho
+para llegar a Generar. Diseño aprobado en el lienzo «Gala · orden»
+(Mensaje-Corto, Mensaje-Listo).
+
+- **«Así va a salir»:** lo que se elige con chips e interruptores (qué
+  mandar, situación, presión, a quién, cifras, afinar) se junta en un
+  renglón con lo puesto («Escribir con IA · Visita hoy · Media · Deudor…») y
+  el botón **«Cambiar»**. Al tocarlo se abren las mismas secciones de la
+  v438, tal cual; «Listo» las vuelve a juntar.
+- **Lo que se teclea sigue a la vista** (detalles a saber, la respuesta del
+  cliente, nombre y teléfono del número libre, las cifras): son campos de
+  captura y esconderlos obligaría a buscarlos. Cada sección conserva su
+  plegado de siempre («Cifras del mensaje» nace plegada).
+- **Generar queda fijo abajo,** siempre a la vista, con su barra de espera
+  dentro.
+- **Con el mensaje listo:** el mensaje arriba, «Otra versión» (genera otra
+  con lo mismo) y Copiar lado a lado en la tarjeta, y **«Enviar por
+  WhatsApp» fijo abajo**. Mientras se genera otra versión o se cambian las
+  opciones, abajo vuelve Generar.
+- **Con el teclado arriba** para un campo, lo fijo de abajo se esconde (le
+  quitaría la mitad del espacio). Editando el mensaje se queda: ahí se toca
+  Enviar.
+- Un aviso de validación que señala a un campo escondido abre «Cambiar»
+  solo.
+- Generar, Enviar y Copiar no se duplican: se mueven a su lugar con sus
+  ids, y lo que se genera, se valida y se envía es lo mismo de la v438.
+
+**Datos:** nada nuevo.
+
+**Cómo se comprueba:** fotos de Paparazzi de la hoja (cliente, «Cambiar»
+abierto, mensaje listo, generando, con aviso, número libre y responder);
+`conexiones-mensaje`, `hoja-mensaje-bandera` y `compilar-local.py` completo.
+
+## 19. v447 en detalle · El Centro de envío de uno en uno (`Gala.CENTRO_UNO`)
+
+Lo pidió Angel: el panel del Centro de envío obliga a bajar mucho. Diseño
+aprobado en el lienzo «Gala · orden» (Centro-Uno). Solo cambia el ORDEN y el
+dibujo: el esquema lo sigue armando `CentroEnvio` (el espejo de
+centro-envio.js, sin tocar) y `nucleo/CentroUno` (con JUnit) lo reacomoda
+cuando el Centro está mandando y hay alguien en turno.
+
+- **Arriba,** la cifra («3 /6 enviados hoy») y, justo debajo, **el cliente
+  en turno con su mensaje**; luego los que necesitan tu mano.
+- **El botón de mandar va fijo abajo desde el principio** (el relevo de la
+  v437, que antes salía al bajar), con su texto de siempre: «Mandar a
+  Fulano» o «Ya lo mandé · sigue Mengana». La tarjeta se queda con
+  Guardar (corregir el mensaje); su «Mandar» se quita porque es el mismo.
+- **«Siguientes», «En la cola» y «Ruta de hoy» se pliegan en un renglón
+  «Faltan N»** con los dos primeros nombres («Ana · Beto y 7 más»). Tocarlo
+  despliega la cola debajo; otra vez, la pliega. No va a quien lleva el
+  panel: es solo dibujo.
+- **Lo demás queda abajo, en su orden:** clientes elegidos, sin mensaje y
+  Generar, Cambiar la selección, el resumen y Reiniciar.
+- Eligiendo clientes, en el resumen o sin nadie en turno, el panel no
+  cambia.
+- El botón dice el nombre del cliente y no «Mandar y seguir» (el lienzo):
+  el nombre confirma a quién va antes de tocar.
+
+**Datos:** nada nuevo.
+
+**Cómo se comprueba:** `CentroUnoTest` (6 pruebas); fotos de Paparazzi
+del Centro (eligiendo, mandando, abajo y «Faltan» desplegado);
+`compilar-local.py` completo.
+
+## 20. v448 en detalle · El ícono, la intro «La ronda» y «Convenios» en el acceso (`Gala.INTRO_RONDA`)
+
+Lo pidió Angel: el ícono y la intro no van con el diseño nuevo, y «Conv·AU»
+son sus iniciales; la app es de varios gestores y debe ser universal. Para
+la intro: «algo llamativo y que impacte». Diseño aprobado en el lienzo
+«Gala · ícono e intro» (ícono A «El avance», intro «La ronda»).
+
+- **El ícono «El avance»:** un anillo de 12 pagos que se llena de oro (9
+  en oro, el 10.º encendido, 2 por llenar) con la palomita del convenio
+  cumplido, sobre el negro de Gala. Sin letras ni iniciales. Ícono
+  adaptable (fondo con la luz de oro arriba a la derecha y el anillo
+  dentro de la zona segura), la silueta para los íconos temáticos de
+  Android 13 y los compuestos (cuadrado redondeado y redondo) para
+  Android 7. Los genera `herramientas/icono-avance.py`. Debajo del ícono
+  sigue diciendo «Convenios» (el nombre que ya tiene la app).
+- **La intro «La ronda»** (el guion en `nucleo/IntroRonda`, con JUnit; el
+  movimiento en `RondaAnimador` y el anillo en `RondaAnillo`):
+  1. 0.00 s: negro; una línea de luz de oro corta la pantalla (vibra corto).
+  2. 0.35 s: los 12 pagos caen y encajan, uno cada 60 ms.
+  3. 1.20 s: el anillo se cierra con destello y una onda de luz (vibra
+     fuerte).
+  4. 1.40 s: entra la palomita de golpe, con un rebote.
+  5. 1.70 s: «CONVENIOS» con las letras separadas que se juntan, «COBRANZA
+     DE CAMPO» debajo y un brillo que recorre el oro.
+  6. 2.30 s: la cámara atraviesa el anillo; a los 2.8 s se usa la app.
+  - **2.8 s la primera vez del día** (en ese teléfono); las demás veces,
+    **0.8 s** (caen los pagos, se cierra el anillo y entra). Tocar la
+    salta siempre.
+  - Las vibraciones son las del toque del sistema: sin permiso nuevo y
+    respetan si el teléfono las tiene apagadas.
+  - Con las animaciones apagadas en el teléfono (accesibilidad): el anillo
+    completo y el nombre, quietos, 0.6 s.
+- **El acceso dice «Convenios · Cobranza de campo»** con el anillo en vez
+  de la «C»; el pie, «Convenios 2.4» (o «Convenios · talón N»). También el
+  aviso de que la app se cerró dice «Convenios».
+
+**Interruptor:** `Gala.INTRO_RONDA` en false vuelve a «Victoria Centro».
+El ícono es un recurso y no se apaga con una constante: el de antes quedó
+entero en `resources/android-icons-v447/`; para regresar, se copia encima
+de `resources/android-icons/`.
+
+**Datos:** solo en el teléfono, `intro:dia` en `convau_gala` (el día de la
+última intro completa).
+
+**Cómo se comprueba:** `IntroRondaTest` (3 pruebas); la intro en fotos de
+Paparazzi cuadro por cuadro (`introRonda_ronda_100ms` … `_2500ms`), en
+oscuro y en Sol; el acceso; las capas del ícono revisadas; `compilar-local.py`
+completo.
+
+## 21. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -831,4 +996,22 @@ solo se ve en un teléfono:** Paparazzi no abre otras apps.
   dejar los dos botones; eligió solo WhatsApp. Llamar sigue en la ficha.
 - **Preguntar cada vez y no recordar la elección.** Recordar exigiría un
   ajuste escondido para cambiarla (CLAUDE.md §3); Angel usa las dos apps.
-
+- **Marcas en el teléfono y no en Firebase.** Son del día y de un solo
+  teléfono; subirlas obligaría a soltar y escuchar un nodo más al cambiar
+  de gestor (CLAUDE.md §7), para algo que a medianoche ya no sirve.
+- **«WhatsApp» como marca propia y no como «Escrito».** La app solo sabe
+  que abrió la conversación; llamarlo escrito prometería algo que no se sabe.
+- **Hoja Mensaje: se esconde lo que se elige, no lo que se teclea.** Los
+  chips siempre traen valor y se pueden resumir en palabras; un campo de
+  texto vacío no dice nada en un resumen y hay que verlo para llenarlo.
+- **Centro de uno en uno reacomodando el esquema, no cambiándolo.** El
+  esquema del Centro es espejo de centro-envio.js con su prueba; moverlo
+  obligaría a cambiar los dos y su espejo. Reacomodar lo ya armado es
+  presentación, con su propia prueba, y con el interruptor apagado el
+  esquema llega intacto.
+- **La intro completa una vez al día, no en cada apertura.** 2.8 s entre
+  una casa y otra los paga alguien parado en la calle; la primera del día
+  es la que se disfruta, las demás solo estorban.
+- **El ícono de antes guardado en una carpeta y no detrás de una
+  constante.** Un recurso no se apaga con un booleano; la carpeta es el
+  camino anterior completo y vivo.

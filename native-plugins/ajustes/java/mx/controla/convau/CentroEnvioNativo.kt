@@ -124,6 +124,10 @@ object CentroEnvioNativo {
 
         override fun abrirWhatsapp(telefono: String, texto: String): String? = abrirWa(telefono, texto)
 
+        override fun alEnviado(k: String) {
+            ShellNav.activityVisible()?.let { GalaEstado.anotarMarca(it, k, MarcasHoy.Tipo.ESCRITO) }
+        }
+
         override fun ahora(): Long = System.currentTimeMillis()
     }
 
