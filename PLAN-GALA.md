@@ -918,7 +918,81 @@ Paparazzi cuadro por cuadro (`introRonda_ronda_100ms` … `_2500ms`), en
 oscuro y en Sol; el acceso; las capas del ícono revisadas; `compilar-local.py`
 completo.
 
-## 21. Decisiones y por qué
+## 21. v449 en detalle · La intro «La ronda», más visual y en cada arranque
+
+Lo pidió Angel al probar la v448: la quiere más visual, con más golpe y un
+poco más larga; y notó que solo salía la primera vez del día (las demás
+duraba 0.8 s y parecía que entraba directo a la cartera). Debe salir
+completa cada vez que la app se cierra por completo y se vuelve a abrir;
+no al volver de otra app. Guion aprobado en el lienzo «Gala · paso a paso».
+
+- **4.6 s, en cada arranque** (`IntroRonda.alArrancar`). Ya no hay intro
+  corta ni se anota el día. Volver de otra app no la muestra: la pantalla
+  principal no se vuelve a crear.
+- **El guion** (`nucleo/IntroRonda`, con JUnit):
+  1. 0.0 s: motas de oro flotan hacia el centro (`RondaPolvo`).
+  2. 0.5 s: se juntan en una chispa de la que sale la línea de luz; vibra
+     corto.
+  3. 0.9 s: los 12 pagos llegan en espiral con dos estelas, uno cada 80 ms,
+     con un golpecito de vibración al encajar cada uno.
+  4. 2.0 s: el anillo se cierra con destello, onda de luz, chispas
+     disparadas y un temblor de la pantalla; vibra fuerte.
+  5. 2.4 s: el anillo da una vuelta completa, un brillo lo recorre y detrás
+     giran rayos de luz.
+  6. 2.9 s: la palomita se dibuja sola de un trazo y se enciende.
+  7. 3.3 s: «CONVENIOS» cae letra por letra, cada una con un destello;
+     luego «COBRANZA DE CAMPO».
+  8. 4.0 s: la cámara se mete por el centro del anillo; a los 4.6 s se usa
+     la app.
+- Tocar la salta siempre. Con las animaciones apagadas en el teléfono,
+  quieta 0.6 s.
+
+**Datos:** se deja de usar `intro:dia` (la llave se queda sin leer).
+
+**Cómo se comprueba:** `IntroRondaTest` (3 pruebas: cada parte cabe en su
+tiempo, los 12 golpecitos van en orden y con ritmo); la intro cuadro por
+cuadro en Paparazzi (`introRonda_ronda_250ms` … `_4250ms`);
+`compilar-local.py` completo.
+
+## 22. v450 en detalle · La hoja Mensaje rápida: la oferta con solo el monto y un botón (`Gala.MENSAJE_RAPIDO`)
+
+Lo pidió Angel: la hoja Mensaje seguía con muchos pasos para mandar
+muchos mensajes, y en la oferta siempre escribe la misma frase («Hoy
+regulariza con (monto) y con eso cubre tu atraso al día de hoy y tu
+próximo pago semanal también queda cubierto»); lo único que cambia es el
+monto. No todos los clientes tienen oferta. Diseño aprobado en el lienzo
+«Gala · paso a paso», sección 4 (después de descartar el paso a paso de 4
+pantallas y las recetas: «sigo sintiendo que son muchos pasos»).
+
+- **Para Cobrar a un cliente, una pantalla:** el cliente, la **oferta de
+  PAX** y el renglón «Así va a salir». Abajo, fijo, **«Escribir mensaje»**,
+  que sale como la última vez.
+- **La oferta de PAX es solo el monto** (`nucleo/OfertaRapida`, con JUnit).
+  Vacío = sin oferta. La frase va puesta: la hoja la escribe en el campo
+  «Oferta autorizada en PAX» de siempre, que es lo que viaja al generar.
+  Debajo de la caja se ve la frase con el monto. El monto lo teclea el
+  gestor (CLAUDE.md §11: la IA nunca calcula montos de oferta).
+- **Se recuerda 7 días por cliente:** si a ese cliente ya se le puso
+  oferta, el monto viene puesto con su fecha («la de ayer, lunes 5»).
+  Vaciar la caja y escribir = ya no tiene, se olvida.
+- **«Cambiar»** abre todo lo demás, como en la v446: a quién (este cliente
+  o un número libre), para qué (Cobrar, Negociar, Responder), situación,
+  presión, cifras, detalles y afinar. Una oferta escrita a mano ahí no la
+  pisa la caja.
+- Negociar, Responder y el número libre siguen con la hoja corta de la
+  v446.
+- Un aviso que señala a un campo escondido abre «Cambiar» solo (como en la
+  v446).
+
+**Datos:** solo en el teléfono, `ofertas:<gestor>` en `convau_gala`:
+cliente → monto y cuándo (se tiran las de más de 7 días al escribir).
+
+**Cómo se comprueba:** `OfertaRapidaTest` (4 pruebas); fotos de la hoja
+(sin oferta, con la recordada, «Cambiar», listo, aviso, número libre,
+responder, generando); `conexiones-mensaje` (con `clienteClave` como extra
+interno), `hoja-mensaje-bandera` y `compilar-local.py` completo.
+
+## 23. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -1009,9 +1083,15 @@ completo.
   obligaría a cambiar los dos y su espejo. Reacomodar lo ya armado es
   presentación, con su propia prueba, y con el interruptor apagado el
   esquema llega intacto.
-- **La intro completa una vez al día, no en cada apertura.** 2.8 s entre
-  una casa y otra los paga alguien parado en la calle; la primera del día
-  es la que se disfruta, las demás solo estorban.
+- **La intro completa en cada arranque (v449; en la v448 era una vez al
+  día).** Angel la quiere ver cada vez que abre la app desde cero; quien
+  tenga prisa la salta con un toque.
 - **El ícono de antes guardado en una carpeta y no detrás de una
   constante.** Un recurso no se apaga con un booleano; la carpeta es el
   camino anterior completo y vivo.
+- **La oferta como un monto y no como texto.** Angel siempre manda la
+  misma frase; pedir solo el número quita lo que se repite, y la frase
+  sigue entrando por el campo de siempre: el generador no cambia.
+- **Recordar la oferta 7 días con su fecha a la vista.** Una oferta de PAX
+  dura días, no meses; mostrar de cuándo es evita mandar una vieja sin
+  darse cuenta.

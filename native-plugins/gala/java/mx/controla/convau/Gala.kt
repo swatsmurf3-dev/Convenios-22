@@ -191,11 +191,23 @@ object Gala {
     /**
      * v448 · La intro «La ronda»: el ícono «El avance» cobra vida (línea de
      * luz, los 12 pagos que caen, el cierre con destello y vibración, la
-     * palomita, «CONVENIOS» y la cámara que atraviesa el anillo). 2.8 s la
-     * primera vez del día, 0.8 s las demás; tocar la salta. Guion en
-     * nucleo/IntroRonda (JUnit). false = la intro «Victoria Centro».
+     * palomita, «CONVENIOS» y la cámara que atraviesa el anillo). v449:
+     * 4.6 s, más visual (polvo de oro, espiral, chispas y temblor, giro,
+     * palomita dibujada, nombre letra por letra), completa en CADA arranque;
+     * tocar la salta. Guion en nucleo/IntroRonda (JUnit). false = la intro
+     * «Victoria Centro».
      */
     const val INTRO_RONDA = true
+
+    /**
+     * v450 · La hoja Mensaje rápida (sobre MENSAJE_CORTO): para Cobrar a un
+     * cliente, una pantalla con la oferta de PAX (solo el monto; la frase ya
+     * va puesta y se recuerda 7 días por cliente, OfertaRapida en nucleo) y
+     * «Escribir mensaje», que sale como la última vez. Todo lo demás (a quién,
+     * para qué, situación, cifras, detalles) queda detrás de «Cambiar».
+     * false = la hoja corta de la v446.
+     */
+    const val MENSAJE_RAPIDO = true
 
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 

@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Intro «La ronda» (v448, Gala.INTRO_RONDA): el ícono «El avance» cobra
-  vida. Lo infla IntroSheet; con el interruptor apagado se infla
-  lg_intro.xml (Victoria Centro) entera. El guion está en
-  nucleo/IntroRonda.kt y el movimiento en RondaAnimador. La raíz se toca
-  para saltarla (IntroSheet le cuelga el toque).
+  Intro «La ronda» (v448; v449: 4.6 s con polvo de oro, espiral, chispas,
+  giro, palomita dibujada y el nombre letra por letra, Gala.INTRO_RONDA).
+  Lo infla IntroSheet; con el interruptor apagado se infla lg_intro.xml
+  (Victoria Centro) entera. El guion está en nucleo/IntroRonda.kt y el
+  movimiento en RondaAnimador. La raíz se toca para saltarla.
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/lgRondaRoot"
@@ -12,92 +12,105 @@
     android:layout_height="match_parent"
     android:background="@color/gala_fondo"
     android:clickable="true"
+    android:clipChildren="false"
     android:contentDescription="Convenios. Toca para entrar."
     android:focusable="true">
 
-    <!-- La línea de luz que corta la pantalla. -->
-    <View
-        android:id="@+id/lgRondaLinea"
-        android:layout_width="match_parent"
-        android:layout_height="3dp"
-        android:layout_gravity="center_vertical"
-        android:layout_marginBottom="70dp"
-        android:alpha="0"
-        android:importantForAccessibility="no" />
-
-    <!-- La cámara: lo que atraviesa al final. -->
-    <LinearLayout
+    <!-- La cámara: lo que tiembla y lo que atraviesa al final. -->
+    <FrameLayout
         android:id="@+id/lgRondaCamara"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipChildren="false"
-        android:clipToPadding="false"
-        android:gravity="center"
-        android:orientation="vertical">
+        android:clipToPadding="false">
 
-        <FrameLayout
-            android:layout_width="290dp"
-            android:layout_height="290dp"
+        <!-- Las motas, la chispa y las chispas del cierre. -->
+        <mx.controla.convau.RondaPolvo
+            android:id="@+id/lgRondaPolvo"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no" />
+
+        <!-- La línea de luz que corta la pantalla. -->
+        <View
+            android:id="@+id/lgRondaLinea"
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:alpha="0"
+            android:importantForAccessibility="no" />
+
+        <LinearLayout
+            android:id="@+id/lgRondaColumna"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
             android:clipChildren="false"
-            android:clipToPadding="false">
+            android:clipToPadding="false"
+            android:gravity="center"
+            android:orientation="vertical">
 
-            <View
-                android:id="@+id/lgRondaBrillo"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:alpha="0"
-                android:importantForAccessibility="no" />
+            <FrameLayout
+                android:id="@+id/lgRondaMarco"
+                android:layout_width="290dp"
+                android:layout_height="290dp"
+                android:clipChildren="false"
+                android:clipToPadding="false">
 
-            <View
-                android:id="@+id/lgRondaOnda"
-                android:layout_width="170dp"
-                android:layout_height="170dp"
-                android:layout_gravity="center"
-                android:alpha="0"
-                android:importantForAccessibility="no" />
+                <!-- Los rayos de luz del giro (más grandes que el marco). -->
+                <View
+                    android:id="@+id/lgRondaRayos"
+                    android:layout_width="560dp"
+                    android:layout_height="560dp"
+                    android:layout_gravity="center"
+                    android:alpha="0"
+                    android:importantForAccessibility="no" />
 
-            <mx.controla.convau.RondaAnillo
-                android:id="@+id/lgRondaAnillo"
-                android:layout_width="170dp"
-                android:layout_height="170dp"
-                android:layout_gravity="center"
-                android:importantForAccessibility="no" />
+                <View
+                    android:id="@+id/lgRondaBrillo"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:alpha="0"
+                    android:importantForAccessibility="no" />
 
-            <ImageView
-                android:id="@+id/lgRondaPalomita"
-                android:layout_width="80dp"
-                android:layout_height="80dp"
-                android:layout_gravity="center"
-                android:alpha="0"
+                <View
+                    android:id="@+id/lgRondaOnda"
+                    android:layout_width="170dp"
+                    android:layout_height="170dp"
+                    android:layout_gravity="center"
+                    android:alpha="0"
+                    android:importantForAccessibility="no" />
+
+                <mx.controla.convau.RondaAnillo
+                    android:id="@+id/lgRondaAnillo"
+                    android:layout_width="170dp"
+                    android:layout_height="170dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no" />
+            </FrameLayout>
+
+            <!-- «CONVENIOS»: una letra por vista (RondaAnimador las siembra). -->
+            <LinearLayout
+                android:id="@+id/lgRondaNombre"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="-30dp"
+                android:clipChildren="false"
+                android:clipToPadding="false"
                 android:importantForAccessibility="no"
-                android:src="@drawable/gala_ic_palomita" />
-        </FrameLayout>
+                android:orientation="horizontal" />
 
-        <TextView
-            android:id="@+id/lgRondaNombre"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="-30dp"
-            android:alpha="0"
-            android:fontFamily="@font/gala_serif"
-            android:includeFontPadding="false"
-            android:letterSpacing="0.08"
-            android:maxLines="1"
-            android:text="CONVENIOS"
-            android:textColor="@color/gala_oro"
-            android:textSize="42sp" />
-
-        <TextView
-            android:id="@+id/lgRondaSub"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:alpha="0"
-            android:fontFamily="@font/gala_sans_negrita"
-            android:letterSpacing="0.3"
-            android:maxLines="1"
-            android:text="COBRANZA DE CAMPO"
-            android:textColor="@color/gala_tenue"
-            android:textSize="11sp" />
-    </LinearLayout>
+            <TextView
+                android:id="@+id/lgRondaSub"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:alpha="0"
+                android:fontFamily="@font/gala_sans_negrita"
+                android:importantForAccessibility="no"
+                android:letterSpacing="0.3"
+                android:maxLines="1"
+                android:text="COBRANZA DE CAMPO"
+                android:textColor="@color/gala_tenue"
+                android:textSize="11sp" />
+        </LinearLayout>
+    </FrameLayout>
 </FrameLayout>

@@ -163,10 +163,10 @@ class IntroSheet : BottomSheetDialogFragment() {
         view.setOnClickListener { cerrar() }
 
         if (Gala.INTRO_RONDA) {
-            // v448 · «La ronda»: completa la primera vez del día, corta después.
+            // v448 · «La ronda». v449: completa en cada arranque (4.6 s).
             val r = RondaAnimador(view)
             ronda = r
-            r.correr(GalaEstado.introDelDia(requireContext())) { cerrar() }
+            r.correr(IntroRonda.alArrancar()) { cerrar() }
             return
         }
 

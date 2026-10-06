@@ -125,19 +125,26 @@ object GalaEstado {
         }
     }
 
-    /**
-     * v448 · Qué intro toca y la anota: la completa la primera vez del día
-     * (en este teléfono, para cualquier gestor), la corta las demás.
-     */
-    fun introDelDia(ctx: Context): IntroRonda.Guion = try {
-        val p = prefs(ctx)
-        val hoy = hoy()
-        val g = IntroRonda.cual(p.getString("intro:dia", null), hoy)
-        if (g === IntroRonda.COMPLETA) p.edit().putString("intro:dia", hoy).apply()
-        g
+    private fun claveOfertas() = "ofertas:" + gestor()
+
+    /** v450 · La oferta de PAX que se le puso a este cliente en los últimos 7 días (o null). */
+    fun ofertaRecordada(ctx: Context, clienteId: String): OfertaRapida.Recordada? = try {
+        OfertaRapida.vigente(prefs(ctx).getString(claveOfertas(), null), clienteId, System.currentTimeMillis())
     } catch (err: Throwable) {
-        Traza.anota("GalaEstado.introDelDia", err)
-        IntroRonda.CORTA
+        Traza.anota("GalaEstado.ofertaRecordada", err)
+        null
+    }
+
+    /** v450 · Anota la oferta del cliente (monto vacío = ya no tiene). */
+    fun anotarOferta(ctx: Context, clienteId: String, monto: String?) {
+        if (!Gala.MENSAJE_RAPIDO || clienteId.isBlank()) return
+        try {
+            val p = prefs(ctx)
+            p.edit().putString(claveOfertas(),
+                OfertaRapida.anotar(p.getString(claveOfertas(), null), clienteId, monto, System.currentTimeMillis())).apply()
+        } catch (err: Throwable) {
+            Traza.anota("GalaEstado.anotarOferta", err)
+        }
     }
 
     fun ponerVistaZonas(ctx: Context, vista: String) {
