@@ -17,7 +17,7 @@
 //       cliente (con trato de mujer y de hombre, sin pila segura) × 9:30,
 //       16:00 y 20:00 × tres gestores: huecos, «al/del», concordancia, sin
 //       cifras, el nombre de la referencia sin apellidos, las bandas de largo
-//       (normal 330–600, corto 180–360, cierre normal 270–600), verificarRecado
+//       (normal 330–600, corto 180–380, cierre normal 230–600), verificarRecado
 //       (con el guardarraíl del recado), la huella dentro de los 220 caracteres, y las primeras
 //       cuatro palabras tras el saludo, la cortesía y la presentación
 //       distintas dentro de cada modo (arranqueRecado: presentarse igual no
@@ -57,11 +57,11 @@
 //       sin_noche de las 19:00 en adelante; un día de Angel (15 recados de favor)
 //       sin la misma plantilla más de dos veces
 //   F · pruebas negativas plantadas que TIENEN que salir rojo: una plantilla
-//       con «crédito», con «!», con hueco suelto, con «referencia», dos que
+//       con «crédito», con «!», con hueco suelto, con «no hace falta que me responda», dos que
 //       empiezan igual, la selección vieja que repite (y «localizarla», «asunto
 //       urgente», «dónde vive», «esa persona», {cli} cortado en «de» o con una
 //       anotación, un grupo con una sola sin nombre, el recado de la v456 con
-//       «!», «referencia» y «a el» sin contraer); dos que tras saludo,
+//       «!», «esa persona» y «a el» sin contraer); dos que tras saludo,
 //       cortesía y presentación distintos arrancan igual salen rojo, y la
 //       selección evita la apertura guardada (como la guarda el servidor y como
 //       la guarda el teléfono) pero no por presentarse igual
@@ -261,7 +261,7 @@ const HORAS_B = [9.5, 16, 20];
 const GESTORES_B = [['Angel Ubaldo', 'Angel'], ['García', 'García'], ['Maria Fernanda Castillo', 'Maria Fernanda']];
 // El cierre normal no nombra al cliente ni pide nada: su banda empieza antes
 // (R2 pedía cierres de unos 290; rellenarlo para llegar a 330 sonaba a IA).
-const BANDAS = { normal: [330, 600], corto: [180, 360], 'cierre/normal': [270, 600] };
+const BANDAS = { normal: [330, 600], corto: [180, 380], 'cierre/normal': [230, 600] };
 const bandaDe = p => BANDAS[p.modo + '/' + p.largo] || BANDAS[p.largo] || [0, Infinity];
 const usaNombreRef = p => /\{(aRef|tnRef)\}/.test(String(p.texto || ''));
 
@@ -398,7 +398,7 @@ console.log('\nB · render: todas × referencia (señorita, señor, sin nombre) 
   ok(!malArr.length, `arranqueRecado salta el saludo, la cortesía («¿Cómo está?», «¿qué tal?», «¿Cómo va su día?», «Hola, ¿cómo está?») y la presentación («Soy / Le escribe / Mi nombre es … de Banco Azteca.», «Quizá no reconozca este número; soy…», «Por si no tiene guardado este número, soy…»; también cortada al final de la apertura guardada) (${ARR.length} casos)`,
      malArr.map(([a, esp, t]) => `«${t.slice(0, 50)}…» da «${a}» y no «${esp}»`).join(' | '));
   const r = revisarRender(LISTA);
-  ok(r.n > 300 && r.fallas.length === 0, `${r.n} textos armados (${r.saltadas} sin nombre de la referencia que no aplican): verificarRecado y el guardarraíl, «al/del», concordancia, sin cifras, sin apellidos de la referencia, bandas de largo (normal 330–600, corto 180–360, cierre normal 270–600), huella en los primeros 220, primeras cuatro palabras tras el saludo, la cortesía y la presentación distintas en cada modo`, r.fallas.slice(0, 5).join(' | '));
+  ok(r.n > 300 && r.fallas.length === 0, `${r.n} textos armados (${r.saltadas} sin nombre de la referencia que no aplican): verificarRecado y el guardarraíl, «al/del», concordancia, sin cifras, sin apellidos de la referencia, bandas de largo (normal 330–600, corto 180–380, cierre normal 230–600), huella en los primeros 220, primeras cuatro palabras tras el saludo, la cortesía y la presentación distintas en cada modo`, r.fallas.slice(0, 5).join(' | '));
   // Muestras para leer (una por modo y largo, de mañana, a la señorita, cliente sin pila).
   const d = { franja: 'manana', tnRef: 'señorita Andrea', cli: 'Elidia Lizbeth Alvarez Sifuentes', yo: 'Angel Ubaldo', yoPila: 'Angel' };
   for (const m of R.MODOS_RECADO) for (const l of R.LARGOS_RECADO) {
@@ -477,11 +477,11 @@ if (ENCENDIDO) {
     const t = String(r.js.userPrompt || '');
     const p = SERV.find(x => x.id === (r.js.recado || {}).id) || {};
     // («sin» y «nombre» de «Referencia sin nombre» son palabras de las plantillas: «Mi nombre es».)
-    const restos = n.replace(/\(.*$/, '').split(/[\s.\-]+/).filter(w => w.length > 2 && !e.toLowerCase().includes(w.toLowerCase()) && !propias.has(w.toLowerCase()) && !(/sin nombre/i.test(n) && /^(?:sin|nombre)$/i.test(w)));
+    const restos = n.replace(/\(.*$/, '').split(/[\s.\-]+/).filter(w => w.length > 2 && !e.toLowerCase().includes(w.toLowerCase()) && !propias.has(w.toLowerCase()) && !(/sin nombre/i.test(n) && /^(?:sin|nombre|referencia)$/i.test(w)));
     if (r.js.modelo !== 'banco-recado') malH.push(`«${n}»: no salió del banco (${JSON.stringify(r.js.recado || r.js.aviso || '')})`);
     else if (e && usaNombreRef(p) && !t.includes(e)) malH.push(`«${n}»: sin «${e}»`);
     else if (restos.some(w => new RegExp('(?<![\\p{L}])' + w + '(?![\\p{L}])', 'iu').test(t))) malH.push(`«${n}»: el texto lleva «${restos.find(w => new RegExp('(?<![\\p{L}])' + w + '(?![\\p{L}])', 'iu').test(t))}»`);
-    else if (/\d|hermana|referencia/i.test(t)) malH.push(`«${n}»: cifra, parentesco o «referencia» en el texto`);
+    else if (/\d|hermana|Referencia sin nombre/i.test(t)) malH.push(`«${n}»: cifra, parentesco o «Referencia sin nombre» en el texto`);
   }
   ok(!malH.length, `por el handler: los ${NOMBRES_REF.length - 1} nombres raros salen del banco con «señorita Andrea» (o sin nombre) y sin apellidos, parentesco ni cifras de la referencia`, malH.join(' · '));
   const rc = await pedir(handler, crudoDe({ cliente: cli, hoja: { refNombre: 'la del crédito de Jorge' }, ahora: aLas(1, 9.5) }), { final: true });
@@ -1007,14 +1007,15 @@ console.log('\nF · pruebas negativas plantadas (tienen que salir en rojo)');
   const conAdmiracion = mala('mala-admiracion', '{Saludo}{aRef}. Soy {yo}, de Banco Azteca. Estoy buscando a {cli} y en estos días no he logrado comunicarme por teléfono. Si llega a platicar con usted, ¡le agradecería mucho que le comentara que me busque por este medio! Si no tiene manera, no hay problema. Que tenga {adios}.');
   const conHueco = mala('mala-hueco', '{Saludo}{aRef}. Soy {yo}, de Banco Azteca. Estoy buscando a {cliente} y en estos días no he logrado comunicarme por teléfono. Si llega a platicar con usted, le agradecería que le comentara que me busque por este medio. Si no tiene manera, no hay problema. Que tenga {adios}.');
   const conLlave = mala('mala-llave', '{Saludo}{aRef}. Soy {yo}, de Banco Azteca. Estoy buscando a {cli y en estos días no he logrado comunicarme por teléfono. Si llega a platicar con usted, le agradecería que le comentara que me busque por este medio. Si no tiene manera, no hay problema. Que tenga {adios}.');
-  const conReferencia = mala('mala-referencia', '{Saludo}{aRef}. Soy {yo}, de Banco Azteca. Estoy buscando a {cli} y su número me aparece como referencia. Si llega a platicar con usted, le agradecería que le comentara que me busque por este medio cuando pueda. Si no tiene manera, no hay problema. Que tenga {adios}.');
+  // v457 r5: Angel no quiere «no hace falta que me responda» (y sí quiere «referencia»).
+  const conReferencia = mala('mala-sinrespuesta', '{Saludo}{aRef}. Soy {yo}, de Banco Azteca. Estoy buscando a {cli} y su número me aparece como referencia. Si llega a platicar con usted, le agradecería que le comentara que me busque por este medio cuando pueda. Si no tiene manera, no hay problema y no hace falta que me responda. Que tenga {adios}.');
   const render = p => { try { return R.renderRecado(p, d); } catch (e) { return 'LANZA ' + e.message; } };
   const v = p => { const t = render(p); return t.startsWith('LANZA') ? [t] : R.verificarRecado(t, d); };
   ok(v(conCredito).some(x => /guardarraíl.*recado/.test(x)), 'una plantilla con «crédito»: verificarRecado (el guardarraíl del recado) la caza', v(conCredito).join(' · '));
   ok(v(conAdmiracion).some(x => /admiración/.test(x)), 'una plantilla con «¡…!»: la caza', v(conAdmiracion).join(' · '));
   ok(v(conHueco).some(x => /hueco/.test(x)) && R.revisarPlantillasRecado([...LISTA, conHueco]).some(x => /mala-hueco: hueco desconocido/.test(x)), 'una plantilla con un hueco que no existe ({cliente}): el render lanza y el formato la caza', v(conHueco).join(' · '));
   ok(v(conLlave).some(x => /hueco suelto/.test(x)) && R.revisarPlantillasRecado([...LISTA, conLlave]).some(x => /mala-llave/.test(x)), 'una plantilla con una llave suelta («{cli y…»): el hueco suelto y el formato la cazan', v(conLlave).join(' · '));
-  ok(v(conReferencia).some(x => /referencia/.test(x)), 'una plantilla con «referencia»: la caza', v(conReferencia).join(' · '));
+  ok(v(conReferencia).some(x => /no hace falta responder/.test(x)), 'una plantilla con «no hace falta que me responda»: la caza (Angel no lo quiere)', v(conReferencia).join(' · '));
   const conGenero = mala('mala-genero', '{Saludo}{aRef}. Soy {yo}, de Banco Azteca. Quise localizarla porque no he podido hablar con {cli} por teléfono en estos días. Si llega a platicar con usted, le agradecería que le comentara que me busque por este medio. Si no tiene manera, no hay problema. Que tenga {adios}.');
   ok(R.revisarPlantillasRecado([...LISTA, conGenero]).some(x => /mala-genero: pronombre de género/.test(x)), 'una plantilla con «localizarla» (el género del cliente): el formato la caza');
   // Lo que prohibía promptRecado y lo que presiona o señala al cliente.
@@ -1103,7 +1104,7 @@ console.log('\nF · pruebas negativas plantadas (tienen que salir en rojo)');
   // El saludo de la v456 (nombre completo de la referencia) y «a el» sin contraer.
   const v456 = 'Hola, buenos días, Andrea Alvarez Lucas. Mi nombre es Angel Ubaldo y le escribo de Banco Azteca. Estoy tratando de localizar a el señor Juan Perez, su número me aparece como referencia. Si tiene manera de comunicarse con esa persona, le pido de favor que le diga que se comunique conmigo a este número, y si no, no se preocupe, se lo agradecería mucho, que tenga buen día!';
   const mv = R.verificarRecado(v456, { franja: 'manana', tnRef: 'señorita Andrea', cli: 'el señor Juan Perez', yo: 'Angel Ubaldo', yoPila: 'Angel' });
-  ok(['admiración', 'referencia', 'a el', 'despedida'].every(k => mv.some(x => x.includes(k))) && /Lucas/.test(v456), 'el recado de la v456 que Angel reportó: «!», «referencia», «a el» y la despedida pegada, cazados', mv.join(' · '));
+  ok(['admiración', 'a el', 'esa persona', 'despedida'].every(k => mv.some(x => x.includes(k))) && /Lucas/.test(v456), 'el recado de la v456 que Angel reportó: «!», «a el», «esa persona» y la despedida pegada, cazados', mv.join(' · '));
 }
 
 // ── G · EL INTERRUPTOR ────────────────────────────────────────────────

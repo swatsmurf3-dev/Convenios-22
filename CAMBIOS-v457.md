@@ -73,8 +73,11 @@ diagnóstico. Pasa, por ejemplo, sin nombre del gestor o si ninguna plantilla pa
 - **Las 4 primeras palabras se cuentan después del saludo, de la cortesía y de la presentación.** Su
   voz abre con «Soy Angel…» en 27 de sus 30 primeros mensajes, y eso no es lo que él llama «empieza
   igual».
-- **«Tengo su número como contacto de…»** en lugar de «referencia». Así no le dice a un tercero que
-  la clienta llenó una solicitud (secreto bancario, LIC 142).
+- **Dice que le escribe porque su número aparece como referencia** (Angel, r5: «no me gusta que no
+  comente que la contacto porque es referencia»). La lectura prudente (secreto bancario, LIC 142)
+  era no decirlo; Angel decidió decirlo. Va en los 21 recados de primer contacto y de teléfono muerto.
+- **Nunca dice «no hace falta que me responda»** ni nada parecido (Angel, r5). La revisión lo
+  rechaza.
 - **«de Banco Azteca» se queda** como en sus mensajes. Ninguna norma lo prohíbe frente a un tercero;
   si cumplimiento pide otra cosa, es un cambio de texto.
 - **Un cliente guardado apellido-nombre se reordena solo cuando es claro.**
@@ -101,7 +104,7 @@ diagnóstico. Pasa, por ejemplo, sin nombre del gestor o si ninguna plantilla pa
   - **Selección por el handler real:** 40 referencias de 15 clientes en 30 días, sin repetir al mismo
     teléfono, distintas entre referencias del mismo cliente y sin gastar al regenerar.
   - **Interruptor:** apagado es la v456 byte por byte.
-  - **Pruebas negativas plantadas:** «crédito», «!», hueco suelto, «referencia», «esa persona», dos
+  - **Pruebas negativas plantadas:** «crédito», «!», hueco suelto, «no hace falta que me responda», «esa persona», dos
     que empiezan igual y la selección vieja. Todas salen en rojo, también el recado que reportó
     Angel.
 - Los 29 pasos node del CI dan rc=0 con el banco encendido y apagado.
