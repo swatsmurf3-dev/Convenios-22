@@ -120,6 +120,9 @@ class MensajeSheet : AppCompatActivity() {
          */
         const val EXTRA_DE_KOTLIN = "deKotlin"
 
+        /** v450: la clave del cliente (vacía con un número libre), para su oferta recordada. */
+        const val EXTRA_CLIENTE = "clienteClave"
+
         /**
          * Valores de "Qué mandar" que NO son una plantilla, sino
          * "escríbelo con la IA". Con cualquier otro, los controles del
@@ -208,6 +211,17 @@ class MensajeSheet : AppCompatActivity() {
     private var tecladoArriba = false
 
     private fun corto(): Boolean = Gala.MENSAJE && Gala.MENSAJE_CORTO
+
+    // ── v450 · LA HOJA RÁPIDA (Gala.MENSAJE_RAPIDO) ───────────────────
+    /** El cliente de esta hoja (EXTRA_CLIENTE; vacío con un número libre). */
+    private var clienteActual = ""
+    /** De quién es el monto que está en la caja (al cambiar de cliente se vuelve a llenar). */
+    private var ofertaDe: String? = null
+    private var escribiendoOferta = false
+
+    /** Cobrar a un cliente con la hoja corta: una pantalla, la oferta y «Escribir mensaje». */
+    private fun rapido(): Boolean = corto() && Gala.MENSAJE_RAPIDO && destinoSel == "cliente" &&
+        propositoSel == "cobrar" && vivos.any { it.clave == "oferta" }
 
     private var destinos = JSONArray()
     private var propositos = JSONArray()
@@ -305,6 +319,7 @@ class MensajeSheet : AppCompatActivity() {
         toolbar?.setNavigationOnClickListener { finish() }
         if (Gala.MENSAJE) montarGala()
         if (corto()) montarCorto()
+        if (corto() && Gala.MENSAJE_RAPIDO) montarRapido()
 
         btnGenerar.setOnClickListener { generar() }
         btnLapiz.setOnClickListener { activarEdicion() }
@@ -340,6 +355,7 @@ class MensajeSheet : AppCompatActivity() {
 
     private fun pintar(datos: Bundle) {
         deKotlin = datos.getBoolean(EXTRA_DE_KOTLIN, false)
+        clienteActual = datos.getString(EXTRA_CLIENTE) ?: ""
         destinos = leerArray(datos.getString(EXTRA_DESTINOS))
         propositos = leerArray(datos.getString(EXTRA_PROPOSITOS))
         campos = leerArray(datos.getString(EXTRA_CAMPOS))
@@ -888,7 +904,7 @@ class MensajeSheet : AppCompatActivity() {
      */
     private fun pintarGenerando() {
         btnGenerar.isEnabled = !generando
-        btnGenerar.text = if (generando) "Generando…" else "Generar mensaje"
+        btnGenerar.text = if (generando) "Generando…" else if (rapido()) "Escribir mensaje" else "Generar mensaje"
         progreso.visibility = if (generando) View.VISIBLE else View.GONE
         if (Gala.MENSAJE) {
             // v438: en oro; generando, oro tenue con la barra dentro.
@@ -927,6 +943,10 @@ class MensajeSheet : AppCompatActivity() {
         // plano, no entraba en los grupos, y la extensión o el monto
         // nunca llegaban a JS aunque la pantalla los mostrara puestos.
         // Sin hoja, ese segundo camino ya no existe.
+        // v450 · La oferta del cliente se recuerda 7 días (vacía = ya no tiene).
+        if (rapido() && clienteActual.isNotEmpty()) {
+            GalaEstado.anotarOferta(this, clienteActual, findViewById<EditText>(R.id.msOfertaMonto).text?.toString())
+        }
         val valores = MensajeCampos.valores(vivos)
 
         // ═══ SIN ESTO, GENERAR NO GENERA ═══
@@ -1115,7 +1135,8 @@ class MensajeSheet : AppCompatActivity() {
                 }
             }
             val apagada = plantilla && s.titulo != "Qué mandar" && s.titulo != "A quién le llega"
-            val ver = opcionesAbiertas || (captura && !apagada)
+            // v450 · En la hoja rápida, con «Cambiar» cerrado, no se ve ninguna sección.
+            val ver = opcionesAbiertas || (captura && !apagada && !rapido())
             s.tarjeta.visibility = if (ver) View.VISIBLE else View.GONE
         }
         val fila = findViewById<View>(R.id.msResumen)
@@ -1129,6 +1150,90 @@ class MensajeSheet : AppCompatActivity() {
             text = if (opcionesAbiertas) "Listo" else "Cambiar"
             contentDescription = if (opcionesAbiertas) "Listo, esconder las opciones" else "Cambiar cómo va a salir: $texto"
         }
+        aplicarRapido()
+    }
+
+    // ══ v450 · LA HOJA RÁPIDA (Gala.MENSAJE_RAPIDO) ══════════════════
+
+    /** La caja del monto: su vidrio y lo que pasa al teclear. Una vez, en onCreate. */
+    private fun montarRapido() {
+        findViewById<View>(R.id.msOfertaCaja).background = MensajeCamposGala.fondoEntrada(this)
+        findViewById<EditText>(R.id.msOfertaMonto).addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                if (escribiendoOferta) return
+                ponerOferta(s?.toString(), null)
+            }
+        })
+    }
+
+    /**
+     * Lo que se ve con la hoja rápida: con «Cambiar» cerrado, solo el
+     * cliente, la oferta y «Así va a salir»; con «Cambiar» abierto, todo lo
+     * de la v446 (a quién, para qué y las secciones). Fuera de Cobrar a un
+     * cliente, la hoja corta de siempre.
+     */
+    private fun aplicarRapido() {
+        if (!corto() || !Gala.MENSAJE_RAPIDO) return
+        val r = rapido()
+        val bloque = findViewById<View>(R.id.msOferta)
+        bloque.visibility = if (r) View.VISIBLE else View.GONE
+        val escondido = r && !opcionesAbiertas
+        for (id in intArrayOf(R.id.msDestinos, R.id.msRotuloPara, R.id.msPropositos)) {
+            findViewById<View>(id)?.visibility = if (escondido) View.GONE else View.VISIBLE
+        }
+        if (!generando) btnGenerar.text = if (r) "Escribir mensaje" else "Generar mensaje"
+        if (!r) return
+
+        // Otro cliente: la caja se llena con lo que ya tenía (la oferta escrita,
+        // o la recordada de los últimos 7 días, con su fecha).
+        if (ofertaDe != clienteActual) {
+            ofertaDe = clienteActual
+            val campo = (vivos.firstOrNull { it.clave == "oferta" }?.ancla as? EditText)?.text?.toString()
+            val escrita = OfertaRapida.montoDe(campo)
+            val recordada = if (escrita == null && campo.isNullOrBlank() && clienteActual.isNotEmpty())
+                GalaEstado.ofertaRecordada(this, clienteActual) else null
+            ponerOferta(escrita ?: recordada?.monto ?: "", recordada, enCaja = true)
+        } else {
+            // Un repintado rehízo las secciones: la oferta vuelve a su campo.
+            ponerOferta(findViewById<EditText>(R.id.msOfertaMonto).text?.toString(), null)
+        }
+    }
+
+    /**
+     * El monto de la caja → la frase en el campo «Oferta autorizada en PAX»
+     * (lo que viaja al generar). Vacío = sin oferta: se borra la frase, pero
+     * una oferta escrita a mano en «Cambiar» no se toca.
+     */
+    private fun ponerOferta(monto: String?, recordada: OfertaRapida.Recordada?, enCaja: Boolean = false) {
+        val caja = findViewById<EditText>(R.id.msOfertaMonto)
+        if (enCaja) {
+            escribiendoOferta = true
+            try { caja.setText(OfertaRapida.digitos(monto)) } finally { escribiendoOferta = false }
+        }
+        val frase = OfertaRapida.frase(monto)
+        val campo = vivos.firstOrNull { it.clave == "oferta" }?.ancla as? EditText
+        if (campo != null) {
+            val actual = campo.text?.toString() ?: ""
+            when {
+                frase != null && actual != frase -> campo.setText(frase)
+                frase == null && OfertaRapida.montoDe(actual) != null -> campo.setText("")
+            }
+        }
+        val fraseTv = findViewById<TextView>(R.id.msOfertaFrase)
+        fraseTv.visibility = if (frase != null) View.VISIBLE else View.GONE
+        fraseTv.text = frase ?: ""
+        val pista = findViewById<TextView>(R.id.msOfertaPista)
+        val oro = frase != null
+        findViewById<TextView>(R.id.msOfertaPeso).setTextColor(ContextCompat.getColor(this, if (oro) R.color.gala_oro_claro else R.color.gala_apagado))
+        when {
+            recordada != null -> pista.text = OfertaRapida.etiqueta(recordada.ms, System.currentTimeMillis(), java.util.TimeZone.getDefault())
+            frase == null -> pista.text = "vacío = sin oferta"
+            enCaja -> pista.text = "la que ya tenía"
+            else -> pista.text = "va en el mensaje"
+        }
+        caja.contentDescription = if (frase == null) "Oferta de PAX, sin oferta. Escribe solo el monto." else "Oferta de PAX: " + (OfertaRapida.monto(monto) ?: "")
     }
 
     private fun alternarOpciones() {

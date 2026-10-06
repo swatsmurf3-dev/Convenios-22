@@ -100,6 +100,21 @@ abstract class MensajesCasos(modoSol: Boolean) : Base(modoSol) {
         foto(raiz)
     }
 
+    /** v450: la hoja rápida con la oferta recordada de hace 1 día (Gala.MENSAJE_RAPIDO). */
+    @Test fun hojaRapidaConOferta() {
+        org.junit.Assume.assumeTrue("Gala.MENSAJE_RAPIDO apagado", mx.controla.convau.Gala.MENSAJE_RAPIDO)
+        val (clave, _) = CarteraDePrueba.primero {
+            it["tipo"] == "convenio" && (it["pagosRealizados"] as Long) < (it["numeroPagos"] as Long) - 6
+        }
+        val ctx = mx.controla.convau.PrefsNativas.contexto() ?: error("sin contexto")
+        mx.controla.convau.GalaEstado.anotarOferta(ctx, clave, "980")
+        try {
+            foto(Montaje.raiz(abrirDesde { check(MensajeNativo.abrirCliente(it, clave)) { MensajeNativo.ultimoMotivo() } }))
+        } finally {
+            mx.controla.convau.GalaEstado.anotarOferta(ctx, clave, "")
+        }
+    }
+
     @Test fun numeroLibre() {
         foto(Montaje.raiz(abrirDesde { check(MensajeNativo.abrirLibre(it, "cobrar")) { MensajeNativo.ultimoMotivo() } }))
     }

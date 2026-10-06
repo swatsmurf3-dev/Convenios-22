@@ -188,6 +188,102 @@
                 </LinearLayout>
             </LinearLayout>
 
+            <!--
+              v450 · La oferta de PAX con solo el monto (Gala.MENSAJE_RAPIDO): la
+              frase ya va puesta; vacío = sin oferta. MensajeSheet la escribe en
+              el campo «Oferta autorizada en PAX» y la recuerda 7 días.
+            -->
+            <LinearLayout
+                android:id="@+id/msOferta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:baselineAligned="true"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:fontFamily="@font/gala_sans_semi"
+                        android:letterSpacing="0.2"
+                        android:text="Oferta de PAX"
+                        android:textAllCaps="true"
+                        android:textColor="@color/gala_tenue"
+                        android:textSize="10.5sp" />
+
+                    <TextView
+                        android:id="@+id/msOfertaPista"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/gala_sans"
+                        android:maxLines="1"
+                        android:text="vacío = sin oferta"
+                        android:textColor="@color/gala_apagado"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/msOfertaCaja"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical"
+                    android:minHeight="64dp"
+                    android:orientation="horizontal"
+                    android:paddingStart="18dp"
+                    android:paddingEnd="12dp">
+
+                    <TextView
+                        android:id="@+id/msOfertaPeso"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/gala_serif"
+                        android:importantForAccessibility="no"
+                        android:includeFontPadding="false"
+                        android:text="$"
+                        android:textColor="@color/gala_apagado"
+                        android:textSize="28sp" />
+
+                    <EditText
+                        android:id="@+id/msOfertaMonto"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:background="@android:color/transparent"
+                        android:fontFamily="@font/gala_serif"
+                        android:hint="Solo el monto"
+                        android:importantForAutofill="no"
+                        android:inputType="number"
+                        android:maxLength="11"
+                        android:minHeight="56dp"
+                        android:padding="0dp"
+                        android:textColor="@color/gala_tinta"
+                        android:textColorHint="@color/gala_apagado"
+                        android:textSize="28sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/msOfertaFrase"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:fontFamily="@font/gala_sans"
+                    android:lineSpacingMultiplier="1.3"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:textColor="@color/gala_secundario"
+                    android:textSize="13.5sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+
             <TextView
                 android:id="@+id/msRotuloPara"
                 android:layout_width="match_parent"

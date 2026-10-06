@@ -199,6 +199,16 @@ object Gala {
      */
     const val INTRO_RONDA = true
 
+    /**
+     * v450 · La hoja Mensaje rápida (sobre MENSAJE_CORTO): para Cobrar a un
+     * cliente, una pantalla con la oferta de PAX (solo el monto; la frase ya
+     * va puesta y se recuerda 7 días por cliente, OfertaRapida en nucleo) y
+     * «Escribir mensaje», que sale como la última vez. Todo lo demás (a quién,
+     * para qué, situación, cifras, detalles) queda detrás de «Cambiar».
+     * false = la hoja corta de la v446.
+     */
+    const val MENSAJE_RAPIDO = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

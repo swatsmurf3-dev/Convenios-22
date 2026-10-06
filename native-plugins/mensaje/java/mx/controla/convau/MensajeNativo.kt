@@ -234,6 +234,8 @@ object MensajeNativo {
             putString(MensajeSheet.EXTRA_ACCIONES, JsonJs.stringify(c["acciones"]))
             putString(MensajeSheet.EXTRA_ESTADO, JsonJs.stringify(c["estado"]))
             putBoolean(MensajeSheet.EXTRA_DE_KOTLIN, true)
+            // v450 · Para recordar la oferta de PAX de ESTE cliente (Gala.MENSAJE_RAPIDO).
+            putString(MensajeSheet.EXTRA_CLIENTE, if (e.destino == "cliente") e.clienteClave ?: "" else "")
         }
     }
 
