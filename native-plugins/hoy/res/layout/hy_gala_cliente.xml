@@ -5,6 +5,7 @@
   con su pin y las etiquetas (RUTA, SIN TEL.), y a la derecha el botón de
   llamar en oro (punteado y apagado si no hay teléfono). Tocar el renglón
   abre la ficha; el botón marca. El vidrio del grupo lo pone el código.
+  v454 · Debajo, la marca de hoy (hgcMarca, oculta si no hay).
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -123,6 +124,23 @@
                     android:textSize="10.5sp"
                     android:visibility="gone" />
             </LinearLayout>
+
+            <!-- v454 · La marca de hoy («Escrito 10:42»), solo si la tiene (GalaMarca). -->
+            <TextView
+                android:id="@+id/hgcMarca"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:drawablePadding="5dp"
+                android:ellipsize="end"
+                android:gravity="center_vertical"
+                android:importantForAccessibility="no"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textAppearance="@style/TextAppearance.Gala.Nota"
+                android:textSize="12sp"
+                android:visibility="gone"
+                tools:text="Escrito 10:42" />
         </LinearLayout>
     </LinearLayout>
 

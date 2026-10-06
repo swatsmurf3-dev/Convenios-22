@@ -128,6 +128,38 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         foto(Montaje.raiz(act))
     }
 
+    /**
+     * v454 · Lo que deja la mañana: un escrito, un WhatsApp y una ficha vista
+     * en los primeros de la lista, con su hora (Gala.MARCAS_EN_HOY).
+     */
+    private fun marcar(ids: List<String>) {
+        val ctx = mx.controla.convau.PrefsNativas.contexto() ?: error("sin contexto")
+        val tipos = listOf(mx.controla.convau.MarcasHoy.Tipo.ESCRITO, mx.controla.convau.MarcasHoy.Tipo.WHATSAPP,
+            mx.controla.convau.MarcasHoy.Tipo.VISTA, mx.controla.convau.MarcasHoy.Tipo.ESCRITO)
+        for ((i, k) in ids.take(tipos.size).withIndex()) mx.controla.convau.GalaEstado.anotarMarca(ctx, k, tipos[i])
+    }
+
+    @Test fun galaZonaMarcas() {
+        soloGala()
+        val act = abrir()
+        val clave = zonaMasLarga(act)
+        val dia = Montaje.leer(gala(act), "dia") as mx.controla.convau.HoyGala.Dia
+        marcar(dia.zonas.first { it.clave == clave }.porVisitar.map { it.clienteId })
+        Montaje.llamar(gala(act), "abrirZona", clave)
+        Montaje.llamar(gala(act), "repintarMarcas")
+        foto(Montaje.raiz(act))
+    }
+
+    @Test fun galaRutaMarcas() {
+        soloGala()
+        val act = abrir()
+        val dia = Montaje.leer(gala(act), "dia") as mx.controla.convau.HoyGala.Dia
+        marcar(dia.paradas.map { it.clienteId })
+        Montaje.llamar(gala(act), "abrirRuta")
+        Montaje.llamar(gala(act), "repintarMarcas")
+        foto(Montaje.raiz(act))
+    }
+
     @Test fun galaDiaVacio() {
         soloGala()
         foto(Montaje.raiz(abrir(clientes = emptyList(), ruta = "[]")))

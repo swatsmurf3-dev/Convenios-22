@@ -32,6 +32,8 @@ class CarteraGalaAdapter(
     private val alWhatsApp: (ClientesGala.Cli) -> Unit,
     /** v445 · La marca de hoy del cliente (Gala.MARCAS_HOY): vista, escrito o WhatsApp. */
     private val marca: (ClientesGala.Cli) -> MarcasHoy.Estado = { MarcasHoy.NADA },
+    /** v454 · true en la pestaña «Escritos hoy»: cada Escrito dice cuándo toca el seguimiento. */
+    private val conSeguimiento: () -> Boolean = { false },
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private companion object {
@@ -202,13 +204,17 @@ class CarteraGalaAdapter(
             val dias = semana(c)
             val texto = textoSemana(dias)
             val hoy = if (Gala.MARCAS_HOY) marca(c) else MarcasHoy.NADA
-            val textoHoy = MarcasHoy.texto(hoy, java.util.TimeZone.getDefault())
+            val tz = java.util.TimeZone.getDefault()
+            // v454 · Con su seguimiento en «Escritos hoy» (Gala.TOCA_SEGUIMIENTO).
+            val linea = MarcasHoy.linea(hoy, System.currentTimeMillis(), tz, Gala.TOCA_SEGUIMIENTO && conSeguimiento())
+            val textoHoy = linea?.leer ?: MarcasHoy.texto(hoy, tz)
             if (Gala.MARCAS_HOY && textoHoy != null) {
                 // v445 · La marca de hoy manda sobre el día del último mensaje.
                 puntos.visibility = View.GONE
-                pintarMarca(hoy.tipo, textoHoy)
+                if (linea != null) GalaMarca.pintar(mensaje, linea) else pintarMarca(hoy.tipo, textoHoy)
                 // Escrito: el renglón se apaga (como las zonas terminadas en Hoy).
-                if (hoy.hecho && !c.eco) alfa = 0.5f
+                // v454 · Menos cuando toca el seguimiento: falta hacer algo.
+                if (hoy.hecho && !c.eco && linea?.toca != true) alfa = 0.5f
             } else if (Gala.MENSAJE_EN_TEXTO) {
                 puntos.visibility = View.GONE
                 pintarMensaje(dias)

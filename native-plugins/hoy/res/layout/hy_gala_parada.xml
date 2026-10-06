@@ -5,7 +5,8 @@
   nombre, la cifra a la derecha (o «Sin cifra»), el número de cliente en
   mono, «zona · N días» y «pago requerido» (o «el banco no la mandó»).
   Tocarla abre la ficha; el botón de la derecha (v443, hgpWhats, oculto de
-  entrada) abre WhatsApp.
+  entrada) abre WhatsApp. v454 · Debajo, la marca de hoy (hgpMarca, oculta
+  si no hay).
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -106,6 +107,23 @@
                 android:textAppearance="@style/TextAppearance.Gala.Nota"
                 tools:text="pago requerido" />
         </LinearLayout>
+
+        <!-- v454 · La marca de hoy («Escrito 10:42»), solo si la tiene (GalaMarca). -->
+        <TextView
+            android:id="@+id/hgpMarca"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:drawablePadding="5dp"
+            android:ellipsize="end"
+            android:gravity="center_vertical"
+            android:importantForAccessibility="no"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textAppearance="@style/TextAppearance.Gala.Nota"
+            android:textSize="12sp"
+            android:visibility="gone"
+            tools:text="Escrito 10:42" />
     </LinearLayout>
 
     <FrameLayout

@@ -1054,7 +1054,40 @@ el paso de la oferta, para cambiar el precio cuando el cliente la tiene.
 libre, responder y generando; `conexiones-mensaje`, `hoja-mensaje-bandera`
 y `compilar-local.py` completo.
 
-## 26. Decisiones y por qué
+## 26. v454 · Las marcas de hoy en Hoy y «Toca seguimiento» (`Gala.MARCAS_EN_HOY`, `Gala.TOCA_SEGUIMIENTO`)
+
+Lo eligió Angel de las ideas sacadas de cómo usa la app (la C): saber a quién
+ya le escribió también en Hoy, que es donde trabaja la zona, y ver en
+«Escritos hoy» a quién ya le toca el seguimiento.
+
+- **Hoy, dentro de una zona** («Por visitar») **y en la ruta del banco:**
+  debajo de cada cliente o parada, una línea chica con la marca de hoy, la
+  misma que en Clientes: «✓ Escrito 10:42» en oro, «WhatsApp 10:05» y «Vista
+  10:47» en gris. Sin marca, no hay línea (no gasta alto). No apaga el
+  renglón: en Hoy lo terminado es lo cobrado.
+- Al volver de una ficha o de WhatsApp, la zona o la ruta abierta se
+  repinta para que salga la marca nueva.
+- **«Escritos hoy» en Clientes:** a los 20 minutos de un mensaje (los del
+  banco de Angel, `SEGUIMIENTO_DESDE_MIN`), el renglón dice **«Toca
+  seguimiento»** con el reloj y deja de verse apagado. Antes de los 20
+  minutos, «Escrito 10:42» como siempre. Corto a propósito: va junto al
+  número de cliente. TalkBack lee «Escrito 10:42, toca seguimiento».
+- No sale si el envío no tiene hora (el Centro de envío de antes), si es de
+  otro día, si el seguimiento cae a las 21:00 o después, ni después de las
+  21:00 (CONDUSEF).
+- **La app no sabe si el cliente contestó** (WhatsApp no lo deja leer): por
+  eso dice que toca, no que no contestó.
+- Al volver a Clientes con «Escritos hoy» abierta, la lista se repinta
+  aunque no haya marcas nuevas: la hora avanzó.
+
+**Datos:** nada nuevo. Lo mismo que ya leía Clientes: `GalaEstado`
+(marcas), `MemoriaIA` (`iaHistorial`) y el avance del Centro de envío.
+
+**Cómo se comprueba:** `MarcasHoyTest` (`seguimientoCuandoToca`,
+`lineaDelRenglon`); fotos `galaZonaMarcas`, `galaRutaMarcas` y
+`escritosHoy`; `compilar-local.py` completo.
+
+## 27. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -1076,6 +1109,11 @@ y `compilar-local.py` completo.
   antes metía los primeros 5 (por orden de Firebase) en sus zonas; en Gala
   van todos a su renglón y de ahí a Clientes → Vencidos, agrupados por zona.
 - **Ruta del banco sin avance.** No hay dato de qué parada se visitó.
+  (v454: cada parada sí lleva su marca de hoy, Escrito o Vista, porque ese
+  dato existe desde la v445; sigue sin decir «visitada».)
+- **v454 · «Toca seguimiento» y no «Seguimiento 11:02».** La línea va junto
+  al número de cliente; la hora del seguimiento lo dejaba en «01…». Antes
+  de los 20 minutos basta la hora del escrito.
 - **Ficha: el cobro, los pagos y el convenio se quedan.** El tablero del
   lienzo era de un cliente sin cifras; un convenio necesita su cobro, su
   saldo y su historial a la vista. Van con la misma letra y el mismo vidrio.

@@ -135,6 +135,68 @@ object MarcasHoy {
         return if (e.ms == null) nombre else nombre + " " + hora(e.ms, zona)
     }
 
+    // ── v454 · El seguimiento y la línea del renglón ─────────────────
+
+    /**
+     * Minutos después del último mensaje para el seguimiento: los mismos con
+     * los que el banco de Angel ya escribe un seguimiento en vez de un primer
+     * mensaje (SEGUIMIENTO_DESDE_MIN en netlify/lib/banco-angel.mjs).
+     */
+    const val SEGUIMIENTO_MIN = 20
+
+    /** Hasta qué hora se contacta (CONDUSEF, CLAUDE.md §11): después, ningún seguimiento. */
+    const val HORA_FIN = 21
+
+    /**
+     * ¿Ya toca el seguimiento de este Escrito? Sí si es de hoy, con hora, y
+     * ya pasaron SEGUIMIENTO_MIN minutos. No si no es Escrito, no se sabe la
+     * hora (un envío del Centro de antes), no es de hoy, o el seguimiento
+     * cae a las 21:00 o después (y tampoco después de las 21:00). La app no
+     * sabe si el cliente contestó: por eso dice que toca, no que no contestó.
+     */
+    fun tocaSeguimiento(e: Estado, ahoraMs: Long, zona: TimeZone): Boolean {
+        if (e.tipo != Tipo.ESCRITO) return false
+        val ms = e.ms ?: return false
+        val hoy = dia(ahoraMs, zona)
+        if (dia(ms, zona) != hoy) return false
+        val desde = ms + SEGUIMIENTO_MIN * 60_000L
+        if (dia(desde, zona) != hoy || horaDelDia(desde, zona) >= HORA_FIN) return false
+        if (horaDelDia(ahoraMs, zona) >= HORA_FIN) return false
+        return ahoraMs >= desde
+    }
+
+    private fun horaDelDia(ms: Long, zona: TimeZone): Int =
+        Calendar.getInstance(zona).apply { timeInMillis = ms }.get(Calendar.HOUR_OF_DAY)
+
+    /** El ícono de la línea; la pantalla lo cambia por su dibujo. */
+    enum class Icono { PALOMITA, RELOJ, WHATSAPP, OJO }
+
+    /**
+     * La línea de la marca en un renglón: el texto, su ícono, si va en oro
+     * (si no, tenue), lo que lee TalkBack y si toca el seguimiento (el
+     * renglón no se apaga: falta hacer algo).
+     */
+    data class Linea(val texto: String, val icono: Icono, val oro: Boolean, val leer: String, val toca: Boolean = false)
+
+    /**
+     * La línea de la marca: «Escrito 10:42», «Vista 10:47», «WhatsApp 10:05».
+     * Con `conSeguimiento` (la pestaña «Escritos hoy»), un Escrito al que ya
+     * le toca dice «Toca seguimiento» con el reloj; antes de los 20 minutos,
+     * la marca de siempre. Corto a propósito: va junto al número de cliente.
+     * null = nada que decir.
+     */
+    fun linea(e: Estado, ahoraMs: Long, zona: TimeZone, conSeguimiento: Boolean): Linea? {
+        val base = texto(e, zona) ?: return null
+        return when (e.tipo) {
+            Tipo.ESCRITO ->
+                if (conSeguimiento && tocaSeguimiento(e, ahoraMs, zona))
+                    Linea("Toca seguimiento", Icono.RELOJ, true, "$base, toca seguimiento", toca = true)
+                else Linea(base, Icono.PALOMITA, true, base)
+            Tipo.WHATSAPP -> Linea(base, Icono.WHATSAPP, false, base)
+            else -> Linea(base, Icono.OJO, false, base)
+        }
+    }
+
     /** La frase de la tarjeta «Donde ibas»: «Viste su ficha 10:47 · sin mensaje». Nunca vacía. */
     fun fraseDondeIbas(e: Estado, zona: TimeZone): String {
         val h = e.ms?.let { " " + hora(it, zona) } ?: ""
