@@ -6,6 +6,7 @@ import mx.controla.convau.ClientesGala
 import mx.controla.convau.EspejoCartera
 import mx.controla.convau.GalaEstado
 import mx.controla.convau.GrupoZona
+import mx.controla.convau.MarcasHoy
 import mx.controla.convau.MemoriaIA
 import mx.controla.convau.MensajeCrudo
 import mx.controla.convau.PrefsNativas
@@ -80,7 +81,35 @@ abstract class CarteraCasos(modoSol: Boolean) : Base(modoSol) {
 
     private fun abrirLista(g: Any, tipo: ClientesGala.Lista, zonaKey: String? = null, zonaTitulo: String? = null,
                            mensajes: ClientesGala.Mensajes = ClientesGala.Mensajes.TODOS) {
-        Montaje.llamar(g, "abrirLista", tipo, zonaKey, zonaTitulo, mensajes, false, true)
+        Montaje.llamar(g, "abrirLista", tipo, zonaKey, zonaTitulo, mensajes, false, true, ClientesGala.Hoy.TODOS)
+    }
+
+    /**
+     * v445 · Lo que deja una mañana de trabajo en Vencidos: escritos y un
+     * WhatsApp con su hora, la última ficha vista (sin mensaje) y el lugar
+     * desde el que se abrió. Los vencidos, en el orden de la lista.
+     */
+    private fun manana(g: Any): String {
+        val ctx = PrefsNativas.contexto() ?: error("sin contexto")
+        @Suppress("UNCHECKED_CAST")
+        val completos = Montaje.leer(g, "completos") as List<ClientesGala.Cli>
+        val r = ClientesGala.armar(ClientesGala.Lista.TODOS, completos, null, null, "vencido", "",
+            ClientesGala.Mensajes.TODOS, { false }, completos.size)
+        val vencidos = r.items.filterIsInstance<ClientesGala.Item.Renglon>().map { it.cli.clienteId }.distinct()
+        val hoy = System.currentTimeMillis()
+        val ids = vencidos.take(12)
+        for ((i, k) in ids.withIndex()) {
+            when (i % 4) {
+                0, 1 -> GalaEstado.anotarMarca(ctx, k, MarcasHoy.Tipo.ESCRITO)
+                2 -> GalaEstado.anotarMarca(ctx, k, MarcasHoy.Tipo.WHATSAPP)
+            }
+        }
+        // El 8.º no tiene marca (i % 4 == 3): solo vio su ficha.
+        val aqui = ids.getOrElse(7) { vencidos.first() }
+        GalaEstado.anotarMarca(ctx, aqui, MarcasHoy.Tipo.VISTA)
+        GalaEstado.guardarLugar(ctx, MarcasHoy.Lugar(ClientesGala.Lista.TODOS, null, null, "vencido",
+            ClientesGala.Mensajes.TODOS, ClientesGala.Hoy.TODOS, aqui, hoy))
+        return aqui
     }
 
     @Test fun inicio() { foto(Montaje.raiz(abrir())) }
@@ -155,6 +184,45 @@ abstract class CarteraCasos(modoSol: Boolean) : Base(modoSol) {
         Montaje.llamar(g, "ponerTextoBuscador", "zzzq")
         abrirLista(g, ClientesGala.Lista.TODOS)
         llega(act, CarteraContrato.Filtros(busqueda = "zzzq"))
+        foto(Montaje.raiz(act))
+    }
+
+    /** v445 · El inicio con «Donde ibas»: la última ficha vista, el siguiente y «Seguir en la lista». */
+    @Test fun dondeIbas() {
+        val act = abrir()
+        manana(gala(act))
+        Montaje.llamar(gala(act), "alVolver")
+        foto(Montaje.raiz(act))
+    }
+
+    /** v445 · «Seguir en la lista»: Vencidos, bajada hasta donde ibas, con el contorno y las marcas. */
+    @Test fun seguirEnLaLista() {
+        val act = abrir()
+        manana(gala(act))
+        val g = gala(act)
+        Montaje.llamar(g, "alVolver")
+        Montaje.llamar(g, "seguirEnLaLista")
+        llega(act, CarteraContrato.Filtros(estado = "vencido"))
+        // La cabecera pegada se pinta en medio del primer acomodo. El teléfono la
+        // vuelve a medir en el mismo cuadro (ViewRootImpl atiende el requestLayout
+        // pedido durante el acomodo); esta foto no tiene ViewRootImpl: se le pide.
+        Reloj.asentar(Montaje.raiz(act))
+        act.findViewById<android.view.View>(mx.controla.convau.R.id.crgPegada).requestLayout()
+        Reloj.asentar(Montaje.raiz(act))
+        foto(Montaje.raiz(act))
+    }
+
+    /** v445 · La pestaña «Por escribir»: sin los escritos ni los WhatsApp de hoy. */
+    @Test fun porEscribir() {
+        val act = abrir()
+        manana(gala(act))
+        val g = gala(act)
+        Montaje.llamar(g, "alVolver")
+        Montaje.poner(g, "estado", "vencido")
+        abrirLista(g, ClientesGala.Lista.TODOS)
+        llega(act, CarteraContrato.Filtros(estado = "vencido"))
+        Montaje.poner(g, "hoyFiltro", ClientesGala.Hoy.POR_ESCRIBIR)
+        Montaje.llamar(g, "pintarLista", false)
         foto(Montaje.raiz(act))
     }
 }

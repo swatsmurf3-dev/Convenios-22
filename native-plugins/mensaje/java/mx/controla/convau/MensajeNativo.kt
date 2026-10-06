@@ -480,6 +480,10 @@ object MensajeNativo {
         }
         envios++
         val ctx = hoja.applicationContext
+        // v445 · Le escribió desde la hoja: la marca «Escrito» de hoy en Clientes.
+        if (e.destino == "cliente" && e.relacion != "referencia") {
+            e.clienteClave?.let { GalaEstado.anotarMarca(ctx, it, MarcasHoy.Tipo.ESCRITO) }
+        }
         env.claveTurno?.let { k ->
             val cambios = MensajeCrudo.turnoAlEnviar(k, "gestor", texto, MemoriaIA.leer(ctx, "iaHistorial:$k"), System.currentTimeMillis())
             if (cambios.isNotEmpty()) {

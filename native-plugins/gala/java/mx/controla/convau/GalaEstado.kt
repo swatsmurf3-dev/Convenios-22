@@ -42,6 +42,8 @@ object GalaEstado {
     /** Pone al cliente al principio (sin repetirlo) y deja los últimos MAX_RECIENTES. */
     fun anotarReciente(ctx: Context, clienteId: String) {
         if (clienteId.isBlank()) return
+        // v445 · Abrir su ficha es también la marca «Vista» de hoy.
+        anotarMarca(ctx, clienteId, MarcasHoy.Tipo.VISTA)
         try {
             val lista = ArrayList<String>()
             lista.add(clienteId)
@@ -70,6 +72,58 @@ object GalaEstado {
     fun vistaZonas(ctx: Context): String = try {
         if (prefs(ctx).getString("vistaZonas", "mapa") == "lista") "lista" else "mapa"
     } catch (_: Throwable) { "mapa" }
+
+    // ── v445 · LAS MARCAS DE HOY Y DÓNDE IBAS (MarcasHoy) ────────────
+
+    private fun claveMarcas(dia: String) = "marcas:" + gestor() + ":" + dia
+
+    private fun hoy(): String = MarcasHoy.dia(System.currentTimeMillis(), java.util.TimeZone.getDefault())
+
+    /** clienteId → Marca de HOY. Vacío si no hay o si algo falla. */
+    fun marcasHoy(ctx: Context): Map<String, MarcasHoy.Marca> = try {
+        MarcasHoy.leer(prefs(ctx).getString(claveMarcas(hoy()), null))
+    } catch (err: Throwable) {
+        Traza.anota("GalaEstado.marcasHoy", err)
+        emptyMap()
+    }
+
+    /**
+     * Anota una marca de hoy (vista, escrito o WhatsApp) con la hora de
+     * ahora, y borra las de otros días de este gestor: solo vale el día.
+     */
+    fun anotarMarca(ctx: Context, clienteId: String, tipo: MarcasHoy.Tipo) {
+        if (!Gala.MARCAS_HOY || clienteId.isBlank()) return
+        try {
+            val p = prefs(ctx)
+            val clave = claveMarcas(hoy())
+            val nuevo = MarcasHoy.anotar(p.getString(clave, null), clienteId, tipo, System.currentTimeMillis())
+            val ed = p.edit().putString(clave, nuevo)
+            val prefijo = "marcas:" + gestor() + ":"
+            for (k in p.all.keys) if (k.startsWith(prefijo) && k != clave) ed.remove(k)
+            ed.apply()
+        } catch (err: Throwable) {
+            Traza.anota("GalaEstado.anotarMarca", err)
+        }
+    }
+
+    private fun claveLugar() = "lugar:" + gestor()
+
+    /** Desde qué lista se abrió la última ficha HOY (o null). */
+    fun lugar(ctx: Context): MarcasHoy.Lugar? = try {
+        MarcasHoy.leerLugar(prefs(ctx).getString(claveLugar(), null), System.currentTimeMillis(), java.util.TimeZone.getDefault())
+    } catch (err: Throwable) {
+        Traza.anota("GalaEstado.lugar", err)
+        null
+    }
+
+    fun guardarLugar(ctx: Context, l: MarcasHoy.Lugar) {
+        if (!Gala.MARCAS_HOY) return
+        try {
+            prefs(ctx).edit().putString(claveLugar(), MarcasHoy.guardarLugar(l)).apply()
+        } catch (err: Throwable) {
+            Traza.anota("GalaEstado.guardarLugar", err)
+        }
+    }
 
     fun ponerVistaZonas(ctx: Context, vista: String) {
         try {

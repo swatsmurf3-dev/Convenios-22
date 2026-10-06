@@ -160,6 +160,16 @@ object Gala {
      */
     const val ELEGIR_WHATSAPP = true
 
+    /**
+     * v445 · Lo que el gestor ya hizo hoy, en Clientes: las marcas Vista,
+     * Escrito y WhatsApp con su hora en cada renglón (los escritos se
+     * apagan), las pestañas «Todos · Por escribir · Escritos hoy», la cuenta
+     * «4 de 15 escritos» de cada grupo y la tarjeta «Donde ibas» del inicio
+     * con su «Seguir en la lista». Todo sale de MarcasHoy (nucleo, JUnit).
+     * false = los renglones, los filtros y el inicio de la v444.
+     */
+    const val MARCAS_HOY = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

@@ -116,6 +116,23 @@ class CarteraGala(private val act: CarteraSheet) {
     private val atSinMensaje = act.findViewById<View>(R.id.crgAtSinMensaje)
     private val atPendiente = act.findViewById<View>(R.id.crgAtPendiente)
     private val atCompletar = act.findViewById<View>(R.id.crgAtCompletar)
+    // v445 · Las pestañas de hoy y «Donde ibas» (Gala.MARCAS_HOY).
+    private val pestanas = act.findViewById<View>(R.id.crgPestanas)
+    private val pestanaTodos = act.findViewById<TextView>(R.id.crgPestanaTodos)
+    private val pestanaPor = act.findViewById<TextView>(R.id.crgPestanaPor)
+    private val pestanaEscritos = act.findViewById<TextView>(R.id.crgPestanaEscritos)
+    private val donde = act.findViewById<View>(R.id.crgDonde)
+    private val dondeLista = act.findViewById<TextView>(R.id.crgDondeLista)
+    private val dondeCliente = act.findViewById<View>(R.id.crgDondeCliente)
+    private val dondeJoya = act.findViewById<TextView>(R.id.crgDondeJoya)
+    private val dondeNombre = act.findViewById<TextView>(R.id.crgDondeNombre)
+    private val dondeFrase = act.findViewById<TextView>(R.id.crgDondeFrase)
+    private val dondeSigue = act.findViewById<View>(R.id.crgDondeSigue)
+    private val dondeSigueJoya = act.findViewById<TextView>(R.id.crgDondeSigueJoya)
+    private val dondeSigueNombre = act.findViewById<TextView>(R.id.crgDondeSigueNombre)
+    private val dondeSigueDetalle = act.findViewById<TextView>(R.id.crgDondeSigueDetalle)
+    private val dondeNadie = act.findViewById<View>(R.id.crgDondeNadie)
+    private val dondeSeguir = act.findViewById<TextView>(R.id.crgDondeSeguir)
 
     // ── ESTADO DE PRESENTACIÓN ───────────────────────────────────────
     private var modo = Modo.INICIO
@@ -133,6 +150,10 @@ class CarteraGala(private val act: CarteraSheet) {
     private var huellaRejilla = ""
     /** Ya se pidió una cartera sin filtros (para no pedirla en cada vuelta). */
     private var pidioCompleta = false
+    /** v445 · La pestaña de hoy: Todos · Por escribir · Escritos hoy. */
+    private var hoyFiltro = ClientesGala.Hoy.TODOS
+    /** v445 · Al reabrir desde «Donde ibas»: bajar la lista hasta este cliente (una vez). */
+    private var bajarA: String? = null
 
     // ── DATOS ────────────────────────────────────────────────────────
     private var kpiTotal = 0
@@ -148,12 +169,20 @@ class CarteraGala(private val act: CarteraSheet) {
 
     private val semanas = Semanas()
     private val adaptador = CarteraGalaAdapter(
-        alTocar = { c -> ocultarTeclado(); act.verFichaGala(c.clienteId) },
+        alTocar = { c -> ocultarTeclado(); guardarLugar(c); act.verFichaGala(c.clienteId) },
         semana = { c -> semanas.de(c) },
         textoSemana = { d -> ClientesGala.textoSemana(d, System.currentTimeMillis(), zonaHoraria) },
         diaDelUltimoMensaje = { d -> ClientesGala.diaDelUltimoMensaje(d, System.currentTimeMillis(), zonaHoraria) },
-        alWhatsApp = { c -> ocultarTeclado(); abrirWhatsApp(c) },
+        alWhatsApp = { c -> ocultarTeclado(); guardarLugar(c); abrirWhatsApp(c) },
+        marca = { c -> semanas.marca(c) },
     )
+
+    /** v445 · Desde qué lista se abrió esta ficha (o este WhatsApp): lo que lee «Donde ibas». */
+    private fun guardarLugar(c: ClientesGala.Cli) {
+        if (!Gala.MARCAS_HOY || modo != Modo.LISTA) return
+        GalaEstado.guardarLugar(ctx, MarcasHoy.Lugar(tipoLista, zonaKey, zonaTitulo, estado, mensajes, hoyFiltro,
+            c.clienteId, System.currentTimeMillis()))
+    }
 
     /** v442 · WhatsApp directo desde el renglón, sin abrir la ficha (GalaWhatsApp decide con la puerta). */
     private fun abrirWhatsApp(c: ClientesGala.Cli) = GalaWhatsApp.abrir(act, ClientesGala.telefonoDe(c), c.clienteId)
@@ -204,6 +233,8 @@ class CarteraGala(private val act: CarteraSheet) {
 
         montarBuscador()
         montarFiltros()
+        montarPestanas()
+        montarDonde()
         montarZonas()
         montarAtender()
         montarLista()
@@ -305,9 +336,15 @@ class CarteraGala(private val act: CarteraSheet) {
     /** onResume: pudo cambiar la memoria de mensajes (se mandó uno) o los recientes. */
     fun alVolver() {
         if (semanas.refrescar()) {
-            if (modo == Modo.LISTA) adaptador.repintar() else pintarAtender()
+            // v445 · Con las pestañas, una marca nueva cambia qué renglones van: se rearma.
+            if (modo == Modo.LISTA) {
+                if (Gala.MARCAS_HOY) pintarLista(animar = false) else adaptador.repintar()
+            } else pintarAtender()
         }
-        if (modo == Modo.INICIO) pintarRecientes(animar = false)
+        if (modo == Modo.INICIO) {
+            pintarRecientes(animar = false)
+            pintarDonde()
+        }
         if (buscarAlAbrir) {
             buscarAlAbrir = false
             enfocarBuscador()
@@ -432,11 +469,12 @@ class CarteraGala(private val act: CarteraSheet) {
         carteraTexto.text = (if (nombre.isEmpty()) "Tu cartera" else "Cartera de $nombre") + " · " + ClientesGala.clientes(total)
         if (modo == Modo.INICIO) buscar.hint = ClientesGala.buscadorInicio(total)
         todosSub.text = ClientesGala.clientes(total) + " · con índice de letras"
+        pintarDonde()
         pintarRecientes(animar)
         pintarZonas(animar)
         pintarAtender()
         if (animar) {
-            val bloques = listOf(recientesBloque, act.findViewById<View>(R.id.crgZonasCabeza), mapaBloque, rejilla)
+            val bloques = listOf(recientesBloque, act.findViewById<View>(R.id.crgZonasCabeza), mapaBloque, rejilla, donde)
             GalaMov.aparecer(bloques[0], 200L, 500L)
             GalaMov.subir(bloques[1], 260L, 18f, 600L)
             for (b in bloques.drop(2)) GalaMov.subir(b, 320L, 18f, 600L)
@@ -477,6 +515,116 @@ class CarteraGala(private val act: CarteraSheet) {
             recientes.addView(v)
             if (animar) GalaMov.pop(v, 220L + i * 50L, 520L)
         }
+    }
+
+    // ── Donde ibas (v445) ────────────────────────────────────────────
+
+    private fun montarDonde() {
+        donde.background = GalaPiezas.vidrio(ctx, 26f, Gala.tono(ctx, 0x14D9C08A),
+            ContextCompat.getColor(ctx, R.color.gala_oro_borde_suave), conToque = false)
+        dondeSeguir.background = GalaPiezas.oro(ctx, 26f)
+        ContextCompat.getDrawable(ctx, R.drawable.gala_ic_chevron)?.mutate()?.let {
+            val lado = Gala.dp(ctx, 16f)
+            it.setBounds(0, 0, lado, lado)
+            it.setTint(ContextCompat.getColor(ctx, R.color.gala_sobre_oro))
+            dondeSeguir.setCompoundDrawablesRelative(null, null, it, null)
+        }
+        dondeSeguir.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            seguirEnLaLista()
+        }
+    }
+
+    /**
+     * La tarjeta «Donde ibas»: la última ficha que se abrió HOY desde una
+     * lista (MarcasHoy.Lugar), su marca con la hora y el siguiente sin
+     * ninguna marca en esa misma lista. Sin lugar de hoy, no se ve.
+     */
+    private fun pintarDonde() {
+        val l = if (Gala.MARCAS_HOY) GalaEstado.lugar(ctx) else null
+        val c = l?.let { porId[it.clienteId] }
+        if (l == null || c == null) {
+            donde.visibility = View.GONE
+            return
+        }
+        donde.visibility = View.VISIBLE
+        val conMensaje = { x: ClientesGala.Cli -> semanas.de(x).any { d -> d } }
+        val base = if (l.lista == ClientesGala.Lista.ZONA) completos.filter { it.zonaKey == l.zonaKey } else completos
+        // El siguiente se busca sin la pestaña: el orden es el mismo y se salta a todos los marcados.
+        val r = ClientesGala.armar(l.lista, base, l.zonaKey, l.zonaTitulo, l.estadoFiltro, "", l.mensajes,
+            conMensaje, base.size)
+        dondeLista.text = when (l.hoy) {
+            ClientesGala.Hoy.TODOS -> r.titulo
+            ClientesGala.Hoy.POR_ESCRIBIR -> r.titulo + " · por escribir"
+            ClientesGala.Hoy.ESCRITOS -> r.titulo + " · escritos hoy"
+        }
+
+        val nombre = ClientesGala.nombreVisible(c.nombre)
+        joyaDe(dondeJoya, c, nombre)
+        dondeNombre.text = nombre
+        val e = semanas.marca(c)
+        val frase = MarcasHoy.fraseDondeIbas(e, zonaHoraria)
+        dondeFrase.text = frase
+        val (color, icono) = when (e.tipo) {
+            MarcasHoy.Tipo.ESCRITO -> R.color.gala_oro_claro to R.drawable.gala_ic_palomita
+            MarcasHoy.Tipo.WHATSAPP -> R.color.gala_salvia to R.drawable.gala_ic_whatsapp
+            else -> R.color.gala_oro_claro to R.drawable.gala_ic_ojo
+        }
+        val tinta = ContextCompat.getColor(ctx, color)
+        dondeFrase.setTextColor(tinta)
+        ContextCompat.getDrawable(ctx, icono)?.mutate()?.let {
+            val lado = Gala.dp(ctx, 14f)
+            it.setBounds(0, 0, lado, lado)
+            it.setTint(tinta)
+            dondeFrase.setCompoundDrawablesRelative(it, null, null, null)
+        }
+        dondeCliente.contentDescription = "Donde ibas: $nombre. $frase. Abrir su ficha."
+        dondeCliente.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            act.verFichaGala(c.clienteId)
+        }
+
+        val sig = MarcasHoy.siguiente(r.items, c.clienteId) { semanas.marca(it) }
+        if (sig == null) {
+            dondeSigue.visibility = View.GONE
+            dondeNadie.visibility = View.VISIBLE
+        } else {
+            dondeSigue.visibility = View.VISIBLE
+            dondeNadie.visibility = View.GONE
+            val n = ClientesGala.nombreVisible(sig.nombre)
+            joyaDe(dondeSigueJoya, sig, n)
+            dondeSigueNombre.text = n
+            val detalle = listOf("Sin ver hoy", ClientesGala.zonaVisible(sig.zonaKey, sig.zonaTitulo), sig.estado)
+                .filter { it.isNotBlank() }.joinToString(" · ")
+            dondeSigueDetalle.text = detalle
+            dondeSigue.contentDescription = "Sigue: $n. $detalle. Abrir su ficha."
+            dondeSigue.setOnClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                // Abrir al siguiente también es seguir en esa lista: el lugar pasa a él.
+                GalaEstado.guardarLugar(ctx, l.copy(clienteId = sig.clienteId, ms = System.currentTimeMillis()))
+                act.verFichaGala(sig.clienteId)
+            }
+        }
+        dondeSeguir.contentDescription = "Seguir en la lista " + dondeLista.text + ", donde ibas."
+    }
+
+    private fun joyaDe(t: TextView, c: ClientesGala.Cli, nombre: String) {
+        val zona = ClientesGala.zonaVisible(c.zonaKey, c.zonaTitulo)
+        val sin = GalaJoyas.esSinZona(c.zonaKey)
+        t.text = GalaPiezas.iniciales(nombre)
+        GalaPiezas.joya(t, GalaJoyas.color(ctx, if (sin) null else zona), sin)
+    }
+
+    /** «Seguir en la lista»: la misma lista con sus filtros, bajada hasta el cliente y con «Aquí ibas». */
+    private fun seguirEnLaLista() {
+        val l = GalaEstado.lugar(ctx) ?: return
+        ocultarTeclado()
+        estado = l.estadoFiltro
+        busqueda = ""
+        ponerTextoBuscador("")
+        bajarA = l.clienteId
+        adaptador.marcado = l.clienteId
+        abrirLista(l.lista, l.zonaKey, l.zonaTitulo, l.mensajes, pedirFiltros = true, hoy = l.hoy)
     }
 
     // ── Zonas: mapa o lista ──────────────────────────────────────────
@@ -726,6 +874,7 @@ class CarteraGala(private val act: CarteraSheet) {
             val habiaEstado = estado.isNotEmpty()
             estado = ""
             mensajes = ClientesGala.Mensajes.TODOS
+            hoyFiltro = ClientesGala.Hoy.TODOS
             if (habiaEstado) pedirFiltros()
             pintarLista(animar = false)
             rv.scrollToPosition(0)
@@ -746,7 +895,11 @@ class CarteraGala(private val act: CarteraSheet) {
         val m = MENSAJES.firstOrNull { it.first == mensajes }?.second ?: "Todos"
         uno(filtroEstado, filtroEstadoValor, filtroEstadoIcono, e, estado.isNotEmpty(), "Estado")
         uno(filtroMensajes, filtroMensajesValor, filtroMensajesIcono, m, mensajes != ClientesGala.Mensajes.TODOS, "Mensajes en 7 días")
-        val hay = estado.isNotEmpty() || mensajes != ClientesGala.Mensajes.TODOS
+        // v445 · Con las pestañas de hoy, «Mensajes · 7 días» solo se ve si quedó puesto
+        // (la tarjeta «Sin mensaje» de Para atender), para poder verlo y quitarlo.
+        filtroMensajes.visibility =
+            if (!Gala.MARCAS_HOY || mensajes != ClientesGala.Mensajes.TODOS) View.VISIBLE else View.GONE
+        val hay = estado.isNotEmpty() || mensajes != ClientesGala.Mensajes.TODOS || hoyFiltro != ClientesGala.Hoy.TODOS
         if (hay && filtroQuitar.visibility != View.VISIBLE) {
             filtroQuitar.background = GalaPiezas.vidrio(ctx, 16f, Gala.tono(ctx, 0x0AFFFFFF), ContextCompat.getColor(ctx, R.color.gala_borde_fuerte))
             filtroQuitar.visibility = View.VISIBLE
@@ -756,6 +909,47 @@ class CarteraGala(private val act: CarteraSheet) {
         }
     }
 
+    // ── Las pestañas de hoy (v445) ───────────────────────────────────
+
+    private fun montarPestanas() {
+        pestanas.background = GalaPiezas.vidrio(ctx, 25f, Gala.tono(ctx, 0x0DFFFFFF),
+            ContextCompat.getColor(ctx, R.color.gala_borde), conToque = false)
+        for ((v, h) in listOf(pestanaTodos to ClientesGala.Hoy.TODOS, pestanaPor to ClientesGala.Hoy.POR_ESCRIBIR,
+            pestanaEscritos to ClientesGala.Hoy.ESCRITOS)) {
+            v.setOnClickListener {
+                if (hoyFiltro == h) return@setOnClickListener
+                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                hoyFiltro = h
+                pintarLista(animar = false)
+                rv.scrollToPosition(0)
+            }
+        }
+    }
+
+    private fun pintarPestanas(n: ClientesGala.CuentaHoy) {
+        fun una(v: TextView, h: ClientesGala.Hoy, nombre: String, cuenta: Int, colorCuenta: Int) {
+            val activa = hoyFiltro == h
+            val num = ClientesGala.miles(cuenta)
+            val t = android.text.SpannableStringBuilder(nombre).append("\n")
+            val desde = t.length
+            t.append(num)
+            t.setSpan(android.text.style.ForegroundColorSpan(ContextCompat.getColor(ctx, colorCuenta)),
+                desde, t.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            t.setSpan(android.text.style.RelativeSizeSpan(0.9f), desde, t.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            v.text = t
+            v.setTextColor(ContextCompat.getColor(ctx, if (activa) R.color.gala_tinta else R.color.gala_secundario))
+            v.background = if (activa) GradientDrawable().apply {
+                cornerRadius = Gala.dpF(ctx, 22f)
+                setColor(Gala.tono(ctx, 0x33D9C08A))
+            } else null
+            v.isSelected = activa
+            v.contentDescription = "$nombre, $num" + if (activa) ", elegida" else ". Toca para ver."
+        }
+        una(pestanaTodos, ClientesGala.Hoy.TODOS, "Todos", n.todos, R.color.gala_oro_claro)
+        una(pestanaPor, ClientesGala.Hoy.POR_ESCRIBIR, "Por escribir", n.porEscribir, R.color.gala_tenue)
+        una(pestanaEscritos, ClientesGala.Hoy.ESCRITOS, "Escritos hoy", n.escritos, R.color.gala_salvia)
+    }
+
     private fun abrirLista(
         tipo: ClientesGala.Lista,
         zKey: String? = null,
@@ -763,6 +957,7 @@ class CarteraGala(private val act: CarteraSheet) {
         mensajesIniciales: ClientesGala.Mensajes = ClientesGala.Mensajes.TODOS,
         pedirFiltros: Boolean = true,
         animar: Boolean = true,
+        hoy: ClientesGala.Hoy = ClientesGala.Hoy.TODOS,
     ) {
         val desdeInicio = modo == Modo.INICIO
         modo = Modo.LISTA
@@ -770,27 +965,34 @@ class CarteraGala(private val act: CarteraSheet) {
         zonaKey = zKey
         zonaTitulo = zTitulo
         mensajes = mensajesIniciales
+        hoyFiltro = hoy
         busquedaPintada = null
         if (pedirFiltros) pedirFiltros()
 
         tituloInicio.visibility = View.GONE
         tituloLista.visibility = View.VISIBLE
         filtros.visibility = View.VISIBLE
+        pestanas.visibility = if (Gala.MARCAS_HOY) View.VISIBLE else View.GONE
         inicio.visibility = View.GONE
         lista.visibility = View.VISIBLE
         if (animar && desdeInicio) {
             GalaMov.entrarDeLado(tituloLista, 0L, 40f, 380L)
             GalaMov.aparecer(filtros, 0L, 350L)
+            if (Gala.MARCAS_HOY) GalaMov.aparecer(pestanas, 0L, 350L)
             GalaMov.entrarDeLado(rv, 0L, 40f, 480L)
         }
+        // v445 · Desde «Donde ibas» la baja pintarLista hasta el cliente; si no, arriba.
+        if (bajarA == null) gestorLm.scrollToPositionWithOffset(0, 0)
         pintarLista(animar = animar)
-        gestorLm.scrollToPositionWithOffset(0, 0)
     }
 
     private fun volver() {
         ocultarTeclado()
         modo = Modo.INICIO
         mensajes = ClientesGala.Mensajes.TODOS
+        hoyFiltro = ClientesGala.Hoy.TODOS
+        bajarA = null
+        adaptador.marcado = null
         zonaKey = null
         zonaTitulo = null
         ponerTextoBuscador("")
@@ -802,6 +1004,7 @@ class CarteraGala(private val act: CarteraSheet) {
         tituloLista.visibility = View.GONE
         tituloInicio.visibility = View.VISIBLE
         filtros.visibility = View.GONE
+        pestanas.visibility = View.GONE
         lista.visibility = View.GONE
         inicio.visibility = View.VISIBLE
         burbuja.visibility = View.GONE
@@ -830,10 +1033,17 @@ class CarteraGala(private val act: CarteraSheet) {
 
     private fun pintarLista(animar: Boolean) {
         if (modo != Modo.LISTA) return
+        val clientes = clientesDeLaLista()
+        val conMensaje = { c: ClientesGala.Cli -> semanas.de(c).any { d -> d } }
+        val hecho = { c: ClientesGala.Cli -> semanas.marca(c).hecho }
+        val hoy = if (Gala.MARCAS_HOY) hoyFiltro else ClientesGala.Hoy.TODOS
         val r = ClientesGala.armar(
-            tipoLista, clientesDeLaLista(), zonaKey, zonaTitulo, estado, busqueda, mensajes,
-            { semanas.de(it).any { d -> d } }, baseDeLaLista()
+            tipoLista, clientes, zonaKey, zonaTitulo, estado, busqueda, mensajes,
+            conMensaje, baseDeLaLista(), hoy, hecho
         )
+        if (Gala.MARCAS_HOY) {
+            pintarPestanas(ClientesGala.cuentaHoy(tipoLista, clientes, estado, mensajes, conMensaje, hecho))
+        }
         listaTitulo.text = r.titulo
         listaSub.text = r.subtitulo
         buscar.hint = r.buscador
@@ -866,6 +1076,13 @@ class CarteraGala(private val act: CarteraSheet) {
         // cobro, un mensaje) no mueve la lista.
         if (busquedaPintada != null && busquedaPintada != busqueda) gestorLm.scrollToPositionWithOffset(0, 0)
         busquedaPintada = busqueda
+        // v445 · Reabierta desde «Donde ibas»: baja hasta ese cliente, con aire arriba.
+        bajarA?.let { id ->
+            bajarA = null
+            val pos = MarcasHoy.posicion(r.items, id)
+            if (pos >= 0) gestorLm.scrollToPositionWithOffset(pos, Gala.dp(ctx, 96f))
+            else gestorLm.scrollToPositionWithOffset(0, 0)
+        }
         rv.post { actualizarPegada() }
     }
 
@@ -1009,7 +1226,7 @@ class CarteraGala(private val act: CarteraSheet) {
             return
         }
         val g = adaptador.item(cab) as? ClientesGala.Item.Grupo ?: return
-        pintarCabeza(pegada, g, adaptador.guia(), adaptador.derecha())
+        pintarCabeza(pegada, g, adaptador.guia(), adaptador.derecha(), adaptador.cuentaDe(cab))
         pegada.visibility = View.VISIBLE
         // La siguiente cabecera empuja a la pegada hacia arriba.
         var empuje = 0f
@@ -1038,6 +1255,11 @@ class CarteraGala(private val act: CarteraSheet) {
         private var centroCrudo: List<String?> = emptyList()
         private var centro: Map<String, BooleanArray> = emptyMap()
         private val porCliente = HashMap<String, BooleanArray>()
+        /** v445 · Hora del último mensaje de HOY por historial (o null). */
+        private val ultimoHoy = HashMap<String, Long?>()
+        /** v445 · Las marcas de hoy guardadas en el teléfono (GalaEstado). */
+        private var marcas: Map<String, MarcasHoy.Marca> = emptyMap()
+        private val porMarca = HashMap<String, MarcasHoy.Estado>()
 
         /** true = algo cambió. Nunca lanza. */
         fun refrescar(): Boolean {
@@ -1056,17 +1278,29 @@ class CarteraGala(private val act: CarteraSheet) {
                     val antes = porClave[k]
                     if (antes == null || otroDia || antes.first != v) {
                         porClave[k] = v to ClientesGala.semanaDeHistorial(v, ahora, zonaHoraria)
+                        ultimoHoy[k] = MarcasHoy.ultimoEnvioHoy(v, ahora, zonaHoraria)
                         cambio = true
                     }
                 }
                 if (porClave.keys.retainAll(vistas)) cambio = true
+                ultimoHoy.keys.retainAll(vistas)
+                if (Gala.MARCAS_HOY) {
+                    val m = GalaEstado.marcasHoy(act)
+                    if (m != marcas) {
+                        marcas = m
+                        cambio = true
+                    }
+                }
                 val crudos = claves.map { PrefsNativas.leer(ctxDatos, it) }
                 if (otroDia || crudos != centroCrudo) {
                     centroCrudo = crudos
                     centro = ClientesGala.semanaDeCentro(crudos)
                     cambio = true
                 }
-                if (cambio) porCliente.clear()
+                if (cambio) {
+                    porCliente.clear()
+                    porMarca.clear()
+                }
                 cambio
             } catch (err: Throwable) {
                 Traza.anota("CarteraGala.semanas", err)
@@ -1077,6 +1311,17 @@ class CarteraGala(private val act: CarteraSheet) {
         fun de(c: ClientesGala.Cli): BooleanArray = porCliente.getOrPut(c.clienteId) {
             val clave = MensajeCrudo.claveHistorial(mapOf("telefono" to c.telefono), c.clienteId)
             ClientesGala.unir(porClave[AjustesContrato.PREFIJO_HISTORIAL + clave]?.second, centro[c.clienteId])
+        }
+
+        /** v445 · La marca de hoy del cliente: la guardada, la memoria de mensajes y el Centro de envío. */
+        fun marca(c: ClientesGala.Cli): MarcasHoy.Estado {
+            if (!Gala.MARCAS_HOY) return MarcasHoy.NADA
+            return porMarca.getOrPut(c.clienteId) {
+                val clave = MensajeCrudo.claveHistorial(mapOf("telefono" to c.telefono), c.clienteId)
+                val envio = ultimoHoy[AjustesContrato.PREFIJO_HISTORIAL + clave]
+                val centroHoy = centro[c.clienteId]?.getOrNull(6) == true
+                MarcasHoy.estado(marcas[c.clienteId], envio, centroHoy)
+            }
         }
     }
 }

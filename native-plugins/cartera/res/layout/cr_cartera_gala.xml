@@ -321,6 +321,60 @@
                     android:tint="@color/gala_secundario"
                     android:visibility="gone" />
             </LinearLayout>
+
+            <!--
+              v445 · Las pestañas de hoy (Gala.MARCAS_HOY): Todos · Por escribir ·
+              Escritos hoy, cada una con su cuenta. Las pinta CarteraGala.
+            -->
+            <LinearLayout
+                android:id="@+id/crgPestanas"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal"
+                android:padding="2dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/crgPestanaTodos"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="2"
+                    android:stateListAnimator="@animator/gala_toque"
+                    android:textAppearance="@style/TextAppearance.Gala.NombreChico"
+                    android:textSize="13sp"
+                    tools:text="Todos\n340" />
+                <TextView
+                    android:id="@+id/crgPestanaPor"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="2"
+                    android:stateListAnimator="@animator/gala_toque"
+                    android:textAppearance="@style/TextAppearance.Gala.NombreChico"
+                    android:textSize="13sp"
+                    tools:text="Por escribir\n318" />
+                <TextView
+                    android:id="@+id/crgPestanaEscritos"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="2"
+                    android:stateListAnimator="@animator/gala_toque"
+                    android:textAppearance="@style/TextAppearance.Gala.NombreChico"
+                    android:textSize="13sp"
+                    tools:text="Escritos hoy\n22" />
+            </LinearLayout>
         </LinearLayout>
 
         <FrameLayout
@@ -350,6 +404,185 @@
                     android:paddingTop="8dp"
                     android:paddingEnd="20dp"
                     android:paddingBottom="132dp">
+
+                    <!--
+                      v445 · Donde ibas (Gala.MARCAS_HOY): la última ficha que abriste
+                      hoy desde una lista, el siguiente sin marca de esa lista y
+                      «Seguir en la lista». Tocar un cliente abre su ficha.
+                    -->
+                    <LinearLayout
+                        android:id="@+id/crgDonde"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="24dp"
+                        android:orientation="vertical"
+                        android:padding="16dp"
+                        android:visibility="gone">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:baselineAligned="true"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Donde ibas"
+                                android:textAppearance="@style/TextAppearance.Gala.Rotulo"
+                                android:textColor="@color/gala_oro" />
+
+                            <TextView
+                                android:id="@+id/crgDondeLista"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="10dp"
+                                android:layout_weight="1"
+                                android:ellipsize="end"
+                                android:gravity="end"
+                                android:maxLines="1"
+                                android:textAppearance="@style/TextAppearance.Gala.Nota"
+                                android:textSize="12sp"
+                                tools:text="Vencidos · por zona" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/crgDondeCliente"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:gravity="center_vertical"
+                            android:minHeight="56dp"
+                            android:orientation="horizontal"
+                            android:stateListAnimator="@animator/gala_toque">
+
+                            <TextView
+                                android:id="@+id/crgDondeJoya"
+                                android:layout_width="40dp"
+                                android:layout_height="40dp"
+                                android:gravity="center"
+                                android:importantForAccessibility="no"
+                                android:includeFontPadding="false"
+                                android:textAppearance="@style/TextAppearance.Gala.Iniciales"
+                                tools:text="BY" />
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="12dp"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:id="@+id/crgDondeNombre"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:ellipsize="end"
+                                    android:maxLines="1"
+                                    android:textAppearance="@style/TextAppearance.Gala.Nombre"
+                                    tools:text="Brenda Yaneth Martínez Garza" />
+
+                                <TextView
+                                    android:id="@+id/crgDondeFrase"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="3dp"
+                                    android:drawablePadding="6dp"
+                                    android:ellipsize="end"
+                                    android:gravity="center_vertical"
+                                    android:maxLines="1"
+                                    android:textAppearance="@style/TextAppearance.Gala.Detalle"
+                                    tools:text="Viste su ficha 10:47 · sin mensaje" />
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:layout_marginTop="8dp"
+                            android:layout_marginBottom="8dp"
+                            android:background="@color/gala_separador" />
+
+                        <LinearLayout
+                            android:id="@+id/crgDondeSigue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:minHeight="56dp"
+                            android:orientation="horizontal"
+                            android:stateListAnimator="@animator/gala_toque">
+
+                            <TextView
+                                android:id="@+id/crgDondeSigueJoya"
+                                android:layout_width="40dp"
+                                android:layout_height="40dp"
+                                android:gravity="center"
+                                android:importantForAccessibility="no"
+                                android:includeFontPadding="false"
+                                android:textAppearance="@style/TextAppearance.Gala.Iniciales"
+                                tools:text="CI" />
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="12dp"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Sigue"
+                                    android:textAppearance="@style/TextAppearance.Gala.RotuloFiltro" />
+
+                                <TextView
+                                    android:id="@+id/crgDondeSigueNombre"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="2dp"
+                                    android:ellipsize="end"
+                                    android:maxLines="1"
+                                    android:textAppearance="@style/TextAppearance.Gala.Nombre"
+                                    tools:text="Claudia Ivette Cárdenas Treviño" />
+
+                                <TextView
+                                    android:id="@+id/crgDondeSigueDetalle"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="2dp"
+                                    android:ellipsize="end"
+                                    android:maxLines="1"
+                                    android:textAppearance="@style/TextAppearance.Gala.Detalle"
+                                    tools:text="Sin ver hoy · Centro · vencido" />
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/crgDondeNadie"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:minHeight="48dp"
+                            android:gravity="center_vertical"
+                            android:text="En esa lista ya no falta nadie hoy."
+                            android:textAppearance="@style/TextAppearance.Gala.Texto"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/crgDondeSeguir"
+                            android:layout_width="match_parent"
+                            android:layout_height="52dp"
+                            android:layout_marginTop="12dp"
+                            android:clickable="true"
+                            android:drawablePadding="8dp"
+                            android:focusable="true"
+                            android:fontFamily="@font/gala_sans_negrita"
+                            android:gravity="center"
+                            android:maxLines="1"
+                            android:stateListAnimator="@animator/gala_toque"
+                            android:text="Seguir en la lista"
+                            android:textColor="@color/gala_sobre_oro"
+                            android:textSize="16sp" />
+                    </LinearLayout>
 
                     <!-- Vistos hace poco -->
                     <LinearLayout

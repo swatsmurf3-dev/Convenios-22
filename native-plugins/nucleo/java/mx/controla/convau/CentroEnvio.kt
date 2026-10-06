@@ -844,6 +844,9 @@ object CentroEnvio {
         fun dormir(ms: Long)
         /** Abrir WhatsApp. null = abrió; si no, el motivo. */
         fun abrirWhatsapp(telefono: String, texto: String): String?
+
+        /** v445 · Se le abrió WhatsApp a `k` con su mensaje (para la marca de hoy en Clientes). */
+        fun alEnviado(k: String) {}
         fun ahora(): Long
     }
 
@@ -953,6 +956,7 @@ object CentroEnvio {
             is Envio.Abrir -> {
                 val error = m.abrirWhatsapp(e.telefono, e.texto)
                 if (error == null) {
+                    m.alEnviado(e.k)
                     val r = alAbrirWhatsapp(st, e.k, e.nombre, horaDe(m.ahora()))
                     m.guardar(st)
                     m.repintar(r.texto, r.tono)

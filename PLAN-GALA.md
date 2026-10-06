@@ -753,7 +753,57 @@ preguntar a la app que el teléfono tenga elegida.
 `hoja-mensaje-bandera`, `silencios` y `sin-webview` en verde. **El selector
 solo se ve en un teléfono:** Paparazzi no abre otras apps.
 
-## 17. Decisiones y por qué
+## 17. v445 en detalle · Clientes: donde ibas, las marcas de hoy y las pestañas (`Gala.MARCAS_HOY`)
+
+Lo pidió Angel: en Clientes le cuesta ver a quién ya le escribió, y a
+veces abre una ficha solo para revisar en la PAX si el cliente tiene deuda
+(si no tiene, no le escribe); si la app se cierra por descuido, ya no sabe
+dónde iba. Diseño aprobado en el lienzo «Gala · orden» (Lista-Seguir,
+Lista-Escritos); sin marcas extra de «sin WhatsApp» ni «sin deuda» (lo
+decidió Angel).
+
+- **Tres marcas por cliente y por día, con su hora** (`nucleo/MarcasHoy`,
+  con JUnit), en lugar del día del último mensaje cuando hay alguna:
+  - **Escrito 10:42** (palomita, oro): se mandó un mensaje desde la hoja
+    Mensaje o el Centro de envío. También cuenta lo que ya estaba en la
+    memoria de mensajes de hoy (con su hora) y el Centro de envío de hoy
+    (sin hora: «Escrito»).
+  - **WhatsApp 10:05** (su ícono, salvia): se abrió su conversación con
+    el botón verde. La app sabe que la abrió, no qué mandó.
+  - **Vista 10:47** (ojo, tenue): se abrió su ficha.
+  - Manda escrito > WhatsApp > vista. Escrito y WhatsApp cuentan como
+    «hecho»: lo de adentro del renglón se apaga (no el vidrio) y sale de
+    «Por escribir». La vista no apaga: verla no es terminarla.
+- **Las pestañas «Todos · Por escribir · Escritos hoy»**, con su cuenta,
+  debajo del filtro de Estado en todas las listas. Se combinan con el
+  Estado y la búsqueda. «Mensajes · 7 días» deja de verse (las pestañas
+  dicen lo mismo de hoy); si quedó puesto desde «Sin mensaje» de Para
+  atender, se ve para poder quitarlo. La ✕ también regresa a «Todos».
+- **La cabecera de cada grupo dice «15 clientes · 4 de 15 escritos»** en
+  el mismo renglón (no gasta alto); sin ninguno escrito, como antes.
+- **«Donde ibas»**, arriba en el inicio de Clientes: la última ficha (o
+  WhatsApp) que se abrió HOY desde una lista, con lo que se hizo y la
+  hora («Viste su ficha 10:47 · sin mensaje»), el siguiente de esa lista
+  que no tiene ninguna marca («Sigue») y el botón **«Seguir en la lista»**,
+  que reabre la misma lista con su Estado y su pestaña, bajada hasta ese
+  cliente y con su renglón marcado en oro («Aquí ibas»). Tocar a
+  cualquiera de los dos abre su ficha; abrir al siguiente mueve ahí el
+  lugar. Sin lugar de hoy, la tarjeta no sale.
+- **Sin «Escribirle» en la tarjeta** (el lienzo lo traía): la ficha ya
+  tiene Escribir y el renglón su WhatsApp; un botón más era otra entrada a
+  lo mismo.
+
+**Datos:** solo en el teléfono, en `convau_gala` (GalaEstado), por gestor:
+`marcas:<gestor>:<D/M/AAAA>` (las marcas de hoy; las de otros días se
+borran al anotar) y `lugar:<gestor>` (vale solo el día en que se guardó).
+Nada sube a Firebase.
+
+**Cómo se comprueba:** `MarcasHoyTest` (9 pruebas) y `ClientesGalaTest`;
+fotos de Paparazzi `dondeIbas`, `seguirEnLaLista` y `porEscribir`, en
+oscuro y en Sol; `compilar-local.py` completo; `sol-gala`, `referencias-*`,
+`silencios`, `hilos` en verde.
+
+## 18. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -831,4 +881,8 @@ solo se ve en un teléfono:** Paparazzi no abre otras apps.
   dejar los dos botones; eligió solo WhatsApp. Llamar sigue en la ficha.
 - **Preguntar cada vez y no recordar la elección.** Recordar exigiría un
   ajuste escondido para cambiarla (CLAUDE.md §3); Angel usa las dos apps.
-
+- **Marcas en el teléfono y no en Firebase.** Son del día y de un solo
+  teléfono; subirlas obligaría a soltar y escuchar un nodo más al cambiar
+  de gestor (CLAUDE.md §7), para algo que a medianoche ya no sirve.
+- **«WhatsApp» como marca propia y no como «Escrito».** La app solo sabe
+  que abrió la conversación; llamarlo escrito prometería algo que no se sabe.
