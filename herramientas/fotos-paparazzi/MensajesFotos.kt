@@ -115,6 +115,18 @@ abstract class MensajesCasos(modoSol: Boolean) : Base(modoSol) {
         }
     }
 
+    /**
+     * v451: abrir otra vez la hoja (Android reusa la pantalla, onNewIntent)
+     * con «Cambiar» abierto la vez anterior: tiene que volver la hoja rápida.
+     */
+    @Test fun hojaReabierta() {
+        org.junit.Assume.assumeTrue("Gala.MENSAJE_RAPIDO apagado", mx.controla.convau.Gala.MENSAJE_RAPIDO)
+        val act = hojaCon { }
+        Montaje.llamar(act, "alternarOpciones")
+        Montaje.llamar(act, "onNewIntent", android.content.Intent(act.intent))
+        foto(Montaje.raiz(act))
+    }
+
     @Test fun numeroLibre() {
         foto(Montaje.raiz(abrirDesde { check(MensajeNativo.abrirLibre(it, "cobrar")) { MensajeNativo.ultimoMotivo() } }))
     }

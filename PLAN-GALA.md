@@ -992,7 +992,21 @@ cliente → monto y cuándo (se tiran las de más de 7 días al escribir).
 responder, generando); `conexiones-mensaje` (con `clienteClave` como extra
 interno), `hoja-mensaje-bandera` y `compilar-local.py` completo.
 
-## 23. Decisiones y por qué
+## 23. v451 · La hoja rápida al volver a abrirla
+
+Lo vio Angel con la v450: al abrir un mensaje, la hoja salía con todo a la
+vista («Para qué» y las secciones), como antes. Causa: Android reusa la
+misma pantalla de mensaje (singleTop) y se quedaba con «Cambiar» abierto
+de la vez anterior (y con la oferta del cliente anterior en la caja).
+
+- Abrir la hoja otra vez es empezar de nuevo: «Cambiar» cerrado, la oferta
+  se vuelve a llenar para ese cliente y la hoja arriba.
+- Si la hoja cambia de cliente estando abierta, «Cambiar» se cierra.
+
+**Cómo se comprueba:** foto `hojaReabierta` (Cambiar abierto, abrir otra
+vez: sale la hoja rápida); `compilar-local.py` completo.
+
+## 24. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.

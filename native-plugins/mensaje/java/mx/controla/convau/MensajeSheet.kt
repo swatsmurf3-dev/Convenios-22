@@ -346,11 +346,24 @@ class MensajeSheet : AppCompatActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // v451 · Abrir otra vez (la misma pantalla, reusada) es empezar de nuevo:
+        // «Cambiar» cerrado, la oferta se vuelve a llenar y la hoja arriba. Antes
+        // se quedaba abierto lo de la vez anterior y la hoja rápida no se veía.
+        val nueva = abiertaDeNuevo()
         try {
             pintar(intent.extras ?: Bundle())
+            if (nueva) scroll.post { if (estaViva()) scroll.scrollTo(0, 0) }
         } catch (err: Throwable) {
             Traza.anota("MensajeSheet.onNewIntent", err)
         }
+    }
+
+    /** v451 · Lo de presentación que no debe pasar de una apertura a la siguiente. true si había algo. */
+    private fun abiertaDeNuevo(): Boolean {
+        val habia = opcionesAbiertas || ofertaDe != null
+        opcionesAbiertas = false
+        ofertaDe = null
+        return habia || corto()
     }
 
     private fun pintar(datos: Bundle) {
@@ -1189,6 +1202,14 @@ class MensajeSheet : AppCompatActivity() {
         // Otro cliente: la caja se llena con lo que ya tenía (la oferta escrita,
         // o la recordada de los últimos 7 días, con su fecha).
         if (ofertaDe != clienteActual) {
+            // v451 · Otro cliente: «Cambiar» vuelve a cerrarse (aplicarCorto vuelve
+            // a entrar aquí, ya cerrado, y llena la caja).
+            if (ofertaDe != null && opcionesAbiertas) {
+                opcionesAbiertas = false
+                aplicarCorto()
+                pintarBarra()
+                return
+            }
             ofertaDe = clienteActual
             val campo = (vivos.firstOrNull { it.clave == "oferta" }?.ancla as? EditText)?.text?.toString()
             val escrita = OfertaRapida.montoDe(campo)
