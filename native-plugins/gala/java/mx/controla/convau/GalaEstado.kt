@@ -125,21 +125,6 @@ object GalaEstado {
         }
     }
 
-    /**
-     * v448 · Qué intro toca y la anota: la completa la primera vez del día
-     * (en este teléfono, para cualquier gestor), la corta las demás.
-     */
-    fun introDelDia(ctx: Context): IntroRonda.Guion = try {
-        val p = prefs(ctx)
-        val hoy = hoy()
-        val g = IntroRonda.cual(p.getString("intro:dia", null), hoy)
-        if (g === IntroRonda.COMPLETA) p.edit().putString("intro:dia", hoy).apply()
-        g
-    } catch (err: Throwable) {
-        Traza.anota("GalaEstado.introDelDia", err)
-        IntroRonda.CORTA
-    }
-
     fun ponerVistaZonas(ctx: Context, vista: String) {
         try {
             prefs(ctx).edit().putString("vistaZonas", if (vista == "lista") "lista" else "mapa").apply()

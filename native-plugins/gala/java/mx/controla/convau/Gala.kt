@@ -191,9 +191,11 @@ object Gala {
     /**
      * v448 · La intro «La ronda»: el ícono «El avance» cobra vida (línea de
      * luz, los 12 pagos que caen, el cierre con destello y vibración, la
-     * palomita, «CONVENIOS» y la cámara que atraviesa el anillo). 2.8 s la
-     * primera vez del día, 0.8 s las demás; tocar la salta. Guion en
-     * nucleo/IntroRonda (JUnit). false = la intro «Victoria Centro».
+     * palomita, «CONVENIOS» y la cámara que atraviesa el anillo). v449:
+     * 4.6 s, más visual (polvo de oro, espiral, chispas y temblor, giro,
+     * palomita dibujada, nombre letra por letra), completa en CADA arranque;
+     * tocar la salta. Guion en nucleo/IntroRonda (JUnit). false = la intro
+     * «Victoria Centro».
      */
     const val INTRO_RONDA = true
 

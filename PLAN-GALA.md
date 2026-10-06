@@ -918,7 +918,43 @@ Paparazzi cuadro por cuadro (`introRonda_ronda_100ms` … `_2500ms`), en
 oscuro y en Sol; el acceso; las capas del ícono revisadas; `compilar-local.py`
 completo.
 
-## 21. Decisiones y por qué
+## 21. v449 en detalle · La intro «La ronda», más visual y en cada arranque
+
+Lo pidió Angel al probar la v448: la quiere más visual, con más golpe y un
+poco más larga; y notó que solo salía la primera vez del día (las demás
+duraba 0.8 s y parecía que entraba directo a la cartera). Debe salir
+completa cada vez que la app se cierra por completo y se vuelve a abrir;
+no al volver de otra app. Guion aprobado en el lienzo «Gala · paso a paso».
+
+- **4.6 s, en cada arranque** (`IntroRonda.alArrancar`). Ya no hay intro
+  corta ni se anota el día. Volver de otra app no la muestra: la pantalla
+  principal no se vuelve a crear.
+- **El guion** (`nucleo/IntroRonda`, con JUnit):
+  1. 0.0 s: motas de oro flotan hacia el centro (`RondaPolvo`).
+  2. 0.5 s: se juntan en una chispa de la que sale la línea de luz; vibra
+     corto.
+  3. 0.9 s: los 12 pagos llegan en espiral con dos estelas, uno cada 80 ms,
+     con un golpecito de vibración al encajar cada uno.
+  4. 2.0 s: el anillo se cierra con destello, onda de luz, chispas
+     disparadas y un temblor de la pantalla; vibra fuerte.
+  5. 2.4 s: el anillo da una vuelta completa, un brillo lo recorre y detrás
+     giran rayos de luz.
+  6. 2.9 s: la palomita se dibuja sola de un trazo y se enciende.
+  7. 3.3 s: «CONVENIOS» cae letra por letra, cada una con un destello;
+     luego «COBRANZA DE CAMPO».
+  8. 4.0 s: la cámara se mete por el centro del anillo; a los 4.6 s se usa
+     la app.
+- Tocar la salta siempre. Con las animaciones apagadas en el teléfono,
+  quieta 0.6 s.
+
+**Datos:** se deja de usar `intro:dia` (la llave se queda sin leer).
+
+**Cómo se comprueba:** `IntroRondaTest` (3 pruebas: cada parte cabe en su
+tiempo, los 12 golpecitos van en orden y con ritmo); la intro cuadro por
+cuadro en Paparazzi (`introRonda_ronda_250ms` … `_4250ms`);
+`compilar-local.py` completo.
+
+## 22. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -1009,9 +1045,9 @@ completo.
   obligaría a cambiar los dos y su espejo. Reacomodar lo ya armado es
   presentación, con su propia prueba, y con el interruptor apagado el
   esquema llega intacto.
-- **La intro completa una vez al día, no en cada apertura.** 2.8 s entre
-  una casa y otra los paga alguien parado en la calle; la primera del día
-  es la que se disfruta, las demás solo estorban.
+- **La intro completa en cada arranque (v449; en la v448 era una vez al
+  día).** Angel la quiere ver cada vez que abre la app desde cero; quien
+  tenga prisa la salta con un toque.
 - **El ícono de antes guardado en una carpeta y no detrás de una
   constante.** Un recurso no se apaga con un booleano; la carpeta es el
   camino anterior completo y vivo.
