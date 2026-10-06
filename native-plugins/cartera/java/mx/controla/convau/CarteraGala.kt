@@ -567,7 +567,7 @@ class CarteraGala(private val act: CarteraSheet) {
         dondeFrase.text = frase
         val (color, icono) = when (e.tipo) {
             MarcasHoy.Tipo.ESCRITO -> R.color.gala_oro_claro to R.drawable.gala_ic_palomita
-            MarcasHoy.Tipo.WHATSAPP -> R.color.gala_salvia to R.drawable.gala_ic_whatsapp
+            MarcasHoy.Tipo.WHATSAPP -> R.color.gala_tenue to R.drawable.gala_ic_whatsapp
             else -> R.color.gala_oro_claro to R.drawable.gala_ic_ojo
         }
         val tinta = ContextCompat.getColor(ctx, color)

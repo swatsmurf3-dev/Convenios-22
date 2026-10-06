@@ -1006,7 +1006,22 @@ de la vez anterior (y con la oferta del cliente anterior en la caja).
 **Cómo se comprueba:** foto `hojaReabierta` (Cambiar abierto, abrir otra
 vez: sale la hoja rápida); `compilar-local.py` completo.
 
-## 24. Decisiones y por qué
+## 24. v452 · Abrir WhatsApp ya no cuenta como escrito
+
+Lo vio Angel: abrió con el botón verde el WhatsApp de un cliente cuyo número
+no está en WhatsApp, y el cliente quedó como si le hubiera escrito
+(apagado, en «Escritos hoy»). Desde la v445 la marca «WhatsApp» contaba
+como hecho; antes de la v445 el botón verde no marcaba nada.
+
+- La marca «WhatsApp 10:05» se queda como aviso, en gris como «Vista»: no
+  apaga el renglón, no cuenta en «Escritos hoy» ni en «N de M escritos».
+- «Escrito» sigue igual que antes de la v445: solo cuando el mensaje se
+  manda desde la hoja Mensaje o el Centro de envío.
+
+**Cómo se comprueba:** `MarcasHoyTest` (WhatsApp ya no es hecho);
+`compilar-local.py` completo.
+
+## 25. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -1089,6 +1104,8 @@ vez: sale la hoja rápida); `compilar-local.py` completo.
   de gestor (CLAUDE.md §7), para algo que a medianoche ya no sirve.
 - **«WhatsApp» como marca propia y no como «Escrito».** La app solo sabe
   que abrió la conversación; llamarlo escrito prometería algo que no se sabe.
+  (v452: por lo mismo ya no cuenta como hecho: el número puede ni tener
+  WhatsApp.)
 - **Hoja Mensaje: se esconde lo que se elige, no lo que se teclea.** Los
   chips siempre traen valor y se pueden resumir en palabras; un campo de
   texto vacío no dice nada en un resumen y hay que verlo para llenarlo.

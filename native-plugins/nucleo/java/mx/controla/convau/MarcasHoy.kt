@@ -18,8 +18,9 @@ import java.util.TimeZone
  *  · WHATSAPP  — abrió su conversación con el botón verde. La app sabe que
  *                la abrió, no qué mandó: por eso tiene nombre propio.
  * Mandan en ese orden al revés: un escrito tapa a un WhatsApp y los dos a
- * una vista. Escrito y WhatsApp cuentan como «hecho» (el renglón se apaga y
- * sale de «Por escribir»); la vista no: verla no es terminarla.
+ * una vista. Solo Escrito cuenta como «hecho» (el renglón se apaga y sale de
+ * «Por escribir»); la vista y WhatsApp no (v452: abrir WhatsApp no es
+ * mandar, y el número puede ni tener WhatsApp).
  *
  * DÓNDE IBAS: el último lugar desde el que abrió una ficha (o un WhatsApp)
  * en una lista de Clientes: la lista, sus filtros y el cliente. Con eso la
@@ -39,8 +40,13 @@ object MarcasHoy {
 
     /** La marca que manda y su hora (null si no se sabe la hora: un envío del Centro de antes). */
     data class Estado(val tipo: Tipo?, val ms: Long?) {
-        /** Escrito o WhatsApp: el renglón se apaga y sale de «Por escribir». */
-        val hecho: Boolean get() = tipo == Tipo.ESCRITO || tipo == Tipo.WHATSAPP
+        /**
+         * Solo Escrito: el renglón se apaga y sale de «Por escribir».
+         * v452: WhatsApp ya no cuenta. Abrir su conversación no es mandarle
+         * nada (Angel abrió una con un número sin WhatsApp y quedó como
+         * escrito); se queda como aviso, igual que la vista.
+         */
+        val hecho: Boolean get() = tipo == Tipo.ESCRITO
     }
 
     val NADA = Estado(null, null)

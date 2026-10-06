@@ -54,9 +54,10 @@ class MarcasHoyTest {
         assertEquals(MarcasHoy.NADA, MarcasHoy.estado(null, null, false))
     }
 
-    @Test fun soloEscritoYWhatsAppCuentanComoHecho() {
+    @Test fun soloEscritoCuentaComoHecho() {
         assertTrue(MarcasHoy.Estado(MarcasHoy.Tipo.ESCRITO, null).hecho)
-        assertTrue(MarcasHoy.Estado(MarcasHoy.Tipo.WHATSAPP, 1L).hecho)
+        // v452: abrir WhatsApp no es mandar (el número puede no tener WhatsApp).
+        assertFalse(MarcasHoy.Estado(MarcasHoy.Tipo.WHATSAPP, 1L).hecho)
         assertFalse(MarcasHoy.Estado(MarcasHoy.Tipo.VISTA, 1L).hecho)
         assertFalse(MarcasHoy.NADA.hecho)
     }
