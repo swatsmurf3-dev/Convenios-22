@@ -87,6 +87,10 @@ const RAIZ = join(dirname(AQUI), '..');
 const de = (raiz, r) => pathToFileURL(join(raiz, r)).href;
 process.env.GEMINI_API_KEY = 'sin-red';
 delete process.env.CONVAU_PROMPT_V3;
+// v457: el recado de la matriz (fuera del alcance de este banco) lo escribiría
+// el banco de recados, que tiene su paso (recados-banco.mjs); aquí, como en la
+// v431, por el modelo (la matriz en otro proceso hereda esto).
+process.env.CONVAU_RECADOS = 'apagado';
 
 // ── Lo común: el reloj, el modelo simulado, el crudo ──────────────────
 async function conReloj(fijo, fn) {
