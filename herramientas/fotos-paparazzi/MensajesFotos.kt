@@ -127,6 +127,31 @@ abstract class MensajesCasos(modoSol: Boolean) : Base(modoSol) {
         foto(Montaje.raiz(act))
     }
 
+    /** v453: el paso 2 (Cómo va) del paso a paso. */
+    @Test fun pasoDos() {
+        org.junit.Assume.assumeTrue("Gala.MENSAJE_PASOS apagado", mx.controla.convau.Gala.MENSAJE_PASOS)
+        val act = hojaCon { }
+        Montaje.llamar(act, "irAPaso", 2)
+        foto(Montaje.raiz(act))
+    }
+
+    /** v453: el paso 3 (la oferta con solo el monto, recordada) del paso a paso. */
+    @Test fun pasoTresConOferta() {
+        org.junit.Assume.assumeTrue("Gala.MENSAJE_PASOS apagado", mx.controla.convau.Gala.MENSAJE_PASOS)
+        val (clave, _) = CarteraDePrueba.primero {
+            it["tipo"] == "convenio" && (it["pagosRealizados"] as Long) < (it["numeroPagos"] as Long) - 6
+        }
+        val ctx = mx.controla.convau.PrefsNativas.contexto() ?: error("sin contexto")
+        mx.controla.convau.GalaEstado.anotarOferta(ctx, clave, "1955")
+        try {
+            val act = hojaCon { }
+            Montaje.llamar(act, "irAPaso", 3)
+            foto(Montaje.raiz(act))
+        } finally {
+            mx.controla.convau.GalaEstado.anotarOferta(ctx, clave, "")
+        }
+    }
+
     @Test fun numeroLibre() {
         foto(Montaje.raiz(abrirDesde { check(MensajeNativo.abrirLibre(it, "cobrar")) { MensajeNativo.ultimoMotivo() } }))
     }

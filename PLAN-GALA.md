@@ -1021,7 +1021,40 @@ como hecho; antes de la v445 el botón verde no marcaba nada.
 **Cómo se comprueba:** `MarcasHoyTest` (WhatsApp ya no es hecho);
 `compilar-local.py` completo.
 
-## 25. Decisiones y por qué
+## 25. v453 en detalle · La hoja Mensaje paso a paso con la oferta rápida (`Gala.MENSAJE_PASOS`)
+
+Lo pidió Angel después de probar la v450: quiere el paso a paso del lienzo
+«Gala · paso a paso» (sección 1), con la oferta rápida (solo el monto) en
+el paso de la oferta, para cambiar el precio cuando el cliente la tiene.
+
+- **Cuatro pasos, una pantalla cada uno**, con la barra de pasos arriba
+  («Paso 2 de 4») y el título del paso:
+  1. **¿Para qué?**: este cliente o un número libre; Cobrar, Negociar o
+     Responder. Elegir para qué ya avanza.
+  2. **¿Cómo va?**: qué mandar, situación, presión y quién es (con un
+     número libre, también nombre y teléfono; en Negociar y Responder, lo
+     que contestó el cliente). Viene puesto como la última vez.
+  3. **¿Tiene oferta?** (Cobrar a un cliente; si no, «Los detalles»): la
+     oferta de PAX con solo el monto (la de la v450, recordada 7 días),
+     los detalles a saber, y Cifras y Afinar plegadas.
+  4. **Listo para enviar**: el mensaje, «Otra versión» y Copiar.
+- **Abajo, fijo:** «Siguiente» en los pasos 1 y 2, «Escribir mensaje» en
+  el 3 y «Enviar por WhatsApp» en el 4.
+- **Atrás** (la flecha o el del teléfono) regresa un paso; desde el 1,
+  cierra. Regresar no borra nada.
+- Un aviso que señala a un campo lleva al paso donde está ese campo.
+- Las secciones y los campos son los mismos de siempre (cada campo en su
+  caja, v446): solo cambia cuáles se ven en cada paso. Lo que se genera,
+  se valida y se envía no cambia.
+
+**Datos:** nada nuevo.
+
+**Cómo se comprueba:** fotos de los cuatro pasos (`hojaDeClienteVencido`,
+`pasoDos`, `pasoTresConOferta`, `hojaConMensaje`), el aviso, el número
+libre, responder y generando; `conexiones-mensaje`, `hoja-mensaje-bandera`
+y `compilar-local.py` completo.
+
+## 26. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -1126,3 +1159,7 @@ como hecho; antes de la v445 el botón verde no marcaba nada.
 - **Recordar la oferta 7 días con su fecha a la vista.** Una oferta de PAX
   dura días, no meses; mostrar de cuándo es evita mandar una vieja sin
   darse cuenta.
+- **El paso a paso decide qué campos se ven, no qué campos hay.** Las
+  secciones de la hoja siguen armándose igual; cada paso enseña las cajas
+  que le tocan. Con el interruptor apagado vuelve la hoja rápida de la v450
+  sin cambiar nada más.

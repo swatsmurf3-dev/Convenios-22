@@ -219,6 +219,12 @@ class MensajeSheet : AppCompatActivity() {
     private var ofertaDe: String? = null
     private var escribiendoOferta = false
 
+    // ── v453 · EL PASO A PASO (Gala.MENSAJE_PASOS) ───────────────────
+    /** 1 Para qué · 2 Cómo va · 3 La oferta y los detalles · 4 Listo. */
+    private var paso = 1
+
+    private fun pasos(): Boolean = corto() && Gala.MENSAJE_PASOS
+
     /** Cobrar a un cliente con la hoja corta: una pantalla, la oferta y «Escribir mensaje». */
     private fun rapido(): Boolean = corto() && Gala.MENSAJE_RAPIDO && destinoSel == "cliente" &&
         propositoSel == "cobrar" && vivos.any { it.clave == "oferta" }
@@ -321,7 +327,8 @@ class MensajeSheet : AppCompatActivity() {
         if (corto()) montarCorto()
         if (corto() && Gala.MENSAJE_RAPIDO) montarRapido()
 
-        btnGenerar.setOnClickListener { generar() }
+        // v453 · En el paso a paso, antes del paso 3 el botón de abajo es «Siguiente».
+        btnGenerar.setOnClickListener { if (pasos() && paso < 3) irAPaso(paso + 1) else generar() }
         btnLapiz.setOnClickListener { activarEdicion() }
         btnEnviar.setOnClickListener { emitirTexto("msgEnviar") }
         btnGuardar.setOnClickListener { emitirTexto("msgGuardar") }
@@ -358,11 +365,23 @@ class MensajeSheet : AppCompatActivity() {
         }
     }
 
+    /** v453 · Atrás del sistema en el paso a paso: un paso atrás (del 1, cierra). */
+    @Deprecated("onBackPressedDispatcher en otra versión; aquí basta y es lo que usa la app")
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (pasos() && paso > 1) {
+            irAPaso(paso - 1)
+            return
+        }
+        super.onBackPressed()
+    }
+
     /** v451 · Lo de presentación que no debe pasar de una apertura a la siguiente. true si había algo. */
     private fun abiertaDeNuevo(): Boolean {
-        val habia = opcionesAbiertas || ofertaDe != null
+        val habia = opcionesAbiertas || ofertaDe != null || paso != 1
         opcionesAbiertas = false
         ofertaDe = null
+        paso = 1
         return habia || corto()
     }
 
@@ -387,6 +406,8 @@ class MensajeSheet : AppCompatActivity() {
                 emitirCombo(v, propositoSel)
             }
             MensajeCamposGala.pintarSegmentos(this, filaPropositos, propositos, propositoSel, dorado = true) { v ->
+                // v453 · Elegir para qué ya avanza al paso 2.
+                if (pasos() && paso == 1) paso = 2
                 emitirCombo(destinoSel, v)
             }
         } else {
@@ -463,6 +484,7 @@ class MensajeSheet : AppCompatActivity() {
         } else {
             scroll.post { scroll.scrollTo(0, deslizPrevio) }
         }
+        if (pasos()) aplicarPasos()
         pintarBarra()
     }
 
@@ -709,7 +731,12 @@ class MensajeSheet : AppCompatActivity() {
     private fun llegoElMensaje() {
         desactivarEdicion()
         for (s in secciones) if (s.abierta()) alternar(s)
-        if (corto()) {
+        if (pasos()) {
+            // v453 · Con el mensaje, el paso 4 (Listo).
+            paso = 4
+            aplicarPasos()
+            pintarBarra()
+        } else if (corto()) {
             // v446 · Con el mensaje, lo elegido vuelve a su renglón.
             opcionesAbiertas = false
             aplicarCorto()
@@ -798,8 +825,18 @@ class MensajeSheet : AppCompatActivity() {
         }
 
         estado.visibility = View.GONE
+        // v453 · En el paso a paso, se va al paso donde está ese campo.
+        if (pasos()) {
+            val p = pasoDe(vivo.clave)
+            if (p != paso) {
+                paso = p
+                aplicarPasos()
+                pintarGenerando()
+                pintarBarra()
+            }
+        }
         // v446 · Si el campo estaba escondido detrás de «Cambiar», se abre.
-        if (corto() && !opcionesAbiertas) {
+        if (corto() && !pasos() && !opcionesAbiertas) {
             val caja = vivo.ancla.parent as? View
             val tarjeta = secciones.firstOrNull { it.titulo == vivo.seccion }?.tarjeta
             if (caja?.visibility != View.VISIBLE || tarjeta?.visibility != View.VISIBLE) {
@@ -917,7 +954,12 @@ class MensajeSheet : AppCompatActivity() {
      */
     private fun pintarGenerando() {
         btnGenerar.isEnabled = !generando
-        btnGenerar.text = if (generando) "Generando…" else if (rapido()) "Escribir mensaje" else "Generar mensaje"
+        btnGenerar.text = when {
+            generando -> "Generando…"
+            pasos() && paso < 3 -> "Siguiente"
+            rapido() || pasos() -> "Escribir mensaje"
+            else -> "Generar mensaje"
+        }
         progreso.visibility = if (generando) View.VISIBLE else View.GONE
         if (Gala.MENSAJE) {
             // v438: en oro; generando, oro tenue con la barra dentro.
@@ -1029,7 +1071,8 @@ class MensajeSheet : AppCompatActivity() {
         findViewById<View>(R.id.msRoot).background = GalaFondo(this)
         findViewById<View>(R.id.msAtras).apply {
             background = GalaPiezas.vidrio(this@MensajeSheet, 24f)
-            setOnClickListener { finish() }
+            // v453 · En el paso a paso, Atrás regresa un paso (del 1, cierra).
+            setOnClickListener { if (pasos() && paso > 1) irAPaso(paso - 1) else finish() }
         }
         findViewById<TextView>(R.id.msTitulo).apply {
             val sb = android.text.SpannableStringBuilder("Escribir ")
@@ -1135,6 +1178,11 @@ class MensajeSheet : AppCompatActivity() {
      * «Cifras del mensaje» nace plegada y así se queda.
      */
     private fun aplicarCorto() {
+        if (pasos()) {
+            aplicarRapido()
+            aplicarPasos()
+            return
+        }
         val plantilla = plantillaFija()
         val partes = ArrayList<String>()
         for (s in secciones) {
@@ -1168,6 +1216,92 @@ class MensajeSheet : AppCompatActivity() {
 
     // ══ v450 · LA HOJA RÁPIDA (Gala.MENSAJE_RAPIDO) ══════════════════
 
+    // ══ v453 · EL PASO A PASO (Gala.MENSAJE_PASOS) ═══════════════════
+
+    /** En qué paso va cada campo: el 2 es «cómo va» (y a quién, si es un número libre); lo demás, el 3. */
+    private fun pasoDe(clave: String): Int = if (clave in CLAVES_PASO_2) 2 else 3
+
+    private val CLAVES_PASO_2 = setOf(
+        "plantilla", "etapa", "tono", "relacion", "refTel", "refNombre", "refContexto",
+        "nombre", "telefono", "entrada", "entradaResp", "tonoResp",
+    )
+
+    private fun irAPaso(n: Int) {
+        paso = n.coerceIn(1, 4)
+        if (paso == 4 && tarjetaResultado.visibility != View.VISIBLE && (preview.text?.isBlank() != false)) paso = 3
+        quitarAvisoDeCampo()
+        aplicarPasos()
+        pintarGenerando()
+        pintarBarra()
+        scroll.post { if (estaViva()) scroll.scrollTo(0, 0) }
+    }
+
+    /**
+     * Lo que se ve en cada paso. Las secciones y sus campos son los mismos
+     * de siempre: aquí solo se decide cuáles se ven (cada campo vive en su
+     * caja, v446). Lo que se genera, se valida y se envía no cambia.
+     */
+    private fun aplicarPasos() {
+        if (!pasos()) return
+        val r = rapido()
+        val vivoDeCaja = HashMap<View, MensajeCampos.CampoVivo>()
+        for (v in vivos) (v.ancla.parent as? View)?.let { vivoDeCaja[it] = v }
+        for (s in secciones) {
+            var alguna = false
+            for (i in 0 until s.cuerpo.childCount) {
+                val caja = s.cuerpo.getChildAt(i)
+                val v = vivoDeCaja[caja]
+                val ver = v != null && paso in 2..3 && pasoDe(v.clave) == paso &&
+                    !(r && v.clave == "oferta")
+                caja.visibility = if (ver || (v == null && caja.tag == null)) View.VISIBLE else View.GONE
+                if (ver) alguna = true
+            }
+            s.tarjeta.visibility = if (alguna) View.VISIBLE else View.GONE
+            // «Cómo se escribe» y «Qué mandar» abiertas; Cifras y Afinar, como estén.
+            if (alguna && !s.abierta() && (s.titulo in MensajeCampos.ABIERTAS_DE_ENTRADA)) {
+                s.cuerpo.visibility = View.VISIBLE
+                abiertoPorSeccion[s.titulo] = true
+                s.repintarCabecera(this)
+            }
+        }
+        for (id in intArrayOf(R.id.msDestinos, R.id.msRotuloPara, R.id.msPropositos)) {
+            findViewById<View>(id)?.visibility = if (paso == 1) View.VISIBLE else View.GONE
+        }
+        findViewById<View>(R.id.msResumen)?.visibility = View.GONE
+        findViewById<View>(R.id.msOferta)?.visibility = if (r && paso == 3) View.VISIBLE else View.GONE
+        val hayTexto = preview.text?.isNotBlank() == true && ultimoTexto.isNotEmpty()
+        tarjetaResultado.visibility = if (paso == 4 && hayTexto) View.VISIBLE else View.GONE
+
+        // La barra de pasos y el título del paso.
+        val barra = findViewById<LinearLayout>(R.id.msPasos)
+        barra.visibility = View.VISIBLE
+        val oro = ContextCompat.getColor(this, R.color.gala_oro)
+        val apagado = Gala.tono(this, 0x1AFFFFFF)
+        for (i in 0 until barra.childCount) {
+            barra.getChildAt(i).background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = Gala.dpF(this@MensajeSheet, 3f)
+                setColor(if (i < paso) oro else apagado)
+            }
+        }
+        findViewById<TextView>(R.id.msRotulo).text = "Paso $paso de 4"
+        val (antes, cursiva, despues) = when (paso) {
+            1 -> Triple("¿Para ", "qué", "?")
+            2 -> Triple("¿Cómo ", "va", "?")
+            3 -> if (r) Triple("¿Tiene ", "oferta", "?") else Triple("Los ", "detalles", "")
+            else -> Triple("", "Listo", " para enviar")
+        }
+        findViewById<TextView>(R.id.msTitulo).apply {
+            val sb = android.text.SpannableStringBuilder(antes)
+            val desde = sb.length
+            sb.append(cursiva)
+            sb.setSpan(FuenteSpanGala(Gala.serifItalica(this@MensajeSheet), ContextCompat.getColor(this@MensajeSheet, R.color.gala_oro_claro)),
+                desde, sb.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sb.append(despues)
+            text = sb
+            contentDescription = "Paso $paso de 4: $antes$cursiva$despues"
+        }
+    }
+
     /** La caja del monto: su vidrio y lo que pasa al teclear. Una vez, en onCreate. */
     private fun montarRapido() {
         findViewById<View>(R.id.msOfertaCaja).background = MensajeCamposGala.fondoEntrada(this)
@@ -1190,13 +1324,15 @@ class MensajeSheet : AppCompatActivity() {
     private fun aplicarRapido() {
         if (!corto() || !Gala.MENSAJE_RAPIDO) return
         val r = rapido()
-        val bloque = findViewById<View>(R.id.msOferta)
-        bloque.visibility = if (r) View.VISIBLE else View.GONE
-        val escondido = r && !opcionesAbiertas
-        for (id in intArrayOf(R.id.msDestinos, R.id.msRotuloPara, R.id.msPropositos)) {
-            findViewById<View>(id)?.visibility = if (escondido) View.GONE else View.VISIBLE
+        if (!pasos()) {
+            val bloque = findViewById<View>(R.id.msOferta)
+            bloque.visibility = if (r) View.VISIBLE else View.GONE
+            val escondido = r && !opcionesAbiertas
+            for (id in intArrayOf(R.id.msDestinos, R.id.msRotuloPara, R.id.msPropositos)) {
+                findViewById<View>(id)?.visibility = if (escondido) View.GONE else View.VISIBLE
+            }
+            if (!generando) btnGenerar.text = if (r) "Escribir mensaje" else "Generar mensaje"
         }
-        if (!generando) btnGenerar.text = if (r) "Escribir mensaje" else "Generar mensaje"
         if (!r) return
 
         // Otro cliente: la caja se llena con lo que ya tenía (la oferta escrita,
@@ -1276,7 +1412,7 @@ class MensajeSheet : AppCompatActivity() {
         if (!corto() || !::btnEnviar.isInitialized) return
         val barra = findViewById<View>(R.id.msBarra) ?: return
         val hayMensaje = tarjetaResultado.visibility == View.VISIBLE
-        val conGenerar = !hayMensaje || opcionesAbiertas || generando
+        val conGenerar = if (pasos()) paso < 4 || generando else !hayMensaje || opcionesAbiertas || generando
         findViewById<View>(R.id.msGenerarMarco)?.visibility = if (conGenerar) View.VISIBLE else View.GONE
         btnEnviar.visibility = if (!conGenerar && enviarPermitido) View.VISIBLE else View.GONE
         findViewById<View>(R.id.msBtnOtra)?.isEnabled = !generando

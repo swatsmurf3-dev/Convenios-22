@@ -15,7 +15,7 @@ escrito; antes de la v445 no marcaba nada. La especificación está en `PLAN-GAL
 ## Cómo se comprobó
 
 - `MarcasHoyTest`: WhatsApp ya no cuenta como hecho.
-- `herramientas/compilar-local.py` completo (junto con la v453).
+- `herramientas/compilar-local.py` completo, junto con la v453: todo en verde, 475 pruebas JUnit sin fallas.
 
 ## Límites
 
