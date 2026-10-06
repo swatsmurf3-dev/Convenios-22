@@ -2383,6 +2383,28 @@ jobs:
         run: |
           node herramientas/banco-angel.mjs --sin-historia
 
+      # Paso propio (v457): el banco de recados (netlify/lib/recados-banco.mjs):
+      # el recado a una referencia sale de plantillas con la voz de Angel, sin
+      # modelo, cuando armar-prompt (modo final o solo_prompt) recibe un recado
+      # de la ficha o del numero libre. Sin red: el formato de las plantillas
+      # (cualquier conjunto que lo cumpla), el render en toda la matriz
+      # (referencia con y sin nombre, cliente con y sin pila segura, manana,
+      # tarde y noche, tres gestores: huecos, al/del, concordancia, sin cifras,
+      # sin apellidos de la referencia, bandas de largo, la revision del recado
+      # con el guardarrail, y las primeras palabras tras el saludo distintas en
+      # cada modo), los nombres raros de la referencia y del cliente, los modos
+      # desde la nota (la nota nunca entra al texto), la seleccion por el
+      # handler (40 referencias de 15 clientes en 30 dias sin repetir al mismo
+      # telefono antes de agotar, dos referencias del mismo cliente el mismo
+      # dia distintas, regenerar no gasta), pruebas negativas plantadas que
+      # tienen que salir en rojo y el interruptor: con CONVAU_RECADOS=apagado
+      # nada sale del banco y el prompt del recado es el de la v456 byte por
+      # byte. Sin historia de git no compara contra la version anterior entera
+      # (lo dice). Tarda unos 10 s.
+      - name: Validar el banco de recados (recados-banco)
+        run: |
+          node herramientas/recados-banco.mjs --sin-historia
+
       # Paso propio (v418): el modo crudo de armar-prompt. La ficha, la
       # negociacion v1 y el numero libre de la hoja mandan los datos tal
       # cual y el servidor arma la entrada con www/ia-entrada.js, el mismo

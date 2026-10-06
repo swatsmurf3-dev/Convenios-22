@@ -20,6 +20,9 @@ import { validarSalidaIA } from '../www/ia-guardrail.js';
 
 process.env.GEMINI_API_KEY = process.env.GEMINI_API_KEY || 'por-el-proxy';
 delete process.env.CONVAU_PROMPT_V3;
+// v457: los recados de aquí prueban al MODELO escribiéndolos (promptRecado); con
+// el banco de recados encendido saldrían sin modelo.
+process.env.CONVAU_RECADOS = 'apagado';
 const { handler } = await import('../netlify/functions/armar-prompt.mjs');
 
 const PROXY = 'https://magenta-chaja-f4a2b0.netlify.app/.netlify/functions/gemini-proxy';

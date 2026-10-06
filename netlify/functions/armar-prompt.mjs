@@ -274,6 +274,24 @@ const PROMPT_V3 = true && process.env.CONVAU_PROMPT_V3 !== 'apagado';
 // para las herramientas). Con PROMPT_V3 apagado tampoco hay banco.
 import { BANCO_ANGEL, armarBancoAngel, variedadSinNombreBanco, PALANCA_BANCO_YA } from '../lib/banco-angel.mjs';
 
+// ── EL BANCO DE RECADOS (v457) ───────────────────────────────────────
+// El recado a una referencia, de un banco de plantillas con la voz de Angel
+// (netlify/lib/recados-banco.mjs) en lugar del modelo. Cuando aplica (un
+// recado de la ficha o del número libre, con nombre del gestor y una
+// plantilla de su modo que pase la revisión), el modo final entrega su texto
+// SIN llamar a Gemini (modelo 'banco-recado') y solo_prompt lo enseña como
+// «BANCO · id». Si no aplica o algo lanza, el recado lo escribe el modelo
+// como en la v456 —con el nombre de la referencia limpio en su entrada fija
+// («señorita Andrea» o sin nombre: entradaParaElModelo)— y el motivo o el
+// error va en el diagnóstico.
+// INTERRUPTOR: RECADOS_BANCO en recados-banco.mjs (CONVAU_RECADOS=apagado lo
+// apaga para las herramientas): apagado, la v456 idéntica. Con PROMPT_V3
+// apagado tampoco hay banco de recados.
+// El freno de la nota del recado (frenoDelRecado) también va aquí: en «Un
+// número libre» no había ninguno, y unas frases comunes («dijo que no le
+// volviera a escribir», «me bloqueó») no las reconocía ni la ficha.
+import { RECADOS_BANCO, armarRecadoBanco, entradaParaElModelo, variedadSinNombresRecado, frenoDelRecado, PALANCA_RECADO_YA } from '../lib/recados-banco.mjs';
+
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -1297,12 +1315,45 @@ function responderBanco(receta, banco, t0, delCrudo) {
   return responder(200, { ...p, modelo, gemini: json, final, ...sc.extras });
 }
 
+/**
+ * v457 · Lo mismo para el banco de recados (el gemelo de responderBanco): la
+ * forma de siempre, `modelo: 'banco-recado'`, los prompts «BANCO · id» y sus
+ * palancas ('recado:id', 'recado-ya:…'), y su diagnóstico en `recado`.
+ */
+function promptsDelRecado(recado) {
+  return { systemPrompt: 'BANCO · ' + recado.id, userPrompt: recado.texto, palancas: recado.palancas, recado: recado.diag };
+}
+function responderRecadoBanco(receta, recado, t0, delCrudo) {
+  const texto = recado.texto;
+  const modelo = 'banco-recado';
+  const json = { candidates: [{ content: { role: 'model', parts: [{ text: texto }] }, finishReason: 'STOP' }], modelVersion: modelo };
+  const p = promptsDelRecado(recado);
+  const final = {
+    ok: true, texto, textoPrimero: texto, cortado: false, motivo: '',
+    revision: recado.revision, seRepitio: false, mejoro: false, pendiente: '', correccion: null,
+    receta: receta.nombre, opcionesRevision: receta.opciones,
+    tiempos: { primeraMs: 0, segundaMs: 0, totalMs: Date.now() - t0 },
+    recado: recado.diag,
+  };
+  if (!delCrudo) return responder(200, { ...p, modelo, gemini: json, final });
+  const sc = salidaDelCrudo(delCrudo, p, json, final, modelo);
+  // El cliente y la referencia van con su nombre: que no queden en la memoria
+  // de variedad de TODOS los recados ('iaVar:recado').
+  sc.extras.memoriaEscrita = variedadSinNombresRecado(sc.extras.memoriaEscrita, recado.nombres, recado.yoNombres);
+  if (sc.extras.diagnostico) {
+    sc.extras.diagnostico = sc.extras.diagnostico.replace(/^  ángulo: .*$/m, `  ángulo:   banco de recados · ${recado.id} (${recado.modo}, ${recado.largo}, sin modelo)`);
+  }
+  return responder(200, { ...p, modelo, gemini: json, final, ...sc.extras });
+}
+
 /** Primera petición del modo final: arma, genera y revisa. */
-async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = null, bancoError = '') {
+async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = null, bancoError = '', recado = null, recadoAviso = '') {
   const receta = recetaDelTelefono(entrada);
   if (receta.error) return responder(400, { error: { message: receta.error } });
   // v432: el banco de Angel, sin modelo.
   if (banco) return responderBanco(receta, banco, t0, delCrudo);
+  // v457: el banco de recados, sin modelo.
+  if (recado) return responderRecadoBanco(receta, recado, t0, delCrudo);
   // v423: con el prompt del gestor, la revisión sabe lo que se le pidió
   // (vGestor en ia-guardrail.js). Viaja en las opciones, así que también en
   // el paquete de la segunda vuelta si se pide aparte.
@@ -1348,12 +1399,15 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = nu
   // cliente que solo entienda la respuesta vieja la sigue entendiendo.
   // v432: el banco lanzó y salió este camino; se dice.
   if (bancoError) final.banco = { error: bancoError };
+  if (recadoAviso) final.recado = { aviso: recadoAviso };
   if (!delCrudo) return responder(200, { ...prompts, modelo, gemini: json, final });
   // v419: con el crudo, lo que deja la generación. Si la segunda vuelta se
   // pide aparte, el paquete lleva la base del diagnóstico para rearmarlo.
   const sc = salidaDelCrudo(delCrudo, prompts, json, final, modelo);
   if (final.correccion) final.correccion.diag = sc.base;
   if (bancoError) sc.extras.diagnostico = (sc.extras.diagnostico ? sc.extras.diagnostico + '\n\n' : '') + 'BANCO DE ANGEL\n  falló: ' + bancoError + '\n  salió por el camino de la v431';
+  // v457: el recado salió por el modelo; se dice por qué.
+  if (recadoAviso) sc.extras.diagnostico = (sc.extras.diagnostico ? sc.extras.diagnostico + '\n\n' : '') + 'BANCO DE RECADOS\n  ' + recadoAviso + '\n  salió por el modelo (el camino de la v456)';
   return responder(200, { ...prompts, modelo, gemini: json, final, ...sc.extras });
 }
 
@@ -1442,6 +1496,11 @@ export const handler = async (event) => {
     delCrudo = { crudo: entrada.crudo, d };
     entrada = { ...d.entrada, final: entrada.final, solo_prompt: entrada.solo_prompt, modelo: entrada.modelo };
     promptsDelCrudo = d.prompts;
+    // v457 · El freno de la nota del recado, también en «Un número libre» y con
+    // las frases que leerNotaRecadoIA no reconoce: el mismo aviso, sin Gemini
+    // y sin memoria. Con el interruptor apagado, '' (la v456).
+    const freno = frenoDelRecado(entrada);
+    if (freno) return responder(200, { aviso: freno });
   }
 
   if (!entrada.cliente || typeof entrada.cliente !== 'object') {
@@ -1467,7 +1526,9 @@ export const handler = async (event) => {
     // devuelve null si no); si no, el armador de siempre. v424: también antes
     // que los prompts del crudo del número libre (los de negociación no
     // aplican: su entrada no es de cobranza).
-    prompts = (PROMPT_V3 && armarGestorIA(entrada)) || promptsDelCrudo || armador(entrada);
+    // v457: en un recado, el prompt del modelo lee el nombre de la referencia
+    // limpio (entradaParaElModelo; apagado o fuera del recado, la misma entrada).
+    prompts = (PROMPT_V3 && armarGestorIA(entradaParaElModelo(entrada))) || promptsDelCrudo || armador(entrada);
   } catch (e) {
     // Un fallo aquí NO debe dejar al gestor sin mensaje: el teléfono
     // conserva su propio camino y puede armarlo él mismo. Por eso se
@@ -1507,11 +1568,37 @@ export const handler = async (event) => {
     if (ya && !prompts.palancas.includes(ya)) prompts = { ...prompts, palancas: [...prompts.palancas, ya] };
   }
 
+  // v457 · El banco de recados: como el de Angel, solo en el modo final y en
+  // solo_prompt. Si no aplica (el motivo) o lanza (el error), el recado lo
+  // escribe el modelo y lo dice el diagnóstico.
+  let recado = null, recadoAviso = '';
+  if (RECADOS_BANCO && PROMPT_V3 && !banco && (entrada.final === true || entrada.solo_prompt)) {
+    const porque = {};
+    try {
+      recado = armarRecadoBanco(entrada, { crudo: delCrudo ? delCrudo.crudo : null, porque });
+      if (!recado && porque.motivo && !porque.noEsRecado) recadoAviso = 'no aplica: ' + porque.motivo;
+    } catch (e) {
+      recado = null;
+      recadoAviso = 'falló: ' + String((e && e.message) || e || 'error desconocido');
+    }
+  }
+  // v457 · El estado del banco de recados ('recado-ya:') sobrevive a los
+  // recados por el modelo, igual que la vuelta del banco de Angel: la bolsa
+  // 'recado' guarda dos rondas. Solo llega en la bolsa 'recado' (un recado).
+  if (RECADOS_BANCO && !recado && prompts && Array.isArray(prompts.palancas)) {
+    const pals = (entrada.memoria && Array.isArray(entrada.memoria.palancasGastadas)) ? entrada.memoria.palancasGastadas : [];
+    const ya = pals.filter(x => typeof x === 'string' && x.startsWith(PALANCA_RECADO_YA)).pop();
+    if (ya && !prompts.palancas.includes(ya)) prompts = { ...prompts, palancas: [...prompts.palancas, ya] };
+  }
+
   // solo_prompt: para diagnóstico y para comparar contra lo que arma el
-  // teléfono, sin gastar cuota de Gemini. (v432: con el banco, «BANCO · id».)
+  // teléfono, sin gastar cuota de Gemini. (v432: con el banco, «BANCO · id»;
+  // v457: con el banco de recados, igual.)
   if (entrada.solo_prompt) {
     if (banco) return responder(200, { ...promptsDelBanco(banco), modelo: 'banco' });
-    return responder(200, bancoError ? { ...prompts, banco: { error: bancoError } } : prompts);
+    if (recado) return responder(200, { ...promptsDelRecado(recado), modelo: 'banco-recado' });
+    const conAvisos = { ...prompts, ...(bancoError ? { banco: { error: bancoError } } : {}), ...(recadoAviso ? { recado: { aviso: recadoAviso } } : {}) };
+    return responder(200, bancoError || recadoAviso ? conAvisos : prompts);
   }
 
   const apiKey = process.env.GEMINI_API_KEY;
@@ -1524,7 +1611,7 @@ export const handler = async (event) => {
 
   // El modo final se desvía AQUÍ y no antes: todo lo de arriba (errores,
   // escaneo, solo_prompt, la llave) le aplica igual que al de siempre.
-  if (entrada.final === true) return await responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco, bancoError);
+  if (entrada.final === true) return await responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco, bancoError, recado, recadoAviso);
 
   // Mensajes Directos manda una conversación de varios turnos; los otros
   // tres, un solo bloque de datos. Se respeta la forma que traiga cada uno.
