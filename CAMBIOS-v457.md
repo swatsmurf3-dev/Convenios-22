@@ -36,8 +36,7 @@ Por qué salía así:
   - Nunca «esa persona».
 - **Se presenta como él:** «Soy Angel Ubaldo, de Banco Azteca.», «Le escribe…», «Mi nombre es…, soy
   de Banco Azteca.». Nunca «cobranza».
-- **Una sola petición:** que el cliente lo busque por este mismo número. Siempre deja salida («si no
-  le es posible, no hay problema»). La despedida va aparte, como en sus mensajes: «Que tenga un
+- **Una sola petición:** que el cliente lo busque por este mismo número. La despedida va aparte, como en sus mensajes: «Que tenga un
   excelente día.»
 - **Cuatro casos, según lo que escriba en «Detalles del recado»:**
   - Nada: el primer recado (16).
@@ -78,6 +77,8 @@ diagnóstico. Pasa, por ejemplo, sin nombre del gestor o si ninguna plantilla pa
   era no decirlo; Angel decidió decirlo. Va en los 21 recados de primer contacto y de teléfono muerto.
 - **Nunca dice «no hace falta que me responda»** ni nada parecido (Angel, r5). La revisión lo
   rechaza.
+- **Sin salida** (Angel, r6: «No tampoco eso de, si no tiene mucho trato también está bien»): ningún
+  recado dice «también está bien», «no hay problema» ni «si no tiene trato». La revisión lo rechaza.
 - **«de Banco Azteca» se queda** como en sus mensajes. Ninguna norma lo prohíbe frente a un tercero;
   si cumplimiento pide otra cosa, es un cambio de texto.
 - **Un cliente guardado apellido-nombre se reordena solo cuando es claro.**
