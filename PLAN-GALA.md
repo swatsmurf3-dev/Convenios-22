@@ -803,7 +803,42 @@ fotos de Paparazzi `dondeIbas`, `seguirEnLaLista` y `porEscribir`, en
 oscuro y en Sol; `compilar-local.py` completo; `sol-gala`, `referencias-*`,
 `silencios`, `hilos` en verde.
 
-## 18. Decisiones y por qué
+## 18. v446 en detalle · La hoja Mensaje sin scroll (`Gala.MENSAJE_CORTO`)
+
+Lo pidió Angel: la hoja Mensaje tiene muchas opciones y hay que bajar mucho
+para llegar a Generar. Diseño aprobado en el lienzo «Gala · orden»
+(Mensaje-Corto, Mensaje-Listo).
+
+- **«Así va a salir»:** lo que se elige con chips e interruptores (qué
+  mandar, situación, presión, a quién, cifras, afinar) se junta en un
+  renglón con lo puesto («Escribir con IA · Visita hoy · Media · Deudor…») y
+  el botón **«Cambiar»**. Al tocarlo se abren las mismas secciones de la
+  v438, tal cual; «Listo» las vuelve a juntar.
+- **Lo que se teclea sigue a la vista** (detalles a saber, la respuesta del
+  cliente, nombre y teléfono del número libre, las cifras): son campos de
+  captura y esconderlos obligaría a buscarlos. Cada sección conserva su
+  plegado de siempre («Cifras del mensaje» nace plegada).
+- **Generar queda fijo abajo,** siempre a la vista, con su barra de espera
+  dentro.
+- **Con el mensaje listo:** el mensaje arriba, «Otra versión» (genera otra
+  con lo mismo) y Copiar lado a lado en la tarjeta, y **«Enviar por
+  WhatsApp» fijo abajo**. Mientras se genera otra versión o se cambian las
+  opciones, abajo vuelve Generar.
+- **Con el teclado arriba** para un campo, lo fijo de abajo se esconde (le
+  quitaría la mitad del espacio). Editando el mensaje se queda: ahí se toca
+  Enviar.
+- Un aviso de validación que señala a un campo escondido abre «Cambiar»
+  solo.
+- Generar, Enviar y Copiar no se duplican: se mueven a su lugar con sus
+  ids, y lo que se genera, se valida y se envía es lo mismo de la v438.
+
+**Datos:** nada nuevo.
+
+**Cómo se comprueba:** fotos de Paparazzi de la hoja (cliente, «Cambiar»
+abierto, mensaje listo, generando, con aviso, número libre y responder);
+`conexiones-mensaje`, `hoja-mensaje-bandera` y `compilar-local.py` completo.
+
+## 19. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -886,3 +921,6 @@ oscuro y en Sol; `compilar-local.py` completo; `sol-gala`, `referencias-*`,
   de gestor (CLAUDE.md §7), para algo que a medianoche ya no sirve.
 - **«WhatsApp» como marca propia y no como «Escrito».** La app solo sabe
   que abrió la conversación; llamarlo escrito prometería algo que no se sabe.
+- **Hoja Mensaje: se esconde lo que se elige, no lo que se teclea.** Los
+  chips siempre traen valor y se pueden resumir en palabras; un campo de
+  texto vacío no dice nada en un resumen y hay que verlo para llenarlo.

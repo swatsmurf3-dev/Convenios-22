@@ -215,7 +215,8 @@ object MensajeCamposGala {
             contenedor.addView(tarjeta, lp(ctx, 12f))
 
             val resumenes = mutableListOf<() -> String>()
-            val vivos = pintarCampos(ctx, cuerpo, lista, titulo, resumenes, alCambiarChip, alPedirFoto)
+            val eleccion = mutableListOf<() -> String>()
+            val vivos = pintarCampos(ctx, cuerpo, lista, titulo, resumenes, eleccion, alCambiarChip, alPedirFoto)
 
             val cuantos = lista.count { MensajeCampos.traeDato(it) }
             if (cuantos > 0) {
@@ -232,7 +233,8 @@ object MensajeCamposGala {
 
             val seccion = MensajeCampos.SeccionViva(
                 titulo, tarjeta, cabecera, cuerpo, flechaIcono, flechaTexto, resumenTv, pildora, vivos,
-                pintor = { s, c -> pintarCabecera(s, c) }
+                pintor = { s, c -> pintarCabecera(s, c) },
+                resumirEleccion = { eleccion.map { it() }.filter { it.isNotBlank() }.joinToString(" · ") }
             ) {
                 resumenes.map { it() }.filter { it.isNotBlank() }.joinToString(" · ")
             }
@@ -270,6 +272,7 @@ object MensajeCamposGala {
         lista: List<JSONObject>,
         seccion: String,
         resumenes: MutableList<() -> String>,
+        eleccion: MutableList<() -> String>,
         alCambiarChip: (String) -> Unit,
         alPedirFoto: (String) -> Unit
     ): List<MensajeCampos.CampoVivo> {
@@ -277,15 +280,33 @@ object MensajeCamposGala {
         for (campo in lista) {
             val clave = campo.optString("clave", "")
             if (clave.isBlank()) continue
-            when (campo.optString("tipo", "")) {
-                "chips" -> vivos.add(chips(ctx, cuerpo, campo, clave, seccion, resumenes, alCambiarChip))
-                "switch" -> vivos.add(interruptor(ctx, cuerpo, campo, clave, seccion, resumenes))
-                "numero" -> vivos.add(entrada(ctx, cuerpo, campo, clave, seccion, resumenes, true, alPedirFoto))
-                "texto" -> vivos.add(entrada(ctx, cuerpo, campo, clave, seccion, resumenes, false, alPedirFoto))
+            val tipo = campo.optString("tipo", "")
+            if (tipo !in TIPOS_ELECCION && tipo !in TIPOS_CAPTURA) continue
+            // v446 · Cada campo en su caja, marcada: la hoja corta esconde las
+            // de elección (van al renglón «Así va a salir») y deja las de captura.
+            val cont = if (Gala.MENSAJE_CORTO) LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                tag = if (tipo in TIPOS_ELECCION) CAJA_ELECCION else CAJA_CAPTURA
+                cuerpo.addView(this, lp(ctx, 0f))
+            } else cuerpo
+            val antes = resumenes.size
+            when (tipo) {
+                "chips" -> vivos.add(chips(ctx, cont, campo, clave, seccion, resumenes, alCambiarChip))
+                "switch" -> vivos.add(interruptor(ctx, cont, campo, clave, seccion, resumenes))
+                "numero" -> vivos.add(entrada(ctx, cont, campo, clave, seccion, resumenes, true, alPedirFoto))
+                "texto" -> vivos.add(entrada(ctx, cont, campo, clave, seccion, resumenes, false, alPedirFoto))
             }
+            if (tipo in TIPOS_ELECCION) for (i in antes until resumenes.size) eleccion.add(resumenes[i])
         }
         return vivos
     }
+
+    private val TIPOS_ELECCION = setOf("chips", "switch")
+    private val TIPOS_CAPTURA = setOf("numero", "texto")
+
+    /** v446 · La marca de la caja de un campo (Gala.MENSAJE_CORTO). */
+    const val CAJA_ELECCION = "eleccion"
+    const val CAJA_CAPTURA = "captura"
 
     /** El rótulo espaciado de un campo («SITUACIÓN») y su ayuda. */
     private fun etiqueta(ctx: Context, cont: LinearLayout, texto: String, ayuda: String) {

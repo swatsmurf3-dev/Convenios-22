@@ -125,7 +125,7 @@ El plan, el orden y lo que hace cada versión: `PLAN-GALA.md`. v433: la barra
 de abajo y Clientes. v434: Hoy (tablero, zona y ruta del banco). v435: la ficha
 del cliente. v436: las listas de Mensajes y Herramientas (la pestaña Ajustes). v437:
 los paneles que abren esas listas (zonas, plantillas, firma, avisos, permisos, mi
-cuenta y el Centro de envío). v438: la hoja Mensaje (escribir y el mensaje listo). v439: nuevo y editar cliente. v440: el acceso y los pendientes. v441: el Modo Sol de Gala (papel, tinta y oro oscuro). v442: en Clientes, el último mensaje con palabras y WhatsApp en el renglón. v443: en Hoy, WhatsApp en vez de llamar en la zona y en cada parada de la ruta del banco. v444: al abrir WhatsApp se elige entre WhatsApp y WhatsApp Business. v445: en Clientes, «Donde ibas», las marcas de hoy (vista, escrito, WhatsApp) y las pestañas «Por escribir · Escritos hoy».
+cuenta y el Centro de envío). v438: la hoja Mensaje (escribir y el mensaje listo). v439: nuevo y editar cliente. v440: el acceso y los pendientes. v441: el Modo Sol de Gala (papel, tinta y oro oscuro). v442: en Clientes, el último mensaje con palabras y WhatsApp en el renglón. v443: en Hoy, WhatsApp en vez de llamar en la zona y en cada parada de la ruta del banco. v444: al abrir WhatsApp se elige entre WhatsApp y WhatsApp Business. v445: en Clientes, «Donde ibas», las marcas de hoy (vista, escrito, WhatsApp) y las pestañas «Por escribir · Escritos hoy». v446: la hoja Mensaje sin scroll («Así va a salir» con «Cambiar», Generar y Enviar fijos abajo).
 
 ## Lo que no se migra
 

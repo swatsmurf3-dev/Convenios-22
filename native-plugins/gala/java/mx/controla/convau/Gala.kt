@@ -170,6 +170,16 @@ object Gala {
      */
     const val MARCAS_HOY = true
 
+    /**
+     * v446 · La hoja Mensaje sin scroll: lo que se elige con chips e
+     * interruptores (qué mandar, situación, presión, cifras, afinar) se
+     * junta en un renglón «Así va a salir» con «Cambiar»; lo que se teclea
+     * sigue a la vista. Generar queda fijo abajo; con el mensaje listo, ahí
+     * mismo va «Enviar por WhatsApp», y «Otra versión» y Copiar en la
+     * tarjeta. false = la hoja de la v438, con todo en el desliz.
+     */
+    const val MENSAJE_CORTO = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */
