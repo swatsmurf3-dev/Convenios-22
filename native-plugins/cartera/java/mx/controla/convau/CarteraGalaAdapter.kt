@@ -34,6 +34,8 @@ class CarteraGalaAdapter(
     private val marca: (ClientesGala.Cli) -> MarcasHoy.Estado = { MarcasHoy.NADA },
     /** v454 · true en la pestaña «Escritos hoy»: cada Escrito dice cuándo toca el seguimiento. */
     private val conSeguimiento: () -> Boolean = { false },
+    /** v458 · «SIN DEUDA · hasta mié 14» si está marcado sin deuda (Gala.SIN_DEUDA); null si no. */
+    private val sinDeuda: (ClientesGala.Cli) -> String? = { null },
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private companion object {
@@ -205,10 +207,16 @@ class CarteraGalaAdapter(
             val texto = textoSemana(dias)
             val hoy = if (Gala.MARCAS_HOY) marca(c) else MarcasHoy.NADA
             val tz = java.util.TimeZone.getDefault()
+            // v458 · Sin deuda: la etiqueta turquesa manda sobre la marca y el renglón no se apaga.
+            GalaSinDeuda.limpiar(mensaje)
+            val sd = if (Gala.SIN_DEUDA) sinDeuda(c) else null
             // v454 · Con su seguimiento en «Escritos hoy» (Gala.TOCA_SEGUIMIENTO).
             val linea = MarcasHoy.linea(hoy, System.currentTimeMillis(), tz, Gala.TOCA_SEGUIMIENTO && conSeguimiento())
             val textoHoy = linea?.leer ?: MarcasHoy.texto(hoy, tz)
-            if (Gala.MARCAS_HOY && textoHoy != null) {
+            if (sd != null) {
+                puntos.visibility = View.GONE
+                GalaSinDeuda.etiqueta(mensaje, sd)
+            } else if (Gala.MARCAS_HOY && textoHoy != null) {
                 // v445 · La marca de hoy manda sobre el día del último mensaje.
                 puntos.visibility = View.GONE
                 if (linea != null) GalaMarca.pintar(mensaje, linea) else pintarMarca(hoy.tipo, textoHoy)
@@ -231,9 +239,10 @@ class CarteraGalaAdapter(
             fila.foreground = if (aqui) GradientDrawable().apply {
                 cornerRadius = Gala.dpF(ctx, 16f)
                 setStroke(Gala.dp(ctx, 2f), ContextCompat.getColor(ctx, R.color.gala_oro))
-            } else null
+            } else if (sd != null) GalaSinDeuda.tinte(ctx, 16f) else null
             fila.contentDescription = listOf(
-                if (aqui) "Aquí ibas" else "", r.nombre, "número " + r.numero, r.zona, r.etiqueta.lowercase(), textoHoy ?: "", texto
+                if (aqui) "Aquí ibas" else "", r.nombre, "número " + r.numero, r.zona, r.etiqueta.lowercase(),
+                sd?.lowercase() ?: textoHoy ?: "", texto
             ).filter { it.isNotBlank() }.joinToString(", ")
             fila.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)

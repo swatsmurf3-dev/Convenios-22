@@ -96,6 +96,8 @@ object HoyGala {
         val rotuloMonto: String,
         /** v443 · Para WhatsApp, tal como viene. "" sin teléfono (como Cliente.telefono). */
         val telefono: String = "",
+        /** v458 · «SIN DEUDA · hasta mié 14» si está marcada sin deuda (SinDeuda); "" si no. */
+        val sinDeuda: String = "",
     )
 
     /** v455 · CONTACTADOS, TE_FALTAN y REVISADOS: la tarjeta de Hoy por contacto (la ruta del banco). */

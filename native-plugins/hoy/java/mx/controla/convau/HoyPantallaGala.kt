@@ -359,7 +359,8 @@ class HoyPantallaGala(private val act: HoySheet) {
             crudosContacto = crudos
         }
         val lector = ContactoLector(act)
-        return HoyContacto.armar(base, clientesContacto, { id, tel -> lector.de(id, tel) }, ahora, java.util.TimeZone.getDefault())
+        return HoyContacto.armar(base, clientesContacto, { id, tel -> lector.de(id, tel) }, ahora, java.util.TimeZone.getDefault(),
+            conSinDeuda = Gala.SIN_DEUDA)
     }
 
     /** El conteo de la campana (CampanaNav.Propia). */
@@ -1049,10 +1050,12 @@ class HoyPantallaGala(private val act: HoySheet) {
             v.findViewById<TextView>(R.id.hgpMontoRotulo).text = p.rotuloMonto
             // v454 · La marca de hoy, la misma que en Clientes.
             val marca = marcas.linea(p.clienteId, p.telefono)
-            GalaMarca.pintar(v.findViewById(R.id.hgpMarca), marca)
+            // v458 · Sin deuda: la etiqueta turquesa en lugar de la marca.
+            if (p.sinDeuda.isNotEmpty()) GalaSinDeuda.etiqueta(v.findViewById(R.id.hgpMarca), p.sinDeuda)
+            else GalaMarca.pintar(v.findViewById(R.id.hgpMarca), marca)
             v.contentDescription = "Parada " + p.orden + ": " + p.nombre + ", número " + p.numero + ". " +
                 p.meta + ". " + p.monto + (if (p.conCifra) ", pago requerido" else ", el banco no la mandó") +
-                (if (marca == null) "" else ". " + marca.leer)
+                (if (p.sinDeuda.isNotEmpty()) ". " + p.sinDeuda.lowercase() else if (marca == null) "" else ". " + marca.leer)
             v.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 act.fichaGala(p.clienteId)

@@ -144,6 +144,18 @@ abstract class HojasCasos(modoSol: Boolean) : Base(modoSol) {
 
     @Test fun fichaGalaConsultaArriba() { soloGala(); ficha(conConsulta()) }
 
+    /** v458 · El botón «Sin deuda» marcado (turquesa sólido, con su fecha). */
+    @Test fun fichaGalaSinDeuda() {
+        soloGala()
+        val original = CarteraDePrueba.primero { it["tipo"] == "ruta" && it["pagoRequerido"] != null }
+        val hasta = mx.controla.convau.SinDeuda.hasta(original.second["diaPago"], System.currentTimeMillis(), java.util.TimeZone.getDefault())
+        val lista = CarteraDePrueba.crudos.map { if (it.first == original.first) it.first to (it.second + ("sinDeudaHasta" to hasta)) else it }
+        Montaje.poner(mx.controla.convau.FirebaseNativeBridge, "clientesCrudos", lista)
+        ficha({ it === original.second }) { hoja, _ -> bajar(hoja, 300) }
+    }
+
+    @Test fun fichaGalaSinDeudaSinMarcar() { soloGala(); ficha(conConsulta()) { hoja, _ -> bajar(hoja, 300) } }
+
     @Test fun fichaGalaNumeroCopiado() {
         soloGala()
         ficha(alCorriente) { hoja, _ ->

@@ -121,6 +121,24 @@ class HoyContactoTest {
         assertEquals("Vista 9:00 · sin mensaje", HoyContacto.marcaDeHoy(hoy.take(1), zona).first)
     }
 
+    @Test fun sinDeudaFueraDePorContactar() {
+        // Hoy martes 6: «hasta el 7» vigente; «hasta el 6» ya se acabó (hoy es su día de pago).
+        val clientes = listOf(
+            cli("p1", "Parada Sin Deuda").copy(sinDeudaHasta = "7/10/2026"),
+            cli("a", "Ana Sin Deuda").copy(sinDeudaHasta = "7/10/2026"),
+            cli("b", "Beto Ya Vuelve").copy(sinDeudaHasta = "6/10/2026"),
+        )
+        val d = HoyContacto.armar(base(listOf(parada("p1", 1))), clientes, { _, _ -> emptyList() }, ahora, zona)
+        assertEquals(listOf("Beto Ya Vuelve"), d.zonas.flatMap { it.porVisitar }.map { it.nombre })
+        assertEquals("SIN DEUDA · hasta mié 7", d.paradas[0].sinDeuda)
+        // La parada sin deuda cuenta como revisada: no falta.
+        assertEquals(listOf(0, 0, 1), d.renglones.map { it.valor })
+        // Con el interruptor apagado, como antes.
+        val d2 = HoyContacto.armar(base(listOf(parada("p1", 1))), clientes, { _, _ -> emptyList() }, ahora, zona, conSinDeuda = false)
+        assertEquals(2, d2.zonas.flatMap { it.porVisitar }.size)
+        assertEquals("", d2.paradas[0].sinDeuda)
+    }
+
     @Test fun todoRevisado() {
         val clientes = listOf(cli("a", "Ana"))
         val d = HoyContacto.armar(base(emptyList()), clientes,

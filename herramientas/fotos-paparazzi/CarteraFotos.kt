@@ -240,6 +240,28 @@ abstract class CarteraCasos(modoSol: Boolean) : Base(modoSol) {
         foto(Montaje.raiz(act))
     }
 
+    /**
+     * v458 · «Sin deuda» en turquesa: tres de los primeros vencidos marcados
+     * hasta su próximo día de pago (en la cartera cruda que lee la lista).
+     */
+    @Test fun sinDeuda() {
+        val act = abrir()
+        val g = gala(act)
+        @Suppress("UNCHECKED_CAST")
+        val completos = Montaje.leer(g, "completos") as List<ClientesGala.Cli>
+        val r = ClientesGala.armar(ClientesGala.Lista.TODOS, completos, null, null, "vencido", "",
+            ClientesGala.Mensajes.TODOS, { false }, completos.size)
+        val vencidos = r.items.filterIsInstance<ClientesGala.Item.Renglon>().map { it.cli.clienteId }.distinct()
+        val ids = listOf(vencidos[0], vencidos[2], vencidos[3])
+        val hasta = mx.controla.convau.SinDeuda.hasta("Miércoles", System.currentTimeMillis(), java.util.TimeZone.getDefault())
+        val lista = CarteraDePrueba.crudos.map { if (it.first in ids) it.first to (it.second + ("sinDeudaHasta" to hasta)) else it }
+        Montaje.poner(mx.controla.convau.FirebaseNativeBridge, "clientesCrudos", lista)
+        Montaje.poner(g, "estado", "vencido")
+        abrirLista(g, ClientesGala.Lista.TODOS)
+        llega(act, CarteraContrato.Filtros(estado = "vencido"))
+        foto(Montaje.raiz(act))
+    }
+
     /** v445 · La pestaña «Por escribir»: sin los escritos ni los WhatsApp de hoy. */
     @Test fun porEscribir() {
         val act = abrir()
