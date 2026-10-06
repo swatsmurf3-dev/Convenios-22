@@ -49,6 +49,8 @@ object HoyContacto {
         /** activo · vencido · liquidado · ruta (CarteraContrato.estadoJs). */
         val estado: String,
         val noContactable: Boolean,
+        /** v458 · `sinDeudaHasta` del cliente (D/M/AAAA), "" si no tiene. */
+        val sinDeudaHasta: String = "",
     )
 
     private fun txt(v: Any?): String = if (v == null) "" else HoyContrato.texto(v).trim()
@@ -68,6 +70,7 @@ object HoyContacto {
             zonaTitulo = if (clave == CarteraContrato.SIN_ZONA) "Sin zona" else zona,
             estado = CarteraContrato.estadoJs(c, ahoraMs),
             noContactable = c["noContactable"] == true,
+            sinDeudaHasta = txt(c["sinDeudaHasta"]),
         )
     }
 
@@ -129,10 +132,18 @@ object HoyContacto {
         intentos: (clienteId: String, telefono: String) -> List<Contacto.Intento>,
         ahoraMs: Long,
         zona: TimeZone,
+        /** v458 · Gala.SIN_DEUDA (el interruptor vive en el plugin gala). */
+        conSinDeuda: Boolean = true,
     ): HoyGala.Dia {
         val enRuta = base.paradas.map { it.clienteId }.toHashSet()
         val telefonoDe = HashMap<String, String>(clientes.size * 2)
         for (c in clientes) telefonoDe[c.clienteId] = c.telefono
+        // v458 · Los «Sin deuda» vigentes (SinDeuda): fuera de por contactar; en la ruta, su etiqueta.
+        val sinDeuda = HashMap<String, String>()
+        if (conSinDeuda) for (c in clientes) {
+            if (SinDeuda.vigente(c.sinDeudaHasta, ahoraMs, zona)) sinDeuda[c.clienteId] = SinDeuda.etiqueta(c.sinDeudaHasta, zona)
+        }
+        val paradas = base.paradas.map { p -> sinDeuda[p.clienteId]?.let { p.copy(sinDeuda = it) } ?: p }
 
         // La ruta del banco de hoy.
         var rutaContactados = 0
@@ -140,7 +151,8 @@ object HoyContacto {
         for (p in base.paradas) {
             val i = intentos(p.clienteId, telefonoDe[p.clienteId] ?: p.telefono)
             if (Contacto.contactadoHoy(i, ahoraMs, zona)) rutaContactados++
-            else if (Contacto.revisadoHoy(i, ahoraMs, zona)) rutaRevisadas++
+            // Una parada sin deuda no hace falta contactarla: cuenta como revisada.
+            else if (Contacto.revisadoHoy(i, ahoraMs, zona) || p.clienteId in sinDeuda) rutaRevisadas++
         }
         val rutaFaltan = base.paradas.size - rutaContactados - rutaRevisadas
 
@@ -158,7 +170,7 @@ object HoyContacto {
         var contactadosHoy = 0
         for (c in clientes) {
             if (c.estado == "liquidado" || c.noContactable || c.telefono.isEmpty()) continue
-            if (c.clienteId in enRuta || c.clienteId in enConvenios) continue
+            if (c.clienteId in enRuta || c.clienteId in enConvenios || c.clienteId in sinDeuda) continue
             val i = intentos(c.clienteId, c.telefono)
             val hoy = Contacto.deHoy(i, ahoraMs, zona)
             val junta = { juntas.getOrPut(c.zonaKey) {
@@ -227,6 +239,7 @@ object HoyContacto {
             anillo = "DE " + ClientesGala.miles(anilloTotal),
             anilloHechos = contactadosRuta,
             anilloTotal = anilloTotal,
+            paradas = paradas,
             zonasTitulo = "Ya puedes contactar",
             contacto = true,
         )

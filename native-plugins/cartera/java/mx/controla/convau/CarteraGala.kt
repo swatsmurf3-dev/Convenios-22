@@ -176,7 +176,37 @@ class CarteraGala(private val act: CarteraSheet) {
         alWhatsApp = { c -> ocultarTeclado(); guardarLugar(c); abrirWhatsApp(c) },
         marca = { c -> semanas.marca(c) },
         conSeguimiento = { hoyFiltro == ClientesGala.Hoy.ESCRITOS },
+        sinDeuda = { c -> sinDeudaDe(c) },
     )
+
+    /** v458 · La cartera cruda vista por última vez (por identidad) y sus «Sin deuda» vigentes. */
+    private var crudosSinDeuda: Any? = null
+    private var diaSinDeuda = ""
+    private var sinDeudas: Map<String, String> = emptyMap()
+
+    /** v458 · «SIN DEUDA · hasta mié 14» si el cliente está marcado sin deuda hoy (SinDeuda); null si no. */
+    private fun sinDeudaDe(c: ClientesGala.Cli): String? {
+        if (!Gala.SIN_DEUDA) return null
+        return try {
+            val crudos = FirebaseNativeBridge.clientesCrudosParaEspejo() ?: return null
+            val ahora = System.currentTimeMillis()
+            val hoy = MarcasHoy.dia(ahora, zonaHoraria)
+            if (crudos !== crudosSinDeuda || hoy != diaSinDeuda) {
+                val m = HashMap<String, String>()
+                for ((k, v) in crudos) {
+                    val h = v["sinDeudaHasta"] ?: continue
+                    if (SinDeuda.vigente(h, ahora, zonaHoraria)) m[k] = SinDeuda.etiqueta(h, zonaHoraria)
+                }
+                sinDeudas = m
+                crudosSinDeuda = crudos
+                diaSinDeuda = hoy
+            }
+            sinDeudas[c.clienteId]
+        } catch (err: Throwable) {
+            Traza.anota("CarteraGala.sinDeuda", err)
+            null
+        }
+    }
 
     /** v445 · Desde qué lista se abrió esta ficha (o este WhatsApp): lo que lee «Donde ibas». */
     private fun guardarLugar(c: ClientesGala.Cli) {
@@ -1041,12 +1071,14 @@ class CarteraGala(private val act: CarteraSheet) {
         val conMensaje = { c: ClientesGala.Cli -> semanas.de(c).any { d -> d } }
         val hecho = { c: ClientesGala.Cli -> semanas.marca(c).hecho }
         val hoy = if (Gala.MARCAS_HOY) hoyFiltro else ClientesGala.Hoy.TODOS
+        // v458 · Los «Sin deuda» vigentes no van en «Por escribir».
+        val fuera = { c: ClientesGala.Cli -> sinDeudaDe(c) != null }
         val r = ClientesGala.armar(
             tipoLista, clientes, zonaKey, zonaTitulo, estado, busqueda, mensajes,
-            conMensaje, baseDeLaLista(), hoy, hecho
+            conMensaje, baseDeLaLista(), hoy, hecho, fuera
         )
         if (Gala.MARCAS_HOY) {
-            pintarPestanas(ClientesGala.cuentaHoy(tipoLista, clientes, estado, mensajes, conMensaje, hecho))
+            pintarPestanas(ClientesGala.cuentaHoy(tipoLista, clientes, estado, mensajes, conMensaje, hecho, fuera))
         }
         listaTitulo.text = r.titulo
         listaSub.text = r.subtitulo

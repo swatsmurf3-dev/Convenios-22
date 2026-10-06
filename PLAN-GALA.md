@@ -1183,7 +1183,33 @@ lo de antes):
 - fotos `fichaGalaConsultaArriba`, `fichaGalaConsulta` y `fichaGalaConsultaHistorial`;
 - `compilar-local.py` completo.
 
-## 29. Decisiones y por qué
+## 29. v458 · Sin deuda hasta su día de pago (`Gala.SIN_DEUDA`)
+
+Lo pidió Angel: revisa en la PAX a los que les escribió hace días y, si no deben, no tiene caso volver a
+revisarlos hasta que tengan deuda. Pidió un color que se note.
+
+- **En la ficha**, debajo de Llamar · Escribir · Cómo llegar: **«Sin deuda (lo revisé en la PAX)»**,
+  con borde turquesa.
+  - Al tocarlo: turquesa sólido, «Sin deuda hasta el miércoles 14 · Quitar». Tocarlo otra vez lo quita.
+- **Dura hasta su próximo día de pago** (`SinDeuda`, nucleo). Marcado el mismo día de pago, hasta el de
+  la semana siguiente; sin día de pago, 7 días. **Ese día vuelve solo a la normalidad.**
+- **Turquesa intenso `#1ED3C6`** (`GalaSinDeuda`): el único de ese tono en la app.
+  - En Clientes, el renglón se tiñe y lleva la etiqueta sólida «SIN DEUDA · hasta mié 14» con letra
+    oscura, en lugar de la marca de hoy. No se apaga.
+  - En la ruta del banco, la etiqueta en la parada.
+  - En Modo Sol, `Gala.tono` lo oscurece hasta que se lea y la letra pasa a clara.
+- **Sale de «Por escribir»** (Clientes) **y de «Ya puedes contactar»** (Hoy).
+  - Una parada sin deuda cuenta como revisada: no está en «Te faltan».
+  - Sigue en Todos, en turquesa.
+
+**Dato:** `sinDeudaHasta` en el cliente (Firebase), D/M/AAAA. Lo escribe la ficha; quitarlo lo borra.
+
+**Cómo se comprueba:**
+- `SinDeudaTest` y `HoyContactoTest.sinDeudaFueraDePorContactar`;
+- fotos `CarteraFotos.sinDeuda`, `fichaGalaSinDeuda`, `fichaGalaSinDeudaSinMarcar` y `galaRutaSinDeuda`;
+- `compilar-local.py` completo.
+
+## 30. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.

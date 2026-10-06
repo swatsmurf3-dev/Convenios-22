@@ -264,6 +264,15 @@ object Gala {
      */
     const val SABES = true
 
+    /**
+     * v458 · «Sin deuda» (SinDeuda, nucleo, JUnit): desde la ficha se marca
+     * que el cliente no debe y dura hasta su próximo día de pago
+     * (`sinDeudaHasta` en Firebase). Su renglón sale en turquesa con
+     * «SIN DEUDA · hasta mié 14» (GalaSinDeuda) en Clientes y en la ruta;
+     * sale de «Por escribir» y de «Ya puedes contactar». false = como la v457.
+     */
+    const val SIN_DEUDA = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

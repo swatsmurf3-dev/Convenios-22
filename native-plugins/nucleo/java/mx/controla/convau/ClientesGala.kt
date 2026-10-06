@@ -257,12 +257,14 @@ object ClientesGala {
         base: Int,
         hoy: Hoy = Hoy.TODOS,
         hecho: (Cli) -> Boolean = { false },
+        /** v458 · Fuera de «Por escribir» sin estar escritos: los «Sin deuda» vigentes (SinDeuda). */
+        fueraDePorEscribir: (Cli) -> Boolean = { false },
     ): Resultado {
         val buscando = limpio(busqueda).isNotEmpty()
         var cs = filtrar(lista, clientes, estado, mensajes, conMensaje)
         cs = when (hoy) {
             Hoy.TODOS -> cs
-            Hoy.POR_ESCRIBIR -> cs.filter { !hecho(it) }
+            Hoy.POR_ESCRIBIR -> cs.filter { !hecho(it) && !fueraDePorEscribir(it) }
             Hoy.ESCRITOS -> cs.filter { hecho(it) }
         }
         val ordenados = ordenar(cs)
@@ -428,16 +430,18 @@ object ClientesGala {
      * v445 · Los números de las pestañas de hoy sobre la misma lista (con sus
      * filtros, sin la pestaña). Cada cliente cuenta una vez aunque traiga su eco.
      */
-    fun cuentaHoy(lista: Lista, clientes: List<Cli>, estado: String, mensajes: Mensajes, conMensaje: (Cli) -> Boolean, hecho: (Cli) -> Boolean): CuentaHoy {
+    fun cuentaHoy(lista: Lista, clientes: List<Cli>, estado: String, mensajes: Mensajes, conMensaje: (Cli) -> Boolean, hecho: (Cli) -> Boolean,
+                  fueraDePorEscribir: (Cli) -> Boolean = { false }): CuentaHoy {
         val vistos = HashSet<String>()
         var todos = 0
         var hechos = 0
+        var fuera = 0
         for (c in filtrar(lista, clientes, estado, mensajes, conMensaje)) {
             if (!vistos.add(c.clienteId)) continue
             todos++
-            if (hecho(c)) hechos++
+            if (hecho(c)) hechos++ else if (fueraDePorEscribir(c)) fuera++
         }
-        return CuentaHoy(todos, todos - hechos, hechos)
+        return CuentaHoy(todos, todos - hechos - fuera, hechos)
     }
 
     // ─────────────────────────────────────────────────────────────────
