@@ -1248,7 +1248,7 @@ class MensajeSheet : AppCompatActivity() {
         if (texto.isBlank()) return
         try {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            cm.setPrimaryClip(ClipData.newPlainText("Mensaje Conv·AU", texto))
+            cm.setPrimaryClip(ClipData.newPlainText("Mensaje Convenios", texto))
             Snackbar.make(preview, "Mensaje copiado", Snackbar.LENGTH_SHORT).show()
         } catch (err: Throwable) {
             Traza.anota("MensajeSheet.copiar", err)

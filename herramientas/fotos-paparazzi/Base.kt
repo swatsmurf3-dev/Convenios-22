@@ -112,6 +112,31 @@ abstract class Base(modoSol: Boolean = false) {
         foto(marco, nombre)
     }
 
+    /**
+     * v448 · Una hoja animada, cuadro por cuadro: una foto en cada tiempo
+     * (ms desde que se mostró, en orden). Para el guion de la intro: quien
+     * no puede ver la animación la lee en fotos.
+     */
+    fun fotosHojaEn(a: androidx.fragment.app.FragmentActivity, tiempos: List<Long>, prefijo: String) {
+        a.supportFragmentManager.executePendingTransactions()
+        Montaje.arrancar(a)
+        a.supportFragmentManager.executePendingTransactions()
+        val hoja = a.supportFragmentManager.fragments
+            .filterIsInstance<androidx.fragment.app.DialogFragment>().lastOrNull()
+            ?: error("la app no mostró ninguna hoja")
+        val ventana = (hoja.dialog ?: error("sin diálogo")).window!!.decorView
+        (ventana.parent as? android.view.ViewGroup)?.removeView(ventana)
+        val marco = android.widget.FrameLayout(paparazzi.context)
+        val mp = android.view.ViewGroup.LayoutParams.MATCH_PARENT
+        marco.addView(ventana, mp, mp)
+        var antes = 0L
+        for (t in tiempos) {
+            Reloj.asentar(marco, maxOf(0L, t - antes))
+            antes = t
+            paparazzi.snapshot(marco, prefijo + "_" + t + "ms")
+        }
+    }
+
     private fun tieneCompose(v: android.view.View): Boolean =
         v is androidx.compose.ui.platform.AbstractComposeView ||
             (v is android.view.ViewGroup && (0 until v.childCount).any { tieneCompose(v.getChildAt(it)) })

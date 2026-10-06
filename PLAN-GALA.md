@@ -869,7 +869,56 @@ cuando el Centro está mandando y hay alguien en turno.
 del Centro (eligiendo, mandando, abajo y «Faltan» desplegado);
 `compilar-local.py` completo.
 
-## 20. Decisiones y por qué
+## 20. v448 en detalle · El ícono, la intro «La ronda» y «Convenios» en el acceso (`Gala.INTRO_RONDA`)
+
+Lo pidió Angel: el ícono y la intro no van con el diseño nuevo, y «Conv·AU»
+son sus iniciales; la app es de varios gestores y debe ser universal. Para
+la intro: «algo llamativo y que impacte». Diseño aprobado en el lienzo
+«Gala · ícono e intro» (ícono A «El avance», intro «La ronda»).
+
+- **El ícono «El avance»:** un anillo de 12 pagos que se llena de oro (9
+  en oro, el 10.º encendido, 2 por llenar) con la palomita del convenio
+  cumplido, sobre el negro de Gala. Sin letras ni iniciales. Ícono
+  adaptable (fondo con la luz de oro arriba a la derecha y el anillo
+  dentro de la zona segura), la silueta para los íconos temáticos de
+  Android 13 y los compuestos (cuadrado redondeado y redondo) para
+  Android 7. Los genera `herramientas/icono-avance.py`. Debajo del ícono
+  sigue diciendo «Convenios» (el nombre que ya tiene la app).
+- **La intro «La ronda»** (el guion en `nucleo/IntroRonda`, con JUnit; el
+  movimiento en `RondaAnimador` y el anillo en `RondaAnillo`):
+  1. 0.00 s: negro; una línea de luz de oro corta la pantalla (vibra corto).
+  2. 0.35 s: los 12 pagos caen y encajan, uno cada 60 ms.
+  3. 1.20 s: el anillo se cierra con destello y una onda de luz (vibra
+     fuerte).
+  4. 1.40 s: entra la palomita de golpe, con un rebote.
+  5. 1.70 s: «CONVENIOS» con las letras separadas que se juntan, «COBRANZA
+     DE CAMPO» debajo y un brillo que recorre el oro.
+  6. 2.30 s: la cámara atraviesa el anillo; a los 2.8 s se usa la app.
+  - **2.8 s la primera vez del día** (en ese teléfono); las demás veces,
+    **0.8 s** (caen los pagos, se cierra el anillo y entra). Tocar la
+    salta siempre.
+  - Las vibraciones son las del toque del sistema: sin permiso nuevo y
+    respetan si el teléfono las tiene apagadas.
+  - Con las animaciones apagadas en el teléfono (accesibilidad): el anillo
+    completo y el nombre, quietos, 0.6 s.
+- **El acceso dice «Convenios · Cobranza de campo»** con el anillo en vez
+  de la «C»; el pie, «Convenios 2.4» (o «Convenios · talón N»). También el
+  aviso de que la app se cerró dice «Convenios».
+
+**Interruptor:** `Gala.INTRO_RONDA` en false vuelve a «Victoria Centro».
+El ícono es un recurso y no se apaga con una constante: el de antes quedó
+entero en `resources/android-icons-v447/`; para regresar, se copia encima
+de `resources/android-icons/`.
+
+**Datos:** solo en el teléfono, `intro:dia` en `convau_gala` (el día de la
+última intro completa).
+
+**Cómo se comprueba:** `IntroRondaTest` (3 pruebas); la intro en fotos de
+Paparazzi cuadro por cuadro (`introRonda_ronda_100ms` … `_2500ms`), en
+oscuro y en Sol; el acceso; las capas del ícono revisadas; `compilar-local.py`
+completo.
+
+## 21. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -960,3 +1009,9 @@ del Centro (eligiendo, mandando, abajo y «Faltan» desplegado);
   obligaría a cambiar los dos y su espejo. Reacomodar lo ya armado es
   presentación, con su propia prueba, y con el interruptor apagado el
   esquema llega intacto.
+- **La intro completa una vez al día, no en cada apertura.** 2.8 s entre
+  una casa y otra los paga alguien parado en la calle; la primera del día
+  es la que se disfruta, las demás solo estorban.
+- **El ícono de antes guardado en una carpeta y no detrás de una
+  constante.** Un recurso no se apaga con un booleano; la carpeta es el
+  camino anterior completo y vivo.

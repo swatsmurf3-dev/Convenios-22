@@ -69,7 +69,7 @@ object CrashReporter {
                     val sw = StringWriter()
                     error.printStackTrace(PrintWriter(sw))
                     val contenido = buildString {
-                        append("Conv·AU — crash capturado\n")
+                        append("Convenios — crash capturado\n")
                         append("Hilo: ${hilo.name}\n")
                         append("Momento: ${java.util.Date()}\n")
                         append("Android: ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})\n")
@@ -154,7 +154,7 @@ class CrashReportActivity : Activity() {
         }
 
         val titulo = TextView(this).apply {
-            text = "Conv·AU se cerró la última vez"
+            text = "Convenios se cerró la última vez"
             textSize = 20f
             setPadding(0, 0, 0, 16)
         }

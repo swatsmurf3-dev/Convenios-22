@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Ícono adaptable de Conv·AU.
+
+  background + foreground: Android 8 y superiores componen ambas capas y les
+  aplican la máscara del lanzador (círculo, cuadrado redondeado, etc.).
+
+  monochrome: Android 13 y superiores (Material You). Cuando el usuario
+  activa los "iconos temáticos", el sistema ignora las otras dos capas y
+  colorea SOLO esta silueta con los tonos de su fondo de pantalla. Las
+  versiones anteriores de Android ignoran esta etiqueta sin fallar.
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@mipmap/ic_launcher_background"/>
+    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+    <monochrome android:drawable="@mipmap/ic_launcher_monochrome"/>
+</adaptive-icon>

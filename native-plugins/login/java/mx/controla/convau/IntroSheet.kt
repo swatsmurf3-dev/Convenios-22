@@ -33,6 +33,8 @@ class IntroSheet : BottomSheetDialogFragment() {
     var onTerminar: (() -> Unit)? = null
 
     private var animador: LoginAnimador? = null
+    /** v448 · «La ronda» (Gala.INTRO_RONDA). */
+    private var ronda: RondaAnimador? = null
     private var yaAviso = false
 
     override fun getTheme(): Int = R.style.Theme_ConvAU
@@ -44,7 +46,7 @@ class IntroSheet : BottomSheetDialogFragment() {
     ): View {
         val contextoConTema = android.view.ContextThemeWrapper(requireContext(), R.style.Theme_ConvAU)
         val inflaterConTema = inflater.cloneInContext(contextoConTema)
-        return inflaterConTema.inflate(R.layout.lg_intro, container, false)
+        return inflaterConTema.inflate(if (Gala.INTRO_RONDA) R.layout.lg_intro_ronda else R.layout.lg_intro, container, false)
     }
 
     /**
@@ -157,12 +159,19 @@ class IntroSheet : BottomSheetDialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val anim = LoginAnimador(view)
-        animador = anim
-
         // Tocar la salta. El propio diseno lo pide.
         view.setOnClickListener { cerrar() }
 
+        if (Gala.INTRO_RONDA) {
+            // v448 · «La ronda»: completa la primera vez del día, corta después.
+            val r = RondaAnimador(view)
+            ronda = r
+            r.correr(GalaEstado.introDelDia(requireContext())) { cerrar() }
+            return
+        }
+
+        val anim = LoginAnimador(view)
+        animador = anim
         anim.intro { cerrar() }
     }
 
@@ -176,6 +185,7 @@ class IntroSheet : BottomSheetDialogFragment() {
         if (yaAviso) return
         yaAviso = true
         animador?.cancelar()
+        ronda?.cancelar()
         onTerminar?.invoke()
         try { dismissAllowingStateLoss() } catch (e: Throwable) { Traza.anota("IntroSheet.cerrar", e) }
     }
@@ -189,6 +199,8 @@ class IntroSheet : BottomSheetDialogFragment() {
     override fun onDestroyView() {
         animador?.cancelar()
         animador = null
+        ronda?.cancelar()
+        ronda = null
         // Si la hoja muere por cualquier via que no paso por cerrar(),
         // el arranque de JS no puede quedarse colgado esperandola.
         if (!yaAviso) { yaAviso = true; onTerminar?.invoke() }

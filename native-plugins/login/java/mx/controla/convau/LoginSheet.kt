@@ -462,7 +462,8 @@ class LoginSheet : BottomSheetDialogFragment() {
             val num = NUMERO_GESTOR[id] ?: ""
             nombreGestor = if (nombre.isNotBlank()) nombre else MARCA_APP
             if (nombre.isNotBlank()) rotulo.text = "Cartera de $nombre"
-            if (num.isNotBlank()) version.text = "Conv\u00b7AU \u00b7 tal\u00f3n $num"
+            // v448 · «Convenios» en Gala: Conv·AU eran las iniciales de un gestor.
+            if (num.isNotBlank()) version.text = (if (Gala.ACCESO) "Convenios" else "Conv\u00b7AU") + " \u00b7 tal\u00f3n $num"
         }
         if (nativo) {
             // Lo mismo que leía de localStorage, del almacén nativo. Al

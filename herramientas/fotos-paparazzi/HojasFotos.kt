@@ -154,6 +154,16 @@ abstract class HojasCasos(modoSol: Boolean) : Base(modoSol) {
         fotoHoja(a, null)
     }
 
+    /** v448: «La ronda» cuadro por cuadro, la completa (primera vez del día). */
+    @Test fun introRonda() {
+        org.junit.Assume.assumeTrue("Gala.INTRO_RONDA apagado", mx.controla.convau.Gala.INTRO_RONDA)
+        val a = anfitrion()
+        (mx.controla.convau.PrefsNativas.contexto() ?: a).getSharedPreferences("convau_gala", android.content.Context.MODE_PRIVATE)
+            .edit().remove("intro:dia").commit()
+        mx.controla.convau.IntroSheet().show(a.supportFragmentManager, "intro")
+        fotosHojaEn(a, listOf(100L, 600L, 1000L, 1300L, 1550L, 2000L, 2500L), "ronda")
+    }
+
     @Test fun login() {
         val a = anfitrion()
         check(LoginNativo.mostrarLogin(a)) { "LoginNativo no mostró el login" }

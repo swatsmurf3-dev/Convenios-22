@@ -8,7 +8,7 @@
   LOS MISMOS IDS Y TIPOS que lg_login.xml, en el mismo orden: LoginSheet y
   LoginAnimador (la entrada escalonada, el destello del botón, el
   revelado del gestor) los buscan por id. Cambia el dibujo: el fondo Gala,
-  la marca Conv·AU en oro, el título en serif, las cajas de vidrio y Entrar
+  la marca Convenios en oro (v448: antes Conv·AU), el título en serif, las cajas de vidrio y Entrar
   en oro. El horizonte de barras queda oculto (el animador lo sigue
   encontrando).
 -->
@@ -95,18 +95,13 @@
                 android:paddingHorizontal="26dp"
                 android:paddingTop="22dp">
 
-                <TextView
+                <!-- v448 · La marca «El avance» (sin letras: es de todos los gestores). -->
+                <ImageView
                     android:layout_width="34dp"
                     android:layout_height="34dp"
                     android:layout_marginEnd="10dp"
-                    android:background="@drawable/gala_bg_btn_oro"
-                    android:fontFamily="@font/gala_serif"
-                    android:gravity="center"
                     android:importantForAccessibility="no"
-                    android:includeFontPadding="false"
-                    android:text="C"
-                    android:textColor="@color/gala_sobre_oro"
-                    android:textSize="20sp" />
+                    android:src="@drawable/gala_marca_anillo" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -116,7 +111,7 @@
                     android:textSize="22sp"
                     android:includeFontPadding="false"
                     android:textColor="@color/gala_tinta"
-                    android:text="Conv·AU" />
+                    android:text="Convenios" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -406,7 +401,7 @@
                     android:textAllCaps="true"
                     android:includeFontPadding="false"
                     android:textColor="@color/gala_apagado"
-                    android:text="Conv·AU 2.4" />
+                    android:text="Convenios 2.4" />
             </LinearLayout>
         </LinearLayout>
     </ScrollView>

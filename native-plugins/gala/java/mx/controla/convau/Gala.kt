@@ -188,6 +188,15 @@ object Gala {
      */
     const val CENTRO_UNO = true
 
+    /**
+     * v448 · La intro «La ronda»: el ícono «El avance» cobra vida (línea de
+     * luz, los 12 pagos que caen, el cierre con destello y vibración, la
+     * palomita, «CONVENIOS» y la cámara que atraviesa el anillo). 2.8 s la
+     * primera vez del día, 0.8 s las demás; tocar la salta. Guion en
+     * nucleo/IntroRonda (JUnit). false = la intro «Victoria Centro».
+     */
+    const val INTRO_RONDA = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */
