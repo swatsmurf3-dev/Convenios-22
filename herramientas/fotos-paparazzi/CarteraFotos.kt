@@ -212,6 +212,34 @@ abstract class CarteraCasos(modoSol: Boolean) : Base(modoSol) {
         foto(Montaje.raiz(act))
     }
 
+    /**
+     * v454 · La pestaña «Escritos hoy» con el seguimiento: mensajes de la hoja
+     * con su hora en la memoria, a los primeros vencidos de la lista. A los de
+     * hace 45 y 25 minutos ya les toca; a los de hace 5 y 12, todavía no.
+     */
+    @Test fun escritosHoy() {
+        val act = abrir()
+        val g = gala(act)
+        val ctx = PrefsNativas.contexto() ?: error("sin contexto")
+        @Suppress("UNCHECKED_CAST")
+        val completos = Montaje.leer(g, "completos") as List<ClientesGala.Cli>
+        val r = ClientesGala.armar(ClientesGala.Lista.TODOS, completos, null, null, "vencido", "",
+            ClientesGala.Mensajes.TODOS, { false }, completos.size)
+        val vencidos = r.items.filterIsInstance<ClientesGala.Item.Renglon>().map { it.cli }.distinctBy { it.clienteId }
+        val ahora = System.currentTimeMillis()
+        for ((c, hace) in vencidos.zip(listOf(45L, 5L, 25L, 12L))) {
+            val clave = MensajeCrudo.claveHistorial(mapOf("telefono" to c.telefono), c.clienteId)
+            MemoriaIA.aplicar(ctx, MensajeCrudo.turnoAlEnviar(clave, "gestor", "Buenas tardes", null, ahora - hace * 60_000L), null, null)
+        }
+        Montaje.llamar(g, "alVolver")
+        Montaje.poner(g, "estado", "vencido")
+        abrirLista(g, ClientesGala.Lista.TODOS)
+        llega(act, CarteraContrato.Filtros(estado = "vencido"))
+        Montaje.poner(g, "hoyFiltro", ClientesGala.Hoy.ESCRITOS)
+        Montaje.llamar(g, "pintarLista", false)
+        foto(Montaje.raiz(act))
+    }
+
     /** v445 · La pestaña «Por escribir»: sin los escritos ni los WhatsApp de hoy. */
     @Test fun porEscribir() {
         val act = abrir()

@@ -138,4 +138,42 @@ class MarcasHoyTest {
         assertEquals("4 de 15 escritos", MarcasHoy.cuentaGrupo(4, 15))
         assertNull(MarcasHoy.cuentaGrupo(0, 15))
     }
+
+    // ── v454 · El seguimiento ────────────────────────────────────────
+
+    @Test fun seguimientoCuandoToca() {
+        val escrito = MarcasHoy.Estado(MarcasHoy.Tipo.ESCRITO, ms(6, 10, 42))
+        // Antes de los 20 minutos todavía no; desde el minuto 20, sí.
+        assertFalse(MarcasHoy.tocaSeguimiento(escrito, ms(6, 11, 1), zona))
+        assertTrue(MarcasHoy.tocaSeguimiento(escrito, ms(6, 11, 2), zona))
+        assertTrue(MarcasHoy.tocaSeguimiento(escrito, ms(6, 15, 30), zona))
+        // Después de las 21:00 ya no se contacta.
+        assertFalse(MarcasHoy.tocaSeguimiento(escrito, ms(6, 21, 0), zona))
+        // Un mensaje de las 20:45: el seguimiento caería a las 21:05.
+        assertFalse(MarcasHoy.tocaSeguimiento(MarcasHoy.Estado(MarcasHoy.Tipo.ESCRITO, ms(6, 20, 45)), ms(6, 20, 59), zona))
+        // Sin hora (el Centro de antes), de otro día, o que no es Escrito: no.
+        assertFalse(MarcasHoy.tocaSeguimiento(MarcasHoy.Estado(MarcasHoy.Tipo.ESCRITO, null), ahora, zona))
+        assertFalse(MarcasHoy.tocaSeguimiento(MarcasHoy.Estado(MarcasHoy.Tipo.ESCRITO, ms(5, 10, 0)), ahora, zona))
+        assertFalse(MarcasHoy.tocaSeguimiento(MarcasHoy.Estado(MarcasHoy.Tipo.WHATSAPP, ms(6, 9, 0)), ahora, zona))
+        assertFalse(MarcasHoy.tocaSeguimiento(MarcasHoy.Estado(MarcasHoy.Tipo.VISTA, ms(6, 9, 0)), ahora, zona))
+    }
+
+    @Test fun lineaDelRenglon() {
+        val escrito = MarcasHoy.Estado(MarcasHoy.Tipo.ESCRITO, ms(6, 10, 42))
+        val solo = MarcasHoy.Linea("Escrito 10:42", MarcasHoy.Icono.PALOMITA, true, "Escrito 10:42")
+        // Sin la pestaña «Escritos hoy», la marca sola aunque ya toque.
+        assertEquals(solo, MarcasHoy.linea(escrito, ms(6, 11, 5), zona, conSeguimiento = false))
+        // En «Escritos hoy»: la marca hasta el minuto 20, luego «Toca seguimiento».
+        assertEquals(solo, MarcasHoy.linea(escrito, ms(6, 10, 45), zona, conSeguimiento = true))
+        assertEquals(MarcasHoy.Linea("Toca seguimiento", MarcasHoy.Icono.RELOJ, true, "Escrito 10:42, toca seguimiento", toca = true),
+            MarcasHoy.linea(escrito, ms(6, 11, 5), zona, conSeguimiento = true))
+        // Del Centro de antes, sin hora: «Escrito» y nada más.
+        assertEquals(MarcasHoy.Linea("Escrito", MarcasHoy.Icono.PALOMITA, true, "Escrito"),
+            MarcasHoy.linea(MarcasHoy.Estado(MarcasHoy.Tipo.ESCRITO, null), ahora, zona, conSeguimiento = true))
+        assertEquals(MarcasHoy.Linea("Vista 10:47", MarcasHoy.Icono.OJO, false, "Vista 10:47"),
+            MarcasHoy.linea(MarcasHoy.Estado(MarcasHoy.Tipo.VISTA, ms(6, 10, 47)), ahora, zona, conSeguimiento = true))
+        assertEquals(MarcasHoy.Linea("WhatsApp 10:05", MarcasHoy.Icono.WHATSAPP, false, "WhatsApp 10:05"),
+            MarcasHoy.linea(MarcasHoy.Estado(MarcasHoy.Tipo.WHATSAPP, ms(6, 10, 5)), ahora, zona, conSeguimiento = false))
+        assertNull(MarcasHoy.linea(MarcasHoy.NADA, ahora, zona, conSeguimiento = true))
+    }
 }

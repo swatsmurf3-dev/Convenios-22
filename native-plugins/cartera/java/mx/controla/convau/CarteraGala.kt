@@ -175,6 +175,7 @@ class CarteraGala(private val act: CarteraSheet) {
         diaDelUltimoMensaje = { d -> ClientesGala.diaDelUltimoMensaje(d, System.currentTimeMillis(), zonaHoraria) },
         alWhatsApp = { c -> ocultarTeclado(); guardarLugar(c); abrirWhatsApp(c) },
         marca = { c -> semanas.marca(c) },
+        conSeguimiento = { hoyFiltro == ClientesGala.Hoy.ESCRITOS },
     )
 
     /** v445 · Desde qué lista se abrió esta ficha (o este WhatsApp): lo que lee «Donde ibas». */
@@ -340,6 +341,9 @@ class CarteraGala(private val act: CarteraSheet) {
             if (modo == Modo.LISTA) {
                 if (Gala.MARCAS_HOY) pintarLista(animar = false) else adaptador.repintar()
             } else pintarAtender()
+        } else if (Gala.TOCA_SEGUIMIENTO && modo == Modo.LISTA && hoyFiltro == ClientesGala.Hoy.ESCRITOS) {
+            // v454 · Sin marcas nuevas, la hora sí avanzó: «seguimiento 11:02» pasa a «toca seguimiento».
+            adaptador.repintar()
         }
         if (modo == Modo.INICIO) {
             pintarRecientes(animar = false)

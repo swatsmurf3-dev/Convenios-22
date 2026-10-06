@@ -218,6 +218,23 @@ object Gala {
      */
     const val MENSAJE_PASOS = true
 
+    /**
+     * v454 · Las marcas de hoy (MARCAS_HOY) también en Hoy: en cada cliente
+     * por visitar de una zona y en cada parada de la ruta del banco, una
+     * línea chica «Escrito 10:42», «Vista 10:47» o «WhatsApp 10:05». Las
+     * mismas marcas que en Clientes (HoyMarcas). false = Hoy de la v453.
+     */
+    const val MARCAS_EN_HOY = true
+
+    /**
+     * v454 · En la pestaña «Escritos hoy» de Clientes, a los 20 minutos de
+     * un mensaje su renglón dice «Toca seguimiento» con el reloj y deja de
+     * verse apagado (MarcasHoy.tocaSeguimiento, nucleo, JUnit). Antes de los
+     * 20 minutos y después de las 21:00, «Escrito 10:42» como siempre.
+     * false = la marca sola.
+     */
+    const val TOCA_SEGUIMIENTO = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

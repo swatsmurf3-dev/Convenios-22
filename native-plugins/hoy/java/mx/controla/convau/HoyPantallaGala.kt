@@ -136,6 +136,9 @@ class HoyPantallaGala(private val act: HoySheet) {
     private val rutaCifras = act.findViewById<LinearLayout>(R.id.hygRutaCifras)
     private val rutaParadas = act.findViewById<LinearLayout>(R.id.hygRutaParadas)
 
+    /** v454 · Las marcas de hoy en la zona y en la ruta (Gala.MARCAS_EN_HOY). */
+    private val marcas = HoyMarcas(act)
+
     // ── COLORES ──────────────────────────────────────────────────────
     private fun color(id: Int) = ContextCompat.getColor(ctx, id)
     private val cTinta = color(R.color.gala_tinta)
@@ -320,6 +323,7 @@ class HoyPantallaGala(private val act: HoySheet) {
         }
         val animar = primeraPintura
         dia = d
+        marcas.refrescar()
         pintarCabecera()
         pintarDia(d, animar)
         when (nivel) {
@@ -358,6 +362,22 @@ class HoyPantallaGala(private val act: HoySheet) {
         conectadoPintado = null
         pintarCabecera()
         iniciarBrillo()
+        repintarMarcas()
+    }
+
+    /**
+     * v454 · Al volver de una ficha o de WhatsApp: la zona o la ruta abierta
+     * se repinta sin animar para que salga la marca nueva.
+     */
+    private fun repintarMarcas() {
+        if (!Gala.MARCAS_EN_HOY) return
+        val d = dia ?: return
+        marcas.refrescar()
+        when (nivel) {
+            Nivel.ZONA -> d.zonas.firstOrNull { it.clave == zonaClave }?.let { pintarListaZona(it, colorDeZona(it), animar = false) }
+            Nivel.RUTA -> if (d.paradas.isNotEmpty()) pintarRuta(d, animar = false)
+            Nivel.TABLERO -> {}
+        }
     }
 
     fun alPausar() {
@@ -835,8 +855,12 @@ class HoyPantallaGala(private val act: HoySheet) {
         tel.visibility = if (c.etiquetas.any { it.tipo == "sinTel" }) View.VISIBLE else View.GONE
         etiqueta(ruta, Gala.tono(ctx, 0x299DB8E8), Gala.tono(ctx, 0xFFB7CCF0))
         etiqueta(tel, Gala.tono(ctx, 0x29E8A3A3), cRosa)
+        // v454 · La marca de hoy, la misma que en Clientes.
+        val marca = marcas.linea(c.clienteId, c.telefono)
+        GalaMarca.pintar(v.findViewById(R.id.hgcMarca), marca)
         toque.contentDescription = c.nombre + ", número " + c.numero + ". " + c.domicilio +
-            (if (c.etiquetas.isEmpty()) "" else ". " + c.etiquetas.joinToString(", ") { it.texto.lowercase() })
+            (if (c.etiquetas.isEmpty()) "" else ". " + c.etiquetas.joinToString(", ") { it.texto.lowercase() }) +
+            (if (marca == null) "" else ". " + marca.leer)
         toque.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             act.fichaGala(c.clienteId)
@@ -971,8 +995,12 @@ class HoyPantallaGala(private val act: HoySheet) {
             v.findViewById<TextView>(R.id.hgpNumero).text = p.numero
             v.findViewById<TextView>(R.id.hgpMeta).text = p.meta
             v.findViewById<TextView>(R.id.hgpMontoRotulo).text = p.rotuloMonto
+            // v454 · La marca de hoy, la misma que en Clientes.
+            val marca = marcas.linea(p.clienteId, p.telefono)
+            GalaMarca.pintar(v.findViewById(R.id.hgpMarca), marca)
             v.contentDescription = "Parada " + p.orden + ": " + p.nombre + ", número " + p.numero + ". " +
-                p.meta + ". " + p.monto + (if (p.conCifra) ", pago requerido" else ", el banco no la mandó")
+                p.meta + ". " + p.monto + (if (p.conCifra) ", pago requerido" else ", el banco no la mandó") +
+                (if (marca == null) "" else ". " + marca.leer)
             v.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 act.fichaGala(p.clienteId)
