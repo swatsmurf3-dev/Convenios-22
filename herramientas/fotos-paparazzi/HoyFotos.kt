@@ -230,6 +230,18 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         foto(raiz)
     }
 
+    /** v458 · La ruta con la segunda parada marcada sin deuda. */
+    @Test fun galaRutaSinDeuda() {
+        soloGala()
+        val ids = mx.controla.convau.RutaBanco.lista(CarteraDePrueba.crudos).map { it["clienteId"] as String }
+        val hasta = mx.controla.convau.SinDeuda.hasta("Miércoles", CarteraDePrueba.AHORA, java.util.TimeZone.getDefault())
+        val lista = CarteraDePrueba.crudos.map { if (it.first == ids[1]) it.first to (it.second + ("sinDeudaHasta" to hasta)) else it }
+        Montaje.poner(mx.controla.convau.FirebaseNativeBridge, "clientesCrudos", lista)
+        val act = abrir()
+        Montaje.llamar(gala(act), "abrirRuta")
+        foto(Montaje.raiz(act))
+    }
+
     @Test fun galaConveniosDeHoy() {
         soloGala()
         val act = abrir()

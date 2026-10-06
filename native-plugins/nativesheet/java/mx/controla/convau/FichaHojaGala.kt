@@ -280,7 +280,7 @@ class FichaHojaGala(private val hoja: ClienteSheet, private val raiz: View) {
      */
     private fun montarConsulta() {
         try {
-            consulta = FichaConsultaVista(hoja, v(R.id.fgColumna)) { mostrarAviso(it) }.also { it.montar(datos, semanaTarjeta) }
+            consulta = FichaConsultaVista(hoja, v(R.id.fgColumna)) { mostrarAviso(it) }.also { it.montar(datos, semanaTarjeta, acciones) }
             val fila = editar.parent as LinearLayout
             val compartir = ImageView(ctx).apply {
                 setImageDrawable(icono(R.drawable.gala_ic_compartir, cTinta, 18f))

@@ -50,8 +50,36 @@ internal class FichaConsultaVista(
     private val cOroClaro = color(R.color.gala_oro_claro)
     private fun dp(v: Float) = Gala.dp(ctx, v)
 
+    // ── v458 · Sin deuda ─────────────────────────────────────────────
+
+    private var idActual = ""
+    private var diaPago: Any? = null
+    /** `sinDeudaHasta` si está vigente; null si no está marcado. */
+    private var sinDeudaHasta: String? = null
+
+    private val botonSinDeuda = TextView(ctx).apply {
+        gravity = Gravity.CENTER
+        minHeight = dp(52f)
+        setTextAppearance(R.style.TextAppearance_Gala_Texto)
+        typeface = Gala.sansSemi(ctx)
+        isClickable = true
+        isFocusable = true
+        setPadding(dp(16f), dp(10f), dp(16f), dp(10f))
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(14f)
+        }
+        setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            alternarSinDeuda()
+        }
+    }
+
     /** Mete los tres bloques: `arriba` después de `datos`; historial y referencias en lugar de la semana. */
-    fun montar(datos: View, semanaTarjeta: View) {
+    fun montar(datos: View, semanaTarjeta: View, acciones: View? = null) {
+        // v458 · «Sin deuda» justo debajo de Llamar · Escribir · Cómo llegar: se marca al volver de la PAX.
+        if (Gala.SIN_DEUDA && acciones != null) {
+            columna.addView(botonSinDeuda, columna.indexOfChild(acciones) + 1)
+        }
         val iDatos = columna.indexOfChild(datos)
         columna.addView(arriba, iDatos + 1, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         val iSemana = columna.indexOfChild(semanaTarjeta)
@@ -84,6 +112,9 @@ internal class FichaConsultaVista(
             Traza.anota("FichaConsultaVista.ultimo", err)
             null
         }
+        sinDeudaHasta = (crudo["sinDeudaHasta"] as? String)?.takeIf { SinDeuda.vigente(it, ahora, zona) }
+        diaPago = crudo["diaPago"]
+        idActual = clienteId
         pintarArriba(crudo, intentos, ultimo, ahora, zona)
         pintarHistorial(intentos, zona)
         pintarReferencias(clienteId, FichaConsulta.referencias(crudo["referencias"]))
@@ -136,6 +167,7 @@ internal class FichaConsultaVista(
 
     private fun pintarArriba(crudo: Map<String, Any?>, intentos: List<Contacto.Intento>, ultimo: Pair<Long, String>?, ahora: Long, zona: TimeZone) {
         arriba.removeAllViews()
+        pintarSinDeuda()
 
         arriba.addView(encabezado("Contacto", null))
         val c = tarjeta()
@@ -193,6 +225,52 @@ internal class FichaConsultaVista(
             }
             arriba.addView(t)
         }
+    }
+
+    /** Sin marcar: «Sin deuda» con borde turquesa. Marcado: turquesa sólido, «Sin deuda hasta el miércoles 14 · Quitar». */
+    private fun pintarSinDeuda() {
+        val zona = TimeZone.getDefault()
+        val h = sinDeudaHasta
+        val turquesa = GalaSinDeuda.turquesa(ctx)
+        if (h != null) {
+            botonSinDeuda.text = SinDeuda.frase(h, zona) + " · Quitar"
+            botonSinDeuda.setTextColor(GalaSinDeuda.letra(ctx))
+            botonSinDeuda.background = RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x33FFFFFF)),
+                android.graphics.drawable.GradientDrawable().apply { cornerRadius = Gala.dpF(ctx, 26f); setColor(turquesa) }, null)
+            botonSinDeuda.contentDescription = SinDeuda.frase(h, zona) + ". Tocar para quitarlo"
+        } else {
+            botonSinDeuda.text = "Sin deuda (lo revisé en la PAX)"
+            botonSinDeuda.setTextColor(turquesa)
+            botonSinDeuda.background = RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x331ED3C6)),
+                android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = Gala.dpF(ctx, 26f)
+                    setColor(Gala.tono(ctx, 0x141ED3C6))
+                    setStroke(dp(1.5f), turquesa)
+                }, null)
+            botonSinDeuda.contentDescription = "Marcar sin deuda hasta su próximo día de pago"
+        }
+    }
+
+    /** Marca o quita «Sin deuda» en el cliente (Firebase) y lo enseña de una vez. */
+    private fun alternarSinDeuda() {
+        val id = idActual
+        if (id.isEmpty()) return
+        val zona = TimeZone.getDefault()
+        val quitar = sinDeudaHasta != null
+        val nuevo = if (quitar) null else SinDeuda.hasta(diaPago, System.currentTimeMillis(), zona)
+        val em = if (quitar) FirebaseNativeBridge.escribir("remove", "clientes/$id/sinDeudaHasta", null) { error ->
+            if (error != null) Traza.anota("FichaConsultaVista.sinDeuda", error)
+        } else FirebaseNativeBridge.escribir("update", "clientes/$id", mapOf("sinDeudaHasta" to nuevo)) { error ->
+            if (error != null) Traza.anota("FichaConsultaVista.sinDeuda", error)
+        }
+        if (em.motivo != null) {
+            Traza.anota("FichaConsultaVista.sinDeuda", em.motivo ?: "")
+            avisar("No se pudo guardar: " + em.motivo)
+            return
+        }
+        sinDeudaHasta = nuevo
+        pintarSinDeuda()
+        avisar(if (nuevo == null) "Ya no está marcado sin deuda" else SinDeuda.frase(nuevo, zona))
     }
 
     // ── El historial ─────────────────────────────────────────────────

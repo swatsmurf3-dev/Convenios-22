@@ -38,6 +38,9 @@ delete process.env.CONVAU_PROMPT_V3;
 // sus vueltas). La ficha que cabe en el banco de Angel sale sin modelo con el
 // banco encendido; el banco tiene su propio paso (banco-angel.mjs).
 process.env.CONVAU_BANCO = 'apagado';
+// v457: igual con el banco de recados: el recado que prueba esto es el que
+// escribe el modelo (promptRecado); el banco tiene su paso (recados-banco.mjs).
+process.env.CONVAU_RECADOS = 'apagado';
 
 const P = await import(de('netlify/lib/prompt-gestor.mjs'));
 const G = await import(de('www/ia-guardrail.js'));
