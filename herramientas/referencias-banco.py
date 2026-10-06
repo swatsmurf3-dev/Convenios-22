@@ -7,11 +7,14 @@ cargarlas en el cliente como `referencias` (v456).
 La app NO escribe este campo: lo escribe quien procesa los archivos del banco,
 igual que la ruta (`ordenRuta`). Este script solo arma el JSON:
 
-    { "01-01-09364-1709437": [ {"nombre": "Juana Pérez Zúñiga", "telefono": "8342051187"}, … ], … }
+    { "#01-01-09364-1709437": [ {"nombre": "Juana Pérez Zúñiga", "telefono": "8342051187"}, … ], … }
 
-La llave es el número de cliente completo: pais(2)-canal(2)-sucursal(5)-folio(7)
-(CLAUDE.md §10). Se escribe en `clientes/<clave>/referencias` del cliente con
-ese `numCliente`, sin tocar nada más del cliente.
+La llave es el número de cliente completo, CON el `#` del principio:
+#pais(2)-canal(2)-sucursal(5)-folio(7) (CLAUDE.md §10). Es tal cual el
+`numCliente` de Firebase: hasta el 6-oct salía sin `#` y no casaba con ningún
+cliente. Se escribe en `clientes/<clave>/referencias` del cliente con ese
+`numCliente`, sin tocar nada más del cliente. Cómo se cruza y se escribe:
+herramientas/archivos-del-banco.md.
 
 Reglas (CLAUDE.md §10 y §11):
   · Tabla `RefPersoCobza`. Teléfono: el celular si trae 10 dígitos; si no, el
@@ -76,7 +79,7 @@ def telefono(lada, fijo, cel):
 
 def num_cliente(pais, canal, suc, folio):
     try:
-        return f'{int(pais):02d}-{int(canal):02d}-{int(suc):05d}-{int(folio):07d}'
+        return f'#{int(pais):02d}-{int(canal):02d}-{int(suc):05d}-{int(folio):07d}'
     except (TypeError, ValueError):
         return ''
 

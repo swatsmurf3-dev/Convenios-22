@@ -88,6 +88,8 @@ banderas de foto, y la capa del banco (MIC): `pagoRequerido`, `pagoSugerido`,
 `sabes` ([{texto, fecha D/M/AAAA, ms}], lo de «Detalles a saber»; lo escribe
 la hoja Mensaje al enviar) y `referencias` ([{nombre, telefono}]; NO lo escribe
 la app: llega con los archivos del banco, `herramientas/referencias-banco.py`).
+La capa del banco, `ordenRuta`/`rutaBloque` y los clientes de ruta nuevos
+tampoco: columna por columna en `herramientas/archivos-del-banco.md`.
 Ninguno de los dos viaja al servidor de mensajes (`FichaConsulta.SOLO_EN_EL_TELEFONO`).
 
 El **estado** (`activo`/`vencido`/`liquidado`/`ruta`) no se guarda: lo

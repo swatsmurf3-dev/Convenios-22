@@ -312,7 +312,8 @@ atraso  = pagoIdx - pagosRealizados
 
 **Importación MIC (Backup_sqlite)** — el importador de la app se retiró en
 la v415. Estas reglas siguen valiendo al procesar archivos del banco fuera
-de la app.
+de la app. **Qué columna da cada campo, la ruta (AdnPock7), los clientes
+nuevos y su zona: `herramientas/archivos-del-banco.md`.**
 - SQLite en Base64 dentro de `.txt`. Se abre con cualquier lector de SQLite
   (`lector-sqlite.js` se retiró con el importador en la v415).
 - `fiDiaPago`: 1=Domingo … 7=Sábado.

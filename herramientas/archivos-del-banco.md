@@ -1,0 +1,123 @@
+# Archivos del banco → Firebase
+
+Cómo se leen los archivos que baja el handheld del banco y qué campo del
+cliente sale de cada columna. La app no los lee (el importador se retiró en
+la v415): los procesa quien trabaja en el repo y escribe en Firebase **solo
+con el OK de Angel**. Las reglas generales siguen en CLAUDE.md §10; esto es
+el mapeo de columnas, comprobado el 6-oct-2026 contra lo que ya estaba en
+`angel-2-94735` (no se dedujo de los nombres).
+
+## Los tres archivos
+
+Los tres son SQLite en Base64 dentro de un `.txt`. Se decodifican a un
+archivo aparte y se abren en solo lectura (`?mode=ro`).
+
+| Archivo | Qué es | Cómo se reconoce |
+|---|---|---|
+| `Backup.sqlite-NN.txt` | La cartera asignada al gestor (~200 clientes) | `ListaClientes`, `Cliente_CreditoCU`, `PedidoRefCU`, `RefPersoCobza` |
+| `AdnPock7.sqlite-NN.txt` | **La ruta del día** (~25 clientes) con sus fichas completas | `TARutaDinamica` y `Cliente_CreditoCU` con el mismo número de filas |
+| `MIC.sqlite-NN.txt` | La actividad del handheld: gestiones, abonos, tareas | `ClustersAsignados`, `Movtos_Cobranza`, `Retroalimentacion` |
+
+`MIC.ClustersAsignados.fechaCarga` dice cuándo se cargó la ruta y
+`clusterId`, de qué cluster es. Tiene que ser el mismo `fiClusterId` de
+`AdnPock7.TARutaDinamica`. Si no coinciden, el AdnPock7 es de otro día.
+
+## La llave
+
+`numCliente` = `#` + `fiPaisCU`(2) `-` `fiCanalCU`(2) `-` `fiSucursalCU`(5)
+`-` `fiFolioCU`(7), con ceros a la izquierda: `#01-01-08624-0084952`.
+**El `#` va.** Sin él no casa ningún cliente (le pasó a
+`referencias-banco.py` hasta el 6-oct). Algunas tablas escriben las columnas
+en minúsculas (`fifolio` en `IndicadoresSimpliRoute`).
+
+## Capa del banco (de `PedidoRefCU` y `Cliente_CreditoCU`)
+
+`PedidoRefCU` trae **una fila por crédito**. Las columnas que terminan en
+`CU` son del cliente y se repiten igual en cada fila.
+
+| Campo | Columna | Regla |
+|---|---|---|
+| `pagoRequerido` | `PedidoRefCU.fnPagoReqCU` | Ya es del cliente: no se suma. Sumar `fnPagoReq` por crédito da otra cifra |
+| `pagoSugerido` | `Cliente_CreditoCU.fnPagoSugerido` | Tal cual |
+| `diasAtraso` | `PedidoRefCU.fdFecPrimRecAtr` | Fecha del dato − el `fdFecPrimRecAtr` **más antiguo** de sus créditos (CLAUDE.md §10) |
+| `fechaUltAbono` | `PedidoRefCU.fdFechaUltAbonoCU` | AAAA-MM-DD |
+| `importeUltAbono` | `PedidoRefCU.fnImporteUltAbono` | El mayor de los créditos cuya `fdFechaUltAbono` es esa fecha |
+
+- **Fecha sin importe no es pago.** Si el importe sale en 0, no se tocan
+  `fechaUltAbono` ni `importeUltAbono`: se queda el último abono real. El
+  banco a veces pone la fecha de una gestión con $0.
+- **Fecha del dato:** en el Backup, `ListaClientes.fdFechaInsercion` del
+  cliente. En el AdnPock7 no hay `ListaClientes`: se usa la
+  `fechaCarga` de `MIC.ClustersAsignados`.
+- Un crédito nuevo (`fdFechaSurt` reciente) cambia de golpe requerido y
+  atraso. No es un error: el cliente refinanció.
+
+## La ruta del banco (de `AdnPock7.TARutaDinamica`)
+
+| Campo | Columna |
+|---|---|
+| `ordenRuta` | `fiOrden` (coincide con `fiOrdenCustom`) |
+| `rutaBloque` | Un número que sube en cada carga (1, 2, …) |
+
+Kotlin no filtra por bloque. Por eso, **en la misma escritura** que pone la
+ruta nueva, se borran `ordenRuta` y `rutaBloque` de todos los que los
+tenían y ya no van. Si no, se mezclan dos días (ver `_rutaListaAJson` en
+`www/index.html`).
+
+## Cliente de la ruta que no existe en Firebase
+
+Se crea como `tipo: 'ruta'` con lo mismo que traen los demás:
+
+| Campo | De dónde |
+|---|---|
+| `nombre` | `fcNombre fcAPaterno fcAMaterno` de `Cliente_CreditoCU`, con la `n` entre mayúsculas → `Ñ` |
+| `telefono` | El más reciente de `DatosTelefonoCliente.fiNoTel`; luego `fcTelefono` (con `fcCteLada` si trae 7); luego `fcTelCel` |
+| `domicilio` | `fcCalle fcNoExterior fcNoInterior` |
+| `domLat` / `domLng` | `fcLatitud` / `fcLongitud`. Si vienen en 0 no se ponen |
+| `diaPago` | `fiDiaPago` (1 = Domingo … 7 = Sábado), con el nombre del día |
+| `zona` | Ver abajo |
+| `notas` | `Importado del respaldo del MIC (AAAA-MM-DD)` + salto + `Atraso en el banco: N periodo(s)` con `fiSemAtr` |
+| Fijos | `cuotaSemanal 0`, `deudaTotal 0`, `pagoInicial 0`, `numeroPagos 1`, `pagosRealizados 0`; `fechaInicio` y `pagoFecha` = fecha del dato; `creadoEn` en ISO |
+
+Más la capa del banco y la ruta, como arriba.
+
+## La zona: colonia y luego grupo
+
+La zona de trabajo **no** es la colonia del banco tal cual. Las colonias se
+juntaron en grupos con Ajustes → Zonas (`www/agrupar-zonas.js`: mínimo 10
+clientes por grupo, máximo 1500 m de diámetro, el grupo se llama como su
+colonia más grande). El grupo **reescribió `zona`** y no dejó rastro de la
+colonia en Firebase. Para un cliente nuevo:
+
+1. **La colonia sale de `Cliente_CreditoCU.fcColonia`**, no de
+   `RelacionCob.fcColonia`. A veces difieren: el 6-oct un cliente decía
+   TAMATAN en `RelacionCob` y SIMON TORRES en su ficha, y la ficha es la que
+   coincide con la zona de los demás clientes. Tampoco se usa `fiZonaGeo`:
+   no es la colonia.
+2. Se normaliza: mayúsculas, sin acentos, sin prefijos (`AMPLIACION`,
+   `FRACC`, `COL`, `EJ`, `BARR`…).
+3. Se busca esa colonia entre los clientes que **ya están** en Firebase
+   (con el Backup a la mano: su `fcColonia` contra su `zona`). Si casi todos
+   están en un grupo, el nuevo va a ese grupo. Si la colonia es la que da
+   nombre a una zona, va a esa zona.
+4. Si la colonia no tiene precedente, se corre `proponerGrupos` de
+   `www/agrupar-zonas.js` en node, con la cartera y el nuevo en su colonia, y
+   se ve a qué grupo lo manda. Si no cae en ninguno (está lejos de todo), se
+   queda con su colonia como zona propia **y se avisa**. Nunca se inventa
+   un nombre ni se deja en "Sin zona" a alguien que trae colonia.
+
+## Referencias
+
+`herramientas/referencias-banco.py` (tabla `RefPersoCobza`). Las reglas
+están en su encabezado. Solo se escribe `clientes/<k>/referencias`, que no
+viaja al servidor de mensajes (CLAUDE.md §11).
+
+## Antes de escribir
+
+1. Bajar `clientes` completo y guardarlo: es la copia para revertir.
+2. Enseñar a Angel cuántos casan, cuántos son nuevos y qué cambia.
+3. Con su OK, volver a leer y comparar contra la copia. Si algo cambió
+   mientras tanto, no se escribe.
+4. Un solo `PATCH` multi-ruta sobre `clientes` (es atómico).
+5. Leer de vuelta: órdenes 1…N sin huecos, ningún campo cambiado fuera de
+   los previstos.
