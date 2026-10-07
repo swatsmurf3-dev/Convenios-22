@@ -320,7 +320,8 @@ function matrizEn(raiz, env) {
         if (v460.error) mal('no se pudo correr la matriz en la v460: ' + v460.error);
         else {
           const dif = apa.filas.filter((f, i) => JSON.stringify(f) !== JSON.stringify(v460.filas[i])).map(f => f.id);
-          ok(dif.length === 0 && v460.filas.length === apa.filas.length, `apagado = la v460 (${base.slice(0, 12)}) byte por byte en los ${apa.filas.length} casos (system, user y revisión)`, dif.join(' '));
+          const baseCorto = execFileSync('git', ['-C', RAIZ, 'rev-parse', '--short', base], { encoding: 'utf8' }).trim();
+          ok(dif.length === 0 && v460.filas.length === apa.filas.length, `apagado = la v460 (${baseCorto}) byte por byte en los ${apa.filas.length} casos (system, user y revisión)`, dif.join(' '));
           // Negativas sobre la v460: lo que Angel reportó.
           const sec = f => seccion(f.sys, SEC_TONO);
           negativa(v460.filas.every(f => !sec(f)), 'la v460 no tiene «El tono de este mensaje» (A saldría rojo sobre ella)');
