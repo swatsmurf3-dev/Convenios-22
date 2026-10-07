@@ -235,7 +235,7 @@ los `.kt` y `res/` de `native-plugins/*/`.
 | Arranque sin WebView | `shell/ArranqueNativo.kt` (+ enganche en MainActivity y candado en index.html) | `SIN_WEBVIEW` |
 | Login | `login/LoginNativo.kt`, `nucleo/LoginReglas.kt`; eventos nuevos `sesionNativa`, `sesionCerrada`, `gestorCambiado` | `LoginNativo.PURO` |
 | Formularios | `nativesheet/FormularioNativo.kt`, `MapaSelectorSheet.kt` (osmdroid), `UbicacionNativa.kt`, `EscaneoAltaNativo.kt`; `nucleo/FormularioCliente.kt`, `UbicacionReglas.kt`, `EscaneoAlta.kt` | `FormularioNativo.ACTIVO`, `EscaneoAltaNativo.ACTIVO` |
-| Ajustes y Centro de envío | `ajustes/AjustesNativos.kt`, `CentroEnvioNativo.kt`, `DiagnosticoNativo.kt`; `nucleo/AjustesContrato.kt`, `CentroEnvio.kt`, `AgruparZonas.kt` | `AjustesNativos.ACTIVO`, `CentroEnvioNativo.ACTIVO` |
+| Ajustes y Centro de envío | `ajustes/AjustesNativos.kt`, `CentroEnvioNativo.kt`, `DiagnosticoNativo.kt`; `nucleo/AjustesContrato.kt`, `CentroEnvio.kt`, `AgruparZonas.kt` | `AjustesNativos.ACTIVO`, `CentroEnvioNativo.ACTIVO` (v459: sin sesión nativa y con WebView, Zonas y Plantillas los arma y guarda JS: `panelDeJs`) |
 | Hoja Mensaje | `mensaje/MensajeNativo.kt`, `WwwDelApk.kt`; `nucleo/MensajeHoja.kt`, `MensajeCrudo.kt`; servidor `www/ia-salida.js` | `MensajeNativo.DESDE_KOTLIN` |
 | Ficha: «Pendientes», editar, WhatsApp | `AccionesFicha.kt` → `PendientesDirectos`, `FormularioNativo`, `MensajeNativo` | `PENDIENTES_NATIVOS`, `FormularioNativo.ACTIVO`, `MensajeNativo.DESDE_KOTLIN` |
 | Ruta del banco | `nucleo/RutaBanco.kt` (con JS se compara, sin JS se pinta) | — |
