@@ -91,6 +91,12 @@ delete process.env.CONVAU_PROMPT_V3;
 // el banco de recados, que tiene su paso (recados-banco.mjs); aquí, como en la
 // v431, por el modelo (la matriz en otro proceso hereda esto).
 process.env.CONVAU_RECADOS = 'apagado';
+// v460: con los ejemplos de Angel el banco es el RESPALDO de la IA (sale solo
+// si el modelo falla). Esto prueba el banco como lo entrega armar-prompt con
+// IA_CON_EJEMPLOS apagado (primero, sin modelo: la v459), que es la misma
+// selección; el banco de respaldo (429, aborto, revisión que no pasa…) lo
+// prueba herramientas/ejemplos-angel.mjs (D). La matriz en otro proceso hereda esto.
+process.env.CONVAU_EJEMPLOS = 'apagado';
 
 // ── Lo común: el reloj, el modelo simulado, el crudo ──────────────────
 async function conReloj(fijo, fn) {

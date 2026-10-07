@@ -41,6 +41,13 @@ process.env.CONVAU_BANCO = 'apagado';
 // v457: igual con el banco de recados: el recado que prueba esto es el que
 // escribe el modelo (promptRecado); el banco tiene su paso (recados-banco.mjs).
 process.env.CONVAU_RECADOS = 'apagado';
+// v460: esto prueba el prompt de la v459 (promptChat: la base fija, los
+// ángulos, los cierres), que sigue vivo con IA_CON_EJEMPLOS apagado y en las
+// formas que no son el cobro. La forma nueva (los ejemplos de Angel en el
+// prompt, el banco de respaldo) tiene su paso (ejemplos-angel.mjs); aquí, al
+// final (I), solo que el mismo caso con los ejemplos sale con la forma nueva
+// (y el recado con su plan, la forma nueva del recado).
+process.env.CONVAU_EJEMPLOS = 'apagado';
 
 const P = await import(de('netlify/lib/prompt-gestor.mjs'));
 const G = await import(de('www/ia-guardrail.js'));
@@ -661,6 +668,53 @@ ok(!['quedo de dar abono de 300 ayer y no dio', 'no pudo dar el abono de 500 aye
 // La revisión: «hoy andaré» sí se caza; «mañana andaré», no; ninguna corrección dice «hoy».
 ok(G.NO_DECIR_GESTOR_IA.some(f => f.rx.test('Hoy andaré por su zona')) && G.NO_DECIR_GESTOR_IA.some(f => f.rx.test('Le aviso que andaré por su zona hoy')) && !G.NO_DECIR_GESTOR_IA.some(f => f.rx.test('Le aviso que mañana andaré por su zona')),
    '«Hoy andaré» se caza (rareza de la v424); «mañana andaré», no');
+
+// ── I · (v460) LA FORMA NUEVA CON LOS MISMOS CASOS ──────────────────
+// Con la función que escoge los ejemplos de Angel (la que pasa
+// armarGestorConEjemplos con el interruptor encendido), el cobro de los casos
+// de arriba sale con la forma nueva (v 3, 'angel': sin fijas, cierre ni
+// ángulo, 3 o 4 ejemplos) y las otras formas, con el prompt de la v459.
+console.log('\nI · (v460) los mismos chips con los ejemplos de Angel');
+{
+  const EJ = await import(de('netlify/lib/ejemplos-angel.mjs'));
+  const conEj = (o, extra) => { const e = entrada(o, extra); return P.armarGestorIA(e, { ahora: AHORA, ejemplos: c => EJ.elegirEjemplosAngel({ c, entrada: e, ahora: AHORA }) }); };
+  const cobro = [{}, { tono: 'suave' }, { tono: 'alta' }, { extension: 'detallado' }, { extension: 'corto' }, { etapa: 'seguimiento' }, { montoPropuesto: 300 },
+    { oferta: 'Liquida con $2,500 hoy' }, { solucion: 'plan' }, { contexto: 'Mañana paso en la tarde' }, { variante: 'libre', nombre: 'Luis Hernandez', telefono: '8341239876' }];
+  const otras = [{ etapa: 'dialogo' }, { etapa: 'notificacion' }, { contexto: 'Dice que ya pagó ayer' }, { relacion: 'referencia', nombreRef: 'Rosa', notaRecado: '' }, { lineas: 4 }];
+  const malCobro = cobro.filter(o => { const r = conEj(o); const g = r && r.gestor; return !g || g.v !== 3 || g.forma !== 'angel' || g.fijas.length || g.cierre || g.clave || ![3, 4].includes(g.ejemplos.length) || !/## Así se les escribe a otros clientes/.test(r.systemPrompt); });
+  ok(!malCobro.length, `el cobro (${cobro.length} chips, también el número libre) sale con la forma nueva: v 3, sin fijas, cierre ni ángulo, 3 o 4 ejemplos`, malCobro.map(o => JSON.stringify(o)).join(' '));
+  const malOtras = otras.filter(o => { const r = conEj(o); return r && r.gestor && (r.gestor.v >= 3 || /Así se les escribe/.test(r.systemPrompt)); });
+  ok(!malOtras.length, '«Saber qué pasó», la notificación, el comprobante, el recado y las líneas exactas siguen con el prompt de la v459', malOtras.map(o => JSON.stringify(o)).join(' '));
+  ok(cobro.every(o => JSON.stringify(armar(o)) === JSON.stringify(P.armarGestorIA(entrada(o), { ahora: AHORA }))), 'sin la función de los ejemplos, armarGestorIA es el de la v459 (lo de arriba)');
+  // (fase 2) El recado con su plan (el que arma planDelRecado con el
+  // interruptor encendido; aquí, a mano con las piezas del banco de recados):
+  // sin fijas, cierre, clave ni ángulo, con los ejemplos y las reglas como
+  // exigir/prohibir; sin plan, el promptRecado de la v459.
+  const RB = await import(de('netlify/lib/recados-banco.mjs'));
+  const d = { franja: 'manana', tnRef: 'señorita Rosa', cli: 'el señor Francisco Ramirez', yo: 'Angel Ubaldo', yoPila: 'Angel' };
+  const ids = ['f01', 'f05', 'f08'];
+  const plan = { modo: 'favor', largo: 'normal', d,
+                 ejemplos: ids.map((id, i) => ({ id, largo: 'normal', texto: RB.renderRecado(RB.PLANTILLAS_RECADO.find(p => p.id === id), { ...d, tnRef: ['señorita Paola', 'señorita Daniela', 'señorita Fernanda'][i], cli: ['el señor Rogelio Castillo', 'el señor Ernesto Salinas', 'el señor Arturo Medina'][i] }) })),
+                 palancas: [...ids.map(id => 'recado:' + id), 'recado-ya:x'],
+                 revision: RB.revisionRecadoIA({ d, modo: 'favor', largo: 'normal', nombreRef: 'Rosa', deEjemplo: ['el señor Rogelio Castillo', 'el señor Ernesto Salinas', 'el señor Arturo Medina'] }) };
+  const eR = entrada({ relacion: 'referencia', nombreRef: 'Rosa', notaRecado: '' });
+  const conPlan = P.armarGestorIA(eR, { ahora: AHORA, recado: plan });
+  const g = conPlan && conPlan.gestor;
+  ok(g && g.v === 3 && g.forma === 'recado' && !g.fijas.length && !g.cierre && !g.clave && g.ejemplos.join(' ') === ids.join(' ') && g.exigir.length >= 5 && g.prohibir.length >= 10
+     && /## Así se les escribe a otras referencias/.test(conPlan.systemPrompt) && !/## El mensaje, en este orden|## Ángulo/.test(conPlan.systemPrompt) && JSON.stringify(conPlan.palancas) === JSON.stringify(plan.palancas),
+    'el recado con su plan: v 3, sin fijas, cierre ni ángulo, sus 3 ejemplos y sus palancas, las reglas como exigir/prohibir');
+  ok(JSON.stringify(P.armarGestorIA(eR, { ahora: AHORA })) === JSON.stringify(armar({ relacion: 'referencia', nombreRef: 'Rosa', notaRecado: '' })) && /## El mensaje, en este orden/.test(armar({ relacion: 'referencia', nombreRef: 'Rosa', notaRecado: '' }).systemPrompt),
+    'sin plan, el recado es el promptRecado de la v459');
+  // (r3: reescribir un ejemplo que vio es un calco, crítico; uno suyo que no
+  // vio, escrito con los nombres de verdad, pasa.)
+  const opR = { contexto: 'mensajes', relacion: 'referencia', permitirCifras: false, cifrasEsperadas: [], gestor: g };
+  const copia = RB.renderRecado(RB.PLANTILLAS_RECADO.find(p => p.id === 'f05'), d);
+  const grC = G.validarSalidaIA(copia, opR);
+  ok(!grC.ok && grC.criticos.every(x => x.id === 'gestor' && /^Es casi el Ejemplo \d/.test(x.detalle)), 'un recado que reescribe un ejemplo que vio (f05) con los nombres de verdad: solo cae por el calco (r3)', grC.criticos.map(x => x.detalle).join(' | '));
+  const otro = RB.renderRecado(RB.PLANTILLAS_RECADO.find(p => p.id === 'f12'), d);
+  const grR = G.validarSalidaIA(otro, opR);
+  ok(grR.ok, 'uno suyo que no vio (f12), con los nombres de verdad, pasa esa revisión', grR.criticos.map(x => x.detalle).join(' | '));
+}
 
 console.log(`\n════ comprobaciones: ${comprobaciones} · PROBLEMAS: ${problemas} ════`);
 process.exit(problemas ? 1 : 0);
