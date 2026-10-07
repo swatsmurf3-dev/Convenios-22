@@ -2344,6 +2344,8 @@ jobs:
       # cazar) y el modo final con Gemini simulado.
       # (v432: corre con el banco de Angel apagado por dentro, CONVAU_BANCO,
       # porque prueba el camino del modelo; el banco tiene su paso abajo.)
+      # (v460: y con CONVAU_EJEMPLOS apagado, porque prueba el prompt de la
+      # v459, que sigue vivo; la forma nueva tiene su paso, ejemplos-angel.)
       - name: Validar el prompt del gestor (prompt-gestor-prueba)
         run: |
           node herramientas/prompt-gestor-prueba.mjs
@@ -2379,6 +2381,9 @@ jobs:
       # sale igual encendido que apagado (salvo la palanca de la vuelta que el
       # camino del modelo arrastra). Sin historia de git no compara apagado
       # contra la v431 byte por byte (lo dice). Tarda unos 30 s.
+      # (v460: corre con CONVAU_EJEMPLOS apagado por dentro: el banco sale
+      # primero, como en la v459; el banco como respaldo de la IA lo prueba
+      # ejemplos-angel, abajo.)
       - name: Validar el banco de Angel (banco-angel)
         run: |
           node herramientas/banco-angel.mjs --sin-historia
@@ -2403,10 +2408,58 @@ jobs:
       # rojo y el interruptor: con CONVAU_RECADOS=apagado nada sale del banco y
       # el prompt del recado es el de la v456 byte por byte. Sin historia de
       # git no compara contra la version anterior entera (lo dice). Tarda unos
-      # 20 s.
+      # 20 s. (v460: corre con CONVAU_EJEMPLOS apagado por dentro: el banco
+      # de recados sale primero, como en la v459, que es la misma seleccion que
+      # da el respaldo de la IA; el recado que escribe el modelo guiado por
+      # estas plantillas lo prueba ejemplos-angel, abajo.)
       - name: Validar el banco de recados (recados-banco)
         run: |
           node herramientas/recados-banco.mjs --sin-historia
+
+      # Paso propio (v460): los ejemplos de Angel en el prompt
+      # (netlify/lib/ejemplos-angel.mjs y promptAngel en prompt-gestor.mjs):
+      # la IA escribe el cobro guiada por 3 o 4 de sus 60 mensajes y el banco
+      # de Angel queda de respaldo cuando la IA falla. Sin red, con Gemini
+      # simulado: el prompt (cuantos ejemplos, de que tipo, armados con su
+      # cliente de ejemplo y no con los datos de este, sin conflictos con el
+      # caso, lo que el caso obliga despues de ellos, fuera del cobro la v459),
+      # la rotacion (30 generaciones al mismo cliente sin repetir, regenerar
+      # trae otros, 40 clientes del mismo dia repartidos, la palanca angel-ej
+      # que sobrevive a otras formas), la revision de la forma nueva (un modelo
+      # obediente pasa en toda la matriz de chips; los datos de un cliente del
+      # ejemplo, "Angel" con otro gestor, sin cuenta o sin monto en el primer
+      # mensaje, "quedo pendiente" y el saludo de otra hora dan critico; la
+      # copia de un ejemplo da aviso), el respaldo en el handler (429, aborto a
+      # los 8,6 s en menos de 10, pagina HTML 5xx, vacia, bloqueada, revision
+      # que no pasa, sin tiempo para la 2a vuelta: sale el banco con su motivo;
+      # fuera de su alcance, como en la v459), la cuenta con y sin guiones,
+      # pruebas negativas plantadas que tienen que salir en rojo y el
+      # interruptor: con CONVAU_EJEMPLOS=apagado nada sale con la forma nueva y
+      # los bancos van primero. Fase 2, el recado a una referencia: el modelo
+      # lo escribe guiado por 3 o 4 de los 31 del banco de recados del mismo
+      # modo, con nombres de ejemplo, y el recado del banco es el respaldo; el
+      # prompt (cuantos, del modo, la guia primero, sin los nombres de verdad,
+      # sin la nota, las reglas de Angel despues de los ejemplos, c02 nunca),
+      # la rotacion (regenerar, dos referencias del mismo cliente, 40
+      # referencias repartidas), la revision del texto del modelo (las reglas
+      # de verificarRecado y las de Angel; un modelo obediente pasa; la salida,
+      # "esa persona", los apellidos de la referencia, cifras, "Angel" con otro
+      # gestor... dan critico), el respaldo en el handler y los frenos con lo
+      # que escribio el modelo (despues de su cierre nada; "no contesto" no
+      # insiste; su "quedo de avisarle" es el tope). Sin historia de git no
+      # compara apagado contra la v459 byte por byte (lo dice). Tarda unos 50 s
+      # (30 s esperando de verdad al reloj de Gemini simulado).
+      # r3 (lo de la fase real 1): sin "PAX" en el prompt ni al cliente; "Que
+      # buscas" en telegrafico; la entrada (saludo y presentacion) la escoge JS
+      # entre las formas de Angel; el calco de un ejemplo (40 % de sus frases)
+      # es critico; el cliente sin nombre ve los 30 y los ejemplos se reparten
+      # entre los clientes del dia; la nota, el seguimiento y Detallado en
+      # lineas concretas; la 2a vuelta ve su intento; la memoria guarda lo que
+      # se entrega; el recado con el pronombre por el genero de su trato y sus
+      # frases rotadas. Cada una con su negativa.
+      - name: Validar los ejemplos de Angel en el prompt (ejemplos-angel)
+        run: |
+          node herramientas/ejemplos-angel.mjs --sin-historia
 
       # Paso propio (v418): el modo crudo de armar-prompt. La ficha, la
       # negociacion v1 y el numero libre de la hoja mandan los datos tal

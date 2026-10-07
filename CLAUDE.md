@@ -356,6 +356,10 @@ de la app.
 - Que se sienta alguien que **busca** al cliente, no que le cobra.
 - Una sola petición por mensaje. El monto va como dato neutro en su propia
   oración, anclado en el **pago sugerido**.
+- **Excepción (Angel, v432 y v460):** sus 60 mensajes (`herramientas/banco-angel-ejemplos.md`)
+  y los 31 recados son el modelo de su voz: dos salidas (comprobante si ya pagó, abono si no),
+  el monto dentro de una oración larga y palabras como «sector» o «realizar» se quedan. La IA
+  escribe imitándolos; no se «corrigen».
 - No se le explica la cuenta al cliente (ni desglose ni composición).
 - Diagnóstico en **días de atraso**, no en periodos.
 - Mucho atraso → riesgo de la cuenta + revisar planes/descuento.

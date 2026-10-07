@@ -334,7 +334,7 @@ const ADIOS = {
   'muybuen-tarde': { manana: 'un muy buen día', tarde: 'una muy buena tarde' },
 };
 // m: señor · f: señorita/señora · n: sin trato seguro (null = esa plantilla no sale).
-const GENERO = {
+export const GENERO = {
   localizar: { m: 'localizarle', f: 'localizarla', n: 'localizarle' },
   buscar: { m: 'buscarle', f: 'buscarla', n: 'buscarle' },
   contactar: { m: 'contactarlo', f: 'contactarla', n: null },
@@ -758,8 +758,12 @@ export const SEGUIMIENTO_DESDE_MIN = 20;
  *                 contestó por última vez (memoriaDelBanco), con fecha
  *   minutos       desde el último mensaje a ese teléfono (lo que el cliente ve
  *                 en WhatsApp), solo si es seguimiento; si no, Infinity
+ *   tambienSeguimiento  (v460) turno => true si ese turno sin cuenta también
+ *                 es un seguimiento de este crédito (el que escribió el modelo
+ *                 con los ejemplos de Angel: no tiene la huella del banco).
+ *                 Sin él, como en la v432.
  */
-export function decidirTipo({ desdeCliente, cuenta, fecha, ahoraMs, tope = SEGUIMIENTO_DESDE_MIN }) {
+export function decidirTipo({ desdeCliente, cuenta, fecha, ahoraMs, tope = SEGUIMIENTO_DESDE_MIN, tambienSeguimiento = null }) {
   const deHoy = t => t && Number(t.fecha) > 0 && ahoraLocal(new Date(Number(t.fecha))).fecha === fecha;
   const hoy = (Array.isArray(desdeCliente) ? desdeCliente : []).filter(deHoy);
   let i = -1;
@@ -777,7 +781,7 @@ export function decidirTipo({ desdeCliente, cuenta, fecha, ahoraMs, tope = SEGUI
   // turno del gestor sin esta cuenta (la v431 al otro crédito del mismo
   // teléfono sin escribir su cuenta: «Paso hoy por su abono de $709») deja el
   // seguimiento debajo de un mensaje que no es de este crédito: primer mensaje.
-  if (hoy.slice(i + 1).some(t => !(idDeTexto(t.texto)[0] === 's' || traeLaCuenta(t.texto, cuenta)))) {
+  if (hoy.slice(i + 1).some(t => !(idDeTexto(t.texto)[0] === 's' || traeLaCuenta(t.texto, cuenta) || (typeof tambienSeguimiento === 'function' && tambienSeguimiento(t))))) {
     return primer(`hoy ya se le mandó esta cuenta, hace ${Math.round(desdeCuenta)} min, pero después el mismo teléfono recibió otro mensaje que no es su seguimiento: primer mensaje con la suya`);
   }
   if (desdeCuenta < tope) {
@@ -1075,8 +1079,12 @@ export function bancoAplica(entrada, { ahora } = {}) {
  * El mensaje del banco, o null si no aplica. Lanza si algo sale mal (armar-prompt
  * lo atrapa y sigue el camino de la v431 con el error en el diagnóstico).
  *   crudo: el de la hoja de Kotlin (trae el historial con fechas), o null.
+ *   tambienSeguimiento: (v460) el de decidirTipo: el seguimiento que escribió
+ *     el modelo con los ejemplos de Angel (seguimientoDelModelo en
+ *     ejemplos-angel.mjs; armar-prompt lo pasa con el interruptor encendido,
+ *     cuando este banco es el respaldo). Sin él, como en la v432.
  */
-export function armarBancoAngel(entrada, { ahora, crudo } = {}) {
+export function armarBancoAngel(entrada, { ahora, crudo, tambienSeguimiento = null } = {}) {
   if (!BANCO_ANGEL) return null;
   const ap = bancoAplica(entrada, { ahora });
   if (!ap.caso) return null;
@@ -1084,7 +1092,7 @@ export function armarBancoAngel(entrada, { ahora, crudo } = {}) {
   const ahoraMs = fechaAhora.getTime();
   const { hora, fecha } = ahoraLocal(fechaAhora);
   const m = memoriaDelBanco(entrada, crudo, ahoraMs, ap.d.cuenta);
-  const dt = decidirTipo({ desdeCliente: m.desdeCliente, cuenta: ap.d.cuenta, fecha, ahoraMs });
+  const dt = decidirTipo({ desdeCliente: m.desdeCliente, cuenta: ap.d.cuenta, fecha, ahoraMs, ...(typeof tambienSeguimiento === 'function' ? { tambienSeguimiento } : {}) });
   const { tipo, anteriorHoy, minutos } = dt;
   const d = { ...ap.d, franja: franjaDeHora(hora), hora, anteriorHoy, minutos };
   const el = elegirPlantilla({ d, m, tipo, semilla: ap.caso.semilla || ap.d.cuenta, fecha, ahoraMs });

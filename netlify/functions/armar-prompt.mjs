@@ -290,7 +290,35 @@ import { BANCO_ANGEL, armarBancoAngel, variedadSinNombreBanco, PALANCA_BANCO_YA 
 // El freno de la nota del recado (frenoDelRecado) también va aquí: en «Un
 // número libre» no había ninguno, y unas frases comunes («dijo que no le
 // volviera a escribir», «me bloqueó») no las reconocía ni la ficha.
-import { RECADOS_BANCO, armarRecadoBanco, entradaParaElModelo, variedadSinNombresRecado, frenoDelRecado, PALANCA_RECADO_YA } from '../lib/recados-banco.mjs';
+import { RECADOS_BANCO, armarRecadoBanco, entradaParaElModelo, variedadSinNombresRecado, frenoDelRecado, PALANCA_RECADO_YA, planDelRecado, esRecadoEntrada } from '../lib/recados-banco.mjs';
+
+// ── LOS EJEMPLOS DE ANGEL (v460) ─────────────────────────────────────
+// «Si, hazlo y los recados también» (Angel, 7-oct): sus 60 mensajes eran
+// ejemplos para el prompt, no un banco que reemplace a la IA. En el cobro
+// (la forma 'cobro' de casoGestorIA, ficha y número libre) el modelo escribe
+// guiado por 3 o 4 de ellos (netlify/lib/ejemplos-angel.mjs → promptAngel) y
+// el banco de Angel queda de RESPALDO: se calcula antes, como siempre, y solo
+// se entrega si la IA no da texto (HTTP, 429, 504 o el reloj, vacía,
+// bloqueada) o su texto no pasa la revisión tras las vueltas o no hay tiempo
+// para la segunda (con respaldo no se aplaza). Fuera del alcance del banco,
+// si la IA falla, como siempre. El diagnóstico dice «respaldo · id ·
+// porque: …» (CLAUDE.md §8). Las palancas del banco solo avanzan si se usó;
+// la de los ejemplos ('angel-ej:') se arrastra siempre.
+// EL RECADO (fase 2): lo mismo con los 31 recados del banco de recados. El
+// plan (planDelRecado en recados-banco.mjs) va antes de armar los prompts:
+// los frenos (la nota, lo que ese teléfono ya recibió, también lo que
+// escribió el modelo), los nombres limpios, el modo, la guía y 3 o 4 ejemplos
+// del mismo modo con nombres de ejemplo. El modelo escribe con
+// promptRecadoAngel y el recado del banco (la guía con los datos de verdad)
+// es el respaldo, con las mismas reglas que en el cobro.
+// INTERRUPTOR: IA_CON_EJEMPLOS en ejemplos-angel.mjs (CONVAU_EJEMPLOS=apagado
+// lo apaga para las herramientas): apagado, la v459 byte por byte (los
+// bancos primero, sin modelo).
+import { IA_CON_EJEMPLOS, armarGestorConEjemplos, PALANCA_ANGEL_EJ, seguimientoDelModelo, variedadConEjemplos } from '../lib/ejemplos-angel.mjs';
+// res.ok antes de res.json() (CLAUDE.md §9), con los ejemplos: una página HTML
+// de error (Netlify, Google) se leía como «SyntaxError…» sin su código, y el
+// respaldo necesita el motivo. Apagado, la lectura de la v459.
+const MIRAR_RES_OK = IA_CON_EJEMPLOS;
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -895,9 +923,15 @@ async function llamarGemini(systemPrompt, contenidos, apiKey, modeloPedido, tipo
         signal: ctrl.signal,
       }
     );
+    // v460: el código HTTP antes del cuerpo (ver MIRAR_RES_OK, arriba).
+    if (MIRAR_RES_OK && res && res.ok === false) {
+      const json = await errorHttp(res);
+      clearTimeout(reloj);
+      return { json, modelo, status: Number(res.status) || 0 };
+    }
     const json = await res.json();
     clearTimeout(reloj);
-    return { json, modelo };
+    return { json, modelo, status: Number(res && res.status) || 0 };
   } catch (e) {
     clearTimeout(reloj);
     // El aborto propio se nombra aparte: no es "no se pudo contactar a
@@ -921,6 +955,23 @@ async function llamarGemini(systemPrompt, contenidos, apiKey, modeloPedido, tipo
     }
     return { json: { error: { message: String(e) } }, modelo };
   }
+}
+
+/**
+ * v460 · La respuesta de Gemini que no es 2xx, con su código. Si el cuerpo es
+ * el JSON de error de Google ({ error: { code, message } }), tal cual (como lo
+ * leía res.json()); si es otra cosa (la página HTML de un 502 o un 504), un
+ * error con el código y un pedazo del cuerpo sin etiquetas.
+ */
+async function errorHttp(res) {
+  const status = Number(res.status) || 0;
+  let cuerpo = '';
+  try { cuerpo = typeof res.text === 'function' ? await res.text() : JSON.stringify(await res.json()); } catch (e) { cuerpo = ''; }
+  let j = null;
+  try { j = JSON.parse(cuerpo); } catch (e) { j = null; }
+  if (j && typeof j === 'object' && j.error && typeof j.error === 'object') return j;
+  const muestra = String(cuerpo || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+  return { error: { code: status, message: `Gemini contestó HTTP ${status}${muestra ? ' (' + muestra + ')' : ' sin cuerpo'}.` } };
 }
 
 
@@ -1168,14 +1219,44 @@ function cuerpoSegundaVuelta(receta, systemPrompt, userPrompt, bloqueCorreccion)
  * que aquí se sabe que falta una vuelta y se dice.
  */
 async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, systemPrompt, userPrompt,
-                                       apiKey, modelo, t0, primeraMs, aparte }) {
+                                       apiKey, modelo, t0, primeraMs, aparte, conRespaldo = false }) {
   let aplazada = false, segundaError = '', segundaMs = 0;
+  // v460 · `conRespaldo`: hay banco de respaldo. La segunda vuelta que no cabe
+  // (o que el reloj corta) no se aplaza: se dice (`sinTiempo`) y responderFinal
+  // entrega el banco, que sí cabe en los 10 s.
+  let sinTiempo = false;
 
   // `extra` (v423): la tercera vuelta del prompt del gestor. Solo si cabe en
   // lo que queda del reloj —en los dos modos: aparte también corre contra la
   // Lambda de 10 s— y, si no cabe, se salta sin aplazar la corrección.
   let ultimaMs = primeraMs;
-  const regenerar = async (bloqueCorreccion, { extra = false } = {}) => {
+  // r3 · Con los ejemplos de Angel (la forma 'angel' y el recado v 3), la
+  // segunda vuelta ve su intento y cambia SOLO lo marcado: en la fase real 1
+  // escribía desde cero y se refugiaba en un ejemplo (d24 pasó de 8 % a 90 %
+  // de p10 por un «ahorita») o en frases que él no usa. La tercera, con el
+  // intento que ya trae, tampoco lo reemplaza por un ejemplo. Apagado, o en
+  // otra forma, el bloque de siempre (el del teléfono).
+  const conIntento = IA_CON_EJEMPLOS && esFormaConEjemplosIA(opciones && opciones.gestor);
+  // r4 · Si lo marcado es el calco de un ejemplo, todo el intento es lo que
+  // hay que cambiar: «cambia SOLO lo marcado y deja lo demás» lo dejaba igual
+  // (en la fase real 2, d27 salió 100 % p11 en las tres vueltas y d03 se fue
+  // al banco con 55 %). Se pide escribirlo de nuevo con palabras sencillas (d36,
+  // reescrito sin esa guía, salió con «estatus», «saldo vencido», «efectuó»).
+  const conSuIntento = (bloque, extra) => {
+    if (!conIntento) return bloque;
+    const calco = CALCO_CORRECCION_RX.test(String(bloque));
+    const llano = 'Con palabras sencillas de todos los días, como en un mensaje de WhatsApp, no de oficina.';
+    if (extra) return calco ? String(bloque) + '\n' + llano
+      : String(bloque).replace(INTENTO_TERCERA_RX, 'Tu intento anterior volvió a fallar. Este fue:')
+        + '\nCambia SOLO lo que se marcó arriba; no lo reemplaces por uno de los ejemplos.';
+    const intento = String(textoCrudo || '').replace(/\s+/g, ' ').trim().slice(0, 900);
+    if (!intento) return bloque;
+    return bloque + `\nTu intento fue este:\n«${intento}»\n` + (calco
+      ? `Es casi un ejemplo: escríbelo de nuevo, completo, con tu manera y otras frases. Lo que pide se queda (la entrada tal cual, los datos del cliente y lo que va abajo); ${llano.charAt(0).toLowerCase() + llano.slice(1)}`
+      : 'Cambia SOLO lo que se marcó arriba y deja lo demás con tus palabras; no lo reemplaces por uno de los ejemplos.');
+  };
+  const regenerar = async (bloque0, { extra = false } = {}) => {
+    const bloqueCorreccion = conSuIntento(bloque0, extra);
     let reloj = RELOJ_GEMINI_MS;
     if (extra) {
       const queda = RELOJ_GEMINI_MS - (Date.now() - t0);
@@ -1183,7 +1264,7 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
       reloj = queda;
     } else if (!aparte) {
       const queda = RELOJ_GEMINI_MS - (Date.now() - t0);
-      if (queda < primeraMs + MARGEN_SEGUNDA_MS) { aplazada = true; return null; }
+      if (queda < primeraMs + MARGEN_SEGUNDA_MS) { if (conRespaldo) sinTiempo = true; else aplazada = true; return null; }
       reloj = queda;
     }
     const { sistema, contenidos } = cuerpoSegundaVuelta(receta, systemPrompt, userPrompt, bloqueCorreccion);
@@ -1193,7 +1274,7 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
     ultimaMs = Date.now() - t1;
     segundaMs += ultimaMs;
     if (r.abortado && extra) return null;
-    if (r.abortado && !aparte) { aplazada = true; return null; }
+    if (r.abortado && !aparte) { if (conRespaldo) sinTiempo = true; else aplazada = true; return null; }
     const texto = leerSegundaVuelta(r.json);
     if (texto == null) {
       segundaError = (r.json && r.json.error && r.json.error.message) || 'La segunda vuelta no devolvió texto.';
@@ -1228,6 +1309,7 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
     opcionesRevision: opciones,
     tiempos: { primeraMs, segundaMs, totalMs: Date.now() - t0 },
     ...(segundaError ? { segundaError } : {}),
+    ...(sinTiempo ? { sinTiempo: true } : {}),
   };
 }
 
@@ -1291,28 +1373,68 @@ function salidaDelCrudo(dc, prompts, json, final, modelo) {
 function promptsDelBanco(banco) {
   return { systemPrompt: 'BANCO · ' + banco.id, userPrompt: banco.texto, palancas: banco.palancas, banco: banco.diag };
 }
-function responderBanco(receta, banco, t0, delCrudo) {
+// v460 · `respaldo` (la IA falló y este es el respaldo): { porque, prompts (los
+// del modelo, que son los que se mandaron), primeraMs, segundaMs, textoModelo }.
+// Las palancas son las del banco (su vuelta avanza: se usó) más la de los
+// ejemplos que vio el modelo ('angel-ej:'); el diagnóstico dice «respaldo · id ·
+// porque: …» y final.banco.respaldo, el motivo.
+function responderBanco(receta, banco, t0, delCrudo, respaldo = null) {
   const texto = banco.texto;
   const modelo = 'banco';
   const json = { candidates: [{ content: { role: 'model', parts: [{ text: texto }] }, finishReason: 'STOP' }], modelVersion: modelo };
-  const p = promptsDelBanco(banco);
+  let p = promptsDelBanco(banco);
+  if (respaldo) {
+    const angelEj = ((respaldo.prompts && respaldo.prompts.palancas) || []).filter(x => typeof x === 'string' && x.startsWith(PALANCA_ANGEL_EJ));
+    p = { ...respaldo.prompts, palancas: [...banco.palancas, ...angelEj], banco: banco.diag,
+          respaldo: { id: banco.id, tipo: banco.tipo, porque: respaldo.porque } };
+  }
   const final = {
     ok: true, texto, textoPrimero: texto, cortado: false, motivo: '',
-    revision: banco.revision, seRepitio: false, mejoro: false, pendiente: '', correccion: null,
+    revision: respaldo ? { ...banco.revision, resumen: `✅ Banco de Angel (${banco.id}) de respaldo: ${sinPuntoFinal(respaldo.porque)}.` } : banco.revision,
+    seRepitio: false, mejoro: false, pendiente: '', correccion: null,
     receta: receta.nombre, opcionesRevision: receta.opciones,
-    tiempos: { primeraMs: 0, segundaMs: 0, totalMs: Date.now() - t0 },
-    banco: banco.diag,
+    tiempos: { primeraMs: respaldo ? Number(respaldo.primeraMs) || 0 : 0, segundaMs: respaldo ? Number(respaldo.segundaMs) || 0 : 0, totalMs: Date.now() - t0 },
+    banco: respaldo ? { ...banco.diag, respaldo: respaldo.porque, ...(respaldo.textoModelo ? { textoModelo: respaldo.textoModelo } : {}) } : banco.diag,
   };
   if (!delCrudo) return responder(200, { ...p, modelo, gemini: json, final });
   const sc = salidaDelCrudo(delCrudo, p, json, final, modelo);
   // p08 y p20 abren con el nombre solo («Hola, Israel, …»): que no quede en la
   // memoria de variedad, que es de TODOS los clientes.
   sc.extras.memoriaEscrita = variedadSinNombreBanco(sc.extras.memoriaEscrita, banco.nombreCliente);
+  // r3 · De respaldo: los ejemplos que vio el modelo también cuentan como enseñados.
+  const gR = respaldo && respaldo.prompts && respaldo.prompts.gestor;
+  if (gR && gR.forma === 'angel') sc.extras.memoriaEscrita = variedadConEjemplos(sc.extras.memoriaEscrita, gR.ejemplos);
   // El diagnóstico dice de dónde salió (sin prompt no hay ángulo que leer).
   if (sc.extras.diagnostico) {
-    sc.extras.diagnostico = sc.extras.diagnostico.replace(/^  ángulo: .*$/m, `  ángulo:   banco · ${banco.id} (${banco.tipo === 'seguimiento' ? 'seguimiento' : 'primer mensaje'}, texto de Angel, sin modelo)`);
+    sc.extras.diagnostico = sc.extras.diagnostico.replace(/^  ángulo: .*$/m, respaldo
+      ? `  ángulo:   respaldo · ${banco.id} (${banco.tipo === 'seguimiento' ? 'seguimiento' : 'primer mensaje'}, texto de Angel) · porque: ${respaldo.porque}`
+      : `  ángulo:   banco · ${banco.id} (${banco.tipo === 'seguimiento' ? 'seguimiento' : 'primer mensaje'}, texto de Angel, sin modelo)`);
   }
   return responder(200, { ...p, modelo, gemini: json, final, ...sc.extras });
+}
+
+// v460 · Por qué la primera vuelta no dio texto, con el dato (CLAUDE.md §8):
+// el código HTTP, el reloj o lo que dijo leerRespuestaIA.
+function porqueSinTexto(r, lectura, relojMs = RELOJ_GEMINI_MS) {
+  const una = t => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+  if (r.abortado) return `Gemini no contestó en ${(relojMs / 1000).toFixed(1)} s (504)`;
+  if (r.json && r.json.error) return `Gemini ${r.json.error.code || r.status || 'error'}: ${una(lectura.motivo || r.json.error.message)}`;
+  return `sin texto: ${una(lectura.motivo)}`;
+}
+// El motivo del respaldo sin su punto final (el de Google ya trae uno: «…check quota).»).
+const sinPuntoFinal = t => String(t || '').replace(/[.\s]+$/, '');
+// r3 · ¿Es un prompt con los ejemplos de Angel? (la forma 'angel' o el recado v 3)
+const esFormaConEjemplosIA = g => !!g && typeof g === 'object' && Number(g.v) >= 3 && (g.forma === 'angel' || g.forma === 'recado');
+// La frase con que revisarYCorregirIA (ia-guardrail.js) le pide a la tercera
+// vuelta que lo escriba distinto: con los ejemplos se cambia por su intento.
+// (La herramienta comprueba que sigue estando ahí.)
+export const INTENTO_TERCERA_RX = /Tu intento anterior volvió a fallar\. Escríbelo distinto, sin repetir sus palabras:/;
+// r4 · El crítico del calco de un ejemplo (calcoCritico en ia-guardrail.js),
+// como llega a la corrección. (La herramienta comprueba que casa.)
+export const CALCO_CORRECCION_RX = /\bEs casi el Ejemplo \d+\b/;
+// v460 · La línea del diagnóstico con los ejemplos que vio el modelo.
+function lineaEjemplos(g) {
+  return `  ángulo:   ejemplos de Angel · ${(Array.isArray(g.ejemplos) ? g.ejemplos : []).join(' ')} (${g.tipoAngel === 'seguimiento' ? 'seguimiento' : 'primer mensaje'})`;
 }
 
 /**
@@ -1323,17 +1445,27 @@ function responderBanco(receta, banco, t0, delCrudo) {
 function promptsDelRecado(recado) {
   return { systemPrompt: 'BANCO · ' + recado.id, userPrompt: recado.texto, palancas: recado.palancas, recado: recado.diag };
 }
-function responderRecadoBanco(receta, recado, t0, delCrudo) {
+// v460 · `respaldo` (la IA falló y este es el respaldo): { porque, prompts (los
+// del modelo, que son los que se mandaron), primeraMs, segundaMs, textoModelo,
+// palancas }, como en responderBanco. Las palancas son las del plan del recado
+// (`palancas`: el mismo estado de la guía, que es este texto, más los
+// acompañantes que vio el modelo entre las descartadas y 'recado:' por cada
+// ejemplo; con las del banco solo, «Generar otra vez» volvía a enseñar los
+// mismos acompañantes); el diagnóstico dice «respaldo · id · porque: …» y
+// final.recado.respaldo, el motivo.
+function responderRecadoBanco(receta, recado, t0, delCrudo, respaldo = null) {
   const texto = recado.texto;
   const modelo = 'banco-recado';
   const json = { candidates: [{ content: { role: 'model', parts: [{ text: texto }] }, finishReason: 'STOP' }], modelVersion: modelo };
-  const p = promptsDelRecado(recado);
+  let p = promptsDelRecado(recado);
+  if (respaldo) p = { ...respaldo.prompts, palancas: (Array.isArray(respaldo.palancas) ? respaldo.palancas : recado.palancas).slice(), recado: recado.diag, respaldo: { id: recado.id, modo: recado.modo, largo: recado.largo, porque: respaldo.porque } };
   const final = {
     ok: true, texto, textoPrimero: texto, cortado: false, motivo: '',
-    revision: recado.revision, seRepitio: false, mejoro: false, pendiente: '', correccion: null,
+    revision: respaldo ? { ...recado.revision, resumen: `✅ Banco de recados (${recado.id}) de respaldo: ${sinPuntoFinal(respaldo.porque)}.` } : recado.revision,
+    seRepitio: false, mejoro: false, pendiente: '', correccion: null,
     receta: receta.nombre, opcionesRevision: receta.opciones,
-    tiempos: { primeraMs: 0, segundaMs: 0, totalMs: Date.now() - t0 },
-    recado: recado.diag,
+    tiempos: { primeraMs: respaldo ? Number(respaldo.primeraMs) || 0 : 0, segundaMs: respaldo ? Number(respaldo.segundaMs) || 0 : 0, totalMs: Date.now() - t0 },
+    recado: respaldo ? { ...recado.diag, respaldo: respaldo.porque, ...(respaldo.textoModelo ? { textoModelo: respaldo.textoModelo } : {}) } : recado.diag,
   };
   if (!delCrudo) return responder(200, { ...p, modelo, gemini: json, final });
   const sc = salidaDelCrudo(delCrudo, p, json, final, modelo);
@@ -1341,19 +1473,33 @@ function responderRecadoBanco(receta, recado, t0, delCrudo) {
   // de variedad de TODOS los recados ('iaVar:recado').
   sc.extras.memoriaEscrita = variedadSinNombresRecado(sc.extras.memoriaEscrita, recado.nombres, recado.yoNombres);
   if (sc.extras.diagnostico) {
-    sc.extras.diagnostico = sc.extras.diagnostico.replace(/^  ángulo: .*$/m, `  ángulo:   banco de recados · ${recado.id} (${recado.modo}, ${recado.largo}, sin modelo)`);
+    sc.extras.diagnostico = sc.extras.diagnostico.replace(/^  ángulo: .*$/m, respaldo
+      ? `  ángulo:   respaldo · ${recado.id} (${recado.modo}, ${recado.largo}, texto del banco de recados) · porque: ${respaldo.porque}`
+      : `  ángulo:   banco de recados · ${recado.id} (${recado.modo}, ${recado.largo}, sin modelo)`);
   }
   return responder(200, { ...p, modelo, gemini: json, final, ...sc.extras });
 }
+// v460 · La línea del diagnóstico con los recados que vio el modelo.
+function lineaEjemplosRecado(g) {
+  return `  ángulo:   ejemplos de recados · ${(Array.isArray(g.ejemplos) ? g.ejemplos : []).join(' ')} (${g.modoRecado || 'favor'}, ${g.largoRecado || 'normal'})`;
+}
+const esGestorRecadoIA = g => !!g && typeof g === 'object' && g.forma === 'recado' && Number(g.v) >= 3 && Array.isArray(g.ejemplos);
 
 /** Primera petición del modo final: arma, genera y revisa. */
-async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = null, bancoError = '', recado = null, recadoAviso = '') {
+async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = null, bancoError = '', recado = null, recadoAviso = '', planRecado = null) {
   const receta = recetaDelTelefono(entrada);
   if (receta.error) return responder(400, { error: { message: receta.error } });
-  // v432: el banco de Angel, sin modelo.
-  if (banco) return responderBanco(receta, banco, t0, delCrudo);
-  // v457: el banco de recados, sin modelo.
+  // v432: el banco de Angel, sin modelo. v460: con los ejemplos de Angel el
+  // banco es el respaldo (abajo).
+  if (banco && !IA_CON_EJEMPLOS) return responderBanco(receta, banco, t0, delCrudo);
+  // v457: el banco de recados, sin modelo. (v460: con el plan del recado no
+  // llega: su banco es el respaldo, abajo.)
   if (recado) return responderRecadoBanco(receta, recado, t0, delCrudo);
+  const respaldo = IA_CON_EJEMPLOS ? banco : null;
+  // v460: el recado del banco de respaldo (con el plan del recado).
+  const respaldoRecado = IA_CON_EJEMPLOS && planRecado && planRecado.respaldo ? planRecado.respaldo : null;
+  const darRespaldo = info => (respaldo ? responderBanco(receta, respaldo, t0, delCrudo, info)
+    : responderRecadoBanco(receta, respaldoRecado, t0, delCrudo, { ...info, palancas: planRecado.palancas }));
   // v423: con el prompt del gestor, la revisión sabe lo que se le pidió
   // (vGestor en ia-guardrail.js). Viaja en las opciones, así que también en
   // el paquete de la segunda vuelta si se pide aparte.
@@ -1371,14 +1517,21 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = nu
   }
 
   // La primera vuelta es EXACTAMENTE la llamada de siempre.
+  // v460: con respaldo, su reloj cuenta desde la entrada (t0), como la segunda:
+  // el plan y el banco se calcularon antes y el aborto → respaldo tiene que
+  // caber en los 8,5 s (CLAUDE.md §9). Sin respaldo, el reloj de siempre.
   const contenidos = prompts.contents || [{ parts: [{ text: prompts.userPrompt }] }];
   const tG = Date.now();
-  const { json, modelo } = await llamarGemini(prompts.systemPrompt, contenidos, apiKey, entrada.modelo, entrada.tipo || 'cobranza');
+  const relojPrimera = respaldo || respaldoRecado ? Math.max(1, RELOJ_GEMINI_MS - (Date.now() - t0)) : undefined;
+  const r1 = await llamarGemini(prompts.systemPrompt, contenidos, apiKey, entrada.modelo, entrada.tipo || 'cobranza', relojPrimera);
+  const { json, modelo } = r1;
   const primeraMs = Date.now() - tG;
 
   const lectura = leerPrimeraVuelta(receta.nombre, json);
   let final;
   if (!lectura.texto) {
+    // v460: con respaldo, el banco (sin texto del modelo no hay nada mejor).
+    if (respaldo || respaldoRecado) return darRespaldo({ porque: porqueSinTexto(r1, lectura, relojPrimera), prompts, primeraMs, segundaMs: 0 });
     // Sin texto no hay nada que revisar: el teléfono aquí lanza el error
     // con este mismo motivo y el gestor lo ve en su aviso.
     final = {
@@ -1392,22 +1545,69 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = nu
       receta: receta.nombre, opciones: receta.opciones,
       textoCrudo: lectura.texto, cortado: lectura.cortado,
       systemPrompt: prompts.systemPrompt, userPrompt: prompts.userPrompt,
-      apiKey, modelo, t0, primeraMs, aparte: false,
+      apiKey, modelo, t0, primeraMs, aparte: false, conRespaldo: !!(respaldo || respaldoRecado),
     });
+    // v460: con respaldo, el texto que no pasó la revisión (tras las vueltas,
+    // o sin tiempo para la segunda) no se entrega marcado: sale el banco. En el
+    // recado a una referencia, además, el texto marcado es el riesgo legal y
+    // el del banco ya pasó la revisión.
+    if ((respaldo || respaldoRecado) && !(final.revision && final.revision.ok)) {
+      // (r3: con lo que la tumbó, no solo su id: CLAUDE.md §8.)
+      const crit = ((final.revision && final.revision.criticos) || []).map(x => x.id + ': ' + sinPuntoFinal(String(x.detalle || '').replace(/\s+/g, ' ').trim()).slice(0, 90)).join(' · ');
+      // (Si la 2ª vuelta falló —429, 5xx, vacía—, su motivo: CLAUDE.md §8.)
+      const seg = final.segundaError ? ` · la 2ª vuelta falló: ${sinPuntoFinal(String(final.segundaError).replace(/\s+/g, ' ').trim()).slice(0, 120)}` : '';
+      return darRespaldo({
+        porque: `la revisión no pasó${crit ? ' (' + crit + ')' : ''}${final.sinTiempo ? ' y no hubo tiempo para la 2ª vuelta' : seg ? seg : final.seRepitio ? ' tras las vueltas' : ''}`,
+        prompts, primeraMs, segundaMs: final.tiempos ? final.tiempos.segundaMs : 0, textoModelo: final.texto });
+    }
   }
   // Lo de siempre (prompts, modelo, gemini) más el bloque final: un
   // cliente que solo entienda la respuesta vieja la sigue entendiendo.
   // v432: el banco lanzó y salió este camino; se dice.
   if (bancoError) final.banco = { error: bancoError };
   if (recadoAviso) final.recado = { aviso: recadoAviso };
+  // v460: hubo banco de respaldo y no hizo falta (el id, para el diagnóstico);
+  // los ejemplos lanzaron y salió el prompt de la v459.
+  if (respaldo) prompts = { ...prompts, respaldo: { id: respaldo.id, tipo: respaldo.tipo } };
+  if (respaldoRecado) prompts = { ...prompts, respaldo: { id: respaldoRecado.id, modo: respaldoRecado.modo, largo: respaldoRecado.largo } };
+  if (prompts.ejemplosError) final.ejemplos = { error: prompts.ejemplosError };
   if (!delCrudo) return responder(200, { ...prompts, modelo, gemini: json, final });
   // v419: con el crudo, lo que deja la generación. Si la segunda vuelta se
   // pide aparte, el paquete lleva la base del diagnóstico para rearmarlo.
-  const sc = salidaDelCrudo(delCrudo, prompts, json, final, modelo);
+  // r3 · La memoria (el previo, la variedad) con el texto que se ENTREGA: si
+  // la revisión lo corrigió en esta misma petición (16 de 59 en la fase real
+  // 1), guardaba el borrador rechazado; el seguimiento lo enseñaba como «tu
+  // mensaje anterior» (con la cuenta del ejemplo que se tumbó) y d37 se tumbó
+  // por una frase que d36 nunca mandó. `gemini` sigue siendo la primera
+  // vuelta, para el diagnóstico. Con la corrección aplazada (pendiente), como
+  // siempre: la segunda petición no escribe memoria (MensajeNativo.kt no la
+  // aplica; con respaldo no se aplaza). Apagado, como en la v459.
+  // (Solo en las formas con los ejemplos: fuera, encendido = apagado byte por byte.)
+  const jsonMem = IA_CON_EJEMPLOS && esFormaConEjemplosIA(prompts.gestor) && final.ok && !final.pendiente && final.texto && final.texto !== lectura.texto
+    ? { candidates: [{ content: { role: 'model', parts: [{ text: final.texto }] }, finishReason: 'STOP' }], modelVersion: modelo } : json;
+  const sc = salidaDelCrudo(delCrudo, prompts, jsonMem, final, modelo);
   if (final.correccion) final.correccion.diag = sc.base;
   if (bancoError) sc.extras.diagnostico = (sc.extras.diagnostico ? sc.extras.diagnostico + '\n\n' : '') + 'BANCO DE ANGEL\n  falló: ' + bancoError + '\n  salió por el camino de la v431';
   // v457: el recado salió por el modelo; se dice por qué.
   if (recadoAviso) sc.extras.diagnostico = (sc.extras.diagnostico ? sc.extras.diagnostico + '\n\n' : '') + 'BANCO DE RECADOS\n  ' + recadoAviso + '\n  salió por el modelo (el camino de la v456)';
+  // v460: con los ejemplos de Angel, cuáles vio (en lugar del ángulo) y, como
+  // en el banco, el nombre del cliente fuera de la memoria de TODOS (el modelo
+  // imita «Hola, Judith, …»).
+  const g = prompts.gestor;
+  if (g && g.forma === 'angel') {
+    sc.extras.memoriaEscrita = variedadSinNombreBanco(sc.extras.memoriaEscrita, g.nombreSaludo);
+    // r3 · Los ejemplos que vio, al frente de los recientes de TODOS los clientes.
+    sc.extras.memoriaEscrita = variedadConEjemplos(sc.extras.memoriaEscrita, g.ejemplos);
+    if (sc.extras.diagnostico) sc.extras.diagnostico = sc.extras.diagnostico.replace(/^  ángulo: .*$/m, lineaEjemplos(g));
+  }
+  // v460: el recado del modelo, como el del banco: sin los nombres de la
+  // referencia ni del cliente en la memoria de TODOS los recados, y con los
+  // ejemplos que vio en el diagnóstico.
+  if (esGestorRecadoIA(g) && planRecado) {
+    sc.extras.memoriaEscrita = variedadSinNombresRecado(sc.extras.memoriaEscrita, planRecado.nombres, planRecado.yoNombres);
+    if (sc.extras.diagnostico) sc.extras.diagnostico = sc.extras.diagnostico.replace(/^  ángulo: .*$/m, lineaEjemplosRecado(g));
+  }
+  if (prompts.ejemplosError) sc.extras.diagnostico = (sc.extras.diagnostico ? sc.extras.diagnostico + '\n\n' : '') + 'EJEMPLOS DE ANGEL\n  falló: ' + prompts.ejemplosError + '\n  salió por el prompt de la v459';
   return responder(200, { ...prompts, modelo, gemini: json, final, ...sc.extras });
 }
 
@@ -1450,7 +1650,12 @@ async function responderCorreccion(paquete, t0) {
   // v419: si el paquete lo pidió la hoja de Kotlin, trae la base del
   // diagnóstico: se rearma con el texto nuevo. El teléfono no la manda.
   if (paquete.diag && typeof paquete.diag === 'object') {
-    return responder(200, { modelo, final, diagnostico: diagnosticoIA(paquete.diag, final, modelo) });
+    let diagnostico = diagnosticoIA(paquete.diag, final, modelo);
+    // v460: con los ejemplos de Angel, cuáles vio (como la primera petición).
+    const g = paquete.opciones && paquete.opciones.gestor;
+    if (diagnostico && g && typeof g === 'object' && g.forma === 'angel') diagnostico = diagnostico.replace(/^  ángulo: .*$/m, lineaEjemplos(g));
+    if (diagnostico && esGestorRecadoIA(g)) diagnostico = diagnostico.replace(/^  ángulo: .*$/m, lineaEjemplosRecado(g));
+    return responder(200, { modelo, final, diagnostico });
   }
   return responder(200, { modelo, final });
 }
@@ -1522,6 +1727,18 @@ export const handler = async (event) => {
   };
   const armador = ARMADORES[entrada.tipo] || armarCobranza;
 
+  // v460 · El plan del recado con los ejemplos de Angel (planDelRecado), antes
+  // de armar los prompts: el del modelo sale de él y su banco es el respaldo.
+  // Los frenos ya pararon arriba con el crudo (frenoDelRecado, que ahora
+  // también reconoce lo que escribió el modelo); sin el crudo, el plan no se
+  // arma (null y el motivo) y el camino de la v459 de abajo da el aviso. Si no
+  // aplica o lanza, el recado de la v459 (el error, en el diagnóstico).
+  let planRecado = null, planRecadoError = '';
+  if (IA_CON_EJEMPLOS && RECADOS_BANCO && PROMPT_V3 && esRecadoEntrada(entrada)) {
+    try { planRecado = planDelRecado(entrada, { crudo: delCrudo ? delCrudo.crudo : null }); }
+    catch (e) { planRecado = null; planRecadoError = String((e && e.message) || e || 'error desconocido'); }
+  }
+
   let prompts;
   try {
     // v423: el prompt del gestor va primero cuando aplica (armarGestorIA
@@ -1530,7 +1747,12 @@ export const handler = async (event) => {
     // aplican: su entrada no es de cobranza).
     // v457: en un recado, el prompt del modelo lee el nombre de la referencia
     // limpio (entradaParaElModelo; apagado o fuera del recado, la misma entrada).
-    prompts = (PROMPT_V3 && armarGestorIA(entradaParaElModelo(entrada))) || promptsDelCrudo || armador(entrada);
+    // v460: con los ejemplos de Angel (armarGestorConEjemplos; apagado, es
+    // armarGestorIA tal cual). El crudo trae el historial con fechas: primer
+    // mensaje o seguimiento.
+    // v460 (fase 2): en el recado, con su plan (promptRecadoAngel).
+    prompts = (PROMPT_V3 && armarGestorConEjemplos(entradaParaElModelo(entrada), { crudo: delCrudo ? delCrudo.crudo : null, recado: planRecado })) || promptsDelCrudo || armador(entrada);
+    if (planRecadoError && prompts && !prompts.ejemplosError) prompts = { ...prompts, ejemplosError: 'el plan del recado: ' + planRecadoError };
   } catch (e) {
     // Un fallo aquí NO debe dejar al gestor sin mensaje: el teléfono
     // conserva su propio camino y puede armarlo él mismo. Por eso se
@@ -1553,7 +1775,11 @@ export const handler = async (event) => {
   let banco = null, bancoError = '';
   if (BANCO_ANGEL && PROMPT_V3 && (entrada.final === true || entrada.solo_prompt)) {
     try {
-      banco = armarBancoAngel(entrada, { crudo: delCrudo ? delCrudo.crudo : null });
+      // v460: con los ejemplos de Angel este banco es el respaldo: reconoce
+      // además el seguimiento que escribió el modelo (los sellos de su
+      // palanca), como los ejemplos; si no, debajo de ese seguimiento salía
+      // otro primer mensaje. Apagado, como en la v432.
+      banco = armarBancoAngel(entrada, { crudo: delCrudo ? delCrudo.crudo : null, ...(IA_CON_EJEMPLOS ? { tambienSeguimiento: seguimientoDelModelo(entrada) } : {}) });
     } catch (e) {
       banco = null;
       bancoError = String((e && e.message) || e || 'error desconocido');
@@ -1564,17 +1790,31 @@ export const handler = async (event) => {
   // (de noche, con nota, Alta, Corto…) la sacaban; el historial que la rehace
   // solo dura 30 días. Se copia a las palancas de este prompt (el prompt no
   // cambia: armarGestorIA solo lee las 'gestor:' y 'gestor-cierre:').
-  if (BANCO_ANGEL && !banco && prompts && Array.isArray(prompts.palancas)) {
+  // v460: con los ejemplos de Angel el banco es el respaldo: también se calculó
+  // y, si no se usa, su vuelta no avanza (la que sigue es la VIEJA; la nueva
+  // trae una pendiente '+p07@…' que nunca se mandó). Si se usa, responderBanco
+  // escribe la suya.
+  if (BANCO_ANGEL && (!banco || IA_CON_EJEMPLOS) && prompts && Array.isArray(prompts.palancas)) {
     const pals = (entrada.memoria && Array.isArray(entrada.memoria.palancasGastadas)) ? entrada.memoria.palancasGastadas : [];
     const ya = pals.filter(x => typeof x === 'string' && x.startsWith(PALANCA_BANCO_YA)).pop();
     if (ya && !prompts.palancas.includes(ya)) prompts = { ...prompts, palancas: [...prompts.palancas, ya] };
+  }
+  // v460 · Los ejemplos que vio este cliente ('angel-ej:') sobreviven a los
+  // mensajes por otra forma (comprobante, «Saber qué pasó», la notificación),
+  // igual que la vuelta del banco: la bolsa de palancas guarda dos rondas.
+  if (IA_CON_EJEMPLOS && prompts && Array.isArray(prompts.palancas) && !prompts.palancas.some(x => typeof x === 'string' && x.startsWith(PALANCA_ANGEL_EJ))) {
+    const pals = (entrada.memoria && Array.isArray(entrada.memoria.palancasGastadas)) ? entrada.memoria.palancasGastadas : [];
+    const ej = pals.filter(x => typeof x === 'string' && x.startsWith(PALANCA_ANGEL_EJ)).pop();
+    if (ej) prompts = { ...prompts, palancas: [...prompts.palancas, ej] };
   }
 
   // v457 · El banco de recados: como el de Angel, solo en el modo final y en
   // solo_prompt. Si no aplica (el motivo) o lanza (el error), el recado lo
   // escribe el modelo y lo dice el diagnóstico.
+  // v460: con el plan del recado, su banco ya se calculó (planRecado.respaldo)
+  // y no va primero: es el respaldo.
   let recado = null, recadoAviso = '';
-  if (RECADOS_BANCO && PROMPT_V3 && !banco && (entrada.final === true || entrada.solo_prompt)) {
+  if (RECADOS_BANCO && PROMPT_V3 && !banco && !planRecado && (entrada.final === true || entrada.solo_prompt)) {
     const porque = {};
     try {
       recado = armarRecadoBanco(entrada, { crudo: delCrudo ? delCrudo.crudo : null, porque });
@@ -1590,7 +1830,9 @@ export const handler = async (event) => {
   // v457 · El estado del banco de recados ('recado-ya:') sobrevive a los
   // recados por el modelo, igual que la vuelta del banco de Angel: la bolsa
   // 'recado' guarda dos rondas. Solo llega en la bolsa 'recado' (un recado).
-  if (RECADOS_BANCO && !recado && prompts && Array.isArray(prompts.palancas)) {
+  // (v460: el plan del recado ya trae su 'recado-ya:', el estado nuevo.)
+  if (RECADOS_BANCO && !recado && prompts && Array.isArray(prompts.palancas)
+      && !(IA_CON_EJEMPLOS && prompts.palancas.some(x => typeof x === 'string' && x.startsWith(PALANCA_RECADO_YA)))) {
     const pals = (entrada.memoria && Array.isArray(entrada.memoria.palancasGastadas)) ? entrada.memoria.palancasGastadas : [];
     const ya = pals.filter(x => typeof x === 'string' && x.startsWith(PALANCA_RECADO_YA)).pop();
     if (ya && !prompts.palancas.includes(ya)) prompts = { ...prompts, palancas: [...prompts.palancas, ya] };
@@ -1598,12 +1840,17 @@ export const handler = async (event) => {
 
   // solo_prompt: para diagnóstico y para comparar contra lo que arma el
   // teléfono, sin gastar cuota de Gemini. (v432: con el banco, «BANCO · id»;
-  // v457: con el banco de recados, igual.)
+  // v457: con el banco de recados, igual. v460: con los ejemplos de Angel, el
+  // prompt del modelo y, si hay banco de respaldo, respaldo: { id, tipo }; en
+  // el recado, respaldo: { id, modo, largo }.)
   if (entrada.solo_prompt) {
-    if (banco) return responder(200, { ...promptsDelBanco(banco), modelo: 'banco' });
+    if (banco && !IA_CON_EJEMPLOS) return responder(200, { ...promptsDelBanco(banco), modelo: 'banco' });
     if (recado) return responder(200, { ...promptsDelRecado(recado), modelo: 'banco-recado' });
-    const conAvisos = { ...prompts, ...(bancoError ? { banco: { error: bancoError } } : {}), ...(recadoAviso ? { recado: { aviso: recadoAviso } } : {}) };
-    return responder(200, bancoError || recadoAviso ? conAvisos : prompts);
+    const respRecado = planRecado && planRecado.respaldo;
+    const conAvisos = { ...prompts, ...(banco ? { respaldo: { id: banco.id, tipo: banco.tipo } } : {}),
+                        ...(respRecado ? { respaldo: { id: respRecado.id, modo: respRecado.modo, largo: respRecado.largo } } : {}),
+                        ...(bancoError ? { banco: { error: bancoError } } : {}), ...(recadoAviso ? { recado: { aviso: recadoAviso } } : {}) };
+    return responder(200, bancoError || recadoAviso || banco || respRecado ? conAvisos : prompts);
   }
 
   const apiKey = process.env.GEMINI_API_KEY;
@@ -1616,7 +1863,7 @@ export const handler = async (event) => {
 
   // El modo final se desvía AQUÍ y no antes: todo lo de arriba (errores,
   // escaneo, solo_prompt, la llave) le aplica igual que al de siempre.
-  if (entrada.final === true) return await responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco, bancoError, recado, recadoAviso);
+  if (entrada.final === true) return await responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco, bancoError, recado, recadoAviso, planRecado);
 
   // Mensajes Directos manda una conversación de varios turnos; los otros
   // tres, un solo bloque de datos. Se respeta la forma que traiga cada uno.
