@@ -360,6 +360,9 @@ de la app.
   y los 31 recados son el modelo de su voz: dos salidas (comprobante si ya pagó, abono si no),
   el monto dentro de una oración larga y palabras como «sector» o «realizar» se quedan. La IA
   escribe imitándolos; no se «corrigen».
+- **Presión cambia el tono (Angel, v461):** sus ejemplos dan la voz, no el tono. Suave = el de
+  sus ejemplos o más cálido; Media = su voz al grano (sin explicar por qué escribe antes de pasar
+  ni dudar del atraso); Alta = firme («es importante que hoy quede su abono»).
 - No se le explica la cuenta al cliente (ni desglose ni composición).
 - Diagnóstico en **días de atraso**, no en periodos.
 - Mucho atraso → riesgo de la cuenta + revisar planes/descuento.

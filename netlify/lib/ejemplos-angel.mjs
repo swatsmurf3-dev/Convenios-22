@@ -48,6 +48,11 @@
 //         opciones está bien»), los que dudan de que no ha pagado («quizá ya
 //         realizó algún pago») y los que preguntan qué posibilidad tiene, cada
 //         paso si quedan suficientes;
+//       - v461 · con Presión Media (TONO_POR_PRESION, sin el tono de la nota),
+//         sin los que le dejan salida ni, fuera de «No sé si ya pagó», los que
+//         dudan de que no ha pagado; con Media y Alta, sin los que explican por
+//         qué escribe antes de pasar (EXPLICA_TONO_SRC); cada paso si quedan
+//         suficientes;
 //       - escritos a alguien de su mismo trato (al señor, no los de la
 //         señorita Judith: el modelo copiaba «localizarla»), si quedan;
 //       - nunca uno que dice lo que la nota prohíbe (la misma revisión que el
@@ -90,7 +95,7 @@
 
 import { PLANTILLAS, CLIENTES_DE_EJEMPLO, noDisponible, renderPlantilla, cuentaComoAngel, franjaDeHora, generoDeTrato, GENERO,
          decidirTipo, primeraFraseDe, arranqueDe, fnv, nombreDudoso, nombreInseguro } from './banco-angel.mjs';
-import { armarGestorIA, ahoraLocal, nombreParaSaludarIA, enDiaDeNota } from './prompt-gestor.mjs';
+import { armarGestorIA, ahoraLocal, nombreParaSaludarIA, enDiaDeNota, TONO_POR_PRESION, EXPLICA_TONO_SRC } from './prompt-gestor.mjs';
 import { claveHistorialDeIA, turnosDesdeIA, turnosVigentesIA } from '../../www/ia-entrada.js';
 import { FRASES_AJENAS_AL_GESTOR, loQueNoVaAngelIA } from '../../www/ia-guardrail.js';
 
@@ -425,6 +430,22 @@ export function elegirEjemplosAngel({ c, entrada, crudo = null, ahora } = {}) {
     quitar('le deja salida (Presión Alta)', p => SALIDA_RX.test(p.t), n);
     quitar('duda de que no ha pagado (Presión Alta)', p => DUDA_RX.test(p.t), n);
     quitar('pregunta qué posibilidad tiene (Presión Alta)', p => POSIBILIDAD_RX.test(p.t), n);
+  }
+  // v461 · Con Media (y el tono del chip), tampoco los que le dejan salida ni,
+  // si no es «No sé si ya pagó», los que dudan de que no ha pagado; con Media y
+  // Alta, tampoco los que explican por qué escribe antes de pasar («no quisiera
+  // llegar dando por hecho…»): el tono es más al grano que sus ejemplos
+  // (TONOS_ANGEL en prompt-gestor.mjs) y la revisión lo rechaza. Con Media
+  // quedan 12 de sus 30 primeros mensajes y 23 de sus 30 seguimientos; con
+  // Alta, 8 y 18. Con el
+  // tono de la nota se escribe como Suave: van todos.
+  if (TONO_POR_PRESION && (c.presion || 'media') === 'media' && !(c.lectura && c.lectura.tono)) {
+    quitar('le deja salida (Presión Media)', p => SALIDA_RX.test(p.t), n);
+    if (c.situacion !== 'seguimiento') quitar('duda de que no ha pagado (Presión Media)', p => DUDA_RX.test(p.t), n);
+  }
+  if (TONO_POR_PRESION && ['media', 'alta'].includes(c.presion || 'media') && !(c.presion !== 'alta' && c.lectura && c.lectura.tono)) {
+    const explica = new RegExp(EXPLICA_TONO_SRC, 'i');
+    quitar(`explica por qué escribe antes de pasar (Presión ${c.presion === 'alta' ? 'Alta' : 'Media'})`, p => explica.test(p.t), n);
   }
   const g = generoDeTrato(trato);
   if (g === 'm') quitar('escrito a una señorita', p => p.ej === 'ju', n);

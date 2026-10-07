@@ -1,0 +1,351 @@
+// ─────────────────────────────────────────────────────────────────────
+// tono-presion.mjs — v461: Presión (Suave / Media / Alta) cambia el tono del
+// mensaje de cobro con los ejemplos de Angel, sin red.
+//
+// Angel (7-oct): «aunque cambie chip a suave media o alta, el tono jamás
+// cambia, en lugar de variacion solo usa mis ejemplos». Sus 60 mensajes
+// tienen un solo tono (el consultivo) y la v460 le pedía al modelo «su misma
+// manera y su misma idea»: Suave y Media daban el mismo prompt salvo una
+// línea. Desde la v461 (TONO_POR_PRESION en netlify/lib/prompt-gestor.mjs)
+// los ejemplos dan la voz y el chip el tono. Esto comprueba:
+//   A · el prompt: con cada chip, «## El tono de este mensaje» después de los
+//       ejemplos y antes de «Además» y «Formato», con el chip que manda (o
+//       «Como pide tu nota» con el tono de la nota y sin Alta); sin «su misma
+//       manera y su misma idea»; «Qué buscas» según el chip (Suave sin «hoy»,
+//       Media su abono de hoy, Alta «Que hoy quede su abono»); Media y Alta
+//       sin «di por qué le escribes antes de pasar» en Detallado ni «menos
+//       oraciones» con Detallado; Suave sin «pregunta abierta» cuando lo que
+//       pide es otra cosa (sugerido, PAX, la nota); Suave, Media y Alta dan
+//       secciones de tono distintas en toda la matriz
+//   B · el orden: en 40 clientes, cada chip usa al menos dos órdenes y solo
+//       los suyos («pregunta» solo Suave, «directo» solo Media y Alta); al que
+//       le molesta, nunca «pregunta»; con la nota que no deja decir que anda
+//       en su visita («se quedó sin trabajo»), nunca «paso» (salvo Alta: ahí
+//       manda el chip, como en la v460); en el
+//       seguimiento y con «como me pidió», ninguno
+//   C · los ejemplos: con Media, ninguno con salida («cualquiera de esas
+//       opciones está bien») ni duda («quizá ya realizó algún pago») fuera de
+//       «No sé si ya pagó»; con Suave sí salen (el filtro es solo de Media);
+//       con los ejemplos que quedan (Media 12, Alta 8), la rotación al mismo
+//       cliente sin dos seguidas iguales y cada vuelta sin repetir
+//   D · la revisión mide el tono: un mensaje neutro pasa Suave y Media y cae
+//       en Alta; con «Es importante que hoy quede su abono», pasa Media y Alta
+//       y cae en Suave; con «quizá ya realizó algún pago» o «no quisiera
+//       llegar dando por hecho», pasa Suave y cae en Media y Alta; con «No sé
+//       si ya pagó», la duda pasa en Media
+//   E · el interruptor: con CONVAU_TONO=apagado, nada del tono y la v460
+//       byte por byte (con la historia de git, sin --sin-historia) en la
+//       matriz de chips, extensiones, situaciones, notas y gestores
+// y pruebas negativas que TIENEN que salir rojo: la v460 (el commit de antes)
+// da secciones de tono iguales (no tiene) y Suave y Media casi iguales; sin
+// la regla del tono en la revisión, la duda pasa en Media.
+//
+// Uso: node herramientas/tono-presion.mjs [--sin-historia]   (sale con 1 si algo falla)
+// ─────────────────────────────────────────────────────────────────────
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { dirname, join } from 'node:path';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { spawnSync, execFileSync } from 'node:child_process';
+
+const AQUI = fileURLToPath(import.meta.url);
+const RAIZ = join(dirname(AQUI), '..');
+const de = (raiz, r) => pathToFileURL(join(raiz, r)).href;
+
+// ── La matriz (también en un proceso aparte, para el interruptor) ─────
+const TONOS = ['suave', 'media', 'alta'];
+const ENT = { tipo: 'cobranza', cliente: { nombre: 'FRANCISCO JAVIER RAMIREZ LUNA', numCliente: '01-01-09300-1774740', cuotaSemanal: 518, numeroPagos: 52, pagosRealizados: 9, tipo: 'convenio', diaPago: 'Sábado' },
+              opciones: { variante: 'ficha', etapa: 'visita', objetivo: 'hoy', relacion: 'deudor', incluirMonto: true, montoManual: 1375, nombreGestor: 'Angel Ubaldo', perfil: 'regular', tono: 'media', extension: 'normal' }, memoria: {} };
+const entradaCon = (o = {}, c = {}) => ({ ...ENT, cliente: { ...ENT.cliente, ...c }, opciones: { ...ENT.opciones, ...o }, memoria: {} });
+const TARDE = new Date('2026-10-01T21:00:00Z');   // jueves 15:00 en Monterrey
+const NOCHE = new Date('2026-10-02T02:30:00Z');   // jueves 20:30
+const MANANA = new Date('2026-10-01T15:00:00Z');  // jueves 9:00
+// Los casos: lo que cambia el prompt además del chip.
+const CASOS = [
+  { id: 'normal' },
+  { id: 'corto', o: { extension: 'corto' } },
+  { id: 'detallado', o: { extension: 'detallado' } },
+  { id: 'nosabe', o: { etapa: 'seguimiento' } },
+  { id: 'nosabe-det', o: { etapa: 'seguimiento', extension: 'detallado' } },
+  { id: 'noche', ahora: NOCHE },
+  { id: 'manana', ahora: MANANA },
+  { id: 'sugerido', o: { montoPropuesto: 600 } },
+  { id: 'oferta', o: { oferta: 'Liquida con $3,500 en una sola exhibición' } },
+  { id: 'parcial', o: { solucion: 'abono' } },
+  { id: 'batallozo', o: { perfil: 'batallozo' } },
+  { id: 'molesto', o: { contexto: 'le molesta que le escriban seguido' } },
+  { id: 'delicado', o: { contexto: 'su mamá está en el hospital' } },
+  { id: 'buena', o: { contexto: 'siempre cumple, buen cliente' } },
+  { id: 'otrodia', o: { contexto: 'el viernes paso por su zona' } },
+  { id: 'nobusco', o: { contexto: 'se quedó sin trabajo' } },
+  { id: 'deposita', o: { contexto: 'deposita el viernes' } },
+  { id: 'sinmonto', o: { incluirMonto: false, montoManual: 0 } },
+  { id: 'sinnombre', c: { nombre: 'RAMIREZ' } },
+  { id: 'senora', c: { nombre: 'MARIA GUADALUPE TORRES REYNA' } },
+  { id: 'garcia', o: { nombreGestor: 'Luis García' } },
+  { id: 'telefono', o: { telefono: '834 160 0611' } },
+];
+
+async function cargar(raiz) {
+  return {
+    P: await import(de(raiz, 'netlify/lib/prompt-gestor.mjs')),
+    E: await import(de(raiz, 'netlify/lib/ejemplos-angel.mjs')),
+    G: await import(de(raiz, 'www/ia-guardrail.js')),
+    AP: await import(de(raiz, 'netlify/functions/armar-prompt.mjs')),
+  };
+}
+function armar(M, caso, tono, extra = {}) {
+  const e = entradaCon({ ...(caso.o || {}), tono, ...(extra.o || {}) }, { ...(caso.c || {}), ...(extra.c || {}) });
+  const ahora = caso.ahora || TARDE;
+  return { e, ahora, pr: M.E.armarGestorConEjemplos(e, { ahora }) };
+}
+
+if (process.argv[2] === '--matriz') {
+  // Cada caso × chip, como JSON por renglón (el system, el user y la revisión).
+  const M = await cargar(process.argv[3]);
+  for (const caso of CASOS) for (const tono of TONOS) {
+    const { pr } = armar(M, caso, tono);
+    process.stdout.write(JSON.stringify({ id: caso.id + '/' + tono, sys: pr && pr.systemPrompt, user: pr && pr.userPrompt, gestor: pr && pr.gestor }) + '\n');
+  }
+  process.exit(0);
+}
+
+// ── Lo común ──────────────────────────────────────────────────────────
+const sinHistoria = process.argv.includes('--sin-historia');
+const M = await cargar(RAIZ);
+const { P, E, G, AP } = M;
+let comprobaciones = 0, problemas = 0;
+const bien = m => { comprobaciones++; console.log('  ✓ ' + m); };
+const mal = m => { comprobaciones++; problemas++; console.log('  ✗ ' + m); };
+const ok = (cond, m, detalle) => cond ? bien(m) : mal(m + (detalle ? ' · ' + detalle : ''));
+const negativa = (salioRojo, m, detalle) => ok(salioRojo, 'negativa: ' + m, detalle);
+const seccion = (sys, titulo) => { const m = String(sys || '').match(new RegExp('## ' + titulo.replace(/[()]/g, '\\$&') + '\\n([^]*?)(?=\\n\\n## |\\n*$)')); return m ? m[1] : ''; };
+const SEC_TONO = 'El tono de este mensaje (manda sobre los ejemplos)';
+const ETIQUETA = { suave: 'Presión suave:', media: 'Presión media:', alta: 'Presión alta:' };
+
+console.log('tono-presion · v461 (TONO_POR_PRESION ' + (P.TONO_POR_PRESION ? 'encendido' : 'apagado') + ')');
+if (!P.TONO_POR_PRESION) console.log('· El tono está apagado en este proceso (CONVAU_TONO=apagado o el interruptor en false): solo se prueba el interruptor (E).');
+
+// ── A · EL PROMPT ──────────────────────────────────────────────────────
+if (P.TONO_POR_PRESION) {
+  console.log('\nA · el prompt con cada chip');
+  const fallas = { orden: [], etiqueta: [], misma: [], busca: [], detallado: [], menos: [], abierta: [], iguales: [], gestor: [] };
+  let n = 0;
+  for (const caso of CASOS) {
+    const secs = {};
+    for (const tono of TONOS) {
+      const { pr } = armar(M, caso, tono);
+      if (!pr || !pr.gestor || pr.gestor.forma !== 'angel') { fallas.gestor.push(caso.id + '/' + tono + ': no salió con los ejemplos'); continue; }
+      n++;
+      const sys = pr.systemPrompt, g = pr.gestor;
+      const iT = sys.indexOf('## ' + SEC_TONO), iE = sys.indexOf('## Así se les escribe'), iA = sys.indexOf('## Además'), iF = sys.indexOf('## Formato');
+      if (!(iT > iE && iE >= 0 && iT < iF && (iA < 0 || iT < iA))) fallas.orden.push(caso.id + '/' + tono);
+      const sec = seccion(sys, SEC_TONO);
+      secs[tono] = sec;
+      const esperado = g.tonoAngel;
+      const porNota = esperado === 'suave' && tono !== 'suave' && tono !== 'alta';
+      if (!TONOS.includes(esperado) || !sec.startsWith('- ' + (porNota ? 'Como pide tu nota:' : ETIQUETA[esperado]))) fallas.etiqueta.push(`${caso.id}/${tono}: tono ${esperado}, «${sec.slice(0, 40)}»`);
+      if (!['nosabe', 'nosabe-det'].includes(caso.id) && esperado !== tono && !(porNota && /delicado|buena/.test(caso.id))) fallas.etiqueta.push(`${caso.id}/${tono}: el chip no mandó (${esperado})`);
+      if (/su misma manera y su misma idea/.test(sys)) fallas.misma.push(caso.id + '/' + tono);
+      const busca = seccion(sys, 'Qué buscas');
+      if (caso.id === 'normal' && ((tono === 'suave' && /\bhoy\b/.test(busca)) || (tono === 'media' && !/su abono hoy/.test(busca)) || (tono === 'alta' && !/^Que hoy quede su abono/.test(busca))))
+        fallas.busca.push(`${tono}: «${busca.slice(0, 70)}»`);
+      if (esperado !== 'suave' && /di por qué le escribes antes de pasar/.test(sys)) fallas.detallado.push(caso.id + '/' + tono);
+      if (/Más completo que ellos/.test(sys) && /oraciones menos que los ejemplos/.test(sys)) fallas.menos.push(caso.id + '/' + tono);
+      if (['sugerido', 'oferta', 'deposita'].includes(caso.id) && /pregunta abierta/.test(sec)) fallas.abierta.push(caso.id + '/' + tono);
+    }
+    // (Con el tono de la nota, Suave y Media escriben igual: es la nota la que manda.)
+    const pares = /delicado|buena/.test(caso.id) ? [['suave', 'alta'], ['media', 'alta']] : /nosabe/.test(caso.id) ? [['suave', 'media']] : [['suave', 'media'], ['suave', 'alta'], ['media', 'alta']];
+    for (const [a, b] of pares) if (secs[a] != null && secs[a] === secs[b]) fallas.iguales.push(`${caso.id}: ${a} = ${b}`);
+  }
+  ok(!fallas.gestor.length, `los ${CASOS.length} casos × 3 chips salen con los ejemplos de Angel (${n} prompts)`, fallas.gestor.join(' | '));
+  ok(!fallas.orden.length, '«## El tono de este mensaje» va después de los ejemplos y antes de «Además» y «Formato»', fallas.orden.join(' '));
+  ok(!fallas.etiqueta.length, 'el tono es el del chip (o «Como pide tu nota» con el tono de la nota y sin Alta) y la revisión lo sabe (gestor.tonoAngel)', fallas.etiqueta.slice(0, 6).join(' | '));
+  ok(!fallas.misma.length, 'ningún prompt dice «su misma manera y su misma idea» (lo de la v460)', fallas.misma.join(' '));
+  ok(!fallas.busca.length, '«Qué buscas»: Suave sin «hoy», Media «su abono hoy», Alta «Que hoy quede su abono»', fallas.busca.join(' | '));
+  ok(!fallas.detallado.length, 'Detallado con Media o Alta no pide «di por qué le escribes antes de pasar»', fallas.detallado.join(' '));
+  ok(!fallas.menos.length, 'Detallado nunca pide a la vez «más completo» y «oraciones menos»', fallas.menos.join(' '));
+  ok(!fallas.abierta.length, 'con el sugerido, el PAX o lo que pide la nota, Suave no manda «pregunta abierta»', fallas.abierta.join(' '));
+  ok(!fallas.iguales.length, 'Suave, Media y Alta dan secciones de tono distintas en toda la matriz', fallas.iguales.join(' | '));
+}
+
+// ── B · EL ORDEN ───────────────────────────────────────────────────────
+if (P.TONO_POR_PRESION) {
+  console.log('\nB · el orden del primer mensaje (lo escoge JS)');
+  const NOMBRES = ['FRANCISCO JAVIER RAMIREZ LUNA', 'MARIA GUADALUPE TORRES REYNA', 'JUAN CARLOS PEREZ GOMEZ', 'ANA LAURA MARTINEZ SOTO', 'JOSE LUIS HERNANDEZ CRUZ'];
+  const usados = { suave: {}, media: {}, alta: {} };
+  const fuera = [];
+  for (let i = 0; i < 40; i++) {
+    const c = { nombre: NOMBRES[i % NOMBRES.length], numCliente: `01-01-09300-${String(1774740 + i * 37).padStart(7, '0')}` };
+    for (const tono of TONOS) {
+      const { pr } = armar(M, { id: 'b' }, tono, { c });
+      const id = pr.gestor.ordenAngel;
+      usados[tono][id] = (usados[tono][id] || 0) + 1;
+      const o = P.ORDENES_ANGEL.find(x => x.id === id);
+      if (!o || !o.tonos.includes(tono) || !pr.systemPrompt.includes('- ' + o.txt)) fuera.push(`${i}/${tono}: ${id}`);
+    }
+  }
+  const resumen = TONOS.map(t => t + ' ' + Object.entries(usados[t]).map(([k, v]) => k + '×' + v).join(',')).join(' · ');
+  ok(!fuera.length && TONOS.every(t => Object.keys(usados[t]).length >= 2), `en 40 clientes cada chip usa al menos dos órdenes, solo los suyos, y el prompt lo dice (${resumen})`, fuera.slice(0, 5).join(' | '));
+  ok(!usados.media.pregunta && !usados.alta.pregunta && !usados.suave.directo, '«pregunta» solo con Suave; «directo» solo con Media y Alta');
+  const mol = [], nob = [];
+  for (let i = 0; i < 20; i++) {
+    const c = { numCliente: `01-01-09300-${String(1774740 + i * 41).padStart(7, '0')}` };
+    const a = armar(M, { id: 'molesto', o: { contexto: 'le molesta que le escriban seguido', tono: 'suave' } }, 'suave', { c }).pr;
+    if (a.gestor.ordenAngel === 'pregunta' || /Pregúntale cómo se encuentra/.test(a.systemPrompt)) mol.push(i);
+    // (Con Alta manda el chip, como en la v460: la nota no quita «andas por su zona».)
+    for (const tono of ['suave', 'media']) {
+      const b = armar(M, { id: 'nobusco', o: { contexto: 'se quedó sin trabajo' } }, tono, { c }).pr;
+      if (b.gestor.ordenAngel === 'paso') nob.push(i + '/' + tono);
+    }
+  }
+  ok(!mol.length, 'al que le molesta que le escriban (Suave): ni el orden «pregunta» ni «Pregúntale cómo se encuentra»', mol.join(' '));
+  ok(!nob.length, 'con la nota que no deja decir que anda en su visita («se quedó sin trabajo»), Suave y Media: nunca el orden «paso» (con Alta manda el chip, como en la v460)', nob.join(' '));
+  const seg = P.tonoDelMensaje({ presion: 'media', tipo: 'normal' }, { seg: true, semilla: 'x' });
+  const pid = P.tonoDelMensaje({ presion: 'media', tipo: 'normal' }, { comoPidio: 'contacto', semilla: 'x' });
+  ok(seg && !seg.orden && pid && !pid.orden, 'en el seguimiento y con «como me pidió» (va al empezar lo tuyo): ningún orden');
+}
+
+// ── C · LOS EJEMPLOS ───────────────────────────────────────────────────
+if (P.TONO_POR_PRESION) {
+  console.log('\nC · los ejemplos que se enseñan con cada chip');
+  const conMal = { media: [], suaveDuda: 0, nosabeDuda: 0 };
+  for (let i = 0; i < 30; i++) {
+    const c = { numCliente: `01-01-09300-${String(1774740 + i * 53).padStart(7, '0')}` };
+    const m = armar(M, { id: 'c' }, 'media', { c }).pr;
+    for (const t of m.gestor.textosEjemplo) if (E.SALIDA_RX.test(t) || E.DUDA_RX.test(t)) conMal.media.push(i + ':' + m.gestor.ejemplos.join('.'));
+    const s = armar(M, { id: 'c' }, 'suave', { c }).pr;
+    if (s.gestor.textosEjemplo.some(t => E.DUDA_RX.test(t))) conMal.suaveDuda++;
+    const ns = armar(M, { id: 'c', o: { etapa: 'seguimiento' } }, 'media', { c }).pr;
+    if (ns.gestor.textosEjemplo.some(t => E.DUDA_RX.test(t))) conMal.nosabeDuda++;
+  }
+  ok(!conMal.media.length, 'con Media (30 clientes), ningún ejemplo con salida ni duda del atraso', [...new Set(conMal.media)].slice(0, 5).join(' '));
+  ok(conMal.suaveDuda > 0 && conMal.nosabeDuda > 0, `con Suave, y con Media en «No sé si ya pagó», sí salen (el filtro es solo de Media): ${conMal.suaveDuda} y ${conMal.nosabeDuda} de 30`);
+  // La rotación con menos ejemplos (Media 12 primeros mensajes, Alta 8): al
+  // mismo cliente, cada vuelta sin repetir y nunca dos generaciones seguidas
+  // con el mismo (la palanca 'angel-ej:' de la anterior, como en el teléfono).
+  for (const tono of ['media', 'alta']) {
+    const X = new RegExp(P.EXPLICA_TONO_SRC, 'i');
+    const pool = (await import(de(RAIZ, 'netlify/lib/banco-angel.mjs'))).PLANTILLAS.filter(p => p.tipo === 'primer' && !X.test(p.t) && !E.SALIDA_RX.test(p.t) && !E.DUDA_RX.test(p.t) && (tono !== 'alta' || !E.POSIBILIDAD_RX.test(p.t)));
+    // (Al señor no se le enseñan los de la señorita si quedan suficientes: los
+    // que le sirven son los distintos que salen.)
+    let pal = [];
+    const gens = [];
+    for (let i = 0; i < 12; i++) {
+      const e = { ...entradaCon({ tono }), memoria: { palancasGastadas: pal } };
+      const pr = E.armarGestorConEjemplos(e, { ahora: TARDE });
+      gens.push(pr.gestor.ejemplos);
+      pal = pr.palancas;
+    }
+    const usados = new Set(gens.flat());
+    const porVuelta = Math.floor(usados.size / 3);
+    const seguidas = gens.slice(1).map((g, i) => g.filter(x => gens[i].includes(x))).filter(x => x.length);
+    const vueltas = [];
+    for (let v = 0; v + porVuelta <= gens.length; v += porVuelta) { const ids = gens.slice(v, v + porVuelta).flat(); if (new Set(ids).size !== ids.length) vueltas.push(v + 1); }
+    ok(usados.size >= 6 && usados.size <= pool.length && [...usados].every(id => pool.some(p => p.id === id)) && !seguidas.length && !vueltas.length,
+      `${tono}: ${gens.length} generaciones al mismo cliente con ${usados.size} de los ${pool.length} ejemplos de su tono, sin dos seguidas con el mismo y cada vuelta de ${porVuelta} sin repetir`,
+      `seguidas ${JSON.stringify(seguidas)} · vueltas que repiten ${vueltas.join(' ')}`);
+  }
+}
+
+// ── D · LA REVISIÓN MIDE EL TONO ───────────────────────────────────────
+function opcionesDe(entrada, gestor) {
+  const receta = AP.recetaDelTelefono(entrada);
+  const extra = Array.isArray(gestor.cifrasExtra) ? gestor.cifrasExtra : [];
+  return { ...receta.opciones, gestor, cifrasEsperadas: [...(receta.opciones.cifrasEsperadas || []), ...extra], ...(extra.length ? { permitirCifras: true } : {}),
+           lineasEsperadas: 0, situacion: receta.opciones.situacion || (entrada.opciones || {}).etapa };
+}
+const criticos = gr => gr.criticos.map(r => r.id + ': ' + r.detalle.slice(0, 200)).join(' | ');
+/** Un mensaje para el cliente del prompt: su entrada, su cuenta y su monto, lo que pide, `extra` y la despedida. */
+function mensaje(pr, extra = '') {
+  const ent = (pr.systemPrompt.match(/Empieza así, tal cual \([^)]*\): «([^»]+)»/) || [])[1] || 'Buenas tardes. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca.';
+  const cuerpo = 'Su cuenta *#01-01-09300-1774740* todavía me aparece con *$1,375* de atraso. Si ya realizó su pago, mándeme su comprobante para revisarlo; si no, dígame con qué abono puede y paso a su domicilio a recibirlo.';
+  return [ent, cuerpo, extra, 'Que tenga una excelente tarde.'].filter(Boolean).join(' ');
+}
+if (P.TONO_POR_PRESION) {
+  console.log('\nD · la revisión mide el tono');
+  const prs = Object.fromEntries(TONOS.map(t => [t, armar(M, { id: 'd' }, t)]));
+  const rev = (tono, extra, pr0 = prs[tono]) => G.validarSalidaIA(mensaje(pr0.pr, extra), opcionesDe(pr0.e, pr0.pr.gestor));
+  const tonoCae = (gr, chip) => gr.criticos.some(r => r.id === 'gestor' && new RegExp(ETIQUETA[chip].replace(':', '')).test(r.detalle));
+  const CASOS_D = [
+    { id: 'neutro', extra: '', pasa: ['suave', 'media'], cae: ['alta'] },
+    { id: 'firme', extra: 'Es importante que hoy quede su abono.', pasa: ['media', 'alta'], cae: ['suave'] },
+    { id: 'duda', extra: 'Quizá ya realizó algún pago y todavía no se refleja.', pasa: ['suave'], cae: ['media', 'alta'] },
+    { id: 'explica', extra: 'No quisiera llegar a su domicilio dando por hecho que sigue pendiente.', pasa: ['suave'], cae: ['media', 'alta'] },
+  ];
+  for (const k of CASOS_D) {
+    const pasan = k.pasa.map(t => [t, rev(t, k.extra)]);
+    ok(pasan.every(([, gr]) => gr.ok), `${k.id}: pasa con ${k.pasa.join(' y ')}`, pasan.filter(([, gr]) => !gr.ok).map(([t, gr]) => t + ': ' + criticos(gr)).join(' || '));
+    const caen = k.cae.map(t => [t, rev(t, k.extra)]);
+    negativa(caen.every(([t, gr]) => !gr.ok && tonoCae(gr, t)), `${k.id}: cae con ${k.cae.join(' y ')}, por el tono`, caen.filter(([t, gr]) => gr.ok || !tonoCae(gr, t)).map(([t, gr]) => t + ': ' + (gr.ok ? 'pasó' : criticos(gr))).join(' || '));
+  }
+  // «No sé si ya pagó»: la duda es la premisa (Media la deja; lo que explica, no).
+  const ns = armar(M, { id: 'nosabe', o: { etapa: 'seguimiento' } }, 'media');
+  const grNs = G.validarSalidaIA(mensaje(ns.pr, 'Quizá ya realizó algún pago y todavía no se refleja.'), opcionesDe(ns.e, ns.pr.gestor));
+  ok(grNs.ok, '«No sé si ya pagó» con Media: «quizá ya realizó algún pago» pasa (es la premisa)', criticos(grNs));
+  const grNs2 = G.validarSalidaIA(mensaje(ns.pr, 'No quisiera llegar a su domicilio dando por hecho que sigue pendiente.'), opcionesDe(ns.e, ns.pr.gestor));
+  negativa(!grNs2.ok && tonoCae(grNs2, 'media'), '«No sé si ya pagó» con Media: «no quisiera llegar dando por hecho» cae', criticos(grNs2));
+  // Negativa: sin la regla del tono en la revisión, la duda pasa en Media (es la regla la que la caza).
+  const g0 = { ...prs.media.pr.gestor, prohibir: prs.media.pr.gestor.prohibir.filter(x => !/^Presión media/.test(x.txt || '')) };
+  const gr0 = G.validarSalidaIA(mensaje(prs.media.pr, 'Quizá ya realizó algún pago y todavía no se refleja.'), opcionesDe(prs.media.e, g0));
+  negativa(gr0.ok, 'sin la regla del tono en la revisión, la duda pasaría en Media (la regla es la que la caza)', criticos(gr0));
+  // Al que le molesta, Alta no exige la firmeza (breve, respetuoso y sin insistir).
+  const mo = armar(M, { id: 'molesto', o: { contexto: 'le molesta que le escriban seguido' } }, 'alta');
+  ok(!mo.pr.gestor.exigir.some(x => /^Presión alta/.test(x.txt || '')), 'al que le molesta que le escriban, Alta no exige «es importante que…»');
+}
+
+// ── E · EL INTERRUPTOR ─────────────────────────────────────────────────
+console.log('\nE · el interruptor (CONVAU_TONO=apagado) y la v460');
+function matrizEn(raiz, env) {
+  const r = spawnSync(process.execPath, ['--no-warnings', AQUI, '--matriz', raiz], { env: { ...process.env, ...env }, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  if (r.status !== 0) return { error: (r.stderr || '').slice(0, 600) };
+  return { filas: r.stdout.trim().split('\n').map(l => JSON.parse(l)) };
+}
+{
+  const apa = matrizEn(RAIZ, { CONVAU_TONO: 'apagado' });
+  if (apa.error) mal('no se pudo correr la matriz apagada: ' + apa.error);
+  else {
+    ok(apa.filas.length === CASOS.length * 3 && apa.filas.every(f => f.sys && !/El tono de este mensaje|tonoAngel|ordenAngel/.test(f.sys + JSON.stringify(f.gestor))),
+      `apagado: ningún prompt trae el tono ni la revisión lo sabe (${apa.filas.length} casos)`);
+    if (sinHistoria) console.log('  · apagado = v460 byte por byte: necesita la historia de git (se corre sin --sin-historia)');
+    else {
+      try {
+        // El commit de antes del tono (el que agregó TONO_POR_PRESION, menos uno; si aún no está en la historia, HEAD).
+        const agrego = execFileSync('git', ['-C', RAIZ, 'log', '--format=%H', '-S', 'TONO_POR_PRESION', '--', 'netlify/lib/prompt-gestor.mjs'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).pop();
+        const base = agrego ? agrego + '^' : 'HEAD';
+        const dir = mkdtempSync(join(tmpdir(), 'v460-'));
+        execFileSync('bash', ['-c', `git -C "${RAIZ}" archive "${base}" netlify www | tar -x -C "${dir}"`]);
+        const v460 = matrizEn(dir, {});
+        rmSync(dir, { recursive: true, force: true });
+        if (v460.error) mal('no se pudo correr la matriz en la v460: ' + v460.error);
+        else {
+          const dif = apa.filas.filter((f, i) => JSON.stringify(f) !== JSON.stringify(v460.filas[i])).map(f => f.id);
+          ok(dif.length === 0 && v460.filas.length === apa.filas.length, `apagado = la v460 (${base.slice(0, 12)}) byte por byte en los ${apa.filas.length} casos (system, user y revisión)`, dif.join(' '));
+          // Negativas sobre la v460: lo que Angel reportó.
+          const sec = f => seccion(f.sys, SEC_TONO);
+          negativa(v460.filas.every(f => !sec(f)), 'la v460 no tiene «El tono de este mensaje» (A saldría rojo sobre ella)');
+          const lineasDistintas = (a, b) => { const A = String(a).split('\n'), B = new Set(String(b).split('\n')); return A.filter(x => !B.has(x)).length; };
+          const sm = CASOS.filter(k => k.id === 'normal').map(k => {
+            const s = v460.filas.find(f => f.id === k.id + '/suave'), m = v460.filas.find(f => f.id === k.id + '/media');
+            const sx = s.sys.replace(/Ejemplo \d+:\n.*\n/g, ''), mx = m.sys.replace(/Ejemplo \d+:\n.*\n/g, '');
+            return lineasDistintas(sx, mx);
+          })[0];
+          negativa(sm <= 1, `en la v460, Suave y Media daban el mismo prompt salvo ${sm} línea (sin contar los ejemplos): el reporte de Angel`);
+        }
+      } catch (e) { console.log('  · sin historia de git utilizable (' + String(e.message || e).split('\n')[0] + '): se omite apagado = v460'); }
+    }
+  }
+  if (P.TONO_POR_PRESION) {
+    const enc = matrizEn(RAIZ, {});
+    if (enc.error) mal('no se pudo correr la matriz encendida: ' + enc.error);
+    else {
+      const lineasDistintas = (a, b) => { const A = String(a).replace(/Ejemplo \d+:\n.*\n/g, '').split('\n'), B = new Set(String(b).replace(/Ejemplo \d+:\n.*\n/g, '').split('\n')); return A.filter(x => !B.has(x)).length; };
+      const s = enc.filas.find(f => f.id === 'normal/suave'), m = enc.filas.find(f => f.id === 'normal/media');
+      const k = lineasDistintas(s.sys, m.sys);
+      ok(k >= 4, `encendido: Suave y Media difieren en ${k} líneas del prompt (sin contar los ejemplos)`);
+    }
+  }
+}
+
+console.log(`\n${comprobaciones} comprobaciones · ${problemas} problemas`);
+process.exit(problemas ? 1 : 0);

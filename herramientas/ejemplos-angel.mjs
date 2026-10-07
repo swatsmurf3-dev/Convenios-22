@@ -281,6 +281,15 @@ const AP = await import(de(RAIZ, 'netlify/functions/armar-prompt.mjs'));
 const RB = await import(de(RAIZ, 'netlify/lib/recados-banco.mjs'));
 const IE = await import(de(RAIZ, 'www/ia-entrada.js'));
 const { handler } = AP;
+// v461 · Con el tono del chip (TONO_POR_PRESION en prompt-gestor.mjs), Media
+// y Alta enseñan solo los ejemplos que van con su tono (Media 12 de los 30
+// primeros mensajes, Alta 8) y la revisión mide el tono. La mecánica de los
+// ejemplos (rotación, reparto, calco, su vocabulario, el respaldo) se prueba
+// aquí con Suave, que es el tono de sus ejemplos y enseña los 30; la matriz de
+// chips, con todos. El tono de cada chip lo prueba herramientas/tono-presion.mjs.
+// (Solo en este proceso: la matriz del interruptor, E, corre como siempre.)
+const TONO_BASE = P.TONO_POR_PRESION ? 'suave' : 'media';
+HOJA.tono = TONO_BASE;
 
 let problemas = 0, comprobaciones = 0;
 const bien = m => { comprobaciones++; console.log('  ✓ ' + m); };
@@ -315,6 +324,8 @@ function datosDelPrompt(sys) {
     porEjemplo: [...sec('Además, en este mensaje').matchAll(/Por ejemplo: «([^«»]+)»/g)].map(m => m[1]),
     pasas: (sec('Además, en este mensaje').match(/Tu paso es ([^:]+): dilo|Di que pasas ([^(]+) \(/) || []).slice(1).find(Boolean) || '',
     seg: /Son \w+ seguimientos/.test(sys),
+    // v461 · Con Presión Alta, la firmeza que pide «El tono de este mensaje».
+    firme: (sec('El tono de este mensaje').match(/Que se note que tiene que quedar: «([^»]+)»/) || [])[1] || '',
   };
 }
 // Un texto de Angel (con los datos de SU cliente) para ESTE cliente.
@@ -338,7 +349,8 @@ function extrasDe(sys, d) {
   const pax = (sys.match(/<CONTENIDO_NO_CONFIABLE origen="lo autorizado para su cuenta">\n([\s\S]*?)\n<\/CONTENIDO_NO_CONFIABLE>/) || [])[1];
   const cifrasPax = pax ? (pax.match(/\$\s?\d[\d,.]*\d/g) || []) : [];
   return [...(cifrasPax.length ? [`Para su cuenta le tengo autorizado un pago de ${cifrasPax.join(' y ')}, si le interesa aprovecharlo.`] : []),
-          ...d.literales, ...d.porEjemplo.map(e => (/[.!?]$/.test(e) ? e : e + '.')), ...(d.pasas ? [`Paso ${d.pasas.trim()} a su domicilio.`] : [])];
+          ...d.literales, ...d.porEjemplo.map(e => (/[.!?]$/.test(e) ? e : e + '.')), ...(d.pasas ? [`Paso ${d.pasas.trim()} a su domicilio.`] : []),
+          ...(d.firme ? [d.firme + '.'] : [])];
 }
 // Con Presión Alta, lo que el prompt le dice que no haga y su ejemplo trae.
 const MAL_ALTA = /qu[eé]\s+posibilidad|tambi[eé]n\s+est[aá]\s+bien|no\s+hay\s+problema|cualquiera\s+de\s+esas|quiz[aá]/i;
@@ -506,7 +518,9 @@ if (E.IA_CON_EJEMPLOS) {
     const sobra = [/letra por letra/, /## Ángulo/, /con sus mismas palabras/, /quedo (?:al )?pendiente/i, /## No digas/, /sin preguntarle/, /«Mi nombre es/, /Gusto en saludarlo|Es un gusto saludarlo/, /## El mensaje, en este orden/, /## El segundo punto/, /## La oración de trato/]
       .filter(rx => rx.test(s)).map(String);
     ok(!sobra.length, 'sin la base fija, los ángulos, «letra por letra», el cierre fijo, TRATO, SEGUNDOS ni la lista de lo que no dice', sobra.join(' '));
-    ok(/Escribe uno NUEVO para este cliente con su misma manera y su misma idea; no copies ninguno ni sus frases largas\./.test(s) && /## Así se les escribe a otros clientes/.test(s) && !/Así le escribe Angel|como en los mensajes de Angel|como la escribe Angel/.test(s),
+    // (v461: con el tono del chip, de ellos la voz; Suave, su idea y su tono o más cálido.)
+    ok((P.TONO_POR_PRESION ? /Escribe uno NUEVO para este cliente\. De ellos toma su voz: cómo saluda, cómo se presenta, sus palabras y cómo se despide\. Su idea también\. El tono, el suyo o más cálido: va como dice «El tono de este mensaje» \(abajo\)\. No copies ninguno ni sus oraciones\./
+                           : /Escribe uno NUEVO para este cliente con su misma manera y su misma idea; no copies ninguno ni sus frases largas\./).test(s) && /## Así se les escribe a otros clientes/.test(s) && !/Así le escribe Angel|como en los mensajes de Angel|como la escribe Angel/.test(s),
       'la sección «## Así se les escribe a otros clientes» (sin decir que son de Angel: con García firman como García) con la orden de escribir uno NUEVO sin copiar');
     ok(/Su cuenta, con # y en negritas: \*#01-01-08624-0081426\*/.test(s) && /Su atraso, en negritas: \*\$1,533\*/.test(s) && /Se llama señor Israel: así lo saludas/.test(s)
        && /Empieza así, tal cual \(es la tarde\): «[^»\n]*[Bb]uenas tardes[^»\n]*(?:Soy|Le habla|Le escribe|Mi nombre es) Angel Ubaldo, (?:soy )?gestor de cobranza de Banco Azteca\.»/.test(s) && /Tú: Angel Ubaldo/.test(s),
@@ -634,7 +648,10 @@ if (E.IA_CON_EJEMPLOS) {
     const jn = await promptDe(crudoDe({ cliente: CLI, clave: '-KAp', ahora: aLas(1, 20) }));
     const ja = await promptDe(crudoDe({ cliente: CLI, clave: '-KAp', hoja: { tono: 'alta' }, ahora: aLas(1, 20) }));
     const buscaN = sec(jn.systemPrompt, 'Qué buscas'), buscaA = sec(ja.systemPrompt, 'Qué buscas');
-    ok(/con qué abono puede mañana/.test(buscaN) && !/\bhoy\b/.test(buscaN) && /Que mañana quede su abono/.test(buscaA) && /Lo que pides es que mañana quede su abono/.test(ja.systemPrompt)
+    // (v461: con Suave, «Qué buscas» no le pone día; con Media, «su abono mañana».)
+    const jm = P.TONO_POR_PRESION ? await promptDe(crudoDe({ cliente: CLI, clave: '-KAp', hoja: { tono: 'media' }, ahora: aLas(1, 20) })) : jn;
+    const buscaM = sec(jm.systemPrompt, 'Qué buscas');
+    ok((P.TONO_POR_PRESION ? /su abono mañana/.test(buscaM) && !/\bhoy\b/.test(buscaM) : /con qué abono puede mañana/.test(buscaN)) && !/\bhoy\b/.test(buscaN) && /Que mañana quede su abono/.test(buscaA) && /[Ll]o que pides es que mañana quede su abono/.test(ja.systemPrompt)
        && jn.gestor.prohibir.some(x => /ya es de noche/.test(x.txt)) && jn.userPrompt === 'Escribe el mensaje para este cliente.',
       'de noche: «Qué buscas» y la viñeta de Presión Alta dicen «mañana» (no «hoy»), y la revisión lo cuida', buscaN.slice(0, 160) + ' | ' + buscaA.slice(0, 100));
     // La viñeta del primer mensaje según lo que hay; el sugerido no es su atraso.
@@ -662,7 +679,9 @@ if (E.IA_CON_EJEMPLOS) {
     ok(vistosAlta.length >= 36 && !conAlgo.length, `Presión Alta de tarde (12 clientes): ningún ejemplo que deja salida, duda de que no ha pagado o pregunta qué posibilidad tiene (${vistosAlta.length} ejemplos)`, conAlgo.join(' '));
     negativa(B.PLANTILLAS.filter(p => p.tipo === 'primer' && p.ej === 'jh' && (E.SALIDA_RX.test(p.t) || E.POSIBILIDAD_RX.test(p.t))).length >= 5, 'sin el filtro, la mayoría de los del señor Juan Humberto preguntan qué posibilidad tiene o dejan salida');
     const oa = (await promptDe(crudoDe({ cliente: CLI, clave: '-KAp', hoja: { tono: 'alta' }, ahora: aLas(1, 15) }))).systemPrompt;
-    ok(/Escribe uno NUEVO para este cliente con su misma manera de escribir\. Lo que pides no es lo de ellos/.test(oa) && !/su misma idea/.test(oa), 'con Presión Alta la orden es «su misma manera» (no «su misma idea»): lo que pide es lo de «Qué buscas»');
+    ok((P.TONO_POR_PRESION ? /Escribe uno NUEVO para este cliente\. De ellos toma su voz[^\n]*Lo que pides es lo de «Qué buscas» y lo de abajo\. El tono NO es el de ellos/
+                           : /Escribe uno NUEVO para este cliente con su misma manera de escribir\. Lo que pides no es lo de ellos/).test(oa) && !/su misma idea|Su idea también/.test(oa),
+      'con Presión Alta la orden es «su misma manera» (v461: «su voz», y el tono no es el de ellos), no «su misma idea»: lo que pide es lo de «Qué buscas»');
     // La redacción no dice que los ejemplos son de Angel: con García firman como García.
     const jg = await promptDe(crudoDe({ cliente: CLI, clave: '-KAg', gestor: 'Luis García', ahora: aLas(1, 15) }));
     const jgr = await promptDe(crudoRecado({ gestor: 'Luis García', ahora: aLas(1, 15) }));
@@ -776,7 +795,7 @@ function opcionesDe(entrada, gestor) {
            lineasEsperadas: 0, situacion: receta.opciones.situacion || (entrada.opciones || {}).etapa };
 }
 const ENT = { tipo: 'cobranza', cliente: { nombre: 'FRANCISCO JAVIER RAMIREZ LUNA', numCliente: '01-01-09300-1774740', cuotaSemanal: 518, numeroPagos: 52, pagosRealizados: 9, tipo: 'convenio', diaPago: 'Sábado' },
-              opciones: { variante: 'ficha', etapa: 'visita', objetivo: 'hoy', relacion: 'deudor', incluirMonto: true, montoManual: 1375, nombreGestor: 'Angel Ubaldo', perfil: 'regular', tono: 'media', extension: 'normal' }, memoria: {} };
+              opciones: { variante: 'ficha', etapa: 'visita', objetivo: 'hoy', relacion: 'deudor', incluirMonto: true, montoManual: 1375, nombreGestor: 'Angel Ubaldo', perfil: 'regular', tono: TONO_BASE, extension: 'normal' }, memoria: {} };
 const entradaCon = (o = {}, c = {}, m = {}) => ({ ...ENT, cliente: { ...ENT.cliente, ...c }, opciones: { ...ENT.opciones, ...o }, memoria: { ...m } });
 const AHORA_C = new Date('2026-10-01T21:00:00Z');   // jueves 15:00 en Monterrey
 const conEjemplos = (entrada, ahora = AHORA_C, crudo = null) => P.armarGestorIA(entrada, { ahora, ejemplos: c => E.elegirEjemplosAngel({ c, entrada, crudo, ahora }) });

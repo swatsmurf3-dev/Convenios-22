@@ -2543,6 +2543,104 @@ Un solo párrafo, sin emojis ni firma. Responde solo con el texto del mensaje.`;
 // tal cual; lo de los lectores sin «sin preguntarle»; en el seguimiento, lo
 // que ya le escribiste; y la redacción no dice que los ejemplos son de Angel
 // (con García firman como García).
+// v461 · PRESIÓN CAMBIA EL TONO (Angel, 7-oct: «aunque cambie chip a suave
+// media o alta, el tono jamás cambia, en lugar de variacion solo usa mis
+// ejemplos»). Sus 60 mensajes tienen UN solo tono, el consultivo («no
+// quisiera llegar dando por hecho…», «quizá ya realizó algún pago», «dígame
+// qué posibilidad tiene»), y la v460 le pedía al modelo «su misma manera y su
+// misma idea»: con Suave decía «cálido» de más, con Media nada, y con Alta
+// solo agregaba la consecuencia. Desde la v461:
+//   · los ejemplos dan la VOZ (saludo, presentación, palabras, despedida); el
+//     TONO lo dice el chip, en su propia sección DESPUÉS de los ejemplos
+//     («## El tono de este mensaje», posicional, CLAUDE.md §11):
+//       suave  su tono, el de los ejemplos, o más cálido: le pregunta cómo
+//              está y pide con una pregunta abierta, sin prisa;
+//       media  su voz, al grano: después de lo de su cuenta, lo que pide
+//              (comprobante si ya pagó; su abono si no), sin explicar por qué
+//              escribe antes de pasar y sin dudar del atraso;
+//       alta   firme: «es importante que hoy quede su abono», sin rodeos;
+//   · lo que pide («Qué buscas») cambia con el chip (Suave sin «hoy»; Media
+//     su abono de hoy; Alta como la v460);
+//   · el ORDEN del primer mensaje lo escoge JS de los que van con el chip
+//     (ORDENES_ANGEL, con los ejemplos que vio y el cliente: cambia en cada
+//     generación), para que no salgan todos con la forma de sus ejemplos;
+//   · la revisión mide la diferencia: Suave sin urgencia, Media sin la duda
+//     ni la salida de sus ejemplos, Alta con la firmeza;
+//   · con Media, los ejemplos que dudan del atraso o dejan salida no se
+//     enseñan si quedan suficientes (ejemplos-angel.mjs), como con Alta; con
+//     Media y Alta, tampoco los que explican por qué escribe antes de pasar
+//     (EXPLICA_TONO_SRC).
+// Con el tono de la nota (lect.tono: algo delicado, ya se conocen) y sin
+// Alta, manda la nota (como en promptChat): se escribe como Suave.
+// INTERRUPTOR: TONO_POR_PRESION en false (o CONVAU_TONO=apagado) = la v460
+// byte por byte.
+export const TONO_POR_PRESION = true && process.env.CONVAU_TONO !== 'apagado';
+
+// Lo que cada chip le dice al modelo (después de los ejemplos). `datos` del
+// caso: { noSabe, breve, detallado, molesto, hoyTxt, abierta } (abierta: lo que
+// pide es lo de sus ejemplos, no lo de la nota, el sugerido o el PAX).
+export const TONOS_ANGEL = {
+  suave: {
+    nombre: 'Presión suave',
+    como: d => [
+      'Como alguien que lo busca para saber cómo está, no para cobrarle. Igual de cálido que los ejemplos o más, y sin prisa.',
+      !d.molesto && 'Pregúntale cómo se encuentra o cómo le ha ido, en una oración tuya.',
+      // (Sin sus palabras: con «qué posibilidad tiene hoy» escrito, el modelo lo
+      // copiaba en el 68 % de los mensajes; él, en el 15 %.)
+      d.abierta && 'Lo que pides va como una pregunta abierta: que él te diga qué puede y cuándo, y tú te acomodas.',
+    ],
+  },
+  media: {
+    nombre: 'Presión media',
+    como: d => [
+      'Directo y amable, como un recordatorio de trabajo. Con su voz, pero más al grano que los ejemplos.',
+      d.noSabe
+        ? 'Después de lo de su cuenta, primero lo del comprobante (por si ya pagó) y luego lo que pides; no le expliques por qué le escribes antes de pasar.'
+        : 'Después de lo de su cuenta, ve a lo que pides: no le expliques por qué le escribes antes de pasar ni le digas que a lo mejor ya pagó.',
+      !d.breve && !d.detallado && 'Una o dos oraciones menos que los ejemplos.',
+    ],
+  },
+  alta: {
+    nombre: 'Presión alta',
+    como: d => [
+      'Firme y directo, con respeto. Sin rodeos y sin explicarle por qué le escribes.',
+      `Que se note que tiene que quedar: «Es importante que${d.hoyTxt} quede su abono» (con tus palabras).`,
+    ],
+  },
+};
+
+// Lo que explica por qué escribe antes de pasar, como lo dicen sus ejemplos
+// («no quisiera llegar dando por hecho…», «no quiero asumir…», «cualquiera de
+// esas opciones está bien»): con Media y Alta, ni en el mensaje (la revisión)
+// ni en los ejemplos que se enseñan (ejemplos-angel.mjs). Lo dicen así 10 de
+// sus 30 primeros mensajes y 1 de sus 30 seguimientos.
+export const EXPLICA_TONO_SRC = '\\bdando\\s+por\\s+hecho\\b|\\bno\\s+quisiera\\s+(?:llegar|asumir|suponer)\\b|\\bno\\s+quiero\\s+(?:simplemente\\s+)?(?:llegar|asumir|suponer|hacer\\s+una\\s+suposici)|\\bsuponiendo\\b|\\bcualquiera\\s+de\\s+esas\\b';
+
+// El orden del primer mensaje (después de la entrada), por chip. `si`: cuándo
+// no choca con el caso (la nota que no deja decir dónde andas, el que pidió
+// que le escribieran: «al empezar lo tuyo»).
+export const ORDENES_ANGEL = [
+  { id: 'dato', tonos: ['suave', 'media', 'alta'], txt: 'Después de la entrada, primero lo de su cuenta y después lo que pides.' },
+  { id: 'paso', tonos: ['suave', 'media', 'alta'], si: d => d.dondeAndas, txt: 'Después de la entrada, primero dónde andas o cuándo pasas, y después lo de su cuenta y lo que pides.' },
+  { id: 'pregunta', tonos: ['suave'], si: d => !d.molesto, txt: 'Después de la entrada, primero le preguntas cómo ha estado, y después lo de su cuenta y lo que pides.' },
+  { id: 'directo', tonos: ['media', 'alta'], txt: 'Después de la entrada, lo de su cuenta y lo que pides en la misma oración.' },
+];
+
+/**
+ * v461 · El tono que manda (el chip; con el tono de la nota y sin Alta, Suave)
+ * y el orden del primer mensaje, o null con el interruptor apagado.
+ *   semilla  lo que cambia en cada generación (los ejemplos que vio) y el cliente
+ */
+export function tonoDelMensaje(c, { lect = null, seg = false, comoPidio = '', dondeAndas = true, semilla = '' } = {}) {
+  if (!TONO_POR_PRESION) return null;
+  const chip = ['suave', 'media', 'alta'].includes(c.presion) ? c.presion : 'media';
+  const tono = chip !== 'alta' && lect && lect.tono ? 'suave' : chip;
+  const d = { molesto: c.tipo === 'molesto', dondeAndas };
+  const ordenes = seg || comoPidio ? [] : ORDENES_ANGEL.filter(o => o.tonos.includes(tono) && (!o.si || o.si(d)));
+  const orden = ordenes.length ? ordenes[fnv(semilla + '|' + tono) % ordenes.length] : null;
+  return { chip, tono, porNota: tono !== chip, orden };
+}
+
 //   sel  lo que escogió elegirEjemplosAngel: { tipo, ids, textos, yo, yoPila,
 //        nombre, trato, cuenta, franja, minutos, diaEj }
 function promptAngel(c, { sel, anteriores = [] }) {
@@ -2598,8 +2696,22 @@ function promptAngel(c, { sel, anteriores = [] }) {
   const hoyTxt = sinHoyNota ? '' : ' ' + (diaPaso || 'hoy');
   const noHoyLect = !alta && !!(lect && Array.isArray(lect.no) && lect.no.includes('hoymismo'));
   const comprobanteTxt = 'Si ya pagó, que te mande su comprobante para revisarlo.';
+  // v461 · El tono del chip (o el de la nota) y el orden del primer mensaje
+  // (null con TONO_POR_PRESION apagado: la v460). «Dónde andas» no va de
+  // primero si la nota no deja decirlo o lo dice ella.
+  const T = tonoDelMensaje(c, {
+    lect, seg,
+    comoPidio: lect && (lect.cuenta === 'info' || (lect.cuenta === 'contacto' && c.tipo !== 'noContesta')) ? lect.cuenta : '',
+    dondeAndas: !niegaHoy && !(lect && lect.sit) && !(lect && Array.isArray(lect.no) && (lect.no.includes('busco') || lect.no.includes('programado'))),
+    semilla: (Array.isArray(sel.ids) ? sel.ids.join('.') : '') + '|' + String(c.semilla || sel.cuenta || c.nombre || ''),
+  });
+  const loQuePide = sugerido ? 'su pago sugerido (abajo)' : c.oferta ? 'lo que tienes autorizado para su cuenta (abajo)' : '';
   const busca0 = alta
     ? `Que${hoyTxt} quede su abono. Firme y directo, con respeto: sin rodeos y sin amenazas; le dices que pasas a su domicilio a recibirlo.`
+    : T && T.tono === 'suave'
+      ? `Lo que buscan sus ejemplos — cómo está · si ya pagó, su comprobante · si no, ${loQuePide || 'con qué abono puede y cuándo'} · pasar a su domicilio, según lo que te diga. Pídelo a la manera de UNO de los ejemplos, no con estas palabras, y sin prisa.`
+    : T
+      ? `Si ya pagó, su comprobante · si no, ${loQuePide || `su abono${noHoyLect ? '' : hoyTxt}`} · pasar a su domicilio a recibirlo. Pídelo con su voz, no con estas palabras, y al grano.`
     : `Lo mismo que buscan sus ejemplos de abajo — cómo va · si ya pagó, su comprobante · si no, ${
       sugerido ? 'su pago sugerido (abajo)' : c.oferta ? 'lo que tienes autorizado para su cuenta (abajo)' : `cómo se encuentra y con qué abono puede${noHoyLect ? '' : hoyTxt}`
     } · pasar a su domicilio, según lo que te diga. Pídelo a la manera de UNO de los ejemplos, no con estas palabras.`;
@@ -2636,7 +2748,8 @@ function promptAngel(c, { sel, anteriores = [] }) {
       : 'No contestó tus últimos mensajes: no se lo reclames ni los cuentes; que sea fácil contestarte.',
     molesto: 'Le molesta que le escriban: breve, respetuoso y sin insistir.',
   }[c.tipo] || '';
-  const tonoTxt = lect && lect.tono && !alta ? lect.tono : { suave: 'Tono cálido, con trato; sin prisa en la voz.', alta: 'Tono firme y directo, con respeto. Sin amenazas ni advertencias que no estén aquí.' }[c.presion] || '';
+  // (v461: con el tono del chip, el tono va en su sección, después de los ejemplos; aquí solo el de la nota.)
+  const tonoTxt = lect && lect.tono && !alta ? lect.tono : T ? '' : { suave: 'Tono cálido, con trato; sin prisa en la voz.', alta: 'Tono firme y directo, con respeto. Sin amenazas ni advertencias que no estén aquí.' }[c.presion] || '';
   // r2 · Lo que das en el primer mensaje, según lo que hay (sin cuenta, sin
   // monto, con sugerido): la viñeta fija («le das su cuenta y su monto»)
   // contradecía «sin cantidades» y, con el sugerido, empujaba a escribirlo
@@ -2742,7 +2855,7 @@ function promptAngel(c, { sel, anteriores = [] }) {
   if (alta) {
     // r2 · Con Alta, de sus ejemplos solo la voz: la idea (qué posibilidad
     // tiene, «cualquiera está bien») es la contraria.
-    ademas.push(`Presión alta: más firme que sus ejemplos. De ellos toma solo la voz (cómo saluda,${seg ? '' : ' cómo se presenta,'} cómo habla y cómo se despide). Lo que pides es que${hoyTxt} quede su abono y que pasas a su domicilio a recibirlo (por ejemplo: «${mayus(conDia('hoy paso a su domicilio a recibirle su abono'))}», con tus palabras). Si ya pagó, que te mande el comprobante, en media oración y sin dudar del atraso. No le preguntes qué posibilidad tiene ni le digas que cualquier respuesta está bien.${consecFrase ? ` La consecuencia real, en su propia oración y tal cual: «${consecFrase}»` : ''}`);
+    ademas.push(`${T ? 'Presión alta: lo' : `Presión alta: más firme que sus ejemplos. De ellos toma solo la voz (cómo saluda,${seg ? '' : ' cómo se presenta,'} cómo habla y cómo se despide). Lo`} que pides es que${hoyTxt} quede su abono y que pasas a su domicilio a recibirlo (por ejemplo: «${mayus(conDia('hoy paso a su domicilio a recibirle su abono'))}», con tus palabras). Si ya pagó, que te mande el comprobante, en media oración y sin dudar del atraso. No le preguntes qué posibilidad tiene ni le digas que cualquier respuesta está bien.${consecFrase ? ` La consecuencia real, en su propia oración y tal cual: «${consecFrase}»` : ''}`);
     if (consecFrase) literales.push(consecFrase);
   }
   const tel = String(c.telefono || '').trim();
@@ -2756,6 +2869,12 @@ function promptAngel(c, { sel, anteriores = [] }) {
   else if (franjaNota) ademas.push(`Di que pasas ${franjaNota} (lo dice tu nota).`);
   else if (nocheSinNota && !c.oferta) ademas.push('Ya es de noche: si le dices que pasas a su domicilio, es mañana; no digas «hoy» ni «al rato» (en los ejemplos ya va así).');
   const ademasSec = ademas.length ? `\n\n## Además, en este mensaje\n${ademas.map(x => '- ' + x).join('\n')}` : '';
+  // v461 · El tono del chip (o el de la nota), después de los ejemplos y de la
+  // nota, antes de «Además»: manda sobre los ejemplos. Con el orden de JS.
+  const tonoSec = T ? `\n\n## El tono de este mensaje (manda sobre los ejemplos)\n${
+    TONOS_ANGEL[T.tono].como({ noSabe, breve, detallado: c.extension === 'detallado', molesto: c.tipo === 'molesto', hoyTxt, abierta: !otraIdea }).filter(Boolean)
+      .map((x, i) => i ? x : `${T.porNota ? 'Como pide tu nota' : TONOS_ANGEL[T.tono].nombre}: ${minus(x)}`)
+      .concat(T.orden ? [T.orden.txt] : []).map(x => '- ' + x).join('\n')}` : '';
 
   // Cuántas oraciones: las suyas, de 5 a 7 en el primer mensaje y de 3 a 6 en
   // el seguimiento, más lo que el caso agrega (r2: antes de los ejemplos, para
@@ -2764,7 +2883,8 @@ function promptAngel(c, { sel, anteriores = [] }) {
   // r3 · Detallado pide más que sus ejemplos: en la fase real 1 salía MÁS
   // CORTO que Normal (mediana 87 palabras contra 96).
   const detallado = c.extension === 'detallado' && !breve;
-  const libres = breve ? [3, 4 + mas] : seg ? [detallado ? 4 : 3, 7 + mas] : detallado ? [7, 9 + mas] : [5, 8 + mas];
+  const libres = breve ? [3, 4 + mas] : seg ? [detallado ? 4 : 3, 7 + mas] : detallado ? [7, 9 + mas]
+    : T && T.tono !== 'suave' ? [4, 7 + mas] : [5, 8 + mas];   // v461: Media y Alta, más al grano
 
   // 5 · SUS EJEMPLOS (armados con SU cliente de ejemplo, el gestor real y la
   // franja de ahora; sin comillas: lo que va entre comillas se copia). r2: en
@@ -2774,11 +2894,21 @@ function promptAngel(c, { sel, anteriores = [] }) {
   const cuantos = nEj === 4 ? 'cuatro' : nEj === 3 ? 'tres' : nEj === 2 ? 'dos' : 'un';
   const ejemplosSec = `## Así se les escribe a otros clientes\n${seg ? `Son ${cuantos} seguimientos, con tu nombre, a OTROS clientes (ya se les había escrito ese día y no contestaron)` : `Son ${cuantos} primeros mensajes del día, con tu nombre, a OTROS clientes`}, con los datos de ellos (su nombre, su cuenta y su monto), no los de este:\n\n`
     + sel.textos.map((t, i) => `Ejemplo ${i + 1}:\n${t}`).join('\n\n')
-    + (otraIdea
+    + (T
+      // v461 · De ellos, la voz; el tono y el orden, los de «El tono de este mensaje».
+      ? '\n\nEscribe uno NUEVO para este cliente. De ellos toma su voz: cómo saluda, cómo se presenta, sus palabras y cómo se despide.'
+        + (T.tono === 'suave' && !otraIdea ? ' Su idea también.' : ' Lo que pides es lo de «Qué buscas» y lo de abajo.')
+        + (T.tono === 'suave' ? ' El tono, el suyo o más cálido' : ' El tono NO es el de ellos')
+        + ': va como dice «El tono de este mensaje» (abajo). No copies ninguno ni sus oraciones.'
+      : otraIdea
       ? '\n\nEscribe uno NUEVO para este cliente con su misma manera de escribir. Lo que pides no es lo de ellos: es lo de «Qué buscas» y lo de abajo. No copies ninguno ni sus frases largas.'
       : '\n\nEscribe uno NUEVO para este cliente con su misma manera y su misma idea; no copies ninguno ni sus frases largas.')
     + (detallado ? (seg ? ` Un poco más completo que ellos: de 4 a ${7 + mas} oraciones en total, contando el saludo y la despedida.`
-      : ` Más completo que ellos: de 7 a ${9 + mas} oraciones en total, contando la entrada y la despedida (unas 110 a 130 palabras). Además de lo suyo, di por qué le escribes antes de pasar y que, si ya pagó, puede que todavía no se refleje.`) : '')
+      : ` Más completo que ellos: de 7 a ${9 + mas} oraciones en total, contando la entrada y la despedida (unas 110 a 130 palabras). Además de lo suyo, ${
+        // (v461: con Media y Alta no se explica por qué escribe antes de pasar.)
+        !T || T.tono === 'suave' ? 'di por qué le escribes antes de pasar y que, si ya pagó, puede que todavía no se refleje'
+        : T.tono === 'media' ? 'dile que, si ya pagó, puede que todavía no se refleje, y que antes de pasar le confirmas por aquí'
+        : 'dile que te confirme a qué hora le encuentras'}.`) : '')
     + (breve ? ` Más breve que ellos: de 3 a ${4 + mas} oraciones en total, contando el saludo, la despedida y las que van tal cual (abajo). Quita las explicaciones de por qué escribe antes de pasar; ${[cuenta && 'la cuenta', monto && 'el monto', 'lo que pides'].filter(Boolean).join(', ').replace(/, ([^,]+)$/, ' y $1')} se quedan.` : '');
   // r2 · En el seguimiento, lo que ya le escribiste (sin comillas, para que no
   // lo copie): la revisión le tumba la frase igual a ese mensaje.
@@ -2803,7 +2933,7 @@ ${busca}
 ## El cliente
 ${datos.map(x => '- ' + x).join('\n')}
 
-${ejemplosSec}${anteriorSec}${notaSec ? '\n\n' + notaSec.trimEnd() : ''}${ademasSec}
+${ejemplosSec}${anteriorSec}${notaSec ? '\n\n' + notaSec.trimEnd() : ''}${tonoSec}${ademasSec}
 
 ## Formato
 Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de WhatsApp (*…*) solo en la cuenta y el monto, como en los ejemplos. ${entradaTxt ? `Entra con la entrada de arriba${seg ? '' : ' (el saludo y tu presentación)'} y sale como ellos` : `Entra y sale como ellos: ${seg ? 'el saludo de la hora al principio' : 'el saludo de la hora y tu presentación al principio'} y`}, al final, con la despedida en su propia oración y sin nada después: «${despUna}» (o «${despOtra}», o la de los ejemplos). En medio no agradeces ni le deseas que esté bien, y dices zona o sector, no colonia. Habla como él: «revisar» (no «checar»), «dígame» (no «indíqueme»), pasar a recibir su abono (no «páseme el dinero», ni «trámite» ni «estado de cuenta»)${loQueTenga}. Para decir que te aparece: «todavía me aparece» o «en este momento me aparece» (sin «ahorita» ni diminutivos). Responde solo con el texto del mensaje.`;
@@ -2875,6 +3005,18 @@ Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de
   if (!alt && !c.oferta) prohibir.push({ src: fijo && fijo.id === 'liquidar' ? '\\bplan\\s+de\\s+pagos?\\b|\\bdescuento|\\breestructur' : '\\bplan\\s+de\\s+pagos?\\b|\\bdescuento|\\bliquidar\\s+(su|la|el)\\b|\\bliquidaci[oó]n|\\breestructur', flags: 'i', txt: 'sin oferta autorizada ni alternativa elegida no se ofrecen planes ni descuentos' });
   // r2 · Presión Alta: ni la pregunta de sus ejemplos ni la salida.
   if (alta) prohibir.push({ src: '\\bqu[eé]\\s+posibilidad\\b|\\btambi[eé]n\\s+est[aá]\\s+bien\\b|\\bno\\s+hay\\s+(?:ning[uú]n\\s+)?problema\\b|\\bcualquiera\\s+de\\s+esas\\b|(?<![\\p{L}])quiz[aá]s?(?![\\p{L}])', flags: 'iu', txt: 'Presión alta: no le preguntas qué posibilidad tiene, no dudas de su atraso y no le dejas salida' });
+  // v461 · La revisión mide el tono del chip (TONO_POR_PRESION): con Media y
+  // Alta, fuera lo que explica por qué escribe antes de pasar (EXPLICA_TONO_SRC).
+  const EXPLICA_SRC = EXPLICA_TONO_SRC;
+  if (T && T.tono === 'suave') prohibir.push({ src: '\\bes\\s+importante\\s+que\\b|\\bnecesito\\s+que\\b|\\ble\\s+pido\\s+que\\b|\\bsin\\s+falta\\b|\\bhoy\\s+mismo\\s+(?:quede|deje|d[eé]|haga|pague|realice|cubra)\\b', flags: 'i',
+                                                txt: 'Presión suave: sin prisa («es importante que», «necesito que», «le pido que» y «sin falta» no van); pregúntale qué posibilidad tiene' });
+  if (T && T.tono === 'media') prohibir.push({ src: (noSabe ? '' : '(?<![\\p{L}])quiz[aá]s?(?![\\p{L}])|\\bpuede\\s+(?:ser\\s+)?que\\s+ya\\b|\\ba\\s+lo\\s+mejor\\s+ya\\b|') + EXPLICA_SRC, flags: 'iu',
+                                                txt: `Presión media: al grano, sin explicarle por qué le escribes antes de pasar${noSabe ? '' : ' ni decirle que a lo mejor ya pagó'}` });
+  if (T && T.tono === 'alta') {
+    prohibir.push({ src: EXPLICA_SRC, flags: 'i', txt: 'Presión alta: sin rodeos ni explicarle por qué le escribes antes de pasar' });
+    if (c.tipo !== 'molesto') exigir.push({ src: '\\bes\\s+importante\\b|\\bnecesito\\s+que\\b|\\ble\\s+pido\\s+que\\b|\\bsin\\s+falta\\b|\\bhoy\\s+mismo\\b|\\bel\\s+d[ií]a\\s+de\\s+hoy\\b', flags: 'i',
+                                            txt: `Presión alta: que se note que tiene que quedar («Es importante que${hoyTxt} quede su abono»)` });
+  }
   if (diaNota) {
     const vocal = { a: '[aá]', e: '[eé]', i: '[ií]', o: '[oó]', u: '[uú]' };
     const diaRx = diaNota === 'mañana' ? '\\bma[ñn]ana\\b' : diaNota === 'pasado mañana' ? '\\bpasado\\s+ma[ñn]ana\\b'
@@ -2914,7 +3056,8 @@ Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de
     angel: true, system, user: diaNota || sinHoyNota || nocheSinNota ? 'Escribe el mensaje para este cliente.' : 'Escribe el mensaje de hoy para este cliente.',
     fijas: [], angulo: 'angel', clave: null, claveTxt: '', cierre: '', cierreId: '', noDecir: null, cuando,
     revision: { forma: 'angel', preguntas: true, lista: 'angel', exigir, prohibir, literales, libres, anteriores,
-                nombresCliente: [c.nombre, tn, sel.nombre].filter(Boolean), textosEjemplo: sel.textos.slice() },
+                nombresCliente: [c.nombre, tn, sel.nombre].filter(Boolean), textosEjemplo: sel.textos.slice(),
+                ...(T ? { tonoAngel: T.tono, ordenAngel: T.orden ? T.orden.id : '' } : {}) },
   };
 }
 
