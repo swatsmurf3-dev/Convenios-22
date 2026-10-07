@@ -26,6 +26,17 @@ archivo aparte y se abren en solo lectura (`?mode=ro`).
 
 `numCliente` = `#` + `fiPaisCU`(2) `-` `fiCanalCU`(2) `-` `fiSucursalCU`(5)
 `-` `fiFolioCU`(7), con ceros a la izquierda: `#01-01-08624-0084952`.
+**Cada cartera tiene su historia.** La de García (`cobrador-5be5f`, 7-oct)
+trae el `numCliente` en cinco formatos: `1-1-4802-61147` (con guiones, sin
+ceros), `0139027205856` (todo junto: país 2, canal 2, sucursal 5 y el folio
+sin ceros), `01-01-00259-0049368` (con ceros, sin `#`) y más. Para casar
+con el banco se traducen todos a (país, canal, sucursal, folio) **sin
+reescribirlos**; los clientes nuevos van en el formato de arriba. En la
+misma cartera hay clientes repetidos con dos formatos (uno capturado por el
+gestor, con zona; otro importado, sin zona): las cifras van a los dos y
+`ordenRuta` solo al que tiene zona. `C-001`… son capturas a mano y no casan
+con nada.
+
 **El `#` va.** Sin él no casa ningún cliente (le pasó a
 `referencias-banco.py` hasta el 6-oct). Algunas tablas escriben las columnas
 en minúsculas (`fifolio` en `IndicadoresSimpliRoute`).
