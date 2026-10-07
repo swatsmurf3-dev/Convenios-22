@@ -36,6 +36,12 @@
 //   E · el interruptor: con CONVAU_TONO=apagado, nada del tono y la v460
 //       byte por byte (con la historia de git, sin --sin-historia) en la
 //       matriz de chips, extensiones, situaciones, notas y gestores
+//   F · lo que encontró la revisión de 60 prompts (r2): el orden no choca con
+//       «No sé si ya pagó», el sugerido, el PAX, Corto ni la entrada que ya
+//       pregunta; Detallado con Media sin lo que el tono prohíbe; Alta sin
+//       firmeza al que le molesta o le cuesta pagar, con la frase rotada y
+//       «antes de pasar»; Suave sin «cuándo» con día fijo y sin «qué
+//       posibilidad» en la corrección; «No necesito que…» no es urgencia
 // y pruebas negativas que TIENEN que salir rojo: la v460 (el commit de antes)
 // da secciones de tono iguales (no tiene) y Suave y Media casi iguales; sin
 // la regla del tono en la revisión, la duda pasa en Media.
@@ -182,7 +188,7 @@ if (P.TONO_POR_PRESION) {
       const id = pr.gestor.ordenAngel;
       usados[tono][id] = (usados[tono][id] || 0) + 1;
       const o = P.ORDENES_ANGEL.find(x => x.id === id);
-      if (!o || !o.tonos.includes(tono) || !pr.systemPrompt.includes('- ' + o.txt)) fuera.push(`${i}/${tono}: ${id}`);
+      if (!o || !o.tonos.includes(tono) || !/\n- Después de la entrada, [^\n]+/.test(seccion(pr.systemPrompt, SEC_TONO))) fuera.push(`${i}/${tono}: ${id}`);
     }
   }
   const resumen = TONOS.map(t => t + ' ' + Object.entries(usados[t]).map(([k, v]) => k + '×' + v).join(',')).join(' · ');
@@ -292,6 +298,60 @@ if (P.TONO_POR_PRESION) {
   // Al que le molesta, Alta no exige la firmeza (breve, respetuoso y sin insistir).
   const mo = armar(M, { id: 'molesto', o: { contexto: 'le molesta que le escriban seguido' } }, 'alta');
   ok(!mo.pr.gestor.exigir.some(x => /^Presión alta/.test(x.txt || '')), 'al que le molesta que le escriban, Alta no exige «es importante que…»');
+}
+
+// ── F · LO QUE ENCONTRÓ LA REVISIÓN DE LOS PROMPTS (r2) ────────────────
+// Un revisor leyó 60 prompts (20 casos × 3 chips) buscando instrucciones que
+// chocan; cada hallazgo confirmado queda aquí.
+if (P.TONO_POR_PRESION) {
+  console.log('\nF · lo que encontró la revisión de los prompts (r2)');
+  const clientes = Array.from({ length: 24 }, (_, i) => ({ numCliente: `01-01-09300-${String(1774740 + i * 61).padStart(7, '0')}` }));
+  const todos = (caso, tono) => clientes.map(c => armar(M, caso, tono, { c }).pr);
+  const ordenes = prs => [...new Set(prs.map(p => p.gestor.ordenAngel))];
+  const tonoDe = p => seccion(p.systemPrompt, SEC_TONO);
+  // 1-3 · «No sé si ya pagó»: ni «directo» (el comprobante va primero) ni «paso» (no hay «andas por su zona»).
+  const ns = [...todos({ id: 'ns', o: { etapa: 'seguimiento' } }, 'media'), ...todos({ id: 'ns', o: { etapa: 'seguimiento' } }, 'suave')];
+  ok(!ordenes(ns).some(o => o === 'directo' || o === 'paso'), '«No sé si ya pagó»: nunca el orden «directo» ni «paso»', ordenes(ns).join(' '));
+  // 2 · Con el sugerido o el PAX (en su propia oración): nunca «directo».
+  const fij = [...todos({ id: 'sug', o: { montoPropuesto: 600 } }, 'alta'), ...todos({ id: 'of', o: { oferta: 'Liquida con $3,500 en una sola exhibición' } }, 'media')];
+  ok(!ordenes(fij).includes('directo'), 'con el sugerido o lo autorizado (en su propia oración): nunca «directo»', ordenes(fij).join(' '));
+  // 4 · Detallado con Media: nada que choque con «sin explicar» ni con «sin decir que a lo mejor ya pagó».
+  const dm = armar(M, { id: 'dm', o: { extension: 'detallado' } }, 'media').pr.systemPrompt;
+  ok(!/puede que todavía no se refleje|antes de pasar le confirmas/.test(dm) && /dile que te diga a qué hora le encuentras/.test(dm), 'Detallado con Media: sin «puede que todavía no se refleje» ni «antes de pasar le confirmas»');
+  // 5-6 · Al que le molesta o le cuesta pagar, Alta no pide ni exige la firmeza.
+  const sinFirme = ['le molesta que le escriban seguido', ''].map((ctx, i) => armar(M, { id: 'sf', o: i ? { perfil: 'batallozo' } : { contexto: ctx } }, 'alta').pr);
+  ok(sinFirme.every(p => !/Que se note que tiene que quedar/.test(p.systemPrompt) && !p.gestor.exigir.some(x => /^Presión alta/.test(x.txt || ''))),
+    'al que le molesta o le cuesta pagar (Alta): ni la línea de la firmeza ni su exigencia');
+  // 7 · La corrección de Suave no le sugiere «qué posibilidad tiene» (lo copiaba en el 68 %).
+  const sv = armar(M, { id: 'sv' }, 'suave').pr;
+  ok(sv.gestor.prohibir.some(x => /^Presión suave/.test(x.txt || '')) && !sv.gestor.prohibir.some(x => /^Presión suave/.test(x.txt || '') && /posibilidad/.test(x.txt)), 'la corrección de Suave no dice «qué posibilidad tiene»');
+  // 8 · Corto y al que le molesta (Suave): sin «Pregúntale…» y sin «paso» ni «pregunta».
+  const br = [...todos({ id: 'br', o: { extension: 'corto' } }, 'suave'), ...todos({ id: 'mo', o: { contexto: 'le molesta que le escriban seguido' } }, 'suave')];
+  ok(br.every(p => !/Pregúntale cómo se encuentra/.test(tonoDe(p))) && !ordenes(br).some(o => o === 'paso' || o === 'pregunta'), 'Corto y al que le molesta (Suave): sin «Pregúntale…» y sin los órdenes «paso» y «pregunta»', ordenes(br).join(' '));
+  // 9 · Alta: «sin explicarle por qué le escribes ANTES DE PASAR» (el que pidió que le escribieran sí lo dice).
+  const pidio = armar(M, { id: 'pi', o: { contexto: 'me pidió que le escribiera hoy' } }, 'alta').pr.systemPrompt;
+  ok(/sin explicarle por qué le escribes antes de pasar/.test(seccion(pidio, SEC_TONO)) && !/por qué le escribes\.$/m.test(seccion(pidio, SEC_TONO)), 'Alta: «sin explicarle por qué le escribes antes de pasar» (no choca con «Como me pidió, le escribo…»)');
+  // 10 · Con día fijo (la nota, la noche), Suave no pregunta «cuándo».
+  const fijo = [armar(M, { id: 'od', o: { contexto: 'el viernes paso por su zona' } }, 'suave').pr, armar(M, { id: 'no', ahora: NOCHE }, 'suave').pr];
+  ok(fijo.every(p => !/y cuándo/.test(tonoDe(p)) && !/con qué abono puede y cuándo/.test(p.systemPrompt)), 'con el día de tu paso fijo (nota o noche), Suave no pide «cuándo»');
+  // 11 · La firmeza de Alta rota (con una sola, salía calcada) y la revisión cita la que tocó.
+  const al = todos({ id: 'al' }, 'alta');
+  const firmes = new Set(al.map(p => (tonoDe(p).match(/Que se note que tiene que quedar: «([^»]+)»/) || [])[1]));
+  ok(firmes.size >= 2 && !firmes.has(undefined) && al.every(p => { const f = (tonoDe(p).match(/«([^»]+)»/) || [])[1]; return p.gestor.exigir.some(x => /^Presión alta/.test(x.txt || '') && x.txt.includes(f)); }),
+    `Alta: la frase de la firmeza rota (${[...firmes].join(' · ')}) y la revisión cita la que tocó`);
+  // 12 · Si la entrada ya pregunta cómo está, ni «Pregúntale…» ni el orden «pregunta».
+  const conPreg = todos({ id: 'pq' }, 'suave').filter(p => /Empieza así, tal cual \([^)]*\): «[^»]*¿/.test(p.systemPrompt));
+  ok(conPreg.length > 0 && conPreg.every(p => !/Pregúntale cómo se encuentra/.test(tonoDe(p)) && p.gestor.ordenAngel !== 'pregunta'),
+    `si la entrada ya pregunta cómo está (${conPreg.length} de ${clientes.length}), Suave no lo pregunta otra vez`);
+  // «No necesito que me dé una respuesta» (s22, de Suave) no es urgencia; con Alta tampoco cuenta como firmeza.
+  const prS = armar(M, { id: 's22' }, 'suave'), prA = armar(M, { id: 's22' }, 'alta');
+  const grS = G.validarSalidaIA(mensaje(prS.pr, 'No necesito que me dé una respuesta larga.'), opcionesDe(prS.e, prS.pr.gestor));
+  const grA = G.validarSalidaIA(mensaje(prA.pr, 'No necesito que me dé una respuesta larga.'), opcionesDe(prA.e, prA.pr.gestor));
+  ok(grS.ok, '«No necesito que…» pasa con Suave (no es urgencia)', criticos(grS));
+  negativa(!grA.ok && grA.criticos.some(r => /Presión alta: que se note/.test(r.detalle)), '«No necesito que…» no cuenta como la firmeza de Alta', criticos(grA));
+  // El primer mensaje con orden no dice «después le das…, como en los ejemplos» (el orden va abajo).
+  const conOrden = todos({ id: 'co' }, 'media').filter(p => p.gestor.ordenAngel);
+  ok(conOrden.length && conOrden.every(p => /le das su cuenta y su atraso \(en el orden de abajo\)/.test(p.systemPrompt) && !/después le das su cuenta/.test(p.systemPrompt)), 'con el orden de JS, «El cliente» no fija otro («después le das…»)');
 }
 
 // ── E · EL INTERRUPTOR ─────────────────────────────────────────────────

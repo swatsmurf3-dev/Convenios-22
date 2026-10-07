@@ -30,16 +30,20 @@ Por qué salía así:
   - **Media:** su voz, al grano. Después de lo de la cuenta va a lo que pide: el comprobante si ya
     pagó y, si no, su abono de hoy, pasando a su domicilio. No explica por qué escribe antes de pasar
     ni dice que a lo mejor ya pagó. Una o dos oraciones menos que sus ejemplos.
-  - **Alta:** firme y con respeto. «Es importante que hoy quede su abono», sin rodeos, más la
-    consecuencia real si la escogió.
+  - **Alta:** firme y con respeto. «Es importante que hoy quede su abono», «Necesito que hoy…» o «Le
+    pido que hoy…» (la app rota la frase), sin rodeos, más la consecuencia real si la escogió. Al que
+    le molesta que le escriban o le cuesta pagar no se le exige la firmeza.
 - **Sus ejemplos dan la voz, no el tono:** cómo saluda, cómo se presenta, sus palabras y cómo se
   despide. El modelo ya no copia «su misma idea».
 - **Más variedad entre mensajes.** El orden del primer mensaje lo escoge la app y cambia en cada
   generación:
   - primero la cuenta;
-  - primero dónde anda o cuándo pasa;
+  - primero dónde anda o cuándo pasa (con día fijo, solo cuándo pasa);
   - con Suave, primero cómo ha estado;
   - con Media y Alta, la cuenta y lo que pide en una sola oración.
+  - Cada orden va solo donde no choca: en «No sé si ya pagó» el comprobante va primero, y en Corto
+    no cabe todo. Con el sugerido o lo autorizado, eso va en su propia oración. Si la entrada ya
+    pregunta cómo está, no se pregunta otra vez.
 - **Con Media y Alta, la IA ve solo los ejemplos que van con ese tono.** Quedan fuera los que dudan
   del atraso, dejan salida o explican por qué escribe antes de pasar. Media ve 12 de los 30 primeros
   mensajes; Alta, 8. Con Suave ve los 30.
@@ -90,7 +94,7 @@ byte en 66 casos.
 
 ## Cómo se comprobó
 
-- `herramientas/tono-presion.mjs` (nueva, con paso propio en el CI): 35 comprobaciones, 0 problemas.
+- `herramientas/tono-presion.mjs` (nueva, con paso propio en el CI): 48 comprobaciones, 0 problemas.
   - **El prompt:** 22 casos × 3 chips. El tono sale después de los ejemplos y es el del chip o el de
     la nota. «Qué buscas» cambia con el chip. Ningún «su misma idea». No se contradicen Detallado ni
     lo que pide la nota, el sugerido o el PAX. Las tres secciones de tono son distintas en toda la
@@ -107,6 +111,15 @@ byte en 66 casos.
     - Con «quizá ya realizó algún pago» o «no quisiera llegar dando por hecho», pasa Suave y cae en
       Media y Alta.
     - En «No sé si ya pagó», la duda pasa en Media.
+  - **Lo que encontró la revisión de los prompts (r2):** un revisor leyó 60 prompts (20 casos × 3
+    chips) buscando instrucciones que chocan. Cada hallazgo confirmado tiene su comprobación (13), y
+    las 13 salen en rojo sobre el código de antes del arreglo:
+    - el orden contra «No sé si ya pagó», el sugerido, el PAX, Corto y la entrada que ya pregunta;
+    - Detallado con Media pedía «puede que todavía no se refleje», lo que el tono prohíbe;
+    - Alta exigía firmeza al que le molesta o le cuesta pagar;
+    - la frase de la firmeza era una sola y se iba a calcar;
+    - Suave pedía «cuándo» con el día ya fijo, y su corrección sugería «qué posibilidad tiene»;
+    - «No necesito que…» (s22) contaba como urgencia.
   - **Interruptor:** apagado es la v460 byte por byte en 66 casos (system, user y revisión).
   - **Negativas:**
     - La v460 no tiene la sección del tono, y en ella Suave y Media difieren en una sola línea.
@@ -126,6 +139,13 @@ byte en 66 casos.
   La variedad de la voz baja; la del orden y el tono sube.
 - **La nota delicada o de buen cliente hace Suave a Media.** Si Angel quiere que Media mande también
   ahí, es una línea (`tonoDelMensaje`).
+- **Con Alta manda el chip, también sobre una nota delicada** (como en la v460). Eso incluye «su mamá
+  está en el hospital» o «se quedó sin trabajo». Ahora además se exige la firmeza; si Angel prefiere
+  que ahí no, es una condición.
+- **Preexistentes, sin tocar** (salen igual con el interruptor apagado):
+  - «Abono parcial» con Alta: pide «que un parcial también está bien», pero Alta prohíbe «también
+    está bien».
+  - La nota de buen cliente: «Que hoy dé su abono» contra «No le pidas que sea hoy».
 
 ## Qué cambió
 
