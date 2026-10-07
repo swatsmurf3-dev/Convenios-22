@@ -42,6 +42,21 @@ en minúsculas (`fifolio` en `IndicadoresSimpliRoute`).
 | `diasAtraso` | `PedidoRefCU.fdFecPrimRecAtr` | Fecha del dato − el `fdFecPrimRecAtr` **más antiguo** de sus créditos (CLAUDE.md §10) |
 | `fechaUltAbono` | `PedidoRefCU.fdFechaUltAbonoCU` | AAAA-MM-DD |
 | `importeUltAbono` | `PedidoRefCU.fnImporteUltAbono` | El mayor de los créditos cuya `fdFechaUltAbono` es esa fecha |
+| `pagoFecha` | La fecha del dato (abajo) | **Va siempre junto con requerido, sugerido y atraso** |
+
+**`pagoFecha` es la fecha de las cifras, y se escribe con ellas.** La hoja
+Mensaje la compara con el último día de pago (`_msgReponerPagos` en
+`www/index.html`): si es vieja, no rellena las cifras y avisa «Las cifras
+guardadas son del … y ya cruzó el día de pago». Escribir cifras nuevas sin
+mover `pagoFecha` las hace pasar por caducadas: el 6-oct quedaron así 33
+clientes y se arreglaron el 7.
+
+**El banco solo gana si su dato es más nuevo.** La app también escribe
+requerido, sugerido y `pagoFecha` = hoy cuando el gestor captura las cifras
+del PAX en la hoja Mensaje (`pagosAGuardarIA`). Por cliente: si la fecha
+del dato es **mayor** que su `pagoFecha`, se escriben las cifras; si es
+igual o menor, no se tocan. `sinDeudaHasta` (v458) lo escribe la ficha y
+no se toca nunca.
 
 - **El último abono no retrocede.** Si el banco trae una `fechaUltAbono`
   más vieja que la que ya tiene el cliente, no se tocan ni la fecha ni el
@@ -52,7 +67,11 @@ en minúsculas (`fifolio` en `IndicadoresSimpliRoute`).
   `fechaUltAbono` ni `importeUltAbono`: se queda el último abono real. El
   banco a veces pone la fecha de una gestión con $0.
 - **Fecha del dato:** en el Backup, `ListaClientes.fdFechaInsercion` del
-  cliente. En el AdnPock7 no hay `ListaClientes`: se usa la
+  cliente (comprobado el 7-oct: entre el Backup del 6 y el del 7, las
+  cifras de un cliente solo cambiaron cuando cambió su fecha de inserción;
+  176 de 187 traían fecha y cifras iguales). El Backup no trae
+  `DatosTelefonoCliente`: el teléfono de un cliente nuevo que solo viene ahí
+  sale de `fcTelefono`/`fcTelCel`. En el AdnPock7 no hay `ListaClientes`: se usa la
   `fechaCarga` de `MIC.ClustersAsignados`.
 - Un crédito nuevo (`fdFechaSurt` reciente) cambia de golpe requerido y
   atraso. No es un error: el cliente refinanció.
