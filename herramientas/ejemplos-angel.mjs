@@ -659,7 +659,9 @@ if (E.IA_CON_EJEMPLOS) {
     const jsug = await promptDe(crudoDe({ cliente: CLI, clave: '-KAp', hoja: { cifra: 'sugerido', pagoSugerido: '600' }, ahora: aLas(1, 15) }));
     const jlib = await promptDe({ ...crudoLibreRef({ nombre: 'Juan Perez', tel: '8347771199', ahora: aLas(1, 15) }), hoja: { nombre: 'Juan Perez', telefono: '8347771199', detalle: '', lineas: '', monto: '', dias: '', cuenta: '', oferta: '', escena: 'visita', resultado: 'hoy', presion: 'media', relacion: 'deudor', solucion: 'auto', extension: 'normal' } });
     const viñeta = js => (sec(js.systemPrompt, 'El cliente').match(/- Es tu primer mensaje[^\n]*/) || [''])[0];
-    ok(/la entrada ya trae tu presentación; después le das su cuenta, como en los ejemplos\.$/.test(viñeta(jsin)) && /no la presentes como su atraso/.test(viñeta(jsug)) && !/su atraso, como/.test(viñeta(jsug))
+    // (v461: con el orden que escoge JS, «le das su cuenta (en el orden de abajo)».)
+    ok((/la entrada ya trae tu presentación; después le das su cuenta, como en los ejemplos\.$/.test(viñeta(jsin)) || (P.TONO_POR_PRESION && /la entrada ya trae tu presentación; le das su cuenta \(en el orden de abajo\)\.$/.test(viñeta(jsin))))
+       && /no la presentes como su atraso/.test(viñeta(jsug)) && !/su atraso, como|su atraso \(en el orden/.test(viñeta(jsug))
        && (!jlib.gestor || jlib.gestor.forma !== 'angel' || /^- Es tu primer mensaje de hoy: la entrada ya trae tu presentación, como en los ejemplos\./.test(viñeta(jlib)))
        && jsug.gestor.prohibir.some(x => /no es su atraso/.test(x.txt)),
       'el primer mensaje dice lo que hay: sin monto, solo la cuenta; con sugerido, que no lo presente como su atraso; sin cuenta ni monto, solo presentarse', [viñeta(jsin), viñeta(jsug), viñeta(jlib)].join(' | '));
