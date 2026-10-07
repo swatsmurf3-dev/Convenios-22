@@ -390,6 +390,28 @@ export const ANGULOS_DIALOGO = [
          'Le pregunto cómo ha estado usted y qué pasó con sus pagos, si gusta me platica por aquí'] },
 ];
 
+// v461 r3 · Con el tono del chip, el ángulo de «Saber qué pasó» por presión: en
+// la prueba real los tres chips daban casi el mismo mensaje (todo lo demás es
+// fijo). Suave pregunta cómo ha estado; Media, la pregunta llana; Alta, que te
+// conteste hoy (sin pedirle dinero, hora ni visita, como siempre). Tres por
+// chip: el mismo cliente no repite el de sus dos últimos mensajes.
+export const ANGULOS_DIALOGO_ALTA = [
+  { id: 'hoysaber', nombre: 'Necesito saber hoy', clave: /\bhoy\b/i, claveTxt: 'que te conteste hoy',
+    ej: ['¿Qué pasó con sus pagos? Necesito saberlo hoy, le pido que me conteste por aquí',
+         '¿Me puede decir hoy qué pasó con sus pagos? Con eso reviso hoy mismo qué se puede hacer con su cuenta'] },
+  { id: 'hoyrevisar', nombre: 'Hoy reviso su cuenta', clave: /\bhoy\b/i, claveTxt: 'que hoy revisas su cuenta con lo que te diga',
+    ej: ['Hoy estoy revisando su cuenta, ¿me dice qué pasó con sus pagos? Le pido que me conteste el día de hoy',
+         '¿Qué fue lo que pasó con sus pagos? Le pido que me lo diga hoy para revisar su cuenta'] },
+  { id: 'hoyrespuesta', nombre: 'Su respuesta, hoy', clave: /\bhoy\b/i, claveTxt: 'que necesitas su respuesta hoy',
+    ej: ['Le escribo para que hoy mismo me diga qué pasó con sus pagos, ¿me lo platica por aquí?',
+         '¿Qué fue lo que pasó con su cuenta? Su respuesta la necesito hoy para revisarla'] },
+];
+export const ANGULOS_DIALOGO_POR_PRESION = {
+  suave: ANGULOS_DIALOGO.filter(a => ['saber', 'comova', 'preguntar'].includes(a.id)),
+  media: ANGULOS_DIALOGO.filter(a => ['preguntar', 'revisar', 'saber'].includes(a.id)),
+  alta: ANGULOS_DIALOGO_ALTA,
+};
+
 // ═════════════════════════════════════════════════════════════════
 // EL COMPROBANTE (la nota dice que ya pagó)
 // ═════════════════════════════════════════════════════════════════
@@ -426,6 +448,22 @@ export const ANGULOS_DOC = [
     ej: ['Si así lo prefiere, puedo pasar a su domicilio a recibir el pago.',
          'El pago puede recibirse en su domicilio, a la hora que me indique.'] },
 ];
+
+// v461 r3 · Con el tono del chip, los renglones de la notificación por presión:
+// en la prueba real los de en medio salían iguales con los tres chips (con Alta,
+// «con gusto se la aclaro»). Suave: atención, la vía y el domicilio; Media: los
+// cuatro; Alta: los hechos, que requiere atención hoy y el domicilio hoy.
+export const ANGULOS_DOC_POR_PRESION = {
+  suave: ANGULOS_DOC.filter(a => ['persona', 'regularizar', 'domicilio'].includes(a.id)),
+  media: ANGULOS_DOC,
+  alta: [
+    ANGULOS_DOC.find(a => a.id === 'hechos'),
+    { id: 'requiere', nombre: 'Requiere atención hoy', clave: /hoy|atenci[oó]n|regulariz/i, claveTxt: 'que su cuenta requiere atención el día de hoy',
+      ej: ['Su cuenta requiere atención el día de hoy para regularizarse.', 'Es necesario que su cuenta quede regularizada el día de hoy.'] },
+    { id: 'domhoy', nombre: 'Hoy en su domicilio', clave: /domicilio/i, claveTxt: 'que hoy puedes recibir el pago en su domicilio',
+      ej: ['Hoy mismo puedo pasar a su domicilio a recibir el pago.', 'El pago puede recibirse hoy mismo en su domicilio, a la hora que me indique.'] },
+  ],
+};
 
 // ═════════════════════════════════════════════════════════════════
 // EL RECADO A UNA REFERENCIA
@@ -470,6 +508,11 @@ export function cierres(hora, { forma = 'cobro', sit = 'visita', presion = 'medi
     { id: 'r1', texto: `se lo agradecería mucho, que tenga ${buen} ${dia}!` },
     { id: 'r2', texto: `le agradezco mucho su atención, que tenga excelente ${dia}!` },
     { id: 'r3', texto: `muchas gracias, que tenga ${buen} ${dia}!` },
+  ];
+  // v461 r3 · «Saber qué pasó» con Presión Alta (con el tono del chip): su respuesta es hoy.
+  if (forma === 'dialogo' && presion === 'alta') return [
+    { id: 'da1', texto: 'quedo pendiente de su respuesta el día de hoy.' },
+    { id: 'da2', texto: `quedo al pendiente de su respuesta hoy, que tenga ${buen} ${dia}.` },
   ];
   if (forma === 'cobro' && presion === 'alta') return [
     { id: 'a1', texto: 'quedo pendiente de su respuesta el día de hoy.' },
@@ -2026,10 +2069,14 @@ export function elegirVariacion(c, { fecha, hora = 9, evitar, evitarCierre } = {
   const forma = c.forma || 'cobro';
   const sit = c.situacion === 'seguimiento' ? 'seguimiento' : 'visita';
   const presion = c.presion || 'media';
+  // v461 r3 · Con el tono del chip, la presión elegida (no la encajada) escoge
+  // el ángulo de «Saber qué pasó» y de la notificación, y el cierre de «Saber
+  // qué pasó».
+  const chipT = TONO_POR_PRESION ? (c.presionChip || presion) : '';
 
   let lista;
-  if (forma === 'dialogo') lista = ANGULOS_DIALOGO;
-  else if (forma === 'documento') lista = ANGULOS_DOC;
+  if (forma === 'dialogo') lista = (chipT && ANGULOS_DIALOGO_POR_PRESION[chipT]) || ANGULOS_DIALOGO;
+  else if (forma === 'documento') lista = (chipT && ANGULOS_DOC_POR_PRESION[chipT]) || ANGULOS_DOC;
   else if (forma === 'comprobante') lista = ANGULOS_COMPROBANTE;
   else if (forma === 'recado') {
     const modo = c.recadoModo || 'favor';
@@ -2054,7 +2101,7 @@ export function elegirVariacion(c, { fecha, hora = 9, evitar, evitarCierre } = {
   const semana = lista.length % 7 === 0 ? Math.floor(d / 7) : 0;
   const angulo = tomar(lista, base + d * pa + semana, fuera, pa);
 
-  const cs = cierres(hora, { forma, sit, presion, modo: c.recadoModo });
+  const cs = cierres(hora, { forma, sit, presion: forma === 'dialogo' && chipT ? chipT : presion, modo: c.recadoModo });
   const pc = paso(base >>> 3, cs.length);
   const cierre = tomar(cs, (base >>> 8) + d * pc, fueraC, pc);
   // La forma de la entrada, la oración (una larga o dos cortas), los ejemplos
@@ -2152,7 +2199,11 @@ function promptChat(c, { yo, saludo, Saludo, la, angulo, cierre, giro, ej, anter
   const sit = seguimiento ? 'seguimiento' : 'visita';
   const corto = c.extension === 'corto';
   const detallado = c.extension === 'detallado';
-  const presion = forma === 'cobro' ? c.presion : (c.presion === 'alta' ? 'media' : c.presion);
+  // (v461 r3: con el tono del chip, «Saber qué pasó» también va con Alta:
+  // directo y serio, que te conteste hoy; sin pedirle dinero ni reclamarle.)
+  const presion = forma === 'cobro' ? c.presion
+    : TONO_POR_PRESION && forma === 'dialogo' && c.presionChip ? c.presionChip
+    : (c.presion === 'alta' ? 'media' : c.presion);
   const trato = [c.trato, c.saludo].filter(Boolean).join(' ');
   const conQuien = trato ? `, ${trato}` : '';
   const num = String(c.numCliente || '').trim();
@@ -2296,6 +2347,7 @@ function promptChat(c, { yo, saludo, Saludo, la, angulo, cierre, giro, ej, anter
   const sinHoyNota = !!(lectCobro && lectCobro.sinHoy);
   const busca0 = forma === 'dialogo'
     ? 'Que te cuente qué pasó con sus pagos. Hoy no cobras: no le pides dinero, ni hora, ni le hablas de pasar a su domicilio; preguntas y escuchas.'
+      + (presion === 'alta' ? ' Directo y serio: le pides que te conteste hoy, sin reclamarle.' : '')
     : forma === 'comprobante'
       ? 'Que te mande hoy la foto de su comprobante para revisar su pago. No le pides dinero ni le ofreces pasar: solo el comprobante.'
       : sugerido
@@ -2447,6 +2499,8 @@ Un solo párrafo, sin emojis ni firma. Responde solo con el texto del mensaje.`;
   if (alt) exigir.push({ src: alt.clave.source, flags: alt.clave.flags, txt: alt.claveTxt });
   if (c.oferta && c.cifrasOferta && c.cifrasOferta.length) exigir.push({ alguno: c.cifrasOferta, txt: 'las cifras de lo autorizado en el PAX' });
   // La pregunta abierta, directa o indirecta («quería saber qué pasó», «cuénteme»).
+  // (v461 r3) Con Alta, que conteste hoy.
+  if (forma === 'dialogo' && presion === 'alta') exigir.push({ src: '\\bhoy\\b', flags: 'i', txt: 'Presión alta: que te conteste hoy' });
   if (forma === 'dialogo') exigir.push({ src: '[¿?]|cu[ée]nteme|plat[ií]queme|\\bme\\s+(?:platica|cuenta|puede\\s+(?:platicar|contar))\\b|\\bquer[ií]a\\s+saber\\b|\\bme\\s+gustar[ií]a\\s+saber\\b|\\bpreguntarle\\b[^.]{0,40}\\bqu[ée]\\b', flags: 'i', txt: 'la pregunta abierta de qué pasó' });
   const prohibir = [];
   if (sugerido || c.oferta) prohibir.push({ src: 'parcial|aunque\\s+no\\s+sea|lo\\s+que\\s+(tenga|pueda)|a\\s+la\\s+mano', flags: 'i', txt: sugerido ? 'que puede ser menos de lo que le pides' : 'con lo autorizado del PAX no se ofrece un parcial' });
@@ -2608,11 +2662,36 @@ export const TONOS_ANGEL = {
     nombre: 'Presión alta',
     como: d => [
       'Firme y directo, con respeto. Sin rodeos y sin explicarle por qué le escribes antes de pasar.',
+      // (r3) En «No sé si ya pagó», firme sin dar por hecho que no pagó.
+      d.noSabe && 'No das por hecho que no ha pagado: le pides que hoy mismo te confirme, con su comprobante si ya pagó o con su abono de hoy si no.',
       // (Al que le molesta o le cuesta pagar, la firmeza no se exige: breve y sin presionar.)
       !d.molesto && !d.noPuede && `Que se note que tiene que quedar: «${d.firme}» (con tus palabras).`,
     ],
   },
 };
+
+// v461 r3 · EL LARGO, EN PALABRAS (Extensión × Presión). En la prueba real
+// con oraciones («de 3 a 4 oraciones») Corto salía del largo de Normal (Media
+// 64 palabras en los dos) o más largo (Alta, 78 contra 63): el modelo no cuenta
+// oraciones. En palabras, contando la entrada y la despedida, y la revisión lo
+// exige. Medido: sus 30 primeros mensajes van de 94 a 114 palabras (Suave
+// Normal) y sus 30 seguimientos de 61 a 92. Alta, como Media. A lo que el caso
+// obliga (lo que va tal cual, la alternativa, la nota, lo autorizado) se le
+// suman sus palabras (largoDelMensaje).
+// (Prueba real r3: con Suave el modelo escribe 110–120 en Detallado y 80 en
+// Corto; los rangos van a lo que logra, y la revisión deja un 10 % de holgura
+// —holguraDelLargo— para no caer al banco por cinco palabras.)
+export const LARGOS_ANGEL = {
+  primer: { suave: { corto: [50, 80], normal: [85, 125], detallado: [115, 165] }, media: { corto: [35, 60], normal: [55, 90], detallado: [85, 130] } },
+  seguimiento: { suave: { corto: [30, 55], normal: [55, 90], detallado: [80, 120] }, media: { corto: [25, 45], normal: [40, 70], detallado: [65, 100] } },
+};
+export const holguraDelLargo = ([min, max]) => [Math.round(min * 0.9), Math.round(max * 1.1)];
+export function largoDelMensaje({ tipo = 'primer', tono = 'media', extension = 'normal', extra = 0 } = {}) {
+  const t = LARGOS_ANGEL[tipo === 'seguimiento' ? 'seguimiento' : 'primer'];
+  const b = (t[tono === 'suave' ? 'suave' : 'media'] || t.media)[extension] || t.media.normal;
+  const e = Math.max(0, Math.round(extra));
+  return [b[0] + e, b[1] + e];
+}
 
 // Lo que explica por qué escribe antes de pasar, como lo dicen sus ejemplos
 // («no quisiera llegar dando por hecho…», «no quiero asumir…», «cualquiera de
@@ -2639,11 +2718,18 @@ export const ORDENES_ANGEL = [
 ];
 
 // La frase de la firmeza de Alta, rotada por JS (con una sola, salía calcada en
-// todos los mensajes Alta). La revisión acepta cualquiera.
+// todos los mensajes Alta). La revisión acepta cualquiera. (r3) En «No sé si
+// ya pagó» no da por hecho que no pagó: lo que tiene que quedar hoy es su
+// respuesta (el comprobante o su abono).
 export const FIRMES_ANGEL = [
   h => `Es importante que${h} quede su abono`,
   h => `Necesito que${h} quede su abono`,
   h => `Le pido que${h} quede su abono`,
+];
+export const FIRMES_NOSABE_ANGEL = [
+  h => `Le pido que${h} me confirme cómo va su pago`,
+  h => `Necesito que${h} me confirme si ya realizó su pago`,
+  h => `Es importante que${h} quede resuelto lo de su pago`,
 ];
 
 /**
@@ -2654,12 +2740,16 @@ export const FIRMES_ANGEL = [
 export function tonoDelMensaje(c, { lect = null, seg = false, comoPidio = '', dondeAndas = true, semilla = '', noSabe = false, breve = false,
                                    fijaAparte = false, diaFijo = false, pregunta = false, hoyTxt = ' hoy' } = {}) {
   if (!TONO_POR_PRESION) return null;
-  const chip = ['suave', 'media', 'alta'].includes(c.presion) ? c.presion : 'media';
+  // (r3: el chip tal como lo tocó el gestor; con Alta en «No sé si ya pagó» el
+  // árbitro lo encajaba a Media y salía igual.)
+  const chip0 = c.presionChip || c.presion;
+  const chip = ['suave', 'media', 'alta'].includes(chip0) ? chip0 : 'media';
   const tono = chip !== 'alta' && lect && lect.tono ? 'suave' : chip;
   const d = { molesto: c.tipo === 'molesto', dondeAndas, noSabe, breve, fijaAparte, diaFijo, pregunta };
   const ordenes = seg || comoPidio ? [] : ORDENES_ANGEL.filter(o => o.tonos.includes(tono) && (!o.si || o.si(d)));
   const o = ordenes.length ? ordenes[fnv(semilla + '|' + tono) % ordenes.length] : null;
-  const firme = FIRMES_ANGEL[fnv(semilla + '|firme') % FIRMES_ANGEL.length](hoyTxt);
+  const firmes = noSabe ? FIRMES_NOSABE_ANGEL : FIRMES_ANGEL;
+  const firme = firmes[fnv(semilla + '|firme') % firmes.length](hoyTxt);
   return { chip, tono, porNota: tono !== chip, orden: o ? { id: o.id, txt: o.txt(d) } : null, firme };
 }
 
@@ -2734,6 +2824,10 @@ function promptAngel(c, { sel, anteriores = [] }) {
     ? `Que${hoyTxt} quede su abono. Firme y directo, con respeto: sin rodeos y sin amenazas; le dices que pasas a su domicilio a recibirlo.`
     : T && T.tono === 'suave'
       ? `Lo que buscan sus ejemplos — cómo está · si ya pagó, su comprobante · si no, ${loQuePide || `con qué abono puede${diaPaso ? '' : ' y cuándo'}`} · pasar a su domicilio, según lo que te diga. Pídelo a la manera de UNO de los ejemplos, no con estas palabras, y sin prisa.`
+    : T && sugerido
+      // (r3: con «si no, su pago sugerido» el modelo lo metía a media oración
+      // —«si no, Su pago sugerido es de $600,»— y la revisión lo marcaba.)
+      ? `Su pago sugerido, en su propia oración (abajo) · si ya pagó, su comprobante · pasar a su domicilio a recibirlo. Pídelo con su voz, no con estas palabras, y al grano.`
     : T
       ? `Si ya pagó, su comprobante · si no, ${loQuePide || `su abono${noHoyLect ? '' : hoyTxt}`} · pasar a su domicilio a recibirlo. Pídelo con su voz, no con estas palabras, y al grano.`
     : `Lo mismo que buscan sus ejemplos de abajo — cómo va · si ya pagó, su comprobante · si no, ${
@@ -2893,13 +2987,19 @@ function promptAngel(c, { sel, anteriores = [] }) {
   else if (franjaNota) ademas.push(`Di que pasas ${franjaNota} (lo dice tu nota).`);
   else if (nocheSinNota && !c.oferta) ademas.push('Ya es de noche: si le dices que pasas a su domicilio, es mañana; no digas «hoy» ni «al rato» (en los ejemplos ya va así).');
   const ademasSec = ademas.length ? `\n\n## Además, en este mensaje\n${ademas.map(x => '- ' + x).join('\n')}` : '';
+  // v461 r3 · El largo en palabras (LARGOS_ANGEL), con lo que el caso obliga.
+  const palabrasDe = x => String(x || '').split(/\s+/).filter(Boolean).length;
+  const largo = T ? largoDelMensaje({ tipo: seg ? 'seguimiento' : 'primer', tono: T.tono, extension: breve ? 'corto' : c.extension === 'detallado' ? 'detallado' : 'normal',
+    extra: literales.reduce((n, l) => n + palabrasDe(l), 0) + 15 * ((alt ? 1 : 0) + (fijo ? 1 : 0) + (c.oferta ? 1 : 0))
+         + 10 * ((comoPidio ? 1 : 0) + (lect && lect.trato ? 1 : 0) + ademas.filter(x => /un parcial también está bien/.test(x)).length) }) : null;
   // v461 · El tono del chip (o el de la nota), después de los ejemplos y de la
   // nota, antes de «Además»: manda sobre los ejemplos. Con el orden de JS.
   const tonoSec = T ? `\n\n## El tono de este mensaje (manda sobre los ejemplos)\n${
     TONOS_ANGEL[T.tono].como({ noSabe, breve, detallado: c.extension === 'detallado', molesto: c.tipo === 'molesto', noPuede: c.tipo === 'noPuede',
                                abierta: !otraIdea, diaFijo: !!diaPaso, pregunta: /¿/.test(entradaTxt), firme: T.firme }).filter(Boolean)
       .map((x, i) => i ? x : `${T.porNota ? 'Como pide tu nota' : TONOS_ANGEL[T.tono].nombre}: ${minus(x)}`)
-      .concat(T.orden ? [T.orden.txt] : []).map(x => '- ' + x).join('\n')}` : '';
+      .concat(T.orden ? [T.orden.txt] : [])
+      .concat([`Largo: de ${largo[0]} a ${largo[1]} palabras en total, contando la entrada y la despedida.`]).map(x => '- ' + x).join('\n')}` : '';
 
   // Cuántas oraciones: las suyas, de 5 a 7 en el primer mensaje y de 3 a 6 en
   // el seguimiento, más lo que el caso agrega (r2: antes de los ejemplos, para
@@ -2928,13 +3028,14 @@ function promptAngel(c, { sel, anteriores = [] }) {
       : otraIdea
       ? '\n\nEscribe uno NUEVO para este cliente con su misma manera de escribir. Lo que pides no es lo de ellos: es lo de «Qué buscas» y lo de abajo. No copies ninguno ni sus frases largas.'
       : '\n\nEscribe uno NUEVO para este cliente con su misma manera y su misma idea; no copies ninguno ni sus frases largas.')
-    + (detallado ? (seg ? ` Un poco más completo que ellos: de 4 a ${7 + mas} oraciones en total, contando el saludo y la despedida.`
-      : ` Más completo que ellos: de 7 a ${9 + mas} oraciones en total, contando la entrada y la despedida (unas 110 a 130 palabras). Además de lo suyo, ${
+    // (r3: con el tono del chip, el largo va en palabras en «El tono de este mensaje».)
+    + (detallado ? (seg ? (T ? ' Un poco más completo que un seguimiento normal (el largo, abajo).' : ` Un poco más completo que ellos: de 4 a ${7 + mas} oraciones en total, contando el saludo y la despedida.`)
+      : `${T ? (T.tono === 'suave' ? ' Más completo que ellos (el largo, abajo).' : ' Más completo que un mensaje normal (el largo, abajo).') : ` Más completo que ellos: de 7 a ${9 + mas} oraciones en total, contando la entrada y la despedida (unas 110 a 130 palabras).`} Además de lo suyo, ${
         // (v461: con Media y Alta no se explica por qué escribe antes de pasar.)
         !T || T.tono === 'suave' ? 'di por qué le escribes antes de pasar y que, si ya pagó, puede que todavía no se refleje'
         : T.tono === 'media' ? 'dile que te diga a qué hora le encuentras y que, en cuanto te mande su comprobante, lo revisas'
         : 'dile que te confirme a qué hora le encuentras'}.`) : '')
-    + (breve ? ` Más breve que ellos: de 3 a ${4 + mas} oraciones en total, contando el saludo, la despedida y las que van tal cual (abajo). Quita las explicaciones de por qué escribe antes de pasar; ${[cuenta && 'la cuenta', monto && 'el monto', 'lo que pides'].filter(Boolean).join(', ').replace(/, ([^,]+)$/, ' y $1')} se quedan.` : '');
+    + (breve ? ` Más breve que ellos${T ? ' (el largo, abajo)' : `: de 3 a ${4 + mas} oraciones en total, contando el saludo, la despedida y las que van tal cual (abajo)`}. Quita las explicaciones de por qué escribe antes de pasar; ${[cuenta && 'la cuenta', monto && 'el monto', 'lo que pides'].filter(Boolean).join(', ').replace(/, ([^,]+)$/, ' y $1')} se quedan.` : '');
   // r2 · En el seguimiento, lo que ya le escribiste (sin comillas, para que no
   // lo copie): la revisión le tumba la frase igual a ese mensaje.
   const anterior = seg && Array.isArray(anteriores) && anteriores.length ? String(anteriores[anteriores.length - 1]) : '';
@@ -3039,6 +3140,13 @@ Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de
                                                 txt: 'Presión suave: sin prisa («es importante que», «necesito que», «le pido que» y «sin falta» no van); pídelo sin urgencia' });
   if (T && T.tono === 'media') prohibir.push({ src: (noSabe ? '' : '(?<![\\p{L}])quiz[aá]s?(?![\\p{L}])|\\bpuede\\s+(?:ser\\s+)?que\\s+ya\\b|\\ba\\s+lo\\s+mejor\\s+ya\\b|') + EXPLICA_SRC, flags: 'iu',
                                                 txt: `Presión media: al grano, sin explicarle por qué le escribes antes de pasar${noSabe ? '' : ' ni decirle que a lo mejor ya pagó'}` });
+  // v461 r3 · El largo (Extensión): fuera del rango, la corrección lo dice.
+  // (La de arriba es una búsqueda que no consume: no cita el mensaje entero.)
+  if (largo) {
+    const [lmin, lmax] = holguraDelLargo(largo);
+    prohibir.push({ src: `^(?=\\s*(?:\\S+\\s+){${lmax}}\\S)`, flags: '', enTodo: true, txt: `Largo: pasa de ${lmax} palabras; este mensaje va de ${largo[0]} a ${largo[1]} (quita lo que se repite o explica de más)` });
+    exigir.push({ src: `^\\s*(?:\\S+\\s+){${lmin - 1}}\\S`, flags: '', txt: `el largo: de ${largo[0]} a ${largo[1]} palabras (quedó más corto)` });
+  }
   if (T && T.tono === 'alta') {
     prohibir.push({ src: EXPLICA_SRC, flags: 'i', txt: 'Presión alta: sin rodeos ni explicarle por qué le escribes antes de pasar' });
     if (c.tipo !== 'molesto' && c.tipo !== 'noPuede') exigir.push({ src: '\\bes\\s+importante\\b|' + NO_NEG + '\\bnecesito\\s+que\\b|' + NO_NEG + '\\ble\\s+pido\\s+que\\b|\\bsin\\s+falta\\b|\\bhoy\\s+mismo\\b|\\bel\\s+d[ií]a\\s+de\\s+hoy\\b', flags: 'i',
@@ -3084,7 +3192,7 @@ Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de
     fijas: [], angulo: 'angel', clave: null, claveTxt: '', cierre: '', cierreId: '', noDecir: null, cuando,
     revision: { forma: 'angel', preguntas: true, lista: 'angel', exigir, prohibir, literales, libres, anteriores,
                 nombresCliente: [c.nombre, tn, sel.nombre].filter(Boolean), textosEjemplo: sel.textos.slice(),
-                ...(T ? { tonoAngel: T.tono, ordenAngel: T.orden ? T.orden.id : '' } : {}) },
+                ...(T ? { tonoAngel: T.tono, ordenAngel: T.orden ? T.orden.id : '', largoAngel: largo, literalFlexible: true } : {}) },
   };
 }
 
@@ -3097,7 +3205,19 @@ function promptDocumento(c, { yo, angulo, giro, ej }) {
   const titulo = TITULOS_DOC[giro(4) % TITULOS_DOC.length];
   const cta = `su crédito con Banco Azteca${num ? ` (${num})` : ''}`;
   const conDias = dias ? `, con ${dias} ${dias === 1 ? 'día' : 'días'} de atraso` : '';
-  const primeras = monto
+  // v461 r3 · Con el tono del chip, cada presión su documento: el árbitro
+  // encajaba Suave a Media y Media y Alta solo diferían en la consecuencia.
+  //   suave  cordial: «presenta un atraso», sin consecuencias, se pone a sus
+//          órdenes (la vigencia de la oferta, si la hay, sí va: es verdad)
+  //   media  el de siempre: «vencido y exigible», su respuesta hoy
+  //   alta   «vencido y exigible», «es indispensable su respuesta hoy» y la
+  //          consecuencia real
+  const chipDoc = TONO_POR_PRESION ? (c.presionChip || c.presion) : '';
+  // (Suave: «presenta un atraso de 45 días, por $1,460.», sin «atraso» dos veces.)
+  const atrasoS = [dias ? `${dias} ${dias === 1 ? 'día' : 'días'}` : '', monto ? (dias ? `por ${monto}` : monto) : ''].filter(Boolean).join(', ');
+  const primeras = chipDoc === 'suave'
+    ? [`Le informo que ${cta} presenta un atraso${atrasoS ? ' de ' + atrasoS : ''}.`, `Por este medio le informo que ${cta} registra un atraso${atrasoS ? ' de ' + atrasoS : ''}.`]
+    : monto
     ? [`Le informo que ${cta} registra un saldo vencido y exigible de ${monto}${conDias}.`,
        `Por este medio le informo que ${cta} presenta un adeudo vencido y exigible de ${monto}${conDias}.`,
        `Le comunico que ${cta} se encuentra vencido y exigible por ${monto}${conDias}.`]
@@ -3119,7 +3239,15 @@ function promptDocumento(c, { yo, angulo, giro, ej }) {
   // (lo que dura la autorización, según Angel: SITUACIONES_V2, la notificación).
   const plazo = (String(c.oferta || '').match(/(\d+)\s*(?:h|hrs?|horas?)\b/i) || [])[1] || '24';
   const vigencia = !c.oferta ? '' : `La cantidad autorizada puede cubrirse dentro de las próximas ${plazo} horas; concluido ese término, la autorización se pierde y tendría que solicitarse de nuevo, sin garantía de los mismos términos.`;
-  const peticiones = c.oferta
+  const peticiones = chipDoc === 'suave'
+    ? (c.oferta ? ['Quedo a sus órdenes para confirmar si acepta la oferta autorizada; le agradeceré su respuesta.', 'Le agradeceré su respuesta para confirmar si acepta la oferta autorizada.']
+                : ['Quedo a sus órdenes para acordar con usted la forma de regularizar su cuenta; le agradeceré su respuesta.',
+                   'Le agradeceré comunicarse conmigo para acordar la forma de regularizar su cuenta.'])
+    : chipDoc === 'alta'
+    ? (c.oferta ? ['Es indispensable su respuesta el día de hoy para confirmar si acepta la oferta autorizada.', 'Requiero su respuesta el día de hoy, sin falta, para confirmar la oferta autorizada.']
+                : ['Es indispensable su respuesta el día de hoy, indicando la cantidad con la que regularizará su cuenta.',
+                   'Requiero su respuesta el día de hoy, sin falta, con el importe con el que regularizará su adeudo.'])
+    : c.oferta
     ? ['Le solicito su respuesta el día de hoy para confirmar si acepta la oferta autorizada.', 'Solicito su respuesta el día de hoy para confirmar la oferta autorizada.']
     : ['Le solicito su respuesta el día de hoy, indicando la cantidad con la que regularizará su cuenta.',
        'Solicito su respuesta el día de hoy con el importe con el que regularizará su adeudo.',
@@ -3141,7 +3269,10 @@ function promptDocumento(c, { yo, angulo, giro, ej }) {
   // Un ángulo DISTINTO por renglón: con uno solo, los dos renglones decían lo
   // mismo con otras palabras (prueba real de la v424).
   const angs = [];
-  for (let i = 0; i < nAng; i++) angs.push(ANGULOS_DOC[(ANGULOS_DOC.indexOf(angulo) + i * paso(giro(20), ANGULOS_DOC.length)) % ANGULOS_DOC.length]);
+  // (r3: con el tono del chip, de la lista de su presión, la misma que escogió el ángulo.)
+  const listaDoc = (chipDoc && ANGULOS_DOC_POR_PRESION[chipDoc]) || ANGULOS_DOC;
+  const i0 = Math.max(0, listaDoc.indexOf(angulo));
+  for (let i = 0; i < nAng; i++) angs.push(listaDoc[(i0 + i * paso(giro(20), listaDoc.length)) % listaDoc.length]);
   const angsUnicos = [...new Set(angs)];
   if (nAng) piezas.push(nAng === 1 ? 'UN renglón desde el ángulo de abajo' : `${nAng} renglones, cada uno desde uno de los ángulos de abajo, en ese orden`);
   const cuerpo = [`«${primera}»`, ...(acuerdo ? [`«${acuerdo}»`] : []), ...(consec ? [`«${consec}»`] : []),
@@ -3154,7 +3285,8 @@ function promptDocumento(c, { yo, angulo, giro, ej }) {
 Eres ${yo || 'el gestor'}, gestor de cobranza de Banco Azteca en Ciudad Victoria. Le mandas por WhatsApp una NOTIFICACIÓN ESCRITA: se lee como documento, no como chat.
 
 ## Qué buscas
-Que el cliente responda hoy con la cantidad con la que va a regularizar su cuenta${c.oferta ? ' (o que tome lo autorizado en el PAX)' : ''}. Informas su situación; no amenazas.
+${chipDoc === 'suave' ? `Que el cliente se comunique contigo para regularizar su cuenta${c.oferta ? ' (o que tome lo autorizado en el PAX)' : ''}. Informas su situación con cortesía y sin consecuencias.`
+  : `Que el cliente responda hoy con la cantidad con la que va a regularizar su cuenta${c.oferta ? ' (o que tome lo autorizado en el PAX)' : ''}. Informas su situación; no amenazas.${chipDoc === 'alta' ? ' Firme: su respuesta es hoy.' : ''}`}
 
 ## El documento, en este orden (un renglón por línea)
 ${orden}
@@ -3399,7 +3531,7 @@ function cifrasDeOferta(oferta) {
  * El caso del prompt a partir de la entrada de armarCobranza (o de la del
  * número libre), o null si este prompt no aplica y va el de siempre.
  */
-export function casoGestorIA(entrada, { ahora } = {}) {
+export function casoGestorIA(entrada, { ahora, presionChip = '' } = {}) {
   const e = entrada || {};
   if (e.tipo && e.tipo !== 'cobranza') return null;
   const o = e.opciones || {};
@@ -3471,6 +3603,14 @@ export function casoGestorIA(entrada, { ahora } = {}) {
   const ac = o.acuerdo;
   const caso = {
     forma, origen, situacion, presion, extension, frases, tipo, solucion, oferta, cifrasOferta: cifrasDeOferta(oferta), nota: forma === 'recado' ? '' : nota,
+    // v461 r3 · El chip tal como lo tocó el gestor: el árbitro encaja «No sé si
+    // ya pagó» y «Saber qué pasó» a Media con Alta, y la notificación a Media
+    // con Suave, y el chip no hacía nada (Angel: «que cada chip cumpla su
+    // función»). Con el tono del chip, esas formas lo usan a su manera.
+    // (El de la hoja cruda —ejemplos-angel.mjs lo lee del crudo—, porque el
+    // teléfono y desdeCrudoIA mandan `tono` ya encajado; sin crudo, `tono`.)
+    ...(TONO_POR_PRESION ? { presionChip: ['suave', 'media', 'alta'].includes(String(presionChip)) ? String(presionChip)
+                                         : ['suave', 'media', 'alta'].includes(String(o.tono)) ? String(o.tono) : presion } : {}),
     trato, saludo, nombre: nombreTxt, nombreCompleto: enTitulo(nombreTxt),
     numCliente, monto, sugerido: forma === 'cobro' ? sugerido : 0, dias,
     diaPago: String(cliente.diaPago || ''), consecuencia,
@@ -3550,8 +3690,8 @@ export const PALANCA_CIERRE_IA = 'gestor-cierre:';
  * Los prompts de este camino, con la forma que devuelve armarCobranza, o null
  * si no aplica. `gestor` viaja a la revisión (opciones.gestor → vGestor).
  */
-export function armarGestorIA(entrada, { ahora, ejemplos = null, recado = null } = {}) {
-  const c = casoGestorIA(entrada, { ahora });
+export function armarGestorIA(entrada, { ahora, ejemplos = null, recado = null, presionChip = '' } = {}) {
+  const c = casoGestorIA(entrada, { ahora, presionChip });
   if (!c) return null;
   const o = entrada.opciones || {};
   const mem = entrada.memoria || {};

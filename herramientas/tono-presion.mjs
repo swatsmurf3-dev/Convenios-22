@@ -36,6 +36,11 @@
 //   E · el interruptor: con CONVAU_TONO=apagado, nada del tono y la v460
 //       byte por byte (con la historia de git, sin --sin-historia) en la
 //       matriz de chips, extensiones, situaciones, notas y gestores
+//   G · lo que encontró la prueba real (r3): el largo en palabras por chip y
+//       extensión (y la revisión que lo exige), «Saber qué pasó» y la
+//       notificación por chip, el chip de la hoja cruda (Alta en «No sé si ya
+//       pagó», el número libre), el sugerido primero, lo que va tal cual pegado
+//       tras «;» con minúscula (la consecuencia de Alta)
 //   F · lo que encontró la revisión de 60 prompts (r2): el orden no choca con
 //       «No sé si ya pagó», el sugerido, el PAX, Corto ni la entrada que ya
 //       pregunta; Detallado con Media sin lo que el tono prohíbe; Alta sin
@@ -263,10 +268,21 @@ function opcionesDe(entrada, gestor) {
 }
 const criticos = gr => gr.criticos.map(r => r.id + ': ' + r.detalle.slice(0, 200)).join(' | ');
 /** Un mensaje para el cliente del prompt: su entrada, su cuenta y su monto, lo que pide, `extra` y la despedida. */
-function mensaje(pr, extra = '') {
+// (r3: con oraciones neutras hasta el largo que pide el prompt, «Largo: de X a Y palabras».)
+const RELLENO = ['Con lo que me diga me organizo para pasar a su domicilio.', 'Por aquí mismo me puede contestar cuando lo vea.',
+  'Así sé cómo organizar el resto de mi ruta.', 'Con eso su cuenta queda bien registrada.', 'Ando revisando las cuentas de mi recorrido por su zona.',
+  'Con su respuesta dejo anotado lo que corresponde.', 'En cuanto me conteste lo reviso con calma.'];
+const palabras = t => String(t || '').split(/\s+/).filter(Boolean).length;
+function mensaje(pr, extra = '', { sinRelleno = false } = {}) {
   const ent = (pr.systemPrompt.match(/Empieza así, tal cual \([^)]*\): «([^»]+)»/) || [])[1] || 'Buenas tardes. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca.';
-  const cuerpo = 'Su cuenta *#01-01-09300-1774740* todavía me aparece con *$1,375* de atraso. Si ya realizó su pago, mándeme su comprobante para revisarlo; si no, dígame con qué abono puede y paso a su domicilio a recibirlo.';
-  return [ent, cuerpo, extra, 'Que tenga una excelente tarde.'].filter(Boolean).join(' ');
+  // (La cuenta y el monto, los del prompt: «Su cuenta, con # y en negritas: *…*», «Su atraso, en negritas: *…*».)
+  const cuenta = (pr.systemPrompt.match(/Su cuenta, con # y en negritas: \*([^*]+)\*/) || [])[1] || '#01-01-09300-1774740';
+  const monto = (pr.systemPrompt.match(/Su atraso, en negritas: \*([^*]+)\*/) || [])[1] || '$1,375';
+  const cuerpo = `Su cuenta *${cuenta}* todavía me aparece con *${monto}* de atraso. Si ya realizó su pago, mándeme su comprobante para revisarlo; si no, dígame con qué abono puede y paso a su domicilio a recibirlo.`;
+  const min = Number((pr.systemPrompt.match(/Largo: de (\d+) a \d+ palabras/) || [])[1] || 0);
+  const partes = [ent, cuerpo, extra];
+  for (let i = 0; !sinRelleno && i < RELLENO.length && palabras(partes.join(' ')) + 5 < min + 3; i++) partes.push(RELLENO[i]);
+  return [...partes, 'Que tenga una excelente tarde.'].filter(Boolean).join(' ');
 }
 if (P.TONO_POR_PRESION) {
   console.log('\nD · la revisión mide el tono');
@@ -352,6 +368,68 @@ if (P.TONO_POR_PRESION) {
   // El primer mensaje con orden no dice «después le das…, como en los ejemplos» (el orden va abajo).
   const conOrden = todos({ id: 'co' }, 'media').filter(p => p.gestor.ordenAngel);
   ok(conOrden.length && conOrden.every(p => /le das su cuenta y su atraso \(en el orden de abajo\)/.test(p.systemPrompt) && !/después le das su cuenta/.test(p.systemPrompt)), 'con el orden de JS, «El cliente» no fija otro («después le das…»)');
+}
+
+// ── G · LA PRUEBA REAL (r3): EL LARGO, «SABER QUÉ PASÓ», LA NOTIFICACIÓN Y EL CHIP CRUDO ──
+// La corrida con el modelo real (36 mensajes) encontró: Corto del largo de
+// Normal (o más largo); «Saber qué pasó» casi igual con los tres chips; los
+// renglones de la notificación iguales; Alta en «No sé si ya pagó» como Media
+// (el chip llega encajado: se lee de la hoja cruda); el sugerido a media oración.
+if (P.TONO_POR_PRESION) {
+  console.log('\nG · lo que encontró la prueba real (r3)');
+  const largoDe = pr => (pr.systemPrompt.match(/Largo: de (\d+) a (\d+) palabras/) || []).slice(1).map(Number);
+  // El largo: Corto < Normal < Detallado con cada chip, en el prompt y en la revisión.
+  const escalones = [];
+  for (const tono of TONOS) {
+    const L = ['corto', 'normal', 'detallado'].map(x => largoDe(armar(M, { id: 'l', o: { extension: x } }, tono).pr));
+    // (Los rangos se tocan —el modelo no escribe al número—, pero cada escalón empieza y acaba más arriba que el anterior.)
+    if (!(L.every(l => l.length === 2) && L[0][0] < L[1][0] && L[1][0] < L[2][0] && L[0][1] < L[1][1] && L[1][1] < L[2][1])) escalones.push(tono + ' ' + JSON.stringify(L));
+  }
+  ok(!escalones.length, 'el largo en palabras sube de Corto a Normal a Detallado con cada chip (y Suave más largo que Media y Alta)', escalones.join(' | '));
+  const prL = armar(M, { id: 'l', o: { extension: 'corto' } }, 'media');
+  const [mn, mx] = largoDe(prL.pr);
+  const largoMal = G.validarSalidaIA(mensaje(prL.pr, RELLENO.join(' ') + ' ' + RELLENO.join(' ')), opcionesDe(prL.e, prL.pr.gestor));
+  negativa(!largoMal.ok && largoMal.criticos.some(r => /Largo: pasa de \d+ palabras/.test(r.detalle)), `Corto con Media (${mn}–${mx} palabras): un mensaje de Normal largo cae por el largo`, criticos(largoMal));
+  const prN = armar(M, { id: 'l' }, 'suave');
+  const cortoMal = G.validarSalidaIA(mensaje(prN.pr, '', { sinRelleno: true }), opcionesDe(prN.e, prN.pr.gestor));
+  negativa(!cortoMal.ok && cortoMal.criticos.some(r => /el largo: de \d+ a \d+ palabras \(quedó más corto\)/.test(r.detalle)), 'Normal con Suave: un mensaje de Corto cae por quedar corto', criticos(cortoMal));
+  // «Saber qué pasó»: el ángulo y el cierre de la presión elegida.
+  const dlg = Object.fromEntries(TONOS.map(t => [t, armar(M, { id: 'dlg', o: { etapa: 'dialogo' } }, t).pr]));
+  ok(TONOS.every(t => P.ANGULOS_DIALOGO_POR_PRESION[t].some(a => a.id === dlg[t].gestor.angulo)) && /te conteste hoy/.test(dlg.alta.systemPrompt) && /el día de hoy|respuesta hoy/.test(dlg.alta.gestor.cierre || ''),
+    `«Saber qué pasó»: cada chip con sus ángulos (${TONOS.map(t => dlg[t].gestor.angulo).join(' · ')}) y, con Alta, que conteste hoy`);
+  // La notificación: la primera y la última oración y los renglones por presión.
+  const doc = Object.fromEntries(TONOS.map(t => [t, armar(M, { id: 'doc', o: { etapa: 'notificacion', atraso: 45 } }, t).pr]));
+  ok(/presenta un atraso de 45 días, por \$1,375\./.test(doc.suave.systemPrompt) && !/vencido y exigible/.test(doc.suave.systemPrompt)
+     && /vencido y exigible/.test(doc.media.systemPrompt) && /indispensable|Requiero su respuesta/.test(doc.alta.systemPrompt) && !/indispensable|Requiero/.test(doc.media.systemPrompt)
+     && !/con gusto se la aclaro|Para cualquier aclaración/.test(doc.alta.systemPrompt),
+    'la notificación: Suave «presenta un atraso» sin «vencido y exigible»; Media como siempre; Alta «indispensable» o «requiero» y sin «con gusto se la aclaro»');
+  // El chip crudo: con Alta en «No sé si ya pagó», el teléfono manda `tono` encajado (Media); el de la hoja cruda manda.
+  const eNs = entradaCon({ etapa: 'seguimiento', tono: 'media' });
+  const conCrudo = E.armarGestorConEjemplos(eNs, { ahora: TARDE, crudo: { tipo: 'cobranza', hoja: { tono: 'alta' } } });
+  const sinCrudo = E.armarGestorConEjemplos(eNs, { ahora: TARDE });
+  ok(conCrudo.gestor.tonoAngel === 'alta' && /No das por hecho que no ha pagado/.test(conCrudo.systemPrompt) && sinCrudo.gestor.tonoAngel === 'media',
+    '«No sé si ya pagó» con Alta: el chip de la hoja cruda manda (firme sin dar por hecho que no pagó); sin crudo, el encajado');
+  const eLib = { ...entradaCon({ variante: 'libre', etapa: 'dialogo', tono: 'media' }) };
+  const libAlta = E.armarGestorConEjemplos(eLib, { ahora: TARDE, crudo: { tipo: 'libre', hoja: { presion: 'alta' } } });
+  ok(libAlta && /te conteste hoy/.test(libAlta.systemPrompt), '«Un número libre» → «Saber qué pasó» con Alta: el chip de su hoja cruda (presion) manda');
+  // La consecuencia de Alta pegada tras «;» con minúscula (como la escribía el modelo): vale, y «intereses» no cuenta como suyo.
+  // (La consecuencia rota por cliente y día —un día de cada tres ninguna—: el primer cliente que la trae.)
+  let prC = null, lit = '';
+  for (let i = 0; i < 12 && !lit; i++) {
+    prC = armar(M, { id: 'cs', o: { atraso: 30 } }, 'alta', { c: { numCliente: `01-01-09300-${String(1774740 + i * 7).padStart(7, '0')}` } });
+    lit = (prC.pr.gestor.literales || []).find(x => /Mientras no se ponga/.test(x)) || '';
+  }
+  if (lit) {
+    const pegada = mensaje(prC.pr, 'Es importante que hoy quede su abono; ' + G.literalEnMinusculaIA(lit) + '.');
+    const grP = G.validarSalidaIA(pegada, opcionesDe(prC.e, prC.pr.gestor));
+    ok(prC.pr.gestor.literalFlexible === true && grP.ok, 'Alta: la consecuencia pegada tras «;» con minúscula pasa (y «intereses» no se tacha)', criticos(grP));
+    const mayus = mensaje(prC.pr, 'Es importante que hoy quede su abono, ' + lit.replace(/\.$/, '') + ', y paso hoy.');
+    negativa(!G.validarSalidaIA(mayus, opcionesDe(prC.e, prC.pr.gestor)).ok, 'a media oración con mayúscula («…, Mientras no se ponga…, y paso») no pasa');
+    negativa(!G.validarSalidaIA(pegada, opcionesDe(prC.e, { ...prC.pr.gestor, literalFlexible: false })).ok, 'sin literalFlexible (la v460), la pegada no pasaba');
+  } else mal('Alta con 30 días: sin la consecuencia tal cual para probar');
+  // El sugerido va primero en «Qué buscas», en su propia oración.
+  const sg = armar(M, { id: 'sg', o: { montoPropuesto: 600 } }, 'media').pr.systemPrompt;
+  ok(/## Qué buscas\nSu pago sugerido, en su propia oración/.test(sg) && !/si no, su pago sugerido/.test(sg), 'con el sugerido, «Qué buscas» lo pone primero y en su propia oración (no «si no, su pago sugerido»)');
 }
 
 // ── E · EL INTERRUPTOR ─────────────────────────────────────────────────

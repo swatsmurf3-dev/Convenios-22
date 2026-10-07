@@ -389,14 +389,56 @@ function obedienteDe(sys, { cual = 0 } = {}) {
   const entrada = d.entrada || oracionesDe(paraEsteCliente(d.ejemplos[k0], d)).filter(x => CORT_INI.test(x) || /Banco Azteca/.test(x)).join(' ');
   const desp = oracionesDe(d.ejemplos[k0]).pop();
   let t = [entrada, paraEsteCliente(elegidas.join(' '), d), ...extrasDe(sys, d)].join(' ');
-  if (/Más completo que ellos: de 7/.test(sys)) t += ' Le escribo antes de pasar para no llegar sin avisarle. Si ya pagó, puede que todavía no me aparezca reflejado.';
+  if (/Más completo que ellos(?:: de 7| \(el largo, abajo\))/.test(sys)) t += ' Le escribo antes de pasar para no llegar sin avisarle. Si ya pagó, puede que todavía no me aparezca reflejado.';
   // (Como un modelo que escribe con sus palabras: si aun así se parece a uno, una oración suya más.)
-  for (const x of ['Le aviso con tiempo para organizar mi recorrido.', 'Así sé cómo organizarme el resto del día.', 'Con lo que me diga, me organizo.', 'Quiero saber cómo va con su cuenta.', 'Le escribo con calma para saber qué le queda mejor.'])
+  const prot0 = new Set(extrasDe(sys, d).flatMap(x => oracionesDe(String(x || ''))).map(x => x.trim()));
+  const contraCalco = ['Le aviso con tiempo para organizar mi recorrido.', 'Así sé cómo organizarme el resto del día.', 'Con lo que me diga, me organizo.', 'Quiero saber cómo va con su cuenta.', 'Le escribo con calma para saber qué le queda mejor.'];
+  for (const x of contraCalco)
     if (G.calcoAngelIA(t + ' ' + desp, d.ejemplos, { literales: d.literales }).parte >= G.CALCO_TOPE_IA) t += ' ' + x;
-  return (t + ' ' + desp).replace(/\s{2,}/g, ' ').replace(/\s+([,.])/g, '$1');
+  const calca = x => G.calcoAngelIA(x, d.ejemplos, { literales: d.literales }).parte >= G.CALCO_TOPE_IA;
+  let r = largoDelPrompt(sys, t, desp, { protegidas: [entrada, ...extrasDe(sys, d), ...contraCalco], calca });
+  // v461 r3 · Recortada al largo, si lo que queda es casi la oración del ejemplo con
+  // la cuenta y el monto, esa con sus palabras (los mismos datos).
+  if (calca(r) && /- Largo: de \d+ a \d+ palabras/.test(sys) && (d.cuenta || d.monto)) {
+    const datoNeutro = d.cuenta ? `Su cuenta *${d.cuenta}* todavía me aparece${d.monto ? ` con *${d.monto}* de atraso` : ''}.` : `Todavía me aparece un atraso de *${d.monto}*.`;
+    const sinEj = oracionesDe(r).filter(x => !/\*[#$]/.test(x) || prot0.has(x.trim()));
+    sinEj.splice(Math.min(sinEj.length - 1, oracionesDe(entrada).length), 0, datoNeutro);
+    r = largoDelPrompt(sys, sinEj.slice(0, -1).join(' '), desp, { protegidas: [entrada, datoNeutro, ...extrasDe(sys, d), ...contraCalco], calca });
+  }
+  return r;
+}
+// v461 r3 · El largo que pide el prompt («Largo: de X a Y palabras», con el tono
+// del chip), como lo cumpliría un modelo obediente: de más, fuera oraciones del
+// medio (nunca la entrada, la cuenta, el monto ni lo que va tal cual); de menos,
+// oraciones neutras suyas. Sin el rango (apagado), como siempre.
+const RELLENO_LARGO = ['Con lo que me diga dejo todo en orden.', 'Por aquí mismo me puede contestar cuando lo vea.',
+  'Así sé cómo organizar el resto del día.', 'Con su respuesta dejo anotado lo que corresponde.', 'En cuanto me conteste lo reviso con calma.',
+  'Le escribo para tenerlo presente.', 'Con eso tengo todo claro.', 'Se lo agradezco de antemano.'];
+function largoDelPrompt(sys, t, desp, { protegidas = [], calca = null } = {}) {
+  const limpiar = x => x.replace(/\s{2,}/g, ' ').replace(/\s+([,.])/g, '$1');
+  const lg = (String(sys).match(/Largo: de (\d+) a (\d+) palabras/) || []).slice(1).map(Number);
+  if (lg.length !== 2) return limpiar(t + ' ' + desp);
+  const pal = x => String(x).split(/\s+/).filter(Boolean).length;
+  const prot = new Set(protegidas.flatMap(x => oracionesDe(String(x || ''))).map(x => x.trim()));
+  let o = oracionesDe(limpiar(t));
+  const libres = () => o.map((x, i) => i).filter(i => !prot.has(o[i].trim()) && !/\*/.test(o[i]));
+  // De más: fuera las más largas de las que vienen de los ejemplos (las que más calcan).
+  while (pal(o.join(' ') + ' ' + desp) > lg[1] && libres().length) { const i = libres().sort((a, b) => o[b].length - o[a].length)[0]; o.splice(i, 1); }
+  let k = 0;
+  const rellenar = () => { while (k < RELLENO_LARGO.length && pal(o.join(' ') + ' ' + desp) < lg[0]) o.push(RELLENO_LARGO[k++]); };
+  rellenar();
+  // Si lo que quedó calca un ejemplo, una de sus oraciones por una neutra (como un modelo que reescribe).
+  for (let n = 0; calca && n < 4 && calca(limpiar(o.join(' ') + ' ' + desp)) && libres().length; n++) {
+    const i = libres().filter(j => !RELLENO_LARGO.includes(o[j])).sort((a, b) => o[b].length - o[a].length)[0];
+    if (i === undefined) break;
+    o.splice(i, 1); rellenar();
+  }
+  return limpiar(o.join(' ') + ' ' + desp);
 }
 // El único crítico es el calco (lo que copiaDe tiene que dar).
-const soloCalco = gr => gr.criticos.length > 0 && gr.criticos.every(r => r.id === 'gestor' && String(r.detalle).replace(/\.$/, '').split(' | ').every(x => /^Es casi el Ejemplo \d/.test(x)));
+// (v461 r3: un ejemplo copiado entero puede pasar del largo que pide el chip; eso también es suyo, no de su manera.)
+const soloCalco = gr => gr.criticos.length > 0 && gr.criticos.every(r => r.id === 'gestor' && String(r.detalle).replace(/\.$/, '').split(' | ').every(x => /^Es casi el Ejemplo \d/.test(x) || /^Eso no va: Largo: pasa de|^Falta el largo:/.test(x)))
+  && gr.criticos.some(r => /Es casi el Ejemplo \d/.test(r.detalle));
 // v460 (fase 2) · El recado. copiaRecado reescribe un ejemplo del prompt con
 // los nombres de ESTA referencia y de a quien busca (los de ejemplo salen de
 // los grupos de recados-banco.mjs), sin cambiar nada más: un calco (r3). El
@@ -497,7 +539,8 @@ if (E.IA_CON_EJEMPLOS) {
     const js = await promptDe(crudoDe({ cliente: cli, clave: '-KA', hoja, ahora: aLas(1, hora || 15) }));
     const f = revisarEjemplos(js, { n, tipo: 'primer', cliente: cli, franja });
     if (f.length) fallasA.push(nom + ': ' + f.join(', '));
-    if (/molesta|Corto/.test(nom) && !/Más breve que ellos: de 3 a 4 oraciones/.test(js.systemPrompt)) fallasA.push(nom + ': sin «más breve»');
+    // (v461 r3: con el tono del chip, el largo va en palabras: «Más breve que ellos (el largo, abajo)».)
+    if (/molesta|Corto/.test(nom) && !/Más breve que ellos(?:: de 3 a 4 oraciones| \(el largo, abajo\))/.test(js.systemPrompt)) fallasA.push(nom + ': sin «más breve»');
     if (!/molesta|Corto/.test(nom) && /Más breve que ellos/.test(js.systemPrompt)) fallasA.push(nom + ': «más breve» sin pedirlo');
   }
   ok(!fallasA.length, `${casosA.length} casos: 3 ejemplos en Normal, Corto (con «más breve»), Suave, Alta y al que le molesta, 4 en Detallado; distintos, del tipo, armados con su cliente de ejemplo, con el saludo de la franja (de noche «Buenas noches» y su despedida), sin frases que la revisión caza`, fallasA.slice(0, 3).join(' | '));
@@ -667,7 +710,8 @@ if (E.IA_CON_EJEMPLOS) {
       'el primer mensaje dice lo que hay: sin monto, solo la cuenta; con sugerido, que no lo presente como su atraso; sin cuenta ni monto, solo presentarse', [viñeta(jsin), viñeta(jsug), viñeta(jlib)].join(' | '));
     // «Más breve» cuenta lo que va tal cual.
     const jct = await promptDe(crudoDe({ cliente: CLI, clave: '-KAp', hoja: { extension: 'corto', cifra: 'sugerido', pagoSugerido: '600', telContacto: '8341234567' }, ahora: aLas(1, 15) }));
-    ok(/Más breve que ellos: de 3 a 6 oraciones en total, contando el saludo, la despedida y las que van tal cual/.test(jct.systemPrompt) && jct.gestor.libres[1] === 6,
+    ok((P.TONO_POR_PRESION ? /Más breve que ellos \(el largo, abajo\)/.test(jct.systemPrompt) && /- Largo: de \d+ a \d+ palabras en total, contando la entrada y la despedida\./.test(jct.systemPrompt)
+                           : /Más breve que ellos: de 3 a 6 oraciones en total, contando el saludo, la despedida y las que van tal cual/.test(jct.systemPrompt)) && jct.gestor.libres[1] === 6,
       'Corto con pago sugerido y teléfono: «de 3 a 6 oraciones», contando las dos que van tal cual (lo mismo que cuenta la revisión)');
     // Con Presión Alta, de sus ejemplos solo la voz: ninguno que deje salida, dude o pregunte qué posibilidad tiene (si quedan).
     const vistosAlta = [];
@@ -801,7 +845,10 @@ const ENT = { tipo: 'cobranza', cliente: { nombre: 'FRANCISCO JAVIER RAMIREZ LUN
 const entradaCon = (o = {}, c = {}, m = {}) => ({ ...ENT, cliente: { ...ENT.cliente, ...c }, opciones: { ...ENT.opciones, ...o }, memoria: { ...m } });
 const AHORA_C = new Date('2026-10-01T21:00:00Z');   // jueves 15:00 en Monterrey
 const conEjemplos = (entrada, ahora = AHORA_C, crudo = null) => P.armarGestorIA(entrada, { ahora, ejemplos: c => E.elegirEjemplosAngel({ c, entrada, crudo, ahora }) });
-const revisar = (texto, entrada, gestor) => G.validarSalidaIA(texto, opcionesDe(entrada, gestor));
+// v461 r3 · El largo en palabras (Extensión × Presión) lo prueba tono-presion.mjs:
+// aquí se prueban las demás reglas con textos de cualquier largo.
+const sinLargo = g => (g && P.TONO_POR_PRESION ? { ...g, prohibir: (g.prohibir || []).filter(x => !/^Largo: /.test(x.txt || '')), exigir: (g.exigir || []).filter(x => !/^el largo: /.test(x.txt || '')) } : g);
+const revisar = (texto, entrada, gestor) => G.validarSalidaIA(texto, opcionesDe(entrada, sinLargo(gestor)));
 const criticos = gr => gr.criticos.map(r => r.id + ': ' + r.detalle.slice(0, 160)).join(' | ');
 {
   const e0 = entradaCon();
@@ -1817,7 +1864,7 @@ console.log('\nK · r3: lo de la fase real 1 (PAX, «Qué buscas», la entrada, 
   {
     const eD = entradaCon({ extension: 'detallado' });
     const prD = conEjemplos(eD), prN = conEjemplos(entradaCon());
-    ok(trasEj(prD.systemPrompt, 'Más completo que ellos: de 7 a') && prD.gestor.libres[0] === 7 && prN.gestor.libres[0] === 5,
+    ok(trasEj(prD.systemPrompt, P.TONO_POR_PRESION ? 'Más completo que ellos (el largo, abajo)' : 'Más completo que ellos: de 7 a') && prD.gestor.libres[0] === 7 && prN.gestor.libres[0] === 5,
       'Detallado: «Más completo que ellos: de 7 a 9 oraciones», después de los ejemplos, y la revisión de largo empieza en 7 (Normal, 5)', JSON.stringify([prD.gestor.libres, prN.gestor.libres]));
     const tD = obedienteDe(prD.systemPrompt), tN = obedienteDe(prN.systemPrompt);
     ok(revisar(tD, eD, prD.gestor).ok && tD.split(/\s+/).length > tN.split(/\s+/).length, `el obediente Detallado pasa y sale más largo que el Normal (${tD.split(/\s+/).length} contra ${tN.split(/\s+/).length} palabras)`, todo(revisar(tD, eD, prD.gestor)));

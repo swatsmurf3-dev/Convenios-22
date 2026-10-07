@@ -126,6 +126,8 @@ function mensajeObediente(system, { oferta = '', ej = 0 } = {}) {
     piezas.push(...libres.map(t => t.replace(/[.]$/, '') + '.'));
     piezas.push('@@FIN');
   }
+  // v461 r3 · «Saber qué pasó» con Presión Alta: que te conteste hoy.
+  if (dialogo && /le pides que te conteste hoy/.test(system)) { const i = piezas.lastIndexOf('@@FIN'); piezas.splice(i < 0 ? piezas.length : i, 0, 'Le pido que me conteste hoy por aquí.'); }
   let txt = piezas.join(' ');
   txt = suelto ? txt.replace(' @@FIN', '') + ' ' + cierre : txt.replace(/\. @@FIN/, ', ' + cierre);
   return txt.replace(' @@FIN', '').replace(/\s+/g, ' ').trim();
@@ -273,7 +275,8 @@ for (const [nom, o] of [['visita', {}], ['seguimiento', { etapa: 'seguimiento' }
   }
   const ang = sec.map(g => g.angulo);
   ok(ang.every((a, k) => !k || (a !== ang[k - 1] && (k < 2 || a !== ang[k - 2]))), `${nom}: el mismo cliente nunca repite el ángulo de sus dos últimos mensajes (30 días)`, ang.join(','));
-  const universo = { cobro: P.ANGULOS, dialogo: P.ANGULOS_DIALOGO, documento: P.ANGULOS_DOC }[sec[0].forma] || [];
+  // (v461 r3: con el tono del chip, «Saber qué pasó» rota entre los de su presión, aquí Media.)
+  const universo = { cobro: P.ANGULOS, dialogo: P.TONO_POR_PRESION ? P.ANGULOS_DIALOGO_POR_PRESION.media : P.ANGULOS_DIALOGO, documento: P.ANGULOS_DOC }[sec[0].forma] || [];
   const posibles = nom === 'seguimiento' ? P.angulosCobro({ situacion: 'seguimiento', tipo: 'normal', diaPago: 'Sábado' })
     : nom === 'visita' ? P.angulosCobro({ situacion: 'visita', tipo: 'normal', diaPago: 'Sábado', hoyEsDiaPago: false })
     : nom === 'Presión Alta' ? P.angulosCobro({ situacion: 'visita', tipo: 'normal', presion: 'alta' }) : universo;

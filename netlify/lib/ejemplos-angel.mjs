@@ -546,8 +546,13 @@ export function armarGestorConEjemplos(entrada, { ahora, crudo = null, recado = 
     try { return elegirEjemplosAngel({ c, entrada, crudo, ahora }); }
     catch (e) { error = String((e && e.message) || e || 'error desconocido'); return null; }
   };
+  // v461 r3 · El chip de Presión tal como lo tocó el gestor (la hoja cruda: la
+  // ficha `tono`, el número libre `presion`): la entrada ya viene encajada por
+  // la situación y con Alta en «No sé si ya pagó» el chip no hacía nada.
+  const h = crudo && crudo.hoja && typeof crudo.hoja === 'object' ? crudo.hoja : {};
+  const presionChip = TONO_POR_PRESION ? String((crudo && crudo.tipo === 'libre' ? h.presion : h.tono) || '') : '';
   let p;
-  try { p = armarGestorIA(entrada, { ahora, ejemplos: elegir, ...(recado ? { recado } : {}) }); }
+  try { p = armarGestorIA(entrada, { ahora, ejemplos: elegir, ...(recado ? { recado } : {}), ...(presionChip ? { presionChip } : {}) }); }
   catch (e) { error = String((e && e.message) || e || 'error desconocido'); p = armarGestorIA(entrada, { ahora }); }
   if (p && error) p.ejemplosError = error;
   return p;
