@@ -147,6 +147,7 @@ por byte en 66 casos.
   - El largo lo prueba `tono-presion`. Aquí el modelo simulado cumple el largo que pide el prompt.
 - `herramientas/prompt-gestor-prueba.mjs`: 206/0, encendido y apagado. Su modelo obediente dice
   «hoy» en «Saber qué pasó» con Alta, y la rotación de ese ángulo va por chip.
+- `herramientas/entrada-cruda.mjs`: con el crudo, los prompts son los mismos que con el cuerpo de siempre (516 casos). Aparte quedan los 62 con la presión encajada: 44 difieren a propósito, porque el crudo trae el chip.
 - Los pasos node del CI dan rc=0 con el tono encendido y apagado (`CONVAU_TONO=apagado`).
 
 ## Límites
@@ -173,6 +174,7 @@ por byte en 66 casos.
 | `herramientas/tono-presion.mjs` | Nueva: la herramienta del CI |
 | `herramientas/ejemplos-angel.mjs` | La mecánica con Suave, los textos v461, el obediente con el largo y la firmeza, y el largo fuera de las pruebas de otras reglas |
 | `herramientas/prompt-gestor-prueba.mjs` | El obediente con Alta en «Saber qué pasó», y la rotación de ese ángulo por chip |
+| `herramientas/entrada-cruda.mjs` | Los casos con la presión encajada se cuentan aparte: con el crudo difieren a propósito (trae el chip que tocó el gestor); los demás, idénticos como siempre |
 | `.github/workflows/build-apk.yml` | Paso propio «Validar que Presion cambia el tono» |
 | `CLAUDE.md` | §11: «Presión cambia el tono» |
 | `MAPA-DE-LA-APP.md` | El tono en la fila de `ejemplos-angel.mjs`, el interruptor y la herramienta |
