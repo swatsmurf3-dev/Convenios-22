@@ -256,7 +256,7 @@ import { PROMPTS_ESCANEO } from '../../www/ia-nucleo-escaneo.js';
 // salir por armarCobranza, que sigue aquí completo y sin tocar. Se decide en
 // el handler y no dentro de armarCobranza a propósito: las pruebas que
 // importan armarCobranza siguen probando el prompt de siempre.
-import { armarGestorIA } from '../lib/prompt-gestor.mjs';
+import { armarGestorIA, repararAngelIA } from '../lib/prompt-gestor.mjs';
 // El interruptor es el `true`. CONVAU_PROMPT_V3=apagado solo lo ponen las
 // pruebas que comparan el servidor contra el prompt del teléfono
 // (armar-final, memoria-escrita y final-en-el-telefono), que es el de siempre.
@@ -1282,7 +1282,14 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
     return texto;
   };
 
-  const rev = await revisarYCorregirIA(textoCrudo, opciones, regenerar);
+  const rev0 = await revisarYCorregirIA(textoCrudo, opciones, regenerar);
+  // v462 · Lo que no pasó tras las vueltas (o sin tiempo para la segunda), en
+  // la forma de Angel: el código arregla lo cosmético y, si solo queda lo de
+  // forma, sale el de la IA con un aviso (repararAngelIA en prompt-gestor.mjs,
+  // interruptor REPARAR_ANGEL). Lo de fondo sigue sin pasar: con banco, el
+  // banco (responderFinal). Con la corrección aplazada, la arregla esa petición.
+  const arreglo = aplazada ? null : repararAngelIA(rev0.texto, opciones, rev0.gr);
+  const rev = arreglo ? { ...rev0, texto: arreglo.texto, gr: arreglo.gr } : rev0;
 
   // En la tanda no hay línea de diagnóstico por cliente: el teléfono
   // antepone la marca al propio texto para que sea imposible no verla.
@@ -1310,7 +1317,17 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
     tiempos: { primeraMs, segundaMs, totalMs: Date.now() - t0 },
     ...(segundaError ? { segundaError } : {}),
     ...(sinTiempo ? { sinTiempo: true } : {}),
+    ...(arreglo ? { reparo: arreglo.reparo } : {}),
   };
+}
+
+// v462 · Lo que arregló el código (repararAngelIA), en el diagnóstico (CLAUDE.md §8).
+function lineaReparo(r) {
+  if (!r || typeof r !== 'object') return '';
+  return 'ARREGLOS DEL CÓDIGO (antes del banco)'
+    + (Array.isArray(r.cambios) && r.cambios.length ? '\n  cambió:   ' + r.cambios.join(' · ') : '')
+    + (r.relajado ? '\n  quedó, de forma (sale el de la IA): ' + r.relajado : '')
+    + (r.fondo ? '\n  quedó algo de fondo: no se relaja' : '');
 }
 
 // ═════════════════════════════════════════════════════════════════
@@ -1610,6 +1627,7 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = nu
     if (sc.extras.diagnostico) sc.extras.diagnostico = sc.extras.diagnostico.replace(/^  ángulo: .*$/m, lineaEjemplosRecado(g));
   }
   if (prompts.ejemplosError) sc.extras.diagnostico = (sc.extras.diagnostico ? sc.extras.diagnostico + '\n\n' : '') + 'EJEMPLOS DE ANGEL\n  falló: ' + prompts.ejemplosError + '\n  salió por el prompt de la v459';
+  if (final.reparo && sc.extras.diagnostico) sc.extras.diagnostico += '\n\n' + lineaReparo(final.reparo);
   return responder(200, { ...prompts, modelo, gemini: json, final, ...sc.extras });
 }
 
@@ -1657,6 +1675,7 @@ async function responderCorreccion(paquete, t0) {
     const g = paquete.opciones && paquete.opciones.gestor;
     if (diagnostico && g && typeof g === 'object' && g.forma === 'angel') diagnostico = diagnostico.replace(/^  ángulo: .*$/m, lineaEjemplos(g));
     if (diagnostico && esGestorRecadoIA(g)) diagnostico = diagnostico.replace(/^  ángulo: .*$/m, lineaEjemplosRecado(g));
+    if (diagnostico && final.reparo) diagnostico += '\n\n' + lineaReparo(final.reparo);
     return responder(200, { modelo, final, diagnostico });
   }
   return responder(200, { modelo, final });

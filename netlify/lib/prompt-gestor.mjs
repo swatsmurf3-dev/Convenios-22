@@ -32,7 +32,8 @@
 // PROMPT_V3 de armar-prompt.mjs, con el prompt de siempre (armarCobranza)
 // completo debajo. herramientas/prompt-gestor.mjs lo reexporta para las rondas.
 
-import { NO_DECIR_GESTOR_IA, NO_DECIR_DOC_IA, aislarContenidoNoConfiable, frasesCompartidasIA, cuerpoAngelIA, nombreRxIA, DESPEDIDA_ANGEL_SRC_IA } from '../../www/ia-guardrail.js';
+import { NO_DECIR_GESTOR_IA, NO_DECIR_DOC_IA, aislarContenidoNoConfiable, frasesCompartidasIA, cuerpoAngelIA, nombreRxIA, DESPEDIDA_ANGEL_SRC_IA,
+         validarSalidaIA, literalEnMinusculaIA } from '../../www/ia-guardrail.js';
 import { nombrePilaIA, tratoIA, resolverSituacionV2, notaDiceSilencioIA, leerNotaRecadoIA } from '../../www/ia-nucleo.js';
 
 // ── INTERRUPTORES (CLAUDE.md §3) ─────────────────────────────────────
@@ -2631,6 +2632,44 @@ Un solo párrafo, sin emojis ni firma. Responde solo con el texto del mensaje.`;
 // byte por byte.
 export const TONO_POR_PRESION = true && process.env.CONVAU_TONO !== 'apagado';
 
+// v462 · SU DÍA DE PAGO (Angel, 8-oct: «Va» a «su día de pago como razón para
+// escribir hoy»). Con sus ejemplos (v460) el mensaje dejó de usarlo: el prompt
+// de siempre lo tenía como ángulo ('diapago' en la visita, 'diapasado' en «No
+// sé si ya pagó») y sus 60 no lo traen. Desde la v462, en el primer mensaje:
+//   · la visita, si HOY es su día de pago: «hoy es su día de pago», como la
+//     razón de escribirle hoy (no de noche, ni con la nota que pone tu paso en
+//     otro día o que no deja decir «hoy»: ahí «hoy» lo prohíbe otra regla);
+//   · «No sé si ya pagó»: si hoy es su día, lo mismo (decía «Ya pasó su día de
+//     pago» el mismo día); si no, «su día de pago fue el lunes».
+// La revisión lo exige («día de pago» o «le toca su pago»). El seguimiento no
+// lo repite. Es un dato de JS (c.hoyEsDiaPago, promptGestor), no del modelo.
+// INTERRUPTOR: DIA_DE_PAGO_ANGEL en false (o CONVAU_DIAPAGO=apagado) = la v461
+// byte por byte.
+export const DIA_DE_PAGO_ANGEL = true && process.env.CONVAU_DIAPAGO !== 'apagado';
+
+// v462 · LO DE FORMA LO ARREGLA EL CÓDIGO; EL BANCO, SOLO LO DE FONDO (Angel,
+// 8-oct: «Va» a «que nunca te llegue tu ejemplo tal cual»). En la v461, con el
+// banco de respaldo, el texto de la IA que no pasaba la revisión tras las
+// vueltas salía como su ejemplo del banco, tal cual (2 de 64 en la prueba
+// real: uno por el largo, otro por «checar» y «de inmediato»). Desde la v462,
+// antes del banco (repararAngelIA, que llama armar-prompt.mjs):
+//   1. el código arregla lo cosmético (repararTextoAngel: la puntuación, la
+//      despedida pegada o de otra hora, el saludo de otra hora y las palabras
+//      que él no usa y tienen cambio seguro: «checar» → «revisar»…) y lo
+//      revisa otra vez;
+//   2. si lo que queda es solo de forma (las reglas con `forma: true`: el
+//      largo, el tono, sus palabras, «quedo pendiente»; en vGestorAngel con
+//      `relajado`: lo que no dice él, la puntuación, lo ya mandado y el calco
+//      de un ejemplo), sale el de la IA con un aviso que dice qué quedó;
+//   3. lo de fondo (una cuenta, un monto o un nombre que no son, lo que va tal
+//      cual, la ley, el día de la nota…) no se relaja: con banco, el banco
+//      (como la v461); sin él, marcado, como siempre.
+// En la hoja nativa la marca solo sale en la línea gris del diagnóstico: por
+// eso lo de fondo no se entrega marcado si hay banco.
+// INTERRUPTOR: REPARAR_ANGEL en false (o CONVAU_REPARAR=apagado) = la v461
+// byte por byte.
+export const REPARAR_ANGEL = true && process.env.CONVAU_REPARAR !== 'apagado';
+
 // Lo que cada chip le dice al modelo (después de los ejemplos). `d`, del caso:
 // { noSabe, breve, detallado, molesto, noPuede, abierta, diaFijo, pregunta,
 // firme } (abierta: lo que pide es lo de sus ejemplos, no lo de la nota, el
@@ -2845,7 +2884,16 @@ function promptAngel(c, { sel, anteriores = [] }) {
   // primer mensaje del día o seguimiento.)
   const noSabe = c.situacion === 'seguimiento';
   const sit = noSabe ? 'seguimiento' : 'visita';
-  const pagoTxt = `Ya pasó su día de pago${c.diaPago ? ` (${String(c.diaPago).toLowerCase()})` : ''} y no ves su abono; puede que ya haya pagado.`;
+  // v462 · Su día de pago (DIA_DE_PAGO_ANGEL), solo en el primer mensaje: 'hoy'
+  // (es hoy y el mensaje puede decir «hoy»), 'fue' («No sé si ya pagó» con
+  // otro día) o '' (nada, como la v461). De noche, con tu paso en otro día o
+  // con la nota que no deja pedir para hoy, «hoy» lo prohíbe otra regla.
+  const diaPagoTxt = String(c.diaPago || '').trim().toLowerCase();
+  const diaPagoHoyOk = franja !== 'noche' && !diaNota && !sinHoyNota && !noHoyLect;
+  const DP = DIA_DE_PAGO_ANGEL && !seg && diaPagoTxt ? (c.hoyEsDiaPago ? (diaPagoHoyOk ? 'hoy' : '') : noSabe ? 'fue' : '') : '';
+  // (v462: el mismo día de pago, «Ya pasó su día de pago» era falso.)
+  const pagoTxt = DP === 'hoy' && noSabe ? `Hoy es su día de pago (${diaPagoTxt}) y todavía no ves su abono; puede que ya lo haya hecho.`
+    : `Ya pasó su día de pago${c.diaPago ? ` (${String(c.diaPago).toLowerCase()})` : ''} y no ves su abono; puede que ya haya pagado.`;
   // (r3: si la nota dice que no se le diga que está en tu visita de hoy, sin «hoy».)
   const noVisitaLect = !alta && !c.oferta && !!(lect && Array.isArray(lect.no) && (lect.no.includes('busco') || lect.no.includes('programado')));
   const sitTxt0 = noSabe ? pagoTxt : seg ? 'Sigues en tu ruta por su zona.' : noVisitaLect ? 'Andas por su zona.' : 'Hoy está en tu ruta: andas por su zona.';
@@ -2891,7 +2939,7 @@ function promptAngel(c, { sel, anteriores = [] }) {
     `Tú: ${yo}, gestor de cobranza de Banco Azteca${yoPila !== yo ? ` (de pila, ${yoPila})` : ''}.`,
     seg ? `Ya le escribiste hoy${cuenta ? ' con esta cuenta' : ''}${Number.isFinite(sel.minutos) ? ` (el último mensaje, hace ${Math.round(sel.minutos)} min)` : ''} y no ha contestado: este es tu seguimiento, como los de los ejemplos. No te presentes otra vez.${das.length ? ` No repitas ${das.join(' ni ')}: ya van en tu mensaje${minTxt} (sus seguimientos no los repiten).` : ''} No te ha contestado: lo tuyo fue un mensaje, no una plática.`
         : `Es tu primer mensaje de hoy${cuenta ? ' con esta cuenta' : ''}: ${entradaTxt ? `la entrada ya trae tu presentación${das.length ? (T && T.orden ? '; le das ' : '; después le das ') + das.join(' y ') : ''}` : `te presentas${das.length ? ' y le das ' + das.join(' y ') : ''}`}${T && T.orden && entradaTxt && das.length ? ' (en el orden de abajo)' : ', como en los ejemplos'}.${sugerido ? ' La única cantidad del mensaje es su pago sugerido (abajo): no la presentes como su atraso.' : ''}`,
-    sitTxt, tipoTxt, tonoTxt,
+    sitTxt, DP === 'hoy' && !noSabe ? `Hoy es su día de pago (${diaPagoTxt}).` : '', tipoTxt, tonoTxt,
   ].filter(Boolean);
 
   // 3 · LA NOTA (como en promptChat: lo que ningún lector reconoció).
@@ -2908,6 +2956,16 @@ function promptAngel(c, { sel, anteriores = [] }) {
   const exigir = [];
   const prohibir = [];
   const esc = x => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // v462 · Su día de pago (DP, arriba): la razón de escribirle hoy o, en «No sé
+  // si ya pagó», el dato de por qué le preguntas. Primero en «Además».
+  if (DP) {
+    ademas.push(DP === 'hoy'
+      ? `Hoy es su día de pago (${diaPagoTxt}): es tu razón para escribirle hoy. Dilo una vez y sin reclamo, con esas palabras («su día de pago»).`
+      : `Su día de pago fue el ${diaPagoTxt}: dilo una vez, como el dato de por qué le preguntas y sin reclamo («su día de pago fue el ${diaPagoTxt}»).`);
+    // (Si no lo dice tras las vueltas, es de forma: el mensaje no queda mal.)
+    exigir.push({ src: '\\bd[ií]a\\s+de\\s+pago\\b|\\ble\\s+toca\\s+(?:su\\s+)?(?:pago|abono)\\b', flags: 'i',
+                  txt: DP === 'hoy' ? `que hoy es su día de pago (${diaPagoTxt})` : `que su día de pago fue el ${diaPagoTxt}`, ...(REPARAR_ANGEL ? { forma: true } : {}) });
+  }
   if (sugerido) {
     const s = `Su pago sugerido es de *${sugerido}*.`;
     literales.push(s);
@@ -2991,7 +3049,8 @@ function promptAngel(c, { sel, anteriores = [] }) {
   const palabrasDe = x => String(x || '').split(/\s+/).filter(Boolean).length;
   const largo = T ? largoDelMensaje({ tipo: seg ? 'seguimiento' : 'primer', tono: T.tono, extension: breve ? 'corto' : c.extension === 'detallado' ? 'detallado' : 'normal',
     extra: literales.reduce((n, l) => n + palabrasDe(l), 0) + 15 * ((alt ? 1 : 0) + (fijo ? 1 : 0) + (c.oferta ? 1 : 0))
-         + 10 * ((comoPidio ? 1 : 0) + (lect && lect.trato ? 1 : 0) + ademas.filter(x => /un parcial también está bien/.test(x)).length) }) : null;
+         + 10 * ((comoPidio ? 1 : 0) + (lect && lect.trato ? 1 : 0) + ademas.filter(x => /un parcial también está bien/.test(x)).length)
+         + (DP ? 8 : 0) }) : null;
   // v461 · El tono del chip (o el de la nota), después de los ejemplos y de la
   // nota, antes de «Además»: manda sobre los ejemplos. Con el orden de JS.
   const tonoSec = T ? `\n\n## El tono de este mensaje (manda sobre los ejemplos)\n${
@@ -3065,6 +3124,9 @@ ${ejemplosSec}${anteriorSec}${notaSec ? '\n\n' + notaSec.trimEnd() : ''}${tonoSe
 Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de WhatsApp (*…*) solo en la cuenta y el monto, como en los ejemplos. ${entradaTxt ? `Entra con la entrada de arriba${seg ? '' : ' (el saludo y tu presentación)'} y sale como ellos` : `Entra y sale como ellos: ${seg ? 'el saludo de la hora al principio' : 'el saludo de la hora y tu presentación al principio'} y`}, al final, con la despedida en su propia oración y sin nada después: «${despUna}» (o «${despOtra}», o la de los ejemplos). En medio no agradeces ni le deseas que esté bien, y dices zona o sector, no colonia. Habla como él: «revisar» (no «checar»), «dígame» (no «indíqueme»), pasar a recibir su abono (no «páseme el dinero», ni «trámite» ni «estado de cuenta»)${loQueTenga}. Para decir que te aparece: «todavía me aparece» o «en este momento me aparece» (sin «ahorita» ni diminutivos). Responde solo con el texto del mensaje.`;
 
   // 6 · LA REVISIÓN (vGestor v3, forma 'angel').
+  // v462 · Lo que es de forma (REPARAR_ANGEL): tras las vueltas, si solo queda
+  // eso, sale el de la IA con un aviso (relajarGestorAngel). Apagado, sin marca.
+  const FM = REPARAR_ANGEL ? { forma: true } : {};
   const SALUDO_RX = { manana: 'buenos\\s+d[ií]as', tarde: 'buenas\\s+tardes', noche: 'buenas\\s+noches' };
   exigir.push({ src: '\\b' + SALUDO_RX[franja] + '\\b', flags: 'i', txt: `el saludo de la hora («${Saludo}»)` });
   prohibir.push({ src: '\\b(?:' + Object.keys(SALUDO_RX).filter(k => k !== franja).map(k => SALUDO_RX[k]).join('|') + ')\\b', flags: 'i', txt: `es ${parte}: el saludo es «${Saludo}»`, enTodo: true });
@@ -3110,14 +3172,14 @@ Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de
   // inmediato» (d10, d14, d26), el modelo leía que «revisar» y «dígame» no
   // iban; tres vueltas y al banco. (La revisión agrega lo que casó.)
   prohibir.push({ src: '\\bchec[ao]\\w*|\\bind[ií]queme\\b|\\bde\\s+inmediato\\b|\\btr[aá]mite|\\bestado\\s+de\\s+(?:la|su)\\s+cuenta\\b|\\bviable\\b|\\bfavor\\s+de\\s+mand\\w*|\\bdinero\\b', flags: 'i',
-                  txt: 'palabras que él no usa («checar», «indíqueme», «de inmediato», «trámite», «estado de cuenta», «viable», «favor de mandar», «dinero»): quítalas o di «revisar», «dígame», pasar a recibir su abono' });
+                  txt: 'palabras que él no usa («checar», «indíqueme», «de inmediato», «trámite», «estado de cuenta», «viable», «favor de mandar», «dinero»): quítalas o di «revisar», «dígame», pasar a recibir su abono', ...FM });
   // r3 · Sin plática ni acuerdo, no se inventan (d13: «lo que platicamos», sin
   // respuesta). Si la nota dice que hablaron, sí.
   if (!acuerdoFrase && !comoPidio && !/\b(?:habl|platic|qued|acord|dij|coment|conv|pidi)/i.test(sinAcentos(String(c.nota || ''))))
     prohibir.push({ src: '\\bplatic(?:amos|ado|aron)\\b|\\bplatiqu[eé]\\b|\\bhablamos\\b|\\bquedamos\\b|\\bacordamos\\b|\\bconvinimos\\b|\\b(?:lo\\s+que|como)\\s+me\\s+(?:dijo|coment[oó])\\b', flags: 'i',
                     txt: 'no te ha contestado: no hubo plática ni acuerdo; di que le escribiste («le comenté hace rato»)' });
   // Sus 60 cierran con «Que tenga…»; ninguno con el cierre de la v424.
-  prohibir.push({ src: '\\bquedo\\s+(?:al\\s+)?pendiente\\b', flags: 'i', txt: 'no se cierra con «quedo pendiente»: la despedida es «Que tenga …»' });
+  prohibir.push({ src: '\\bquedo\\s+(?:al\\s+)?pendiente\\b', flags: 'i', txt: 'no se cierra con «quedo pendiente»: la despedida es «Que tenga …»', ...FM });
   if (!monto && !sugerido && !c.oferta) prohibir.push({ src: '\\$\\s*\\d|\\bpesos\\b', flags: 'i', txt: 'este mensaje va sin cantidades' });
   if (sugerido || c.oferta) prohibir.push({ src: 'parcial|aunque\\s+no\\s+sea|lo\\s+que\\s+(tenga|pueda)|a\\s+la\\s+mano', flags: 'i', txt: sugerido ? 'que puede ser menos de lo que le pides' : 'con lo autorizado para su cuenta no se ofrece un parcial' });
   // r2 · El pago sugerido no es su atraso («*$600 de atraso*» con un atraso de $1,533).
@@ -3130,27 +3192,27 @@ Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de
   prohibir.push({ src: '\\b(?:al|a\\s+su|en\\s+su)\\s+(?:trabajo|empleo|negocio|local|puesto|tienda|oficina)\\b|\\bal\\s+mercado\\b', flags: 'i', txt: 'el abono se recibe en su domicilio, no en su trabajo' });
   if (!alt && !c.oferta) prohibir.push({ src: fijo && fijo.id === 'liquidar' ? '\\bplan\\s+de\\s+pagos?\\b|\\bdescuento|\\breestructur' : '\\bplan\\s+de\\s+pagos?\\b|\\bdescuento|\\bliquidar\\s+(su|la|el)\\b|\\bliquidaci[oó]n|\\breestructur', flags: 'i', txt: 'sin oferta autorizada ni alternativa elegida no se ofrecen planes ni descuentos' });
   // r2 · Presión Alta: ni la pregunta de sus ejemplos ni la salida.
-  if (alta) prohibir.push({ src: '\\bqu[eé]\\s+posibilidad\\b|\\btambi[eé]n\\s+est[aá]\\s+bien\\b|\\bno\\s+hay\\s+(?:ning[uú]n\\s+)?problema\\b|\\bcualquiera\\s+de\\s+esas\\b|(?<![\\p{L}])quiz[aá]s?(?![\\p{L}])', flags: 'iu', txt: 'Presión alta: no le preguntas qué posibilidad tiene, no dudas de su atraso y no le dejas salida' });
+  if (alta) prohibir.push({ src: '\\bqu[eé]\\s+posibilidad\\b|\\btambi[eé]n\\s+est[aá]\\s+bien\\b|\\bno\\s+hay\\s+(?:ning[uú]n\\s+)?problema\\b|\\bcualquiera\\s+de\\s+esas\\b|(?<![\\p{L}])quiz[aá]s?(?![\\p{L}])', flags: 'iu', txt: 'Presión alta: no le preguntas qué posibilidad tiene, no dudas de su atraso y no le dejas salida', ...FM });
   // v461 · La revisión mide el tono del chip (TONO_POR_PRESION): con Media y
   // Alta, fuera lo que explica por qué escribe antes de pasar (EXPLICA_TONO_SRC).
   const EXPLICA_SRC = EXPLICA_TONO_SRC;
   // («No necesito que me dé una respuesta», de s22, no es urgencia ni firmeza.)
   const NO_NEG = '(?<!\\bno\\s)';
   if (T && T.tono === 'suave') prohibir.push({ src: '\\bes\\s+importante\\s+que\\b|' + NO_NEG + '\\bnecesito\\s+que\\b|' + NO_NEG + '\\ble\\s+pido\\s+que\\b|\\bsin\\s+falta\\b|\\bhoy\\s+mismo\\s+(?:quede|deje|d[eé]|haga|pague|realice|cubra)\\b', flags: 'i',
-                                                txt: 'Presión suave: sin prisa («es importante que», «necesito que», «le pido que» y «sin falta» no van); pídelo sin urgencia' });
+                                                txt: 'Presión suave: sin prisa («es importante que», «necesito que», «le pido que» y «sin falta» no van); pídelo sin urgencia', ...FM });
   if (T && T.tono === 'media') prohibir.push({ src: (noSabe ? '' : '(?<![\\p{L}])quiz[aá]s?(?![\\p{L}])|\\bpuede\\s+(?:ser\\s+)?que\\s+ya\\b|\\ba\\s+lo\\s+mejor\\s+ya\\b|') + EXPLICA_SRC, flags: 'iu',
-                                                txt: `Presión media: al grano, sin explicarle por qué le escribes antes de pasar${noSabe ? '' : ' ni decirle que a lo mejor ya pagó'}` });
+                                                txt: `Presión media: al grano, sin explicarle por qué le escribes antes de pasar${noSabe ? '' : ' ni decirle que a lo mejor ya pagó'}`, ...FM });
   // v461 r3 · El largo (Extensión): fuera del rango, la corrección lo dice.
   // (La de arriba es una búsqueda que no consume: no cita el mensaje entero.)
   if (largo) {
     const [lmin, lmax] = holguraDelLargo(largo);
-    prohibir.push({ src: `^(?=\\s*(?:\\S+\\s+){${lmax}}\\S)`, flags: '', enTodo: true, txt: `Largo: pasa de ${lmax} palabras; este mensaje va de ${largo[0]} a ${largo[1]} (quita lo que se repite o explica de más)` });
-    exigir.push({ src: `^\\s*(?:\\S+\\s+){${lmin - 1}}\\S`, flags: '', txt: `el largo: de ${largo[0]} a ${largo[1]} palabras (quedó más corto)` });
+    prohibir.push({ src: `^(?=\\s*(?:\\S+\\s+){${lmax}}\\S)`, flags: '', enTodo: true, txt: `Largo: pasa de ${lmax} palabras; este mensaje va de ${largo[0]} a ${largo[1]} (quita lo que se repite o explica de más)`, ...FM });
+    exigir.push({ src: `^\\s*(?:\\S+\\s+){${lmin - 1}}\\S`, flags: '', txt: `el largo: de ${largo[0]} a ${largo[1]} palabras (quedó más corto)`, ...FM });
   }
   if (T && T.tono === 'alta') {
-    prohibir.push({ src: EXPLICA_SRC, flags: 'i', txt: 'Presión alta: sin rodeos ni explicarle por qué le escribes antes de pasar' });
+    prohibir.push({ src: EXPLICA_SRC, flags: 'i', txt: 'Presión alta: sin rodeos ni explicarle por qué le escribes antes de pasar', ...FM });
     if (c.tipo !== 'molesto' && c.tipo !== 'noPuede') exigir.push({ src: '\\bes\\s+importante\\b|' + NO_NEG + '\\bnecesito\\s+que\\b|' + NO_NEG + '\\ble\\s+pido\\s+que\\b|\\bsin\\s+falta\\b|\\bhoy\\s+mismo\\b|\\bel\\s+d[ií]a\\s+de\\s+hoy\\b', flags: 'i',
-                                            txt: `Presión alta: que se note que tiene que quedar («${T.firme}»)` });
+                                            txt: `Presión alta: que se note que tiene que quedar («${T.firme}»)`, ...FM });
   }
   if (diaNota) {
     const vocal = { a: '[aá]', e: '[eé]', i: '[ií]', o: '[oó]', u: '[uú]' };
@@ -3192,8 +3254,147 @@ Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de
     fijas: [], angulo: 'angel', clave: null, claveTxt: '', cierre: '', cierreId: '', noDecir: null, cuando,
     revision: { forma: 'angel', preguntas: true, lista: 'angel', exigir, prohibir, literales, libres, anteriores,
                 nombresCliente: [c.nombre, tn, sel.nombre].filter(Boolean), textosEjemplo: sel.textos.slice(),
-                ...(T ? { tonoAngel: T.tono, ordenAngel: T.orden ? T.orden.id : '', largoAngel: largo, literalFlexible: true } : {}) },
+                ...(T ? { tonoAngel: T.tono, ordenAngel: T.orden ? T.orden.id : '', largoAngel: largo, literalFlexible: true } : {}),
+                // v462 · La hora del saludo y la despedida, para repararTextoAngel.
+                ...(REPARAR_ANGEL ? { franjaAngel: franja } : {}) },
   };
+}
+
+// ── v462 · LO QUE EL CÓDIGO ARREGLA (REPARAR_ANGEL) ──────────────────
+// Tras las vueltas, antes del banco (armar-prompt.mjs, revisarComoElTelefono).
+// Solo cambios que no mueven el sentido: la misma palabra en la forma que él
+// usa, lo que sobra fuera, la puntuación y la fórmula del saludo y la
+// despedida de la hora. Una regla cuya palabra sale en lo que va tal cual
+// (g.literales: la promesa de la nota puede traer «ahorita») o en el nombre
+// del cliente no se aplica. Cada cambio queda en el diagnóstico (CLAUDE.md §8).
+// `palabra`: lo que se busca, sin acentos, en lo que no se toca.
+const comoEl = (orig, nuevo) => (orig && orig[0] !== orig[0].toLowerCase() ? mayus(nuevo) : nuevo);
+// Inicio de oración: el principio, tras «.», «!», «?», «…» o un signo de apertura.
+const INI_ORACION = '(^|[.!?…]\\s+|[¿¡])';
+export const ARREGLOS_ANGEL = [
+  // «checar», «checando», «checarlo» → «revisar», «revisando», «revisarlo».
+  { id: 'checar', palabra: /\bchec[ao]/, rx: /\b([Cc])hec([ao][a-záéíóúñ]*)/g, a: (m, c, resto) => (c === 'C' ? 'R' : 'r') + 'evis' + resto },
+  { id: 'indíqueme', palabra: /\bindiqueme\b/, rx: /\b([Ii])nd[ií]queme\b/g, a: (m, i) => (i === 'I' ? 'Dígame' : 'dígame') },
+  // Lo que sobra, fuera; al empezar la oración, la que sigue con mayúscula.
+  { id: 'de inmediato', fuera: true, palabra: /\bde inmediato\b/, rx: new RegExp(INI_ORACION + 'De\\s+inmediato,?\\s+([a-záéíóúñ])', 'gu'), a: (m, pre, l) => pre + l.toUpperCase() },
+  { id: 'de inmediato', fuera: true, palabra: /\bde inmediato\b/, rx: /\s+de\s+inmediato\b/gi, a: '' },
+  { id: 'ahorita', palabra: /\bahorita\b/, rx: /\b(por|desde)\s+ahorita\b/gi, a: (m, p) => p + ' ahora' },
+  { id: 'ahorita', fuera: true, palabra: /\bahorita\b/, rx: new RegExp(INI_ORACION + 'Ahorita,?\\s+([a-záéíóúñ])', 'gu'), a: (m, pre, l) => pre + l.toUpperCase() },
+  { id: 'ahorita', fuera: true, palabra: /\bahorita\b/, rx: /\s+ahorita\b/gi, a: '' },
+  { id: 'mire', fuera: true, palabra: /\bmire\b/, rx: new RegExp(INI_ORACION + 'Mire,\\s+([a-záéíóúñ])', 'gu'), a: (m, pre, l) => pre + l.toUpperCase() },
+  { id: 'diminutivo', palabra: /\b(?:abonito|poquito|partecita|ratito)\b/, rx: /\b(?:abonito|poquito|partecita|ratito)\b/gi,
+    a: m => comoEl(m, { abonito: 'abono', poquito: 'poco', partecita: 'parte', ratito: 'rato' }[m.toLowerCase()]) },
+  { id: 'andoy', palabra: /\bandoy\b/, rx: /\b([Aa])ndoy\b/g, a: (m, a) => a + 'ndo' },
+  { id: 'andando', palabra: /\bandando\b/, rx: /(^|[.!,]\s+)Andando\b/g, a: (m, pre) => pre + 'Ando' },
+  { id: 'por su rumbo', palabra: /\bpor su rumbo\b/, rx: /\bpor\s+su\s+rumbo\b/gi, a: 'por su zona' },
+  { id: 'andaré', palabra: /\bandare\b/, rx: /\b(hoy)\s+andar[eé](?![\p{L}\p{N}])/giu, a: (m, h) => h + ' ando' },
+  { id: 'andaré', palabra: /\bandare\b/, rx: /\bandar[eé](?![\p{L}\p{N}])(?=[^.!?]*\bhoy\b)/giu, a: m => comoEl(m, 'ando') },
+  { id: 'por lo que', palabra: /por lo que/, rx: /,\s*por\s+lo\s+que\b/gi, a: ', así que' },
+  { id: 'me platica', palabra: /\bme platica\b/, rx: /\bme\s+plática\b/gi, a: m => comoEl(m, 'me platica') },
+  { id: 'abono parcial', palabra: /\babono parcial\b/, rx: /\babono\s+parcial\b/gi, a: m => comoEl(m, 'parcial') },
+  { id: 'hrs', palabra: /\bhrs?\b/, rx: /\b(\d+)\s*hrs?\b/g, a: (m, n) => n + (n === '1' ? ' hora' : ' horas') },
+];
+const SALUDO_DE_LA_HORA = { manana: 'buenos días', tarde: 'buenas tardes', noche: 'buenas noches' };
+const DESPEDIDA_OTRA_HORA = { manana: 'tarde|noche', tarde: 'noche', noche: 'd[ií]a|tarde' };
+// La fórmula de la despedida (DESPEDIDA_ANGEL_SRC_IA sin el «fin del texto»).
+const FORMULA_DESPEDIDA = '¡?Que\\s+tenga\\s+(?:(?:un|una)\\s+)?(?:excelente|muy\\s+buen[oa]?|buen[oa]?|bonit[oa]|lind[oa])\\s+(?:d[ií]a|tarde|noche)';
+export const despedidaDeLaHora = franja => (franja === 'manana' ? 'Que tenga un excelente día.' : `Que tenga una excelente ${franja === 'tarde' ? 'tarde' : 'noche'}.`);
+
+/**
+ * v462 · El texto con lo cosmético arreglado: { texto, cambios } (cambios: lo
+ * que se cambió, «de → a», para el diagnóstico; vacío si quedó igual).
+ *   g  la revisión de la forma 'angel' (literales, nombresCliente, franjaAngel)
+ */
+export function repararTextoAngel(texto, g = {}) {
+  const antes = String(texto || '');
+  let t = antes;
+  const cambios = [];
+  const intocables = [
+    ...(Array.isArray(g.literales) ? g.literales : []).map(x => String(x || '').replace(/\*/g, '')).filter(Boolean).flatMap(l => [l, literalEnMinusculaIA(l)]),
+    ...(Array.isArray(g.nombresCliente) ? g.nombresCliente : []).map(x => String(x || '')).filter(Boolean),
+  ].map(x => sinAcentos(x));
+  const aplicar = (rx, a, que) => {
+    let primero = null;
+    const nuevo = t.replace(rx, (...xs) => {
+      const s = typeof a === 'function' ? a(...xs) : a;
+      if (primero == null && s !== xs[0]) primero = [String(xs[0]).replace(/^[\s.!?,]+/, ''), s];
+      return s;
+    });
+    if (nuevo !== t) { cambios.push(que || `«${String(primero[0]).trim()}» → ${String(primero[1]).trim() ? `«${String(primero[1]).trim()}»` : 'fuera'}`); t = nuevo; }
+  };
+  for (const r of ARREGLOS_ANGEL) {
+    if (intocables.some(x => r.palabra.test(x))) continue;
+    aplicar(r.rx, r.a, r.fuera ? `«${r.id}» fuera` : '');
+  }
+  const franja = g.franjaAngel;
+  if (SALUDO_DE_LA_HORA[franja]) {
+    // El saludo de otra hora, en todo el texto (como la revisión) → el de la hora.
+    const bien = SALUDO_DE_LA_HORA[franja];
+    aplicar(/\bbuen[oa]s\s+(?:d[ií]as|tardes|noches)\b/gi, m => (sinAcentos(m).replace(/\s+/g, ' ') === sinAcentos(bien) ? m : comoEl(m, bien)));
+    // La despedida de otra hora → la de la hora.
+    aplicar(new RegExp('¡?Que\\s+tenga[^.!?]*?\\b(?:' + DESPEDIDA_OTRA_HORA[franja] + ')\\b[^.!?]*[.!]?', 'giu'), despedidaDeLaHora(franja));
+  }
+  // La despedida pegada a la oración de antes («…su abono Que tenga…», «…, que tenga…»).
+  aplicar(new RegExp('([a-záéíóúñü0-9)*])\\s+(' + FORMULA_DESPEDIDA + ')', 'gu'), (m, a, d) => `${a}. ${d}`, 'la despedida en su propia oración');
+  aplicar(new RegExp(',\\s*(' + FORMULA_DESPEDIDA.replace('¡?Que', 'que') + ')', 'giu'), (m, d) => '. ' + mayus(d), 'la despedida en su propia oración');
+  // La despedida que no está al final (se mueve) o que falta (la de la hora).
+  const alFinal = new RegExp('(?:^|[.!?…]\\s+)' + DESPEDIDA_ANGEL_SRC_IA, 'iu');
+  if (!alFinal.test(t.replace(/\*/g, ''))) {
+    // (Solo la oración completa de la despedida, con su punto: la que sigue
+    // con más palabras —«…excelente tarde y buen provecho»— no se mueve.)
+    const m = new RegExp('(^|[.!?…]\\s+)(' + FORMULA_DESPEDIDA + '\\s*[.!])(?=\\s)', 'iu').exec(t);
+    const conPunto = x => (/[.!?…]$/.test(x) ? x : x + '.');
+    if (m) {
+      const i = m.index + m[1].length;
+      t = conPunto((t.slice(0, i) + t.slice(i + m[2].length)).trim()) + ' ' + m[2].trim();
+      cambios.push('la despedida al final');
+    } else if (!new RegExp(FORMULA_DESPEDIDA, 'iu').test(t) && SALUDO_DE_LA_HORA[franja]) {
+      t = conPunto(t.trim()) + ' ' + despedidaDeLaHora(franja);
+      cambios.push(`la despedida («${despedidaDeLaHora(franja)}»)`);
+    }
+  }
+  // La puntuación: «., » y «, ,», la coma antes del punto, el punto doble y los espacios.
+  aplicar(/([.!])\s*,\s*([a-záéíóúñ]?)/g, (m, p, l) => p + ' ' + l.toUpperCase(), 'la puntuación');
+  aplicar(/,\s*,/g, ',', 'la puntuación');
+  aplicar(/,\s*([.!?])/g, (m, p) => p, 'la puntuación');
+  aplicar(/(?<!\.)\.\.(?!\.)/g, '.', 'la puntuación');
+  aplicar(/[ \t]+([,.;:!?])/g, (m, p) => p, 'los espacios');
+  aplicar(/[ \t]{2,}/g, ' ', 'los espacios');
+  t = t.trim();
+  return { texto: t, cambios: t === antes ? [] : [...new Set(cambios)] };
+}
+
+/** v462 · La revisión relajada: sin las reglas de forma (`forma: true`) y con `relajado` (vGestorAngel). */
+export function relajarGestorAngel(g) {
+  return { ...g, exigir: (Array.isArray(g.exigir) ? g.exigir : []).filter(x => !(x && x.forma)),
+           prohibir: (Array.isArray(g.prohibir) ? g.prohibir : []).filter(x => !(x && x.forma)), relajado: true };
+}
+
+/**
+ * v462 · Tras las vueltas, el texto de la forma 'angel' que no pasó la
+ * revisión (gr): lo arregla (repararTextoAngel) y lo revisa otra vez; si solo
+ * queda lo de forma, lo entrega con un aviso que dice qué quedó. Devuelve
+ * { texto, gr, reparo } o null (no aplica o no cambió nada). Con lo de fondo,
+ * el arreglado (si dejó menos fallos) y gr sin pasar: armar-prompt.mjs da el
+ * banco, o lo entrega marcado si no hay.
+ *   reparo  { cambios, relajado (lo de forma que quedó, o ''), fondo }
+ */
+export function repararAngelIA(texto, opciones, gr) {
+  const g = opciones && opciones.gestor;
+  if (!REPARAR_ANGEL || !g || Number(g.v) < 3 || g.forma !== 'angel' || !gr || gr.ok) return null;
+  const rep = repararTextoAngel(texto, g);
+  const grE = rep.cambios.length ? validarSalidaIA(rep.texto, opciones) : gr;
+  if (grE.ok) return { texto: rep.texto, gr: grE, reparo: { cambios: rep.cambios, relajado: '', fondo: false } };
+  const grR = validarSalidaIA(rep.texto, { ...opciones, gestor: relajarGestorAngel(g) });
+  if (grR.ok) {
+    const quedo = grE.criticos.map(r => String(r.detalle || '').replace(/[.\s]+$/, '')).join(' | ');
+    const aviso = { id: 'gestor_forma', nivel: 'aviso', pasa: false, detalle: `Se entrega el de la IA con esto de forma: ${quedo}.` };
+    const avisos = [...grR.avisos, aviso];
+    return { texto: rep.texto, gr: { ...grR, avisos, resultados: [...grR.resultados, aviso], resumen: '⚠️ ' + avisos.map(r => r.detalle).join(' | ') },
+             reparo: { cambios: rep.cambios, relajado: quedo, fondo: false } };
+  }
+  if (rep.cambios.length && grE.criticos.length <= gr.criticos.length) return { texto: rep.texto, gr: grE, reparo: { cambios: rep.cambios, relajado: '', fondo: true } };
+  return null;
 }
 
 // ── LA NOTIFICACIÓN FORMAL ───────────────────────────────────────────

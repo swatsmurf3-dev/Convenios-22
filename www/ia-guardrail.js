@@ -539,7 +539,13 @@ export const DESPEDIDA_ANGEL_SRC_IA = '¡?Que\\s+tenga\\s+(?:(?:un|una)\\s+)?(?:
  *   literales  lo que el código dio tal cual (no cuenta: «intereses moratorios»)
  *   nombres    el del cliente (no cuenta: José Ángel no es el gestor)
  */
-export function loQueNoVaAngelIA(texto, { prohibir = [], literales = [], nombres = [], literalFlexible = false } = {}) {
+// v462 · Lo que no dice él y es de FONDO (una consecuencia que nadie autorizó,
+// una palabra que no es del español): la revisión relajada (g.relajado, la
+// que pide repararAngelIA en prompt-gestor.mjs tras las vueltas) lo sigue
+// contando; lo demás de la lista es de forma. Por nombre: la herramienta
+// comprueba que los dos siguen en NO_DECIR_ANGEL_IA.
+export const DICHAS_DE_FONDO_IA = ['intereses, cargos o buró', 'palabra que no es del español'];
+export function loQueNoVaAngelIA(texto, { prohibir = [], literales = [], nombres = [], literalFlexible = false, soloFondo = false } = {}) {
   const plano = String(texto || '').replace(/\*/g, '');
   let libre = literales.map(x => String(x).replace(/\*/g, '')).filter(Boolean).reduce((x, f) => x.split(f).join(' '), plano);
   // v461 r3 · Lo que va tal cual, también pegado tras «;» o «,» con minúscula
@@ -566,7 +572,7 @@ export function loQueNoVaAngelIA(texto, { prohibir = [], literales = [], nombres
   // cambiar, no solo el nombre de la regla.
   const prohibidas = (Array.isArray(prohibir) ? prohibir : []).map(x => ({ x, rx: rxAngel(x.src, x.flags) })).filter(({ x, rx }) => rx && rx.test(x.enTodo ? plano : libre))
     .map(({ x, rx }) => { const q = loQueCasoIA(rx, x.enTodo ? plano : libre); return String(x.txt || '') + (q ? ` (en tu mensaje: ${q})` : ''); });
-  const dichas = NO_DECIR_ANGEL_IA.filter(f => f.rx.test(libre)).map(f => { const q = loQueCasoIA(f.rx, libre); return (q ? q + ' — ' : '') + f.nombre + (f.cambio ? ' (' + f.cambio + ')' : ''); });
+  const dichas = NO_DECIR_ANGEL_IA.filter(f => (!soloFondo || DICHAS_DE_FONDO_IA.includes(f.nombre)) && f.rx.test(libre)).map(f => { const q = loQueCasoIA(f.rx, libre); return (q ? q + ' — ' : '') + f.nombre + (f.cambio ? ' (' + f.cambio + ')' : ''); });
   return { prohibidas, dichas };
 }
 
@@ -630,11 +636,13 @@ function vGestorAngel(texto, g) {
     else if (x.src) { const rx = rxAngel(x.src, x.flags); ok = !rx || rx.test(plano); }
     if (!ok) fallos.push('Falta ' + String(x.txt || ''));
   }
-  const { prohibidas, dichas } = loQueNoVaAngelIA(t, { prohibir: g.prohibir, literales, nombres: Array.isArray(g.nombresCliente) ? g.nombresCliente : [], literalFlexible: !!g.literalFlexible });
+  // v462 · `relajado` (repararAngelIA, tras las vueltas): solo lo de fondo.
+  const rel = !!g.relajado;
+  const { prohibidas, dichas } = loQueNoVaAngelIA(t, { prohibir: g.prohibir, literales, nombres: Array.isArray(g.nombresCliente) ? g.nombresCliente : [], literalFlexible: !!g.literalFlexible, soloFondo: rel });
   for (const p of prohibidas) fallos.push('Eso no va: ' + p);
   if (dichas.length) fallos.push('Eso no lo dice él: ' + dichas.join(', '));
-  if (/[.!]\s*,|,\s*,/.test(t)) fallos.push('Puntuación rota («., » o «, ,»): una sola coma o un punto');
-  if (/[a-záéíóúñü0-9)]\s+Que\s+tenga\b|,\s*que\s+tenga\b/.test(plano)) fallos.push('La despedida «Que tenga …» va en su propia oración, con su punto antes');
+  if (!rel && /[.!]\s*,|,\s*,/.test(t)) fallos.push('Puntuación rota («., » o «, ,»): una sola coma o un punto');
+  if (!rel && /[a-záéíóúñü0-9)]\s+Que\s+tenga\b|,\s*que\s+tenga\b/.test(plano)) fallos.push('La despedida «Que tenga …» va en su propia oración, con su punto antes');
   // Lo que ya le mandó a esta persona no se repite (como en la v424), sin la
   // base que va igual en todos sus mensajes (cuerpoAngelIA). (v460 r2: las
   // cifras —los grupos de la cuenta, el monto, el teléfono— son datos, no
@@ -643,11 +651,11 @@ function vGestorAngel(texto, g) {
   // con *$1,533*», que el prompt exige en cada primer mensaje, ya no llena la
   // ventana de 9.)
   const sinCifras = (x, marca) => String(x || '').replace(/[#$*]?\d[\d.,\-\s]*/g, ' ' + marca + ' ');
-  const copia = Array.isArray(g.anteriores) && g.anteriores.length
+  const copia = !rel && Array.isArray(g.anteriores) && g.anteriores.length
     ? frasesCompartidasIA(sinCifras(cuerpoAngelIA(t), 'qqcifraqq'), g.anteriores.map(a => sinCifras(a, 'zzdatozz')), 9) : '';
   if (copia) fallos.push('Ya se lo dijiste igual en otro mensaje («' + copia + '»): dilo con otras palabras');
   // r3 · El calco de un ejemplo es crítico (la racha de 12 palabras sigue de aviso).
-  const calco = calcoCritico(t, g, literales);
+  const calco = rel ? '' : calcoCritico(t, g, literales);
   if (calco) fallos.push(calco);
   return fallos.length
     ? res('gestor', 'critico', false, fallos.join(' | ') + '.')
