@@ -288,6 +288,15 @@ object Gala {
      */
     const val ZONA_EN_PARTES = true
 
+    /**
+     * v463 · Sin sesión nativa, el aviso de Hoy lleva «Entrar con tu
+     * contraseña» (SesionDialogo, SesionDesdeHoy en nucleo, JUnit): abre solo
+     * la sesión nativa del gestor activo, sin cambiar de gestor ni borrar la
+     * memoria de los mensajes. false = el aviso de la v462, que manda a
+     * «Cambiar de gestor» y dice lo que cuesta.
+     */
+    const val SESION_DESDE_HOY = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

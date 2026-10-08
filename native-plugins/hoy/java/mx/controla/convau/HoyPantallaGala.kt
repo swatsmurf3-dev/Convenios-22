@@ -120,6 +120,8 @@ class HoyPantallaGala(private val act: HoySheet) {
     private val cifra = act.findViewById<TextView>(R.id.hygCifra)
     private val unidad = act.findViewById<TextView>(R.id.hygUnidad)
     private val detalle = act.findViewById<TextView>(R.id.hygDetalle)
+    /** v463 · «Entrar con tu contraseña», debajo del aviso sin sesión nativa. */
+    private val sesionBoton = act.findViewById<TextView>(R.id.hygSesion)
 
     private val tarjeta = act.findViewById<FrameLayout>(R.id.hygTarjeta)
     private val brillo = act.findViewById<View>(R.id.hygBrillo)
@@ -305,6 +307,14 @@ class HoyPantallaGala(private val act: HoySheet) {
 
         rutaCifras.background = GalaPiezas.vidrio(ctx, 22f, Gala.tono(ctx, 0x0BFFFFFF), Gala.tono(ctx, 0x17FFFFFF), conToque = false)
 
+        // v463 · El botón del aviso: abre la sesión nativa sin cambiar de gestor.
+        sesionBoton.background = GalaPiezas.vidrio(ctx, 26f, Gala.tono(ctx, 0x0BFFFFFF), Gala.tono(ctx, 0x2EFFFFFF))
+        sesionBoton.setTextColor(cOro)
+        sesionBoton.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            abrirSesion()
+        }
+
         // v462 · Si Hoy enseña que falta la cartera nativa, se rearma solo en
         // cuanto llega. Débil: el puente vive más que esta pantalla (no hay
         // cómo soltar un oyente; la siguiente pantalla de Hoy lo reemplaza).
@@ -312,6 +322,17 @@ class HoyPantallaGala(private val act: HoySheet) {
         FirebaseNativeBridge.alCambiarNodo("clientes", "hoyGala") {
             val p = yo.get() ?: return@alCambiarNodo
             p.act.runOnUiThread { p.alLlegarCartera() }
+        }
+    }
+
+    /**
+     * v463 · «Entrar con tu contraseña» (SesionDialogo): abre la sesión nativa
+     * del gestor activo. Al quedar abierta, Hoy se rearma: ya no ofrece el
+     * botón y espera la cartera, que llega con las escuchas nuevas.
+     */
+    private fun abrirSesion() {
+        SesionDialogo.abrir(act, idGestor(), nombreGestor()) {
+            if (!destruida) ultimoPintar?.let { pintar(it[0], it[1], it[2], it[3]) }
         }
     }
 
@@ -386,7 +407,10 @@ class HoyPantallaGala(private val act: HoySheet) {
         if (crudos == null) {
             esperandoCartera = true
             val sesion = try { FirebaseNativeBridge.haySesionNativa() } catch (_: Throwable) { false }
-            mostrar(base.copy(aviso = HoyContacto.avisoSinCartera(sesion)))
+            // v463 · Sin sesión, con el botón para abrirla aquí mismo (Gala.SESION_DESDE_HOY).
+            val conBoton = !sesion && Gala.SESION_DESDE_HOY
+            mostrar(base.copy(aviso = HoyContacto.avisoSinCartera(sesion, conBoton),
+                avisoBoton = if (conBoton) SesionDesdeHoy.BOTON else null))
             return
         }
         esperandoCartera = false
@@ -605,6 +629,12 @@ class HoyPantallaGala(private val act: HoySheet) {
             }
             detalle.visibility = View.VISIBLE
         }
+        // v463 · El botón para abrir la sesión nativa, debajo del aviso.
+        sesionBoton.visibility = if (d.avisoBoton != null) View.VISIBLE else View.GONE
+        d.avisoBoton?.let {
+            sesionBoton.text = it
+            sesionBoton.contentDescription = it
+        }
 
         // La tarjeta: el anillo solo con cifra; los renglones, los que haya.
         tarjeta.visibility = if (d.renglones.isEmpty()) View.GONE else View.VISIBLE
@@ -637,6 +667,7 @@ class HoyPantallaGala(private val act: HoySheet) {
             GalaMov.subir(titulo, 230L, duracionMs = 700L)
             if (d.conCifra) GalaMov.subir(cifraFila, 300L, duracionMs = 800L) else GalaMov.subir(detalle, 300L, duracionMs = 700L)
             if (d.conCifra && d.aviso != null) GalaMov.subir(detalle, 360L, duracionMs = 700L)
+            if (d.avisoBoton != null) GalaMov.subir(sesionBoton, 400L, duracionMs = 700L)
             if (tarjeta.visibility == View.VISIBLE) {
                 GalaMov.subir(tarjeta, 420L, duracionMs = 800L)
                 trazarAnillo()
