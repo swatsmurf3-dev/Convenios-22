@@ -365,6 +365,13 @@ de la app.
   ni dudar del atraso); Alta = firme («es importante que hoy quede su abono»). Vale en todas las
   situaciones (el chip que tocó el gestor, no el encajado). La Extensión se pide en palabras, no en
   oraciones: el modelo no cuenta oraciones.
+- **Su ejemplo del banco no sale por lo de forma (Angel, v464).** Si la IA escribió y falla algo de
+  forma (una palabra, la puntuación, el largo, el tono, el calco), el código lo arregla o lo entrega
+  con un aviso. El banco solo sale si la IA no contesta o su texto trae algo de fondo (una cuenta,
+  un monto o un nombre que no son, lo que va tal cual, la ley). En la hoja nativa la marca de la
+  revisión solo sale en la línea gris: lo de fondo no se entrega marcado si hay banco.
+- **Su día de pago es la razón de escribir hoy (Angel, v464)**, en el primer mensaje: la visita de
+  ese día y «No sé si ya pagó» («hoy es su día de pago» / «fue el lunes»). Es dato de JS.
 - No se le explica la cuenta al cliente (ni desglose ni composición).
 - Diagnóstico en **días de atraso**, no en periodos.
 - Mucho atraso → riesgo de la cuenta + revisar planes/descuento.

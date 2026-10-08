@@ -256,7 +256,7 @@ import { PROMPTS_ESCANEO } from '../../www/ia-nucleo-escaneo.js';
 // salir por armarCobranza, que sigue aquí completo y sin tocar. Se decide en
 // el handler y no dentro de armarCobranza a propósito: las pruebas que
 // importan armarCobranza siguen probando el prompt de siempre.
-import { armarGestorIA } from '../lib/prompt-gestor.mjs';
+import { armarGestorIA, repararAngelIA, arregloPrimeroAngel } from '../lib/prompt-gestor.mjs';
 // El interruptor es el `true`. CONVAU_PROMPT_V3=apagado solo lo ponen las
 // pruebas que comparan el servidor contra el prompt del teléfono
 // (armar-final, memoria-escrita y final-en-el-telefono), que es el de siempre.
@@ -1282,7 +1282,28 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
     return texto;
   };
 
-  const rev = await revisarYCorregirIA(textoCrudo, opciones, regenerar);
+  // v464 · En la forma de Angel, antes de pedirle la 2ª vuelta al modelo: si el
+  // arreglo del código deja limpio el primer texto, ese es la 2ª vuelta, sin
+  // llamar a Gemini ni gastar reloj (arregloPrimeroAngel en prompt-gestor.mjs,
+  // interruptor REPARAR_ANGEL). Si no, la vuelta de siempre.
+  let reparoPrimero = null, probado = false;
+  const regenerarConArreglo = async (bloque, opts = {}) => {
+    if (!probado && !opts.extra) {
+      probado = true;
+      const a = arregloPrimeroAngel(textoCrudo, opciones);
+      if (a) { reparoPrimero = a.reparo; return a.texto; }
+    }
+    return regenerar(bloque, opts);
+  };
+  const rev0 = await revisarYCorregirIA(textoCrudo, opciones, regenerarConArreglo);
+  // v464 · Lo que no pasó tras las vueltas (o sin tiempo para la segunda), en
+  // la forma de Angel: el código arregla lo cosmético y, si solo queda lo de
+  // forma, sale el de la IA con un aviso, de la vuelta que mejor quede
+  // (repararAngelIA). Lo de fondo sigue sin pasar: con banco, el banco
+  // (responderFinal). Con la corrección aplazada, la arregla esa petición.
+  const arreglo = aplazada ? null : repararAngelIA(rev0.texto, opciones, rev0.gr, rev0.intentos);
+  const rev = arreglo ? { ...rev0, texto: arreglo.texto, gr: arreglo.gr } : rev0;
+  const reparo = (arreglo && arreglo.reparo) || (reparoPrimero && rev0.gr.ok && rev0.texto && rev0.mejoro ? reparoPrimero : null);
 
   // En la tanda no hay línea de diagnóstico por cliente: el teléfono
   // antepone la marca al propio texto para que sea imposible no verla.
@@ -1310,7 +1331,18 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
     tiempos: { primeraMs, segundaMs, totalMs: Date.now() - t0 },
     ...(segundaError ? { segundaError } : {}),
     ...(sinTiempo ? { sinTiempo: true } : {}),
+    ...(reparo ? { reparo } : {}),
   };
+}
+
+// v464 · Lo que arregló el código (repararAngelIA), en el diagnóstico (CLAUDE.md §8).
+function lineaReparo(r) {
+  if (!r || typeof r !== 'object') return '';
+  return 'ARREGLOS DEL CÓDIGO' + (r.primera ? ' (en lugar de la 2ª vuelta del modelo)' : ' (antes del banco)')
+    + (Array.isArray(r.cambios) && r.cambios.length ? '\n  cambió:   ' + r.cambios.join(' · ') : '')
+    + (!r.primera && r.vuelta && r.de > 1 && r.vuelta < r.de ? `\n  se entrega la vuelta ${r.vuelta} de ${r.de}` : '')
+    + (r.relajado ? '\n  quedó, de forma (sale el de la IA): ' + r.relajado : '')
+    + (r.fondo ? '\n  quedó algo de fondo: no se relaja' : '');
 }
 
 // ═════════════════════════════════════════════════════════════════
@@ -1610,6 +1642,7 @@ async function responderFinal(entrada, prompts, apiKey, t0, delCrudo, banco = nu
     if (sc.extras.diagnostico) sc.extras.diagnostico = sc.extras.diagnostico.replace(/^  ángulo: .*$/m, lineaEjemplosRecado(g));
   }
   if (prompts.ejemplosError) sc.extras.diagnostico = (sc.extras.diagnostico ? sc.extras.diagnostico + '\n\n' : '') + 'EJEMPLOS DE ANGEL\n  falló: ' + prompts.ejemplosError + '\n  salió por el prompt de la v459';
+  if (final.reparo && sc.extras.diagnostico) sc.extras.diagnostico += '\n\n' + lineaReparo(final.reparo);
   return responder(200, { ...prompts, modelo, gemini: json, final, ...sc.extras });
 }
 
@@ -1657,6 +1690,7 @@ async function responderCorreccion(paquete, t0) {
     const g = paquete.opciones && paquete.opciones.gestor;
     if (diagnostico && g && typeof g === 'object' && g.forma === 'angel') diagnostico = diagnostico.replace(/^  ángulo: .*$/m, lineaEjemplos(g));
     if (diagnostico && esGestorRecadoIA(g)) diagnostico = diagnostico.replace(/^  ángulo: .*$/m, lineaEjemplosRecado(g));
+    if (diagnostico && final.reparo) diagnostico += '\n\n' + lineaReparo(final.reparo);
     return responder(200, { modelo, final, diagnostico });
   }
   return responder(200, { modelo, final });

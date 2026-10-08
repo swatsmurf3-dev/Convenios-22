@@ -280,7 +280,10 @@ function mensaje(pr, extra = '', { sinRelleno = false } = {}) {
   const monto = (pr.systemPrompt.match(/Su atraso, en negritas: \*([^*]+)\*/) || [])[1] || '$1,375';
   const cuerpo = `Su cuenta *${cuenta}* todavía me aparece con *${monto}* de atraso. Si ya realizó su pago, mándeme su comprobante para revisarlo; si no, dígame con qué abono puede y paso a su domicilio a recibirlo.`;
   const min = Number((pr.systemPrompt.match(/Largo: de (\d+) a \d+ palabras/) || [])[1] || 0);
-  const partes = [ent, cuerpo, extra];
+  // v464 · Su día de pago, si el caso lo pide (DIA_DE_PAGO_ANGEL en prompt-gestor.mjs).
+  const dp = /\n- Hoy es su día de pago \(/.test(pr.systemPrompt) ? 'Hoy es su día de pago.'
+    : ((pr.systemPrompt.match(/\n- Su día de pago fue el (\S+): dilo/) || []).slice(1).map(x => `Su día de pago fue el ${x}.`)[0] || '');
+  const partes = [ent, dp, cuerpo, extra];
   for (let i = 0; !sinRelleno && i < RELLENO.length && palabras(partes.join(' ')) + 5 < min + 3; i++) partes.push(RELLENO[i]);
   return [...partes, 'Que tenga una excelente tarde.'].filter(Boolean).join(' ');
 }
@@ -440,7 +443,9 @@ function matrizEn(raiz, env) {
   return { filas: r.stdout.trim().split('\n').map(l => JSON.parse(l)) };
 }
 {
-  const apa = matrizEn(RAIZ, { CONVAU_TONO: 'apagado' });
+  // (v464: con lo que vino después también apagado —el día de pago y lo que
+  // arregla el código—, que la v460 no tiene.)
+  const apa = matrizEn(RAIZ, { CONVAU_TONO: 'apagado', CONVAU_DIAPAGO: 'apagado', CONVAU_REPARAR: 'apagado' });
   if (apa.error) mal('no se pudo correr la matriz apagada: ' + apa.error);
   else {
     ok(apa.filas.length === CASOS.length * 3 && apa.filas.every(f => f.sys && !/El tono de este mensaje|tonoAngel|ordenAngel/.test(f.sys + JSON.stringify(f.gestor))),
