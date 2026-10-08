@@ -273,6 +273,21 @@ object Gala {
      */
     const val SIN_DEUDA = true
 
+    /**
+     * v462 · Hoy por contacto se calcula en su propio hilo (HoyPantallaGala):
+     * con 1000+ clientes trababa la pantalla en cada repintado (al volver de
+     * una ficha, con cada cambio de la cartera). Mientras calcula se queda lo
+     * que ya se veía. false = en el hilo de la pantalla, como en la v461.
+     */
+    const val HOY_EN_FONDO = true
+
+    /**
+     * v462 · Una zona de Hoy enseña 40 clientes y abajo «Ver 40 más · quedan
+     * N»: una zona de cientos ya no infla cientos de renglones de golpe.
+     * false = todos de una vez, como en la v461.
+     */
+    const val ZONA_EN_PARTES = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

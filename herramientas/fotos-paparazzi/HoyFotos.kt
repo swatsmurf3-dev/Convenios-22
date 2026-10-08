@@ -34,6 +34,10 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         )
         // Gala: la hora del saludo y la conexión, fijas como «ahora».
         HoyPantallaGala.relojFijo = CarteraDePrueba.AHORA
+        // v462 · Hoy por contacto en el hilo de la pantalla (si no, la foto sale antes del cálculo).
+        HoyPantallaGala.sincrono = true
+        HoyPantallaGala.ultimoContacto = null
+        HoyPantallaGala.topeZona = 40
         Montaje.poner(FirebaseNativeBridge, "conectado", true)
         // La campana con pendientes (en el teléfono la cuenta PendientesNativo).
         Montaje.poner(mx.controla.convau.CampanaNav, "pendientes", 5)
@@ -240,6 +244,41 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         val act = abrir()
         Montaje.llamar(gala(act), "abrirRuta")
         foto(Montaje.raiz(act))
+    }
+
+    /**
+     * v462 · Sin la cartera nativa (García, Honor X8: sin sesión nativa): el
+     * día por cobro que sí llega y, debajo de la cifra, en ámbar, por qué y
+     * qué hacer. Antes: «Hoy puedes contactar a» solo con las paradas.
+     */
+    @Test fun galaSinCartera() {
+        soloGala()
+        Montaje.poner(mx.controla.convau.FirebaseNativeBridge, "clientesCrudos", null)
+        foto(Montaje.raiz(abrir()))
+    }
+
+    /** v462 · Una zona larga enseña `topeZona` y abajo «Ver más» (aquí 8, para que quepa en la foto). */
+    @Test fun galaZonaVerMas() {
+        soloGala()
+        val act = abrir()
+        HoyPantallaGala.topeZona = 8
+        val raiz = Montaje.raiz(act)
+        val clave = zonaMasLarga(act)
+        val dia = Montaje.leer(gala(act), "dia") as mx.controla.convau.HoyGala.Dia
+        val total = dia.zonas.first { it.clave == clave }.porVisitar.size
+        check(total > 16) { "la zona más larga de la cartera de prueba tiene $total: no alcanza para «Ver más» dos veces" }
+        Montaje.llamar(gala(act), "abrirZona", clave)
+        Reloj.asentar(raiz)
+        val lista = act.findViewById<android.widget.LinearLayout>(R.id.hygZonaLista)
+        check(lista.childCount == 9) { "esperaba 8 renglones y «Ver más»: ${lista.childCount}" }
+        // Un toque: 16 renglones y otra vez «Ver más».
+        lista.getChildAt(8).performClick()
+        Reloj.asentar(raiz)
+        check(lista.childCount == 17) { "después de «Ver más» esperaba 16 renglones y el botón: ${lista.childCount}" }
+        act.findViewById<androidx.core.widget.NestedScrollView>(R.id.hygZona).scrollTo(0, lista.bottom)
+        Reloj.asentar(raiz)
+        foto(raiz)
+        HoyPantallaGala.topeZona = 40
     }
 
     @Test fun galaConveniosDeHoy() {

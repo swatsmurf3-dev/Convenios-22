@@ -138,6 +138,11 @@ object HoyGala {
         val zonasTitulo: String = "Zonas de hoy",
         /** v455 · Hoy por contacto (HoyContacto). */
         val contacto: Boolean = false,
+        /**
+         * v462 · Un aviso debajo de la cifra, en ámbar: por qué Hoy no puede
+         * contar a quién contactar (HoyContacto.avisoSinCartera). null = nada.
+         */
+        val aviso: String? = null,
     ) {
         val conCifra: Boolean get() = !vacio && total > 0
     }
