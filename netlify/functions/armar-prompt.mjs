@@ -1283,7 +1283,7 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
   };
 
   const rev0 = await revisarYCorregirIA(textoCrudo, opciones, regenerar);
-  // v462 · Lo que no pasó tras las vueltas (o sin tiempo para la segunda), en
+  // v464 · Lo que no pasó tras las vueltas (o sin tiempo para la segunda), en
   // la forma de Angel: el código arregla lo cosmético y, si solo queda lo de
   // forma, sale el de la IA con un aviso (repararAngelIA en prompt-gestor.mjs,
   // interruptor REPARAR_ANGEL). Lo de fondo sigue sin pasar: con banco, el
@@ -1321,7 +1321,7 @@ async function revisarComoElTelefono({ receta, opciones, textoCrudo, cortado, sy
   };
 }
 
-// v462 · Lo que arregló el código (repararAngelIA), en el diagnóstico (CLAUDE.md §8).
+// v464 · Lo que arregló el código (repararAngelIA), en el diagnóstico (CLAUDE.md §8).
 function lineaReparo(r) {
   if (!r || typeof r !== 'object') return '';
   return 'ARREGLOS DEL CÓDIGO (antes del banco)'

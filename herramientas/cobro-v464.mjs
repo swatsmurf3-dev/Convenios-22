@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────
-// cobro-v462.mjs — v462: en el cobro con los ejemplos de Angel, su ejemplo
+// cobro-v464.mjs — v464: en el cobro con los ejemplos de Angel, su ejemplo
 // del banco ya no sale cuando la IA sí escribió y lo que falló es de forma; y
 // su día de pago es la razón para escribirle hoy. Sin red.
 //
@@ -7,7 +7,7 @@
 //   1 · «Que nunca te llegue tu ejemplo tal cual»: en la v461, con el banco de
 //       respaldo, el texto de la IA que no pasaba la revisión tras las vueltas
 //       salía como su ejemplo del banco (2 de 64 en la prueba real: por el
-//       largo y por «checar», «de inmediato»). Desde la v462 (REPARAR_ANGEL en
+//       largo y por «checar», «de inmediato»). Desde la v464 (REPARAR_ANGEL en
 //       netlify/lib/prompt-gestor.mjs) el código arregla lo cosmético y, si
 //       solo queda lo de forma, entrega el de la IA con un aviso; lo de fondo
 //       sigue yendo al banco.
@@ -43,7 +43,7 @@
 // y pruebas negativas que TIENEN que salir rojo: la v461 da el banco con lo de
 // forma y no tiene el día de pago; sin la revisión relajada, el largo no pasa.
 //
-// Uso: node herramientas/cobro-v462.mjs [--sin-historia]   (sale con 1 si algo falla)
+// Uso: node herramientas/cobro-v464.mjs [--sin-historia]   (sale con 1 si algo falla)
 // ─────────────────────────────────────────────────────────────────────
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -65,7 +65,7 @@ const cliente = (diaPago, extra = {}) => ({ nombre: 'FRANCISCO JAVIER RAMIREZ LU
                                             pagosRealizados: 9, tipo: '', fechaInicio: '2026-01-05', calidadPagoManual: 'buena', telefono: '8345550001', diaPago, ...extra });
 const crudoDe = ({ cli = cliente('Jueves'), hoja = {}, ahora = aLas(JUE, 11), memoria = {} } = {}) =>
   ({ v: 1, tipo: 'cobranza', cliente: cli, clave: '-KV462', hoja: { ...HOJA, ...hoja, ...(hoja.tono ? { presion: hoja.tono } : {}) },
-     gestor: { nombre: 'Angel Ubaldo', zona: 'America/Monterrey', ahora }, memoria, compromisos: {}, build: 'cobro-v462' });
+     gestor: { nombre: 'Angel Ubaldo', zona: 'America/Monterrey', ahora }, memoria, compromisos: {}, build: 'cobro-v464' });
 // Con el reloj en `base` y corriendo (la franja sale de Date y el modo final
 // mide sus 8,5 s con él, como en ejemplos-angel.mjs).
 const DateReal = Date;

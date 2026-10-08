@@ -351,7 +351,7 @@ function extrasDe(sys, d) {
   return [...(cifrasPax.length ? [`Para su cuenta le tengo autorizado un pago de ${cifrasPax.join(' y ')}, si le interesa aprovecharlo.`] : []),
           ...d.literales, ...d.porEjemplo.map(e => (/[.!?]$/.test(e) ? e : e + '.')), ...(d.pasas ? [`Paso ${d.pasas.trim()} a su domicilio.`] : []),
           ...(d.firme ? [d.firme + '.'] : []),
-          // v462 · Su día de pago, si el caso lo pide (DIA_DE_PAGO_ANGEL).
+          // v464 · Su día de pago, si el caso lo pide (DIA_DE_PAGO_ANGEL).
           ...(/\n- Hoy es su día de pago \(/.test(sys) ? ['Hoy es su día de pago.'] : []),
           ...((sys.match(/\n- Su día de pago fue el (\S+): dilo/) || []).slice(1).map(x => `Su día de pago fue el ${x}.`))];
 }
@@ -2125,8 +2125,8 @@ if (E.IA_CON_EJEMPLOS) {
     const r3 = await pedir(crudoDe({ cliente: cliL, clave: '-KL4', ahora: aLas(1, 15) }), { final: true }, 'calco-siempre');
     const ter = CAPTURA[2] || '';
     const diag = (r3.js.diagnostico || '').match(/ángulo:.*$/m)?.[0] || '';
-    // v462 · Con REPARAR_ANGEL (prompt-gestor.mjs) el calco es de forma: tras las
-    // tres vueltas sale el de la IA con el aviso que lo dice (cobro-v462.mjs);
+    // v464 · Con REPARAR_ANGEL (prompt-gestor.mjs) el calco es de forma: tras las
+    // tres vueltas sale el de la IA con el aviso que lo dice (cobro-v464.mjs);
     // apagado, el banco de respaldo, como en la v461.
     const f3 = r3.js.final || {};
     const relajado = String((f3.reparo && f3.reparo.relajado) || '');
@@ -2134,7 +2134,7 @@ if (E.IA_CON_EJEMPLOS) {
     ok(r3.llamadas === 3 && /Tu intento anterior volvió a fallar\. Escríbelo distinto, sin repetir sus palabras:/.test(ter) && /Con palabras sencillas de todos los días/.test(ter) && !/Cambia SOLO/.test(ter)
        && (P.REPARAR_ANGEL ? r3.js.modelo !== 'banco' && f3.revision && f3.revision.ok && /Es casi el Ejemplo/.test(relajado)
                            : r3.js.modelo === 'banco' && /porque: la revisión no pasó \(gestor: Es casi el Ejemplo/.test(diag)),
-      P.REPARAR_ANGEL ? 'si las tres calcan: la 3ª le pide escribirlo distinto (no «cambia SOLO»), y sale el de la IA con el aviso de que calca (v462: es de forma; apagado, el banco)'
+      P.REPARAR_ANGEL ? 'si las tres calcan: la 3ª le pide escribirlo distinto (no «cambia SOLO»), y sale el de la IA con el aviso de que calca (v464: es de forma; apagado, el banco)'
                       : 'si las tres calcan: la 3ª le pide escribirlo distinto (no «cambia SOLO»), y de día va el banco de respaldo, que dice que fue el calco', ter.slice(-300) + ' · ' + (P.REPARAR_ANGEL ? relajado : diag).slice(0, 160));
     ok(AP.CALCO_CORRECCION_RX.test(dicho) && AP.CALCO_CORRECCION_RX.test(ter), 'la frase con que la corrección reconoce el calco casa la que escribe calcoCritico («Es casi el Ejemplo N …»)', dicho.slice(0, 120));
     negativa(!AP.CALCO_CORRECCION_RX.test('Se parece al Ejemplo 1 (100 % de sus frases)'), 'si calcoCritico cambia su frase, la corrección del calco deja de reconocerla (la prueba de la 2ª vuelta sale rojo)');

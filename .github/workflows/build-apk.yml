@@ -2473,7 +2473,7 @@ jobs:
         run: |
           node herramientas/tono-presion.mjs --sin-historia
 
-      # Paso propio (v462): en el cobro con los ejemplos de Angel, su ejemplo
+      # Paso propio (v464): en el cobro con los ejemplos de Angel, su ejemplo
       # del banco ya no sale por lo de forma (REPARAR_ANGEL en
       # netlify/lib/prompt-gestor.mjs): el codigo arregla lo cosmetico y, si
       # solo queda lo de forma (el largo, el tono, sus palabras, el calco),
@@ -2481,9 +2481,9 @@ jobs:
       # dia de pago es la razon para escribirle hoy (DIA_DE_PAGO_ANGEL). Sin
       # red, con Gemini simulado (unos 20 s esperando de verdad al reloj) y
       # negativas. Sin la historia de git en el CI.
-      - name: Validar el cobro de la v462 (cobro-v462)
+      - name: Validar el cobro de la v464 (cobro-v464)
         run: |
-          node herramientas/cobro-v462.mjs --sin-historia
+          node herramientas/cobro-v464.mjs --sin-historia
 
       # Paso propio (v418): el modo crudo de armar-prompt. La ficha, la
       # negociacion v1 y el numero libre de la hoja mandan los datos tal

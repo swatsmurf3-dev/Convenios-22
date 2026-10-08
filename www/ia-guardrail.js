@@ -539,7 +539,7 @@ export const DESPEDIDA_ANGEL_SRC_IA = '¡?Que\\s+tenga\\s+(?:(?:un|una)\\s+)?(?:
  *   literales  lo que el código dio tal cual (no cuenta: «intereses moratorios»)
  *   nombres    el del cliente (no cuenta: José Ángel no es el gestor)
  */
-// v462 · Lo que no dice él y es de FONDO (una consecuencia que nadie autorizó,
+// v464 · Lo que no dice él y es de FONDO (una consecuencia que nadie autorizó,
 // una palabra que no es del español): la revisión relajada (g.relajado, la
 // que pide repararAngelIA en prompt-gestor.mjs tras las vueltas) lo sigue
 // contando; lo demás de la lista es de forma. Por nombre: la herramienta
@@ -636,7 +636,7 @@ function vGestorAngel(texto, g) {
     else if (x.src) { const rx = rxAngel(x.src, x.flags); ok = !rx || rx.test(plano); }
     if (!ok) fallos.push('Falta ' + String(x.txt || ''));
   }
-  // v462 · `relajado` (repararAngelIA, tras las vueltas): solo lo de fondo.
+  // v464 · `relajado` (repararAngelIA, tras las vueltas): solo lo de fondo.
   const rel = !!g.relajado;
   const { prohibidas, dichas } = loQueNoVaAngelIA(t, { prohibir: g.prohibir, literales, nombres: Array.isArray(g.nombresCliente) ? g.nombresCliente : [], literalFlexible: !!g.literalFlexible, soloFondo: rel });
   for (const p of prohibidas) fallos.push('Eso no va: ' + p);

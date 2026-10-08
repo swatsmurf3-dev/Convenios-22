@@ -2632,10 +2632,10 @@ Un solo párrafo, sin emojis ni firma. Responde solo con el texto del mensaje.`;
 // byte por byte.
 export const TONO_POR_PRESION = true && process.env.CONVAU_TONO !== 'apagado';
 
-// v462 · SU DÍA DE PAGO (Angel, 8-oct: «Va» a «su día de pago como razón para
+// v464 · SU DÍA DE PAGO (Angel, 8-oct: «Va» a «su día de pago como razón para
 // escribir hoy»). Con sus ejemplos (v460) el mensaje dejó de usarlo: el prompt
 // de siempre lo tenía como ángulo ('diapago' en la visita, 'diapasado' en «No
-// sé si ya pagó») y sus 60 no lo traen. Desde la v462, en el primer mensaje:
+// sé si ya pagó») y sus 60 no lo traen. Desde la v464, en el primer mensaje:
 //   · la visita, si HOY es su día de pago: «hoy es su día de pago», como la
 //     razón de escribirle hoy (no de noche, ni con la nota que pone tu paso en
 //     otro día o que no deja decir «hoy»: ahí «hoy» lo prohíbe otra regla);
@@ -2647,11 +2647,11 @@ export const TONO_POR_PRESION = true && process.env.CONVAU_TONO !== 'apagado';
 // byte por byte.
 export const DIA_DE_PAGO_ANGEL = true && process.env.CONVAU_DIAPAGO !== 'apagado';
 
-// v462 · LO DE FORMA LO ARREGLA EL CÓDIGO; EL BANCO, SOLO LO DE FONDO (Angel,
+// v464 · LO DE FORMA LO ARREGLA EL CÓDIGO; EL BANCO, SOLO LO DE FONDO (Angel,
 // 8-oct: «Va» a «que nunca te llegue tu ejemplo tal cual»). En la v461, con el
 // banco de respaldo, el texto de la IA que no pasaba la revisión tras las
 // vueltas salía como su ejemplo del banco, tal cual (2 de 64 en la prueba
-// real: uno por el largo, otro por «checar» y «de inmediato»). Desde la v462,
+// real: uno por el largo, otro por «checar» y «de inmediato»). Desde la v464,
 // antes del banco (repararAngelIA, que llama armar-prompt.mjs):
 //   1. el código arregla lo cosmético (repararTextoAngel: la puntuación, la
 //      despedida pegada o de otra hora, el saludo de otra hora y las palabras
@@ -2884,14 +2884,14 @@ function promptAngel(c, { sel, anteriores = [] }) {
   // primer mensaje del día o seguimiento.)
   const noSabe = c.situacion === 'seguimiento';
   const sit = noSabe ? 'seguimiento' : 'visita';
-  // v462 · Su día de pago (DIA_DE_PAGO_ANGEL), solo en el primer mensaje: 'hoy'
+  // v464 · Su día de pago (DIA_DE_PAGO_ANGEL), solo en el primer mensaje: 'hoy'
   // (es hoy y el mensaje puede decir «hoy»), 'fue' («No sé si ya pagó» con
   // otro día) o '' (nada, como la v461). De noche, con tu paso en otro día o
   // con la nota que no deja pedir para hoy, «hoy» lo prohíbe otra regla.
   const diaPagoTxt = String(c.diaPago || '').trim().toLowerCase();
   const diaPagoHoyOk = franja !== 'noche' && !diaNota && !sinHoyNota && !noHoyLect;
   const DP = DIA_DE_PAGO_ANGEL && !seg && diaPagoTxt ? (c.hoyEsDiaPago ? (diaPagoHoyOk ? 'hoy' : '') : noSabe ? 'fue' : '') : '';
-  // (v462: el mismo día de pago, «Ya pasó su día de pago» era falso.)
+  // (v464: el mismo día de pago, «Ya pasó su día de pago» era falso.)
   const pagoTxt = DP === 'hoy' && noSabe ? `Hoy es su día de pago (${diaPagoTxt}) y todavía no ves su abono; puede que ya lo haya hecho.`
     : `Ya pasó su día de pago${c.diaPago ? ` (${String(c.diaPago).toLowerCase()})` : ''} y no ves su abono; puede que ya haya pagado.`;
   // (r3: si la nota dice que no se le diga que está en tu visita de hoy, sin «hoy».)
@@ -2956,7 +2956,7 @@ function promptAngel(c, { sel, anteriores = [] }) {
   const exigir = [];
   const prohibir = [];
   const esc = x => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  // v462 · Su día de pago (DP, arriba): la razón de escribirle hoy o, en «No sé
+  // v464 · Su día de pago (DP, arriba): la razón de escribirle hoy o, en «No sé
   // si ya pagó», el dato de por qué le preguntas. Primero en «Además».
   if (DP) {
     ademas.push(DP === 'hoy'
@@ -3124,7 +3124,7 @@ ${ejemplosSec}${anteriorSec}${notaSec ? '\n\n' + notaSec.trimEnd() : ''}${tonoSe
 Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de WhatsApp (*…*) solo en la cuenta y el monto, como en los ejemplos. ${entradaTxt ? `Entra con la entrada de arriba${seg ? '' : ' (el saludo y tu presentación)'} y sale como ellos` : `Entra y sale como ellos: ${seg ? 'el saludo de la hora al principio' : 'el saludo de la hora y tu presentación al principio'} y`}, al final, con la despedida en su propia oración y sin nada después: «${despUna}» (o «${despOtra}», o la de los ejemplos). En medio no agradeces ni le deseas que esté bien, y dices zona o sector, no colonia. Habla como él: «revisar» (no «checar»), «dígame» (no «indíqueme»), pasar a recibir su abono (no «páseme el dinero», ni «trámite» ni «estado de cuenta»)${loQueTenga}. Para decir que te aparece: «todavía me aparece» o «en este momento me aparece» (sin «ahorita» ni diminutivos). Responde solo con el texto del mensaje.`;
 
   // 6 · LA REVISIÓN (vGestor v3, forma 'angel').
-  // v462 · Lo que es de forma (REPARAR_ANGEL): tras las vueltas, si solo queda
+  // v464 · Lo que es de forma (REPARAR_ANGEL): tras las vueltas, si solo queda
   // eso, sale el de la IA con un aviso (relajarGestorAngel). Apagado, sin marca.
   const FM = REPARAR_ANGEL ? { forma: true } : {};
   const SALUDO_RX = { manana: 'buenos\\s+d[ií]as', tarde: 'buenas\\s+tardes', noche: 'buenas\\s+noches' };
@@ -3255,12 +3255,12 @@ Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de
     revision: { forma: 'angel', preguntas: true, lista: 'angel', exigir, prohibir, literales, libres, anteriores,
                 nombresCliente: [c.nombre, tn, sel.nombre].filter(Boolean), textosEjemplo: sel.textos.slice(),
                 ...(T ? { tonoAngel: T.tono, ordenAngel: T.orden ? T.orden.id : '', largoAngel: largo, literalFlexible: true } : {}),
-                // v462 · La hora del saludo y la despedida, para repararTextoAngel.
+                // v464 · La hora del saludo y la despedida, para repararTextoAngel.
                 ...(REPARAR_ANGEL ? { franjaAngel: franja } : {}) },
   };
 }
 
-// ── v462 · LO QUE EL CÓDIGO ARREGLA (REPARAR_ANGEL) ──────────────────
+// ── v464 · LO QUE EL CÓDIGO ARREGLA (REPARAR_ANGEL) ──────────────────
 // Tras las vueltas, antes del banco (armar-prompt.mjs, revisarComoElTelefono).
 // Solo cambios que no mueven el sentido: la misma palabra en la forma que él
 // usa, lo que sobra fuera, la puntuación y la fórmula del saludo y la
@@ -3301,7 +3301,7 @@ const FORMULA_DESPEDIDA = '¡?Que\\s+tenga\\s+(?:(?:un|una)\\s+)?(?:excelente|mu
 export const despedidaDeLaHora = franja => (franja === 'manana' ? 'Que tenga un excelente día.' : `Que tenga una excelente ${franja === 'tarde' ? 'tarde' : 'noche'}.`);
 
 /**
- * v462 · El texto con lo cosmético arreglado: { texto, cambios } (cambios: lo
+ * v464 · El texto con lo cosmético arreglado: { texto, cambios } (cambios: lo
  * que se cambió, «de → a», para el diagnóstico; vacío si quedó igual).
  *   g  la revisión de la forma 'angel' (literales, nombresCliente, franjaAngel)
  */
@@ -3364,14 +3364,14 @@ export function repararTextoAngel(texto, g = {}) {
   return { texto: t, cambios: t === antes ? [] : [...new Set(cambios)] };
 }
 
-/** v462 · La revisión relajada: sin las reglas de forma (`forma: true`) y con `relajado` (vGestorAngel). */
+/** v464 · La revisión relajada: sin las reglas de forma (`forma: true`) y con `relajado` (vGestorAngel). */
 export function relajarGestorAngel(g) {
   return { ...g, exigir: (Array.isArray(g.exigir) ? g.exigir : []).filter(x => !(x && x.forma)),
            prohibir: (Array.isArray(g.prohibir) ? g.prohibir : []).filter(x => !(x && x.forma)), relajado: true };
 }
 
 /**
- * v462 · Tras las vueltas, el texto de la forma 'angel' que no pasó la
+ * v464 · Tras las vueltas, el texto de la forma 'angel' que no pasó la
  * revisión (gr): lo arregla (repararTextoAngel) y lo revisa otra vez; si solo
  * queda lo de forma, lo entrega con un aviso que dice qué quedó. Devuelve
  * { texto, gr, reparo } o null (no aplica o no cambió nada). Con lo de fondo,
