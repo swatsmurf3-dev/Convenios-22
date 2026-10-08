@@ -143,6 +143,8 @@ object HoyGala {
          * contar a quién contactar (HoyContacto.avisoSinCartera). null = nada.
          */
         val aviso: String? = null,
+        /** v463 · El botón debajo del aviso (SesionDesdeHoy.BOTON: abrir la sesión nativa). null = sin botón. */
+        val avisoBoton: String? = null,
     ) {
         val conCifra: Boolean get() = !vacio && total > 0
     }

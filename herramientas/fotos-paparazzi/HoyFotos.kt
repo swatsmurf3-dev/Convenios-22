@@ -257,6 +257,18 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         foto(Montaje.raiz(abrir()))
     }
 
+    /** v463 · «Entrar con tu contraseña»: la ventana que abre el botón del aviso, encima de Hoy. */
+    @Test fun galaSesionDialogo() {
+        soloGala()
+        Montaje.poner(mx.controla.convau.FirebaseNativeBridge, "clientesCrudos", null)
+        val act = abrir()
+        val raiz = Montaje.raiz(act)
+        check(act.findViewById<android.view.View>(R.id.hygSesion).visibility == android.view.View.VISIBLE) {
+            "sin sesión nativa, el aviso de Hoy tenía que traer el botón"
+        }
+        fotoDialogo(act, raiz) { Montaje.llamar(gala(act), "abrirSesion") }
+    }
+
     /** v462 · Una zona larga enseña `topeZona` y abajo «Ver más» (aquí 8, para que quepa en la foto). */
     @Test fun galaZonaVerMas() {
         soloGala()

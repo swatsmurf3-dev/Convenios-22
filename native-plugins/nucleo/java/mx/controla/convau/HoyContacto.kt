@@ -69,12 +69,18 @@ object HoyContacto {
      *    ese teléfono la memoria de los mensajes (LoginReglas.PREFIJOS_CARTERA,
      *    aunque entre el mismo gestor): el aviso lo dice antes de mandarlo ahí.
      *  · con sesión pero sin cartera todavía: está llegando; no se sugiere nada.
+     * v463 · `conBoton` (Gala.SESION_DESDE_HOY): debajo va «Entrar con tu
+     * contraseña» (SesionDesdeHoy), que abre la sesión sin cambiar de gestor;
+     * el aviso ya no manda a «Cambiar de gestor».
      */
-    fun avisoSinCartera(sesionNativa: Boolean): String =
-        if (!sesionNativa) "Este teléfono no tiene la sesión nativa: Hoy no ve toda tu cartera y la app va más lenta. " +
+    fun avisoSinCartera(sesionNativa: Boolean, conBoton: Boolean = false): String = when {
+        sesionNativa -> "Todavía no llega tu cartera a este teléfono. En cuanto llegue, Hoy cuenta a quién puedes contactar."
+        conBoton -> "Este teléfono no tiene la sesión nativa: Hoy no ve toda tu cartera y la app va más lenta. " +
+            "Entra con tu contraseña para abrirla; no se borra nada."
+        else -> "Este teléfono no tiene la sesión nativa: Hoy no ve toda tu cartera y la app va más lenta. " +
             "Para arreglarlo: Herramientas → Cambiar de gestor, entra con tu contraseña y vuelve a abrir la app. " +
             "En este teléfono se borra la memoria de los mensajes."
-        else "Todavía no llega tu cartera a este teléfono. En cuanto llegue, Hoy cuenta a quién puedes contactar."
+    }
 
     /** Los clientes de la cartera cruda (clienteId → mapa de Firebase), en su orden. */
     fun clientes(crudos: List<Pair<String, Map<String, Any?>>>, ahoraMs: Long): List<Cli> = crudos.map { (id, c) ->

@@ -1243,7 +1243,41 @@ Lo vio García (8-oct) con la misma cuenta en dos teléfonos: en uno Hoy decía 
   después de tocar «Ver más»;
 - `compilar-local.py` completo.
 
-## 31. Decisiones y por qué
+## 31. v463 · Entrar con tu contraseña desde Hoy, sin cambiar de gestor (`Gala.SESION_DESDE_HOY`)
+
+En la v462 el aviso mandaba a «Cambiar de gestor». Al volver a entrar, ese camino borra la memoria de
+los mensajes del teléfono aunque entre el mismo gestor. Angel también se quedó sin sesión nativa el
+7-oct (v459): no es un caso raro.
+
+- **El aviso sin sesión nativa** dice: «Este teléfono no tiene la sesión nativa: Hoy no ve toda tu
+  cartera y la app va más lenta. Entra con tu contraseña para abrirla; no se borra nada.» Debajo va el
+  botón **«Entrar con tu contraseña»**: de vidrio, en oro, de 52 dp.
+- **La ventana «Abrir la sesión de este teléfono»** (`SesionDialogo`):
+  - el texto «Escribe el correo y la contraseña con que entras a la app. Solo se abre la sesión de este
+    teléfono: no cambias de gestor ni se borra nada.»;
+  - las cajas Correo y Contraseña, y los botones Cancelar · Entrar.
+  - Tema propio `Theme.GalaDialogo`: oscura con el oro; en el Modo Sol, clara con el oro oscuro. Con el
+    tema de la Activity salía blanca con el oro claro encima.
+- **Entrar:**
+  - Si falta un dato, lo dice en la ventana («Escribe tu correo.»).
+  - Si no, «Entrando…» y `FirebaseNativeBridge.iniciarSesion` con el gestor activo: la misma sesión que
+    el login abre en paralelo.
+  - Bien: se cierra la ventana y sale el aviso «Listo: este teléfono ya tiene su sesión. Cierra la app y
+    ábrela otra vez para que vaya más rápida.» Hoy se rearma: ya no hay botón y espera la cartera, que
+    llega con las escuchas nuevas.
+  - Mal: la ventana se queda abierta con el porqué (`SesionDesdeHoy.textoFallo`, con el código si no se
+    conoce la causa). Si Firebase no contesta en 20 s, lo dice y se puede volver a tocar Entrar.
+- **No toca nada más:**
+  - ni `gestorActivo`, ni la memoria de los mensajes, ni el Centro de envío, ni JS;
+  - la contraseña no se guarda ni va a la traza.
+
+**Cómo se comprueba:**
+- `SesionDesdeHoyTest`: qué falta, por qué falló, el aviso con y sin botón;
+- fotos `galaSinCartera` (el aviso con el botón) y `galaSesionDialogo` (la ventana), en normal y en
+  Modo Sol;
+- `compilar-local.py` completo.
+
+## 32. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -1363,3 +1397,7 @@ Lo vio García (8-oct) con la misma cuenta en dos teléfonos: en uno Hoy decía 
 - **v462 · El aviso dice lo que cuesta arreglarlo.** El único camino a la sesión nativa es «Cambiar de
   gestor», y al volver a entrar se borra la memoria de los mensajes de ese teléfono aunque entre el mismo
   gestor. Mandar ahí sin decirlo cambia un problema por otro.
+- **v463 · Abrir la sesión nativa sin pasar por el login.** El login fija el gestor y, si viene de
+  «Cambiar de gestor», borra la memoria de los mensajes. Para un teléfono que ya tiene su gestor solo
+  falta la sesión del SDK nativo: se abre con la misma llamada que el login hace en paralelo. Va en el
+  aviso de Hoy porque ahí se ve el problema.
