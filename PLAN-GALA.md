@@ -1209,7 +1209,75 @@ revisarlos hasta que tengan deuda. Pidió un color que se note.
 - fotos `CarteraFotos.sinDeuda`, `fichaGalaSinDeuda`, `fichaGalaSinDeudaSinMarcar` y `galaRutaSinDeuda`;
 - `compilar-local.py` completo.
 
-## 30. Decisiones y por qué
+## 30. v462 · Hoy con carteras grandes y sin sesión nativa (`Gala.HOY_EN_FONDO`, `Gala.ZONA_EN_PARTES`)
+
+Lo vio García (8-oct) con la misma cuenta en dos teléfonos: en uno Hoy decía «Hoy puedes contactar a
+1049» y en el Honor X8 «25», y el Honor X8 se trababa.
+
+**Por qué:**
+- Hoy por contacto cuenta con la cartera que lee Kotlin (`FirebaseNativeBridge.clientesCrudos`). Sin
+  sesión nativa esa lectura nunca empieza: la app sigue con el WebView (más lenta) y la cartera es
+  `null`. Hoy contaba solo las paradas de la ruta del banco (las 25) como si fueran todo.
+- Con sesión nativa y 1000+ clientes, el cálculo corría en el hilo de la pantalla con cada repintado
+  (al volver de una ficha, con cada cambio de la cartera) y cada zona inflaba todos sus renglones.
+
+**Qué cambia:**
+- **Sin la cartera nativa, Hoy no inventa la cifra.** Sale el día por cobro, que sí llega por JS, y
+  debajo de la cifra, en ámbar, la causa y qué hacer (`HoyContacto.avisoSinCartera`, nucleo, JUnit):
+  - sin sesión nativa: «Este teléfono no tiene la sesión nativa: Hoy no ve toda tu cartera y la app va
+    más lenta. Para arreglarlo: Herramientas → Cambiar de gestor, entra con tu contraseña y vuelve a abrir
+    la app. En este teléfono se borra la memoria de los mensajes.»;
+  - con sesión, mientras llega: «Todavía no llega tu cartera a este teléfono. En cuanto llegue, Hoy
+    cuenta a quién puedes contactar.»
+  - En cuanto llega la cartera (`alCambiarNodo("clientes", "hoyGala")`), Hoy se rearma solo.
+- **El cálculo en su hilo** (`HOY_EN_FONDO`): mientras calcula se queda lo que ya se veía; solo el
+  último cálculo se pinta. La primera vez, sin nada que enseñar, se calcula en el momento; al volver a
+  abrir Hoy se enseña de una vez el último que se pintó (del mismo gestor y del mismo día) mientras se
+  calcula el nuevo.
+- **Las zonas de 40 en 40** (`ZONA_EN_PARTES`): abajo, «Ver 40 más · quedan 260» (o «Ver los 12 que
+  quedan»), de 48 dp o más. Al abrir otra zona o cambiar de pestaña vuelve a los primeros 40.
+
+**Cómo se comprueba:**
+- `HoyContactoTest.avisoSinCartera`;
+- fotos `galaSinCartera` (normal y Modo Sol) y `galaZonaVerMas`, que además cuenta los renglones antes y
+  después de tocar «Ver más»;
+- `compilar-local.py` completo.
+
+## 31. v463 · Entrar con tu contraseña desde Hoy, sin cambiar de gestor (`Gala.SESION_DESDE_HOY`)
+
+En la v462 el aviso mandaba a «Cambiar de gestor». Al volver a entrar, ese camino borra la memoria de
+los mensajes del teléfono aunque entre el mismo gestor. Angel también se quedó sin sesión nativa el
+7-oct (v459): no es un caso raro.
+
+- **El aviso sin sesión nativa** dice: «Este teléfono no tiene la sesión nativa: Hoy no ve toda tu
+  cartera y la app va más lenta. Entra con tu contraseña para abrirla; no se borra nada.» Debajo va el
+  botón **«Entrar con tu contraseña»**: de vidrio, en oro, de 52 dp.
+- **La ventana «Abrir la sesión de este teléfono»** (`SesionDialogo`):
+  - el texto «Escribe el correo y la contraseña con que entras a la app. Solo se abre la sesión de este
+    teléfono: no cambias de gestor ni se borra nada.»;
+  - las cajas Correo y Contraseña, y los botones Cancelar · Entrar.
+  - Tema propio `Theme.GalaDialogo`: oscura con el oro; en el Modo Sol, clara con el oro oscuro. Con el
+    tema de la Activity salía blanca con el oro claro encima.
+- **Entrar:**
+  - Si falta un dato, lo dice en la ventana («Escribe tu correo.»).
+  - Si no, «Entrando…» y `FirebaseNativeBridge.iniciarSesion` con el gestor activo: la misma sesión que
+    el login abre en paralelo.
+  - Bien: se cierra la ventana y sale el aviso «Listo: este teléfono ya tiene su sesión. Cierra la app y
+    ábrela otra vez para que vaya más rápida.» Hoy se rearma: ya no hay botón y espera la cartera, que
+    llega con las escuchas nuevas.
+  - Mal: la ventana se queda abierta con el porqué (`SesionDesdeHoy.textoFallo`, con el código si no se
+    conoce la causa). Si Firebase no contesta en 20 s, lo dice y se puede volver a tocar Entrar.
+- **No toca nada más:**
+  - ni `gestorActivo`, ni la memoria de los mensajes, ni el Centro de envío, ni JS;
+  - la contraseña no se guarda ni va a la traza.
+
+**Cómo se comprueba:**
+- `SesionDesdeHoyTest`: qué falta, por qué falló, el aviso con y sin botón;
+- fotos `galaSinCartera` (el aviso con el botón) y `galaSesionDialogo` (la ventana), en normal y en
+  Modo Sol;
+- `compilar-local.py` completo.
+
+## 32. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -1323,3 +1391,13 @@ revisarlos hasta que tengan deuda. Pidió un color que se note.
   secciones de la hoja siguen armándose igual; cada paso enseña las cajas
   que le tocan. Con el interruptor apagado vuelve la hoja rápida de la v450
   sin cambiar nada más.
+- **v462 · Sin la cartera nativa, Hoy por cobro con un aviso, no «Hoy puedes contactar a» con las
+  paradas.** Una cifra que parece cierta y no lo es cuesta más que un aviso. No lleva interruptor propio:
+  el camino anterior era el error; `HOY_CONTACTO` en false sigue regresando a Hoy por cobro entero.
+- **v462 · El aviso dice lo que cuesta arreglarlo.** El único camino a la sesión nativa es «Cambiar de
+  gestor», y al volver a entrar se borra la memoria de los mensajes de ese teléfono aunque entre el mismo
+  gestor. Mandar ahí sin decirlo cambia un problema por otro.
+- **v463 · Abrir la sesión nativa sin pasar por el login.** El login fija el gestor y, si viene de
+  «Cambiar de gestor», borra la memoria de los mensajes. Para un teléfono que ya tiene su gestor solo
+  falta la sesión del SDK nativo: se abre con la misma llamada que el login hace en paralelo. Va en el
+  aviso de Hoy porque ahí se ve el problema.

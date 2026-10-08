@@ -139,6 +139,18 @@ class HoyContactoTest {
         assertEquals("", d2.paradas[0].sinDeuda)
     }
 
+    @Test fun avisoSinCartera() {
+        // La causa se distingue: sin sesión nativa dice qué hacer y lo que cuesta; con sesión, que está llegando.
+        val sin = HoyContacto.avisoSinCartera(sesionNativa = false)
+        assertTrue(sin.contains("sesión nativa"))
+        assertTrue(sin.contains("Herramientas → Cambiar de gestor"))
+        assertTrue(sin.contains("entra con tu contraseña"))
+        assertTrue(sin.contains("se borra la memoria de los mensajes"))
+        val con = HoyContacto.avisoSinCartera(sesionNativa = true)
+        assertTrue(con.startsWith("Todavía no llega tu cartera"))
+        assertFalse(con.contains("contraseña"))
+    }
+
     @Test fun todoRevisado() {
         val clientes = listOf(cli("a", "Ana"))
         val d = HoyContacto.armar(base(emptyList()), clientes,
