@@ -539,9 +539,12 @@ export const DESPEDIDA_ANGEL_SRC_IA = '¡?Que\\s+tenga\\s+(?:(?:un|una)\\s+)?(?:
  *   literales  lo que el código dio tal cual (no cuenta: «intereses moratorios»)
  *   nombres    el del cliente (no cuenta: José Ángel no es el gestor)
  */
-export function loQueNoVaAngelIA(texto, { prohibir = [], literales = [], nombres = [] } = {}) {
+export function loQueNoVaAngelIA(texto, { prohibir = [], literales = [], nombres = [], literalFlexible = false } = {}) {
   const plano = String(texto || '').replace(/\*/g, '');
   let libre = literales.map(x => String(x).replace(/\*/g, '')).filter(Boolean).reduce((x, f) => x.split(f).join(' '), plano);
+  // v461 r3 · Lo que va tal cual, también pegado tras «;» o «,» con minúscula
+  // (literalPresenteIA): sus palabras no cuentan como suyas («intereses»).
+  if (literalFlexible) libre = literales.map(x => String(x).replace(/\*/g, '')).filter(Boolean).reduce((x, f) => x.split(literalEnMinusculaIA(f)).join(' '), libre);
   // (v460 r2: sin distinguir acentos ni mayúsculas: el cliente «JOSE ANGEL» que
   // el modelo escribe «José Ángel»; los más largos primero.)
   for (const n of [...nombres].filter(Boolean).map(String).sort((a, b) => b.length - a.length)) {
@@ -583,6 +586,25 @@ export function loQueCasoIA(rx, texto) {
   return s ? `«${s.slice(0, 60)}»` : '';
 }
 
+// v461 r3 · Lo que va tal cual («Mientras no se ponga al corriente, se siguen
+// generando intereses moratorios.»): con g.literalFlexible (el tono del chip)
+// también vale pegado a la oración anterior tras «;», «,» o «:», con minúscula
+// y sin su punto. En la prueba real el modelo lo escribía así en Alta, la
+// revisión no lo reconocía, tachaba «intereses» y la corrección lo cambiaba por
+// «cargos». Solo tras esa puntuación: a media oración con mayúscula, no.
+export function literalEnMinusculaIA(f) {
+  const b = String(f || '').replace(/[.]$/, '');
+  return b ? b[0].toLowerCase() + b.slice(1) : b;
+}
+export function literalPresenteIA(plano, f, { flexible = false } = {}) {
+  const t = String(plano || ''), x = String(f || '');
+  if (!x || t.includes(x)) return true;
+  if (!flexible) return false;
+  const m = literalEnMinusculaIA(x);
+  const esc = m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp('[;,:]\\s+' + esc + '(?=[.!?;,]|\\s*$)').test(t);
+}
+
 // La forma 'angel' (g.v >= 3, g.forma 'angel'). Lo que el prompt pidió, por
 // regex y no por frases fijas: el saludo de la hora, la presentación con el
 // gestor real en el primer mensaje, la cuenta y el monto exactos en el primer
@@ -598,7 +620,7 @@ function vGestorAngel(texto, g) {
   const plano = t.replace(/\*/g, '');
   const fallos = [];
   const literales = (Array.isArray(g.literales) ? g.literales : []).map(x => String(x).replace(/\*/g, '')).filter(Boolean);
-  const faltan = literales.filter(f => !plano.includes(f));
+  const faltan = literales.filter(f => !literalPresenteIA(plano, f, { flexible: !!g.literalFlexible }));
   if (faltan.length) fallos.push('Esto va tal cual y no salió así: ' + faltan.map(f => '«' + f + '»').join(' '));
   const digitos = plano.replace(/\D/g, '');
   for (const x of (Array.isArray(g.exigir) ? g.exigir : [])) {
@@ -608,7 +630,7 @@ function vGestorAngel(texto, g) {
     else if (x.src) { const rx = rxAngel(x.src, x.flags); ok = !rx || rx.test(plano); }
     if (!ok) fallos.push('Falta ' + String(x.txt || ''));
   }
-  const { prohibidas, dichas } = loQueNoVaAngelIA(t, { prohibir: g.prohibir, literales, nombres: Array.isArray(g.nombresCliente) ? g.nombresCliente : [] });
+  const { prohibidas, dichas } = loQueNoVaAngelIA(t, { prohibir: g.prohibir, literales, nombres: Array.isArray(g.nombresCliente) ? g.nombresCliente : [], literalFlexible: !!g.literalFlexible });
   for (const p of prohibidas) fallos.push('Eso no va: ' + p);
   if (dichas.length) fallos.push('Eso no lo dice él: ' + dichas.join(', '));
   if (/[.!]\s*,|,\s*,/.test(t)) fallos.push('Puntuación rota («., » o «, ,»): una sola coma o un punto');

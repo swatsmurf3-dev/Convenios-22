@@ -2461,6 +2461,18 @@ jobs:
         run: |
           node herramientas/ejemplos-angel.mjs --sin-historia
 
+      # Paso propio (v461): Presion (Suave, Media, Alta) cambia el tono del
+      # mensaje de cobro con los ejemplos de Angel (TONO_POR_PRESION en
+      # netlify/lib/prompt-gestor.mjs). Sin red: con cada chip, la seccion
+      # "El tono de este mensaje" despues de los ejemplos, lo que pide segun
+      # el chip, el orden que escoge JS, los ejemplos que van con su tono y
+      # la revision que mide la diferencia (Suave sin urgencia, Media sin la
+      # duda ni la explicacion de sus ejemplos, Alta con la firmeza). Con
+      # negativas. Sin la historia de git en el CI.
+      - name: Validar que Presion cambia el tono (tono-presion)
+        run: |
+          node herramientas/tono-presion.mjs --sin-historia
+
       # Paso propio (v418): el modo crudo de armar-prompt. La ficha, la
       # negociacion v1 y el numero libre de la hoja mandan los datos tal
       # cual y el servidor arma la entrada con www/ia-entrada.js, el mismo

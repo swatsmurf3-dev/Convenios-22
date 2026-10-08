@@ -1433,8 +1433,10 @@ export const INTENTO_TERCERA_RX = /Tu intento anterior volvió a fallar\. Escrí
 // como llega a la corrección. (La herramienta comprueba que casa.)
 export const CALCO_CORRECCION_RX = /\bEs casi el Ejemplo \d+\b/;
 // v460 · La línea del diagnóstico con los ejemplos que vio el modelo.
+// (v461: con el tono del chip, el tono y el orden que escogió JS.)
 function lineaEjemplos(g) {
-  return `  ángulo:   ejemplos de Angel · ${(Array.isArray(g.ejemplos) ? g.ejemplos : []).join(' ')} (${g.tipoAngel === 'seguimiento' ? 'seguimiento' : 'primer mensaje'})`;
+  const tono = g.tonoAngel ? ` · tono ${g.tonoAngel}${g.ordenAngel ? ' · orden ' + g.ordenAngel : ''}` : '';
+  return `  ángulo:   ejemplos de Angel · ${(Array.isArray(g.ejemplos) ? g.ejemplos : []).join(' ')} (${g.tipoAngel === 'seguimiento' ? 'seguimiento' : 'primer mensaje'})${tono}`;
 }
 
 /**

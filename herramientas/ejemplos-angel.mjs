@@ -281,6 +281,15 @@ const AP = await import(de(RAIZ, 'netlify/functions/armar-prompt.mjs'));
 const RB = await import(de(RAIZ, 'netlify/lib/recados-banco.mjs'));
 const IE = await import(de(RAIZ, 'www/ia-entrada.js'));
 const { handler } = AP;
+// v461 · Con el tono del chip (TONO_POR_PRESION en prompt-gestor.mjs), Media
+// y Alta enseñan solo los ejemplos que van con su tono (Media 12 de los 30
+// primeros mensajes, Alta 8) y la revisión mide el tono. La mecánica de los
+// ejemplos (rotación, reparto, calco, su vocabulario, el respaldo) se prueba
+// aquí con Suave, que es el tono de sus ejemplos y enseña los 30; la matriz de
+// chips, con todos. El tono de cada chip lo prueba herramientas/tono-presion.mjs.
+// (Solo en este proceso: la matriz del interruptor, E, corre como siempre.)
+const TONO_BASE = P.TONO_POR_PRESION ? 'suave' : 'media';
+HOJA.tono = TONO_BASE;
 
 let problemas = 0, comprobaciones = 0;
 const bien = m => { comprobaciones++; console.log('  ✓ ' + m); };
@@ -315,6 +324,8 @@ function datosDelPrompt(sys) {
     porEjemplo: [...sec('Además, en este mensaje').matchAll(/Por ejemplo: «([^«»]+)»/g)].map(m => m[1]),
     pasas: (sec('Además, en este mensaje').match(/Tu paso es ([^:]+): dilo|Di que pasas ([^(]+) \(/) || []).slice(1).find(Boolean) || '',
     seg: /Son \w+ seguimientos/.test(sys),
+    // v461 · Con Presión Alta, la firmeza que pide «El tono de este mensaje».
+    firme: (sec('El tono de este mensaje').match(/Que se note que tiene que quedar: «([^»]+)»/) || [])[1] || '',
   };
 }
 // Un texto de Angel (con los datos de SU cliente) para ESTE cliente.
@@ -338,7 +349,8 @@ function extrasDe(sys, d) {
   const pax = (sys.match(/<CONTENIDO_NO_CONFIABLE origen="lo autorizado para su cuenta">\n([\s\S]*?)\n<\/CONTENIDO_NO_CONFIABLE>/) || [])[1];
   const cifrasPax = pax ? (pax.match(/\$\s?\d[\d,.]*\d/g) || []) : [];
   return [...(cifrasPax.length ? [`Para su cuenta le tengo autorizado un pago de ${cifrasPax.join(' y ')}, si le interesa aprovecharlo.`] : []),
-          ...d.literales, ...d.porEjemplo.map(e => (/[.!?]$/.test(e) ? e : e + '.')), ...(d.pasas ? [`Paso ${d.pasas.trim()} a su domicilio.`] : [])];
+          ...d.literales, ...d.porEjemplo.map(e => (/[.!?]$/.test(e) ? e : e + '.')), ...(d.pasas ? [`Paso ${d.pasas.trim()} a su domicilio.`] : []),
+          ...(d.firme ? [d.firme + '.'] : [])];
 }
 // Con Presión Alta, lo que el prompt le dice que no haga y su ejemplo trae.
 const MAL_ALTA = /qu[eé]\s+posibilidad|tambi[eé]n\s+est[aá]\s+bien|no\s+hay\s+problema|cualquiera\s+de\s+esas|quiz[aá]/i;
@@ -377,14 +389,56 @@ function obedienteDe(sys, { cual = 0 } = {}) {
   const entrada = d.entrada || oracionesDe(paraEsteCliente(d.ejemplos[k0], d)).filter(x => CORT_INI.test(x) || /Banco Azteca/.test(x)).join(' ');
   const desp = oracionesDe(d.ejemplos[k0]).pop();
   let t = [entrada, paraEsteCliente(elegidas.join(' '), d), ...extrasDe(sys, d)].join(' ');
-  if (/Más completo que ellos: de 7/.test(sys)) t += ' Le escribo antes de pasar para no llegar sin avisarle. Si ya pagó, puede que todavía no me aparezca reflejado.';
+  if (/Más completo que ellos(?:: de 7| \(el largo, abajo\))/.test(sys)) t += ' Le escribo antes de pasar para no llegar sin avisarle. Si ya pagó, puede que todavía no me aparezca reflejado.';
   // (Como un modelo que escribe con sus palabras: si aun así se parece a uno, una oración suya más.)
-  for (const x of ['Le aviso con tiempo para organizar mi recorrido.', 'Así sé cómo organizarme el resto del día.', 'Con lo que me diga, me organizo.', 'Quiero saber cómo va con su cuenta.', 'Le escribo con calma para saber qué le queda mejor.'])
+  const prot0 = new Set(extrasDe(sys, d).flatMap(x => oracionesDe(String(x || ''))).map(x => x.trim()));
+  const contraCalco = ['Le aviso con tiempo para organizar mi recorrido.', 'Así sé cómo organizarme el resto del día.', 'Con lo que me diga, me organizo.', 'Quiero saber cómo va con su cuenta.', 'Le escribo con calma para saber qué le queda mejor.'];
+  for (const x of contraCalco)
     if (G.calcoAngelIA(t + ' ' + desp, d.ejemplos, { literales: d.literales }).parte >= G.CALCO_TOPE_IA) t += ' ' + x;
-  return (t + ' ' + desp).replace(/\s{2,}/g, ' ').replace(/\s+([,.])/g, '$1');
+  const calca = x => G.calcoAngelIA(x, d.ejemplos, { literales: d.literales }).parte >= G.CALCO_TOPE_IA;
+  let r = largoDelPrompt(sys, t, desp, { protegidas: [entrada, ...extrasDe(sys, d), ...contraCalco], calca });
+  // v461 r3 · Recortada al largo, si lo que queda es casi la oración del ejemplo con
+  // la cuenta y el monto, esa con sus palabras (los mismos datos).
+  if (calca(r) && /- Largo: de \d+ a \d+ palabras/.test(sys) && (d.cuenta || d.monto)) {
+    const datoNeutro = d.cuenta ? `Su cuenta *${d.cuenta}* todavía me aparece${d.monto ? ` con *${d.monto}* de atraso` : ''}.` : `Todavía me aparece un atraso de *${d.monto}*.`;
+    const sinEj = oracionesDe(r).filter(x => !/\*[#$]/.test(x) || prot0.has(x.trim()));
+    sinEj.splice(Math.min(sinEj.length - 1, oracionesDe(entrada).length), 0, datoNeutro);
+    r = largoDelPrompt(sys, sinEj.slice(0, -1).join(' '), desp, { protegidas: [entrada, datoNeutro, ...extrasDe(sys, d), ...contraCalco], calca });
+  }
+  return r;
+}
+// v461 r3 · El largo que pide el prompt («Largo: de X a Y palabras», con el tono
+// del chip), como lo cumpliría un modelo obediente: de más, fuera oraciones del
+// medio (nunca la entrada, la cuenta, el monto ni lo que va tal cual); de menos,
+// oraciones neutras suyas. Sin el rango (apagado), como siempre.
+const RELLENO_LARGO = ['Con lo que me diga dejo todo en orden.', 'Por aquí mismo me puede contestar cuando lo vea.',
+  'Así sé cómo organizar el resto del día.', 'Con su respuesta dejo anotado lo que corresponde.', 'En cuanto me conteste lo reviso con calma.',
+  'Le escribo para tenerlo presente.', 'Con eso tengo todo claro.', 'Se lo agradezco de antemano.'];
+function largoDelPrompt(sys, t, desp, { protegidas = [], calca = null } = {}) {
+  const limpiar = x => x.replace(/\s{2,}/g, ' ').replace(/\s+([,.])/g, '$1');
+  const lg = (String(sys).match(/Largo: de (\d+) a (\d+) palabras/) || []).slice(1).map(Number);
+  if (lg.length !== 2) return limpiar(t + ' ' + desp);
+  const pal = x => String(x).split(/\s+/).filter(Boolean).length;
+  const prot = new Set(protegidas.flatMap(x => oracionesDe(String(x || ''))).map(x => x.trim()));
+  let o = oracionesDe(limpiar(t));
+  const libres = () => o.map((x, i) => i).filter(i => !prot.has(o[i].trim()) && !/\*/.test(o[i]));
+  // De más: fuera las más largas de las que vienen de los ejemplos (las que más calcan).
+  while (pal(o.join(' ') + ' ' + desp) > lg[1] && libres().length) { const i = libres().sort((a, b) => o[b].length - o[a].length)[0]; o.splice(i, 1); }
+  let k = 0;
+  const rellenar = () => { while (k < RELLENO_LARGO.length && pal(o.join(' ') + ' ' + desp) < lg[0]) o.push(RELLENO_LARGO[k++]); };
+  rellenar();
+  // Si lo que quedó calca un ejemplo, una de sus oraciones por una neutra (como un modelo que reescribe).
+  for (let n = 0; calca && n < 4 && calca(limpiar(o.join(' ') + ' ' + desp)) && libres().length; n++) {
+    const i = libres().filter(j => !RELLENO_LARGO.includes(o[j])).sort((a, b) => o[b].length - o[a].length)[0];
+    if (i === undefined) break;
+    o.splice(i, 1); rellenar();
+  }
+  return limpiar(o.join(' ') + ' ' + desp);
 }
 // El único crítico es el calco (lo que copiaDe tiene que dar).
-const soloCalco = gr => gr.criticos.length > 0 && gr.criticos.every(r => r.id === 'gestor' && String(r.detalle).replace(/\.$/, '').split(' | ').every(x => /^Es casi el Ejemplo \d/.test(x)));
+// (v461 r3: un ejemplo copiado entero puede pasar del largo que pide el chip; eso también es suyo, no de su manera.)
+const soloCalco = gr => gr.criticos.length > 0 && gr.criticos.every(r => r.id === 'gestor' && String(r.detalle).replace(/\.$/, '').split(' | ').every(x => /^Es casi el Ejemplo \d/.test(x) || /^Eso no va: Largo: pasa de|^Falta el largo:/.test(x)))
+  && gr.criticos.some(r => /Es casi el Ejemplo \d/.test(r.detalle));
 // v460 (fase 2) · El recado. copiaRecado reescribe un ejemplo del prompt con
 // los nombres de ESTA referencia y de a quien busca (los de ejemplo salen de
 // los grupos de recados-banco.mjs), sin cambiar nada más: un calco (r3). El
@@ -485,7 +539,8 @@ if (E.IA_CON_EJEMPLOS) {
     const js = await promptDe(crudoDe({ cliente: cli, clave: '-KA', hoja, ahora: aLas(1, hora || 15) }));
     const f = revisarEjemplos(js, { n, tipo: 'primer', cliente: cli, franja });
     if (f.length) fallasA.push(nom + ': ' + f.join(', '));
-    if (/molesta|Corto/.test(nom) && !/Más breve que ellos: de 3 a 4 oraciones/.test(js.systemPrompt)) fallasA.push(nom + ': sin «más breve»');
+    // (v461 r3: con el tono del chip, el largo va en palabras: «Más breve que ellos (el largo, abajo)».)
+    if (/molesta|Corto/.test(nom) && !/Más breve que ellos(?:: de 3 a 4 oraciones| \(el largo, abajo\))/.test(js.systemPrompt)) fallasA.push(nom + ': sin «más breve»');
     if (!/molesta|Corto/.test(nom) && /Más breve que ellos/.test(js.systemPrompt)) fallasA.push(nom + ': «más breve» sin pedirlo');
   }
   ok(!fallasA.length, `${casosA.length} casos: 3 ejemplos en Normal, Corto (con «más breve»), Suave, Alta y al que le molesta, 4 en Detallado; distintos, del tipo, armados con su cliente de ejemplo, con el saludo de la franja (de noche «Buenas noches» y su despedida), sin frases que la revisión caza`, fallasA.slice(0, 3).join(' | '));
@@ -506,7 +561,9 @@ if (E.IA_CON_EJEMPLOS) {
     const sobra = [/letra por letra/, /## Ángulo/, /con sus mismas palabras/, /quedo (?:al )?pendiente/i, /## No digas/, /sin preguntarle/, /«Mi nombre es/, /Gusto en saludarlo|Es un gusto saludarlo/, /## El mensaje, en este orden/, /## El segundo punto/, /## La oración de trato/]
       .filter(rx => rx.test(s)).map(String);
     ok(!sobra.length, 'sin la base fija, los ángulos, «letra por letra», el cierre fijo, TRATO, SEGUNDOS ni la lista de lo que no dice', sobra.join(' '));
-    ok(/Escribe uno NUEVO para este cliente con su misma manera y su misma idea; no copies ninguno ni sus frases largas\./.test(s) && /## Así se les escribe a otros clientes/.test(s) && !/Así le escribe Angel|como en los mensajes de Angel|como la escribe Angel/.test(s),
+    // (v461: con el tono del chip, de ellos la voz; Suave, su idea y su tono o más cálido.)
+    ok((P.TONO_POR_PRESION ? /Escribe uno NUEVO para este cliente\. De ellos toma su voz: cómo saluda, cómo se presenta, sus palabras y cómo se despide\. Su idea también\. El tono, el suyo o más cálido: va como dice «El tono de este mensaje» \(abajo\)\. No copies ninguno ni sus oraciones\./
+                           : /Escribe uno NUEVO para este cliente con su misma manera y su misma idea; no copies ninguno ni sus frases largas\./).test(s) && /## Así se les escribe a otros clientes/.test(s) && !/Así le escribe Angel|como en los mensajes de Angel|como la escribe Angel/.test(s),
       'la sección «## Así se les escribe a otros clientes» (sin decir que son de Angel: con García firman como García) con la orden de escribir uno NUEVO sin copiar');
     ok(/Su cuenta, con # y en negritas: \*#01-01-08624-0081426\*/.test(s) && /Su atraso, en negritas: \*\$1,533\*/.test(s) && /Se llama señor Israel: así lo saludas/.test(s)
        && /Empieza así, tal cual \(es la tarde\): «[^»\n]*[Bb]uenas tardes[^»\n]*(?:Soy|Le habla|Le escribe|Mi nombre es) Angel Ubaldo, (?:soy )?gestor de cobranza de Banco Azteca\.»/.test(s) && /Tú: Angel Ubaldo/.test(s),
@@ -634,7 +691,10 @@ if (E.IA_CON_EJEMPLOS) {
     const jn = await promptDe(crudoDe({ cliente: CLI, clave: '-KAp', ahora: aLas(1, 20) }));
     const ja = await promptDe(crudoDe({ cliente: CLI, clave: '-KAp', hoja: { tono: 'alta' }, ahora: aLas(1, 20) }));
     const buscaN = sec(jn.systemPrompt, 'Qué buscas'), buscaA = sec(ja.systemPrompt, 'Qué buscas');
-    ok(/con qué abono puede mañana/.test(buscaN) && !/\bhoy\b/.test(buscaN) && /Que mañana quede su abono/.test(buscaA) && /Lo que pides es que mañana quede su abono/.test(ja.systemPrompt)
+    // (v461: con Suave, «Qué buscas» no le pone día; con Media, «su abono mañana».)
+    const jm = P.TONO_POR_PRESION ? await promptDe(crudoDe({ cliente: CLI, clave: '-KAp', hoja: { tono: 'media' }, ahora: aLas(1, 20) })) : jn;
+    const buscaM = sec(jm.systemPrompt, 'Qué buscas');
+    ok((P.TONO_POR_PRESION ? /su abono mañana/.test(buscaM) && !/\bhoy\b/.test(buscaM) : /con qué abono puede mañana/.test(buscaN)) && !/\bhoy\b/.test(buscaN) && /Que mañana quede su abono/.test(buscaA) && /[Ll]o que pides es que mañana quede su abono/.test(ja.systemPrompt)
        && jn.gestor.prohibir.some(x => /ya es de noche/.test(x.txt)) && jn.userPrompt === 'Escribe el mensaje para este cliente.',
       'de noche: «Qué buscas» y la viñeta de Presión Alta dicen «mañana» (no «hoy»), y la revisión lo cuida', buscaN.slice(0, 160) + ' | ' + buscaA.slice(0, 100));
     // La viñeta del primer mensaje según lo que hay; el sugerido no es su atraso.
@@ -642,13 +702,16 @@ if (E.IA_CON_EJEMPLOS) {
     const jsug = await promptDe(crudoDe({ cliente: CLI, clave: '-KAp', hoja: { cifra: 'sugerido', pagoSugerido: '600' }, ahora: aLas(1, 15) }));
     const jlib = await promptDe({ ...crudoLibreRef({ nombre: 'Juan Perez', tel: '8347771199', ahora: aLas(1, 15) }), hoja: { nombre: 'Juan Perez', telefono: '8347771199', detalle: '', lineas: '', monto: '', dias: '', cuenta: '', oferta: '', escena: 'visita', resultado: 'hoy', presion: 'media', relacion: 'deudor', solucion: 'auto', extension: 'normal' } });
     const viñeta = js => (sec(js.systemPrompt, 'El cliente').match(/- Es tu primer mensaje[^\n]*/) || [''])[0];
-    ok(/la entrada ya trae tu presentación; después le das su cuenta, como en los ejemplos\.$/.test(viñeta(jsin)) && /no la presentes como su atraso/.test(viñeta(jsug)) && !/su atraso, como/.test(viñeta(jsug))
+    // (v461: con el orden que escoge JS, «le das su cuenta (en el orden de abajo)».)
+    ok((/la entrada ya trae tu presentación; después le das su cuenta, como en los ejemplos\.$/.test(viñeta(jsin)) || (P.TONO_POR_PRESION && /la entrada ya trae tu presentación; le das su cuenta \(en el orden de abajo\)\.$/.test(viñeta(jsin))))
+       && /no la presentes como su atraso/.test(viñeta(jsug)) && !/su atraso, como|su atraso \(en el orden/.test(viñeta(jsug))
        && (!jlib.gestor || jlib.gestor.forma !== 'angel' || /^- Es tu primer mensaje de hoy: la entrada ya trae tu presentación, como en los ejemplos\./.test(viñeta(jlib)))
        && jsug.gestor.prohibir.some(x => /no es su atraso/.test(x.txt)),
       'el primer mensaje dice lo que hay: sin monto, solo la cuenta; con sugerido, que no lo presente como su atraso; sin cuenta ni monto, solo presentarse', [viñeta(jsin), viñeta(jsug), viñeta(jlib)].join(' | '));
     // «Más breve» cuenta lo que va tal cual.
     const jct = await promptDe(crudoDe({ cliente: CLI, clave: '-KAp', hoja: { extension: 'corto', cifra: 'sugerido', pagoSugerido: '600', telContacto: '8341234567' }, ahora: aLas(1, 15) }));
-    ok(/Más breve que ellos: de 3 a 6 oraciones en total, contando el saludo, la despedida y las que van tal cual/.test(jct.systemPrompt) && jct.gestor.libres[1] === 6,
+    ok((P.TONO_POR_PRESION ? /Más breve que ellos \(el largo, abajo\)/.test(jct.systemPrompt) && /- Largo: de \d+ a \d+ palabras en total, contando la entrada y la despedida\./.test(jct.systemPrompt)
+                           : /Más breve que ellos: de 3 a 6 oraciones en total, contando el saludo, la despedida y las que van tal cual/.test(jct.systemPrompt)) && jct.gestor.libres[1] === 6,
       'Corto con pago sugerido y teléfono: «de 3 a 6 oraciones», contando las dos que van tal cual (lo mismo que cuenta la revisión)');
     // Con Presión Alta, de sus ejemplos solo la voz: ninguno que deje salida, dude o pregunte qué posibilidad tiene (si quedan).
     const vistosAlta = [];
@@ -662,7 +725,9 @@ if (E.IA_CON_EJEMPLOS) {
     ok(vistosAlta.length >= 36 && !conAlgo.length, `Presión Alta de tarde (12 clientes): ningún ejemplo que deja salida, duda de que no ha pagado o pregunta qué posibilidad tiene (${vistosAlta.length} ejemplos)`, conAlgo.join(' '));
     negativa(B.PLANTILLAS.filter(p => p.tipo === 'primer' && p.ej === 'jh' && (E.SALIDA_RX.test(p.t) || E.POSIBILIDAD_RX.test(p.t))).length >= 5, 'sin el filtro, la mayoría de los del señor Juan Humberto preguntan qué posibilidad tiene o dejan salida');
     const oa = (await promptDe(crudoDe({ cliente: CLI, clave: '-KAp', hoja: { tono: 'alta' }, ahora: aLas(1, 15) }))).systemPrompt;
-    ok(/Escribe uno NUEVO para este cliente con su misma manera de escribir\. Lo que pides no es lo de ellos/.test(oa) && !/su misma idea/.test(oa), 'con Presión Alta la orden es «su misma manera» (no «su misma idea»): lo que pide es lo de «Qué buscas»');
+    ok((P.TONO_POR_PRESION ? /Escribe uno NUEVO para este cliente\. De ellos toma su voz[^\n]*Lo que pides es lo de «Qué buscas» y lo de abajo\. El tono NO es el de ellos/
+                           : /Escribe uno NUEVO para este cliente con su misma manera de escribir\. Lo que pides no es lo de ellos/).test(oa) && !/su misma idea|Su idea también/.test(oa),
+      'con Presión Alta la orden es «su misma manera» (v461: «su voz», y el tono no es el de ellos), no «su misma idea»: lo que pide es lo de «Qué buscas»');
     // La redacción no dice que los ejemplos son de Angel: con García firman como García.
     const jg = await promptDe(crudoDe({ cliente: CLI, clave: '-KAg', gestor: 'Luis García', ahora: aLas(1, 15) }));
     const jgr = await promptDe(crudoRecado({ gestor: 'Luis García', ahora: aLas(1, 15) }));
@@ -776,11 +841,14 @@ function opcionesDe(entrada, gestor) {
            lineasEsperadas: 0, situacion: receta.opciones.situacion || (entrada.opciones || {}).etapa };
 }
 const ENT = { tipo: 'cobranza', cliente: { nombre: 'FRANCISCO JAVIER RAMIREZ LUNA', numCliente: '01-01-09300-1774740', cuotaSemanal: 518, numeroPagos: 52, pagosRealizados: 9, tipo: 'convenio', diaPago: 'Sábado' },
-              opciones: { variante: 'ficha', etapa: 'visita', objetivo: 'hoy', relacion: 'deudor', incluirMonto: true, montoManual: 1375, nombreGestor: 'Angel Ubaldo', perfil: 'regular', tono: 'media', extension: 'normal' }, memoria: {} };
+              opciones: { variante: 'ficha', etapa: 'visita', objetivo: 'hoy', relacion: 'deudor', incluirMonto: true, montoManual: 1375, nombreGestor: 'Angel Ubaldo', perfil: 'regular', tono: TONO_BASE, extension: 'normal' }, memoria: {} };
 const entradaCon = (o = {}, c = {}, m = {}) => ({ ...ENT, cliente: { ...ENT.cliente, ...c }, opciones: { ...ENT.opciones, ...o }, memoria: { ...m } });
 const AHORA_C = new Date('2026-10-01T21:00:00Z');   // jueves 15:00 en Monterrey
 const conEjemplos = (entrada, ahora = AHORA_C, crudo = null) => P.armarGestorIA(entrada, { ahora, ejemplos: c => E.elegirEjemplosAngel({ c, entrada, crudo, ahora }) });
-const revisar = (texto, entrada, gestor) => G.validarSalidaIA(texto, opcionesDe(entrada, gestor));
+// v461 r3 · El largo en palabras (Extensión × Presión) lo prueba tono-presion.mjs:
+// aquí se prueban las demás reglas con textos de cualquier largo.
+const sinLargo = g => (g && P.TONO_POR_PRESION ? { ...g, prohibir: (g.prohibir || []).filter(x => !/^Largo: /.test(x.txt || '')), exigir: (g.exigir || []).filter(x => !/^el largo: /.test(x.txt || '')) } : g);
+const revisar = (texto, entrada, gestor) => G.validarSalidaIA(texto, opcionesDe(entrada, sinLargo(gestor)));
 const criticos = gr => gr.criticos.map(r => r.id + ': ' + r.detalle.slice(0, 160)).join(' | ');
 {
   const e0 = entradaCon();
@@ -1796,7 +1864,7 @@ console.log('\nK · r3: lo de la fase real 1 (PAX, «Qué buscas», la entrada, 
   {
     const eD = entradaCon({ extension: 'detallado' });
     const prD = conEjemplos(eD), prN = conEjemplos(entradaCon());
-    ok(trasEj(prD.systemPrompt, 'Más completo que ellos: de 7 a') && prD.gestor.libres[0] === 7 && prN.gestor.libres[0] === 5,
+    ok(trasEj(prD.systemPrompt, P.TONO_POR_PRESION ? 'Más completo que ellos (el largo, abajo)' : 'Más completo que ellos: de 7 a') && prD.gestor.libres[0] === 7 && prN.gestor.libres[0] === 5,
       'Detallado: «Más completo que ellos: de 7 a 9 oraciones», después de los ejemplos, y la revisión de largo empieza en 7 (Normal, 5)', JSON.stringify([prD.gestor.libres, prN.gestor.libres]));
     const tD = obedienteDe(prD.systemPrompt), tN = obedienteDe(prN.systemPrompt);
     ok(revisar(tD, eD, prD.gestor).ok && tD.split(/\s+/).length > tN.split(/\s+/).length, `el obediente Detallado pasa y sale más largo que el Normal (${tD.split(/\s+/).length} contra ${tN.split(/\s+/).length} palabras)`, todo(revisar(tD, eD, prD.gestor)));

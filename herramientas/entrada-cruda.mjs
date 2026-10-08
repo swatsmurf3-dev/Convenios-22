@@ -409,6 +409,18 @@ async function hijoServidor(archivoEntrada, archivoSalida, wwwAlterado) {
   const E = await import(pathToFileURL(join(RAIZ, 'www/ia-entrada.js')).href);
   const { handler } = await import(pathToFileURL(join(RAIZ, 'netlify/functions/armar-prompt.mjs')).href);
   const EA = await import(pathToFileURL(join(wwwAlterado, 'ia-entrada.js')).href);
+  // v461 r3 · Con el tono del chip (TONO_POR_PRESION), el crudo trae el chip de
+  // Presión que tocó el gestor y el cuerpo de siempre el encajado por la
+  // situación («No sé si ya pagó» y «Saber qué pasó» con Alta, la notificación
+  // con Suave): en esos casos los prompts difieren a propósito.
+  const NUs = await import(pathToFileURL(join(RAIZ, 'www/ia-nucleo.js')).href);
+  const PGs = await import(pathToFileURL(join(RAIZ, 'netlify/lib/prompt-gestor.mjs')).href);
+  const chipEncajado = crudo => {
+    if (!PGs.TONO_POR_PRESION) return false;
+    const h = (crudo && crudo.hoja) || {};
+    const chip = crudo && crudo.tipo === 'libre' ? h.presion : h.tono, etapa = crudo && crudo.tipo === 'libre' ? h.escena : h.etapa;
+    return ['suave', 'media', 'alta'].includes(chip) && NUs.resolverSituacionV2({ etapa, presion: chip }).presionEf !== chip;
+  };
 
   const tres = d => JSON.stringify({ cliente: d.entrada.cliente, opciones: d.entrada.opciones, memoria: d.entrada.memoria });
   const salida = [];
@@ -436,7 +448,7 @@ async function hijoServidor(archivoEntrada, archivoSalida, wwwAlterado) {
         const r1 = await handler({ httpMethod: 'POST', body: JSON.stringify({ ...ref, solo_prompt: true }) });
         Math.random = sembrado(k.semilla + 1);
         const r2 = await handler({ httpMethod: 'POST', body: JSON.stringify({ crudo, solo_prompt: true }) });
-        o.handler = { igual: r1.statusCode === 200 && r2.statusCode === 200 && r1.body === r2.body, s1: r1.statusCode, s2: r2.statusCode };
+        o.handler = { igual: r1.statusCode === 200 && r2.statusCode === 200 && r1.body === r2.body, s1: r1.statusCode, s2: r2.statusCode, porChip: chipEncajado(crudo) };
         if (!o.handler.igual && process.env.ENTRADA_CRUDA_DEPURA) { o.handler.b1 = r1.body; o.handler.b2 = r2.body; }
       }
     }
@@ -609,7 +621,7 @@ const resumen = { conCuerpo: 0, recado: 0, ruta: 0, acuerdo: 0, textoNum: 0, hue
 for (const zona of ZONAS) {
   const casos = casosPorZona[zona];
   const ref = T[zona][REF], apag = T[zona].APAGADO, cru = T[zona].CRUDO, S = srv[zona].salida;
-  let sorteosMal = 0, difA = 0, difB = 0, sinCrudo = 0, perfilDif = 0, acuerdoDif = 0, clavesMal = 0, handlerMal = 0, handlerN = 0;
+  let sorteosMal = 0, difA = 0, difB = 0, sinCrudo = 0, perfilDif = 0, acuerdoDif = 0, clavesMal = 0, handlerMal = 0, handlerN = 0, porChipN = 0, porChipDif = 0;
   let zonaUtcDif = 0, alteradoDif = 0, primeraA = '', primeraB = '', primeraP = '', primeraAc = '', primeraH = '';
   for (let j = 0; j < casos.length; j++) {
     const k = casos[j];
@@ -639,7 +651,8 @@ for (const zona of ZONAS) {
     // El crudo lleva solo lo leído: nada de la memoria de otros.
     if ((S[j].claves || []).some(c => c === 'iaHistorial:tel:9999999999' || c === 'iaVar:dir')) clavesMal++;
     if (S[j].sorteos) sorteosMal++;
-    if (S[j].handler) { handlerN++; if (!S[j].handler.igual) { handlerMal++; if (S[j].handler.b1 && !primeraH) primeraH = `caso ${j}: ` + donde(S[j].handler.b1, S[j].handler.b2); } }
+    if (S[j].handler && S[j].handler.porChip) { porChipN++; if (!S[j].handler.igual) porChipDif++; }
+    else if (S[j].handler) { handlerN++; if (!S[j].handler.igual) { handlerMal++; if (S[j].handler.b1 && !primeraH) primeraH = `caso ${j}: ` + donde(S[j].handler.b1, S[j].handler.b2); } }
   }
   // C · las dos copias, caso por caso, para TODOS los casos (también los que no llegan a pedir).
   for (let j = 0; j < casos.length; j++) {
@@ -656,7 +669,7 @@ for (const zona of ZONAS) {
   comprueba('C', `${z}: acuerdoIncumplidoIA del servidor = el de compromisos.js`, acuerdoDif === 0, acuerdoDif + ' distintos · ' + primeraAc);
   comprueba('C', `${z}: armar la entrada no gasta azar (el servidor sortea igual con crudo que sin él)`, sorteosMal === 0, sorteosMal + ' casos sortearon');
   comprueba('C', `${z}: el crudo lleva solo la memoria que se leyó`, clavesMal === 0, clavesMal + ' crudos con memoria ajena');
-  comprueba('C', `${z}: el handler con crudo arma los mismos prompts que con el cuerpo de siempre (${handlerN} casos)`, handlerMal === 0 && handlerN > 0, handlerMal + ' distintos' + (primeraH ? ' · primero ' + primeraH : ''));
+  comprueba('C', `${z}: el handler con crudo arma los mismos prompts que con el cuerpo de siempre (${handlerN} casos${porChipN ? `; aparte, ${porChipN} con la presión encajada, ${porChipDif} distintos a propósito: el crudo trae el chip que tocó el gestor` : ''})`, handlerMal === 0 && handlerN > 0, handlerMal + ' distintos' + (primeraH ? ' · primero ' + primeraH : ''));
   comprueba('C', `${z}: un crudo roto contesta 400 con el motivo (4 formas)`, srv[zona].rotos.every(Boolean), JSON.stringify(srv[zona].rotos));
   comprueba('D', `${z}: negativo · con la zona equivocada (UTC) hay diferencias`, zonaUtcDif > 0, 'ninguna: los casos no tocan los filos de la fecha');
   comprueba('D', `${z}: negativo · con el hueco de 12 días en vez de 11 hay diferencias`, alteradoDif > 0, 'ninguna: los casos no tocan el umbral');
