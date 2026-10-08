@@ -148,6 +148,8 @@ sigue de respaldo como en la v460.
   - La comparación de `tono-presion` contra la v460 apaga también los dos interruptores nuevos.
 - **Los 32 pasos node del CI dan rc=0**, encendido y con `CONVAU_REPARAR=apagado` y
   `CONVAU_DIAPAGO=apagado`.
+- `compilar-local.py` en verde (9,4 min, APK incluido) sobre la rama con `main` ya mezclado (la v462
+  y la v463 de las otras sesiones).
 - Con la historia de git (fuera del CI):
   - `cobro-v464` 57/0: apagados = la v461 (`04081af`) byte por byte en 33 prompts;
   - `tono-presion` 59/0: apagado = la v460, con los interruptores nuevos también apagados.
