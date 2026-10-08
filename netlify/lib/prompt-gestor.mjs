@@ -33,7 +33,7 @@
 // completo debajo. herramientas/prompt-gestor.mjs lo reexporta para las rondas.
 
 import { NO_DECIR_GESTOR_IA, NO_DECIR_DOC_IA, aislarContenidoNoConfiable, frasesCompartidasIA, cuerpoAngelIA, nombreRxIA, DESPEDIDA_ANGEL_SRC_IA,
-         validarSalidaIA, literalEnMinusculaIA } from '../../www/ia-guardrail.js';
+         validarSalidaIA, literalEnMinusculaIA, limpiarFirmaChatIA } from '../../www/ia-guardrail.js';
 import { nombrePilaIA, tratoIA, resolverSituacionV2, notaDiceSilencioIA, leerNotaRecadoIA } from '../../www/ia-nucleo.js';
 
 // ── INTERRUPTORES (CLAUDE.md §3) ─────────────────────────────────────
@@ -2641,7 +2641,8 @@ export const TONO_POR_PRESION = true && process.env.CONVAU_TONO !== 'apagado';
 //     otro día o que no deja decir «hoy»: ahí «hoy» lo prohíbe otra regla);
 //   · «No sé si ya pagó»: si hoy es su día, lo mismo (decía «Ya pasó su día de
 //     pago» el mismo día); si no, «su día de pago fue el lunes».
-// La revisión lo exige («día de pago» o «le toca su pago»). El seguimiento no
+// La revisión lo exige («día de pago», «fecha de pago» o «le toca/tocaba su
+// pago»). El seguimiento no
 // lo repite. Es un dato de JS (c.hoyEsDiaPago, promptGestor), no del modelo.
 // INTERRUPTOR: DIA_DE_PAGO_ANGEL en false (o CONVAU_DIAPAGO=apagado) = la v461
 // byte por byte.
@@ -2963,7 +2964,9 @@ function promptAngel(c, { sel, anteriores = [] }) {
       ? `Hoy es su día de pago (${diaPagoTxt}): es tu razón para escribirle hoy. Dilo una vez y sin reclamo, con esas palabras («su día de pago»).`
       : `Su día de pago fue el ${diaPagoTxt}: dilo una vez, como el dato de por qué le preguntas y sin reclamo («su día de pago fue el ${diaPagoTxt}»).`);
     // (Si no lo dice tras las vueltas, es de forma: el mensaje no queda mal.)
-    exigir.push({ src: '\\bd[ií]a\\s+de\\s+pago\\b|\\ble\\s+toca\\s+(?:su\\s+)?(?:pago|abono)\\b', flags: 'i',
+    // (También «su fecha de pago» y «le tocaba realizar su abono»: en la prueba
+    // real, T12 lo dijo así en la 3ª vuelta y la revisión no lo reconocía.)
+    exigir.push({ src: '\\b(?:d[ií]a|fecha)\\s+de\\s+pago\\b|\\ble\\s+toca(?:ba)?\\s+(?:realizar\\s+|hacer\\s+|dar\\s+)?(?:su\\s+)?(?:pago|abono)\\b', flags: 'i',
                   txt: DP === 'hoy' ? `que hoy es su día de pago (${diaPagoTxt})` : `que su día de pago fue el ${diaPagoTxt}`, ...(REPARAR_ANGEL ? { forma: true } : {}) });
   }
   if (sugerido) {
@@ -3255,8 +3258,9 @@ Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de
     revision: { forma: 'angel', preguntas: true, lista: 'angel', exigir, prohibir, literales, libres, anteriores,
                 nombresCliente: [c.nombre, tn, sel.nombre].filter(Boolean), textosEjemplo: sel.textos.slice(),
                 ...(T ? { tonoAngel: T.tono, ordenAngel: T.orden ? T.orden.id : '', largoAngel: largo, literalFlexible: true } : {}),
-                // v464 · La hora del saludo y la despedida, para repararTextoAngel.
-                ...(REPARAR_ANGEL ? { franjaAngel: franja } : {}) },
+                // v464 · La hora del saludo y la despedida, para repararTextoAngel; y
+                // lo que va tal cual también tras «que» (literalPresenteIA).
+                ...(REPARAR_ANGEL ? { franjaAngel: franja, literalTrasQue: true } : {}) },
   };
 }
 
@@ -3317,7 +3321,7 @@ export function repararTextoAngel(texto, g = {}) {
     let primero = null;
     const nuevo = t.replace(rx, (...xs) => {
       const s = typeof a === 'function' ? a(...xs) : a;
-      if (primero == null && s !== xs[0]) primero = [String(xs[0]).replace(/^[\s.!?,]+/, ''), s];
+      if (primero == null && s !== xs[0]) primero = [String(xs[0]), String(s)].map(x => x.replace(/^[\s.!?,]+/, ''));
       return s;
     });
     if (nuevo !== t) { cambios.push(que || `«${String(primero[0]).trim()}» → ${String(primero[1]).trim() ? `«${String(primero[1]).trim()}»` : 'fuera'}`); t = nuevo; }
@@ -3373,28 +3377,60 @@ export function relajarGestorAngel(g) {
 /**
  * v464 · Tras las vueltas, el texto de la forma 'angel' que no pasó la
  * revisión (gr): lo arregla (repararTextoAngel) y lo revisa otra vez; si solo
- * queda lo de forma, lo entrega con un aviso que dice qué quedó. Devuelve
+ * queda lo de forma, lo entrega con un aviso que dice qué quedó. Mira todas
+ * las vueltas (`intentos` de revisarYCorregirIA), la que escogió primero y
+ * luego de la última a la primera: en la prueba real, P12 solo fallaba el
+ * largo en la 1ª y la 3ª dejó la consecuencia a media oración. Devuelve
  * { texto, gr, reparo } o null (no aplica o no cambió nada). Con lo de fondo,
  * el arreglado (si dejó menos fallos) y gr sin pasar: armar-prompt.mjs da el
  * banco, o lo entrega marcado si no hay.
- *   reparo  { cambios, relajado (lo de forma que quedó, o ''), fondo }
+ *   reparo  { cambios, relajado (lo de forma que quedó, o ''), fondo, vuelta
+ *             (la que se entrega, de 1 a 3), de (cuántas hubo) }
  */
-export function repararAngelIA(texto, opciones, gr) {
+export function repararAngelIA(texto, opciones, gr, intentos = null) {
   const g = opciones && opciones.gestor;
   if (!REPARAR_ANGEL || !g || Number(g.v) < 3 || g.forma !== 'angel' || !gr || gr.ok) return null;
-  const rep = repararTextoAngel(texto, g);
-  const grE = rep.cambios.length ? validarSalidaIA(rep.texto, opciones) : gr;
-  if (grE.ok) return { texto: rep.texto, gr: grE, reparo: { cambios: rep.cambios, relajado: '', fondo: false } };
-  const grR = validarSalidaIA(rep.texto, { ...opciones, gestor: relajarGestorAngel(g) });
-  if (grR.ok) {
-    const quedo = grE.criticos.map(r => String(r.detalle || '').replace(/[.\s]+$/, '')).join(' | ');
+  const todos = Array.isArray(intentos) && intentos.length ? intentos : [{ texto, gr }];
+  const num = c => { const i = todos.findIndex(x => x.texto === c.texto); return i >= 0 ? i + 1 : todos.length; };
+  const cands = [{ texto, gr }, ...todos.slice().reverse()].filter((c, i, a) => c && c.texto && a.findIndex(d => d.texto === c.texto) === i);
+  const probados = cands.map(c => {
+    const rep = repararTextoAngel(c.texto, g);
+    return { c, rep, grE: rep.cambios.length ? validarSalidaIA(rep.texto, opciones) : c.gr };
+  });
+  const de = { vuelta: 0, de: todos.length };
+  const limpio = probados.find(p => p.grE.ok);
+  if (limpio) return { texto: limpio.rep.texto, gr: limpio.grE, reparo: { cambios: limpio.rep.cambios, relajado: '', fondo: false, ...de, vuelta: num(limpio.c) } };
+  const gRel = relajarGestorAngel(g);
+  for (const p of probados) {
+    const grR = validarSalidaIA(p.rep.texto, { ...opciones, gestor: gRel });
+    if (!grR.ok) continue;
+    const quedo = p.grE.criticos.map(r => String(r.detalle || '').replace(/[.\s]+$/, '')).join(' | ');
     const aviso = { id: 'gestor_forma', nivel: 'aviso', pasa: false, detalle: `Se entrega el de la IA con esto de forma: ${quedo}.` };
     const avisos = [...grR.avisos, aviso];
-    return { texto: rep.texto, gr: { ...grR, avisos, resultados: [...grR.resultados, aviso], resumen: '⚠️ ' + avisos.map(r => r.detalle).join(' | ') },
-             reparo: { cambios: rep.cambios, relajado: quedo, fondo: false } };
+    return { texto: p.rep.texto, gr: { ...grR, avisos, resultados: [...grR.resultados, aviso], resumen: '⚠️ ' + avisos.map(r => r.detalle).join(' | ') },
+             reparo: { cambios: p.rep.cambios, relajado: quedo, fondo: false, ...de, vuelta: num(p.c) } };
   }
-  if (rep.cambios.length && grE.criticos.length <= gr.criticos.length) return { texto: rep.texto, gr: grE, reparo: { cambios: rep.cambios, relajado: '', fondo: true } };
+  const p0 = probados[0];
+  if (p0.rep.cambios.length && p0.grE.criticos.length <= gr.criticos.length) return { texto: p0.rep.texto, gr: p0.grE, reparo: { cambios: p0.rep.cambios, relajado: '', fondo: true, ...de, vuelta: num(p0.c) } };
   return null;
+}
+
+/**
+ * v464 · Antes de pedirle al modelo la 2ª vuelta: si el arreglo del código deja
+ * limpio el primer texto, ese, sin gastar la vuelta (armar-prompt.mjs). En la
+ * prueba real, 7 de los 8 primeros que se corrigieron fallaban solo por «, por
+ * lo que» o «Andando», y la vuelta a veces lo dejaba peor («…, encontrando su
+ * cuenta»). Solo si pasa limpio: lo de forma que no se arregla sigue yendo a
+ * la vuelta. Devuelve { texto, gr, reparo } o null.
+ */
+export function arregloPrimeroAngel(textoCrudo, opciones) {
+  const g = opciones && opciones.gestor;
+  if (!REPARAR_ANGEL || !g || Number(g.v) < 3 || g.forma !== 'angel') return null;
+  const t0 = limpiarFirmaChatIA(textoCrudo, (opciones && opciones.contexto) || 'mensajes');
+  const rep = repararTextoAngel(t0, g);
+  if (!rep.cambios.length) return null;
+  const gr = validarSalidaIA(rep.texto, opciones);
+  return gr.ok ? { texto: rep.texto, gr, reparo: { cambios: rep.cambios, relajado: '', fondo: false, primera: true, vuelta: 1, de: 1 } } : null;
 }
 
 // ── LA NOTIFICACIÓN FORMAL ───────────────────────────────────────────

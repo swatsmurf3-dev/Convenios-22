@@ -111,7 +111,7 @@ if (process.argv[2] === '--matriz') {
 // inmediato»), 'largo' (de más: no se arregla, es de forma), 'fondo' (la
 // cuenta de otro cliente), '429', 'lento' (5 s y reparable: no hay tiempo para
 // la segunda vuelta) o 'bien' (sin defecto).
-let MODO = 'bien', llamadas = 0;
+let MODO = 'bien', llamadas = 0, vuelta = 0;
 const RELLENO = ['Con lo que me diga dejo todo en orden.', 'Por aquí mismo me puede contestar cuando lo vea.', 'Así sé cómo organizar el resto del día.',
   'Con su respuesta dejo anotado lo que corresponde.', 'En cuanto me conteste lo reviso con calma.', 'Con eso tengo todo claro.'];
 const palabras = x => String(x).split(/\s+/).filter(Boolean).length;
@@ -135,13 +135,14 @@ function conDefecto(sys) {
   let t = o.join(' ') + ' ' + desp;
   if (MODO === 'reparable' || MODO === 'lento') t = t.replace('mándeme su comprobante', 'indíqueme y lo checo de inmediato');
   if (MODO === 'largo') { const extra = []; let i = 0; while (palabras(t + ' ' + extra.join(' ')) <= Math.round((lg[1] || 90) * 1.3)) extra.push(RELLENO[i++ % RELLENO.length].replace('.', ` (${i}).`)); t = o.join(' ') + ' ' + extra.join(' ') + ' ' + desp; }
-  if (MODO === 'fondo') t = t.replace(/\*#[^*]+\*/, '*#01-01-08624-0071816*');
+  if (MODO === 'fondo' || (MODO === 'forma-luego-fondo' && vuelta > 1)) t = t.replace(/\*#[^*]+\*/, '*#01-01-08624-0071816*');
+  if (MODO === 'forma-luego-fondo' && vuelta === 1) t = t.replace(desp, 'Con su respuesta dejo el trámite en orden. ' + desp);
   return t;
 }
 const respuesta = texto => ({ candidates: [{ content: { parts: [{ text: texto }] }, finishReason: 'STOP' }], modelVersion: 'simulado' });
 function modeloSimulado() {
   globalThis.fetch = (url, init) => {
-    llamadas++;
+    llamadas++; vuelta++;
     const body = JSON.parse(init.body);
     const sys = ((body.systemInstruction && body.systemInstruction.parts) || []).map(p => p.text).join('\n');
     if (MODO === '429') { const j = { error: { code: 429, message: 'Resource has been exhausted (e.g. check quota).', status: 'RESOURCE_EXHAUSTED' } }; return Promise.resolve({ ok: false, status: 429, json: async () => j, text: async () => JSON.stringify(j) }); }
@@ -152,7 +153,7 @@ function modeloSimulado() {
   };
 }
 async function generar(AP, crudo, modo) {
-  MODO = modo; llamadas = 0;
+  MODO = modo; llamadas = 0; vuelta = 0;
   const t0 = DateReal.now();
   const r = await conReloj(crudo.gestor.ahora, () => AP.handler({ httpMethod: 'POST', body: JSON.stringify({ crudo, final: true }) }));
   return { js: JSON.parse(r.body), llamadas, ms: DateReal.now() - t0 };
@@ -216,6 +217,12 @@ if (P.REPARAR_ANGEL) {
   ok(/señor Checa/.test(conNombre.texto) && /checar/.test(conNombre.texto), 'el nombre del cliente («Checa») no se toca: la regla de «checar» se salta', conNombre.texto);
   const etiquetas = R('Buenas tardes. Ahorita indíqueme. Que tenga una excelente tarde.').cambios;
   ok(etiquetas.includes('«ahorita» fuera') && etiquetas.includes('«indíqueme» → «dígame»'), 'el diagnóstico dice cada cambio («ahorita» fuera, «indíqueme» → «dígame»)', JSON.stringify(etiquetas));
+  // La consecuencia tras «que» (P12 de la prueba real), con REPARAR (literalTrasQue).
+  const CONSEC = 'Mientras no se ponga al corriente, se siguen generando intereses moratorios.';
+  const conQue = 'Si todavía no, le recuerdo que mientras no se ponga al corriente, se siguen generando intereses moratorios. Que tenga una excelente tarde.';
+  ok(G.literalPresenteIA(conQue, CONSEC, { flexible: true, trasQue: true }) && gBase.literalTrasQue === true, 'lo que va tal cual también vale tras «que» («le recuerdo que mientras no se ponga al corriente…»), y la revisión del prompt lo pide');
+  negativa(!G.literalPresenteIA(conQue, CONSEC, { flexible: true }), 'sin `trasQue` (la v461), esa consecuencia completa no contaba y el mensaje salía marcado');
+  ok(!G.literalPresenteIA('Le digo Mientras no se ponga al corriente, se siguen generando intereses moratorios', CONSEC, { flexible: true, trasQue: true }), 'a media oración con mayúscula sigue sin valer');
   // Lo que arregla deja de tumbarse: la regla de sus palabras ya no casa.
   const regla = (gBase.prohibir || []).find(x => /chec\[ao\]/.test(x.src));
   const arreglado = R('Buenas tardes. Lo checo de inmediato si me indíqueme. Que tenga una excelente tarde.').texto;
@@ -278,6 +285,16 @@ if (P.REPARAR_ANGEL) {
   ok(!r3 || !r3.gr.ok, 'lo de fondo (la cuenta de otro cliente) no pasa', r3 && r3.gr.resumen);
   ok(P.repararAngelIA(malo, { ...opc, gestor: { ...gBase, forma: 'recado' } }, gr0) === null && P.repararAngelIA(bueno, opc, G.validarSalidaIA(bueno, opc)) === null,
     'fuera de la forma de Angel (el recado) o con la revisión que pasó, nada');
+  // Todas las vueltas: la 1ª solo de forma gana a la última de fondo.
+  const vs = [{ texto: largo, gr: G.validarSalidaIA(largo, opc) }, { texto: otra, gr: G.validarSalidaIA(otra, opc) }];
+  const r4 = P.repararAngelIA(otra, opc, vs[1].gr, vs);
+  ok(r4 && r4.gr.ok && r4.texto === largo && r4.reparo.vuelta === 1 && r4.reparo.de === 2, 'con las vueltas: la 1ª (solo el largo) gana a la última (la cuenta de otro cliente)', r4 && JSON.stringify(r4.reparo));
+  negativa(!P.repararAngelIA(otra, opc, vs[1].gr) || !P.repararAngelIA(otra, opc, vs[1].gr).gr.ok, 'sin las vueltas (solo la última), lo de fondo no pasa: el banco (o la marca)');
+  // El arreglo en lugar de la 2ª vuelta: solo si deja el texto limpio.
+  const a1 = P.arregloPrimeroAngel(malo, opc);
+  ok(a1 && a1.gr.ok && a1.reparo.primera && /dígame y lo reviso/.test(a1.texto), 'arregloPrimeroAngel: lo arreglable sale limpio, sin la 2ª vuelta');
+  ok(P.arregloPrimeroAngel(largo, opc) === null && P.arregloPrimeroAngel(bueno.replace('dígame con qué abono', 'dígame qué trámite o con qué abono'), opc) === null,
+    'arregloPrimeroAngel: lo que no se arregla (el largo, «trámite») va a la 2ª vuelta, como siempre');
 }
 
 // ── D · el handler, con el banco de respaldo ──────────────────────────
@@ -292,13 +309,17 @@ modeloSimulado();
   if (P.REPARAR_ANGEL) {
     const r = await generar(AP, crudo, 'reparable');
     const f = r.js.final;
-    ok(r.js.modelo !== 'banco' && f.ok && f.revision.ok && f.reparo && f.reparo.cambios.length && /dígame y lo reviso/.test(f.texto) && r.llamadas === 3,
-      'con «indíqueme… lo checo de inmediato» en las tres vueltas: sale el de la IA arreglado, no el banco', `${r.js.modelo} · ${r.llamadas} ll. · ${f.reparo && JSON.stringify(f.reparo)}`);
-    ok(/ARREGLOS DEL CÓDIGO \(antes del banco\)\n  cambió:   .*«indíqueme» → «dígame»/.test(r.js.diagnostico || ''), 'el diagnóstico dice lo que arregló el código', (r.js.diagnostico || '').slice(-200));
+    ok(r.js.modelo !== 'banco' && f.ok && f.revision.ok && f.reparo && f.reparo.primera && f.reparo.cambios.length && /dígame y lo reviso/.test(f.texto) && r.llamadas === 1,
+      'con «indíqueme… lo checo de inmediato»: el código lo arregla en lugar de la 2ª vuelta (1 llamada), no el banco', `${r.js.modelo} · ${r.llamadas} ll. · ${f.reparo && JSON.stringify(f.reparo)}`);
+    ok(/ARREGLOS DEL CÓDIGO \(en lugar de la 2ª vuelta del modelo\)\n  cambió:   .*«indíqueme» → «dígame»/.test(r.js.diagnostico || ''), 'el diagnóstico dice lo que arregló el código', (r.js.diagnostico || '').slice(-200));
     ok(Object.values(r.js.memoriaEscrita || {}).some(v => typeof v === 'string' && /dígame y lo reviso/.test(v)), 'la memoria guarda el texto que se entrega (el arreglado), no el borrador');
     const l = await generar(AP, crudo, 'largo');
     ok(l.js.modelo !== 'banco' && l.js.final.ok && l.js.final.revision.ok && /Largo: pasa de/.test((l.js.final.reparo || {}).relajado || '') && /quedó, de forma/.test(l.js.diagnostico || ''),
       'de más largo en las tres vueltas: sale el de la IA con el aviso, no el banco', `${l.js.modelo} · ${l.js.final.revision && l.js.final.revision.resumen}`);
+    const ff = await generar(AP, crudo, 'forma-luego-fondo');
+    ok(ff.js.modelo !== 'banco' && ff.js.final.ok && ff.js.final.revision.ok && ff.llamadas === 3 && (ff.js.final.reparo || {}).vuelta === 1 && /trámite/.test(ff.js.final.texto)
+       && /se entrega la vuelta 1 de 3/.test(ff.js.diagnostico || ''),
+      'la 1ª solo de forma («trámite») y la 2ª y la 3ª de fondo (la cuenta de otro cliente): sale la 1ª con el aviso, no el banco (P12 de la prueba real)', `${ff.js.modelo} · ${JSON.stringify(ff.js.final.reparo)}`);
     const lt = await generar(AP, crudo, 'lento');
     ok(lt.js.modelo !== 'banco' && lt.js.final.ok && lt.js.final.revision.ok && lt.js.final.reparo && lt.llamadas === 1,
       'sin tiempo para la segunda vuelta (5 s): el arreglado, sin aplazar ni el banco', `${lt.js.modelo} · ${lt.llamadas} ll. · ${(lt.ms / 1000).toFixed(1)} s`);
@@ -313,7 +334,7 @@ modeloSimulado();
 if (P.DIA_DE_PAGO_ANGEL) {
   console.log('\nE · el día de pago en el prompt y la revisión');
   const sp = async (k) => soloPrompt(AP, crudoDe({ cli: cliente(k.dia), hoja: k.hoja || {}, ahora: aLas(k.fecha || JUE, k.hora || 11), memoria: k.memoria || {} }));
-  const exige = j => (j.gestor.exigir || []).find(x => /d\[ií\]a\\s\+de\\s\+pago/.test(x.src));
+  const exige = j => (j.gestor.exigir || []).find(x => /de\\s\+pago/.test(x.src));
   const v = await sp({ dia: 'Jueves' });
   ok(/\n- Hoy es su día de pago \(jueves\)\.\n/.test(v.systemPrompt) && /## Además, en este mensaje\n- Hoy es su día de pago \(jueves\): es tu razón para escribirle hoy/.test(v.systemPrompt) && exige(v),
     'la visita, el jueves que es su día: en «El cliente», primero en «Además» y la revisión lo exige');
@@ -357,6 +378,9 @@ if (P.DIA_DE_PAGO_ANGEL) {
   const sinD = con.replace('Hoy es su día de pago y ando por su zona. ', '');
   const toca = con.replace('Hoy es su día de pago', 'Hoy le toca su pago');
   ok(G.validarSalidaIA(con, opc).ok && G.validarSalidaIA(toca, opc).ok && !G.validarSalidaIA(sinD, opc).ok, 'la revisión: «hoy es su día de pago» o «le toca su pago» pasan; sin él, no', G.validarSalidaIA(sinD, opc).resumen);
+  // (T12 de la prueba real: «el lunes pasado le tocaba realizar su abono»; y «su fecha de pago».)
+  const tocaba = con.replace('Hoy es su día de pago', 'Hoy le tocaba realizar su abono'), fecha = con.replace('Hoy es su día de pago', 'Hoy es su fecha de pago');
+  ok(G.validarSalidaIA(tocaba, opc).ok && G.validarSalidaIA(fecha, opc).ok, 'también «le tocaba realizar su abono» y «su fecha de pago»');
 }
 
 // ── F · los interruptores y la v461 ───────────────────────────────────

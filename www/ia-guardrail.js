@@ -602,13 +602,17 @@ export function literalEnMinusculaIA(f) {
   const b = String(f || '').replace(/[.]$/, '');
   return b ? b[0].toLowerCase() + b.slice(1) : b;
 }
-export function literalPresenteIA(plano, f, { flexible = false } = {}) {
+// v464 · `trasQue` (g.literalTrasQue, con REPARAR_ANGEL): también tras «que»
+// («le recuerdo que mientras no se ponga al corriente, se siguen generando
+// intereses moratorios»). En la prueba real, P12 la escribió así en la 3ª
+// vuelta, completa, y salió marcado.
+export function literalPresenteIA(plano, f, { flexible = false, trasQue = false } = {}) {
   const t = String(plano || ''), x = String(f || '');
   if (!x || t.includes(x)) return true;
   if (!flexible) return false;
   const m = literalEnMinusculaIA(x);
   const esc = m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp('[;,:]\\s+' + esc + '(?=[.!?;,]|\\s*$)').test(t);
+  return new RegExp((trasQue ? '(?:[;,:]|\\bque)' : '[;,:]') + '\\s+' + esc + '(?=[.!?;,]|\\s*$)').test(t);
 }
 
 // La forma 'angel' (g.v >= 3, g.forma 'angel'). Lo que el prompt pidió, por
@@ -626,7 +630,7 @@ function vGestorAngel(texto, g) {
   const plano = t.replace(/\*/g, '');
   const fallos = [];
   const literales = (Array.isArray(g.literales) ? g.literales : []).map(x => String(x).replace(/\*/g, '')).filter(Boolean);
-  const faltan = literales.filter(f => !literalPresenteIA(plano, f, { flexible: !!g.literalFlexible }));
+  const faltan = literales.filter(f => !literalPresenteIA(plano, f, { flexible: !!g.literalFlexible, trasQue: !!g.literalTrasQue }));
   if (faltan.length) fallos.push('Esto va tal cual y no salió así: ' + faltan.map(f => '«' + f + '»').join(' '));
   const digitos = plano.replace(/\D/g, '');
   for (const x of (Array.isArray(g.exigir) ? g.exigir : [])) {
@@ -1715,6 +1719,8 @@ export async function revisarYCorregirIA(textoCrudo, opciones, regenerar) {
   }
   // Ninguno pasó. Se entrega el que tenga MENOS incumplimientos críticos; a
   // igualdad, el más reciente, que al menos vio la corrección.
+  // (v464: con todos los intentos, para que el servidor escoja entre ellos lo
+  // de forma antes que lo de fondo: repararAngelIA en prompt-gestor.mjs.)
   const mejor = intentos.reduce((a, b) => (b.gr.criticos.length <= a.gr.criticos.length ? b : a));
-  return { ...mejor, seRepitio: true, mejoro: false };
+  return { ...mejor, seRepitio: true, mejoro: false, intentos };
 }

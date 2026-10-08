@@ -198,6 +198,9 @@ function modeloSimulado(obediente) {
     // 'porloque' (el recado con «, por lo que»), 'calco' (la primera calca el
     // Ejemplo 1; la segunda, obediente) y 'calco-siempre' (las tres calcan).
     if (MODO === 'inmediato' && vueltaPedido === 1) return Promise.resolve(okRes(respuesta(obediente(sys).replace(/ (¡?Que tenga [^.!]+[.!])$/, ' Si ya pagó, lo reviso de inmediato. $1'))));
+    // v464 · 'tramite': la primera con «trámite» (sin cambio seguro: el código no
+    // lo arregla y va a la 2ª vuelta, como «ahorita» y «de inmediato» antes).
+    if (MODO === 'tramite' && vueltaPedido === 1) return Promise.resolve(okRes(respuesta(obediente(sys).replace(/ (¡?Que tenga [^.!]+[.!])$/, ' El trámite me aparece pendiente. $1'))));
     if (MODO === 'porloque' && vueltaPedido === 1) return Promise.resolve(okRes(respuesta(obediente(sys).replace(/ y hasta hoy no he podido comunicarme\./, ', por lo que le escribo, ya que hasta hoy no he podido comunicarme.'))));
     if ((MODO === 'calco' && vueltaPedido === 1) || MODO === 'calco-siempre') return Promise.resolve(okRes(respuesta(esPromptRecado(sys) ? copiaRecado(sys) : copiaDe(sys))));
     if (MODO === '429' || (MODO === 'mal-429' && vueltaPedido > 1)) { const j = { error: { code: 429, message: 'Resource has been exhausted (e.g. check quota).', status: 'RESOURCE_EXHAUSTED' } }; return Promise.resolve({ ok: false, status: 429, json: async () => j, text: async () => JSON.stringify(j) }); }
@@ -1997,11 +2000,19 @@ console.log('\nK · r3: lo de la fase real 1 (PAX, «Qué buscas», la entrada, 
     const cliK = clienteDe('ISRAEL MARTINEZ SOTO', '#01-01-08624-0081426', '8345550099');
     // K10 · La 2ª vuelta ve su intento (forma de Angel); fuera, la de siempre.
     {
+      // v464 · Con REPARAR_ANGEL, «Ahorita…» lo quita el código sin la 2ª vuelta
+      // (cobro-v464.mjs): el mecanismo de la 2ª vuelta se prueba con «trámite».
       CAPTURA.length = 0;
-      const r = await pedir(crudoDe({ cliente: cliK, clave: '-KK2', ahora: aLas(1, 15) }), { final: true }, 'ahorita');
+      const marcaK = P.REPARAR_ANGEL ? 'El trámite me aparece pendiente' : 'Ahorita me aparece pendiente';
+      const r = await pedir(crudoDe({ cliente: cliK, clave: '-KK2', ahora: aLas(1, 15) }), { final: true }, P.REPARAR_ANGEL ? 'tramite' : 'ahorita');
       const seg = CAPTURA[1] || '';
-      ok(r.llamadas === 2 && r.js.final.revision.ok && /Tu intento fue este:\n«[^»]*Ahorita me aparece pendiente[^»]*»\nCambia SOLO lo que se marcó arriba y deja lo demás con tus palabras; no lo reemplaces por uno de los ejemplos\./.test(seg),
+      ok(r.llamadas === 2 && r.js.final.revision.ok && new RegExp('Tu intento fue este:\\n«[^»]*' + marcaK + '[^»]*»\\nCambia SOLO lo que se marcó arriba y deja lo demás con tus palabras; no lo reemplaces por uno de los ejemplos\\.').test(seg),
         'la 2ª vuelta (forma de Angel) ve su intento y cambia SOLO lo marcado, sin refugiarse en un ejemplo (d24 pasó de 8 % a 90 % de p10 por un «ahorita»)', seg.slice(-260));
+      if (P.REPARAR_ANGEL) {
+        const ra = await pedir(crudoDe({ cliente: cliK, clave: '-KK2b', ahora: aLas(1, 15) }), { final: true }, 'ahorita');
+        ok(ra.llamadas === 1 && ra.js.final.revision.ok && ra.js.final.reparo && ra.js.final.reparo.primera && !/ahorita/i.test(ra.js.final.texto),
+          'v464: «Ahorita…» lo quita el código, sin la 2ª vuelta del modelo (1 llamada)', `${ra.llamadas} · ${JSON.stringify(ra.js.final.reparo)}`);
+      }
       CAPTURA.length = 0;
       await pedir(crudoDe({ cliente: cliK, clave: '-KK3', hoja: { etapa: 'dialogo' }, ahora: aLas(1, 15) }), { final: true }, 'ahorita');
       negativa(CAPTURA.length >= 2 && !/Tu intento fue este/.test(CAPTURA[1]), 'fuera de las formas con ejemplos («Saber qué pasó»), la 2ª vuelta es la de siempre, sin el intento', String(CAPTURA.length));
@@ -2091,12 +2102,20 @@ if (E.IA_CON_EJEMPLOS) {
   // L1 · «de inmediato»: la corrección lo cita y la regla dice lo que NO va.
   {
     CAPTURA.length = 0;
-    const r = await pedir(crudoDe({ cliente: cliL, clave: '-KL1', ahora: aLas(1, 15) }), { final: true }, 'inmediato');
+    // v464 · Con REPARAR_ANGEL, «de inmediato» lo quita el código sin la 2ª
+    // vuelta: la cita de lo que casó se prueba con «trámite» (sin cambio seguro).
+    const r = await pedir(crudoDe({ cliente: cliL, clave: '-KL1', ahora: aLas(1, 15) }), { final: true }, P.REPARAR_ANGEL ? 'tramite' : 'inmediato');
     const seg = CAPTURA[1] || '';
-    const dice = t => /Eso no va: palabras que él no usa \(«checar»[^)]*«de inmediato»[^)]*\): quítalas o di «revisar», «dígame», pasar a recibir su abono \(en tu mensaje: «de inmediato»\)/.test(t);
+    const casoL = P.REPARAR_ANGEL ? '«trámite»' : '«de inmediato»';
+    const dice = t => new RegExp('Eso no va: palabras que él no usa \\(«checar»[^)]*«de inmediato»[^)]*\\): quítalas o di «revisar», «dígame», pasar a recibir su abono \\(en tu mensaje: ' + casoL + '\\)').test(t);
     ok(r.llamadas === 2 && r.js.final.revision.ok && r.js.modelo !== 'banco' && dice(seg),
       'un «de inmediato» (d10, d14, d26): la corrección dice qué no va y lo que casó («en tu mensaje: «de inmediato»»), y la 2ª vuelta pasa sin el banco', seg.slice(seg.indexOf('[CORRECCIÓN'), seg.indexOf('[CORRECCIÓN') + 420));
     negativa(!dice('Eso no va: eso no lo dice él: «revisar», «dígame», pasar a recibir su abono.'), 'con la corrección de la r3 (sin lo que casó, con «revisar» y «dígame» como si no fueran), la prueba de arriba sale rojo');
+    if (P.REPARAR_ANGEL) {
+      const ri = await pedir(crudoDe({ cliente: cliL, clave: '-KL1b', ahora: aLas(1, 15) }), { final: true }, 'inmediato');
+      ok(ri.llamadas === 1 && ri.js.final.revision.ok && ri.js.modelo !== 'banco' && !/de inmediato/i.test(ri.js.final.texto),
+        'v464: «de inmediato» lo quita el código, sin la 2ª vuelta del modelo (1 llamada)', `${ri.llamadas} · ${JSON.stringify(ri.js.final.reparo)}`);
+    }
   }
   // L2 · El recado con «, por lo que»: la corrección lo cita; la v459 (v < 3), igual que siempre.
   {
