@@ -125,6 +125,10 @@ object AjustesNativos {
             }
         }
         FirebaseNativeBridge.alCambiarNodo("clientes", "centroEnvioNativo") { CentroEnvioNativo.alCambiarLaCartera() }
+        // v465 · Los intentos de contacto compartidos: con cada lectura de su
+        // nodo, subir lo que falta arriba (aquí porque esto corre al cargar los
+        // plugins, con WebView o sin él).
+        try { IntentosCompartidos.instalar(ctx) } catch (e: Throwable) { Traza.anota("AjustesNativos.intentos", e) }
     }
 
     // ═════════════════════════════════════════════════════════════════

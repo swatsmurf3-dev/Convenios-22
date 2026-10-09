@@ -24,9 +24,9 @@ abstract class HojasCasos(modoSol: Boolean) : Base(modoSol) {
     }
 
     /** Lo mismo que FichaDirecta.alTocar, con «ahora» fijo. `antes` corre con la hoja ya medida. */
-    private fun ficha(f: (Map<String, Any?>) -> Boolean, antes: ((ClienteSheet, android.view.View) -> Unit)? = null) {
+    private fun ficha(f: (Map<String, Any?>) -> Boolean, memoriaHoy: Boolean = true, antes: ((ClienteSheet, android.view.View) -> Unit)? = null) {
         val crudo = CarteraDePrueba.primero(f)
-        escribioleEstaSemana(crudo)
+        escribioleEstaSemana(crudo, if (memoriaHoy) listOf(0, 4) else listOf(4))
         val json = Montaje.llamar(FichaDirecta, "comoLlegaDeJs", FichaContrato.armar(crudo, CarteraDePrueba.AHORA)) as org.json.JSONObject
         val datos = NativeSheetPlugin.datosDeLaHoja(json)
         val fondo = fondoHoy()
@@ -37,11 +37,11 @@ abstract class HojasCasos(modoSol: Boolean) : Base(modoSol) {
     }
 
     /** Dos mensajes esta semana (hoy y hace cuatro días), para que se vea la semana de la ficha. */
-    private fun escribioleEstaSemana(crudo: Pair<String, Map<String, Any?>>) {
+    private fun escribioleEstaSemana(crudo: Pair<String, Map<String, Any?>>, dias: List<Int> = listOf(0, 4)) {
         val ctx = mx.controla.convau.PrefsNativas.contexto() ?: return
         val clave = mx.controla.convau.MensajeCrudo.claveHistorial(crudo.second, crudo.first)
         val ahora = System.currentTimeMillis()
-        val turnos = listOf(0, 4).joinToString(",") { d ->
+        val turnos = dias.joinToString(",") { d ->
             "{\"quien\":\"gestor\",\"texto\":\"hola\",\"fecha\":" + (ahora - d * 86_400_000L - 60_000L) + "}"
         }
         mx.controla.convau.MemoriaIA.aplicar(ctx, mapOf("iaHistorial:$clave" to "[$turnos]"), null, null)
@@ -152,6 +152,20 @@ abstract class HojasCasos(modoSol: Boolean) : Base(modoSol) {
         val lista = CarteraDePrueba.crudos.map { if (it.first == original.first) it.first to (it.second + ("sinDeudaHasta" to hasta)) else it }
         Montaje.poner(mx.controla.convau.FirebaseNativeBridge, "clientesCrudos", lista)
         ficha({ it === original.second }) { hoja, _ -> bajar(hoja, 300) }
+    }
+
+    /**
+     * v465 · El último mensaje salió del otro teléfono del gestor (ayer): la
+     * ficha dice su hora y que el texto no está aquí, y cuándo puedes volver
+     * a escribirle cuenta desde ese.
+     */
+    @Test fun fichaGalaEscritoDeOtroTelefono() {
+        soloGala()
+        val f = conConsulta()
+        val id = CarteraDePrueba.primero(f).first
+        val ayer = System.currentTimeMillis() - 86_400_000L + 3_600_000L
+        intentosDeOtroTelefono(mapOf(id to listOf(mx.controla.convau.Contacto.Intento(mx.controla.convau.Contacto.Tipo.ESCRITO, ayer))))
+        ficha(f, memoriaHoy = false) { hoja, _ -> bajar(hoja, 520) }
     }
 
     @Test fun fichaGalaSinDeudaSinMarcar() { soloGala(); ficha(conConsulta()) { hoja, _ -> bajar(hoja, 300) } }

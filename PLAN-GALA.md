@@ -1277,7 +1277,62 @@ los mensajes del teléfono aunque entre el mismo gestor. Angel también se qued�
   Modo Sol;
 - `compilar-local.py` completo.
 
-## 32. Decisiones y por qué
+## 32. v465 · Los intentos de contacto, compartidos entre los teléfonos del gestor (`Gala.INTENTOS_COMPARTIDOS`)
+
+García usa dos teléfonos con la misma cuenta (8-oct): Hoy decía 1029 en uno y 995 en el otro. Cada
+teléfono guardaba sus propios intentos (escrito, WhatsApp, vista, recado: `GalaEstado`), así que la
+regla de los 3 días no lo protegía entre teléfonos. Angel pidió guardarlos en Firebase.
+
+**Dónde.** Un nodo nuevo en la base de cada gestor, fuera de `clientes`:
+```
+intentosContacto/<clienteId>/<ms>_<tipo> = { t: "e" | "w" | "v" | "r", ms: <número>, d: "<detalle>" }
+```
+- `d` solo en el recado (el nombre de la referencia).
+- La clave sale del intento: el mismo intento escrito dos veces cae en el mismo lugar.
+- Fuera de `clientes` a propósito: cada escritura ahí hace releer la cartera entera en todos los
+  teléfonos (y la ficha se abre a cada rato).
+
+**La regla de Firebase.** Las reglas solo dejan los nodos que nombran (`REGLAS-FIREBASE.txt`): hay que
+agregar `intentosContacto` en el proyecto de cada gestor. Sin ella:
+- la app sigue como en la v464, cada teléfono con lo suyo;
+- el diagnóstico (Herramientas → Permisos) dice «intentos compartidos ⚠️ … falta la regla
+  intentosContacto en Firebase (REGLAS-FIREBASE.txt)»;
+- no se intenta escribir: un permiso negado no se repite en cada intento;
+- con la regla ya publicada hay que cerrar y volver a abrir la app: Firebase cancela la escucha de un
+  nodo sin permiso y no la reintenta.
+
+**Qué hace la app:**
+- **Al anotar un intento** (`GalaEstado.anotarIntento`): se guarda en el teléfono como siempre y se
+  sube, si hay sesión nativa.
+- **Al leer el nodo** (al abrir la app y con cada cambio): lo de este teléfono de los últimos 30 días
+  que no está arriba se sube. Así el primer arranque con la v465 sube lo que cada teléfono ya tenía.
+  - Arriba se borra lo de más de 30 días y lo que pase de 60 por cliente.
+  - Corre en su propio hilo, una vez a la vez.
+- **Lo que se lee** son los intentos de este teléfono más los de arriba; uno igual en el mismo minuto
+  cuenta una vez (`ContactoCompartido`, nucleo, JUnit). Lo usan:
+  - Hoy por contacto: a quién puedes contactar, la ruta, los revisados;
+  - la ficha: el contacto y el historial de 30 días;
+  - las marcas de hoy de Clientes y de Hoy («Escrito 10:42», «Escritos hoy»).
+- **Hoy se repinta solo** cuando llega un intento de otro teléfono, en su hilo como en la v462.
+  Clientes lo toma al volver a la pestaña.
+- **En la ficha**, si el último escrito no tiene su texto en este teléfono (salió del otro), dice
+  «Último mensaje · ayer, 10:42» y abajo «El texto de ese mensaje no está en este teléfono.». Antes
+  enseñaba uno más viejo como si fuera el último.
+
+**Lo que no se comparte:** la memoria de los mensajes (los textos) y lo de antes de la v455 que solo
+vive en la memoria o en el Centro de envío.
+
+**Interruptor:** `INTENTOS_COMPARTIDOS` en false = como en la v464: ni lee ni escribe el nodo.
+
+**Cómo se comprueba:**
+- `ContactoCompartidoTest`: la clave y el valor, leer el nodo (con basura), unir sin repetir, qué subir
+  y qué borrar (30 días, tope de 60), y la escritura de un intento nuevo;
+- `MarcasHoyTest`: la marca de hoy desde los intentos, y unir dos marcas;
+- `FichaConsultaTest`: el último escrito sin texto en este teléfono;
+- fotos: Hoy y la ficha con intentos de otro teléfono;
+- `compilar-local.py` completo.
+
+## 33. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -1401,3 +1456,10 @@ los mensajes del teléfono aunque entre el mismo gestor. Angel también se qued�
   «Cambiar de gestor», borra la memoria de los mensajes. Para un teléfono que ya tiene su gestor solo
   falta la sesión del SDK nativo: se abre con la misma llamada que el login hace en paralelo. Va en el
   aviso de Hoy porque ahí se ve el problema.
+- **v465 · Los intentos en su propio nodo, con su regla.** Dentro de `clientes` no hacía falta tocar
+  las reglas, pero cada vista de ficha habría hecho releer la cartera entera en todos los teléfonos, y
+  la cartera habría crecido con 30 días de intentos. Un nodo aparte cuesta una regla por proyecto, una
+  vez.
+- **v465 · Se comparten los intentos, no los textos.** La regla de los 3 días y Hoy solo necesitan
+  cuándo y qué fue. La memoria de mensajes guarda conversaciones enteras: subirla es otro tamaño y otra
+  decisión.
