@@ -99,8 +99,11 @@ solo de su nota y contestó: «Sí, mételo en la v467».
 - **Con `CONVAU_NOCONTESTA=apagado`, los 34 (con la nueva) dan rc=0.**
 - `pasos-del-ci.py` en verde (62 bloques run) y el YAML se lee bien.
 - `node --check` en todo el JS que cambió (los de `www/` como `.mjs`), y `armar-prompt` importa.
-- `compilar-local.py`: corriendo al momento del commit (ya pasó la preparación del proyecto y va en
-  las pruebas de Kotlin). El resultado va en el siguiente commit; el merge espera a que salga verde.
+- **`compilar-local.py` en verde:** 8,4 min, con las pruebas de Kotlin (125 s), el paso nuevo y el
+  APK.
+  - Un primer intento se detuvo en el paso nuevo («Cannot find module»): se corrió antes del commit
+    y `compilar-local` copia solo lo que git conoce (`git ls-files`).
+  - Hasta ahí todo había pasado, también las pruebas de Kotlin.
 
 ### Con la historia de git (fuera del CI)
 
