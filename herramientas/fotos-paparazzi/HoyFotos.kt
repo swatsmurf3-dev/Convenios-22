@@ -234,6 +234,39 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         foto(raiz)
     }
 
+    /** v465 · Lo que se hizo desde el otro teléfono del gestor: una parada y tres de la zona más larga, escritos. */
+    private fun desdeOtroTelefono(act: HoySheet): String {
+        val d = Montaje.leer(gala(act), "dia") as mx.controla.convau.HoyGala.Dia
+        val z = d.zonas.filter { it.porContacto }.maxByOrNull { it.faltan }!!
+        val E = mx.controla.convau.Contacto.Tipo.ESCRITO
+        val a = CarteraDePrueba.AHORA
+        val min = 60_000L
+        val l = LinkedHashMap<String, List<mx.controla.convau.Contacto.Intento>>()
+        d.paradas.getOrNull(0)?.let { l[it.clienteId] = listOf(mx.controla.convau.Contacto.Intento(E, a - 45 * min)) }
+        z.porVisitar.take(3).forEachIndexed { i, c -> l[c.clienteId] = listOf(mx.controla.convau.Contacto.Intento(E, a - (30 - 5 * i) * min)) }
+        intentosDeOtroTelefono(l)
+        Montaje.llamar(gala(act), "repintarMarcas")
+        return z.clave
+    }
+
+    @Test fun galaContactoCompartido() {
+        soloGala()
+        val act = abrir()
+        desdeOtroTelefono(act)
+        foto(Montaje.raiz(act))
+    }
+
+    @Test fun galaContactoCompartidoZona() {
+        soloGala()
+        val act = abrir()
+        val clave = desdeOtroTelefono(act)
+        val raiz = Montaje.raiz(act)
+        Montaje.llamar(gala(act), "abrirZona", clave)
+        Reloj.asentar(raiz)
+        Montaje.llamar(gala(act), "elegirPestana", true)
+        foto(raiz)
+    }
+
     /** v458 · La ruta con la segunda parada marcada sin deuda. */
     @Test fun galaRutaSinDeuda() {
         soloGala()

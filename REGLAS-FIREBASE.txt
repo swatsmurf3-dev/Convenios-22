@@ -16,8 +16,9 @@ DÓNDE
   Firebase Console → el proyecto → Realtime Database → pestaña "Reglas"
 
 QUÉ PEGAR
-  El bloque completo. Estos ocho nodos son TODOS los que toca la app —
+  El bloque completo. Estos nueve nodos son TODOS los que toca la app —
   se sacaron recorriendo cada llamada a ref() del código, no de memoria.
+  (v465: se agregó intentosContacto, el último.)
 
     {
       "rules": {
@@ -53,6 +54,10 @@ QUÉ PEGAR
         "rutas": {
           ".read": "auth != null",
           ".write": "auth != null"
+        },
+        "intentosContacto": {
+          ".read": "auth != null",
+          ".write": "auth != null"
         }
       }
     }
@@ -69,6 +74,15 @@ QUÉ SE VE SI FALTA UNO
   RUTAS NO ES CÓDIGO MUERTO. La pantalla se retiró en la v187, pero
   _gemRutaSet, _gemRutaParadaUpdate y _gemRutaListen siguen vivos y son
   funciones protegidas. Sin esa regla fallan.
+
+  INTENTOSCONTACTO (v465): los intentos de contacto (escrito, WhatsApp,
+  ficha vista, recado) de todos los teléfonos del gestor. Sin esa regla
+  la app sigue como antes —cada teléfono con lo suyo— y el diagnóstico
+  (Herramientas → Permisos) dice «intentos compartidos ⚠️ Permission
+  denied — falta la regla intentosContacto en Firebase». Después de
+  publicarla hay que CERRAR Y VOLVER A ABRIR la app en cada teléfono:
+  sin la regla Firebase cancela la escucha y no la reintenta sola. En
+  ese arranque cada teléfono sube lo que ya tenía de los últimos 30 días.
 
   auth != null BASTA CON UNA CONDICIÓN: que Correo/contraseña sea el
   único método de inicio de sesión del proyecto. Si se habilita Anónimo

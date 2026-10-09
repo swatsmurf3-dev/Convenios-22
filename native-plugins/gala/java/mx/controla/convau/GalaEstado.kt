@@ -79,9 +79,24 @@ object GalaEstado {
 
     private fun hoy(): String = MarcasHoy.dia(System.currentTimeMillis(), java.util.TimeZone.getDefault())
 
-    /** clienteId → Marca de HOY. Vacío si no hay o si algo falla. */
+    /**
+     * clienteId → Marca de HOY. Vacío si no hay o si algo falla. v465: con
+     * las de hoy que llegaron de los otros teléfonos del gestor
+     * (Gala.INTENTOS_COMPARTIDOS): «Escrito 10:42» sale en los dos.
+     */
     fun marcasHoy(ctx: Context): Map<String, MarcasHoy.Marca> = try {
-        MarcasHoy.leer(prefs(ctx).getString(claveMarcas(hoy()), null))
+        val propias = MarcasHoy.leer(prefs(ctx).getString(claveMarcas(hoy()), null))
+        val remotos = IntentosCompartidos.remotos()
+        if (remotos.isEmpty()) propias else {
+            val ahora = System.currentTimeMillis()
+            val zona = java.util.TimeZone.getDefault()
+            val out = LinkedHashMap(propias)
+            for ((id, l) in remotos) {
+                val m = MarcasHoy.deIntentos(l, ahora, zona) ?: continue
+                out[id] = MarcasHoy.unir(out[id], m) ?: m
+            }
+            out
+        }
     } catch (err: Throwable) {
         Traza.anota("GalaEstado.marcasHoy", err)
         emptyMap()
@@ -129,8 +144,11 @@ object GalaEstado {
         if (clienteId.isBlank()) return
         try {
             val p = prefs(ctx)
-            p.edit().putString(claveIntentos(),
-                Contacto.anotar(p.getString(claveIntentos(), null), clienteId, tipo, System.currentTimeMillis(), detalle.trim())).apply()
+            val ahora = System.currentTimeMillis()
+            val d = detalle.trim()
+            p.edit().putString(claveIntentos(), Contacto.anotar(p.getString(claveIntentos(), null), clienteId, tipo, ahora, d)).apply()
+            // v465 · Y arriba, para los otros teléfonos del gestor (Gala.INTENTOS_COMPARTIDOS).
+            IntentosCompartidos.subir(clienteId, Contacto.Intento(tipo, ahora, d))
         } catch (err: Throwable) {
             Traza.anota("GalaEstado.anotarIntento", err)
         }

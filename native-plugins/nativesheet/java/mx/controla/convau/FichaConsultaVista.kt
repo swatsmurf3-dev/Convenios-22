@@ -171,7 +171,16 @@ internal class FichaConsultaVista(
 
         arriba.addView(encabezado("Contacto", null))
         val c = tarjeta()
-        if (ultimo != null) {
+        // v465 · El último escrito salió de otro teléfono del gestor (o del
+        // Centro de envío) y su texto no está aquí: se dice, en vez de enseñar
+        // uno más viejo como si fuera el último (Gala.INTENTOS_COMPARTIDOS).
+        val sinTexto = if (Gala.INTENTOS_COMPARTIDOS) FichaConsulta.ultimoSinTexto(intentos, ultimo?.first) else null
+        if (sinTexto != null) {
+            c.addView(texto(R.style.TextAppearance_Gala_Texto, FichaConsulta.tituloUltimo(sinTexto, ahora, zona), cTinta).apply {
+                typeface = Gala.sansSemi(ctx)
+            })
+            c.addView(texto(R.style.TextAppearance_Gala_Nota, FichaConsulta.SIN_TEXTO_AQUI, arriba = 4f))
+        } else if (ultimo != null) {
             c.addView(texto(R.style.TextAppearance_Gala_Texto, FichaConsulta.tituloUltimo(ultimo.first, ahora, zona), cTinta).apply {
                 typeface = Gala.sansSemi(ctx)
             })

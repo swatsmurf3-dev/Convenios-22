@@ -323,6 +323,18 @@ class HoyPantallaGala(private val act: HoySheet) {
             val p = yo.get() ?: return@alCambiarNodo
             p.act.runOnUiThread { p.alLlegarCartera() }
         }
+        // v465 · Un intento de otro teléfono del gestor cambia a quién puedes
+        // contactar: por contacto, Hoy se rearma (en su hilo, v462).
+        if (Gala.INTENTOS_COMPARTIDOS) FirebaseNativeBridge.alCambiarNodo(ContactoCompartido.NODO, "hoyGala") {
+            val p = yo.get() ?: return@alCambiarNodo
+            p.act.runOnUiThread { p.alCambiarIntentos() }
+        }
+    }
+
+    /** v465 · Llegaron intentos (de otro teléfono o de este). Detrás de otra pantalla no: al volver se rearma igual. */
+    private fun alCambiarIntentos() {
+        if (destruida || !alFrente || !Gala.HOY_CONTACTO || dia?.contacto != true) return
+        ultimoPintar?.let { pintar(it[0], it[1], it[2], it[3]) }
     }
 
     /**
