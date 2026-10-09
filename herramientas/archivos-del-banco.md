@@ -159,7 +159,12 @@ colonia en Firebase. Para un cliente nuevo:
 3. Se busca esa colonia entre los clientes que **ya están** en Firebase
    (con el Backup a la mano: su `fcColonia` contra su `zona`). Si casi todos
    están en un grupo, el nuevo va a ese grupo. Si la colonia es la que da
-   nombre a una zona, va a esa zona.
+   nombre a una zona, va a esa zona. **Si hay empate** entre zonas, decide
+   la distancia del cliente al centro de cada zona empatada (`metros` y
+   `centrosDeZona` de `agrupar-zonas.js`), y solo entre esas: la zona más
+   cercana de toda la cartera no cuenta si su colonia no tiene precedente
+   ahí. En carteras con zonas encimadas (García: radios de más de 4 km) la
+   distancia sola engaña.
 4. Si la colonia no tiene precedente, se corre `proponerGrupos` de
    `www/agrupar-zonas.js` en node, con la cartera y el nuevo en su colonia, y
    se ve a qué grupo lo manda. Si no cae en ninguno (está lejos de todo), se
