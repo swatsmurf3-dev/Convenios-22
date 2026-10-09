@@ -380,6 +380,10 @@ de la app.
   sector, recorrido, ruta, «cerca») ni «gestor asignado»: es «gestor de cobranza». La razón para
   escribir es «darle seguimiento a su cuenta» o «revisando su cuenta» (las escogió él), rotada
   por JS. Es de fondo: no se entrega marcado si hay banco.
+- **«No contesta» solo si lo dice su nota (Angel, v467).** La app casi nunca sabe si el cliente
+  contestó (solo con Negociar, cuando se pega su respuesta): contar los mensajes de la memoria no
+  basta para decirle al modelo que no contesta. El segundo mensaje del día (20 min) sí sale de la
+  memoria.
 - No se le explica la cuenta al cliente (ni desglose ni composición).
 - Diagnóstico en **días de atraso**, no en periodos.
 - Mucho atraso → riesgo de la cuenta + revisar planes/descuento.

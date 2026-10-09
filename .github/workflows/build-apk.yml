@@ -2497,6 +2497,18 @@ jobs:
         run: |
           node herramientas/requerido-v466.mjs --sin-historia
 
+      # Paso propio (v467): no contesta sale solo de la nota del gestor;
+      # contar sus mensajes en la memoria ya no lo hace (la app casi nunca
+      # sabe si el cliente contesto). NO_CONTESTA_DE_LA_NOTA en
+      # netlify/lib/prompt-gestor.mjs. La regla, el prompt con sus ejemplos
+      # (igual byte por byte que sin el conteo), la nota que si lo dice, el
+      # buen trato y el como me pidio que se quedan, el segundo mensaje del
+      # dia sin cambios y el interruptor. Sin red, con negativas. Sin la
+      # historia de git en el CI.
+      - name: Validar que no contesta sale de la nota (no-contesta-v467)
+        run: |
+          node herramientas/no-contesta-v467.mjs --sin-historia
+
       # Paso propio (v418): el modo crudo de armar-prompt. La ficha, la
       # negociacion v1 y el numero libre de la hoja mandan los datos tal
       # cual y el servidor arma la entrada con www/ia-entrada.js, el mismo

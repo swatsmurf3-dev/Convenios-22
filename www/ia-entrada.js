@@ -738,7 +738,9 @@ export function entradaCobranzaIA(p) {
                // v423: lo lee el prompt del gestor (netlify/lib/prompt-gestor.mjs)
                // para el cliente que no contesta; armarCobranza no lo usa. Solo
                // viaja si hay mensajes sin respuesta: sin ellos, la petición
-               // queda idéntica a la de antes.
+               // queda idéntica a la de antes. (v467: con NO_CONTESTA_DE_LA_NOTA
+               // ya no hace «no contesta»: la app no sabe si contestó; eso lo
+               // dice la nota. Sigue viajando para el interruptor apagado.)
                ...(sinRespuestaDesdeIA(_turnosPersona) ? { sinRespuesta: sinRespuestaDesdeIA(_turnosPersona) } : {}) },
   };
   return {

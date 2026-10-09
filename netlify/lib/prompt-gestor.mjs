@@ -4012,6 +4012,21 @@ function cifrasDeOferta(oferta) {
   return [...new Set((String(oferta || '').match(/\d[\d,.]*/g) || []).map(x => x.replace(/\D/g, '')).filter(x => x.length >= 3))];
 }
 
+// v467 · «NO CONTESTA» SOLO DE LA NOTA (Angel, 9-oct: «Sí, mételo en la v467»).
+// Hasta la v466, dos mensajes del gestor seguidos en la memoria de ese número
+// (`memoria.sinRespuesta`, 30 días) ya eran «no contesta». Pero la app casi
+// nunca se entera de que el cliente contestó: solo con Negociar, cuando el
+// gestor pega lo que le dijo; si le contesta en WhatsApp, para la memoria sigue
+// sin respuesta. Como les escribe cada semana, desde el segundo mensaje del mes
+// casi todos salían «no contesta», aunque contestaran y pagaran: al modelo se le
+// decía algo falso, y se perdían el buen trato de la nota y «él te pidió que le
+// escribieras». Ahora sale solo de la nota (notaDiceSilencioIA). La memoria
+// sigue mandando `sinRespuesta` (ia-entrada.js): el segundo mensaje del día
+// (decidirTipo) no lo usa y no cambia.
+// INTERRUPTOR: NO_CONTESTA_DE_LA_NOTA en false (o CONVAU_NOCONTESTA=apagado) =
+// la v466 byte por byte.
+export const NO_CONTESTA_DE_LA_NOTA = true && process.env.CONVAU_NOCONTESTA !== 'apagado';
+
 /**
  * El caso del prompt a partir de la entrada de armarCobranza (o de la del
  * número libre), o null si este prompt no aplica y va el de siempre.
@@ -4061,8 +4076,9 @@ export function casoGestorIA(entrada, { ahora, presionChip = '' } = {}) {
   // «No mencionar el monto» en la nota: la cuenta va sin la cifra.
   const monto = lect && lect.sinMonto ? 0 : montoCasilla;
   const tipo = MOLESTO_RX.test(nota) ? 'molesto'
-    // «No contestó» puede venir de la memoria o de la nota (la ayuda del campo lo promete).
-    : (Number(mem.sinRespuesta) >= 2 || notaDiceSilencioIA(nota)) ? 'noContesta'
+    // «No contestó» viene de la nota (la ayuda del campo lo promete); hasta la
+    // v466 también de la memoria (NO_CONTESTA_DE_LA_NOTA).
+    : ((!NO_CONTESTA_DE_LA_NOTA && Number(mem.sinRespuesta) >= 2) || notaDiceSilencioIA(nota)) ? 'noContesta'
     : (o.perfil === 'batallozo' || (lect && lect.tipo === 'noPuede')) ? 'noPuede'
     : 'normal';
   const tel10 = String(o.telefono || '').replace(/\D/g, '').slice(-10);

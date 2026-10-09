@@ -317,7 +317,12 @@ const caso = (o, extra) => P.casoGestorIA(entrada(o, extra));
 ok(caso().tipo === 'normal', 'sin señales → contesta normal');
 ok(caso({ contexto: 'Se molesta cuando le escribo' }).tipo === 'molesto', '«detalles» con «se molesta» → le molesta');
 ok(caso({ contexto: 'no le gusta que le mande mensajes' }).tipo === 'molesto', '«no le gusta que le mande mensajes» → le molesta');
-ok(caso({}, { memoria: { sinRespuesta: 2 } }).tipo === 'noContesta', 'dos mensajes seguidos sin respuesta → no contesta');
+// v467 (NO_CONTESTA_DE_LA_NOTA): la memoria ya no hace «no contesta» (la app no
+// sabe si contestó); con CONVAU_NOCONTESTA=apagado, la v466. Lo prueba a fondo
+// no-contesta-v467.mjs.
+const NC = P.NO_CONTESTA_DE_LA_NOTA;
+ok(caso({}, { memoria: { sinRespuesta: 2 } }).tipo === (NC ? 'normal' : 'noContesta'),
+   NC ? 'dos mensajes seguidos «sin respuesta» en la memoria ya no son «no contesta» (v467: solo la nota lo dice)' : 'dos mensajes seguidos sin respuesta → no contesta');
 ok(caso({}, { memoria: { sinRespuesta: 1 } }).tipo === 'normal', 'uno sin respuesta todavía no');
 ok(caso({ perfil: 'batallozo' }).tipo === 'noPuede', 'calidad de pago «batallozo» → le cuesta pagar');
 ok(caso({ contexto: 'no contesto los de ayer' }).tipo === 'noContesta', '«no contestó los de ayer» en detalles → no contesta');
@@ -337,7 +342,8 @@ ok(E.sinRespuestaDesdeIA([T('gestor', 1), T('cliente', 2)]) === 0 && E.sinRespue
 const ahoraMs = AHORA.getTime();
 const histLibre = JSON.stringify([T('gestor', ahoraMs - 3e8), T('gestor', ahoraMs - 2e8)]);
 const dL = E.desdeCrudoIA({ ...crudoLibre, memoria: { 'iaHistorial:tel:8341234567': histLibre } });
-ok(dL.entrada.memoria.sinRespuesta === 2 && P.casoGestorIA(dL.entrada).tipo === 'noContesta', 'número libre: dos mensajes sin respuesta → no contesta (la memoria ya lo dice)');
+ok(dL.entrada.memoria.sinRespuesta === 2 && P.casoGestorIA(dL.entrada).tipo === (NC ? 'normal' : 'noContesta'),
+   NC ? 'número libre: la memoria sigue contando dos sin respuesta, pero ya no es «no contesta» (v467)' : 'número libre: dos mensajes sin respuesta → no contesta (la memoria ya lo dice)');
 ok(!('sinRespuesta' in E.desdeCrudoIA(crudoLibre).entrada.memoria), 'número libre sin historial: la memoria queda como antes');
 
 // ── E ───────────────────────────────────────────────────────────────
