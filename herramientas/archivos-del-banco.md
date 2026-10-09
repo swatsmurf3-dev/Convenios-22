@@ -48,7 +48,7 @@ en minúsculas (`fifolio` en `IndicadoresSimpliRoute`).
 
 | Campo | Columna | Regla |
 |---|---|---|
-| `pagoRequerido` | `PedidoRefCU.fnPagoReqCU` | Ya es del cliente y se repite en cada crédito: no se suma `fnPagoReqCU`. Es la suma de `fnPagoReq` de sus créditos (186 de 188 el 9-oct); **si viene en 0 y sus créditos no, se usa esa suma** |
+| `pagoRequerido` | `PedidoRefCU.fnPagoReqCU` | Ya es del cliente y se repite en cada crédito: no se suma `fnPagoReqCU`. Es la suma de `fnPagoReq` de sus créditos **vencidos** (`fiIndVencida` 1): 47 de 47 en el AdnPock7 del 9-oct. Un crédito no vencido no cuenta, aunque traiga `fnPagoReq`. Si viene en 0 con un crédito no vencido que sí trae cifra, se escribe lo del banco y se avisa; no se suma por cuenta propia (pendiente: qué enseña el PAX en ese caso) |
 | `pagoSugerido` | `Cliente_CreditoCU.fnPagoSugerido` | Tal cual |
 | `diasAtraso` | `PedidoRefCU.fdFecPrimRecAtr` | Fecha del dato − el `fdFecPrimRecAtr` **más antiguo** de sus créditos (CLAUDE.md §10) |
 | `fechaUltAbono` | `PedidoRefCU.fdFechaUltAbonoCU` | AAAA-MM-DD. Si viene vacía, la `fdFechaUltAbono` más reciente de sus créditos |
