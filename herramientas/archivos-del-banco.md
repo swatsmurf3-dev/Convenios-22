@@ -105,6 +105,18 @@ ruta nueva, se borran `ordenRuta` y `rutaBloque` de todos los que los
 tenían y ya no van. Si no, se mezclan dos días (ver `_rutaListaAJson` en
 `www/index.html`).
 
+**La numeración es la del banco, aunque no empiece en 1.** El 9-oct la
+ruta de García (cluster 12) venía del 2 al 26: el 1 lo ocupa un cluster
+`999` con un solo cliente, el mismo en todos sus archivos y ya gestionado
+(`fiStatus` 1). El `999` no es la ruta del día y no se carga. `ordenRuta`
+sigue siendo `fiOrden`, para que el número coincida con el del PAX.
+
+**Solo se crean los clientes de la ruta.** Un cliente del Backup que no
+está en Firebase puede ser uno que el gestor borró a propósito (ya liquidó,
+lo reasignaron): el 7-oct se crearon 4 de García fuera de la ruta y el 9
+él ya había borrado a uno. Los de fuera de la ruta se enlistan y decide el
+gestor.
+
 ## Cliente de la ruta que no existe en Firebase
 
 Se crea como `tipo: 'ruta'` con lo mismo que traen los demás:
