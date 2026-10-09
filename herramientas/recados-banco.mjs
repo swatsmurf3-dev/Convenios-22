@@ -1154,11 +1154,13 @@ else {
       execFileSync('bash', ['-c', `git -C "${RAIZ}" archive "${base}" netlify www | tar -x -C "${dir}"`]);
       const ant = matrizEn(dir, {});
       rmSync(dir, { recursive: true, force: true });
-      if (ant.error) mal('no se pudo correr la matriz en la versión anterior: ' + ant.error);
+      // (v466 · Contra la versión anterior, con su pago y sin la zona también apagado: CONVAU_REQUERIDO.)
+      const apaH = matrizEn(RAIZ, { CONVAU_RECADOS: 'apagado', CONVAU_REQUERIDO: 'apagado' }), encH = matrizEn(RAIZ, { CONVAU_RECADOS: '', CONVAU_REQUERIDO: 'apagado' });
+      if (ant.error || apaH.error || encH.error) mal('no se pudo correr la matriz en la versión anterior: ' + (ant.error || apaH.error || encH.error));
       else {
-        const dif = apa.filas.filter((f, i) => f.body !== ant.filas[i].body).map(f => f.id);
-        ok(dif.length === 0 && ant.filas.length === apa.filas.length, `apagado = la versión anterior al banco de recados (${base}) byte por byte en los ${apa.filas.length} casos`, dif.join(' '));
-        const difFuera = enc.filas.filter((f, i) => !f.recado && f.body !== ant.filas[i].body).map(f => f.id);
+        const dif = apaH.filas.filter((f, i) => f.body !== ant.filas[i].body).map(f => f.id);
+        ok(dif.length === 0 && ant.filas.length === apaH.filas.length, `apagado = la versión anterior al banco de recados (${base}) byte por byte en los ${apaH.filas.length} casos`, dif.join(' '));
+        const difFuera = encH.filas.filter((f, i) => !f.recado && f.body !== ant.filas[i].body).map(f => f.id);
         ok(difFuera.length === 0, 'encendido, lo que no es recado = la versión anterior byte por byte', difFuera.join(' '));
       }
     } catch (e) { console.log('  · sin historia de git utilizable (' + String(e.message || e).split('\n')[0] + '): se omite apagado = la versión anterior'); }

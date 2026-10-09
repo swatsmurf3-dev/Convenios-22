@@ -204,10 +204,10 @@ object AjustesContrato {
 
     /** DEFAULT_PLANTILLAS de index.html. */
     val DEFAULT_PLANTILLAS: Map<String, String> = mapOf(
-        "bienvenida" to "Hola {nombre}, le informamos que su convenio de pago ha sido registrado correctamente.\n\nCuota semanal: {cuota}\nDía de pago: {diaPago}\n\n{gestor} | Gestor asignado",
-        "recordatorio" to "⚠️ Le recuerdo que el pago convenido de su cuenta corresponde el día de hoy.\n\nMonto a pagar: {cuota}\n\nNecesito su confirmación inmediata para concluir la gestión y evitar incumplimiento del acuerdo establecido.\n\n{gestor} | Gestor asignado",
-        "vencido" to "⚠️ Le recuerdo que el pago convenido de su cuenta corresponde el día de hoy.\n\nMonto a pagar: {cuota}\nSaldo pendiente total: {saldoPend}\n\nNecesito su confirmación inmediata para concluir la gestión y evitar incumplimiento del acuerdo establecido.\n\n{gestor} | Gestor asignado",
-        "gracias" to "✅ Hemos recibido su pago de {cuota}. ¡Gracias por cumplir con su compromiso!\n\nLlevamos {pagosHechos} de {numeroPagos} pagos registrados.\n\n{gestor} | Gestor asignado",
+        "bienvenida" to "Hola {nombre}, le informamos que su convenio de pago ha sido registrado correctamente.\n\nCuota semanal: {cuota}\nDía de pago: {diaPago}\n\n{gestor} | Gestor de cobranza",
+        "recordatorio" to "⚠️ Le recuerdo que el pago convenido de su cuenta corresponde el día de hoy.\n\nMonto a pagar: {cuota}\n\nNecesito su confirmación inmediata para concluir la gestión y evitar incumplimiento del acuerdo establecido.\n\n{gestor} | Gestor de cobranza",
+        "vencido" to "⚠️ Le recuerdo que el pago convenido de su cuenta corresponde el día de hoy.\n\nMonto a pagar: {cuota}\nSaldo pendiente total: {saldoPend}\n\nNecesito su confirmación inmediata para concluir la gestión y evitar incumplimiento del acuerdo establecido.\n\n{gestor} | Gestor de cobranza",
+        "gracias" to "✅ Hemos recibido su pago de {cuota}. ¡Gracias por cumplir con su compromiso!\n\nLlevamos {pagosHechos} de {numeroPagos} pagos registrados.\n\n{gestor} | Gestor de cobranza",
     )
 
     private fun nota(t: String): Map<String, Any?> = linkedMapOf("tipo" to "nota", "texto" to t)

@@ -83,9 +83,14 @@ for (const tono of ['suave', 'media', 'alta']) for (const [id, hoja, dia, hora] 
   ['corto', { extension: 'corto' }, 'Jueves', 16], ['detallado', { extension: 'detallado' }, 'Jueves', 16], ['sugerido', { cifra: 'sugerido', pagoSugerido: '600' }, 'Jueves', 11],
   ['telefono', { telContacto: '834 160 0611' }, 'Jueves', 11], ['sin-dia', {}, '', 11]]) MATRIZ.push({ id: id + '/' + tono, hoja: { ...hoja, tono }, dia, hora });
 
+// v466 · PIDE_REQUERIDO del módulo que se cargó (en la v461 de la historia no
+// existe: false). Arriba de --matriz y --handler, que corren antes que el resto.
+let PR = false;
 async function cargar(raiz) {
+  const P = await import(de(raiz, 'netlify/lib/prompt-gestor.mjs'));
+  PR = !!P.PIDE_REQUERIDO;
   return {
-    P: await import(de(raiz, 'netlify/lib/prompt-gestor.mjs')),
+    P,
     G: await import(de(raiz, 'www/ia-guardrail.js')),
     AP: await import(de(raiz, 'netlify/functions/armar-prompt.mjs')),
   };
@@ -112,6 +117,10 @@ if (process.argv[2] === '--matriz') {
 // cuenta de otro cliente), '429', 'lento' (5 s y reparable: no hay tiempo para
 // la segunda vuelta) o 'bien' (sin defecto).
 let MODO = 'bien', llamadas = 0, vuelta = 0;
+// v466 · Con PIDE_REQUERIDO (PR, de cargar) no dice dónde anda ni pide «con qué abono»: es de fondo.
+const DP_HOY = () => PR ? 'Hoy es su día de pago y le escribo para darle seguimiento.' : 'Hoy es su día de pago y ando por su zona.';
+const PIDE = () => PR ? 'dígame si hoy puede' : 'dígame con qué abono';
+const conPide = (t, antes) => t.replace(PIDE(), PIDE().replace(/^dígame /, 'dígame ' + antes + ' '));
 const RELLENO = ['Con lo que me diga dejo todo en orden.', 'Por aquí mismo me puede contestar cuando lo vea.', 'Así sé cómo organizar el resto del día.',
   'Con su respuesta dejo anotado lo que corresponde.', 'En cuanto me conteste lo reviso con calma.', 'Con eso tengo todo claro.'];
 const palabras = x => String(x).split(/\s+/).filter(Boolean).length;
@@ -123,9 +132,10 @@ function mensajeDe(sys) {
   const lg = (sys.match(/Largo: de (\d+) a (\d+) palabras/) || []).slice(1).map(Number);
   // (Lo que el caso obliga: su día de pago, si el prompt lo pide.)
   const fue = (sys.match(/\n- Su día de pago fue el (\S+): dilo/) || [])[1];
-  const dp = /\n- Hoy es su día de pago \(/.test(sys) ? 'Hoy es su día de pago y ando por su zona.' : fue ? `Su día de pago fue el ${fue} y no veo su abono.` : '';
+  const dp = /\n- Hoy es su día de pago \(/.test(sys) ? DP_HOY() : fue ? `Su día de pago fue el ${fue} y no veo su abono.` : '';
   const o = [entrada, ...(dp ? [dp] : []), `Su cuenta *${cuenta}* me aparece con *${monto}* de atraso.`,
-             'Si ya pagó, mándeme su comprobante; si no, dígame con qué abono puede hoy y paso a su domicilio a recibirlo.'];
+             PR ? `Si ya pagó, mándeme su comprobante; si no, ${PIDE()} realizar su pago de *${monto}* y paso a su domicilio a recibirlo.`
+                : 'Si ya pagó, mándeme su comprobante; si no, dígame con qué abono puede hoy y paso a su domicilio a recibirlo.'];
   let k = 0;
   while (lg.length === 2 && k < RELLENO.length && palabras(o.join(' ') + ' ' + desp) < lg[0] + 3) o.splice(o.length - 1, 0, RELLENO[k++]);
   return { o, desp, lg };
@@ -198,7 +208,8 @@ if (P.REPARAR_ANGEL) {
     ['«indíqueme» → «dígame»; «de inmediato» fuera', 'Buenas tardes. Si ya pagó, indíqueme y lo reviso de inmediato. Que tenga una excelente tarde.', 'Buenas tardes. Si ya pagó, dígame y lo reviso. Que tenga una excelente tarde.'],
     ['«Ahorita» y «De inmediato» al empezar, con la mayúscula de la que sigue', 'Buenas tardes. Ahorita ando por su zona. De inmediato le confirmo. ¿Ahorita puede? Que tenga una excelente tarde.', 'Buenas tardes. Ando por su zona. Le confirmo. ¿Puede? Que tenga una excelente tarde.'],
     ['«por ahorita» → «por ahora»; diminutivos', 'Buenas tardes. Por ahorita con un abonito o un poquito está bien. Que tenga una excelente tarde.', 'Buenas tardes. Por ahora con un abono o un poco está bien. Que tenga una excelente tarde.'],
-    ['«Mire,», «Andando», «por su rumbo», «24 hrs»', 'Buenas tardes. Mire, le escribo. Andando por su rumbo le aviso en 24 hrs. Que tenga una excelente tarde.', 'Buenas tardes. Le escribo. Ando por su zona le aviso en 24 horas. Que tenga una excelente tarde.'],
+    // (v466 · Con PIDE_REQUERIDO «por su rumbo» ya no se cambia por «por su zona»: las dos son de fondo.)
+    ['«Mire,», «Andando», «por su rumbo», «24 hrs»', 'Buenas tardes. Mire, le escribo. Andando por su rumbo le aviso en 24 hrs. Que tenga una excelente tarde.', `Buenas tardes. Le escribo. Ando por su ${PR ? 'rumbo' : 'zona'} le aviso en 24 horas. Que tenga una excelente tarde.`],
     ['«, por lo que» → «, así que»; «hoy andaré» → «hoy ando»', 'Buenas tardes. No veo su abono, por lo que hoy andaré por su zona. Que tenga una excelente tarde.', 'Buenas tardes. No veo su abono, así que hoy ando por su zona. Que tenga una excelente tarde.'],
     ['el saludo y la despedida de otra hora → los de la tarde', 'Buenos días, señor Francisco. Le escribo por su cuenta. Que tenga una excelente noche.', 'Buenas tardes, señor Francisco. Le escribo por su cuenta. Que tenga una excelente tarde.'],
     ['la despedida pegada (sin punto o tras coma) en su propia oración', 'Buenas tardes. Si gusta paso hoy Que tenga una excelente tarde.', 'Buenas tardes. Si gusta paso hoy. Que tenga una excelente tarde.'],
@@ -250,19 +261,20 @@ if (P.REPARAR_ANGEL) {
   const largo = bueno.replace(desp, RELLENO.concat(RELLENO).join(' ') + ' ' + desp);
   const rel = { ...opc, gestor: P.relajarGestorAngel(gBase) };
   ok(!G.validarSalidaIA(largo, opc).ok && G.validarSalidaIA(largo, rel).ok, 'de más largo: no pasa la revisión y sí la relajada (es de forma)');
-  const tramite = bueno.replace('dígame con qué abono', 'dígame qué trámite o con qué abono');
+  const tramite = conPide(bueno, 'qué trámite o');
   ok(!G.validarSalidaIA(tramite, opc).ok && G.validarSalidaIA(tramite, rel).ok, '«trámite» (sin cambio seguro): no pasa y sí la relajada');
   const gracias = bueno.replace(desp, 'Muchas gracias. ' + desp);
   ok(!G.validarSalidaIA(gracias, opc).ok && G.validarSalidaIA(gracias, rel).ok, '«gracias» (lo que no dice él): no pasa y sí la relajada');
   const otraCuenta = bueno.replace(/\*#[^*]+\*/, '*#01-01-08624-0071816*');
   negativa(!G.validarSalidaIA(otraCuenta, rel).ok, 'la cuenta de un cliente de los ejemplos tampoco pasa la relajada (es de fondo)', G.validarSalidaIA(otraCuenta, rel).resumen);
-  const sinMonto = bueno.replace(/ me aparece con \*\$1,250\* de atraso/, ' me aparece pendiente');
+  // (v466 · Con PIDE_REQUERIDO el monto también va en lo que pide: «su pago de *$1,250*».)
+  const sinMonto = bueno.replace(/ me aparece con \*\$1,250\* de atraso/, ' me aparece pendiente').replace(' de *$1,250*', '');
   negativa(!G.validarSalidaIA(sinMonto, rel).ok, 'sin su monto tampoco pasa la relajada');
   const intereses = bueno.replace(desp, 'Si no paga, le generan intereses. ' + desp);
   negativa(!G.validarSalidaIA(intereses, rel).ok, 'una consecuencia sin autorizar («intereses») tampoco pasa la relajada');
-  const portugues = bueno.replace('dígame con qué abono', 'dígame se seja con qué abono');
+  const portugues = conPide(bueno, 'se seja');
   negativa(!G.validarSalidaIA(portugues, rel).ok, 'una palabra que no es del español («seja») tampoco pasa la relajada');
-  const sinDia = bueno.replace('Hoy es su día de pago y ando por su zona. ', '');
+  const sinDia = bueno.replace(DP_HOY() + ' ', '');
   ok(!G.validarSalidaIA(sinDia, opc).ok && G.validarSalidaIA(sinDia, rel).ok, 'sin su día de pago: no pasa la revisión y sí la relajada (es de forma: el mensaje no queda mal)');
 }
 
@@ -293,7 +305,7 @@ if (P.REPARAR_ANGEL) {
   // El arreglo en lugar de la 2ª vuelta: solo si deja el texto limpio.
   const a1 = P.arregloPrimeroAngel(malo, opc);
   ok(a1 && a1.gr.ok && a1.reparo.primera && /dígame y lo reviso/.test(a1.texto), 'arregloPrimeroAngel: lo arreglable sale limpio, sin la 2ª vuelta');
-  ok(P.arregloPrimeroAngel(largo, opc) === null && P.arregloPrimeroAngel(bueno.replace('dígame con qué abono', 'dígame qué trámite o con qué abono'), opc) === null,
+  ok(P.arregloPrimeroAngel(largo, opc) === null && P.arregloPrimeroAngel(conPide(bueno, 'qué trámite o'), opc) === null,
     'arregloPrimeroAngel: lo que no se arregla (el largo, «trámite») va a la 2ª vuelta, como siempre');
 }
 
@@ -375,7 +387,7 @@ if (P.DIA_DE_PAGO_ANGEL) {
   const opc = { contexto: 'mensajes', permitirCifras: true, cifrasEsperadas: [1250, ...(v.gestor.cifrasExtra || [])], gestor: v.gestor };
   const { o, desp } = mensajeDe(v.systemPrompt);
   const con = o.join(' ') + ' ' + desp;
-  const sinD = con.replace('Hoy es su día de pago y ando por su zona. ', '');
+  const sinD = con.replace(DP_HOY() + ' ', '');
   const toca = con.replace('Hoy es su día de pago', 'Hoy le toca su pago');
   ok(G.validarSalidaIA(con, opc).ok && G.validarSalidaIA(toca, opc).ok && !G.validarSalidaIA(sinD, opc).ok, 'la revisión: «hoy es su día de pago» o «le toca su pago» pasan; sin él, no', G.validarSalidaIA(sinD, opc).resumen);
   // (T12 de la prueba real: «el lunes pasado le tocaba realizar su abono»; y «su fecha de pago».)
@@ -390,7 +402,7 @@ function enProceso(args, env) {
   if (r.status !== 0) return { error: (r.stderr || r.stdout || '').slice(0, 600) };
   return { filas: r.stdout.trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) };
 }
-const APAGADOS = { CONVAU_REPARAR: 'apagado', CONVAU_DIAPAGO: 'apagado' };
+const APAGADOS = { CONVAU_REPARAR: 'apagado', CONVAU_DIAPAGO: 'apagado', CONVAU_REQUERIDO: 'apagado' };
 {
   const apa = enProceso(['--matriz', RAIZ], APAGADOS);
   if (apa.error) mal('no se pudo correr la matriz apagada: ' + apa.error);
