@@ -297,6 +297,16 @@ object Gala {
      */
     const val SESION_DESDE_HOY = true
 
+    /**
+     * v465 · Los intentos de contacto (escrito, WhatsApp, vista, recado) se
+     * guardan también en Firebase, en `intentosContacto` (ContactoCompartido,
+     * nucleo, JUnit; IntentosCompartidos): todos los teléfonos del gestor ven
+     * lo mismo en Hoy, la ficha y las marcas de hoy, y la regla de los 3 días
+     * vale entre teléfonos. Necesita su regla en Firebase (REGLAS-FIREBASE.txt).
+     * false = cada teléfono con lo suyo, como en la v464.
+     */
+    const val INTENTOS_COMPARTIDOS = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

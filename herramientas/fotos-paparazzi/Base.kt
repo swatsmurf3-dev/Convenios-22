@@ -46,7 +46,25 @@ abstract class Base(modoSol: Boolean = false) {
         val lecturas = Montaje.leer(FirebaseNativeBridge, "lecturas") as MutableMap<String, FirebaseNativeBridge.Lectura>
         lecturas["zonas"] = FirebaseNativeBridge.Lectura(CarteraDePrueba.zonas, CarteraDePrueba.AHORA, CarteraDePrueba.zonas.size)
         lecturas["compromisos"] = FirebaseNativeBridge.Lectura(CarteraDePrueba.compromisos, CarteraDePrueba.AHORA, CarteraDePrueba.compromisos.size)
+        // v465 · Sin intentos de otros teléfonos ni gestor nativo: la prueba que los quiere los pone (intentosDeOtroTelefono).
+        lecturas.remove(mx.controla.convau.ContactoCompartido.NODO)
+        Montaje.poner(FirebaseNativeBridge, "gestorPreparado", "")
         HoyDirecto.ultimaRutaJson = CarteraDePrueba.aJson(RutaBanco.lista(CarteraDePrueba.crudos)).toString()
+    }
+
+    /**
+     * v465 · Los intentos que «llegaron de otro teléfono» del gestor: la
+     * lectura del nodo intentosContacto, como la da Firebase, del gestor de
+     * las fotos (IntentosCompartidos solo la usa si es del gestor activo).
+     */
+    fun intentosDeOtroTelefono(porCliente: Map<String, List<mx.controla.convau.Contacto.Intento>>) {
+        val valor = porCliente.mapValues { (_, l) ->
+            l.associate { mx.controla.convau.ContactoCompartido.clave(it) to mx.controla.convau.ContactoCompartido.valor(it) }
+        }
+        @Suppress("UNCHECKED_CAST")
+        val lecturas = Montaje.leer(FirebaseNativeBridge, "lecturas") as MutableMap<String, FirebaseNativeBridge.Lectura>
+        lecturas[mx.controla.convau.ContactoCompartido.NODO] = FirebaseNativeBridge.Lectura(valor, CarteraDePrueba.AHORA, valor.size)
+        Montaje.poner(FirebaseNativeBridge, "gestorPreparado", "angel")
     }
 
     /** Con las animaciones de entrada ya terminadas (ver Reloj). */

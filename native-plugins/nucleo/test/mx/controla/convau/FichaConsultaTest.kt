@@ -108,4 +108,19 @@ class FichaConsultaTest {
         // Sin nada más que el nombre, nunca vacío.
         assertEquals("👤 Sin nombre", FichaConsulta.compartir(emptyMap()).texto.lines().first().replace(ClientesGala.SIN_NOMBRE, "Sin nombre"))
     }
+
+    @Test fun ultimoSinTexto() {
+        // v465 · El último escrito vino de otro teléfono: la memoria de este tiene uno más viejo.
+        val E = Contacto.Tipo.ESCRITO
+        val intentos = listOf(Contacto.Intento(E, ms(3, 10)), Contacto.Intento(Contacto.Tipo.VISTA, ms(6, 9)), Contacto.Intento(E, ms(5, 10, 42)))
+        assertEquals(ms(5, 10, 42), FichaConsulta.ultimoSinTexto(intentos, memoriaMs = ms(3, 10)))
+        // El último escrito es el de la memoria (o casi a la misma hora): no hay nada que avisar.
+        assertNull(FichaConsulta.ultimoSinTexto(intentos, memoriaMs = ms(5, 10, 43)))
+        // Sin memoria, el último escrito.
+        assertEquals(ms(5, 10, 42), FichaConsulta.ultimoSinTexto(intentos, memoriaMs = null))
+        // Sin escritos, o solo días del Centro sin hora: nada.
+        assertNull(FichaConsulta.ultimoSinTexto(intentos.filter { it.tipo != E }, null))
+        assertNull(FichaConsulta.ultimoSinTexto(listOf(Contacto.Intento(E, ms(5, 0, 1), Contacto.DEL_CENTRO)), null))
+        assertTrue(FichaConsulta.SIN_TEXTO_AQUI.isNotBlank())
+    }
 }

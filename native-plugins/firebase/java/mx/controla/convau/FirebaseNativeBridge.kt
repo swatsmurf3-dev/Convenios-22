@@ -802,7 +802,11 @@ object FirebaseNativeBridge {
     // principal (ahí avisa Firebase): tiene que ser corta o saltar a su
     // propio hilo. Cada una en su try: un fallo no toca a las demás.
 
-    private val NODOS_OBSERVADOS = listOf("compromisos", "plantillasMensajes", "zonas", "fotosMini")
+    //   intentosContacto    v465 · los intentos de contacto de todos los
+    //                       teléfonos del gestor (ContactoCompartido). Este no
+    //                       lo escucha JS. Necesita su regla en Firebase.
+    private val NODOS_OBSERVADOS = listOf("compromisos", "plantillasMensajes", "zonas", "fotosMini") +
+        (if (Gala.INTENTOS_COMPARTIDOS) listOf(ContactoCompartido.NODO) else emptyList())
 
     /** Una lectura de un nodo: el valor crudo (null = el nodo no existe) y cuándo llegó. */
     class Lectura(val valor: Any?, val ms: Long, val hijos: Int)
@@ -819,6 +823,9 @@ object FirebaseNativeBridge {
      * entonces es una Lectura con valor null).
      */
     fun nodo(nombre: String): Lectura? = lecturas[nombre]
+
+    /** v465 · Por qué no se pudo leer ese nodo (p. ej. «Permission denied»), o null si se leyó bien. */
+    fun errorDeNodo(nombre: String): String? = erroresNodo[nombre]
 
     /**
      * Engancha `fn` a los cambios de un nodo ("clientes" o uno de
