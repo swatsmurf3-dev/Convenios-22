@@ -166,6 +166,17 @@ colonia en Firebase. Para un cliente nuevo:
    queda con su colonia como zona propia **y se avisa**. Nunca se inventa
    un nombre ni se deja en "Sin zona" a alguien que trae colonia.
 
+## Coordenadas fuera de la región
+
+Antes de escribir, buscar clientes con `domLat`/`domLng` fuera de Victoria
+y Jaumave (latitud 22.5–24.5, longitud −100 a −98.5). Salen de convertir
+la dirección escrita en coordenadas («Argentina mz89» cayó en Argentina) y
+arrastran el centro de su zona: el 9-oct el de Adolfo López Mateos de
+García quedaba a 216 km. Si el banco trae `fcLatitud`/`fcLongitud` del
+cliente dentro de la región, se ponen esas; si no, se **borran** las
+coordenadas (un punto imposible es peor que ninguno). Nunca `0.0`.
+El 9-oct: 2 corregidas con las del banco y 12 borradas, con el OK de Angel.
+
 ## Referencias
 
 `herramientas/referencias-banco.py` (tabla `RefPersoCobza`). Las reglas
