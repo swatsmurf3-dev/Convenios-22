@@ -48,10 +48,10 @@ en minúsculas (`fifolio` en `IndicadoresSimpliRoute`).
 
 | Campo | Columna | Regla |
 |---|---|---|
-| `pagoRequerido` | `PedidoRefCU.fnPagoReqCU` | Ya es del cliente: no se suma. Sumar `fnPagoReq` por crédito da otra cifra |
+| `pagoRequerido` | `PedidoRefCU.fnPagoReqCU` | Ya es del cliente y se repite en cada crédito: no se suma `fnPagoReqCU`. Es la suma de `fnPagoReq` de sus créditos (186 de 188 el 9-oct); **si viene en 0 y sus créditos no, se usa esa suma** |
 | `pagoSugerido` | `Cliente_CreditoCU.fnPagoSugerido` | Tal cual |
 | `diasAtraso` | `PedidoRefCU.fdFecPrimRecAtr` | Fecha del dato − el `fdFecPrimRecAtr` **más antiguo** de sus créditos (CLAUDE.md §10) |
-| `fechaUltAbono` | `PedidoRefCU.fdFechaUltAbonoCU` | AAAA-MM-DD |
+| `fechaUltAbono` | `PedidoRefCU.fdFechaUltAbonoCU` | AAAA-MM-DD. Si viene vacía, la `fdFechaUltAbono` más reciente de sus créditos |
 | `importeUltAbono` | `PedidoRefCU.fnImporteUltAbono` | El mayor de los créditos cuya `fdFechaUltAbono` es esa fecha |
 | `pagoFecha` | La fecha del dato (abajo) | **Va siempre junto con requerido, sugerido y atraso** |
 
