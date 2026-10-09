@@ -122,6 +122,13 @@ Se crea como `tipo: 'ruta'` con lo mismo que traen los demás:
 
 Más la capa del banco y la ruta, como arriba.
 
+**Parada sin pedidos.** A veces una parada de la ruta trae su ficha en
+`Cliente_CreditoCU` pero ninguna fila en `PedidoRefCU` ni en `RelacionCob`,
+y `fiDiaPago` en 0 (9-oct: una de 23). Se crea igual, con su orden y **sin
+cifras** —la ruta la enseña como «Sin cifra»— y la nota lo dice: «En la
+ruta del banco sin pedidos ni cifras en el archivo». Si no se crea, la ruta
+queda con un hueco en la numeración.
+
 ## La zona: colonia y luego grupo
 
 La zona de trabajo **no** es la colonia del banco tal cual. Las colonias se
