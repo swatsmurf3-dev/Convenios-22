@@ -2,7 +2,8 @@
 
 > Especificación cerrada, **por aprobar**. El 9-oct-2026 Angel dijo «Sí» a dejarla escrita antes de
 > programarla. Junta su idea (si le vuelves a escribir, el mensaje no funcionó) con la propuesta 4
-> (comparar con los pagos). Todavía no hay nada programado.
+> (comparar con los pagos). Todavía no hay nada programado. La v465 (otra sesión) ya está en `main`:
+> esto sería la v466 o la siguiente libre.
 
 ## 1. La cifra
 
@@ -112,6 +113,8 @@ Sin dato de atraso
     Hoy con «Entrar con tu contraseña».»;
   - otro motivo: «Tus mensajes no se están guardando: <lo que dijo Firebase>.»
 - Si no se pudo leer: «No se pudieron leer tus mensajes guardados: <motivo>.»
+- El fallo al guardar sale también en Herramientas → Permisos, como el de «intentos compartidos»
+  (v465).
 
 ## 5. Qué se guarda y dónde
 
@@ -158,8 +161,15 @@ junto a las demás:
 }
 ```
 
+Es el mismo paso que pidió la v465 para `intentosContacto`: pegar el bloque completo de
+`REGLAS-FIREBASE.txt`, que con esta versión ya trae `medicion`. Si ya pegaste el de la v465, se vuelve a
+pegar el bloque completo.
+
 Si falta, el panel lo dice (§4). El mensaje sale igual aunque falle el guardado: guardar va aparte y
 nunca lo detiene.
+
+**Por qué no se usa `intentosContacto` (v465):** ese nodo guarda 30 días, no lleva los chips y cuenta
+Responder y Negociar como escritos. La medición necesita los chips y 6 semanas.
 
 ## 6. Lo que no mide
 
@@ -193,6 +203,7 @@ v419 la app ya no carga el JS (`SIN_WEBVIEW`), así que no lleva gemelo en JS. E
 | `ajustes/…/CentroEnvioNativo.kt` | `alEnviado(k)` guarda el registro del Centro |
 | `firebase/…/FirebaseNativeBridge.kt` | `leerDesdeDelServidor(ruta, desde, topeMs)`: `orderByKey().startAt(desde).get()` |
 | `gala/…/GalaEstado.kt` | El último fallo al guardar, con motivo y hora, por gestor. Se borra con el siguiente guardado que sale bien |
+| `ajustes/…/DiagnosticoNativo.kt` | «medición» en Permisos: cuántos se guardaron hoy o, si falló, el motivo y qué falta |
 | `nucleo/…/AjustesContrato.kt` · `ajustes/…/AjustesNativos.kt` | La fila «Qué te cobra», su título y su panel. Lee en su propio hilo, enseña «Leyendo…» y se repinta al terminar |
 | `gala/…/Gala.kt` | Interruptor `MEDIR` |
 | `herramientas/fotos-paparazzi/…` | Fotos del panel: con datos, sin datos y con el aviso de la regla, en normal y en Modo Sol |
