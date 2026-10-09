@@ -105,13 +105,16 @@ solo de su nota y contestó: «Sí, mételo en la v467».
 ### Con la historia de git (fuera del CI)
 
 - `no-contesta-v467` 28/0: apagado = la v466 byte por byte.
-- `cobro-v464` en verde.
+- `requerido-v466` 41/0 y `tono-presion` 59/0.
+- `cobro-v464` y `armar-final` en verde.
 - **Preexistentes, no de esta versión:** fallan igual, en los mismos casos, que en la v466:
   - `banco-angel` contra la v431 (2);
   - `ejemplos-angel` contra la v459 (1);
+  - `recados-banco` contra la anterior al banco de recados (2);
   - `nota-del-gestor` contra la v429 (1);
   - `entrada-cruda` (9) y `neg-libre-servidor` (10) contra `5da6a4f`.
-- Faltan al momento del commit: `recados-banco`, `tono-presion`, `requerido-v466` y `armar-final`.
+
+  El CI las salta con `--sin-historia`.
 
 ## Lo que no se probó
 
