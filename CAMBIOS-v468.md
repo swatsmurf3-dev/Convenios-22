@@ -202,6 +202,8 @@ Seis esperaban la forma de la v467. Se adaptaron sin cambiar lo que prueban:
 ### Los pasos del CI
 
 - **Los 35 pasos node dan rc=0 con la v468 encendida** (con la prueba nueva, 68/0).
+- **Con `CONVAU_CIERRE=apagado`, los 35 también dan rc=0.** La prueba nueva, apagada, prueba solo
+  el interruptor (7/0).
 - `pasos-del-ci.py` en verde (63 bloques run) y el YAML se lee bien.
 - `node --check` en todo el JS que cambió (los de `www/` como `.mjs`), y `armar-prompt` importa.
 - **`compilar-local.py` en verde:** 8,2 min, con las pruebas de Kotlin, el paso nuevo y el APK,
