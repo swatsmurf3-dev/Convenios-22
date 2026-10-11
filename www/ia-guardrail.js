@@ -545,7 +545,7 @@ export const DESPEDIDA_ANGEL_SRC_IA = '¡?Que\\s+tenga\\s+(?:(?:un|una)\\s+)?(?:
 // contando; lo demás de la lista es de forma. Por nombre: la herramienta
 // comprueba que los dos siguen en NO_DECIR_ANGEL_IA.
 export const DICHAS_DE_FONDO_IA = ['intereses, cargos o buró', 'palabra que no es del español'];
-export function loQueNoVaAngelIA(texto, { prohibir = [], literales = [], nombres = [], literalFlexible = false, soloFondo = false } = {}) {
+export function loQueNoVaAngelIA(texto, { prohibir = [], literales = [], nombres = [], literalFlexible = false, soloFondo = false, cambios = null } = {}) {
   const plano = String(texto || '').replace(/\*/g, '');
   let libre = literales.map(x => String(x).replace(/\*/g, '')).filter(Boolean).reduce((x, f) => x.split(f).join(' '), plano);
   // v461 r3 · Lo que va tal cual, también pegado tras «;» o «,» con minúscula
@@ -572,7 +572,11 @@ export function loQueNoVaAngelIA(texto, { prohibir = [], literales = [], nombres
   // cambiar, no solo el nombre de la regla.
   const prohibidas = (Array.isArray(prohibir) ? prohibir : []).map(x => ({ x, rx: rxAngel(x.src, x.flags) })).filter(({ x, rx }) => rx && rx.test(x.enTodo ? plano : libre))
     .map(({ x, rx }) => { const q = loQueCasoIA(rx, x.enTodo ? plano : libre); return String(x.txt || '') + (q ? ` (en tu mensaje: ${q})` : ''); });
-  const dichas = NO_DECIR_ANGEL_IA.filter(f => (!soloFondo || DICHAS_DE_FONDO_IA.includes(f.nombre)) && f.rx.test(libre)).map(f => { const q = loQueCasoIA(f.rx, libre); return (q ? q + ' — ' : '') + f.nombre + (f.cambio ? ' (' + f.cambio + ')' : ''); });
+  // v466 · `cambios` (g.cambiosNoDecir, de prompt-gestor.mjs): la corrección que
+  // va en lugar de la de siempre (las que mandaban a «ando por su zona» o a «un
+  // parcial», que Angel ya no quiere).
+  const cambioDe = f => (cambios && Object.prototype.hasOwnProperty.call(cambios, f.nombre) ? cambios[f.nombre] : f.cambio);
+  const dichas = NO_DECIR_ANGEL_IA.filter(f => (!soloFondo || DICHAS_DE_FONDO_IA.includes(f.nombre)) && f.rx.test(libre)).map(f => { const q = loQueCasoIA(f.rx, libre); const cb = cambioDe(f); return (q ? q + ' — ' : '') + f.nombre + (cb ? ' (' + cb + ')' : ''); });
   return { prohibidas, dichas };
 }
 
@@ -642,7 +646,8 @@ function vGestorAngel(texto, g) {
   }
   // v464 · `relajado` (repararAngelIA, tras las vueltas): solo lo de fondo.
   const rel = !!g.relajado;
-  const { prohibidas, dichas } = loQueNoVaAngelIA(t, { prohibir: g.prohibir, literales, nombres: Array.isArray(g.nombresCliente) ? g.nombresCliente : [], literalFlexible: !!g.literalFlexible, soloFondo: rel });
+  const { prohibidas, dichas } = loQueNoVaAngelIA(t, { prohibir: g.prohibir, literales, nombres: Array.isArray(g.nombresCliente) ? g.nombresCliente : [], literalFlexible: !!g.literalFlexible, soloFondo: rel,
+                                                     cambios: g.cambiosNoDecir && typeof g.cambiosNoDecir === 'object' ? g.cambiosNoDecir : null });
   for (const p of prohibidas) fallos.push('Eso no va: ' + p);
   if (dichas.length) fallos.push('Eso no lo dice él: ' + dichas.join(', '));
   if (!rel && /[.!]\s*,|,\s*,/.test(t)) fallos.push('Puntuación rota («., » o «, ,»): una sola coma o un punto');
@@ -736,7 +741,10 @@ function vGestor(texto, g) {
   const lista = g.lista === 'doc' ? NO_DECIR_DOC_IA
     : g.lista === 'recado' ? NO_DECIR_GESTOR_IA.filter(f => !f.recadoOk)
     : NO_DECIR_GESTOR_IA;
-  const dichas = lista.filter(f => f.rx.test(libre)).map(f => { const q = caso(f.rx); return (q ? q + ' — ' : '') + f.nombre + (f.cambio ? ' (' + f.cambio + ')' : ''); });
+  // v466 · g.cambiosNoDecir: la corrección que va en lugar de la de siempre.
+  const cambios2 = g.cambiosNoDecir && typeof g.cambiosNoDecir === 'object' ? g.cambiosNoDecir : null;
+  const cambioDe2 = f => (cambios2 && Object.prototype.hasOwnProperty.call(cambios2, f.nombre) ? cambios2[f.nombre] : f.cambio);
+  const dichas = lista.filter(f => f.rx.test(libre)).map(f => { const q = caso(f.rx); const cb = cambioDe2(f); return (q ? q + ' — ' : '') + f.nombre + (cb ? ' (' + cb + ')' : ''); });
   if (dichas.length) fallos.push('Eso no lo dice él: ' + dichas.join(', '));
   // v424: el cierre pegado detrás de un punto («completo., quedo…») o dos comas.
   // («¿…?, de cualquier forma» sí es español: la coma tras la pregunta vale.)

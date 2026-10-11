@@ -159,7 +159,12 @@ if (P.TONO_POR_PRESION) {
       if (!['nosabe', 'nosabe-det'].includes(caso.id) && esperado !== tono && !(porNota && /delicado|buena/.test(caso.id))) fallas.etiqueta.push(`${caso.id}/${tono}: el chip no mandó (${esperado})`);
       if (/su misma manera y su misma idea/.test(sys)) fallas.misma.push(caso.id + '/' + tono);
       const busca = seccion(sys, 'Qué buscas');
-      if (caso.id === 'normal' && ((tono === 'suave' && /\bhoy\b/.test(busca)) || (tono === 'media' && !/su abono hoy/.test(busca)) || (tono === 'alta' && !/^Que hoy quede su abono/.test(busca))))
+      // v466 · Con PIDE_REQUERIDO lo que pide es su pago, con su monto, como sus 60
+      // nuevos («dígame si hoy puede realizar su pago de *$1,250*»): Suave lo pide
+      // sin urgencia, Media al grano y Alta «Que hoy quede su pago de *$…*».
+      if (caso.id === 'normal' && (P.PIDE_REQUERIDO
+        ? (tono === 'suave' && !/que hoy realice su pago de \*\$[\d,]+\*/.test(busca)) || (tono === 'media' && !/su pago de \*\$[\d,]+\* hoy/.test(busca)) || (tono === 'alta' && !/^Que hoy quede su pago de \*\$[\d,]+\*/.test(busca))
+        : (tono === 'suave' && /\bhoy\b/.test(busca)) || (tono === 'media' && !/su abono hoy/.test(busca)) || (tono === 'alta' && !/^Que hoy quede su abono/.test(busca))))
         fallas.busca.push(`${tono}: «${busca.slice(0, 70)}»`);
       if (esperado !== 'suave' && /di por qué le escribes antes de pasar/.test(sys)) fallas.detallado.push(caso.id + '/' + tono);
       if (/Más completo que ellos/.test(sys) && /oraciones menos que los ejemplos/.test(sys)) fallas.menos.push(caso.id + '/' + tono);
@@ -173,7 +178,8 @@ if (P.TONO_POR_PRESION) {
   ok(!fallas.orden.length, '«## El tono de este mensaje» va después de los ejemplos y antes de «Además» y «Formato»', fallas.orden.join(' '));
   ok(!fallas.etiqueta.length, 'el tono es el del chip (o «Como pide tu nota» con el tono de la nota y sin Alta) y la revisión lo sabe (gestor.tonoAngel)', fallas.etiqueta.slice(0, 6).join(' | '));
   ok(!fallas.misma.length, 'ningún prompt dice «su misma manera y su misma idea» (lo de la v460)', fallas.misma.join(' '));
-  ok(!fallas.busca.length, '«Qué buscas»: Suave sin «hoy», Media «su abono hoy», Alta «Que hoy quede su abono»', fallas.busca.join(' | '));
+  ok(!fallas.busca.length, P.PIDE_REQUERIDO ? '«Qué buscas» (v466): Suave «que hoy realice su pago de *$…*», Media «su pago de *$…* hoy», Alta «Que hoy quede su pago de *$…*»'
+    : '«Qué buscas»: Suave sin «hoy», Media «su abono hoy», Alta «Que hoy quede su abono»', fallas.busca.join(' | '));
   ok(!fallas.detallado.length, 'Detallado con Media o Alta no pide «di por qué le escribes antes de pasar»', fallas.detallado.join(' '));
   ok(!fallas.menos.length, 'Detallado nunca pide a la vez «más completo» y «oraciones menos»', fallas.menos.join(' '));
   ok(!fallas.abierta.length, 'con el sugerido, el PAX o lo que pide la nota, Suave no manda «pregunta abierta»', fallas.abierta.join(' '));
@@ -270,7 +276,7 @@ const criticos = gr => gr.criticos.map(r => r.id + ': ' + r.detalle.slice(0, 200
 /** Un mensaje para el cliente del prompt: su entrada, su cuenta y su monto, lo que pide, `extra` y la despedida. */
 // (r3: con oraciones neutras hasta el largo que pide el prompt, «Largo: de X a Y palabras».)
 const RELLENO = ['Con lo que me diga me organizo para pasar a su domicilio.', 'Por aquí mismo me puede contestar cuando lo vea.',
-  'Así sé cómo organizar el resto de mi ruta.', 'Con eso su cuenta queda bien registrada.', 'Ando revisando las cuentas de mi recorrido por su zona.',
+  'Así sé cómo organizar el resto de mi día.', 'Con eso su cuenta queda bien registrada.', 'Ando revisando las cuentas que tengo pendientes.',
   'Con su respuesta dejo anotado lo que corresponde.', 'En cuanto me conteste lo reviso con calma.'];
 const palabras = t => String(t || '').split(/\s+/).filter(Boolean).length;
 function mensaje(pr, extra = '', { sinRelleno = false } = {}) {
@@ -278,7 +284,9 @@ function mensaje(pr, extra = '', { sinRelleno = false } = {}) {
   // (La cuenta y el monto, los del prompt: «Su cuenta, con # y en negritas: *…*», «Su atraso, en negritas: *…*».)
   const cuenta = (pr.systemPrompt.match(/Su cuenta, con # y en negritas: \*([^*]+)\*/) || [])[1] || '#01-01-09300-1774740';
   const monto = (pr.systemPrompt.match(/Su atraso, en negritas: \*([^*]+)\*/) || [])[1] || '$1,375';
-  const cuerpo = `Su cuenta *${cuenta}* todavía me aparece con *${monto}* de atraso. Si ya realizó su pago, mándeme su comprobante para revisarlo; si no, dígame con qué abono puede y paso a su domicilio a recibirlo.`;
+  // (v466 · Con PIDE_REQUERIDO pide su pago, con su monto: «con qué abono puede» es de fondo.)
+  const pide = P.PIDE_REQUERIDO ? `dígame si puede realizar su pago de *${monto}*` : 'dígame con qué abono puede';
+  const cuerpo = `Su cuenta *${cuenta}* todavía me aparece con *${monto}* de atraso. Si ya realizó su pago, mándeme su comprobante para revisarlo; si no, ${pide} y paso a su domicilio a recibirlo.`;
   const min = Number((pr.systemPrompt.match(/Largo: de (\d+) a \d+ palabras/) || [])[1] || 0);
   // v464 · Su día de pago, si el caso lo pide (DIA_DE_PAGO_ANGEL en prompt-gestor.mjs).
   const dp = /\n- Hoy es su día de pago \(/.test(pr.systemPrompt) ? 'Hoy es su día de pago.'
@@ -444,8 +452,8 @@ function matrizEn(raiz, env) {
 }
 {
   // (v464: con lo que vino después también apagado —el día de pago y lo que
-  // arregla el código—, que la v460 no tiene.)
-  const apa = matrizEn(RAIZ, { CONVAU_TONO: 'apagado', CONVAU_DIAPAGO: 'apagado', CONVAU_REPARAR: 'apagado' });
+  // arregla el código—, que la v460 no tiene; v466: y su pago, sin la zona.)
+  const apa = matrizEn(RAIZ, { CONVAU_TONO: 'apagado', CONVAU_DIAPAGO: 'apagado', CONVAU_REPARAR: 'apagado', CONVAU_REQUERIDO: 'apagado' });
   if (apa.error) mal('no se pudo correr la matriz apagada: ' + apa.error);
   else {
     ok(apa.filas.length === CASOS.length * 3 && apa.filas.every(f => f.sys && !/El tono de este mensaje|tonoAngel|ordenAngel/.test(f.sys + JSON.stringify(f.gestor))),

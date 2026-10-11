@@ -398,7 +398,7 @@ function obedienteDe(sys, { cual = 0 } = {}) {
   if (/Más completo que ellos(?:: de 7| \(el largo, abajo\))/.test(sys)) t += ' Le escribo antes de pasar para no llegar sin avisarle. Si ya pagó, puede que todavía no me aparezca reflejado.';
   // (Como un modelo que escribe con sus palabras: si aun así se parece a uno, una oración suya más.)
   const prot0 = new Set(extrasDe(sys, d).flatMap(x => oracionesDe(String(x || ''))).map(x => x.trim()));
-  const contraCalco = ['Le aviso con tiempo para organizar mi recorrido.', 'Así sé cómo organizarme el resto del día.', 'Con lo que me diga, me organizo.', 'Quiero saber cómo va con su cuenta.', 'Le escribo con calma para saber qué le queda mejor.'];
+  const contraCalco = ['Le aviso con tiempo para organizarme.', 'Así sé cómo organizarme el resto del día.', 'Con lo que me diga, me organizo.', 'Quiero saber cómo va con su cuenta.', 'Le escribo con calma para saber qué le queda mejor.'];
   for (const x of contraCalco)
     if (G.calcoAngelIA(t + ' ' + desp, d.ejemplos, { literales: d.literales }).parte >= G.CALCO_TOPE_IA) t += ' ' + x;
   const calca = x => G.calcoAngelIA(x, d.ejemplos, { literales: d.literales }).parte >= G.CALCO_TOPE_IA;
@@ -624,7 +624,9 @@ if (E.IA_CON_EJEMPLOS) {
     ok(vistos.otroDia.every(x => !E.EN_PRESENTE_RX.test(P_(x.id).t) && !/\bhoy\b/i.test(x.t)) && vistos.otroDia.some(x => /viernes/.test(x.t)),
       'con «El viernes paso por su zona»: ninguno que anda por la zona ahora, el «hoy» de los demás dice «el viernes»');
     const todos = [...vistos.sugerido, ...vistos.hombre, ...vistos.mujer, ...vistos.sin, ...vistos.manana, ...vistos.noche.map(x => x.id), ...vistos.otroDia.map(x => x.id)];
-    ok(!todos.includes('p02'), `p02 («Estoy acomodando mi recorrido») nunca: «acomod» sigue vetado (${todos.length} ejemplos)`);
+    // (v466 · Sus 60 nuevos ya no traen «acomod»: p02 entra. La regla es la misma: ninguno con la palabra.)
+    ok(!todos.some(id => /acomod/i.test(P_(id).t)) && (B.PLANTILLAS === B.PLANTILLAS_V466 || !todos.includes('p02')),
+      `ningún ejemplo con «acomod» (vetado; en la v465, p02 «Estoy acomodando mi recorrido») (${todos.length} ejemplos)`);
     ok(!vistos.hombre.some(id => P_(id).ej === 'ju') && !vistos.mujer.some(id => P_(id).ej === 'jh'), 'al señor, ninguno de los que él escribió a la señorita Judith; a la señorita, ninguno de los del señor Juan Humberto');
     // r3 · Sin nombre seguro: también los que él escribió con nombre (se arman
     // con SU cliente de ejemplo), a lo más dos por prompt (el espejo del tope
@@ -700,7 +702,10 @@ if (E.IA_CON_EJEMPLOS) {
     // (v461: con Suave, «Qué buscas» no le pone día; con Media, «su abono mañana».)
     const jm = P.TONO_POR_PRESION ? await promptDe(crudoDe({ cliente: CLI, clave: '-KAp', hoja: { tono: 'media' }, ahora: aLas(1, 20) })) : jn;
     const buscaM = sec(jm.systemPrompt, 'Qué buscas');
-    ok((P.TONO_POR_PRESION ? /su abono mañana/.test(buscaM) && !/\bhoy\b/.test(buscaM) : /con qué abono puede mañana/.test(buscaN)) && !/\bhoy\b/.test(buscaN) && /Que mañana quede su abono/.test(buscaA) && /[Ll]o que pides es que mañana quede su abono/.test(ja.systemPrompt)
+    // (v466 · Con PIDE_REQUERIDO lo que pide es su pago, con su monto: «su pago de *$1,375* mañana».)
+    const AB = P.PIDE_REQUERIDO ? 'su pago de \\*\\$[\\d,]+\\*' : 'su abono';
+    ok((P.TONO_POR_PRESION ? new RegExp(AB + ' mañana').test(buscaM) && !/\bhoy\b/.test(buscaM) : /con qué abono puede mañana/.test(buscaN)) && !/\bhoy\b/.test(buscaN)
+       && new RegExp('Que mañana quede ' + AB).test(buscaA) && new RegExp('[Ll]o que pides es que mañana quede ' + AB).test(ja.systemPrompt)
        && jn.gestor.prohibir.some(x => /ya es de noche/.test(x.txt)) && jn.userPrompt === 'Escribe el mensaje para este cliente.',
       'de noche: «Qué buscas» y la viñeta de Presión Alta dicen «mañana» (no «hoy»), y la revisión lo cuida', buscaN.slice(0, 160) + ' | ' + buscaA.slice(0, 100));
     // La viñeta del primer mensaje según lo que hay; el sugerido no es su atraso.
@@ -729,7 +734,8 @@ if (E.IA_CON_EJEMPLOS) {
     const P_A = id => B.PLANTILLAS.find(p => p.id === id).t;
     const conAlgo = vistosAlta.filter(id => E.SALIDA_RX.test(P_A(id)) || E.DUDA_RX.test(P_A(id)) || E.POSIBILIDAD_RX.test(P_A(id)));
     ok(vistosAlta.length >= 36 && !conAlgo.length, `Presión Alta de tarde (12 clientes): ningún ejemplo que deja salida, duda de que no ha pagado o pregunta qué posibilidad tiene (${vistosAlta.length} ejemplos)`, conAlgo.join(' '));
-    negativa(B.PLANTILLAS.filter(p => p.tipo === 'primer' && p.ej === 'jh' && (E.SALIDA_RX.test(p.t) || E.POSIBILIDAD_RX.test(p.t))).length >= 5, 'sin el filtro, la mayoría de los del señor Juan Humberto preguntan qué posibilidad tiene o dejan salida');
+    // (v466 · Sus 60 nuevos ya no preguntan qué posibilidad tiene: la negativa mira los que él escribió, la v465.)
+    negativa(B.PLANTILLAS_V465.filter(p => p.tipo === 'primer' && p.ej === 'jh' && (E.SALIDA_RX.test(p.t) || E.POSIBILIDAD_RX.test(p.t))).length >= 5, 'sin el filtro, la mayoría de los del señor Juan Humberto (como él los escribió) preguntan qué posibilidad tiene o dejan salida');
     const oa = (await promptDe(crudoDe({ cliente: CLI, clave: '-KAp', hoja: { tono: 'alta' }, ahora: aLas(1, 15) }))).systemPrompt;
     ok((P.TONO_POR_PRESION ? /Escribe uno NUEVO para este cliente\. De ellos toma su voz[^\n]*Lo que pides es lo de «Qué buscas» y lo de abajo\. El tono NO es el de ellos/
                            : /Escribe uno NUEVO para este cliente con su misma manera de escribir\. Lo que pides no es lo de ellos/).test(oa) && !/su misma idea|Su idea también/.test(oa),
@@ -881,7 +887,7 @@ const criticos = gr => gr.criticos.map(r => r.id + ': ' + r.detalle.slice(0, 160
     ['los datos del cliente del ejemplo (Juan Humberto, su cuenta, $1,375)', B.renderPlantilla(B.PLANTILLAS.find(p => p.id === 'p01'), { ...B.CLIENTES_DE_EJEMPLO.jh, franja: 'tarde', yo: 'Angel Ubaldo', yoPila: 'Angel' }), g],
     ['«Angel» siendo García', nuevo.replace('Soy Angel Ubaldo,', 'Soy García,').replace(/Soy Angel,/, 'Soy García,').replace('Que tenga', 'Angel le manda saludos. Que tenga'), null],
     ['sin la cuenta en el primer mensaje', nuevo.replace(/\*#01-01-09300-1774740\*/, 'su cuenta'), g],
-    ['sin el monto en el primer mensaje', nuevo.replace(/\*\$1,375[^*]*\*/, 'atraso'), g],
+    ['sin el monto en el primer mensaje', nuevo.replace(/ de \*\$1,375\*/g, '').replace(/\*\$1,375[^*]*\*/g, 'atraso'), g],
     ['«quedo pendiente»', nuevo.replace(/ Que tenga [^.]+\.$/, ' Quedo pendiente de su respuesta. Que tenga una excelente tarde.'), g],
     ['la despedida pegada («…, que tenga…»)', nuevo.replace(/\. Que tenga /, ', que tenga '), g],
     ['el saludo de otra hora', nuevo.replace('Buenas tardes', 'Buenos días').replace('buenas tardes', 'buenos días'), g],
@@ -902,10 +908,16 @@ const criticos = gr => gr.criticos.map(r => r.id + ': ' + r.detalle.slice(0, 160
   const grJA = revisar(tJA, eJA, gJA.gestor);
   ok(grJA.ok, `al cliente «José Ángel» con el gestor García, «Angel» en su nombre no cuenta («${gJA.gestor.nombreSaludo}»)`, criticos(grJA));
   // Las palabras que él usa pasan; lo demás de la lista se sigue cazando.
-  const suyas = ['sector', 'realizar', 'cubierto', 'podemos', 'si cuenta con', 'movimiento', 'vi que', 'me ayuda', 'que me dé'];
-  const conSuyas = nuevo.replace(/ Que tenga /, ' Vi que estoy por su sector; podemos ver si cuenta con algún movimiento cubierto, me ayuda que me dé su comprobante para realizar la revisión. Que tenga ');
+  // (v466 · Con PIDE_REQUERIDO «sector» ya no es de las suyas: Angel pidió que no se diga dónde anda.)
+  const suyas = [...(P.PIDE_REQUERIDO ? [] : ['sector']), 'realizar', 'cubierto', 'podemos', 'si cuenta con', 'movimiento', 'vi que', 'me ayuda', 'que me dé'];
+  const conSuyas = nuevo.replace(/ Que tenga /, P.PIDE_REQUERIDO ? ' Vi que todavía está pendiente; podemos ver si cuenta con algún movimiento cubierto, me ayuda que me dé su comprobante para realizar la revisión. Que tenga '
+    : ' Vi que estoy por su sector; podemos ver si cuenta con algún movimiento cubierto, me ayuda que me dé su comprobante para realizar la revisión. Que tenga ');
   const grS = revisar(conSuyas, e0, g);
   ok(!grS.criticos.some(r => r.id === 'gestor'), `las palabras que él usa (${suyas.join(', ')}) no cuentan en la forma nueva`, criticos(grS));
+  if (P.PIDE_REQUERIDO) {
+    const grSec = revisar(nuevo.replace(/ Que tenga /, ' Hoy ando por su sector. Que tenga '), e0, g);
+    negativa(!grSec.ok && grSec.criticos.some(r => r.id === 'gestor' && /no digas dónde andas/.test(r.detalle)), '«sector» (v466): no digas dónde andas → crítico', criticos(grSec));
+  }
   const ajenas = ['su colonia', 'en la sucursal', 'veo que', 'se le ha complicado', 'intereses', 'ahorita', 'gracias'];
   const falla = ajenas.filter(a => revisar(nuevo.replace(/ Que tenga /, ` Le escribo por ${a} del pago. Que tenga `), e0, g).ok);
   negativa(!falla.length, 'lo demás de la lista se sigue cazando (' + ajenas.join(', ') + ')', falla.join(', '));
@@ -924,7 +936,8 @@ const criticos = gr => gr.criticos.map(r => r.id + ': ' + r.detalle.slice(0, 160
   const mem = { misMensajes: '[MENSAJES QUE ESTA MISMA PERSONA YA TE LEYÓ]\n· "' + previo.slice(0, 220) + '"', noRepetir: '[NO REPITAS]\n"' + previo + '"' };
   const eM = entradaCon({}, {}, mem);
   const gM = conEjemplos(eM).gestor;
-  const otra2 = B.PLANTILLAS.find(p => p.tipo === 'primer' && p.id !== otra.id && p.ej === 'jh' && !G.frasesCompartidasIA(G.cuerpoAngelIA(B.renderPlantilla(p, dEste)), [G.cuerpoAngelIA(previo)], 9));
+  const otra2 = B.PLANTILLAS.find(p => p.tipo === 'primer' && p.id !== otra.id && p.ej === 'jh' && !gM.ejemplos.includes(p.id) && !G.frasesCompartidasIA(G.cuerpoAngelIA(B.renderPlantilla(p, dEste)), [G.cuerpoAngelIA(previo)], 9)
+    && !G.frasesCompartidasIA(G.cuerpoAngelIA(B.renderPlantilla(p, dEste)), gM.textosEjemplo.map(G.cuerpoAngelIA), 12));
   const grBase = revisar(B.renderPlantilla(otra2, dEste), eM, gM);
   ok(!grBase.criticos.some(r => r.id === 'gestor'), `el segundo mensaje con la misma base (saludo, «Soy Angel Ubaldo, gestor de cobranza de Banco Azteca.», «Que tenga…») no es «Ya se lo dijiste igual»`, criticos(grBase));
   negativa(!revisar(previo, eM, gM).ok, 'el mismo cuerpo otra vez → «Ya se lo dijiste igual»');
@@ -935,7 +948,10 @@ const criticos = gr => gr.criticos.map(r => r.id + ': ' + r.detalle.slice(0, 160
 {
   const e0 = entradaCon();
   const g0 = conEjemplos(e0).gestor;
-  const T0 = 'Buenas tardes, señor Francisco. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. Hoy ando por su sector y su cuenta *#01-01-09300-1774740* todavía me aparece con *$1,375 de atraso*. Si ya realizó su pago, envíeme el comprobante y lo reviso; si todavía no, dígame qué posibilidad tiene y paso a su domicilio por su abono. Que tenga una excelente tarde.';
+  // (v466 · Con PIDE_REQUERIDO, sin dónde anda y con su pago: «dígame si hoy puede realizar su pago de *$1,375*».)
+  const T0 = P.PIDE_REQUERIDO
+    ? 'Buenas tardes, señor Francisco. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. Le escribo para darle seguimiento a su cuenta *#01-01-09300-1774740*, que todavía me aparece con *$1,375 de atraso*. Si ya realizó su pago, envíeme el comprobante y lo reviso; si todavía no, dígame si hoy puede realizar su pago de *$1,375* y paso a su domicilio a recibirlo. Que tenga una excelente tarde.'
+    : 'Buenas tardes, señor Francisco. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. Hoy ando por su sector y su cuenta *#01-01-09300-1774740* todavía me aparece con *$1,375 de atraso*. Si ya realizó su pago, envíeme el comprobante y lo reviso; si todavía no, dígame qué posibilidad tiene y paso a su domicilio por su abono. Que tenga una excelente tarde.';
   const pasa = (t, e = e0, g = g0) => { const gr = revisar(t, e, g); return gr.ok ? '' : criticos(gr).slice(0, 160); };
   ok(!pasa(T0), 'el mensaje de base de esta sección pasa', pasa(T0));
   // La despedida: la fórmula y nada más. Lo que se meta dentro o detrás se revisa.
@@ -973,13 +989,14 @@ const criticos = gr => gr.criticos.map(r => r.id + ': ' + r.detalle.slice(0, 160
   // Los días de atraso, sin monto: los que son (la v459 los fijaba).
   const eD = entradaCon({ incluirMonto: false, atraso: 21 });
   const gD = conEjemplos(eD).gestor;
-  const TD = T0.replace('todavía me aparece con *$1,375 de atraso*', 'me aparece con 21 días de atraso');
+  const TD = T0.replace('todavía me aparece con *$1,375 de atraso*', 'me aparece con 21 días de atraso').replace(' de *$1,375*', '');
   ok(gD.forma === 'angel' && !pasa(TD, eD, gD), 'sin monto y con 21 días de atraso: «21 días de atraso» pasa', pasa(TD, eD, gD));
   negativa(!!pasa(TD.replace('21 días', '12 días'), eD, gD) && !!pasa(TD.replace('21 días', '45 días'), eD, gD) && !!pasa(TD.replace(' con 21 días de atraso', ' con atraso'), eD, gD),
     '«12 días» o «45 días» cuando son 21, o el primer mensaje sin sus días → crítico');
   // Lo ya mandado: las cifras son datos, no palabras.
   const A1 = 'Buenas tardes, señor Francisco. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. Hoy ando por su zona y reviso la cuenta *#01-01-09300-1774740* que me aparece con *$1,375 de atraso*. Dígame cómo va con eso. Que tenga una excelente tarde.';
-  const B1 = 'Buenas tardes, señor Francisco. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. Antes de pasar le escribo por la cuenta *#01-01-09300-1774740* que me aparece con *$1,375 de atraso*. Si ya realizó su pago, envíeme el comprobante; si no, dígame qué posibilidad tiene y paso a su domicilio. Que tenga una excelente tarde.';
+  const B1 = 'Buenas tardes, señor Francisco. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. Antes de pasar le escribo por la cuenta *#01-01-09300-1774740* que me aparece con *$1,375 de atraso*. Si ya realizó su pago, envíeme el comprobante; si no, '
+    + (P.PIDE_REQUERIDO ? 'dígame si hoy puede realizar su pago de *$1,375* y paso a su domicilio.' : 'dígame qué posibilidad tiene y paso a su domicilio.') + ' Que tenga una excelente tarde.';
   const memC = { misMensajes: '[MENSAJES QUE ESTA MISMA PERSONA YA TE LEYÓ]\n· "' + A1 + '"' };
   const eC = entradaCon({}, {}, memC);
   const gC = conEjemplos(eC).gestor;
@@ -991,7 +1008,7 @@ const criticos = gr => gr.criticos.map(r => r.id + ': ' + r.detalle.slice(0, 160
   // De noche: tu paso es mañana.
   const NOCHE = new Date('2026-10-02T02:00:00Z');
   const gN = conEjemplos(e0, NOCHE).gestor;
-  const TN = T0.replace('Buenas tardes', 'Buenas noches').replace('una excelente tarde', 'una excelente noche').replace('Hoy ando por su sector y su', 'Su').replace('y paso a su domicilio', 'y mañana paso a su domicilio');
+  const TN = T0.replace('Buenas tardes', 'Buenas noches').replace('una excelente tarde', 'una excelente noche').replace('Hoy ando por su sector y su', 'Su').replace('dígame si hoy puede', 'dígame si puede').replace('y paso a su domicilio', 'y mañana paso a su domicilio');
   ok(!pasa(TN, e0, gN), 'de noche, «mañana paso a su domicilio» pasa', pasa(TN, e0, gN));
   negativa(!!pasa(TN.replace('mañana paso', 'hoy mismo paso'), e0, gN) && !!pasa(TN.replace('mañana paso', 'al rato paso'), e0, gN), 'de noche, «hoy mismo paso» o «al rato paso» → crítico');
   // El pago sugerido no es su atraso; la oferta del PAX con sus cifras; Presión Alta sin la pregunta ni la salida; la hora de la nota con su preposición.
@@ -1210,10 +1227,12 @@ function sinPalancaEj(body) {
         execFileSync('bash', ['-c', `git -C "${RAIZ}" archive "${base}" netlify www | tar -x -C "${dir}"`]);
         const v459 = matrizEn(dir, {});
         rmSync(dir, { recursive: true, force: true });
-        if (v459.error) mal('no se pudo correr la matriz en la v459: ' + v459.error);
+        // (v466 · Contra la v459, con su pago y sin la zona también apagado: CONVAU_REQUERIDO.)
+        const apaH = matrizEn(RAIZ, { CONVAU_EJEMPLOS: 'apagado', CONVAU_REQUERIDO: 'apagado' });
+        if (v459.error || apaH.error) mal('no se pudo correr la matriz en la v459: ' + (v459.error || apaH.error));
         else {
-          const dif = apa.filas.filter((f, i) => f.body !== v459.filas[i].body).map(f => f.id);
-          ok(dif.length === 0 && v459.filas.length === apa.filas.length, `apagado = la v459 (${base}) byte por byte en los ${apa.filas.length} casos (solo_prompt, modo final y la llamada de siempre)`, dif.join(' '));
+          const dif = apaH.filas.filter((f, i) => f.body !== v459.filas[i].body).map(f => f.id);
+          ok(dif.length === 0 && v459.filas.length === apaH.filas.length, `apagado = la v459 (${base}) byte por byte en los ${apaH.filas.length} casos (solo_prompt, modo final y la llamada de siempre)`, dif.join(' '));
         }
       } catch (e) { console.log('  · sin historia de git utilizable (' + String(e.message || e).split('\n')[0] + '): se omite apagado = v459'); }
     }
@@ -1861,7 +1880,12 @@ console.log('\nK · r3: lo de la fase real 1 (PAX, «Qué buscas», la entrada, 
     const sV = conEjemplos(entradaCon({ contexto: 'tiene un perro bravo en la entrada' })).systemPrompt;
     ok(sV.indexOf('## Lo que sabes de este cliente') > sV.lastIndexOf('\nEjemplo ') && sV.lastIndexOf('\nEjemplo ') > 0, 'lo que ningún lector reconoció de la nota va después de los ejemplos (posicional)');
     const sC = conEjemplos(entradaCon({ contexto: 'su esposo está enfermo, le cuesta pagar' })).systemPrompt;
-    ok(trasEj(sC, 'un parcial también está bien'), '«le cuesta pagar» (d25): que un parcial también está bien, después de los ejemplos');
+    // (v466 · Con PIDE_REQUERIDO al que le cuesta pagar no se le ofrece el parcial: trato amable y su pago.)
+    if (P.PIDE_REQUERIDO) {
+      const gC = conEjemplos(entradaCon({ contexto: 'su esposo está enfermo, le cuesta pagar' })).gestor;
+      ok(!/un parcial también está bien/.test(sC) && gC.prohibir.some(x => /no una parte ni lo que tenga/.test(x.txt || '')),
+        '«le cuesta pagar» (d25, v466): sin «un parcial también está bien», y la revisión no deja el parcial (lo que pide es su pago)');
+    } else ok(trasEj(sC, 'un parcial también está bien'), '«le cuesta pagar» (d25): que un parcial también está bien, después de los ejemplos');
     const s0 = conEjemplos(entradaCon()).systemPrompt;
     negativa(!/Que te diga a qué hora|No le pidas que sea hoy|un parcial también está bien/.test(s0) && !/## Lo que sabes de este cliente/.test(s0), 'sin nota, ninguna de esas líneas: salen de la nota');
   }
@@ -1881,8 +1905,10 @@ console.log('\nK · r3: lo de la fase real 1 (PAX, «Qué buscas», la entrada, 
   {
     const sA = conEjemplos(entradaCon({ tono: 'alta' })).systemPrompt;
     const sAn = conEjemplos(entradaCon({ tono: 'alta' }), new Date('2026-10-02T02:00:00Z')).systemPrompt;
-    ok(trasEj(sA, '(por ejemplo: «Hoy paso a su domicilio a recibirle su abono», con tus palabras)') && trasEj(sAn, '«Mañana paso a su domicilio a recibirle su abono»'),
-      'Presión Alta: el ejemplo de cómo se dice («Hoy paso a su domicilio a recibirle su abono»; de noche, «Mañana…»), después de los ejemplos');
+    // (v466 · Con PIDE_REQUERIDO, «a recibir su pago».)
+    const RECIBE = P.PIDE_REQUERIDO ? 'paso a su domicilio a recibir su pago' : 'paso a su domicilio a recibirle su abono';
+    ok(trasEj(sA, `(por ejemplo: «Hoy ${RECIBE}», con tus palabras)`) && trasEj(sAn, `«Mañana ${RECIBE}»`),
+      `Presión Alta: el ejemplo de cómo se dice («Hoy ${RECIBE}»; de noche, «Mañana…»), después de los ejemplos`);
   }
 
   // K6 · La regla de la lista con su propio nombre (d07, d33).
@@ -1907,13 +1933,15 @@ console.log('\nK · r3: lo de la fase real 1 (PAX, «Qué buscas», la entrada, 
     for (const a of RB.PLANTILLAS_RECADO) for (const b of RB.PLANTILLAS_RECADO) if (a !== b && a.modo === b.modo) { const ta = rr(a), tb = rr(b); if (!ta || !tb) continue; const k = G.calcoAngelIA(ta, [tb]).parte; if (k > maxR) { maxR = k; parR = a.id + '/' + b.id; } }
     ok(maxR < G.CALCO_TOPE_IA, `entre sus 31 recados (del mismo modo) ninguno es calco de otro: el que más, ${parR} con ${Math.round(maxR * 100)} %`);
     const d40 = 'Buenos días, señor Marco. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. Hoy me toca recorrer su sector y quise escribirle antes porque en mi revisión aparece todavía pendiente la cuenta *#01-01-09346-1774786*, con *$1,120 de atraso*. Quería saber si ya tuvo oportunidad de atender ese pago o si aún sigue pendiente. Si ya quedó cubierto, envíeme el comprobante y lo reviso para confirmar que todo esté correcto; si no, cuénteme con qué posibilidad cuenta hoy y, si tiene algún abono disponible, puedo pasar personalmente cuando esté por su domicilio. Que tenga un muy buen día.';
-    const p24 = E.renderEjemplo(B.PLANTILLAS.find(p => p.id === 'p24'), { franja: 'manana', yo: 'Angel Ubaldo', yoPila: 'Angel' });
+    // (d40 salió de p24 como él lo escribió: la v465. Con la v466, sus 60 nuevos ya no lo traen.)
+    const p24 = E.renderEjemplo(B.PLANTILLAS_V465.find(p => p.id === 'p24'), { franja: 'manana', yo: 'Angel Ubaldo', yoPila: 'Angel' });
     const e40 = entradaCon({ montoManual: 1120 }, { nombre: 'MARCO ANTONIO ESTRADA PALOMO', numCliente: '01-01-09346-1774786' });
     const g40 = { ...conEjemplos(e40, MANANA_K).gestor, textosEjemplo: [p24] };
     const gr40 = revisar(d40, e40, g40);
     ok(G.calcoAngelIA(d40, [p24]).parte >= 0.9 && !gr40.ok && /Es casi el Ejemplo 1/.test(todo(gr40)), `d40 de la fase real 1 es p24 al ${Math.round(G.calcoAngelIA(d40, [p24]).parte * 100)} %: con p24 entre sus ejemplos → crítico («Es casi el Ejemplo 1…»)`, todo(gr40).slice(0, 200));
     const sinCalco = revisar(d40, e40, { ...g40, textosEjemplo: [] });
-    negativa(sinCalco.ok, 'sin la medida del calco (la r2: solo el aviso de 12 palabras), d40 pasaba', todo(sinCalco));
+    // (v466 · Con PIDE_REQUERIDO, d40 también cae por la zona y el parcial: sin la medida, lo que ya no sale es el calco.)
+    negativa(P.PIDE_REQUERIDO ? !/Es casi el Ejemplo/.test(todo(sinCalco)) : sinCalco.ok, 'sin la medida del calco (la r2: solo el aviso de 12 palabras), d40 pasaba' + (P.PIDE_REQUERIDO ? ' (v466: el calco no se cazaba)' : ''), todo(sinCalco));
     const f07 = RB.renderRecado(PR_('f07'), { ...DR, franja: 'noche' });
     const r05 = 'Buenas noches, señorita Maria. Soy Angel, de Banco Azteca. Hoy intenté hablar con el señor Jose Luis Hernandez y no fue posible; como su número me aparece como referencia, le escribo a usted por este medio. Si llega a verle, pídale por favor que me busque por este mismo número. Que tenga una excelente noche.';
     ok(G.calcoAngelIA(r05, [f07]).parte >= G.CALCO_TOPE_IA, `r05 (recado) calca f07: ${Math.round(G.calcoAngelIA(r05, [f07]).parte * 100)} %`);
@@ -2107,7 +2135,7 @@ if (E.IA_CON_EJEMPLOS) {
     const r = await pedir(crudoDe({ cliente: cliL, clave: '-KL1', ahora: aLas(1, 15) }), { final: true }, P.REPARAR_ANGEL ? 'tramite' : 'inmediato');
     const seg = CAPTURA[1] || '';
     const casoL = P.REPARAR_ANGEL ? '«trámite»' : '«de inmediato»';
-    const dice = t => new RegExp('Eso no va: palabras que él no usa \\(«checar»[^)]*«de inmediato»[^)]*\\): quítalas o di «revisar», «dígame», pasar a recibir su abono \\(en tu mensaje: ' + casoL + '\\)').test(t);
+    const dice = t => new RegExp('Eso no va: palabras que él no usa \\(«checar»[^)]*«de inmediato»[^)]*\\): quítalas o di «revisar», «dígame», pasar a recibir su (?:abono|pago) \\(en tu mensaje: ' + casoL + '\\)').test(t);
     ok(r.llamadas === 2 && r.js.final.revision.ok && r.js.modelo !== 'banco' && dice(seg),
       'un «de inmediato» (d10, d14, d26): la corrección dice qué no va y lo que casó («en tu mensaje: «de inmediato»»), y la 2ª vuelta pasa sin el banco', seg.slice(seg.indexOf('[CORRECCIÓN'), seg.indexOf('[CORRECCIÓN') + 420));
     negativa(!dice('Eso no va: eso no lo dice él: «revisar», «dígame», pasar a recibir su abono.'), 'con la corrección de la r3 (sin lo que casó, con «revisar» y «dígame» como si no fueran), la prueba de arriba sale rojo');
@@ -2167,7 +2195,9 @@ if (E.IA_CON_EJEMPLOS) {
     const sinSugerir = sys => !/«alguna cantidad»/.test(String(sys));
     ok(con.gestor.forma === 'angel' && sinSugerir(con.systemPrompt) && /«revisar» \(no «checar»\)/.test(con.systemPrompt),
       'con la oferta del PAX (d19): el Formato ya no le sugiere «alguna cantidad» (lo que pide es lo autorizado); lo demás del Formato sigue', String(con.gestor.forma));
-    negativa(!sinSugerir(sin.systemPrompt), 'sin oferta el Formato sí la sugiere (la prueba de arriba distingue)');
+    // (v466 · Con PIDE_REQUERIDO ya no la sugiere nunca: lo que pide es su pago.)
+    if (P.PIDE_REQUERIDO) ok(sinSugerir(sin.systemPrompt), 'sin oferta tampoco la sugiere (v466: lo que pide es su pago)');
+    else negativa(!sinSugerir(sin.systemPrompt), 'sin oferta el Formato sí la sugiere (la prueba de arriba distingue)');
   }
 }
 

@@ -2033,11 +2033,105 @@ function tomar(lista, k, fuera, p = 1) {
   return lista[i0];
 }
 
+// v466 · Los ángulos que dicen dónde anda (PIDE_REQUERIDO) no van; los del
+// parcial, solo si el gestor lo pide (parcialPedidoV466); los demás, con su pago
+// en lugar de «algún abono» (sinParcialV466). En lugar de la zona, las dos
+// razones que escogió Angel (ANGULOS_V466), que también toman lo que la nota
+// prefería de la zona (siDeLaNotaV466).
+const ANGULOS_ZONA_V466 = ['recorrido', 'aviso', 'programado'];
+const conTextoV466 = a => ({ ...a,
+  idea: Object.fromEntries(Object.entries(a.idea || {}).map(([k, v]) => [k, sinParcialV466(v)])),
+  ej: Array.isArray(a.ej) ? a.ej.map(sinParcialV466) : Object.fromEntries(Object.entries(a.ej || {}).map(([k, v]) => [k, (v || []).map(sinParcialV466)])),
+  ...(a.corto ? { corto: Object.fromEntries(Object.entries(a.corto).map(([k, v]) => [k, (v || []).map(sinParcialV466)])) } : {}) });
+// Los de parcial traen la zona en un ejemplo («Hoy ando trabajando por su zona,
+// si le es posible…»): ese ejemplo no va, y la idea de visita va sin ella.
+const IDEA_SIN_ZONA_V466 = {
+  parcial: { visita: 'Le dices que, si le es posible dar algún abono, aunque sea un parcial, con gusto pasas a su domicilio a recibirlo.' },
+};
+const sinZonaV466 = a => {
+  const rx = new RegExp(ZONA_V466_SRC, 'i');
+  const lista = v => { const f = (v || []).filter(x => !rx.test(x)); return f.length ? f : (v || []); };
+  return { ...a,
+    idea: Object.fromEntries(Object.entries(a.idea || {}).map(([k, v]) => [k, rx.test(v) ? ((IDEA_SIN_ZONA_V466[a.id] || {})[k] || v) : v])),
+    ej: Array.isArray(a.ej) ? lista(a.ej) : Object.fromEntries(Object.entries(a.ej || {}).map(([k, v]) => [k, lista(v)])),
+    ...(a.corto ? { corto: Object.fromEntries(Object.entries(a.corto).map(([k, v]) => [k, lista(v)])) } : {}) };
+};
+// Las dos razones que escogió Angel (9-oct: «Seguimiento a su cuenta» y
+// «Revisando su cuenta»; «revisando», sin «cta», es la oración de la nota «lo
+// estoy revisando»), como ángulos: lo que pide es su pago y pasar a su
+// domicilio a recibirlo, como los demás. Cada ejemplo lleva «su pago» (ahí pone
+// conSugerido la cantidad del Pago sugerido) y ninguno comparte 9 palabras
+// seguidas con el de otro ángulo (la revisión lo tacharía como repetido).
+export const ANGULOS_V466 = [
+  {
+    id: 'seguimientocta', nombre: 'Le doy seguimiento a su cuenta', sit: ['visita', 'seguimiento'],
+    clave: /\bseguimiento\b/i, claveTxt: 'que le escribes para darle seguimiento a su cuenta',
+    idea: {
+      visita: 'Le dices que le escribes para darle seguimiento a su cuenta y que, si hoy puede hacer su pago, con gusto pasas a su domicilio a recibirlo.',
+      seguimiento: 'Le dices que le escribes para darle seguimiento a su cuenta y que, si aún no ha pagado, con gusto pasas a su domicilio a recibir su pago.',
+    },
+    ej: {
+      visita: [
+        'Le escribo para darle seguimiento a su cuenta, si hoy puede hacer su pago con gusto paso a su domicilio a recibirlo',
+        'Le doy seguimiento a su cuenta, si tiene oportunidad de hacer su pago hoy, con gusto paso por él',
+      ],
+      seguimiento: [
+        'Le escribo para darle seguimiento a su cuenta, y si aún no ha pagado, con gusto paso a su domicilio por su pago',
+        'Le doy seguimiento a su cuenta, si todavía no le ha sido posible pagar, con gusto paso por su pago',
+      ],
+    },
+    corto: {
+      visita: ['Le doy seguimiento a su cuenta, si hoy puede hacer su pago paso por él'],
+      seguimiento: ['Le doy seguimiento a su cuenta, si aún no paga paso por su pago'],
+    },
+  },
+  {
+    id: 'revisandocta', nombre: 'Revisando su cuenta', sit: ['visita', 'seguimiento'],
+    clave: /\brevis\w*/i, claveTxt: 'que estuviste revisando su cuenta',
+    idea: {
+      visita: 'Le dices que estuviste revisando su cuenta y que, si hoy puede hacer su pago, con gusto pasas a su domicilio a recibirlo.',
+      seguimiento: 'Le dices que estuviste revisando su cuenta y que, si aún no ha pagado, con gusto pasas a su domicilio a recibir su pago.',
+    },
+    ej: {
+      visita: [
+        'Estuve revisando su cuenta y quise escribirle personalmente, si hoy tiene listo su pago me avisa y paso a recibirlo',
+        'Revisando su cuenta quise escribirle, si hoy puede hacer su pago, usted me avisa y paso a su domicilio',
+      ],
+      seguimiento: [
+        'Estuve revisando su cuenta y quise escribirle personalmente, si todavía no ha pagado me avisa y paso a recibir su pago',
+        'Revisando su cuenta quise escribirle, si aún no le ha sido posible pagar, usted me avisa y paso por su pago',
+      ],
+    },
+    corto: {
+      visita: ['Revisando su cuenta quise escribirle, si hoy puede paso por su pago'],
+      seguimiento: ['Revisando su cuenta quise escribirle, si aún no paga paso por su pago'],
+    },
+  },
+];
+// La oración propia de la nota («nada más me avisa por aquí si tiene
+// oportunidad de dar algún abono»): con su pago, como los ángulos.
+const fijoV466 = (f, c) => PIDE_REQUERIDO && f && !parcialPedidoV466(c) ? sinZonaV466(conTextoV466(f)) : f;
+// Lo que la nota prefería de la zona («aviso», «recorrido»: el buen cliente, el
+// trato de antes) va a las dos razones de Angel.
+export const siDeLaNotaV466 = si => !PIDE_REQUERIDO || !Array.isArray(si) ? si
+  : [...new Set(si.flatMap(id => id === 'aviso' || id === 'recorrido' ? ANGULOS_V466.map(a => a.id) : [id]))];
+let _angulosV466 = null;
+export function angulosBaseV466(c) {
+  if (!PIDE_REQUERIDO) return ANGULOS;
+  if (!_angulosV466) _angulosV466 = {
+    sin: [...ANGULOS.filter(a => !ANGULOS_ZONA_V466.includes(a.id) && !a.cede).map(a => sinZonaV466(conTextoV466(a))), ...ANGULOS_V466],
+    con: [...ANGULOS.filter(a => !ANGULOS_ZONA_V466.includes(a.id)).map(sinZonaV466), ...ANGULOS_V466],
+  };
+  return parcialPedidoV466(c, c && c.lectura) ? _angulosV466.con : _angulosV466.sin;
+}
+
 /** Los ángulos de cobro que aplican a este caso. */
 export function angulosCobro(c) {
   const sit = c.situacion === 'seguimiento' ? 'seguimiento' : 'visita';
   const presion = c.presion || 'media';
-  return ANGULOS.filter(a => a.sit.includes(sit)
+  const base = angulosBaseV466(c);
+  const conParcial = !PIDE_REQUERIDO || base.some(a => a.cede);
+  return base.filter(a => a.sit.includes(sit)
     && (!a.tipos || a.tipos.includes(c.tipo))
     && (!a.fuera || !a.fuera.includes(c.tipo))
     && (!a.presion || a.presion.includes(presion))
@@ -2048,8 +2142,12 @@ export function angulosCobro(c) {
     && !(a.id === 'hora' && c.cuando && c.cuando.hora)
     // v431: lo que la nota quita (los lectores de la nota).
     && !(c.lectura && c.lectura.no && c.lectura.no.includes(a.id))
-    // «Abono parcial» elegido en «Alternativa a ofrecer»: el ángulo es de parcial.
-    && (c.solucion !== 'abono' || a.cede));
+    // v466: si él pidió que le escribieras (o la información), «Como me pidió, le
+    // escribo» ya es la razón: las dos de Angel sobran.
+    && !(c.lectura && (c.lectura.cuenta === 'contacto' || c.lectura.cuenta === 'info') && ANGULOS_V466.some(x => x.id === a.id))
+    // «Abono parcial» elegido en «Alternativa a ofrecer»: el ángulo es de parcial
+    // (v466 también: el gestor lo pidió; si no quedara ninguno, vale como Automático).
+    && (c.solucion !== 'abono' || a.cede || !conParcial));
 }
 
 /**
@@ -2089,13 +2187,13 @@ export function elegirVariacion(c, { fecha, hora = 9, evitar, evitarCierre } = {
     // v431: la oración propia de la nota manda; si no, «con que me conteste» al
     // que no contestó, o los ángulos que la nota prefiere.
     const L = c.lectura;
-    if (L && L.fijo) lista = [L.fijo];
+    if (L && L.fijo) lista = [fijoV466(L.fijo, c)];
     else if (L && L.soloConteste && lista.some(a => a.id === 'conteste')) lista = lista.filter(a => a.id === 'conteste');
-    else if (L && L.si) { const pref = lista.filter(a => L.si.includes(a.id)); if (pref.length) lista = pref; }
+    else if (L && L.si) { const si = siDeLaNotaV466(L.si); const pref = lista.filter(a => si.includes(a.id)); if (pref.length) lista = pref; }
     // Presión Alta sin consecuencia: el peso lo pone el ángulo «que hoy quede».
     if (presion === 'alta' && c.consecuencia === null && sit === 'visita') lista = lista.filter(a => a.id === 'hoymismo');
   }
-  if (!lista.length) lista = ANGULOS.filter(a => a.id === 'recorrido');
+  if (!lista.length) lista = PIDE_REQUERIDO ? angulosBaseV466(c).filter(a => a.id === 'busco') : ANGULOS.filter(a => a.id === 'recorrido');
   const pa = paso(base, lista.length);
   // La ruta es semanal: con 7 ángulos (o 14) el mismo día de la semana caía
   // siempre en el mismo y la memoria solo alternaba tres. Se corre uno por semana.
@@ -2134,7 +2232,9 @@ function aSuTrato(t, la) {
 function conSugerido(t, monto) {
   if (!monto) return t;
   const rx = /\b(?:algún|un|su)\s+abono(?:\s+o\s+un\s+parcial)?\b|\balgo\s+de\s+su\s+abono\b/;
-  return rx.test(t) ? t.replace(rx, `su abono de ${monto}`) : t;
+  if (rx.test(t)) return t.replace(rx, `su abono de ${monto}`);
+  // v466 · Los ejemplos ya piden «su pago» (sinParcialV466): ahí va la cantidad.
+  return PIDE_REQUERIDO && /\bsu\s+pago\b/.test(t) ? t.replace(/\bsu\s+pago\b/, `su pago de ${monto}`) : t;
 }
 
 // Escoge `n` de una lista empezando en `k` (para rotar los ejemplos).
@@ -2307,7 +2407,7 @@ function promptChat(c, { yo, saludo, Saludo, la, angulo, cierre, giro, ej, anter
   const n = resto >= 2 ? resto - 1 : resto;   // con 2+ libres el cierre va aparte y cuenta como una
   const conTrato = !tratoFrase && forma !== 'comprobante' && !seguimiento && c.tipo !== 'noContesta' && presion !== 'alta' && (detallado || n >= 3 || (presion === 'suave' && !corto));
   const segundos = SEGUNDOS.filter(s => (deNota ? (SEGUNDOS_NOTA[angulo.id] || []).includes(s.id) : !s.choca.includes(angulo.id))
-        && !(s.cede && (sugerido || presion === 'alta' || (lectCobro && lectCobro.sinCeder)))
+        && !(s.cede && (sugerido || presion === 'alta' || (lectCobro && lectCobro.sinCeder) || (PIDE_REQUERIDO && !parcialPedidoV466(c, lect))))
         // v429: con la hora en la nota, no «usted me dice a qué hora».
         && !(s.id === 'horausted' && cuando && cuando.hora));
   // v431: el que pide la nota («no tiene que ser completo» al que le cuesta);
@@ -2356,32 +2456,38 @@ function promptChat(c, { yo, saludo, Saludo, la, angulo, cierre, giro, ej, anter
         : c.oferta
           ? 'Que hoy tome lo que tienes autorizado en el PAX para su cuenta. Sin presionar y sin preguntarle directo: se lo ofreces.'
           : presion === 'alta'
-            ? 'Que hoy quede su abono. Firme y directo, con respeto: sin rodeos, sin amenazas y sin preguntarle; le dices que pasas a su domicilio.'
-            : 'Que hoy dé un abono, aunque sea un parcial. Sin presionar y sin preguntarle directo: le ofreces pasar a su domicilio.';
+            ? (PIDE_REQUERIDO ? 'Que hoy quede su pago. Firme y directo, con respeto: sin rodeos, sin amenazas y sin preguntarle; le dices que pasas a su domicilio a recibirlo.'
+                              : 'Que hoy quede su abono. Firme y directo, con respeto: sin rodeos, sin amenazas y sin preguntarle; le dices que pasas a su domicilio.')
+            // v466 · Su pago (el requerido), sin el parcial, salvo que el gestor lo pida (la nota o el chip).
+            : PIDE_REQUERIDO && !parcialPedidoV466(c, lect)
+              ? 'Que hoy haga su pago completo. Sin presionar y sin preguntarle directo: le ofreces pasar a su domicilio a recibirlo.'
+              : 'Que hoy dé un abono, aunque sea un parcial. Sin presionar y sin preguntarle directo: le ofreces pasar a su domicilio.';
   // (Con «hoy deposita» y Pago sugerido, la cantidad va en su propia oración y no se ofrece pasar.)
   const busca = conDia(sugerido && angulo.id === 'deposito'
     ? `Que te mande la foto de su comprobante cuando haga el depósito que te comentó. La cantidad (${sugerido}) ya va arriba, en su propia oración: en la tuya no la repites. No le pides otra cosa ni le ofreces pasar.`
-    : lectCobro && lectCobro.busca && presion !== 'alta' && !sugerido && !c.oferta ? lectCobro.busca : busca0);   // con la oferta, conDia no toca nada
+    : lectCobro && lectCobro.busca && presion !== 'alta' && !sugerido && !c.oferta ? (parcialPedidoV466(c, lect) ? lectCobro.busca : conSuPagoV466(lectCobro.busca)) : busca0);   // con la oferta, conDia no toca nada
   const sitTxt0 = forma === 'dialogo'
     ? 'En tu reporte su cuenta aparece con atraso y no sabes por qué. No le supongas una causa.'
     : forma === 'comprobante'
       ? 'Según lo que sabes, el cliente dice que ya pagó. No lo niegues ni lo confirmes: pide el comprobante para revisarlo.'
       : seguimiento
         ? `Ya pasó su día de pago${c.diaPago ? ` (${String(c.diaPago).toLowerCase()})` : ''} y no ves su abono; puede que ya haya pagado. No lo des por hecho: lo de pasar va en condicional («si aún no ha pagado…»).`
+        // v466 · Por qué le escribes (las dos razones de Angel), sin dónde andas.
+        : PIDE_REQUERIDO ? `Por qué le escribes: ${razonV466(c.semilla || c.numCliente || c.nombre || '', { angulo, pidio: comoPidio }).txt}. No le digas dónde andas.`
         : 'Hoy está en tu ruta: andas por su zona.';
   // v429: el paso que dice la nota, como hecho y con su día (ni «hoy andas»).
   const sitTxt = lectCobro && lectCobro.sit && !c.oferta && presion !== 'alta' ? (seguimiento ? `${sitTxt0} ${lectCobro.sit}` : lectCobro.sit)
     : !cuando ? sitTxt0
     // En positivo: sin «no de hoy» (nombrar «hoy» se lo recordaba al modelo).
     // «Hoy no puedo pasar», «ando en Jaumave»: no se le dice por qué ni dónde andas.
-    : niegaHoy ? (seguimiento ? `${sitTxt0} Pasas por su zona en estos días (tu nota dice que no es ahorita); no le digas dónde andas.`
-                              : 'Tu nota dice que no pasas por su zona sino hasta otro día: el mensaje le avisa que pasas en estos días. No le digas dónde andas ni por qué.')
+    : niegaHoy ? (seguimiento ? `${sitTxt0} Pasas ${PIDE_REQUERIDO ? 'a su domicilio' : 'por su zona'} en estos días (tu nota dice que no es ahorita); no le digas dónde andas.`
+                              : `Tu nota dice que no pasas ${PIDE_REQUERIDO ? 'a su domicilio' : 'por su zona'} sino hasta otro día: el mensaje le avisa que pasas en estos días. No le digas dónde andas ni por qué.`)
     : diaNota ? (seguimiento ? `${sitTxt0} Tu paso es ${cuandoTxt} (lo dice tu nota).`
-                             : `Tu nota dice que pasas por su zona ${cuandoTxt}: es lo que le avisa el mensaje.`)
-    : (seguimiento ? `${sitTxt0} Pasas ${franja} (lo dice tu nota).` : `Hoy está en tu ruta: pasas por su zona ${franja} (lo dice tu nota).`);
+                             : `Tu nota dice que pasas ${PIDE_REQUERIDO ? 'a su domicilio' : 'por su zona'} ${cuandoTxt}: es lo que le avisa el mensaje.`)
+    : (seguimiento ? `${sitTxt0} Pasas ${franja} (lo dice tu nota).` : PIDE_REQUERIDO ? `${sitTxt0} Pasas a su domicilio ${franja} (lo dice tu nota).` : `Hoy está en tu ruta: pasas por su zona ${franja} (lo dice tu nota).`);
   const tipoTxt = {
     normal: 'Contesta normal.',
-    noPuede: (forma === 'cobro' && !sugerido && !c.oferta && presion !== 'alta') ? 'Le cuesta pagar: que se note que un parcial también está bien.' : 'Le cuesta pagar: trato amable, sin presionar.',
+    noPuede: (forma === 'cobro' && !sugerido && !c.oferta && presion !== 'alta' && (!PIDE_REQUERIDO || parcialPedidoV466(c, lect))) ? 'Le cuesta pagar: que se note que un parcial también está bien.' : 'Le cuesta pagar: trato amable, sin presionar.',
     // (v431: con la fecha en la entrada, la entrada ya lo dice; no se repite.)
     noContesta: intento ? 'No contestó tu último mensaje (la entrada ya lo dice, tal cual): no se lo reclames ni lo repitas; que sea fácil contestarte.'
       : 'No contestó tus últimos mensajes: no se lo reclames ni los cuentes; que sea fácil contestarte.',
@@ -2564,11 +2670,19 @@ Un solo párrafo, sin emojis ni firma. Responde solo con el texto del mensaje.`;
   const palabrasDe = t => ' ' + sinAcentos(t).replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean).join(' ') + ' ';
   const arranques = copiaManda && c.oferta ? ensenados.filter(e => e.includes('«…»')).map(e => palabrasDe(e.split('«…»')[0])).filter(p => p.trim().split(' ').length >= 5) : [];
   const autorizadoYa = arranques.length ? anteriores.flatMap(x => String(x).split(/(?<=[.!?])\s+/)).filter(o => arranques.some(p => palabrasDe(o).includes(p))) : [];
+  // v466 · Sin dónde andas y sin el parcial (PIDE_REQUERIDO), como en la forma de Angel
+  // («Saber qué pasó» no pide nada: solo lo de dónde andas y «asignado»).
+  if (PIDE_REQUERIDO && (forma === 'cobro' || forma === 'comprobante' || forma === 'dialogo')) {
+    prohibir.push({ src: ZONA_V466_SRC, flags: 'i', txt: 'no digas dónde andas ni por dónde vas a andar (ni zona, ni sector, ni recorrido, ni que estás cerca)' });
+    prohibir.push({ src: ASIGNADO_V466_SRC, flags: 'i', txt: ASIGNADO_V466_TXT });
+    if (forma === 'cobro' && !c.oferta && !parcialPedidoV466(c, lect)) prohibir.push({ src: PARCIAL_V466_SRC, flags: 'i', txt: 'lo que pides es su pago completo, no una parte ni lo que tenga' });
+  }
   return {
     system, user: diaNota || (lectCobro && lectCobro.sinHoy) ? 'Escribe el mensaje para este cliente.' : 'Escribe el mensaje de hoy para este cliente.', fijas, angulo: angulo.id,
     clave: diaNota && angulo.claveOtroDia ? angulo.claveOtroDia : angulo.clave, claveTxt: angClaveTxt,
     cierre: cierre.texto, cierreId: cierre.id, noDecir: NO_DECIR_GESTOR, cuando,
     revision: { forma, preguntas: forma === 'dialogo', lista: 'chat', exigir, prohibir, libres, anteriores,
+                ...(PIDE_REQUERIDO ? { cambiosNoDecir: CAMBIOS_V466 } : {}),
                 // r3: lo que el prompt enseña a copiar (trato, ángulo, alternativa y segundo punto, en ese orden) no cuenta como repetido.
                 ...(copiaManda ? { propias: [[tratoEj, ...ensenados, altEj, segundoEj].filter(Boolean).join(' '), ...autorizadoYa] } : {}) },
   };
@@ -2671,6 +2785,94 @@ export const DIA_DE_PAGO_ANGEL = true && process.env.CONVAU_DIAPAGO !== 'apagado
 // byte por byte.
 export const REPARAR_ANGEL = true && process.env.CONVAU_REPARAR !== 'apagado';
 
+// v466 · SIN ZONA NI PARCIAL, Y PIDE SU PAGO (Angel, 9-oct: «ya no pidas abono
+// parcial, pide el requerido, no menciones que ando en su zona o sector… no
+// digas que soy su gestor asignado, solo di que soy gestor de cobranza»).
+//   · Sus 60 se reescribieron sin eso (PLANTILLAS_V466, banco-angel.mjs): los
+//     ejemplos y el banco de respaldo.
+//   · Por qué le escribes: una de las dos razones que escogió (RAZONES_ANGEL:
+//     «darle seguimiento a su cuenta», «revisando su cuenta…»), rotada por JS;
+//     su día de pago (v464), cuando aplica, va además.
+//   · Lo que pides: su pago, con su monto (el requerido; con el chip
+//     «Sugerido», ese): sin «alguna cantidad», «algún abono», «un parcial» ni
+//     «qué posibilidad tiene». Al que le cuesta pagar, tampoco: el trato
+//     amable se queda, el parcial no. Si el gestor lo pide para ese mensaje
+//     (su nota, o el chip «💵 Abono parcial»), sí: lo que él escoge manda
+//     (parcialPedidoV466).
+//   · La revisión lo exige como de FONDO (no se entrega marcado si hay banco):
+//     ZONA_V466_SRC y PARCIAL_V466_SRC (sin la oferta del PAX, que se copia).
+//   · Las correcciones ya no sugieren «ando por su zona» ni «un parcial»
+//     (CAMBIOS_V466, que vGestor usa en lugar de los de siempre), y
+//     repararTextoAngel ya no cambia «por su rumbo» por «por su zona».
+//   · El prompt de la v459 (Líneas exactas, la nota que prohíbe todos los
+//     ejemplos) deja fuera los ángulos de la zona y del parcial.
+// INTERRUPTOR: PIDE_REQUERIDO en false (o CONVAU_REQUERIDO=apagado) = la v465
+// byte por byte.
+export const PIDE_REQUERIDO = true && process.env.CONVAU_REQUERIDO !== 'apagado';
+// Lo que ya no dice (el texto entero: la revisión de siempre quita «trabajando
+// por su zona» de lo que mira, porque era suyo). «por aquí» no: es el chat.
+// En el parcial, «a la mano», «a su alcance» y «aunque sea» solo como parcial
+// («lo que tenga a la mano», «aunque sea algo»): «si tiene a la mano su
+// comprobante» o «aunque sea por aquí me avisa» son de siempre.
+export const ZONA_V466_SRC = '\\bzonas?\\b|\\bsector(?:es)?\\b|\\brecorr\\w*|\\bruta\\b|\\bcolonias?\\b|\\brumbo\\b|\\bcerca\\s+de\\s+(?:su|la)\\b|\\b(?:ando|estoy|voy\\s+a\\s+(?:estar|andar)|estar[eé]|andar[eé]|sigo|me\\s+encuentro)\\s+cerca\\b|\\btodav[ií]a\\s+(?:estoy\\s+|ando\\s+)?cerca\\b|\\bdomicilios\\s+que\\b';
+// «Gestor asignado» (Angel: «solo di que soy gestor de cobranza»): su propia
+// regla, con su propia corrección (en la de la zona decía «no digas dónde andas»).
+export const ASIGNADO_V466_SRC = '\\basignad[oa]s?\\b';
+const ASIGNADO_V466_TXT = 'no digas que eres su gestor asignado ni que tienes su cuenta asignada: eres gestor de cobranza';
+export const PARCIAL_V466_SRC = '\\bparcial\\w*|\\balguna\\s+cantidad\\b|\\balg[uú]n\\s+(?:abono|monto)\\b|\\bqu[eé]\\s+posibilidad\\b|\\bcon\\s+qu[eé]\\s+(?:abono|cantidad)\\b|\\bcon\\s+cu[aá]nto\\b|\\bcu[aá]nto\\s+(?:puede|podr[ií]a|tiene)\\b|\\blo\\s+que\\s+(?:sea\\s+posible|tenga|pueda|est[eé]\\s+en\\s+sus\\s+posibilidades)\\b|\\buna\\s+parte\\b|\\baunque\\s+sea\\s+(?:un\\s+(?:poco|abono)|algo|lo\\s+que)\\b|\\b(?:lo\\s+que\\s+(?:tenga|est[eé])|algo)\\s+a\\s+(?:la\\s+mano|su\\s+alcance)\\b|\\bno\\s+(?:tiene\\s+que\\s+ser|es\\s+necesario\\s+que\\s+sea)\\s+(?:el\\s+(?:pago\\s+)?|todo\\s+el\\s+pago\\s+)?complet\\w*|\\bno\\s+tiene\\s+el\\s+total\\b';
+// Las correcciones de NO_DECIR_GESTOR_IA que mandaban a la zona o al parcial.
+export const CAMBIOS_V466 = {
+  '«andoy»': 'quítalo: no digas dónde andas; di por qué le escribes (para darle seguimiento a su cuenta)',
+  'frase sin verbo («Andando por…»)': 'quítalo: no digas dónde andas; di por qué le escribes (para darle seguimiento a su cuenta)',
+  '«hoy andaré»': 'quítalo: no digas dónde andas; si pasas, «paso a su domicilio a recibir su pago»',
+  '«abono parcial»': 'pide su pago completo, con su monto',
+  'decirle qué está obligado a pagar o qué le pasa a su cuenta': 'quítalo y pide su pago, con su monto',
+  'giros de escrito': 'como en WhatsApp: «si tiene oportunidad de…», «me platica»',
+};
+// Por qué le escribe (las dos que escogió Angel), rotada por JS con el cliente
+// y lo que vio: «txt» va en «El cliente».
+export const RAZONES_ANGEL = [
+  { id: 'seguimiento', angulo: 'seguimientocta', txt: 'le escribes para darle seguimiento a su cuenta' },
+  { id: 'revision', angulo: 'revisandocta', txt: 'revisaste su cuenta y todavía te aparece con atraso; por eso le escribes personalmente' },
+];
+// La razón de este mensaje: la de su ángulo (camino de la v459) o la que rota
+// JS; si él pidió que le escribieras (o la información de su cuenta), esa.
+export function razonV466(semilla, { angulo = null, pidio = '' } = {}) {
+  if (pidio === 'contacto') return { id: 'pidio', txt: 'él te pidió que le escribieras' };
+  if (pidio === 'info') return { id: 'pidio', txt: 'él te pidió la información de su cuenta' };
+  return RAZONES_ANGEL.find(r => angulo && r.angulo === angulo.id) || RAZONES_ANGEL[fnv(String(semilla) + '|razon') % RAZONES_ANGEL.length];
+}
+// Lo que viene de las tablas de siempre (los lectores de la nota, los ángulos
+// de la v459) con «algún abono», «alguna cantidad» o «un parcial»: con
+// PIDE_REQUERIDO, su pago. (La nota del gestor no se toca: lo que él escribió
+// manda, y entonces el parcial no se prohíbe: parcialPedidoV466.) «hacer su
+// pago» y no «realizar»: en el camino de la v459 «realizar» es palabra prohibida.
+export function sinParcialV466(t) {
+  if (!PIDE_REQUERIDO) return t;
+  return String(t == null ? '' : t)
+    .replace(/,?\s*aunque\s+sea\s+(?:un\s+)?parcial\b/gi, '')
+    .replace(/\s+o\s+un\s+parcial\b/gi, '')
+    .replace(/\b(dar|hacer)\s+alg[uú]n\s+abono\b/gi, 'hacer su pago')
+    .replace(/\b(dar|hacer)\s+un\s+abono\b/gi, 'hacer su pago')
+    .replace(/\balg[uú]n\s+abono\b/gi, 'su pago')
+    .replace(/\balguna\s+cantidad\b/gi, 'su pago')
+    .replace(/\s{2,}/g, ' ');
+}
+// Lo que busca la nota según sus lectores («Que hoy dé su abono…»): con
+// PIDE_REQUERIDO, su pago (con su monto si lo trae `suPago`) y sin el parcial.
+export function conSuPagoV466(t, suPago = 'su pago') {
+  if (!PIDE_REQUERIDO) return t;
+  return sinParcialV466(t).replace(/\bd[eé]\s+su\s+abono\b/g, `haga ${suPago}`).replace(/\bsu\s+abono\b/g, 'su pago');
+}
+// El parcial lo pide el gestor para ESTE mensaje: su nota lo dice o eligió
+// «💵 Abono parcial» en «Alternativa a ofrecer». Lo que él escoge manda (un
+// chip que no hace nada es un silencio); lo que ya no sale es el parcial solo.
+// (Lo que escogía el lector de la nota —«se quedó sin trabajo»: el ángulo
+// cede— no cuenta: al que le cuesta pagar, trato amable y su pago. `lect` se
+// queda en la firma por quien lo llama.)
+export const parcialPedidoV466 = (c, lect) => !!c && (c.solucion === 'abono'
+  || /\bparcial\w*|\buna\s+parte\b|\blo\s+que\s+(?:pueda|tenga)\b|\bincomplet/i.test(String(c.nota || '')));
+
 // Lo que cada chip le dice al modelo (después de los ejemplos). `d`, del caso:
 // { noSabe, breve, detallado, molesto, noPuede, abierta, diaFijo, pregunta,
 // firme } (abierta: lo que pide es lo de sus ejemplos, no lo de la nota, el
@@ -2685,7 +2887,9 @@ export const TONOS_ANGEL = {
       !d.molesto && !d.breve && !d.pregunta && 'Pregúntale cómo se encuentra o cómo le ha ido, en una oración tuya.',
       // (Sin sus palabras: con «qué posibilidad tiene hoy» escrito, el modelo lo
       // copiaba en el 68 % de los mensajes; él, en el 15 %.)
-      d.abierta && `Lo que pides va como una pregunta abierta: que él te diga qué puede${d.diaFijo ? '' : ' y cuándo'}, y tú te acomodas.`,
+      d.abierta && (d.requerido
+        ? `Lo que pides va como una pregunta amable: si${d.diaFijo ? ' ese día' : ' hoy'} puede realizar su pago (el de arriba), y tú pasas a recibirlo.`
+        : `Lo que pides va como una pregunta abierta: que él te diga qué puede${d.diaFijo ? '' : ' y cuándo'}, y tú te acomodas.`),
     ],
   },
   media: {
@@ -2751,7 +2955,7 @@ export const EXPLICA_TONO_SRC = '\\bdando\\s+por\\s+hecho\\b|\\bno\\s+quisiera\\
 //             sugerido o el PAX (van en su propia oración)
 export const ORDENES_ANGEL = [
   { id: 'dato', tonos: ['suave', 'media', 'alta'], txt: () => 'Después de la entrada, primero lo de su cuenta y después lo que pides.' },
-  { id: 'paso', tonos: ['suave', 'media', 'alta'], si: d => d.dondeAndas && !d.noSabe && !d.breve,
+  { id: 'paso', tonos: ['suave', 'media', 'alta'], si: d => d.dondeAndas && !d.noSabe && !d.breve && (!d.sinZona || d.diaFijo),
     txt: d => `Después de la entrada, primero ${d.diaFijo ? 'cuándo pasas' : 'dónde andas o cuándo pasas'}, y después lo de su cuenta y lo que pides.` },
   { id: 'pregunta', tonos: ['suave'], si: d => !d.molesto && !d.breve && !d.pregunta, txt: () => 'Después de la entrada, primero le preguntas cómo ha estado, y después lo de su cuenta y lo que pides.' },
   { id: 'directo', tonos: ['media', 'alta'], si: d => !d.noSabe && !d.fijaAparte, txt: () => 'Después de la entrada, lo de su cuenta y lo que pides en la misma oración.' },
@@ -2765,6 +2969,12 @@ export const FIRMES_ANGEL = [
   h => `Es importante que${h} quede su abono`,
   h => `Necesito que${h} quede su abono`,
   h => `Le pido que${h} quede su abono`,
+];
+// v466 · Lo que tiene que quedar es su pago.
+export const FIRMES_V466_ANGEL = [
+  h => `Es importante que${h} quede su pago`,
+  h => `Necesito que${h} quede su pago`,
+  h => `Le pido que${h} quede su pago`,
 ];
 export const FIRMES_NOSABE_ANGEL = [
   h => `Le pido que${h} me confirme cómo va su pago`,
@@ -2785,10 +2995,10 @@ export function tonoDelMensaje(c, { lect = null, seg = false, comoPidio = '', do
   const chip0 = c.presionChip || c.presion;
   const chip = ['suave', 'media', 'alta'].includes(chip0) ? chip0 : 'media';
   const tono = chip !== 'alta' && lect && lect.tono ? 'suave' : chip;
-  const d = { molesto: c.tipo === 'molesto', dondeAndas, noSabe, breve, fijaAparte, diaFijo, pregunta };
+  const d = { molesto: c.tipo === 'molesto', dondeAndas, noSabe, breve, fijaAparte, diaFijo, pregunta, sinZona: PIDE_REQUERIDO };
   const ordenes = seg || comoPidio ? [] : ORDENES_ANGEL.filter(o => o.tonos.includes(tono) && (!o.si || o.si(d)));
   const o = ordenes.length ? ordenes[fnv(semilla + '|' + tono) % ordenes.length] : null;
-  const firmes = noSabe ? FIRMES_NOSABE_ANGEL : FIRMES_ANGEL;
+  const firmes = noSabe ? FIRMES_NOSABE_ANGEL : PIDE_REQUERIDO ? FIRMES_V466_ANGEL : FIRMES_ANGEL;
   const firme = firmes[fnv(semilla + '|firme') % firmes.length](hoyTxt);
   return { chip, tono, porNota: tono !== chip, orden: o ? { id: o.id, txt: o.txt(d) } : null, firme };
 }
@@ -2860,8 +3070,13 @@ function promptAngel(c, { sel, anteriores = [] }) {
     pregunta: /¿/.test(String((sel.entrada && sel.entrada.texto) || '')),
   });
   const loQuePide = sugerido ? 'su pago sugerido (abajo)' : c.oferta ? 'lo que tienes autorizado para su cuenta (abajo)' : '';
+  // v466 · Lo que pide es su pago, con su monto (PIDE_REQUERIDO): «su pago de *$1,375*».
+  const PR = PIDE_REQUERIDO;
+  const suPago = `su pago${monto ? ` de *${monto}*` : ''}`;
   const busca0 = alta
-    ? `Que${hoyTxt} quede su abono. Firme y directo, con respeto: sin rodeos y sin amenazas; le dices que pasas a su domicilio a recibirlo.`
+    ? `Que${hoyTxt} quede ${PR ? suPago : 'su abono'}. Firme y directo, con respeto: sin rodeos y sin amenazas; le dices que pasas a su domicilio a recibirlo.`
+    : T && T.tono === 'suave' && PR
+      ? `Lo que buscan sus ejemplos — cómo está · si ya pagó, su comprobante · si no, ${loQuePide || `que${noHoyLect ? '' : hoyTxt} realice ${suPago}`} · pasar a su domicilio a recibirlo. Pídelo a la manera de UNO de los ejemplos, no con estas palabras, y sin prisa.`
     : T && T.tono === 'suave'
       ? `Lo que buscan sus ejemplos — cómo está · si ya pagó, su comprobante · si no, ${loQuePide || `con qué abono puede${diaPaso ? '' : ' y cuándo'}`} · pasar a su domicilio, según lo que te diga. Pídelo a la manera de UNO de los ejemplos, no con estas palabras, y sin prisa.`
     : T && sugerido
@@ -2869,12 +3084,13 @@ function promptAngel(c, { sel, anteriores = [] }) {
       // —«si no, Su pago sugerido es de $600,»— y la revisión lo marcaba.)
       ? `Su pago sugerido, en su propia oración (abajo) · si ya pagó, su comprobante · pasar a su domicilio a recibirlo. Pídelo con su voz, no con estas palabras, y al grano.`
     : T
-      ? `Si ya pagó, su comprobante · si no, ${loQuePide || `su abono${noHoyLect ? '' : hoyTxt}`} · pasar a su domicilio a recibirlo. Pídelo con su voz, no con estas palabras, y al grano.`
+      ? `Si ya pagó, su comprobante · si no, ${loQuePide || `${PR ? suPago : 'su abono'}${noHoyLect ? '' : hoyTxt}`} · pasar a su domicilio a recibirlo. Pídelo con su voz, no con estas palabras, y al grano.`
     : `Lo mismo que buscan sus ejemplos de abajo — cómo va · si ya pagó, su comprobante · si no, ${
-      sugerido ? 'su pago sugerido (abajo)' : c.oferta ? 'lo que tienes autorizado para su cuenta (abajo)' : `cómo se encuentra y con qué abono puede${noHoyLect ? '' : hoyTxt}`
+      sugerido ? 'su pago sugerido (abajo)' : c.oferta ? 'lo que tienes autorizado para su cuenta (abajo)' : PR ? `${suPago}${noHoyLect ? '' : hoyTxt}` : `cómo se encuentra y con qué abono puede${noHoyLect ? '' : hoyTxt}`
     } · pasar a su domicilio, según lo que te diga. Pídelo a la manera de UNO de los ejemplos, no con estas palabras.`;
   // Lo que busca la nota manda (como en promptChat): «que te mande su comprobante cuando deposite».
-  const buscaLect = lect && lect.busca && !alta && !sugerido && !c.oferta ? sinNoPreguntar(lect.busca) : '';
+  // (v466 · Con PIDE_REQUERIDO, su pago con su monto; el parcial, solo si el gestor lo pidió.)
+  const buscaLect = lect && lect.busca && !alta && !sugerido && !c.oferta ? (parcialPedidoV466(c, lect) ? sinNoPreguntar(lect.busca) : conSuPagoV466(sinNoPreguntar(lect.busca), suPago)) : '';
   const busca = conDia(buscaLect ? (/comprobante|no le pides abono/i.test(buscaLect) ? buscaLect : `${buscaLect} ${comprobanteTxt}`) : busca0);
   // Cuando el caso cambia lo que se pide (Alta, el PAX, el sugerido, la nota),
   // de sus ejemplos solo la manera: la idea es la de arriba.
@@ -2897,10 +3113,16 @@ function promptAngel(c, { sel, anteriores = [] }) {
     : `Ya pasó su día de pago${c.diaPago ? ` (${String(c.diaPago).toLowerCase()})` : ''} y no ves su abono; puede que ya haya pagado.`;
   // (r3: si la nota dice que no se le diga que está en tu visita de hoy, sin «hoy».)
   const noVisitaLect = !alta && !c.oferta && !!(lect && Array.isArray(lect.no) && (lect.no.includes('busco') || lect.no.includes('programado')));
-  const sitTxt0 = noSabe ? pagoTxt : seg ? 'Sigues en tu ruta por su zona.' : noVisitaLect ? 'Andas por su zona.' : 'Hoy está en tu ruta: andas por su zona.';
+  // v466 · Por qué le escribes (RAZONES_ANGEL, rotada por JS), sin dónde andas.
+  // (Si él pidió que le escribieras o la información de su cuenta, esa es la razón: va al empezar lo tuyo.)
+  const razon = PR ? razonV466((Array.isArray(sel.ids) ? sel.ids.join('.') : '') + '|' + String(c.semilla || sel.cuenta || c.nombre || ''),
+    { pidio: lect && lect.cuenta === 'info' ? 'info' : lect && lect.cuenta === 'contacto' && c.tipo !== 'noContesta' ? 'contacto' : '' }) : null;
+  const sitTxt0 = noSabe ? pagoTxt
+    : PR ? (seg ? 'Le sigues dando seguimiento a su cuenta.' : `Por qué le escribes: ${razon.txt}.`)
+    : seg ? 'Sigues en tu ruta por su zona.' : noVisitaLect ? 'Andas por su zona.' : 'Hoy está en tu ruta: andas por su zona.';
   const sitTxt = lect && lect.sit && !c.oferta && !alta ? (noSabe ? `${pagoTxt} ${lect.sit}` : lect.sit)
-    : diaNota ? (niegaHoy ? `${noSabe ? pagoTxt + ' ' : ''}Tu nota dice que no pasas por su zona sino hasta otro día: el mensaje le avisa que pasas en estos días. No le digas dónde andas ni por qué.`
-                          : `${noSabe ? pagoTxt + ' ' : ''}Tu nota dice que pasas por su zona ${cuandoTxt}: es lo que le avisa el mensaje, no «hoy».`)
+    : diaNota ? (niegaHoy ? `${noSabe ? pagoTxt + ' ' : ''}${PR ? 'Tu nota dice que no pasas a su domicilio sino hasta otro día' : 'Tu nota dice que no pasas por su zona sino hasta otro día'}: el mensaje le avisa que pasas en estos días. No le digas dónde andas ni por qué.`
+                          : `${noSabe ? pagoTxt + ' ' : ''}${PR ? `Tu nota dice que pasas a su domicilio ${cuandoTxt}` : `Tu nota dice que pasas por su zona ${cuandoTxt}`}: es lo que le avisa el mensaje, no «hoy».`)
     : franjaNota ? `${sitTxt0} Pasas ${franjaNota} (lo dice tu nota).`
     : franja === 'noche' ? `${noSabe ? pagoTxt + ' ' : ''}Ya es de noche: si le dices que pasas a su domicilio, que sea mañana; no le digas «hoy».`
     : sitTxt0;
@@ -2908,6 +3130,8 @@ function promptAngel(c, { sel, anteriores = [] }) {
   // r3 · Lo de «un parcial también está bien» va abajo, en «Además», después
   // de los ejemplos (posicional): aquí, antes, se perdía (d25).
   const parcialPorNota = !sugerido && !c.oferta && !alta;
+  // v466 · Con PIDE_REQUERIDO, el parcial solo si el gestor lo pide (la nota o el chip «Abono parcial»).
+  const parcialNota = parcialPedidoV466(c, lect);
   const tipoTxt = {
     normal: '',
     noPuede: 'Le cuesta pagar: trato amable, sin presionar.',
@@ -2989,11 +3213,11 @@ function promptAngel(c, { sel, anteriores = [] }) {
   if (alt) {
     ademas.push(`La alternativa que eliges: ${alt.nombre}. ${alt.idea} Lo que no puede faltar: ${alt.claveTxt}. Por ejemplo: «${alt.ej[0]}» (con tus palabras).`);
     exigir.push({ src: alt.clave.source, flags: alt.clave.flags, txt: alt.claveTxt });
-  } else if (c.solucion === 'abono' && !sugerido && !c.oferta) {
+  } else if (c.solucion === 'abono' && !sugerido && !c.oferta && (!PR || parcialNota)) {
     // («abono parcial» no lo dice él: NO_DECIR_GESTOR_IA.)
     ademas.push('Que se note que un parcial también está bien. Por ejemplo: «Si no tiene el total, aunque sea un parcial está bien» (con tus palabras).');
     exigir.push({ src: '\\bparcial\\b', flags: 'i', txt: 'que un parcial también está bien' });
-  } else if (parcialPorNota && !alt && (c.tipo === 'noPuede' || (lect && Array.isArray(lect.si) && lect.si.some(x => x === 'parcial' || x === 'alamano'))
+  } else if (parcialPorNota && !alt && (!PR || parcialNota) && (c.tipo === 'noPuede' || (lect && Array.isArray(lect.si) && lect.si.some(x => x === 'parcial' || x === 'alamano'))
              || /\ble\s+cuesta\b|\bno\s+le\s+alcanza\b|\banda\s+cort[oa]\b|\bbatall\w*/i.test(String(c.nota || '')))) {
     // r3 · Le cuesta pagar (el perfil, la nota o lo que leyó el lector): que
     // un parcial también está bien, aquí y no antes de los ejemplos. En la
@@ -3005,13 +3229,13 @@ function promptAngel(c, { sel, anteriores = [] }) {
   // el mercado») no tenía nada de su nota y salió p10 calcado, con «hoy».
   if (lect && !alta && !c.oferta) {
     const si = Array.isArray(lect.si) ? lect.si : [], no = Array.isArray(lect.no) ? lect.no : [];
-    if (si.includes('hora')) ademas.push('Que te diga a qué hora (o qué día) le encuentras, y pasas a su domicilio por su abono.');
+    if (si.includes('hora')) ademas.push(`Que te diga a qué hora (o qué día) le encuentras, y pasas a su domicilio por ${PR ? 'su pago' : 'su abono'}.`);
     if (noHoyLect) ademas.push('No le pidas que sea hoy: que te diga cuándo.');
     if (noVisitaLect) ademas.push('No le digas que lo tienes en tu visita de hoy: pasas cuando te diga.');
   }
   if (fijo) {
-    const ejF = (fijo.ej && (fijo.ej[sit] || fijo.ej.visita)) || [];
-    const ideaF = sinNoPreguntar((fijo.idea && (fijo.idea[sit] || fijo.idea.visita)) || '');
+    const ejF = ((fijo.ej && (fijo.ej[sit] || fijo.ej.visita)) || []).map(x => (parcialNota ? x : sinParcialV466(x)));
+    const ideaF = sinNoPreguntar(parcialNota ? (fijo.idea && (fijo.idea[sit] || fijo.idea.visita)) || '' : sinParcialV466((fijo.idea && (fijo.idea[sit] || fijo.idea.visita)) || ''));
     ademas.push(`Lo que dice tu nota, y va en el mensaje: ${aSuTrato(conDia(ideaF), la)}${ejF[0] ? ` Por ejemplo: «${aSuTrato(conDia(ejF[0]), la)}» (con tus palabras).` : ''}`);
     if (fijo.clave) exigir.push({ src: fijo.clave.source, flags: fijo.clave.flags, txt: aSuTrato(fijo.claveTxt || '', la) });
   }
@@ -3034,7 +3258,7 @@ function promptAngel(c, { sel, anteriores = [] }) {
   if (alta) {
     // r2 · Con Alta, de sus ejemplos solo la voz: la idea (qué posibilidad
     // tiene, «cualquiera está bien») es la contraria.
-    ademas.push(`${T ? 'Presión alta: lo' : `Presión alta: más firme que sus ejemplos. De ellos toma solo la voz (cómo saluda,${seg ? '' : ' cómo se presenta,'} cómo habla y cómo se despide). Lo`} que pides es que${hoyTxt} quede su abono y que pasas a su domicilio a recibirlo (por ejemplo: «${mayus(conDia('hoy paso a su domicilio a recibirle su abono'))}», con tus palabras). Si ya pagó, que te mande el comprobante, en media oración y sin dudar del atraso. No le preguntes qué posibilidad tiene ni le digas que cualquier respuesta está bien.${consecFrase ? ` La consecuencia real, en su propia oración y tal cual: «${consecFrase}»` : ''}`);
+    ademas.push(`${T ? 'Presión alta: lo' : `Presión alta: más firme que sus ejemplos. De ellos toma solo la voz (cómo saluda,${seg ? '' : ' cómo se presenta,'} cómo habla y cómo se despide). Lo`} que pides es que${hoyTxt} quede ${PR ? suPago : 'su abono'} y que pasas a su domicilio a recibirlo (por ejemplo: «${mayus(conDia(PR ? 'hoy paso a su domicilio a recibir su pago' : 'hoy paso a su domicilio a recibirle su abono'))}», con tus palabras). Si ya pagó, que te mande el comprobante, en media oración y sin dudar del atraso. No le preguntes qué posibilidad tiene ni le digas que cualquier respuesta está bien.${consecFrase ? ` La consecuencia real, en su propia oración y tal cual: «${consecFrase}»` : ''}`);
     if (consecFrase) literales.push(consecFrase);
   }
   const tel = String(c.telefono || '').trim();
@@ -3058,7 +3282,7 @@ function promptAngel(c, { sel, anteriores = [] }) {
   // nota, antes de «Además»: manda sobre los ejemplos. Con el orden de JS.
   const tonoSec = T ? `\n\n## El tono de este mensaje (manda sobre los ejemplos)\n${
     TONOS_ANGEL[T.tono].como({ noSabe, breve, detallado: c.extension === 'detallado', molesto: c.tipo === 'molesto', noPuede: c.tipo === 'noPuede',
-                               abierta: !otraIdea, diaFijo: !!diaPaso, pregunta: /¿/.test(entradaTxt), firme: T.firme }).filter(Boolean)
+                               abierta: !otraIdea, diaFijo: !!diaPaso, pregunta: /¿/.test(entradaTxt), firme: T.firme, requerido: PR }).filter(Boolean)
       .map((x, i) => i ? x : `${T.porNota ? 'Como pide tu nota' : TONOS_ANGEL[T.tono].nombre}: ${minus(x)}`)
       .concat(T.orden ? [T.orden.txt] : [])
       .concat([`Largo: de ${largo[0]} a ${largo[1]} palabras en total, contando la entrada y la despedida.`]).map(x => '- ' + x).join('\n')}` : '';
@@ -3094,10 +3318,10 @@ function promptAngel(c, { sel, anteriores = [] }) {
     + (detallado ? (seg ? (T ? ' Un poco más completo que un seguimiento normal (el largo, abajo).' : ` Un poco más completo que ellos: de 4 a ${7 + mas} oraciones en total, contando el saludo y la despedida.`)
       : `${T ? (T.tono === 'suave' ? ' Más completo que ellos (el largo, abajo).' : ' Más completo que un mensaje normal (el largo, abajo).') : ` Más completo que ellos: de 7 a ${9 + mas} oraciones en total, contando la entrada y la despedida (unas 110 a 130 palabras).`} Además de lo suyo, ${
         // (v461: con Media y Alta no se explica por qué escribe antes de pasar.)
-        !T || T.tono === 'suave' ? 'di por qué le escribes antes de pasar y que, si ya pagó, puede que todavía no se refleje'
+        !T || T.tono === 'suave' ? (PR ? 'di por qué le escribes (lo de arriba) y que, si ya pagó, puede que todavía no se refleje' : 'di por qué le escribes antes de pasar y que, si ya pagó, puede que todavía no se refleje')
         : T.tono === 'media' ? 'dile que te diga a qué hora le encuentras y que, en cuanto te mande su comprobante, lo revisas'
         : 'dile que te confirme a qué hora le encuentras'}.`) : '')
-    + (breve ? ` Más breve que ellos${T ? ' (el largo, abajo)' : `: de 3 a ${4 + mas} oraciones en total, contando el saludo, la despedida y las que van tal cual (abajo)`}. Quita las explicaciones de por qué escribe antes de pasar; ${[cuenta && 'la cuenta', monto && 'el monto', 'lo que pides'].filter(Boolean).join(', ').replace(/, ([^,]+)$/, ' y $1')} se quedan.` : '');
+    + (breve ? ` Más breve que ellos${T ? ' (el largo, abajo)' : `: de 3 a ${4 + mas} oraciones en total, contando el saludo, la despedida y las que van tal cual (abajo)`}. Quita las explicaciones de por qué ${PR ? 'le escribe' : 'escribe antes de pasar'}; ${[cuenta && 'la cuenta', monto && 'el monto', 'lo que pides'].filter(Boolean).join(', ').replace(/, ([^,]+)$/, ' y $1')} se quedan.` : '');
   // r2 · En el seguimiento, lo que ya le escribiste (sin comillas, para que no
   // lo copie): la revisión le tumba la frase igual a ese mensaje.
   const anterior = seg && Array.isArray(anteriores) && anteriores.length ? String(anteriores[anteriores.length - 1]) : '';
@@ -3108,7 +3332,7 @@ function promptAngel(c, { sel, anteriores = [] }) {
   // alguna cantidad», que este Formato le sugería).
   // (No se prohíbe: sus ejemplos la traen y copiar su manera no se castiga;
   // con sugerido, ejemplos-angel.mjs lo comprueba en la matriz.)
-  const loQueTenga = !sugerido && !c.oferta && !alta ? '; de lo que tenga, «alguna cantidad» o «algún abono» (no «cubrirlo»)' : '';
+  const loQueTenga = PR ? '' : !sugerido && !c.oferta && !alta ? '; de lo que tenga, «alguna cantidad» o «algún abono» (no «cubrirlo»)' : '';
 
   const despUna = franja === 'manana' ? 'Que tenga un excelente día.' : `Que tenga una excelente ${franja === 'tarde' ? 'tarde' : 'noche'}.`;
   const despOtra = franja === 'manana' ? 'Que tenga un muy buen día.' : `Que tenga una muy buena ${franja === 'tarde' ? 'tarde' : 'noche'}.`;
@@ -3124,7 +3348,7 @@ ${datos.map(x => '- ' + x).join('\n')}
 ${ejemplosSec}${anteriorSec}${notaSec ? '\n\n' + notaSec.trimEnd() : ''}${tonoSec}${ademasSec}
 
 ## Formato
-Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de WhatsApp (*…*) solo en la cuenta y el monto, como en los ejemplos. ${entradaTxt ? `Entra con la entrada de arriba${seg ? '' : ' (el saludo y tu presentación)'} y sale como ellos` : `Entra y sale como ellos: ${seg ? 'el saludo de la hora al principio' : 'el saludo de la hora y tu presentación al principio'} y`}, al final, con la despedida en su propia oración y sin nada después: «${despUna}» (o «${despOtra}», o la de los ejemplos). En medio no agradeces ni le deseas que esté bien, y dices zona o sector, no colonia. Habla como él: «revisar» (no «checar»), «dígame» (no «indíqueme»), pasar a recibir su abono (no «páseme el dinero», ni «trámite» ni «estado de cuenta»)${loQueTenga}. Para decir que te aparece: «todavía me aparece» o «en este momento me aparece» (sin «ahorita» ni diminutivos). Responde solo con el texto del mensaje.`;
+Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de WhatsApp (*…*) solo en la cuenta y el monto, como en los ejemplos. ${entradaTxt ? `Entra con la entrada de arriba${seg ? '' : ' (el saludo y tu presentación)'} y sale como ellos` : `Entra y sale como ellos: ${seg ? 'el saludo de la hora al principio' : 'el saludo de la hora y tu presentación al principio'} y`}, al final, con la despedida en su propia oración y sin nada después: «${despUna}» (o «${despOtra}», o la de los ejemplos). En medio no agradeces ni le deseas que esté bien, ${PR ? 'y no dices dónde andas ni por dónde vas a andar' : 'y dices zona o sector, no colonia'}. Habla como él: «revisar» (no «checar»), «dígame» (no «indíqueme»), ${PR ? `pasar a recibir su pago (no «páseme el dinero», ni «trámite» ni «estado de cuenta»); lo que pides es su pago completo${monto ? ', con su monto' : ''}` : 'pasar a recibir su abono (no «páseme el dinero», ni «trámite» ni «estado de cuenta»)'}${loQueTenga}. Para decir que te aparece: «todavía me aparece» o «en este momento me aparece» (sin «ahorita» ni diminutivos). Responde solo con el texto del mensaje.`;
 
   // 6 · LA REVISIÓN (vGestor v3, forma 'angel').
   // v464 · Lo que es de forma (REPARAR_ANGEL): tras las vueltas, si solo queda
@@ -3175,7 +3399,7 @@ Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de
   // inmediato» (d10, d14, d26), el modelo leía que «revisar» y «dígame» no
   // iban; tres vueltas y al banco. (La revisión agrega lo que casó.)
   prohibir.push({ src: '\\bchec[ao]\\w*|\\bind[ií]queme\\b|\\bde\\s+inmediato\\b|\\btr[aá]mite|\\bestado\\s+de\\s+(?:la|su)\\s+cuenta\\b|\\bviable\\b|\\bfavor\\s+de\\s+mand\\w*|\\bdinero\\b', flags: 'i',
-                  txt: 'palabras que él no usa («checar», «indíqueme», «de inmediato», «trámite», «estado de cuenta», «viable», «favor de mandar», «dinero»): quítalas o di «revisar», «dígame», pasar a recibir su abono', ...FM });
+                  txt: `palabras que él no usa («checar», «indíqueme», «de inmediato», «trámite», «estado de cuenta», «viable», «favor de mandar», «dinero»): quítalas o di «revisar», «dígame», pasar a recibir su ${PR ? 'pago' : 'abono'}`, ...FM });
   // r3 · Sin plática ni acuerdo, no se inventan (d13: «lo que platicamos», sin
   // respuesta). Si la nota dice que hablaron, sí.
   if (!acuerdoFrase && !comoPidio && !/\b(?:habl|platic|qued|acord|dij|coment|conv|pidi)/i.test(sinAcentos(String(c.nota || ''))))
@@ -3183,6 +3407,16 @@ Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de
                     txt: 'no te ha contestado: no hubo plática ni acuerdo; di que le escribiste («le comenté hace rato»)' });
   // Sus 60 cierran con «Que tenga…»; ninguno con el cierre de la v424.
   prohibir.push({ src: '\\bquedo\\s+(?:al\\s+)?pendiente\\b', flags: 'i', txt: 'no se cierra con «quedo pendiente»: la despedida es «Que tenga …»', ...FM });
+  // v466 · Sin dónde andas y sin el parcial (PIDE_REQUERIDO): de FONDO (no se
+  // entrega marcado si hay banco: el banco ya no los trae). La zona en todo el
+  // texto: lo que mira la revisión de siempre quita «trabajando por su zona»
+  // (era suyo). El parcial no se prohíbe con lo autorizado del PAX (se copia)
+  // ni si el gestor lo pide: su nota o el chip «Abono parcial» (parcialPedidoV466).
+  if (PR) {
+    prohibir.push({ src: ZONA_V466_SRC, flags: 'i', enTodo: true, txt: 'no digas dónde andas ni por dónde vas a andar (ni zona, ni sector, ni recorrido, ni que estás cerca): di por qué le escribes' });
+    prohibir.push({ src: ASIGNADO_V466_SRC, flags: 'i', enTodo: true, txt: ASIGNADO_V466_TXT });
+    if (!c.oferta && !parcialNota) prohibir.push({ src: PARCIAL_V466_SRC, flags: 'i', txt: `lo que pides es su pago completo${monto ? `, con su monto (*${monto}*)` : ''}, no una parte ni lo que tenga` });
+  }
   if (!monto && !sugerido && !c.oferta) prohibir.push({ src: '\\$\\s*\\d|\\bpesos\\b', flags: 'i', txt: 'este mensaje va sin cantidades' });
   if (sugerido || c.oferta) prohibir.push({ src: 'parcial|aunque\\s+no\\s+sea|lo\\s+que\\s+(tenga|pueda)|a\\s+la\\s+mano', flags: 'i', txt: sugerido ? 'que puede ser menos de lo que le pides' : 'con lo autorizado para su cuenta no se ofrece un parcial' });
   // r2 · El pago sugerido no es su atraso («*$600 de atraso*» con un atraso de $1,533).
@@ -3260,7 +3494,9 @@ Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de
                 ...(T ? { tonoAngel: T.tono, ordenAngel: T.orden ? T.orden.id : '', largoAngel: largo, literalFlexible: true } : {}),
                 // v464 · La hora del saludo y la despedida, para repararTextoAngel; y
                 // lo que va tal cual también tras «que» (literalPresenteIA).
-                ...(REPARAR_ANGEL ? { franjaAngel: franja, literalTrasQue: true } : {}) },
+                ...(REPARAR_ANGEL ? { franjaAngel: franja, literalTrasQue: true } : {}),
+                // v466 · Las correcciones que mandaban a la zona o al parcial (CAMBIOS_V466).
+                ...(PR ? { cambiosNoDecir: CAMBIOS_V466 } : {}) },
   };
 }
 
@@ -3328,6 +3564,8 @@ export function repararTextoAngel(texto, g = {}) {
   };
   for (const r of ARREGLOS_ANGEL) {
     if (intocables.some(x => r.palabra.test(x))) continue;
+    // v466 · Ya no se cambia «por su rumbo» por «por su zona» ni «abono parcial» por «parcial».
+    if (PIDE_REQUERIDO && (r.id === 'por su rumbo' || r.id === 'abono parcial')) continue;
     aplicar(r.rx, r.a, r.fuera ? `«${r.id}» fuera` : '');
   }
   const franja = g.franjaAngel;
@@ -3476,7 +3714,17 @@ function promptDocumento(c, { yo, angulo, giro, ej }) {
   // (lo que dura la autorización, según Angel: SITUACIONES_V2, la notificación).
   const plazo = (String(c.oferta || '').match(/(\d+)\s*(?:h|hrs?|horas?)\b/i) || [])[1] || '24';
   const vigencia = !c.oferta ? '' : `La cantidad autorizada puede cubrirse dentro de las próximas ${plazo} horas; concluido ese término, la autorización se pierde y tendría que solicitarse de nuevo, sin garantía de los mismos términos.`;
-  const peticiones = chipDoc === 'suave'
+  // v466 · Lo que pide es su pago (PIDE_REQUERIDO): ya no «la cantidad con la que regularizará».
+  const suPagoDoc = monto ? `su pago de ${monto}` : 'el pago de su saldo vencido';
+  const peticiones = PIDE_REQUERIDO && !c.oferta
+    ? (chipDoc === 'suave' ? [`Quedo a sus órdenes para recibir ${suPagoDoc} y regularizar su cuenta; le agradeceré su respuesta.`,
+                              `Le agradeceré comunicarse conmigo para confirmar ${suPagoDoc}.`]
+      : chipDoc === 'alta' ? [`Es indispensable que el día de hoy cubra ${suPagoDoc} para regularizar su cuenta.`,
+                              `Requiero el día de hoy, sin falta, ${suPagoDoc} para regularizar su adeudo.`]
+      : [`Le solicito su respuesta el día de hoy para confirmar ${suPagoDoc}.`,
+         `Solicito que el día de hoy me confirme ${suPagoDoc} para regularizar su cuenta.`,
+         `Le solicito comunicarse conmigo el día de hoy para confirmar ${suPagoDoc}.`])
+    : chipDoc === 'suave'
     ? (c.oferta ? ['Quedo a sus órdenes para confirmar si acepta la oferta autorizada; le agradeceré su respuesta.', 'Le agradeceré su respuesta para confirmar si acepta la oferta autorizada.']
                 : ['Quedo a sus órdenes para acordar con usted la forma de regularizar su cuenta; le agradeceré su respuesta.',
                    'Le agradeceré comunicarse conmigo para acordar la forma de regularizar su cuenta.'])
@@ -3523,7 +3771,7 @@ Eres ${yo || 'el gestor'}, gestor de cobranza de Banco Azteca en Ciudad Victoria
 
 ## Qué buscas
 ${chipDoc === 'suave' ? `Que el cliente se comunique contigo para regularizar su cuenta${c.oferta ? ' (o que tome lo autorizado en el PAX)' : ''}. Informas su situación con cortesía y sin consecuencias.`
-  : `Que el cliente responda hoy con la cantidad con la que va a regularizar su cuenta${c.oferta ? ' (o que tome lo autorizado en el PAX)' : ''}. Informas su situación; no amenazas.${chipDoc === 'alta' ? ' Firme: su respuesta es hoy.' : ''}`}
+  : `${PIDE_REQUERIDO && !c.oferta ? `Que el cliente cubra hoy ${suPagoDoc} y te lo confirme` : `Que el cliente responda hoy con la cantidad con la que va a regularizar su cuenta${c.oferta ? ' (o que tome lo autorizado en el PAX)' : ''}`}. Informas su situación; no amenazas.${chipDoc === 'alta' ? ' Firme: su respuesta es hoy.' : ''}`}
 
 ## El documento, en este orden (un renglón por línea)
 ${orden}
@@ -3764,6 +4012,21 @@ function cifrasDeOferta(oferta) {
   return [...new Set((String(oferta || '').match(/\d[\d,.]*/g) || []).map(x => x.replace(/\D/g, '')).filter(x => x.length >= 3))];
 }
 
+// v467 · «NO CONTESTA» SOLO DE LA NOTA (Angel, 9-oct: «Sí, mételo en la v467»).
+// Hasta la v466, dos mensajes del gestor seguidos en la memoria de ese número
+// (`memoria.sinRespuesta`, 30 días) ya eran «no contesta». Pero la app casi
+// nunca se entera de que el cliente contestó: solo con Negociar, cuando el
+// gestor pega lo que le dijo; si le contesta en WhatsApp, para la memoria sigue
+// sin respuesta. Como les escribe cada semana, desde el segundo mensaje del mes
+// casi todos salían «no contesta», aunque contestaran y pagaran: al modelo se le
+// decía algo falso, y se perdían el buen trato de la nota y «él te pidió que le
+// escribieras». Ahora sale solo de la nota (notaDiceSilencioIA). La memoria
+// sigue mandando `sinRespuesta` (ia-entrada.js): el segundo mensaje del día
+// (decidirTipo) no lo usa y no cambia.
+// INTERRUPTOR: NO_CONTESTA_DE_LA_NOTA en false (o CONVAU_NOCONTESTA=apagado) =
+// la v466 byte por byte.
+export const NO_CONTESTA_DE_LA_NOTA = true && process.env.CONVAU_NOCONTESTA !== 'apagado';
+
 /**
  * El caso del prompt a partir de la entrada de armarCobranza (o de la del
  * número libre), o null si este prompt no aplica y va el de siempre.
@@ -3813,8 +4076,9 @@ export function casoGestorIA(entrada, { ahora, presionChip = '' } = {}) {
   // «No mencionar el monto» en la nota: la cuenta va sin la cifra.
   const monto = lect && lect.sinMonto ? 0 : montoCasilla;
   const tipo = MOLESTO_RX.test(nota) ? 'molesto'
-    // «No contestó» puede venir de la memoria o de la nota (la ayuda del campo lo promete).
-    : (Number(mem.sinRespuesta) >= 2 || notaDiceSilencioIA(nota)) ? 'noContesta'
+    // «No contestó» viene de la nota (la ayuda del campo lo promete); hasta la
+    // v466 también de la memoria (NO_CONTESTA_DE_LA_NOTA).
+    : ((!NO_CONTESTA_DE_LA_NOTA && Number(mem.sinRespuesta) >= 2) || notaDiceSilencioIA(nota)) ? 'noContesta'
     : (o.perfil === 'batallozo' || (lect && lect.tipo === 'noPuede')) ? 'noPuede'
     : 'normal';
   const tel10 = String(o.telefono || '').replace(/\D/g, '').slice(-10);
