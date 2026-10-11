@@ -625,7 +625,7 @@ if (E.IA_CON_EJEMPLOS) {
       'con «El viernes paso por su zona»: ninguno que anda por la zona ahora, el «hoy» de los demás dice «el viernes»');
     const todos = [...vistos.sugerido, ...vistos.hombre, ...vistos.mujer, ...vistos.sin, ...vistos.manana, ...vistos.noche.map(x => x.id), ...vistos.otroDia.map(x => x.id)];
     // (v466 · Sus 60 nuevos ya no traen «acomod»: p02 entra. La regla es la misma: ninguno con la palabra.)
-    ok(!todos.some(id => /acomod/i.test(P_(id).t)) && (B.PLANTILLAS === B.PLANTILLAS_V466 || !todos.includes('p02')),
+    ok(!todos.some(id => /acomod/i.test(P_(id).t)) && (B.PLANTILLAS === B.PLANTILLAS_V466 || B.PLANTILLAS === B.PLANTILLAS_V468 || !todos.includes('p02')),
       `ningún ejemplo con «acomod» (vetado; en la v465, p02 «Estoy acomodando mi recorrido») (${todos.length} ejemplos)`);
     ok(!vistos.hombre.some(id => P_(id).ej === 'ju') && !vistos.mujer.some(id => P_(id).ej === 'jh'), 'al señor, ninguno de los que él escribió a la señorita Judith; a la señorita, ninguno de los del señor Juan Humberto');
     // r3 · Sin nombre seguro: también los que él escribió con nombre (se arman
@@ -722,8 +722,9 @@ if (E.IA_CON_EJEMPLOS) {
     // «Más breve» cuenta lo que va tal cual.
     const jct = await promptDe(crudoDe({ cliente: CLI, clave: '-KAp', hoja: { extension: 'corto', cifra: 'sugerido', pagoSugerido: '600', telContacto: '8341234567' }, ahora: aLas(1, 15) }));
     ok((P.TONO_POR_PRESION ? /Más breve que ellos \(el largo, abajo\)/.test(jct.systemPrompt) && /- Largo: de \d+ a \d+ palabras en total, contando la entrada y la despedida\./.test(jct.systemPrompt)
-                           : /Más breve que ellos: de 3 a 6 oraciones en total, contando el saludo, la despedida y las que van tal cual/.test(jct.systemPrompt)) && jct.gestor.libres[1] === 6,
-      'Corto con pago sugerido y teléfono: «de 3 a 6 oraciones», contando las dos que van tal cual (lo mismo que cuenta la revisión)');
+                           : /Más breve que ellos: de 3 a 6 oraciones en total, contando el saludo, la despedida y las que van tal cual/.test(jct.systemPrompt)) && jct.gestor.libres[1] === 6 + (jct.gestor.cierreAngel ? 1 : 0),
+      // (v468 · con la oferta de pasar, que también va tal cual, una más.)
+      `Corto con pago sugerido y teléfono: «de 3 a ${6 + (jct.gestor.cierreAngel ? 1 : 0)} oraciones», contando las ${jct.gestor.cierreAngel ? 'tres' : 'dos'} que van tal cual (lo mismo que cuenta la revisión)`);
     // Con Presión Alta, de sus ejemplos solo la voz: ninguno que deje salida, dude o pregunte qué posibilidad tiene (si quedan).
     const vistosAlta = [];
     for (let i = 0; i < 12; i++) {
@@ -859,8 +860,15 @@ const AHORA_C = new Date('2026-10-01T21:00:00Z');   // jueves 15:00 en Monterrey
 const conEjemplos = (entrada, ahora = AHORA_C, crudo = null) => P.armarGestorIA(entrada, { ahora, ejemplos: c => E.elegirEjemplosAngel({ c, entrada, crudo, ahora }) });
 // v461 r3 · El largo en palabras (Extensión × Presión) lo prueba tono-presion.mjs:
 // aquí se prueban las demás reglas con textos de cualquier largo.
-const sinLargo = g => (g && P.TONO_POR_PRESION ? { ...g, prohibir: (g.prohibir || []).filter(x => !/^Largo: /.test(x.txt || '')), exigir: (g.exigir || []).filter(x => !/^el largo: /.test(x.txt || '')) } : g);
-const revisar = (texto, entrada, gestor) => G.validarSalidaIA(texto, opcionesDe(entrada, sinLargo(gestor)));
+// v468 · La visita fuera de la oferta la prueba cierre-v468.mjs: aquí, los
+// textos de siempre (con «y paso a su domicilio») llevan la oferta antes de la
+// despedida, como la pondría el código (ponerOfertaV468), y esa regla no cuenta.
+const sinLargo = g => {
+  const g1 = g && P.TONO_POR_PRESION ? { ...g, prohibir: (g.prohibir || []).filter(x => !/^Largo: /.test(x.txt || '')), exigir: (g.exigir || []).filter(x => !/^el largo: /.test(x.txt || '')) } : g;
+  return g1 && g1.cierreAngel ? { ...g1, prohibir: (g1.prohibir || []).filter(x => x.src !== P.VISITA_V468_SRC) } : g1;
+};
+const conOferta = (texto, gestor) => P.ponerOfertaV468(texto, gestor && gestor.cierreAngel ? gestor.cierreAngel.oferta : '');
+const revisar = (texto, entrada, gestor) => G.validarSalidaIA(conOferta(texto, gestor), opcionesDe(entrada, sinLargo(gestor)));
 const criticos = gr => gr.criticos.map(r => r.id + ': ' + r.detalle.slice(0, 160)).join(' | ');
 {
   const e0 = entradaCon();
@@ -1875,7 +1883,8 @@ console.log('\nK · r3: lo de la fase real 1 (PAX, «Qué buscas», la entrada, 
   // K4 · La nota: lo que escogía el ángulo, en líneas concretas después de los ejemplos (d24, d25).
   {
     const sN = conEjemplos(entradaCon({ contexto: 'cobra los viernes, trabaja en el mercado' })).systemPrompt;
-    ok(trasEj(sN, 'Que te diga a qué hora (o qué día) le encuentras') && trasEj(sN, 'No le pidas que sea hoy') && !/\bhoy\b/.test(secK(sN, 'Qué buscas')),
+    // (v468 · Con la oferta de pasar al final, la línea pide el día o la hora sin la visita.)
+    ok(trasEj(sN, P.CIERRE_V468 ? 'Que te diga qué día o a qué hora le queda mejor' : 'Que te diga a qué hora (o qué día) le encuentras') && trasEj(sN, 'No le pidas que sea hoy') && !/\bhoy\b/.test(secK(sN, 'Qué buscas')),
       '«cobra los viernes, trabaja en el mercado» (d24): que te diga a qué hora y no pedirle que sea hoy, después de los ejemplos, y sin «hoy» en «Qué buscas»');
     const sV = conEjemplos(entradaCon({ contexto: 'tiene un perro bravo en la entrada' })).systemPrompt;
     ok(sV.indexOf('## Lo que sabes de este cliente') > sV.lastIndexOf('\nEjemplo ') && sV.lastIndexOf('\nEjemplo ') > 0, 'lo que ningún lector reconoció de la nota va después de los ejemplos (posicional)');
@@ -1907,7 +1916,10 @@ console.log('\nK · r3: lo de la fase real 1 (PAX, «Qué buscas», la entrada, 
     const sAn = conEjemplos(entradaCon({ tono: 'alta' }), new Date('2026-10-02T02:00:00Z')).systemPrompt;
     // (v466 · Con PIDE_REQUERIDO, «a recibir su pago».)
     const RECIBE = P.PIDE_REQUERIDO ? 'paso a su domicilio a recibir su pago' : 'paso a su domicilio a recibirle su abono';
-    ok(trasEj(sA, `(por ejemplo: «Hoy ${RECIBE}», con tus palabras)`) && trasEj(sAn, `«Mañana ${RECIBE}»`),
+    // (v468 · Con la oferta de pasar al final, Alta ya no da «Hoy paso a su domicilio…»: la visita va en la oferta.)
+    if (P.CIERRE_V468) ok(!/(?:Hoy|Mañana) paso a su domicilio/.test(sA + sAn) && trasEj(sA, 'Al final, antes de la despedida, tal cual: «') && trasEj(sAn, 'Al final, antes de la despedida, tal cual: «'),
+      'Presión Alta: sin «Hoy paso a su domicilio» ni «Mañana…»; la visita va en la oferta del final, después de los ejemplos');
+    else ok(trasEj(sA, `(por ejemplo: «Hoy ${RECIBE}», con tus palabras)`) && trasEj(sAn, `«Mañana ${RECIBE}»`),
       `Presión Alta: el ejemplo de cómo se dice («Hoy ${RECIBE}»; de noche, «Mañana…»), después de los ejemplos`);
   }
 

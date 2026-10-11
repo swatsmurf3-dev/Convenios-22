@@ -95,7 +95,8 @@
 
 import { PLANTILLAS, CLIENTES_DE_EJEMPLO, noDisponible, renderPlantilla, cuentaComoAngel, franjaDeHora, generoDeTrato, GENERO,
          decidirTipo, primeraFraseDe, arranqueDe, fnv, nombreDudoso, nombreInseguro } from './banco-angel.mjs';
-import { armarGestorIA, ahoraLocal, nombreParaSaludarIA, enDiaDeNota, TONO_POR_PRESION, EXPLICA_TONO_SRC } from './prompt-gestor.mjs';
+import { armarGestorIA, ahoraLocal, nombreParaSaludarIA, enDiaDeNota, TONO_POR_PRESION, EXPLICA_TONO_SRC,
+         CIERRE_V468, cierreDelCasoV468, elegirCierreV468, leerPalancaCierreV468, palancaCierreDeV468 } from './prompt-gestor.mjs';
 import { claveHistorialDeIA, turnosDesdeIA, turnosVigentesIA } from '../../www/ia-entrada.js';
 import { FRASES_AJENAS_AL_GESTOR, loQueNoVaAngelIA } from '../../www/ia-guardrail.js';
 
@@ -323,13 +324,13 @@ export function seguimientoDelModelo(entrada) {
 export function memoriaDeEjemplos(entrada, crudo, ahoraMs, c) {
   const mem = (entrada && entrada.memoria) || {};
   const valor = palancaEjDe(entrada);
-  const aperturas = [];
-  let en = false;
+  const aperturas = [], cierres = [];
+  let en = false, enC = false;
   for (const l of String(mem.variedad || '').split('\n')) {
-    if (/^Aperturas recientes/.test(l)) { en = true; continue; }
-    if (/^Cierres recientes/.test(l)) { en = false; continue; }
-    const m = en && l.match(/^· "(.*)"$/);
-    if (m) aperturas.push(m[1]);
+    if (/^Aperturas recientes/.test(l)) { en = true; enC = false; continue; }
+    if (/^Cierres recientes/.test(l)) { en = false; enC = true; continue; }
+    const m = (en || enC) && l.match(/^· "(.*)"$/);
+    if (m) (en ? aperturas : cierres).push(m[1]);
   }
   const desdeCliente = [];
   let conHistorial = false;
@@ -342,7 +343,9 @@ export function memoriaDeEjemplos(entrada, crudo, ahoraMs, c) {
     const turnos = Array.isArray(crudos) ? turnosVigentesIA(crudos, ahoraMs) : [];
     for (let i = turnos.length - 1; i >= 0 && turnos[i] && turnos[i].quien !== 'cliente'; i--) if (turnos[i].quien === 'gestor') desdeCliente.unshift(turnos[i]);
   }
-  return { ej: leerPalancaEj(valor), aperturas, desdeCliente, conHistorial, recientesEj: ejemplosRecientesDe(crudo) };
+  // (v468: los cierres recientes de todos y la palanca del cierre de este cliente.)
+  return { ej: leerPalancaEj(valor), aperturas, desdeCliente, conHistorial, recientesEj: ejemplosRecientesDe(crudo),
+           ...(CIERRE_V468 ? { cierres, cierreUsado: leerPalancaCierreV468(palancaCierreDeV468(mem.palancasGastadas)) } : {}) };
 }
 
 // r3 · El trato que el gestor tecleó delante del nombre («Sra. Patricia Leal»
@@ -519,11 +522,18 @@ export function elegirEjemplosAngel({ c, entrada, crudo = null, ahora } = {}) {
   // r3 · La entrada (el saludo y, en el primero, la presentación), tal cual.
   const tn = nombre ? (trato ? `${trato} ${nombre}` : nombre) : '';
   const entradaEj = elegirEntrada({ tipo, franja, tn, yo, semilla, fecha, recientes: m.aperturas });
+  // v468 · El cierre (la oferta de pasar, tal cual, y la despedida), sin repetir
+  // los de sus últimos mensajes; nada si la nota dice cuándo pasas o prohíbe la oferta.
+  const cc = cierreDelCasoV468(c);
+  let cierre = cc.aplica ? elegirCierreV468({ firme: cc.firme, franja, semilla, fecha, tipo, usadas: m.cierreUsado,
+                                              anteriores: m.desdeCliente.map(x => String((x && x.texto) || '')), recientes: m.cierres }) : null;
+  if (cierre && prohibeNota.length && loQueNoVaAngelIA(cierre.oferta, { prohibir: prohibeNota }).prohibidas.length) cierre = null;
   return {
-    tipo, ids: nuevos, textos: elegidos.map(texto), palanca, entrada: entradaEj,
+    tipo, ids: nuevos, textos: elegidos.map(texto), palanca, entrada: entradaEj, ...(CIERRE_V468 ? { cierre } : {}),
     yo, yoPila, nombre, trato, cuenta, franja, minutos: dt.minutos, porque: dt.porque, diaEj,
     deEjemplo: { nombres: ejemplosTodos.map(x => x.nombre).filter(Boolean), cuentas: ejemplosTodos.map(x => x.cuenta), montos: ejemplosTodos.map(x => x.monto) },
-    diag: { disponibles: pool.length, fuera, reinicio, vistos: vistos.length, conHistorial: m.conHistorial, nombreInseguro: inseguro || '' },
+    diag: { disponibles: pool.length, fuera, reinicio, vistos: vistos.length, conHistorial: m.conHistorial, nombreInseguro: inseguro || '',
+            ...(CIERRE_V468 ? { cierre: cierre ? cierre.o + '/' + cierre.d : (cc.porque || 'lo prohíbe la nota') } : {}) },
   };
 }
 

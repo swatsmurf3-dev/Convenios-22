@@ -263,11 +263,14 @@ if (!forzar) {
         execFileSync('bash', ['-c', `git -C "${RAIZ}" archive "${baseGit}" netlify www | tar -x -C "${dir}"`]);
         const v466 = enProceso(['--matriz', dir], {});
         rmSync(dir, { recursive: true, force: true });
+        // (v468 · Contra la v466, con el cierre que ofrece pasar también apagado: CONVAU_CIERRE.)
+        const apaH = enProceso(['--matriz', RAIZ], { CONVAU_NOCONTESTA: 'apagado', CONVAU_CIERRE: 'apagado' });
         const corto = execFileSync('git', ['-C', RAIZ, 'rev-parse', '--short', baseGit], { encoding: 'utf8' }).trim();
         if (v466.error) mal('no se pudo correr la matriz en la v466: ' + v466.error);
+        else if (apaH.error) mal('no se pudo correr la matriz apagada con el cierre apagado: ' + apaH.error);
         else {
-          const dif = apa.filas.filter((f, i) => JSON.stringify(f) !== JSON.stringify(v466.filas[i])).map(f => f.id);
-          ok(!dif.length && v466.filas.length === apa.filas.length, `apagado = la v466 (${corto}) byte por byte en los ${apa.filas.length} prompts (system, user y revisión)`, dif.join(' '));
+          const dif = apaH.filas.filter((f, i) => JSON.stringify(f) !== JSON.stringify(v466.filas[i])).map(f => f.id);
+          ok(!dif.length && v466.filas.length === apaH.filas.length, `apagado = la v466 (${corto}) byte por byte en los ${apaH.filas.length} prompts (system, user y revisión)`, dif.join(' '));
           negativa(v466.filas.filter(f => /^(?:dos|tres|doce)\//.test(f.id) && /No contestó tus últimos mensajes/.test(f.sys || '')).length === n,
                    'la v466 sí decía «No contestó…» por la memoria (A, B y D saldrían rojo sobre ella)');
         }

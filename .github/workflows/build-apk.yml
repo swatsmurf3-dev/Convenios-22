@@ -2509,6 +2509,14 @@ jobs:
         run: |
           node herramientas/no-contesta-v467.mjs --sin-historia
 
+      # Paso propio (v468): el cierre ofrece pasar a su domicilio, no lo anuncia.
+      # Lo que pide termina en su pago; al final, la oferta tal cual (rotada por
+      # JS) y la despedida; sus 60 sin la visita; el banco con la oferta; con
+      # CONVAU_CIERRE=apagado, rojo.
+      - name: Validar el cierre que ofrece pasar (cierre-v468)
+        run: |
+          node herramientas/cierre-v468.mjs --sin-historia
+
       # Paso propio (v418): el modo crudo de armar-prompt. La ficha, la
       # negociacion v1 y el numero libre de la hoja mandan los datos tal
       # cual y el servidor arma la entrada con www/ia-entrada.js, el mismo
