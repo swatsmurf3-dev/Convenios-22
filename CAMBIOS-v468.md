@@ -209,6 +209,22 @@ Seis esperaban la forma de la v467. Se adaptaron sin cambiar lo que prueban:
 - **`compilar-local.py` en verde:** 8,2 min, con las pruebas de Kotlin, el paso nuevo y el APK,
   sobre los mismos archivos del commit.
 
+### Con la historia de git (fuera del CI)
+
+- `cierre-v468` 70/0: apagado = la v467 (`99e285a`) byte por byte en los 40 prompts (system, user,
+  revisión y palancas).
+- `requerido-v466` 41/0: apagado = la v465 byte por byte en 51 prompts. Se había roto: con la v466
+  apagada la v468 seguía encima. Por eso ahora va sobre ella.
+- `no-contesta-v467` 28/0, `tono-presion` 59/0, `cobro-v464` 57/0 y `armar-final` en verde.
+- **Preexistentes, no de esta versión:** fallan igual, en los mismos casos, que en la v467:
+  - `banco-angel` contra la v431 (2);
+  - `ejemplos-angel` contra la v459 (1);
+  - `recados-banco` contra la anterior al banco de recados (2);
+  - `nota-del-gestor` contra la v429 (1);
+  - `entrada-cruda` (9) y `neg-libre-servidor` (10) contra `5da6a4f`.
+
+  El CI las salta con `--sin-historia`.
+
 ## Límites
 
 - **Las ofertas son frases fijas** (cinco y tres): van tal cual para que la IA no las deforme. Si
