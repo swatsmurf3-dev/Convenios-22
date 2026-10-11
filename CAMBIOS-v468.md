@@ -248,24 +248,32 @@ Seis esperaban la forma de la v467. Se adaptaron sin cambiar lo que prueban:
 
 ### Los pasos del CI
 
-En la r1 (la r2 se está corriendo):
+Con la r2:
 
-- **Los 35 pasos node dan rc=0 con la v468 encendida** (con la prueba nueva, 68/0).
-- **Con `CONVAU_CIERRE=apagado`, los 35 también dan rc=0.** La prueba nueva, apagada, prueba solo
-  el interruptor (7/0).
-- `pasos-del-ci.py` en verde (63 bloques run) y el YAML se lee bien.
+- **Los 35 pasos node dan rc=0 con la v468 encendida** (la prueba nueva, 77/0). En la corrida,
+  `ejemplos-angel` salió rojo en dos comprobaciones que esperaban la r1 (la nota con su día aún sin
+  oferta). Se adaptaron y, corrida otra vez, da 273/0.
+- `node --check` en todo el JS que cambió.
+
+En la r1:
+
+- Los 35 pasos node dieron rc=0 encendida (la prueba nueva, 68/0) y con `CONVAU_CIERRE=apagado`
+  (la prueba nueva, apagada, prueba solo el interruptor: 7/0).
+- `pasos-del-ci.py` en verde (63 bloques run) y el YAML se lee bien. La r2 no toca el workflow.
 - `node --check` en todo el JS que cambió (los de `www/` como `.mjs`), y `armar-prompt` importa.
 - **`compilar-local.py` en verde:** 8,2 min, con las pruebas de Kotlin, el paso nuevo y el APK,
-  sobre los mismos archivos del commit.
+  sobre los mismos archivos del commit. La r2 no toca Kotlin, XML ni el workflow.
 
 ### Con la historia de git (fuera del CI)
 
-- `cierre-v468` 70/0: apagado = la v467 (`99e285a`) byte por byte en los 40 prompts (system, user,
-  revisión y palancas).
+- `cierre-v468` 79/0 con la r2 (70/0 en la r1): apagado = la v467 (`99e285a`) byte por byte en
+  los 40 prompts (system, user, revisión y palancas).
 - `requerido-v466` 41/0: apagado = la v465 byte por byte en 51 prompts. Se había roto: con la v466
   apagada la v468 seguía encima. Por eso ahora va sobre ella.
-- `no-contesta-v467` 28/0, `tono-presion` 59/0, `cobro-v464` 57/0 y `armar-final` en verde.
-- **Preexistentes, no de esta versión:** fallan igual, en los mismos casos, que en la v467:
+- `no-contesta-v467` 28/0, `tono-presion` 59/0, `cobro-v464` 57/0 y `armar-final` en verde (en la
+  r1 y en la r2).
+- **Preexistentes, no de esta versión:** fallan igual, en los mismos casos, que en la v467 (en la r1
+  y en la r2):
   - `banco-angel` contra la v431 (2);
   - `ejemplos-angel` contra la v459 (1);
   - `recados-banco` contra la anterior al banco de recados (2);
