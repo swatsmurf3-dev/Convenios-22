@@ -48,7 +48,7 @@ en minúsculas (`fifolio` en `IndicadoresSimpliRoute`).
 
 | Campo | Columna | Regla |
 |---|---|---|
-| `pagoRequerido` | `PedidoRefCU.fnPagoReqCU` | Ya es del cliente y se repite en cada crédito: no se suma `fnPagoReqCU`. Es la suma de `fnPagoReq` de sus créditos **vencidos** (`fiIndVencida` 1): 47 de 47 en el AdnPock7 del 9-oct. Un crédito no vencido no cuenta, aunque traiga `fnPagoReq`. Si viene en 0 con un crédito no vencido que sí trae cifra, el PAX **sí** enseña un requerido, pero no es exacto: el 9-oct el crédito decía $290 y el PAX $291. Se escribe el 0 del banco, se avisa con el nombre y el gestor captura la cifra del PAX; no se suma por cuenta propia |
+| `pagoRequerido` | `PedidoRefCU.fnPagoReqCU` | Ya es del cliente y se repite en cada crédito: no se suma `fnPagoReqCU`. Es la suma de `fnPagoReq` de sus créditos **vencidos** (`fiIndVencida` 1): 47 de 47 en el AdnPock7 del 9-oct. Un crédito no vencido no cuenta, aunque traiga `fnPagoReq`. Si viene en 0 con un crédito no vencido que sí trae cifra, el PAX **sí** enseña un requerido, pero no es exacto: el 9-oct el crédito decía $290 y el PAX $291. Se escribe el 0 del banco, se avisa con el nombre y el gestor captura la cifra del PAX; no se suma por cuenta propia. **En las cargas siguientes esa cifra del PAX se conserva** mientras el banco siga dando 0 con crédito no vencido, aunque su dato sea más nuevo (11-oct: $3,422 y $291) |
 | `pagoSugerido` | `Cliente_CreditoCU.fnPagoSugerido` | Tal cual |
 | `diasAtraso` | `PedidoRefCU.fdFecPrimRecAtr` | Fecha del dato − el `fdFecPrimRecAtr` **más antiguo** de sus créditos (CLAUDE.md §10) |
 | `fechaUltAbono` | `PedidoRefCU.fdFechaUltAbonoCU` | AAAA-MM-DD. Si viene vacía, la `fdFechaUltAbono` más reciente de sus créditos |
