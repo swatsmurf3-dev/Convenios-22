@@ -15,19 +15,22 @@
 //       firmes (sin él); cinco días seguidos al mismo cliente, cinco ofertas
 //       distintas; ni la oferta de sus últimos cuatro mensajes ni la despedida
 //       de su último; la palanca y los textos (los de antes de la v468)
-//   B · cuándo va (cierreDelCasoV468): sin oferta si la nota dice cuándo
-//       pasas (el día o la franja), su oración o lo que busca habla de tu
-//       paso, o si niega tu visita, también como orden («no lo visites», «ya
-//       no pasar»; «no pases hoy» es cuándo); con la frase de siempre de los
-//       lectores («le ofreces pasar a su domicilio») o si la nota dice su
-//       horario o que cobra otro día (que te diga qué día o a qué hora le
-//       queda mejor), sí
+//   B · cuándo va (cierreDelCasoV468): sin oferta si su oración o lo que
+//       busca la nota habla de tu paso, o si niega tu visita, también como
+//       orden («no lo visites», «ya no pasar»; «no pases hoy» es cuándo); con
+//       la frase de siempre de los lectores («le ofreces pasar a su
+//       domicilio») o si la nota dice su horario o que cobra otro día (que te
+//       diga qué día o a qué hora le queda mejor), sí; r2: si la nota dice
+//       cuándo pasas, también, con ese día
 //   C · el prompt, por el servidor (armar-prompt), en una matriz de chips: sin
 //       la visita en «Qué buscas», en Alta, en Suave ni en Detallado; la oferta
 //       tal cual al final («Además») y en lo que va tal cual; la despedida que
 //       escogió JS en el Formato; sus ejemplos sin la visita; el orden no
 //       empieza por tu paso; la palanca 'angel-cierre:', que se arrastra en
-//       los mensajes sin oferta (la bolsa guarda dos rondas)
+//       los mensajes sin oferta (la bolsa guarda dos rondas); r2: el día de
+//       tu paso en la oferta (la nota, o mañana de noche), la despedida de JS
+//       también sin oferta y, con el largo en palabras, sin el conteo de
+//       oraciones
 //   D · la revisión: el obediente pasa; la visita en otra parte es de forma
 //       (la relajada la deja); sin la oferta, no pasa; «algún abono» en la
 //       oferta no es el parcial, fuera de ella sí
@@ -97,7 +100,7 @@ async function soloPrompt(AP, crudo) {
 // sin él, null si no aplica).
 const MATRIZ = [];
 for (const tono of ['suave', 'media', 'alta']) for (const etapa of ['visita', 'seguimiento']) for (const hora of [11, 16, 20])
-  MATRIZ.push({ id: `${etapa}/${tono}/${hora}`, hoja: { tono, etapa }, hora, oferta: tono === 'alta' ? 'firme' : 'normal' });
+  MATRIZ.push({ id: `${etapa}/${tono}/${hora}`, hoja: { tono, etapa }, hora, oferta: tono === 'alta' ? 'firme' : 'normal', dia: hora === 20 ? 'mañana' : '' });
 for (const ext of ['corto', 'detallado']) for (const tono of ['suave', 'media', 'alta'])
   MATRIZ.push({ id: `visita/${tono}/${ext}`, hoja: { tono, extension: ext }, hora: 11, oferta: tono === 'alta' ? 'firme' : 'normal' });
 MATRIZ.push(
@@ -109,8 +112,8 @@ MATRIZ.push(
   { id: 'molesto', hoja: { contexto: 'se molesta cuando le escribo' }, hora: 11, oferta: 'normal' },
   { id: 'buen-cliente', hoja: { contexto: 'siempre cumple, es buen cliente' }, hora: 11, oferta: 'normal' },
   { id: 'promesa', hoja: { contexto: 'quedo de dar abono de 500 el lunes y no cumplio' }, hora: 11, oferta: 'normal' },
-  { id: 'nota-viernes', hoja: { contexto: 'el viernes paso por su casa' }, hora: 11, oferta: null },
-  { id: 'nota-tarde', hoja: { contexto: 'solo esta en la tarde' }, hora: 11, oferta: null },
+  { id: 'nota-viernes', hoja: { contexto: 'el viernes paso por su casa' }, hora: 11, oferta: 'normal', dia: 'el viernes' },
+  { id: 'nota-tarde', hoja: { contexto: 'solo esta en la tarde' }, hora: 11, oferta: 'normal', dia: 'en la tarde' },
   { id: 'nota-horario', hoja: { contexto: 'trabaja de noche' }, hora: 11, oferta: 'normal' },
   { id: 'nota-cobra', hoja: { contexto: 'cobra los viernes, trabaja en el mercado' }, hora: 11, oferta: 'normal' },
   { id: 'nota-no-visita', hoja: { contexto: 'no quiere que pase a su domicilio' }, hora: 11, oferta: null },
@@ -118,7 +121,7 @@ MATRIZ.push(
   { id: 'dialogo', hoja: { etapa: 'dialogo' }, hora: 11, oferta: null },
   { id: 'notificacion', hoja: { etapa: 'notificacion', atraso: '35' }, hora: 11, oferta: null },
 );
-const NO_APLICA = /^(?:nota-viernes|nota-tarde|dialogo|notificacion)$/;
+const NO_APLICA = /^(?:dialogo|notificacion)$/;
 // «No quiere que pase a su domicilio»: hasta la v467 todos sus ejemplos ofrecían
 // pasar, ninguno quedaba y salía la v459; sin la visita en sus 60, salen sus
 // ejemplos, sin oferta (la nota la prohíbe).
@@ -159,6 +162,7 @@ const reglas = ON || forzar;
 if (!reglas) console.log('· CIERRE_V468 está apagado en este proceso (CONVAU_CIERRE=apagado o el interruptor en false): solo se prueba el interruptor (H).');
 
 const OFERTAS = (P.OFERTAS_V468 || []).map(o => o.t), FIRMES = (P.FIRMES_V468 || []).map(o => o.t);
+const DESPEDIDAS = Object.values(P.DESPEDIDAS_V468 || {}).flat().map(d => d.t);
 const sinAc = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const seccion = (sys, nombre) => { const i = sys.indexOf('## ' + nombre); if (i < 0) return ''; const j = sys.indexOf('\n## ', i + 3); return sys.slice(i, j < 0 ? undefined : j); };
 // La visita en un texto, fuera de lo que va tal cual (como la revisión).
@@ -222,6 +226,12 @@ if (reglas) {
   ok(firmes.every(c => FIRMES.includes(c.oferta) && /noche/.test(c.despedida)), 'firme: de las tres sin «algún abono»; de noche, la despedida de la noche');
   const otraVez = P.elegirCierreV468({ franja: 'manana', semilla: CUENTA, fecha: DIAS[0], tipo: 'primer' });
   ok(otraVez.oferta === cinco[0].oferta && otraVez.despedida === cinco[0].despedida, 'los mismos datos dan el mismo cierre (determinista)');
+  // r2 · Sin oferta, la despedida igual rota y las ofertas que ya salieron siguen en la palanca.
+  const so = P.elegirCierreV468({ franja: 'manana', semilla: 'x', fecha: '8/10/2026', tipo: 'primer', usadas: { o: ['disp', 'tiene'], d: 'buen' }, sinOferta: true });
+  ok(so.oferta === '' && so.despedida && so.d !== 'buen' && so.palanca === 'disp.tiene|' + so.d, 'sin oferta: la despedida rota (no la de su último) y las ofertas que ya salieron siguen en la palanca', JSON.stringify(so));
+  const od = P.ofertaConDiaV468(OFERTAS[0], 'el viernes');
+  ok(od === 'Si requiere o está en su disponibilidad dar algún abono, el viernes puedo pasar a su domicilio si lo necesita.' && P.ofertaConDiaV468(OFERTAS[0], '') === OFERTAS[0],
+    'el día de tu paso va delante de «puedo» («…, el viernes puedo pasar a su domicilio si lo necesita.»); sin día, tal cual', od);
   const clientes = Array.from({ length: 30 }, (_, i) => P.elegirCierreV468({ franja: 'manana', semilla: '01-01-09300-' + (1774740 + i), fecha: JUE, tipo: 'primer' }).o);
   ok(new Set(clientes).size === 5 && Math.max(...[...new Set(clientes)].map(o => clientes.filter(x => x === o).length)) <= 12,
     `30 clientes el mismo día: salen las cinco, ninguna en más de 12 (${[...new Set(clientes)].map(o => o + '×' + clientes.filter(x => x === o).length).join(' ')})`);
@@ -244,8 +254,8 @@ if (reglas) {
   ok(P.cierreDelCasoV468(cA).firme && P.cierreDelCasoV468(cS).firme, 'Alta y el pago sugerido: firme');
   ok(cNA && cNA.presion !== 'alta' && P.cierreDelCasoV468(cNA).firme, 'Alta en «No sé si ya pagó» (la situación la encaja a Media; manda el chip que tocó): firme');
   const conNota = n => P.cierreDelCasoV468(caso({ contexto: n }));
-  for (const n of ['el viernes paso por su casa', 'solo esta en la tarde'])
-    ok(!conNota(n).aplica, `la nota dice cuándo pasas («${n}»): sin oferta (manda la nota)`, conNota(n).porque);
+  for (const [n, dia] of [['el viernes paso por su casa', 'el viernes'], ['solo esta en la tarde', 'en la tarde']])
+    ok(conNota(n).aplica && conNota(n).dia === dia, `r2 · la nota dice cuándo pasas («${n}»): con oferta, con ese día («${dia}»)`, JSON.stringify(conNota(n)));
   for (const n of ['siempre cumple, es buen cliente', 'quedo de dar abono de 500 el lunes y no cumplio', 'trabaja de noche', 'cobra los viernes, trabaja en el mercado'])
     ok(conNota(n).aplica, `«${n}» (su lector agrega «que te diga a qué hora…»): con oferta`, conNota(n).porque);
   ok(P.BUSCA_OFRECE_V468.test('Que hoy dé su abono. Sin presionar y sin preguntarle directo: le ofreces pasar a su domicilio.') && !P.BUSCA_OFRECE_V468.test('Que te diga qué día pasas a su domicilio por su abono.'),
@@ -265,7 +275,7 @@ if (reglas) {
   for (const k of MATRIZ) filas.push({ k, j: await soloPrompt(AP, crudoDe({ hoja: k.hoja, ahora: aLas(JUE, k.hora) })) });
   const con = filas.filter(f => f.k.oferta), sin = filas.filter(f => !f.k.oferta);
   const lleva = f => !!(f.j.gestor && f.j.gestor.cierreAngel && f.j.gestor.cierreAngel.oferta);
-  ok(con.every(lleva) && sin.every(f => !lleva(f)), `la oferta va en los ${con.length} casos que la llevan y en ninguno de los ${sin.length} que no (la nota dice cuándo pasas —el día o la franja— o que no quiere que pases; el diálogo; la notificación)`,
+  ok(con.every(lleva) && sin.every(f => !lleva(f)), `la oferta va en los ${con.length} casos que la llevan y en ninguno de los ${sin.length} que no (la nota dice que no quiere que pases; el diálogo; la notificación)`,
      [...con.filter(f => !lleva(f)), ...sin.filter(lleva)].map(f => f.k.id).join(' '));
   const malos = { busca: [], alta: [], tal: [], formato: [], ej: [], orden: [], palanca: [], conjunto: [], literal: [] };
   for (const { k, j } of con.filter(lleva)) {
@@ -277,7 +287,7 @@ if (reglas) {
     if ((j.gestor.textosEjemplo || []).some(t => VISITA.test(fuera(t)))) malos.ej.push(k.id);
     if (j.gestor.ordenAngel === 'paso') malos.orden.push(k.id);
     if (!(j.palancas || []).some(p => p.startsWith(P.PALANCA_CIERRE_V468))) malos.palanca.push(k.id);
-    if ((k.oferta === 'firme' ? FIRMES : OFERTAS).indexOf(ci.oferta) < 0) malos.conjunto.push(k.id + ' (' + ci.oferta.slice(0, 30) + ')');
+    if ((k.oferta === 'firme' ? FIRMES : OFERTAS).map(t => P.ofertaConDiaV468(t, k.dia || '')).indexOf(ci.oferta) < 0) malos.conjunto.push(k.id + ' (' + ci.oferta.slice(0, 40) + ')');
     if (!(j.gestor.literales || []).includes(ci.oferta)) malos.literal.push(k.id);
   }
   ok(!malos.busca.length, '«Qué buscas» ya no pide pasar a su domicilio', malos.busca.join(' '));
@@ -294,20 +304,35 @@ if (reglas) {
   const hc = filas.find(f => f.k.id === 'nota-cobra').j.systemPrompt;
   ok(/Que te diga qué día o a qué hora le queda mejor\./.test(hc) && !/le encuentras/.test(hc),
     '«cobra los viernes»: se queda «que te diga qué día o a qué hora le queda mejor», sin la visita (va en la oferta)');
-  const nota = filas.find(f => f.k.id === 'nota-viernes').j.systemPrompt;
-  ok(/viernes/.test(nota) && /domicilio/.test(nota), 'con la nota que dice cuándo pasas, el prompt sigue diciendo tu paso (como la v467)');
+  // r2 · La nota que dice cuándo pasas y la noche: la oferta con ese día; lo que pide, sin la visita.
+  const conDia = ['nota-viernes', 'nota-tarde', 'visita/media/20', 'seguimiento/alta/20'].map(id => filas.find(f => f.k.id === id));
+  ok(conDia.every(f => f.j.gestor.cierreAngel && f.j.gestor.cierreAngel.oferta.includes(f.k.dia + ' puedo pasar a su domicilio') && !/domicilio/.test(seccion(f.j.systemPrompt, 'Qué buscas'))),
+    'r2 · la nota que dice cuándo pasas y la noche: la oferta con ese día («…, el viernes / en la tarde / mañana puedo pasar a su domicilio…») y lo que pide sin la visita',
+    conDia.map(f => f.k.id + ': ' + (f.j.gestor.cierreAngel || {}).oferta).join(' | '));
+  // r2 · Sin oferta, la despedida de JS también (el Formato y la revisión).
+  const sinOf = ['nota-no-visita', 'nota-no-lo-visites'].map(id => filas.find(f => f.k.id === id).j);
+  ok(sinOf.every(j => j.gestor.cierreAngel && !j.gestor.cierreAngel.oferta && DESPEDIDAS.includes(j.gestor.cierreAngel.despedida)
+                      && j.systemPrompt.includes(`sin nada después: «${j.gestor.cierreAngel.despedida}»`) && (j.palancas || []).some(x => x.startsWith(P.PALANCA_CIERRE_V468))),
+    'r2 · sin oferta («no quiere que pases»), la despedida de JS también: en el Formato, en la revisión y en la palanca', sinOf.map(j => JSON.stringify(j.gestor.cierreAngel)).join(' | '));
+  // r2 · Con el largo en palabras (el tono), sin el conteo de oraciones: contaba la entrada y la oferta.
+  const conLibres = filas.filter(f => f.j.gestor && f.j.gestor.forma === 'angel' && f.j.gestor.libres).map(f => f.k.id);
+  ok(!conLibres.length, 'r2 · con el largo en palabras, la revisión ya no cuenta oraciones (en Corto avisaba siempre: la entrada son dos)', conLibres.join(' '));
   const nv = filas.find(f => f.k.id === 'nota-no-visita').j;
-  ok(nv.gestor && nv.gestor.forma === 'angel' && !nv.gestor.cierreAngel && !/Al final, antes de la despedida/.test(nv.systemPrompt) && (nv.gestor.textosEjemplo || []).every(t => !/domicilio/.test(t)),
+  ok(nv.gestor && nv.gestor.forma === 'angel' && !(nv.gestor.cierreAngel && nv.gestor.cierreAngel.oferta) && !/Al final, antes de la despedida/.test(nv.systemPrompt) && (nv.gestor.textosEjemplo || []).every(t => !/domicilio/.test(t)),
     '«no quiere que pase a su domicilio»: ahora con sus ejemplos (ya no traen la visita), sin oferta; en la v467 era la v459', nv.gestor && nv.gestor.forma);
   const nl = filas.find(f => f.k.id === 'nota-no-lo-visites').j;
-  ok(nl.gestor && !nl.gestor.cierreAngel && !/Al final, antes de la despedida/.test(nl.systemPrompt) && (nl.gestor.prohibir || []).some(x => /no quiere que pases a su domicilio/.test(x.txt || '')),
+  ok(nl.gestor && !(nl.gestor.cierreAngel && nl.gestor.cierreAngel.oferta) && !/Al final, antes de la despedida/.test(nl.systemPrompt) && (nl.gestor.prohibir || []).some(x => /no quiere que pases a su domicilio/.test(x.txt || '')),
     '«no lo visites»: sin oferta, y la revisión no deja ofrecer pasar');
   // La marca de las ofertas que ya salieron se arrastra en los mensajes sin
   // oferta (la bolsa de palancas guarda dos rondas); con oferta, sigue la cadena.
   const memCi = { 'iaPalancas:-KV468': JSON.stringify([['angel-ej:p24.p19.p04.@hrykc', P.PALANCA_CIERRE_V468 + 'disp.tiene|buen']]) };
   const ciDe = j => (j.palancas || []).filter(x => typeof x === 'string' && x.startsWith(P.PALANCA_CIERRE_V468));
-  const sinOf = await soloPrompt(AP, crudoDe({ hoja: { contexto: 'el viernes paso por su casa' }, memoria: memCi, ahora: aLas(JUE, 11) }));
-  ok(ciDe(sinOf).join() === P.PALANCA_CIERRE_V468 + 'disp.tiene|buen', 'sin oferta (la nota dice cuándo pasas), la marca de las que ya salieron se arrastra', JSON.stringify(sinOf.palancas));
+  const sinOfM = await soloPrompt(AP, crudoDe({ hoja: { contexto: 'no lo visites' }, memoria: memCi, ahora: aLas(JUE, 11) }));
+  const sigueSin = P.leerPalancaCierreV468((ciDe(sinOfM)[0] || '').slice(P.PALANCA_CIERRE_V468.length));
+  ok(ciDe(sinOfM).length === 1 && sigueSin.o.join('.') === 'disp.tiene' && sigueSin.d && sigueSin.d !== 'buen',
+    'sin oferta («no lo visites»), las ofertas que ya salieron siguen en la marca, con la despedida nueva', JSON.stringify(sinOfM.palancas));
+  const otraForma = await soloPrompt(AP, crudoDe({ hoja: { etapa: 'notificacion', atraso: '35' }, memoria: memCi, ahora: aLas(JUE, 11) }));
+  ok(ciDe(otraForma).join() === P.PALANCA_CIERRE_V468 + 'disp.tiene|buen', 'en otra forma (la notificación), la marca de las que ya salieron se arrastra', JSON.stringify(otraForma.palancas));
   const conOf = await soloPrompt(AP, crudoDe({ memoria: memCi, ahora: aLas(JUE, 11) }));
   const sigue = P.leerPalancaCierreV468((ciDe(conOf)[0] || '').slice(P.PALANCA_CIERRE_V468.length));
   ok(ciDe(conOf).length === 1 && sigue.o.length === 3 && sigue.o[0] === 'disp' && sigue.o[1] === 'tiene' && !['disp', 'tiene'].includes(sigue.o[2]) && sigue.d !== 'buen',
@@ -342,6 +367,11 @@ if (reglas) {
   const crN = crudoDe({ ahora: aLas(JUE, 20) }), jN = await soloPrompt(AP, crN);
   const tN = obediente(jN.systemPrompt).replace(/dígame si hoy puede/, 'dígame si puede');
   ok(G.validarSalidaIA(tN, opcionesDe(crN, jN.gestor)).ok, 'de noche, el obediente (sin «hoy») con la oferta pasa', criticos(G.validarSalidaIA(tN, opcionesDe(crN, jN.gestor))));
+  // r2 · La nota que dice cuándo pasas: el obediente (su pago el viernes y la oferta con el viernes) pasa.
+  const crV = crudoDe({ hoja: { contexto: 'el viernes paso por su casa' } }), jV = await soloPrompt(AP, crV);
+  const tVi = obediente(jV.systemPrompt).replace(/dígame si hoy puede/, 'dígame si el viernes puede');
+  const grVi = G.validarSalidaIA(tVi, opcionesDe(crV, jV.gestor));
+  ok(grVi.ok, 'r2 · con «el viernes paso por su casa», el obediente (su pago el viernes y la oferta con el viernes) pasa', criticos(grVi) + ' · ' + tVi);
 }
 
 // ── E · el arreglo ────────────────────────────────────────────────────
@@ -372,6 +402,12 @@ if (reglas) {
     'la oferta dicha con otras palabras («…, con gusto paso a su domicilio…»): sale entera y queda la tal cual, una sola, sin pedazos sueltos', rp.join(' ‖ '));
   negativa(P.sinVisitaV468(`Si no, dígame si hoy puede realizar su pago. ${parecidas[0]}`).includes('Si tiene la disponibilidad de dar algún abono.'),
     'cortándole solo la cola (sinVisitaV468, la de sus 60), quedaba «Si tiene la disponibilidad de dar algún abono.» suelto');
+  // r2 · Sin oferta: la despedida de JS (si falta o es de otra hora) y ninguna oferta.
+  const gS = { franjaAngel: 'manana', literales: [], nombresCliente: ['Francisco'], cierreAngel: { oferta: '', despedida: '¡Que tenga buen día!' } };
+  const rS = ['Buenos días. Si no, dígame si hoy puede realizar su pago de *$1,250*.', 'Buenos días. Si no, dígame si hoy puede realizar su pago de *$1,250*. Que tenga una excelente tarde.']
+    .map(t => P.repararTextoAngel(t, gS).texto);
+  ok(rS.every(t => t.endsWith('*$1,250*. ¡Que tenga buen día!') && !OFERTAS.concat(FIRMES).some(o => t.includes(o))),
+    'r2 · sin oferta: la despedida que escogió JS (si falta o es de otra hora) y ninguna oferta', rS.join(' ‖ '));
   const conDato = 'Buenos días. Si no, confírmeme si hoy me recibe para pasar a su domicilio a recibir su pago de *$1,250*. Que tenga un excelente día.';
   ok(P.repararTextoAngel(conDato, g).texto.includes('*$1,250*'), 'la visita que trae el monto no se corta (el monto es de fondo: mejor otra vuelta que perderlo)');
 }
@@ -428,6 +464,9 @@ if (reglas) {
   const ant = P.anterioresDesdeIA('[MENSAJES QUE ESTA MISMA PERSONA YA TE LEYÓ]\n· "' + previo + '"', '', { angel: true });
   ok(ant.length === 1 && !ant[0].includes(OFERTAS[3]) && !/domicilio/.test(ant[0]) && /organizar el resto de mi día/.test(ant[0]),
     'sin la oferta ni la visita; lo demás se queda (la copia de lo demás se sigue viendo)', JSON.stringify(ant));
+  const previoDia = previo.replace(OFERTAS[3], P.ofertaConDiaV468(OFERTAS[0], 'el viernes'));
+  const antD = P.anterioresDesdeIA('[MENSAJES QUE ESTA MISMA PERSONA YA TE LEYÓ]\n· "' + previoDia + '"', '', { angel: true });
+  ok(antD.length === 1 && !/domicilio|disponibilidad/.test(antD[0]) && /organizar el resto de mi día/.test(antD[0]), 'r2 · y la oferta con su día («…, el viernes puedo pasar…»)', JSON.stringify(antD));
 }
 
 // ── H · el interruptor y la v467 ──────────────────────────────────────
@@ -455,6 +494,7 @@ if (!forzar) {
     const faltan = MATRIZ.filter(k => k.oferta && !cambia.includes(k.id)).map(k => k.id);
     ok(enc.filas.length === MATRIZ.length && !sobran.length, `encendido, donde no aplica solo cambian sus ejemplos (${MATRIZ.filter(k => NO_APLICA.test(k.id)).length} prompts; el diálogo y la notificación, iguales: ${['dialogo', 'notificacion'].every(id => !cambia.includes(id)) ? 'sí' : 'no'})`, sobran.join(' '));
     negativa(!faltan.length, `encendido, cambia en los ${MATRIZ.filter(k => k.oferta).length} que llevan la oferta (la comparación distingue)`, faltan.join(' '));
+    negativa(apa.filas.filter(f => f.gestor && f.gestor.forma === 'angel').every(f => Array.isArray(f.gestor.libres)), 'apagado, la revisión vuelve a contar oraciones (la r2 es la que lo quita)');
     const nvA = apa.filas.find(f => f.id === 'nota-no-visita'), nvE = enc.filas.find(f => f.id === 'nota-no-visita');
     ok(nvA && nvE && nvA.gestor.forma !== 'angel' && nvE.gestor.forma === 'angel', '«no quiere que pase a su domicilio»: apagado, la v459; encendido, sus ejemplos', `${nvA && nvA.gestor.forma} → ${nvE && nvE.gestor.forma}`);
     // Las órdenes («no lo visites»): con el interruptor apagado, el lector de la

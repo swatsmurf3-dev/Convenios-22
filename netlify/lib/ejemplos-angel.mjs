@@ -523,17 +523,19 @@ export function elegirEjemplosAngel({ c, entrada, crudo = null, ahora } = {}) {
   const tn = nombre ? (trato ? `${trato} ${nombre}` : nombre) : '';
   const entradaEj = elegirEntrada({ tipo, franja, tn, yo, semilla, fecha, recientes: m.aperturas });
   // v468 · El cierre (la oferta de pasar, tal cual, y la despedida), sin repetir
-  // los de sus últimos mensajes; nada si la nota dice cuándo pasas o prohíbe la oferta.
+  // los de sus últimos mensajes. Sin oferta si su oración o lo que busca la nota
+  // habla de tu paso, o si la nota la prohíbe; r2: la despedida, siempre.
   const cc = cierreDelCasoV468(c);
-  let cierre = cc.aplica ? elegirCierreV468({ firme: cc.firme, franja, semilla, fecha, tipo, usadas: m.cierreUsado,
-                                              anteriores: m.desdeCliente.map(x => String((x && x.texto) || '')), recientes: m.cierres }) : null;
-  if (cierre && prohibeNota.length && loQueNoVaAngelIA(cierre.oferta, { prohibir: prohibeNota }).prohibidas.length) cierre = null;
+  const deCierre = sinOferta => elegirCierreV468({ firme: cc.firme, franja, semilla, fecha, tipo, usadas: m.cierreUsado, sinOferta,
+                                                   anteriores: m.desdeCliente.map(x => String((x && x.texto) || '')), recientes: m.cierres });
+  let cierre = CIERRE_V468 ? deCierre(!cc.aplica) : null;
+  if (cierre && cierre.oferta && prohibeNota.length && loQueNoVaAngelIA(cierre.oferta, { prohibir: prohibeNota }).prohibidas.length) cierre = deCierre(true);
   return {
     tipo, ids: nuevos, textos: elegidos.map(texto), palanca, entrada: entradaEj, ...(CIERRE_V468 ? { cierre } : {}),
     yo, yoPila, nombre, trato, cuenta, franja, minutos: dt.minutos, porque: dt.porque, diaEj,
     deEjemplo: { nombres: ejemplosTodos.map(x => x.nombre).filter(Boolean), cuentas: ejemplosTodos.map(x => x.cuenta), montos: ejemplosTodos.map(x => x.monto) },
     diag: { disponibles: pool.length, fuera, reinicio, vistos: vistos.length, conHistorial: m.conHistorial, nombreInseguro: inseguro || '',
-            ...(CIERRE_V468 ? { cierre: cierre ? cierre.o + '/' + cierre.d : (cc.porque || 'lo prohíbe la nota') } : {}) },
+            ...(CIERRE_V468 ? { cierre: cierre && cierre.o ? cierre.o + '/' + cierre.d : `sin oferta (${cc.porque || 'lo prohíbe la nota'})/${cierre ? cierre.d : ''}` } : {}) },
   };
 }
 

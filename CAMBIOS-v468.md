@@ -41,10 +41,16 @@ su disponibilidad dar algún abono puedo pasar a su domicilio si lo necesita, qu
 - **No se repite con el mismo cliente:** no sale la oferta de sus últimos cuatro mensajes. Cinco
   días seguidos, cinco ofertas distintas. Si regeneras, sale otra: la que salió cuenta como usada
   aunque no la mandes.
-- **La despedida también rota:** «¡Que tenga buen día!» (la tuya, la que más sale: unas 4 de cada
-  10), «Que tenga un muy buen día.» y «Que tenga un excelente día.», con sus formas de la tarde y la
-  noche. No repite la del último mensaje que le generaste ni la del último que generaste para
-  cualquier cliente.
+- **El día de tu paso va en la oferta.** Si tu nota dice cuándo pasas («el viernes paso por su
+  casa», «solo está en la tarde»), la oferta lo lleva: «De acuerdo con lo que me diga, el viernes
+  puedo pasar a su domicilio para avanzar con algún abono.». De noche, sin nota, con «mañana».
+- **La despedida también rota, con oferta o sin ella:** «¡Que tenga buen día!» (la tuya, la que más
+  sale: unas 4 de cada 10), «Que tenga un muy buen día.» y «Que tenga un excelente día.», con sus
+  formas de la tarde y la noche. No repite la del último mensaje que le generaste ni la del último
+  que generaste para cualquier cliente.
+- **Ya no sale el aviso «⚠️ Se pidieron 3 a 5 oraciones tuyas y trae 6».** Desde la v461 el largo
+  se pide en palabras, pero la revisión seguía contando oraciones, incluidas las dos de la entrada:
+  en Corto avisaba casi siempre. Ahora el largo solo lo revisa la cuenta de palabras.
 
 Un ejemplo real, el mismo cliente el lunes (Visita hoy · Media):
 
@@ -56,9 +62,10 @@ Un ejemplo real, el mismo cliente el lunes (Visita hoy · Media):
 
 ### Cuándo no va la oferta
 
-- **Tu nota dice cuándo pasas** («el viernes paso por su casa», «solo está en la tarde») **o lo que
-  buscas con tu paso:** manda tu nota, como en la v467.
-- **Tu nota dice que no quiere que pases:** sin oferta, y la revisión no deja ofrecerla.
+- **Tu nota trae su propia oración sobre tu paso o lo que buscas con él** (por ejemplo, «pidió que
+  pasara el sábado»): manda tu nota, como en la v467, y la despedida es la que escoge JS.
+- **Tu nota dice que no quiere que pases:** sin oferta (con la despedida que escoge JS), y la
+  revisión no deja ofrecerla.
   - Ahora también se reconoce dicho como orden: «no lo visites», «no vayas a su casa», «no pases a
     cobrarle», «ya no pasar». «No pases hoy» sigue siendo cuándo, no si.
   - El lector de la nota es el mismo para todos los gestores: con esas notas, los mensajes de los
@@ -117,25 +124,60 @@ Los 10 casos de la ronda 1, dos veces, por el generador de la rama y el proxy de
 - La IA usó palabras que no son tuyas: «saldo vencido» (2), «liquidarlo», «ticket» y «aplicarlo» en
   la 1.ª; «aplicarlo» en la 2.ª. No son de esta versión y van aparte.
 
+### Con el modelo real, después de tu pregunta: 28 mensajes, 41 llamadas
+
+Angel: «¿Y funciona con los demás chips? Detallado, normal, etc. Y en el campo "Detalles a saber" no
+está funcionando también si escribo algo ahí». El mismo cliente, el jueves 8 a las 11:00, sin
+memoria: Corto y Detallado con Suave, Media y Alta, y siete notas («siempre cumple, es buen
+cliente», «trabaja de noche», «quedó de dar abono de 500 el lunes y no cumplió», «el viernes paso
+por su casa», «no lo visites, él te marca», «tiene un negocio de tacos en la esquina de su casa»,
+«cobra los viernes»).
+
+- **La 1.ª corrida (13 mensajes, 22 llamadas)** encontró tres cosas:
+  - con «el viernes paso por su casa» volvía lo viejo: «…su pago de *$1,250* para pasar a su
+    domicilio a recibirlo. Que tenga un excelente día.» (la r1 dejaba esa nota como la v467);
+  - sin oferta («el viernes…», «no lo visites») la despedida no rotaba: «Que tenga un excelente
+    día.»;
+  - en Corto, el aviso «⚠️ Se pidieron 3 a 5 oraciones tuyas y trae 6» en los cuatro.
+
+  Lo demás ya estaba bien: la oferta tal cual en los 6 de Corto y Detallado y en las notas que la
+  llevan, y ninguna otra visita.
+- **La 2.ª corrida, ya con el arreglo (15 mensajes, 19 llamadas)**, con «solo está en la tarde» y
+  uno de noche de más:
+  - «el viernes»: «…dígame si el viernes puede realizar su pago de *$1,250*. De acuerdo con lo que
+    me diga, el viernes puedo pasar a su domicilio para avanzar con algún abono. ¡Que tenga buen
+    día!»;
+  - «en la tarde» y, de noche, «mañana» en la oferta, con «¡Que tenga buena noche!»;
+  - «no lo visites»: sin oferta y con «¡Que tenga buen día!»;
+  - ningún aviso de oraciones; la oferta en los 13 que la llevan, ninguna otra visita y ninguno al
+    banco.
+- En las dos casi todos llevan la misma oferta: es el mismo cliente, el mismo día y sin memoria.
+  Con días o clientes distintos rota (la prueba de arriba y la del CI).
+
 ### La prueba nueva: `herramientas/cierre-v468.mjs` (en el CI)
 
-68 comprobaciones sin errores (70 con la historia de git):
+77 comprobaciones sin errores (79 con la historia de git):
 
 - **A · el cierre que escoge JS:**
   - las cinco ofertas y las tres firmes, todas con condición y sin «personalmente» ni «hoy»;
   - cinco días seguidos, cinco ofertas distintas;
   - ni la oferta de sus últimos cuatro mensajes ni la despedida del último (por la marca o, sin
     ella, por el texto);
-  - 30 clientes el mismo día: salen las cinco y ninguna más de 12 veces.
+  - 30 clientes el mismo día: salen las cinco y ninguna más de 12 veces;
+  - r2: sin oferta, la despedida igual rota y las ofertas que ya salieron siguen en la marca; el
+    día va delante de «puedo».
 - **B · cuándo va:**
   - Media sin nota, sí; Alta y el sugerido, la firme (también Alta en «No sé si ya pagó»);
-  - la nota que dice cuándo pasas, no; buen cliente, promesa, horario y «cobra los viernes», sí;
+  - la nota que dice cuándo pasas, sí, con ese día (r2); buen cliente, promesa, horario y «cobra los
+    viernes», sí;
   - la nota que niega tu visita como orden, no; «no pases hoy», «no pasar de 300 el abono» y «no ir
     a jurídico» no son eso.
 - **C · el prompt por el servidor, en 40 casos:** Suave, Media y Alta; Visita y «No sé si ya pagó»;
   mañana, tarde y noche; Corto y Detallado; sugerido, PAX, plan, abono, teléfono, nueve notas,
   Negociar y la notificación.
-  - La oferta va en los 34 que la llevan y en ninguno de los 6 que no.
+  - La oferta va en los 36 que la llevan y en ninguno de los 4 que no.
+  - r2: la nota que dice cuándo pasas y la noche, con su día en la oferta; sin oferta, la despedida
+    de JS en el Formato, la revisión y la marca; sin el conteo de oraciones.
   - Nada de la visita en «Qué buscas», en Alta, en Suave ni en Detallado.
   - La oferta tal cual en «Además» y en lo que va tal cual; la despedida de JS en el Formato.
   - Tus ejemplos sin la visita.
@@ -144,19 +186,22 @@ Los 10 casos de la ronda 1, dos veces, por el generador de la rama y el proxy de
   - el mensaje que obedece pasa;
   - la visita en otra parte es de forma;
   - sin la oferta no pasa;
-  - «algún abono» dentro de la oferta no es el parcial; fuera, sí (negativa).
+  - «algún abono» dentro de la oferta no es el parcial; fuera, sí (negativa);
+  - r2: con «el viernes paso por su casa», el mensaje que obedece pasa.
 - **E · el arreglo, con tres mensajes reales de la v467:**
   - quita la visita de lo que pide y pone la oferta antes de la despedida;
   - la oferta dicha con otras palabras sale entera (negativa: cortándole la cola quedaba «Si tiene
     la disponibilidad de dar algún abono.» suelto);
-  - la visita que trae el monto no se corta.
+  - la visita que trae el monto no se corta;
+  - r2: sin oferta, pone la despedida de JS (si falta o es de otra hora) y ninguna oferta.
 - **F · el banco y tus 60:**
   - los mismos 60, ninguno con la visita, y solo se quitó la visita;
   - el banco pone la oferta antes de su despedida y la rota.
-- **G · lo ya mandado:** va sin la oferta ni la visita, así que «Ya se lo dijiste igual» no la puede
-  cambiar.
+- **G · lo ya mandado:** va sin la oferta ni la visita (r2: también con su día), así que «Ya se lo
+  dijiste igual» no la puede cambiar.
 - **H · el interruptor:**
-  - apagado, A a G salen rojo (27);
+  - apagado, A a G salen rojo (35);
+  - apagado, la revisión vuelve a contar oraciones (negativa);
   - donde no aplica, solo cambian tus ejemplos;
   - el lector apagado no reconocía las órdenes;
   - con la v466 apagada no hay oferta;
@@ -176,6 +221,8 @@ Los 10 casos de la ronda 1, dos veces, por el generador de la rama y el proxy de
   habría puesto. Ahora se reconoce, detrás del interruptor.
 - **La marca de las ofertas se perdía** tras dos mensajes sin oferta (la bolsa guarda dos rondas).
   Ahora se arrastra, como la de tus ejemplos.
+- **Con la ronda 3, después de tu pregunta:** la nota que dice cuándo pasas, la despedida sin oferta
+  y el aviso de oraciones (arriba).
 - **Las capas de los interruptores:** apagar la v466 ya no daba la v465, porque la v468 seguía
   encima. Ahora va sobre la v466 y se apaga con ella.
 
@@ -200,6 +247,8 @@ Seis esperaban la forma de la v467. Se adaptaron sin cambiar lo que prueban:
   pruebas anteriores hacen con las versiones de encima.
 
 ### Los pasos del CI
+
+En la r1 (la r2 se está corriendo):
 
 - **Los 35 pasos node dan rc=0 con la v468 encendida** (con la prueba nueva, 68/0).
 - **Con `CONVAU_CIERRE=apagado`, los 35 también dan rc=0.** La prueba nueva, apagada, prueba solo
@@ -245,8 +294,8 @@ Seis esperaban la forma de la v467. Se adaptaron sin cambiar lo que prueban:
 
 | Archivo | Qué |
 |---|---|
-| `netlify/lib/prompt-gestor.mjs` | Interruptor `CIERRE_V468` (sobre `PIDE_REQUERIDO`). Las ofertas, las despedidas y su rotación (`elegirCierreV468`, palanca `angel-cierre:`), y cuándo va (`cierreDelCasoV468`). En `promptAngel`, lo que pide sin la visita y la oferta tal cual al final. La revisión y el arreglo (`sinVisitaModeloV468`, `ponerOfertaV468`). Lo ya mandado sin la oferta. El lector reconoce «no lo visites» (`L_NO_VISITA_V468`) |
-| `netlify/lib/ejemplos-angel.mjs` | Escoge el cierre con la memoria del cliente y lo pasa al prompt |
+| `netlify/lib/prompt-gestor.mjs` | Interruptor `CIERRE_V468` (sobre `PIDE_REQUERIDO`). Las ofertas, las despedidas y su rotación (`elegirCierreV468`, palanca `angel-cierre:`), y cuándo va (`cierreDelCasoV468`). En `promptAngel`, lo que pide sin la visita y la oferta tal cual al final. La revisión y el arreglo (`sinVisitaModeloV468`, `ponerOfertaV468`). Lo ya mandado sin la oferta. El lector reconoce «no lo visites» (`L_NO_VISITA_V468`). r2: el día de tu paso en la oferta (`ofertaConDiaV468`), la despedida sin oferta y, con el tono, sin el conteo de oraciones |
+| `netlify/lib/ejemplos-angel.mjs` | Escoge el cierre con la memoria del cliente y lo pasa al prompt (r2: la despedida siempre; la oferta, cuando va) |
 | `netlify/lib/banco-angel.mjs` | Tus 60 sin la visita (`PLANTILLAS_V468`) y la oferta antes de su despedida |
 | `netlify/functions/armar-prompt.mjs` | Arrastra la palanca `angel-cierre:` en los mensajes sin oferta |
 | `herramientas/cierre-v468.mjs` | Nueva (en el CI) |

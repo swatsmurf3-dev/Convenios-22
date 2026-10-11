@@ -585,7 +585,10 @@ if (E.IA_CON_EJEMPLOS) {
     const ids = js.gestor.ejemplos;
     ok(!ids.some(id => E.SIN_SUPONER.has(id)) && ejemplosDe(s).every(t => !/\bhoy\b/i.test(t)) && ids.every(id => !E.EN_PRESENTE_RX.test(B.PLANTILLAS.find(p => p.id === id).t)),
       'con pago sugerido y el paso mañana: ningún ejemplo que no supone la cantidad, que dice «hoy» o que anda por la zona ahora', ids.join(' '));
-    ok(js.gestor.literales.length === 3 && js.userPrompt === 'Escribe el mensaje para este cliente.', 'las tres oraciones tal cual van en la revisión (literales) y el pedido no dice «de hoy»');
+    // (v468 r2 · La nota que dice cuándo pasas también lleva la oferta de pasar, tal cual: una más.)
+    const conOfJ = !!(js.gestor.cierreAngel && js.gestor.cierreAngel.oferta);
+    ok(js.gestor.literales.length === 3 + (conOfJ ? 1 : 0) && js.userPrompt === 'Escribe el mensaje para este cliente.',
+      `las ${conOfJ ? 'cuatro' : 'tres'} oraciones tal cual van en la revisión (literales${conOfJ ? ', con la oferta de pasar' : ''}) y el pedido no dice «de hoy»`);
   }
   {
     const hojas = [['oferta del PAX', { oferta: 'Liquida con $3,500 hasta el 10 de octubre' }, /En lugar de preguntarle qué posibilidad tiene, le dices lo que tienes autorizado para su cuenta/], ['alternativa', { solucion: 'plan' }, /plan de pagos/],
@@ -722,9 +725,11 @@ if (E.IA_CON_EJEMPLOS) {
     // «Más breve» cuenta lo que va tal cual.
     const jct = await promptDe(crudoDe({ cliente: CLI, clave: '-KAp', hoja: { extension: 'corto', cifra: 'sugerido', pagoSugerido: '600', telContacto: '8341234567' }, ahora: aLas(1, 15) }));
     ok((P.TONO_POR_PRESION ? /Más breve que ellos \(el largo, abajo\)/.test(jct.systemPrompt) && /- Largo: de \d+ a \d+ palabras en total, contando la entrada y la despedida\./.test(jct.systemPrompt)
-                           : /Más breve que ellos: de 3 a 6 oraciones en total, contando el saludo, la despedida y las que van tal cual/.test(jct.systemPrompt)) && jct.gestor.libres[1] === 6 + (jct.gestor.cierreAngel ? 1 : 0),
-      // (v468 · con la oferta de pasar, que también va tal cual, una más.)
-      `Corto con pago sugerido y teléfono: «de 3 a ${6 + (jct.gestor.cierreAngel ? 1 : 0)} oraciones», contando las ${jct.gestor.cierreAngel ? 'tres' : 'dos'} que van tal cual (lo mismo que cuenta la revisión)`);
+                           : /Más breve que ellos: de 3 a 6 oraciones en total, contando el saludo, la despedida y las que van tal cual/.test(jct.systemPrompt))
+       // (v468 r2 · con el largo en palabras, la revisión ya no cuenta oraciones: cierre-v468.mjs.)
+       && (P.CIERRE_V468 && P.TONO_POR_PRESION ? jct.gestor.libres === null : jct.gestor.libres[1] === 6),
+      P.CIERRE_V468 && P.TONO_POR_PRESION ? 'Corto con pago sugerido y teléfono: «más breve», en palabras (la revisión ya no cuenta oraciones)'
+        : 'Corto con pago sugerido y teléfono: «de 3 a 6 oraciones», contando las dos que van tal cual (lo mismo que cuenta la revisión)');
     // Con Presión Alta, de sus ejemplos solo la voz: ninguno que deje salida, dude o pregunte qué posibilidad tiene (si quedan).
     const vistosAlta = [];
     for (let i = 0; i < 12; i++) {
@@ -1040,7 +1045,12 @@ const criticos = gr => gr.criticos.map(r => r.id + ': ' + r.detalle.slice(0, 160
   const prH = conEjemplos(eH);
   const tH = obedienteDe(prH.systemPrompt);
   ok(!pasa(tH, eH, prH.gestor) && /mañana en la tarde/.test(tH), 'con la nota «Mañana paso en la tarde», el modelo obediente pasa', pasa(tH, eH, prH.gestor));
-  negativa(/la hora de tu nota/.test(pasa(tH.replace('mañana en la tarde', 'mañana temprano'), eH, prH.gestor)), 'con la nota «en la tarde», «temprano» → crítico (la despedida «una excelente tarde» ya no lo cumple)');
+  // (v468 r2 · Con la oferta, la hora de tu nota también va en ella, tal cual, y `revisar` la vuelve a
+  // poner: aquí, la revisión directa con la hora cambiada en todo el texto.)
+  const ofH = P.CIERRE_V468 && prH.gestor.cierreAngel && prH.gestor.cierreAngel.oferta;
+  const malH = ofH ? criticos(G.validarSalidaIA(P.ponerOfertaV468(tH, ofH).split('mañana en la tarde').join('mañana temprano'), opcionesDe(eH, sinLargo(prH.gestor))))
+    : pasa(tH.replace('mañana en la tarde', 'mañana temprano'), eH, prH.gestor);
+  negativa(/la hora de tu nota/.test(malH), 'con la nota «en la tarde», «temprano» → crítico (la despedida «una excelente tarde» ya no lo cumple)', malH);
 }
 // En toda la matriz de chips: el modelo obediente pasa.
 {
@@ -1903,7 +1913,9 @@ console.log('\nK · r3: lo de la fase real 1 (PAX, «Qué buscas», la entrada, 
   {
     const eD = entradaCon({ extension: 'detallado' });
     const prD = conEjemplos(eD), prN = conEjemplos(entradaCon());
-    ok(trasEj(prD.systemPrompt, P.TONO_POR_PRESION ? 'Más completo que ellos (el largo, abajo)' : 'Más completo que ellos: de 7 a') && prD.gestor.libres[0] === 7 && prN.gestor.libres[0] === 5,
+    // (v468 r2 · con el largo en palabras, la revisión ya no cuenta oraciones.)
+    const sinLibres = P.CIERRE_V468 && P.TONO_POR_PRESION;
+    ok(trasEj(prD.systemPrompt, P.TONO_POR_PRESION ? 'Más completo que ellos (el largo, abajo)' : 'Más completo que ellos: de 7 a') && (sinLibres ? prD.gestor.libres === null && prN.gestor.libres === null : prD.gestor.libres[0] === 7 && prN.gestor.libres[0] === 5),
       'Detallado: «Más completo que ellos: de 7 a 9 oraciones», después de los ejemplos, y la revisión de largo empieza en 7 (Normal, 5)', JSON.stringify([prD.gestor.libres, prN.gestor.libres]));
     const tD = obedienteDe(prD.systemPrompt), tN = obedienteDe(prN.systemPrompt);
     ok(revisar(tD, eD, prD.gestor).ok && tD.split(/\s+/).length > tN.split(/\s+/).length, `el obediente Detallado pasa y sale más largo que el Normal (${tD.split(/\s+/).length} contra ${tN.split(/\s+/).length} palabras)`, todo(revisar(tD, eD, prD.gestor)));
