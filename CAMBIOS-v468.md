@@ -253,6 +253,8 @@ Con la r2:
 - **Los 35 pasos node dan rc=0 con la v468 encendida** (la prueba nueva, 77/0). En la corrida,
   `ejemplos-angel` salió rojo en dos comprobaciones que esperaban la r1 (la nota con su día aún sin
   oferta). Se adaptaron y, corrida otra vez, da 273/0.
+- **Con `CONVAU_CIERRE=apagado`, los 35 dan rc=0** (la prueba nueva, apagada, 8/0; `ejemplos-angel`
+  ya con lo adaptado).
 - `node --check` en todo el JS que cambió.
 
 En la r1:
