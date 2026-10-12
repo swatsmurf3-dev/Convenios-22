@@ -859,6 +859,22 @@
                     android:tint="@color/gala_tinta" />
             </LinearLayout>
 
+            <!-- v475 · «Desde aquí» (Gala.DESDE_AQUI), en su renglón: con «Dónde pararme» y
+                 «centrarme» no cabe en un teléfono de 360 dp. -->
+            <TextView
+                android:id="@+id/hygRutaMapaAqui"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_marginTop="10dp"
+                android:drawablePadding="8dp"
+                android:gravity="center"
+                android:paddingStart="16dp"
+                android:paddingEnd="20dp"
+                android:stateListAnimator="@animator/gala_toque"
+                android:text="Desde aquí"
+                android:textAppearance="@style/TextAppearance.Gala.NombreChico"
+                android:visibility="gone" />
+
             <TextView
                 android:id="@+id/hygRutaMapaSinUbicacion"
                 android:layout_width="wrap_content"

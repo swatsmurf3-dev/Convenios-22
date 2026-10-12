@@ -350,6 +350,15 @@ object Gala {
      */
     const val ZONAS_EN_MAPA = true
 
+    /**
+     * v475 · «Desde aquí» (DesdeAqui, nucleo, JUnit): en el mapa de la ruta del
+     * banco, debajo de «Dónde pararme», las paradas pendientes a 150 m o menos
+     * de donde está el gestor ahora, con su círculo y «Ya los gestioné»; se
+     * vuelve a contar al caminar. Solo para Angel (MapaRuta.permitido) y con
+     * MAPA_RUTA encendido. false = el mapa de la v474, sin el botón.
+     */
+    const val DESDE_AQUI = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */
