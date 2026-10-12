@@ -62,7 +62,8 @@ En `native-plugins/gala/java/mx/controla/convau/Gala.kt`:
   - `galaRutaDesdeAquiNombres`: los nombres con su distancia, la parada 2 «a 136 m · orilla» en ámbar y el
     aviso de ±45 m;
   - `galaRutaDesdeAquiNadie`: lejos de todas, «Nadie desde aquí», la parada 4 a 350 m y «Cómo llegar».
-- `herramientas/compilar-local.py` completo: ver abajo.
+- `herramientas/compilar-local.py` completo **en verde** en 7.0 min: los 64 pasos que corre aquí (de los
+  70 del CI), hasta el APK y su verificación, con las 552 pruebas JUnit (44 clases).
 - Validadores en verde: `balance-kotlin`, `referencias-kotlin`, `referencias-xml`, `silencios`,
   `sol-gala`, `hilos`, `ciclo-de-vida`, `marco-que-crece`, `include-pisa-id`, `override-en-clase`,
   `miembros-fuera`, `prestamos-kotlin`, `raiz-de-hoja`, `vistas-de-textura`, `calientes`,
