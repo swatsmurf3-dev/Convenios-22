@@ -1590,11 +1590,19 @@ map ID) con cada zona dibujada desde las casas de sus clientes:
   clientes en dos lugares, en dos pedazos;
 - el color de cada zona es el de siempre (`GalaJoyas`), a media transparencia, con su raya más oscura;
 - cada zona lleva su etiqueta: un punto de su color, su nombre y cuántos clientes tiene (el total de la
-  cartera, el mismo de la lista), en el cliente más cercano al centro de la zona (cae dentro de ella).
+  cartera, el mismo de la lista), en el cliente más cercano al centro de la zona (cae dentro de ella);
+- las etiquetas no se enciman: de la zona con más clientes a la de menos, cada una va centrada, una
+  etiqueta arriba o una abajo (la primera que no pise a otra); la que se sale por un lado se corre hacia
+  adentro; la que no cabe en ningún lado no sale y aparece al acercar (se acomodan cada vez que el mapa
+  se detiene).
 
 **Tocar.** Una zona (o su etiqueta) abre su lista, como el mosaico. El punto tocado es de la zona de su
-cliente más cercano si está a 350 m o menos (la misma regla del dibujo). Con dos dedos se acerca o se
-mueve; mientras se toca el mapa, la página no se desliza.
+cliente más cercano si está a 350 m o menos (la misma regla del dibujo). Se mueve arrastrando y se
+acerca con dos dedos; mientras se toca el mapa, la página no se desliza.
+
+**El tamaño.** El alto sale del ancho: 5 de alto por 4 de ancho (la maqueta aprobada), y nunca más de 6
+décimos de la pantalla, para que siempre quede página que tocar arriba o abajo del mapa. El encuadre, una
+vez al abrir: la ciudad; después el mapa se queda donde lo dejó el gestor.
 
 **Lo de abajo del mapa.** Las fichas de siempre, con:
 - las zonas lejanas (su centro a más de **10 km** del centro de la cartera, como Jaumave): siguen en el
@@ -1614,18 +1622,25 @@ servicios de Google, el mosaico de siempre. Los demás gestores, el mosaico.
   - la celda de cada cliente: un círculo de 350 m (polígono inscrito) recortado por la mediatriz con cada
     vecino a menos de 700 m;
   - cada lado sabe si es raya de zona (vecino de otra zona o el borde de afuera);
-  - las zonas (cuántos, etiqueta, en la ciudad o lejos), el recuadro de la ciudad y la zona de un punto.
+  - las zonas (cuántos, etiqueta, en la ciudad o lejos), el recuadro de la ciudad y la zona de un punto;
+  - dónde va cada etiqueta (`acomodar`): centrada, arriba, abajo, corrida en la orilla o escondida.
+- dos tiempos: el resumen (zonas, etiquetas, toque, encuadre y fichas) sale al momento; las celdas, que
+  con 700 clientes ya pesan, en su hilo. Una carga nueva con los mismos clientes, zonas, puntos y colores
+  (un pago registrado) no recalcula nada.
 - cartera:
   - `ZonasDibujo` pinta las celdas y las rayas con Canvas;
   - `ZonasTeselas` lo sirve al mapa como capa de teselas, nítida en cualquier acercamiento;
   - `ZonasMapaGala` lleva el mapa, las etiquetas, el toque y el ciclo de vida;
-  - `ZonasMapaMarco` no deja que la página se robe el arrastre.
+  - `ZonasMapaMarco` da el alto y no deja que la página se robe el arrastre.
+- si algo falla (crear el mapa, cargarlo, calcular las celdas), queda en la Traza y va el mosaico.
 
 **Interruptor:** `ZONAS_EN_MAPA` en false = el mosaico de la v473.
 
 **Cómo se comprueba:**
 - `ZonasPrecisasTest`: la mediatriz entre dos zonas y la zona de un punto; el radio de la celda; qué lados
-  son raya; la isla; la zona lejana y el recuadro de la ciudad; qué clientes entran; vacío;
+  son raya; la isla; la zona lejana y el recuadro de la ciudad; el recuadro del resumen es el de las
+  celdas; dos cargas con los mismos clientes son iguales; qué clientes entran; dónde va cada etiqueta;
+  vacío;
 - foto de Clientes con las zonas dibujadas (Paparazzi no dibuja Google Maps: la foto pinta el dibujo de
   las zonas solo, con una isla y una zona lejana en las fichas), en normal y en Modo Sol;
 - `compilar-local.py` completo.
@@ -1792,3 +1807,7 @@ servicios de Google, el mosaico de siempre. Los demás gestores, el mosaico.
 - **v474 · Las zonas por teselas y no por polígonos de Google.** Con 700 clientes serían cientos de
   polígonos y miles de rayas sueltas; las teselas se dibujan con Canvas, salen nítidas a cualquier
   acercamiento y el mismo dibujo sirve para la foto de Paparazzi.
+- **v474 · Una etiqueta que no cabe se corre, y si no, se esconde.** Encimadas no se leen ninguna. En la
+  foto, con solo esconder salían 6 de 11; corriéndolas una etiqueta arriba o abajo, las 11. Se corren
+  moviendo el punto de la marca (no su ancla, que en Google Maps va de 0 a 1 y solo alcanza media
+  etiqueta): lo que se toca sigue siendo la pastilla.

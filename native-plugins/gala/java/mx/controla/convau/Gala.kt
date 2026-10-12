@@ -340,6 +340,16 @@ object Gala {
      */
     const val CERCA_DE_MI = true
 
+    /**
+     * v474 · Las zonas en el mapa de Google (ZonasPrecisas, nucleo, JUnit):
+     * en Clientes → Zonas → «Mapa», cada zona dibujada desde las casas de sus
+     * clientes (la raya entre dos zonas pasa justo entre sus clientes; uno con
+     * la zona equivocada sale como isla). Solo para Angel (MapaRuta.permitido),
+     * con la llave y los servicios de Google; si no, el mosaico. false = el
+     * mosaico de la v473 para todos.
+     */
+    const val ZONAS_EN_MAPA = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

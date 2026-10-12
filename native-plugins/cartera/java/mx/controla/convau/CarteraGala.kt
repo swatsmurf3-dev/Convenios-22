@@ -110,7 +110,9 @@ class CarteraGala(private val act: CarteraSheet) {
     private val mapaBloque = act.findViewById<View>(R.id.crgMapaBloque)
     private val mapaMarco = act.findViewById<FrameLayout>(R.id.crgMapaMarco)
     private val mapa = act.findViewById<MapaZonasView>(R.id.crgMapa)
-    private val sinUbicarRotulo = act.findViewById<View>(R.id.crgSinUbicarRotulo)
+    private val sinUbicarRotulo = act.findViewById<TextView>(R.id.crgSinUbicarRotulo)
+    /** v474 · El marco del mapa de Google con las zonas (Gala.ZONAS_EN_MAPA); el mapa lo pone ZonasMapaGala. */
+    private val mapaGoogle = act.findViewById<ZonasMapaMarco>(R.id.crgMapaGoogle)
     private val sinUbicar = act.findViewById<GalaFlujo>(R.id.crgSinUbicar)
     private val rejilla = act.findViewById<LinearLayout>(R.id.crgZonasRejilla)
     private val todos = act.findViewById<View>(R.id.crgTodos)
@@ -163,6 +165,11 @@ class CarteraGala(private val act: CarteraSheet) {
     private var bajarA: String? = null
     /** v469 · El filtro de la fila (Gala.FILTROS_CONTACTO). */
     private var filtro = ClientesGala.Filtro.TODOS
+    /** v474 · Las zonas en el mapa de Google (se crea la primera vez que se ve el «Mapa»). */
+    private var zonasMapa: ZonasMapaGala? = null
+    /** v474 · Cómo va la pantalla, para ponerle al día al mapa que se crea tarde. */
+    private var actIniciada = false
+    private var actReanudada = false
 
     // ── DATOS ────────────────────────────────────────────────────────
     private var kpiTotal = 0
@@ -504,6 +511,33 @@ class CarteraGala(private val act: CarteraSheet) {
 
     fun destruir() {
         try { mapa.destruir() } catch (err: Throwable) { Traza.anota("CarteraGala.destruir", err) }
+        try { zonasMapa?.destruir() } catch (err: Throwable) { Traza.anota("CarteraGala.destruirZonas", err) }
+        zonasMapa = null
+    }
+
+    // v474 · El ciclo de vida del mapa de Google (lo manda CarteraSheet).
+    fun alIniciar() {
+        actIniciada = true
+        zonasMapa?.alIniciar()
+    }
+
+    fun alReanudar() {
+        actReanudada = true
+        zonasMapa?.alReanudar()
+    }
+
+    fun alPausar() {
+        actReanudada = false
+        zonasMapa?.alPausar()
+    }
+
+    fun alDetener() {
+        actIniciada = false
+        zonasMapa?.alDetener()
+    }
+
+    fun pocaMemoria() {
+        zonasMapa?.pocaMemoria()
     }
 
     private fun clientesDe(grupos: List<GrupoZona>): List<ClientesGala.Cli> {
@@ -829,19 +863,37 @@ class CarteraGala(private val act: CarteraSheet) {
         mapaBloque.visibility = if (enLista) View.GONE else View.VISIBLE
         rejilla.visibility = if (enLista) View.VISIBLE else View.GONE
 
-        // El mapa: las zonas con posición. «Sin zona» no es un lugar.
-        val ubicadas = reales.filter { enMapa(it) }.map { g ->
-            MapaZonasView.Zona(
-                clave = g.zonaKey, nombre = g.zonaTitulo, x = g.mapaX!!, y = g.mapaY!!,
-                pendientes = g.pendientes, total = g.total, nivel = g.nivel, pie = g.mapaPie,
-                color = GalaJoyas.color(ctx, g.zonaTitulo), activa = true,
-            )
-        }
-        mapaMarco.visibility = if (ubicadas.isEmpty()) View.GONE else View.VISIBLE
-        mapa.aplicar(ubicadas)
+        // v474 · Con el mapa de Google, cada zona desde las casas de sus clientes (null = el mosaico).
+        val precisas = if (enLista) null else zonasPrecisas(reales)
+        mapaGoogle.visibility = if (precisas != null) View.VISIBLE else View.GONE
+        mapa.visibility = if (precisas != null) View.GONE else View.VISIBLE
+        val fuera: List<GrupoZona>
+        if (precisas != null) {
+            // Abajo: las lejanas (siguen en el mapa, fuera del encuadre de la ciudad), las que no
+            // tienen ningún cliente con punto y «Sin zona» al final (no es un lugar).
+            val porClave = precisas.zonas.associateBy { it.clave }
+            val lejos = reales.filter { porClave[it.zonaKey]?.enCiudad == false }
+            val sinPunto = reales.filter { it.zonaKey !in porClave }
+            val sin = sinZona()
+            fuera = lejos + sinPunto + listOfNotNull(sin)
+            sinUbicarRotulo.text = ZonasPrecisas.rotuloFichas(lejos.size, sinPunto.size + (if (sin != null) 1 else 0))
+            mapaMarco.visibility = View.VISIBLE
+        } else {
+            // El mapa: las zonas con posición. «Sin zona» no es un lugar.
+            val ubicadas = reales.filter { enMapa(it) }.map { g ->
+                MapaZonasView.Zona(
+                    clave = g.zonaKey, nombre = g.zonaTitulo, x = g.mapaX!!, y = g.mapaY!!,
+                    pendientes = g.pendientes, total = g.total, nivel = g.nivel, pie = g.mapaPie,
+                    color = GalaJoyas.color(ctx, g.zonaTitulo), activa = true,
+                )
+            }
+            mapaMarco.visibility = if (ubicadas.isEmpty()) View.GONE else View.VISIBLE
+            mapa.aplicar(ubicadas)
 
-        // Las que no están en el mapa, y «Sin zona» al final.
-        val fuera = reales.filter { !enMapa(it) } + listOfNotNull(sinZona())
+            // Las que no están en el mapa, y «Sin zona» al final.
+            fuera = reales.filter { !enMapa(it) } + listOfNotNull(sinZona())
+            sinUbicarRotulo.text = ZonasPrecisas.rotuloFichas(0, fuera.size)
+        }
         sinUbicar.removeAllViews()
         val inf = LayoutInflater.from(ctx)
         for (g in fuera) {
@@ -916,6 +968,36 @@ class CarteraGala(private val act: CarteraSheet) {
 
     private fun abrirZona(g: GrupoZona) {
         abrirLista(ClientesGala.Lista.ZONA, g.zonaKey, g.zonaTitulo)
+    }
+
+    /**
+     * v474 · Las zonas en el mapa de Google (Gala.ZONAS_EN_MAPA, PLAN-GALA §36):
+     * el resumen que dibuja ZonasMapaGala, o null si va el mosaico (otro
+     * gestor, sin la cartera nativa, sin llave o sin servicios de Google,
+     * ningún cliente con punto, o algo falló).
+     */
+    private fun zonasPrecisas(reales: List<GrupoZona>): ZonasPrecisas.Resumen? {
+        if (!Gala.ZONAS_EN_MAPA || !MapaRuta.permitido(gestor())) return null
+        if (zonasMapa?.fallo == true) return null
+        val crudos = FirebaseNativeBridge.clientesCrudosParaEspejo() ?: return null
+        if (!ZonasMapaGala.disponible(ctx)) return null
+        val zm = zonasMapa ?: ZonasMapaGala(
+            ctx, mapaGoogle,
+            alTocarZona = { clave ->
+                if (modo == Modo.INICIO) zonasCompletas.firstOrNull { it.zonaKey == clave }?.let { abrirZona(it) }
+            },
+            // Si el mapa falla después (al cargar o al calcular las celdas), el mosaico.
+            alFallar = { if (modo == Modo.INICIO) pintarZonas(animar = false) },
+        ).also {
+            zonasMapa = it
+            if (actIniciada) it.alIniciar()
+            if (actReanudada) it.alReanudar()
+        }
+        return zm.mostrar(
+            crudos,
+            nombres = reales.associate { it.zonaKey to it.zonaTitulo },
+            totales = reales.associate { it.zonaKey to it.total },
+        ) { clave -> GalaJoyas.color(ctx, clave) }
     }
 
     // ── Para atender ─────────────────────────────────────────────────

@@ -10,7 +10,8 @@ import org.junit.Test
 /**
  * ZonasPrecisasTest — las zonas en el mapa (v474): la mediatriz entre dos
  * zonas, la zona de un punto, el radio de la celda, qué lados son raya, la
- * isla, la zona lejana, qué clientes entran y el vacío. Casos inventados.
+ * isla, la zona lejana, el recuadro, qué clientes entran, el vacío y las
+ * etiquetas que no se enciman. Casos inventados.
  */
 class ZonasPrecisasTest {
 
@@ -105,11 +106,60 @@ class ZonasPrecisasTest {
         assertEquals(listOf("Centro", "Mainero"), cs.map { it.zona })
     }
 
+    @Test fun elRecuadroDelResumenEsElDeLasCeldas() {
+        // El resumen (hilo principal) encuadra lo mismo que dibujan las celdas (su hilo).
+        val r = java.util.Random(7)
+        val cs = (0 until 120).map { cli("k$it", "Z" + (it % 5), r.nextGaussian() * 1500, r.nextGaussian() * 1500) }
+        val mapa = ZonasPrecisas.armar(cs)
+        val res = ZonasPrecisas.resumen(cs)
+        assertEquals(mapa.celdas.minOf { c -> c.lats.minOrNull()!! }, res.sur!!, 1e-9)
+        assertEquals(mapa.celdas.maxOf { c -> c.lats.maxOrNull()!! }, res.norte!!, 1e-9)
+        assertEquals(mapa.celdas.minOf { c -> c.lngs.minOrNull()!! }, res.oeste!!, 1e-9)
+        assertEquals(mapa.celdas.maxOf { c -> c.lngs.maxOrNull()!! }, res.este!!, 1e-9)
+        assertEquals(res.zonas.map { it.clave }, mapa.zonas.map { it.clave })
+    }
+
+    @Test fun dosCargasConLosMismosClientesSonIguales() {
+        // Así una carga nueva (un pago registrado) no vuelve a calcular las celdas.
+        val a = listOf("a" to mapOf<String, Any?>("zona" to "Centro", "domLat" to 23.7331, "domLng" to -99.1641, "pagosRealizados" to 1))
+        val b = listOf("a" to mapOf<String, Any?>("zona" to "Centro", "domLat" to 23.7331, "domLng" to -99.1641, "pagosRealizados" to 2))
+        assertEquals(ZonasPrecisas.clientesDe(a), ZonasPrecisas.clientesDe(b))
+        val c = listOf("a" to mapOf<String, Any?>("zona" to "Mainero", "domLat" to 23.7331, "domLng" to -99.1641))
+        assertFalse(ZonasPrecisas.clientesDe(a) == ZonasPrecisas.clientesDe(c))
+    }
+
+    @Test fun lasEtiquetasSeAcomodan() {
+        // Etiquetas de 100 × 20 en un mapa de 400 de ancho; se pueden pisar 2 por lado.
+        fun acomodar(xs: List<Double>, ys: List<Double>, pesos: List<Int>) = ZonasPrecisas.acomodar(
+            xs, ys, xs.map { 100.0 }, xs.map { 20.0 }, pesos, ancho = 400.0, hx = 2.0, hy = 2.0)
+        // A sola: centrada en su punto.
+        val a = acomodar(listOf(200.0), listOf(100.0), listOf(10)).single()!!
+        assertEquals(0.0, a.dx, 1e-9)
+        assertEquals(0.0, a.dy, 1e-9)
+        // B (5) junto a A (10), a la misma altura: B sube una etiqueta. C (1), la tercera: baja.
+        val abc = acomodar(listOf(200.0, 230.0, 170.0), listOf(100.0, 100.0, 100.0), listOf(10, 5, 1))
+        assertEquals(0.0, abc[0]!!.dy, 1e-9)
+        assertEquals(-18.0, abc[1]!!.dy, 1e-9)
+        assertEquals(18.0, abc[2]!!.dy, 1e-9)
+        // Una cuarta en el mismo lugar ya no cabe: no sale. La de más clientes gana aunque venga después.
+        val abcd = acomodar(listOf(200.0, 230.0, 170.0, 200.0), listOf(100.0, 100.0, 100.0, 100.0), listOf(1, 5, 1, 10))
+        assertEquals(0.0, abcd[3]!!.dy, 1e-9)
+        assertEquals(-18.0, abcd[1]!!.dy, 1e-9)
+        assertEquals(18.0, abcd[0]!!.dy, 1e-9)
+        assertNull(abcd[2])
+        // Pegada a la orilla derecha: se corre hacia adentro (su orilla derecha en 400).
+        assertEquals(400.0, 380.0 + acomodar(listOf(380.0), listOf(100.0), listOf(1)).single()!!.dx + 50.0, 1e-9)
+        // Más allá de media etiqueta no se corre.
+        assertEquals(-50.0, acomodar(listOf(460.0), listOf(100.0), listOf(1)).single()!!.dx, 1e-9)
+        assertTrue(acomodar(emptyList(), emptyList(), emptyList()).isEmpty())
+    }
+
     @Test fun vacioYRotulos() {
         val mapa = ZonasPrecisas.armar(emptyList())
         assertTrue(mapa.celdas.isEmpty())
         assertNull(mapa.sur)
         assertNull(ZonasPrecisas.zonaEn(mapa, lat0, lng0))
+        assertTrue(ZonasPrecisas.resumen(emptyList()).zonas.isEmpty())
         assertEquals("Fuera de la ciudad", ZonasPrecisas.rotuloFichas(1, 0))
         assertEquals("Sin ubicar en el mapa", ZonasPrecisas.rotuloFichas(0, 2))
         assertEquals("Fuera de la ciudad y sin ubicar", ZonasPrecisas.rotuloFichas(1, 1))
