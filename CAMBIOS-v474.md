@@ -71,7 +71,10 @@ En `native-plugins/gala/java/mx/controla/convau/Gala.kt`:
     Sin zona · 5.
   - En la primera versión de la foto, con solo esconder las etiquetas que se encimaban, salían 6 de 11.
     Por eso ahora se corren antes de esconderse.
-- `herramientas/compilar-local.py` completo: ver abajo.
+- `herramientas/compilar-local.py` completo **en verde** en 6.9 min: los 64 pasos que corre aquí (de los
+  70 del CI), hasta el APK y su verificación, con las 545 pruebas JUnit (43 clases). La primera corrida
+  falló porque los archivos nuevos todavía no estaban en git (`compilar-local` usa `git ls-files`): se
+  agregaron y la segunda salió en verde.
 - Validadores en verde: `balance-kotlin`, `referencias-kotlin`, `referencias-xml`, `silencios`,
   `sol-gala`, `hilos`, `ciclo-de-vida`, `marco-que-crece`, `include-pisa-id`, `override-en-clase`,
   `miembros-fuera`, `prestamos-kotlin`, `raiz-de-hoja`, `vistas-de-textura`, `calientes`,
