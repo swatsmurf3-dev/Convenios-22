@@ -87,7 +87,10 @@ En `native-plugins/gala/java/mx/controla/convau/Gala.kt`:
   - `galaRutaDondePararme`: «5 clientes» con su distancia al centro y «2 clientes sin el punto del banco»;
   - `galaRutaDondeSiguiente`: después de «Ya los gestioné», «3 clientes» y «5 gestionados · Deshacer».
 - `galaRuta`, `galaRutaMarcas` y `galaRutaSinDeuda`: la lista, ahora con «Lista | Mapa».
-- `herramientas/compilar-local.py` completo: COMPILAR-PENDIENTE
+- `herramientas/compilar-local.py` completo: los 64 pasos que corre aquí (de los 70 del CI; los otros 6
+  los cubre el entorno) **en verde** en 7.8 min, hasta el APK y su verificación, con las 527 pruebas
+  JUnit (41 clases). El APK trae el `MapView` de Google y `HoyRutaMapa`. Sin secretos aquí, el paso de la
+  llave dice «no llegó», como debe.
 - Validadores en verde: `sol-gala`, `referencias-kotlin`, `referencias-xml`, `silencios`, `hilos`,
   `marco-que-crece`, `include-pisa-id`, `ciclo-de-vida`, `conexiones-mensaje`, `sin-webview`,
   `hoja-mensaje-bandera`, `pasos-del-ci` y `balance-kotlin`.
