@@ -2,6 +2,7 @@ package mx.controla.convau
 
 import android.content.Context
 import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * ESTADO DE PRESENTACIÓN DE GALA (v433) — CLAUDE.md §1, excepción 1.
@@ -200,6 +201,51 @@ object GalaEstado {
             prefs(ctx).edit().putString("vistaZonas", if (vista == "lista") "lista" else "mapa").apply()
         } catch (err: Throwable) {
             Traza.anota("GalaEstado.vistaZonas", err)
+        }
+    }
+
+    // ── v470 · EL MAPA DE LA RUTA (Gala.MAPA_RUTA) ───────────────────
+
+    /** "lista" o "mapa" en la ruta del banco. Lista la primera vez. */
+    fun vistaRuta(ctx: Context): String = try {
+        if (prefs(ctx).getString("vistaRuta", "lista") == "mapa") "mapa" else "lista"
+    } catch (_: Throwable) { "lista" }
+
+    fun ponerVistaRuta(ctx: Context, vista: String) {
+        try {
+            prefs(ctx).edit().putString("vistaRuta", if (vista == "mapa") "mapa" else "lista").apply()
+        } catch (err: Throwable) {
+            Traza.anota("GalaEstado.vistaRuta", err)
+        }
+    }
+
+    private fun claveGestionados() = "gestionadosRuta:" + gestor()
+
+    /**
+     * Los que el gestor marcó «Ya los gestioné» en «Dónde pararme», solo de
+     * hoy: al día siguiente salen vacíos. No son intentos de contacto: no
+     * tocan Hoy, la ficha ni la regla de los 3 días.
+     */
+    fun gestionadosRuta(ctx: Context): Set<String> = try {
+        val txt = prefs(ctx).getString(claveGestionados(), null)
+        if (txt.isNullOrBlank()) emptySet() else {
+            val o = JSONObject(txt)
+            if (o.optString("dia") != hoy()) emptySet() else {
+                val arr = o.optJSONArray("ids") ?: JSONArray()
+                (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }.toSet()
+            }
+        }
+    } catch (err: Throwable) {
+        Traza.anota("GalaEstado.gestionadosRuta", err)
+        emptySet()
+    }
+
+    fun ponerGestionadosRuta(ctx: Context, ids: Set<String>) {
+        try {
+            val o = JSONObject().put("dia", hoy()).put("ids", JSONArray(ids.toList()))
+            prefs(ctx).edit().putString(claveGestionados(), o.toString()).apply()
+        } catch (err: Throwable) {
+            Traza.anota("GalaEstado.gestionadosRuta", err)
         }
     }
 }

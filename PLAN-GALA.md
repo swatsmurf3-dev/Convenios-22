@@ -1386,7 +1386,96 @@ pestañas y el «Para atender» de antes).
 - fotos de Clientes con cada filtro y el nuevo «Para atender», en normal y en Modo Sol;
 - `compilar-local.py` completo.
 
-## 34. Decisiones y por qué
+## 34. v470 · El mapa de la ruta del banco y «Dónde pararme» (`Gala.MAPA_RUTA`, `Gala.DONDE_PARARME`)
+
+Lo pidió Angel (12-oct): el mapa de Google con la vista normal («esa vista es perfecta»), por ahora en
+la ruta del banco y solo para él, sin trazar recorrido. Y que le diga dónde pararse: «para que nuestra
+gestión cuente debemos estar a 150 mts o menos del punto del cliente […] me calcule la mejor posición
+donde pueda gestionar a la mayor cantidad posible de clientes, una vez que los gestione, me marque otro
+punto».
+
+Lo que dicen sus archivos del banco (MIC, tabla `Retroalimentacion`, solo conteos):
+- el banco mide en línea recta, en metros, de donde se registra la gestión al punto del cliente: su
+  `fiDistanciaEntrePuntos` coincide con la cuenta en 166 de 166;
+- ese punto es el domicilio de `MultiDomicilios` (155 de 155, por `fcIdDomicilio`); con varios
+  domicilios, el de `fiScore` más alto (70 de 70). `Cliente_CreditoCU` difiere en 26 de 156;
+- de esas 166 gestiones, 63 quedaron a más de 150 m.
+
+**Solo para Angel.** «Lista | Mapa» sale con el gestor `angel` o `angeldos` (`MapaRuta.permitido`). Los
+demás ven la ruta como en la v469.
+
+**Los dos puntos de cada cliente** (lo del banco va en capa aparte, CLAUDE.md §10):
+- `latBanco`/`lngBanco`: el punto contra el que mide el banco (`MultiDomicilios`, el de `fiScore` más
+  alto). Lo escribe quien carga la ruta y lo renueva en cada carga. La app no lo escribe.
+- `domLat`/`domLng`: el del gestor (el selector del formulario). La app no lo toca aquí.
+- El punto en el mapa y «Cómo llegar» usan el del gestor si lo hay (es donde está la casa); si no, el
+  del banco.
+- «Dónde pararme» usa solo el del banco: es contra el que se miden los 150 m. Un cliente sin punto del
+  banco no entra en la cuenta, y se dice cuántos son.
+- Un punto vale si es número, no es 0 y cae en Tamaulipas (lat 22.2 a 27.7, lng −100.2 a −97.1). Lo
+  demás es «sin ubicación».
+
+**El mapa.**
+- En la ruta del banco, arriba de las paradas, «Lista | Mapa», como el de Zonas en Clientes. Recuerda
+  el último (estado de presentación).
+- Google Maps SDK for Android, vista normal, sin map ID: $0 sin tope. La llave llega del secreto
+  `MAPS_API_KEY` de GitHub al manifest en el CI. Sin llave, en lugar del mapa: «Falta la llave del mapa
+  (MAPS_API_KEY en GitHub).»
+- Cada parada es un punto con su número de la ruta. Con marca de hoy (escrito, WhatsApp, vista), tenue;
+  con «Sin deuda», en turquesa, como en la lista.
+- Al abrir, el encuadre junta todas las paradas con punto.
+- Tu ubicación (el punto azul) y un botón para centrarte. El permiso se pide ahí (CLAUDE.md §7). Negado:
+  «Sin permiso de ubicación: el mapa no puede mostrar dónde estás.», y el mapa sigue.
+- Al tocar una parada, una tarjeta abajo: número, nombre, colonia, pago requerido y la marca de hoy, con
+  WhatsApp, «Cómo llegar» (abre Google Maps hasta el punto) y «Ficha».
+- «N paradas sin ubicación» abajo del mapa; al tocarlo, pasa a Lista.
+- No traza recorrido, no reordena las paradas y no navega dentro de la app.
+
+**«Dónde pararme».**
+- Un botón en el mapa. Busca el área desde donde más clientes pendientes de la ruta quedan a 150 m o
+  menos de su punto del banco.
+- Se calcula con 135 m: el GPS del teléfono se va 10 o 15 m y así no se queda fuera por poco.
+- El área es la intersección de los círculos de 135 m de esos clientes: desde cualquier lugar dentro se
+  alcanza a todos. Se pinta con su número («5 clientes»); «Cómo llegar» lleva a su centro.
+- La tarjeta dice quiénes son (número de parada, nombre y a cuántos metros del centro) y «Ya los
+  gestioné». Al tocarlo salen de la cuenta y aparece la siguiente área; «Deshacer» unos segundos, por si
+  fue un toque de más.
+- Empate: la más cercana a ti; sin tu ubicación, la que deja más margen.
+- Al final quedan los sueltos (ninguno a menos de 270 m de otro): cada uno es su propia área, en su
+  punto.
+- Los «ya gestionados» se guardan en el teléfono solo por el día. No son intentos de contacto: no
+  cambian Hoy, la ficha ni la regla de los 3 días.
+- La cuenta (`PuntosDeGestion`, nucleo): se prueban como centro cada cliente y, por cada par a menos de
+  270 m, los dos centros del círculo de 135 m que pasa por ambos; gana el que más alcanza. Es exacta y no
+  usa servicios de Google: $0.
+
+**De dónde sale cada cosa:**
+- las paradas: la ruta del banco de Hoy (`RutaBanco`/`HoyGala`, como hoy);
+- los puntos: la cartera cruda (`latBanco`, `lngBanco`, `domLat`, `domLng`);
+- las marcas de hoy y «Sin deuda»: como en la lista.
+
+**Piezas:**
+- nucleo: `MapaRuta` (quién lo ve, punto válido, qué punto usa cada cosa, el enlace de «Cómo llegar»,
+  los textos) y `PuntosDeGestion` (la cuenta), con JUnit;
+- hoy: la vista del mapa en la ruta (MapView con el ciclo de vida de HoySheet), los marcadores dibujados
+  con Canvas y las dos tarjetas;
+- CI: un paso propio para Google Maps (versión con margen) y otro que pone la llave en el manifest (dice
+  si llegó; nunca la imprime).
+
+**Interruptores:** `MAPA_RUTA` en false = la ruta de la v469; `DONDE_PARARME` en false = el mapa sin el
+botón.
+
+**Cómo se comprueba:**
+- `MapaRutaTest`: quién lo ve; puntos válidos e inválidos (texto, 0, NaN, fuera de Tamaulipas); qué
+  punto usa el mapa y cuál «Dónde pararme»; el enlace; los textos;
+- `PuntosDeGestionTest`: vacío; uno; dos a 250 m (una área) y a 300 m (dos); un grupo de 5 con uno lejos;
+  el orden al ir marcando; el empate; que el área deje a cada cliente a 135 m o menos. La distancia es la
+  del banco: comprobada fuera del repo contra los 166 casos del MIC (en la prueba, casos inventados);
+- fotos: el marco, la tarjeta de la parada y la de «Dónde pararme» (Paparazzi no dibuja Google Maps: el
+  mapa sale vacío);
+- `compilar-local.py` completo y `pasos-del-ci.py`.
+
+## 35. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -1522,3 +1611,9 @@ pestañas y el «Para atender» de antes).
   pestañas que reemplaza.
 - **v469 · Sin filtro por días de atraso.** En el archivo del banco de Angel (215 créditos), el 73 %
   trae hasta 30 días y el 20 % de 31 a 90: casi todos caerían en el mismo.
+- **v470 · Sin recorrido.** Angel lo descartó (12-oct). Por calles necesitaría Routes, que cobra, y una
+  llave en el servidor; la navegación ya la da Google Maps con «Cómo llegar».
+- **v470 · El punto del banco en su propio campo (`latBanco`/`lngBanco`).** Los 150 m se miden contra
+  el punto del banco; el del gestor sirve para llegar a la casa. Si fueran el mismo campo, corregir uno
+  rompería el otro.
+- **v470 · 135 m y no 150.** El GPS del teléfono se va 10 o 15 m; con el margen, el área sigue contando.

@@ -18,7 +18,10 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         busqueda: String = "",
         clientes: List<HoyContrato.Cliente> = CarteraDePrueba.hoy,
         ruta: String = HoyDirecto.ultimaRutaJson,
+        /** v470 · Cómo abre la ruta: «lista» (lo de siempre) o «mapa». */
+        vistaRuta: String = "lista",
     ): HoySheet {
+        mx.controla.convau.PrefsNativas.contexto()?.let { mx.controla.convau.GalaEstado.ponerVistaRuta(it, vistaRuta) }
         // Lo mismo que HoyDirecto.datosNativos, con «ahora» fijo.
         val c = if (busqueda.isEmpty()) HoyContrato.armar(clientes, CarteraDePrueba.AHORA)
         else HoyContrato.armarEn(clientes, CarteraDePrueba.AHORA,
@@ -276,6 +279,68 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         Montaje.poner(mx.controla.convau.FirebaseNativeBridge, "clientesCrudos", lista)
         val act = abrir()
         Montaje.llamar(gala(act), "abrirRuta")
+        foto(Montaje.raiz(act))
+    }
+
+    // ── v470 · La ruta en el mapa y «Dónde pararme» (Gala.MAPA_RUTA) ──
+
+    /**
+     * La ruta con el punto del banco inventado alrededor de Ciudad Victoria:
+     * las paradas 1 a 5 en una cuadra, la 6 a la 8 en otra, las demás
+     * sueltas y las dos últimas sin punto (salen en «sin ubicación»).
+     * Paparazzi no dibuja Google Maps: el mapa sale de un solo tono.
+     */
+    private fun rutaConPuntos(): List<String> {
+        val ids = mx.controla.convau.RutaBanco.lista(CarteraDePrueba.crudos).map { it["clienteId"] as String }
+        val m = 6371000.0 * Math.PI / 180
+        fun punto(i: Int): Pair<Double, Double>? {
+            val (este, norte) = when (i) {
+                0 -> -60.0 to 20.0; 1 -> 40.0 to 70.0; 2 -> 0.0 to -80.0; 3 -> 70.0 to -30.0; 4 -> -20.0 to 60.0
+                5 -> 600.0 to 400.0; 6 -> 690.0 to 450.0; 7 -> 640.0 to 330.0
+                else -> if (i >= ids.size - 2) return null else (-500.0 + 230.0 * i) to (-700.0 + 90.0 * (i % 4))
+            }
+            return (23.7330 + norte / m) to (-99.1640 + este / (m * Math.cos(Math.toRadians(23.7330))))
+        }
+        val porId = ids.withIndex().associate { (i, id) -> id to punto(i) }
+        val lista = CarteraDePrueba.crudos.map { (k, c) ->
+            val pt = porId[k]
+            if (pt == null) k to c else k to (c + mapOf("latBanco" to pt.first, "lngBanco" to pt.second))
+        }
+        Montaje.poner(FirebaseNativeBridge, "clientesCrudos", lista)
+        mx.controla.convau.HoyRutaMapa.sinMapa = true
+        mx.controla.convau.HoyRutaMapa.yoFijo = null
+        mx.controla.convau.HoyRutaMapa.deshacerMs = 0L
+        mx.controla.convau.PrefsNativas.contexto()?.let { mx.controla.convau.GalaEstado.ponerGestionadosRuta(it, emptySet()) }
+        return ids
+    }
+
+    @Test fun galaRutaMapa() {
+        soloGala()
+        val ids = rutaConPuntos()
+        val act = abrir(vistaRuta = "mapa")
+        Montaje.llamar(gala(act), "abrirRuta")
+        Montaje.llamar(Montaje.leer(gala(act), "mapaRuta")!!, "elegir", ids[2])
+        foto(Montaje.raiz(act))
+    }
+
+    @Test fun galaRutaDondePararme() {
+        soloGala()
+        rutaConPuntos()
+        val act = abrir(vistaRuta = "mapa")
+        Montaje.llamar(gala(act), "abrirRuta")
+        Montaje.llamar(Montaje.leer(gala(act), "mapaRuta")!!, "alternarDonde")
+        foto(Montaje.raiz(act))
+    }
+
+    @Test fun galaRutaDondeSiguiente() {
+        soloGala()
+        rutaConPuntos()
+        val act = abrir(vistaRuta = "mapa")
+        Montaje.llamar(gala(act), "abrirRuta")
+        val mapa = Montaje.leer(gala(act), "mapaRuta")!!
+        Montaje.llamar(mapa, "alternarDonde")
+        // «Ya los gestioné»: sale la siguiente área y la barra para deshacer.
+        Montaje.llamar(mapa, "yaLosGestione")
         foto(Montaje.raiz(act))
     }
 
