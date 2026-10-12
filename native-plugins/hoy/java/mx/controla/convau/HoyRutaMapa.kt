@@ -159,8 +159,9 @@ class HoyRutaMapa(
     private var rellenoArriba = 0
     private var rellenoAbajo = 0
     private var parate: Pair<BitmapDescriptor, Float>? = null
-    /** Solo las fotos (sin mapa): la marca «Párate aquí» en medio de lo que se ve. */
+    /** Solo las fotos (sin mapa): la marca «Párate aquí» en medio de lo que se ve, y dónde cae su punto. */
     private var vistaParate: ImageView? = null
+    private var anclaVistaParate = 1f
     private var ultimosGestionados: List<String> = emptyList()
     private var encuadrado = false
     private var pidioPermiso = false
@@ -393,8 +394,18 @@ class HoyRutaMapa(
     private fun prepararMapa() {
         if (mapView != null) return
         if (sinMapa) {
-            // Las fotos: el tono del mapa claro, sin mapa.
+            // Las fotos: el tono del mapa claro, sin mapa. La marca «Párate aquí» se crea ya (escondida):
+            // agregarla a medio acomodo la dejaría sin medir.
             lienzo.setBackgroundColor(Color.rgb(0xE9, 0xE8, 0xE4))
+            if (vistaParate == null) {
+                val d = MarcaParate.dibujar(ctx)
+                vistaParate = ImageView(ctx).apply {
+                    setImageBitmap(d.bmp)
+                    visibility = View.INVISIBLE
+                    lienzo.addView(this, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                }
+                anclaVistaParate = d.anclaY
+            }
             return
         }
         if (llave().isEmpty()) {
@@ -519,18 +530,16 @@ class HoyRutaMapa(
 
     /** Solo las fotos: sin mapa, la marca «Párate aquí» en medio de lo que se ve, para revisar que quede a la vista. */
     private fun ponerVistaParate() {
+        val v = vistaParate ?: return
         if (modo != Modo.PUNTOS || area == null) {
-            vistaParate?.visibility = View.GONE
+            v.visibility = View.INVISIBLE
             return
         }
-        val d = MarcaParate.dibujar(ctx)
-        val v = vistaParate ?: ImageView(ctx).also {
-            lienzo.addView(it, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            vistaParate = it
-        }
-        v.setImageBitmap(d.bmp)
-        v.translationX = (raiz.width - d.bmp.width) / 2f
-        v.translationY = rellenoArriba + (raiz.height - rellenoArriba - rellenoAbajo) / 2f - d.bmp.height * d.anclaY
+        // Solo se mueve y se enseña: así no pide otro acomodo a medio acomodo.
+        val w = v.drawable?.intrinsicWidth ?: 0
+        val h = v.drawable?.intrinsicHeight ?: 0
+        v.translationX = (raiz.width - w) / 2f
+        v.translationY = rellenoArriba + (raiz.height - rellenoArriba - rellenoAbajo) / 2f - h * anclaVistaParate
         v.visibility = View.VISIBLE
     }
 
@@ -594,7 +603,8 @@ class HoyRutaMapa(
     private fun pintarSinUbicacion() {
         val paradas = dia?.paradas ?: return
         val n = paradas.count { puntoEnMapa(it) == null }
-        val t = MapaRuta.sinUbicacion(n)
+        // En «Dónde pararme» lo dice la tarjeta («N clientes sin ubicación…»): el botón solo quitaría mapa (v472).
+        val t = if (modo == Modo.PUNTOS) null else MapaRuta.sinUbicacion(n)
         if (t == null) {
             sinUbicacion.visibility = View.GONE
         } else {
@@ -814,6 +824,7 @@ class HoyRutaMapa(
         manos.removeCallbacks(quitarDeshacer)
         pintarBotones()
         pintarMapa()
+        pintarSinUbicacion()
         if (sinMapa) ponerVistaParate()
     }
 
