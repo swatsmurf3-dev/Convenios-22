@@ -1645,7 +1645,66 @@ servicios de Google, el mosaico de siempre. Los demás gestores, el mosaico.
   las zonas solo, con una isla y una zona lejana en las fichas), en normal y en Modo Sol;
 - `compilar-local.py` completo.
 
-## 37. Decisiones y por qué
+## 37. v475 · «Desde aquí» (`Gala.DESDE_AQUI`)
+
+Lo pidió Angel (12-oct), con las zonas en el mapa ya probadas: «una opción más en la ruta del banco
+parecida a la de dónde pararme para gestionar, también una que me marque los clientes a 150 mts pero de
+mi ubicación actual». Sobre la propuesta dijo «Sí hazlo y cuando acabes haz merge».
+
+**Qué es.** «Dónde pararme» dice a dónde ir para alcanzar a más clientes de la ruta. «Desde aquí» dice a
+quién alcanza **desde donde está parado ahora**: las paradas de la ruta cuya casa queda a **150 m o
+menos** de su ubicación de este momento, las que puede gestionar sin moverse (el banco mide contra el
+domicilio, como en «Dónde pararme»).
+
+**Dónde.** Un botón «Desde aquí» en el mapa de la ruta del banco, en su propio renglón debajo de «Dónde
+pararme» (los dos con «centrarme» a la derecha no caben en un teléfono de 360 dp). Solo para Angel
+(`MapaRuta.permitido`), como el mapa. Dentro de «Desde aquí» (y de «Dónde pararme») queda un solo botón,
+«Ver paradas», para volver.
+
+**Qué entra.** Las paradas de hoy sin «Ya los gestioné», con punto (`MapaRuta.casa`), una vez cada
+cliente: las mismas que cuenta «Dónde pararme».
+
+**El mapa.**
+- un círculo de 150 m alrededor del gestor (su punto azul en medio);
+- las paradas dentro, en dorado (como el área de «Dónde pararme»);
+- las demás, tenues; si no hay nadie dentro, la más cercana con su color normal.
+- Se encuadra al entrar (el círculo y los de dentro) y al tocar «centrarme». Al caminar, el círculo y
+  las marcas se mueven con él; el mapa no se mueve solo.
+
+**La tarjeta** (como la de «Dónde pararme»):
+- «3 clientes desde aquí» y «Estás a 150 m o menos de su casa.»;
+- los números de parada en una línea y «Ver nombres», con la distancia de cada casa a él («a 120 m»); las
+  de más de 135 m dicen «a 142 m · orilla» (los 15 m de margen para el GPS con que calcula «Dónde
+  pararme»): conviene acercarse un poco;
+- «Ya los gestioné» marca a los de dentro (con su «Deshacer», el mismo de «Dónde pararme») y salen de la
+  cuenta;
+- si su ubicación tiene más de ±30 m de error: «Tu ubicación tiene ±45 m: en la orilla de los 150 m el
+  banco podría medir distinto.»;
+- los que no tienen punto: «N clientes sin ubicación: no entran en la cuenta» (el mismo aviso).
+- Nadie dentro: «Nadie desde aquí», «Nadie de la ruta a 150 m de ti. La más cercana: parada 7, a 240 m.»
+  y «Cómo llegar» a esa casa.
+- Todos gestionados: «Listo» y «Ya no quedan clientes por alcanzar en la ruta.», con «Ver paradas».
+- Sin ubicación todavía: «Buscando dónde estás…». Sin permiso: «Sin tu ubicación no se puede saber a quién
+  alcanzas.» y «Buscar dónde estoy», que lo pide.
+
+**Se actualiza al caminar**: con cada ubicación nueva (cada 5 s o 5 m, lo que ya escucha el mapa) se
+vuelve a contar y se repinta. Con una carga nueva de la ruta, también.
+
+**Cómo se dibuja.**
+- nucleo · `DesdeAqui` (Kotlin puro, JUnit): quién queda a 150 m o menos (más cercano primero), la más
+  cercana de fuera, el aviso de la precisión y los textos.
+- hoy · `HoyRutaMapa`, modo `AQUI`: el botón, el círculo, las marcas, la tarjeta y la actualización.
+
+**Interruptor:** `DESDE_AQUI` en false = el mapa de la v474, sin el botón.
+
+**Cómo se comprueba:**
+- `DesdeAquiTest`: el radio (150 m dentro, 151 fuera), el orden, la más cercana de fuera, sin pendientes,
+  la orilla (135 m no, 136 sí), la precisión (30 m no avisa, 31 sí) y los textos sin vacíos;
+- fotos del mapa de la ruta con los dos botones, «Desde aquí» con tres dentro, con los nombres y el aviso
+  de la precisión, y sin nadie dentro, en normal y en Modo Sol;
+- `compilar-local.py` completo.
+
+## 38. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -1807,6 +1866,13 @@ servicios de Google, el mosaico de siempre. Los demás gestores, el mosaico.
 - **v474 · Las zonas por teselas y no por polígonos de Google.** Con 700 clientes serían cientos de
   polígonos y miles de rayas sueltas; las teselas se dibujan con Canvas, salen nítidas a cualquier
   acercamiento y el mismo dibujo sirve para la foto de Paparazzi.
+- **v475 · «Desde aquí» cuenta desde donde está, no desde el mejor punto.** «Dónde pararme» ya dice a
+  dónde ir; lo que faltaba era saber a quién se alcanza sin moverse. Se actualiza al caminar porque la
+  pregunta es «¿y desde aquí?», pero el mapa no se mueve solo: si siguiera al gestor no se podría mirar
+  otra parte.
+- **v475 · Un renglón para cada botón.** «Dónde pararme», «Desde aquí» y «centrarme» suman unos 360 dp:
+  no caben en un teléfono de 360 dp. Con «Desde aquí» en su propio renglón, apagar el interruptor deja el
+  mapa idéntico al de la v474.
 - **v474 · Una etiqueta que no cabe se corre, y si no, se esconde.** Encimadas no se leen ninguna. En la
   foto, con solo esconder salían 6 de 11; corriéndolas una etiqueta arriba o abajo, las 11. Se corren
   moviendo el punto de la marca (no su ancla, que en Google Maps va de 0 a 1 y solo alcanza media
