@@ -327,8 +327,8 @@ object Gala {
 
     /**
      * v470 · «Dónde pararme» en el mapa de la ruta (PuntosDeGestion, nucleo,
-     * JUnit): el área desde donde más clientes quedan a 150 m o menos del
-     * punto del banco, una tras otra al marcarlos. false = el mapa sin el botón.
+     * JUnit): el área desde donde más clientes quedan a 150 m o menos de
+     * su casa (v471), una tras otra al marcarlos. false = el mapa sin el botón.
      */
     const val DONDE_PARARME = true
 

@@ -70,9 +70,9 @@ import com.google.android.gms.maps.model.PolygonOptions
  * claro de Google, que no cambia con el Modo Sol. Lo demás (tarjetas,
  * velos) sale de los colores Gala.
  *
- * LOS PUNTOS: en «paradas», cada una en su casa (MapaRuta.casa); en «Dónde
- * pararme», en el punto del banco (MapaRuta.banco), que es contra el que se
- * miden los 150 m y contra el que se calculó el área.
+ * LOS PUNTOS: uno por cliente, el de su casa (MapaRuta.casa), en «paradas»
+ * y en «Dónde pararme»: es contra el que se calcula el área (v471; la v470
+ * usaba en «Dónde pararme» un punto del banco aparte que nadie escribía).
  *
  * LA UBICACIÓN: el permiso se pide aquí, la primera vez que se abre el mapa
  * (CLAUDE.md §7). El punto azul lo pone el SDK; la posición para el empate
@@ -142,7 +142,7 @@ class HoyRutaMapa(
     private var modo = Modo.PARADAS
     private var elegida: String? = null
     private var area: PuntosDeGestion.Area? = null
-    private var sinBanco = 0
+    private var sinPunto = 0
     private var ultimosGestionados: List<String> = emptyList()
     private var encuadrado = false
     private var pidioPermiso = false
@@ -504,11 +504,8 @@ class HoyRutaMapa(
         pintarSinUbicacion()
     }
 
-    /** Dónde va la parada: en su casa; en «Dónde pararme», en el punto del banco (si no hay, en su casa). */
-    private fun puntoEnMapa(p: HoyGala.Parada): MapaRuta.Punto? {
-        val c = crudos[p.clienteId]
-        return if (modo == Modo.PUNTOS) MapaRuta.banco(c) ?: MapaRuta.casa(c) else MapaRuta.casa(c)
-    }
+    /** Dónde va la parada: en su casa, también en «Dónde pararme». */
+    private fun puntoEnMapa(p: HoyGala.Parada): MapaRuta.Punto? = MapaRuta.casa(crudos[p.clienteId])
 
     private fun pintarSinUbicacion() {
         val paradas = dia?.paradas ?: return
@@ -733,14 +730,14 @@ class HoyRutaMapa(
         val vistos = HashSet<String>()
         for (p in d.paradas) {
             if (p.clienteId in gest || !vistos.add(p.clienteId)) continue
-            val b = MapaRuta.banco(crudos[p.clienteId])
+            val b = MapaRuta.casa(crudos[p.clienteId])
             if (b == null) {
                 sin++
                 continue
             }
             pendientes.add(PuntosDeGestion.Cliente(p.clienteId, b.lat, b.lng))
         }
-        sinBanco = sin
+        sinPunto = sin
         val u = yoActual()
         val antes = area?.ids
         area = PuntosDeGestion.mejor(pendientes, u?.first, u?.second)
@@ -772,7 +769,7 @@ class HoyRutaMapa(
             }
             if (a.ids.size > tope) tarjeta.addView(textoTarjeta("y " + (a.ids.size - tope) + " más", cTenue, 6f))
         }
-        MapaRuta.sinPuntoBanco(sinBanco)?.let { tarjeta.addView(textoTarjeta(it, cAmbar, 8f)) }
+        MapaRuta.fueraDeLaCuenta(sinPunto)?.let { tarjeta.addView(textoTarjeta(it, cAmbar, 8f)) }
         val botones = filaDeBotones()
         if (a != null) {
             botones.addView(boton("Cómo llegar", oro = false, icono = R.drawable.gala_ic_llegar) {
@@ -849,7 +846,7 @@ class HoyRutaMapa(
             val b = LatLngBounds.Builder()
             for ((la, ln) in a.contorno) b.include(LatLng(la, ln))
             b.include(LatLng(a.lat, a.lng))
-            for (id in a.ids) MapaRuta.banco(crudos[id])?.let { b.include(LatLng(it.lat, it.lng)) }
+            for (id in a.ids) MapaRuta.casa(crudos[id])?.let { b.include(LatLng(it.lat, it.lng)) }
             m.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), mv.width, mv.height, Gala.dp(ctx, 56f)))
         } catch (err: Throwable) {
             Traza.anota("HoyRutaMapa.encuadrarArea", err)

@@ -1397,21 +1397,27 @@ punto».
 Lo que dicen sus archivos del banco (MIC, tabla `Retroalimentacion`, solo conteos):
 - el banco mide en línea recta, en metros, de donde se registra la gestión al punto del cliente: su
   `fiDistanciaEntrePuntos` coincide con la cuenta en 166 de 166;
-- ese punto es el domicilio de `MultiDomicilios` (155 de 155, por `fcIdDomicilio`); con varios
-  domicilios, el de `fiScore` más alto (70 de 70). `Cliente_CreditoCU` difiere en 26 de 156;
+- ese punto es un domicilio de `MultiDomicilios` (155 de 155, por `fcIdDomicilio`); con varios, **el
+  más cercano a donde se registra la gestión**: 66 de 67, y la otra por 1 m (también en las 24 que
+  quedaron a más de 150 m). El `fiScore` viene en 0 en todos los domicilios: el «de `fiScore` más alto,
+  70 de 70» que decía la v470 salía así solo porque todos valen 0 (corregido en la v471);
+- el punto de `Cliente_CreditoCU` siempre es uno de esos domicilios (25 de 25 en el ADN, 197 de 198 en
+  el Backup). Con un solo domicilio es el que mide el banco (75 de 75); con varios, a 150 m de él la
+  gestión siempre cuenta. Difiere del medido en 26 de 156 porque el banco tomó otro domicilio, más
+  cercano a la gestión;
 - de esas 166 gestiones, 63 quedaron a más de 150 m.
 
 **Solo para Angel.** «Lista | Mapa» sale con el gestor `angel` o `angeldos` (`MapaRuta.permitido`). Los
 demás ven la ruta como en la v469.
 
-**Los dos puntos de cada cliente** (lo del banco va en capa aparte, CLAUDE.md §10):
-- `latBanco`/`lngBanco`: el punto contra el que mide el banco (`MultiDomicilios`, el de `fiScore` más
-  alto). Lo escribe quien carga la ruta y lo renueva en cada carga. La app no lo escribe.
-- `domLat`/`domLng`: el del gestor (el selector del formulario). La app no lo toca aquí.
-- El punto en el mapa y «Cómo llegar» usan el del gestor si lo hay (es donde está la casa); si no, el
-  del banco.
-- «Dónde pararme» usa solo el del banco: es contra el que se miden los 150 m. Un cliente sin punto del
-  banco no entra en la cuenta, y se dice cuántos son.
+**El punto de cada cliente: el de su casa** (`domLat`/`domLng`; v471, en la v470 eran dos):
+- A los clientes de la ruta se lo pone la carga desde `Cliente_CreditoCU` (no pisa uno que ya exista);
+  el gestor lo corrige con el selector del formulario. Angel (12-oct): «Usa las cliente_credito, es lo
+  mismo, es la dirección de su casa».
+- Lo usan el punto en el mapa, «Cómo llegar» y «Dónde pararme». Un cliente sin punto no entra en la
+  cuenta, y se dice cuántos son.
+- La v470 leía para «Dónde pararme» un punto del banco aparte (`latBanco`/`lngBanco`) que nadie
+  escribía: los 25 de la ruta salían «sin el punto del banco». Se quitó.
 - Un punto vale si es número, no es 0 y cae en Tamaulipas (lat 22.2 a 27.7, lng −100.2 a −97.1). Lo
   demás es «sin ubicación».
 
@@ -1433,7 +1439,7 @@ demás ven la ruta como en la v469.
 
 **«Dónde pararme».**
 - Un botón en el mapa. Busca el área desde donde más clientes pendientes de la ruta quedan a 150 m o
-  menos de su punto del banco.
+  menos de su casa.
 - Se calcula con 135 m: el GPS del teléfono se va 10 o 15 m y así no se queda fuera por poco.
 - El área es la intersección de los círculos de 135 m de esos clientes: desde cualquier lugar dentro se
   alcanza a todos. Se pinta con su número («5 clientes»); «Cómo llegar» lleva a su centro.
@@ -1451,11 +1457,11 @@ demás ven la ruta como en la v469.
 
 **De dónde sale cada cosa:**
 - las paradas: la ruta del banco de Hoy (`RutaBanco`/`HoyGala`, como hoy);
-- los puntos: la cartera cruda (`latBanco`, `lngBanco`, `domLat`, `domLng`);
+- los puntos: la cartera cruda (`domLat`, `domLng`);
 - las marcas de hoy y «Sin deuda»: como en la lista.
 
 **Piezas:**
-- nucleo: `MapaRuta` (quién lo ve, punto válido, qué punto usa cada cosa, el enlace de «Cómo llegar»,
+- nucleo: `MapaRuta` (quién lo ve, punto válido, el de la casa, el enlace de «Cómo llegar»,
   los textos) y `PuntosDeGestion` (la cuenta), con JUnit;
 - hoy: la vista del mapa en la ruta (MapView con el ciclo de vida de HoySheet), los marcadores dibujados
   con Canvas y las dos tarjetas;
@@ -1466,8 +1472,8 @@ demás ven la ruta como en la v469.
 botón.
 
 **Cómo se comprueba:**
-- `MapaRutaTest`: quién lo ve; puntos válidos e inválidos (texto, 0, NaN, fuera de Tamaulipas); qué
-  punto usa el mapa y cuál «Dónde pararme»; el enlace; los textos;
+- `MapaRutaTest`: quién lo ve; puntos válidos e inválidos (texto, 0, NaN, fuera de Tamaulipas); que el
+  punto es el de la casa, sin el del banco aparte (v471); el enlace; los textos;
 - `PuntosDeGestionTest`: vacío; uno; dos a 250 m (una área) y a 300 m (dos); un grupo de 5 con uno lejos;
   el orden al ir marcando; el empate; que el área deje a cada cliente a 135 m o menos. La distancia es la
   del banco: comprobada fuera del repo contra los 166 casos del MIC (en la prueba, casos inventados);
@@ -1615,5 +1621,10 @@ botón.
   llave en el servidor; la navegación ya la da Google Maps con «Cómo llegar».
 - **v470 · El punto del banco en su propio campo (`latBanco`/`lngBanco`).** Los 150 m se miden contra
   el punto del banco; el del gestor sirve para llegar a la casa. Si fueran el mismo campo, corregir uno
-  rompería el otro.
+  rompería el otro. La v471 lo deshizo: ver abajo.
 - **v470 · 135 m y no 150.** El GPS del teléfono se va 10 o 15 m; con el margen, el área sigue contando.
+- **v471 · Un solo punto, el de la casa.** Angel: «es lo mismo, es la dirección de su casa». El banco
+  mide contra el domicilio más cercano a la gestión, y el de `Cliente_CreditoCU` (el que la carga de la
+  ruta pone en `domLat`/`domLng`) siempre es uno de ellos: a 150 m de él la gestión cuenta. El campo
+  aparte nadie lo escribía. Lo que se acepta: si el gestor mueve el punto de un cliente, «Dónde pararme»
+  usa el suyo.

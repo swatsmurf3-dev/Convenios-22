@@ -9,7 +9,7 @@ import org.junit.Test
 
 /**
  * MapaRutaTest — el mapa de la ruta del banco (v470): quién lo ve, qué
- * punto vale, qué punto usa cada cosa, el enlace y los textos.
+ * punto vale, que el punto es el de la casa (v471), el enlace y los textos.
  */
 class MapaRutaTest {
 
@@ -35,16 +35,15 @@ class MapaRutaTest {
         assertNull(MapaRuta.punto(23.733, mapOf("x" to 1)))
     }
 
-    @Test fun quePuntoUsaCadaCosa() {
-        val gestor = mapOf<String, Any?>("domLat" to 23.7331, "domLng" to -99.1641, "latBanco" to 23.7340, "lngBanco" to -99.1650)
-        // La casa: el del gestor; los 150 m: el del banco.
-        assertEquals(23.7331, MapaRuta.casa(gestor)!!.lat, 1e-9)
-        assertEquals(23.7340, MapaRuta.banco(gestor)!!.lat, 1e-9)
-        // Sin el del gestor (o con uno malo), la casa es el del banco.
-        val soloBanco = mapOf<String, Any?>("domLat" to 0.0, "domLng" to 0.0, "latBanco" to "23.7340", "lngBanco" to "-99.1650")
-        assertEquals(23.7340, MapaRuta.casa(soloBanco)!!.lat, 1e-9)
-        // Sin el del banco no hay punto para los 150 m, aunque haya casa.
-        assertNull(MapaRuta.banco(mapOf("domLat" to 23.7331, "domLng" to -99.1641)))
+    @Test fun elPuntoEsElDeLaCasa() {
+        // v471: un solo punto, domLat/domLng; lo usan el mapa, «Cómo llegar» y «Dónde pararme».
+        val casa = MapaRuta.casa(mapOf("domLat" to 23.7331, "domLng" to -99.1641))!!
+        assertEquals(23.7331, casa.lat, 1e-9)
+        assertEquals(-99.1641, casa.lng, 1e-9)
+        assertEquals(23.7331, MapaRuta.casa(mapOf("domLat" to "23.7331", "domLng" to "-99.1641"))!!.lat, 1e-9)
+        // El punto del banco aparte de la v470 ya no se lee: sin casa no hay punto.
+        assertNull(MapaRuta.casa(mapOf("latBanco" to 23.7340, "lngBanco" to -99.1650)))
+        assertNull(MapaRuta.casa(mapOf("domLat" to 0.0, "domLng" to 0.0, "latBanco" to 23.7340, "lngBanco" to -99.1650)))
         assertNull(MapaRuta.casa(emptyMap()))
         assertNull(MapaRuta.casa(null))
     }
@@ -60,8 +59,9 @@ class MapaRutaTest {
         assertNull(MapaRuta.sinUbicacion(0))
         assertEquals("1 parada sin ubicación", MapaRuta.sinUbicacion(1))
         assertEquals("3 paradas sin ubicación", MapaRuta.sinUbicacion(3))
-        assertNull(MapaRuta.sinPuntoBanco(0))
-        assertEquals("2 clientes sin el punto del banco: no entran en la cuenta", MapaRuta.sinPuntoBanco(2))
+        assertNull(MapaRuta.fueraDeLaCuenta(0))
+        assertEquals("1 cliente sin ubicación: no entra en la cuenta", MapaRuta.fueraDeLaCuenta(1))
+        assertEquals("2 clientes sin ubicación: no entran en la cuenta", MapaRuta.fueraDeLaCuenta(2))
         assertEquals("1 cliente", MapaRuta.tituloArea(1))
         assertEquals("5 clientes", MapaRuta.tituloArea(5))
         assertEquals("a 80 m", MapaRuta.aMetros(79.6))

@@ -52,8 +52,13 @@ la v469.
 - De esas 166, **63 quedaron a más de 150 m**.
 - El punto del cliente es el domicilio de `MultiDomicilios`: coincide en 155 de 155; si tiene varios, es
   el de `fiScore` más alto, 70 de 70. El de `Cliente_CreditoCU` difiere en 26 de 156.
+  - **Corregido en la v471:** el `fiScore` viene en 0 en todos los domicilios; con varios, el banco toma
+    el más cercano a la gestión. Ver `CAMBIOS-v471.md`.
 
 ## Lo que falta para que salgan los puntos
+
+> **v471:** ya no falta nada: «Dónde pararme» usa el punto de la casa (`domLat`/`domLng`), el que ya
+> carga la ruta. Ver `CAMBIOS-v471.md`.
 
 - **El punto del banco lo carga tu otra sesión con la ruta**, en `latBanco`/`lngBanco`. La app no lo
   escribe y no toca tu `domLat`/`domLng`.
