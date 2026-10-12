@@ -182,6 +182,11 @@ cliente dentro de la región, se ponen esas; si no, se **borran** las
 coordenadas (un punto imposible es peor que ninguno). Nunca `0.0`.
 El 9-oct: 2 corregidas con las del banco y 12 borradas, con el OK de Angel.
 
+**Las paradas de la ruta sin coordenada se llenan con las del banco** (el
+mapa de Hoy → ruta del banco las lee de `domLat`/`domLng`): solo si están
+vacías, nunca se pisa una que ya exista, nunca 0, nunca fuera de la región;
+si el banco no trae, se queda vacía y se avisa. 12-oct, García: 10 llenadas.
+
 ## Referencias
 
 `herramientas/referencias-banco.py` (tabla `RefPersoCobza`). Las reglas
