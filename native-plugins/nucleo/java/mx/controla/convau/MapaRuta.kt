@@ -8,17 +8,18 @@ import java.util.Locale
  * ═══════════════════════════════════════════════════════════════════
  *
  * Lo que decide el mapa de la ruta, sin Android: quién lo ve, qué punto
- * vale, qué punto usa cada cosa, el enlace de «Cómo llegar» y los textos.
- * Lo pinta HoyPantallaGala (hoy). PLAN-GALA.md §34.
+ * vale, el enlace de «Cómo llegar» y los textos. Lo pinta HoyPantallaGala
+ * (hoy). PLAN-GALA.md §34.
  *
- * LOS DOS PUNTOS DE CADA CLIENTE (lo del banco va en capa aparte,
- * CLAUDE.md §10):
- *  · `latBanco`/`lngBanco`: el punto contra el que el banco mide los
- *    150 m (MultiDomicilios, el de fiScore más alto). Lo escribe quien
- *    carga la ruta; la app no lo escribe.
- *  · `domLat`/`domLng`: el del gestor (el selector del formulario).
- * El punto en el mapa y «Cómo llegar» usan el del gestor si lo hay (es
- * donde está la casa); «Dónde pararme» usa solo el del banco.
+ * UN SOLO PUNTO POR CLIENTE, EL DE SU CASA (`domLat`/`domLng`, v471): con
+ * él se dibuja la parada, se llega con «Cómo llegar» y se cuentan los
+ * 150 m de «Dónde pararme». A los clientes de la ruta se lo pone la carga
+ * desde `Cliente_CreditoCU`; el gestor lo corrige con el selector del
+ * formulario. Vale para los 150 m porque el banco mide contra el domicilio
+ * del cliente más cercano a la gestión, y el de `Cliente_CreditoCU`
+ * siempre es uno de ellos (comprobado fuera del repo, con conteos, en los
+ * archivos de Angel). La v470 leía aparte un punto del banco
+ * (`latBanco`/`lngBanco`) que nadie escribía.
  *
  * Kotlin PURO (CLAUDE.md §1). Lo prueba MapaRutaTest.
  */
@@ -53,11 +54,8 @@ object MapaRuta {
         return Punto(a, b)
     }
 
-    /** El punto del banco: contra el que se miden los 150 m. */
-    fun banco(c: Map<String, Any?>?): Punto? = punto(c?.get("latBanco"), c?.get("lngBanco"))
-
-    /** Donde está la casa: el del gestor si lo hay; si no, el del banco. */
-    fun casa(c: Map<String, Any?>?): Punto? = punto(c?.get("domLat"), c?.get("domLng")) ?: banco(c)
+    /** Donde está la casa: la parada en el mapa, «Cómo llegar» y los 150 m de «Dónde pararme». */
+    fun casa(c: Map<String, Any?>?): Punto? = punto(c?.get("domLat"), c?.get("domLng"))
 
     private fun coord(v: Double): String = String.format(Locale.ROOT, "%.6f", v)
 
@@ -78,11 +76,11 @@ object MapaRuta {
         if (total == 1) "La parada de hoy no tiene ubicación todavía."
         else "Ninguna de las $total paradas tiene ubicación todavía."
 
-    /** En «Dónde pararme»: los que no entran en la cuenta; null si no falta ninguno. */
-    fun sinPuntoBanco(n: Int): String? = when {
+    /** En «Dónde pararme»: los que no entran en la cuenta por no tener punto; null si no falta ninguno. */
+    fun fueraDeLaCuenta(n: Int): String? = when {
         n <= 0 -> null
-        n == 1 -> "1 cliente sin el punto del banco: no entra en la cuenta"
-        else -> "$n clientes sin el punto del banco: no entran en la cuenta"
+        n == 1 -> "1 cliente sin ubicación: no entra en la cuenta"
+        else -> "$n clientes sin ubicación: no entran en la cuenta"
     }
 
     fun tituloArea(n: Int): String = if (n == 1) "1 cliente" else "$n clientes"

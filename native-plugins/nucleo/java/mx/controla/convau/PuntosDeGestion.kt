@@ -60,7 +60,7 @@ object PuntosDeGestion {
     /** Holgura para comparar distancias (un círculo que pasa justo por un cliente lo alcanza). */
     private const val TOL = 0.05
 
-    /** Un cliente pendiente con su punto del banco, en el orden de la ruta. */
+    /** Un cliente pendiente con el punto de su casa (MapaRuta.casa), en el orden de la ruta. */
     class Cliente(val id: String, val lat: Double, val lng: Double)
 
     /**

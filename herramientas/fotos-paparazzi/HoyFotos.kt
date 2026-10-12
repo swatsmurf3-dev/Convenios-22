@@ -285,7 +285,7 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
     // ── v470 · La ruta en el mapa y «Dónde pararme» (Gala.MAPA_RUTA) ──
 
     /**
-     * La ruta con el punto del banco inventado alrededor de Ciudad Victoria:
+     * La ruta con la casa (domLat/domLng) inventada alrededor de Ciudad Victoria:
      * las paradas 1 a 5 en una cuadra, la 6 a la 8 en otra, las demás
      * sueltas y las dos últimas sin punto (salen en «sin ubicación»).
      * Paparazzi no dibuja Google Maps: el mapa sale de un solo tono.
@@ -304,7 +304,7 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         val porId = ids.withIndex().associate { (i, id) -> id to punto(i) }
         val lista = CarteraDePrueba.crudos.map { (k, c) ->
             val pt = porId[k]
-            if (pt == null) k to c else k to (c + mapOf("latBanco" to pt.first, "lngBanco" to pt.second))
+            if (pt == null) k to c else k to (c + mapOf("domLat" to pt.first, "domLng" to pt.second))
         }
         Montaje.poner(FirebaseNativeBridge, "clientesCrudos", lista)
         mx.controla.convau.HoyRutaMapa.sinMapa = true
