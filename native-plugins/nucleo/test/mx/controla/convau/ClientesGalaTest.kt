@@ -408,4 +408,111 @@ class ClientesGalaTest {
         val anioNuevo = ms(2027, 1, 2, 10, 0)
         assertEquals(4, ClientesGala.indiceDelDia(ms(2026, 12, 31, 22, 0), anioNuevo, zona))
     }
+
+    // ── v469 · Los filtros por contacto ────────────────────────────
+
+    /** Criterios de prueba: cada filtro deja a los que se le digan por id. */
+    private fun criterios(volver: Set<String> = emptySet(), paganHoy: Set<String> = emptySet(), escrito: Set<String> = emptySet(),
+                          sinDeuda: Set<String> = emptySet(), convenio: Set<String> = emptySet()) = ClientesGala.Criterios(
+        volver = { it.clienteId in volver }, paganHoy = { it.clienteId in paganHoy }, escrito = { it.clienteId in escrito },
+        sinDeuda = { it.clienteId in sinDeuda }, convenio = { it.clienteId in convenio },
+    )
+
+    @Test fun quienEsParaVolverAEscribir() {
+        val E = Contacto.Tipo.ESCRITO
+        // Hoy lunes 5. Escrito el jueves 1: ya descansó. Escrito el sábado 3: descansa hasta el martes 6.
+        assertTrue(ClientesGala.paraVolver(listOf(Contacto.Intento(E, ms(2026, 10, 1, 10))), ahora, zona))
+        assertFalse(ClientesGala.paraVolver(listOf(Contacto.Intento(E, ms(2026, 10, 3, 10))), ahora, zona))
+        // Un WhatsApp o un recado también cuentan; la vista sola no (y sin intentos tampoco: esos van en Hoy).
+        assertTrue(ClientesGala.paraVolver(listOf(Contacto.Intento(Contacto.Tipo.RECADO, ms(2026, 9, 28, 10), "Ana")), ahora, zona))
+        assertFalse(ClientesGala.paraVolver(listOf(Contacto.Intento(Contacto.Tipo.VISTA, ms(2026, 9, 28, 10))), ahora, zona))
+        assertFalse(ClientesGala.paraVolver(emptyList(), ahora, zona))
+        // La línea del renglón: corta (va junto al número) y la larga para TalkBack.
+        val nota = ClientesGala.notaVolver(listOf(Contacto.Intento(E, ms(2026, 10, 1, 10))), ahora, zona)!!
+        assertEquals("Hace 4 días", nota.first)
+        assertEquals("Último intento: jueves 1 (hace 4 días)", nota.second)
+        assertEquals(null, ClientesGala.notaVolver(emptyList(), ahora, zona))
+        // Lo demás que pide: teléfono, sin «Sin deuda», sin «No contactar», sin liquidar.
+        assertTrue(ClientesGala.contactable(cli("a", "Ana"), sinDeuda = false, noContactable = false))
+        assertFalse(ClientesGala.contactable(cli("a", "Ana", tel = ""), false, false))
+        assertFalse(ClientesGala.contactable(cli("a", "Ana"), sinDeuda = true, noContactable = false))
+        assertFalse(ClientesGala.contactable(cli("a", "Ana"), sinDeuda = false, noContactable = true))
+        assertFalse(ClientesGala.contactable(cli("a", "Ana", estado = "liquidado"), false, false))
+    }
+
+    @Test fun quienPagaHoyYQuienEsConvenio() {
+        // Lunes 5 de octubre.
+        assertTrue(ClientesGala.pagaHoy("Lunes", "ruta", ahora, zona))
+        assertTrue(ClientesGala.pagaHoy(" Lunes ", "activo", ahora, zona))
+        assertFalse(ClientesGala.pagaHoy("Martes", "ruta", ahora, zona))
+        assertFalse(ClientesGala.pagaHoy("Lunes", "liquidado", ahora, zona))
+        assertFalse(ClientesGala.pagaHoy(null, "ruta", ahora, zona))
+        assertFalse(ClientesGala.pagaHoy("lunes?", "ruta", ahora, zona))
+        assertTrue(ClientesGala.esConvenio(""))
+        assertTrue(ClientesGala.esConvenio(null))
+        assertFalse(ClientesGala.esConvenio("ruta"))
+        assertFalse(ClientesGala.esConvenio(" ruta "))
+    }
+
+    @Test fun losNumerosDeLaFila() {
+        val cs = listOf(cli("a", "Ana"), cli("b", "Beto"), cli("b", "Beto", zona = "Mainero", eco = true), cli("c", "Caro", tel = ""))
+        val n = ClientesGala.cuentaFiltros(ClientesGala.Lista.TODOS, cs,
+            criterios(volver = setOf("a", "b"), paganHoy = setOf("c"), convenio = setOf("a")))
+        // Cada cliente una vez (Beto con su eco cuenta uno).
+        assertEquals(3, n[ClientesGala.Filtro.TODOS])
+        assertEquals(2, n[ClientesGala.Filtro.VOLVER])
+        assertEquals(1, n[ClientesGala.Filtro.PAGAN_HOY])
+        assertEquals(0, n[ClientesGala.Filtro.ESCRITOS])
+        assertEquals(1, n[ClientesGala.Filtro.CONVENIOS])
+        // En «Por completar» solo cuentan los que les falta algo.
+        assertEquals(1, ClientesGala.cuentaFiltros(ClientesGala.Lista.COMPLETAR, cs, criterios())[ClientesGala.Filtro.TODOS])
+    }
+
+    @Test fun laListaConFiltro() {
+        val cs = listOf(
+            cli("a", "Ana Ruiz", zona = "Mainero", estado = "ruta"),
+            cli("b", "Beto Salas", zona = "Centro", estado = "ruta"),
+            cli("c", "Caro Lima", zona = "Centro", estado = "vencido"),
+            cli("d", "Dora Paz", zona = "Centro", estado = "activo"),
+        )
+        val k = criterios(volver = setOf("a", "b"), convenio = setOf("c", "d"))
+        fun armar(f: ClientesGala.Filtro, busqueda: String = "", lista: ClientesGala.Lista = ClientesGala.Lista.TODOS) =
+            ClientesGala.armar(lista, cs, if (lista == ClientesGala.Lista.ZONA) "Centro" else null,
+                if (lista == ClientesGala.Lista.ZONA) "Centro" else null, "", busqueda, ClientesGala.Mensajes.TODOS, nadie, cs.size,
+                filtro = f, criterios = k)
+
+        // Para volver a escribir: por zona, con su título.
+        val v = armar(ClientesGala.Filtro.VOLVER)
+        assertEquals("Para volver a escribir", v.titulo)
+        assertEquals(ClientesGala.Cabeza.ZONA, v.tipoCabeza)
+        assertEquals(listOf("Centro", "Mainero"), grupos(v).map { it.titulo })
+        assertEquals(listOf("b", "a"), renglones(v).map { it.cli.clienteId })
+        assertEquals("2 de 4 · por zona", v.subtitulo)
+
+        // Convenios: los vencidos arriba, con su etiqueta.
+        val c = armar(ClientesGala.Filtro.CONVENIOS)
+        assertEquals(listOf("VENCIDOS", "LOS DEMÁS · A–Z"), grupos(c).map { it.titulo })
+        assertEquals("VENCIDO", renglones(c).first().etiqueta)
+
+        // En una zona el título es la zona y el filtro va en el subtítulo.
+        val z = armar(ClientesGala.Filtro.VOLVER, lista = ClientesGala.Lista.ZONA)
+        assertEquals("Centro", z.titulo)
+        assertTrue(z.subtitulo.endsWith("Para volver a escribir"))
+
+        // Vacía: dice qué saldría ahí; buscando, cómo buscar en todos.
+        val p = armar(ClientesGala.Filtro.PAGAN_HOY)
+        assertTrue(p.items.isEmpty())
+        assertEquals("Nadie paga hoy", p.vacioTitulo)
+        assertTrue(p.vacioTexto.isNotBlank())
+        val b = armar(ClientesGala.Filtro.SIN_DEUDA, busqueda = "zz")
+        assertEquals("Nadie con «zz»", b.vacioTitulo)
+        assertTrue(b.vacioTexto.contains("Toca «Todos»"))
+
+        // Sin criterios (interruptor apagado): como antes, todos.
+        val antes = ClientesGala.armar(ClientesGala.Lista.TODOS, cs, null, null, "", "", ClientesGala.Mensajes.TODOS, nadie, cs.size,
+            filtro = ClientesGala.Filtro.VOLVER, criterios = null)
+        assertEquals(4, renglones(antes).size)
+        assertEquals("Todos", antes.titulo)
+        for (f in ClientesGala.Filtro.values()) assertTrue(ClientesGala.nombreFiltro(f).isNotBlank())
+    }
 }

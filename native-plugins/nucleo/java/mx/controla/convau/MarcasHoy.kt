@@ -266,12 +266,14 @@ object MarcasHoy {
         val hoy: ClientesGala.Hoy,
         val clienteId: String,
         val ms: Long,
+        /** v469 · El filtro de la fila (Gala.FILTROS_CONTACTO). */
+        val filtro: ClientesGala.Filtro = ClientesGala.Filtro.TODOS,
     )
 
     fun guardarLugar(l: Lugar): String = JsonJs.stringify(linkedMapOf<String, Any?>(
         "lista" to l.lista.name, "zonaKey" to l.zonaKey, "zonaTitulo" to l.zonaTitulo,
         "estado" to l.estadoFiltro, "mensajes" to l.mensajes.name, "hoy" to l.hoy.name,
-        "cliente" to l.clienteId, "ms" to l.ms.toDouble(),
+        "cliente" to l.clienteId, "ms" to l.ms.toDouble(), "filtro" to l.filtro.name,
     ))
 
     /** El lugar guardado, solo si es de HOY y está completo. */
@@ -291,6 +293,7 @@ object MarcasHoy {
             hoy = ClientesGala.Hoy.values().firstOrNull { it.name == o["hoy"] } ?: ClientesGala.Hoy.TODOS,
             clienteId = cliente,
             ms = ms,
+            filtro = ClientesGala.Filtro.values().firstOrNull { it.name == o["filtro"] } ?: ClientesGala.Filtro.TODOS,
         )
     }
 
