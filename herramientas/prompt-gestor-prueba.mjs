@@ -41,6 +41,13 @@ process.env.CONVAU_BANCO = 'apagado';
 // v457: igual con el banco de recados: el recado que prueba esto es el que
 // escribe el modelo (promptRecado); el banco tiene su paso (recados-banco.mjs).
 process.env.CONVAU_RECADOS = 'apagado';
+// v460: esto prueba el prompt de la v459 (promptChat: la base fija, los
+// ángulos, los cierres), que sigue vivo con IA_CON_EJEMPLOS apagado y en las
+// formas que no son el cobro. La forma nueva (los ejemplos de Angel en el
+// prompt, el banco de respaldo) tiene su paso (ejemplos-angel.mjs); aquí, al
+// final (I), solo que el mismo caso con los ejemplos sale con la forma nueva
+// (y el recado con su plan, la forma nueva del recado).
+process.env.CONVAU_EJEMPLOS = 'apagado';
 
 const P = await import(de('netlify/lib/prompt-gestor.mjs'));
 const G = await import(de('www/ia-guardrail.js'));
@@ -119,6 +126,8 @@ function mensajeObediente(system, { oferta = '', ej = 0 } = {}) {
     piezas.push(...libres.map(t => t.replace(/[.]$/, '') + '.'));
     piezas.push('@@FIN');
   }
+  // v461 r3 · «Saber qué pasó» con Presión Alta: que te conteste hoy.
+  if (dialogo && /le pides que te conteste hoy/.test(system)) { const i = piezas.lastIndexOf('@@FIN'); piezas.splice(i < 0 ? piezas.length : i, 0, 'Le pido que me conteste hoy por aquí.'); }
   let txt = piezas.join(' ');
   txt = suelto ? txt.replace(' @@FIN', '') + ' ' + cierre : txt.replace(/\. @@FIN/, ', ' + cierre);
   return txt.replace(' @@FIN', '').replace(/\s+/g, ' ').trim();
@@ -266,7 +275,8 @@ for (const [nom, o] of [['visita', {}], ['seguimiento', { etapa: 'seguimiento' }
   }
   const ang = sec.map(g => g.angulo);
   ok(ang.every((a, k) => !k || (a !== ang[k - 1] && (k < 2 || a !== ang[k - 2]))), `${nom}: el mismo cliente nunca repite el ángulo de sus dos últimos mensajes (30 días)`, ang.join(','));
-  const universo = { cobro: P.ANGULOS, dialogo: P.ANGULOS_DIALOGO, documento: P.ANGULOS_DOC }[sec[0].forma] || [];
+  // (v461 r3: con el tono del chip, «Saber qué pasó» rota entre los de su presión, aquí Media.)
+  const universo = { cobro: P.ANGULOS, dialogo: P.TONO_POR_PRESION ? P.ANGULOS_DIALOGO_POR_PRESION.media : P.ANGULOS_DIALOGO, documento: P.ANGULOS_DOC }[sec[0].forma] || [];
   const posibles = nom === 'seguimiento' ? P.angulosCobro({ situacion: 'seguimiento', tipo: 'normal', diaPago: 'Sábado' })
     : nom === 'visita' ? P.angulosCobro({ situacion: 'visita', tipo: 'normal', diaPago: 'Sábado', hoyEsDiaPago: false })
     : nom === 'Presión Alta' ? P.angulosCobro({ situacion: 'visita', tipo: 'normal', presion: 'alta' }) : universo;
@@ -279,7 +289,10 @@ for (const [nom, o] of [['visita', {}], ['seguimiento', { etapa: 'seguimiento' }
 }
 const muchos = Array.from({ length: 40 }, (_, k) => armar({}, { cliente: { numCliente: '01-01-0930' + k + '-17747' + (40 + k) } }));
 const cuenta = muchos.reduce((a, r) => (a[r.gestor.angulo] = (a[r.gestor.angulo] || 0) + 1, a), {});
-ok(Object.keys(cuenta).length >= 7 && Math.max(...Object.values(cuenta)) <= 12, '40 clientes el mismo día se reparten entre los ángulos (ninguno en más de 12)', JSON.stringify(cuenta));
+// (v466 · Con PIDE_REQUERIDO a la visita le quedan 4 ángulos —«Usted me dice la hora», «Lo busco en su
+// domicilio» y las dos razones de Angel—: todos salen y ninguno se carga.)
+const nAng = P.angulosCobro({ situacion: 'visita', tipo: 'normal', presion: 'media' }).length, topeAng = Math.max(12, Math.ceil(40 / nAng) + 3);
+ok(Object.keys(cuenta).length >= Math.min(7, nAng) && Math.max(...Object.values(cuenta)) <= topeAng, `40 clientes el mismo día se reparten entre los ángulos (${Math.min(7, nAng)} o más; ninguno en más de ${topeAng})`, JSON.stringify(cuenta));
 ok(new Set(muchos.map(r => r.gestor.angulo + '|' + r.gestor.cierre + '|' + r.gestor.fijas[0].slice(0, 4))).size >= 25, '40 clientes el mismo día: 25 combinaciones o más de ángulo, cierre y entrada');
 const p = o => armar(o).systemPrompt;
 ok(new Set([p({ tono: 'suave' }), p({ tono: 'media' }), p({ tono: 'alta' })]).size === 3, 'Suave, Media y Alta dan tres prompts distintos');
@@ -304,7 +317,12 @@ const caso = (o, extra) => P.casoGestorIA(entrada(o, extra));
 ok(caso().tipo === 'normal', 'sin señales → contesta normal');
 ok(caso({ contexto: 'Se molesta cuando le escribo' }).tipo === 'molesto', '«detalles» con «se molesta» → le molesta');
 ok(caso({ contexto: 'no le gusta que le mande mensajes' }).tipo === 'molesto', '«no le gusta que le mande mensajes» → le molesta');
-ok(caso({}, { memoria: { sinRespuesta: 2 } }).tipo === 'noContesta', 'dos mensajes seguidos sin respuesta → no contesta');
+// v467 (NO_CONTESTA_DE_LA_NOTA): la memoria ya no hace «no contesta» (la app no
+// sabe si contestó); con CONVAU_NOCONTESTA=apagado, la v466. Lo prueba a fondo
+// no-contesta-v467.mjs.
+const NC = P.NO_CONTESTA_DE_LA_NOTA;
+ok(caso({}, { memoria: { sinRespuesta: 2 } }).tipo === (NC ? 'normal' : 'noContesta'),
+   NC ? 'dos mensajes seguidos «sin respuesta» en la memoria ya no son «no contesta» (v467: solo la nota lo dice)' : 'dos mensajes seguidos sin respuesta → no contesta');
 ok(caso({}, { memoria: { sinRespuesta: 1 } }).tipo === 'normal', 'uno sin respuesta todavía no');
 ok(caso({ perfil: 'batallozo' }).tipo === 'noPuede', 'calidad de pago «batallozo» → le cuesta pagar');
 ok(caso({ contexto: 'no contesto los de ayer' }).tipo === 'noContesta', '«no contestó los de ayer» en detalles → no contesta');
@@ -324,7 +342,8 @@ ok(E.sinRespuestaDesdeIA([T('gestor', 1), T('cliente', 2)]) === 0 && E.sinRespue
 const ahoraMs = AHORA.getTime();
 const histLibre = JSON.stringify([T('gestor', ahoraMs - 3e8), T('gestor', ahoraMs - 2e8)]);
 const dL = E.desdeCrudoIA({ ...crudoLibre, memoria: { 'iaHistorial:tel:8341234567': histLibre } });
-ok(dL.entrada.memoria.sinRespuesta === 2 && P.casoGestorIA(dL.entrada).tipo === 'noContesta', 'número libre: dos mensajes sin respuesta → no contesta (la memoria ya lo dice)');
+ok(dL.entrada.memoria.sinRespuesta === 2 && P.casoGestorIA(dL.entrada).tipo === (NC ? 'normal' : 'noContesta'),
+   NC ? 'número libre: la memoria sigue contando dos sin respuesta, pero ya no es «no contesta» (v467)' : 'número libre: dos mensajes sin respuesta → no contesta (la memoria ya lo dice)');
 ok(!('sinRespuesta' in E.desdeCrudoIA(crudoLibre).entrada.memoria), 'número libre sin historial: la memoria queda como antes');
 
 // ── E ───────────────────────────────────────────────────────────────
@@ -364,7 +383,9 @@ ok(/Ya se lo dijiste igual/.test((rev(bueno, gCopia).criticos.find(x => x.id ===
 ok(rev(bueno, { ...g, anteriores: ['Hoy le aviso que paso por su zona por si tiene su abono listo'] }).ok, 'un mensaje anterior distinto no estorba');
 ok(/Puntuación rota/.test((rev(bueno.replace(', ' + g.cierre, '., ' + g.cierre), g).criticos.find(x => x.id === 'gestor') || {}).detalle || ''), 'el cierre pegado detrás de un punto («., quedo…») se caza');
 const corrAndando = (rev(bueno.replace(g.fijas[2], g.fijas[2] + ' Andando por su zona.'), g).criticos.find(x => x.id === 'gestor') || {}).detalle || '';
-ok(/ando por su zona/.test(corrAndando) && !/Hoy ando/.test(corrAndando), '«Andando por…»: la corrección dice cómo («ando por su zona»), sin «Hoy» (v429: regresaba a hoy la nota de mañana)', corrAndando);
+// (v466 · Con PIDE_REQUERIDO la corrección ya no manda a la zona: «quítalo: no digas dónde andas».)
+ok((P.PIDE_REQUERIDO ? /quítalo: no digas dónde andas/.test(corrAndando) && !/ando por su zona/.test(corrAndando) : /ando por su zona/.test(corrAndando)) && !/Hoy ando/.test(corrAndando),
+   P.PIDE_REQUERIDO ? '«Andando por…» (v466): la corrección dice que lo quite («no digas dónde andas»), sin mandar a la zona ni a «Hoy»' : '«Andando por…»: la corrección dice cómo («ando por su zona»), sin «Hoy» (v429: regresaba a hoy la nota de mañana)', corrAndando);
 ok(G.NO_DECIR_GESTOR_IA.some(f => f.rx.test('para que no se le junte más')) && G.NO_DECIR_GESTOR_IA.some(f => f.rx.test('un abono chiquito')) && G.NO_DECIR_GESTOR_IA.some(f => f.rx.test('paso a retirarlo')),
    '«que se le junte», «chiquito» y «retirarlo» (salieron en la prueba real) se cazan');
 ok(!G.NO_DECIR_GESTOR_IA.some(f => f.rx.test('Mañana andaré por su zona')) && G.NO_DECIR_GESTOR_IA.some(f => f.rx.test('Andando por su zona')),
@@ -375,7 +396,8 @@ ok(!empujaHoy(G.NO_DECIR_GESTOR_IA) && empujaHoy([{ cambio: 'escribe «hoy ando 
 const as = armar({ montoPropuesto: 300 });
 const buenoS = mensajeObediente(as.systemPrompt);
 ok(rev(buenoS, as.gestor).ok && /\$300/.test(buenoS), 'Pago sugerido: con «su abono de $300» pasa', rev(buenoS, as.gestor).resumen + ' · ' + buenoS);
-const sinMontoS = buenoS.replace(/su abono de \$300/, 'algún abono');
+// (v466 · Con PIDE_REQUERIDO los ejemplos piden «su pago de $300».)
+const sinMontoS = buenoS.replace(/su abono de \$300/, 'algún abono').replace(/su pago de \$300/, 'su pago');
 ok(/cantidad que le pides/.test((rev(sinMontoS, as.gestor).criticos.find(x => x.id === 'gestor') || {}).detalle || ''), 'Pago sugerido: sin la cantidad, se caza');
 ok(/menos de lo que le pides/.test((rev(buenoS.replace(/, (quedo|en cuanto)/, ', aunque sea un parcial, $1'), as.gestor).criticos.find(x => x.id === 'gestor') || {}).detalle || ''), 'Pago sugerido: «aunque sea un parcial» se caza (no se cede la cantidad)');
 // «Saber qué pasó»
@@ -534,18 +556,23 @@ const ra = angel();
 const secc = (sp, t) => { const i = sp.indexOf('## ' + t); if (i < 0) return ''; const j = sp.indexOf('\n## ', i + 3); return sp.slice(i, j < 0 ? undefined : j); };
 const mayus = t => t ? t[0].toUpperCase() + t.slice(1) : t;
 const sinHoy = sp => ['Qué buscas', 'El cliente', 'Ángulo de este mensaje'].every(t => !/\bhoy\b/i.test(secc(sp, t)));
-ok(sinHoy(ra.systemPrompt) && /Que mañana dé un abono/.test(ra.systemPrompt) && /Tu nota dice que pasas por su zona mañana: es lo que le avisa el mensaje\./.test(ra.systemPrompt),
+// (v466 · Con PIDE_REQUERIDO pide su pago y pasa «a su domicilio», no «por su zona».)
+ok(sinHoy(ra.systemPrompt) && (P.PIDE_REQUERIDO ? /Que mañana haga su pago/.test(ra.systemPrompt) && /Tu nota dice que pasas a su domicilio mañana: es lo que le avisa el mensaje\./.test(ra.systemPrompt)
+                                                : /Que mañana dé un abono/.test(ra.systemPrompt) && /Tu nota dice que pasas por su zona mañana: es lo que le avisa el mensaje\./.test(ra.systemPrompt)),
    'el caso de Angel («Mañana andaré en su zona»): lo que busca, la situación y el ángulo dicen mañana, ninguno «hoy»', secc(ra.systemPrompt, 'Ángulo de este mensaje'));
 ok(/\bmañana\b/i.test(secc(ra.systemPrompt, 'Ángulo de este mensaje').split('\n').filter(l => l.startsWith('- ')).join(' ')) && ra.userPrompt === 'Escribe el mensaje para este cliente.',
    'el ejemplo que se copia ya dice mañana, y la petición ya no dice «el mensaje de hoy»');
 ok(ra.gestor.exigir.some(x => /ma\[ñn\]ana/.test(x.src)) && ra.gestor.prohibir.some(x => x.src === '\\bhoy\\b'), 'la revisión exige mañana y no deja «hoy»');
 // La revisión: el mensaje del reporte (hoy) se caza; el mismo con mañana pasa.
-const reporte = `Buenas noches, señor Francisco. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09300-1774740) tiene un atraso de $518. Es un gusto saludarlo por este medio. Le aviso que hoy me toca andar por su zona, si tiene oportunidad de dar algún abono o un parcial puedo pasar a su domicilio a recibirlo. No es necesario que sea el pago completo, lo que tenga a la mano está bien. ${mayus(ra.gestor.cierre)}`;
+// (v466 · Con PIDE_REQUERIDO el mensaje del reporte, sin la zona ni el parcial: lo que se prueba es el día.)
+const reporte = P.PIDE_REQUERIDO
+  ? `Buenas noches, señor Francisco. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09300-1774740) tiene un atraso de $518. Es un gusto saludarlo por este medio. Le aviso que hoy me toca andar a su domicilio, si tiene oportunidad de hacer su pago puedo pasar a recibirlo. Antes de pasar le mando mensaje para confirmar que esté en su domicilio. ${mayus(ra.gestor.cierre)}`
+  : `Buenas noches, señor Francisco. Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca. Su cuenta (01-01-09300-1774740) tiene un atraso de $518. Es un gusto saludarlo por este medio. Le aviso que hoy me toca andar por su zona, si tiene oportunidad de dar algún abono o un parcial puedo pasar a su domicilio a recibirlo. No es necesario que sea el pago completo, lo que tenga a la mano está bien. ${mayus(ra.gestor.cierre)}`;
 const gR = { ...ra.gestor, fijas: ['Buenas noches, señor Francisco.', 'Mi nombre es Angel Ubaldo, gestor de cobranza de Banco Azteca.', 'Su cuenta (01-01-09300-1774740) tiene un atraso de $518.'], clave: 'avis', claveFlags: 'i' };
 const revA = t => (G.validarSalidaIA(t, { contexto: 'mensajes', relacion: 'deudor', situacion: 'visita', permitirCifras: true, cifrasEsperadas: G.cifrasAutorizadasIA(518, '01-01-09300-1774740'), gestor: gR }).criticos.find(x => x.id === 'gestor') || {}).detalle || '';
 ok(/no le digas «hoy»/.test(revA(reporte)) && /Falta el día de tu nota \(mañana\)/.test(revA(reporte)), 'el mensaje del reporte (con «hoy») ya no pasa: la revisión pide mañana', revA(reporte));
 ok(revA(reporte.replace('hoy me toca', 'mañana me toca')) === '', 'el mismo con «mañana» pasa la revisión', revA(reporte.replace('hoy me toca', 'mañana me toca')));
-ok(revA(reporte.replace('hoy me toca andar', 'mañana andaré')) === '', '«Le aviso que mañana andaré por su zona…» pasa (antes «andaré» lo regresaba a «Hoy ando»)', revA(reporte.replace('hoy me toca andar', 'mañana andaré')));
+ok(revA(reporte.replace('hoy me toca andar', 'mañana andaré')) === '', `«Le aviso que mañana andaré ${P.PIDE_REQUERIDO ? 'a su domicilio' : 'por su zona'}…» pasa (antes «andaré» lo regresaba a «Hoy ando»)`, revA(reporte.replace('hoy me toca andar', 'mañana andaré')));
 // En todos los chips de cobro y todos los días (todos los ángulos): sin «hoy» y con el día.
 let nH = 0; const malH = [];
 const CH = { base: {}, suave: { tono: 'suave' }, alta: { tono: 'alta', atraso: 30 }, corto: { extension: 'corto' }, detallado: { extension: 'detallado' },
@@ -661,6 +688,53 @@ ok(!['quedo de dar abono de 300 ayer y no dio', 'no pudo dar el abono de 500 aye
 // La revisión: «hoy andaré» sí se caza; «mañana andaré», no; ninguna corrección dice «hoy».
 ok(G.NO_DECIR_GESTOR_IA.some(f => f.rx.test('Hoy andaré por su zona')) && G.NO_DECIR_GESTOR_IA.some(f => f.rx.test('Le aviso que andaré por su zona hoy')) && !G.NO_DECIR_GESTOR_IA.some(f => f.rx.test('Le aviso que mañana andaré por su zona')),
    '«Hoy andaré» se caza (rareza de la v424); «mañana andaré», no');
+
+// ── I · (v460) LA FORMA NUEVA CON LOS MISMOS CASOS ──────────────────
+// Con la función que escoge los ejemplos de Angel (la que pasa
+// armarGestorConEjemplos con el interruptor encendido), el cobro de los casos
+// de arriba sale con la forma nueva (v 3, 'angel': sin fijas, cierre ni
+// ángulo, 3 o 4 ejemplos) y las otras formas, con el prompt de la v459.
+console.log('\nI · (v460) los mismos chips con los ejemplos de Angel');
+{
+  const EJ = await import(de('netlify/lib/ejemplos-angel.mjs'));
+  const conEj = (o, extra) => { const e = entrada(o, extra); return P.armarGestorIA(e, { ahora: AHORA, ejemplos: c => EJ.elegirEjemplosAngel({ c, entrada: e, ahora: AHORA }) }); };
+  const cobro = [{}, { tono: 'suave' }, { tono: 'alta' }, { extension: 'detallado' }, { extension: 'corto' }, { etapa: 'seguimiento' }, { montoPropuesto: 300 },
+    { oferta: 'Liquida con $2,500 hoy' }, { solucion: 'plan' }, { contexto: 'Mañana paso en la tarde' }, { variante: 'libre', nombre: 'Luis Hernandez', telefono: '8341239876' }];
+  const otras = [{ etapa: 'dialogo' }, { etapa: 'notificacion' }, { contexto: 'Dice que ya pagó ayer' }, { relacion: 'referencia', nombreRef: 'Rosa', notaRecado: '' }, { lineas: 4 }];
+  const malCobro = cobro.filter(o => { const r = conEj(o); const g = r && r.gestor; return !g || g.v !== 3 || g.forma !== 'angel' || g.fijas.length || g.cierre || g.clave || ![3, 4].includes(g.ejemplos.length) || !/## Así se les escribe a otros clientes/.test(r.systemPrompt); });
+  ok(!malCobro.length, `el cobro (${cobro.length} chips, también el número libre) sale con la forma nueva: v 3, sin fijas, cierre ni ángulo, 3 o 4 ejemplos`, malCobro.map(o => JSON.stringify(o)).join(' '));
+  const malOtras = otras.filter(o => { const r = conEj(o); return r && r.gestor && (r.gestor.v >= 3 || /Así se les escribe/.test(r.systemPrompt)); });
+  ok(!malOtras.length, '«Saber qué pasó», la notificación, el comprobante, el recado y las líneas exactas siguen con el prompt de la v459', malOtras.map(o => JSON.stringify(o)).join(' '));
+  ok(cobro.every(o => JSON.stringify(armar(o)) === JSON.stringify(P.armarGestorIA(entrada(o), { ahora: AHORA }))), 'sin la función de los ejemplos, armarGestorIA es el de la v459 (lo de arriba)');
+  // (fase 2) El recado con su plan (el que arma planDelRecado con el
+  // interruptor encendido; aquí, a mano con las piezas del banco de recados):
+  // sin fijas, cierre, clave ni ángulo, con los ejemplos y las reglas como
+  // exigir/prohibir; sin plan, el promptRecado de la v459.
+  const RB = await import(de('netlify/lib/recados-banco.mjs'));
+  const d = { franja: 'manana', tnRef: 'señorita Rosa', cli: 'el señor Francisco Ramirez', yo: 'Angel Ubaldo', yoPila: 'Angel' };
+  const ids = ['f01', 'f05', 'f08'];
+  const plan = { modo: 'favor', largo: 'normal', d,
+                 ejemplos: ids.map((id, i) => ({ id, largo: 'normal', texto: RB.renderRecado(RB.PLANTILLAS_RECADO.find(p => p.id === id), { ...d, tnRef: ['señorita Paola', 'señorita Daniela', 'señorita Fernanda'][i], cli: ['el señor Rogelio Castillo', 'el señor Ernesto Salinas', 'el señor Arturo Medina'][i] }) })),
+                 palancas: [...ids.map(id => 'recado:' + id), 'recado-ya:x'],
+                 revision: RB.revisionRecadoIA({ d, modo: 'favor', largo: 'normal', nombreRef: 'Rosa', deEjemplo: ['el señor Rogelio Castillo', 'el señor Ernesto Salinas', 'el señor Arturo Medina'] }) };
+  const eR = entrada({ relacion: 'referencia', nombreRef: 'Rosa', notaRecado: '' });
+  const conPlan = P.armarGestorIA(eR, { ahora: AHORA, recado: plan });
+  const g = conPlan && conPlan.gestor;
+  ok(g && g.v === 3 && g.forma === 'recado' && !g.fijas.length && !g.cierre && !g.clave && g.ejemplos.join(' ') === ids.join(' ') && g.exigir.length >= 5 && g.prohibir.length >= 10
+     && /## Así se les escribe a otras referencias/.test(conPlan.systemPrompt) && !/## El mensaje, en este orden|## Ángulo/.test(conPlan.systemPrompt) && JSON.stringify(conPlan.palancas) === JSON.stringify(plan.palancas),
+    'el recado con su plan: v 3, sin fijas, cierre ni ángulo, sus 3 ejemplos y sus palancas, las reglas como exigir/prohibir');
+  ok(JSON.stringify(P.armarGestorIA(eR, { ahora: AHORA })) === JSON.stringify(armar({ relacion: 'referencia', nombreRef: 'Rosa', notaRecado: '' })) && /## El mensaje, en este orden/.test(armar({ relacion: 'referencia', nombreRef: 'Rosa', notaRecado: '' }).systemPrompt),
+    'sin plan, el recado es el promptRecado de la v459');
+  // (r3: reescribir un ejemplo que vio es un calco, crítico; uno suyo que no
+  // vio, escrito con los nombres de verdad, pasa.)
+  const opR = { contexto: 'mensajes', relacion: 'referencia', permitirCifras: false, cifrasEsperadas: [], gestor: g };
+  const copia = RB.renderRecado(RB.PLANTILLAS_RECADO.find(p => p.id === 'f05'), d);
+  const grC = G.validarSalidaIA(copia, opR);
+  ok(!grC.ok && grC.criticos.every(x => x.id === 'gestor' && /^Es casi el Ejemplo \d/.test(x.detalle)), 'un recado que reescribe un ejemplo que vio (f05) con los nombres de verdad: solo cae por el calco (r3)', grC.criticos.map(x => x.detalle).join(' | '));
+  const otro = RB.renderRecado(RB.PLANTILLAS_RECADO.find(p => p.id === 'f12'), d);
+  const grR = G.validarSalidaIA(otro, opR);
+  ok(grR.ok, 'uno suyo que no vio (f12), con los nombres de verdad, pasa esa revisión', grR.criticos.map(x => x.detalle).join(' | '));
+}
 
 console.log(`\n════ comprobaciones: ${comprobaciones} · PROBLEMAS: ${problemas} ════`);
 process.exit(problemas ? 1 : 0);

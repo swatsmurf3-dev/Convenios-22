@@ -273,6 +273,65 @@ object Gala {
      */
     const val SIN_DEUDA = true
 
+    /**
+     * v462 · Hoy por contacto se calcula en su propio hilo (HoyPantallaGala):
+     * con 1000+ clientes trababa la pantalla en cada repintado (al volver de
+     * una ficha, con cada cambio de la cartera). Mientras calcula se queda lo
+     * que ya se veía. false = en el hilo de la pantalla, como en la v461.
+     */
+    const val HOY_EN_FONDO = true
+
+    /**
+     * v462 · Una zona de Hoy enseña 40 clientes y abajo «Ver 40 más · quedan
+     * N»: una zona de cientos ya no infla cientos de renglones de golpe.
+     * false = todos de una vez, como en la v461.
+     */
+    const val ZONA_EN_PARTES = true
+
+    /**
+     * v463 · Sin sesión nativa, el aviso de Hoy lleva «Entrar con tu
+     * contraseña» (SesionDialogo, SesionDesdeHoy en nucleo, JUnit): abre solo
+     * la sesión nativa del gestor activo, sin cambiar de gestor ni borrar la
+     * memoria de los mensajes. false = el aviso de la v462, que manda a
+     * «Cambiar de gestor» y dice lo que cuesta.
+     */
+    const val SESION_DESDE_HOY = true
+
+    /**
+     * v465 · Los intentos de contacto (escrito, WhatsApp, vista, recado) se
+     * guardan también en Firebase, en `intentosContacto` (ContactoCompartido,
+     * nucleo, JUnit; IntentosCompartidos): todos los teléfonos del gestor ven
+     * lo mismo en Hoy, la ficha y las marcas de hoy, y la regla de los 3 días
+     * vale entre teléfonos. Necesita su regla en Firebase (REGLAS-FIREBASE.txt).
+     * false = cada teléfono con lo suyo, como en la v464.
+     */
+    const val INTENTOS_COMPARTIDOS = true
+
+    /**
+     * v469 · Los filtros de Clientes, por contacto (ClientesGala.Filtro, nucleo,
+     * JUnit): una fila de botones con su número, uno a la vez: Todos · Para
+     * volver a escribir · Pagan hoy · Escritos hoy · Sin deuda · Convenios.
+     * «Para atender» cambia «Vencidos» por «Para volver a escribir» y «Sin
+     * mensaje» por «Pagan hoy». false = los filtros de la v467 (Estado,
+     * Mensajes, la ✕ y las pestañas de hoy).
+     */
+    const val FILTROS_CONTACTO = true
+
+    /**
+     * v470 · El mapa de la ruta del banco (MapaRuta, nucleo, JUnit): «Lista |
+     * Mapa» en la ruta, con la vista normal de Google, cada parada con su
+     * número, tu ubicación y la tarjeta con WhatsApp, «Cómo llegar» y «Ficha».
+     * Solo para Angel (MapaRuta.GESTORES). false = la ruta de la v469.
+     */
+    const val MAPA_RUTA = true
+
+    /**
+     * v470 · «Dónde pararme» en el mapa de la ruta (PuntosDeGestion, nucleo,
+     * JUnit): el área desde donde más clientes quedan a 150 m o menos de
+     * su casa (v471), una tras otra al marcarlos. false = el mapa sin el botón.
+     */
+    const val DONDE_PARARME = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

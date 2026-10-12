@@ -91,6 +91,12 @@ delete process.env.CONVAU_PROMPT_V3;
 // el banco de recados, que tiene su paso (recados-banco.mjs); aquí, como en la
 // v431, por el modelo (la matriz en otro proceso hereda esto).
 process.env.CONVAU_RECADOS = 'apagado';
+// v460: con los ejemplos de Angel el banco es el RESPALDO de la IA (sale solo
+// si el modelo falla). Esto prueba el banco como lo entrega armar-prompt con
+// IA_CON_EJEMPLOS apagado (primero, sin modelo: la v459), que es la misma
+// selección; el banco de respaldo (429, aborto, revisión que no pasa…) lo
+// prueba herramientas/ejemplos-angel.mjs (D). La matriz en otro proceso hereda esto.
+process.env.CONVAU_EJEMPLOS = 'apagado';
 
 // ── Lo común: el reloj, el modelo simulado, el crudo ──────────────────
 async function conReloj(fijo, fn) {
@@ -206,12 +212,15 @@ const ok = (cond, m, detalle) => cond ? bien(m) : mal(m + (detalle ? ' · ' + de
 // Con el banco apagado (el interruptor en false, o CONVAU_BANCO=apagado) se
 // prueban las plantillas, la revisión y el interruptor; la selección no (C).
 const ENCENDIDO = B.BANCO_ANGEL;
+// v466 · Con PIDE_REQUERIDO salen sus 60 sin la zona ni el parcial (PLANTILLAS_V466).
+const V466 = B.PLANTILLAS === B.PLANTILLAS_V466;
 if (!ENCENDIDO) console.log('· BANCO_ANGEL está apagado en este proceso: se prueban las plantillas, la revisión y el interruptor; la selección (C) se omite.');
 
 // ── A · FIDELIDAD ─────────────────────────────────────────────────────
 console.log('\nA · fidelidad: sus 60 textos con sus dos cambios y ningún otro');
 function ejemplosDeAngel() {
-  const md = readFileSync(join(RAIZ, 'herramientas/banco-angel-ejemplos.md'), 'utf8');
+  // v466 · Con PIDE_REQUERIDO, sus 60 sin la zona ni el parcial (su archivo de la v466).
+  const md = readFileSync(join(RAIZ, B.PLANTILLAS === B.PLANTILLAS_V466 ? 'herramientas/banco-angel-ejemplos-v466.md' : 'herramientas/banco-angel-ejemplos.md'), 'utf8');
   const out = []; let sec = null, cur = null;
   for (const l of md.split('\n')) {
     if (/^# Primeros/.test(l)) { sec = 'p'; continue; }
@@ -320,7 +329,12 @@ ok(MANANA_TARDE.every(id => [9, 11.5, 13, 17, 18.9].every(h => !B.noDisponible(p
 {
   // En la tarde, tal cual (la fidelidad A); en la mañana, con su saludo y su despedida de mañana.
   const r = id => B.renderPlantilla(pid(id), { ...dH9, franja: 'manana', hora: 9 });
-  const esperado = {
+  const esperado = V466 ? {
+    // v466 · Ya no dicen el recorrido; el saludo y la despedida de mañana, igual.
+    p07: /^Buenos días, señor Israel\. Le habla Angel Ubaldo, gestor de cobranza de Banco Azteca\. Quería confirmar cómo vamos con su cuenta .* Que tenga un excelente día\.$/,
+    p14: /^Hola, señor Israel\. Buenos días\. Soy Angel, gestor de cobranza de Banco Azteca\. Le escribo por el seguimiento de su cuenta .* Que tenga un excelente día\.$/,
+    p21: /^Buenos días, señor Israel\. Soy Angel, gestor de cobranza de Banco Azteca\. Quise revisar con usted la cuenta .* Que tenga un muy buen día\.$/,
+  } : {
     p07: /^Buenos días, señor Israel\. Le habla Angel Ubaldo, gestor de cobranza de Banco Azteca\. Estoy por comenzar mi recorrido .* Que tenga un excelente día\.$/,
     p14: /^Hola, señor Israel\. Buenos días\. Soy Angel, gestor de cobranza de Banco Azteca\. Estoy por salir hacia la zona .* Que tenga un excelente día\.$/,
     p21: /^Buenos días, señor Israel\. Soy Angel, gestor de cobranza de Banco Azteca\. Estoy por comenzar las visitas .* Que tenga un muy buen día\.$/,
@@ -1193,7 +1207,7 @@ const p01 = B.PLANTILLAS[0];
 {
   let atrapado = false;
   try { B.renderPlantilla({ ...p01, t: p01.t.replace('{monto}', '{montto}') }, dH); } catch (e) { atrapado = /quedó vacío/.test(e.message); }
-  const conHueco = B.renderPlantilla(p01, dH).replace('su zona', 'su {zona}');
+  const conHueco = B.renderPlantilla(p01, dH).replace('su cuenta', 'su {cuenta}');
   ok(atrapado && B.verificarTextoBanco(conHueco, dH, 'primer').some(m => /hueco suelto/.test(m)), 'un hueco suelto: el render lanza y la revisión lo caza');
 }
 {
@@ -1212,7 +1226,7 @@ const p01 = B.PLANTILLAS[0];
 }
 {
   const e = EJ[0], p = B.PLANTILLAS[0];
-  const cambiada = B.renderPlantilla(p, datosDeEjemplo(p)).replace('por su zona', 'por su sector');
+  const cambiada = B.renderPlantilla(p, datosDeEjemplo(p)).replace('escribirle personalmente', 'escribirle en persona');
   ok(cambiada !== conSusCambios(e.texto).t, 'una palabra cambiada a su texto: la fidelidad la caza');
   const sinNegritas = conSusCambios(e.texto).t.replace(/\*/g, '');
   ok(B.verificarTextoBanco(sinNegritas, { ...B.CLIENTES_DE_EJEMPLO.jh, franja: 'tarde', yo: 'Angel Ubaldo', yoPila: 'Angel' }, 'primer').some(m => /fuera de negritas/.test(m)), 'la cuenta y el monto sin negritas: la revisión lo caza');
@@ -1220,7 +1234,7 @@ const p01 = B.PLANTILLAS[0];
   ok(B.verificarTextoBanco(t.replace(/(Que tenga [^.]*\.)$/, '*$1*'), dH, 'primer').some(m => /negritas en algo/.test(m)), 'la despedida en negritas: la revisión lo caza');
   ok(B.verificarTextoBanco(t.replace('*$1,533', '**$1,533'), dH, 'primer').length > 0, 'un doble asterisco: la revisión lo caza');
   ok(B.verificarTextoBanco(t + ' Controla Mx.', dH, 'primer').some(m => /Controla/.test(m)), '«Controla»: la revisión lo caza');
-  ok(B.verificarTextoBanco(t.replace('su zona', 'su zona 3'), dH, 'primer').some(m => /cifra/.test(m)), 'una cifra que no es del caso: la revisión la caza');
+  ok(B.verificarTextoBanco(t.replace('escribirle personalmente', 'escribirle personalmente 3 veces'), dH, 'primer').some(m => /cifra/.test(m)), 'una cifra que no es del caso: la revisión la caza');
   ok(B.verificarTextoBanco(t.replace('*$1,533 de atraso*', '*$1,553 de atraso*'), dH, 'primer').length > 0, 'un monto que no es el capturado: la revisión lo caza');
   ok(B.verificarTextoBanco(t.replace('Buenas tardes', 'Buenos días'), dH, 'primer').some(m => /saludo/.test(m)), 'el saludo de otra hora: la revisión lo caza');
   ok(B.verificarTextoBanco(t.replace('una excelente tarde', 'una excelente noche'), dH, 'primer').some(m => /despedida/.test(m)), 'la despedida de otra hora: la revisión la caza');
@@ -1445,11 +1459,13 @@ else {
       execFileSync('bash', ['-c', `git -C "${RAIZ}" archive "${base}" netlify www | tar -x -C "${dir}"`]);
       const v431 = matrizEn(dir, {});
       rmSync(dir, { recursive: true, force: true });
-      if (v431.error) mal('no se pudo correr la matriz en la v431: ' + v431.error);
+      // (v466 · Contra la v431, con su pago y sin la zona también apagado: CONVAU_REQUERIDO.)
+      const apaH = matrizEn(RAIZ, { CONVAU_BANCO: 'apagado', CONVAU_REQUERIDO: 'apagado' }), encH = matrizEn(RAIZ, { CONVAU_BANCO: '', CONVAU_REQUERIDO: 'apagado' });
+      if (v431.error || apaH.error || encH.error) mal('no se pudo correr la matriz en la v431: ' + (v431.error || apaH.error || encH.error));
       else {
-        const dif = apa.filas.filter((f, i) => f.body !== v431.filas[i].body).map(f => f.id);
-        ok(dif.length === 0 && v431.filas.length === apa.filas.length, `apagado = la v431 (${base}) byte por byte en los ${apa.filas.length} casos`, dif.join(' '));
-        const difFuera = enc.filas.filter((f, i) => !f.dentro && sinVueltaArrastrada(f.body) !== sinVueltaArrastrada(v431.filas[i].body)).map(f => f.id);
+        const dif = apaH.filas.filter((f, i) => f.body !== v431.filas[i].body).map(f => f.id);
+        ok(dif.length === 0 && v431.filas.length === apaH.filas.length, `apagado = la v431 (${base}) byte por byte en los ${apaH.filas.length} casos`, dif.join(' '));
+        const difFuera = encH.filas.filter((f, i) => !f.dentro && sinVueltaArrastrada(f.body) !== sinVueltaArrastrada(v431.filas[i].body)).map(f => f.id);
         ok(difFuera.length === 0, 'encendido, lo de fuera del alcance = la v431 byte por byte (salvo la palanca «banco-ya:» arrastrada)', difFuera.join(' '));
       }
     } catch (e) { console.log('  · sin historia de git utilizable (' + String(e.message || e).split('\n')[0] + '): se omite apagado = v431'); }

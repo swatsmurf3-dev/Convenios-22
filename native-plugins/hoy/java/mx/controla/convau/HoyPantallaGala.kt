@@ -16,6 +16,7 @@ import android.text.TextPaint
 import android.text.style.AbsoluteSizeSpan
 import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
@@ -70,6 +71,27 @@ class HoyPantallaGala(private val act: HoySheet) {
 
         /** Renglones que entran en cascada; los demás aparecen ya puestos. */
         private const val EN_CASCADA = 8
+
+        /**
+         * v462 · Cuántos clientes enseña una zona de una vez (Gala.ZONA_EN_PARTES);
+         * «Ver más» suma otros tantos. Var solo para que las fotos lo bajen.
+         */
+        @Volatile @JvmStatic var topeZona = 40
+
+        /** v462 · Solo las fotos de Paparazzi lo fijan: Hoy por contacto se calcula en el hilo de la pantalla. */
+        @Volatile @JvmStatic var sincrono = false
+
+        /**
+         * v462 · El último Hoy por contacto pintado (de cualquier pantalla de
+         * Hoy en este proceso): la siguiente lo enseña de una vez mientras
+         * calcula el nuevo en segundo plano. Solo si es del mismo gestor y día.
+         */
+        @Volatile @JvmStatic var ultimoContacto: Triple<String, String, HoyGala.Dia>? = null
+
+        /** v462 · Un solo hilo para Hoy por contacto: un cálculo a la vez, en orden. */
+        private val trabajo: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+            Thread(r, "hoy-contacto").apply { isDaemon = true }
+        }
     }
 
     private enum class Nivel { TABLERO, ZONA, RUTA }
@@ -98,6 +120,8 @@ class HoyPantallaGala(private val act: HoySheet) {
     private val cifra = act.findViewById<TextView>(R.id.hygCifra)
     private val unidad = act.findViewById<TextView>(R.id.hygUnidad)
     private val detalle = act.findViewById<TextView>(R.id.hygDetalle)
+    /** v463 · «Entrar con tu contraseña», debajo del aviso sin sesión nativa. */
+    private val sesionBoton = act.findViewById<TextView>(R.id.hygSesion)
 
     private val tarjeta = act.findViewById<FrameLayout>(R.id.hygTarjeta)
     private val brillo = act.findViewById<View>(R.id.hygBrillo)
@@ -140,6 +164,20 @@ class HoyPantallaGala(private val act: HoySheet) {
     /** v454 · Las marcas de hoy en la zona y en la ruta (Gala.MARCAS_EN_HOY). */
     private val marcas = HoyMarcas(act)
 
+    /** v470 · La ruta en el mapa y «Dónde pararme» (Gala.MAPA_RUTA, solo para Angel). */
+    private val mapaRuta = HoyRutaMapa(
+        act,
+        alVolver = { irATablero() },
+        alElegirLista = { elegirVistaRuta("lista") },
+        fila = { p -> filaParada(p, primera = true, ultima = true) },
+        marcada = { p -> marcas.linea(p.clienteId, p.telefono) != null },
+    )
+    private val cajaVistaLista = act.findViewById<FrameLayout>(R.id.hygRutaVistaLista)
+    private var selectorLista: SelectorRuta? = null
+    private var selectorMapa: SelectorRuta? = null
+    /** v470 · «lista» o «mapa» en la ruta (estado de presentación, se recuerda). */
+    private var vistaRutaElegida = GalaEstado.vistaRuta(act)
+
     // ── COLORES ──────────────────────────────────────────────────────
     private fun color(id: Int) = ContextCompat.getColor(ctx, id)
     private val cTinta = color(R.color.gala_tinta)
@@ -171,6 +209,16 @@ class HoyPantallaGala(private val act: HoySheet) {
     private var animBrillo: ValueAnimator? = null
     private var animHalo: ValueAnimator? = null
     private val oyenteConexion: () -> Unit = { act.runOnUiThread { pintarConexion() } }
+
+    /** v462 · Cuántos clientes enseña la pestaña abierta de la zona (Gala.ZONA_EN_PARTES). */
+    private var zonaMostrados = topeZona
+    /** v462 · Cada cálculo de Hoy por contacto lleva su número: solo el último se pinta. */
+    @Volatile private var generacion = 0
+    @Volatile private var destruida = false
+    /** v462 · Hoy enseña el aviso de que falta la cartera nativa: cuando llegue, se repinta solo. */
+    private var esperandoCartera = false
+    /** v462 · Protege la caché de clientes de Hoy por contacto (la usa también el hilo de fondo). */
+    private val candado = Any()
 
     /** v455 · Lo último que llegó a pintar(): al volver se rearma (Hoy por contacto). */
     private var ultimoPintar: List<String>? = null
@@ -252,6 +300,13 @@ class HoyPantallaGala(private val act: HoySheet) {
         }
         volver(act.findViewById(R.id.hygZonaVolver))
         volver(act.findViewById(R.id.hygRutaVolver))
+        // v470 · La ruta en el mapa (Gala.MAPA_RUTA): su volver, su «Lista | Mapa» y el mapa.
+        if (Gala.MAPA_RUTA) {
+            volver(act.findViewById(R.id.hygRutaMapaVolver))
+            mapaRuta.montar()
+            selectorLista = SelectorRuta(cajaVistaLista)
+            selectorMapa = SelectorRuta(act.findViewById(R.id.hygRutaVistaMapa))
+        }
         zonaChip.background = GalaPiezas.vidrio(ctx, 16f, Gala.tono(ctx, 0x0DFFFFFF), Gala.tono(ctx, 0x1AFFFFFF), conToque = false)
         ContextCompat.getDrawable(ctx, R.drawable.gala_ic_hoy)?.mutate()?.let { d ->
             val lado = Gala.dp(ctx, 14f)
@@ -272,6 +327,52 @@ class HoyPantallaGala(private val act: HoySheet) {
         zonaVacio.background = GalaPiezas.vidrio(ctx, 24f, Gala.tono(ctx, 0x08FFFFFF), Gala.tono(ctx, 0x2EFFFFFF), conToque = false, punteado = true)
 
         rutaCifras.background = GalaPiezas.vidrio(ctx, 22f, Gala.tono(ctx, 0x0BFFFFFF), Gala.tono(ctx, 0x17FFFFFF), conToque = false)
+
+        // v463 · El botón del aviso: abre la sesión nativa sin cambiar de gestor.
+        sesionBoton.background = GalaPiezas.vidrio(ctx, 26f, Gala.tono(ctx, 0x0BFFFFFF), Gala.tono(ctx, 0x2EFFFFFF))
+        sesionBoton.setTextColor(cOro)
+        sesionBoton.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            abrirSesion()
+        }
+
+        // v462 · Si Hoy enseña que falta la cartera nativa, se rearma solo en
+        // cuanto llega. Débil: el puente vive más que esta pantalla (no hay
+        // cómo soltar un oyente; la siguiente pantalla de Hoy lo reemplaza).
+        val yo = java.lang.ref.WeakReference(this)
+        FirebaseNativeBridge.alCambiarNodo("clientes", "hoyGala") {
+            val p = yo.get() ?: return@alCambiarNodo
+            p.act.runOnUiThread { p.alLlegarCartera() }
+        }
+        // v465 · Un intento de otro teléfono del gestor cambia a quién puedes
+        // contactar: por contacto, Hoy se rearma (en su hilo, v462).
+        if (Gala.INTENTOS_COMPARTIDOS) FirebaseNativeBridge.alCambiarNodo(ContactoCompartido.NODO, "hoyGala") {
+            val p = yo.get() ?: return@alCambiarNodo
+            p.act.runOnUiThread { p.alCambiarIntentos() }
+        }
+    }
+
+    /** v465 · Llegaron intentos (de otro teléfono o de este). Detrás de otra pantalla no: al volver se rearma igual. */
+    private fun alCambiarIntentos() {
+        if (destruida || !alFrente || !Gala.HOY_CONTACTO || dia?.contacto != true) return
+        ultimoPintar?.let { pintar(it[0], it[1], it[2], it[3]) }
+    }
+
+    /**
+     * v463 · «Entrar con tu contraseña» (SesionDialogo): abre la sesión nativa
+     * del gestor activo. Al quedar abierta, Hoy se rearma: ya no ofrece el
+     * botón y espera la cartera, que llega con las escuchas nuevas.
+     */
+    private fun abrirSesion() {
+        SesionDialogo.abrir(act, idGestor(), nombreGestor()) {
+            if (!destruida) ultimoPintar?.let { pintar(it[0], it[1], it[2], it[3]) }
+        }
+    }
+
+    /** v462 · Llegó (o cambió) la cartera nativa: si Hoy la estaba esperando, se rearma. */
+    private fun alLlegarCartera() {
+        if (!esperandoCartera || destruida) return
+        ultimoPintar?.let { pintar(it[0], it[1], it[2], it[3]) }
     }
 
     private fun montarAtajo(v: View, icono: Int, rotulo: String, alTocar: () -> Unit) {
@@ -315,21 +416,51 @@ class HoyPantallaGala(private val act: HoySheet) {
 
     fun pintar(cabeceraJson: String, seccionesJson: String, vacioJson: String, rutaJson: String) {
         ultimoPintar = listOf(cabeceraJson, seccionesJson, vacioJson, rutaJson)
-        val d = try {
-            val base = HoyGala.armar(
+        // v462 · Un cálculo de fondo que siga en curso ya no vale: lo que pinte este pintar() manda.
+        val gen = ++generacion
+        val base = try {
+            HoyGala.armar(
                 leer(cabeceraJson), leer(seccionesJson),
                 if (vacioJson.isBlank()) null else leer(vacioJson), leer(rutaJson)
             ) { ficha(it) }
-            if (Gala.HOY_CONTACTO) porContacto(base) else base
         } catch (err: Throwable) {
-            // Nunca en silencio (CLAUDE.md §8): se dice en la pantalla.
-            Traza.anota("HoyPantallaGala.armar", err)
-            titulo.text = "No se pudo pintar el día"
-            detalle.text = "Falló al armar Hoy (" + (err.message ?: err.javaClass.simpleName) + "). Sal de la pantalla y vuelve a entrar."
-            detalle.visibility = View.VISIBLE
-            cifraFila.visibility = View.GONE
+            mostrarFallo(err)
             return
         }
+        if (!Gala.HOY_CONTACTO) {
+            mostrar(base)
+            return
+        }
+        // v462 · Sin la cartera nativa (sin sesión nativa: el WebView sigue y la
+        // cartera no llega a Kotlin) no se sabe a quién puedes contactar. Antes
+        // salía «Hoy puedes contactar a» solo con las paradas de la ruta (García,
+        // Honor X8: 25 contra 1049 en su otro teléfono). Ahora sale el día por
+        // cobro, que sí llega, con la causa y qué hacer.
+        val crudos = FirebaseNativeBridge.clientesCrudosParaEspejo()
+        if (crudos == null) {
+            esperandoCartera = true
+            val sesion = try { FirebaseNativeBridge.haySesionNativa() } catch (_: Throwable) { false }
+            // v463 · Sin sesión, con el botón para abrirla aquí mismo (Gala.SESION_DESDE_HOY).
+            val conBoton = !sesion && Gala.SESION_DESDE_HOY
+            mostrar(base.copy(aviso = HoyContacto.avisoSinCartera(sesion, conBoton),
+                avisoBoton = if (conBoton) SesionDesdeHoy.BOTON else null))
+            return
+        }
+        esperandoCartera = false
+        pintarContacto(base, crudos, gen)
+    }
+
+    /** Nunca en silencio (CLAUDE.md §8): se dice en la pantalla. */
+    private fun mostrarFallo(err: Throwable) {
+        Traza.anota("HoyPantallaGala.armar", err)
+        titulo.text = "No se pudo pintar el día"
+        detalle.text = "Falló al armar Hoy (" + (err.message ?: err.javaClass.simpleName) + "). Sal de la pantalla y vuelve a entrar."
+        detalle.visibility = View.VISIBLE
+        cifraFila.visibility = View.GONE
+    }
+
+    /** Pinta un día ya armado: el tablero y, si está abierta, la zona o la ruta. */
+    private fun mostrar(d: HoyGala.Dia) {
         val animar = primeraPintura
         dia = d
         marcas.refrescar()
@@ -340,26 +471,61 @@ class HoyPantallaGala(private val act: HoySheet) {
                 val z = d.zonas.firstOrNull { it.clave == zonaClave }
                 if (z == null) irATablero() else pintarZona(z, animar = false)
             }
-            Nivel.RUTA -> if (d.paradas.isEmpty()) irATablero() else pintarRuta(d, animar = false)
+            Nivel.RUTA -> if (d.paradas.isEmpty()) irATablero() else repintarRuta(d)
             Nivel.TABLERO -> {}
         }
         primeraPintura = false
+        if (d.contacto) ultimoContacto = Triple(idGestor(), MarcasHoy.dia(System.currentTimeMillis(), java.util.TimeZone.getDefault()), d)
+    }
+
+    /**
+     * v462 · Hoy por contacto sin trabar la pantalla (Gala.HOY_EN_FONDO). Con
+     * 1000+ clientes el cálculo tarda cientos de milisegundos en un teléfono de
+     * gama media y se repetía en el hilo de la pantalla con cada repintado (al
+     * volver de una ficha, con cada cambio de la cartera). Ahora se calcula en
+     * su hilo y mientras tanto se queda lo que ya se veía; solo el último
+     * cálculo se pinta. La primera vez, sin nada que enseñar, se calcula aquí.
+     */
+    private fun pintarContacto(base: HoyGala.Dia, crudos: List<Pair<String, Map<String, Any?>>>, gen: Int) {
+        val hoyClave = MarcasHoy.dia(System.currentTimeMillis(), java.util.TimeZone.getDefault())
+        val previo = dia?.takeIf { it.contacto }
+            ?: ultimoContacto?.takeIf { it.first == idGestor() && it.second == hoyClave }?.third
+        if (!Gala.HOY_EN_FONDO || sincrono || previo == null) {
+            val d = try { porContacto(base, crudos) } catch (err: Throwable) {
+                mostrarFallo(err)
+                return
+            }
+            mostrar(d)
+            return
+        }
+        if (dia !== previo) mostrar(previo)
+        trabajo.execute {
+            // Llegó otro pintar() mientras este esperaba turno: ese es el que cuenta.
+            if (gen != generacion || destruida) return@execute
+            val d = try { porContacto(base, crudos) } catch (err: Throwable) {
+                act.runOnUiThread { if (gen == generacion && !destruida) mostrarFallo(err) }
+                return@execute
+            }
+            act.runOnUiThread { if (gen == generacion && !destruida) mostrar(d) }
+        }
     }
 
     /**
      * v455 · Hoy por contacto (Gala.HOY_CONTACTO): el mismo día con las
      * cuentas de contacto (HoyContacto, nucleo, JUnit) y los intentos de
-     * cada cliente (ContactoLector).
+     * cada cliente (ContactoLector). v462: puede correr en el hilo de fondo.
      */
-    private fun porContacto(base: HoyGala.Dia): HoyGala.Dia {
-        val crudos = FirebaseNativeBridge.clientesCrudosParaEspejo() ?: emptyList()
+    private fun porContacto(base: HoyGala.Dia, crudos: List<Pair<String, Map<String, Any?>>>): HoyGala.Dia {
         val ahora = relojFijo ?: System.currentTimeMillis()
-        if (crudos !== crudosContacto) {
-            clientesContacto = HoyContacto.clientes(crudos, ahora)
-            crudosContacto = crudos
+        val clientes = synchronized(candado) {
+            if (crudos !== crudosContacto) {
+                clientesContacto = HoyContacto.clientes(crudos, ahora)
+                crudosContacto = crudos
+            }
+            clientesContacto
         }
         val lector = ContactoLector(act)
-        return HoyContacto.armar(base, clientesContacto, { id, tel -> lector.de(id, tel) }, ahora, java.util.TimeZone.getDefault(),
+        return HoyContacto.armar(base, clientes, { id, tel -> lector.de(id, tel) }, ahora, java.util.TimeZone.getDefault(),
             conSinDeuda = Gala.SIN_DEUDA)
     }
 
@@ -382,7 +548,15 @@ class HoyPantallaGala(private val act: HoySheet) {
         pintarConexion()
     }
 
+    /** v470 · El ciclo de vida del mapa de la ruta (HoySheet.onStart / onStop / onLowMemory). */
+    fun alIniciar() = mapaRuta.alIniciar()
+
+    fun alDetener() = mapaRuta.alDetener()
+
+    fun pocaMemoria() = mapaRuta.pocaMemoria()
+
     fun alReanudar() {
+        mapaRuta.alReanudar()
         alFrente = true
         FirebaseNativeBridge.alCambiarConexion = oyenteConexion
         conectadoPintado = null
@@ -406,26 +580,30 @@ class HoyPantallaGala(private val act: HoySheet) {
         marcas.refrescar()
         when (nivel) {
             Nivel.ZONA -> d.zonas.firstOrNull { it.clave == zonaClave }?.let { pintarListaZona(it, colorDeZona(it), animar = false) }
-            Nivel.RUTA -> if (d.paradas.isNotEmpty()) pintarRuta(d, animar = false)
+            Nivel.RUTA -> if (d.paradas.isNotEmpty()) repintarRuta(d)
             Nivel.TABLERO -> {}
         }
     }
 
     fun alPausar() {
+        mapaRuta.alPausar()
         alFrente = false
         if (FirebaseNativeBridge.alCambiarConexion === oyenteConexion) FirebaseNativeBridge.alCambiarConexion = null
         pararBrillo()
         pararHalo()
     }
 
-    /** Atrás: en una zona o en la ruta vuelve al tablero. true = lo atendió. */
+    /** Atrás: en una zona o en la ruta vuelve al tablero (en el mapa, antes cierra lo abierto). true = lo atendió. */
     fun atras(): Boolean {
         if (nivel == Nivel.TABLERO) return false
+        if (nivel == Nivel.RUTA && mapaRuta.atras()) return true
         irATablero()
         return true
     }
 
     fun destruir() {
+        mapaRuta.destruir()
+        destruida = true
         alPausar()
         contador?.cancel()
         contador = null
@@ -486,6 +664,21 @@ class HoyPantallaGala(private val act: HoySheet) {
             detalle.visibility = View.VISIBLE
             detalle.text = d.detalle ?: d.titulo
         }
+        // v462 · El aviso (falta la cartera nativa), en ámbar: debajo de la
+        // cifra o después del texto, nunca en lugar de lo que sí se sabe.
+        d.aviso?.let { aviso ->
+            val antes = if (d.conCifra) "" else (d.detalle ?: d.titulo) + "\n\n"
+            detalle.text = SpannableString(antes + aviso).apply {
+                setSpan(ForegroundColorSpan(cAmbar), antes.length, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            detalle.visibility = View.VISIBLE
+        }
+        // v463 · El botón para abrir la sesión nativa, debajo del aviso.
+        sesionBoton.visibility = if (d.avisoBoton != null) View.VISIBLE else View.GONE
+        d.avisoBoton?.let {
+            sesionBoton.text = it
+            sesionBoton.contentDescription = it
+        }
 
         // La tarjeta: el anillo solo con cifra; los renglones, los que haya.
         tarjeta.visibility = if (d.renglones.isEmpty()) View.GONE else View.VISIBLE
@@ -517,6 +710,8 @@ class HoyPantallaGala(private val act: HoySheet) {
             GalaMov.subir(fecha, 150L, duracionMs = 700L)
             GalaMov.subir(titulo, 230L, duracionMs = 700L)
             if (d.conCifra) GalaMov.subir(cifraFila, 300L, duracionMs = 800L) else GalaMov.subir(detalle, 300L, duracionMs = 700L)
+            if (d.conCifra && d.aviso != null) GalaMov.subir(detalle, 360L, duracionMs = 700L)
+            if (d.avisoBoton != null) GalaMov.subir(sesionBoton, 400L, duracionMs = 700L)
             if (tarjeta.visibility == View.VISIBLE) {
                 GalaMov.subir(tarjeta, 420L, duracionMs = 800L)
                 trazarAnillo()
@@ -744,7 +939,10 @@ class HoyPantallaGala(private val act: HoySheet) {
         nivel = n
         tablero.visibility = if (n == Nivel.TABLERO) View.VISIBLE else View.GONE
         vistaZona.visibility = if (n == Nivel.ZONA) View.VISIBLE else View.GONE
-        vistaRuta.visibility = if (n == Nivel.RUTA) View.VISIBLE else View.GONE
+        // v470 · La ruta en el mapa o en la lista (Gala.MAPA_RUTA).
+        val enMapa = n == Nivel.RUTA && rutaEnMapa()
+        vistaRuta.visibility = if (n == Nivel.RUTA && !enMapa) View.VISIBLE else View.GONE
+        if (!enMapa) mapaRuta.ocultar()
     }
 
     private fun irATablero() {
@@ -758,6 +956,7 @@ class HoyPantallaGala(private val act: HoySheet) {
     private fun abrirZona(clave: String) {
         val z = dia?.zonas?.firstOrNull { it.clave == clave } ?: return
         zonaClave = clave
+        zonaMostrados = topeZona
         // Una zona ya terminada abre en sus cobrados: «Por visitar» estaría vacía.
         verCobrados = z.lista
         pararBrillo()
@@ -771,10 +970,95 @@ class HoyPantallaGala(private val act: HoySheet) {
         val d = dia ?: return
         if (d.paradas.isEmpty()) return
         pararBrillo()
+        pintarSelectores(animar = false)
         mostrar(Nivel.RUTA)
+        if (rutaEnMapa()) {
+            mapaRuta.mostrar(d, FirebaseNativeBridge.clientesCrudosParaEspejo(), abrir = true)
+            return
+        }
         vistaRuta.scrollTo(0, 0)
         pintarRuta(d, animar = true)
         GalaMov.entrarDeLado(vistaRuta)
+    }
+
+    // ── v470 · Lista | Mapa en la ruta (Gala.MAPA_RUTA) ──────────────
+
+    /** El mapa de la ruta: con el interruptor, para Angel y si lo eligió. */
+    private fun rutaEnMapa(): Boolean = Gala.MAPA_RUTA && MapaRuta.permitido(idGestor()) && vistaRutaElegida == "mapa"
+
+    /** La ruta abierta, otra vez con lo nuevo: en el mapa o en la lista. */
+    private fun repintarRuta(d: HoyGala.Dia) {
+        if (rutaEnMapa()) mapaRuta.mostrar(d, FirebaseNativeBridge.clientesCrudosParaEspejo(), abrir = false)
+        else pintarRuta(d, animar = false)
+    }
+
+    private fun pintarSelectores(animar: Boolean) {
+        val puede = Gala.MAPA_RUTA && MapaRuta.permitido(idGestor())
+        cajaVistaLista.visibility = if (puede) View.VISIBLE else View.GONE
+        val enMapa = vistaRutaElegida == "mapa"
+        selectorLista?.pintar(enMapa, animar)
+        selectorMapa?.pintar(enMapa, animar)
+    }
+
+    private fun elegirVistaRuta(v: String) {
+        if (v == vistaRutaElegida) return
+        vistaRutaElegida = v
+        GalaEstado.ponerVistaRuta(ctx, v)
+        pintarSelectores(animar = true)
+        val d = dia ?: return
+        if (nivel != Nivel.RUTA || d.paradas.isEmpty()) return
+        mostrar(Nivel.RUTA)
+        if (rutaEnMapa()) mapaRuta.mostrar(d, FirebaseNativeBridge.clientesCrudosParaEspejo(), abrir = true)
+        else {
+            vistaRuta.scrollTo(0, 0)
+            pintarRuta(d, animar = false)
+        }
+    }
+
+    /** «Lista | Mapa», el mismo de Zonas en Clientes: uno arriba de la lista y otro arriba del mapa. */
+    private inner class SelectorRuta(caja: FrameLayout) {
+        private val indicador = View(ctx)
+        private val lista = TextView(ctx)
+        private val mapa = TextView(ctx)
+
+        init {
+            caja.addView(View(ctx).apply { background = GalaPiezas.vidrio(ctx, 19f, conToque = false) },
+                FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, Gala.dp(ctx, 38f), Gravity.CENTER_VERTICAL))
+            indicador.background = GradientDrawable().apply {
+                cornerRadius = Gala.dpF(ctx, 16f)
+                setColor(Gala.tono(ctx, 0x2ED9C08A))
+                setStroke(Gala.dp(ctx, 1f), Gala.tono(ctx, 0x73D9C08A))
+            }
+            caja.addView(indicador, FrameLayout.LayoutParams(Gala.dp(ctx, 72f), Gala.dp(ctx, 32f),
+                Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = Gala.dp(ctx, 3f) })
+            val fila = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+            for ((tv, nombre, vista) in listOf(Triple(lista, "Lista", "lista"), Triple(mapa, "Mapa", "mapa"))) {
+                tv.text = nombre
+                tv.gravity = Gravity.CENTER
+                tv.setTextAppearance(R.style.TextAppearance_Gala_NombreChico)
+                tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                tv.setOnClickListener {
+                    it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    elegirVistaRuta(vista)
+                }
+                fila.addView(tv, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+            }
+            caja.addView(fila, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            caja.contentDescription = "Cómo ver la ruta"
+        }
+
+        fun pintar(enMapa: Boolean, animar: Boolean) {
+            val destino = if (enMapa) Gala.dpF(ctx, 72f) else 0f
+            if (animar) indicador.animate().translationX(destino).setDuration(500L).setInterpolator(Gala.curvaEntrada()).start()
+            else indicador.translationX = destino
+            val activo = color(R.color.gala_oro_brillo)
+            lista.setTextColor(if (enMapa) cTenue else activo)
+            mapa.setTextColor(if (enMapa) activo else cTenue)
+            lista.isSelected = !enMapa
+            mapa.isSelected = enMapa
+            lista.contentDescription = "Ver la ruta en lista" + if (!enMapa) ", elegido" else ""
+            mapa.contentDescription = "Ver la ruta en el mapa" + if (enMapa) ", elegido" else ""
+        }
     }
 
     // ═════════════════════════════════════════════════════════════════
@@ -830,6 +1114,7 @@ class HoyPantallaGala(private val act: HoySheet) {
     private fun elegirPestana(cobrados: Boolean) {
         if (verCobrados == cobrados) return
         verCobrados = cobrados
+        zonaMostrados = topeZona
         zonaSelector.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         pintarPestanas(deslizar = true)
         val z = dia?.zonas?.firstOrNull { it.clave == zonaClave } ?: return
@@ -865,8 +1150,19 @@ class HoyPantallaGala(private val act: HoySheet) {
             return
         }
         zonaVacio.visibility = View.GONE
-        val ultima = lista.lastIndex
-        for ((i, c) in lista.withIndex()) {
+        agregarRenglones(z, col, lista, 0, animar)
+    }
+
+    /**
+     * Los renglones de la zona desde `desde`. v462 · De `topeZona` en
+     * `topeZona` (Gala.ZONA_EN_PARTES): una zona de cientos inflaba cientos de
+     * renglones de golpe y trababa el teléfono. «Ver más» agrega los siguientes.
+     */
+    private fun agregarRenglones(z: HoyGala.Zona, col: Int, lista: List<HoyGala.Cliente>, desde: Int, animar: Boolean) {
+        val hasta = if (Gala.ZONA_EN_PARTES) minOf(lista.size, maxOf(desde + 1, zonaMostrados)) else lista.size
+        val ultima = hasta - 1
+        for (i in desde until hasta) {
+            val c = lista[i]
             // v455 · Por contacto, los revisados hoy son renglones de cliente apagados, con su marca.
             val v = when {
                 verCobrados && z.porContacto -> filaCliente(c, col, i == 0, i == ultima).also { f ->
@@ -877,7 +1173,40 @@ class HoyPantallaGala(private val act: HoySheet) {
                 else -> filaCliente(c, col, i == 0, i == ultima)
             }
             zonaLista.addView(v)
-            if (animar && i < EN_CASCADA) entrar(v, 300L + 70L * i, duracionMs = 650L)
+            if (animar && i - desde < EN_CASCADA) entrar(v, 300L + 70L * (i - desde), duracionMs = 650L)
+        }
+        val quedan = lista.size - hasta
+        if (quedan <= 0) return
+        zonaLista.addView(botonVerMas(quedan) {
+            // El que era el último deja de serlo: se rehace sin su esquina redonda.
+            zonaLista.removeViewAt(zonaLista.childCount - 1)
+            zonaLista.removeViewAt(zonaLista.childCount - 1)
+            zonaMostrados = hasta + topeZona
+            agregarRenglones(z, col, lista, hasta - 1, animar = false)
+        })
+    }
+
+    /** v462 · «Ver 40 más · quedan 260»: del alto de un dedo (48 dp), de vidrio. */
+    private fun botonVerMas(quedan: Int, alTocar: () -> Unit): View = TextView(ctx).apply {
+        val siguientes = minOf(quedan, topeZona)
+        text = if (siguientes >= quedan) "Ver los " + ClientesGala.miles(quedan) + " que quedan"
+            else "Ver " + ClientesGala.miles(siguientes) + " más · quedan " + ClientesGala.miles(quedan)
+        contentDescription = text
+        setTextAppearance(R.style.TextAppearance_Gala_Texto)
+        setTextColor(cOro)
+        gravity = Gravity.CENTER
+        minHeight = Gala.dp(ctx, 52f)
+        background = GalaPiezas.vidrio(ctx, 24f, Gala.tono(ctx, 0x0BFFFFFF), Gala.tono(ctx, 0x2EFFFFFF))
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = Gala.dp(ctx, 12f)
+        }
+        isClickable = true
+        isFocusable = true
+        setOnClickListener {
+            // Un toque que llega cuando la lista ya se repintó (otro cálculo) no toca la nueva.
+            if (it.parent !== zonaLista) return@setOnClickListener
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            alTocar()
         }
     }
 
@@ -1025,54 +1354,65 @@ class HoyPantallaGala(private val act: HoySheet) {
 
         rutaParadas.removeAllViews()
         val ultima = d.paradas.lastIndex
-        // El centro del anillo dentro del renglón (4 dp de margen + 22 dp; 6 dp arriba + 22 dp).
-        val cx = Gala.dpF(ctx, 26f)
-        val cy = Gala.dpF(ctx, 28f)
         for ((i, p) in d.paradas.withIndex()) {
-            val v = inflador.inflate(R.layout.hy_gala_parada, rutaParadas, false)
-            v.background = LineaParadasGala(ctx, i == 0, i == ultima, cx, cy)
-            v.foreground = RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x1FFFFFFF)), null, ColorDrawable(Color.WHITE))
-            val nodo = v.findViewById<TextView>(R.id.hgpNodo)
-            nodo.text = p.orden
-            if (p.orden.length >= 3) nodo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            nodo.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(cFondo)
-                setStroke(Gala.dp(ctx, 1f), Gala.tono(ctx, 0x8CD9C08A))
-            }
-            v.findViewById<TextView>(R.id.hgpNombre).text = p.nombre
-            v.findViewById<TextView>(R.id.hgpMonto).apply {
-                text = p.monto
-                setTextColor(if (p.conCifra) cTinta else cTenue)
-            }
-            v.findViewById<TextView>(R.id.hgpNumero).text = p.numero
-            v.findViewById<TextView>(R.id.hgpMeta).text = p.meta
-            v.findViewById<TextView>(R.id.hgpMontoRotulo).text = p.rotuloMonto
-            // v454 · La marca de hoy, la misma que en Clientes.
-            val marca = marcas.linea(p.clienteId, p.telefono)
-            // v458 · Sin deuda: la etiqueta turquesa en lugar de la marca.
-            if (p.sinDeuda.isNotEmpty()) GalaSinDeuda.etiqueta(v.findViewById(R.id.hgpMarca), p.sinDeuda)
-            else GalaMarca.pintar(v.findViewById(R.id.hgpMarca), marca)
-            v.contentDescription = "Parada " + p.orden + ": " + p.nombre + ", número " + p.numero + ". " +
-                p.meta + ". " + p.monto + (if (p.conCifra) ", pago requerido" else ", el banco no la mandó") +
-                (if (p.sinDeuda.isNotEmpty()) ". " + p.sinDeuda.lowercase() else if (marca == null) "" else ". " + marca.leer)
-            v.setOnClickListener {
-                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                act.fichaGala(p.clienteId)
-            }
-            if (Gala.WHATSAPP_EN_HOY) {
-                val whats = v.findViewById<View>(R.id.hgpWhats)
-                whats.visibility = View.VISIBLE
-                GalaWhatsApp.vestir(whats, v.findViewById(R.id.hgpWhatsIcono), p.telefono.any { it.isDigit() }, p.nombre) {
-                    GalaWhatsApp.abrir(act, p.telefono, p.clienteId)
-                }
-            }
+            val v = filaParada(p, primera = i == 0, ultima = i == ultima)
             rutaParadas.addView(v)
             if (animar && i < EN_CASCADA) {
                 entrar(v, 300L + 60L * i, duracionMs = 650L)
-                GalaMov.pop(nodo, 380L + 60L * i, 600L)
+                GalaMov.pop(v.findViewById(R.id.hgpNodo), 380L + 60L * i, 600L)
             }
         }
         if (animar) GalaMov.subir(rutaTitulo, 100L, duracionMs = 650L)
+    }
+
+    /**
+     * v470 · El renglón de una parada (antes dentro de pintarRuta): su número,
+     * nombre, cifra, marca de hoy, «Sin deuda» y WhatsApp; al tocarlo, la
+     * ficha. Lo usan la lista de la ruta y la tarjeta del mapa (primera y
+     * última a la vez: sin la línea que une las paradas).
+     */
+    private fun filaParada(p: HoyGala.Parada, primera: Boolean, ultima: Boolean): View {
+        // El centro del anillo dentro del renglón (4 dp de margen + 22 dp; 6 dp arriba + 22 dp).
+        val cx = Gala.dpF(ctx, 26f)
+        val cy = Gala.dpF(ctx, 28f)
+        val v = inflador.inflate(R.layout.hy_gala_parada, rutaParadas, false)
+        v.background = LineaParadasGala(ctx, primera, ultima, cx, cy)
+        v.foreground = RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x1FFFFFFF)), null, ColorDrawable(Color.WHITE))
+        val nodo = v.findViewById<TextView>(R.id.hgpNodo)
+        nodo.text = p.orden
+        if (p.orden.length >= 3) nodo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        nodo.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(cFondo)
+            setStroke(Gala.dp(ctx, 1f), Gala.tono(ctx, 0x8CD9C08A))
+        }
+        v.findViewById<TextView>(R.id.hgpNombre).text = p.nombre
+        v.findViewById<TextView>(R.id.hgpMonto).apply {
+            text = p.monto
+            setTextColor(if (p.conCifra) cTinta else cTenue)
+        }
+        v.findViewById<TextView>(R.id.hgpNumero).text = p.numero
+        v.findViewById<TextView>(R.id.hgpMeta).text = p.meta
+        v.findViewById<TextView>(R.id.hgpMontoRotulo).text = p.rotuloMonto
+        // v454 · La marca de hoy, la misma que en Clientes.
+        val marca = marcas.linea(p.clienteId, p.telefono)
+        // v458 · Sin deuda: la etiqueta turquesa en lugar de la marca.
+        if (p.sinDeuda.isNotEmpty()) GalaSinDeuda.etiqueta(v.findViewById(R.id.hgpMarca), p.sinDeuda)
+        else GalaMarca.pintar(v.findViewById(R.id.hgpMarca), marca)
+        v.contentDescription = "Parada " + p.orden + ": " + p.nombre + ", número " + p.numero + ". " +
+            p.meta + ". " + p.monto + (if (p.conCifra) ", pago requerido" else ", el banco no la mandó") +
+            (if (p.sinDeuda.isNotEmpty()) ". " + p.sinDeuda.lowercase() else if (marca == null) "" else ". " + marca.leer)
+        v.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            act.fichaGala(p.clienteId)
+        }
+        if (Gala.WHATSAPP_EN_HOY) {
+            val whats = v.findViewById<View>(R.id.hgpWhats)
+            whats.visibility = View.VISIBLE
+            GalaWhatsApp.vestir(whats, v.findViewById(R.id.hgpWhatsIcono), p.telefono.any { it.isDigit() }, p.nombre) {
+                GalaWhatsApp.abrir(act, p.telefono, p.clienteId)
+            }
+        }
+        return v
     }
 }

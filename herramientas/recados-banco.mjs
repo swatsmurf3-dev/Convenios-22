@@ -85,6 +85,16 @@ const RAIZ = join(dirname(AQUI), '..');
 const de = (raiz, r) => pathToFileURL(join(raiz, r)).href;
 process.env.GEMINI_API_KEY = 'sin-red';
 delete process.env.CONVAU_PROMPT_V3;
+// v460: con los ejemplos de Angel (IA_CON_EJEMPLOS) el recado lo escribe el
+// modelo guiado por estas plantillas y el banco queda de RESPALDO (sale solo
+// si la IA falla); el cobro al titular, igual con los 60 de Angel. Esto prueba
+// el banco como lo entrega armar-prompt con el interruptor apagado (primero,
+// sin modelo: la v459), que es la misma selección que da el respaldo, y
+// compara el resto contra la versión anterior al banco de recados. El recado
+// del modelo (los ejemplos, su revisión, el respaldo y los frenos con lo que
+// escribió el modelo) lo prueba herramientas/ejemplos-angel.mjs (G a J). La
+// matriz en otro proceso hereda esto.
+process.env.CONVAU_EJEMPLOS = 'apagado';
 
 // ── Lo común: el reloj, el azar, el modelo simulado, el crudo ─────────
 async function conReloj(fijo, fn) {
@@ -1144,11 +1154,13 @@ else {
       execFileSync('bash', ['-c', `git -C "${RAIZ}" archive "${base}" netlify www | tar -x -C "${dir}"`]);
       const ant = matrizEn(dir, {});
       rmSync(dir, { recursive: true, force: true });
-      if (ant.error) mal('no se pudo correr la matriz en la versión anterior: ' + ant.error);
+      // (v466 · Contra la versión anterior, con su pago y sin la zona también apagado: CONVAU_REQUERIDO.)
+      const apaH = matrizEn(RAIZ, { CONVAU_RECADOS: 'apagado', CONVAU_REQUERIDO: 'apagado' }), encH = matrizEn(RAIZ, { CONVAU_RECADOS: '', CONVAU_REQUERIDO: 'apagado' });
+      if (ant.error || apaH.error || encH.error) mal('no se pudo correr la matriz en la versión anterior: ' + (ant.error || apaH.error || encH.error));
       else {
-        const dif = apa.filas.filter((f, i) => f.body !== ant.filas[i].body).map(f => f.id);
-        ok(dif.length === 0 && ant.filas.length === apa.filas.length, `apagado = la versión anterior al banco de recados (${base}) byte por byte en los ${apa.filas.length} casos`, dif.join(' '));
-        const difFuera = enc.filas.filter((f, i) => !f.recado && f.body !== ant.filas[i].body).map(f => f.id);
+        const dif = apaH.filas.filter((f, i) => f.body !== ant.filas[i].body).map(f => f.id);
+        ok(dif.length === 0 && ant.filas.length === apaH.filas.length, `apagado = la versión anterior al banco de recados (${base}) byte por byte en los ${apaH.filas.length} casos`, dif.join(' '));
+        const difFuera = encH.filas.filter((f, i) => !f.recado && f.body !== ant.filas[i].body).map(f => f.id);
         ok(difFuera.length === 0, 'encendido, lo que no es recado = la versión anterior byte por byte', difFuera.join(' '));
       }
     } catch (e) { console.log('  · sin historia de git utilizable (' + String(e.message || e).split('\n')[0] + '): se omite apagado = la versión anterior'); }

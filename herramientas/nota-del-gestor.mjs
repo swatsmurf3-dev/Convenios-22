@@ -244,9 +244,14 @@ const revisar = (nota, libre, cliente) => {
     cifrasEsperadas: G.cifrasAutorizadasIA(518, '01-01-09300-1774740', ...(g.cifrasExtra || [])), gestor: { ...g, clave: '' } });
   return v.criticos.filter(c => c.id === 'gestor').map(c => c.detalle).join(' ');
 };
+// v466 · Con PIDE_REQUERIDO la zona y «algún abono» son de fondo: los buenos van sin
+// ellos (como los escribiría ahora); los malos, como estaban (los caza la nota).
+const bueno466 = t => !P.PIDE_REQUERIDO ? t : t.replace(/^(?:Le aviso que hoy me toca andar|Hoy ando trabajando|Hoy ando) por su zona/, 'Hoy le escribo para darle seguimiento a su cuenta')
+  .replace(/\s+o\s+un\s+parcial\b/g, '').replace(/,\s*aunque\s+sea\s+un\s+parcial,/g, ',').replace(/\bdar algún abono\b/g, 'hacer su pago').replace(/\balgún abono\b/g, 'su pago');
 function correrC(rev) {
   const malC = [];
-  for (const [nota, libre, debe, cliente] of CASOS_C) {
+  for (const [nota, libre0, debe, cliente] of CASOS_C) {
+    const libre = debe ? libre0 : bueno466(libre0);
     const d = rev(nota, libre, cliente);
     if (!!d !== debe) malC.push(`${debe ? 'NO cazó' : 'cazó de más'} «${nota}» → «${libre.slice(0, 70)}…» ${d.slice(0, 160)}`);
   }
@@ -1483,9 +1488,12 @@ ok(!malR5h.length, '«hoy en la tarde paga»: el paso va en la tarde; «después
 // en el modelo real, y la v429 igual). Lo que pidió para hoy sí va.
 const revCita = (n, t) => { const x = armar({ contexto: n }); return G.validarSalidaIA(`${x.gestor.fijas.join(' ')} ${t}, ${x.gestor.cierre}`, { contexto: 'mensajes', relacion: 'deudor', situacion: 'visita',
   permitirCifras: true, cifrasEsperadas: G.cifrasAutorizadasIA(518, 0, CLIENTE.numCliente), gestor: { ...x.gestor, clave: '' } }).ok; };
-const AVISO_HOY = 'Le aviso que hoy me toca andar por su zona, si tiene oportunidad de dar algún abono o un parcial puedo pasar a su domicilio a recibirlo';
-ok(!revCita('pidio que pasara el finde', 'Como había pedido que pasara el finde, l' + AVISO_HOY.slice(1))
-   && !revCita('pidio que le escribiera a fin de mes', 'Como me pidió que le escribiera a fin de mes, l' + AVISO_HOY.slice(1))
+// (v466 · Con PIDE_REQUERIDO, sin la zona ni el parcial, que ya son de fondo.)
+const AVISO_HOY = P.PIDE_REQUERIDO ? 'Hoy le escribo para darle seguimiento a su cuenta, si tiene oportunidad de hacer su pago puedo pasar a su domicilio a recibirlo'
+  : 'Le aviso que hoy me toca andar por su zona, si tiene oportunidad de dar algún abono o un parcial puedo pasar a su domicilio a recibirlo';
+const minus1 = t => t[0].toLowerCase() + t.slice(1);
+ok(!revCita('pidio que pasara el finde', 'Como había pedido que pasara el finde, ' + minus1(AVISO_HOY))
+   && !revCita('pidio que le escribiera a fin de mes', 'Como me pidió que le escribiera a fin de mes, ' + minus1(AVISO_HOY))
    && revCita('pidio que pasara el finde', AVISO_HOY) && revCita('pidio que le escribiera a fin de mes', AVISO_HOY)
    && !leer('Me pidió contactarla hoy').prohibir.some(p => /otro momento/.test(p.txt)) && !leer('pidio que pasara').prohibir.some(p => /otro momento/.test(p.txt)),
    '«pidió que pasara el finde / que le escribiera a fin de mes» (texto): no se le cita con «como me pidió que…»; lo pedido para hoy no se toca');
@@ -1494,7 +1502,10 @@ ok(!revCita('pidio que pasara el finde', 'Como había pedido que pasara el finde
 // (CAMBIOS-v424: base, trato, ángulo y segundo punto). Sin él salía casi del largo
 // del Normal (modelo real: 63-67 palabras contra 86). Solo uno que no la contradiga:
 // nada de «antes de pasar» con lo que no ofrece pasar, ni «usted me dice la hora».
-const SEG_OK = { comento: ['confirmo', 'completo'], confirma: ['completo'], quedia: ['confirmo', 'completo'], finde: ['confirmo', 'completo'],
+// (v466 · Con PIDE_REQUERIDO «no tiene que ser completo» ya no va —es el parcial—: a «me confirma», «me
+// avisa por aquí» y «cuando deposite» no les queda segundo punto, y el Detallado dice el ángulo en más de una.)
+const SEG_OK = P.PIDE_REQUERIDO ? { comento: ['confirmo'], confirma: [], quedia: ['confirmo'], finde: ['confirmo'], liquidar: ['confirmo'], poraqui: [], deposito: [] }
+  : { comento: ['confirmo', 'completo'], confirma: ['completo'], quedia: ['confirmo', 'completo'], finde: ['confirmo', 'completo'],
   liquidar: ['confirmo'], poraqui: ['completo'], deposito: ['completo'] };
 const SEG_TXT = { confirmo: /antes de (pasar|llegar) le mando mensaje/i, completo: /completo/i, horausted: /a qué hora le es más fácil|la hora y ahí estoy/i };
 const malSeg = [];
@@ -1508,7 +1519,7 @@ for (const [n, ang] of [['Me comentó que hoy pagaría', 'comento'], ['queda de 
     if (x.gestor.angulo !== ang) { if (!(ang === 'finde' && k >= 2)) malSeg.push(`«${n}» día ${k}: ángulo ${x.gestor.angulo}`); continue; }
     const sec2 = secc(x.systemPrompt, 'El segundo punto');
     const cual = Object.keys(SEG_TXT).find(id => SEG_TXT[id].test(sec2));
-    if (ang === 'revisando' ? !!sec2 : !(cual && SEG_OK[ang].includes(cual))) { malSeg.push(`«${n}» día ${k}: segundo ${cual || (sec2 ? '?' : 'ninguno')}`); continue; }
+    if (ang === 'revisando' || !SEG_OK[ang].length ? !!sec2 : !(cual && SEG_OK[ang].includes(cual))) { malSeg.push(`«${n}» día ${k}: segundo ${cual || (sec2 ? '?' : 'ninguno')}`); continue; }
     const t = mensajeObediente(x.systemPrompt, {});
     const r = G.validarSalidaIA(t, { contexto: 'mensajes', relacion: 'deudor', situacion: 'visita', permitirCifras: true,
       cifrasEsperadas: G.cifrasAutorizadasIA(518, 0, (k % 2 ? CLIENTA : CLIENTE).numCliente, 0, '', ...(x.gestor.cifrasExtra || [])), gestor: x.gestor });
@@ -1532,7 +1543,9 @@ try {
   let v429 = '';
   const sinHistoria = process.argv.includes('--sin-historia');
   if (!sinHistoria) try { v429 = execFileSync('git', ['show', 'bbc2c5f:netlify/lib/prompt-gestor.mjs'], { cwd: RAIZ, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { v429 = ''; }
-  const apagado = actual.replace('export const LECTORES_NOTA = true;', 'export const LECTORES_NOTA = false;');
+  // (v466 · Contra la v429, también sin su pago ni la zona: PIDE_REQUERIDO en false.)
+  const apagado = actual.replace('export const LECTORES_NOTA = true;', 'export const LECTORES_NOTA = false;')
+    .replace("export const PIDE_REQUERIDO = true && process.env.CONVAU_REQUERIDO !== 'apagado';", 'export const PIDE_REQUERIDO = false;');
   ok(apagado !== actual, 'el interruptor existe y se puede apagar');
   const OFF = await copia('apagado.mjs', apagado);
   if (sinHistoria) console.log('  · OMITIDA a pedido (--sin-historia): sin la historia de git no está la v429 contra la que comparar. Córrela en local sin la opción.');
@@ -1558,7 +1571,10 @@ try {
   console.log('\n── G · mutación: sin lo que prohíbe la nota, C falla ──');
   const linea = 'if (lect && forma !== \'recado\') for (const p of lect.prohibir) prohibir.push(p);';
   ok(actual.includes(linea), 'la línea que pasa lo prohibido a la revisión existe');
-  const MUT = await copia('mutante.mjs', actual.replace(linea, ''));
+  // (v466 · El mutante, sin la v466: con ella la zona y el parcial son de fondo y taparían lo que caza la nota.)
+  const L466 = "export const PIDE_REQUERIDO = true && process.env.CONVAU_REQUERIDO !== 'apagado';";
+  ok(actual.includes(L466), 'la línea del interruptor de la v466 existe');
+  const MUT = await copia('mutante.mjs', actual.replace(linea, '').replace(L466, 'export const PIDE_REQUERIDO = false;'));
   const revMut = (nota, libre, cliente) => {
     const x = MUT.armarGestorIA(entrada({ contexto: nota }, cliente ? { cliente } : {}), { ahora: JUEVES });
     const g = x.gestor;

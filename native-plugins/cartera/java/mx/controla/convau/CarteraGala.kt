@@ -60,6 +60,9 @@ class CarteraGala(private val act: CarteraSheet) {
          * apaga al usarlo (alVolver).
          */
         @Volatile @JvmStatic var buscarAlAbrir = false
+
+        /** v469 · Solo las fotos de Paparazzi lo fijan: el «ahora» de los filtros por contacto. */
+        @Volatile @JvmStatic var relojFijo: Long? = null
     }
 
     private enum class Modo { INICIO, LISTA }
@@ -118,6 +121,10 @@ class CarteraGala(private val act: CarteraSheet) {
     private val atCompletar = act.findViewById<View>(R.id.crgAtCompletar)
     // v445 · Las pestañas de hoy y «Donde ibas» (Gala.MARCAS_HOY).
     private val pestanas = act.findViewById<View>(R.id.crgPestanas)
+    /** v469 · La fila de filtros por contacto (Gala.FILTROS_CONTACTO); los botones los arma montarChips. */
+    private val chips = act.findViewById<android.widget.HorizontalScrollView>(R.id.crgChips)
+    private val chipsFila = act.findViewById<LinearLayout>(R.id.crgChipsFila)
+    private val botonesFiltro = LinkedHashMap<ClientesGala.Filtro, TextView>()
     private val pestanaTodos = act.findViewById<TextView>(R.id.crgPestanaTodos)
     private val pestanaPor = act.findViewById<TextView>(R.id.crgPestanaPor)
     private val pestanaEscritos = act.findViewById<TextView>(R.id.crgPestanaEscritos)
@@ -154,6 +161,8 @@ class CarteraGala(private val act: CarteraSheet) {
     private var hoyFiltro = ClientesGala.Hoy.TODOS
     /** v445 · Al reabrir desde «Donde ibas»: bajar la lista hasta este cliente (una vez). */
     private var bajarA: String? = null
+    /** v469 · El filtro de la fila (Gala.FILTROS_CONTACTO). */
+    private var filtro = ClientesGala.Filtro.TODOS
 
     // ── DATOS ────────────────────────────────────────────────────────
     private var kpiTotal = 0
@@ -175,9 +184,84 @@ class CarteraGala(private val act: CarteraSheet) {
         diaDelUltimoMensaje = { d -> ClientesGala.diaDelUltimoMensaje(d, System.currentTimeMillis(), zonaHoraria) },
         alWhatsApp = { c -> ocultarTeclado(); guardarLugar(c); abrirWhatsApp(c) },
         marca = { c -> semanas.marca(c) },
-        conSeguimiento = { hoyFiltro == ClientesGala.Hoy.ESCRITOS },
+        conSeguimiento = { hoyFiltro == ClientesGala.Hoy.ESCRITOS || filtro == ClientesGala.Filtro.ESCRITOS },
         sinDeuda = { c -> sinDeudaDe(c) },
+        nota = { c -> notaDe(c) },
     )
+
+    // ── v469 · Lo que piden los filtros por contacto ─────────────────
+    //
+    // Los intentos de 1000+ clientes (ContactoLector: los de este teléfono,
+    // los de los otros, la memoria y el Centro) se leen una vez por refresco
+    // de datos (refrescarContactos, junto con semanas.refrescar), no con cada
+    // toque ni con cada letra del buscador. Las reglas: ClientesGala.
+
+    private var lector: ContactoLector? = null
+    private val volverCache = HashMap<String, Boolean>()
+    private class DatoFiltro(val diaPago: Any?, val tipo: Any?, val noContactable: Boolean)
+    /** De la cartera cruda (por identidad): día de pago, tipo y «No contactar». */
+    private var crudosFiltros: Any? = null
+    private var datosFiltros: Map<String, DatoFiltro> = emptyMap()
+
+    private fun refrescarContactos() {
+        lector = null
+        volverCache.clear()
+    }
+
+    private fun datoFiltro(c: ClientesGala.Cli): DatoFiltro? = try {
+        val crudos = FirebaseNativeBridge.clientesCrudosParaEspejo()
+        if (crudos == null) null else {
+            if (crudos !== crudosFiltros) {
+                val m = HashMap<String, DatoFiltro>(crudos.size)
+                for ((k, v) in crudos) m[k] = DatoFiltro(v["diaPago"], v["tipo"], v["noContactable"] == true)
+                datosFiltros = m
+                crudosFiltros = crudos
+            }
+            datosFiltros[c.clienteId]
+        }
+    } catch (err: Throwable) {
+        Traza.anota("CarteraGala.datoFiltro", err)
+        null
+    }
+
+    private fun intentosDe(c: ClientesGala.Cli): List<Contacto.Intento> = try {
+        (lector ?: ContactoLector(act).also { lector = it }).de(c.clienteId, c.telefono)
+    } catch (err: Throwable) {
+        Traza.anota("CarteraGala.intentos", err)
+        emptyList()
+    }
+
+    private fun criterios(): ClientesGala.Criterios {
+        val ahora = relojFijo ?: System.currentTimeMillis()
+        return ClientesGala.Criterios(
+            volver = { c ->
+                volverCache.getOrPut(c.clienteId) {
+                    ClientesGala.contactable(c, sinDeudaDe(c) != null, datoFiltro(c)?.noContactable == true) &&
+                        ClientesGala.paraVolver(intentosDe(c), ahora, zonaHoraria)
+                }
+            },
+            paganHoy = { c -> ClientesGala.pagaHoy(datoFiltro(c)?.diaPago, c.estado, ahora, zonaHoraria) },
+            escrito = { c -> semanas.marca(c).hecho },
+            sinDeuda = { c -> sinDeudaDe(c) != null },
+            convenio = { c -> ClientesGala.esConvenio(datoFiltro(c)?.tipo) },
+        )
+    }
+
+    /** v469 · En «Para volver a escribir», cada renglón dice cuándo fue su último intento. */
+    private fun notaDe(c: ClientesGala.Cli): MarcasHoy.Linea? {
+        if (!Gala.FILTROS_CONTACTO || filtro != ClientesGala.Filtro.VOLVER || modo != Modo.LISTA) return null
+        val (corto, leer) = ClientesGala.notaVolver(intentosDe(c), relojFijo ?: System.currentTimeMillis(), zonaHoraria) ?: return null
+        return MarcasHoy.Linea(corto, MarcasHoy.Icono.RELOJ, false, leer)
+    }
+
+    /** v469 · Los clientes de la lista abierta SIN búsqueda ni filtros: los números de la fila. */
+    private fun completosDeLaLista(): List<ClientesGala.Cli> = when (tipoLista) {
+        ClientesGala.Lista.ZONA -> {
+            val g = zonasCompletas.firstOrNull { it.zonaKey == zonaKey }
+            if (g == null) clientesDeLaLista() else g.clientes.map { cli(it, g) }
+        }
+        else -> completos
+    }
 
     /** v458 · La cartera cruda vista por última vez (por identidad) y sus «Sin deuda» vigentes. */
     private var crudosSinDeuda: Any? = null
@@ -212,7 +296,7 @@ class CarteraGala(private val act: CarteraSheet) {
     private fun guardarLugar(c: ClientesGala.Cli) {
         if (!Gala.MARCAS_HOY || modo != Modo.LISTA) return
         GalaEstado.guardarLugar(ctx, MarcasHoy.Lugar(tipoLista, zonaKey, zonaTitulo, estado, mensajes, hoyFiltro,
-            c.clienteId, System.currentTimeMillis()))
+            c.clienteId, System.currentTimeMillis(), filtro))
     }
 
     /** v442 · WhatsApp directo desde el renglón, sin abrir la ficha (GalaWhatsApp decide con la puerta). */
@@ -265,6 +349,7 @@ class CarteraGala(private val act: CarteraSheet) {
         montarBuscador()
         montarFiltros()
         montarPestanas()
+        montarChips()
         montarDonde()
         montarZonas()
         montarAtender()
@@ -330,6 +415,7 @@ class CarteraGala(private val act: CarteraSheet) {
             }
         }
         semanas.refrescar()
+        refrescarContactos()
 
         if (modo == Modo.INICIO) {
             pintarInicio(animar = !inicioAnimado)
@@ -366,12 +452,15 @@ class CarteraGala(private val act: CarteraSheet) {
 
     /** onResume: pudo cambiar la memoria de mensajes (se mandó uno) o los recientes. */
     fun alVolver() {
-        if (semanas.refrescar()) {
+        // v469 · Pudo haber intentos nuevos (un mensaje, un WhatsApp, los de otro teléfono).
+        refrescarContactos()
+        if (semanas.refrescar() || Gala.FILTROS_CONTACTO) {
             // v445 · Con las pestañas, una marca nueva cambia qué renglones van: se rearma.
             if (modo == Modo.LISTA) {
                 if (Gala.MARCAS_HOY) pintarLista(animar = false) else adaptador.repintar()
             } else pintarAtender()
-        } else if (Gala.TOCA_SEGUIMIENTO && modo == Modo.LISTA && hoyFiltro == ClientesGala.Hoy.ESCRITOS) {
+        } else if (Gala.TOCA_SEGUIMIENTO && modo == Modo.LISTA &&
+            (hoyFiltro == ClientesGala.Hoy.ESCRITOS || filtro == ClientesGala.Filtro.ESCRITOS)) {
             // v454 · Sin marcas nuevas, la hora sí avanzó: «seguimiento 11:02» pasa a «toca seguimiento».
             adaptador.repintar()
         }
@@ -585,12 +674,16 @@ class CarteraGala(private val act: CarteraSheet) {
         val conMensaje = { x: ClientesGala.Cli -> semanas.de(x).any { d -> d } }
         val base = if (l.lista == ClientesGala.Lista.ZONA) completos.filter { it.zonaKey == l.zonaKey } else completos
         // El siguiente se busca sin la pestaña: el orden es el mismo y se salta a todos los marcados.
+        // v469 · Con su filtro de la fila (Gala.FILTROS_CONTACTO).
+        val k = if (Gala.FILTROS_CONTACTO) criterios() else null
         val r = ClientesGala.armar(l.lista, base, l.zonaKey, l.zonaTitulo, l.estadoFiltro, "", l.mensajes,
-            conMensaje, base.size)
-        dondeLista.text = when (l.hoy) {
-            ClientesGala.Hoy.TODOS -> r.titulo
-            ClientesGala.Hoy.POR_ESCRIBIR -> r.titulo + " · por escribir"
-            ClientesGala.Hoy.ESCRITOS -> r.titulo + " · escritos hoy"
+            conMensaje, base.size, filtro = if (k != null) l.filtro else ClientesGala.Filtro.TODOS, criterios = k)
+        dondeLista.text = when {
+            k != null -> if (l.lista == ClientesGala.Lista.ZONA && l.filtro != ClientesGala.Filtro.TODOS)
+                r.titulo + " · " + ClientesGala.nombreFiltro(l.filtro).lowercase() else r.titulo
+            l.hoy == ClientesGala.Hoy.POR_ESCRIBIR -> r.titulo + " · por escribir"
+            l.hoy == ClientesGala.Hoy.ESCRITOS -> r.titulo + " · escritos hoy"
+            else -> r.titulo
         }
 
         val nombre = ClientesGala.nombreVisible(c.nombre)
@@ -658,7 +751,7 @@ class CarteraGala(private val act: CarteraSheet) {
         ponerTextoBuscador("")
         bajarA = l.clienteId
         adaptador.marcado = l.clienteId
-        abrirLista(l.lista, l.zonaKey, l.zonaTitulo, l.mensajes, pedirFiltros = true, hoy = l.hoy)
+        abrirLista(l.lista, l.zonaKey, l.zonaTitulo, l.mensajes, pedirFiltros = true, hoy = l.hoy, filtroInicial = l.filtro)
     }
 
     // ── Zonas: mapa o lista ──────────────────────────────────────────
@@ -843,14 +936,26 @@ class CarteraGala(private val act: CarteraSheet) {
     }
 
     private fun montarAtender() {
-        tarjeta(atVencidos, ContextCompat.getColor(ctx, R.color.gala_rosa), R.drawable.gala_ic_alerta,
-            "Vencidos", "agrupados por zona") {
-            estado = "vencido"
-            abrirLista(ClientesGala.Lista.TODOS)
-        }
-        tarjeta(atSinMensaje, ContextCompat.getColor(ctx, R.color.gala_oro_claro), R.drawable.gala_ic_mensaje,
-            "Sin mensaje", "en los últimos 7 días") {
-            abrirLista(ClientesGala.Lista.TODOS, mensajesIniciales = ClientesGala.Mensajes.SIN)
+        if (Gala.FILTROS_CONTACTO) {
+            // v469 · Lo que hoy le toca: volver a escribir a los que ya descansaron, y los que pagan hoy.
+            tarjeta(atVencidos, ContextCompat.getColor(ctx, R.color.gala_oro_claro), R.drawable.gala_ic_reloj,
+                "Para volver a escribir", "ya pasaron sus 3 días") {
+                abrirLista(ClientesGala.Lista.TODOS, filtroInicial = ClientesGala.Filtro.VOLVER)
+            }
+            tarjeta(atSinMensaje, ContextCompat.getColor(ctx, R.color.gala_salvia), R.drawable.gala_ic_hoy,
+                "Pagan hoy", "es su día de pago") {
+                abrirLista(ClientesGala.Lista.TODOS, filtroInicial = ClientesGala.Filtro.PAGAN_HOY)
+            }
+        } else {
+            tarjeta(atVencidos, ContextCompat.getColor(ctx, R.color.gala_rosa), R.drawable.gala_ic_alerta,
+                "Vencidos", "agrupados por zona") {
+                estado = "vencido"
+                abrirLista(ClientesGala.Lista.TODOS)
+            }
+            tarjeta(atSinMensaje, ContextCompat.getColor(ctx, R.color.gala_oro_claro), R.drawable.gala_ic_mensaje,
+                "Sin mensaje", "en los últimos 7 días") {
+                abrirLista(ClientesGala.Lista.TODOS, mensajesIniciales = ClientesGala.Mensajes.SIN)
+            }
         }
         tarjeta(atPendiente, ContextCompat.getColor(ctx, R.color.gala_lila), R.drawable.gala_ic_pendiente,
             "Pendientes", "de hoy y atrasados") {
@@ -868,8 +973,14 @@ class CarteraGala(private val act: CarteraSheet) {
             v.findViewById<TextView>(R.id.crgaNumero).text = ClientesGala.miles(n)
             v.contentDescription = ClientesGala.miles(n) + " " + que
         }
-        poner(atVencidos, a.vencidos, "vencidos, agrupados por zona")
-        poner(atSinMensaje, a.sinMensaje, "sin mensaje en los últimos 7 días")
+        if (Gala.FILTROS_CONTACTO) {
+            val n = ClientesGala.cuentaFiltros(ClientesGala.Lista.TODOS, completos, criterios())
+            poner(atVencidos, n[ClientesGala.Filtro.VOLVER] ?: 0, "para volver a escribir: ya pasaron sus 3 días")
+            poner(atSinMensaje, n[ClientesGala.Filtro.PAGAN_HOY] ?: 0, "pagan hoy: es su día de pago")
+        } else {
+            poner(atVencidos, a.vencidos, "vencidos, agrupados por zona")
+            poner(atSinMensaje, a.sinMensaje, "sin mensaje en los últimos 7 días")
+        }
         poner(atPendiente, pendientes, "pendientes de hoy y atrasados")
         poner(atCompletar, a.porCompletar, "por completar: sin teléfono o sin zona")
     }
@@ -984,6 +1095,78 @@ class CarteraGala(private val act: CarteraSheet) {
         una(pestanaEscritos, ClientesGala.Hoy.ESCRITOS, "Escritos hoy", n.escritos, R.color.gala_salvia)
     }
 
+    // ── v469 · La fila de filtros por contacto (Gala.FILTROS_CONTACTO) ─
+
+    private fun montarChips() {
+        if (!Gala.FILTROS_CONTACTO) return
+        for (f in ClientesGala.Filtro.values()) {
+            val v = TextView(ctx).apply {
+                setTextAppearance(R.style.TextAppearance_Gala_NombreChico)
+                textSize = 13f
+                gravity = android.view.Gravity.CENTER
+                maxLines = 1
+                includeFontPadding = false
+                setPadding(Gala.dp(ctx, 16f), 0, Gala.dp(ctx, 16f), 0)
+                stateListAnimator = android.animation.AnimatorInflater.loadStateListAnimator(ctx, R.animator.gala_toque)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    // Con un estado puesto (los «Vencidos» que llegan de Hoy), «Todos» sí hace algo: lo quita.
+                    if (filtro == f && estado.isEmpty()) return@setOnClickListener
+                    it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    elegirFiltro(f)
+                }
+            }
+            chipsFila.addView(v, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, Gala.dp(ctx, 48f)).apply {
+                marginEnd = Gala.dp(ctx, 8f)
+            })
+            botonesFiltro[f] = v
+        }
+    }
+
+    private fun elegirFiltro(f: ClientesGala.Filtro) {
+        filtro = f
+        // Un estado que quedó puesto (el «Vencidos» que llega desde Hoy) se quita con la fila.
+        if (estado.isNotEmpty()) {
+            estado = ""
+            pedirFiltros()
+        }
+        pintarLista(animar = false)
+        rv.scrollToPosition(0)
+    }
+
+    /** Cada botón con su nombre y su número; el elegido en oro y a la vista. */
+    private fun pintarChips(n: Map<ClientesGala.Filtro, Int>) {
+        var elegido: View? = null
+        for ((f, v) in botonesFiltro) {
+            // Con un estado puesto la lista no es «Todos»: no se marca ninguno (lo dice el título).
+            val activo = filtro == f && (estado.isEmpty() || f != ClientesGala.Filtro.TODOS)
+            val nombre = ClientesGala.nombreFiltro(f)
+            val num = ClientesGala.miles(n[f] ?: 0)
+            val t = android.text.SpannableStringBuilder(nombre).append("  ")
+            val desde = t.length
+            t.append(num)
+            t.setSpan(android.text.style.ForegroundColorSpan(ContextCompat.getColor(ctx,
+                if (activo) R.color.gala_oro_brillo else R.color.gala_oro_claro)),
+                desde, t.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            v.text = t
+            v.setTextColor(ContextCompat.getColor(ctx, if (activo) R.color.gala_tinta else R.color.gala_secundario))
+            v.background = GalaPiezas.vidrio(ctx, 24f,
+                if (activo) Gala.tono(ctx, 0x33D9C08A) else Gala.tono(ctx, 0x0AFFFFFF),
+                ContextCompat.getColor(ctx, if (activo) R.color.gala_oro_borde_fuerte else R.color.gala_borde))
+            v.isSelected = activo
+            v.contentDescription = "$nombre, $num" + if (activo) ", elegido" else ". Toca para filtrar."
+            if (activo) elegido = v
+        }
+        // Abierta con un filtro que quedó fuera de la pantalla (desde «Para atender»): se desliza hasta él.
+        elegido?.let { e ->
+            chips.post {
+                val margen = Gala.dp(ctx, 16f)
+                if (e.right > chips.scrollX + chips.width || e.left < chips.scrollX) chips.smoothScrollTo(maxOf(0, e.left - margen), 0)
+            }
+        }
+    }
+
     private fun abrirLista(
         tipo: ClientesGala.Lista,
         zKey: String? = null,
@@ -992,27 +1175,37 @@ class CarteraGala(private val act: CarteraSheet) {
         pedirFiltros: Boolean = true,
         animar: Boolean = true,
         hoy: ClientesGala.Hoy = ClientesGala.Hoy.TODOS,
+        /** v469 · El filtro de la fila con que abre (Gala.FILTROS_CONTACTO). */
+        filtroInicial: ClientesGala.Filtro = ClientesGala.Filtro.TODOS,
     ) {
         val desdeInicio = modo == Modo.INICIO
         modo = Modo.LISTA
         tipoLista = tipo
         zonaKey = zKey
         zonaTitulo = zTitulo
-        mensajes = mensajesIniciales
-        hoyFiltro = hoy
+        // v469 · Con la fila, «Mensajes» y las pestañas ya no se ven: no se dejan puestos a escondidas
+        // (un «Donde ibas» guardado con la v467 los traía).
+        mensajes = if (Gala.FILTROS_CONTACTO) ClientesGala.Mensajes.TODOS else mensajesIniciales
+        hoyFiltro = if (Gala.FILTROS_CONTACTO) ClientesGala.Hoy.TODOS else hoy
+        filtro = filtroInicial
         busquedaPintada = null
         if (pedirFiltros) pedirFiltros()
 
         tituloInicio.visibility = View.GONE
         tituloLista.visibility = View.VISIBLE
-        filtros.visibility = View.VISIBLE
-        pestanas.visibility = if (Gala.MARCAS_HOY) View.VISIBLE else View.GONE
+        // v469 · Con los filtros por contacto, su fila (no en «Por completar»: es una lista de tarea).
+        val conFila = Gala.FILTROS_CONTACTO
+        filtros.visibility = if (conFila) View.GONE else View.VISIBLE
+        pestanas.visibility = if (!conFila && Gala.MARCAS_HOY) View.VISIBLE else View.GONE
+        chips.visibility = if (conFila && tipo != ClientesGala.Lista.COMPLETAR) View.VISIBLE else View.GONE
+        if (conFila) chips.scrollTo(0, 0)
         inicio.visibility = View.GONE
         lista.visibility = View.VISIBLE
         if (animar && desdeInicio) {
             GalaMov.entrarDeLado(tituloLista, 0L, 40f, 380L)
-            GalaMov.aparecer(filtros, 0L, 350L)
-            if (Gala.MARCAS_HOY) GalaMov.aparecer(pestanas, 0L, 350L)
+            if (!conFila) GalaMov.aparecer(filtros, 0L, 350L)
+            if (pestanas.visibility == View.VISIBLE) GalaMov.aparecer(pestanas, 0L, 350L)
+            if (chips.visibility == View.VISIBLE) GalaMov.aparecer(chips, 0L, 350L)
             GalaMov.entrarDeLado(rv, 0L, 40f, 480L)
         }
         // v445 · Desde «Donde ibas» la baja pintarLista hasta el cliente; si no, arriba.
@@ -1025,6 +1218,7 @@ class CarteraGala(private val act: CarteraSheet) {
         modo = Modo.INICIO
         mensajes = ClientesGala.Mensajes.TODOS
         hoyFiltro = ClientesGala.Hoy.TODOS
+        filtro = ClientesGala.Filtro.TODOS
         bajarA = null
         adaptador.marcado = null
         zonaKey = null
@@ -1039,6 +1233,7 @@ class CarteraGala(private val act: CarteraSheet) {
         tituloInicio.visibility = View.VISIBLE
         filtros.visibility = View.GONE
         pestanas.visibility = View.GONE
+        chips.visibility = View.GONE
         lista.visibility = View.GONE
         inicio.visibility = View.VISIBLE
         burbuja.visibility = View.GONE
@@ -1073,11 +1268,16 @@ class CarteraGala(private val act: CarteraSheet) {
         val hoy = if (Gala.MARCAS_HOY) hoyFiltro else ClientesGala.Hoy.TODOS
         // v458 · Los «Sin deuda» vigentes no van en «Por escribir».
         val fuera = { c: ClientesGala.Cli -> sinDeudaDe(c) != null }
+        // v469 · Los filtros por contacto (Gala.FILTROS_CONTACTO): la fila y sus criterios.
+        val k = if (Gala.FILTROS_CONTACTO) criterios() else null
         val r = ClientesGala.armar(
             tipoLista, clientes, zonaKey, zonaTitulo, estado, busqueda, mensajes,
-            conMensaje, baseDeLaLista(), hoy, hecho, fuera
+            conMensaje, baseDeLaLista(), hoy, hecho, fuera,
+            filtro = if (k != null) filtro else ClientesGala.Filtro.TODOS, criterios = k,
         )
-        if (Gala.MARCAS_HOY) {
+        if (k != null) {
+            if (tipoLista != ClientesGala.Lista.COMPLETAR) pintarChips(ClientesGala.cuentaFiltros(tipoLista, completosDeLaLista(), k))
+        } else if (Gala.MARCAS_HOY) {
             pintarPestanas(ClientesGala.cuentaHoy(tipoLista, clientes, estado, mensajes, conMensaje, hecho, fuera))
         }
         listaTitulo.text = r.titulo

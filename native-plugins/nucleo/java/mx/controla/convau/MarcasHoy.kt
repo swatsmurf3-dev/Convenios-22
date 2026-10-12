@@ -93,6 +93,35 @@ object MarcasHoy {
         return JsonJs.stringify(o)
     }
 
+    /**
+     * v465 · La marca de hoy que dejan los intentos (los que llegan de otros
+     * teléfonos, ContactoCompartido): la última vista, el último escrito y el
+     * último WhatsApp de HOY. Un recado no es marca. null = nada de hoy.
+     */
+    fun deIntentos(intentos: List<Contacto.Intento>, ahoraMs: Long, zona: TimeZone): Marca? {
+        val hoy = dia(ahoraMs, zona)
+        var m: Marca? = null
+        for (i in intentos) {
+            if (dia(i.ms, zona) != hoy) continue
+            val b = m ?: Marca()
+            m = when (i.tipo) {
+                Contacto.Tipo.VISTA -> b.copy(vista = maxOf(b.vista ?: 0L, i.ms))
+                Contacto.Tipo.ESCRITO -> b.copy(escrito = maxOf(b.escrito ?: 0L, i.ms))
+                Contacto.Tipo.WHATSAPP -> b.copy(whatsapp = maxOf(b.whatsapp ?: 0L, i.ms))
+                Contacto.Tipo.RECADO -> b
+            }
+        }
+        return m?.takeIf { it.vista != null || it.escrito != null || it.whatsapp != null }
+    }
+
+    /** v465 · Dos marcas del mismo día en una: la hora más nueva de cada tipo. */
+    fun unir(a: Marca?, b: Marca?): Marca? {
+        if (a == null) return b
+        if (b == null) return a
+        fun mayor(x: Long?, y: Long?): Long? = if (x == null) y else if (y == null) x else maxOf(x, y)
+        return Marca(mayor(a.vista, b.vista), mayor(a.escrito, b.escrito), mayor(a.whatsapp, b.whatsapp))
+    }
+
     private fun ms(v: Any?): Long? {
         val d = (v as? Number)?.toDouble() ?: return null
         if (d.isNaN() || d.isInfinite() || d <= 0.0) return null
@@ -237,12 +266,14 @@ object MarcasHoy {
         val hoy: ClientesGala.Hoy,
         val clienteId: String,
         val ms: Long,
+        /** v469 · El filtro de la fila (Gala.FILTROS_CONTACTO). */
+        val filtro: ClientesGala.Filtro = ClientesGala.Filtro.TODOS,
     )
 
     fun guardarLugar(l: Lugar): String = JsonJs.stringify(linkedMapOf<String, Any?>(
         "lista" to l.lista.name, "zonaKey" to l.zonaKey, "zonaTitulo" to l.zonaTitulo,
         "estado" to l.estadoFiltro, "mensajes" to l.mensajes.name, "hoy" to l.hoy.name,
-        "cliente" to l.clienteId, "ms" to l.ms.toDouble(),
+        "cliente" to l.clienteId, "ms" to l.ms.toDouble(), "filtro" to l.filtro.name,
     ))
 
     /** El lugar guardado, solo si es de HOY y está completo. */
@@ -262,6 +293,7 @@ object MarcasHoy {
             hoy = ClientesGala.Hoy.values().firstOrNull { it.name == o["hoy"] } ?: ClientesGala.Hoy.TODOS,
             clienteId = cliente,
             ms = ms,
+            filtro = ClientesGala.Filtro.values().firstOrNull { it.name == o["filtro"] } ?: ClientesGala.Filtro.TODOS,
         )
     }
 

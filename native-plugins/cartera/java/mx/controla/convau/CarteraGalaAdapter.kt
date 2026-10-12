@@ -36,6 +36,8 @@ class CarteraGalaAdapter(
     private val conSeguimiento: () -> Boolean = { false },
     /** v458 · «SIN DEUDA · hasta mié 14» si está marcado sin deuda (Gala.SIN_DEUDA); null si no. */
     private val sinDeuda: (ClientesGala.Cli) -> String? = { null },
+    /** v469 · Una línea propia del filtro («Hace 4 días»), después de la marca de hoy; null = ninguna. */
+    private val nota: (ClientesGala.Cli) -> MarcasHoy.Linea? = { null },
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private companion object {
@@ -213,6 +215,7 @@ class CarteraGalaAdapter(
             // v454 · Con su seguimiento en «Escritos hoy» (Gala.TOCA_SEGUIMIENTO).
             val linea = MarcasHoy.linea(hoy, System.currentTimeMillis(), tz, Gala.TOCA_SEGUIMIENTO && conSeguimiento())
             val textoHoy = linea?.leer ?: MarcasHoy.texto(hoy, tz)
+            val notaDe = nota(c)
             if (sd != null) {
                 puntos.visibility = View.GONE
                 GalaSinDeuda.etiqueta(mensaje, sd)
@@ -223,6 +226,10 @@ class CarteraGalaAdapter(
                 // Escrito: el renglón se apaga (como las zonas terminadas en Hoy).
                 // v454 · Menos cuando toca el seguimiento: falta hacer algo.
                 if (hoy.hecho && !c.eco && linea?.toca != true) alfa = 0.5f
+            } else if (notaDe != null) {
+                // v469 · «Para volver a escribir»: cuándo fue su último intento.
+                puntos.visibility = View.GONE
+                GalaMarca.pintar(mensaje, notaDe)
             } else if (Gala.MENSAJE_EN_TEXTO) {
                 puntos.visibility = View.GONE
                 pintarMensaje(dias)
@@ -242,7 +249,7 @@ class CarteraGalaAdapter(
             } else if (sd != null) GalaSinDeuda.tinte(ctx, 16f) else null
             fila.contentDescription = listOf(
                 if (aqui) "Aquí ibas" else "", r.nombre, "número " + r.numero, r.zona, r.etiqueta.lowercase(),
-                sd?.lowercase() ?: textoHoy ?: "", texto
+                sd?.lowercase() ?: textoHoy ?: notaDe?.leer ?: "", texto
             ).filter { it.isNotBlank() }.joinToString(", ")
             fila.setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)

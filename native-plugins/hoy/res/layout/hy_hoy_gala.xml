@@ -231,6 +231,20 @@
                 android:visibility="gone"
                 tools:text="Nadie tiene hoy su día de pago." />
 
+            <!-- v463 · Debajo del aviso sin sesión nativa: abrirla con la contraseña (Gala.SESION_DESDE_HOY). -->
+            <TextView
+                android:id="@+id/hygSesion"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:gravity="center"
+                android:minHeight="52dp"
+                android:paddingStart="22dp"
+                android:paddingEnd="22dp"
+                android:textAppearance="@style/TextAppearance.Gala.Texto"
+                android:visibility="gone"
+                tools:text="Entrar con tu contraseña" />
+
             <!-- La tarjeta de avance: el anillo y sus renglones. -->
             <FrameLayout
                 android:id="@+id/hygTarjeta"
@@ -629,16 +643,35 @@
             android:paddingTop="16dp"
             android:paddingEnd="20dp">
 
-            <ImageButton
-                android:id="@+id/hygRutaVolver"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:contentDescription="Volver a Hoy"
-                android:padding="14dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/gala_ic_atras"
-                android:stateListAnimator="@animator/gala_toque"
-                android:tint="@color/gala_tinta" />
+            <!-- v470 · Volver y, solo para Angel, «Lista | Mapa» (Gala.MAPA_RUTA; lo arma el código). -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageButton
+                    android:id="@+id/hygRutaVolver"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:contentDescription="Volver a Hoy"
+                    android:padding="14dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/gala_ic_atras"
+                    android:stateListAnimator="@animator/gala_toque"
+                    android:tint="@color/gala_tinta" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <FrameLayout
+                    android:id="@+id/hygRutaVistaLista"
+                    android:layout_width="150dp"
+                    android:layout_height="48dp"
+                    android:visibility="gone" />
+            </LinearLayout>
 
             <TextView
                 android:layout_width="match_parent"
@@ -675,6 +708,204 @@
                 android:orientation="vertical" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
+
+    <!-- ═══ 3b · LA RUTA EN EL MAPA (v470, Gala.MAPA_RUTA) ═════════════
+      Solo para Angel. Lo pinta HoyRutaMapa.kt: el mapa de Google (el MapView
+      lo agrega el código en hygRutaMapaLienzo), el velo de arriba con volver,
+      «Lista | Mapa» y el título; abajo, «Dónde pararme», centrarme, cuántas
+      paradas no tienen ubicación, la tarjeta y «Deshacer». Ver PLAN-GALA §34.
+    -->
+    <FrameLayout
+        android:id="@+id/hygRutaMapa"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone">
+
+        <FrameLayout
+            android:id="@+id/hygRutaMapaLienzo"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/gala_plano" />
+
+        <TextView
+            android:id="@+id/hygRutaMapaAviso"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:layout_marginStart="32dp"
+            android:layout_marginEnd="32dp"
+            android:gravity="center"
+            android:padding="16dp"
+            android:textAppearance="@style/TextAppearance.Gala.Nota"
+            android:textColor="@color/gala_tinta"
+            android:visibility="gone"
+            tools:text="Falta la llave del mapa (MAPS_API_KEY en GitHub)." />
+
+        <LinearLayout
+            android:id="@+id/hygRutaMapaArriba"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top"
+            android:orientation="vertical"
+            android:paddingStart="20dp"
+            android:paddingTop="16dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="28dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageButton
+                    android:id="@+id/hygRutaMapaVolver"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:contentDescription="Volver a Hoy"
+                    android:padding="14dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/gala_ic_atras"
+                    android:stateListAnimator="@animator/gala_toque"
+                    android:tint="@color/gala_tinta" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <FrameLayout
+                    android:id="@+id/hygRutaVistaMapa"
+                    android:layout_width="150dp"
+                    android:layout_height="48dp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/hygRutaMapaTitulo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textAppearance="@style/TextAppearance.Gala.Titulo"
+                android:textSize="30sp"
+                tools:text="25 paradas, en orden" />
+
+            <TextView
+                android:id="@+id/hygRutaMapaNota"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textAppearance="@style/TextAppearance.Gala.Nota"
+                android:textColor="@color/gala_ambar"
+                android:visibility="gone"
+                tools:text="Sin permiso de ubicación: el mapa no puede mostrar dónde estás." />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/hygRutaMapaAbajo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:layout_marginBottom="104dp"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/hygRutaMapaDonde"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:drawablePadding="8dp"
+                    android:gravity="center"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="20dp"
+                    android:stateListAnimator="@animator/gala_toque"
+                    android:text="Dónde pararme"
+                    android:textAppearance="@style/TextAppearance.Gala.NombreChico" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <ImageButton
+                    android:id="@+id/hygRutaMapaYo"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:contentDescription="Centrar el mapa en donde estás"
+                    android:padding="13dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/gala_ic_yo"
+                    android:stateListAnimator="@animator/gala_toque"
+                    android:tint="@color/gala_tinta" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/hygRutaMapaSinUbicacion"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:textAppearance="@style/TextAppearance.Gala.NombreChico"
+                android:visibility="gone"
+                tools:text="2 paradas sin ubicación" />
+
+            <LinearLayout
+                android:id="@+id/hygRutaMapaTarjeta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical"
+                android:padding="14dp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/hygRutaMapaDeshacer"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="18dp"
+                android:paddingEnd="4dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/hygRutaMapaDeshacerTexto"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textAppearance="@style/TextAppearance.Gala.NombreChico"
+                    android:textColor="@color/gala_tinta"
+                    tools:text="5 gestionados" />
+
+                <TextView
+                    android:id="@+id/hygRutaMapaDeshacerBoton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:gravity="center"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:stateListAnimator="@animator/gala_toque"
+                    android:text="Deshacer"
+                    android:textAppearance="@style/TextAppearance.Gala.NombreChico"
+                    android:textColor="@color/gala_oro_brillo" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
 
     <!-- ═══ LA BARRA (la viste GalaBarra) ════════════════════════════ -->
     <include

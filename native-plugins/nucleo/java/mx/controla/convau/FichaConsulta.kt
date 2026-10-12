@@ -185,6 +185,23 @@ object FichaConsulta {
         return mejor
     }
 
+    /**
+     * v465 · La hora del último escrito cuyo texto NO está en este teléfono
+     * (salió de otro teléfono del gestor o del Centro de envío), o null si el
+     * último que se sabe es el de la memoria. `intentos` ya trae los de los
+     * otros teléfonos (ContactoLector); `memoriaMs`, la hora del último
+     * mensaje en la memoria de este (o null). Los días del Centro de antes de
+     * la v455 (Contacto.DEL_CENTRO) no cuentan: no tienen hora.
+     */
+    fun ultimoSinTexto(intentos: List<Contacto.Intento>, memoriaMs: Long?): Long? {
+        val ultimo = intentos.filter { it.tipo == Contacto.Tipo.ESCRITO && it.detalle != Contacto.DEL_CENTRO }
+            .maxByOrNull { it.ms } ?: return null
+        return if (memoriaMs == null || ultimo.ms > memoriaMs + 120_000L) ultimo.ms else null
+    }
+
+    /** v465 · Lo que dice la ficha debajo de un último mensaje sin su texto. */
+    const val SIN_TEXTO_AQUI = "El texto de ese mensaje no está en este teléfono."
+
     /** «Último mensaje · lunes 5, 10:42». */
     fun tituloUltimo(ms: Long, ahoraMs: Long, zona: TimeZone): String =
         "Último mensaje · " + Contacto.dia(ms, ahoraMs, zona) + ", " + Contacto.hora(ms, zona)

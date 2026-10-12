@@ -357,6 +357,34 @@ nuevos y su zona: `herramientas/archivos-del-banco.md`.**
 - Que se sienta alguien que **busca** al cliente, no que le cobra.
 - Una sola petición por mensaje. El monto va como dato neutro en su propia
   oración, anclado en el **pago sugerido**.
+- **Excepción (Angel, v432 y v460):** sus 60 mensajes (desde la v466,
+  `herramientas/banco-angel-ejemplos-v466.md`) y los 31 recados son el modelo de su voz: dos
+  salidas (comprobante si ya pagó, su pago si no), el monto dentro de una oración larga y
+  palabras como «realizar» se quedan («sector» ya no: v466). La IA escribe imitándolos; no se
+  «corrigen».
+- **Presión cambia el tono (Angel, v461):** sus ejemplos dan la voz, no el tono. Suave = el de
+  sus ejemplos o más cálido; Media = su voz al grano (sin explicar por qué escribe antes de pasar
+  ni dudar del atraso); Alta = firme («es importante que hoy quede su abono»). Vale en todas las
+  situaciones (el chip que tocó el gestor, no el encajado). La Extensión se pide en palabras, no en
+  oraciones: el modelo no cuenta oraciones.
+- **Su ejemplo del banco no sale por lo de forma (Angel, v464).** Si la IA escribió y falla algo de
+  forma (una palabra, la puntuación, el largo, el tono, el calco), el código lo arregla o lo entrega
+  con un aviso. El banco solo sale si la IA no contesta o su texto trae algo de fondo (una cuenta,
+  un monto o un nombre que no son, lo que va tal cual, la ley). En la hoja nativa la marca de la
+  revisión solo sale en la línea gris: lo de fondo no se entrega marcado si hay banco.
+- **Su día de pago es la razón de escribir hoy (Angel, v464)**, en el primer mensaje: la visita de
+  ese día y «No sé si ya pagó» («hoy es su día de pago» / «fue el lunes»). Es dato de JS.
+- **Pide su pago, sin decir dónde anda (Angel, v466):** lo que pide es su pago con su monto (el
+  requerido; el sugerido si se eligió), no un parcial, «algún abono», «lo que tenga» ni «qué
+  posibilidad tiene», salvo que el gestor lo pida para ese mensaje (el chip «💵 Abono parcial» o su
+  nota); al que le cuesta pagar, trato amable y su pago. Nunca dice dónde anda el gestor (zona,
+  sector, recorrido, ruta, «cerca») ni «gestor asignado»: es «gestor de cobranza». La razón para
+  escribir es «darle seguimiento a su cuenta» o «revisando su cuenta» (las escogió él), rotada
+  por JS. Es de fondo: no se entrega marcado si hay banco.
+- **«No contesta» solo si lo dice su nota (Angel, v467).** La app casi nunca sabe si el cliente
+  contestó (solo con Negociar, cuando se pega su respuesta): contar los mensajes de la memoria no
+  basta para decirle al modelo que no contesta. El segundo mensaje del día (20 min) sí sale de la
+  memoria.
 - No se le explica la cuenta al cliente (ni desglose ni composición).
 - Diagnóstico en **días de atraso**, no en periodos.
 - Mucho atraso → riesgo de la cuenta + revisar planes/descuento.

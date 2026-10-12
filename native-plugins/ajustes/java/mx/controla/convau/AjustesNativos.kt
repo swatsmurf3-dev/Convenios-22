@@ -125,6 +125,10 @@ object AjustesNativos {
             }
         }
         FirebaseNativeBridge.alCambiarNodo("clientes", "centroEnvioNativo") { CentroEnvioNativo.alCambiarLaCartera() }
+        // v465 · Los intentos de contacto compartidos: con cada lectura de su
+        // nodo, subir lo que falta arriba (aquí porque esto corre al cargar los
+        // plugins, con WebView o sin él).
+        try { IntentosCompartidos.instalar(ctx) } catch (e: Throwable) { Traza.anota("AjustesNativos.intentos", e) }
     }
 
     // ═════════════════════════════════════════════════════════════════
@@ -274,7 +278,10 @@ object AjustesNativos {
             }
             "cuenta" -> if (cambiarMiContrasena != null) abrirPanel(act, "cuenta")
                 else aJs(act, clave, "Mi cuenta", "la pieza de login (LoginNativo.cambiarMiContrasena)")
-            "zonas", "plantillas", "firma", "avisos", "permisos" -> abrirPanel(act, clave)
+            // v459: sin sesión nativa, Zonas y Plantillas los guarda JS (panelDeJs).
+            "zonas", "plantillas" -> if (panelDeJs(clave)) aJs(act, clave, AjustesContrato.titulo(clave), "la sesión nativa de Firebase")
+                else abrirPanel(act, clave)
+            "firma", "avisos", "permisos" -> abrirPanel(act, clave)
             "solCambiar" -> cambiarModoSol()
             "memoriaVaciar" -> vaciarMemoria()
             else -> Traza.anota("AjustesNativos.alTocarFila", "fila sin acción: $clave")
@@ -323,7 +330,25 @@ object AjustesNativos {
 
     /** Un panel que todavía arma JS (su gancho o su interruptor está vacío). */
     fun panelDeJs(panel: String): Boolean =
-        (panel == "cuenta" && cambiarMiContrasena == null) || (panel == "envio" && !CentroEnvioNativo.ACTIVO)
+        (panel == "cuenta" && cambiarMiContrasena == null) || (panel == "envio" && !CentroEnvioNativo.ACTIVO) ||
+            (panel in PANELES_QUE_ESCRIBEN && escribeJs())
+
+    /**
+     * v459 · Zonas y Plantillas escriben en Firebase. Sin sesión nativa
+     * (el gestor entró por última vez con su contraseña en el WebView) el
+     * SDK nativo no puede escribir y Angel veía «No se pudo guardar: sin
+     * sesión nativa.». Con el WebView vivo, que sí tiene la sesión, esos
+     * dos paneles los arma y los guarda JS, como en la v418 — el mismo
+     * criterio que AccionesFicha («sin sesión nativa» → JS). Sin JS no
+     * hay a quién pasárselo: se queda en Kotlin y el aviso dice qué hacer.
+     */
+    private val PANELES_QUE_ESCRIBEN = setOf("zonas", "plantillas")
+    private fun escribeJs(): Boolean = !ArranqueNativo.sinJs() && !FirebaseNativeBridge.haySesionNativa()
+
+    /** «No se pudo guardar: …» de Kotlin; sin sesión nativa dice qué hacer. */
+    private fun motivoDeGuardar(motivo: String): String =
+        if (motivo == "sin sesión nativa") "No se pudo guardar: sin sesión nativa. Cierra este panel y vuelve a abrirlo; si sigue igual, sal y vuelve a entrar con tu contraseña."
+        else "No se pudo guardar: $motivo."
 
     private fun nota(t: String): Map<String, Any?> = linkedMapOf("tipo" to "nota", "texto" to t)
 
@@ -528,7 +553,7 @@ object AjustesNativos {
             }
         }
         if (em.motivo != null) {
-            decir("No se pudo guardar: ${em.motivo}.", "error")
+            decir(motivoDeGuardar(em.motivo ?: ""), "error")
             repintarPanel("zonas", v)
         }
     }
@@ -857,7 +882,7 @@ object AjustesNativos {
             }
         }
         if (em.motivo != null) {
-            decir("No se pudo guardar: ${em.motivo}.", "error")
+            decir(motivoDeGuardar(em.motivo ?: ""), "error")
             repintarPanel("plantillas", v)
         }
     }

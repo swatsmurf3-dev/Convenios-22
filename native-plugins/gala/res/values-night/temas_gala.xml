@@ -28,4 +28,16 @@
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:navigationBarColor">@color/gala_tinta</item>
     </style>
+
+    <!-- v463 · Las ventanas Gala que piden datos, en el Modo Sol: claras (ver values/temas_gala.xml). -->
+    <style name="Theme.GalaDialogo" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">@color/gala_oro</item>
+        <item name="android:colorControlActivated">@color/gala_oro</item>
+        <item name="android:colorControlNormal">@color/gala_tenue</item>
+        <item name="android:textColorHighlight">@color/gala_oro_borde_suave</item>
+        <item name="android:colorBackground">@color/gala_hoja_arriba</item>
+        <item name="android:textColorPrimary">@color/gala_tinta</item>
+        <item name="android:textColorSecondary">@color/gala_secundario</item>
+        <item name="android:textColorHint">@color/gala_tenue</item>
+    </style>
 </resources>

@@ -1209,7 +1209,290 @@ revisarlos hasta que tengan deuda. Pidió un color que se note.
 - fotos `CarteraFotos.sinDeuda`, `fichaGalaSinDeuda`, `fichaGalaSinDeudaSinMarcar` y `galaRutaSinDeuda`;
 - `compilar-local.py` completo.
 
-## 30. Decisiones y por qué
+## 30. v462 · Hoy con carteras grandes y sin sesión nativa (`Gala.HOY_EN_FONDO`, `Gala.ZONA_EN_PARTES`)
+
+Lo vio García (8-oct) con la misma cuenta en dos teléfonos: en uno Hoy decía «Hoy puedes contactar a
+1049» y en el Honor X8 «25», y el Honor X8 se trababa.
+
+**Por qué:**
+- Hoy por contacto cuenta con la cartera que lee Kotlin (`FirebaseNativeBridge.clientesCrudos`). Sin
+  sesión nativa esa lectura nunca empieza: la app sigue con el WebView (más lenta) y la cartera es
+  `null`. Hoy contaba solo las paradas de la ruta del banco (las 25) como si fueran todo.
+- Con sesión nativa y 1000+ clientes, el cálculo corría en el hilo de la pantalla con cada repintado
+  (al volver de una ficha, con cada cambio de la cartera) y cada zona inflaba todos sus renglones.
+
+**Qué cambia:**
+- **Sin la cartera nativa, Hoy no inventa la cifra.** Sale el día por cobro, que sí llega por JS, y
+  debajo de la cifra, en ámbar, la causa y qué hacer (`HoyContacto.avisoSinCartera`, nucleo, JUnit):
+  - sin sesión nativa: «Este teléfono no tiene la sesión nativa: Hoy no ve toda tu cartera y la app va
+    más lenta. Para arreglarlo: Herramientas → Cambiar de gestor, entra con tu contraseña y vuelve a abrir
+    la app. En este teléfono se borra la memoria de los mensajes.»;
+  - con sesión, mientras llega: «Todavía no llega tu cartera a este teléfono. En cuanto llegue, Hoy
+    cuenta a quién puedes contactar.»
+  - En cuanto llega la cartera (`alCambiarNodo("clientes", "hoyGala")`), Hoy se rearma solo.
+- **El cálculo en su hilo** (`HOY_EN_FONDO`): mientras calcula se queda lo que ya se veía; solo el
+  último cálculo se pinta. La primera vez, sin nada que enseñar, se calcula en el momento; al volver a
+  abrir Hoy se enseña de una vez el último que se pintó (del mismo gestor y del mismo día) mientras se
+  calcula el nuevo.
+- **Las zonas de 40 en 40** (`ZONA_EN_PARTES`): abajo, «Ver 40 más · quedan 260» (o «Ver los 12 que
+  quedan»), de 48 dp o más. Al abrir otra zona o cambiar de pestaña vuelve a los primeros 40.
+
+**Cómo se comprueba:**
+- `HoyContactoTest.avisoSinCartera`;
+- fotos `galaSinCartera` (normal y Modo Sol) y `galaZonaVerMas`, que además cuenta los renglones antes y
+  después de tocar «Ver más»;
+- `compilar-local.py` completo.
+
+## 31. v463 · Entrar con tu contraseña desde Hoy, sin cambiar de gestor (`Gala.SESION_DESDE_HOY`)
+
+En la v462 el aviso mandaba a «Cambiar de gestor». Al volver a entrar, ese camino borra la memoria de
+los mensajes del teléfono aunque entre el mismo gestor. Angel también se quedó sin sesión nativa el
+7-oct (v459): no es un caso raro.
+
+- **El aviso sin sesión nativa** dice: «Este teléfono no tiene la sesión nativa: Hoy no ve toda tu
+  cartera y la app va más lenta. Entra con tu contraseña para abrirla; no se borra nada.» Debajo va el
+  botón **«Entrar con tu contraseña»**: de vidrio, en oro, de 52 dp.
+- **La ventana «Abrir la sesión de este teléfono»** (`SesionDialogo`):
+  - el texto «Escribe el correo y la contraseña con que entras a la app. Solo se abre la sesión de este
+    teléfono: no cambias de gestor ni se borra nada.»;
+  - las cajas Correo y Contraseña, y los botones Cancelar · Entrar.
+  - Tema propio `Theme.GalaDialogo`: oscura con el oro; en el Modo Sol, clara con el oro oscuro. Con el
+    tema de la Activity salía blanca con el oro claro encima.
+- **Entrar:**
+  - Si falta un dato, lo dice en la ventana («Escribe tu correo.»).
+  - Si no, «Entrando…» y `FirebaseNativeBridge.iniciarSesion` con el gestor activo: la misma sesión que
+    el login abre en paralelo.
+  - Bien: se cierra la ventana y sale el aviso «Listo: este teléfono ya tiene su sesión. Cierra la app y
+    ábrela otra vez para que vaya más rápida.» Hoy se rearma: ya no hay botón y espera la cartera, que
+    llega con las escuchas nuevas.
+  - Mal: la ventana se queda abierta con el porqué (`SesionDesdeHoy.textoFallo`, con el código si no se
+    conoce la causa). Si Firebase no contesta en 20 s, lo dice y se puede volver a tocar Entrar.
+- **No toca nada más:**
+  - ni `gestorActivo`, ni la memoria de los mensajes, ni el Centro de envío, ni JS;
+  - la contraseña no se guarda ni va a la traza.
+
+**Cómo se comprueba:**
+- `SesionDesdeHoyTest`: qué falta, por qué falló, el aviso con y sin botón;
+- fotos `galaSinCartera` (el aviso con el botón) y `galaSesionDialogo` (la ventana), en normal y en
+  Modo Sol;
+- `compilar-local.py` completo.
+
+## 32. v465 · Los intentos de contacto, compartidos entre los teléfonos del gestor (`Gala.INTENTOS_COMPARTIDOS`)
+
+García usa dos teléfonos con la misma cuenta (8-oct): Hoy decía 1029 en uno y 995 en el otro. Cada
+teléfono guardaba sus propios intentos (escrito, WhatsApp, vista, recado: `GalaEstado`), así que la
+regla de los 3 días no lo protegía entre teléfonos. Angel pidió guardarlos en Firebase.
+
+**Dónde.** Un nodo nuevo en la base de cada gestor, fuera de `clientes`:
+```
+intentosContacto/<clienteId>/<ms>_<tipo> = { t: "e" | "w" | "v" | "r", ms: <número>, d: "<detalle>" }
+```
+- `d` solo en el recado (el nombre de la referencia).
+- La clave sale del intento: el mismo intento escrito dos veces cae en el mismo lugar.
+- Fuera de `clientes` a propósito: cada escritura ahí hace releer la cartera entera en todos los
+  teléfonos (y la ficha se abre a cada rato).
+
+**La regla de Firebase.** Las reglas solo dejan los nodos que nombran (`REGLAS-FIREBASE.txt`): hay que
+agregar `intentosContacto` en el proyecto de cada gestor. Sin ella:
+- la app sigue como en la v464, cada teléfono con lo suyo;
+- el diagnóstico (Herramientas → Permisos) dice «intentos compartidos ⚠️ … falta la regla
+  intentosContacto en Firebase (REGLAS-FIREBASE.txt)»;
+- no se intenta escribir: un permiso negado no se repite en cada intento;
+- con la regla ya publicada hay que cerrar y volver a abrir la app: Firebase cancela la escucha de un
+  nodo sin permiso y no la reintenta.
+
+**Qué hace la app:**
+- **Al anotar un intento** (`GalaEstado.anotarIntento`): se guarda en el teléfono como siempre y se
+  sube, si hay sesión nativa.
+- **Al leer el nodo** (al abrir la app y con cada cambio): lo de este teléfono de los últimos 30 días
+  que no está arriba se sube. Así el primer arranque con la v465 sube lo que cada teléfono ya tenía.
+  - Arriba se borra lo de más de 30 días y lo que pase de 60 por cliente.
+  - Corre en su propio hilo, una vez a la vez.
+- **Lo que se lee** son los intentos de este teléfono más los de arriba; uno igual en el mismo minuto
+  cuenta una vez (`ContactoCompartido`, nucleo, JUnit). Lo usan:
+  - Hoy por contacto: a quién puedes contactar, la ruta, los revisados;
+  - la ficha: el contacto y el historial de 30 días;
+  - las marcas de hoy de Clientes y de Hoy («Escrito 10:42», «Escritos hoy»).
+- **Hoy se repinta solo** cuando llega un intento de otro teléfono, en su hilo como en la v462.
+  Clientes lo toma al volver a la pestaña.
+- **En la ficha**, si el último escrito no tiene su texto en este teléfono (salió del otro), dice
+  «Último mensaje · ayer, 10:42» y abajo «El texto de ese mensaje no está en este teléfono.». Antes
+  enseñaba uno más viejo como si fuera el último.
+
+**Lo que no se comparte:** la memoria de los mensajes (los textos) y lo de antes de la v455 que solo
+vive en la memoria o en el Centro de envío.
+
+**Interruptor:** `INTENTOS_COMPARTIDOS` en false = como en la v464: ni lee ni escribe el nodo.
+
+**Cómo se comprueba:**
+- `ContactoCompartidoTest`: la clave y el valor, leer el nodo (con basura), unir sin repetir, qué subir
+  y qué borrar (30 días, tope de 60), y la escritura de un intento nuevo;
+- `MarcasHoyTest`: la marca de hoy desde los intentos, y unir dos marcas;
+- `FichaConsultaTest`: el último escrito sin texto en este teléfono;
+- fotos: Hoy y la ficha con intentos de otro teléfono;
+- `compilar-local.py` completo.
+
+## 33. v469 · Los filtros de Clientes, por contacto (`Gala.FILTROS_CONTACTO`)
+
+Lo pidió Angel (12-oct): los filtros de Clientes «no coinciden con lo que hay actualmente».
+- «Estado» (Vencidos, Activos, Liquidados, Ruta) es de cuando la app cobraba convenios. Un cliente de
+  ruta del banco nunca sale «Vencido», y casi toda la cartera es de ruta.
+- «Por escribir» es casi la cartera entera.
+- En «Para atender», «Vencidos» sale en casi cero y «Sin mensaje · 7 días» es casi todos.
+- Lo que sí hace no tenía filtro: buscar a quién le escribió hace días para revisarlo en la PAX y volver
+  a escribirle.
+
+Eligió la propuesta A.
+
+**La fila de filtros.** En las listas (Todos y una zona) hay una fila de botones con su número, uno a la
+vez: un toque filtra y el buscador busca dentro. Reemplaza el botón «Estado», «Mensajes · 7 días», la ✕
+y las pestañas «Todos · Por escribir · Escritos hoy».
+
+| Botón | Quiénes | Cómo se agrupan |
+|---|---|---|
+| **Todos** | La lista entera | Como antes: A–Z con letras; en una zona, vencidos arriba |
+| **Para volver a escribir** | Ya les escribiste (escrito, WhatsApp o recado: lo que junta ContactoLector, con la memoria de mensajes) y ya pasaron sus 3 días. Con teléfono, sin «Sin deuda», sin «No contactar» y sin liquidar | Por zona. Cada renglón dice «Hace 7 días» (TalkBack lee «Último intento: lunes 5 (hace 7 días)») |
+| **Pagan hoy** | Su día de pago es hoy. Sin liquidar | Por zona |
+| **Escritos hoy** | Con mensaje hoy, en todos sus teléfonos (v465) | A–Z, con su seguimiento (v454) |
+| **Sin deuda** | Marcados «Sin deuda», vigentes (v458) | A–Z, en turquesa |
+| **Convenios** | Los que no son de ruta del banco | Vencidos arriba y los demás A–Z, con su etiqueta |
+
+- Los números cuentan cada cliente una vez, en la lista abierta (toda la cartera o la zona), sin la
+  búsqueda: no cambian mientras escribes.
+- «Por completar» no lleva la fila: es una lista de tarea (sin teléfono o sin zona).
+- La fila se desliza de lado si no cabe. Cada botón mide 48 dp de alto y dice su nombre y su número.
+
+**«Para atender»** (el inicio de Clientes):
+- «Vencidos» pasa a **«Para volver a escribir»** (reloj, «ya pasaron sus 3 días»);
+- «Sin mensaje · 7 días» pasa a **«Pagan hoy»** (calendario, «es su día de pago»);
+- «Pendientes» y «Por completar» se quedan.
+- Cada tarjeta abre Todos con su filtro puesto.
+
+**«Donde ibas»** recuerda también el filtro (MarcasHoy.Lugar.filtro).
+
+**De dónde sale cada cosa** (ClientesGala, nucleo, JUnit, decide; CarteraGala junta los datos):
+- los intentos de cada cliente, con los de los otros teléfonos (ContactoLector);
+- `diaPago`, `tipo`, `noContactable` y `sinDeudaHasta` de la cartera cruda;
+- las marcas de hoy (Semanas).
+- Lo pesado (los intentos de 1000+ clientes) se calcula una vez por cambio de datos, no con cada toque.
+
+**Interruptor:** `FILTROS_CONTACTO` en false = los filtros de la v467 (Estado, Mensajes, la ✕, las
+pestañas y el «Para atender» de antes).
+
+**Cómo se comprueba:**
+- `ClientesGalaTest`: quiénes deja cada filtro, los números (sin repetir el eco), quién es para volver
+  a escribir y quién paga hoy, cómo se agrupa, los títulos y los textos de la lista vacía;
+- `MarcasHoyTest`: el lugar guarda el filtro;
+- fotos de Clientes con cada filtro y el nuevo «Para atender», en normal y en Modo Sol;
+- `compilar-local.py` completo.
+
+## 34. v470 · El mapa de la ruta del banco y «Dónde pararme» (`Gala.MAPA_RUTA`, `Gala.DONDE_PARARME`)
+
+Lo pidió Angel (12-oct): el mapa de Google con la vista normal («esa vista es perfecta»), por ahora en
+la ruta del banco y solo para él, sin trazar recorrido. Y que le diga dónde pararse: «para que nuestra
+gestión cuente debemos estar a 150 mts o menos del punto del cliente […] me calcule la mejor posición
+donde pueda gestionar a la mayor cantidad posible de clientes, una vez que los gestione, me marque otro
+punto».
+
+Lo que dicen sus archivos del banco (MIC, tabla `Retroalimentacion`, solo conteos):
+- el banco mide en línea recta, en metros, de donde se registra la gestión al punto del cliente: su
+  `fiDistanciaEntrePuntos` coincide con la cuenta en 166 de 166;
+- ese punto es un domicilio de `MultiDomicilios` (155 de 155, por `fcIdDomicilio`); con varios, **el
+  más cercano a donde se registra la gestión**: 66 de 67, y la otra por 1 m (también en las 24 que
+  quedaron a más de 150 m). El `fiScore` viene en 0 en todos los domicilios: el «de `fiScore` más alto,
+  70 de 70» que decía la v470 salía así solo porque todos valen 0 (corregido en la v471);
+- el punto de `Cliente_CreditoCU` siempre es uno de esos domicilios (25 de 25 en el ADN, 197 de 198 en
+  el Backup). Con un solo domicilio es el que mide el banco (75 de 75); con varios, a 150 m de él la
+  gestión siempre cuenta. Difiere del medido en 26 de 156 porque el banco tomó otro domicilio, más
+  cercano a la gestión;
+- de esas 166 gestiones, 63 quedaron a más de 150 m.
+
+**Solo para Angel.** «Lista | Mapa» sale con el gestor `angel` o `angeldos` (`MapaRuta.permitido`). Los
+demás ven la ruta como en la v469.
+
+**El punto de cada cliente: el de su casa** (`domLat`/`domLng`; v471, en la v470 eran dos):
+- A los clientes de la ruta se lo pone la carga desde `Cliente_CreditoCU` (no pisa uno que ya exista);
+  el gestor lo corrige con el selector del formulario. Angel (12-oct): «Usa las cliente_credito, es lo
+  mismo, es la dirección de su casa».
+- Lo usan el punto en el mapa, «Cómo llegar» y «Dónde pararme». Un cliente sin punto no entra en la
+  cuenta, y se dice cuántos son.
+- La v470 leía para «Dónde pararme» un punto del banco aparte (`latBanco`/`lngBanco`) que nadie
+  escribía: los 25 de la ruta salían «sin el punto del banco». Se quitó.
+- Un punto vale si es número, no es 0 y cae en Tamaulipas (lat 22.2 a 27.7, lng −100.2 a −97.1). Lo
+  demás es «sin ubicación».
+
+**El mapa.**
+- En la ruta del banco, arriba de las paradas, «Lista | Mapa», como el de Zonas en Clientes. Recuerda
+  el último (estado de presentación).
+- Google Maps SDK for Android, vista normal, sin map ID: $0 sin tope. La llave llega del secreto
+  `MAPS_API_KEY` de GitHub al manifest en el CI. Sin llave, en lugar del mapa: «Falta la llave del mapa
+  (MAPS_API_KEY en GitHub).»
+- Cada parada es un punto con su número de la ruta. Con marca de hoy (escrito, WhatsApp, vista), tenue;
+  con «Sin deuda», en turquesa, como en la lista.
+- Al abrir, el encuadre junta todas las paradas con punto.
+- Tu ubicación (el punto azul) y un botón para centrarte. El permiso se pide ahí (CLAUDE.md §7). Negado:
+  «Sin permiso de ubicación: el mapa no puede mostrar dónde estás.», y el mapa sigue.
+- Al tocar una parada, una tarjeta abajo: número, nombre, colonia, pago requerido y la marca de hoy, con
+  WhatsApp, «Cómo llegar» (abre Google Maps hasta el punto) y «Ficha».
+- «N paradas sin ubicación» abajo del mapa; al tocarlo, pasa a Lista.
+- No traza recorrido, no reordena las paradas y no navega dentro de la app.
+
+**«Dónde pararme».**
+- Un botón en el mapa. Busca el área desde donde más clientes pendientes de la ruta quedan a 150 m o
+  menos de su casa.
+- Se calcula con 135 m: el GPS del teléfono se va 10 o 15 m y así no se queda fuera por poco.
+- El área es la intersección de los círculos de 135 m de esos clientes: desde cualquier lugar dentro se
+  alcanza a todos. Se pinta en dorado y su centro lleva la marca **«Párate aquí»**: una etiqueta con
+  texto sobre un palito que termina en el punto (v472; en la v470 era un círculo con el número de
+  clientes, igual a los de las paradas). «Cómo llegar» lleva a ese punto.
+- La tarjeta va compacta (v472): cuántos son («9 clientes»); «Ve a «Párate aquí» o a cualquier parte del
+  área dorada: quedas a 150 m o menos de los 9.»; los números de parada en una línea («Paradas 5 · 6 ·
+  7», los mismos de los puntos del mapa) y, al tocarla, los nombres con a cuántos metros del punto quedan
+  (hasta 8). Botones «Cómo llegar» y «Ya los gestioné», del mismo ancho, que achican la letra antes de
+  cortarse.
+- Al tocar «Ya los gestioné» salen de la cuenta y aparece la siguiente área; «Deshacer» unos segundos,
+  por si fue un toque de más.
+- **Lo que se ve (v472):** el mapa se encuadra entre el velo de arriba y lo de abajo (botones y
+  tarjeta), después de medir la tarjeta. En la v470 el encuadre usaba el mapa entero y el relleno salía
+  de la tarjeta anterior: el área quedaba detrás de la tarjeta (Angel, 12-oct: «no sé en qué lugar o
+  punto se refiere»).
+- Empate: la más cercana a ti; sin tu ubicación, la que deja más margen.
+- Al final quedan los sueltos (ninguno a menos de 270 m de otro): cada uno es su propia área, en su
+  punto.
+- Los «ya gestionados» se guardan en el teléfono solo por el día. No son intentos de contacto: no
+  cambian Hoy, la ficha ni la regla de los 3 días.
+- La cuenta (`PuntosDeGestion`, nucleo): se prueban como centro cada cliente y, por cada par a menos de
+  270 m, los dos centros del círculo de 135 m que pasa por ambos; gana el que más alcanza. Es exacta y no
+  usa servicios de Google: $0.
+
+**De dónde sale cada cosa:**
+- las paradas: la ruta del banco de Hoy (`RutaBanco`/`HoyGala`, como hoy);
+- los puntos: la cartera cruda (`domLat`, `domLng`);
+- las marcas de hoy y «Sin deuda»: como en la lista.
+
+**Piezas:**
+- nucleo: `MapaRuta` (quién lo ve, punto válido, el de la casa, el enlace de «Cómo llegar»,
+  los textos) y `PuntosDeGestion` (la cuenta), con JUnit;
+- hoy: la vista del mapa en la ruta (MapView con el ciclo de vida de HoySheet), los marcadores dibujados
+  con Canvas y las dos tarjetas;
+- CI: un paso propio para Google Maps (versión con margen) y otro que pone la llave en el manifest (dice
+  si llegó; nunca la imprime).
+
+**Interruptores:** `MAPA_RUTA` en false = la ruta de la v469; `DONDE_PARARME` en false = el mapa sin el
+botón.
+
+**Cómo se comprueba:**
+- `MapaRutaTest`: quién lo ve; puntos válidos e inválidos (texto, 0, NaN, fuera de Tamaulipas); que el
+  punto es el de la casa, sin el del banco aparte (v471); el enlace; los textos;
+- `PuntosDeGestionTest`: vacío; uno; dos a 250 m (una área) y a 300 m (dos); un grupo de 5 con uno lejos;
+  el orden al ir marcando; el empate; que el área deje a cada cliente a 135 m o menos. La distancia es la
+  del banco: comprobada fuera del repo contra los 166 casos del MIC (en la prueba, casos inventados);
+- fotos: el marco, la tarjeta de la parada y la de «Dónde pararme», cerrada y con los nombres (Paparazzi
+  no dibuja Google Maps: el mapa sale vacío, y en su lugar la foto pone la marca «Párate aquí» en medio de
+  lo que se ve, para revisar que no quede tapada);
+- `compilar-local.py` completo y `pasos-del-ci.py`.
+
+## 35. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -1323,3 +1606,39 @@ revisarlos hasta que tengan deuda. Pidió un color que se note.
   secciones de la hoja siguen armándose igual; cada paso enseña las cajas
   que le tocan. Con el interruptor apagado vuelve la hoja rápida de la v450
   sin cambiar nada más.
+- **v462 · Sin la cartera nativa, Hoy por cobro con un aviso, no «Hoy puedes contactar a» con las
+  paradas.** Una cifra que parece cierta y no lo es cuesta más que un aviso. No lleva interruptor propio:
+  el camino anterior era el error; `HOY_CONTACTO` en false sigue regresando a Hoy por cobro entero.
+- **v462 · El aviso dice lo que cuesta arreglarlo.** El único camino a la sesión nativa es «Cambiar de
+  gestor», y al volver a entrar se borra la memoria de los mensajes de ese teléfono aunque entre el mismo
+  gestor. Mandar ahí sin decirlo cambia un problema por otro.
+- **v463 · Abrir la sesión nativa sin pasar por el login.** El login fija el gestor y, si viene de
+  «Cambiar de gestor», borra la memoria de los mensajes. Para un teléfono que ya tiene su gestor solo
+  falta la sesión del SDK nativo: se abre con la misma llamada que el login hace en paralelo. Va en el
+  aviso de Hoy porque ahí se ve el problema.
+- **v465 · Los intentos en su propio nodo, con su regla.** Dentro de `clientes` no hacía falta tocar
+  las reglas, pero cada vista de ficha habría hecho releer la cartera entera en todos los teléfonos, y
+  la cartera habría crecido con 30 días de intentos. Un nodo aparte cuesta una regla por proyecto, una
+  vez.
+- **v465 · Se comparten los intentos, no los textos.** La regla de los 3 días y Hoy solo necesitan
+  cuándo y qué fue. La memoria de mensajes guarda conversaciones enteras: subirla es otro tamaño y otra
+  decisión.
+- **v469 · Filtros de un toque con su número, no un botón que rota.** Con seis opciones, rotar obliga a
+  tocar hasta cinco veces y no deja ver cuántos hay en cada una. La fila cuesta el mismo alto que las
+  pestañas que reemplaza.
+- **v469 · Sin filtro por días de atraso.** En el archivo del banco de Angel (215 créditos), el 73 %
+  trae hasta 30 días y el 20 % de 31 a 90: casi todos caerían en el mismo.
+- **v470 · Sin recorrido.** Angel lo descartó (12-oct). Por calles necesitaría Routes, que cobra, y una
+  llave en el servidor; la navegación ya la da Google Maps con «Cómo llegar».
+- **v470 · El punto del banco en su propio campo (`latBanco`/`lngBanco`).** Los 150 m se miden contra
+  el punto del banco; el del gestor sirve para llegar a la casa. Si fueran el mismo campo, corregir uno
+  rompería el otro. La v471 lo deshizo: ver abajo.
+- **v470 · 135 m y no 150.** El GPS del teléfono se va 10 o 15 m; con el margen, el área sigue contando.
+- **v471 · Un solo punto, el de la casa.** Angel: «es lo mismo, es la dirección de su casa». El banco
+  mide contra el domicilio más cercano a la gestión, y el de `Cliente_CreditoCU` (el que la carga de la
+  ruta pone en `domLat`/`domLng`) siempre es uno de ellos: a 150 m de él la gestión cuenta. El campo
+  aparte nadie lo escribía. Lo que se acepta: si el gestor mueve el punto de un cliente, «Dónde pararme»
+  usa el suyo.
+- **v472 · El punto donde pararse lleva texto.** El círculo con el número de clientes era igual al de una
+  parada: un área de 9 clientes y la parada 9 se veían idénticas. «Párate aquí» no se confunde y dice qué
+  hacer.

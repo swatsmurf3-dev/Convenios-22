@@ -391,6 +391,303 @@ export const NO_DECIR_DOC_IA = [
   { rx: /\bning[uú]n[oa]?\s+(?:tipo\s+de\s+)?(?:abono|pago|aportaci|dep[oó]sito|movimiento)|\bsistema\b|\binstituci[oó]n\b|\baportaci[oó]n\b|\bentera\s+disposici[oó]n\b|\bjornada\b|\bvivienda\b|\befect[uú]\w*|\bestatus\b|\bsus\s+n[uú]meros\b/i, nombre: 'decir que no hay ningún pago, citar el sistema del banco o palabras de oficina' },
 ];
 
+// ── v460 · LA FORMA «ANGEL»: EL MODELO ESCRIBE GUIADO POR SUS EJEMPLOS ──
+// Angel (7-oct): sus 60 mensajes (herramientas/banco-angel-ejemplos.md) eran
+// ejemplos para el prompt. En la forma 'angel' (netlify/lib/ejemplos-angel.mjs
+// y promptAngel en prompt-gestor.mjs) el modelo ve 3 o 4 de ellos y escribe
+// uno nuevo; la revisión no puede castigar lo que los ejemplos enseñan
+// (CLAUDE.md §11: nunca prohibir lo que otra regla manda). Estas entradas de
+// NO_DECIR_GESTOR_IA las usa él (medido sobre sus 60, herramientas/
+// ejemplos-angel.mjs): «realizar» y «sector» en 58, «si cuenta con» en 14,
+// «podemos» en 12, «movimiento» en 7, «vi que / sé que» en 4, «ayuda» en 3,
+// «que me dé» en 1. En la forma 'angel' esas palabras salen de su entrada y
+// lo demás de la entrada se sigue revisando («colonia», «sucursal», «veo
+// que», «se le ha complicado»…). null: la entrada entera sale. La lista de
+// siempre no cambia: el prompt de la v459 la nombra tal cual.
+// r3 · Cada entrada que queda lleva su propio nombre, sin las palabras que él
+// usa: en la fase real 1, cuando casaba «recogerlo» (d07) o «contemplado»
+// (d33), la corrección le decía que tampoco dijera «sector», «realizar» ni
+// «cubrir», y la segunda vuelta los quitaba. La llave sigue siendo el nombre
+// de la lista de siempre (la prueba que las amarra).
+const SIN_LO_DE_ANGEL = {
+  '«ayudarle»': null,
+  '«que me dé» / «darme»': null,
+  '«sé que…» / «veo que…»': { rx: /\bveo\s+que\s+(?!a\s+veces\b)|\bse\s+(le\s+)?ha(n)?\s+complicado\b/i, nombre: '«veo que…», «se le ha complicado»' },
+  '«me sirve», «podemos»': { rx: /\bme\s+sirve\b/i, nombre: '«me sirve»' },
+  '«sector», «colonia», «cuenta con la disposición», «realizar», «cubrir», «recoger», «contemplado», «laborando»':
+    { rx: /\bcolonia\b|\bdisposici[oó]n\b|\bdispone\b|\brecog\w*|\bcontemplad\w*|\bprevist\w*|\brondando\b|\blaborando\b/i,
+      nombre: '«colonia», «cuenta con la disposición», «recoger», «contemplado», «previsto», «laborando»' },
+  'giros de escrito': { rx: /\bsirve\b|\bbien\s+recibid\w*|\bse\s+recibe\b|\bincluso\b|\bse\s+trata\s+de\b|,\s*por\s+lo\s+que\b|\bsi\s+(?:as[ií]\s+)?lo\s+prefiere\b|\bexiste\s+la\s+(?:opci[oó]n|posibilidad)\b|\bme\s+plática\b/i },
+  '«movimiento», «sucursal», «hrs»': { rx: /\bsucursal\b|\b\d+\s*hrs?\b/i, nombre: '«sucursal», «hrs»' },
+};
+export const NO_DECIR_ANGEL_IA = NO_DECIR_GESTOR_IA
+  .map(f => {
+    if (!Object.prototype.hasOwnProperty.call(SIN_LO_DE_ANGEL, f.nombre)) return f;
+    const x = SIN_LO_DE_ANGEL[f.nombre];
+    return x ? { ...f, rx: x.rx, nombre: x.nombre || f.nombre, deLista: f.nombre, angel: true } : null;
+  })
+  .filter(Boolean);
+// Las que salen en la forma 'angel' (las pruebas comprueban que cada una casa
+// con una entrada de la lista de siempre: un nombre cambiado allá la dejaría
+// entera aquí, más estricta, y la herramienta lo dice).
+export const NO_DECIR_EXENTAS_ANGEL_IA = Object.keys(SIN_LO_DE_ANGEL);
+
+/**
+ * v460 · El cuerpo de un mensaje con la forma de Angel: sin el saludo y la
+ * presentación del principio («Buenas tardes, señor X. Soy Y, gestor de
+ * cobranza de Banco Azteca.») ni la despedida del final («Que tenga una
+ * excelente tarde.»), que van igual en todos sus mensajes. Con esto se compara
+ * lo que de verdad escribe (la copia de un ejemplo, lo ya mandado).
+ */
+export function cuerpoAngelIA(texto) {
+  let t = String(texto || '').replace(/\*/g, '').trim();
+  const i = t.indexOf('Banco Azteca.');
+  if (i >= 0 && i < 220) t = t.slice(i + 'Banco Azteca.'.length);
+  else t = t.replace(/^(?:Hola,\s*)?(?:¿[^?]{0,20}\?\s*)?(?:buen[oa]s?\s+(?:d[ií]as|tardes|noches)|buen\s+d[ií]a)[^.!?]*[.!?]\s*/i, '');
+  return t.replace(/(?:^|[.!?…]\s+)Que\s+tenga\s[^]*$/, '.').trim();
+}
+
+// r3 · El cuerpo con que se mide el calco de un ejemplo: sin las oraciones de
+// cortesía del principio (el saludo, «¿Cómo está?»), la de la presentación
+// (la que dice «Banco Azteca», esté donde esté: en sus recados va en medio),
+// las preguntas de cortesía sueltas y la despedida; sin lo que el código da
+// tal cual (`literales`); lo que el prompt pide en todos («que me busque por
+// este mismo número», «su número me aparece como referencia») y las cifras,
+// como marcas (iguales de los dos lados: una frase copiada con otra cuenta
+// sigue copiada).
+const CORTESIA_INICIO_IA = /^(?:hola\b|buen[oa]s?\s|buen\s+d[ií]a|¿\s*c[oó]mo\s+est[aá]|¿\s*qu[eé]\s+tal|¿\s*c[oó]mo\s+va\s+su\s+d[ií]a)/i;
+const CORTESIA_SUELTA_IA = /^¿\s*(?:c[oó]mo\s+est[aá]|qu[eé]\s+tal|c[oó]mo\s+va\s+su\s+d[ií]a)[^?]*\?$/i;
+export function cuerpoParaCalcoIA(texto, literales = []) {
+  let t = String(texto || '').replace(/\*/g, '');
+  for (const l of (Array.isArray(literales) ? literales : [])) { const x = String(l || '').replace(/\*/g, ''); if (x) t = t.split(x).join(' '); }
+  const o = t.split(/(?<=[.!?…])\s+/).map(x => x.trim()).filter(Boolean);
+  let i = 0;
+  while (i < o.length && CORTESIA_INICIO_IA.test(o[i]) && o[i].length < 70) i++;
+  // Los nombres (las palabras con mayúscula que no empiezan la oración) y su
+  // trato, como una marca: «avisarle al señor Juan Humberto Perez» y «avisarle
+  // a la señorita Diana Garza» son la misma frase (en un recado corto, el
+  // nombre largo escondía la copia).
+  return o.slice(i).filter(x => !/Banco\s+Azteca/i.test(x) && !/^¡?Que\s+tenga\b/i.test(x) && !CORTESIA_SUELTA_IA.test(x))
+    .map(x => x.replace(/(?<=\S\s+)[A-ZÁÉÍÓÚÑ][\p{L}]+(?:\s+(?:(?:de|del|la|las|los|y)\s+)?[A-ZÁÉÍÓÚÑ][\p{L}]+)*/gu, 'qqnombre')
+      .replace(/(?:(?<![\p{L}])(?:al|del|el|la|a\s+la|de\s+la)\s+)?(?<![\p{L}])se[ñn]or(?:a|ita)?\s+qqnombre/giu, 'qqnombre')).join(' ')
+    .replace(/(?:su\s+n[uú]mero\s+(?:me|te)\s+aparece|(?:usted\s+)?me\s+aparece|tengo\s+su\s+n[uú]mero)\s+como\s+referencia/gi, ' qqreferencia ')
+    .replace(/(?:que\s+)?me\s+(?:busque|escriba|marque)(?:\s+o\s+me\s+(?:busque|escriba|marque))?\s+por\s+este\s+mismo\s+n[uú]mero/gi, ' qqpeticion ')
+    .replace(/[#$]?\d[\d.,\-]*\d|[#$]?\d/g, ' qqcifra ');
+}
+/**
+ * r3 · Cuánto de un texto es UN ejemplo: la parte de sus secuencias de 5
+ * palabras (cuerpoParaCalcoIA) que están en el ejemplo que más comparte.
+ * { parte (0–1), indice (del ejemplo; -1 si ninguno), n (cuántas tiene) }.
+ * Medido (herramientas/ejemplos-angel.mjs): entre sus 60 mensajes, del mismo
+ * tipo, nunca pasa de 22 %; entre sus 31 recados del mismo modo, de 25 %. En la
+ * fase real 1, d40 era p24 al 100 % (solo cambiaban el nombre, la cuenta y el
+ * monto), d24 p10 al 89 % y d27 p11 al 77 %. Con menos de 6 secuencias (un
+ * cuerpo de una oración) no se mide.
+ */
+export const CALCO_TOPE_IA = 0.4;
+export function calcoAngelIA(texto, ejemplos, { literales = [], n = 5 } = {}) {
+  const pal = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+  const grupos = t => { const p = pal(t); const out = new Set(); for (let i = 0; i + n <= p.length; i++) out.add(p.slice(i, i + n).join(' ')); return out; };
+  const S = grupos(cuerpoParaCalcoIA(texto, literales));
+  const mejor = { parte: 0, indice: -1, n: S.size };
+  if (S.size < 6) return mejor;
+  (Array.isArray(ejemplos) ? ejemplos : []).forEach((e, i) => {
+    const E = grupos(cuerpoParaCalcoIA(e));
+    let k = 0;
+    for (const x of S) if (E.has(x)) k++;
+    if (k / S.size > mejor.parte) { mejor.parte = k / S.size; mejor.indice = i; }
+  });
+  return mejor;
+}
+// El crítico del calco, con el ejemplo y cuánto (vGestorAngel y el recado v 3).
+function calcoCritico(texto, g, literales = []) {
+  const ej = Array.isArray(g.textosEjemplo) ? g.textosEjemplo.map(String).filter(Boolean) : [];
+  if (!ej.length) return '';
+  const k = calcoAngelIA(texto, ej, { literales });
+  return k.parte >= CALCO_TOPE_IA ? `Es casi el Ejemplo ${k.indice + 1} (${Math.round(k.parte * 100)} % de sus frases): toma su idea y escríbelo con tus palabras` : '';
+}
+
+const rxAngel = (src, flags) => { try { return new RegExp(String(src), String(flags == null ? 'i' : flags)); } catch (e) { return null; } };
+
+/**
+ * v460 · Un nombre como fuente de regex que no distingue acentos, la «ñ» ni
+ * mayúsculas en las vocales y la n: los datos del banco vienen en mayúsculas y
+ * sin acentos, y el modelo los escribe con ellos («MARTINEZ» → «Martínez»,
+ * «Angel» → «Ángel», «MUNOZ» → «Muñoz»). Sin límites de palabra (los pone
+ * quien la usa); los espacios, \s+. La usan la revisión de la forma 'angel'
+ * (prompt-gestor.mjs) y la del recado del modelo (recados-banco.mjs).
+ */
+const LETRA_SIN_ACENTO_IA = { a: 'aáàäâ', e: 'eéèëê', i: 'iíìïî', o: 'oóòöô', u: 'uúùüû', n: 'nñ' };
+export function nombreRxIA(nombre) {
+  return String(nombre == null ? '' : nombre).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/[aeioun]/gi, ch => { const k = LETRA_SIN_ACENTO_IA[ch.toLowerCase()]; return '[' + k + k.toUpperCase() + ']'; })
+    .replace(/\s+/g, '\\s+');
+}
+
+// v460 · La despedida de sus mensajes, la fórmula y nada más («Que tenga una
+// excelente tarde.», «un muy buen día», «buena noche»; con «¡…!» también). Lo
+// que el modelo meta después o dentro («Que tenga buena tarde; si no paga…»)
+// ya no es la despedida: la revisión lo ve (loQueNoVaAngelIA) y la fórmula,
+// al final, la exige prompt-gestor.mjs con esta misma fuente.
+export const DESPEDIDA_ANGEL_SRC_IA = '¡?Que\\s+tenga\\s+(?:(?:un|una)\\s+)?(?:excelente|muy\\s+buen[oa]?|buen[oa]?|bonit[oa]|lind[oa])\\s+(?:d[ií]a|tarde|noche)\\s*[.!]?\\s*$';
+/**
+ * v460 · Lo que no va en un texto de la forma 'angel' (la parte de vGestorAngel
+ * que no depende de lo que se exige): de `prohibir` ({src, flags, txt, enTodo})
+ * las que casan, y de NO_DECIR_ANGEL_IA los nombres. La usa también
+ * ejemplos-angel.mjs para no enseñar un ejemplo que la nota prohíbe.
+ *   literales  lo que el código dio tal cual (no cuenta: «intereses moratorios»)
+ *   nombres    el del cliente (no cuenta: José Ángel no es el gestor)
+ */
+// v464 · Lo que no dice él y es de FONDO (una consecuencia que nadie autorizó,
+// una palabra que no es del español): la revisión relajada (g.relajado, la
+// que pide repararAngelIA en prompt-gestor.mjs tras las vueltas) lo sigue
+// contando; lo demás de la lista es de forma. Por nombre: la herramienta
+// comprueba que los dos siguen en NO_DECIR_ANGEL_IA.
+export const DICHAS_DE_FONDO_IA = ['intereses, cargos o buró', 'palabra que no es del español'];
+export function loQueNoVaAngelIA(texto, { prohibir = [], literales = [], nombres = [], literalFlexible = false, soloFondo = false, cambios = null } = {}) {
+  const plano = String(texto || '').replace(/\*/g, '');
+  let libre = literales.map(x => String(x).replace(/\*/g, '')).filter(Boolean).reduce((x, f) => x.split(f).join(' '), plano);
+  // v461 r3 · Lo que va tal cual, también pegado tras «;» o «,» con minúscula
+  // (literalPresenteIA): sus palabras no cuentan como suyas («intereses»).
+  if (literalFlexible) libre = literales.map(x => String(x).replace(/\*/g, '')).filter(Boolean).reduce((x, f) => x.split(literalEnMinusculaIA(f)).join(' '), libre);
+  // (v460 r2: sin distinguir acentos ni mayúsculas: el cliente «JOSE ANGEL» que
+  // el modelo escribe «José Ángel»; los más largos primero.)
+  for (const n of [...nombres].filter(Boolean).map(String).sort((a, b) => b.length - a.length)) {
+    const rx = rxAngel('(?<![\\p{L}])' + nombreRxIA(n) + '(?![\\p{L}])', 'giu');
+    if (rx) libre = libre.replace(rx, ' ');
+  }
+  // Su propio trabajo («hoy voy a estar trabajando por su zona», «la zona donde
+  // tengo que trabajar hoy»: así escribe él) no es el del cliente, que la nota
+  // puede pedir que no se diga («trabaja en la mañana»).
+  libre = libre.replace(/\btrabaj\w*\s+(?:por|en)\s+(?:su|la|el|esta|este)\s+(?:zona|sector|ruta|recorrido)\b|\bzona\s+donde\s+tengo\s+que\s+trabajar\b|\bme\s+(?:corresponde|toca)\s+trabajar\b/gi, ' ');
+  // El saludo y la despedida de la hora los pide el código (g.exigir): no
+  // cuentan para lo que no va («Buenas noches» no es «trabaja de noche»). Lo
+  // que se mira en el texto entero (el saludo de otra hora) lleva `enTodo`.
+  // (v460 r2: solo la fórmula de la despedida, al final; lo que venga después
+  // o dentro de ella —«Que tenga buena tarde; si no paga, lo reporto a buró»—
+  // se revisa como lo demás.)
+  libre = libre.replace(/\bbuen[oa]s\s+(?:d[ií]as|tardes|noches)\b/gi, ' ').replace(new RegExp('(?:^|[.!?…]\\s+)' + DESPEDIDA_ANGEL_SRC_IA, 'iu'), '.');
+  // r4 · Con lo que casó entre comillas (loQueCasoIA): la corrección dice QUÉ
+  // cambiar, no solo el nombre de la regla.
+  const prohibidas = (Array.isArray(prohibir) ? prohibir : []).map(x => ({ x, rx: rxAngel(x.src, x.flags) })).filter(({ x, rx }) => rx && rx.test(x.enTodo ? plano : libre))
+    .map(({ x, rx }) => { const q = loQueCasoIA(rx, x.enTodo ? plano : libre); return String(x.txt || '') + (q ? ` (en tu mensaje: ${q})` : ''); });
+  // v466 · `cambios` (g.cambiosNoDecir, de prompt-gestor.mjs): la corrección que
+  // va en lugar de la de siempre (las que mandaban a «ando por su zona» o a «un
+  // parcial», que Angel ya no quiere).
+  const cambioDe = f => (cambios && Object.prototype.hasOwnProperty.call(cambios, f.nombre) ? cambios[f.nombre] : f.cambio);
+  const dichas = NO_DECIR_ANGEL_IA.filter(f => (!soloFondo || DICHAS_DE_FONDO_IA.includes(f.nombre)) && f.rx.test(libre)).map(f => { const q = loQueCasoIA(f.rx, libre); const cb = cambioDe(f); return (q ? q + ' — ' : '') + f.nombre + (cb ? ' (' + cb + ')' : ''); });
+  return { prohibidas, dichas };
+}
+
+/**
+ * r4 · Lo que casó una regla en el texto, entre comillas («de inmediato»,
+ * «por lo que»), o '' si no casa. En la fase real 2 la corrección nombraba la
+ * regla sin lo que casó: «Eso no lo dice él: giros de escrito (como en
+ * WhatsApp: …)» por un «, por lo que» (r10, r12) y «Eso no va: eso no lo dice
+ * él: «revisar», «dígame»…» por un «de inmediato» (d10, d14, d26). El modelo
+ * no sabía qué quitar: tres vueltas y al banco (o marcado).
+ */
+export function loQueCasoIA(rx, texto) {
+  if (!rx || !rx.source) return '';
+  let m = null;
+  try { m = String(texto || '').match(new RegExp(rx.source, String(rx.flags || '').replace(/g/g, ''))); } catch (e) { return ''; }
+  const s = m ? String(m[0]).replace(/^[\s,;:.]+|[\s,;:.]+$/g, '').replace(/\s+/g, ' ') : '';
+  return s ? `«${s.slice(0, 60)}»` : '';
+}
+
+// v461 r3 · Lo que va tal cual («Mientras no se ponga al corriente, se siguen
+// generando intereses moratorios.»): con g.literalFlexible (el tono del chip)
+// también vale pegado a la oración anterior tras «;», «,» o «:», con minúscula
+// y sin su punto. En la prueba real el modelo lo escribía así en Alta, la
+// revisión no lo reconocía, tachaba «intereses» y la corrección lo cambiaba por
+// «cargos». Solo tras esa puntuación: a media oración con mayúscula, no.
+export function literalEnMinusculaIA(f) {
+  const b = String(f || '').replace(/[.]$/, '');
+  return b ? b[0].toLowerCase() + b.slice(1) : b;
+}
+// v464 · `trasQue` (g.literalTrasQue, con REPARAR_ANGEL): también tras «que»
+// («le recuerdo que mientras no se ponga al corriente, se siguen generando
+// intereses moratorios»). En la prueba real, P12 la escribió así en la 3ª
+// vuelta, completa, y salió marcado.
+export function literalPresenteIA(plano, f, { flexible = false, trasQue = false } = {}) {
+  const t = String(plano || ''), x = String(f || '');
+  if (!x || t.includes(x)) return true;
+  if (!flexible) return false;
+  const m = literalEnMinusculaIA(x);
+  const esc = m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp((trasQue ? '(?:[;,:]|\\bque)' : '[;,:]') + '\\s+' + esc + '(?=[.!?;,]|\\s*$)').test(t);
+}
+
+// La forma 'angel' (g.v >= 3, g.forma 'angel'). Lo que el prompt pidió, por
+// regex y no por frases fijas: el saludo de la hora, la presentación con el
+// gestor real en el primer mensaje, la cuenta y el monto exactos en el primer
+// mensaje, la despedida «Que tenga …» al final (todo en g.exigir); lo que el
+// caso obliga tal cual (g.literales: la consecuencia de Presión Alta, la
+// promesa, el pago sugerido, el teléfono); y lo que no va (g.prohibir: los
+// datos de los clientes de los ejemplos, «Angel» si el gestor es otro,
+// «Controla», el trato de otra persona, lo de la nota). Sin fijas, sin cierre
+// y sin clave de ángulo; las preguntas valen (él las hace). La lista de lo
+// que no dice es la de siempre sin lo que él usa (NO_DECIR_ANGEL_IA).
+function vGestorAngel(texto, g) {
+  const t = String(texto || '');
+  const plano = t.replace(/\*/g, '');
+  const fallos = [];
+  const literales = (Array.isArray(g.literales) ? g.literales : []).map(x => String(x).replace(/\*/g, '')).filter(Boolean);
+  const faltan = literales.filter(f => !literalPresenteIA(plano, f, { flexible: !!g.literalFlexible, trasQue: !!g.literalTrasQue }));
+  if (faltan.length) fallos.push('Esto va tal cual y no salió así: ' + faltan.map(f => '«' + f + '»').join(' '));
+  const digitos = plano.replace(/\D/g, '');
+  for (const x of (Array.isArray(g.exigir) ? g.exigir : [])) {
+    let ok = true;
+    if (x.digitos) ok = digitos.includes(String(x.digitos));
+    else if (Array.isArray(x.alguno)) ok = x.alguno.some(d => digitos.includes(String(d)));
+    else if (x.src) { const rx = rxAngel(x.src, x.flags); ok = !rx || rx.test(plano); }
+    if (!ok) fallos.push('Falta ' + String(x.txt || ''));
+  }
+  // v464 · `relajado` (repararAngelIA, tras las vueltas): solo lo de fondo.
+  const rel = !!g.relajado;
+  const { prohibidas, dichas } = loQueNoVaAngelIA(t, { prohibir: g.prohibir, literales, nombres: Array.isArray(g.nombresCliente) ? g.nombresCliente : [], literalFlexible: !!g.literalFlexible, soloFondo: rel,
+                                                     cambios: g.cambiosNoDecir && typeof g.cambiosNoDecir === 'object' ? g.cambiosNoDecir : null });
+  for (const p of prohibidas) fallos.push('Eso no va: ' + p);
+  if (dichas.length) fallos.push('Eso no lo dice él: ' + dichas.join(', '));
+  if (!rel && /[.!]\s*,|,\s*,/.test(t)) fallos.push('Puntuación rota («., » o «, ,»): una sola coma o un punto');
+  if (!rel && /[a-záéíóúñü0-9)]\s+Que\s+tenga\b|,\s*que\s+tenga\b/.test(plano)) fallos.push('La despedida «Que tenga …» va en su propia oración, con su punto antes');
+  // Lo que ya le mandó a esta persona no se repite (como en la v424), sin la
+  // base que va igual en todos sus mensajes (cuerpoAngelIA). (v460 r2: las
+  // cifras —los grupos de la cuenta, el monto, el teléfono— son datos, no
+  // palabras: cada una se vuelve una marca distinta de cada lado, así ninguna
+  // frase igual pasa por encima de ellas; «la cuenta *#01-01-…* que me aparece
+  // con *$1,533*», que el prompt exige en cada primer mensaje, ya no llena la
+  // ventana de 9.)
+  const sinCifras = (x, marca) => String(x || '').replace(/[#$*]?\d[\d.,\-\s]*/g, ' ' + marca + ' ');
+  const copia = !rel && Array.isArray(g.anteriores) && g.anteriores.length
+    ? frasesCompartidasIA(sinCifras(cuerpoAngelIA(t), 'qqcifraqq'), g.anteriores.map(a => sinCifras(a, 'zzdatozz')), 9) : '';
+  if (copia) fallos.push('Ya se lo dijiste igual en otro mensaje («' + copia + '»): dilo con otras palabras');
+  // r3 · El calco de un ejemplo es crítico (la racha de 12 palabras sigue de aviso).
+  const calco = rel ? '' : calcoCritico(t, g, literales);
+  if (calco) fallos.push(calco);
+  return fallos.length
+    ? res('gestor', 'critico', false, fallos.join(' | ') + '.')
+    : res('gestor', 'critico', true);
+}
+
+// v460 · La copia de un ejemplo: 12 palabras seguidas iguales a las de uno de
+// los ejemplos que vio (sin el saludo, la presentación ni la despedida, que
+// van igual en todos). Aviso, no crítico: el mensaje sirve; la línea de
+// diagnóstico lo dice. Medido sobre sus 60: dos mensajes suyos distintos
+// comparten 12 palabras seguidas en 8 de 1,770 pares. También en el recado
+// con los ejemplos del banco de recados (v 3, forma 'recado', con
+// textosEjemplo).
+function vGestorCopia(texto, g) {
+  const ej = Array.isArray(g.textosEjemplo) ? g.textosEjemplo.map(String).filter(Boolean) : [];
+  if (!ej.length) return res('gestor_copia', 'aviso', true, 'No aplica.');
+  // (r3: con el cuerpo del calco: en el recado la presentación va en medio.)
+  const s = frasesCompartidasIA(cuerpoParaCalcoIA(texto), ej.map(x => cuerpoParaCalcoIA(x)), 12);
+  return s
+    ? res('gestor_copia', 'aviso', false, `Copia una frase larga de un ejemplo de Angel («${s}»): la idea es suya, las palabras tuyas.`)
+    : res('gestor_copia', 'aviso', true);
+}
+
 // Revisa el mensaje del prompt del gestor contra lo que ese prompt le pidió
 // (lo manda armar-prompt.mjs en opciones.gestor; el teléfono no lo manda y
 // esto no corre). Crítico: dispara la segunda vuelta con el motivo.
@@ -398,6 +695,7 @@ export const NO_DECIR_DOC_IA = [
 //   cierre      su cierre, tal cual
 //   clave       el ángulo, como fuente de regex (lo que no puede faltar)
 function vGestor(texto, g) {
+  if (Number(g.v) >= 3 && g.forma === 'angel') return vGestorAngel(texto, g);
   const t = String(texto || '');
   const fallos = [];
   const v2 = Number(g.v) >= 2;
@@ -432,14 +730,21 @@ function vGestor(texto, g) {
     else if (x.src) { const rx = rxDe(x.src, x.flags); ok = !rx || rx.test(libre); }
     if (!ok) fallos.push('Falta ' + String(x.txt || ''));
   }
+  // r4 · Con los ejemplos de Angel (v 3: el recado del modelo), con lo que casó
+  // entre comillas (loQueCasoIA); la v459 (v < 3), como siempre.
+  const conCaso = Number(g.v) >= 3;
+  const caso = rx => (conCaso ? loQueCasoIA(rx, libre) : '');
   for (const x of (Array.isArray(g.prohibir) ? g.prohibir : [])) {
     const rx = rxDe(x.src, x.flags);
-    if (rx && rx.test(libre)) fallos.push('Eso no va: ' + String(x.txt || ''));
+    if (rx && rx.test(libre)) { const q = caso(rx); fallos.push('Eso no va: ' + String(x.txt || '') + (q ? ` (en tu mensaje: ${q})` : '')); }
   }
   const lista = g.lista === 'doc' ? NO_DECIR_DOC_IA
     : g.lista === 'recado' ? NO_DECIR_GESTOR_IA.filter(f => !f.recadoOk)
     : NO_DECIR_GESTOR_IA;
-  const dichas = lista.filter(f => f.rx.test(libre)).map(f => f.nombre + (f.cambio ? ' (' + f.cambio + ')' : ''));
+  // v466 · g.cambiosNoDecir: la corrección que va en lugar de la de siempre.
+  const cambios2 = g.cambiosNoDecir && typeof g.cambiosNoDecir === 'object' ? g.cambiosNoDecir : null;
+  const cambioDe2 = f => (cambios2 && Object.prototype.hasOwnProperty.call(cambios2, f.nombre) ? cambios2[f.nombre] : f.cambio);
+  const dichas = lista.filter(f => f.rx.test(libre)).map(f => { const q = caso(f.rx); const cb = cambioDe2(f); return (q ? q + ' — ' : '') + f.nombre + (cb ? ' (' + cb + ')' : ''); });
   if (dichas.length) fallos.push('Eso no lo dice él: ' + dichas.join(', '));
   // v424: el cierre pegado detrás de un punto («completo., quedo…») o dos comas.
   // («¿…?, de cualquier forma» sí es español: la coma tras la pregunta vale.)
@@ -453,6 +758,8 @@ function vGestor(texto, g) {
   // nota fija, que ya no rota) no cuenta como repetido.
   const copia = Array.isArray(g.anteriores) ? frasesCompartidasIA(libre, g.anteriores, 9, Array.isArray(g.propias) ? g.propias : []) : '';
   if (copia) fallos.push('Ya se lo dijiste igual en otro mensaje («' + copia + '»): dilo con otras palabras');
+  // r3 · El recado con los ejemplos de Angel (v 3): el calco de uno es crítico.
+  if (Number(g.v) >= 3) { const calco = calcoCritico(t, g, Array.isArray(g.exentasCalco) ? g.exentasCalco : []); if (calco) fallos.push(calco); }
   return fallos.length
     ? res('gestor', 'critico', false, fallos.join(' | ') + '.')
     : res('gestor', 'critico', true);
@@ -1217,12 +1524,16 @@ export function validarSalidaIA(texto, opciones) {
     resultados.push(vFirma(texto, contexto, o));
     resultados.push(vFormato(cuerpo));
     resultados.push(vTruncado(cuerpo));
-    resultados.push(vCierre(cuerpo));
+    // r3 · El recado de cierre (con los ejemplos de Angel) no pide nada, por
+    // diseño: el aviso de «no pide nada concreto» era falso.
+    resultados.push(o.gestor && typeof o.gestor === 'object' && o.gestor.forma === 'recado' && o.gestor.modoRecado === 'cierre'
+      ? res('cierre', 'aviso', true, 'No aplica: el recado de cierre no pide nada.') : vCierre(cuerpo));
     resultados.push(vLongitud(cuerpo, o.lineasEsperadas));
     resultados.push(vRepeticion(cuerpo, o.previos));
     resultados.push(vPegado(cuerpo, o.notaOferta));
     if (o.gestor && typeof o.gestor === 'object') resultados.push(vGestor(cuerpo, o.gestor));
     if (o.gestor && typeof o.gestor === 'object' && Number(o.gestor.v) >= 2) resultados.push(vGestorLargo(cuerpo, o.gestor));
+    if (o.gestor && typeof o.gestor === 'object' && Number(o.gestor.v) >= 3 && (o.gestor.forma === 'angel' || (Array.isArray(o.gestor.textosEjemplo) && o.gestor.textosEjemplo.length))) resultados.push(vGestorCopia(cuerpo, o.gestor));
   }
 
   const fallos = resultados.filter(r => !r.pasa);
@@ -1416,6 +1727,8 @@ export async function revisarYCorregirIA(textoCrudo, opciones, regenerar) {
   }
   // Ninguno pasó. Se entrega el que tenga MENOS incumplimientos críticos; a
   // igualdad, el más reciente, que al menos vio la corrección.
+  // (v464: con todos los intentos, para que el servidor escoja entre ellos lo
+  // de forma antes que lo de fondo: repararAngelIA en prompt-gestor.mjs.)
   const mejor = intentos.reduce((a, b) => (b.gr.criticos.length <= a.gr.criticos.length ? b : a));
-  return { ...mejor, seRepitio: true, mejoro: false };
+  return { ...mejor, seRepitio: true, mejoro: false, intentos };
 }

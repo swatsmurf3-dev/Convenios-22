@@ -33,4 +33,22 @@
         <item name="android:statusBarColor">@color/gala_fondo</item>
         <item name="android:navigationBarColor">@color/gala_fondo</item>
     </style>
+
+    <!--
+      v463 · LAS VENTANAS GALA QUE PIDEN DATOS (SesionDialogo). Theme.ConvAU es
+      DayNight con la noche invertida (el Modo Sol es «noche»): sus diálogos
+      salían blancos con el oro claro encima, que al sol no se lee. Aquí,
+      oscuras con el oro, como la pantalla. En el Modo Sol manda
+      values-night/temas_gala.xml: claras, con el oro oscuro.
+    -->
+    <style name="Theme.GalaDialogo" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/gala_oro</item>
+        <item name="android:colorControlActivated">@color/gala_oro</item>
+        <item name="android:colorControlNormal">@color/gala_tenue</item>
+        <item name="android:textColorHighlight">@color/gala_oro_borde_suave</item>
+        <item name="android:colorBackground">@color/gala_hoja_arriba</item>
+        <item name="android:textColorPrimary">@color/gala_tinta</item>
+        <item name="android:textColorSecondary">@color/gala_secundario</item>
+        <item name="android:textColorHint">@color/gala_tenue</item>
+    </style>
 </resources>

@@ -141,12 +141,41 @@
 // INTERRUPTOR (CLAUDE.md §3): RECADOS_BANCO en false = la v456 idéntica.
 // CONVAU_RECADOS=apagado lo apaga solo para las herramientas. Depende además
 // de PROMPT_V3 (armar-prompt): con el prompt de siempre no hay banco.
+//
+// v460 · LA IA ESCRIBE EL RECADO, GUIADA POR ESTOS TEXTOS (planDelRecado).
+// «Si, hazlo y los recados también» (Angel, 7-oct): los 31 eran ejemplos para
+// el prompt, como sus 60 mensajes del cobro. Con IA_CON_EJEMPLOS
+// (ejemplos-angel.mjs; CONVAU_EJEMPLOS=apagado lo apaga) el modelo escribe el
+// recado viendo 3 o 4 del MISMO modo (promptRecadoAngel en prompt-gestor.mjs)
+// y el texto del banco queda de RESPALDO cuando la IA falla (armar-prompt.mjs,
+// responderFinal). Lo de antes va antes de todo y no cambia: el freno de la
+// nota, el freno por referencia, la limpieza de los nombres
+// (nombreRefParaSaludo, clienteAnteTercero), el modo (modoDelRecado), el largo
+// y la elección de siempre (elegirRecado: la «guía», que es también el
+// respaldo). Lo nuevo:
+//   · los ejemplos van armados con NOMBRES DE EJEMPLO (ni la referencia ni el
+//     cliente de verdad: con los suyos serían recados terminados y el modelo
+//     devolvería uno casi igual), del mismo trato que los de verdad, el gestor
+//     real y la franja de ahora; la guía primero y los acompañantes del mismo
+//     modo (primero del largo pedido), los menos enseñados hoy a otras
+//     referencias, sin los que se le generaron y no se mandaron ni los de otra
+//     referencia del mismo cliente hoy; nunca uno que dice algo que la
+//     revisión del modelo caza (c02 «sé que…»: sigue en el banco);
+//   · la revisión del texto del modelo (revisionRecadoIA) lleva las reglas de
+//     verificarRecado como exigir/prohibir del bloque gestor, más las de Angel;
+//   · los frenos ven también lo que escribió el modelo: todo turno del gestor
+//     a ese teléfono que parece recado cuenta como recibido, con el modo de
+//     su plantilla (la huella) o el que dice su texto (modoDeTextoRecado: la
+//     revisión exige las marcas de su modo y prohíbe las de los otros, así
+//     que el texto se reconoce).
+// Apagado (o CONVAU_RECADOS=apagado): la v459 byte por byte.
 
 import { casoGestorIA, nombreParaSaludarIA, ahoraLocal } from './prompt-gestor.mjs';
 import { nombreInseguro, nombreDudoso, fnv, primeraPorSemilla, franjaDeHora } from './banco-angel.mjs';
 import { variedadNormalizarIA, variedadConTextoIA, turnosDesdeIA, turnosVigentesIA } from '../../www/ia-entrada.js';
 import { nombrePilaIA, tratoIA, revisarNombreRefIA, leerNotaRecadoIA, soloApellidoIA, esPilaIA } from '../../www/ia-nucleo.js';
-import { validarSalidaIA } from '../../www/ia-guardrail.js';
+import { validarSalidaIA, NO_DECIR_GESTOR_IA, FRASES_AJENAS_AL_GESTOR, nombreRxIA } from '../../www/ia-guardrail.js';
+import { IA_CON_EJEMPLOS, elegirEntradaRecado } from './ejemplos-angel.mjs';
 
 export const RECADOS_BANCO = true && process.env.CONVAU_RECADOS !== 'apagado';
 
@@ -642,6 +671,12 @@ const VERBOS_DE_PERSONA = 'localizar|buscar|encontrar|contactar|ubicar|llamar|ve
 const PRONOMBRE_CLIENTE_RX = new RegExp('(?<![\\p{L}])(?:él|ella|ellos|ellas)(?![\\p{L}])'
   + '|(?<![\\p{L}])(?:' + VERBOS_DE_PERSONA + ')(?:la|lo)(?![\\p{L}])'
   + '|(?<![\\p{L}])(?:la|lo)\\s+(?:conoce|conozco|busco|busca|buscan|localizo|localiza|encuentro|encuentra|veo|ve|trata|trato|llamo|contacto|ubico)(?![\\p{L}])', 'iu');
+// r3 · Lo de un solo género (para el cliente con trato: se prohíbe el del otro).
+const VERBOS_LA_LO = 'conoce|conozco|busco|busca|buscan|localizo|localiza|encuentro|encuentra|veo|ve|trata|trato|llamo|contacto|ubico';
+const PRONOMBRE_DE_GENERO_RX = {
+  m: new RegExp('(?<![\\p{L}])(?:él|ellos)(?![\\p{L}])|(?<![\\p{L}])(?:' + VERBOS_DE_PERSONA + ')lo(?![\\p{L}])|(?<![\\p{L}])lo\\s+(?:' + VERBOS_LA_LO + ')(?![\\p{L}])', 'iu'),
+  f: new RegExp('(?<![\\p{L}])(?:ella|ellas)(?![\\p{L}])|(?<![\\p{L}])(?:' + VERBOS_DE_PERSONA + ')la(?![\\p{L}])|(?<![\\p{L}])la\\s+(?:' + VERBOS_LA_LO + ')(?![\\p{L}])', 'iu'),
+};
 
 // ═════════════════════════════════════════════════════════════════
 // RECONOCER UNA PLANTILLA EN UN TEXTO (huella) Y SU ARRANQUE
@@ -805,15 +840,22 @@ export function memoriaDelRecado(entrada, crudo, ahoraMs, k) {
     const m = en && l.match(/^· "(.*)"$/);
     if (m) aperturas.push(m[1]);
   }
-  const { recibidos, mios, conHistorial } = recibidoPorElTelefono(entrada, crudo, ahoraMs, k.ref10, lista);
+  // v460 · `conModelo` (con IA_CON_EJEMPLOS): lo que escribió el modelo también
+  // cuenta (recibidoPorElTelefono) y la pendiente se da por mandada con
+  // cualquier recado después de generarla (el del modelo no trae la huella de
+  // la guía).
+  const conModelo = k.conModelo === undefined ? IA_CON_EJEMPLOS : !!k.conModelo;
+  const { recibidos, mios, conHistorial } = recibidoPorElTelefono(entrada, crudo, ahoraMs, k.ref10, lista, { conModelo });
   // Lo que recibió, en orden y con repeticiones (de ahí sale la vuelta: vueltaDe).
-  const secuencia = recibidos.map(x => x.id);
+  // (Lo del modelo, sin id, no es de ninguna plantilla: no entra a la vuelta.)
+  const secuencia = recibidos.map(x => x.id).filter(Boolean);
   // La que quedó pendiente con esta referencia: ¿se mandó?
   const hoy = fechaDe(ahoraMs);
   const prev = estado.find(e => e.r === k.refCode) || null;
   let descartadas = [], confirmada = '', soltada = '';
   if (prev) {
-    const mandada = !conHistorial || mios.some(x => Number(x.fecha) >= prev.t - HOLGURA_MANDADA_MS && idDeRecado(x.texto, lista) === prev.id);
+    const esLaPendiente = x => idDeRecado(x.texto, lista) === prev.id || (conModelo && pareceRecado(x.texto));
+    const mandada = !conHistorial || mios.some(x => Number(x.fecha) >= prev.t - HOLGURA_MANDADA_MS && esLaPendiente(x));
     if (mandada) {
       confirmada = prev.id;
       // Sin historial con fechas, la pendiente cuenta como recibida (lo seguro).
@@ -847,7 +889,37 @@ export function memoriaDelRecado(entrada, crudo, ahoraMs, k) {
     for (const id of new Set([e.id, ...(e.m || [])])) usadasHoy[id] = (usadasHoy[id] || 0) + 1;
   }
   const arranques = aperturas.slice(0, 3).map(a => arranqueRecado(a, k.yoNombres || [])).filter(Boolean);
-  return { estado, secuencia, recibidos, descartadas, confirmada, soltada, conHistorial, mandadasHoy, mismoClienteHoy, recientes, arranques, idsPalancas, usadasHoy };
+  return { estado, secuencia, recibidos, descartadas, confirmada, soltada, conHistorial, mandadasHoy, mismoClienteHoy, recientes, arranques, idsPalancas, usadasHoy, aperturas };
+}
+
+// ── v460 · LO QUE ESCRIBIÓ EL MODELO (o el gestor a mano) ─────────────
+// Sin la huella de una plantilla, el modo del recado sale de su texto. La
+// revisión del texto del modelo (revisionRecadoIA) EXIGE la marca de su modo
+// (el cierre dice que ya no le escribirá; el de «quedó de avisarle», que se
+// ofreció a avisarle) y PROHÍBE las de los otros: así el freno reconoce un
+// cierre del modelo (sin esto, después de un cierre salía otro favor).
+// Las marcas, sobre el texto tal cual (con acentos o sin ellos).
+// (r2: también «ya no le enviaré / mandaré más mensajes», «no la vuelvo a
+// molestar», «ya no lo molesto»; y «por ofrecerse a avisarle», «se ha
+// ofrecido», «su disposición para avisarle», «me dijo que le iba a avisar»:
+// la paráfrasis natural de lo que pide el prompt no se reconocía.)
+export const CIERRE_TEXTO_RX = /(?<![\p{L}])(?:(?:ya\s+)?no\s+(?:le|la|lo)\s+(?:escribir[eé]|volver[eé]\s+a\s+(?:escribir|molestar|buscar)|vuelvo\s+a\s+(?:escribir|molestar|buscar)|voy\s+a\s+(?:volver\s+a\s+)?(?:escribir|molestar|buscar))|ya\s+no\s+(?:le|la|lo)\s+(?:escribo|molesto|busco|enviar[eé]|mandar[eé])|ya\s+no\s+voy\s+a\s+seguir\s+buscando)(?![\p{L}])/iu;
+export const QUEDO_TEXTO_RX = /(?<![\p{L}])(?:se\s+(?:haya\s+|hubiera\s+|ha\s+)?ofreci[\p{L}]*|ofrecerse|ofrecid[oa]\s+a\s+avis[\p{L}]*|qued[oó]\s+(?:de|en)\s+avis[\p{L}]*|que\s+(?:usted\s+)?(?:le\s+)?avisar[ií]a|(?:usted\s+)?pod[ií]a\s+avisar[\p{L}]*|disposici[oó]n\s+(?:para|de)\s+avis[\p{L}]*|(?:dijo|dicho)\s+que\s+(?:usted\s+)?(?:le\s+)?iba\s+a\s+(?:avis|pas)[\p{L}]*)(?![\p{L}])/iu;
+// Lo que delata que un turno de ese teléfono NO es un recado (el mismo número
+// puede ser de un cliente al que se le cobró): un recado nunca habla del
+// crédito ni lleva cifras (vRecado, verificarRecado).
+const NO_ES_RECADO_RX = /(?<![\p{L}])(?:(?:su|la|de\s+su)\s+cuenta|pagos?|abonos?|saldo|atraso|adeudo|deuda|cobranza|cobro|cr[eé]dito|liquid[\p{L}]*|convenio)(?![\p{L}])|\$|\d/iu;
+/** ¿Este turno del gestor a una referencia parece un recado? */
+export function pareceRecado(texto) {
+  const t = String(texto || '').trim();
+  return t.length >= 20 && !NO_ES_RECADO_RX.test(t);
+}
+/** El modo de un recado por su texto (sin plantilla): cierre, quedó de avisarle o favor. */
+export function modoDeTextoRecado(texto) {
+  const t = String(texto || '');
+  if (CIERRE_TEXTO_RX.test(t)) return 'cierre';
+  if (QUEDO_TEXTO_RX.test(t)) return 'quedo-de-avisarle';
+  return 'favor';
 }
 
 /**
@@ -855,9 +927,12 @@ export function memoriaDelRecado(entrada, crudo, ahoraMs, k) {
  * repeticiones: con el crudo, su historial con fechas (30 días); sin él, los
  * mensajes de la entrada (los cuatro últimos, sin fecha). Lo que no es del
  * banco (un recado del modelo, uno tecleado) no se reconoce y no cuenta.
- *   { recibidos: [{ id, texto, fecha }], mios (sus turnos), conHistorial }
+ * v460 · `conModelo` (con IA_CON_EJEMPLOS): todo turno que parece recado
+ * (pareceRecado) cuenta, con su `modo`: el de su plantilla si su texto lo
+ * confirma (modoDeTextoRecado), y si no, el de su texto con id ''.
+ *   { recibidos: [{ id, texto, fecha, modo? }], mios (sus turnos), conHistorial }
  */
-export function recibidoPorElTelefono(entrada, crudo, ahoraMs, ref10, lista = PLANTILLAS_RECADO) {
+export function recibidoPorElTelefono(entrada, crudo, ahoraMs, ref10, lista = PLANTILLAS_RECADO, { conModelo = IA_CON_EJEMPLOS } = {}) {
   const mem = (entrada && entrada.memoria) || {};
   let enviados = [...String(mem.misMensajes || '').matchAll(/^· "(.*)"$/gm)].map(m => ({ texto: m[1], fecha: 0 }));
   let mios = [], conHistorial = false;
@@ -869,7 +944,25 @@ export function recibidoPorElTelefono(entrada, crudo, ahoraMs, ref10, lista = PL
     mios = (Array.isArray(crudos) ? turnosVigentesIA(crudos, ahoraMs) : []).filter(t => t && t.quien === 'gestor' && t.texto);
     if (conHistorial) enviados = mios.map(t => ({ texto: String(t.texto), fecha: Number(t.fecha) || 0 }));
   }
-  const recibidos = enviados.map(x => ({ ...x, id: idDeRecado(x.texto, lista) })).filter(x => x.id);
+  if (!conModelo) {
+    const recibidos = enviados.map(x => ({ ...x, id: idDeRecado(x.texto, lista) })).filter(x => x.id);
+    return { recibidos, mios, conHistorial };
+  }
+  // La huella de una plantilla es corta («, de Banco Azteca. Tengo», «. Le
+  // agradezco mucho que»): un texto del modelo puede traer la de otra. Vale
+  // si su texto dice lo mismo que el modo de esa plantilla (el cierre dice que
+  // ya no le escribirá; el «quedó», que se ofreció); si no, cuenta por su texto
+  // y sin id (un favor del modelo con «. Le agradezco mucho que» no es el
+  // cierre c01: frenaba de más).
+  const modoDe = id => (lista.find(p => p.id === id) || {}).modo || '';
+  const recibidos = enviados.map(x => {
+    if (!pareceRecado(x.texto)) return null;
+    const porTexto = modoDeTextoRecado(x.texto);
+    const id = idDeRecado(x.texto, lista);
+    const deId = modoDe(id);
+    if (id && (deId === porTexto || (deId === 'telefono-muerto' && porTexto === 'favor'))) return { ...x, id, modo: deId };
+    return { ...x, id: '', modo: porTexto };
+  }).filter(Boolean);
   return { recibidos, mios, conHistorial };
 }
 
@@ -1082,22 +1175,24 @@ function esDelCliente(texto, cli, nombre) {
  *   cli, nombre  el cliente como va en el texto y como está guardado
  */
 export function frenoPorReferencia({ modo, nota = {}, recibidos = [], cli = '', nombre = '', lista = PLANTILLAS_RECADO }) {
-  const modoDe = id => (lista.find(p => p.id === id) || {}).modo || '';
+  // v460: lo que escribió el modelo llega con id '' y su `modo` (el de su texto).
+  const modoDe = r => r.modo || (lista.find(p => p.id === r.id) || {}).modo || '';
+  const cual = r => r.id || 'redactado, sin plantilla';
   const cuando = r => (r.fecha > 0 ? `, el ${fechaCorta(r.fecha)}` : '');
   const ult = recibidos[recibidos.length - 1];
-  if (ult && modoDe(ult.id) === 'cierre') {
-    return { motivo: `lo último que recibió este teléfono es un cierre (${ult.id})`,
-             aviso: `A este número ya se le mandó el recado de cierre (${ult.id}${cuando(ult)}), que le dice que ya no se le escribirá. No se genera otro recado.` };
+  if (ult && modoDe(ult) === 'cierre') {
+    return { motivo: `lo último que recibió este teléfono es un cierre (${cual(ult)})`,
+             aviso: `A este número ya se le mandó el recado de cierre (${cual(ult)}${cuando(ult)}), que le dice que ya no se le escribirá. No se genera otro recado.` };
   }
   if (modo === 'cierre') return null;
   if (nota.ellaNoContesto && ult) {
-    return { motivo: `la nota dice que no contestó y ya recibió un recado (${ult.id})`,
-             aviso: `La nota dice que no contestó, y a este número ya se le mandó un recado (${ult.id}${cuando(ult)}). Si no contestó, no se le insiste: no se genera otro.` };
+    return { motivo: `la nota dice que no contestó y ya recibió un recado (${cual(ult)})`,
+             aviso: `La nota dice que no contestó, y a este número ya se le mandó un recado (${cual(ult)}${cuando(ult)}). Si no contestó, no se le insiste: no se genera otro.` };
   }
-  const q = [...recibidos].reverse().find(x => modoDe(x.id) === 'quedo-de-avisarle' && esDelCliente(x.texto, cli, nombre));
+  const q = [...recibidos].reverse().find(x => modoDe(x) === 'quedo-de-avisarle' && esDelCliente(x.texto, cli, nombre));
   if (q) {
-    return { motivo: `ya recibió un «quedó de avisarle» por este cliente (${q.id})`,
-             aviso: `A este número ya se le mandó el seguimiento de «quedó de avisarle» por este cliente (${q.id}${cuando(q)}). Un seguimiento es el tope: no se genera otro recado.` };
+    return { motivo: `ya recibió un «quedó de avisarle» por este cliente (${cual(q)})`,
+             aviso: `A este número ya se le mandó el seguimiento de «quedó de avisarle» por este cliente (${cual(q)}${cuando(q)}). Un seguimiento es el tope: no se genera otro recado.` };
   }
   return null;
 }
@@ -1202,6 +1297,15 @@ export function grupoDeRecado({ modo, largo, d, lista = PLANTILLAS_RECADO }) {
 export function armarRecadoBanco(entrada, { ahora, crudo = null, porque = null, lista = PLANTILLAS_RECADO, ignorarHistoria = false, sinFreno = false } = {}) {
   const no = (motivo, extra = {}) => { if (porque && typeof porque === 'object') Object.assign(porque, { motivo }, extra); return null; };
   if (!RECADOS_BANCO) return no('interruptor apagado (CONVAU_RECADOS)');
+  const r = recadoDelBanco(entrada, { ahora, crudo, lista, ignorarHistoria, sinFreno });
+  return r.no ? no(...r.no) : r.banco;
+}
+
+// El banco por dentro: { banco (lo que devuelve armarRecadoBanco), y lo que
+// calculó para escogerlo (planDelRecado arma los ejemplos con eso) } o
+// { no: [motivo, extra] }.
+function recadoDelBanco(entrada, { ahora, crudo = null, lista = PLANTILLAS_RECADO, ignorarHistoria = false, sinFreno = false } = {}) {
+  const no = (motivo, extra = {}) => ({ no: [motivo, extra] });
   const ap = recadoAplica(entrada, { ahora, crudo });
   if (!ap.caso) return no(ap.motivo, ap.noEsRecado ? { noEsRecado: true } : {});
   const fechaAhora = ahora instanceof Date ? ahora : new Date(ahora == null ? Date.now() : ahora);
@@ -1244,7 +1348,7 @@ export function armarRecadoBanco(entrada, { ahora, crudo = null, porque = null, 
     if (otro.candidatas.length && otro.largo !== g.largo && !bloqueado(otro)) { grupo = otro; cambioDeLargo = `en ${g.largo} ya no quedaba una sin repetirle (ni su última) ni de otra referencia del mismo cliente hoy`; }
   }
   const el = elegirRecado({ candidatas: grupo.candidatas, m, semilla: ap.semilla, fecha, modo, largo: grupo.largo, refCode, cliCode, nomCode, ahoraMs, yoNombres, nombres: [d.cli, d.tnRef].filter(Boolean), ignorarHistoria });
-  return {
+  const banco = {
     de: 'recado', id: el.id, modo, largo: grupo.largo, texto: el.texto,
     // Los nombres que van en el texto: no se quedan en la memoria de variedad de todos los recados.
     nombres: [d.cli, d.tnRef].filter(Boolean), yoNombres,
@@ -1254,6 +1358,303 @@ export function armarRecadoBanco(entrada, { ahora, crudo = null, porque = null, 
     diag: { id: el.id, modo, largo: grupo.largo, largoPedido, ...(cambioDeLargo ? { cambioDeLargo } : {}), franja: d.franja, nombreRef: d.tnRef ? 'sí' : 'no', porqueSinNombreRef: d.tnRef ? '' : ap.porqueRef,
             cliente: ap.cliSeguro ? 'trato y pila' : 'nombre completo', porqueCliente: ap.porqueCli, telefonoRef: ap.ref10 ? 'sí' : 'no',
             fallidas: [...g.fallidas, ...(grupo !== g ? grupo.fallidas : [])], ...el.diag },
+  };
+  return { banco, ap, d, modo, largoPedido, grupo, m, el, fecha, ahoraMs, refCode, yoNombres };
+}
+
+// ═════════════════════════════════════════════════════════════════
+// v460 · LA IA ESCRIBE EL RECADO, GUIADA POR ESTOS TEXTOS
+// ═════════════════════════════════════════════════════════════════
+// LOS NOMBRES DE LOS EJEMPLOS. Nunca los de verdad (con ellos el ejemplo es el
+// recado terminado y el modelo, que ignora la temperatura, lo devuelve casi
+// igual) y del mismo trato que los de verdad: al cliente que va como «el señor
+// …», ejemplos con «el señor …» («a el» → «al» sale igual). Ninguno comparte
+// una palabra con los nombres de verdad (la revisión los prohíbe en el texto).
+export const CLIS_DE_EJEMPLO = {
+  'señor': ['el señor Rogelio Castillo', 'el señor Ernesto Salinas', 'el señor Arturo Medina', 'el señor Hector Ibarra', 'el señor Ramon Villegas', 'el señor Sergio Cantu'],
+  'señorita': ['la señorita Karla Alvarez', 'la señorita Diana Garza', 'la señorita Leticia Rios', 'la señorita Norma Cisneros', 'la señorita Silvia Ochoa', 'la señorita Irma Tovar'],
+  '': ['Ernesto Salinas Ochoa', 'Leticia Rios Garza', 'Rogelio Castillo Mendez', 'Norma Cisneros Lara', 'Arturo Medina Solis', 'Irma Tovar Leal'],
+};
+export const REFS_DE_EJEMPLO = {
+  'señor': ['señor Ramiro', 'señor Felipe', 'señor Octavio', 'señor Gerardo', 'señor Marcelo', 'señor Rodrigo'],
+  'señorita': ['señorita Andrea', 'señorita Paola', 'señorita Fernanda', 'señorita Daniela', 'señorita Veronica', 'señorita Patricia'],
+  '': ['Guadalupe', 'Refugio', 'Trinidad', 'Socorro', 'Rosario', 'Consuelo'],
+};
+const tratoDe = x => { const m = String(x || '').match(/^(?:(?:el|la)\s+)?(señor|señorita)\s/); return m ? m[1] : ''; };
+const palabrasDe = x => String(x || '').split(/\s+/).map(sinAcentos).filter(w => w && !PARTICULAS_UNIDAD.has(w) && !/^(?:el|la|se[nñ]or(?:a|ita)?)$/.test(w));
+/** Los `n` nombres de ejemplo de esa lista que no comparten palabra con los de verdad, desde `k`. */
+function nombresDeEjemplo(lista, n, prohibidas, k) {
+  const sirven = lista.filter(x => !palabrasDe(x).some(w => prohibidas.has(w)));
+  const de = sirven.length ? sirven : lista;
+  return Array.from({ length: n }, (_, i) => de[(k + i) % de.length]);
+}
+// Lo que la revisión del modelo caza, sobre un ejemplo ya armado: la lista de
+// lo que no dice el gestor en el recado (sin «gracias») y las frases que
+// ningún gestor usa. c02 («sé que no es algo que le corresponda») no se
+// enseña: el modelo lo imitaría y la revisión lo tumbaría (sigue en el banco:
+// Angel no ha votado los 31, cambiar su texto es decisión suya).
+const NO_DECIR_RECADO = NO_DECIR_GESTOR_IA.filter(f => !f.recadoOk);
+export function ejemploRecadoSirve(texto) {
+  const t = String(texto || '');
+  return !NO_DECIR_RECADO.some(f => f.rx.test(t)) && !FRASES_AJENAS_AL_GESTOR.some(f => f.rx.test(t));
+}
+
+// LA REVISIÓN DEL TEXTO DEL MODELO: las reglas de verificarRecado (y las de
+// Angel) como exigir/prohibir del bloque gestor ({src, flags, txt}: viajan en
+// las opciones de la revisión y en el paquete de la segunda vuelta; vGestor
+// las aplica). Lo legal (vRecado, vCifras, vTerceros…) lo sigue revisando el
+// guardarraíl de siempre con relacion 'referencia'.
+// (r2: los nombres sin distinguir acentos ni la «ñ»: el modelo escribe
+// «Martínez» y «Ángel» con los datos en MARTINEZ y Angel; nombreRxIA.)
+const palabraRx = w => nombreRxIA(w);
+const SALUDO_RX_RECADO = { manana: 'buenos\\s+d[ií]as', tarde: 'buenas\\s+tardes', noche: 'buenas\\s+noches' };
+const DIA_RX_RECADO = { manana: 'd[ií]a', tarde: 'tarde', noche: 'noche' };
+const PARTE_RECADO = { manana: 'la mañana', tarde: 'la tarde', noche: 'la noche' };
+// v457 r5 y r6 (verificarRecado), más las salidas que el modelo trae solo
+// («y si no, no se preocupe», «si no tiene manera, no pasa nada»). r2: y las
+// que se le escapaban («gracias de todos modos», «sin compromiso», «si se le
+// complica, igual le agradezco», «no tiene por qué contestarme», «si gusta,
+// puede ignorar este mensaje»).
+const NO_HACE_FALTA_RX = /\bno\s+(?:hace\s+falta|es\s+necesario|necesit\w+|tiene\s+que)\b[^.;]*(?:respond|contest|hacer\s+nada)|\bno\s+tiene\s+por\s+qu[eé](?![\p{L}])|\bsin\s+necesidad\b|\bno\s+se\s+moleste\b|(?<![\p{L}])ignor[\p{L}]*/iu;
+const SALIDA_RX = /\btambi[eé]n\s+est[aá]\s+bien\b|\bno\s+hay\s+(?:ning[uú]n\s+)?problema\b|\bde\s+cualquier\s+forma\s+est[aá]\s+bien\b|\bsi\s+no\s+(?:tiene|tienen)\s+(?:mucho\s+)?trato\b|\bsi\s+no\s+(?:se\s+puede|puede|le\s+es\s+posible|es\s+posible)\b|\bno\s+se\s+preocupe\b|\bno\s+pasa\s+nada\b|\bsi\s+no\s+(?:tiene|tuviera|hay)\s+(?:manera|modo|oportunidad|chance|forma|tiempo)\b|\bde\s+todos?\s+(?:modos|formas)\b|\bigual\s+(?:le\s+)?(?:agradezco|gracias)\b|\bsin\s+compromiso\b|\bsi\s+no\s+(?:tiene|hay|tienen)\s+(?:contacto|comunicaci[oó]n)(?![\p{L}])|\bsi\s+se\s+le\s+complica\b|\bsi\s+no,\s|\ben\s+caso\s+de\s+que\s+no\b/iu;
+// r2 · Una sola petición: nada más de quien busca (otro número, la hora, dónde
+// vive, que confirme algo) ni prisa («lo antes posible», «hoy mismo»).
+const OTRA_PETICION_RX = '(?<![\\p{L}])(?:otro\\s+(?:n[uú]mero|tel[eé]fono|celular)|a\\s+qu[eé]\\s+hora|cu[aá]ndo\\s+(?:puedo|podr[ií]a)|vive|viviendo|casa|confirm[\\p{L}]*|n[uú]mero\\s+nuevo)(?![\\p{L}])';
+const PRISA_RX = '(?<![\\p{L}])(?:lo\\s+(?:antes|m[aá]s\\s+pronto)\\s+posible|hoy\\s+mismo|necesari[\\p{L}]*|dicha\\s+persona)(?![\\p{L}])';
+// r2 · Lo que revela el crédito a un tercero, por raíces: vRecado ve palabras
+// exactas y «abonos», «créditos», «préstamos», «quedó a deber», «se le venció»,
+// «su tarjeta», «su compra en Elektra», «una cuenta con nosotros», «un tema de
+// dinero» o «gestor de Banco Azteca» pasaban. (Los nombres de verdad que casen
+// —un apellido— se excluyen al armar la regla: revisionRecadoIA.)
+const CREDITO_RX = '(?:pag(?:o|os|a|as|an|ar|ara|aran|aron|ará|aría|ado|ada|ados|adas|ando|ue|ué|uen|ues|ó|aba|aban)|abon[\\p{L}]*|cr[eé]dit[\\p{L}]*|pr[eé]stam[\\p{L}]*|deud[\\p{L}]*|adeud[\\p{L}]*|deb(?:e|en|er|ía|ia|ido|ida)|cuot[\\p{L}]*|mensualidad[\\p{L}]*|cobr[\\p{L}]*|venc[\\p{L}]*|atras[\\p{L}]*|sald(?:o|os|ar)|tarjeta[\\p{L}]*|elektra|italika|compra[\\p{L}]*|financ[\\p{L}]*|dinero|gestor[\\p{L}]*|cuenta|compromis[\\p{L}]*|liquid[\\p{L}]*|convenio[\\p{L}]*|intereses|moratori[\\p{L}]*|bur[oó])';
+// El cierre no pide nada.
+const PETICION_RX = '(?<![\\p{L}])(?:por\\s+este\\s+mismo\\s+n[uú]mero|me\\s+(?:busque|escriba|marque|llame|conteste)|d[ií]gale|com[eé]ntele|av[ií]sele|p[aá]sele|podr[ií]a\\s+(?:avisar|decir|comentar|pasar)[\\p{L}]*)(?![\\p{L}])';
+// Palabras que el recado necesita: nunca se prohíben aunque vengan en el
+// nombre tecleado de la referencia.
+const DEL_RECADO = new Set(['referencia', 'numero', 'mismo', 'banco', 'azteca', 'favor', 'mensaje', 'telefono', 'hola', 'buenos', 'buenas', 'gracias', 'nombre']);
+
+/**
+ * Lo que se le exige y se le prohíbe al recado que escribe el modelo (el
+ * bloque gestor de promptRecadoAngel). { exigir, prohibir, libres }.
+ *   d          { franja, tnRef, cli, yo, yoPila } (los de verdad, ya limpios)
+ *   modo       el de modoDelRecado; largo: 'normal' | 'corto'
+ *   nombreRef  el nombre de la referencia como llegó (para sus apellidos)
+ *   deEjemplo  los nombres que llevan los ejemplos (no van en el texto)
+ */
+export function revisionRecadoIA({ d, modo, largo, nombreRef = '', deEjemplo = [] }) {
+  const franja = d.franja;
+  const Saludo = mayus(SALUDOS[franja]);
+  const parte = PARTE_RECADO[franja];
+  const exigir = [], prohibir = [];
+  const cliSin = String(d.cli || '').replace(/^(?:el|la)\s+/, '');
+  exigir.push({ src: '(?<![\\p{L}])' + SALUDO_RX_RECADO[franja] + '(?![\\p{L}])', flags: 'iu', txt: `el saludo de la hora («${Saludo}»)` });
+  if (modo !== 'cierre') {
+    const yoRx = [...new Set([d.yo, d.yoPila].filter(Boolean))].sort((a, b) => b.length - a.length).map(palabraRx).join('|');
+    exigir.push({ src: `(?<![\\p{L}])(?:${yoRx})(?![\\p{L}])[^.?!]{0,40}?Banco\\s+Azteca`, flags: 'iu', txt: `tu presentación, con tu nombre y Banco Azteca («Soy ${d.yo}, de Banco Azteca.»)` });
+    exigir.push({ src: '(?<![\\p{L}])' + palabraRx(cliSin) + '(?![\\p{L}])', flags: 'iu', txt: `a quien buscas, tal cual: «${d.cli}»` });
+    exigir.push({ src: 'por\\s+este\\s+mismo\\s+n[uú]mero', flags: 'iu', txt: 'la petición: que te busque por este mismo número' });
+  }
+  if (modo === 'favor' || modo === 'telefono-muerto') exigir.push({ src: '(?<![\\p{L}])referencia(?![\\p{L}])', flags: 'iu', txt: 'que su número te aparece como referencia' });
+  // r2 · El teléfono muerto dice que el número que tienes ya no entra (sin esto,
+  // un favor cualquiera pasaba como teléfono muerto).
+  if (modo === 'telefono-muerto') exigir.push({ src: '(?<![\\p{L}])(?:no\\s+entra|ya\\s+no\\s+(?:est[aá]\\s+disponible|funciona|sirve|existe|logro|tiene\\s+servicio)|fuera\\s+de\\s+servicio|no\\s+(?:fue|ha\\s+sido)\\s+posible\\s+comunicarme|marqu[eé]|no\\s+(?:me\\s+)?(?:contesta|suena|entran))(?![\\p{L}])', flags: 'iu', txt: 'que el número que tienes ya no entra' });
+  if (modo === 'cierre') exigir.push({ src: CIERRE_TEXTO_RX.source, flags: CIERRE_TEXTO_RX.flags, txt: 'que ya no le vas a escribir por esto' });
+  if (modo === 'quedo-de-avisarle') exigir.push({ src: QUEDO_TEXTO_RX.source, flags: QUEDO_TEXTO_RX.flags, txt: 'que te dijo que le avisaría (que se ofreció a avisarle)' });
+  // (r2: la fórmula y nada más, como en el cobro: «Que tenga una excelente tarde.»)
+  exigir.push({ src: `(?:^|[.?]\\s+)Que\\s+tenga\\s+(?:(?:un|una)\\s+)?(?:excelente|muy\\s+buen[oa]?|buen[oa]?|bonit[oa]|lind[oa])\\s+${DIA_RX_RECADO[franja]}\\.\\s*$`, flags: 'u', txt: `la despedida de ${parte} al final, en su propia oración («${franja === 'manana' ? 'Que tenga un excelente día.' : `Que tenga una excelente ${DIA_DE_FRANJA[franja]}.`}»)` });
+
+  const otras = Object.keys(SALUDO_RX_RECADO).filter(k => k !== franja);
+  prohibir.push({ src: '(?<![\\p{L}])(?:' + otras.map(k => SALUDO_RX_RECADO[k]).join('|') + ')(?![\\p{L}])', flags: 'iu', txt: `es ${parte}: el saludo es «${Saludo}»` });
+  prohibir.push({ src: 'Que\\s+tenga[^.!?]*(?<![\\p{L}])(?:' + otras.map(k => DIA_RX_RECADO[k]).join('|') + ')(?![\\p{L}])', flags: 'iu', txt: `es ${parte}: la despedida de la hora` });
+  // Las de forma de verificarRecado (huecos, valores sin dato, «  », « ,», «..», «a el»).
+  prohibir.push({ src: '[{}]|undefined|null|NaN', flags: '', txt: 'un hueco o un valor sin dato' });
+  prohibir.push({ src: ' {2}|\\s,|\\.\\.', flags: '', txt: 'doble espacio, espacio antes de la coma o dos puntos seguidos' });
+  prohibir.push({ src: '(?<![\\p{L}\\p{N}])(?:[Aa]|[Dd]e) el(?![\\p{L}\\p{N}])', flags: 'u', txt: '«a el» o «de el» sin contraer («al», «del»)' });
+  prohibir.push({ src: '[!¡]', flags: '', txt: 'signos de admiración: el recado no los lleva' });
+  prohibir.push({ src: '\\d', flags: '', txt: 'cifras: el recado no lleva números' });
+  prohibir.push({ src: NO_HACE_FALTA_RX.source, flags: NO_HACE_FALTA_RX.flags, txt: 'decirle que no hace falta que te responda (Angel no lo quiere)' });
+  prohibir.push({ src: SALIDA_RX.source, flags: SALIDA_RX.flags, txt: 'dejarle una salida (que si no puede, está bien): Angel no la quiere; después de la petición va la despedida' });
+  // (r2: «cobranza» sin límite a la derecha, como verificarRecado: «cobranzas».)
+  prohibir.push({ src: '(?<![\\p{L}])controla(?![\\p{L}])|cobranza', flags: 'iu', txt: '«Controla» o «cobranza»: escribes de Banco Azteca' });
+  // r2 · Lo que revela el crédito, por raíces (CREDITO_RX), sin las palabras de
+  // los nombres de verdad que casen («Cuenta» de apellido no: ninguno común).
+  const nombresVerdad = [...new Set([d.cli, d.tnRef, d.yo, d.yoPila, nombreRef].flatMap(x => String(x || '').split(/[^\p{L}]+/u)).filter(Boolean))];
+  const credRx = new RegExp('^' + CREDITO_RX + '$', 'iu');
+  const deNombre = nombresVerdad.filter(w => credRx.test(w));
+  prohibir.push({ src: '(?<![\\p{L}])' + (deNombre.length ? '(?!(?:' + deNombre.map(palabraRx).join('|') + ')(?![\\p{L}]))' : '') + CREDITO_RX + '(?![\\p{L}])', flags: 'iu',
+                  txt: 'nada que deje ver el crédito (pago, abono, crédito, cuenta, tarjeta, compra, dinero, gestor…): esta persona no puede saberlo' });
+  prohibir.push({ src: OTRA_PETICION_RX, flags: 'iu', txt: 'pides una sola cosa (que le avise que te busque): nada más de quien buscas, ni otro número, ni a qué hora, ni dónde vive, ni que te confirme algo' });
+  prohibir.push({ src: PRISA_RX, flags: 'iu', txt: 'sin prisa ni presión («lo antes posible», «hoy mismo», «es necesario», «dicha persona»)' });
+  for (const [rx, que] of VETOS_RECADO) prohibir.push({ src: rx.source, flags: rx.flags, txt: que });
+  prohibir.push({ src: '(?<![\\p{L}])d[oó]nde(?![\\p{L}])', flags: 'iu', txt: 'preguntarle dónde está o dónde encontrarle: al recado no se le piden datos de quien buscas' });
+  // r3 · Por el género de su trato: con «el señor» o «la señorita» se sabe si
+  // es él o ella, y la regla entera (la de las plantillas sin género) tumbó
+  // en la fase real 1 cuatro textos buenos («con él» del señor Rogelio, «de
+  // ella» de la señorita Blanca: tres vueltas y el único respaldo). Con trato,
+  // solo lo del otro género; sin trato, todo, con lo que sí se dice.
+  const generoCli = /^el\s+se[ñn]or(?![\p{L}])/iu.test(String(d.cli || '')) ? 'm' : /^la\s+se[ñn]or(?:a|ita)(?![\p{L}])/iu.test(String(d.cli || '')) ? 'f' : '';
+  if (generoCli) {
+    const rx = PRONOMBRE_DE_GENERO_RX[generoCli === 'm' ? 'f' : 'm'];
+    prohibir.push({ src: rx.source, flags: rx.flags, txt: `a quien buscas es ${generoCli === 'm' ? 'un señor: no le pongas «ella», «localizarla» ni «la conoce»' : 'una señora o señorita: no le pongas «él», «localizarlo» ni «lo conoce»'}; usa «le» (avisarle, verle)` });
+  } else {
+    prohibir.push({ src: PRONOMBRE_CLIENTE_RX.source, flags: PRONOMBRE_CLIENTE_RX.flags, txt: 'a quien buscas no le pongas él, ella, «localizarla» ni «lo conoce» (no sabes si es hombre o mujer): «no he podido comunicarme», «el número que tengo ya no entra», «avisarle»' });
+  }
+  // Los tratos: solo el de esta persona y el de a quien buscas, con su nombre.
+  const pilas = [d.cli, d.tnRef].map(x => (String(x || '').match(/(?:^|\s)se[ñn]or(?:a|ita)?\s+(\S+)/i) || [])[1]).filter(Boolean);
+  prohibir.push({ src: '(?<![\\p{L}])se[ñn]or(?:a|ita)?(?![\\p{L}])' + (pilas.length ? '(?!\\s+(?:' + [...new Set(pilas)].map(palabraRx).join('|') + ')(?![\\p{L}]))' : ''),
+                 flags: 'iu', txt: '«señor» o «señorita» que no es de esta persona ni de a quien buscas' });
+  if (![d.yo, d.cli, d.tnRef].some(x => /[aá]ngel/i.test(String(x || '')))) prohibir.push({ src: '(?<![\\p{L}])[AÁ]ngel(?![\\p{L}])', flags: 'u', txt: `«Angel»: tú eres ${d.yo}` });
+  // La referencia: sin sus apellidos y, si su nombre no es seguro, sin nombre.
+  const enDatos = new Set([d.cli, d.tnRef, d.yo, d.yoPila].flatMap(palabrasDe));
+  const ref = nombreRefParaSaludo(nombreRef);
+  const limpio = ref.limpio && !SIN_NOMBRE_RX.test(String(ref.limpio).trim()) ? enTitulo(ref.limpio) : '';
+  const suyas = [...new Set(limpio.split(/\s+/).filter(w => /^[\p{L}]{3,}$/u.test(w) && !PARTICULAS_UNIDAD.has(sinAcentos(w)) && !/^se[nñ]or(?:a|ita)?$/i.test(w)
+    && !enDatos.has(sinAcentos(w)) && !DEL_RECADO.has(sinAcentos(w))))];
+  if (suyas.length) prohibir.push({ src: '(?<![\\p{L}])(?:' + suyas.map(palabraRx).join('|') + ')(?![\\p{L}])', flags: 'iu',
+                                    txt: d.tnRef ? `los apellidos de esta persona: se le saluda «${d.tnRef}»` : 'el nombre de esta persona: no es seguro, se le saluda sin nombre' });
+  // Su nombre, siempre con su trato («señorita Andrea», no «Andrea» a secas),
+  // salvo que el cliente o el gestor lo lleven también.
+  const tr = tratoDe(d.tnRef);
+  const pilaRef = tr ? String(d.tnRef).replace(/^se[ñn]or(?:a|ita)?\s+/i, '') : '';
+  if (pilaRef && !palabrasDe(pilaRef).some(w => palabrasDe(d.cli).includes(w) || palabrasDe(d.yo).includes(w)))
+    prohibir.push({ src: '(?<!se[ñn]or(?:a|ita)?\\s+)(?<![\\p{L}])' + palabraRx(pilaRef) + '(?![\\p{L}])', flags: 'iu', txt: `su nombre va con su trato: «${d.tnRef}»` });
+  // Los nombres de los ejemplos: esta persona y a quien buscas son otros.
+  const ej = [...new Set(deEjemplo.flatMap(x => String(x || '').replace(/^(?:el|la)\s+/, '').replace(/^se[ñn]or(?:a|ita)?\s+/i, '').split(/\s+/))
+    .filter(w => w && !enDatos.has(sinAcentos(w)) && !PARTICULAS_UNIDAD.has(sinAcentos(w))))];
+  if (ej.length) prohibir.push({ src: '(?<![\\p{L}])(?:' + ej.map(palabraRx).join('|') + ')(?![\\p{L}])', flags: 'iu', txt: 'un nombre de los ejemplos: esta persona y a quien buscas son otros' });
+  // Las marcas de los otros modos (el freno reconoce el recado por ellas).
+  if (modo !== 'cierre') prohibir.push({ src: CIERRE_TEXTO_RX.source, flags: CIERRE_TEXTO_RX.flags, txt: 'que ya no le vas a escribir: eso es del recado de cierre; aquí le pides que le avise' });
+  if (modo !== 'quedo-de-avisarle') prohibir.push({ src: QUEDO_TEXTO_RX.source, flags: QUEDO_TEXTO_RX.flags, txt: 'que se ofreció a avisarle: esta persona no te lo dijo' });
+  if (modo === 'cierre') {
+    prohibir.push({ src: PETICION_RX, flags: 'iu', txt: 'el cierre no le pide nada' });
+    // (r2: sin las palabras de esta persona: padre e hijo «Juan» no tumban su saludo.)
+    const cliPal = [...new Set(cliSin.replace(/^se[ñn]or(?:a|ita)?\s+/i, '').split(/\s+/).filter(w => w.length >= 3 && !PARTICULAS_UNIDAD.has(sinAcentos(w)) && !palabrasDe(d.yo).includes(sinAcentos(w)) && !palabrasDe(d.tnRef).includes(sinAcentos(w))))];
+    if (cliPal.length) prohibir.push({ src: '(?<![\\p{L}])(?:' + cliPal.map(palabraRx).join('|') + ')(?![\\p{L}])', flags: 'iu', txt: 'en el cierre no se nombra a quien buscas' });
+  }
+  // El largo, en caracteres (los de las plantillas: normal 240–600, corto
+  // 160–380), con margen: un recado de una línea o de un párrafo entero no.
+  const [min, max] = largo === 'corto' ? [100, 450] : [150, 700];
+  prohibir.push({ src: `^[\\s\\S]{${max + 1},}$`, flags: '', txt: `un recado de más de ${max} caracteres: escríbelo más corto` });
+  prohibir.push({ src: `^[\\s\\S]{0,${min - 1}}$`, flags: '', txt: `un recado de menos de ${min} caracteres: así no se entiende` });
+  return { exigir, prohibir, libres: largo === 'corto' ? [3, 6] : [3, 8] };
+}
+
+// r3 · Las formas de Angel para lo que el recado dice tal cual (las suyas de
+// q01–q05 y c01–c05). La herramienta comprueba que cada una casa su marca.
+export const FRASES_QUEDO = [
+  'Gracias por decirme que le avisaría a {cli}',
+  'Como me comentó que usted podía avisarle a {cli}',
+  'Usted amablemente se ofreció a pasarle el recado a {cli}',
+  'Le agradezco que me haya contestado y que se ofreciera a avisarle a {cli}',
+  'Le agradezco que se haya ofrecido a avisarle a {cli}',
+];
+export const FRASES_CIERRE = [
+  'Ya no le escribiré por este motivo',
+  'A partir de ahora ya no le escribo por esto',
+  'No le escribiré más mensajes como este',
+  'Ya no le molesto más con esto',
+  'Ya no le escribo más por este motivo',
+];
+
+/**
+ * v460 · El plan del recado que escribe el modelo, o null si no aplica (el
+ * motivo, en `porque.motivo`; el freno por referencia, en `porque.freno`,
+ * como armarRecadoBanco: entonces no hay recado ni del modelo). Con el
+ * interruptor apagado, null. Lanza si algo sale mal.
+ *   { de: 'recado-ia', modo, largo, d, ejemplos: [{ id, largo, texto }],
+ *     palancas, revision: { exigir, prohibir, libres }, deEjemplo, nombres,
+ *     yoNombres, respaldo (el recado del banco, como lo da armarRecadoBanco), diag }
+ * Los ejemplos: la guía (la que el banco escogió para esta referencia, que
+ * es también el respaldo) y los acompañantes del mismo modo hasta 4 en favor
+ * Normal o Detallado y 3 en los demás; armados con nombres de ejemplo.
+ * Palancas: 'recado:<id>' por cada ejemplo (las «recientes» de la siguiente
+ * referencia) y 'recado-ya:' con el estado de la guía y, entre las
+ * descartadas, los acompañantes: si no se manda, «Generar otra vez» trae otros.
+ */
+export function planDelRecado(entrada, { ahora, crudo = null, porque = null, lista = PLANTILLAS_RECADO } = {}) {
+  const no = (motivo, extra = {}) => { if (porque && typeof porque === 'object') Object.assign(porque, { motivo }, extra); return null; };
+  if (!RECADOS_BANCO) return no('interruptor apagado (CONVAU_RECADOS)');
+  if (!IA_CON_EJEMPLOS) return no('interruptor apagado (CONVAU_EJEMPLOS)');
+  const r = recadoDelBanco(entrada, { ahora, crudo, lista });
+  if (r.no) return no(...r.no);
+  const { banco, ap, d, modo, largoPedido, m, el, fecha, refCode } = r;
+  // Un nombre que el guardarraíl lee como otra cosa («Tomas»: «tú tomas»;
+  // un apellido «Saldo» o «Debe»: el asunto) tumba cualquier recado que lo
+  // lleve, también el del modelo; el banco enmascara los nombres antes de
+  // revisar (verificarRecado). Sin gastar tres vueltas: el banco, como en la v459.
+  // (Solo los nombres: «vacio», el de un texto corto, no cuenta.)
+  const tropieza = validarSalidaIA([d.cli, d.tnRef, d.yo].filter(Boolean).join(', ') + '.', { contexto: 'mensajes', relacion: 'referencia', permitirCifras: false, cifrasEsperadas: [] })
+    .criticos.find(x => x.id !== 'vacio');
+  if (tropieza) return no(`un nombre tropieza con el guardarraíl (${tropieza.id}: ${tropieza.detalle}): el texto del modelo no pasaría la revisión; sale el banco, que enmascara los nombres`);
+  const n = largoPedido === 'corto' ? 3 : modo === 'favor' ? 4 : 3;
+  // Los nombres de verdad (los limpios, los tecleados y el gestor): ningún
+  // nombre de ejemplo comparte una palabra con ellos.
+  const reales = new Set([d.cli, d.tnRef, d.yo, ap.caso.nombre, (entrada.opciones || {}).nombreRef].flatMap(palabrasDe));
+  const k0 = fnv('ej|' + ap.semilla);
+  const clis = nombresDeEjemplo(CLIS_DE_EJEMPLO[tratoDe(d.cli)], n, reales, k0);
+  const refs = d.tnRef ? nombresDeEjemplo(REFS_DE_EJEMPLO[tratoDe(d.tnRef)], n, reales, k0 >>> 4) : [];
+  const armar = (p, i) => {
+    const dEj = { franja: d.franja, tnRef: d.tnRef ? refs[i] : '', cli: clis[i], yo: d.yo, yoPila: d.yoPila };
+    let texto = '';
+    try { texto = renderRecado(p, dEj); } catch (e) { return ''; }
+    return verificarRecado(texto, dEj).length || !ejemploRecadoSirve(texto) ? '' : texto;
+  };
+  // Los que sirven a esta referencia (con nombre o sin él, de noche o de día).
+  const sirve = p => p.modo === modo && (!p.requiere_nombre_ref || d.tnRef) && !(p.sin_noche && d.franja === 'noche');
+  const hoy = fechaDe(r.ahoraMs);
+  const deHoy = e => e.t > 0 && fechaDe(e.t) === hoy;
+  // Cuántas veces se le enseñó hoy cada uno a OTRAS referencias (la guía y los
+  // acompañantes de su última generación) y cuántas se han generado hoy (corre
+  // el orden entre referencias).
+  const enseñadosHoy = {};
+  for (const e of m.estado) if (e.r !== refCode && deHoy(e)) for (const id of new Set([e.id, ...(e.d || [])])) enseñadosHoy[id] = (enseñadosHoy[id] || 0) + 1;
+  const nHoy = m.estado.filter(deHoy).length;
+  const orden = ps => ps.slice().sort((a, b) => ((enseñadosHoy[a.id] || 0) - (enseñadosHoy[b.id] || 0))
+    || (fnv(a.id + '|' + ap.semilla + '|' + fecha + '|' + nHoy) - fnv(b.id + '|' + ap.semilla + '|' + fecha + '|' + nHoy)) || (a.id < b.id ? -1 : 1));
+  // Primero los del largo pedido (el banco pudo cambiar de largo para no
+  // repetirle al teléfono: eso es de su texto, no de cómo se escribe).
+  const otroLargo = largoPedido === 'corto' ? 'normal' : 'corto';
+  const candidatos = [...orden(lista.filter(p => sirve(p) && p.largo === largoPedido)), ...orden(lista.filter(p => sirve(p) && p.largo === otroLargo))];
+  const fuera = new Set([...m.descartadas, ...m.mismoClienteHoy]);
+  const elegidos = [];
+  const tomar = p => {
+    if (elegidos.length >= n || elegidos.some(x => x.p.id === p.id)) return;
+    const texto = armar(p, elegidos.length);
+    if (texto) elegidos.push({ p, texto });
+  };
+  const guia = lista.find(p => p.id === el.id);
+  if (guia) tomar(guia);
+  for (const p of candidatos) if (!fuera.has(p.id)) tomar(p);
+  for (const p of candidatos) tomar(p);
+  if (!elegidos.length) return no(`ningún recado del modo ${modo} sirve de ejemplo`);
+  const ids = elegidos.map(x => x.p.id);
+  // El estado de la guía, con los acompañantes entre las descartadas (si no se
+  // manda, la siguiente generación no los vuelve a enseñar).
+  const estado = el.estado.map(e => (e.r === refCode ? { ...e, d: [...new Set([...(e.d || []), ...ids.filter(id => id !== e.id)])].slice(-8) } : e));
+  const deEjemplo = [...new Set([...clis.slice(0, elegidos.length), ...refs.slice(0, elegidos.length)])];
+  const revision = revisionRecadoIA({ d, modo, largo: largoPedido, nombreRef: (entrada.opciones || {}).nombreRef || '', deEjemplo });
+  // r3 · Lo que el prompt da tal cual lo escoge JS entre las formas de Angel:
+  // en la fase real 1, los cuatro «quedó de avisarle» decían «le agradezco que
+  // se haya ofrecido a avisarle» y los cuatro cierres «ya no le voy a escribir
+  // por este motivo» (r18 y r20, con dos gestores, el mismo cuerpo). Todas
+  // casan QUEDO_TEXTO_RX o CIERRE_TEXTO_RX: el freno sigue reconociéndolas.
+  // La entrada (el saludo), de las formas de sus 31; la petición, con el verbo
+  // de la guía (busque, escriba o marque: la revisión solo exige «por este
+  // mismo número»).
+  const k1 = fnv('frase|' + ap.semilla + '|' + fecha + '|' + nHoy);
+  const entradaR = elegirEntradaRecado({ franja: d.franja, tnRef: d.tnRef, modo, semilla: ap.semilla, fecha, vuelta: nHoy, recientes: m.aperturas || [] });
+  const fraseQuedo = FRASES_QUEDO[k1 % FRASES_QUEDO.length].replace('{cli}', d.cli).replace(/(?<![\p{L}])a el(?![\p{L}])/gu, 'al').replace(/(?<![\p{L}])de el(?![\p{L}])/gu, 'del');
+  const fraseCierre = FRASES_CIERRE[(k1 >>> 3) % FRASES_CIERRE.length];
+  const verbo = ((elegidos[0].texto.match(/me\s+(busque|escriba|marque)\b[^.?]*?por\s+este\s+mismo\s+n[uú]mero/i) || [])[1] || 'busque').toLowerCase();
+  return {
+    de: 'recado-ia', modo, largo: largoPedido, d, entrada: entradaR.texto, fraseQuedo, fraseCierre, verbo,
+    ejemplos: elegidos.map(x => ({ id: x.p.id, largo: x.p.largo, texto: x.texto })),
+    palancas: [...ids.map(id => PALANCA_RECADO + id), PALANCA_RECADO_YA + escribirEstado(estado)],
+    // (r3: lo que va tal cual no cuenta para el calco de un ejemplo.)
+    revision: { ...revision, exentasCalco: modo === 'quedo-de-avisarle' ? [fraseQuedo] : modo === 'cierre' ? [fraseCierre] : [] },
+    deEjemplo, nombres: banco.nombres, yoNombres: banco.yoNombres,
+    respaldo: banco,
+    diag: { ejemplos: ids, guia: el.id, modo, largo: largoPedido, nombreRef: d.tnRef ? 'sí' : 'no', cliente: ap.cliSeguro ? 'trato y pila' : 'nombre completo' },
   };
 }
 

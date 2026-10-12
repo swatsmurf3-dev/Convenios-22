@@ -55,6 +55,33 @@ object HoyContacto {
 
     private fun txt(v: Any?): String = if (v == null) "" else HoyContrato.texto(v).trim()
 
+    /** Compilada una vez: con 1000+ clientes, compilarla en cada uno se notaba. */
+    private val ESPACIOS = Regex("\\s+")
+
+    /**
+     * v462 · Lo que dice Hoy cuando el teléfono no tiene la cartera nativa y
+     * por eso no puede contar a quién contactar (enseña el día por cobro, que
+     * sí llega). La causa se distingue (CLAUDE.md §8):
+     *  · sin sesión nativa: la app sigue con el WebView (más lenta) y Hoy
+     *    solo ve lo del día. Se arregla entrando otra vez con la contraseña:
+     *    queda la sesión nativa y el siguiente arranque apaga el WebView. El
+     *    único camino es «Cambiar de gestor», y al volver a entrar borra en
+     *    ese teléfono la memoria de los mensajes (LoginReglas.PREFIJOS_CARTERA,
+     *    aunque entre el mismo gestor): el aviso lo dice antes de mandarlo ahí.
+     *  · con sesión pero sin cartera todavía: está llegando; no se sugiere nada.
+     * v463 · `conBoton` (Gala.SESION_DESDE_HOY): debajo va «Entrar con tu
+     * contraseña» (SesionDesdeHoy), que abre la sesión sin cambiar de gestor;
+     * el aviso ya no manda a «Cambiar de gestor».
+     */
+    fun avisoSinCartera(sesionNativa: Boolean, conBoton: Boolean = false): String = when {
+        sesionNativa -> "Todavía no llega tu cartera a este teléfono. En cuanto llegue, Hoy cuenta a quién puedes contactar."
+        conBoton -> "Este teléfono no tiene la sesión nativa: Hoy no ve toda tu cartera y la app va más lenta. " +
+            "Entra con tu contraseña para abrirla; no se borra nada."
+        else -> "Este teléfono no tiene la sesión nativa: Hoy no ve toda tu cartera y la app va más lenta. " +
+            "Para arreglarlo: Herramientas → Cambiar de gestor, entra con tu contraseña y vuelve a abrir la app. " +
+            "En este teléfono se borra la memoria de los mensajes."
+    }
+
     /** Los clientes de la cartera cruda (clienteId → mapa de Firebase), en su orden. */
     fun clientes(crudos: List<Pair<String, Map<String, Any?>>>, ahoraMs: Long): List<Cli> = crudos.map { (id, c) ->
         val zona = txt(c["zona"])
@@ -64,7 +91,7 @@ object HoyContacto {
             clienteId = id,
             nombre = ClientesGala.nombreVisible(c["nombre"]),
             numero = ClientesGala.numeroVisible(c["numCliente"]),
-            domicilio = txt(c["domicilio"]).split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" "),
+            domicilio = txt(c["domicilio"]).split(ESPACIOS).filter { it.isNotEmpty() }.joinToString(" "),
             telefono = if (tel.none { it.isDigit() }) "" else tel,
             zonaKey = clave,
             zonaTitulo = if (clave == CarteraContrato.SIN_ZONA) "Sin zona" else zona,

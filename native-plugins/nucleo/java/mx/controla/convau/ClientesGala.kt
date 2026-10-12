@@ -85,6 +85,26 @@ object ClientesGala {
     /** Los números de las pestañas de hoy (clientes distintos). */
     data class CuentaHoy(val todos: Int, val porEscribir: Int, val escritos: Int)
 
+    /**
+     * v469 · Los filtros de la fila (Gala.FILTROS_CONTACTO), uno a la vez.
+     * PLAN-GALA.md §33. Reemplazan Estado, Mensajes y las pestañas de hoy.
+     */
+    enum class Filtro { TODOS, VOLVER, PAGAN_HOY, ESCRITOS, SIN_DEUDA, CONVENIOS }
+
+    /**
+     * v469 · Lo que el teléfono sabe de cada cliente para los filtros. Lo arma
+     * CarteraGala con los intentos (ContactoLector), la cartera cruda y las
+     * marcas de hoy; las reglas de cada uno viven aquí (paraVolver, pagaHoy,
+     * esConvenio).
+     */
+    class Criterios(
+        val volver: (Cli) -> Boolean,
+        val paganHoy: (Cli) -> Boolean,
+        val escrito: (Cli) -> Boolean,
+        val sinDeuda: (Cli) -> Boolean,
+        val convenio: (Cli) -> Boolean,
+    )
+
     /** Cómo se ve la cabecera de un grupo. */
     enum class Cabeza { LETRA, ZONA, TEXTO }
 
@@ -185,6 +205,84 @@ object ClientesGala {
 
     fun porCompletar(c: Cli): Boolean = sinTelefono(c) || sinZona(c)
 
+    // ── v469 · Los filtros por contacto ──────────────────────────────
+
+    /** El nombre del botón (y el título de la lista). */
+    fun nombreFiltro(f: Filtro): String = when (f) {
+        Filtro.TODOS -> "Todos"
+        Filtro.VOLVER -> "Para volver a escribir"
+        Filtro.PAGAN_HOY -> "Pagan hoy"
+        Filtro.ESCRITOS -> "Escritos hoy"
+        Filtro.SIN_DEUDA -> "Sin deuda"
+        Filtro.CONVENIOS -> "Convenios"
+    }
+
+    /** ¿Lo deja pasar el filtro? */
+    fun deja(f: Filtro, c: Cli, k: Criterios): Boolean = when (f) {
+        Filtro.TODOS -> true
+        Filtro.VOLVER -> k.volver(c)
+        Filtro.PAGAN_HOY -> k.paganHoy(c)
+        Filtro.ESCRITOS -> k.escrito(c)
+        Filtro.SIN_DEUDA -> k.sinDeuda(c)
+        Filtro.CONVENIOS -> k.convenio(c)
+    }
+
+    /**
+     * «Para volver a escribir»: ya le escribió (un escrito, un WhatsApp o un
+     * recado en los 30 días que se guardan) y ya pasaron sus 3 días de
+     * descanso (Contacto). Sin intentos no: esos están en Hoy.
+     */
+    fun paraVolver(intentos: List<Contacto.Intento>, ahoraMs: Long, zona: TimeZone): Boolean =
+        Contacto.ultimoDescanso(intentos) != null && Contacto.puedeContactar(intentos, ahoraMs, zona)
+
+    /**
+     * Lo que además pide «Para volver a escribir»: con teléfono, sin «Sin
+     * deuda» vigente, sin «No contactar» y sin liquidar.
+     */
+    fun contactable(c: Cli, sinDeuda: Boolean, noContactable: Boolean): Boolean =
+        !sinTelefono(c) && !sinDeuda && !noContactable && c.estado != "liquidado"
+
+    /** Su día de pago es hoy («Lunes» … «Domingo», como lo guarda la cartera). Un liquidado ya no tiene. */
+    fun pagaHoy(diaPago: Any?, estado: String, ahoraMs: Long, zona: TimeZone): Boolean {
+        if (estado == "liquidado") return false
+        val dia = Cartera.DIAS_SEMANA[(diaPago as? String)?.trim()] ?: return false
+        return java.util.Calendar.getInstance(zona).apply { timeInMillis = ahoraMs }.get(java.util.Calendar.DAY_OF_WEEK) - 1 == dia
+    }
+
+    /**
+     * La línea del renglón en «Para volver a escribir»: corta, porque va junto
+     * al número de cliente («Hace 4 días», como «Escrito 10:42»), y lo que lee
+     * TalkBack («Último intento: jueves 1 (hace 4 días)»). null sin intentos.
+     */
+    fun notaVolver(intentos: List<Contacto.Intento>, ahoraMs: Long, zona: TimeZone): Pair<String, String>? {
+        val u = Contacto.ultimoDescanso(intentos) ?: return null
+        val dias = ((Contacto.inicioDelDia(ahoraMs, zona) - Contacto.inicioDelDia(u.ms, zona)) / 86_400_000L).toInt()
+        val corto = when {
+            dias <= 0 -> "Hoy"
+            dias == 1 -> "Ayer"
+            else -> "Hace $dias días"
+        }
+        return corto to Contacto.ultimoIntentoTexto(intentos, ahoraMs, zona)
+    }
+
+    /** Convenio = todo lo que no es de la ruta del banco (`tipo` vacío o distinto de «ruta»). */
+    fun esConvenio(tipo: Any?): Boolean = (tipo as? String)?.trim() != "ruta"
+
+    /**
+     * Cuántos deja cada filtro en la lista abierta, sin la búsqueda (los
+     * números no cambian mientras se escribe). Cada cliente cuenta una vez.
+     */
+    fun cuentaFiltros(lista: Lista, clientes: List<Cli>, k: Criterios): Map<Filtro, Int> {
+        val n = IntArray(Filtro.values().size)
+        val vistos = HashSet<String>()
+        for (c in clientes) {
+            if (lista == Lista.COMPLETAR && !porCompletar(c)) continue
+            if (!vistos.add(c.clienteId)) continue
+            for (f in Filtro.values()) if (deja(f, c, k)) n[f.ordinal]++
+        }
+        return Filtro.values().associateWith { n[it.ordinal] }
+    }
+
     // ─────────────────────────────────────────────────────────────────
     // PARA ATENDER
     // ─────────────────────────────────────────────────────────────────
@@ -259,6 +357,9 @@ object ClientesGala {
         hecho: (Cli) -> Boolean = { false },
         /** v458 · Fuera de «Por escribir» sin estar escritos: los «Sin deuda» vigentes (SinDeuda). */
         fueraDePorEscribir: (Cli) -> Boolean = { false },
+        /** v469 · El filtro de la fila y con qué se decide (Gala.FILTROS_CONTACTO). Sin criterios, Todos. */
+        filtro: Filtro = Filtro.TODOS,
+        criterios: Criterios? = null,
     ): Resultado {
         val buscando = limpio(busqueda).isNotEmpty()
         var cs = filtrar(lista, clientes, estado, mensajes, conMensaje)
@@ -267,6 +368,10 @@ object ClientesGala {
             Hoy.POR_ESCRIBIR -> cs.filter { !hecho(it) && !fueraDePorEscribir(it) }
             Hoy.ESCRITOS -> cs.filter { hecho(it) }
         }
+        val f = if (criterios == null) Filtro.TODOS else filtro
+        if (criterios != null && f != Filtro.TODOS) cs = cs.filter { deja(f, it, criterios) }
+        // v469 · «Para volver a escribir» y «Pagan hoy» van por zona: así se trabaja la calle.
+        val porZona = (f == Filtro.VOLVER || f == Filtro.PAGAN_HOY) && lista == Lista.TODOS
         val ordenados = ordenar(cs)
 
         val grupos = ArrayList<Triple<Item.Grupo, List<Pair<Cli, CarteraTodos.Renglon>>, Boolean>>()
@@ -289,7 +394,7 @@ object ClientesGala {
                 if (tel.isNotEmpty()) grupos.add(Triple(Item.Grupo("SIN TELÉFONO", clientes(tel.size), tipo, null), tel, false))
                 if (zona.isNotEmpty()) grupos.add(Triple(Item.Grupo("SIN ZONA", clientes(zona.size), tipo, null), zona, false))
             }
-            estado == "vencido" && !buscando -> {
+            (estado == "vencido" || porZona) && !buscando -> {
                 tipo = Cabeza.ZONA
                 val por = LinkedHashMap<String, MutableList<Pair<Cli, CarteraTodos.Renglon>>>()
                 val nombres = HashMap<String, String>()
@@ -310,6 +415,17 @@ object ClientesGala {
                     val g = por.getValue(k)
                     grupos.add(Triple(Item.Grupo(nombres.getValue(k), clientes(g.size), tipo, k), g, true))
                 }
+            }
+            f == Filtro.CONVENIOS && !buscando -> {
+                // v469 · Los convenios: los vencidos arriba y los demás A–Z, con su etiqueta.
+                tipo = Cabeza.TEXTO
+                val v = ordenados.filter { it.first.estado == "vencido" }
+                val resto = ordenados.filter { it.first.estado != "vencido" }
+                if (v.isNotEmpty()) grupos.add(Triple(Item.Grupo("VENCIDOS", clientes(v.size), tipo, null), v, true))
+                if (resto.isNotEmpty()) grupos.add(Triple(
+                    Item.Grupo(if (v.isNotEmpty()) "LOS DEMÁS · A–Z" else "DE LA A A LA Z", clientes(resto.size), tipo, null),
+                    resto, true
+                ))
             }
             else -> {
                 tipo = Cabeza.LETRA
@@ -361,6 +477,7 @@ object ClientesGala {
             lista == Lista.ZONA -> zona
             lista == Lista.COMPLETAR -> "Por completar"
             buscando -> "Resultados"
+            f != Filtro.TODOS -> nombreFiltro(f)
             TITULO_ESTADO[estado] != null -> TITULO_ESTADO.getValue(estado)
             mensajes == Mensajes.SIN -> "Sin mensaje"
             mensajes == Mensajes.CON -> "Con mensaje"
@@ -370,6 +487,8 @@ object ClientesGala {
         }
         val deCuantos = if (filtrados == base) clientes(base) else miles(filtrados) + " de " + miles(base)
         val como = when {
+            // v469 · En una zona o buscando, el título no dice el filtro: lo dice aquí.
+            f != Filtro.TODOS && (lista == Lista.ZONA || buscando) -> SEP + nombreFiltro(f)
             tipo == Cabeza.ZONA -> SEP + "por zona"
             conIndice -> SEP + "de la A a la Z"
             else -> ""
@@ -385,6 +504,11 @@ object ClientesGala {
         val b = citar(busqueda)
         val vacioTitulo = when {
             buscando -> "Nadie con «$b»"
+            f == Filtro.VOLVER -> "Nadie para volver a escribir"
+            f == Filtro.PAGAN_HOY -> "Nadie paga hoy"
+            f == Filtro.ESCRITOS -> "Todavía nadie hoy"
+            f == Filtro.SIN_DEUDA -> "Nadie sin deuda"
+            f == Filtro.CONVENIOS -> "Sin convenios"
             filtros.isEmpty() && hoy == Hoy.ESCRITOS -> "Todavía nadie hoy"
             filtros.isEmpty() && hoy == Hoy.POR_ESCRIBIR -> "Ya no falta nadie"
             filtros.isNotEmpty() -> "Nadie con esos filtros"
@@ -393,6 +517,13 @@ object ClientesGala {
             else -> "Sin clientes"
         }
         val vacioTexto = when {
+            buscando && f != Filtro.TODOS ->
+                "Nadie coincide con «$b» en «" + nombreFiltro(f) + "». Toca «Todos» para buscar en toda la lista."
+            f == Filtro.VOLVER -> "Aquí salen a los que ya les escribiste y ya pasaron sus 3 días de descanso."
+            f == Filtro.PAGAN_HOY -> "Aquí salen los que tienen hoy su día de pago."
+            f == Filtro.ESCRITOS -> "Aquí salen los clientes a los que hoy les mandes un mensaje."
+            f == Filtro.SIN_DEUDA -> "Aquí salen los que marcas «Sin deuda» en su ficha, hasta su día de pago."
+            f == Filtro.CONVENIOS -> "Aquí salen los clientes que no son de la ruta del banco."
             buscando && filtros.isNotEmpty() ->
                 "Nadie coincide con «$b» con el filtro $filtros. Quita los filtros con la ✕."
             buscando ->

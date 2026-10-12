@@ -18,7 +18,10 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         busqueda: String = "",
         clientes: List<HoyContrato.Cliente> = CarteraDePrueba.hoy,
         ruta: String = HoyDirecto.ultimaRutaJson,
+        /** v470 · Cómo abre la ruta: «lista» (lo de siempre) o «mapa». */
+        vistaRuta: String = "lista",
     ): HoySheet {
+        mx.controla.convau.PrefsNativas.contexto()?.let { mx.controla.convau.GalaEstado.ponerVistaRuta(it, vistaRuta) }
         // Lo mismo que HoyDirecto.datosNativos, con «ahora» fijo.
         val c = if (busqueda.isEmpty()) HoyContrato.armar(clientes, CarteraDePrueba.AHORA)
         else HoyContrato.armarEn(clientes, CarteraDePrueba.AHORA,
@@ -34,6 +37,10 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         )
         // Gala: la hora del saludo y la conexión, fijas como «ahora».
         HoyPantallaGala.relojFijo = CarteraDePrueba.AHORA
+        // v462 · Hoy por contacto en el hilo de la pantalla (si no, la foto sale antes del cálculo).
+        HoyPantallaGala.sincrono = true
+        HoyPantallaGala.ultimoContacto = null
+        HoyPantallaGala.topeZona = 40
         Montaje.poner(FirebaseNativeBridge, "conectado", true)
         // La campana con pendientes (en el teléfono la cuenta PendientesNativo).
         Montaje.poner(mx.controla.convau.CampanaNav, "pendientes", 5)
@@ -230,6 +237,39 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         foto(raiz)
     }
 
+    /** v465 · Lo que se hizo desde el otro teléfono del gestor: una parada y tres de la zona más larga, escritos. */
+    private fun desdeOtroTelefono(act: HoySheet): String {
+        val d = Montaje.leer(gala(act), "dia") as mx.controla.convau.HoyGala.Dia
+        val z = d.zonas.filter { it.porContacto }.maxByOrNull { it.faltan }!!
+        val E = mx.controla.convau.Contacto.Tipo.ESCRITO
+        val a = CarteraDePrueba.AHORA
+        val min = 60_000L
+        val l = LinkedHashMap<String, List<mx.controla.convau.Contacto.Intento>>()
+        d.paradas.getOrNull(0)?.let { l[it.clienteId] = listOf(mx.controla.convau.Contacto.Intento(E, a - 45 * min)) }
+        z.porVisitar.take(3).forEachIndexed { i, c -> l[c.clienteId] = listOf(mx.controla.convau.Contacto.Intento(E, a - (30 - 5 * i) * min)) }
+        intentosDeOtroTelefono(l)
+        Montaje.llamar(gala(act), "repintarMarcas")
+        return z.clave
+    }
+
+    @Test fun galaContactoCompartido() {
+        soloGala()
+        val act = abrir()
+        desdeOtroTelefono(act)
+        foto(Montaje.raiz(act))
+    }
+
+    @Test fun galaContactoCompartidoZona() {
+        soloGala()
+        val act = abrir()
+        val clave = desdeOtroTelefono(act)
+        val raiz = Montaje.raiz(act)
+        Montaje.llamar(gala(act), "abrirZona", clave)
+        Reloj.asentar(raiz)
+        Montaje.llamar(gala(act), "elegirPestana", true)
+        foto(raiz)
+    }
+
     /** v458 · La ruta con la segunda parada marcada sin deuda. */
     @Test fun galaRutaSinDeuda() {
         soloGala()
@@ -240,6 +280,131 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         val act = abrir()
         Montaje.llamar(gala(act), "abrirRuta")
         foto(Montaje.raiz(act))
+    }
+
+    // ── v470 · La ruta en el mapa y «Dónde pararme» (Gala.MAPA_RUTA) ──
+
+    /**
+     * La ruta con la casa (domLat/domLng) inventada alrededor de Ciudad Victoria:
+     * las paradas 1 a 5 en una cuadra, la 6 a la 8 en otra, las demás
+     * sueltas y las dos últimas sin punto (salen en «sin ubicación»).
+     * Paparazzi no dibuja Google Maps: el mapa sale de un solo tono.
+     */
+    private fun rutaConPuntos(): List<String> {
+        val ids = mx.controla.convau.RutaBanco.lista(CarteraDePrueba.crudos).map { it["clienteId"] as String }
+        val m = 6371000.0 * Math.PI / 180
+        fun punto(i: Int): Pair<Double, Double>? {
+            val (este, norte) = when (i) {
+                0 -> -60.0 to 20.0; 1 -> 40.0 to 70.0; 2 -> 0.0 to -80.0; 3 -> 70.0 to -30.0; 4 -> -20.0 to 60.0
+                5 -> 600.0 to 400.0; 6 -> 690.0 to 450.0; 7 -> 640.0 to 330.0
+                else -> if (i >= ids.size - 2) return null else (-500.0 + 230.0 * i) to (-700.0 + 90.0 * (i % 4))
+            }
+            return (23.7330 + norte / m) to (-99.1640 + este / (m * Math.cos(Math.toRadians(23.7330))))
+        }
+        val porId = ids.withIndex().associate { (i, id) -> id to punto(i) }
+        val lista = CarteraDePrueba.crudos.map { (k, c) ->
+            val pt = porId[k]
+            if (pt == null) k to c else k to (c + mapOf("domLat" to pt.first, "domLng" to pt.second))
+        }
+        Montaje.poner(FirebaseNativeBridge, "clientesCrudos", lista)
+        mx.controla.convau.HoyRutaMapa.sinMapa = true
+        mx.controla.convau.HoyRutaMapa.yoFijo = null
+        mx.controla.convau.HoyRutaMapa.deshacerMs = 0L
+        mx.controla.convau.PrefsNativas.contexto()?.let { mx.controla.convau.GalaEstado.ponerGestionadosRuta(it, emptySet()) }
+        return ids
+    }
+
+    @Test fun galaRutaMapa() {
+        soloGala()
+        val ids = rutaConPuntos()
+        val act = abrir(vistaRuta = "mapa")
+        Montaje.llamar(gala(act), "abrirRuta")
+        Montaje.llamar(Montaje.leer(gala(act), "mapaRuta")!!, "elegir", ids[2])
+        foto(Montaje.raiz(act))
+    }
+
+    @Test fun galaRutaDondePararme() {
+        soloGala()
+        rutaConPuntos()
+        val act = abrir(vistaRuta = "mapa")
+        Montaje.llamar(gala(act), "abrirRuta")
+        Montaje.llamar(Montaje.leer(gala(act), "mapaRuta")!!, "alternarDonde")
+        foto(Montaje.raiz(act))
+    }
+
+    @Test fun galaRutaDondeSiguiente() {
+        soloGala()
+        rutaConPuntos()
+        val act = abrir(vistaRuta = "mapa")
+        Montaje.llamar(gala(act), "abrirRuta")
+        val mapa = Montaje.leer(gala(act), "mapaRuta")!!
+        Montaje.llamar(mapa, "alternarDonde")
+        // «Ya los gestioné»: sale la siguiente área y la barra para deshacer.
+        Montaje.llamar(mapa, "yaLosGestione")
+        foto(Montaje.raiz(act))
+    }
+
+    /**
+     * v472 · Con los nombres abiertos (tocar «Ver nombres»). En las tres de
+     * «Dónde pararme», la marca «Párate aquí» va en medio de lo que se ve del
+     * mapa: si quedara detrás de la tarjeta, la foto lo enseña.
+     */
+    @Test fun galaRutaDondeNombres() {
+        soloGala()
+        rutaConPuntos()
+        val act = abrir(vistaRuta = "mapa")
+        Montaje.llamar(gala(act), "abrirRuta")
+        val mapa = Montaje.leer(gala(act), "mapaRuta")!!
+        Montaje.llamar(mapa, "alternarDonde")
+        Montaje.llamar(mapa, "alternarNombres")
+        foto(Montaje.raiz(act))
+    }
+
+    /**
+     * v462 · Sin la cartera nativa (García, Honor X8: sin sesión nativa): el
+     * día por cobro que sí llega y, debajo de la cifra, en ámbar, por qué y
+     * qué hacer. Antes: «Hoy puedes contactar a» solo con las paradas.
+     */
+    @Test fun galaSinCartera() {
+        soloGala()
+        Montaje.poner(mx.controla.convau.FirebaseNativeBridge, "clientesCrudos", null)
+        foto(Montaje.raiz(abrir()))
+    }
+
+    /** v463 · «Entrar con tu contraseña»: la ventana que abre el botón del aviso, encima de Hoy. */
+    @Test fun galaSesionDialogo() {
+        soloGala()
+        Montaje.poner(mx.controla.convau.FirebaseNativeBridge, "clientesCrudos", null)
+        val act = abrir()
+        val raiz = Montaje.raiz(act)
+        check(act.findViewById<android.view.View>(R.id.hygSesion).visibility == android.view.View.VISIBLE) {
+            "sin sesión nativa, el aviso de Hoy tenía que traer el botón"
+        }
+        fotoDialogo(act, raiz) { Montaje.llamar(gala(act), "abrirSesion") }
+    }
+
+    /** v462 · Una zona larga enseña `topeZona` y abajo «Ver más» (aquí 8, para que quepa en la foto). */
+    @Test fun galaZonaVerMas() {
+        soloGala()
+        val act = abrir()
+        HoyPantallaGala.topeZona = 8
+        val raiz = Montaje.raiz(act)
+        val clave = zonaMasLarga(act)
+        val dia = Montaje.leer(gala(act), "dia") as mx.controla.convau.HoyGala.Dia
+        val total = dia.zonas.first { it.clave == clave }.porVisitar.size
+        check(total > 16) { "la zona más larga de la cartera de prueba tiene $total: no alcanza para «Ver más» dos veces" }
+        Montaje.llamar(gala(act), "abrirZona", clave)
+        Reloj.asentar(raiz)
+        val lista = act.findViewById<android.widget.LinearLayout>(R.id.hygZonaLista)
+        check(lista.childCount == 9) { "esperaba 8 renglones y «Ver más»: ${lista.childCount}" }
+        // Un toque: 16 renglones y otra vez «Ver más».
+        lista.getChildAt(8).performClick()
+        Reloj.asentar(raiz)
+        check(lista.childCount == 17) { "después de «Ver más» esperaba 16 renglones y el botón: ${lista.childCount}" }
+        act.findViewById<androidx.core.widget.NestedScrollView>(R.id.hygZona).scrollTo(0, lista.bottom)
+        Reloj.asentar(raiz)
+        foto(raiz)
+        HoyPantallaGala.topeZona = 40
     }
 
     @Test fun galaConveniosDeHoy() {

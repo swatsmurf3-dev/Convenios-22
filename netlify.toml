@@ -38,8 +38,12 @@
 # v457: armar-prompt importa netlify/lib/recados-banco.mjs (el banco de
 # recados a las referencias, que el modo final entrega sin modelo). Si
 # faltara, la función no cargaría y todo caería al respaldo del teléfono.
+#
+# v460: armar-prompt importa netlify/lib/ejemplos-angel.mjs (los ejemplos de
+# Angel en el prompt del cobro; el banco queda de respaldo). Si faltara, la
+# función no cargaría y la hoja de Kotlin se quedaría sin mensaje.
 [functions]
-  included_files = ["www/ia-nucleo.js", "www/ia-guardrail.js", "www/ia-entrada.js", "www/ia-salida.js", "www/ia-nucleo-neg.js", "www/ia-nucleo-dir.js", "www/ia-nucleo-legal.js", "www/ia-nucleo-escaneo.js", "netlify/lib/callmebot.mjs", "netlify/lib/firebase-lectura.mjs", "netlify/lib/texto-aviso.mjs", "netlify/lib/repartir.mjs", "netlify/lib/prompt-gestor.mjs", "netlify/lib/banco-angel.mjs", "netlify/lib/recados-banco.mjs"]
+  included_files = ["www/ia-nucleo.js", "www/ia-guardrail.js", "www/ia-entrada.js", "www/ia-salida.js", "www/ia-nucleo-neg.js", "www/ia-nucleo-dir.js", "www/ia-nucleo-legal.js", "www/ia-nucleo-escaneo.js", "netlify/lib/callmebot.mjs", "netlify/lib/firebase-lectura.mjs", "netlify/lib/texto-aviso.mjs", "netlify/lib/repartir.mjs", "netlify/lib/prompt-gestor.mjs", "netlify/lib/banco-angel.mjs", "netlify/lib/recados-banco.mjs", "netlify/lib/ejemplos-angel.mjs"]
 
 # ── AVISO AUTOMÁTICO POR WHATSAPP ───────────────────────────────────
 # Cada hora en punto, todo el día. En la mayoría de los pases no manda

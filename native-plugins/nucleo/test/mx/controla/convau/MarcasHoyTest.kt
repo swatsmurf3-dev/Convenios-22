@@ -94,6 +94,12 @@ class MarcasHoyTest {
         assertNull(MarcasHoy.leerLugar(g, ms(7, 8, 0), zona))
         assertNull(MarcasHoy.leerLugar("{}", ahora, zona))
         assertNull(MarcasHoy.leerLugar(null, ahora, zona))
+        // v469 · Guarda el filtro de la fila; uno guardado antes de la v469 abre en Todos.
+        val conFiltro = l.copy(filtro = ClientesGala.Filtro.VOLVER)
+        assertEquals(conFiltro, MarcasHoy.leerLugar(MarcasHoy.guardarLugar(conFiltro), ahora, zona))
+        val viejo = g.replace(",\"filtro\":\"TODOS\"", "")
+        assertTrue(!viejo.contains("filtro"))
+        assertEquals(ClientesGala.Filtro.TODOS, MarcasHoy.leerLugar(viejo, ahora, zona)?.filtro)
     }
 
     @Test fun elSiguienteSinMarca() {
@@ -175,5 +181,27 @@ class MarcasHoyTest {
         assertEquals(MarcasHoy.Linea("WhatsApp 10:05", MarcasHoy.Icono.WHATSAPP, false, "WhatsApp 10:05"),
             MarcasHoy.linea(MarcasHoy.Estado(MarcasHoy.Tipo.WHATSAPP, ms(6, 10, 5)), ahora, zona, conSeguimiento = false))
         assertNull(MarcasHoy.linea(MarcasHoy.NADA, ahora, zona, conSeguimiento = true))
+    }
+
+    @Test fun marcaDesdeIntentos() {
+        // v465 · Lo que llega de otro teléfono: solo lo de hoy, la hora más nueva de cada tipo; el recado no es marca.
+        val E = Contacto.Tipo.ESCRITO
+        val l = listOf(
+            Contacto.Intento(E, ms(5, 18, 0)),                         // ayer: no cuenta
+            Contacto.Intento(Contacto.Tipo.VISTA, ms(6, 9, 0)),
+            Contacto.Intento(E, ms(6, 10, 0)),
+            Contacto.Intento(E, ms(6, 10, 42)),
+            Contacto.Intento(Contacto.Tipo.RECADO, ms(6, 10, 50), "Ana"),
+        )
+        assertEquals(MarcasHoy.Marca(vista = ms(6, 9, 0), escrito = ms(6, 10, 42)), MarcasHoy.deIntentos(l, ahora, zona))
+        assertNull(MarcasHoy.deIntentos(l.take(1), ahora, zona))
+        assertNull(MarcasHoy.deIntentos(listOf(Contacto.Intento(Contacto.Tipo.RECADO, ms(6, 9, 0))), ahora, zona))
+        // Unir: la más nueva de cada tipo; con una sola, esa.
+        val a = MarcasHoy.Marca(vista = ms(6, 9, 0), escrito = ms(6, 10, 0))
+        val b = MarcasHoy.Marca(escrito = ms(6, 10, 42), whatsapp = ms(6, 8, 0))
+        assertEquals(MarcasHoy.Marca(ms(6, 9, 0), ms(6, 10, 42), ms(6, 8, 0)), MarcasHoy.unir(a, b))
+        assertEquals(a, MarcasHoy.unir(a, null))
+        assertEquals(b, MarcasHoy.unir(null, b))
+        assertNull(MarcasHoy.unir(null, null))
     }
 }

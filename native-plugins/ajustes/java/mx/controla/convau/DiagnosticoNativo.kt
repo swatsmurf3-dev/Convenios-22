@@ -127,10 +127,14 @@ object DiagnosticoNativo {
         sb.append("\nCaché en disco: ").append(t(d["persistencia"]).ifEmpty { "—" })
         sb.append("\nClientes leídos: ").append(if (d["conteoClientes"] != null && conteo >= 0) conteo.toString() else "—")
         val nodos = m(d["nodos"])
-        val nombres = linkedMapOf("compromisos" to "compromisos", "plantillasMensajes" to "plantillas", "zonas" to "zonas", "fotosMini" to "miniaturas")
+        val nombres = linkedMapOf("compromisos" to "compromisos", "plantillasMensajes" to "plantillas", "zonas" to "zonas", "fotosMini" to "miniaturas",
+            ContactoCompartido.NODO to "intentos compartidos")
         val partes = nombres.keys.filter { nodos[it] != null }.map { k ->
             val x = m(nodos[k])
             when {
+                // v465 · Sin la regla del nodo nuevo: qué falta y dónde está.
+                k == ContactoCompartido.NODO && t(x["error"]).contains("ermission") ->
+                    nombres[k] + " ⚠️ " + t(x["error"]) + " — falta la regla " + ContactoCompartido.NODO + " en Firebase (REGLAS-FIREBASE.txt)"
                 t(x["error"]).isNotEmpty() -> nombres[k] + " ⚠️ " + t(x["error"])
                 !b(x["leido"]) -> nombres[k] + " —"
                 else -> nombres[k] + " " + (if (n(x["hijos"]) >= 0) n(x["hijos"]) else 0)
