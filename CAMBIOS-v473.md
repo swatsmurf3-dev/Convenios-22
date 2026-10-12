@@ -50,6 +50,16 @@ En `native-plugins/gala/java/mx/controla/convau/Gala.kt`:
   - la cifra, el letrero y el tono de cada caso;
   - textos sin vacíos.
 - Se corrieron aquí, antes de la compilación completa: 7 de 7 en verde, con las 5 de `MapaRutaTest`.
+- Fotos de Paparazzi nuevas, revisadas en normal y en Modo Sol:
+  - `galaTablero`: los cinco atajos, con «Cerca» después de «Ruta»; caben;
+  - `galaCerca`: «Cerca de ti», sin «Lista | Mapa» ni «Dónde pararme», «15 clientes a menos de 1 km»,
+    los 3 más cercanos y «Ver los 15»;
+  - `galaCercaTodos`: la lista completa con su scroll y «Ocultar»;
+  - `galaCercaCliente`: la tarjeta del más cercano, con el aro naranja, «a 70 m · Centro», «paga el
+    martes», WhatsApp, «Cómo llegar» y «Ficha»;
+  - `galaCercaNadie`: desde Jaumave, «Nadie de tu cartera a menos de 1 km.» y el más cercano.
+- `herramientas/compilar-local.py` completo **en verde** en 6.7 min: los 64 pasos que corre aquí (de los
+  70 del CI), hasta el APK y su verificación, con las 534 pruebas JUnit (42 clases).
 - Validadores en verde: `balance-kotlin`, `referencias-kotlin`, `referencias-xml`, `silencios`,
   `sol-gala`, `hilos`, `ciclo-de-vida`, `marco-que-crece` e `include-pisa-id`.
 
