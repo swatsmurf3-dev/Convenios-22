@@ -39,6 +39,8 @@ abstract class Base(modoSol: Boolean = false) {
             } catch (_: NoSuchFieldException) {}
         }
         TimeZone.setDefault(CarteraDePrueba.ZONA_HORARIA)
+        // v474 · El mapa de las zonas, con el mosaico salvo en la foto que lo pide (zonasEnElMapa).
+        mx.controla.convau.ZonasMapaGala.sinMapa = false
         // La cartera "leída" por el puente nativo, como tras la primera lectura.
         Montaje.poner(FirebaseNativeBridge, "clientesHoy", CarteraDePrueba.hoy)
         Montaje.poner(FirebaseNativeBridge, "clientesCrudos", CarteraDePrueba.crudos)

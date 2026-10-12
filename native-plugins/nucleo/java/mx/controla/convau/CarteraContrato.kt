@@ -533,8 +533,8 @@ object CarteraContrato {
     /** JSON.stringify de un número: NaN e Infinity viajan como null. */
     private fun numeroAJson(d: Double): Any? = if (d.isNaN() || d.isInfinite()) null else d
 
-    /** `c.zona || '__sin_zona__'` como clave de objeto (String(zona)). */
-    private fun claveZona(zona: Any?): String = if (HoyContrato.verdadero(zona)) HoyContrato.texto(zona) else SIN_ZONA
+    /** `c.zona || '__sin_zona__'` como clave de objeto (String(zona)). v474: la usa también ZonasPrecisas (internal). */
+    internal fun claveZona(zona: Any?): String = if (HoyContrato.verdadero(zona)) HoyContrato.texto(zona) else SIN_ZONA
 
     /** index.html — _clienteCarteraAJson, sin fotoMiniDataUrl. */
     private fun clienteAJson(c: Cli, esEcoZona: Boolean, estado: String): Map<String, Any?> {

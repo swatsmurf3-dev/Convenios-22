@@ -1571,7 +1571,81 @@ tiene ajustes de distancia ni de quiénes entran; no cambia Hoy, la ruta ni «D�
   (Paparazzi no dibuja Google Maps);
 - `compilar-local.py` completo.
 
-## 36. Decisiones y por qué
+## 36. v474 · Las zonas en el mapa (`Gala.ZONAS_EN_MAPA`)
+
+Lo pidió Angel (12-oct): «para cambiar el mapa de cartera, teniendo este Google Maps, ¿puede ser más
+precisa las zonas y sus divisiones?». Sobre la comparación (los 215 clientes del Backup), dijo «Sí hazlo y
+cuando acabes haz merge».
+
+**Por qué el mosaico no es preciso.** `MapaZonasView` reparte el plano con UN punto por zona (su centro):
+la raya entre dos zonas es la mitad del camino entre centros, no tiene que ver con dónde viven los
+clientes. En la comparación, 17 de 166 clientes quedaban dibujados fuera de su zona.
+
+**Qué cambia.** En Clientes → Zonas → «Mapa», en lugar del mosaico, el mapa de Google (vista normal, sin
+map ID) con cada zona dibujada desde las casas de sus clientes:
+- a cada cliente le toca el pedazo de mapa más cerca de él que de cualquier otro cliente, hasta **350 m**;
+- los pedazos de los clientes de una misma zona se juntan; la **raya entre dos zonas** pasa justo entre
+  sus clientes, y por fuera la zona termina a 350 m de su último cliente;
+- un cliente con la zona equivocada sale como una **isla** de su color dentro de la otra zona; una zona con
+  clientes en dos lugares, en dos pedazos;
+- el color de cada zona es el de siempre (`GalaJoyas`), a media transparencia, con su raya más oscura;
+- cada zona lleva su etiqueta: un punto de su color, su nombre y cuántos clientes tiene (el total de la
+  cartera, el mismo de la lista), en el cliente más cercano al centro de la zona (cae dentro de ella);
+- las etiquetas no se enciman: de la zona con más clientes a la de menos, cada una va centrada, una
+  etiqueta arriba o una abajo (la primera que no pise a otra); la que se sale por un lado se corre hacia
+  adentro; la que no cabe en ningún lado no sale y aparece al acercar (se acomodan cada vez que el mapa
+  se detiene).
+
+**Tocar.** Una zona (o su etiqueta) abre su lista, como el mosaico. El punto tocado es de la zona de su
+cliente más cercano si está a 350 m o menos (la misma regla del dibujo). Se mueve arrastrando y se
+acerca con dos dedos; mientras se toca el mapa, la página no se desliza.
+
+**El tamaño.** El alto sale del ancho: 5 de alto por 4 de ancho (la maqueta aprobada), y nunca más de 6
+décimos de la pantalla, para que siempre quede página que tocar arriba o abajo del mapa. El encuadre, una
+vez al abrir: la ciudad; después el mapa se queda donde lo dejó el gestor.
+
+**Lo de abajo del mapa.** Las fichas de siempre, con:
+- las zonas lejanas (su centro a más de **10 km** del centro de la cartera, como Jaumave): siguen en el
+  mapa, pero el encuadre es el de la ciudad;
+- las zonas sin ningún cliente con punto;
+- «Sin zona», al final (no es un lugar: no se dibuja).
+El rótulo dice lo que hay: «Fuera de la ciudad», «Sin ubicar en el mapa» o los dos.
+
+**Quién lo ve.** Angel y Angel Pruebas (`MapaRuta.permitido`), con la llave del mapa. Sin llave o sin los
+servicios de Google, el mosaico de siempre. Los demás gestores, el mosaico.
+
+**Precisión.** Tan precisa como las coordenadas de los clientes (`domLat`/`domLng`, las de
+`Cliente_CreditoCU` que pone la carga). No usa los límites oficiales de las colonias.
+
+**Cómo se dibuja.**
+- nucleo · `ZonasPrecisas` (Kotlin puro, JUnit):
+  - la celda de cada cliente: un círculo de 350 m (polígono inscrito) recortado por la mediatriz con cada
+    vecino a menos de 700 m;
+  - cada lado sabe si es raya de zona (vecino de otra zona o el borde de afuera);
+  - las zonas (cuántos, etiqueta, en la ciudad o lejos), el recuadro de la ciudad y la zona de un punto;
+  - dónde va cada etiqueta (`acomodar`): centrada, arriba, abajo, corrida en la orilla o escondida.
+- dos tiempos: el resumen (zonas, etiquetas, toque, encuadre y fichas) sale al momento; las celdas, que
+  con 700 clientes ya pesan, en su hilo. Una carga nueva con los mismos clientes, zonas, puntos y colores
+  (un pago registrado) no recalcula nada.
+- cartera:
+  - `ZonasDibujo` pinta las celdas y las rayas con Canvas;
+  - `ZonasTeselas` lo sirve al mapa como capa de teselas, nítida en cualquier acercamiento;
+  - `ZonasMapaGala` lleva el mapa, las etiquetas, el toque y el ciclo de vida;
+  - `ZonasMapaMarco` da el alto y no deja que la página se robe el arrastre.
+- si algo falla (crear el mapa, cargarlo, calcular las celdas), queda en la Traza y va el mosaico.
+
+**Interruptor:** `ZONAS_EN_MAPA` en false = el mosaico de la v473.
+
+**Cómo se comprueba:**
+- `ZonasPrecisasTest`: la mediatriz entre dos zonas y la zona de un punto; el radio de la celda; qué lados
+  son raya; la isla; la zona lejana y el recuadro de la ciudad; el recuadro del resumen es el de las
+  celdas; dos cargas con los mismos clientes son iguales; qué clientes entran; dónde va cada etiqueta;
+  vacío;
+- foto de Clientes con las zonas dibujadas (Paparazzi no dibuja Google Maps: la foto pinta el dibujo de
+  las zonas solo, con una isla y una zona lejana en las fichas), en normal y en Modo Sol;
+- `compilar-local.py` completo.
+
+## 37. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -1725,3 +1799,15 @@ tiene ajustes de distancia ni de quiénes entran; no cambia Hoy, la ruta ni «D�
   sola mientras uno camina se toca mal con una mano: el renglón que ibas a tocar se mueve.
 - **v473 · Los no contactables no salen cerca.** «Cerca» es para ir a ver; a quien no se le contacta no
   se le visita.
+- **v474 · Las zonas se dibujan desde cada cliente, no desde su centro.** Con un punto por zona, la raya es
+  la mitad del camino entre centros y deja clientes fuera de su zona (17 de 166 en la comparación). Con la
+  celda de cada cliente, ninguno queda fuera y el que tiene la zona equivocada se ve como isla.
+- **v474 · 350 m alrededor de cada cliente.** Lo bastante para que una zona se lea como zona y no como
+  puntos sueltos, y lo bastante poco para que no se coma terreno vacío ni el cerro.
+- **v474 · Las zonas por teselas y no por polígonos de Google.** Con 700 clientes serían cientos de
+  polígonos y miles de rayas sueltas; las teselas se dibujan con Canvas, salen nítidas a cualquier
+  acercamiento y el mismo dibujo sirve para la foto de Paparazzi.
+- **v474 · Una etiqueta que no cabe se corre, y si no, se esconde.** Encimadas no se leen ninguna. En la
+  foto, con solo esconder salían 6 de 11; corriéndolas una etiqueta arriba o abajo, las 11. Se corren
+  moviendo el punto de la marca (no su ancla, que en Google Maps va de 0 a 1 y solo alcanza media
+  etiqueta): lo que se toca sigue siendo la pastilla.

@@ -399,11 +399,23 @@ class CarteraSheet : AppCompatActivity(), CampanaNav.Propia {
 
     override fun onResume() {
         super.onResume()
+        // v474 · El mapa de Google de las zonas (MapView) sigue el ciclo de vida de la pantalla.
+        gala?.alReanudar()
         try {
             gala?.alVolver()
         } catch (err: Throwable) {
             Traza.anota("CarteraSheet.galaAlVolver", err)
         }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        gala?.alPausar()
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        gala?.pocaMemoria()
     }
     // ═══ fin de CLIENTES EN GALA (v433) ═════════════════════════════════
 
@@ -411,6 +423,7 @@ class CarteraSheet : AppCompatActivity(), CampanaNav.Propia {
         super.onStart()
         instanciaAbierta = this
         Traza.anota("cartera.onStart", "act=${System.identityHashCode(this)}")
+        gala?.alIniciar()
     }
 
     override fun onStop() {
@@ -436,6 +449,7 @@ class CarteraSheet : AppCompatActivity(), CampanaNav.Propia {
         // una pantalla que no se ve sigue pidiendo repintados.
         animadoresKpi.values.forEach { it.cancel() }
         animadoresKpi.clear()
+        gala?.alDetener()
         super.onStop()
     }
 
