@@ -26,13 +26,17 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.content.ContextCompat
+import androidx.core.widget.TextViewCompat
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.maps.CameraUpdateFactory
@@ -74,6 +78,13 @@ import com.google.android.gms.maps.model.PolygonOptions
  * y en «Dónde pararme»: es contra el que se calcula el área (v471; la v470
  * usaba en «Dónde pararme» un punto del banco aparte que nadie escribía).
  *
+ * LO QUE SE VE (v472): el mapa se encuadra entre el velo de arriba y lo de
+ * abajo (botones y tarjeta), con el relleno del mapa siguiendo el tamaño de
+ * esas dos capas y el encuadre DESPUÉS de medir la tarjeta (acomodar). En
+ * la v470 el área quedaba detrás de la tarjeta. El punto donde pararse es
+ * la marca «Párate aquí» (MarcaParate), y la tarjeta de «Dónde pararme» va
+ * compacta: los números de parada en una línea y los nombres al tocarla.
+ *
  * LA UBICACIÓN: el permiso se pide aquí, la primera vez que se abre el mapa
  * (CLAUDE.md §7). El punto azul lo pone el SDK; la posición para el empate
  * de «Dónde pararme» y para «centrarme» sale de LocationManager (sin otra
@@ -105,6 +116,7 @@ class HoyRutaMapa(
 
     private enum class Modo { PARADAS, PUNTOS }
     private enum class Estilo { NORMAL, TENUE, SIN_DEUDA, ELEGIDO }
+    private enum class Encuadre { NINGUNO, PARADAS, AREA }
 
     private val ctx: Context = act
     private val raiz = act.findViewById<FrameLayout>(R.id.hygRutaMapa)
@@ -143,6 +155,12 @@ class HoyRutaMapa(
     private var elegida: String? = null
     private var area: PuntosDeGestion.Area? = null
     private var sinPunto = 0
+    private var verNombres = false
+    private var rellenoArriba = 0
+    private var rellenoAbajo = 0
+    private var parate: Pair<BitmapDescriptor, Float>? = null
+    /** Solo las fotos (sin mapa): la marca «Párate aquí» en medio de lo que se ve. */
+    private var vistaParate: ImageView? = null
     private var ultimosGestionados: List<String> = emptyList()
     private var encuadrado = false
     private var pidioPermiso = false
@@ -236,6 +254,10 @@ class HoyRutaMapa(
             deshacerUltimo()
         }
         donde.visibility = if (Gala.DONDE_PARARME) View.VISIBLE else View.GONE
+        // El relleno del mapa sigue a lo que lo tapa: el velo de arriba y lo de abajo (v472).
+        val alCambiar = View.OnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob -> if (t != ot || b != ob) ajustarRelleno() }
+        arriba.addOnLayoutChangeListener(alCambiar)
+        abajo.addOnLayoutChangeListener(alCambiar)
     }
 
     // ═════════════════════════════════════════════════════════════════
@@ -256,6 +278,7 @@ class HoyRutaMapa(
                 modo = Modo.PARADAS
                 elegida = null
                 area = null
+                verNombres = false
                 tarjeta.visibility = View.GONE
                 deshacer.visibility = View.GONE
             }
@@ -280,7 +303,7 @@ class HoyRutaMapa(
                 pintarMapa()
             }
             pintarSinUbicacion()
-            encuadrar()
+            acomodar(if (modo == Modo.PARADAS && !encuadrado) Encuadre.PARADAS else Encuadre.NINGUNO)
         } catch (err: Throwable) {
             Traza.anota("HoyRutaMapa.mostrar", err)
             ponerAviso(MapaRuta.falloMapa("pintar", err.message ?: err.javaClass.simpleName))
@@ -412,8 +435,10 @@ class HoyRutaMapa(
                     mapa = m
                     configurar(m)
                     aviso.visibility = View.GONE
-                    if (modo == Modo.PUNTOS) calcularArea(moverCamara = true) else pintarMapa()
-                    encuadrar()
+                    if (modo == Modo.PUNTOS) calcularArea(moverCamara = true) else {
+                        pintarMapa()
+                        acomodar(Encuadre.PARADAS)
+                    }
                 } catch (err: Throwable) {
                     Traza.anota("HoyRutaMapa.listo", err)
                     ponerAviso(MapaRuta.falloMapa("listo", err.message ?: err.javaClass.simpleName))
@@ -441,15 +466,72 @@ class HoyRutaMapa(
         if (permiso()) activarUbicacion()
     }
 
-    /** Que el encuadre y el logo de Google no queden debajo del velo de arriba ni de la tarjeta. */
+    /**
+     * Que el encuadre y el logo de Google queden en lo que se ve: entre el
+     * velo de arriba y lo de abajo (botones y tarjeta). Lo llaman los cambios
+     * de tamaño de esas dos capas (montar), el mapa listo y acomodar.
+     */
     private fun ajustarRelleno() {
-        raiz.post {
-            val m = mapa ?: return@post
-            val abajoAlto = if (abajo.height > 0) raiz.height - abajo.top else Gala.dp(ctx, 180f)
-            try { m.setPadding(0, arriba.height, 0, abajoAlto.coerceAtLeast(0)) } catch (err: Throwable) {
-                Traza.anota("HoyRutaMapa.relleno", err)
-            }
+        val alto = raiz.height
+        if (alto == 0) return
+        var tope = arriba.bottom.coerceIn(0, alto)
+        val pie = if (abajo.height > 0) (alto - abajo.top).coerceIn(0, alto) else Gala.dp(ctx, 180f)
+        // Si casi no queda mapa (letra muy grande), el velo de arriba cede primero.
+        val minimo = Gala.dp(ctx, 120f)
+        if (alto - tope - pie < minimo) tope = (alto - pie - minimo).coerceAtLeast(0)
+        rellenoArriba = tope
+        rellenoAbajo = pie
+        try { mapa?.setPadding(0, tope, 0, pie) } catch (err: Throwable) {
+            Traza.anota("HoyRutaMapa.relleno", err)
         }
+        if (sinMapa) ponerVistaParate()
+    }
+
+    /**
+     * Después del próximo acomodo de la pantalla, con la tarjeta ya medida:
+     * el relleno y, si se pide, el encuadre. En la v470 el relleno salía de
+     * la tarjeta anterior y el encuadre usaba el mapa entero.
+     */
+    private fun acomodar(encuadre: Encuadre) {
+        val vto = raiz.viewTreeObserver
+        if (!vto.isAlive) return
+        vto.addOnGlobalLayoutListener(object : ViewTreeObserver.OnGlobalLayoutListener {
+            override fun onGlobalLayout() {
+                val o = raiz.viewTreeObserver
+                if (o.isAlive) o.removeOnGlobalLayoutListener(this)
+                if (!visible) return
+                ajustarRelleno()
+                when (encuadre) {
+                    Encuadre.NINGUNO -> Unit
+                    Encuadre.PARADAS -> encuadrar()
+                    Encuadre.AREA -> encuadrarArea()
+                }
+            }
+        })
+        raiz.requestLayout()
+    }
+
+    /** El margen del encuadre dentro de lo que se ve: hasta 48 dp, menos si se ve poco. */
+    private fun margenEncuadre(): Int {
+        val libre = minOf(raiz.width, raiz.height - rellenoArriba - rellenoAbajo)
+        return minOf(Gala.dp(ctx, 48f), (libre / 5).coerceAtLeast(0))
+    }
+
+    /** Solo las fotos: sin mapa, la marca «Párate aquí» en medio de lo que se ve, para revisar que quede a la vista. */
+    private fun ponerVistaParate() {
+        if (modo != Modo.PUNTOS || area == null) {
+            vistaParate?.visibility = View.GONE
+            return
+        }
+        val d = MarcaParate.dibujar(ctx)
+        val v = vistaParate ?: ImageView(ctx).also {
+            lienzo.addView(it, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            vistaParate = it
+        }
+        v.setImageBitmap(d.bmp)
+        v.translationX = (raiz.width - d.bmp.width) / 2f
+        v.translationY = rellenoArriba + (raiz.height - rellenoArriba - rellenoAbajo) / 2f - d.bmp.height * d.anclaY
+        v.visibility = View.VISIBLE
     }
 
     private fun gestionados(): Set<String> = GalaEstado.gestionadosRuta(ctx)
@@ -485,19 +567,21 @@ class HoyRutaMapa(
                 m.addPolygon(
                     PolygonOptions()
                         .addAll(a.contorno.map { LatLng(it.first, it.second) })
-                        .fillColor(0x40D9C08A)
+                        .fillColor(0x4DD9C08A)
                         .strokeColor(0xE6B08A3E.toInt())
-                        .strokeWidth(Gala.dpF(ctx, 2f))
+                        .strokeWidth(Gala.dpF(ctx, 2.5f))
                         .zIndex(0.5f)
                 )
             }
+            // El punto donde pararse: una etiqueta con texto (v472); el círculo con número se confundía con las paradas.
+            val (marca, anclaY) = iconoParate()
             val mk = m.addMarker(
                 MarkerOptions()
                     .position(LatLng(a.lat, a.lng))
-                    .icon(icono(a.ids.size.toString(), Estilo.ELEGIDO, centro = true))
-                    .anchor(0.5f, 0.5f)
-                    .zIndex(4f)
-                    .title(MapaRuta.tituloArea(a.ids.size))
+                    .icon(marca)
+                    .anchor(0.5f, anclaY)
+                    .zIndex(5f)
+                    .title(MapaRuta.parateAqui() + " · " + MapaRuta.tituloArea(a.ids.size))
             )
             mk?.tag = TAG_AREA
         }
@@ -549,7 +633,7 @@ class HoyRutaMapa(
                 else -> {
                     val b = LatLngBounds.Builder()
                     for (p in puntos) b.include(LatLng(p.lat, p.lng))
-                    m.moveCamera(CameraUpdateFactory.newLatLngBounds(b.build(), mv.width, mv.height, Gala.dp(ctx, 48f)))
+                    m.moveCamera(CameraUpdateFactory.newLatLngBounds(b.build(), margenEncuadre()))
                 }
             }
         } catch (err: Throwable) {
@@ -565,10 +649,10 @@ class HoyRutaMapa(
 
     // ── Los marcadores: un círculo con su número ─────────────────────
 
-    private fun icono(texto: String, estilo: Estilo, centro: Boolean = false): BitmapDescriptor {
-        val clave = texto + "|" + estilo.name + "|" + centro
+    private fun icono(texto: String, estilo: Estilo): BitmapDescriptor {
+        val clave = texto + "|" + estilo.name
         iconos[clave]?.let { return it }
-        val lado = Gala.dpF(ctx, if (centro) 50f else if (estilo == Estilo.ELEGIDO) 42f else 34f)
+        val lado = Gala.dpF(ctx, if (estilo == Estilo.ELEGIDO) 42f else 34f)
         val halo = if (estilo == Estilo.ELEGIDO) Gala.dpF(ctx, 6f) else Gala.dpF(ctx, 3f)
         val total = (lado + halo * 2).toInt()
         val bmp = Bitmap.createBitmap(total, total, Bitmap.Config.ARGB_8888)
@@ -600,10 +684,10 @@ class HoyRutaMapa(
         c.drawCircle(cx, cx, r - p.strokeWidth / 2, p)
         // El número.
         p.style = Paint.Style.FILL
-        p.typeface = if (centro) Gala.serif(ctx) else Gala.mono(ctx)
+        p.typeface = Gala.mono(ctx)
         p.textAlign = Paint.Align.CENTER
         p.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,
-            if (centro) 24f else if (texto.length >= 3) 11f else 13.5f, ctx.resources.displayMetrics)
+            if (texto.length >= 3) 11f else 13.5f, ctx.resources.displayMetrics)
         p.color = when (estilo) {
             Estilo.ELEGIDO -> 0xFF1A1407.toInt()
             Estilo.TENUE -> 0xFFCFC9BD.toInt()
@@ -614,6 +698,15 @@ class HoyRutaMapa(
         val d = BitmapDescriptorFactory.fromBitmap(bmp)
         iconos[clave] = d
         return d
+    }
+
+    /** La marca «Párate aquí» (MarcaParate) y su ancla: el punto, en la punta del palito. */
+    private fun iconoParate(): Pair<BitmapDescriptor, Float> {
+        parate?.let { return it }
+        val d = MarcaParate.dibujar(ctx)
+        val r = Pair(BitmapDescriptorFactory.fromBitmap(d.bmp), d.anclaY)
+        parate = r
+        return r
     }
 
     // ═════════════════════════════════════════════════════════════════
@@ -632,7 +725,6 @@ class HoyRutaMapa(
         elegida = null
         tarjeta.visibility = View.GONE
         pintarMapa()
-        ajustarRelleno()
     }
 
     private fun tarjetaParada(p: HoyGala.Parada, animar: Boolean) {
@@ -648,7 +740,6 @@ class HoyRutaMapa(
         tarjeta.addView(botones)
         tarjeta.visibility = View.VISIBLE
         if (animar) GalaMov.subir(tarjeta, 0L, 14f, 380L)
-        ajustarRelleno()
     }
 
     private fun filaDeBotones(): LinearLayout = LinearLayout(ctx).apply {
@@ -658,13 +749,17 @@ class HoyRutaMapa(
         }
     }
 
-    private fun boton(texto: String, oro: Boolean, icono: Int? = null, alTocar: () -> Unit): TextView = TextView(ctx).apply {
+    private fun boton(texto: String, oro: Boolean, icono: Int? = null, alTocar: () -> Unit): TextView = AppCompatTextView(ctx).apply {
         text = texto
         gravity = Gravity.CENTER
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
         typeface = Gala.sansSemi(ctx)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        // Con la letra grande del teléfono, «Cómo llegar» se cortaba (v472): se achica hasta 11 sp antes.
+        TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+            this, Gala.sp(ctx, 11f).toInt(), Gala.sp(ctx, 15f).toInt(), 1, TypedValue.COMPLEX_UNIT_PX
+        )
         setTextColor(if (oro) cSobreOro else cTinta)
         background = if (oro) GalaPiezas.oro(ctx, 24f)
         else GalaPiezas.vidrio(ctx, 24f, Gala.tono(ctx, 0x0FFFFFFF), color(R.color.gala_borde_fuerte))
@@ -675,7 +770,7 @@ class HoyRutaMapa(
             setCompoundDrawablesRelative(d, null, null, null)
             compoundDrawablePadding = Gala.dp(ctx, 8f)
         }
-        setPadding(Gala.dp(ctx, 14f), 0, Gala.dp(ctx, 14f), 0)
+        setPadding(Gala.dp(ctx, 12f), 0, Gala.dp(ctx, 12f), 0)
         stateListAnimator = android.animation.AnimatorInflater.loadStateListAnimator(ctx, R.animator.gala_toque)
         isClickable = true
         isFocusable = true
@@ -713,12 +808,13 @@ class HoyRutaMapa(
         modo = Modo.PARADAS
         area = null
         elegida = null
+        verNombres = false
         tarjeta.visibility = View.GONE
         deshacer.visibility = View.GONE
         manos.removeCallbacks(quitarDeshacer)
         pintarBotones()
         pintarMapa()
-        ajustarRelleno()
+        if (sinMapa) ponerVistaParate()
     }
 
     /** La siguiente área con los que faltan (los de hoy sin «Ya los gestioné»). */
@@ -741,10 +837,11 @@ class HoyRutaMapa(
         val u = yoActual()
         val antes = area?.ids
         area = PuntosDeGestion.mejor(pendientes, u?.first, u?.second)
+        if (antes != area?.ids) verNombres = false
         pintarMapa()
         pintarSinUbicacion()
         tarjetaArea(animar = antes != area?.ids || tarjeta.visibility != View.VISIBLE)
-        if (moverCamara) encuadrarArea()
+        acomodar(if (moverCamara) Encuadre.AREA else Encuadre.NINGUNO)
     }
 
     private fun tarjetaArea(animar: Boolean) {
@@ -761,13 +858,15 @@ class HoyRutaMapa(
         tarjeta.addView(cabeza)
         tarjeta.addView(textoTarjeta(if (a == null) MapaRuta.terminado() else MapaRuta.textoArea(a.ids.size), cTenue, 4f))
         if (a != null) {
+            // Compacta (v472): los números de parada en una línea, que son los del mapa; los nombres, al tocarla.
             val porId = d.paradas.associateBy { it.clienteId }
-            val tope = 6
-            for (id in a.ids.take(tope)) {
-                val p = porId[id] ?: continue
-                tarjeta.addView(renglonArea(p, a.metros[id] ?: 0.0))
+            val enArea = a.ids.mapNotNull { porId[it] }
+            tarjeta.addView(renglonParadas(enArea))
+            if (verNombres) {
+                val tope = 8
+                for (p in enArea.take(tope)) tarjeta.addView(renglonArea(p, a.metros[p.clienteId] ?: 0.0))
+                if (enArea.size > tope) tarjeta.addView(textoTarjeta("y " + (enArea.size - tope) + " más", cTenue, 6f))
             }
-            if (a.ids.size > tope) tarjeta.addView(textoTarjeta("y " + (a.ids.size - tope) + " más", cTenue, 6f))
         }
         MapaRuta.fueraDeLaCuenta(sinPunto)?.let { tarjeta.addView(textoTarjeta(it, cAmbar, 8f)) }
         val botones = filaDeBotones()
@@ -776,7 +875,7 @@ class HoyRutaMapa(
                 comoLlegar(MapaRuta.Punto(a.lat, a.lng))
             }, LinearLayout.LayoutParams(0, Gala.dp(ctx, 48f), 1f).apply { marginEnd = Gala.dp(ctx, 10f) })
             botones.addView(boton("Ya los gestioné", oro = true) { yaLosGestione() },
-                LinearLayout.LayoutParams(0, Gala.dp(ctx, 48f), 1.2f))
+                LinearLayout.LayoutParams(0, Gala.dp(ctx, 48f), 1f))
         } else {
             botones.addView(boton("Ver paradas", oro = false) { salirDePuntos() },
                 LinearLayout.LayoutParams(0, Gala.dp(ctx, 48f), 1f))
@@ -785,7 +884,53 @@ class HoyRutaMapa(
         tarjeta.contentDescription = cabeza.text.toString()
         tarjeta.visibility = View.VISIBLE
         if (animar) GalaMov.subir(tarjeta, 0L, 14f, 380L)
-        ajustarRelleno()
+    }
+
+    /** «Paradas 5 · 6 · 7 … Ver nombres»: toda la línea abre o cierra los nombres (48 dp). */
+    private fun renglonParadas(enArea: List<HoyGala.Parada>): View {
+        val paradas = MapaRuta.paradasArea(enArea.map { it.orden })
+        val accion = MapaRuta.verNombres(verNombres)
+        val renglon = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = Gala.dp(ctx, 48f)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = Gala.dp(ctx, 2f)
+            }
+            contentDescription = "$paradas. $accion"
+            stateListAnimator = android.animation.AnimatorInflater.loadStateListAnimator(ctx, R.animator.gala_toque)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                alternarNombres()
+            }
+        }
+        renglon.addView(TextView(ctx).apply {
+            text = paradas
+            typeface = Gala.mono(ctx)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            setTextColor(cOroBrillo)
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        renglon.addView(TextView(ctx).apply {
+            text = accion
+            typeface = Gala.sansSemi(ctx)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(cTinta)
+            maxLines = 1
+            setPadding(Gala.dp(ctx, 12f), 0, 0, 0)
+        })
+        return renglon
+    }
+
+    /** Abre o cierra los nombres del área; lo que se ve del mapa cambia, así que se vuelve a encuadrar. */
+    private fun alternarNombres() {
+        if (area == null) return
+        verNombres = !verNombres
+        tarjetaArea(animar = false)
+        acomodar(Encuadre.AREA)
     }
 
     private fun textoTarjeta(texto: String, color: Int, arribaDp: Float): TextView = TextView(ctx).apply {
@@ -847,7 +992,8 @@ class HoyRutaMapa(
             for ((la, ln) in a.contorno) b.include(LatLng(la, ln))
             b.include(LatLng(a.lat, a.lng))
             for (id in a.ids) MapaRuta.casa(crudos[id])?.let { b.include(LatLng(it.lat, it.lng)) }
-            m.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), mv.width, mv.height, Gala.dp(ctx, 56f)))
+            // Sin ancho ni alto: así respeta el relleno y el área queda en lo que se ve, no detrás de la tarjeta.
+            m.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), margenEncuadre()))
         } catch (err: Throwable) {
             Traza.anota("HoyRutaMapa.encuadrarArea", err)
         }

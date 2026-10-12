@@ -64,13 +64,21 @@ class MapaRutaTest {
         assertEquals("2 clientes sin ubicación: no entran en la cuenta", MapaRuta.fueraDeLaCuenta(2))
         assertEquals("1 cliente", MapaRuta.tituloArea(1))
         assertEquals("5 clientes", MapaRuta.tituloArea(5))
+        // v472: la marca del punto y las paradas del área en una línea.
+        assertEquals("Párate aquí", MapaRuta.parateAqui())
+        assertTrue(MapaRuta.textoArea(9).contains("«Párate aquí»"))
+        assertTrue(MapaRuta.textoArea(9).contains("150 m o menos de los 9"))
+        assertEquals("Parada 7", MapaRuta.paradasArea(listOf("7")))
+        assertEquals("Paradas 5 · 6 · 10", MapaRuta.paradasArea(listOf("5", "6", "10")))
+        assertEquals("Ver nombres", MapaRuta.verNombres(false))
+        assertEquals("Ocultar nombres", MapaRuta.verNombres(true))
         assertEquals("a 80 m", MapaRuta.aMetros(79.6))
         assertEquals("5 gestionados", MapaRuta.gestionados(5))
         assertEquals("El mapa no abrió (mapa · sin respuesta).", MapaRuta.falloMapa("mapa", "sin respuesta"))
         // Ninguno vacío (CLAUDE.md §8).
         for (t in listOf(MapaRuta.ninguna(1), MapaRuta.ninguna(25), MapaRuta.textoArea(1), MapaRuta.textoArea(4),
                 MapaRuta.terminado(), MapaRuta.faltaLlave(), MapaRuta.sinServicios(2), MapaRuta.sinPermiso(),
-                MapaRuta.falloMapa("x", ""))) {
+                MapaRuta.falloMapa("x", ""), MapaRuta.paradasArea(emptyList()))) {
             assertTrue(t.isNotBlank())
         }
     }
