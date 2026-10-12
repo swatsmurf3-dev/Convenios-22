@@ -90,7 +90,9 @@ En `native-plugins/gala/java/mx/controla/convau/Gala.kt`:
 - Las demás fotos de Clientes, revisadas en su hoja de contacto: cambian solo la fila y el «Para
   atender» nuevo. `vencidosPorZona`, rehecha tras el último ajuste, sale con la fila sin ningún botón
   marcado; `seguirEnLaLista` y `sinDeuda` abren esa misma lista de vencidos.
-- `herramientas/compilar-local.py` completo: COMPILAR-PENDIENTE
+- `herramientas/compilar-local.py` completo: los 62 pasos que corre aquí (de los 68 del CI; los otros 6
+  los cubre el entorno) **en verde** en 7.4 min, hasta el APK y su verificación, con las 515 pruebas
+  JUnit (39 clases).
 - Validadores en verde: `sol-gala`, `referencias-kotlin`, `referencias-xml`, `silencios`, `hilos`,
   `marco-que-crece`, `include-pisa-id`, `ciclo-de-vida`, `conexiones-mensaje`, `sin-webview`,
   `hoja-mensaje-bandera` y `balance-kotlin`.
