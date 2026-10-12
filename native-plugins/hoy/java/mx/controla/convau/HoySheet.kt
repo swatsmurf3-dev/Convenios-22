@@ -408,6 +408,22 @@ class HoySheet : AppCompatActivity(), CampanaNav.Propia {
         gala?.alPausar()
     }
 
+    // v470 · El mapa de la ruta (MapView) sigue el ciclo de vida completo de la pantalla.
+    override fun onStart() {
+        super.onStart()
+        gala?.alIniciar()
+    }
+
+    override fun onStop() {
+        gala?.alDetener()
+        super.onStop()
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        gala?.pocaMemoria()
+    }
+
     /**
      * Reusada por la barra: el buzón estático ya está vacío, así que se
      * piden los datos otra vez. Sin esto, volver a Hoy desde la barra

@@ -317,6 +317,21 @@ object Gala {
      */
     const val FILTROS_CONTACTO = true
 
+    /**
+     * v470 · El mapa de la ruta del banco (MapaRuta, nucleo, JUnit): «Lista |
+     * Mapa» en la ruta, con la vista normal de Google, cada parada con su
+     * número, tu ubicación y la tarjeta con WhatsApp, «Cómo llegar» y «Ficha».
+     * Solo para Angel (MapaRuta.GESTORES). false = la ruta de la v469.
+     */
+    const val MAPA_RUTA = true
+
+    /**
+     * v470 · «Dónde pararme» en el mapa de la ruta (PuntosDeGestion, nucleo,
+     * JUnit): el área desde donde más clientes quedan a 150 m o menos del
+     * punto del banco, una tras otra al marcarlos. false = el mapa sin el botón.
+     */
+    const val DONDE_PARARME = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */
