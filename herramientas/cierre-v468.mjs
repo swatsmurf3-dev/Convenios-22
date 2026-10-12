@@ -21,7 +21,9 @@
 //       la frase de siempre de los lectores («le ofreces pasar a su
 //       domicilio») o si la nota dice su horario o que cobra otro día (que te
 //       diga qué día o a qué hora le queda mejor), sí; r2: si la nota dice
-//       cuándo pasas, también, con ese día
+//       cuándo pasas, también, con ese día; r3: la nota que dice que no
+//       quiere que pases manda también con Alta, «Abono parcial» o lo
+//       autorizado (sin oferta y sin la visita en lo que pide)
 //   C · el prompt, por el servidor (armar-prompt), en una matriz de chips: sin
 //       la visita en «Qué buscas», en Alta, en Suave ni en Detallado; la oferta
 //       tal cual al final («Además») y en lo que va tal cual; la despedida que
@@ -30,10 +32,17 @@
 //       los mensajes sin oferta (la bolsa guarda dos rondas); r2: el día de
 //       tu paso en la oferta (la nota, o mañana de noche), la despedida de JS
 //       también sin oferta y, con el largo en palabras, sin el conteo de
-//       oraciones
+//       oraciones; r3: con Alta, «Abono parcial» o lo autorizado y la nota
+//       «no quiere que pases», nada de la visita, «no le ofreces pasar ni le
+//       dices que tendrías que ir» en «Además» y la revisión no la deja (de
+//       fondo); con esa nota, con chip o sin él, nada le pide la visita (ni
+//       de noche, ni en Detallado, ni con el sugerido)
 //   D · la revisión: el obediente pasa; la visita en otra parte es de forma
 //       (la relajada la deja); sin la oferta, no pasa; «algún abono» en la
-//       oferta no es el parcial, fuera de ella sí
+//       oferta no es el parcial, fuera de ella sí; r3: con Alta y la nota «no
+//       quiere que pases», ofrecer pasar es de fondo, también dicho de otro
+//       modo («ir a su casa», «visitarlo»), y «que no deje que pase más
+//       tiempo» no lo es
 //   E · el arreglo (repararTextoAngel): con tres mensajes reales de la v467,
 //       quita la visita de lo que pide y pone la oferta antes de la despedida
 //   F · el banco de respaldo: su texto lleva la oferta antes de su despedida y
@@ -118,6 +127,12 @@ MATRIZ.push(
   { id: 'nota-cobra', hoja: { contexto: 'cobra los viernes, trabaja en el mercado' }, hora: 11, oferta: 'normal' },
   { id: 'nota-no-visita', hoja: { contexto: 'no quiere que pase a su domicilio' }, hora: 11, oferta: null },
   { id: 'nota-no-lo-visites', hoja: { contexto: 'no lo visites' }, hora: 11, oferta: null },
+  { id: 'nota-no-visita-alta', hoja: { contexto: 'no quiere que pase a su domicilio', tono: 'alta' }, hora: 11, oferta: null },
+  { id: 'nota-no-visita-abono', hoja: { contexto: 'no lo visites', solucion: 'abono' }, hora: 11, oferta: null },
+  { id: 'nota-no-visita-pax', hoja: { contexto: 'no quiere que pase a su domicilio', oferta: 'Liquida con $3,500 en una sola exhibición' }, hora: 11, oferta: null },
+  { id: 'nota-no-visita-noche', hoja: { contexto: 'no quiere que pase a su domicilio' }, hora: 20, oferta: null },
+  { id: 'nota-no-visita-detallado', hoja: { contexto: 'no quiere que pase a su domicilio', extension: 'detallado' }, hora: 11, oferta: null },
+  { id: 'nota-no-visita-sugerido', hoja: { contexto: 'no quiere que pase a su domicilio', cifra: 'sugerido', pagoSugerido: '600' }, hora: 11, oferta: null },
   { id: 'dialogo', hoja: { etapa: 'dialogo' }, hora: 11, oferta: null },
   { id: 'notificacion', hoja: { etapa: 'notificacion', atraso: '35' }, hora: 11, oferta: null },
 );
@@ -264,6 +279,10 @@ if (reglas) {
   // cada mensaje y el código la pone si falta; la nota manda).
   const conOrden = ORDENES_NO.filter(n => conNota(n).aplica || !(caso({ contexto: n }).lectura.cats || []).includes('noVisita'));
   ok(!conOrden.length, `la nota que niega tu visita como orden (${ORDENES_NO.map(n => '«' + n + '»').join(', ')}): «no quiere que pases», sin oferta`, conOrden.join(' · '));
+  // r3 · Con Alta, «Abono parcial» o lo autorizado, la nota que dice que no quiere que pases también manda.
+  const chipsQueMandaban = [{ tono: 'alta' }, { solucion: 'abono' }, { oferta: 'Liquida con $3,500 en una sola exhibición' }];
+  const conChip = chipsQueMandaban.filter(h => P.cierreDelCasoV468(caso({ contexto: 'no quiere que pase a su domicilio', ...h })).aplica);
+  ok(!conChip.length, 'r3 · «no quiere que pase a su domicilio» con Alta, «Abono parcial» o lo autorizado: sin oferta (la nota manda, ya no el chip)', JSON.stringify(conChip));
   const parecidas = PARECIDAS_NO.filter(n => (caso({ contexto: n }).lectura.cats || []).includes('noVisita'));
   ok(!parecidas.length, '«no pases hoy» (es cuándo), «no pasar de 300 el abono» y «no ir a jurídico»: no son eso', parecidas.join(' · '));
 }
@@ -314,6 +333,27 @@ if (reglas) {
   ok(sinOf.every(j => j.gestor.cierreAngel && !j.gestor.cierreAngel.oferta && DESPEDIDAS.includes(j.gestor.cierreAngel.despedida)
                       && j.systemPrompt.includes(`sin nada después: «${j.gestor.cierreAngel.despedida}»`) && (j.palancas || []).some(x => x.startsWith(P.PALANCA_CIERRE_V468))),
     'r2 · sin oferta («no quiere que pases»), la despedida de JS también: en el Formato, en la revisión y en la palanca', sinOf.map(j => JSON.stringify(j.gestor.cierreAngel)).join(' | '));
+  // r3 · La nota que dice que no quiere que pases, con el chip que antes mandaba: sin oferta, sin la
+  // visita en lo que pides (ni en Alta) y la revisión no deja ofrecer pasar (de fondo).
+  const sinPasar = ['nota-no-visita-alta', 'nota-no-visita-abono', 'nota-no-visita-pax'].map(id => filas.find(f => f.k.id === id));
+  // En lugar de la oferta va LINEA_NO_PASAR (con lo autorizado, sin ella, el modelo la usaba para presionar).
+  // Fuera de eso, de sus ejemplos y de la nota misma («no quiere que pase a su domicilio», citada tal cual), nada de la visita.
+  // (De la sección de sus ejemplos se quitan solo ellos: lo que sigue, «Escribe uno NUEVO…», se queda.)
+  const LINEA_NO_PASAR = 'Tu nota dice que no quiere que pases a su domicilio: no le ofreces pasar ni le dices que tendrías que ir.';
+  const fueraEj = sys => sys.replace(/## Así se les escribe a otros clientes[\s\S]*?(?=\nEscribe uno NUEVO|\n## )/, '').replace(/<NOTA_DEL_GESTOR>[\s\S]*?<\/NOTA_DEL_GESTOR>/g, '').split(LINEA_NO_PASAR).join('');
+  const malPasar = sinPasar.filter(f => (f.j.gestor.cierreAngel && f.j.gestor.cierreAngel.oferta) || /domicilio|pasas a recibirlo|paso a su/i.test(fueraEj(f.j.systemPrompt))
+    || !seccion(f.j.systemPrompt, 'Además, en este mensaje').includes(LINEA_NO_PASAR)
+    || !(f.j.gestor.prohibir || []).some(x => /no quiere que pases/.test(x.txt || '') && !x.forma)).map(f => f.k.id);
+  ok(!malPasar.length, 'r3 · con Alta, «Abono parcial» o lo autorizado y la nota «no quiere que pases»: sin oferta, sin la visita en el prompt, «no le ofreces pasar ni le dices que tendrías que ir» y la revisión no la deja (de fondo)', malPasar.join(' '));
+  const dobles = ['nota-no-visita', 'nota-no-lo-visites'].filter(id => filas.find(f => f.k.id === id).j.systemPrompt.includes(LINEA_NO_PASAR));
+  ok(!dobles.length, 'r3 · sin chip, esa línea no va: ya va la del lector («No le pones hora ni le ofreces pasar a su domicilio»)', dobles.join(' '));
+  // Con la nota, con chip o sin él, nada en el prompt le pide la visita. En la r2 quedaban tres:
+  // de noche («si le dices que pasas a su domicilio, que sea mañana»), Detallado («a qué hora le
+  // encuentras») y el sugerido («Qué buscas»: «· pasar a su domicilio a recibirlo»).
+  const PIDE_PASAR = /pasas a su domicilio|paso a su domicilio|pasar a su domicilio a recibirlo|pasas a recibirlo|le encuentras/i;
+  const conNotaNo = filas.filter(f => /^nota-no-/.test(f.k.id));
+  const pidePasar = conNotaNo.filter(f => PIDE_PASAR.test(fueraEj(f.j.systemPrompt))).map(f => `${f.k.id}: «${fueraEj(f.j.systemPrompt).match(PIDE_PASAR)[0]}»`);
+  ok(!pidePasar.length, `r3 · con «no quiere que pases», nada del prompt le pide la visita (${conNotaNo.length} casos: sin chip y con chip, de noche, en Detallado y con el sugerido)`, pidePasar.join(' · '));
   // r2 · Con el largo en palabras (el tono), sin el conteo de oraciones: contaba la entrada y la oferta.
   const conLibres = filas.filter(f => f.j.gestor && f.j.gestor.forma === 'angel' && f.j.gestor.libres).map(f => f.k.id);
   ok(!conLibres.length, 'r2 · con el largo en palabras, la revisión ya no cuenta oraciones (en Corto avisaba siempre: la entrada son dos)', conLibres.join(' '));
@@ -367,6 +407,19 @@ if (reglas) {
   const crN = crudoDe({ ahora: aLas(JUE, 20) }), jN = await soloPrompt(AP, crN);
   const tN = obediente(jN.systemPrompt).replace(/dígame si hoy puede/, 'dígame si puede');
   ok(G.validarSalidaIA(tN, opcionesDe(crN, jN.gestor)).ok, 'de noche, el obediente (sin «hoy») con la oferta pasa', criticos(G.validarSalidaIA(tN, opcionesDe(crN, jN.gestor))));
+  // r3 · Alta con «no quiere que pase a su domicilio»: el obediente (sin oferta) pasa; con la visita, no, y es de fondo.
+  const crAN = crudoDe({ hoja: { tono: 'alta', contexto: 'no quiere que pase a su domicilio' } }), jAN = await soloPrompt(AP, crAN);
+  const opcAN = opcionesDe(crAN, jAN.gestor), tAN = obediente(jAN.systemPrompt);
+  const grAN = G.validarSalidaIA(tAN, opcAN), tANv = obediente(jAN.systemPrompt, { conVisita: true });
+  ok(grAN.ok && !/domicilio/.test(tAN), 'r3 · Alta con «no quiere que pase a su domicilio»: el obediente, sin oferta, pasa', criticos(grAN) + ' · ' + tAN);
+  ok(!G.validarSalidaIA(tANv, opcAN).ok && !G.validarSalidaIA(tANv, { ...opcAN, gestor: P.relajarGestorAngel(jAN.gestor) }).ok,
+    'r3 · y con «paso personalmente a su domicilio» no pasa, tampoco relajada (es de fondo)', criticos(G.validarSalidaIA(tANv, opcAN)));
+  // Ni dicha de otro modo (lo que el lector atrapa sin chip); «que no deje que pase más tiempo» no es tu paso.
+  const despAN = jAN.gestor.cierreAngel.despedida, conFr = fr => tAN.replace(despAN, fr + ' ' + despAN), relAN = { ...opcAN, gestor: P.relajarGestorAngel(jAN.gestor) };
+  const otrasV = ['Dígame hoy mismo, para que no tenga que ir a su casa.', 'Así ya no tengo que visitarlo.'].filter(fr => G.validarSalidaIA(conFr(fr), relAN).ok);
+  ok(!otrasV.length, 'r3 · ni dicho de otro modo («…que no tenga que ir a su casa», «…no tengo que visitarlo»): de fondo', otrasV.join(' · '));
+  const paseAN = G.validarSalidaIA(conFr('Le pido que no deje que pase más tiempo.'), relAN);
+  ok(paseAN.ok, 'r3 · «que no deje que pase más tiempo» sí pasa (no es tu paso)', criticos(paseAN));
   // r2 · La nota que dice cuándo pasas: el obediente (su pago el viernes y la oferta con el viernes) pasa.
   const crV = crudoDe({ hoja: { contexto: 'el viernes paso por su casa' } }), jV = await soloPrompt(AP, crV);
   const tVi = obediente(jV.systemPrompt).replace(/dígame si hoy puede/, 'dígame si el viernes puede');
@@ -495,6 +548,8 @@ if (!forzar) {
     ok(enc.filas.length === MATRIZ.length && !sobran.length, `encendido, donde no aplica solo cambian sus ejemplos (${MATRIZ.filter(k => NO_APLICA.test(k.id)).length} prompts; el diálogo y la notificación, iguales: ${['dialogo', 'notificacion'].every(id => !cambia.includes(id)) ? 'sí' : 'no'})`, sobran.join(' '));
     negativa(!faltan.length, `encendido, cambia en los ${MATRIZ.filter(k => k.oferta).length} que llevan la oferta (la comparación distingue)`, faltan.join(' '));
     negativa(apa.filas.filter(f => f.gestor && f.gestor.forma === 'angel').every(f => Array.isArray(f.gestor.libres)), 'apagado, la revisión vuelve a contar oraciones (la r2 es la que lo quita)');
+    const altaNoV = apa.filas.find(f => f.id === 'nota-no-visita-alta');
+    negativa(altaNoV && /paso a su domicilio/.test(altaNoV.sys || ''), 'apagado, Alta con «no quiere que pase a su domicilio» vuelve a pedir «hoy paso a su domicilio» (la v467: mandaba el chip)');
     const nvA = apa.filas.find(f => f.id === 'nota-no-visita'), nvE = enc.filas.find(f => f.id === 'nota-no-visita');
     ok(nvA && nvE && nvA.gestor.forma !== 'angel' && nvE.gestor.forma === 'angel', '«no quiere que pase a su domicilio»: apagado, la v459; encendido, sus ejemplos', `${nvA && nvA.gestor.forma} → ${nvE && nvE.gestor.forma}`);
     // Las órdenes («no lo visites»): con el interruptor apagado, el lector de la

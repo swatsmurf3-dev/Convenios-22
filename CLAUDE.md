@@ -392,7 +392,8 @@ de la app.
   «algún abono». La despedida también rota, con oferta o sin ella, con su «¡Que tenga buen día!». Si
   la nota dice cuándo pasas, la oferta lleva ese día («…, el viernes puedo pasar…»; de noche,
   «mañana»); si dice que no quiere que pases (también como orden: «no lo visites») o trae su oración
-  sobre tu paso, manda la nota y no hay oferta.
+  sobre tu paso, manda la nota y no hay oferta. Que no quiere que pases manda con cualquier chip
+  (Angel, r3: también Alta, «Abono parcial» o lo autorizado; del chip se queda lo demás).
 - No se le explica la cuenta al cliente (ni desglose ni composición).
 - Diagnóstico en **días de atraso**, no en periodos.
 - Mucho atraso → riesgo de la cuenta + revisar planes/descuento.

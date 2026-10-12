@@ -66,6 +66,17 @@ Un ejemplo real, el mismo cliente el lunes (Visita hoy · Media):
   pasara el sábado»): manda tu nota, como en la v467, y la despedida es la que escoge JS.
 - **Tu nota dice que no quiere que pases:** sin oferta (con la despedida que escoge JS), y la
   revisión no deja ofrecerla.
+  - **r3 · También con Alta, «Abono parcial» o lo autorizado** (Angel, 12-oct: «Hazlo»). Hasta la r2
+    ahí mandaba el chip y la oferta salía aunque tu nota dijera que no quiere que pases (en la v467,
+    «hoy paso a su domicilio»). Del chip se queda lo demás: Alta sigue firme, el parcial sigue
+    permitido y lo autorizado va igual. Solo se va la visita, y la IA lee «Tu nota dice que no
+    quiere que pases a su domicilio: no le ofreces pasar ni le dices que tendrías que ir.». La
+    revisión no la deja, tampoco con otras palabras («ir a su casa», «visitarlo»).
+  - **r3 · Y sin chip, ya no queda la visita en ninguna parte del prompt.** La r2 la dejaba en tres
+    lugares aunque tu nota dijera que no quiere que pases: de noche («si le dices que pasas a su
+    domicilio, que sea mañana»), en Detallado («dile que te diga a qué hora le encuentras») y con
+    el pago sugerido, donde «Qué buscas» pedía «pasar a su domicilio a recibirlo» mientras
+    «Además» decía «ni le ofreces pasar a su domicilio».
   - Ahora también se reconoce dicho como orden: «no lo visites», «no vayas a su casa», «no pases a
     cobrarle», «ya no pasar». «No pases hoy» sigue siendo cuándo, no si.
   - El lector de la nota es el mismo para todos los gestores: con esas notas, los mensajes de los
@@ -154,9 +165,38 @@ por su casa», «no lo visites, él te marca», «tiene un negocio de tacos en l
 - En las dos casi todos llevan la misma oferta: es el mismo cliente, el mismo día y sin memoria.
   Con días o clientes distintos rota (la prueba de arriba y la del CI).
 
+### Con el modelo real, después de «Hazlo» (r3): 18 mensajes, 29 llamadas
+
+El mismo cliente, el jueves 8, sin memoria. Primero tres casos a las 11:00, dos veces cada uno y en
+dos rondas: Alta con «no quiere que pase a su casa», «Abono parcial» con «no lo visites» y lo
+autorizado («Liquida con $3,500 en una sola exhibición») con «no quiere que pase a su domicilio».
+
+- **La 1.ª ronda (6 mensajes, 8 llamadas):** ninguno ofrece pasar, los 6 cierran con «¡Que tenga
+  buen día!» y la revisión no les marca nada. Pero con lo autorizado, el primer intento de la IA
+  usó tu nota para presionar las dos veces: «Dígame cómo prefiere atenderlo hoy para que no tengamos
+  que pasar a su domicilio.» y «…para que evitemos que tenga que pasar a su domicilio.». La
+  revisión lo paró (es de fondo) y la segunda vuelta salió limpia, pero costaba una llamada más.
+- **Por eso, con esos chips, la IA ahora lee en «Además»:** «Tu nota dice que no quiere que pases a
+  su domicilio: no le ofreces pasar ni le dices que tendrías que ir.». Sin chip no va: ahí ya va la
+  línea de tu nota («No le pones hora ni le ofreces pasar a su domicilio»).
+- **La 2.ª ronda, ya con esa línea (6 mensajes, 7 llamadas):** lo autorizado, limpio al primer
+  intento las dos veces; ninguno ofrece pasar ni lo menciona, todos con «¡Que tenga buen día!» y
+  sin marcas. La llamada de más fue de «Abono parcial»: la IA escribió «abono parcial», que no es
+  palabra tuya (regla de la v466), no por la visita.
+- Alta, por ejemplo: «…Le pido que hoy quede su pago de *$1,250*. Si ya lo realizó, envíeme el
+  comprobante para confirmarlo; mientras no se ponga al corriente, se siguen generando intereses
+  moratorios. ¡Que tenga buen día!». En la r2 llevaba «Si lo necesita, puedo pasar a su domicilio a
+  recibirlo.».
+- **La 3.ª ronda, la nota sin chip donde la r2 dejaba la visita (6 mensajes, 14 llamadas):** de
+  noche, en Detallado y con el pago sugerido de *$600*, dos veces cada uno. Ninguno menciona la
+  visita, ni en el primer intento; de noche pide para «mañana» y cierra con «¡Que tenga buena
+  noche!». Las vueltas de más fueron por el largo («quedó más corto»: en Detallado, 67 y 71
+  palabras de 100 a 145), una cifra que no salió tal cual y un calco de tus ejemplos; la banda de
+  largo es la misma que en la r2.
+
 ### La prueba nueva: `herramientas/cierre-v468.mjs` (en el CI)
 
-77 comprobaciones sin errores (79 con la historia de git):
+86 comprobaciones sin errores con la r3 (77 en la r2), 9 con el interruptor apagado:
 
 - **A · el cierre que escoge JS:**
   - las cinco ofertas y las tres firmes, todas con condición y sin «personalmente» ni «hoy»;
@@ -171,11 +211,18 @@ por su casa», «no lo visites, él te marca», «tiene un negocio de tacos en l
   - la nota que dice cuándo pasas, sí, con ese día (r2); buen cliente, promesa, horario y «cobra los
     viernes», sí;
   - la nota que niega tu visita como orden, no; «no pases hoy», «no pasar de 300 el abono» y «no ir
-    a jurídico» no son eso.
-- **C · el prompt por el servidor, en 40 casos:** Suave, Media y Alta; Visita y «No sé si ya pagó»;
-  mañana, tarde y noche; Corto y Detallado; sugerido, PAX, plan, abono, teléfono, nueve notas,
-  Negociar y la notificación.
-  - La oferta va en los 36 que la llevan y en ninguno de los 4 que no.
+    a jurídico» no son eso;
+  - r3: «no quiere que pase a su domicilio» con Alta, «Abono parcial» o lo autorizado, no.
+- **C · el prompt por el servidor, en 46 casos:** Suave, Media y Alta; Visita y «No sé si ya pagó»;
+  mañana, tarde y noche; Corto y Detallado; sugerido, PAX, plan, abono, teléfono, nueve notas (r3:
+  y «no quiere que pases» con Alta, «Abono parcial», lo autorizado, de noche, en Detallado y con el
+  sugerido), Negociar y la notificación.
+  - La oferta va en los 36 que la llevan y en ninguno de los 10 que no.
+  - r3: con Alta, «Abono parcial» o lo autorizado y «no quiere que pases», nada de la visita (fuera
+    de tus ejemplos y de la nota misma), la línea «no le ofreces pasar ni le dices que tendrías que
+    ir» en «Además» y la revisión no deja ofrecer pasar (de fondo). Sin chip esa línea no va: va la
+    del lector.
+  - r3: con «no quiere que pases», con chip o sin él (8 casos), nada del prompt le pide la visita.
   - r2: la nota que dice cuándo pasas y la noche, con su día en la oferta; sin oferta, la despedida
     de JS en el Formato, la revisión y la marca; sin el conteo de oraciones.
   - Nada de la visita en «Qué buscas», en Alta, en Suave ni en Detallado.
@@ -187,7 +234,10 @@ por su casa», «no lo visites, él te marca», «tiene un negocio de tacos en l
   - la visita en otra parte es de forma;
   - sin la oferta no pasa;
   - «algún abono» dentro de la oferta no es el parcial; fuera, sí (negativa);
-  - r2: con «el viernes paso por su casa», el mensaje que obedece pasa.
+  - r2: con «el viernes paso por su casa», el mensaje que obedece pasa;
+  - r3: Alta con «no quiere que pase a su domicilio»: el que obedece pasa; con «paso personalmente a
+    su domicilio», no, tampoco relajada (es de fondo), ni dicho de otro modo («…que no tenga que ir
+    a su casa», «…no tengo que visitarlo»); «que no deje que pase más tiempo» sí pasa.
 - **E · el arreglo, con tres mensajes reales de la v467:**
   - quita la visita de lo que pide y pone la oferta antes de la despedida;
   - la oferta dicha con otras palabras sale entera (negativa: cortándole la cola quedaba «Si tiene
@@ -205,7 +255,11 @@ por su casa», «no lo visites, él te marca», «tiene un negocio de tacos en l
   - donde no aplica, solo cambian tus ejemplos;
   - el lector apagado no reconocía las órdenes;
   - con la v466 apagada no hay oferta;
-  - con la historia, apagado = la v467 (`99e285a`) byte por byte en los 40 prompts.
+  - r3: apagado, Alta con «no quiere que pase a su domicilio» vuelve a pedir «hoy paso a su
+    domicilio» (negativa);
+  - con la historia, apagado = la v467 (`99e285a`) byte por byte en los 46 prompts.
+
+Con el código de la r2, la prueba da 7 en rojo: las de la r3.
 
 ### Lo que la prueba encontró
 
@@ -223,6 +277,12 @@ por su casa», «no lo visites, él te marca», «tiene un negocio de tacos en l
   Ahora se arrastra, como la de tus ejemplos.
 - **Con la ronda 3, después de tu pregunta:** la nota que dice cuándo pasas, la despedida sin oferta
   y el aviso de oraciones (arriba).
+- **r3 · Con lo autorizado y «no quiere que pase a su domicilio»,** la IA usaba tu nota para
+  presionar («…para que no tengamos que pasar a su domicilio»). Ahora lee la línea de «Además»
+  (arriba).
+- **r3 · Con esa nota, sin chip, la r2 dejaba la visita en tres lugares del prompt** (de noche, en
+  Detallado y con el sugerido), y la revisión no atrapaba «ir a su casa» ni «visitarlo» con chip.
+  Las dos cosas, arregladas.
 - **Las capas de los interruptores:** apagar la v466 ya no daba la v465, porque la v468 seguía
   encima. Ahora va sobre la v466 y se apaga con ella.
 
@@ -289,8 +349,10 @@ En la r1:
 - **Las ofertas son frases fijas** (cinco y tres): van tal cual para que la IA no las deforme. Si
   quieres otra o cambiar alguna, se agrega a la lista.
 - **El banco usa la despedida de tu plantilla**, no la que rota.
-- **Con Alta o «Abono parcial», manda el chip, como ya pasaba:** si tu nota dice que no quiere que
-  pases, la oferta va igual. En la v467 esos mismos casos llevaban «hoy paso a su domicilio».
+- **En «No sé si ya pagó» con Alta y tu nota «no quiere que pases»** manda tu nota entera, como
+  desde antes de la v468: sin oferta, pero «Qué buscas» dice «Sin presionar: que te avise por aquí»
+  aunque el tono diga Alta. Ahí la situación encaja la presión a Media y el lector de la nota ve
+  esa. No es de esta versión (la v467 hacía lo mismo); si lo quieres firme, va aparte.
 - **Qué oferta salió se guarda en el teléfono**, con las demás marcas del cliente. Si esa memoria se
   borra, JS mira el texto de sus últimos mensajes. Como el teléfono guarda solo los primeros 600
   caracteres y la oferta va al final, puede repetirse una vez.
@@ -304,13 +366,13 @@ En la r1:
 
 | Archivo | Qué |
 |---|---|
-| `netlify/lib/prompt-gestor.mjs` | Interruptor `CIERRE_V468` (sobre `PIDE_REQUERIDO`). Las ofertas, las despedidas y su rotación (`elegirCierreV468`, palanca `angel-cierre:`), y cuándo va (`cierreDelCasoV468`). En `promptAngel`, lo que pide sin la visita y la oferta tal cual al final. La revisión y el arreglo (`sinVisitaModeloV468`, `ponerOfertaV468`). Lo ya mandado sin la oferta. El lector reconoce «no lo visites» (`L_NO_VISITA_V468`). r2: el día de tu paso en la oferta (`ofertaConDiaV468`), la despedida sin oferta y, con el tono, sin el conteo de oraciones |
+| `netlify/lib/prompt-gestor.mjs` | Interruptor `CIERRE_V468` (sobre `PIDE_REQUERIDO`). Las ofertas, las despedidas y su rotación (`elegirCierreV468`, palanca `angel-cierre:`), y cuándo va (`cierreDelCasoV468`). En `promptAngel`, lo que pide sin la visita y la oferta tal cual al final. La revisión y el arreglo (`sinVisitaModeloV468`, `ponerOfertaV468`). Lo ya mandado sin la oferta. El lector reconoce «no lo visites» (`L_NO_VISITA_V468`). r2: el día de tu paso en la oferta (`ofertaConDiaV468`), la despedida sin oferta y, con el tono, sin el conteo de oraciones. r3: «no quiere que pases» manda con cualquier chip (`cierreDelCasoV468`; en `promptAngel`, sin la visita, la línea en «Además» y la revisión de fondo) y, sin chip, sin la visita de noche, en Detallado y con el sugerido |
 | `netlify/lib/ejemplos-angel.mjs` | Escoge el cierre con la memoria del cliente y lo pasa al prompt (r2: la despedida siempre; la oferta, cuando va) |
 | `netlify/lib/banco-angel.mjs` | Tus 60 sin la visita (`PLANTILLAS_V468`) y la oferta antes de su despedida |
 | `netlify/functions/armar-prompt.mjs` | Arrastra la palanca `angel-cierre:` en los mensajes sin oferta |
-| `herramientas/cierre-v468.mjs` | Nueva (en el CI) |
+| `herramientas/cierre-v468.mjs` | Nueva (en el CI); r3: seis casos de la matriz y sus comprobaciones |
 | `herramientas/banco-angel-ejemplos-v468.md` | Nuevo: tus 60 sin la visita |
 | `herramientas/banco-angel.mjs` · `requerido-v466.mjs` · `tono-presion.mjs` · `cobro-v464.mjs` · `ejemplos-angel.mjs` · `no-contesta-v467.mjs` | Esperan la forma de la v468, y la v467 con el interruptor apagado |
 | `.github/workflows/build-apk.yml` | Paso `cierre-v468` |
 | `www/ia-mensajes.js` · `www/sw.js` | `BUILD_IA` y `CACHE` a la v468 |
-| `CLAUDE.md` §11 · `MAPA-DE-LA-APP.md` · `PLAN-MENSAJES.md` | La regla nueva, el mapa y el plan |
+| `CLAUDE.md` §11 · `MAPA-DE-LA-APP.md` · `PLAN-MENSAJES.md` | La regla nueva, el mapa y el plan (r3: la nota manda con cualquier chip) |
