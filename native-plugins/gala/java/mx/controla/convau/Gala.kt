@@ -307,6 +307,16 @@ object Gala {
      */
     const val INTENTOS_COMPARTIDOS = true
 
+    /**
+     * v469 · Los filtros de Clientes, por contacto (ClientesGala.Filtro, nucleo,
+     * JUnit): una fila de botones con su número, uno a la vez: Todos · Para
+     * volver a escribir · Pagan hoy · Escritos hoy · Sin deuda · Convenios.
+     * «Para atender» cambia «Vencidos» por «Para volver a escribir» y «Sin
+     * mensaje» por «Pagan hoy». false = los filtros de la v467 (Estado,
+     * Mensajes, la ✕ y las pestañas de hoy).
+     */
+    const val FILTROS_CONTACTO = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

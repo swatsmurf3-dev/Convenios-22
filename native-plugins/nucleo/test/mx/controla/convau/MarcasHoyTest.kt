@@ -94,6 +94,12 @@ class MarcasHoyTest {
         assertNull(MarcasHoy.leerLugar(g, ms(7, 8, 0), zona))
         assertNull(MarcasHoy.leerLugar("{}", ahora, zona))
         assertNull(MarcasHoy.leerLugar(null, ahora, zona))
+        // v469 · Guarda el filtro de la fila; uno guardado antes de la v469 abre en Todos.
+        val conFiltro = l.copy(filtro = ClientesGala.Filtro.VOLVER)
+        assertEquals(conFiltro, MarcasHoy.leerLugar(MarcasHoy.guardarLugar(conFiltro), ahora, zona))
+        val viejo = g.replace(",\"filtro\":\"TODOS\"", "")
+        assertTrue(!viejo.contains("filtro"))
+        assertEquals(ClientesGala.Filtro.TODOS, MarcasHoy.leerLugar(viejo, ahora, zona)?.filtro)
     }
 
     @Test fun elSiguienteSinMarca() {

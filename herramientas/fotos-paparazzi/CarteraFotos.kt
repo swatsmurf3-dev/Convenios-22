@@ -66,6 +66,8 @@ abstract class CarteraCasos(modoSol: Boolean) : Base(modoSol) {
 
     private fun abrir(): CarteraSheet {
         memoria()
+        // v469 · El «ahora» de los filtros por contacto, fijo como el de la cartera de prueba.
+        mx.controla.convau.CarteraGala.relojFijo = CarteraDePrueba.AHORA
         CarteraSheet.datosPendientes = datos()
         val intent = android.content.Intent().putExtra(CarteraSheet.EXTRA_MODO_INICIAL, "zona")
         return Montaje.montar(paparazzi, CarteraSheet::class.java, intent)
@@ -80,8 +82,36 @@ abstract class CarteraCasos(modoSol: Boolean) : Base(modoSol) {
     }
 
     private fun abrirLista(g: Any, tipo: ClientesGala.Lista, zonaKey: String? = null, zonaTitulo: String? = null,
-                           mensajes: ClientesGala.Mensajes = ClientesGala.Mensajes.TODOS) {
-        Montaje.llamar(g, "abrirLista", tipo, zonaKey, zonaTitulo, mensajes, false, true, ClientesGala.Hoy.TODOS)
+                           mensajes: ClientesGala.Mensajes = ClientesGala.Mensajes.TODOS,
+                           filtro: ClientesGala.Filtro = ClientesGala.Filtro.TODOS) {
+        Montaje.llamar(g, "abrirLista", tipo, zonaKey, zonaTitulo, mensajes, false, true, ClientesGala.Hoy.TODOS, filtro)
+    }
+
+    /** v469 · Los filtros por contacto encendidos (Gala.FILTROS_CONTACTO); las fotos de antes, solo con él apagado. */
+    private fun soloFiltrosDeAntes() = org.junit.Assume.assumeFalse("Gala.FILTROS_CONTACTO: ver las fotos filtro*", mx.controla.convau.Gala.FILTROS_CONTACTO)
+    private fun soloFiltrosPorContacto() = org.junit.Assume.assumeTrue("Gala.FILTROS_CONTACTO apagado", mx.controla.convau.Gala.FILTROS_CONTACTO)
+
+    /**
+     * v469 · Lo que dejó la semana: escritos de hace 4 a 9 días (ya descansaron)
+     * a doce clientes de varias zonas, y dos de ayer (descansan todavía).
+     */
+    private fun semanaDeEscritos(g: Any) {
+        val ctx = PrefsNativas.contexto() ?: error("sin contexto")
+        @Suppress("UNCHECKED_CAST")
+        val completos = Montaje.leer(g, "completos") as List<ClientesGala.Cli>
+        // Sin mensajes en la memoria de las fotos: esos van con la hora real y saldrían descansando.
+        val memoria = MemoriaIA.todo(ctx)
+        val conTel = completos.filter { !ClientesGala.sinTelefono(it) && it.estado != "liquidado" }.distinctBy { it.clienteId }
+            .filter { c -> !memoria.containsKey("iaHistorial:" + MensajeCrudo.claveHistorial(mapOf("telefono" to c.telefono), c.clienteId)) }
+        val dia = 86_400_000L
+        var guardado: String? = null
+        for ((i, c) in conTel.filterIndexed { n, _ -> n % 9 == 0 }.take(14).withIndex()) {
+            val hace = if (i >= 12) dia else (4 + i % 6) * dia
+            guardado = mx.controla.convau.Contacto.anotar(guardado, c.clienteId, mx.controla.convau.Contacto.Tipo.ESCRITO,
+                CarteraDePrueba.AHORA - hace - 3_600_000L)
+        }
+        ctx.getSharedPreferences("convau_gala", android.content.Context.MODE_PRIVATE).edit().putString("intentos:angel", guardado).commit()
+        Montaje.llamar(g, "alVolver")
     }
 
     /**
@@ -172,6 +202,7 @@ abstract class CarteraCasos(modoSol: Boolean) : Base(modoSol) {
     }
 
     @Test fun sinMensajeConFiltro() {
+        soloFiltrosDeAntes()
         val act = abrir()
         abrirLista(gala(act), ClientesGala.Lista.TODOS, mensajes = ClientesGala.Mensajes.SIN)
         foto(Montaje.raiz(act))
@@ -218,6 +249,7 @@ abstract class CarteraCasos(modoSol: Boolean) : Base(modoSol) {
      * hace 45 y 25 minutos ya les toca; a los de hace 5 y 12, todavía no.
      */
     @Test fun escritosHoy() {
+        soloFiltrosDeAntes()
         val act = abrir()
         val g = gala(act)
         val ctx = PrefsNativas.contexto() ?: error("sin contexto")
@@ -264,6 +296,7 @@ abstract class CarteraCasos(modoSol: Boolean) : Base(modoSol) {
 
     /** v445 · La pestaña «Por escribir»: sin los escritos ni los WhatsApp de hoy. */
     @Test fun porEscribir() {
+        soloFiltrosDeAntes()
         val act = abrir()
         manana(gala(act))
         val g = gala(act)
@@ -274,5 +307,79 @@ abstract class CarteraCasos(modoSol: Boolean) : Base(modoSol) {
         Montaje.poner(g, "hoyFiltro", ClientesGala.Hoy.POR_ESCRIBIR)
         Montaje.llamar(g, "pintarLista", false)
         foto(Montaje.raiz(act))
+    }
+
+    // ── v469 · Los filtros por contacto ────────────────────────────
+
+    /** «Para volver a escribir»: por zona, cada uno con su último intento. */
+    @Test fun filtroVolver() {
+        soloFiltrosPorContacto()
+        val act = abrir()
+        val g = gala(act)
+        semanaDeEscritos(g)
+        abrirLista(g, ClientesGala.Lista.TODOS, filtro = ClientesGala.Filtro.VOLVER)
+        foto(Montaje.raiz(act))
+    }
+
+    /** «Pagan hoy»: los de día de pago lunes (el de la cartera de prueba), por zona. */
+    @Test fun filtroPaganHoy() {
+        soloFiltrosPorContacto()
+        val act = abrir()
+        val g = gala(act)
+        abrirLista(g, ClientesGala.Lista.TODOS, filtro = ClientesGala.Filtro.PAGAN_HOY)
+        foto(Montaje.raiz(act))
+    }
+
+    /** «Convenios»: los vencidos arriba, con su etiqueta. */
+    @Test fun filtroConvenios() {
+        soloFiltrosPorContacto()
+        val act = abrir()
+        val g = gala(act)
+        abrirLista(g, ClientesGala.Lista.TODOS, filtro = ClientesGala.Filtro.CONVENIOS)
+        foto(Montaje.raiz(act))
+    }
+
+    /** «Escritos hoy» con su seguimiento, ahora como filtro de la fila. */
+    @Test fun filtroEscritosHoy() {
+        soloFiltrosPorContacto()
+        val act = abrir()
+        val g = gala(act)
+        val ctx = PrefsNativas.contexto() ?: error("sin contexto")
+        @Suppress("UNCHECKED_CAST")
+        val completos = Montaje.leer(g, "completos") as List<ClientesGala.Cli>
+        val ahora = System.currentTimeMillis()
+        for ((c, hace) in completos.distinctBy { it.clienteId }.filter { !ClientesGala.sinTelefono(it) }.take(4).zip(listOf(45L, 5L, 25L, 12L))) {
+            val clave = MensajeCrudo.claveHistorial(mapOf("telefono" to c.telefono), c.clienteId)
+            MemoriaIA.aplicar(ctx, MensajeCrudo.turnoAlEnviar(clave, "gestor", "Buenas tardes", null, ahora - hace * 60_000L), null, null)
+            GalaEstado.anotarMarca(ctx, c.clienteId, MarcasHoy.Tipo.ESCRITO)
+        }
+        Montaje.llamar(g, "alVolver")
+        abrirLista(g, ClientesGala.Lista.TODOS, filtro = ClientesGala.Filtro.ESCRITOS)
+        foto(Montaje.raiz(act))
+    }
+
+    /** La fila en una zona: los números son de la zona. */
+    @Test fun filtroEnZona() {
+        soloFiltrosPorContacto()
+        val act = abrir()
+        val g = gala(act)
+        semanaDeEscritos(g)
+        @Suppress("UNCHECKED_CAST")
+        val zonas = Montaje.leer(g, "zonasCompletas") as List<Any>
+        val z = zonas.maxByOrNull { (Montaje.leer(it, "clientes") as List<*>).size }!!
+        Montaje.llamar(g, "abrirZona", z)
+        Montaje.llamar(g, "elegirFiltro", ClientesGala.Filtro.PAGAN_HOY)
+        foto(Montaje.raiz(act))
+    }
+
+    /** «Para atender» con sus tarjetas nuevas: Para volver a escribir y Pagan hoy. */
+    @Test fun filtroParaAtender() {
+        soloFiltrosPorContacto()
+        val act = abrir()
+        semanaDeEscritos(gala(act))
+        val raiz = Montaje.raiz(act)
+        Reloj.asentar(raiz)
+        act.findViewById<androidx.core.widget.NestedScrollView>(mx.controla.convau.R.id.crgInicio).scrollTo(0, 100_000)
+        foto(raiz)
     }
 }

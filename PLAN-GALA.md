@@ -1332,7 +1332,61 @@ vive en la memoria o en el Centro de envío.
 - fotos: Hoy y la ficha con intentos de otro teléfono;
 - `compilar-local.py` completo.
 
-## 33. Decisiones y por qué
+## 33. v469 · Los filtros de Clientes, por contacto (`Gala.FILTROS_CONTACTO`)
+
+Lo pidió Angel (12-oct): los filtros de Clientes «no coinciden con lo que hay actualmente».
+- «Estado» (Vencidos, Activos, Liquidados, Ruta) es de cuando la app cobraba convenios. Un cliente de
+  ruta del banco nunca sale «Vencido», y casi toda la cartera es de ruta.
+- «Por escribir» es casi la cartera entera.
+- En «Para atender», «Vencidos» sale en casi cero y «Sin mensaje · 7 días» es casi todos.
+- Lo que sí hace no tenía filtro: buscar a quién le escribió hace días para revisarlo en la PAX y volver
+  a escribirle.
+
+Eligió la propuesta A.
+
+**La fila de filtros.** En las listas (Todos y una zona) hay una fila de botones con su número, uno a la
+vez: un toque filtra y el buscador busca dentro. Reemplaza el botón «Estado», «Mensajes · 7 días», la ✕
+y las pestañas «Todos · Por escribir · Escritos hoy».
+
+| Botón | Quiénes | Cómo se agrupan |
+|---|---|---|
+| **Todos** | La lista entera | Como antes: A–Z con letras; en una zona, vencidos arriba |
+| **Para volver a escribir** | Ya les escribiste (escrito, WhatsApp o recado: lo que junta ContactoLector, con la memoria de mensajes) y ya pasaron sus 3 días. Con teléfono, sin «Sin deuda», sin «No contactar» y sin liquidar | Por zona. Cada renglón dice «Hace 7 días» (TalkBack lee «Último intento: lunes 5 (hace 7 días)») |
+| **Pagan hoy** | Su día de pago es hoy. Sin liquidar | Por zona |
+| **Escritos hoy** | Con mensaje hoy, en todos sus teléfonos (v465) | A–Z, con su seguimiento (v454) |
+| **Sin deuda** | Marcados «Sin deuda», vigentes (v458) | A–Z, en turquesa |
+| **Convenios** | Los que no son de ruta del banco | Vencidos arriba y los demás A–Z, con su etiqueta |
+
+- Los números cuentan cada cliente una vez, en la lista abierta (toda la cartera o la zona), sin la
+  búsqueda: no cambian mientras escribes.
+- «Por completar» no lleva la fila: es una lista de tarea (sin teléfono o sin zona).
+- La fila se desliza de lado si no cabe. Cada botón mide 48 dp de alto y dice su nombre y su número.
+
+**«Para atender»** (el inicio de Clientes):
+- «Vencidos» pasa a **«Para volver a escribir»** (reloj, «ya pasaron sus 3 días»);
+- «Sin mensaje · 7 días» pasa a **«Pagan hoy»** (calendario, «es su día de pago»);
+- «Pendientes» y «Por completar» se quedan.
+- Cada tarjeta abre Todos con su filtro puesto.
+
+**«Donde ibas»** recuerda también el filtro (MarcasHoy.Lugar.filtro).
+
+**De dónde sale cada cosa** (ClientesGala, nucleo, JUnit, decide; CarteraGala junta los datos):
+- los intentos de cada cliente, con los de los otros teléfonos (ContactoLector);
+- `diaPago`, `tipo`, `noContactable` y `sinDeudaHasta` de la cartera cruda;
+- las marcas de hoy (Semanas).
+- Lo pesado (los intentos de 1000+ clientes) se calcula una vez por cambio de datos, no con cada toque.
+
+**Interruptor:** `FILTROS_CONTACTO` en false = los filtros de la v467 (Estado, Mensajes, la ✕, las
+pestañas y el «Para atender» de antes).
+
+**Cómo se comprueba:**
+- `ClientesGalaTest`: quiénes deja cada filtro, los números (sin repetir el eco), quién es para volver
+  a escribir y quién paga hoy, cómo se agrupa, los títulos y los textos de la lista vacía;
+- `MarcasHoyTest`: el lugar guarda el filtro;
+- fotos de Clientes con cada filtro y el nuevo «Para atender», en normal y en Modo Sol;
+- `compilar-local.py` completo.
+
+## 34. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -1463,3 +1517,8 @@ vive en la memoria o en el Centro de envío.
 - **v465 · Se comparten los intentos, no los textos.** La regla de los 3 días y Hoy solo necesitan
   cuándo y qué fue. La memoria de mensajes guarda conversaciones enteras: subirla es otro tamaño y otra
   decisión.
+- **v469 · Filtros de un toque con su número, no un botón que rota.** Con seis opciones, rotar obliga a
+  tocar hasta cinco veces y no deja ver cuántos hay en cada una. La fila cuesta el mismo alto que las
+  pestañas que reemplaza.
+- **v469 · Sin filtro por días de atraso.** En el archivo del banco de Angel (215 créditos), el 73 %
+  trae hasta 30 días y el 20 % de 31 a 90: casi todos caerían en el mismo.
