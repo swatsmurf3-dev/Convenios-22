@@ -1492,7 +1492,86 @@ botón.
   lo que se ve, para revisar que no quede tapada);
 - `compilar-local.py` completo y `pasos-del-ci.py`.
 
-## 35. Decisiones y por qué
+## 35. v473 · «Cerca de mí» (`Gala.CERCA_DE_MI`)
+
+Lo pidió Angel (12-oct), sobre la propuesta: «Sí hazlo y cuando acabes haz merge». Es la tercera de las
+funciones de mapa que eligió («quién está cerca de mí»). Según la sesión que carga la ruta, los 711
+clientes de su cartera ya tienen coordenada (`domLat`/`domLng`).
+
+**Dónde y quién.** Un atajo **«Cerca»** en el tablero de Hoy, después de «Ruta». Sale solo para
+`angel` y `angeldos` (`MapaRuta.permitido`), con el interruptor encendido. Los demás gestores ven Hoy
+como en la v472.
+
+**Qué ve.** El mismo mapa de Google de la ruta (vista normal, sin map ID), centrado en él:
+- los clientes a **1 km o menos** de donde está, hasta **30** (los más cercanos), cada uno con un número
+  por cercanía (1 = el más cercano);
+- el aro del número con el color del estado, siempre con su letrero en la lista (CLAUDE.md §12):
+  - naranja `#FF7845`: convenio al corriente;
+  - rojo `#FF4D4D`: convenio vencido;
+  - azul `#4A9EFF`: del banco (con la capa del MIC) o de tipo ruta;
+- un círculo tenue de 1 km alrededor de donde buscó, y su punto azul (el del SDK).
+
+**Abajo, la tarjeta**, compacta como la de «Dónde pararme»:
+- «18 clientes a menos de 1 km» (si hay más de 30: «Los 30 más cercanos de 45, a menos de 1 km»);
+- los 3 más cercanos, uno por renglón: número, nombre, distancia («a 120 m») y la cifra con su letrero
+  debajo. Son tres datos (CLAUDE.md §12);
+- «Ver los 18» abre la lista completa, con su propio scroll y alto tope; «Ocultar» la cierra. Al abrir o
+  cerrar, el mapa se vuelve a encuadrar en lo que se ve.
+
+**La cifra y el letrero de cada renglón:**
+- convenio (tipo convenio con plan, `numeroPagos` > 0):
+  - vencido: la cuota semanal y «VENCIDO»;
+  - al corriente: la cuota semanal y «PAGA HOY», «paga el lunes» (su `diaPago`) o, sin día, «al
+    corriente»;
+- del banco (sin plan de convenio y con `pagoRequerido` > 0 o `diasAtraso`): el pago requerido y «pago
+  requerido», o «sin cifra» si el banco no la mandó. En la tarjeta del cliente, «Zona · 137 días», como
+  en la ruta;
+- tipo ruta, sin capa del banco: sin cifra y «RUTA» (CLAUDE.md §10: ruta no trae monto);
+- lo demás: sin cifra y «sin cifra».
+
+**Al tocar un renglón o un punto**, la tarjeta del cliente: el mismo renglón de la ruta (número, nombre,
+número de cliente, «a 120 m · Zona · 137 días», cifra y letrero, WhatsApp), con «Cómo llegar» (Google
+Maps hasta su casa) y «Ficha». Tocar el mapa o «atrás» regresa a la lista.
+
+**Quiénes entran.** Toda la cartera con punto (`MapaRuta.casa`), menos:
+- los liquidados (`estadoCliente`);
+- los cobrados hoy (un pago de hoy en `historialPagos`, D/M/AAAA);
+- los de «Sin deuda» vigente (`SinDeuda.vigente`);
+- los no contactables (`esNoContactable`): a esos no se les visita.
+
+**Cuándo se busca.** Al abrir y cada vez que toca el botón de centrarse: con su ubicación de ese
+momento. No se reacomoda solo al caminar, para que la lista no cambie en la mano. Si llega una carga
+nueva de Firebase, se vuelve a buscar desde el mismo punto (un cobro de hoy lo saca de la lista).
+
+**Sin nadie, o sin ubicación** (ninguna rama sin texto, CLAUDE.md §8):
+- nadie a 1 km: «Nadie de tu cartera a menos de 1 km.» y «El más cercano: Nombre, a 2.4 km.», con su punto
+  y su tarjeta;
+- ningún cliente con punto: «Ningún cliente de tu cartera tiene ubicación todavía.»;
+- sin ubicación todavía: «Buscando dónde estás…», y se busca en cuanto llega;
+- sin permiso: el aviso de siempre del mapa y «Sin tu ubicación no se puede saber quién está cerca.».
+
+**La distancia** es la del banco (`PuntosDeGestion.metros`), redondeada a 10 m; desde 1 km, en km con un
+decimal («a 2.4 km»).
+
+**Lo que no hace:** no avisa al pasar cerca de nadie (§12: avisos sin pedirlos); no traza recorrido; no
+tiene ajustes de distancia ni de quiénes entran; no cambia Hoy, la ruta ni «Dónde pararme».
+
+**Piezas:**
+- nucleo: `Cercanos` (quién entra, el orden, la cifra, el letrero, el tono y los textos), con JUnit;
+- hoy: el atajo y `Nivel.CERCA` en `HoyPantallaGala`; el modo «cerca» de `HoyRutaMapa` (sin «Lista |
+  Mapa» ni «Dónde pararme»), con el mismo mapa, ubicación, relleno y encuadre.
+
+**Interruptor:** `CERCA_DE_MI` en false = Hoy sin el atajo, como en la v472.
+
+**Cómo se comprueba:**
+- `CercanosTest`: la distancia y su texto; quién entra y quién no; el orden y el desempate; el radio y
+  el tope; el más cercano cuando no hay nadie; la cifra, el letrero y el tono de cada caso; textos sin
+  vacíos;
+- fotos: el tablero con «Cerca»; la lista cerrada y abierta; la tarjeta de un cliente; nadie a 1 km
+  (Paparazzi no dibuja Google Maps);
+- `compilar-local.py` completo.
+
+## 36. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -1642,3 +1721,7 @@ botón.
 - **v472 · El punto donde pararse lleva texto.** El círculo con el número de clientes era igual al de una
   parada: un área de 9 clientes y la parada 9 se veían idénticas. «Párate aquí» no se confunde y dice qué
   hacer.
+- **v473 · «Cerca de mí» se busca al abrir y al centrarse, no al caminar.** Una lista que se reordena
+  sola mientras uno camina se toca mal con una mano: el renglón que ibas a tocar se mueve.
+- **v473 · Los no contactables no salen cerca.** «Cerca» es para ir a ver; a quien no se le contacta no
+  se le visita.

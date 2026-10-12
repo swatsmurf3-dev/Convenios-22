@@ -323,7 +323,7 @@
                 </LinearLayout>
             </FrameLayout>
 
-            <!-- Los atajos. Ruta solo sale si llegó ruta del banco. -->
+            <!-- Los atajos. Ruta solo sale si llegó ruta del banco; Cerca (v473), solo para Angel. -->
             <LinearLayout
                 android:id="@+id/hygAtajos"
                 android:layout_width="match_parent"
@@ -339,6 +339,14 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1" />
+
+                <include
+                    android:id="@+id/hygAtajoCerca"
+                    layout="@layout/hy_gala_atajo"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:visibility="gone" />
 
                 <include
                     android:id="@+id/hygAtajoNuevo"

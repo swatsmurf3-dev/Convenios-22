@@ -332,6 +332,14 @@ object Gala {
      */
     const val DONDE_PARARME = true
 
+    /**
+     * v473 · «Cerca de mí» (Cercanos, nucleo, JUnit): el atajo «Cerca» en
+     * Hoy abre el mapa de la ruta centrado en el gestor, con los clientes de
+     * su cartera a 1 km o menos. Solo para Angel (MapaRuta.permitido) y con
+     * MAPA_RUTA encendido. false = Hoy sin el atajo, como en la v472.
+     */
+    const val CERCA_DE_MI = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */
