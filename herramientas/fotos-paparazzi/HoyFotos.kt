@@ -360,6 +360,70 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         foto(Montaje.raiz(act))
     }
 
+    // ── v473 · «Cerca de mí» (Gala.CERCA_DE_MI) ──────────────────────
+
+    /**
+     * La cartera con la casa inventada alrededor de Ciudad Victoria: los
+     * primeros 40 clientes en espiral, de 70 m a unos 2 km de donde está el
+     * gestor (`yoFijo`). Paparazzi no dibuja Google Maps: se ve la tarjeta.
+     */
+    private fun cercaConPuntos(yo: Pair<Double, Double> = Pair(23.7330, -99.1640)): List<String> {
+        val m = 6371000.0 * Math.PI / 180
+        val conPunto = CarteraDePrueba.crudos.mapIndexed { i, (k, c) ->
+            if (i >= 40) k to c else {
+                val r = 70.0 + 48.0 * i
+                val t = i * 2.39996
+                k to (c + mapOf(
+                    "domLat" to 23.7330 + r * Math.sin(t) / m,
+                    "domLng" to -99.1640 + r * Math.cos(t) / (m * Math.cos(Math.toRadians(23.7330))),
+                ))
+            }
+        }
+        Montaje.poner(FirebaseNativeBridge, "clientesCrudos", conPunto)
+        mx.controla.convau.HoyRutaMapa.sinMapa = true
+        mx.controla.convau.HoyRutaMapa.yoFijo = yo
+        mx.controla.convau.HoyRutaMapa.deshacerMs = 0L
+        return conPunto.map { it.first }
+    }
+
+    @Test fun galaCerca() {
+        soloGala()
+        cercaConPuntos()
+        val act = abrir()
+        Montaje.llamar(gala(act), "abrirCerca")
+        foto(Montaje.raiz(act))
+    }
+
+    @Test fun galaCercaTodos() {
+        soloGala()
+        cercaConPuntos()
+        val act = abrir()
+        Montaje.llamar(gala(act), "abrirCerca")
+        Montaje.llamar(Montaje.leer(gala(act), "mapaRuta")!!, "alternarTodosCerca")
+        foto(Montaje.raiz(act))
+    }
+
+    @Test fun galaCercaCliente() {
+        soloGala()
+        cercaConPuntos()
+        val act = abrir()
+        Montaje.llamar(gala(act), "abrirCerca")
+        val mapa = Montaje.leer(gala(act), "mapaRuta")!!
+        // El más cercano: el primero de la lista.
+        val r = Montaje.leer(mapa, "cerca") as mx.controla.convau.Cercanos.Resultado
+        Montaje.llamar(mapa, "elegirCerca", r.cerca.first().clienteId)
+        foto(Montaje.raiz(act))
+    }
+
+    /** Desde Jaumave: nadie de la cartera a 1 km, y el más cercano con su punto. */
+    @Test fun galaCercaNadie() {
+        soloGala()
+        cercaConPuntos(yo = Pair(23.4100, -99.3760))
+        val act = abrir()
+        Montaje.llamar(gala(act), "abrirCerca")
+        foto(Montaje.raiz(act))
+    }
+
     /**
      * v462 · Sin la cartera nativa (García, Honor X8: sin sesión nativa): el
      * día por cobro que sí llega y, debajo de la cifra, en ámbar, por qué y
