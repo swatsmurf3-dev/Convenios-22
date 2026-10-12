@@ -345,6 +345,22 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
     }
 
     /**
+     * v472 · Con los nombres abiertos (tocar «Ver nombres»). En las tres de
+     * «Dónde pararme», la marca «Párate aquí» va en medio de lo que se ve del
+     * mapa: si quedara detrás de la tarjeta, la foto lo enseña.
+     */
+    @Test fun galaRutaDondeNombres() {
+        soloGala()
+        rutaConPuntos()
+        val act = abrir(vistaRuta = "mapa")
+        Montaje.llamar(gala(act), "abrirRuta")
+        val mapa = Montaje.leer(gala(act), "mapaRuta")!!
+        Montaje.llamar(mapa, "alternarDonde")
+        Montaje.llamar(mapa, "alternarNombres")
+        foto(Montaje.raiz(act))
+    }
+
+    /**
      * v462 · Sin la cartera nativa (García, Honor X8: sin sesión nativa): el
      * día por cobro que sí llega y, debajo de la cifra, en ámbar, por qué y
      * qué hacer. Antes: «Hoy puedes contactar a» solo con las paradas.

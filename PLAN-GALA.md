@@ -1442,10 +1442,20 @@ demás ven la ruta como en la v469.
   menos de su casa.
 - Se calcula con 135 m: el GPS del teléfono se va 10 o 15 m y así no se queda fuera por poco.
 - El área es la intersección de los círculos de 135 m de esos clientes: desde cualquier lugar dentro se
-  alcanza a todos. Se pinta con su número («5 clientes»); «Cómo llegar» lleva a su centro.
-- La tarjeta dice quiénes son (número de parada, nombre y a cuántos metros del centro) y «Ya los
-  gestioné». Al tocarlo salen de la cuenta y aparece la siguiente área; «Deshacer» unos segundos, por si
-  fue un toque de más.
+  alcanza a todos. Se pinta en dorado y su centro lleva la marca **«Párate aquí»**: una etiqueta con
+  texto sobre un palito que termina en el punto (v472; en la v470 era un círculo con el número de
+  clientes, igual a los de las paradas). «Cómo llegar» lleva a ese punto.
+- La tarjeta va compacta (v472): cuántos son («9 clientes»); «Ve a «Párate aquí» o a cualquier parte del
+  área dorada: quedas a 150 m o menos de los 9.»; los números de parada en una línea («Paradas 5 · 6 ·
+  7», los mismos de los puntos del mapa) y, al tocarla, los nombres con a cuántos metros del punto quedan
+  (hasta 8). Botones «Cómo llegar» y «Ya los gestioné», del mismo ancho, que achican la letra antes de
+  cortarse.
+- Al tocar «Ya los gestioné» salen de la cuenta y aparece la siguiente área; «Deshacer» unos segundos,
+  por si fue un toque de más.
+- **Lo que se ve (v472):** el mapa se encuadra entre el velo de arriba y lo de abajo (botones y
+  tarjeta), después de medir la tarjeta. En la v470 el encuadre usaba el mapa entero y el relleno salía
+  de la tarjeta anterior: el área quedaba detrás de la tarjeta (Angel, 12-oct: «no sé en qué lugar o
+  punto se refiere»).
 - Empate: la más cercana a ti; sin tu ubicación, la que deja más margen.
 - Al final quedan los sueltos (ninguno a menos de 270 m de otro): cada uno es su propia área, en su
   punto.
@@ -1477,8 +1487,9 @@ botón.
 - `PuntosDeGestionTest`: vacío; uno; dos a 250 m (una área) y a 300 m (dos); un grupo de 5 con uno lejos;
   el orden al ir marcando; el empate; que el área deje a cada cliente a 135 m o menos. La distancia es la
   del banco: comprobada fuera del repo contra los 166 casos del MIC (en la prueba, casos inventados);
-- fotos: el marco, la tarjeta de la parada y la de «Dónde pararme» (Paparazzi no dibuja Google Maps: el
-  mapa sale vacío);
+- fotos: el marco, la tarjeta de la parada y la de «Dónde pararme», cerrada y con los nombres (Paparazzi
+  no dibuja Google Maps: el mapa sale vacío, y en su lugar la foto pone la marca «Párate aquí» en medio de
+  lo que se ve, para revisar que no quede tapada);
 - `compilar-local.py` completo y `pasos-del-ci.py`.
 
 ## 35. Decisiones y por qué
@@ -1628,3 +1639,6 @@ botón.
   ruta pone en `domLat`/`domLng`) siempre es uno de ellos: a 150 m de él la gestión cuenta. El campo
   aparte nadie lo escribía. Lo que se acepta: si el gestor mueve el punto de un cliente, «Dónde pararme»
   usa el suyo.
+- **v472 · El punto donde pararse lleva texto.** El círculo con el número de clientes era igual al de una
+  parada: un área de 9 clientes y la parada 9 se veían idénticas. «Párate aquí» no se confunde y dice qué
+  hacer.

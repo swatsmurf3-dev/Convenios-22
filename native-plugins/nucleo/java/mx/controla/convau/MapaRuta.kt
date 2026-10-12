@@ -85,9 +85,22 @@ object MapaRuta {
 
     fun tituloArea(n: Int): String = if (n == 1) "1 cliente" else "$n clientes"
 
+    /** La marca del mapa en el punto donde pararse (v472): con texto, para que no se confunda con una parada. */
+    fun parateAqui(): String = "Párate aquí"
+
     fun textoArea(n: Int): String =
         if (n == 1) "Ninguno más le queda cerca: párate frente a su casa."
-        else "Desde cualquier lugar del área quedas a 150 m o menos de los $n."
+        else "Ve a «Párate aquí» o a cualquier parte del área dorada: quedas a 150 m o menos de los $n."
+
+    /** Los números de parada del área, en una línea: «Paradas 5 · 6 · 7» (son los de los puntos del mapa). */
+    fun paradasArea(ordenes: List<String>): String = when (ordenes.size) {
+        0 -> "Sin paradas en el área"
+        1 -> "Parada " + ordenes[0]
+        else -> "Paradas " + ordenes.joinToString(" · ")
+    }
+
+    /** El botón que abre o cierra los nombres del área. */
+    fun verNombres(abiertos: Boolean): String = if (abiertos) "Ocultar nombres" else "Ver nombres"
 
     /** La distancia del centro del área a cada cliente: «a 80 m». */
     fun aMetros(m: Double): String = "a " + Math.round(m).toString() + " m"
