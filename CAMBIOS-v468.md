@@ -196,7 +196,8 @@ autorizado («Liquida con $3,500 en una sola exhibición») con «no quiere que 
 
 ### La prueba nueva: `herramientas/cierre-v468.mjs` (en el CI)
 
-86 comprobaciones sin errores con la r3 (77 en la r2), 9 con el interruptor apagado:
+86 comprobaciones sin errores con la r3 (88 con la historia de git; 77 y 79 en la r2), 9 con el
+interruptor apagado:
 
 - **A · el cierre que escoge JS:**
   - las cinco ofertas y las tres firmes, todas con condición y sin «personalmente» ni «hoy»;
@@ -308,6 +309,12 @@ Seis esperaban la forma de la v467. Se adaptaron sin cambiar lo que prueban:
 
 ### Los pasos del CI
 
+Con la r3:
+
+- **Los 35 pasos node dan rc=0 con la v468 encendida** (la prueba nueva, 86/0; `ejemplos-angel`,
+  273/0) **y con `CONVAU_CIERRE=apagado`** (la prueba nueva, 9/0; `ejemplos-angel`, 273/0).
+- `node --check` en todo el JS que cambió.
+
 Con la r2:
 
 - **Los 35 pasos node dan rc=0 con la v468 encendida** (la prueba nueva, 77/0). En la corrida,
@@ -328,14 +335,14 @@ En la r1:
 
 ### Con la historia de git (fuera del CI)
 
-- `cierre-v468` 79/0 con la r2 (70/0 en la r1): apagado = la v467 (`99e285a`) byte por byte en
-  los 40 prompts (system, user, revisión y palancas).
+- `cierre-v468` 88/0 con la r3 (79/0 en la r2, 70/0 en la r1): apagado = la v467 (`99e285a`) byte
+  por byte en los 46 prompts (system, user, revisión y palancas).
 - `requerido-v466` 41/0: apagado = la v465 byte por byte en 51 prompts. Se había roto: con la v466
   apagada la v468 seguía encima. Por eso ahora va sobre ella.
-- `no-contesta-v467` 28/0, `tono-presion` 59/0, `cobro-v464` 57/0 y `armar-final` en verde (en la
-  r1 y en la r2).
-- **Preexistentes, no de esta versión:** fallan igual, en los mismos casos, que en la v467 (en la r1
-  y en la r2):
+- `no-contesta-v467` 28/0, `tono-presion` 59/0, `cobro-v464` 57/0 y `armar-final` 301/0 (en la
+  r1, la r2 y la r3).
+- **Preexistentes, no de esta versión:** fallan igual, en los mismos casos, que en la v467 (en la
+  r1, la r2 y la r3):
   - `banco-angel` contra la v431 (2);
   - `ejemplos-angel` contra la v459 (1);
   - `recados-banco` contra la anterior al banco de recados (2);
