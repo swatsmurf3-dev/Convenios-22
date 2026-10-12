@@ -41,6 +41,14 @@ cambia qué punto se lee, y volver al de la v470 no serviría porque nadie escri
     `latBanco` ya no tiene punto; 0 no vale;
   - los textos nuevos.
 - `PuntosDeGestionTest` no cambia: la cuenta es la misma.
+- Fotos de Paparazzi de la ruta, ahora con la casa en `domLat`/`domLng`, revisadas en normal y en Modo
+  Sol:
+  - `galaRutaDondePararme`: «5 clientes» con su distancia y «2 clientes sin ubicación: no entran en la
+    cuenta»;
+  - `galaRutaDondeSiguiente` y `galaRutaMapa`: igual que en la v470;
+  - `galaRuta`, `galaRutaMarcas` y `galaRutaSinDeuda`: la lista, sin cambios.
+- `herramientas/compilar-local.py` completo **en verde** en 8.3 min: los 64 pasos que corre aquí (de los
+  70 del CI), hasta el APK y su verificación, con las 527 pruebas JUnit (41 clases).
 - Validadores en verde: `balance-kotlin`, `referencias-kotlin`, `referencias-xml`, `silencios`,
   `sol-gala`, `hilos`, `marco-que-crece`, `include-pisa-id`, `ciclo-de-vida`, `conexiones-mensaje`,
   `sin-webview`, `hoja-mensaje-bandera` y `node --check` de los dos `.js` que cambian.
