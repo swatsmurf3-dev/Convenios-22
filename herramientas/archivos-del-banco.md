@@ -171,6 +171,22 @@ colonia en Firebase. Para un cliente nuevo:
    queda con su colonia como zona propia **y se avisa**. Nunca se inventa
    un nombre ni se deja en "Sin zona" a alguien que trae colonia.
 
+## Teléfono de los clientes que ya existen
+
+`DatosTelefonoCliente` (la tabla con `fdFechaUltimaAct`) **solo viene en el
+AdnPock7**: el Backup trae nada más el fijo y el celular de la ficha. Por eso
+la cartera importada desde Backups quedó con el número de la ficha y no con
+el más reciente. Angel probó los números el 13-oct: **el bueno es el más
+reciente de esa tabla.**
+
+En cada carga, a las paradas que ya existen: si el número más reciente de la
+tabla no es su `telefono`, se cambia, y el anterior queda en `notas`
+(«Tel. anterior: 834 … (cambiado al del banco el …)»). No se toca si el
+gestor lo cambió en la app desde la carga anterior. El 13-oct, con 24
+AdnPock7 de Angel (19-sep a 12-oct, 416 de 726 clientes con ruta): 392 ya
+tenían el más nuevo y 16 se cambiaron. El AdnPock7 de otro gestor (se ve en
+`fcEmpNumRutas`) no se usa para esta cartera.
+
 ## Coordenadas fuera de la región
 
 Antes de escribir, buscar clientes con `domLat`/`domLng` fuera de Victoria
