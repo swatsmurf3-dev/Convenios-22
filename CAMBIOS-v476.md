@@ -329,6 +329,15 @@ Seis esperaban la forma de la v467. Se adaptaron sin cambiar lo que prueban:
 
 ### Los pasos del CI
 
+Con la v476 (renumerada y con `main`, la v469 a la v475):
+
+- **Los 35 pasos node dan rc=0 encendida** (la prueba nueva, 86/0; `ejemplos-angel`, 273/0) **y con
+  `CONVAU_CIERRE=apagado`** (la prueba nueva, 9/0).
+- **`compilar-local.py` en verde:** 10,3 min, con las pruebas de Kotlin, el paso `cierre-v476` y el
+  APK, sobre el árbol con `main`.
+- `pasos-del-ci.py` en verde (65 bloques run), el YAML se lee bien y `node --check` en todo el JS
+  que cambió.
+
 Con la r3:
 
 - **Los 35 pasos node dan rc=0 con la v476 encendida** (la prueba nueva, 86/0; `ejemplos-angel`,
@@ -355,14 +364,16 @@ En la r1:
 
 ### Con la historia de git (fuera del CI)
 
-- `cierre-v476` 88/0 con la r3 (79/0 en la r2, 70/0 en la r1): apagado = la v467 (`99e285a`) byte
-  por byte en los 46 prompts (system, user, revisión y palancas).
+- `cierre-v476` 88/0 con la r3 y otra vez con la v476 ya con `main` (79/0 en la r2, 70/0 en la r1):
+  apagado = la v467 (`99e285a`) byte por byte en los 46 prompts (system, user, revisión y palancas).
+  La v467 la busca por el interruptor (`CONVAU_CIERRE`): por `CIERRE_V476` encontraría el commit
+  del renombre.
 - `requerido-v466` 41/0: apagado = la v465 byte por byte en 51 prompts. Se había roto: con la v466
   apagada la v476 seguía encima. Por eso ahora va sobre ella.
 - `no-contesta-v467` 28/0, `tono-presion` 59/0, `cobro-v464` 57/0 y `armar-final` 301/0 (en la
-  r1, la r2 y la r3).
+  r1, la r2, la r3 y la v476 con `main`).
 - **Preexistentes, no de esta versión:** fallan igual, en los mismos casos, que en la v467 (en la
-  r1, la r2 y la r3):
+  r1, la r2, la r3 y la v476 con `main`):
   - `banco-angel` contra la v431 (2);
   - `ejemplos-angel` contra la v459 (1);
   - `recados-banco` contra la anterior al banco de recados (2);
