@@ -198,27 +198,49 @@ Antes de escribir, buscar clientes con `domLat`/`domLng` fuera de Victoria
 y Jaumave (latitud 22.5–24.5, longitud −100 a −98.5). Salen de convertir
 la dirección escrita en coordenadas («Argentina mz89» cayó en Argentina) y
 arrastran el centro de su zona: el 9-oct el de Adolfo López Mateos de
-García quedaba a 216 km. Si el banco trae `fcLatitud`/`fcLongitud` del
-cliente dentro de la región, se ponen esas; si no, se **borran** las
+García quedaba a 216 km. Si el banco trae una coordenada del cliente
+dentro de la región (la del domicilio de origen 15, ver abajo), se pone esa; si no, se **borran** las
 coordenadas (un punto imposible es peor que ninguno). Nunca `0.0`.
 El 9-oct: 2 corregidas con las del banco y 12 borradas, con el OK de Angel.
 
-**Las paradas de la ruta sin coordenada se llenan con las del banco** (el
-mapa de Hoy → ruta del banco las lee de `domLat`/`domLng`): solo si están
-vacías, nunca se pisa una que ya exista, nunca 0, nunca fuera de la región;
-si el banco no trae, se queda vacía y se avisa. 12-oct, García: 10 llenadas.
+**De dónde sale la ubicación: `MultiDomicilios` (AdnPock7), no la ficha.**
+El banco guarda varios domicilios por cliente (`fcCalle`, `fcNumeroExt`,
+`fcColonia`, `fcReferencias`, `fcLatitud`/`fcLongitud`, `fiOrigenUbicacion`,
+`fdFechaInsert`, calles de los lados `fcCalleFrontal`/`Izquierda`/`Derecha`).
+La coordenada de `Cliente_CreditoCU` **salta entre esos domicilios** de un
+archivo a otro, incluidos registros de prueba, así que no sirve para decidir.
+- Se toma el de **`fiOrigenUbicacion` = 15**: es el que trae referencias y
+  calles de los lados (se ve levantado en campo; el significado oficial de
+  los códigos no se conoce). Si hay varios, el de `fdFechaInsert` más reciente.
+- **Nunca uno con `fcReferencias` = «TESTPUSH»** (orígenes 19, 22 y 23):
+  son de prueba y a veces traen otra calle («Calle Alvaro PErez y PErez 179»
+  contra el real «Alfonso Pérez 483, casa azul enfrente del kínder»).
+- Sin domicilio de origen 15, la coordenada no se toca.
 
-**Una coordenada que ya existe se cambia solo si el banco la movió más de
-100 m** (Angel, 13-oct) y el gestor no la cambió en la app desde la carga
-anterior. La anterior queda en `notas` («Ubicación anterior: lat, lng
-(cambiada a la del banco el …, N m)»). Menos de 100 m no se toca: «Dónde
-pararme» usa 150 m. El 13-oct, con 34 rutas de Angel (18-sep a 12-oct):
-486 de 527 iguales, 29 a menos de 100 m y 12 cambiadas (de 106 m a 2.7 km;
-7 coincidían con un cambio de domicilio del banco).
+Error del 13-oct: con la regla anterior («la ficha la movió más de 100 m»)
+se cambiaron 12 coordenadas de Angel. Revisadas contra `MultiDomicilios`,
+6 habían ido a otro domicilio o a uno de prueba y se regresaron; 3 quedaron
+bien; en 3 la ubicación ya era la de campo pero el texto de la app venía de
+un TESTPUSH o de otra dirección, y se cambió el texto (con el OK de Angel).
+
+**Las paradas de la ruta sin coordenada se llenan** con la del domicilio de
+origen 15 (el mapa de Hoy → ruta del banco las lee de `domLat`/`domLng`):
+solo si están vacías, nunca 0, nunca fuera de la región; si el banco no
+trae, se queda vacía y se avisa. 12-oct, García: 10 llenadas (con la ficha,
+antes de esta regla).
+
+**Una coordenada que ya existe se cambia** solo si está a más de 100 m del
+domicilio de origen 15 más reciente, el gestor no la cambió en la app desde
+la carga anterior y **la calle es la misma** que la del texto de la app. La
+anterior queda en `notas` («Ubicación anterior: lat, lng (cambiada a la del
+banco el …, N m)»). Menos de 100 m no se toca: «Dónde pararme» usa 150 m.
+Si la calle es otra (el cliente se cambió, o tiene dos domicilios), no se
+cambia nada: se enseña la lista al gestor, que sabe dónde vive.
 
 **El domicilio de texto no se cambia en automático.** `fcCalle` viene
 cortado a 25 letras, a veces sin número o con «UNDEF»; el más nuevo del
-banco no siempre es mejor que el de la app. Se enseña la lista al gestor.
+banco no siempre es mejor que el de la app. Se enseña la lista al gestor;
+si lo cambia, el anterior queda en `notas` («Domicilio anterior: …»).
 
 ## Referencias
 
