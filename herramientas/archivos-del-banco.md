@@ -234,13 +234,26 @@ domicilio de origen 15 más reciente, el gestor no la cambió en la app desde
 la carga anterior y **la calle es la misma** que la del texto de la app. La
 anterior queda en `notas` («Ubicación anterior: lat, lng (cambiada a la del
 banco el …, N m)»). Menos de 100 m no se toca: «Dónde pararme» usa 150 m.
-Si la calle es otra (el cliente se cambió, o tiene dos domicilios), no se
-cambia nada: se enseña la lista al gestor, que sabe dónde vive.
+Si la calle es otra, se mira a qué domicilio del banco corresponde el pin
+de la app (a menos de 30 m):
+- **Es un TESTPUSH** → se cambian coordenada y texto al de origen 15 (el
+  importador tomó un registro de prueba). 13-oct, Angel: 13.
+- **Es otro domicilio real** (orígenes 3, 4, 6, 8, 13: sin referencias) →
+  no se toca; puede ser que se cambió o que es su trabajo. Lo decide el
+  gestor. 13-oct, Angel: 20 que se quedaron como estaban.
+
+`fdFechaInsert` **no es la fecha de captura**: el banco la renueva al bajar
+los datos (el mismo `fcIdDomicilio` sale con fechas distintas en dos
+archivos). No sirve para decir cuál domicilio es más nuevo.
 
 **El domicilio de texto no se cambia en automático.** `fcCalle` viene
 cortado a 25 letras, a veces sin número o con «UNDEF»; el más nuevo del
 banco no siempre es mejor que el de la app. Se enseña la lista al gestor;
 si lo cambia, el anterior queda en `notas` («Domicilio anterior: …»).
+Excepción: si el pin de la app ya está en el domicilio de origen 15 y el
+texto es otro, se pone el texto de ese domicilio (calle y número; si no
+trae número, se le agrega la colonia; «Unnamed Road» se quita). 13-oct,
+Angel: 11, con su OK.
 
 ## Referencias
 
