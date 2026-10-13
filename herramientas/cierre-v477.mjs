@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────
-// cierre-v476.mjs — v476: el cierre OFRECE pasar a su domicilio, no lo
+// cierre-v477.mjs — v477: el cierre OFRECE pasar a su domicilio, no lo
 // anuncia. Sin red.
 //
 // Angel (11-oct): «lo único que no quiero es que siempre diga "paso
@@ -9,13 +9,13 @@
 // visita quedó pegada a lo que pide («…su pago de *$1,250* y paso
 // personalmente a su domicilio a recibirlo») y el prompt la pedía en «Qué
 // buscas» y, en Alta, con «Hoy paso a su domicilio a recibir su pago».
-// (CIERRE_V476 en netlify/lib/prompt-gestor.mjs.) Esto comprueba:
-//   A · el cierre que escoge JS (elegirCierreV476): sus ofertas (con «algún
+// (CIERRE_V477 en netlify/lib/prompt-gestor.mjs.) Esto comprueba:
+//   A · el cierre que escoge JS (elegirCierreV477): sus ofertas (con «algún
 //       abono») y, con Alta, el sugerido, lo autorizado o una alternativa, las
 //       firmes (sin él); cinco días seguidos al mismo cliente, cinco ofertas
 //       distintas; ni la oferta de sus últimos cuatro mensajes ni la despedida
-//       de su último; la palanca y los textos (los de antes de la v476)
-//   B · cuándo va (cierreDelCasoV476): sin oferta si su oración o lo que
+//       de su último; la palanca y los textos (los de antes de la v477)
+//   B · cuándo va (cierreDelCasoV477): sin oferta si su oración o lo que
 //       busca la nota habla de tu paso, o si niega tu visita, también como
 //       orden («no lo visites», «ya no pasar»; «no pases hoy» es cuándo); con
 //       la frase de siempre de los lectores («le ofreces pasar a su
@@ -46,7 +46,7 @@
 //   E · el arreglo (repararTextoAngel): con tres mensajes reales de la v467,
 //       quita la visita de lo que pide y pone la oferta antes de la despedida
 //   F · el banco de respaldo: su texto lleva la oferta antes de su despedida y
-//       la rota; sus 60 sin la visita (PLANTILLAS_V476): solo se quitó la
+//       la rota; sus 60 sin la visita (PLANTILLAS_V477): solo se quitó la
 //       visita
 //   G · lo ya mandado (anterioresDesdeIA): sin la oferta («Ya se lo dijiste
 //       igual» no la puede cambiar)
@@ -58,7 +58,7 @@
 //       la v467 byte por byte
 // y negativas que TIENEN que salir rojo.
 //
-// Uso: node herramientas/cierre-v476.mjs [--sin-historia]   (sale con 1 si algo falla)
+// Uso: node herramientas/cierre-v477.mjs [--sin-historia]   (sale con 1 si algo falla)
 // ─────────────────────────────────────────────────────────────────────
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -81,9 +81,9 @@ const HOJA = { etapa: 'visita', objetivo: 'hoy', tono: 'media', presion: 'media'
                escena: 'visita', resultado: 'hoy', contexto: '', oferta: '', telContacto: '', lineas: '', montoManual: '1250', atraso: '', pagoSugerido: '' };
 const cliente = (extra = {}) => ({ nombre: 'FRANCISCO JAVIER RAMIREZ LUNA', numCliente: CUENTA, cuotaSemanal: 625, numeroPagos: 52, pagosRealizados: 38, tipo: '',
                                     fechaInicio: '2026-01-05', calidadPagoManual: 'regular', telefono: TEL, diaPago: 'Lunes', ...extra });
-const crudoDe = ({ cli = cliente(), hoja = {}, ahora = aLas(JUE, 11), memoria = {}, clave = '-KV476' } = {}) =>
+const crudoDe = ({ cli = cliente(), hoja = {}, ahora = aLas(JUE, 11), memoria = {}, clave = '-KV477' } = {}) =>
   ({ v: 1, tipo: 'cobranza', cliente: cli, clave, hoja: { ...HOJA, ...hoja, ...(hoja.tono ? { presion: hoja.tono } : {}) },
-     gestor: { nombre: 'Angel Ubaldo', zona: 'America/Monterrey', ahora }, memoria, compromisos: {}, build: 'cierre-v476' });
+     gestor: { nombre: 'Angel Ubaldo', zona: 'America/Monterrey', ahora }, memoria, compromisos: {}, build: 'cierre-v477' });
 const DateReal = Date;
 async function conReloj(base, fn) {
   const t0 = DateReal.now();
@@ -172,12 +172,12 @@ const bien = m => { comprobaciones++; console.log('  ✓ ' + m); };
 const mal = m => { comprobaciones++; problemas++; console.log('  ✗ ' + m); };
 const ok = (cond, m, detalle) => cond ? bien(m) : mal(m + (detalle ? ' · ' + detalle : ''));
 const negativa = (salioRojo, m, detalle) => ok(salioRojo, 'negativa: ' + m, detalle);
-const ON = !!P.CIERRE_V476;
+const ON = !!P.CIERRE_V477;
 const reglas = ON || forzar;
-if (!reglas) console.log('· CIERRE_V476 está apagado en este proceso (CONVAU_CIERRE=apagado o el interruptor en false): solo se prueba el interruptor (H).');
+if (!reglas) console.log('· CIERRE_V477 está apagado en este proceso (CONVAU_CIERRE=apagado o el interruptor en false): solo se prueba el interruptor (H).');
 
-const OFERTAS = (P.OFERTAS_V476 || []).map(o => o.t), FIRMES = (P.FIRMES_V476 || []).map(o => o.t);
-const DESPEDIDAS = Object.values(P.DESPEDIDAS_V476 || {}).flat().map(d => d.t);
+const OFERTAS = (P.OFERTAS_V477 || []).map(o => o.t), FIRMES = (P.FIRMES_V477 || []).map(o => o.t);
+const DESPEDIDAS = Object.values(P.DESPEDIDAS_V477 || {}).flat().map(d => d.t);
 const sinAc = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const seccion = (sys, nombre) => { const i = sys.indexOf('## ' + nombre); if (i < 0) return ''; const j = sys.indexOf('\n## ', i + 3); return sys.slice(i, j < 0 ? undefined : j); };
 // La visita en un texto, fuera de lo que va tal cual (como la revisión).
@@ -220,7 +220,7 @@ const criticos = gr => (gr.criticos || []).map(r => r.id + ': ' + String(r.detal
 
 // ── A · el cierre que escoge JS ───────────────────────────────────────
 if (reglas) {
-  console.log('\nA · el cierre que escoge JS (elegirCierreV476)');
+  console.log('\nA · el cierre que escoge JS (elegirCierreV477)');
   ok(OFERTAS.length === 5 && OFERTAS[0] === 'Si requiere o está en su disponibilidad dar algún abono, puedo pasar a su domicilio si lo necesita.'
      && OFERTAS.every(t => /algún abono|un abono/.test(t)) && FIRMES.length === 3 && FIRMES.every(t => !/abono/.test(t)),
     'sus cinco ofertas (la primera, la suya del 11-oct, tal cual) llevan el abono; las tres firmes, no', OFERTAS.concat(FIRMES).join(' | '));
@@ -228,35 +228,35 @@ if (reglas) {
     'todas ofrecen con condición («Si…», «Dependiendo de…», «De acuerdo con…» y «puedo»), sin «personalmente» ni «hoy»');
   // Cinco días seguidos al mismo cliente, con la palanca que deja cada uno.
   let usadas = null;
-  const cinco = DIAS.map(fecha => { const c = P.elegirCierreV476({ franja: 'manana', semilla: CUENTA, fecha, tipo: 'primer', usadas }); usadas = P.leerPalancaCierreV476(c.palanca); return c; });
+  const cinco = DIAS.map(fecha => { const c = P.elegirCierreV477({ franja: 'manana', semilla: CUENTA, fecha, tipo: 'primer', usadas }); usadas = P.leerPalancaCierreV477(c.palanca); return c; });
   ok(new Set(cinco.map(c => c.o)).size === 5, `cinco días seguidos al mismo cliente: cinco ofertas distintas (${cinco.map(c => c.o).join(' ')})`);
   ok(cinco.every((c, i) => !i || c.d !== cinco[i - 1].d), `la despedida no repite la del mensaje anterior (${cinco.map(c => c.d).join(' ')})`);
-  const sexto = P.elegirCierreV476({ franja: 'manana', semilla: CUENTA, fecha: '2026-10-12', tipo: 'primer', usadas });
+  const sexto = P.elegirCierreV477({ franja: 'manana', semilla: CUENTA, fecha: '2026-10-12', tipo: 'primer', usadas });
   ok(!usadas.o.slice(-4).includes(sexto.o) && sexto.o === cinco[0].o, `el sexto: la que no sale en los últimos cuatro (${sexto.o})`, usadas.o.join('.'));
-  // Sin palanca (los de antes de la v476, o el banco), por el texto de sus últimos mensajes.
+  // Sin palanca (los de antes de la v477, o el banco), por el texto de sus últimos mensajes.
   const previo = `Buenas tardes. Le escribo por su cuenta. ${OFERTAS[1]} Que tenga una excelente tarde.`;
-  const conTexto = Array.from({ length: 6 }, (_, i) => P.elegirCierreV476({ franja: 'tarde', semilla: 'cli' + i, fecha: JUE, tipo: 'primer', anteriores: [previo] }));
+  const conTexto = Array.from({ length: 6 }, (_, i) => P.elegirCierreV477({ franja: 'tarde', semilla: 'cli' + i, fecha: JUE, tipo: 'primer', anteriores: [previo] }));
   ok(conTexto.every(c => c.oferta !== OFERTAS[1] && c.despedida !== 'Que tenga una excelente tarde.'), 'sin palanca, no repite la oferta ni la despedida del texto de su último mensaje (6 clientes)');
-  const firmes = Array.from({ length: 6 }, (_, i) => P.elegirCierreV476({ firme: true, franja: 'noche', semilla: 'f' + i, fecha: JUE }));
+  const firmes = Array.from({ length: 6 }, (_, i) => P.elegirCierreV477({ firme: true, franja: 'noche', semilla: 'f' + i, fecha: JUE }));
   ok(firmes.every(c => FIRMES.includes(c.oferta) && /noche/.test(c.despedida)), 'firme: de las tres sin «algún abono»; de noche, la despedida de la noche');
-  const otraVez = P.elegirCierreV476({ franja: 'manana', semilla: CUENTA, fecha: DIAS[0], tipo: 'primer' });
+  const otraVez = P.elegirCierreV477({ franja: 'manana', semilla: CUENTA, fecha: DIAS[0], tipo: 'primer' });
   ok(otraVez.oferta === cinco[0].oferta && otraVez.despedida === cinco[0].despedida, 'los mismos datos dan el mismo cierre (determinista)');
   // r2 · Sin oferta, la despedida igual rota y las ofertas que ya salieron siguen en la palanca.
-  const so = P.elegirCierreV476({ franja: 'manana', semilla: 'x', fecha: '8/10/2026', tipo: 'primer', usadas: { o: ['disp', 'tiene'], d: 'buen' }, sinOferta: true });
+  const so = P.elegirCierreV477({ franja: 'manana', semilla: 'x', fecha: '8/10/2026', tipo: 'primer', usadas: { o: ['disp', 'tiene'], d: 'buen' }, sinOferta: true });
   ok(so.oferta === '' && so.despedida && so.d !== 'buen' && so.palanca === 'disp.tiene|' + so.d, 'sin oferta: la despedida rota (no la de su último) y las ofertas que ya salieron siguen en la palanca', JSON.stringify(so));
-  const od = P.ofertaConDiaV476(OFERTAS[0], 'el viernes');
-  ok(od === 'Si requiere o está en su disponibilidad dar algún abono, el viernes puedo pasar a su domicilio si lo necesita.' && P.ofertaConDiaV476(OFERTAS[0], '') === OFERTAS[0],
+  const od = P.ofertaConDiaV477(OFERTAS[0], 'el viernes');
+  ok(od === 'Si requiere o está en su disponibilidad dar algún abono, el viernes puedo pasar a su domicilio si lo necesita.' && P.ofertaConDiaV477(OFERTAS[0], '') === OFERTAS[0],
     'el día de tu paso va delante de «puedo» («…, el viernes puedo pasar a su domicilio si lo necesita.»); sin día, tal cual', od);
-  const clientes = Array.from({ length: 30 }, (_, i) => P.elegirCierreV476({ franja: 'manana', semilla: '01-01-09300-' + (1774740 + i), fecha: JUE, tipo: 'primer' }).o);
+  const clientes = Array.from({ length: 30 }, (_, i) => P.elegirCierreV477({ franja: 'manana', semilla: '01-01-09300-' + (1774740 + i), fecha: JUE, tipo: 'primer' }).o);
   ok(new Set(clientes).size === 5 && Math.max(...[...new Set(clientes)].map(o => clientes.filter(x => x === o).length)) <= 12,
     `30 clientes el mismo día: salen las cinco, ninguna en más de 12 (${[...new Set(clientes)].map(o => o + '×' + clientes.filter(x => x === o).length).join(' ')})`);
-  const recDesp = P.elegirCierreV476({ franja: 'manana', semilla: 'x', fecha: JUE, recientes: ['que tenga buen dia'] });
-  ok(P.normCierreV476(recDesp.despedida) !== 'que tenga buen dia', 'la despedida tampoco repite la del último mensaje a cualquier cliente (la memoria de variedad)', recDesp.despedida);
+  const recDesp = P.elegirCierreV477({ franja: 'manana', semilla: 'x', fecha: JUE, recientes: ['que tenga buen dia'] });
+  ok(P.normCierreV477(recDesp.despedida) !== 'que tenga buen dia', 'la despedida tampoco repite la del último mensaje a cualquier cliente (la memoria de variedad)', recDesp.despedida);
 }
 
 // ── B · cuándo va ─────────────────────────────────────────────────────
 if (reglas) {
-  console.log('\nB · cuándo va la oferta (cierreDelCasoV476)');
+  console.log('\nB · cuándo va la oferta (cierreDelCasoV477)');
   // El caso como le llega al selector de ejemplos (con la lectura de la nota y el chip).
   const caso = hoja => {
     const crudo = crudoDe({ hoja }), { entrada } = E.desdeCrudoIA(crudo);
@@ -265,15 +265,15 @@ if (reglas) {
     return cc;
   };
   const c0 = caso({}), cA = caso({ tono: 'alta' }), cS = caso({ cifra: 'sugerido', pagoSugerido: '600' }), cNA = caso({ tono: 'alta', etapa: 'seguimiento' });
-  ok(P.cierreDelCasoV476(c0).aplica && !P.cierreDelCasoV476(c0).firme, 'lo de siempre (Media, sin nota): con oferta, de las que llevan el abono');
-  ok(P.cierreDelCasoV476(cA).firme && P.cierreDelCasoV476(cS).firme, 'Alta y el pago sugerido: firme');
-  ok(cNA && cNA.presion !== 'alta' && P.cierreDelCasoV476(cNA).firme, 'Alta en «No sé si ya pagó» (la situación la encaja a Media; manda el chip que tocó): firme');
-  const conNota = n => P.cierreDelCasoV476(caso({ contexto: n }));
+  ok(P.cierreDelCasoV477(c0).aplica && !P.cierreDelCasoV477(c0).firme, 'lo de siempre (Media, sin nota): con oferta, de las que llevan el abono');
+  ok(P.cierreDelCasoV477(cA).firme && P.cierreDelCasoV477(cS).firme, 'Alta y el pago sugerido: firme');
+  ok(cNA && cNA.presion !== 'alta' && P.cierreDelCasoV477(cNA).firme, 'Alta en «No sé si ya pagó» (la situación la encaja a Media; manda el chip que tocó): firme');
+  const conNota = n => P.cierreDelCasoV477(caso({ contexto: n }));
   for (const [n, dia] of [['el viernes paso por su casa', 'el viernes'], ['solo esta en la tarde', 'en la tarde']])
     ok(conNota(n).aplica && conNota(n).dia === dia, `r2 · la nota dice cuándo pasas («${n}»): con oferta, con ese día («${dia}»)`, JSON.stringify(conNota(n)));
   for (const n of ['siempre cumple, es buen cliente', 'quedo de dar abono de 500 el lunes y no cumplio', 'trabaja de noche', 'cobra los viernes, trabaja en el mercado'])
     ok(conNota(n).aplica, `«${n}» (su lector agrega «que te diga a qué hora…»): con oferta`, conNota(n).porque);
-  ok(P.BUSCA_OFRECE_V476.test('Que hoy dé su abono. Sin presionar y sin preguntarle directo: le ofreces pasar a su domicilio.') && !P.BUSCA_OFRECE_V476.test('Que te diga qué día pasas a su domicilio por su abono.'),
+  ok(P.BUSCA_OFRECE_V477.test('Que hoy dé su abono. Sin presionar y sin preguntarle directo: le ofreces pasar a su domicilio.') && !P.BUSCA_OFRECE_V477.test('Que te diga qué día pasas a su domicilio por su abono.'),
     'la frase de siempre de los lectores se reconoce; «qué día pasas a su domicilio» (tu paso es lo que busca), no');
   // La nota que niega tu visita también como orden: sin oferta (la oferta va en
   // cada mensaje y el código la pone si falta; la nota manda).
@@ -281,7 +281,7 @@ if (reglas) {
   ok(!conOrden.length, `la nota que niega tu visita como orden (${ORDENES_NO.map(n => '«' + n + '»').join(', ')}): «no quiere que pases», sin oferta`, conOrden.join(' · '));
   // r3 · Con Alta, «Abono parcial» o lo autorizado, la nota que dice que no quiere que pases también manda.
   const chipsQueMandaban = [{ tono: 'alta' }, { solucion: 'abono' }, { oferta: 'Liquida con $3,500 en una sola exhibición' }];
-  const conChip = chipsQueMandaban.filter(h => P.cierreDelCasoV476(caso({ contexto: 'no quiere que pase a su domicilio', ...h })).aplica);
+  const conChip = chipsQueMandaban.filter(h => P.cierreDelCasoV477(caso({ contexto: 'no quiere que pase a su domicilio', ...h })).aplica);
   ok(!conChip.length, 'r3 · «no quiere que pase a su domicilio» con Alta, «Abono parcial» o lo autorizado: sin oferta (la nota manda, ya no el chip)', JSON.stringify(conChip));
   const parecidas = PARECIDAS_NO.filter(n => (caso({ contexto: n }).lectura.cats || []).includes('noVisita'));
   ok(!parecidas.length, '«no pases hoy» (es cuándo), «no pasar de 300 el abono» y «no ir a jurídico»: no son eso', parecidas.join(' · '));
@@ -305,8 +305,8 @@ if (reglas) {
     if (!sys.includes(`sin nada después: «${ci.despedida}»`)) malos.formato.push(k.id);
     if ((j.gestor.textosEjemplo || []).some(t => VISITA.test(fuera(t)))) malos.ej.push(k.id);
     if (j.gestor.ordenAngel === 'paso') malos.orden.push(k.id);
-    if (!(j.palancas || []).some(p => p.startsWith(P.PALANCA_CIERRE_V476))) malos.palanca.push(k.id);
-    if ((k.oferta === 'firme' ? FIRMES : OFERTAS).map(t => P.ofertaConDiaV476(t, k.dia || '')).indexOf(ci.oferta) < 0) malos.conjunto.push(k.id + ' (' + ci.oferta.slice(0, 40) + ')');
+    if (!(j.palancas || []).some(p => p.startsWith(P.PALANCA_CIERRE_V477))) malos.palanca.push(k.id);
+    if ((k.oferta === 'firme' ? FIRMES : OFERTAS).map(t => P.ofertaConDiaV477(t, k.dia || '')).indexOf(ci.oferta) < 0) malos.conjunto.push(k.id + ' (' + ci.oferta.slice(0, 40) + ')');
     if (!(j.gestor.literales || []).includes(ci.oferta)) malos.literal.push(k.id);
   }
   ok(!malos.busca.length, '«Qué buscas» ya no pide pasar a su domicilio', malos.busca.join(' '));
@@ -316,7 +316,7 @@ if (reglas) {
   ok(!malos.formato.length, 'el Formato da la despedida que escogió JS', malos.formato.join(' '));
   ok(!malos.ej.length, 'sus ejemplos que ve el modelo no traen la visita', malos.ej.join(' '));
   ok(!malos.orden.length, 'el orden nunca empieza por tu paso («paso»)', malos.orden.join(' '));
-  ok(!malos.palanca.length, `la palanca '${P.PALANCA_CIERRE_V476}' viaja con las de los ejemplos`, malos.palanca.join(' '));
+  ok(!malos.palanca.length, `la palanca '${P.PALANCA_CIERRE_V477}' viaja con las de los ejemplos`, malos.palanca.join(' '));
   ok(!malos.conjunto.length, 'Alta, el sugerido, lo autorizado y la alternativa: firmes; lo demás, con el abono', malos.conjunto.join(' '));
   const cfg = filas.find(f => f.k.id === 'visita/alta/11').j.systemPrompt;
   ok(/Presión alta: lo que pides es que hoy quede su pago de \*\$1,250\*\. Si ya pagó/.test(cfg), 'Alta: «lo que pides es que hoy quede su pago de *$1,250*.», sin la visita');
@@ -331,7 +331,7 @@ if (reglas) {
   // r2 · Sin oferta, la despedida de JS también (el Formato y la revisión).
   const sinOf = ['nota-no-visita', 'nota-no-lo-visites'].map(id => filas.find(f => f.k.id === id).j);
   ok(sinOf.every(j => j.gestor.cierreAngel && !j.gestor.cierreAngel.oferta && DESPEDIDAS.includes(j.gestor.cierreAngel.despedida)
-                      && j.systemPrompt.includes(`sin nada después: «${j.gestor.cierreAngel.despedida}»`) && (j.palancas || []).some(x => x.startsWith(P.PALANCA_CIERRE_V476))),
+                      && j.systemPrompt.includes(`sin nada después: «${j.gestor.cierreAngel.despedida}»`) && (j.palancas || []).some(x => x.startsWith(P.PALANCA_CIERRE_V477))),
     'r2 · sin oferta («no quiere que pases»), la despedida de JS también: en el Formato, en la revisión y en la palanca', sinOf.map(j => JSON.stringify(j.gestor.cierreAngel)).join(' | '));
   // r3 · La nota que dice que no quiere que pases, con el chip que antes mandaba: sin oferta, sin la
   // visita en lo que pides (ni en Alta) y la revisión no deja ofrecer pasar (de fondo).
@@ -365,16 +365,16 @@ if (reglas) {
     '«no lo visites»: sin oferta, y la revisión no deja ofrecer pasar');
   // La marca de las ofertas que ya salieron se arrastra en los mensajes sin
   // oferta (la bolsa de palancas guarda dos rondas); con oferta, sigue la cadena.
-  const memCi = { 'iaPalancas:-KV476': JSON.stringify([['angel-ej:p24.p19.p04.@hrykc', P.PALANCA_CIERRE_V476 + 'disp.tiene|buen']]) };
-  const ciDe = j => (j.palancas || []).filter(x => typeof x === 'string' && x.startsWith(P.PALANCA_CIERRE_V476));
+  const memCi = { 'iaPalancas:-KV477': JSON.stringify([['angel-ej:p24.p19.p04.@hrykc', P.PALANCA_CIERRE_V477 + 'disp.tiene|buen']]) };
+  const ciDe = j => (j.palancas || []).filter(x => typeof x === 'string' && x.startsWith(P.PALANCA_CIERRE_V477));
   const sinOfM = await soloPrompt(AP, crudoDe({ hoja: { contexto: 'no lo visites' }, memoria: memCi, ahora: aLas(JUE, 11) }));
-  const sigueSin = P.leerPalancaCierreV476((ciDe(sinOfM)[0] || '').slice(P.PALANCA_CIERRE_V476.length));
+  const sigueSin = P.leerPalancaCierreV477((ciDe(sinOfM)[0] || '').slice(P.PALANCA_CIERRE_V477.length));
   ok(ciDe(sinOfM).length === 1 && sigueSin.o.join('.') === 'disp.tiene' && sigueSin.d && sigueSin.d !== 'buen',
     'sin oferta («no lo visites»), las ofertas que ya salieron siguen en la marca, con la despedida nueva', JSON.stringify(sinOfM.palancas));
   const otraForma = await soloPrompt(AP, crudoDe({ hoja: { etapa: 'notificacion', atraso: '35' }, memoria: memCi, ahora: aLas(JUE, 11) }));
-  ok(ciDe(otraForma).join() === P.PALANCA_CIERRE_V476 + 'disp.tiene|buen', 'en otra forma (la notificación), la marca de las que ya salieron se arrastra', JSON.stringify(otraForma.palancas));
+  ok(ciDe(otraForma).join() === P.PALANCA_CIERRE_V477 + 'disp.tiene|buen', 'en otra forma (la notificación), la marca de las que ya salieron se arrastra', JSON.stringify(otraForma.palancas));
   const conOf = await soloPrompt(AP, crudoDe({ memoria: memCi, ahora: aLas(JUE, 11) }));
-  const sigue = P.leerPalancaCierreV476((ciDe(conOf)[0] || '').slice(P.PALANCA_CIERRE_V476.length));
+  const sigue = P.leerPalancaCierreV477((ciDe(conOf)[0] || '').slice(P.PALANCA_CIERRE_V477.length));
   ok(ciDe(conOf).length === 1 && sigue.o.length === 3 && sigue.o[0] === 'disp' && sigue.o[1] === 'tiene' && !['disp', 'tiene'].includes(sigue.o[2]) && sigue.d !== 'buen',
     'con oferta, la marca sigue la cadena: ni las dos que ya salieron ni la misma despedida', JSON.stringify(conOf.palancas));
 }
@@ -453,8 +453,8 @@ if (reglas) {
   const rp = parecidas.map(o => P.repararTextoAngel(`Buenos días, señor Francisco. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. Si no, dígame si hoy puede realizar su pago de *$1,250*. ${o} Que tenga un excelente día.`, g).texto);
   ok(rp.every(t => t.split(ci.oferta).length === 2 && !VISITA.test(fuera(t, ci.oferta)) && !/abono\.\s/.test(fuera(t, ci.oferta))),
     'la oferta dicha con otras palabras («…, con gusto paso a su domicilio…»): sale entera y queda la tal cual, una sola, sin pedazos sueltos', rp.join(' ‖ '));
-  negativa(P.sinVisitaV476(`Si no, dígame si hoy puede realizar su pago. ${parecidas[0]}`).includes('Si tiene la disponibilidad de dar algún abono.'),
-    'cortándole solo la cola (sinVisitaV476, la de sus 60), quedaba «Si tiene la disponibilidad de dar algún abono.» suelto');
+  negativa(P.sinVisitaV477(`Si no, dígame si hoy puede realizar su pago. ${parecidas[0]}`).includes('Si tiene la disponibilidad de dar algún abono.'),
+    'cortándole solo la cola (sinVisitaV477, la de sus 60), quedaba «Si tiene la disponibilidad de dar algún abono.» suelto');
   // r2 · Sin oferta: la despedida de JS (si falta o es de otra hora) y ninguna oferta.
   const gS = { franjaAngel: 'manana', literales: [], nombresCliente: ['Francisco'], cierreAngel: { oferta: '', despedida: '¡Que tenga buen día!' } };
   const rS = ['Buenos días. Si no, dígame si hoy puede realizar su pago de *$1,250*.', 'Buenos días. Si no, dígame si hoy puede realizar su pago de *$1,250*. Que tenga una excelente tarde.']
@@ -468,10 +468,10 @@ if (reglas) {
 // ── F · el banco de respaldo y sus 60 ─────────────────────────────────
 if (reglas) {
   console.log('\nF · el banco de respaldo y sus 60 sin la visita');
-  const V466 = B.PLANTILLAS_V466 || [], V476 = B.PLANTILLAS_V476 || [];
-  ok(V476.length === 60 && V476.every((p, i) => p.id === V466[i].id && p.tipo === V466[i].tipo && p.ej === V466[i].ej) && B.PLANTILLAS === V476,
-    'PLANTILLAS_V476: los mismos 60 (id, tipo y cliente de ejemplo), y son los que salen');
-  const conVisita = V476.filter(p => VISITA.test(p.t) || /\b(?:paso|pasar)\s+(?:con\s+usted\s+)?a\s+recibir/.test(p.t));
+  const V466 = B.PLANTILLAS_V466 || [], V477 = B.PLANTILLAS_V477 || [];
+  ok(V477.length === 60 && V477.every((p, i) => p.id === V466[i].id && p.tipo === V466[i].tipo && p.ej === V466[i].ej) && B.PLANTILLAS === V477,
+    'PLANTILLAS_V477: los mismos 60 (id, tipo y cliente de ejemplo), y son los que salen');
+  const conVisita = V477.filter(p => VISITA.test(p.t) || /\b(?:paso|pasar)\s+(?:con\s+usted\s+)?a\s+recibir/.test(p.t));
   ok(!conVisita.length, 'ninguno de los 60 trae la visita', conVisita.map(p => p.id).join(' '));
   // Solo se quitó: lo que sobra de la v466 son palabras de la visita (y las
   // cuatro que preguntaban a qué hora pasa o si pasa, reescritas).
@@ -480,7 +480,7 @@ if (reglas) {
   const raros = [];
   for (let i = 0; i < 60; i++) {
     const limpio = w => sinAc(w).replace(/[^a-zñ]/g, '');
-    const a = V466[i].t.split(/\s+/).map(limpio).filter(Boolean), b = V476[i].t.split(/\s+/).map(limpio).filter(Boolean);
+    const a = V466[i].t.split(/\s+/).map(limpio).filter(Boolean), b = V477[i].t.split(/\s+/).map(limpio).filter(Boolean);
     const cuenta = l => l.reduce((m, w) => m.set(w, (m.get(w) || 0) + 1), new Map());
     const ca = cuenta(a), cb = cuenta(b);
     const sobra = [], falta = [];
@@ -500,13 +500,13 @@ if (reglas) {
     if (!b) { textos.push(null); continue; }
     textos.push(b);
     const pals = (b.palancas || []).filter(p => typeof p === 'string');
-    memoria['iaPalancas:-KV476'] = JSON.stringify([pals]);
+    memoria['iaPalancas:-KV477'] = JSON.stringify([pals]);
   }
   const of = b => (b && OFERTAS.find(o => b.texto.includes(o))) || '';
   ok(textos.every(b => b && of(b) && new RegExp(of(b).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' Que tenga (?:un|una) (?:excelente|muy buen[oa]?) (?:día|tarde|noche)\\.$').test(b.texto)),
     'el banco: la oferta justo antes de su despedida', textos.map(b => b ? b.texto.slice(-170) : 'sin banco').join(' ‖ '));
   // (Su texto ya pasó verificarTextoBanco: si no, armarBancoAngel lanza.)
-  ok(textos.every(b => b && (b.palancas || []).some(p => p.startsWith(P.PALANCA_CIERRE_V476))), 'y deja su palanca (su texto pasó la verificación del banco: si no, lanza)');
+  ok(textos.every(b => b && (b.palancas || []).some(p => p.startsWith(P.PALANCA_CIERRE_V477))), 'y deja su palanca (su texto pasó la verificación del banco: si no, lanza)');
   ok(new Set(textos.map(of)).size >= 4, `cinco días seguidos con el banco: la oferta cambia (${new Set(textos.map(of)).size} distintas)`);
 }
 
@@ -517,7 +517,7 @@ if (reglas) {
   const ant = P.anterioresDesdeIA('[MENSAJES QUE ESTA MISMA PERSONA YA TE LEYÓ]\n· "' + previo + '"', '', { angel: true });
   ok(ant.length === 1 && !ant[0].includes(OFERTAS[3]) && !/domicilio/.test(ant[0]) && /organizar el resto de mi día/.test(ant[0]),
     'sin la oferta ni la visita; lo demás se queda (la copia de lo demás se sigue viendo)', JSON.stringify(ant));
-  const previoDia = previo.replace(OFERTAS[3], P.ofertaConDiaV476(OFERTAS[0], 'el viernes'));
+  const previoDia = previo.replace(OFERTAS[3], P.ofertaConDiaV477(OFERTAS[0], 'el viernes'));
   const antD = P.anterioresDesdeIA('[MENSAJES QUE ESTA MISMA PERSONA YA TE LEYÓ]\n· "' + previoDia + '"', '', { angel: true });
   ok(antD.length === 1 && !/domicilio|disponibilidad/.test(antD[0]) && /organizar el resto de mi día/.test(antD[0]), 'r2 · y la oferta con su día («…, el viernes puedo pasar…»)', JSON.stringify(antD));
 }
@@ -557,7 +557,7 @@ if (!forzar) {
     const lec = enProceso(['--lector', RAIZ], { CONVAU_CIERRE: 'apagado' });
     if (lec.error) mal('no se pudo correr el lector apagado: ' + lec.error);
     else negativa(lec.filas.filter(f => ORDENES_NO.includes(f.n)).every(f => !f.noVisita) && lec.filas.filter(f => PARECIDAS_NO.includes(f.n)).every(f => !f.noVisita),
-      'con el interruptor apagado, el lector de la v467 no reconocía las órdenes («no lo visites»…): es la v476 la que las lee', JSON.stringify(lec.filas));
+      'con el interruptor apagado, el lector de la v467 no reconocía las órdenes («no lo visites»…): es la v477 la que las lee', JSON.stringify(lec.filas));
     // Va sobre la v466 (sus 60 nuevos, lo que pide su pago): con ella apagada,
     // tampoco hay oferta, y apagar la v466 sigue siendo la v465 (requerido-v466).
     const sinReq = enProceso(['--matriz', RAIZ], { CONVAU_REQUERIDO: 'apagado', CONVAU_CIERRE: '' });
@@ -565,13 +565,13 @@ if (!forzar) {
     else {
       const conCierre = sinReq.filas.filter(f => /Al final, antes de la despedida, tal cual/.test(f.sys || '') || (f.palancas || []).some(x => String(x).startsWith('angel-cierre:'))
         || !!(f.gestor && f.gestor.cierreAngel)).map(f => f.id);
-      ok(sinReq.filas.length === MATRIZ.length && !conCierre.length, 'con la v466 apagada (CONVAU_REQUERIDO=apagado), tampoco va la oferta: la v476 va sobre ella', conCierre.join(' '));
+      ok(sinReq.filas.length === MATRIZ.length && !conCierre.length, 'con la v466 apagada (CONVAU_REQUERIDO=apagado), tampoco va la oferta: la v477 va sobre ella', conCierre.join(' '));
     }
     if (sinHistoria) console.log('  · apagado = v467 byte por byte: necesita la historia de git (se corre sin --sin-historia)');
     else {
       try {
         // La v467: el padre del commit que agregó el interruptor (antes del commit, HEAD). Por
-        // CONVAU_CIERRE y no por CIERRE_V476: se trabajó como CIERRE_V468 y el renombre a la v476
+        // CONVAU_CIERRE y no por CIERRE_V477: se trabajó como CIERRE_V468 y el renombre a la v477
         // movería la base al commit del renombre.
         const agrego = execFileSync('git', ['-C', RAIZ, 'log', '--format=%H', '-S', 'CONVAU_CIERRE', '--', 'netlify/lib/prompt-gestor.mjs'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).pop();
         const baseGit = agrego ? agrego + '^' : 'HEAD';

@@ -263,7 +263,7 @@ if (!forzar) {
         execFileSync('bash', ['-c', `git -C "${RAIZ}" archive "${baseGit}" netlify www | tar -x -C "${dir}"`]);
         const v466 = enProceso(['--matriz', dir], {});
         rmSync(dir, { recursive: true, force: true });
-        // (v476 · Contra la v466, con el cierre que ofrece pasar también apagado: CONVAU_CIERRE.)
+        // (v477 · Contra la v466, con el cierre que ofrece pasar también apagado: CONVAU_CIERRE.)
         const apaH = enProceso(['--matriz', RAIZ], { CONVAU_NOCONTESTA: 'apagado', CONVAU_CIERRE: 'apagado' });
         const corto = execFileSync('git', ['-C', RAIZ, 'rev-parse', '--short', baseGit], { encoding: 'utf8' }).trim();
         if (v466.error) mal('no se pudo correr la matriz en la v466: ' + v466.error);

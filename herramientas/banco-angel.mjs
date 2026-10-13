@@ -213,16 +213,16 @@ const ok = (cond, m, detalle) => cond ? bien(m) : mal(m + (detalle ? ' · ' + de
 // prueban las plantillas, la revisión y el interruptor; la selección no (C).
 const ENCENDIDO = B.BANCO_ANGEL;
 // v466 · Con PIDE_REQUERIDO salen sus 60 sin la zona ni el parcial (PLANTILLAS_V466);
-// v476 · con CIERRE_V476, además sin la visita pegada a lo que pide (PLANTILLAS_V476).
-const V476 = !!B.PLANTILLAS_V476 && B.PLANTILLAS === B.PLANTILLAS_V476;
-const V466 = B.PLANTILLAS === B.PLANTILLAS_V466 || V476;
+// v477 · con CIERRE_V477, además sin la visita pegada a lo que pide (PLANTILLAS_V477).
+const V477 = !!B.PLANTILLAS_V477 && B.PLANTILLAS === B.PLANTILLAS_V477;
+const V466 = B.PLANTILLAS === B.PLANTILLAS_V466 || V477;
 if (!ENCENDIDO) console.log('· BANCO_ANGEL está apagado en este proceso: se prueban las plantillas, la revisión y el interruptor; la selección (C) se omite.');
 
 // ── A · FIDELIDAD ─────────────────────────────────────────────────────
 console.log('\nA · fidelidad: sus 60 textos con sus dos cambios y ningún otro');
 function ejemplosDeAngel() {
   // v466 · Con PIDE_REQUERIDO, sus 60 sin la zona ni el parcial (su archivo de la v466).
-  const md = readFileSync(join(RAIZ, V476 ? 'herramientas/banco-angel-ejemplos-v476.md' : B.PLANTILLAS === B.PLANTILLAS_V466 ? 'herramientas/banco-angel-ejemplos-v466.md' : 'herramientas/banco-angel-ejemplos.md'), 'utf8');
+  const md = readFileSync(join(RAIZ, V477 ? 'herramientas/banco-angel-ejemplos-v477.md' : B.PLANTILLAS === B.PLANTILLAS_V466 ? 'herramientas/banco-angel-ejemplos-v466.md' : 'herramientas/banco-angel-ejemplos.md'), 'utf8');
   const out = []; let sec = null, cur = null;
   for (const l of md.split('\n')) {
     if (/^# Primeros/.test(l)) { sec = 'p'; continue; }

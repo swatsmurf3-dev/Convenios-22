@@ -129,7 +129,7 @@ function mensajeDe(sys) {
   const cuenta = (sys.match(/Su cuenta, con # y en negritas: \*([^*]+)\*/) || [])[1] || '';
   const monto = (sys.match(/Su atraso, en negritas: \*([^*]+)\*/) || [])[1] || '';
   const desp0 = (sys.match(/sin nada después: «(Que tenga [^»]+)»/) || [])[1] || 'Que tenga un excelente día.';
-  // v476 · Con la oferta de pasar al final (tal cual), lo que pide termina en su pago.
+  // v477 · Con la oferta de pasar al final (tal cual), lo que pide termina en su pago.
   const oferta = (sys.match(/Al final, antes de la despedida, tal cual: «([^»]+)»/) || [])[1] || '';
   const desp = oferta ? oferta + ' ' + desp0 : desp0;
   const lg = (sys.match(/Largo: de (\d+) a (\d+) palabras/) || []).slice(1).map(Number);
@@ -248,9 +248,9 @@ if (P.REPARAR_ANGEL) {
   console.log('\nB · lo de forma y lo de fondo (forma: true, relajarGestorAngel, vGestorAngel relajado)');
   const conForma = r => [...(gBase.prohibir || []), ...(gBase.exigir || [])].filter(x => x.forma === true).map(x => String(x.txt));
   const formas = conForma();
-  // (v476 · y la visita fuera de la oferta: el código la quita.)
+  // (v477 · y la visita fuera de la oferta: el código la quita.)
   ok(formas.length >= 4 && formas.every(t => /^palabras que él no usa|quedo pendiente|^Presión (suave|media|alta)|^Largo: pasa de|^el largo: de|día de pago|^la visita va una sola vez/.test(t)),
-    `en la revisión (Media), «forma» solo en sus palabras, «quedo pendiente», el tono, el largo y su día de pago${P.CIERRE_V476 ? ' (y la visita fuera de la oferta)' : ''} (${formas.length})`, formas.join(' / '));
+    `en la revisión (Media), «forma» solo en sus palabras, «quedo pendiente», el tono, el largo y su día de pago${P.CIERRE_V477 ? ' (y la visita fuera de la oferta)' : ''} (${formas.length})`, formas.join(' / '));
   const alta = await soloPrompt(AP, crudoDe({ hoja: { tono: 'alta' } }));
   const formasAlta = [...(alta.gestor.prohibir || []), ...(alta.gestor.exigir || [])].filter(x => x.forma).map(x => x.txt);
   ok(formasAlta.some(t => /^Presión alta: que se note/.test(t)) && formasAlta.some(t => /^Presión alta: no le preguntas/.test(t)), 'con Alta, la firmeza y la salida también son de forma');

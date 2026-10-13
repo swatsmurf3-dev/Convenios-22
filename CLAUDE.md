@@ -384,7 +384,7 @@ de la app.
   contestó (solo con Negociar, cuando se pega su respuesta): contar los mensajes de la memoria no
   basta para decirle al modelo que no contesta. El segundo mensaje del día (20 min) sí sale de la
   memoria.
-- **El cierre ofrece pasar, no lo anuncia (Angel, v476):** «lo único que no quiero es que siempre
+- **El cierre ofrece pasar, no lo anuncia (Angel, v477):** «lo único que no quiero es que siempre
   diga "paso personalmente a su domicilio"». Lo que pide termina en su pago; la visita va una vez, al
   final y antes de la despedida, como oferta con condición y con sus palabras («Si requiere o está en
   su disponibilidad dar algún abono, puedo pasar a su domicilio si lo necesita.»), que JS rota sin
