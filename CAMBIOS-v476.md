@@ -17,6 +17,21 @@ Angel pidió: «por ahora mejor activa también los mapas a García». La decisi
   - Clientes: queda el mosaico de siempre.
   No hay pantalla vacía.
 
+## También: una revisión que fallaba al azar
+
+La compilación local de esta versión falló en el paso 56, «Validar el banco de Angel», con un `TypeError`.
+No era del cambio de García.
+- **La causa**: en su modo «hijo», la revisión escribe un renglón por caso y llama a `process.exit(0)` justo
+  después. Con la salida a una tubería (la lee `spawnSync`, también en el CI) y quien lee yendo lento, lo
+  que quedaba en cola se perdía. Con la máquina cargada llegaron 18 de 175 casos y la comparación tronó.
+- **Podía tumbar la compilación del CI cualquier día** y dejar sin APK.
+- **El mismo patrón** estaba en otras 15 revisiones: las de los mensajes (`cobro-v464`, `ejemplos-angel`,
+  `no-contesta-v467`, `recados-banco`, `requerido-v466`, `tono-presion`) y las `espejo-*`.
+- **El arreglo**, en las 22 salidas de esos modos hijo: antes de salir se espera a que salga todo lo
+  escrito (`await new Promise(r => process.stdout.write('', r))`).
+- **Prueba negativa**: con un lector lento a propósito llegaban **3 de 175** casos; con el arreglo, **175 de
+  175**.
+
 ## Interruptores
 
 Ninguno nuevo. Quién ve los mapas lo decide `MapaRuta.GESTORES` (`angel`, `angeldos` y ahora `garcia`). Para
@@ -29,7 +44,8 @@ quitárselos a García basta con sacar `garcia` de esa lista. Los interruptores 
   y Angel Pruebas sí. 5 de 5 en verde, corridas aquí antes de la compilación completa.
 - Todos los mapas preguntan lo mismo, `MapaRuta.permitido`: la ruta y «Cerca» (`HoyPantallaGala`) y las
   zonas (`CarteraGala`). No hay otro lugar que decida.
-- `herramientas/compilar-local.py` completo: ver abajo.
+- `herramientas/compilar-local.py` completo: la primera corrida falló en el paso 56 (la revisión de
+  arriba); con el arreglo, ver abajo.
 - Validadores en verde: `balance-kotlin`, `referencias-kotlin`, `referencias-xml`, `silencios`,
   `sol-gala`, `hilos`, `ciclo-de-vida`, `marco-que-crece`, `include-pisa-id` y `gestores-de-acuerdo`.
 
@@ -49,5 +65,6 @@ quitárselos a García basta con sacar `garcia` de esa lista. Los interruptores 
 | `PLAN-GALA.md` | §34–§37: quién lo ve; §38: la decisión |
 | `MAPA-DE-LA-APP.md` · `MIGRACION.md` | Los mapas también para García |
 | `www/ia-mensajes.js` · `www/sw.js` | `BUILD_IA` y `CACHE` a v476 |
+| `herramientas/banco-angel.mjs` y otras 15 (`cobro-v464`, `ejemplos-angel`, `no-contesta-v467`, `recados-banco`, `requerido-v466`, `tono-presion`, `espejo-avisos`, `espejo-cartera-contrato`, `espejo-cobro-rapido`, `espejo-ficha-acciones`, `espejo-ficha`, `espejo-formularios`, `espejo-hoy`, `espejo-mensaje`, `espejo-pendientes`) | Antes de salir de su modo hijo, esperan a que salga todo lo escrito |
 
 Esta versión **necesita APK nuevo** porque cambia Kotlin. Llega con el merge a `main`.
