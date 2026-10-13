@@ -187,6 +187,11 @@ AdnPock7 de Angel (19-sep a 12-oct, 416 de 726 clientes con ruta): 392 ya
 tenían el más nuevo y 16 se cambiaron. El AdnPock7 de otro gestor (se ve en
 `fcEmpNumRutas`) no se usa para esta cartera.
 
+**Teléfono vacío o `0000000000`** (la cartera de García tenía 344): se llena
+con el más reciente de la tabla si el cliente salió en alguna ruta; si no,
+con el de su ficha del Backup (fijo con lada, o celular). No lleva nota
+porque no había número. 13-oct, García: 34 por la tabla, 23 por la ficha.
+
 ## Coordenadas fuera de la región
 
 Antes de escribir, buscar clientes con `domLat`/`domLng` fuera de Victoria
