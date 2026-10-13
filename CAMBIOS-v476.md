@@ -200,6 +200,20 @@ autorizado («Liquida con $3,500 en una sola exhibición») con «no quiere que 
   palabras de 100 a 145), una cifra que no salió tal cual y un calco de tus ejemplos; la banda de
   largo es la misma que en la r2.
 
+### Con el modelo real, el caso que mandó Angel el 13-oct: 3 mensajes, 5 llamadas
+
+Guadalupe, «No sé si ya pagó» con Suave, Detallado y lo autorizado («Regulariza hoy con $1,628»),
+el martes 13 a las 10:00; su día de pago fue el domingo.
+
+- **La v467 (la que está en uso)** lo repite: «…si me dice que hoy mismo puede hacerlo, con mucho
+  gusto paso personalmente a su domicilio a recibirlo para dejarlo atendido. Que tenga un excelente
+  día.». Sale de su prompt: «Qué buscas» pide «pasar a su domicilio a recibirlo».
+- **La v476**, dos veces: «…le comento que tengo autorizado para su cuenta regularizar hoy con
+  $1,628. Si lo necesita, puedo pasar a su domicilio a recibirlo. ¡Que tenga buen día!».
+- La frase de su mensaje «con ese monto queda cubierto su atraso al día de hoy junto con su próximo
+  pago semanal» no salió en ninguno de los tres con ese autorizado. Si venía en lo que capturó como
+  autorizado, la IA lo repite.
+
 ### La prueba nueva: `herramientas/cierre-v476.mjs` (en el CI)
 
 86 comprobaciones sin errores con la r3 (88 con la historia de git; 77 y 79 en la r2), 9 con el
