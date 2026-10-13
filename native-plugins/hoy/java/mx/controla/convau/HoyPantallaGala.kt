@@ -165,7 +165,7 @@ class HoyPantallaGala(private val act: HoySheet) {
     /** v454 · Las marcas de hoy en la zona y en la ruta (Gala.MARCAS_EN_HOY). */
     private val marcas = HoyMarcas(act)
 
-    /** v470 · La ruta en el mapa y «Dónde pararme» (Gala.MAPA_RUTA, solo para Angel). */
+    /** v470 · La ruta en el mapa y «Dónde pararme» (Gala.MAPA_RUTA, Angel y, desde la v476, García). */
     private val mapaRuta = HoyRutaMapa(
         act,
         alVolver = { irATablero() },
@@ -701,7 +701,7 @@ class HoyPantallaGala(private val act: HoySheet) {
 
         // Ruta solo si llegó ruta del banco; con su número.
         atajoRuta.visibility = if (d.paradas.isEmpty()) View.GONE else View.VISIBLE
-        // v473 · Cerca, solo para Angel y con el mapa.
+        // v473 · Cerca, solo para quien ve los mapas (MapaRuta.permitido) y con el mapa.
         atajoCerca.visibility = if (cercaPermitido()) View.VISIBLE else View.GONE
         atajoRuta.findViewById<TextView>(R.id.hgaCuenta).apply {
             text = ClientesGala.miles(d.paradas.size)

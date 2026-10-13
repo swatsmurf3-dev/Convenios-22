@@ -17,7 +17,11 @@ class MapaRutaTest {
         assertTrue(MapaRuta.permitido("angel"))
         assertTrue(MapaRuta.permitido(" Angel "))
         assertTrue(MapaRuta.permitido("angeldos"))
-        assertFalse(MapaRuta.permitido("garcia"))
+        // v476 · García también; los demás, no.
+        assertTrue(MapaRuta.permitido("garcia"))
+        assertTrue(MapaRuta.permitido(" Garcia "))
+        assertFalse(MapaRuta.permitido("romero"))
+        assertFalse(MapaRuta.permitido("camacho"))
         assertFalse(MapaRuta.permitido(""))
         assertFalse(MapaRuta.permitido(null))
     }

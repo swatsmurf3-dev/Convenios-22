@@ -25,8 +25,12 @@ import java.util.Locale
  */
 object MapaRuta {
 
-    /** Solo Angel, por ahora: su cuenta y la de pruebas. */
-    val GESTORES = setOf("angel", "angeldos")
+    /**
+     * Quién ve los mapas (la ruta con «Dónde pararme» y «Desde aquí», «Cerca
+     * de mí» y las zonas de Clientes): Angel (su cuenta y la de pruebas) y,
+     * desde la v476, García. Los demás, como antes del mapa.
+     */
+    val GESTORES = setOf("angel", "angeldos", "garcia")
 
     /** Tamaulipas, con margen: lo que cae fuera es un punto malo, no una casa. */
     private const val LAT_MIN = 22.2

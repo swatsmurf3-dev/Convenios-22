@@ -57,7 +57,7 @@ import com.google.android.gms.maps.model.PolygonOptions
  * HoyRutaMapa — la ruta del banco en el mapa y «Dónde pararme» (v470)
  * ═══════════════════════════════════════════════════════════════════
  *
- * Gala.MAPA_RUTA y Gala.DONDE_PARARME, solo para Angel. PLAN-GALA.md §34.
+ * Gala.MAPA_RUTA y Gala.DONDE_PARARME, para Angel y (v476) García: MapaRuta.permitido. PLAN-GALA.md §34.
  * Vive en la MISMA HoySheet, como el resto de Hoy en Gala: HoyPantallaGala
  * decide cuándo se ve (Lista | Mapa) y le pasa el día y la cartera cruda;
  * aquí, el mapa, los marcadores, las dos tarjetas y la ubicación.
