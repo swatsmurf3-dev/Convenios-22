@@ -98,7 +98,7 @@ if (process.argv[2] === '--matriz') {
     process.stdout.write(JSON.stringify({ id: k.id, sys: j.systemPrompt, user: j.userPrompt, gestor: j.gestor }) + '\n');
   }
   // (Lo que no es del prompt: con qué 60 se arman los ejemplos y el banco.)
-  if (process.argv.includes('--con-plantillas')) process.stdout.write(JSON.stringify({ plantillas: M.B.PLANTILLAS === M.B.PLANTILLAS_V465 ? 'v465' : M.B.PLANTILLAS === M.B.PLANTILLAS_V466 ? 'v466' : '?' }) + '\n');
+  if (process.argv.includes('--con-plantillas')) process.stdout.write(JSON.stringify({ plantillas: M.B.PLANTILLAS === M.B.PLANTILLAS_V465 ? 'v465' : M.B.PLANTILLAS === M.B.PLANTILLAS_V466 ? 'v466' : M.B.PLANTILLAS === M.B.PLANTILLAS_V477 ? 'v477' : '?' }) + '\n');
   // Antes de salir, que llegue todo lo escrito: con la salida a una tubería (spawnSync, el CI), process.exit() corta lo que quedó en cola (v476: banco-angel daba 18 de 175 casos con la máquina cargada).
   await new Promise(r => process.stdout.write('', r));
   process.exit(0);
@@ -135,11 +135,14 @@ function mensajeDe(sys) {
   const monto = (sys.match(/Su atraso, en negritas: \*([^*]+)\*/) || [])[1] || '';
   const desp = (sys.match(/sin nada después: «(Que tenga [^»]+)»/) || [])[1] || 'Que tenga un excelente día.';
   const lg = (sys.match(/Largo: de (\d+) a (\d+) palabras/) || []).slice(1).map(Number);
+  // v477 · Con la oferta de pasar al final (tal cual), lo que pide termina en su pago.
+  const oferta = (sys.match(/Al final, antes de la despedida, tal cual: «([^»]+)»/) || [])[1] || '';
   const o = [entrada, `Su cuenta *${cuenta}* me aparece con *${monto}* de atraso.`,
-             `Si ya pagó, mándeme su comprobante; si no, dígame si hoy puede realizar su pago de *${monto}* y paso a su domicilio a recibirlo.`];
+             `Si ya pagó, mándeme su comprobante; si no, dígame si hoy puede realizar su pago de *${monto}*${oferta ? '' : ' y paso a su domicilio a recibirlo'}.`];
+  const fin = (oferta ? oferta + ' ' : '') + desp;
   let k = 0;
-  while (lg.length === 2 && k < RELLENO.length && palabras(o.join(' ') + ' ' + desp) < lg[0] + 3) o.splice(o.length - 1, 0, RELLENO[k++]);
-  return o.join(' ') + ' ' + desp;
+  while (lg.length === 2 && k < RELLENO.length && palabras(o.join(' ') + ' ' + fin) < lg[0] + 3) o.splice(o.length - 1, 0, RELLENO[k++]);
+  return o.join(' ') + ' ' + fin;
 }
 const opcionesDe = g => ({ contexto: 'mensajes', permitirCifras: true, cifrasEsperadas: [1250, ...(g.cifrasExtra || [])], gestor: g });
 
@@ -148,7 +151,8 @@ if (PR) {
   console.log('\nA · sus 60 nuevos (PLANTILLAS_V466: los ejemplos y el banco)');
   const render = p => B.renderPlantilla(p, { ...B.CLIENTES_DE_EJEMPLO[p.ej], franja: 'tarde', yo: 'Angel Ubaldo', yoPila: 'Angel' });
   const ids = l => l.map(p => p.id).join(' ');
-  ok(B.PLANTILLAS === B.PLANTILLAS_V466 && B.PLANTILLAS_V466.length === 60 && ids(B.PLANTILLAS_V466) === ids(B.PLANTILLAS_V465)
+  // (v477 · Con CIERRE_V477, los mismos 60 de la v466 sin la visita: PLANTILLAS_V477, en cierre-v477.mjs.)
+  ok((B.PLANTILLAS === B.PLANTILLAS_V466 || (P.CIERRE_V477 && B.PLANTILLAS === B.PLANTILLAS_V477)) && B.PLANTILLAS_V466.length === 60 && ids(B.PLANTILLAS_V466) === ids(B.PLANTILLAS_V465)
      && B.PLANTILLAS_V466.every((p, i) => p.tipo === B.PLANTILLAS_V465[i].tipo && p.ej === B.PLANTILLAS_V465[i].ej),
     'con PIDE_REQUERIDO salen sus 60 nuevos: los mismos 60 (id, tipo y cliente de ejemplo) con el texto nuevo');
   const conZona = B.PLANTILLAS_V466.filter(p => ZRX.test(render(p))), conParcial = B.PLANTILLAS_V466.filter(p => PRX.test(render(p))), conAsignado = B.PLANTILLAS_V466.filter(p => ARX.test(render(p)));
@@ -249,7 +253,8 @@ if (PR) {
   ok(!fallan.length, `${PLANTADOS.length} frases plantadas (zona, sector, recorrido, cerca, asignado, algún abono, parcial, qué posibilidad, lo que tenga): crítico, con su corrección`, fallan.join(' | '));
   ok(!relajadosPasan.length, 'de fondo: la revisión relajada (la que deja lo de forma) tampoco las deja', relajadosPasan.join(', '));
   // Lo de siempre que se parece al parcial y no lo es.
-  const DE_SIEMPRE = ['Si tiene a la mano su comprobante, mándemelo.', 'Aunque sea por aquí me avisa.', 'Con gusto paso a recibir su pago completo.'];
+  // (v477 · «su pago completo» sin la visita: con la oferta al final, la visita en otra parte se marca aparte.)
+  const DE_SIEMPRE = ['Si tiene a la mano su comprobante, mándemelo.', 'Aunque sea por aquí me avisa.', P.CIERRE_V477 ? 'Lo que le pido es su pago completo.' : 'Con gusto paso a recibir su pago completo.'];
   const tachados = DE_SIEMPRE.filter(f => !G.validarSalidaIA(conFrase(f), opc).ok);
   ok(!tachados.length, '«si tiene a la mano su comprobante», «aunque sea por aquí me avisa» y «su pago completo» no son el parcial: pasan', tachados.join(' | '));
   // Negativa: sin las tres reglas nuevas, pasan (son ellas las que las cazan).

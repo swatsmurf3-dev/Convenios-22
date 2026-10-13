@@ -294,8 +294,11 @@ function mensaje(pr, extra = '', { sinRelleno = false } = {}) {
   const dp = /\n- Hoy es su día de pago \(/.test(pr.systemPrompt) ? 'Hoy es su día de pago.'
     : ((pr.systemPrompt.match(/\n- Su día de pago fue el (\S+): dilo/) || []).slice(1).map(x => `Su día de pago fue el ${x}.`)[0] || '');
   const partes = [ent, dp, cuerpo, extra];
-  for (let i = 0; !sinRelleno && i < RELLENO.length && palabras(partes.join(' ')) + 5 < min + 3; i++) partes.push(RELLENO[i]);
-  return [...partes, 'Que tenga una excelente tarde.'].filter(Boolean).join(' ');
+  // (v477 · Con la oferta de pasar al final, tal cual: también cuenta en el largo.)
+  const oferta = (pr.gestor && pr.gestor.cierreAngel && pr.gestor.cierreAngel.oferta) || '';
+  for (let i = 0; !sinRelleno && i < RELLENO.length && palabras(partes.join(' ')) + palabras(oferta) + 5 < min + 3; i++) partes.push(RELLENO[i]);
+  // v477 · Como lo escribiría el modelo: sin la visita en lo que pide y con la oferta antes de la despedida.
+  return P.conCierreV477([...partes, 'Que tenga una excelente tarde.'].filter(Boolean).join(' '), pr.gestor && pr.gestor.cierreAngel);
 }
 if (P.TONO_POR_PRESION) {
   console.log('\nD · la revisión mide el tono');
@@ -306,7 +309,7 @@ if (P.TONO_POR_PRESION) {
     { id: 'neutro', extra: '', pasa: ['suave', 'media'], cae: ['alta'] },
     { id: 'firme', extra: 'Es importante que hoy quede su abono.', pasa: ['media', 'alta'], cae: ['suave'] },
     { id: 'duda', extra: 'Quizá ya realizó algún pago y todavía no se refleja.', pasa: ['suave'], cae: ['media', 'alta'] },
-    { id: 'explica', extra: 'No quisiera llegar a su domicilio dando por hecho que sigue pendiente.', pasa: ['suave'], cae: ['media', 'alta'] },
+    { id: 'explica', extra: (P.CIERRE_V477 ? 'No quisiera llegar dando por hecho que sigue pendiente.' : 'No quisiera llegar a su domicilio dando por hecho que sigue pendiente.'), pasa: ['suave'], cae: ['media', 'alta'] },
   ];
   for (const k of CASOS_D) {
     const pasan = k.pasa.map(t => [t, rev(t, k.extra)]);
@@ -318,7 +321,7 @@ if (P.TONO_POR_PRESION) {
   const ns = armar(M, { id: 'nosabe', o: { etapa: 'seguimiento' } }, 'media');
   const grNs = G.validarSalidaIA(mensaje(ns.pr, 'Quizá ya realizó algún pago y todavía no se refleja.'), opcionesDe(ns.e, ns.pr.gestor));
   ok(grNs.ok, '«No sé si ya pagó» con Media: «quizá ya realizó algún pago» pasa (es la premisa)', criticos(grNs));
-  const grNs2 = G.validarSalidaIA(mensaje(ns.pr, 'No quisiera llegar a su domicilio dando por hecho que sigue pendiente.'), opcionesDe(ns.e, ns.pr.gestor));
+  const grNs2 = G.validarSalidaIA(mensaje(ns.pr, (P.CIERRE_V477 ? 'No quisiera llegar dando por hecho que sigue pendiente.' : 'No quisiera llegar a su domicilio dando por hecho que sigue pendiente.')), opcionesDe(ns.e, ns.pr.gestor));
   negativa(!grNs2.ok && tonoCae(grNs2, 'media'), '«No sé si ya pagó» con Media: «no quisiera llegar dando por hecho» cae', criticos(grNs2));
   // Negativa: sin la regla del tono en la revisión, la duda pasa en Media (es la regla la que la caza).
   const g0 = { ...prs.media.pr.gestor, prohibir: prs.media.pr.gestor.prohibir.filter(x => !/^Presión media/.test(x.txt || '')) };
@@ -346,7 +349,8 @@ if (P.TONO_POR_PRESION) {
   ok(!ordenes(fij).includes('directo'), 'con el sugerido o lo autorizado (en su propia oración): nunca «directo»', ordenes(fij).join(' '));
   // 4 · Detallado con Media: nada que choque con «sin explicar» ni con «sin decir que a lo mejor ya pagó».
   const dm = armar(M, { id: 'dm', o: { extension: 'detallado' } }, 'media').pr.systemPrompt;
-  ok(!/puede que todavía no se refleje|antes de pasar le confirmas/.test(dm) && /dile que te diga a qué hora le encuentras/.test(dm), 'Detallado con Media: sin «puede que todavía no se refleje» ni «antes de pasar le confirmas»');
+  // (v477 · Con la oferta de pasar al final, sin «a qué hora le encuentras»: la visita va en la oferta.)
+  ok(!/puede que todavía no se refleje|antes de pasar le confirmas/.test(dm) && (P.CIERRE_V477 ? /dile que, en cuanto te mande su comprobante, lo revisas/ : /dile que te diga a qué hora le encuentras/).test(dm), 'Detallado con Media: sin «puede que todavía no se refleje» ni «antes de pasar le confirmas»');
   // 5-6 · Al que le molesta o le cuesta pagar, Alta no pide ni exige la firmeza.
   const sinFirme = ['le molesta que le escriban seguido', ''].map((ctx, i) => armar(M, { id: 'sf', o: i ? { perfil: 'batallozo' } : { contexto: ctx } }, 'alta').pr);
   ok(sinFirme.every(p => !/Que se note que tiene que quedar/.test(p.systemPrompt) && !p.gestor.exigir.some(x => /^Presión alta/.test(x.txt || ''))),

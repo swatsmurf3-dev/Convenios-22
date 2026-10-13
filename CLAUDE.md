@@ -384,6 +384,16 @@ de la app.
   contestó (solo con Negociar, cuando se pega su respuesta): contar los mensajes de la memoria no
   basta para decirle al modelo que no contesta. El segundo mensaje del día (20 min) sí sale de la
   memoria.
+- **El cierre ofrece pasar, no lo anuncia (Angel, v477):** «lo único que no quiero es que siempre
+  diga "paso personalmente a su domicilio"». Lo que pide termina en su pago; la visita va una vez, al
+  final y antes de la despedida, como oferta con condición y con sus palabras («Si requiere o está en
+  su disponibilidad dar algún abono, puedo pasar a su domicilio si lo necesita.»), que JS rota sin
+  repetir la de sus últimos mensajes. Con Alta, el sugerido, lo autorizado o una alternativa, una sin
+  «algún abono». La despedida también rota, con oferta o sin ella, con su «¡Que tenga buen día!». Si
+  la nota dice cuándo pasas, la oferta lleva ese día («…, el viernes puedo pasar…»; de noche,
+  «mañana»); si dice que no quiere que pases (también como orden: «no lo visites») o trae su oración
+  sobre tu paso, manda la nota y no hay oferta. Que no quiere que pases manda con cualquier chip
+  (Angel, r3: también Alta, «Abono parcial» o lo autorizado; del chip se queda lo demás).
 - No se le explica la cuenta al cliente (ni desglose ni composición).
 - Diagnóstico en **días de atraso**, no en periodos.
 - Mucho atraso → riesgo de la cuenta + revisar planes/descuento.
