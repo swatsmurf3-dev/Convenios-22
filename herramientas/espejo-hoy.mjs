@@ -812,6 +812,8 @@ if (ARGS.includes('--junit')) {
       .map(n => [n, JS.ctx.__ini(n), JS.ctx.__ape(n)]),
   };
   console.log(JSON.stringify({ ahora, db, contrato, diferenciaDelPort: dif, extra }));
+  // Antes de salir, que llegue todo lo escrito: con la salida a una tubería (spawnSync, el CI), process.exit() corta lo que quedó en cola (v476: banco-angel daba 18 de 175 casos con la máquina cargada).
+  await new Promise(r => process.stdout.write('', r));
   process.exit(0);
 }
 
@@ -1205,6 +1207,7 @@ class HoyNavegacionTest {
 
 if (ARGS.includes('--junit-kotlin')) {
   process.stdout.write(kotlinDeLaPrueba());
+  await new Promise(r => process.stdout.write('', r));
   process.exit(0);
 }
 

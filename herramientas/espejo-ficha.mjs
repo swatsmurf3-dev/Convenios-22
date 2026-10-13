@@ -816,6 +816,8 @@ if (!modoZona && !modoJunitZona) {
     };
     if (modoJunit === '--junit=kotlin') process.stdout.write(kotlinDeLaPrueba(datos));
     else console.log(JSON.stringify(datos, (k, v) => (typeof v === 'number' && !isFinite(v) ? String(v) : v)));
+    // Antes de salir, que llegue todo lo escrito: con la salida a una tubería (spawnSync, el CI), process.exit() corta lo que quedó en cola (v476: banco-angel daba 18 de 175 casos con la máquina cargada).
+    await new Promise(r => process.stdout.write('', r));
     process.exit(0);
   }
 
@@ -965,6 +967,7 @@ const CODIGO = [
 ];
 if (CODIGO.some(x => x == null)) {
   process.stdout.write(JSON.stringify({ hechos: [], fallos: ['no se encontró alguna función de la ficha en ' + ruta] }));
+  await new Promise(r => process.stdout.write('', r));
   process.exit(0);
 }
 
@@ -1015,6 +1018,7 @@ if (modoJunitZona) {
     domicilios: DOMICILIOS_JUNIT.map(s => ctx.__f._domicilioEsCoordenadas(s)),
     camposDatosFicha: Object.keys(muestra),
   }, (k, v) => (typeof v === 'number' && !isFinite(v) ? String(v) : v)));
+  await new Promise(r => process.stdout.write('', r));
   process.exit(0);
 }
 

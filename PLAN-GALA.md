@@ -1408,7 +1408,7 @@ Lo que dicen sus archivos del banco (MIC, tabla `Retroalimentacion`, solo conteo
 - de esas 166 gestiones, 63 quedaron a más de 150 m.
 
 **Solo para Angel.** «Lista | Mapa» sale con el gestor `angel` o `angeldos` (`MapaRuta.permitido`). Los
-demás ven la ruta como en la v469.
+demás ven la ruta como en la v469. *(v476: también `garcia`; ver §38.)*
 
 **El punto de cada cliente: el de su casa** (`domLat`/`domLng`; v471, en la v470 eran dos):
 - A los clientes de la ruta se lo pone la carga desde `Cliente_CreditoCU` (no pisa uno que ya exista);
@@ -1499,8 +1499,8 @@ funciones de mapa que eligió («quién está cerca de mí»). Según la sesión
 clientes de su cartera ya tienen coordenada (`domLat`/`domLng`).
 
 **Dónde y quién.** Un atajo **«Cerca»** en el tablero de Hoy, después de «Ruta». Sale solo para
-`angel` y `angeldos` (`MapaRuta.permitido`), con el interruptor encendido. Los demás gestores ven Hoy
-como en la v472.
+`angel` y `angeldos` (`MapaRuta.permitido`; desde la v476 también `garcia`), con el interruptor encendido.
+Los demás gestores ven Hoy como en la v472.
 
 **Qué ve.** El mismo mapa de Google de la ruta (vista normal, sin map ID), centrado en él:
 - los clientes a **1 km o menos** de donde está, hasta **30** (los más cercanos), cada uno con un número
@@ -1611,8 +1611,8 @@ vez al abrir: la ciudad; después el mapa se queda donde lo dejó el gestor.
 - «Sin zona», al final (no es un lugar: no se dibuja).
 El rótulo dice lo que hay: «Fuera de la ciudad», «Sin ubicar en el mapa» o los dos.
 
-**Quién lo ve.** Angel y Angel Pruebas (`MapaRuta.permitido`), con la llave del mapa. Sin llave o sin los
-servicios de Google, el mosaico de siempre. Los demás gestores, el mosaico.
+**Quién lo ve.** Angel y Angel Pruebas (`MapaRuta.permitido`; desde la v476 también García), con la llave
+del mapa. Sin llave o sin los servicios de Google, el mosaico de siempre. Los demás gestores, el mosaico.
 
 **Precisión.** Tan precisa como las coordenadas de los clientes (`domLat`/`domLng`, las de
 `Cliente_CreditoCU` que pone la carga). No usa los límites oficiales de las colonias.
@@ -1657,8 +1657,8 @@ menos** de su ubicación de este momento, las que puede gestionar sin moverse (e
 domicilio, como en «Dónde pararme»).
 
 **Dónde.** Un botón «Desde aquí» en el mapa de la ruta del banco, en su propio renglón debajo de «Dónde
-pararme» (los dos con «centrarme» a la derecha no caben en un teléfono de 360 dp). Solo para Angel
-(`MapaRuta.permitido`), como el mapa. Dentro de «Desde aquí» (y de «Dónde pararme») queda un solo botón,
+pararme» (los dos con «centrarme» a la derecha no caben en un teléfono de 360 dp). Solo para quien ve el
+mapa (`MapaRuta.permitido`: Angel y, desde la v476, García). Dentro de «Desde aquí» (y de «Dónde pararme») queda un solo botón,
 «Ver paradas», para volver.
 
 **Qué entra.** Las paradas de hoy sin «Ya los gestioné», con punto (`MapaRuta.casa`), una vez cada
@@ -1866,6 +1866,10 @@ vuelve a contar y se repinta. Con una carga nueva de la ruta, también.
 - **v474 · Las zonas por teselas y no por polígonos de Google.** Con 700 clientes serían cientos de
   polígonos y miles de rayas sueltas; las teselas se dibujan con Canvas, salen nítidas a cualquier
   acercamiento y el mismo dibujo sirve para la foto de Paparazzi.
+- **v476 · Los mapas, también para García.** Lo pidió Angel: «por ahora mejor activa también los mapas a
+  García». Todos (la ruta con «Dónde pararme» y «Desde aquí», «Cerca de mí» y las zonas de Clientes) los
+  decide `MapaRuta.permitido`: se agregó `garcia` a `MapaRuta.GESTORES` y nada más. Con sus clientes sin
+  coordenadas, cada mapa lo dice (o, en Clientes, queda el mosaico): no hay pantalla vacía.
 - **v475 · «Desde aquí» cuenta desde donde está, no desde el mejor punto.** «Dónde pararme» ya dice a
   dónde ir; lo que faltaba era saber a quién se alcanza sin moverse. Se actualiza al caminar porque la
   pregunta es «¿y desde aquí?», pero el mapa no se mueve solo: si siguiera al gestor no se podría mirar

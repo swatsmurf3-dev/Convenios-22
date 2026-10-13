@@ -691,7 +691,7 @@ async function hijo(htmlPath, wwwDir, salida, nCasos, modo) {
 }
 
 if (ARGS[0] === '--hijo') {
-  try { await hijo(ARGS[1], ARGS[2], ARGS[3], Number(ARGS[4]), ARGS[5] || ''); process.exit(0); }
+  try { await hijo(ARGS[1], ARGS[2], ARGS[3], Number(ARGS[4]), ARGS[5] || ''); await new Promise(r => process.stdout.write('', r)); process.exit(0); }
   catch (e) { process.stderr.write(String((e && e.stack) || e)); process.exit(3); }
 }
 

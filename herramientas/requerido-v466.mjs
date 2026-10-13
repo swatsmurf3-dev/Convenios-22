@@ -99,6 +99,8 @@ if (process.argv[2] === '--matriz') {
   }
   // (Lo que no es del prompt: con qué 60 se arman los ejemplos y el banco.)
   if (process.argv.includes('--con-plantillas')) process.stdout.write(JSON.stringify({ plantillas: M.B.PLANTILLAS === M.B.PLANTILLAS_V465 ? 'v465' : M.B.PLANTILLAS === M.B.PLANTILLAS_V466 ? 'v466' : '?' }) + '\n');
+  // Antes de salir, que llegue todo lo escrito: con la salida a una tubería (spawnSync, el CI), process.exit() corta lo que quedó en cola (v476: banco-angel daba 18 de 175 casos con la máquina cargada).
+  await new Promise(r => process.stdout.write('', r));
   process.exit(0);
 }
 
