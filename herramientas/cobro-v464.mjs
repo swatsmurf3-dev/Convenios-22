@@ -106,6 +106,8 @@ if (process.argv[2] === '--matriz') {
     const j = await soloPrompt(M.AP, crudoDe({ cli: cliente(k.dia), hoja: k.hoja, ahora: aLas(JUE, k.hora) }));
     process.stdout.write(JSON.stringify({ id: k.id, sys: j.systemPrompt, user: j.userPrompt, gestor: j.gestor }) + '\n');
   }
+  // Antes de salir, que llegue todo lo escrito: con la salida a una tubería (spawnSync, el CI), process.exit() corta lo que quedó en cola (v476: banco-angel daba 18 de 175 casos con la máquina cargada).
+  await new Promise(r => process.stdout.write('', r));
   process.exit(0);
 }
 
@@ -181,6 +183,7 @@ if (process.argv[2] === '--handler') {
     const g = await generar(M.AP, crudoDe({ ahora: aLas(JUE, 11) }), modo);
     process.stdout.write(JSON.stringify({ modo, modelo: g.js.modelo, ok: g.js.final && g.js.final.ok, texto: g.js.final && g.js.final.texto, respaldo: g.js.final && g.js.final.banco && g.js.final.banco.respaldo }) + '\n');
   }
+  await new Promise(r => process.stdout.write('', r));
   process.exit(0);
 }
 

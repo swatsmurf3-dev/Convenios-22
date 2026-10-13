@@ -321,7 +321,7 @@ object Gala {
      * v470 · El mapa de la ruta del banco (MapaRuta, nucleo, JUnit): «Lista |
      * Mapa» en la ruta, con la vista normal de Google, cada parada con su
      * número, tu ubicación y la tarjeta con WhatsApp, «Cómo llegar» y «Ficha».
-     * Solo para Angel (MapaRuta.GESTORES). false = la ruta de la v469.
+     * Solo para Angel y García (MapaRuta.GESTORES, v476). false = la ruta de la v469.
      */
     const val MAPA_RUTA = true
 
@@ -335,7 +335,7 @@ object Gala {
     /**
      * v473 · «Cerca de mí» (Cercanos, nucleo, JUnit): el atajo «Cerca» en
      * Hoy abre el mapa de la ruta centrado en el gestor, con los clientes de
-     * su cartera a 1 km o menos. Solo para Angel (MapaRuta.permitido) y con
+     * su cartera a 1 km o menos. Solo Angel y García (MapaRuta.permitido) y con
      * MAPA_RUTA encendido. false = Hoy sin el atajo, como en la v472.
      */
     const val CERCA_DE_MI = true
@@ -344,7 +344,7 @@ object Gala {
      * v474 · Las zonas en el mapa de Google (ZonasPrecisas, nucleo, JUnit):
      * en Clientes → Zonas → «Mapa», cada zona dibujada desde las casas de sus
      * clientes (la raya entre dos zonas pasa justo entre sus clientes; uno con
-     * la zona equivocada sale como isla). Solo para Angel (MapaRuta.permitido),
+     * la zona equivocada sale como isla). Solo Angel y García (MapaRuta.permitido),
      * con la llave y los servicios de Google; si no, el mosaico. false = el
      * mosaico de la v473 para todos.
      */
@@ -354,7 +354,7 @@ object Gala {
      * v475 · «Desde aquí» (DesdeAqui, nucleo, JUnit): en el mapa de la ruta del
      * banco, debajo de «Dónde pararme», las paradas pendientes a 150 m o menos
      * de donde está el gestor ahora, con su círculo y «Ya los gestioné»; se
-     * vuelve a contar al caminar. Solo para Angel (MapaRuta.permitido) y con
+     * vuelve a contar al caminar. Solo Angel y García (MapaRuta.permitido) y con
      * MAPA_RUTA encendido. false = el mapa de la v474, sin el botón.
      */
     const val DESDE_AQUI = true

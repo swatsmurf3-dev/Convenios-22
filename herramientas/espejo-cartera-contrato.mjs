@@ -1648,6 +1648,8 @@ class CarteraContratoTest {
 
 if (ARGS.includes('--junit-kotlin')) {
   process.stdout.write(kotlinDeLaPrueba());
+  // Antes de salir, que llegue todo lo escrito: con la salida a una tubería (spawnSync, el CI), process.exit() corta lo que quedó en cola (v476: banco-angel daba 18 de 175 casos con la máquina cargada).
+  await new Promise(r => process.stdout.write('', r));
   process.exit(0);
 }
 if (ARGS.includes('--junit')) {
@@ -1655,6 +1657,7 @@ if (ARGS.includes('--junit')) {
   const nat = k_armar(d.crudos, d.caso.ahora);
   console.log(JSON.stringify({ ahora: d.caso.ahora, crudos: d.crudos, deJs: d.deJs, diferenciaDelPort: k_primeraDiferencia(k_sinMiniaturas(d.deJs), nat),
     filtros: { crudos: d.crudosF, centro: d.centro, vencidos: d.vencidos }, piezas: d.piezas }, null, 1));
+  await new Promise(r => process.stdout.write('', r));
   process.exit(0);
 }
 

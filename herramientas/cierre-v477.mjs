@@ -148,6 +148,8 @@ if (process.argv[2] === '--matriz') {
     const j = await soloPrompt(M.AP, crudoDe({ hoja: k.hoja, ahora: aLas(JUE, k.hora) }));
     process.stdout.write(JSON.stringify({ id: k.id, sys: j.systemPrompt, user: j.userPrompt, gestor: j.gestor, palancas: j.palancas }) + '\n');
   }
+  // Antes de salir, que llegue todo lo escrito: con la salida a una tubería (spawnSync, el CI), process.exit() corta lo que quedó en cola (como en las demás desde la v476).
+  await new Promise(r => process.stdout.write('', r));
   process.exit(0);
 }
 
@@ -158,6 +160,7 @@ if (process.argv[2] === '--lector') {
   // (H) Lo que lee el lector de la nota en este proceso: «no quiere que pases» o no.
   const P0 = await import(de(process.argv[3], 'netlify/lib/prompt-gestor.mjs'));
   for (const n of [...ORDENES_NO, ...PARECIDAS_NO]) process.stdout.write(JSON.stringify({ n, noVisita: P0.leerNotaGestor(n, { dia: 'jueves', hora: 11 }).cats.includes('noVisita') }) + '\n');
+  await new Promise(r => process.stdout.write('', r));
   process.exit(0);
 }
 
