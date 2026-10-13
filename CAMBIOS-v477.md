@@ -330,6 +330,15 @@ Seis esperaban la forma de la v467. Se adaptaron sin cambiar lo que prueban:
 
 ### Los pasos del CI
 
+Con la v477 (con `main` hasta su v476, «Los mapas, también para García»):
+
+- **Los 35 pasos node dan rc=0 encendida** (la prueba nueva, 86/0; `ejemplos-angel`, 273/0) **y con
+  `CONVAU_CIERRE=apagado`** (la prueba nueva, 9/0).
+- **`compilar-local.py` en verde:** 8,5 min, con las pruebas de Kotlin (las de los mapas de esa
+  v476 incluidas), el paso `cierre-v477` y el APK.
+- `pasos-del-ci.py` en verde (65 bloques run) y `node --check` en el JS que cambió.
+- `cierre-v477` espera antes de salir en sus dos procesos hijo, como las demás desde esa v476.
+
 Con `main` hasta la v475 (antes de que la v476 de `main` entrara):
 
 - **Los 35 pasos node dan rc=0 encendida** (la prueba nueva, 86/0; `ejemplos-angel`, 273/0) **y con
@@ -365,16 +374,17 @@ En la r1:
 
 ### Con la historia de git (fuera del CI)
 
-- `cierre-v477` 88/0 con la r3 y otra vez con la v477 ya con `main` (79/0 en la r2, 70/0 en la r1):
+- `cierre-v477` 88/0 con la r3, con `main` hasta la v475 y con `main` hasta su v476 (79/0 en la r2,
+  70/0 en la r1):
   apagado = la v467 (`99e285a`) byte por byte en los 46 prompts (system, user, revisión y palancas).
   La v467 la busca por el interruptor (`CONVAU_CIERRE`): por `CIERRE_V477` encontraría el commit
   del renombre.
 - `requerido-v466` 41/0: apagado = la v465 byte por byte en 51 prompts. Se había roto: con la v466
   apagada la v477 seguía encima. Por eso ahora va sobre ella.
 - `no-contesta-v467` 28/0, `tono-presion` 59/0, `cobro-v464` 57/0 y `armar-final` 301/0 (en la
-  r1, la r2, la r3 y la v477 con `main`).
+  r1, la r2, la r3 y las dos corridas con `main`).
 - **Preexistentes, no de esta versión:** fallan igual, en los mismos casos, que en la v467 (en la
-  r1, la r2, la r3 y la v477 con `main`):
+  r1, la r2, la r3 y las dos corridas con `main`):
   - `banco-angel` contra la v431 (2);
   - `ejemplos-angel` contra la v459 (1);
   - `recados-banco` contra la anterior al banco de recados (2);
