@@ -203,6 +203,18 @@ mapa de Hoy → ruta del banco las lee de `domLat`/`domLng`): solo si están
 vacías, nunca se pisa una que ya exista, nunca 0, nunca fuera de la región;
 si el banco no trae, se queda vacía y se avisa. 12-oct, García: 10 llenadas.
 
+**Una coordenada que ya existe se cambia solo si el banco la movió más de
+100 m** (Angel, 13-oct) y el gestor no la cambió en la app desde la carga
+anterior. La anterior queda en `notas` («Ubicación anterior: lat, lng
+(cambiada a la del banco el …, N m)»). Menos de 100 m no se toca: «Dónde
+pararme» usa 150 m. El 13-oct, con 34 rutas de Angel (18-sep a 12-oct):
+486 de 527 iguales, 29 a menos de 100 m y 12 cambiadas (de 106 m a 2.7 km;
+7 coincidían con un cambio de domicilio del banco).
+
+**El domicilio de texto no se cambia en automático.** `fcCalle` viene
+cortado a 25 letras, a veces sin número o con «UNDEF»; el más nuevo del
+banco no siempre es mejor que el de la app. Se enseña la lista al gestor.
+
 ## Referencias
 
 `herramientas/referencias-banco.py` (tabla `RefPersoCobza`). Las reglas
