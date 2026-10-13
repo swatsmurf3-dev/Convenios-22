@@ -1,8 +1,14 @@
-# v468 · El cierre ofrece pasar, no lo anuncia
+# v476 · El cierre ofrece pasar, no lo anuncia
 
 Angel, al ver los mensajes de la v467 (11-oct): «Están mejor ya, pero lo único que no quiero es que
 siempre o que diga "paso personalmente a su domicilio", prefiero cierres como, si requiere o está en
 su disponibilidad dar algún abono puedo pasar a su domicilio si lo necesita, que tenga buen día!».
+
+Se trabajó como v468 (PR #46, con la r2 y la r3), pero mientras seguía abierta entraron a `main` la
+v469 a la v475 (Clientes y los mapas; ninguna toca los mensajes): esta es la **v476**. El 13-oct
+Angel mandó uno de los que le sigue dando la v467, con «con gusto paso personalmente a su domicilio
+a recibirlo. Que tenga un excelente día.»: «Me está generando este tipo de mensajes siempre. Y no
+quiero eso».
 
 ## Qué cambia para el gestor
 
@@ -18,7 +24,7 @@ su disponibilidad dar algún abono puedo pasar a su domicilio si lo necesita, qu
 - En los 10 mensajes reales de la ronda 1 (la v467): los 10 con la visita dentro de lo que pide, 2
   con «personalmente» y ninguno como oferta. 9 cerraban con «Que tenga un excelente día.».
 
-### Desde la v468
+### Desde la v476
 
 - **Lo que pides termina en su pago:** «…dígame si hoy puede realizar su pago de *$1,250*.».
 - **La visita va una sola vez, al final y antes de la despedida, como oferta con condición.** Va
@@ -56,7 +62,7 @@ Un ejemplo real, el mismo cliente el lunes (Visita hoy · Media):
 
 - **v467:** «…si todavía no, dígame si hoy puede quedar al corriente con su pago de *$1,250* para
   pasar a su domicilio a recibirlo. Que tenga un excelente día.»
-- **v468:** «…si todavía no, dígame si hoy puede quedar al corriente con su pago de *$1,250*. Si
+- **v476:** «…si todavía no, dígame si hoy puede quedar al corriente con su pago de *$1,250*. Si
   tiene la disponibilidad de dar algún abono, puedo pasar a su domicilio a recibirlo. ¡Que tenga
   buen día!»
 
@@ -92,7 +98,7 @@ Un ejemplo real, el mismo cliente el lunes (Visita hoy · Media):
 - Si la IA no contesta, sale tu banco: tus 60 sin la visita pegada a lo que piden y con la oferta
   antes de tu despedida. Su despedida es la de tu plantilla («Que tenga un excelente día.» o «Que
   tenga un muy buen día.»): esa no rota.
-- Tus 60 sin la visita quedan en `herramientas/banco-angel-ejemplos-v468.md`. Solo se quitó la
+- Tus 60 sin la visita quedan en `herramientas/banco-angel-ejemplos-v476.md`. Solo se quitó la
   visita. Las cinco que preguntaban por tu paso («dígame a qué hora puedo pasar hoy a su
   domicilio…», «Necesito saber si paso por su domicilio o si ya quedó atendida la cuenta») ahora
   piden su pago.
@@ -101,7 +107,7 @@ Un ejemplo real, el mismo cliente el lunes (Visita hoy · Media):
 
 - **Es del servidor:** llega cuando Netlify publique `main`, con el merge. El APK nuevo solo trae
   la versión (`BUILD_IA` y `CACHE`).
-- **Interruptor:** `CONVAU_CIERRE=apagado` (o `CIERRE_V468` en `false`) deja la v467 tal cual.
+- **Interruptor:** `CONVAU_CIERRE=apagado` (o `CIERRE_V476` en `false`) deja la v467 tal cual.
   Comprobado: la v467 byte por byte en 40 prompts.
 - **Va sobre la v466:** con `CONVAU_REQUERIDO=apagado` también se apaga, y apagar la v466 sigue
   dando la v465.
@@ -117,7 +123,7 @@ Los 10 casos de la ronda 1, dos veces, por el generador de la rama y el proxy de
 - el lunes, con Suave y con Alta;
 - el miércoles, «No sé si ya pagó» con Suave, Media y Alta.
 
-| | v467 (ronda 1) | v468, 1.ª | v468, 2.ª |
+| | v467 (ronda 1) | v476, 1.ª | v476, 2.ª |
 |---|---|---|---|
 | La oferta tal cual, al final | 0 de 10 | 10 de 10 | 10 de 10 |
 | La visita en otra parte | 10 de 10 | 0 | 0 |
@@ -128,7 +134,7 @@ Los 10 casos de la ronda 1, dos veces, por el generador de la rama y el proxy de
 | Llamadas | 12 | 17 | 16 |
 
 - En la 2.ª corrida también se guardó el primer borrador: los 10 ya traían la oferta tal cual y
-  ninguna otra visita. Las vueltas de más no fueron por la v468.
+  ninguna otra visita. Las vueltas de más no fueron por la v476.
 - Las dos corridas son de antes de los últimos ajustes (la línea de la hora, la nota como orden, la
   marca que se arrastra y la capa sobre la v466). Esos ajustes no tocan estos 10 casos: van sin
   nota y todos llevan oferta.
@@ -194,7 +200,7 @@ autorizado («Liquida con $3,500 en una sola exhibición») con «no quiere que 
   palabras de 100 a 145), una cifra que no salió tal cual y un calco de tus ejemplos; la banda de
   largo es la misma que en la r2.
 
-### La prueba nueva: `herramientas/cierre-v468.mjs` (en el CI)
+### La prueba nueva: `herramientas/cierre-v476.mjs` (en el CI)
 
 86 comprobaciones sin errores con la r3 (88 con la historia de git; 77 y 79 en la r2), 9 con el
 interruptor apagado:
@@ -284,14 +290,14 @@ Con el código de la r2, la prueba da 7 en rojo: las de la r3.
 - **r3 · Con esa nota, sin chip, la r2 dejaba la visita en tres lugares del prompt** (de noche, en
   Detallado y con el sugerido), y la revisión no atrapaba «ir a su casa» ni «visitarlo» con chip.
   Las dos cosas, arregladas.
-- **Las capas de los interruptores:** apagar la v466 ya no daba la v465, porque la v468 seguía
+- **Las capas de los interruptores:** apagar la v466 ya no daba la v465, porque la v476 seguía
   encima. Ahora va sobre la v466 y se apaga con ella.
 
 ### Las pruebas que ya había
 
 Seis esperaban la forma de la v467. Se adaptaron sin cambiar lo que prueban:
 
-- `banco-angel`: con la v468, tus 60 se comparan con `banco-angel-ejemplos-v468.md`.
+- `banco-angel`: con la v476, tus 60 se comparan con `banco-angel-ejemplos-v476.md`.
 - `requerido-v466`: el mensaje que obedece lleva la oferta, y «su pago completo» va sin la visita.
 - `tono-presion`:
   - el mensaje que obedece lleva la oferta, y cuenta en el largo;
@@ -311,13 +317,13 @@ Seis esperaban la forma de la v467. Se adaptaron sin cambiar lo que prueban:
 
 Con la r3:
 
-- **Los 35 pasos node dan rc=0 con la v468 encendida** (la prueba nueva, 86/0; `ejemplos-angel`,
+- **Los 35 pasos node dan rc=0 con la v476 encendida** (la prueba nueva, 86/0; `ejemplos-angel`,
   273/0) **y con `CONVAU_CIERRE=apagado`** (la prueba nueva, 9/0; `ejemplos-angel`, 273/0).
 - `node --check` en todo el JS que cambió.
 
 Con la r2:
 
-- **Los 35 pasos node dan rc=0 con la v468 encendida** (la prueba nueva, 77/0). En la corrida,
+- **Los 35 pasos node dan rc=0 con la v476 encendida** (la prueba nueva, 77/0). En la corrida,
   `ejemplos-angel` salió rojo en dos comprobaciones que esperaban la r1 (la nota con su día aún sin
   oferta). Se adaptaron y, corrida otra vez, da 273/0.
 - **Con `CONVAU_CIERRE=apagado`, los 35 dan rc=0** (la prueba nueva, apagada, 8/0; `ejemplos-angel`
@@ -335,10 +341,10 @@ En la r1:
 
 ### Con la historia de git (fuera del CI)
 
-- `cierre-v468` 88/0 con la r3 (79/0 en la r2, 70/0 en la r1): apagado = la v467 (`99e285a`) byte
+- `cierre-v476` 88/0 con la r3 (79/0 en la r2, 70/0 en la r1): apagado = la v467 (`99e285a`) byte
   por byte en los 46 prompts (system, user, revisión y palancas).
 - `requerido-v466` 41/0: apagado = la v465 byte por byte en 51 prompts. Se había roto: con la v466
-  apagada la v468 seguía encima. Por eso ahora va sobre ella.
+  apagada la v476 seguía encima. Por eso ahora va sobre ella.
 - `no-contesta-v467` 28/0, `tono-presion` 59/0, `cobro-v464` 57/0 y `armar-final` 301/0 (en la
   r1, la r2 y la r3).
 - **Preexistentes, no de esta versión:** fallan igual, en los mismos casos, que en la v467 (en la
@@ -357,7 +363,7 @@ En la r1:
   quieres otra o cambiar alguna, se agrega a la lista.
 - **El banco usa la despedida de tu plantilla**, no la que rota.
 - **En «No sé si ya pagó» con Alta y tu nota «no quiere que pases»** manda tu nota entera, como
-  desde antes de la v468: sin oferta, pero «Qué buscas» dice «Sin presionar: que te avise por aquí»
+  desde antes de la v476: sin oferta, pero «Qué buscas» dice «Sin presionar: que te avise por aquí»
   aunque el tono diga Alta. Ahí la situación encaja la presión a Media y el lector de la nota ve
   esa. No es de esta versión (la v467 hacía lo mismo); si lo quieres firme, va aparte.
 - **Qué oferta salió se guarda en el teléfono**, con las demás marcas del cliente. Si esa memoria se
@@ -367,19 +373,19 @@ En la r1:
 ## Lo que no trae
 
 - **El Centro de envío** sigue con el generador viejo, que habla de la zona y firma «Controla Mx |
-  Gestor asignado». Se había dicho que iba en la v468; pasa a la v469.
+  Gestor asignado». Se había dicho que iba con este cambio; queda para una entrega siguiente.
 
 ## Qué cambió
 
 | Archivo | Qué |
 |---|---|
-| `netlify/lib/prompt-gestor.mjs` | Interruptor `CIERRE_V468` (sobre `PIDE_REQUERIDO`). Las ofertas, las despedidas y su rotación (`elegirCierreV468`, palanca `angel-cierre:`), y cuándo va (`cierreDelCasoV468`). En `promptAngel`, lo que pide sin la visita y la oferta tal cual al final. La revisión y el arreglo (`sinVisitaModeloV468`, `ponerOfertaV468`). Lo ya mandado sin la oferta. El lector reconoce «no lo visites» (`L_NO_VISITA_V468`). r2: el día de tu paso en la oferta (`ofertaConDiaV468`), la despedida sin oferta y, con el tono, sin el conteo de oraciones. r3: «no quiere que pases» manda con cualquier chip (`cierreDelCasoV468`; en `promptAngel`, sin la visita, la línea en «Además» y la revisión de fondo) y, sin chip, sin la visita de noche, en Detallado y con el sugerido |
+| `netlify/lib/prompt-gestor.mjs` | Interruptor `CIERRE_V476` (sobre `PIDE_REQUERIDO`). Las ofertas, las despedidas y su rotación (`elegirCierreV476`, palanca `angel-cierre:`), y cuándo va (`cierreDelCasoV476`). En `promptAngel`, lo que pide sin la visita y la oferta tal cual al final. La revisión y el arreglo (`sinVisitaModeloV476`, `ponerOfertaV476`). Lo ya mandado sin la oferta. El lector reconoce «no lo visites» (`L_NO_VISITA_V476`). r2: el día de tu paso en la oferta (`ofertaConDiaV476`), la despedida sin oferta y, con el tono, sin el conteo de oraciones. r3: «no quiere que pases» manda con cualquier chip (`cierreDelCasoV476`; en `promptAngel`, sin la visita, la línea en «Además» y la revisión de fondo) y, sin chip, sin la visita de noche, en Detallado y con el sugerido |
 | `netlify/lib/ejemplos-angel.mjs` | Escoge el cierre con la memoria del cliente y lo pasa al prompt (r2: la despedida siempre; la oferta, cuando va) |
-| `netlify/lib/banco-angel.mjs` | Tus 60 sin la visita (`PLANTILLAS_V468`) y la oferta antes de su despedida |
+| `netlify/lib/banco-angel.mjs` | Tus 60 sin la visita (`PLANTILLAS_V476`) y la oferta antes de su despedida |
 | `netlify/functions/armar-prompt.mjs` | Arrastra la palanca `angel-cierre:` en los mensajes sin oferta |
-| `herramientas/cierre-v468.mjs` | Nueva (en el CI); r3: seis casos de la matriz y sus comprobaciones |
-| `herramientas/banco-angel-ejemplos-v468.md` | Nuevo: tus 60 sin la visita |
-| `herramientas/banco-angel.mjs` · `requerido-v466.mjs` · `tono-presion.mjs` · `cobro-v464.mjs` · `ejemplos-angel.mjs` · `no-contesta-v467.mjs` | Esperan la forma de la v468, y la v467 con el interruptor apagado |
-| `.github/workflows/build-apk.yml` | Paso `cierre-v468` |
-| `www/ia-mensajes.js` · `www/sw.js` | `BUILD_IA` y `CACHE` a la v468 |
+| `herramientas/cierre-v476.mjs` | Nueva (en el CI); r3: seis casos de la matriz y sus comprobaciones |
+| `herramientas/banco-angel-ejemplos-v476.md` | Nuevo: tus 60 sin la visita |
+| `herramientas/banco-angel.mjs` · `requerido-v466.mjs` · `tono-presion.mjs` · `cobro-v464.mjs` · `ejemplos-angel.mjs` · `no-contesta-v467.mjs` | Esperan la forma de la v476, y la v467 con el interruptor apagado |
+| `.github/workflows/build-apk.yml` | Paso `cierre-v476` |
+| `www/ia-mensajes.js` · `www/sw.js` | `BUILD_IA` y `CACHE` a la v476 |
 | `CLAUDE.md` §11 · `MAPA-DE-LA-APP.md` · `PLAN-MENSAJES.md` | La regla nueva, el mapa y el plan (r3: la nota manda con cualquier chip) |

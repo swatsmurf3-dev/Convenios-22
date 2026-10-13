@@ -169,7 +169,7 @@
 // con el prompt de siempre no hay banco.
 
 import { casoGestorIA, nombreParaSaludarIA, ahoraLocal, PIDE_REQUERIDO,
-         CIERRE_V468, sinVisitaV468, cierreDelCasoV468, elegirCierreV468, leerPalancaCierreV468, palancaCierreDeV468, PALANCA_CIERRE_V468 } from './prompt-gestor.mjs';
+         CIERRE_V476, sinVisitaV476, cierreDelCasoV476, elegirCierreV476, leerPalancaCierreV476, palancaCierreDeV476, PALANCA_CIERRE_V476 } from './prompt-gestor.mjs';
 import { variedadNormalizarIA, variedadConTextoIA, claveHistorialDeIA, turnosDesdeIA, turnosVigentesIA } from '../../www/ia-entrada.js';
 import { tratoIA } from '../../www/ia-nucleo.js';
 
@@ -407,13 +407,13 @@ const TEXTOS_V466 = {
   s30: '{Saludo}. Antes de terminar el día quería volver a comunicarme con usted porque todavía no he podido confirmar cómo quedó el pendiente de su cuenta. Si ya tuvo oportunidad de realizar el pago, envíeme el comprobante y con gusto lo reviso; si todavía no ha sido posible, dígame si hoy puede realizar su pago, porque todavía alcanzo a pasar por su domicilio a recibirlo. Que tenga {adios}.',
 };
 export const PLANTILLAS_V466 = PLANTILLAS_V465.map(p => ({ ...p, t: TEXTOS_V466[p.id] }));
-// v468 · Sus 60 sin la visita pegada a lo que pide («…y paso personalmente a su
+// v476 · Sus 60 sin la visita pegada a lo que pide («…y paso personalmente a su
 // domicilio a recibirlo»): lo que pide termina en su pago y la visita va en la
-// oferta, al final (CIERRE_V468 en prompt-gestor.mjs; el banco la pone al
+// oferta, al final (CIERRE_V476 en prompt-gestor.mjs; el banco la pone al
 // armar: armarBancoAngel). Lo demás, tal cual. El texto de cada uno vive en
-// herramientas/banco-angel-ejemplos-v468.md (cierre-v468.mjs lo compara).
-export const PLANTILLAS_V468 = PLANTILLAS_V466.map(p => ({ ...p, t: sinVisitaV468(p.t, { sus60: true }) }));
-export const PLANTILLAS = PIDE_REQUERIDO ? (CIERRE_V468 ? PLANTILLAS_V468 : PLANTILLAS_V466) : PLANTILLAS_V465;
+// herramientas/banco-angel-ejemplos-v476.md (cierre-v476.mjs lo compara).
+export const PLANTILLAS_V476 = PLANTILLAS_V466.map(p => ({ ...p, t: sinVisitaV476(p.t, { sus60: true }) }));
+export const PLANTILLAS = PIDE_REQUERIDO ? (CIERRE_V476 ? PLANTILLAS_V476 : PLANTILLAS_V466) : PLANTILLAS_V465;
 
 // Los clientes de sus ejemplos (la prueba de fidelidad los usa; todos en la tarde).
 export const CLIENTES_DE_EJEMPLO = {
@@ -1197,13 +1197,13 @@ export function armarBancoAngel(entrada, { ahora, crudo, tambienSeguimiento = nu
   const { tipo, anteriorHoy, minutos } = dt;
   const d = { ...ap.d, franja: franjaDeHora(hora), hora, anteriorHoy, minutos };
   const el = elegirPlantilla({ d, m, tipo, semilla: ap.caso.semilla || ap.d.cuenta, fecha, ahoraMs });
-  // v468 · La oferta de pasar, antes de su despedida (la despedida es la suya
+  // v476 · La oferta de pasar, antes de su despedida (la despedida es la suya
   // de la plantilla), sin repetir la de sus últimos mensajes.
   let texto = el.texto, cierre = null;
-  const cc = PIDE_REQUERIDO && CIERRE_V468 ? cierreDelCasoV468(ap.caso) : { aplica: false };
+  const cc = PIDE_REQUERIDO && CIERRE_V476 ? cierreDelCasoV476(ap.caso) : { aplica: false };
   if (cc.aplica) {
-    cierre = elegirCierreV468({ firme: cc.firme, franja: d.franja, semilla: ap.caso.semilla || ap.d.cuenta, fecha, tipo,
-                                usadas: leerPalancaCierreV468(palancaCierreDeV468(((entrada && entrada.memoria) || {}).palancasGastadas)),
+    cierre = elegirCierreV476({ firme: cc.firme, franja: d.franja, semilla: ap.caso.semilla || ap.d.cuenta, fecha, tipo,
+                                usadas: leerPalancaCierreV476(palancaCierreDeV476(((entrada && entrada.memoria) || {}).palancasGastadas)),
                                 anteriores: (m.desdeCliente || []).map(x => String((x && x.texto) || '')) });
     texto = texto.replace(/\s(Que tenga [^.]*\.)$/, (x, q) => ` ${cierre.oferta} ${q}`);
     if (texto === el.texto) throw new Error(`${el.plantilla.id}: no se pudo poner la oferta antes de la despedida`);
@@ -1213,7 +1213,7 @@ export function armarBancoAngel(entrada, { ahora, crudo, tambienSeguimiento = nu
   const id = el.plantilla.id;
   return {
     id, tipo, texto, nombreCliente: d.nombre,
-    palancas: [PALANCA_BANCO + id, PALANCA_BANCO_YA + el.ciclo.join('.'), ...(cierre ? [PALANCA_CIERRE_V468 + cierre.palanca] : [])],
+    palancas: [PALANCA_BANCO + id, PALANCA_BANCO_YA + el.ciclo.join('.'), ...(cierre ? [PALANCA_CIERRE_V476 + cierre.palanca] : [])],
     revision: { ok: true, criticos: [], avisos: [], resultados: [],
                 resumen: `✅ Banco de Angel (${id}): su texto con los datos del cliente, sin modelo.` },
     diag: { id, tipo, franja: d.franja, porque: dt.porque, nombreInseguro: ap.nombreInseguro || '', ...el.diag, ...(cierre ? { cierre: cierre.o } : {}) },

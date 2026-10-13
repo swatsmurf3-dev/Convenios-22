@@ -1,8 +1,8 @@
-<!-- v468 · Los 60 de Angel de la v466 sin la visita pegada a lo que pide («…y paso personalmente a su
+<!-- v476 · Los 60 de Angel de la v466 sin la visita pegada a lo que pide («…y paso personalmente a su
 domicilio a recibirlo»): lo que pide termina en su pago y la visita va en la oferta del final, que la
 app pone antes de la despedida («lo único que no quiero es que siempre diga "paso personalmente a su
 domicilio"», 11-oct). Lo demás, como en la v466 (herramientas/banco-angel-ejemplos-v466.md, que sigue
-tal cual). Las plantillas son PLANTILLAS_V468 (netlify/lib/banco-angel.mjs); herramientas/banco-angel.mjs
+tal cual). Las plantillas son PLANTILLAS_V476 (netlify/lib/banco-angel.mjs); herramientas/banco-angel.mjs
 compara una contra otra palabra por palabra. -->
 
 # Primeros mensajes
