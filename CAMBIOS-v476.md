@@ -45,7 +45,8 @@ quitárselos a García basta con sacar `garcia` de esa lista. Los interruptores 
 - Todos los mapas preguntan lo mismo, `MapaRuta.permitido`: la ruta y «Cerca» (`HoyPantallaGala`) y las
   zonas (`CarteraGala`). No hay otro lugar que decida.
 - `herramientas/compilar-local.py` completo: la primera corrida falló en el paso 56 (la revisión de
-  arriba); con el arreglo, ver abajo.
+  arriba). Con el arreglo, **en verde** en 7.2 min: los 64 pasos que corre aquí (de los 70 del CI), con las
+  552 pruebas JUnit (44 clases).
 - Validadores en verde: `balance-kotlin`, `referencias-kotlin`, `referencias-xml`, `silencios`,
   `sol-gala`, `hilos`, `ciclo-de-vida`, `marco-que-crece`, `include-pisa-id` y `gestores-de-acuerdo`.
 
