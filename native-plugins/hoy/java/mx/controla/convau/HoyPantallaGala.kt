@@ -94,7 +94,7 @@ class HoyPantallaGala(private val act: HoySheet) {
         }
     }
 
-    private enum class Nivel { TABLERO, ZONA, RUTA }
+    private enum class Nivel { TABLERO, ZONA, RUTA, CERCA }
 
     private val ctx: Context = act
     private val inflador = LayoutInflater.from(act)
@@ -133,6 +133,7 @@ class HoyPantallaGala(private val act: HoySheet) {
 
     private val atajos = act.findViewById<LinearLayout>(R.id.hygAtajos)
     private val atajoRuta = act.findViewById<View>(R.id.hygAtajoRuta)
+    private val atajoCerca = act.findViewById<View>(R.id.hygAtajoCerca)
     private val atajoNuevo = act.findViewById<View>(R.id.hygAtajoNuevo)
     private val atajoEscribir = act.findViewById<View>(R.id.hygAtajoEscribir)
     private val atajoBuscar = act.findViewById<View>(R.id.hygAtajoBuscar)
@@ -163,6 +164,21 @@ class HoyPantallaGala(private val act: HoySheet) {
 
     /** v454 · Las marcas de hoy en la zona y en la ruta (Gala.MARCAS_EN_HOY). */
     private val marcas = HoyMarcas(act)
+
+    /** v470 · La ruta en el mapa y «Dónde pararme» (Gala.MAPA_RUTA, solo para Angel). */
+    private val mapaRuta = HoyRutaMapa(
+        act,
+        alVolver = { irATablero() },
+        alElegirLista = { elegirVistaRuta("lista") },
+        fila = { p -> filaParada(p, primera = true, ultima = true) },
+        marcada = { p -> marcas.linea(p.clienteId, p.telefono) != null },
+    )
+    private val cajaVistaLista = act.findViewById<FrameLayout>(R.id.hygRutaVistaLista)
+    private val cajaVistaMapa = act.findViewById<FrameLayout>(R.id.hygRutaVistaMapa)
+    private var selectorLista: SelectorRuta? = null
+    private var selectorMapa: SelectorRuta? = null
+    /** v470 · «lista» o «mapa» en la ruta (estado de presentación, se recuerda). */
+    private var vistaRutaElegida = GalaEstado.vistaRuta(act)
 
     // ── COLORES ──────────────────────────────────────────────────────
     private fun color(id: Int) = ContextCompat.getColor(ctx, id)
@@ -263,6 +279,9 @@ class HoyPantallaGala(private val act: HoySheet) {
         brillo.scaleY = 80f
 
         montarAtajo(atajoRuta, R.drawable.gala_ic_mapa, "Ruta") { abrirRuta() }
+        // v473 · «Cerca de mí»: el ícono de «centrarme», el de dónde estás.
+        montarAtajo(atajoCerca, R.drawable.gala_ic_yo, "Cerca") { abrirCerca() }
+        atajoCerca.contentDescription = "Cerca de mí: los clientes de tu cartera a menos de 1 kilómetro"
         montarAtajo(atajoNuevo, R.drawable.gala_ic_nuevo_cliente, "Nuevo") { act.nuevoClienteGala() }
         montarAtajo(atajoEscribir, R.drawable.gala_ic_mensaje, "Escribir") { act.irAPestanaGala(R.id.shTabMensajes) }
         montarAtajo(atajoBuscar, R.drawable.gala_ic_buscar, "Buscar") {
@@ -286,6 +305,13 @@ class HoyPantallaGala(private val act: HoySheet) {
         }
         volver(act.findViewById(R.id.hygZonaVolver))
         volver(act.findViewById(R.id.hygRutaVolver))
+        // v470 · La ruta en el mapa (Gala.MAPA_RUTA): su volver, su «Lista | Mapa» y el mapa.
+        if (Gala.MAPA_RUTA) {
+            volver(act.findViewById(R.id.hygRutaMapaVolver))
+            mapaRuta.montar()
+            selectorLista = SelectorRuta(cajaVistaLista)
+            selectorMapa = SelectorRuta(act.findViewById(R.id.hygRutaVistaMapa))
+        }
         zonaChip.background = GalaPiezas.vidrio(ctx, 16f, Gala.tono(ctx, 0x0DFFFFFF), Gala.tono(ctx, 0x1AFFFFFF), conToque = false)
         ContextCompat.getDrawable(ctx, R.drawable.gala_ic_hoy)?.mutate()?.let { d ->
             val lado = Gala.dp(ctx, 14f)
@@ -450,7 +476,9 @@ class HoyPantallaGala(private val act: HoySheet) {
                 val z = d.zonas.firstOrNull { it.clave == zonaClave }
                 if (z == null) irATablero() else pintarZona(z, animar = false)
             }
-            Nivel.RUTA -> if (d.paradas.isEmpty()) irATablero() else pintarRuta(d, animar = false)
+            Nivel.RUTA -> if (d.paradas.isEmpty()) irATablero() else repintarRuta(d)
+            // v473 · Una carga nueva: se vuelve a buscar desde el mismo punto (un cobro de hoy lo saca).
+            Nivel.CERCA -> mapaRuta.mostrarCerca(FirebaseNativeBridge.clientesCrudosParaEspejo(), abrir = false)
             Nivel.TABLERO -> {}
         }
         primeraPintura = false
@@ -527,7 +555,15 @@ class HoyPantallaGala(private val act: HoySheet) {
         pintarConexion()
     }
 
+    /** v470 · El ciclo de vida del mapa de la ruta (HoySheet.onStart / onStop / onLowMemory). */
+    fun alIniciar() = mapaRuta.alIniciar()
+
+    fun alDetener() = mapaRuta.alDetener()
+
+    fun pocaMemoria() = mapaRuta.pocaMemoria()
+
     fun alReanudar() {
+        mapaRuta.alReanudar()
         alFrente = true
         FirebaseNativeBridge.alCambiarConexion = oyenteConexion
         conectadoPintado = null
@@ -551,26 +587,30 @@ class HoyPantallaGala(private val act: HoySheet) {
         marcas.refrescar()
         when (nivel) {
             Nivel.ZONA -> d.zonas.firstOrNull { it.clave == zonaClave }?.let { pintarListaZona(it, colorDeZona(it), animar = false) }
-            Nivel.RUTA -> if (d.paradas.isNotEmpty()) pintarRuta(d, animar = false)
+            Nivel.RUTA -> if (d.paradas.isNotEmpty()) repintarRuta(d)
+            Nivel.CERCA -> {}
             Nivel.TABLERO -> {}
         }
     }
 
     fun alPausar() {
+        mapaRuta.alPausar()
         alFrente = false
         if (FirebaseNativeBridge.alCambiarConexion === oyenteConexion) FirebaseNativeBridge.alCambiarConexion = null
         pararBrillo()
         pararHalo()
     }
 
-    /** Atrás: en una zona o en la ruta vuelve al tablero. true = lo atendió. */
+    /** Atrás: en una zona o en la ruta vuelve al tablero (en el mapa, antes cierra lo abierto). true = lo atendió. */
     fun atras(): Boolean {
         if (nivel == Nivel.TABLERO) return false
+        if ((nivel == Nivel.RUTA || nivel == Nivel.CERCA) && mapaRuta.atras()) return true
         irATablero()
         return true
     }
 
     fun destruir() {
+        mapaRuta.destruir()
         destruida = true
         alPausar()
         contador?.cancel()
@@ -661,6 +701,8 @@ class HoyPantallaGala(private val act: HoySheet) {
 
         // Ruta solo si llegó ruta del banco; con su número.
         atajoRuta.visibility = if (d.paradas.isEmpty()) View.GONE else View.VISIBLE
+        // v473 · Cerca, solo para Angel y con el mapa.
+        atajoCerca.visibility = if (cercaPermitido()) View.VISIBLE else View.GONE
         atajoRuta.findViewById<TextView>(R.id.hgaCuenta).apply {
             text = ClientesGala.miles(d.paradas.size)
             visibility = if (d.paradas.isEmpty()) View.GONE else View.VISIBLE
@@ -907,7 +949,12 @@ class HoyPantallaGala(private val act: HoySheet) {
         nivel = n
         tablero.visibility = if (n == Nivel.TABLERO) View.VISIBLE else View.GONE
         vistaZona.visibility = if (n == Nivel.ZONA) View.VISIBLE else View.GONE
-        vistaRuta.visibility = if (n == Nivel.RUTA) View.VISIBLE else View.GONE
+        // v470 · La ruta en el mapa o en la lista (Gala.MAPA_RUTA); v473 · «Cerca de mí», en el mismo mapa.
+        val enMapa = (n == Nivel.RUTA && rutaEnMapa()) || n == Nivel.CERCA
+        vistaRuta.visibility = if (n == Nivel.RUTA && !enMapa) View.VISIBLE else View.GONE
+        // «Lista | Mapa» es de la ruta: en «Cerca» no va (INVISIBLE: el encabezado no se mueve).
+        cajaVistaMapa.visibility = if (n == Nivel.CERCA) View.INVISIBLE else View.VISIBLE
+        if (!enMapa) mapaRuta.ocultar()
     }
 
     private fun irATablero() {
@@ -935,10 +982,107 @@ class HoyPantallaGala(private val act: HoySheet) {
         val d = dia ?: return
         if (d.paradas.isEmpty()) return
         pararBrillo()
+        pintarSelectores(animar = false)
         mostrar(Nivel.RUTA)
+        if (rutaEnMapa()) {
+            mapaRuta.mostrar(d, FirebaseNativeBridge.clientesCrudosParaEspejo(), abrir = true)
+            return
+        }
         vistaRuta.scrollTo(0, 0)
         pintarRuta(d, animar = true)
         GalaMov.entrarDeLado(vistaRuta)
+    }
+
+    // ── v473 · «Cerca de mí» (Gala.CERCA_DE_MI) ──────────────────────
+
+    private fun cercaPermitido(): Boolean = Gala.CERCA_DE_MI && Gala.MAPA_RUTA && MapaRuta.permitido(idGestor())
+
+    /** El mapa centrado en el gestor con los clientes de su cartera a 1 km o menos (PLAN-GALA §35). */
+    private fun abrirCerca() {
+        if (!cercaPermitido()) return
+        pararBrillo()
+        mostrar(Nivel.CERCA)
+        mapaRuta.mostrarCerca(FirebaseNativeBridge.clientesCrudosParaEspejo(), abrir = true)
+    }
+
+    // ── v470 · Lista | Mapa en la ruta (Gala.MAPA_RUTA) ──────────────
+
+    /** El mapa de la ruta: con el interruptor, para Angel y si lo eligió. */
+    private fun rutaEnMapa(): Boolean = Gala.MAPA_RUTA && MapaRuta.permitido(idGestor()) && vistaRutaElegida == "mapa"
+
+    /** La ruta abierta, otra vez con lo nuevo: en el mapa o en la lista. */
+    private fun repintarRuta(d: HoyGala.Dia) {
+        if (rutaEnMapa()) mapaRuta.mostrar(d, FirebaseNativeBridge.clientesCrudosParaEspejo(), abrir = false)
+        else pintarRuta(d, animar = false)
+    }
+
+    private fun pintarSelectores(animar: Boolean) {
+        val puede = Gala.MAPA_RUTA && MapaRuta.permitido(idGestor())
+        cajaVistaLista.visibility = if (puede) View.VISIBLE else View.GONE
+        val enMapa = vistaRutaElegida == "mapa"
+        selectorLista?.pintar(enMapa, animar)
+        selectorMapa?.pintar(enMapa, animar)
+    }
+
+    private fun elegirVistaRuta(v: String) {
+        if (v == vistaRutaElegida) return
+        vistaRutaElegida = v
+        GalaEstado.ponerVistaRuta(ctx, v)
+        pintarSelectores(animar = true)
+        val d = dia ?: return
+        if (nivel != Nivel.RUTA || d.paradas.isEmpty()) return
+        mostrar(Nivel.RUTA)
+        if (rutaEnMapa()) mapaRuta.mostrar(d, FirebaseNativeBridge.clientesCrudosParaEspejo(), abrir = true)
+        else {
+            vistaRuta.scrollTo(0, 0)
+            pintarRuta(d, animar = false)
+        }
+    }
+
+    /** «Lista | Mapa», el mismo de Zonas en Clientes: uno arriba de la lista y otro arriba del mapa. */
+    private inner class SelectorRuta(caja: FrameLayout) {
+        private val indicador = View(ctx)
+        private val lista = TextView(ctx)
+        private val mapa = TextView(ctx)
+
+        init {
+            caja.addView(View(ctx).apply { background = GalaPiezas.vidrio(ctx, 19f, conToque = false) },
+                FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, Gala.dp(ctx, 38f), Gravity.CENTER_VERTICAL))
+            indicador.background = GradientDrawable().apply {
+                cornerRadius = Gala.dpF(ctx, 16f)
+                setColor(Gala.tono(ctx, 0x2ED9C08A))
+                setStroke(Gala.dp(ctx, 1f), Gala.tono(ctx, 0x73D9C08A))
+            }
+            caja.addView(indicador, FrameLayout.LayoutParams(Gala.dp(ctx, 72f), Gala.dp(ctx, 32f),
+                Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = Gala.dp(ctx, 3f) })
+            val fila = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+            for ((tv, nombre, vista) in listOf(Triple(lista, "Lista", "lista"), Triple(mapa, "Mapa", "mapa"))) {
+                tv.text = nombre
+                tv.gravity = Gravity.CENTER
+                tv.setTextAppearance(R.style.TextAppearance_Gala_NombreChico)
+                tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                tv.setOnClickListener {
+                    it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    elegirVistaRuta(vista)
+                }
+                fila.addView(tv, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+            }
+            caja.addView(fila, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            caja.contentDescription = "Cómo ver la ruta"
+        }
+
+        fun pintar(enMapa: Boolean, animar: Boolean) {
+            val destino = if (enMapa) Gala.dpF(ctx, 72f) else 0f
+            if (animar) indicador.animate().translationX(destino).setDuration(500L).setInterpolator(Gala.curvaEntrada()).start()
+            else indicador.translationX = destino
+            val activo = color(R.color.gala_oro_brillo)
+            lista.setTextColor(if (enMapa) cTenue else activo)
+            mapa.setTextColor(if (enMapa) activo else cTenue)
+            lista.isSelected = !enMapa
+            mapa.isSelected = enMapa
+            lista.contentDescription = "Ver la ruta en lista" + if (!enMapa) ", elegido" else ""
+            mapa.contentDescription = "Ver la ruta en el mapa" + if (enMapa) ", elegido" else ""
+        }
     }
 
     // ═════════════════════════════════════════════════════════════════
@@ -1234,54 +1378,65 @@ class HoyPantallaGala(private val act: HoySheet) {
 
         rutaParadas.removeAllViews()
         val ultima = d.paradas.lastIndex
-        // El centro del anillo dentro del renglón (4 dp de margen + 22 dp; 6 dp arriba + 22 dp).
-        val cx = Gala.dpF(ctx, 26f)
-        val cy = Gala.dpF(ctx, 28f)
         for ((i, p) in d.paradas.withIndex()) {
-            val v = inflador.inflate(R.layout.hy_gala_parada, rutaParadas, false)
-            v.background = LineaParadasGala(ctx, i == 0, i == ultima, cx, cy)
-            v.foreground = RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x1FFFFFFF)), null, ColorDrawable(Color.WHITE))
-            val nodo = v.findViewById<TextView>(R.id.hgpNodo)
-            nodo.text = p.orden
-            if (p.orden.length >= 3) nodo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            nodo.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(cFondo)
-                setStroke(Gala.dp(ctx, 1f), Gala.tono(ctx, 0x8CD9C08A))
-            }
-            v.findViewById<TextView>(R.id.hgpNombre).text = p.nombre
-            v.findViewById<TextView>(R.id.hgpMonto).apply {
-                text = p.monto
-                setTextColor(if (p.conCifra) cTinta else cTenue)
-            }
-            v.findViewById<TextView>(R.id.hgpNumero).text = p.numero
-            v.findViewById<TextView>(R.id.hgpMeta).text = p.meta
-            v.findViewById<TextView>(R.id.hgpMontoRotulo).text = p.rotuloMonto
-            // v454 · La marca de hoy, la misma que en Clientes.
-            val marca = marcas.linea(p.clienteId, p.telefono)
-            // v458 · Sin deuda: la etiqueta turquesa en lugar de la marca.
-            if (p.sinDeuda.isNotEmpty()) GalaSinDeuda.etiqueta(v.findViewById(R.id.hgpMarca), p.sinDeuda)
-            else GalaMarca.pintar(v.findViewById(R.id.hgpMarca), marca)
-            v.contentDescription = "Parada " + p.orden + ": " + p.nombre + ", número " + p.numero + ". " +
-                p.meta + ". " + p.monto + (if (p.conCifra) ", pago requerido" else ", el banco no la mandó") +
-                (if (p.sinDeuda.isNotEmpty()) ". " + p.sinDeuda.lowercase() else if (marca == null) "" else ". " + marca.leer)
-            v.setOnClickListener {
-                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                act.fichaGala(p.clienteId)
-            }
-            if (Gala.WHATSAPP_EN_HOY) {
-                val whats = v.findViewById<View>(R.id.hgpWhats)
-                whats.visibility = View.VISIBLE
-                GalaWhatsApp.vestir(whats, v.findViewById(R.id.hgpWhatsIcono), p.telefono.any { it.isDigit() }, p.nombre) {
-                    GalaWhatsApp.abrir(act, p.telefono, p.clienteId)
-                }
-            }
+            val v = filaParada(p, primera = i == 0, ultima = i == ultima)
             rutaParadas.addView(v)
             if (animar && i < EN_CASCADA) {
                 entrar(v, 300L + 60L * i, duracionMs = 650L)
-                GalaMov.pop(nodo, 380L + 60L * i, 600L)
+                GalaMov.pop(v.findViewById(R.id.hgpNodo), 380L + 60L * i, 600L)
             }
         }
         if (animar) GalaMov.subir(rutaTitulo, 100L, duracionMs = 650L)
+    }
+
+    /**
+     * v470 · El renglón de una parada (antes dentro de pintarRuta): su número,
+     * nombre, cifra, marca de hoy, «Sin deuda» y WhatsApp; al tocarlo, la
+     * ficha. Lo usan la lista de la ruta y la tarjeta del mapa (primera y
+     * última a la vez: sin la línea que une las paradas).
+     */
+    private fun filaParada(p: HoyGala.Parada, primera: Boolean, ultima: Boolean): View {
+        // El centro del anillo dentro del renglón (4 dp de margen + 22 dp; 6 dp arriba + 22 dp).
+        val cx = Gala.dpF(ctx, 26f)
+        val cy = Gala.dpF(ctx, 28f)
+        val v = inflador.inflate(R.layout.hy_gala_parada, rutaParadas, false)
+        v.background = LineaParadasGala(ctx, primera, ultima, cx, cy)
+        v.foreground = RippleDrawable(ColorStateList.valueOf(Gala.tono(ctx, 0x1FFFFFFF)), null, ColorDrawable(Color.WHITE))
+        val nodo = v.findViewById<TextView>(R.id.hgpNodo)
+        nodo.text = p.orden
+        if (p.orden.length >= 3) nodo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        nodo.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(cFondo)
+            setStroke(Gala.dp(ctx, 1f), Gala.tono(ctx, 0x8CD9C08A))
+        }
+        v.findViewById<TextView>(R.id.hgpNombre).text = p.nombre
+        v.findViewById<TextView>(R.id.hgpMonto).apply {
+            text = p.monto
+            setTextColor(if (p.conCifra) cTinta else cTenue)
+        }
+        v.findViewById<TextView>(R.id.hgpNumero).text = p.numero
+        v.findViewById<TextView>(R.id.hgpMeta).text = p.meta
+        v.findViewById<TextView>(R.id.hgpMontoRotulo).text = p.rotuloMonto
+        // v454 · La marca de hoy, la misma que en Clientes.
+        val marca = marcas.linea(p.clienteId, p.telefono)
+        // v458 · Sin deuda: la etiqueta turquesa en lugar de la marca.
+        if (p.sinDeuda.isNotEmpty()) GalaSinDeuda.etiqueta(v.findViewById(R.id.hgpMarca), p.sinDeuda)
+        else GalaMarca.pintar(v.findViewById(R.id.hgpMarca), marca)
+        v.contentDescription = "Parada " + p.orden + ": " + p.nombre + ", número " + p.numero + ". " +
+            p.meta + ". " + p.monto + (if (p.conCifra) ", pago requerido" else ", el banco no la mandó") +
+            (if (p.sinDeuda.isNotEmpty()) ". " + p.sinDeuda.lowercase() else if (marca == null) "" else ". " + marca.leer)
+        v.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            act.fichaGala(p.clienteId)
+        }
+        if (Gala.WHATSAPP_EN_HOY) {
+            val whats = v.findViewById<View>(R.id.hgpWhats)
+            whats.visibility = View.VISIBLE
+            GalaWhatsApp.vestir(whats, v.findViewById(R.id.hgpWhatsIcono), p.telefono.any { it.isDigit() }, p.nombre) {
+                GalaWhatsApp.abrir(act, p.telefono, p.clienteId)
+            }
+        }
+        return v
     }
 }

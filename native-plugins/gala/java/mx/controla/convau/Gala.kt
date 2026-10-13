@@ -307,6 +307,58 @@ object Gala {
      */
     const val INTENTOS_COMPARTIDOS = true
 
+    /**
+     * v469 · Los filtros de Clientes, por contacto (ClientesGala.Filtro, nucleo,
+     * JUnit): una fila de botones con su número, uno a la vez: Todos · Para
+     * volver a escribir · Pagan hoy · Escritos hoy · Sin deuda · Convenios.
+     * «Para atender» cambia «Vencidos» por «Para volver a escribir» y «Sin
+     * mensaje» por «Pagan hoy». false = los filtros de la v467 (Estado,
+     * Mensajes, la ✕ y las pestañas de hoy).
+     */
+    const val FILTROS_CONTACTO = true
+
+    /**
+     * v470 · El mapa de la ruta del banco (MapaRuta, nucleo, JUnit): «Lista |
+     * Mapa» en la ruta, con la vista normal de Google, cada parada con su
+     * número, tu ubicación y la tarjeta con WhatsApp, «Cómo llegar» y «Ficha».
+     * Solo para Angel (MapaRuta.GESTORES). false = la ruta de la v469.
+     */
+    const val MAPA_RUTA = true
+
+    /**
+     * v470 · «Dónde pararme» en el mapa de la ruta (PuntosDeGestion, nucleo,
+     * JUnit): el área desde donde más clientes quedan a 150 m o menos de
+     * su casa (v471), una tras otra al marcarlos. false = el mapa sin el botón.
+     */
+    const val DONDE_PARARME = true
+
+    /**
+     * v473 · «Cerca de mí» (Cercanos, nucleo, JUnit): el atajo «Cerca» en
+     * Hoy abre el mapa de la ruta centrado en el gestor, con los clientes de
+     * su cartera a 1 km o menos. Solo para Angel (MapaRuta.permitido) y con
+     * MAPA_RUTA encendido. false = Hoy sin el atajo, como en la v472.
+     */
+    const val CERCA_DE_MI = true
+
+    /**
+     * v474 · Las zonas en el mapa de Google (ZonasPrecisas, nucleo, JUnit):
+     * en Clientes → Zonas → «Mapa», cada zona dibujada desde las casas de sus
+     * clientes (la raya entre dos zonas pasa justo entre sus clientes; uno con
+     * la zona equivocada sale como isla). Solo para Angel (MapaRuta.permitido),
+     * con la llave y los servicios de Google; si no, el mosaico. false = el
+     * mosaico de la v473 para todos.
+     */
+    const val ZONAS_EN_MAPA = true
+
+    /**
+     * v475 · «Desde aquí» (DesdeAqui, nucleo, JUnit): en el mapa de la ruta del
+     * banco, debajo de «Dónde pararme», las paradas pendientes a 150 m o menos
+     * de donde está el gestor ahora, con su círculo y «Ya los gestioné»; se
+     * vuelve a contar al caminar. Solo para Angel (MapaRuta.permitido) y con
+     * MAPA_RUTA encendido. false = el mapa de la v474, sin el botón.
+     */
+    const val DESDE_AQUI = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

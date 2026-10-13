@@ -1332,7 +1332,379 @@ vive en la memoria o en el Centro de envío.
 - fotos: Hoy y la ficha con intentos de otro teléfono;
 - `compilar-local.py` completo.
 
-## 33. Decisiones y por qué
+## 33. v469 · Los filtros de Clientes, por contacto (`Gala.FILTROS_CONTACTO`)
+
+Lo pidió Angel (12-oct): los filtros de Clientes «no coinciden con lo que hay actualmente».
+- «Estado» (Vencidos, Activos, Liquidados, Ruta) es de cuando la app cobraba convenios. Un cliente de
+  ruta del banco nunca sale «Vencido», y casi toda la cartera es de ruta.
+- «Por escribir» es casi la cartera entera.
+- En «Para atender», «Vencidos» sale en casi cero y «Sin mensaje · 7 días» es casi todos.
+- Lo que sí hace no tenía filtro: buscar a quién le escribió hace días para revisarlo en la PAX y volver
+  a escribirle.
+
+Eligió la propuesta A.
+
+**La fila de filtros.** En las listas (Todos y una zona) hay una fila de botones con su número, uno a la
+vez: un toque filtra y el buscador busca dentro. Reemplaza el botón «Estado», «Mensajes · 7 días», la ✕
+y las pestañas «Todos · Por escribir · Escritos hoy».
+
+| Botón | Quiénes | Cómo se agrupan |
+|---|---|---|
+| **Todos** | La lista entera | Como antes: A–Z con letras; en una zona, vencidos arriba |
+| **Para volver a escribir** | Ya les escribiste (escrito, WhatsApp o recado: lo que junta ContactoLector, con la memoria de mensajes) y ya pasaron sus 3 días. Con teléfono, sin «Sin deuda», sin «No contactar» y sin liquidar | Por zona. Cada renglón dice «Hace 7 días» (TalkBack lee «Último intento: lunes 5 (hace 7 días)») |
+| **Pagan hoy** | Su día de pago es hoy. Sin liquidar | Por zona |
+| **Escritos hoy** | Con mensaje hoy, en todos sus teléfonos (v465) | A–Z, con su seguimiento (v454) |
+| **Sin deuda** | Marcados «Sin deuda», vigentes (v458) | A–Z, en turquesa |
+| **Convenios** | Los que no son de ruta del banco | Vencidos arriba y los demás A–Z, con su etiqueta |
+
+- Los números cuentan cada cliente una vez, en la lista abierta (toda la cartera o la zona), sin la
+  búsqueda: no cambian mientras escribes.
+- «Por completar» no lleva la fila: es una lista de tarea (sin teléfono o sin zona).
+- La fila se desliza de lado si no cabe. Cada botón mide 48 dp de alto y dice su nombre y su número.
+
+**«Para atender»** (el inicio de Clientes):
+- «Vencidos» pasa a **«Para volver a escribir»** (reloj, «ya pasaron sus 3 días»);
+- «Sin mensaje · 7 días» pasa a **«Pagan hoy»** (calendario, «es su día de pago»);
+- «Pendientes» y «Por completar» se quedan.
+- Cada tarjeta abre Todos con su filtro puesto.
+
+**«Donde ibas»** recuerda también el filtro (MarcasHoy.Lugar.filtro).
+
+**De dónde sale cada cosa** (ClientesGala, nucleo, JUnit, decide; CarteraGala junta los datos):
+- los intentos de cada cliente, con los de los otros teléfonos (ContactoLector);
+- `diaPago`, `tipo`, `noContactable` y `sinDeudaHasta` de la cartera cruda;
+- las marcas de hoy (Semanas).
+- Lo pesado (los intentos de 1000+ clientes) se calcula una vez por cambio de datos, no con cada toque.
+
+**Interruptor:** `FILTROS_CONTACTO` en false = los filtros de la v467 (Estado, Mensajes, la ✕, las
+pestañas y el «Para atender» de antes).
+
+**Cómo se comprueba:**
+- `ClientesGalaTest`: quiénes deja cada filtro, los números (sin repetir el eco), quién es para volver
+  a escribir y quién paga hoy, cómo se agrupa, los títulos y los textos de la lista vacía;
+- `MarcasHoyTest`: el lugar guarda el filtro;
+- fotos de Clientes con cada filtro y el nuevo «Para atender», en normal y en Modo Sol;
+- `compilar-local.py` completo.
+
+## 34. v470 · El mapa de la ruta del banco y «Dónde pararme» (`Gala.MAPA_RUTA`, `Gala.DONDE_PARARME`)
+
+Lo pidió Angel (12-oct): el mapa de Google con la vista normal («esa vista es perfecta»), por ahora en
+la ruta del banco y solo para él, sin trazar recorrido. Y que le diga dónde pararse: «para que nuestra
+gestión cuente debemos estar a 150 mts o menos del punto del cliente […] me calcule la mejor posición
+donde pueda gestionar a la mayor cantidad posible de clientes, una vez que los gestione, me marque otro
+punto».
+
+Lo que dicen sus archivos del banco (MIC, tabla `Retroalimentacion`, solo conteos):
+- el banco mide en línea recta, en metros, de donde se registra la gestión al punto del cliente: su
+  `fiDistanciaEntrePuntos` coincide con la cuenta en 166 de 166;
+- ese punto es un domicilio de `MultiDomicilios` (155 de 155, por `fcIdDomicilio`); con varios, **el
+  más cercano a donde se registra la gestión**: 66 de 67, y la otra por 1 m (también en las 24 que
+  quedaron a más de 150 m). El `fiScore` viene en 0 en todos los domicilios: el «de `fiScore` más alto,
+  70 de 70» que decía la v470 salía así solo porque todos valen 0 (corregido en la v471);
+- el punto de `Cliente_CreditoCU` siempre es uno de esos domicilios (25 de 25 en el ADN, 197 de 198 en
+  el Backup). Con un solo domicilio es el que mide el banco (75 de 75); con varios, a 150 m de él la
+  gestión siempre cuenta. Difiere del medido en 26 de 156 porque el banco tomó otro domicilio, más
+  cercano a la gestión;
+- de esas 166 gestiones, 63 quedaron a más de 150 m.
+
+**Solo para Angel.** «Lista | Mapa» sale con el gestor `angel` o `angeldos` (`MapaRuta.permitido`). Los
+demás ven la ruta como en la v469.
+
+**El punto de cada cliente: el de su casa** (`domLat`/`domLng`; v471, en la v470 eran dos):
+- A los clientes de la ruta se lo pone la carga desde `Cliente_CreditoCU` (no pisa uno que ya exista);
+  el gestor lo corrige con el selector del formulario. Angel (12-oct): «Usa las cliente_credito, es lo
+  mismo, es la dirección de su casa».
+- Lo usan el punto en el mapa, «Cómo llegar» y «Dónde pararme». Un cliente sin punto no entra en la
+  cuenta, y se dice cuántos son.
+- La v470 leía para «Dónde pararme» un punto del banco aparte (`latBanco`/`lngBanco`) que nadie
+  escribía: los 25 de la ruta salían «sin el punto del banco». Se quitó.
+- Un punto vale si es número, no es 0 y cae en Tamaulipas (lat 22.2 a 27.7, lng −100.2 a −97.1). Lo
+  demás es «sin ubicación».
+
+**El mapa.**
+- En la ruta del banco, arriba de las paradas, «Lista | Mapa», como el de Zonas en Clientes. Recuerda
+  el último (estado de presentación).
+- Google Maps SDK for Android, vista normal, sin map ID: $0 sin tope. La llave llega del secreto
+  `MAPS_API_KEY` de GitHub al manifest en el CI. Sin llave, en lugar del mapa: «Falta la llave del mapa
+  (MAPS_API_KEY en GitHub).»
+- Cada parada es un punto con su número de la ruta. Con marca de hoy (escrito, WhatsApp, vista), tenue;
+  con «Sin deuda», en turquesa, como en la lista.
+- Al abrir, el encuadre junta todas las paradas con punto.
+- Tu ubicación (el punto azul) y un botón para centrarte. El permiso se pide ahí (CLAUDE.md §7). Negado:
+  «Sin permiso de ubicación: el mapa no puede mostrar dónde estás.», y el mapa sigue.
+- Al tocar una parada, una tarjeta abajo: número, nombre, colonia, pago requerido y la marca de hoy, con
+  WhatsApp, «Cómo llegar» (abre Google Maps hasta el punto) y «Ficha».
+- «N paradas sin ubicación» abajo del mapa; al tocarlo, pasa a Lista.
+- No traza recorrido, no reordena las paradas y no navega dentro de la app.
+
+**«Dónde pararme».**
+- Un botón en el mapa. Busca el área desde donde más clientes pendientes de la ruta quedan a 150 m o
+  menos de su casa.
+- Se calcula con 135 m: el GPS del teléfono se va 10 o 15 m y así no se queda fuera por poco.
+- El área es la intersección de los círculos de 135 m de esos clientes: desde cualquier lugar dentro se
+  alcanza a todos. Se pinta en dorado y su centro lleva la marca **«Párate aquí»**: una etiqueta con
+  texto sobre un palito que termina en el punto (v472; en la v470 era un círculo con el número de
+  clientes, igual a los de las paradas). «Cómo llegar» lleva a ese punto.
+- La tarjeta va compacta (v472): cuántos son («9 clientes»); «Ve a «Párate aquí» o a cualquier parte del
+  área dorada: quedas a 150 m o menos de los 9.»; los números de parada en una línea («Paradas 5 · 6 ·
+  7», los mismos de los puntos del mapa) y, al tocarla, los nombres con a cuántos metros del punto quedan
+  (hasta 8). Botones «Cómo llegar» y «Ya los gestioné», del mismo ancho, que achican la letra antes de
+  cortarse.
+- Al tocar «Ya los gestioné» salen de la cuenta y aparece la siguiente área; «Deshacer» unos segundos,
+  por si fue un toque de más.
+- **Lo que se ve (v472):** el mapa se encuadra entre el velo de arriba y lo de abajo (botones y
+  tarjeta), después de medir la tarjeta. En la v470 el encuadre usaba el mapa entero y el relleno salía
+  de la tarjeta anterior: el área quedaba detrás de la tarjeta (Angel, 12-oct: «no sé en qué lugar o
+  punto se refiere»).
+- Empate: la más cercana a ti; sin tu ubicación, la que deja más margen.
+- Al final quedan los sueltos (ninguno a menos de 270 m de otro): cada uno es su propia área, en su
+  punto.
+- Los «ya gestionados» se guardan en el teléfono solo por el día. No son intentos de contacto: no
+  cambian Hoy, la ficha ni la regla de los 3 días.
+- La cuenta (`PuntosDeGestion`, nucleo): se prueban como centro cada cliente y, por cada par a menos de
+  270 m, los dos centros del círculo de 135 m que pasa por ambos; gana el que más alcanza. Es exacta y no
+  usa servicios de Google: $0.
+
+**De dónde sale cada cosa:**
+- las paradas: la ruta del banco de Hoy (`RutaBanco`/`HoyGala`, como hoy);
+- los puntos: la cartera cruda (`domLat`, `domLng`);
+- las marcas de hoy y «Sin deuda»: como en la lista.
+
+**Piezas:**
+- nucleo: `MapaRuta` (quién lo ve, punto válido, el de la casa, el enlace de «Cómo llegar»,
+  los textos) y `PuntosDeGestion` (la cuenta), con JUnit;
+- hoy: la vista del mapa en la ruta (MapView con el ciclo de vida de HoySheet), los marcadores dibujados
+  con Canvas y las dos tarjetas;
+- CI: un paso propio para Google Maps (versión con margen) y otro que pone la llave en el manifest (dice
+  si llegó; nunca la imprime).
+
+**Interruptores:** `MAPA_RUTA` en false = la ruta de la v469; `DONDE_PARARME` en false = el mapa sin el
+botón.
+
+**Cómo se comprueba:**
+- `MapaRutaTest`: quién lo ve; puntos válidos e inválidos (texto, 0, NaN, fuera de Tamaulipas); que el
+  punto es el de la casa, sin el del banco aparte (v471); el enlace; los textos;
+- `PuntosDeGestionTest`: vacío; uno; dos a 250 m (una área) y a 300 m (dos); un grupo de 5 con uno lejos;
+  el orden al ir marcando; el empate; que el área deje a cada cliente a 135 m o menos. La distancia es la
+  del banco: comprobada fuera del repo contra los 166 casos del MIC (en la prueba, casos inventados);
+- fotos: el marco, la tarjeta de la parada y la de «Dónde pararme», cerrada y con los nombres (Paparazzi
+  no dibuja Google Maps: el mapa sale vacío, y en su lugar la foto pone la marca «Párate aquí» en medio de
+  lo que se ve, para revisar que no quede tapada);
+- `compilar-local.py` completo y `pasos-del-ci.py`.
+
+## 35. v473 · «Cerca de mí» (`Gala.CERCA_DE_MI`)
+
+Lo pidió Angel (12-oct), sobre la propuesta: «Sí hazlo y cuando acabes haz merge». Es la tercera de las
+funciones de mapa que eligió («quién está cerca de mí»). Según la sesión que carga la ruta, los 711
+clientes de su cartera ya tienen coordenada (`domLat`/`domLng`).
+
+**Dónde y quién.** Un atajo **«Cerca»** en el tablero de Hoy, después de «Ruta». Sale solo para
+`angel` y `angeldos` (`MapaRuta.permitido`), con el interruptor encendido. Los demás gestores ven Hoy
+como en la v472.
+
+**Qué ve.** El mismo mapa de Google de la ruta (vista normal, sin map ID), centrado en él:
+- los clientes a **1 km o menos** de donde está, hasta **30** (los más cercanos), cada uno con un número
+  por cercanía (1 = el más cercano);
+- el aro del número con el color del estado, siempre con su letrero en la lista (CLAUDE.md §12):
+  - naranja `#FF7845`: convenio al corriente;
+  - rojo `#FF4D4D`: convenio vencido;
+  - azul `#4A9EFF`: del banco (con la capa del MIC) o de tipo ruta;
+- un círculo tenue de 1 km alrededor de donde buscó, y su punto azul (el del SDK).
+
+**Abajo, la tarjeta**, compacta como la de «Dónde pararme»:
+- «18 clientes a menos de 1 km» (si hay más de 30: «Los 30 más cercanos de 45, a menos de 1 km»);
+- los 3 más cercanos, uno por renglón: número, nombre, distancia («a 120 m») y la cifra con su letrero
+  debajo. Son tres datos (CLAUDE.md §12);
+- «Ver los 18» abre la lista completa, con su propio scroll y alto tope; «Ocultar» la cierra. Al abrir o
+  cerrar, el mapa se vuelve a encuadrar en lo que se ve.
+
+**La cifra y el letrero de cada renglón:**
+- convenio (tipo convenio con plan, `numeroPagos` > 0):
+  - vencido: la cuota semanal y «VENCIDO»;
+  - al corriente: la cuota semanal y «PAGA HOY», «paga el lunes» (su `diaPago`) o, sin día, «al
+    corriente»;
+- del banco (sin plan de convenio y con `pagoRequerido` > 0 o `diasAtraso`): el pago requerido y «pago
+  requerido», o «sin cifra» si el banco no la mandó. En la tarjeta del cliente, «Zona · 137 días», como
+  en la ruta;
+- tipo ruta, sin capa del banco: sin cifra y «RUTA» (CLAUDE.md §10: ruta no trae monto);
+- lo demás: sin cifra y «sin cifra».
+
+**Al tocar un renglón o un punto**, la tarjeta del cliente: el mismo renglón de la ruta (número, nombre,
+número de cliente, «a 120 m · Zona · 137 días», cifra y letrero, WhatsApp), con «Cómo llegar» (Google
+Maps hasta su casa) y «Ficha». Tocar el mapa o «atrás» regresa a la lista.
+
+**Quiénes entran.** Toda la cartera con punto (`MapaRuta.casa`), menos:
+- los liquidados (`estadoCliente`);
+- los cobrados hoy (un pago de hoy en `historialPagos`, D/M/AAAA);
+- los de «Sin deuda» vigente (`SinDeuda.vigente`);
+- los no contactables (`esNoContactable`): a esos no se les visita.
+
+**Cuándo se busca.** Al abrir y cada vez que toca el botón de centrarse: con su ubicación de ese
+momento. No se reacomoda solo al caminar, para que la lista no cambie en la mano. Si llega una carga
+nueva de Firebase, se vuelve a buscar desde el mismo punto (un cobro de hoy lo saca de la lista).
+
+**Sin nadie, o sin ubicación** (ninguna rama sin texto, CLAUDE.md §8):
+- nadie a 1 km: «Nadie de tu cartera a menos de 1 km.» y «El más cercano: Nombre, a 2.4 km.», con su punto
+  y su tarjeta;
+- ningún cliente con punto: «Ningún cliente de tu cartera tiene ubicación todavía.»;
+- sin ubicación todavía: «Buscando dónde estás…», y se busca en cuanto llega;
+- sin permiso: el aviso de siempre del mapa y «Sin tu ubicación no se puede saber quién está cerca.».
+
+**La distancia** es la del banco (`PuntosDeGestion.metros`), redondeada a 10 m; desde 1 km, en km con un
+decimal («a 2.4 km»).
+
+**Lo que no hace:** no avisa al pasar cerca de nadie (§12: avisos sin pedirlos); no traza recorrido; no
+tiene ajustes de distancia ni de quiénes entran; no cambia Hoy, la ruta ni «Dónde pararme».
+
+**Piezas:**
+- nucleo: `Cercanos` (quién entra, el orden, la cifra, el letrero, el tono y los textos), con JUnit;
+- hoy: el atajo y `Nivel.CERCA` en `HoyPantallaGala`; el modo «cerca» de `HoyRutaMapa` (sin «Lista |
+  Mapa» ni «Dónde pararme»), con el mismo mapa, ubicación, relleno y encuadre.
+
+**Interruptor:** `CERCA_DE_MI` en false = Hoy sin el atajo, como en la v472.
+
+**Cómo se comprueba:**
+- `CercanosTest`: la distancia y su texto; quién entra y quién no; el orden y el desempate; el radio y
+  el tope; el más cercano cuando no hay nadie; la cifra, el letrero y el tono de cada caso; textos sin
+  vacíos;
+- fotos: el tablero con «Cerca»; la lista cerrada y abierta; la tarjeta de un cliente; nadie a 1 km
+  (Paparazzi no dibuja Google Maps);
+- `compilar-local.py` completo.
+
+## 36. v474 · Las zonas en el mapa (`Gala.ZONAS_EN_MAPA`)
+
+Lo pidió Angel (12-oct): «para cambiar el mapa de cartera, teniendo este Google Maps, ¿puede ser más
+precisa las zonas y sus divisiones?». Sobre la comparación (los 215 clientes del Backup), dijo «Sí hazlo y
+cuando acabes haz merge».
+
+**Por qué el mosaico no es preciso.** `MapaZonasView` reparte el plano con UN punto por zona (su centro):
+la raya entre dos zonas es la mitad del camino entre centros, no tiene que ver con dónde viven los
+clientes. En la comparación, 17 de 166 clientes quedaban dibujados fuera de su zona.
+
+**Qué cambia.** En Clientes → Zonas → «Mapa», en lugar del mosaico, el mapa de Google (vista normal, sin
+map ID) con cada zona dibujada desde las casas de sus clientes:
+- a cada cliente le toca el pedazo de mapa más cerca de él que de cualquier otro cliente, hasta **350 m**;
+- los pedazos de los clientes de una misma zona se juntan; la **raya entre dos zonas** pasa justo entre
+  sus clientes, y por fuera la zona termina a 350 m de su último cliente;
+- un cliente con la zona equivocada sale como una **isla** de su color dentro de la otra zona; una zona con
+  clientes en dos lugares, en dos pedazos;
+- el color de cada zona es el de siempre (`GalaJoyas`), a media transparencia, con su raya más oscura;
+- cada zona lleva su etiqueta: un punto de su color, su nombre y cuántos clientes tiene (el total de la
+  cartera, el mismo de la lista), en el cliente más cercano al centro de la zona (cae dentro de ella);
+- las etiquetas no se enciman: de la zona con más clientes a la de menos, cada una va centrada, una
+  etiqueta arriba o una abajo (la primera que no pise a otra); la que se sale por un lado se corre hacia
+  adentro; la que no cabe en ningún lado no sale y aparece al acercar (se acomodan cada vez que el mapa
+  se detiene).
+
+**Tocar.** Una zona (o su etiqueta) abre su lista, como el mosaico. El punto tocado es de la zona de su
+cliente más cercano si está a 350 m o menos (la misma regla del dibujo). Se mueve arrastrando y se
+acerca con dos dedos; mientras se toca el mapa, la página no se desliza.
+
+**El tamaño.** El alto sale del ancho: 5 de alto por 4 de ancho (la maqueta aprobada), y nunca más de 6
+décimos de la pantalla, para que siempre quede página que tocar arriba o abajo del mapa. El encuadre, una
+vez al abrir: la ciudad; después el mapa se queda donde lo dejó el gestor.
+
+**Lo de abajo del mapa.** Las fichas de siempre, con:
+- las zonas lejanas (su centro a más de **10 km** del centro de la cartera, como Jaumave): siguen en el
+  mapa, pero el encuadre es el de la ciudad;
+- las zonas sin ningún cliente con punto;
+- «Sin zona», al final (no es un lugar: no se dibuja).
+El rótulo dice lo que hay: «Fuera de la ciudad», «Sin ubicar en el mapa» o los dos.
+
+**Quién lo ve.** Angel y Angel Pruebas (`MapaRuta.permitido`), con la llave del mapa. Sin llave o sin los
+servicios de Google, el mosaico de siempre. Los demás gestores, el mosaico.
+
+**Precisión.** Tan precisa como las coordenadas de los clientes (`domLat`/`domLng`, las de
+`Cliente_CreditoCU` que pone la carga). No usa los límites oficiales de las colonias.
+
+**Cómo se dibuja.**
+- nucleo · `ZonasPrecisas` (Kotlin puro, JUnit):
+  - la celda de cada cliente: un círculo de 350 m (polígono inscrito) recortado por la mediatriz con cada
+    vecino a menos de 700 m;
+  - cada lado sabe si es raya de zona (vecino de otra zona o el borde de afuera);
+  - las zonas (cuántos, etiqueta, en la ciudad o lejos), el recuadro de la ciudad y la zona de un punto;
+  - dónde va cada etiqueta (`acomodar`): centrada, arriba, abajo, corrida en la orilla o escondida.
+- dos tiempos: el resumen (zonas, etiquetas, toque, encuadre y fichas) sale al momento; las celdas, que
+  con 700 clientes ya pesan, en su hilo. Una carga nueva con los mismos clientes, zonas, puntos y colores
+  (un pago registrado) no recalcula nada.
+- cartera:
+  - `ZonasDibujo` pinta las celdas y las rayas con Canvas;
+  - `ZonasTeselas` lo sirve al mapa como capa de teselas, nítida en cualquier acercamiento;
+  - `ZonasMapaGala` lleva el mapa, las etiquetas, el toque y el ciclo de vida;
+  - `ZonasMapaMarco` da el alto y no deja que la página se robe el arrastre.
+- si algo falla (crear el mapa, cargarlo, calcular las celdas), queda en la Traza y va el mosaico.
+
+**Interruptor:** `ZONAS_EN_MAPA` en false = el mosaico de la v473.
+
+**Cómo se comprueba:**
+- `ZonasPrecisasTest`: la mediatriz entre dos zonas y la zona de un punto; el radio de la celda; qué lados
+  son raya; la isla; la zona lejana y el recuadro de la ciudad; el recuadro del resumen es el de las
+  celdas; dos cargas con los mismos clientes son iguales; qué clientes entran; dónde va cada etiqueta;
+  vacío;
+- foto de Clientes con las zonas dibujadas (Paparazzi no dibuja Google Maps: la foto pinta el dibujo de
+  las zonas solo, con una isla y una zona lejana en las fichas), en normal y en Modo Sol;
+- `compilar-local.py` completo.
+
+## 37. v475 · «Desde aquí» (`Gala.DESDE_AQUI`)
+
+Lo pidió Angel (12-oct), con las zonas en el mapa ya probadas: «una opción más en la ruta del banco
+parecida a la de dónde pararme para gestionar, también una que me marque los clientes a 150 mts pero de
+mi ubicación actual». Sobre la propuesta dijo «Sí hazlo y cuando acabes haz merge».
+
+**Qué es.** «Dónde pararme» dice a dónde ir para alcanzar a más clientes de la ruta. «Desde aquí» dice a
+quién alcanza **desde donde está parado ahora**: las paradas de la ruta cuya casa queda a **150 m o
+menos** de su ubicación de este momento, las que puede gestionar sin moverse (el banco mide contra el
+domicilio, como en «Dónde pararme»).
+
+**Dónde.** Un botón «Desde aquí» en el mapa de la ruta del banco, en su propio renglón debajo de «Dónde
+pararme» (los dos con «centrarme» a la derecha no caben en un teléfono de 360 dp). Solo para Angel
+(`MapaRuta.permitido`), como el mapa. Dentro de «Desde aquí» (y de «Dónde pararme») queda un solo botón,
+«Ver paradas», para volver.
+
+**Qué entra.** Las paradas de hoy sin «Ya los gestioné», con punto (`MapaRuta.casa`), una vez cada
+cliente: las mismas que cuenta «Dónde pararme».
+
+**El mapa.**
+- un círculo de 150 m alrededor del gestor (su punto azul en medio);
+- las paradas dentro, en dorado (como el área de «Dónde pararme»);
+- las demás, tenues; si no hay nadie dentro, la más cercana con su color normal.
+- Se encuadra al entrar (el círculo y los de dentro) y al tocar «centrarme». Al caminar, el círculo y
+  las marcas se mueven con él; el mapa no se mueve solo.
+
+**La tarjeta** (como la de «Dónde pararme»):
+- «3 clientes desde aquí» y «Estás a 150 m o menos de su casa.»;
+- los números de parada en una línea y «Ver nombres», con la distancia de cada casa a él («a 120 m»); las
+  de más de 135 m dicen «a 142 m · orilla» (los 15 m de margen para el GPS con que calcula «Dónde
+  pararme»): conviene acercarse un poco;
+- «Ya los gestioné» marca a los de dentro (con su «Deshacer», el mismo de «Dónde pararme») y salen de la
+  cuenta;
+- si su ubicación tiene más de ±30 m de error: «Tu ubicación tiene ±45 m: en la orilla de los 150 m el
+  banco podría medir distinto.»;
+- los que no tienen punto: «N clientes sin ubicación: no entran en la cuenta» (el mismo aviso).
+- Nadie dentro: «Nadie desde aquí», «Nadie de la ruta a 150 m de ti. La más cercana: parada 7, a 240 m.»
+  y «Cómo llegar» a esa casa.
+- Todos gestionados: «Listo» y «Ya no quedan clientes por alcanzar en la ruta.», con «Ver paradas».
+- Sin ubicación todavía: «Buscando dónde estás…». Sin permiso: «Sin tu ubicación no se puede saber a quién
+  alcanzas.» y «Buscar dónde estoy», que lo pide.
+
+**Se actualiza al caminar**: con cada ubicación nueva (cada 5 s o 5 m, lo que ya escucha el mapa) se
+vuelve a contar y se repinta. Con una carga nueva de la ruta, también.
+
+**Cómo se dibuja.**
+- nucleo · `DesdeAqui` (Kotlin puro, JUnit): quién queda a 150 m o menos (más cercano primero), la más
+  cercana de fuera, el aviso de la precisión y los textos.
+- hoy · `HoyRutaMapa`, modo `AQUI`: el botón, el círculo, las marcas, la tarjeta y la actualización.
+
+**Interruptor:** `DESDE_AQUI` en false = el mapa de la v474, sin el botón.
+
+**Cómo se comprueba:**
+- `DesdeAquiTest`: el radio (150 m dentro, 151 fuera), el orden, la más cercana de fuera, sin pendientes,
+  la orilla (135 m no, 136 sí), la precisión (30 m no avisa, 31 sí) y los textos sin vacíos;
+- fotos del mapa de la ruta con los dos botones, «Desde aquí» con tres dentro, con los nombres y el aviso
+  de la precisión, y sin nadie dentro, en normal y en Modo Sol;
+- `compilar-local.py` completo.
+
+## 38. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -1463,3 +1835,45 @@ vive en la memoria o en el Centro de envío.
 - **v465 · Se comparten los intentos, no los textos.** La regla de los 3 días y Hoy solo necesitan
   cuándo y qué fue. La memoria de mensajes guarda conversaciones enteras: subirla es otro tamaño y otra
   decisión.
+- **v469 · Filtros de un toque con su número, no un botón que rota.** Con seis opciones, rotar obliga a
+  tocar hasta cinco veces y no deja ver cuántos hay en cada una. La fila cuesta el mismo alto que las
+  pestañas que reemplaza.
+- **v469 · Sin filtro por días de atraso.** En el archivo del banco de Angel (215 créditos), el 73 %
+  trae hasta 30 días y el 20 % de 31 a 90: casi todos caerían en el mismo.
+- **v470 · Sin recorrido.** Angel lo descartó (12-oct). Por calles necesitaría Routes, que cobra, y una
+  llave en el servidor; la navegación ya la da Google Maps con «Cómo llegar».
+- **v470 · El punto del banco en su propio campo (`latBanco`/`lngBanco`).** Los 150 m se miden contra
+  el punto del banco; el del gestor sirve para llegar a la casa. Si fueran el mismo campo, corregir uno
+  rompería el otro. La v471 lo deshizo: ver abajo.
+- **v470 · 135 m y no 150.** El GPS del teléfono se va 10 o 15 m; con el margen, el área sigue contando.
+- **v471 · Un solo punto, el de la casa.** Angel: «es lo mismo, es la dirección de su casa». El banco
+  mide contra el domicilio más cercano a la gestión, y el de `Cliente_CreditoCU` (el que la carga de la
+  ruta pone en `domLat`/`domLng`) siempre es uno de ellos: a 150 m de él la gestión cuenta. El campo
+  aparte nadie lo escribía. Lo que se acepta: si el gestor mueve el punto de un cliente, «Dónde pararme»
+  usa el suyo.
+- **v472 · El punto donde pararse lleva texto.** El círculo con el número de clientes era igual al de una
+  parada: un área de 9 clientes y la parada 9 se veían idénticas. «Párate aquí» no se confunde y dice qué
+  hacer.
+- **v473 · «Cerca de mí» se busca al abrir y al centrarse, no al caminar.** Una lista que se reordena
+  sola mientras uno camina se toca mal con una mano: el renglón que ibas a tocar se mueve.
+- **v473 · Los no contactables no salen cerca.** «Cerca» es para ir a ver; a quien no se le contacta no
+  se le visita.
+- **v474 · Las zonas se dibujan desde cada cliente, no desde su centro.** Con un punto por zona, la raya es
+  la mitad del camino entre centros y deja clientes fuera de su zona (17 de 166 en la comparación). Con la
+  celda de cada cliente, ninguno queda fuera y el que tiene la zona equivocada se ve como isla.
+- **v474 · 350 m alrededor de cada cliente.** Lo bastante para que una zona se lea como zona y no como
+  puntos sueltos, y lo bastante poco para que no se coma terreno vacío ni el cerro.
+- **v474 · Las zonas por teselas y no por polígonos de Google.** Con 700 clientes serían cientos de
+  polígonos y miles de rayas sueltas; las teselas se dibujan con Canvas, salen nítidas a cualquier
+  acercamiento y el mismo dibujo sirve para la foto de Paparazzi.
+- **v475 · «Desde aquí» cuenta desde donde está, no desde el mejor punto.** «Dónde pararme» ya dice a
+  dónde ir; lo que faltaba era saber a quién se alcanza sin moverse. Se actualiza al caminar porque la
+  pregunta es «¿y desde aquí?», pero el mapa no se mueve solo: si siguiera al gestor no se podría mirar
+  otra parte.
+- **v475 · Un renglón para cada botón.** «Dónde pararme», «Desde aquí» y «centrarme» suman unos 360 dp:
+  no caben en un teléfono de 360 dp. Con «Desde aquí» en su propio renglón, apagar el interruptor deja el
+  mapa idéntico al de la v474.
+- **v474 · Una etiqueta que no cabe se corre, y si no, se esconde.** Encimadas no se leen ninguna. En la
+  foto, con solo esconder salían 6 de 11; corriéndolas una etiqueta arriba o abajo, las 11. Se corren
+  moviendo el punto de la marca (no su ancla, que en Google Maps va de 0 a 1 y solo alcanza media
+  etiqueta): lo que se toca sigue siendo la pastilla.

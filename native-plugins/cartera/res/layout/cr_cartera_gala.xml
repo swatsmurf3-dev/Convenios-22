@@ -35,6 +35,7 @@
         <!-- ═══ 1 · LA CABECERA FIJA ═════════════════════════════════════ -->
         <LinearLayout
             android:id="@+id/crgCabecera"
+            android:clipToPadding="false"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -375,6 +376,34 @@
                     android:textSize="13sp"
                     tools:text="Escritos hoy\n22" />
             </LinearLayout>
+
+            <!--
+              v469 · Los filtros por contacto (Gala.FILTROS_CONTACTO): una fila de
+              botones con su número que se desliza de lado, uno a la vez. Los
+              botones (uno por ClientesGala.Filtro) los arma CarteraGala.
+            -->
+            <!-- Llega hasta el borde de la pantalla (los 20 dp de la cabecera): se ve que hay más. -->
+            <HorizontalScrollView
+                android:id="@+id/crgChips"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="-20dp"
+                android:layout_marginTop="10dp"
+                android:layout_marginEnd="-20dp"
+                android:clipToPadding="false"
+                android:paddingStart="20dp"
+                android:paddingEnd="12dp"
+                android:fillViewport="false"
+                android:overScrollMode="never"
+                android:scrollbars="none"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/crgChipsFila"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
         </LinearLayout>
 
         <FrameLayout
@@ -728,6 +757,15 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:contentDescription="Mapa de zonas: toca una para abrirla" />
+
+                            <!-- v474 · El mapa de Google con las zonas (Gala.ZONAS_EN_MAPA): el alto
+                                 sale del ancho (ZonasMapaMarco) y el mapa lo pone ZonasMapaGala. -->
+                            <mx.controla.convau.ZonasMapaMarco
+                                android:id="@+id/crgMapaGoogle"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:contentDescription="Mapa de zonas: toca una para abrirla"
+                                android:visibility="gone" />
                         </FrameLayout>
 
                         <TextView

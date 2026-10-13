@@ -1520,6 +1520,84 @@ jobs:
                   print('osmdroid: dependencia agregada (' + OSMDROID + ')')
           PYEOF
 
+      # ═══ Google Maps: el mapa de la ruta del banco (v470) ═══
+      #
+      # Paso PROPIO («librería nueva = paso propio»): si falla, el log dice
+      # cuál. Lo usa HoyPantallaGala en la ruta del banco, solo para Angel
+      # (Gala.MAPA_RUTA; PLAN-GALA.md §34). La vista normal sin map ID no
+      # cobra (SKU «Maps SDK»: sin tope).
+      #
+      # 19.2.0 y no 20.0.0: la 20 es la última publicada; se deja una de
+      # margen, el mismo criterio que CameraX 1.3.4. La 19.2.0 pide minSdk
+      # 21 (aquí 23) y trae play-services-base 18.5.0, basement 18.4.0 y
+      # tasks 18.2.0, que Gradle junta con los de Firebase (verificado en su
+      # .pom). Su manifest declara INTERNET y ACCESS_NETWORK_STATE (normales)
+      # y el uso de OpenGL ES 2.
+      - name: Agregar Google Maps (Gradle)
+        run: |
+          python3 << 'PYEOF'
+          MAPS = '19.2.0'
+          MARCA = '// [ConvAU] Google Maps — ver build-apk.yml'
+
+          p = 'android/app/build.gradle'
+          try:
+              s = open(p, encoding='utf-8').read()
+          except Exception as e:
+              print('Google Maps: omitido, no se pudo leer ' + p + ' ->', str(e))
+          else:
+              if MARCA in s:
+                  print('Google Maps: ya estaba agregado')
+              else:
+                  bloque = (
+                      '\n' + MARCA + '\n'
+                      'dependencies {\n'
+                      "    implementation 'com.google.android.gms:play-services-maps:" + MAPS + "'\n"
+                      '}\n'
+                  )
+                  open(p, 'w', encoding='utf-8').write(s + bloque)
+                  print('Google Maps: dependencia agregada (' + MAPS + ')')
+          PYEOF
+
+      # La llave del mapa sale del secreto MAPS_API_KEY de GitHub (Settings →
+      # Secrets and variables → Actions) y va al manifest, donde la busca el
+      # SDK. NUNCA se imprime: el log solo dice si llegó. Sin el secreto (o
+      # en compilar-local.py, que no tiene secretos) no se pone nada y el
+      # mapa de la ruta dice «Falta la llave del mapa» en lugar de quedarse
+      # en blanco. La llave está restringida en Google Cloud al paquete
+      # mx.controla.convau con la huella del keystore del repo, y solo a
+      # «Maps SDK for Android».
+      - name: Poner la llave del mapa en el manifest
+        env:
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+        run: |
+          python3 << 'PYEOF'
+          import os
+          from xml.sax.saxutils import quoteattr
+
+          MANIFEST = 'android/app/src/main/AndroidManifest.xml'
+          NOMBRE = 'com.google.android.geo.API_KEY'
+          llave = os.environ.get('MAPS_API_KEY', '').strip()
+          if not llave:
+              print('llave del mapa: no llegó (falta el secreto MAPS_API_KEY en GitHub); el mapa dirá qué falta')
+          else:
+              try:
+                  s = open(MANIFEST, encoding='utf-8').read()
+              except Exception as e:
+                  print('llave del mapa: omitida, no se pudo leer el manifest ->', e)
+              else:
+                  if NOMBRE in s:
+                      print('llave del mapa: ya estaba en el manifest')
+                  else:
+                      i = s.find('<application')
+                      j = s.find('>', i) if i >= 0 else -1
+                      if j < 0:
+                          print('llave del mapa: omitida, el manifest no tiene <application>')
+                      else:
+                          meta = '\n        <meta-data android:name="' + NOMBRE + '" android:value=' + quoteattr(llave) + ' />'
+                          open(MANIFEST, 'w', encoding='utf-8').write(s[:j + 1] + meta + s[j + 1:])
+                          print('llave del mapa: puesta en el manifest')
+          PYEOF
+
       # WorkManager trae su propio receptor de arranque para reprogramar
       # el trabajo pendiente después de un reinicio, y declara este
       # permiso en el manifest de su propia librería. En teoría se
