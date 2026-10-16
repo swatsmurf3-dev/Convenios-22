@@ -56,6 +56,9 @@ salió en su último mensaje:
     moratorios.» (con Alta, si ya va la consecuencia de los moratorios, no se repite);
   - con menos, que su cuenta queda al corriente.
 - **La Presión sigue cambiando el tono:** Suave invita, Media va al grano y Alta es firme.
+  - Con Alta, lo que pide es su pago de la campaña («que hoy quede su pago de la campaña, *$2,943*»),
+    no su atraso.
+  - Si Alta ya dice su consecuencia (los moratorios o el buró), la de la campaña no se suma.
 
 **El pago sugerido para comparar** sale del que tiene guardado el cliente: el que capturaste en la
 hoja o el de la carga del banco, si es de los últimos 7 días. Es el mismo que la hoja ya te llena
@@ -82,9 +85,31 @@ a su domicilio.
 
 ## Cómo se comprobó
 
+### Con el modelo real: 6 casos, 13 mensajes
+
+Se corrió en modo final, con el código de producción, redirigiendo las llamadas a Gemini al
+`gemini-proxy` de producción, como hace `gestor-real.mjs`. Los casos fueron Susana (36 días, $6,229
+de atraso, campaña de $2,943) en Normal Media y en Detallado Suave, Media y Alta, y Margarita (27
+días, $1,385, campaña de $1,384, sugerido $1,720) en Detallado Media y Normal Suave.
+
+- **Primera ronda:** los 6 pasaron la revisión, sin banco. Todos explicaron la campaña, pusieron la
+  activación tal cual y no calcularon el ahorro. Margarita, en Detallado, salió «En lugar de su pago
+  sugerido de *$1,720*, hoy puede regularizarse con la cantidad de *$1,384*…». Se encontraron tres
+  cosas, que se arreglaron:
+  - **Detallado salía de 117 a 149 palabras** contra un largo pedido de 171 a 216, y se entregaba con
+    el aviso de largo. Ahora el largo cuenta lo que va tal cual y lo autorizado, sin más: en Media,
+    Normal pide de 100 a 135 y Detallado de 131 a 176.
+  - **Alta decía dos consecuencias:** los moratorios de la campaña y el buró de Alta. Ahora, con la
+    consecuencia de Alta, la de la campaña no va.
+  - **Alta pedía su atraso después de ofrecer la campaña:** «…regulariza con *$2,943*… le pido que hoy
+    quede su pago de *$6,229*». Ahora Alta pide su pago de la campaña.
+- **Segunda ronda, los mismos 6:** los 6 pasaron sin el aviso de largo, de 112 a 163 palabras. Alta
+  ya no repetía la consecuencia.
+- **Tercera, Alta:** «Le pido que hoy quede su pago de la campaña, *$2,943*.»
+
 ### La prueba nueva: `herramientas/campana-v478.mjs` (en el CI)
 
-46 comprobaciones, 0 problemas:
+47 comprobaciones, 0 problemas:
 
 - **Lo que escoge JS:**
   - solo hay campaña cuando lo copiado la dice y no va en Corto;
@@ -98,7 +123,8 @@ a su domicilio.
   es campaña, sin monto, «No sé si ya pagó», poco atraso y sin oferta):
   - Corto y la oferta que no es campaña, como la v477;
   - lo de cada Extensión;
-  - el largo crece con la Extensión (en Media: 65–90 · 115–150 · 171–216 palabras);
+  - el largo crece con la Extensión (en Media: 65–90 · 100–135 · 131–176 palabras);
+  - con Alta, pide lo de la campaña y no su atraso (en Corto, como la v477);
   - la palanca `angel-campana:` sigue la cadena y se arrastra en los mensajes sin campaña.
 - **La revisión:**
   - el mensaje que obedece pasa;
@@ -113,7 +139,7 @@ a su domicilio.
 ### Las pruebas que ya había
 
 - **Los 36 pasos node del CI dan rc=0 encendida y con `CONVAU_CAMPANA=apagado`.** La prueba nueva
-  da 46/0 encendida y 3/0 apagada.
+  da 47/0 encendida y 3/0 apagada.
 - **`ejemplos-angel` daba 1 rojo:** su caso K1 usa la oferta «Hoy regulariza con $1,210…», que
   ahora es campaña. Se adaptó: con la v478, espera la campaña explicada; apagada, la oración de la
   v459. Ahora da 273/0.
@@ -126,8 +152,7 @@ a su domicilio.
 
 ## Límites
 
-- **No se probó con el modelo real.** En esta sesión no hay llave de Gemini. Lo que está probado es
-  el prompt, la revisión y el arreglo, con mensajes armados a mano.
+- **Con el modelo real, pocos casos:** 13 mensajes en 6 casos (arriba), no una matriz completa.
 - **«Regulariza» cuenta como campaña.** Tus ofertas «hoy regulariza con $X y con eso cubre su
   atraso…» ahora se explican en Normal y en Detallado. Si quieres la oración de antes, usa Corto.
 - **El último abono no llega al generador.** No está en los datos del cliente que viajan, así que

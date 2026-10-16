@@ -3095,8 +3095,12 @@ function promptAngel(c, { sel, anteriores = [] }) {
   // v466 · Lo que pide es su pago, con su monto (PIDE_REQUERIDO): «su pago de *$1,375*».
   const PR = PIDE_REQUERIDO;
   const suPago = `su pago${monto ? ` de *${monto}*` : ''}`;
+  // v478 · Con la campaña explicada, Alta pide lo de la campaña, no su atraso (con
+  // el modelo real: «…la campaña de *$2,943*… le pido que hoy quede su pago de *$6,229*»).
+  const pagoCampana = CAMPANA_V478 && c.oferta && !breve && esCampanaV478(c.oferta)
+    ? (Array.isArray(c.cifrasOferta) && c.cifrasOferta[0] ? `su pago de la campaña, *${dinero(Number(c.cifrasOferta[0]))}*` : 'su pago de la campaña') : '';
   const busca00 = alta
-    ? `Que${hoyTxt} quede ${PR ? suPago : 'su abono'}. Firme y directo, con respeto: sin rodeos y sin amenazas; le dices que pasas a su domicilio a recibirlo.`
+    ? `Que${hoyTxt} quede ${PR ? (pagoCampana || suPago) : 'su abono'}. Firme y directo, con respeto: sin rodeos y sin amenazas; le dices que pasas a su domicilio a recibirlo.`
     : T && T.tono === 'suave' && PR
       ? `Lo que buscan sus ejemplos — cómo está · si ya pagó, su comprobante · si no, ${loQuePide || `que${noHoyLect ? '' : hoyTxt} realice ${suPago}`} · pasar a su domicilio a recibirlo. Pídelo a la manera de UNO de los ejemplos, no con estas palabras, y sin prisa.`
     : T && T.tono === 'suave'
@@ -3212,7 +3216,7 @@ function promptAngel(c, { sel, anteriores = [] }) {
   const CAMP = c.oferta && !breve ? elegirCampanaV478({ oferta: c.oferta, extension: c.extension === 'detallado' ? 'detallado' : 'normal',
     // (En el seguimiento no se repite su monto: sin compararlo.)
     monto: !seg && Number(c.monto) > 0 ? Math.round(Number(c.monto)) : 0, sugerido: Math.round(Number(c.sugerido) || Number(c.sugeridoBanco) || 0),
-    dias: Number(c.dias) || 0, diaPagoHoy: DP === 'hoy', conMoratorios: alta && c.consecuencia === 'moratorios', usadas: c.campanaUsada || null,
+    dias: Number(c.dias) || 0, diaPagoHoy: DP === 'hoy', conConsecuencia: alta && !!c.consecuencia, usadas: c.campanaUsada || null,
     semilla: String(c.semilla || sel.cuenta || c.nombre || ''), fecha: String(c.fechaHoy || '') }) : null;
   // v464 · Su día de pago (DP, arriba): la razón de escribirle hoy o, en «No sé
   // si ya pagó», el dato de por qué le preguntas. Primero en «Además».
@@ -3307,7 +3311,7 @@ function promptAngel(c, { sel, anteriores = [] }) {
   if (alta) {
     // r2 · Con Alta, de sus ejemplos solo la voz: la idea (qué posibilidad
     // tiene, «cualquiera está bien») es la contraria.
-    ademas.push(`${T ? 'Presión alta: lo' : `Presión alta: más firme que sus ejemplos. De ellos toma solo la voz (cómo saluda,${seg ? '' : ' cómo se presenta,'} cómo habla y cómo se despide). Lo`} que pides es que${hoyTxt} quede ${PR ? suPago : 'su abono'}${SV ? '' : ` y que pasas a su domicilio a recibirlo (por ejemplo: «${mayus(conDia(PR ? 'hoy paso a su domicilio a recibir su pago' : 'hoy paso a su domicilio a recibirle su abono'))}», con tus palabras)`}. Si ya pagó, que te mande el comprobante, en media oración y sin dudar del atraso. No le preguntes qué posibilidad tiene ni le digas que cualquier respuesta está bien.${consecFrase ? ` La consecuencia real, en su propia oración y tal cual: «${consecFrase}»` : ''}`);
+    ademas.push(`${T ? 'Presión alta: lo' : `Presión alta: más firme que sus ejemplos. De ellos toma solo la voz (cómo saluda,${seg ? '' : ' cómo se presenta,'} cómo habla y cómo se despide). Lo`} que pides es que${hoyTxt} quede ${PR ? (pagoCampana || suPago) : 'su abono'}${SV ? '' : ` y que pasas a su domicilio a recibirlo (por ejemplo: «${mayus(conDia(PR ? 'hoy paso a su domicilio a recibir su pago' : 'hoy paso a su domicilio a recibirle su abono'))}», con tus palabras)`}. Si ya pagó, que te mande el comprobante, en media oración y sin dudar del atraso. No le preguntes qué posibilidad tiene ni le digas que cualquier respuesta está bien.${consecFrase ? ` La consecuencia real, en su propia oración y tal cual: «${consecFrase}»` : ''}`);
     if (consecFrase) literales.push(consecFrase);
   }
   // v477 · La oferta de pasar, al final y tal cual: la única vez que va la visita.
@@ -3336,8 +3340,10 @@ function promptAngel(c, { sel, anteriores = [] }) {
     extra: literales.reduce((n, l) => n + palabrasDe(l), 0) + 15 * ((alt ? 1 : 0) + (fijo ? 1 : 0) + (c.oferta ? 1 : 0))
          + 10 * ((comoPidio ? 1 : 0) + (lect && lect.trato ? 1 : 0) + ademas.filter(x => /un parcial también está bien/.test(x)).length)
          + (DP ? 8 : 0)
-         // v478 · La campaña explicada: lo que paga y qué le cubre; en Detallado, las cifras juntas y lo que gana.
-         + (CAMP ? (CAMP.detallado ? 10 + (CAMP.comparar ? 20 : 0) + (CAMP.alCorriente ? 10 : 0) : 15) : 0) }) : null;
+         // v478 · La campaña: lo que va tal cual ya cuenta (la activación, los moratorios) y lo
+         // autorizado lleva sus 15. Con el modelo real, Detallado salía de 117 a 149 palabras
+         // contra un largo de 171 a 216: en Detallado, 10 menos.
+         + (CAMP && CAMP.detallado ? -10 : 0) }) : null;
   // v461 · El tono del chip (o el de la nota), después de los ejemplos y de la
   // nota, antes de «Además»: manda sobre los ejemplos. Con el orden de JS.
   const tonoSec = T ? `\n\n## El tono de este mensaje (manda sobre los ejemplos)\n${
@@ -4435,14 +4441,15 @@ export function palancaCampanaDeV478(palancasGastadas) {
  *   sugerido     su pago sugerido (el chip o el del banco), o 0
  *   dias         días de atraso, o 0
  *   diaPagoHoy   hoy es su día de pago y el mensaje lo dice
- *   conMoratorios  Presión Alta ya dice los moratorios (no se repiten)
+ *   conConsecuencia  Presión Alta ya dice una consecuencia (los moratorios o el
+ *                buró): no se suma otra (en la prueba real, salían las dos)
  *   usadas       lo de la palanca: { f, a }
  *   semilla, fecha  para el orden (el cliente y el día)
  * Devuelve { detallado, activa, forma, comparar, riesgo, alCorriente, palanca }.
  * comparar: { contra: 'atraso'|'sugerido', cifra, campana } o null.
  */
 export function elegirCampanaV478({ oferta = '', extension = 'normal', monto = 0, sugerido = 0, dias = 0, diaPagoHoy = false,
-                                    conMoratorios = false, usadas = null, semilla = '', fecha = '' } = {}) {
+                                    conConsecuencia = false, usadas = null, semilla = '', fecha = '' } = {}) {
   if (!esCampanaV478(oferta) || extension === 'corto') return null;
   const detallado = extension === 'detallado';
   const u = usadas && typeof usadas === 'object' ? { f: Array.isArray(usadas.f) ? usadas.f : [], a: usadas.a || '' } : { f: [], a: '' };
@@ -4461,7 +4468,7 @@ export function elegirCampanaV478({ oferta = '', extension = 'normal', monto = 0
       if (monto > campana && !casi(campana, monto)) comparar = { contra: 'atraso', cifra: monto, campana };
       else if (sugerido > campana && !casi(campana, sugerido)) comparar = { contra: 'sugerido', cifra: sugerido, campana };
     }
-    riesgo = dias >= RIESGO_DIAS_V478 && !conMoratorios;
+    riesgo = dias >= RIESGO_DIAS_V478 && !conConsecuencia;
     alCorriente = !riesgo;
   }
   const palanca = (forma ? [...u.f.filter(x => x !== forma.id), forma.id] : u.f).slice(-4).join('.') + '|' + activa.id;

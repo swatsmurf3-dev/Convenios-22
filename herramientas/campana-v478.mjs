@@ -102,7 +102,7 @@ if (ON) {
   ok(d.riesgo && !d.alCorriente, 'Detallado con 36 días: los moratorios tal cual');
   const poco = P.elegirCampanaV478({ ...base, extension: 'detallado', dias: 12 });
   ok(!poco.riesgo && poco.alCorriente, 'con 12 días: que queda al corriente, sin los moratorios');
-  ok(!P.elegirCampanaV478({ ...base, extension: 'detallado', conMoratorios: true }).riesgo, 'Alta que ya dice los moratorios: no se repiten');
+  ok(!P.elegirCampanaV478({ ...base, extension: 'detallado', conConsecuencia: true }).riesgo, 'Alta que ya dice una consecuencia (moratorios o buró): no se suma otra (con el modelo real salían las dos)');
   const marga = P.elegirCampanaV478({ ...base, oferta: 'Campaña: regulariza con $1,384', monto: 1385, sugerido: 1720, dias: 27, extension: 'detallado' });
   ok(marga.comparar && marga.comparar.contra === 'sugerido' && marga.comparar.cifra === 1720, 'Margarita ($1,384 contra $1,385): no contra su atraso, contra su sugerido ($1,720)', JSON.stringify(marga.comparar));
   ok(P.elegirCampanaV478({ ...base, oferta: 'Campaña: regulariza con $1,384', monto: 1385, sugerido: 0, extension: 'detallado' }).comparar === null, 'sin sugerido y casi igual a su atraso: no compara');
@@ -139,10 +139,14 @@ if (ON) {
     const forma = (P.FORMAS_V478 || []).find(f => f.id === (g.campanaAngel || {}).forma);
     ok(forma && a.includes(`Cómo va este mensaje: ${forma.txt}`) && a.includes('su atraso, *$6,229*, y con la campaña, *$2,943*') && campanaDe(j).length === 1,
        `${id}: la forma (${forma && forma.id}), las cifras juntas y la palanca`, campanaDe(j).join());
-    const conMor = id.endsWith('/alta') && (g.literales || []).some(l => /moratorios/.test(l) && l !== P.RIESGO_V478);
-    ok(conMor || ((g.literales || []).includes(P.RIESGO_V478) && a.includes(P.RIESGO_V478)), `${id}: con 36 días, los moratorios tal cual (o los de Alta, sin repetirlos)`);
+    const conAlta = id.endsWith('/alta') && (g.literales || []).some(l => /moratorios|bur[oó]/.test(l) && l !== P.RIESGO_V478);
+    ok(conAlta ? !(g.literales || []).includes(P.RIESGO_V478) : ((g.literales || []).includes(P.RIESGO_V478) && a.includes(P.RIESGO_V478)),
+       `${id}: con 36 días, los moratorios tal cual (con Alta y su consecuencia, solo la de Alta)`);
     ok((g.prohibir || []).some(x => x.src === P.AHORRO_V478_SRC && !x.forma), `${id}: la revisión prohíbe calcular el ahorro (de fondo)`);
   }
+  ok(['campana/normal/alta', 'campana/detallado/alta'].every(id => /quede su pago de la campaña, \*\$2,943\*/.test(fila(id).systemPrompt || '') && !/quede su pago de \*\$6,229\*/.test(fila(id).systemPrompt || ''))
+     && /quede su pago de \*\$6,229\*/.test(fila('campana/corto/alta').systemPrompt || ''),
+     'Alta con la campaña pide lo de la campaña ($2,943), no su atraso (con el modelo real pedía los $6,229); en Corto, como la v477');
   const lg = id => (fila(id).gestor || {}).largoAngel || [0, 0];
   ok(lg('campana/detallado/media')[0] > lg('campana/normal/media')[0] && lg('campana/normal/media')[0] > lg('campana/corto/media')[0], `el largo crece con la Extensión (${['corto', 'normal', 'detallado'].map(e => lg('campana/' + e + '/media').join('–')).join(' · ')})`);
   const pocoJ = fila('campana/poco-atraso/detallado'), pg = pocoJ.gestor || {};
