@@ -377,6 +377,61 @@ abstract class CarteraCasos(modoSol: Boolean) : Base(modoSol) {
         foto(Montaje.raiz(act))
     }
 
+    // ── v479 · «Escribirle mañana» ─────────────────────────────────
+
+    private fun soloEscribirManana() =
+        org.junit.Assume.assumeTrue("Gala.ESCRIBIR_MANANA apagado", mx.controla.convau.Gala.ESCRIBIR_MANANA && mx.controla.convau.Gala.FILTROS_CONTACTO)
+
+    /** Los que se pueden apartar en la foto: con teléfono, sin liquidar y sin mensajes en la memoria (van con la hora real). */
+    private fun paraApartar(g: Any): List<String> {
+        val ctx = PrefsNativas.contexto() ?: error("sin contexto")
+        @Suppress("UNCHECKED_CAST")
+        val completos = Montaje.leer(g, "completos") as List<ClientesGala.Cli>
+        val memoria = MemoriaIA.todo(ctx)
+        return completos.filter { !ClientesGala.sinTelefono(it) && it.estado != "liquidado" && !it.eco }.distinctBy { it.clienteId }
+            .filter { c -> !memoria.containsKey("iaHistorial:" + MensajeCrudo.claveHistorial(mapOf("telefono" to c.telefono), c.clienteId)) }
+            .filterIndexed { n, _ -> n % 13 == 0 }.map { it.clienteId }.take(8)
+    }
+
+    /** «Para atender» con la tarjeta «Para escribir hoy»: faltan 5 de 6 (a uno ya le escribió hoy). */
+    @Test fun escribirHoyInicio() {
+        soloEscribirManana()
+        val act = abrir()
+        val g = gala(act)
+        ponerApartados(paraApartar(g))
+        Montaje.llamar(g, "alVolver")
+        Montaje.llamar(g, "pintarAtender")
+        val raiz = Montaje.raiz(act)
+        Reloj.asentar(raiz)
+        act.findViewById<androidx.core.widget.NestedScrollView>(mx.controla.convau.R.id.crgInicio).scrollTo(0, 100_000)
+        foto(raiz)
+    }
+
+    /** La lista: por zona, con «DE AYER» y «Descansa hasta mañana», cada uno con su WhatsApp. */
+    @Test fun filtroEscribirHoy() {
+        soloEscribirManana()
+        val act = abrir()
+        val g = gala(act)
+        ponerApartados(paraApartar(g))
+        Montaje.llamar(g, "alVolver")
+        abrirLista(g, ClientesGala.Lista.TODOS, filtro = ClientesGala.Filtro.ESCRIBIR_HOY)
+        foto(Montaje.raiz(act))
+    }
+
+    /** Abajo: «Ya le escribiste a 1», «Quitar a todos los de hoy» y «PARA MAÑANA». */
+    @Test fun filtroEscribirHoyAbajo() {
+        soloEscribirManana()
+        val act = abrir()
+        val g = gala(act)
+        ponerApartados(paraApartar(g))
+        Montaje.llamar(g, "alVolver")
+        abrirLista(g, ClientesGala.Lista.TODOS, filtro = ClientesGala.Filtro.ESCRIBIR_HOY)
+        val rv = act.findViewById<androidx.recyclerview.widget.RecyclerView>(mx.controla.convau.R.id.crgListaRv)
+        Reloj.asentar(Montaje.raiz(act))
+        rv.scrollBy(0, 100_000)
+        foto(Montaje.raiz(act))
+    }
+
     /** «Pagan hoy»: los de día de pago lunes (el de la cartera de prueba), por zona. */
     @Test fun filtroPaganHoy() {
         soloFiltrosPorContacto()

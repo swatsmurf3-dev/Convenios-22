@@ -323,6 +323,102 @@
                 </LinearLayout>
             </FrameLayout>
 
+            <!-- v479 · «Para escribir hoy» (Gala.ESCRIBIR_MANANA): un renglón debajo del anillo, solo si hoy hay
+                 apartados. El fondo, el fucsia y los textos los pone HoyPantallaGala (EscribirManana). -->
+            <LinearLayout
+                android:id="@+id/hygEscribir"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center_vertical"
+                android:minHeight="64dp"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingTop="10dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="10dp"
+                android:stateListAnimator="@animator/gala_toque"
+                android:visibility="gone">
+
+                <FrameLayout
+                    android:id="@+id/hygEscribirCirculo"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp">
+
+                    <ImageView
+                        android:id="@+id/hygEscribirIcono"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/gala_ic_separador" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/hygEscribirTitulo"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="Para escribir hoy"
+                        android:textAppearance="@style/TextAppearance.Gala.TituloTarjeta" />
+
+                    <TextView
+                        android:id="@+id/hygEscribirSub"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textAppearance="@style/TextAppearance.Gala.Detalle"
+                        tools:text="los que apartaste" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:gravity="end"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/hygEscribirCifra"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textAppearance="@style/TextAppearance.Gala.Cifra"
+                        android:textSize="30sp"
+                        tools:text="5" />
+
+                    <TextView
+                        android:id="@+id/hygEscribirDe"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:letterSpacing="0.1"
+                        android:maxLines="1"
+                        android:textAppearance="@style/TextAppearance.Gala.Detalle"
+                        android:textSize="10.5sp"
+                        tools:text="DE 8" />
+                </LinearLayout>
+
+                <ImageView
+                    android:id="@+id/hygEscribirFlecha"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_marginStart="6dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/gala_ic_chevron" />
+            </LinearLayout>
+
             <!-- Los atajos. Ruta solo sale si llegó ruta del banco; Cerca (v473), solo para Angel. -->
             <LinearLayout
                 android:id="@+id/hygAtajos"

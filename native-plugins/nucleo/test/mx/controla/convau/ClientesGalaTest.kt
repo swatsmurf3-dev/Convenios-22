@@ -418,6 +418,64 @@ class ClientesGalaTest {
         sinDeuda = { it.clienteId in sinDeuda }, convenio = { it.clienteId in convenio },
     )
 
+    // ── v479 · «Escribir hoy» ──────────────────────────────────────
+
+    @Test fun escribirHoy() {
+        // Lunes 5: Ana para hoy, Beto de antes (vencido), Caro para mañana, Dani ya escrita hoy, Eva sin apartar.
+        val estados = mapOf(
+            "a" to EscribirManana.Estado(EscribirManana.Cuando.HOY, false, "", "5/10/2026"),
+            "b" to EscribirManana.Estado(EscribirManana.Cuando.ANTES, false, "DE AYER", "4/10/2026"),
+            "c" to EscribirManana.Estado(EscribirManana.Cuando.MANANA, false, "", "6/10/2026"),
+            "d" to EscribirManana.Estado(null, true, "", "5/10/2026"),
+        )
+        val k = ClientesGala.Criterios(volver = nadie, paganHoy = nadie, escrito = nadie, sinDeuda = nadie, convenio = nadie,
+            apartado = { estados[it.clienteId] })
+        val cs = listOf(cli("a", "Ana", zona = "Mainero"), cli("b", "Beto", estado = "vencido"), cli("c", "Caro"),
+            cli("d", "Dani"), cli("e", "Eva"))
+        assertEquals("Escribir hoy", ClientesGala.nombreFiltro(ClientesGala.Filtro.ESCRIBIR_HOY))
+        // El número: los de hoy y los de antes.
+        assertEquals(2, ClientesGala.cuentaFiltros(ClientesGala.Lista.TODOS, cs, k)[ClientesGala.Filtro.ESCRIBIR_HOY])
+        assertTrue(ClientesGala.deja(ClientesGala.Filtro.ESCRIBIR_HOY, cs[1], k))
+        assertFalse(ClientesGala.deja(ClientesGala.Filtro.ESCRIBIR_HOY, cs[2], k))
+        assertFalse(ClientesGala.deja(ClientesGala.Filtro.ESCRIBIR_HOY, cs[4], k))
+
+        val r = ClientesGala.armar(ClientesGala.Lista.TODOS, cs, null, null, "", "", ClientesGala.Mensajes.TODOS, nadie, cs.size,
+            filtro = ClientesGala.Filtro.ESCRIBIR_HOY, criterios = k, zonaHoraria = zona)
+        assertEquals("Para escribir hoy", r.titulo)
+        assertEquals("Te faltan 2 de 3 · por zona", r.subtitulo)
+        // Por zona; después, los ya escritos, el botón y el grupo de mañana.
+        val forma = r.items.map {
+            when (it) {
+                is ClientesGala.Item.Grupo -> "G:" + it.titulo
+                is ClientesGala.Item.Renglon -> "R:" + it.cli.clienteId
+                is ClientesGala.Item.Pie -> if (it.boton) "P:botón" else "P:línea"
+            }
+        }
+        assertEquals(listOf("G:Centro", "R:b", "G:Mainero", "R:a", "P:línea", "P:botón", "G:PARA MAÑANA · MARTES 6", "R:c"), forma)
+        // La etiqueta de los de antes manda sobre VENCIDO.
+        assertEquals("DE AYER", renglones(r).first { it.cli.clienteId == "b" }.etiqueta)
+        val pies = r.items.filterIsInstance<ClientesGala.Item.Pie>()
+        assertEquals("Ya le escribiste a 1 · está en «Escritos hoy»", pies[0].texto)
+        assertEquals("Quitar a todos los de hoy", pies[1].texto)
+        assertEquals("Quitar a todos los de hoy: ¿Quitar a los 2 de hoy de la lista?", pies[1].leer)
+        // Un pie cierra el grupo de arriba: las cuentas por grupo no se mezclan con los de mañana.
+        assertEquals(setOf(0, 2, 6), MarcasHoy.hechosPorGrupo(r.items) { false }.keys)
+
+        // Buscando: todos los apartados (también los de mañana), A–Z, sin pies.
+        val b = ClientesGala.armar(ClientesGala.Lista.TODOS, cs, null, null, "", "a", ClientesGala.Mensajes.TODOS, nadie, cs.size,
+            filtro = ClientesGala.Filtro.ESCRIBIR_HOY, criterios = k, zonaHoraria = zona)
+        assertEquals(setOf("a", "b", "c"), renglones(b).map { it.cli.clienteId }.toSet())
+        assertTrue(b.items.none { it is ClientesGala.Item.Pie })
+
+        // Nadie apartado.
+        val vacia = ClientesGala.armar(ClientesGala.Lista.TODOS, listOf(cli("e", "Eva")), null, null, "", "",
+            ClientesGala.Mensajes.TODOS, nadie, 1, filtro = ClientesGala.Filtro.ESCRIBIR_HOY, criterios = k, zonaHoraria = zona)
+        assertTrue(vacia.items.isEmpty())
+        assertEquals("Nadie apartado", vacia.vacioTitulo)
+        assertEquals("Aquí salen los que apartas con «Escribirle mañana» en su ficha.", vacia.vacioTexto)
+        assertEquals("Nadie para hoy", vacia.subtitulo)
+    }
+
     @Test fun quienEsParaVolverAEscribir() {
         val E = Contacto.Tipo.ESCRITO
         // Hoy lunes 5. Escrito el jueves 1: ya descansó. Escrito el sábado 3: descansa hasta el martes 6.

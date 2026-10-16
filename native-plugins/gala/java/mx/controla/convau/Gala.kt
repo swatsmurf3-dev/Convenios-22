@@ -359,6 +359,17 @@ object Gala {
      */
     const val DESDE_AQUI = true
 
+    /**
+     * v479 · «Escribirle mañana» (EscribirManana, nucleo, JUnit): en la ficha,
+     * debajo de «Sin deuda», el botón fucsia que aparta al cliente para
+     * escribirle al día siguiente (`escribirManana` en Firebase); al otro día,
+     * «Para escribir hoy» en Clientes (la tarjeta de «Para atender» y el filtro
+     * «Escribir hoy») y un renglón en Hoy. PLAN-GALA.md §38. false = ni el
+     * botón, ni el renglón, ni la tarjeta, ni el filtro; las marcas guardadas se
+     * quedan sin efecto.
+     */
+    const val ESCRIBIR_MANANA = true
+
     // ── MOVIMIENTO (las curvas de Material 3, las del lienzo) ─────────
 
     /** Lo que entra: «emphasized decelerate». */

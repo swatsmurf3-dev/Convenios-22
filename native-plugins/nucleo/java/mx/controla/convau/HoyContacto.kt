@@ -51,6 +51,8 @@ object HoyContacto {
         val noContactable: Boolean,
         /** v458 · `sinDeudaHasta` del cliente (D/M/AAAA), "" si no tiene. */
         val sinDeudaHasta: String = "",
+        /** v479 · Su «Escribirle mañana» (EscribirManana.leer); null si no está apartado. */
+        val escribir: EscribirManana.Marca? = null,
     )
 
     private fun txt(v: Any?): String = if (v == null) "" else HoyContrato.texto(v).trim()
@@ -98,6 +100,7 @@ object HoyContacto {
             estado = CarteraContrato.estadoJs(c, ahoraMs),
             noContactable = c["noContactable"] == true,
             sinDeudaHasta = txt(c["sinDeudaHasta"]),
+            escribir = EscribirManana.leer(c[EscribirManana.CAMPO]),
         )
     }
 
@@ -161,6 +164,8 @@ object HoyContacto {
         zona: TimeZone,
         /** v458 · Gala.SIN_DEUDA (el interruptor vive en el plugin gala). */
         conSinDeuda: Boolean = true,
+        /** v479 · Gala.ESCRIBIR_MANANA: el renglón «Para escribir hoy» debajo del anillo. */
+        conEscribir: Boolean = false,
     ): HoyGala.Dia {
         val enRuta = base.paradas.map { it.clienteId }.toHashSet()
         val telefonoDe = HashMap<String, String>(clientes.size * 2)
@@ -253,6 +258,10 @@ object HoyContacto {
             else "Nadie tiene que ser contactado hoy: todos descansan, vuelven a los 3 días de su último intento."
         }
         val anilloTotal = if (conRuta) base.paradas.size else contactadosHoy + ordenadas.sumOf { it.faltan }
+        // v479 · «Para escribir hoy»: solo los apartados piden sus intentos (son pocos).
+        val escribir = if (!conEscribir) null else EscribirManana.resumen(
+            clientes.filter { it.escribir != null }.map { it.escribir to intentos(it.clienteId, it.telefono) }, ahoraMs, zona,
+        ).takeIf { it.total > 0 }
         return base.copy(
             vacio = false,
             titulo = titulo,
@@ -269,6 +278,7 @@ object HoyContacto {
             paradas = paradas,
             zonasTitulo = "Ya puedes contactar",
             contacto = true,
+            escribir = escribir,
         )
     }
 

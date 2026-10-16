@@ -24,7 +24,11 @@ object GalaMarca {
         val ctx = tv.context
         tv.visibility = View.VISIBLE
         tv.text = l.texto
-        val c = ContextCompat.getColor(ctx, if (l.oro) R.color.gala_oro_claro else R.color.gala_tenue)
+        val c = ContextCompat.getColor(ctx, when {
+            l.ambar -> R.color.gala_ambar
+            l.oro -> R.color.gala_oro_claro
+            else -> R.color.gala_tenue
+        })
         tv.setTextColor(c)
         tv.typeface = Gala.sansSemi(ctx)
         val icono = when (l.icono) {
@@ -32,6 +36,7 @@ object GalaMarca {
             MarcasHoy.Icono.RELOJ -> R.drawable.gala_ic_reloj
             MarcasHoy.Icono.WHATSAPP -> R.drawable.gala_ic_whatsapp
             MarcasHoy.Icono.OJO -> R.drawable.gala_ic_ojo
+            MarcasHoy.Icono.SEPARADOR -> R.drawable.gala_ic_separador
         }
         ContextCompat.getDrawable(ctx, icono)?.mutate()?.let {
             val lado = Gala.dp(ctx, 13f)

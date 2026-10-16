@@ -170,6 +170,19 @@ abstract class HojasCasos(modoSol: Boolean) : Base(modoSol) {
 
     @Test fun fichaGalaSinDeudaSinMarcar() { soloGala(); ficha(conConsulta()) { hoja, _ -> bajar(hoja, 300) } }
 
+    /** v479 · «Escribirle mañana» apartado: fucsia sólido con su día, debajo de «Sin deuda». */
+    @Test fun fichaGalaEscribirManana() {
+        soloGala()
+        org.junit.Assume.assumeTrue("Gala.ESCRIBIR_MANANA apagado", mx.controla.convau.Gala.ESCRIBIR_MANANA)
+        val original = CarteraDePrueba.primero { it["tipo"] == "ruta" && it["pagoRequerido"] != null }
+        val marca = mx.controla.convau.EscribirManana.marcar(System.currentTimeMillis(), java.util.TimeZone.getDefault())
+        val lista = CarteraDePrueba.crudos.map {
+            if (it.first == original.first) it.first to (it.second + (mx.controla.convau.EscribirManana.CAMPO to marca)) else it
+        }
+        Montaje.poner(mx.controla.convau.FirebaseNativeBridge, "clientesCrudos", lista)
+        ficha({ it === original.second }) { hoja, _ -> bajar(hoja, 300) }
+    }
+
     @Test fun fichaGalaNumeroCopiado() {
         soloGala()
         ficha(alCorriente) { hoja, _ ->

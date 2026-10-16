@@ -88,8 +88,10 @@ object ClientesGala {
     /**
      * v469 · Los filtros de la fila (Gala.FILTROS_CONTACTO), uno a la vez.
      * PLAN-GALA.md §33. Reemplazan Estado, Mensajes y las pestañas de hoy.
+     * v479 · ESCRIBIR_HOY: «Escribirle mañana» (EscribirManana, §38), después
+     * de Todos. El lugar guardado lo lee por nombre: agregarlo no mueve nada.
      */
-    enum class Filtro { TODOS, VOLVER, PAGAN_HOY, ESCRITOS, SIN_DEUDA, CONVENIOS }
+    enum class Filtro { TODOS, ESCRIBIR_HOY, VOLVER, PAGAN_HOY, ESCRITOS, SIN_DEUDA, CONVENIOS }
 
     /**
      * v469 · Lo que el teléfono sabe de cada cliente para los filtros. Lo arma
@@ -103,6 +105,8 @@ object ClientesGala {
         val escrito: (Cli) -> Boolean,
         val sinDeuda: (Cli) -> Boolean,
         val convenio: (Cli) -> Boolean,
+        /** v479 · Su «Escribirle mañana» (EscribirManana.estado); null = no está apartado. */
+        val apartado: (Cli) -> EscribirManana.Estado? = { null },
     )
 
     /** Cómo se ve la cabecera de un grupo. */
@@ -125,6 +129,12 @@ object ClientesGala {
             val primera: Boolean,
             val ultima: Boolean,
         ) : Item()
+
+        /**
+         * v479 · Lo que va después de los renglones de «Escribir hoy»: la línea
+         * de los ya escritos o, con `boton`, «Quitar a todos los de hoy».
+         */
+        data class Pie(val texto: String, val boton: Boolean, val leer: String) : Item()
     }
 
     data class Resultado(
@@ -210,6 +220,7 @@ object ClientesGala {
     /** El nombre del botón (y el título de la lista). */
     fun nombreFiltro(f: Filtro): String = when (f) {
         Filtro.TODOS -> "Todos"
+        Filtro.ESCRIBIR_HOY -> EscribirManana.FILTRO
         Filtro.VOLVER -> "Para volver a escribir"
         Filtro.PAGAN_HOY -> "Pagan hoy"
         Filtro.ESCRITOS -> "Escritos hoy"
@@ -217,9 +228,13 @@ object ClientesGala {
         Filtro.CONVENIOS -> "Convenios"
     }
 
+    /** El título de la lista de un filtro: el nombre del botón, menos «Escribir hoy» → «Para escribir hoy». */
+    fun tituloFiltro(f: Filtro): String = if (f == Filtro.ESCRIBIR_HOY) EscribirManana.TITULO else nombreFiltro(f)
+
     /** ¿Lo deja pasar el filtro? */
     fun deja(f: Filtro, c: Cli, k: Criterios): Boolean = when (f) {
         Filtro.TODOS -> true
+        Filtro.ESCRIBIR_HOY -> EscribirManana.pendiente(k.apartado(c)?.cuando)
         Filtro.VOLVER -> k.volver(c)
         Filtro.PAGAN_HOY -> k.paganHoy(c)
         Filtro.ESCRITOS -> k.escrito(c)
@@ -360,6 +375,8 @@ object ClientesGala {
         /** v469 · El filtro de la fila y con qué se decide (Gala.FILTROS_CONTACTO). Sin criterios, Todos. */
         filtro: Filtro = Filtro.TODOS,
         criterios: Criterios? = null,
+        /** v479 · La zona horaria del día de los de mañana («PARA MAÑANA · SÁBADO 17»). */
+        zonaHoraria: java.util.TimeZone = java.util.TimeZone.getDefault(),
     ): Resultado {
         val buscando = limpio(busqueda).isNotEmpty()
         var cs = filtrar(lista, clientes, estado, mensajes, conMensaje)
@@ -369,9 +386,22 @@ object ClientesGala {
             Hoy.ESCRITOS -> cs.filter { hecho(it) }
         }
         val f = if (criterios == null) Filtro.TODOS else filtro
+        // v479 · «Escribir hoy»: deja pasa a los de hoy y a los de antes; los de mañana van en su grupo al
+        // final (en la noche se revisa la lista). Buscando, todos juntos y A–Z, como los demás filtros.
+        val escribir = f == Filtro.ESCRIBIR_HOY && criterios != null
+        val estados: Map<String, EscribirManana.Estado> = if (!escribir || criterios == null) emptyMap() else {
+            val m = LinkedHashMap<String, EscribirManana.Estado>()
+            for (c in cs) if (c.clienteId !in m) criterios.apartado(c)?.let { m[c.clienteId] = it }
+            m
+        }
+        var deManana = cs.filter { estados[it.clienteId]?.cuando == EscribirManana.Cuando.MANANA }
         if (criterios != null && f != Filtro.TODOS) cs = cs.filter { deja(f, it, criterios) }
-        // v469 · «Para volver a escribir» y «Pagan hoy» van por zona: así se trabaja la calle.
-        val porZona = (f == Filtro.VOLVER || f == Filtro.PAGAN_HOY) && lista == Lista.TODOS
+        if (escribir && buscando) {
+            cs = cs + deManana
+            deManana = emptyList()
+        }
+        // v469 · «Para volver a escribir» y «Pagan hoy» van por zona: así se trabaja la calle. v479: «Escribir hoy» también.
+        val porZona = (f == Filtro.VOLVER || f == Filtro.PAGAN_HOY || f == Filtro.ESCRIBIR_HOY) && lista == Lista.TODOS
         val ordenados = ordenar(cs)
 
         val grupos = ArrayList<Triple<Item.Grupo, List<Pair<Cli, CarteraTodos.Renglon>>, Boolean>>()
@@ -451,21 +481,47 @@ object ClientesGala {
 
         val items = ArrayList<Item>()
         val letras = LinkedHashMap<String, Int>()
-        for ((cab, filas, conEtiqueta) in grupos) {
-            if (tipo == Cabeza.LETRA && cab.titulo.length == 1 && cab.titulo != LETRA_OTROS) letras[cab.titulo] = items.size
+        fun agregar(cab: Item.Grupo, filas: List<Pair<Cli, CarteraTodos.Renglon>>, conEtiqueta: Boolean, verZona: Boolean) {
             items.add(cab)
             for ((i, p) in filas.withIndex()) {
                 val c = p.first
+                // v479 · En «Escribir hoy», la etiqueta de los de antes («DE AYER») manda sobre VENCIDO.
+                val deAntes = estados[c.clienteId]?.etiqueta ?: ""
                 items.add(Item.Renglon(
                     cli = c,
                     nombre = p.second.nombre,
                     numero = numeroVisible(c.numCliente),
                     zona = zonaVisible(c.zonaKey, c.zonaTitulo),
-                    etiqueta = if (conEtiqueta) ETIQUETA[c.estado] ?: "" else "",
-                    verZona = lista != Lista.ZONA && tipo != Cabeza.ZONA,
+                    etiqueta = when {
+                        deAntes.isNotEmpty() -> deAntes
+                        conEtiqueta -> ETIQUETA[c.estado] ?: ""
+                        else -> ""
+                    },
+                    verZona = verZona,
                     primera = i == 0,
                     ultima = i == filas.size - 1,
                 ))
+            }
+        }
+        for ((cab, filas, conEtiqueta) in grupos) {
+            if (tipo == Cabeza.LETRA && cab.titulo.length == 1 && cab.titulo != LETRA_OTROS) letras[cab.titulo] = items.size
+            agregar(cab, filas, conEtiqueta, lista != Lista.ZONA && tipo != Cabeza.ZONA)
+        }
+        // v479 · «Escribir hoy»: los ya escritos de hoy, el botón para quitar a los que faltan y los de mañana.
+        val resumen = if (escribir) EscribirManana.resumenDe(estados.values.toList(), zonaHoraria) else null
+        if (resumen != null && !buscando) {
+            if (resumen.escritosHoy > 0) {
+                val t = EscribirManana.yaEscritos(resumen.escritosHoy)
+                items.add(Item.Pie(t, false, t))
+            }
+            if (ordenados.isNotEmpty()) {
+                items.add(Item.Pie(EscribirManana.BOTON_QUITAR, true,
+                    EscribirManana.BOTON_QUITAR + ": " + EscribirManana.confirmarTitulo(ordenados.size)))
+            }
+            if (deManana.isNotEmpty()) {
+                val filas = ordenar(deManana)
+                agregar(Item.Grupo(EscribirManana.grupoManana(resumen.diaManana, zonaHoraria), clientes(filas.size), Cabeza.TEXTO, null),
+                    filas, false, lista != Lista.ZONA)
             }
         }
         val filtrados = ordenados.size
@@ -477,7 +533,7 @@ object ClientesGala {
             lista == Lista.ZONA -> zona
             lista == Lista.COMPLETAR -> "Por completar"
             buscando -> "Resultados"
-            f != Filtro.TODOS -> nombreFiltro(f)
+            f != Filtro.TODOS -> tituloFiltro(f)
             TITULO_ESTADO[estado] != null -> TITULO_ESTADO.getValue(estado)
             mensajes == Mensajes.SIN -> "Sin mensaje"
             mensajes == Mensajes.CON -> "Con mensaje"
@@ -493,7 +549,8 @@ object ClientesGala {
             conIndice -> SEP + "de la A a la Z"
             else -> ""
         }
-        val subtitulo = (if (buscando) miles(filtrados) + " de " + miles(base) + " coinciden" else deCuantos) + como
+        val subtitulo = if (resumen != null && !buscando && lista == Lista.TODOS) EscribirManana.subtitulo(resumen)
+            else (if (buscando) miles(filtrados) + " de " + miles(base) + " coinciden" else deCuantos) + como
         val buscador = when (lista) {
             Lista.ZONA -> "Buscar en $zona"
             Lista.COMPLETAR -> "Buscar entre estos " + miles(base)
@@ -504,6 +561,7 @@ object ClientesGala {
         val b = citar(busqueda)
         val vacioTitulo = when {
             buscando -> "Nadie con «$b»"
+            f == Filtro.ESCRIBIR_HOY -> EscribirManana.VACIO_TITULO
             f == Filtro.VOLVER -> "Nadie para volver a escribir"
             f == Filtro.PAGAN_HOY -> "Nadie paga hoy"
             f == Filtro.ESCRITOS -> "Todavía nadie hoy"
@@ -519,6 +577,7 @@ object ClientesGala {
         val vacioTexto = when {
             buscando && f != Filtro.TODOS ->
                 "Nadie coincide con «$b» en «" + nombreFiltro(f) + "». Toca «Todos» para buscar en toda la lista."
+            f == Filtro.ESCRIBIR_HOY -> EscribirManana.VACIO_TEXTO
             f == Filtro.VOLVER -> "Aquí salen a los que ya les escribiste y ya pasaron sus 3 días de descanso."
             f == Filtro.PAGAN_HOY -> "Aquí salen los que tienen hoy su día de pago."
             f == Filtro.ESCRITOS -> "Aquí salen los clientes a los que hoy les mandes un mensaje."

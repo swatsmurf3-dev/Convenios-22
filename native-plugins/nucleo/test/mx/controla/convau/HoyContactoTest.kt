@@ -139,6 +139,28 @@ class HoyContactoTest {
         assertEquals("", d2.paradas[0].sinDeuda)
     }
 
+    @Test fun paraEscribirHoy() {
+        // Martes 6: dos apartados para hoy (a uno ya le escribió hoy), uno de antes y uno para mañana.
+        val marca = { el: String, d: Int -> EscribirManana.Marca(el, ms(d, 22, 0)) }
+        val clientes = listOf(
+            cli("a", "Ana").copy(escribir = marca("6/10/2026", 5)),
+            cli("b", "Beto").copy(escribir = marca("6/10/2026", 5)),
+            cli("c", "Caro").copy(escribir = marca("5/10/2026", 4)),
+            cli("d", "Dora").copy(escribir = marca("7/10/2026", 6)),
+            cli("e", "Elsa"),
+        )
+        val intentos = mapOf("b" to listOf(Contacto.Intento(E, ms(6, 10, 0))))
+        val d = HoyContacto.armar(base(emptyList()), clientes, { id, _ -> intentos[id] ?: emptyList() }, ahora, zona, conEscribir = true)
+        assertEquals(EscribirManana.Resumen(2, 1, 1, "7/10/2026"), d.escribir)
+        // Sin el interruptor, o sin nadie de hoy, no hay renglón.
+        assertEquals(null, HoyContacto.armar(base(emptyList()), clientes, { _, _ -> emptyList() }, ahora, zona).escribir)
+        val soloManana = listOf(cli("d", "Dora").copy(escribir = marca("7/10/2026", 6)))
+        assertEquals(null, HoyContacto.armar(base(emptyList()), soloManana, { _, _ -> emptyList() }, ahora, zona, conEscribir = true).escribir)
+        // La marca llega de la cartera cruda.
+        val crudos = listOf("x" to mapOf<String, Any?>("nombre" to "Xóchitl", "escribirManana" to mapOf("el" to "6/10/2026", "ms" to 5L)))
+        assertEquals(EscribirManana.Marca("6/10/2026", 5L), HoyContacto.clientes(crudos, ahora).single().escribir)
+    }
+
     @Test fun avisoSinCartera() {
         // La causa se distingue: sin sesión nativa dice qué hacer y lo que cuesta; con sesión, que está llegando.
         val sin = HoyContacto.avisoSinCartera(sesionNativa = false)

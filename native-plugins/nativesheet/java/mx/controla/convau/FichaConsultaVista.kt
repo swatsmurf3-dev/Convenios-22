@@ -74,11 +74,38 @@ internal class FichaConsultaVista(
         }
     }
 
+    // ── v479 · Escribirle mañana ─────────────────────────────────────
+
+    /** Su marca si todavía está apartado (para hoy, de antes o para mañana); null si no o si ya le escribió. */
+    private var apartado: EscribirManana.Marca? = null
+
+    private val botonEscribir = TextView(ctx).apply {
+        gravity = Gravity.CENTER
+        minHeight = dp(52f)
+        setTextAppearance(R.style.TextAppearance_Gala_Texto)
+        typeface = Gala.sansSemi(ctx)
+        isClickable = true
+        isFocusable = true
+        setPadding(dp(16f), dp(10f), dp(16f), dp(10f))
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(10f)
+        }
+        setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            alternarEscribir()
+        }
+    }
+
     /** Mete los tres bloques: `arriba` después de `datos`; historial y referencias en lugar de la semana. */
     fun montar(datos: View, semanaTarjeta: View, acciones: View? = null) {
         // v458 · «Sin deuda» justo debajo de Llamar · Escribir · Cómo llegar: se marca al volver de la PAX.
         if (Gala.SIN_DEUDA && acciones != null) {
             columna.addView(botonSinDeuda, columna.indexOfChild(acciones) + 1)
+        }
+        // v479 · «Escribirle mañana» debajo de «Sin deuda» (sin ese interruptor, debajo de las acciones).
+        if (Gala.ESCRIBIR_MANANA && acciones != null) {
+            val antes = if (botonSinDeuda.parent === columna) botonSinDeuda else acciones
+            columna.addView(botonEscribir, columna.indexOfChild(antes) + 1)
         }
         val iDatos = columna.indexOfChild(datos)
         columna.addView(arriba, iDatos + 1, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -115,6 +142,8 @@ internal class FichaConsultaVista(
         sinDeudaHasta = (crudo["sinDeudaHasta"] as? String)?.takeIf { SinDeuda.vigente(it, ahora, zona) }
         diaPago = crudo["diaPago"]
         idActual = clienteId
+        // v479 · Apartado y todavía sin mensaje desde que lo apartó (EscribirManana.cuando).
+        apartado = EscribirManana.leer(crudo[EscribirManana.CAMPO])?.takeIf { EscribirManana.cuando(it, intentos, ahora, zona) != null }
         pintarArriba(crudo, intentos, ultimo, ahora, zona)
         pintarHistorial(intentos, zona)
         pintarReferencias(clienteId, FichaConsulta.referencias(crudo["referencias"]))
@@ -168,6 +197,7 @@ internal class FichaConsultaVista(
     private fun pintarArriba(crudo: Map<String, Any?>, intentos: List<Contacto.Intento>, ultimo: Pair<Long, String>?, ahora: Long, zona: TimeZone) {
         arriba.removeAllViews()
         pintarSinDeuda()
+        if (Gala.ESCRIBIR_MANANA) pintarEscribir()
 
         arriba.addView(encabezado("Contacto", null))
         val c = tarjeta()
@@ -280,6 +310,58 @@ internal class FichaConsultaVista(
         sinDeudaHasta = nuevo
         pintarSinDeuda()
         avisar(if (nuevo == null) "Ya no está marcado sin deuda" else SinDeuda.frase(nuevo, zona))
+    }
+
+    /**
+     * v479 · Sin apartar: «Escribirle mañana» con borde fucsia y el separador.
+     * Apartado: fucsia sólido, «Para escribirle mañana, sábado 17 · Quitar».
+     */
+    private fun pintarEscribir() {
+        val zona = TimeZone.getDefault()
+        val ahora = System.currentTimeMillis()
+        val m = apartado
+        if (m != null) {
+            val letra = GalaEscribir.letra(ctx)
+            botonEscribir.text = GalaEscribir.conIcono(ctx, EscribirManana.apartado(m, ahora, zona), R.drawable.gala_ic_separador, letra)
+            botonEscribir.setTextColor(letra)
+            botonEscribir.background = GalaEscribir.fondoLleno(ctx, 26f)
+            botonEscribir.contentDescription = EscribirManana.apartadoLeer(m, ahora, zona)
+        } else {
+            val fucsia = GalaEscribir.fucsia(ctx)
+            botonEscribir.text = GalaEscribir.conIcono(ctx, EscribirManana.BOTON, R.drawable.gala_ic_separador, fucsia)
+            botonEscribir.setTextColor(fucsia)
+            botonEscribir.background = GalaEscribir.fondoBorde(ctx, 26f)
+            botonEscribir.contentDescription = EscribirManana.botonLeer(ahora, zona)
+        }
+    }
+
+    /** v479 · Aparta o quita «Escribirle mañana» en el cliente (Firebase) y lo enseña de una vez. */
+    private fun alternarEscribir() {
+        val id = idActual
+        if (id.isEmpty()) return
+        val zona = TimeZone.getDefault()
+        val ahora = System.currentTimeMillis()
+        val quitar = apartado != null
+        val nuevo = if (quitar) null else EscribirManana.marcar(ahora, zona)
+        val ruta = "clientes/$id/" + EscribirManana.CAMPO
+        // Si Firebase lo rechaza después (sin permiso, sin red al cerrar), se dice: no se queda callado.
+        val alFallar: (String?) -> Unit = { error ->
+            if (error != null) {
+                Traza.anota("FichaConsultaVista.escribir", error)
+                botonEscribir.post { avisar("No se pudo guardar: $error") }
+            }
+        }
+        val em = if (nuevo == null) FirebaseNativeBridge.escribir("remove", ruta, null, alFallar)
+        else FirebaseNativeBridge.escribir("update", "clientes/$id", mapOf(EscribirManana.CAMPO to nuevo), alFallar)
+        if (em.motivo != null) {
+            Traza.anota("FichaConsultaVista.escribir", em.motivo ?: "")
+            avisar("No se pudo guardar: " + em.motivo)
+            return
+        }
+        apartado = if (nuevo == null) null else EscribirManana.leer(nuevo)
+        pintarEscribir()
+        val el = nuevo?.get("el") as? String
+        avisar(if (el == null) EscribirManana.AVISO_QUITADO else EscribirManana.avisoApartado(el, ahora, zona))
     }
 
     // ── El historial ─────────────────────────────────────────────────
