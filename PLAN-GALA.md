@@ -1767,12 +1767,17 @@ nativa) y solo si hoy tiene apartados (escritos o no):
 - a la derecha, en fucsia, cuántos faltan y «DE 8»;
 - al tocarlo, Clientes con el filtro «Escribir hoy» (`CarteraGala.filtroAlAbrir`).
 - No cambia la cifra grande ni las zonas: los apartados siguen donde estaban.
+- **v480 · En la noche también.** Angel apartó de noche y no vio la lista: el renglón solo salía con
+  apartados de hoy. Ahora, si no falta nadie de hoy y hay apartados para mañana, el renglón dice «Para
+  mañana · los que apartaste para el viernes 16» con cuántos (sin el «DE»). Si falta alguno de hoy y
+  además hay de mañana, abajo dice «y 6 para mañana» (`EscribirManana.renglon`).
 
 **Clientes · «Para atender».** Una tarjeta a lo ancho, encima de las cuatro de siempre, con el borde y la
 cifra en fucsia:
 - con apartados para hoy: «5 de 8 · Para escribir hoy · los que apartaste» (si ya les escribió a
   alguno, «ya les escribiste a 3»);
 - sin nada para hoy y con apartados para mañana: «6 · Para mañana · los que apartaste para el jueves 16»;
+  v480: también si ya les escribió a todos los de hoy; y si falta alguno de hoy, abajo «y 6 para mañana»;
 - sin nada: «0 · Para escribir hoy · apártalos desde su ficha».
 - Al tocarla, la lista con el filtro «Escribir hoy».
 
@@ -2001,3 +2006,7 @@ filtro. Las marcas guardadas se quedan en Firebase sin efecto.
 - **v479 · Fucsia.** El lila ya es «Pendientes» en la misma pantalla y el turquesa es «Sin deuda».
 - **v479 · «Para mañana» al final de la misma lista, y el botón no lo toca.** En la noche se revisa la
   lista del día siguiente en el mismo lugar; «Quitar a todos» es para los que se quedaron de hoy.
+- **v480 · De noche, Hoy enseña lo de mañana.** Se aparta en la noche, en casa: un renglón que solo salía
+  al día siguiente parecía que no guardaba nada. Lo de hoy manda mientras falte alguno; cuando no, lo de
+  mañana. El número del filtro sigue siendo el de hoy («Escribir hoy 0»): la lista dice «Nadie para hoy ·
+  6 para mañana» y los enseña en su grupo.

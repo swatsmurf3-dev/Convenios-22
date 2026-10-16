@@ -297,35 +297,63 @@ object EscribirManana {
     // Hoy: el renglón debajo del anillo.
 
     /** Debajo de «Para escribir hoy». */
-    fun renglonSub(r: Resumen): String = if (r.faltan == 0) todosEscritos(r) else "los que apartaste"
+    fun renglonSub(r: Resumen): String = when {
+        r.faltan == 0 -> todosEscritos(r)
+        r.manana > 0 -> masManana(r)
+        else -> "los que apartaste"
+    }
+
+    /** v480 · «y 6 para mañana»: los que ya apartó para el día siguiente, junto a lo de hoy. */
+    private fun masManana(r: Resumen): String = "y " + miles(r.manana) + " para mañana"
 
     /** Debajo de la cifra: «DE 8». */
     fun deTotal(r: Resumen): String = "DE " + miles(r.total)
 
     fun renglonLeer(r: Resumen): String =
-        "$TITULO: " + (if (r.faltan == 0) todosEscritos(r) else faltanDe(r)) + ". Toca para verlos."
+        "$TITULO: " + (if (r.faltan == 0) todosEscritos(r) else faltanDe(r)) +
+            (if (r.manana > 0) ", " + masManana(r) else "") + ". Toca para verlos."
+
+    /**
+     * v480 · Lo de hoy si falta alguno (o si no hay nada para mañana); si no, lo de mañana: en la noche,
+     * cuando ya se escribió a todos los de hoy o no había, se ven los que va apartando para el otro día.
+     */
+    private fun conHoy(r: Resumen): Boolean = r.faltan > 0 || (r.total > 0 && r.manana == 0)
+
+    /** v480 · Hoy: el renglón, con lo de hoy o, en la noche, con lo de mañana (como la tarjeta de Clientes). */
+    fun renglon(r: Resumen, zona: TimeZone): Tarjeta = when {
+        conHoy(r) -> Tarjeta(miles(r.faltan), deTotal(r), TITULO, renglonSub(r), renglonLeer(r))
+        r.manana > 0 -> deManana(r, zona)
+        else -> nadie()
+    }
+
+    /** «6 · Para mañana · los que apartaste para el viernes 16». */
+    private fun deManana(r: Resumen, zona: TimeZone): Tarjeta {
+        val d = deTexto(r.diaManana, zona)
+        val para = if (d == null) "para mañana" else "para el " + diaLargo(d, zona)
+        return Tarjeta(miles(r.manana), "", TITULO_MANANA, "los que apartaste $para",
+            "$TITULO_MANANA: " + (if (r.manana == 1) "1 apartado " else miles(r.manana) + " apartados ") + para)
+    }
+
+    private fun nadie(): Tarjeta = Tarjeta("0", "", TITULO, "apártalos desde su ficha",
+        "$TITULO: nadie apartado. Apártalos desde su ficha con «$BOTON»")
 
     // Clientes: la tarjeta de «Para atender».
 
     fun tarjeta(r: Resumen, zona: TimeZone): Tarjeta = when {
-        r.total > 0 -> {
+        conHoy(r) -> {
             val sub = when {
                 r.faltan == 0 -> todosEscritos(r)
+                r.manana > 0 -> masManana(r)
                 r.escritosHoy == 1 -> "ya le escribiste a 1"
                 r.escritosHoy > 1 -> "ya les escribiste a " + miles(r.escritosHoy)
                 else -> "los que apartaste"
             }
             Tarjeta(miles(r.faltan), " de " + miles(r.total), TITULO, sub,
-                "$TITULO: " + (if (r.faltan == 0) todosEscritos(r) else faltanDe(r)))
+                "$TITULO: " + (if (r.faltan == 0) todosEscritos(r) else faltanDe(r)) +
+                    (if (r.manana > 0) ", " + masManana(r) else ""))
         }
-        r.manana > 0 -> {
-            val d = deTexto(r.diaManana, zona)
-            val para = if (d == null) "para mañana" else "para el " + diaLargo(d, zona)
-            Tarjeta(miles(r.manana), "", TITULO_MANANA, "los que apartaste $para",
-                "$TITULO_MANANA: " + (if (r.manana == 1) "1 apartado " else miles(r.manana) + " apartados ") + para)
-        }
-        else -> Tarjeta("0", "", TITULO, "apártalos desde su ficha",
-            "$TITULO: nadie apartado. Apártalos desde su ficha con «$BOTON»")
+        r.manana > 0 -> deManana(r, zona)
+        else -> nadie()
     }
 
     // Clientes: la lista del filtro «Escribir hoy».
@@ -333,7 +361,8 @@ object EscribirManana {
     /** Debajo del título de la lista. */
     fun subtitulo(r: Resumen): String = when {
         r.faltan > 0 -> faltanDe(r).replaceFirstChar { it.uppercase() } + " · por zona"
-        r.total > 0 -> todosEscritos(r).replaceFirstChar { it.uppercase() }
+        r.total > 0 -> todosEscritos(r).replaceFirstChar { it.uppercase() } +
+            (if (r.manana > 0) " · " + miles(r.manana) + " para mañana" else "")
         r.manana > 0 -> "Nadie para hoy · " + miles(r.manana) + " para mañana"
         else -> "Nadie para hoy"
     }

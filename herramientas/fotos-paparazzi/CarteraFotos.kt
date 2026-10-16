@@ -432,6 +432,31 @@ abstract class CarteraCasos(modoSol: Boolean) : Base(modoSol) {
         foto(Montaje.raiz(act))
     }
 
+    /** v480 · En la noche, solo apartados para mañana: la tarjeta «Para mañana» en «Para atender». */
+    @Test fun escribirHoyNocheInicio() {
+        soloEscribirManana()
+        val act = abrir()
+        val g = gala(act)
+        ponerApartadosDeNoche(paraApartar(g).take(6))
+        Montaje.llamar(g, "alVolver")
+        Montaje.llamar(g, "pintarAtender")
+        val raiz = Montaje.raiz(act)
+        Reloj.asentar(raiz)
+        act.findViewById<androidx.core.widget.NestedScrollView>(mx.controla.convau.R.id.crgInicio).scrollTo(0, 100_000)
+        foto(raiz)
+    }
+
+    /** v480 · La lista en la noche: «Nadie para hoy · 6 para mañana» y el grupo «PARA MAÑANA». */
+    @Test fun filtroEscribirHoyNoche() {
+        soloEscribirManana()
+        val act = abrir()
+        val g = gala(act)
+        ponerApartadosDeNoche(paraApartar(g).take(6))
+        Montaje.llamar(g, "alVolver")
+        abrirLista(g, ClientesGala.Lista.TODOS, filtro = ClientesGala.Filtro.ESCRIBIR_HOY)
+        foto(Montaje.raiz(act))
+    }
+
     /** «Pagan hoy»: los de día de pago lunes (el de la cartera de prueba), por zona. */
     @Test fun filtroPaganHoy() {
         soloFiltrosPorContacto()

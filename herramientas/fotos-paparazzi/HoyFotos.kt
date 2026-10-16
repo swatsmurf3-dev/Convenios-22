@@ -222,6 +222,18 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         foto(Montaje.raiz(act))
     }
 
+    /** v480 · En la noche, solo apartados para mañana: el renglón dice «Para mañana», 6. */
+    @Test fun galaContactoEscribirNoche() {
+        soloGala()
+        Assume.assumeTrue("Gala.ESCRIBIR_MANANA apagado", Gala.ESCRIBIR_MANANA && Gala.FILTROS_CONTACTO)
+        val ids = CarteraDePrueba.crudos.filter { (_, v) -> (v["telefono"] as? String).orEmpty().count { it.isDigit() } >= 10 }
+            .map { it.first }.filterIndexed { n, _ -> n % 13 == 0 }.take(6)
+        ponerApartadosDeNoche(ids)
+        val act = abrir()
+        mananaDeContacto(act)
+        foto(Montaje.raiz(act))
+    }
+
     @Test fun galaContactoAbajo() {
         soloGala()
         val act = abrir()

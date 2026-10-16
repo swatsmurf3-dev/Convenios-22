@@ -152,10 +152,14 @@ class HoyContactoTest {
         val intentos = mapOf("b" to listOf(Contacto.Intento(E, ms(6, 10, 0))))
         val d = HoyContacto.armar(base(emptyList()), clientes, { id, _ -> intentos[id] ?: emptyList() }, ahora, zona, conEscribir = true)
         assertEquals(EscribirManana.Resumen(2, 1, 1, "7/10/2026"), d.escribir)
-        // Sin el interruptor, o sin nadie de hoy, no hay renglón.
+        // Sin el interruptor, o sin nadie apartado, no hay renglón.
         assertEquals(null, HoyContacto.armar(base(emptyList()), clientes, { _, _ -> emptyList() }, ahora, zona).escribir)
+        assertEquals(null, HoyContacto.armar(base(emptyList()), listOf(cli("e", "Elsa")), { _, _ -> emptyList() }, ahora, zona,
+            conEscribir = true).escribir)
+        // v480 · Con solo los de mañana (apartados en la noche) sí: el renglón dice «Para mañana».
         val soloManana = listOf(cli("d", "Dora").copy(escribir = marca("7/10/2026", 6)))
-        assertEquals(null, HoyContacto.armar(base(emptyList()), soloManana, { _, _ -> emptyList() }, ahora, zona, conEscribir = true).escribir)
+        assertEquals(EscribirManana.Resumen(0, 0, 1, "7/10/2026"),
+            HoyContacto.armar(base(emptyList()), soloManana, { _, _ -> emptyList() }, ahora, zona, conEscribir = true).escribir)
         // La marca llega de la cartera cruda.
         val crudos = listOf("x" to mapOf<String, Any?>("nombre" to "Xóchitl", "escribirManana" to mapOf("el" to "6/10/2026", "ms" to 5L)))
         assertEquals(EscribirManana.Marca("6/10/2026", 5L), HoyContacto.clientes(crudos, ahora).single().escribir)

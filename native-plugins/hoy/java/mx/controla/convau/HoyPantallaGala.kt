@@ -135,6 +135,7 @@ class HoyPantallaGala(private val act: HoySheet) {
     private val escribir = act.findViewById<View>(R.id.hygEscribir)
     private val escribirCirculo = act.findViewById<View>(R.id.hygEscribirCirculo)
     private val escribirIcono = act.findViewById<ImageView>(R.id.hygEscribirIcono)
+    private val escribirTitulo = act.findViewById<TextView>(R.id.hygEscribirTitulo)
     private val escribirSub = act.findViewById<TextView>(R.id.hygEscribirSub)
     private val escribirCifra = act.findViewById<TextView>(R.id.hygEscribirCifra)
     private val escribirDe = act.findViewById<TextView>(R.id.hygEscribirDe)
@@ -762,7 +763,10 @@ class HoyPantallaGala(private val act: HoySheet) {
         }
     }
 
-    /** v479 · El renglón «Para escribir hoy»: solo con apartados de hoy (HoyContacto.armar lo deja en null si no). */
+    /**
+     * v479 · El renglón «Para escribir hoy»: solo con apartados (HoyContacto.armar lo deja en null si no).
+     * v480 · Sin nadie pendiente hoy y con apartados para mañana (en la noche), dice «Para mañana».
+     */
     private fun pintarEscribir(d: HoyGala.Dia) {
         val r = d.escribir
         if (!Gala.ESCRIBIR_MANANA || r == null) {
@@ -770,10 +774,13 @@ class HoyPantallaGala(private val act: HoySheet) {
             return
         }
         escribir.visibility = View.VISIBLE
-        escribirSub.text = EscribirManana.renglonSub(r)
-        escribirCifra.text = ClientesGala.miles(r.faltan)
-        escribirDe.text = EscribirManana.deTotal(r)
-        escribir.contentDescription = EscribirManana.renglonLeer(r)
+        val t = EscribirManana.renglon(r, java.util.TimeZone.getDefault())
+        escribirTitulo.text = t.titulo
+        escribirSub.text = t.sub
+        escribirCifra.text = t.cifra
+        escribirDe.text = t.de
+        escribirDe.visibility = if (t.de.isEmpty()) View.GONE else View.VISIBLE
+        escribir.contentDescription = t.leer
     }
 
     /** La cifra grande cuenta de 0 a N (el «rodar» del lienzo). */

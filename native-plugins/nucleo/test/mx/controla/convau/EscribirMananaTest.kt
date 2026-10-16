@@ -156,7 +156,8 @@ class EscribirMananaTest {
         assertEquals(" de 8", t.de)
         assertEquals("Para escribir hoy", t.titulo)
         assertEquals("ya les escribiste a 3", t.sub)
-        assertEquals("los que apartaste", EscribirManana.tarjeta(EscribirManana.Resumen(4, 0, 2, "17/10/2026"), zona).sub)
+        // v480 · Con los de mañana junto a lo de hoy, la tarjeta los dice.
+        assertEquals("y 2 para mañana", EscribirManana.tarjeta(EscribirManana.Resumen(4, 0, 2, "17/10/2026"), zona).sub)
         val m = EscribirManana.tarjeta(EscribirManana.Resumen(0, 0, 6, "17/10/2026"), zona)
         assertEquals("6", m.cifra)
         assertEquals("", m.de)
@@ -166,6 +167,37 @@ class EscribirMananaTest {
         assertEquals("0", nada.cifra)
         assertEquals("Para escribir hoy", nada.titulo)
         assertEquals("apártalos desde su ficha", nada.sub)
+    }
+
+    /** v480 · En la noche: lo de mañana se ve en Hoy y en Clientes en cuanto no falta nadie de hoy. */
+    @Test fun deNoche() {
+        // Con pendientes de hoy: lo de hoy, y los de mañana en la línea de abajo.
+        val ambos = EscribirManana.renglon(EscribirManana.Resumen(4, 0, 2, "17/10/2026"), zona)
+        assertEquals("4", ambos.cifra)
+        assertEquals("DE 4", ambos.de)
+        assertEquals("Para escribir hoy", ambos.titulo)
+        assertEquals("y 2 para mañana", ambos.sub)
+        assertEquals("Para escribir hoy: te faltan 4 de 4, y 2 para mañana. Toca para verlos.", ambos.leer)
+        assertEquals(EscribirManana.Tarjeta("5", "DE 8", "Para escribir hoy", "los que apartaste",
+            "Para escribir hoy: te faltan 5 de 8. Toca para verlos."),
+            EscribirManana.renglon(EscribirManana.Resumen(5, 3, 0, null), zona))
+        // Solo los de mañana (apartados esta noche): «Para mañana», sin el «DE».
+        val noche = EscribirManana.renglon(EscribirManana.Resumen(0, 0, 6, "17/10/2026"), zona)
+        assertEquals("6", noche.cifra)
+        assertEquals("", noche.de)
+        assertEquals("Para mañana", noche.titulo)
+        assertEquals("los que apartaste para el sábado 17", noche.sub)
+        assertEquals("Para mañana: 6 apartados para el sábado 17", noche.leer)
+        // Ya les escribió a todos los de hoy: también lo de mañana, en Hoy y en la tarjeta.
+        assertEquals(noche, EscribirManana.renglon(EscribirManana.Resumen(0, 8, 6, "17/10/2026"), zona))
+        assertEquals("Para mañana", EscribirManana.tarjeta(EscribirManana.Resumen(0, 8, 6, "17/10/2026"), zona).titulo)
+        assertEquals("Ya les escribiste a todos · 6 para mañana", EscribirManana.subtitulo(EscribirManana.Resumen(0, 8, 6, "17/10/2026")))
+        // Sin nada para mañana, lo de hoy aunque ya esté todo escrito.
+        val listos = EscribirManana.renglon(EscribirManana.Resumen(0, 8, 0, null), zona)
+        assertEquals("0", listos.cifra)
+        assertEquals("ya les escribiste a todos", listos.sub)
+        assertEquals("1 apartado para el sábado 17", EscribirManana.renglon(EscribirManana.Resumen(0, 0, 1, "17/10/2026"), zona).leer
+            .removePrefix("Para mañana: "))
     }
 
     @Test fun laLista() {
@@ -190,10 +222,12 @@ class EscribirMananaTest {
             EscribirManana.VACIO_TITULO, EscribirManana.VACIO_TEXTO,
         )
         for (r in listOf(EscribirManana.Resumen(0, 0, 0, null), EscribirManana.Resumen(3, 0, 0, null),
-                EscribirManana.Resumen(0, 2, 0, null), EscribirManana.Resumen(0, 0, 4, "rara"))) {
+                EscribirManana.Resumen(0, 2, 0, null), EscribirManana.Resumen(0, 0, 4, "rara"),
+                EscribirManana.Resumen(2, 1, 3, "17/10/2026"), EscribirManana.Resumen(0, 2, 3, "17/10/2026"))) {
             val t = EscribirManana.tarjeta(r, zona)
+            val h = EscribirManana.renglon(r, zona)
             textos += listOf(t.cifra, t.titulo, t.sub, t.leer, EscribirManana.subtitulo(r), EscribirManana.renglonSub(r),
-                EscribirManana.renglonLeer(r), EscribirManana.deTotal(r))
+                EscribirManana.renglonLeer(r), EscribirManana.deTotal(r), h.cifra, h.titulo, h.sub, h.leer)
         }
         val rara = EscribirManana.Marca("rara", 5L)
         textos += listOf(EscribirManana.apartado(rara, ahora, zona), EscribirManana.nota(rara, ahora, zona),
