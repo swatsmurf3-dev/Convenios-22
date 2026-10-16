@@ -119,7 +119,10 @@ a su domicilio.
   v459. Ahora da 273/0.
 - **`pasos-del-ci.py` en verde** (66 bloques run), el YAML se lee bien y `node --check` pasa en el
   JS que cambió.
-- **`compilar-local.py`:** ver «Límites».
+- **`compilar-local.py` no llegó al APK:** dos corridas se cortaron en el paso 45 («Preparar y
+  ejecutar las pruebas de Kotlin»). Gradle no pudo bajar sus dependencias: Maven Central contestó
+  «429 Too Many Requests». La v478 no toca Kotlin, XML ni dependencias, y los pasos node que van
+  después se corrieron aparte (arriba). El CI de `main` lo compila al hacer el merge.
 
 ## Límites
 
