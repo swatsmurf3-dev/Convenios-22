@@ -2277,7 +2277,7 @@ export function promptGestor(c0, { gestor, ahora, fecha: fechaFija, evitar, evit
   // Va aquí, con el día y la lectura de la nota ya puestos.
   if (typeof ejemplos === 'function' && c.forma === 'cobro') {
     const sel = ejemplos(c);
-    if (sel && Array.isArray(sel.textos) && sel.textos.length) return promptAngel(c, { sel, anteriores: anterioresAngel });
+    if (sel && Array.isArray(sel.textos) && sel.textos.length) return promptAngel(CAMPANA_V478 ? { ...c, fechaHoy: fecha } : c, { sel, anteriores: anterioresAngel });
   }
   // v460 · El recado con los ejemplos de Angel (el plan de recados-banco.mjs,
   // que llega por armarGestorIA; sin él, promptRecado de siempre).
@@ -3095,8 +3095,12 @@ function promptAngel(c, { sel, anteriores = [] }) {
   // v466 · Lo que pide es su pago, con su monto (PIDE_REQUERIDO): «su pago de *$1,375*».
   const PR = PIDE_REQUERIDO;
   const suPago = `su pago${monto ? ` de *${monto}*` : ''}`;
+  // v478 · Con la campaña explicada, Alta pide lo de la campaña, no su atraso (con
+  // el modelo real: «…la campaña de *$2,943*… le pido que hoy quede su pago de *$6,229*»).
+  const pagoCampana = CAMPANA_V478 && c.oferta && !breve && esCampanaV478(c.oferta)
+    ? (Array.isArray(c.cifrasOferta) && c.cifrasOferta[0] ? `su pago de la campaña, *${dinero(Number(c.cifrasOferta[0]))}*` : 'su pago de la campaña') : '';
   const busca00 = alta
-    ? `Que${hoyTxt} quede ${PR ? suPago : 'su abono'}. Firme y directo, con respeto: sin rodeos y sin amenazas; le dices que pasas a su domicilio a recibirlo.`
+    ? `Que${hoyTxt} quede ${PR ? (pagoCampana || suPago) : 'su abono'}. Firme y directo, con respeto: sin rodeos y sin amenazas; le dices que pasas a su domicilio a recibirlo.`
     : T && T.tono === 'suave' && PR
       ? `Lo que buscan sus ejemplos — cómo está · si ya pagó, su comprobante · si no, ${loQuePide || `que${noHoyLect ? '' : hoyTxt} realice ${suPago}`} · pasar a su domicilio a recibirlo. Pídelo a la manera de UNO de los ejemplos, no con estas palabras, y sin prisa.`
     : T && T.tono === 'suave'
@@ -3208,6 +3212,12 @@ function promptAngel(c, { sel, anteriores = [] }) {
   const exigir = [];
   const prohibir = [];
   const esc = x => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // v478 · La campaña explicada (null: no es campaña, Corto o el interruptor; la v477).
+  const CAMP = c.oferta && !breve ? elegirCampanaV478({ oferta: c.oferta, extension: c.extension === 'detallado' ? 'detallado' : 'normal',
+    // (En el seguimiento no se repite su monto: sin compararlo.)
+    monto: !seg && Number(c.monto) > 0 ? Math.round(Number(c.monto)) : 0, sugerido: Math.round(Number(c.sugerido) || Number(c.sugeridoBanco) || 0),
+    dias: Number(c.dias) || 0, diaPagoHoy: DP === 'hoy', conConsecuencia: alta && !!c.consecuencia, usadas: c.campanaUsada || null,
+    semilla: String(c.semilla || sel.cuenta || c.nombre || ''), fecha: String(c.fechaHoy || '') }) : null;
   // v464 · Su día de pago (DP, arriba): la razón de escribirle hoy o, en «No sé
   // si ya pagó», el dato de por qué le preguntas. Primero en «Además».
   if (DP) {
@@ -3232,7 +3242,22 @@ function promptAngel(c, { sel, anteriores = [] }) {
     // la v459 de ejemplo («Le tengo autorizada una oferta para su cuenta: …»).
     const ejOf = lect && lect.fijoOferta ? lect.fijoOferta.ej[sit] || lect.fijoOferta.ej.visita : null;
     const ejOferta = ejOf && ejOf[0] ? ejOf[0] : 'Le tengo autorizada una oferta para su cuenta: «…»';
-    ademas.push(`En lugar de preguntarle qué posibilidad tiene, le dices lo que tienes autorizado para su cuenta (abajo), en su propia oración, después de lo del comprobante, con sus cifras tal cual y en dígitos. Lo copió el gestor tal como lo leyó: de ahí salen las cifras, la redacción es tuya. No las sumes, no las restes, no calcules descuentos ni porcentajes y no agregues condiciones, fechas ni plazos que no estén ahí. No pegues la nota ni sus abreviaturas. Por ejemplo: «${ejOferta}», con lo autorizado en lugar de «…» (con tus palabras).\n${aislarContenidoNoConfiable(c.oferta, 'lo autorizado para su cuenta')}`);
+    if (!CAMP) ademas.push(`En lugar de preguntarle qué posibilidad tiene, le dices lo que tienes autorizado para su cuenta (abajo), en su propia oración, después de lo del comprobante, con sus cifras tal cual y en dígitos. Lo copió el gestor tal como lo leyó: de ahí salen las cifras, la redacción es tuya. No las sumes, no las restes, no calcules descuentos ni porcentajes y no agregues condiciones, fechas ni plazos que no estén ahí. No pegues la nota ni sus abreviaturas. Por ejemplo: «${ejOferta}», con lo autorizado en lugar de «…» (con tus palabras).\n${aislarContenidoNoConfiable(c.oferta, 'lo autorizado para su cuenta')}`);
+    else {
+      // v478 · La campaña explicada: Normal, lo que paga, qué le cubre y que se
+      // activa con un gestor; Detallado, además las cifras una junto a otra, lo
+      // que gana según su atraso y la forma que escogió JS.
+      const cifraTxt = n => `*${dinero(n)}*`;
+      ademas.push(`En lugar de preguntarle qué posibilidad tiene, le explicas la campaña de regularización que tienes autorizada para su cuenta (abajo), después de lo del comprobante, en ${CAMP.detallado ? 'varias oraciones' : 'dos o tres oraciones'}: lo que paga con ella, con sus cifras tal cual y en dígitos, y qué le cubre, solo con lo que dice lo autorizado (si no dice qué le cubre, que con eso su cuenta queda al corriente). Lo copió el gestor tal como lo leyó: de ahí salen las cifras, la redacción es tuya. No las sumes, no las restes, no digas cuánto se ahorra, no calcules descuentos ni porcentajes y no agregues condiciones, fechas ni plazos que no estén ahí. No pegues la nota ni sus abreviaturas.\n${aislarContenidoNoConfiable(c.oferta, 'lo autorizado para su cuenta')}`);
+      if (CAMP.forma) ademas.push(`Cómo va este mensaje: ${CAMP.forma.txt}`);
+      if (CAMP.comparar) ademas.push(`Para que vea lo que le conviene, pon una cifra junto a la otra, sin restarlas ni decir cuánto se ahorra: ${CAMP.comparar.contra === 'atraso' ? `su atraso, ${cifraTxt(CAMP.comparar.cifra)}` : `su pago sugerido, ${cifraTxt(CAMP.comparar.cifra)}`}, y con la campaña, ${cifraTxt(CAMP.comparar.campana)}.`);
+      if (CAMP.riesgo) {
+        literales.push(RIESGO_V478);
+        ademas.push(`Lleva ${Math.round(Number(c.dias))} días de atraso: con la campaña su cuenta deja de crecer. Dilo en su propia oración y tal cual: «${RIESGO_V478}»`);
+      } else if (CAMP.alCorriente) ademas.push('Lo que gana con la campaña: su cuenta queda al corriente (dilo con tus palabras, sin cifras nuevas).');
+      literales.push(CAMP.activa.t);
+      ademas.push(`Después de explicar la campaña, en su propia oración y tal cual: «${CAMP.activa.t}»`);
+    }
     // r2 · Como en la v459: las cifras de la oferta tienen que salir.
     if (Array.isArray(c.cifrasOferta) && c.cifrasOferta.length) exigir.push({ alguno: c.cifrasOferta, txt: 'las cifras de lo que tienes autorizado para su cuenta' });
   }
@@ -3286,7 +3311,7 @@ function promptAngel(c, { sel, anteriores = [] }) {
   if (alta) {
     // r2 · Con Alta, de sus ejemplos solo la voz: la idea (qué posibilidad
     // tiene, «cualquiera está bien») es la contraria.
-    ademas.push(`${T ? 'Presión alta: lo' : `Presión alta: más firme que sus ejemplos. De ellos toma solo la voz (cómo saluda,${seg ? '' : ' cómo se presenta,'} cómo habla y cómo se despide). Lo`} que pides es que${hoyTxt} quede ${PR ? suPago : 'su abono'}${SV ? '' : ` y que pasas a su domicilio a recibirlo (por ejemplo: «${mayus(conDia(PR ? 'hoy paso a su domicilio a recibir su pago' : 'hoy paso a su domicilio a recibirle su abono'))}», con tus palabras)`}. Si ya pagó, que te mande el comprobante, en media oración y sin dudar del atraso. No le preguntes qué posibilidad tiene ni le digas que cualquier respuesta está bien.${consecFrase ? ` La consecuencia real, en su propia oración y tal cual: «${consecFrase}»` : ''}`);
+    ademas.push(`${T ? 'Presión alta: lo' : `Presión alta: más firme que sus ejemplos. De ellos toma solo la voz (cómo saluda,${seg ? '' : ' cómo se presenta,'} cómo habla y cómo se despide). Lo`} que pides es que${hoyTxt} quede ${PR ? (pagoCampana || suPago) : 'su abono'}${SV ? '' : ` y que pasas a su domicilio a recibirlo (por ejemplo: «${mayus(conDia(PR ? 'hoy paso a su domicilio a recibir su pago' : 'hoy paso a su domicilio a recibirle su abono'))}», con tus palabras)`}. Si ya pagó, que te mande el comprobante, en media oración y sin dudar del atraso. No le preguntes qué posibilidad tiene ni le digas que cualquier respuesta está bien.${consecFrase ? ` La consecuencia real, en su propia oración y tal cual: «${consecFrase}»` : ''}`);
     if (consecFrase) literales.push(consecFrase);
   }
   // v477 · La oferta de pasar, al final y tal cual: la única vez que va la visita.
@@ -3314,7 +3339,11 @@ function promptAngel(c, { sel, anteriores = [] }) {
   const largo = T ? largoDelMensaje({ tipo: seg ? 'seguimiento' : 'primer', tono: T.tono, extension: breve ? 'corto' : c.extension === 'detallado' ? 'detallado' : 'normal',
     extra: literales.reduce((n, l) => n + palabrasDe(l), 0) + 15 * ((alt ? 1 : 0) + (fijo ? 1 : 0) + (c.oferta ? 1 : 0))
          + 10 * ((comoPidio ? 1 : 0) + (lect && lect.trato ? 1 : 0) + ademas.filter(x => /un parcial también está bien/.test(x)).length)
-         + (DP ? 8 : 0) }) : null;
+         + (DP ? 8 : 0)
+         // v478 · La campaña: lo que va tal cual ya cuenta (la activación, los moratorios) y lo
+         // autorizado lleva sus 15. Con el modelo real, Detallado salía de 117 a 149 palabras
+         // contra un largo de 171 a 216: en Detallado, 10 menos.
+         + (CAMP && CAMP.detallado ? -10 : 0) }) : null;
   // v461 · El tono del chip (o el de la nota), después de los ejemplos y de la
   // nota, antes de «Además»: manda sobre los ejemplos. Con el orden de JS.
   const tonoSec = T ? `\n\n## El tono de este mensaje (manda sobre los ejemplos)\n${
@@ -3420,7 +3449,8 @@ Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de
   const propias = new Set([c.numCliente, cuenta].flatMap(x => String(x || '').split(/\D+/)).filter(Boolean));
   const cuentasEj = deEjemplo.cuentas.flatMap(x => String(x).split(/\D+/)).filter(x => x.length >= 7 && !propias.has(x));
   if (cuentasEj.length) prohibir.push({ src: '(?<!\\d)(?:' + [...new Set(cuentasEj)].join('|') + ')(?!\\d)', flags: '', txt: 'la cuenta de un cliente de los ejemplos: la de este cliente es otra' });
-  const montosEj = deEjemplo.montos.filter(x => Number(x) > 0 && Math.round(Number(x)) !== Math.round(Number(c.monto) || 0) && Math.round(Number(x)) !== Math.round(Number(c.sugerido) || 0));
+  const montosEj = deEjemplo.montos.filter(x => Number(x) > 0 && Math.round(Number(x)) !== Math.round(Number(c.monto) || 0) && Math.round(Number(x)) !== Math.round(Number(c.sugerido) || 0)
+    && !(CAMP && CAMP.comparar && Math.round(Number(x)) === CAMP.comparar.cifra) && !(CAMP && (c.cifrasOferta || []).includes(String(Math.round(Number(x))))));
   if (montosEj.length) prohibir.push({ src: '\\$\\s?(?:' + montosEj.map(x => esc(Math.round(Number(x)).toLocaleString('es-MX')).replace(',', ',?')).join('|') + ')(?!\\d|[.,]\\d)', flags: '', txt: 'el monto de un cliente de los ejemplos: el de este cliente es otro' });
   // («Angel» no cuenta si el cliente se llama así: «José Ángel».)
   if (yo && !/[aá]ngel/i.test(yo) && !/\bangel\b/.test(sinAcentos(c.nombre || ''))) prohibir.push({ src: '(?<![\\p{L}])[AÁ]ngel(?![\\p{L}])', flags: 'u', txt: `«Angel»: tú eres ${yo}` });
@@ -3472,6 +3502,8 @@ Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de
   if (diasC) prohibir.push({ src: `(?<!\\d)(?<!\\b(?:hace|en|dentro\\s+de)\\s+)(?!${diasC}\\s)\\d{1,3}\\s+d[ií]as?(?![\\p{L}])`, flags: 'iu', txt: `sus días de atraso son ${diasC}: no escribas otro número de días` });
   else prohibir.push({ src: '(?<!\\d)\\d{1,3}\\s+d[ií]as?\\s+(?:de\\s+atraso|sin\\s+pagar|vencid)', flags: 'iu', txt: 'no tienes sus días de atraso: no los inventes' });
   prohibir.push({ src: '\\b(?:al|a\\s+su|en\\s+su)\\s+(?:trabajo|empleo|negocio|local|puesto|tienda|oficina)\\b|\\bal\\s+mercado\\b', flags: 'i', txt: 'el abono se recibe en su domicilio, no en su trabajo' });
+  // v478 · Con la campaña, las cifras una junto a otra: sin calcular cuánto se ahorra (de fondo).
+  if (CAMP) prohibir.push({ src: AHORRO_V478_SRC, flags: 'i', txt: 'no calcules ni digas cuánto se ahorra (ni porcentajes, ni «la mitad», ni la diferencia): pon las cifras una junto a otra, tal cual' });
   if (!alt && !c.oferta) prohibir.push({ src: fijo && fijo.id === 'liquidar' ? '\\bplan\\s+de\\s+pagos?\\b|\\bdescuento|\\breestructur' : '\\bplan\\s+de\\s+pagos?\\b|\\bdescuento|\\bliquidar\\s+(su|la|el)\\b|\\bliquidaci[oó]n|\\breestructur', flags: 'i', txt: 'sin oferta autorizada ni alternativa elegida no se ofrecen planes ni descuentos' });
   // r2 · Presión Alta: ni la pregunta de sus ejemplos ni la salida.
   if (alta) prohibir.push({ src: '\\bqu[eé]\\s+posibilidad\\b|\\btambi[eé]n\\s+est[aá]\\s+bien\\b|\\bno\\s+hay\\s+(?:ning[uú]n\\s+)?problema\\b|\\bcualquiera\\s+de\\s+esas\\b|(?<![\\p{L}])quiz[aá]s?(?![\\p{L}])', flags: 'iu', txt: 'Presión alta: no le preguntas qué posibilidad tiene, no dudas de su atraso y no le dejas salida', ...FM });
@@ -3545,7 +3577,11 @@ Un solo párrafo (o los que usan los ejemplos), sin emojis ni firma. Negritas de
                 // v466 · Las correcciones que mandaban a la zona o al parcial (CAMBIOS_V466).
                 ...(PR ? { cambiosNoDecir: CAMBIOS_V466 } : {}),
                 // v477 · La oferta y la despedida, para repararTextoAngel.
-                ...(DV ? { cierreAngel: { oferta: CI ? CI.oferta : '', despedida: DV } } : {}) },
+                ...(DV ? { cierreAngel: { oferta: CI ? CI.oferta : '', despedida: DV } } : {}),
+                // v478 · La campaña: la activación tal cual (repararTextoAngel), la cifra que
+                // se pone junto a lo autorizado (vCifras) y la palanca.
+                ...(CAMP ? { campanaAngel: { activa: CAMP.activa.t, cifras: CAMP.comparar ? [String(CAMP.comparar.cifra)] : [], palanca: CAMP.palanca,
+                                             forma: CAMP.forma ? CAMP.forma.id : '', detallado: CAMP.detallado } } : {}) },
   };
 }
 
@@ -3678,6 +3714,14 @@ export function repararTextoAngel(texto, g = {}) {
       t = conPunto(t.trim()) + ' ' + despedidaDe(franja);
       cambios.push(`la despedida («${despedidaDe(franja)}»)`);
     }
+  }
+  // v478 · La activación de la campaña, si no salió: antes de la oferta de
+  // pasar (o de la despedida del final).
+  const AC = CAMPANA_V478 && g.campanaAngel && g.campanaAngel.activa ? String(g.campanaAngel.activa) : '';
+  if (AC && !normCierreV477(t).includes(normCierreV477(AC))) {
+    const i = CI ? t.indexOf(CI.oferta) : -1;
+    const con = i > 0 ? (t.slice(0, i).trim().replace(/([^.!?…])$/, '$1.') + ' ' + AC + ' ' + t.slice(i).trim()) : ponerOfertaV477(t, AC);
+    if (con !== t) { t = con; cambios.push(`la activación de la campaña («${AC}»)`); }
   }
   // v477 · La oferta, si no salió: antes de la despedida del final (o al final).
   if (CI) {
@@ -4324,6 +4368,113 @@ export function sinVisitaModeloV477(texto, oferta) {
 // con el verbo de ir, «domicilio», «paso/pasar a recibir…».
 export const VISITA_V477_SRC = '\\b(?:paso|pasar[eé]?|pasando|acudir|acercarme|ir)\\s+personalmente\\b|\\bdomicilio\\b|\\b(?:paso|pasar[eé]?)\\s+(?:hoy\\s+(?:mismo\\s+)?|con\\s+usted\\s+|ma[ñn]ana\\s+)?(?:a|por)\\s+(?:recibir\\w*|su\\s+(?:casa|pago|abono))\\b';
 
+// ═════════════════════════════════════════════════════════════════
+// v478 · LA CAMPAÑA EXPLICADA (CAMPANA_V478)
+// ═════════════════════════════════════════════════════════════════
+// Angel, 16-oct, tras los mensajes de campaña que escribió a mano con Claude
+// (Susana, Carlos, José Guadalupe, Virginia): «Explicas bien esos mensajes de
+// oferta, lo haces mejor que mi generador», «Si me gustaría pero no quisiera
+// que todas las ofertas salieran ahora igual a ese mensaje» y, a las dos
+// preguntas, «Solo en campañas, y sí, así por extensión».
+// Hasta la v477, lo autorizado del PAX iba en UNA oración («Le tengo
+// autorizada una oferta para su cuenta: …»). Con una campaña (lo que copió el
+// gestor dice «campaña» o «regulariza»):
+//   · Corto: como la v477.
+//   · Normal: lo que paga con ella y qué le cubre (solo lo que dice lo
+//     autorizado), y que se activa a través de un gestor (tal cual, una de
+//     ACTIVA_V478, sin repetir la del último mensaje a ese cliente).
+//   · Detallado: lo de Normal, más las cifras una junto a otra (su atraso o su
+//     pago sugerido y lo de la campaña, sin restarlas: si la campaña es casi
+//     igual a su atraso no se compara contra él, como Margarita, $1,384 contra
+//     $1,385), más lo que gana según su atraso (de 30 días o más, los
+//     moratorios tal cual; con menos, que queda al corriente), en una de
+//     FORMAS_V478 que no repite la del último mensaje a ese cliente.
+// Sigue prohibido: calcular cuánto se ahorra, porcentajes, «la mitad»
+// (AHORRO_V478_SRC, de fondo), inventar fechas o condiciones, el buró.
+// INTERRUPTOR: CAMPANA_V478 en false (o CONVAU_CAMPANA=apagado) = la v477.
+// Va sobre la v477: con CIERRE_V477 apagado también se apaga.
+export const CAMPANA_V478 = true && CIERRE_V477 && process.env.CONVAU_CAMPANA !== 'apagado';
+/** v478 · ¿Lo que copió el gestor del PAX es una campaña? */
+export const CAMPANA_RX_V478 = /campa[ñn]a|regulari[zc]/i;
+export function esCampanaV478(oferta) {
+  return CAMPANA_V478 && CAMPANA_RX_V478.test(String(oferta || ''));
+}
+// Que se activa a través de un gestor (Angel: «para activarla tiene que ser
+// con un gestor»). Sin «domicilio»: la visita va una sola vez, en la oferta.
+export const ACTIVA_V478 = [
+  { id: 'sola', t: 'Esta campaña no se aplica sola: para activarla tiene que ser a través de un gestor.' },
+  { id: 'registra', t: 'La campaña solo se activa a través de un gestor, que es quien la registra en su cuenta.' },
+  { id: 'aplique', t: 'Para que se le aplique la campaña, tiene que ser a través de un gestor.' },
+];
+// Cómo va el mensaje en Detallado (las cuatro de los mensajes del 15 y 16-oct).
+export const FORMAS_V478 = [
+  { id: 'abre', txt: 'Lo primero después de la entrada es la campaña: lo que paga con ella y qué le cubre. Después, lo demás.' },
+  { id: 'preguntas', txt: 'La campaña va en respuestas cortas a lo que él preguntaría, cada una en su oración: qué es, cuánto sería, qué le cubre y cómo se activa (puedes escribir las preguntas).' },
+  { id: 'corrido', txt: 'En un texto corrido, como platicado: primero cómo está su cuenta y luego la campaña como la salida.' },
+  { id: 'diapago', txt: 'Abre lo tuyo con su día de pago como la razón de escribirle hoy y de ahí pasa a la campaña.', diaPago: true },
+];
+// Con 30 días de atraso o más (CLAUDE.md §11: mucho atraso → riesgo de la
+// cuenta). Tal cual: «moratorios» es de fondo fuera de lo que va tal cual.
+export const RIESGO_V478 = 'Mientras no se ponga al corriente, se siguen generando intereses moratorios.';
+export const RIESGO_DIAS_V478 = 30;
+// Lo que calcula o infiere cuánto se ahorra (CLAUDE.md §11: la IA nunca
+// calcula montos de oferta ni descuentos).
+export const AHORRO_V478_SRC = '\\bahorr\\w*|\\d\\s*%|\\bpor\\s*ciento\\b|\\bporcentaje\\b|\\bmitad\\b|\\bdiferencia\\b';
+// «angel-campana:abre.corrido|sola»: las formas (la más reciente al final) y la última activación.
+export const PALANCA_CAMPANA_V478 = 'angel-campana:';
+export function leerPalancaCampanaV478(valor) {
+  const [fs = '', a = ''] = String(valor || '').split('|');
+  return { f: fs.split('.').filter(x => /^[a-z]+$/.test(x)), a: /^[a-z]+$/.test(a) ? a : '' };
+}
+/** El valor de la última palanca 'angel-campana:' de las que viajan (sin el prefijo). */
+export function palancaCampanaDeV478(palancasGastadas) {
+  let valor = '';
+  for (const p of (Array.isArray(palancasGastadas) ? palancasGastadas : [])) if (typeof p === 'string' && p.startsWith(PALANCA_CAMPANA_V478)) valor = p.slice(PALANCA_CAMPANA_V478.length);
+  return valor;
+}
+/**
+ * v478 · Cómo va la campaña en este mensaje, o null (no es campaña, Corto o
+ * el interruptor: la v477).
+ *   oferta       lo que copió el gestor
+ *   extension    'corto' | 'normal' | 'detallado'
+ *   monto        su atraso (requerido) con la casilla, o 0
+ *   sugerido     su pago sugerido (el chip o el del banco), o 0
+ *   dias         días de atraso, o 0
+ *   diaPagoHoy   hoy es su día de pago y el mensaje lo dice
+ *   conConsecuencia  Presión Alta ya dice una consecuencia (los moratorios o el
+ *                buró): no se suma otra (en la prueba real, salían las dos)
+ *   usadas       lo de la palanca: { f, a }
+ *   semilla, fecha  para el orden (el cliente y el día)
+ * Devuelve { detallado, activa, forma, comparar, riesgo, alCorriente, palanca }.
+ * comparar: { contra: 'atraso'|'sugerido', cifra, campana } o null.
+ */
+export function elegirCampanaV478({ oferta = '', extension = 'normal', monto = 0, sugerido = 0, dias = 0, diaPagoHoy = false,
+                                    conConsecuencia = false, usadas = null, semilla = '', fecha = '' } = {}) {
+  if (!esCampanaV478(oferta) || extension === 'corto') return null;
+  const detallado = extension === 'detallado';
+  const u = usadas && typeof usadas === 'object' ? { f: Array.isArray(usadas.f) ? usadas.f : [], a: usadas.a || '' } : { f: [], a: '' };
+  const llave = (que, id) => fnv(que + id + '|' + semilla + '|' + fecha);
+  const as = ACTIVA_V478.slice().sort((x, y) => (llave('a', x.id) - llave('a', y.id)) || (x.id < y.id ? -1 : 1));
+  const activa = as.find(x => x.id !== u.a) || as[0];
+  let forma = null, comparar = null, riesgo = false, alCorriente = false;
+  if (detallado) {
+    const fs = FORMAS_V478.filter(x => !x.diaPago || diaPagoHoy).sort((x, y) => (llave('f', x.id) - llave('f', y.id)) || (x.id < y.id ? -1 : 1));
+    const ultima = u.f[u.f.length - 1] || '';
+    forma = fs.find(x => !u.f.slice(-2).includes(x.id)) || fs.find(x => x.id !== ultima) || fs[0];
+    // Lo que paga con la campaña: la primera cifra de 3 dígitos o más de lo autorizado.
+    const campana = Number((cifrasDeOferta(oferta)[0]) || 0);
+    const casi = (a, b) => a > 0 && b > 0 && Math.abs(a - b) <= b * 0.03;
+    if (campana > 0) {
+      if (monto > campana && !casi(campana, monto)) comparar = { contra: 'atraso', cifra: monto, campana };
+      else if (sugerido > campana && !casi(campana, sugerido)) comparar = { contra: 'sugerido', cifra: sugerido, campana };
+    }
+    riesgo = dias >= RIESGO_DIAS_V478 && !conConsecuencia;
+    alCorriente = !riesgo;
+  }
+  const palanca = (forma ? [...u.f.filter(x => x !== forma.id), forma.id] : u.f).slice(-4).join('.') + '|' + activa.id;
+  return { detallado, activa, forma, comparar, riesgo, alCorriente, palanca };
+}
+
 /**
  * El caso del prompt a partir de la entrada de armarCobranza (o de la del
  * número libre), o null si este prompt no aplica y va el de siempre.
@@ -4412,6 +4563,17 @@ export function casoGestorIA(entrada, { ahora, presionChip = '' } = {}) {
     trato, saludo, nombre: nombreTxt, nombreCompleto: enTitulo(nombreTxt),
     numCliente, monto, sugerido: forma === 'cobro' ? sugerido : 0, dias,
     diaPago: String(cliente.diaPago || ''), consecuencia,
+    // v478 · Con una campaña: el pago sugerido que guarda el cliente (de la hoja
+    // o de la carga del banco, de los últimos 7 días) para ponerlo junto a lo
+    // autorizado, y lo que la palanca dice de sus últimos mensajes.
+    ...(forma === 'cobro' && esCampanaV478(oferta) ? {
+      sugeridoBanco: (() => {
+        const s = Math.round(Number(cliente.pagoSugerido) || 0), pf = String(cliente.pagoFecha || '').slice(0, 10);
+        const hoy = ahoraLocal(ahora).fecha;
+        return s > 0 && /^\d{4}-\d{2}-\d{2}$/.test(pf) && diasDesde2026(hoy) - diasDesde2026(pf) <= 7 && diasDesde2026(hoy) >= diasDesde2026(pf) ? s : 0;
+      })(),
+      campanaUsada: leerPalancaCampanaV478(palancaCampanaDeV478(mem.palancasGastadas)),
+    } : {}),
     // La promesa incumplida; su monto solo con la casilla de cifras encendida.
     acuerdo: (ac && ac.fechaTxt) ? { fechaTxt: String(ac.fechaTxt), montoTxt: o.incluirMonto ? String(ac.montoTxt || '') : '' } : null,
     // «Teléfonos a incluir»: solo en la ficha (en el número libre ese campo es
@@ -4515,11 +4677,13 @@ export function armarGestorIA(entrada, { ahora, ejemplos = null, recado = null, 
     // v460 · La forma «Angel»: la cuenta como la escribe él («#01-01-08624-
     // 0071816») va por grupos aunque numCliente venga sin guiones; el monto
     // solo en el primer mensaje (el seguimiento no lo repite).
-    const cifrasExtra = [...conGrupos(sel.cuenta), ...conGrupos(c.telefono), ...(c.dias ? [String(c.dias)] : [])];
+    const CA8 = p.revision && p.revision.campanaAngel ? p.revision.campanaAngel : null;
+    const cifrasExtra = [...conGrupos(sel.cuenta), ...conGrupos(c.telefono), ...(c.dias ? [String(c.dias)] : []), ...(CA8 ? CA8.cifras : [])];
     const montoEnTexto = c.sugerido > 0 ? c.sugerido : (sel.tipo === 'primer' && c.monto > 0 ? c.monto : 0);
     return {
       systemPrompt: p.system, userPrompt: p.user,
-      palancas: [sel.palanca, ...(CIERRE_V477 && sel.cierre && sel.cierre.palanca ? [PALANCA_CIERRE_V477 + sel.cierre.palanca] : [])],
+      palancas: [sel.palanca, ...(CIERRE_V477 && sel.cierre && sel.cierre.palanca ? [PALANCA_CIERRE_V477 + sel.cierre.palanca] : []),
+                 ...(CA8 && CA8.palanca ? [PALANCA_CAMPANA_V478 + CA8.palanca] : [])],
       gestor: { v: 3, forma: 'angel', angulo: 'angel', fijas: [], cierre: '', clave: '', claveFlags: '', claveTxt: '', tipo: c.tipo,
                 tipoAngel: sel.tipo, ejemplos: sel.ids.slice(), nombreSaludo: sel.nombre || '',
                 ...p.revision, montoEnTexto, cifrasExtra, ...(p.cuando ? { cuando: p.cuando } : {}),

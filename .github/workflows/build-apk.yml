@@ -2595,6 +2595,17 @@ jobs:
         run: |
           node herramientas/cierre-v477.mjs --sin-historia
 
+      # Paso propio (v478): la campaña explicada. Con lo autorizado del PAX
+      # que dice «campaña» o «regulariza», Normal la explica (lo que paga, qué
+      # le cubre y que se activa a través de un gestor, tal cual) y Detallado
+      # además pone las cifras juntas y lo que gana, en una forma que no repite
+      # la de sus últimos; Corto y la oferta que no es campaña, como la v477.
+      # Negativas: «se ahorra», «la mitad», la resta escrita, sin la
+      # activación. Con CONVAU_CAMPANA=apagado, la v477 en toda la matriz.
+      - name: Validar la campaña explicada (campana-v478)
+        run: |
+          node herramientas/campana-v478.mjs
+
       # Paso propio (v418): el modo crudo de armar-prompt. La ficha, la
       # negociacion v1 y el numero libre de la hoja mandan los datos tal
       # cual y el servidor arma la entrada con www/ia-entrada.js, el mismo

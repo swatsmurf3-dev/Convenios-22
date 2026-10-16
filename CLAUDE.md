@@ -312,7 +312,8 @@ atraso  = pagoIdx - pagosRealizados
 
 **Importación MIC (Backup_sqlite)** — el importador de la app se retiró en
 la v415. Estas reglas siguen valiendo al procesar archivos del banco fuera
-de la app.
+de la app. **Qué columna da cada campo, la ruta (AdnPock7), los clientes
+nuevos y su zona: `herramientas/archivos-del-banco.md`.**
 - SQLite en Base64 dentro de `.txt`. Se abre con cualquier lector de SQLite
   (`lector-sqlite.js` se retiró con el importador en la v415).
 - `fiDiaPago`: 1=Domingo … 7=Sábado.
@@ -394,6 +395,12 @@ de la app.
   «mañana»); si dice que no quiere que pases (también como orden: «no lo visites») o trae su oración
   sobre tu paso, manda la nota y no hay oferta. Que no quiere que pases manda con cualquier chip
   (Angel, r3: también Alta, «Abono parcial» o lo autorizado; del chip se queda lo demás).
+- **La campaña se explica, por Extensión (Angel, v478):** solo cuando lo que copió del PAX dice
+  «campaña» o «regulariza». Corto, una oración como antes; Normal, lo que paga, qué le cubre (solo lo
+  que dice lo autorizado) y que se activa a través de un gestor (tal cual, JS la rota); Detallado,
+  además su atraso (o su sugerido, si la campaña es casi igual al atraso) junto a lo de la campaña,
+  sin restarlas, y lo que gana (de 30 días o más, los moratorios tal cual), en una forma que JS rota
+  para que no salgan iguales. Nunca cuánto se ahorra, porcentajes ni «la mitad».
 - No se le explica la cuenta al cliente (ni desglose ni composición).
 - Diagnóstico en **días de atraso**, no en periodos.
 - Mucho atraso → riesgo de la cuenta + revisar planes/descuento.

@@ -256,7 +256,7 @@ import { PROMPTS_ESCANEO } from '../../www/ia-nucleo-escaneo.js';
 // salir por armarCobranza, que sigue aquí completo y sin tocar. Se decide en
 // el handler y no dentro de armarCobranza a propósito: las pruebas que
 // importan armarCobranza siguen probando el prompt de siempre.
-import { armarGestorIA, repararAngelIA, arregloPrimeroAngel, CIERRE_V477, PALANCA_CIERRE_V477 } from '../lib/prompt-gestor.mjs';
+import { armarGestorIA, repararAngelIA, arregloPrimeroAngel, CIERRE_V477, PALANCA_CIERRE_V477, CAMPANA_V478, PALANCA_CAMPANA_V478 } from '../lib/prompt-gestor.mjs';
 // El interruptor es el `true`. CONVAU_PROMPT_V3=apagado solo lo ponen las
 // pruebas que comparan el servidor contra el prompt del teléfono
 // (armar-final, memoria-escrita y final-en-el-telefono), que es el de siempre.
@@ -1851,6 +1851,13 @@ export const handler = async (event) => {
     const pals = (entrada.memoria && Array.isArray(entrada.memoria.palancasGastadas)) ? entrada.memoria.palancasGastadas : [];
     const ci = pals.filter(x => typeof x === 'string' && x.startsWith(PALANCA_CIERRE_V477)).pop();
     if (ci) prompts = { ...prompts, palancas: [...prompts.palancas, ci] };
+  }
+  // v478 · Las formas y la activación de la campaña que ya salieron a este
+  // cliente ('angel-campana:') sobreviven a los mensajes sin campaña, igual.
+  if (CAMPANA_V478 && prompts && Array.isArray(prompts.palancas) && !prompts.palancas.some(x => typeof x === 'string' && x.startsWith(PALANCA_CAMPANA_V478))) {
+    const pals = (entrada.memoria && Array.isArray(entrada.memoria.palancasGastadas)) ? entrada.memoria.palancasGastadas : [];
+    const ca = pals.filter(x => typeof x === 'string' && x.startsWith(PALANCA_CAMPANA_V478)).pop();
+    if (ca) prompts = { ...prompts, palancas: [...prompts.palancas, ca] };
   }
 
   // v457 · El banco de recados: como el de Angel, solo en el modo final y en
