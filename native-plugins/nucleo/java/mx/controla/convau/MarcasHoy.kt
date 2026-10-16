@@ -198,14 +198,17 @@ object MarcasHoy {
         Calendar.getInstance(zona).apply { timeInMillis = ms }.get(Calendar.HOUR_OF_DAY)
 
     /** El ícono de la línea; la pantalla lo cambia por su dibujo. */
-    enum class Icono { PALOMITA, RELOJ, WHATSAPP, OJO }
+    /** v479 · SEPARADOR: «Escribirle mañana» (el separador de un cuaderno). */
+    enum class Icono { PALOMITA, RELOJ, WHATSAPP, OJO, SEPARADOR }
 
     /**
      * La línea de la marca en un renglón: el texto, su ícono, si va en oro
      * (si no, tenue), lo que lee TalkBack y si toca el seguimiento (el
-     * renglón no se apaga: falta hacer algo).
+     * renglón no se apaga: falta hacer algo). v479 · `ambar`: un aviso
+     * («Descansa hasta el miércoles 14»), en ámbar; manda sobre `oro`.
      */
-    data class Linea(val texto: String, val icono: Icono, val oro: Boolean, val leer: String, val toca: Boolean = false)
+    data class Linea(val texto: String, val icono: Icono, val oro: Boolean, val leer: String, val toca: Boolean = false,
+                     val ambar: Boolean = false)
 
     /**
      * La línea de la marca: «Escrito 10:42», «Vista 10:47», «WhatsApp 10:05».
@@ -331,6 +334,8 @@ object MarcasHoy {
             when (it) {
                 is ClientesGala.Item.Grupo -> { cerrar(); cab = i; h = 0; n = 0 }
                 is ClientesGala.Item.Renglon -> { n++; if (hecho(it.cli)) h++ }
+                // v479 · Un pie («Escribir hoy») cierra el grupo de arriba; el que sigue empieza de cero.
+                is ClientesGala.Item.Pie -> { cerrar(); cab = -1 }
             }
         }
         cerrar()

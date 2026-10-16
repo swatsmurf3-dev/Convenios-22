@@ -145,6 +145,8 @@ object HoyGala {
         val aviso: String? = null,
         /** v463 · El botón debajo del aviso (SesionDesdeHoy.BOTON: abrir la sesión nativa). null = sin botón. */
         val avisoBoton: String? = null,
+        /** v479 · «Para escribir hoy» (EscribirManana, Gala.ESCRIBIR_MANANA): el renglón debajo del anillo. null = no sale. */
+        val escribir: EscribirManana.Resumen? = null,
     ) {
         val conCifra: Boolean get() = !vacio && total > 0
     }

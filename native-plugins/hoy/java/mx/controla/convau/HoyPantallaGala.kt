@@ -131,6 +131,15 @@ class HoyPantallaGala(private val act: HoySheet) {
     private val anilloDe = act.findViewById<TextView>(R.id.hygAnilloDe)
     private val renglones = act.findViewById<LinearLayout>(R.id.hygRenglones)
 
+    // v479 · «Para escribir hoy» (Gala.ESCRIBIR_MANANA).
+    private val escribir = act.findViewById<View>(R.id.hygEscribir)
+    private val escribirCirculo = act.findViewById<View>(R.id.hygEscribirCirculo)
+    private val escribirIcono = act.findViewById<ImageView>(R.id.hygEscribirIcono)
+    private val escribirSub = act.findViewById<TextView>(R.id.hygEscribirSub)
+    private val escribirCifra = act.findViewById<TextView>(R.id.hygEscribirCifra)
+    private val escribirDe = act.findViewById<TextView>(R.id.hygEscribirDe)
+    private val escribirFlecha = act.findViewById<ImageView>(R.id.hygEscribirFlecha)
+
     private val atajos = act.findViewById<LinearLayout>(R.id.hygAtajos)
     private val atajoRuta = act.findViewById<View>(R.id.hygAtajoRuta)
     private val atajoCerca = act.findViewById<View>(R.id.hygAtajoCerca)
@@ -277,6 +286,21 @@ class HoyPantallaGala(private val act: HoySheet) {
         brillo.rotation = 20f
         // 2 dp en el XML × 80 = 160 dp: más alto que la tarjeta, ya inclinado.
         brillo.scaleY = 80f
+
+        // v479 · «Para escribir hoy»: el velo fucsia, el separador en su círculo; abre Clientes con el filtro.
+        escribir.background = GalaEscribir.fondoVelo(ctx, 20f)
+        escribirCirculo.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setStroke(Gala.dp(ctx, 1f), GalaEscribir.borde(ctx))
+        }
+        escribirIcono.setColorFilter(GalaEscribir.fucsia(ctx))
+        escribirCifra.setTextColor(GalaEscribir.fucsia(ctx))
+        escribirFlecha.setColorFilter(color(R.color.gala_tenue))
+        escribir.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            CarteraGala.filtroAlAbrir = ClientesGala.Filtro.ESCRIBIR_HOY
+            act.irAPestanaGala(R.id.shTabCartera)
+        }
 
         montarAtajo(atajoRuta, R.drawable.gala_ic_mapa, "Ruta") { abrirRuta() }
         // v473 · «Cerca de mí»: el ícono de «centrarme», el de dónde estás.
@@ -533,7 +557,7 @@ class HoyPantallaGala(private val act: HoySheet) {
         }
         val lector = ContactoLector(act)
         return HoyContacto.armar(base, clientes, { id, tel -> lector.de(id, tel) }, ahora, java.util.TimeZone.getDefault(),
-            conSinDeuda = Gala.SIN_DEUDA)
+            conSinDeuda = Gala.SIN_DEUDA, conEscribir = Gala.ESCRIBIR_MANANA && Gala.FILTROS_CONTACTO)
     }
 
     /** El conteo de la campana (CampanaNav.Propia). */
@@ -698,6 +722,7 @@ class HoyPantallaGala(private val act: HoySheet) {
         anilloMarco.contentDescription = (if (d.contacto) "Contactados " else "Cobrados ") +
             ClientesGala.miles(d.anilloHechos) + " " + d.anillo.lowercase()
         pintarRenglones(d)
+        pintarEscribir(d)
 
         // Ruta solo si llegó ruta del banco; con su número.
         atajoRuta.visibility = if (d.paradas.isEmpty()) View.GONE else View.VISIBLE
@@ -735,6 +760,20 @@ class HoyPantallaGala(private val act: HoySheet) {
             }
             if (zonasCabeza.visibility == View.VISIBLE) GalaMov.subir(zonasCabeza, 760L, duracionMs = 700L)
         }
+    }
+
+    /** v479 · El renglón «Para escribir hoy»: solo con apartados de hoy (HoyContacto.armar lo deja en null si no). */
+    private fun pintarEscribir(d: HoyGala.Dia) {
+        val r = d.escribir
+        if (!Gala.ESCRIBIR_MANANA || r == null) {
+            escribir.visibility = View.GONE
+            return
+        }
+        escribir.visibility = View.VISIBLE
+        escribirSub.text = EscribirManana.renglonSub(r)
+        escribirCifra.text = ClientesGala.miles(r.faltan)
+        escribirDe.text = EscribirManana.deTotal(r)
+        escribir.contentDescription = EscribirManana.renglonLeer(r)
     }
 
     /** La cifra grande cuenta de 0 a N (el «rodar» del lienzo). */

@@ -1407,8 +1407,25 @@ Lo que dicen sus archivos del banco (MIC, tabla `Retroalimentacion`, solo conteo
   cercano a la gestión;
 - de esas 166 gestiones, 63 quedaron a más de 150 m.
 
+*(14-oct, con los archivos del 13-oct, al revisar si «Desde aquí» medía mal.)* Angel recordaba ver en la
+PAX a dos clientes a 160 m y a 180 m, y en recorrido es más distancia. Lo que dicen los archivos:
+- **La distancia de la gestión es la línea recta, exacta.** `fiDistanciaEntrePuntos` (Retroalimentación)
+  y `distanciaGestion` (GestionesHist) son la recta en una esfera de 6 371 km entre el punto de la
+  gestión y el del domicilio, **sin decimales** (se cortan, no se redondean): 569 de 569 al metro, en
+  las dos semanas. Con la fórmula de Android (WGS84) no cuadra; por calles saldría más larga y no sale
+  en ninguna. De esos dos, el banco guardó 127 m y 123 m, contra el mismo punto que usa la app.
+- **La PAX dibuja la ruta por calles** (`TAEmpleadoRuta.fcGeometry`: polilínea comprimida, 178 puntos y
+  6.96 km, pasa a metros de las casas de la ruta). Por eso marca más que la app; esa cifra no es la que
+  guarda la gestión.
+- **150 m es lo que cuenta; a 200 m la PAX solo avisa «estás lejos»** (Angel). El 200 está en
+  `Conceptos.fiDistanciaRend` (la fila de México; `fiTiempoRend` = 30). Entre 151 y 200 m la PAX no
+  avisa y la gestión no cuenta: 26 de 327 gestiones del 28-sep al 13-oct.
+- Ninguna tabla marca si una gestión contó. En 39 gestiones de abono o «no puede pagar» (54 registros)
+  el banco guardó el domicilio en `0.0, 0.0` (`fcIdDomicilio` 0) y midió unos 10 939 km: nunca en un «no
+  estuvo».
+
 **Solo para Angel.** «Lista | Mapa» sale con el gestor `angel` o `angeldos` (`MapaRuta.permitido`). Los
-demás ven la ruta como en la v469. *(v476: también `garcia`; ver §38.)*
+demás ven la ruta como en la v469. *(v476: también `garcia`; ver §39.)*
 
 **El punto de cada cliente: el de su casa** (`domLat`/`domLng`; v471, en la v470 eran dos):
 - A los clientes de la ruta se lo pone la carga desde `Cliente_CreditoCU` (no pisa uno que ya exista);
@@ -1704,7 +1721,98 @@ vuelve a contar y se repinta. Con una carga nueva de la ruta, también.
   de la precisión, y sin nadie dentro, en normal y en Modo Sol;
 - `compilar-local.py` completo.
 
-## 38. Decisiones y por qué
+## 38. v479 · «Escribirle mañana» (`Gala.ESCRIBIR_MANANA`)
+
+Lo pidió Angel (16-oct): «una opción dentro de las tarjetas de los clientes así como la de "no tiene
+deuda" pero una que sea para que marque esos clientes y los ponga en otro apartado para mandarles
+mensajes al día siguiente […] cuando termino mi turno, en casa checo los clientes potenciales […] y
+normalmente lo hago en un cuaderno». Vio la maqueta y dijo «Sí, hazlo». Eligió:
+- el nombre «Escribirle mañana», y la lista «Para escribir hoy»;
+- que los que no alcanzó se queden para el otro día, con un botón para quitar a todos;
+- un renglón también en Hoy.
+
+**El dato.** `escribirManana` en el cliente (Firebase): `{ el: "16/10/2026", ms: <número> }`.
+- `el`: el día en que toca escribirle, D/M/AAAA sin ceros (CLAUDE.md §10).
+- `ms`: cuándo lo apartó. Sirve para saber si ya le escribió **después** de apartarlo.
+- Lo escribe la ficha con `update` (lo demás del cliente no se toca); «Quitar» lo borra. Las ediciones del
+  cliente (formulario nativo y JS) también son `update`: no lo pisan.
+- Se ve en todos los teléfonos del gestor. García lo tiene igual, en su base.
+
+**El día.** Apartado a las 5 de la mañana o después, es para el día siguiente; de madrugada (antes de las
+5), para ese mismo día (`EscribirManana.HORA_DE_CORTE`).
+
+**Dónde va cada uno** (`EscribirManana.cuando`, nucleo, JUnit). Nada se guarda: se calcula.
+- **Ya le escribiste**: un escrito o un WhatsApp (los intentos de `ContactoLector`) con hora igual o
+  posterior a `ms`. Sale de todo; la marca se queda en Firebase sin efecto hasta que se aparte otra vez.
+  La vista y el recado no cuentan: abrir la ficha o escribirle a una referencia no es escribirle a él.
+- **Para hoy**: `el` es hoy.
+- **De antes**: `el` ya pasó y no le escribió. Se queda en la lista con «DE AYER» (o «DEL LUN 13») hasta
+  que le escriba o lo quite.
+- **Para mañana**: `el` todavía no llega.
+- Una marca que no se entiende no cuenta (no tumba la lista).
+
+**La ficha.** Debajo de «Sin deuda» (sin ese interruptor, debajo de Llamar · Escribir · Cómo llegar).
+- Sin apartar (o ya escrito): **«Escribirle mañana»**, con borde fucsia, el ícono del separador y 52 dp.
+- Apartado: fucsia sólido con letra oscura: «Para escribirle mañana, jueves 16 · Quitar» (hoy: «Para
+  escribirle hoy · Quitar»; de antes: «Para escribirle desde el martes 14 · Quitar»).
+- Un toque aparta o quita, con el aviso «Apartado para escribirle mañana, jueves 16» o «Ya no está
+  apartado». Si Firebase no lo acepta, «No se pudo guardar: …» con la causa.
+- **Fucsia `#EC7FE6`** (`GalaEscribir`): ningún otro estado de la app usa ese tono. En Modo Sol,
+  `Gala.tono` lo oscurece hasta que se lea. El color nunca va solo: siempre con su texto.
+
+**Hoy.** Un renglón debajo del anillo, encima de los atajos, solo en Hoy por contacto (con la cartera
+nativa) y solo si hoy tiene apartados (escritos o no):
+- el separador en un círculo, «Para escribir hoy» y «los que apartaste» (si ya les escribió a todos, «ya
+  les escribiste a todos»);
+- a la derecha, en fucsia, cuántos faltan y «DE 8»;
+- al tocarlo, Clientes con el filtro «Escribir hoy» (`CarteraGala.filtroAlAbrir`).
+- No cambia la cifra grande ni las zonas: los apartados siguen donde estaban.
+
+**Clientes · «Para atender».** Una tarjeta a lo ancho, encima de las cuatro de siempre, con el borde y la
+cifra en fucsia:
+- con apartados para hoy: «5 de 8 · Para escribir hoy · los que apartaste» (si ya les escribió a
+  alguno, «ya les escribiste a 3»);
+- sin nada para hoy y con apartados para mañana: «6 · Para mañana · los que apartaste para el jueves 16»;
+- sin nada: «0 · Para escribir hoy · apártalos desde su ficha».
+- Al tocarla, la lista con el filtro «Escribir hoy».
+
+**El filtro «Escribir hoy».** En la fila de filtros, después de «Todos», con su número (los que faltan
+hoy, contando los de antes). La lista:
+- los de hoy y los de antes, **por zona**, como «Para volver a escribir»;
+- cada renglón con su WhatsApp de siempre y una línea: «Apartado hoy», «Apartado anoche» (ayer desde las
+  6 de la tarde), «Apartado ayer» o «Apartado el martes 14». Si todavía no pasan sus 3 días, en su lugar
+  y en ámbar: «Descansa hasta el viernes 17» (sigue en la lista: él decide);
+- los de antes llevan la etiqueta fucsia «DE AYER» o «DEL LUN 13»;
+- debajo, «Ya les escribiste a 3 · están en «Escritos hoy»» (si hay);
+- el botón **«Quitar a todos los de hoy»** (borde rosa, el bote, 52 dp), si falta alguno. Pregunta antes:
+  «¿Quitar a los 5 de hoy de la lista?» · «Solo salen de esta lista. No se borra nada de los clientes, y
+  puedes volver a apartarlos.» · Cancelar / Quitar. Quita la marca de los que faltan (una sola escritura a
+  `clientes`) y avisa «Quitaste a 5 de la lista»;
+- al final, el grupo **«PARA MAÑANA»** con los que apartó para el día siguiente (A–Z): en la noche ve su
+  lista antes de dormir. El botón no los toca.
+- Título «Para escribir hoy»; debajo, «Te faltan 5 de 8 · por zona» («Ya les escribiste a los 8»; sin
+  nada para hoy, «Nadie para hoy»).
+- Vacía: «Nadie apartado» · «Aquí salen los que apartas con «Escribirle mañana» en su ficha.»
+- Buscando, como los demás filtros: A–Z, sin el botón.
+
+**No hace:** no avisa ni manda mensajes solo; no cambia «Sin deuda», la regla de los 3 días, Hoy por
+contacto ni la ruta; no pone etiqueta en las otras listas.
+
+**Interruptor:** `ESCRIBIR_MANANA` en false = ni el botón, ni el renglón de Hoy, ni la tarjeta, ni el
+filtro. Las marcas guardadas se quedan en Firebase sin efecto.
+
+**Cómo se comprueba:**
+- `EscribirMananaTest`: el día (antes y después de las 5, fin de mes y de año), leer la marca, dónde va
+  cada uno (escrito y WhatsApp después de apartarlo; vista, recado y lo de antes de apartarlo no
+  cuentan), las cuentas, los textos y que ninguno salga vacío;
+- `ClientesGalaTest`: quién deja el filtro, el número, los grupos (zonas, «PARA MAÑANA»), la etiqueta, el
+  pie con el botón y los textos vacíos;
+- `HoyContactoTest`: el renglón de Hoy;
+- fotos de la ficha (sin apartar y apartado), de Hoy, de «Para atender» y de la lista, en normal y en Modo
+  Sol;
+- `compilar-local.py` completo.
+
+## 39. Decisiones y por qué
 
 - **Renglón → ficha.** El diseño lo pide así y la ficha ya tiene todas las
   acciones; el panel en el renglón obligaba a dos toques para lo mismo.
@@ -1881,3 +1989,15 @@ vuelve a contar y se repinta. Con una carga nueva de la ruta, también.
   foto, con solo esconder salían 6 de 11; corriéndolas una etiqueta arriba o abajo, las 11. Se corren
   moviendo el punto de la marca (no su ancla, que en Google Maps va de 0 a 1 y solo alcanza media
   etiqueta): lo que se toca sigue siendo la pastilla.
+- **v479 · «Desde aquí» se queda en línea recta.** Angel creyó que medía mal porque la PAX marca más
+  (dibuja la ruta por calles). La distancia que guarda la gestión es la recta al punto de la casa, exacta
+  al metro en 569 de 569 (§34): con el recorrido, la app escondería clientes que sí cuentan.
+- **v479 · La marca guarda cuándo se apartó, no solo el día.** Sin la hora, un mensaje de esa misma
+  noche (después de apartarlo) no lo sacaría de la lista del día siguiente, y uno de esa mañana sí.
+- **v479 · Los que no alcanzó se quedan, con un botón para quitar a todos.** Lo eligió Angel: así no se
+  pierde a nadie del cuaderno, y vaciar la lista es un toque con confirmación.
+- **v479 · Solo el escrito y el WhatsApp lo sacan de la lista.** Abrir la ficha es consultar, y el recado
+  es para una referencia: ninguno es escribirle a él.
+- **v479 · Fucsia.** El lila ya es «Pendientes» en la misma pantalla y el turquesa es «Sin deuda».
+- **v479 · «Para mañana» al final de la misma lista, y el botón no lo toca.** En la noche se revisa la
+  lista del día siguiente en el mismo lugar; «Quitar a todos» es para los que se quedaron de hoy.

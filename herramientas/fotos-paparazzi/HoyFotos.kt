@@ -207,6 +207,21 @@ abstract class HoyCasos(modoSol: Boolean) : Base(modoSol) {
         foto(Montaje.raiz(act))
     }
 
+    /** v479 · El renglón «Para escribir hoy» debajo del anillo: faltan 5 de 6. */
+    @Test fun galaContactoEscribir() {
+        soloGala()
+        Assume.assumeTrue("Gala.ESCRIBIR_MANANA apagado", Gala.ESCRIBIR_MANANA && Gala.FILTROS_CONTACTO)
+        val ids = CarteraDePrueba.crudos.filter { (_, v) -> (v["telefono"] as? String).orEmpty().count { it.isDigit() } >= 10 }
+            .map { it.first }.filterIndexed { n, _ -> n % 13 == 0 }.take(8)
+        ponerApartados(ids)
+        val act = abrir()
+        mananaDeContacto(act)
+        // mananaDeContacto pone los intentos desde cero: vuelven los de los apartados (el escrito de hoy).
+        ponerApartados(ids)
+        Montaje.llamar(gala(act), "repintarMarcas")
+        foto(Montaje.raiz(act))
+    }
+
     @Test fun galaContactoAbajo() {
         soloGala()
         val act = abrir()

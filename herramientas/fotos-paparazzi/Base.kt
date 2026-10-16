@@ -55,6 +55,43 @@ abstract class Base(modoSol: Boolean = false) {
     }
 
     /**
+     * v479 · «Escribirle mañana» en la cartera de prueba («ahora»: lunes 5 a las
+     * 11:20). De `ids` (al menos 8, sin mensajes en la memoria: esos van con la
+     * hora real y saldrían escritos): tres para hoy (apartados anoche), uno de
+     * antes (para ayer), uno que todavía descansa (escrito ayer antes de
+     * apartarlo), uno ya escrito hoy y dos para mañana. La cartera cruda queda
+     * con sus marcas y los intentos, en el almacén de GalaEstado.
+     */
+    fun ponerApartados(ids: List<String>): Map<String, List<String>> {
+        require(ids.size >= 8) { "hacen falta 8 clientes para apartar y llegaron " + ids.size }
+        val a = CarteraDePrueba.AHORA
+        val h = 3_600_000L
+        val papeles = linkedMapOf(
+            "hoy" to ids.subList(0, 3), "antes" to listOf(ids[3]), "descansa" to listOf(ids[4]),
+            "escrito" to listOf(ids[5]), "manana" to ids.subList(6, 8),
+        )
+        fun marca(el: String, ms: Long): Map<String, Any> = mapOf("el" to el, "ms" to ms)
+        val marcas = HashMap<String, Map<String, Any>>()
+        papeles.getValue("hoy").forEach { marcas[it] = marca("5/10/2026", a - 14 * h) }
+        marcas[ids[3]] = marca("4/10/2026", a - 39 * h)
+        marcas[ids[4]] = marca("5/10/2026", a - 13 * h)
+        marcas[ids[5]] = marca("5/10/2026", a - 15 * h)
+        papeles.getValue("manana").forEach { marcas[it] = marca("6/10/2026", a - h) }
+        val lista = CarteraDePrueba.crudos.map { (k, v) ->
+            val m = marcas[k]
+            if (m == null) k to v else k to (v + (mx.controla.convau.EscribirManana.CAMPO to m))
+        }
+        Montaje.poner(FirebaseNativeBridge, "clientesCrudos", lista)
+        val ctx = mx.controla.convau.PrefsNativas.contexto() ?: error("sin contexto")
+        val prefs = ctx.getSharedPreferences("convau_gala", android.content.Context.MODE_PRIVATE)
+        var g: String? = prefs.getString("intentos:angel", null)
+        g = mx.controla.convau.Contacto.anotar(g, ids[4], mx.controla.convau.Contacto.Tipo.ESCRITO, a - 23 * h)
+        g = mx.controla.convau.Contacto.anotar(g, ids[5], mx.controla.convau.Contacto.Tipo.ESCRITO, a - 2 * h)
+        prefs.edit().putString("intentos:angel", g).commit()
+        return papeles
+    }
+
+    /**
      * v465 · Los intentos que «llegaron de otro teléfono» del gestor: la
      * lectura del nodo intentosContacto, como la da Firebase, del gestor de
      * las fotos (IntentosCompartidos solo la usa si es del gestor activo).

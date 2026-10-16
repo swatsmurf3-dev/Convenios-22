@@ -1,7 +1,10 @@
 package mx.controla.convau
 
+import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
@@ -38,11 +41,14 @@ class CarteraGalaAdapter(
     private val sinDeuda: (ClientesGala.Cli) -> String? = { null },
     /** v469 · Una línea propia del filtro («Hace 4 días»), después de la marca de hoy; null = ninguna. */
     private val nota: (ClientesGala.Cli) -> MarcasHoy.Linea? = { null },
+    /** v479 · El botón «Quitar a todos los de hoy» del pie de «Escribir hoy» (Gala.ESCRIBIR_MANANA). */
+    private val alQuitarTodos: () -> Unit = {},
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private companion object {
         const val TIPO_GRUPO = 0
         const val TIPO_RENGLON = 1
+        const val TIPO_PIE = 2
         /** Cuántos renglones entran escalonados al abrir la lista. */
         const val ENTRADA_MAX = 10
     }
@@ -105,19 +111,26 @@ class CarteraGalaAdapter(
 
     fun guia(): List<String> = guia
 
-    /** La posición de la cabecera del grupo al que pertenece `pos` (o −1). */
+    /**
+     * La posición de la cabecera del grupo al que pertenece `pos` (o −1).
+     * v479 · Un pie («Quitar a todos los de hoy») cierra el grupo de arriba:
+     * sobre él no se queda pegada la cabecera de la última zona.
+     */
     fun cabezaDe(pos: Int): Int {
         var i = pos.coerceAtMost(items.size - 1)
         while (i >= 0) {
-            if (items[i] is ClientesGala.Item.Grupo) return i
-            i--
+            when (items[i]) {
+                is ClientesGala.Item.Grupo -> return i
+                is ClientesGala.Item.Pie -> return -1
+                is ClientesGala.Item.Renglon -> i--
+            }
         }
         return -1
     }
 
-    /** La siguiente cabecera después de `pos` (o −1). */
+    /** La siguiente cabecera (o pie, que también cierra el grupo) después de `pos` (o −1). */
     fun siguienteCabeza(pos: Int): Int {
-        for (i in (pos + 1) until items.size) if (items[i] is ClientesGala.Item.Grupo) return i
+        for (i in (pos + 1) until items.size) if (items[i] !is ClientesGala.Item.Renglon) return i
         return -1
     }
 
@@ -126,18 +139,28 @@ class CarteraGalaAdapter(
     override fun getItemViewType(position: Int): Int = when (items[position]) {
         is ClientesGala.Item.Grupo -> TIPO_GRUPO
         is ClientesGala.Item.Renglon -> TIPO_RENGLON
+        is ClientesGala.Item.Pie -> TIPO_PIE
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inf = LayoutInflater.from(parent.context)
-        return if (viewType == TIPO_GRUPO) Cabeza(inf.inflate(R.layout.cr_gala_cabeza, parent, false))
-        else Fila(inf.inflate(R.layout.cr_gala_fila, parent, false))
+        return when (viewType) {
+            TIPO_GRUPO -> Cabeza(inf.inflate(R.layout.cr_gala_cabeza, parent, false))
+            TIPO_PIE -> PieVista(TextView(parent.context).apply {
+                layoutParams = RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT)
+            })
+            else -> Fila(inf.inflate(R.layout.cr_gala_fila, parent, false))
+        }
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val it = items[position]) {
             is ClientesGala.Item.Grupo -> {
                 pintarCabeza(holder.itemView, it, guia, derechaDp, cuentas[position])
+                GalaMov.quieta(holder.itemView)
+            }
+            is ClientesGala.Item.Pie -> {
+                (holder as PieVista).pintar(it)
                 GalaMov.quieta(holder.itemView)
             }
             is ClientesGala.Item.Renglon -> {
@@ -153,6 +176,56 @@ class CarteraGalaAdapter(
     }
 
     inner class Cabeza(v: View) : RecyclerView.ViewHolder(v)
+
+    /**
+     * v479 · El pie de «Escribir hoy»: la línea de los ya escritos (la
+     * palomita, tenue) o el botón «Quitar a todos los de hoy» (borde rosa,
+     * 52 dp, el bote). Lo que dicen, ClientesGala.armar.
+     */
+    inner class PieVista(private val tv: TextView) : RecyclerView.ViewHolder(tv) {
+        fun pintar(p: ClientesGala.Item.Pie) {
+            val ctx = tv.context
+            val lp = tv.layoutParams as? RecyclerView.LayoutParams
+                ?: RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT)
+            lp.marginStart = Gala.dp(ctx, 20f)
+            lp.marginEnd = Gala.dp(ctx, derechaDp)
+            lp.topMargin = Gala.dp(ctx, if (p.boton) 10f else 4f)
+            lp.bottomMargin = Gala.dp(ctx, if (p.boton) 22f else 8f)
+            tv.layoutParams = lp
+            tv.contentDescription = p.leer
+            if (p.boton) {
+                val rosa = ContextCompat.getColor(ctx, R.color.gala_rosa)
+                tv.setTextAppearance(R.style.TextAppearance_Gala_Texto)
+                tv.typeface = Gala.sansSemi(ctx)
+                tv.setTextColor(rosa)
+                tv.text = GalaEscribir.conIcono(ctx, p.texto, R.drawable.gala_ic_basura, rosa)
+                tv.gravity = Gravity.CENTER
+                tv.minHeight = Gala.dp(ctx, 52f)
+                tv.setPadding(Gala.dp(ctx, 16f), Gala.dp(ctx, 10f), Gala.dp(ctx, 16f), Gala.dp(ctx, 10f))
+                tv.background = RippleDrawable(ColorStateList.valueOf(Gala.conAlfa(rosa, 0x33)), GradientDrawable().apply {
+                    cornerRadius = Gala.dpF(ctx, 26f)
+                    setStroke(Gala.dp(ctx, 1.5f), Gala.conAlfa(rosa, 0x99))
+                }, null)
+                tv.isClickable = true
+                tv.isFocusable = true
+                tv.setOnClickListener {
+                    it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    alQuitarTodos()
+                }
+            } else {
+                val salvia = ContextCompat.getColor(ctx, R.color.gala_salvia)
+                tv.setTextAppearance(R.style.TextAppearance_Gala_Nota)
+                tv.text = GalaEscribir.conIcono(ctx, p.texto, R.drawable.gala_ic_palomita, salvia, 15f)
+                tv.gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                tv.minHeight = 0
+                tv.setPadding(Gala.dp(ctx, 4f), Gala.dp(ctx, 4f), 0, Gala.dp(ctx, 4f))
+                tv.background = null
+                tv.setOnClickListener(null)
+                tv.isClickable = false
+                tv.isFocusable = false
+            }
+        }
+    }
 
     inner class Fila(v: View) : RecyclerView.ViewHolder(v) {
         private val fila = v
@@ -190,9 +263,11 @@ class CarteraGalaAdapter(
             GalaPiezas.joya(joya, GalaJoyas.color(ctx, if (sinZona) null else r.zona), sinZona)
             nombre.text = r.nombre
 
-            when (r.etiqueta) {
-                "VENCIDO" -> etiquetar(ContextCompat.getColor(ctx, R.color.gala_rosa), r.etiqueta)
-                "LIQUIDADO" -> etiquetar(ContextCompat.getColor(ctx, R.color.gala_salvia), r.etiqueta)
+            when {
+                r.etiqueta == "VENCIDO" -> etiquetar(ContextCompat.getColor(ctx, R.color.gala_rosa), r.etiqueta)
+                r.etiqueta == "LIQUIDADO" -> etiquetar(ContextCompat.getColor(ctx, R.color.gala_salvia), r.etiqueta)
+                // v479 · Los de antes en «Escribir hoy»: «DE AYER», «DEL LUN 13» (EscribirManana.etiqueta), en fucsia.
+                r.etiqueta == "DE AYER" || r.etiqueta.startsWith("DEL ") -> etiquetar(GalaEscribir.fucsia(ctx), r.etiqueta)
                 else -> etiqueta.visibility = View.GONE
             }
             if (r.verZona) {

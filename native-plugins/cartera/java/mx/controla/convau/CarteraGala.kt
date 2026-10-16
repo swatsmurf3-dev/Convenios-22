@@ -61,6 +61,13 @@ class CarteraGala(private val act: CarteraSheet) {
          */
         @Volatile @JvmStatic var buscarAlAbrir = false
 
+        /**
+         * v479 · El renglón «Para escribir hoy» de Hoy: Clientes abre con ese
+         * filtro puesto. Lo pone Hoy antes de cambiar de pestaña y se apaga al
+         * usarlo (alVolver).
+         */
+        @Volatile @JvmStatic var filtroAlAbrir: ClientesGala.Filtro? = null
+
         /** v469 · Solo las fotos de Paparazzi lo fijan: el «ahora» de los filtros por contacto. */
         @Volatile @JvmStatic var relojFijo: Long? = null
     }
@@ -121,6 +128,13 @@ class CarteraGala(private val act: CarteraSheet) {
     private val atSinMensaje = act.findViewById<View>(R.id.crgAtSinMensaje)
     private val atPendiente = act.findViewById<View>(R.id.crgAtPendiente)
     private val atCompletar = act.findViewById<View>(R.id.crgAtCompletar)
+    // v479 · «Para escribir hoy» (Gala.ESCRIBIR_MANANA).
+    private val atEscribir = act.findViewById<View>(R.id.crgAtEscribir)
+    private val ateCifra = act.findViewById<TextView>(R.id.crgAteCifra)
+    private val ateDe = act.findViewById<TextView>(R.id.crgAteDe)
+    private val ateTitulo = act.findViewById<TextView>(R.id.crgAteTitulo)
+    private val ateSub = act.findViewById<TextView>(R.id.crgAteSub)
+    private val ateIcono = act.findViewById<ImageView>(R.id.crgAteIcono)
     // v445 · Las pestañas de hoy y «Donde ibas» (Gala.MARCAS_HOY).
     private val pestanas = act.findViewById<View>(R.id.crgPestanas)
     /** v469 · La fila de filtros por contacto (Gala.FILTROS_CONTACTO); los botones los arma montarChips. */
@@ -194,6 +208,7 @@ class CarteraGala(private val act: CarteraSheet) {
         conSeguimiento = { hoyFiltro == ClientesGala.Hoy.ESCRITOS || filtro == ClientesGala.Filtro.ESCRITOS },
         sinDeuda = { c -> sinDeudaDe(c) },
         nota = { c -> notaDe(c) },
+        alQuitarTodos = { pedirQuitarTodos() },
     )
 
     // ── v469 · Lo que piden los filtros por contacto ─────────────────
@@ -251,14 +266,127 @@ class CarteraGala(private val act: CarteraSheet) {
             escrito = { c -> semanas.marca(c).hecho },
             sinDeuda = { c -> sinDeudaDe(c) != null },
             convenio = { c -> ClientesGala.esConvenio(datoFiltro(c)?.tipo) },
+            apartado = { c -> apartadoDe(c, ahora) },
         )
+    }
+
+    // ── v479 · «Escribirle mañana» (Gala.ESCRIBIR_MANANA) ───────────
+
+    /** De la cartera cruda (por identidad): la marca `escribirManana` de cada apartado. */
+    private var crudosEscribir: Any? = null
+    private var marcas: Map<String, EscribirManana.Marca> = emptyMap()
+
+    /** La marca del cliente (EscribirManana.leer); null si no está apartado o sin el interruptor. */
+    private fun marcaDe(c: ClientesGala.Cli): EscribirManana.Marca? {
+        if (!Gala.ESCRIBIR_MANANA) return null
+        return try {
+            val crudos = FirebaseNativeBridge.clientesCrudosParaEspejo() ?: return null
+            if (crudos !== crudosEscribir) {
+                val m = HashMap<String, EscribirManana.Marca>()
+                for ((k, v) in crudos) EscribirManana.leer(v[EscribirManana.CAMPO])?.let { m[k] = it }
+                marcas = m
+                crudosEscribir = crudos
+            }
+            marcas[c.clienteId]
+        } catch (err: Throwable) {
+            Traza.anota("CarteraGala.marca", err)
+            null
+        }
+    }
+
+    /** Dónde va el cliente apartado (EscribirManana.estado): con sus intentos, que dicen si ya le escribió. */
+    private fun apartadoDe(c: ClientesGala.Cli, ahora: Long): EscribirManana.Estado? {
+        val m = marcaDe(c) ?: return null
+        return EscribirManana.estado(m, intentosDe(c), ahora, zonaHoraria)
+    }
+
+    /** Las cuentas de la tarjeta de «Para atender»: cada cliente de la cartera una vez. */
+    private fun resumenEscribir(): EscribirManana.Resumen {
+        val ahora = relojFijo ?: System.currentTimeMillis()
+        val vistos = HashSet<String>()
+        val estados = ArrayList<EscribirManana.Estado>()
+        for (c in completos) {
+            if (c.eco || !vistos.add(c.clienteId)) continue
+            apartadoDe(c, ahora)?.let { estados.add(it) }
+        }
+        return EscribirManana.resumenDe(estados, zonaHoraria)
+    }
+
+    /**
+     * «Quitar a todos los de hoy»: pregunta antes (en la ventana de Gala) y quita la marca de los que faltan.
+     * Solo los de la lista abierta: dentro de una zona, los de esa zona (los mismos que cuenta el botón).
+     */
+    private fun pedirQuitarTodos() {
+        val ahora = relojFijo ?: System.currentTimeMillis()
+        val ids = LinkedHashSet<String>()
+        for (c in completosDeLaLista()) {
+            if (EscribirManana.pendiente(apartadoDe(c, ahora)?.cuando)) ids.add(c.clienteId)
+        }
+        if (ids.isEmpty()) {
+            avisar("Ya no falta nadie de hoy en la lista")
+            return
+        }
+        try {
+            android.app.AlertDialog.Builder(act, R.style.Theme_GalaDialogo)
+                .setTitle(EscribirManana.confirmarTitulo(ids.size))
+                .setMessage(EscribirManana.CONFIRMAR_TEXTO)
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Quitar") { _, _ -> quitarTodos(ids.toList()) }
+                .show()
+        } catch (err: Throwable) {
+            Traza.anota("CarteraGala.quitarTodos", err)
+            avisar("No se pudo abrir la pregunta (" + (err.message ?: err.javaClass.simpleName) + ").")
+        }
+    }
+
+    /** Una sola escritura a `clientes`: la marca de cada uno, en null (se borra). */
+    private fun quitarTodos(ids: List<String>) {
+        val rutas = LinkedHashMap<String, Any?>()
+        for (id in ids) rutas[id + "/" + EscribirManana.CAMPO] = null
+        val em = FirebaseNativeBridge.escribir("update", "clientes", rutas) { error ->
+            if (error != null) {
+                Traza.anota("CarteraGala.quitarTodos", error)
+                act.runOnUiThread { avisar("No se pudieron quitar: $error") }
+            }
+        }
+        if (em.motivo != null) {
+            Traza.anota("CarteraGala.quitarTodos", em.motivo ?: "")
+            avisar("No se pudieron quitar: " + em.motivo)
+            return
+        }
+        avisar(EscribirManana.avisoQuitados(ids.size))
+    }
+
+    /** Un aviso abajo, sobre Clientes. */
+    private fun avisar(texto: String) {
+        try {
+            com.google.android.material.snackbar.Snackbar.make(raiz, texto, com.google.android.material.snackbar.Snackbar.LENGTH_LONG).show()
+        } catch (err: Throwable) {
+            Traza.anota("CarteraGala.avisar", err)
+        }
     }
 
     /** v469 · En «Para volver a escribir», cada renglón dice cuándo fue su último intento. */
     private fun notaDe(c: ClientesGala.Cli): MarcasHoy.Linea? {
+        if (Gala.FILTROS_CONTACTO && filtro == ClientesGala.Filtro.ESCRIBIR_HOY && modo == Modo.LISTA) return notaEscribir(c)
         if (!Gala.FILTROS_CONTACTO || filtro != ClientesGala.Filtro.VOLVER || modo != Modo.LISTA) return null
         val (corto, leer) = ClientesGala.notaVolver(intentosDe(c), relojFijo ?: System.currentTimeMillis(), zonaHoraria) ?: return null
         return MarcasHoy.Linea(corto, MarcasHoy.Icono.RELOJ, false, leer)
+    }
+
+    /**
+     * v479 · En «Escribir hoy»: «Apartado anoche» con el separador o, si todavía
+     * descansa (la regla de los 3 días), «Descansa hasta el miércoles 14» en ámbar.
+     */
+    private fun notaEscribir(c: ClientesGala.Cli): MarcasHoy.Linea? {
+        val m = marcaDe(c) ?: return null
+        val ahora = relojFijo ?: System.currentTimeMillis()
+        val intentos = intentosDe(c)
+        EscribirManana.descansa(intentos, ahora, zonaHoraria)?.let {
+            return MarcasHoy.Linea(it, MarcasHoy.Icono.RELOJ, false, it, ambar = true)
+        }
+        val t = EscribirManana.nota(m, ahora, zonaHoraria)
+        return MarcasHoy.Linea(t, MarcasHoy.Icono.SEPARADOR, false, t)
     }
 
     /** v469 · Los clientes de la lista abierta SIN búsqueda ni filtros: los números de la fila. */
@@ -478,6 +606,11 @@ class CarteraGala(private val act: CarteraSheet) {
         if (buscarAlAbrir) {
             buscarAlAbrir = false
             enfocarBuscador()
+        }
+        // v479 · El renglón «Para escribir hoy» de Hoy.
+        filtroAlAbrir?.let { f ->
+            filtroAlAbrir = null
+            if (Gala.FILTROS_CONTACTO) abrirLista(ClientesGala.Lista.TODOS, filtroInicial = f)
         }
     }
 
@@ -1047,6 +1180,19 @@ class CarteraGala(private val act: CarteraSheet) {
             "Por completar", "sin teléfono o sin zona") {
             abrirLista(ClientesGala.Lista.COMPLETAR)
         }
+        // v479 · «Para escribir hoy»: a lo ancho, en fucsia; abre la lista con su filtro.
+        if (Gala.ESCRIBIR_MANANA && Gala.FILTROS_CONTACTO) {
+            atEscribir.visibility = View.VISIBLE
+            atEscribir.background = GalaEscribir.fondoVelo(ctx, 22f)
+            ateCifra.setTextColor(GalaEscribir.fucsia(ctx))
+            ateIcono.setColorFilter(GalaEscribir.fucsia(ctx))
+            atEscribir.setOnClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                abrirLista(ClientesGala.Lista.TODOS, filtroInicial = ClientesGala.Filtro.ESCRIBIR_HOY)
+            }
+        } else {
+            atEscribir.visibility = View.GONE
+        }
     }
 
     private fun pintarAtender() {
@@ -1065,6 +1211,15 @@ class CarteraGala(private val act: CarteraSheet) {
         }
         poner(atPendiente, pendientes, "pendientes de hoy y atrasados")
         poner(atCompletar, a.porCompletar, "por completar: sin teléfono o sin zona")
+        if (Gala.ESCRIBIR_MANANA && Gala.FILTROS_CONTACTO) {
+            val t = EscribirManana.tarjeta(resumenEscribir(), zonaHoraria)
+            ateCifra.text = t.cifra
+            ateDe.text = t.de
+            ateDe.visibility = if (t.de.isEmpty()) View.GONE else View.VISIBLE
+            ateTitulo.text = t.titulo
+            ateSub.text = t.sub
+            atEscribir.contentDescription = t.leer
+        }
     }
 
     // ═════════════════════════════════════════════════════════════════
@@ -1182,6 +1337,7 @@ class CarteraGala(private val act: CarteraSheet) {
     private fun montarChips() {
         if (!Gala.FILTROS_CONTACTO) return
         for (f in ClientesGala.Filtro.values()) {
+            if (f == ClientesGala.Filtro.ESCRIBIR_HOY && !Gala.ESCRIBIR_MANANA) continue
             val v = TextView(ctx).apply {
                 setTextAppearance(R.style.TextAppearance_Gala_NombreChico)
                 textSize = 13f
