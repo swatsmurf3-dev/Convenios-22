@@ -1841,9 +1841,13 @@ console.log('\nK · r3: lo de la fase real 1 (PAX, «Qué buscas», la entrada, 
     const eP = entradaCon({ oferta: OF, montoManual: 760 }, { nombre: 'ANA KAREN LOPEZ GARZA', numCliente: '01-01-09308-1774748' });
     const prP = conEjemplos(eP, MANANA_K);
     const sP = prP.systemPrompt;
-    ok(prP.gestor.forma === 'angel' && !/PAX/.test(sP) && /Le tengo autorizada una oferta para su cuenta: «…»/.test(sP) && /origen="lo autorizado para su cuenta"/.test(sP)
-       && /si no, lo que tienes autorizado para su cuenta/.test(secK(sP, 'Qué buscas')) && trasEj(sP, 'le dices lo que tienes autorizado para su cuenta (abajo), en su propia oración'),
-      'con oferta: el prompt no dice «PAX» en ningún lado; «lo que tienes autorizado para su cuenta», en su propia oración, con el marco de la v459 de ejemplo', (sP.match(/.{40}PAX.{40}/) || [''])[0]);
+    // (v478 · «regulariza» es una campaña: con CAMPANA_V478, la campaña explicada —campana-v478.mjs—
+    // en lugar de la oración con el marco de la v459; lo demás, igual.)
+    const V478 = !!P.CAMPANA_V478 && !!P.esCampanaV478 && P.esCampanaV478(OF);
+    ok(prP.gestor.forma === 'angel' && !/PAX/.test(sP) && (V478 || /Le tengo autorizada una oferta para su cuenta: «…»/.test(sP)) && /origen="lo autorizado para su cuenta"/.test(sP)
+       && /si no, lo que tienes autorizado para su cuenta/.test(secK(sP, 'Qué buscas'))
+       && trasEj(sP, V478 ? 'le explicas la campaña de regularización que tienes autorizada para su cuenta (abajo)' : 'le dices lo que tienes autorizado para su cuenta (abajo), en su propia oración'),
+      `con oferta: el prompt no dice «PAX» en ningún lado; «lo que tienes autorizado para su cuenta», ${V478 ? 'como campaña explicada (v478)' : 'en su propia oración, con el marco de la v459 de ejemplo'}`, (sP.match(/.{40}PAX.{40}/) || [''])[0]);
     const d19 = 'Buenos días, señorita Ana. Soy Angel Ubaldo, gestor de cobranza de Banco Azteca. Estoy por su sector durante el día y quise escribirle antes de continuar porque su cuenta *#01-01-09308-1774748* todavía me aparece con un atraso de *$760*. Más que nada quería saber cómo va con su pago. Si ya realizó el depósito, envíeme su comprobante para revisarlo; si no, le ofreces lo autorizado en el PAX: hoy regulariza con $1,210 y con eso cubre su atraso al día de hoy y su próximo pago semanal también queda cubierto, y puedo pasar a su domicilio. Que tenga un excelente día.';
     const gr19 = revisar(d19, eP, prP.gestor);
     ok(!gr19.ok && /PAX es tu sistema/.test(todo(gr19)), 'd19 de la fase real 1 («si no, le ofreces lo autorizado en el PAX») → crítico', todo(gr19).slice(0, 300));
