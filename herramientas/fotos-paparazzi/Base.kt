@@ -62,6 +62,20 @@ abstract class Base(modoSol: Boolean = false) {
      * apartarlo), uno ya escrito hoy y dos para mañana. La cartera cruda queda
      * con sus marcas y los intentos, en el almacén de GalaEstado.
      */
+    /**
+     * v480 · La noche: solo apartados para mañana (el 6/10, apartados hace una hora), sin nada para hoy.
+     * Es lo que ve el gestor mientras aparta en su casa.
+     */
+    fun ponerApartadosDeNoche(ids: List<String>) {
+        val a = CarteraDePrueba.AHORA
+        val marcas = ids.associateWith { mapOf<String, Any>("el" to "6/10/2026", "ms" to a - 3_600_000L) }
+        val lista = CarteraDePrueba.crudos.map { (k, v) ->
+            val m = marcas[k]
+            if (m == null) k to v else k to (v + (mx.controla.convau.EscribirManana.CAMPO to m))
+        }
+        Montaje.poner(FirebaseNativeBridge, "clientesCrudos", lista)
+    }
+
     fun ponerApartados(ids: List<String>): Map<String, List<String>> {
         require(ids.size >= 8) { "hacen falta 8 clientes para apartar y llegaron " + ids.size }
         val a = CarteraDePrueba.AHORA

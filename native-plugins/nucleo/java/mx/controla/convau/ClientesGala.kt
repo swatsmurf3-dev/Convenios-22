@@ -107,6 +107,8 @@ object ClientesGala {
         val convenio: (Cli) -> Boolean,
         /** v479 · Su «Escribirle mañana» (EscribirManana.estado); null = no está apartado. */
         val apartado: (Cli) -> EscribirManana.Estado? = { null },
+        /** v480 · Los apartados se quedan hasta quitarlos, escritos o no (EscribirManana.HASTA_QUITARLO). */
+        val hastaQuitarlo: Boolean = EscribirManana.HASTA_QUITARLO,
     )
 
     /** Cómo se ve la cabecera de un grupo. */
@@ -234,7 +236,7 @@ object ClientesGala {
     /** ¿Lo deja pasar el filtro? */
     fun deja(f: Filtro, c: Cli, k: Criterios): Boolean = when (f) {
         Filtro.TODOS -> true
-        Filtro.ESCRIBIR_HOY -> EscribirManana.pendiente(k.apartado(c)?.cuando)
+        Filtro.ESCRIBIR_HOY -> k.apartado(c)?.enLista == true
         Filtro.VOLVER -> k.volver(c)
         Filtro.PAGAN_HOY -> k.paganHoy(c)
         Filtro.ESCRITOS -> k.escrito(c)
@@ -508,15 +510,17 @@ object ClientesGala {
             agregar(cab, filas, conEtiqueta, lista != Lista.ZONA && tipo != Cabeza.ZONA)
         }
         // v479 · «Escribir hoy»: los ya escritos de hoy, el botón para quitar a los que faltan y los de mañana.
+        // v480 · Con hastaQuitarlo los escritos siguen en la lista (sin la línea) y el botón quita a todos.
+        val hasta = criterios?.hastaQuitarlo ?: EscribirManana.HASTA_QUITARLO
         val resumen = if (escribir) EscribirManana.resumenDe(estados.values.toList(), zonaHoraria) else null
         if (resumen != null && !buscando) {
-            if (resumen.escritosHoy > 0) {
+            if (resumen.escritosHoy > 0 && !hasta) {
                 val t = EscribirManana.yaEscritos(resumen.escritosHoy)
                 items.add(Item.Pie(t, false, t))
             }
             if (ordenados.isNotEmpty()) {
-                items.add(Item.Pie(EscribirManana.BOTON_QUITAR, true,
-                    EscribirManana.BOTON_QUITAR + ": " + EscribirManana.confirmarTitulo(ordenados.size)))
+                val boton = EscribirManana.botonQuitar(hasta)
+                items.add(Item.Pie(boton, true, boton + ": " + EscribirManana.confirmarTitulo(ordenados.size, hasta)))
             }
             if (deManana.isNotEmpty()) {
                 val filas = ordenar(deManana)

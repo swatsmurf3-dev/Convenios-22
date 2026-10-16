@@ -259,9 +259,10 @@ object HoyContacto {
         }
         val anilloTotal = if (conRuta) base.paradas.size else contactadosHoy + ordenadas.sumOf { it.faltan }
         // v479 · «Para escribir hoy»: solo los apartados piden sus intentos (son pocos).
+        // v480 · También con solo los de mañana: en la noche se ven los que va apartando.
         val escribir = if (!conEscribir) null else EscribirManana.resumen(
             clientes.filter { it.escribir != null }.map { it.escribir to intentos(it.clienteId, it.telefono) }, ahoraMs, zona,
-        ).takeIf { it.total > 0 }
+        ).takeIf { it.total > 0 || it.manana > 0 }
         return base.copy(
             vacio = false,
             titulo = titulo,

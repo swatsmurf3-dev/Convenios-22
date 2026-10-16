@@ -1767,12 +1767,31 @@ nativa) y solo si hoy tiene apartados (escritos o no):
 - a la derecha, en fucsia, cuántos faltan y «DE 8»;
 - al tocarlo, Clientes con el filtro «Escribir hoy» (`CarteraGala.filtroAlAbrir`).
 - No cambia la cifra grande ni las zonas: los apartados siguen donde estaban.
+- Con `HASTA_QUITARLO` en false (la v479), de noche: si no falta nadie de hoy y hay apartados para
+  mañana, el renglón dice «Para mañana · los que apartaste para el viernes 16»; con pendientes de hoy,
+  abajo «y 6 para mañana» (`EscribirManana.renglon`).
+
+**v480 · Hasta que los quites (`EscribirManana.HASTA_QUITARLO`).** Angel apartó de noche y no vio la
+lista; luego pidió: «Que salgan siempre no al día siguiente, hasta que yo los borre». Desde la v480:
+- al apartarlo sale **de una vez** en «Para escribir hoy» (Hoy, «Para atender» y el filtro), sin esperar
+  al día siguiente;
+- **se queda hasta que lo quite**: «Quitar» en su ficha o «Quitar a todos» al final de la lista (antes
+  «Quitar a todos los de hoy»), que pregunta «¿Quitar a los 6 de la lista?»;
+- **escribirle no lo saca**: cuenta en «ya les escribiste» («Te faltan 4 de 6») y su renglón lo dice (la
+  marca de hoy, «WhatsApp 10:32», con el renglón apagado; de días antes, «Descansa hasta…»). Su ficha
+  sigue «Para escribirle … · Quitar»;
+- ya no hay «DE AYER», «PARA MAÑANA» ni la línea «Ya les escribiste a 3 · están en «Escritos hoy»».
+- El número del filtro cuenta a todos los de la lista. El dato no cambia (`{el, ms}`): `el` se sigue
+  guardando y lo dice la ficha.
+- `HASTA_QUITARLO` en false = la v479 (al día siguiente; se van al escribirles), con lo de noche de arriba.
 
 **Clientes · «Para atender».** Una tarjeta a lo ancho, encima de las cuatro de siempre, con el borde y la
 cifra en fucsia:
 - con apartados para hoy: «5 de 8 · Para escribir hoy · los que apartaste» (si ya les escribió a
   alguno, «ya les escribiste a 3»);
 - sin nada para hoy y con apartados para mañana: «6 · Para mañana · los que apartaste para el jueves 16»;
+  con `HASTA_QUITARLO` en false, también si ya les escribió a todos los de hoy, y con pendientes de hoy,
+  abajo «y 6 para mañana» (con `HASTA_QUITARLO`, la v480, no hay «para mañana»: ya están en la lista);
 - sin nada: «0 · Para escribir hoy · apártalos desde su ficha».
 - Al tocarla, la lista con el filtro «Escribir hoy».
 
@@ -2001,3 +2020,7 @@ filtro. Las marcas guardadas se quedan en Firebase sin efecto.
 - **v479 · Fucsia.** El lila ya es «Pendientes» en la misma pantalla y el turquesa es «Sin deuda».
 - **v479 · «Para mañana» al final de la misma lista, y el botón no lo toca.** En la noche se revisa la
   lista del día siguiente en el mismo lugar; «Quitar a todos» es para los que se quedaron de hoy.
+- **v480 · Hasta que los quite, no al día siguiente.** Se aparta en la noche, en casa: una lista que solo
+  salía al día siguiente parecía que no guardaba nada, y una que se vacía sola al escribirles no es el
+  cuaderno. Lo pidió Angel: salen de una vez y se quedan hasta que él los quite. Que ya le escribió se
+  ve en el renglón y en las cuentas, no sacándolo.
