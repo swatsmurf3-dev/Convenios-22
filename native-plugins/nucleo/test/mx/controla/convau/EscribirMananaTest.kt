@@ -54,28 +54,30 @@ class EscribirMananaTest {
         val rara = EscribirManana.leer(mapOf("el" to "31/2/2026", "ms" to 5L))
         assertNull(EscribirManana.cuando(rara, emptyList(), ahora, zona))
         assertNull(EscribirManana.estado(rara, emptyList(), ahora, zona))
+        assertNull(EscribirManana.estado(rara, emptyList(), ahora, zona, hasta = false))
     }
 
+    /** La v479 (HASTA_QUITARLO en false): al otro día, se van al escribirles, los de antes con su etiqueta. */
     @Test fun dondeVa() {
-        assertEquals(EscribirManana.Cuando.HOY, EscribirManana.cuando(deAnoche, emptyList(), ahora, zona))
+        assertEquals(EscribirManana.Cuando.HOY, EscribirManana.cuando(deAnoche, emptyList(), ahora, zona, hasta = false))
         // Un escrito o un WhatsApp después de apartarlo lo saca.
-        assertNull(EscribirManana.cuando(deAnoche, listOf(intento(Contacto.Tipo.ESCRITO, ms(16, 10, 9))), ahora, zona))
-        assertNull(EscribirManana.cuando(deAnoche, listOf(intento(Contacto.Tipo.WHATSAPP, ms(16, 10, 9))), ahora, zona))
+        assertNull(EscribirManana.cuando(deAnoche, listOf(intento(Contacto.Tipo.ESCRITO, ms(16, 10, 9))), ahora, zona, hasta = false))
+        assertNull(EscribirManana.cuando(deAnoche, listOf(intento(Contacto.Tipo.WHATSAPP, ms(16, 10, 9))), ahora, zona, hasta = false))
         // La vista y el recado no; lo de antes de apartarlo, tampoco.
         assertEquals(EscribirManana.Cuando.HOY, EscribirManana.cuando(deAnoche, listOf(
             intento(Contacto.Tipo.VISTA, ms(16, 10, 9)), intento(Contacto.Tipo.RECADO, ms(16, 10, 9, 30)),
             intento(Contacto.Tipo.ESCRITO, ms(15, 10, 12)),
-        ), ahora, zona))
+        ), ahora, zona, hasta = false))
         // Su día ya pasó y no le escribió: de antes, con su etiqueta.
         val deAyer = EscribirManana.Marca("15/10/2026", ms(14, 10, 21))
-        assertEquals(EscribirManana.Cuando.ANTES, EscribirManana.cuando(deAyer, emptyList(), ahora, zona))
+        assertEquals(EscribirManana.Cuando.ANTES, EscribirManana.cuando(deAyer, emptyList(), ahora, zona, hasta = false))
         assertEquals("DE AYER", EscribirManana.etiqueta(deAyer, ahora, zona))
         val delMartes = EscribirManana.Marca("13/10/2026", ms(12, 10, 20))
         assertEquals("DEL MAR 13", EscribirManana.etiqueta(delMartes, ahora, zona))
         assertEquals("", EscribirManana.etiqueta(deAnoche, ahora, zona))
         // Apartado hoy en la noche: para mañana.
         val paraManana = EscribirManana.Marca("17/10/2026", ms(16, 10, 22))
-        assertEquals(EscribirManana.Cuando.MANANA, EscribirManana.cuando(paraManana, emptyList(), ms(16, 10, 23), zona))
+        assertEquals(EscribirManana.Cuando.MANANA, EscribirManana.cuando(paraManana, emptyList(), ms(16, 10, 23), zona, hasta = false))
         assertTrue(EscribirManana.pendiente(EscribirManana.Cuando.HOY))
         assertTrue(EscribirManana.pendiente(EscribirManana.Cuando.ANTES))
         assertFalse(EscribirManana.pendiente(EscribirManana.Cuando.MANANA))
@@ -84,15 +86,15 @@ class EscribirMananaTest {
 
     @Test fun escritosDeHoy() {
         val hoy = listOf(intento(Contacto.Tipo.ESCRITO, ms(16, 10, 9)))
-        assertTrue(EscribirManana.escritoHoy(deAnoche, hoy, ahora, zona))
+        assertTrue(EscribirManana.escritoHoy(deAnoche, hoy, ahora, zona, hasta = false))
         // Le escribió esa misma noche, después de apartarlo: ya no va, pero no es de hoy.
         val esaNoche = listOf(intento(Contacto.Tipo.ESCRITO, ms(15, 10, 23)))
-        assertNull(EscribirManana.cuando(deAnoche, esaNoche, ahora, zona))
-        assertFalse(EscribirManana.escritoHoy(deAnoche, esaNoche, ahora, zona))
+        assertNull(EscribirManana.cuando(deAnoche, esaNoche, ahora, zona, hasta = false))
+        assertFalse(EscribirManana.escritoHoy(deAnoche, esaNoche, ahora, zona, hasta = false))
         // Los de mañana no cuentan en lo de hoy.
         val paraManana = EscribirManana.Marca("17/10/2026", ms(16, 10, 8))
-        assertFalse(EscribirManana.escritoHoy(paraManana, hoy, ahora, zona))
-        val e = EscribirManana.estado(deAnoche, hoy, ahora, zona)!!
+        assertFalse(EscribirManana.escritoHoy(paraManana, hoy, ahora, zona, hasta = false))
+        val e = EscribirManana.estado(deAnoche, hoy, ahora, zona, hasta = false)!!
         assertNull(e.cuando)
         assertTrue(e.escritoHoy)
     }
@@ -105,13 +107,54 @@ class EscribirMananaTest {
             EscribirManana.Marca("17/10/2026", ms(16, 10, 8)) to emptyList(),
             EscribirManana.Marca("18/10/2026", ms(16, 10, 8)) to emptyList(),
             null to emptyList(),
-        ), ahora, zona)
+        ), ahora, zona, hasta = false)
         assertEquals(2, r.faltan)
         assertEquals(1, r.escritosHoy)
         assertEquals(3, r.total)
         assertEquals(2, r.manana)
         assertEquals("17/10/2026", r.diaManana)
-        assertEquals(EscribirManana.Resumen(0, 0, 0, null), EscribirManana.resumen(emptyList(), ahora, zona))
+        assertEquals(EscribirManana.Resumen(0, 0, 0, null), EscribirManana.resumen(emptyList(), ahora, zona, hasta = false))
+    }
+
+    /** v480 · HASTA_QUITARLO: sale de una vez y se queda hasta que lo quite, aunque ya le haya escrito. */
+    @Test fun hastaQuitarlo() {
+        assertTrue(EscribirManana.HASTA_QUITARLO)
+        // Apartado esta noche para mañana: ya está en la lista, como de hoy.
+        val paraManana = EscribirManana.Marca("17/10/2026", ms(16, 10, 22))
+        val noche = ms(16, 10, 23)
+        assertEquals(EscribirManana.Cuando.HOY, EscribirManana.cuando(paraManana, emptyList(), noche, zona))
+        assertEquals(EscribirManana.Estado(EscribirManana.Cuando.HOY, false, "", "17/10/2026", enLista = true),
+            EscribirManana.estado(paraManana, emptyList(), noche, zona))
+        // De antes: sin etiqueta, sigue en la lista.
+        val delMartes = EscribirManana.Marca("13/10/2026", ms(12, 10, 20))
+        assertEquals(EscribirManana.Estado(EscribirManana.Cuando.HOY, false, "", "13/10/2026", enLista = true),
+            EscribirManana.estado(delMartes, emptyList(), ahora, zona))
+        // Ya le escribió (hoy o ayer, después de apartarlo): sigue en la lista y cuenta como escrito.
+        val ayer = listOf(intento(Contacto.Tipo.WHATSAPP, ms(15, 10, 23)))
+        val e = EscribirManana.estado(deAnoche, ayer, ahora, zona)!!
+        assertNull(e.cuando)
+        assertTrue(e.escritoHoy)
+        assertTrue(e.enLista)
+        // Lo de antes de apartarlo, la vista y el recado no lo cuentan como escrito.
+        val noCuenta = listOf(intento(Contacto.Tipo.ESCRITO, ms(15, 10, 12)), intento(Contacto.Tipo.VISTA, ms(16, 10, 9)),
+            intento(Contacto.Tipo.RECADO, ms(16, 10, 9, 30)))
+        assertFalse(EscribirManana.estado(deAnoche, noCuenta, ahora, zona)!!.escritoHoy)
+        // Las cuentas: todos los apartados, los que ya tienen mensaje y los que faltan; nada «para mañana».
+        val r = EscribirManana.resumen(listOf(
+            deAnoche to emptyList(),
+            delMartes to emptyList(),
+            deAnoche to ayer,
+            paraManana to emptyList(),
+            null to emptyList(),
+        ), ahora, zona)
+        assertEquals(EscribirManana.Resumen(3, 1, 0, null), r)
+        assertEquals(4, r.total)
+        // El botón de la lista quita a todos, escritos o no.
+        assertEquals("Quitar a todos", EscribirManana.botonQuitar())
+        assertEquals("¿Quitar a los 4 de la lista?", EscribirManana.confirmarTitulo(4))
+        assertEquals("¿Quitar al único de la lista?", EscribirManana.confirmarTitulo(1))
+        assertEquals("Quitar a todos los de hoy", EscribirManana.botonQuitar(hasta = false))
+        assertEquals("¿Quitar a los 4 de hoy de la lista?", EscribirManana.confirmarTitulo(4, hasta = false))
     }
 
     @Test fun laLineaDelRenglon() {
@@ -210,8 +253,8 @@ class EscribirMananaTest {
         assertEquals("PARA MAÑANA", EscribirManana.grupoManana(null, zona))
         assertEquals("Ya le escribiste a 1 · está en «Escritos hoy»", EscribirManana.yaEscritos(1))
         assertEquals("Ya les escribiste a 3 · están en «Escritos hoy»", EscribirManana.yaEscritos(3))
-        assertEquals("¿Quitar de la lista al que falta hoy?", EscribirManana.confirmarTitulo(1))
-        assertEquals("¿Quitar a los 5 de hoy de la lista?", EscribirManana.confirmarTitulo(5))
+        assertEquals("¿Quitar de la lista al que falta hoy?", EscribirManana.confirmarTitulo(1, hasta = false))
+        assertEquals("¿Quitar a los 5 de hoy de la lista?", EscribirManana.confirmarTitulo(5, hasta = false))
         assertEquals("Quitaste a 5 de la lista", EscribirManana.avisoQuitados(5))
     }
 

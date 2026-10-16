@@ -141,6 +141,7 @@ class HoyContactoTest {
 
     @Test fun paraEscribirHoy() {
         // Martes 6: dos apartados para hoy (a uno ya le escribió hoy), uno de antes y uno para mañana.
+        // (Con EscribirManana.HASTA_QUITARLO, la v480.)
         val marca = { el: String, d: Int -> EscribirManana.Marca(el, ms(d, 22, 0)) }
         val clientes = listOf(
             cli("a", "Ana").copy(escribir = marca("6/10/2026", 5)),
@@ -151,14 +152,15 @@ class HoyContactoTest {
         )
         val intentos = mapOf("b" to listOf(Contacto.Intento(E, ms(6, 10, 0))))
         val d = HoyContacto.armar(base(emptyList()), clientes, { id, _ -> intentos[id] ?: emptyList() }, ahora, zona, conEscribir = true)
-        assertEquals(EscribirManana.Resumen(2, 1, 1, "7/10/2026"), d.escribir)
+        // v480 · Hasta quitarlos: los cuatro cuentan desde que se apartan (Dora también); Beto, ya escrito.
+        assertEquals(EscribirManana.Resumen(3, 1, 0, null), d.escribir)
         // Sin el interruptor, o sin nadie apartado, no hay renglón.
         assertEquals(null, HoyContacto.armar(base(emptyList()), clientes, { _, _ -> emptyList() }, ahora, zona).escribir)
         assertEquals(null, HoyContacto.armar(base(emptyList()), listOf(cli("e", "Elsa")), { _, _ -> emptyList() }, ahora, zona,
             conEscribir = true).escribir)
-        // v480 · Con solo los de mañana (apartados en la noche) sí: el renglón dice «Para mañana».
+        // v480 · Apartado en la noche para mañana: ya sale en el renglón.
         val soloManana = listOf(cli("d", "Dora").copy(escribir = marca("7/10/2026", 6)))
-        assertEquals(EscribirManana.Resumen(0, 0, 1, "7/10/2026"),
+        assertEquals(EscribirManana.Resumen(1, 0, 0, null),
             HoyContacto.armar(base(emptyList()), soloManana, { _, _ -> emptyList() }, ahora, zona, conEscribir = true).escribir)
         // La marca llega de la cartera cruda.
         val crudos = listOf("x" to mapOf<String, Any?>("nombre" to "Xóchitl", "escribirManana" to mapOf("el" to "6/10/2026", "ms" to 5L)))

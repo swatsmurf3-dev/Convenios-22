@@ -10,18 +10,22 @@ import java.util.TimeZone
  *
  * Gala.ESCRIBIR_MANANA. PLAN-GALA.md §38. Lo pidió Angel: al terminar su
  * turno, en casa, revisa a quién escribirle al día siguiente y lo anotaba
- * en un cuaderno. Desde la ficha lo aparta; al otro día salen en «Para
- * escribir hoy» (Clientes, y un renglón en Hoy) y se van yendo conforme
- * les escribe. Los que no alcanzó se quedan («DE AYER») hasta que les
- * escriba o los quite.
+ * en un cuaderno. Desde la ficha lo aparta y sale en «Para escribir hoy»
+ * (Clientes, y un renglón en Hoy).
+ *
+ * v480 · HASTA_QUITARLO (Angel: «Que salgan siempre, no al día siguiente,
+ * hasta que yo los borre»): sale de una vez y se queda hasta que lo quite
+ * («Quitar» en su ficha o «Quitar a todos»). Escribirle no lo saca: cuenta
+ * en «ya les escribiste» y su renglón lo dice. En false, la v479: al otro
+ * día, se van conforme les escribe y los de antes llevan «DE AYER».
  *
  * DATO: `escribirManana` en el cliente (Firebase): { el: "16/10/2026", ms }.
  *  · el: el día en que toca escribirle, D/M/AAAA sin ceros (CLAUDE.md §10).
  *    Apartado a las HORA_DE_CORTE o después, el día siguiente; de
  *    madrugada, ese mismo día (está planeando el día que empieza).
- *  · ms: cuándo lo apartó. Un escrito o un WhatsApp desde esa hora lo saca
- *    (la vista y el recado no: abrir la ficha o escribirle a una referencia
- *    no es escribirle a él).
+ *  · ms: cuándo lo apartó. Un escrito o un WhatsApp desde esa hora es «ya le
+ *    escribiste» (la vista y el recado no: abrir la ficha o escribirle a una
+ *    referencia no es escribirle a él).
  *
  * Nada más se guarda: dónde va cada uno (hoy, de antes, mañana o ya
  * escrito) se calcula con los intentos de ContactoLector.
@@ -32,6 +36,12 @@ object EscribirManana {
 
     /** El campo en el cliente. */
     const val CAMPO = "escribirManana"
+
+    /**
+     * v480 · Sale de una vez y se queda hasta que lo quite (Angel). false = la v479: sale el día que le
+     * toca y se va al escribirle. Las funciones lo reciben (`hasta`) para que las pruebas cubran los dos.
+     */
+    const val HASTA_QUITARLO = true
 
     /** Antes de esta hora, apartar es para ese mismo día. */
     const val HORA_DE_CORTE = 5
@@ -53,11 +63,19 @@ object EscribirManana {
 
     /**
      * Lo que Clientes necesita de un cliente con marca: dónde va (null = ya
-     * le escribió), si le escribió hoy (cuenta en «ya les escribiste»), la
-     * etiqueta de los de antes («DE AYER», «DEL LUN 13»; "" en los demás) y
-     * el día que le toca (D/M/AAAA: la cabecera de los de mañana lo dice).
+     * le escribió), si le escribió hoy (cuenta en «ya les escribiste»; con
+     * HASTA_QUITARLO, desde que lo apartó, cualquier día), la etiqueta de los
+     * de antes («DE AYER», «DEL LUN 13»; "" en los demás), el día que le toca
+     * (D/M/AAAA: la cabecera de los de mañana lo dice) y si va en la lista
+     * (v480: con HASTA_QUITARLO, siempre, aunque ya le haya escrito).
      */
-    data class Estado(val cuando: Cuando?, val escritoHoy: Boolean, val etiqueta: String, val el: String = "")
+    data class Estado(
+        val cuando: Cuando?,
+        val escritoHoy: Boolean,
+        val etiqueta: String,
+        val el: String = "",
+        val enLista: Boolean = cuando == Cuando.HOY || cuando == Cuando.ANTES,
+    )
 
     /** Las cuentas de Hoy, de la tarjeta de Clientes y de la lista. */
     data class Resumen(
@@ -147,11 +165,16 @@ object EscribirManana {
     /** ¿Le escribió (un escrito o un WhatsApp) desde que lo apartó? */
     fun yaEscrito(m: Marca, intentos: List<Contacto.Intento>): Boolean = intentos.any { escribe(it) && it.ms >= m.ms }
 
-    /** Dónde va; null si no hay marca, no se entiende o ya le escribió. */
-    fun cuando(m: Marca?, intentos: List<Contacto.Intento>, ahoraMs: Long, zona: TimeZone): Cuando? {
+    /**
+     * Dónde va; null si no hay marca, no se entiende o ya le escribió. v480: con `hasta`, todo el que
+     * no tiene mensaje desde que lo apartó es de hoy (sale de una vez, sin importar su día).
+     */
+    fun cuando(m: Marca?, intentos: List<Contacto.Intento>, ahoraMs: Long, zona: TimeZone,
+               hasta: Boolean = HASTA_QUITARLO): Cuando? {
         if (m == null) return null
         val el = deTexto(m.el, zona) ?: return null
         if (yaEscrito(m, intentos)) return null
+        if (hasta) return Cuando.HOY
         val hoy = inicio(ahoraMs, zona)
         return when {
             el > hoy -> Cuando.MANANA
@@ -163,10 +186,15 @@ object EscribirManana {
     /** ¿Va en «Para escribir hoy»? Los de hoy y los de antes. */
     fun pendiente(c: Cuando?): Boolean = c == Cuando.HOY || c == Cuando.ANTES
 
-    /** ¿Cuenta en «ya les escribiste» de hoy? Su día ya llegó y hoy le escribió, después de apartarlo. */
-    fun escritoHoy(m: Marca?, intentos: List<Contacto.Intento>, ahoraMs: Long, zona: TimeZone): Boolean {
+    /**
+     * ¿Cuenta en «ya les escribiste»? Su día ya llegó y hoy le escribió, después de apartarlo. v480: con
+     * `hasta`, le escribió después de apartarlo, cualquier día (se queda en la lista hasta que lo quite).
+     */
+    fun escritoHoy(m: Marca?, intentos: List<Contacto.Intento>, ahoraMs: Long, zona: TimeZone,
+                   hasta: Boolean = HASTA_QUITARLO): Boolean {
         if (m == null) return false
         val el = deTexto(m.el, zona) ?: return false
+        if (hasta) return yaEscrito(m, intentos)
         val hoy = inicio(ahoraMs, zona)
         if (el > hoy) return false
         return intentos.any { escribe(it) && it.ms >= m.ms && it.ms >= hoy }
@@ -184,15 +212,19 @@ object EscribirManana {
     }
 
     /** Lo que Clientes necesita de un cliente; null si no tiene marca (o no se entiende). */
-    fun estado(m: Marca?, intentos: List<Contacto.Intento>, ahoraMs: Long, zona: TimeZone): Estado? {
+    fun estado(m: Marca?, intentos: List<Contacto.Intento>, ahoraMs: Long, zona: TimeZone,
+               hasta: Boolean = HASTA_QUITARLO): Estado? {
         if (m == null || deTexto(m.el, zona) == null) return null
-        val c = cuando(m, intentos, ahoraMs, zona)
-        return Estado(c, escritoHoy(m, intentos, ahoraMs, zona), if (c == Cuando.ANTES) etiqueta(m, ahoraMs, zona) else "", m.el)
+        val c = cuando(m, intentos, ahoraMs, zona, hasta)
+        val escrito = escritoHoy(m, intentos, ahoraMs, zona, hasta)
+        if (hasta) return Estado(c, escrito, "", m.el, enLista = true)
+        return Estado(c, escrito, if (c == Cuando.ANTES) etiqueta(m, ahoraMs, zona) else "", m.el)
     }
 
     /** Cuenta a los apartados: cada uno es su marca y sus intentos. */
-    fun resumen(apartados: List<Pair<Marca?, List<Contacto.Intento>>>, ahoraMs: Long, zona: TimeZone): Resumen =
-        resumenDe(apartados.mapNotNull { (m, intentos) -> estado(m, intentos, ahoraMs, zona) }, zona)
+    fun resumen(apartados: List<Pair<Marca?, List<Contacto.Intento>>>, ahoraMs: Long, zona: TimeZone,
+                hasta: Boolean = HASTA_QUITARLO): Resumen =
+        resumenDe(apartados.mapNotNull { (m, intentos) -> estado(m, intentos, ahoraMs, zona, hasta) }, zona)
 
     /** Cuenta los estados, uno por cliente (Clientes ya los tiene calculados). */
     fun resumenDe(estados: List<Estado>, zona: TimeZone): Resumen {
@@ -225,6 +257,11 @@ object EscribirManana {
     const val TITULO_MANANA = "Para mañana"
     const val AVISO_QUITADO = "Ya no está apartado"
     const val BOTON_QUITAR = "Quitar a todos los de hoy"
+    /** v480 · Con HASTA_QUITARLO el botón quita a todos los de la lista (escritos o no). */
+    const val BOTON_QUITAR_TODOS = "Quitar a todos"
+
+    /** El botón de abajo de la lista. */
+    fun botonQuitar(hasta: Boolean = HASTA_QUITARLO): String = if (hasta) BOTON_QUITAR_TODOS else BOTON_QUITAR
     const val CONFIRMAR_TEXTO = "Solo salen de esta lista. No se borra nada de los clientes, y puedes volver a apartarlos."
     const val VACIO_TITULO = "Nadie apartado"
     const val VACIO_TEXTO = "Aquí salen los que apartas con «Escribirle mañana» en su ficha."
@@ -377,9 +414,13 @@ object EscribirManana {
     fun yaEscritos(n: Int): String =
         if (n == 1) "Ya le escribiste a 1 · está en «Escritos hoy»" else "Ya les escribiste a " + miles(n) + " · están en «Escritos hoy»"
 
-    /** La pregunta antes de quitar a todos los que faltan hoy. */
-    fun confirmarTitulo(n: Int): String =
-        if (n == 1) "¿Quitar de la lista al que falta hoy?" else "¿Quitar a los " + miles(n) + " de hoy de la lista?"
+    /** La pregunta antes de quitar a todos los que faltan hoy (v480: con `hasta`, a todos los de la lista). */
+    fun confirmarTitulo(n: Int, hasta: Boolean = HASTA_QUITARLO): String = when {
+        hasta && n == 1 -> "¿Quitar al único de la lista?"
+        hasta -> "¿Quitar a los " + miles(n) + " de la lista?"
+        n == 1 -> "¿Quitar de la lista al que falta hoy?"
+        else -> "¿Quitar a los " + miles(n) + " de hoy de la lista?"
+    }
 
     /** El aviso después de quitarlos. */
     fun avisoQuitados(n: Int): String = "Quitaste a " + miles(n) + " de la lista"

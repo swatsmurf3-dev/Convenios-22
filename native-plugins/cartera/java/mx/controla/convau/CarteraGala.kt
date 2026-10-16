@@ -313,17 +313,19 @@ class CarteraGala(private val act: CarteraSheet) {
     }
 
     /**
-     * «Quitar a todos los de hoy»: pregunta antes (en la ventana de Gala) y quita la marca de los que faltan.
-     * Solo los de la lista abierta: dentro de una zona, los de esa zona (los mismos que cuenta el botón).
+     * «Quitar a todos» (v479: «… los de hoy»): pregunta antes (en la ventana de Gala) y quita la marca de
+     * los de la lista. Solo los de la lista abierta: dentro de una zona, los de esa zona (los mismos que
+     * cuenta el botón).
      */
     private fun pedirQuitarTodos() {
         val ahora = relojFijo ?: System.currentTimeMillis()
         val ids = LinkedHashSet<String>()
         for (c in completosDeLaLista()) {
-            if (EscribirManana.pendiente(apartadoDe(c, ahora)?.cuando)) ids.add(c.clienteId)
+            // v480 · Los de la lista: con HASTA_QUITARLO, también a los que ya les escribió.
+            if (apartadoDe(c, ahora)?.enLista == true) ids.add(c.clienteId)
         }
         if (ids.isEmpty()) {
-            avisar("Ya no falta nadie de hoy en la lista")
+            avisar(if (EscribirManana.HASTA_QUITARLO) "Ya no hay nadie en la lista" else "Ya no falta nadie de hoy en la lista")
             return
         }
         try {

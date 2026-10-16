@@ -143,7 +143,9 @@ internal class FichaConsultaVista(
         diaPago = crudo["diaPago"]
         idActual = clienteId
         // v479 · Apartado y todavía sin mensaje desde que lo apartó (EscribirManana.cuando).
-        apartado = EscribirManana.leer(crudo[EscribirManana.CAMPO])?.takeIf { EscribirManana.cuando(it, intentos, ahora, zona) != null }
+        // v480 · Con HASTA_QUITARLO, apartado mientras esté en la lista, aunque ya le haya escrito.
+        apartado = EscribirManana.leer(crudo[EscribirManana.CAMPO])
+            ?.takeIf { EscribirManana.estado(it, intentos, ahora, zona)?.enLista == true }
         pintarArriba(crudo, intentos, ultimo, ahora, zona)
         pintarHistorial(intentos, zona)
         pintarReferencias(clienteId, FichaConsulta.referencias(crudo["referencias"]))

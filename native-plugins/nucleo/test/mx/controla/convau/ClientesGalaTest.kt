@@ -420,6 +420,7 @@ class ClientesGalaTest {
 
     // ── v479 · «Escribir hoy» ──────────────────────────────────────
 
+    /** La v479 (hastaQuitarlo en false): al otro día, con «DE AYER», la línea de los escritos y «PARA MAÑANA». */
     @Test fun escribirHoy() {
         // Lunes 5: Ana para hoy, Beto de antes (vencido), Caro para mañana, Dani ya escrita hoy, Eva sin apartar.
         val estados = mapOf(
@@ -429,7 +430,7 @@ class ClientesGalaTest {
             "d" to EscribirManana.Estado(null, true, "", "5/10/2026"),
         )
         val k = ClientesGala.Criterios(volver = nadie, paganHoy = nadie, escrito = nadie, sinDeuda = nadie, convenio = nadie,
-            apartado = { estados[it.clienteId] })
+            apartado = { estados[it.clienteId] }, hastaQuitarlo = false)
         val cs = listOf(cli("a", "Ana", zona = "Mainero"), cli("b", "Beto", estado = "vencido"), cli("c", "Caro"),
             cli("d", "Dani"), cli("e", "Eva"))
         assertEquals("Escribir hoy", ClientesGala.nombreFiltro(ClientesGala.Filtro.ESCRIBIR_HOY))
@@ -474,6 +475,42 @@ class ClientesGalaTest {
         assertEquals("Nadie apartado", vacia.vacioTitulo)
         assertEquals("Aquí salen los que apartas con «Escribirle mañana» en su ficha.", vacia.vacioTexto)
         assertEquals("Nadie para hoy", vacia.subtitulo)
+    }
+
+    /** v480 · Hasta quitarlos: todos los apartados en la lista, también los ya escritos; el botón quita a todos. */
+    @Test fun escribirHoyHastaQuitarlo() {
+        // Lunes 5: Ana y Caro sin mensaje (la de Caro, apartada para mañana), Dani ya escrita, Eva sin apartar.
+        val estados = mapOf(
+            "a" to EscribirManana.Estado(EscribirManana.Cuando.HOY, false, "", "5/10/2026", enLista = true),
+            "c" to EscribirManana.Estado(EscribirManana.Cuando.HOY, false, "", "6/10/2026", enLista = true),
+            "d" to EscribirManana.Estado(null, true, "", "5/10/2026", enLista = true),
+        )
+        val k = ClientesGala.Criterios(volver = nadie, paganHoy = nadie, escrito = nadie, sinDeuda = nadie, convenio = nadie,
+            apartado = { estados[it.clienteId] })
+        assertTrue(k.hastaQuitarlo)
+        val cs = listOf(cli("a", "Ana", zona = "Mainero"), cli("c", "Caro"), cli("d", "Dani"), cli("e", "Eva"))
+        // El número: los tres apartados (los escritos siguen en la lista hasta quitarlos).
+        assertEquals(3, ClientesGala.cuentaFiltros(ClientesGala.Lista.TODOS, cs, k)[ClientesGala.Filtro.ESCRIBIR_HOY])
+        assertTrue(ClientesGala.deja(ClientesGala.Filtro.ESCRIBIR_HOY, cs[2], k))
+        assertFalse(ClientesGala.deja(ClientesGala.Filtro.ESCRIBIR_HOY, cs[3], k))
+
+        val r = ClientesGala.armar(ClientesGala.Lista.TODOS, cs, null, null, "", "", ClientesGala.Mensajes.TODOS, nadie, cs.size,
+            filtro = ClientesGala.Filtro.ESCRIBIR_HOY, criterios = k, zonaHoraria = zona)
+        assertEquals("Para escribir hoy", r.titulo)
+        assertEquals("Te faltan 2 de 3 · por zona", r.subtitulo)
+        val forma = r.items.map {
+            when (it) {
+                is ClientesGala.Item.Grupo -> "G:" + it.titulo
+                is ClientesGala.Item.Renglon -> "R:" + it.cli.clienteId
+                is ClientesGala.Item.Pie -> if (it.boton) "P:botón" else "P:línea"
+            }
+        }
+        // Por zona, sin la línea de los escritos ni «PARA MAÑANA»; al final, el botón.
+        assertEquals(listOf("G:Centro", "R:c", "R:d", "G:Mainero", "R:a", "P:botón"), forma)
+        assertTrue(renglones(r).all { it.etiqueta.isEmpty() })
+        val pie = r.items.filterIsInstance<ClientesGala.Item.Pie>().single()
+        assertEquals("Quitar a todos", pie.texto)
+        assertEquals("Quitar a todos: ¿Quitar a los 3 de la lista?", pie.leer)
     }
 
     @Test fun quienEsParaVolverAEscribir() {
